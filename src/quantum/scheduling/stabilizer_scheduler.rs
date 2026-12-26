@@ -474,9 +474,7 @@ impl fmt::Display for StabilizerSchedulerConfigError {
                 formatter.write_str("stabilizer scheduler patch name must not be empty")
             }
             Self::InvalidPatchName => {
-                formatter.write_str(
-                    "stabilizer scheduler patch name must not contain a NUL byte",
-                )
+                formatter.write_str("stabilizer scheduler patch name must not contain a NUL byte")
             }
             Self::InvalidDistance => {
                 formatter.write_str("stabilizer scheduler distance must be greater than zero")
@@ -488,8 +486,7 @@ impl fmt::Display for StabilizerSchedulerConfigError {
 impl std::error::Error for StabilizerSchedulerConfigError {}
 
 /// Result type for compatibility configuration validation.
-pub type StabilizerSchedulerConfigResult<T> =
-    Result<T, StabilizerSchedulerConfigError>;
+pub type StabilizerSchedulerConfigResult<T> = Result<T, StabilizerSchedulerConfigError>;
 
 impl StabilizerScheduler {
     /// Validates this compatibility configuration.
@@ -762,9 +759,7 @@ mod tests {
 
     #[test]
     fn migration_path_is_explicit() {
-        assert!(StabilizerSchedulerMigration::production_path().contains(
-            "generic scheduler"
-        ));
+        assert!(StabilizerSchedulerMigration::production_path().contains("generic scheduler"));
     }
 
     #[test]

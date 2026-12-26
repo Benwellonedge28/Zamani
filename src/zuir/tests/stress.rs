@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -125,16 +124,10 @@ use std::io::{self, Write};
 use serde_json::{json, Value};
 
 use crate::zuir::serialization::{
-    canonical_json_bytes,
-    decode_document,
-    encode_document,
-    CanonicalOptions,
+    canonical_json_bytes, decode_document, encode_document, CanonicalOptions,
 };
 
-use crate::zuir::serialization::canonical::{
-    write_canonical_json,
-    CanonicalError,
-};
+use crate::zuir::serialization::canonical::{write_canonical_json, CanonicalError};
 
 // -----------------------------------------------------------------------------
 // Test workload construction
@@ -206,8 +199,8 @@ fn canonical_bytes(value: &Value) -> Result<Vec<u8>, CanonicalError> {
 
 /// Encode and decode a payload using the production document codec.
 fn document_round_trip(payload: &Value) -> Result<Value, String> {
-    let encoded = encode_document(payload)
-        .map_err(|error| format!("document encoding failed: {error}"))?;
+    let encoded =
+        encode_document(payload).map_err(|error| format!("document encoding failed: {error}"))?;
 
     let decoded = decode_document(encoded.as_bytes())
         .map_err(|error| format!("document decoding failed: {error}"))?;
@@ -226,20 +219,16 @@ fn dynamically_sized_payloads_round_trip_at_increasing_workloads() {
     let workload_sizes: &[usize] = &[0, 1, 17, 257, 1024, 4096];
 
     for &count in workload_sizes {
-        let payload = make_payload(count)
-            .unwrap_or_else(|error| {
-                panic!(
-                    "could not reserve fixture storage for {count} operations: \
+        let payload = make_payload(count).unwrap_or_else(|error| {
+            panic!(
+                "could not reserve fixture storage for {count} operations: \
                      {error}"
-                )
-            });
+            )
+        });
 
-        let decoded = document_round_trip(&payload)
-            .unwrap_or_else(|error| {
-                panic!(
-                    "document round trip failed at {count} operations: {error}"
-                )
-            });
+        let decoded = document_round_trip(&payload).unwrap_or_else(|error| {
+            panic!("document round trip failed at {count} operations: {error}")
+        });
 
         assert_eq!(
             decoded, payload,
@@ -264,19 +253,13 @@ fn canonical_bytes_are_repeatable_for_growing_payloads() {
 
     for &count in workload_sizes {
         let payload = make_payload(count)
-            .unwrap_or_else(|error| {
-                panic!("fixture allocation failed at {count}: {error}")
-            });
+            .unwrap_or_else(|error| panic!("fixture allocation failed at {count}: {error}"));
 
         let first = canonical_bytes(&payload)
-            .unwrap_or_else(|error| {
-                panic!("first canonical render failed at {count}: {error}")
-            });
+            .unwrap_or_else(|error| panic!("first canonical render failed at {count}: {error}"));
 
         let second = canonical_bytes(&payload)
-            .unwrap_or_else(|error| {
-                panic!("second canonical render failed at {count}: {error}")
-            });
+            .unwrap_or_else(|error| panic!("second canonical render failed at {count}: {error}"));
 
         assert_eq!(
             first, second,
@@ -287,17 +270,15 @@ fn canonical_bytes_are_repeatable_for_growing_payloads() {
 
 #[test]
 fn document_encoding_is_deterministic_after_round_trip() {
-    let payload = make_payload(1024)
-        .expect("fixture allocation should succeed");
+    let payload = make_payload(1024).expect("fixture allocation should succeed");
 
-    let first = encode_document(&payload)
-        .expect("initial document encoding should succeed");
+    let first = encode_document(&payload).expect("initial document encoding should succeed");
 
-    let decoded = decode_document(first.as_bytes())
-        .expect("initial document decoding should succeed");
+    let decoded =
+        decode_document(first.as_bytes()).expect("initial document decoding should succeed");
 
-    let second = encode_document(decoded.payload())
-        .expect("re-encoding decoded payload should succeed");
+    let second =
+        encode_document(decoded.payload()).expect("re-encoding decoded payload should succeed");
 
     assert_eq!(
         first.as_bytes(),
@@ -308,25 +289,16 @@ fn document_encoding_is_deterministic_after_round_trip() {
 
 #[test]
 fn canonical_writer_matches_the_canonical_byte_api() {
-    let payload = make_payload(1024)
-        .expect("fixture allocation should succeed");
+    let payload = make_payload(1024).expect("fixture allocation should succeed");
 
-    let expected = canonical_bytes(&payload)
-        .expect("canonical byte API should succeed");
+    let expected = canonical_bytes(&payload).expect("canonical byte API should succeed");
 
     let mut actual = Vec::new();
 
-    let report = write_canonical_json(
-        &payload,
-        &mut actual,
-        CanonicalOptions::unbounded(),
-    )
-    .expect("canonical writer should succeed");
+    let report = write_canonical_json(&payload, &mut actual, CanonicalOptions::unbounded())
+        .expect("canonical writer should succeed");
 
-    assert_eq!(
-        actual, expected,
-        "streaming and collecting APIs must agree"
-    );
+    assert_eq!(actual, expected, "streaming and collecting APIs must agree");
 
     assert_eq!(
         report.output_bytes,
@@ -342,11 +314,9 @@ fn canonical_writer_matches_the_canonical_byte_api() {
 
 #[test]
 fn serialization_preserves_operation_sequence_and_content() {
-    let payload = make_payload(257)
-        .expect("fixture allocation should succeed");
+    let payload = make_payload(257).expect("fixture allocation should succeed");
 
-    let decoded = document_round_trip(&payload)
-        .expect("document round trip should succeed");
+    let decoded = document_round_trip(&payload).expect("document round trip should succeed");
 
     let original = payload["logical_program"]["operations"]
         .as_array()
@@ -358,9 +328,7 @@ fn serialization_preserves_operation_sequence_and_content() {
 
     assert_eq!(original.len(), restored.len());
 
-    for (index, (before, after)) in
-        original.iter().zip(restored.iter()).enumerate()
-    {
+    for (index, (before, after)) in original.iter().zip(restored.iter()).enumerate() {
         assert_eq!(
             before, after,
             "operation content or order changed at index {index}"
@@ -370,11 +338,9 @@ fn serialization_preserves_operation_sequence_and_content() {
 
 #[test]
 fn configured_output_budget_fails_without_becoming_a_semantic_verdict() {
-    let payload = make_payload(32)
-        .expect("fixture allocation should succeed");
+    let payload = make_payload(32).expect("fixture allocation should succeed");
 
-    let restricted = CanonicalOptions::unbounded()
-        .with_max_output_bytes(Some(1));
+    let restricted = CanonicalOptions::unbounded().with_max_output_bytes(Some(1));
 
     let error = canonical_json_bytes(&payload, restricted)
         .expect_err("one output byte must not fit this payload");
@@ -431,16 +397,11 @@ impl Write for LimitedWriter {
 
 #[test]
 fn canonical_writer_propagates_destination_failure() {
-    let payload = make_payload(32)
-        .expect("fixture allocation should succeed");
+    let payload = make_payload(32).expect("fixture allocation should succeed");
 
     let mut writer = LimitedWriter::new(1);
 
-    let result = write_canonical_json(
-        &payload,
-        &mut writer,
-        CanonicalOptions::unbounded(),
-    );
+    let result = write_canonical_json(&payload, &mut writer, CanonicalOptions::unbounded());
 
     assert!(
         matches!(result, Err(CanonicalError::Io(_))),
@@ -485,22 +446,15 @@ fn dynamically_sized_payloads_support_opt_in_large_stress() {
         }
     };
 
-    let payload = make_payload(count)
-        .unwrap_or_else(|error| {
-            panic!(
-                "could not reserve operation storage for {count} items: {error}"
-            )
-        });
+    let payload = make_payload(count).unwrap_or_else(|error| {
+        panic!("could not reserve operation storage for {count} items: {error}")
+    });
 
     let encoded = encode_document(&payload)
-        .unwrap_or_else(|error| {
-            panic!("encoding failed for {count} operations: {error}")
-        });
+        .unwrap_or_else(|error| panic!("encoding failed for {count} operations: {error}"));
 
     let decoded = decode_document(encoded.as_bytes())
-        .unwrap_or_else(|error| {
-            panic!("decoding failed for {count} operations: {error}")
-        });
+        .unwrap_or_else(|error| panic!("decoding failed for {count} operations: {error}"));
 
     assert_eq!(
         decoded.payload(),
@@ -508,11 +462,10 @@ fn dynamically_sized_payloads_support_opt_in_large_stress() {
         "large payload changed during document round trip"
     );
 
-    let first = canonical_bytes(&payload)
-        .expect("first canonical rendering should succeed");
+    let first = canonical_bytes(&payload).expect("first canonical rendering should succeed");
 
-    let second = canonical_bytes(decoded.payload())
-        .expect("second canonical rendering should succeed");
+    let second =
+        canonical_bytes(decoded.payload()).expect("second canonical rendering should succeed");
 
     assert_eq!(
         first, second,

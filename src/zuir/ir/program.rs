@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -81,9 +80,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::zuir::ids::{ModuleId, ProgramId};
-use crate::zuir::version::{
-    DialectVersion, ZuirFormatVersion, ZuirSchemaVersion,
-};
+use crate::zuir::version::{DialectVersion, ZuirFormatVersion, ZuirSchemaVersion};
 
 // =============================================================================
 // Qualified dialect names
@@ -173,12 +170,7 @@ fn is_valid_dialect_name(value: &str) -> bool {
             return false;
         }
 
-        chars.all(|ch| {
-            ch.is_ascii_lowercase()
-                || ch.is_ascii_digit()
-                || ch == '_'
-                || ch == '-'
-        })
+        chars.all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_' || ch == '-')
     })
 }
 
@@ -231,10 +223,7 @@ impl DialectRequirement {
 /// Their grammar is deliberately open-ended but rejects empty values,
 /// leading/trailing whitespace, control characters, and NUL.
 fn validate_metadata_key(key: &str) -> Result<(), ProgramError> {
-    if key.is_empty()
-        || key.trim() != key
-        || key.chars().any(char::is_control)
-    {
+    if key.is_empty() || key.trim() != key || key.chars().any(char::is_control) {
         return Err(ProgramError::InvalidMetadataKey(key.to_owned()));
     }
 
@@ -439,11 +428,7 @@ impl<M> ZuirProgram<M> {
     /// Insert a module without replacing an existing module.
     ///
     /// On failure, the caller retains ownership of the supplied module.
-    pub fn insert_module(
-        &mut self,
-        id: ModuleId,
-        module: M,
-    ) -> Result<(), (ProgramError, M)> {
+    pub fn insert_module(&mut self, id: ModuleId, module: M) -> Result<(), (ProgramError, M)> {
         if self.modules.contains_key(&id) {
             return Err((ProgramError::DuplicateModule(id), module));
         }
@@ -483,16 +468,12 @@ impl<M> ZuirProgram<M> {
     }
 
     /// Iterate through modules in deterministic ModuleId order.
-    pub fn modules(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (ModuleId, &M)> + '_ {
+    pub fn modules(&self) -> impl ExactSizeIterator<Item = (ModuleId, &M)> + '_ {
         self.modules.iter().map(|(id, module)| (*id, module))
     }
 
     /// Iterate through module IDs in deterministic order.
-    pub fn module_ids(
-        &self,
-    ) -> impl ExactSizeIterator<Item = ModuleId> + '_ {
+    pub fn module_ids(&self) -> impl ExactSizeIterator<Item = ModuleId> + '_ {
         self.modules.keys().copied()
     }
 
@@ -503,10 +484,7 @@ impl<M> ZuirProgram<M> {
     }
 
     /// Declare a required dialect without silently replacing a requirement.
-    pub fn require_dialect(
-        &mut self,
-        requirement: DialectRequirement,
-    ) -> Result<(), ProgramError> {
+    pub fn require_dialect(&mut self, requirement: DialectRequirement) -> Result<(), ProgramError> {
         requirement.validate()?;
 
         let name = requirement.name().clone();
@@ -536,27 +514,20 @@ impl<M> ZuirProgram<M> {
     }
 
     /// Remove a dialect requirement by name.
-    pub fn remove_dialect_requirement(
-        &mut self,
-        name: &DialectName,
-    ) -> Option<DialectRequirement> {
+    pub fn remove_dialect_requirement(&mut self, name: &DialectName) -> Option<DialectRequirement> {
         self.dialects.remove(name)
     }
 
     /// Look up a dialect requirement.
     #[must_use]
-    pub fn dialect_requirement(
-        &self,
-        name: &DialectName,
-    ) -> Option<&DialectRequirement> {
+    pub fn dialect_requirement(&self, name: &DialectName) -> Option<&DialectRequirement> {
         self.dialects.get(name)
     }
 
     /// Iterate through dialect requirements in deterministic name order.
     pub fn dialect_requirements(
         &self,
-    ) -> impl ExactSizeIterator<Item = (&DialectName, &DialectRequirement)> + '_
-    {
+    ) -> impl ExactSizeIterator<Item = (&DialectName, &DialectRequirement)> + '_ {
         self.dialects.iter()
     }
 
@@ -568,9 +539,7 @@ impl<M> ZuirProgram<M> {
 
     /// Return a read-only view of the dialect map.
     #[must_use]
-    pub fn required_dialects(
-        &self,
-    ) -> &BTreeMap<DialectName, DialectRequirement> {
+    pub fn required_dialects(&self) -> &BTreeMap<DialectName, DialectRequirement> {
         &self.dialects
     }
 
@@ -601,9 +570,7 @@ impl<M> ZuirProgram<M> {
     }
 
     /// Iterate through descriptive metadata in deterministic key order.
-    pub fn metadata_entries(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&str, &str)> + '_ {
+    pub fn metadata_entries(&self) -> impl ExactSizeIterator<Item = (&str, &str)> + '_ {
         self.metadata
             .iter()
             .map(|(key, value)| (key.as_str(), value.as_str()))
@@ -624,9 +591,7 @@ impl<M> ZuirProgram<M> {
         for (key, requirement) in &self.dialects {
             requirement
                 .validate()
-                .map_err(|_| {
-                    ProgramError::InvalidDialectRequirement(key.clone())
-                })?;
+                .map_err(|_| ProgramError::InvalidDialectRequirement(key.clone()))?;
 
             if key != requirement.name() {
                 return Err(ProgramError::DialectKeyMismatch {
@@ -655,9 +620,7 @@ mod tests {
 
     use crate::zuir::ids::{IdAllocator, ModuleId, ProgramId};
     use crate::zuir::version::{
-        CURRENT_ZUIR_FORMAT_VERSION,
-        CURRENT_ZUIR_SCHEMA_VERSION,
-        DialectVersion,
+        DialectVersion, CURRENT_ZUIR_FORMAT_VERSION, CURRENT_ZUIR_SCHEMA_VERSION,
     };
 
     fn program() -> ZuirProgram<String> {
@@ -701,7 +664,10 @@ mod tests {
             .expect("insert");
 
         assert!(program.contains_module(module_id(1)));
-        assert_eq!(program.module(module_id(1)).map(String::as_str), Some("body"));
+        assert_eq!(
+            program.module(module_id(1)).map(String::as_str),
+            Some("body")
+        );
         assert_eq!(program.module_count(), 1);
 
         assert_eq!(program.remove_module(module_id(1)).as_deref(), Some("body"));
@@ -722,16 +688,25 @@ mod tests {
 
         assert_eq!(error, ProgramError::DuplicateModule(module_id(7)));
         assert_eq!(returned, "replacement");
-        assert_eq!(program.module(module_id(7)).map(String::as_str), Some("original"));
+        assert_eq!(
+            program.module(module_id(7)).map(String::as_str),
+            Some("original")
+        );
     }
 
     #[test]
     fn module_iteration_is_deterministic() {
         let mut program = program();
 
-        program.insert_module(module_id(30), "c".into()).expect("insert");
-        program.insert_module(module_id(10), "a".into()).expect("insert");
-        program.insert_module(module_id(20), "b".into()).expect("insert");
+        program
+            .insert_module(module_id(30), "c".into())
+            .expect("insert");
+        program
+            .insert_module(module_id(10), "a".into())
+            .expect("insert");
+        program
+            .insert_module(module_id(20), "b".into())
+            .expect("insert");
 
         assert_eq!(
             program.module_ids().collect::<Vec<_>>(),
@@ -743,7 +718,9 @@ mod tests {
     fn dialect_requirements_are_unique_and_versioned() {
         let mut program = program();
 
-        program.require_dialect(dialect("quantum")).expect("require");
+        program
+            .require_dialect(dialect("quantum"))
+            .expect("require");
 
         assert_eq!(
             program
@@ -779,12 +756,7 @@ mod tests {
             );
         }
 
-        for valid in [
-            "core",
-            "quantum",
-            "vendor.tensor",
-            "x2.custom_ops",
-        ] {
+        for valid in ["core", "quantum", "vendor.tensor", "x2.custom_ops"] {
             assert!(
                 DialectName::new(valid).is_ok(),
                 "rejected valid dialect name: {valid:?}"
@@ -861,8 +833,7 @@ mod tests {
             .expect("metadata");
 
         let encoded = serde_json::to_string(&original).expect("encode");
-        let decoded: ZuirProgram<String> =
-            serde_json::from_str(&encoded).expect("decode");
+        let decoded: ZuirProgram<String> = serde_json::from_str(&encoded).expect("decode");
 
         assert_eq!(decoded, original);
         assert!(decoded.validate().is_ok());

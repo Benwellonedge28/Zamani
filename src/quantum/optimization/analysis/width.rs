@@ -366,10 +366,7 @@ impl fmt::Display for WidthError {
             }
 
             Self::InvariantViolation { message } => {
-                write!(
-                    formatter,
-                    "width-analysis invariant violated: {message}"
-                )
+                write!(formatter, "width-analysis invariant violated: {message}")
             }
         }
     }
@@ -717,9 +714,7 @@ impl Default for WidthAnalysisConfig {
 // =============================================================================
 
 /// Analyze logical circuit width using the production configuration.
-pub fn analyze_width(
-    circuit: &QuantumCircuit,
-) -> Result<WidthAnalysis, WidthError> {
+pub fn analyze_width(circuit: &QuantumCircuit) -> Result<WidthAnalysis, WidthError> {
     analyze_width_with_config(circuit, WidthAnalysisConfig::production())
 }
 
@@ -769,17 +764,15 @@ pub fn analyze_width_with_config(
 
                 peak_operand_operations.push(operation_index);
             }
-        } else if operation_arity == peak_operand_width
-            && config.collect_peak_operations
-        {
+        } else if operation_arity == peak_operand_width && config.collect_peak_operations {
             peak_operand_operations.push(operation_index);
         }
 
-        total_operand_uses = total_operand_uses
-            .checked_add(operation_arity)
-            .ok_or(WidthError::ArithmeticOverflow {
+        total_operand_uses = total_operand_uses.checked_add(operation_arity).ok_or(
+            WidthError::ArithmeticOverflow {
                 calculation: "total logical-qubit operand uses",
-            })?;
+            },
+        )?;
 
         for &qubit in operands {
             let qubit_index = qubit.index();
@@ -798,10 +791,7 @@ pub fn analyze_width_with_config(
                 }
 
                 None => {
-                    intervals.insert(
-                        qubit,
-                        UseInterval::new(operation_index),
-                    );
+                    intervals.insert(qubit, UseInterval::new(operation_index));
                 }
             }
         }
@@ -811,8 +801,7 @@ pub fn analyze_width_with_config(
     // Deterministic used-qubit list.
     // -------------------------------------------------------------------------
 
-    let mut used_qubits: Vec<QubitId> =
-        intervals.keys().copied().collect();
+    let mut used_qubits: Vec<QubitId> = intervals.keys().copied().collect();
 
     used_qubits.sort_by_key(|qubit| qubit.index());
 
@@ -824,11 +813,12 @@ pub fn analyze_width_with_config(
         });
     }
 
-    let unused_width = declared_width
-        .checked_sub(used_width)
-        .ok_or(WidthError::ArithmeticOverflow {
-            calculation: "unused logical width",
-        })?;
+    let unused_width =
+        declared_width
+            .checked_sub(used_width)
+            .ok_or(WidthError::ArithmeticOverflow {
+                calculation: "unused logical width",
+            })?;
 
     // -------------------------------------------------------------------------
     // Optional materialization of unused qubits.
@@ -838,16 +828,13 @@ pub fn analyze_width_with_config(
     // diagnostic allocations.
     // -------------------------------------------------------------------------
 
-    let unused_qubits_materialized =
-        unused_width <= config.max_materialized_unused_qubits;
+    let unused_qubits_materialized = unused_width <= config.max_materialized_unused_qubits;
 
     let unused_qubits = if unused_qubits_materialized {
-        let mut result =
-            Vec::with_capacity(unused_width);
+        let mut result = Vec::with_capacity(unused_width);
 
         for index in 0..declared_width {
-            let qubit =
-                QubitId::new(index);
+            let qubit = QubitId::new(index);
 
             if !intervals.contains_key(&qubit) {
                 result.push(qubit);
@@ -869,18 +856,14 @@ pub fn analyze_width_with_config(
     // use, inclusive.
     // -------------------------------------------------------------------------
 
-    let mut sorted_intervals: Vec<(OperationIndex, OperationIndex)> =
-        intervals
-            .values()
-            .map(|interval| (interval.first, interval.last))
-            .collect();
+    let mut sorted_intervals: Vec<(OperationIndex, OperationIndex)> = intervals
+        .values()
+        .map(|interval| (interval.first, interval.last))
+        .collect();
 
-    sorted_intervals.sort_unstable_by_key(|&(first, last)| {
-        (first, last)
-    });
+    sorted_intervals.sort_unstable_by_key(|&(first, last)| (first, last));
 
-    let peak_use_span_width =
-        calculate_peak_use_span_width(&sorted_intervals)?;
+    let peak_use_span_width = calculate_peak_use_span_width(&sorted_intervals)?;
 
     // -------------------------------------------------------------------------
     // Validate internal consistency.
@@ -930,9 +913,7 @@ pub fn analyze_width_with_config(
 
 /// Alias emphasizing that the result is a pure analysis rather than a
 /// transformation.
-pub fn analyze(
-    circuit: &QuantumCircuit,
-) -> Result<WidthAnalysis, WidthError> {
+pub fn analyze(circuit: &QuantumCircuit) -> Result<WidthAnalysis, WidthError> {
     analyze_width(circuit)
 }
 
@@ -965,8 +946,7 @@ fn calculate_peak_use_span_width(
     use std::cmp::Reverse;
     use std::collections::BinaryHeap;
 
-    let mut active_ends: BinaryHeap<Reverse<OperationIndex>> =
-        BinaryHeap::new();
+    let mut active_ends: BinaryHeap<Reverse<OperationIndex>> = BinaryHeap::new();
 
     let mut peak = 0usize;
 
@@ -1001,25 +981,19 @@ fn calculate_peak_use_span_width(
 ///
 /// This is intentionally trivial and allocation-free.
 #[must_use]
-pub const fn declared_width(
-    circuit: &QuantumCircuit,
-) -> usize {
+pub const fn declared_width(circuit: &QuantumCircuit) -> usize {
     circuit.num_qubits()
 }
 
 /// Returns the number of operations in the circuit.
 #[must_use]
-pub fn operation_count(
-    circuit: &QuantumCircuit,
-) -> usize {
+pub fn operation_count(circuit: &QuantumCircuit) -> usize {
     circuit.len()
 }
 
 /// Returns whether the circuit declares no logical qubits.
 #[must_use]
-pub const fn has_zero_declared_width(
-    circuit: &QuantumCircuit,
-) -> bool {
+pub const fn has_zero_declared_width(circuit: &QuantumCircuit) -> bool {
     circuit.num_qubits() == 0
 }
 
@@ -1031,20 +1005,15 @@ pub const fn has_zero_declared_width(
 mod tests {
     use super::*;
 
-    fn empty_circuit(
-        qubits: usize,
-    ) -> QuantumCircuit {
-        QuantumCircuit::new(qubits, 0)
-            .expect("test circuit must be valid")
+    fn empty_circuit(qubits: usize) -> QuantumCircuit {
+        QuantumCircuit::new(qubits, 0).expect("test circuit must be valid")
     }
 
     #[test]
     fn empty_circuit_has_declared_width_but_no_used_width() {
         let circuit = empty_circuit(8);
 
-        let analysis =
-            analyze_width(&circuit)
-                .expect("analysis must succeed");
+        let analysis = analyze_width(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.width(), 8);
         assert_eq!(analysis.used_width(), 0);
@@ -1057,7 +1026,8 @@ mod tests {
         assert!(analysis.is_empty());
         assert!(analysis.all_declared_qubits_used() == false);
         assert_eq!(
-            analysis.unused_qubits()
+            analysis
+                .unused_qubits()
                 .expect("small unused namespace should be materialized")
                 .len(),
             8
@@ -1068,9 +1038,7 @@ mod tests {
     fn zero_width_empty_circuit_is_supported() {
         let circuit = empty_circuit(0);
 
-        let analysis =
-            analyze_width(&circuit)
-                .expect("analysis must succeed");
+        let analysis = analyze_width(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.width(), 0);
         assert_eq!(analysis.used_width(), 0);
@@ -1088,12 +1056,7 @@ mod tests {
             collect_peak_operations: false,
         };
 
-        let analysis =
-            analyze_width_with_config(
-                &circuit,
-                config,
-            )
-            .expect("analysis must succeed");
+        let analysis = analyze_width_with_config(&circuit, config).expect("analysis must succeed");
 
         assert_eq!(analysis.unused_width(), 1_000_001);
         assert!(!analysis.unused_qubits_materialized());
@@ -1104,11 +1067,7 @@ mod tests {
     fn sparse_configuration_never_materializes_unused_qubits() {
         let circuit = empty_circuit(1024);
 
-        let analysis =
-            analyze_width_with_config(
-                &circuit,
-                WidthAnalysisConfig::sparse(),
-            )
+        let analysis = analyze_width_with_config(&circuit, WidthAnalysisConfig::sparse())
             .expect("analysis must succeed");
 
         assert_eq!(analysis.width(), 1024);
@@ -1121,16 +1080,12 @@ mod tests {
     fn exhaustive_configuration_materializes_small_unused_namespace() {
         let circuit = empty_circuit(4);
 
-        let analysis =
-            analyze_width_with_config(
-                &circuit,
-                WidthAnalysisConfig::exhaustive(),
-            )
+        let analysis = analyze_width_with_config(&circuit, WidthAnalysisConfig::exhaustive())
             .expect("analysis must succeed");
 
-        let unused =
-            analysis.unused_qubits()
-                .expect("unused qubits should be materialized");
+        let unused = analysis
+            .unused_qubits()
+            .expect("unused qubits should be materialized");
 
         assert_eq!(unused.len(), 4);
         assert_eq!(unused[0], QubitId::new(0));
@@ -1150,13 +1105,9 @@ mod tests {
     fn analysis_is_repeatable() {
         let circuit = empty_circuit(16);
 
-        let first =
-            analyze_width(&circuit)
-                .expect("first analysis must succeed");
+        let first = analyze_width(&circuit).expect("first analysis must succeed");
 
-        let second =
-            analyze_width(&circuit)
-                .expect("second analysis must succeed");
+        let second = analyze_width(&circuit).expect("second analysis must succeed");
 
         assert_eq!(first, second);
     }
@@ -1165,47 +1116,28 @@ mod tests {
     fn summary_is_consistent_with_analysis() {
         let circuit = empty_circuit(3);
 
-        let analysis =
-            analyze_width(&circuit)
-                .expect("analysis must succeed");
+        let analysis = analyze_width(&circuit).expect("analysis must succeed");
 
         let summary = analysis.summary();
 
-        assert_eq!(
-            summary.declared_width,
-            analysis.width()
-        );
+        assert_eq!(summary.declared_width, analysis.width());
 
-        assert_eq!(
-            summary.used_width,
-            analysis.used_width()
-        );
+        assert_eq!(summary.used_width, analysis.used_width());
 
-        assert_eq!(
-            summary.unused_width,
-            analysis.unused_width()
-        );
+        assert_eq!(summary.unused_width, analysis.unused_width());
 
-        assert_eq!(
-            summary.operation_count,
-            analysis.operation_count()
-        );
+        assert_eq!(summary.operation_count, analysis.operation_count());
     }
 
     #[test]
     fn width_is_declared_width_not_used_width() {
         let circuit = empty_circuit(100);
 
-        let analysis =
-            analyze_width(&circuit)
-                .expect("analysis must succeed");
+        let analysis = analyze_width(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.width(), 100);
         assert_eq!(analysis.used_width(), 0);
-        assert_ne!(
-            analysis.width(),
-            analysis.used_width()
-        );
+        assert_ne!(analysis.width(), analysis.used_width());
     }
 
     #[test]
@@ -1218,9 +1150,7 @@ mod tests {
         //
         let circuit = empty_circuit(0);
 
-        let analysis =
-            analyze_width(&circuit)
-                .expect("analysis must succeed");
+        let analysis = analyze_width(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.usage_density(), None);
     }

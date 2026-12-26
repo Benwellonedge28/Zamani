@@ -296,10 +296,7 @@ impl Domain {
     /// that already performed the required validation can use it.
     ///
     /// The public [`Domain::new`] constructor is the preferred API.
-    pub(crate) fn from_validated_parts(
-        namespace: String,
-        name: String,
-    ) -> Self {
+    pub(crate) fn from_validated_parts(namespace: String, name: String) -> Self {
         Self { namespace, name }
     }
 
@@ -327,8 +324,7 @@ impl Domain {
     /// here. Semantic resolution owns language-specific identifier semantics.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut result =
-            String::with_capacity(self.namespace.len() + 1 + self.name.len());
+        let mut result = String::with_capacity(self.namespace.len() + 1 + self.name.len());
 
         result.push_str(&self.namespace);
         result.push('.');
@@ -414,12 +410,8 @@ pub enum DomainError {
 impl fmt::Display for DomainError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyNamespace => {
-                formatter.write_str("domain namespace must not be empty")
-            }
-            Self::EmptyName => {
-                formatter.write_str("domain name must not be empty")
-            }
+            Self::EmptyNamespace => formatter.write_str("domain namespace must not be empty"),
+            Self::EmptyName => formatter.write_str("domain name must not be empty"),
             Self::ControlCharacter {
                 component,
                 character,
@@ -427,8 +419,7 @@ impl fmt::Display for DomainError {
                 write!(
                     formatter,
                     "domain {} contains control character U+{:04X}",
-                    component,
-                    *character as u32
+                    component, *character as u32
                 )
             }
         }
@@ -456,10 +447,7 @@ impl fmt::Display for DomainComponent {
     }
 }
 
-fn validate_component(
-    value: &str,
-    component: DomainComponent,
-) -> Result<(), DomainError> {
+fn validate_component(value: &str, component: DomainComponent) -> Result<(), DomainError> {
     if value.is_empty() {
         return match component {
             DomainComponent::Namespace => Err(DomainError::EmptyNamespace),
@@ -483,8 +471,7 @@ mod tests {
 
     #[test]
     fn constructs_valid_domain() {
-        let domain =
-            Domain::new("zamani", "quantum").expect("domain must be valid");
+        let domain = Domain::new("zamani", "quantum").expect("domain must be valid");
 
         assert_eq!(domain.namespace(), "zamani");
         assert_eq!(domain.name(), "quantum");
@@ -493,32 +480,20 @@ mod tests {
 
     #[test]
     fn supports_arbitrary_extension_domains() {
-        let domain = Domain::new(
-            "future.example",
-            "photonic_computing",
-        )
-        .expect("future domain must be representable");
+        let domain = Domain::new("future.example", "photonic_computing")
+            .expect("future domain must be representable");
 
-        assert_eq!(
-            domain.qualified_name(),
-            "future.example.photonic_computing"
-        );
+        assert_eq!(domain.qualified_name(), "future.example.photonic_computing");
     }
 
     #[test]
     fn rejects_empty_namespace() {
-        assert_eq!(
-            Domain::new("", "quantum"),
-            Err(DomainError::EmptyNamespace)
-        );
+        assert_eq!(Domain::new("", "quantum"), Err(DomainError::EmptyNamespace));
     }
 
     #[test]
     fn rejects_empty_name() {
-        assert_eq!(
-            Domain::new("zamani", ""),
-            Err(DomainError::EmptyName)
-        );
+        assert_eq!(Domain::new("zamani", ""), Err(DomainError::EmptyName));
     }
 
     #[test]
@@ -545,38 +520,32 @@ mod tests {
 
     #[test]
     fn validation_is_idempotent() {
-        let domain =
-            Domain::new("zamani", "quantum").expect("domain must be valid");
+        let domain = Domain::new("zamani", "quantum").expect("domain must be valid");
 
         assert_eq!(domain.validate(), Ok(()));
     }
 
     #[test]
     fn equality_is_logical() {
-        let left =
-            Domain::new("zamani", "quantum").expect("domain must be valid");
+        let left = Domain::new("zamani", "quantum").expect("domain must be valid");
 
-        let right =
-            Domain::new("zamani", "quantum").expect("domain must be valid");
+        let right = Domain::new("zamani", "quantum").expect("domain must be valid");
 
         assert_eq!(left, right);
     }
 
     #[test]
     fn different_namespace_is_different_domain() {
-        let left =
-            Domain::new("zamani", "quantum").expect("domain must be valid");
+        let left = Domain::new("zamani", "quantum").expect("domain must be valid");
 
-        let right =
-            Domain::new("future", "quantum").expect("domain must be valid");
+        let right = Domain::new("future", "quantum").expect("domain must be valid");
 
         assert_ne!(left, right);
     }
 
     #[test]
     fn is_performs_source_level_identity_check() {
-        let domain =
-            Domain::new("zamani", "quantum").expect("domain must be valid");
+        let domain = Domain::new("zamani", "quantum").expect("domain must be valid");
 
         assert!(domain.is("zamani", "quantum"));
         assert!(!domain.is("future", "quantum"));
@@ -584,27 +553,22 @@ mod tests {
 
     #[test]
     fn display_is_qualified_identity() {
-        let domain =
-            Domain::new("zamani", "quantum").expect("domain must be valid");
+        let domain = Domain::new("zamani", "quantum").expect("domain must be valid");
 
         assert_eq!(domain.to_string(), "zamani.quantum");
     }
 
     #[test]
     fn component_count_supports_nested_namespaces() {
-        let domain = Domain::new(
-            "future.example.computing",
-            "quantum",
-        )
-        .expect("domain must be valid");
+        let domain =
+            Domain::new("future.example.computing", "quantum").expect("domain must be valid");
 
         assert_eq!(domain.component_count(), 4);
     }
 
     #[test]
     fn supports_unicode_without_imposing_ascii_limits() {
-        let domain =
-            Domain::new("zamani.計算", "量子").expect("domain must be valid");
+        let domain = Domain::new("zamani.計算", "量子").expect("domain must be valid");
 
         assert_eq!(domain.namespace(), "zamani.計算");
         assert_eq!(domain.name(), "量子");
@@ -615,9 +579,8 @@ mod tests {
         let namespace = "n".repeat(16 * 1024);
         let name = "d".repeat(16 * 1024);
 
-        let domain =
-            Domain::new(namespace.clone(), name.clone())
-                .expect("large domain identity must be representable");
+        let domain = Domain::new(namespace.clone(), name.clone())
+            .expect("large domain identity must be representable");
 
         assert_eq!(domain.namespace(), namespace);
         assert_eq!(domain.name(), name);
@@ -625,8 +588,7 @@ mod tests {
 
     #[test]
     fn no_machine_information_is_encoded() {
-        let domain =
-            Domain::new("zamani", "quantum").expect("domain must be valid");
+        let domain = Domain::new("zamani", "quantum").expect("domain must be valid");
 
         assert_eq!(domain.to_string(), "zamani.quantum");
 

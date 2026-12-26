@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -216,9 +215,7 @@ impl DominanceInfo {
             return true;
         }
 
-        if !self.reachable.contains(&dominator)
-            || !self.reachable.contains(&block)
-        {
+        if !self.reachable.contains(&dominator) || !self.reachable.contains(&block) {
             return false;
         }
 
@@ -230,8 +227,7 @@ impl DominanceInfo {
         let mut visited = BTreeSet::new();
 
         while visited.insert(current) {
-            let Some(parent) = self.immediate_dominator.get(&current).copied()
-            else {
+            let Some(parent) = self.immediate_dominator.get(&current).copied() else {
                 return false;
             };
 
@@ -373,11 +369,7 @@ pub fn verify_dominance(input: &DominanceInput<'_>) -> DominanceReport {
             continue;
         }
 
-        analyze_region(
-            region,
-            &blocks_by_id,
-            &mut report,
-        );
+        analyze_region(region, &blocks_by_id, &mut report);
     }
 
     report
@@ -411,9 +403,7 @@ fn analyze_region(
         if local_index.contains_key(block_id) {
             report.push(
                 "ZUIR-DOM-DUPLICATE-REGION-BLOCK",
-                format!(
-                    "region {region_id} lists block {block_id} more than once"
-                ),
+                format!("region {region_id} lists block {block_id} more than once"),
             );
             continue;
         }
@@ -421,9 +411,7 @@ fn analyze_region(
         let Some(block) = blocks_by_id.get(block_id).copied() else {
             report.push(
                 "ZUIR-DOM-MISSING-BLOCK",
-                format!(
-                    "region {region_id} references missing block {block_id}"
-                ),
+                format!("region {region_id} references missing block {block_id}"),
             );
             continue;
         };
@@ -451,9 +439,7 @@ fn analyze_region(
     if local_blocks.is_empty() {
         report.push(
             "ZUIR-DOM-NO-VALID-BLOCKS",
-            format!(
-                "region {region_id} has no block that can be analyzed"
-            ),
+            format!("region {region_id} has no block that can be analyzed"),
         );
         return;
     }
@@ -466,10 +452,8 @@ fn analyze_region(
     // Construct the directed graph and reverse predecessor lists.
     // Edges are deduplicated per source/target pair: repeated branch edges
     // do not change dominance, and counting them would waste resources.
-    let mut successors: Vec<Vec<usize>> =
-        (0..block_count).map(|_| Vec::new()).collect();
-    let mut predecessors: Vec<Vec<usize>> =
-        (0..block_count).map(|_| Vec::new()).collect();
+    let mut successors: Vec<Vec<usize>> = (0..block_count).map(|_| Vec::new()).collect();
+    let mut predecessors: Vec<Vec<usize>> = (0..block_count).map(|_| Vec::new()).collect();
 
     for (source_index, block) in local_blocks.iter().enumerate() {
         let mut edge_targets = BTreeSet::<usize>::new();
@@ -546,8 +530,7 @@ fn analyze_region(
 
     // Reverse postorder assigns earlier numbers to dominators in the
     // Cooper-Harvey-Kennedy immediate-dominator algorithm.
-    let reverse_postorder: Vec<usize> =
-        postorder.iter().rev().copied().collect();
+    let reverse_postorder: Vec<usize> = postorder.iter().rev().copied().collect();
 
     let mut rpo_number = vec![usize::MAX; block_count];
 
@@ -577,12 +560,7 @@ fn analyze_region(
 
                 candidate = Some(match candidate {
                     None => pred,
-                    Some(current) => intersect(
-                        current,
-                        pred,
-                        &idom,
-                        &rpo_number,
-                    ),
+                    Some(current) => intersect(current, pred, &idom, &rpo_number),
                 });
             }
 
@@ -605,10 +583,10 @@ fn analyze_region(
             continue;
         }
 
-        report.info.immediate_dominator.insert(
-            local_blocks[node].id(),
-            local_blocks[*parent].id(),
-        );
+        report
+            .info
+            .immediate_dominator
+            .insert(local_blocks[node].id(), local_blocks[*parent].id());
     }
 
     // Keep entry-block semantics explicit: the entry is reachable but does
@@ -631,13 +609,11 @@ fn intersect(
 ) -> usize {
     while left != right {
         while rpo_number[left] > rpo_number[right] {
-            left = idom[left]
-                .expect("reachable node must have an immediate dominator");
+            left = idom[left].expect("reachable node must have an immediate dominator");
         }
 
         while rpo_number[right] > rpo_number[left] {
-            right = idom[right]
-                .expect("reachable node must have an immediate dominator");
+            right = idom[right].expect("reachable node must have an immediate dominator");
         }
     }
 

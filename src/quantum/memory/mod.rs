@@ -565,19 +565,19 @@
 // Foundational contracts
 // -----------------------------------------------------------------------------
 
-pub mod types;
+pub mod complex;
 pub mod errors;
 pub mod numeric;
-pub mod complex;
 pub mod representation;
+pub mod types;
 
 // -----------------------------------------------------------------------------
 // Resource sizing, layout and safe indexing
 // -----------------------------------------------------------------------------
 
-pub mod limits;
-pub mod layout;
 pub mod indexing;
+pub mod layout;
+pub mod limits;
 
 // -----------------------------------------------------------------------------
 // Allocation and resource management
@@ -586,81 +586,81 @@ pub mod indexing;
 pub mod address;
 pub mod allocator;
 pub mod budget;
-pub mod reservation;
 pub mod pool;
+pub mod reservation;
 
 // -----------------------------------------------------------------------------
 // Logical quantum/classical memory
 // -----------------------------------------------------------------------------
 
-pub mod qubit;
-pub mod register;
 pub mod classical;
 pub mod lifetime;
+pub mod qubit;
+pub mod register;
 
 // -----------------------------------------------------------------------------
 // Quantum-state contract and representations
 // -----------------------------------------------------------------------------
 
+pub mod backend_state;
+pub mod density_matrix;
+pub mod sparse;
+pub mod stabilizer;
 pub mod state;
 pub mod state_vector;
-pub mod density_matrix;
-pub mod stabilizer;
-pub mod sparse;
 pub mod tensor_network;
-pub mod backend_state;
 
 // -----------------------------------------------------------------------------
 // Views and state transformations
 // -----------------------------------------------------------------------------
 
-pub mod view;
+pub mod copy_on_write;
 pub mod permutation;
 pub mod slice;
 pub mod tensor;
-pub mod copy_on_write;
+pub mod view;
 
 // -----------------------------------------------------------------------------
 // Measurement and state lifecycle operations
 // -----------------------------------------------------------------------------
 
-pub mod measurement;
 pub mod collapse;
+pub mod measurement;
 pub mod reset;
 
 // -----------------------------------------------------------------------------
 // Persistence
 // -----------------------------------------------------------------------------
 
+pub mod checkpoint;
 pub mod serialization;
 pub mod snapshot;
-pub mod checkpoint;
 
 // -----------------------------------------------------------------------------
 // Coherence, synchronization and caching
 // -----------------------------------------------------------------------------
 
+pub mod cache;
 pub mod coherence;
 pub mod synchronization;
-pub mod cache;
 
 // -----------------------------------------------------------------------------
 // Execution-resource and accelerator boundaries
 // -----------------------------------------------------------------------------
 
 pub mod cpu;
-pub mod simd;
-pub mod gpu;
 pub mod distributed;
+pub mod gpu;
 pub mod qpu;
+pub mod simd;
 
 // -----------------------------------------------------------------------------
 // Lifecycle, optimization and observability
 // -----------------------------------------------------------------------------
 
-pub mod migration;
 pub mod compaction;
 pub mod diagnostics;
+pub mod migration;
 pub mod telemetry;
 
 // -----------------------------------------------------------------------------

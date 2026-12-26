@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -205,15 +204,9 @@ pub mod table;
 ///
 /// The `declarations` module remains the authoritative owner of these types.
 pub use declarations::{
-    DeclarationCollectionError,
-    DeclarationCollectionOutcome,
-    DeclarationCollectionReport,
-    DeclarationCollector,
-    DeclarationKind,
-    DeclarationMetadata,
-    DeclarationMetadataError,
-    DeclarationSpec,
-    DeclarationVisibility,
+    DeclarationCollectionError, DeclarationCollectionOutcome, DeclarationCollectionReport,
+    DeclarationCollector, DeclarationKind, DeclarationMetadata, DeclarationMetadataError,
+    DeclarationSpec, DeclarationVisibility,
 };
 
 /// Common dependency-cycle analysis types.
@@ -222,14 +215,8 @@ pub use declarations::{
 /// paths, semantic declaration IDs, type-definition IDs, or other canonical
 /// identities already owned by their respective subsystems.
 pub use cycles::{
-    CycleAnalysis,
-    CycleDisposition,
-    CycleGraphError,
-    CyclePolicy,
-    DependencyCycle,
-    DependencyEdge,
-    DependencyGraph,
-    DependencyKind,
+    CycleAnalysis, CycleDisposition, CycleGraphError, CyclePolicy, DependencyCycle, DependencyEdge,
+    DependencyGraph, DependencyKind,
 };
 
 /// Common module, import, and export types.
@@ -237,14 +224,8 @@ pub use cycles::{
 /// Module paths preserve parsed name segments; their syntax and normalization
 /// remain governed by the language and parser contracts.
 pub use imports::{
-    ExportRecord,
-    ImportBinding,
-    ImportError,
-    ImportLookup,
-    ImportResolver,
-    ImportTarget,
-    ModulePath,
-    ModuleRecord,
+    ExportRecord, ImportBinding, ImportError, ImportLookup, ImportResolver, ImportTarget,
+    ModulePath, ModuleRecord,
 };
 
 /// Common name-resolution types.
@@ -252,38 +233,21 @@ pub use imports::{
 /// Resolution outcomes preserve unresolved and unavailable states rather
 /// than treating them as successful resolutions.
 pub use resolution::{
-    NameReference,
-    NameReferenceError,
-    QualifiedLookup,
-    QualifiedPathResolver,
-    ResolutionEngine,
-    ResolutionError,
-    ResolutionRecord,
-    ResolutionStatus,
+    NameReference, NameReferenceError, QualifiedLookup, QualifiedPathResolver, ResolutionEngine,
+    ResolutionError, ResolutionRecord, ResolutionStatus,
 };
 
 /// Common scope-management types.
 ///
 /// `ScopeId` is local to its originating `ScopeTree`; it is not an AST node
 /// ID or a globally unique declaration ID.
-pub use scopes::{
-    ScopeError,
-    ScopeId,
-    ScopeInfo,
-    ScopeKind,
-    ScopeTree,
-};
+pub use scopes::{ScopeError, ScopeId, ScopeInfo, ScopeKind, ScopeTree};
 
 /// Common symbol-table types.
 ///
 /// The symbol table receives identity values from its caller and does not
 /// allocate semantic IDs itself.
-pub use table::{
-    SymbolNamespace,
-    SymbolRecord,
-    SymbolTable,
-    SymbolTableError,
-};
+pub use table::{SymbolNamespace, SymbolRecord, SymbolTable, SymbolTableError};
 
 // ---------------------------------------------------------------------------
 // Public integration contract tests
@@ -301,17 +265,10 @@ mod tests {
         assert_eq!(root, ScopeId::root());
 
         let mut symbols: SymbolTable<u64, ScopeId, ()> = SymbolTable::new();
-        let namespace =
-            SymbolNamespace::new("value").expect("namespace is valid");
+        let namespace = SymbolNamespace::new("value").expect("namespace is valid");
 
-        let record = SymbolRecord::new(
-            1_u64,
-            root,
-            namespace,
-            "item",
-            (),
-        )
-        .expect("symbol record is valid");
+        let record =
+            SymbolRecord::new(1_u64, root, namespace, "item", ()).expect("symbol record is valid");
 
         symbols.insert(record).expect("symbol insertion succeeds");
 
@@ -321,8 +278,7 @@ mod tests {
 
     #[test]
     fn module_path_types_are_available_from_the_boundary() {
-        let path =
-            ModulePath::new(["library", "math"]).expect("valid module path");
+        let path = ModulePath::new(["library", "math"]).expect("valid module path");
 
         assert_eq!(path.to_string(), "library::math");
         assert_eq!(path.name(), "math");

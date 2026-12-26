@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -138,15 +137,8 @@ pub mod invariants;
 // ---------------------------------------------------------------------------
 
 pub use invariants::{
-    all_invariants,
-    contains_invariant,
-    invariant_by_code,
-    validate_catalog,
-    CatalogError,
-    EnforcementStage,
-    InvariantDefinition,
-    InvariantId,
-    HYBRID_INVARIANTS,
+    all_invariants, contains_invariant, invariant_by_code, validate_catalog, CatalogError,
+    EnforcementStage, InvariantDefinition, InvariantId, HYBRID_INVARIANTS,
 };
 
 // ---------------------------------------------------------------------------
@@ -187,10 +179,12 @@ mod tests {
 
     #[test]
     fn unknown_invariants_are_not_reported_as_present() {
-        assert!(!contains_invariant(InvariantId::SafeImplementation)
-            || all_invariants()
-                .iter()
-                .any(|entry| entry.id == InvariantId::SafeImplementation));
+        assert!(
+            !contains_invariant(InvariantId::SafeImplementation)
+                || all_invariants()
+                    .iter()
+                    .any(|entry| entry.id == InvariantId::SafeImplementation)
+        );
 
         assert!(invariant_by_code("HYB-INV-UNKNOWN").is_none());
     }

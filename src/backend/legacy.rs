@@ -111,27 +111,37 @@ impl Backend for LlvmIrBackend {
     }
 
     fn generate(&self, module: &IrModule) -> Result<String, CodeGenError> {
-        let llvm_backend = crate::compiler::llvm_backend::LlvmBackend::new("x86_64-unknown-linux-gnu");
-        
+        let llvm_backend =
+            crate::compiler::llvm_backend::LlvmBackend::new("x86_64-unknown-linux-gnu");
+
         // In a non-file context (returning String), we validate target and emit textual LLVM IR
         // using the production LLVM backend infrastructure.
         let ir_text = module.to_ir_string();
-        
+
         if ir_text.trim().is_empty() {
             return Err(CodeGenError::new(
-                format!("LLVM backend: module '{}' produced empty LLVM IR", module.name),
-                "llvm-ir"
+                format!(
+                    "LLVM backend: module '{}' produced empty LLVM IR",
+                    module.name
+                ),
+                "llvm-ir",
             ));
         }
-        
+
         // Optionally write out to a default debug artifact if requested or feasible
         let temp_path = format!("target/{}.ll", module.name);
         if let Err(e) = llvm_backend.emit_llvm_ir(module, &temp_path) {
-            eprintln!("[LlvmIrBackend] Warning: could not write debug .ll file: {}", e);
+            eprintln!(
+                "[LlvmIrBackend] Warning: could not write debug .ll file: {}",
+                e
+            );
         } else {
-            println!("[LlvmIrBackend] Successfully emitted validated LLVM IR to '{}'", temp_path);
+            println!(
+                "[LlvmIrBackend] Successfully emitted validated LLVM IR to '{}'",
+                temp_path
+            );
         }
-        
+
         Ok(ir_text)
     }
 }
@@ -760,7 +770,8 @@ impl Backend for NewWasmBackendAdapter {
 
     fn generate(&self, module: &IrModule) -> Result<String, CodeGenError> {
         let wasm_backend = crate::compiler::wasm_backend::WasmBackend::new();
-        wasm_backend.emit_wat(module)
+        wasm_backend
+            .emit_wat(module)
             .map_err(|e| CodeGenError::new(e, "wasm32"))
     }
 }

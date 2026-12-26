@@ -130,15 +130,10 @@ pub enum ViewError {
     EmptySelection,
 
     /// A selected logical qubit is not part of the base layout.
-    QubitOutOfRange {
-        qubit: QubitId,
-        num_qubits: usize,
-    },
+    QubitOutOfRange { qubit: QubitId, num_qubits: usize },
 
     /// A logical qubit occurs more than once.
-    DuplicateQubit {
-        qubit: QubitId,
-    },
+    DuplicateQubit { qubit: QubitId },
 
     /// A storage position is outside the base layout.
     StoragePositionOutOfRange {
@@ -147,21 +142,13 @@ pub enum ViewError {
     },
 
     /// A storage position occurs more than once.
-    DuplicateStoragePosition {
-        position: usize,
-    },
+    DuplicateStoragePosition { position: usize },
 
     /// A base basis index is invalid.
-    BasisOutOfRange {
-        basis: usize,
-        num_qubits: usize,
-    },
+    BasisOutOfRange { basis: usize, num_qubits: usize },
 
     /// A local basis index is invalid for this view.
-    LocalBasisOutOfRange {
-        basis: usize,
-        num_qubits: usize,
-    },
+    LocalBasisOutOfRange { basis: usize, num_qubits: usize },
 
     /// A read-only view was used where mutation was required.
     ReadOnlyView,
@@ -170,28 +157,19 @@ pub enum ViewError {
     WritePermissionRequired,
 
     /// Two view layouts cannot safely be combined.
-    IncompatibleLayouts {
-        reason: String,
-    },
+    IncompatibleLayouts { reason: String },
 
     /// A view cannot be rebound to a new layout.
-    InvalidRebind {
-        reason: String,
-    },
+    InvalidRebind { reason: String },
 
     /// Checked arithmetic failed.
     ArithmeticOverflow,
 
     /// A local view index is invalid.
-    ViewIndexOutOfRange {
-        index: usize,
-        len: usize,
-    },
+    ViewIndexOutOfRange { index: usize, len: usize },
 
     /// A requested projection cannot be represented safely.
-    InvalidProjection {
-        reason: String,
-    },
+    InvalidProjection { reason: String },
 
     /// Underlying layout operation failed.
     Layout(LayoutError),
@@ -210,10 +188,7 @@ impl fmt::Display for ViewError {
                 write!(f, "memory view selection is empty")
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            } => {
+            Self::QubitOutOfRange { qubit, num_qubits } => {
                 write!(
                     f,
                     "qubit {qubit} is outside the base layout range 0..{num_qubits}"
@@ -241,20 +216,14 @@ impl fmt::Display for ViewError {
                 )
             }
 
-            Self::BasisOutOfRange {
-                basis,
-                num_qubits,
-            } => {
+            Self::BasisOutOfRange { basis, num_qubits } => {
                 write!(
                     f,
                     "basis index {basis} is outside the {num_qubits}-qubit basis space"
                 )
             }
 
-            Self::LocalBasisOutOfRange {
-                basis,
-                num_qubits,
-            } => {
+            Self::LocalBasisOutOfRange { basis, num_qubits } => {
                 write!(
                     f,
                     "local basis index {basis} is outside the {num_qubits}-qubit view basis space"
@@ -266,10 +235,7 @@ impl fmt::Display for ViewError {
             }
 
             Self::WritePermissionRequired => {
-                write!(
-                    f,
-                    "a writable view requires explicit write permission"
-                )
+                write!(f, "a writable view requires explicit write permission")
             }
 
             Self::IncompatibleLayouts { reason } => {
@@ -285,10 +251,7 @@ impl fmt::Display for ViewError {
             }
 
             Self::ViewIndexOutOfRange { index, len } => {
-                write!(
-                    f,
-                    "view index {index} is outside range 0..{len}"
-                )
+                write!(f, "view index {index} is outside range 0..{len}")
             }
 
             Self::InvalidProjection { reason } => {
@@ -443,9 +406,7 @@ impl MemoryView {
 
     /// Creates a read-only view covering the entire layout.
     pub fn full(layout: MemoryLayout) -> Self {
-        let selection = (0..layout.num_qubits())
-            .map(QubitId::new)
-            .collect();
+        let selection = (0..layout.num_qubits()).map(QubitId::new).collect();
 
         Self {
             layout,
@@ -467,10 +428,7 @@ impl MemoryView {
     }
 
     /// Creates a read-only view over selected logical qubits.
-    pub fn qubits<I>(
-        layout: MemoryLayout,
-        qubits: I,
-    ) -> ViewResult<Self>
+    pub fn qubits<I>(layout: MemoryLayout, qubits: I) -> ViewResult<Self>
     where
         I: IntoIterator<Item = QubitId>,
     {
@@ -484,10 +442,7 @@ impl MemoryView {
     }
 
     /// Creates a writable view over selected logical qubits.
-    pub fn qubits_read_write<I>(
-        layout: MemoryLayout,
-        qubits: I,
-    ) -> ViewResult<Self>
+    pub fn qubits_read_write<I>(layout: MemoryLayout, qubits: I) -> ViewResult<Self>
     where
         I: IntoIterator<Item = QubitId>,
     {
@@ -501,10 +456,7 @@ impl MemoryView {
     }
 
     /// Creates a read-only single-qubit view.
-    pub fn qubit(
-        layout: MemoryLayout,
-        qubit: QubitId,
-    ) -> ViewResult<Self> {
+    pub fn qubit(layout: MemoryLayout, qubit: QubitId) -> ViewResult<Self> {
         Self::with_selection(
             layout,
             vec![qubit],
@@ -515,10 +467,7 @@ impl MemoryView {
     }
 
     /// Creates a writable single-qubit view.
-    pub fn qubit_read_write(
-        layout: MemoryLayout,
-        qubit: QubitId,
-    ) -> ViewResult<Self> {
+    pub fn qubit_read_write(layout: MemoryLayout, qubit: QubitId) -> ViewResult<Self> {
         Self::with_selection(
             layout,
             vec![qubit],
@@ -532,10 +481,7 @@ impl MemoryView {
     ///
     /// Storage positions are immediately translated through `MemoryLayout`
     /// into canonical logical qubit identities.
-    pub fn storage_positions<I>(
-        layout: MemoryLayout,
-        positions: I,
-    ) -> ViewResult<Self>
+    pub fn storage_positions<I>(layout: MemoryLayout, positions: I) -> ViewResult<Self>
     where
         I: IntoIterator<Item = usize>,
     {
@@ -565,10 +511,7 @@ impl MemoryView {
     }
 
     /// Creates a writable view from storage positions.
-    pub fn storage_positions_read_write<I>(
-        layout: MemoryLayout,
-        positions: I,
-    ) -> ViewResult<Self>
+    pub fn storage_positions_read_write<I>(layout: MemoryLayout, positions: I) -> ViewResult<Self>
     where
         I: IntoIterator<Item = usize>,
     {
@@ -671,10 +614,7 @@ impl MemoryView {
     /// Associates an allocation identity with this descriptor.
     ///
     /// This does not acquire or validate the allocation.
-    pub const fn with_allocation_id(
-        mut self,
-        id: ViewAllocationId,
-    ) -> Self {
+    pub const fn with_allocation_id(mut self, id: ViewAllocationId) -> Self {
         self.allocation_id = Some(id);
         self
     }
@@ -711,10 +651,7 @@ impl MemoryView {
     ///
     /// The allocator/runtime should only pass `true` after validating the
     /// caller's ownership of the underlying allocation.
-    pub fn try_as_read_write(
-        &self,
-        mutation_authorized: bool,
-    ) -> ViewResult<Self> {
+    pub fn try_as_read_write(&self, mutation_authorized: bool) -> ViewResult<Self> {
         if !mutation_authorized {
             return Err(ViewError::WritePermissionRequired);
         }
@@ -763,16 +700,11 @@ impl MemoryView {
 
     /// Returns whether a logical qubit belongs to this view.
     pub fn contains(&self, qubit: QubitId) -> bool {
-        self.selection
-            .iter()
-            .any(|candidate| *candidate == qubit)
+        self.selection.iter().any(|candidate| *candidate == qubit)
     }
 
     /// Returns the base storage position of a selected logical qubit.
-    pub fn storage_position_of(
-        &self,
-        qubit: QubitId,
-    ) -> ViewResult<usize> {
+    pub fn storage_position_of(&self, qubit: QubitId) -> ViewResult<usize> {
         if !self.contains(qubit) {
             return Err(ViewError::QubitOutOfRange {
                 qubit,
@@ -784,10 +716,7 @@ impl MemoryView {
     }
 
     /// Returns the base storage position at local index.
-    pub fn storage_position_at(
-        &self,
-        index: usize,
-    ) -> ViewResult<usize> {
+    pub fn storage_position_at(&self, index: usize) -> ViewResult<usize> {
         let qubit = self.qubit_at(index)?;
         Ok(self.layout.position_of(qubit)?)
     }
@@ -802,10 +731,7 @@ impl MemoryView {
     }
 
     /// Returns the base-layout bit position of a selected qubit.
-    pub fn bit_position_of(
-        &self,
-        qubit: QubitId,
-    ) -> ViewResult<usize> {
+    pub fn bit_position_of(&self, qubit: QubitId) -> ViewResult<usize> {
         if !self.contains(qubit) {
             return Err(ViewError::QubitOutOfRange {
                 qubit,
@@ -817,10 +743,7 @@ impl MemoryView {
     }
 
     /// Returns the base-layout bit mask of a selected qubit.
-    pub fn bit_mask_of(
-        &self,
-        qubit: QubitId,
-    ) -> ViewResult<usize> {
+    pub fn bit_mask_of(&self, qubit: QubitId) -> ViewResult<usize> {
         if !self.contains(qubit) {
             return Err(ViewError::QubitOutOfRange {
                 qubit,
@@ -832,19 +755,13 @@ impl MemoryView {
     }
 
     /// Returns the base basis-index bit position of a local view index.
-    pub fn local_bit_position(
-        &self,
-        local_index: usize,
-    ) -> ViewResult<usize> {
+    pub fn local_bit_position(&self, local_index: usize) -> ViewResult<usize> {
         let qubit = self.qubit_at(local_index)?;
         Ok(self.layout.bit_position(qubit)?)
     }
 
     /// Returns the base basis-index mask of a local view index.
-    pub fn local_bit_mask(
-        &self,
-        local_index: usize,
-    ) -> ViewResult<usize> {
+    pub fn local_bit_mask(&self, local_index: usize) -> ViewResult<usize> {
         let qubit = self.qubit_at(local_index)?;
         Ok(self.layout.bit_mask(qubit)?)
     }
@@ -868,17 +785,12 @@ impl MemoryView {
     /// local bit 1 -> selection[1]
     /// ...
     /// ```
-    pub fn local_basis_index(
-        &self,
-        basis: usize,
-    ) -> ViewResult<usize> {
+    pub fn local_basis_index(&self, basis: usize) -> ViewResult<usize> {
         self.layout.validate_basis(basis)?;
 
         let mut local = 0usize;
 
-        for (local_index, &qubit) in
-            self.selection.iter().enumerate()
-        {
+        for (local_index, &qubit) in self.selection.iter().enumerate() {
             let mask = self.layout.bit_mask(qubit)?;
 
             if (basis & mask) != 0 {
@@ -895,17 +807,12 @@ impl MemoryView {
     ///
     /// This is an embedding operation. It is not a partial trace and does not
     /// represent a physical state transformation by itself.
-    pub fn base_basis_from_local(
-        &self,
-        local_basis: usize,
-    ) -> ViewResult<usize> {
+    pub fn base_basis_from_local(&self, local_basis: usize) -> ViewResult<usize> {
         self.validate_local_basis(local_basis)?;
 
         let mut basis = 0usize;
 
-        for (local_index, &qubit) in
-            self.selection.iter().enumerate()
-        {
+        for (local_index, &qubit) in self.selection.iter().enumerate() {
             let local_mask = checked_bit_mask(local_index)?;
 
             if (local_basis & local_mask) != 0 {
@@ -917,15 +824,10 @@ impl MemoryView {
     }
 
     /// Validates a compact local basis index.
-    pub fn validate_local_basis(
-        &self,
-        basis: usize,
-    ) -> ViewResult<()> {
+    pub fn validate_local_basis(&self, basis: usize) -> ViewResult<()> {
         if self.selection.len() >= usize::BITS as usize {
             return Err(ViewError::InvalidProjection {
-                reason:
-                    "view contains too many qubits for a usize local basis index"
-                        .to_owned(),
+                reason: "view contains too many qubits for a usize local basis index".to_owned(),
             });
         }
 
@@ -951,9 +853,7 @@ impl MemoryView {
     pub fn local_basis_dimension(&self) -> ViewResult<usize> {
         if self.selection.len() >= usize::BITS as usize {
             return Err(ViewError::InvalidProjection {
-                reason:
-                    "view contains too many qubits for a usize basis dimension"
-                        .to_owned(),
+                reason: "view contains too many qubits for a usize basis dimension".to_owned(),
             });
         }
 
@@ -977,10 +877,7 @@ impl MemoryView {
     /// ```
     ///
     /// Non-selected base bits are intentionally cleared.
-    pub fn local_basis_round_trip(
-        &self,
-        basis: usize,
-    ) -> ViewResult<usize> {
+    pub fn local_basis_round_trip(&self, basis: usize) -> ViewResult<usize> {
         let local = self.local_basis_index(basis)?;
         self.base_basis_from_local(local)
     }
@@ -990,15 +887,11 @@ impl MemoryView {
     // =========================================================================
 
     /// Creates a read-only subview using local indices.
-    pub fn select_local<I>(
-        &self,
-        local_indices: I,
-    ) -> ViewResult<Self>
+    pub fn select_local<I>(&self, local_indices: I) -> ViewResult<Self>
     where
         I: IntoIterator<Item = usize>,
     {
-        let indices =
-            local_indices.into_iter().collect::<Vec<_>>();
+        let indices = local_indices.into_iter().collect::<Vec<_>>();
 
         if indices.is_empty() {
             return Err(ViewError::EmptySelection);
@@ -1028,10 +921,7 @@ impl MemoryView {
     }
 
     /// Creates a subview while preserving the parent's permission.
-    pub fn select_local_preserving_access<I>(
-        &self,
-        local_indices: I,
-    ) -> ViewResult<Self>
+    pub fn select_local_preserving_access<I>(&self, local_indices: I) -> ViewResult<Self>
     where
         I: IntoIterator<Item = usize>,
     {
@@ -1041,15 +931,11 @@ impl MemoryView {
     }
 
     /// Creates a read-only subview by logical qubit identifiers.
-    pub fn select_qubits<I>(
-        &self,
-        qubits: I,
-    ) -> ViewResult<Self>
+    pub fn select_qubits<I>(&self, qubits: I) -> ViewResult<Self>
     where
         I: IntoIterator<Item = QubitId>,
     {
-        let qubits =
-            qubits.into_iter().collect::<Vec<_>>();
+        let qubits = qubits.into_iter().collect::<Vec<_>>();
 
         if qubits.is_empty() {
             return Err(ViewError::EmptySelection);
@@ -1074,10 +960,7 @@ impl MemoryView {
     }
 
     /// Creates a subview preserving the parent's permission.
-    pub fn select_qubits_preserving_access<I>(
-        &self,
-        qubits: I,
-    ) -> ViewResult<Self>
+    pub fn select_qubits_preserving_access<I>(&self, qubits: I) -> ViewResult<Self>
     where
         I: IntoIterator<Item = QubitId>,
     {
@@ -1088,8 +971,7 @@ impl MemoryView {
 
     /// Reverses the view order.
     pub fn reversed(&self) -> ViewResult<Self> {
-        let selection =
-            self.selection.iter().rev().copied().collect();
+        let selection = self.selection.iter().rev().copied().collect();
 
         let mut view = Self::with_selection(
             self.layout.clone(),
@@ -1121,14 +1003,9 @@ impl MemoryView {
     ///
     /// The operation does not infer a physical mapping and does not move
     /// storage.
-    pub fn rebind_layout(
-        &self,
-        new_layout: MemoryLayout,
-    ) -> ViewResult<Self> {
+    pub fn rebind_layout(&self, new_layout: MemoryLayout) -> ViewResult<Self> {
         for &qubit in &self.selection {
-            if let Err(error) =
-                new_layout.validate_logical_qubit(qubit)
-            {
+            if let Err(error) = new_layout.validate_logical_qubit(qubit) {
                 return Err(ViewError::InvalidRebind {
                     reason: error.to_string(),
                 });
@@ -1141,15 +1018,10 @@ impl MemoryView {
     }
 
     /// Returns whether all selected logical qubits exist in another layout.
-    pub fn can_rebind_layout(
-        &self,
-        new_layout: &MemoryLayout,
-    ) -> bool {
-        self.selection.iter().all(|&qubit| {
-            new_layout
-                .validate_logical_qubit(qubit)
-                .is_ok()
-        })
+    pub fn can_rebind_layout(&self, new_layout: &MemoryLayout) -> bool {
+        self.selection
+            .iter()
+            .all(|&qubit| new_layout.validate_logical_qubit(qubit).is_ok())
     }
 
     // =========================================================================
@@ -1169,9 +1041,7 @@ impl MemoryView {
                 .selection
                 .iter()
                 .enumerate()
-                .all(|(index, qubit)| {
-                    qubit.index() == index
-                })
+                .all(|(index, qubit)| qubit.index() == index)
     }
 
     /// Returns true when selected qubits occupy consecutive storage
@@ -1186,9 +1056,7 @@ impl MemoryView {
 
         Ok(positions
             .windows(2)
-            .all(|window| {
-                window[1] == window[0].saturating_add(1)
-            }))
+            .all(|window| window[1] == window[0].saturating_add(1)))
     }
 
     /// Returns true when selected logical IDs are consecutive, independent
@@ -1206,9 +1074,9 @@ impl MemoryView {
 
         indices.sort_unstable();
 
-        indices.windows(2).all(|window| {
-            window[1] == window[0].saturating_add(1)
-        })
+        indices
+            .windows(2)
+            .all(|window| window[1] == window[0].saturating_add(1))
     }
 }
 
@@ -1235,15 +1103,10 @@ fn checked_bit_mask(bit: usize) -> ViewResult<usize> {
 mod tests {
     use super::*;
 
-    use crate::quantum::memory::layout::{
-        BitOrder,
-        MemoryLayout,
-        QubitOrder,
-    };
+    use crate::quantum::memory::layout::{BitOrder, MemoryLayout, QubitOrder};
 
     fn layout(qubits: usize) -> MemoryLayout {
-        MemoryLayout::new(qubits)
-            .expect("test layout must be valid")
+        MemoryLayout::new(qubits).expect("test layout must be valid")
     }
 
     #[test]
@@ -1255,11 +1118,7 @@ mod tests {
 
         assert_eq!(
             view.qubits(),
-            &[
-                QubitId::new(0),
-                QubitId::new(1),
-                QubitId::new(2),
-            ]
+            &[QubitId::new(0), QubitId::new(1), QubitId::new(2),]
         );
 
         assert!(view.is_read_only());
@@ -1269,45 +1128,23 @@ mod tests {
     fn selected_view_preserves_requested_order() {
         let view = MemoryView::qubits(
             layout(4),
-            [
-                QubitId::new(3),
-                QubitId::new(0),
-                QubitId::new(2),
-            ],
+            [QubitId::new(3), QubitId::new(0), QubitId::new(2)],
         )
         .expect("selection must be valid");
 
-        assert_eq!(
-            view.qubit_at(0).unwrap(),
-            QubitId::new(3)
-        );
+        assert_eq!(view.qubit_at(0).unwrap(), QubitId::new(3));
 
-        assert_eq!(
-            view.qubit_at(1).unwrap(),
-            QubitId::new(0)
-        );
+        assert_eq!(view.qubit_at(1).unwrap(), QubitId::new(0));
 
-        assert_eq!(
-            view.qubit_at(2).unwrap(),
-            QubitId::new(2)
-        );
+        assert_eq!(view.qubit_at(2).unwrap(), QubitId::new(2));
 
-        assert_eq!(
-            view.local_index_of(QubitId::new(0)).unwrap(),
-            1
-        );
+        assert_eq!(view.local_index_of(QubitId::new(0)).unwrap(), 1);
     }
 
     #[test]
     fn duplicate_qubits_are_rejected() {
-        let error = MemoryView::qubits(
-            layout(3),
-            [
-                QubitId::new(0),
-                QubitId::new(0),
-            ],
-        )
-        .expect_err("duplicate selection must fail");
+        let error = MemoryView::qubits(layout(3), [QubitId::new(0), QubitId::new(0)])
+            .expect_err("duplicate selection must fail");
 
         assert_eq!(
             error,
@@ -1319,17 +1156,12 @@ mod tests {
 
     #[test]
     fn out_of_range_qubits_are_rejected() {
-        let error = MemoryView::qubit(
-            layout(2),
-            QubitId::new(2),
-        )
-        .expect_err("out-of-range qubit must fail");
+        let error = MemoryView::qubit(layout(2), QubitId::new(2))
+            .expect_err("out-of-range qubit must fail");
 
         assert!(matches!(
             error,
-            ViewError::Layout(
-                LayoutError::LogicalQubitOutOfRange { .. }
-            )
+            ViewError::Layout(LayoutError::LogicalQubitOutOfRange { .. })
         ));
     }
 
@@ -1349,9 +1181,7 @@ mod tests {
 
         let writable = view
             .try_as_read_write(true)
-            .expect(
-                "explicit authority should permit write view"
-            );
+            .expect("explicit authority should permit write view");
 
         assert!(writable.is_writable());
         assert!(writable.require_write().is_ok());
@@ -1359,14 +1189,7 @@ mod tests {
 
     #[test]
     fn local_basis_index_extracts_selected_bits() {
-        let view = MemoryView::qubits(
-            layout(4),
-            [
-                QubitId::new(3),
-                QubitId::new(1),
-            ],
-        )
-        .unwrap();
+        let view = MemoryView::qubits(layout(4), [QubitId::new(3), QubitId::new(1)]).unwrap();
 
         // Base basis 0b1010:
         //
@@ -1374,119 +1197,54 @@ mod tests {
         // q1 = 1
         //
         // local = 0b11.
-        assert_eq!(
-            view.local_basis_index(0b1010).unwrap(),
-            0b11
-        );
+        assert_eq!(view.local_basis_index(0b1010).unwrap(), 0b11);
 
         // q3 = 1, q1 = 0.
-        assert_eq!(
-            view.local_basis_index(0b1000).unwrap(),
-            0b01
-        );
+        assert_eq!(view.local_basis_index(0b1000).unwrap(), 0b01);
     }
 
     #[test]
     fn local_basis_embedding_round_trips_selected_bits() {
-        let view = MemoryView::qubits(
-            layout(4),
-            [
-                QubitId::new(3),
-                QubitId::new(1),
-            ],
-        )
-        .unwrap();
+        let view = MemoryView::qubits(layout(4), [QubitId::new(3), QubitId::new(1)]).unwrap();
 
-        assert_eq!(
-            view.base_basis_from_local(0b00).unwrap(),
-            0b0000
-        );
+        assert_eq!(view.base_basis_from_local(0b00).unwrap(), 0b0000);
 
-        assert_eq!(
-            view.base_basis_from_local(0b01).unwrap(),
-            0b1000
-        );
+        assert_eq!(view.base_basis_from_local(0b01).unwrap(), 0b1000);
 
-        assert_eq!(
-            view.base_basis_from_local(0b10).unwrap(),
-            0b0010
-        );
+        assert_eq!(view.base_basis_from_local(0b10).unwrap(), 0b0010);
 
-        assert_eq!(
-            view.base_basis_from_local(0b11).unwrap(),
-            0b1010
-        );
+        assert_eq!(view.base_basis_from_local(0b11).unwrap(), 0b1010);
     }
 
     #[test]
     fn big_endian_layout_is_respected() {
-        let base =
-            MemoryLayout::with_bit_order(
-                3,
-                BitOrder::BigEndian,
-            )
-            .unwrap();
+        let base = MemoryLayout::with_bit_order(3, BitOrder::BigEndian).unwrap();
 
-        let view = MemoryView::qubits(
-            base,
-            [
-                QubitId::new(0),
-                QubitId::new(2),
-            ],
-        )
-        .unwrap();
+        let view = MemoryView::qubits(base, [QubitId::new(0), QubitId::new(2)]).unwrap();
 
         // q0 = bit 2
         // q2 = bit 0
         //
         // basis = 0b101
         // local = 0b11.
-        assert_eq!(
-            view.local_basis_index(0b101).unwrap(),
-            0b11
-        );
+        assert_eq!(view.local_basis_index(0b101).unwrap(), 0b11);
     }
 
     #[test]
     fn storage_positions_translate_through_layout() {
-        let order =
-            QubitOrder::try_from_logical_order(
-                3,
-                vec![
-                    QubitId::new(2),
-                    QubitId::new(0),
-                    QubitId::new(1),
-                ],
-            )
-            .unwrap();
+        let order = QubitOrder::try_from_logical_order(
+            3,
+            vec![QubitId::new(2), QubitId::new(0), QubitId::new(1)],
+        )
+        .unwrap();
 
-        let base =
-            MemoryLayout::from_order(
-                3,
-                BitOrder::LittleEndian,
-                order,
-            )
-            .unwrap();
+        let base = MemoryLayout::from_order(3, BitOrder::LittleEndian, order).unwrap();
 
-        let view =
-            MemoryView::storage_positions(
-                base,
-                [0, 2],
-            )
-            .unwrap();
+        let view = MemoryView::storage_positions(base, [0, 2]).unwrap();
 
-        assert_eq!(
-            view.qubits(),
-            &[
-                QubitId::new(2),
-                QubitId::new(1),
-            ]
-        );
+        assert_eq!(view.qubits(), &[QubitId::new(2), QubitId::new(1),]);
 
-        assert_eq!(
-            view.storage_positions().unwrap(),
-            vec![0, 2]
-        );
+        assert_eq!(view.storage_positions().unwrap(), vec![0, 2]);
     }
 
     #[test]
@@ -1502,191 +1260,103 @@ mod tests {
         )
         .unwrap();
 
-        let sub =
-            view.select_local([3, 1]).unwrap();
+        let sub = view.select_local([3, 1]).unwrap();
 
-        assert_eq!(
-            sub.qubits(),
-            &[
-                QubitId::new(3),
-                QubitId::new(1),
-            ]
-        );
+        assert_eq!(sub.qubits(), &[QubitId::new(3), QubitId::new(1),]);
 
         assert!(sub.is_read_only());
     }
 
     #[test]
     fn writable_subview_retains_permission() {
-        let view =
-            MemoryView::full_read_write(layout(4));
+        let view = MemoryView::full_read_write(layout(4));
 
-        let sub = view
-            .select_local_preserving_access([3, 1])
-            .unwrap();
+        let sub = view.select_local_preserving_access([3, 1]).unwrap();
 
         assert!(sub.is_writable());
 
-        let downgraded =
-            sub.as_read_only();
+        let downgraded = sub.as_read_only();
 
         assert!(downgraded.is_read_only());
     }
 
     #[test]
     fn rebind_preserves_logical_selection() {
-        let view = MemoryView::qubits(
-            layout(3),
-            [
-                QubitId::new(0),
-                QubitId::new(2),
-            ],
+        let view = MemoryView::qubits(layout(3), [QubitId::new(0), QubitId::new(2)]).unwrap();
+
+        let reordered = MemoryLayout::from_order(
+            3,
+            BitOrder::LittleEndian,
+            QubitOrder::try_from_logical_order(
+                3,
+                vec![QubitId::new(2), QubitId::new(1), QubitId::new(0)],
+            )
+            .unwrap(),
         )
         .unwrap();
 
-        let reordered =
-            MemoryLayout::from_order(
-                3,
-                BitOrder::LittleEndian,
-                QubitOrder::try_from_logical_order(
-                    3,
-                    vec![
-                        QubitId::new(2),
-                        QubitId::new(1),
-                        QubitId::new(0),
-                    ],
-                )
-                .unwrap(),
-            )
-            .unwrap();
+        let rebound = view.rebind_layout(reordered).unwrap();
 
-        let rebound =
-            view.rebind_layout(reordered)
-                .unwrap();
+        assert_eq!(rebound.qubits(), view.qubits());
 
-        assert_eq!(
-            rebound.qubits(),
-            view.qubits()
-        );
-
-        assert_eq!(
-            rebound.storage_positions().unwrap(),
-            vec![2, 0]
-        );
+        assert_eq!(rebound.storage_positions().unwrap(), vec![2, 0]);
     }
 
     #[test]
     fn allocation_identity_is_metadata_only() {
-        let view =
-            MemoryView::full(layout(2))
-                .with_allocation_id(
-                    ViewAllocationId::new(42)
-                );
+        let view = MemoryView::full(layout(2)).with_allocation_id(ViewAllocationId::new(42));
 
-        assert_eq!(
-            view.allocation_id(),
-            Some(ViewAllocationId::new(42))
-        );
+        assert_eq!(view.allocation_id(), Some(ViewAllocationId::new(42)));
 
-        assert_eq!(
-            view.without_allocation_id()
-                .allocation_id(),
-            None
-        );
+        assert_eq!(view.without_allocation_id().allocation_id(), None);
     }
 
     #[test]
     fn local_dimension_is_checked() {
-        let view =
-            MemoryView::qubits(
-                layout(8),
-                (0..8).map(QubitId::new),
-            )
-            .unwrap();
+        let view = MemoryView::qubits(layout(8), (0..8).map(QubitId::new)).unwrap();
 
-        assert_eq!(
-            view.local_basis_dimension().unwrap(),
-            256
-        );
+        assert_eq!(view.local_basis_dimension().unwrap(), 256);
 
-        assert!(
-            view.validate_local_basis(255)
-                .is_ok()
-        );
+        assert!(view.validate_local_basis(255).is_ok());
 
-        assert!(
-            view.validate_local_basis(256)
-                .is_err()
-        );
+        assert!(view.validate_local_basis(256).is_err());
     }
 
     #[test]
     fn non_selected_qubit_is_not_accessible_through_view() {
-        let view =
-            MemoryView::qubits(
-                layout(4),
-                [
-                    QubitId::new(0),
-                    QubitId::new(2),
-                ],
-            )
-            .unwrap();
+        let view = MemoryView::qubits(layout(4), [QubitId::new(0), QubitId::new(2)]).unwrap();
 
-        assert!(
-            view.contains(QubitId::new(0))
-        );
+        assert!(view.contains(QubitId::new(0)));
 
-        assert!(
-            !view.contains(QubitId::new(1))
-        );
+        assert!(!view.contains(QubitId::new(1)));
 
-        assert!(
-            view.local_index_of(QubitId::new(1))
-                .is_err()
-        );
+        assert!(view.local_index_of(QubitId::new(1)).is_err());
     }
 
     #[test]
     fn storage_contiguity_is_based_on_base_positions() {
-        let view =
-            MemoryView::qubits(
-                layout(5),
-                [
-                    QubitId::new(4),
-                    QubitId::new(2),
-                    QubitId::new(3),
-                ],
-            )
-            .unwrap();
+        let view = MemoryView::qubits(
+            layout(5),
+            [QubitId::new(4), QubitId::new(2), QubitId::new(3)],
+        )
+        .unwrap();
 
-        assert!(
-            !view.is_storage_contiguous().unwrap()
-        );
+        assert!(!view.is_storage_contiguous().unwrap());
     }
 
     #[test]
     fn reverse_view_is_representation_independent() {
-        let view =
-            MemoryView::qubits(
-                layout(3),
-                [
-                    QubitId::new(0),
-                    QubitId::new(1),
-                    QubitId::new(2),
-                ],
-            )
-            .unwrap();
+        let view = MemoryView::qubits(
+            layout(3),
+            [QubitId::new(0), QubitId::new(1), QubitId::new(2)],
+        )
+        .unwrap();
 
-        let reversed =
-            view.reversed().unwrap();
+        let reversed = view.reversed().unwrap();
 
         assert_eq!(
             reversed.qubits(),
-            &[
-                QubitId::new(2),
-                QubitId::new(1),
-                QubitId::new(0),
-            ]
+            &[QubitId::new(2), QubitId::new(1), QubitId::new(0),]
         );
     }
 }

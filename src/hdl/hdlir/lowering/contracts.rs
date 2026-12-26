@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -116,11 +115,16 @@ impl FeatureId {
         let value = value.into();
 
         let valid = !value.is_empty()
-            && value.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
-            && value.as_bytes().last().is_some_and(u8::is_ascii_alphanumeric)
+            && value
+                .as_bytes()
+                .first()
+                .is_some_and(u8::is_ascii_alphanumeric)
+            && value
+                .as_bytes()
+                .last()
+                .is_some_and(u8::is_ascii_alphanumeric)
             && value.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || matches!(byte, b'.' | b'_' | b'-' | b'/' | b':')
+                byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-' | b'/' | b':')
             });
 
         if !valid {
@@ -492,12 +496,7 @@ impl MappingCatalog {
         source: &FeatureId,
         destination: &FeatureId,
     ) -> Option<&MappingContract> {
-        let key = format!(
-            "{}:{}:{}",
-            direction,
-            source.as_str(),
-            destination.as_str()
-        );
+        let key = format!("{}:{}:{}", direction, source.as_str(), destination.as_str());
         self.contracts.get(&key)
     }
 
@@ -510,11 +509,9 @@ impl MappingCatalog {
 
     /// Return the number of registered contracts as `u64`, if representable.
     pub fn len(&self) -> HdlirResult<u64> {
-        u64::try_from(self.contracts.len()).map_err(|_| {
-            HdlirError::ConversionOutOfRange {
-                value: self.contracts.len().to_string(),
-                destination: "u64",
-            }
+        u64::try_from(self.contracts.len()).map_err(|_| HdlirError::ConversionOutOfRange {
+            value: self.contracts.len().to_string(),
+            destination: "u64",
         })
     }
 
@@ -562,20 +559,12 @@ impl MappingEvidence {
     ///
     /// Re-recording an obligation replaces its previous outcome. The final
     /// assessment reflects the latest recorded result.
-    pub fn record_precondition(
-        &mut self,
-        obligation: ObligationId,
-        outcome: ObligationOutcome,
-    ) {
+    pub fn record_precondition(&mut self, obligation: ObligationId, outcome: ObligationOutcome) {
         self.preconditions.insert(obligation, outcome);
     }
 
     /// Record the outcome of one preservation check.
-    pub fn record_preservation(
-        &mut self,
-        obligation: ObligationId,
-        outcome: ObligationOutcome,
-    ) {
+    pub fn record_preservation(&mut self, obligation: ObligationId, outcome: ObligationOutcome) {
         self.preservation.insert(obligation, outcome);
     }
 
@@ -664,10 +653,7 @@ impl MappingAssessment {
     /// The precedence is conservative: unsupported features, failed
     /// obligations, unresolved work, provenance failures, and forbidden
     /// fidelity prevent a lossless status.
-    pub fn assess(
-        contract: &MappingContract,
-        evidence: &MappingEvidence,
-    ) -> HdlirResult<Self> {
+    pub fn assess(contract: &MappingContract, evidence: &MappingEvidence) -> HdlirResult<Self> {
         contract.validate()?;
 
         let mut missing_preconditions = BTreeSet::new();
@@ -700,17 +686,12 @@ impl MappingAssessment {
         }
 
         let provenance_accepted = match contract.provenance_policy() {
-            ProvenancePolicy::MustPreserve => {
-                evidence.provenance == ProvenanceOutcome::Preserved
-            }
+            ProvenancePolicy::MustPreserve => evidence.provenance == ProvenanceOutcome::Preserved,
             ProvenancePolicy::PreserveOrDerive => matches!(
                 evidence.provenance,
-                ProvenanceOutcome::Preserved
-                    | ProvenanceOutcome::DerivedWithRecord
+                ProvenanceOutcome::Preserved | ProvenanceOutcome::DerivedWithRecord
             ),
-            ProvenancePolicy::NotRequired => {
-                evidence.provenance == ProvenanceOutcome::NotRequired
-            }
+            ProvenancePolicy::NotRequired => evidence.provenance == ProvenanceOutcome::NotRequired,
         };
 
         let status = if !evidence.unsupported_features.is_empty()
@@ -754,8 +735,7 @@ impl MappingAssessment {
     pub const fn is_lossless(&self) -> bool {
         matches!(
             self.status,
-            MappingAssessmentStatus::Lossless
-                | MappingAssessmentStatus::LosslessWithExtension
+            MappingAssessmentStatus::Lossless | MappingAssessmentStatus::LosslessWithExtension
         )
     }
 
@@ -816,8 +796,7 @@ mod tests {
     }
 
     fn complete_evidence() -> MappingEvidence {
-        let mut evidence =
-            MappingEvidence::new(ProvenanceOutcome::Preserved);
+        let mut evidence = MappingEvidence::new(ProvenanceOutcome::Preserved);
 
         evidence.record_precondition(
             obligation("semantic.input.validated"),
@@ -846,11 +825,9 @@ mod tests {
 
     #[test]
     fn accepts_a_complete_exact_mapping() {
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &complete_evidence(),
-        )
-        .expect("contract assessment");
+        let assessment =
+            MappingAssessment::assess(&contract(MappingFidelity::Exact), &complete_evidence())
+                .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Lossless);
         assert!(assessment.is_lossless());
@@ -862,11 +839,8 @@ mod tests {
         // Construct fresh evidence without the completion signal.
         evidence.processing_complete = false;
 
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &evidence,
-        )
-        .expect("contract assessment");
+        let assessment = MappingAssessment::assess(&contract(MappingFidelity::Exact), &evidence)
+            .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Incomplete);
         assert!(!assessment.is_lossless());
@@ -875,21 +849,18 @@ mod tests {
     #[test]
     fn rejects_missing_preservation_evidence() {
         let mut evidence = complete_evidence();
-        evidence.preservation.remove(&obligation("clock.reset.preserved"));
+        evidence
+            .preservation
+            .remove(&obligation("clock.reset.preserved"));
 
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &evidence,
-        )
-        .expect("contract assessment");
+        let assessment = MappingAssessment::assess(&contract(MappingFidelity::Exact), &evidence)
+            .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Incomplete);
         assert!(!assessment.is_lossless());
-        assert!(
-            assessment
-                .unresolved_obligations()
-                .contains(&obligation("clock.reset.preserved"))
-        );
+        assert!(assessment
+            .unresolved_obligations()
+            .contains(&obligation("clock.reset.preserved")));
     }
 
     #[test]
@@ -900,11 +871,8 @@ mod tests {
             ObligationOutcome::Failed,
         );
 
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &evidence,
-        )
-        .expect("contract assessment");
+        let assessment = MappingAssessment::assess(&contract(MappingFidelity::Exact), &evidence)
+            .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Failed);
         assert!(!assessment.is_lossless());
@@ -915,11 +883,8 @@ mod tests {
         let mut evidence = complete_evidence();
         evidence.record_unsupported(feature("hdlir.unsupported.process"));
 
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &evidence,
-        )
-        .expect("contract assessment");
+        let assessment = MappingAssessment::assess(&contract(MappingFidelity::Exact), &evidence)
+            .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Unsupported);
         assert!(!assessment.is_lossless());
@@ -927,8 +892,7 @@ mod tests {
 
     #[test]
     fn requires_recorded_provenance() {
-        let mut evidence =
-            MappingEvidence::new(ProvenanceOutcome::Unavailable);
+        let mut evidence = MappingEvidence::new(ProvenanceOutcome::Unavailable);
 
         evidence.record_precondition(
             obligation("semantic.input.validated"),
@@ -944,11 +908,8 @@ mod tests {
         );
         evidence.mark_processing_complete();
 
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &evidence,
-        )
-        .expect("contract assessment");
+        let assessment = MappingAssessment::assess(&contract(MappingFidelity::Exact), &evidence)
+            .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Incomplete);
         assert!(!assessment.provenance_accepted());
@@ -980,11 +941,7 @@ mod tests {
         assert!(catalog.register(duplicate).is_err());
 
         let found = catalog
-            .get(
-                first.direction(),
-                first.source(),
-                first.destination(),
-            )
+            .get(first.direction(), first.source(), first.destination())
             .expect("original contract remains registered");
 
         assert_eq!(found.fidelity(), MappingFidelity::Exact);
@@ -998,7 +955,10 @@ mod tests {
             .expect("registration");
 
         let keys: Vec<_> = catalog.iter().map(|(key, _)| key).collect();
-        assert_eq!(keys, vec!["semantic_to_hdlir:semantic.hdl.register:hdlir.sequential.register"]);
+        assert_eq!(
+            keys,
+            vec!["semantic_to_hdlir:semantic.hdl.register:hdlir.sequential.register"]
+        );
     }
 
     #[test]

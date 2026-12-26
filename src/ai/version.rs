@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -161,14 +160,8 @@ use thiserror::Error;
 // This also allows downstream AI modules to use a consistent version API.
 
 pub use crate::zuir::version::{
-    Compatibility,
-    CompatibilityReason,
-    DialectVersion,
-    LanguageVersion,
-    VersionIdentity,
-    VersionTriple,
-    ZuirFormatVersion,
-    ZuirSchemaVersion,
+    Compatibility, CompatibilityReason, DialectVersion, LanguageVersion, VersionIdentity,
+    VersionTriple, ZuirFormatVersion, ZuirSchemaVersion,
 };
 
 // ============================================================================
@@ -405,12 +398,10 @@ define_ai_version!(
 // does not certify that the corresponding subsystem is production-ready.
 
 /// Initial public AI API contract.
-pub const INITIAL_AI_API_VERSION: AiApiVersion =
-    AiApiVersion::new(1, 0, 0);
+pub const INITIAL_AI_API_VERSION: AiApiVersion = AiApiVersion::new(1, 0, 0);
 
 /// Initial AI semantic contract.
-pub const INITIAL_AI_SEMANTIC_VERSION: AiSemanticVersion =
-    AiSemanticVersion::new(1, 0, 0);
+pub const INITIAL_AI_SEMANTIC_VERSION: AiSemanticVersion = AiSemanticVersion::new(1, 0, 0);
 
 /// Initial AI model schema.
 pub const INITIAL_AI_MODEL_SCHEMA_VERSION: AiModelSchemaVersion =
@@ -429,15 +420,7 @@ pub const INITIAL_AI_ARTIFACT_FORMAT_VERSION: AiArtifactFormatVersion =
 // ============================================================================
 
 /// Errors encountered while defining a supported version range.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Error,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Error)]
 pub enum VersionRangeError {
     /// The minimum version is newer than the maximum version.
     #[error("minimum supported version is newer than maximum supported version")]
@@ -460,16 +443,7 @@ pub enum VersionRangeError {
 ///
 /// The type is generic so a range for AI model schemas cannot accidentally
 /// be used as a range for AI artifact formats.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VersionRange<V> {
     minimum: V,
     maximum: V,
@@ -479,18 +453,12 @@ impl<V: VersionIdentity> VersionRange<V> {
     /// Construct a validated inclusive version range.
     ///
     /// Returns an error when minimum is greater than maximum.
-    pub fn new(
-        minimum: V,
-        maximum: V,
-    ) -> Result<Self, VersionRangeError> {
+    pub fn new(minimum: V, maximum: V) -> Result<Self, VersionRangeError> {
         if minimum > maximum {
             return Err(VersionRangeError::InvertedRange);
         }
 
-        Ok(Self {
-            minimum,
-            maximum,
-        })
+        Ok(Self { minimum, maximum })
     }
 
     /// Validate a range, including one obtained through deserialization.
@@ -532,15 +500,7 @@ impl<V: VersionIdentity> VersionRange<V> {
 // ============================================================================
 
 /// Errors encountered while constructing an AI compatibility policy.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Error,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Error)]
 pub enum VersionPolicyError {
     /// The supplied supported range is invalid.
     #[error("the supported version range is invalid")]
@@ -565,16 +525,7 @@ pub enum VersionPolicyError {
 // to interpret without migration.
 
 /// Explicit compatibility policy for an AI version domain.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct AiVersionPolicy<V> {
     current: V,
     supported: VersionRange<V>,
@@ -599,9 +550,7 @@ impl<V: VersionIdentity> AiVersionPolicy<V> {
             .map_err(|_| VersionPolicyError::InvalidRange)?;
 
         if !supported.contains(current) {
-            return Err(
-                VersionPolicyError::CurrentOutsideSupportedRange
-            );
+            return Err(VersionPolicyError::CurrentOutsideSupportedRange);
         }
 
         Ok(Self {
@@ -618,9 +567,7 @@ impl<V: VersionIdentity> AiVersionPolicy<V> {
             .map_err(|_| VersionPolicyError::InvalidRange)?;
 
         if !self.supported.contains(self.current) {
-            return Err(
-                VersionPolicyError::CurrentOutsideSupportedRange
-            );
+            return Err(VersionPolicyError::CurrentOutsideSupportedRange);
         }
 
         Ok(())
@@ -658,10 +605,7 @@ impl<V: VersionIdentity> AiVersionPolicy<V> {
     ///
     /// No migration is performed by this function.
     #[must_use]
-    pub fn check(
-        &self,
-        supplied: V,
-    ) -> AiVersionDecision<V> {
+    pub fn check(&self, supplied: V) -> AiVersionDecision<V> {
         let current = self.current;
 
         if supplied == current {
@@ -728,16 +672,7 @@ impl<V: VersionIdentity> AiVersionPolicy<V> {
 ///
 /// This prevents accidentally treating a model schema decision as an
 /// artifact-format decision.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct AiVersionDecision<V> {
     supplied: V,
     current: V,
@@ -789,28 +724,19 @@ impl<V: VersionIdentity> AiVersionDecision<V> {
     /// Whether the version can be used without migration.
     #[must_use]
     pub const fn is_compatible_without_migration(&self) -> bool {
-        matches!(
-            self.compatibility,
-            Compatibility::Compatible
-        )
+        matches!(self.compatibility, Compatibility::Compatible)
     }
 
     /// Whether explicit migration is required.
     #[must_use]
     pub const fn requires_migration(&self) -> bool {
-        matches!(
-            self.compatibility,
-            Compatibility::RequiresMigration
-        )
+        matches!(self.compatibility, Compatibility::RequiresMigration)
     }
 
     /// Whether the supplied version must be rejected.
     #[must_use]
     pub const fn must_reject(&self) -> bool {
-        matches!(
-            self.compatibility,
-            Compatibility::Incompatible
-        )
+        matches!(self.compatibility, Compatibility::Incompatible)
     }
 }
 
@@ -826,18 +752,12 @@ impl<V: VersionIdentity> AiVersionDecision<V> {
 // The default policy does not silently accept historical representations.
 
 /// Create an exact-version AI compatibility policy.
-pub fn exact_ai_policy<V: VersionIdentity>(
-    current: V,
-) -> AiVersionPolicy<V> {
-    let supported = VersionRange::new(current, current)
-        .expect("an exact version range is always valid");
+pub fn exact_ai_policy<V: VersionIdentity>(current: V) -> AiVersionPolicy<V> {
+    let supported =
+        VersionRange::new(current, current).expect("an exact version range is always valid");
 
-    AiVersionPolicy::new(
-        current,
-        supported,
-        false,
-    )
-    .expect("an exact policy contains its current version")
+    AiVersionPolicy::new(current, supported, false)
+        .expect("an exact policy contains its current version")
 }
 
 // ============================================================================
@@ -927,23 +847,11 @@ mod tests {
 
     #[test]
     fn version_increment_never_silently_overflows() {
-        assert_eq!(
-            AiApiVersion::new(1, 0, u32::MAX)
-                .checked_next_patch(),
-            None
-        );
+        assert_eq!(AiApiVersion::new(1, 0, u32::MAX).checked_next_patch(), None);
 
-        assert_eq!(
-            AiApiVersion::new(1, u32::MAX, 0)
-                .checked_next_minor(),
-            None
-        );
+        assert_eq!(AiApiVersion::new(1, u32::MAX, 0).checked_next_minor(), None);
 
-        assert_eq!(
-            AiApiVersion::new(u32::MAX, 0, 0)
-                .checked_next_major(),
-            None
-        );
+        assert_eq!(AiApiVersion::new(u32::MAX, 0, 0).checked_next_major(), None);
     }
 
     // ------------------------------------------------------------------------
@@ -958,17 +866,11 @@ mod tests {
         )
         .expect("valid range");
 
-        assert!(range.contains(
-            AiModelSchemaVersion::new(1, 0, 0)
-        ));
+        assert!(range.contains(AiModelSchemaVersion::new(1, 0, 0)));
 
-        assert!(range.contains(
-            AiModelSchemaVersion::new(2, 0, 0)
-        ));
+        assert!(range.contains(AiModelSchemaVersion::new(2, 0, 0)));
 
-        assert!(range.contains(
-            AiModelSchemaVersion::new(1, 5, 7)
-        ));
+        assert!(range.contains(AiModelSchemaVersion::new(1, 5, 7)));
     }
 
     #[test]
@@ -979,34 +881,23 @@ mod tests {
         )
         .expect("valid range");
 
-        assert!(!range.contains(
-            AiModelSchemaVersion::new(0, 9, 9)
-        ));
+        assert!(!range.contains(AiModelSchemaVersion::new(0, 9, 9)));
 
-        assert!(!range.contains(
-            AiModelSchemaVersion::new(2, 0, 1)
-        ));
+        assert!(!range.contains(AiModelSchemaVersion::new(2, 0, 1)));
     }
 
     #[test]
     fn inverted_version_ranges_are_rejected() {
-        let result = VersionRange::new(
-            AiApiVersion::new(2, 0, 0),
-            AiApiVersion::new(1, 0, 0),
-        );
+        let result = VersionRange::new(AiApiVersion::new(2, 0, 0), AiApiVersion::new(1, 0, 0));
 
-        assert_eq!(
-            result,
-            Err(VersionRangeError::InvertedRange)
-        );
+        assert_eq!(result, Err(VersionRangeError::InvertedRange));
     }
 
     #[test]
     fn exact_ranges_are_recognized() {
         let version = AiApiVersion::new(1, 0, 0);
 
-        let range = VersionRange::new(version, version)
-            .expect("valid range");
+        let range = VersionRange::new(version, version).expect("valid range");
 
         assert!(range.is_exact());
     }
@@ -1023,15 +914,9 @@ mod tests {
 
         let decision = policy.check(current);
 
-        assert_eq!(
-            decision.compatibility(),
-            Compatibility::Compatible
-        );
+        assert_eq!(decision.compatibility(), Compatibility::Compatible);
 
-        assert_eq!(
-            decision.reason(),
-            CompatibilityReason::ExactMatch
-        );
+        assert_eq!(decision.reason(), CompatibilityReason::ExactMatch);
 
         assert!(decision.is_compatible_without_migration());
     }
@@ -1042,19 +927,11 @@ mod tests {
 
         let policy = exact_ai_policy(current);
 
-        let decision = policy.check(
-            AiModelSchemaVersion::new(1, 1, 0)
-        );
+        let decision = policy.check(AiModelSchemaVersion::new(1, 1, 0));
 
-        assert_eq!(
-            decision.compatibility(),
-            Compatibility::Incompatible
-        );
+        assert_eq!(decision.compatibility(), Compatibility::Incompatible);
 
-        assert_eq!(
-            decision.reason(),
-            CompatibilityReason::FutureVersion
-        );
+        assert_eq!(decision.reason(), CompatibilityReason::FutureVersion);
 
         assert!(decision.must_reject());
     }
@@ -1063,64 +940,32 @@ mod tests {
     fn unsupported_historical_versions_are_rejected() {
         let current = AiArtifactFormatVersion::new(2, 0, 0);
 
-        let range = VersionRange::new(
-            AiArtifactFormatVersion::new(1, 5, 0),
-            current,
-        )
-        .expect("valid range");
+        let range =
+            VersionRange::new(AiArtifactFormatVersion::new(1, 5, 0), current).expect("valid range");
 
-        let policy = AiVersionPolicy::new(
-            current,
-            range,
-            false,
-        )
-        .expect("valid policy");
+        let policy = AiVersionPolicy::new(current, range, false).expect("valid policy");
 
-        let decision = policy.check(
-            AiArtifactFormatVersion::new(1, 4, 9)
-        );
+        let decision = policy.check(AiArtifactFormatVersion::new(1, 4, 9));
 
-        assert_eq!(
-            decision.compatibility(),
-            Compatibility::Incompatible
-        );
+        assert_eq!(decision.compatibility(), Compatibility::Incompatible);
 
-        assert_eq!(
-            decision.reason(),
-            CompatibilityReason::OutsideAllowedRange
-        );
+        assert_eq!(decision.reason(), CompatibilityReason::OutsideAllowedRange);
     }
 
     #[test]
     fn supported_historical_versions_require_migration_by_default() {
         let current = AiModelSchemaVersion::new(2, 0, 0);
 
-        let range = VersionRange::new(
-            AiModelSchemaVersion::new(1, 0, 0),
-            current,
-        )
-        .expect("valid range");
+        let range =
+            VersionRange::new(AiModelSchemaVersion::new(1, 0, 0), current).expect("valid range");
 
-        let policy = AiVersionPolicy::new(
-            current,
-            range,
-            false,
-        )
-        .expect("valid policy");
+        let policy = AiVersionPolicy::new(current, range, false).expect("valid policy");
 
-        let decision = policy.check(
-            AiModelSchemaVersion::new(1, 5, 0)
-        );
+        let decision = policy.check(AiModelSchemaVersion::new(1, 5, 0));
 
-        assert_eq!(
-            decision.compatibility(),
-            Compatibility::RequiresMigration
-        );
+        assert_eq!(decision.compatibility(), Compatibility::RequiresMigration);
 
-        assert_eq!(
-            decision.reason(),
-            CompatibilityReason::MajorVersionMismatch
-        );
+        assert_eq!(decision.reason(), CompatibilityReason::MajorVersionMismatch);
 
         assert!(decision.requires_migration());
     }
@@ -1129,59 +974,29 @@ mod tests {
     fn older_same_major_versions_require_migration_by_default() {
         let current = AiOperationSetVersion::new(1, 3, 0);
 
-        let range = VersionRange::new(
-            AiOperationSetVersion::new(1, 0, 0),
-            current,
-        )
-        .expect("valid range");
+        let range =
+            VersionRange::new(AiOperationSetVersion::new(1, 0, 0), current).expect("valid range");
 
-        let policy = AiVersionPolicy::new(
-            current,
-            range,
-            false,
-        )
-        .expect("valid policy");
+        let policy = AiVersionPolicy::new(current, range, false).expect("valid policy");
 
-        let decision = policy.check(
-            AiOperationSetVersion::new(1, 2, 0)
-        );
+        let decision = policy.check(AiOperationSetVersion::new(1, 2, 0));
 
-        assert_eq!(
-            decision.compatibility(),
-            Compatibility::RequiresMigration
-        );
+        assert_eq!(decision.compatibility(), Compatibility::RequiresMigration);
 
-        assert_eq!(
-            decision.reason(),
-            CompatibilityReason::MigrationRequired
-        );
+        assert_eq!(decision.reason(), CompatibilityReason::MigrationRequired);
     }
 
     #[test]
     fn older_same_major_versions_can_be_explicitly_supported() {
         let current = AiApiVersion::new(1, 4, 0);
 
-        let range = VersionRange::new(
-            AiApiVersion::new(1, 0, 0),
-            current,
-        )
-        .expect("valid range");
+        let range = VersionRange::new(AiApiVersion::new(1, 0, 0), current).expect("valid range");
 
-        let policy = AiVersionPolicy::new(
-            current,
-            range,
-            true,
-        )
-        .expect("valid policy");
+        let policy = AiVersionPolicy::new(current, range, true).expect("valid policy");
 
-        let decision = policy.check(
-            AiApiVersion::new(1, 2, 0)
-        );
+        let decision = policy.check(AiApiVersion::new(1, 2, 0));
 
-        assert_eq!(
-            decision.compatibility(),
-            Compatibility::Compatible
-        );
+        assert_eq!(decision.compatibility(), Compatibility::Compatible);
 
         assert_eq!(
             decision.reason(),
@@ -1191,23 +1006,14 @@ mod tests {
 
     #[test]
     fn current_version_must_belong_to_supported_range() {
-        let range = VersionRange::new(
-            AiApiVersion::new(1, 0, 0),
-            AiApiVersion::new(1, 2, 0),
-        )
-        .expect("valid range");
+        let range = VersionRange::new(AiApiVersion::new(1, 0, 0), AiApiVersion::new(1, 2, 0))
+            .expect("valid range");
 
-        let result = AiVersionPolicy::new(
-            AiApiVersion::new(1, 3, 0),
-            range,
-            false,
-        );
+        let result = AiVersionPolicy::new(AiApiVersion::new(1, 3, 0), range, false);
 
         assert_eq!(
             result,
-            Err(
-                VersionPolicyError::CurrentOutsideSupportedRange
-            )
+            Err(VersionPolicyError::CurrentOutsideSupportedRange)
         );
     }
 
@@ -1219,12 +1025,10 @@ mod tests {
     fn ai_versions_serialize_and_deserialize() {
         let original = AiModelSchemaVersion::new(3, 4, 5);
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialization succeeds");
+        let encoded = serde_json::to_string(&original).expect("serialization succeeds");
 
         let decoded: AiModelSchemaVersion =
-            serde_json::from_str(&encoded)
-                .expect("deserialization succeeds");
+            serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert_eq!(original, decoded);
     }
@@ -1237,12 +1041,10 @@ mod tests {
         )
         .expect("valid range");
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialization succeeds");
+        let encoded = serde_json::to_string(&original).expect("serialization succeeds");
 
         let decoded: VersionRange<AiArtifactFormatVersion> =
-            serde_json::from_str(&encoded)
-                .expect("deserialization succeeds");
+            serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert_eq!(original, decoded);
         assert!(decoded.validate().is_ok());
@@ -1252,25 +1054,15 @@ mod tests {
     fn compatibility_policy_round_trip() {
         let current = AiSemanticVersion::new(1, 2, 0);
 
-        let range = VersionRange::new(
-            AiSemanticVersion::new(1, 0, 0),
-            current,
-        )
-        .expect("valid range");
+        let range =
+            VersionRange::new(AiSemanticVersion::new(1, 0, 0), current).expect("valid range");
 
-        let original = AiVersionPolicy::new(
-            current,
-            range,
-            false,
-        )
-        .expect("valid policy");
+        let original = AiVersionPolicy::new(current, range, false).expect("valid policy");
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialization succeeds");
+        let encoded = serde_json::to_string(&original).expect("serialization succeeds");
 
         let decoded: AiVersionPolicy<AiSemanticVersion> =
-            serde_json::from_str(&encoded)
-                .expect("deserialization succeeds");
+            serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert!(decoded.validate().is_ok());
 
@@ -1283,15 +1075,9 @@ mod tests {
 
     #[test]
     fn all_initial_ai_contract_versions_are_defined() {
-        assert_eq!(
-            INITIAL_AI_API_VERSION,
-            AiApiVersion::new(1, 0, 0)
-        );
+        assert_eq!(INITIAL_AI_API_VERSION, AiApiVersion::new(1, 0, 0));
 
-        assert_eq!(
-            INITIAL_AI_SEMANTIC_VERSION,
-            AiSemanticVersion::new(1, 0, 0)
-        );
+        assert_eq!(INITIAL_AI_SEMANTIC_VERSION, AiSemanticVersion::new(1, 0, 0));
 
         assert_eq!(
             INITIAL_AI_MODEL_SCHEMA_VERSION,

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -195,24 +194,10 @@ pub const OPTIMIZATION_API_VERSION: u16 = 1;
 
 /// Public planning contracts.
 pub use planning::{
-    AnalysisId,
-    CostDimension,
-    CostEstimate,
-    OptimizationCandidate,
-    OptimizationObjective,
-    OptimizationPlan,
-    OptimizationPlanStep,
-    OptimizationPlanner,
-    OptimizationPlanningContext,
-    OptimizationPlanningPolicy,
-    PlanningDecision,
-    PlanningError,
-    PlanningEvidence,
-    PlanningResult,
-    PreservationContract,
-    RepresentationId,
-    ResourceId,
-    TransformationContract,
+    AnalysisId, CostDimension, CostEstimate, OptimizationCandidate, OptimizationObjective,
+    OptimizationPlan, OptimizationPlanStep, OptimizationPlanner, OptimizationPlanningContext,
+    OptimizationPlanningPolicy, PlanningDecision, PlanningError, PlanningEvidence, PlanningResult,
+    PreservationContract, RepresentationId, ResourceId, TransformationContract,
     OPTIMIZATION_PLANNING_API_VERSION,
 };
 
@@ -222,17 +207,9 @@ pub use planning::{
 
 /// Public policy contracts.
 pub use policies::{
-    OptimizationPolicy,
-    OptimizationPolicySet,
-    OptimizationPoliciesApiVersionPlaceholder,
-    PolicyError,
-    PolicyId,
-    PolicyPatch,
-    PolicyResult,
-    PolicyValue,
-    PolicyVersion,
-    ResolvedOptimizationPolicy,
-    OPTIMIZATION_POLICIES_API_VERSION,
+    OptimizationPoliciesApiVersionPlaceholder, OptimizationPolicy, OptimizationPolicySet,
+    PolicyError, PolicyId, PolicyPatch, PolicyResult, PolicyValue, PolicyVersion,
+    ResolvedOptimizationPolicy, OPTIMIZATION_POLICIES_API_VERSION,
 };
 
 // ============================================================================
@@ -241,20 +218,8 @@ pub use policies::{
 
 /// Public cost-model contracts.
 pub use cost_model::{
-    AnalyticalCostModel,
-    CostCoefficient,
-    CostModel,
-    CostModelError,
-    CostProfile,
-    EstimatedCost,
-    MetricId,
-    ModelId,
-    Objective,
-    ObjectiveWeight,
-    ProfileId,
-    Quantity,
-    UnitId,
-    Workload,
+    AnalyticalCostModel, CostCoefficient, CostModel, CostModelError, CostProfile, EstimatedCost,
+    MetricId, ModelId, Objective, ObjectiveWeight, ProfileId, Quantity, UnitId, Workload,
 };
 
 // ============================================================================
@@ -263,16 +228,9 @@ pub use cost_model::{
 
 /// Public profitability contracts.
 pub use profitability::{
-    Improvement,
-    ObjectiveDirection,
-    ProfitabilityAssessment,
-    ProfitabilityError,
-    ProfitabilityEvaluator,
-    ProfitabilityPolicy,
-    ProfitabilityResult,
-    ProfitabilityStatus,
-    UncertaintyMode,
-    PROFITABILITY_API_VERSION,
+    Improvement, ObjectiveDirection, ProfitabilityAssessment, ProfitabilityError,
+    ProfitabilityEvaluator, ProfitabilityPolicy, ProfitabilityResult, ProfitabilityStatus,
+    UncertaintyMode, PROFITABILITY_API_VERSION,
 };
 
 // ============================================================================
@@ -281,14 +239,8 @@ pub use profitability::{
 
 /// Public optimization decision contracts.
 pub use decisions::{
-    DecisionDisposition,
-    DecisionError,
-    DecisionReason,
-    DecisionSummary,
-    OptimizationDecisionLedger,
-    OptimizationDecisionRecord,
-    ProfitabilityEvidence,
-    DecisionResult,
+    DecisionDisposition, DecisionError, DecisionReason, DecisionResult, DecisionSummary,
+    OptimizationDecisionLedger, OptimizationDecisionRecord, ProfitabilityEvidence,
     OPTIMIZATION_DECISIONS_API_VERSION,
 };
 
@@ -298,13 +250,8 @@ pub use decisions::{
 
 /// Public optimization validation contracts.
 pub use validation::{
-    CandidateValidation,
-    OptimizationValidationError,
-    OptimizationValidationPolicy,
-    OptimizationValidator,
-    PlanValidation,
-    ValidationResult,
-    OPTIMIZATION_VALIDATION_API_VERSION,
+    CandidateValidation, OptimizationValidationError, OptimizationValidationPolicy,
+    OptimizationValidator, PlanValidation, ValidationResult, OPTIMIZATION_VALIDATION_API_VERSION,
 };
 
 // ============================================================================
@@ -350,49 +297,31 @@ mod tests {
 
     #[test]
     fn planning_api_is_available() {
-        assert_eq!(
-            OPTIMIZATION_PLANNING_API_VERSION,
-            1
-        );
+        assert_eq!(OPTIMIZATION_PLANNING_API_VERSION, 1);
     }
 
     #[test]
     fn policy_api_is_available() {
-        assert_eq!(
-            OPTIMIZATION_POLICIES_API_VERSION,
-            1
-        );
+        assert_eq!(OPTIMIZATION_POLICIES_API_VERSION, 1);
     }
 
     #[test]
     fn profitability_api_is_available() {
-        assert_eq!(
-            PROFITABILITY_API_VERSION,
-            1
-        );
+        assert_eq!(PROFITABILITY_API_VERSION, 1);
     }
 
     #[test]
     fn decisions_api_is_available() {
-        assert_eq!(
-            OPTIMIZATION_DECISIONS_API_VERSION,
-            1
-        );
+        assert_eq!(OPTIMIZATION_DECISIONS_API_VERSION, 1);
     }
 
     #[test]
     fn validation_api_is_available() {
-        assert_eq!(
-            OPTIMIZATION_VALIDATION_API_VERSION,
-            1
-        );
+        assert_eq!(OPTIMIZATION_VALIDATION_API_VERSION, 1);
     }
 
     #[test]
     fn ownership_description_is_available() {
-        assert!(
-            optimization_ownership()
-                .contains("pass execution")
-        );
+        assert!(optimization_ownership().contains("pass execution"));
     }
 }

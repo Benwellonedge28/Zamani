@@ -548,11 +548,7 @@ impl BudgetRequest {
     }
 
     /// Adds resource units to an existing request.
-    pub fn add(
-        &mut self,
-        resource: BudgetResource,
-        amount: u64,
-    ) -> Result<(), BudgetRequestError> {
+    pub fn add(&mut self, resource: BudgetResource, amount: u64) -> Result<(), BudgetRequestError> {
         let current = self.amounts.get(&resource).copied().unwrap_or(0);
 
         let combined = current
@@ -564,10 +560,7 @@ impl BudgetRequest {
     }
 
     /// Adds one unit to a resource.
-    pub fn add_one(
-        &mut self,
-        resource: BudgetResource,
-    ) -> Result<(), BudgetRequestError> {
+    pub fn add_one(&mut self, resource: BudgetResource) -> Result<(), BudgetRequestError> {
         self.add(resource, 1)
     }
 
@@ -588,7 +581,9 @@ impl BudgetRequest {
 
     /// Returns all resource requirements in deterministic order.
     pub fn iter(&self) -> impl Iterator<Item = (BudgetResource, u64)> + '_ {
-        self.amounts.iter().map(|(&resource, &amount)| (resource, amount))
+        self.amounts
+            .iter()
+            .map(|(&resource, &amount)| (resource, amount))
     }
 
     /// Returns the request as a deterministic vector.
@@ -713,9 +708,7 @@ impl fmt::Display for BudgetError {
                 )
             }
 
-            Self::SynchronizationFailure => {
-                formatter.write_str("budget synchronization failure")
-            }
+            Self::SynchronizationFailure => formatter.write_str("budget synchronization failure"),
         }
     }
 }
@@ -783,10 +776,7 @@ impl BudgetSnapshot {
     }
 
     /// Returns the snapshot for one resource, if configured.
-    pub fn resource(
-        &self,
-        resource: BudgetResource,
-    ) -> Option<BudgetResourceSnapshot> {
+    pub fn resource(&self, resource: BudgetResource) -> Option<BudgetResourceSnapshot> {
         self.resources
             .iter()
             .copied()
@@ -889,9 +879,7 @@ impl MemoryBudget {
             return Err(BudgetConfigError::DuplicateResource { resource });
         }
 
-        state
-            .limits
-            .insert(resource, BudgetLimit::new(capacity));
+        state.limits.insert(resource, BudgetLimit::new(capacity));
 
         Ok(())
     }
@@ -899,10 +887,7 @@ impl MemoryBudget {
     /// Returns the configured capacity of a resource.
     ///
     /// `None` means the resource is not configured by this budget.
-    pub fn capacity(
-        &self,
-        resource: BudgetResource,
-    ) -> Result<Option<u64>, BudgetError> {
+    pub fn capacity(&self, resource: BudgetResource) -> Result<Option<u64>, BudgetError> {
         let state = self.lock()?;
         Ok(state.limits.get(&resource).map(|limit| limit.capacity()))
     }
@@ -977,10 +962,7 @@ impl MemoryBudget {
     /// Atomically reserves all resources in a request.
     ///
     /// On failure, **no resource is modified**.
-    pub fn reserve(
-        &self,
-        request: BudgetRequest,
-    ) -> Result<BudgetReservation, BudgetError> {
+    pub fn reserve(&self, request: BudgetRequest) -> Result<BudgetReservation, BudgetError> {
         let mut state = self.lock()?;
 
         Self::check_locked(&state, &request)?;
@@ -1006,10 +988,7 @@ impl MemoryBudget {
     ///
     /// This is useful for cumulative accounting where usage is deliberately
     /// retained until an explicit release.
-    pub fn consume(
-        &self,
-        request: &BudgetRequest,
-    ) -> Result<(), BudgetError> {
+    pub fn consume(&self, request: &BudgetRequest) -> Result<(), BudgetError> {
         let mut state = self.lock()?;
 
         Self::check_locked(&state, request)?;
@@ -1032,10 +1011,7 @@ impl MemoryBudget {
     /// Every resource must have enough current usage for the release.
     ///
     /// The release is atomic: if one dimension fails, no dimension is changed.
-    pub fn release(
-        &self,
-        request: &BudgetRequest,
-    ) -> Result<(), BudgetError> {
+    pub fn release(&self, request: &BudgetRequest) -> Result<(), BudgetError> {
         let mut state = self.lock()?;
 
         Self::check_release_locked(&state, request)?;
@@ -1043,13 +1019,14 @@ impl MemoryBudget {
         for (resource, amount) in request.iter() {
             let current = state.used.get(&resource).copied().unwrap_or(0);
 
-            let new_value = current
-                .checked_sub(amount)
-                .ok_or(BudgetError::ReleaseExceedsUsage {
-                    resource,
-                    used: current,
-                    release: amount,
-                })?;
+            let new_value =
+                current
+                    .checked_sub(amount)
+                    .ok_or(BudgetError::ReleaseExceedsUsage {
+                        resource,
+                        used: current,
+                        release: amount,
+                    })?;
 
             if new_value == 0 {
                 state.used.remove(&resource);
@@ -1078,10 +1055,7 @@ impl MemoryBudget {
     }
 
     /// Checks all request dimensions while holding the accounting lock.
-    fn check_locked(
-        state: &BudgetState,
-        request: &BudgetRequest,
-    ) -> Result<(), BudgetError> {
+    fn check_locked(state: &BudgetState, request: &BudgetRequest) -> Result<(), BudgetError> {
         for (resource, requested) in request.iter() {
             let limit = match state.limits.get(&resource) {
                 Some(limit) => limit.capacity(),
@@ -1554,11 +1528,8 @@ mod tests {
 
     #[test]
     fn zero_capacity_resource_is_valid_but_rejects_positive_request() {
-        let budget = MemoryBudget::new(
-            "zero",
-            [(BudgetResource::DeviceBytes, 0)],
-        )
-        .expect("valid configuration");
+        let budget = MemoryBudget::new("zero", [(BudgetResource::DeviceBytes, 0)])
+            .expect("valid configuration");
 
         let request = BudgetRequest::new()
             .with(BudgetResource::DeviceBytes, 1)
@@ -1615,36 +1586,22 @@ mod tests {
 
     #[test]
     fn standard_device_request_contains_required_dimensions() {
-        let request =
-            temporary_device_state_request(1024, 64).expect("request");
+        let request = temporary_device_state_request(1024, 64).expect("request");
 
         assert_eq!(request.get(BudgetResource::DeviceBytes), 1024);
-        assert_eq!(
-            request.get(BudgetResource::TemporaryDeviceBytes),
-            1024
-        );
+        assert_eq!(request.get(BudgetResource::TemporaryDeviceBytes), 1024);
         assert_eq!(request.get(BudgetResource::StateBytes), 1024);
-        assert_eq!(
-            request.get(BudgetResource::TemporaryStateBytes),
-            1024
-        );
+        assert_eq!(request.get(BudgetResource::TemporaryStateBytes), 1024);
         assert_eq!(request.get(BudgetResource::StateElements), 64);
         assert_eq!(request.get(BudgetResource::Allocations), 1);
     }
 
     #[test]
     fn distributed_request_tracks_partitions() {
-        let request =
-            distributed_state_request(4096, 8, 1024).expect("request");
+        let request = distributed_state_request(4096, 8, 1024).expect("request");
 
-        assert_eq!(
-            request.get(BudgetResource::DistributedBytes),
-            4096
-        );
-        assert_eq!(
-            request.get(BudgetResource::DistributedPartitions),
-            8
-        );
+        assert_eq!(request.get(BudgetResource::DistributedBytes), 4096);
+        assert_eq!(request.get(BudgetResource::DistributedPartitions), 8);
         assert_eq!(request.get(BudgetResource::StateElements), 1024);
     }
 
@@ -1673,11 +1630,7 @@ mod tests {
         use std::thread;
 
         let budget = Arc::new(
-            MemoryBudget::new(
-                "concurrent",
-                [(BudgetResource::Allocations, 100)],
-            )
-            .expect("budget"),
+            MemoryBudget::new("concurrent", [(BudgetResource::Allocations, 100)]).expect("budget"),
         );
 
         let mut handles = Vec::new();
@@ -1699,17 +1652,11 @@ mod tests {
             .map(|handle| handle.join().expect("thread"))
             .collect::<Vec<_>>();
 
-        assert_eq!(
-            budget.used(BudgetResource::Allocations),
-            100
-        );
+        assert_eq!(budget.used(BudgetResource::Allocations), 100);
 
         drop(reservations);
 
-        assert_eq!(
-            budget.used(BudgetResource::Allocations),
-            0
-        );
+        assert_eq!(budget.used(BudgetResource::Allocations), 0);
     }
 
     #[test]

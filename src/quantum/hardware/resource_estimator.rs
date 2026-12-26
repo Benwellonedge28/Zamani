@@ -166,17 +166,21 @@ impl fmt::Display for ResourceEstimationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput { field, reason } => {
-                write!(formatter, "invalid resource-estimation input `{field}`: {reason}")
+                write!(
+                    formatter,
+                    "invalid resource-estimation input `{field}`: {reason}"
+                )
             }
             Self::ArithmeticOverflow { operation } => {
-                write!(formatter, "resource-estimation arithmetic overflow: {operation}")
+                write!(
+                    formatter,
+                    "resource-estimation arithmetic overflow: {operation}"
+                )
             }
             Self::Unrepresentable { resource } => {
                 write!(formatter, "resource cannot be represented: {resource}")
             }
-            Self::EmptyBatch => {
-                formatter.write_str("resource-estimation batch cannot be empty")
-            }
+            Self::EmptyBatch => formatter.write_str("resource-estimation batch cannot be empty"),
         }
     }
 }
@@ -270,15 +274,11 @@ impl EstimateDiagnosticCode {
             Self::CostUnavailable => "cost_unavailable",
             Self::BackendLimitUnavailable => "backend_limit_unavailable",
             Self::CapabilityUnavailable => "capability_unavailable",
-            Self::SequentialExecutionAssumption => {
-                "sequential_execution_assumption"
-            }
+            Self::SequentialExecutionAssumption => "sequential_execution_assumption",
             Self::ParallelismUnknown => "parallelism_unknown",
             Self::RoutingOverheadUnknown => "routing_overhead_unknown",
             Self::SchedulingOverheadUnknown => "scheduling_overhead_unknown",
-            Self::CalibrationTimingUnavailable => {
-                "calibration_timing_unavailable"
-            }
+            Self::CalibrationTimingUnavailable => "calibration_timing_unavailable",
             Self::ResourceLimitExceeded => "resource_limit_exceeded",
             Self::CapabilityMissing => "capability_missing",
             Self::ApproximationUsed => "approximation_used",
@@ -333,12 +333,7 @@ impl EstimateDiagnostic {
         subject: &'static str,
         message: impl Into<String>,
     ) -> Self {
-        Self::new(
-            EstimateDiagnosticSeverity::Info,
-            code,
-            subject,
-            message,
-        )
+        Self::new(EstimateDiagnosticSeverity::Info, code, subject, message)
     }
 
     /// Creates a warning diagnostic.
@@ -347,12 +342,7 @@ impl EstimateDiagnostic {
         subject: &'static str,
         message: impl Into<String>,
     ) -> Self {
-        Self::new(
-            EstimateDiagnosticSeverity::Warning,
-            code,
-            subject,
-            message,
-        )
+        Self::new(EstimateDiagnosticSeverity::Warning, code, subject, message)
     }
 
     /// Creates an error diagnostic.
@@ -361,12 +351,7 @@ impl EstimateDiagnostic {
         subject: &'static str,
         message: impl Into<String>,
     ) -> Self {
-        Self::new(
-            EstimateDiagnosticSeverity::Error,
-            code,
-            subject,
-            message,
-        )
+        Self::new(EstimateDiagnosticSeverity::Error, code, subject, message)
     }
 
     /// Returns the stable machine-readable code.
@@ -686,9 +671,7 @@ impl WorkloadShape {
             });
         }
 
-        if self.operations.total_operations > 0
-            && self.depth > self.operations.total_operations
-        {
+        if self.operations.total_operations > 0 && self.depth > self.operations.total_operations {
             return Err(ResourceEstimationError::InvalidInput {
                 field: "depth",
                 reason: "circuit depth cannot exceed total operation count",
@@ -720,32 +703,29 @@ impl DurationNanos {
 
     /// Creates a duration from microseconds.
     pub fn from_micros(micros: u64) -> Result<Self, ResourceEstimationError> {
-        micros
-            .checked_mul(NANOS_PER_MICROSECOND)
-            .map(Self)
-            .ok_or(ResourceEstimationError::ArithmeticOverflow {
+        micros.checked_mul(NANOS_PER_MICROSECOND).map(Self).ok_or(
+            ResourceEstimationError::ArithmeticOverflow {
                 operation: "microseconds_to_nanoseconds",
-            })
+            },
+        )
     }
 
     /// Creates a duration from milliseconds.
     pub fn from_millis(millis: u64) -> Result<Self, ResourceEstimationError> {
-        millis
-            .checked_mul(NANOS_PER_MILLISECOND)
-            .map(Self)
-            .ok_or(ResourceEstimationError::ArithmeticOverflow {
+        millis.checked_mul(NANOS_PER_MILLISECOND).map(Self).ok_or(
+            ResourceEstimationError::ArithmeticOverflow {
                 operation: "milliseconds_to_nanoseconds",
-            })
+            },
+        )
     }
 
     /// Creates a duration from seconds.
     pub fn from_secs(seconds: u64) -> Result<Self, ResourceEstimationError> {
-        seconds
-            .checked_mul(NANOS_PER_SECOND)
-            .map(Self)
-            .ok_or(ResourceEstimationError::ArithmeticOverflow {
+        seconds.checked_mul(NANOS_PER_SECOND).map(Self).ok_or(
+            ResourceEstimationError::ArithmeticOverflow {
                 operation: "seconds_to_nanoseconds",
-            })
+            },
+        )
     }
 
     /// Returns nanoseconds.
@@ -833,10 +813,7 @@ impl OperationTiming {
     }
 
     /// Creates timing with explicit latency.
-    pub const fn with_latency(
-        duration: DurationNanos,
-        latency: DurationNanos,
-    ) -> Self {
+    pub const fn with_latency(duration: DurationNanos, latency: DurationNanos) -> Self {
         Self { duration, latency }
     }
 
@@ -1319,11 +1296,7 @@ pub struct ResourceLimitCheck {
 }
 
 impl ResourceLimitCheck {
-    fn new(
-        resource: &'static str,
-        required: u64,
-        available: u64,
-    ) -> Self {
+    fn new(resource: &'static str, required: u64, available: u64) -> Self {
         let status = if available == 0 {
             RequirementStatus::Unknown
         } else if required <= available {
@@ -1358,12 +1331,7 @@ pub struct CapabilityCheck {
 }
 
 impl CapabilityCheck {
-    fn evaluate(
-        capability: &'static str,
-        required: bool,
-        available: bool,
-        known: bool,
-    ) -> Self {
+    fn evaluate(capability: &'static str, required: bool, available: bool, known: bool) -> Self {
         Self {
             capability,
             required,
@@ -1612,46 +1580,31 @@ impl ResourceEstimator {
     }
 
     /// Attaches a backend resource profile.
-    pub const fn with_backend_profile(
-        mut self,
-        backend: BackendResourceProfile,
-    ) -> Self {
+    pub const fn with_backend_profile(mut self, backend: BackendResourceProfile) -> Self {
         self.backend = Some(backend);
         self
     }
 
     /// Attaches timing information.
-    pub const fn with_timing_profile(
-        mut self,
-        timing: TimingProfile,
-    ) -> Self {
+    pub const fn with_timing_profile(mut self, timing: TimingProfile) -> Self {
         self.timing = timing;
         self
     }
 
     /// Attaches pricing information.
-    pub const fn with_pricing_profile(
-        mut self,
-        pricing: PricingProfile,
-    ) -> Self {
+    pub const fn with_pricing_profile(mut self, pricing: PricingProfile) -> Self {
         self.pricing = pricing;
         self
     }
 
     /// Attaches capability information.
-    pub const fn with_capabilities(
-        mut self,
-        capabilities: AvailableCapabilities,
-    ) -> Self {
+    pub const fn with_capabilities(mut self, capabilities: AvailableCapabilities) -> Self {
         self.capabilities = Some(capabilities);
         self
     }
 
     /// Changes estimation options.
-    pub const fn with_options(
-        mut self,
-        options: EstimationOptions,
-    ) -> Self {
+    pub const fn with_options(mut self, options: EstimationOptions) -> Self {
         self.options = options;
         self
     }
@@ -1748,9 +1701,7 @@ impl ResourceEstimator {
                 self.sequential_duration(workload)?
             }
 
-            ParallelismModel::DepthBased => {
-                self.depth_based_duration(workload, diagnostics)?
-            }
+            ParallelismModel::DepthBased => self.depth_based_duration(workload, diagnostics)?,
 
             ParallelismModel::ExplicitLayerTiming => {
                 diagnostics.push(EstimateDiagnostic::warning(
@@ -1812,61 +1763,38 @@ impl ResourceEstimator {
     ) -> Result<DurationNanos, ResourceEstimationError> {
         let mut total = DurationNanos::ZERO;
 
-        total = total.checked_add(
-            self.class_duration(
-                workload.operations.single_qubit_operations,
-                self.timing.single_qubit,
-            )?,
-        )?;
+        total = total.checked_add(self.class_duration(
+            workload.operations.single_qubit_operations,
+            self.timing.single_qubit,
+        )?)?;
+
+        total = total.checked_add(self.class_duration(
+            workload.operations.two_qubit_operations,
+            self.timing.two_qubit,
+        )?)?;
+
+        total = total.checked_add(self.class_duration(
+            workload.operations.three_qubit_operations,
+            self.timing.three_qubit,
+        )?)?;
+
+        total = total.checked_add(self.class_duration(
+            workload.operations.multi_qubit_operations,
+            self.timing.multi_qubit,
+        )?)?;
 
         total = total.checked_add(
-            self.class_duration(
-                workload.operations.two_qubit_operations,
-                self.timing.two_qubit,
-            )?,
+            self.class_duration(workload.operations.measurements, self.timing.measurement)?,
         )?;
 
-        total = total.checked_add(
-            self.class_duration(
-                workload.operations.three_qubit_operations,
-                self.timing.three_qubit,
-            )?,
-        )?;
+        total = total
+            .checked_add(self.class_duration(workload.operations.resets, self.timing.reset)?)?;
 
-        total = total.checked_add(
-            self.class_duration(
-                workload.operations.multi_qubit_operations,
-                self.timing.multi_qubit,
-            )?,
-        )?;
+        total = total
+            .checked_add(self.class_duration(workload.operations.barriers, self.timing.barrier)?)?;
 
-        total = total.checked_add(
-            self.class_duration(
-                workload.operations.measurements,
-                self.timing.measurement,
-            )?,
-        )?;
-
-        total = total.checked_add(
-            self.class_duration(
-                workload.operations.resets,
-                self.timing.reset,
-            )?,
-        )?;
-
-        total = total.checked_add(
-            self.class_duration(
-                workload.operations.barriers,
-                self.timing.barrier,
-            )?,
-        )?;
-
-        total = total.checked_add(
-            self.class_duration(
-                workload.operations.delays,
-                self.timing.delay,
-            )?,
-        )?;
+        total = total
+            .checked_add(self.class_duration(workload.operations.delays, self.timing.delay)?)?;
 
         if workload.requires_dynamic_control {
             if let Some(latency) = self.timing.feed_forward {
@@ -1884,15 +1812,11 @@ impl ResourceEstimator {
     ) -> Result<DurationNanos, ResourceEstimationError> {
         let timing = self.depth_layer_duration(workload, diagnostics)?;
 
-        if self.options.include_routing_overhead
-            && workload.operations.two_qubit_operations > 0
-        {
+        if self.options.include_routing_overhead && workload.operations.two_qubit_operations > 0 {
             if let Some(routing) = self.timing.routing_operation {
-                let routing_count =
-                    workload.operations.two_qubit_operations;
+                let routing_count = workload.operations.two_qubit_operations;
 
-                let routing_time =
-                    routing.total()?.checked_mul(routing_count)?;
+                let routing_time = routing.total()?.checked_mul(routing_count)?;
 
                 return timing.checked_add(routing_time);
             }
@@ -1953,9 +1877,7 @@ impl ResourceEstimator {
                 .transpose()?;
 
             if let Some(terminal) = terminal {
-                duration = duration.checked_add(
-                    terminal.checked_mul(measurement_time)?,
-                )?;
+                duration = duration.checked_add(terminal.checked_mul(measurement_time)?)?;
             } else {
                 diagnostics.push(EstimateDiagnostic::warning(
                     EstimateDiagnosticCode::TimingUnavailable,
@@ -1997,19 +1919,15 @@ impl ResourceEstimator {
     }
 
     fn has_complete_timing_for(&self, workload: &WorkloadShape) -> bool {
-        let operation_timing_complete =
-            (workload.operations.single_qubit_operations == 0
-                || self.timing.single_qubit.is_some())
-                && (workload.operations.two_qubit_operations == 0
-                    || self.timing.two_qubit.is_some())
-                && (workload.operations.three_qubit_operations == 0
-                    || self.timing.three_qubit.is_some())
-                && (workload.operations.multi_qubit_operations == 0
-                    || self.timing.multi_qubit.is_some())
-                && (workload.operations.measurements == 0
-                    || self.timing.measurement.is_some())
-                && (workload.operations.resets == 0
-                    || self.timing.reset.is_some());
+        let operation_timing_complete = (workload.operations.single_qubit_operations == 0
+            || self.timing.single_qubit.is_some())
+            && (workload.operations.two_qubit_operations == 0 || self.timing.two_qubit.is_some())
+            && (workload.operations.three_qubit_operations == 0
+                || self.timing.three_qubit.is_some())
+            && (workload.operations.multi_qubit_operations == 0
+                || self.timing.multi_qubit.is_some())
+            && (workload.operations.measurements == 0 || self.timing.measurement.is_some())
+            && (workload.operations.resets == 0 || self.timing.reset.is_some());
 
         operation_timing_complete
     }
@@ -2044,8 +1962,7 @@ impl ResourceEstimator {
         }
 
         if let Some(rate) = self.pricing.cost_per_operation {
-            amount +=
-                rate * workload.operations.total_operations as f64;
+            amount += rate * workload.operations.total_operations as f64;
         }
 
         if let Some(rate) = self.pricing.cost_per_second {
@@ -2081,10 +1998,7 @@ impl ResourceEstimator {
     }
 
     /// Performs backend limit and capability preflight.
-    pub fn preflight(
-        &self,
-        workload: &WorkloadShape,
-    ) -> Option<ResourcePreflight> {
+    pub fn preflight(&self, workload: &WorkloadShape) -> Option<ResourcePreflight> {
         let backend = self.backend?;
 
         let mut resource_limits = Vec::new();
@@ -2144,10 +2058,7 @@ impl ResourceEstimator {
                     diagnostics.push(EstimateDiagnostic::warning(
                         EstimateDiagnosticCode::BackendLimitUnavailable,
                         check.resource,
-                        format!(
-                            "backend limit for {} is unspecified",
-                            check.resource
-                        ),
+                        format!("backend limit for {} is unspecified", check.resource),
                     ));
                 }
 
@@ -2251,12 +2162,8 @@ impl ResourceEstimator {
                 "logical_qubits",
                 "deterministic_seeding",
             ] {
-                capabilities_checks.push(CapabilityCheck::evaluate(
-                    capability,
-                    false,
-                    false,
-                    false,
-                ));
+                capabilities_checks
+                    .push(CapabilityCheck::evaluate(capability, false, false, false));
             }
 
             diagnostics.push(EstimateDiagnostic::warning(
@@ -2284,7 +2191,10 @@ impl ResourceEstimator {
             return Err(ResourceEstimationError::EmptyBatch);
         }
 
-        workloads.iter().map(|workload| self.estimate(workload)).collect()
+        workloads
+            .iter()
+            .map(|workload| self.estimate(workload))
+            .collect()
     }
 
     /// Estimates the aggregate resource requirements of a batch.
@@ -2312,35 +2222,33 @@ impl ResourceEstimator {
         let mut operations = OperationResourceRequirement::default();
 
         for estimate in &estimates {
-            physical_qubits =
-                physical_qubits.max(estimate.physical.qubits);
+            physical_qubits = physical_qubits.max(estimate.physical.qubits);
 
-            logical_qubits =
-                logical_qubits.max(estimate.logical.logical_qubits);
+            logical_qubits = logical_qubits.max(estimate.logical.logical_qubits);
 
-            depth = depth
-                .checked_add(estimate.depth)
-                .ok_or(ResourceEstimationError::ArithmeticOverflow {
+            depth = depth.checked_add(estimate.depth).ok_or(
+                ResourceEstimationError::ArithmeticOverflow {
                     operation: "batch_depth",
-                })?;
+                },
+            )?;
 
-            shots = shots
-                .checked_add(estimate.shots)
-                .ok_or(ResourceEstimationError::ArithmeticOverflow {
+            shots = shots.checked_add(estimate.shots).ok_or(
+                ResourceEstimationError::ArithmeticOverflow {
                     operation: "batch_shots",
-                })?;
+                },
+            )?;
 
-            executions = executions
-                .checked_add(estimate.executions)
-                .ok_or(ResourceEstimationError::ArithmeticOverflow {
+            executions = executions.checked_add(estimate.executions).ok_or(
+                ResourceEstimationError::ArithmeticOverflow {
                     operation: "batch_executions",
-                })?;
+                },
+            )?;
 
-            classical_bits = classical_bits
-                .checked_add(estimate.classical.bits)
-                .ok_or(ResourceEstimationError::ArithmeticOverflow {
+            classical_bits = classical_bits.checked_add(estimate.classical.bits).ok_or(
+                ResourceEstimationError::ArithmeticOverflow {
                     operation: "batch_classical_bits",
-                })?;
+                },
+            )?;
 
             operations.total_operations = operations
                 .total_operations
@@ -2351,36 +2259,28 @@ impl ResourceEstimator {
 
             operations.single_qubit_operations = operations
                 .single_qubit_operations
-                .checked_add(
-                    estimate.operations.single_qubit_operations,
-                )
+                .checked_add(estimate.operations.single_qubit_operations)
                 .ok_or(ResourceEstimationError::ArithmeticOverflow {
                     operation: "batch_single_qubit_operations",
                 })?;
 
             operations.two_qubit_operations = operations
                 .two_qubit_operations
-                .checked_add(
-                    estimate.operations.two_qubit_operations,
-                )
+                .checked_add(estimate.operations.two_qubit_operations)
                 .ok_or(ResourceEstimationError::ArithmeticOverflow {
                     operation: "batch_two_qubit_operations",
                 })?;
 
             operations.three_qubit_operations = operations
                 .three_qubit_operations
-                .checked_add(
-                    estimate.operations.three_qubit_operations,
-                )
+                .checked_add(estimate.operations.three_qubit_operations)
                 .ok_or(ResourceEstimationError::ArithmeticOverflow {
                     operation: "batch_three_qubit_operations",
                 })?;
 
             operations.multi_qubit_operations = operations
                 .multi_qubit_operations
-                .checked_add(
-                    estimate.operations.multi_qubit_operations,
-                )
+                .checked_add(estimate.operations.multi_qubit_operations)
                 .ok_or(ResourceEstimationError::ArithmeticOverflow {
                     operation: "batch_multi_qubit_operations",
                 })?;
@@ -2416,10 +2316,7 @@ impl ResourceEstimator {
 
         let mut diagnostics = Vec::new();
 
-        if estimates
-            .iter()
-            .any(|estimate| !estimate.has_duration())
-        {
+        if estimates.iter().any(|estimate| !estimate.has_duration()) {
             diagnostics.push(EstimateDiagnostic::warning(
                 EstimateDiagnosticCode::TimingUnavailable,
                 "batch.duration",
@@ -2518,10 +2415,7 @@ impl CapabilityCheck {
 // =============================================================================
 
 impl PartialOrd for EstimateDiagnostic {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.severity.cmp(&other.severity))
     }
 }
@@ -2536,53 +2430,25 @@ mod tests {
 
     fn basic_timing() -> TimingProfile {
         TimingProfile {
-            single_qubit: Some(OperationTiming::new(
-                DurationNanos::from_micros(1).unwrap(),
-            )),
-            two_qubit: Some(OperationTiming::new(
-                DurationNanos::from_micros(2).unwrap(),
-            )),
-            three_qubit: Some(OperationTiming::new(
-                DurationNanos::from_micros(3).unwrap(),
-            )),
-            multi_qubit: Some(OperationTiming::new(
-                DurationNanos::from_micros(4).unwrap(),
-            )),
-            measurement: Some(OperationTiming::new(
-                DurationNanos::from_micros(5).unwrap(),
-            )),
-            reset: Some(OperationTiming::new(
-                DurationNanos::from_micros(6).unwrap(),
-            )),
-            barrier: Some(OperationTiming::new(
-                DurationNanos::from_micros(1).unwrap(),
-            )),
-            delay: Some(OperationTiming::new(
-                DurationNanos::from_micros(1).unwrap(),
-            )),
-            feed_forward: Some(
-                DurationNanos::from_micros(7).unwrap(),
-            ),
-            routing_operation: Some(OperationTiming::new(
-                DurationNanos::from_micros(1).unwrap(),
-            )),
-            fixed_overhead: Some(
-                DurationNanos::from_micros(10).unwrap(),
-            ),
+            single_qubit: Some(OperationTiming::new(DurationNanos::from_micros(1).unwrap())),
+            two_qubit: Some(OperationTiming::new(DurationNanos::from_micros(2).unwrap())),
+            three_qubit: Some(OperationTiming::new(DurationNanos::from_micros(3).unwrap())),
+            multi_qubit: Some(OperationTiming::new(DurationNanos::from_micros(4).unwrap())),
+            measurement: Some(OperationTiming::new(DurationNanos::from_micros(5).unwrap())),
+            reset: Some(OperationTiming::new(DurationNanos::from_micros(6).unwrap())),
+            barrier: Some(OperationTiming::new(DurationNanos::from_micros(1).unwrap())),
+            delay: Some(OperationTiming::new(DurationNanos::from_micros(1).unwrap())),
+            feed_forward: Some(DurationNanos::from_micros(7).unwrap()),
+            routing_operation: Some(OperationTiming::new(DurationNanos::from_micros(1).unwrap())),
+            fixed_overhead: Some(DurationNanos::from_micros(10).unwrap()),
         }
     }
 
     #[test]
     fn duration_units_are_exact() {
-        assert_eq!(
-            DurationNanos::from_micros(1).unwrap().as_nanos(),
-            1_000
-        );
+        assert_eq!(DurationNanos::from_micros(1).unwrap().as_nanos(), 1_000);
 
-        assert_eq!(
-            DurationNanos::from_millis(1).unwrap().as_nanos(),
-            1_000_000
-        );
+        assert_eq!(DurationNanos::from_millis(1).unwrap().as_nanos(), 1_000_000);
 
         assert_eq!(
             DurationNanos::from_secs(1).unwrap().as_nanos(),
@@ -2624,8 +2490,7 @@ mod tests {
 
     #[test]
     fn circuit_constructor_is_valid() {
-        let workload =
-            WorkloadShape::circuit(4, 10, 20, 100);
+        let workload = WorkloadShape::circuit(4, 10, 20, 100);
 
         assert!(workload.validate().is_ok());
         assert_eq!(workload.logical_qubits, 4);
@@ -2664,10 +2529,7 @@ mod tests {
 
         let result = estimator.estimate(&workload).unwrap();
 
-        assert_eq!(
-            result.duration.duration.unwrap().as_nanos(),
-            4_000
-        );
+        assert_eq!(result.duration.duration.unwrap().as_nanos(), 4_000);
     }
 
     #[test]
@@ -2700,10 +2562,7 @@ mod tests {
 
         let result = estimator.estimate(&workload).unwrap();
 
-        assert_eq!(
-            result.duration.duration.unwrap().as_nanos(),
-            6_000
-        );
+        assert_eq!(result.duration.duration.unwrap().as_nanos(), 6_000);
     }
 
     #[test]
@@ -2724,9 +2583,7 @@ mod tests {
 
         let estimator = ResourceEstimator::new()
             .with_timing_profile(TimingProfile {
-                single_qubit: Some(OperationTiming::new(
-                    DurationNanos::from_micros(1).unwrap(),
-                )),
+                single_qubit: Some(OperationTiming::new(DurationNanos::from_micros(1).unwrap())),
                 ..TimingProfile::new()
             })
             .with_options(EstimationOptions {
@@ -2740,10 +2597,7 @@ mod tests {
 
         let result = estimator.estimate(&workload).unwrap();
 
-        assert_eq!(
-            result.duration.duration.unwrap().as_nanos(),
-            100_000
-        );
+        assert_eq!(result.duration.duration.unwrap().as_nanos(), 100_000);
     }
 
     #[test]
@@ -2764,9 +2618,7 @@ mod tests {
 
         let estimator = ResourceEstimator::new()
             .with_timing_profile(TimingProfile {
-                single_qubit: Some(OperationTiming::new(
-                    DurationNanos::from_micros(1).unwrap(),
-                )),
+                single_qubit: Some(OperationTiming::new(DurationNanos::from_micros(1).unwrap())),
                 ..TimingProfile::new()
             })
             .with_options(EstimationOptions {
@@ -2780,10 +2632,7 @@ mod tests {
 
         let result = estimator.estimate(&workload).unwrap();
 
-        assert_eq!(
-            result.duration.duration.unwrap().as_nanos(),
-            10_000
-        );
+        assert_eq!(result.duration.duration.unwrap().as_nanos(), 10_000);
     }
 
     #[test]
@@ -2815,10 +2664,7 @@ mod tests {
 
         let result = estimator.estimate(&workload).unwrap();
 
-        assert_eq!(
-            result.duration.duration.unwrap().as_nanos(),
-            11_000
-        );
+        assert_eq!(result.duration.duration.unwrap().as_nanos(), 11_000);
     }
 
     #[test]
@@ -2837,15 +2683,14 @@ mod tests {
             ..WorkloadShape::default()
         };
 
-        let estimator = ResourceEstimator::new()
-            .with_options(EstimationOptions {
-                parallelism: ParallelismModel::Sequential,
-                include_routing_overhead: false,
-                include_fixed_overhead: false,
-                multiply_by_shots: false,
-                multiply_by_executions: false,
-                calculate_cost: false,
-            });
+        let estimator = ResourceEstimator::new().with_options(EstimationOptions {
+            parallelism: ParallelismModel::Sequential,
+            include_routing_overhead: false,
+            include_fixed_overhead: false,
+            multiply_by_shots: false,
+            multiply_by_executions: false,
+            calculate_cost: false,
+        });
 
         let result = estimator.estimate(&workload);
 
@@ -2885,21 +2730,14 @@ mod tests {
 
         let result = estimator.estimate(&workload).unwrap();
 
-        assert_eq!(
-            result.cost.cost.unwrap().amount,
-            1.0
-        );
+        assert_eq!(result.cost.cost.unwrap().amount, 1.0);
 
-        assert_eq!(
-            result.cost.cost.unwrap().unit,
-            "USD"
-        );
+        assert_eq!(result.cost.cost.unwrap().unit, "USD");
     }
 
     #[test]
     fn missing_pricing_does_not_fabricate_cost() {
-        let workload =
-            WorkloadShape::circuit(2, 2, 2, 10);
+        let workload = WorkloadShape::circuit(2, 2, 2, 10);
 
         let estimator = ResourceEstimator::new();
 
@@ -2907,15 +2745,15 @@ mod tests {
 
         assert!(!result.has_cost());
 
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == EstimateDiagnosticCode::CostUnavailable
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == EstimateDiagnosticCode::CostUnavailable }));
     }
 
     #[test]
     fn backend_limit_preflight_detects_excess_qubits() {
-        let workload =
-            WorkloadShape::circuit(10, 2, 4, 100);
+        let workload = WorkloadShape::circuit(10, 2, 4, 100);
 
         let backend = BackendResourceProfile {
             max_qubits: 5,
@@ -2930,8 +2768,7 @@ mod tests {
             pricing_available: false,
         };
 
-        let estimator = ResourceEstimator::new()
-            .with_backend_profile(backend);
+        let estimator = ResourceEstimator::new().with_backend_profile(backend);
 
         let result = estimator.estimate(&workload).unwrap();
 
@@ -2940,20 +2777,17 @@ mod tests {
         assert!(!preflight.is_not_exceeded());
 
         assert!(preflight.resource_limits.iter().any(|check| {
-            check.resource == "max_qubits"
-                && check.status == RequirementStatus::Exceeded
+            check.resource == "max_qubits" && check.status == RequirementStatus::Exceeded
         }));
     }
 
     #[test]
     fn unknown_backend_limit_is_not_reported_as_zero_capacity() {
-        let workload =
-            WorkloadShape::circuit(2, 2, 2, 10);
+        let workload = WorkloadShape::circuit(2, 2, 2, 10);
 
         let backend = BackendResourceProfile::unknown();
 
-        let estimator = ResourceEstimator::new()
-            .with_backend_profile(backend);
+        let estimator = ResourceEstimator::new().with_backend_profile(backend);
 
         let result = estimator.estimate(&workload).unwrap();
 
@@ -3010,32 +2844,23 @@ mod tests {
 
         assert!(!preflight.is_not_exceeded());
 
-        assert!(preflight.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == EstimateDiagnosticCode::CapabilityMissing
-        }));
+        assert!(preflight
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == EstimateDiagnosticCode::CapabilityMissing }));
     }
 
     #[test]
     fn capability_not_required_is_satisfied() {
-        let check = CapabilityCheck::evaluate(
-            "pulse_control",
-            false,
-            false,
-            true,
-        );
+        let check = CapabilityCheck::evaluate("pulse_control", false, false, true);
 
-        assert_eq!(
-            check.status(),
-            RequirementStatus::Satisfied
-        );
+        assert_eq!(check.status(), RequirementStatus::Satisfied);
     }
 
     #[test]
     fn batch_estimation_preserves_independence() {
         let timing = TimingProfile {
-            single_qubit: Some(OperationTiming::new(
-                DurationNanos::from_micros(1).unwrap(),
-            )),
+            single_qubit: Some(OperationTiming::new(DurationNanos::from_micros(1).unwrap())),
             ..TimingProfile::new()
         };
 
@@ -3068,21 +2893,13 @@ mod tests {
             },
         ];
 
-        let estimator = ResourceEstimator::new()
-            .with_timing_profile(timing);
+        let estimator = ResourceEstimator::new().with_timing_profile(timing);
 
-        let results =
-            estimator.estimate_batch(&workloads).unwrap();
+        let results = estimator.estimate_batch(&workloads).unwrap();
 
         assert_eq!(results.len(), 2);
-        assert_eq!(
-            results[0].physical.qubits,
-            1
-        );
-        assert_eq!(
-            results[1].physical.qubits,
-            2
-        );
+        assert_eq!(results[0].physical.qubits, 1);
+        assert_eq!(results[1].physical.qubits, 2);
     }
 
     #[test]
@@ -3098,9 +2915,7 @@ mod tests {
     #[test]
     fn aggregate_batch_uses_maximum_concurrent_qubits() {
         let timing = TimingProfile {
-            single_qubit: Some(OperationTiming::new(
-                DurationNanos::from_micros(1).unwrap(),
-            )),
+            single_qubit: Some(OperationTiming::new(DurationNanos::from_micros(1).unwrap())),
             ..TimingProfile::new()
         };
 
@@ -3109,44 +2924,24 @@ mod tests {
             WorkloadShape::circuit(8, 3, 3, 10),
         ];
 
-        let estimator = ResourceEstimator::new()
-            .with_timing_profile(timing);
+        let estimator = ResourceEstimator::new().with_timing_profile(timing);
 
-        let aggregate =
-            estimator.aggregate_batch(&workloads).unwrap();
+        let aggregate = estimator.aggregate_batch(&workloads).unwrap();
 
-        assert_eq!(
-            aggregate.physical.qubits,
-            8
-        );
+        assert_eq!(aggregate.physical.qubits, 8);
 
-        assert_eq!(
-            aggregate.operations.total_operations,
-            5
-        );
+        assert_eq!(aggregate.operations.total_operations, 5);
     }
 
     #[test]
     fn workload_kind_has_stable_names() {
-        assert_eq!(
-            WorkloadKind::Circuit.as_str(),
-            "circuit"
-        );
+        assert_eq!(WorkloadKind::Circuit.as_str(), "circuit");
 
-        assert_eq!(
-            WorkloadKind::DynamicCircuit.as_str(),
-            "dynamic_circuit"
-        );
+        assert_eq!(WorkloadKind::DynamicCircuit.as_str(), "dynamic_circuit");
 
-        assert_eq!(
-            WorkloadKind::Analog.as_str(),
-            "analog"
-        );
+        assert_eq!(WorkloadKind::Analog.as_str(), "analog");
 
-        assert_eq!(
-            WorkloadKind::Annealing.as_str(),
-            "annealing"
-        );
+        assert_eq!(WorkloadKind::Annealing.as_str(), "annealing");
     }
 
     #[test]
@@ -3184,10 +2979,7 @@ mod tests {
 
     #[test]
     fn duration_display_is_human_readable() {
-        assert_eq!(
-            DurationNanos::from_nanos(500).to_string(),
-            "500ns"
-        );
+        assert_eq!(DurationNanos::from_nanos(500).to_string(), "500ns");
 
         assert_eq!(
             DurationNanos::from_micros(10).unwrap().to_string(),
@@ -3197,16 +2989,7 @@ mod tests {
 
     #[test]
     fn backend_profile_conversion_preserves_limits() {
-        let profile = backend_profile_from_limits(
-            127,
-            32,
-            1_000,
-            100_000,
-            10_000,
-            1_000,
-            4,
-            16,
-        );
+        let profile = backend_profile_from_limits(127, 32, 1_000, 100_000, 10_000, 1_000, 4, 16);
 
         assert_eq!(profile.max_qubits, 127);
         assert_eq!(profile.max_logical_qubits, 32);
@@ -3244,25 +3027,16 @@ mod tests {
 
     #[test]
     fn logical_resource_can_record_code_distance() {
-        let resource =
-            LogicalResourceRequirement::new(20)
-                .with_code_distance(7);
+        let resource = LogicalResourceRequirement::new(20).with_code_distance(7);
 
-        assert_eq!(
-            resource.logical_qubits,
-            20
-        );
+        assert_eq!(resource.logical_qubits, 20);
 
-        assert_eq!(
-            resource.code_distance,
-            Some(7)
-        );
+        assert_eq!(resource.code_distance, Some(7));
     }
 
     #[test]
     fn physical_resources_distinguish_qubits_and_modes() {
-        let resource =
-            PhysicalResourceRequirement::modes(12);
+        let resource = PhysicalResourceRequirement::modes(12);
 
         assert_eq!(resource.qubits, 0);
         assert_eq!(resource.modes, 12);
@@ -3271,18 +3045,13 @@ mod tests {
 
     #[test]
     fn result_is_provider_neutral() {
-        let workload =
-            WorkloadShape::circuit(4, 10, 20, 100);
+        let workload = WorkloadShape::circuit(4, 10, 20, 100);
 
-        let result =
-            ResourceEstimator::new()
-                .with_timing_profile(basic_timing())
-                .estimate(&workload)
-                .unwrap();
+        let result = ResourceEstimator::new()
+            .with_timing_profile(basic_timing())
+            .estimate(&workload)
+            .unwrap();
 
-        assert_eq!(
-            result.schema_version,
-            RESOURCE_ESTIMATOR_SCHEMA_VERSION
-        );
+        assert_eq!(result.schema_version, RESOURCE_ESTIMATOR_SCHEMA_VERSION);
     }
 }

@@ -178,8 +178,7 @@ use super::cost::RecoveryCost;
 ///
 /// This identifier is suitable for serialization, telemetry and compatibility
 /// negotiation.
-pub const RECOVERY_PLAN_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.recovery-plan";
+pub const RECOVERY_PLAN_SCHEMA_ID: &str = "zamani.quantum.resilience.recovery-plan";
 
 /// Current semantic schema version.
 ///
@@ -591,13 +590,7 @@ impl VerificationRequirements {
     /// Strict full verification suitable for plans whose result must not be
     /// accepted without semantic verification.
     pub const fn strict() -> Self {
-        Self::new(
-            VerificationLevel::Full,
-            true,
-            true,
-            true,
-            true,
-        )
+        Self::new(VerificationLevel::Full, true, true, true, true)
     }
 
     /// Returns the minimum verification level.
@@ -650,10 +643,7 @@ pub struct RollbackRef {
 
 impl RollbackRef {
     /// Creates a rollback reference.
-    pub fn new(
-        strategy: impl Into<Arc<str>>,
-        required: bool,
-    ) -> Result<Self, ResilienceError> {
+    pub fn new(strategy: impl Into<Arc<str>>, required: bool) -> Result<Self, ResilienceError> {
         let strategy = strategy.into();
 
         if strategy.is_empty() {
@@ -662,10 +652,7 @@ impl RollbackRef {
             ));
         }
 
-        Ok(Self {
-            strategy,
-            required,
-        })
+        Ok(Self { strategy, required })
     }
 
     /// Returns the rollback strategy identity.
@@ -1261,17 +1248,13 @@ impl RecoveryPlanBuilder {
     /// requires `feasibility.rs`, policy state and live capability state.
     pub fn build(self) -> Result<RecoveryPlan, ResilienceError> {
         let plan_id = self.plan_id.ok_or_else(|| {
-            ResilienceError::missing_information(
-                "recovery plan requires a plan identity",
-            )
+            ResilienceError::missing_information("recovery plan requires a plan identity")
         })?;
 
         let plan_version = self.plan_version.unwrap_or_default();
 
         let incident = self.incident.ok_or_else(|| {
-            ResilienceError::missing_information(
-                "recovery plan requires an incident reference",
-            )
+            ResilienceError::missing_information("recovery plan requires an incident reference")
         })?;
 
         let state_snapshot = self.state_snapshot.ok_or_else(|| {
@@ -1281,9 +1264,7 @@ impl RecoveryPlanBuilder {
         })?;
 
         let provenance = self.provenance.ok_or_else(|| {
-            ResilienceError::missing_information(
-                "recovery plan requires provenance",
-            )
+            ResilienceError::missing_information("recovery plan requires provenance")
         })?;
 
         let cost = self.cost.ok_or_else(|| {
@@ -1323,10 +1304,8 @@ impl RecoveryPlanBuilder {
         }
 
         // An Activated/Executing plan cannot be structurally invalid.
-        if matches!(
-            self.state,
-            PlanState::Activated | PlanState::Executing
-        ) && matches!(self.validity, PlanValidity::Invalid)
+        if matches!(self.state, PlanState::Activated | PlanState::Executing)
+            && matches!(self.validity, PlanValidity::Invalid)
         {
             return Err(ResilienceError::invalid_plan(
                 "an activated or executing plan cannot be marked invalid",
@@ -1368,9 +1347,7 @@ impl RecoveryPlanBuilder {
 // Structural validation helpers
 // ============================================================================
 
-fn validate_action_collection(
-    actions: &[RecoveryAction],
-) -> Result<(), ResilienceError> {
+fn validate_action_collection(actions: &[RecoveryAction]) -> Result<(), ResilienceError> {
     for action in actions {
         action.validate()?;
     }
@@ -1378,9 +1355,7 @@ fn validate_action_collection(
     Ok(())
 }
 
-fn validate_preconditions(
-    preconditions: &[PlanPrecondition],
-) -> Result<(), ResilienceError> {
+fn validate_preconditions(preconditions: &[PlanPrecondition]) -> Result<(), ResilienceError> {
     let mut previous: Option<&str> = None;
 
     for precondition in preconditions {
@@ -1403,9 +1378,7 @@ fn validate_preconditions(
     Ok(())
 }
 
-fn validate_expected_effects(
-    effects: &[ExpectedEffect],
-) -> Result<(), ResilienceError> {
+fn validate_expected_effects(effects: &[ExpectedEffect]) -> Result<(), ResilienceError> {
     let mut previous: Option<&str> = None;
 
     for effect in effects {
@@ -1578,10 +1551,7 @@ mod tests {
     fn verification_requirements_are_explicit() {
         let requirements = VerificationRequirements::strict();
 
-        assert_eq!(
-            requirements.level(),
-            VerificationLevel::Full
-        );
+        assert_eq!(requirements.level(), VerificationLevel::Full);
 
         assert!(requirements.semantic_preservation());
         assert!(requirements.provenance_complete());
@@ -1607,8 +1577,7 @@ mod tests {
 
     #[test]
     fn provenance_requires_planner_identity() {
-        let capability = SnapshotRef::new("capabilities-v1")
-            .expect("valid snapshot");
+        let capability = SnapshotRef::new("capabilities-v1").expect("valid snapshot");
 
         let result = PlanProvenance::new(capability, "");
 
@@ -1617,30 +1586,20 @@ mod tests {
 
     #[test]
     fn precondition_requires_key_and_requirement() {
-        assert!(
-            PlanPrecondition::new("", "available").is_err()
-        );
+        assert!(PlanPrecondition::new("", "available").is_err());
 
-        assert!(
-            PlanPrecondition::new("resource.available", "").is_err()
-        );
+        assert!(PlanPrecondition::new("resource.available", "").is_err());
     }
 
     #[test]
     fn expected_effect_requires_key_and_description() {
-        assert!(
-            ExpectedEffect::new("", "available").is_err()
-        );
+        assert!(ExpectedEffect::new("", "available").is_err());
 
-        assert!(
-            ExpectedEffect::new("resource.available", "").is_err()
-        );
+        assert!(ExpectedEffect::new("resource.available", "").is_err());
     }
 
     #[test]
     fn rollback_requires_strategy_identity() {
-        assert!(
-            RollbackRef::new("", true).is_err()
-        );
+        assert!(RollbackRef::new("", true).is_err());
     }
 }

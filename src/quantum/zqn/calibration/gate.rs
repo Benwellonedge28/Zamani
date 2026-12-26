@@ -284,9 +284,7 @@ use std::fmt;
 use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::zqn::calibration::parameter::{
-    CalibrationParameter,
-    CalibrationScope,
-    CalibrationParameterStatus,
+    CalibrationParameter, CalibrationParameterStatus, CalibrationScope,
 };
 use crate::quantum::zqn::core::errors::ZqnResult;
 use crate::quantum::zqn::core::ids::{CalibrationId, NoiseParameterId};
@@ -428,9 +426,11 @@ impl GateOperationSelector {
         let name = name.into();
 
         if name.trim().is_empty() {
-            return Err(crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
-                "gate operation calibration name must not be empty",
-            ));
+            return Err(
+                crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
+                    "gate operation calibration name must not be empty",
+                ),
+            );
         }
 
         Ok(Self {
@@ -444,9 +444,11 @@ impl GateOperationSelector {
         let name = name.into();
 
         if name.trim().is_empty() {
-            return Err(crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
-                "gate operation calibration name must not be empty",
-            ));
+            return Err(
+                crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
+                    "gate operation calibration name must not be empty",
+                ),
+            );
         }
 
         Ok(Self {
@@ -470,9 +472,11 @@ impl GateOperationSelector {
     /// Validates the selector.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.name.trim().is_empty() {
-            return Err(crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
-                "gate operation calibration name must not be empty",
-            ));
+            return Err(
+                crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
+                    "gate operation calibration name must not be empty",
+                ),
+            );
         }
 
         Ok(())
@@ -510,9 +514,11 @@ impl GateResourceRole {
         let role = role.into();
 
         if role.trim().is_empty() {
-            return Err(crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
-                "gate resource role must not be empty",
-            ));
+            return Err(
+                crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
+                    "gate resource role must not be empty",
+                ),
+            );
         }
 
         Ok(Self { role })
@@ -608,9 +614,11 @@ impl GateParameterRole {
         let name = name.into();
 
         if name.trim().is_empty() {
-            return Err(crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
-                "gate calibration parameter role must not be empty",
-            ));
+            return Err(
+                crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
+                    "gate calibration parameter role must not be empty",
+                ),
+            );
         }
 
         Ok(Self { name })
@@ -641,10 +649,7 @@ pub struct GateParameterBinding {
 impl GateParameterBinding {
     /// Creates a required parameter binding.
     #[must_use]
-    pub fn required(
-        role: GateParameterRole,
-        parameter: NoiseParameterId,
-    ) -> Self {
+    pub fn required(role: GateParameterRole, parameter: NoiseParameterId) -> Self {
         Self {
             role,
             parameter,
@@ -654,10 +659,7 @@ impl GateParameterBinding {
 
     /// Creates an optional parameter binding.
     #[must_use]
-    pub fn optional(
-        role: GateParameterRole,
-        parameter: NoiseParameterId,
-    ) -> Self {
+    pub fn optional(role: GateParameterRole, parameter: NoiseParameterId) -> Self {
         Self {
             role,
             parameter,
@@ -714,15 +716,19 @@ impl GateCalibrationMetric {
         let name = name.into();
 
         if name.trim().is_empty() {
-            return Err(crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
-                "gate calibration metric name must not be empty",
-            ));
+            return Err(
+                crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
+                    "gate calibration metric name must not be empty",
+                ),
+            );
         }
 
         if !value.is_finite() {
-            return Err(crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
-                "gate calibration metric must be finite",
-            ));
+            return Err(
+                crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
+                    "gate calibration metric must be finite",
+                ),
+            );
         }
 
         Ok(Self { name, value })
@@ -775,9 +781,11 @@ impl GateCalibrationValidity {
     pub fn new(start: Option<i128>, end: Option<i128>) -> ZqnResult<Self> {
         if let (Some(start), Some(end)) = (start, end) {
             if start >= end {
-                return Err(crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
-                    "gate calibration validity interval must satisfy start < end",
-                ));
+                return Err(
+                    crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
+                        "gate calibration validity interval must satisfy start < end",
+                    ),
+                );
             }
         }
 
@@ -940,10 +948,7 @@ impl GateCalibration {
     /// Returns a new calibration with a different lifecycle status.
     ///
     /// No existing calibration is mutated.
-    pub fn with_status(
-        &self,
-        status: GateCalibrationStatus,
-    ) -> Self {
+    pub fn with_status(&self, status: GateCalibrationStatus) -> Self {
         let mut next = self.clone();
         next.status = status;
         next
@@ -960,9 +965,11 @@ impl GateCalibration {
         let key = key.into();
 
         if key.trim().is_empty() {
-            return Err(crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
-                "gate calibration metadata key must not be empty",
-            ));
+            return Err(
+                crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
+                    "gate calibration metadata key must not be empty",
+                ),
+            );
         }
 
         let mut next = self.clone();
@@ -974,8 +981,7 @@ impl GateCalibration {
     /// Returns whether this calibration is temporally applicable.
     #[must_use]
     pub const fn is_valid_at(&self, timestamp: i128) -> bool {
-        self.validity.contains(timestamp)
-            && matches!(self.status, GateCalibrationStatus::Valid)
+        self.validity.contains(timestamp) && matches!(self.status, GateCalibrationStatus::Valid)
     }
 
     /// Returns all parameter IDs in deterministic binding order.
@@ -1003,10 +1009,7 @@ impl GateCalibration {
 
         // Validate the validity window by reconstructing it through the public
         // constructor. This keeps the invariant centralized.
-        GateCalibrationValidity::new(
-            self.validity.start(),
-            self.validity.end(),
-        )?;
+        GateCalibrationValidity::new(self.validity.start(), self.validity.end())?;
 
         for key in self.metadata.keys() {
             if key.trim().is_empty() {
@@ -1021,9 +1024,7 @@ impl GateCalibration {
         Ok(())
     }
 
-    fn validate_resources(
-        resources: &[GateResourceBinding],
-    ) -> ZqnResult<()> {
+    fn validate_resources(resources: &[GateResourceBinding]) -> ZqnResult<()> {
         let mut seen = Vec::<GateResourceBinding>::with_capacity(resources.len());
 
         for resource in resources {
@@ -1035,9 +1036,10 @@ impl GateCalibration {
                 );
             }
 
-            if seen.iter().any(|existing| {
-                existing.role() == resource.role()
-            }) {
+            if seen
+                .iter()
+                .any(|existing| existing.role() == resource.role())
+            {
                 return Err(
                     crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
                         "duplicate gate calibration resource role",
@@ -1051,9 +1053,7 @@ impl GateCalibration {
         Ok(())
     }
 
-    fn validate_parameters(
-        parameters: &[GateParameterBinding],
-    ) -> ZqnResult<()> {
+    fn validate_parameters(parameters: &[GateParameterBinding]) -> ZqnResult<()> {
         let mut seen_ids = Vec::<NoiseParameterId>::with_capacity(parameters.len());
         let mut seen_roles = Vec::<GateParameterRole>::with_capacity(parameters.len());
 
@@ -1081,9 +1081,7 @@ impl GateCalibration {
         Ok(())
     }
 
-    fn validate_metrics(
-        metrics: &[GateCalibrationMetric],
-    ) -> ZqnResult<()> {
+    fn validate_metrics(metrics: &[GateCalibrationMetric]) -> ZqnResult<()> {
         let mut seen_names = Vec::<String>::with_capacity(metrics.len());
 
         for metric in metrics {
@@ -1141,10 +1139,7 @@ pub struct GateCalibrationBuilder {
 impl GateCalibrationBuilder {
     /// Creates a builder.
     #[must_use]
-    pub fn new(
-        id: CalibrationId,
-        operation: GateOperationSelector,
-    ) -> Self {
+    pub fn new(id: CalibrationId, operation: GateOperationSelector) -> Self {
         Self {
             id,
             revision: GateCalibrationRevision::default(),
@@ -1160,22 +1155,16 @@ impl GateCalibrationBuilder {
 
     /// Sets the semantic revision.
     #[must_use]
-    pub const fn revision(
-        mut self,
-        revision: GateCalibrationRevision,
-    ) -> Self {
+    pub const fn revision(mut self, revision: GateCalibrationRevision) -> Self {
         self.revision = revision;
         self
     }
 
     /// Adds one resource binding.
     #[must_use]
-    pub fn resource(
-        mut self,
-        role: GateResourceRole,
-        resource: GateResource,
-    ) -> Self {
-        self.resources.push(GateResourceBinding::new(role, resource));
+    pub fn resource(mut self, role: GateResourceRole, resource: GateResource) -> Self {
+        self.resources
+            .push(GateResourceBinding::new(role, resource));
         self
     }
 
@@ -1204,40 +1193,27 @@ impl GateCalibrationBuilder {
     }
 
     /// Adds one quality metric.
-    pub fn metric(
-        mut self,
-        metric: GateCalibrationMetric,
-    ) -> Self {
+    pub fn metric(mut self, metric: GateCalibrationMetric) -> Self {
         self.metrics.push(metric);
         self
     }
 
     /// Sets the validity interval.
     #[must_use]
-    pub fn validity(
-        mut self,
-        validity: GateCalibrationValidity,
-    ) -> Self {
+    pub fn validity(mut self, validity: GateCalibrationValidity) -> Self {
         self.validity = validity;
         self
     }
 
     /// Sets the lifecycle status.
     #[must_use]
-    pub fn status(
-        mut self,
-        status: GateCalibrationStatus,
-    ) -> Self {
+    pub fn status(mut self, status: GateCalibrationStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Adds metadata.
-    pub fn metadata(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> ZqnResult<Self> {
+    pub fn metadata(mut self, key: impl Into<String>, value: impl Into<String>) -> ZqnResult<Self> {
         let key = key.into();
 
         if key.trim().is_empty() {
@@ -1278,10 +1254,7 @@ impl GateCalibrationBuilder {
 /// enclosing calibration snapshot/registry supplies this resolver.
 pub trait CalibrationParameterResolver {
     /// Resolves a parameter identity.
-    fn resolve(
-        &self,
-        id: NoiseParameterId,
-    ) -> ZqnResult<&CalibrationParameter>;
+    fn resolve(&self, id: NoiseParameterId) -> ZqnResult<&CalibrationParameter>;
 }
 
 /// Validates that all required gate-calibration parameter references resolve
@@ -1299,19 +1272,11 @@ where
     for binding in calibration.parameters() {
         let parameter = resolver.resolve(binding.parameter_id())?;
 
-        parameter
-            .validate()
-            .map_err(|error| {
-                crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
-                    error.to_string(),
-                )
-            })?;
+        parameter.validate().map_err(|error| {
+            crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(error.to_string())
+        })?;
 
-        if binding.is_required()
-            && !matches!(
-                parameter.status(),
-                CalibrationParameterStatus::Valid
-            )
+        if binding.is_required() && !matches!(parameter.status(), CalibrationParameterStatus::Valid)
         {
             return Err(
                 crate::quantum::zqn::core::errors::ZqnError::invalid_calibration(
@@ -1344,8 +1309,7 @@ mod tests {
 
     #[test]
     fn validity_is_half_open() {
-        let validity =
-            GateCalibrationValidity::new(Some(10), Some(20)).expect("valid");
+        let validity = GateCalibrationValidity::new(Some(10), Some(20)).expect("valid");
 
         assert!(!validity.contains(9));
         assert!(validity.contains(10));
@@ -1378,18 +1342,13 @@ mod tests {
     #[test]
     fn metric_rejects_non_finite_values() {
         assert!(GateCalibrationMetric::new("fidelity", f64::NAN).is_err());
-        assert!(
-            GateCalibrationMetric::new("fidelity", f64::INFINITY).is_err()
-        );
-        assert!(
-            GateCalibrationMetric::new("fidelity", f64::NEG_INFINITY).is_err()
-        );
+        assert!(GateCalibrationMetric::new("fidelity", f64::INFINITY).is_err());
+        assert!(GateCalibrationMetric::new("fidelity", f64::NEG_INFINITY).is_err());
     }
 
     #[test]
     fn resource_bindings_support_arbitrary_arity() {
-        let operation =
-            GateOperationSelector::named("arbitrary_operation").expect("valid");
+        let operation = GateOperationSelector::named("arbitrary_operation").expect("valid");
 
         let resources = vec![
             GateResourceBinding::new(
@@ -1424,20 +1383,13 @@ mod tests {
 
     #[test]
     fn duplicate_resource_role_is_rejected() {
-        let operation =
-            GateOperationSelector::named("operation").expect("valid");
+        let operation = GateOperationSelector::named("operation").expect("valid");
 
         let role = GateResourceRole::new("target").expect("valid");
 
         let resources = vec![
-            GateResourceBinding::new(
-                role.clone(),
-                GateResource::logical(QubitId::new(0)),
-            ),
-            GateResourceBinding::new(
-                role,
-                GateResource::logical(QubitId::new(1)),
-            ),
+            GateResourceBinding::new(role.clone(), GateResource::logical(QubitId::new(0))),
+            GateResourceBinding::new(role, GateResource::logical(QubitId::new(1))),
         ];
 
         let result = GateCalibration::new(
@@ -1457,8 +1409,7 @@ mod tests {
 
     #[test]
     fn duplicate_parameter_reference_is_rejected() {
-        let operation =
-            GateOperationSelector::named("operation").expect("valid");
+        let operation = GateOperationSelector::named("operation").expect("valid");
 
         let parameter = NoiseParameterId::new(10);
 
@@ -1490,8 +1441,7 @@ mod tests {
 
     #[test]
     fn duplicate_metric_name_is_rejected() {
-        let operation =
-            GateOperationSelector::named("operation").expect("valid");
+        let operation = GateOperationSelector::named("operation").expect("valid");
 
         let metrics = vec![
             GateCalibrationMetric::new("fidelity", 0.99).expect("valid"),
@@ -1515,8 +1465,7 @@ mod tests {
 
     #[test]
     fn physical_qubit_uses_canonical_ir_identity() {
-        let resource =
-            GateResource::physical(PhysicalQubitId::new(42));
+        let resource = GateResource::physical(PhysicalQubitId::new(42));
 
         assert_eq!(
             resource,
@@ -1526,8 +1475,7 @@ mod tests {
 
     #[test]
     fn status_change_does_not_mutate_original() {
-        let operation =
-            GateOperationSelector::named("operation").expect("valid");
+        let operation = GateOperationSelector::named("operation").expect("valid");
 
         let calibration = GateCalibration::new(
             CalibrationId::new(1),
@@ -1542,38 +1490,26 @@ mod tests {
         )
         .expect("valid calibration");
 
-        let updated =
-            calibration.with_status(GateCalibrationStatus::Valid);
+        let updated = calibration.with_status(GateCalibrationStatus::Valid);
 
-        assert_eq!(
-            calibration.status(),
-            GateCalibrationStatus::Unvalidated
-        );
+        assert_eq!(calibration.status(), GateCalibrationStatus::Unvalidated);
 
         assert_eq!(updated.status(), GateCalibrationStatus::Valid);
     }
 
     #[test]
     fn metadata_is_deterministically_ordered() {
-        let operation =
-            GateOperationSelector::named("operation").expect("valid");
+        let operation = GateOperationSelector::named("operation").expect("valid");
 
-        let calibration = GateCalibrationBuilder::new(
-            CalibrationId::new(1),
-            operation,
-        )
-        .metadata("z", "last")
-        .expect("valid")
-        .metadata("a", "first")
-        .expect("valid")
-        .build()
-        .expect("valid calibration");
+        let calibration = GateCalibrationBuilder::new(CalibrationId::new(1), operation)
+            .metadata("z", "last")
+            .expect("valid")
+            .metadata("a", "first")
+            .expect("valid")
+            .build()
+            .expect("valid calibration");
 
-        let keys: Vec<&str> = calibration
-            .metadata()
-            .keys()
-            .map(String::as_str)
-            .collect();
+        let keys: Vec<&str> = calibration.metadata().keys().map(String::as_str).collect();
 
         assert_eq!(keys, vec!["a", "z"]);
     }

@@ -104,35 +104,12 @@ use std::fmt;
 
 use crate::quantum::ir::QuantumCircuit;
 
-use super::error::{
-    AlgorithmError,
-    AlgorithmResource,
-    Result,
-};
-use super::execution::{
-    execute,
-    ExecutionConfig,
-    ExecutionRequest,
-    QuantumExecutor,
-};
-use super::objective::{
-    Objective,
-    ObjectiveDirection,
-    ObjectiveEvaluation,
-    ObjectiveKind,
-};
-use super::optimizer::{
-    OptimizationConfig,
-    OptimizationResult,
-    Optimizer,
-};
+use super::error::{AlgorithmError, AlgorithmResource, Result};
+use super::execution::{execute, ExecutionConfig, ExecutionRequest, QuantumExecutor};
+use super::objective::{Objective, ObjectiveDirection, ObjectiveEvaluation, ObjectiveKind};
+use super::optimizer::{OptimizationConfig, OptimizationResult, Optimizer};
 use super::types::{
-    AlgorithmId,
-    AlgorithmMetadata,
-    AlgorithmVersion,
-    ObjectiveValue,
-    ParameterVector,
-    QubitCount,
+    AlgorithmId, AlgorithmMetadata, AlgorithmVersion, ObjectiveValue, ParameterVector, QubitCount,
     ShotCount,
 };
 
@@ -141,8 +118,7 @@ use super::types::{
 // =============================================================================
 
 /// Stable QAOA algorithm contract version.
-pub const QAOA_VERSION: AlgorithmVersion =
-    AlgorithmVersion::new(1, 0, 0);
+pub const QAOA_VERSION: AlgorithmVersion = AlgorithmVersion::new(1, 0, 0);
 
 // =============================================================================
 // QAOA parameter layout
@@ -165,9 +141,7 @@ impl QaoaDepth {
         if depth == 0 {
             return Err(AlgorithmError::InvalidConfiguration {
                 field: "depth".to_string(),
-                message:
-                    "QAOA depth must be greater than zero"
-                        .to_string(),
+                message: "QAOA depth must be greater than zero".to_string(),
             });
         }
 
@@ -182,18 +156,14 @@ impl QaoaDepth {
 
     /// Returns the required number of classical parameters.
     pub fn parameter_count(self) -> Result<u64> {
-        self.0.checked_mul(2).ok_or_else(|| {
-            AlgorithmError::ResourceLimitExceeded {
+        self.0
+            .checked_mul(2)
+            .ok_or_else(|| AlgorithmError::ResourceLimitExceeded {
                 resource: AlgorithmResource::Parameters,
                 requested: u128::MAX,
-                limit: u128::from(
-                    super::types::DEFAULT_MAX_PARAMETERS,
-                ),
-                message:
-                    "QAOA parameter count overflowed"
-                        .to_string(),
-            }
-        })
+                limit: u128::from(super::types::DEFAULT_MAX_PARAMETERS),
+                message: "QAOA parameter count overflowed".to_string(),
+            })
     }
 }
 
@@ -250,10 +220,7 @@ pub trait QaoaAnsatz {
     fn parameter_count(&self) -> Result<u64>;
 
     /// Builds the logical QAOA circuit.
-    fn build(
-        &self,
-        parameters: &ParameterVector,
-    ) -> Result<QuantumCircuit>;
+    fn build(&self, parameters: &ParameterVector) -> Result<QuantumCircuit>;
 
     /// Validates the ansatz.
     fn validate(&self) -> Result<()> {
@@ -282,26 +249,14 @@ where
     M: fmt::Debug,
     A: fmt::Debug,
 {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("QaoaProblem")
-            .field(
-                "cost_operator",
-                &self.cost_operator,
-            )
-            .field(
-                "mixer_operator",
-                &self.mixer_operator,
-            )
+            .field("cost_operator", &self.cost_operator)
+            .field("mixer_operator", &self.mixer_operator)
             .field("ansatz", &self.ansatz)
             .field("depth", &self.depth)
-            .field(
-                "initial_parameters",
-                &self.initial_parameters,
-            )
+            .field("initial_parameters", &self.initial_parameters)
             .finish()
     }
 }
@@ -324,94 +279,53 @@ where
         mixer_operator.validate()?;
         ansatz.validate()?;
 
-        let cost_qubits =
-            cost_operator.qubit_count()?;
+        let cost_qubits = cost_operator.qubit_count()?;
 
-        let mixer_qubits =
-            mixer_operator.qubit_count()?;
+        let mixer_qubits = mixer_operator.qubit_count()?;
 
-        let ansatz_qubits =
-            ansatz.qubit_count()?;
+        let ansatz_qubits = ansatz.qubit_count()?;
 
         if cost_qubits != mixer_qubits {
-            return Err(
-                AlgorithmError::DimensionMismatch {
-                    expected:
-                        cost_qubits.get() as usize,
-                    actual:
-                        mixer_qubits.get() as usize,
-                    context:
-                        "QAOA cost/mixer qubit count"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::DimensionMismatch {
+                expected: cost_qubits.get() as usize,
+                actual: mixer_qubits.get() as usize,
+                context: "QAOA cost/mixer qubit count".to_string(),
+            });
         }
 
         if cost_qubits != ansatz_qubits {
-            return Err(
-                AlgorithmError::DimensionMismatch {
-                    expected:
-                        cost_qubits.get() as usize,
-                    actual:
-                        ansatz_qubits.get() as usize,
-                    context:
-                        "QAOA operator/ansatz qubit count"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::DimensionMismatch {
+                expected: cost_qubits.get() as usize,
+                actual: ansatz_qubits.get() as usize,
+                context: "QAOA operator/ansatz qubit count".to_string(),
+            });
         }
 
-        let expected =
-            depth.parameter_count()?;
+        let expected = depth.parameter_count()?;
 
-        let actual =
-            u64::try_from(
-                initial_parameters.len(),
-            )
-            .map_err(|_| {
-                AlgorithmError::ResourceLimitExceeded {
-                    resource:
-                        AlgorithmResource::Parameters,
-                    requested:
-                        u128::MAX,
-                    limit:
-                        u128::from(
-                            super::types::DEFAULT_MAX_PARAMETERS,
-                        ),
-                    message:
-                        "QAOA parameter vector is too large"
-                            .to_string(),
-                }
-            })?;
+        let actual = u64::try_from(initial_parameters.len()).map_err(|_| {
+            AlgorithmError::ResourceLimitExceeded {
+                resource: AlgorithmResource::Parameters,
+                requested: u128::MAX,
+                limit: u128::from(super::types::DEFAULT_MAX_PARAMETERS),
+                message: "QAOA parameter vector is too large".to_string(),
+            }
+        })?;
 
         if expected != actual {
-            return Err(
-                AlgorithmError::DimensionMismatch {
-                    expected:
-                        expected as usize,
-                    actual:
-                        actual as usize,
-                    context:
-                        "QAOA initial parameter vector"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::DimensionMismatch {
+                expected: expected as usize,
+                actual: actual as usize,
+                context: "QAOA initial parameter vector".to_string(),
+            });
         }
 
         if ansatz.parameter_count()? != expected {
-            return Err(
-                AlgorithmError::DimensionMismatch {
-                    expected:
-                        expected as usize,
-                    actual:
-                        ansatz
-                            .parameter_count()?
-                            as usize,
-                    context:
-                        "QAOA ansatz parameter count"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::DimensionMismatch {
+                expected: expected as usize,
+                actual: ansatz.parameter_count()? as usize,
+                context: "QAOA ansatz parameter count".to_string(),
+            });
         }
 
         Ok(Self {
@@ -445,9 +359,7 @@ where
     }
 
     /// Returns the initial parameters.
-    pub fn initial_parameters(
-        &self,
-    ) -> &ParameterVector {
+    pub fn initial_parameters(&self) -> &ParameterVector {
         &self.initial_parameters
     }
 
@@ -485,10 +397,8 @@ pub struct QaoaConfig {
 impl Default for QaoaConfig {
     fn default() -> Self {
         Self {
-            execution:
-                ExecutionConfig::default(),
-            optimization:
-                OptimizationConfig::default(),
+            execution: ExecutionConfig::default(),
+            optimization: OptimizationConfig::default(),
             require_convergence: false,
             measure_solution: true,
         }
@@ -501,33 +411,18 @@ impl QaoaConfig {
         self.execution.validate()?;
         self.optimization.validate()?;
 
-        if self.execution.deterministic
-            && self.execution.seed.is_none()
-        {
-            return Err(
-                AlgorithmError::DeterminismViolation {
-                    contract:
-                        "deterministic QAOA execution"
-                            .to_string(),
-                    message:
-                        "deterministic QAOA execution requires an explicit seed"
-                            .to_string(),
-                },
-            );
+        if self.execution.deterministic && self.execution.seed.is_none() {
+            return Err(AlgorithmError::DeterminismViolation {
+                contract: "deterministic QAOA execution".to_string(),
+                message: "deterministic QAOA execution requires an explicit seed".to_string(),
+            });
         }
 
-        if self.measure_solution
-            && self.execution.shots.is_none()
-        {
-            return Err(
-                AlgorithmError::InvalidConfiguration {
-                    field: "execution.shots"
-                        .to_string(),
-                    message:
-                        "QAOA solution measurement requires a positive shot count"
-                            .to_string(),
-                },
-            );
+        if self.measure_solution && self.execution.shots.is_none() {
+            return Err(AlgorithmError::InvalidConfiguration {
+                field: "execution.shots".to_string(),
+                message: "QAOA solution measurement requires a positive shot count".to_string(),
+            });
         }
 
         Ok(())
@@ -608,71 +503,37 @@ impl QaoaResult {
 
     /// Validates the result.
     pub fn validate(&self) -> Result<()> {
-        if self.metadata.algorithm
-            != AlgorithmId::Qaoa
-        {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    message:
-                        "QAOA result metadata must identify QAOA"
-                            .to_string(),
-                },
-            );
+        if self.metadata.algorithm != AlgorithmId::Qaoa {
+            return Err(AlgorithmError::InternalInvariantViolation {
+                message: "QAOA result metadata must identify QAOA".to_string(),
+            });
         }
 
-        if self.metadata.version
-            != QAOA_VERSION
-        {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    message:
-                        "QAOA result contains an unexpected algorithm version"
-                            .to_string(),
-                },
-            );
+        if self.metadata.version != QAOA_VERSION {
+            return Err(AlgorithmError::InternalInvariantViolation {
+                message: "QAOA result contains an unexpected algorithm version".to_string(),
+            });
         }
 
-        if let Some(probability) =
-            self.best_probability
-        {
-            if !probability.is_finite()
-                || !(0.0..=1.0)
-                    .contains(&probability)
-            {
-                return Err(
-                    AlgorithmError::NonFiniteValue {
-                        field:
-                            "best_probability"
-                                .to_string(),
-                        value:
-                            probability,
-                    },
-                );
+        if let Some(probability) = self.best_probability {
+            if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
+                return Err(AlgorithmError::NonFiniteValue {
+                    field: "best_probability".to_string(),
+                    value: probability,
+                });
             }
         }
 
-        if self.parameters.is_empty()
-            || self.best_parameters.is_empty()
-        {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    message:
-                        "QAOA result parameter vectors cannot be empty"
-                            .to_string(),
-                },
-            );
+        if self.parameters.is_empty() || self.best_parameters.is_empty() {
+            return Err(AlgorithmError::InternalInvariantViolation {
+                message: "QAOA result parameter vectors cannot be empty".to_string(),
+            });
         }
 
-        if self.parameters.len()
-            != self.best_parameters.len()
-        {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    message:
-                        "QAOA final and best parameter dimensions differ"
-                            .to_string(),
-                },
-            );
+        if self.parameters.len() != self.best_parameters.len() {
+            return Err(AlgorithmError::InternalInvariantViolation {
+                message: "QAOA final and best parameter dimensions differ".to_string(),
+            });
         }
 
         self.optimization.validate()?;
@@ -697,8 +558,7 @@ struct QaoaCostObjective<'a, C, A, E> {
     shots: u64,
 }
 
-impl<'a, C, A, E>
-    QaoaCostObjective<'a, C, A, E>
+impl<'a, C, A, E> QaoaCostObjective<'a, C, A, E>
 where
     C: QaoaOperator,
     A: QaoaAnsatz,
@@ -723,10 +583,8 @@ where
 
     fn statistics(&self) -> QaoaStatistics {
         QaoaStatistics {
-            objective_evaluations:
-                self.evaluations,
-            circuit_executions:
-                self.circuit_executions,
+            objective_evaluations: self.evaluations,
+            circuit_executions: self.circuit_executions,
             shots: self.shots,
             optimizer_iterations: 0,
             optimizer_steps: 0,
@@ -735,157 +593,78 @@ where
     }
 }
 
-impl<'a, C, A, E> Objective
-    for QaoaCostObjective<'a, C, A, E>
+impl<'a, C, A, E> Objective for QaoaCostObjective<'a, C, A, E>
 where
     C: QaoaOperator,
     A: QaoaAnsatz,
     E: QuantumExecutor,
 {
-    fn evaluate(
-        &mut self,
-        parameters: &ParameterVector,
-    ) -> Result<ObjectiveEvaluation> {
-        self.evaluations =
-            self.evaluations
-                .checked_add(1)
-                .ok_or_else(|| {
-                    AlgorithmError::ResourceLimitExceeded {
-                        resource:
-                            AlgorithmResource::ObjectiveEvaluations,
-                        requested:
-                            u128::MAX,
-                        limit:
-                            u128::from(
-                                super::types::
-                                    DEFAULT_MAX_OBJECTIVE_EVALUATIONS,
-                            ),
-                        message:
-                            "QAOA objective evaluation counter overflowed"
-                                .to_string(),
-                    }
-                })?;
+    fn evaluate(&mut self, parameters: &ParameterVector) -> Result<ObjectiveEvaluation> {
+        self.evaluations = self.evaluations.checked_add(1).ok_or_else(|| {
+            AlgorithmError::ResourceLimitExceeded {
+                resource: AlgorithmResource::ObjectiveEvaluations,
+                requested: u128::MAX,
+                limit: u128::from(super::types::DEFAULT_MAX_OBJECTIVE_EVALUATIONS),
+                message: "QAOA objective evaluation counter overflowed".to_string(),
+            }
+        })?;
 
-        let circuit =
-            self.ansatz.build(parameters)?;
+        let circuit = self.ansatz.build(parameters)?;
 
-        let observable =
-            self.cost_operator.operator_id()?;
+        let observable = self.cost_operator.operator_id()?;
 
-        let request =
-            ExecutionRequest::expectation(
-                circuit,
-                self.execution_config.clone(),
-            )?
+        let request = ExecutionRequest::expectation(circuit, self.execution_config.clone())?
             .with_algorithm("qaoa")?
-            .with_operation(
-                "cost_expectation",
-            )?
-            .with_observable(
-                observable,
-            )?;
+            .with_operation("cost_expectation")?
+            .with_observable(observable)?;
 
-        let result =
-            execute(
-                self.executor,
-                &request,
-            )?;
+        let result = execute(self.executor, &request)?;
 
-        self.circuit_executions =
-            self.circuit_executions
-                .checked_add(
-                    result
-                        .circuit_executions(),
-                )
-                .ok_or_else(|| {
-                    AlgorithmError::ResourceLimitExceeded {
-                        resource:
-                            AlgorithmResource::CircuitExecutions,
-                        requested:
-                            u128::MAX,
-                        limit:
-                            u128::from(
-                                super::types::
-                                    DEFAULT_MAX_CIRCUIT_EXECUTIONS,
-                            ),
-                        message:
-                            "QAOA circuit execution counter overflowed"
-                                .to_string(),
-                    }
-                })?;
+        self.circuit_executions = self
+            .circuit_executions
+            .checked_add(result.circuit_executions())
+            .ok_or_else(|| AlgorithmError::ResourceLimitExceeded {
+                resource: AlgorithmResource::CircuitExecutions,
+                requested: u128::MAX,
+                limit: u128::from(super::types::DEFAULT_MAX_CIRCUIT_EXECUTIONS),
+                message: "QAOA circuit execution counter overflowed".to_string(),
+            })?;
 
-        if let Some(shots) =
-            result.shots_executed()
-        {
-            self.shots =
-                self.shots
-                    .checked_add(
-                        shots.get(),
-                    )
-                    .ok_or_else(|| {
-                        AlgorithmError::ResourceLimitExceeded {
-                            resource:
-                                AlgorithmResource::Shots,
-                            requested:
-                                u128::MAX,
-                            limit:
-                                u128::from(
-                                    super::types::
-                                        DEFAULT_MAX_SHOTS,
-                                ),
-                            message:
-                                "QAOA shot counter overflowed"
-                                    .to_string(),
-                        }
-                    })?;
+        if let Some(shots) = result.shots_executed() {
+            self.shots = self.shots.checked_add(shots.get()).ok_or_else(|| {
+                AlgorithmError::ResourceLimitExceeded {
+                    resource: AlgorithmResource::Shots,
+                    requested: u128::MAX,
+                    limit: u128::from(super::types::DEFAULT_MAX_SHOTS),
+                    message: "QAOA shot counter overflowed".to_string(),
+                }
+            })?;
         }
 
-        let expectation =
-            result.expectation()
-                .ok_or_else(|| {
-                    AlgorithmError::ExecutionFailed {
-                        backend: Some(
-                            result
-                                .metadata()
-                                .backend_id
-                                .clone(),
-                        ),
-                        operation:
-                            "qaoa_cost_expectation"
-                                .to_string(),
-                        message:
-                            "executor returned no QAOA cost expectation"
-                                .to_string(),
-                    }
-                })?;
+        let expectation = result
+            .expectation()
+            .ok_or_else(|| AlgorithmError::ExecutionFailed {
+                backend: Some(result.metadata().backend_id.clone()),
+                operation: "qaoa_cost_expectation".to_string(),
+                message: "executor returned no QAOA cost expectation".to_string(),
+            })?;
 
-        let value =
-            ObjectiveValue::new(
-                expectation.get(),
-            )?;
+        let value = ObjectiveValue::new(expectation.get())?;
 
         ObjectiveEvaluation::quantum(
             value,
             self.evaluations,
             result.circuit_executions(),
-            result
-                .shots_executed()
-                .map(|shots| shots.get()),
-            result
-                .metadata()
-                .deterministic,
+            result.shots_executed().map(|shots| shots.get()),
+            result.metadata().deterministic,
         )
     }
 
-    fn direction(
-        &self,
-    ) -> ObjectiveDirection {
+    fn direction(&self) -> ObjectiveDirection {
         ObjectiveDirection::Minimize
     }
 
-    fn kind(
-        &self,
-    ) -> ObjectiveKind {
+    fn kind(&self) -> ObjectiveKind {
         ObjectiveKind::Cost
     }
 }
@@ -907,13 +686,8 @@ impl Qaoa {
 
     /// Returns stable QAOA metadata.
     #[must_use]
-    pub const fn metadata()
-        -> AlgorithmMetadata
-    {
-        AlgorithmMetadata::new(
-            AlgorithmId::Qaoa,
-            QAOA_VERSION,
-        )
+    pub const fn metadata() -> AlgorithmMetadata {
+        AlgorithmMetadata::new(AlgorithmId::Qaoa, QAOA_VERSION)
     }
 
     /// Optimizes a QAOA problem.
@@ -939,143 +713,80 @@ impl Qaoa {
         problem.mixer_operator.validate()?;
         problem.ansatz.validate()?;
 
-        let mut objective =
-            QaoaCostObjective::new(
-                &problem.cost_operator,
-                &problem.ansatz,
-                executor,
-                config.execution.clone(),
-            );
+        let mut objective = QaoaCostObjective::new(
+            &problem.cost_operator,
+            &problem.ansatz,
+            executor,
+            config.execution.clone(),
+        );
 
-        let optimization =
-            optimizer.optimize(
-                &mut objective,
-                problem
-                    .initial_parameters
-                    .clone(),
-                &config.optimization,
-            )?;
+        let optimization = optimizer.optimize(
+            &mut objective,
+            problem.initial_parameters.clone(),
+            &config.optimization,
+        )?;
 
         optimization.validate()?;
 
-        if config.require_convergence
-            && !optimization.converged()
-        {
-            return Err(
-                AlgorithmError::OptimizationFailed {
-                    message: format!(
-                        "QAOA optimizer terminated with status {}",
-                        optimization.status
-                    ),
-                },
-            );
+        if config.require_convergence && !optimization.converged() {
+            return Err(AlgorithmError::OptimizationFailed {
+                message: format!(
+                    "QAOA optimizer terminated with status {}",
+                    optimization.status
+                ),
+            });
         }
 
-        let statistics =
-            objective.statistics();
+        let statistics = objective.statistics();
 
-        let mut result =
-            QaoaResult {
-                metadata:
-                    Self::metadata(),
-                depth:
-                    problem.depth,
-                parameters:
-                    optimization
-                        .parameters
-                        .clone(),
-                best_parameters:
-                    optimization
-                        .best_parameters
-                        .clone(),
-                objective:
-                    optimization
-                        .objective,
-                best_objective:
-                    optimization
-                        .best_objective,
-                optimization,
-                best_bitstring:
-                    None,
-                best_probability:
-                    None,
-                statistics,
-            };
+        let mut result = QaoaResult {
+            metadata: Self::metadata(),
+            depth: problem.depth,
+            parameters: optimization.parameters.clone(),
+            best_parameters: optimization.best_parameters.clone(),
+            objective: optimization.objective,
+            best_objective: optimization.best_objective,
+            optimization,
+            best_bitstring: None,
+            best_probability: None,
+            statistics,
+        };
 
         if config.measure_solution {
-            let measurement =
-                Self::measure_solution(
-                    &problem.ansatz,
-                    &result.best_parameters,
-                    executor,
-                    config.execution.clone(),
-                )?;
+            let measurement = Self::measure_solution(
+                &problem.ansatz,
+                &result.best_parameters,
+                executor,
+                config.execution.clone(),
+            )?;
 
-            let statistics =
-                &mut result.statistics;
+            let statistics = &mut result.statistics;
 
-            statistics
-                .solution_sampling_executions =
-                statistics
-                    .solution_sampling_executions
-                    .checked_add(
-                        measurement
-                            .circuit_executions(),
-                    )
-                    .ok_or_else(|| {
-                        AlgorithmError::ResourceLimitExceeded {
-                            resource:
-                                AlgorithmResource::CircuitExecutions,
-                            requested:
-                                u128::MAX,
-                            limit:
-                                u128::from(
-                                    super::types::
-                                        DEFAULT_MAX_CIRCUIT_EXECUTIONS,
-                                ),
-                            message:
-                                "QAOA solution execution counter overflowed"
-                                    .to_string(),
-                        }
-                    })?;
+            statistics.solution_sampling_executions = statistics
+                .solution_sampling_executions
+                .checked_add(measurement.circuit_executions())
+                .ok_or_else(|| AlgorithmError::ResourceLimitExceeded {
+                    resource: AlgorithmResource::CircuitExecutions,
+                    requested: u128::MAX,
+                    limit: u128::from(super::types::DEFAULT_MAX_CIRCUIT_EXECUTIONS),
+                    message: "QAOA solution execution counter overflowed".to_string(),
+                })?;
 
-            if let Some(shots) =
-                measurement.shots_executed()
-            {
-                statistics.shots =
-                    statistics
-                        .shots
-                        .checked_add(
-                            shots.get(),
-                        )
-                        .ok_or_else(|| {
-                            AlgorithmError::ResourceLimitExceeded {
-                                resource:
-                                    AlgorithmResource::Shots,
-                                requested:
-                                    u128::MAX,
-                                limit:
-                                    u128::from(
-                                        super::types::
-                                            DEFAULT_MAX_SHOTS,
-                                    ),
-                                message:
-                                    "QAOA solution shot counter overflowed"
-                                        .to_string(),
-                            }
-                        })?;
+            if let Some(shots) = measurement.shots_executed() {
+                statistics.shots = statistics.shots.checked_add(shots.get()).ok_or_else(|| {
+                    AlgorithmError::ResourceLimitExceeded {
+                        resource: AlgorithmResource::Shots,
+                        requested: u128::MAX,
+                        limit: u128::from(super::types::DEFAULT_MAX_SHOTS),
+                        message: "QAOA solution shot counter overflowed".to_string(),
+                    }
+                })?;
             }
 
-            if let Some((bitstring, probability)) =
-                Self::best_measurement(
-                    &measurement,
-                )
-            {
-                result.best_bitstring =
-                    Some(bitstring);
+            if let Some((bitstring, probability)) = Self::best_measurement(&measurement) {
+                result.best_bitstring = Some(bitstring);
 
-                result.best_probability =
-                    Some(probability);
+                result.best_probability = Some(probability);
             }
         }
 
@@ -1090,93 +801,59 @@ impl Qaoa {
         parameters: &ParameterVector,
         executor: &mut E,
         mut config: ExecutionConfig,
-    ) -> Result<
-        super::execution::ExecutionResult,
-    >
+    ) -> Result<super::execution::ExecutionResult>
     where
         A: QaoaAnsatz,
         E: QuantumExecutor,
     {
-        let circuit =
-            ansatz.build(parameters)?;
+        let circuit = ansatz.build(parameters)?;
 
         /*
          * Measurement requires shots. QaoaConfig::validate has already
          * guaranteed this when solution measurement is enabled.
          */
         if config.shots.is_none() {
-            return Err(
-                AlgorithmError::InvalidConfiguration {
-                    field:
-                        "execution.shots"
-                            .to_string(),
-                    message:
-                        "QAOA solution measurement requires shots"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::InvalidConfiguration {
+                field: "execution.shots".to_string(),
+                message: "QAOA solution measurement requires shots".to_string(),
+            });
         }
 
         /*
          * Preserve every execution-policy field. We only change the
          * operation at the request boundary.
          */
-        let request =
-            ExecutionRequest::measurement(
-                circuit,
-                config.clone(),
-            )?
+        let request = ExecutionRequest::measurement(circuit, config.clone())?
             .with_algorithm("qaoa")?
-            .with_operation(
-                "solution_measurement",
-            )?;
+            .with_operation("solution_measurement")?;
 
-        execute(
-            executor,
-            &request,
-        )
+        execute(executor, &request)
     }
 
     /// Selects the highest-probability measured state.
     ///
     /// `ExecutionResult::probabilities()` is a deterministic `BTreeMap`, so
     /// ties are resolved lexicographically by bitstring.
-    fn best_measurement(
-        result:
-            &super::execution::ExecutionResult,
-    ) -> Option<(String, f64)> {
+    fn best_measurement(result: &super::execution::ExecutionResult) -> Option<(String, f64)> {
         result
             .probabilities()
             .iter()
             .max_by(
-                |(left_key, left_probability),
-                 (right_key, right_probability)| {
+                |(left_key, left_probability), (right_key, right_probability)| {
                     left_probability
                         .get()
-                        .partial_cmp(
-                            &right_probability.get(),
-                        )
-                        .unwrap_or(
-                            std::cmp::Ordering::Equal,
-                        )
+                        .partial_cmp(&right_probability.get())
+                        .unwrap_or(std::cmp::Ordering::Equal)
                         .then_with(|| {
                             /*
                              * Reverse lexical comparison so the smaller
                              * bitstring wins when probabilities are equal.
                              */
-                            right_key
-                                .cmp(left_key)
+                            right_key.cmp(left_key)
                         })
                 },
             )
-            .map(
-                |(bitstring, probability)| {
-                    (
-                        bitstring.clone(),
-                        probability.get(),
-                    )
-                },
-            )
+            .map(|(bitstring, probability)| (bitstring.clone(), probability.get()))
     }
 }
 
@@ -1195,203 +872,126 @@ mod tests {
     }
 
     impl QaoaOperator for TestOperator {
-        fn qubit_count(
-            &self,
-        ) -> Result<QubitCount> {
+        fn qubit_count(&self) -> Result<QubitCount> {
             Ok(self.qubits)
         }
 
-        fn operator_id(
-            &self,
-        ) -> Result<String> {
+        fn operator_id(&self) -> Result<String> {
             Ok(self.id.to_string())
         }
     }
 
     #[test]
     fn depth_rejects_zero() {
-        assert!(
-            QaoaDepth::new(0).is_err()
-        );
+        assert!(QaoaDepth::new(0).is_err());
     }
 
     #[test]
     fn depth_parameter_count_is_two_p() {
-        let depth =
-            QaoaDepth::new(3)
-                .expect("valid depth");
+        let depth = QaoaDepth::new(3).expect("valid depth");
 
-        assert_eq!(
-            depth
-                .parameter_count()
-                .expect("valid parameter count"),
-            6
-        );
+        assert_eq!(depth.parameter_count().expect("valid parameter count"), 6);
     }
 
     #[test]
     fn problem_rejects_operator_dimension_mismatch() {
-        let cost =
-            TestOperator {
-                qubits:
-                    QubitCount::new(2)
-                        .expect("valid qubit count"),
-                id: "cost",
-            };
+        let cost = TestOperator {
+            qubits: QubitCount::new(2).expect("valid qubit count"),
+            id: "cost",
+        };
 
-        let mixer =
-            TestOperator {
-                qubits:
-                    QubitCount::new(3)
-                        .expect("valid qubit count"),
-                id: "mixer",
-            };
+        let mixer = TestOperator {
+            qubits: QubitCount::new(3).expect("valid qubit count"),
+            id: "mixer",
+        };
 
         struct TestAnsatz;
 
         impl QaoaAnsatz for TestAnsatz {
-            fn qubit_count(
-                &self,
-            ) -> Result<QubitCount> {
+            fn qubit_count(&self) -> Result<QubitCount> {
                 QubitCount::new(2)
             }
 
-            fn parameter_count(
-                &self,
-            ) -> Result<u64> {
+            fn parameter_count(&self) -> Result<u64> {
                 Ok(2)
             }
 
-            fn build(
-                &self,
-                _parameters:
-                    &ParameterVector,
-            ) -> Result<QuantumCircuit> {
-                Err(
-                    AlgorithmError::UnsupportedOperation {
-                        operation:
-                            "test".to_string(),
-                        message:
-                            "not used"
-                                .to_string(),
-                    },
-                )
+            fn build(&self, _parameters: &ParameterVector) -> Result<QuantumCircuit> {
+                Err(AlgorithmError::UnsupportedOperation {
+                    operation: "test".to_string(),
+                    message: "not used".to_string(),
+                })
             }
         }
 
-        let result =
-            QaoaProblem::new(
-                cost,
-                mixer,
-                TestAnsatz,
-                QaoaDepth::new(1)
-                    .expect("valid depth"),
-                ParameterVector::new(
-                    vec![0.0, 0.0],
-                )
-                .expect(
-                    "valid parameters",
-                ),
-            );
+        let result = QaoaProblem::new(
+            cost,
+            mixer,
+            TestAnsatz,
+            QaoaDepth::new(1).expect("valid depth"),
+            ParameterVector::new(vec![0.0, 0.0]).expect("valid parameters"),
+        );
 
         assert!(result.is_err());
     }
 
     #[test]
     fn problem_rejects_parameter_dimension_mismatch() {
-        let operator =
-            TestOperator {
-                qubits:
-                    QubitCount::new(2)
-                        .expect("valid qubit count"),
-                id: "operator",
-            };
+        let operator = TestOperator {
+            qubits: QubitCount::new(2).expect("valid qubit count"),
+            id: "operator",
+        };
 
         struct TestAnsatz;
 
         impl QaoaAnsatz for TestAnsatz {
-            fn qubit_count(
-                &self,
-            ) -> Result<QubitCount> {
+            fn qubit_count(&self) -> Result<QubitCount> {
                 QubitCount::new(2)
             }
 
-            fn parameter_count(
-                &self,
-            ) -> Result<u64> {
+            fn parameter_count(&self) -> Result<u64> {
                 Ok(4)
             }
 
-            fn build(
-                &self,
-                _parameters:
-                    &ParameterVector,
-            ) -> Result<QuantumCircuit> {
-                Err(
-                    AlgorithmError::UnsupportedOperation {
-                        operation:
-                            "test".to_string(),
-                        message:
-                            "not used"
-                                .to_string(),
-                    },
-                )
+            fn build(&self, _parameters: &ParameterVector) -> Result<QuantumCircuit> {
+                Err(AlgorithmError::UnsupportedOperation {
+                    operation: "test".to_string(),
+                    message: "not used".to_string(),
+                })
             }
         }
 
-        let result =
-            QaoaProblem::new(
-                operator,
-                TestOperator {
-                    qubits:
-                        QubitCount::new(2)
-                            .expect(
-                                "valid qubit count",
-                            ),
-                    id: "mixer",
-                },
-                TestAnsatz,
-                QaoaDepth::new(2)
-                    .expect("valid depth"),
-                ParameterVector::new(
-                    vec![0.0, 0.0],
-                )
-                .expect(
-                    "valid parameters",
-                ),
-            );
+        let result = QaoaProblem::new(
+            operator,
+            TestOperator {
+                qubits: QubitCount::new(2).expect("valid qubit count"),
+                id: "mixer",
+            },
+            TestAnsatz,
+            QaoaDepth::new(2).expect("valid depth"),
+            ParameterVector::new(vec![0.0, 0.0]).expect("valid parameters"),
+        );
 
         assert!(result.is_err());
     }
 
     #[test]
     fn deterministic_config_requires_seed() {
-        let mut config =
-            QaoaConfig::default();
+        let mut config = QaoaConfig::default();
 
-        config.execution.deterministic =
-            true;
+        config.execution.deterministic = true;
 
         config.execution.seed = None;
 
-        assert!(
-            config.validate().is_err()
-        );
+        assert!(config.validate().is_err());
     }
 
     #[test]
     fn metadata_identifies_qaoa() {
-        let metadata =
-            Qaoa::metadata();
+        let metadata = Qaoa::metadata();
 
-        assert_eq!(
-            metadata.algorithm,
-            AlgorithmId::Qaoa
-        );
+        assert_eq!(metadata.algorithm, AlgorithmId::Qaoa);
 
-        assert_eq!(
-            metadata.version,
-            QAOA_VERSION
-        );
+        assert_eq!(metadata.version, QAOA_VERSION);
     }
 }

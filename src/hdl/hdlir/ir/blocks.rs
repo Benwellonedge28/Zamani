@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -135,9 +134,7 @@
 use std::collections::BTreeSet;
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
-use crate::hdl::hdlir::ids::{
-    HdlirBlockId, HdlirOperationId, HdlirTypeId, HdlirValueId,
-};
+use crate::hdl::hdlir::ids::{HdlirBlockId, HdlirOperationId, HdlirTypeId, HdlirValueId};
 
 /// A typed value declaration supplied to a block.
 ///
@@ -237,12 +234,7 @@ impl HdlirBlock {
         operations: Vec<HdlirOperationId>,
         terminator: HdlirOperationId,
     ) -> HdlirResult<Self> {
-        Self::with_optional_terminator(
-            id,
-            arguments,
-            operations,
-            Some(terminator),
-        )
+        Self::with_optional_terminator(id, arguments, operations, Some(terminator))
     }
 
     /// Construct a block with an optional terminator reference.
@@ -340,7 +332,9 @@ impl HdlirBlock {
     /// Check whether the block declares an argument with the given value ID.
     #[must_use]
     pub fn contains_argument(&self, value_id: HdlirValueId) -> bool {
-        self.arguments.iter().any(|argument| argument.id() == value_id)
+        self.arguments
+            .iter()
+            .any(|argument| argument.id() == value_id)
     }
 
     /// Find the declaration ordinal of a block argument.
@@ -365,10 +359,7 @@ impl HdlirBlock {
     /// The result is an ordinal in this block's ordered operation list,
     /// not the operation's identity or a physical hardware location.
     #[must_use]
-    pub fn operation_position(
-        &self,
-        operation_id: HdlirOperationId,
-    ) -> Option<usize> {
+    pub fn operation_position(&self, operation_id: HdlirOperationId) -> Option<usize> {
         self.operations
             .iter()
             .position(|candidate| *candidate == operation_id)
@@ -452,9 +443,7 @@ impl HdlirBlock {
 mod tests {
     use super::{HdlirBlock, HdlirBlockArgument};
     use crate::hdl::hdlir::errors::HdlirError;
-    use crate::hdl::hdlir::ids::{
-        HdlirBlockId, HdlirOperationId, HdlirTypeId, HdlirValueId,
-    };
+    use crate::hdl::hdlir::ids::{HdlirBlockId, HdlirOperationId, HdlirTypeId, HdlirValueId};
 
     fn block_id(raw: u128) -> HdlirBlockId {
         HdlirBlockId::new(raw).expect("non-zero block ID")
@@ -485,10 +474,7 @@ mod tests {
         )
         .expect("valid block");
 
-        assert_eq!(
-            block.arguments(),
-            &[argument(8, 2), argument(3, 1)]
-        );
+        assert_eq!(block.arguments(), &[argument(8, 2), argument(3, 1)]);
         assert_eq!(
             block.operations(),
             &[operation_id(90), operation_id(7), operation_id(42)]
@@ -499,9 +485,8 @@ mod tests {
 
     #[test]
     fn accepts_an_empty_block_without_a_terminator() {
-        let block =
-            HdlirBlock::new(block_id(1), Vec::new(), Vec::new())
-                .expect("empty block is structurally representable");
+        let block = HdlirBlock::new(block_id(1), Vec::new(), Vec::new())
+            .expect("empty block is structurally representable");
 
         assert!(block.is_empty());
         assert!(block.has_no_arguments());
@@ -513,12 +498,8 @@ mod tests {
 
     #[test]
     fn accepts_arguments_without_operations() {
-        let block = HdlirBlock::new(
-            block_id(1),
-            vec![argument(4, 9)],
-            Vec::new(),
-        )
-        .expect("arguments-only block is representable");
+        let block = HdlirBlock::new(block_id(1), vec![argument(4, 9)], Vec::new())
+            .expect("arguments-only block is representable");
 
         assert_eq!(block.argument_count(), 1);
         assert!(block.is_empty());
@@ -626,12 +607,8 @@ mod tests {
 
     #[test]
     fn rejects_a_terminator_on_an_empty_block() {
-        let result = HdlirBlock::with_terminator(
-            block_id(1),
-            Vec::new(),
-            Vec::new(),
-            operation_id(9),
-        );
+        let result =
+            HdlirBlock::with_terminator(block_id(1), Vec::new(), Vec::new(), operation_id(9));
 
         assert!(matches!(
             result,
@@ -678,12 +655,8 @@ mod tests {
 
     #[test]
     fn revalidation_checks_local_structure() {
-        let block = HdlirBlock::new(
-            block_id(1),
-            vec![argument(2, 1)],
-            vec![operation_id(3)],
-        )
-        .expect("valid block");
+        let block = HdlirBlock::new(block_id(1), vec![argument(2, 1)], vec![operation_id(3)])
+            .expect("valid block");
 
         assert!(block.validate_structure().is_ok());
     }

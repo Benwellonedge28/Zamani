@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -16,19 +15,12 @@ use core::fmt;
 use std::collections::BTreeMap;
 use std::error::Error;
 
-use crate::hdl::plan::{
-    HdlRealizationOperation,
-    HdlRealizationPlan,
-};
-use crate::hdl::targets::feasibility::{
-    FeasibilityStatus,
-    HdlTargetFeasibilityReport,
-};
+use crate::hdl::plan::{HdlRealizationOperation, HdlRealizationPlan};
+use crate::hdl::targets::feasibility::{FeasibilityStatus, HdlTargetFeasibilityReport};
 use crate::hdl::targets::model::TargetId;
 
 /// Stable architectural name of this module.
-pub const HDL_REALIZATION_REPORTS_MODULE_NAME: &str =
-    "zamani.hdl.realization.reports";
+pub const HDL_REALIZATION_REPORTS_MODULE_NAME: &str = "zamani.hdl.realization.reports";
 
 /// Version of this module's in-memory report contract.
 ///
@@ -80,10 +72,7 @@ impl HdlRealizationOutcome {
     /// Return whether the result is incomplete.
     #[must_use]
     pub const fn is_incomplete(self) -> bool {
-        matches!(
-            self,
-            Self::NotStarted | Self::Partial | Self::Cancelled
-        )
+        matches!(self, Self::NotStarted | Self::Partial | Self::Cancelled)
     }
 }
 
@@ -125,10 +114,7 @@ impl HdlOperationOutcome {
     /// Return whether the operation is in a terminal unsuccessful state.
     #[must_use]
     pub const fn is_unsuccessful(self) -> bool {
-        matches!(
-            self,
-            Self::Failed | Self::Cancelled | Self::Unsupported
-        )
+        matches!(self, Self::Failed | Self::Cancelled | Self::Unsupported)
     }
 }
 
@@ -351,22 +337,14 @@ impl HdlRealizationReport {
     ///
     /// Returns an error if a requested operation cannot be represented by
     /// the report's operation-result contract.
-    pub fn from_plan(
-        plan: &HdlRealizationPlan,
-    ) -> Result<Self, HdlReportError> {
+    pub fn from_plan(plan: &HdlRealizationPlan) -> Result<Self, HdlReportError> {
         let mut operations = BTreeMap::new();
 
         for operation in plan.operations() {
-            let result = HdlOperationResult::new(
-                operation.id(),
-                HdlOperationOutcome::Pending,
-                None,
-            )?;
+            let result =
+                HdlOperationResult::new(operation.id(), HdlOperationOutcome::Pending, None)?;
 
-            operations.insert(
-                result.operation_id().to_owned(),
-                result,
-            );
+            operations.insert(result.operation_id().to_owned(), result);
         }
 
         Ok(Self {
@@ -424,16 +402,12 @@ impl HdlRealizationReport {
     /// not a physical measurement, allocation receipt, or achieved-resource
     /// report.
     #[must_use]
-    pub fn resource_profile(
-        &self,
-    ) -> &crate::hdl::resources::HdlResourceProfile {
+    pub fn resource_profile(&self) -> &crate::hdl::resources::HdlResourceProfile {
         &self.resource_profile
     }
 
     /// Return operation results in deterministic identifier order.
-    pub fn operations(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &HdlOperationResult> {
+    pub fn operations(&self) -> impl ExactSizeIterator<Item = &HdlOperationResult> {
         self.operations.values()
     }
 
@@ -459,18 +433,13 @@ impl HdlRealizationReport {
     ///
     /// Returns an error if the operation was not requested, or if a different
     /// result already exists for the identifier.
-    pub fn record_operation(
-        &mut self,
-        result: HdlOperationResult,
-    ) -> Result<(), HdlReportError> {
+    pub fn record_operation(&mut self, result: HdlOperationResult) -> Result<(), HdlReportError> {
         let id = result.operation_id().to_owned();
 
         match self.operations.get(&id) {
             None => Err(HdlReportError::UnknownOperation { id }),
             Some(existing) if existing == &result => Ok(()),
-            Some(existing)
-                if existing.outcome() == HdlOperationOutcome::Pending =>
-            {
+            Some(existing) if existing.outcome() == HdlOperationOutcome::Pending => {
                 self.operations.insert(id, result);
                 Ok(())
             }
@@ -482,9 +451,7 @@ impl HdlRealizationReport {
     }
 
     /// Return issues in deterministic identifier order.
-    pub fn issues(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &HdlReportIssue> {
+    pub fn issues(&self) -> impl ExactSizeIterator<Item = &HdlReportIssue> {
         self.issues.values()
     }
 
@@ -510,18 +477,12 @@ impl HdlRealizationReport {
     /// # Errors
     ///
     /// Returns an error if a conflicting issue already uses the code.
-    pub fn add_issue(
-        &mut self,
-        issue: HdlReportIssue,
-    ) -> Result<(), HdlReportError> {
+    pub fn add_issue(&mut self, issue: HdlReportIssue) -> Result<(), HdlReportError> {
         let id = issue.code().to_owned();
 
         match self.issues.get(&id) {
             Some(existing) if existing == &issue => Ok(()),
-            Some(_) => Err(HdlReportError::ConflictingRecord {
-                kind: "issue",
-                id,
-            }),
+            Some(_) => Err(HdlReportError::ConflictingRecord { kind: "issue", id }),
             None => {
                 self.issues.insert(id, issue);
                 Ok(())
@@ -558,9 +519,7 @@ impl HdlRealizationReport {
     /// operations, or when a failed report contains no recorded failure
     /// evidence.
     pub fn validate_consistency(&self) -> Result<(), HdlReportError> {
-        if self.outcome == HdlRealizationOutcome::Completed
-            && !self.all_operations_resolved()
-        {
+        if self.outcome == HdlRealizationOutcome::Completed && !self.all_operations_resolved() {
             return Err(HdlReportError::InvariantViolation {
                 invariant: "completed_report_has_pending_operations",
             });
@@ -623,10 +582,7 @@ impl fmt::Display for HdlReportError {
                 write!(formatter, "unknown realization operation `{id}`")
             }
             Self::ConflictingRecord { kind, id } => {
-                write!(
-                    formatter,
-                    "conflicting HDL report {kind} record `{id}`"
-                )
+                write!(formatter, "conflicting HDL report {kind} record `{id}`")
             }
             Self::InvariantViolation { invariant } => {
                 write!(
@@ -640,10 +596,7 @@ impl fmt::Display for HdlReportError {
 
 impl Error for HdlReportError {}
 
-fn validate_text(
-    value: &str,
-    field: &'static str,
-) -> Result<(), HdlReportError> {
+fn validate_text(value: &str, field: &'static str) -> Result<(), HdlReportError> {
     if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(HdlReportError::InvalidText { field });
     }
@@ -655,31 +608,21 @@ fn validate_text(
 mod tests {
     use super::*;
 
-    use crate::hdl::targets::model::{
-        HdlTargetDescription,
-        TargetId,
-    };
+    use crate::hdl::targets::model::{HdlTargetDescription, TargetId};
 
     fn plan() -> HdlRealizationPlan {
-        let target_id = TargetId::new("test.target")
-            .expect("target ID is valid");
+        let target_id = TargetId::new("test.target").expect("target ID is valid");
 
-        let target = HdlTargetDescription::new(
-            target_id,
-            "Test target",
-            "test",
-        )
-        .expect("target description is valid");
+        let target = HdlTargetDescription::new(target_id, "Test target", "test")
+            .expect("target description is valid");
 
-        HdlRealizationPlan::new(&target)
-            .expect("plan is valid")
+        HdlRealizationPlan::new(&target).expect("plan is valid")
     }
 
     #[test]
     fn new_report_preserves_target_and_starts_not_started() {
         let plan = plan();
-        let report =
-            HdlRealizationReport::from_plan(&plan).expect("report builds");
+        let report = HdlRealizationReport::from_plan(&plan).expect("report builds");
 
         assert_eq!(report.target_id(), plan.target_id());
         assert_eq!(report.outcome(), HdlRealizationOutcome::NotStarted);
@@ -691,8 +634,7 @@ mod tests {
     #[test]
     fn feasibility_is_not_inferred_from_an_empty_plan() {
         let plan = plan();
-        let report =
-            HdlRealizationReport::from_plan(&plan).expect("report builds");
+        let report = HdlRealizationReport::from_plan(&plan).expect("report builds");
 
         assert_eq!(report.feasibility_status(), None);
         assert!(!report.outcome().is_completed());
@@ -700,8 +642,7 @@ mod tests {
 
     #[test]
     fn report_issue_codes_are_open_ended_and_deterministic() {
-        let mut report =
-            HdlRealizationReport::from_plan(&plan()).expect("report builds");
+        let mut report = HdlRealizationReport::from_plan(&plan()).expect("report builds");
 
         let issue = HdlReportIssue::new(
             "provider.future_feature_unavailable",
@@ -712,8 +653,12 @@ mod tests {
         )
         .expect("issue is valid");
 
-        report.add_issue(issue.clone()).expect("first insert succeeds");
-        report.add_issue(issue).expect("identical insert is idempotent");
+        report
+            .add_issue(issue.clone())
+            .expect("first insert succeeds");
+        report
+            .add_issue(issue)
+            .expect("identical insert is idempotent");
 
         assert_eq!(report.issue_count(), 1);
         assert!(!report.has_errors());
@@ -721,8 +666,7 @@ mod tests {
 
     #[test]
     fn conflicting_issue_codes_are_rejected() {
-        let mut report =
-            HdlRealizationReport::from_plan(&plan()).expect("report builds");
+        let mut report = HdlRealizationReport::from_plan(&plan()).expect("report builds");
 
         let first = HdlReportIssue::new(
             "provider.issue",
@@ -766,8 +710,7 @@ mod tests {
         )
         .expect("operation inserts");
 
-        let mut report =
-            HdlRealizationReport::from_plan(&plan).expect("report builds");
+        let mut report = HdlRealizationReport::from_plan(&plan).expect("report builds");
 
         report.set_outcome(HdlRealizationOutcome::Completed);
 
@@ -781,15 +724,11 @@ mod tests {
 
     #[test]
     fn operation_results_must_belong_to_the_plan() {
-        let mut report =
-            HdlRealizationReport::from_plan(&plan()).expect("report builds");
+        let mut report = HdlRealizationReport::from_plan(&plan()).expect("report builds");
 
-        let result = HdlOperationResult::new(
-            "unknown.operation",
-            HdlOperationOutcome::Completed,
-            None,
-        )
-        .expect("result is locally valid");
+        let result =
+            HdlOperationResult::new("unknown.operation", HdlOperationOutcome::Completed, None)
+                .expect("result is locally valid");
 
         assert!(matches!(
             report.record_operation(result),
@@ -799,8 +738,7 @@ mod tests {
 
     #[test]
     fn failed_report_requires_failure_evidence() {
-        let mut report =
-            HdlRealizationReport::from_plan(&plan()).expect("report builds");
+        let mut report = HdlRealizationReport::from_plan(&plan()).expect("report builds");
 
         report.set_outcome(HdlRealizationOutcome::Failed);
 

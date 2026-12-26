@@ -376,9 +376,7 @@ pub enum ApproximationPolicy {
     /// Statistical realization is accepted at the specified confidence.
     ///
     /// `confidence` is expressed in `[0, 1]`.
-    StatisticalConfidence {
-        confidence: f64,
-    },
+    StatisticalConfidence { confidence: f64 },
 }
 
 impl Default for ApproximationPolicy {
@@ -465,15 +463,9 @@ impl NumericalRequirements {
 
     /// Validates all numerical constraints.
     pub fn validate(self) -> Result<(), TargetRequirementsError> {
-        validate_optional_non_negative(
-            self.absolute_tolerance,
-            "absolute numerical tolerance",
-        )?;
+        validate_optional_non_negative(self.absolute_tolerance, "absolute numerical tolerance")?;
 
-        validate_optional_non_negative(
-            self.relative_tolerance,
-            "relative numerical tolerance",
-        )?;
+        validate_optional_non_negative(self.relative_tolerance, "relative numerical tolerance")?;
 
         Ok(())
     }
@@ -530,14 +522,9 @@ impl ResourceRequirements {
 
     /// Validates internal consistency.
     pub fn validate(self) -> Result<(), TargetRequirementsError> {
-        if let (Some(logical), Some(physical)) =
-            (self.logical_resources, self.physical_resources)
-        {
+        if let (Some(logical), Some(physical)) = (self.logical_resources, self.physical_resources) {
             if physical < logical {
-                return Err(TargetRequirementsError::InconsistentResources {
-                    logical,
-                    physical,
-                });
+                return Err(TargetRequirementsError::InconsistentResources { logical, physical });
             }
         }
 
@@ -1078,10 +1065,7 @@ impl TargetRequirements {
     }
 
     /// Sets characterization requirements.
-    pub fn set_characterization(
-        &mut self,
-        characterization: CharacterizationRequirements,
-    ) {
+    pub fn set_characterization(&mut self, characterization: CharacterizationRequirements) {
         self.characterization = characterization;
     }
 
@@ -1201,23 +1185,17 @@ impl TargetRequirements {
     }
 
     /// Returns a deterministic iterator over required capabilities.
-    pub fn iter_capabilities(
-        &self,
-    ) -> impl Iterator<Item = &RequiredCapability> {
+    pub fn iter_capabilities(&self) -> impl Iterator<Item = &RequiredCapability> {
         self.capabilities.iter()
     }
 
     /// Returns a deterministic iterator over required representations.
-    pub fn iter_representations(
-        &self,
-    ) -> impl Iterator<Item = &RepresentationRequirement> {
+    pub fn iter_representations(&self) -> impl Iterator<Item = &RepresentationRequirement> {
         self.representations.iter()
     }
 
     /// Returns a deterministic iterator over required modalities.
-    pub fn iter_modalities(
-        &self,
-    ) -> impl Iterator<Item = &ModalityRequirement> {
+    pub fn iter_modalities(&self) -> impl Iterator<Item = &ModalityRequirement> {
         self.modalities.iter()
     }
 
@@ -1234,10 +1212,7 @@ impl TargetRequirements {
     /// ```
     ///
     /// Existing requirements are never removed.
-    pub fn merge(
-        &mut self,
-        other: &Self,
-    ) -> Result<(), TargetRequirementsError> {
+    pub fn merge(&mut self, other: &Self) -> Result<(), TargetRequirementsError> {
         other.validate()?;
 
         if self.id.is_none() {
@@ -1256,10 +1231,7 @@ impl TargetRequirements {
             self.modalities.insert(modality.clone());
         }
 
-        self.resources = merge_resource_requirements(
-            self.resources,
-            other.resources,
-        )?;
+        self.resources = merge_resource_requirements(self.resources, other.resources)?;
 
         self.correlations.spatial |= other.correlations.spatial;
         self.correlations.temporal |= other.correlations.temporal;
@@ -1269,13 +1241,11 @@ impl TargetRequirements {
 
         self.temporal.time_dependent |= other.temporal.time_dependent;
         self.temporal.duration_aware |= other.temporal.duration_aware;
-        self.temporal.calibration_time_awareness |=
-            other.temporal.calibration_time_awareness;
+        self.temporal.calibration_time_awareness |= other.temporal.calibration_time_awareness;
         self.temporal.history_dependent |= other.temporal.history_dependent;
 
         self.calibration.required |= other.calibration.required;
-        self.calibration.validity_interval |=
-            other.calibration.validity_interval;
+        self.calibration.validity_interval |= other.calibration.validity_interval;
         self.calibration.uncertainty |= other.calibration.uncertainty;
         self.calibration.provenance |= other.calibration.provenance;
         self.calibration.drift |= other.calibration.drift;
@@ -1286,44 +1256,32 @@ impl TargetRequirements {
         self.characterization.randomized_benchmarking |=
             other.characterization.randomized_benchmarking;
         self.characterization.uncertainty |= other.characterization.uncertainty;
-        self.characterization.raw_observations |=
-            other.characterization.raw_observations;
+        self.characterization.raw_observations |= other.characterization.raw_observations;
 
-        self.determinism.reproducible_sampling |=
-            other.determinism.reproducible_sampling;
-        self.determinism.deterministic_parallelism |=
-            other.determinism.deterministic_parallelism;
+        self.determinism.reproducible_sampling |= other.determinism.reproducible_sampling;
+        self.determinism.deterministic_parallelism |= other.determinism.deterministic_parallelism;
         self.determinism.explicit_seed |= other.determinism.explicit_seed;
 
         self.provenance.required |= other.provenance.required;
         self.provenance.model_identity |= other.provenance.model_identity;
-        self.provenance.calibration_identity |=
-            other.provenance.calibration_identity;
+        self.provenance.calibration_identity |= other.provenance.calibration_identity;
         self.provenance.target_identity |= other.provenance.target_identity;
-        self.provenance.execution_identity |=
-            other.provenance.execution_identity;
+        self.provenance.execution_identity |= other.provenance.execution_identity;
 
         self.execution.cancellation |= other.execution.cancellation;
         self.execution.streaming |= other.execution.streaming;
         self.execution.distributed |= other.execution.distributed;
         self.execution.remote_execution |= other.execution.remote_execution;
 
-        self.numerical = merge_numerical_requirements(
-            self.numerical,
-            other.numerical,
-        )?;
+        self.numerical = merge_numerical_requirements(self.numerical, other.numerical)?;
 
-        self.approximation =
-            merge_approximation_policy(self.approximation, other.approximation)?;
+        self.approximation = merge_approximation_policy(self.approximation, other.approximation)?;
 
         Ok(())
     }
 
     /// Returns a merged copy without mutating either input.
-    pub fn merged(
-        &self,
-        other: &Self,
-    ) -> Result<Self, TargetRequirementsError> {
+    pub fn merged(&self, other: &Self) -> Result<Self, TargetRequirementsError> {
         let mut result = self.clone();
         result.merge(other)?;
         Ok(result)
@@ -1395,7 +1353,10 @@ impl fmt::Display for TargetRequirementsError {
             }
 
             Self::InvalidModality => {
-                write!(formatter, "modality requirement contains a control character")
+                write!(
+                    formatter,
+                    "modality requirement contains a control character"
+                )
             }
 
             Self::InconsistentResources { logical, physical } => write!(
@@ -1443,26 +1404,14 @@ fn merge_resource_requirements(
     right: ResourceRequirements,
 ) -> Result<ResourceRequirements, TargetRequirementsError> {
     let result = ResourceRequirements {
-        logical_resources: max_optional(
-            left.logical_resources,
-            right.logical_resources,
-        ),
-        physical_resources: max_optional(
-            left.physical_resources,
-            right.physical_resources,
-        ),
+        logical_resources: max_optional(left.logical_resources, right.logical_resources),
+        physical_resources: max_optional(left.physical_resources, right.physical_resources),
         classical_memory_bytes: max_optional(
             left.classical_memory_bytes,
             right.classical_memory_bytes,
         ),
-        device_memory_bytes: max_optional(
-            left.device_memory_bytes,
-            right.device_memory_bytes,
-        ),
-        operation_count: max_optional(
-            left.operation_count,
-            right.operation_count,
-        ),
+        device_memory_bytes: max_optional(left.device_memory_bytes, right.device_memory_bytes),
+        operation_count: max_optional(left.operation_count, right.operation_count),
         depth: max_optional(left.depth, right.depth),
         shots: max_optional(left.shots, right.shots),
     };
@@ -1485,16 +1434,10 @@ fn merge_numerical_requirements(
     right: NumericalRequirements,
 ) -> Result<NumericalRequirements, TargetRequirementsError> {
     let absolute_tolerance =
-        stricter_optional_tolerance(
-            left.absolute_tolerance,
-            right.absolute_tolerance,
-        );
+        stricter_optional_tolerance(left.absolute_tolerance, right.absolute_tolerance);
 
     let relative_tolerance =
-        stricter_optional_tolerance(
-            left.relative_tolerance,
-            right.relative_tolerance,
-        );
+        stricter_optional_tolerance(left.relative_tolerance, right.relative_tolerance);
 
     let strength = if left.strength >= right.strength {
         left.strength
@@ -1513,10 +1456,7 @@ fn merge_numerical_requirements(
     Ok(result)
 }
 
-fn stricter_optional_tolerance(
-    left: Option<f64>,
-    right: Option<f64>,
-) -> Option<f64> {
+fn stricter_optional_tolerance(left: Option<f64>, right: Option<f64>) -> Option<f64> {
     match (left, right) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (Some(a), None) => Some(a),
@@ -1530,23 +1470,19 @@ fn merge_approximation_policy(
     right: ApproximationPolicy,
 ) -> Result<ApproximationPolicy, TargetRequirementsError> {
     match (left, right) {
-        (ApproximationPolicy::Exact, other)
-        | (other, ApproximationPolicy::Exact) => Ok(other),
+        (ApproximationPolicy::Exact, other) | (other, ApproximationPolicy::Exact) => Ok(other),
 
-        (
-            ApproximationPolicy::AbsoluteTolerance(a),
-            ApproximationPolicy::AbsoluteTolerance(b),
-        ) => Ok(ApproximationPolicy::AbsoluteTolerance(a.min(b))),
+        (ApproximationPolicy::AbsoluteTolerance(a), ApproximationPolicy::AbsoluteTolerance(b)) => {
+            Ok(ApproximationPolicy::AbsoluteTolerance(a.min(b)))
+        }
 
-        (
-            ApproximationPolicy::RelativeTolerance(a),
-            ApproximationPolicy::RelativeTolerance(b),
-        ) => Ok(ApproximationPolicy::RelativeTolerance(a.min(b))),
+        (ApproximationPolicy::RelativeTolerance(a), ApproximationPolicy::RelativeTolerance(b)) => {
+            Ok(ApproximationPolicy::RelativeTolerance(a.min(b)))
+        }
 
-        (
-            ApproximationPolicy::ErrorBound(a),
-            ApproximationPolicy::ErrorBound(b),
-        ) => Ok(ApproximationPolicy::ErrorBound(a.min(b))),
+        (ApproximationPolicy::ErrorBound(a), ApproximationPolicy::ErrorBound(b)) => {
+            Ok(ApproximationPolicy::ErrorBound(a.min(b)))
+        }
 
         (
             ApproximationPolicy::StatisticalConfidence { confidence: a },
@@ -1555,9 +1491,7 @@ fn merge_approximation_policy(
             confidence: a.max(b),
         }),
 
-        _ => Err(
-            TargetRequirementsError::IncompatibleApproximationPolicies
-        ),
+        _ => Err(TargetRequirementsError::IncompatibleApproximationPolicies),
     }
 }
 
@@ -1631,8 +1565,7 @@ mod tests {
 
     #[test]
     fn invalid_confidence_is_rejected() {
-        let policy =
-            ApproximationPolicy::StatisticalConfidence { confidence: 1.1 };
+        let policy = ApproximationPolicy::StatisticalConfidence { confidence: 1.1 };
 
         assert!(policy.validate().is_err());
     }
@@ -1671,9 +1604,7 @@ mod tests {
             ..ResourceRequirements::unconstrained()
         };
 
-        let merged =
-            merge_resource_requirements(left, right)
-                .expect("requirements should merge");
+        let merged = merge_resource_requirements(left, right).expect("requirements should merge");
 
         assert_eq!(merged.logical_resources, Some(20));
     }
@@ -1686,29 +1617,20 @@ mod tests {
         )
         .expect("compatible policies should merge");
 
-        assert_eq!(
-            merged,
-            ApproximationPolicy::AbsoluteTolerance(1e-6)
-        );
+        assert_eq!(merged, ApproximationPolicy::AbsoluteTolerance(1e-6));
     }
 
     #[test]
     fn higher_statistical_confidence_wins() {
         let merged = merge_approximation_policy(
-            ApproximationPolicy::StatisticalConfidence {
-                confidence: 0.90,
-            },
-            ApproximationPolicy::StatisticalConfidence {
-                confidence: 0.99,
-            },
+            ApproximationPolicy::StatisticalConfidence { confidence: 0.90 },
+            ApproximationPolicy::StatisticalConfidence { confidence: 0.99 },
         )
         .expect("compatible policies should merge");
 
         assert_eq!(
             merged,
-            ApproximationPolicy::StatisticalConfidence {
-                confidence: 0.99,
-            }
+            ApproximationPolicy::StatisticalConfidence { confidence: 0.99 }
         );
     }
 
@@ -1720,10 +1642,7 @@ mod tests {
         )
         .expect("exact policy should be mergeable");
 
-        assert_eq!(
-            merged,
-            ApproximationPolicy::AbsoluteTolerance(1e-3)
-        );
+        assert_eq!(merged, ApproximationPolicy::AbsoluteTolerance(1e-3));
     }
 
     #[test]
@@ -1785,13 +1704,7 @@ mod tests {
             .map(|requirement| requirement.capability().as_str())
             .collect();
 
-        assert_eq!(
-            names,
-            vec![
-                "zqn.channel.kraus",
-                "zqn.noise.readout"
-            ]
-        );
+        assert_eq!(names, vec!["zqn.channel.kraus", "zqn.noise.readout"]);
     }
 
     #[test]
@@ -1811,14 +1724,10 @@ mod tests {
 
     #[test]
     fn modality_is_extensible() {
-        let modality =
-            ModalityRequirement::new("future.quantum.modality")
-                .expect("future modalities must be representable");
+        let modality = ModalityRequirement::new("future.quantum.modality")
+            .expect("future modalities must be representable");
 
-        assert_eq!(
-            modality.as_str(),
-            "future.quantum.modality"
-        );
+        assert_eq!(modality.as_str(), "future.quantum.modality");
     }
 
     #[test]

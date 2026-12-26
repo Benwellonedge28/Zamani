@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -106,9 +105,7 @@ use crate::zuir::ids::{
     BlockId, DialectId, ExtensionId, FunctionId, ModuleId, OperationId, ProgramId, RegionId,
     SourceId, SymbolId, TypeId, ValueId,
 };
-use crate::zuir::version::{
-    DialectVersion, LanguageVersion, ZuirFormatVersion, ZuirSchemaVersion,
-};
+use crate::zuir::version::{DialectVersion, LanguageVersion, ZuirFormatVersion, ZuirSchemaVersion};
 
 // =============================================================================
 // Result alias
@@ -327,10 +324,7 @@ impl ZuirErrorKind {
     pub const fn is_operational_failure(self) -> bool {
         matches!(
             self,
-            Self::ResourceExhausted
-                | Self::Cancelled
-                | Self::IoFailure
-                | Self::LimitExceeded
+            Self::ResourceExhausted | Self::Cancelled | Self::IoFailure | Self::LimitExceeded
         )
     }
 }
@@ -401,10 +395,7 @@ impl ZuirErrorCode {
         let code = code.into();
 
         let valid = code.starts_with("ZMN-")
-            && code
-                .split('-')
-                .count()
-                >= 3
+            && code.split('-').count() >= 3
             && code.split('-').all(|segment| {
                 !segment.is_empty()
                     && segment
@@ -444,9 +435,7 @@ pub struct InvalidErrorCode;
 
 impl fmt::Display for InvalidErrorCode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(
-            "error code must use the ZMN- namespace and uppercase ASCII segments",
-        )
+        f.write_str("error code must use the ZMN- namespace and uppercase ASCII segments")
     }
 }
 
@@ -744,11 +733,7 @@ impl ZuirError {
     }
 
     /// Creates an error while preserving an underlying standard error.
-    pub fn from_source<E>(
-        kind: ZuirErrorKind,
-        message: impl Into<String>,
-        source: E,
-    ) -> Self
+    pub fn from_source<E>(kind: ZuirErrorKind, message: impl Into<String>, source: E) -> Self
     where
         E: StdError + Send + Sync + 'static,
     {
@@ -914,10 +899,7 @@ mod tests {
         .expect("code syntax is valid");
 
         assert_eq!(error.kind(), ZuirErrorKind::ExtensionFailure);
-        assert_eq!(
-            error.code().as_str(),
-            "ZMN-EXT-EXAMPLE-VALIDATION-FAILED"
-        );
+        assert_eq!(error.code().as_str(), "ZMN-EXT-EXAMPLE-VALIDATION-FAILED");
     }
 
     #[test]
@@ -990,8 +972,7 @@ mod tests {
             .with_phase(ErrorPhase::Verification)
             .with_artifact_path("module.zir");
 
-        let encoded =
-            serde_json::to_string(&context).expect("context serialization succeeds");
+        let encoded = serde_json::to_string(&context).expect("context serialization succeeds");
         let decoded: ZuirErrorContext =
             serde_json::from_str(&encoded).expect("context deserialization succeeds");
 

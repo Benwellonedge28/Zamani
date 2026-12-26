@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -51,10 +50,7 @@
 use core::fmt;
 use core::ops::Range;
 
-use crate::stdlib::error::{
-    Error as StdlibError,
-    ErrorKind,
-};
+use crate::stdlib::error::{Error as StdlibError, ErrorKind};
 
 /// Result type used by buffer operations.
 pub type BufferResult<T> = std::result::Result<T, StdlibError>;
@@ -119,38 +115,24 @@ pub enum BufferError {
 impl fmt::Display for BufferError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::RangeStartOutOfBounds {
-                start,
-                buffer_len,
-            } => write!(
-                f,
-                "range start {start} exceeds buffer length {buffer_len}"
-            ),
+            Self::RangeStartOutOfBounds { start, buffer_len } => {
+                write!(f, "range start {start} exceeds buffer length {buffer_len}")
+            }
 
-            Self::RangeEndOutOfBounds {
-                end,
-                buffer_len,
-            } => write!(
-                f,
-                "range end {end} exceeds buffer length {buffer_len}"
-            ),
+            Self::RangeEndOutOfBounds { end, buffer_len } => {
+                write!(f, "range end {end} exceeds buffer length {buffer_len}")
+            }
 
             Self::InvalidRange { start, end } => {
                 write!(f, "invalid range {start}..{end}")
             }
 
             Self::LengthMismatch { expected, actual } => {
-                write!(
-                    f,
-                    "length mismatch: expected {expected}, received {actual}"
-                )
+                write!(f, "length mismatch: expected {expected}, received {actual}")
             }
 
             Self::AllocationFailed { requested } => {
-                write!(
-                    f,
-                    "allocation failed for requested size {requested}"
-                )
+                write!(f, "allocation failed for requested size {requested}")
             }
 
             Self::CapacityOverflow { additional } => {
@@ -184,8 +166,7 @@ impl From<BufferError> for StdlibError {
             | BufferError::LengthMismatch { .. }
             | BufferError::SegmentNotFound { .. } => ErrorKind::InvalidInput,
 
-            BufferError::AllocationFailed { .. }
-            | BufferError::CapacityOverflow { .. } => {
+            BufferError::AllocationFailed { .. } | BufferError::CapacityOverflow { .. } => {
                 ErrorKind::ResourceUnavailable
             }
         };
@@ -212,20 +193,18 @@ impl Buffer {
     /// Creates an empty buffer.
     #[must_use]
     pub const fn new() -> Self {
-        Self {
-            bytes: Vec::new(),
-        }
+        Self { bytes: Vec::new() }
     }
 
     /// Creates an empty buffer with reserved capacity.
     pub fn try_with_capacity(capacity: usize) -> BufferResult<Self> {
         let mut bytes = Vec::new();
 
-        bytes.try_reserve_exact(capacity).map_err(|_| {
-            BufferError::AllocationFailed {
+        bytes
+            .try_reserve_exact(capacity)
+            .map_err(|_| BufferError::AllocationFailed {
                 requested: capacity,
-            }
-        })?;
+            })?;
 
         Ok(Self { bytes })
     }
@@ -308,49 +287,43 @@ impl Buffer {
     }
 
     /// Returns a checked immutable slice.
-    pub fn slice(
-        &self,
-        range: Range<usize>,
-    ) -> BufferResult<BufferView<'_>> {
+    pub fn slice(&self, range: Range<usize>) -> BufferResult<BufferView<'_>> {
         self.view().slice(range)
     }
 
     /// Returns a checked mutable slice.
-    pub fn slice_mut(
-        &mut self,
-        range: Range<usize>,
-    ) -> BufferResult<BufferViewMut<'_>> {
+    pub fn slice_mut(&mut self, range: Range<usize>) -> BufferResult<BufferViewMut<'_>> {
         self.view_mut().slice(range)
     }
 
     /// Reserves additional capacity.
     ///
     /// Existing initialized bytes are preserved.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> BufferResult<()> {
-        let requested = self.bytes.len().checked_add(additional)
+    pub fn try_reserve(&mut self, additional: usize) -> BufferResult<()> {
+        let requested = self
+            .bytes
+            .len()
+            .checked_add(additional)
             .ok_or(BufferError::CapacityOverflow { additional })?;
 
-        self.bytes.try_reserve(additional).map_err(|_| {
-            BufferError::AllocationFailed { requested }
-        })?;
+        self.bytes
+            .try_reserve(additional)
+            .map_err(|_| BufferError::AllocationFailed { requested })?;
 
         Ok(())
     }
 
     /// Reserves additional capacity as exactly as possible.
-    pub fn try_reserve_exact(
-        &mut self,
-        additional: usize,
-    ) -> BufferResult<()> {
-        let requested = self.bytes.len().checked_add(additional)
+    pub fn try_reserve_exact(&mut self, additional: usize) -> BufferResult<()> {
+        let requested = self
+            .bytes
+            .len()
+            .checked_add(additional)
             .ok_or(BufferError::CapacityOverflow { additional })?;
 
-        self.bytes.try_reserve_exact(additional).map_err(|_| {
-            BufferError::AllocationFailed { requested }
-        })?;
+        self.bytes
+            .try_reserve_exact(additional)
+            .map_err(|_| BufferError::AllocationFailed { requested })?;
 
         Ok(())
     }
@@ -358,10 +331,7 @@ impl Buffer {
     /// Resizes the buffer, zero-initializing newly added bytes.
     ///
     /// Shrinking truncates the buffer.
-    pub fn try_resize_zeroed(
-        &mut self,
-        new_length: usize,
-    ) -> BufferResult<()> {
+    pub fn try_resize_zeroed(&mut self, new_length: usize) -> BufferResult<()> {
         if new_length > self.len() {
             self.try_reserve(new_length - self.len())?;
         }
@@ -378,10 +348,7 @@ impl Buffer {
     }
 
     /// Appends bytes from a borrowed slice.
-    pub fn try_extend_from_slice(
-        &mut self,
-        source: &[u8],
-    ) -> BufferResult<()> {
+    pub fn try_extend_from_slice(&mut self, source: &[u8]) -> BufferResult<()> {
         self.try_reserve(source.len())?;
         self.bytes.extend_from_slice(source);
         Ok(())
@@ -390,16 +357,13 @@ impl Buffer {
     /// Replaces the complete buffer contents.
     ///
     /// Allocation is completed before existing contents are modified.
-    pub fn try_replace(
-        &mut self,
-        source: &[u8],
-    ) -> BufferResult<()> {
+    pub fn try_replace(&mut self, source: &[u8]) -> BufferResult<()> {
         if source.len() > self.bytes.capacity() {
-            let additional = source.len()
-                .checked_sub(self.bytes.len())
-                .ok_or(BufferError::CapacityOverflow {
+            let additional = source.len().checked_sub(self.bytes.len()).ok_or(
+                BufferError::CapacityOverflow {
                     additional: source.len(),
-                })?;
+                },
+            )?;
 
             self.try_reserve_exact(additional)?;
         }
@@ -477,10 +441,7 @@ impl<'a> BufferView<'a> {
     }
 
     /// Returns a checked immutable subview.
-    pub fn slice(
-        &self,
-        range: Range<usize>,
-    ) -> BufferResult<BufferView<'a>> {
+    pub fn slice(&self, range: Range<usize>) -> BufferResult<BufferView<'a>> {
         validate_range(range.start, range.end, self.len())?;
 
         match self.bytes.get(range.clone()) {
@@ -488,7 +449,8 @@ impl<'a> BufferView<'a> {
             None => Err(BufferError::InvalidRange {
                 start: range.start,
                 end: range.end,
-            }.into()),
+            }
+            .into()),
         }
     }
 
@@ -564,15 +526,13 @@ impl<'a> BufferViewMut<'a> {
     }
 
     /// Copies an exactly matching slice into this view.
-    pub fn copy_from_slice(
-        &mut self,
-        source: &[u8],
-    ) -> BufferResult<()> {
+    pub fn copy_from_slice(&mut self, source: &[u8]) -> BufferResult<()> {
         if source.len() != self.len() {
             return Err(BufferError::LengthMismatch {
                 expected: self.len(),
                 actual: source.len(),
-            }.into());
+            }
+            .into());
         }
 
         self.bytes.copy_from_slice(source);
@@ -580,10 +540,7 @@ impl<'a> BufferViewMut<'a> {
     }
 
     /// Returns a checked mutable subview.
-    pub fn slice(
-        &mut self,
-        range: Range<usize>,
-    ) -> BufferResult<BufferViewMut<'_>> {
+    pub fn slice(&mut self, range: Range<usize>) -> BufferResult<BufferViewMut<'_>> {
         validate_range(range.start, range.end, self.len())?;
 
         let start = range.start;
@@ -591,10 +548,7 @@ impl<'a> BufferViewMut<'a> {
 
         match self.bytes.get_mut(range) {
             Some(bytes) => Ok(BufferViewMut::new(bytes)),
-            None => Err(BufferError::InvalidRange {
-                start,
-                end,
-            }.into()),
+            None => Err(BufferError::InvalidRange { start, end }.into()),
         }
     }
 }
@@ -643,16 +597,18 @@ impl BufferChain {
 
     /// Appends an existing owned buffer without copying its bytes.
     pub fn try_push(&mut self, segment: Buffer) -> BufferResult<()> {
-        let new_total = self.total_len.checked_add(segment.len())
-            .ok_or(BufferError::CapacityOverflow {
-                additional: segment.len(),
-            })?;
+        let new_total =
+            self.total_len
+                .checked_add(segment.len())
+                .ok_or(BufferError::CapacityOverflow {
+                    additional: segment.len(),
+                })?;
 
-        self.segments.try_reserve(1).map_err(|_| {
-            BufferError::AllocationFailed {
+        self.segments
+            .try_reserve(1)
+            .map_err(|_| BufferError::AllocationFailed {
                 requested: self.segments.len().saturating_add(1),
-            }
-        })?;
+            })?;
 
         self.segments.push(segment);
         self.total_len = new_total;
@@ -661,10 +617,7 @@ impl BufferChain {
     }
 
     /// Copies a byte slice into a new segment and appends it.
-    pub fn try_push_slice(
-        &mut self,
-        bytes: &[u8],
-    ) -> BufferResult<()> {
+    pub fn try_push_slice(&mut self, bytes: &[u8]) -> BufferResult<()> {
         let segment = Buffer::try_from_slice(bytes)?;
         self.try_push(segment)
     }
@@ -675,16 +628,14 @@ impl BufferChain {
     }
 
     /// Returns the segment at the requested index.
-    pub fn get_segment(
-        &self,
-        index: usize,
-    ) -> BufferResult<BufferView<'_>> {
+    pub fn get_segment(&self, index: usize) -> BufferResult<BufferView<'_>> {
         match self.segments.get(index) {
             Some(segment) => Ok(segment.view()),
             None => Err(BufferError::SegmentNotFound {
                 index,
                 segment_count: self.segments.len(),
-            }.into()),
+            }
+            .into()),
         }
     }
 
@@ -722,17 +673,11 @@ fn validate_range(
     }
 
     if start > buffer_len {
-        return Err(BufferError::RangeStartOutOfBounds {
-            start,
-            buffer_len,
-        });
+        return Err(BufferError::RangeStartOutOfBounds { start, buffer_len });
     }
 
     if end > buffer_len {
-        return Err(BufferError::RangeEndOutOfBounds {
-            end,
-            buffer_len,
-        });
+        return Err(BufferError::RangeEndOutOfBounds { end, buffer_len });
     }
 
     Ok(())
@@ -886,10 +831,7 @@ mod tests {
         chain.try_push_slice(&[1, 2]).unwrap();
         chain.try_push_slice(&[3, 4]).unwrap();
 
-        assert_eq!(
-            chain.try_flatten().unwrap().as_bytes(),
-            &[1, 2, 3, 4]
-        );
+        assert_eq!(chain.try_flatten().unwrap().as_bytes(), &[1, 2, 3, 4]);
     }
 
     #[test]
@@ -914,12 +856,10 @@ mod tests {
 
     #[test]
     fn standard_error_preserves_cause() {
-        let error = StdlibError::from(
-            BufferError::LengthMismatch {
-                expected: 4,
-                actual: 3,
-            }
-        );
+        let error = StdlibError::from(BufferError::LengthMismatch {
+            expected: 4,
+            actual: 3,
+        });
 
         assert_eq!(error.kind(), ErrorKind::InvalidInput);
         assert!(std::error::Error::source(&error).is_some());

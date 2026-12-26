@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -107,16 +106,10 @@
 
 use core::fmt;
 
-use crate::frontend::semantic::domains::hdl::{
-    HdlId, HdlValueType,
-};
+use crate::frontend::semantic::domains::hdl::{HdlId, HdlValueType};
 
 use super::logic::{
-    LogicStateModel,
-    LogicType,
-    LogicTypeCompatibility,
-    LogicTypeError,
-    WidthConversionBudget,
+    LogicStateModel, LogicType, LogicTypeCompatibility, LogicTypeError, WidthConversionBudget,
 };
 
 /// Target-independent type of a logical HDLIR signal.
@@ -287,13 +280,9 @@ impl SignalType {
     ) -> Result<Self, SignalTypeError> {
         match value_type {
             HdlValueType::Bit | HdlValueType::BitVector { .. } => {
-                LogicType::from_semantic_type_with_budget(
-                    value_type,
-                    state_model,
-                    budget,
-                )
-                .map(Self::Logic)
-                .map_err(SignalTypeError::Logic)
+                LogicType::from_semantic_type_with_budget(value_type, state_model, budget)
+                    .map(Self::Logic)
+                    .map_err(SignalTypeError::Logic)
             }
             HdlValueType::Clock => Ok(Self::Clock),
             HdlValueType::Reset => Ok(Self::Reset),
@@ -319,24 +308,13 @@ impl SignalType {
     /// Clock and reset types are compatible only with their own category.
     /// Named types are compatible when their canonical identities are equal.
     #[must_use]
-    pub fn compatibility_with(
-        &self,
-        other: &Self,
-    ) -> SignalTypeCompatibility {
+    pub fn compatibility_with(&self, other: &Self) -> SignalTypeCompatibility {
         match (self, other) {
-            (Self::Logic(left), Self::Logic(right)) => {
-                match left.compatibility_with(right) {
-                    LogicTypeCompatibility::Compatible => {
-                        SignalTypeCompatibility::Compatible
-                    }
-                    LogicTypeCompatibility::Incompatible => {
-                        SignalTypeCompatibility::Incompatible
-                    }
-                    LogicTypeCompatibility::Indeterminate => {
-                        SignalTypeCompatibility::Indeterminate
-                    }
-                }
-            }
+            (Self::Logic(left), Self::Logic(right)) => match left.compatibility_with(right) {
+                LogicTypeCompatibility::Compatible => SignalTypeCompatibility::Compatible,
+                LogicTypeCompatibility::Incompatible => SignalTypeCompatibility::Incompatible,
+                LogicTypeCompatibility::Indeterminate => SignalTypeCompatibility::Indeterminate,
+            },
             (Self::Clock, Self::Clock) | (Self::Reset, Self::Reset) => {
                 SignalTypeCompatibility::Compatible
             }
@@ -349,9 +327,7 @@ impl SignalType {
             | (Self::Reset, Self::Clock)
             | (Self::Clock | Self::Reset, Self::Named(_))
             | (Self::Named(_), Self::Clock | Self::Reset)
-            | (Self::Named(_), Self::Named(_)) => {
-                SignalTypeCompatibility::Incompatible
-            }
+            | (Self::Named(_), Self::Named(_)) => SignalTypeCompatibility::Incompatible,
         }
     }
 
@@ -368,36 +344,18 @@ impl SignalType {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        SignalType,
-        SignalTypeCompatibility,
-        SignalTypeError,
-    };
-    use crate::frontend::semantic::domains::hdl::{
-        HdlId,
-        HdlSignedness,
-        HdlValueType,
-        HdlWidth,
-    };
-    use crate::hdl::hdlir::types::logic::{
-        LogicSignedness,
-        LogicStateModel,
-        LogicType,
-        WidthConversionBudget,
-    };
+    use super::{SignalType, SignalTypeCompatibility, SignalTypeError};
+    use crate::frontend::semantic::domains::hdl::{HdlId, HdlSignedness, HdlValueType, HdlWidth};
     use crate::hdl::hdlir::types::bit_width::BitWidth;
+    use crate::hdl::hdlir::types::logic::{
+        LogicSignedness, LogicStateModel, LogicType, WidthConversionBudget,
+    };
 
     #[test]
     fn converts_one_bit_semantic_type() {
-        let result = SignalType::from_semantic_type(
-            &HdlValueType::Bit,
-            LogicStateModel::TwoState,
-        );
+        let result = SignalType::from_semantic_type(&HdlValueType::Bit, LogicStateModel::TwoState);
 
-        assert!(matches!(
-            result,
-            Ok(SignalType::Logic(_))
-        ));
+        assert!(matches!(result, Ok(SignalType::Logic(_))));
 
         let logic = result.expect("valid semantic bit must convert");
         let logic = logic.as_logic().expect("bit must be a logic type");
@@ -410,42 +368,33 @@ mod tests {
     #[test]
     fn converts_vector_without_evaluating_symbolic_width() {
         let semantic_type = HdlValueType::BitVector {
-            width: HdlWidth::Symbol(
-                HdlId::new("WORD_WIDTH").expect("non-empty test identity"),
-            ),
+            width: HdlWidth::Symbol(HdlId::new("WORD_WIDTH").expect("non-empty test identity")),
             signedness: HdlSignedness::Unsigned,
         };
 
-        let converted = SignalType::from_semantic_type(
-            &semantic_type,
-            LogicStateModel::FourState,
-        )
-        .expect("symbolic vector type must be preserved");
+        let converted = SignalType::from_semantic_type(&semantic_type, LogicStateModel::FourState)
+            .expect("symbolic vector type must be preserved");
 
         let logic = converted.as_logic().expect("vector is logic");
 
-        assert_eq!(logic.width(), &BitWidth::symbol("WORD_WIDTH")
-            .expect("non-empty test symbol"));
+        assert_eq!(
+            logic.width(),
+            &BitWidth::symbol("WORD_WIDTH").expect("non-empty test symbol")
+        );
         assert_eq!(logic.state_model(), LogicStateModel::FourState);
     }
 
     #[test]
     fn preserves_clock_reset_and_named_type_categories() {
         assert_eq!(
-            SignalType::from_semantic_type(
-                &HdlValueType::Clock,
-                LogicStateModel::TwoState,
-            )
-            .expect("clock conversion"),
+            SignalType::from_semantic_type(&HdlValueType::Clock, LogicStateModel::TwoState,)
+                .expect("clock conversion"),
             SignalType::Clock,
         );
 
         assert_eq!(
-            SignalType::from_semantic_type(
-                &HdlValueType::Reset,
-                LogicStateModel::TwoState,
-            )
-            .expect("reset conversion"),
+            SignalType::from_semantic_type(&HdlValueType::Reset, LogicStateModel::TwoState,)
+                .expect("reset conversion"),
             SignalType::Reset,
         );
 
@@ -501,12 +450,8 @@ mod tests {
 
     #[test]
     fn does_not_assume_different_named_types_are_compatible() {
-        let left = SignalType::Named(
-            HdlId::new("type_a").expect("non-empty test identity"),
-        );
-        let right = SignalType::Named(
-            HdlId::new("type_b").expect("non-empty test identity"),
-        );
+        let left = SignalType::Named(HdlId::new("type_a").expect("non-empty test identity"));
+        let right = SignalType::Named(HdlId::new("type_b").expect("non-empty test identity"));
 
         assert_eq!(
             left.compatibility_with(&right),
@@ -521,10 +466,7 @@ mod tests {
             signedness: HdlSignedness::Unsigned,
         };
 
-        let result = SignalType::from_semantic_type(
-            &semantic_type,
-            LogicStateModel::TwoState,
-        );
+        let result = SignalType::from_semantic_type(&semantic_type, LogicStateModel::TwoState);
 
         assert!(matches!(result, Err(SignalTypeError::Logic(_))));
     }

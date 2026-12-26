@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -110,21 +109,13 @@ impl ResourceDimension {
             return Err(ResourceError::EmptyDimension);
         }
 
-        if value
-            .bytes()
-            .any(|b| !(b.is_ascii_lowercase()
-                || b.is_ascii_digit()
-                || b == b'_'
-                || b == b'-'
-                || b == b'.'))
-        {
+        if value.bytes().any(|b| {
+            !(b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-' || b == b'.')
+        }) {
             return Err(ResourceError::InvalidDimension(value));
         }
 
-        if value
-            .split('.')
-            .any(|segment| segment.is_empty())
-        {
+        if value.split('.').any(|segment| segment.is_empty()) {
             return Err(ResourceError::InvalidDimension(value));
         }
 
@@ -164,15 +155,11 @@ impl ResourceAmount {
         let value = value.as_ref();
 
         if value.is_empty() {
-            return Err(ResourceError::InvalidAmount(
-                value.to_owned(),
-            ));
+            return Err(ResourceError::InvalidAmount(value.to_owned()));
         }
 
         if !value.bytes().all(|b| b.is_ascii_digit()) {
-            return Err(ResourceError::InvalidAmount(
-                value.to_owned(),
-            ));
+            return Err(ResourceError::InvalidAmount(value.to_owned()));
         }
 
         let canonical = value.trim_start_matches('0');
@@ -273,9 +260,7 @@ impl ResourceRequirement {
         unit: Option<String>,
     ) -> Result<Self, ResourceError> {
         if let Some(ref unit) = unit {
-            if unit.is_empty()
-                || unit.bytes().any(|b| b.is_ascii_control())
-            {
+            if unit.is_empty() || unit.bytes().any(|b| b.is_ascii_control()) {
                 return Err(ResourceError::InvalidUnit(unit.clone()));
             }
         }
@@ -318,10 +303,7 @@ impl ResourceRequirement {
     ///
     /// This method does not allocate resources and does not make any
     /// assumptions about physical topology or target capabilities.
-    pub fn evaluate(
-        &self,
-        available: &ResourceAmount,
-    ) -> bool {
+    pub fn evaluate(&self, available: &ResourceAmount) -> bool {
         let ordering = available.cmp_exact(&self.amount);
 
         match self.bound {
@@ -366,17 +348,14 @@ impl ResourceInventory {
         unit: Option<String>,
     ) -> Result<Option<ResourceAmount>, ResourceError> {
         if let Some(ref unit) = unit {
-            if unit.is_empty()
-                || unit.bytes().any(|b| b.is_ascii_control())
-            {
+            if unit.is_empty() || unit.bytes().any(|b| b.is_ascii_control()) {
                 return Err(ResourceError::InvalidUnit(unit.clone()));
             }
         }
 
-        let previous = self.quantities.insert(
-            dimension,
-            InventoryEntry { amount, unit },
-        );
+        let previous = self
+            .quantities
+            .insert(dimension, InventoryEntry { amount, unit });
 
         Ok(previous.map(|entry| entry.amount))
     }
@@ -387,18 +366,12 @@ impl ResourceInventory {
     }
 
     /// Get a known quantity.
-    pub fn get(
-        &self,
-        dimension: &ResourceDimension,
-    ) -> Option<&ResourceAmount> {
+    pub fn get(&self, dimension: &ResourceDimension) -> Option<&ResourceAmount> {
         self.quantities.get(dimension).map(|entry| &entry.amount)
     }
 
     /// Get the optional unit reported for a dimension.
-    pub fn unit(
-        &self,
-        dimension: &ResourceDimension,
-    ) -> Option<Option<&str>> {
+    pub fn unit(&self, dimension: &ResourceDimension) -> Option<Option<&str>> {
         self.quantities
             .get(dimension)
             .map(|entry| entry.unit.as_deref())
@@ -407,12 +380,10 @@ impl ResourceInventory {
     /// Iterate over known inventory entries in deterministic key order.
     pub fn iter(
         &self,
-    ) -> impl Iterator<
-        Item = (&ResourceDimension, &ResourceAmount, Option<&str>),
-    > {
-        self.quantities.iter().map(|(dimension, entry)| {
-            (dimension, &entry.amount, entry.unit.as_deref())
-        })
+    ) -> impl Iterator<Item = (&ResourceDimension, &ResourceAmount, Option<&str>)> {
+        self.quantities
+            .iter()
+            .map(|(dimension, entry)| (dimension, &entry.amount, entry.unit.as_deref()))
     }
 }
 
@@ -473,24 +444,14 @@ pub fn assess_resources(
             let (status, available) = match entry {
                 None => (RequirementStatus::Unknown, None),
                 Some(entry) => {
-                    let compatible_units = requirement.unit.as_deref()
-                        == entry.unit.as_deref();
+                    let compatible_units = requirement.unit.as_deref() == entry.unit.as_deref();
 
                     if !compatible_units {
-                        (
-                            RequirementStatus::Incomparable,
-                            Some(entry.amount.clone()),
-                        )
+                        (RequirementStatus::Incomparable, Some(entry.amount.clone()))
                     } else if requirement.evaluate(&entry.amount) {
-                        (
-                            RequirementStatus::Satisfied,
-                            Some(entry.amount.clone()),
-                        )
+                        (RequirementStatus::Satisfied, Some(entry.amount.clone()))
                     } else {
-                        (
-                            RequirementStatus::Unsatisfied,
-                            Some(entry.amount.clone()),
-                        )
+                        (RequirementStatus::Unsatisfied, Some(entry.amount.clone()))
                     }
                 }
             };
@@ -512,9 +473,7 @@ pub fn assess_resources(
 /// An unmet preference or hint does not make the computation infeasible.
 /// Unknown hard requirements remain indeterminate unless another hard
 /// requirement already proves infeasibility.
-pub fn summarize_feasibility(
-    assessments: &[ResourceAssessment],
-) -> Feasibility {
+pub fn summarize_feasibility(assessments: &[ResourceAssessment]) -> Feasibility {
     let mut indeterminate = false;
 
     for assessment in assessments {
@@ -524,8 +483,7 @@ pub fn summarize_feasibility(
 
         match assessment.status {
             RequirementStatus::Satisfied => {}
-            RequirementStatus::Unsatisfied
-            | RequirementStatus::Incomparable => {
+            RequirementStatus::Unsatisfied | RequirementStatus::Incomparable => {
                 return Feasibility::Infeasible;
             }
             RequirementStatus::Unknown => indeterminate = true,
@@ -555,9 +513,7 @@ pub enum ResourceError {
 impl fmt::Display for ResourceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyDimension => {
-                f.write_str("resource dimension must not be empty")
-            }
+            Self::EmptyDimension => f.write_str("resource dimension must not be empty"),
             Self::InvalidDimension(value) => {
                 write!(f, "invalid resource dimension: {value:?}")
             }
@@ -638,7 +594,8 @@ mod tests {
             "9",
             ResourceIntent::Required,
             Some("bytes"),
-        ).evaluate(&available));
+        )
+        .evaluate(&available));
 
         assert!(requirement(
             "memory.bytes",
@@ -646,7 +603,8 @@ mod tests {
             "10",
             ResourceIntent::Required,
             Some("bytes"),
-        ).evaluate(&available));
+        )
+        .evaluate(&available));
 
         assert!(!requirement(
             "memory.bytes",
@@ -654,7 +612,8 @@ mod tests {
             "11",
             ResourceIntent::Required,
             Some("bytes"),
-        ).evaluate(&available));
+        )
+        .evaluate(&available));
     }
 
     #[test]
@@ -667,10 +626,7 @@ mod tests {
             Some("bytes"),
         )];
 
-        let assessments = assess_resources(
-            &requirements,
-            &ResourceInventory::new(),
-        );
+        let assessments = assess_resources(&requirements, &ResourceInventory::new());
 
         assert_eq!(assessments[0].status, RequirementStatus::Unknown);
         assert_eq!(
@@ -690,19 +646,14 @@ mod tests {
         )];
 
         let mut inventory = ResourceInventory::new();
-        inventory.insert(
-            dimension("compute.cpu.logical_cores"),
-            amount("2"),
-            None,
-        ).expect("valid inventory entry");
+        inventory
+            .insert(dimension("compute.cpu.logical_cores"), amount("2"), None)
+            .expect("valid inventory entry");
 
         let assessments = assess_resources(&requirements, &inventory);
 
         assert_eq!(assessments[0].status, RequirementStatus::Unsatisfied);
-        assert_eq!(
-            summarize_feasibility(&assessments),
-            Feasibility::Feasible
-        );
+        assert_eq!(summarize_feasibility(&assessments), Feasibility::Feasible);
     }
 
     #[test]
@@ -716,18 +667,17 @@ mod tests {
         )];
 
         let mut inventory = ResourceInventory::new();
-        inventory.insert(
-            dimension("memory.bytes"),
-            amount("999"),
-            Some("bytes".to_owned()),
-        ).expect("valid inventory entry");
+        inventory
+            .insert(
+                dimension("memory.bytes"),
+                amount("999"),
+                Some("bytes".to_owned()),
+            )
+            .expect("valid inventory entry");
 
         let assessments = assess_resources(&requirements, &inventory);
 
-        assert_eq!(
-            summarize_feasibility(&assessments),
-            Feasibility::Infeasible
-        );
+        assert_eq!(summarize_feasibility(&assessments), Feasibility::Infeasible);
     }
 
     #[test]
@@ -741,22 +691,18 @@ mod tests {
         )];
 
         let mut inventory = ResourceInventory::new();
-        inventory.insert(
-            dimension("memory.bytes"),
-            amount("1000000"),
-            Some("kilobytes".to_owned()),
-        ).expect("valid inventory entry");
+        inventory
+            .insert(
+                dimension("memory.bytes"),
+                amount("1000000"),
+                Some("kilobytes".to_owned()),
+            )
+            .expect("valid inventory entry");
 
         let assessments = assess_resources(&requirements, &inventory);
 
-        assert_eq!(
-            assessments[0].status,
-            RequirementStatus::Incomparable
-        );
-        assert_eq!(
-            summarize_feasibility(&assessments),
-            Feasibility::Infeasible
-        );
+        assert_eq!(assessments[0].status, RequirementStatus::Incomparable);
+        assert_eq!(summarize_feasibility(&assessments), Feasibility::Infeasible);
     }
 
     #[test]
@@ -769,26 +715,23 @@ mod tests {
     fn inventory_iteration_is_deterministic() {
         let mut inventory = ResourceInventory::new();
 
-        inventory.insert(
-            dimension("memory.bytes"),
-            amount("10"),
-            Some("bytes".to_owned()),
-        ).expect("valid entry");
+        inventory
+            .insert(
+                dimension("memory.bytes"),
+                amount("10"),
+                Some("bytes".to_owned()),
+            )
+            .expect("valid entry");
 
-        inventory.insert(
-            dimension("compute.cpu.logical_cores"),
-            amount("4"),
-            None,
-        ).expect("valid entry");
+        inventory
+            .insert(dimension("compute.cpu.logical_cores"), amount("4"), None)
+            .expect("valid entry");
 
         let names: Vec<_> = inventory
             .iter()
             .map(|(dimension, _, _)| dimension.as_str())
             .collect();
 
-        assert_eq!(
-            names,
-            vec!["compute.cpu.logical_cores", "memory.bytes"]
-        );
+        assert_eq!(names, vec!["compute.cpu.logical_cores", "memory.bytes"]);
     }
 }

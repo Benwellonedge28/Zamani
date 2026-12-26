@@ -3,7 +3,6 @@
 #![deny(unused_must_use)]
 #![deny(missing_docs)]
 
-
 //! AI-specific tracing contracts for Zamani.
 //!
 //! This module describes AI execution traces without implementing a second
@@ -121,11 +120,7 @@ pub struct AiTraceContext {
 
 impl AiTraceContext {
     /// Create a context from identifiers supplied by the tracing provider.
-    pub fn new(
-        trace_id: TraceId,
-        span_id: SpanId,
-        parent_span_id: Option<SpanId>,
-    ) -> Self {
+    pub fn new(trace_id: TraceId, span_id: SpanId, parent_span_id: Option<SpanId>) -> Self {
         Self {
             trace_id,
             span_id,
@@ -417,11 +412,12 @@ impl fmt::Display for TraceError {
                 write!(formatter, "AI tracing provider failure: {message}")
             }
             Self::ContextPropagationFailure(message) => {
-                write!(formatter, "AI tracing context propagation failure: {message}")
+                write!(
+                    formatter,
+                    "AI tracing context propagation failure: {message}"
+                )
             }
-            Self::InvalidSpanLifecycle => {
-                formatter.write_str("invalid AI tracing span lifecycle")
-            }
+            Self::InvalidSpanLifecycle => formatter.write_str("invalid AI tracing span lifecycle"),
         }
     }
 }
@@ -439,11 +435,7 @@ pub trait AiSpan: Send + Sync {
     /// Record a structured event on this span.
     ///
     /// Implementations must apply their configured privacy policy.
-    fn record_event(
-        &self,
-        name: &str,
-        attributes: &[AiAttribute],
-    ) -> Result<(), TraceError>;
+    fn record_event(&self, name: &str, attributes: &[AiAttribute]) -> Result<(), TraceError>;
 
     /// Finalize the span.
     ///
@@ -557,26 +549,22 @@ mod tests {
 
     #[test]
     fn rejects_empty_attribute_name() {
-        assert!(
-            AiAttribute::new(
-                String::new(),
-                AiAttributeValue::Boolean(true),
-                AiAttributePrivacy::Public,
-            )
-            .is_err()
-        );
+        assert!(AiAttribute::new(
+            String::new(),
+            AiAttributeValue::Boolean(true),
+            AiAttributePrivacy::Public,
+        )
+        .is_err());
     }
 
     #[test]
     fn rejects_non_finite_attribute_values() {
-        assert!(
-            AiAttribute::new(
-                "ai.numeric.value",
-                AiAttributeValue::Float(f64::NAN),
-                AiAttributePrivacy::Public,
-            )
-            .is_err()
-        );
+        assert!(AiAttribute::new(
+            "ai.numeric.value",
+            AiAttributeValue::Float(f64::NAN),
+            AiAttributePrivacy::Public,
+        )
+        .is_err());
     }
 
     #[test]
@@ -598,16 +586,9 @@ mod tests {
         let parent_id = SpanId::new("span-parent").unwrap();
         let child_id = SpanId::new("span-child").unwrap();
 
-        let context = AiTraceContext::new(
-            trace_id,
-            child_id,
-            Some(parent_id.clone()),
-        );
+        let context = AiTraceContext::new(trace_id, child_id, Some(parent_id.clone()));
 
-        assert_eq!(
-            context.parent_span_id(),
-            Some(&parent_id),
-        );
+        assert_eq!(context.parent_span_id(), Some(&parent_id),);
     }
 
     #[test]

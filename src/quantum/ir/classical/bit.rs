@@ -603,10 +603,7 @@ pub const fn contains_in_range(
 /// This is a convenience helper for namespace implementations and does not
 /// establish declaration membership.
 #[must_use]
-pub const fn is_first_in_namespace(
-    id: ClassicalBitId,
-    namespace_start: ClassicalBitId,
-) -> bool {
+pub const fn is_first_in_namespace(id: ClassicalBitId, namespace_start: ClassicalBitId) -> bool {
     id.index() == namespace_start.index()
 }
 
@@ -629,10 +626,7 @@ pub const fn is_first_in_namespace(
 ///
 /// This function does not allocate.
 #[must_use]
-pub const fn checked_namespace_end(
-    start: ClassicalBitId,
-    length: usize,
-) -> Option<ClassicalBitId> {
+pub const fn checked_namespace_end(start: ClassicalBitId, length: usize) -> Option<ClassicalBitId> {
     start.checked_add(length)
 }
 
@@ -682,30 +676,18 @@ mod tests {
     fn checked_add_is_overflow_safe() {
         let id = ClassicalBitId::new(10);
 
-        assert_eq!(
-            id.checked_add(5),
-            Some(ClassicalBitId::new(15))
-        );
+        assert_eq!(id.checked_add(5), Some(ClassicalBitId::new(15)));
 
-        assert_eq!(
-            ClassicalBitId::new(usize::MAX).checked_add(1),
-            None
-        );
+        assert_eq!(ClassicalBitId::new(usize::MAX).checked_add(1), None);
     }
 
     #[test]
     fn checked_sub_is_underflow_safe() {
         let id = ClassicalBitId::new(10);
 
-        assert_eq!(
-            id.checked_sub(5),
-            Some(ClassicalBitId::new(5))
-        );
+        assert_eq!(id.checked_sub(5), Some(ClassicalBitId::new(5)));
 
-        assert_eq!(
-            ClassicalBitId::new(0).checked_sub(1),
-            None
-        );
+        assert_eq!(ClassicalBitId::new(0).checked_sub(1), None);
     }
 
     #[test]
@@ -713,15 +695,9 @@ mod tests {
         let first = ClassicalBitId::new(10);
         let second = ClassicalBitId::new(15);
 
-        assert_eq!(
-            first.checked_distance_to(second),
-            Some(5)
-        );
+        assert_eq!(first.checked_distance_to(second), Some(5));
 
-        assert_eq!(
-            second.checked_distance_to(first),
-            None
-        );
+        assert_eq!(second.checked_distance_to(first), None);
     }
 
     #[test]
@@ -731,10 +707,7 @@ mod tests {
 
         assert_eq!(reference.id(), id);
         assert_eq!(reference.index(), 17);
-        assert_eq!(
-            ClassicalBitId::from(reference),
-            id
-        );
+        assert_eq!(ClassicalBitId::from(reference), id);
     }
 
     #[test]
@@ -749,32 +722,11 @@ mod tests {
         let start = ClassicalBitId::new(0);
         let end = ClassicalBitId::new(4);
 
-        assert!(
-            contains_in_range(
-                ClassicalBitId::new(0),
-                start,
-                end
-            )
-            .is_present()
-        );
+        assert!(contains_in_range(ClassicalBitId::new(0), start, end).is_present());
 
-        assert!(
-            contains_in_range(
-                ClassicalBitId::new(3),
-                start,
-                end
-            )
-            .is_present()
-        );
+        assert!(contains_in_range(ClassicalBitId::new(3), start, end).is_present());
 
-        assert!(
-            contains_in_range(
-                ClassicalBitId::new(4),
-                start,
-                end
-            )
-            .is_absent()
-        );
+        assert!(contains_in_range(ClassicalBitId::new(4), start, end).is_absent());
     }
 
     #[test]
@@ -782,58 +734,24 @@ mod tests {
         let start = ClassicalBitId::new(100);
         let end = ClassicalBitId::new(105);
 
-        assert!(
-            contains_in_range(
-                ClassicalBitId::new(100),
-                start,
-                end
-            )
-            .is_present()
-        );
+        assert!(contains_in_range(ClassicalBitId::new(100), start, end).is_present());
 
-        assert!(
-            contains_in_range(
-                ClassicalBitId::new(104),
-                start,
-                end
-            )
-            .is_present()
-        );
+        assert!(contains_in_range(ClassicalBitId::new(104), start, end).is_present());
 
-        assert!(
-            contains_in_range(
-                ClassicalBitId::new(99),
-                start,
-                end
-            )
-            .is_absent()
-        );
+        assert!(contains_in_range(ClassicalBitId::new(99), start, end).is_absent());
 
-        assert!(
-            contains_in_range(
-                ClassicalBitId::new(105),
-                start,
-                end
-            )
-            .is_absent()
-        );
+        assert!(contains_in_range(ClassicalBitId::new(105), start, end).is_absent());
     }
 
     #[test]
     fn namespace_end_is_checked() {
         assert_eq!(
-            checked_namespace_end(
-                ClassicalBitId::new(10),
-                5
-            ),
+            checked_namespace_end(ClassicalBitId::new(10), 5),
             Some(ClassicalBitId::new(15))
         );
 
         assert_eq!(
-            checked_namespace_end(
-                ClassicalBitId::new(usize::MAX),
-                1
-            ),
+            checked_namespace_end(ClassicalBitId::new(usize::MAX), 1),
             None
         );
     }
@@ -848,19 +766,15 @@ mod tests {
     fn first_namespace_helper_is_exact() {
         let namespace_start = ClassicalBitId::new(50);
 
-        assert!(
-            is_first_in_namespace(
-                ClassicalBitId::new(50),
-                namespace_start
-            )
-        );
+        assert!(is_first_in_namespace(
+            ClassicalBitId::new(50),
+            namespace_start
+        ));
 
-        assert!(
-            !is_first_in_namespace(
-                ClassicalBitId::new(51),
-                namespace_start
-            )
-        );
+        assert!(!is_first_in_namespace(
+            ClassicalBitId::new(51),
+            namespace_start
+        ));
     }
 
     #[test]
@@ -877,10 +791,7 @@ mod tests {
 
         assert_eq!(
             ordered,
-            vec![
-                ClassicalBitId::new(1),
-                ClassicalBitId::new(2)
-            ]
+            vec![ClassicalBitId::new(1), ClassicalBitId::new(2)]
         );
     }
 }

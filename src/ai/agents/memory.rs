@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -132,17 +131,13 @@ pub type AgentMemoryResult<T> = Result<T, AgentMemoryError>;
 /// support single-threaded, embedded, local, and asynchronous execution
 /// environments. An execution adapter may impose stronger requirements
 /// when its runtime needs them.
-pub type AgentMemoryFuture<'a, T> =
-    Pin<Box<dyn Future<Output = T> + 'a>>;
+pub type AgentMemoryFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
 /// Validates an opaque memory-domain identifier.
 ///
 /// Values are preserved exactly. The function does not normalize names,
 /// interpret namespaces, or resolve references.
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> AgentMemoryResult<()> {
+fn validate_identifier(field: &'static str, value: &str) -> AgentMemoryResult<()> {
     if value.is_empty()
         || value.trim().is_empty()
         || value.trim() != value
@@ -288,18 +283,7 @@ define_memory_reference!(
 ///
 /// These values describe requested access. They do not authorize access.
 /// Authorization is enforced by the security and runtime subsystems.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AgentMemoryAccess {
     /// Permit reading records.
@@ -348,29 +332,20 @@ impl AgentMemoryDeclaration {
 
     /// Adds a declared access permission.
     #[must_use]
-    pub fn with_access(
-        mut self,
-        access: AgentMemoryAccess,
-    ) -> Self {
+    pub fn with_access(mut self, access: AgentMemoryAccess) -> Self {
         self.access.insert(access);
         self
     }
 
     /// Replaces the declared access permissions.
     #[must_use]
-    pub fn with_access_set(
-        mut self,
-        access: BTreeSet<AgentMemoryAccess>,
-    ) -> Self {
+    pub fn with_access_set(mut self, access: BTreeSet<AgentMemoryAccess>) -> Self {
         self.access = access;
         self
     }
 
     /// Adds a human-readable description.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> AgentMemoryResult<Self> {
+    pub fn with_description(mut self, description: impl Into<String>) -> AgentMemoryResult<Self> {
         let description = description.into();
 
         if description.chars().any(char::is_control) {
@@ -395,9 +370,7 @@ impl AgentMemoryDeclaration {
         validate_identifier("memory metadata key", &key)?;
 
         if value.chars().any(char::is_control) {
-            return Err(AgentMemoryError::InvalidMetadataValue {
-                key,
-            });
+            return Err(AgentMemoryError::InvalidMetadataValue { key });
         }
 
         Ok(self.metadata.insert(key, value))
@@ -443,10 +416,7 @@ impl AgentMemoryDeclaration {
     pub fn validate(&self) -> AgentMemoryResult<()> {
         validate_identifier("agent memory name", self.name.as_str())?;
         validate_identifier("agent memory kind", self.kind.as_str())?;
-        validate_identifier(
-            "agent memory reference",
-            self.reference.as_str(),
-        )?;
+        validate_identifier("agent memory reference", self.reference.as_str())?;
 
         if let Some(description) = &self.description {
             if description.chars().any(char::is_control) {
@@ -458,9 +428,7 @@ impl AgentMemoryDeclaration {
             validate_identifier("memory metadata key", key)?;
 
             if value.chars().any(char::is_control) {
-                return Err(AgentMemoryError::InvalidMetadataValue {
-                    key: key.clone(),
-                });
+                return Err(AgentMemoryError::InvalidMetadataValue { key: key.clone() });
             }
         }
 
@@ -496,9 +464,7 @@ impl AgentMemoryProfile {
 
     /// Returns all declarations in deterministic name order.
     #[must_use]
-    pub fn declarations(
-        &self,
-    ) -> &BTreeMap<AgentMemoryName, AgentMemoryDeclaration> {
+    pub fn declarations(&self) -> &BTreeMap<AgentMemoryName, AgentMemoryDeclaration> {
         &self.declarations
     }
 
@@ -538,18 +504,12 @@ impl AgentMemoryProfile {
 
     /// Finds a declaration by its exact name.
     #[must_use]
-    pub fn find_declaration(
-        &self,
-        name: &AgentMemoryName,
-    ) -> Option<&AgentMemoryDeclaration> {
+    pub fn find_declaration(&self, name: &AgentMemoryName) -> Option<&AgentMemoryDeclaration> {
         self.declarations.get(name)
     }
 
     /// Removes a declaration by its exact name.
-    pub fn remove_declaration(
-        &mut self,
-        name: &AgentMemoryName,
-    ) -> Option<AgentMemoryDeclaration> {
+    pub fn remove_declaration(&mut self, name: &AgentMemoryName) -> Option<AgentMemoryDeclaration> {
         self.declarations.remove(name)
     }
 
@@ -574,18 +534,7 @@ impl AgentMemoryProfile {
 ///
 /// This describes intent only. The provider determines how the operation
 /// is implemented and whether the request is feasible and authorized.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AgentMemoryOperation {
     /// Retrieve a record by reference.
@@ -643,50 +592,35 @@ impl AgentMemoryRequest {
 
     /// Sets the target record reference.
     #[must_use]
-    pub fn with_target(
-        mut self,
-        target: AgentMemoryValueReference,
-    ) -> Self {
+    pub fn with_target(mut self, target: AgentMemoryValueReference) -> Self {
         self.target = Some(target);
         self
     }
 
     /// Sets the canonical expression reference used for search.
     #[must_use]
-    pub fn with_expression(
-        mut self,
-        expression: AgentMemoryExpressionReference,
-    ) -> Self {
+    pub fn with_expression(mut self, expression: AgentMemoryExpressionReference) -> Self {
         self.expression = Some(expression);
         self
     }
 
     /// Sets the value reference used by a write operation.
     #[must_use]
-    pub fn with_value(
-        mut self,
-        value: AgentMemoryValueReference,
-    ) -> Self {
+    pub fn with_value(mut self, value: AgentMemoryValueReference) -> Self {
         self.value = Some(value);
         self
     }
 
     /// Attaches a provenance reference.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        provenance: AgentMemoryProvenanceReference,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: AgentMemoryProvenanceReference) -> Self {
         self.provenance = Some(provenance);
         self
     }
 
     /// Sets a provider-defined continuation token.
     #[must_use]
-    pub fn with_continuation(
-        mut self,
-        continuation: AgentMemoryContinuation,
-    ) -> Self {
+    pub fn with_continuation(mut self, continuation: AgentMemoryContinuation) -> Self {
         self.continuation = Some(continuation);
         self
     }
@@ -696,10 +630,7 @@ impl AgentMemoryRequest {
     /// This is a request-level budget, not a semantic maximum. The provider
     /// may reject or further constrain it according to its own policy.
     #[must_use]
-    pub fn with_result_limit(
-        mut self,
-        result_limit: NonZeroUsize,
-    ) -> Self {
+    pub fn with_result_limit(mut self, result_limit: NonZeroUsize) -> Self {
         self.result_limit = Some(result_limit);
         self
     }
@@ -716,9 +647,7 @@ impl AgentMemoryRequest {
         validate_identifier("request metadata key", &key)?;
 
         if value.chars().any(char::is_control) {
-            return Err(AgentMemoryError::InvalidMetadataValue {
-                key,
-            });
+            return Err(AgentMemoryError::InvalidMetadataValue { key });
         }
 
         Ok(self.metadata.insert(key, value))
@@ -750,9 +679,7 @@ impl AgentMemoryRequest {
 
     /// Returns the optional expression reference.
     #[must_use]
-    pub fn expression(
-        &self,
-    ) -> Option<&AgentMemoryExpressionReference> {
+    pub fn expression(&self) -> Option<&AgentMemoryExpressionReference> {
         self.expression.as_ref()
     }
 
@@ -764,9 +691,7 @@ impl AgentMemoryRequest {
 
     /// Returns the optional provenance reference.
     #[must_use]
-    pub fn provenance(
-        &self,
-    ) -> Option<&AgentMemoryProvenanceReference> {
+    pub fn provenance(&self) -> Option<&AgentMemoryProvenanceReference> {
         self.provenance.as_ref()
     }
 
@@ -790,46 +715,34 @@ impl AgentMemoryRequest {
 
     /// Validates operation-specific request requirements.
     pub fn validate(&self) -> AgentMemoryResult<()> {
-        validate_identifier(
-            "agent memory reference",
-            self.memory.as_str(),
-        )?;
+        validate_identifier("agent memory reference", self.memory.as_str())?;
 
         for (key, value) in &self.metadata {
             validate_identifier("request metadata key", key)?;
 
             if value.chars().any(char::is_control) {
-                return Err(AgentMemoryError::InvalidMetadataValue {
-                    key: key.clone(),
-                });
+                return Err(AgentMemoryError::InvalidMetadataValue { key: key.clone() });
             }
         }
 
         match self.operation {
-            AgentMemoryOperation::Read
-            | AgentMemoryOperation::Forget => {
+            AgentMemoryOperation::Read | AgentMemoryOperation::Forget => {
                 if self.target.is_none() {
-                    return Err(
-                        AgentMemoryError::MissingTargetReference {
-                            operation: self.operation,
-                        },
-                    );
+                    return Err(AgentMemoryError::MissingTargetReference {
+                        operation: self.operation,
+                    });
                 }
             }
 
             AgentMemoryOperation::Write => {
                 if self.value.is_none() {
-                    return Err(
-                        AgentMemoryError::MissingValueReference,
-                    );
+                    return Err(AgentMemoryError::MissingValueReference);
                 }
             }
 
             AgentMemoryOperation::Search => {
                 if self.expression.is_none() {
-                    return Err(
-                        AgentMemoryError::MissingExpressionReference,
-                    );
+                    return Err(AgentMemoryError::MissingExpressionReference);
                 }
             }
         }
@@ -874,10 +787,7 @@ impl AgentMemoryRecord {
 
     /// Attaches a provenance reference.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        provenance: AgentMemoryProvenanceReference,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: AgentMemoryProvenanceReference) -> Self {
         self.provenance = Some(provenance);
         self
     }
@@ -908,9 +818,7 @@ impl AgentMemoryRecord {
 
     /// Returns the optional provenance reference.
     #[must_use]
-    pub fn provenance(
-        &self,
-    ) -> Option<&AgentMemoryProvenanceReference> {
+    pub fn provenance(&self) -> Option<&AgentMemoryProvenanceReference> {
         self.provenance.as_ref()
     }
 
@@ -932,9 +840,7 @@ impl AgentMemoryRecord {
         validate_identifier("record metadata key", &key)?;
 
         if value.chars().any(char::is_control) {
-            return Err(AgentMemoryError::InvalidMetadataValue {
-                key,
-            });
+            return Err(AgentMemoryError::InvalidMetadataValue { key });
         }
 
         Ok(self.metadata.insert(key, value))
@@ -943,19 +849,14 @@ impl AgentMemoryRecord {
     /// Validates the record's structural references and metadata.
     pub fn validate(&self) -> AgentMemoryResult<()> {
         validate_identifier("agent memory reference", self.memory.as_str())?;
-        validate_identifier(
-            "agent memory value reference",
-            self.reference.as_str(),
-        )?;
+        validate_identifier("agent memory value reference", self.reference.as_str())?;
         validate_identifier("agent memory kind", self.kind.as_str())?;
 
         for (key, value) in &self.metadata {
             validate_identifier("record metadata key", key)?;
 
             if value.chars().any(char::is_control) {
-                return Err(AgentMemoryError::InvalidMetadataValue {
-                    key: key.clone(),
-                });
+                return Err(AgentMemoryError::InvalidMetadataValue { key: key.clone() });
             }
         }
 
@@ -986,10 +887,7 @@ impl AgentMemoryResponse {
 
     /// Attaches a continuation token.
     #[must_use]
-    pub fn with_continuation(
-        mut self,
-        continuation: AgentMemoryContinuation,
-    ) -> Self {
+    pub fn with_continuation(mut self, continuation: AgentMemoryContinuation) -> Self {
         self.continuation = Some(continuation);
         self
     }
@@ -1117,29 +1015,17 @@ pub enum AgentMemoryError {
 }
 
 impl fmt::Display for AgentMemoryError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { field, value } => {
-                write!(
-                    formatter,
-                    "invalid {field}: {value:?}"
-                )
+                write!(formatter, "invalid {field}: {value:?}")
             }
 
             Self::DuplicateDeclaration { name } => {
-                write!(
-                    formatter,
-                    "duplicate agent memory declaration: {name}"
-                )
+                write!(formatter, "duplicate agent memory declaration: {name}")
             }
 
-            Self::DeclarationKeyMismatch {
-                key,
-                declaration,
-            } => {
+            Self::DeclarationKeyMismatch { key, declaration } => {
                 write!(
                     formatter,
                     "agent memory declaration key {key:?} \
@@ -1148,9 +1034,7 @@ impl fmt::Display for AgentMemoryError {
             }
 
             Self::InvalidDescription => {
-                formatter.write_str(
-                    "agent memory description contains control characters",
-                )
+                formatter.write_str("agent memory description contains control characters")
             }
 
             Self::InvalidMetadataValue { key } => {
@@ -1169,15 +1053,11 @@ impl fmt::Display for AgentMemoryError {
             }
 
             Self::MissingValueReference => {
-                formatter.write_str(
-                    "memory write requires a value reference",
-                )
+                formatter.write_str("memory write requires a value reference")
             }
 
             Self::MissingExpressionReference => {
-                formatter.write_str(
-                    "memory search requires an expression reference",
-                )
+                formatter.write_str("memory search requires an expression reference")
             }
 
             Self::ProviderRejected { reason } => {
@@ -1185,10 +1065,7 @@ impl fmt::Display for AgentMemoryError {
             }
 
             Self::ResourceUnavailable { memory } => {
-                write!(
-                    formatter,
-                    "agent memory resource is unavailable: {memory}"
-                )
+                write!(formatter, "agent memory resource is unavailable: {memory}")
             }
 
             Self::ProviderIntegrityFailure { reason } => {
@@ -1224,8 +1101,7 @@ mod tests {
     }
 
     fn value_reference(value: &str) -> AgentMemoryValueReference {
-        AgentMemoryValueReference::new(value)
-            .expect("valid value reference")
+        AgentMemoryValueReference::new(value).expect("valid value reference")
     }
 
     #[test]
@@ -1277,10 +1153,7 @@ mod tests {
         let second = memory_kind("vendor.extension.temporal_graph");
 
         assert_ne!(first, second);
-        assert_eq!(
-            second.as_str(),
-            "vendor.extension.temporal_graph"
-        );
+        assert_eq!(second.as_str(), "vendor.extension.temporal_graph");
     }
 
     #[test]
@@ -1394,10 +1267,8 @@ mod tests {
 
     #[test]
     fn request_validation_accepts_search_expression() {
-        let expression = AgentMemoryExpressionReference::new(
-            "semantic-expression:42",
-        )
-        .expect("valid expression reference");
+        let expression = AgentMemoryExpressionReference::new("semantic-expression:42")
+            .expect("valid expression reference");
 
         let request = AgentMemoryRequest::new(
             agent_id(9),
@@ -1431,17 +1302,11 @@ mod tests {
             memory_reference("memory://knowledge"),
         )
         .with_expression(
-            AgentMemoryExpressionReference::new("expression:1")
-                .expect("valid expression"),
+            AgentMemoryExpressionReference::new("expression:1").expect("valid expression"),
         )
-        .with_result_limit(
-            NonZeroUsize::new(100).expect("nonzero result limit"),
-        );
+        .with_result_limit(NonZeroUsize::new(100).expect("nonzero result limit"));
 
-        assert_eq!(
-            request.result_limit().map(NonZeroUsize::get),
-            Some(100)
-        );
+        assert_eq!(request.result_limit().map(NonZeroUsize::get), Some(100));
 
         assert!(request.validate().is_ok());
     }
@@ -1462,8 +1327,7 @@ mod tests {
             .insert_metadata("a", "first")
             .expect("valid metadata");
 
-        let keys: Vec<&String> =
-            declaration.metadata().keys().collect();
+        let keys: Vec<&String> = declaration.metadata().keys().collect();
 
         assert_eq!(keys[0].as_str(), "a");
         assert_eq!(keys[1].as_str(), "z");
@@ -1494,8 +1358,7 @@ mod tests {
     fn reference_serialization_round_trip() {
         let original = memory_reference("provider://agent/state");
 
-        let encoded =
-            serde_json::to_string(&original).expect("serialize reference");
+        let encoded = serde_json::to_string(&original).expect("serialize reference");
 
         let decoded: AgentMemoryReference =
             serde_json::from_str(&encoded).expect("deserialize reference");
@@ -1525,8 +1388,7 @@ mod tests {
             .add_declaration(declaration)
             .expect("valid declaration");
 
-        let encoded =
-            serde_json::to_string(&profile).expect("serialize profile");
+        let encoded = serde_json::to_string(&profile).expect("serialize profile");
 
         let decoded: AgentMemoryProfile =
             serde_json::from_str(&encoded).expect("deserialize profile");

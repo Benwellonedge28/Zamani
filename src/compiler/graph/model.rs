@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -218,24 +217,16 @@ pub type GraphModelResult<T> = Result<T, GraphModelError>;
 #[non_exhaustive]
 pub enum GraphModelError {
     /// An identifier is empty or whitespace-only.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// An identifier contains prohibited control characters.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// An invalid graph schema version was supplied.
-    InvalidSchemaVersion {
-        version: u16,
-    },
+    InvalidSchemaVersion { version: u16 },
 
     /// Two nodes have the same identity.
-    DuplicateNode {
-        node_id: String,
-    },
+    DuplicateNode { node_id: String },
 
     /// Graph index and node storage are inconsistent.
     InvalidNodeIndex,
@@ -253,29 +244,18 @@ pub enum GraphModelError {
     SizeOverflow,
 
     /// A node or graph failed structural validation.
-    InvalidStructure {
-        description: String,
-    },
+    InvalidStructure { description: String },
 }
 
 impl fmt::Display for GraphModelError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
-                write!(
-                    formatter,
-                    "{field} cannot be empty"
-                )
+                write!(formatter, "{field} cannot be empty")
             }
 
             Self::InvalidIdentifier { field } => {
-                write!(
-                    formatter,
-                    "{field} contains prohibited control characters"
-                )
+                write!(formatter, "{field} contains prohibited control characters")
             }
 
             Self::InvalidSchemaVersion { version } => {
@@ -286,40 +266,25 @@ impl fmt::Display for GraphModelError {
             }
 
             Self::DuplicateNode { node_id } => {
-                write!(
-                    formatter,
-                    "duplicate compilation graph node: {node_id}"
-                )
+                write!(formatter, "duplicate compilation graph node: {node_id}")
             }
 
             Self::InvalidNodeIndex => {
-                formatter.write_str(
-                    "compilation graph node index is inconsistent"
-                )
+                formatter.write_str("compilation graph node index is inconsistent")
             }
 
             Self::InvalidMetadataKey => {
-                formatter.write_str(
-                    "compilation graph metadata contains an invalid key"
-                )
+                formatter.write_str("compilation graph metadata contains an invalid key")
             }
 
             Self::InvalidMetadataValue => {
-                formatter.write_str(
-                    "compilation graph metadata contains an invalid value"
-                )
+                formatter.write_str("compilation graph metadata contains an invalid value")
             }
 
-            Self::InvalidLabel => {
-                formatter.write_str(
-                    "compilation graph label is invalid"
-                )
-            }
+            Self::InvalidLabel => formatter.write_str("compilation graph label is invalid"),
 
             Self::SizeOverflow => {
-                formatter.write_str(
-                    "compilation graph metadata size exceeds its representation"
-                )
+                formatter.write_str("compilation graph metadata size exceeds its representation")
             }
 
             Self::InvalidStructure { description } => {
@@ -343,24 +308,13 @@ impl Error for GraphModelError {}
 /// Identifiers are dynamically sized.
 ///
 /// No arbitrary identifier-length ceiling is imposed.
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> GraphModelResult<()> {
+fn validate_identifier(value: &str, field: &'static str) -> GraphModelResult<()> {
     if value.trim().is_empty() {
-        return Err(
-            GraphModelError::EmptyIdentifier {
-                field,
-            },
-        );
+        return Err(GraphModelError::EmptyIdentifier { field });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            GraphModelError::InvalidIdentifier {
-                field,
-            },
-        );
+        return Err(GraphModelError::InvalidIdentifier { field });
     }
 
     Ok(())
@@ -370,38 +324,23 @@ fn validate_identifier(
 ///
 /// Empty metadata values are permitted.
 /// Control characters are not.
-fn validate_text(
-    value: &str,
-    field: &'static str,
-) -> GraphModelResult<()> {
+fn validate_text(value: &str, field: &'static str) -> GraphModelResult<()> {
     if value.chars().any(char::is_control) {
-        return Err(
-            GraphModelError::InvalidIdentifier {
-                field,
-            },
-        );
+        return Err(GraphModelError::InvalidIdentifier { field });
     }
 
     Ok(())
 }
 
 /// Validate deterministic metadata.
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> GraphModelResult<()> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> GraphModelResult<()> {
     for (key, value) in metadata {
-        if key.trim().is_empty()
-            || key.chars().any(char::is_control)
-        {
-            return Err(
-                GraphModelError::InvalidMetadataKey,
-            );
+        if key.trim().is_empty() || key.chars().any(char::is_control) {
+            return Err(GraphModelError::InvalidMetadataKey);
         }
 
         if value.chars().any(char::is_control) {
-            return Err(
-                GraphModelError::InvalidMetadataValue,
-            );
+            return Err(GraphModelError::InvalidMetadataValue);
         }
     }
 
@@ -409,12 +348,8 @@ fn validate_metadata(
 }
 
 /// Add two accounting quantities without wrapping.
-fn checked_add(
-    left: u128,
-    right: u128,
-) -> GraphModelResult<u128> {
-    left.checked_add(right)
-        .ok_or(GraphModelError::SizeOverflow)
+fn checked_add(left: u128, right: u128) -> GraphModelResult<u128> {
+    left.checked_add(right).ok_or(GraphModelError::SizeOverflow)
 }
 
 // ============================================================================
@@ -434,17 +369,7 @@ fn checked_add(
 /// - Memory address.
 ///
 /// The identity is not a content hash.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String")]
 pub struct CompilationGraphId(String);
 
@@ -458,15 +383,10 @@ impl TryFrom<String> for CompilationGraphId {
 
 impl CompilationGraphId {
     /// Construct a validated compilation graph identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> GraphModelResult<Self> {
+    pub fn new(value: impl Into<String>) -> GraphModelResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "compilation graph identity",
-        )?;
+        validate_identifier(&value, "compilation graph identity")?;
 
         Ok(Self(value))
     }
@@ -479,10 +399,7 @@ impl CompilationGraphId {
 }
 
 impl fmt::Display for CompilationGraphId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -497,17 +414,7 @@ impl fmt::Display for CompilationGraphId {
 ///
 /// IDs are opaque logical identities and must not be interpreted as
 /// physical addresses or array positions.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String")]
 pub struct CompilationGraphNodeId(String);
 
@@ -521,15 +428,10 @@ impl TryFrom<String> for CompilationGraphNodeId {
 
 impl CompilationGraphNodeId {
     /// Construct a validated graph-node identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> GraphModelResult<Self> {
+    pub fn new(value: impl Into<String>) -> GraphModelResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "compilation graph node identity",
-        )?;
+        validate_identifier(&value, "compilation graph node identity")?;
 
         Ok(Self(value))
     }
@@ -542,10 +444,7 @@ impl CompilationGraphNodeId {
 }
 
 impl fmt::Display for CompilationGraphNodeId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -576,17 +475,7 @@ impl fmt::Display for CompilationGraphNodeId {
 ///
 /// A new domain or provider can introduce a new classification without
 /// modifying this type.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String")]
 pub struct CompilationGraphNodeKind(String);
 
@@ -600,15 +489,10 @@ impl TryFrom<String> for CompilationGraphNodeKind {
 
 impl CompilationGraphNodeKind {
     /// Construct an extensible node classification.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> GraphModelResult<Self> {
+    pub fn new(value: impl Into<String>) -> GraphModelResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "compilation graph node kind",
-        )?;
+        validate_identifier(&value, "compilation graph node kind")?;
 
         Ok(Self(value))
     }
@@ -621,10 +505,7 @@ impl CompilationGraphNodeKind {
 }
 
 impl fmt::Display for CompilationGraphNodeKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -667,17 +548,7 @@ impl fmt::Display for CompilationGraphNodeKind {
 /// - Access control.
 ///
 /// No domain inventory is hard-coded.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "CanonicalEntityRefWire")]
 pub struct CanonicalEntityRef {
     authority: String,
@@ -696,14 +567,8 @@ struct CanonicalEntityRefWire {
 impl TryFrom<CanonicalEntityRefWire> for CanonicalEntityRef {
     type Error = GraphModelError;
 
-    fn try_from(
-        value: CanonicalEntityRefWire,
-    ) -> Result<Self, Self::Error> {
-        Self::new(
-            value.authority,
-            value.entity_kind,
-            value.entity_id,
-        )
+    fn try_from(value: CanonicalEntityRefWire) -> Result<Self, Self::Error> {
+        Self::new(value.authority, value.entity_kind, value.entity_id)
     }
 }
 
@@ -747,20 +612,11 @@ impl CanonicalEntityRef {
     ///
     /// This does not establish that the referenced entity exists.
     pub fn validate(&self) -> GraphModelResult<()> {
-        validate_identifier(
-            &self.authority,
-            "canonical entity authority",
-        )?;
+        validate_identifier(&self.authority, "canonical entity authority")?;
 
-        validate_identifier(
-            &self.entity_kind,
-            "canonical entity kind",
-        )?;
+        validate_identifier(&self.entity_kind, "canonical entity kind")?;
 
-        validate_identifier(
-            &self.entity_id,
-            "canonical entity identity",
-        )?;
+        validate_identifier(&self.entity_id, "canonical entity identity")?;
 
         Ok(())
     }
@@ -771,29 +627,18 @@ impl CanonicalEntityRef {
     pub fn estimated_bytes(&self) -> GraphModelResult<u128> {
         let total = self.authority.len() as u128;
 
-        let total = checked_add(
-            total,
-            self.entity_kind.len() as u128,
-        )?;
+        let total = checked_add(total, self.entity_kind.len() as u128)?;
 
-        checked_add(
-            total,
-            self.entity_id.len() as u128,
-        )
+        checked_add(total, self.entity_id.len() as u128)
     }
 }
 
 impl fmt::Display for CanonicalEntityRef {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "{}::{}::{}",
-            self.authority,
-            self.entity_kind,
-            self.entity_id,
+            self.authority, self.entity_kind, self.entity_id,
         )
     }
 }
@@ -816,14 +661,7 @@ impl fmt::Display for CanonicalEntityRef {
 /// `label` and `metadata` are descriptive only.
 ///
 /// They must never override canonical semantic information.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "CompilationGraphNodeWire")]
 pub struct CompilationGraphNode {
     id: CompilationGraphNodeId,
@@ -850,9 +688,7 @@ struct CompilationGraphNodeWire {
 impl TryFrom<CompilationGraphNodeWire> for CompilationGraphNode {
     type Error = GraphModelError;
 
-    fn try_from(
-        value: CompilationGraphNodeWire,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: CompilationGraphNodeWire) -> Result<Self, Self::Error> {
         Self::new(
             value.id,
             value.kind,
@@ -917,25 +753,15 @@ impl CompilationGraphNode {
 
     /// Validate all local node invariants.
     pub fn validate(&self) -> GraphModelResult<()> {
-        validate_identifier(
-            self.id.as_str(),
-            "compilation graph node identity",
-        )?;
+        validate_identifier(self.id.as_str(), "compilation graph node identity")?;
 
-        validate_identifier(
-            self.kind.as_str(),
-            "compilation graph node kind",
-        )?;
+        validate_identifier(self.kind.as_str(), "compilation graph node kind")?;
 
         self.entity.validate()?;
 
         if let Some(label) = &self.label {
-            if label.trim().is_empty()
-                || label.chars().any(char::is_control)
-            {
-                return Err(
-                    GraphModelError::InvalidLabel,
-                );
+            if label.trim().is_empty() || label.chars().any(char::is_control) {
+                return Err(GraphModelError::InvalidLabel);
             }
         }
 
@@ -948,39 +774,21 @@ impl CompilationGraphNode {
     ///
     /// This is an accounting estimate rather than an exact heap-size
     /// measurement.
-    pub fn estimated_metadata_bytes(
-        &self,
-    ) -> GraphModelResult<u128> {
-        let mut total =
-            self.id.as_str().len() as u128;
+    pub fn estimated_metadata_bytes(&self) -> GraphModelResult<u128> {
+        let mut total = self.id.as_str().len() as u128;
 
-        total = checked_add(
-            total,
-            self.kind.as_str().len() as u128,
-        )?;
+        total = checked_add(total, self.kind.as_str().len() as u128)?;
 
-        total = checked_add(
-            total,
-            self.entity.estimated_bytes()?,
-        )?;
+        total = checked_add(total, self.entity.estimated_bytes()?)?;
 
         if let Some(label) = &self.label {
-            total = checked_add(
-                total,
-                label.len() as u128,
-            )?;
+            total = checked_add(total, label.len() as u128)?;
         }
 
         for (key, value) in &self.metadata {
-            total = checked_add(
-                total,
-                key.len() as u128,
-            )?;
+            total = checked_add(total, key.len() as u128)?;
 
-            total = checked_add(
-                total,
-                value.len() as u128,
-            )?;
+            total = checked_add(total, value.len() as u128)?;
         }
 
         Ok(total)
@@ -1006,14 +814,7 @@ impl CompilationGraphNode {
 /// `compiler::pipeline::ordering`.
 ///
 /// This separation prevents multiple competing dependency graphs.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "CompilationGraphWire")]
 pub struct CompilationGraph {
     id: CompilationGraphId,
@@ -1051,15 +852,8 @@ struct CompilationGraphWire {
 impl TryFrom<CompilationGraphWire> for CompilationGraph {
     type Error = GraphModelError;
 
-    fn try_from(
-        value: CompilationGraphWire,
-    ) -> Result<Self, Self::Error> {
-        Self::new_with_schema_version(
-            value.id,
-            value.schema_version,
-            value.nodes,
-            value.metadata,
-        )
+    fn try_from(value: CompilationGraphWire) -> Result<Self, Self::Error> {
+        Self::new_with_schema_version(value.id, value.schema_version, value.nodes, value.metadata)
     }
 }
 
@@ -1070,12 +864,7 @@ impl CompilationGraph {
         nodes: Vec<CompilationGraphNode>,
         metadata: BTreeMap<String, String>,
     ) -> GraphModelResult<Self> {
-        Self::new_with_schema_version(
-            id,
-            COMPILATION_GRAPH_SCHEMA_VERSION,
-            nodes,
-            metadata,
-        )
+        Self::new_with_schema_version(id, COMPILATION_GRAPH_SCHEMA_VERSION, nodes, metadata)
     }
 
     /// Construct a graph with an explicitly supplied schema version.
@@ -1091,30 +880,22 @@ impl CompilationGraph {
         metadata: BTreeMap<String, String>,
     ) -> GraphModelResult<Self> {
         if schema_version == 0 {
-            return Err(
-                GraphModelError::InvalidSchemaVersion {
-                    version: schema_version,
-                },
-            );
+            return Err(GraphModelError::InvalidSchemaVersion {
+                version: schema_version,
+            });
         }
 
         validate_metadata(&metadata)?;
 
-        let mut node_index =
-            BTreeMap::new();
+        let mut node_index = BTreeMap::new();
 
         for (position, node) in nodes.iter().enumerate() {
             node.validate()?;
 
-            if node_index
-                .insert(node.id.clone(), position)
-                .is_some()
-            {
-                return Err(
-                    GraphModelError::DuplicateNode {
-                        node_id: node.id.to_string(),
-                    },
-                );
+            if node_index.insert(node.id.clone(), position).is_some() {
+                return Err(GraphModelError::DuplicateNode {
+                    node_id: node.id.to_string(),
+                });
             }
         }
 
@@ -1148,8 +929,7 @@ impl CompilationGraph {
     /// This does not establish compatibility with every consumer.
     #[must_use]
     pub const fn uses_current_schema(&self) -> bool {
-        self.schema_version
-            == COMPILATION_GRAPH_SCHEMA_VERSION
+        self.schema_version == COMPILATION_GRAPH_SCHEMA_VERSION
     }
 
     /// Return all graph nodes in declaration order.
@@ -1178,10 +958,7 @@ impl CompilationGraph {
 
     /// Check whether a graph node exists.
     #[must_use]
-    pub fn contains_node(
-        &self,
-        id: &CompilationGraphNodeId,
-    ) -> bool {
+    pub fn contains_node(&self, id: &CompilationGraphNodeId) -> bool {
         self.node_index.contains_key(id)
     }
 
@@ -1189,10 +966,7 @@ impl CompilationGraph {
     ///
     /// Lookup uses the derived ordered index.
     #[must_use]
-    pub fn node(
-        &self,
-        id: &CompilationGraphNodeId,
-    ) -> Option<&CompilationGraphNode> {
+    pub fn node(&self, id: &CompilationGraphNodeId) -> Option<&CompilationGraphNode> {
         let position = self.node_index.get(id)?;
 
         self.nodes.get(*position)
@@ -1201,18 +975,13 @@ impl CompilationGraph {
     /// Return node identities in deterministic identifier order.
     ///
     /// This does not change declaration order in the graph.
-    pub fn node_ids_canonical_order(
-        &self,
-    ) -> impl Iterator<Item = &CompilationGraphNodeId> {
+    pub fn node_ids_canonical_order(&self) -> impl Iterator<Item = &CompilationGraphNodeId> {
         self.node_index.keys()
     }
 
     /// Return the declaration position of a node.
     #[must_use]
-    pub fn node_position(
-        &self,
-        id: &CompilationGraphNodeId,
-    ) -> Option<usize> {
+    pub fn node_position(&self, id: &CompilationGraphNodeId) -> Option<usize> {
         self.node_index.get(id).copied()
     }
 
@@ -1229,25 +998,18 @@ impl CompilationGraph {
     ///
     /// This does not resolve canonical entity references.
     pub fn validate(&self) -> GraphModelResult<()> {
-        validate_identifier(
-            self.id.as_str(),
-            "compilation graph identity",
-        )?;
+        validate_identifier(self.id.as_str(), "compilation graph identity")?;
 
         if self.schema_version == 0 {
-            return Err(
-                GraphModelError::InvalidSchemaVersion {
-                    version: self.schema_version,
-                },
-            );
+            return Err(GraphModelError::InvalidSchemaVersion {
+                version: self.schema_version,
+            });
         }
 
         validate_metadata(&self.metadata)?;
 
         if self.node_index.len() != self.nodes.len() {
-            return Err(
-                GraphModelError::InvalidNodeIndex,
-            );
+            return Err(GraphModelError::InvalidNodeIndex);
         }
 
         let mut seen = BTreeSet::new();
@@ -1256,20 +1018,16 @@ impl CompilationGraph {
             node.validate()?;
 
             if !seen.insert(node.id.clone()) {
-                return Err(
-                    GraphModelError::DuplicateNode {
-                        node_id: node.id.to_string(),
-                    },
-                );
+                return Err(GraphModelError::DuplicateNode {
+                    node_id: node.id.to_string(),
+                });
             }
 
             match self.node_index.get(&node.id) {
                 Some(index) if *index == position => {}
 
                 _ => {
-                    return Err(
-                        GraphModelError::InvalidNodeIndex,
-                    );
+                    return Err(GraphModelError::InvalidNodeIndex);
                 }
             }
         }
@@ -1283,29 +1041,17 @@ impl CompilationGraph {
     ///
     /// It excludes allocator overhead, collection capacities,
     /// pointer sizes and internal collection structures.
-    pub fn estimated_metadata_bytes(
-        &self,
-    ) -> GraphModelResult<u128> {
-        let mut total =
-            self.id.as_str().len() as u128;
+    pub fn estimated_metadata_bytes(&self) -> GraphModelResult<u128> {
+        let mut total = self.id.as_str().len() as u128;
 
         for node in &self.nodes {
-            total = checked_add(
-                total,
-                node.estimated_metadata_bytes()?,
-            )?;
+            total = checked_add(total, node.estimated_metadata_bytes()?)?;
         }
 
         for (key, value) in &self.metadata {
-            total = checked_add(
-                total,
-                key.len() as u128,
-            )?;
+            total = checked_add(total, key.len() as u128)?;
 
-            total = checked_add(
-                total,
-                value.len() as u128,
-            )?;
+            total = checked_add(total, value.len() as u128)?;
         }
 
         Ok(total)
@@ -1321,52 +1067,26 @@ mod tests {
     use super::*;
 
     fn graph_id() -> CompilationGraphId {
-        CompilationGraphId::new(
-            "test.compilation.graph"
-        )
-        .expect("valid graph identity")
+        CompilationGraphId::new("test.compilation.graph").expect("valid graph identity")
     }
 
-    fn node_id(
-        value: &str,
-    ) -> CompilationGraphNodeId {
-        CompilationGraphNodeId::new(value)
-            .expect("valid node identity")
+    fn node_id(value: &str) -> CompilationGraphNodeId {
+        CompilationGraphNodeId::new(value).expect("valid node identity")
     }
 
-    fn node_kind(
-        value: &str,
-    ) -> CompilationGraphNodeKind {
-        CompilationGraphNodeKind::new(value)
-            .expect("valid node kind")
+    fn node_kind(value: &str) -> CompilationGraphNodeKind {
+        CompilationGraphNodeKind::new(value).expect("valid node kind")
     }
 
-    fn entity_ref(
-        authority: &str,
-        kind: &str,
-        id: &str,
-    ) -> CanonicalEntityRef {
-        CanonicalEntityRef::new(
-            authority,
-            kind,
-            id,
-        )
-        .expect("valid entity reference")
+    fn entity_ref(authority: &str, kind: &str, id: &str) -> CanonicalEntityRef {
+        CanonicalEntityRef::new(authority, kind, id).expect("valid entity reference")
     }
 
-    fn sample_node(
-        id: &str,
-        authority: &str,
-        entity_id: &str,
-    ) -> CompilationGraphNode {
+    fn sample_node(id: &str, authority: &str, entity_id: &str) -> CompilationGraphNode {
         CompilationGraphNode::new(
             node_id(id),
             node_kind("compiler.compilation_unit"),
-            entity_ref(
-                authority,
-                "compilation_unit",
-                entity_id,
-            ),
+            entity_ref(authority, "compilation_unit", entity_id),
             None,
             BTreeMap::new(),
         )
@@ -1375,12 +1095,8 @@ mod tests {
 
     #[test]
     fn empty_graph_is_valid() {
-        let graph = CompilationGraph::new(
-            graph_id(),
-            Vec::new(),
-            BTreeMap::new(),
-        )
-        .expect("empty graph must be valid");
+        let graph = CompilationGraph::new(graph_id(), Vec::new(), BTreeMap::new())
+            .expect("empty graph must be valid");
 
         assert!(graph.is_empty());
         assert_eq!(graph.node_count(), 0);
@@ -1392,30 +1108,16 @@ mod tests {
         let graph = CompilationGraph::new(
             graph_id(),
             vec![
-                sample_node(
-                    "node.b",
-                    "compiler.context",
-                    "unit.b",
-                ),
-                sample_node(
-                    "node.a",
-                    "compiler.context",
-                    "unit.a",
-                ),
+                sample_node("node.b", "compiler.context", "unit.b"),
+                sample_node("node.a", "compiler.context", "unit.a"),
             ],
             BTreeMap::new(),
         )
         .expect("valid graph");
 
-        assert_eq!(
-            graph.nodes()[0].id().as_str(),
-            "node.b"
-        );
+        assert_eq!(graph.nodes()[0].id().as_str(), "node.b");
 
-        assert_eq!(
-            graph.nodes()[1].id().as_str(),
-            "node.a"
-        );
+        assert_eq!(graph.nodes()[1].id().as_str(), "node.a");
     }
 
     #[test]
@@ -1423,16 +1125,8 @@ mod tests {
         let graph = CompilationGraph::new(
             graph_id(),
             vec![
-                sample_node(
-                    "node.a",
-                    "compiler.context",
-                    "unit.a",
-                ),
-                sample_node(
-                    "node.b",
-                    "compiler.context",
-                    "unit.b",
-                ),
+                sample_node("node.a", "compiler.context", "unit.a"),
+                sample_node("node.b", "compiler.context", "unit.b"),
             ],
             BTreeMap::new(),
         )
@@ -1440,14 +1134,9 @@ mod tests {
 
         let requested = node_id("node.b");
 
-        let node = graph
-            .node(&requested)
-            .expect("node must exist");
+        let node = graph.node(&requested).expect("node must exist");
 
-        assert_eq!(
-            node.entity().entity_id(),
-            "unit.b"
-        );
+        assert_eq!(node.entity().entity_id(), "unit.b");
     }
 
     #[test]
@@ -1455,123 +1144,63 @@ mod tests {
         let result = CompilationGraph::new(
             graph_id(),
             vec![
-                sample_node(
-                    "duplicate",
-                    "compiler.context",
-                    "unit.a",
-                ),
-                sample_node(
-                    "duplicate",
-                    "compiler.context",
-                    "unit.b",
-                ),
+                sample_node("duplicate", "compiler.context", "unit.a"),
+                sample_node("duplicate", "compiler.context", "unit.b"),
             ],
             BTreeMap::new(),
         );
 
-        assert!(matches!(
-            result,
-            Err(GraphModelError::DuplicateNode { .. })
-        ));
+        assert!(matches!(result, Err(GraphModelError::DuplicateNode { .. })));
     }
 
     #[test]
     fn identifiers_reject_empty_values() {
-        assert!(
-            CompilationGraphId::new(" ").is_err()
-        );
+        assert!(CompilationGraphId::new(" ").is_err());
 
-        assert!(
-            CompilationGraphNodeId::new("").is_err()
-        );
+        assert!(CompilationGraphNodeId::new("").is_err());
 
-        assert!(
-            CompilationGraphNodeKind::new("").is_err()
-        );
+        assert!(CompilationGraphNodeKind::new("").is_err());
     }
 
     #[test]
     fn identifiers_reject_control_characters() {
-        assert!(
-            CompilationGraphId::new(
-                "graph\ninvalid"
-            ).is_err()
-        );
+        assert!(CompilationGraphId::new("graph\ninvalid").is_err());
 
-        assert!(
-            CompilationGraphNodeId::new(
-                "node\0invalid"
-            ).is_err()
-        );
+        assert!(CompilationGraphNodeId::new("node\0invalid").is_err());
     }
 
     #[test]
     fn canonical_entity_reference_is_extensible() {
-        let reference = entity_ref(
-            "future.domain.registry",
-            "future.computation",
-            "entity-001",
-        );
+        let reference = entity_ref("future.domain.registry", "future.computation", "entity-001");
 
-        assert_eq!(
-            reference.authority(),
-            "future.domain.registry"
-        );
+        assert_eq!(reference.authority(), "future.domain.registry");
 
-        assert_eq!(
-            reference.entity_kind(),
-            "future.computation"
-        );
+        assert_eq!(reference.entity_kind(), "future.computation");
     }
 
     #[test]
     fn metadata_has_deterministic_order() {
         let mut metadata = BTreeMap::new();
 
-        metadata.insert(
-            "zeta".to_owned(),
-            "last".to_owned(),
-        );
+        metadata.insert("zeta".to_owned(), "last".to_owned());
 
-        metadata.insert(
-            "alpha".to_owned(),
-            "first".to_owned(),
-        );
+        metadata.insert("alpha".to_owned(), "first".to_owned());
 
-        let graph = CompilationGraph::new(
-            graph_id(),
-            Vec::new(),
-            metadata,
-        )
-        .expect("valid graph");
+        let graph = CompilationGraph::new(graph_id(), Vec::new(), metadata).expect("valid graph");
 
-        let keys: Vec<&str> = graph
-            .metadata()
-            .keys()
-            .map(String::as_str)
-            .collect();
+        let keys: Vec<&str> = graph.metadata().keys().map(String::as_str).collect();
 
-        assert_eq!(
-            keys,
-            vec!["alpha", "zeta"]
-        );
+        assert_eq!(keys, vec!["alpha", "zeta"]);
     }
 
     #[test]
     fn graph_rejects_invalid_schema_version() {
         let result =
-            CompilationGraph::new_with_schema_version(
-                graph_id(),
-                0,
-                Vec::new(),
-                BTreeMap::new(),
-            );
+            CompilationGraph::new_with_schema_version(graph_id(), 0, Vec::new(), BTreeMap::new());
 
         assert!(matches!(
             result,
-            Err(GraphModelError::InvalidSchemaVersion {
-                version: 0
-            })
+            Err(GraphModelError::InvalidSchemaVersion { version: 0 })
         ));
     }
 
@@ -1579,34 +1208,21 @@ mod tests {
     fn graph_serialization_round_trip() {
         let graph = CompilationGraph::new(
             graph_id(),
-            vec![
-                sample_node(
-                    "node.a",
-                    "compiler.context",
-                    "unit.a",
-                ),
-            ],
+            vec![sample_node("node.a", "compiler.context", "unit.a")],
             BTreeMap::new(),
         )
         .expect("valid graph");
 
-        let serialized =
-            serde_json::to_string(&graph)
-                .expect("serialization must succeed");
+        let serialized = serde_json::to_string(&graph).expect("serialization must succeed");
 
         let restored: CompilationGraph =
-            serde_json::from_str(&serialized)
-                .expect("validated deserialization must succeed");
+            serde_json::from_str(&serialized).expect("validated deserialization must succeed");
 
         assert_eq!(graph, restored);
 
         assert!(restored.validate().is_ok());
 
-        assert!(
-            restored.contains_node(
-                &node_id("node.a")
-            )
-        );
+        assert!(restored.contains_node(&node_id("node.a")));
     }
 
     #[test]
@@ -1639,10 +1255,7 @@ mod tests {
         }
         "#;
 
-        let restored: Result<
-            CompilationGraph,
-            _,
-        > = serde_json::from_str(serialized);
+        let restored: Result<CompilationGraph, _> = serde_json::from_str(serialized);
 
         assert!(restored.is_err());
     }
@@ -1651,20 +1264,12 @@ mod tests {
     fn estimated_metadata_bytes_are_available() {
         let graph = CompilationGraph::new(
             graph_id(),
-            vec![
-                sample_node(
-                    "node.a",
-                    "compiler.context",
-                    "unit.a",
-                ),
-            ],
+            vec![sample_node("node.a", "compiler.context", "unit.a")],
             BTreeMap::new(),
         )
         .expect("valid graph");
 
-        assert!(
-            graph.estimated_metadata_bytes().is_ok()
-        );
+        assert!(graph.estimated_metadata_bytes().is_ok());
     }
 
     #[test]
@@ -1672,16 +1277,8 @@ mod tests {
         let graph = CompilationGraph::new(
             graph_id(),
             vec![
-                sample_node(
-                    "node.z",
-                    "compiler.context",
-                    "unit.z",
-                ),
-                sample_node(
-                    "node.a",
-                    "compiler.context",
-                    "unit.a",
-                ),
+                sample_node("node.z", "compiler.context", "unit.z"),
+                sample_node("node.a", "compiler.context", "unit.a"),
             ],
             BTreeMap::new(),
         )
@@ -1692,9 +1289,6 @@ mod tests {
             .map(CompilationGraphNodeId::as_str)
             .collect();
 
-        assert_eq!(
-            ids,
-            vec!["node.a", "node.z"]
-        );
+        assert_eq!(ids, vec!["node.a", "node.z"]);
     }
 }

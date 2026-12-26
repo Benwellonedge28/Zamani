@@ -295,12 +295,7 @@ impl Diagnostic {
         code: DiagnosticCode,
         message: impl Into<String>,
     ) -> Self {
-        Self::with_max_children(
-            severity,
-            code,
-            message,
-            DEFAULT_MAX_DIAGNOSTIC_CHILDREN,
-        )
+        Self::with_max_children(severity, code, message, DEFAULT_MAX_DIAGNOSTIC_CHILDREN)
     }
 
     /// Creates a diagnostic with an explicit child bound.
@@ -389,16 +384,10 @@ impl Diagnostic {
     /// There can only be one primary label. Replacing it is deterministic and
     /// avoids accidentally producing a diagnostic with multiple competing
     /// primary locations.
-    pub fn set_primary_label(
-        &mut self,
-        span: SourceSpan,
-        message: impl Into<String>,
-    ) {
+    pub fn set_primary_label(&mut self, span: SourceSpan, message: impl Into<String>) {
         let label = DiagnosticLabel::primary(span, message);
 
-        if let Some(existing) =
-            self.labels.iter_mut().find(|item| item.is_primary())
-        {
+        if let Some(existing) = self.labels.iter_mut().find(|item| item.is_primary()) {
             *existing = label;
         } else if self.labels.len() < self.max_children {
             self.labels.insert(0, label);
@@ -411,11 +400,7 @@ impl Diagnostic {
     ///
     /// Returns `true` if the label was stored and `false` if the configured
     /// child limit prevented insertion.
-    pub fn add_secondary_label(
-        &mut self,
-        span: SourceSpan,
-        message: impl Into<String>,
-    ) -> bool {
+    pub fn add_secondary_label(&mut self, span: SourceSpan, message: impl Into<String>) -> bool {
         if self.labels.len() >= self.max_children {
             self.children_truncated = true;
             return false;
@@ -790,33 +775,20 @@ impl DiagnosticBuilder {
         max_children: usize,
     ) -> Self {
         Self {
-            diagnostic: Diagnostic::with_max_children(
-                severity,
-                code,
-                message,
-                max_children,
-            ),
+            diagnostic: Diagnostic::with_max_children(severity, code, message, max_children),
         }
     }
 
     /// Sets the primary source location.
     #[must_use]
-    pub fn primary(
-        mut self,
-        span: SourceSpan,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn primary(mut self, span: SourceSpan, message: impl Into<String>) -> Self {
         self.diagnostic.set_primary_label(span, message);
         self
     }
 
     /// Adds a secondary source location.
     #[must_use]
-    pub fn secondary(
-        mut self,
-        span: SourceSpan,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn secondary(mut self, span: SourceSpan, message: impl Into<String>) -> Self {
         self.diagnostic.add_secondary_label(span, message);
         self
     }
@@ -844,28 +816,19 @@ impl DiagnosticBuilder {
 
 /// Creates an error diagnostic.
 #[must_use]
-pub fn error(
-    code: DiagnosticCode,
-    message: impl Into<String>,
-) -> Diagnostic {
+pub fn error(code: DiagnosticCode, message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticSeverity::Error, code, message)
 }
 
 /// Creates a warning diagnostic.
 #[must_use]
-pub fn warning(
-    code: DiagnosticCode,
-    message: impl Into<String>,
-) -> Diagnostic {
+pub fn warning(code: DiagnosticCode, message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticSeverity::Warning, code, message)
 }
 
 /// Creates an informational diagnostic.
 #[must_use]
-pub fn note(
-    code: DiagnosticCode,
-    message: impl Into<String>,
-) -> Diagnostic {
+pub fn note(code: DiagnosticCode, message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticSeverity::Note, code, message)
 }
 
@@ -895,11 +858,7 @@ pub fn render_plain(diagnostic: &Diagnostic) -> String {
 
     for label in diagnostic.labels() {
         output.push('\n');
-        output.push_str(if label.is_primary() {
-            "  --> "
-        } else {
-            "  = "
-        });
+        output.push_str(if label.is_primary() { "  --> " } else { "  = " });
 
         output.push_str(&format!(
             "{}:{}-{}",
@@ -936,8 +895,8 @@ pub fn render_plain(diagnostic: &Diagnostic) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::source::{SourceId, SourceOffset, SourceSpan};
     use super::*;
-    use super::super::source::{SourceOffset, SourceId, SourceSpan};
 
     fn code(number: u32) -> DiagnosticCode {
         DiagnosticCode::new(number).expect("non-zero diagnostic code")
@@ -986,20 +945,13 @@ mod tests {
 
     #[test]
     fn primary_label_is_stored() {
-        let diagnostic = DiagnosticBuilder::new(
-            DiagnosticSeverity::Error,
-            code(1),
-            "invalid gate",
-        )
-        .primary(span(10, 12), "gate starts here")
-        .build();
+        let diagnostic = DiagnosticBuilder::new(DiagnosticSeverity::Error, code(1), "invalid gate")
+            .primary(span(10, 12), "gate starts here")
+            .build();
 
         assert_eq!(diagnostic.primary_span(), Some(span(10, 12)));
         assert_eq!(
-            diagnostic
-                .primary_label()
-                .expect("primary label")
-                .message(),
+            diagnostic.primary_label().expect("primary label").message(),
             "gate starts here"
         );
     }
@@ -1021,10 +973,7 @@ mod tests {
         let mut diagnostic = error(code(1), "mismatch");
 
         diagnostic.set_primary_label(span(1, 2), "use");
-        assert!(diagnostic.add_secondary_label(
-            span(20, 21),
-            "declaration"
-        ));
+        assert!(diagnostic.add_secondary_label(span(20, 21), "declaration"));
 
         assert_eq!(diagnostic.labels().len(), 2);
         assert!(diagnostic.labels()[0].is_primary());
@@ -1034,12 +983,7 @@ mod tests {
     #[test]
     fn notes_and_help_are_bounded() {
         let mut diagnostic =
-            Diagnostic::with_max_children(
-                DiagnosticSeverity::Error,
-                code(1),
-                "invalid",
-                2,
-            );
+            Diagnostic::with_max_children(DiagnosticSeverity::Error, code(1), "invalid", 2);
 
         assert!(diagnostic.add_note("note"));
         assert!(diagnostic.add_help("help"));
@@ -1053,18 +997,10 @@ mod tests {
     #[test]
     fn child_limit_applies_across_labels_notes_and_help() {
         let mut diagnostic =
-            Diagnostic::with_max_children(
-                DiagnosticSeverity::Error,
-                code(1),
-                "invalid",
-                2,
-            );
+            Diagnostic::with_max_children(DiagnosticSeverity::Error, code(1), "invalid", 2);
 
         diagnostic.set_primary_label(span(1, 2), "primary");
-        assert!(diagnostic.add_secondary_label(
-            span(3, 4),
-            "secondary"
-        ));
+        assert!(diagnostic.add_secondary_label(span(3, 4), "secondary"));
         assert!(!diagnostic.add_help("help"));
 
         assert_eq!(diagnostic.child_count(), 2);
@@ -1074,12 +1010,7 @@ mod tests {
     #[test]
     fn zero_child_limit_rejects_new_children() {
         let mut diagnostic =
-            Diagnostic::with_max_children(
-                DiagnosticSeverity::Error,
-                code(1),
-                "invalid",
-                0,
-            );
+            Diagnostic::with_max_children(DiagnosticSeverity::Error, code(1), "invalid", 0);
 
         diagnostic.set_primary_label(span(1, 2), "primary");
 
@@ -1131,10 +1062,7 @@ mod tests {
         assert_eq!(sorted[1].primary_span(), Some(span(20, 21)));
 
         // The original insertion order remains unchanged.
-        assert_eq!(
-            bag.as_slice()[0].primary_span(),
-            Some(span(20, 21))
-        );
+        assert_eq!(bag.as_slice()[0].primary_span(), Some(span(20, 21)));
     }
 
     #[test]
@@ -1203,9 +1131,7 @@ mod tests {
 
     #[test]
     fn u64_limit_conversion_works() {
-        let bag =
-            DiagnosticBag::with_max_diagnostics_u64(10)
-                .expect("10 fits usize");
+        let bag = DiagnosticBag::with_max_diagnostics_u64(10).expect("10 fits usize");
 
         assert_eq!(bag.max_diagnostics(), 10);
     }
@@ -1233,16 +1159,13 @@ mod tests {
 
     #[test]
     fn plain_renderer_is_deterministic() {
-        let diagnostic = DiagnosticBuilder::new(
-            DiagnosticSeverity::Error,
-            code(42),
-            "register mismatch",
-        )
-        .primary(span(10, 12), "register use")
-        .secondary(span(30, 34), "declaration")
-        .note("widths differ")
-        .help("use matching registers")
-        .build();
+        let diagnostic =
+            DiagnosticBuilder::new(DiagnosticSeverity::Error, code(42), "register mismatch")
+                .primary(span(10, 12), "register use")
+                .secondary(span(30, 34), "declaration")
+                .note("widths differ")
+                .help("use matching registers")
+                .build();
 
         let first = render_plain(&diagnostic);
         let second = render_plain(&diagnostic);

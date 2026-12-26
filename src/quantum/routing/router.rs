@@ -173,23 +173,13 @@ use std::time::{Duration, Instant};
 
 use crate::quantum::routing::algorithms::RoutingAlgorithm as RoutingAlgorithmTrait;
 use crate::quantum::routing::config::{
-    DirectionPolicy,
-    LayoutStrategy,
-    MultiQubitPolicy,
-    RoutingAlgorithm,
-    RoutingConfig,
-    RoutingMode,
-    RoutingObjective,
-    VerificationLevel,
+    DirectionPolicy, LayoutStrategy, MultiQubitPolicy, RoutingAlgorithm, RoutingConfig,
+    RoutingMode, RoutingObjective, VerificationLevel,
 };
 use crate::quantum::routing::errors::RoutingError;
 use crate::quantum::routing::mapping::QubitMapping;
 use crate::quantum::routing::result::{
-    ReproducibilityMetadata,
-    RoutingInput,
-    RoutingResult,
-    VerificationStatus,
-    VerificationSummary,
+    ReproducibilityMetadata, RoutingInput, RoutingResult, VerificationStatus, VerificationSummary,
 };
 use crate::quantum::routing::topology::Topology;
 
@@ -268,14 +258,8 @@ impl fmt::Debug for QuantumRouter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("QuantumRouter")
-            .field(
-                "algorithms",
-                &self.algorithms.keys().collect::<Vec<_>>(),
-            )
-            .field(
-                "max_registered_algorithms",
-                &self.max_registered_algorithms,
-            )
+            .field("algorithms", &self.algorithms.keys().collect::<Vec<_>>())
+            .field("max_registered_algorithms", &self.max_registered_algorithms)
             .finish()
     }
 }
@@ -300,8 +284,7 @@ impl QuantumRouter {
     pub fn new() -> Self {
         Self {
             algorithms: BTreeMap::new(),
-            max_registered_algorithms:
-                DEFAULT_MAX_REGISTERED_ALGORITHMS,
+            max_registered_algorithms: DEFAULT_MAX_REGISTERED_ALGORITHMS,
         }
     }
 
@@ -312,17 +295,11 @@ impl QuantumRouter {
     /// # Errors
     ///
     /// Returns `InvalidConfiguration` when `capacity == 0`.
-    pub fn with_registry_capacity(
-        capacity: usize,
-    ) -> Result<Self, RoutingError> {
+    pub fn with_registry_capacity(capacity: usize) -> Result<Self, RoutingError> {
         if capacity == 0 {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "algorithm registry capacity must be greater than zero"
-                            .to_string(),
-                },
-            );
+            return Err(RoutingError::InvalidConfiguration {
+                message: "algorithm registry capacity must be greater than zero".to_string(),
+            });
         }
 
         Ok(Self {
@@ -347,56 +324,37 @@ impl QuantumRouter {
     /// - the algorithm reports an empty name.
     pub fn register_algorithm(
         &mut self,
-        algorithm: Arc<
-            dyn RoutingAlgorithmTrait + Send + Sync,
-        >,
+        algorithm: Arc<dyn RoutingAlgorithmTrait + Send + Sync>,
     ) -> Result<(), RoutingError> {
         let name = algorithm.name();
 
         if name.trim().is_empty() {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "routing algorithm name cannot be empty"
-                            .to_string(),
-                },
-            );
+            return Err(RoutingError::InvalidConfiguration {
+                message: "routing algorithm name cannot be empty".to_string(),
+            });
         }
 
-        if self.algorithms.len()
-            >= self.max_registered_algorithms
+        if self.algorithms.len() >= self.max_registered_algorithms
             && !self.algorithms.contains_key(name)
         {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message: format!(
-                        "routing algorithm registry capacity {} exceeded",
-                        self.max_registered_algorithms
-                    ),
-                },
-            );
+            return Err(RoutingError::InvalidConfiguration {
+                message: format!(
+                    "routing algorithm registry capacity {} exceeded",
+                    self.max_registered_algorithms
+                ),
+            });
         }
 
         if self.algorithms.contains_key(name) {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message: format!(
-                        "routing algorithm '{}' is already registered",
-                        name
-                    ),
-                },
-            );
+            return Err(RoutingError::InvalidConfiguration {
+                message: format!("routing algorithm '{}' is already registered", name),
+            });
         }
 
         let version = algorithm.version();
 
-        self.algorithms.insert(
-            name.to_string(),
-            AlgorithmEntry {
-                algorithm,
-                version,
-            },
-        );
+        self.algorithms
+            .insert(name.to_string(), AlgorithmEntry { algorithm, version });
 
         Ok(())
     }
@@ -407,31 +365,20 @@ impl QuantumRouter {
     /// implementation with a patched or provider-specific implementation.
     pub fn replace_algorithm(
         &mut self,
-        algorithm: Arc<
-            dyn RoutingAlgorithmTrait + Send + Sync,
-        >,
+        algorithm: Arc<dyn RoutingAlgorithmTrait + Send + Sync>,
     ) -> Result<(), RoutingError> {
         let name = algorithm.name();
 
         if name.trim().is_empty() {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "routing algorithm name cannot be empty"
-                            .to_string(),
-                },
-            );
+            return Err(RoutingError::InvalidConfiguration {
+                message: "routing algorithm name cannot be empty".to_string(),
+            });
         }
 
         let version = algorithm.version();
 
-        self.algorithms.insert(
-            name.to_string(),
-            AlgorithmEntry {
-                algorithm,
-                version,
-            },
-        );
+        self.algorithms
+            .insert(name.to_string(), AlgorithmEntry { algorithm, version });
 
         Ok(())
     }
@@ -440,19 +387,11 @@ impl QuantumRouter {
     ///
     /// Built-in semantics are not special here: if a caller removes an
     /// algorithm and subsequently requests it, routing fails explicitly.
-    pub fn unregister_algorithm(
-        &mut self,
-        name: &str,
-    ) -> Result<(), RoutingError> {
+    pub fn unregister_algorithm(&mut self, name: &str) -> Result<(), RoutingError> {
         if self.algorithms.remove(name).is_none() {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message: format!(
-                        "routing algorithm '{}' is not registered",
-                        name
-                    ),
-                },
-            );
+            return Err(RoutingError::InvalidConfiguration {
+                message: format!("routing algorithm '{}' is not registered", name),
+            });
         }
 
         Ok(())
@@ -478,10 +417,7 @@ impl QuantumRouter {
 
     /// Returns the registered implementation version for an algorithm.
     #[must_use]
-    pub fn algorithm_version(
-        &self,
-        name: &str,
-    ) -> Option<&'static str> {
+    pub fn algorithm_version(&self, name: &str) -> Option<&'static str> {
         self.algorithms.get(name).map(|entry| entry.version)
     }
 }
@@ -499,10 +435,7 @@ impl QuantumRouter {
     /// contract. Compiler-specific IR conversion belongs in `transpiler.rs`.
     ///
     /// The caller's input is never mutated.
-    pub fn route(
-        &self,
-        input: &RoutingInput<'_>,
-    ) -> Result<RoutingResult, RoutingError> {
+    pub fn route(&self, input: &RoutingInput<'_>) -> Result<RoutingResult, RoutingError> {
         let started = Instant::now();
 
         self.validate_configuration(input)?;
@@ -511,49 +444,30 @@ impl QuantumRouter {
             self.validate_input(input)?;
         }
 
-        self.enforce_timeout(
-            started,
-            input.config.limits.timeout,
-            "input validation",
-        )?;
+        self.enforce_timeout(started, input.config.limits.timeout, "input validation")?;
 
-        let algorithm_name =
-            self.resolve_algorithm_name(input.config)?;
+        let algorithm_name = self.resolve_algorithm_name(input.config)?;
 
-        let algorithm = self
-            .algorithms
-            .get(&algorithm_name)
-            .ok_or_else(|| {
-                RoutingError::UnsupportedAlgorithm {
-                    algorithm: algorithm_name.clone(),
-                }
-            })?;
+        let algorithm = self.algorithms.get(&algorithm_name).ok_or_else(|| {
+            RoutingError::UnsupportedAlgorithm {
+                algorithm: algorithm_name.clone(),
+            }
+        })?;
 
         if !algorithm.algorithm.supports(input.config) {
-            return Err(
-                RoutingError::UnsupportedAlgorithm {
-                    algorithm: format!(
-                        "{} does not support the supplied routing configuration",
-                        algorithm_name
-                    ),
-                },
-            );
+            return Err(RoutingError::UnsupportedAlgorithm {
+                algorithm: format!(
+                    "{} does not support the supplied routing configuration",
+                    algorithm_name
+                ),
+            });
         }
 
-        self.validate_algorithm_configuration(
-            algorithm.algorithm.as_ref(),
-            input.config,
-        )?;
+        self.validate_algorithm_configuration(algorithm.algorithm.as_ref(), input.config)?;
 
-        let mut result = algorithm
-            .algorithm
-            .route(input, input.config)?;
+        let mut result = algorithm.algorithm.route(input, input.config)?;
 
-        self.enforce_timeout(
-            started,
-            input.config.limits.timeout,
-            "routing",
-        )?;
+        self.enforce_timeout(started, input.config.limits.timeout, "routing")?;
 
         self.finalize_result(
             input,
@@ -576,13 +490,9 @@ impl QuantumRouter {
         input: &RoutingInput<'_>,
     ) -> Result<RoutingResult, RoutingError> {
         if algorithm_name.trim().is_empty() {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "algorithm name cannot be empty"
-                            .to_string(),
-                },
-            );
+            return Err(RoutingError::InvalidConfiguration {
+                message: "algorithm name cannot be empty".to_string(),
+            });
         }
 
         let started = Instant::now();
@@ -593,48 +503,28 @@ impl QuantumRouter {
             self.validate_input(input)?;
         }
 
-        let entry =
-            self.algorithms
-                .get(algorithm_name)
-                .ok_or_else(|| {
-                    RoutingError::UnsupportedAlgorithm {
-                        algorithm:
-                            algorithm_name.to_string(),
-                    }
-                })?;
+        let entry = self.algorithms.get(algorithm_name).ok_or_else(|| {
+            RoutingError::UnsupportedAlgorithm {
+                algorithm: algorithm_name.to_string(),
+            }
+        })?;
 
         if !entry.algorithm.supports(input.config) {
-            return Err(
-                RoutingError::UnsupportedAlgorithm {
-                    algorithm: format!(
-                        "{} does not support the supplied routing configuration",
-                        algorithm_name
-                    ),
-                },
-            );
+            return Err(RoutingError::UnsupportedAlgorithm {
+                algorithm: format!(
+                    "{} does not support the supplied routing configuration",
+                    algorithm_name
+                ),
+            });
         }
 
-        self.validate_algorithm_configuration(
-            entry.algorithm.as_ref(),
-            input.config,
-        )?;
+        self.validate_algorithm_configuration(entry.algorithm.as_ref(), input.config)?;
 
-        let mut result =
-            entry.algorithm.route(input, input.config)?;
+        let mut result = entry.algorithm.route(input, input.config)?;
 
-        self.enforce_timeout(
-            started,
-            input.config.limits.timeout,
-            "routing",
-        )?;
+        self.enforce_timeout(started, input.config.limits.timeout, "routing")?;
 
-        self.finalize_result(
-            input,
-            algorithm_name,
-            entry.version,
-            started,
-            &mut result,
-        )?;
+        self.finalize_result(input, algorithm_name, entry.version, started, &mut result)?;
 
         Ok(result)
     }
@@ -657,26 +547,16 @@ impl QuantumRouter {
         }
 
         if !algorithm.supports(input.config) {
-            return Err(
-                RoutingError::UnsupportedAlgorithm {
-                    algorithm: algorithm.name().to_string(),
-                },
-            );
+            return Err(RoutingError::UnsupportedAlgorithm {
+                algorithm: algorithm.name().to_string(),
+            });
         }
 
-        self.validate_algorithm_configuration(
-            algorithm,
-            input.config,
-        )?;
+        self.validate_algorithm_configuration(algorithm, input.config)?;
 
-        let mut result =
-            algorithm.route(input, input.config)?;
+        let mut result = algorithm.route(input, input.config)?;
 
-        self.enforce_timeout(
-            started,
-            input.config.limits.timeout,
-            "routing",
-        )?;
+        self.enforce_timeout(started, input.config.limits.timeout, "routing")?;
 
         self.finalize_result(
             input,
@@ -697,10 +577,7 @@ impl QuantumRouter {
     ///
     /// The returned result remains a normal immutable `RoutingResult`; callers
     /// should use its metrics rather than expecting an approximate guess.
-    pub fn estimate(
-        &self,
-        input: &RoutingInput<'_>,
-    ) -> Result<RoutingResult, RoutingError> {
+    pub fn estimate(&self, input: &RoutingInput<'_>) -> Result<RoutingResult, RoutingError> {
         self.route(input)
     }
 }
@@ -710,115 +587,65 @@ impl QuantumRouter {
 // =============================================================================
 
 impl QuantumRouter {
-    fn validate_configuration(
-        &self,
-        input: &RoutingInput<'_>,
-    ) -> Result<(), RoutingError> {
+    fn validate_configuration(&self, input: &RoutingInput<'_>) -> Result<(), RoutingError> {
         input
             .config
             .validate()
-            .map_err(|error| {
-                RoutingError::InvalidConfiguration {
-                    message: error.to_string(),
-                }
+            .map_err(|error| RoutingError::InvalidConfiguration {
+                message: error.to_string(),
             })?;
 
         let config = input.config;
 
-        if config.verify_output
-            && config.verification
-                == VerificationLevel::None
-        {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "verify_output=true requires a verification level other than None"
-                            .to_string(),
-                },
-            );
+        if config.verify_output && config.verification == VerificationLevel::None {
+            return Err(RoutingError::InvalidConfiguration {
+                message: "verify_output=true requires a verification level other than None"
+                    .to_string(),
+            });
         }
 
-        if !config.verify_output
-            && config.verification
-                == VerificationLevel::Strict
-        {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "Strict verification cannot be disabled with verify_output=false"
-                            .to_string(),
-                },
-            );
+        if !config.verify_output && config.verification == VerificationLevel::Strict {
+            return Err(RoutingError::InvalidConfiguration {
+                message: "Strict verification cannot be disabled with verify_output=false"
+                    .to_string(),
+            });
         }
 
         if config.allow_direction_reversal
-            && matches!(
-                config.direction_policy,
-                DirectionPolicy::Strict
-            )
+            && matches!(config.direction_policy, DirectionPolicy::Strict)
         {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "allow_direction_reversal=true conflicts with DirectionPolicy::Strict"
-                            .to_string(),
-                },
-            );
+            return Err(RoutingError::InvalidConfiguration {
+                message: "allow_direction_reversal=true conflicts with DirectionPolicy::Strict"
+                    .to_string(),
+            });
         }
 
-        if config.allow_bridge
-            && matches!(
-                config.mode,
-                RoutingMode::Strict
-            )
-        {
+        if config.allow_bridge && matches!(config.mode, RoutingMode::Strict) {
             // Strict mode does not prohibit bridge routing in principle.
             // Therefore this is deliberately NOT an error.
         }
 
-        if !config.allow_swap
-            && config.limits.max_swaps != Some(0)
-        {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "allow_swap=false requires max_swaps=Some(0)"
-                            .to_string(),
-                },
-            );
+        if !config.allow_swap && config.limits.max_swaps != Some(0) {
+            return Err(RoutingError::InvalidConfiguration {
+                message: "allow_swap=false requires max_swaps=Some(0)".to_string(),
+            });
         }
 
         if config.deterministic {
-            if !config.algorithm.has_known_determinism()
-                && config.seed.is_none()
-            {
-                return Err(
-                    RoutingError::InvalidConfiguration {
-                        message:
-                            "deterministic custom routing requires an explicit seed"
-                                .to_string(),
-                    },
-                );
+            if !config.algorithm.has_known_determinism() && config.seed.is_none() {
+                return Err(RoutingError::InvalidConfiguration {
+                    message: "deterministic custom routing requires an explicit seed".to_string(),
+                });
             }
         }
 
-        if config.layout
-            == LayoutStrategy::Fixed
-            && input.initial_mapping.is_empty()
-        {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "Fixed layout requires an initial mapping"
-                            .to_string(),
-                },
-            );
+        if config.layout == LayoutStrategy::Fixed && input.initial_mapping.is_empty() {
+            return Err(RoutingError::InvalidConfiguration {
+                message: "Fixed layout requires an initial mapping".to_string(),
+            });
         }
 
-        if matches!(
-            config.multi_qubit_policy,
-            MultiQubitPolicy::Decompose
-        ) {
+        if matches!(config.multi_qubit_policy, MultiQubitPolicy::Decompose) {
             // The router does not perform decomposition. The presence of this
             // policy is an explicit statement that a later decomposition
             // boundary is responsible for unsupported multi-qubit operations.
@@ -826,9 +653,7 @@ impl QuantumRouter {
 
         if matches!(
             config.objective,
-            RoutingObjective::Duration
-                | RoutingObjective::Error
-                | RoutingObjective::Fidelity
+            RoutingObjective::Duration | RoutingObjective::Error | RoutingObjective::Fidelity
         ) {
             // Hardware-property validation belongs to topology/cost. The router
             // intentionally does not duplicate it here.
@@ -842,18 +667,10 @@ impl QuantumRouter {
         algorithm: &dyn RoutingAlgorithmTrait,
         config: &RoutingConfig,
     ) -> Result<(), RoutingError> {
-        if config.deterministic
-            && !algorithm
-                .name()
-                .is_empty()
-            && !algorithm
-                .supports(config)
-        {
-            return Err(
-                RoutingError::UnsupportedAlgorithm {
-                    algorithm: algorithm.name().to_string(),
-                },
-            );
+        if config.deterministic && !algorithm.name().is_empty() && !algorithm.supports(config) {
+            return Err(RoutingError::UnsupportedAlgorithm {
+                algorithm: algorithm.name().to_string(),
+            });
         }
 
         Ok(())
@@ -865,15 +682,10 @@ impl QuantumRouter {
 // =============================================================================
 
 impl QuantumRouter {
-    fn validate_input(
-        &self,
-        input: &RoutingInput<'_>,
-    ) -> Result<(), RoutingError> {
+    fn validate_input(&self, input: &RoutingInput<'_>) -> Result<(), RoutingError> {
         input.topology.validate()?;
 
-        input
-            .initial_mapping
-            .validate(input.topology)?;
+        input.initial_mapping.validate(input.topology)?;
 
         self.validate_mapping_capacity(input)?;
 
@@ -886,23 +698,16 @@ impl QuantumRouter {
         Ok(())
     }
 
-    fn validate_mapping_capacity(
-        &self,
-        input: &RoutingInput<'_>,
-    ) -> Result<(), RoutingError> {
-        let physical_count =
-            input.topology.qubit_count();
+    fn validate_mapping_capacity(&self, input: &RoutingInput<'_>) -> Result<(), RoutingError> {
+        let physical_count = input.topology.qubit_count();
 
-        let mapped_count =
-            input.initial_mapping.len();
+        let mapped_count = input.initial_mapping.len();
 
         if mapped_count > physical_count {
-            return Err(
-                RoutingError::InsufficientQubits {
-                    required: mapped_count,
-                    available: physical_count,
-                },
-            );
+            return Err(RoutingError::InsufficientQubits {
+                required: mapped_count,
+                available: physical_count,
+            });
         }
 
         Ok(())
@@ -914,26 +719,12 @@ impl QuantumRouter {
     ) -> Result<(), RoutingError> {
         for operation in input.operations.iter() {
             for logical in operation.logical_operands() {
-                if !input
-                    .initial_mapping
-                    .contains_logical(logical)
-                {
-                    if input
-                        .config
-                        .allow_unmapped_idle_logical_qubits
-                    {
-                        return Err(
-                            RoutingError::InvalidLogicalQubit(
-                                *logical,
-                            ),
-                        );
+                if !input.initial_mapping.contains_logical(logical) {
+                    if input.config.allow_unmapped_idle_logical_qubits {
+                        return Err(RoutingError::InvalidLogicalQubit(*logical));
                     }
 
-                    return Err(
-                        RoutingError::InvalidLogicalQubit(
-                            *logical,
-                        ),
-                    );
+                    return Err(RoutingError::InvalidLogicalQubit(*logical));
                 }
             }
         }
@@ -941,10 +732,7 @@ impl QuantumRouter {
         Ok(())
     }
 
-    fn validate_operation_limits(
-        &self,
-        input: &RoutingInput<'_>,
-    ) -> Result<(), RoutingError> {
+    fn validate_operation_limits(&self, input: &RoutingInput<'_>) -> Result<(), RoutingError> {
         // The routing configuration owns search limits. Circuit-size limits
         // must not be duplicated here unless a future RoutingLimits field
         // explicitly introduces them.
@@ -957,10 +745,7 @@ impl QuantumRouter {
         Ok(())
     }
 
-    fn validate_multi_qubit_policy(
-        &self,
-        input: &RoutingInput<'_>,
-    ) -> Result<(), RoutingError> {
+    fn validate_multi_qubit_policy(&self, input: &RoutingInput<'_>) -> Result<(), RoutingError> {
         for operation in input.operations.iter() {
             if operation.arity() <= 2 {
                 continue;
@@ -968,15 +753,11 @@ impl QuantumRouter {
 
             match input.config.multi_qubit_policy {
                 MultiQubitPolicy::Reject => {
-                    return Err(
-                        RoutingError::UnsupportedArity {
-                            gate: operation
-                                .name()
-                                .to_string(),
-                            arity: operation.arity(),
-                            maximum: 2,
-                        },
-                    );
+                    return Err(RoutingError::UnsupportedArity {
+                        gate: operation.name().to_string(),
+                        arity: operation.arity(),
+                        maximum: 2,
+                    });
                 }
 
                 MultiQubitPolicy::NativeOnly => {
@@ -985,8 +766,7 @@ impl QuantumRouter {
                     // target-specific.
                 }
 
-                MultiQubitPolicy::Decompose
-                | MultiQubitPolicy::Auto => {
+                MultiQubitPolicy::Decompose | MultiQubitPolicy::Auto => {
                     // The routing engine does not perform decomposition.
                     // A downstream synthesis stage must handle this policy.
                 }
@@ -1014,52 +794,29 @@ impl QuantumRouter {
     ///
     /// The resolver never silently substitutes an unrelated algorithm for an
     /// explicitly requested algorithm.
-    fn resolve_algorithm_name(
-        &self,
-        config: &RoutingConfig,
-    ) -> Result<String, RoutingError> {
+    fn resolve_algorithm_name(&self, config: &RoutingConfig) -> Result<String, RoutingError> {
         match &config.algorithm {
-            RoutingAlgorithm::Auto => {
-                self.resolve_auto_algorithm(config)
-            }
+            RoutingAlgorithm::Auto => self.resolve_auto_algorithm(config),
 
-            RoutingAlgorithm::None => {
-                self.require_registered("none")
-            }
+            RoutingAlgorithm::None => self.require_registered("none"),
 
-            RoutingAlgorithm::Basic => {
-                self.require_registered("basic")
-            }
+            RoutingAlgorithm::Basic => self.require_registered("basic"),
 
-            RoutingAlgorithm::ShortestPath => {
-                self.require_registered("shortest_path")
-            }
+            RoutingAlgorithm::ShortestPath => self.require_registered("shortest_path"),
 
-            RoutingAlgorithm::Lookahead => {
-                self.require_registered("lookahead")
-            }
+            RoutingAlgorithm::Lookahead => self.require_registered("lookahead"),
 
-            RoutingAlgorithm::Sabre => {
-                self.require_registered("sabre")
-            }
+            RoutingAlgorithm::Sabre => self.require_registered("sabre"),
 
-            RoutingAlgorithm::NoiseAware => {
-                self.require_registered("noise_aware")
-            }
+            RoutingAlgorithm::NoiseAware => self.require_registered("noise_aware"),
 
-            RoutingAlgorithm::Dynamic => {
-                self.require_registered("dynamic")
-            }
+            RoutingAlgorithm::Dynamic => self.require_registered("dynamic"),
 
             RoutingAlgorithm::Custom(name) => {
                 if name.trim().is_empty() {
-                    return Err(
-                        RoutingError::InvalidConfiguration {
-                            message:
-                                "custom routing algorithm name cannot be empty"
-                                    .to_string(),
-                        },
-                    );
+                    return Err(RoutingError::InvalidConfiguration {
+                        message: "custom routing algorithm name cannot be empty".to_string(),
+                    });
                 }
 
                 self.require_registered(name)
@@ -1067,46 +824,28 @@ impl QuantumRouter {
         }
     }
 
-    fn resolve_auto_algorithm(
-        &self,
-        config: &RoutingConfig,
-    ) -> Result<String, RoutingError> {
-        let preferred: &[&str] =
-            match config.objective {
-                RoutingObjective::Error
-                | RoutingObjective::Fidelity
-                | RoutingObjective::Duration => {
-                    &[
-                        "noise_aware",
-                        "sabre",
-                        "lookahead",
-                        "shortest_path",
-                        "basic",
-                    ]
-                }
+    fn resolve_auto_algorithm(&self, config: &RoutingConfig) -> Result<String, RoutingError> {
+        let preferred: &[&str] = match config.objective {
+            RoutingObjective::Error | RoutingObjective::Fidelity | RoutingObjective::Duration => &[
+                "noise_aware",
+                "sabre",
+                "lookahead",
+                "shortest_path",
+                "basic",
+            ],
 
-                RoutingObjective::Weighted
-                | RoutingObjective::Lexicographic => {
-                    &[
-                        "sabre",
-                        "noise_aware",
-                        "lookahead",
-                        "shortest_path",
-                        "basic",
-                    ]
-                }
+            RoutingObjective::Weighted | RoutingObjective::Lexicographic => &[
+                "sabre",
+                "noise_aware",
+                "lookahead",
+                "shortest_path",
+                "basic",
+            ],
 
-                RoutingObjective::SwapCount
-                | RoutingObjective::Depth
-                | RoutingObjective::Custom(_) => {
-                    &[
-                        "sabre",
-                        "lookahead",
-                        "shortest_path",
-                        "basic",
-                    ]
-                }
-            };
+            RoutingObjective::SwapCount | RoutingObjective::Depth | RoutingObjective::Custom(_) => {
+                &["sabre", "lookahead", "shortest_path", "basic"]
+            }
+        };
 
         for candidate in preferred {
             if self.has_algorithm(candidate) {
@@ -1114,25 +853,16 @@ impl QuantumRouter {
             }
         }
 
-        Err(
-            RoutingError::UnsupportedAlgorithm {
-                algorithm:
-                    "auto: no compatible routing algorithm is registered"
-                        .to_string(),
-            },
-        )
+        Err(RoutingError::UnsupportedAlgorithm {
+            algorithm: "auto: no compatible routing algorithm is registered".to_string(),
+        })
     }
 
-    fn require_registered(
-        &self,
-        name: &str,
-    ) -> Result<String, RoutingError> {
+    fn require_registered(&self, name: &str) -> Result<String, RoutingError> {
         if !self.has_algorithm(name) {
-            return Err(
-                RoutingError::UnsupportedAlgorithm {
-                    algorithm: name.to_string(),
-                },
-            );
+            return Err(RoutingError::UnsupportedAlgorithm {
+                algorithm: name.to_string(),
+            });
         }
 
         Ok(name.to_string())
@@ -1153,49 +883,24 @@ impl QuantumRouter {
         result: &mut RoutingResult,
     ) -> Result<(), RoutingError> {
         if !result.is_internally_consistent() {
-            return Err(
-                RoutingError::InternalInvariantViolation {
-                    message:
-                        "routing algorithm returned an internally inconsistent RoutingResult",
-                },
-            );
+            return Err(RoutingError::InternalInvariantViolation {
+                message: "routing algorithm returned an internally inconsistent RoutingResult",
+            });
         }
 
-        self.validate_result_mapping(
-            input,
-            result,
-        )?;
+        self.validate_result_mapping(input, result)?;
 
-        self.validate_result_operations(
-            input,
-            result,
-        )?;
+        self.validate_result_operations(input, result)?;
 
-        self.validate_result_algorithm(
-            result,
-            algorithm_name,
-        )?;
+        self.validate_result_algorithm(result, algorithm_name)?;
 
-        self.validate_result_verification(
-            input,
-            result,
-        )?;
+        self.validate_result_verification(input, result)?;
 
-        self.validate_result_reproducibility(
-            input,
-            result,
-            algorithm_version,
-        )?;
+        self.validate_result_reproducibility(input, result, algorithm_version)?;
 
-        self.validate_result_limits(
-            input,
-            result,
-        )?;
+        self.validate_result_limits(input, result)?;
 
-        self.validate_result_duration(
-            input,
-            started,
-        )?;
+        self.validate_result_duration(input, started)?;
 
         Ok(())
     }
@@ -1205,26 +910,16 @@ impl QuantumRouter {
         input: &RoutingInput<'_>,
         result: &RoutingResult,
     ) -> Result<(), RoutingError> {
-        if result.layout.final_mapping.len()
-            > input.topology.qubit_count()
-        {
-            return Err(
-                RoutingError::InternalInvariantViolation {
-                    message:
-                        "routing result contains more mapped qubits than target topology",
-                },
-            );
+        if result.layout.final_mapping.len() > input.topology.qubit_count() {
+            return Err(RoutingError::InternalInvariantViolation {
+                message: "routing result contains more mapped qubits than target topology",
+            });
         }
 
-        if result.layout.initial_mapping.len()
-            > input.topology.qubit_count()
-        {
-            return Err(
-                RoutingError::InternalInvariantViolation {
-                    message:
-                        "routing result initial mapping exceeds target topology",
-                },
-            );
+        if result.layout.initial_mapping.len() > input.topology.qubit_count() {
+            return Err(RoutingError::InternalInvariantViolation {
+                message: "routing result initial mapping exceeds target topology",
+            });
         }
 
         Ok(())
@@ -1235,28 +930,18 @@ impl QuantumRouter {
         input: &RoutingInput<'_>,
         result: &RoutingResult,
     ) -> Result<(), RoutingError> {
-        if result.operations.is_empty()
-            && !input.operations.is_empty()
-        {
-            return Err(
-                RoutingError::VerificationFailed {
-                    message:
-                        "routing algorithm returned an empty operation stream for a non-empty input"
-                            .to_string(),
-                },
-            );
+        if result.operations.is_empty() && !input.operations.is_empty() {
+            return Err(RoutingError::VerificationFailed {
+                message:
+                    "routing algorithm returned an empty operation stream for a non-empty input"
+                        .to_string(),
+            });
         }
 
-        if !result
-            .metrics
-            .floating_point_values_are_finite()
-        {
-            return Err(
-                RoutingError::InternalInvariantViolation {
-                    message:
-                        "routing result contains a non-finite metric",
-                },
-            );
+        if !result.metrics.floating_point_values_are_finite() {
+            return Err(RoutingError::InternalInvariantViolation {
+                message: "routing result contains a non-finite metric",
+            });
         }
 
         Ok(())
@@ -1268,12 +953,9 @@ impl QuantumRouter {
         algorithm_name: &str,
     ) -> Result<(), RoutingError> {
         if result.algorithm.name() != algorithm_name {
-            return Err(
-                RoutingError::InternalInvariantViolation {
-                    message:
-                        "routing result algorithm does not match the selected algorithm",
-                },
-            );
+            return Err(RoutingError::InternalInvariantViolation {
+                message: "routing result algorithm does not match the selected algorithm",
+            });
         }
 
         Ok(())
@@ -1285,23 +967,17 @@ impl QuantumRouter {
         result: &RoutingResult,
     ) -> Result<(), RoutingError> {
         if input.config.verify_output {
-            if input.config.verification
-                == VerificationLevel::Strict
-                && result.verification.status
-                    != VerificationStatus::Passed
+            if input.config.verification == VerificationLevel::Strict
+                && result.verification.status != VerificationStatus::Passed
             {
-                return Err(
-                    RoutingError::VerificationFailed {
-                        message:
-                            "strict verification was requested but the routing result is not verified"
-                                .to_string(),
-                    },
-                );
+                return Err(RoutingError::VerificationFailed {
+                    message:
+                        "strict verification was requested but the routing result is not verified"
+                            .to_string(),
+                });
             }
 
-            if result.verification.level
-                == VerificationLevel::None
-            {
+            if result.verification.level == VerificationLevel::None {
                 return Err(
                     RoutingError::VerificationFailed {
                         message:
@@ -1321,27 +997,17 @@ impl QuantumRouter {
         result: &RoutingResult,
         algorithm_version: &'static str,
     ) -> Result<(), RoutingError> {
-        if input.config.deterministic
-            && !result.reproducibility.deterministic
-        {
-            return Err(
-                RoutingError::InternalInvariantViolation {
-                    message:
-                        "deterministic routing configuration produced a non-deterministic result",
-                },
-            );
+        if input.config.deterministic && !result.reproducibility.deterministic {
+            return Err(RoutingError::InternalInvariantViolation {
+                message: "deterministic routing configuration produced a non-deterministic result",
+            });
         }
 
-        if result.reproducibility.algorithm_version
-            .as_deref()
-            != Some(algorithm_version)
-        {
-            return Err(
-                RoutingError::InternalInvariantViolation {
-                    message:
-                        "routing result algorithm version does not match the selected implementation",
-                },
-            );
+        if result.reproducibility.algorithm_version.as_deref() != Some(algorithm_version) {
+            return Err(RoutingError::InternalInvariantViolation {
+                message:
+                    "routing result algorithm version does not match the selected implementation",
+            });
         }
 
         Ok(())
@@ -1352,37 +1018,23 @@ impl QuantumRouter {
         input: &RoutingInput<'_>,
         result: &RoutingResult,
     ) -> Result<(), RoutingError> {
-        if let Some(max_swaps) =
-            input.config.limits.max_swaps
-        {
-            if result.metrics.inserted_swaps
-                > max_swaps
-            {
-                return Err(
-                    RoutingError::RoutingTimeout {
-                        operation_index: 0,
-                        reason: format!(
-                            "routing result inserted {} SWAPs, exceeding configured limit {}",
-                            result.metrics.inserted_swaps,
-                            max_swaps
-                        ),
-                    },
-                );
+        if let Some(max_swaps) = input.config.limits.max_swaps {
+            if result.metrics.inserted_swaps > max_swaps {
+                return Err(RoutingError::RoutingTimeout {
+                    operation_index: 0,
+                    reason: format!(
+                        "routing result inserted {} SWAPs, exceeding configured limit {}",
+                        result.metrics.inserted_swaps, max_swaps
+                    ),
+                });
             }
         }
 
-        if result.metrics.routing_iterations
-            > input.config.limits.max_iterations
-        {
-            return Err(
-                RoutingError::IterationLimit {
-                    operation_index: 0,
-                    limit: input
-                        .config
-                        .limits
-                        .max_iterations,
-                },
-            );
+        if result.metrics.routing_iterations > input.config.limits.max_iterations {
+            return Err(RoutingError::IterationLimit {
+                operation_index: 0,
+                limit: input.config.limits.max_iterations,
+            });
         }
 
         Ok(())
@@ -1393,18 +1045,12 @@ impl QuantumRouter {
         input: &RoutingInput<'_>,
         started: Instant,
     ) -> Result<(), RoutingError> {
-        if let Some(timeout) =
-            input.config.limits.timeout
-        {
+        if let Some(timeout) = input.config.limits.timeout {
             if started.elapsed() > timeout {
-                return Err(
-                    RoutingError::RoutingTimeout {
-                        operation_index: 0,
-                        reason:
-                            "routing exceeded configured wall-clock timeout"
-                                .to_string(),
-                    },
-                );
+                return Err(RoutingError::RoutingTimeout {
+                    operation_index: 0,
+                    reason: "routing exceeded configured wall-clock timeout".to_string(),
+                });
             }
         }
 
@@ -1425,15 +1071,10 @@ impl QuantumRouter {
     ) -> Result<(), RoutingError> {
         if let Some(timeout) = timeout {
             if started.elapsed() > timeout {
-                return Err(
-                    RoutingError::RoutingTimeout {
-                        operation_index: 0,
-                        reason: format!(
-                            "routing exceeded configured timeout during {}",
-                            phase
-                        ),
-                    },
-                );
+                return Err(RoutingError::RoutingTimeout {
+                    operation_index: 0,
+                    reason: format!("routing exceeded configured timeout during {}", phase),
+                });
             }
         }
 
@@ -1453,9 +1094,7 @@ impl QuantumRouter {
 /// `QuantumRouterBuilder` describes the reusable routing engine/registry.
 #[derive(Debug, Default)]
 pub struct QuantumRouterBuilder {
-    algorithms: Vec<
-        Arc<dyn RoutingAlgorithmTrait + Send + Sync>,
-    >,
+    algorithms: Vec<Arc<dyn RoutingAlgorithmTrait + Send + Sync>>,
     max_registered_algorithms: usize,
 }
 
@@ -1465,28 +1104,19 @@ impl QuantumRouterBuilder {
     pub fn new() -> Self {
         Self {
             algorithms: Vec::new(),
-            max_registered_algorithms:
-                DEFAULT_MAX_REGISTERED_ALGORITHMS,
+            max_registered_algorithms: DEFAULT_MAX_REGISTERED_ALGORITHMS,
         }
     }
 
     /// Sets the maximum registry size.
-    pub fn with_registry_capacity(
-        mut self,
-        capacity: usize,
-    ) -> Result<Self, RoutingError> {
+    pub fn with_registry_capacity(mut self, capacity: usize) -> Result<Self, RoutingError> {
         if capacity == 0 {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "algorithm registry capacity must be greater than zero"
-                            .to_string(),
-                },
-            );
+            return Err(RoutingError::InvalidConfiguration {
+                message: "algorithm registry capacity must be greater than zero".to_string(),
+            });
         }
 
-        self.max_registered_algorithms =
-            capacity;
+        self.max_registered_algorithms = capacity;
 
         Ok(self)
     }
@@ -1495,9 +1125,7 @@ impl QuantumRouterBuilder {
     #[must_use]
     pub fn with_algorithm(
         mut self,
-        algorithm: Arc<
-            dyn RoutingAlgorithmTrait + Send + Sync,
-        >,
+        algorithm: Arc<dyn RoutingAlgorithmTrait + Send + Sync>,
     ) -> Self {
         self.algorithms.push(algorithm);
         self
@@ -1508,10 +1136,7 @@ impl QuantumRouterBuilder {
     /// Duplicate names are rejected rather than silently replacing an
     /// implementation.
     pub fn build(self) -> Result<QuantumRouter, RoutingError> {
-        let mut router =
-            QuantumRouter::with_registry_capacity(
-                self.max_registered_algorithms,
-            )?;
+        let mut router = QuantumRouter::with_registry_capacity(self.max_registered_algorithms)?;
 
         for algorithm in self.algorithms {
             router.register_algorithm(algorithm)?;
@@ -1539,44 +1164,31 @@ pub const fn router_version() -> &'static str {
 
 /// Returns whether a routing configuration requests strict verification.
 #[must_use]
-pub const fn requires_strict_verification(
-    config: &RoutingConfig,
-) -> bool {
-    matches!(
-        config.verification,
-        VerificationLevel::Strict
-    )
+pub const fn requires_strict_verification(config: &RoutingConfig) -> bool {
+    matches!(config.verification, VerificationLevel::Strict)
 }
 
 /// Returns whether a configuration requests deterministic routing.
 #[must_use]
-pub const fn requires_determinism(
-    config: &RoutingConfig,
-) -> bool {
+pub const fn requires_determinism(config: &RoutingConfig) -> bool {
     config.deterministic
 }
 
 /// Returns whether a configuration permits physical SWAP movement.
 #[must_use]
-pub const fn allows_swap(
-    config: &RoutingConfig,
-) -> bool {
+pub const fn allows_swap(config: &RoutingConfig) -> bool {
     config.allow_swap
 }
 
 /// Returns whether a configuration permits bridge movement.
 #[must_use]
-pub const fn allows_bridge(
-    config: &RoutingConfig,
-) -> bool {
+pub const fn allows_bridge(config: &RoutingConfig) -> bool {
     config.allow_bridge
 }
 
 /// Returns whether a configuration permits direction reversal.
 #[must_use]
-pub const fn allows_direction_reversal(
-    config: &RoutingConfig,
-) -> bool {
+pub const fn allows_direction_reversal(config: &RoutingConfig) -> bool {
     config.allow_direction_reversal
 }
 
@@ -1614,74 +1226,45 @@ mod tests {
     fn router_starts_empty() {
         let router = QuantumRouter::new();
 
-        assert_eq!(
-            router.algorithm_count(),
-            0
-        );
-        assert!(
-            router.algorithm_names().is_empty()
-        );
+        assert_eq!(router.algorithm_count(), 0);
+        assert!(router.algorithm_names().is_empty());
     }
 
     #[test]
     fn registry_capacity_must_be_non_zero() {
-        let result =
-            QuantumRouter::with_registry_capacity(0);
+        let result = QuantumRouter::with_registry_capacity(0);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn builder_capacity_must_be_non_zero() {
-        let result =
-            QuantumRouterBuilder::new()
-                .with_registry_capacity(0);
+        let result = QuantumRouterBuilder::new().with_registry_capacity(0);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn helper_versions_are_stable() {
-        assert_eq!(
-            router_api_version(),
-            ROUTER_API_VERSION
-        );
-        assert_eq!(
-            router_version(),
-            ROUTER_VERSION
-        );
+        assert_eq!(router_api_version(), ROUTER_API_VERSION);
+        assert_eq!(router_version(), ROUTER_VERSION);
     }
 
     #[test]
     fn configuration_helpers_are_correct() {
         let config = RoutingConfig::default();
 
-        assert!(
-            requires_strict_verification(
-                &RoutingConfig {
-                    verification:
-                        VerificationLevel::Strict,
-                    ..config.clone()
-                }
-            )
-        );
+        assert!(requires_strict_verification(&RoutingConfig {
+            verification: VerificationLevel::Strict,
+            ..config.clone()
+        }));
 
-        assert!(
-            requires_determinism(&config)
-        );
+        assert!(requires_determinism(&config));
 
-        assert!(
-            allows_swap(&config)
-        );
+        assert!(allows_swap(&config));
 
-        assert!(
-            !allows_bridge(&config)
-        );
+        assert!(!allows_bridge(&config));
 
-        assert!(
-            !allows_direction_reversal(
-                &config
-            )
-        );
+        assert!(!allows_direction_reversal(&config));
     }
 }

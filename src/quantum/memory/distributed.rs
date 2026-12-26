@@ -265,8 +265,8 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use super::allocator::{
-    AllocationClass, AllocationRequest, MemoryLocation, MemoryProvider,
-    ProviderAllocation, ProviderAvailability,
+    AllocationClass, AllocationRequest, MemoryLocation, MemoryProvider, ProviderAllocation,
+    ProviderAvailability,
 };
 use super::errors::MemoryError;
 use super::types::{ByteCount, MemoryId};
@@ -276,8 +276,7 @@ use super::types::{ByteCount, MemoryId};
 // =============================================================================
 
 /// Stable schema identifier.
-pub const DISTRIBUTED_MEMORY_SCHEMA_ID: &str =
-    "zamani.quantum.memory.distributed";
+pub const DISTRIBUTED_MEMORY_SCHEMA_ID: &str = "zamani.quantum.memory.distributed";
 
 /// Distributed-memory API major version.
 pub const DISTRIBUTED_MEMORY_API_MAJOR: u16 = 1;
@@ -525,8 +524,7 @@ impl DistributedResource {
         if let Some(bytes) = self.memory_bytes {
             if bytes == 0 {
                 return Err(MemoryError::InvalidArgument {
-                    reason: "resource memory capacity cannot be zero when supplied"
-                        .to_owned(),
+                    reason: "resource memory capacity cannot be zero when supplied".to_owned(),
                 });
             }
         }
@@ -642,10 +640,7 @@ impl DistributedCapabilities {
     }
 
     /// Validates whether a requested operation is supported.
-    pub fn require(
-        &self,
-        operation: CollectiveOperation,
-    ) -> Result<(), MemoryError> {
+    pub fn require(&self, operation: CollectiveOperation) -> Result<(), MemoryError> {
         let supported = match operation {
             CollectiveOperation::Barrier => self.barrier,
             CollectiveOperation::Broadcast => self.broadcast,
@@ -660,10 +655,7 @@ impl DistributedCapabilities {
             Ok(())
         } else {
             Err(MemoryError::UnsupportedOperation {
-                operation: format!(
-                    "distributed collective `{}`",
-                    operation.as_str()
-                ),
+                operation: format!("distributed collective `{}`", operation.as_str()),
             })
         }
     }
@@ -713,8 +705,7 @@ impl DistributedDomain {
 
         if world_size == 0 {
             return Err(MemoryError::InvalidArgument {
-                reason: "distributed world size must be greater than zero"
-                    .to_owned(),
+                reason: "distributed world size must be greater than zero".to_owned(),
             });
         }
 
@@ -731,10 +722,7 @@ impl DistributedDomain {
     }
 
     /// Adds or replaces a rank descriptor.
-    pub fn with_rank(
-        mut self,
-        descriptor: RankDescriptor,
-    ) -> Result<Self, MemoryError> {
+    pub fn with_rank(mut self, descriptor: RankDescriptor) -> Result<Self, MemoryError> {
         descriptor.validate(self.world_size)?;
 
         let rank = descriptor.rank;
@@ -785,15 +773,14 @@ impl DistributedDomain {
     }
 
     /// Returns a rank descriptor.
-    pub fn rank(
-        &self,
-        rank: RankId,
-    ) -> Result<&RankDescriptor, MemoryError> {
-        self.ranks.get(&rank).ok_or_else(|| MemoryError::OutOfBounds {
-            index: rank.get() as u64,
-            bound: self.world_size as u64,
-            context: "distributed rank".to_owned(),
-        })
+    pub fn rank(&self, rank: RankId) -> Result<&RankDescriptor, MemoryError> {
+        self.ranks
+            .get(&rank)
+            .ok_or_else(|| MemoryError::OutOfBounds {
+                index: rank.get() as u64,
+                bound: self.world_size as u64,
+                context: "distributed rank".to_owned(),
+            })
     }
 }
 
@@ -865,10 +852,7 @@ impl MemoryShard {
     }
 
     /// Converts a global index into a local shard index.
-    pub fn local_index(
-        self,
-        index: GlobalIndex,
-    ) -> Result<LocalIndex, MemoryError> {
+    pub fn local_index(self, index: GlobalIndex) -> Result<LocalIndex, MemoryError> {
         if !self.contains(index) {
             return Err(MemoryError::OutOfBounds {
                 index: index.get(),
@@ -882,12 +866,11 @@ impl MemoryShard {
 
     /// Returns the memory footprint of this shard.
     pub fn byte_size(self, element_bytes: u64) -> Result<ByteCount, MemoryError> {
-        let bytes = self
-            .length
-            .checked_mul(element_bytes)
-            .ok_or_else(|| MemoryError::ArithmeticOverflow {
+        let bytes = self.length.checked_mul(element_bytes).ok_or_else(|| {
+            MemoryError::ArithmeticOverflow {
                 operation: "distributed shard byte size".to_owned(),
-            })?;
+            }
+        })?;
 
         Ok(ByteCount::new(bytes))
     }
@@ -926,10 +909,7 @@ impl PartitionPlan {
     /// Builds a balanced contiguous partition.
     ///
     /// The first `remainder` ranks receive one extra element.
-    pub fn balanced(
-        total_elements: u64,
-        world_size: u32,
-    ) -> Result<Self, MemoryError> {
+    pub fn balanced(total_elements: u64, world_size: u32) -> Result<Self, MemoryError> {
         if world_size == 0 {
             return Err(MemoryError::InvalidArgument {
                 reason: "partition world size cannot be zero".to_owned(),
@@ -951,17 +931,13 @@ impl PartitionPlan {
         let mut offset = 0u64;
 
         for rank in 0..world_size {
-            let extra = if u64::from(rank) < remainder {
-                1
-            } else {
-                0
-            };
+            let extra = if u64::from(rank) < remainder { 1 } else { 0 };
 
-            let length = base
-                .checked_add(extra)
-                .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                    operation: "partition shard length".to_owned(),
-                })?;
+            let length =
+                base.checked_add(extra)
+                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                        operation: "partition shard length".to_owned(),
+                    })?;
 
             if length == 0 {
                 return Err(MemoryError::InvalidArgument {
@@ -1003,40 +979,29 @@ impl PartitionPlan {
     ///
     /// This performs only checked arithmetic. It does not allocate state
     /// memory.
-    pub fn for_qubits(
-        qubit_count: u32,
-        world_size: u32,
-    ) -> Result<Self, MemoryError> {
+    pub fn for_qubits(qubit_count: u32, world_size: u32) -> Result<Self, MemoryError> {
         if qubit_count >= 64 {
             return Err(MemoryError::ArithmeticOverflow {
-                operation: format!(
-                    "state-vector amplitude count 2^{qubit_count}"
-                ),
+                operation: format!("state-vector amplitude count 2^{qubit_count}"),
             });
         }
 
-        let total = 1u64
-            .checked_shl(qubit_count)
-            .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                operation: "state-vector amplitude count".to_owned(),
-            })?;
+        let total =
+            1u64.checked_shl(qubit_count)
+                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                    operation: "state-vector amplitude count".to_owned(),
+                })?;
 
         Self::balanced(total, world_size)
     }
 
     /// Returns the shard owning a global index.
-    pub fn owner_of(
-        &self,
-        index: GlobalIndex,
-    ) -> Result<RankId, MemoryError> {
+    pub fn owner_of(&self, index: GlobalIndex) -> Result<RankId, MemoryError> {
         self.shard_of(index).map(|shard| shard.owner)
     }
 
     /// Returns the shard owning a global index.
-    pub fn shard_of(
-        &self,
-        index: GlobalIndex,
-    ) -> Result<MemoryShard, MemoryError> {
+    pub fn shard_of(&self, index: GlobalIndex) -> Result<MemoryShard, MemoryError> {
         if index.get() >= self.total_elements {
             return Err(MemoryError::OutOfBounds {
                 index: index.get(),
@@ -1072,20 +1037,14 @@ impl PartitionPlan {
     }
 
     /// Converts a global index into an owning rank and local index.
-    pub fn locate(
-        &self,
-        index: GlobalIndex,
-    ) -> Result<(RankId, LocalIndex), MemoryError> {
+    pub fn locate(&self, index: GlobalIndex) -> Result<(RankId, LocalIndex), MemoryError> {
         let shard = self.shard_of(index)?;
         let local = shard.local_index(index)?;
         Ok((shard.owner, local))
     }
 
     /// Returns the shard owned by a rank.
-    pub fn shard_for_rank(
-        &self,
-        rank: RankId,
-    ) -> Result<MemoryShard, MemoryError> {
+    pub fn shard_for_rank(&self, rank: RankId) -> Result<MemoryShard, MemoryError> {
         self.shards
             .iter()
             .copied()
@@ -1120,11 +1079,7 @@ impl PartitionPlan {
         for (position, shard) in self.shards.iter().copied().enumerate() {
             if shard.owner.get() >= self.world_size {
                 return Err(MemoryError::InvalidArgument {
-                    reason: format!(
-                        "shard {} has invalid owner {}",
-                        position,
-                        shard.owner.get()
-                    ),
+                    reason: format!("shard {} has invalid owner {}", position, shard.owner.get()),
                 });
             }
 
@@ -1219,8 +1174,7 @@ impl DistributedMessage {
     ) -> Result<Self, MemoryError> {
         if u64::try_from(payload.len()).unwrap_or(u64::MAX) > MAX_MESSAGE_BYTES {
             return Err(MemoryError::InvalidArgument {
-                reason: "distributed message exceeds maximum payload size"
-                    .to_owned(),
+                reason: "distributed message exceeds maximum payload size".to_owned(),
             });
         }
 
@@ -1289,11 +1243,7 @@ pub trait DistributedTransport: Send + Sync + 'static {
     ) -> Result<Vec<u8>, MemoryError>;
 
     /// Reduces unsigned integer values.
-    fn all_reduce_u64(
-        &self,
-        operation: OperationId,
-        value: u64,
-    ) -> Result<u64, MemoryError>;
+    fn all_reduce_u64(&self, operation: OperationId, value: u64) -> Result<u64, MemoryError>;
 }
 
 // =============================================================================
@@ -1512,15 +1462,13 @@ impl MigrationPlan {
 
         if self.source.total_elements != self.destination.total_elements {
             return Err(MemoryError::InvariantViolation {
-                reason: "migration partitions have different total sizes"
-                    .to_owned(),
+                reason: "migration partitions have different total sizes".to_owned(),
             });
         }
 
         for transfer in &self.transfers {
             let source_shard = self.source.shard_of(transfer.offset)?;
-            let destination_shard =
-                self.destination.shard_of(transfer.offset)?;
+            let destination_shard = self.destination.shard_of(transfer.offset)?;
 
             if source_shard.owner != transfer.source {
                 return Err(MemoryError::InvariantViolation {
@@ -1550,11 +1498,11 @@ impl MigrationPlan {
         let mut total = 0u64;
 
         for transfer in &self.transfers {
-            total = total
-                .checked_add(transfer.bytes()?.get())
-                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+            total = total.checked_add(transfer.bytes()?.get()).ok_or_else(|| {
+                MemoryError::ArithmeticOverflow {
                     operation: "migration total bytes".to_owned(),
-                })?;
+                }
+            })?;
         }
 
         Ok(ByteCount::new(total))
@@ -1748,8 +1696,7 @@ impl DistributedMemoryDescriptor {
 
         if total_elements == 0 || element_bytes == 0 {
             return Err(MemoryError::InvalidArgument {
-                reason: "distributed memory dimensions must be non-zero"
-                    .to_owned(),
+                reason: "distributed memory dimensions must be non-zero".to_owned(),
             });
         }
 
@@ -1763,11 +1710,11 @@ impl DistributedMemoryDescriptor {
             });
         }
 
-        total_elements
-            .checked_mul(element_bytes)
-            .ok_or_else(|| MemoryError::ArithmeticOverflow {
+        total_elements.checked_mul(element_bytes).ok_or_else(|| {
+            MemoryError::ArithmeticOverflow {
                 operation: "distributed memory total bytes".to_owned(),
-            })?;
+            }
+        })?;
 
         Ok(Self {
             memory_id,
@@ -1794,28 +1741,22 @@ impl DistributedMemoryDescriptor {
     }
 
     /// Locates an element.
-    pub fn locate(
-        &self,
-        index: GlobalIndex,
-    ) -> Result<(RankId, LocalIndex), MemoryError> {
+    pub fn locate(&self, index: GlobalIndex) -> Result<(RankId, LocalIndex), MemoryError> {
         self.partition.locate(index)
     }
 
     /// Returns the shard for a rank.
-    pub fn shard_for_rank(
-        &self,
-        rank: RankId,
-    ) -> Result<MemoryShard, MemoryError> {
+    pub fn shard_for_rank(&self, rank: RankId) -> Result<MemoryShard, MemoryError> {
         self.partition.shard_for_rank(rank)
     }
 
     /// Returns the next consistency epoch.
     pub fn next_epoch(&self) -> Result<ConsistencyEpoch, MemoryError> {
-        self.epoch.checked_next().ok_or_else(|| {
-            MemoryError::ArithmeticOverflow {
+        self.epoch
+            .checked_next()
+            .ok_or_else(|| MemoryError::ArithmeticOverflow {
                 operation: "distributed consistency epoch".to_owned(),
-            }
-        })
+            })
     }
 }
 
@@ -1897,10 +1838,7 @@ pub trait DistributedMemoryProvider: Send + Sync + 'static {
     ) -> Result<DistributedProviderAllocation, MemoryError>;
 
     /// Releases provider-owned distributed storage.
-    fn release(
-        &self,
-        allocation: DistributedProviderAllocation,
-    ) -> Result<(), MemoryError>;
+    fn release(&self, allocation: DistributedProviderAllocation) -> Result<(), MemoryError>;
 
     /// Returns provider availability.
     fn availability(&self) -> ProviderAvailability {
@@ -1965,10 +1903,7 @@ where
         self.provider.can_allocate(bytes)
     }
 
-    fn allocate(
-        &self,
-        bytes: u64,
-    ) -> Result<Box<dyn ProviderAllocation>, MemoryError> {
+    fn allocate(&self, bytes: u64) -> Result<Box<dyn ProviderAllocation>, MemoryError> {
         let allocation = self.provider.allocate(bytes, None)?;
 
         Ok(Box::new(allocation))
@@ -2030,16 +1965,16 @@ impl DistributedAllocationRequest {
 
         if bytes.is_zero() || elements == 0 || element_bytes == 0 {
             return Err(MemoryError::InvalidArgument {
-                reason: "distributed allocation dimensions must be non-zero"
-                    .to_owned(),
+                reason: "distributed allocation dimensions must be non-zero".to_owned(),
             });
         }
 
-        let expected = elements
-            .checked_mul(element_bytes)
-            .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                operation: "distributed allocation expected bytes".to_owned(),
-            })?;
+        let expected =
+            elements
+                .checked_mul(element_bytes)
+                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                    operation: "distributed allocation expected bytes".to_owned(),
+                })?;
 
         if expected != bytes.get() {
             return Err(MemoryError::StateDimensionMismatch {
@@ -2131,16 +2066,14 @@ impl DistributedDomainRegistry {
     }
 
     /// Registers a domain.
-    pub fn register(
-        &self,
-        domain: DistributedDomain,
-    ) -> Result<(), MemoryError> {
+    pub fn register(&self, domain: DistributedDomain) -> Result<(), MemoryError> {
         domain.validate()?;
 
-        let mut domains =
-            self.domains.lock().map_err(|_| MemoryError::ConcurrencyConflict {
-                reason: "distributed domain registry lock is poisoned"
-                    .to_owned(),
+        let mut domains = self
+            .domains
+            .lock()
+            .map_err(|_| MemoryError::ConcurrencyConflict {
+                reason: "distributed domain registry lock is poisoned".to_owned(),
             })?;
 
         if domains.contains_key(&domain.id) {
@@ -2155,51 +2088,49 @@ impl DistributedDomainRegistry {
     }
 
     /// Returns a domain.
-    pub fn get(
-        &self,
-        id: DistributedDomainId,
-    ) -> Result<DistributedDomain, MemoryError> {
-        let domains =
-            self.domains.lock().map_err(|_| MemoryError::ConcurrencyConflict {
-                reason: "distributed domain registry lock is poisoned"
-                    .to_owned(),
+    pub fn get(&self, id: DistributedDomainId) -> Result<DistributedDomain, MemoryError> {
+        let domains = self
+            .domains
+            .lock()
+            .map_err(|_| MemoryError::ConcurrencyConflict {
+                reason: "distributed domain registry lock is poisoned".to_owned(),
             })?;
 
-        domains.get(&id).cloned().ok_or_else(|| {
-            MemoryError::InvalidIdentifier {
+        domains
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| MemoryError::InvalidIdentifier {
                 kind: "distributed-domain-id".to_owned(),
                 identifier: id.get().to_string(),
                 context: Some("distributed domain registry".to_owned()),
-            }
-        })
+            })
     }
 
     /// Removes a domain.
-    pub fn remove(
-        &self,
-        id: DistributedDomainId,
-    ) -> Result<DistributedDomain, MemoryError> {
-        let mut domains =
-            self.domains.lock().map_err(|_| MemoryError::ConcurrencyConflict {
-                reason: "distributed domain registry lock is poisoned"
-                    .to_owned(),
+    pub fn remove(&self, id: DistributedDomainId) -> Result<DistributedDomain, MemoryError> {
+        let mut domains = self
+            .domains
+            .lock()
+            .map_err(|_| MemoryError::ConcurrencyConflict {
+                reason: "distributed domain registry lock is poisoned".to_owned(),
             })?;
 
-        domains.remove(&id).ok_or_else(|| {
-            MemoryError::InvalidIdentifier {
+        domains
+            .remove(&id)
+            .ok_or_else(|| MemoryError::InvalidIdentifier {
                 kind: "distributed-domain-id".to_owned(),
                 identifier: id.get().to_string(),
                 context: Some("distributed domain registry".to_owned()),
-            }
-        })
+            })
     }
 
     /// Returns the number of registered domains.
     pub fn len(&self) -> Result<usize, MemoryError> {
-        let domains =
-            self.domains.lock().map_err(|_| MemoryError::ConcurrencyConflict {
-                reason: "distributed domain registry lock is poisoned"
-                    .to_owned(),
+        let domains = self
+            .domains
+            .lock()
+            .map_err(|_| MemoryError::ConcurrencyConflict {
+                reason: "distributed domain registry lock is poisoned".to_owned(),
             })?;
 
         Ok(domains.len())
@@ -2215,10 +2146,7 @@ impl DistributedDomainRegistry {
 // Utility validation
 // =============================================================================
 
-fn validate_identifier(
-    value: &str,
-    kind: &str,
-) -> Result<(), MemoryError> {
+fn validate_identifier(value: &str, kind: &str) -> Result<(), MemoryError> {
     if value.is_empty() {
         return Err(MemoryError::InvalidArgument {
             reason: format!("{kind} cannot be empty"),
@@ -2253,8 +2181,7 @@ mod tests {
 
     #[test]
     fn balanced_partition_covers_every_element_exactly_once() {
-        let plan =
-            PartitionPlan::balanced(10, 3).expect("partition must succeed");
+        let plan = PartitionPlan::balanced(10, 3).expect("partition must succeed");
 
         assert_eq!(plan.shards.len(), 3);
         assert_eq!(plan.shards[0].length, 4);
@@ -2283,8 +2210,7 @@ mod tests {
 
     #[test]
     fn state_vector_partition_is_checked() {
-        let plan =
-            PartitionPlan::for_qubits(5, 4).expect("partition must succeed");
+        let plan = PartitionPlan::for_qubits(5, 4).expect("partition must succeed");
 
         assert_eq!(plan.total_elements, 32);
         assert_eq!(plan.world_size, 4);
@@ -2294,8 +2220,7 @@ mod tests {
 
     #[test]
     fn arbitrary_world_sizes_are_supported() {
-        let plan =
-            PartitionPlan::for_qubits(6, 3).expect("partition must succeed");
+        let plan = PartitionPlan::for_qubits(6, 3).expect("partition must succeed");
 
         assert_eq!(plan.total_elements, 64);
         assert_eq!(plan.shards.len(), 3);
@@ -2304,26 +2229,17 @@ mod tests {
 
     #[test]
     fn invalid_global_index_is_rejected() {
-        let plan =
-            PartitionPlan::balanced(10, 2).expect("partition must succeed");
+        let plan = PartitionPlan::balanced(10, 2).expect("partition must succeed");
 
         let result = plan.owner_of(GlobalIndex::new(10));
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::OutOfBounds { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::OutOfBounds { .. })));
     }
 
     #[test]
     fn shard_local_index_is_correct() {
-        let shard = MemoryShard::new(
-            ShardId::new(7),
-            RankId::new(2),
-            GlobalIndex::new(100),
-            20,
-        )
-        .expect("shard must be valid");
+        let shard = MemoryShard::new(ShardId::new(7), RankId::new(2), GlobalIndex::new(100), 20)
+            .expect("shard must be valid");
 
         assert_eq!(
             shard
@@ -2344,27 +2260,19 @@ mod tests {
 
     #[test]
     fn shard_out_of_bounds_is_rejected() {
-        let shard = MemoryShard::new(
-            ShardId::new(0),
-            RankId::new(0),
-            GlobalIndex::new(10),
-            5,
-        )
-        .expect("shard must be valid");
+        let shard = MemoryShard::new(ShardId::new(0), RankId::new(0), GlobalIndex::new(10), 5)
+            .expect("shard must be valid");
 
         assert!(shard.local_index(GlobalIndex::new(15)).is_err());
     }
 
     #[test]
     fn migration_plan_handles_different_rank_counts() {
-        let source =
-            PartitionPlan::balanced(16, 2).expect("source partition");
-        let destination =
-            PartitionPlan::balanced(16, 4).expect("destination partition");
+        let source = PartitionPlan::balanced(16, 2).expect("source partition");
+        let destination = PartitionPlan::balanced(16, 4).expect("destination partition");
 
         let plan =
-            MigrationPlan::build(source, destination, 16)
-                .expect("migration plan must succeed");
+            MigrationPlan::build(source, destination, 16).expect("migration plan must succeed");
 
         plan.validate().expect("migration plan must validate");
         assert!(!plan.transfers.is_empty());
@@ -2373,13 +2281,11 @@ mod tests {
 
     #[test]
     fn identical_partition_needs_no_transfer() {
-        let source =
-            PartitionPlan::balanced(16, 4).expect("source partition");
+        let source = PartitionPlan::balanced(16, 4).expect("source partition");
         let destination = source.clone();
 
         let plan =
-            MigrationPlan::build(source, destination, 16)
-                .expect("migration plan must succeed");
+            MigrationPlan::build(source, destination, 16).expect("migration plan must succeed");
 
         assert!(plan.transfers.is_empty());
         assert_eq!(plan.total_bytes().expect("bytes").get(), 0);
@@ -2387,8 +2293,7 @@ mod tests {
 
     #[test]
     fn distributed_descriptor_is_valid() {
-        let partition =
-            PartitionPlan::balanced(1024, 4).expect("partition");
+        let partition = PartitionPlan::balanced(1024, 4).expect("partition");
 
         let descriptor = DistributedMemoryDescriptor::new(
             MemoryId::new(1),
@@ -2399,10 +2304,7 @@ mod tests {
         )
         .expect("descriptor");
 
-        assert_eq!(
-            descriptor.total_bytes().expect("bytes").get(),
-            16_384
-        );
+        assert_eq!(descriptor.total_bytes().expect("bytes").get(), 16_384);
 
         assert_eq!(
             descriptor

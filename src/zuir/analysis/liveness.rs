@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -126,10 +125,7 @@ pub enum LivenessError {
     },
 
     /// The block's local structure could not be analyzed safely.
-    InvalidBlock {
-        block: BlockId,
-        reason: String,
-    },
+    InvalidBlock { block: BlockId, reason: String },
 }
 
 impl LivenessError {
@@ -158,10 +154,9 @@ impl fmt::Display for LivenessError {
             Self::DuplicateOperation(operation) => {
                 write!(f, "duplicate operation identity {operation}")
             }
-            Self::MissingOperation { block, operation } => write!(
-                f,
-                "block {block} references missing operation {operation}"
-            ),
+            Self::MissingOperation { block, operation } => {
+                write!(f, "block {block} references missing operation {operation}")
+            }
             Self::InvalidBlock { block, reason } => {
                 write!(f, "cannot analyze block {block}: {reason}")
             }
@@ -349,14 +344,10 @@ pub fn analyze_with_entry(
         }
     }
 
-    let mut operations_by_id =
-        BTreeMap::<OperationId, &ZuirOperation>::new();
+    let mut operations_by_id = BTreeMap::<OperationId, &ZuirOperation>::new();
 
     for operation in operations {
-        if operations_by_id
-            .insert(operation.id(), operation)
-            .is_some()
-        {
+        if operations_by_id.insert(operation.id(), operation).is_some() {
             return Err(LivenessError::DuplicateOperation(operation.id()));
         }
     }
@@ -369,13 +360,14 @@ pub fn analyze_with_entry(
     let mut region_blocks = BTreeMap::<BlockId, &ZuirBlock>::new();
 
     for block_id in region.blocks() {
-        let block = blocks_by_id.get(block_id).copied().ok_or_else(|| {
-            LivenessError::InvalidBlock {
-                block: *block_id,
-                reason: "region references a block absent from block storage"
-                    .to_owned(),
-            }
-        })?;
+        let block =
+            blocks_by_id
+                .get(block_id)
+                .copied()
+                .ok_or_else(|| LivenessError::InvalidBlock {
+                    block: *block_id,
+                    reason: "region references a block absent from block storage".to_owned(),
+                })?;
 
         region_blocks.insert(*block_id, block);
     }
@@ -393,13 +385,12 @@ pub fn analyze_with_entry(
 
         // Operation operands are uses. Operation results are definitions.
         for operation_id in block.operations() {
-            let operation = operations_by_id
-                .get(operation_id)
-                .copied()
-                .ok_or(LivenessError::MissingOperation {
+            let operation = operations_by_id.get(operation_id).copied().ok_or(
+                LivenessError::MissingOperation {
                     block: *block_id,
                     operation: *operation_id,
-                })?;
+                },
+            )?;
 
             for operand in operation.operands() {
                 let value = operand.value();
@@ -420,8 +411,7 @@ pub fn analyze_with_entry(
             BlockTerminator::Open => {
                 return Err(LivenessError::InvalidBlock {
                     block: *block_id,
-                    reason: "liveness requires a finalized block terminator"
-                        .to_owned(),
+                    reason: "liveness requires a finalized block terminator".to_owned(),
                 });
             }
             BlockTerminator::Return { values } => {
@@ -463,38 +453,34 @@ pub fn analyze_with_entry(
         iterations = iterations.saturating_add(1);
 
         for block_id in &reverse_order {
-            let block_facts = facts.get(block_id).ok_or_else(|| {
-                LivenessError::InvalidBlock {
+            let block_facts = facts
+                .get(block_id)
+                .ok_or_else(|| LivenessError::InvalidBlock {
                     block: *block_id,
                     reason: "missing local liveness facts".to_owned(),
-                }
-            })?;
+                })?;
 
             let mut new_live_out = BTreeSet::<ValueId>::new();
 
             for edge in cfg.successors(*block_id) {
                 let successor_facts =
-                    facts.get(&edge.target()).ok_or_else(|| {
-                        LivenessError::InvalidBlock {
+                    facts
+                        .get(&edge.target())
+                        .ok_or_else(|| LivenessError::InvalidBlock {
                             block: edge.target(),
-                            reason: "successor is missing liveness facts"
-                                .to_owned(),
-                        }
-                    })?;
+                            reason: "successor is missing liveness facts".to_owned(),
+                        })?;
 
                 // Destination block arguments are local definitions. They
                 // must not propagate as if they were the same SSA values in
                 // the predecessor. Instead, propagate the edge arguments.
                 for value in successor_facts.live_in() {
-                    if !region_blocks
-                        .get(&edge.target())
-                        .is_some_and(|target| {
-                            target
-                                .arguments()
-                                .iter()
-                                .any(|argument| argument.value() == *value)
-                        })
-                    {
+                    if !region_blocks.get(&edge.target()).is_some_and(|target| {
+                        target
+                            .arguments()
+                            .iter()
+                            .any(|argument| argument.value() == *value)
+                    }) {
                         new_live_out.insert(*value);
                     }
                 }
@@ -512,16 +498,14 @@ pub fn analyze_with_entry(
                 }
             }
 
-            let current = facts.get_mut(block_id).ok_or_else(|| {
-                LivenessError::InvalidBlock {
+            let current = facts
+                .get_mut(block_id)
+                .ok_or_else(|| LivenessError::InvalidBlock {
                     block: *block_id,
                     reason: "missing mutable liveness facts".to_owned(),
-                }
-            })?;
+                })?;
 
-            if current.live_in != new_live_in
-                || current.live_out != new_live_out
-            {
+            if current.live_in != new_live_in || current.live_out != new_live_out {
                 current.live_in = new_live_in;
                 current.live_out = new_live_out;
                 changed = true;
@@ -545,10 +529,7 @@ pub fn analyze_with_entry(
 /// This helper intentionally does not impose a capacity or domain-specific
 /// limit. Allocation behavior follows the standard collection implementation.
 #[must_use]
-pub fn union_values(
-    left: &BTreeSet<ValueId>,
-    right: &BTreeSet<ValueId>,
-) -> BTreeSet<ValueId> {
+pub fn union_values(left: &BTreeSet<ValueId>, right: &BTreeSet<ValueId>) -> BTreeSet<ValueId> {
     left.union(right).copied().collect()
 }
 
@@ -585,9 +566,7 @@ mod tests {
 
     #[test]
     fn subtract_definitions_removes_only_defined_values() {
-        let values = [value(1), value(2), value(3)]
-            .into_iter()
-            .collect();
+        let values = [value(1), value(2), value(3)].into_iter().collect();
         let definitions = [value(2)].into_iter().collect();
 
         let result = subtract_definitions(&values, &definitions);
@@ -614,8 +593,7 @@ mod tests {
     fn diagnostic_codes_are_stable() {
         assert_eq!(
             LivenessError::DuplicateBlock(
-                crate::zuir::ids::BlockId::new(1)
-                    .expect("test block ID must be nonzero")
+                crate::zuir::ids::BlockId::new(1).expect("test block ID must be nonzero")
             )
             .code(),
             "ZUIR-LIVENESS-DUPLICATE-BLOCK"

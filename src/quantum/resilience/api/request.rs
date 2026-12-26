@@ -147,8 +147,7 @@ use crate::quantum::ir::qubit::QubitId;
 // =============================================================================
 
 /// Stable schema identifier for the resilience request contract.
-pub const RESILIENCE_REQUEST_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.api.request";
+pub const RESILIENCE_REQUEST_SCHEMA_ID: &str = "zamani.quantum.resilience.api.request";
 
 /// Semantic version of the request contract.
 ///
@@ -198,10 +197,7 @@ impl ResilienceExecutionMode {
 
     /// Returns whether the execution must produce replayable decision inputs.
     pub const fn requires_replayable_inputs(self) -> bool {
-        matches!(
-            self,
-            Self::StrictDeterministic | Self::Reproducible
-        )
+        matches!(self, Self::StrictDeterministic | Self::Reproducible)
     }
 }
 
@@ -939,64 +935,43 @@ impl ResilienceRequestOptions {
     }
 
     /// Selects the execution mode.
-    pub const fn with_execution_mode(
-        mut self,
-        mode: ResilienceExecutionMode,
-    ) -> Self {
+    pub const fn with_execution_mode(mut self, mode: ResilienceExecutionMode) -> Self {
         self.execution_mode = mode;
         self
     }
 
     /// Selects the semantic guarantee.
-    pub const fn with_semantic_guarantee(
-        mut self,
-        guarantee: SemanticGuarantee,
-    ) -> Self {
+    pub const fn with_semantic_guarantee(mut self, guarantee: SemanticGuarantee) -> Self {
         self.semantic_guarantee = guarantee;
         self
     }
 
     /// Selects the resource preference.
-    pub const fn with_resource_preference(
-        mut self,
-        preference: ResourcePreference,
-    ) -> Self {
+    pub const fn with_resource_preference(mut self, preference: ResourcePreference) -> Self {
         self.resource_preference = preference;
         self
     }
 
     /// Sets adaptation permissions.
-    pub const fn with_adaptation(
-        mut self,
-        adaptation: AdaptationPermissions,
-    ) -> Self {
+    pub const fn with_adaptation(mut self, adaptation: AdaptationPermissions) -> Self {
         self.adaptation = adaptation;
         self
     }
 
     /// Sets recovery permissions.
-    pub const fn with_recovery(
-        mut self,
-        recovery: RecoveryPermissions,
-    ) -> Self {
+    pub const fn with_recovery(mut self, recovery: RecoveryPermissions) -> Self {
         self.recovery = recovery;
         self
     }
 
     /// Sets mitigation permission.
-    pub const fn with_mitigation(
-        mut self,
-        mitigation: MitigationPermission,
-    ) -> Self {
+    pub const fn with_mitigation(mut self, mitigation: MitigationPermission) -> Self {
         self.mitigation = mitigation;
         self
     }
 
     /// Sets QEC adaptation permission.
-    pub const fn with_qec_adaptation(
-        mut self,
-        permission: QecAdaptationPermission,
-    ) -> Self {
+    pub const fn with_qec_adaptation(mut self, permission: QecAdaptationPermission) -> Self {
         self.qec_adaptation = permission;
         self
     }
@@ -1020,10 +995,7 @@ impl ResilienceRequestOptions {
     }
 
     /// Supplies an explicit deterministic seed.
-    pub const fn with_deterministic_seed(
-        mut self,
-        seed: Option<DeterministicSeed>,
-    ) -> Self {
+    pub const fn with_deterministic_seed(mut self, seed: Option<DeterministicSeed>) -> Self {
         self.deterministic_seed = seed;
         self
     }
@@ -1119,14 +1091,9 @@ pub enum RequestValidationError {
 impl fmt::Display for RequestValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyRequestId => {
-                formatter.write_str("resilience request ID must not be empty")
-            }
-            Self::MissingDeterministicSeed => {
-                formatter.write_str(
-                    "strict deterministic mode requires an explicit deterministic seed",
-                )
-            }
+            Self::EmptyRequestId => formatter.write_str("resilience request ID must not be empty"),
+            Self::MissingDeterministicSeed => formatter
+                .write_str("strict deterministic mode requires an explicit deterministic seed"),
             Self::DuplicateLogicalQubit(qubit) => {
                 write!(
                     formatter,
@@ -1344,10 +1311,7 @@ pub struct ResilienceRequestBuilder {
 
 impl ResilienceRequestBuilder {
     /// Creates a builder.
-    pub fn new(
-        request_id: ResilienceRequestId,
-        program: Arc<QuantumProgram>,
-    ) -> Self {
+    pub fn new(request_id: ResilienceRequestId, program: Arc<QuantumProgram>) -> Self {
         Self {
             request_id,
             program,
@@ -1369,64 +1333,43 @@ impl ResilienceRequestBuilder {
     }
 
     /// Sets execution mode.
-    pub fn execution_mode(
-        mut self,
-        mode: ResilienceExecutionMode,
-    ) -> Self {
+    pub fn execution_mode(mut self, mode: ResilienceExecutionMode) -> Self {
         self.options = self.options.with_execution_mode(mode);
         self
     }
 
     /// Sets semantic guarantee.
-    pub fn semantic_guarantee(
-        mut self,
-        guarantee: SemanticGuarantee,
-    ) -> Self {
+    pub fn semantic_guarantee(mut self, guarantee: SemanticGuarantee) -> Self {
         self.options = self.options.with_semantic_guarantee(guarantee);
         self
     }
 
     /// Sets resource preference.
-    pub fn resource_preference(
-        mut self,
-        preference: ResourcePreference,
-    ) -> Self {
+    pub fn resource_preference(mut self, preference: ResourcePreference) -> Self {
         self.options = self.options.with_resource_preference(preference);
         self
     }
 
     /// Sets adaptation permissions.
-    pub fn adaptation(
-        mut self,
-        adaptation: AdaptationPermissions,
-    ) -> Self {
+    pub fn adaptation(mut self, adaptation: AdaptationPermissions) -> Self {
         self.options = self.options.with_adaptation(adaptation);
         self
     }
 
     /// Sets recovery permissions.
-    pub fn recovery(
-        mut self,
-        recovery: RecoveryPermissions,
-    ) -> Self {
+    pub fn recovery(mut self, recovery: RecoveryPermissions) -> Self {
         self.options = self.options.with_recovery(recovery);
         self
     }
 
     /// Sets mitigation permission.
-    pub fn mitigation(
-        mut self,
-        mitigation: MitigationPermission,
-    ) -> Self {
+    pub fn mitigation(mut self, mitigation: MitigationPermission) -> Self {
         self.options = self.options.with_mitigation(mitigation);
         self
     }
 
     /// Sets QEC adaptation permission.
-    pub fn qec_adaptation(
-        mut self,
-        permission: QecAdaptationPermission,
-    ) -> Self {
+    pub fn qec_adaptation(mut self, permission: QecAdaptationPermission) -> Self {
         self.options = self.options.with_qec_adaptation(permission);
         self
     }
@@ -1450,10 +1393,7 @@ impl ResilienceRequestBuilder {
     }
 
     /// Sets the deterministic seed.
-    pub fn deterministic_seed(
-        mut self,
-        seed: Option<DeterministicSeed>,
-    ) -> Self {
+    pub fn deterministic_seed(mut self, seed: Option<DeterministicSeed>) -> Self {
         self.options = self.options.with_deterministic_seed(seed);
         self
     }
@@ -1466,12 +1406,7 @@ impl ResilienceRequestBuilder {
 
     /// Builds and validates the request.
     pub fn build(self) -> Result<ResilienceRequest, RequestValidationError> {
-        ResilienceRequest::from_parts(
-            self.request_id,
-            self.program,
-            self.scope,
-            self.options,
-        )
+        ResilienceRequest::from_parts(self.request_id, self.program, self.scope, self.options)
     }
 }
 
@@ -1492,19 +1427,17 @@ fn validate_scope(scope: &ResilienceScope) -> Result<(), RequestValidationError>
     // canonical IR provides stronger indexing facilities.
     for (index, qubit) in qubits.iter().enumerate() {
         if qubits[index + 1..].iter().any(|other| other == qubit) {
-            return Err(RequestValidationError::DuplicateLogicalQubit(
-                qubit.clone(),
-            ));
+            return Err(RequestValidationError::DuplicateLogicalQubit(qubit.clone()));
         }
     }
 
     Ok(())
 }
 
-fn validate_options(
-    options: &ResilienceRequestOptions,
-) -> Result<(), RequestValidationError> {
-    if options.execution_mode().requires_complete_deterministic_inputs()
+fn validate_options(options: &ResilienceRequestOptions) -> Result<(), RequestValidationError> {
+    if options
+        .execution_mode()
+        .requires_complete_deterministic_inputs()
         && options.deterministic_seed().is_none()
     {
         return Err(RequestValidationError::MissingDeterministicSeed);
@@ -1522,8 +1455,7 @@ mod tests {
     use super::*;
 
     fn request_id() -> ResilienceRequestId {
-        ResilienceRequestId::new("test-request")
-            .expect("test request ID must be valid")
+        ResilienceRequestId::new("test-request").expect("test request ID must be valid")
     }
 
     fn program() -> Arc<QuantumProgram> {
@@ -1541,10 +1473,7 @@ mod tests {
     fn request_id_rejects_empty_value() {
         let result = ResilienceRequestId::new("   ");
 
-        assert_eq!(
-            result,
-            Err(RequestValidationError::EmptyRequestId)
-        );
+        assert_eq!(result, Err(RequestValidationError::EmptyRequestId));
     }
 
     #[test]
@@ -1599,10 +1528,7 @@ mod tests {
     fn semantic_guarantee_is_strict_by_default() {
         let options = ResilienceRequestOptions::default();
 
-        assert_eq!(
-            options.semantic_guarantee(),
-            SemanticGuarantee::Strict
-        );
+        assert_eq!(options.semantic_guarantee(), SemanticGuarantee::Strict);
         assert!(!options.semantic_guarantee().permits_degraded_acceptance());
     }
 
@@ -1617,9 +1543,7 @@ mod tests {
     #[test]
     fn deterministic_mode_requires_explicit_seed() {
         let options = ResilienceRequestOptions::default()
-            .with_execution_mode(
-                ResilienceExecutionMode::StrictDeterministic,
-            );
+            .with_execution_mode(ResilienceExecutionMode::StrictDeterministic);
 
         let result = validate_options(&options);
 
@@ -1632,9 +1556,7 @@ mod tests {
     #[test]
     fn deterministic_mode_accepts_explicit_seed() {
         let options = ResilienceRequestOptions::default()
-            .with_execution_mode(
-                ResilienceExecutionMode::StrictDeterministic,
-            )
+            .with_execution_mode(ResilienceExecutionMode::StrictDeterministic)
             .with_deterministic_seed(Some(DeterministicSeed::new(42)));
 
         assert!(validate_options(&options).is_ok());

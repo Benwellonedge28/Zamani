@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -160,11 +159,7 @@
 use crate::hdl::hdlir::config::ExtensionPolicy;
 use crate::hdl::hdlir::errors::HdlirResult;
 use crate::hdl::hdlir::schema::registry::{
-    DefinitionStability,
-    DialectDefinition,
-    QualifiedName,
-    RegistryBatch,
-    SchemaRegistry,
+    DefinitionStability, DialectDefinition, QualifiedName, RegistryBatch, SchemaRegistry,
 };
 use crate::hdl::hdlir::version::HdlirVersion;
 
@@ -223,10 +218,7 @@ pub mod physical_intent;
 ///
 /// This helper creates metadata only. It does not create operation
 /// definitions or assert that operations have executable implementations.
-fn built_in_definition(
-    name: &str,
-    description: &'static str,
-) -> HdlirResult<DialectDefinition> {
+fn built_in_definition(name: &str, description: &'static str) -> HdlirResult<DialectDefinition> {
     DialectDefinition::new(
         QualifiedName::parse(name)?,
         BUILTIN_DIALECT_VERSION,
@@ -321,16 +313,11 @@ pub fn register_builtin_dialects(
 #[cfg(test)]
 mod tests {
     use super::{
-        register_builtin_dialects,
-        BUILTIN_DIALECT_VERSION,
-        SEQUENTIAL_DIALECT_NAME,
+        register_builtin_dialects, BUILTIN_DIALECT_VERSION, SEQUENTIAL_DIALECT_NAME,
         STRUCTURAL_DIALECT_NAME,
     };
     use crate::hdl::hdlir::config::ExtensionPolicy;
-    use crate::hdl::hdlir::schema::registry::{
-        QualifiedName,
-        SchemaRegistry,
-    };
+    use crate::hdl::hdlir::schema::registry::{QualifiedName, SchemaRegistry};
     use crate::hdl::hdlir::version::HdlirVersion;
 
     fn name(value: &str) -> QualifiedName {
@@ -346,9 +333,8 @@ mod tests {
     fn registration_adds_all_five_built_in_identities() {
         let mut registry = SchemaRegistry::new();
 
-        let generation =
-            register_builtin_dialects(&mut registry, ExtensionPolicy::StableOnly)
-                .expect("built-in registration should succeed");
+        let generation = register_builtin_dialects(&mut registry, ExtensionPolicy::StableOnly)
+            .expect("built-in registration should succeed");
 
         assert_eq!(generation, registry.generation());
 
@@ -407,8 +393,7 @@ mod tests {
         let generation_before = registry.generation();
         let snapshot_before = registry.snapshot();
 
-        let result =
-            register_builtin_dialects(&mut registry, ExtensionPolicy::StableOnly);
+        let result = register_builtin_dialects(&mut registry, ExtensionPolicy::StableOnly);
 
         assert!(
             result.is_err(),

@@ -164,10 +164,7 @@ pub enum CacheError {
     InvalidContext(&'static str),
 
     /// An entry exceeds the canonical QEC memory budget.
-    EntryTooLarge {
-        size_bytes: u64,
-        max_bytes: u64,
-    },
+    EntryTooLarge { size_bytes: u64, max_bytes: u64 },
 
     /// The cache cannot admit an entry because protected entries prevent
     /// sufficient deterministic eviction.
@@ -197,15 +194,10 @@ pub enum CacheError {
     IncompatibleContext,
 
     /// Runtime cache accounting rejected a reservation.
-    AccountingRejected {
-        message: String,
-    },
+    AccountingRejected { message: String },
 
     /// Cache schema/version is incompatible.
-    VersionMismatch {
-        expected: Version,
-        actual: Version,
-    },
+    VersionMismatch { expected: Version, actual: Version },
 }
 
 impl fmt::Display for CacheError {
@@ -272,7 +264,10 @@ impl fmt::Display for CacheError {
             }
 
             Self::AccountingRejected { message } => {
-                write!(f, "cache resource accounting rejected reservation: {message}")
+                write!(
+                    f,
+                    "cache resource accounting rejected reservation: {message}"
+                )
             }
 
             Self::VersionMismatch { expected, actual } => {
@@ -290,93 +285,67 @@ impl std::error::Error for CacheError {}
 impl From<CacheError> for QecError {
     fn from(error: CacheError) -> Self {
         match error {
-            CacheError::InvalidConfiguration(message) => {
-                QecError::CacheInvalid {
-                    message: message.to_owned(),
-                }
-            }
+            CacheError::InvalidConfiguration(message) => QecError::CacheInvalid {
+                message: message.to_owned(),
+            },
 
-            CacheError::InvalidContext(message) => {
-                QecError::CacheInvalid {
-                    message: message.to_owned(),
-                }
-            }
+            CacheError::InvalidContext(message) => QecError::CacheInvalid {
+                message: message.to_owned(),
+            },
 
             CacheError::EntryTooLarge {
                 size_bytes,
                 max_bytes,
-            } => {
-                QecError::MemoryLimitExceeded {
-                    requested_bytes: size_bytes,
-                    current_bytes: 0,
-                    limit_bytes: max_bytes,
-                    message: "cache entry exceeds QEC memory policy".to_owned(),
-                }
-            }
+            } => QecError::MemoryLimitExceeded {
+                requested_bytes: size_bytes,
+                current_bytes: 0,
+                limit_bytes: max_bytes,
+                message: "cache entry exceeds QEC memory policy".to_owned(),
+            },
 
             CacheError::AdmissionBlocked {
                 required_bytes,
                 available_bytes,
                 ..
-            } => {
-                QecError::MemoryLimitExceeded {
-                    requested_bytes: required_bytes,
-                    current_bytes: 0,
-                    limit_bytes: available_bytes,
-                    message: "cache admission blocked by protected entries"
-                        .to_owned(),
-                }
-            }
+            } => QecError::MemoryLimitExceeded {
+                requested_bytes: required_bytes,
+                current_bytes: 0,
+                limit_bytes: available_bytes,
+                message: "cache admission blocked by protected entries".to_owned(),
+            },
 
-            CacheError::ResourceAccountingOverflow => {
-                QecError::CacheInvalid {
-                    message: "cache resource accounting overflow".to_owned(),
-                }
-            }
+            CacheError::ResourceAccountingOverflow => QecError::CacheInvalid {
+                message: "cache resource accounting overflow".to_owned(),
+            },
 
-            CacheError::LockPoisoned => {
-                QecError::CacheInvalid {
-                    message: "cache state lock poisoned".to_owned(),
-                }
-            }
+            CacheError::LockPoisoned => QecError::CacheInvalid {
+                message: "cache state lock poisoned".to_owned(),
+            },
 
-            CacheError::IntegrityFailure => {
-                QecError::CacheInvalid {
-                    message: "cache entry integrity validation failed".to_owned(),
-                }
-            }
+            CacheError::IntegrityFailure => QecError::CacheInvalid {
+                message: "cache entry integrity validation failed".to_owned(),
+            },
 
-            CacheError::Expired => {
-                QecError::CacheInvalid {
-                    message: "cache entry expired".to_owned(),
-                }
-            }
+            CacheError::Expired => QecError::CacheInvalid {
+                message: "cache entry expired".to_owned(),
+            },
 
-            CacheError::NotFound => {
-                QecError::CacheInvalid {
-                    message: "cache entry not found".to_owned(),
-                }
-            }
+            CacheError::NotFound => QecError::CacheInvalid {
+                message: "cache entry not found".to_owned(),
+            },
 
-            CacheError::IncompatibleContext => {
-                QecError::CacheInvalid {
-                    message: "cache entry has incompatible execution context"
-                        .to_owned(),
-                }
-            }
+            CacheError::IncompatibleContext => QecError::CacheInvalid {
+                message: "cache entry has incompatible execution context".to_owned(),
+            },
 
-            CacheError::AccountingRejected { message } => {
-                QecError::CacheInvalid { message }
-            }
+            CacheError::AccountingRejected { message } => QecError::CacheInvalid { message },
 
-            CacheError::VersionMismatch { expected, actual } => {
-                QecError::VersionMismatch {
-                    component: "cache".to_owned(),
-                    expected: expected.to_string(),
-                    actual: actual.to_string(),
-                    message: "cache artifact version is incompatible".to_owned(),
-                }
-            }
+            CacheError::VersionMismatch { expected, actual } => QecError::VersionMismatch {
+                component: "cache".to_owned(),
+                expected: expected.to_string(),
+                actual: actual.to_string(),
+                message: "cache artifact version is incompatible".to_owned(),
+            },
         }
     }
 }
@@ -511,9 +480,7 @@ impl CacheContext {
     /// Validates the context.
     pub fn validate(&self) -> Result<(), CacheError> {
         if self.code_hash == 0 {
-            return Err(CacheError::InvalidContext(
-                "code_hash must be non-zero",
-            ));
+            return Err(CacheError::InvalidContext("code_hash must be non-zero"));
         }
 
         if self.decoder_version == 0 {
@@ -535,9 +502,7 @@ impl CacheContext {
         }
 
         if self.api_version == Version::zero() {
-            return Err(CacheError::InvalidContext(
-                "api_version must be non-zero",
-            ));
+            return Err(CacheError::InvalidContext("api_version must be non-zero"));
         }
 
         let expected_cache_version = ArtifactKind::Cache.current_version();
@@ -552,10 +517,7 @@ impl CacheContext {
             });
         }
 
-        if !self
-            .api_version
-            .is_compatible_with(Version::current())
-        {
+        if !self.api_version.is_compatible_with(Version::current()) {
             return Err(CacheError::VersionMismatch {
                 expected: Version::current(),
                 actual: self.api_version,
@@ -765,19 +727,13 @@ impl<K, V> CacheState<K, V> {
     fn next_sequence(&mut self) -> u64 {
         let sequence = self.next_sequence;
 
-        self.next_sequence = self
-            .next_sequence
-            .checked_add(1)
-            .unwrap_or(u64::MAX);
+        self.next_sequence = self.next_sequence.checked_add(1).unwrap_or(u64::MAX);
 
         sequence
     }
 
     fn bump_generation(&mut self) {
-        self.generation = self
-            .generation
-            .checked_add(1)
-            .unwrap_or(u64::MAX);
+        self.generation = self.generation.checked_add(1).unwrap_or(u64::MAX);
 
         self.stats.generation = self.generation;
     }
@@ -829,10 +785,7 @@ where
     V: CacheValue,
 {
     /// Creates a cache using the canonical QEC resource policy.
-    pub fn new(
-        config: CacheConfig,
-        limits: QecLimits,
-    ) -> Result<Self, CacheError> {
+    pub fn new(config: CacheConfig, limits: QecLimits) -> Result<Self, CacheError> {
         Self::with_integrity_and_accounting(
             config,
             limits,
@@ -863,13 +816,9 @@ where
         accounting: Arc<dyn CacheAccounting>,
     ) -> Result<Self, CacheError> {
         config.validate()?;
-        limits
-            .validate()
-            .map_err(|_| {
-                CacheError::InvalidConfiguration(
-                    "invalid canonical QEC resource policy",
-                )
-            })?;
+        limits.validate().map_err(|_| {
+            CacheError::InvalidConfiguration("invalid canonical QEC resource policy")
+        })?;
 
         Ok(Self {
             config,
@@ -922,12 +871,7 @@ where
     /// - existing data is not removed until admission succeeds;
     /// - protected entries are never evicted unless configured;
     /// - runtime accounting is reserved before committing the new entry.
-    pub fn insert(
-        &self,
-        key: K,
-        value: V,
-        context: CacheContext,
-    ) -> Result<bool, CacheError> {
+    pub fn insert(&self, key: K, value: V, context: CacheContext) -> Result<bool, CacheError> {
         context.validate()?;
 
         let size_bytes = value.estimated_size_bytes();
@@ -941,9 +885,7 @@ where
             });
         }
 
-        let fingerprint = self
-            .integrity
-            .fingerprint(&value.integrity_bytes());
+        let fingerprint = self.integrity.fingerprint(&value.integrity_bytes());
 
         let now = Instant::now();
 
@@ -1000,30 +942,18 @@ where
         if final_entries > self.config.max_entries {
             return Err(CacheError::AdmissionBlocked {
                 required_bytes: size_bytes,
-                available_bytes: self
-                    .limits
-                    .max_memory_bytes
-                    .saturating_sub(state.bytes),
+                available_bytes: self.limits.max_memory_bytes.saturating_sub(state.bytes),
                 required_entries: final_entries,
-                available_entries: self
-                    .config
-                    .max_entries
-                    .saturating_sub(state.entries.len()),
+                available_entries: self.config.max_entries.saturating_sub(state.entries.len()),
             });
         }
 
         if final_bytes > self.limits.max_memory_bytes {
             return Err(CacheError::AdmissionBlocked {
                 required_bytes: size_bytes,
-                available_bytes: self
-                    .limits
-                    .max_memory_bytes
-                    .saturating_sub(state.bytes),
+                available_bytes: self.limits.max_memory_bytes.saturating_sub(state.bytes),
                 required_entries: final_entries,
-                available_entries: self
-                    .config
-                    .max_entries
-                    .saturating_sub(state.entries.len()),
+                available_entries: self.config.max_entries.saturating_sub(state.entries.len()),
             });
         }
 
@@ -1082,15 +1012,9 @@ where
         let replaced = current_old_size != 0;
 
         if replaced {
-            state.stats.replacements = state
-                .stats
-                .replacements
-                .saturating_add(1);
+            state.stats.replacements = state.stats.replacements.saturating_add(1);
         } else {
-            state.stats.insertions = state
-                .stats
-                .insertions
-                .saturating_add(1);
+            state.stats.insertions = state.stats.insertions.saturating_add(1);
         }
 
         state.update_stats();
@@ -1105,11 +1029,7 @@ where
         value: V,
         context: CacheContext,
     ) -> Result<bool, CacheError> {
-        let replaced = self.insert(
-            key.clone(),
-            value,
-            context,
-        )?;
+        let replaced = self.insert(key.clone(), value, context)?;
 
         let mut state = self.lock_state()?;
 
@@ -1125,11 +1045,7 @@ where
     /// An incompatible entry is a cache miss, not a correctness failure.
     ///
     /// Corrupt entries are removed and reported as `IntegrityFailure`.
-    pub fn get(
-        &self,
-        key: &K,
-        context: &CacheContext,
-    ) -> Result<Option<V>, CacheError> {
+    pub fn get(&self, key: &K, context: &CacheContext) -> Result<Option<V>, CacheError> {
         context.validate()?;
 
         let now = Instant::now();
@@ -1137,39 +1053,21 @@ where
         let mut state = self.lock_state()?;
 
         let expired = match state.entries.get(key) {
-            Some(entry) => {
-                entry_expired(
-                    entry,
-                    now,
-                    self.config.ttl,
-                )
-            }
+            Some(entry) => entry_expired(entry, now, self.config.ttl),
 
             None => {
-                state.stats.misses = state
-                    .stats
-                    .misses
-                    .saturating_add(1);
+                state.stats.misses = state.stats.misses.saturating_add(1);
 
                 return Ok(None);
             }
         };
 
         if expired {
-            self.remove_internal(
-                &mut state,
-                key,
-            )?;
+            self.remove_internal(&mut state, key)?;
 
-            state.stats.expirations = state
-                .stats
-                .expirations
-                .saturating_add(1);
+            state.stats.expirations = state.stats.expirations.saturating_add(1);
 
-            state.stats.misses = state
-                .stats
-                .misses
-                .saturating_add(1);
+            state.stats.misses = state.stats.misses.saturating_add(1);
 
             state.bump_generation();
             state.update_stats();
@@ -1183,10 +1081,7 @@ where
         };
 
         if !compatible {
-            state.stats.misses = state
-                .stats
-                .misses
-                .saturating_add(1);
+            state.stats.misses = state.stats.misses.saturating_add(1);
 
             return Ok(None);
         }
@@ -1195,16 +1090,9 @@ where
          * Integrity verification is performed before updating access state.
          */
         let integrity_valid = if self.config.verify_integrity {
-            let entry = state
-                .entries
-                .get(key)
-                .ok_or(CacheError::NotFound)?;
+            let entry = state.entries.get(key).ok_or(CacheError::NotFound)?;
 
-            let fingerprint = self
-                .integrity
-                .fingerprint(
-                    &entry.value.integrity_bytes(),
-                );
+            let fingerprint = self.integrity.fingerprint(&entry.value.integrity_bytes());
 
             fingerprint == entry.fingerprint
         } else {
@@ -1212,20 +1100,11 @@ where
         };
 
         if !integrity_valid {
-            self.remove_internal(
-                &mut state,
-                key,
-            )?;
+            self.remove_internal(&mut state, key)?;
 
-            state.stats.integrity_failures = state
-                .stats
-                .integrity_failures
-                .saturating_add(1);
+            state.stats.integrity_failures = state.stats.integrity_failures.saturating_add(1);
 
-            state.stats.misses = state
-                .stats
-                .misses
-                .saturating_add(1);
+            state.stats.misses = state.stats.misses.saturating_add(1);
 
             state.bump_generation();
             state.update_stats();
@@ -1235,20 +1114,14 @@ where
 
         let sequence = state.next_sequence();
 
-        let entry = state
-            .entries
-            .get_mut(key)
-            .ok_or(CacheError::NotFound)?;
+        let entry = state.entries.get_mut(key).ok_or(CacheError::NotFound)?;
 
         entry.last_access = now;
         entry.sequence = sequence;
 
         let value = entry.value.clone();
 
-        state.stats.hits = state
-            .stats
-            .hits
-            .saturating_add(1);
+        state.stats.hits = state.stats.hits.saturating_add(1);
 
         Ok(Some(value))
     }
@@ -1267,10 +1140,7 @@ where
     where
         F: FnOnce() -> Result<V, CacheError>,
     {
-        if let Some(value) = self.get(
-            &key,
-            &context,
-        )? {
+        if let Some(value) = self.get(&key, &context)? {
             return Ok(value);
         }
 
@@ -1281,27 +1151,19 @@ where
          * result. Therefore return the computed value if caching cannot admit
          * it for a normal capacity reason.
          */
-        match self.insert(
-            key,
-            value.clone(),
-            context,
-        ) {
+        match self.insert(key, value.clone(), context) {
             Ok(_) => Ok(value),
 
-            Err(
-                CacheError::EntryTooLarge { .. }
-                | CacheError::AdmissionBlocked { .. },
-            ) => Ok(value),
+            Err(CacheError::EntryTooLarge { .. } | CacheError::AdmissionBlocked { .. }) => {
+                Ok(value)
+            }
 
             Err(error) => Err(error),
         }
     }
 
     /// Pins an existing entry.
-    pub fn pin(
-        &self,
-        key: &K,
-    ) -> Result<bool, CacheError> {
+    pub fn pin(&self, key: &K) -> Result<bool, CacheError> {
         let mut state = self.lock_state()?;
 
         match state.entries.get_mut(key) {
@@ -1315,10 +1177,7 @@ where
     }
 
     /// Unpins an existing entry.
-    pub fn unpin(
-        &self,
-        key: &K,
-    ) -> Result<bool, CacheError> {
+    pub fn unpin(&self, key: &K) -> Result<bool, CacheError> {
         let mut state = self.lock_state()?;
 
         match state.entries.get_mut(key) {
@@ -1332,22 +1191,13 @@ where
     }
 
     /// Invalidates one cache entry.
-    pub fn invalidate(
-        &self,
-        key: &K,
-    ) -> Result<bool, CacheError> {
+    pub fn invalidate(&self, key: &K) -> Result<bool, CacheError> {
         let mut state = self.lock_state()?;
 
-        let removed = self.remove_internal(
-            &mut state,
-            key,
-        )?;
+        let removed = self.remove_internal(&mut state, key)?;
 
         if removed {
-            state.stats.invalidations = state
-                .stats
-                .invalidations
-                .saturating_add(1);
+            state.stats.invalidations = state.stats.invalidations.saturating_add(1);
 
             state.bump_generation();
             state.update_stats();
@@ -1357,10 +1207,7 @@ where
     }
 
     /// Invalidates all entries belonging to a context.
-    pub fn invalidate_context(
-        &self,
-        context: &CacheContext,
-    ) -> Result<usize, CacheError> {
+    pub fn invalidate_context(&self, context: &CacheContext) -> Result<usize, CacheError> {
         context.validate()?;
 
         let mut state = self.lock_state()?;
@@ -1380,19 +1227,13 @@ where
         let mut removed = 0usize;
 
         for key in keys {
-            if self.remove_internal(
-                &mut state,
-                &key,
-            )? {
+            if self.remove_internal(&mut state, &key)? {
                 removed = removed.saturating_add(1);
             }
         }
 
         if removed != 0 {
-            state.stats.invalidations = state
-                .stats
-                .invalidations
-                .saturating_add(removed as u64);
+            state.stats.invalidations = state.stats.invalidations.saturating_add(removed as u64);
 
             state.bump_generation();
             state.update_stats();
@@ -1435,11 +1276,7 @@ where
             .entries
             .iter()
             .filter_map(|(key, entry)| {
-                if entry_expired(
-                    entry,
-                    now,
-                    Some(ttl),
-                ) {
+                if entry_expired(entry, now, Some(ttl)) {
                     Some(key.clone())
                 } else {
                     None
@@ -1450,19 +1287,13 @@ where
         let mut removed = 0usize;
 
         for key in keys {
-            if self.remove_internal(
-                &mut state,
-                &key,
-            )? {
+            if self.remove_internal(&mut state, &key)? {
                 removed = removed.saturating_add(1);
             }
         }
 
         if removed != 0 {
-            state.stats.expirations = state
-                .stats
-                .expirations
-                .saturating_add(removed as u64);
+            state.stats.expirations = state.stats.expirations.saturating_add(removed as u64);
 
             state.bump_generation();
             state.update_stats();
@@ -1480,35 +1311,19 @@ where
     // Internal operations
     // ------------------------------------------------------------------------
 
-    fn lock_state(
-        &self,
-    ) -> Result<
-        std::sync::MutexGuard<'_, CacheState<K, V>>,
-        CacheError,
-    > {
-        self.state
-            .lock()
-            .map_err(|_| CacheError::LockPoisoned)
+    fn lock_state(&self) -> Result<std::sync::MutexGuard<'_, CacheState<K, V>>, CacheError> {
+        self.state.lock().map_err(|_| CacheError::LockPoisoned)
     }
 
-    fn increment_rejected_entries(
-        &self,
-    ) -> Result<(), CacheError> {
+    fn increment_rejected_entries(&self) -> Result<(), CacheError> {
         let mut state = self.lock_state()?;
 
-        state.stats.rejected_entries = state
-            .stats
-            .rejected_entries
-            .saturating_add(1);
+        state.stats.rejected_entries = state.stats.rejected_entries.saturating_add(1);
 
         Ok(())
     }
 
-    fn remove_internal(
-        &self,
-        state: &mut CacheState<K, V>,
-        key: &K,
-    ) -> Result<bool, CacheError> {
+    fn remove_internal(&self, state: &mut CacheState<K, V>, key: &K) -> Result<bool, CacheError> {
         let entry = match state.entries.remove(key) {
             Some(entry) => entry,
             None => return Ok(false),
@@ -1519,8 +1334,7 @@ where
             .checked_sub(entry.size_bytes)
             .ok_or(CacheError::ResourceAccountingOverflow)?;
 
-        self.accounting
-            .release_cache_bytes(entry.size_bytes)?;
+        self.accounting.release_cache_bytes(entry.size_bytes)?;
 
         Ok(true)
     }
@@ -1545,39 +1359,26 @@ where
                 Some(key) => key,
 
                 None => {
-                    return Err(
-                        CacheError::AdmissionBlocked {
-                            required_bytes: incoming_size,
-                            available_bytes: self
-                                .limits
-                                .max_memory_bytes
-                                .saturating_sub(
-                                    state.bytes,
-                                ),
-                            required_entries: target_entries,
-                            available_entries: self
-                                .config
-                                .max_entries
-                                .saturating_sub(
-                                    state.entries.len(),
-                                ),
-                        },
-                    );
+                    return Err(CacheError::AdmissionBlocked {
+                        required_bytes: incoming_size,
+                        available_bytes: self.limits.max_memory_bytes.saturating_sub(state.bytes),
+                        required_entries: target_entries,
+                        available_entries: self
+                            .config
+                            .max_entries
+                            .saturating_sub(state.entries.len()),
+                    });
                 }
             };
 
-            let removed = state
-                .entries
-                .remove(&key)
-                .ok_or(CacheError::NotFound)?;
+            let removed = state.entries.remove(&key).ok_or(CacheError::NotFound)?;
 
             state.bytes = state
                 .bytes
                 .checked_sub(removed.size_bytes)
                 .ok_or(CacheError::ResourceAccountingOverflow)?;
 
-            self.accounting
-                .release_cache_bytes(removed.size_bytes)?;
+            self.accounting.release_cache_bytes(removed.size_bytes)?;
 
             target_entries = if state.entries.contains_key(&key) {
                 state.entries.len()
@@ -1589,26 +1390,22 @@ where
              * Recompute rather than relying on stale arithmetic. This is
              * important for correctness when several entries are evicted.
              */
-            target_entries = state
-                .entries
-                .len()
-                .saturating_add(
-                    if state.entries.contains_key(&key) {
+            target_entries =
+                state
+                    .entries
+                    .len()
+                    .saturating_add(if state.entries.contains_key(&key) {
                         0
                     } else {
                         1
-                    },
-                );
+                    });
 
             target_bytes = state
                 .bytes
                 .checked_add(incoming_size)
                 .ok_or(CacheError::ResourceAccountingOverflow)?;
 
-            state.stats.evictions = state
-                .stats
-                .evictions
-                .saturating_add(1);
+            state.stats.evictions = state.stats.evictions.saturating_add(1);
 
             state.update_stats();
         }
@@ -1616,39 +1413,26 @@ where
         Ok(())
     }
 
-    fn select_eviction_candidate(
-        &self,
-        state: &CacheState<K, V>,
-    ) -> Option<K> {
+    fn select_eviction_candidate(&self, state: &CacheState<K, V>) -> Option<K> {
         let mut candidate: Option<(&K, &CacheEntry<V>)> = None;
 
         for (key, entry) in &state.entries {
-            if entry.pinned
-                && !self.config.allow_pinned_eviction
-            {
+            if entry.pinned && !self.config.allow_pinned_eviction {
                 continue;
             }
 
             let should_replace = match candidate {
                 None => true,
 
-                Some((_, current)) => {
-                    match self.config.eviction_policy {
-                        EvictionPolicy::Lru => {
-                            entry.last_access < current.last_access
-                                || (
-                                    entry.last_access
-                                        == current.last_access
-                                    && entry.sequence
-                                        < current.sequence
-                                )
-                        }
-
-                        EvictionPolicy::Fifo => {
-                            entry.sequence < current.sequence
-                        }
+                Some((_, current)) => match self.config.eviction_policy {
+                    EvictionPolicy::Lru => {
+                        entry.last_access < current.last_access
+                            || (entry.last_access == current.last_access
+                                && entry.sequence < current.sequence)
                     }
-                }
+
+                    EvictionPolicy::Fifo => entry.sequence < current.sequence,
+                },
             };
 
             if should_replace {
@@ -1667,10 +1451,7 @@ where
 const FNV_OFFSET: u64 = 0xcbf29ce484222325;
 const FNV_PRIME: u64 = 0x100000001b3;
 
-fn hash_u64(
-    mut hash: u64,
-    value: u64,
-) -> u64 {
+fn hash_u64(mut hash: u64, value: u64) -> u64 {
     for byte in value.to_le_bytes() {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(FNV_PRIME);
@@ -1679,15 +1460,9 @@ fn hash_u64(
     hash
 }
 
-fn entry_expired<V>(
-    entry: &CacheEntry<V>,
-    now: Instant,
-    ttl: Option<Duration>,
-) -> bool {
+fn entry_expired<V>(entry: &CacheEntry<V>, now: Instant, ttl: Option<Duration>) -> bool {
     match ttl {
-        Some(ttl) => {
-            now.duration_since(entry.created_at) >= ttl
-        }
+        Some(ttl) => now.duration_since(entry.created_at) >= ttl,
 
         None => false,
     }
@@ -1749,10 +1524,7 @@ mod tests {
         }
     }
 
-    fn cache(
-        max_entries: usize,
-        max_memory: u64,
-    ) -> QecCache<String, BytesValue> {
+    fn cache(max_entries: usize, max_memory: u64) -> QecCache<String, BytesValue> {
         let config = CacheConfig {
             max_entries,
             ..CacheConfig::default()
@@ -1761,11 +1533,7 @@ mod tests {
         let mut limits = QecLimits::default();
         limits.max_memory_bytes = max_memory;
 
-        QecCache::new(
-            config,
-            limits,
-        )
-        .expect("valid cache")
+        QecCache::new(config, limits).expect("valid cache")
     }
 
     #[test]
@@ -1776,25 +1544,11 @@ mod tests {
 
         let value = BytesValue::new(vec![1, 2, 3]);
 
-        assert!(
-            !cache
-                .insert(
-                    key.clone(),
-                    value.clone(),
-                    context(),
-                )
-                .expect("insert")
-        );
+        assert!(!cache
+            .insert(key.clone(), value.clone(), context(),)
+            .expect("insert"));
 
-        assert_eq!(
-            cache
-                .get(
-                    &key,
-                    &context(),
-                )
-                .expect("lookup"),
-            Some(value)
-        );
+        assert_eq!(cache.get(&key, &context(),).expect("lookup"), Some(value));
     }
 
     #[test]
@@ -1804,36 +1558,20 @@ mod tests {
         let key = "decoder".to_owned();
 
         cache
-            .insert(
-                key.clone(),
-                BytesValue::new(vec![1]),
-                context(),
-            )
+            .insert(key.clone(), BytesValue::new(vec![1]), context())
             .expect("insert");
 
         let mut incompatible = context();
         incompatible.decoder_version = 99;
 
-        assert_eq!(
-            cache
-                .get(
-                    &key,
-                    &incompatible,
-                )
-                .expect("lookup"),
-            None
-        );
+        assert_eq!(cache.get(&key, &incompatible,).expect("lookup"), None);
     }
 
     #[test]
     fn memory_budget_is_enforced() {
         let cache = cache(8, 4);
 
-        let result = cache.insert(
-            "large".to_owned(),
-            BytesValue::new(vec![0; 5]),
-            context(),
-        );
+        let result = cache.insert("large".to_owned(), BytesValue::new(vec![0; 5]), context());
 
         assert_eq!(
             result,
@@ -1853,70 +1591,36 @@ mod tests {
         let mut limits = QecLimits::default();
         limits.max_memory_bytes = 1024;
 
-        let cache = QecCache::<String, BytesValue>::new(
-            config,
-            limits,
-        )
-        .expect("cache");
+        let cache = QecCache::<String, BytesValue>::new(config, limits).expect("cache");
 
         cache
-            .insert(
-                "a".to_owned(),
-                BytesValue::new(vec![1]),
-                context(),
-            )
+            .insert("a".to_owned(), BytesValue::new(vec![1]), context())
             .expect("a");
 
         cache
-            .insert(
-                "b".to_owned(),
-                BytesValue::new(vec![2]),
-                context(),
-            )
+            .insert("b".to_owned(), BytesValue::new(vec![2]), context())
             .expect("b");
 
         cache
-            .insert(
-                "c".to_owned(),
-                BytesValue::new(vec![3]),
-                context(),
-            )
+            .insert("c".to_owned(), BytesValue::new(vec![3]), context())
             .expect("c");
 
-        assert_eq!(
-            cache.len().expect("length"),
-            2
-        );
+        assert_eq!(cache.len().expect("length"), 2);
 
-        assert!(
-            cache
-                .get(
-                    &"a".to_owned(),
-                    &context(),
-                )
-                .expect("lookup")
-                .is_none()
-        );
+        assert!(cache
+            .get(&"a".to_owned(), &context(),)
+            .expect("lookup")
+            .is_none());
 
-        assert!(
-            cache
-                .get(
-                    &"b".to_owned(),
-                    &context(),
-                )
-                .expect("lookup")
-                .is_some()
-        );
+        assert!(cache
+            .get(&"b".to_owned(), &context(),)
+            .expect("lookup")
+            .is_some());
 
-        assert!(
-            cache
-                .get(
-                    &"c".to_owned(),
-                    &context(),
-                )
-                .expect("lookup")
-                .is_some()
-        );
+        assert!(cache
+            .get(&"c".to_owned(), &context(),)
+            .expect("lookup")
+            .is_some());
     }
 
     #[test]
@@ -1926,30 +1630,15 @@ mod tests {
         let key = "same".to_owned();
 
         cache
-            .insert(
-                key.clone(),
-                BytesValue::new(vec![1]),
-                context(),
-            )
+            .insert(key.clone(), BytesValue::new(vec![1]), context())
             .expect("first");
 
-        assert!(
-            cache
-                .insert(
-                    key.clone(),
-                    BytesValue::new(vec![2]),
-                    context(),
-                )
-                .expect("replacement")
-        );
+        assert!(cache
+            .insert(key.clone(), BytesValue::new(vec![2]), context(),)
+            .expect("replacement"));
 
         assert_eq!(
-            cache
-                .get(
-                    &key,
-                    &context(),
-                )
-                .expect("lookup"),
+            cache.get(&key, &context(),).expect("lookup"),
             Some(BytesValue::new(vec![2]))
         );
     }
@@ -1959,33 +1648,17 @@ mod tests {
         let cache = cache(1, 1024);
 
         cache
-            .insert_pinned(
-                "a".to_owned(),
-                BytesValue::new(vec![1]),
-                context(),
-            )
+            .insert_pinned("a".to_owned(), BytesValue::new(vec![1]), context())
             .expect("insert");
 
-        let result = cache.insert(
-            "b".to_owned(),
-            BytesValue::new(vec![2]),
-            context(),
-        );
+        let result = cache.insert("b".to_owned(), BytesValue::new(vec![2]), context());
 
-        assert!(matches!(
-            result,
-            Err(CacheError::AdmissionBlocked { .. })
-        ));
+        assert!(matches!(result, Err(CacheError::AdmissionBlocked { .. })));
 
-        assert!(
-            cache
-                .get(
-                    &"a".to_owned(),
-                    &context(),
-                )
-                .expect("lookup")
-                .is_some()
-        );
+        assert!(cache
+            .get(&"a".to_owned(), &context(),)
+            .expect("lookup")
+            .is_some());
     }
 
     #[test]
@@ -1993,28 +1666,14 @@ mod tests {
         let cache = cache(8, 1024);
 
         cache
-            .insert(
-                "a".to_owned(),
-                BytesValue::new(vec![1, 2, 3]),
-                context(),
-            )
+            .insert("a".to_owned(), BytesValue::new(vec![1, 2, 3]), context())
             .expect("insert");
 
-        assert_eq!(
-            cache
-                .memory_usage_bytes()
-                .expect("memory"),
-            3
-        );
+        assert_eq!(cache.memory_usage_bytes().expect("memory"), 3);
 
         cache.clear().expect("clear");
 
-        assert_eq!(
-            cache
-                .memory_usage_bytes()
-                .expect("memory"),
-            0
-        );
+        assert_eq!(cache.memory_usage_bytes().expect("memory"), 0);
     }
 
     #[test]
@@ -2022,26 +1681,14 @@ mod tests {
         let cache = cache(8, 1024);
 
         cache
-            .insert(
-                "a".to_owned(),
-                BytesValue::new(vec![1]),
-                context(),
-            )
+            .insert("a".to_owned(), BytesValue::new(vec![1]), context())
             .expect("insert");
 
-        let before = cache
-            .generation()
-            .expect("generation");
+        let before = cache.generation().expect("generation");
 
-        cache
-            .invalidate(
-                &"a".to_owned(),
-            )
-            .expect("invalidate");
+        cache.invalidate(&"a".to_owned()).expect("invalidate");
 
-        let after = cache
-            .generation()
-            .expect("generation");
+        let after = cache.generation().expect("generation");
 
         assert!(after > before);
     }
@@ -2056,19 +1703,11 @@ mod tests {
 
     #[test]
     fn bytes_value_reports_size() {
-        let value = BytesValue::new(
-            vec![1, 2, 3, 4],
-        );
+        let value = BytesValue::new(vec![1, 2, 3, 4]);
 
-        assert_eq!(
-            value.estimated_size_bytes(),
-            4
-        );
+        assert_eq!(value.estimated_size_bytes(), 4);
 
-        assert_eq!(
-            value.integrity_bytes(),
-            vec![1, 2, 3, 4]
-        );
+        assert_eq!(value.integrity_bytes(), vec![1, 2, 3, 4]);
     }
 
     #[test]
@@ -2076,40 +1715,23 @@ mod tests {
         let cache = cache(8, 2);
 
         let value = cache
-            .get_or_insert_with(
-                "large".to_owned(),
-                context(),
-                || {
-                    Ok(BytesValue::new(
-                        vec![1, 2, 3],
-                    ))
-                },
-            )
+            .get_or_insert_with("large".to_owned(), context(), || {
+                Ok(BytesValue::new(vec![1, 2, 3]))
+            })
             .expect("computed value");
 
-        assert_eq!(
-            value.as_bytes(),
-            &[1, 2, 3]
-        );
+        assert_eq!(value.as_bytes(), &[1, 2, 3]);
 
-        assert!(
-            cache
-                .get(
-                    &"large".to_owned(),
-                    &context(),
-                )
-                .expect("lookup")
-                .is_none()
-        );
+        assert!(cache
+            .get(&"large".to_owned(), &context(),)
+            .expect("lookup")
+            .is_none());
     }
 
     #[test]
     fn schema_version_matches_canonical_version_module() {
         assert_eq!(
-            QecCache::<
-                String,
-                BytesValue,
-            >::schema_version(),
+            QecCache::<String, BytesValue>::schema_version(),
             ArtifactKind::Cache.current_version()
         );
     }

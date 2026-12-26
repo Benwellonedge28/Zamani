@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -114,11 +113,7 @@ impl<Id> WorkUnit<Id> {
     /// Work units sharing an affinity key are preferentially grouped
     /// together. Affinity is a heuristic, not a correctness constraint.
     #[must_use]
-    pub fn new(
-        id: Id,
-        estimated_work: WorkEstimate,
-        affinity: Option<String>,
-    ) -> Self {
+    pub fn new(id: Id, estimated_work: WorkEstimate, affinity: Option<String>) -> Self {
         Self {
             id,
             estimated_work,
@@ -167,11 +162,7 @@ impl<Id> Dependency<Id> {
     /// communication penalty for this edge. It does not mean that physical
     /// communication is necessarily free.
     #[must_use]
-    pub fn new(
-        source: Id,
-        destination: Id,
-        communication_cost: WorkEstimate,
-    ) -> Self {
+    pub fn new(source: Id, destination: Id, communication_cost: WorkEstimate) -> Self {
         Self {
             source,
             destination,
@@ -263,15 +254,8 @@ impl PartitionBudget {
         self
     }
 
-    fn validate<Id>(
-        self,
-        workload: &WorkloadGraph<Id>,
-    ) -> Result<(), PartitionError> {
-        check_budget(
-            "work units",
-            workload.units.len(),
-            self.max_work_units,
-        )?;
+    fn validate<Id>(self, workload: &WorkloadGraph<Id>) -> Result<(), PartitionError> {
+        check_budget("work units", workload.units.len(), self.max_work_units)?;
 
         check_budget(
             "dependencies",
@@ -306,10 +290,7 @@ impl<Id> WorkloadGraph<Id> {
     /// Structural validation occurs when the graph is partitioned. This
     /// allows graph construction to remain independent of partition policy.
     #[must_use]
-    pub fn new(
-        units: Vec<WorkUnit<Id>>,
-        dependencies: Vec<Dependency<Id>>,
-    ) -> Self {
+    pub fn new(units: Vec<WorkUnit<Id>>, dependencies: Vec<Dependency<Id>>) -> Self {
         Self {
             units,
             dependencies,
@@ -366,30 +347,21 @@ impl PartitionPolicy {
     /// A value of zero is invalid when the workload is non-empty. For an
     /// empty workload, the result contains zero partitions.
     #[must_use]
-    pub const fn with_target_partition_count(
-        mut self,
-        count: Option<usize>,
-    ) -> Self {
+    pub const fn with_target_partition_count(mut self, count: Option<usize>) -> Self {
         self.target_partition_count = count;
         self
     }
 
     /// Sets an optional maximum estimated work per partition.
     #[must_use]
-    pub const fn with_max_work_per_partition(
-        mut self,
-        limit: Option<WorkEstimate>,
-    ) -> Self {
+    pub const fn with_max_work_per_partition(mut self, limit: Option<WorkEstimate>) -> Self {
         self.max_work_per_partition = limit;
         self
     }
 
     /// Sets an optional maximum number of work units per partition.
     #[must_use]
-    pub const fn with_max_units_per_partition(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_units_per_partition(mut self, limit: Option<usize>) -> Self {
         self.max_units_per_partition = limit;
         self
     }
@@ -529,10 +501,7 @@ impl<Id> PartitionPlan<Id> {
     /// Returns an error if units are missing, duplicated, unknown, or
     /// assigned inconsistently, or if dependency-boundary information
     /// does not match the supplied graph.
-    pub fn validate_against(
-        &self,
-        workload: &WorkloadGraph<Id>,
-    ) -> Result<(), PartitionError>
+    pub fn validate_against(&self, workload: &WorkloadGraph<Id>) -> Result<(), PartitionError>
     where
         Id: Clone + Ord,
     {
@@ -871,9 +840,7 @@ where
     let mut adjacency: BTreeMap<Id, Vec<(Id, WorkEstimate)>> = BTreeMap::new();
 
     for edge in &sorted_dependencies {
-        if !units_by_id.contains_key(&edge.source)
-            || !units_by_id.contains_key(&edge.destination)
-        {
+        if !units_by_id.contains_key(&edge.source) || !units_by_id.contains_key(&edge.destination) {
             return Err(PartitionError::UnknownWorkUnit);
         }
 
@@ -921,9 +888,7 @@ where
                 .get(&unit.id)
                 .into_iter()
                 .flatten()
-                .filter(|(neighbor, _)| {
-                    owner_by_unit.get(neighbor) == Some(&partition.id)
-                })
+                .filter(|(neighbor, _)| owner_by_unit.get(neighbor) == Some(&partition.id))
                 .try_fold(0_u128, |sum, (_, cost)| sum.checked_add(*cost))
                 .ok_or(PartitionError::ArithmeticOverflow)?;
 
@@ -1102,12 +1067,8 @@ mod tests {
     fn empty_workload_produces_empty_plan() {
         let graph = WorkloadGraph::<u64>::new(Vec::new(), Vec::new());
 
-        let plan = partition_workload(
-            &graph,
-            PartitionPolicy::new(),
-            PartitionBudget::unlimited(),
-        )
-        .expect("empty workload should be valid");
+        let plan = partition_workload(&graph, PartitionPolicy::new(), PartitionBudget::unlimited())
+            .expect("empty workload should be valid");
 
         assert!(plan.is_empty());
         assert_eq!(plan.dependency_count(), 0);
@@ -1116,10 +1077,7 @@ mod tests {
 
     #[test]
     fn every_work_unit_is_preserved() {
-        let graph = WorkloadGraph::new(
-            vec![unit(3, 7), unit(1, 2), unit(2, 5)],
-            Vec::new(),
-        );
+        let graph = WorkloadGraph::new(vec![unit(3, 7), unit(1, 2), unit(2, 5)], Vec::new());
 
         let plan = partition_workload(
             &graph,
@@ -1142,10 +1100,8 @@ mod tests {
 
     #[test]
     fn cross_partition_dependencies_are_reported() {
-        let graph = WorkloadGraph::new(
-            vec![unit(1, 4), unit(2, 4)],
-            vec![Dependency::new(1, 2, 9)],
-        );
+        let graph =
+            WorkloadGraph::new(vec![unit(1, 4), unit(2, 4)], vec![Dependency::new(1, 2, 9)]);
 
         let plan = partition_workload(
             &graph,
@@ -1168,42 +1124,27 @@ mod tests {
 
     #[test]
     fn dependencies_with_unknown_endpoints_are_rejected() {
-        let graph = WorkloadGraph::new(
-            vec![unit(1, 1)],
-            vec![Dependency::new(1, 99, 1)],
-        );
+        let graph = WorkloadGraph::new(vec![unit(1, 1)], vec![Dependency::new(1, 99, 1)]);
 
-        let result = partition_workload(
-            &graph,
-            PartitionPolicy::new(),
-            PartitionBudget::unlimited(),
-        );
+        let result =
+            partition_workload(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
         assert_eq!(result, Err(PartitionError::UnknownWorkUnit));
     }
 
     #[test]
     fn duplicate_work_unit_identifiers_are_rejected() {
-        let graph = WorkloadGraph::new(
-            vec![unit(1, 1), unit(1, 2)],
-            Vec::new(),
-        );
+        let graph = WorkloadGraph::new(vec![unit(1, 1), unit(1, 2)], Vec::new());
 
-        let result = partition_workload(
-            &graph,
-            PartitionPolicy::new(),
-            PartitionBudget::unlimited(),
-        );
+        let result =
+            partition_workload(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
         assert_eq!(result, Err(PartitionError::DuplicateWorkUnit));
     }
 
     #[test]
     fn budget_exhaustion_is_not_reported_as_success() {
-        let graph = WorkloadGraph::new(
-            vec![unit(1, 1), unit(2, 1)],
-            Vec::new(),
-        );
+        let graph = WorkloadGraph::new(vec![unit(1, 1), unit(2, 1)], Vec::new());
 
         let result = partition_workload(
             &graph,
@@ -1243,16 +1184,10 @@ mod tests {
 
     #[test]
     fn arithmetic_overflow_is_reported() {
-        let graph = WorkloadGraph::new(
-            vec![unit(1, u128::MAX), unit(2, 1)],
-            Vec::new(),
-        );
+        let graph = WorkloadGraph::new(vec![unit(1, u128::MAX), unit(2, 1)], Vec::new());
 
-        let result = partition_workload(
-            &graph,
-            PartitionPolicy::new(),
-            PartitionBudget::unlimited(),
-        );
+        let result =
+            partition_workload(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
         assert_eq!(result, Err(PartitionError::ArithmeticOverflow));
     }
@@ -1261,52 +1196,34 @@ mod tests {
     fn result_is_independent_of_input_order() {
         let first = WorkloadGraph::new(
             vec![unit(1, 3), unit(2, 5), unit(3, 7)],
-            vec![
-                Dependency::new(1, 2, 4),
-                Dependency::new(2, 3, 6),
-            ],
+            vec![Dependency::new(1, 2, 4), Dependency::new(2, 3, 6)],
         );
 
         let second = WorkloadGraph::new(
             vec![unit(3, 7), unit(1, 3), unit(2, 5)],
-            vec![
-                Dependency::new(2, 3, 6),
-                Dependency::new(1, 2, 4),
-            ],
+            vec![Dependency::new(2, 3, 6), Dependency::new(1, 2, 4)],
         );
 
         let policy = PartitionPolicy::new()
             .with_target_partition_count(Some(2))
             .with_strategy(PartitionStrategy::LocalityFirst);
 
-        let left = partition_workload(
-            &first,
-            policy,
-            PartitionBudget::unlimited(),
-        )
-        .expect("first graph should partition");
+        let left = partition_workload(&first, policy, PartitionBudget::unlimited())
+            .expect("first graph should partition");
 
-        let right = partition_workload(
-            &second,
-            policy,
-            PartitionBudget::unlimited(),
-        )
-        .expect("second graph should partition");
+        let right = partition_workload(&second, policy, PartitionBudget::unlimited())
+            .expect("second graph should partition");
 
         assert_eq!(left, right);
     }
 
     #[test]
     fn explicit_partition_capacity_is_enforced() {
-        let graph = WorkloadGraph::new(
-            vec![unit(1, 1), unit(2, 1), unit(3, 1)],
-            Vec::new(),
-        );
+        let graph = WorkloadGraph::new(vec![unit(1, 1), unit(2, 1), unit(3, 1)], Vec::new());
 
         let result = partition_workload(
             &graph,
-            PartitionPolicy::new()
-                .with_max_units_per_partition(Some(1)),
+            PartitionPolicy::new().with_max_units_per_partition(Some(1)),
             PartitionBudget::unlimited().with_max_partitions(Some(2)),
         );
 
@@ -1322,17 +1239,10 @@ mod tests {
 
     #[test]
     fn no_unsafe_code_or_fixed_workload_ceiling_is_required() {
-        let graph = WorkloadGraph::new(
-            vec![unit(0, 0), unit(u64::MAX, 0)],
-            Vec::new(),
-        );
+        let graph = WorkloadGraph::new(vec![unit(0, 0), unit(u64::MAX, 0)], Vec::new());
 
-        let plan = partition_workload(
-            &graph,
-            PartitionPolicy::new(),
-            PartitionBudget::unlimited(),
-        )
-        .expect("large representable identifiers should work");
+        let plan = partition_workload(&graph, PartitionPolicy::new(), PartitionBudget::unlimited())
+            .expect("large representable identifiers should work");
 
         assert_eq!(plan.partitions().len(), 1);
         assert_eq!(plan.total_estimated_work(), 0);

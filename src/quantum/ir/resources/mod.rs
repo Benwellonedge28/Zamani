@@ -639,16 +639,9 @@ pub mod mapping {
 // =============================================================================
 
 pub use super::resource::{
-    LogicalQubitResources,
-    PhysicalQubitResources,
-    QubitResourceBinding,
-    QuantumResourceRequirements,
-    ResourceCapacity,
-    ResourceError,
-    ResourceKind,
-    ResourceQuantity,
-    ResourceRange,
-    ResourceRequirement,
+    LogicalQubitResources, PhysicalQubitResources, QuantumResourceRequirements,
+    QubitResourceBinding, ResourceCapacity, ResourceError, ResourceKind, ResourceQuantity,
+    ResourceRange, ResourceRequirement,
 };
 
 // =============================================================================
@@ -656,12 +649,8 @@ pub use super::resource::{
 // =============================================================================
 
 pub use super::capability::{
-    CapabilityCheckReport,
-    CapabilityId,
-    CapabilityKind,
-    CapabilityRequirement,
-    CapabilityRequirementSet,
-    QuantumCapability,
+    CapabilityCheckReport, CapabilityId, CapabilityKind, CapabilityRequirement,
+    CapabilityRequirementSet, QuantumCapability,
 };
 
 // =============================================================================
@@ -669,12 +658,7 @@ pub use super::capability::{
 // =============================================================================
 
 pub use super::mapping::{
-    MappingDomain,
-    MappingEntry,
-    MappingError,
-    QubitMapping,
-    QubitMappingBuilder,
-    QubitMappingView,
+    MappingDomain, MappingEntry, MappingError, QubitMapping, QubitMappingBuilder, QubitMappingView,
 };
 
 // =============================================================================
@@ -685,10 +669,7 @@ pub use super::mapping::{
 //
 // `resources` does not define another QubitId.
 
-pub use super::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
+pub use super::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Compile-time API identity tests
@@ -744,9 +725,7 @@ mod tests {
 
     #[test]
     fn physical_qubit_ids_are_owned_by_the_canonical_qubit_module() {
-        fn accepts_canonical_physical_qubit(
-            _: crate::quantum::ir::qubit::PhysicalQubitId,
-        ) {}
+        fn accepts_canonical_physical_qubit(_: crate::quantum::ir::qubit::PhysicalQubitId) {}
 
         let physical = PhysicalQubitId::new(0);
 
@@ -755,14 +734,10 @@ mod tests {
 
     #[test]
     fn grouped_and_canonical_resource_modules_are_the_same_namespace_contract() {
-        let grouped =
-            resource::ResourceRequirement::at_least(ResourceKind::LogicalQubits, 1);
+        let grouped = resource::ResourceRequirement::at_least(ResourceKind::LogicalQubits, 1);
 
         let canonical =
-            super::super::resource::ResourceRequirement::at_least(
-                ResourceKind::LogicalQubits,
-                1,
-            );
+            super::super::resource::ResourceRequirement::at_least(ResourceKind::LogicalQubits, 1);
 
         assert_eq!(grouped, canonical);
     }

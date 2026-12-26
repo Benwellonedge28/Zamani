@@ -346,12 +346,12 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use super::path::Path;
 use super::super::metadata::NodeMetadata;
 use super::super::node::{AstNode, Node};
 use super::super::node_id::NodeId;
 use super::super::node_kind::{CoreNodeKind, NodeKind};
 use super::super::source::Span;
+use super::path::Path;
 
 /// Local schema version for [`Import`].
 ///
@@ -544,13 +544,7 @@ impl ImportSpecifier {
     /// Returns whether this is a aliased direct import.
     #[must_use]
     pub fn is_aliased_direct(&self) -> bool {
-        matches!(
-            self,
-            Self::Direct {
-                alias: Some(_),
-                ..
-            }
-        )
+        matches!(self, Self::Direct { alias: Some(_), .. })
     }
 
     /// Returns whether this is a selective import.
@@ -597,9 +591,7 @@ impl ImportSpecifier {
     #[must_use]
     pub fn source(&self) -> Option<&str> {
         match self {
-            Self::Selective { source, .. } | Self::Glob { source, .. } => {
-                Some(source.as_str())
-            }
+            Self::Selective { source, .. } | Self::Glob { source, .. } => Some(source.as_str()),
             Self::Direct { .. } => None,
         }
     }
@@ -641,12 +633,11 @@ impl ImportSpecifier {
                 }
 
                 for (index, item) in items.iter().enumerate() {
-                    item.validate().map_err(|source_error| {
-                        ImportValidationError::InvalidItem {
+                    item.validate()
+                        .map_err(|source_error| ImportValidationError::InvalidItem {
                             index,
                             source: Box::new(source_error),
-                        }
-                    })?;
+                        })?;
                 }
             }
 
@@ -726,12 +717,7 @@ impl Import {
         specifier.validate()?;
 
         Ok(Self {
-            node: Node::new(
-                id,
-                import_node_kind(),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, import_node_kind(), span, metadata),
             specifier,
         })
     }
@@ -752,12 +738,7 @@ impl Import {
         specifier: ImportSpecifier,
     ) -> Self {
         Self {
-            node: Node::new(
-                id,
-                import_node_kind(),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, import_node_kind(), span, metadata),
             specifier,
         }
     }
@@ -935,17 +916,13 @@ impl fmt::Display for ImportValidationError {
                 )
             }
 
-            Self::EmptyAlias => {
-                formatter.write_str("import alias cannot be empty")
-            }
+            Self::EmptyAlias => formatter.write_str("import alias cannot be empty"),
 
             Self::EmptySelectiveImport => {
                 formatter.write_str("selective import must contain at least one item")
             }
 
-            Self::EmptySource => {
-                formatter.write_str("import source cannot be empty")
-            }
+            Self::EmptySource => formatter.write_str("import source cannot be empty"),
 
             Self::InvalidItem { index, source } => {
                 write!(
@@ -963,20 +940,14 @@ impl std::error::Error for ImportValidationError {}
 ///
 /// The exact segment representation is owned by `paths/path.rs`; this module
 /// only requires the canonical path inspection contract.
-fn validate_path(
-    path: &Path,
-    context: &'static str,
-) -> Result<(), ImportValidationError> {
+fn validate_path(path: &Path, context: &'static str) -> Result<(), ImportValidationError> {
     if path.is_empty() {
         return Err(ImportValidationError::EmptyPath { context });
     }
 
     for (index, segment) in path.segments().iter().enumerate() {
         if segment.is_empty() {
-            return Err(ImportValidationError::EmptyPathSegment {
-                context,
-                index,
-            });
+            return Err(ImportValidationError::EmptyPathSegment { context, index });
         }
     }
 
@@ -994,12 +965,7 @@ pub fn direct_import(
     metadata: NodeMetadata,
     path: Path,
 ) -> Result<Import, ImportValidationError> {
-    Import::new(
-        id,
-        span,
-        metadata,
-        ImportSpecifier::direct(path),
-    )
+    Import::new(id, span, metadata, ImportSpecifier::direct(path))
 }
 
 /// Creates an aliased direct import.
@@ -1010,12 +976,7 @@ pub fn aliased_import(
     path: Path,
     alias: impl Into<String>,
 ) -> Result<Import, ImportValidationError> {
-    Import::new(
-        id,
-        span,
-        metadata,
-        ImportSpecifier::direct_as(path, alias),
-    )
+    Import::new(id, span, metadata, ImportSpecifier::direct_as(path, alias))
 }
 
 /// Creates a selective import.
@@ -1042,12 +1003,7 @@ pub fn glob_import(
     alias: impl Into<String>,
     source: impl Into<String>,
 ) -> Result<Import, ImportValidationError> {
-    Import::new(
-        id,
-        span,
-        metadata,
-        ImportSpecifier::glob(alias, source),
-    )
+    Import::new(id, span, metadata, ImportSpecifier::glob(alias, source))
 }
 
 // =============================================================================
@@ -1072,13 +1028,8 @@ mod tests {
 
     #[test]
     fn direct_import_is_represented_without_alias() {
-        let import = direct_import(
-            node_id(1),
-            span(),
-            metadata(),
-            Path::single("math"),
-        )
-        .expect("valid direct import");
+        let import = direct_import(node_id(1), span(), metadata(), Path::single("math"))
+            .expect("valid direct import");
 
         assert!(import.is_direct());
         assert!(!import.is_selective());
@@ -1089,14 +1040,8 @@ mod tests {
 
     #[test]
     fn aliased_direct_import_preserves_alias() {
-        let import = aliased_import(
-            node_id(2),
-            span(),
-            metadata(),
-            Path::single("math"),
-            "m",
-        )
-        .expect("valid aliased import");
+        let import = aliased_import(node_id(2), span(), metadata(), Path::single("math"), "m")
+            .expect("valid aliased import");
 
         assert!(import.is_direct());
         assert_eq!(import.alias(), Some("m"));
@@ -1128,14 +1073,8 @@ mod tests {
 
     #[test]
     fn glob_import_preserves_alias_and_source() {
-        let import = glob_import(
-            node_id(4),
-            span(),
-            metadata(),
-            "library",
-            "source",
-        )
-        .expect("valid glob import");
+        let import = glob_import(node_id(4), span(), metadata(), "library", "source")
+            .expect("valid glob import");
 
         assert!(import.is_glob());
         assert_eq!(import.alias(), Some("library"));
@@ -1148,19 +1087,10 @@ mod tests {
 
     #[test]
     fn qualified_paths_are_supported_without_changing_import_schema() {
-        let path = Path::from_segments([
-            "quantum",
-            "algorithms",
-            "grover",
-        ]);
+        let path = Path::from_segments(["quantum", "algorithms", "grover"]);
 
-        let import = direct_import(
-            node_id(5),
-            span(),
-            metadata(),
-            path,
-        )
-        .expect("valid qualified import");
+        let import =
+            direct_import(node_id(5), span(), metadata(), path).expect("valid qualified import");
 
         assert_eq!(
             import.path().expect("path").to_string(),
@@ -1170,12 +1100,7 @@ mod tests {
 
     #[test]
     fn empty_direct_path_is_rejected() {
-        let result = direct_import(
-            node_id(6),
-            span(),
-            metadata(),
-            Path::new(Vec::new()),
-        );
+        let result = direct_import(node_id(6), span(), metadata(), Path::new(Vec::new()));
 
         assert_eq!(
             result,
@@ -1187,82 +1112,38 @@ mod tests {
 
     #[test]
     fn empty_alias_is_rejected() {
-        let result = aliased_import(
-            node_id(7),
-            span(),
-            metadata(),
-            Path::single("module"),
-            "",
-        );
+        let result = aliased_import(node_id(7), span(), metadata(), Path::single("module"), "");
 
-        assert_eq!(
-            result,
-            Err(ImportValidationError::EmptyAlias)
-        );
+        assert_eq!(result, Err(ImportValidationError::EmptyAlias));
     }
 
     #[test]
     fn empty_selective_import_is_rejected() {
-        let result = selective_import(
-            node_id(8),
-            span(),
-            metadata(),
-            Vec::new(),
-            "source",
-        );
+        let result = selective_import(node_id(8), span(), metadata(), Vec::new(), "source");
 
-        assert_eq!(
-            result,
-            Err(ImportValidationError::EmptySelectiveImport)
-        );
+        assert_eq!(result, Err(ImportValidationError::EmptySelectiveImport));
     }
 
     #[test]
     fn empty_glob_alias_is_rejected() {
-        let result = glob_import(
-            node_id(9),
-            span(),
-            metadata(),
-            "",
-            "source",
-        );
+        let result = glob_import(node_id(9), span(), metadata(), "", "source");
 
-        assert_eq!(
-            result,
-            Err(ImportValidationError::EmptyAlias)
-        );
+        assert_eq!(result, Err(ImportValidationError::EmptyAlias));
     }
 
     #[test]
     fn empty_source_is_rejected() {
-        let result = glob_import(
-            node_id(10),
-            span(),
-            metadata(),
-            "source",
-            "",
-        );
+        let result = glob_import(node_id(10), span(), metadata(), "source", "");
 
-        assert_eq!(
-            result,
-            Err(ImportValidationError::EmptySource)
-        );
+        assert_eq!(result, Err(ImportValidationError::EmptySource));
     }
 
     #[test]
     fn node_kind_is_canonical_import() {
-        let import = direct_import(
-            node_id(11),
-            span(),
-            metadata(),
-            Path::single("module"),
-        )
-        .expect("valid import");
+        let import = direct_import(node_id(11), span(), metadata(), Path::single("module"))
+            .expect("valid import");
 
-        assert_eq!(
-            import.node().kind().as_core(),
-            Some(&CoreNodeKind::Import)
-        );
+        assert_eq!(import.node().kind().as_core(), Some(&CoreNodeKind::Import));
     }
 
     #[test]
@@ -1283,26 +1164,16 @@ mod tests {
 
     #[test]
     fn replacement_is_transactional() {
-        let mut import = direct_import(
-            node_id(13),
-            span(),
-            metadata(),
-            Path::single("valid"),
-        )
-        .expect("valid import");
+        let mut import = direct_import(node_id(13), span(), metadata(), Path::single("valid"))
+            .expect("valid import");
 
-        let result = import.replace_specifier(
-            ImportSpecifier::Direct {
-                path: Path::new(Vec::new()),
-                alias: None,
-            },
-        );
+        let result = import.replace_specifier(ImportSpecifier::Direct {
+            path: Path::new(Vec::new()),
+            alias: None,
+        });
 
         assert!(result.is_err());
-        assert_eq!(
-            import.path().expect("original path").to_string(),
-            "valid"
-        );
+        assert_eq!(import.path().expect("original path").to_string(), "valid");
     }
 
     #[test]
@@ -1310,10 +1181,7 @@ mod tests {
         let direct = ImportSpecifier::direct(Path::single("module"));
         assert_eq!(direct.to_string(), "import module;");
 
-        let aliased = ImportSpecifier::direct_as(
-            Path::single("module"),
-            "m",
-        );
+        let aliased = ImportSpecifier::direct_as(Path::single("module"), "m");
         assert_eq!(aliased.to_string(), "import module as m;");
 
         let selective = ImportSpecifier::selective(
@@ -1323,16 +1191,10 @@ mod tests {
             ],
             "library",
         );
-        assert_eq!(
-            selective.to_string(),
-            "import { A, B } from \"library\";"
-        );
+        assert_eq!(selective.to_string(), "import { A, B } from \"library\";");
 
         let glob = ImportSpecifier::glob("lib", "library");
-        assert_eq!(
-            glob.to_string(),
-            "import * as lib from \"library\";"
-        );
+        assert_eq!(glob.to_string(), "import * as lib from \"library\";");
     }
 
     #[test]

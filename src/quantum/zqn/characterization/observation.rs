@@ -386,8 +386,7 @@ impl From<ProtocolError> for ObservationError {
 // ============================================================================
 
 /// Stable semantic schema identifier.
-pub const OBSERVATION_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.characterization.observation";
+pub const OBSERVATION_SCHEMA_ID: &str = "zamani.quantum.zqn.characterization.observation";
 
 /// Semantic version of the observation model defined by this file.
 ///
@@ -589,11 +588,7 @@ impl OutcomeHistogram {
     }
 
     /// Inserts or accumulates an outcome count.
-    pub fn insert(
-        &mut self,
-        outcome: DiscreteOutcome,
-        count: u64,
-    ) -> ObservationResult<()> {
+    pub fn insert(&mut self, outcome: DiscreteOutcome, count: u64) -> ObservationResult<()> {
         if count == 0 {
             return Err(ObservationError::InvalidCount);
         }
@@ -640,9 +635,7 @@ impl OutcomeHistogram {
     /// Total number of recorded shots.
     pub fn total_count(&self) -> ObservationResult<u64> {
         self.outcomes.values().try_fold(0_u64, |total, count| {
-            total
-                .checked_add(*count)
-                .ok_or(ObservationError::Overflow)
+            total.checked_add(*count).ok_or(ObservationError::Overflow)
         })
     }
 
@@ -738,9 +731,7 @@ impl ShotPayload {
             }
 
             Self::Complex(sample) => {
-                if !sample.real.is_finite()
-                    || !sample.imaginary.is_finite()
-                {
+                if !sample.real.is_finite() || !sample.imaginary.is_finite() {
                     return Err(ObservationError::InvalidNumericValue);
                 }
             }
@@ -767,8 +758,7 @@ pub struct ShotBatch {
 
 impl ShotBatch {
     pub fn validate(&self) -> ObservationResult<()> {
-        let length =
-            u64::try_from(self.shots.len()).map_err(|_| ObservationError::Overflow)?;
+        let length = u64::try_from(self.shots.len()).map_err(|_| ObservationError::Overflow)?;
 
         self.first_shot_index
             .checked_add(length)
@@ -828,8 +818,9 @@ impl MeasurementPayload {
         match self {
             Self::Counts(histogram) => histogram.total_count(),
 
-            Self::PerShot(batch) => u64::try_from(batch.shots.len())
-                .map_err(|_| ObservationError::Overflow),
+            Self::PerShot(batch) => {
+                u64::try_from(batch.shots.len()).map_err(|_| ObservationError::Overflow)
+            }
         }
     }
 }
@@ -868,9 +859,7 @@ impl ObservationPayload {
             }
 
             Self::Complex(sample) => {
-                if !sample.real.is_finite()
-                    || !sample.imaginary.is_finite()
-                {
+                if !sample.real.is_finite() || !sample.imaginary.is_finite() {
                     return Err(ObservationError::InvalidNumericValue);
                 }
 
@@ -1139,23 +1128,16 @@ pub fn validate_against_protocol(
         return Err(ObservationError::InvalidTiming);
     }
 
-    if requirements.resource_identity
-        && observation.scope.is_empty()
-    {
+    if requirements.resource_identity && observation.scope.is_empty() {
         return Err(ObservationError::InvalidResourceScope);
     }
 
-    if requirements.experiment_identity
-        && observation.header.experiment_index == u64::MAX
-    {
+    if requirements.experiment_identity && observation.header.experiment_index == u64::MAX {
         return Err(ObservationError::InvalidIdentifier);
     }
 
     if requirements.randomness_provenance {
-        let provenance_present = observation
-            .provenance
-            .randomness_domain
-            .is_some();
+        let provenance_present = observation.provenance.randomness_domain.is_some();
 
         if !provenance_present {
             return Err(ObservationError::InconsistentMetadata);
@@ -1176,17 +1158,12 @@ pub fn validate_characterization_requirements(
     observation.validate()?;
 
     if requirements.measurement {
-        if !matches!(
-            observation.payload,
-            ObservationPayload::Measurement(_)
-        ) {
+        if !matches!(observation.payload, ObservationPayload::Measurement(_)) {
             return Err(ObservationError::UnsupportedPayload);
         }
     }
 
-    if requirements.resource_addressing
-        && observation.scope.is_empty()
-    {
+    if requirements.resource_addressing && observation.scope.is_empty() {
         return Err(ObservationError::InvalidResourceScope);
     }
 
@@ -1212,10 +1189,7 @@ impl ObservationBatch {
     }
 
     /// Adds and validates an observation.
-    pub fn push(
-        &mut self,
-        observation: Observation,
-    ) -> ObservationResult<()> {
+    pub fn push(&mut self, observation: Observation) -> ObservationResult<()> {
         observation.validate()?;
         self.observations.push(observation);
         Ok(())
@@ -1252,10 +1226,7 @@ impl ObservationBatch {
 /// all observations to exist in memory simultaneously.
 pub trait ObservationSink {
     /// Consumes one observation.
-    fn push(
-        &mut self,
-        observation: Observation,
-    ) -> ObservationResult<()>;
+    fn push(&mut self, observation: Observation) -> ObservationResult<()>;
 
     /// Signals end-of-stream.
     fn finish(&mut self) -> ObservationResult<()> {
@@ -1280,10 +1251,7 @@ impl InMemoryObservationSink {
 }
 
 impl ObservationSink for InMemoryObservationSink {
-    fn push(
-        &mut self,
-        observation: Observation,
-    ) -> ObservationResult<()> {
+    fn push(&mut self, observation: Observation) -> ObservationResult<()> {
         self.batch.push(observation)
     }
 }
@@ -1338,10 +1306,7 @@ impl ObservationLimits {
     }
 
     #[inline]
-    fn permits(
-        limit: Option<u64>,
-        value: u64,
-    ) -> bool {
+    fn permits(limit: Option<u64>, value: u64) -> bool {
         match limit {
             Some(maximum) => value <= maximum,
             None => true,
@@ -1357,98 +1322,65 @@ pub fn validate_with_limits(
     limits.validate()?;
     observation.validate()?;
 
-    let resources = u64::try_from(
-        observation.scope.resources.len(),
-    )
-    .map_err(|_| ObservationError::Overflow)?;
+    let resources =
+        u64::try_from(observation.scope.resources.len()).map_err(|_| ObservationError::Overflow)?;
 
-    if !ObservationLimits::permits(
-        limits.max_resources_per_observation,
-        resources,
-    ) {
+    if !ObservationLimits::permits(limits.max_resources_per_observation, resources) {
         return Err(ObservationError::ResourceLimitExceeded);
     }
 
     match &observation.payload {
-        ObservationPayload::Measurement(
-            MeasurementPayload::Counts(histogram),
-        ) => {
-            let distinct = u64::try_from(histogram.len())
-                .map_err(|_| ObservationError::Overflow)?;
+        ObservationPayload::Measurement(MeasurementPayload::Counts(histogram)) => {
+            let distinct =
+                u64::try_from(histogram.len()).map_err(|_| ObservationError::Overflow)?;
 
-            if !ObservationLimits::permits(
-                limits.max_distinct_outcomes,
-                distinct,
-            ) {
+            if !ObservationLimits::permits(limits.max_distinct_outcomes, distinct) {
                 return Err(ObservationError::ResourceLimitExceeded);
             }
 
             for (outcome, _) in histogram.iter() {
-                let width = u64::try_from(outcome.len())
-                    .map_err(|_| ObservationError::Overflow)?;
+                let width = u64::try_from(outcome.len()).map_err(|_| ObservationError::Overflow)?;
 
-                if !ObservationLimits::permits(
-                    limits.max_outcome_symbols,
-                    width,
-                ) {
+                if !ObservationLimits::permits(limits.max_outcome_symbols, width) {
                     return Err(ObservationError::ResourceLimitExceeded);
                 }
             }
 
             let shots = histogram.total_count()?;
 
-            if !ObservationLimits::permits(
-                limits.max_shots_per_observation,
-                shots,
-            ) {
+            if !ObservationLimits::permits(limits.max_shots_per_observation, shots) {
                 return Err(ObservationError::ResourceLimitExceeded);
             }
         }
 
-        ObservationPayload::Measurement(
-            MeasurementPayload::PerShot(batch),
-        ) => {
-            let shots = u64::try_from(batch.len())
-                .map_err(|_| ObservationError::Overflow)?;
+        ObservationPayload::Measurement(MeasurementPayload::PerShot(batch)) => {
+            let shots = u64::try_from(batch.len()).map_err(|_| ObservationError::Overflow)?;
 
-            if !ObservationLimits::permits(
-                limits.max_shots_per_observation,
-                shots,
-            ) {
+            if !ObservationLimits::permits(limits.max_shots_per_observation, shots) {
                 return Err(ObservationError::ResourceLimitExceeded);
             }
 
             for shot in &batch.shots {
                 if let ShotPayload::Discrete(outcome) = shot {
-                    let width = u64::try_from(outcome.len())
-                        .map_err(|_| ObservationError::Overflow)?;
+                    let width =
+                        u64::try_from(outcome.len()).map_err(|_| ObservationError::Overflow)?;
 
-                    if !ObservationLimits::permits(
-                        limits.max_outcome_symbols,
-                        width,
-                    ) {
-                        return Err(
-                            ObservationError::ResourceLimitExceeded,
-                        );
+                    if !ObservationLimits::permits(limits.max_outcome_symbols, width) {
+                        return Err(ObservationError::ResourceLimitExceeded);
                     }
                 }
             }
         }
 
         ObservationPayload::Opaque { bytes, .. } => {
-            let size = u64::try_from(bytes.len())
-                .map_err(|_| ObservationError::Overflow)?;
+            let size = u64::try_from(bytes.len()).map_err(|_| ObservationError::Overflow)?;
 
-            if !ObservationLimits::permits(
-                limits.max_opaque_payload_bytes,
-                size,
-            ) {
+            if !ObservationLimits::permits(limits.max_opaque_payload_bytes, size) {
                 return Err(ObservationError::ResourceLimitExceeded);
             }
         }
 
-        ObservationPayload::Scalar(_)
-        | ObservationPayload::Complex(_) => {}
+        ObservationPayload::Scalar(_) | ObservationPayload::Complex(_) => {}
     }
 
     Ok(())
@@ -1461,13 +1393,9 @@ pub fn validate_batch_with_limits(
 ) -> ObservationResult<()> {
     limits.validate()?;
 
-    let count = u64::try_from(batch.len())
-        .map_err(|_| ObservationError::Overflow)?;
+    let count = u64::try_from(batch.len()).map_err(|_| ObservationError::Overflow)?;
 
-    if !ObservationLimits::permits(
-        limits.max_batch_observations,
-        count,
-    ) {
+    if !ObservationLimits::permits(limits.max_batch_observations, count) {
         return Err(ObservationError::ResourceLimitExceeded);
     }
 
@@ -1505,12 +1433,8 @@ impl From<&Observation> for ObservationOrderKey {
 }
 
 /// Sorts a materialized batch deterministically.
-pub fn sort_deterministically(
-    batch: &mut ObservationBatch,
-) {
-    batch
-        .observations
-        .sort_by_key(ObservationOrderKey::from);
+pub fn sort_deterministically(batch: &mut ObservationBatch) {
+    batch.observations.sort_by_key(ObservationOrderKey::from);
 }
 
 // ============================================================================
@@ -1532,9 +1456,7 @@ pub fn make_observation(
     provenance: ObservationProvenance,
 ) -> ObservationResult<Observation> {
     let payload_kind = match &payload {
-        ObservationPayload::Measurement(_) => {
-            PayloadKind::Measurement
-        }
+        ObservationPayload::Measurement(_) => PayloadKind::Measurement,
         ObservationPayload::Scalar(_) => PayloadKind::Scalar,
         ObservationPayload::Complex(_) => PayloadKind::Complex,
         ObservationPayload::Opaque { .. } => PayloadKind::Opaque,
@@ -1550,10 +1472,7 @@ pub fn make_observation(
 
     let observation = Observation {
         header,
-        contract: ObservationContract::new(
-            protocol,
-            payload_kind,
-        ),
+        contract: ObservationContract::new(protocol, payload_kind),
         scope,
         timing,
         provenance,
@@ -1574,8 +1493,7 @@ mod tests {
     use super::*;
 
     fn protocol() -> ProtocolId {
-        ProtocolId::new("test.observation")
-            .expect("valid protocol ID")
+        ProtocolId::new("test.observation").expect("valid protocol ID")
     }
 
     fn observation_id(value: u64) -> ObservationId {
@@ -1583,10 +1501,7 @@ mod tests {
     }
 
     fn scalar_payload() -> ObservationPayload {
-        ObservationPayload::Scalar(
-            ScalarSample::new(1.0)
-                .expect("finite scalar"),
-        )
+        ObservationPayload::Scalar(ScalarSample::new(1.0).expect("finite scalar"))
     }
 
     #[test]
@@ -1611,11 +1526,7 @@ mod tests {
     #[test]
     fn canonical_logical_qubit_identity_is_accepted() {
         let scope = ObservationScope {
-            resources: vec![
-                ObservedResource::LogicalQubit(
-                    QubitId::new(7),
-                ),
-            ],
+            resources: vec![ObservedResource::LogicalQubit(QubitId::new(7))],
             aggregate: false,
         };
 
@@ -1625,11 +1536,7 @@ mod tests {
     #[test]
     fn canonical_physical_qubit_identity_is_accepted() {
         let scope = ObservationScope {
-            resources: vec![
-                ObservedResource::PhysicalQubit(
-                    PhysicalQubitId::new(7),
-                ),
-            ],
+            resources: vec![ObservedResource::PhysicalQubit(PhysicalQubitId::new(7))],
             aggregate: false,
         };
 
@@ -1652,10 +1559,7 @@ mod tests {
     #[test]
     fn non_finite_complex_value_is_rejected() {
         assert_eq!(
-            ComplexSample::new(
-                f64::INFINITY,
-                0.0,
-            ),
+            ComplexSample::new(f64::INFINITY, 0.0,),
             Err(ObservationError::InvalidNumericValue)
         );
     }
@@ -1665,47 +1569,28 @@ mod tests {
         let mut histogram = OutcomeHistogram::new();
 
         histogram
-            .insert(
-                DiscreteOutcome::new(vec![0])
-                    .expect("valid outcome"),
-                10,
-            )
+            .insert(DiscreteOutcome::new(vec![0]).expect("valid outcome"), 10)
             .expect("valid count");
 
         histogram
-            .insert(
-                DiscreteOutcome::new(vec![1])
-                    .expect("valid outcome"),
-                20,
-            )
+            .insert(DiscreteOutcome::new(vec![1]).expect("valid outcome"), 20)
             .expect("valid count");
 
-        assert_eq!(
-            histogram.total_count()
-                .expect("valid total"),
-            30
-        );
+        assert_eq!(histogram.total_count().expect("valid total"), 30);
     }
 
     #[test]
     fn histogram_overflow_is_rejected() {
-        let outcome = DiscreteOutcome::new(vec![0])
-            .expect("valid outcome");
+        let outcome = DiscreteOutcome::new(vec![0]).expect("valid outcome");
 
         let mut histogram = OutcomeHistogram::new();
 
         histogram
-            .insert(
-                outcome.clone(),
-                u64::MAX,
-            )
+            .insert(outcome.clone(), u64::MAX)
             .expect("first insert");
 
         assert_eq!(
-            histogram.insert(
-                outcome,
-                1,
-            ),
+            histogram.insert(outcome, 1,),
             Err(ObservationError::Overflow)
         );
     }
@@ -1726,9 +1611,7 @@ mod tests {
 
         let mut batch = ObservationBatch::new();
 
-        batch
-            .push(observation)
-            .expect("observation accepted");
+        batch.push(observation).expect("observation accepted");
 
         assert_eq!(batch.len(), 1);
     }
@@ -1749,16 +1632,11 @@ mod tests {
         )
         .expect("valid observation");
 
-        sink.push(observation)
-            .expect("push succeeds");
+        sink.push(observation).expect("push succeeds");
 
-        sink.finish()
-            .expect("finish succeeds");
+        sink.finish().expect("finish succeeds");
 
-        assert_eq!(
-            sink.into_batch().len(),
-            1
-        );
+        assert_eq!(sink.into_batch().len(), 1);
     }
 
     #[test]
@@ -1793,27 +1671,19 @@ mod tests {
 
         sort_deterministically(&mut batch);
 
-        assert_eq!(
-            batch.observations[0].id(),
-            observation_id(1)
-        );
+        assert_eq!(batch.observations[0].id(), observation_id(1));
 
-        assert_eq!(
-            batch.observations[1].id(),
-            observation_id(2)
-        );
+        assert_eq!(batch.observations[1].id(), observation_id(2));
     }
 
     #[test]
     fn absent_limits_do_not_create_artificial_machine_limits() {
         let limits = ObservationLimits::default();
 
-        assert!(
-            ObservationLimits::permits(
-                limits.max_shots_per_observation,
-                u64::MAX,
-            )
-        );
+        assert!(ObservationLimits::permits(
+            limits.max_shots_per_observation,
+            u64::MAX,
+        ));
     }
 
     #[test]
@@ -1824,22 +1694,15 @@ mod tests {
             0,
             0,
             ObservationScope::default(),
-            ObservationPayload::Measurement(
-                MeasurementPayload::Counts({
-                    let mut histogram =
-                        OutcomeHistogram::new();
+            ObservationPayload::Measurement(MeasurementPayload::Counts({
+                let mut histogram = OutcomeHistogram::new();
 
-                    histogram
-                        .insert(
-                            DiscreteOutcome::new(vec![0])
-                                .expect("outcome"),
-                            10,
-                        )
-                        .expect("insert");
+                histogram
+                    .insert(DiscreteOutcome::new(vec![0]).expect("outcome"), 10)
+                    .expect("insert");
 
-                    histogram
-                }),
-            ),
+                histogram
+            })),
             None,
             ObservationProvenance::default(),
         )
@@ -1851,13 +1714,8 @@ mod tests {
         };
 
         assert_eq!(
-            validate_with_limits(
-                &observation,
-                &limits,
-            ),
-            Err(
-                ObservationError::ResourceLimitExceeded
-            )
+            validate_with_limits(&observation, &limits,),
+            Err(ObservationError::ResourceLimitExceeded)
         );
     }
 
@@ -1869,29 +1727,18 @@ mod tests {
             0,
             0,
             ObservationScope {
-                resources: vec![
-                    ObservedResource::LogicalQubit(
-                        QubitId::new(0),
-                    ),
-                ],
+                resources: vec![ObservedResource::LogicalQubit(QubitId::new(0))],
                 aggregate: false,
             },
-            ObservationPayload::Measurement(
-                MeasurementPayload::Counts({
-                    let mut histogram =
-                        OutcomeHistogram::new();
+            ObservationPayload::Measurement(MeasurementPayload::Counts({
+                let mut histogram = OutcomeHistogram::new();
 
-                    histogram
-                        .insert(
-                            DiscreteOutcome::new(vec![0])
-                                .expect("outcome"),
-                            10,
-                        )
-                        .expect("insert");
+                histogram
+                    .insert(DiscreteOutcome::new(vec![0]).expect("outcome"), 10)
+                    .expect("insert");
 
-                    histogram
-                }),
-            ),
+                histogram
+            })),
             None,
             ObservationProvenance::default(),
         )
@@ -1904,12 +1751,6 @@ mod tests {
             ..ObservationRequirements::default()
         };
 
-        assert!(
-            validate_against_protocol(
-                &observation,
-                &requirements,
-            )
-            .is_ok()
-        );
+        assert!(validate_against_protocol(&observation, &requirements,).is_ok());
     }
 }

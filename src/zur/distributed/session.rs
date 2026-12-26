@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -202,17 +201,10 @@ use crate::distributed::ids::PlanId;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::execution::session::{
-    DiagnosticLevel,
-    ExecutionSession,
-    SessionDiagnostic,
-    SessionSnapshot,
-    SessionStatus,
+    DiagnosticLevel, ExecutionSession, SessionDiagnostic, SessionSnapshot, SessionStatus,
 };
 
 // ============================================================================
@@ -296,27 +288,19 @@ where
     /// - The supplied session is not active.
     /// - The session has been cancelled.
     /// - The canonical distributed plan is invalid.
-    pub fn new(
-        execution_session: ExecutionSession,
-        plan: Arc<P>,
-    ) -> ZurResult<Self> {
-
+    pub fn new(execution_session: ExecutionSession, plan: Arc<P>) -> ZurResult<Self> {
         let status = execution_session.status()?;
 
         if status != SessionStatus::Active {
-            return Err(
-                session_error(
-                    "distributed execution requires an active ZUR session",
-                    "new",
-                ),
-            );
+            return Err(session_error(
+                "distributed execution requires an active ZUR session",
+                "new",
+            ));
         }
 
         execution_session.check_cancelled()?;
 
-        crate::zur::distributed::validate_distributed_plan(
-            plan.as_ref(),
-        )?;
+        crate::zur::distributed::validate_distributed_plan(plan.as_ref())?;
 
         Ok(Self {
             execution_session,
@@ -332,10 +316,7 @@ where
     ///
     /// No distributed-specific SessionId is introduced.
     #[must_use]
-    pub fn id(
-        &self,
-    ) -> &crate::zur::ids::SessionId {
-
+    pub fn id(&self) -> &crate::zur::ids::SessionId {
         self.execution_session.id()
     }
 
@@ -343,10 +324,7 @@ where
     ///
     /// The identity belongs to the distributed subsystem.
     #[must_use]
-    pub fn plan_id(
-        &self,
-    ) -> PlanId {
-
+    pub fn plan_id(&self) -> PlanId {
         self.plan.plan_id()
     }
 
@@ -354,19 +332,13 @@ where
     ///
     /// The returned reference does not transfer ownership.
     #[must_use]
-    pub fn plan(
-        &self,
-    ) -> &P {
-
+    pub fn plan(&self) -> &P {
         self.plan.as_ref()
     }
 
     /// Returns the shared canonical plan reference.
     #[must_use]
-    pub fn shared_plan(
-        &self,
-    ) -> &Arc<P> {
-
+    pub fn shared_plan(&self) -> &Arc<P> {
         &self.plan
     }
 
@@ -387,10 +359,7 @@ where
     ///
     /// It does not create a second implementation of these services.
     #[must_use]
-    pub fn execution_session(
-        &self,
-    ) -> &ExecutionSession {
-
+    pub fn execution_session(&self) -> &ExecutionSession {
         &self.execution_session
     }
 
@@ -399,18 +368,12 @@ where
     /// Distributed execution operations should receive this context
     /// so they inherit the runtime and session cancellation signals.
     #[must_use]
-    pub fn operation_context(
-        &self,
-    ) -> &OperationContext {
-
+    pub fn operation_context(&self) -> &OperationContext {
         self.execution_session.operation_context()
     }
 
     /// Returns the current session lifecycle status.
-    pub fn status(
-        &self,
-    ) -> ZurResult<SessionStatus> {
-
+    pub fn status(&self) -> ZurResult<SessionStatus> {
         self.execution_session.status()
     }
 
@@ -437,26 +400,19 @@ where
     ///
     /// Volatile operational checks remain the responsibility of
     /// their respective authorities.
-    pub fn validate(
-        &self,
-    ) -> ZurResult<()> {
-
+    pub fn validate(&self) -> ZurResult<()> {
         self.execution_session.check_cancelled()?;
 
         let status = self.execution_session.status()?;
 
         if status != SessionStatus::Active {
-            return Err(
-                session_error(
-                    "distributed execution session is not active",
-                    "validate",
-                ),
-            );
+            return Err(session_error(
+                "distributed execution session is not active",
+                "validate",
+            ));
         }
 
-        crate::zur::distributed::validate_distributed_plan(
-            self.plan.as_ref(),
-        )?;
+        crate::zur::distributed::validate_distributed_plan(self.plan.as_ref())?;
 
         Ok(())
     }
@@ -469,24 +425,17 @@ where
     /// The canonical distributed subsystem remains responsible
     /// for any additional volatile resource, provider,
     /// authorization and execution-environment validation.
-    pub fn revalidate_plan(
-        &self,
-    ) -> ZurResult<()> {
-
+    pub fn revalidate_plan(&self) -> ZurResult<()> {
         self.execution_session.check_cancelled()?;
 
         if self.execution_session.status()? != SessionStatus::Active {
-            return Err(
-                session_error(
-                    "cannot revalidate a plan for an inactive session",
-                    "revalidate_plan",
-                ),
-            );
+            return Err(session_error(
+                "cannot revalidate a plan for an inactive session",
+                "revalidate_plan",
+            ));
         }
 
-        crate::zur::distributed::validate_distributed_plan(
-            self.plan.as_ref(),
-        )
+        crate::zur::distributed::validate_distributed_plan(self.plan.as_ref())
     }
 
     // ========================================================================
@@ -519,11 +468,7 @@ where
     /// `true` when this call established a new cancellation request.
     ///
     /// `false` when cancellation was already requested.
-    pub fn request_cancellation(
-        &self,
-        reason: impl Into<String>,
-    ) -> ZurResult<bool> {
-
+    pub fn request_cancellation(&self, reason: impl Into<String>) -> ZurResult<bool> {
         self.execution_session.request_cancellation(reason)
     }
 
@@ -532,19 +477,13 @@ where
     ///
     /// This is an observation, not an execution-stop confirmation.
     #[must_use]
-    pub fn is_cancelled(
-        &self,
-    ) -> bool {
-
+    pub fn is_cancelled(&self) -> bool {
         self.execution_session.is_cancelled()
     }
 
     /// Checks cancellation and returns the canonical structured error
     /// when cancellation has been requested.
-    pub fn check_cancelled(
-        &self,
-    ) -> ZurResult<()> {
-
+    pub fn check_cancelled(&self) -> ZurResult<()> {
         self.execution_session.check_cancelled()
     }
 
@@ -558,10 +497,7 @@ where
     /// ExecutionSession.
     ///
     /// It does not claim that distributed work has terminated.
-    pub fn begin_close(
-        &self,
-    ) -> ZurResult<()> {
-
+    pub fn begin_close(&self) -> ZurResult<()> {
         self.execution_session.begin_close()
     }
 
@@ -585,10 +521,7 @@ where
     ///
     /// Repeated calls are idempotent through the canonical
     /// ExecutionSession implementation.
-    pub fn close(
-        &self,
-    ) -> ZurResult<()> {
-
+    pub fn close(&self) -> ZurResult<()> {
         self.execution_session.close()
     }
 
@@ -602,40 +535,20 @@ where
     /// Diagnostics are local operational observations.
     ///
     /// They do not establish execution success or failure.
-    pub fn record_diagnostic(
-        &self,
-        diagnostic: SessionDiagnostic,
-    ) -> ZurResult<()> {
-
+    pub fn record_diagnostic(&self, diagnostic: SessionDiagnostic) -> ZurResult<()> {
         self.execution_session.record_diagnostic(diagnostic)
     }
 
     /// Records an informational diagnostic.
-    pub fn record_information(
-        &self,
-        message: impl Into<String>,
-    ) -> ZurResult<()> {
-
-        let diagnostic = SessionDiagnostic::new(
-            DiagnosticLevel::Info,
-            COMPONENT,
-            message,
-        )?;
+    pub fn record_information(&self, message: impl Into<String>) -> ZurResult<()> {
+        let diagnostic = SessionDiagnostic::new(DiagnosticLevel::Info, COMPONENT, message)?;
 
         self.record_diagnostic(diagnostic)
     }
 
     /// Records a warning diagnostic.
-    pub fn record_warning(
-        &self,
-        message: impl Into<String>,
-    ) -> ZurResult<()> {
-
-        let diagnostic = SessionDiagnostic::new(
-            DiagnosticLevel::Warning,
-            COMPONENT,
-            message,
-        )?;
+    pub fn record_warning(&self, message: impl Into<String>) -> ZurResult<()> {
+        let diagnostic = SessionDiagnostic::new(DiagnosticLevel::Warning, COMPONENT, message)?;
 
         self.record_diagnostic(diagnostic)
     }
@@ -647,26 +560,15 @@ where
     ///
     /// The caller must explicitly invoke the appropriate lifecycle
     /// operation when a session-level failure has actually occurred.
-    pub fn record_error(
-        &self,
-        message: impl Into<String>,
-    ) -> ZurResult<()> {
-
-        let diagnostic = SessionDiagnostic::new(
-            DiagnosticLevel::Error,
-            COMPONENT,
-            message,
-        )?;
+    pub fn record_error(&self, message: impl Into<String>) -> ZurResult<()> {
+        let diagnostic = SessionDiagnostic::new(DiagnosticLevel::Error, COMPONENT, message)?;
 
         self.record_diagnostic(diagnostic)
     }
 
     /// Returns all diagnostics currently retained by the
     /// canonical execution session.
-    pub fn diagnostics(
-        &self,
-    ) -> ZurResult<Vec<SessionDiagnostic>> {
-
+    pub fn diagnostics(&self) -> ZurResult<Vec<SessionDiagnostic>> {
         self.execution_session.diagnostics()
     }
 
@@ -682,10 +584,7 @@ where
     /// - Canonical ZUR session snapshot.
     ///
     /// It does not represent a distributed execution result.
-    pub fn snapshot(
-        &self,
-    ) -> ZurResult<DistributedSessionSnapshot> {
-
+    pub fn snapshot(&self) -> ZurResult<DistributedSessionSnapshot> {
         Ok(DistributedSessionSnapshot {
             plan_id: self.plan.plan_id().to_string(),
             session: self.execution_session.snapshot()?,
@@ -705,7 +604,6 @@ where
 /// distributed execution subsystem.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DistributedSessionSnapshot {
-
     /// Canonical distributed plan identity.
     plan_id: String,
 
@@ -714,40 +612,27 @@ pub struct DistributedSessionSnapshot {
 }
 
 impl DistributedSessionSnapshot {
-
     /// Returns the canonical distributed plan identity.
     #[must_use]
-    pub fn plan_id(
-        &self,
-    ) -> &str {
-
+    pub fn plan_id(&self) -> &str {
         &self.plan_id
     }
 
     /// Returns the underlying ZUR session snapshot.
     #[must_use]
-    pub fn session(
-        &self,
-    ) -> &SessionSnapshot {
-
+    pub fn session(&self) -> &SessionSnapshot {
         &self.session
     }
 
     /// Returns the canonical ZUR session identity.
     #[must_use]
-    pub fn session_id(
-        &self,
-    ) -> &crate::zur::ids::SessionId {
-
+    pub fn session_id(&self) -> &crate::zur::ids::SessionId {
         self.session.session_id()
     }
 
     /// Returns the observed lifecycle state.
     #[must_use]
-    pub fn status(
-        &self,
-    ) -> SessionStatus {
-
+    pub fn status(&self) -> SessionStatus {
         self.session.status()
     }
 
@@ -755,37 +640,25 @@ impl DistributedSessionSnapshot {
     ///
     /// This does not establish that distributed execution stopped.
     #[must_use]
-    pub fn cancellation_requested(
-        &self,
-    ) -> bool {
-
+    pub fn cancellation_requested(&self) -> bool {
         self.session.cancellation_requested()
     }
 
     /// Returns the number of retained service lease references.
     #[must_use]
-    pub fn service_lease_count(
-        &self,
-    ) -> usize {
-
+    pub fn service_lease_count(&self) -> usize {
         self.session.service_lease_count()
     }
 
     /// Returns the number of retained resource references.
     #[must_use]
-    pub fn resource_reference_count(
-        &self,
-    ) -> usize {
-
+    pub fn resource_reference_count(&self) -> usize {
         self.session.resource_reference_count()
     }
 
     /// Returns the number of retained diagnostics.
     #[must_use]
-    pub fn diagnostic_count(
-        &self,
-    ) -> usize {
-
+    pub fn diagnostic_count(&self) -> usize {
         self.session.diagnostic_count()
     }
 }
@@ -798,29 +671,13 @@ impl<P> fmt::Debug for DistributedExecutionSession<P>
 where
     P: ExecutablePlan,
 {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("DistributedExecutionSession")
-            .field(
-                "session_id",
-                self.execution_session.id(),
-            )
-            .field(
-                "plan_id",
-                &self.plan.plan_id(),
-            )
-            .field(
-                "status",
-                &self.execution_session.status().ok(),
-            )
-            .field(
-                "cancelled",
-                &self.execution_session.is_cancelled(),
-            )
+            .field("session_id", self.execution_session.id())
+            .field("plan_id", &self.plan.plan_id())
+            .field("status", &self.execution_session.status().ok())
+            .field("cancelled", &self.execution_session.is_cancelled())
             .finish()
     }
 }
@@ -829,11 +686,7 @@ where
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn session_error(
-    message: impl Into<String>,
-    operation: &'static str,
-) -> ZurError {
-
+fn session_error(message: impl Into<String>, operation: &'static str) -> ZurError {
     ZurError::invalid_input(message)
         .with_component(COMPONENT)
         .with_operation(operation)
@@ -850,7 +703,6 @@ mod tests {
 
     #[test]
     fn snapshot_contract_is_consistent() {
-
         fn assert_send_sync<T: Send + Sync>() {}
 
         assert_send_sync::<DistributedSessionSnapshot>();
@@ -858,7 +710,6 @@ mod tests {
 
     #[test]
     fn snapshot_is_cloneable_and_comparable() {
-
         fn assert_clone_eq<T: Clone + PartialEq + Eq>() {}
 
         assert_clone_eq::<DistributedSessionSnapshot>();
@@ -866,14 +717,9 @@ mod tests {
 
     #[test]
     fn session_type_is_send_and_sync() {
-
         fn assert_send_sync<T: Send + Sync>() {}
 
-        assert_send_sync::<
-            DistributedExecutionSession<
-                TestPlanPlaceholder
-            >
-        >();
+        assert_send_sync::<DistributedExecutionSession<TestPlanPlaceholder>>();
     }
 
     // The concrete plan fixture is intentionally not duplicated here.
@@ -888,24 +734,18 @@ mod tests {
     // for compile-time trait-bound verification.
     struct TestPlanPlaceholder;
 
-    impl crate::distributed::execution::executor::ExecutablePlan
-        for TestPlanPlaceholder
-    {
+    impl crate::distributed::execution::executor::ExecutablePlan for TestPlanPlaceholder {
         type Work = ();
 
         fn plan_id(&self) -> crate::distributed::ids::PlanId {
             panic!("compile-time-only test fixture")
         }
 
-        fn work_items(
-            &self,
-        ) -> &[Self::Work] {
+        fn work_items(&self) -> &[Self::Work] {
             &[]
         }
 
-        fn validate_for_execution(
-            &self,
-        ) -> crate::distributed::error::DistributedResult<()> {
+        fn validate_for_execution(&self) -> crate::distributed::error::DistributedResult<()> {
             Ok(())
         }
     }

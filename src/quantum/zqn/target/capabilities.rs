@@ -309,15 +309,8 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use super::super::core::capabilities::{
-    evaluate_requirement,
-    Capability,
-    CapabilityId,
-    CapabilityMatch,
-    CapabilityRequirement,
-    CapabilityScope,
-    CapabilitySet,
-    SupportLevel,
-    SupportRequirement,
+    evaluate_requirement, Capability, CapabilityId, CapabilityMatch, CapabilityRequirement,
+    CapabilityScope, CapabilitySet, SupportLevel, SupportRequirement,
 };
 
 // =============================================================================
@@ -355,10 +348,7 @@ impl TargetCapabilityPolicy {
     /// Returns whether approximate support may be accepted by this policy.
     #[must_use]
     pub const fn allows_approximate(self) -> bool {
-        matches!(
-            self,
-            Self::AllowApproximate | Self::AnyAllowed
-        )
+        matches!(self, Self::AllowApproximate | Self::AnyAllowed)
     }
 
     /// Returns whether emulated exact support may be accepted.
@@ -481,21 +471,14 @@ impl TargetCapabilities {
     }
 
     /// Returns all declarations for one capability identifier.
-    pub fn by_id<'a>(
-        &'a self,
-        id: &'a CapabilityId,
-    ) -> impl Iterator<Item = &'a Capability> + 'a {
+    pub fn by_id<'a>(&'a self, id: &'a CapabilityId) -> impl Iterator<Item = &'a Capability> + 'a {
         self.capabilities.by_id(id)
     }
 
     /// Returns the first declaration matching the exact capability identity
     /// and scope, regardless of support level.
     #[must_use]
-    pub fn find(
-        &self,
-        id: &CapabilityId,
-        scope: &CapabilityScope,
-    ) -> Option<&Capability> {
+    pub fn find(&self, id: &CapabilityId, scope: &CapabilityScope) -> Option<&Capability> {
         self.capabilities
             .by_id(id)
             .find(|capability| capability.scope() == scope)
@@ -510,29 +493,20 @@ impl TargetCapabilities {
 
     /// Returns whether every supplied requirement is satisfied.
     #[must_use]
-    pub fn satisfies_all(
-        &self,
-        requirements: &[CapabilityRequirement],
-    ) -> bool {
+    pub fn satisfies_all(&self, requirements: &[CapabilityRequirement]) -> bool {
         self.capabilities.satisfies_all(requirements)
     }
 
     /// Returns all missing requirements.
     #[must_use]
-    pub fn missing(
-        &self,
-        requirements: &[CapabilityRequirement],
-    ) -> Vec<CapabilityRequirement> {
+    pub fn missing(&self, requirements: &[CapabilityRequirement]) -> Vec<CapabilityRequirement> {
         self.capabilities.missing(requirements)
     }
 
     /// Evaluates one requirement while preserving the distinction between
     /// exact, approximate, and missing support.
     #[must_use]
-    pub fn evaluate(
-        &self,
-        requirement: &CapabilityRequirement,
-    ) -> CapabilityMatch {
+    pub fn evaluate(&self, requirement: &CapabilityRequirement) -> CapabilityMatch {
         evaluate_requirement(&self.capabilities, requirement)
     }
 
@@ -590,9 +564,7 @@ impl TargetCapabilities {
         let mut results = Vec::with_capacity(requirements.len());
 
         for requirement in requirements {
-            results.push(
-                self.evaluate_with_policy(requirement, policy),
-            );
+            results.push(self.evaluate_with_policy(requirement, policy));
         }
 
         TargetCompatibility::from_results(policy, results)
@@ -651,8 +623,7 @@ fn policy_accepts(
 
         return matches!(
             requirement,
-            SupportRequirement::Approximate
-                | SupportRequirement::Any
+            SupportRequirement::Approximate | SupportRequirement::Any
         );
     }
 
@@ -733,10 +704,7 @@ impl TargetCapabilityMatch {
     /// target policy.
     #[must_use]
     pub const fn is_compatible(&self) -> bool {
-        matches!(
-            self,
-            Self::Satisfied { .. } | Self::Approximate { .. }
-        )
+        matches!(self, Self::Satisfied { .. } | Self::Approximate { .. })
     }
 
     /// Returns the original requirement.
@@ -763,9 +731,7 @@ impl TargetCapabilityMatch {
 
     /// Returns the rejection reason, if this result was rejected.
     #[must_use]
-    pub const fn rejection_reason(
-        &self,
-    ) -> Option<PolicyRejectionReason> {
+    pub const fn rejection_reason(&self) -> Option<PolicyRejectionReason> {
         match self {
             Self::Rejected { reason, .. } => Some(*reason),
             _ => None,
@@ -791,9 +757,7 @@ pub enum PolicyRejectionReason {
 impl fmt::Display for PolicyRejectionReason {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::RequirementNotSatisfied => {
-                formatter.write_str("requirement not satisfied")
-            }
+            Self::RequirementNotSatisfied => formatter.write_str("requirement not satisfied"),
             Self::PolicyDoesNotAcceptSupport => {
                 formatter.write_str("target policy does not accept available support")
             }
@@ -813,10 +777,7 @@ pub struct TargetCompatibility {
 }
 
 impl TargetCompatibility {
-    fn from_results(
-        policy: TargetCapabilityPolicy,
-        results: Vec<TargetCapabilityMatch>,
-    ) -> Self {
+    fn from_results(policy: TargetCapabilityPolicy, results: Vec<TargetCapabilityMatch>) -> Self {
         Self { policy, results }
     }
 
@@ -843,9 +804,7 @@ impl TargetCompatibility {
     /// Returns whether all requirements are exactly satisfied.
     #[must_use]
     pub fn is_exact(&self) -> bool {
-        self.results
-            .iter()
-            .all(TargetCapabilityMatch::is_satisfied)
+        self.results.iter().all(TargetCapabilityMatch::is_satisfied)
     }
 
     /// Returns whether at least one requirement uses approximation.
@@ -859,17 +818,13 @@ impl TargetCompatibility {
     /// Returns whether at least one requirement is missing.
     #[must_use]
     pub fn has_missing(&self) -> bool {
-        self.results
-            .iter()
-            .any(TargetCapabilityMatch::is_missing)
+        self.results.iter().any(TargetCapabilityMatch::is_missing)
     }
 
     /// Returns whether at least one requirement was rejected.
     #[must_use]
     pub fn has_rejections(&self) -> bool {
-        self.results
-            .iter()
-            .any(TargetCapabilityMatch::is_rejected)
+        self.results.iter().any(TargetCapabilityMatch::is_rejected)
     }
 
     /// Returns the number of requirements.
@@ -899,9 +854,7 @@ impl TargetCompatibility {
         self.results
             .iter()
             .filter_map(|result| match result {
-                TargetCapabilityMatch::Missing { requirement } => {
-                    Some(requirement)
-                }
+                TargetCapabilityMatch::Missing { requirement } => Some(requirement),
                 _ => None,
             })
             .collect()
@@ -913,9 +866,7 @@ impl TargetCompatibility {
         self.results
             .iter()
             .filter_map(|result| match result {
-                TargetCapabilityMatch::Approximate { requirement, .. } => {
-                    Some(requirement)
-                }
+                TargetCapabilityMatch::Approximate { requirement, .. } => Some(requirement),
                 _ => None,
             })
             .collect()
@@ -988,10 +939,7 @@ impl CompatibilitySummary {
     /// Returns the total number of evaluated requirements.
     #[must_use]
     pub const fn total(self) -> usize {
-        self.satisfied
-            + self.approximate
-            + self.missing
-            + self.rejected
+        self.satisfied + self.approximate + self.missing + self.rejected
     }
 
     /// Returns whether every requirement is compatible.
@@ -1003,9 +951,7 @@ impl CompatibilitySummary {
     /// Returns whether every requirement was exact.
     #[must_use]
     pub const fn is_exact(self) -> bool {
-        self.approximate == 0
-            && self.missing == 0
-            && self.rejected == 0
+        self.approximate == 0 && self.missing == 0 && self.rejected == 0
     }
 }
 
@@ -1068,15 +1014,12 @@ impl TargetCapabilities {
             if let Some(previous_capability) = previous {
                 if previous_capability.id() == capability.id()
                     && previous_capability.scope() == capability.scope()
-                    && previous_capability.support()
-                        != capability.support()
+                    && previous_capability.support() != capability.support()
                 {
-                    return Err(
-                        TargetCapabilityError::ConflictingDeclarations {
-                            id: capability.id().clone(),
-                            scope: capability.scope().clone(),
-                        },
-                    );
+                    return Err(TargetCapabilityError::ConflictingDeclarations {
+                        id: capability.id().clone(),
+                        scope: capability.scope().clone(),
+                    });
                 }
             }
 
@@ -1117,10 +1060,7 @@ impl TargetCapabilitiesBuilder {
 
     /// Adds multiple capabilities.
     #[must_use]
-    pub fn capabilities<I>(
-        mut self,
-        capabilities: I,
-    ) -> Self
+    pub fn capabilities<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = Capability>,
     {
@@ -1133,31 +1073,19 @@ impl TargetCapabilitiesBuilder {
 
     /// Adds a native capability.
     #[must_use]
-    pub fn native(
-        self,
-        id: CapabilityId,
-        scope: CapabilityScope,
-    ) -> Self {
+    pub fn native(self, id: CapabilityId, scope: CapabilityScope) -> Self {
         self.capability(Capability::native(id, scope))
     }
 
     /// Adds an exact emulated capability.
     #[must_use]
-    pub fn emulated(
-        self,
-        id: CapabilityId,
-        scope: CapabilityScope,
-    ) -> Self {
+    pub fn emulated(self, id: CapabilityId, scope: CapabilityScope) -> Self {
         self.capability(Capability::emulated(id, scope))
     }
 
     /// Adds an explicitly approximate capability.
     #[must_use]
-    pub fn approximate(
-        self,
-        id: CapabilityId,
-        scope: CapabilityScope,
-    ) -> Self {
+    pub fn approximate(self, id: CapabilityId, scope: CapabilityScope) -> Self {
         self.capability(Capability::approximate(id, scope))
     }
 
@@ -1179,10 +1107,7 @@ impl TargetCapabilitiesBuilder {
 /// integration code can use a functional style without depending on internal
 /// storage.
 #[must_use]
-pub fn supports(
-    target: &TargetCapabilities,
-    requirement: &CapabilityRequirement,
-) -> bool {
+pub fn supports(target: &TargetCapabilities, requirement: &CapabilityRequirement) -> bool {
     target.satisfies(requirement)
 }
 
@@ -1192,10 +1117,7 @@ pub fn check_compatibility(
     target: &TargetCapabilities,
     requirements: &[CapabilityRequirement],
 ) -> TargetCompatibility {
-    target.compatibility(
-        requirements,
-        TargetCapabilityPolicy::ExactOnly,
-    )
+    target.compatibility(requirements, TargetCapabilityPolicy::ExactOnly)
 }
 
 /// Evaluates a target against requirements under an explicit policy.
@@ -1217,19 +1139,13 @@ pub fn check_compatibility_with_policy(
 ///
 /// This is semantic equality, not backend identity equality.
 #[must_use]
-pub fn equivalent(
-    left: &TargetCapabilities,
-    right: &TargetCapabilities,
-) -> bool {
+pub fn equivalent(left: &TargetCapabilities, right: &TargetCapabilities) -> bool {
     left == right
 }
 
 /// Returns the declarations present in `left` but not `right`.
 #[must_use]
-pub fn difference(
-    left: &TargetCapabilities,
-    right: &TargetCapabilities,
-) -> Vec<Capability> {
+pub fn difference(left: &TargetCapabilities, right: &TargetCapabilities) -> Vec<Capability> {
     left.iter()
         .filter(|capability| !right.contains(capability))
         .cloned()
@@ -1266,8 +1182,7 @@ mod tests {
             .build()
             .expect("profile should be valid");
 
-        let requirement =
-            CapabilityRequirement::native(id, CapabilityScope::Global);
+        let requirement = CapabilityRequirement::native(id, CapabilityScope::Global);
 
         assert!(target.satisfies(&requirement));
     }
@@ -1281,8 +1196,7 @@ mod tests {
             .build()
             .expect("profile should be valid");
 
-        let requirement =
-            CapabilityRequirement::exact(id, CapabilityScope::Global);
+        let requirement = CapabilityRequirement::exact(id, CapabilityScope::Global);
 
         assert!(target.satisfies(&requirement));
     }
@@ -1296,8 +1210,7 @@ mod tests {
             .build()
             .expect("profile should be valid");
 
-        let requirement =
-            CapabilityRequirement::exact(id, CapabilityScope::Global);
+        let requirement = CapabilityRequirement::exact(id, CapabilityScope::Global);
 
         assert!(!target.satisfies(&requirement));
     }
@@ -1311,13 +1224,10 @@ mod tests {
             .build()
             .expect("profile should be valid");
 
-        let requirement =
-            CapabilityRequirement::approximate(id, CapabilityScope::Global);
+        let requirement = CapabilityRequirement::approximate(id, CapabilityScope::Global);
 
-        let compatibility = target.compatibility(
-            &[requirement],
-            TargetCapabilityPolicy::AllowApproximate,
-        );
+        let compatibility =
+            target.compatibility(&[requirement], TargetCapabilityPolicy::AllowApproximate);
 
         assert!(compatibility.is_compatible());
         assert!(compatibility.uses_approximation());
@@ -1332,13 +1242,9 @@ mod tests {
             .build()
             .expect("profile should be valid");
 
-        let requirement =
-            CapabilityRequirement::approximate(id, CapabilityScope::Global);
+        let requirement = CapabilityRequirement::approximate(id, CapabilityScope::Global);
 
-        let compatibility = target.compatibility(
-            &[requirement],
-            TargetCapabilityPolicy::ExactOnly,
-        );
+        let compatibility = target.compatibility(&[requirement], TargetCapabilityPolicy::ExactOnly);
 
         assert!(!compatibility.is_compatible());
         assert!(compatibility.has_rejections());
@@ -1353,13 +1259,10 @@ mod tests {
             .build()
             .expect("profile should be valid");
 
-        let requirement =
-            CapabilityRequirement::exact(id, CapabilityScope::Global);
+        let requirement = CapabilityRequirement::exact(id, CapabilityScope::Global);
 
-        let compatibility = target.compatibility(
-            &[requirement],
-            TargetCapabilityPolicy::NativeOnly,
-        );
+        let compatibility =
+            target.compatibility(&[requirement], TargetCapabilityPolicy::NativeOnly);
 
         assert!(!compatibility.is_compatible());
         assert!(compatibility.has_rejections());
@@ -1388,13 +1291,9 @@ mod tests {
 
         let target = TargetCapabilities::new();
 
-        let requirement =
-            CapabilityRequirement::exact(id, CapabilityScope::Global);
+        let requirement = CapabilityRequirement::exact(id, CapabilityScope::Global);
 
-        let compatibility = target.compatibility(
-            &[requirement],
-            TargetCapabilityPolicy::ExactOnly,
-        );
+        let compatibility = target.compatibility(&[requirement], TargetCapabilityPolicy::ExactOnly);
 
         assert!(!compatibility.is_compatible());
         assert!(compatibility.has_missing());
@@ -1413,20 +1312,11 @@ mod tests {
             .expect("profile should be valid");
 
         let requirements = vec![
-            CapabilityRequirement::exact(
-                readout,
-                CapabilityScope::Global,
-            ),
-            CapabilityRequirement::exact(
-                thermal,
-                CapabilityScope::Global,
-            ),
+            CapabilityRequirement::exact(readout, CapabilityScope::Global),
+            CapabilityRequirement::exact(thermal, CapabilityScope::Global),
         ];
 
-        let compatibility = target.compatibility(
-            &requirements,
-            TargetCapabilityPolicy::ExactOnly,
-        );
+        let compatibility = target.compatibility(&requirements, TargetCapabilityPolicy::ExactOnly);
 
         assert!(compatibility.is_compatible());
         assert!(compatibility.is_exact());
@@ -1500,13 +1390,9 @@ mod tests {
             .build()
             .expect("profile should be valid");
 
-        let exact_requirement =
-            CapabilityRequirement::exact(id, CapabilityScope::Global);
+        let exact_requirement = CapabilityRequirement::exact(id, CapabilityScope::Global);
 
-        let compatibility = check_compatibility(
-            &target,
-            &[exact_requirement],
-        );
+        let compatibility = check_compatibility(&target, &[exact_requirement]);
 
         assert!(!compatibility.is_compatible());
         assert!(!compatibility.is_exact());
@@ -1517,15 +1403,11 @@ mod tests {
         let mut target = TargetCapabilities::new();
 
         for index in 0usize..1024 {
-            let id = capability(
-                &format!("zqn.test.generated.{}", index),
-            );
+            let id = capability(&format!("zqn.test.generated.{}", index));
 
             target.insert(Capability::native(
                 id,
-                CapabilityScope::Resource(
-                    format!("resource:{}", index),
-                ),
+                CapabilityScope::Resource(format!("resource:{}", index)),
             ));
         }
 

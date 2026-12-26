@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -89,17 +88,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::zuir::dialect::definition::{
-    DialectExportName, DialectName, ExportKind,
-};
+use crate::zuir::dialect::definition::{DialectExportName, DialectName, ExportKind};
 use crate::zuir::dialect::operation::OperationDefinition;
-use crate::zuir::dialect::registry::{
-    DialectRegistry, ExportReference,
-};
+use crate::zuir::dialect::registry::{DialectRegistry, ExportReference};
 use crate::zuir::ir::operation::ZuirOperation;
-use crate::zuir::schema::attributes::{
-    AttributeKey, UnknownAttributePolicy,
-};
+use crate::zuir::schema::attributes::{AttributeKey, UnknownAttributePolicy};
 
 /// Severity of one dialect-verification finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -244,20 +237,11 @@ impl DialectVerificationReport {
         operation: Option<String>,
         message: impl Into<String>,
     ) {
-        self.issues.push(DialectIssue::new(
-            severity,
-            code,
-            operation,
-            message,
-        ));
+        self.issues
+            .push(DialectIssue::new(severity, code, operation, message));
     }
 
-    fn error(
-        &mut self,
-        code: &'static str,
-        operation: Option<String>,
-        message: impl Into<String>,
-    ) {
+    fn error(&mut self, code: &'static str, operation: Option<String>, message: impl Into<String>) {
         self.push(DialectIssueSeverity::Error, code, operation, message);
     }
 
@@ -267,12 +251,7 @@ impl DialectVerificationReport {
         operation: Option<String>,
         message: impl Into<String>,
     ) {
-        self.push(
-            DialectIssueSeverity::Deferred,
-            code,
-            operation,
-            message,
-        );
+        self.push(DialectIssueSeverity::Deferred, code, operation, message);
     }
 }
 
@@ -325,15 +304,12 @@ pub fn verify_dialects(
             continue;
         }
 
-        let Some((dialect_name, export_name)) =
-            resolve_operation_identity(operation, registry)
+        let Some((dialect_name, export_name)) = resolve_operation_identity(operation, registry)
         else {
             report.error(
                 "ZUIR-DIALECT-UNKNOWN-DIALECT",
                 Some(operation_name.clone()),
-                format!(
-                    "operation `{operation_name}` has no registered dialect prefix"
-                ),
+                format!("operation `{operation_name}` has no registered dialect prefix"),
             );
             continue;
         };
@@ -369,11 +345,7 @@ pub fn verify_dialects(
             continue;
         };
 
-        verify_operation_against_schema(
-            operation,
-            schema,
-            &mut report,
-        );
+        verify_operation_against_schema(operation, schema, &mut report);
     }
 
     report
@@ -405,11 +377,7 @@ fn index_schemas<'a>(
             continue;
         }
 
-        if !registry.has_export(
-            schema.dialect(),
-            schema.name(),
-            ExportKind::Operation,
-        ) {
+        if !registry.has_export(schema.dialect(), schema.name(), ExportKind::Operation) {
             report.error(
                 "ZUIR-DIALECT-SCHEMA-WITHOUT-EXPORT",
                 Some(display_name.clone()),
@@ -450,8 +418,7 @@ fn resolve_operation_identity(
     let mut best: Option<(usize, DialectName)> = None;
 
     for dialect in registry.names() {
-        let dialect_segments: Vec<&str> =
-            dialect.to_string().split("::").collect();
+        let dialect_segments: Vec<&str> = dialect.to_string().split("::").collect();
 
         if dialect_segments.len() >= segments.len() {
             continue;
@@ -536,19 +503,17 @@ fn verify_region_cardinality(
         minimum = next_minimum;
 
         maximum = match (maximum, cardinality.maximum()) {
-            (Some(current), Some(additional)) => {
-                match current.checked_add(additional) {
-                    Some(total) => Some(total),
-                    None => {
-                        report.error(
-                            "ZUIR-DIALECT-REGION-CARDINALITY-OVERFLOW",
-                            Some(operation_name),
-                            "sum of maximum region cardinalities overflows usize",
-                        );
-                        return;
-                    }
+            (Some(current), Some(additional)) => match current.checked_add(additional) {
+                Some(total) => Some(total),
+                None => {
+                    report.error(
+                        "ZUIR-DIALECT-REGION-CARDINALITY-OVERFLOW",
+                        Some(operation_name),
+                        "sum of maximum region cardinalities overflows usize",
+                    );
+                    return;
                 }
-            }
+            },
             _ => None,
         };
     }
@@ -559,9 +524,7 @@ fn verify_region_cardinality(
         report.error(
             "ZUIR-DIALECT-REGION-CARDINALITY",
             Some(operation_name.clone()),
-            format!(
-                "operation has {actual} regions; schema permits {minimum}..={maximum:?}"
-            ),
+            format!("operation has {actual} regions; schema permits {minimum}..={maximum:?}"),
         );
     }
 }
@@ -613,16 +576,12 @@ fn verify_attributes(
                 Ok(false) => report.error(
                     "ZUIR-DIALECT-ATTRIBUTE-TYPE",
                     Some(operation_name.clone()),
-                    format!(
-                        "attribute `{key}` does not conform to its declared schema type"
-                    ),
+                    format!("attribute `{key}` does not conform to its declared schema type"),
                 ),
                 Err(error) => report.deferred(
                     "ZUIR-DIALECT-ATTRIBUTE-TYPE-UNRESOLVED",
                     Some(operation_name.clone()),
-                    format!(
-                        "cannot establish the type of attribute `{key}`: {error}"
-                    ),
+                    format!("cannot establish the type of attribute `{key}`: {error}"),
                 ),
             },
             None => match attributes.unknown_policy() {
@@ -706,11 +665,7 @@ mod tests {
     fn report_is_incomplete_when_a_finding_is_deferred() {
         let mut report = DialectVerificationReport::default();
 
-        report.deferred(
-            "ZUIR-DIALECT-TEST-DEFERRED",
-            None,
-            "test finding",
-        );
+        report.deferred("ZUIR-DIALECT-TEST-DEFERRED", None, "test finding");
 
         assert!(report.is_valid());
         assert!(!report.is_complete());

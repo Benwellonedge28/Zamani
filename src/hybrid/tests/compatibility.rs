@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -62,13 +61,8 @@
 //! compiler pipeline's metadata-length restrictions.
 
 use crate::compiler::hybrid_pipeline::{
-    ClassicalTarget,
-    HybridArtifact,
-    HybridCompilationProfile,
-    HybridPipelineError,
-    HybridPipelineOrchestrator,
-    QuantumTarget,
-    SynchronizationMode,
+    ClassicalTarget, HybridArtifact, HybridCompilationProfile, HybridPipelineError,
+    HybridPipelineOrchestrator, QuantumTarget, SynchronizationMode,
 };
 
 /// Construct an orchestrator using the established public profile API.
@@ -124,12 +118,16 @@ fn assert_artifact_contract(
     );
 
     assert!(
-        artifact.manifest.contains("native_instructions_embedded=false\n"),
+        artifact
+            .manifest
+            .contains("native_instructions_embedded=false\n"),
         "a hybrid manifest must not claim to contain native instructions"
     );
 
     assert!(
-        artifact.manifest.contains("quantum_instructions_embedded=false\n"),
+        artifact
+            .manifest
+            .contains("quantum_instructions_embedded=false\n"),
         "a hybrid manifest must not claim to contain emitted quantum instructions"
     );
 
@@ -218,41 +216,25 @@ fn target_family_identifiers_remain_stable() {
     assert_eq!(ClassicalTarget::RiscV64.as_str(), "riscv64");
     assert_eq!(ClassicalTarget::Wasm32.as_str(), "wasm32");
     assert_eq!(ClassicalTarget::Wasm64.as_str(), "wasm64");
-    assert_eq!(
-        ClassicalTarget::ZamaniPortable.as_str(),
-        "zamani-portable"
-    );
+    assert_eq!(ClassicalTarget::ZamaniPortable.as_str(), "zamani-portable");
 
     assert_eq!(QuantumTarget::OpenQasm3.as_str(), "openqasm3");
     assert_eq!(QuantumTarget::Qir.as_str(), "qir");
     assert_eq!(QuantumTarget::IonTrap.as_str(), "ion-trap");
-    assert_eq!(
-        QuantumTarget::Superconducting.as_str(),
-        "superconducting"
-    );
+    assert_eq!(QuantumTarget::Superconducting.as_str(), "superconducting");
     assert_eq!(QuantumTarget::NeutralAtom.as_str(), "neutral-atom");
     assert_eq!(QuantumTarget::Photonic.as_str(), "photonic");
 }
 
 #[test]
 fn custom_target_identifiers_remain_extensible() {
-    let classical = ClassicalTarget::Custom(
-        "future-classical-architecture".to_owned(),
-    );
+    let classical = ClassicalTarget::Custom("future-classical-architecture".to_owned());
 
-    let quantum = QuantumTarget::Custom(
-        "future-quantum-architecture".to_owned(),
-    );
+    let quantum = QuantumTarget::Custom("future-quantum-architecture".to_owned());
 
-    assert_eq!(
-        classical.as_str(),
-        "future-classical-architecture"
-    );
+    assert_eq!(classical.as_str(), "future-classical-architecture");
 
-    assert_eq!(
-        quantum.as_str(),
-        "future-quantum-architecture"
-    );
+    assert_eq!(quantum.as_str(), "future-quantum-architecture");
 
     let compiler = make_orchestrator(
         "future-target-profile",
@@ -266,32 +248,17 @@ fn custom_target_identifiers_remain_extensible() {
         .synthesize("future_module")
         .expect("valid custom target identifiers must be accepted");
 
-    assert_eq!(
-        artifact.classical_target,
-        "future-classical-architecture"
-    );
+    assert_eq!(artifact.classical_target, "future-classical-architecture");
 
-    assert_eq!(
-        artifact.quantum_target,
-        "future-quantum-architecture"
-    );
+    assert_eq!(artifact.quantum_target, "future-quantum-architecture");
 }
 
 #[test]
 fn every_existing_synchronization_mode_survives_synthesis() {
     let cases = [
-        (
-            SynchronizationMode::Synchronous,
-            "synchronous",
-        ),
-        (
-            SynchronizationMode::Asynchronous,
-            "asynchronous",
-        ),
-        (
-            SynchronizationMode::Barrier,
-            "barrier",
-        ),
+        (SynchronizationMode::Synchronous, "synchronous"),
+        (SynchronizationMode::Asynchronous, "asynchronous"),
+        (SynchronizationMode::Barrier, "barrier"),
     ];
 
     for (mode, expected_text) in cases {
@@ -317,11 +284,9 @@ fn every_existing_synchronization_mode_survives_synthesis() {
         );
 
         assert!(
-            artifact
-                .manifest
-                .contains(&format!(
-                    "[QUANTUM_CLASSICAL_BOUNDARY]\nsynchronization={expected_text}\n"
-                )),
+            artifact.manifest.contains(&format!(
+                "[QUANTUM_CLASSICAL_BOUNDARY]\nsynchronization={expected_text}\n"
+            )),
             "the boundary section must preserve synchronization mode {expected_text}"
         );
     }
@@ -424,12 +389,7 @@ fn invalid_profiles_are_rejected_without_panics() {
     ];
 
     for (name, classical, quantum, description) in cases {
-        let result = HybridPipelineOrchestrator::try_new(
-            name,
-            classical,
-            quantum,
-            description,
-        );
+        let result = HybridPipelineOrchestrator::try_new(name, classical, quantum, description);
 
         assert!(
             result.is_err(),
@@ -443,12 +403,8 @@ fn invalid_legacy_constructor_state_is_detected_by_validation() {
     // The historical constructor is intentionally infallible. Preserve that
     // signature, but ensure invalid state is rejected at the validation and
     // synthesis boundary rather than becoming a successful artifact.
-    let compiler = HybridPipelineOrchestrator::new(
-        "",
-        "zamani-portable",
-        "qir",
-        "invalid legacy profile",
-    );
+    let compiler =
+        HybridPipelineOrchestrator::new("", "zamani-portable", "qir", "invalid legacy profile");
 
     assert!(!compiler.is_valid());
 
@@ -515,10 +471,7 @@ fn manifest_metadata_preserves_unicode() {
         "valid Unicode metadata must be preserved"
     );
 
-    assert_eq!(
-        artifact.as_bytes(),
-        artifact.manifest.as_bytes()
-    );
+    assert_eq!(artifact.as_bytes(), artifact.manifest.as_bytes());
 }
 
 #[test]
@@ -566,29 +519,21 @@ fn artifact_metadata_is_consistent_across_sections() {
         SynchronizationMode::Barrier,
     );
 
-    assert!(
-        artifact
-            .manifest
-            .contains("classical_target=custom-cpu-family\n")
-    );
+    assert!(artifact
+        .manifest
+        .contains("classical_target=custom-cpu-family\n"));
 
-    assert!(
-        artifact
-            .manifest
-            .contains("quantum_target=custom-qpu-family\n")
-    );
+    assert!(artifact
+        .manifest
+        .contains("quantum_target=custom-qpu-family\n"));
 
-    assert!(
-        artifact
-            .manifest
-            .contains("[CLASSICAL_CONTROL]\nrole=control\ntarget=custom-cpu-family\n")
-    );
+    assert!(artifact
+        .manifest
+        .contains("[CLASSICAL_CONTROL]\nrole=control\ntarget=custom-cpu-family\n"));
 
-    assert!(
-        artifact
-            .manifest
-            .contains("[QUANTUM_KERNEL]\nrole=accelerator\ntarget=custom-qpu-family\n")
-    );
+    assert!(artifact
+        .manifest
+        .contains("[QUANTUM_KERNEL]\nrole=accelerator\ntarget=custom-qpu-family\n"));
 }
 
 #[test]
@@ -635,17 +580,13 @@ fn portable_profile_does_not_claim_physical_target_realization() {
         .synthesize("portable_module")
         .expect("portable artifact synthesis must succeed");
 
-    assert!(
-        artifact
-            .manifest
-            .contains("native_instructions_embedded=false\n")
-    );
+    assert!(artifact
+        .manifest
+        .contains("native_instructions_embedded=false\n"));
 
-    assert!(
-        artifact
-            .manifest
-            .contains("quantum_instructions_embedded=false\n")
-    );
+    assert!(artifact
+        .manifest
+        .contains("quantum_instructions_embedded=false\n"));
 
     // Manifest generation alone must not be mistaken for proof that a
     // backend exists, target capabilities were discovered, or execution
@@ -679,10 +620,8 @@ fn configurable_test_workloads_do_not_encode_machine_capacity_limits() {
 
         assert_eq!(artifact.module_name, module_name);
 
-        assert!(
-            artifact
-                .manifest
-                .contains(&format!("module={module_name}\n"))
-        );
+        assert!(artifact
+            .manifest
+            .contains(&format!("module={module_name}\n")));
     }
 }

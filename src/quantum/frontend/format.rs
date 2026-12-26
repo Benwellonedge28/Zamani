@@ -189,20 +189,13 @@ impl FormatId {
             .ok_or(FormatError::EmptyFormatId)?;
 
         if !first.is_ascii_alphabetic() {
-            return Err(FormatError::InvalidFormatIdStart {
-                value: normalized,
-            });
+            return Err(FormatError::InvalidFormatIdStart { value: normalized });
         }
 
         if !normalized.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || byte == b'-'
-                || byte == b'_'
-                || byte == b'.'
+            byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_' || byte == b'.'
         }) {
-            return Err(FormatError::InvalidFormatIdCharacters {
-                value: normalized,
-            });
+            return Err(FormatError::InvalidFormatIdCharacters { value: normalized });
         }
 
         Ok(Self(normalized))
@@ -223,10 +216,7 @@ impl FormatId {
 
 impl fmt::Debug for FormatId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_tuple("FormatId")
-            .field(&self.0)
-            .finish()
+        formatter.debug_tuple("FormatId").field(&self.0).finish()
     }
 }
 
@@ -327,11 +317,7 @@ impl FormatVersion {
 
 impl fmt::Display for FormatVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -621,11 +607,7 @@ pub struct FrontendFormat {
 
 impl FrontendFormat {
     /// Creates a format descriptor from already validated components.
-    pub fn new(
-        id: FormatId,
-        version: FormatVersion,
-        capabilities: FormatCapabilities,
-    ) -> Self {
+    pub fn new(id: FormatId, version: FormatVersion, capabilities: FormatCapabilities) -> Self {
         Self {
             id,
             version,
@@ -684,10 +666,7 @@ impl FrontendFormat {
             return FormatCompatibility::DifferentFormat;
         }
 
-        self.compatibility_with(
-            requested.version,
-            required_capabilities,
-        )
+        self.compatibility_with(requested.version, required_capabilities)
     }
 
     /// Compares this descriptor with a requested version and required
@@ -722,10 +701,7 @@ impl FrontendFormat {
 
     /// Returns the capabilities required by the caller but unavailable in this
     /// descriptor.
-    pub fn missing_capabilities(
-        &self,
-        required: &FormatCapabilities,
-    ) -> Vec<FormatCapability> {
+    pub fn missing_capabilities(&self, required: &FormatCapabilities) -> Vec<FormatCapability> {
         self.capabilities.missing_from(required)
     }
 }
@@ -788,8 +764,7 @@ impl FormatCompatibility {
     pub const fn missing_capabilities(self) -> bool {
         matches!(
             self,
-            Self::ExactVersionMissingCapabilities
-                | Self::SameMajorVersionMissingCapabilities
+            Self::ExactVersionMissingCapabilities | Self::SameMajorVersionMissingCapabilities
         )
     }
 
@@ -830,10 +805,7 @@ impl FormatCompatibility {
     /// descriptor.
     #[inline]
     pub const fn is_incompatible(self) -> bool {
-        matches!(
-            self,
-            Self::DifferentFormat | Self::IncompatibleVersion
-        )
+        matches!(self, Self::DifferentFormat | Self::IncompatibleVersion)
     }
 }
 
@@ -877,9 +849,7 @@ pub enum FormatError {
 impl fmt::Display for FormatError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyFormatId => {
-                formatter.write_str("format identifier must not be empty")
-            }
+            Self::EmptyFormatId => formatter.write_str("format identifier must not be empty"),
 
             Self::FormatIdTooLong { max, actual } => {
                 write!(
@@ -890,9 +860,7 @@ impl fmt::Display for FormatError {
             }
 
             Self::NonAsciiFormatId => {
-                formatter.write_str(
-                    "format identifier must contain only ASCII characters",
-                )
+                formatter.write_str("format identifier must contain only ASCII characters")
             }
 
             Self::InvalidFormatIdStart { value } => {
@@ -941,9 +909,7 @@ pub fn define_format(
 }
 
 /// Convenience constructor for deterministic capability sets.
-pub fn capabilities(
-    values: &[FormatCapability],
-) -> FormatResult<FormatCapabilities> {
+pub fn capabilities(values: &[FormatCapability]) -> FormatResult<FormatCapabilities> {
     FormatCapabilities::from_iter(values.iter().copied())
 }
 
@@ -973,8 +939,7 @@ mod tests {
     #[test]
     fn format_id_rejects_empty_identifier() {
         assert_eq!(
-            FormatId::new("")
-                .expect_err("empty ID must fail"),
+            FormatId::new("").expect_err("empty ID must fail"),
             FormatError::EmptyFormatId
         );
     }
@@ -1006,8 +971,7 @@ mod tests {
     #[test]
     fn format_id_rejects_non_ascii() {
         assert_eq!(
-            FormatId::new("qåsm")
-                .expect_err("non-ASCII ID must fail"),
+            FormatId::new("qåsm").expect_err("non-ASCII ID must fail"),
             FormatError::NonAsciiFormatId
         );
     }
@@ -1047,9 +1011,7 @@ mod tests {
 
     #[test]
     fn format_id_from_str_works() {
-        let id: FormatId = "OpenQASM"
-            .parse()
-            .expect("valid format ID");
+        let id: FormatId = "OpenQASM".parse().expect("valid format ID");
 
         assert_eq!(id.as_str(), "openqasm");
     }
@@ -1097,10 +1059,7 @@ mod tests {
 
     #[test]
     fn format_version_display_is_deterministic() {
-        assert_eq!(
-            FormatVersion::new(3, 1, 0).to_string(),
-            "3.1.0"
-        );
+        assert_eq!(FormatVersion::new(3, 1, 0).to_string(), "3.1.0");
     }
 
     #[test]
@@ -1112,19 +1071,9 @@ mod tests {
         ])
         .expect("valid capability set");
 
-        let names: Vec<&str> = caps
-            .iter()
-            .map(FormatCapability::as_str)
-            .collect();
+        let names: Vec<&str> = caps.iter().map(FormatCapability::as_str).collect();
 
-        assert_eq!(
-            names,
-            vec![
-                "import",
-                "export",
-                "measurements",
-            ]
-        );
+        assert_eq!(names, vec!["import", "export", "measurements",]);
     }
 
     #[test]
@@ -1158,11 +1107,8 @@ mod tests {
 
     #[test]
     fn removing_capability_is_correct() {
-        let mut caps = capabilities(&[
-            FormatCapability::Import,
-            FormatCapability::Export,
-        ])
-        .expect("valid capability set");
+        let mut caps = capabilities(&[FormatCapability::Import, FormatCapability::Export])
+            .expect("valid capability set");
 
         assert!(caps.remove(FormatCapability::Import));
         assert!(!caps.supports(FormatCapability::Import));
@@ -1171,17 +1117,11 @@ mod tests {
 
     #[test]
     fn capability_union_is_correct() {
-        let first =
-            capabilities(&[FormatCapability::Import])
-                .expect("valid capability set");
+        let first = capabilities(&[FormatCapability::Import]).expect("valid capability set");
 
-        let second =
-            capabilities(&[FormatCapability::Export])
-                .expect("valid capability set");
+        let second = capabilities(&[FormatCapability::Export]).expect("valid capability set");
 
-        let combined =
-            first.union(&second)
-                .expect("union must succeed");
+        let combined = first.union(&second).expect("union must succeed");
 
         assert!(combined.supports(FormatCapability::Import));
         assert!(combined.supports(FormatCapability::Export));
@@ -1197,35 +1137,25 @@ mod tests {
         ])
         .expect("valid");
 
-        let required = capabilities(&[
-            FormatCapability::Import,
-            FormatCapability::Export,
-        ])
-        .expect("valid");
+        let required =
+            capabilities(&[FormatCapability::Import, FormatCapability::Export]).expect("valid");
 
         assert!(available.contains_all(&required));
     }
 
     #[test]
     fn contains_all_rejects_missing_requirement() {
-        let available =
-            capabilities(&[FormatCapability::Import])
-                .expect("valid");
+        let available = capabilities(&[FormatCapability::Import]).expect("valid");
 
-        let required = capabilities(&[
-            FormatCapability::Import,
-            FormatCapability::Export,
-        ])
-        .expect("valid");
+        let required =
+            capabilities(&[FormatCapability::Import, FormatCapability::Export]).expect("valid");
 
         assert!(!available.contains_all(&required));
     }
 
     #[test]
     fn missing_from_returns_only_missing_capabilities() {
-        let available =
-            capabilities(&[FormatCapability::Import])
-                .expect("valid");
+        let available = capabilities(&[FormatCapability::Import]).expect("valid");
 
         let required = capabilities(&[
             FormatCapability::Import,
@@ -1236,10 +1166,7 @@ mod tests {
 
         assert_eq!(
             available.missing_from(&required),
-            vec![
-                FormatCapability::Export,
-                FormatCapability::Measurements,
-            ]
+            vec![FormatCapability::Export, FormatCapability::Measurements,]
         );
     }
 
@@ -1252,18 +1179,11 @@ mod tests {
         ])
         .expect("valid");
 
-        let format = define_format(
-            "OpenQASM",
-            FormatVersion::major_minor(3, 1),
-            caps,
-        )
-        .expect("valid format");
+        let format = define_format("OpenQASM", FormatVersion::major_minor(3, 1), caps)
+            .expect("valid format");
 
         assert_eq!(format.id().as_str(), "openqasm");
-        assert_eq!(
-            format.version(),
-            FormatVersion::new(3, 1, 0)
-        );
+        assert_eq!(format.version(), FormatVersion::new(3, 1, 0));
         assert!(format.supports(FormatCapability::Parameters));
     }
 
@@ -1271,19 +1191,10 @@ mod tests {
     fn same_format_ignores_version() {
         let caps = FormatCapabilities::new();
 
-        let first = define_format(
-            "openqasm",
-            FormatVersion::new(3, 0, 0),
-            caps.clone(),
-        )
-        .expect("valid");
+        let first =
+            define_format("openqasm", FormatVersion::new(3, 0, 0), caps.clone()).expect("valid");
 
-        let second = define_format(
-            "openqasm",
-            FormatVersion::new(3, 1, 0),
-            caps,
-        )
-        .expect("valid");
+        let second = define_format("openqasm", FormatVersion::new(3, 1, 0), caps).expect("valid");
 
         assert!(first.same_format(&second));
         assert!(!first.same_revision(&second));
@@ -1293,19 +1204,10 @@ mod tests {
     fn different_format_is_detected() {
         let caps = FormatCapabilities::new();
 
-        let openqasm = define_format(
-            "openqasm",
-            FormatVersion::new(3, 1, 0),
-            caps.clone(),
-        )
-        .expect("valid");
+        let openqasm =
+            define_format("openqasm", FormatVersion::new(3, 1, 0), caps.clone()).expect("valid");
 
-        let qir = define_format(
-            "qir",
-            FormatVersion::new(1, 0, 0),
-            caps,
-        )
-        .expect("valid");
+        let qir = define_format("qir", FormatVersion::new(1, 0, 0), caps).expect("valid");
 
         assert!(!openqasm.same_format(&qir));
         assert!(!openqasm.same_revision(&qir));
@@ -1313,190 +1215,107 @@ mod tests {
 
     #[test]
     fn exact_compatibility_requires_capabilities() {
-        let available = capabilities(&[
-            FormatCapability::Import,
-            FormatCapability::Export,
-        ])
-        .expect("valid");
+        let available =
+            capabilities(&[FormatCapability::Import, FormatCapability::Export]).expect("valid");
 
-        let required = capabilities(&[
-            FormatCapability::Import,
-            FormatCapability::Export,
-        ])
-        .expect("valid");
+        let required =
+            capabilities(&[FormatCapability::Import, FormatCapability::Export]).expect("valid");
 
-        let format = define_format(
-            "openqasm",
-            FormatVersion::new(3, 1, 0),
-            available,
-        )
-        .expect("valid");
+        let format =
+            define_format("openqasm", FormatVersion::new(3, 1, 0), available).expect("valid");
 
         assert_eq!(
-            format.compatibility_with(
-                FormatVersion::new(3, 1, 0),
-                &required,
-            ),
+            format.compatibility_with(FormatVersion::new(3, 1, 0), &required,),
             FormatCompatibility::Exact
         );
     }
 
     #[test]
     fn exact_version_with_missing_capability_is_reported() {
-        let available =
-            capabilities(&[FormatCapability::Import])
-                .expect("valid");
+        let available = capabilities(&[FormatCapability::Import]).expect("valid");
 
-        let required = capabilities(&[
-            FormatCapability::Import,
-            FormatCapability::Export,
-        ])
-        .expect("valid");
+        let required =
+            capabilities(&[FormatCapability::Import, FormatCapability::Export]).expect("valid");
 
-        let format = define_format(
-            "openqasm",
-            FormatVersion::new(3, 1, 0),
-            available,
-        )
-        .expect("valid");
+        let format =
+            define_format("openqasm", FormatVersion::new(3, 1, 0), available).expect("valid");
 
         assert_eq!(
-            format.compatibility_with(
-                FormatVersion::new(3, 1, 0),
-                &required,
-            ),
+            format.compatibility_with(FormatVersion::new(3, 1, 0), &required,),
             FormatCompatibility::ExactVersionMissingCapabilities
         );
     }
 
     #[test]
     fn same_major_version_is_reported() {
-        let caps =
-            capabilities(&[FormatCapability::Import])
-                .expect("valid");
+        let caps = capabilities(&[FormatCapability::Import]).expect("valid");
 
-        let format = define_format(
-            "openqasm",
-            FormatVersion::new(3, 1, 0),
-            caps.clone(),
-        )
-        .expect("valid");
+        let format =
+            define_format("openqasm", FormatVersion::new(3, 1, 0), caps.clone()).expect("valid");
 
         assert_eq!(
-            format.compatibility_with(
-                FormatVersion::new(3, 2, 0),
-                &caps,
-            ),
+            format.compatibility_with(FormatVersion::new(3, 2, 0), &caps,),
             FormatCompatibility::SameMajorVersion
         );
     }
 
     #[test]
     fn same_major_missing_capability_is_reported() {
-        let available =
-            capabilities(&[FormatCapability::Import])
-                .expect("valid");
+        let available = capabilities(&[FormatCapability::Import]).expect("valid");
 
-        let required = capabilities(&[
-            FormatCapability::Import,
-            FormatCapability::Export,
-        ])
-        .expect("valid");
+        let required =
+            capabilities(&[FormatCapability::Import, FormatCapability::Export]).expect("valid");
 
-        let format = define_format(
-            "openqasm",
-            FormatVersion::new(3, 1, 0),
-            available,
-        )
-        .expect("valid");
+        let format =
+            define_format("openqasm", FormatVersion::new(3, 1, 0), available).expect("valid");
 
         assert_eq!(
-            format.compatibility_with(
-                FormatVersion::new(3, 2, 0),
-                &required,
-            ),
+            format.compatibility_with(FormatVersion::new(3, 2, 0), &required,),
             FormatCompatibility::SameMajorVersionMissingCapabilities
         );
     }
 
     #[test]
     fn different_major_version_is_incompatible() {
-        let caps =
-            capabilities(&[FormatCapability::Import])
-                .expect("valid");
+        let caps = capabilities(&[FormatCapability::Import]).expect("valid");
 
-        let format = define_format(
-            "openqasm",
-            FormatVersion::new(3, 1, 0),
-            caps.clone(),
-        )
-        .expect("valid");
+        let format =
+            define_format("openqasm", FormatVersion::new(3, 1, 0), caps.clone()).expect("valid");
 
         assert_eq!(
-            format.compatibility_with(
-                FormatVersion::new(4, 0, 0),
-                &caps,
-            ),
+            format.compatibility_with(FormatVersion::new(4, 0, 0), &caps,),
             FormatCompatibility::IncompatibleVersion
         );
     }
 
     #[test]
     fn compatibility_with_format_rejects_different_format() {
-        let caps =
-            capabilities(&[FormatCapability::Import])
-                .expect("valid");
+        let caps = capabilities(&[FormatCapability::Import]).expect("valid");
 
-        let openqasm = define_format(
-            "openqasm",
-            FormatVersion::new(3, 1, 0),
-            caps.clone(),
-        )
-        .expect("valid");
+        let openqasm =
+            define_format("openqasm", FormatVersion::new(3, 1, 0), caps.clone()).expect("valid");
 
-        let qir = define_format(
-            "qir",
-            FormatVersion::new(3, 1, 0),
-            caps.clone(),
-        )
-        .expect("valid");
+        let qir = define_format("qir", FormatVersion::new(3, 1, 0), caps.clone()).expect("valid");
 
         assert_eq!(
-            openqasm.compatibility_with_format(
-                &qir,
-                &caps,
-            ),
+            openqasm.compatibility_with_format(&qir, &caps,),
             FormatCompatibility::DifferentFormat
         );
     }
 
     #[test]
     fn compatibility_with_format_accepts_exact_match() {
-        let caps = capabilities(&[
-            FormatCapability::Import,
-            FormatCapability::Export,
-        ])
-        .expect("valid");
+        let caps =
+            capabilities(&[FormatCapability::Import, FormatCapability::Export]).expect("valid");
 
-        let first = define_format(
-            "openqasm",
-            FormatVersion::new(3, 1, 0),
-            caps.clone(),
-        )
-        .expect("valid");
+        let first =
+            define_format("openqasm", FormatVersion::new(3, 1, 0), caps.clone()).expect("valid");
 
-        let second = define_format(
-            "openqasm",
-            FormatVersion::new(3, 1, 0),
-            caps.clone(),
-        )
-        .expect("valid");
+        let second =
+            define_format("openqasm", FormatVersion::new(3, 1, 0), caps.clone()).expect("valid");
 
         assert_eq!(
-            first.compatibility_with_format(
-                &second,
-                &caps,
-            ),
+            first.compatibility_with_format(&second, &caps,),
             FormatCompatibility::Exact
         );
     }
@@ -1509,52 +1328,26 @@ mod tests {
         assert!(!FormatCompatibility::Exact.incompatible_version());
         assert!(!FormatCompatibility::Exact.different_format());
 
-        assert!(
-            FormatCompatibility::ExactVersionMissingCapabilities
-                .missing_capabilities()
-        );
+        assert!(FormatCompatibility::ExactVersionMissingCapabilities.missing_capabilities());
 
-        assert!(
-            FormatCompatibility::SameMajorVersion.same_major()
-        );
+        assert!(FormatCompatibility::SameMajorVersion.same_major());
 
-        assert!(
-            FormatCompatibility::SameMajorVersionMissingCapabilities
-                .requires_negotiation()
-        );
+        assert!(FormatCompatibility::SameMajorVersionMissingCapabilities.requires_negotiation());
 
-        assert!(
-            FormatCompatibility::DifferentFormat
-                .different_format()
-        );
+        assert!(FormatCompatibility::DifferentFormat.different_format());
 
-        assert!(
-            FormatCompatibility::DifferentFormat
-                .is_incompatible()
-        );
+        assert!(FormatCompatibility::DifferentFormat.is_incompatible());
 
-        assert!(
-            FormatCompatibility::IncompatibleVersion
-                .incompatible_version()
-        );
+        assert!(FormatCompatibility::IncompatibleVersion.incompatible_version());
 
-        assert!(
-            FormatCompatibility::IncompatibleVersion
-                .is_incompatible()
-        );
+        assert!(FormatCompatibility::IncompatibleVersion.is_incompatible());
     }
 
     #[test]
     fn capability_names_are_stable() {
-        assert_eq!(
-            FormatCapability::Import.as_str(),
-            "import"
-        );
+        assert_eq!(FormatCapability::Import.as_str(), "import");
 
-        assert_eq!(
-            FormatCapability::Export.as_str(),
-            "export"
-        );
+        assert_eq!(FormatCapability::Export.as_str(), "export");
 
         assert_eq!(
             FormatCapability::GateDefinitions.as_str(),
@@ -1566,10 +1359,7 @@ mod tests {
             "classical-control"
         );
 
-        assert_eq!(
-            FormatCapability::PhysicalQubits.as_str(),
-            "physical-qubits"
-        );
+        assert_eq!(FormatCapability::PhysicalQubits.as_str(), "physical-qubits");
     }
 
     #[test]

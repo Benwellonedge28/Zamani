@@ -710,9 +710,7 @@ impl AsapBounds {
     pub fn maximum_lower_bound(&self) -> TimePoint {
         self.lower_bounds
             .iter()
-            .fold(self.earliest, |current, bound| {
-                current.max(bound.time())
-            })
+            .fold(self.earliest, |current, bound| current.max(bound.time()))
     }
 
     /// Returns the strongest lower-bound reason, if one exists.
@@ -905,16 +903,9 @@ impl AsapPolicy {
             Err(error) => return Err(error),
         };
 
-        let limiting_bound = bounds
-            .strongest_bound()
-            .cloned();
+        let limiting_bound = bounds.strongest_bound().cloned();
 
-        AsapDecision::new(
-            bounds.operation(),
-            start,
-            duration,
-            limiting_bound,
-        )
+        AsapDecision::new(bounds.operation(), start, duration, limiting_bound)
     }
 
     /// Calculates an ASAP decision using a baseline time and a set of lower
@@ -947,11 +938,7 @@ impl AsapPolicy {
     ///
     /// This function does not inspect resource state.
     #[must_use]
-    pub fn compare_decisions(
-        &self,
-        left: &AsapDecision,
-        right: &AsapDecision,
-    ) -> Ordering {
+    pub fn compare_decisions(&self, left: &AsapDecision, right: &AsapDecision) -> Ordering {
         left.start()
             .cmp(&right.start())
             .then_with(|| left.operation().cmp(&right.operation()))
@@ -962,11 +949,7 @@ impl AsapPolicy {
     /// `Ordering::Less` means the left candidate has precedence under the ASAP
     /// temporal ordering.
     #[must_use]
-    pub fn prefers(
-        &self,
-        left: &AsapDecision,
-        right: &AsapDecision,
-    ) -> bool {
+    pub fn prefers(&self, left: &AsapDecision, right: &AsapDecision) -> bool {
         self.compare_decisions(left, right) == Ordering::Less
     }
 }
@@ -1046,10 +1029,7 @@ impl AsapPolicy {
     ///
     /// This method is useful when planners want to validate inputs before
     /// committing any resource reservation.
-    pub fn validate_bounds(
-        &self,
-        bounds: &AsapBounds,
-    ) -> Result<(), AsapError> {
+    pub fn validate_bounds(&self, bounds: &AsapBounds) -> Result<(), AsapError> {
         if let Some(latest) = bounds.latest() {
             let earliest = bounds.maximum_lower_bound();
 
@@ -1101,12 +1081,13 @@ impl AsapPolicy {
             }
         }
 
-        let expected_end = decision
-            .start()
-            .checked_add(decision.duration())
-            .ok_or(AsapError::TimeOverflow {
-                operation: decision.operation(),
-            })?;
+        let expected_end =
+            decision
+                .start()
+                .checked_add(decision.duration())
+                .ok_or(AsapError::TimeOverflow {
+                    operation: decision.operation(),
+                })?;
 
         if expected_end != decision.end() {
             return Err(AsapError::TimeOverflow {
@@ -1143,26 +1124,21 @@ mod tests {
     fn earliest_start_uses_maximum_lower_bound() {
         let policy = AsapPolicy::new();
 
-        let bounds = AsapBounds::new(
-            operation(1),
-            TimePoint::new(10),
-        )
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Dependency,
-            TimePoint::new(40),
-        ))
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Resource,
-            TimePoint::new(25),
-        ))
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Communication,
-            TimePoint::new(60),
-        ));
+        let bounds = AsapBounds::new(operation(1), TimePoint::new(10))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Dependency,
+                TimePoint::new(40),
+            ))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Resource,
+                TimePoint::new(25),
+            ))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Communication,
+                TimePoint::new(60),
+            ));
 
-        let start = policy
-            .earliest_start(&bounds)
-            .expect("valid ASAP bounds");
+        let start = policy.earliest_start(&bounds).expect("valid ASAP bounds");
 
         assert_eq!(start, TimePoint::new(60));
     }
@@ -1171,10 +1147,7 @@ mod tests {
     fn zero_duration_is_supported() {
         let policy = AsapPolicy::new();
 
-        let bounds = AsapBounds::new(
-            operation(2),
-            TimePoint::new(100),
-        );
+        let bounds = AsapBounds::new(operation(2), TimePoint::new(100));
 
         let decision = policy
             .schedule(&bounds, Duration::ZERO)
@@ -1188,10 +1161,7 @@ mod tests {
     fn duration_is_added_with_checked_arithmetic() {
         let policy = AsapPolicy::new();
 
-        let bounds = AsapBounds::new(
-            operation(3),
-            TimePoint::new(100),
-        );
+        let bounds = AsapBounds::new(operation(3), TimePoint::new(100));
 
         let decision = policy
             .schedule(&bounds, Duration::new(25))
@@ -1205,15 +1175,12 @@ mod tests {
     fn latest_start_is_respected() {
         let policy = AsapPolicy::new();
 
-        let bounds = AsapBounds::new(
-            operation(4),
-            TimePoint::new(10),
-        )
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Dependency,
-            TimePoint::new(20),
-        ))
-        .with_latest(TimePoint::new(20));
+        let bounds = AsapBounds::new(operation(4), TimePoint::new(10))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Dependency,
+                TimePoint::new(20),
+            ))
+            .with_latest(TimePoint::new(20));
 
         assert!(policy.earliest_start(&bounds).is_ok());
     }
@@ -1222,49 +1189,38 @@ mod tests {
     fn impossible_latest_start_is_rejected() {
         let policy = AsapPolicy::new();
 
-        let bounds = AsapBounds::new(
-            operation(5),
-            TimePoint::new(10),
-        )
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Dependency,
-            TimePoint::new(30),
-        ))
-        .with_latest(TimePoint::new(20));
+        let bounds = AsapBounds::new(operation(5), TimePoint::new(10))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Dependency,
+                TimePoint::new(30),
+            ))
+            .with_latest(TimePoint::new(20));
 
         let result = policy.earliest_start(&bounds);
 
-        assert!(matches!(
-            result,
-            Err(AsapError::InvalidBounds { .. })
-        ));
+        assert!(matches!(result, Err(AsapError::InvalidBounds { .. })));
     }
 
     #[test]
     fn decision_contains_limiting_bound() {
         let policy = AsapPolicy::new();
 
-        let bounds = AsapBounds::new(
-            operation(6),
-            TimePoint::new(10),
-        )
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Dependency,
-            TimePoint::new(50),
-        ))
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Resource,
-            TimePoint::new(20),
-        ));
+        let bounds = AsapBounds::new(operation(6), TimePoint::new(10))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Dependency,
+                TimePoint::new(50),
+            ))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Resource,
+                TimePoint::new(20),
+            ));
 
         let decision = policy
             .schedule(&bounds, Duration::new(5))
             .expect("valid bounds");
 
         assert_eq!(
-            decision.limiting_bound()
-                .expect("limiting bound")
-                .reason(),
+            decision.limiting_bound().expect("limiting bound").reason(),
             &AsapBoundReason::Dependency
         );
     }
@@ -1275,28 +1231,19 @@ mod tests {
 
         let left = policy
             .schedule(
-                &AsapBounds::new(
-                    operation(10),
-                    TimePoint::new(50),
-                ),
+                &AsapBounds::new(operation(10), TimePoint::new(50)),
                 Duration::new(5),
             )
             .expect("valid decision");
 
         let right = policy
             .schedule(
-                &AsapBounds::new(
-                    operation(11),
-                    TimePoint::new(50),
-                ),
+                &AsapBounds::new(operation(11), TimePoint::new(50)),
                 Duration::new(5),
             )
             .expect("valid decision");
 
-        assert_eq!(
-            policy.compare_decisions(&left, &right),
-            Ordering::Less
-        );
+        assert_eq!(policy.compare_decisions(&left, &right), Ordering::Less);
     }
 
     #[test]
@@ -1305,20 +1252,14 @@ mod tests {
 
         let left = policy
             .schedule(
-                &AsapBounds::new(
-                    operation(20),
-                    TimePoint::new(10),
-                ),
+                &AsapBounds::new(operation(20), TimePoint::new(10)),
                 Duration::new(5),
             )
             .expect("valid decision");
 
         let right = policy
             .schedule(
-                &AsapBounds::new(
-                    operation(21),
-                    TimePoint::new(20),
-                ),
+                &AsapBounds::new(operation(21), TimePoint::new(20)),
                 Duration::new(5),
             )
             .expect("valid decision");
@@ -1331,14 +1272,9 @@ mod tests {
     fn decision_validation_preserves_invariants() {
         let policy = AsapPolicy::new();
 
-        let bounds = AsapBounds::new(
-            operation(30),
-            TimePoint::new(10),
-        )
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Dependency,
-            TimePoint::new(25),
-        ));
+        let bounds = AsapBounds::new(operation(30), TimePoint::new(10)).with_lower_bound(
+            AsapLowerBound::new(AsapBoundReason::Dependency, TimePoint::new(25)),
+        );
 
         let decision = policy
             .schedule(&bounds, Duration::new(10))
@@ -1353,26 +1289,23 @@ mod tests {
     fn multiple_bound_types_are_composable() {
         let policy = AsapPolicy::new();
 
-        let bounds = AsapBounds::new(
-            operation(40),
-            TimePoint::new(1),
-        )
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Dependency,
-            TimePoint::new(5),
-        ))
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Resource,
-            TimePoint::new(8),
-        ))
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Classical,
-            TimePoint::new(12),
-        ))
-        .with_lower_bound(AsapLowerBound::new(
-            AsapBoundReason::Qec,
-            TimePoint::new(10),
-        ));
+        let bounds = AsapBounds::new(operation(40), TimePoint::new(1))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Dependency,
+                TimePoint::new(5),
+            ))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Resource,
+                TimePoint::new(8),
+            ))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Classical,
+                TimePoint::new(12),
+            ))
+            .with_lower_bound(AsapLowerBound::new(
+                AsapBoundReason::Qec,
+                TimePoint::new(10),
+            ));
 
         let decision = policy
             .schedule(&bounds, Duration::new(3))

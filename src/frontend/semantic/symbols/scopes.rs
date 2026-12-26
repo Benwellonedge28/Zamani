@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -510,10 +509,7 @@ impl ScopeTree {
     /// internal invariant has been violated.
     #[must_use]
     pub fn active_scope(&self) -> ScopeId {
-        self.active
-            .last()
-            .copied()
-            .unwrap_or_else(ScopeId::root)
+        self.active.last().copied().unwrap_or_else(ScopeId::root)
     }
 
     /// Returns the active lexical nesting depth, with the root at depth zero.
@@ -702,11 +698,7 @@ impl ScopeTree {
     /// Returns whether `ancestor` is an ancestor of `descendant`.
     ///
     /// A scope is considered its own ancestor for this query.
-    pub fn is_ancestor(
-        &self,
-        ancestor: ScopeId,
-        descendant: ScopeId,
-    ) -> Result<bool, ScopeError> {
+    pub fn is_ancestor(&self, ancestor: ScopeId, descendant: ScopeId) -> Result<bool, ScopeError> {
         if self.get(ancestor).is_none() {
             return Err(ScopeError::UnknownScope { scope: ancestor });
         }
@@ -766,15 +758,11 @@ impl ScopeTree {
         }
 
         for (index, scope) in self.scopes.iter().enumerate() {
-            let expected_id =
-                u64::try_from(index).map_err(|_| ScopeError::IdentifierExhausted)?;
+            let expected_id = u64::try_from(index).map_err(|_| ScopeError::IdentifierExhausted)?;
 
             if scope.id.0 != expected_id {
                 return Err(ScopeError::InvalidTree {
-                    reason: format!(
-                        "scope index {index} does not match ID {}",
-                        scope.id
-                    ),
+                    reason: format!("scope index {index} does not match ID {}", scope.id),
                 });
             }
 
@@ -786,23 +774,17 @@ impl ScopeTree {
                 reason: format!("non-root scope {} has no parent", scope.id),
             })?;
 
-            let parent_index = self.index_of(parent_id).ok_or_else(|| {
-                ScopeError::InvalidTree {
-                    reason: format!(
-                        "scope {} references missing parent {}",
-                        scope.id, parent_id
-                    ),
-                }
-            })?;
+            let parent_index = self
+                .index_of(parent_id)
+                .ok_or_else(|| ScopeError::InvalidTree {
+                    reason: format!("scope {} references missing parent {}", scope.id, parent_id),
+                })?;
 
             let parent = &self.scopes[parent_index];
 
             if !parent.children.contains(&scope.id) {
                 return Err(ScopeError::InvalidTree {
-                    reason: format!(
-                        "parent {} does not list child {}",
-                        parent.id, scope.id
-                    ),
+                    reason: format!("parent {} does not list child {}", parent.id, scope.id),
                 });
             }
 
@@ -832,10 +814,7 @@ impl ScopeTree {
                 }
 
                 let child = self.get(*child_id).ok_or_else(|| ScopeError::InvalidTree {
-                    reason: format!(
-                        "scope {} lists missing child {}",
-                        parent.id, child_id
-                    ),
+                    reason: format!("scope {} lists missing child {}", parent.id, child_id),
                 })?;
 
                 if child.parent != Some(parent.id) {
@@ -853,9 +832,9 @@ impl ScopeTree {
             let parent_id = pair[0];
             let child_id = pair[1];
 
-            let child = self.get(child_id).ok_or(ScopeError::UnknownScope {
-                scope: child_id,
-            })?;
+            let child = self
+                .get(child_id)
+                .ok_or(ScopeError::UnknownScope { scope: child_id })?;
 
             if child.parent != Some(parent_id) {
                 return Err(ScopeError::InvalidTree {
@@ -902,11 +881,7 @@ impl ScopeTree {
         self.scopes
             .len()
             .saturating_mul(mem::size_of::<ScopeInfo>())
-            .saturating_add(
-                self.active
-                    .len()
-                    .saturating_mul(mem::size_of::<ScopeId>()),
-            )
+            .saturating_add(self.active.len().saturating_mul(mem::size_of::<ScopeId>()))
     }
 
     fn index_of(&self, id: ScopeId) -> Option<usize> {
@@ -937,7 +912,10 @@ mod tests {
         assert_eq!(tree.root_id(), ScopeId::root());
         assert_eq!(tree.active_scope(), ScopeId::root());
         assert_eq!(tree.active_depth(), 0);
-        assert_eq!(tree.get(ScopeId::root()).map(ScopeInfo::kind), Some(&ScopeKind::Root));
+        assert_eq!(
+            tree.get(ScopeId::root()).map(ScopeInfo::kind),
+            Some(&ScopeKind::Root)
+        );
         assert!(tree.validate().is_ok());
     }
 
@@ -978,10 +956,7 @@ mod tests {
     fn root_cannot_be_exited_or_recreated() {
         let mut tree = ScopeTree::new();
 
-        assert!(matches!(
-            tree.exit_scope(),
-            Err(ScopeError::CannotExitRoot)
-        ));
+        assert!(matches!(tree.exit_scope(), Err(ScopeError::CannotExitRoot)));
 
         assert!(matches!(
             tree.create_child(ScopeId::root(), ScopeKind::Root, None),
@@ -1047,8 +1022,8 @@ mod tests {
 
     #[test]
     fn supports_extension_defined_scope_categories() {
-        let kind = ScopeKind::extension("example.domain", "pipeline")
-            .expect("valid extension category");
+        let kind =
+            ScopeKind::extension("example.domain", "pipeline").expect("valid extension category");
 
         assert_eq!(kind.category_name(), "extension");
 

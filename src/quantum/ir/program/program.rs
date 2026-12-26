@@ -328,13 +328,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use super::identity::{
-    CapabilityId,
-    IrVersion,
-    OperationId,
-    ParameterId,
-    ProgramId,
-    RegionId,
-    ResourceId,
+    CapabilityId, IrVersion, OperationId, ParameterId, ProgramId, RegionId, ResourceId,
 };
 use super::limits::{LimitsError, QuantumIrLimits};
 use super::mapping::{MappingError, QubitMapping};
@@ -495,15 +489,10 @@ impl fmt::Display for ProgramError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidLimits { field, value } => {
-                write!(
-                    formatter,
-                    "invalid quantum IR limit `{field}`: {value}"
-                )
+                write!(formatter, "invalid quantum IR limit `{field}`: {value}")
             }
 
-            Self::InvalidProgramId => {
-                formatter.write_str("invalid quantum program identifier")
-            }
+            Self::InvalidProgramId => formatter.write_str("invalid quantum program identifier"),
 
             Self::DuplicateRegion { region } => {
                 write!(formatter, "duplicate program region {region}")
@@ -545,10 +534,7 @@ impl fmt::Display for ProgramError {
             }
 
             Self::DuplicateParameter { parameter } => {
-                write!(
-                    formatter,
-                    "parameter {parameter} is already declared"
-                )
+                write!(formatter, "parameter {parameter} is already declared")
             }
 
             Self::UnknownMappingQubit { qubit } => {
@@ -563,17 +549,11 @@ impl fmt::Display for ProgramError {
             }
 
             Self::DuplicateCapability { capability } => {
-                write!(
-                    formatter,
-                    "capability {capability} is already required"
-                )
+                write!(formatter, "capability {capability} is already required")
             }
 
             Self::DuplicateResource { resource } => {
-                write!(
-                    formatter,
-                    "resource {resource} is already required"
-                )
+                write!(formatter, "resource {resource} is already required")
             }
 
             Self::ResourceLimitExceeded {
@@ -587,10 +567,7 @@ impl fmt::Display for ProgramError {
                 )
             }
 
-            Self::MetadataLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::MetadataLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "metadata limit exceeded: requested {requested} bytes, maximum {maximum}"
@@ -605,17 +582,11 @@ impl fmt::Display for ProgramError {
             }
 
             Self::AllocationFailure { collection } => {
-                write!(
-                    formatter,
-                    "unable to reserve storage for {collection}"
-                )
+                write!(formatter, "unable to reserve storage for {collection}")
             }
 
             Self::UnsupportedVersion { version } => {
-                write!(
-                    formatter,
-                    "unsupported quantum IR version {version}"
-                )
+                write!(formatter, "unsupported quantum IR version {version}")
             }
 
             Self::InvalidProgram { message } => {
@@ -650,28 +621,21 @@ impl From<LimitsError> for ProgramError {
                 resource,
                 requested,
                 maximum,
-            } => {
-                Self::ResourceLimitExceeded {
-                    resource: resource.as_str(),
-                    requested,
-                    maximum,
-                }
-            }
+            } => Self::ResourceLimitExceeded {
+                resource: resource.as_str(),
+                requested,
+                maximum,
+            },
 
             LimitsError::ArithmeticOverflow { .. }
             | LimitsError::ArithmeticMultiplicationOverflow { .. }
-            | LimitsError::TimeArithmeticOverflow => {
-                Self::ArithmeticOverflow {
-                    calculation: "IR resource accounting",
-                }
-            }
+            | LimitsError::TimeArithmeticOverflow => Self::ArithmeticOverflow {
+                calculation: "IR resource accounting",
+            },
 
-            LimitsError::ScheduleTimeExceeded { .. } => {
-                Self::InvalidProgram {
-                    message:
-                        "schedule-time policy cannot be applied directly to a program namespace",
-                }
-            }
+            LimitsError::ScheduleTimeExceeded { .. } => Self::InvalidProgram {
+                message: "schedule-time policy cannot be applied directly to a program namespace",
+            },
         }
     }
 }
@@ -729,19 +693,12 @@ impl ProgramMetadata {
     ///
     /// The resulting metadata object is still checked against program limits
     /// when installed into a `QuantumProgram`.
-    pub fn insert(
-        &mut self,
-        key: String,
-        value: String,
-    ) -> Option<String> {
+    pub fn insert(&mut self, key: String, value: String) -> Option<String> {
         self.values.insert(key, value)
     }
 
     /// Removes one metadata key.
-    pub fn remove(
-        &mut self,
-        key: &str,
-    ) -> Option<String> {
+    pub fn remove(&mut self, key: &str) -> Option<String> {
         self.values.remove(key)
     }
 
@@ -880,15 +837,8 @@ impl QuantumProgram {
     ///
     /// `root_region` is caller-controlled. No hidden global region allocator is
     /// used.
-    pub fn new(
-        id: ProgramId,
-        root_region: RegionId,
-    ) -> ProgramResult<Self> {
-        Self::with_limits(
-            id,
-            root_region,
-            QuantumIrLimits::production(),
-        )
+    pub fn new(id: ProgramId, root_region: RegionId) -> ProgramResult<Self> {
+        Self::with_limits(id, root_region, QuantumIrLimits::production())
     }
 
     /// Creates an empty universal quantum program using an explicit policy.
@@ -927,10 +877,7 @@ impl QuantumProgram {
     ///
     /// The caller still controls identity allocation; this method does not use
     /// global mutable state.
-    pub fn empty(
-        id: ProgramId,
-        root_region: RegionId,
-    ) -> ProgramResult<Self> {
+    pub fn empty(id: ProgramId, root_region: RegionId) -> ProgramResult<Self> {
         Self::new(id, root_region)
     }
 
@@ -957,10 +904,7 @@ impl QuantumProgram {
     }
 
     /// Changes the IR version after compatibility validation.
-    pub fn set_version(
-        &mut self,
-        version: IrVersion,
-    ) -> ProgramResult<()> {
+    pub fn set_version(&mut self, version: IrVersion) -> ProgramResult<()> {
         if !version.is_supported_by_current() {
             return Err(ProgramError::UnsupportedVersion { version });
         }
@@ -983,10 +927,7 @@ impl QuantumProgram {
     /// program against it.
     ///
     /// No semantic program content is modified.
-    pub fn set_limits(
-        &mut self,
-        limits: QuantumIrLimits,
-    ) -> ProgramResult<()> {
+    pub fn set_limits(&mut self, limits: QuantumIrLimits) -> ProgramResult<()> {
         limits.validate()?;
 
         self.check_limits_for_existing_state(&limits)?;
@@ -1018,10 +959,7 @@ impl QuantumProgram {
     /// Changes the root region.
     ///
     /// The region must already exist.
-    pub fn set_root_region(
-        &mut self,
-        region: RegionId,
-    ) -> ProgramResult<()> {
+    pub fn set_root_region(&mut self, region: RegionId) -> ProgramResult<()> {
         if !self.regions.contains_key(&region) {
             return Err(ProgramError::UnknownRegion { region });
         }
@@ -1049,10 +987,7 @@ impl QuantumProgram {
 
     /// Returns whether a logical qubit is declared.
     #[must_use]
-    pub fn contains_qubit(
-        &self,
-        qubit: QubitId,
-    ) -> bool {
+    pub fn contains_qubit(&self, qubit: QubitId) -> bool {
         self.qubits.contains(&qubit)
     }
 
@@ -1065,27 +1000,20 @@ impl QuantumProgram {
     /// Declares one logical qubit.
     ///
     /// The operation is atomic.
-    pub fn declare_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> ProgramResult<()> {
+    pub fn declare_qubit(&mut self, qubit: QubitId) -> ProgramResult<()> {
         if self.qubits.contains(&qubit) {
             return Err(ProgramError::DuplicateQubit { qubit });
         }
 
-        let requested = self
-            .qubits
-            .len()
-            .checked_add(1)
-            .ok_or(ProgramError::ArithmeticOverflow {
-                calculation: "logical qubit declaration count",
-            })?;
+        let requested =
+            self.qubits
+                .len()
+                .checked_add(1)
+                .ok_or(ProgramError::ArithmeticOverflow {
+                    calculation: "logical qubit declaration count",
+                })?;
 
-        self.check_resource_limit(
-            "logical qubits",
-            requested,
-            self.logical_qubit_limit(),
-        )?;
+        self.check_resource_limit("logical qubits", requested, self.logical_qubit_limit())?;
 
         self.qubits.insert(qubit);
 
@@ -1096,10 +1024,7 @@ impl QuantumProgram {
     ///
     /// Existing declarations are not modified if any requested declaration
     /// would fail.
-    pub fn declare_qubits<I>(
-        &mut self,
-        qubits: I,
-    ) -> ProgramResult<usize>
+    pub fn declare_qubits<I>(&mut self, qubits: I) -> ProgramResult<usize>
     where
         I: IntoIterator<Item = QubitId>,
     {
@@ -1117,19 +1042,13 @@ impl QuantumProgram {
             }
         }
 
-        let requested = self
-            .qubits
-            .len()
-            .checked_add(unique.len())
-            .ok_or(ProgramError::ArithmeticOverflow {
+        let requested = self.qubits.len().checked_add(unique.len()).ok_or(
+            ProgramError::ArithmeticOverflow {
                 calculation: "logical qubit declaration count",
-            })?;
-
-        self.check_resource_limit(
-            "logical qubits",
-            requested,
-            self.logical_qubit_limit(),
+            },
         )?;
+
+        self.check_resource_limit("logical qubits", requested, self.logical_qubit_limit())?;
 
         self.qubits.extend(unique);
 
@@ -1142,10 +1061,7 @@ impl QuantumProgram {
     /// current mapping. Operation-reference validation is intentionally left
     /// to the complete IR validation layer because operation payloads are owned
     /// by `operation.rs`.
-    pub fn undeclare_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> ProgramResult<bool> {
+    pub fn undeclare_qubit(&mut self, qubit: QubitId) -> ProgramResult<bool> {
         if self.mapping.physical_for(qubit).is_some() {
             return Err(ProgramError::InvalidProgram {
                 message: "cannot undeclare a mapped logical qubit",
@@ -1173,10 +1089,7 @@ impl QuantumProgram {
 
     /// Returns whether a classical-bit index is declared.
     #[must_use]
-    pub fn contains_classical_bit(
-        &self,
-        bit: usize,
-    ) -> bool {
+    pub fn contains_classical_bit(&self, bit: usize) -> bool {
         self.classical_bits.contains(&bit)
     }
 
@@ -1187,27 +1100,20 @@ impl QuantumProgram {
     }
 
     /// Declares one classical bit by canonical namespace index.
-    pub fn declare_classical_bit(
-        &mut self,
-        bit: usize,
-    ) -> ProgramResult<()> {
+    pub fn declare_classical_bit(&mut self, bit: usize) -> ProgramResult<()> {
         if self.classical_bits.contains(&bit) {
             return Err(ProgramError::DuplicateClassicalBit { bit });
         }
 
-        let requested = self
-            .classical_bits
-            .len()
-            .checked_add(1)
-            .ok_or(ProgramError::ArithmeticOverflow {
-                calculation: "classical bit declaration count",
-            })?;
+        let requested =
+            self.classical_bits
+                .len()
+                .checked_add(1)
+                .ok_or(ProgramError::ArithmeticOverflow {
+                    calculation: "classical bit declaration count",
+                })?;
 
-        self.check_resource_limit(
-            "classical bits",
-            requested,
-            self.classical_bit_limit(),
-        )?;
+        self.check_resource_limit("classical bits", requested, self.classical_bit_limit())?;
 
         self.classical_bits.insert(bit);
 
@@ -1215,10 +1121,7 @@ impl QuantumProgram {
     }
 
     /// Declares multiple classical bits atomically.
-    pub fn declare_classical_bits<I>(
-        &mut self,
-        bits: I,
-    ) -> ProgramResult<usize>
+    pub fn declare_classical_bits<I>(&mut self, bits: I) -> ProgramResult<usize>
     where
         I: IntoIterator<Item = usize>,
     {
@@ -1236,19 +1139,13 @@ impl QuantumProgram {
             }
         }
 
-        let requested = self
-            .classical_bits
-            .len()
-            .checked_add(unique.len())
-            .ok_or(ProgramError::ArithmeticOverflow {
+        let requested = self.classical_bits.len().checked_add(unique.len()).ok_or(
+            ProgramError::ArithmeticOverflow {
                 calculation: "classical bit declaration count",
-            })?;
-
-        self.check_resource_limit(
-            "classical bits",
-            requested,
-            self.classical_bit_limit(),
+            },
         )?;
+
+        self.check_resource_limit("classical bits", requested, self.classical_bit_limit())?;
 
         self.classical_bits.extend(unique);
 
@@ -1256,10 +1153,7 @@ impl QuantumProgram {
     }
 
     /// Removes one classical-bit declaration.
-    pub fn undeclare_classical_bit(
-        &mut self,
-        bit: usize,
-    ) -> bool {
+    pub fn undeclare_classical_bit(&mut self, bit: usize) -> bool {
         self.classical_bits.remove(&bit)
     }
 
@@ -1281,18 +1175,12 @@ impl QuantumProgram {
 
     /// Returns whether a parameter is declared.
     #[must_use]
-    pub fn contains_parameter(
-        &self,
-        parameter: ParameterId,
-    ) -> bool {
+    pub fn contains_parameter(&self, parameter: ParameterId) -> bool {
         self.parameters.contains(&parameter)
     }
 
     /// Declares one symbolic/runtime parameter.
-    pub fn declare_parameter(
-        &mut self,
-        parameter: ParameterId,
-    ) -> ProgramResult<()> {
+    pub fn declare_parameter(&mut self, parameter: ParameterId) -> ProgramResult<()> {
         if !self.parameters.insert(parameter) {
             return Err(ProgramError::DuplicateParameter { parameter });
         }
@@ -1301,10 +1189,7 @@ impl QuantumProgram {
     }
 
     /// Removes a parameter declaration.
-    pub fn undeclare_parameter(
-        &mut self,
-        parameter: ParameterId,
-    ) -> bool {
+    pub fn undeclare_parameter(&mut self, parameter: ParameterId) -> bool {
         self.parameters.remove(&parameter)
     }
 
@@ -1320,19 +1205,13 @@ impl QuantumProgram {
 
     /// Returns whether a region exists.
     #[must_use]
-    pub fn contains_region(
-        &self,
-        region: RegionId,
-    ) -> bool {
+    pub fn contains_region(&self, region: RegionId) -> bool {
         self.regions.contains_key(&region)
     }
 
     /// Returns one region by identity.
     #[must_use]
-    pub fn region(
-        &self,
-        region: RegionId,
-    ) -> Option<&Region> {
+    pub fn region(&self, region: RegionId) -> Option<&Region> {
         self.regions.get(&region)
     }
 
@@ -1340,10 +1219,7 @@ impl QuantumProgram {
     ///
     /// This is intentionally restricted to the region object itself. Program
     /// identity registries remain owned by `QuantumProgram`.
-    pub fn region_mut(
-        &mut self,
-        region: RegionId,
-    ) -> ProgramResult<&mut Region> {
+    pub fn region_mut(&mut self, region: RegionId) -> ProgramResult<&mut Region> {
         self.regions
             .get_mut(&region)
             .ok_or(ProgramError::UnknownRegion { region })
@@ -1356,10 +1232,7 @@ impl QuantumProgram {
     }
 
     /// Adds a region atomically.
-    pub fn add_region(
-        &mut self,
-        region: Region,
-    ) -> ProgramResult<RegionId> {
+    pub fn add_region(&mut self, region: Region) -> ProgramResult<RegionId> {
         let id = region.id();
 
         if self.regions.contains_key(&id) {
@@ -1376,11 +1249,7 @@ impl QuantumProgram {
     }
 
     /// Creates and adds a generic region.
-    pub fn create_region(
-        &mut self,
-        id: RegionId,
-        kind: RegionKind,
-    ) -> ProgramResult<RegionId> {
+    pub fn create_region(&mut self, id: RegionId, kind: RegionKind) -> ProgramResult<RegionId> {
         self.add_region(Region::new(id, kind))
     }
 
@@ -1388,10 +1257,7 @@ impl QuantumProgram {
     ///
     /// Root removal is prohibited because every valid program must have one
     /// root structural scope.
-    pub fn remove_region(
-        &mut self,
-        region: RegionId,
-    ) -> ProgramResult<Region> {
+    pub fn remove_region(&mut self, region: RegionId) -> ProgramResult<Region> {
         if region == self.root_region {
             return Err(ProgramError::InvalidRegion {
                 message: "the root region cannot be removed",
@@ -1427,19 +1293,13 @@ impl QuantumProgram {
 
     /// Returns whether an operation identity exists.
     #[must_use]
-    pub fn contains_operation(
-        &self,
-        operation: OperationId,
-    ) -> bool {
+    pub fn contains_operation(&self, operation: OperationId) -> bool {
         self.operations.contains_key(&operation)
     }
 
     /// Returns one operation by identity.
     #[must_use]
-    pub fn operation(
-        &self,
-        operation: OperationId,
-    ) -> Option<&Operation> {
+    pub fn operation(&self, operation: OperationId) -> Option<&Operation> {
         self.operations.get(&operation)
     }
 
@@ -1461,25 +1321,18 @@ impl QuantumProgram {
     }
 
     /// Returns operation IDs in explicit semantic order.
-    pub fn operation_ids(
-        &self,
-    ) -> std::slice::Iter<'_, OperationId> {
+    pub fn operation_ids(&self) -> std::slice::Iter<'_, OperationId> {
         self.operation_order.iter()
     }
 
     /// Returns an operation by semantic position.
-    pub fn operation_at(
-        &self,
-        index: usize,
-    ) -> ProgramResult<&Operation> {
-        let id = self
-            .operation_order
-            .get(index)
-            .copied()
-            .ok_or(ProgramError::OperationIndexOutOfRange {
+    pub fn operation_at(&self, index: usize) -> ProgramResult<&Operation> {
+        let id = self.operation_order.get(index).copied().ok_or(
+            ProgramError::OperationIndexOutOfRange {
                 index,
                 len: self.operation_order.len(),
-            })?;
+            },
+        )?;
 
         self.operations
             .get(&id)
@@ -1490,29 +1343,18 @@ impl QuantumProgram {
 
     /// Returns the semantic position of an operation.
     #[must_use]
-    pub fn operation_index(
-        &self,
-        operation: OperationId,
-    ) -> Option<usize> {
-        self.operation_order
-            .iter()
-            .position(|id| *id == operation)
+    pub fn operation_index(&self, operation: OperationId) -> Option<usize> {
+        self.operation_order.iter().position(|id| *id == operation)
     }
 
     /// Inserts an operation at the end of program order.
-    pub fn push_operation(
-        &mut self,
-        operation: Operation,
-    ) -> ProgramResult<OperationId> {
+    pub fn push_operation(&mut self, operation: Operation) -> ProgramResult<OperationId> {
         let index = self.operation_order.len();
         self.insert_operation(index, operation)
     }
 
     /// Compatibility alias for `push_operation`.
-    pub fn add_operation(
-        &mut self,
-        operation: Operation,
-    ) -> ProgramResult<OperationId> {
+    pub fn add_operation(&mut self, operation: Operation) -> ProgramResult<OperationId> {
         self.push_operation(operation)
     }
 
@@ -1539,19 +1381,15 @@ impl QuantumProgram {
             return Err(ProgramError::DuplicateOperation { operation: id });
         }
 
-        let requested = self
-            .operation_order
-            .len()
-            .checked_add(1)
-            .ok_or(ProgramError::ArithmeticOverflow {
-                calculation: "program operation count",
-            })?;
+        let requested =
+            self.operation_order
+                .len()
+                .checked_add(1)
+                .ok_or(ProgramError::ArithmeticOverflow {
+                    calculation: "program operation count",
+                })?;
 
-        self.check_resource_limit(
-            "operations",
-            requested,
-            self.operation_limit(),
-        )?;
+        self.check_resource_limit("operations", requested, self.operation_limit())?;
 
         self.operation_order
             .try_reserve(1)
@@ -1573,10 +1411,7 @@ impl QuantumProgram {
     }
 
     /// Replaces an existing operation while preserving its semantic position.
-    pub fn replace_operation(
-        &mut self,
-        operation: Operation,
-    ) -> ProgramResult<OperationId> {
+    pub fn replace_operation(&mut self, operation: Operation) -> ProgramResult<OperationId> {
         operation.validate()?;
 
         let id = operation.id();
@@ -1595,10 +1430,7 @@ impl QuantumProgram {
     /// Removes an operation by identity.
     ///
     /// The remaining operation identities are unchanged.
-    pub fn remove_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> ProgramResult<Operation> {
+    pub fn remove_operation(&mut self, operation: OperationId) -> ProgramResult<Operation> {
         let position = self
             .operation_index(operation)
             .ok_or(ProgramError::InvalidProgram {
@@ -1625,10 +1457,7 @@ impl QuantumProgram {
     }
 
     /// Replaces the complete operation sequence atomically.
-    pub fn replace_operations(
-        &mut self,
-        operations: Vec<Operation>,
-    ) -> ProgramResult<()> {
+    pub fn replace_operations(&mut self, operations: Vec<Operation>) -> ProgramResult<()> {
         if operations.len() > self.operation_limit() {
             return Err(ProgramError::ResourceLimitExceeded {
                 resource: "operations",
@@ -1679,11 +1508,7 @@ impl QuantumProgram {
     /// Mutation is intentionally not exposed directly because the program must
     /// ensure that mapped logical qubits are declared. Use the checked mapping
     /// methods below.
-    pub fn map_qubit(
-        &mut self,
-        logical: QubitId,
-        physical: PhysicalQubitId,
-    ) -> ProgramResult<()> {
+    pub fn map_qubit(&mut self, logical: QubitId, physical: PhysicalQubitId) -> ProgramResult<()> {
         if !self.qubits.contains(&logical) {
             return Err(ProgramError::UnknownMappingQubit { qubit: logical });
         }
@@ -1694,29 +1519,20 @@ impl QuantumProgram {
     }
 
     /// Removes a logical-to-physical mapping.
-    pub fn unmap_qubit(
-        &mut self,
-        logical: QubitId,
-    ) -> ProgramResult<()> {
+    pub fn unmap_qubit(&mut self, logical: QubitId) -> ProgramResult<()> {
         self.mapping.remove_logical(logical)?;
         Ok(())
     }
 
     /// Returns the physical qubit assigned to a logical qubit.
     #[must_use]
-    pub fn physical_qubit_for(
-        &self,
-        logical: QubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn physical_qubit_for(&self, logical: QubitId) -> Option<PhysicalQubitId> {
         self.mapping.physical_for(logical)
     }
 
     /// Returns the logical qubit assigned to a physical qubit.
     #[must_use]
-    pub fn logical_qubit_for(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Option<QubitId> {
+    pub fn logical_qubit_for(&self, physical: PhysicalQubitId) -> Option<QubitId> {
         self.mapping.logical_for(physical)
     }
 
@@ -1737,18 +1553,12 @@ impl QuantumProgram {
 
     /// Returns whether a capability is required.
     #[must_use]
-    pub fn requires_capability(
-        &self,
-        capability: CapabilityId,
-    ) -> bool {
+    pub fn requires_capability(&self, capability: CapabilityId) -> bool {
         self.capabilities.contains(&capability)
     }
 
     /// Adds one capability requirement.
-    pub fn require_capability(
-        &mut self,
-        capability: CapabilityId,
-    ) -> ProgramResult<()> {
+    pub fn require_capability(&mut self, capability: CapabilityId) -> ProgramResult<()> {
         if !self.capabilities.insert(capability) {
             return Err(ProgramError::DuplicateCapability { capability });
         }
@@ -1757,10 +1567,7 @@ impl QuantumProgram {
     }
 
     /// Removes a capability requirement.
-    pub fn remove_capability(
-        &mut self,
-        capability: CapabilityId,
-    ) -> bool {
+    pub fn remove_capability(&mut self, capability: CapabilityId) -> bool {
         self.capabilities.remove(&capability)
     }
 
@@ -1781,18 +1588,12 @@ impl QuantumProgram {
 
     /// Returns whether an abstract resource is required.
     #[must_use]
-    pub fn requires_resource(
-        &self,
-        resource: ResourceId,
-    ) -> bool {
+    pub fn requires_resource(&self, resource: ResourceId) -> bool {
         self.resources.contains(&resource)
     }
 
     /// Adds one abstract resource requirement.
-    pub fn require_resource(
-        &mut self,
-        resource: ResourceId,
-    ) -> ProgramResult<()> {
+    pub fn require_resource(&mut self, resource: ResourceId) -> ProgramResult<()> {
         if !self.resources.insert(resource) {
             return Err(ProgramError::DuplicateResource { resource });
         }
@@ -1801,10 +1602,7 @@ impl QuantumProgram {
     }
 
     /// Removes one resource requirement.
-    pub fn remove_resource(
-        &mut self,
-        resource: ResourceId,
-    ) -> bool {
+    pub fn remove_resource(&mut self, resource: ResourceId) -> bool {
         self.resources.remove(&resource)
     }
 
@@ -1824,10 +1622,7 @@ impl QuantumProgram {
     }
 
     /// Replaces program metadata atomically after policy validation.
-    pub fn set_metadata(
-        &mut self,
-        metadata: ProgramMetadata,
-    ) -> ProgramResult<()> {
+    pub fn set_metadata(&mut self, metadata: ProgramMetadata) -> ProgramResult<()> {
         let size = metadata.byte_size()?;
 
         self.check_metadata_limit(size)?;
@@ -1852,10 +1647,7 @@ impl QuantumProgram {
     }
 
     /// Removes one metadata value.
-    pub fn remove_metadata_value(
-        &mut self,
-        key: &str,
-    ) -> ProgramResult<Option<String>> {
+    pub fn remove_metadata_value(&mut self, key: &str) -> ProgramResult<Option<String>> {
         let mut candidate = self.metadata.clone();
         let previous = candidate.remove(key);
 
@@ -1920,9 +1712,7 @@ impl QuantumProgram {
         }
 
         for region in self.regions.values() {
-            if region.id() == self.root_region
-                && region.kind() != RegionKind::Root
-            {
+            if region.id() == self.root_region && region.kind() != RegionKind::Root {
                 return Err(ProgramError::InvalidRegion {
                     message: "root region must have root semantic kind",
                 });
@@ -1931,9 +1721,7 @@ impl QuantumProgram {
 
         for logical in self.mapping.logical_qubits() {
             if !self.qubits.contains(&logical) {
-                return Err(ProgramError::UnknownMappingQubit {
-                    qubit: logical,
-                });
+                return Err(ProgramError::UnknownMappingQubit { qubit: logical });
             }
         }
 
@@ -1987,32 +1775,17 @@ impl QuantumProgram {
         Ok(())
     }
 
-    fn check_metadata_limit(
-        &self,
-        requested: usize,
-    ) -> ProgramResult<()> {
-        self.check_resource_limit(
-            "metadata bytes",
-            requested,
-            self.metadata_limit(),
-        )
-        .map_err(|error| match error {
-            ProgramError::ResourceLimitExceeded {
-                requested,
-                maximum,
-                ..
-            } => ProgramError::MetadataLimitExceeded {
-                requested,
-                maximum,
-            },
-            other => other,
-        })
+    fn check_metadata_limit(&self, requested: usize) -> ProgramResult<()> {
+        self.check_resource_limit("metadata bytes", requested, self.metadata_limit())
+            .map_err(|error| match error {
+                ProgramError::ResourceLimitExceeded {
+                    requested, maximum, ..
+                } => ProgramError::MetadataLimitExceeded { requested, maximum },
+                other => other,
+            })
     }
 
-    fn check_limits_for_existing_state(
-        &self,
-        limits: &QuantumIrLimits,
-    ) -> ProgramResult<()> {
+    fn check_limits_for_existing_state(&self, limits: &QuantumIrLimits) -> ProgramResult<()> {
         if self.qubits.len() > limits.max_qubits() {
             return Err(ProgramError::ResourceLimitExceeded {
                 resource: "logical qubits",
@@ -2062,13 +1835,7 @@ impl QuantumProgram {
 //
 // without creating duplicate identity definitions.
 
-pub use super::identity::{
-    BlockId,
-    CircuitId,
-    ModuleId,
-    NamespaceId,
-    ValueId,
-};
+pub use super::identity::{BlockId, CircuitId, ModuleId, NamespaceId, ValueId};
 
 // =============================================================================
 // Tests
@@ -2077,21 +1844,13 @@ pub use super::identity::{
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quantum::ir::identity::{
-        OperationId,
-        ParameterId,
-        ProgramId,
-        RegionId,
-    };
+    use crate::quantum::ir::identity::{OperationId, ParameterId, ProgramId, RegionId};
     use crate::quantum::ir::qubit::QubitId;
 
     #[test]
     fn program_uses_canonical_qubit_identity() {
-        let mut program = QuantumProgram::new(
-            ProgramId::new(1),
-            RegionId::new(1),
-        )
-        .expect("program construction must succeed");
+        let mut program = QuantumProgram::new(ProgramId::new(1), RegionId::new(1))
+            .expect("program construction must succeed");
 
         program
             .declare_qubit(QubitId::new(0))
@@ -2103,11 +1862,8 @@ mod tests {
 
     #[test]
     fn program_has_no_machine_size_assumption() {
-        let mut program = QuantumProgram::new(
-            ProgramId::new(2),
-            RegionId::new(2),
-        )
-        .expect("program construction must succeed");
+        let mut program = QuantumProgram::new(ProgramId::new(2), RegionId::new(2))
+            .expect("program construction must succeed");
 
         let qubit = QubitId::new(u64::MAX as usize);
 
@@ -2127,11 +1883,8 @@ mod tests {
          * This invariant is tested at the container level. Concrete operation
          * construction remains owned by operation.rs.
          */
-        let program = QuantumProgram::new(
-            ProgramId::new(3),
-            RegionId::new(3),
-        )
-        .expect("program construction must succeed");
+        let program = QuantumProgram::new(ProgramId::new(3), RegionId::new(3))
+            .expect("program construction must succeed");
 
         assert_eq!(program.operation_count(), 0);
         assert_eq!(program.operation_index(OperationId::new(42)), None);
@@ -2141,45 +1894,25 @@ mod tests {
     fn metadata_is_deterministic() {
         let mut metadata = ProgramMetadata::new();
 
-        metadata.insert(
-            "z".to_owned(),
-            "last".to_owned(),
-        );
+        metadata.insert("z".to_owned(), "last".to_owned());
 
-        metadata.insert(
-            "a".to_owned(),
-            "first".to_owned(),
-        );
+        metadata.insert("a".to_owned(), "first".to_owned());
 
-        let keys: Vec<&String> =
-            metadata.entries().keys().collect();
+        let keys: Vec<&String> = metadata.entries().keys().collect();
 
-        assert_eq!(
-            keys,
-            vec![
-                &"a".to_owned(),
-                &"z".to_owned(),
-            ]
-        );
+        assert_eq!(keys, vec![&"a".to_owned(), &"z".to_owned(),]);
     }
 
     #[test]
     fn duplicate_qubits_are_rejected_atomically() {
-        let mut program = QuantumProgram::new(
-            ProgramId::new(4),
-            RegionId::new(4),
-        )
-        .expect("program construction must succeed");
+        let mut program = QuantumProgram::new(ProgramId::new(4), RegionId::new(4))
+            .expect("program construction must succeed");
 
         program
             .declare_qubit(QubitId::new(0))
             .expect("first declaration must succeed");
 
-        let result = program.declare_qubits([
-            QubitId::new(1),
-            QubitId::new(0),
-            QubitId::new(2),
-        ]);
+        let result = program.declare_qubits([QubitId::new(1), QubitId::new(0), QubitId::new(2)]);
 
         assert!(result.is_err());
         assert_eq!(program.qubit_count(), 1);
@@ -2189,14 +1922,10 @@ mod tests {
 
     #[test]
     fn root_region_cannot_be_removed() {
-        let mut program = QuantumProgram::new(
-            ProgramId::new(5),
-            RegionId::new(5),
-        )
-        .expect("program construction must succeed");
+        let mut program = QuantumProgram::new(ProgramId::new(5), RegionId::new(5))
+            .expect("program construction must succeed");
 
-        let result =
-            program.remove_region(RegionId::new(5));
+        let result = program.remove_region(RegionId::new(5));
 
         assert!(result.is_err());
         assert!(program.contains_region(RegionId::new(5)));
@@ -2204,30 +1933,20 @@ mod tests {
 
     #[test]
     fn parameter_identity_is_declared_without_hardware_assumptions() {
-        let mut program = QuantumProgram::new(
-            ProgramId::new(6),
-            RegionId::new(6),
-        )
-        .expect("program construction must succeed");
+        let mut program = QuantumProgram::new(ProgramId::new(6), RegionId::new(6))
+            .expect("program construction must succeed");
 
         program
             .declare_parameter(ParameterId::new(10))
             .expect("parameter declaration must succeed");
 
-        assert!(
-            program.contains_parameter(
-                ParameterId::new(10)
-            )
-        );
+        assert!(program.contains_parameter(ParameterId::new(10)));
     }
 
     #[test]
     fn validation_accepts_empty_program() {
-        let program = QuantumProgram::new(
-            ProgramId::new(7),
-            RegionId::new(7),
-        )
-        .expect("program construction must succeed");
+        let program = QuantumProgram::new(ProgramId::new(7), RegionId::new(7))
+            .expect("program construction must succeed");
 
         assert!(program.validate().is_ok());
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! # Zamani Semantic Declaration Validation
@@ -93,11 +92,7 @@ impl SourceLocation {
     /// module's declaration validation pass so malformed adapter data can
     /// produce a structured diagnostic instead of being silently accepted.
     #[must_use]
-    pub fn new(
-        source_id: impl Into<String>,
-        start: u64,
-        end: u64,
-    ) -> Self {
+    pub fn new(source_id: impl Into<String>, start: u64, end: u64) -> Self {
         Self {
             source_id: source_id.into(),
             start,
@@ -275,10 +270,7 @@ impl DeclarationRecord {
     /// Only use this for declaration categories that the language permits
     /// to overload and after a canonical signature has been established.
     #[must_use]
-    pub fn with_overload_key(
-        mut self,
-        overload_key: impl Into<String>,
-    ) -> Self {
+    pub fn with_overload_key(mut self, overload_key: impl Into<String>) -> Self {
         self.overload_key = Some(overload_key.into());
         self
     }
@@ -424,10 +416,7 @@ impl DeclarationDiagnostic {
         }
     }
 
-    fn with_related(
-        mut self,
-        mut related: Vec<SourceLocation>,
-    ) -> Self {
+    fn with_related(mut self, mut related: Vec<SourceLocation>) -> Self {
         related.sort();
         related.dedup();
         self.related = related;
@@ -482,9 +471,7 @@ impl DeclarationIndex {
     }
 
     /// Iterate over indexed declaration groups in deterministic key order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&DeclarationKey, &[DeclarationRecord])> {
+    pub fn iter(&self) -> impl Iterator<Item = (&DeclarationKey, &[DeclarationRecord])> {
         self.entries
             .iter()
             .map(|(key, records)| (key, records.as_slice()))
@@ -560,8 +547,7 @@ where
     I: IntoIterator<Item = DeclarationRecord>,
 {
     let mut result = DeclarationValidationResult::default();
-    let mut identities: BTreeMap<DeclarationId, Vec<DeclarationRecord>> =
-        BTreeMap::new();
+    let mut identities: BTreeMap<DeclarationId, Vec<DeclarationRecord>> = BTreeMap::new();
 
     for declaration in declarations {
         result.declarations_seen = result.declarations_seen.saturating_add(1);
@@ -608,22 +594,14 @@ where
                 .then_with(|| left.overload_key.cmp(&right.overload_key))
         });
 
-        validate_name_group(
-            key,
-            records,
-            policy,
-            &mut result.diagnostics,
-        );
+        validate_name_group(key, records, policy, &mut result.diagnostics);
     }
 
     sort_diagnostics(&mut result.diagnostics);
     result
 }
 
-fn validate_record(
-    declaration: &DeclarationRecord,
-    diagnostics: &mut Vec<DeclarationDiagnostic>,
-) {
+fn validate_record(declaration: &DeclarationRecord, diagnostics: &mut Vec<DeclarationDiagnostic>) {
     if declaration.id.as_str().trim().is_empty() {
         diagnostics.push(DeclarationDiagnostic::new(
             DeclarationDiagnosticCode::EmptyDeclarationIdentity,
@@ -740,9 +718,7 @@ fn validate_name_group(
         return;
     }
 
-    let all_same_kind = records
-        .iter()
-        .all(|record| record.kind == records[0].kind);
+    let all_same_kind = records.iter().all(|record| record.kind == records[0].kind);
 
     if !all_same_kind {
         report_conflict(
@@ -772,8 +748,7 @@ fn validate_overload_group(
     policy: &DeclarationPolicy,
     diagnostics: &mut Vec<DeclarationDiagnostic>,
 ) {
-    let mut overloads: BTreeMap<Option<String>, Vec<DeclarationRecord>> =
-        BTreeMap::new();
+    let mut overloads: BTreeMap<Option<String>, Vec<DeclarationRecord>> = BTreeMap::new();
 
     for record in records {
         overloads
@@ -789,12 +764,7 @@ fn validate_overload_group(
             continue;
         }
 
-        validate_single_signature_group(
-            key,
-            overload_records,
-            policy,
-            diagnostics,
-        );
+        validate_single_signature_group(key, overload_records, policy, diagnostics);
     }
 }
 
@@ -808,9 +778,7 @@ fn validate_single_signature_group(
         return;
     }
 
-    if policy.allow_declaration_definition_pair
-        && is_exact_declaration_definition_pair(records)
-    {
+    if policy.allow_declaration_definition_pair && is_exact_declaration_definition_pair(records) {
         return;
     }
 
@@ -836,9 +804,7 @@ fn validate_single_signature_group(
     );
 }
 
-fn is_exact_declaration_definition_pair(
-    records: &[DeclarationRecord],
-) -> bool {
+fn is_exact_declaration_definition_pair(records: &[DeclarationRecord]) -> bool {
     if records.len() != 2 {
         return false;
     }
@@ -878,12 +844,8 @@ fn report_conflict(
             .collect();
 
         diagnostics.push(
-            DeclarationDiagnostic::new(
-                code,
-                message.clone(),
-                record.location.clone(),
-            )
-            .with_related(related),
+            DeclarationDiagnostic::new(code, message.clone(), record.location.clone())
+                .with_related(related),
         );
     }
 }
@@ -905,9 +867,9 @@ fn is_valid_name(name: &str) -> bool {
 }
 
 fn contains_whitespace_or_control(value: &str) -> bool {
-    value.chars().any(|character| {
-        character.is_whitespace() || character.is_control()
-    })
+    value
+        .chars()
+        .any(|character| character.is_whitespace() || character.is_control())
 }
 
 #[cfg(test)]
@@ -945,11 +907,21 @@ mod tests {
         let result = validate_declarations(
             [
                 declaration(
-                    "n1", "alpha", "variable", "value", "root", 0,
+                    "n1",
+                    "alpha",
+                    "variable",
+                    "value",
+                    "root",
+                    0,
                     DeclarationForm::Definition,
                 ),
                 declaration(
-                    "n2", "beta", "variable", "value", "root", 10,
+                    "n2",
+                    "beta",
+                    "variable",
+                    "value",
+                    "root",
+                    10,
                     DeclarationForm::Definition,
                 ),
             ],
@@ -966,11 +938,21 @@ mod tests {
         let result = validate_declarations(
             [
                 declaration(
-                    "n1", "answer", "variable", "value", "root", 0,
+                    "n1",
+                    "answer",
+                    "variable",
+                    "value",
+                    "root",
+                    0,
                     DeclarationForm::Definition,
                 ),
                 declaration(
-                    "n2", "answer", "variable", "value", "root", 20,
+                    "n2",
+                    "answer",
+                    "variable",
+                    "value",
+                    "root",
+                    20,
                     DeclarationForm::Definition,
                 ),
             ],
@@ -988,11 +970,21 @@ mod tests {
         let result = validate_declarations(
             [
                 declaration(
-                    "n1", "value", "variable", "value", "scope-a", 0,
+                    "n1",
+                    "value",
+                    "variable",
+                    "value",
+                    "scope-a",
+                    0,
                     DeclarationForm::Definition,
                 ),
                 declaration(
-                    "n2", "value", "variable", "value", "scope-b", 20,
+                    "n2",
+                    "value",
+                    "variable",
+                    "value",
+                    "scope-b",
+                    20,
                     DeclarationForm::Definition,
                 ),
             ],
@@ -1007,11 +999,21 @@ mod tests {
         let result = validate_declarations(
             [
                 declaration(
-                    "n1", "Item", "type", "type", "root", 0,
+                    "n1",
+                    "Item",
+                    "type",
+                    "type",
+                    "root",
+                    0,
                     DeclarationForm::Definition,
                 ),
                 declaration(
-                    "n2", "Item", "variable", "value", "root", 20,
+                    "n2",
+                    "Item",
+                    "variable",
+                    "value",
+                    "root",
+                    20,
                     DeclarationForm::Definition,
                 ),
             ],
@@ -1024,21 +1026,28 @@ mod tests {
     #[test]
     fn permits_overloads_with_distinct_signatures() {
         let first = declaration(
-            "n1", "convert", "function", "value", "root", 0,
+            "n1",
+            "convert",
+            "function",
+            "value",
+            "root",
+            0,
             DeclarationForm::Definition,
         )
         .with_overload_key("(Integer)->Text");
 
         let second = declaration(
-            "n2", "convert", "function", "value", "root", 20,
+            "n2",
+            "convert",
+            "function",
+            "value",
+            "root",
+            20,
             DeclarationForm::Definition,
         )
         .with_overload_key("(Text)->Integer");
 
-        let result = validate_declarations(
-            [first, second],
-            &policy_with_function_overloads(),
-        );
+        let result = validate_declarations([first, second], &policy_with_function_overloads());
 
         assert!(result.is_valid());
     }
@@ -1046,21 +1055,28 @@ mod tests {
     #[test]
     fn rejects_duplicate_overload_signatures() {
         let first = declaration(
-            "n1", "convert", "function", "value", "root", 0,
+            "n1",
+            "convert",
+            "function",
+            "value",
+            "root",
+            0,
             DeclarationForm::Definition,
         )
         .with_overload_key("(Integer)->Text");
 
         let second = declaration(
-            "n2", "convert", "function", "value", "root", 20,
+            "n2",
+            "convert",
+            "function",
+            "value",
+            "root",
+            20,
             DeclarationForm::Definition,
         )
         .with_overload_key("(Integer)->Text");
 
-        let result = validate_declarations(
-            [first, second],
-            &policy_with_function_overloads(),
-        );
+        let result = validate_declarations([first, second], &policy_with_function_overloads());
 
         assert!(result.has_errors());
     }
@@ -1070,11 +1086,21 @@ mod tests {
         let result = validate_declarations(
             [
                 declaration(
-                    "n1", "compute", "function", "value", "root", 0,
+                    "n1",
+                    "compute",
+                    "function",
+                    "value",
+                    "root",
+                    0,
                     DeclarationForm::Declaration,
                 ),
                 declaration(
-                    "n2", "compute", "function", "value", "root", 20,
+                    "n2",
+                    "compute",
+                    "function",
+                    "value",
+                    "root",
+                    20,
                     DeclarationForm::Definition,
                 ),
             ],
@@ -1089,11 +1115,21 @@ mod tests {
         let result = validate_declarations(
             [
                 declaration(
-                    "n1", "compute", "function", "value", "root", 0,
+                    "n1",
+                    "compute",
+                    "function",
+                    "value",
+                    "root",
+                    0,
                     DeclarationForm::Definition,
                 ),
                 declaration(
-                    "n2", "compute", "function", "value", "root", 20,
+                    "n2",
+                    "compute",
+                    "function",
+                    "value",
+                    "root",
+                    20,
                     DeclarationForm::Definition,
                 ),
             ],
@@ -1110,11 +1146,21 @@ mod tests {
         let result = validate_declarations(
             [
                 declaration(
-                    "n1", "entry", "variable", "value", "root", 0,
+                    "n1",
+                    "entry",
+                    "variable",
+                    "value",
+                    "root",
+                    0,
                     DeclarationForm::Definition,
                 ),
                 declaration(
-                    "n2", "entry", "function", "value", "root", 20,
+                    "n2",
+                    "entry",
+                    "function",
+                    "value",
+                    "root",
+                    20,
                     DeclarationForm::Definition,
                 ),
             ],
@@ -1122,8 +1168,7 @@ mod tests {
         );
 
         assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code
-                == DeclarationDiagnosticCode::ConflictingDeclarationKinds
+            diagnostic.code == DeclarationDiagnosticCode::ConflictingDeclarationKinds
         }));
     }
 
@@ -1139,10 +1184,7 @@ mod tests {
             DeclarationForm::Definition,
         );
 
-        let result = validate_declarations(
-            [malformed],
-            &DeclarationPolicy::default(),
-        );
+        let result = validate_declarations([malformed], &DeclarationPolicy::default());
 
         assert!(result.has_errors());
         assert!(result.diagnostics.len() >= 5);
@@ -1153,11 +1195,21 @@ mod tests {
         let result = validate_declarations(
             [
                 declaration(
-                    "same-id", "alpha", "variable", "value", "root", 0,
+                    "same-id",
+                    "alpha",
+                    "variable",
+                    "value",
+                    "root",
+                    0,
                     DeclarationForm::Definition,
                 ),
                 declaration(
-                    "same-id", "beta", "variable", "value", "root", 20,
+                    "same-id",
+                    "beta",
+                    "variable",
+                    "value",
+                    "root",
+                    20,
                     DeclarationForm::Definition,
                 ),
             ],
@@ -1165,19 +1217,28 @@ mod tests {
         );
 
         assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code
-                == DeclarationDiagnosticCode::DuplicateDeclarationIdentity
+            diagnostic.code == DeclarationDiagnosticCode::DuplicateDeclarationIdentity
         }));
     }
 
     #[test]
     fn diagnostic_order_is_independent_of_input_order() {
         let first = declaration(
-            "n1", "duplicate", "variable", "value", "root", 10,
+            "n1",
+            "duplicate",
+            "variable",
+            "value",
+            "root",
+            10,
             DeclarationForm::Definition,
         );
         let second = declaration(
-            "n2", "duplicate", "variable", "value", "root", 30,
+            "n2",
+            "duplicate",
+            "variable",
+            "value",
+            "root",
+            30,
             DeclarationForm::Definition,
         );
 
@@ -1186,10 +1247,7 @@ mod tests {
             &DeclarationPolicy::default(),
         );
 
-        let reverse = validate_declarations(
-            [second, first],
-            &DeclarationPolicy::default(),
-        );
+        let reverse = validate_declarations([second, first], &DeclarationPolicy::default());
 
         assert_eq!(forward.diagnostics, reverse.diagnostics);
         assert_eq!(forward.index, reverse.index);
@@ -1200,10 +1258,7 @@ mod tests {
         // This pass does not impose a program-size or hardware-size ceiling.
         // A stress test can generate declarations according to the configured
         // test budget without changing language-level semantic rules.
-        let result = validate_declarations(
-            std::iter::empty(),
-            &DeclarationPolicy::default(),
-        );
+        let result = validate_declarations(std::iter::empty(), &DeclarationPolicy::default());
 
         assert!(result.is_valid());
         assert!(result.index.is_empty());

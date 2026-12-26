@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -211,123 +210,56 @@ pub mod use_def;
 // APIs or error types.
 
 // Block representation.
-pub use block::{
-    BlockArgument,
-    BlockError,
-    BlockResult,
-    BlockTerminator,
-    SwitchCase,
-    ZuirBlock,
-};
+pub use block::{BlockArgument, BlockError, BlockResult, BlockTerminator, SwitchCase, ZuirBlock};
 
 // Effects.
 pub use effects::{
-    EffectClass,
-    EffectCompleteness,
-    EffectDefinition,
-    EffectError,
-    EffectPolicy,
-    EffectProperties,
-    EffectResult,
-    EffectSet,
-    EffectSummary,
+    EffectClass, EffectCompleteness, EffectDefinition, EffectError, EffectPolicy, EffectProperties,
+    EffectResult, EffectSet, EffectSummary,
 };
 
 // Functions.
 pub use function::{
-    FunctionBody,
-    FunctionError,
-    FunctionLinkage,
-    FunctionParameter,
-    FunctionSignature,
+    FunctionBody, FunctionError, FunctionLinkage, FunctionParameter, FunctionSignature,
     ZuirFunction,
 };
 
 // Modules.
-pub use module::{
-    ModuleError,
-    ModuleName,
-    ZuirModule,
-};
+pub use module::{ModuleError, ModuleName, ZuirModule};
 
 // Operands.
-pub use operand::{
-    OperationOperand,
-    OperandError,
-    OperandResult,
-};
+pub use operand::{OperandError, OperandResult, OperationOperand};
 
 // Operations.
-pub use operation::{
-    OpaqueOperationPayload,
-    OperationError,
-    OperationResultType,
-    ZuirOperation,
-};
+pub use operation::{OpaqueOperationPayload, OperationError, OperationResultType, ZuirOperation};
 
 // Ownership.
 pub use ownership::{
-    BorrowMutability,
-    OwnershipCapabilities,
-    OwnershipContract,
-    OwnershipError,
-    OwnershipIndex,
-    OwnershipKind,
-    OwnershipResult,
-    OwnershipUse,
-    OwnershipUseKind,
+    BorrowMutability, OwnershipCapabilities, OwnershipContract, OwnershipError, OwnershipIndex,
+    OwnershipKind, OwnershipResult, OwnershipUse, OwnershipUseKind,
 };
 
 // Programs.
-pub use program::{
-    DialectName,
-    DialectRequirement,
-    ProgramError,
-    ZuirProgram,
-};
+pub use program::{DialectName, DialectRequirement, ProgramError, ZuirProgram};
 
 // Regions.
 pub use region::{
-    CaptureMode,
-    RegionError,
-    RegionIsolation,
-    RegionKind,
-    RegionOwner,
-    RegionResult,
-    ZuirRegion,
+    CaptureMode, RegionError, RegionIsolation, RegionKind, RegionOwner, RegionResult, ZuirRegion,
 };
 
 // Resources.
 pub use resources::{
-    CapabilityIntent,
-    DecimalMagnitude,
-    ResourceAssertion,
-    ResourceIntent,
-    ResourceIntentKind,
-    ResourceKey,
-    ResourceQuantity,
-    ResourceRelation,
-    TopologyIntent,
-    TopologyRelation,
+    CapabilityIntent, DecimalMagnitude, ResourceAssertion, ResourceIntent, ResourceIntentKind,
+    ResourceKey, ResourceQuantity, ResourceRelation, TopologyIntent, TopologyRelation,
 };
 
 // Results.
 pub use result::OperationValueResult;
 
 // Successors.
-pub use successor::{
-    Successor,
-    SuccessorError,
-    SuccessorResult,
-};
+pub use successor::{Successor, SuccessorError, SuccessorResult};
 
 // Use-def.
 pub use use_def::{
-    DefinitionKind,
-    UseDefError,
-    UseDefIndex,
-    UseDefResult,
-    UseSite,
-    ValueDefinition,
-    ValueUse,
+    DefinitionKind, UseDefError, UseDefIndex, UseDefResult, UseSite, ValueDefinition, ValueUse,
 };

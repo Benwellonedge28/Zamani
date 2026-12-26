@@ -450,11 +450,7 @@ impl RecoveryState {
     pub const fn can_replan(self) -> bool {
         matches!(
             self,
-            Self::Planned
-                | Self::Authorized
-                | Self::Adapting
-                | Self::Recovering
-                | Self::Verifying
+            Self::Planned | Self::Authorized | Self::Adapting | Self::Recovering | Self::Verifying
         )
     }
 }
@@ -635,10 +631,7 @@ pub struct RecoveryTransition {
 
 impl RecoveryTransition {
     /// Creates a validated transition.
-    pub const fn new(
-        from: RecoveryState,
-        to: RecoveryState,
-    ) -> Result<Self, RecoveryStateError> {
+    pub const fn new(from: RecoveryState, to: RecoveryState) -> Result<Self, RecoveryStateError> {
         if !is_valid_transition(from, to) {
             return Err(RecoveryStateError::InvalidTransition { from, to });
         }
@@ -798,9 +791,7 @@ impl RecoveryOperation {
     pub const fn is_executable(&self) -> bool {
         matches!(
             self.state,
-            RecoveryState::Authorized
-                | RecoveryState::Adapting
-                | RecoveryState::Recovering
+            RecoveryState::Authorized | RecoveryState::Adapting | RecoveryState::Recovering
         )
     }
 
@@ -949,9 +940,7 @@ impl RecoveryStateStore {
     /// The caller controls the size of the resulting allocation through the
     /// state population.
     pub fn operation_ids_in_state(&self, state: RecoveryState) -> Vec<RecoveryOperationId> {
-        self.iter_state(state)
-            .map(|(id, _)| *id)
-            .collect()
+        self.iter_state(state).map(|(id, _)| *id).collect()
     }
 
     /// Associates a recovery plan generation with an operation.
@@ -1095,10 +1084,7 @@ impl RecoveryStateStore {
     /// Records the start of a new recovery attempt.
     ///
     /// Attempts are monotonically increasing and are never reset.
-    pub fn begin_attempt(
-        &mut self,
-        id: RecoveryOperationId,
-    ) -> Result<u64, RecoveryStateError> {
+    pub fn begin_attempt(&mut self, id: RecoveryOperationId) -> Result<u64, RecoveryStateError> {
         let operation = self.operation_mut(id)?;
 
         if operation.is_terminal() {
@@ -1107,9 +1093,7 @@ impl RecoveryStateStore {
 
         if !matches!(
             operation.state,
-            RecoveryState::Authorized
-                | RecoveryState::Adapting
-                | RecoveryState::Recovering
+            RecoveryState::Authorized | RecoveryState::Adapting | RecoveryState::Recovering
         ) {
             return Err(RecoveryStateError::AttemptNotAllowed {
                 id,
@@ -1253,10 +1237,7 @@ impl RecoveryStateStore {
     ///
     /// The operation itself returns to `Planned`; actual replanning belongs to
     /// the planning subsystem.
-    pub fn require_recovery(
-        &mut self,
-        id: RecoveryOperationId,
-    ) -> Result<(), RecoveryStateError> {
+    pub fn require_recovery(&mut self, id: RecoveryOperationId) -> Result<(), RecoveryStateError> {
         let operation = self.operation_mut(id)?;
 
         if operation.is_terminal() {
@@ -1349,18 +1330,12 @@ impl RecoveryStateStore {
     }
 
     /// Escalates a non-terminal recovery operation.
-    pub fn escalate(
-        &mut self,
-        id: RecoveryOperationId,
-    ) -> Result<(), RecoveryStateError> {
+    pub fn escalate(&mut self, id: RecoveryOperationId) -> Result<(), RecoveryStateError> {
         self.complete(id, RecoveryOutcome::Escalated)
     }
 
     /// Cancels a non-terminal recovery operation.
-    pub fn cancel(
-        &mut self,
-        id: RecoveryOperationId,
-    ) -> Result<(), RecoveryStateError> {
+    pub fn cancel(&mut self, id: RecoveryOperationId) -> Result<(), RecoveryStateError> {
         self.complete(id, RecoveryOutcome::Cancelled)
     }
 
@@ -1407,8 +1382,7 @@ impl RecoveryStateStore {
     where
         I: IntoIterator<Item = (RecoveryOperationId, RecoveryState)>,
     {
-        let requests: Vec<(RecoveryOperationId, RecoveryState)> =
-            transitions.into_iter().collect();
+        let requests: Vec<(RecoveryOperationId, RecoveryState)> = transitions.into_iter().collect();
 
         if requests.is_empty() {
             return Ok(Vec::new());
@@ -1461,10 +1435,7 @@ impl RecoveryStateStore {
     /// Restores a complete snapshot.
     ///
     /// Existing state is replaced only after the snapshot has been validated.
-    pub fn restore(
-        &mut self,
-        snapshot: RecoveryStateSnapshot,
-    ) -> Result<(), RecoveryStateError> {
+    pub fn restore(&mut self, snapshot: RecoveryStateSnapshot) -> Result<(), RecoveryStateError> {
         validate_snapshot(&snapshot)?;
 
         self.operations = snapshot.operations;
@@ -1642,15 +1613,11 @@ fn terminal_outcome_for_state(state: RecoveryState) -> Option<RecoveryOutcome> {
     }
 }
 
-fn increment_generation(
-    operation: &mut RecoveryOperation,
-) -> Result<(), RecoveryStateError> {
+fn increment_generation(operation: &mut RecoveryOperation) -> Result<(), RecoveryStateError> {
     operation.generation = operation
         .generation
         .checked_add(1)
-        .ok_or(RecoveryStateError::GenerationOverflow {
-            id: operation.id,
-        })?;
+        .ok_or(RecoveryStateError::GenerationOverflow { id: operation.id })?;
 
     Ok(())
 }
@@ -1665,10 +1632,7 @@ fn validate_operation_parts(
         let expected = terminal_outcome_for_state(state);
 
         if outcome != expected {
-            return Err(RecoveryStateError::InconsistentTerminalOutcome {
-                state,
-                outcome,
-            });
+            return Err(RecoveryStateError::InconsistentTerminalOutcome { state, outcome });
         }
     } else if outcome.is_some() {
         return Err(RecoveryStateError::NonTerminalHasOutcome { state });
@@ -1684,9 +1648,7 @@ fn validate_operation_parts(
     Ok(())
 }
 
-fn validate_snapshot(
-    snapshot: &RecoveryStateSnapshot,
-) -> Result<(), RecoveryStateError> {
+fn validate_snapshot(snapshot: &RecoveryStateSnapshot) -> Result<(), RecoveryStateError> {
     for (id, operation) in &snapshot.operations {
         if *id != operation.id {
             return Err(RecoveryStateError::SnapshotIdentityMismatch {
@@ -1707,9 +1669,7 @@ fn validate_snapshot(
             .windows(2)
             .any(|pair| pair[0] >= pair[1])
         {
-            return Err(RecoveryStateError::UnsortedLogicalResources {
-                id: operation.id,
-            });
+            return Err(RecoveryStateError::UnsortedLogicalResources { id: operation.id });
         }
     }
 
@@ -1881,11 +1841,17 @@ impl fmt::Display for RecoveryStateError {
             }
 
             Self::TerminalMutation { id } => {
-                write!(formatter, "terminal recovery operation {id} cannot be mutated")
+                write!(
+                    formatter,
+                    "terminal recovery operation {id} cannot be mutated"
+                )
             }
 
             Self::NonTerminalRemoval { id } => {
-                write!(formatter, "non-terminal recovery operation {id} cannot be removed")
+                write!(
+                    formatter,
+                    "non-terminal recovery operation {id} cannot be removed"
+                )
             }
 
             Self::AttemptNotAllowed { id, state } => {
@@ -1896,11 +1862,17 @@ impl fmt::Display for RecoveryStateError {
             }
 
             Self::AttemptOverflow { id } => {
-                write!(formatter, "recovery attempt counter overflowed for operation {id}")
+                write!(
+                    formatter,
+                    "recovery attempt counter overflowed for operation {id}"
+                )
             }
 
             Self::GenerationOverflow { id } => {
-                write!(formatter, "recovery generation overflowed for operation {id}")
+                write!(
+                    formatter,
+                    "recovery generation overflowed for operation {id}"
+                )
             }
 
             Self::RevisionOverflow => {
@@ -2053,19 +2025,13 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Recovering)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Recovering).unwrap();
 
         store.begin_attempt(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Verifying)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Verifying).unwrap();
 
         let error = store
             .transition(id(1), RecoveryState::Succeeded)
@@ -2083,32 +2049,21 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Recovering)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Recovering).unwrap();
 
         store.begin_attempt(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Verifying)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Verifying).unwrap();
 
         store
             .set_verification(id(1), RecoveryVerification::Accepted)
             .unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Succeeded)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Succeeded).unwrap();
 
-        assert_eq!(
-            store.state(id(1)),
-            Some(RecoveryState::Succeeded)
-        );
+        assert_eq!(store.state(id(1)), Some(RecoveryState::Succeeded));
     }
 
     #[test]
@@ -2121,16 +2076,11 @@ mod tests {
         let q2 = QubitId::from(2_u64);
         let q3 = QubitId::from(7_u64);
 
-        store
-            .add_affected_qubits(id(1), [q1, q2, q3])
-            .unwrap();
+        store.add_affected_qubits(id(1), [q1, q2, q3]).unwrap();
 
         let operation = store.get(id(1)).unwrap();
 
-        assert_eq!(
-            operation.affected_logical_qubits(),
-            &[q2, q1]
-        );
+        assert_eq!(operation.affected_logical_qubits(), &[q2, q1]);
     }
 
     #[test]
@@ -2141,9 +2091,7 @@ mod tests {
 
         let generation = store.generation(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
         assert!(store.generation(id(1)).unwrap() > generation);
     }
@@ -2156,16 +2104,10 @@ mod tests {
 
         let generation = store.generation(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
         let error = store
-            .transition_if_generation(
-                id(1),
-                generation,
-                RecoveryState::Adapting,
-            )
+            .transition_if_generation(id(1), generation, RecoveryState::Adapting)
             .unwrap_err();
 
         assert!(matches!(
@@ -2180,33 +2122,21 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Recovering)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Recovering).unwrap();
 
         store.begin_attempt(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Verifying)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Verifying).unwrap();
 
         store
-            .set_verification(
-                id(1),
-                RecoveryVerification::RequiresRecovery,
-            )
+            .set_verification(id(1), RecoveryVerification::RequiresRecovery)
             .unwrap();
 
         store.require_recovery(id(1)).unwrap();
 
-        assert_eq!(
-            store.state(id(1)),
-            Some(RecoveryState::Planned)
-        );
+        assert_eq!(store.state(id(1)), Some(RecoveryState::Planned));
     }
 
     #[test]
@@ -2215,9 +2145,7 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        store
-            .complete(id(1), RecoveryOutcome::Cancelled)
-            .unwrap();
+        store.complete(id(1), RecoveryOutcome::Cancelled).unwrap();
 
         let removed = store.remove(id(1)).unwrap();
 
@@ -2233,10 +2161,7 @@ mod tests {
 
         let error = store.remove(id(1)).unwrap_err();
 
-        assert_eq!(
-            error,
-            RecoveryStateError::NonTerminalRemoval { id: id(1) }
-        );
+        assert_eq!(error, RecoveryStateError::NonTerminalRemoval { id: id(1) });
     }
 
     #[test]
@@ -2245,9 +2170,7 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
         let snapshot = store.snapshot();
 
@@ -2290,9 +2213,7 @@ mod tests {
 
         let before = store.clone();
 
-        let result = store
-            .transition_batch(std::iter::empty())
-            .unwrap();
+        let result = store.transition_batch(std::iter::empty()).unwrap();
 
         assert!(result.is_empty());
         assert_eq!(store, before);
@@ -2306,9 +2227,7 @@ mod tests {
 
         let qubit = QubitId::from(42_u64);
 
-        store
-            .add_affected_qubit(id(1), qubit)
-            .unwrap();
+        store.add_affected_qubit(id(1), qubit).unwrap();
 
         assert!(store.get(id(1)).unwrap().affects(qubit));
     }

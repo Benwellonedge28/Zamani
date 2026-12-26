@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -260,11 +259,7 @@ impl WorkBudget {
     ///
     /// Returns [`HdlirConfigError::BudgetExceeded`] when the measured amount
     /// exceeds the configured limit.
-    pub fn check(
-        self,
-        kind: &BudgetKind,
-        amount: u64,
-    ) -> Result<(), HdlirConfigError> {
+    pub fn check(self, kind: &BudgetKind, amount: u64) -> Result<(), HdlirConfigError> {
         if self.permits(amount) {
             return Ok(());
         }
@@ -380,9 +375,7 @@ impl BudgetKind {
             Self::IrEntities => "core.ir_entities",
             Self::NestingDepth => "core.nesting_depth",
             Self::VerificationWork => "core.verification_work",
-            Self::TransformationApplications => {
-                "core.transformation_applications"
-            }
+            Self::TransformationApplications => "core.transformation_applications",
             Self::SymbolicEvaluationWork => "core.symbolic_evaluation_work",
             Self::Diagnostics => "core.diagnostics",
             Self::SerializedBytes => "core.serialized_bytes",
@@ -419,9 +412,7 @@ fn valid_custom_budget_name(name: &str) -> bool {
     }
 
     name.bytes().all(|byte| {
-        byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || matches!(byte, b'.' | b'_' | b'-')
+        byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'_' | b'-')
     })
 }
 
@@ -556,10 +547,7 @@ impl HdlirConfig {
     /// by the applicable HDLIR contract. This setting selects additional
     /// verification behavior; it cannot authorize trusting malformed IR.
     #[must_use]
-    pub fn with_verification_policy(
-        mut self,
-        policy: VerificationPolicy,
-    ) -> Self {
+    pub fn with_verification_policy(mut self, policy: VerificationPolicy) -> Self {
         self.verification = policy;
         self
     }
@@ -570,10 +558,7 @@ impl HdlirConfig {
     /// a migration path. The compatibility subsystem must validate the
     /// specific versions and operations involved.
     #[must_use]
-    pub fn with_compatibility_policy(
-        mut self,
-        policy: CompatibilityPolicy,
-    ) -> Self {
+    pub fn with_compatibility_policy(mut self, policy: CompatibilityPolicy) -> Self {
         self.compatibility = policy;
         self
     }
@@ -583,20 +568,14 @@ impl HdlirConfig {
     /// The registry must still validate extension registration, schema
     /// versions, and operation definitions.
     #[must_use]
-    pub fn with_extension_policy(
-        mut self,
-        policy: ExtensionPolicy,
-    ) -> Self {
+    pub fn with_extension_policy(mut self, policy: ExtensionPolicy) -> Self {
         self.extensions = policy;
         self
     }
 
     /// Return a configuration with a different diagnostic-limit policy.
     #[must_use]
-    pub fn with_diagnostic_limit_policy(
-        mut self,
-        policy: DiagnosticLimitPolicy,
-    ) -> Self {
+    pub fn with_diagnostic_limit_policy(mut self, policy: DiagnosticLimitPolicy) -> Self {
         self.diagnostic_limit_policy = policy;
         self
     }
@@ -620,9 +599,7 @@ impl HdlirConfig {
     /// Consumers constructing deterministic configuration fingerprints
     /// should include the key and the exact optional limit for every entry
     /// that affects the result being cached.
-    pub fn budgets(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&BudgetKind, &WorkBudget)> {
+    pub fn budgets(&self) -> impl ExactSizeIterator<Item = (&BudgetKind, &WorkBudget)> {
         self.budgets.iter()
     }
 
@@ -647,9 +624,7 @@ impl HdlirConfig {
     ) -> Result<Self, HdlirConfigError> {
         if let BudgetKind::Custom(name) = &kind {
             if !valid_custom_budget_name(name) {
-                return Err(HdlirConfigError::InvalidCustomBudgetName {
-                    name: name.clone(),
-                });
+                return Err(HdlirConfigError::InvalidCustomBudgetName { name: name.clone() });
             }
         }
 
@@ -678,11 +653,7 @@ impl HdlirConfig {
     ///
     /// Returns [`HdlirConfigError::BudgetExceeded`] when the configured
     /// budget is exceeded.
-    pub fn check_budget(
-        &self,
-        kind: &BudgetKind,
-        observed: u64,
-    ) -> Result<(), HdlirConfigError> {
+    pub fn check_budget(&self, kind: &BudgetKind, observed: u64) -> Result<(), HdlirConfigError> {
         self.budget(kind).check(kind, observed)
     }
 }
@@ -699,30 +670,17 @@ mod tests {
     fn defaults_are_portable_and_have_no_explicit_budgets() {
         let config = HdlirConfig::default();
 
-        assert_eq!(
-            config.verification_policy(),
-            VerificationPolicy::Standard
-        );
-        assert_eq!(
-            config.compatibility_policy(),
-            CompatibilityPolicy::Exact
-        );
-        assert_eq!(
-            config.extension_policy(),
-            ExtensionPolicy::StableOnly
-        );
+        assert_eq!(config.verification_policy(), VerificationPolicy::Standard);
+        assert_eq!(config.compatibility_policy(), CompatibilityPolicy::Exact);
+        assert_eq!(config.extension_policy(), ExtensionPolicy::StableOnly);
         assert_eq!(
             config.diagnostic_limit_policy(),
             DiagnosticLimitPolicy::ReportTruncation
         );
         assert_eq!(config.budgets().len(), 0);
 
-        assert!(config
-            .budget(&BudgetKind::IrEntities)
-            .is_unlimited());
-        assert!(config
-            .budget(&BudgetKind::SerializedBytes)
-            .is_unlimited());
+        assert!(config.budget(&BudgetKind::IrEntities).is_unlimited());
+        assert!(config.budget(&BudgetKind::SerializedBytes).is_unlimited());
     }
 
     #[test]
@@ -733,10 +691,7 @@ mod tests {
             .with_extension_policy(ExtensionPolicy::AllowExperimental)
             .with_diagnostic_limit_policy(DiagnosticLimitPolicy::Fail);
 
-        assert_eq!(
-            config.verification_policy(),
-            VerificationPolicy::Thorough
-        );
+        assert_eq!(config.verification_policy(), VerificationPolicy::Thorough);
         assert_eq!(
             config.compatibility_policy(),
             CompatibilityPolicy::Compatible
@@ -800,9 +755,7 @@ mod tests {
     fn configuration_budget_defaults_to_unlimited() {
         let config = HdlirConfig::new();
 
-        assert!(config
-            .budget(&BudgetKind::NestingDepth)
-            .is_unlimited());
+        assert!(config.budget(&BudgetKind::NestingDepth).is_unlimited());
         assert!(config
             .check_budget(&BudgetKind::NestingDepth, u64::MAX)
             .is_ok());
@@ -830,9 +783,7 @@ mod tests {
     fn custom_budget_names_are_validated() {
         assert_eq!(
             BudgetKind::custom("vendor.extension.work_units"),
-            Ok(BudgetKind::Custom(
-                "vendor.extension.work_units".to_owned()
-            ))
+            Ok(BudgetKind::Custom("vendor.extension.work_units".to_owned()))
         );
 
         for invalid in [
@@ -868,8 +819,8 @@ mod tests {
 
     #[test]
     fn custom_budget_can_be_set_read_and_removed() {
-        let kind = BudgetKind::custom("vendor.extension.work_units")
-            .expect("custom budget key is valid");
+        let kind =
+            BudgetKind::custom("vendor.extension.work_units").expect("custom budget key is valid");
 
         let config = HdlirConfig::new()
             .with_budget(kind.clone(), WorkBudget::bounded(25))
@@ -915,10 +866,7 @@ mod tests {
             .with_budget(BudgetKind::Diagnostics, WorkBudget::bounded(5))
             .expect("built-in key is valid");
 
-        let keys: Vec<&str> = config
-            .budgets()
-            .map(|(kind, _)| kind.as_str())
-            .collect();
+        let keys: Vec<&str> = config.budgets().map(|(kind, _)| kind.as_str()).collect();
 
         assert_eq!(
             keys,

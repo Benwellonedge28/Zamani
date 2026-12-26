@@ -542,13 +542,7 @@ impl ExternalDeclaration {
         metadata: NodeMetadata,
         source: impl Into<String>,
     ) -> Result<Self, ExternalDeclarationError> {
-        Self::new(
-            id,
-            span,
-            metadata,
-            Some(source.into()),
-            Vec::new(),
-        )
+        Self::new(id, span, metadata, Some(source.into()), Vec::new())
     }
 
     /// Returns the common AST node.
@@ -661,10 +655,7 @@ impl ExternalDeclaration {
     ) -> Result<Vec<NodeId>, ExternalDeclarationError> {
         validate_declarations(self.id(), &declarations)?;
 
-        Ok(core::mem::replace(
-            &mut self.declarations,
-            declarations,
-        ))
+        Ok(core::mem::replace(&mut self.declarations, declarations))
     }
 
     /// Returns the number of direct external declarations.
@@ -695,15 +686,11 @@ impl ExternalDeclaration {
         declaration: NodeId,
     ) -> Result<(), ExternalDeclarationError> {
         if declaration == self.id() {
-            return Err(ExternalDeclarationError::SelfReference {
-                id: declaration,
-            });
+            return Err(ExternalDeclarationError::SelfReference { id: declaration });
         }
 
         if self.declarations.contains(&declaration) {
-            return Err(ExternalDeclarationError::DuplicateDeclaration {
-                id: declaration,
-            });
+            return Err(ExternalDeclarationError::DuplicateDeclaration { id: declaration });
         }
 
         self.declarations.push(declaration);
@@ -728,15 +715,11 @@ impl ExternalDeclaration {
         declaration: NodeId,
     ) -> Result<(), ExternalDeclarationError> {
         if declaration == self.id() {
-            return Err(ExternalDeclarationError::SelfReference {
-                id: declaration,
-            });
+            return Err(ExternalDeclarationError::SelfReference { id: declaration });
         }
 
         if self.declarations.contains(&declaration) {
-            return Err(ExternalDeclarationError::DuplicateDeclaration {
-                id: declaration,
-            });
+            return Err(ExternalDeclarationError::DuplicateDeclaration { id: declaration });
         }
 
         if index > self.declarations.len() {
@@ -866,17 +849,13 @@ fn validate_declarations(
         }
 
         if *declaration == owner {
-            return Err(ExternalDeclarationError::SelfReference {
-                id: *declaration,
-            });
+            return Err(ExternalDeclarationError::SelfReference { id: *declaration });
         }
     }
 
     for (index, declaration) in declarations.iter().enumerate() {
         if declarations[..index].contains(declaration) {
-            return Err(ExternalDeclarationError::DuplicateDeclaration {
-                id: *declaration,
-            });
+            return Err(ExternalDeclarationError::DuplicateDeclaration { id: *declaration });
         }
     }
 
@@ -937,14 +916,10 @@ pub enum ExternalDeclarationError {
 impl fmt::Display for ExternalDeclarationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptySource => {
-                formatter.write_str("external declaration source cannot be empty")
-            }
+            Self::EmptySource => formatter.write_str("external declaration source cannot be empty"),
 
             Self::NulInSource => {
-                formatter.write_str(
-                    "external declaration source cannot contain a NUL character",
-                )
+                formatter.write_str("external declaration source cannot contain a NUL character")
             }
 
             Self::ZeroNodeId => {
@@ -952,9 +927,7 @@ impl fmt::Display for ExternalDeclarationError {
             }
 
             Self::ZeroChildNodeId => {
-                formatter.write_str(
-                    "external declaration cannot contain a zero child NodeId",
-                )
+                formatter.write_str("external declaration cannot contain a zero child NodeId")
             }
 
             Self::InvalidNodeKind { expected, actual } => {
@@ -1010,13 +983,9 @@ mod tests {
 
     #[test]
     fn creates_named_external_declaration() {
-        let declaration = ExternalDeclaration::empty(
-            test_node_id(1),
-            test_span(),
-            test_metadata(),
-            "example",
-        )
-        .expect("valid external declaration");
+        let declaration =
+            ExternalDeclaration::empty(test_node_id(1), test_span(), test_metadata(), "example")
+                .expect("valid external declaration");
 
         assert_eq!(
             declaration.kind().as_core(),
@@ -1042,43 +1011,24 @@ mod tests {
 
     #[test]
     fn source_cannot_be_empty() {
-        let result = ExternalDeclaration::empty(
-            test_node_id(1),
-            test_span(),
-            test_metadata(),
-            "",
-        );
+        let result = ExternalDeclaration::empty(test_node_id(1), test_span(), test_metadata(), "");
 
-        assert_eq!(
-            result,
-            Err(ExternalDeclarationError::EmptySource)
-        );
+        assert_eq!(result, Err(ExternalDeclarationError::EmptySource));
     }
 
     #[test]
     fn source_cannot_contain_nul() {
-        let result = ExternalDeclaration::empty(
-            test_node_id(1),
-            test_span(),
-            test_metadata(),
-            "lib\0name",
-        );
+        let result =
+            ExternalDeclaration::empty(test_node_id(1), test_span(), test_metadata(), "lib\0name");
 
-        assert_eq!(
-            result,
-            Err(ExternalDeclarationError::NulInSource)
-        );
+        assert_eq!(result, Err(ExternalDeclarationError::NulInSource));
     }
 
     #[test]
     fn child_order_is_preserved() {
-        let mut declaration = ExternalDeclaration::empty(
-            test_node_id(1),
-            test_span(),
-            test_metadata(),
-            "example",
-        )
-        .expect("valid external declaration");
+        let mut declaration =
+            ExternalDeclaration::empty(test_node_id(1), test_span(), test_metadata(), "example")
+                .expect("valid external declaration");
 
         declaration
             .push_declaration(test_node_id(2))
@@ -1094,23 +1044,15 @@ mod tests {
 
         assert_eq!(
             declaration.declarations(),
-            &[
-                test_node_id(2),
-                test_node_id(3),
-                test_node_id(4),
-            ]
+            &[test_node_id(2), test_node_id(3), test_node_id(4),]
         );
     }
 
     #[test]
     fn duplicate_child_is_rejected() {
-        let mut declaration = ExternalDeclaration::empty(
-            test_node_id(1),
-            test_span(),
-            test_metadata(),
-            "example",
-        )
-        .expect("valid external declaration");
+        let mut declaration =
+            ExternalDeclaration::empty(test_node_id(1), test_span(), test_metadata(), "example")
+                .expect("valid external declaration");
 
         declaration
             .push_declaration(test_node_id(2))
@@ -1126,13 +1068,9 @@ mod tests {
 
     #[test]
     fn self_reference_is_rejected() {
-        let mut declaration = ExternalDeclaration::empty(
-            test_node_id(1),
-            test_span(),
-            test_metadata(),
-            "example",
-        )
-        .expect("valid external declaration");
+        let mut declaration =
+            ExternalDeclaration::empty(test_node_id(1), test_span(), test_metadata(), "example")
+                .expect("valid external declaration");
 
         assert_eq!(
             declaration.push_declaration(test_node_id(1)),
@@ -1144,13 +1082,9 @@ mod tests {
 
     #[test]
     fn insertion_preserves_requested_order() {
-        let mut declaration = ExternalDeclaration::empty(
-            test_node_id(1),
-            test_span(),
-            test_metadata(),
-            "example",
-        )
-        .expect("valid external declaration");
+        let mut declaration =
+            ExternalDeclaration::empty(test_node_id(1), test_span(), test_metadata(), "example")
+                .expect("valid external declaration");
 
         declaration
             .push_declaration(test_node_id(2))
@@ -1166,36 +1100,24 @@ mod tests {
 
         assert_eq!(
             declaration.declarations(),
-            &[
-                test_node_id(2),
-                test_node_id(3),
-                test_node_id(4),
-            ]
+            &[test_node_id(2), test_node_id(3), test_node_id(4),]
         );
     }
 
     #[test]
     fn removal_is_safe_for_invalid_index() {
-        let mut declaration = ExternalDeclaration::empty(
-            test_node_id(1),
-            test_span(),
-            test_metadata(),
-            "example",
-        )
-        .expect("valid external declaration");
+        let mut declaration =
+            ExternalDeclaration::empty(test_node_id(1), test_span(), test_metadata(), "example")
+                .expect("valid external declaration");
 
         assert_eq!(declaration.remove_declaration(0), None);
     }
 
     #[test]
     fn serialization_round_trip_preserves_structure() {
-        let mut declaration = ExternalDeclaration::empty(
-            test_node_id(1),
-            test_span(),
-            test_metadata(),
-            "example",
-        )
-        .expect("valid external declaration");
+        let mut declaration =
+            ExternalDeclaration::empty(test_node_id(1), test_span(), test_metadata(), "example")
+                .expect("valid external declaration");
 
         declaration
             .push_declaration(test_node_id(2))
@@ -1205,8 +1127,7 @@ mod tests {
             .push_declaration(test_node_id(3))
             .expect("child should be accepted");
 
-        let encoded =
-            serde_json::to_string(&declaration).expect("serialization should succeed");
+        let encoded = serde_json::to_string(&declaration).expect("serialization should succeed");
 
         let decoded: ExternalDeclaration =
             serde_json::from_str(&encoded).expect("deserialization should succeed");

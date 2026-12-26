@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -201,10 +200,7 @@ use crate::zur::contracts::provider::ProviderInterfaceId;
 
 use crate::zur::domains::provider::DomainProvider;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // ============================================================================
 // COMPONENT IDENTIFICATION
@@ -233,40 +229,32 @@ const COMPONENT: &str = "zur.domains.discovery";
 fn validate_source_id(value: &str) -> ZurResult<()> {
     if value.is_empty() {
         return Err(
-            ZurError::invalid_input(
-                "discovery source identity must not be empty",
-            )
-            .with_component(COMPONENT),
+            ZurError::invalid_input("discovery source identity must not be empty")
+                .with_component(COMPONENT),
         );
     }
 
     if value.trim() != value {
-        return Err(
-            ZurError::invalid_input(
-                "discovery source identity must not contain \
+        return Err(ZurError::invalid_input(
+            "discovery source identity must not contain \
                  surrounding whitespace",
-            )
-            .with_component(COMPONENT),
-        );
+        )
+        .with_component(COMPONENT));
     }
 
     let valid = value.split('.').all(|segment| {
         !segment.is_empty()
-            && segment.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || byte == b'_'
-                    || byte == b'-'
-            })
+            && segment
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
     });
 
     if !valid {
-        return Err(
-            ZurError::invalid_input(
-                "discovery source identity must contain \
+        return Err(ZurError::invalid_input(
+            "discovery source identity must contain \
                  non-empty dot-separated identifier segments",
-            )
-            .with_component(COMPONENT),
-        );
+        )
+        .with_component(COMPONENT));
     }
 
     Ok(())
@@ -317,10 +305,7 @@ impl DiscoveryQuery {
 
     /// Restricts discovery to one canonical domain identity.
     #[must_use]
-    pub fn with_domain(
-        mut self,
-        domain: Domain,
-    ) -> Self {
+    pub fn with_domain(mut self, domain: Domain) -> Self {
         self.domain = Some(domain);
         self
     }
@@ -330,10 +315,7 @@ impl DiscoveryQuery {
     /// When no domain is supplied, all provider domain descriptors
     /// are examined for the requested interface.
     #[must_use]
-    pub fn with_interface(
-        mut self,
-        interface: ProviderInterfaceId,
-    ) -> Self {
+    pub fn with_interface(mut self, interface: ProviderInterfaceId) -> Self {
         self.interface = Some(interface);
         self
     }
@@ -432,14 +414,7 @@ pub trait DiscoverySource: Send + Sync {
     fn discover<'a>(
         &'a self,
         query: &DiscoveryQuery,
-    ) -> ZurResult<
-        Box<
-            dyn Iterator<
-                    Item = ZurResult<Arc<dyn DomainProvider>>,
-                > + Send
-                + 'a,
-        >,
-    >;
+    ) -> ZurResult<Box<dyn Iterator<Item = ZurResult<Arc<dyn DomainProvider>>> + Send + 'a>>;
 }
 
 // ============================================================================
@@ -505,10 +480,7 @@ impl DiscoveredProvider {
 }
 
 impl fmt::Debug for DiscoveredProvider {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("DiscoveredProvider")
             .field("provider_id", &self.provider_id)
@@ -540,11 +512,7 @@ pub struct DiscoveryIssue {
 impl DiscoveryIssue {
     /// Creates a discovery issue.
     #[must_use]
-    fn new(
-        source_id: String,
-        provider_id: Option<ProviderId>,
-        error: ZurError,
-    ) -> Self {
+    fn new(source_id: String, provider_id: Option<ProviderId>, error: ZurError) -> Self {
         Self {
             source_id,
             provider_id,
@@ -648,8 +616,7 @@ impl DiscoveryReport {
     /// of the physical environment.
     #[must_use]
     pub fn is_complete(&self) -> bool {
-        self.issues.is_empty()
-            && self.attempted_sources == self.successful_sources
+        self.issues.is_empty() && self.attempted_sources == self.successful_sources
     }
 
     /// Returns whether no provider candidates were discovered.
@@ -746,10 +713,7 @@ impl DiscoveryEngine {
     ) -> DiscoveryReport {
         let mut report = DiscoveryReport::default();
 
-        let mut providers: BTreeMap<
-            ProviderId,
-            DiscoveredProvider,
-        > = BTreeMap::new();
+        let mut providers: BTreeMap<ProviderId, DiscoveredProvider> = BTreeMap::new();
 
         for source in sources {
             report.attempted_sources += 1;
@@ -757,15 +721,13 @@ impl DiscoveryEngine {
             let source_id = source.source_id().to_owned();
 
             if let Err(error) = validate_source_id(&source_id) {
-                report.issues.push(
-                    DiscoveryIssue::new(
-                        source_id,
-                        None,
-                        error
-                            .with_component(COMPONENT)
-                            .with_operation("validate_source"),
-                    ),
-                );
+                report.issues.push(DiscoveryIssue::new(
+                    source_id,
+                    None,
+                    error
+                        .with_component(COMPONENT)
+                        .with_operation("validate_source"),
+                ));
 
                 continue;
             }
@@ -774,15 +736,13 @@ impl DiscoveryEngine {
                 Ok(iterator) => iterator,
 
                 Err(error) => {
-                    report.issues.push(
-                        DiscoveryIssue::new(
-                            source_id,
-                            None,
-                            error
-                                .with_component(COMPONENT)
-                                .with_operation("discover_source"),
-                        ),
-                    );
+                    report.issues.push(DiscoveryIssue::new(
+                        source_id,
+                        None,
+                        error
+                            .with_component(COMPONENT)
+                            .with_operation("discover_source"),
+                    ));
 
                     continue;
                 }
@@ -797,39 +757,30 @@ impl DiscoveryEngine {
                     Err(error) => {
                         source_failed = true;
 
-                        report.issues.push(
-                            DiscoveryIssue::new(
-                                source_id.clone(),
-                                None,
-                                error
-                                    .with_component(COMPONENT)
-                                    .with_operation("discover_candidate"),
-                            ),
-                        );
+                        report.issues.push(DiscoveryIssue::new(
+                            source_id.clone(),
+                            None,
+                            error
+                                .with_component(COMPONENT)
+                                .with_operation("discover_candidate"),
+                        ));
 
                         continue;
                     }
                 };
 
-                let provider_id =
-                    provider.descriptor().id().clone();
+                let provider_id = provider.descriptor().id().clone();
 
-                if let Err(error) =
-                    provider.validate_domain_integration()
-                {
+                if let Err(error) = provider.validate_domain_integration() {
                     source_failed = true;
 
-                    report.issues.push(
-                        DiscoveryIssue::new(
-                            source_id.clone(),
-                            Some(provider_id),
-                            error
-                                .with_component(COMPONENT)
-                                .with_operation(
-                                    "validate_domain_provider",
-                                ),
-                        ),
-                    );
+                    report.issues.push(DiscoveryIssue::new(
+                        source_id.clone(),
+                        Some(provider_id),
+                        error
+                            .with_component(COMPONENT)
+                            .with_operation("validate_domain_provider"),
+                    ));
 
                     continue;
                 }
@@ -838,16 +789,13 @@ impl DiscoveryEngine {
                     .domain_descriptors()
                     .iter()
                     .filter(|descriptor| {
-                        query.domain().is_none_or(|requested| {
-                            descriptor.domain() == requested
-                        })
+                        query
+                            .domain()
+                            .is_none_or(|requested| descriptor.domain() == requested)
                     })
                     .filter(|descriptor| {
                         query.interface().is_none_or(|interface| {
-                            provider.implements_domain_interface(
-                                descriptor.domain(),
-                                interface,
-                            )
+                            provider.implements_domain_interface(descriptor.domain(), interface)
                         })
                     })
                     .map(|descriptor| descriptor.domain().clone())
@@ -859,35 +807,26 @@ impl DiscoveryEngine {
 
                 match providers.get_mut(&provider_id) {
                     Some(existing) => {
-                        if Arc::ptr_eq(
-                            existing.provider(),
-                            &provider,
-                        ) {
+                        if Arc::ptr_eq(existing.provider(), &provider) {
                             if !existing.sources.contains(&source_id) {
-                                existing.sources.push(
-                                    source_id.clone(),
-                                );
+                                existing.sources.push(source_id.clone());
 
                                 existing.sources.sort();
                             }
                         } else {
                             source_failed = true;
 
-                            report.issues.push(
-                                DiscoveryIssue::new(
-                                    source_id.clone(),
-                                    Some(provider_id),
-                                    ZurError::compatibility(
-                                        "different provider instances \
+                            report.issues.push(DiscoveryIssue::new(
+                                source_id.clone(),
+                                Some(provider_id),
+                                ZurError::compatibility(
+                                    "different provider instances \
                                          claim the same canonical \
                                          provider identity",
-                                    )
-                                    .with_component(COMPONENT)
-                                    .with_operation(
-                                        "detect_provider_identity_collision",
-                                    ),
-                                ),
-                            );
+                                )
+                                .with_component(COMPONENT)
+                                .with_operation("detect_provider_identity_collision"),
+                            ));
                         }
                     }
 
@@ -935,49 +874,32 @@ mod tests {
 
     #[test]
     fn source_identity_accepts_namespaced_identifiers() {
-        assert!(
-            validate_source_id("zamani.local.classical").is_ok()
-        );
+        assert!(validate_source_id("zamani.local.classical").is_ok());
 
-        assert!(
-            validate_source_id("future.photonics.discovery").is_ok()
-        );
+        assert!(validate_source_id("future.photonics.discovery").is_ok());
     }
 
     #[test]
     fn source_identity_rejects_empty_segments() {
-        assert!(
-            validate_source_id("zamani..hardware").is_err()
-        );
+        assert!(validate_source_id("zamani..hardware").is_err());
 
-        assert!(
-            validate_source_id(".zamani.hardware").is_err()
-        );
+        assert!(validate_source_id(".zamani.hardware").is_err());
 
-        assert!(
-            validate_source_id("zamani.hardware.").is_err()
-        );
+        assert!(validate_source_id("zamani.hardware.").is_err());
     }
 
     #[test]
     fn source_identity_rejects_surrounding_whitespace() {
-        assert!(
-            validate_source_id(" zamani.hardware").is_err()
-        );
+        assert!(validate_source_id(" zamani.hardware").is_err());
 
-        assert!(
-            validate_source_id("zamani.hardware ").is_err()
-        );
+        assert!(validate_source_id("zamani.hardware ").is_err());
     }
 
     #[test]
     fn empty_discovery_produces_an_empty_complete_report() {
         let engine = DiscoveryEngine::new();
 
-        let report = engine.discover(
-            &[],
-            &DiscoveryQuery::new(),
-        );
+        let report = engine.discover(&[], &DiscoveryQuery::new());
 
         assert!(report.is_empty());
         assert!(report.is_complete());
@@ -991,10 +913,7 @@ mod tests {
     fn default_engine_is_constructible() {
         let engine = DiscoveryEngine;
 
-        let report = engine.discover(
-            &[],
-            &DiscoveryQuery::new(),
-        );
+        let report = engine.discover(&[], &DiscoveryQuery::new());
 
         assert!(report.is_complete());
     }

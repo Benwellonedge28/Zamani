@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -144,19 +143,11 @@ use std::error::Error;
 
 use crate::frontend::ast::node::node_id::NodeId;
 
-use crate::frontend::semantic::capabilities::model::{
-    CapabilityRequirement,
-};
+use crate::frontend::semantic::capabilities::model::CapabilityRequirement;
 
-use crate::frontend::semantic::resources::model::{
-    ResourceConstraint,
-    ResourceRequirement,
-};
+use crate::frontend::semantic::resources::model::{ResourceConstraint, ResourceRequirement};
 
-use crate::frontend::semantic::domains::ai::{
-    DimensionExpr,
-    TensorShape,
-};
+use crate::frontend::semantic::domains::ai::{DimensionExpr, TensorShape};
 
 /// Version of the in-memory AI requirements API.
 ///
@@ -197,10 +188,7 @@ impl RequirementKey {
         validate_identity_component(&namespace)?;
         validate_identity_component(&name)?;
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Returns the namespace.
@@ -228,9 +216,7 @@ impl fmt::Display for RequirementKey {
     }
 }
 
-fn validate_identity_component(
-    value: &str,
-) -> Result<(), RequirementError> {
+fn validate_identity_component(value: &str) -> Result<(), RequirementError> {
     if value.trim().is_empty() {
         return Err(RequirementError::EmptyIdentityComponent);
     }
@@ -249,16 +235,7 @@ fn validate_identity_component(
 /// The semantic role of an AI requirement.
 ///
 /// Mandatory and advisory declarations must remain distinguishable.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum RequirementKind {
     /// A mandatory semantic requirement.
     Required,
@@ -277,19 +254,13 @@ impl RequirementKind {
     /// Returns whether the declaration is binding.
     #[must_use]
     pub const fn is_binding(self) -> bool {
-        matches!(
-            self,
-            Self::Required | Self::Constraint
-        )
+        matches!(self, Self::Required | Self::Constraint)
     }
 
     /// Returns whether the declaration is advisory.
     #[must_use]
     pub const fn is_advisory(self) -> bool {
-        matches!(
-            self,
-            Self::Preference | Self::Hint
-        )
+        matches!(self, Self::Preference | Self::Hint)
     }
 }
 
@@ -329,9 +300,7 @@ impl RequirementProvenance {
     /// Creates provenance for a derived semantic requirement.
     #[must_use]
     pub const fn derived() -> Self {
-        Self {
-            source_node: None,
-        }
+        Self { source_node: None }
     }
 
     /// Returns the originating AST node.
@@ -390,14 +359,9 @@ impl RequirementValue {
     /// a value against an extension-specific schema.
     pub fn validate(&self) -> Result<(), RequirementError> {
         match self {
-            Self::Boolean(_)
-            | Self::Signed(_)
-            | Self::Unsigned(_) => Ok(()),
+            Self::Boolean(_) | Self::Signed(_) | Self::Unsigned(_) => Ok(()),
 
-            Self::Number(value)
-            | Self::Symbolic(value) => {
-                validate_identity_component(value)
-            }
+            Self::Number(value) | Self::Symbolic(value) => validate_identity_component(value),
 
             Self::Text(value) => {
                 if value.chars().any(char::is_control) {
@@ -439,16 +403,10 @@ pub struct ExtensionRequirement {
 
 impl ExtensionRequirement {
     /// Creates an extension requirement.
-    pub fn new(
-        key: RequirementKey,
-        value: RequirementValue,
-    ) -> Result<Self, RequirementError> {
+    pub fn new(key: RequirementKey, value: RequirementValue) -> Result<Self, RequirementError> {
         value.validate()?;
 
-        Ok(Self {
-            key,
-            value,
-        })
+        Ok(Self { key, value })
     }
 
     /// Returns the extension identity.
@@ -588,10 +546,7 @@ pub struct OperationRequirement {
 impl OperationRequirement {
     /// Creates an operation requirement.
     #[must_use]
-    pub fn new(
-        operation: RequirementKey,
-        equivalence: OperationEquivalence,
-    ) -> Self {
+    pub fn new(operation: RequirementKey, equivalence: OperationEquivalence) -> Self {
         Self {
             operation,
             equivalence,
@@ -628,10 +583,7 @@ pub struct ShapeRequirement {
 impl ShapeRequirement {
     /// Creates a shape requirement.
     #[must_use]
-    pub fn new(
-        shape: TensorShape,
-        require_compatible_dimensions: bool,
-    ) -> Self {
+    pub fn new(shape: TensorShape, require_compatible_dimensions: bool) -> Self {
         Self {
             shape,
             require_compatible_dimensions,
@@ -655,9 +607,7 @@ impl ShapeRequirement {
 ///
 /// Evaluation belongs to the canonical semantic constraint services.
 #[must_use]
-pub fn symbolic_dimensions(
-    shape: &ShapeRequirement,
-) -> &[DimensionExpr] {
+pub fn symbolic_dimensions(shape: &ShapeRequirement) -> &[DimensionExpr] {
     &shape.shape.dimensions
 }
 
@@ -888,14 +838,8 @@ pub struct SecurityRequirement {
 impl SecurityRequirement {
     /// Creates a security requirement.
     #[must_use]
-    pub fn new(
-        policy: RequirementKey,
-        mandatory: bool,
-    ) -> Self {
-        Self {
-            policy,
-            mandatory,
-        }
+    pub fn new(policy: RequirementKey, mandatory: bool) -> Self {
+        Self { policy, mandatory }
     }
 
     /// Returns the security policy identity.
@@ -1206,9 +1150,7 @@ impl fmt::Display for RequirementError {
                 f.write_str("requirement identity component cannot be empty")
             }
 
-            Self::ControlCharacter => {
-                f.write_str("requirement text contains a control character")
-            }
+            Self::ControlCharacter => f.write_str("requirement text contains a control character"),
 
             Self::IncompleteAnalysis { reasons } => {
                 write!(
@@ -1312,34 +1254,22 @@ impl AiRequirements {
     }
 
     /// Adds an AI-specific requirement.
-    pub fn add_requirement(
-        &mut self,
-        requirement: AiRequirement,
-    ) {
+    pub fn add_requirement(&mut self, requirement: AiRequirement) {
         self.requirements.push(requirement);
     }
 
     /// Adds a canonical capability requirement.
-    pub fn add_capability(
-        &mut self,
-        capability: AiCapabilityRequirement,
-    ) {
+    pub fn add_capability(&mut self, capability: AiCapabilityRequirement) {
         self.capabilities.push(capability);
     }
 
     /// Adds an existing canonical resource requirement.
-    pub fn add_resource(
-        &mut self,
-        resource: ResourceRequirement,
-    ) {
+    pub fn add_resource(&mut self, resource: ResourceRequirement) {
         self.resources.push(resource);
     }
 
     /// Adds an existing canonical resource constraint.
-    pub fn add_resource_constraint(
-        &mut self,
-        constraint: ResourceConstraint,
-    ) {
+    pub fn add_resource_constraint(&mut self, constraint: ResourceConstraint) {
         self.resource_constraints.push(constraint);
     }
 
@@ -1351,10 +1281,7 @@ impl AiRequirements {
     ///
     /// Returns an error when the reason is empty or contains
     /// control characters.
-    pub fn mark_incomplete(
-        &mut self,
-        reason: impl Into<String>,
-    ) -> Result<(), RequirementError> {
+    pub fn mark_incomplete(&mut self, reason: impl Into<String>) -> Result<(), RequirementError> {
         let reason = reason.into();
 
         if reason.trim().is_empty() {
@@ -1436,16 +1363,12 @@ mod tests {
     use super::*;
 
     fn key(namespace: &str, name: &str) -> RequirementKey {
-        RequirementKey::new(namespace, name)
-            .expect("valid requirement identity")
+        RequirementKey::new(namespace, name).expect("valid requirement identity")
     }
 
     #[test]
     fn namespaced_identities_are_open_world() {
-        let identity = key(
-            "future.photonic.ai",
-            "coherent_inference",
-        );
+        let identity = key("future.photonic.ai", "coherent_inference");
 
         assert_eq!(
             identity.qualified_name(),
@@ -1474,16 +1397,11 @@ mod tests {
         let precision = PrecisionRequirement::new(
             NumericalFormat::new(key("numeric", "custom_format")),
             RoundingRequirement::OperationDefined,
-            Some(NumericalFormat::new(
-                key("numeric", "accumulation_format"),
-            )),
+            Some(NumericalFormat::new(key("numeric", "accumulation_format"))),
             false,
         );
 
-        assert_eq!(
-            precision.format().key().name(),
-            "custom_format"
-        );
+        assert_eq!(precision.format().key().name(), "custom_format");
 
         assert!(!precision.allows_lossy_conversion());
         assert!(precision.accumulation_format().is_some());
@@ -1491,12 +1409,8 @@ mod tests {
 
     #[test]
     fn symbolic_shapes_are_preserved_without_evaluation() {
-        let shape = ShapeRequirement::new(
-            TensorShape::new(vec![
-                DimensionExpr::Constant(128),
-            ]),
-            true,
-        );
+        let shape =
+            ShapeRequirement::new(TensorShape::new(vec![DimensionExpr::Constant(128)]), true);
 
         assert_eq!(symbolic_dimensions(&shape).len(), 1);
         assert!(shape.requires_compatible_dimensions());
@@ -1510,20 +1424,13 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            access.mode(),
-            MemoryAccessMode::ReadWrite
-        );
+        assert_eq!(access.mode(), MemoryAccessMode::ReadWrite);
     }
 
     #[test]
     fn differentiation_requirements_preserve_gradient_contracts() {
-        let differentiation = DifferentiationRequirement::new(
-            DifferentiationMode::Reverse,
-            true,
-            true,
-            true,
-        );
+        let differentiation =
+            DifferentiationRequirement::new(DifferentiationMode::Reverse, true, true, true);
 
         assert!(differentiation.requires_higher_order());
         assert!(differentiation.preserves_gradient_semantics());
@@ -1538,10 +1445,7 @@ mod tests {
             true,
         );
 
-        assert_eq!(
-            reproducibility.level(),
-            &ReproducibilityLevel::Bitwise
-        );
+        assert_eq!(reproducibility.level(), &ReproducibilityLevel::Bitwise);
 
         assert!(reproducibility.preserves_operation_order());
     }
@@ -1554,10 +1458,7 @@ mod tests {
         )
         .expect("valid extension");
 
-        assert_eq!(
-            extension.key().namespace(),
-            "future.neuromorphic"
-        );
+        assert_eq!(extension.key().namespace(), "future.neuromorphic");
     }
 
     #[test]
@@ -1630,17 +1531,13 @@ mod tests {
 
     #[test]
     fn symbolic_values_are_not_silently_evaluated() {
-        let value = RequirementValue::Symbolic(
-            "dynamic_batch_dimension".to_owned(),
-        );
+        let value = RequirementValue::Symbolic("dynamic_batch_dimension".to_owned());
 
         assert!(value.validate().is_ok());
 
         assert_eq!(
             value,
-            RequirementValue::Symbolic(
-                "dynamic_batch_dimension".to_owned()
-            )
+            RequirementValue::Symbolic("dynamic_batch_dimension".to_owned())
         );
     }
 

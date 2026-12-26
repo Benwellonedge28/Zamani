@@ -387,8 +387,7 @@ impl<'a, H> ResourceSnapshot<'a, H> {
 /// The type parameters also allow Zamani to evolve concrete implementations
 /// without requiring this file to be rewritten.
 #[derive(Clone, Copy, Debug)]
-pub struct ResilienceServices<'a, Hardware, Router, Scheduler, Qec, Telemetry, Optimizer>
-{
+pub struct ResilienceServices<'a, Hardware, Router, Scheduler, Qec, Telemetry, Optimizer> {
     hardware: &'a Hardware,
     router: &'a Router,
     scheduler: &'a Scheduler,
@@ -528,30 +527,12 @@ pub struct ResilienceContext<
     schema_version: u16,
     metadata: ContextMetadata,
     program: &'a Program,
-    services: ResilienceServices<
-        'a,
-        Hardware,
-        Router,
-        Scheduler,
-        Qec,
-        Telemetry,
-        Optimizer,
-    >,
+    services: ResilienceServices<'a, Hardware, Router, Scheduler, Qec, Telemetry, Optimizer>,
     execution: Option<ExecutionArtifacts<'a, Execution>>,
     affected_qubits: AffectedQubits,
 }
 
-impl<
-        'a,
-        Program,
-        Hardware,
-        Router,
-        Scheduler,
-        Qec,
-        Telemetry,
-        Optimizer,
-        Execution,
-    >
+impl<'a, Program, Hardware, Router, Scheduler, Qec, Telemetry, Optimizer, Execution>
     ResilienceContext<
         'a,
         Program,
@@ -573,15 +554,7 @@ impl<
     pub fn new(
         metadata: ContextMetadata,
         program: &'a Program,
-        services: ResilienceServices<
-            'a,
-            Hardware,
-            Router,
-            Scheduler,
-            Qec,
-            Telemetry,
-            Optimizer,
-        >,
+        services: ResilienceServices<'a, Hardware, Router, Scheduler, Qec, Telemetry, Optimizer>,
     ) -> Self {
         Self {
             schema_version: RESILIENCE_CONTEXT_SCHEMA_VERSION,
@@ -615,15 +588,7 @@ impl<
     #[must_use]
     pub const fn services(
         &self,
-    ) -> &ResilienceServices<
-        'a,
-        Hardware,
-        Router,
-        Scheduler,
-        Qec,
-        Telemetry,
-        Optimizer,
-    > {
+    ) -> &ResilienceServices<'a, Hardware, Router, Scheduler, Qec, Telemetry, Optimizer> {
         &self.services
     }
 
@@ -644,10 +609,7 @@ impl<
     ///
     /// The runtime remains owned by the runtime/execution subsystem.
     #[must_use]
-    pub const fn with_execution(
-        mut self,
-        execution: &'a Execution,
-    ) -> Self {
+    pub const fn with_execution(mut self, execution: &'a Execution) -> Self {
         self.execution = Some(ExecutionArtifacts::new(execution));
         self
     }
@@ -791,23 +753,8 @@ mod tests {
         qec: &'a Qec,
         telemetry: &'a Telemetry,
         optimizer: &'a Optimizer,
-    ) -> ResilienceServices<
-        'a,
-        Hardware,
-        Router,
-        Scheduler,
-        Qec,
-        Telemetry,
-        Optimizer,
-    > {
-        ResilienceServices::new(
-            hardware,
-            router,
-            scheduler,
-            qec,
-            telemetry,
-            optimizer,
-        )
+    ) -> ResilienceServices<'a, Hardware, Router, Scheduler, Qec, Telemetry, Optimizer> {
+        ResilienceServices::new(hardware, router, scheduler, qec, telemetry, optimizer)
     }
 
     #[test]
@@ -819,8 +766,7 @@ mod tests {
 
     #[test]
     fn context_id_accepts_non_empty_identifier() {
-        let id = ContextId::new(Arc::<str>::from("context-1"))
-            .expect("valid context identifier");
+        let id = ContextId::new(Arc::<str>::from("context-1")).expect("valid context identifier");
 
         assert_eq!(id.as_str(), "context-1");
     }
@@ -835,8 +781,7 @@ mod tests {
 
     #[test]
     fn metadata_is_immutable_by_value() {
-        let id = ContextId::new(Arc::<str>::from("context-1"))
-            .expect("valid context identifier");
+        let id = ContextId::new(Arc::<str>::from("context-1")).expect("valid context identifier");
 
         let metadata = ContextMetadata::new(id)
             .with_request_id(Arc::<str>::from("request-1"))
@@ -863,8 +808,8 @@ mod tests {
         let telemetry = Telemetry;
         let optimizer = Optimizer;
 
-        let context_id = ContextId::new(Arc::<str>::from("context-1"))
-            .expect("valid context identifier");
+        let context_id =
+            ContextId::new(Arc::<str>::from("context-1")).expect("valid context identifier");
 
         let metadata = ContextMetadata::new(context_id);
 
@@ -881,14 +826,7 @@ mod tests {
         >::new(
             metadata,
             &program,
-            services(
-                &hardware,
-                &router,
-                &scheduler,
-                &qec,
-                &telemetry,
-                &optimizer,
-            ),
+            services(&hardware, &router, &scheduler, &qec, &telemetry, &optimizer),
         );
 
         assert_eq!(context.schema_version(), RESILIENCE_CONTEXT_SCHEMA_VERSION);
@@ -909,8 +847,8 @@ mod tests {
         let optimizer = Optimizer;
         let execution = Execution;
 
-        let context_id = ContextId::new(Arc::<str>::from("context-1"))
-            .expect("valid context identifier");
+        let context_id =
+            ContextId::new(Arc::<str>::from("context-1")).expect("valid context identifier");
 
         let metadata = ContextMetadata::new(context_id);
 
@@ -927,14 +865,7 @@ mod tests {
         >::new(
             metadata,
             &program,
-            services(
-                &hardware,
-                &router,
-                &scheduler,
-                &qec,
-                &telemetry,
-                &optimizer,
-            ),
+            services(&hardware, &router, &scheduler, &qec, &telemetry, &optimizer),
         )
         .with_execution(&execution);
 
@@ -956,8 +887,8 @@ mod tests {
         let telemetry = Telemetry;
         let optimizer = Optimizer;
 
-        let context_id = ContextId::new(Arc::<str>::from("context-1"))
-            .expect("valid context identifier");
+        let context_id =
+            ContextId::new(Arc::<str>::from("context-1")).expect("valid context identifier");
 
         let metadata = ContextMetadata::new(context_id);
 
@@ -974,14 +905,7 @@ mod tests {
         >::new(
             metadata,
             &program,
-            services(
-                &hardware,
-                &router,
-                &scheduler,
-                &qec,
-                &telemetry,
-                &optimizer,
-            ),
+            services(&hardware, &router, &scheduler, &qec, &telemetry, &optimizer),
         );
 
         let next = context.for_phase(ResiliencePhase::Diagnosis);
@@ -1007,8 +931,8 @@ mod tests {
         let telemetry = Telemetry;
         let optimizer = Optimizer;
 
-        let context_id = ContextId::new(Arc::<str>::from("context-1"))
-            .expect("valid context identifier");
+        let context_id =
+            ContextId::new(Arc::<str>::from("context-1")).expect("valid context identifier");
 
         let metadata = ContextMetadata::new(context_id);
 
@@ -1025,14 +949,7 @@ mod tests {
         >::new(
             metadata,
             &program,
-            services(
-                &hardware,
-                &router,
-                &scheduler,
-                &qec,
-                &telemetry,
-                &optimizer,
-            ),
+            services(&hardware, &router, &scheduler, &qec, &telemetry, &optimizer),
         );
 
         assert_eq!(context.validate(), Ok(()));
@@ -1049,8 +966,8 @@ mod tests {
         let telemetry = Telemetry;
         let optimizer = Optimizer;
 
-        let context_id = ContextId::new(Arc::<str>::from("context-1"))
-            .expect("valid context identifier");
+        let context_id =
+            ContextId::new(Arc::<str>::from("context-1")).expect("valid context identifier");
 
         let metadata = ContextMetadata::new(context_id);
 
@@ -1067,14 +984,7 @@ mod tests {
         >::new(
             metadata,
             &program,
-            services(
-                &hardware,
-                &router,
-                &scheduler,
-                &qec,
-                &telemetry,
-                &optimizer,
-            ),
+            services(&hardware, &router, &scheduler, &qec, &telemetry, &optimizer),
         )
         .with_affected_qubits(Vec::new());
 

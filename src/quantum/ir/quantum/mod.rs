@@ -425,9 +425,9 @@
 // These are aliases to the authoritative implementations in `quantum::ir`.
 //
 // We intentionally use explicit `pub use` rather than creating:
-// 
+//
 //     pub mod qubit { ... }
-// 
+//
 // with duplicated implementations.
 //
 // This guarantees that:
@@ -450,47 +450,23 @@ pub use super::qubit;
 /// This explicit re-export makes the most important quantum identity types
 /// directly available from `quantum::ir::quantum`.
 pub use super::qubit::{
-    validate_qubits,
-    validate_unique_qubits,
-    PhysicalQubitId,
-    Qubit,
-    QubitError,
-    QubitId,
-    QubitRange,
-    QubitRangeError,
-    QubitRef,
-    QubitRegister,
-    QubitState,
+    validate_qubits, validate_unique_qubits, PhysicalQubitId, Qubit, QubitError, QubitId,
+    QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState,
 };
 
 /// Canonical mathematical/logical gate semantics.
 pub use super::gate;
 
 /// Canonical gate API.
-pub use super::gate::{
-    Gate,
-    GateError,
-    GateKind,
-    GateParameter,
-    GateResult,
-    OperandCount,
-};
+pub use super::gate::{Gate, GateError, GateKind, GateParameter, GateResult, OperandCount};
 
 /// Canonical measurement semantics.
 pub use super::measurement;
 
 /// Canonical measurement API.
 pub use super::measurement::{
-    measure,
-    measure_x,
-    measure_y,
-    ClassicalBitId,
-    ClassicalRegister,
-    Measurement,
-    MeasurementBasis,
-    MeasurementError,
-    MeasurementGroup,
-    MeasurementMode,
+    measure, measure_x, measure_y, ClassicalBitId, ClassicalRegister, Measurement,
+    MeasurementBasis, MeasurementError, MeasurementGroup, MeasurementMode,
 };
 
 /// Canonical abstract control-channel semantics.
@@ -550,8 +526,7 @@ mod tests {
 
     #[test]
     fn qubit_range_is_lazy_and_non_materializing() {
-        let range = QubitRange::new(10, 1_000_000)
-            .expect("valid half-open qubit range");
+        let range = QubitRange::new(10, 1_000_000).expect("valid half-open qubit range");
 
         assert_eq!(range.start(), 10);
         assert_eq!(range.end(), 1_000_000);
@@ -584,10 +559,7 @@ mod tests {
 
     #[test]
     fn canonical_measurement_type_is_reused() {
-        fn accepts_canonical_measurement(
-            _: &super::super::measurement::Measurement,
-        ) {
-        }
+        fn accepts_canonical_measurement(_: &super::super::measurement::Measurement) {}
 
         let _ = accepts_canonical_measurement;
     }

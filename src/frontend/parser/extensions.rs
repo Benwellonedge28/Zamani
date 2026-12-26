@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Versioned grammar-extension contracts for the Zamani parser.
@@ -115,9 +114,9 @@ impl ExtensionId {
 
         let valid = value.split('.').all(|segment| {
             !segment.is_empty()
-                && segment.bytes().all(|byte| {
-                    byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'
-                })
+                && segment
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
         });
 
         if !valid {
@@ -187,11 +186,7 @@ impl ExtensionVersion {
 
 impl fmt::Display for ExtensionVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -212,11 +207,7 @@ pub struct ExtensionApiCompatibility {
 
 impl ExtensionApiCompatibility {
     /// Create a compatibility interval.
-    pub fn new(
-        major: u64,
-        min_minor: u64,
-        max_minor: Option<u64>,
-    ) -> Result<Self, ExtensionError> {
+    pub fn new(major: u64, min_minor: u64, max_minor: Option<u64>) -> Result<Self, ExtensionError> {
         if max_minor.is_some_and(|maximum| maximum < min_minor) {
             return Err(ExtensionError::new(
                 ExtensionErrorKind::InvalidCompatibilityRange,
@@ -387,10 +378,7 @@ impl ExtensionDescriptor {
     ///
     /// Dialect names are opaque, non-empty identifiers. Full dialect-version
     /// resolution belongs to the dialect/registry integration layer.
-    pub fn requiring_dialect(
-        mut self,
-        dialect: impl Into<String>,
-    ) -> Result<Self, ExtensionError> {
+    pub fn requiring_dialect(mut self, dialect: impl Into<String>) -> Result<Self, ExtensionError> {
         let dialect = dialect.into();
 
         if dialect.is_empty() || dialect.trim() != dialect {
@@ -541,11 +529,7 @@ pub trait GrammarExtension<N>: Send + Sync {
     /// The caller supplies a finite lookahead window determined by parser
     /// configuration. Extensions must not attempt to read additional tokens
     /// or mutate parser state during this method.
-    fn probe(
-        &self,
-        point: ExtensionPoint,
-        lookahead: &[TokenKind],
-    ) -> ExtensionMatch;
+    fn probe(&self, point: ExtensionPoint, lookahead: &[TokenKind]) -> ExtensionMatch;
 
     /// Parse the recognized construct and return its syntax representation.
     ///
@@ -687,7 +671,14 @@ mod tests {
 
     #[test]
     fn rejects_invalid_extension_ids() {
-        for value in ["", ".quantum", "quantum.", "core..quantum", "core quantum", " core"] {
+        for value in [
+            "",
+            ".quantum",
+            "quantum.",
+            "core..quantum",
+            "core quantum",
+            " core",
+        ] {
             assert!(
                 ExtensionId::new(value).is_err(),
                 "identifier should be rejected: {value:?}"

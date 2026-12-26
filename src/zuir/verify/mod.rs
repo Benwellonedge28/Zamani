@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -167,56 +166,26 @@ pub mod types;
 // directly from its public submodule.
 
 pub use full::{
-    verify_full,
-    FullVerificationInput,
-    FullVerificationReport,
-    VerificationIssue,
-    VerificationSeverity,
-    VerificationStage,
-    VerificationStatus,
+    verify_full, FullVerificationInput, FullVerificationReport, VerificationIssue,
+    VerificationSeverity, VerificationStage, VerificationStatus,
 };
 
 // Re-export the existing stage inputs and entry points so compiler
 // integrations and external callers can invoke focused verification
 // without depending on internal implementation details.
 
-pub use control_flow::{
-    verify_control_flow,
-    ControlFlowInput,
-};
+pub use control_flow::{verify_control_flow, ControlFlowInput};
 
-pub use dialects::{
-    verify_dialects,
-    DialectIssueSeverity,
-};
+pub use dialects::{verify_dialects, DialectIssueSeverity};
 
-pub use dominance::{
-    verify_dominance,
-    DominanceInput,
-};
+pub use dominance::{verify_dominance, DominanceInput};
 
-pub use effects::{
-    verify_effects,
-    EffectVerificationInput,
-};
+pub use effects::{verify_effects, EffectVerificationInput};
 
-pub use ownership::{
-    verify_ownership,
-    OwnershipVerificationInput,
-};
+pub use ownership::{verify_ownership, OwnershipVerificationInput};
 
-pub use resources::{
-    verify_resources,
-    ResourceIntentEntry,
-    ResourceIssueSeverity,
-};
+pub use resources::{verify_resources, ResourceIntentEntry, ResourceIssueSeverity};
 
-pub use structural::{
-    verify_structural,
-    StructuralInput,
-};
+pub use structural::{verify_structural, StructuralInput};
 
-pub use types::{
-    verify_types,
-    TypeVerificationInput,
-};
+pub use types::{verify_types, TypeVerificationInput};

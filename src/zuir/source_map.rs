@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -77,8 +76,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
 use crate::zuir::ids::{
-    BlockId, DialectId, ExtensionId, FunctionId, ModuleId, OperationId, ProgramId,
-    RegionId, SourceId, SymbolId, TypeId, ValueId,
+    BlockId, DialectId, ExtensionId, FunctionId, ModuleId, OperationId, ProgramId, RegionId,
+    SourceId, SymbolId, TypeId, ValueId,
 };
 
 /// Result type for source-map operations.
@@ -184,11 +183,7 @@ pub struct SourcePosition {
 
 impl SourcePosition {
     /// Creates a one-based source position.
-    pub fn new(
-        line: u64,
-        column: u64,
-        column_unit: ColumnUnit,
-    ) -> SourceMapResult<Self> {
+    pub fn new(line: u64, column: u64, column_unit: ColumnUnit) -> SourceMapResult<Self> {
         if line == 0 {
             return Err(SourceMapError::InvalidCoordinate {
                 field: "line",
@@ -474,9 +469,7 @@ pub enum SourceMapError {
 impl fmt::Display for SourceMapError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptySourceUri => {
-                f.write_str("source URI or identifier must not be empty")
-            }
+            Self::EmptySourceUri => f.write_str("source URI or identifier must not be empty"),
             Self::DuplicateSource(id) => {
                 write!(f, "source ID {id} is already registered")
             }
@@ -560,9 +553,7 @@ impl SourceMap {
     }
 
     /// Iterates over registered sources in deterministic ID order.
-    pub fn sources(
-        &self,
-    ) -> impl Iterator<Item = (SourceId, &SourceDocument)> {
+    pub fn sources(&self) -> impl Iterator<Item = (SourceId, &SourceDocument)> {
         self.sources.iter().map(|(id, document)| (*id, document))
     }
 
@@ -590,19 +581,12 @@ impl SourceMap {
     ) -> SourceMapResult<bool> {
         self.validate_origin(&origin)?;
 
-        Ok(self
-            .origins
-            .entry(entity)
-            .or_default()
-            .insert(origin))
+        Ok(self.origins.entry(entity).or_default().insert(origin))
     }
 
     /// Returns all origins for an entity in deterministic order.
     #[must_use]
-    pub fn origins_for(
-        &self,
-        entity: SourceEntity,
-    ) -> Option<&BTreeSet<SourceOrigin>> {
+    pub fn origins_for(&self, entity: SourceEntity) -> Option<&BTreeSet<SourceOrigin>> {
         self.origins.get(&entity)
     }
 
@@ -611,10 +595,7 @@ impl SourceMap {
     /// If multiple origin records have primary spans, the deterministic first
     /// record is returned. Call `origins_for` to inspect all origins.
     #[must_use]
-    pub fn primary_span_for(
-        &self,
-        entity: SourceEntity,
-    ) -> Option<&SourceSpan> {
+    pub fn primary_span_for(&self, entity: SourceEntity) -> Option<&SourceSpan> {
         self.origins
             .get(&entity)?
             .iter()
@@ -690,17 +671,12 @@ mod tests {
     }
 
     fn document(length: Option<u64>) -> SourceDocument {
-        SourceDocument::new(
-            "memory://tests/main.zm",
-            SourceDocumentKind::User,
-            length,
-        )
-        .expect("valid test source")
+        SourceDocument::new("memory://tests/main.zm", SourceDocumentKind::User, length)
+            .expect("valid test source")
     }
 
     fn span(source: SourceId, start: u64, end: u64) -> SourceSpan {
-        SourceSpan::new(source, start, end, None, None)
-            .expect("valid test span")
+        SourceSpan::new(source, start, end, None, None).expect("valid test span")
     }
 
     #[test]
@@ -774,12 +750,7 @@ mod tests {
         let mut map = SourceMap::new();
         map.register_source(id, document(Some(10))).unwrap();
 
-        let origin = SourceOrigin::new(
-            OriginKind::Direct,
-            Some(span(id, 4, 11)),
-            Vec::new(),
-            None,
-        );
+        let origin = SourceOrigin::new(OriginKind::Direct, Some(span(id, 4, 11)), Vec::new(), None);
 
         assert!(matches!(
             map.add_origin(SourceEntity::Operation(operation_id(1)), origin),
@@ -842,12 +813,7 @@ mod tests {
         map.register_source(id, document(Some(20))).unwrap();
 
         let entity = SourceEntity::Operation(operation_id(1));
-        let origin = SourceOrigin::new(
-            OriginKind::Direct,
-            Some(span(id, 0, 5)),
-            Vec::new(),
-            None,
-        );
+        let origin = SourceOrigin::new(OriginKind::Direct, Some(span(id, 0, 5)), Vec::new(), None);
 
         assert!(map.add_origin(entity, origin.clone()).unwrap());
         assert!(!map.add_origin(entity, origin).unwrap());
@@ -876,12 +842,7 @@ mod tests {
 
         map.add_origin(
             SourceEntity::Operation(operation_id(7)),
-            SourceOrigin::new(
-                OriginKind::Direct,
-                Some(span(id, 10, 20)),
-                Vec::new(),
-                None,
-            ),
+            SourceOrigin::new(OriginKind::Direct, Some(span(id, 10, 20)), Vec::new(), None),
         )
         .unwrap();
 

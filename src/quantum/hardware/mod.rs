@@ -528,7 +528,6 @@ pub mod emulator;
 // the adapter directory must be given that module boundary before enabling
 // these declarations. The parent hardware module must never duplicate the
 // adapter implementation files.
-
 pub mod adapters;
 
 // =============================================================================
@@ -554,11 +553,8 @@ pub const HARDWARE_API_MINOR: u16 = 0;
 pub const HARDWARE_API_PATCH: u16 = 0;
 
 /// Complete public hardware HAL version.
-pub const HARDWARE_API_VERSION: (u16, u16, u16) = (
-    HARDWARE_API_MAJOR,
-    HARDWARE_API_MINOR,
-    HARDWARE_API_PATCH,
-);
+pub const HARDWARE_API_VERSION: (u16, u16, u16) =
+    (HARDWARE_API_MAJOR, HARDWARE_API_MINOR, HARDWARE_API_PATCH);
 
 /// Rust edition targeted by this module.
 pub const HARDWARE_RUST_EDITION: &str = "2021";
@@ -588,56 +584,43 @@ pub const fn hardware_api_version() -> (u16, u16, u16) {
 /// These are descriptive architectural contracts, not runtime configuration.
 pub mod invariants {
     /// Hardware must not depend on benchmarking.
-    pub const NO_BENCHMARKING_DEPENDENCY: &str =
-        "hardware-does-not-depend-on-benchmarking";
+    pub const NO_BENCHMARKING_DEPENDENCY: &str = "hardware-does-not-depend-on-benchmarking";
 
     /// Hardware must not depend on Danga.
-    pub const NO_DANGA_DEPENDENCY: &str =
-        "hardware-does-not-depend-on-danga";
+    pub const NO_DANGA_DEPENDENCY: &str = "hardware-does-not-depend-on-danga";
 
     /// Core hardware types remain provider neutral.
-    pub const PROVIDER_NEUTRAL_CORE: &str =
-        "provider-neutral-core";
+    pub const PROVIDER_NEUTRAL_CORE: &str = "provider-neutral-core";
 
     /// Provider-specific behavior belongs below `adapters`.
-    pub const PROVIDERS_ISOLATED_IN_ADAPTERS: &str =
-        "providers-isolated-in-adapters";
+    pub const PROVIDERS_ISOLATED_IN_ADAPTERS: &str = "providers-isolated-in-adapters";
 
     /// Zamani Quantum IR remains canonical.
-    pub const ZAMANI_IR_IS_CANONICAL: &str =
-        "zamani-quantum-ir-is-canonical";
+    pub const ZAMANI_IR_IS_CANONICAL: &str = "zamani-quantum-ir-is-canonical";
 
     /// OpenQASM is an interoperability representation.
-    pub const OPENQASM_IS_INTEROPERABILITY: &str =
-        "openqasm-is-interoperability";
+    pub const OPENQASM_IS_INTEROPERABILITY: &str = "openqasm-is-interoperability";
 
     /// QIR is an interoperability representation.
-    pub const QIR_IS_INTEROPERABILITY: &str =
-        "qir-is-interoperability";
+    pub const QIR_IS_INTEROPERABILITY: &str = "qir-is-interoperability";
 
     /// Credentials do not form part of backend identity.
-    pub const CREDENTIALS_NOT_IN_BACKEND_IDENTITY: &str =
-        "credentials-not-in-backend-identity";
+    pub const CREDENTIALS_NOT_IN_BACKEND_IDENTITY: &str = "credentials-not-in-backend-identity";
 
     /// Remote execution supports asynchronous job lifecycle.
-    pub const ASYNC_JOB_LIFECYCLE: &str =
-        "asynchronous-job-lifecycle";
+    pub const ASYNC_JOB_LIFECYCLE: &str = "asynchronous-job-lifecycle";
 
     /// Experimental capabilities remain explicit.
-    pub const EXPERIMENTAL_CAPABILITIES_EXPLICIT: &str =
-        "experimental-capabilities-explicit";
+    pub const EXPERIMENTAL_CAPABILITIES_EXPLICIT: &str = "experimental-capabilities-explicit";
 
     /// Calibration provenance is preserved.
-    pub const CALIBRATION_PROVENANCE: &str =
-        "calibration-provenance";
+    pub const CALIBRATION_PROVENANCE: &str = "calibration-provenance";
 
     /// Result provenance is preserved.
-    pub const RESULT_PROVENANCE: &str =
-        "result-provenance";
+    pub const RESULT_PROVENANCE: &str = "result-provenance";
 
     /// Provider additions must not alter core provider-neutral semantics.
-    pub const PROVIDER_ADDITIONS_ARE_NON_BREAKING: &str =
-        "provider-additions-are-non-breaking";
+    pub const PROVIDER_ADDITIONS_ARE_NON_BREAKING: &str = "provider-additions-are-non-breaking";
 }
 
 // =============================================================================
@@ -700,10 +683,7 @@ mod tests {
 
     #[test]
     fn hardware_schema_is_stable() {
-        assert_eq!(
-            HARDWARE_SCHEMA_ID,
-            "zamani.quantum.hardware"
-        );
+        assert_eq!(HARDWARE_SCHEMA_ID, "zamani.quantum.hardware");
     }
 
     #[test]
@@ -723,15 +703,9 @@ mod tests {
 
     #[test]
     fn schema_helpers_are_consistent() {
-        assert_eq!(
-            hardware_schema_id(),
-            HARDWARE_SCHEMA_ID
-        );
+        assert_eq!(hardware_schema_id(), HARDWARE_SCHEMA_ID);
 
-        assert_eq!(
-            hardware_api_version(),
-            HARDWARE_API_VERSION
-        );
+        assert_eq!(hardware_api_version(), HARDWARE_API_VERSION);
     }
 
     #[test]

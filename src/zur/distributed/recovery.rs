@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -208,21 +207,13 @@
 //! ZUR errors:
 //!     crate::zur::error
 
-use crate::distributed::error::{
-    DistributedError,
-    DistributedErrorKind,
-};
+use crate::distributed::error::{DistributedError, DistributedErrorKind};
 
 use crate::distributed::ids::OperationId;
 
-use crate::distributed::resilience::recovery::{
-    RecoveryEngine,
-};
+use crate::distributed::resilience::recovery::RecoveryEngine;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // ============================================================================
 // CANONICAL TYPE RE-EXPORTS
@@ -265,8 +256,7 @@ pub use crate::distributed::resilience::recovery::RecoveryRecord;
 ///
 /// The explicit name avoids confusion with the separate ZUR execution
 /// result recovery-status model.
-pub use crate::distributed::resilience::recovery::RecoveryStatus
-    as DistributedRecoveryStatus;
+pub use crate::distributed::resilience::recovery::RecoveryStatus as DistributedRecoveryStatus;
 
 /// Canonical distributed recovery schema identifier.
 pub use crate::distributed::resilience::recovery::DISTRIBUTED_RECOVERY_SCHEMA_ID;
@@ -292,71 +282,45 @@ const COMPONENT: &str = "zur.distributed.recovery";
 ///
 /// Error classification is retained as accurately as the two
 /// established error models allow.
-fn map_distributed_error(
-    error: DistributedError,
-    operation: &'static str,
-) -> ZurError {
+fn map_distributed_error(error: DistributedError, operation: &'static str) -> ZurError {
     let message = error.to_string();
 
     let translated = match error.kind() {
-        DistributedErrorKind::InvalidInput => {
-            ZurError::invalid_input(message)
-        }
+        DistributedErrorKind::InvalidInput => ZurError::invalid_input(message),
 
-        DistributedErrorKind::InvalidConfiguration => {
-            ZurError::configuration(message)
-        }
+        DistributedErrorKind::InvalidConfiguration => ZurError::configuration(message),
 
-        DistributedErrorKind::SemanticInvalid
-        | DistributedErrorKind::InvalidMessage => {
+        DistributedErrorKind::SemanticInvalid | DistributedErrorKind::InvalidMessage => {
             ZurError::invalid_data(message)
         }
 
-        DistributedErrorKind::CapabilityUnsatisfied => {
-            ZurError::capability_unavailable(message)
-        }
+        DistributedErrorKind::CapabilityUnsatisfied => ZurError::capability_unavailable(message),
 
-        DistributedErrorKind::ResourceUnsatisfied => {
-            ZurError::resource_unavailable(message)
-        }
+        DistributedErrorKind::ResourceUnsatisfied => ZurError::resource_unavailable(message),
 
         DistributedErrorKind::Unrepresentable
         | DistributedErrorKind::PlanningFailed
         | DistributedErrorKind::PlacementFailed
         | DistributedErrorKind::SchedulingFailed
-        | DistributedErrorKind::RoutingFailed => {
-            ZurError::infeasible(message)
-        }
+        | DistributedErrorKind::RoutingFailed => ZurError::infeasible(message),
 
-        DistributedErrorKind::UnsupportedOperation => {
-            ZurError::unsupported(message)
-        }
+        DistributedErrorKind::UnsupportedOperation => ZurError::unsupported(message),
 
-        DistributedErrorKind::ProtocolIncompatible => {
-            ZurError::compatibility(message)
-        }
+        DistributedErrorKind::ProtocolIncompatible => ZurError::compatibility(message),
 
-        DistributedErrorKind::AuthenticationFailed
-        | DistributedErrorKind::AuthorizationDenied => {
+        DistributedErrorKind::AuthenticationFailed | DistributedErrorKind::AuthorizationDenied => {
             ZurError::permission_denied(message)
         }
 
-        DistributedErrorKind::DeadlineExceeded => {
-            ZurError::timed_out(message)
-        }
+        DistributedErrorKind::DeadlineExceeded => ZurError::timed_out(message),
 
-        DistributedErrorKind::Cancelled => {
-            ZurError::cancelled(message)
-        }
+        DistributedErrorKind::Cancelled => ZurError::cancelled(message),
 
-        DistributedErrorKind::Unavailable
-        | DistributedErrorKind::RuntimeUnavailable => {
+        DistributedErrorKind::Unavailable | DistributedErrorKind::RuntimeUnavailable => {
             ZurError::service_unavailable(message)
         }
 
-        DistributedErrorKind::Conflict => {
-            ZurError::compatibility(message)
-        }
+        DistributedErrorKind::Conflict => ZurError::compatibility(message),
 
         // These failures may involve external side effects, partially
         // completed operations, uncertain outcomes, or recovery state.
@@ -372,9 +336,7 @@ fn map_distributed_error(
         | DistributedErrorKind::RecoveryFailed
         | DistributedErrorKind::InternalInvariantViolation
         | DistributedErrorKind::ExternalFailure
-        | DistributedErrorKind::Context => {
-            ZurError::internal(message)
-        }
+        | DistributedErrorKind::Context => ZurError::internal(message),
     };
 
     translated
@@ -422,9 +384,7 @@ impl DistributedRecoveryAdapter {
     ) -> ZurResult<Option<RecoveryRecord>> {
         journal
             .load(operation_id)
-            .map_err(|error| {
-                map_distributed_error(error, "load_record")
-            })
+            .map_err(|error| map_distributed_error(error, "load_record"))
     }
 
     /// Registers a new recovery incident.
@@ -442,13 +402,8 @@ impl DistributedRecoveryAdapter {
         incident: RecoveryIncident,
     ) -> ZurResult<RecoveryRecord> {
         RecoveryEngine::new()
-            .register_incident(
-                journal,
-                incident,
-            )
-            .map_err(|error| {
-                map_distributed_error(error, "register_incident")
-            })
+            .register_incident(journal, incident)
+            .map_err(|error| map_distributed_error(error, "register_incident"))
     }
 
     /// Begins a recovery generation using a canonical recovery plan.
@@ -470,14 +425,8 @@ impl DistributedRecoveryAdapter {
         plan: RecoveryPlan,
     ) -> ZurResult<RecoveryRecord> {
         RecoveryEngine::new()
-            .begin_recovery(
-                journal,
-                executor,
-                plan,
-            )
-            .map_err(|error| {
-                map_distributed_error(error, "begin_recovery")
-            })
+            .begin_recovery(journal, executor, plan)
+            .map_err(|error| map_distributed_error(error, "begin_recovery"))
     }
 
     /// Executes a previously validated recovery plan.
@@ -506,14 +455,8 @@ impl DistributedRecoveryAdapter {
         operation_id: OperationId,
     ) -> ZurResult<RecoveryRecord> {
         RecoveryEngine::new()
-            .execute_recovery(
-                journal,
-                executor,
-                operation_id,
-            )
-            .map_err(|error| {
-                map_distributed_error(error, "execute_recovery")
-            })
+            .execute_recovery(journal, executor, operation_id)
+            .map_err(|error| map_distributed_error(error, "execute_recovery"))
     }
 
     /// Verifies the recovered computation and commits recovery success.
@@ -533,14 +476,8 @@ impl DistributedRecoveryAdapter {
         operation_id: OperationId,
     ) -> ZurResult<RecoveryRecord> {
         RecoveryEngine::new()
-            .verify_recovery(
-                journal,
-                executor,
-                operation_id,
-            )
-            .map_err(|error| {
-                map_distributed_error(error, "verify_recovery")
-            })
+            .verify_recovery(journal, executor, operation_id)
+            .map_err(|error| map_distributed_error(error, "verify_recovery"))
     }
 
     /// Marks a recovery lifecycle as requiring external reconciliation.
@@ -562,17 +499,8 @@ impl DistributedRecoveryAdapter {
         reason: impl Into<String>,
     ) -> ZurResult<RecoveryRecord> {
         RecoveryEngine::new()
-            .require_reconciliation(
-                journal,
-                operation_id,
-                reason,
-            )
-            .map_err(|error| {
-                map_distributed_error(
-                    error,
-                    "require_reconciliation",
-                )
-            })
+            .require_reconciliation(journal, operation_id, reason)
+            .map_err(|error| map_distributed_error(error, "require_reconciliation"))
     }
 
     /// Records cancellation of a recovery lifecycle.
@@ -597,13 +525,8 @@ impl DistributedRecoveryAdapter {
         operation_id: OperationId,
     ) -> ZurResult<RecoveryRecord> {
         RecoveryEngine::new()
-            .cancel(
-                journal,
-                operation_id,
-            )
-            .map_err(|error| {
-                map_distributed_error(error, "cancel_recovery")
-            })
+            .cancel(journal, operation_id)
+            .map_err(|error| map_distributed_error(error, "cancel_recovery"))
     }
 }
 
@@ -628,24 +551,13 @@ mod tests {
 
     #[test]
     fn distributed_error_translation_preserves_source() {
-        let source = DistributedError::invalid_input(
-            "invalid recovery input",
-        );
+        let source = DistributedError::invalid_input("invalid recovery input");
 
-        let translated = map_distributed_error(
-            source,
-            "test_translation",
-        );
+        let translated = map_distributed_error(source, "test_translation");
 
-        assert_eq!(
-            translated.component(),
-            Some(COMPONENT),
-        );
+        assert_eq!(translated.component(), Some(COMPONENT),);
 
-        assert_eq!(
-            translated.operation(),
-            Some("test_translation"),
-        );
+        assert_eq!(translated.operation(), Some("test_translation"),);
 
         assert!(
             translated.source_error().is_some(),
@@ -661,17 +573,10 @@ mod tests {
             "remote execution outcome is unknown",
         );
 
-        let translated = map_distributed_error(
-            source,
-            "test_uncertain_outcome",
-        );
+        let translated = map_distributed_error(source, "test_uncertain_outcome");
 
-        assert!(
-            translated.source_error().is_some(),
-        );
+        assert!(translated.source_error().is_some(),);
 
-        assert!(
-            translated.message().contains("unknown"),
-        );
+        assert!(translated.message().contains("unknown"),);
     }
 }

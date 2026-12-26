@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -288,11 +287,7 @@
 //!
 //! ============================================================================
 
-use crate::frontend::semantic::domains::ai::{
-    AiProgram,
-    AiSemanticContext,
-    AiValidationReport,
-};
+use crate::frontend::semantic::domains::ai::{AiProgram, AiSemanticContext, AiValidationReport};
 
 // ============================================================================
 // CANONICAL AI PUBLIC API
@@ -302,44 +297,21 @@ use crate::frontend::semantic::domains::ai::{
 ///
 /// This is the existing AI implementation, not a second API.
 pub use crate::ai::api::{
-    AiApi,
-    AiApiBuilder,
-    ApiError,
-    ApiResult,
-    Context,
-    ContextBuilder,
-    ContextError,
-    OperationDescriptor,
-    OperationKind,
-    OperationName,
-    OperationRegistry,
-    OperationRegistryError,
-    OperationVersion,
-    SemanticServices,
-    VersionSet,
+    AiApi, AiApiBuilder, ApiError, ApiResult, Context, ContextBuilder, ContextError,
+    OperationDescriptor, OperationKind, OperationName, OperationRegistry, OperationRegistryError,
+    OperationVersion, SemanticServices, VersionSet,
 };
 
 /// Canonical AI configuration.
 pub use crate::ai::config::AiConfig;
 
 /// Canonical structured AI errors.
-pub use crate::ai::error::{
-    AiError,
-    AiResult,
-};
+pub use crate::ai::error::{AiError, AiResult};
 
 /// Canonical AI identifiers.
 pub use crate::ai::ids::{
-    AiAgentId,
-    AiArtifactId,
-    AiDatasetId,
-    AiDecisionId,
-    AiEvidenceId,
-    AiKnowledgeId,
-    AiModelId,
-    AiParameterId,
-    AiPipelineId,
-    AiTrainingRunId,
+    AiAgentId, AiArtifactId, AiDatasetId, AiDecisionId, AiEvidenceId, AiKnowledgeId, AiModelId,
+    AiParameterId, AiPipelineId, AiTrainingRunId,
 };
 
 // ============================================================================
@@ -503,8 +475,7 @@ mod tests {
 
     #[test]
     fn canonical_ai_api_is_available() {
-        let api = AiApi::new()
-            .expect("default canonical AI configuration must be valid");
+        let api = AiApi::new().expect("default canonical AI configuration must be valid");
 
         assert!(api.operations_are_empty());
         assert_eq!(api.operation_count(), 0);
@@ -512,8 +483,8 @@ mod tests {
 
     #[test]
     fn standard_library_alias_uses_canonical_ai_api() {
-        let api: AiStandardLibrary<'static> = AiApi::new()
-            .expect("default canonical AI API must be constructible");
+        let api: AiStandardLibrary<'static> =
+            AiApi::new().expect("default canonical AI API must be constructible");
 
         assert!(api.operations_are_empty());
     }
@@ -522,17 +493,15 @@ mod tests {
     fn canonical_ai_configuration_is_available() {
         let configuration = AiConfig::default();
 
-        let api = AiApi::with_config(configuration)
-            .expect("default AI configuration must be valid");
+        let api =
+            AiApi::with_config(configuration).expect("default AI configuration must be valid");
 
         assert_eq!(api.operation_count(), 0);
     }
 
     #[test]
     fn canonical_ai_subsystems_are_exposed() {
-        let _ = core::any::type_name::<
-            crate::ai::model::ModelMarkerForIntegrationTest
-        >;
+        let _ = core::any::type_name::<crate::ai::model::ModelMarkerForIntegrationTest>;
     }
 
     #[test]

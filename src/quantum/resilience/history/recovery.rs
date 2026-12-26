@@ -390,8 +390,7 @@ use super::super::model::incident::IncidentId;
 // ============================================================================
 
 /// Stable schema identifier for recovery history records.
-pub const RECOVERY_HISTORY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.history.recovery";
+pub const RECOVERY_HISTORY_SCHEMA_ID: &str = "zamani.quantum.resilience.history.recovery";
 
 /// Current semantic schema version.
 pub const RECOVERY_HISTORY_SCHEMA_VERSION: u16 = 1;
@@ -576,12 +575,7 @@ impl RecoveryTimestamp {
 
 impl fmt::Display for RecoveryTimestamp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{:09}",
-            self.seconds,
-            self.nanoseconds
-        )
+        write!(formatter, "{}.{:09}", self.seconds, self.nanoseconds)
     }
 }
 
@@ -690,10 +684,7 @@ impl RecoveryActionDisposition {
     /// Returns whether the action completed successfully.
     #[must_use]
     pub const fn succeeded(self) -> bool {
-        matches!(
-            self,
-            Self::Applied | Self::AppliedDegraded
-        )
+        matches!(self, Self::Applied | Self::AppliedDegraded)
     }
 
     /// Returns whether the action itself completed in degraded mode.
@@ -707,9 +698,7 @@ impl RecoveryActionDisposition {
     pub const fn failed(self) -> bool {
         matches!(
             self,
-            Self::PreconditionsFailed
-                | Self::FailedRecoverable
-                | Self::FailedFatal
+            Self::PreconditionsFailed | Self::FailedRecoverable | Self::FailedFatal
         )
     }
 }
@@ -832,30 +821,21 @@ impl RecoveryActionRecord {
 
     /// Sets the caller-supplied start timestamp.
     #[must_use]
-    pub const fn with_started_at(
-        mut self,
-        timestamp: RecoveryTimestamp,
-    ) -> Self {
+    pub const fn with_started_at(mut self, timestamp: RecoveryTimestamp) -> Self {
         self.started_at = Some(timestamp);
         self
     }
 
     /// Sets the caller-supplied completion timestamp.
     #[must_use]
-    pub const fn with_completed_at(
-        mut self,
-        timestamp: RecoveryTimestamp,
-    ) -> Self {
+    pub const fn with_completed_at(mut self, timestamp: RecoveryTimestamp) -> Self {
         self.completed_at = Some(timestamp);
         self
     }
 
     /// Associates the canonical resilience error code.
     #[must_use]
-    pub const fn with_error_code(
-        mut self,
-        code: ResilienceErrorCode,
-    ) -> Self {
+    pub const fn with_error_code(mut self, code: ResilienceErrorCode) -> Self {
         self.error_code = Some(code);
         self
     }
@@ -972,9 +952,7 @@ pub struct RecoveryVerificationRecord {
 impl RecoveryVerificationRecord {
     /// Creates a verification record.
     #[must_use]
-    pub const fn new(
-        disposition: RecoveryVerificationDisposition,
-    ) -> Self {
+    pub const fn new(disposition: RecoveryVerificationDisposition) -> Self {
         Self {
             disposition,
             verifier_id: None,
@@ -1014,9 +992,7 @@ impl RecoveryVerificationRecord {
 
     /// Returns the verification disposition.
     #[must_use]
-    pub const fn disposition(
-        &self,
-    ) -> RecoveryVerificationDisposition {
+    pub const fn disposition(&self) -> RecoveryVerificationDisposition {
         self.disposition
     }
 
@@ -1097,10 +1073,7 @@ impl RecoveryProvenance {
 
     /// Associates the capability snapshot identity.
     #[must_use]
-    pub fn with_capability_snapshot(
-        mut self,
-        value: HistoryId,
-    ) -> Self {
+    pub fn with_capability_snapshot(mut self, value: HistoryId) -> Self {
         self.capability_snapshot = Some(value);
         self
     }
@@ -1114,10 +1087,7 @@ impl RecoveryProvenance {
 
     /// Associates the calibration snapshot identity.
     #[must_use]
-    pub fn with_calibration_snapshot(
-        mut self,
-        value: HistoryId,
-    ) -> Self {
+    pub fn with_calibration_snapshot(mut self, value: HistoryId) -> Self {
         self.calibration_snapshot = Some(value);
         self
     }
@@ -1248,8 +1218,7 @@ impl RecoveryHistoryEntry {
     where
         I: IntoIterator<Item = RecoveryActionRecord>,
     {
-        let mut actions: Vec<RecoveryActionRecord> =
-            actions.into_iter().collect();
+        let mut actions: Vec<RecoveryActionRecord> = actions.into_iter().collect();
 
         for action in &actions {
             action.validate()?;
@@ -1285,10 +1254,7 @@ impl RecoveryHistoryEntry {
     ///
     /// The original entry remains unchanged.
     #[must_use]
-    pub const fn with_started_at(
-        mut self,
-        timestamp: RecoveryTimestamp,
-    ) -> Self {
+    pub const fn with_started_at(mut self, timestamp: RecoveryTimestamp) -> Self {
         self.started_at = Some(timestamp);
         self
     }
@@ -1297,30 +1263,21 @@ impl RecoveryHistoryEntry {
     ///
     /// The original entry remains unchanged.
     #[must_use]
-    pub const fn with_completed_at(
-        mut self,
-        timestamp: RecoveryTimestamp,
-    ) -> Self {
+    pub const fn with_completed_at(mut self, timestamp: RecoveryTimestamp) -> Self {
         self.completed_at = Some(timestamp);
         self
     }
 
     /// Associates the canonical resilience error code.
     #[must_use]
-    pub const fn with_error_code(
-        mut self,
-        code: ResilienceErrorCode,
-    ) -> Self {
+    pub const fn with_error_code(mut self, code: ResilienceErrorCode) -> Self {
         self.error_code = Some(code);
         self
     }
 
     /// Associates provenance.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        provenance: RecoveryProvenance,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: RecoveryProvenance) -> Self {
         self.provenance = provenance;
         self
     }
@@ -1534,9 +1491,7 @@ impl RecoveryHistoryEntry {
             return Err(RecoveryHistoryError::EmptyIdentity);
         }
 
-        if let (Some(start), Some(end)) =
-            (self.started_at, self.completed_at)
-        {
+        if let (Some(start), Some(end)) = (self.started_at, self.completed_at) {
             if end < start {
                 return Err(RecoveryHistoryError::InvalidTimestampOrder);
             }
@@ -1560,20 +1515,14 @@ impl RecoveryHistoryEntry {
     /// This is useful when a persistence layer assigns stream position after
     /// constructing the semantic record.
     #[must_use]
-    pub const fn with_sequence(
-        mut self,
-        sequence: RecoveryHistorySequence,
-    ) -> Self {
+    pub const fn with_sequence(mut self, sequence: RecoveryHistorySequence) -> Self {
         self.sequence = sequence;
         self
     }
 
     /// Returns a new history entry with a different attempt number.
     #[must_use]
-    pub const fn with_attempt(
-        mut self,
-        attempt: RecoveryAttemptNumber,
-    ) -> Self {
+    pub const fn with_attempt(mut self, attempt: RecoveryAttemptNumber) -> Self {
         self.attempt = attempt;
         self
     }
@@ -1619,21 +1568,14 @@ impl fmt::Display for RecoveryHistoryError {
             Self::EmptyIdentity => {
                 formatter.write_str("recovery history identity must not be empty")
             }
-            Self::EmptyDetail => {
-                formatter.write_str("recovery history detail must not be empty")
-            }
+            Self::EmptyDetail => formatter.write_str("recovery history detail must not be empty"),
             Self::InvalidSchemaVersion => {
                 formatter.write_str("invalid recovery history schema version")
             }
-            Self::InvalidTimestampOrder => {
-                formatter.write_str(
-                    "recovery history completion timestamp precedes start timestamp",
-                )
-            }
+            Self::InvalidTimestampOrder => formatter
+                .write_str("recovery history completion timestamp precedes start timestamp"),
             Self::NonCanonicalActionOrder => {
-                formatter.write_str(
-                    "recovery action records are not in canonical sequence order",
-                )
+                formatter.write_str("recovery action records are not in canonical sequence order")
             }
         }
     }
@@ -1654,8 +1596,7 @@ mod tests {
     }
 
     fn timestamp(seconds: i64) -> RecoveryTimestamp {
-        RecoveryTimestamp::new(seconds, 0)
-            .expect("test timestamp must be valid")
+        RecoveryTimestamp::new(seconds, 0).expect("test timestamp must be valid")
     }
 
     fn action(
@@ -1681,36 +1622,19 @@ mod tests {
 
     #[test]
     fn timestamp_rejects_invalid_nanoseconds() {
-        assert!(
-            RecoveryTimestamp::new(
-                0,
-                RecoveryTimestamp::NANOS_PER_SECOND
-            )
-            .is_none()
-        );
+        assert!(RecoveryTimestamp::new(0, RecoveryTimestamp::NANOS_PER_SECOND).is_none());
     }
 
     #[test]
     fn timestamp_accepts_valid_nanoseconds() {
-        assert!(
-            RecoveryTimestamp::new(
-                0,
-                RecoveryTimestamp::NANOS_PER_SECOND - 1
-            )
-            .is_some()
-        );
+        assert!(RecoveryTimestamp::new(0, RecoveryTimestamp::NANOS_PER_SECOND - 1).is_some());
     }
 
     #[test]
     fn action_records_validate_timestamp_order() {
-        let action = action(
-            0,
-            "action-0",
-            "retry",
-            RecoveryActionDisposition::Applied,
-        )
-        .with_started_at(timestamp(20))
-        .with_completed_at(timestamp(10));
+        let action = action(0, "action-0", "retry", RecoveryActionDisposition::Applied)
+            .with_started_at(timestamp(20))
+            .with_completed_at(timestamp(10));
 
         assert_eq!(
             action.validate(),
@@ -1720,19 +1644,9 @@ mod tests {
 
     #[test]
     fn history_entry_sorts_actions_deterministically() {
-        let first = action(
-            1,
-            "action-1",
-            "resume",
-            RecoveryActionDisposition::Applied,
-        );
+        let first = action(1, "action-1", "resume", RecoveryActionDisposition::Applied);
 
-        let second = action(
-            0,
-            "action-0",
-            "restart",
-            RecoveryActionDisposition::Applied,
-        );
+        let second = action(0, "action-0", "restart", RecoveryActionDisposition::Applied);
 
         let entry = RecoveryHistoryEntry::new(
             RecoveryHistorySequence::new(10),
@@ -1743,9 +1657,7 @@ mod tests {
             1,
             RecoveryAttemptNumber::new(0),
             RecoveryDisposition::Accepted,
-            RecoveryVerificationRecord::new(
-                RecoveryVerificationDisposition::Passed,
-            ),
+            RecoveryVerificationRecord::new(RecoveryVerificationDisposition::Passed),
             [first, second],
         )
         .expect("entry should be valid");
@@ -1765,9 +1677,7 @@ mod tests {
             1,
             RecoveryAttemptNumber::new(0),
             RecoveryDisposition::Accepted,
-            RecoveryVerificationRecord::new(
-                RecoveryVerificationDisposition::NotPerformed,
-            ),
+            RecoveryVerificationRecord::new(RecoveryVerificationDisposition::NotPerformed),
             std::iter::empty(),
         )
         .expect("entry should be valid");
@@ -1787,9 +1697,7 @@ mod tests {
             1,
             RecoveryAttemptNumber::new(1),
             RecoveryDisposition::Degraded,
-            RecoveryVerificationRecord::new(
-                RecoveryVerificationDisposition::Passed,
-            ),
+            RecoveryVerificationRecord::new(RecoveryVerificationDisposition::Passed),
             std::iter::empty(),
         )
         .expect("entry should be valid");
@@ -1818,9 +1726,7 @@ mod tests {
             2,
             RecoveryAttemptNumber::new(0),
             RecoveryDisposition::NeedsReplan,
-            RecoveryVerificationRecord::new(
-                RecoveryVerificationDisposition::NotPerformed,
-            ),
+            RecoveryVerificationRecord::new(RecoveryVerificationDisposition::NotPerformed),
             [action],
         )
         .expect("entry should be valid");
@@ -1860,9 +1766,7 @@ mod tests {
                 3,
                 RecoveryAttemptNumber::new(2),
                 RecoveryDisposition::Accepted,
-                RecoveryVerificationRecord::new(
-                    RecoveryVerificationDisposition::Passed,
-                ),
+                RecoveryVerificationRecord::new(RecoveryVerificationDisposition::Passed),
                 [action(
                     0,
                     "action-0",
@@ -1898,9 +1802,7 @@ mod tests {
             1,
             RecoveryAttemptNumber::new(0),
             RecoveryDisposition::Accepted,
-            RecoveryVerificationRecord::new(
-                RecoveryVerificationDisposition::Passed,
-            ),
+            RecoveryVerificationRecord::new(RecoveryVerificationDisposition::Passed),
             actions,
         )
         .expect("large test entry should be valid");

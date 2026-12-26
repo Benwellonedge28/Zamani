@@ -97,10 +97,7 @@ use std::fmt;
 
 use crate::zuir::types::type_def::TypeRef;
 use crate::zuir::values::constants::{
-    Constant,
-    ConstantValidationBudget,
-    ConstantValidationError,
-    ConstantValue,
+    Constant, ConstantValidationBudget, ConstantValidationError, ConstantValue,
 };
 
 /// The canonical validation budget used for portable literals.
@@ -244,10 +241,7 @@ mod tests {
     use crate::zuir::schema::types::QualifiedName;
 
     fn test_type() -> TypeRef {
-        TypeRef::Named(
-            QualifiedName::parse("core::Boolean")
-                .expect("test type name must be valid"),
-        )
+        TypeRef::Named(QualifiedName::parse("core::Boolean").expect("test type name must be valid"))
     }
 
     #[test]
@@ -291,10 +285,7 @@ mod tests {
 
     #[test]
     fn validation_rejects_invalid_canonical_value() {
-        let literal = Literal::new(
-            test_type(),
-            LiteralValue::BytesHex("0G".to_owned()),
-        );
+        let literal = Literal::new(test_type(), LiteralValue::BytesHex("0G".to_owned()));
 
         assert!(matches!(
             literal.validate(),
@@ -308,10 +299,8 @@ mod tests {
     fn arbitrary_width_integer_remains_a_canonical_constant() {
         use crate::zuir::values::constants::ArbitraryInteger;
 
-        let integer = ArbitraryInteger::new(
-            "12345678901234567890123456789012345678901234567890",
-        )
-        .expect("canonical arbitrary-width integer");
+        let integer = ArbitraryInteger::new("12345678901234567890123456789012345678901234567890")
+            .expect("canonical arbitrary-width integer");
 
         let literal = Literal::new(test_type(), LiteralValue::Integer(integer));
 
@@ -322,11 +311,9 @@ mod tests {
     fn serialization_round_trip_preserves_literal() {
         let literal = Literal::new(test_type(), LiteralValue::Boolean(true));
 
-        let encoded =
-            serde_json::to_string(&literal).expect("literal should serialize");
+        let encoded = serde_json::to_string(&literal).expect("literal should serialize");
 
-        let decoded: Literal =
-            serde_json::from_str(&encoded).expect("literal should deserialize");
+        let decoded: Literal = serde_json::from_str(&encoded).expect("literal should deserialize");
 
         assert_eq!(decoded, literal);
         assert!(decoded.validate().is_ok());

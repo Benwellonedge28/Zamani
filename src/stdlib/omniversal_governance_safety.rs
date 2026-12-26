@@ -55,8 +55,12 @@ impl GovernanceEngine {
     }
 
     pub fn initiate_legal_action(&mut self, action_id: &str, details: &str) {
-        println!("[OGS] Initiating formal legal action: {} - {}", action_id, details);
-        self.legal_actions.push(format!("{}: {}", action_id, details));
+        println!(
+            "[OGS] Initiating formal legal action: {} - {}",
+            action_id, details
+        );
+        self.legal_actions
+            .push(format!("{}: {}", action_id, details));
     }
 
     pub fn verify_compliance(&self) -> bool {

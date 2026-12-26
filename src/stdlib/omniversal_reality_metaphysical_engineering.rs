@@ -45,7 +45,10 @@ impl OrsmEngine {
         }
     }
     pub fn override_law(&mut self, law: &str, new_definition: &str) {
-        println!("[ORSME] Overriding physical law '{}' with new definition.", law);
+        println!(
+            "[ORSME] Overriding physical law '{}' with new definition.",
+            law
+        );
         self.law_overrides.insert(law.into(), new_definition.into());
     }
     pub fn stabilize_reality(&self) -> bool {

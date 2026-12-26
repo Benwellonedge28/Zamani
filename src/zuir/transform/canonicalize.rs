@@ -75,13 +75,7 @@
 use std::num::NonZeroUsize;
 
 use crate::zuir::pass::manager::{
-    Pass,
-    PassContext,
-    PassDescriptor,
-    PassError,
-    PassErrorKind,
-    PassOutcome,
-    PassVersion,
+    Pass, PassContext, PassDescriptor, PassError, PassErrorKind, PassOutcome, PassVersion,
 };
 
 /// Stable identifier for this transformation.
@@ -92,8 +86,7 @@ pub const CANONICALIZE_PASS_ID: &str = "core.canonicalize";
 /// Increment the major version when its semantic contract changes
 /// incompatibly. Do not derive this value from build timestamps or
 /// registration order.
-pub const CANONICALIZE_PASS_VERSION: PassVersion =
-    PassVersion::new(1, 0, 0);
+pub const CANONICALIZE_PASS_VERSION: PassVersion = PassVersion::new(1, 0, 0);
 
 /// Maximum rewrite attempts for one invocation.
 ///
@@ -150,10 +143,7 @@ pub enum CanonicalizeError {
     InvalidRewrite(String),
 
     /// A rewrite budget was exhausted before reaching a fixed point.
-    RewriteBudgetExceeded {
-        attempts: usize,
-        rewrites: usize,
-    },
+    RewriteBudgetExceeded { attempts: usize, rewrites: usize },
 
     /// The adapter could not establish the required semantic guarantees.
     SemanticContractViolation(String),
@@ -179,10 +169,7 @@ impl std::fmt::Display for CanonicalizeError {
                 )
             }
             Self::SemanticContractViolation(message) => {
-                write!(
-                    f,
-                    "canonicalization semantic contract violation: {message}"
-                )
+                write!(f, "canonicalization semantic contract violation: {message}")
             }
             Self::InvalidInput(message) => {
                 write!(f, "invalid canonicalization input: {message}")
@@ -267,9 +254,7 @@ impl Canonicalizer {
 
         context
             .check_budget()
-            .map_err(|error| {
-                CanonicalizeError::TransformationFailed(error.to_string())
-            })?;
+            .map_err(|error| CanonicalizeError::TransformationFailed(error.to_string()))?;
 
         let mut attempts = 0usize;
         let mut rewrites = 0usize;
@@ -277,23 +262,16 @@ impl Canonicalizer {
         loop {
             context
                 .check_budget()
-                .map_err(|error| {
-                    CanonicalizeError::TransformationFailed(error.to_string())
-                })?;
+                .map_err(|error| CanonicalizeError::TransformationFailed(error.to_string()))?;
 
             if let Some(limit) = self.config.max_rewrite_attempts {
                 if attempts >= limit.get() {
-                    return Err(CanonicalizeError::RewriteBudgetExceeded {
-                        attempts,
-                        rewrites,
-                    });
+                    return Err(CanonicalizeError::RewriteBudgetExceeded { attempts, rewrites });
                 }
             }
 
             attempts = attempts.checked_add(1).ok_or_else(|| {
-                CanonicalizeError::TransformationFailed(
-                    "rewrite-attempt counter overflow".into(),
-                )
+                CanonicalizeError::TransformationFailed("rewrite-attempt counter overflow".into())
             })?;
 
             match ir.try_canonicalize_one(context)? {
@@ -308,9 +286,7 @@ impl Canonicalizer {
 
                 RewriteResult::Changed => {
                     rewrites = rewrites.checked_add(1).ok_or_else(|| {
-                        CanonicalizeError::TransformationFailed(
-                            "rewrite counter overflow".into(),
-                        )
+                        CanonicalizeError::TransformationFailed("rewrite counter overflow".into())
                     })?;
 
                     // Revalidate after each committed rewrite. This is
@@ -353,10 +329,8 @@ where
     A: CanonicalizationAdapter + Send,
 {
     fn descriptor(&self) -> PassDescriptor {
-        let id = crate::zuir::pass::manager::PassId::new(
-            CANONICALIZE_PASS_ID,
-        )
-        .expect("the built-in canonicalization pass ID is valid");
+        let id = crate::zuir::pass::manager::PassId::new(CANONICALIZE_PASS_ID)
+            .expect("the built-in canonicalization pass ID is valid");
 
         let mut descriptor = PassDescriptor::new(
             id,
@@ -364,28 +338,17 @@ where
             "Apply deterministic, semantics-preserving ZUIR canonicalization",
         );
 
-        descriptor.requires_verified_input =
-            self.canonicalizer.config.require_verified_input;
-        descriptor.verifies_output =
-            self.canonicalizer.config.verify_after_rewrite;
+        descriptor.requires_verified_input = self.canonicalizer.config.require_verified_input;
+        descriptor.verifies_output = self.canonicalizer.config.verify_after_rewrite;
         descriptor.deterministic = true;
         descriptor
     }
 
-    fn run(
-        &mut self,
-        ir: &mut A,
-        context: &mut PassContext,
-    ) -> Result<PassOutcome, PassError> {
+    fn run(&mut self, ir: &mut A, context: &mut PassContext) -> Result<PassOutcome, PassError> {
         let report = self
             .canonicalizer
             .run(ir, context)
-            .map_err(|error| {
-                PassError::new(
-                    PassErrorKind::PassFailed,
-                    error.to_string(),
-                )
-            })?;
+            .map_err(|error| PassError::new(PassErrorKind::PassFailed, error.to_string()))?;
 
         Ok(if report.changed {
             PassOutcome::changed()

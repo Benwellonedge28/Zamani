@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -131,28 +130,15 @@
 use core::fmt;
 
 use crate::classical::interoperability::abi::{
-    AbiBoundaryKind,
-    AbiContract,
-    AbiFunction,
-    AbiTypeRef,
+    AbiBoundaryKind, AbiContract, AbiFunction, AbiTypeRef,
 };
 
 use crate::zur::contracts::abi::{
-    AbiParameter,
-    AbiSymbol,
-    AbiTypeId,
-    CallingConvention,
-    EntryPointDescriptor,
-    ErrorTransferContract,
-    InvocationMode,
-    RuntimeAbi,
-    ValueContract,
+    AbiParameter, AbiSymbol, AbiTypeId, CallingConvention, EntryPointDescriptor,
+    ErrorTransferContract, InvocationMode, RuntimeAbi, ValueContract,
 };
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::version::RuntimeAbiVersion;
 
@@ -202,60 +188,48 @@ pub enum InteropAbiError {
 }
 
 impl fmt::Display for InteropAbiError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::InvalidSourceContract =>
-                "source ABI contract is invalid",
+            Self::InvalidSourceContract => "source ABI contract is invalid",
 
-            Self::NonCallableContract =>
-                "data-only ABI contracts cannot become callable entry points",
+            Self::NonCallableContract => {
+                "data-only ABI contracts cannot become callable entry points"
+            }
 
-            Self::EmptyCallableContract =>
-                "callable ABI contract contains no functions",
+            Self::EmptyCallableContract => "callable ABI contract contains no functions",
 
-            Self::UnresolvedCallingConvention =>
-                "foreign calling convention has not been resolved",
+            Self::UnresolvedCallingConvention => "foreign calling convention has not been resolved",
 
-            Self::UnresolvedType =>
-                "foreign ABI type has not been resolved",
+            Self::UnresolvedType => "foreign ABI type has not been resolved",
 
-            Self::InvalidParameter =>
-                "foreign ABI parameter cannot be adapted",
+            Self::InvalidParameter => "foreign ABI parameter cannot be adapted",
 
-            Self::InvalidResult =>
-                "foreign ABI result cannot be adapted",
+            Self::InvalidResult => "foreign ABI result cannot be adapted",
 
-            Self::UnsupportedVariadicFunction =>
-                "variadic functions are not represented by the canonical ZUR ABI",
+            Self::UnsupportedVariadicFunction => {
+                "variadic functions are not represented by the canonical ZUR ABI"
+            }
 
-            Self::UnsupportedInvocationMode =>
-                "foreign invocation mode cannot be represented",
+            Self::UnsupportedInvocationMode => "foreign invocation mode cannot be represented",
 
-            Self::UnresolvedErrorTransfer =>
-                "foreign error-transfer contract has not been resolved",
+            Self::UnresolvedErrorTransfer => {
+                "foreign error-transfer contract has not been resolved"
+            }
 
-            Self::InvalidRuntimeAbi =>
-                "adapted declaration violates canonical ZUR ABI invariants",
+            Self::InvalidRuntimeAbi => "adapted declaration violates canonical ZUR ABI invariants",
         })
     }
 }
 
 impl std::error::Error for InteropAbiError {}
 
-fn adaptation_error(
-    kind: InteropAbiError,
-) -> ZurError {
+fn adaptation_error(kind: InteropAbiError) -> ZurError {
     ZurError::invalid_input(kind.to_string())
         .with_component("zur.interop.abi")
         .with_operation("adapt")
 }
 
-fn unsupported_error(
-    kind: InteropAbiError,
-) -> ZurError {
+fn unsupported_error(kind: InteropAbiError) -> ZurError {
     ZurError::unsupported(kind.to_string())
         .with_component("zur.interop.abi")
         .with_operation("adapt")
@@ -306,7 +280,6 @@ pub enum AbiValueDirection {
 /// This interface is extensible: future calling conventions and
 /// foreign languages do not require changes to ZUR itself.
 pub trait InteropAbiResolver {
-
     /// Resolves a foreign calling convention.
     ///
     /// `declared` contains the original spelling from the source
@@ -316,10 +289,7 @@ pub trait InteropAbiResolver {
     /// ZUR calling-convention identity.
     ///
     /// No architecture or vendor is selected here.
-    fn resolve_calling_convention(
-        &self,
-        declared: &str,
-    ) -> ZurResult<CallingConvention>;
+    fn resolve_calling_convention(&self, declared: &str) -> ZurResult<CallingConvention>;
 
     /// Resolves one foreign parameter or result type.
     ///
@@ -340,20 +310,14 @@ pub trait InteropAbiResolver {
     ///
     /// This allows different functions within one ABI contract
     /// to have different invocation behavior.
-    fn resolve_invocation_mode(
-        &self,
-        function: &AbiFunction,
-    ) -> ZurResult<InvocationMode>;
+    fn resolve_invocation_mode(&self, function: &AbiFunction) -> ZurResult<InvocationMode>;
 
     /// Resolves the canonical error-transfer contract of a
     /// particular foreign function.
     ///
     /// Errors must not be fabricated or silently converted
     /// into successful results.
-    fn resolve_error_transfer(
-        &self,
-        function: &AbiFunction,
-    ) -> ZurResult<ErrorTransferContract>;
+    fn resolve_error_transfer(&self, function: &AbiFunction) -> ZurResult<ErrorTransferContract>;
 }
 
 // ============================================================================
@@ -392,7 +356,6 @@ pub struct AdaptedAbi<'a> {
 }
 
 impl<'a> AdaptedAbi<'a> {
-
     /// Returns the original foreign ABI contract.
     ///
     /// This reference is retained to preserve information that
@@ -418,10 +381,7 @@ impl<'a> AdaptedAbi<'a> {
 
     /// Finds a runtime entry point by its exact symbol.
     #[must_use]
-    pub fn entry_point(
-        &self,
-        symbol: &AbiSymbol,
-    ) -> Option<&EntryPointDescriptor> {
+    pub fn entry_point(&self, symbol: &AbiSymbol) -> Option<&EntryPointDescriptor> {
         self.runtime_abi.entry_point(symbol)
     }
 }
@@ -441,7 +401,6 @@ impl<'a> AdaptedAbi<'a> {
 pub struct InteropAbiAdapter;
 
 impl InteropAbiAdapter {
-
     /// Constructs the stateless adapter.
     #[must_use]
     pub const fn new() -> Self {
@@ -503,15 +462,11 @@ impl InteropAbiAdapter {
         // --------------------------------------------------------------------
 
         if source.boundary_kind() != AbiBoundaryKind::Callable {
-            return Err(adaptation_error(
-                InteropAbiError::NonCallableContract,
-            ));
+            return Err(adaptation_error(InteropAbiError::NonCallableContract));
         }
 
         if source.functions().is_empty() {
-            return Err(adaptation_error(
-                InteropAbiError::EmptyCallableContract,
-            ));
+            return Err(adaptation_error(InteropAbiError::EmptyCallableContract));
         }
 
         // --------------------------------------------------------------------
@@ -523,9 +478,7 @@ impl InteropAbiAdapter {
         // --------------------------------------------------------------------
 
         let convention = resolver
-            .resolve_calling_convention(
-                source.profile().calling_convention(),
-            )
+            .resolve_calling_convention(source.profile().calling_convention())
             .map_err(|error| {
                 ZurError::compatibility(format!(
                     "{}: {}",
@@ -543,12 +496,9 @@ impl InteropAbiAdapter {
         // No arbitrary parameter or function ceiling is introduced.
         // --------------------------------------------------------------------
 
-        let mut entry_points = Vec::with_capacity(
-            source.functions().len(),
-        );
+        let mut entry_points = Vec::with_capacity(source.functions().len());
 
         for function in source.functions() {
-
             // --------------------------------------------------------------
             // 4.1 Variadic functions.
             //
@@ -559,27 +509,20 @@ impl InteropAbiAdapter {
             // --------------------------------------------------------------
 
             if function.is_variadic() {
-                return Err(unsupported_error(
-                    InteropAbiError::UnsupportedVariadicFunction,
-                )
-                .with_context(
-                    "function",
-                    function.name(),
-                )
-                .unwrap_or_else(|_| {
-                    unsupported_error(
-                        InteropAbiError::UnsupportedVariadicFunction,
-                    )
-                }));
+                return Err(
+                    unsupported_error(InteropAbiError::UnsupportedVariadicFunction)
+                        .with_context("function", function.name())
+                        .unwrap_or_else(|_| {
+                            unsupported_error(InteropAbiError::UnsupportedVariadicFunction)
+                        }),
+                );
             }
 
             // --------------------------------------------------------------
             // 4.2 Resolve the external symbol.
             // --------------------------------------------------------------
 
-            let symbol = AbiSymbol::new(
-                function.symbol(),
-            )?;
+            let symbol = AbiSymbol::new(function.symbol())?;
 
             // --------------------------------------------------------------
             // 4.3 Resolve parameters.
@@ -588,17 +531,11 @@ impl InteropAbiAdapter {
             // Do not sort or reorder this collection.
             // --------------------------------------------------------------
 
-            let mut parameters = Vec::with_capacity(
-                function.parameters().len(),
-            );
+            let mut parameters = Vec::with_capacity(function.parameters().len());
 
             for parameter in function.parameters() {
-
                 let contract = resolver
-                    .resolve_value(
-                        parameter.value_type(),
-                        AbiValueDirection::Parameter,
-                    )
+                    .resolve_value(parameter.value_type(), AbiValueDirection::Parameter)
                     .map_err(|error| {
                         ZurError::compatibility(format!(
                             "{} for parameter `{}`: {}",
@@ -610,16 +547,9 @@ impl InteropAbiAdapter {
                         .with_operation("resolve_parameter")
                     })?;
 
-                let name = AbiSymbol::new(
-                    parameter.name(),
-                )?;
+                let name = AbiSymbol::new(parameter.name())?;
 
-                parameters.push(
-                    AbiParameter::new(
-                        name,
-                        contract,
-                    ),
-                );
+                parameters.push(AbiParameter::new(name, contract));
             }
 
             // --------------------------------------------------------------
@@ -627,27 +557,20 @@ impl InteropAbiAdapter {
             // --------------------------------------------------------------
 
             let result = match function.result() {
-
-                Some(source_result) => {
-
-                    Some(
-                        resolver
-                            .resolve_value(
-                                source_result,
-                                AbiValueDirection::Result,
-                            )
-                            .map_err(|error| {
-                                ZurError::compatibility(format!(
-                                    "{} for function `{}`: {}",
-                                    InteropAbiError::InvalidResult,
-                                    function.name(),
-                                    error,
-                                ))
-                                .with_component("zur.interop.abi")
-                                .with_operation("resolve_result")
-                            })?
-                    )
-                }
+                Some(source_result) => Some(
+                    resolver
+                        .resolve_value(source_result, AbiValueDirection::Result)
+                        .map_err(|error| {
+                            ZurError::compatibility(format!(
+                                "{} for function `{}`: {}",
+                                InteropAbiError::InvalidResult,
+                                function.name(),
+                                error,
+                            ))
+                            .with_component("zur.interop.abi")
+                            .with_operation("resolve_result")
+                        })?,
+                ),
 
                 None => None,
             };
@@ -675,18 +598,16 @@ impl InteropAbiAdapter {
             // Each function may have a different error contract.
             // --------------------------------------------------------------
 
-            let errors = resolver
-                .resolve_error_transfer(function)
-                .map_err(|error| {
-                    ZurError::compatibility(format!(
-                        "{} for function `{}`: {}",
-                        InteropAbiError::UnresolvedErrorTransfer,
-                        function.name(),
-                        error,
-                    ))
-                    .with_component("zur.interop.abi")
-                    .with_operation("resolve_error_transfer")
-                })?;
+            let errors = resolver.resolve_error_transfer(function).map_err(|error| {
+                ZurError::compatibility(format!(
+                    "{} for function `{}`: {}",
+                    InteropAbiError::UnresolvedErrorTransfer,
+                    function.name(),
+                    error,
+                ))
+                .with_component("zur.interop.abi")
+                .with_operation("resolve_error_transfer")
+            })?;
 
             // --------------------------------------------------------------
             // 4.7 Construct the canonical entry-point descriptor.
@@ -723,19 +644,10 @@ impl InteropAbiAdapter {
         // including duplicate entry-point symbol detection.
         // --------------------------------------------------------------------
 
-        let runtime_abi = RuntimeAbi::new(
-            version,
-            entry_points,
-            Vec::new(),
-        )
-        .map_err(|error| {
-            ZurError::invalid_data(format!(
-                "{}: {}",
-                InteropAbiError::InvalidRuntimeAbi,
-                error,
-            ))
-            .with_component("zur.interop.abi")
-            .with_operation("construct_runtime_abi")
+        let runtime_abi = RuntimeAbi::new(version, entry_points, Vec::new()).map_err(|error| {
+            ZurError::invalid_data(format!("{}: {}", InteropAbiError::InvalidRuntimeAbi, error,))
+                .with_component("zur.interop.abi")
+                .with_operation("construct_runtime_abi")
         })?;
 
         // --------------------------------------------------------------------
@@ -762,20 +674,12 @@ mod tests {
     use super::*;
 
     use crate::classical::interoperability::abi::{
-        AbiContract,
-        AbiFunction,
-        AbiLinkage,
-        AbiParameter as ForeignParameter,
-        AbiProfile,
+        AbiContract, AbiFunction, AbiLinkage, AbiParameter as ForeignParameter, AbiProfile,
         AbiTypeRef,
     };
 
     use crate::zur::contracts::abi::{
-        AbiTypeId,
-        CallingConvention,
-        ErrorTransferContract,
-        LifetimeScope,
-        OwnershipMode,
+        AbiTypeId, CallingConvention, ErrorTransferContract, LifetimeScope, OwnershipMode,
         PassingMode,
     };
 
@@ -784,21 +688,14 @@ mod tests {
     struct TestResolver;
 
     impl InteropAbiResolver for TestResolver {
-
-        fn resolve_calling_convention(
-            &self,
-            declared: &str,
-        ) -> ZurResult<CallingConvention> {
-
+        fn resolve_calling_convention(&self, declared: &str) -> ZurResult<CallingConvention> {
             // Test-only semantic normalization.
             // Real integrations must resolve through their
             // canonical calling-convention authority.
 
             assert!(!declared.is_empty());
 
-            CallingConvention::new(
-                "test.native.calling_convention",
-            )
+            CallingConvention::new("test.native.calling_convention")
         }
 
         fn resolve_value(
@@ -806,10 +703,7 @@ mod tests {
             source: &AbiTypeRef,
             _direction: AbiValueDirection,
         ) -> ZurResult<ValueContract> {
-
-            let type_id = AbiTypeId::new(
-                source.type_name(),
-            )?;
+            let type_id = AbiTypeId::new(source.type_name())?;
 
             ValueContract::new(
                 type_id,
@@ -819,11 +713,7 @@ mod tests {
             )
         }
 
-        fn resolve_invocation_mode(
-            &self,
-            _function: &AbiFunction,
-        ) -> ZurResult<InvocationMode> {
-
+        fn resolve_invocation_mode(&self, _function: &AbiFunction) -> ZurResult<InvocationMode> {
             Ok(InvocationMode::Synchronous)
         }
 
@@ -831,11 +721,8 @@ mod tests {
             &self,
             _function: &AbiFunction,
         ) -> ZurResult<ErrorTransferContract> {
-
             ErrorTransferContract::new(
-                AbiTypeId::new(
-                    "zamani.runtime.error",
-                )?,
+                AbiTypeId::new("zamani.runtime.error")?,
                 OwnershipMode::TransferredToReceiver,
                 LifetimeScope::Invocation,
             )
@@ -843,50 +730,24 @@ mod tests {
     }
 
     fn version() -> RuntimeAbiVersion {
-        RuntimeAbiVersion::new(
-            "1",
-            "0",
-            "0",
-        )
-        .expect("valid runtime ABI version")
+        RuntimeAbiVersion::new("1", "0", "0").expect("valid runtime ABI version")
     }
 
     fn source_contract() -> AbiContract {
+        let profile =
+            AbiProfile::new("portable", "c", AbiLinkage::Host).expect("valid ABI profile");
 
-        let profile = AbiProfile::new(
-            "portable",
-            "c",
-            AbiLinkage::Host,
-        )
-        .expect("valid ABI profile");
+        let mut contract = AbiContract::new("test.foreign", AbiBoundaryKind::Callable, profile)
+            .expect("valid ABI contract");
 
-        let mut contract = AbiContract::new(
-            "test.foreign",
-            AbiBoundaryKind::Callable,
-            profile,
-        )
-        .expect("valid ABI contract");
-
-        let integer = AbiTypeRef::new(
-            "zamani.core.integer",
-        )
-        .expect("valid type");
+        let integer = AbiTypeRef::new("zamani.core.integer").expect("valid type");
 
         let function = AbiFunction::new(
             "add",
             "foreign_add",
             vec![
-                ForeignParameter::new(
-                    "left",
-                    integer.clone(),
-                )
-                .expect("valid parameter"),
-
-                ForeignParameter::new(
-                    "right",
-                    integer.clone(),
-                )
-                .expect("valid parameter"),
+                ForeignParameter::new("left", integer.clone()).expect("valid parameter"),
+                ForeignParameter::new("right", integer.clone()).expect("valid parameter"),
             ],
             Some(integer),
         )
@@ -901,203 +762,109 @@ mod tests {
 
     #[test]
     fn adapts_valid_foreign_abi() {
-
         let source = source_contract();
 
         let adapter = InteropAbiAdapter::new();
 
         let adapted = adapter
-            .adapt(
-                &source,
-                version(),
-                &TestResolver,
-            )
+            .adapt(&source, version(), &TestResolver)
             .expect("adaptation should succeed");
 
-        assert_eq!(
-            adapted.runtime_abi().entry_points().len(),
-            1,
-        );
+        assert_eq!(adapted.runtime_abi().entry_points().len(), 1,);
 
         assert_eq!(
-            adapted.runtime_abi()
-                .entry_points()[0]
-                .symbol()
-                .as_str(),
+            adapted.runtime_abi().entry_points()[0].symbol().as_str(),
             "foreign_add",
         );
     }
 
     #[test]
     fn preserves_original_source_contract() {
-
         let source = source_contract();
 
         let adapted = InteropAbiAdapter::new()
-            .adapt(
-                &source,
-                version(),
-                &TestResolver,
-            )
+            .adapt(&source, version(), &TestResolver)
             .expect("adaptation should succeed");
 
-        assert_eq!(
-            adapted.source_contract().name(),
-            source.name(),
-        );
+        assert_eq!(adapted.source_contract().name(), source.name(),);
 
-        assert_eq!(
-            adapted.source_contract().functions().len(),
-            1,
-        );
+        assert_eq!(adapted.source_contract().functions().len(), 1,);
     }
 
     #[test]
     fn preserves_parameter_order() {
-
         let source = source_contract();
 
         let adapted = InteropAbiAdapter::new()
-            .adapt(
-                &source,
-                version(),
-                &TestResolver,
-            )
+            .adapt(&source, version(), &TestResolver)
             .expect("adaptation should succeed");
 
-        let parameters = adapted.runtime_abi()
-            .entry_points()[0]
-            .parameters();
+        let parameters = adapted.runtime_abi().entry_points()[0].parameters();
 
-        assert_eq!(
-            parameters[0].name().as_str(),
-            "left",
-        );
+        assert_eq!(parameters[0].name().as_str(), "left",);
 
-        assert_eq!(
-            parameters[1].name().as_str(),
-            "right",
-        );
+        assert_eq!(parameters[1].name().as_str(), "right",);
     }
 
     #[test]
     fn rejects_data_only_contracts() {
+        let profile = AbiProfile::new("portable", "c", AbiLinkage::Host).expect("valid profile");
 
-        let profile = AbiProfile::new(
-            "portable",
-            "c",
-            AbiLinkage::Host,
-        )
-        .expect("valid profile");
+        let source = AbiContract::new("test.foreign_data", AbiBoundaryKind::Data, profile)
+            .expect("valid data contract");
 
-        let source = AbiContract::new(
-            "test.foreign_data",
-            AbiBoundaryKind::Data,
-            profile,
-        )
-        .expect("valid data contract");
-
-        let result = InteropAbiAdapter::new()
-            .adapt(
-                &source,
-                version(),
-                &TestResolver,
-            );
+        let result = InteropAbiAdapter::new().adapt(&source, version(), &TestResolver);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn rejects_empty_callable_contracts() {
+        let profile = AbiProfile::new("portable", "c", AbiLinkage::Host).expect("valid profile");
 
-        let profile = AbiProfile::new(
-            "portable",
-            "c",
-            AbiLinkage::Host,
-        )
-        .expect("valid profile");
+        let source = AbiContract::new("test.empty", AbiBoundaryKind::Callable, profile)
+            .expect("valid contract");
 
-        let source = AbiContract::new(
-            "test.empty",
-            AbiBoundaryKind::Callable,
-            profile,
-        )
-        .expect("valid contract");
-
-        let result = InteropAbiAdapter::new()
-            .adapt(
-                &source,
-                version(),
-                &TestResolver,
-            );
+        let result = InteropAbiAdapter::new().adapt(&source, version(), &TestResolver);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn rejects_variadic_functions() {
+        let profile = AbiProfile::new("portable", "c", AbiLinkage::Host).expect("valid profile");
 
-        let profile = AbiProfile::new(
-            "portable",
-            "c",
-            AbiLinkage::Host,
-        )
-        .expect("valid profile");
+        let mut source = AbiContract::new("test.variadic", AbiBoundaryKind::Callable, profile)
+            .expect("valid contract");
 
-        let mut source = AbiContract::new(
-            "test.variadic",
-            AbiBoundaryKind::Callable,
-            profile,
-        )
-        .expect("valid contract");
-
-        let function = AbiFunction::new(
-            "printf_like",
-            "foreign_printf_like",
-            Vec::new(),
-            None,
-        )
-        .expect("valid function")
-        .with_variadic(true);
+        let function = AbiFunction::new("printf_like", "foreign_printf_like", Vec::new(), None)
+            .expect("valid function")
+            .with_variadic(true);
 
         source
             .add_function(function)
             .expect("function registration");
 
-        let result = InteropAbiAdapter::new()
-            .adapt(
-                &source,
-                version(),
-                &TestResolver,
-            );
+        let result = InteropAbiAdapter::new().adapt(&source, version(), &TestResolver);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn preserves_runtime_abi_version() {
-
         let source = source_contract();
 
         let expected = version();
 
         let adapted = InteropAbiAdapter::new()
-            .adapt(
-                &source,
-                expected.clone(),
-                &TestResolver,
-            )
+            .adapt(&source, expected.clone(), &TestResolver)
             .expect("adaptation should succeed");
 
-        assert_eq!(
-            adapted.version(),
-            &expected,
-        );
+        assert_eq!(adapted.version(), &expected,);
     }
 
     #[test]
     fn adapter_has_no_global_state() {
-
         let first = InteropAbiAdapter::new();
         let second = InteropAbiAdapter::new();
 

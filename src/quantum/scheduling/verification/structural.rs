@@ -522,38 +522,27 @@ pub trait StructuralScheduleView {
     ///
     /// The returned iterator must not depend on hash-map iteration order if
     /// deterministic diagnostics are required.
-    fn required_source_operations(
-        &self,
-    ) -> Box<dyn Iterator<Item = OperationId> + '_>;
+    fn required_source_operations(&self) -> Box<dyn Iterator<Item = OperationId> + '_>;
 
     /// Returns the canonical logical qubit operands of a scheduled operation.
     ///
     /// Implementations MUST return the canonical
     /// `quantum::ir::qubit::QubitId` values.
-    fn qubit_operands(
-        &self,
-        entry_index: usize,
-    ) -> Option<&[QubitId]>;
+    fn qubit_operands(&self, entry_index: usize) -> Option<&[QubitId]>;
 
     /// Returns the operation's declared operand count, when the underlying IR
     /// carries an independently declared count.
     ///
     /// Returning `None` means the operation has no separately declared count
     /// and the verifier will use the operand collection itself.
-    fn declared_operand_count(
-        &self,
-        entry_index: usize,
-    ) -> Option<usize>;
+    fn declared_operand_count(&self, entry_index: usize) -> Option<usize>;
 
     /// Returns whether zero operands are structurally legal for this
     /// operation.
     ///
     /// This is operation-semantic metadata supplied by the adapter; the
     /// verifier must not hard-code gate arities.
-    fn zero_operands_are_valid(
-        &self,
-        entry_index: usize,
-    ) -> bool;
+    fn zero_operands_are_valid(&self, entry_index: usize) -> bool;
 
     /// Returns whether duplicate qubit operands are structurally legal for
     /// this operation.
@@ -561,10 +550,7 @@ pub trait StructuralScheduleView {
     /// The default is `false`, because ordinary quantum gate operands normally
     /// identify distinct qubits. Operations for which repeated references have
     /// legitimate semantics can explicitly return `true`.
-    fn duplicate_qubit_operands_are_valid(
-        &self,
-        entry_index: usize,
-    ) -> bool {
+    fn duplicate_qubit_operands_are_valid(&self, entry_index: usize) -> bool {
         let _ = entry_index;
         false
     }
@@ -574,10 +560,7 @@ pub trait StructuralScheduleView {
     /// This allows canonical IR validation to remain owned by `quantum::ir`
     /// while the scheduling verifier can surface the result without
     /// duplicating IR validation logic.
-    fn structural_error(
-        &self,
-        entry_index: usize,
-    ) -> Option<String> {
+    fn structural_error(&self, entry_index: usize) -> Option<String> {
         let _ = entry_index;
         None
     }
@@ -587,10 +570,7 @@ pub trait StructuralScheduleView {
     ///
     /// The schedule adapter owns the logical/physical mapping policy. This
     /// verifier only enforces the returned result.
-    fn contains_qubit(
-        &self,
-        qubit: &QubitId,
-    ) -> bool;
+    fn contains_qubit(&self, qubit: &QubitId) -> bool;
 }
 
 // =============================================================================
@@ -627,10 +607,7 @@ impl StructuralVerifier {
     /// 8. required source-operation coverage validation.
     ///
     /// The method never mutates the schedule.
-    pub fn verify<V>(
-        &self,
-        view: &V,
-    ) -> StructuralResult<StructuralVerificationReport>
+    pub fn verify<V>(&self, view: &V) -> StructuralResult<StructuralVerificationReport>
     where
         V: StructuralScheduleView + ?Sized,
     {
@@ -648,17 +625,13 @@ impl StructuralVerifier {
             report.entries_checked = report.entries_checked.saturating_add(1);
 
             let Some(operation) = view.operation_id(entry_index) else {
-                report.push_violation(
-                    StructuralViolation::MissingOperationIdentity {
-                        entry_index,
-                    },
-                );
+                report
+                    .push_violation(StructuralViolation::MissingOperationIdentity { entry_index });
                 continue;
             };
 
             if !seen_operations.insert(operation) {
-                report.duplicate_operations =
-                    report.duplicate_operations.saturating_add(1);
+                report.duplicate_operations = report.duplicate_operations.saturating_add(1);
 
                 // Find the first occurrence deterministically by scanning the
                 // preceding entries. This avoids maintaining a second
@@ -667,51 +640,36 @@ impl StructuralVerifier {
                 // The normal successful path remains O(n) auxiliary memory
                 // and O(n) verification. The duplicate diagnostic path is
                 // intentionally only exercised on malformed input.
-                let first_entry = Self::find_first_occurrence(
-                    view,
-                    operation,
-                    entry_index,
-                );
+                let first_entry = Self::find_first_occurrence(view, operation, entry_index);
 
-                report.push_violation(
-                    StructuralViolation::DuplicateOperation {
-                        operation,
-                        first_entry,
-                        duplicate_entry: entry_index,
-                    },
-                );
+                report.push_violation(StructuralViolation::DuplicateOperation {
+                    operation,
+                    first_entry,
+                    duplicate_entry: entry_index,
+                });
             } else {
-                report.unique_operations =
-                    report.unique_operations.saturating_add(1);
+                report.unique_operations = report.unique_operations.saturating_add(1);
             }
 
             if !view.source_contains_operation(operation) {
-                report.push_violation(
-                    StructuralViolation::UnknownSourceOperation {
-                        operation,
-                        entry_index,
-                    },
-                );
+                report.push_violation(StructuralViolation::UnknownSourceOperation {
+                    operation,
+                    entry_index,
+                });
             }
 
             if let Some(reason) = view.structural_error(entry_index) {
-                report.push_violation(
-                    StructuralViolation::InvalidOperationStructure {
-                        operation,
-                        entry_index,
-                        reason,
-                    },
-                );
+                report.push_violation(StructuralViolation::InvalidOperationStructure {
+                    operation,
+                    entry_index,
+                    reason,
+                });
             }
 
             Self::verify_operands(view, operation, entry_index, &mut report);
         }
 
-        Self::verify_required_source_coverage(
-            view,
-            &seen_operations,
-            &mut report,
-        );
+        Self::verify_required_source_coverage(view, &seen_operations, &mut report);
 
         Ok(report)
     }
@@ -754,26 +712,18 @@ impl StructuralVerifier {
                     duplicate_operations: 0,
                     qubit_operands_checked: 0,
                     violation_count: 1,
-                    violations: vec![
-                        StructuralViolation::InvalidOperationStructure {
-                            operation: Self::zero_operation_id(),
-                            entry_index: 0,
-                            reason:
-                                "structural verification view failed"
-                                    .to_owned(),
-                        },
-                    ],
+                    violations: vec![StructuralViolation::InvalidOperationStructure {
+                        operation: Self::zero_operation_id(),
+                        entry_index: 0,
+                        reason: "structural verification view failed".to_owned(),
+                    }],
                 })
             }
         }
     }
 
     /// Finds the first occurrence of an operation before the current entry.
-    fn find_first_occurrence<V>(
-        view: &V,
-        operation: OperationId,
-        current_entry: usize,
-    ) -> usize
+    fn find_first_occurrence<V>(view: &V, operation: OperationId, current_entry: usize) -> usize
     where
         V: StructuralScheduleView + ?Sized,
     {
@@ -795,101 +745,81 @@ impl StructuralVerifier {
         operation: OperationId,
         entry_index: usize,
         report: &mut StructuralVerificationReport,
-    )
-    where
+    ) where
         V: StructuralScheduleView + ?Sized,
     {
         let Some(operands) = view.qubit_operands(entry_index) else {
             // An operation with no operand collection is treated as an
             // adapter-level structural failure, not as an empty operand list.
-            report.push_violation(
-                StructuralViolation::MissingOperands {
-                    operation,
-                    entry_index,
-                },
-            );
+            report.push_violation(StructuralViolation::MissingOperands {
+                operation,
+                entry_index,
+            });
             return;
         };
 
         let observed = operands.len();
 
         if observed == 0 && !view.zero_operands_are_valid(entry_index) {
-            report.push_violation(
-                StructuralViolation::MissingOperands {
-                    operation,
-                    entry_index,
-                },
-            );
+            report.push_violation(StructuralViolation::MissingOperands {
+                operation,
+                entry_index,
+            });
         }
 
         if let Some(declared) = view.declared_operand_count(entry_index) {
             if declared != observed {
-                report.push_violation(
-                    StructuralViolation::OperandCountMismatch {
-                        operation,
-                        entry_index,
-                        declared,
-                        observed,
-                    },
-                );
+                report.push_violation(StructuralViolation::OperandCountMismatch {
+                    operation,
+                    entry_index,
+                    declared,
+                    observed,
+                });
             }
         }
 
-        report.qubit_operands_checked = report
-            .qubit_operands_checked
-            .saturating_add(observed);
+        report.qubit_operands_checked = report.qubit_operands_checked.saturating_add(observed);
 
-        let duplicate_operands_are_valid =
-            view.duplicate_qubit_operands_are_valid(entry_index);
+        let duplicate_operands_are_valid = view.duplicate_qubit_operands_are_valid(entry_index);
 
         if duplicate_operands_are_valid {
             for (operand_index, qubit) in operands.iter().enumerate() {
                 if !view.contains_qubit(qubit) {
-                    report.push_violation(
-                        StructuralViolation::InvalidQubitOperand {
-                            operation,
-                            entry_index,
-                            operand_index,
-                            qubit: *qubit,
-                        },
-                    );
+                    report.push_violation(StructuralViolation::InvalidQubitOperand {
+                        operation,
+                        entry_index,
+                        operand_index,
+                        qubit: *qubit,
+                    });
                 }
             }
 
             return;
         }
 
-        let mut seen_qubits: HashSet<QubitId> =
-            HashSet::with_capacity(observed);
+        let mut seen_qubits: HashSet<QubitId> = HashSet::with_capacity(observed);
 
         for (operand_index, qubit) in operands.iter().enumerate() {
             if !view.contains_qubit(qubit) {
-                report.push_violation(
-                    StructuralViolation::InvalidQubitOperand {
-                        operation,
-                        entry_index,
-                        operand_index,
-                        qubit: *qubit,
-                    },
-                );
+                report.push_violation(StructuralViolation::InvalidQubitOperand {
+                    operation,
+                    entry_index,
+                    operand_index,
+                    qubit: *qubit,
+                });
             }
 
             if !seen_qubits.insert(*qubit) {
-                let first_operand = Self::find_first_qubit_occurrence(
-                    operands,
-                    *qubit,
-                    operand_index,
-                );
+                let first_operand =
+                    Self::find_first_qubit_occurrence(operands, *qubit, operand_index);
 
-                report.push_violation(
-                    StructuralViolation::DuplicateQubitOperand {
-                        operation,
-                        entry_index,
-                        first_operand,
-                        duplicate_operand: operand_index,
-                        qubit: *qubit,
-                    },
-                );
+                report.push_violation(StructuralViolation::DuplicateQubitOperand {
+                    operation,
+                    entry_index,
+                    first_operand,
+                    duplicate_operand: operand_index,
+                    qubit: *qubit,
+                });
             }
         }
     }
@@ -915,8 +845,7 @@ impl StructuralVerifier {
         view: &V,
         seen_operations: &HashSet<OperationId>,
         report: &mut StructuralVerificationReport,
-    )
-    where
+    ) where
         V: StructuralScheduleView + ?Sized,
     {
         for operation in view.required_source_operations() {
@@ -925,12 +854,10 @@ impl StructuralVerifier {
                 // `source_contains_operation`. Surface that inconsistency
                 // through the same stable structural diagnostic instead of
                 // silently trusting either side.
-                report.push_violation(
-                    StructuralViolation::UnknownSourceOperation {
-                        operation,
-                        entry_index: 0,
-                    },
-                );
+                report.push_violation(StructuralViolation::UnknownSourceOperation {
+                    operation,
+                    entry_index: 0,
+                });
 
                 continue;
             }
@@ -938,11 +865,7 @@ impl StructuralVerifier {
             if !seen_operations.contains(&operation)
                 && view.requires_exactly_one_schedule_entry(operation)
             {
-                report.push_violation(
-                    StructuralViolation::MissingScheduledOperation {
-                        operation,
-                    },
-                );
+                report.push_violation(StructuralViolation::MissingScheduledOperation { operation });
             }
         }
 
@@ -1000,9 +923,7 @@ impl StructuralVerifier {
 ///
 /// This free function is the preferred API for call sites that do not need to
 /// retain a verifier instance.
-pub fn verify<V>(
-    view: &V,
-) -> StructuralResult<StructuralVerificationReport>
+pub fn verify<V>(view: &V) -> StructuralResult<StructuralVerificationReport>
 where
     V: StructuralScheduleView + ?Sized,
 {
@@ -1013,9 +934,7 @@ where
 ///
 /// Unlike `verify`, this API distinguishes verification-process errors from
 /// schedule violations using `StructuralResult`.
-pub fn verify_strict<V>(
-    view: &V,
-) -> StructuralResult<StructuralVerificationReport>
+pub fn verify_strict<V>(view: &V) -> StructuralResult<StructuralVerificationReport>
 where
     V: StructuralScheduleView + ?Sized,
 {
@@ -1073,47 +992,30 @@ mod tests {
         }
 
         fn operation_id(&self, entry_index: usize) -> Option<OperationId> {
-            self.operations
-                .get(entry_index)
-                .copied()
-                .flatten()
+            self.operations.get(entry_index).copied().flatten()
         }
 
         fn source_contains_operation(&self, operation: OperationId) -> bool {
             self.source.contains(&operation)
         }
 
-        fn requires_exactly_one_schedule_entry(
-            &self,
-            operation: OperationId,
-        ) -> bool {
+        fn requires_exactly_one_schedule_entry(&self, operation: OperationId) -> bool {
             self.source.contains(&operation)
         }
 
-        fn required_source_operations(
-            &self,
-        ) -> Box<dyn Iterator<Item = OperationId> + '_> {
+        fn required_source_operations(&self) -> Box<dyn Iterator<Item = OperationId> + '_> {
             Box::new(self.source.iter().copied())
         }
 
-        fn qubit_operands(
-            &self,
-            entry_index: usize,
-        ) -> Option<&[QubitId]> {
+        fn qubit_operands(&self, entry_index: usize) -> Option<&[QubitId]> {
             self.operands.get(entry_index).map(Vec::as_slice)
         }
 
-        fn declared_operand_count(
-            &self,
-            _entry_index: usize,
-        ) -> Option<usize> {
+        fn declared_operand_count(&self, _entry_index: usize) -> Option<usize> {
             None
         }
 
-        fn zero_operands_are_valid(
-            &self,
-            _entry_index: usize,
-        ) -> bool {
+        fn zero_operands_are_valid(&self, _entry_index: usize) -> bool {
             false
         }
 

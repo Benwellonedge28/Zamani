@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -113,10 +112,7 @@ use core::fmt;
 use std::error::Error;
 
 use crate::frontend::semantic::capabilities::evidence::{
-    CapabilityEvidence,
-    CapabilityEvidenceError,
-    CapabilityEvidenceResult,
-    CapabilityEvidenceSet,
+    CapabilityEvidence, CapabilityEvidenceError, CapabilityEvidenceResult, CapabilityEvidenceSet,
     EvidenceSubject,
 };
 use crate::frontend::semantic::capabilities::model::CapabilityRequirement;
@@ -135,8 +131,7 @@ pub use crate::frontend::semantic::capabilities::model::CapabilityRequirement as
 pub use crate::frontend::semantic::capabilities::evidence::CapabilityEvidenceStatus;
 
 /// Stable architectural identity for this module.
-pub const HYBRID_CAPABILITIES_MODULE_NAME: &str =
-    "zamani.hybrid.resources.capabilities";
+pub const HYBRID_CAPABILITIES_MODULE_NAME: &str = "zamani.hybrid.resources.capabilities";
 
 /// Version of this module's in-memory scope-view contract.
 ///
@@ -267,10 +262,7 @@ impl HybridCapabilityView {
     ///
     /// A record for another subject is rejected. The existing view remains
     /// unchanged on failure.
-    pub fn insert(
-        &mut self,
-        evidence: CapabilityEvidence,
-    ) -> Result<bool, HybridCapabilityError> {
+    pub fn insert(&mut self, evidence: CapabilityEvidence) -> Result<bool, HybridCapabilityError> {
         self.ensure_subject(evidence.subject())?;
         evidence.validate()?;
 
@@ -286,10 +278,7 @@ impl HybridCapabilityView {
     /// remains unchanged.
     ///
     /// Exact duplicates are handled by the canonical evidence-set policy.
-    pub fn extend<I>(
-        &mut self,
-        records: I,
-    ) -> Result<(), HybridCapabilityError>
+    pub fn extend<I>(&mut self, records: I) -> Result<(), HybridCapabilityError>
     where
         I: IntoIterator<Item = CapabilityEvidence>,
     {
@@ -318,10 +307,7 @@ impl HybridCapabilityView {
     /// This method does not check resource quantities, allocation, scheduling,
     /// authorization, or complete target feasibility.
     #[must_use]
-    pub fn evaluate(
-        &self,
-        requirement: &CapabilityRequirement,
-    ) -> CapabilityEvidenceResult {
+    pub fn evaluate(&self, requirement: &CapabilityRequirement) -> CapabilityEvidenceResult {
         self.evidence.evaluate(&self.subject, requirement)
     }
 
@@ -341,10 +327,7 @@ impl HybridCapabilityView {
         Ok(())
     }
 
-    fn ensure_subject(
-        &self,
-        actual: &EvidenceSubject,
-    ) -> Result<(), HybridCapabilityError> {
+    fn ensure_subject(&self, actual: &EvidenceSubject) -> Result<(), HybridCapabilityError> {
         if actual == &self.subject {
             return Ok(());
         }
@@ -367,14 +350,10 @@ mod tests {
     }
 
     fn capability() -> CapabilityId {
-        CapabilityId::new("zamani.quantum", "measurement")
-            .expect("valid test capability")
+        CapabilityId::new("zamani.quantum", "measurement").expect("valid test capability")
     }
 
-    fn evidence(
-        scope: &str,
-        status: CapabilityEvidenceStatus,
-    ) -> CapabilityEvidence {
+    fn evidence(scope: &str, status: CapabilityEvidenceStatus) -> CapabilityEvidence {
         let origin = crate::frontend::semantic::capabilities::evidence::EvidenceOrigin::new(
             "test",
             "hybrid-capabilities-tests",
@@ -408,11 +387,8 @@ mod tests {
     #[test]
     fn matching_supported_evidence_satisfies_requirement() {
         let mut view = HybridCapabilityView::new(subject("test-target"));
-        view.insert(evidence(
-            "test-target",
-            CapabilityEvidenceStatus::Supported,
-        ))
-        .expect("matching evidence should be accepted");
+        view.insert(evidence("test-target", CapabilityEvidenceStatus::Supported))
+            .expect("matching evidence should be accepted");
 
         let requirement = CapabilityRequirement::new(capability());
 
@@ -427,10 +403,7 @@ mod tests {
     fn evidence_for_another_subject_is_rejected() {
         let mut view = HybridCapabilityView::new(subject("target-a"));
         let error = view
-            .insert(evidence(
-                "target-b",
-                CapabilityEvidenceStatus::Supported,
-            ))
+            .insert(evidence("target-b", CapabilityEvidenceStatus::Supported))
             .expect_err("cross-scope evidence must be rejected");
 
         assert!(matches!(
@@ -444,11 +417,8 @@ mod tests {
     fn contradictory_evidence_is_not_silently_overwritten() {
         let mut view = HybridCapabilityView::new(subject("test-target"));
 
-        view.insert(evidence(
-            "test-target",
-            CapabilityEvidenceStatus::Supported,
-        ))
-        .expect("supported evidence should be accepted");
+        view.insert(evidence("test-target", CapabilityEvidenceStatus::Supported))
+            .expect("supported evidence should be accepted");
 
         view.insert(evidence(
             "test-target",
@@ -468,11 +438,8 @@ mod tests {
     #[test]
     fn extending_with_wrong_scope_is_transactional() {
         let mut view = HybridCapabilityView::new(subject("target-a"));
-        view.insert(evidence(
-            "target-a",
-            CapabilityEvidenceStatus::Supported,
-        ))
-        .expect("initial evidence should be accepted");
+        view.insert(evidence("target-a", CapabilityEvidenceStatus::Supported))
+            .expect("initial evidence should be accepted");
 
         let before = view.clone();
 

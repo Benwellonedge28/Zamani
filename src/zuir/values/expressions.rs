@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -95,10 +94,7 @@
 use crate::zuir::ids::{SymbolId, ValueId};
 use crate::zuir::schema::types::QualifiedName;
 use crate::zuir::types::type_def::TypeRef;
-use crate::zuir::values::constants::{
-    ConstantValidationBudget,
-    ConstantValue,
-};
+use crate::zuir::values::constants::{ConstantValidationBudget, ConstantValue};
 
 use serde::{Deserialize, Serialize};
 use std::error::Error;
@@ -208,10 +204,7 @@ impl Expression {
 
                 ExpressionKind::ValueReference(_) => {}
 
-                ExpressionKind::Unary {
-                    operator,
-                    operand,
-                } => {
+                ExpressionKind::Unary { operator, operand } => {
                     operator
                         .validate()
                         .map_err(|_| ExpressionValidationError::InvalidQualifiedName)?;
@@ -263,11 +256,7 @@ impl Expression {
                         return Err(ExpressionValidationError::EmptyFieldName);
                     }
 
-                    add_text_bytes(
-                        &mut visited_text_bytes,
-                        field.len(),
-                        budget.max_text_bytes,
-                    )?;
+                    add_text_bytes(&mut visited_text_bytes, field.len(), budget.max_text_bytes)?;
 
                     push_child(&mut pending, aggregate, depth, budget)?;
                 }
@@ -295,9 +284,7 @@ impl Expression {
                     if let Some(conversion) = conversion {
                         conversion
                             .validate()
-                            .map_err(|_| {
-                                ExpressionValidationError::InvalidQualifiedName
-                            })?;
+                            .map_err(|_| ExpressionValidationError::InvalidQualifiedName)?;
 
                         add_text_bytes(
                             &mut visited_text_bytes,
@@ -413,9 +400,7 @@ pub enum ExpressionKind {
     /// An ordered aggregate expression, such as a tuple or vector literal.
     ///
     /// The declared semantic type determines the aggregate's interpretation.
-    Aggregate {
-        elements: Vec<Expression>,
-    },
+    Aggregate { elements: Vec<Expression> },
 
     /// Access to a named field of an aggregate expression.
     FieldAccess {
@@ -506,10 +491,7 @@ impl ExpressionValidationBudget {
 
     /// Create a policy with explicit expression-node and depth limits.
     #[must_use]
-    pub const fn new(
-        max_nodes: Option<usize>,
-        max_depth: Option<usize>,
-    ) -> Self {
+    pub const fn new(max_nodes: Option<usize>, max_depth: Option<usize>) -> Self {
         Self {
             max_nodes,
             max_depth,
@@ -528,10 +510,7 @@ impl ExpressionValidationBudget {
 
     /// Set the per-constant node budget.
     #[must_use]
-    pub const fn with_constant_node_budget(
-        mut self,
-        max_constant_nodes: Option<usize>,
-    ) -> Self {
+    pub const fn with_constant_node_budget(mut self, max_constant_nodes: Option<usize>) -> Self {
         self.max_constant_nodes = max_constant_nodes;
         self
     }
@@ -577,9 +556,7 @@ pub enum ExpressionValidationError {
     TextBudgetExceeded,
 
     /// The constant value has an invalid local representation.
-    InvalidConstant(
-        crate::zuir::values::constants::ConstantValidationError,
-    ),
+    InvalidConstant(crate::zuir::values::constants::ConstantValidationError),
 }
 
 impl fmt::Display for ExpressionValidationError {
@@ -588,18 +565,10 @@ impl fmt::Display for ExpressionValidationError {
             Self::InvalidQualifiedName => {
                 f.write_str("expression contains an invalid qualified name")
             }
-            Self::EmptyFieldName => {
-                f.write_str("field-access expression has an empty field name")
-            }
-            Self::CounterOverflow => {
-                f.write_str("expression validation counter overflowed")
-            }
-            Self::NodeBudgetExceeded => {
-                f.write_str("expression validation node budget exceeded")
-            }
-            Self::DepthBudgetExceeded => {
-                f.write_str("expression validation depth budget exceeded")
-            }
+            Self::EmptyFieldName => f.write_str("field-access expression has an empty field name"),
+            Self::CounterOverflow => f.write_str("expression validation counter overflowed"),
+            Self::NodeBudgetExceeded => f.write_str("expression validation node budget exceeded"),
+            Self::DepthBudgetExceeded => f.write_str("expression validation depth budget exceeded"),
             Self::TextBudgetExceeded => {
                 f.write_str("expression validation text-byte budget exceeded")
             }
@@ -664,10 +633,7 @@ mod tests {
     use crate::zuir::values::constants::ConstantValue;
 
     fn integer_type() -> TypeRef {
-        TypeRef::Named(
-            QualifiedName::parse("core::Integer")
-                .expect("valid qualified name"),
-        )
+        TypeRef::Named(QualifiedName::parse("core::Integer").expect("valid qualified name"))
     }
 
     fn operation(name: &str) -> QualifiedName {
@@ -676,8 +642,7 @@ mod tests {
 
     #[test]
     fn validates_a_constant_expression() {
-        let expression =
-            Expression::constant(integer_type(), ConstantValue::Boolean(true));
+        let expression = Expression::constant(integer_type(), ConstantValue::Boolean(true));
 
         assert!(expression.validate().is_ok());
     }
@@ -812,8 +777,7 @@ mod tests {
             },
         );
 
-        let budget =
-            ExpressionValidationBudget::unlimited().with_text_budget(Some(1));
+        let budget = ExpressionValidationBudget::unlimited().with_text_budget(Some(1));
 
         assert_eq!(
             expression.validate_with(&budget),

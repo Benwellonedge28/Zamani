@@ -165,14 +165,8 @@
 pub mod api;
 
 pub use api::{
-    analyze,
-    SemanticApiError,
-    SemanticDiagnostic,
-    SemanticModelState,
-    SemanticResult,
-    SemanticService,
-    SemanticStatus,
-    SEMANTIC_API_VERSION,
+    analyze, SemanticApiError, SemanticDiagnostic, SemanticModelState, SemanticResult,
+    SemanticService, SemanticStatus, SEMANTIC_API_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -185,8 +179,8 @@ pub use api::{
 
 pub mod config;
 pub mod context;
-pub mod session;
 pub mod pipeline;
+pub mod session;
 
 // -----------------------------------------------------------------------------
 // Canonical target-independent semantic model
@@ -198,12 +192,12 @@ pub mod model;
 // Shared semantic infrastructure
 // -----------------------------------------------------------------------------
 
+pub mod capabilities;
+pub mod contracts;
+pub mod effects;
+pub mod resources;
 pub mod symbols;
 pub mod types;
-pub mod effects;
-pub mod capabilities;
-pub mod resources;
-pub mod contracts;
 
 // -----------------------------------------------------------------------------
 // Computational-domain validation
@@ -219,10 +213,10 @@ pub mod domains;
 // General validation and shared compiler services
 // -----------------------------------------------------------------------------
 
-pub mod validation;
 pub mod diagnostics;
-pub mod traversal;
 pub mod incremental;
+pub mod traversal;
+pub mod validation;
 
 // -----------------------------------------------------------------------------
 // Test suite

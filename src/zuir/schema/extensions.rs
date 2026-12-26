@@ -163,9 +163,7 @@ impl fmt::Display for ExtensionError {
             Self::InvalidName(error) => {
                 write!(f, "invalid extension name: {error:?}")
             }
-            Self::EmptyIdentity => {
-                f.write_str("extension identity must not be empty")
-            }
+            Self::EmptyIdentity => f.write_str("extension identity must not be empty"),
             Self::InvalidVersionRequirement { reason } => {
                 write!(f, "invalid version requirement: {reason}")
             }
@@ -221,9 +219,7 @@ impl From<SchemaTypeError> for ExtensionError {
 /// Version components are unbounded by hardware-specific policy but are
 /// represented by `u64`, so values outside that representation are rejected
 /// during parsing rather than truncated.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ExtensionVersion {
     major: u64,
     minor: u64,
@@ -271,9 +267,7 @@ impl ExtensionVersion {
         let patch = parse_version_component(parts.next(), "patch")?;
 
         if parts.next().is_some() {
-            return Err(ExtensionError::InvalidText {
-                field: "version",
-            });
+            return Err(ExtensionError::InvalidText { field: "version" });
         }
 
         Ok(Self::new(major, minor, patch))
@@ -408,8 +402,7 @@ impl SchemaCompatibility {
     /// Check a version against this interval.
     #[must_use]
     pub fn accepts(self, candidate: ExtensionVersion) -> bool {
-        candidate >= self.minimum
-            && self.maximum.is_none_or(|upper| candidate <= upper)
+        candidate >= self.minimum && self.maximum.is_none_or(|upper| candidate <= upper)
     }
 
     /// Revalidate a decoded value.
@@ -432,9 +425,7 @@ impl SchemaCompatibility {
 /// These categories describe schema-level contributions. They do not form
 /// a closed list of computational operations. New operation names and
 /// domain-specific entities are expressed by their qualified names.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ContributionKind {
     /// Operation schema.
@@ -690,11 +681,11 @@ impl ExtensionManifest {
     ///
     /// Description text is descriptive metadata. It must never be treated
     /// as executable code or as a source of authorization.
-    pub fn set_description(
-        &mut self,
-        description: Option<String>,
-    ) -> Result<(), ExtensionError> {
-        if description.as_ref().is_some_and(|text| text.trim().is_empty()) {
+    pub fn set_description(&mut self, description: Option<String>) -> Result<(), ExtensionError> {
+        if description
+            .as_ref()
+            .is_some_and(|text| text.trim().is_empty())
+        {
             return Err(ExtensionError::InvalidText {
                 field: "description",
             });
@@ -712,9 +703,7 @@ impl ExtensionManifest {
         dependency.validate()?;
 
         if dependency.extension == self.identity {
-            return Err(ExtensionError::SelfDependency(
-                dependency.extension.clone(),
-            ));
+            return Err(ExtensionError::SelfDependency(dependency.extension.clone()));
         }
 
         if self
@@ -797,9 +786,7 @@ impl ExtensionManifest {
             dependency.validate()?;
 
             if dependency.extension == self.identity {
-                return Err(ExtensionError::SelfDependency(
-                    dependency.extension.clone(),
-                ));
+                return Err(ExtensionError::SelfDependency(dependency.extension.clone()));
             }
 
             if !dependency_names.insert(dependency.extension.clone()) {
@@ -840,10 +827,7 @@ impl ExtensionManifest {
 ///
 /// Segment comparison avoids unsafe string-prefix checks such as treating
 /// `vendor::math_extra` as part of `vendor::math`.
-fn is_within_namespace(
-    namespace: &QualifiedName,
-    candidate: &QualifiedName,
-) -> bool {
+fn is_within_namespace(namespace: &QualifiedName, candidate: &QualifiedName) -> bool {
     let namespace_segments = namespace.segments();
     let candidate_segments = candidate.segments();
 
@@ -901,14 +885,14 @@ mod tests {
     fn version_requirements_are_explicit() {
         let required = ExtensionVersion::new(2, 1, 0);
 
-        assert!(VersionRequirement::CompatibleMajor(required)
-            .matches(ExtensionVersion::new(2, 1, 1)));
-        assert!(!VersionRequirement::CompatibleMajor(required)
-            .matches(ExtensionVersion::new(3, 0, 0)));
-        assert!(VersionRequirement::AtLeast(required)
-            .matches(ExtensionVersion::new(3, 0, 0)));
-        assert!(!VersionRequirement::AtMost(required)
-            .matches(ExtensionVersion::new(2, 1, 1)));
+        assert!(
+            VersionRequirement::CompatibleMajor(required).matches(ExtensionVersion::new(2, 1, 1))
+        );
+        assert!(
+            !VersionRequirement::CompatibleMajor(required).matches(ExtensionVersion::new(3, 0, 0))
+        );
+        assert!(VersionRequirement::AtLeast(required).matches(ExtensionVersion::new(3, 0, 0)));
+        assert!(!VersionRequirement::AtMost(required).matches(ExtensionVersion::new(2, 1, 1)));
     }
 
     #[test]
@@ -961,12 +945,9 @@ mod tests {
     fn rejects_duplicate_dependencies() {
         let mut value = manifest();
 
-        let dependency = ExtensionDependency::new(
-            name("vendor_example::base"),
-            VersionRequirement::Any,
-            false,
-        )
-        .expect("valid dependency");
+        let dependency =
+            ExtensionDependency::new(name("vendor_example::base"), VersionRequirement::Any, false)
+                .expect("valid dependency");
 
         value
             .add_dependency(dependency.clone())
@@ -982,12 +963,9 @@ mod tests {
     fn rejects_self_dependency() {
         let mut value = manifest();
 
-        let dependency = ExtensionDependency::new(
-            name("vendor_example::math"),
-            VersionRequirement::Any,
-            false,
-        )
-        .expect("valid dependency declaration");
+        let dependency =
+            ExtensionDependency::new(name("vendor_example::math"), VersionRequirement::Any, false)
+                .expect("valid dependency declaration");
 
         assert!(matches!(
             value.add_dependency(dependency),
@@ -1029,9 +1007,7 @@ mod tests {
             .add_dependency(
                 ExtensionDependency::new(
                     name("vendor_example::base"),
-                    VersionRequirement::CompatibleMajor(
-                        ExtensionVersion::new(1, 0, 0),
-                    ),
+                    VersionRequirement::CompatibleMajor(ExtensionVersion::new(1, 0, 0)),
                     false,
                 )
                 .expect("valid dependency"),

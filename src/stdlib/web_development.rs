@@ -36,7 +36,7 @@ pub struct WebRouter {
 }
 impl WebRouter {
     pub fn new() -> Self {
-        WebRouter { 
+        WebRouter {
             routes: Vec::new(),
             middlewares: Vec::new(),
         }
@@ -52,7 +52,10 @@ impl WebRouter {
         self.middlewares.push(middleware.into());
     }
     pub fn serve_static(&self, path: &str, dir: &str) {
-        println!("[WebDev] Serving static files from '{}' at '{}'.", dir, path);
+        println!(
+            "[WebDev] Serving static files from '{}' at '{}'.",
+            dir, path
+        );
     }
     pub fn dispatch(&self, req: &HttpRequest) -> Option<&Route> {
         for mw in &self.middlewares {

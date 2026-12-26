@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -105,19 +104,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::hybrid::config::{BudgetKind, HybridConfig};
 use crate::hybrid::errors::HybridError;
-use crate::hybrid::graph::edges::{
-    EdgeKind,
-    EdgeValidationReport,
-    HybridEdge,
-    HybridEdgeSet,
-};
+use crate::hybrid::graph::edges::{EdgeKind, EdgeValidationReport, HybridEdge, HybridEdgeSet};
 use crate::hybrid::graph::model::HybridGraph;
-use crate::hybrid::ids::{
-    HybridDependencyId,
-    HybridEdgeId,
-    HybridGraphId,
-    HybridNodeId,
-};
+use crate::hybrid::ids::{HybridDependencyId, HybridEdgeId, HybridGraphId, HybridNodeId};
 
 /// The semantic category of a hybrid dependency.
 ///
@@ -266,10 +255,7 @@ impl<'a> HybridDependencyIndex<'a> {
     ///
     /// This is equivalent to `with_config` using the default configuration,
     /// whose operational budgets are unspecified unless configured.
-    pub fn new(
-        graph: &'a HybridGraph,
-        edge_set: &'a HybridEdgeSet,
-    ) -> Result<Self, HybridError> {
+    pub fn new(graph: &'a HybridGraph, edge_set: &'a HybridEdgeSet) -> Result<Self, HybridError> {
         Self::with_config(graph, edge_set, &HybridConfig::default())
     }
 
@@ -312,16 +298,10 @@ impl<'a> HybridDependencyIndex<'a> {
             .validate_against(graph)
             .map_err(|error| error.in_component("hybrid dependency index"))?;
 
-        let mut by_source: BTreeMap<HybridNodeId, Vec<&'a HybridEdge>> =
-            BTreeMap::new();
-        let mut by_target: BTreeMap<HybridNodeId, Vec<&'a HybridEdge>> =
-            BTreeMap::new();
-        let mut by_dependency: BTreeMap<
-            HybridDependencyId,
-            &'a HybridEdge,
-        > = BTreeMap::new();
-        let mut by_edge: BTreeMap<HybridEdgeId, &'a HybridEdge> =
-            BTreeMap::new();
+        let mut by_source: BTreeMap<HybridNodeId, Vec<&'a HybridEdge>> = BTreeMap::new();
+        let mut by_target: BTreeMap<HybridNodeId, Vec<&'a HybridEdge>> = BTreeMap::new();
+        let mut by_dependency: BTreeMap<HybridDependencyId, &'a HybridEdge> = BTreeMap::new();
+        let mut by_edge: BTreeMap<HybridEdgeId, &'a HybridEdge> = BTreeMap::new();
 
         for edge in edge_set.edges() {
             // `validate_against` has already checked endpoint existence and
@@ -416,10 +396,7 @@ impl<'a> HybridDependencyIndex<'a> {
 
     /// Return the edge associated with a graph-scoped dependency identity.
     #[must_use]
-    pub fn dependency(
-        &self,
-        id: HybridDependencyId,
-    ) -> Option<&'a HybridEdge> {
+    pub fn dependency(&self, id: HybridDependencyId) -> Option<&'a HybridEdge> {
         if id.graph() != self.graph_id {
             return None;
         }
@@ -432,10 +409,7 @@ impl<'a> HybridDependencyIndex<'a> {
     /// A source edge identifies a prerequisite/controller/causal predecessor;
     /// the precise meaning is determined by its edge kind.
     #[must_use]
-    pub fn outgoing(
-        &self,
-        node: HybridNodeId,
-    ) -> Vec<&'a HybridEdge> {
+    pub fn outgoing(&self, node: HybridNodeId) -> Vec<&'a HybridEdge> {
         if node.graph() != self.graph_id {
             return Vec::new();
         }
@@ -450,10 +424,7 @@ impl<'a> HybridDependencyIndex<'a> {
     /// These edges identify relationships that the target must preserve.
     /// They do not prove that the prerequisites have executed or completed.
     #[must_use]
-    pub fn incoming(
-        &self,
-        node: HybridNodeId,
-    ) -> Vec<&'a HybridEdge> {
+    pub fn incoming(&self, node: HybridNodeId) -> Vec<&'a HybridEdge> {
         if node.graph() != self.graph_id {
             return Vec::new();
         }
@@ -472,9 +443,7 @@ impl<'a> HybridDependencyIndex<'a> {
     ) -> Vec<&'a HybridEdge> {
         self.incoming(node)
             .into_iter()
-            .filter(|edge| {
-                classify_edge_kind(edge.kind()).semantics() == semantics
-            })
+            .filter(|edge| classify_edge_kind(edge.kind()).semantics() == semantics)
             .collect()
     }
 
@@ -487,9 +456,7 @@ impl<'a> HybridDependencyIndex<'a> {
     ) -> Vec<&'a HybridEdge> {
         self.outgoing(node)
             .into_iter()
-            .filter(|edge| {
-                classify_edge_kind(edge.kind()).semantics() == semantics
-            })
+            .filter(|edge| classify_edge_kind(edge.kind()).semantics() == semantics)
             .collect()
     }
 
@@ -503,10 +470,7 @@ impl<'a> HybridDependencyIndex<'a> {
 
     /// Return a canonical-order list of dependency IDs entering a node.
     #[must_use]
-    pub fn incoming_ids_canonical_order(
-        &self,
-        node: HybridNodeId,
-    ) -> Vec<HybridDependencyId> {
+    pub fn incoming_ids_canonical_order(&self, node: HybridNodeId) -> Vec<HybridDependencyId> {
         let mut ids: Vec<_> = self
             .incoming(node)
             .into_iter()
@@ -519,10 +483,7 @@ impl<'a> HybridDependencyIndex<'a> {
 
     /// Return a canonical-order list of dependency IDs leaving a node.
     #[must_use]
-    pub fn outgoing_ids_canonical_order(
-        &self,
-        node: HybridNodeId,
-    ) -> Vec<HybridDependencyId> {
+    pub fn outgoing_ids_canonical_order(&self, node: HybridNodeId) -> Vec<HybridDependencyId> {
         let mut ids: Vec<_> = self
             .outgoing(node)
             .into_iter()
@@ -539,9 +500,7 @@ impl<'a> HybridDependencyIndex<'a> {
     /// Required unknown extension semantics are expected to have been
     /// rejected by `HybridEdgeSet::validate_against`.
     #[must_use]
-    pub fn unresolved_optional_dependency_ids(
-        &self,
-    ) -> Vec<HybridDependencyId> {
+    pub fn unresolved_optional_dependency_ids(&self) -> Vec<HybridDependencyId> {
         let unresolved_edges: BTreeSet<HybridEdgeId> = self
             .validation_report
             .unresolved_optional_extensions
@@ -637,13 +596,9 @@ mod tests {
         )
         .expect("valid extension identity");
 
-        let classification =
-            classify_edge_kind(&EdgeKind::Extension(extension));
+        let classification = classify_edge_kind(&EdgeKind::Extension(extension));
 
-        assert_eq!(
-            classification.semantics(),
-            DependencySemantics::Extension
-        );
+        assert_eq!(classification.semantics(), DependencySemantics::Extension);
         assert!(classification.is_extension());
         assert_eq!(classification.extension_is_required(), Some(true));
 

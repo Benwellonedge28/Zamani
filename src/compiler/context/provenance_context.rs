@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -99,11 +98,7 @@ use std::error::Error;
 use std::fmt;
 use std::sync::{Arc, RwLock};
 
-use super::compilation_context::{
-    CancellationToken,
-    CompilationContext,
-    SourceIdentity,
-};
+use super::compilation_context::{CancellationToken, CompilationContext, SourceIdentity};
 
 use super::compilation_state::CompilationStateTracker;
 
@@ -117,31 +112,22 @@ use super::dependency_context::DependencyContext;
 pub const PROVENANCE_CONTEXT_API_VERSION: u16 = 1;
 
 /// Compatibility alias retained for existing compiler integrations.
-pub const PROVENANCE_CONTEXT_API_VERSION_ALIAS: u16 =
-    PROVENANCE_CONTEXT_API_VERSION;
+pub const PROVENANCE_CONTEXT_API_VERSION_ALIAS: u16 = PROVENANCE_CONTEXT_API_VERSION;
 
 /// Stable API version exposed through the context facade.
-pub const PROVENANCE_CONTEXT_API_VERSION_VALUE: u16 =
-    PROVENANCE_CONTEXT_API_VERSION;
+pub const PROVENANCE_CONTEXT_API_VERSION_VALUE: u16 = PROVENANCE_CONTEXT_API_VERSION;
 
 // ============================================================================
 // IDENTIFIER VALIDATION
 // ============================================================================
 
-fn validate_identifier(
-    value: &str,
-    description: &'static str,
-) -> Result<(), ProvenanceError> {
+fn validate_identifier(value: &str, description: &'static str) -> Result<(), ProvenanceError> {
     if value.trim().is_empty() {
-        return Err(ProvenanceError::EmptyIdentifier {
-            description,
-        });
+        return Err(ProvenanceError::EmptyIdentifier { description });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(ProvenanceError::InvalidIdentifier {
-            description,
-        });
+        return Err(ProvenanceError::InvalidIdentifier { description });
     }
 
     Ok(())
@@ -157,9 +143,7 @@ pub struct CompilationProvenanceId(Arc<str>);
 
 impl CompilationProvenanceId {
     /// Creates a compilation provenance identity.
-    pub fn new(
-        value: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let value = value.into();
 
         validate_identifier(value.as_ref(), "compilation identifier")?;
@@ -175,10 +159,7 @@ impl CompilationProvenanceId {
 }
 
 impl fmt::Display for CompilationProvenanceId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -193,9 +174,7 @@ pub struct ProvenanceEventId(Arc<str>);
 
 impl ProvenanceEventId {
     /// Creates an event identifier.
-    pub fn new(
-        value: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let value = value.into();
 
         validate_identifier(value.as_ref(), "event identifier")?;
@@ -211,10 +190,7 @@ impl ProvenanceEventId {
 }
 
 impl fmt::Display for ProvenanceEventId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -229,9 +205,7 @@ pub struct ProvenanceEventKind(Arc<str>);
 
 impl ProvenanceEventKind {
     /// Creates an event category.
-    pub fn new(
-        value: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let value = value.into();
 
         validate_identifier(value.as_ref(), "event kind")?;
@@ -247,10 +221,7 @@ impl ProvenanceEventKind {
 }
 
 impl fmt::Display for ProvenanceEventKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -268,9 +239,7 @@ pub struct ProvenanceActor {
 
 impl ProvenanceActor {
     /// Creates an actor identity.
-    pub fn new(
-        component: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(component: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let component = component.into();
 
         validate_identifier(component.as_ref(), "actor")?;
@@ -282,10 +251,7 @@ impl ProvenanceActor {
     }
 
     /// Attaches an optional actor version.
-    pub fn with_version(
-        mut self,
-        version: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn with_version(mut self, version: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let version = version.into();
 
         validate_identifier(version.as_ref(), "actor version")?;
@@ -322,9 +288,7 @@ pub struct SourceMapReference {
 
 impl SourceMapReference {
     /// Creates an opaque source-map locator.
-    pub fn new(
-        locator: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(locator: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let locator = locator.into();
 
         validate_identifier(locator.as_ref(), "source-map locator")?;
@@ -352,9 +316,7 @@ pub struct ProvenanceSourceReference {
 
 impl ProvenanceSourceReference {
     /// Creates a logical source reference.
-    pub fn new(
-        logical_name: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(logical_name: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let logical_name = logical_name.into();
 
         validate_identifier(logical_name.as_ref(), "source name")?;
@@ -366,10 +328,7 @@ impl ProvenanceSourceReference {
     }
 
     /// Attaches an opaque source-map reference.
-    pub fn with_source_map(
-        mut self,
-        source_map: SourceMapReference,
-    ) -> Self {
+    pub fn with_source_map(mut self, source_map: SourceMapReference) -> Self {
         self.source_map = Some(source_map);
         self
     }
@@ -399,15 +358,10 @@ pub struct SemanticContractReference {
 
 impl SemanticContractReference {
     /// Creates a semantic-contract reference.
-    pub fn new(
-        identifier: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(identifier: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let identifier = identifier.into();
 
-        validate_identifier(
-            identifier.as_ref(),
-            "semantic contract identifier",
-        )?;
+        validate_identifier(identifier.as_ref(), "semantic contract identifier")?;
 
         Ok(Self { identifier })
     }
@@ -433,15 +387,10 @@ pub struct ProvenanceTargetReference {
 
 impl ProvenanceTargetReference {
     /// Creates a target reference.
-    pub fn new(
-        identifier: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(identifier: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let identifier = identifier.into();
 
-        validate_identifier(
-            identifier.as_ref(),
-            "target identifier",
-        )?;
+        validate_identifier(identifier.as_ref(), "target identifier")?;
 
         Ok(Self { identifier })
     }
@@ -505,9 +454,7 @@ pub struct ArtifactKind(Arc<str>);
 
 impl ArtifactKind {
     /// Creates an artifact category.
-    pub fn new(
-        value: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let value = value.into();
 
         validate_identifier(value.as_ref(), "artifact kind")?;
@@ -556,10 +503,7 @@ impl ProvenanceArtifactReference {
     }
 
     /// Sets an optional artifact format.
-    pub fn with_format(
-        mut self,
-        format: impl Into<Arc<str>>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn with_format(mut self, format: impl Into<Arc<str>>) -> Result<Self, ProvenanceError> {
         let format = format.into();
 
         validate_identifier(format.as_ref(), "artifact format")?;
@@ -570,10 +514,7 @@ impl ProvenanceArtifactReference {
     }
 
     /// Attaches an externally calculated digest.
-    pub fn with_digest(
-        mut self,
-        digest: ContentDigest,
-    ) -> Self {
+    pub fn with_digest(mut self, digest: ContentDigest) -> Self {
         self.digest = Some(digest);
         self
     }
@@ -768,92 +709,63 @@ impl ProvenanceEvent {
     }
 
     /// Adds a causal parent.
-    pub fn with_parent(
-        mut self,
-        parent: ProvenanceEventId,
-    ) -> Self {
+    pub fn with_parent(mut self, parent: ProvenanceEventId) -> Self {
         self.parents.insert(parent);
         self
     }
 
     /// Adds a source reference.
-    pub fn with_source(
-        mut self,
-        source: ProvenanceSourceReference,
-    ) -> Self {
+    pub fn with_source(mut self, source: ProvenanceSourceReference) -> Self {
         self.sources.insert(source);
         self
     }
 
     /// Adds an input artifact.
-    pub fn with_input(
-        mut self,
-        artifact: ProvenanceArtifactReference,
-    ) -> Self {
+    pub fn with_input(mut self, artifact: ProvenanceArtifactReference) -> Self {
         self.inputs.insert(artifact);
         self
     }
 
     /// Adds an output artifact.
-    pub fn with_output(
-        mut self,
-        artifact: ProvenanceArtifactReference,
-    ) -> Self {
+    pub fn with_output(mut self, artifact: ProvenanceArtifactReference) -> Self {
         self.outputs.insert(artifact);
         self
     }
 
     /// Sets the semantic contract.
-    pub fn with_semantic_contract(
-        mut self,
-        contract: SemanticContractReference,
-    ) -> Self {
+    pub fn with_semantic_contract(mut self, contract: SemanticContractReference) -> Self {
         self.semantic_contract = Some(contract);
         self
     }
 
     /// Sets the target reference.
-    pub fn with_target(
-        mut self,
-        target: ProvenanceTargetReference,
-    ) -> Self {
+    pub fn with_target(mut self, target: ProvenanceTargetReference) -> Self {
         self.target = Some(target);
         self
     }
 
     /// Sets the determinism declaration.
-    pub fn with_determinism(
-        mut self,
-        determinism: ProvenanceDeterminism,
-    ) -> Self {
+    pub fn with_determinism(mut self, determinism: ProvenanceDeterminism) -> Self {
         self.determinism = determinism;
         self
     }
 
     /// Sets the outcome.
-    pub fn with_outcome(
-        mut self,
-        outcome: ProvenanceOutcome,
-    ) -> Self {
+    pub fn with_outcome(mut self, outcome: ProvenanceOutcome) -> Self {
         self.outcome = outcome;
         self
     }
 
     /// Adds an extension property.
-    pub fn with_property(
-        mut self,
-        property: ProvenanceProperty,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn with_property(mut self, property: ProvenanceProperty) -> Result<Self, ProvenanceError> {
         if self.properties.contains_key(property.key()) {
             return Err(ProvenanceError::DuplicateProperty {
                 key: Arc::from(property.key()),
             });
         }
 
-        self.properties.insert(
-            Arc::from(property.key()),
-            Arc::from(property.value()),
-        );
+        self.properties
+            .insert(Arc::from(property.key()), Arc::from(property.value()));
 
         Ok(self)
     }
@@ -899,30 +811,22 @@ impl ProvenanceEvent {
     }
 
     /// Returns causal parents.
-    pub fn parents(
-        &self,
-    ) -> impl Iterator<Item = &ProvenanceEventId> {
+    pub fn parents(&self) -> impl Iterator<Item = &ProvenanceEventId> {
         self.parents.iter()
     }
 
     /// Returns source references.
-    pub fn sources(
-        &self,
-    ) -> impl Iterator<Item = &ProvenanceSourceReference> {
+    pub fn sources(&self) -> impl Iterator<Item = &ProvenanceSourceReference> {
         self.sources.iter()
     }
 
     /// Returns input artifacts.
-    pub fn inputs(
-        &self,
-    ) -> impl Iterator<Item = &ProvenanceArtifactReference> {
+    pub fn inputs(&self) -> impl Iterator<Item = &ProvenanceArtifactReference> {
         self.inputs.iter()
     }
 
     /// Returns output artifacts.
-    pub fn outputs(
-        &self,
-    ) -> impl Iterator<Item = &ProvenanceArtifactReference> {
+    pub fn outputs(&self) -> impl Iterator<Item = &ProvenanceArtifactReference> {
         self.outputs.iter()
     }
 
@@ -951,12 +855,10 @@ impl ProvenanceEvent {
     }
 
     /// Returns properties in deterministic key order.
-    pub fn properties(
-        &self,
-    ) -> impl Iterator<Item = (&str, &str)> {
-        self.properties.iter().map(|(key, value)| {
-            (key.as_ref(), value.as_ref())
-        })
+    pub fn properties(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.properties
+            .iter()
+            .map(|(key, value)| (key.as_ref(), value.as_ref()))
     }
 
     /// Returns the optional description.
@@ -975,24 +877,16 @@ impl ProvenanceEvent {
 #[non_exhaustive]
 pub enum ProvenanceError {
     /// An identifier is empty.
-    EmptyIdentifier {
-        description: &'static str,
-    },
+    EmptyIdentifier { description: &'static str },
 
     /// An identifier contains invalid control characters.
-    InvalidIdentifier {
-        description: &'static str,
-    },
+    InvalidIdentifier { description: &'static str },
 
     /// An event identifier already exists with different contents.
-    DuplicateEvent {
-        event: ProvenanceEventId,
-    },
+    DuplicateEvent { event: ProvenanceEventId },
 
     /// An event references itself as a parent.
-    SelfParent {
-        event: ProvenanceEventId,
-    },
+    SelfParent { event: ProvenanceEventId },
 
     /// A causal parent is missing.
     UnknownParent {
@@ -1001,9 +895,7 @@ pub enum ProvenanceError {
     },
 
     /// The graph contains unresolved dependencies or a cycle.
-    UnresolvedParents {
-        events: Vec<ProvenanceEventId>,
-    },
+    UnresolvedParents { events: Vec<ProvenanceEventId> },
 
     /// An artifact has more than one producer.
     DuplicateArtifactProducer {
@@ -1013,14 +905,10 @@ pub enum ProvenanceError {
     },
 
     /// An artifact has conflicting metadata.
-    ConflictingArtifactMetadata {
-        artifact: String,
-    },
+    ConflictingArtifactMetadata { artifact: String },
 
     /// A property key occurs more than once.
-    DuplicateProperty {
-        key: Arc<str>,
-    },
+    DuplicateProperty { key: Arc<str> },
 
     /// A property value is invalid.
     InvalidPropertyValue,
@@ -1041,19 +929,14 @@ pub enum ProvenanceError {
     },
 
     /// An attached state tracker could not be read.
-    StateUnavailable {
-        message: Arc<str>,
-    },
+    StateUnavailable { message: Arc<str> },
 
     /// A builder was given incompatible integration state.
     InvalidBuilderConfiguration,
 }
 
 impl fmt::Display for ProvenanceError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { description } => {
                 write!(formatter, "{description} cannot be empty")
@@ -1098,27 +981,18 @@ impl fmt::Display for ProvenanceError {
             }
 
             Self::ConflictingArtifactMetadata { artifact } => {
-                write!(
-                    formatter,
-                    "conflicting artifact metadata: {artifact}"
-                )
+                write!(formatter, "conflicting artifact metadata: {artifact}")
             }
 
             Self::DuplicateProperty { key } => {
                 write!(formatter, "duplicate provenance property: {key}")
             }
 
-            Self::InvalidPropertyValue => {
-                formatter.write_str("invalid provenance property value")
-            }
+            Self::InvalidPropertyValue => formatter.write_str("invalid provenance property value"),
 
-            Self::InvalidDescription => {
-                formatter.write_str("invalid provenance description")
-            }
+            Self::InvalidDescription => formatter.write_str("invalid provenance description"),
 
-            Self::RevisionExhausted => {
-                formatter.write_str("provenance revision exhausted")
-            }
+            Self::RevisionExhausted => formatter.write_str("provenance revision exhausted"),
 
             Self::SynchronizationPoisoned => {
                 formatter.write_str("provenance ledger lock is poisoned")
@@ -1166,23 +1040,16 @@ impl ProvenanceLedgerData {
             .ok_or(ProvenanceError::RevisionExhausted)
     }
 
-    fn insert(
-        &mut self,
-        event: ProvenanceEvent,
-    ) -> ProvenanceResult<u64> {
+    fn insert(&mut self, event: ProvenanceEvent) -> ProvenanceResult<u64> {
         let identifier = event.identifier.clone();
 
         if self.events.contains_key(&identifier) {
-            return Err(ProvenanceError::DuplicateEvent {
-                event: identifier,
-            });
+            return Err(ProvenanceError::DuplicateEvent { event: identifier });
         }
 
         for parent in &event.parents {
             if parent == &identifier {
-                return Err(ProvenanceError::SelfParent {
-                    event: identifier,
-                });
+                return Err(ProvenanceError::SelfParent { event: identifier });
             }
 
             if !self.events.contains_key(parent) {
@@ -1197,16 +1064,12 @@ impl ProvenanceLedgerData {
 
         for output in &event.outputs {
             if !local_outputs.insert(output.identifier.clone()) {
-                return Err(
-                    ProvenanceError::ConflictingArtifactMetadata {
-                        artifact: output.identifier.to_string(),
-                    },
-                );
+                return Err(ProvenanceError::ConflictingArtifactMetadata {
+                    artifact: output.identifier.to_string(),
+                });
             }
 
-            if let Some(existing) =
-                self.artifact_producers.get(output.identifier.as_ref())
-            {
+            if let Some(existing) = self.artifact_producers.get(output.identifier.as_ref()) {
                 return Err(ProvenanceError::DuplicateArtifactProducer {
                     artifact: output.identifier.clone(),
                     existing_event: existing.clone(),
@@ -1219,10 +1082,8 @@ impl ProvenanceLedgerData {
 
         // All validation is complete before publication.
         for output in &event.outputs {
-            self.artifact_producers.insert(
-                output.identifier.clone(),
-                identifier.clone(),
-            );
+            self.artifact_producers
+                .insert(output.identifier.clone(), identifier.clone());
         }
 
         self.events.insert(identifier, event);
@@ -1257,8 +1118,7 @@ impl ProvenanceLedgerData {
         }
 
         let mut indegree = BTreeMap::new();
-        let mut children =
-            BTreeMap::<ProvenanceEventId, BTreeSet<ProvenanceEventId>>::new();
+        let mut children = BTreeMap::<ProvenanceEventId, BTreeSet<ProvenanceEventId>>::new();
 
         for (identifier, event) in &pending {
             let mut count = 0usize;
@@ -1281,9 +1141,9 @@ impl ProvenanceLedgerData {
                     });
                 }
 
-                count = count.checked_add(1).ok_or(
-                    ProvenanceError::RevisionExhausted
-                )?;
+                count = count
+                    .checked_add(1)
+                    .ok_or(ProvenanceError::RevisionExhausted)?;
 
                 children
                     .entry(parent.clone())
@@ -1305,28 +1165,31 @@ impl ProvenanceLedgerData {
         let mut processed = 0usize;
 
         while let Some(identifier) = ready.pop_first() {
-            let event = pending.get(&identifier)
-                .cloned()
-                .ok_or_else(|| ProvenanceError::UnresolvedParents {
+            let event = pending.get(&identifier).cloned().ok_or_else(|| {
+                ProvenanceError::UnresolvedParents {
                     events: vec![identifier.clone()],
-                })?;
+                }
+            })?;
 
             candidate.insert(event)?;
 
-            processed = processed.checked_add(1)
+            processed = processed
+                .checked_add(1)
                 .ok_or(ProvenanceError::RevisionExhausted)?;
 
             if let Some(dependents) = children.get(&identifier) {
                 for dependent in dependents {
-                    let degree = indegree.get_mut(dependent)
-                        .ok_or_else(|| ProvenanceError::UnresolvedParents {
+                    let degree = indegree.get_mut(dependent).ok_or_else(|| {
+                        ProvenanceError::UnresolvedParents {
                             events: vec![dependent.clone()],
-                        })?;
+                        }
+                    })?;
 
-                    *degree = degree.checked_sub(1)
-                        .ok_or_else(|| ProvenanceError::UnresolvedParents {
+                    *degree = degree.checked_sub(1).ok_or_else(|| {
+                        ProvenanceError::UnresolvedParents {
                             events: vec![dependent.clone()],
-                        })?;
+                        }
+                    })?;
 
                     if *degree == 0 {
                         ready.insert(dependent.clone());
@@ -1336,15 +1199,12 @@ impl ProvenanceLedgerData {
         }
 
         if processed != pending.len() {
-            let unresolved = indegree.into_iter()
-                .filter_map(|(id, degree)| {
-                    (degree != 0).then_some(id)
-                })
+            let unresolved = indegree
+                .into_iter()
+                .filter_map(|(id, degree)| (degree != 0).then_some(id))
                 .collect();
 
-            return Err(ProvenanceError::UnresolvedParents {
-                events: unresolved,
-            });
+            return Err(ProvenanceError::UnresolvedParents { events: unresolved });
         }
 
         // A successful empty/idempotent merge preserves the revision.
@@ -1393,36 +1253,25 @@ impl ProvenanceSnapshot {
     }
 
     /// Iterates events in deterministic identifier order.
-    pub fn events(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &ProvenanceEvent> {
+    pub fn events(&self) -> impl ExactSizeIterator<Item = &ProvenanceEvent> {
         self.events.values()
     }
 
     /// Retrieves an event.
     #[must_use]
-    pub fn event(
-        &self,
-        identifier: &ProvenanceEventId,
-    ) -> Option<&ProvenanceEvent> {
+    pub fn event(&self, identifier: &ProvenanceEventId) -> Option<&ProvenanceEvent> {
         self.events.get(identifier)
     }
 
     /// Returns whether an event exists.
     #[must_use]
-    pub fn contains_event(
-        &self,
-        identifier: &ProvenanceEventId,
-    ) -> bool {
+    pub fn contains_event(&self, identifier: &ProvenanceEventId) -> bool {
         self.events.contains_key(identifier)
     }
 
     /// Retrieves the producer of an artifact.
     #[must_use]
-    pub fn artifact_producer(
-        &self,
-        identifier: &str,
-    ) -> Option<&ProvenanceEventId> {
+    pub fn artifact_producer(&self, identifier: &str) -> Option<&ProvenanceEventId> {
         self.artifact_producers.get(identifier)
     }
 
@@ -1431,14 +1280,10 @@ impl ProvenanceSnapshot {
     /// Uses Kahn's algorithm with ordered ready events.
     ///
     /// Complexity: O((V + E) log V).
-    pub fn topological_events(
-        &self,
-    ) -> ProvenanceResult<Vec<&ProvenanceEvent>> {
-        let mut indegree =
-            BTreeMap::<ProvenanceEventId, usize>::new();
+    pub fn topological_events(&self) -> ProvenanceResult<Vec<&ProvenanceEvent>> {
+        let mut indegree = BTreeMap::<ProvenanceEventId, usize>::new();
 
-        let mut children =
-            BTreeMap::<ProvenanceEventId, BTreeSet<ProvenanceEventId>>::new();
+        let mut children = BTreeMap::<ProvenanceEventId, BTreeSet<ProvenanceEventId>>::new();
 
         for (identifier, event) in self.events.iter() {
             indegree.insert(identifier.clone(), event.parents.len());
@@ -1451,7 +1296,8 @@ impl ProvenanceSnapshot {
                     });
                 }
 
-                children.entry(parent.clone())
+                children
+                    .entry(parent.clone())
                     .or_default()
                     .insert(identifier.clone());
             }
@@ -1468,24 +1314,29 @@ impl ProvenanceSnapshot {
         let mut ordered = Vec::with_capacity(self.events.len());
 
         while let Some(identifier) = ready.pop_first() {
-            let event = self.events.get(&identifier)
-                .ok_or_else(|| ProvenanceError::UnresolvedParents {
-                    events: vec![identifier.clone()],
-                })?;
+            let event =
+                self.events
+                    .get(&identifier)
+                    .ok_or_else(|| ProvenanceError::UnresolvedParents {
+                        events: vec![identifier.clone()],
+                    })?;
 
             ordered.push(event);
 
             if let Some(dependents) = children.get(&identifier) {
                 for dependent in dependents {
-                    let count = indegree.get_mut(dependent)
-                        .ok_or_else(|| ProvenanceError::UnresolvedParents {
+                    let count = indegree.get_mut(dependent).ok_or_else(|| {
+                        ProvenanceError::UnresolvedParents {
                             events: vec![dependent.clone()],
-                        })?;
+                        }
+                    })?;
 
-                    *count = count.checked_sub(1)
-                        .ok_or_else(|| ProvenanceError::UnresolvedParents {
-                            events: vec![dependent.clone()],
-                        })?;
+                    *count =
+                        count
+                            .checked_sub(1)
+                            .ok_or_else(|| ProvenanceError::UnresolvedParents {
+                                events: vec![dependent.clone()],
+                            })?;
 
                     if *count == 0 {
                         ready.insert(dependent.clone());
@@ -1495,15 +1346,12 @@ impl ProvenanceSnapshot {
         }
 
         if ordered.len() != self.events.len() {
-            let unresolved = indegree.into_iter()
-                .filter_map(|(id, degree)| {
-                    (degree != 0).then_some(id)
-                })
+            let unresolved = indegree
+                .into_iter()
+                .filter_map(|(id, degree)| (degree != 0).then_some(id))
                 .collect();
 
-            return Err(ProvenanceError::UnresolvedParents {
-                events: unresolved,
-            });
+            return Err(ProvenanceError::UnresolvedParents { events: unresolved });
         }
 
         Ok(ordered)
@@ -1534,17 +1382,13 @@ pub struct ProvenanceContext {
 
 impl ProvenanceContext {
     /// Creates an empty provenance context.
-    pub fn new(
-        compilation: CompilationProvenanceId,
-    ) -> Self {
+    pub fn new(compilation: CompilationProvenanceId) -> Self {
         ProvenanceContextBuilder::new(compilation).build()
     }
 
     /// Creates a builder.
     #[must_use]
-    pub fn builder(
-        compilation: CompilationProvenanceId,
-    ) -> ProvenanceContextBuilder {
+    pub fn builder(compilation: CompilationProvenanceId) -> ProvenanceContextBuilder {
         ProvenanceContextBuilder::new(compilation)
     }
 
@@ -1598,21 +1442,21 @@ impl ProvenanceContext {
     ///
     /// Recording remains available after cancellation so that failure,
     /// rejection and cancellation outcomes can still be preserved.
-    pub fn record(
-        &self,
-        mut event: ProvenanceEvent,
-    ) -> ProvenanceResult<u64> {
+    pub fn record(&self, mut event: ProvenanceEvent) -> ProvenanceResult<u64> {
         if event.sources.is_empty() {
             if let Some(source) = &self.inner.primary_source {
-                event.sources.insert(
-                    ProvenanceSourceReference::new(
-                        Arc::<str>::from(source.logical_name()),
-                    )?,
-                );
+                event
+                    .sources
+                    .insert(ProvenanceSourceReference::new(Arc::<str>::from(
+                        source.logical_name(),
+                    ))?);
             }
         }
 
-        let mut ledger = self.inner.ledger.write()
+        let mut ledger = self
+            .inner
+            .ledger
+            .write()
             .map_err(|_| ProvenanceError::SynchronizationPoisoned)?;
 
         ledger.insert(event)
@@ -1620,22 +1464,26 @@ impl ProvenanceContext {
 
     /// Returns the current immutable snapshot.
     pub fn snapshot(&self) -> ProvenanceResult<ProvenanceSnapshot> {
-        let ledger = self.inner.ledger.read()
+        let ledger = self
+            .inner
+            .ledger
+            .read()
             .map_err(|_| ProvenanceError::SynchronizationPoisoned)?;
 
         Ok(ProvenanceSnapshot {
             compilation: self.inner.compilation.clone(),
             events: Arc::new(ledger.events.clone()),
-            artifact_producers: Arc::new(
-                ledger.artifact_producers.clone()
-            ),
+            artifact_producers: Arc::new(ledger.artifact_producers.clone()),
             revision: ledger.revision,
         })
     }
 
     /// Returns the current number of events.
     pub fn event_count(&self) -> ProvenanceResult<usize> {
-        let ledger = self.inner.ledger.read()
+        let ledger = self
+            .inner
+            .ledger
+            .read()
             .map_err(|_| ProvenanceError::SynchronizationPoisoned)?;
 
         Ok(ledger.events.len())
@@ -1643,7 +1491,10 @@ impl ProvenanceContext {
 
     /// Returns the current ledger revision.
     pub fn revision(&self) -> ProvenanceResult<u64> {
-        let ledger = self.inner.ledger.read()
+        let ledger = self
+            .inner
+            .ledger
+            .read()
             .map_err(|_| ProvenanceError::SynchronizationPoisoned)?;
 
         Ok(ledger.revision)
@@ -1652,20 +1503,18 @@ impl ProvenanceContext {
     /// Atomically merges an immutable snapshot.
     ///
     /// The snapshot must belong to the same compilation identity.
-    pub fn merge(
-        &self,
-        snapshot: &ProvenanceSnapshot,
-    ) -> ProvenanceResult<u64> {
+    pub fn merge(&self, snapshot: &ProvenanceSnapshot) -> ProvenanceResult<u64> {
         if self.inner.compilation != snapshot.compilation {
-            return Err(
-                ProvenanceError::CompilationIdentityMismatch {
-                    expected: self.inner.compilation.clone(),
-                    actual: snapshot.compilation.clone(),
-                },
-            );
+            return Err(ProvenanceError::CompilationIdentityMismatch {
+                expected: self.inner.compilation.clone(),
+                actual: snapshot.compilation.clone(),
+            });
         }
 
-        let mut ledger = self.inner.ledger.write()
+        let mut ledger = self
+            .inner
+            .ledger
+            .write()
             .map_err(|_| ProvenanceError::SynchronizationPoisoned)?;
 
         ledger.merge(&snapshot.events)
@@ -1695,9 +1544,7 @@ pub struct ProvenanceContextBuilder {
 impl ProvenanceContextBuilder {
     /// Creates a builder.
     #[must_use]
-    pub fn new(
-        compilation: CompilationProvenanceId,
-    ) -> Self {
+    pub fn new(compilation: CompilationProvenanceId) -> Self {
         Self {
             compilation,
             primary_source: None,
@@ -1709,50 +1556,35 @@ impl ProvenanceContextBuilder {
 
     /// Attaches the primary source identity.
     #[must_use]
-    pub fn source(
-        mut self,
-        source: SourceIdentity,
-    ) -> Self {
+    pub fn source(mut self, source: SourceIdentity) -> Self {
         self.primary_source = Some(source);
         self
     }
 
     /// Attaches an optional source identity.
     #[must_use]
-    pub fn optional_source(
-        mut self,
-        source: Option<SourceIdentity>,
-    ) -> Self {
+    pub fn optional_source(mut self, source: Option<SourceIdentity>) -> Self {
         self.primary_source = source;
         self
     }
 
     /// Attaches an existing dependency context.
     #[must_use]
-    pub fn dependencies(
-        mut self,
-        dependencies: DependencyContext,
-    ) -> Self {
+    pub fn dependencies(mut self, dependencies: DependencyContext) -> Self {
         self.dependencies = Some(dependencies);
         self
     }
 
     /// Shares an existing cancellation token.
     #[must_use]
-    pub fn cancellation_token(
-        mut self,
-        cancellation: CancellationToken,
-    ) -> Self {
+    pub fn cancellation_token(mut self, cancellation: CancellationToken) -> Self {
         self.cancellation = cancellation;
         self
     }
 
     /// Attaches a lifecycle tracker.
     #[must_use]
-    pub fn state_tracker(
-        mut self,
-        state: CompilationStateTracker,
-    ) -> Self {
+    pub fn state_tracker(mut self, state: CompilationStateTracker) -> Self {
         self.state = Some(state);
         self
     }
@@ -1793,21 +1625,17 @@ mod tests {
         ProvenanceEventKind::new("compiler.transformation").unwrap()
     }
 
-    fn event(
-        id: &str,
-        parents: &[&str],
-    ) -> ProvenanceEvent {
+    fn event(id: &str, parents: &[&str]) -> ProvenanceEvent {
         let mut value = ProvenanceEvent::new(
             ProvenanceEventId::new(id).unwrap(),
             kind(),
             actor(),
             "test.operation",
-        ).unwrap();
+        )
+        .unwrap();
 
         for parent in parents {
-            value = value.with_parent(
-                ProvenanceEventId::new(*parent).unwrap()
-            );
+            value = value.with_parent(ProvenanceEventId::new(*parent).unwrap());
         }
 
         value
@@ -1898,7 +1726,8 @@ mod tests {
         let snapshot = context.snapshot().unwrap();
         let order = snapshot.topological_events().unwrap();
 
-        let ids: Vec<_> = order.iter()
+        let ids: Vec<_> = order
+            .iter()
             .map(|event| event.identifier().as_str())
             .collect();
 
@@ -1942,9 +1771,8 @@ mod tests {
     fn rejects_different_compilation_identity() {
         let first = ProvenanceContext::new(compilation());
 
-        let second = ProvenanceContext::new(
-            CompilationProvenanceId::new("compilation:other").unwrap()
-        );
+        let second =
+            ProvenanceContext::new(CompilationProvenanceId::new("compilation:other").unwrap());
 
         assert!(matches!(
             first.merge(&second.snapshot().unwrap()),
@@ -1959,21 +1787,25 @@ mod tests {
         let artifact = ProvenanceArtifactReference::new(
             "artifact:module",
             ArtifactKind::new("classical.ir").unwrap(),
-        ).unwrap();
+        )
+        .unwrap();
 
         let event = ProvenanceEvent::new(
             ProvenanceEventId::new("event:producer").unwrap(),
             kind(),
             actor(),
             "emit.ir",
-        ).unwrap().with_output(artifact);
+        )
+        .unwrap()
+        .with_output(artifact);
 
         context.record(event).unwrap();
 
         let snapshot = context.snapshot().unwrap();
 
         assert_eq!(
-            snapshot.artifact_producer("artifact:module")
+            snapshot
+                .artifact_producer("artifact:module")
                 .unwrap()
                 .as_str(),
             "event:producer"
@@ -1985,10 +1817,8 @@ mod tests {
         let context = ProvenanceContext::new(compilation());
 
         let artifact = || {
-            ProvenanceArtifactReference::new(
-                "artifact:shared",
-                ArtifactKind::new("ir").unwrap(),
-            ).unwrap()
+            ProvenanceArtifactReference::new("artifact:shared", ArtifactKind::new("ir").unwrap())
+                .unwrap()
         };
 
         let first = ProvenanceEvent::new(
@@ -1996,14 +1826,18 @@ mod tests {
             kind(),
             actor(),
             "produce",
-        ).unwrap().with_output(artifact());
+        )
+        .unwrap()
+        .with_output(artifact());
 
         let second = ProvenanceEvent::new(
             ProvenanceEventId::new("event:second").unwrap(),
             kind(),
             actor(),
             "produce",
-        ).unwrap().with_output(artifact());
+        )
+        .unwrap()
+        .with_output(artifact());
 
         context.record(first).unwrap();
 
@@ -2019,8 +1853,7 @@ mod tests {
 
         context.cancellation_token().cancel();
 
-        let failure = event("event:cancelled", &[])
-            .with_outcome(ProvenanceOutcome::Failed);
+        let failure = event("event:cancelled", &[]).with_outcome(ProvenanceOutcome::Failed);
 
         context.record(failure).unwrap();
 
@@ -2041,28 +1874,26 @@ mod tests {
 
         let source = ProvenanceSourceReference::new("module::main")
             .unwrap()
-            .with_source_map(
-                SourceMapReference::new("source-map:main").unwrap()
-            );
+            .with_source_map(SourceMapReference::new("source-map:main").unwrap());
 
-        let contract =
-            SemanticContractReference::new("semantic:contract").unwrap();
+        let contract = SemanticContractReference::new("semantic:contract").unwrap();
 
         let value = ProvenanceEvent::new(
             ProvenanceEventId::new("event:semantic").unwrap(),
             kind(),
             actor(),
             "semantic.validation",
-        ).unwrap()
-            .with_source(source)
-            .with_semantic_contract(contract);
+        )
+        .unwrap()
+        .with_source(source)
+        .with_semantic_contract(contract);
 
         context.record(value).unwrap();
 
         let snapshot = context.snapshot().unwrap();
-        let stored = snapshot.event(
-            &ProvenanceEventId::new("event:semantic").unwrap()
-        ).unwrap();
+        let stored = snapshot
+            .event(&ProvenanceEventId::new("event:semantic").unwrap())
+            .unwrap();
 
         assert_eq!(stored.sources().count(), 1);
         assert!(stored.semantic_contract().is_some());

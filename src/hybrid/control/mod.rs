@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -116,38 +115,26 @@ pub mod conditions;
 // Structural control-flow API
 // -----------------------------------------------------------------------------
 
-pub use flow::{
-    ControlFlowForm,
-    HybridControlFlow,
-    HybridControlRegion,
-};
+pub use flow::{ControlFlowForm, HybridControlFlow, HybridControlRegion};
 
 // -----------------------------------------------------------------------------
 // Dependency-analysis API
 // -----------------------------------------------------------------------------
 
 pub use dependencies::{
-    classify_edge_kind,
-    DependencyClassification,
-    DependencySemantics,
-    HybridDependencyIndex,
+    classify_edge_kind, DependencyClassification, DependencySemantics, HybridDependencyIndex,
 };
 
 // -----------------------------------------------------------------------------
 // Feedback API
 // -----------------------------------------------------------------------------
 
-pub use feedback::{
-    HybridFeedbackFlow,
-    HybridFeedbackFlowSet,
-};
+pub use feedback::{HybridFeedbackFlow, HybridFeedbackFlowSet};
 
 // -----------------------------------------------------------------------------
 // Conditional-execution API
 // -----------------------------------------------------------------------------
 
 pub use conditions::{
-    CanonicalPredicateResolver,
-    ConditionalExecutionRequirement,
-    PredicateOutcome,
+    CanonicalPredicateResolver, ConditionalExecutionRequirement, PredicateOutcome,
 };

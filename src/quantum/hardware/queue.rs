@@ -477,17 +477,10 @@ impl QueueEntry {
         class: QueueClass,
         priority: QueuePriority,
     ) -> Result<Self, QueueError> {
-        let job_id = validate_identifier(
-            job_id.into(),
-            "job_id",
-            MAX_JOB_ID_LENGTH,
-        )?;
+        let job_id = validate_identifier(job_id.into(), "job_id", MAX_JOB_ID_LENGTH)?;
 
-        let backend_id = validate_identifier(
-            backend_id.into(),
-            "backend_id",
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        let backend_id =
+            validate_identifier(backend_id.into(), "backend_id", MAX_BACKEND_ID_LENGTH)?;
 
         if class == QueueClass::Reservation {
             return Err(QueueError::ReservationRequired);
@@ -512,17 +505,10 @@ impl QueueEntry {
         reservation_id: impl Into<String>,
         priority: QueuePriority,
     ) -> Result<Self, QueueError> {
-        let job_id = validate_identifier(
-            job_id.into(),
-            "job_id",
-            MAX_JOB_ID_LENGTH,
-        )?;
+        let job_id = validate_identifier(job_id.into(), "job_id", MAX_JOB_ID_LENGTH)?;
 
-        let backend_id = validate_identifier(
-            backend_id.into(),
-            "backend_id",
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        let backend_id =
+            validate_identifier(backend_id.into(), "backend_id", MAX_BACKEND_ID_LENGTH)?;
 
         let reservation_id = validate_identifier(
             reservation_id.into(),
@@ -563,9 +549,7 @@ impl QueueEntry {
 
         validate_metadata(&key, &value)?;
 
-        if self.metadata.len() >= MAX_METADATA_PROPERTIES
-            && !self.metadata.contains_key(&key)
-        {
+        if self.metadata.len() >= MAX_METADATA_PROPERTIES && !self.metadata.contains_key(&key) {
             return Err(QueueError::MetadataLimitExceeded {
                 maximum: MAX_METADATA_PROPERTIES,
             });
@@ -648,28 +632,19 @@ impl QueueConfig {
     }
 
     /// Sets maximum running-job count.
-    pub const fn with_max_concurrent_jobs(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_concurrent_jobs(mut self, maximum: usize) -> Self {
         self.max_concurrent_jobs = maximum;
         self
     }
 
     /// Controls reservation precedence.
-    pub const fn with_reservation_first(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_reservation_first(mut self, enabled: bool) -> Self {
         self.reservation_first = enabled;
         self
     }
 
     /// Controls queued cancellation.
-    pub const fn with_cancellation(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_cancellation(mut self, enabled: bool) -> Self {
         self.cancellation_enabled = enabled;
         self
     }
@@ -939,9 +914,7 @@ impl fmt::Display for QueueError {
             Self::InvalidConfiguration { reason } => {
                 write!(formatter, "invalid queue configuration: {reason}")
             }
-            Self::NotAccepting => {
-                formatter.write_str("queue is not accepting new entries")
-            }
+            Self::NotAccepting => formatter.write_str("queue is not accepting new entries"),
             Self::QueueFull { maximum } => {
                 write!(formatter, "queue is full (maximum depth {maximum})")
             }
@@ -952,18 +925,11 @@ impl fmt::Display for QueueError {
                 write!(formatter, "job was not found in queue: {job_id}")
             }
             Self::InvalidState { job_id, state } => {
-                write!(
-                    formatter,
-                    "invalid queue state for job {job_id}: {state}"
-                )
+                write!(formatter, "invalid queue state for job {job_id}: {state}")
             }
-            Self::CancellationDisabled => {
-                formatter.write_str("queued cancellation is disabled")
-            }
+            Self::CancellationDisabled => formatter.write_str("queued cancellation is disabled"),
             Self::ReservationRequired => {
-                formatter.write_str(
-                    "reservation queue entries require a reservation identifier",
-                )
+                formatter.write_str("reservation queue entries require a reservation identifier")
             }
             Self::InvalidIdentifier { field, reason } => {
                 write!(formatter, "invalid {field}: {reason}")
@@ -980,12 +946,8 @@ impl fmt::Display for QueueError {
                     "metadata key appears to contain secret material: {key}"
                 )
             }
-            Self::LockPoisoned => {
-                formatter.write_str("queue lock is poisoned")
-            }
-            Self::SequenceExhausted => {
-                formatter.write_str("queue sequence number exhausted")
-            }
+            Self::LockPoisoned => formatter.write_str("queue lock is poisoned"),
+            Self::SequenceExhausted => formatter.write_str("queue sequence number exhausted"),
         }
     }
 }
@@ -1037,17 +999,10 @@ impl QuantumQueue {
     }
 
     /// Creates a queue with explicit configuration.
-    pub fn with_config(
-        name: impl Into<String>,
-        config: QueueConfig,
-    ) -> Result<Self, QueueError> {
+    pub fn with_config(name: impl Into<String>, config: QueueConfig) -> Result<Self, QueueError> {
         config.validate()?;
 
-        let name = validate_identifier(
-            name.into(),
-            "queue_name",
-            MAX_QUEUE_NAME_LENGTH,
-        )?;
+        let name = validate_identifier(name.into(), "queue_name", MAX_QUEUE_NAME_LENGTH)?;
 
         Ok(Self {
             state: Mutex::new(QueueState {
@@ -1070,11 +1025,8 @@ impl QuantumQueue {
         config: QueueConfig,
     ) -> Result<Self, QueueError> {
         let queue = Self::with_config(name, config)?;
-        let backend_id = validate_identifier(
-            backend_id.into(),
-            "backend_id",
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        let backend_id =
+            validate_identifier(backend_id.into(), "backend_id", MAX_BACKEND_ID_LENGTH)?;
 
         {
             let mut state = queue.lock()?;
@@ -1116,24 +1068,17 @@ impl QuantumQueue {
     ///
     /// The queue assigns a monotonic sequence number. If the job ID already
     /// exists, no mutation occurs.
-    pub fn enqueue(
-        &self,
-        mut entry: QueueEntry,
-    ) -> Result<QueuePosition, QueueError> {
+    pub fn enqueue(&self, mut entry: QueueEntry) -> Result<QueuePosition, QueueError> {
         let mut state = self.lock()?;
 
         if !state.accepting {
-            state.statistics.operation_errors =
-                state.statistics.operation_errors.saturating_add(1);
+            state.statistics.operation_errors = state.statistics.operation_errors.saturating_add(1);
 
             return Err(QueueError::NotAccepting);
         }
 
-        if state.config.max_depth != 0
-            && state.entries.len() >= state.config.max_depth
-        {
-            state.statistics.rejected_full =
-                state.statistics.rejected_full.saturating_add(1);
+        if state.config.max_depth != 0 && state.entries.len() >= state.config.max_depth {
+            state.statistics.rejected_full = state.statistics.rejected_full.saturating_add(1);
 
             return Err(QueueError::QueueFull {
                 maximum: state.config.max_depth,
@@ -1149,11 +1094,8 @@ impl QuantumQueue {
             });
         }
 
-        if entry.class == QueueClass::Reservation
-            && entry.reservation_id.is_none()
-        {
-            state.statistics.operation_errors =
-                state.statistics.operation_errors.saturating_add(1);
+        if entry.class == QueueClass::Reservation && entry.reservation_id.is_none() {
+            state.statistics.operation_errors = state.statistics.operation_errors.saturating_add(1);
 
             return Err(QueueError::ReservationRequired);
         }
@@ -1172,8 +1114,7 @@ impl QuantumQueue {
 
         state.entries.insert(job_id.clone(), entry);
 
-        state.statistics.enqueued =
-            state.statistics.enqueued.saturating_add(1);
+        state.statistics.enqueued = state.statistics.enqueued.saturating_add(1);
 
         position_locked(&state, &job_id)
     }
@@ -1193,8 +1134,7 @@ impl QuantumQueue {
         let mut state = self.lock()?;
 
         if state.config.max_concurrent_jobs != 0
-            && state.running_jobs.len()
-                >= state.config.max_concurrent_jobs
+            && state.running_jobs.len() >= state.config.max_concurrent_jobs
         {
             return Err(QueueError::QueueFull {
                 maximum: state.config.max_concurrent_jobs,
@@ -1220,8 +1160,7 @@ impl QuantumQueue {
 
         state.running_jobs.insert(entry.job_id.clone());
 
-        state.statistics.dispatched =
-            state.statistics.dispatched.saturating_add(1);
+        state.statistics.dispatched = state.statistics.dispatched.saturating_add(1);
 
         Ok(Some(entry))
     }
@@ -1230,10 +1169,7 @@ impl QuantumQueue {
     ///
     /// This does not alter the job lifecycle. `job.rs` owns the actual job
     /// state.
-    pub fn mark_finished(
-        &self,
-        job_id: &str,
-    ) -> Result<bool, QueueError> {
+    pub fn mark_finished(&self, job_id: &str) -> Result<bool, QueueError> {
         let mut state = self.lock()?;
         Ok(state.running_jobs.remove(job_id))
     }
@@ -1242,22 +1178,14 @@ impl QuantumQueue {
     ///
     /// This is useful when a remote provider reports that a job entered
     /// execution before the local queue observed the transition.
-    pub fn mark_running(
-        &self,
-        job_id: impl Into<String>,
-    ) -> Result<(), QueueError> {
-        let job_id = validate_identifier(
-            job_id.into(),
-            "job_id",
-            MAX_JOB_ID_LENGTH,
-        )?;
+    pub fn mark_running(&self, job_id: impl Into<String>) -> Result<(), QueueError> {
+        let job_id = validate_identifier(job_id.into(), "job_id", MAX_JOB_ID_LENGTH)?;
 
         let mut state = self.lock()?;
 
         if state.config.max_concurrent_jobs != 0
             && !state.running_jobs.contains(&job_id)
-            && state.running_jobs.len()
-                >= state.config.max_concurrent_jobs
+            && state.running_jobs.len() >= state.config.max_concurrent_jobs
         {
             return Err(QueueError::QueueFull {
                 maximum: state.config.max_concurrent_jobs,
@@ -1289,8 +1217,7 @@ impl QuantumQueue {
 
         entry.state = QueueEntryState::Cancelled;
 
-        state.statistics.cancelled =
-            state.statistics.cancelled.saturating_add(1);
+        state.statistics.cancelled = state.statistics.cancelled.saturating_add(1);
 
         Ok(entry)
     }
@@ -1301,18 +1228,12 @@ impl QuantumQueue {
     }
 
     /// Returns a queued entry by ID.
-    pub fn get(
-        &self,
-        job_id: &str,
-    ) -> Result<Option<QueueEntry>, QueueError> {
+    pub fn get(&self, job_id: &str) -> Result<Option<QueueEntry>, QueueError> {
         Ok(self.lock()?.entries.get(job_id).cloned())
     }
 
     /// Returns the current position of a queued job.
-    pub fn position(
-        &self,
-        job_id: &str,
-    ) -> Result<QueuePosition, QueueError> {
+    pub fn position(&self, job_id: &str) -> Result<QueuePosition, QueueError> {
         let state = self.lock()?;
         position_locked(&state, job_id)
     }
@@ -1346,12 +1267,7 @@ impl QuantumQueue {
 
     /// Returns all currently running job IDs in deterministic order.
     pub fn running_jobs(&self) -> Result<Vec<String>, QueueError> {
-        Ok(self
-            .lock()?
-            .running_jobs
-            .iter()
-            .cloned()
-            .collect())
+        Ok(self.lock()?.running_jobs.iter().cloned().collect())
     }
 
     /// Returns an immutable snapshot.
@@ -1409,10 +1325,7 @@ impl QuantumQueue {
     /// Removes a running marker without changing queue history.
     ///
     /// Returns whether the marker existed.
-    pub fn unmark_running(
-        &self,
-        job_id: &str,
-    ) -> Result<bool, QueueError> {
+    pub fn unmark_running(&self, job_id: &str) -> Result<bool, QueueError> {
         Ok(self.lock()?.running_jobs.remove(job_id))
     }
 
@@ -1422,8 +1335,7 @@ impl QuantumQueue {
     pub fn entries(&self) -> Result<Vec<QueueEntry>, QueueError> {
         let state = self.lock()?;
 
-        let mut entries: Vec<QueueEntry> =
-            state.entries.values().cloned().collect();
+        let mut entries: Vec<QueueEntry> = state.entries.values().cloned().collect();
 
         entries.sort_by(|left, right| {
             left.scheduling_key(state.config.reservation_first)
@@ -1468,10 +1380,7 @@ impl QuantumQueue {
             Ok(None)
         } else {
             Ok(Some(
-                state
-                    .config
-                    .max_depth
-                    .saturating_sub(state.entries.len()),
+                state.config.max_depth.saturating_sub(state.entries.len()),
             ))
         }
     }
@@ -1480,9 +1389,7 @@ impl QuantumQueue {
     /// running.
     ///
     /// `None` means unlimited.
-    pub fn remaining_running_capacity(
-        &self,
-    ) -> Result<Option<usize>, QueueError> {
+    pub fn remaining_running_capacity(&self) -> Result<Option<usize>, QueueError> {
         let state = self.lock()?;
 
         if state.config.max_concurrent_jobs == 0 {
@@ -1510,9 +1417,7 @@ impl QuantumQueue {
             });
         }
 
-        if state.entries.len() > state.config.max_depth
-            && state.config.max_depth != 0
-        {
+        if state.entries.len() > state.config.max_depth && state.config.max_depth != 0 {
             return Err(QueueError::InvalidConfiguration {
                 reason: "queue depth exceeds configured maximum",
             });
@@ -1539,9 +1444,7 @@ impl QuantumQueue {
                 });
             }
 
-            if entry.class == QueueClass::Reservation
-                && entry.reservation_id.is_none()
-            {
+            if entry.class == QueueClass::Reservation && entry.reservation_id.is_none() {
                 return Err(QueueError::InvalidConfiguration {
                     reason: "reservation entry has no reservation ID",
                 });
@@ -1575,23 +1478,14 @@ fn class_rank(class: QueueClass, reservation_first: bool) -> u8 {
     }
 }
 
-fn next_entry_locked<'a>(
-    state: &'a QueueState,
-) -> Option<&'a QueueEntry> {
+fn next_entry_locked<'a>(state: &'a QueueState) -> Option<&'a QueueEntry> {
     state.entries.values().min_by(|left, right| {
-        let left_class =
-            class_rank(left.class, state.config.reservation_first);
-        let right_class =
-            class_rank(right.class, state.config.reservation_first);
+        let left_class = class_rank(left.class, state.config.reservation_first);
+        let right_class = class_rank(right.class, state.config.reservation_first);
 
         right_class
             .cmp(&left_class)
-            .then_with(|| {
-                right
-                    .priority
-                    .value()
-                    .cmp(&left.priority.value())
-            })
+            .then_with(|| right.priority.value().cmp(&left.priority.value()))
             .then_with(|| left.sequence.cmp(&right.sequence))
     })
 }
@@ -1600,10 +1494,7 @@ fn next_job_id_locked(state: &QueueState) -> Option<String> {
     next_entry_locked(state).map(|entry| entry.job_id.clone())
 }
 
-fn position_locked(
-    state: &QueueState,
-    job_id: &str,
-) -> Result<QueuePosition, QueueError> {
+fn position_locked(state: &QueueState, job_id: &str) -> Result<QueuePosition, QueueError> {
     if !state.entries.contains_key(job_id) {
         return Err(QueueError::JobNotFound {
             job_id: job_id.to_string(),
@@ -1615,8 +1506,7 @@ fn position_locked(
         .get(job_id)
         .expect("entry existence checked immediately above");
 
-    let target_class =
-        class_rank(target.class, state.config.reservation_first);
+    let target_class = class_rank(target.class, state.config.reservation_first);
     let target_priority = target.priority.value();
     let target_sequence = target.sequence;
 
@@ -1628,14 +1518,10 @@ fn position_locked(
                 return false;
             }
 
-            let class = class_rank(
-                entry.class,
-                state.config.reservation_first,
-            );
+            let class = class_rank(entry.class, state.config.reservation_first);
 
             class > target_class
-                || (class == target_class
-                    && entry.priority.value() > target_priority)
+                || (class == target_class && entry.priority.value() > target_priority)
                 || (class == target_class
                     && entry.priority.value() == target_priority
                     && entry.sequence < target_sequence)
@@ -1699,10 +1585,7 @@ fn validate_identifier(
     Ok(value)
 }
 
-fn validate_metadata(
-    key: &str,
-    value: &str,
-) -> Result<(), QueueError> {
+fn validate_metadata(key: &str, value: &str) -> Result<(), QueueError> {
     if key.is_empty() || key.len() > MAX_METADATA_KEY_LENGTH {
         return Err(QueueError::InvalidIdentifier {
             field: "metadata_key",
@@ -1717,9 +1600,7 @@ fn validate_metadata(
         });
     }
 
-    if key.chars().any(char::is_control)
-        || value.chars().any(char::is_control)
-    {
+    if key.chars().any(char::is_control) || value.chars().any(char::is_control) {
         return Err(QueueError::InvalidIdentifier {
             field: "metadata",
             reason: "metadata must not contain control characters",
@@ -1812,17 +1693,9 @@ pub struct RemoteQueueSnapshot {
 impl RemoteQueueSnapshot {
     /// Validates remote queue observation.
     pub fn validate(&self) -> Result<(), QueueError> {
-        validate_identifier(
-            self.backend_id.clone(),
-            "backend_id",
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        validate_identifier(self.backend_id.clone(), "backend_id", MAX_BACKEND_ID_LENGTH)?;
 
-        validate_identifier(
-            self.queue_name.clone(),
-            "queue_name",
-            MAX_QUEUE_NAME_LENGTH,
-        )?;
+        validate_identifier(self.queue_name.clone(), "queue_name", MAX_QUEUE_NAME_LENGTH)?;
 
         if let Some(position) = self.position {
             if position.rank != position.ahead.saturating_add(1) {
@@ -1844,22 +1717,12 @@ impl RemoteQueueSnapshot {
 mod tests {
     use super::*;
 
-    fn normal(
-        id: &str,
-    ) -> QueueEntry {
-        QueueEntry::new(
-            id,
-            "local:qpu",
-            QueueClass::Normal,
-            QueuePriority::NORMAL,
-        )
-        .expect("test entry should be valid")
+    fn normal(id: &str) -> QueueEntry {
+        QueueEntry::new(id, "local:qpu", QueueClass::Normal, QueuePriority::NORMAL)
+            .expect("test entry should be valid")
     }
 
-    fn priority(
-        id: &str,
-        priority: u8,
-    ) -> QueueEntry {
+    fn priority(id: &str, priority: u8) -> QueueEntry {
         QueueEntry::new(
             id,
             "local:qpu",
@@ -1888,17 +1751,13 @@ mod tests {
 
     #[test]
     fn queue_preserves_fifo_with_equal_priority() {
-        let queue =
-            QuantumQueue::new("test").expect("queue should be valid");
+        let queue = QuantumQueue::new("test").expect("queue should be valid");
 
-        queue.enqueue(normal("job-a"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("job-a")).expect("enqueue should work");
 
-        queue.enqueue(normal("job-b"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("job-b")).expect("enqueue should work");
 
-        queue.enqueue(normal("job-c"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("job-c")).expect("enqueue should work");
 
         let entries = queue.entries().expect("entries should work");
 
@@ -1909,16 +1768,18 @@ mod tests {
 
     #[test]
     fn higher_priority_precedes_lower_priority() {
-        let queue =
-            QuantumQueue::new("test").expect("queue should be valid");
+        let queue = QuantumQueue::new("test").expect("queue should be valid");
 
-        queue.enqueue(normal("normal"))
+        queue
+            .enqueue(normal("normal"))
             .expect("enqueue should work");
 
-        queue.enqueue(priority("high", 200))
+        queue
+            .enqueue(priority("high", 200))
             .expect("enqueue should work");
 
-        queue.enqueue(priority("low", 50))
+        queue
+            .enqueue(priority("low", 50))
             .expect("enqueue should work");
 
         let first = queue
@@ -1931,13 +1792,14 @@ mod tests {
 
     #[test]
     fn equal_priority_remains_fifo() {
-        let queue =
-            QuantumQueue::new("test").expect("queue should be valid");
+        let queue = QuantumQueue::new("test").expect("queue should be valid");
 
-        queue.enqueue(priority("first", 100))
+        queue
+            .enqueue(priority("first", 100))
             .expect("enqueue should work");
 
-        queue.enqueue(priority("second", 100))
+        queue
+            .enqueue(priority("second", 100))
             .expect("enqueue should work");
 
         assert_eq!(
@@ -1951,21 +1813,17 @@ mod tests {
 
     #[test]
     fn queue_position_is_zero_based_ahead_and_one_based_rank() {
-        let queue =
-            QuantumQueue::new("test").expect("queue should be valid");
+        let queue = QuantumQueue::new("test").expect("queue should be valid");
 
-        queue.enqueue(normal("first"))
+        queue.enqueue(normal("first")).expect("enqueue should work");
+
+        queue
+            .enqueue(normal("second"))
             .expect("enqueue should work");
 
-        queue.enqueue(normal("second"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("third")).expect("enqueue should work");
 
-        queue.enqueue(normal("third"))
-            .expect("enqueue should work");
-
-        let position = queue
-            .position("third")
-            .expect("position should exist");
+        let position = queue.position("third").expect("position should exist");
 
         assert_eq!(position.ahead, 2);
         assert_eq!(position.rank, 3);
@@ -1973,18 +1831,15 @@ mod tests {
 
     #[test]
     fn cancellation_removes_only_requested_job() {
-        let queue =
-            QuantumQueue::new("test").expect("queue should be valid");
+        let queue = QuantumQueue::new("test").expect("queue should be valid");
 
-        queue.enqueue(normal("first"))
+        queue.enqueue(normal("first")).expect("enqueue should work");
+
+        queue
+            .enqueue(normal("second"))
             .expect("enqueue should work");
 
-        queue.enqueue(normal("second"))
-            .expect("enqueue should work");
-
-        let cancelled = queue
-            .cancel("first")
-            .expect("cancellation should work");
+        let cancelled = queue.cancel("first").expect("cancellation should work");
 
         assert_eq!(cancelled.state, QueueEntryState::Cancelled);
         assert!(!queue.contains("first").expect("contains should work"));
@@ -1993,55 +1848,41 @@ mod tests {
 
     #[test]
     fn duplicate_job_ids_are_rejected_without_replacing_existing_entry() {
-        let queue =
-            QuantumQueue::new("test").expect("queue should be valid");
+        let queue = QuantumQueue::new("test").expect("queue should be valid");
 
-        queue.enqueue(normal("same"))
+        queue
+            .enqueue(normal("same"))
             .expect("first enqueue should work");
 
         let result = queue.enqueue(normal("same"));
 
-        assert!(matches!(
-            result,
-            Err(QueueError::DuplicateJobId { .. })
-        ));
+        assert!(matches!(result, Err(QueueError::DuplicateJobId { .. })));
 
-        assert_eq!(
-            queue.len().expect("length should work"),
-            1
-        );
+        assert_eq!(queue.len().expect("length should work"), 1);
     }
 
     #[test]
     fn queue_capacity_is_enforced() {
         let config = QueueConfig::unlimited().with_max_depth(1);
 
-        let queue =
-            QuantumQueue::with_config("test", config)
-                .expect("queue should be valid");
+        let queue = QuantumQueue::with_config("test", config).expect("queue should be valid");
 
-        queue.enqueue(normal("first"))
+        queue
+            .enqueue(normal("first"))
             .expect("first enqueue should work");
 
         let result = queue.enqueue(normal("second"));
 
-        assert!(matches!(
-            result,
-            Err(QueueError::QueueFull { maximum: 1 })
-        ));
+        assert!(matches!(result, Err(QueueError::QueueFull { maximum: 1 })));
     }
 
     #[test]
     fn dispatch_moves_job_to_running_state() {
-        let config =
-            QueueConfig::unlimited().with_max_concurrent_jobs(1);
+        let config = QueueConfig::unlimited().with_max_concurrent_jobs(1);
 
-        let queue =
-            QuantumQueue::with_config("test", config)
-                .expect("queue should be valid");
+        let queue = QuantumQueue::with_config("test", config).expect("queue should be valid");
 
-        queue.enqueue(normal("job"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("job")).expect("enqueue should work");
 
         let dispatched = queue
             .dispatch_next()
@@ -2055,41 +1896,30 @@ mod tests {
 
     #[test]
     fn concurrent_job_limit_is_enforced() {
-        let config =
-            QueueConfig::unlimited().with_max_concurrent_jobs(1);
+        let config = QueueConfig::unlimited().with_max_concurrent_jobs(1);
 
-        let queue =
-            QuantumQueue::with_config("test", config)
-                .expect("queue should be valid");
+        let queue = QuantumQueue::with_config("test", config).expect("queue should be valid");
 
-        queue.enqueue(normal("first"))
+        queue.enqueue(normal("first")).expect("enqueue should work");
+
+        queue
+            .enqueue(normal("second"))
             .expect("enqueue should work");
 
-        queue.enqueue(normal("second"))
-            .expect("enqueue should work");
-
-        queue.dispatch_next()
-            .expect("first dispatch should work");
+        queue.dispatch_next().expect("first dispatch should work");
 
         let result = queue.dispatch_next();
 
-        assert!(matches!(
-            result,
-            Err(QueueError::QueueFull { maximum: 1 })
-        ));
+        assert!(matches!(result, Err(QueueError::QueueFull { maximum: 1 })));
     }
 
     #[test]
     fn finished_job_frees_running_capacity() {
-        let config =
-            QueueConfig::unlimited().with_max_concurrent_jobs(1);
+        let config = QueueConfig::unlimited().with_max_concurrent_jobs(1);
 
-        let queue =
-            QuantumQueue::with_config("test", config)
-                .expect("queue should be valid");
+        let queue = QuantumQueue::with_config("test", config).expect("queue should be valid");
 
-        queue.mark_running("job")
-            .expect("mark running should work");
+        queue.mark_running("job").expect("mark running should work");
 
         assert!(queue
             .mark_finished("job")
@@ -2112,47 +1942,38 @@ mod tests {
             QueuePriority::NORMAL,
         );
 
-        assert!(matches!(
-            result,
-            Err(QueueError::ReservationRequired)
-        ));
+        assert!(matches!(result, Err(QueueError::ReservationRequired)));
     }
 
     #[test]
     fn reservation_entries_can_be_created_with_reservation() {
-        let entry = QueueEntry::reservation(
-            "job",
-            "backend",
-            "reservation-1",
-            QueuePriority::NORMAL,
-        )
-        .expect("reservation entry should be valid");
+        let entry =
+            QueueEntry::reservation("job", "backend", "reservation-1", QueuePriority::NORMAL)
+                .expect("reservation entry should be valid");
 
         assert_eq!(entry.class, QueueClass::Reservation);
-        assert_eq!(
-            entry.reservation_id.as_deref(),
-            Some("reservation-1")
-        );
+        assert_eq!(entry.reservation_id.as_deref(), Some("reservation-1"));
     }
 
     #[test]
     fn reservation_precedence_is_deterministic() {
-        let queue =
-            QuantumQueue::new("test").expect("queue should be valid");
+        let queue = QuantumQueue::new("test").expect("queue should be valid");
 
-        queue.enqueue(normal("normal"))
+        queue
+            .enqueue(normal("normal"))
             .expect("enqueue should work");
 
-        queue.enqueue(
-            QueueEntry::reservation(
-                "reservation",
-                "backend",
-                "reservation-1",
-                QueuePriority::NORMAL,
+        queue
+            .enqueue(
+                QueueEntry::reservation(
+                    "reservation",
+                    "backend",
+                    "reservation-1",
+                    QueuePriority::NORMAL,
+                )
+                .expect("reservation entry should be valid"),
             )
-            .expect("reservation entry should be valid"),
-        )
-        .expect("enqueue should work");
+            .expect("enqueue should work");
 
         assert_eq!(
             queue
@@ -2165,26 +1986,25 @@ mod tests {
 
     #[test]
     fn reservation_precedence_can_be_disabled() {
-        let config =
-            QueueConfig::unlimited().with_reservation_first(false);
+        let config = QueueConfig::unlimited().with_reservation_first(false);
 
-        let queue =
-            QuantumQueue::with_config("test", config)
-                .expect("queue should be valid");
+        let queue = QuantumQueue::with_config("test", config).expect("queue should be valid");
 
-        queue.enqueue(normal("normal"))
+        queue
+            .enqueue(normal("normal"))
             .expect("enqueue should work");
 
-        queue.enqueue(
-            QueueEntry::reservation(
-                "reservation",
-                "backend",
-                "reservation-1",
-                QueuePriority::NORMAL,
+        queue
+            .enqueue(
+                QueueEntry::reservation(
+                    "reservation",
+                    "backend",
+                    "reservation-1",
+                    QueuePriority::NORMAL,
+                )
+                .expect("reservation entry should be valid"),
             )
-            .expect("reservation entry should be valid"),
-        )
-        .expect("enqueue should work");
+            .expect("enqueue should work");
 
         // With reservation precedence disabled, reservation entries share the
         // priority class with priority work. Normal work remains lower.
@@ -2201,24 +2021,16 @@ mod tests {
     fn queue_snapshot_is_consistent() {
         let config = QueueConfig::unlimited().with_max_depth(10);
 
-        let queue =
-            QuantumQueue::with_config("test", config)
-                .expect("queue should be valid");
+        let queue = QuantumQueue::with_config("test", config).expect("queue should be valid");
 
-        queue.enqueue(normal("one"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("one")).expect("enqueue should work");
 
-        queue.enqueue(normal("two"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("two")).expect("enqueue should work");
 
-        let snapshot =
-            queue.snapshot().expect("snapshot should work");
+        let snapshot = queue.snapshot().expect("snapshot should work");
 
         assert_eq!(snapshot.schema_id, QUEUE_SCHEMA_ID);
-        assert_eq!(
-            snapshot.schema_version,
-            QUEUE_SCHEMA_VERSION
-        );
+        assert_eq!(snapshot.schema_version, QUEUE_SCHEMA_VERSION);
         assert_eq!(snapshot.depth.total(), 2);
         assert_eq!(snapshot.max_depth, 10);
         assert!(snapshot.accepting);
@@ -2226,23 +2038,17 @@ mod tests {
 
     #[test]
     fn queue_statistics_are_monotonic() {
-        let queue =
-            QuantumQueue::new("test").expect("queue should be valid");
+        let queue = QuantumQueue::new("test").expect("queue should be valid");
 
-        queue.enqueue(normal("one"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("one")).expect("enqueue should work");
 
-        queue.enqueue(normal("two"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("two")).expect("enqueue should work");
 
-        queue.cancel("one")
-            .expect("cancellation should work");
+        queue.cancel("one").expect("cancellation should work");
 
-        queue.dispatch_next()
-            .expect("dispatch should work");
+        queue.dispatch_next().expect("dispatch should work");
 
-        let statistics =
-            queue.statistics().expect("statistics should work");
+        let statistics = queue.statistics().expect("statistics should work");
 
         assert_eq!(statistics.enqueued, 2);
         assert_eq!(statistics.cancelled, 1);
@@ -2251,20 +2057,15 @@ mod tests {
 
     #[test]
     fn drain_returns_cancelled_entries_in_sequence_order() {
-        let queue =
-            QuantumQueue::new("test").expect("queue should be valid");
+        let queue = QuantumQueue::new("test").expect("queue should be valid");
 
-        queue.enqueue(normal("one"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("one")).expect("enqueue should work");
 
-        queue.enqueue(normal("two"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("two")).expect("enqueue should work");
 
-        queue.enqueue(normal("three"))
-            .expect("enqueue should work");
+        queue.enqueue(normal("three")).expect("enqueue should work");
 
-        let entries =
-            queue.drain().expect("drain should work");
+        let entries = queue.drain().expect("drain should work");
 
         assert_eq!(entries.len(), 3);
         assert_eq!(entries[0].job_id, "one");
@@ -2280,32 +2081,19 @@ mod tests {
 
     #[test]
     fn metadata_rejects_secret_like_keys() {
-        let result = QueueEntry::new(
-            "job",
-            "backend",
-            QueueClass::Normal,
-            QueuePriority::NORMAL,
-        )
-        .expect("entry should be valid")
-        .with_metadata("api_key", "secret");
+        let result = QueueEntry::new("job", "backend", QueueClass::Normal, QueuePriority::NORMAL)
+            .expect("entry should be valid")
+            .with_metadata("api_key", "secret");
 
-        assert!(matches!(
-            result,
-            Err(QueueError::SecretLikeMetadata { .. })
-        ));
+        assert!(matches!(result, Err(QueueError::SecretLikeMetadata { .. })));
     }
 
     #[test]
     fn metadata_accepts_safe_keys() {
-        let entry = QueueEntry::new(
-            "job",
-            "backend",
-            QueueClass::Normal,
-            QueuePriority::NORMAL,
-        )
-        .expect("entry should be valid")
-        .with_metadata("compiler_version", "1.0")
-        .expect("metadata should be valid");
+        let entry = QueueEntry::new("job", "backend", QueueClass::Normal, QueuePriority::NORMAL)
+            .expect("entry should be valid")
+            .with_metadata("compiler_version", "1.0")
+            .expect("metadata should be valid");
 
         assert_eq!(
             entry.metadata.get("compiler_version"),
@@ -2315,17 +2103,9 @@ mod tests {
 
     #[test]
     fn invalid_identifiers_are_rejected() {
-        let result = QueueEntry::new(
-            "",
-            "backend",
-            QueueClass::Normal,
-            QueuePriority::NORMAL,
-        );
+        let result = QueueEntry::new("", "backend", QueueClass::Normal, QueuePriority::NORMAL);
 
-        assert!(matches!(
-            result,
-            Err(QueueError::InvalidIdentifier { .. })
-        ));
+        assert!(matches!(result, Err(QueueError::InvalidIdentifier { .. })));
     }
 
     #[test]
@@ -2354,10 +2134,7 @@ mod tests {
             priority_depth: Some(1),
             normal_depth: Some(3),
             reservation_depth: Some(0),
-            position: Some(QueuePosition {
-                ahead: 2,
-                rank: 99,
-            }),
+            position: Some(QueuePosition { ahead: 2, rank: 99 }),
             cancellation_supported: true,
             message: None,
         };
@@ -2367,20 +2144,17 @@ mod tests {
 
     #[test]
     fn queue_invariants_hold_after_normal_operations() {
-        let queue =
-            QuantumQueue::new("test").expect("queue should be valid");
+        let queue = QuantumQueue::new("test").expect("queue should be valid");
 
-        queue.enqueue(normal("one"))
+        queue.enqueue(normal("one")).expect("enqueue should work");
+
+        queue
+            .enqueue(priority("two", 100))
             .expect("enqueue should work");
 
-        queue.enqueue(priority("two", 100))
-            .expect("enqueue should work");
+        queue.cancel("one").expect("cancel should work");
 
-        queue.cancel("one")
-            .expect("cancel should work");
-
-        queue.dispatch_next()
-            .expect("dispatch should work");
+        queue.dispatch_next().expect("dispatch should work");
 
         assert!(queue.validate().is_ok());
     }
@@ -2390,10 +2164,7 @@ mod tests {
         use std::sync::Arc;
         use std::thread;
 
-        let queue = Arc::new(
-            QuantumQueue::new("concurrent")
-                .expect("queue should be valid"),
-        );
+        let queue = Arc::new(QuantumQueue::new("concurrent").expect("queue should be valid"));
 
         let mut handles = Vec::new();
 
@@ -2403,9 +2174,7 @@ mod tests {
             handles.push(thread::spawn(move || {
                 let id = format!("job-{index}");
 
-                queue
-                    .enqueue(normal(&id))
-                    .expect("enqueue should work");
+                queue.enqueue(normal(&id)).expect("enqueue should work");
             }));
         }
 
@@ -2413,23 +2182,17 @@ mod tests {
             handle.join().expect("worker should finish");
         }
 
-        assert_eq!(
-            queue.len().expect("length should work"),
-            8
-        );
+        assert_eq!(queue.len().expect("length should work"), 8);
 
         assert!(queue.validate().is_ok());
     }
 
     #[test]
     fn no_randomness_or_wall_clock_is_required_for_ordering() {
-        let queue =
-            QuantumQueue::new("deterministic")
-                .expect("queue should be valid");
+        let queue = QuantumQueue::new("deterministic").expect("queue should be valid");
 
         for id in ["a", "b", "c", "d"] {
-            queue.enqueue(normal(id))
-                .expect("enqueue should work");
+            queue.enqueue(normal(id)).expect("enqueue should work");
         }
 
         let first = queue

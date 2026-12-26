@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -281,11 +280,7 @@ pub struct StorageMetadata {
 impl StorageMetadata {
     /// Creates storage metadata.
     #[must_use]
-    pub fn new(
-        length: u64,
-        version: StorageVersion,
-        content_type: Option<String>,
-    ) -> Self {
+    pub fn new(length: u64, version: StorageVersion, content_type: Option<String>) -> Self {
         Self {
             length,
             version,
@@ -357,20 +352,14 @@ impl StorageWriteOptions {
 
     /// Requires the existing object's version to match.
     #[must_use]
-    pub fn if_version_matches(
-        mut self,
-        version: StorageVersion,
-    ) -> Self {
+    pub fn if_version_matches(mut self, version: StorageVersion) -> Self {
         self.condition = WriteCondition::MustMatch(version);
         self
     }
 
     /// Sets the content type.
     #[must_use]
-    pub fn with_content_type(
-        mut self,
-        content_type: impl Into<String>,
-    ) -> Self {
+    pub fn with_content_type(mut self, content_type: impl Into<String>) -> Self {
         self.content_type = Some(content_type.into());
         self
     }
@@ -521,10 +510,7 @@ impl StorageListRequest {
 
     /// Continues a previous listing operation.
     #[must_use]
-    pub fn with_continuation(
-        mut self,
-        token: StoragePageToken,
-    ) -> Self {
+    pub fn with_continuation(mut self, token: StoragePageToken) -> Self {
         self.continuation = Some(token);
         self
     }
@@ -605,10 +591,7 @@ pub trait StorageProvider: Send + Sync + 'static {
     ///
     /// Returns a structured standard-library error when the object
     /// cannot be opened or the provider cannot satisfy the operation.
-    fn open_read(
-        &self,
-        key: &StorageKey,
-    ) -> Result<Box<dyn StorageReader>>;
+    fn open_read(&self, key: &StorageKey) -> Result<Box<dyn StorageReader>>;
 
     /// Opens an object for streaming writes.
     ///
@@ -623,10 +606,7 @@ pub trait StorageProvider: Send + Sync + 'static {
     ) -> Result<Box<dyn StorageWriter>>;
 
     /// Returns metadata for an object, or `None` if it does not exist.
-    fn metadata(
-        &self,
-        key: &StorageKey,
-    ) -> Result<Option<StorageMetadata>>;
+    fn metadata(&self, key: &StorageKey) -> Result<Option<StorageMetadata>>;
 
     /// Deletes an object.
     ///
@@ -634,19 +614,13 @@ pub trait StorageProvider: Send + Sync + 'static {
     /// the provider confirms that no object existed.
     ///
     /// Provider-specific authorization and retention policies apply.
-    fn delete(
-        &self,
-        key: &StorageKey,
-    ) -> Result<bool>;
+    fn delete(&self, key: &StorageKey) -> Result<bool>;
 
     /// Lists one page of objects.
     ///
     /// The provider controls the interpretation of key prefixes,
     /// continuation tokens, and page-size support.
-    fn list(
-        &self,
-        request: &StorageListRequest,
-    ) -> Result<StoragePage>;
+    fn list(&self, request: &StorageListRequest) -> Result<StoragePage>;
 }
 
 // ============================================================================
@@ -678,9 +652,7 @@ impl Storage {
 
     /// Creates a storage handle from a shared provider.
     #[must_use]
-    pub fn from_shared(
-        provider: Arc<dyn StorageProvider>,
-    ) -> Self {
+    pub fn from_shared(provider: Arc<dyn StorageProvider>) -> Self {
         Self { provider }
     }
 
@@ -691,10 +663,7 @@ impl Storage {
     }
 
     /// Opens an object for streaming reads.
-    pub fn open_read(
-        &self,
-        key: &StorageKey,
-    ) -> Result<Box<dyn StorageReader>> {
+    pub fn open_read(&self, key: &StorageKey) -> Result<Box<dyn StorageReader>> {
         self.provider.open_read(key)
     }
 
@@ -710,10 +679,7 @@ impl Storage {
     }
 
     /// Returns metadata for an object, or `None` when absent.
-    pub fn metadata(
-        &self,
-        key: &StorageKey,
-    ) -> Result<Option<StorageMetadata>> {
+    pub fn metadata(&self, key: &StorageKey) -> Result<Option<StorageMetadata>> {
         self.provider.metadata(key)
     }
 
@@ -723,10 +689,7 @@ impl Storage {
     }
 
     /// Lists one page of objects.
-    pub fn list(
-        &self,
-        request: &StorageListRequest,
-    ) -> Result<StoragePage> {
+    pub fn list(&self, request: &StorageListRequest) -> Result<StoragePage> {
         self.provider.list(request)
     }
 }
@@ -739,11 +702,7 @@ impl Storage {
 ///
 /// The standard-library error module remains the authority for error
 /// classification, causality, context, and retryability.
-fn storage_error(
-    kind: ErrorKind,
-    message: impl Into<String>,
-    operation: &'static str,
-) -> Error {
+fn storage_error(kind: ErrorKind, message: impl Into<String>, operation: &'static str) -> Error {
     Error::new(kind, message)
         .in_component("stdlib.data.storage")
         .during_operation(operation)
@@ -766,21 +725,14 @@ mod tests {
         let error = result.expect_err("empty key must fail");
 
         assert_eq!(error.kind(), ErrorKind::InvalidInput);
-        assert_eq!(
-            error.component(),
-            Some("stdlib.data.storage")
-        );
+        assert_eq!(error.component(), Some("stdlib.data.storage"));
     }
 
     #[test]
     fn storage_key_preserves_provider_defined_value() {
-        let key = StorageKey::new("datasets/experiment/record-01")
-            .expect("valid key");
+        let key = StorageKey::new("datasets/experiment/record-01").expect("valid key");
 
-        assert_eq!(
-            key.as_str(),
-            "datasets/experiment/record-01"
-        );
+        assert_eq!(key.as_str(), "datasets/experiment/record-01");
     }
 
     #[test]
@@ -790,8 +742,7 @@ mod tests {
 
     #[test]
     fn storage_version_preserves_opaque_value() {
-        let version = StorageVersion::new("revision:alpha-17")
-            .expect("valid version");
+        let version = StorageVersion::new("revision:alpha-17").expect("valid version");
 
         assert_eq!(version.as_str(), "revision:alpha-17");
     }
@@ -810,10 +761,7 @@ mod tests {
             .create_only()
             .with_content_type("application/octet-stream");
 
-        assert_eq!(
-            options.condition,
-            WriteCondition::MustNotExist
-        );
+        assert_eq!(options.condition, WriteCondition::MustNotExist);
 
         assert_eq!(
             options.content_type.as_deref(),
@@ -823,38 +771,26 @@ mod tests {
 
     #[test]
     fn version_condition_is_preserved() {
-        let version = StorageVersion::new("v1")
-            .expect("valid version");
+        let version = StorageVersion::new("v1").expect("valid version");
 
-        let options = StorageWriteOptions::new()
-            .if_version_matches(version.clone());
+        let options = StorageWriteOptions::new().if_version_matches(version.clone());
 
-        assert_eq!(
-            options.condition,
-            WriteCondition::MustMatch(version)
-        );
+        assert_eq!(options.condition, WriteCondition::MustMatch(version));
     }
 
     #[test]
     fn listing_request_supports_provider_pagination() {
-        let prefix = StorageKey::new("datasets/")
-            .expect("valid prefix");
+        let prefix = StorageKey::new("datasets/").expect("valid prefix");
 
-        let token = StoragePageToken::new("continuation-1")
-            .expect("valid token");
+        let token = StoragePageToken::new("continuation-1").expect("valid token");
 
         let request = StorageListRequest::new()
             .with_prefix(prefix.clone())
-            .with_page_size(
-                NonZeroUsize::new(128).expect("non-zero page size")
-            )
+            .with_page_size(NonZeroUsize::new(128).expect("non-zero page size"))
             .with_continuation(token.clone());
 
         assert_eq!(request.prefix, Some(prefix));
-        assert_eq!(
-            request.page_size.map(NonZeroUsize::get),
-            Some(128)
-        );
+        assert_eq!(request.page_size.map(NonZeroUsize::get), Some(128));
         assert_eq!(request.continuation, Some(token));
     }
 
@@ -869,8 +805,7 @@ mod tests {
 
     #[test]
     fn metadata_preserves_large_object_length() {
-        let version = StorageVersion::new("generation-1")
-            .expect("valid version");
+        let version = StorageVersion::new("generation-1").expect("valid version");
 
         let metadata = StorageMetadata::new(
             u64::MAX,
@@ -883,17 +818,11 @@ mod tests {
 
     #[test]
     fn page_can_represent_final_and_continuing_results() {
-        let version = StorageVersion::new("v1")
-            .expect("valid version");
+        let version = StorageVersion::new("v1").expect("valid version");
 
         let entry = StorageEntry {
-            key: StorageKey::new("records/one")
-                .expect("valid key"),
-            metadata: StorageMetadata::new(
-                12,
-                version,
-                None,
-            ),
+            key: StorageKey::new("records/one").expect("valid key"),
+            metadata: StorageMetadata::new(12, version, None),
         };
 
         let final_page = StoragePage {
@@ -906,10 +835,7 @@ mod tests {
 
         let continuing_page = StoragePage {
             entries: vec![entry],
-            next: Some(
-                StoragePageToken::new("next-page")
-                    .expect("valid token")
-            ),
+            next: Some(StoragePageToken::new("next-page").expect("valid token")),
         };
 
         assert!(continuing_page.next.is_some());

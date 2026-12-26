@@ -115,11 +115,7 @@ use std::collections::BTreeMap;
 
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::ids::{
-    HybridGraphId,
-    HybridNodeId,
-    IdAllocator,
-    IdError,
-    SynchronizationEventId,
+    HybridGraphId, HybridNodeId, IdAllocator, IdError, SynchronizationEventId,
 };
 
 /// The semantic guarantee required at a hybrid synchronization boundary.
@@ -371,13 +367,7 @@ impl SynchronizationModel {
             .allocate_synchronization_event_id(self.graph_id)
             .map_err(map_id_error)?;
 
-        let event = SynchronizationEvent::new(
-            id,
-            kind,
-            mode,
-            scope,
-            participants,
-        );
+        let event = SynchronizationEvent::new(id, kind, mode, scope, participants);
 
         self.insert(event)?;
         Ok(id)
@@ -385,10 +375,7 @@ impl SynchronizationModel {
 
     /// Inserts a previously constructed event after validating all structural
     /// invariants. An invalid event never mutates the model.
-    pub fn insert(
-        &mut self,
-        event: SynchronizationEvent,
-    ) -> Result<(), HybridError> {
+    pub fn insert(&mut self, event: SynchronizationEvent) -> Result<(), HybridError> {
         self.validate_event(&event)?;
 
         if self.events.contains_key(&event.id) {
@@ -407,18 +394,13 @@ impl SynchronizationModel {
 
     /// Returns an event by identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: SynchronizationEventId,
-    ) -> Option<&SynchronizationEvent> {
+    pub fn get(&self, id: SynchronizationEventId) -> Option<&SynchronizationEvent> {
         self.events.get(&id)
     }
 
     /// Returns the events in deterministic identity order.
     #[must_use]
-    pub fn events(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &SynchronizationEvent> {
+    pub fn events(&self) -> impl ExactSizeIterator<Item = &SynchronizationEvent> {
         self.events.values()
     }
 
@@ -438,10 +420,7 @@ impl SynchronizationModel {
     ///
     /// This operation removes only the declaration. The caller must ensure
     /// that no external dependency or contract still refers to the event.
-    pub fn remove(
-        &mut self,
-        id: SynchronizationEventId,
-    ) -> Option<SynchronizationEvent> {
+    pub fn remove(&mut self, id: SynchronizationEventId) -> Option<SynchronizationEvent> {
         self.events.remove(&id)
     }
 
@@ -468,10 +447,7 @@ impl SynchronizationModel {
         Ok(())
     }
 
-    fn validate_event(
-        &self,
-        event: &SynchronizationEvent,
-    ) -> Result<(), HybridError> {
+    fn validate_event(&self, event: &SynchronizationEvent) -> Result<(), HybridError> {
         if event.id.graph() != self.graph_id {
             return Err(HybridError::invalid_reference(format!(
                 "synchronization event '{}' belongs to graph '{}', not graph '{}'",
@@ -525,9 +501,7 @@ impl SynchronizationModel {
             ));
         }
 
-        if event.scope == SynchronizationScope::Participant
-            && event.participants.len() != 1
-        {
+        if event.scope == SynchronizationScope::Participant && event.participants.len() != 1 {
             return Err(HybridError::new(
                 HybridErrorCode::InvalidRepresentation,
                 format!(
@@ -544,9 +518,7 @@ impl SynchronizationModel {
 fn map_id_error(error: IdError) -> HybridError {
     HybridError::new(
         HybridErrorCode::InternalInvariantViolation,
-        format!(
-            "could not allocate synchronization event identity: {error}"
-        ),
+        format!("could not allocate synchronization event identity: {error}"),
     )
 }
 
@@ -757,11 +729,7 @@ mod tests {
 
         assert_eq!(
             ids,
-            vec![
-                event_id(graph, 3),
-                event_id(graph, 7),
-                event_id(graph, 9),
-            ]
+            vec![event_id(graph, 3), event_id(graph, 7), event_id(graph, 9),]
         );
     }
 
@@ -791,9 +759,7 @@ mod tests {
     fn allocator_declares_events_in_the_owning_graph() {
         let allocator = IdAllocator::new();
         let graph = allocator.allocate_graph_id().expect("graph ID");
-        let node = allocator
-            .allocate_node_id(graph)
-            .expect("node ID");
+        let node = allocator.allocate_node_id(graph).expect("node ID");
         let mut model = SynchronizationModel::new(graph);
 
         let id = model

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -180,10 +179,7 @@ pub enum StatementKind {
     Match,
     Declaration,
     Error,
-    Extension {
-        namespace: String,
-        name: String,
-    },
+    Extension { namespace: String, name: String },
     Other(String),
 }
 
@@ -470,10 +466,7 @@ impl StatementValidationResult {
 /// An outer semantic session should enforce cancellation and configurable
 /// work/memory/diagnostic budgets when processing untrusted input.
 #[must_use]
-pub fn validate_statements<P, C>(
-    provider: &P,
-    checker: &C,
-) -> StatementValidationResult
+pub fn validate_statements<P, C>(provider: &P, checker: &C) -> StatementValidationResult
 where
     P: StatementProvider,
     C: StatementSemanticChecker,
@@ -763,9 +756,10 @@ fn validate_child_roles(
     // Roles representing lists may occur more than once. All other roles are
     // single-valued; repeated singleton roles are likely adapter mistakes.
     for (role, count) in roles {
-        let is_repeated_role = matches!(role, ChildRole::BodyStatement
-            | ChildRole::MatchArm
-            | ChildRole::ExtensionChild);
+        let is_repeated_role = matches!(
+            role,
+            ChildRole::BodyStatement | ChildRole::MatchArm | ChildRole::ExtensionChild
+        );
 
         if count > 1 && !is_repeated_role {
             diagnostics.push(StatementDiagnostic::new(
@@ -900,12 +894,7 @@ mod tests {
             self.statements.insert(node.id.clone(), node);
         }
 
-        fn insert_other(
-            &mut self,
-            id: &str,
-            class: NodeClass,
-            location: SourceLocation,
-        ) {
+        fn insert_other(&mut self, id: &str, class: NodeClass, location: SourceLocation) {
             let id = StatementId::new(id);
             self.other_nodes.insert(
                 id.clone(),
@@ -995,9 +984,10 @@ mod tests {
         provider.insert_statement(statement);
 
         let result = validate_statements(&provider, &NoopChecker);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == StatementDiagnosticCode::BreakOutsideLoop
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == StatementDiagnosticCode::BreakOutsideLoop }));
     }
 
     #[test]
@@ -1026,11 +1016,7 @@ mod tests {
                     ChildRole::Condition,
                     NodeClass::Expression,
                 ),
-                StatementChild::new(
-                    body.id.clone(),
-                    ChildRole::LoopBody,
-                    NodeClass::Statement,
-                ),
+                StatementChild::new(body.id.clone(), ChildRole::LoopBody, NodeClass::Statement),
             ],
         );
 
@@ -1041,9 +1027,10 @@ mod tests {
         provider.insert_statement(loop_statement);
 
         let result = validate_statements(&provider, &NoopChecker);
-        assert!(!result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == StatementDiagnosticCode::BreakOutsideLoop
-        }));
+        assert!(!result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == StatementDiagnosticCode::BreakOutsideLoop }));
     }
 
     #[test]
@@ -1076,9 +1063,10 @@ mod tests {
 
         let result = validate_statements(&provider, &NoopChecker);
         assert!(!result.is_valid());
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == StatementDiagnosticCode::ErrorRecoveryNode
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == StatementDiagnosticCode::ErrorRecoveryNode }));
     }
 
     #[test]

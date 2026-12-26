@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -111,11 +110,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::error::Error;
 use std::fmt;
 
-use crate::zuir::pass::contracts::{
-    PassDescriptor,
-    PassId,
-    PassVersion,
-};
+use crate::zuir::pass::contracts::{PassDescriptor, PassId, PassVersion};
 
 // ============================================================================
 // API VERSION
@@ -228,10 +223,7 @@ impl ResourceId {
 /// Validates an extensible identifier.
 ///
 /// No arbitrary string-length ceiling is imposed.
-fn validate_identifier(
-    value: &str,
-    kind: &str,
-) -> PlanningResult<()> {
+fn validate_identifier(value: &str, kind: &str) -> PlanningResult<()> {
     if value.trim().is_empty() {
         return Err(PlanningError::InvalidIdentifier {
             kind: kind.to_owned(),
@@ -399,10 +391,7 @@ pub struct TransformationContract {
 
 impl TransformationContract {
     /// Creates a transformation contract.
-    pub fn new(
-        input: RepresentationId,
-        output: RepresentationId,
-    ) -> Self {
+    pub fn new(input: RepresentationId, output: RepresentationId) -> Self {
         Self {
             input,
             output,
@@ -433,10 +422,7 @@ impl TransformationContract {
         }
 
         for (resource, _) in &self.resource_requirements {
-            validate_identifier(
-                resource.as_str(),
-                "resource requirement",
-            )?;
+            validate_identifier(resource.as_str(), "resource requirement")?;
         }
 
         if self.deterministic && self.stochastic {
@@ -451,9 +437,7 @@ impl TransformationContract {
     }
 }
 
-fn validate_string_set(
-    values: &BTreeSet<String>,
-) -> PlanningResult<()> {
+fn validate_string_set(values: &BTreeSet<String>) -> PlanningResult<()> {
     for value in values {
         validate_identifier(value, "contract property")?;
     }
@@ -535,8 +519,7 @@ impl CostEstimate {
         if let Some(value) = self.confidence {
             if !value.is_finite() || !(0.0..=1.0).contains(&value) {
                 return Err(PlanningError::InvalidCostEstimate {
-                    reason: "confidence must be between zero and one"
-                        .to_owned(),
+                    reason: "confidence must be between zero and one".to_owned(),
                 });
             }
         }
@@ -549,10 +532,7 @@ impl CostEstimate {
     }
 }
 
-fn validate_non_negative_finite(
-    value: f64,
-    field: &str,
-) -> PlanningResult<()> {
+fn validate_non_negative_finite(value: f64, field: &str) -> PlanningResult<()> {
     if !value.is_finite() || value < 0.0 {
         return Err(PlanningError::InvalidCostEstimate {
             reason: format!("{field} must be finite and non-negative"),
@@ -613,10 +593,7 @@ pub struct OptimizationCandidate {
 
 impl OptimizationCandidate {
     /// Creates a candidate.
-    pub fn new(
-        descriptor: PassDescriptor,
-        contract: TransformationContract,
-    ) -> Self {
+    pub fn new(descriptor: PassDescriptor, contract: TransformationContract) -> Self {
         Self {
             descriptor,
             contract,
@@ -653,9 +630,7 @@ impl OptimizationCandidate {
             });
         }
 
-        if self.contract.requires_verified_input
-            && !self.descriptor.requires_verified_input
-        {
+        if self.contract.requires_verified_input && !self.descriptor.requires_verified_input {
             return Err(PlanningError::ContradictoryContract {
                 reason: format!(
                     "pass {} has inconsistent verified-input declarations",
@@ -664,9 +639,7 @@ impl OptimizationCandidate {
             });
         }
 
-        if self.contract.requires_verified_output
-            && !self.descriptor.verifies_output
-        {
+        if self.contract.requires_verified_output && !self.descriptor.verifies_output {
             return Err(PlanningError::ContradictoryContract {
                 reason: format!(
                     "pass {} has inconsistent verified-output declarations",
@@ -853,10 +826,7 @@ pub enum PlanningDecision {
     },
 
     /// Candidate requires a resource for which availability is unknown.
-    UnknownResourceAvailability {
-        resource: String,
-        required: u128,
-    },
+    UnknownResourceAvailability { resource: String, required: u128 },
 
     /// Candidate is nondeterministic under a reproducibility policy.
     Nondeterministic,
@@ -954,9 +924,7 @@ impl OptimizationPlan {
             let id = step.pass_id.as_str().to_owned();
 
             if !seen.insert(id.clone()) {
-                return Err(PlanningError::DuplicatePass {
-                    pass: id,
-                });
+                return Err(PlanningError::DuplicatePass { pass: id });
             }
 
             step.contract.validate()?;
@@ -1005,9 +973,7 @@ impl OptimizationPlanner {
             let id = candidate.pass_id().to_owned();
 
             if candidates_by_id.insert(id.clone(), candidate).is_some() {
-                return Err(PlanningError::DuplicatePass {
-                    pass: id,
-                });
+                return Err(PlanningError::DuplicatePass { pass: id });
             }
         }
 
@@ -1077,10 +1043,9 @@ impl OptimizationPlanner {
             .collect::<Vec<_>>();
 
         let reproducible = context.require_reproducible_plan
-            && steps.iter().all(|step| {
-                step.contract.deterministic
-                    && !step.contract.stochastic
-            });
+            && steps
+                .iter()
+                .all(|step| step.contract.deterministic && !step.contract.stochastic);
 
         if context.require_reproducible_plan && !reproducible {
             return Err(PlanningError::NonReproduciblePlan);
@@ -1114,9 +1079,7 @@ impl OptimizationPlanner {
         let missing_analyses: Vec<String> = contract
             .required_analyses
             .iter()
-            .filter(|analysis| {
-                !evidence.available_analyses.contains(*analysis)
-            })
+            .filter(|analysis| !evidence.available_analyses.contains(*analysis))
             .map(|analysis| analysis.as_str().to_owned())
             .collect();
 
@@ -1127,36 +1090,25 @@ impl OptimizationPlanner {
         let missing_preconditions: Vec<String> = contract
             .preconditions
             .iter()
-            .filter(|condition| {
-                !evidence
-                    .established_preconditions
-                    .contains(*condition)
-            })
+            .filter(|condition| !evidence.established_preconditions.contains(*condition))
             .cloned()
             .collect();
 
         if !missing_preconditions.is_empty() {
-            return PlanningDecision::MissingPreconditions(
-                missing_preconditions,
-            );
+            return PlanningDecision::MissingPreconditions(missing_preconditions);
         }
 
-        if (policy.require_verified_input
-            || contract.requires_verified_input)
+        if (policy.require_verified_input || contract.requires_verified_input)
             && !evidence.input_verified
         {
             return PlanningDecision::UnverifiedInput;
         }
 
-        if policy.require_complete_effects
-            && !evidence.effects_complete
-        {
+        if policy.require_complete_effects && !evidence.effects_complete {
             return PlanningDecision::IncompleteEffects;
         }
 
-        if policy.require_preservation_evidence
-            && !evidence.preservation_evidence_available
-        {
+        if policy.require_preservation_evidence && !evidence.preservation_evidence_available {
             return PlanningDecision::MissingPreservationEvidence;
         }
 
@@ -1169,8 +1121,7 @@ impl OptimizationPlanner {
         }
 
         if (!contract.deterministic || contract.stochastic)
-            && (!policy.allow_nondeterministic
-                || context.require_reproducible_plan)
+            && (!policy.allow_nondeterministic || context.require_reproducible_plan)
         {
             return PlanningDecision::Nondeterministic;
         }
@@ -1193,9 +1144,7 @@ impl OptimizationPlanner {
                 }
             }
 
-            if let Some(available) =
-                evidence.available_resources.get(resource)
-            {
+            if let Some(available) = evidence.available_resources.get(resource) {
                 if required > available {
                     return PlanningDecision::ResourceBudgetExceeded {
                         resource: resource.as_str().to_owned(),
@@ -1248,9 +1197,7 @@ fn topological_order(
                 });
             }
 
-            *indegree
-                .get_mut(id)
-                .expect("candidate indegree exists") += 1;
+            *indegree.get_mut(id).expect("candidate indegree exists") += 1;
 
             dependents
                 .get_mut(dependency)
@@ -1263,10 +1210,7 @@ fn topological_order(
 
     for (id, degree) in &indegree {
         if *degree == 0 {
-            let priority = candidates
-                .get(id)
-                .expect("candidate exists")
-                .priority;
+            let priority = candidates.get(id).expect("candidate exists").priority;
 
             ready.insert((-priority, id.clone()));
         }
@@ -1278,10 +1222,7 @@ fn topological_order(
         ready.remove(&(priority, id.clone()));
         ordered.push(id.clone());
 
-        for dependent in dependents
-            .get(&id)
-            .expect("dependent collection exists")
-        {
+        for dependent in dependents.get(&id).expect("dependent collection exists") {
             let degree = indegree
                 .get_mut(dependent)
                 .expect("dependent indegree exists");
@@ -1294,10 +1235,7 @@ fn topological_order(
                     .expect("dependent candidate exists")
                     .priority;
 
-                ready.insert((
-                    -dependent_priority,
-                    dependent.clone(),
-                ));
+                ready.insert((-dependent_priority, dependent.clone()));
             }
         }
     }
@@ -1309,9 +1247,7 @@ fn topological_order(
             .map(|(id, _)| id.clone())
             .collect();
 
-        return Err(PlanningError::DependencyCycle {
-            passes: cyclic,
-        });
+        return Err(PlanningError::DependencyCycle { passes: cyclic });
     }
 
     Ok(ordered)
@@ -1415,9 +1351,7 @@ impl fmt::Display for PlanningError {
             }
 
             Self::NonReproduciblePlan => {
-                formatter.write_str(
-                    "optimization plan violates reproducibility policy",
-                )
+                formatter.write_str("optimization plan violates reproducibility policy")
             }
         }
     }
@@ -1450,16 +1384,12 @@ mod tests {
         contract.preservation.preserve_observable_behaviour = true;
         contract.preservation.preserve_effects = true;
 
-        OptimizationCandidate::new(
-            descriptor(name),
-            contract,
-        )
+        OptimizationCandidate::new(descriptor(name), contract)
     }
 
     fn context() -> OptimizationPlanningContext {
-        let mut context = OptimizationPlanningContext::new(
-            OptimizationObjective::new("performance").unwrap(),
-        );
+        let mut context =
+            OptimizationPlanningContext::new(OptimizationObjective::new("performance").unwrap());
 
         context.evidence.input_verified = true;
         context.evidence.effects_complete = true;
@@ -1487,15 +1417,9 @@ mod tests {
 
         context.evidence.input_verified = false;
 
-        let decision = planner.assess_candidate(
-            &context,
-            &candidate("core.fold"),
-        );
+        let decision = planner.assess_candidate(&context, &candidate("core.fold"));
 
-        assert_eq!(
-            decision,
-            PlanningDecision::UnverifiedInput
-        );
+        assert_eq!(decision, PlanningDecision::UnverifiedInput);
     }
 
     #[test]
@@ -1505,15 +1429,9 @@ mod tests {
 
         context.evidence.effects_complete = false;
 
-        let decision = planner.assess_candidate(
-            &context,
-            &candidate("core.fold"),
-        );
+        let decision = planner.assess_candidate(&context, &candidate("core.fold"));
 
-        assert_eq!(
-            decision,
-            PlanningDecision::IncompleteEffects
-        );
+        assert_eq!(decision, PlanningDecision::IncompleteEffects);
     }
 
     #[test]
@@ -1542,19 +1460,14 @@ mod tests {
         let planner = OptimizationPlanner::new();
         let mut candidate = candidate("core.fold");
 
-        candidate.contract.required_analyses.insert(
-            AnalysisId::new("core.constant_facts").unwrap(),
-        );
+        candidate
+            .contract
+            .required_analyses
+            .insert(AnalysisId::new("core.constant_facts").unwrap());
 
-        let decision = planner.assess_candidate(
-            &context(),
-            &candidate,
-        );
+        let decision = planner.assess_candidate(&context(), &candidate);
 
-        assert!(matches!(
-            decision,
-            PlanningDecision::MissingAnalyses(_)
-        ));
+        assert!(matches!(decision, PlanningDecision::MissingAnalyses(_)));
     }
 
     #[test]
@@ -1562,14 +1475,12 @@ mod tests {
         let planner = OptimizationPlanner::new();
         let mut candidate = candidate("core.fold");
 
-        candidate.contract.preconditions.insert(
-            "core.constants_known".to_owned(),
-        );
+        candidate
+            .contract
+            .preconditions
+            .insert("core.constants_known".to_owned());
 
-        let decision = planner.assess_candidate(
-            &context(),
-            &candidate,
-        );
+        let decision = planner.assess_candidate(&context(), &candidate);
 
         assert!(matches!(
             decision,
@@ -1584,22 +1495,22 @@ mod tests {
 
         let resource = ResourceId::new("compiler.memory").unwrap();
 
-        context.policy.resource_budgets.insert(
-            resource.clone(),
-            100,
-        );
+        context
+            .policy
+            .resource_budgets
+            .insert(resource.clone(), 100);
 
-        context.evidence.available_resources.insert(
-            resource.clone(),
-            100,
-        );
+        context
+            .evidence
+            .available_resources
+            .insert(resource.clone(), 100);
 
         let mut candidate = candidate("core.fold");
 
-        candidate.contract.resource_requirements.insert(
-            resource,
-            101,
-        );
+        candidate
+            .contract
+            .resource_requirements
+            .insert(resource, 101);
 
         assert!(matches!(
             planner.assess_candidate(&context, &candidate),
@@ -1614,23 +1525,13 @@ mod tests {
         let mut first = candidate("core.first");
         let second = candidate("core.second");
 
-        first.contract.dependencies.insert(
-            "core.second".to_owned(),
-        );
+        first.contract.dependencies.insert("core.second".to_owned());
 
-        let plan = planner
-            .build_plan(&context(), [first, second])
-            .unwrap();
+        let plan = planner.build_plan(&context(), [first, second]).unwrap();
 
-        let ids: Vec<&str> = plan
-            .pass_ids()
-            .map(PassId::as_str)
-            .collect();
+        let ids: Vec<&str> = plan.pass_ids().map(PassId::as_str).collect();
 
-        assert_eq!(
-            ids,
-            vec!["core.second", "core.first"]
-        );
+        assert_eq!(ids, vec!["core.second", "core.first"]);
     }
 
     #[test]
@@ -1640,13 +1541,9 @@ mod tests {
         let mut first = candidate("core.first");
         let mut second = candidate("core.second");
 
-        first.contract.dependencies.insert(
-            "core.second".to_owned(),
-        );
+        first.contract.dependencies.insert("core.second".to_owned());
 
-        second.contract.dependencies.insert(
-            "core.first".to_owned(),
-        );
+        second.contract.dependencies.insert("core.first".to_owned());
 
         assert!(matches!(
             planner.build_plan(&context(), [first, second]),
@@ -1663,9 +1560,7 @@ mod tests {
         candidate.contract.stochastic = true;
         candidate.descriptor.deterministic = false;
 
-        let plan = planner
-            .build_plan(&context(), [candidate])
-            .unwrap();
+        let plan = planner.build_plan(&context(), [candidate]).unwrap();
 
         assert!(plan.is_empty());
 
@@ -1680,36 +1575,25 @@ mod tests {
         let planner = OptimizationPlanner::new();
 
         assert!(matches!(
-            planner.build_plan(
-                &context(),
-                [
-                    candidate("core.fold"),
-                    candidate("core.fold")
-                ]
-            ),
+            planner.build_plan(&context(), [candidate("core.fold"), candidate("core.fold")]),
             Err(PlanningError::DuplicatePass { .. })
         ));
     }
 
     #[test]
     fn accepts_extensible_representation_names() {
-        assert!(
-            RepresentationId::new("future.photonic.ir.v1").is_ok()
-        );
+        assert!(RepresentationId::new("future.photonic.ir.v1").is_ok());
 
-        assert!(
-            RepresentationId::new("future.neuromorphic.ir.v1").is_ok()
-        );
+        assert!(RepresentationId::new("future.neuromorphic.ir.v1").is_ok());
     }
 
     #[test]
     fn rejects_non_finite_costs() {
         let mut estimate = CostEstimate::default();
 
-        estimate.costs.insert(
-            CostDimension::new("execution.time").unwrap(),
-            f64::INFINITY,
-        );
+        estimate
+            .costs
+            .insert(CostDimension::new("execution.time").unwrap(), f64::INFINITY);
 
         assert!(estimate.validate().is_err());
     }
@@ -1725,9 +1609,7 @@ mod tests {
             .build_plan(&context(), [first.clone(), second.clone()])
             .unwrap();
 
-        let plan_b = planner
-            .build_plan(&context(), [second, first])
-            .unwrap();
+        let plan_b = planner.build_plan(&context(), [second, first]).unwrap();
 
         assert_eq!(plan_a, plan_b);
     }

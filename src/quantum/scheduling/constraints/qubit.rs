@@ -232,11 +232,7 @@ use std::fmt;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId, QubitRef};
 
 use super::constraint::{
-    Constraint,
-    ConstraintContext,
-    ConstraintKind,
-    ConstraintSeverity,
-    ConstraintViolation,
+    Constraint, ConstraintContext, ConstraintKind, ConstraintSeverity, ConstraintViolation,
 };
 
 // ============================================================================
@@ -566,7 +562,10 @@ impl QubitConstraint {
     /// Sets the diagnostic name.
     ///
     /// Empty names are rejected because diagnostics must remain identifiable.
-    pub fn with_name(mut self, name: impl Into<String>) -> Result<Self, QubitConstraintConfigError> {
+    pub fn with_name(
+        mut self,
+        name: impl Into<String>,
+    ) -> Result<Self, QubitConstraintConfigError> {
         let name = name.into();
 
         if name.trim().is_empty() {
@@ -634,7 +633,9 @@ impl QubitConstraint {
         candidate: QubitCandidate<'_>,
     ) -> Result<(), QubitConstraintViolation> {
         if self.reject_duplicate_operands {
-            candidate.validate().map_err(QubitConstraintViolation::from)?;
+            candidate
+                .validate()
+                .map_err(QubitConstraintViolation::from)?;
         }
 
         Ok(())
@@ -644,19 +645,13 @@ impl QubitConstraint {
     ///
     /// Conflict semantics are deliberately independent of hardware topology.
     #[must_use]
-    pub const fn accesses_conflict(
-        requested: QubitAccessMode,
-        existing: QubitAccessMode,
-    ) -> bool {
+    pub const fn accesses_conflict(requested: QubitAccessMode, existing: QubitAccessMode) -> bool {
         requested.is_exclusive() || existing.is_exclusive()
     }
 
     /// Checks one candidate requirement against one existing occupancy.
     #[must_use]
-    pub const fn conflicts(
-        requested: QubitRequirement,
-        existing: QubitOccupancy,
-    ) -> bool {
+    pub const fn conflicts(requested: QubitRequirement, existing: QubitOccupancy) -> bool {
         requested.qubit() == existing.qubit()
             && Self::accesses_conflict(requested.access(), existing.access())
     }
@@ -724,12 +719,8 @@ pub enum QubitConstraintViolation {
 impl From<QubitCandidateError> for QubitConstraintViolation {
     fn from(error: QubitCandidateError) -> Self {
         match error {
-            QubitCandidateError::DuplicateLogicalQubit(id) => {
-                Self::DuplicateLogicalQubit(id)
-            }
-            QubitCandidateError::DuplicatePhysicalQubit(id) => {
-                Self::DuplicatePhysicalQubit(id)
-            }
+            QubitCandidateError::DuplicateLogicalQubit(id) => Self::DuplicateLogicalQubit(id),
+            QubitCandidateError::DuplicatePhysicalQubit(id) => Self::DuplicatePhysicalQubit(id),
         }
     }
 }
@@ -809,10 +800,7 @@ impl Constraint for QubitConstraint {
         self.severity
     }
 
-    fn check(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
+    fn check(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
         //
         // The generic constraint contract owns the candidate/state boundary.
         //
@@ -846,13 +834,13 @@ impl Constraint for QubitConstraint {
         for requirement in requirements {
             for occupancy in occupancies {
                 if Self::conflicts(*requirement, *occupancy) {
-                    return Err(self.to_constraint_violation(
-                        QubitConstraintViolation::Occupied {
+                    return Err(
+                        self.to_constraint_violation(QubitConstraintViolation::Occupied {
                             qubit: requirement.qubit(),
                             existing_access: occupancy.access(),
                             requested_access: requirement.access(),
-                        },
-                    ));
+                        }),
+                    );
                 }
             }
         }
@@ -862,10 +850,7 @@ impl Constraint for QubitConstraint {
 }
 
 impl QubitConstraint {
-    fn to_constraint_violation(
-        &self,
-        violation: QubitConstraintViolation,
-    ) -> ConstraintViolation {
+    fn to_constraint_violation(&self, violation: QubitConstraintViolation) -> ConstraintViolation {
         ConstraintViolation::new(
             self.id,
             self.kind(),
@@ -911,9 +896,7 @@ pub fn logical_qubits(requirements: &[QubitRequirement]) -> BTreeSet<QubitId> {
 ///
 /// The returned set contains canonical `PhysicalQubitId` values.
 #[must_use]
-pub fn physical_qubits(
-    requirements: &[QubitRequirement],
-) -> BTreeSet<PhysicalQubitId> {
+pub fn physical_qubits(requirements: &[QubitRequirement]) -> BTreeSet<PhysicalQubitId> {
     requirements
         .iter()
         .filter_map(|requirement| requirement.physical())
@@ -959,10 +942,7 @@ mod tests {
     fn duplicate_logical_operands_are_rejected() {
         let id = QubitId::new(2);
 
-        let requirements = [
-            logical_qubit(id),
-            logical_qubit(id),
-        ];
+        let requirements = [logical_qubit(id), logical_qubit(id)];
 
         let candidate = QubitCandidate::new(&requirements);
 
@@ -976,10 +956,7 @@ mod tests {
     fn duplicate_physical_operands_are_rejected() {
         let id = PhysicalQubitId::new(4);
 
-        let requirements = [
-            physical_qubit(id),
-            physical_qubit(id),
-        ];
+        let requirements = [physical_qubit(id), physical_qubit(id)];
 
         let candidate = QubitCandidate::new(&requirements);
 
@@ -992,8 +969,10 @@ mod tests {
     #[test]
     fn different_logical_qubits_do_not_conflict() {
         let requested = logical_qubit(QubitId::new(1));
-        let existing =
-            QubitOccupancy::new(QubitRef::Logical(QubitId::new(2)), QubitAccessMode::Exclusive);
+        let existing = QubitOccupancy::new(
+            QubitRef::Logical(QubitId::new(2)),
+            QubitAccessMode::Exclusive,
+        );
 
         assert!(!QubitConstraint::conflicts(requested, existing));
     }
@@ -1003,8 +982,7 @@ mod tests {
         let id = QubitId::new(1);
 
         let requested = logical_qubit(id);
-        let existing =
-            QubitOccupancy::new(QubitRef::Logical(id), QubitAccessMode::Exclusive);
+        let existing = QubitOccupancy::new(QubitRef::Logical(id), QubitAccessMode::Exclusive);
 
         assert!(QubitConstraint::conflicts(requested, existing));
     }
@@ -1014,8 +992,7 @@ mod tests {
         let id = PhysicalQubitId::new(9);
 
         let requested = physical_qubit(id);
-        let existing =
-            QubitOccupancy::new(QubitRef::Physical(id), QubitAccessMode::Exclusive);
+        let existing = QubitOccupancy::new(QubitRef::Physical(id), QubitAccessMode::Exclusive);
 
         assert!(QubitConstraint::conflicts(requested, existing));
     }
@@ -1036,15 +1013,11 @@ mod tests {
     fn shared_observation_does_not_conflict_with_shared_observation() {
         let id = QubitId::new(10);
 
-        let requested = QubitRequirement::new(
-            QubitRef::Logical(id),
-            QubitAccessMode::SharedObservation,
-        );
+        let requested =
+            QubitRequirement::new(QubitRef::Logical(id), QubitAccessMode::SharedObservation);
 
-        let existing = QubitOccupancy::new(
-            QubitRef::Logical(id),
-            QubitAccessMode::SharedObservation,
-        );
+        let existing =
+            QubitOccupancy::new(QubitRef::Logical(id), QubitAccessMode::SharedObservation);
 
         assert!(!QubitConstraint::conflicts(requested, existing));
     }
@@ -1055,10 +1028,8 @@ mod tests {
 
         let requested = QubitRequirement::exclusive(QubitRef::Logical(id));
 
-        let existing = QubitOccupancy::new(
-            QubitRef::Logical(id),
-            QubitAccessMode::SharedObservation,
-        );
+        let existing =
+            QubitOccupancy::new(QubitRef::Logical(id), QubitAccessMode::SharedObservation);
 
         assert!(QubitConstraint::conflicts(requested, existing));
     }
@@ -1104,8 +1075,7 @@ mod tests {
         ];
 
         let result = physical_qubits(&requirements);
-        let values: Vec<usize> =
-            result.into_iter().map(PhysicalQubitId::index).collect();
+        let values: Vec<usize> = result.into_iter().map(PhysicalQubitId::index).collect();
 
         assert_eq!(values, vec![1, 5, 8]);
     }
@@ -1121,8 +1091,7 @@ mod tests {
 
     #[test]
     fn constraint_default_configuration_is_blocking() {
-        let constraint =
-            QubitConstraint::new(super::super::constraint::ConstraintId::new(1));
+        let constraint = QubitConstraint::new(super::super::constraint::ConstraintId::new(1));
 
         assert_eq!(constraint.kind(), ConstraintKind::Qubit);
         assert_eq!(constraint.severity(), ConstraintSeverity::Error);

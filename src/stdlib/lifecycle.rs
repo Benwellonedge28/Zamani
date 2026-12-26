@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -90,31 +89,18 @@
 //! Successfully initialized components remain tracked if an operation
 //! future is cancelled between lifecycle transitions.
 
-use std::collections::{
-    BTreeMap,
-    BTreeSet,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use std::fmt;
 use std::sync::Arc;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+use crate::stdlib::error::{Error, ErrorKind, Result};
 
-use crate::stdlib::manifest::{
-    ComponentId,
-    InitializationPolicy,
-    Manifest,
-    ShutdownPolicy,
-};
+use crate::stdlib::manifest::{ComponentId, InitializationPolicy, Manifest, ShutdownPolicy};
 
 use crate::stdlib::provider::ProviderFuture;
-
 
 // ============================================================================
 // CONSTANTS
@@ -122,46 +108,28 @@ use crate::stdlib::provider::ProviderFuture;
 
 const COMPONENT: &str = "stdlib.lifecycle";
 
-
 // ============================================================================
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn lifecycle_error(
-    kind: ErrorKind,
-    message: impl Into<String>,
-) -> Error {
-    Error::new(kind, message)
-        .in_component(COMPONENT)
+fn lifecycle_error(kind: ErrorKind, message: impl Into<String>) -> Error {
+    Error::new(kind, message).in_component(COMPONENT)
 }
 
-fn component_not_found(
-    id: &ComponentId,
-) -> Error {
+fn component_not_found(id: &ComponentId) -> Error {
     lifecycle_error(
         ErrorKind::NotFound,
         format!("component {id} is not registered"),
     )
 }
 
-fn dependency_error(
-    message: impl Into<String>,
-) -> Error {
-    lifecycle_error(
-        ErrorKind::Dependency,
-        message,
-    )
+fn dependency_error(message: impl Into<String>) -> Error {
+    lifecycle_error(ErrorKind::Dependency, message)
 }
 
-fn invalid_state(
-    message: impl Into<String>,
-) -> Error {
-    lifecycle_error(
-        ErrorKind::ContractViolation,
-        message,
-    )
+fn invalid_state(message: impl Into<String>) -> Error {
+    lifecycle_error(ErrorKind::ContractViolation, message)
 }
-
 
 // ============================================================================
 // COMPONENT LIFECYCLE CONTRACT
@@ -186,7 +154,6 @@ fn invalid_state(
 ///
 /// Successful shutdown means its declared shutdown contract completed.
 pub trait ManagedComponent: Send + Sync {
-
     /// Returns the immutable component manifest.
     ///
     /// The manifest must remain stable throughout the lifetime
@@ -203,10 +170,7 @@ pub trait ManagedComponent: Send + Sync {
     ///
     /// Returns a structured standard-library error if initialization
     /// cannot complete.
-    fn initialize<'a>(
-        &'a self,
-        context: &'a OperationContext,
-    ) -> ProviderFuture<'a, ()>;
+    fn initialize<'a>(&'a self, context: &'a OperationContext) -> ProviderFuture<'a, ()>;
 
     /// Shuts down the component.
     ///
@@ -218,29 +182,17 @@ pub trait ManagedComponent: Send + Sync {
     /// # Errors
     ///
     /// Returns a structured standard-library error if shutdown fails.
-    fn shutdown<'a>(
-        &'a self,
-        context: &'a OperationContext,
-    ) -> ProviderFuture<'a, ()>;
+    fn shutdown<'a>(&'a self, context: &'a OperationContext) -> ProviderFuture<'a, ()>;
 }
-
 
 // ============================================================================
 // COMPONENT STATE
 // ============================================================================
 
 /// Observable lifecycle state of a standard-library component.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum ComponentState {
-
     /// Component is registered but has not been initialized.
     Registered,
 
@@ -264,26 +216,18 @@ pub enum ComponentState {
 }
 
 impl ComponentState {
-
     /// Returns whether the component is ready for dependent components.
     #[must_use]
     pub const fn is_ready(self) -> bool {
-        matches!(
-            self,
-            Self::Ready | Self::ExternalReady
-        )
+        matches!(self, Self::Ready | Self::ExternalReady)
     }
 
     /// Returns whether the component has completed shutdown.
     #[must_use]
     pub const fn is_stopped(self) -> bool {
-        matches!(
-            self,
-            Self::Stopped
-        )
+        matches!(self, Self::Stopped)
     }
 }
-
 
 // ============================================================================
 // COMPONENT STATUS
@@ -292,14 +236,12 @@ impl ComponentState {
 /// Immutable snapshot of one component's lifecycle state.
 #[derive(Clone, Debug)]
 pub struct ComponentStatus {
-
     id: ComponentId,
 
     state: ComponentState,
 }
 
 impl ComponentStatus {
-
     /// Returns the component identity.
     #[must_use]
     pub fn id(&self) -> &ComponentId {
@@ -319,7 +261,6 @@ impl ComponentStatus {
     }
 }
 
-
 // ============================================================================
 // LIFECYCLE REPORT
 // ============================================================================
@@ -327,7 +268,6 @@ impl ComponentStatus {
 /// Report generated by a lifecycle operation.
 #[derive(Clone, Debug, Default)]
 pub struct LifecycleReport {
-
     initialized: Vec<ComponentId>,
 
     skipped: Vec<ComponentId>,
@@ -338,7 +278,6 @@ pub struct LifecycleReport {
 }
 
 impl LifecycleReport {
-
     /// Creates an empty lifecycle report.
     #[must_use]
     pub fn new() -> Self {
@@ -376,25 +315,21 @@ impl LifecycleReport {
     }
 }
 
-
 // ============================================================================
 // REGISTERED COMPONENT
 // ============================================================================
 
 struct RegisteredComponent {
-
     implementation: Arc<dyn ManagedComponent>,
 
     state: ComponentState,
 }
 
 impl RegisteredComponent {
-
     fn manifest(&self) -> &Manifest {
         self.implementation.manifest()
     }
 }
-
 
 // ============================================================================
 // LIFECYCLE MANAGER
@@ -414,11 +349,7 @@ impl RegisteredComponent {
 /// The manager itself does not provide an executor.
 #[derive(Default)]
 pub struct LifecycleManager {
-
-    components: BTreeMap<
-        ComponentId,
-        RegisteredComponent,
-    >,
+    components: BTreeMap<ComponentId, RegisteredComponent>,
 
     /// Successful initialization order.
     ///
@@ -427,7 +358,6 @@ pub struct LifecycleManager {
 }
 
 impl LifecycleManager {
-
     // ------------------------------------------------------------------------
     // CONSTRUCTION
     // ------------------------------------------------------------------------
@@ -437,7 +367,6 @@ impl LifecycleManager {
     pub fn new() -> Self {
         Self::default()
     }
-
 
     // ------------------------------------------------------------------------
     // REGISTRATION
@@ -457,47 +386,28 @@ impl LifecycleManager {
     ///
     /// - The component identity is already registered.
     /// - The manifest is inconsistent with the implementation.
-    pub fn register(
-        &mut self,
-        implementation: Arc<dyn ManagedComponent>,
-    ) -> Result<()> {
-
+    pub fn register(&mut self, implementation: Arc<dyn ManagedComponent>) -> Result<()> {
         let id = implementation.manifest().id().clone();
 
         if self.components.contains_key(&id) {
-            return Err(
-                lifecycle_error(
-                    ErrorKind::AlreadyExists,
-                    format!(
-                        "component {id} is already registered"
-                    ),
-                )
-            );
+            return Err(lifecycle_error(
+                ErrorKind::AlreadyExists,
+                format!("component {id} is already registered"),
+            ));
         }
 
-        let state = match implementation
-            .manifest()
-            .lifecycle()
-            .initialization()
-        {
-            InitializationPolicy::External => {
-                ComponentState::ExternalPending
-            }
+        let state = match implementation.manifest().lifecycle().initialization() {
+            InitializationPolicy::External => ComponentState::ExternalPending,
 
-            InitializationPolicy::OnDemand
-            | InitializationPolicy::Eager => {
+            InitializationPolicy::OnDemand | InitializationPolicy::Eager => {
                 ComponentState::Registered
             }
 
             _ => {
-                return Err(
-                    invalid_state(
-                        format!(
-                            "component {id} declares an unknown \
+                return Err(invalid_state(format!(
+                    "component {id} declares an unknown \
                              initialization policy"
-                        )
-                    )
-                );
+                )));
             }
         };
 
@@ -511,7 +421,6 @@ impl LifecycleManager {
 
         Ok(())
     }
-
 
     // ------------------------------------------------------------------------
     // REGISTRATION INSPECTION
@@ -531,43 +440,30 @@ impl LifecycleManager {
 
     /// Returns whether a component is registered.
     #[must_use]
-    pub fn contains(
-        &self,
-        id: &ComponentId,
-    ) -> bool {
+    pub fn contains(&self, id: &ComponentId) -> bool {
         self.components.contains_key(id)
     }
 
     /// Returns a snapshot of one component's status.
     #[must_use]
-    pub fn status(
-        &self,
-        id: &ComponentId,
-    ) -> Option<ComponentStatus> {
-
-        self.components.get(id).map(|component| {
-            ComponentStatus {
-                id: id.clone(),
-                state: component.state,
-            }
+    pub fn status(&self, id: &ComponentId) -> Option<ComponentStatus> {
+        self.components.get(id).map(|component| ComponentStatus {
+            id: id.clone(),
+            state: component.state,
         })
     }
 
     /// Returns deterministic snapshots of all registered components.
     #[must_use]
     pub fn statuses(&self) -> Vec<ComponentStatus> {
-
         self.components
             .iter()
-            .map(|(id, component)| {
-                ComponentStatus {
-                    id: id.clone(),
-                    state: component.state,
-                }
+            .map(|(id, component)| ComponentStatus {
+                id: id.clone(),
+                state: component.state,
             })
             .collect()
     }
-
 
     // ------------------------------------------------------------------------
     // EXTERNAL LIFECYCLE MANAGEMENT
@@ -583,12 +479,9 @@ impl LifecycleManager {
     /// # Errors
     ///
     /// Returns an error if the component is not externally managed.
-    pub fn mark_external_ready(
-        &mut self,
-        id: &ComponentId,
-    ) -> Result<()> {
-
-        let component = self.components
+    pub fn mark_external_ready(&mut self, id: &ComponentId) -> Result<()> {
+        let component = self
+            .components
             .get_mut(id)
             .ok_or_else(|| component_not_found(id))?;
 
@@ -596,20 +489,15 @@ impl LifecycleManager {
             component.manifest().lifecycle().initialization(),
             InitializationPolicy::External
         ) {
-            return Err(
-                invalid_state(
-                    format!(
-                        "component {id} is not externally managed"
-                    )
-                )
-            );
+            return Err(invalid_state(format!(
+                "component {id} is not externally managed"
+            )));
         }
 
         component.state = ComponentState::ExternalReady;
 
         Ok(())
     }
-
 
     /// Marks an externally managed component as not ready.
     ///
@@ -618,12 +506,9 @@ impl LifecycleManager {
     /// # Errors
     ///
     /// Returns an error if the component is not externally managed.
-    pub fn mark_external_unready(
-        &mut self,
-        id: &ComponentId,
-    ) -> Result<()> {
-
-        let component = self.components
+    pub fn mark_external_unready(&mut self, id: &ComponentId) -> Result<()> {
+        let component = self
+            .components
             .get_mut(id)
             .ok_or_else(|| component_not_found(id))?;
 
@@ -631,20 +516,15 @@ impl LifecycleManager {
             component.manifest().lifecycle().initialization(),
             InitializationPolicy::External
         ) {
-            return Err(
-                invalid_state(
-                    format!(
-                        "component {id} is not externally managed"
-                    )
-                )
-            );
+            return Err(invalid_state(format!(
+                "component {id} is not externally managed"
+            )));
         }
 
         component.state = ComponentState::ExternalPending;
 
         Ok(())
     }
-
 
     // ------------------------------------------------------------------------
     // DEPENDENCY RESOLUTION
@@ -672,11 +552,7 @@ impl LifecycleManager {
     /// - Missing required dependencies.
     /// - Incompatible dependency versions.
     /// - Dependency cycles.
-    pub fn dependency_order(
-        &self,
-        root: &ComponentId,
-    ) -> Result<Vec<ComponentId>> {
-
+    pub fn dependency_order(&self, root: &ComponentId) -> Result<Vec<ComponentId>> {
         if !self.components.contains_key(root) {
             return Err(component_not_found(root));
         }
@@ -686,67 +562,47 @@ impl LifecycleManager {
         let mut pending = vec![root.clone()];
 
         while let Some(current) = pending.pop() {
-
             if !selected.insert(current.clone()) {
                 continue;
             }
 
-            let component = self.components
+            let component = self
+                .components
                 .get(&current)
                 .ok_or_else(|| component_not_found(&current))?;
 
             for dependency in component.manifest().dependencies() {
-
                 let dependency_id = dependency.target();
 
-                let Some(target) = self.components.get(dependency_id)
-                else {
-
+                let Some(target) = self.components.get(dependency_id) else {
                     if dependency.is_optional() {
                         continue;
                     }
 
-                    return Err(
-                        dependency_error(
-                            format!(
-                                "component {current} requires missing \
+                    return Err(dependency_error(format!(
+                        "component {current} requires missing \
                                  component {dependency_id}"
-                            )
-                        )
-                    );
+                    )));
                 };
 
                 let target_manifest = target.manifest();
 
-                let component_version =
-                    dependency.component_version_requirement();
+                let component_version = dependency.component_version_requirement();
 
-                let api_version =
-                    dependency.api_version_requirement();
+                let api_version = dependency.api_version_requirement();
 
-                let compatible =
-                    component_version.matches(
-                        target_manifest.component_version()
-                    )
-                    &&
-                    api_version.matches(
-                        target_manifest.api_version()
-                    );
+                let compatible = component_version.matches(target_manifest.component_version())
+                    && api_version.matches(target_manifest.api_version());
 
                 if !compatible {
-
                     if dependency.is_optional() {
                         continue;
                     }
 
-                    return Err(
-                        dependency_error(
-                            format!(
-                                "component {current} has an incompatible \
+                    return Err(dependency_error(format!(
+                        "component {current} has an incompatible \
                                  dependency {dependency_id}"
-                            )
-                        )
-                    );
+                    )));
                 }
 
                 if !selected.contains(dependency_id) {
@@ -759,54 +615,37 @@ impl LifecycleManager {
         //
         // dependency -> dependent
 
-        let mut indegree = BTreeMap::<
-            ComponentId,
-            usize,
-        >::new();
+        let mut indegree = BTreeMap::<ComponentId, usize>::new();
 
-        let mut dependents = BTreeMap::<
-            ComponentId,
-            BTreeSet<ComponentId>,
-        >::new();
+        let mut dependents = BTreeMap::<ComponentId, BTreeSet<ComponentId>>::new();
 
         for id in &selected {
             indegree.insert(id.clone(), 0);
         }
 
         for id in &selected {
-
-            let component = self.components
+            let component = self
+                .components
                 .get(id)
                 .ok_or_else(|| component_not_found(id))?;
 
             for dependency in component.manifest().dependencies() {
-
                 let dependency_id = dependency.target();
 
                 if !selected.contains(dependency_id) {
                     continue;
                 }
 
-                let edges = dependents
-                    .entry(dependency_id.clone())
-                    .or_default();
+                let edges = dependents.entry(dependency_id.clone()).or_default();
 
                 if edges.insert(id.clone()) {
-
                     let degree = indegree
                         .get_mut(id)
-                        .ok_or_else(|| {
-                            invalid_state(
-                                "dependency graph is inconsistent"
-                            )
-                        })?;
+                        .ok_or_else(|| invalid_state("dependency graph is inconsistent"))?;
 
-                    *degree = degree.checked_add(1)
-                        .ok_or_else(|| {
-                            invalid_state(
-                                "dependency count overflow"
-                            )
-                        })?;
+                    *degree = degree
+                        .checked_add(1)
+                        .ok_or_else(|| invalid_state("dependency count overflow"))?;
                 }
             }
         }
@@ -824,20 +663,13 @@ impl LifecycleManager {
         let mut order = Vec::with_capacity(selected.len());
 
         while let Some(id) = ready.pop_first() {
-
             order.push(id.clone());
 
             if let Some(children) = dependents.get(&id) {
-
                 for child in children {
-
                     let degree = indegree
                         .get_mut(child)
-                        .ok_or_else(|| {
-                            invalid_state(
-                                "dependency graph is inconsistent"
-                            )
-                        })?;
+                        .ok_or_else(|| invalid_state("dependency graph is inconsistent"))?;
 
                     *degree -= 1;
 
@@ -849,17 +681,13 @@ impl LifecycleManager {
         }
 
         if order.len() != selected.len() {
-
-            return Err(
-                dependency_error(
-                    "component dependency graph contains a cycle"
-                )
-            );
+            return Err(dependency_error(
+                "component dependency graph contains a cycle",
+            ));
         }
 
         Ok(order)
     }
-
 
     // ------------------------------------------------------------------------
     // INITIALIZATION
@@ -889,7 +717,6 @@ impl LifecycleManager {
         root: &ComponentId,
         context: &OperationContext,
     ) -> Result<LifecycleReport> {
-
         context.check_cancelled()?;
 
         let order = self.dependency_order(root)?;
@@ -899,15 +726,14 @@ impl LifecycleManager {
         let mut newly_initialized = Vec::new();
 
         for id in order {
-
             context.check_cancelled()?;
 
-            let component = self.components
+            let component = self
+                .components
                 .get(&id)
                 .ok_or_else(|| component_not_found(&id))?;
 
             match component.state {
-
                 ComponentState::Ready => {
                     report.skipped.push(id);
                     continue;
@@ -919,14 +745,10 @@ impl LifecycleManager {
                 }
 
                 ComponentState::ExternalPending => {
-                    return Err(
-                        dependency_error(
-                            format!(
-                                "externally managed component {id} \
+                    return Err(dependency_error(format!(
+                        "externally managed component {id} \
                                  has not confirmed readiness"
-                            )
-                        )
-                    );
+                    )));
                 }
 
                 ComponentState::Stopped
@@ -935,37 +757,24 @@ impl LifecycleManager {
                 | ComponentState::Registered => {}
             }
 
-            let policy = component
-                .manifest()
-                .lifecycle()
-                .initialization();
+            let policy = component.manifest().lifecycle().initialization();
 
-            if matches!(
-                policy,
-                InitializationPolicy::External
-            ) {
-                return Err(
-                    dependency_error(
-                        format!(
-                            "external component {id} is not ready"
-                        )
-                    )
-                );
+            if matches!(policy, InitializationPolicy::External) {
+                return Err(dependency_error(format!(
+                    "external component {id} is not ready"
+                )));
             }
 
             // Do not hold locks across asynchronous callbacks.
             //
             // State becomes Ready only after successful completion.
 
-            let implementation = Arc::clone(
-                &component.implementation
-            );
+            let implementation = Arc::clone(&component.implementation);
 
             match implementation.initialize(context).await {
-
                 Ok(()) => {
-
-                    let component = self.components
+                    let component = self
+                        .components
                         .get_mut(&id)
                         .ok_or_else(|| component_not_found(&id))?;
 
@@ -979,71 +788,43 @@ impl LifecycleManager {
                 }
 
                 Err(primary_error) => {
-
-                    if let Some(component) =
-                        self.components.get_mut(&id)
-                    {
+                    if let Some(component) = self.components.get_mut(&id) {
                         component.state = ComponentState::Failed;
                     }
 
                     let mut rollback_failures = Vec::new();
 
-                    for rollback_id in
-                        newly_initialized.iter().rev()
-                    {
-
-                        let Some(component) =
-                            self.components.get(rollback_id)
-                        else {
+                    for rollback_id in newly_initialized.iter().rev() {
+                        let Some(component) = self.components.get(rollback_id) else {
                             continue;
                         };
 
-                        let implementation =
-                            Arc::clone(&component.implementation);
+                        let implementation = Arc::clone(&component.implementation);
 
-                        let shutdown_policy = component
-                            .manifest()
-                            .lifecycle()
-                            .shutdown();
+                        let shutdown_policy = component.manifest().lifecycle().shutdown();
 
                         if matches!(
                             shutdown_policy,
-                            ShutdownPolicy::External
-                            | ShutdownPolicy::NotApplicable
+                            ShutdownPolicy::External | ShutdownPolicy::NotApplicable
                         ) {
                             continue;
                         }
 
                         match implementation.shutdown(context).await {
-
                             Ok(()) => {
-
-                                if let Some(component) =
-                                    self.components.get_mut(rollback_id)
-                                {
-                                    component.state =
-                                        ComponentState::Stopped;
+                                if let Some(component) = self.components.get_mut(rollback_id) {
+                                    component.state = ComponentState::Stopped;
                                 }
 
-                                self.initialized_order.retain(
-                                    |item| item != rollback_id
-                                );
+                                self.initialized_order.retain(|item| item != rollback_id);
                             }
 
                             Err(error) => {
-
-                                if let Some(component) =
-                                    self.components.get_mut(rollback_id)
-                                {
-                                    component.state =
-                                        ComponentState::ShutdownFailed;
+                                if let Some(component) = self.components.get_mut(rollback_id) {
+                                    component.state = ComponentState::ShutdownFailed;
                                 }
 
-                                rollback_failures.push(
-                                    format!(
-                                        "{rollback_id}: {error}"
-                                    )
-                                );
+                                rollback_failures.push(format!("{rollback_id}: {error}"));
                             }
                         }
                     }
@@ -1052,23 +833,20 @@ impl LifecycleManager {
                         return Err(primary_error);
                     }
 
-                    return Err(
-                        lifecycle_error(
-                            ErrorKind::Provider,
-                            format!(
-                                "initialization of {id} failed: \
+                    return Err(lifecycle_error(
+                        ErrorKind::Provider,
+                        format!(
+                            "initialization of {id} failed: \
                                  {primary_error}; rollback failures: {}",
-                                rollback_failures.join("; ")
-                            )
-                        )
-                    );
+                            rollback_failures.join("; ")
+                        ),
+                    ));
                 }
             }
         }
 
         Ok(report)
     }
-
 
     // ------------------------------------------------------------------------
     // EAGER INITIALIZATION
@@ -1093,11 +871,10 @@ impl LifecycleManager {
         &mut self,
         context: &OperationContext,
     ) -> Result<LifecycleReport> {
-
-        let roots: Vec<ComponentId> = self.components
+        let roots: Vec<ComponentId> = self
+            .components
             .iter()
             .filter_map(|(id, component)| {
-
                 if matches!(
                     component.manifest().lifecycle().initialization(),
                     InitializationPolicy::Eager
@@ -1112,25 +889,17 @@ impl LifecycleManager {
         let mut combined = LifecycleReport::new();
 
         for root in roots {
-
             context.check_cancelled()?;
 
             match self.initialize(&root, context).await {
-
                 Ok(mut report) => {
+                    combined.initialized.append(&mut report.initialized);
 
-                    combined.initialized
-                        .append(&mut report.initialized);
-
-                    combined.skipped
-                        .append(&mut report.skipped);
+                    combined.skipped.append(&mut report.skipped);
                 }
 
                 Err(error) => {
-
-                    combined.failures.push(
-                        format!("{root}: {error}")
-                    );
+                    combined.failures.push(format!("{root}: {error}"));
                 }
             }
         }
@@ -1138,23 +907,16 @@ impl LifecycleManager {
         Ok(combined)
     }
 
-
     // ------------------------------------------------------------------------
     // READINESS
     // ------------------------------------------------------------------------
 
     /// Checks whether a component is ready.
     #[must_use]
-    pub fn is_ready(
-        &self,
-        id: &ComponentId,
-    ) -> bool {
-
+    pub fn is_ready(&self, id: &ComponentId) -> bool {
         self.components
             .get(id)
-            .is_some_and(
-                |component| component.state.is_ready()
-            )
+            .is_some_and(|component| component.state.is_ready())
     }
 
     /// Checks whether all registered required dependencies of a
@@ -1162,31 +924,23 @@ impl LifecycleManager {
     ///
     /// Missing optional dependencies do not make a component unready.
     #[must_use]
-    pub fn dependencies_ready(
-        &self,
-        id: &ComponentId,
-    ) -> bool {
-
-        let Some(component) = self.components.get(id)
-        else {
+    pub fn dependencies_ready(&self, id: &ComponentId) -> bool {
+        let Some(component) = self.components.get(id) else {
             return false;
         };
 
-        component.manifest()
+        component
+            .manifest()
             .dependencies()
             .iter()
             .all(|dependency| {
-
-                let Some(target) =
-                    self.components.get(dependency.target())
-                else {
+                let Some(target) = self.components.get(dependency.target()) else {
                     return dependency.is_optional();
                 };
 
                 target.state.is_ready()
             })
     }
-
 
     // ------------------------------------------------------------------------
     // SHUTDOWN
@@ -1213,10 +967,10 @@ impl LifecycleManager {
         id: &ComponentId,
         context: &OperationContext,
     ) -> Result<()> {
-
         context.check_cancelled()?;
 
-        let component = self.components
+        let component = self
+            .components
             .get(id)
             .ok_or_else(|| component_not_found(id))?;
 
@@ -1225,73 +979,53 @@ impl LifecycleManager {
         }
 
         for (dependent_id, dependent) in &self.components {
-
             if dependent_id == id || !dependent.state.is_ready() {
                 continue;
             }
 
-            let depends_on = dependent.manifest()
+            let depends_on = dependent
+                .manifest()
                 .dependencies()
                 .iter()
-                .any(|dependency| {
-                    dependency.target() == id
-                        && !dependency.is_optional()
-                });
+                .any(|dependency| dependency.target() == id && !dependency.is_optional());
 
             if depends_on {
-                return Err(
-                    dependency_error(
-                        format!(
-                            "cannot shut down {id}: ready component \
+                return Err(dependency_error(format!(
+                    "cannot shut down {id}: ready component \
                              {dependent_id} depends on it"
-                        )
-                    )
-                );
+                )));
             }
         }
 
-        let policy = component
-            .manifest()
-            .lifecycle()
-            .shutdown();
+        let policy = component.manifest().lifecycle().shutdown();
 
         if matches!(
             policy,
-            ShutdownPolicy::External
-            | ShutdownPolicy::NotApplicable
+            ShutdownPolicy::External | ShutdownPolicy::NotApplicable
         ) {
             if let Some(component) = self.components.get_mut(id) {
                 component.state = ComponentState::Stopped;
             }
 
-            self.initialized_order.retain(
-                |item| item != id
-            );
+            self.initialized_order.retain(|item| item != id);
 
             return Ok(());
         }
 
-        let implementation = Arc::clone(
-            &component.implementation
-        );
+        let implementation = Arc::clone(&component.implementation);
 
         match implementation.shutdown(context).await {
-
             Ok(()) => {
-
                 if let Some(component) = self.components.get_mut(id) {
                     component.state = ComponentState::Stopped;
                 }
 
-                self.initialized_order.retain(
-                    |item| item != id
-                );
+                self.initialized_order.retain(|item| item != id);
 
                 Ok(())
             }
 
             Err(error) => {
-
                 if let Some(component) = self.components.get_mut(id) {
                     component.state = ComponentState::ShutdownFailed;
                 }
@@ -1300,7 +1034,6 @@ impl LifecycleManager {
             }
         }
     }
-
 
     /// Shuts down all manager-owned initialized components.
     ///
@@ -1316,46 +1049,34 @@ impl LifecycleManager {
     /// # Errors
     ///
     /// Returns an error if one or more shutdown operations fail.
-    pub async fn shutdown_all(
-        &mut self,
-        context: &OperationContext,
-    ) -> Result<LifecycleReport> {
-
+    pub async fn shutdown_all(&mut self, context: &OperationContext) -> Result<LifecycleReport> {
         let mut report = LifecycleReport::new();
 
-        let order: Vec<ComponentId> =
-            self.initialized_order.iter().rev().cloned().collect();
+        let order: Vec<ComponentId> = self.initialized_order.iter().rev().cloned().collect();
 
         let mut failures = Vec::new();
 
         for id in order {
-
             // Attempt all cleanup operations even if cancellation
             // has been requested. Cleanup is necessary to avoid
             // abandoning manager-owned resources.
 
-            let Some(component) = self.components.get(&id)
-            else {
+            let Some(component) = self.components.get(&id) else {
                 continue;
             };
 
             if !matches!(
                 component.state,
-                ComponentState::Ready
-                | ComponentState::ShutdownFailed
+                ComponentState::Ready | ComponentState::ShutdownFailed
             ) {
                 continue;
             }
 
-            let policy = component
-                .manifest()
-                .lifecycle()
-                .shutdown();
+            let policy = component.manifest().lifecycle().shutdown();
 
             if matches!(
                 policy,
-                ShutdownPolicy::External
-                | ShutdownPolicy::NotApplicable
+                ShutdownPolicy::External | ShutdownPolicy::NotApplicable
             ) {
                 if let Some(component) = self.components.get_mut(&id) {
                     component.state = ComponentState::Stopped;
@@ -1366,14 +1087,10 @@ impl LifecycleManager {
                 continue;
             }
 
-            let implementation = Arc::clone(
-                &component.implementation
-            );
+            let implementation = Arc::clone(&component.implementation);
 
             match implementation.shutdown(context).await {
-
                 Ok(()) => {
-
                     if let Some(component) = self.components.get_mut(&id) {
                         component.state = ComponentState::Stopped;
                     }
@@ -1382,49 +1099,38 @@ impl LifecycleManager {
                 }
 
                 Err(error) => {
-
                     if let Some(component) = self.components.get_mut(&id) {
                         component.state = ComponentState::ShutdownFailed;
                     }
 
-                    failures.push(
-                        format!("{id}: {error}")
-                    );
+                    failures.push(format!("{id}: {error}"));
                 }
             }
         }
 
         self.initialized_order.retain(|id| {
-
-            self.components.get(id).is_some_and(
-                |component| {
-                    matches!(
-                        component.state,
-                        ComponentState::Ready
-                        | ComponentState::ShutdownFailed
-                    )
-                }
-            )
+            self.components.get(id).is_some_and(|component| {
+                matches!(
+                    component.state,
+                    ComponentState::Ready | ComponentState::ShutdownFailed
+                )
+            })
         });
 
         report.failures = failures.clone();
 
         if !failures.is_empty() {
-
-            return Err(
-                lifecycle_error(
-                    ErrorKind::Provider,
-                    format!(
-                        "one or more component shutdown operations failed: {}",
-                        failures.join("; ")
-                    )
-                )
-            );
+            return Err(lifecycle_error(
+                ErrorKind::Provider,
+                format!(
+                    "one or more component shutdown operations failed: {}",
+                    failures.join("; ")
+                ),
+            ));
         }
 
         Ok(report)
     }
-
 
     // ------------------------------------------------------------------------
     // COMPONENT UNREGISTRATION
@@ -1443,64 +1149,46 @@ impl LifecycleManager {
     /// # Errors
     ///
     /// Returns an error if the component is active or still required.
-    pub fn unregister(
-        &mut self,
-        id: &ComponentId,
-    ) -> Result<()> {
-
-        let component = self.components
+    pub fn unregister(&mut self, id: &ComponentId) -> Result<()> {
+        let component = self
+            .components
             .get(id)
             .ok_or_else(|| component_not_found(id))?;
 
         if matches!(
             component.state,
-            ComponentState::Ready
-            | ComponentState::ShutdownFailed
+            ComponentState::Ready | ComponentState::ShutdownFailed
         ) {
-            return Err(
-                invalid_state(
-                    format!(
-                        "cannot unregister active component {id}"
-                    )
-                )
-            );
+            return Err(invalid_state(format!(
+                "cannot unregister active component {id}"
+            )));
         }
 
         for (dependent_id, dependent) in &self.components {
-
             if dependent_id == id {
                 continue;
             }
 
-            let required = dependent.manifest()
+            let required = dependent
+                .manifest()
                 .dependencies()
                 .iter()
-                .any(|dependency| {
-                    dependency.target() == id
-                        && !dependency.is_optional()
-                });
+                .any(|dependency| dependency.target() == id && !dependency.is_optional());
 
             if required {
-                return Err(
-                    dependency_error(
-                        format!(
-                            "cannot unregister {id}: component \
+                return Err(dependency_error(format!(
+                    "cannot unregister {id}: component \
                              {dependent_id} requires it"
-                        )
-                    )
-                );
+                )));
             }
         }
 
         self.components.remove(id);
 
-        self.initialized_order.retain(
-            |item| item != id
-        );
+        self.initialized_order.retain(|item| item != id);
 
         Ok(())
     }
-
 
     // ------------------------------------------------------------------------
     // RESET
@@ -1519,73 +1207,42 @@ impl LifecycleManager {
     ///
     /// Returns an error if the component is active or cleanup remains
     /// incomplete.
-    pub fn reset(
-        &mut self,
-        id: &ComponentId,
-    ) -> Result<()> {
-
-        let component = self.components
+    pub fn reset(&mut self, id: &ComponentId) -> Result<()> {
+        let component = self
+            .components
             .get_mut(id)
             .ok_or_else(|| component_not_found(id))?;
 
         match component.state {
+            ComponentState::Failed | ComponentState::Stopped => {
+                component.state = match component.manifest().lifecycle().initialization() {
+                    InitializationPolicy::External => ComponentState::ExternalPending,
 
-            ComponentState::Failed
-            | ComponentState::Stopped => {
-
-                component.state =
-                    match component.manifest()
-                        .lifecycle()
-                        .initialization()
-                    {
-                        InitializationPolicy::External => {
-                            ComponentState::ExternalPending
-                        }
-
-                        _ => ComponentState::Registered,
-                    };
+                    _ => ComponentState::Registered,
+                };
 
                 Ok(())
             }
 
-            ComponentState::ShutdownFailed => {
-                Err(
-                    invalid_state(
-                        format!(
-                            "component {id} has unresolved shutdown failure"
-                        )
-                    )
-                )
-            }
+            ComponentState::ShutdownFailed => Err(invalid_state(format!(
+                "component {id} has unresolved shutdown failure"
+            ))),
 
-            _ => {
-                Err(
-                    invalid_state(
-                        format!(
-                            "component {id} cannot be reset from \
+            _ => Err(invalid_state(format!(
+                "component {id} cannot be reset from \
                              its current state"
-                        )
-                    )
-                )
-            }
+            ))),
         }
     }
 }
-
 
 // ============================================================================
 // DISPLAY
 // ============================================================================
 
 impl fmt::Display for ComponentState {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let value = match self {
-
             Self::Registered => "registered",
 
             Self::ExternalPending => "external_pending",
@@ -1605,7 +1262,6 @@ impl fmt::Display for ComponentState {
     }
 }
 
-
 // ============================================================================
 // TESTS
 // ============================================================================
@@ -1617,23 +1273,13 @@ mod tests {
 
     use std::future::Future;
     use std::pin::Pin;
-    use std::task::{
-        Context,
-        Poll,
-        RawWaker,
-        RawWakerVTable,
-        Waker,
-    };
+    use std::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
 
     use crate::stdlib::manifest::{
-        ComponentKind,
-        LifecycleDeclaration,
-        LifecycleFailurePolicy,
-        Version,
+        ComponentKind, LifecycleDeclaration, LifecycleFailurePolicy, Version,
     };
 
     use crate::stdlib::context::OperationContext;
-
 
     // ------------------------------------------------------------------------
     // TEST EXECUTOR
@@ -1643,7 +1289,6 @@ mod tests {
     // Production execution belongs to the canonical runtime.
 
     fn raw_waker() -> RawWaker {
-
         unsafe fn clone(_: *const ()) -> RawWaker {
             raw_waker()
         }
@@ -1654,182 +1299,117 @@ mod tests {
 
         unsafe fn drop(_: *const ()) {}
 
-        static VTABLE: RawWakerVTable =
-            RawWakerVTable::new(
-                clone,
-                wake,
-                wake_by_ref,
-                drop,
-            );
+        static VTABLE: RawWakerVTable = RawWakerVTable::new(clone, wake, wake_by_ref, drop);
 
-        RawWaker::new(
-            std::ptr::null(),
-            &VTABLE,
-        )
+        RawWaker::new(std::ptr::null(), &VTABLE)
     }
 
-    fn block_on<F: Future>(
-        future: F,
-    ) -> F::Output {
-
+    fn block_on<F: Future>(future: F) -> F::Output {
         // This executor is intentionally restricted to tests
         // and immediately-ready lifecycle callbacks.
 
-        let waker = unsafe {
-            Waker::from_raw(raw_waker())
-        };
+        let waker = unsafe { Waker::from_raw(raw_waker()) };
 
         let mut context = Context::from_waker(&waker);
 
         let mut future = Box::pin(future);
 
-        match Future::poll(
-            Pin::as_mut(&mut future),
-            &mut context,
-        ) {
+        match Future::poll(Pin::as_mut(&mut future), &mut context) {
             Poll::Ready(value) => value,
 
             Poll::Pending => {
-                panic!(
-                    "test executor cannot execute pending futures"
-                )
+                panic!("test executor cannot execute pending futures")
             }
         }
     }
-
 
     // ------------------------------------------------------------------------
     // TEST COMPONENT
     // ------------------------------------------------------------------------
 
     struct TestComponent {
-
         manifest: Manifest,
     }
 
     impl ManagedComponent for TestComponent {
-
         fn manifest(&self) -> &Manifest {
             &self.manifest
         }
 
-        fn initialize<'a>(
-            &'a self,
-            context: &'a OperationContext,
-        ) -> ProviderFuture<'a, ()> {
-
+        fn initialize<'a>(&'a self, context: &'a OperationContext) -> ProviderFuture<'a, ()> {
             Box::pin(async move {
                 context.check_cancelled()?;
                 Ok(())
             })
         }
 
-        fn shutdown<'a>(
-            &'a self,
-            context: &'a OperationContext,
-        ) -> ProviderFuture<'a, ()> {
-
+        fn shutdown<'a>(&'a self, context: &'a OperationContext) -> ProviderFuture<'a, ()> {
             Box::pin(async move {
                 context.check_cancelled()?;
                 Ok(())
             })
         }
     }
-
 
     // ------------------------------------------------------------------------
     // TEST FIXTURES
     // ------------------------------------------------------------------------
 
     fn version() -> Version {
-        Version::parse("1.0.0")
-            .expect("valid test version")
+        Version::parse("1.0.0").expect("valid test version")
     }
 
-    fn manifest(
-        id: &str,
-        dependencies: &[&str],
-    ) -> Manifest {
+    fn manifest(id: &str, dependencies: &[&str]) -> Manifest {
+        let component_id = ComponentId::new(id).expect("valid component ID");
 
-        let component_id = ComponentId::new(id)
-            .expect("valid component ID");
+        let kind = ComponentKind::new("test").expect("valid component kind");
 
-        let kind = ComponentKind::new("test")
-            .expect("valid component kind");
+        let mut builder = Manifest::builder(component_id, kind, version(), version(), version());
 
-        let mut builder = Manifest::builder(
-            component_id,
-            kind,
-            version(),
-            version(),
-            version(),
-        );
-
-        builder.description(
-            format!("Test component {id}")
-        ).expect("valid description");
+        builder
+            .description(format!("Test component {id}"))
+            .expect("valid description");
 
         for dependency in dependencies {
+            let dependency_id = ComponentId::new(*dependency).expect("valid dependency ID");
 
-            let dependency_id = ComponentId::new(*dependency)
-                .expect("valid dependency ID");
-
-            builder.dependency(
-                crate::stdlib::manifest::ComponentDependency::new(
-                    dependency_id
-                )
-            );
+            builder.dependency(crate::stdlib::manifest::ComponentDependency::new(
+                dependency_id,
+            ));
         }
 
-        builder.lifecycle(
-            LifecycleDeclaration::new(
-                InitializationPolicy::OnDemand,
-                ShutdownPolicy::Graceful,
-                LifecycleFailurePolicy::AbortDependents,
-            )
-        );
+        builder.lifecycle(LifecycleDeclaration::new(
+            InitializationPolicy::OnDemand,
+            ShutdownPolicy::Graceful,
+            LifecycleFailurePolicy::AbortDependents,
+        ));
 
-        builder.build()
-            .expect("valid manifest")
+        builder.build().expect("valid manifest")
     }
 
-    fn component(
-        id: &str,
-        dependencies: &[&str],
-    ) -> Arc<dyn ManagedComponent> {
-
-        Arc::new(
-            TestComponent {
-                manifest: manifest(id, dependencies),
-            }
-        )
+    fn component(id: &str, dependencies: &[&str]) -> Arc<dyn ManagedComponent> {
+        Arc::new(TestComponent {
+            manifest: manifest(id, dependencies),
+        })
     }
 
     fn manager() -> LifecycleManager {
-
         let mut manager = LifecycleManager::new();
 
-        manager.register(
-            component("stdlib.foundation", &[])
-        ).expect("register foundation");
+        manager
+            .register(component("stdlib.foundation", &[]))
+            .expect("register foundation");
 
-        manager.register(
-            component(
-                "stdlib.data",
-                &["stdlib.foundation"]
-            )
-        ).expect("register data");
+        manager
+            .register(component("stdlib.data", &["stdlib.foundation"]))
+            .expect("register data");
 
-        manager.register(
-            component(
-                "stdlib.scientific",
-                &["stdlib.data"]
-            )
-        ).expect("register scientific");
+        manager
+            .register(component("stdlib.scientific", &["stdlib.data"]))
+            .expect("register scientific");
 
         manager
     }
-
 
     // ------------------------------------------------------------------------
     // REGISTRATION TESTS
@@ -1837,13 +1417,11 @@ mod tests {
 
     #[test]
     fn registers_components_without_initializing_them() {
-
         let manager = manager();
 
         assert_eq!(manager.len(), 3);
 
-        let id = ComponentId::new("stdlib.foundation")
-            .expect("valid ID");
+        let id = ComponentId::new("stdlib.foundation").expect("valid ID");
 
         assert_eq!(
             manager.status(&id).expect("status").state(),
@@ -1853,22 +1431,16 @@ mod tests {
 
     #[test]
     fn duplicate_registration_is_rejected() {
-
         let mut manager = LifecycleManager::new();
 
-        let component = component(
-            "stdlib.foundation",
-            &[]
-        );
+        let component = component("stdlib.foundation", &[]);
 
-        manager.register(component.clone())
+        manager
+            .register(component.clone())
             .expect("first registration");
 
-        assert!(
-            manager.register(component).is_err()
-        );
+        assert!(manager.register(component).is_err());
     }
-
 
     // ------------------------------------------------------------------------
     // DEPENDENCY TESTS
@@ -1876,74 +1448,49 @@ mod tests {
 
     #[test]
     fn dependencies_are_initialized_before_dependents() {
-
         let manager = manager();
 
-        let root = ComponentId::new("stdlib.scientific")
-            .expect("valid ID");
+        let root = ComponentId::new("stdlib.scientific").expect("valid ID");
 
-        let order = manager.dependency_order(&root)
+        let order = manager
+            .dependency_order(&root)
             .expect("valid dependency order");
 
         assert_eq!(
-            order.iter()
-                .map(ComponentId::as_str)
-                .collect::<Vec<_>>(),
-            vec![
-                "stdlib.foundation",
-                "stdlib.data",
-                "stdlib.scientific",
-            ]
+            order.iter().map(ComponentId::as_str).collect::<Vec<_>>(),
+            vec!["stdlib.foundation", "stdlib.data", "stdlib.scientific",]
         );
     }
 
     #[test]
     fn missing_required_dependency_is_rejected() {
-
         let mut manager = LifecycleManager::new();
 
-        manager.register(
-            component(
-                "stdlib.scientific",
-                &["stdlib.missing"]
-            )
-        ).expect("register component");
+        manager
+            .register(component("stdlib.scientific", &["stdlib.missing"]))
+            .expect("register component");
 
-        let root = ComponentId::new("stdlib.scientific")
-            .expect("valid ID");
+        let root = ComponentId::new("stdlib.scientific").expect("valid ID");
 
-        assert!(
-            manager.dependency_order(&root).is_err()
-        );
+        assert!(manager.dependency_order(&root).is_err());
     }
 
     #[test]
     fn dependency_cycles_are_rejected() {
-
         let mut manager = LifecycleManager::new();
 
-        manager.register(
-            component(
-                "stdlib.alpha",
-                &["stdlib.beta"]
-            )
-        ).expect("register alpha");
+        manager
+            .register(component("stdlib.alpha", &["stdlib.beta"]))
+            .expect("register alpha");
 
-        manager.register(
-            component(
-                "stdlib.beta",
-                &["stdlib.alpha"]
-            )
-        ).expect("register beta");
+        manager
+            .register(component("stdlib.beta", &["stdlib.alpha"]))
+            .expect("register beta");
 
-        let root = ComponentId::new("stdlib.alpha")
-            .expect("valid ID");
+        let root = ComponentId::new("stdlib.alpha").expect("valid ID");
 
-        assert!(
-            manager.dependency_order(&root).is_err()
-        );
+        assert!(manager.dependency_order(&root).is_err());
     }
-
 
     // ------------------------------------------------------------------------
     // INITIALIZATION TESTS
@@ -1951,63 +1498,39 @@ mod tests {
 
     #[test]
     fn initializes_dependencies_on_demand() {
-
         let mut manager = manager();
 
         let context = OperationContext::builder().build();
 
-        let root = ComponentId::new("stdlib.scientific")
-            .expect("valid ID");
+        let root = ComponentId::new("stdlib.scientific").expect("valid ID");
 
-        let report = block_on(
-            manager.initialize(&root, &context)
-        ).expect("initialization");
+        let report = block_on(manager.initialize(&root, &context)).expect("initialization");
 
         assert_eq!(report.initialized().len(), 3);
 
-        for id in [
-            "stdlib.foundation",
-            "stdlib.data",
-            "stdlib.scientific",
-        ] {
+        for id in ["stdlib.foundation", "stdlib.data", "stdlib.scientific"] {
+            let id = ComponentId::new(id).expect("valid ID");
 
-            let id = ComponentId::new(id)
-                .expect("valid ID");
-
-            assert!(
-                manager.is_ready(&id)
-            );
+            assert!(manager.is_ready(&id));
         }
     }
 
     #[test]
     fn repeated_initialization_is_idempotent() {
-
         let mut manager = manager();
 
         let context = OperationContext::builder().build();
 
-        let root = ComponentId::new("stdlib.scientific")
-            .expect("valid ID");
+        let root = ComponentId::new("stdlib.scientific").expect("valid ID");
 
-        block_on(
-            manager.initialize(&root, &context)
-        ).expect("first initialization");
+        block_on(manager.initialize(&root, &context)).expect("first initialization");
 
-        let report = block_on(
-            manager.initialize(&root, &context)
-        ).expect("second initialization");
+        let report = block_on(manager.initialize(&root, &context)).expect("second initialization");
 
-        assert!(
-            report.initialized().is_empty()
-        );
+        assert!(report.initialized().is_empty());
 
-        assert_eq!(
-            report.skipped().len(),
-            3
-        );
+        assert_eq!(report.skipped().len(), 3);
     }
-
 
     // ------------------------------------------------------------------------
     // SHUTDOWN TESTS
@@ -2015,48 +1538,34 @@ mod tests {
 
     #[test]
     fn shutdown_all_stops_components() {
-
         let mut manager = manager();
 
         let context = OperationContext::builder().build();
 
-        let root = ComponentId::new("stdlib.scientific")
-            .expect("valid ID");
+        let root = ComponentId::new("stdlib.scientific").expect("valid ID");
 
-        block_on(
-            manager.initialize(&root, &context)
-        ).expect("initialization");
+        block_on(manager.initialize(&root, &context)).expect("initialization");
 
-        let report = block_on(
-            manager.shutdown_all(&context)
-        ).expect("shutdown");
+        let report = block_on(manager.shutdown_all(&context)).expect("shutdown");
 
         assert_eq!(report.stopped().len(), 3);
 
-        assert!(
-            manager.initialized_order.is_empty()
-        );
+        assert!(manager.initialized_order.is_empty());
     }
 
     #[test]
     fn repeated_shutdown_is_idempotent() {
-
         let mut manager = manager();
 
         let context = OperationContext::builder().build();
 
-        let first = block_on(
-            manager.shutdown_all(&context)
-        ).expect("first shutdown");
+        let first = block_on(manager.shutdown_all(&context)).expect("first shutdown");
 
-        let second = block_on(
-            manager.shutdown_all(&context)
-        ).expect("second shutdown");
+        let second = block_on(manager.shutdown_all(&context)).expect("second shutdown");
 
         assert!(first.stopped().is_empty());
         assert!(second.stopped().is_empty());
     }
-
 
     // ------------------------------------------------------------------------
     // EXTERNAL COMPONENT TESTS
@@ -2064,51 +1573,42 @@ mod tests {
 
     #[test]
     fn external_components_require_explicit_readiness() {
-
         let mut manager = LifecycleManager::new();
 
-        let id = ComponentId::new("stdlib.external")
-            .expect("valid ID");
+        let id = ComponentId::new("stdlib.external").expect("valid ID");
 
         let mut builder = Manifest::builder(
             id.clone(),
-            ComponentKind::new("external")
-                .expect("valid kind"),
+            ComponentKind::new("external").expect("valid kind"),
             version(),
             version(),
             version(),
         );
 
-        builder.description("External component")
+        builder
+            .description("External component")
             .expect("description");
 
-        builder.lifecycle(
-            LifecycleDeclaration::new(
-                InitializationPolicy::External,
-                ShutdownPolicy::External,
-                LifecycleFailurePolicy::AbortDependents,
-            )
-        );
+        builder.lifecycle(LifecycleDeclaration::new(
+            InitializationPolicy::External,
+            ShutdownPolicy::External,
+            LifecycleFailurePolicy::AbortDependents,
+        ));
 
-        let manifest = builder.build()
-            .expect("valid manifest");
+        let manifest = builder.build().expect("valid manifest");
 
-        manager.register(
-            Arc::new(TestComponent { manifest })
-        ).expect("registration");
+        manager
+            .register(Arc::new(TestComponent { manifest }))
+            .expect("registration");
 
-        assert!(
-            !manager.is_ready(&id)
-        );
+        assert!(!manager.is_ready(&id));
 
-        manager.mark_external_ready(&id)
+        manager
+            .mark_external_ready(&id)
             .expect("external readiness");
 
-        assert!(
-            manager.is_ready(&id)
-        );
+        assert!(manager.is_ready(&id));
     }
-
 
     // ------------------------------------------------------------------------
     // UNREGISTRATION TESTS
@@ -2116,38 +1616,25 @@ mod tests {
 
     #[test]
     fn required_dependencies_cannot_be_unregistered() {
-
         let mut manager = manager();
 
-        let foundation = ComponentId::new(
-            "stdlib.foundation"
-        ).expect("valid ID");
+        let foundation = ComponentId::new("stdlib.foundation").expect("valid ID");
 
-        assert!(
-            manager.unregister(&foundation).is_err()
-        );
+        assert!(manager.unregister(&foundation).is_err());
     }
 
     #[test]
     fn stopped_component_can_be_unregistered() {
-
         let mut manager = manager();
 
         let context = OperationContext::builder().build();
 
-        let root = ComponentId::new("stdlib.scientific")
-            .expect("valid ID");
+        let root = ComponentId::new("stdlib.scientific").expect("valid ID");
 
-        block_on(
-            manager.initialize(&root, &context)
-        ).expect("initialization");
+        block_on(manager.initialize(&root, &context)).expect("initialization");
 
-        block_on(
-            manager.shutdown_all(&context)
-        ).expect("shutdown");
+        block_on(manager.shutdown_all(&context)).expect("shutdown");
 
-        assert!(
-            manager.unregister(&root).is_ok()
-        );
+        assert!(manager.unregister(&root).is_ok());
     }
 }

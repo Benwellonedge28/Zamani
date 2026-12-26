@@ -241,19 +241,11 @@ impl fmt::Display for IdentityError {
             }
 
             Self::SurroundingWhitespace { field } => {
-                write!(
-                    f,
-                    "{} cannot contain leading or trailing whitespace",
-                    field
-                )
+                write!(f, "{} cannot contain leading or trailing whitespace", field)
             }
 
             Self::InvalidCharacter { field, character } => {
-                write!(
-                    f,
-                    "{} contains invalid character {:?}",
-                    field, character
-                )
+                write!(f, "{} contains invalid character {:?}", field, character)
             }
 
             Self::InvalidNamespace { namespace } => {
@@ -261,11 +253,7 @@ impl fmt::Display for IdentityError {
             }
 
             Self::InvalidQualifiedIdentity { value } => {
-                write!(
-                    f,
-                    "invalid qualified hardware identity '{}'",
-                    value
-                )
+                write!(f, "invalid qualified hardware identity '{}'", value)
             }
 
             Self::EmptyQualifiedComponent { value } => {
@@ -307,8 +295,7 @@ impl Error for IdentityError {}
 /// This avoids ambiguity across URLs, filesystems, shells, configuration
 /// formats, databases, and provider APIs.
 fn is_valid_identity_character(character: char) -> bool {
-    character.is_ascii_alphanumeric()
-        || matches!(character, '_' | '-' | '.')
+    character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
 }
 
 /// Validate a plain identity component.
@@ -361,9 +348,7 @@ fn validate_namespace(value: &str) -> Result<(), IdentityError> {
     }
 
     if value.trim() != value {
-        return Err(IdentityError::SurroundingWhitespace {
-            field: "namespace",
-        });
+        return Err(IdentityError::SurroundingWhitespace { field: "namespace" });
     }
 
     for character in value.chars() {
@@ -411,15 +396,11 @@ fn validate_version(value: &str) -> Result<(), IdentityError> {
     }
 
     if value.trim() != value {
-        return Err(IdentityError::SurroundingWhitespace {
-            field: "version",
-        });
+        return Err(IdentityError::SurroundingWhitespace { field: "version" });
     }
 
     for character in value.chars() {
-        if !character.is_ascii_alphanumeric()
-            && !matches!(character, '.' | '-' | '+' | '_')
-        {
+        if !character.is_ascii_alphanumeric() && !matches!(character, '.' | '-' | '+' | '_') {
             return Err(IdentityError::InvalidCharacter {
                 field: "version",
                 character,
@@ -637,11 +618,11 @@ impl QualifiedIdentity {
     /// Exactly one `://` separator is required.
     pub fn parse(value: &str) -> Result<Self, IdentityError> {
         let (namespace, identity) =
-            value.split_once("://").ok_or_else(|| {
-                IdentityError::InvalidQualifiedIdentity {
+            value
+                .split_once("://")
+                .ok_or_else(|| IdentityError::InvalidQualifiedIdentity {
                     value: value.to_owned(),
-                }
-            })?;
+                })?;
 
         if namespace.is_empty() || identity.is_empty() {
             return Err(IdentityError::EmptyQualifiedComponent {
@@ -672,9 +653,7 @@ fn validate_qualified_value(value: &str) -> Result<(), IdentityError> {
     }
 
     if value.trim() != value {
-        return Err(IdentityError::SurroundingWhitespace {
-            field: "identity",
-        });
+        return Err(IdentityError::SurroundingWhitespace { field: "identity" });
     }
 
     for component in value.split('/') {
@@ -1196,11 +1175,7 @@ impl HardwareIdentity {
     pub fn qualified_hardware_id(&self) -> QualifiedIdentity {
         QualifiedIdentity::new(
             IdentityNamespace::provider(),
-            format!(
-                "{}/{}",
-                self.provider.as_str(),
-                self.hardware.as_str()
-            ),
+            format!("{}/{}", self.provider.as_str(), self.hardware.as_str()),
         )
         .expect("validated hardware identity must remain valid")
     }
@@ -1355,11 +1330,7 @@ impl BackendIdentity {
     pub fn qualified(&self) -> QualifiedIdentity {
         QualifiedIdentity::new(
             IdentityNamespace::provider(),
-            format!(
-                "{}/{}",
-                self.provider.as_str(),
-                self.backend.as_str()
-            ),
+            format!("{}/{}", self.provider.as_str(), self.backend.as_str()),
         )
         .expect("validated backend identity must remain valid")
     }
@@ -1368,10 +1339,7 @@ impl BackendIdentity {
     pub fn provenance_key(&self) -> String {
         format!(
             "provider={};backend={};device={};architecture={}",
-            self.provider,
-            self.backend,
-            self.device,
-            self.architecture
+            self.provider, self.backend, self.device, self.architecture
         )
     }
 }
@@ -1439,11 +1407,7 @@ impl HardwareIdentityRef {
     pub fn qualified_backend(&self) -> QualifiedIdentity {
         QualifiedIdentity::new(
             IdentityNamespace::provider(),
-            format!(
-                "{}/{}",
-                self.provider.as_str(),
-                self.backend.as_str()
-            ),
+            format!("{}/{}", self.provider.as_str(), self.backend.as_str()),
         )
         .expect("validated hardware identity reference must remain valid")
     }
@@ -1471,10 +1435,7 @@ mod tests {
 
     #[test]
     fn provider_id_rejects_empty_identifier() {
-        assert_eq!(
-            ProviderId::new(""),
-            Err(IdentityError::Empty)
-        );
+        assert_eq!(ProviderId::new(""), Err(IdentityError::Empty));
     }
 
     #[test]
@@ -1524,26 +1485,16 @@ mod tests {
 
     #[test]
     fn qualified_identity_has_stable_format() {
-        let identity =
-            QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino")
-                .unwrap();
+        let identity = QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino").unwrap();
 
-        assert_eq!(
-            identity.to_string(),
-            "provider://ibm/ibm_torino"
-        );
+        assert_eq!(identity.to_string(), "provider://ibm/ibm_torino");
 
-        assert_eq!(
-            identity.as_str(),
-            "provider://ibm/ibm_torino"
-        );
+        assert_eq!(identity.as_str(), "provider://ibm/ibm_torino");
     }
 
     #[test]
     fn qualified_identity_round_trips() {
-        let original =
-            QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino")
-                .unwrap();
+        let original = QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino").unwrap();
 
         let encoded = original.to_string();
         let decoded = QualifiedIdentity::parse(&encoded).unwrap();
@@ -1637,10 +1588,7 @@ mod tests {
     fn firmware_semver_components_are_available_when_possible() {
         let version = FirmwareVersion::new("v1.2.3").unwrap();
 
-        assert_eq!(
-            version.semver_components(),
-            Some((1, 2, 3))
-        );
+        assert_eq!(version.semver_components(), Some((1, 2, 3)));
     }
 
     #[test]
@@ -1770,10 +1718,7 @@ mod tests {
             "provider://ibm/ibm_torino_runtime"
         );
 
-        assert_eq!(
-            identity.device().as_str(),
-            "ibm_torino"
-        );
+        assert_eq!(identity.device().as_str(), "ibm_torino");
     }
 
     // -------------------------------------------------------------------------
@@ -1822,32 +1767,25 @@ mod tests {
 
     #[test]
     fn provider_id_deserializes_with_validation() {
-        let id: ProviderId =
-            serde_json::from_str("\"ibm\"").unwrap();
+        let id: ProviderId = serde_json::from_str("\"ibm\"").unwrap();
 
         assert_eq!(id.as_str(), "ibm");
     }
 
     #[test]
     fn invalid_provider_id_cannot_deserialize() {
-        let result =
-            serde_json::from_str::<ProviderId>("\"ibm/provider\"");
+        let result = serde_json::from_str::<ProviderId>("\"ibm/provider\"");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn qualified_identity_serializes_canonically() {
-        let id =
-            QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino")
-                .unwrap();
+        let id = QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino").unwrap();
 
         let json = serde_json::to_string(&id).unwrap();
 
-        assert_eq!(
-            json,
-            "\"provider://ibm/ibm_torino\""
-        );
+        assert_eq!(json, "\"provider://ibm/ibm_torino\"");
     }
 
     #[test]
@@ -1864,8 +1802,7 @@ mod tests {
 
         let json = serde_json::to_string(&identity).unwrap();
 
-        let decoded: HardwareIdentity =
-            serde_json::from_str(&json).unwrap();
+        let decoded: HardwareIdentity = serde_json::from_str(&json).unwrap();
 
         assert_eq!(identity, decoded);
     }
@@ -1885,8 +1822,6 @@ mod tests {
 
         // Credentials cannot therefore be accidentally embedded in a
         // ProviderId through URL syntax.
-        assert!(
-            ProviderId::new("ibm:secret").is_err()
-        );
+        assert!(ProviderId::new("ibm:secret").is_err());
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -73,34 +72,21 @@ use std::time::Duration;
 
 use crate::distributed::config::ResourceBudgets;
 use crate::distributed::error::{
-    DeliveryState,
-    DistributedError,
-    DistributedErrorKind,
-    DistributedResult,
+    DeliveryState, DistributedError, DistributedErrorKind, DistributedResult,
 };
 use crate::distributed::execution::cancellation::ExecutionControl;
-use crate::distributed::ids::{
-    MessageId,
-    ParticipantId,
-};
+use crate::distributed::ids::{MessageId, ParticipantId};
 use crate::distributed::transport::errors::{
-    TransportError,
-    TransportErrorContext,
-    TransportErrorKind,
-    TransportFailurePhase,
+    TransportError, TransportErrorContext, TransportErrorKind, TransportFailurePhase,
     TransportResult,
 };
-use crate::distributed::transport::messages::{
-    MessageEnvelope,
-    MessageRole,
-};
+use crate::distributed::transport::messages::{MessageEnvelope, MessageRole};
 
 /// A boxed asynchronous operation suitable for provider trait objects.
 ///
 /// The future is `Send` so that implementations can integrate with
 /// multithreaded runtimes. No particular runtime is required.
-pub type TransportFuture<'a, T> =
-    Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+pub type TransportFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Compatibility name for the repository's canonical resource-budget type.
 ///
@@ -245,10 +231,7 @@ impl TransportOperationContext {
 
     /// Creates an operation context using the repository's resource budgets.
     #[must_use]
-    pub fn with_budgets(
-        control: ExecutionControl,
-        budgets: ResourceBudgets,
-    ) -> Self {
+    pub fn with_budgets(control: ExecutionControl, budgets: ResourceBudgets) -> Self {
         Self { control, budgets }
     }
 
@@ -259,10 +242,7 @@ impl TransportOperationContext {
         control: ExecutionControl,
         config: &crate::distributed::config::DistributedConfig,
     ) -> Self {
-        Self::with_budgets(
-            control,
-            config.resource_budgets().clone(),
-        )
+        Self::with_budgets(control, config.resource_budgets().clone())
     }
 
     /// Creates an operation context without an explicit deadline,
@@ -308,10 +288,7 @@ impl TransportOperationContext {
     ///
     /// An error from this method means that this check did not dispatch
     /// the operation.
-    pub fn check(
-        &self,
-        operation: &'static str,
-    ) -> DistributedResult<()> {
+    pub fn check(&self, operation: &'static str) -> DistributedResult<()> {
         self.control.check_operation(operation)
     }
 }
@@ -359,10 +336,7 @@ pub struct SendReceipt {
 impl SendReceipt {
     /// Constructs a receipt for a successfully dispatched message.
     #[must_use]
-    pub const fn new(
-        message_id: MessageId,
-        confirmation: DeliveryConfirmation,
-    ) -> Self {
+    pub const fn new(message_id: MessageId, confirmation: DeliveryConfirmation) -> Self {
         Self {
             message_id,
             confirmation,
@@ -492,15 +466,13 @@ pub trait TransportConnection: Send + Sync {
         context: &'a TransportOperationContext,
     ) -> TransportFuture<'a, TransportResult<SendReceipt>> {
         Box::pin(async move {
-            context
-                .check("transport.send")
-                .map_err(|error| {
-                    control_error(
-                        error,
-                        DeliveryState::NotSent,
-                        TransportFailurePhase::Sending,
-                    )
-                })?;
+            context.check("transport.send").map_err(|error| {
+                control_error(
+                    error,
+                    DeliveryState::NotSent,
+                    TransportFailurePhase::Sending,
+                )
+            })?;
 
             validate_outgoing_message(
                 message,
@@ -533,15 +505,13 @@ pub trait TransportConnection: Send + Sync {
         context: &'a TransportOperationContext,
     ) -> TransportFuture<'a, TransportResult<MessageEnvelope>> {
         Box::pin(async move {
-            context
-                .check("transport.receive")
-                .map_err(|error| {
-                    control_error(
-                        error,
-                        DeliveryState::NotSent,
-                        TransportFailurePhase::Receiving,
-                    )
-                })?;
+            context.check("transport.receive").map_err(|error| {
+                control_error(
+                    error,
+                    DeliveryState::NotSent,
+                    TransportFailurePhase::Receiving,
+                )
+            })?;
 
             let message = self.receive_message(context).await?;
 
@@ -631,11 +601,7 @@ pub trait TransportConnection: Send + Sync {
 
             let response = self.exchange_message(request, context).await?;
 
-            validate_response(
-                request,
-                &response,
-                self.authenticated_peer().participant(),
-            )?;
+            validate_response(request, &response, self.authenticated_peer().participant())?;
 
             Ok(response)
         })
@@ -695,23 +661,19 @@ pub trait TransportProvider: Send + Sync {
         context: &'a TransportOperationContext,
     ) -> TransportFuture<'a, TransportResult<Box<dyn TransportConnection + 'a>>> {
         Box::pin(async move {
-            context
-                .check("transport.connect")
-                .map_err(|error| {
-                    control_error(
-                        error,
-                        DeliveryState::NotSent,
-                        TransportFailurePhase::Connection,
-                    )
-                })?;
+            context.check("transport.connect").map_err(|error| {
+                control_error(
+                    error,
+                    DeliveryState::NotSent,
+                    TransportFailurePhase::Connection,
+                )
+            })?;
 
-            let connection = self
-                .establish(peer, authentication, context)
-                .await?;
+            let connection = self.establish(peer, authentication, context).await?;
 
-            let identity_matches =
-                connection.local_participant() == authentication.local_participant()
-                    && connection.authenticated_peer().participant() == peer;
+            let identity_matches = connection.local_participant()
+                == authentication.local_participant()
+                && connection.authenticated_peer().participant() == peer;
 
             if !identity_matches {
                 let _ = connection
@@ -751,15 +713,13 @@ pub trait TransportProvider: Send + Sync {
         context: &'a TransportOperationContext,
     ) -> TransportFuture<'a, TransportResult<Box<dyn TransportConnection + 'a>>> {
         Box::pin(async move {
-            context
-                .check("transport.accept")
-                .map_err(|error| {
-                    control_error(
-                        error,
-                        DeliveryState::NotSent,
-                        TransportFailurePhase::Receiving,
-                    )
-                })?;
+            context.check("transport.accept").map_err(|error| {
+                control_error(
+                    error,
+                    DeliveryState::NotSent,
+                    TransportFailurePhase::Receiving,
+                )
+            })?;
 
             let connection = self.accept_connection(authentication, context).await?;
 
@@ -921,11 +881,8 @@ pub fn control_error(
     let kind = match error.kind() {
         DistributedErrorKind::Cancelled => TransportErrorKind::Cancelled,
         DistributedErrorKind::DeadlineExceeded => TransportErrorKind::Timeout,
-        DistributedErrorKind::ResourceUnsatisfied => {
-            TransportErrorKind::ResourceExhausted
-        }
-        DistributedErrorKind::InvalidInput
-        | DistributedErrorKind::InvalidConfiguration => {
+        DistributedErrorKind::ResourceUnsatisfied => TransportErrorKind::ResourceExhausted,
+        DistributedErrorKind::InvalidInput | DistributedErrorKind::InvalidConfiguration => {
             TransportErrorKind::InvalidInput
         }
         _ => TransportErrorKind::ProviderFailure,
@@ -969,10 +926,7 @@ mod tests {
 
     use crate::distributed::ids::IdAllocator;
     use crate::distributed::transport::messages::{
-        MessageEnvelopeParts,
-        MessageExtensions,
-        MessageKind,
-        ProtocolVersion,
+        MessageEnvelopeParts, MessageExtensions, MessageKind, ProtocolVersion,
     };
 
     fn request(
@@ -998,10 +952,7 @@ mod tests {
         .unwrap()
     }
 
-    fn response(
-        original: &MessageEnvelope,
-        allocator: &IdAllocator,
-    ) -> MessageEnvelope {
+    fn response(original: &MessageEnvelope, allocator: &IdAllocator) -> MessageEnvelope {
         MessageEnvelope::new(MessageEnvelopeParts {
             protocol_version: original.protocol_version(),
             message_id: allocator.message_id().unwrap(),
@@ -1032,10 +983,8 @@ mod tests {
     #[test]
     fn operation_context_preserves_resource_budgets() {
         let budgets = ResourceBudgets::new();
-        let context = TransportOperationContext::with_budgets(
-            ExecutionControl::new(),
-            budgets.clone(),
-        );
+        let context =
+            TransportOperationContext::with_budgets(ExecutionControl::new(), budgets.clone());
 
         assert_eq!(context.budgets(), &budgets);
         assert!(!context.is_cancelled());
@@ -1073,10 +1022,7 @@ mod tests {
         let result = validate_outgoing_message(&message, local, peer);
 
         assert!(result.is_err());
-        assert_eq!(
-            result.unwrap_err().kind(),
-            TransportErrorKind::InvalidInput
-        );
+        assert_eq!(result.unwrap_err().kind(), TransportErrorKind::InvalidInput);
     }
 
     #[test]
@@ -1087,9 +1033,7 @@ mod tests {
 
         let message = request(local, peer, &allocator);
 
-        assert!(
-            validate_outgoing_message(&message, local, peer).is_ok()
-        );
+        assert!(validate_outgoing_message(&message, local, peer).is_ok());
     }
 
     #[test]
@@ -1128,18 +1072,14 @@ mod tests {
         let allocator = IdAllocator::with_namespace(106).unwrap();
         let participant = allocator.participant_id().unwrap();
 
-        assert!(
-            AuthenticatedPeer::new(participant, " ", None).is_err()
-        );
+        assert!(AuthenticatedPeer::new(participant, " ", None).is_err());
 
-        assert!(
-            AuthenticatedPeer::new(
-                participant,
-                "valid.method",
-                Some("invalid\nreference".to_owned()),
-            )
-            .is_err()
-        );
+        assert!(AuthenticatedPeer::new(
+            participant,
+            "valid.method",
+            Some("invalid\nreference".to_owned()),
+        )
+        .is_err());
     }
 
     #[test]
@@ -1155,14 +1095,8 @@ mod tests {
         .unwrap();
 
         assert_eq!(peer.participant(), participant);
-        assert_eq!(
-            peer.authentication_method(),
-            "test.authentication"
-        );
-        assert_eq!(
-            peer.identity_reference(),
-            Some("identity-record-1")
-        );
+        assert_eq!(peer.authentication_method(), "test.authentication");
+        assert_eq!(peer.identity_reference(), Some("identity-record-1"));
     }
 
     #[test]

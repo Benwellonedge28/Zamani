@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -119,8 +118,8 @@ use core::fmt;
 use std::error::Error;
 
 use super::model::{
-    Contract, ContractKind, ContractModelError, ContractObligation,
-    ObligationIdAllocator, ObligationOrigin,
+    Contract, ContractKind, ContractModelError, ContractObligation, ObligationIdAllocator,
+    ObligationOrigin,
 };
 
 /// Errors produced while constructing postcondition obligations.

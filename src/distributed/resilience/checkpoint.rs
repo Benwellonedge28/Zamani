@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -40,27 +39,19 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
-use crate::distributed::ids::{
-    CheckpointId,
-    ExecutionContextId,
-    TaskId,
-};
+use crate::distributed::ids::{CheckpointId, ExecutionContextId, TaskId};
 use crate::distributed::model::state::{
-    CheckpointPolicy,
-    DistributedStateDescriptor,
-    StateVersion,
+    CheckpointPolicy, DistributedStateDescriptor, StateVersion,
 };
 
 /// Stable identifier for this checkpoint contract.
-pub const CHECKPOINT_SCHEMA_ID: &str =
-    "zamani.distributed.resilience.checkpoint";
+pub const CHECKPOINT_SCHEMA_ID: &str = "zamani.distributed.resilience.checkpoint";
 
 /// Version of this checkpoint manifest contract.
 pub const CHECKPOINT_SCHEMA_VERSION: u16 = 1;
 
 /// Boxed error returned by an external checkpoint provider.
-pub type CheckpointProviderError =
-    Box<dyn Error + Send + Sync + 'static>;
+pub type CheckpointProviderError = Box<dyn Error + Send + Sync + 'static>;
 
 /// The digest algorithm used by this checkpoint contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -246,9 +237,7 @@ impl CheckpointedState {
 
     /// Returns the logical state identity.
     #[must_use]
-    pub const fn state_id(
-        &self,
-    ) -> crate::distributed::ids::DistributedStateId {
+    pub const fn state_id(&self) -> crate::distributed::ids::DistributedStateId {
         self.state_id
     }
 
@@ -439,10 +428,7 @@ pub trait CheckpointPayload: Send + Sync + fmt::Debug {
     /// # Errors
     ///
     /// Returns the original provider error if capture or streaming fails.
-    fn write_to(
-        &self,
-        writer: &mut dyn Write,
-    ) -> Result<(), CheckpointProviderError>;
+    fn write_to(&self, writer: &mut dyn Write) -> Result<(), CheckpointProviderError>;
 }
 
 /// A target that stages restored payload data.
@@ -451,10 +437,7 @@ pub trait CheckpointPayload: Send + Sync + fmt::Debug {
 /// succeeds. `abort` must discard the staged result.
 pub trait CheckpointRestoreTarget: fmt::Debug {
     /// Writes another portion of the restored payload into staging.
-    fn write_chunk(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), CheckpointProviderError>;
+    fn write_chunk(&mut self, bytes: &[u8]) -> Result<(), CheckpointProviderError>;
 
     /// Makes the fully verified staged payload available to the caller.
     fn commit(&mut self) -> Result<(), CheckpointProviderError>;
@@ -542,10 +525,7 @@ pub trait CheckpointStore: Send + Sync + fmt::Debug {
     ///
     /// Implementations must make deletion semantics explicit and must
     /// not report success when the checkpoint remains accessible.
-    fn delete(
-        &self,
-        checkpoint_id: CheckpointId,
-    ) -> Result<bool, CheckpointProviderError>;
+    fn delete(&self, checkpoint_id: CheckpointId) -> Result<bool, CheckpointProviderError>;
 }
 
 /// Checkpoint manager using an injected durable storage provider.
@@ -608,16 +588,15 @@ where
     ) -> Result<CheckpointCreateOutcome, CheckpointError> {
         manifest.validate()?;
 
-        match self.store.create_atomic(manifest, payload)
+        match self
+            .store
+            .create_atomic(manifest, payload)
             .map_err(|source| CheckpointError::Provider {
                 operation: "create_atomic",
                 source,
-            })?
-        {
+            })? {
             CheckpointCreateOutcome::Created => {
-                let persisted = self.load_required_manifest(
-                    manifest.checkpoint_id,
-                )?;
+                let persisted = self.load_required_manifest(manifest.checkpoint_id)?;
 
                 if persisted != *manifest {
                     return Err(CheckpointError::PersistedManifestMismatch);
@@ -627,9 +606,7 @@ where
             }
 
             CheckpointCreateOutcome::AlreadyExists => {
-                let existing = self.load_required_manifest(
-                    manifest.checkpoint_id,
-                )?;
+                let existing = self.load_required_manifest(manifest.checkpoint_id)?;
 
                 if existing != *manifest {
                     return Err(CheckpointError::IdentityConflict {
@@ -664,10 +641,7 @@ where
 
         let mut writer = VerifiedRestoreWriter::new(target);
 
-        let stream_result = self.store.stream_payload(
-            checkpoint_id,
-            &mut writer,
-        );
+        let stream_result = self.store.stream_payload(checkpoint_id, &mut writer);
 
         if let Err(source) = stream_result {
             writer.abort();
@@ -713,10 +687,7 @@ where
     /// # Errors
     ///
     /// Returns an error if the provider cannot confirm deletion.
-    pub fn delete(
-        &self,
-        checkpoint_id: CheckpointId,
-    ) -> Result<bool, CheckpointError> {
+    pub fn delete(&self, checkpoint_id: CheckpointId) -> Result<bool, CheckpointError> {
         self.store
             .delete(checkpoint_id)
             .map_err(|source| CheckpointError::Provider {
@@ -794,11 +765,10 @@ impl Write for VerifiedRestoreWriter<'_> {
             ));
         }
 
-        let next_length = self.length
+        let next_length = self
+            .length
             .checked_add(bytes.len() as u128)
-            .ok_or_else(|| io::Error::other(
-                "checkpoint payload length overflow",
-            ))?;
+            .ok_or_else(|| io::Error::other("checkpoint payload length overflow"))?;
 
         match self.target.write_chunk(bytes) {
             Ok(()) => {
@@ -818,10 +788,7 @@ impl Write for VerifiedRestoreWriter<'_> {
     }
 }
 
-fn validate_name(
-    field: &'static str,
-    value: &str,
-) -> Result<(), CheckpointError> {
+fn validate_name(field: &'static str, value: &str) -> Result<(), CheckpointError> {
     if value.trim().is_empty() {
         return Err(CheckpointError::InvalidMetadata {
             field,
@@ -929,34 +896,50 @@ pub enum CheckpointError {
 impl fmt::Display for CheckpointError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidMetadata { field, reason } =>
-                write!(f, "invalid checkpoint metadata field {field}: {reason}"),
-            Self::NotCheckpointable { domain, boundary } =>
-                write!(f, "domain {domain} does not permit checkpointing at {boundary}"),
-            Self::InconsistentCaptureBoundary =>
-                f.write_str("checkpoint capture is not at a consistent execution boundary"),
-            Self::UnreconciledSideEffects =>
-                f.write_str("checkpoint capture has unreconciled external side effects"),
-            Self::InvalidState { message } =>
-                write!(f, "invalid checkpoint state descriptor: {message}"),
-            Self::StateCheckpointProhibited { state_id } =>
-                write!(f, "state {state_id} explicitly prohibits checkpointing"),
-            Self::IncompatibleSchema { schema_id, version } =>
-                write!(f, "unsupported checkpoint schema {schema_id} version {version}"),
-            Self::InsufficientStoreGuarantees { capability } =>
-                write!(f, "checkpoint store lacks required guarantee: {capability}"),
-            Self::NotFound { checkpoint_id } =>
-                write!(f, "checkpoint {checkpoint_id} was not found"),
-            Self::IdentityConflict { checkpoint_id } =>
-                write!(f, "checkpoint identity conflict for {checkpoint_id}"),
-            Self::PersistedManifestMismatch =>
-                f.write_str("persisted checkpoint manifest does not match the requested manifest"),
-            Self::DigestMismatch =>
-                f.write_str("checkpoint payload digest verification failed"),
-            Self::PayloadLengthMismatch { expected, actual } =>
-                write!(f, "checkpoint payload length mismatch: expected {expected}, got {actual}"),
-            Self::Provider { operation, source } =>
-                write!(f, "checkpoint provider operation {operation} failed: {source}"),
+            Self::InvalidMetadata { field, reason } => {
+                write!(f, "invalid checkpoint metadata field {field}: {reason}")
+            }
+            Self::NotCheckpointable { domain, boundary } => write!(
+                f,
+                "domain {domain} does not permit checkpointing at {boundary}"
+            ),
+            Self::InconsistentCaptureBoundary => {
+                f.write_str("checkpoint capture is not at a consistent execution boundary")
+            }
+            Self::UnreconciledSideEffects => {
+                f.write_str("checkpoint capture has unreconciled external side effects")
+            }
+            Self::InvalidState { message } => {
+                write!(f, "invalid checkpoint state descriptor: {message}")
+            }
+            Self::StateCheckpointProhibited { state_id } => {
+                write!(f, "state {state_id} explicitly prohibits checkpointing")
+            }
+            Self::IncompatibleSchema { schema_id, version } => write!(
+                f,
+                "unsupported checkpoint schema {schema_id} version {version}"
+            ),
+            Self::InsufficientStoreGuarantees { capability } => {
+                write!(f, "checkpoint store lacks required guarantee: {capability}")
+            }
+            Self::NotFound { checkpoint_id } => {
+                write!(f, "checkpoint {checkpoint_id} was not found")
+            }
+            Self::IdentityConflict { checkpoint_id } => {
+                write!(f, "checkpoint identity conflict for {checkpoint_id}")
+            }
+            Self::PersistedManifestMismatch => {
+                f.write_str("persisted checkpoint manifest does not match the requested manifest")
+            }
+            Self::DigestMismatch => f.write_str("checkpoint payload digest verification failed"),
+            Self::PayloadLengthMismatch { expected, actual } => write!(
+                f,
+                "checkpoint payload length mismatch: expected {expected}, got {actual}"
+            ),
+            Self::Provider { operation, source } => write!(
+                f,
+                "checkpoint provider operation {operation} failed: {source}"
+            ),
         }
     }
 }
@@ -995,24 +978,15 @@ mod tests {
     #[test]
     fn digest_algorithm_is_explicit() {
         let digest = CheckpointDigest::sha256([7_u8; 32]);
-        assert_eq!(
-            digest.algorithm(),
-            CheckpointDigestAlgorithm::Sha256
-        );
+        assert_eq!(digest.algorithm(), CheckpointDigestAlgorithm::Sha256);
         assert_eq!(digest.as_bytes(), &[7_u8; 32]);
     }
 
     #[test]
     fn rejects_uncheckpointable_domain_evidence() {
-        let evidence = CheckpointSafetyEvidence::new(
-            "quantum",
-            "mid_circuit",
-            "provider",
-            false,
-            true,
-            true,
-        )
-        .expect("metadata should be valid");
+        let evidence =
+            CheckpointSafetyEvidence::new("quantum", "mid_circuit", "provider", false, true, true)
+                .expect("metadata should be valid");
 
         assert!(matches!(
             evidence.validate(),

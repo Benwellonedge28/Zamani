@@ -340,40 +340,18 @@ pub mod schema;
 //
 // ============================================================================
 
-pub use decode::{
-    decode,
-    decode_with_limits,
-    DecodeError,
-    DecodeLimits,
-};
+pub use decode::{decode, decode_with_limits, DecodeError, DecodeLimits};
 
 pub use encode::{
-    encode,
-    encode_canonical_json,
-    encode_to_writer,
-    canonical_payload_digest,
-    EncodeError,
-    EncodeOptions,
-    EncodedArtifact,
+    canonical_payload_digest, encode, encode_canonical_json, encode_to_writer, EncodeError,
+    EncodeOptions, EncodedArtifact,
 };
 
 pub use schema::{
-    SchemaCompatibility,
-    SchemaVersion,
-    SerializedClassicalDependencyId,
-    SerializedDependencyId,
-    SerializedId,
-    SerializedOperationId,
-    SerializedPhysicalQubitId,
-    SerializedQubitId,
-    SerializedReservationId,
-    SerializedResourceId,
-    SerializedTime,
-    SerializedTimeInterval,
-    TimeUnit,
-    SCHEDULING_SCHEMA_MAJOR,
-    SCHEDULING_SCHEMA_MINOR,
-    SCHEDULING_SCHEMA_PATCH,
+    SchemaCompatibility, SchemaVersion, SerializedClassicalDependencyId, SerializedDependencyId,
+    SerializedId, SerializedOperationId, SerializedPhysicalQubitId, SerializedQubitId,
+    SerializedReservationId, SerializedResourceId, SerializedTime, SerializedTimeInterval,
+    TimeUnit, SCHEDULING_SCHEMA_MAJOR, SCHEDULING_SCHEMA_MINOR, SCHEDULING_SCHEMA_PATCH,
     SCHEDULING_SCHEMA_VERSION,
 };
 
@@ -592,8 +570,7 @@ pub fn serialize_with_options<T>(
 where
     T: serde::Serialize,
 {
-    encode::encode_with_options(value, options)
-        .map_err(SerializationErrorKind::Encode)
+    encode::encode_with_options(value, options).map_err(SerializationErrorKind::Encode)
 }
 
 /// Encodes canonical JSON without the binary scheduling frame.
@@ -608,14 +585,11 @@ where
 /// - schema inspection.
 ///
 /// It is not a replacement for the complete framed scheduling artifact.
-pub fn serialize_canonical_json<T>(
-    value: &T,
-) -> SerializationResult<Vec<u8>>
+pub fn serialize_canonical_json<T>(value: &T) -> SerializationResult<Vec<u8>>
 where
     T: serde::Serialize,
 {
-    encode_canonical_json(value)
-        .map_err(SerializationErrorKind::Encode)
+    encode_canonical_json(value).map_err(SerializationErrorKind::Encode)
 }
 
 /// Computes the canonical payload digest.
@@ -625,14 +599,11 @@ where
 ///
 /// This makes the digest stable across transport/storage mechanisms that use
 /// the same canonical payload.
-pub fn canonical_digest<T>(
-    value: &T,
-) -> SerializationResult<[u8; 32]>
+pub fn canonical_digest<T>(value: &T) -> SerializationResult<[u8; 32]>
 where
     T: serde::Serialize,
 {
-    canonical_payload_digest(value)
-        .map_err(SerializationErrorKind::Encode)
+    canonical_payload_digest(value).map_err(SerializationErrorKind::Encode)
 }
 
 /// Encodes directly into a caller-owned writer.
@@ -658,8 +629,7 @@ where
     T: serde::Serialize,
     W: std::io::Write,
 {
-    encode_to_writer(value, writer)
-        .map_err(SerializationErrorKind::Encode)
+    encode_to_writer(value, writer).map_err(SerializationErrorKind::Encode)
 }
 
 // ============================================================================
@@ -689,29 +659,22 @@ where
 ///   ▼
 /// scheduling semantic validation
 /// ```
-pub fn deserialize<T>(
-    document: &[u8],
-) -> SerializationResult<T>
+pub fn deserialize<T>(document: &[u8]) -> SerializationResult<T>
 where
     T: serde::de::DeserializeOwned,
 {
-    decode(document)
-        .map_err(SerializationErrorKind::Decode)
+    decode(document).map_err(SerializationErrorKind::Decode)
 }
 
 /// Decodes a scheduling artifact with an explicit resource/input policy.
 ///
 /// This is the preferred API for services and distributed workers that must
 /// enforce deployment-specific resource budgets.
-pub fn deserialize_with_limits<T>(
-    document: &[u8],
-    limits: DecodeLimits,
-) -> SerializationResult<T>
+pub fn deserialize_with_limits<T>(document: &[u8], limits: DecodeLimits) -> SerializationResult<T>
 where
     T: serde::de::DeserializeOwned,
 {
-    decode_with_limits(document, limits)
-        .map_err(SerializationErrorKind::Decode)
+    decode_with_limits(document, limits).map_err(SerializationErrorKind::Decode)
 }
 
 // ============================================================================
@@ -720,9 +683,7 @@ where
 
 /// Serializes a schema value and validates the resulting artifact before
 /// returning the owned wrapper.
-pub fn serialize_artifact<T>(
-    value: &T,
-) -> SerializationResult<SerializedSchedule>
+pub fn serialize_artifact<T>(value: &T) -> SerializationResult<SerializedSchedule>
 where
     T: serde::Serialize,
 {
@@ -761,10 +722,7 @@ where
 {
     let artifact = serialize_with_options(value, encode_options)?;
 
-    SerializedSchedule::from_bytes_with_limits(
-        artifact.bytes,
-        decode_limits,
-    )
+    SerializedSchedule::from_bytes_with_limits(artifact.bytes, decode_limits)
 }
 
 // ============================================================================
@@ -826,9 +784,7 @@ pub const fn serialize_qubit_id(value: u64) -> SerializedQubitId {
 ///
 /// No physical-qubit capacity is implied by this representation.
 #[must_use]
-pub const fn serialize_physical_qubit_id(
-    value: u64,
-) -> SerializedPhysicalQubitId {
+pub const fn serialize_physical_qubit_id(value: u64) -> SerializedPhysicalQubitId {
     SerializedId::new(value)
 }
 
@@ -891,19 +847,14 @@ impl ValidationLevel {
     pub const fn includes_scheduling(self) -> bool {
         matches!(
             self,
-            Self::Scheduling
-                | Self::TargetCompatible
-                | Self::ExecutionReady
+            Self::Scheduling | Self::TargetCompatible | Self::ExecutionReady
         )
     }
 
     /// Returns whether target compatibility has been reached.
     #[must_use]
     pub const fn includes_target(self) -> bool {
-        matches!(
-            self,
-            Self::TargetCompatible | Self::ExecutionReady
-        )
+        matches!(self, Self::TargetCompatible | Self::ExecutionReady)
     }
 
     /// Returns whether execution readiness has been established.

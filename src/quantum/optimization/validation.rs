@@ -203,22 +203,11 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{
-    Gate,
-    GateKind,
-    QuantumCircuit,
-};
+use crate::quantum::ir::{Gate, GateKind, QuantumCircuit};
 
-use super::circuit::{
-    CircuitView,
-    CircuitViewError,
-};
+use super::circuit::{CircuitView, CircuitViewError};
 
-use super::limits::{
-    OptimizationLimits,
-    OptimizationLimitsError,
-    OptimizationResource,
-};
+use super::limits::{OptimizationLimits, OptimizationLimitsError, OptimizationResource};
 
 // ============================================================================
 // Public contract identifiers
@@ -228,8 +217,7 @@ use super::limits::{
 ///
 /// This identifier is suitable for diagnostics, provenance, registries, and
 /// future serialized optimization reports.
-pub const OPTIMIZATION_VALIDATION_ID: &str =
-    "quantum.optimization.validation";
+pub const OPTIMIZATION_VALIDATION_ID: &str = "quantum.optimization.validation";
 
 /// Semantic version of the optimization-validation contract.
 ///
@@ -420,70 +408,49 @@ impl ValidationPolicy {
 
     /// Returns a copy of this policy with a different validation mode.
     #[must_use]
-    pub const fn with_mode(
-        mut self,
-        mode: ValidationMode,
-    ) -> Self {
+    pub const fn with_mode(mut self, mode: ValidationMode) -> Self {
         self.mode = mode;
         self
     }
 
     /// Enables/disables optimizer operation-limit checking.
     #[must_use]
-    pub const fn with_operation_limit_check(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_operation_limit_check(mut self, enabled: bool) -> Self {
         self.check_operation_limit = enabled;
         self
     }
 
     /// Enables/disables optimizer qubit-limit checking.
     #[must_use]
-    pub const fn with_qubit_limit_check(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_qubit_limit_check(mut self, enabled: bool) -> Self {
         self.check_qubit_limit = enabled;
         self
     }
 
     /// Enables/disables deterministic work-budget checking.
     #[must_use]
-    pub const fn with_work_budget_check(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_work_budget_check(mut self, enabled: bool) -> Self {
         self.check_work_budget = enabled;
         self
     }
 
     /// Enables/disables semantic-boundary checking.
     #[must_use]
-    pub const fn with_semantic_boundary_check(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_semantic_boundary_check(mut self, enabled: bool) -> Self {
         self.check_semantic_boundaries = enabled;
         self
     }
 
     /// Enables/disables measurement-destination checking.
     #[must_use]
-    pub const fn with_measurement_destination_check(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_measurement_destination_check(mut self, enabled: bool) -> Self {
         self.check_measurement_destinations = enabled;
         self
     }
 
     /// Enables/disables empty circuits.
     #[must_use]
-    pub const fn with_empty_circuits(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn with_empty_circuits(mut self, allowed: bool) -> Self {
         self.allow_empty_circuit = allowed;
         self
     }
@@ -521,9 +488,7 @@ pub enum OperationBoundary {
 impl OperationBoundary {
     /// Classifies a canonical gate kind.
     #[must_use]
-    pub const fn from_gate_kind(
-        kind: GateKind,
-    ) -> Self {
+    pub const fn from_gate_kind(kind: GateKind) -> Self {
         if kind.is_measurement() {
             Self::Measurement
         } else if kind.is_reset() {
@@ -642,9 +607,7 @@ impl ValidationCounters {
 
     /// Returns operations with classical targets.
     #[must_use]
-    pub const fn classical_target_operations(
-        self,
-    ) -> u64 {
+    pub const fn classical_target_operations(self) -> u64 {
         self.classical_target_operations
     }
 
@@ -654,83 +617,74 @@ impl ValidationCounters {
         self.semantic_boundaries
     }
 
-    fn record_gate(
-        &mut self,
-        gate: &Gate,
-    ) -> Result<(), ValidationError> {
-        self.operations_seen = self
-            .operations_seen
-            .checked_add(1)
-            .ok_or(ValidationError::ArithmeticOverflow {
-                calculation: "validation operation counter",
-            })?;
-
-        let boundary =
-            OperationBoundary::from_gate_kind(gate.kind());
-
-        if boundary.is_boundary() {
-            self.semantic_boundaries = self
-                .semantic_boundaries
+    fn record_gate(&mut self, gate: &Gate) -> Result<(), ValidationError> {
+        self.operations_seen =
+            self.operations_seen
                 .checked_add(1)
                 .ok_or(ValidationError::ArithmeticOverflow {
-                    calculation: "validation semantic-boundary counter",
+                    calculation: "validation operation counter",
                 })?;
+
+        let boundary = OperationBoundary::from_gate_kind(gate.kind());
+
+        if boundary.is_boundary() {
+            self.semantic_boundaries = self.semantic_boundaries.checked_add(1).ok_or(
+                ValidationError::ArithmeticOverflow {
+                    calculation: "validation semantic-boundary counter",
+                },
+            )?;
         }
 
         match boundary {
             OperationBoundary::Unitary => {
-                self.unitary_operations = self
-                    .unitary_operations
-                    .checked_add(1)
-                    .ok_or(ValidationError::ArithmeticOverflow {
+                self.unitary_operations = self.unitary_operations.checked_add(1).ok_or(
+                    ValidationError::ArithmeticOverflow {
                         calculation: "validation unitary-operation counter",
-                    })?;
+                    },
+                )?;
             }
 
             OperationBoundary::Measurement => {
-                self.measurements = self
-                    .measurements
-                    .checked_add(1)
-                    .ok_or(ValidationError::ArithmeticOverflow {
+                self.measurements = self.measurements.checked_add(1).ok_or(
+                    ValidationError::ArithmeticOverflow {
                         calculation: "validation measurement counter",
-                    })?;
+                    },
+                )?;
             }
 
             OperationBoundary::Reset => {
-                self.resets = self
-                    .resets
-                    .checked_add(1)
-                    .ok_or(ValidationError::ArithmeticOverflow {
-                        calculation: "validation reset counter",
-                    })?;
+                self.resets =
+                    self.resets
+                        .checked_add(1)
+                        .ok_or(ValidationError::ArithmeticOverflow {
+                            calculation: "validation reset counter",
+                        })?;
             }
 
             OperationBoundary::Barrier => {
-                self.barriers = self
-                    .barriers
-                    .checked_add(1)
-                    .ok_or(ValidationError::ArithmeticOverflow {
-                        calculation: "validation barrier counter",
-                    })?;
+                self.barriers =
+                    self.barriers
+                        .checked_add(1)
+                        .ok_or(ValidationError::ArithmeticOverflow {
+                            calculation: "validation barrier counter",
+                        })?;
             }
         }
 
         if gate.is_parameterized() {
-            self.parameterized_operations = self
-                .parameterized_operations
-                .checked_add(1)
-                .ok_or(ValidationError::ArithmeticOverflow {
+            self.parameterized_operations = self.parameterized_operations.checked_add(1).ok_or(
+                ValidationError::ArithmeticOverflow {
                     calculation: "validation parameterized-operation counter",
-                })?;
+                },
+            )?;
         }
 
         if gate.kind().is_clifford() {
-            self.clifford_operations = self
-                .clifford_operations
-                .checked_add(1)
-                .ok_or(ValidationError::ArithmeticOverflow {
+            self.clifford_operations = self.clifford_operations.checked_add(1).ok_or(
+                ValidationError::ArithmeticOverflow {
                     calculation: "validation Clifford-operation counter",
-                })?;
+                },
+            )?;
         }
 
         if gate.classical_target().is_some() {
@@ -787,9 +741,7 @@ pub struct OptimizationValidationReport {
 impl OptimizationValidationReport {
     /// Returns the validation contract version.
     #[must_use]
-    pub const fn validation_version(
-        self,
-    ) -> u32 {
+    pub const fn validation_version(self) -> u32 {
         self.validation_version
     }
 
@@ -831,9 +783,7 @@ impl OptimizationValidationReport {
 
     /// Returns whether semantic-boundary checks succeeded.
     #[must_use]
-    pub const fn semantic_boundaries_valid(
-        self,
-    ) -> bool {
+    pub const fn semantic_boundaries_valid(self) -> bool {
         self.semantic_boundaries_valid
     }
 
@@ -845,18 +795,14 @@ impl OptimizationValidationReport {
 
     /// Returns operation counters.
     #[must_use]
-    pub const fn counters(
-        self,
-    ) -> ValidationCounters {
+    pub const fn counters(self) -> ValidationCounters {
         self.counters
     }
 
     /// Returns whether the complete validation succeeded.
     #[must_use]
     pub const fn is_valid(self) -> bool {
-        self.canonical_ir_valid
-            && self.optimizer_limits_valid
-            && self.semantic_boundaries_valid
+        self.canonical_ir_valid && self.optimizer_limits_valid && self.semantic_boundaries_valid
     }
 }
 
@@ -960,24 +906,16 @@ pub enum ValidationError {
 }
 
 impl fmt::Display for ValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidCanonicalCircuit {
-                message,
-            } => {
+            Self::InvalidCanonicalCircuit { message } => {
                 write!(
                     formatter,
                     "optimizer input violates canonical Quantum IR invariants: {message}"
                 )
             }
 
-            Self::InvalidOperation {
-                operation,
-                message,
-            } => {
+            Self::InvalidOperation { operation, message } => {
                 write!(
                     formatter,
                     "optimizer operation {operation} is invalid: {message}"
@@ -995,88 +933,63 @@ impl fmt::Display for ValidationError {
                 )
             }
 
-            Self::ValidationWorkLimitExceeded {
-                consumed,
-                maximum,
-            } => {
+            Self::ValidationWorkLimitExceeded { consumed, maximum } => {
                 write!(
                     formatter,
                     "optimizer validation work limit exceeded: consumed {consumed}, maximum {maximum}"
                 )
             }
 
-            Self::EmptyCircuitNotAllowed => {
-                formatter.write_str(
-                    "empty circuits are not permitted by the optimizer validation policy",
-                )
-            }
+            Self::EmptyCircuitNotAllowed => formatter
+                .write_str("empty circuits are not permitted by the optimizer validation policy"),
 
-            Self::UnexpectedClassicalTarget {
-                operation,
-            } => {
+            Self::UnexpectedClassicalTarget { operation } => {
                 write!(
                     formatter,
                     "operation {operation} has an unexpected classical target"
                 )
             }
 
-            Self::MissingMeasurementTarget {
-                operation,
-            } => {
+            Self::MissingMeasurementTarget { operation } => {
                 write!(
                     formatter,
                     "measurement operation {operation} has no classical target"
                 )
             }
 
-            Self::InvalidMeasurement {
-                operation,
-            } => {
+            Self::InvalidMeasurement { operation } => {
                 write!(
                     formatter,
                     "measurement operation {operation} has invalid measurement semantics"
                 )
             }
 
-            Self::InvalidReset {
-                operation,
-            } => {
+            Self::InvalidReset { operation } => {
                 write!(
                     formatter,
                     "reset operation {operation} has invalid structure"
                 )
             }
 
-            Self::InvalidBarrier {
-                operation,
-            } => {
+            Self::InvalidBarrier { operation } => {
                 write!(
                     formatter,
                     "barrier operation {operation} has invalid structure"
                 )
             }
 
-            Self::ArithmeticOverflow {
-                calculation,
-            } => {
+            Self::ArithmeticOverflow { calculation } => {
                 write!(
                     formatter,
                     "arithmetic overflow while calculating {calculation}"
                 )
             }
 
-            Self::InvalidOptimizationLimits {
-                message,
-            } => {
-                write!(
-                    formatter,
-                    "invalid optimizer limits: {message}"
-                )
+            Self::InvalidOptimizationLimits { message } => {
+                write!(formatter, "invalid optimizer limits: {message}")
             }
 
-            Self::InvalidCircuitView {
-                message,
-            } => {
+            Self::InvalidCircuitView { message } => {
                 write!(
                     formatter,
                     "unable to construct optimizer circuit view: {message}"
@@ -1162,50 +1075,32 @@ pub fn validate_circuit(
 ) -> Result<OptimizationValidationReport, ValidationError> {
     validate_limits(limits)?;
 
-    let view =
-        CircuitView::new(circuit).map_err(ValidationError::from)?;
+    let view = CircuitView::new(circuit).map_err(ValidationError::from)?;
 
     let qubits = view.num_qubits();
     let classical_bits = view.num_classical_bits();
     let operations = view.len();
 
-    if operations == 0
-        && !policy.allow_empty_circuit()
-    {
+    if operations == 0 && !policy.allow_empty_circuit() {
         return Err(ValidationError::EmptyCircuitNotAllowed);
     }
 
-    validate_optimizer_size(
-        qubits,
-        operations,
-        limits,
-        policy,
-    )?;
+    validate_optimizer_size(qubits, operations, limits, policy)?;
 
     let mut counters = ValidationCounters::new();
 
     let mut validation_steps = 0_u64;
 
     for operation in view.operations() {
-        consume_validation_step(
-            &mut validation_steps,
-            limits,
-            1,
-        )?;
+        consume_validation_step(&mut validation_steps, limits, 1)?;
 
-        validate_operation(
-            operation.index(),
-            operation.gate(),
-            classical_bits,
-            policy,
-        )?;
+        validate_operation(operation.index(), operation.gate(), classical_bits, policy)?;
 
         counters.record_gate(operation.gate())?;
     }
 
     Ok(OptimizationValidationReport {
-        validation_version:
-            OPTIMIZATION_VALIDATION_VERSION,
+        validation_version: OPTIMIZATION_VALIDATION_VERSION,
         qubits,
         classical_bits,
         operations,
@@ -1223,11 +1118,7 @@ pub fn validate_circuit_with_limits(
     circuit: &QuantumCircuit,
     limits: &OptimizationLimits,
 ) -> Result<OptimizationValidationReport, ValidationError> {
-    validate_circuit(
-        circuit,
-        limits,
-        ValidationPolicy::production(),
-    )
+    validate_circuit(circuit, limits, ValidationPolicy::production())
 }
 
 /// Validates a circuit using the production optimizer limits.
@@ -1246,11 +1137,7 @@ pub fn validate_circuit_strict(
     circuit: &QuantumCircuit,
     limits: &OptimizationLimits,
 ) -> Result<OptimizationValidationReport, ValidationError> {
-    validate_circuit(
-        circuit,
-        limits,
-        ValidationPolicy::strict(),
-    )
+    validate_circuit(circuit, limits, ValidationPolicy::strict())
 }
 
 /// Validates a canonical circuit without performing optimizer-specific
@@ -1261,20 +1148,14 @@ pub fn validate_circuit_structural(
     circuit: &QuantumCircuit,
     limits: &OptimizationLimits,
 ) -> Result<OptimizationValidationReport, ValidationError> {
-    validate_circuit(
-        circuit,
-        limits,
-        ValidationPolicy::structural(),
-    )
+    validate_circuit(circuit, limits, ValidationPolicy::structural())
 }
 
 // ============================================================================
 // Optimizer limit validation
 // ============================================================================
 
-fn validate_limits(
-    limits: &OptimizationLimits,
-) -> Result<(), ValidationError> {
+fn validate_limits(limits: &OptimizationLimits) -> Result<(), ValidationError> {
     //
     // OptimizationLimits deliberately permits zero for ordinary resource
     // budgets. Therefore this function does not reject zero budgets.
@@ -1300,42 +1181,26 @@ fn validate_optimizer_size(
     policy: ValidationPolicy,
 ) -> Result<(), ValidationError> {
     if policy.check_qubit_limit() {
-        let requested = usize_to_u64(
-            qubits,
-            "optimizer qubit-count conversion",
-        )?;
+        let requested = usize_to_u64(qubits, "optimizer qubit-count conversion")?;
 
         if requested > limits.max_circuit_qubits() {
-            return Err(
-                ValidationError::ResourceLimitExceeded {
-                    resource:
-                        OptimizationResource::CircuitQubits,
-                    requested,
-                    maximum:
-                        limits.max_circuit_qubits(),
-                },
-            );
+            return Err(ValidationError::ResourceLimitExceeded {
+                resource: OptimizationResource::CircuitQubits,
+                requested,
+                maximum: limits.max_circuit_qubits(),
+            });
         }
     }
 
     if policy.check_operation_limit() {
-        let requested = usize_to_u64(
-            operations,
-            "optimizer operation-count conversion",
-        )?;
+        let requested = usize_to_u64(operations, "optimizer operation-count conversion")?;
 
-        if requested
-            > limits.max_circuit_operations()
-        {
-            return Err(
-                ValidationError::ResourceLimitExceeded {
-                    resource:
-                        OptimizationResource::CircuitOperations,
-                    requested,
-                    maximum:
-                        limits.max_circuit_operations(),
-                },
-            );
+        if requested > limits.max_circuit_operations() {
+            return Err(ValidationError::ResourceLimitExceeded {
+                resource: OptimizationResource::CircuitOperations,
+                requested,
+                maximum: limits.max_circuit_operations(),
+            });
         }
     }
 
@@ -1367,26 +1232,17 @@ fn validate_operation(
     // Do not duplicate those rules here.
     //
     gate.validate()
-        .map_err(|error| {
-            ValidationError::InvalidOperation {
-                operation: operation_index,
-                message: error.to_string(),
-            }
+        .map_err(|error| ValidationError::InvalidOperation {
+            operation: operation_index,
+            message: error.to_string(),
         })?;
 
     if policy.check_measurement_destinations() {
-        validate_classical_target(
-            operation_index,
-            gate,
-            classical_bits,
-        )?;
+        validate_classical_target(operation_index, gate, classical_bits)?;
     }
 
     if policy.check_semantic_boundaries() {
-        validate_semantic_boundary(
-            operation_index,
-            gate,
-        )?;
+        validate_semantic_boundary(operation_index, gate)?;
     }
 
     Ok(())
@@ -1400,11 +1256,9 @@ fn validate_classical_target(
     if gate.is_measurement() {
         let target = gate.classical_target();
 
-        let target = target.ok_or(
-            ValidationError::MissingMeasurementTarget {
-                operation: operation_index,
-            },
-        )?;
+        let target = target.ok_or(ValidationError::MissingMeasurementTarget {
+            operation: operation_index,
+        })?;
 
         if target >= classical_bits {
             return Err(
@@ -1418,69 +1272,52 @@ fn validate_classical_target(
         }
 
         if gate.measurement().is_none() {
-            return Err(
-                ValidationError::InvalidMeasurement {
-                    operation: operation_index,
-                },
-            );
+            return Err(ValidationError::InvalidMeasurement {
+                operation: operation_index,
+            });
         }
 
         return Ok(());
     }
 
     if gate.classical_target().is_some() {
-        return Err(
-            ValidationError::UnexpectedClassicalTarget {
-                operation: operation_index,
-            },
-        );
+        return Err(ValidationError::UnexpectedClassicalTarget {
+            operation: operation_index,
+        });
     }
 
     Ok(())
 }
 
-fn validate_semantic_boundary(
-    operation_index: usize,
-    gate: &Gate,
-) -> Result<(), ValidationError> {
-    match OperationBoundary::from_gate_kind(
-        gate.kind(),
-    ) {
+fn validate_semantic_boundary(operation_index: usize, gate: &Gate) -> Result<(), ValidationError> {
+    match OperationBoundary::from_gate_kind(gate.kind()) {
         OperationBoundary::Measurement => {
             if gate.measurement().is_none() {
-                return Err(
-                    ValidationError::InvalidMeasurement {
-                        operation: operation_index,
-                    },
-                );
+                return Err(ValidationError::InvalidMeasurement {
+                    operation: operation_index,
+                });
             }
 
             if gate.classical_target().is_none() {
-                return Err(
-                    ValidationError::MissingMeasurementTarget {
-                        operation: operation_index,
-                    },
-                );
+                return Err(ValidationError::MissingMeasurementTarget {
+                    operation: operation_index,
+                });
             }
         }
 
         OperationBoundary::Reset => {
             if gate.qubits().len() != 1 {
-                return Err(
-                    ValidationError::InvalidReset {
-                        operation: operation_index,
-                    },
-                );
+                return Err(ValidationError::InvalidReset {
+                    operation: operation_index,
+                });
             }
         }
 
         OperationBoundary::Barrier => {
             if gate.qubits().is_empty() {
-                return Err(
-                    ValidationError::InvalidBarrier {
-                        operation: operation_index,
-                    },
-                );
+                return Err(ValidationError::InvalidBarrier {
+                    operation: operation_index,
+                });
             }
         }
 
@@ -1508,11 +1345,11 @@ fn consume_validation_step(
     limits: &OptimizationLimits,
     amount: u64,
 ) -> Result<(), ValidationError> {
-    let next = consumed.checked_add(amount).ok_or(
-        ValidationError::ArithmeticOverflow {
+    let next = consumed
+        .checked_add(amount)
+        .ok_or(ValidationError::ArithmeticOverflow {
             calculation: "optimizer validation work",
-        },
-    )?;
+        })?;
 
     //
     // Validation work is governed by the optimizer analysis budget because
@@ -1522,12 +1359,10 @@ fn consume_validation_step(
     // inventing another limit field in this module.
     //
     if next > limits.max_analysis_steps() {
-        return Err(
-            ValidationError::ValidationWorkLimitExceeded {
-                consumed: next,
-                maximum: limits.max_analysis_steps(),
-            },
-        );
+        return Err(ValidationError::ValidationWorkLimitExceeded {
+            consumed: next,
+            maximum: limits.max_analysis_steps(),
+        });
     }
 
     *consumed = next;
@@ -1539,15 +1374,8 @@ fn consume_validation_step(
 // Numeric conversion
 // ============================================================================
 
-fn usize_to_u64(
-    value: usize,
-    calculation: &'static str,
-) -> Result<u64, ValidationError> {
-    u64::try_from(value).map_err(|_| {
-        ValidationError::ArithmeticOverflow {
-            calculation,
-        }
-    })
+fn usize_to_u64(value: usize, calculation: &'static str) -> Result<u64, ValidationError> {
+    u64::try_from(value).map_err(|_| ValidationError::ArithmeticOverflow { calculation })
 }
 
 // ============================================================================
@@ -1572,16 +1400,12 @@ pub fn validate_operation_for_optimizer(
         &crate::quantum::ir::QuantumIrLimits::production(),
         logical_qubits,
     )
-    .map_err(|error| {
-        ValidationError::InvalidOperation {
-            operation: 0,
-            message: error.to_string(),
-        }
+    .map_err(|error| ValidationError::InvalidOperation {
+        operation: 0,
+        message: error.to_string(),
     })?;
 
-    if gate.qubits().len()
-        > limits.max_circuit_qubits() as usize
-    {
+    if gate.qubits().len() > limits.max_circuit_qubits() as usize {
         //
         // This condition is deliberately conservative. A gate's operand count
         // should normally be bounded by QuantumIrLimits::max_operands().
@@ -1589,26 +1413,17 @@ pub fn validate_operation_for_optimizer(
         // additional check prevents obviously pathological generated
         // operations from entering a rewrite.
         //
-        return Err(
-            ValidationError::ResourceLimitExceeded {
-                resource:
-                    OptimizationResource::CircuitQubits,
-                requested: usize_to_u64(
-                    gate.qubits().len(),
-                    "gate qubit-count conversion",
-                )?,
-                maximum:
-                    limits.max_circuit_qubits(),
-            },
-        );
+        return Err(ValidationError::ResourceLimitExceeded {
+            resource: OptimizationResource::CircuitQubits,
+            requested: usize_to_u64(gate.qubits().len(), "gate qubit-count conversion")?,
+            maximum: limits.max_circuit_qubits(),
+        });
     }
 
     if gate.is_measurement() {
-        let target = gate.classical_target().ok_or(
-            ValidationError::MissingMeasurementTarget {
-                operation: 0,
-            },
-        )?;
+        let target = gate
+            .classical_target()
+            .ok_or(ValidationError::MissingMeasurementTarget { operation: 0 })?;
 
         if target >= classical_bits {
             return Err(
@@ -1621,11 +1436,7 @@ pub fn validate_operation_for_optimizer(
             );
         }
     } else if gate.classical_target().is_some() {
-        return Err(
-            ValidationError::UnexpectedClassicalTarget {
-                operation: 0,
-            },
-        );
+        return Err(ValidationError::UnexpectedClassicalTarget { operation: 0 });
     }
 
     Ok(())
@@ -1640,11 +1451,8 @@ pub fn validate_operation_for_optimizer(
 /// This helper exists so local passes do not need to duplicate the
 /// measurement/reset/barrier classification rules.
 #[must_use]
-pub const fn is_optimization_boundary(
-    kind: GateKind,
-) -> bool {
-    OperationBoundary::from_gate_kind(kind)
-        .is_boundary()
+pub const fn is_optimization_boundary(kind: GateKind) -> bool {
+    OperationBoundary::from_gate_kind(kind).is_boundary()
 }
 
 /// Returns whether an operation is a unitary operation that can potentially
@@ -1652,9 +1460,7 @@ pub const fn is_optimization_boundary(
 ///
 /// This does not guarantee that a specific optimization rule is applicable.
 #[must_use]
-pub const fn is_unitary_operation(
-    kind: GateKind,
-) -> bool {
+pub const fn is_unitary_operation(kind: GateKind) -> bool {
     matches!(
         OperationBoundary::from_gate_kind(kind),
         OperationBoundary::Unitary
@@ -1663,25 +1469,19 @@ pub const fn is_unitary_operation(
 
 /// Returns whether an operation is a measurement.
 #[must_use]
-pub const fn is_measurement_operation(
-    kind: GateKind,
-) -> bool {
+pub const fn is_measurement_operation(kind: GateKind) -> bool {
     matches!(kind, GateKind::Measure)
 }
 
 /// Returns whether an operation is a reset.
 #[must_use]
-pub const fn is_reset_operation(
-    kind: GateKind,
-) -> bool {
+pub const fn is_reset_operation(kind: GateKind) -> bool {
     matches!(kind, GateKind::Reset)
 }
 
 /// Returns whether an operation is a barrier.
 #[must_use]
-pub const fn is_barrier_operation(
-    kind: GateKind,
-) -> bool {
+pub const fn is_barrier_operation(kind: GateKind) -> bool {
     matches!(kind, GateKind::Barrier)
 }
 
@@ -1725,22 +1525,18 @@ pub struct ValidationFingerprint {
 impl ValidationFingerprint {
     /// Builds a fingerprint from a successful validation report.
     #[must_use]
-    pub const fn from_report(
-        report: OptimizationValidationReport,
-    ) -> Self {
+    pub const fn from_report(report: OptimizationValidationReport) -> Self {
         let counters = report.counters();
 
         Self {
             qubits: report.qubits(),
             classical_bits: report.classical_bits(),
             operations: report.operations(),
-            unitary_operations:
-                counters.unitary_operations(),
+            unitary_operations: counters.unitary_operations(),
             measurements: counters.measurements(),
             resets: counters.resets(),
             barriers: counters.barriers(),
-            parameterized_operations:
-                counters.parameterized_operations(),
+            parameterized_operations: counters.parameterized_operations(),
         }
     }
 
@@ -1788,9 +1584,7 @@ impl ValidationFingerprint {
 
     /// Returns the parameterized-operation count.
     #[must_use]
-    pub const fn parameterized_operations(
-        self,
-    ) -> u64 {
+    pub const fn parameterized_operations(self) -> u64 {
         self.parameterized_operations
     }
 }
@@ -1803,19 +1597,10 @@ impl ValidationFingerprint {
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{
-        Gate,
-        GateKind,
-        Parameter,
-        QuantumCircuit,
-    };
+    use crate::quantum::ir::{Gate, GateKind, Parameter, QuantumCircuit};
 
-    fn one_qubit_circuit(
-        gate: Gate,
-    ) -> QuantumCircuit {
-        let mut circuit =
-            QuantumCircuit::new(1, 0)
-                .expect("test circuit should be constructible");
+    fn one_qubit_circuit(gate: Gate) -> QuantumCircuit {
+        let mut circuit = QuantumCircuit::new(1, 0).expect("test circuit should be constructible");
 
         circuit
             .push_operation(gate)
@@ -1826,115 +1611,73 @@ mod tests {
 
     #[test]
     fn production_policy_is_default() {
-        assert_eq!(
-            ValidationPolicy::default(),
-            ValidationPolicy::production()
-        );
+        assert_eq!(ValidationPolicy::default(), ValidationPolicy::production());
     }
 
     #[test]
     fn unitary_operations_are_not_boundaries() {
-        assert!(!is_optimization_boundary(
-            GateKind::X
-        ));
+        assert!(!is_optimization_boundary(GateKind::X));
 
-        assert!(is_unitary_operation(
-            GateKind::X
-        ));
+        assert!(is_unitary_operation(GateKind::X));
     }
 
     #[test]
     fn measurement_is_boundary() {
-        assert!(is_optimization_boundary(
-            GateKind::Measure
-        ));
+        assert!(is_optimization_boundary(GateKind::Measure));
 
-        assert!(is_measurement_operation(
-            GateKind::Measure
-        ));
+        assert!(is_measurement_operation(GateKind::Measure));
 
-        assert!(!is_unitary_operation(
-            GateKind::Measure
-        ));
+        assert!(!is_unitary_operation(GateKind::Measure));
     }
 
     #[test]
     fn reset_is_boundary() {
-        assert!(is_optimization_boundary(
-            GateKind::Reset
-        ));
+        assert!(is_optimization_boundary(GateKind::Reset));
 
-        assert!(is_reset_operation(
-            GateKind::Reset
-        ));
+        assert!(is_reset_operation(GateKind::Reset));
     }
 
     #[test]
     fn barrier_is_boundary() {
-        assert!(is_optimization_boundary(
-            GateKind::Barrier
-        ));
+        assert!(is_optimization_boundary(GateKind::Barrier));
 
-        assert!(is_barrier_operation(
-            GateKind::Barrier
-        ));
+        assert!(is_barrier_operation(GateKind::Barrier));
     }
 
     #[test]
     fn validates_simple_x_circuit() {
-        let gate =
-            Gate::x(
-                crate::quantum::ir::QubitId::new(0),
-            )
-            .expect("X gate should be valid");
+        let gate = Gate::x(crate::quantum::ir::QubitId::new(0)).expect("X gate should be valid");
 
-        let circuit =
-            one_qubit_circuit(gate);
+        let circuit = one_qubit_circuit(gate);
 
-        let report =
-            validate_circuit_production(&circuit)
-                .expect("valid circuit should validate");
+        let report = validate_circuit_production(&circuit).expect("valid circuit should validate");
 
         assert!(report.is_valid());
         assert_eq!(report.qubits(), 1);
         assert_eq!(report.operations(), 1);
-        assert_eq!(
-            report.counters().unitary_operations(),
-            1
-        );
+        assert_eq!(report.counters().unitary_operations(), 1);
     }
 
     #[test]
     fn validation_is_deterministic() {
-        let gate =
-            Gate::h(
-                crate::quantum::ir::QubitId::new(0),
-            )
-            .expect("H gate should be valid");
+        let gate = Gate::h(crate::quantum::ir::QubitId::new(0)).expect("H gate should be valid");
 
-        let circuit =
-            one_qubit_circuit(gate);
+        let circuit = one_qubit_circuit(gate);
 
-        let first =
-            validate_circuit_production(&circuit)
-                .expect("first validation should succeed");
+        let first = validate_circuit_production(&circuit).expect("first validation should succeed");
 
         let second =
-            validate_circuit_production(&circuit)
-                .expect("second validation should succeed");
+            validate_circuit_production(&circuit).expect("second validation should succeed");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn empty_circuit_is_valid_by_default() {
-        let circuit =
-            QuantumCircuit::new(1, 0)
-                .expect("test circuit should be constructible");
+        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should be constructible");
 
         let report =
-            validate_circuit_production(&circuit)
-                .expect("empty circuit is valid by default");
+            validate_circuit_production(&circuit).expect("empty circuit is valid by default");
 
         assert!(report.is_valid());
         assert!(report.empty_circuit());
@@ -1943,40 +1686,25 @@ mod tests {
 
     #[test]
     fn deny_all_limits_reject_nonempty_circuit() {
-        let gate =
-            Gate::x(
-                crate::quantum::ir::QubitId::new(0),
-            )
-            .expect("X gate should be valid");
+        let gate = Gate::x(crate::quantum::ir::QubitId::new(0)).expect("X gate should be valid");
 
-        let circuit =
-            one_qubit_circuit(gate);
+        let circuit = one_qubit_circuit(gate);
 
-        let result =
-            validate_circuit(
-                &circuit,
-                &OptimizationLimits::deny_all(),
-                ValidationPolicy::strict(),
-            );
+        let result = validate_circuit(
+            &circuit,
+            &OptimizationLimits::deny_all(),
+            ValidationPolicy::strict(),
+        );
 
         assert!(result.is_err());
     }
 
     #[test]
     fn optimizer_gate_validation_accepts_valid_gate() {
-        let gate =
-            Gate::x(
-                crate::quantum::ir::QubitId::new(0),
-            )
-            .expect("X gate should be valid");
+        let gate = Gate::x(crate::quantum::ir::QubitId::new(0)).expect("X gate should be valid");
 
-        validate_operation_for_optimizer(
-            &gate,
-            1,
-            0,
-            &OptimizationLimits::production(),
-        )
-        .expect("valid operation should pass");
+        validate_operation_for_optimizer(&gate, 1, 0, &OptimizationLimits::production())
+            .expect("valid operation should pass");
     }
 
     #[test]
@@ -2018,24 +1746,15 @@ mod tests {
         ];
 
         for kind in kinds {
-            let boundary =
-                OperationBoundary::from_gate_kind(
-                    kind,
-                );
+            let boundary = OperationBoundary::from_gate_kind(kind);
 
             match kind {
-                GateKind::Measure
-                | GateKind::Barrier
-                | GateKind::Reset => {
-                    assert!(
-                        boundary.is_boundary()
-                    );
+                GateKind::Measure | GateKind::Barrier | GateKind::Reset => {
+                    assert!(boundary.is_boundary());
                 }
 
                 _ => {
-                    assert!(
-                        !boundary.is_boundary()
-                    );
+                    assert!(!boundary.is_boundary());
                 }
             }
         }

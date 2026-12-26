@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -282,9 +281,7 @@ pub fn analyze_widths(
 
     for signal in &program.signals {
         let width_expression = match &signal.value_type {
-            HdlValueType::Bit | HdlValueType::Clock | HdlValueType::Reset => {
-                None
-            }
+            HdlValueType::Bit | HdlValueType::Clock | HdlValueType::Reset => None,
             HdlValueType::BitVector { width, .. } => Some(width),
             HdlValueType::Named(_) => continue,
         };
@@ -297,9 +294,8 @@ pub fn analyze_widths(
         }
 
         if limit_reached(config.max_work, result.work_units) {
-            result.status = WidthAnalysisStatus::Incomplete(
-                WidthAnalysisIncompleteReason::WorkBudgetExceeded,
-            );
+            result.status =
+                WidthAnalysisStatus::Incomplete(WidthAnalysisIncompleteReason::WorkBudgetExceeded);
             break;
         }
 
@@ -376,9 +372,7 @@ impl EvaluatedWidth {
                 symbols: symbols.into_iter().collect(),
             },
             Self::Invalid(issue) => WidthEvaluation::Invalid(issue),
-            Self::Unrepresentable(issue) => {
-                WidthEvaluation::Unrepresentable(issue)
-            }
+            Self::Unrepresentable(issue) => WidthEvaluation::Unrepresentable(issue),
         }
     }
 }
@@ -407,24 +401,18 @@ fn evaluate_width(
                     );
                 }
 
-                if limit_reached(
-                    config.max_expression_nodes,
-                    *expression_nodes_visited,
-                ) {
+                if limit_reached(config.max_expression_nodes, *expression_nodes_visited) {
                     return EvaluationOutcome::Incomplete(
                         WidthAnalysisIncompleteReason::ExpressionNodeBudgetExceeded,
                     );
                 }
 
                 *work_units = work_units.saturating_add(1);
-                *expression_nodes_visited =
-                    expression_nodes_visited.saturating_add(1);
+                *expression_nodes_visited = expression_nodes_visited.saturating_add(1);
 
                 match node {
                     HdlWidth::Known(0) => {
-                        values.push(EvaluatedWidth::Invalid(
-                            WidthIssue::ZeroWidth,
-                        ));
+                        values.push(EvaluatedWidth::Invalid(WidthIssue::ZeroWidth));
                     }
                     HdlWidth::Known(value) => {
                         values.push(EvaluatedWidth::Resolved(*value));
@@ -446,35 +434,27 @@ fn evaluate_width(
             }
             Frame::Add => {
                 let Some(right) = values.pop() else {
-                    return EvaluationOutcome::Complete(
-                        EvaluatedWidth::Unrepresentable(
-                            WidthIssue::InternalInvariant,
-                        ),
-                    );
+                    return EvaluationOutcome::Complete(EvaluatedWidth::Unrepresentable(
+                        WidthIssue::InternalInvariant,
+                    ));
                 };
                 let Some(left) = values.pop() else {
-                    return EvaluationOutcome::Complete(
-                        EvaluatedWidth::Unrepresentable(
-                            WidthIssue::InternalInvariant,
-                        ),
-                    );
+                    return EvaluationOutcome::Complete(EvaluatedWidth::Unrepresentable(
+                        WidthIssue::InternalInvariant,
+                    ));
                 };
                 values.push(combine(left, right, Operator::Add));
             }
             Frame::Multiply => {
                 let Some(right) = values.pop() else {
-                    return EvaluationOutcome::Complete(
-                        EvaluatedWidth::Unrepresentable(
-                            WidthIssue::InternalInvariant,
-                        ),
-                    );
+                    return EvaluationOutcome::Complete(EvaluatedWidth::Unrepresentable(
+                        WidthIssue::InternalInvariant,
+                    ));
                 };
                 let Some(left) = values.pop() else {
-                    return EvaluationOutcome::Complete(
-                        EvaluatedWidth::Unrepresentable(
-                            WidthIssue::InternalInvariant,
-                        ),
-                    );
+                    return EvaluationOutcome::Complete(EvaluatedWidth::Unrepresentable(
+                        WidthIssue::InternalInvariant,
+                    ));
                 };
                 values.push(combine(left, right, Operator::Multiply));
             }
@@ -482,19 +462,14 @@ fn evaluate_width(
     }
 
     match values.pop() {
-        Some(value) if values.is_empty() => {
-            EvaluationOutcome::Complete(value)
-        }
+        Some(value) if values.is_empty() => EvaluationOutcome::Complete(value),
         _ => EvaluationOutcome::Complete(EvaluatedWidth::Unrepresentable(
             WidthIssue::InternalInvariant,
         )),
     }
 }
 
-fn resolve_symbol(
-    id: &HdlId,
-    bindings: &BTreeMap<HdlId, u128>,
-) -> EvaluatedWidth {
+fn resolve_symbol(id: &HdlId, bindings: &BTreeMap<HdlId, u128>) -> EvaluatedWidth {
     match bindings.get(id) {
         Some(0) => EvaluatedWidth::Invalid(WidthIssue::ZeroWidth),
         Some(value) => EvaluatedWidth::Resolved(*value),
@@ -502,29 +477,22 @@ fn resolve_symbol(
     }
 }
 
-fn combine(
-    left: EvaluatedWidth,
-    right: EvaluatedWidth,
-    operator: Operator,
-) -> EvaluatedWidth {
-    use EvaluatedWidth::{
-        Invalid, Resolved, Unrepresentable, Unresolved,
-    };
+fn combine(left: EvaluatedWidth, right: EvaluatedWidth, operator: Operator) -> EvaluatedWidth {
+    use EvaluatedWidth::{Invalid, Resolved, Unrepresentable, Unresolved};
 
     match (left, right) {
         (Invalid(issue), _) | (_, Invalid(issue)) => Invalid(issue),
 
-        (Unrepresentable(issue), _) | (_, Unrepresentable(issue)) => {
-            Unrepresentable(issue)
-        }
+        (Unrepresentable(issue), _) | (_, Unrepresentable(issue)) => Unrepresentable(issue),
 
         (Unresolved(mut left_symbols), Unresolved(right_symbols)) => {
             left_symbols.extend(right_symbols);
             Unresolved(left_symbols)
         }
 
-        (Unresolved(symbols), Resolved(_))
-        | (Resolved(_), Unresolved(symbols)) => Unresolved(symbols),
+        (Unresolved(symbols), Resolved(_)) | (Resolved(_), Unresolved(symbols)) => {
+            Unresolved(symbols)
+        }
 
         (Resolved(left_value), Resolved(right_value)) => {
             let value = match operator {
@@ -548,9 +516,7 @@ fn limit_reached(limit: Option<usize>, current: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::semantic::domains::hdl::{
-        HdlDirection, HdlId, HdlSignal, HdlSignedness,
-    };
+    use crate::frontend::semantic::domains::hdl::{HdlDirection, HdlId, HdlSignal, HdlSignedness};
 
     fn id(value: &str) -> HdlId {
         HdlId::new(value).expect("test identity must be valid")
@@ -582,17 +548,10 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result = analyze_widths(
-            &program,
-            &BTreeMap::new(),
-            &WidthAnalysisConfig::default(),
-        );
+        let result = analyze_widths(&program, &BTreeMap::new(), &WidthAnalysisConfig::default());
 
         assert_eq!(result.status, WidthAnalysisStatus::Complete);
-        assert_eq!(
-            result.signals[0].evaluation,
-            WidthEvaluation::Resolved(1)
-        );
+        assert_eq!(result.signals[0].evaluation, WidthEvaluation::Resolved(1));
     }
 
     #[test]
@@ -602,40 +561,23 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result = analyze_widths(
-            &program,
-            &BTreeMap::new(),
-            &WidthAnalysisConfig::default(),
-        );
+        let result = analyze_widths(&program, &BTreeMap::new(), &WidthAnalysisConfig::default());
 
-        assert_eq!(
-            result.signals[0].evaluation,
-            WidthEvaluation::Resolved(128)
-        );
+        assert_eq!(result.signals[0].evaluation, WidthEvaluation::Resolved(128));
         assert!(result.all_reported_widths_resolved());
     }
 
     #[test]
     fn symbolic_width_resolves_from_binding() {
         let program = HdlProgram {
-            signals: vec![vector_signal(
-                "payload",
-                HdlWidth::Symbol(id("width")),
-            )],
+            signals: vec![vector_signal("payload", HdlWidth::Symbol(id("width")))],
             ..HdlProgram::default()
         };
         let bindings = BTreeMap::from([(id("width"), 256)]);
 
-        let result = analyze_widths(
-            &program,
-            &bindings,
-            &WidthAnalysisConfig::default(),
-        );
+        let result = analyze_widths(&program, &bindings, &WidthAnalysisConfig::default());
 
-        assert_eq!(
-            result.signals[0].evaluation,
-            WidthEvaluation::Resolved(256)
-        );
+        assert_eq!(result.signals[0].evaluation, WidthEvaluation::Resolved(256));
     }
 
     #[test]
@@ -651,11 +593,7 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result = analyze_widths(
-            &program,
-            &BTreeMap::new(),
-            &WidthAnalysisConfig::default(),
-        );
+        let result = analyze_widths(&program, &BTreeMap::new(), &WidthAnalysisConfig::default());
 
         assert_eq!(
             result.signals[0].evaluation,
@@ -680,16 +618,9 @@ mod tests {
         };
         let bindings = BTreeMap::from([(id("lanes"), 4)]);
 
-        let result = analyze_widths(
-            &program,
-            &bindings,
-            &WidthAnalysisConfig::default(),
-        );
+        let result = analyze_widths(&program, &bindings, &WidthAnalysisConfig::default());
 
-        assert_eq!(
-            result.signals[0].evaluation,
-            WidthEvaluation::Resolved(32)
-        );
+        assert_eq!(result.signals[0].evaluation, WidthEvaluation::Resolved(32));
     }
 
     #[test]
@@ -699,11 +630,7 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result = analyze_widths(
-            &program,
-            &BTreeMap::new(),
-            &WidthAnalysisConfig::default(),
-        );
+        let result = analyze_widths(&program, &BTreeMap::new(), &WidthAnalysisConfig::default());
 
         assert_eq!(
             result.signals[0].evaluation,
@@ -724,17 +651,11 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result = analyze_widths(
-            &program,
-            &BTreeMap::new(),
-            &WidthAnalysisConfig::default(),
-        );
+        let result = analyze_widths(&program, &BTreeMap::new(), &WidthAnalysisConfig::default());
 
         assert_eq!(
             result.signals[0].evaluation,
-            WidthEvaluation::Unrepresentable(
-                WidthIssue::ArithmeticOverflow
-            )
+            WidthEvaluation::Unrepresentable(WidthIssue::ArithmeticOverflow)
         );
         assert!(result.status.is_complete());
     }
@@ -742,19 +663,12 @@ mod tests {
     #[test]
     fn zero_binding_is_invalid() {
         let program = HdlProgram {
-            signals: vec![vector_signal(
-                "payload",
-                HdlWidth::Symbol(id("width")),
-            )],
+            signals: vec![vector_signal("payload", HdlWidth::Symbol(id("width")))],
             ..HdlProgram::default()
         };
         let bindings = BTreeMap::from([(id("width"), 0)]);
 
-        let result = analyze_widths(
-            &program,
-            &bindings,
-            &WidthAnalysisConfig::default(),
-        );
+        let result = analyze_widths(&program, &bindings, &WidthAnalysisConfig::default());
 
         assert_eq!(
             result.signals[0].evaluation,
@@ -777,9 +691,7 @@ mod tests {
 
         assert_eq!(
             result.status,
-            WidthAnalysisStatus::Incomplete(
-                WidthAnalysisIncompleteReason::WorkBudgetExceeded
-            )
+            WidthAnalysisStatus::Incomplete(WidthAnalysisIncompleteReason::WorkBudgetExceeded)
         );
         assert!(result.signals.is_empty());
     }
@@ -789,10 +701,7 @@ mod tests {
         let program = HdlProgram {
             signals: vec![vector_signal(
                 "data",
-                HdlWidth::Add(
-                    Box::new(HdlWidth::Known(8)),
-                    Box::new(HdlWidth::Known(8)),
-                ),
+                HdlWidth::Add(Box::new(HdlWidth::Known(8)), Box::new(HdlWidth::Known(8))),
             )],
             ..HdlProgram::default()
         };
@@ -809,10 +718,7 @@ mod tests {
                 WidthAnalysisIncompleteReason::ExpressionNodeBudgetExceeded
             )
         );
-        assert_eq!(
-            result.signals[0].evaluation,
-            WidthEvaluation::Incomplete
-        );
+        assert_eq!(result.signals[0].evaluation, WidthEvaluation::Incomplete);
     }
 
     #[test]
@@ -833,9 +739,7 @@ mod tests {
 
         assert_eq!(
             result.status,
-            WidthAnalysisStatus::Incomplete(
-                WidthAnalysisIncompleteReason::SignalBudgetExceeded
-            )
+            WidthAnalysisStatus::Incomplete(WidthAnalysisIncompleteReason::SignalBudgetExceeded)
         );
         assert_eq!(result.signals.len(), 1);
     }
@@ -850,11 +754,7 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result = analyze_widths(
-            &program,
-            &BTreeMap::new(),
-            &WidthAnalysisConfig::default(),
-        );
+        let result = analyze_widths(&program, &BTreeMap::new(), &WidthAnalysisConfig::default());
 
         assert_eq!(result.signals[0].signal_id, id("a"));
         assert_eq!(result.signals[1].signal_id, id("z"));
@@ -873,11 +773,7 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result = analyze_widths(
-            &program,
-            &BTreeMap::new(),
-            &WidthAnalysisConfig::default(),
-        );
+        let result = analyze_widths(&program, &BTreeMap::new(), &WidthAnalysisConfig::default());
 
         assert_eq!(result.status, WidthAnalysisStatus::Complete);
         assert!(result.signals.is_empty());

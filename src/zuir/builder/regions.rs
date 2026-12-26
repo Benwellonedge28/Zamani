@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -212,10 +211,7 @@ impl RegionBuilder {
     /// This reports reservation failure where the underlying standard
     /// library collection supports fallible reservation. It does not set
     /// a semantic maximum on the region's size.
-    pub fn try_reserve_blocks(
-        &mut self,
-        additional: usize,
-    ) -> RegionBuildResult<()> {
+    pub fn try_reserve_blocks(&mut self, additional: usize) -> RegionBuildResult<()> {
         self.region.try_reserve_blocks(additional)?;
         Ok(())
     }
@@ -230,10 +226,7 @@ impl RegionBuilder {
     ///
     /// The block remains owned by the caller. The caller must store it in
     /// the enclosing IR and ensure it remains available for verification.
-    pub fn add_block(
-        &mut self,
-        block: &mut ZuirBlock,
-    ) -> RegionBuildResult<()> {
+    pub fn add_block(&mut self, block: &mut ZuirBlock) -> RegionBuildResult<()> {
         let region_id = self.region.id();
         let block_id = block.id();
 
@@ -264,11 +257,7 @@ impl RegionBuilder {
     ///
     /// Capture visibility, type, lifetime, aliasing, ownership, and
     /// execution-domain legality remain the full verifier's responsibility.
-    pub fn add_capture(
-        &mut self,
-        value: ValueId,
-        mode: CaptureMode,
-    ) -> RegionBuildResult<()> {
+    pub fn add_capture(&mut self, value: ValueId, mode: CaptureMode) -> RegionBuildResult<()> {
         self.region.add_capture(value, mode)?;
         Ok(())
     }
@@ -305,10 +294,7 @@ impl RegionBuilder {
     }
 
     /// Change the region's structural interpretation.
-    pub fn set_kind(
-        &mut self,
-        kind: RegionKind,
-    ) -> RegionBuildResult<()> {
+    pub fn set_kind(&mut self, kind: RegionKind) -> RegionBuildResult<()> {
         self.region.set_kind(kind)?;
         Ok(())
     }
@@ -317,10 +303,7 @@ impl RegionBuilder {
     ///
     /// The canonical region rejects changing to `Isolated` while captures
     /// remain. Captures must be explicitly removed first.
-    pub fn set_isolation(
-        &mut self,
-        isolation: RegionIsolation,
-    ) -> RegionBuildResult<()> {
+    pub fn set_isolation(&mut self, isolation: RegionIsolation) -> RegionBuildResult<()> {
         self.region.set_isolation(isolation)?;
         Ok(())
     }
@@ -387,7 +370,9 @@ mod tests {
         let mut builder = builder();
         let mut block = ZuirBlock::new(block_id(3));
 
-        builder.add_block(&mut block).expect("block should be added");
+        builder
+            .add_block(&mut block)
+            .expect("block should be added");
 
         assert_eq!(block.parent_region(), Some(region_id(1)));
         assert_eq!(builder.region().blocks(), &[block_id(3)]);
@@ -422,9 +407,7 @@ mod tests {
 
         assert!(matches!(
             builder.add_block(&mut block),
-            Err(RegionBuildError::Region(
-                RegionError::DuplicateBlock(_)
-            ))
+            Err(RegionBuildError::Region(RegionError::DuplicateBlock(_)))
         ));
         assert_eq!(builder.block_count(), 1);
     }

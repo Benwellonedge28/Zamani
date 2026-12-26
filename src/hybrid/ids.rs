@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Typed identities for Zamani's hybrid-computation subsystem.
@@ -103,12 +102,8 @@ impl fmt::Display for IdError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Zero => f.write_str("hybrid identifiers must be non-zero"),
-            Self::Exhausted => {
-                f.write_str("hybrid identifier space exhausted")
-            }
-            Self::AllocatorPoisoned => {
-                f.write_str("hybrid identifier allocator is poisoned")
-            }
+            Self::Exhausted => f.write_str("hybrid identifier space exhausted"),
+            Self::AllocatorPoisoned => f.write_str("hybrid identifier allocator is poisoned"),
         }
     }
 }
@@ -119,10 +114,7 @@ impl std::error::Error for IdError {}
 ///
 /// This type is useful when importing or adapting IDs from another system.
 /// It does not by itself establish ownership or global uniqueness.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct IdComponent(NonZeroU128);
 
@@ -148,10 +140,7 @@ impl fmt::Display for IdComponent {
 }
 
 /// Identity of one hybrid computation graph.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct HybridGraphId(IdComponent);
 
@@ -188,10 +177,7 @@ impl fmt::Display for HybridGraphId {
 ///
 /// Keeping the graph identity in the value prevents accidental equality
 /// between entities from different graphs.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct GraphScopedId {
     graph: HybridGraphId,
     local: IdComponent,
@@ -202,10 +188,7 @@ impl GraphScopedId {
     ///
     /// The caller is responsible for ensuring that `local` is unique among
     /// entities of the same ID type in the given graph.
-    pub const fn new(
-        graph: HybridGraphId,
-        local: IdComponent,
-    ) -> Self {
+    pub const fn new(graph: HybridGraphId, local: IdComponent) -> Self {
         Self { graph, local }
     }
 
@@ -343,10 +326,7 @@ impl IdAllocator {
     /// Allocation of `u128::MAX` is valid. The following request returns
     /// `IdError::Exhausted` rather than wrapping or reusing an ID.
     pub fn allocate_component(&self) -> Result<IdComponent, IdError> {
-        let mut state = self
-            .next
-            .lock()
-            .map_err(|_| IdError::AllocatorPoisoned)?;
+        let mut state = self.next.lock().map_err(|_| IdError::AllocatorPoisoned)?;
 
         let current = state.ok_or(IdError::Exhausted)?;
         *state = current.checked_add(1);
@@ -373,18 +353,12 @@ impl IdAllocator {
     }
 
     /// Allocate a node identity in the supplied graph.
-    pub fn allocate_node_id(
-        &self,
-        graph: HybridGraphId,
-    ) -> Result<HybridNodeId, IdError> {
+    pub fn allocate_node_id(&self, graph: HybridGraphId) -> Result<HybridNodeId, IdError> {
         self.allocate_scoped(graph).map(HybridNodeId::new)
     }
 
     /// Allocate an edge identity in the supplied graph.
-    pub fn allocate_edge_id(
-        &self,
-        graph: HybridGraphId,
-    ) -> Result<HybridEdgeId, IdError> {
+    pub fn allocate_edge_id(&self, graph: HybridGraphId) -> Result<HybridEdgeId, IdError> {
         self.allocate_scoped(graph).map(HybridEdgeId::new)
     }
 
@@ -412,10 +386,7 @@ impl IdAllocator {
         self.allocate_scoped(graph).map(SynchronizationEventId::new)
     }
 
-    fn allocate_scoped(
-        &self,
-        graph: HybridGraphId,
-    ) -> Result<GraphScopedId, IdError> {
+    fn allocate_scoped(&self, graph: HybridGraphId) -> Result<GraphScopedId, IdError> {
         let local = self.allocate_component()?;
         Ok(GraphScopedId::new(graph, local))
     }
@@ -500,8 +471,7 @@ mod tests {
         let node = allocator.allocate_node_id(graph).unwrap();
 
         let encoded = serde_json::to_string(&node).unwrap();
-        let decoded: HybridNodeId =
-            serde_json::from_str(&encoded).unwrap();
+        let decoded: HybridNodeId = serde_json::from_str(&encoded).unwrap();
 
         assert_eq!(node, decoded);
     }
@@ -537,18 +507,9 @@ mod tests {
             next: Arc::new(Mutex::new(Some(u128::MAX))),
         };
 
-        assert_eq!(
-            allocator.allocate_component().unwrap().get(),
-            u128::MAX
-        );
-        assert_eq!(
-            allocator.allocate_component(),
-            Err(IdError::Exhausted)
-        );
-        assert_eq!(
-            allocator.allocate_component(),
-            Err(IdError::Exhausted)
-        );
+        assert_eq!(allocator.allocate_component().unwrap().get(), u128::MAX);
+        assert_eq!(allocator.allocate_component(), Err(IdError::Exhausted));
+        assert_eq!(allocator.allocate_component(), Err(IdError::Exhausted));
     }
 
     #[test]

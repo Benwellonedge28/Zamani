@@ -80,8 +80,8 @@
 //! - Unit tests cover valid names, invalid deserialized keys, identity
 //!   allocation, equality, ordering, and exhaustion behavior.
 
-use crate::zuir::ids::{IdAllocator, IdSpaceExhausted};
 pub use crate::zuir::ids::TypeId;
+use crate::zuir::ids::{IdAllocator, IdSpaceExhausted};
 use crate::zuir::schema::types::{QualifiedName, SchemaTypeError};
 
 use serde::{Deserialize, Serialize};
@@ -119,8 +119,7 @@ impl TypeKey {
     /// Empty names, empty components, and invalid identifier components
     /// are rejected by the canonical qualified-name implementation.
     pub fn parse(name: &str) -> Result<Self, TypeIdentityError> {
-        let name = QualifiedName::parse(name)
-            .map_err(TypeIdentityError::InvalidQualifiedName)?;
+        let name = QualifiedName::parse(name).map_err(TypeIdentityError::InvalidQualifiedName)?;
 
         Self::new(name)
     }
@@ -209,8 +208,7 @@ mod tests {
 
     #[test]
     fn parses_a_qualified_type_name() {
-        let key = TypeKey::parse("core::numeric::Integer")
-            .expect("valid qualified name");
+        let key = TypeKey::parse("core::numeric::Integer").expect("valid qualified name");
 
         assert_eq!(key.canonical_name(), "core::numeric::Integer");
         assert_eq!(key.qualified_name().depth(), 3);
@@ -277,20 +275,17 @@ mod tests {
         let id = allocator.try_next().expect("type ID");
 
         let encoded = serde_json::to_string(&id).expect("serialize type ID");
-        let decoded: TypeId =
-            serde_json::from_str(&encoded).expect("deserialize type ID");
+        let decoded: TypeId = serde_json::from_str(&encoded).expect("deserialize type ID");
 
         assert_eq!(id, decoded);
     }
 
     #[test]
     fn type_key_round_trips_through_serde_json() {
-        let key = TypeKey::parse("core::numeric::Integer")
-            .expect("valid qualified name");
+        let key = TypeKey::parse("core::numeric::Integer").expect("valid qualified name");
 
         let encoded = serde_json::to_string(&key).expect("serialize key");
-        let decoded: TypeKey =
-            serde_json::from_str(&encoded).expect("deserialize key");
+        let decoded: TypeKey = serde_json::from_str(&encoded).expect("deserialize key");
 
         decoded.validate().expect("validate deserialized key");
         assert_eq!(key, decoded);
@@ -301,8 +296,7 @@ mod tests {
         // QualifiedName is transparent over its segment vector. Deserializing
         // does not necessarily run its constructor, so validate the key
         // before trusting it.
-        let decoded: Result<TypeKey, _> =
-            serde_json::from_str(r#"["core","","Integer"]"#);
+        let decoded: Result<TypeKey, _> = serde_json::from_str(r#"["core","","Integer"]"#);
 
         if let Ok(key) = decoded {
             assert!(key.validate().is_err());

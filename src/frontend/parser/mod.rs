@@ -350,24 +350,14 @@ pub mod validation;
 
 /// Stable parser service trait and supported entry points.
 pub use api::{
-    parse_expression,
-    parse_item,
-    parse_source,
-    parse_tokens,
-    parse_type,
-    ParserService,
+    parse_expression, parse_item, parse_source, parse_tokens, parse_type, ParserService,
 };
 
 /// Canonical parser configuration.
 pub use config::ParserConfig;
 
 /// Canonical parser engine contracts and structured token-stream errors.
-pub use parser::{
-    Parser,
-    ParserError,
-    ParserErrorKind,
-    ParserGrammar,
-};
+pub use parser::{Parser, ParserError, ParserErrorKind, ParserGrammar};
 
 /// Canonical parse outcome.
 pub use result::ParseResult;
@@ -431,9 +421,7 @@ mod module_contract_tests {
         // Their distinct module paths are intentional: common syntax belongs
         // to grammar productions; domain syntax belongs to registered
         // domain adapters.
-        let _ = core::any::type_name::<
-            fn() -> &'static str
-        >();
+        let _ = core::any::type_name::<fn() -> &'static str>();
 
         assert_eq!(module_name(), PARSER_MODULE_NAME);
     }

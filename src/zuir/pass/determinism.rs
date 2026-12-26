@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -61,9 +60,7 @@
 //!
 //! Unsafe Rust is forbidden.
 
-use super::contracts::{
-    PassDescriptor, PassError, PassErrorKind, PassId,
-};
+use super::contracts::{PassDescriptor, PassError, PassErrorKind, PassId};
 
 /// Policy controlling whether a pass may declare nondeterministic behavior.
 ///
@@ -246,9 +243,7 @@ mod tests {
 
         let pass = descriptor("core.example", false);
 
-        assert!(
-            validate_pass_determinism(&pass, DeterminismPolicy::default()).is_ok()
-        );
+        assert!(validate_pass_determinism(&pass, DeterminismPolicy::default()).is_ok());
     }
 
     #[test]
@@ -256,11 +251,7 @@ mod tests {
         let pass = descriptor("core.canonicalize", true);
 
         assert!(
-            validate_pass_determinism(
-                &pass,
-                DeterminismPolicy::RequireDeclaredDeterminism
-            )
-            .is_ok()
+            validate_pass_determinism(&pass, DeterminismPolicy::RequireDeclaredDeterminism).is_ok()
         );
     }
 
@@ -268,16 +259,10 @@ mod tests {
     fn required_determinism_rejects_a_nondeterministic_pass() {
         let pass = descriptor("custom.parallel_transform", false);
 
-        let error = validate_pass_determinism(
-            &pass,
-            DeterminismPolicy::RequireDeclaredDeterminism,
-        )
-        .expect_err("nondeterministic pass must be rejected");
+        let error = validate_pass_determinism(&pass, DeterminismPolicy::RequireDeclaredDeterminism)
+            .expect_err("nondeterministic pass must be rejected");
 
-        assert_eq!(
-            error.kind,
-            PassErrorKind::NondeterministicPassRejected
-        );
+        assert_eq!(error.kind, PassErrorKind::NondeterministicPassRejected);
         assert_eq!(error.pass.as_ref(), Some(&pass.id));
     }
 
@@ -329,10 +314,7 @@ mod tests {
         )
         .expect_err("pipeline contains nondeterministic passes");
 
-        assert_eq!(
-            error.kind,
-            PassErrorKind::NondeterministicPassRejected
-        );
+        assert_eq!(error.kind, PassErrorKind::NondeterministicPassRejected);
         assert_eq!(error.pass.as_ref(), Some(&second.id));
     }
 
@@ -341,11 +323,8 @@ mod tests {
         let mut pass = descriptor("core.example", false);
         pass.description = "  ".to_owned();
 
-        let error = validate_pass_determinism(
-            &pass,
-            DeterminismPolicy::AllowNondeterministic,
-        )
-        .expect_err("invalid descriptor must be rejected");
+        let error = validate_pass_determinism(&pass, DeterminismPolicy::AllowNondeterministic)
+            .expect_err("invalid descriptor must be rejected");
 
         assert_eq!(error.kind, PassErrorKind::InvalidConfiguration);
         assert_eq!(error.pass.as_ref(), Some(&pass.id));
@@ -367,8 +346,6 @@ mod tests {
     #[test]
     fn deterministic_policy_is_explicit() {
         assert!(!DeterminismPolicy::AllowNondeterministic.requires_determinism());
-        assert!(
-            DeterminismPolicy::RequireDeclaredDeterminism.requires_determinism()
-        );
+        assert!(DeterminismPolicy::RequireDeclaredDeterminism.requires_determinism());
     }
 }

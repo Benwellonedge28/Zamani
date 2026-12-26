@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -168,10 +167,7 @@ impl ValidationContext {
 
 impl Default for ValidationContext {
     fn default() -> Self {
-        Self::new(
-            ValidationPhase::BuilderLocal,
-            ValidationMode::CollectAll,
-        )
+        Self::new(ValidationPhase::BuilderLocal, ValidationMode::CollectAll)
     }
 }
 
@@ -221,28 +217,19 @@ impl ValidationIssue {
 
     /// Create an error issue.
     #[must_use]
-    pub fn error(
-        code: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn error(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self::new(ValidationSeverity::Error, code, message)
     }
 
     /// Create a warning issue.
     #[must_use]
-    pub fn warning(
-        code: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn warning(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self::new(ValidationSeverity::Warning, code, message)
     }
 
     /// Create an informational issue.
     #[must_use]
-    pub fn note(
-        code: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn note(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self::new(ValidationSeverity::Note, code, message)
     }
 
@@ -365,22 +352,16 @@ impl ValidationReport {
     ///
     /// This is an optimization and an explicit way to observe reservation
     /// failure before appending. It is not a semantic limit on issue count.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> ValidationResult<()> {
-        self.issues
-            .try_reserve(additional)
-            .map_err(|_| ValidationFrameworkError::AllocationFailure {
+    pub fn try_reserve(&mut self, additional: usize) -> ValidationResult<()> {
+        self.issues.try_reserve(additional).map_err(|_| {
+            ValidationFrameworkError::AllocationFailure {
                 collection: "validation report issues",
-            })
+            }
+        })
     }
 
     /// Append one issue, reserving capacity before mutation.
-    pub fn try_push(
-        &mut self,
-        issue: ValidationIssue,
-    ) -> ValidationResult<()> {
+    pub fn try_push(&mut self, issue: ValidationIssue) -> ValidationResult<()> {
         self.try_reserve(1)?;
         self.issues.push(issue);
         Ok(())
@@ -416,9 +397,7 @@ impl ValidationReport {
 #[non_exhaustive]
 pub enum ValidationFrameworkError {
     /// A framework-owned collection could not reserve capacity.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 
     /// A rule name is empty or contains only whitespace.
     EmptyRuleName,
@@ -427,10 +406,7 @@ pub enum ValidationFrameworkError {
     DuplicateRuleName(String),
 
     /// A registered rule could not complete its validation.
-    RuleFailed {
-        rule: String,
-        reason: String,
-    },
+    RuleFailed { rule: String, reason: String },
 }
 
 impl fmt::Display for ValidationFrameworkError {
@@ -439,9 +415,7 @@ impl fmt::Display for ValidationFrameworkError {
             Self::AllocationFailure { collection } => {
                 write!(f, "unable to reserve memory for {collection}")
             }
-            Self::EmptyRuleName => {
-                f.write_str("validation rule name must not be empty")
-            }
+            Self::EmptyRuleName => f.write_str("validation rule name must not be empty"),
             Self::DuplicateRuleName(name) => {
                 write!(f, "validation rule `{name}` is already registered")
             }
@@ -538,15 +512,12 @@ impl<T> ValidationPipeline<T> {
     }
 
     /// Reserve capacity for additional rule registrations.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> ValidationResult<()> {
-        self.rules
-            .try_reserve(additional)
-            .map_err(|_| ValidationFrameworkError::AllocationFailure {
+    pub fn try_reserve(&mut self, additional: usize) -> ValidationResult<()> {
+        self.rules.try_reserve(additional).map_err(|_| {
+            ValidationFrameworkError::AllocationFailure {
                 collection: "validation pipeline rules",
-            })
+            }
+        })
     }
 
     /// Register a rule, preserving insertion order.
@@ -564,9 +535,7 @@ impl<T> ValidationPipeline<T> {
         }
 
         if self.rules.iter().any(|existing| existing.name == name) {
-            return Err(ValidationFrameworkError::DuplicateRuleName(
-                name.to_owned(),
-            ));
+            return Err(ValidationFrameworkError::DuplicateRuleName(name.to_owned()));
         }
 
         self.try_reserve(1)?;
@@ -594,9 +563,7 @@ impl<T> ValidationPipeline<T> {
         }
 
         if self.rules.iter().any(|existing| existing.name == name) {
-            return Err(ValidationFrameworkError::DuplicateRuleName(
-                name.to_owned(),
-            ));
+            return Err(ValidationFrameworkError::DuplicateRuleName(name.to_owned()));
         }
 
         self.try_reserve(1)?;
@@ -625,13 +592,12 @@ impl<T> ValidationPipeline<T> {
         let mut report = ValidationReport::new();
 
         for registered in &self.rules {
-            let issues = registered
-                .rule
-                .validate(input, context)
-                .map_err(|reason| ValidationFrameworkError::RuleFailed {
+            let issues = registered.rule.validate(input, context).map_err(|reason| {
+                ValidationFrameworkError::RuleFailed {
                     rule: registered.name.clone(),
                     reason,
-                })?;
+                }
+            })?;
 
             for mut issue in issues {
                 issue.attach_rule(&registered.name);
@@ -687,13 +653,11 @@ mod tests {
                 return Ok(Vec::new());
             }
 
-            Ok(vec![
-                ValidationIssue::error(
-                    "ZUIR.TEST.VALUE_BELOW_MINIMUM",
-                    format!("value {input} is below {}", self.minimum),
-                )
-                .with_path(["input"]),
-            ])
+            Ok(vec![ValidationIssue::error(
+                "ZUIR.TEST.VALUE_BELOW_MINIMUM",
+                format!("value {input} is below {}", self.minimum),
+            )
+            .with_path(["input"])])
         }
     }
 
@@ -775,14 +739,8 @@ mod tests {
 
         assert!(report.has_errors());
         assert_eq!(report.error_count(), 1);
-        assert_eq!(
-            report.issues()[0].rule(),
-            Some("test.minimum_value")
-        );
-        assert_eq!(
-            report.issues()[0].path(),
-            &["input".to_owned()]
-        );
+        assert_eq!(report.issues()[0].rule(), Some("test.minimum_value"));
+        assert_eq!(report.issues()[0].path(), &["input".to_owned()]);
     }
 
     #[test]
@@ -791,9 +749,7 @@ mod tests {
         pipeline
             .try_add_rule(MinimumValue { minimum: 10 })
             .expect("first rule");
-        pipeline
-            .try_add_rule(AlwaysWarn)
-            .expect("second rule");
+        pipeline.try_add_rule(AlwaysWarn).expect("second rule");
 
         let report = pipeline
             .validate(&3, &context(ValidationMode::CollectAll))
@@ -811,9 +767,7 @@ mod tests {
         pipeline
             .try_add_rule(MinimumValue { minimum: 10 })
             .expect("first rule");
-        pipeline
-            .try_add_rule(AlwaysWarn)
-            .expect("second rule");
+        pipeline.try_add_rule(AlwaysWarn).expect("second rule");
 
         let report = pipeline
             .validate(&3, &context(ValidationMode::FailFast))
@@ -826,9 +780,7 @@ mod tests {
     #[test]
     fn warnings_do_not_trigger_fail_fast() {
         let mut pipeline = ValidationPipeline::new();
-        pipeline
-            .try_add_rule(AlwaysWarn)
-            .expect("warning rule");
+        pipeline.try_add_rule(AlwaysWarn).expect("warning rule");
         pipeline
             .try_add_rule(MinimumValue { minimum: 10 })
             .expect("error rule");
@@ -861,10 +813,7 @@ mod tests {
             .try_add_rule(RuleFailure)
             .expect("rule registration");
 
-        let result = pipeline.validate(
-            &5,
-            &context(ValidationMode::CollectAll),
-        );
+        let result = pipeline.validate(&5, &context(ValidationMode::CollectAll));
 
         assert!(matches!(
             result,
@@ -878,9 +827,7 @@ mod tests {
         pipeline
             .try_add_rule(MinimumValue { minimum: 10 })
             .expect("first rule");
-        pipeline
-            .try_add_rule(AlwaysWarn)
-            .expect("second rule");
+        pipeline.try_add_rule(AlwaysWarn).expect("second rule");
 
         assert_eq!(
             pipeline.rule_names(),

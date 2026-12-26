@@ -687,11 +687,7 @@ pub mod transport;
 // implementation type.
 
 pub use operation::{
-    OperationContext,
-    OperationDuration,
-    OperationError,
-    OperationResource,
-    ResourceRole,
+    OperationContext, OperationDuration, OperationError, OperationResource, ResourceRole,
 };
 
 // -----------------------------------------------------------------------------

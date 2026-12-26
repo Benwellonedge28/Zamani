@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -269,15 +268,19 @@ impl ScalarTypeDescriptor {
             (ScalarKind::Boolean | ScalarKind::Character, ScalarWidth::Fixed(_))
             | (ScalarKind::Boolean | ScalarKind::Character, ScalarWidth::Symbolic(_))
             | (ScalarKind::Boolean | ScalarKind::Character, ScalarWidth::Arbitrary)
-            | (ScalarKind::Decimal | ScalarKind::Rational | ScalarKind::Complex,
-               ScalarWidth::Fixed(_))
-            | (ScalarKind::Decimal | ScalarKind::Rational | ScalarKind::Complex,
-               ScalarWidth::Symbolic(_))
-            | (ScalarKind::Decimal | ScalarKind::Rational | ScalarKind::Complex,
-               ScalarWidth::Arbitrary) => {
-                return Err(ScalarTypeError::WidthNotApplicable {
-                    kind: kind.clone(),
-                });
+            | (
+                ScalarKind::Decimal | ScalarKind::Rational | ScalarKind::Complex,
+                ScalarWidth::Fixed(_),
+            )
+            | (
+                ScalarKind::Decimal | ScalarKind::Rational | ScalarKind::Complex,
+                ScalarWidth::Symbolic(_),
+            )
+            | (
+                ScalarKind::Decimal | ScalarKind::Rational | ScalarKind::Complex,
+                ScalarWidth::Arbitrary,
+            ) => {
+                return Err(ScalarTypeError::WidthNotApplicable { kind: kind.clone() });
             }
             (ScalarKind::Bit, ScalarWidth::Fixed(width)) if width.get() != 1 => {
                 return Err(ScalarTypeError::BitWidthMustBeOne {
@@ -302,10 +305,7 @@ impl ScalarTypeDescriptor {
     }
 
     /// Constructs an integer descriptor with an explicitly fixed width.
-    pub fn fixed_integer(
-        signed: bool,
-        width: usize,
-    ) -> Result<Self, ScalarTypeError> {
+    pub fn fixed_integer(signed: bool, width: usize) -> Result<Self, ScalarTypeError> {
         let kind = if signed {
             ScalarKind::SignedInteger
         } else {
@@ -320,10 +320,7 @@ impl ScalarTypeDescriptor {
     /// The width is metadata only. This function does not assert that the
     /// runtime or any target supports that floating-point format.
     pub fn fixed_binary_float(width: usize) -> Result<Self, ScalarTypeError> {
-        Self::new(
-            ScalarKind::BinaryFloat,
-            ScalarWidth::fixed(width)?,
-        )
+        Self::new(ScalarKind::BinaryFloat, ScalarWidth::fixed(width)?)
     }
 
     /// Constructs a scalar descriptor with an unresolved symbolic width.
@@ -451,11 +448,8 @@ mod tests {
 
     #[test]
     fn symbolic_width_is_preserved_without_evaluation() {
-        let ty = ScalarTypeDescriptor::symbolic_width(
-            ScalarKind::UnsignedInteger,
-            "required_bits",
-        )
-        .expect("non-empty symbolic width should be preserved");
+        let ty = ScalarTypeDescriptor::symbolic_width(ScalarKind::UnsignedInteger, "required_bits")
+            .expect("non-empty symbolic width should be preserved");
 
         assert!(ty.width().is_symbolic());
         assert_eq!(
@@ -466,11 +460,8 @@ mod tests {
 
     #[test]
     fn arbitrary_width_does_not_claim_infinite_resources() {
-        let ty = ScalarTypeDescriptor::new(
-            ScalarKind::SignedInteger,
-            ScalarWidth::Arbitrary,
-        )
-        .expect("arbitrary width is valid metadata");
+        let ty = ScalarTypeDescriptor::new(ScalarKind::SignedInteger, ScalarWidth::Arbitrary)
+            .expect("arbitrary width is valid metadata");
 
         assert_eq!(ty.width(), &ScalarWidth::Arbitrary);
         assert!(ty.validate().is_ok());
@@ -502,9 +493,9 @@ mod tests {
 
     #[test]
     fn extension_categories_are_open_ended() {
-        let ty = ScalarTypeDescriptor::unspecified(
-            ScalarKind::Extension("dialect.example.scalar".to_owned()),
-        )
+        let ty = ScalarTypeDescriptor::unspecified(ScalarKind::Extension(
+            "dialect.example.scalar".to_owned(),
+        ))
         .expect("a named extension category should be accepted");
 
         assert_eq!(ty.kind_name(), "dialect.example.scalar");
@@ -513,27 +504,22 @@ mod tests {
     #[test]
     fn empty_extension_names_are_rejected() {
         assert_eq!(
-            ScalarTypeDescriptor::unspecified(
-                ScalarKind::Extension("  ".to_owned()),
-            ),
+            ScalarTypeDescriptor::unspecified(ScalarKind::Extension("  ".to_owned()),),
             Err(ScalarTypeError::EmptyExtensionName)
         );
     }
 
     #[test]
     fn descriptor_equality_is_deterministic() {
-        let left = ScalarTypeDescriptor::fixed_integer(false, 256)
-            .expect("positive width");
-        let right = ScalarTypeDescriptor::fixed_integer(false, 256)
-            .expect("positive width");
+        let left = ScalarTypeDescriptor::fixed_integer(false, 256).expect("positive width");
+        let right = ScalarTypeDescriptor::fixed_integer(false, 256).expect("positive width");
 
         assert_eq!(left, right);
     }
 
     #[test]
     fn binary_float_width_is_metadata_not_target_support() {
-        let ty = ScalarTypeDescriptor::fixed_binary_float(128)
-            .expect("positive format width");
+        let ty = ScalarTypeDescriptor::fixed_binary_float(128).expect("positive format width");
 
         assert_eq!(ty.kind(), &ScalarKind::BinaryFloat);
         assert_eq!(ty.width().as_fixed(), Some(128));

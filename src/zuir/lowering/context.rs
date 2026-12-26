@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -533,24 +532,23 @@ impl fmt::Display for LoweringContextError {
             Self::EmptyEntityIdentity => f.write_str("lowering entity identity is empty"),
             Self::InvalidIdentity => f.write_str("lowering entity identity is invalid"),
             Self::InvalidEntityKind => f.write_str("lowering entity kind is invalid"),
-            Self::EntityKindMismatch { source, destination } => {
+            Self::EntityKindMismatch {
+                source,
+                destination,
+            } => {
                 write!(
                     f,
                     "cannot map entity category {source:?} to {destination:?}"
                 )
             }
-            Self::InvalidRequirement => {
-                f.write_str("symbolic resource requirement is malformed")
-            }
+            Self::InvalidRequirement => f.write_str("symbolic resource requirement is malformed"),
             Self::InvalidProvenanceSource => {
                 f.write_str("provenance origin must reference a source entity")
             }
             Self::InvalidSourceRange => {
                 f.write_str("provenance source range ends before it starts")
             }
-            Self::IncompleteSourceRange => {
-                f.write_str("provenance range requires both endpoints")
-            }
+            Self::IncompleteSourceRange => f.write_str("provenance range requires both endpoints"),
             Self::InvalidDiagnostic => {
                 f.write_str("lowering diagnostic code or message is invalid")
             }
@@ -564,9 +562,7 @@ impl fmt::Display for LoweringContextError {
                 "lowering work budget exceeded: consumed {consumed}, \
                  requested {requested}, budget {budget}"
             ),
-            Self::WorkCounterOverflow => {
-                f.write_str("lowering work counter overflow")
-            }
+            Self::WorkCounterOverflow => f.write_str("lowering work counter overflow"),
         }
     }
 }
@@ -632,28 +628,19 @@ impl LoweringContext {
             });
         }
 
-        Ok(self
-            .mappings
-            .entry(source)
-            .or_default()
-            .insert(destination))
+        Ok(self.mappings.entry(source).or_default().insert(destination))
     }
 
     /// Return the destination entities associated with a source entity.
     ///
     /// The returned set is ordered and remains borrowed from this context.
     #[must_use]
-    pub fn mapped_entities(
-        &self,
-        source: &EntityKey,
-    ) -> Option<&BTreeSet<EntityKey>> {
+    pub fn mapped_entities(&self, source: &EntityKey) -> Option<&BTreeSet<EntityKey>> {
         self.mappings.get(source)
     }
 
     /// Iterate over source-to-destination mappings deterministically.
-    pub fn mappings(
-        &self,
-    ) -> impl Iterator<Item = (&EntityKey, &BTreeSet<EntityKey>)> {
+    pub fn mappings(&self) -> impl Iterator<Item = (&EntityKey, &BTreeSet<EntityKey>)> {
         self.mappings.iter()
     }
 
@@ -665,7 +652,10 @@ impl LoweringContext {
     ) -> Result<(), LoweringContextError> {
         match &disposition {
             LoweringDisposition::Conditional { conditions } => {
-                if conditions.iter().any(|condition| condition.trim().is_empty()) {
+                if conditions
+                    .iter()
+                    .any(|condition| condition.trim().is_empty())
+                {
                     return Err(LoweringContextError::InvalidStrategy);
                 }
             }
@@ -688,10 +678,7 @@ impl LoweringContext {
 
     /// Get the recorded legality decision for an entity.
     #[must_use]
-    pub fn disposition(
-        &self,
-        source: &EntityKey,
-    ) -> Option<&LoweringDisposition> {
+    pub fn disposition(&self, source: &EntityKey) -> Option<&LoweringDisposition> {
         self.dispositions.get(source)
     }
 
@@ -717,17 +704,12 @@ impl LoweringContext {
     }
 
     /// Record a symbolic resource requirement.
-    pub fn require_resource(
-        &mut self,
-        requirement: ResourceRequirement,
-    ) -> bool {
+    pub fn require_resource(&mut self, requirement: ResourceRequirement) -> bool {
         self.requirements.insert(requirement)
     }
 
     /// Iterate over symbolic resource requirements deterministically.
-    pub fn resource_requirements(
-        &self,
-    ) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn resource_requirements(&self) -> impl Iterator<Item = &ResourceRequirement> {
         self.requirements.iter()
     }
 
@@ -735,11 +717,7 @@ impl LoweringContext {
     ///
     /// Multiple origins are preserved so transformations and expansions
     /// can retain provenance from more than one source construct.
-    pub fn add_provenance(
-        &mut self,
-        destination: EntityKey,
-        origin: ProvenanceOrigin,
-    ) -> bool {
+    pub fn add_provenance(&mut self, destination: EntityKey, origin: ProvenanceOrigin) -> bool {
         self.provenance
             .entry(destination)
             .or_default()
@@ -748,10 +726,7 @@ impl LoweringContext {
 
     /// Return the known origins of a destination entity.
     #[must_use]
-    pub fn provenance(
-        &self,
-        destination: &EntityKey,
-    ) -> Option<&BTreeSet<ProvenanceOrigin>> {
+    pub fn provenance(&self, destination: &EntityKey) -> Option<&BTreeSet<ProvenanceOrigin>> {
         self.provenance.get(destination)
     }
 
@@ -911,20 +886,12 @@ mod tests {
         let source_a = key(EntityKind::Source, "source", "file-a.zm");
         let source_b = key(EntityKind::Source, "source", "file-b.zm");
 
-        let origin_a = ProvenanceOrigin::new(
-            source_a,
-            Some(0),
-            Some(4),
-            Some("first origin".to_owned()),
-        )
-        .expect("valid origin");
-        let origin_b = ProvenanceOrigin::new(
-            source_b,
-            Some(2),
-            Some(8),
-            Some("second origin".to_owned()),
-        )
-        .expect("valid origin");
+        let origin_a =
+            ProvenanceOrigin::new(source_a, Some(0), Some(4), Some("first origin".to_owned()))
+                .expect("valid origin");
+        let origin_b =
+            ProvenanceOrigin::new(source_b, Some(2), Some(8), Some("second origin".to_owned()))
+                .expect("valid origin");
 
         assert!(context.add_provenance(destination.clone(), origin_a));
         assert!(context.add_provenance(destination.clone(), origin_b));

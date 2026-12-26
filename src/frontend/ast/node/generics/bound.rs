@@ -637,16 +637,11 @@ pub use super::super::types::bounds::TypeBounds as Bounds;
 #[cfg(test)]
 mod tests {
     use super::{Bound, Bounds};
-    use crate::frontend::ast::node::types::type_expr::{
-        TypeExpr,
-        TypeParameterName,
-    };
+    use crate::frontend::ast::node::types::type_expr::{TypeExpr, TypeParameterName};
 
     #[test]
     fn bound_is_canonical_type_expr() {
-        let bound: Bound = TypeExpr::GenericParameter(
-            TypeParameterName::from("T"),
-        );
+        let bound: Bound = TypeExpr::GenericParameter(TypeParameterName::from("T"));
 
         assert_eq!(
             bound,
@@ -697,9 +692,7 @@ mod tests {
     fn nested_generic_bound_remains_canonical_type_expr() {
         let bound = TypeExpr::Generic {
             base: Box::new(TypeExpr::name("Resource")),
-            arguments: vec![TypeExpr::GenericParameter(
-                TypeParameterName::from("R"),
-            )],
+            arguments: vec![TypeExpr::GenericParameter(TypeParameterName::from("R"))],
         };
 
         let canonical: Bound = bound.clone();

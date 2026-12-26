@@ -204,19 +204,14 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::quantum::hardware::backend_trait::QuantumBackendAdapter;
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 // =============================================================================
 // Schema
 // =============================================================================
 
 /// Stable schema identifier for the resilience backend registry.
-pub const BACKEND_REGISTRY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.registry.backend";
+pub const BACKEND_REGISTRY_SCHEMA_ID: &str = "zamani.quantum.resilience.registry.backend";
 
 /// Semantic schema version.
 ///
@@ -299,16 +294,10 @@ pub struct BackendRegistration {
 }
 
 impl BackendRegistration {
-    fn from_adapter(
-        adapter: &dyn QuantumBackendAdapter,
-    ) -> ResilienceResult<Self> {
+    fn from_adapter(adapter: &dyn QuantumBackendAdapter) -> ResilienceResult<Self> {
         let backend_id = adapter.backend().id().to_string();
 
-        let adapter_id = adapter
-            .adapter_info()
-            .adapter_id
-            .trim()
-            .to_string();
+        let adapter_id = adapter.adapter_info().adapter_id.trim().to_string();
 
         let key = BackendRegistryKey::new(backend_id, adapter_id)?;
 
@@ -346,11 +335,8 @@ struct BackendRegistryEntry {
 }
 
 impl BackendRegistryEntry {
-    fn new(
-        adapter: Arc<dyn QuantumBackendAdapter>,
-    ) -> ResilienceResult<Self> {
-        let registration =
-            BackendRegistration::from_adapter(adapter.as_ref())?;
+    fn new(adapter: Arc<dyn QuantumBackendAdapter>) -> ResilienceResult<Self> {
+        let registration = BackendRegistration::from_adapter(adapter.as_ref())?;
 
         Ok(Self {
             registration,
@@ -410,8 +396,7 @@ pub struct BackendRegistry {
 
 impl fmt::Debug for BackendRegistry {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let keys: Vec<&BackendRegistryKey> =
-            self.entries.keys().collect();
+        let keys: Vec<&BackendRegistryKey> = self.entries.keys().collect();
 
         formatter
             .debug_struct("BackendRegistry")
@@ -469,10 +454,7 @@ impl BackendRegistry {
         if self.entries.contains_key(&key) {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::AlreadyExists,
-                format!(
-                    "backend adapter '{}' is already registered",
-                    key
-                ),
+                format!("backend adapter '{}' is already registered", key),
             ));
         }
 
@@ -485,10 +467,7 @@ impl BackendRegistry {
     ///
     /// Replacement is explicit so that accidental provider/adapter
     /// substitution cannot occur silently.
-    pub fn replace<A>(
-        &mut self,
-        adapter: A,
-    ) -> ResilienceResult<BackendRegistration>
+    pub fn replace<A>(&mut self, adapter: A) -> ResilienceResult<BackendRegistration>
     where
         A: QuantumBackendAdapter + 'static,
     {
@@ -507,10 +486,7 @@ impl BackendRegistry {
         if self.entries.insert(key.clone(), entry).is_none() {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::NotFound,
-                format!(
-                    "cannot replace unregistered backend adapter '{}'",
-                    key
-                ),
+                format!("cannot replace unregistered backend adapter '{}'", key),
             ));
         }
 
@@ -531,10 +507,7 @@ impl BackendRegistry {
             .ok_or_else(|| {
                 ResilienceError::new(
                     ResilienceErrorCode::NotFound,
-                    format!(
-                        "backend adapter '{}' is not registered",
-                        key
-                    ),
+                    format!("backend adapter '{}' is not registered", key),
                 )
             })
     }
@@ -545,19 +518,13 @@ impl BackendRegistry {
         backend_id: &str,
         adapter_id: &str,
     ) -> ResilienceResult<Arc<dyn QuantumBackendAdapter>> {
-        let key = BackendRegistryKey::new(
-            backend_id.to_string(),
-            adapter_id.to_string(),
-        )?;
+        let key = BackendRegistryKey::new(backend_id.to_string(), adapter_id.to_string())?;
 
         self.remove(&key)
     }
 
     /// Returns an adapter by its complete registry key.
-    pub fn get(
-        &self,
-        key: &BackendRegistryKey,
-    ) -> Option<Arc<dyn QuantumBackendAdapter>> {
+    pub fn get(&self, key: &BackendRegistryKey) -> Option<Arc<dyn QuantumBackendAdapter>> {
         self.entries
             .get(key)
             .map(|entry| Arc::clone(&entry.adapter))
@@ -569,18 +536,13 @@ impl BackendRegistry {
         backend_id: &str,
         adapter_id: &str,
     ) -> ResilienceResult<Option<Arc<dyn QuantumBackendAdapter>>> {
-        let key = BackendRegistryKey::new(
-            backend_id.to_string(),
-            adapter_id.to_string(),
-        )?;
+        let key = BackendRegistryKey::new(backend_id.to_string(), adapter_id.to_string())?;
 
         Ok(self.get(&key))
     }
 
     /// Returns all registered keys in deterministic order.
-    pub fn keys(
-        &self,
-    ) -> impl Iterator<Item = &BackendRegistryKey> {
+    pub fn keys(&self) -> impl Iterator<Item = &BackendRegistryKey> {
         self.entries.keys()
     }
 
@@ -589,8 +551,7 @@ impl BackendRegistry {
     /// The order is determined by `(backend_id, adapter_id)`.
     pub fn adapters(
         &self,
-    ) -> impl Iterator<Item = (&BackendRegistryKey, Arc<dyn QuantumBackendAdapter>)>
-    {
+    ) -> impl Iterator<Item = (&BackendRegistryKey, Arc<dyn QuantumBackendAdapter>)> {
         self.entries
             .iter()
             .map(|(key, entry)| (key, Arc::clone(&entry.adapter)))
@@ -604,9 +565,8 @@ impl BackendRegistry {
     pub fn adapters_for_backend(
         &self,
         backend_id: &str,
-    ) -> ResilienceResult<
-        impl Iterator<Item = (&BackendRegistryKey, Arc<dyn QuantumBackendAdapter>)>,
-    > {
+    ) -> ResilienceResult<impl Iterator<Item = (&BackendRegistryKey, Arc<dyn QuantumBackendAdapter>)>>
+    {
         validate_identifier("backend_id", backend_id)?;
 
         Ok(self
@@ -622,10 +582,7 @@ impl BackendRegistry {
     }
 
     /// Returns true if the backend identity has at least one adapter.
-    pub fn contains_backend(
-        &self,
-        backend_id: &str,
-    ) -> ResilienceResult<bool> {
+    pub fn contains_backend(&self, backend_id: &str) -> ResilienceResult<bool> {
         validate_identifier("backend_id", backend_id)?;
 
         Ok(self
@@ -635,10 +592,7 @@ impl BackendRegistry {
     }
 
     /// Returns the number of registered adapters for one backend.
-    pub fn adapter_count_for_backend(
-        &self,
-        backend_id: &str,
-    ) -> ResilienceResult<usize> {
+    pub fn adapter_count_for_backend(&self, backend_id: &str) -> ResilienceResult<usize> {
         validate_identifier("backend_id", backend_id)?;
 
         Ok(self
@@ -666,17 +620,12 @@ impl BackendRegistry {
     /// boundaries, while avoiding network calls or provider operations.
     pub fn validate(&self) -> ResilienceResult<()> {
         for (map_key, entry) in &self.entries {
-            let derived = BackendRegistration::from_adapter(
-                entry.adapter.as_ref(),
-            )?;
+            let derived = BackendRegistration::from_adapter(entry.adapter.as_ref())?;
 
             if map_key != derived.key() {
                 return Err(ResilienceError::new(
                     ResilienceErrorCode::StateConflict,
-                    format!(
-                        "backend registry identity drift detected for '{}'",
-                        map_key
-                    ),
+                    format!("backend registry identity drift detected for '{}'", map_key),
                 ));
             }
 
@@ -698,12 +647,8 @@ impl BackendRegistry {
     ///
     /// This is useful for resilience provenance, diagnostics, testing, and
     /// deterministic planning inputs without exposing adapter internals.
-    pub fn registrations(
-        &self,
-    ) -> impl Iterator<Item = &BackendRegistration> {
-        self.entries
-            .values()
-            .map(|entry| &entry.registration)
+    pub fn registrations(&self) -> impl Iterator<Item = &BackendRegistration> {
+        self.entries.values().map(|entry| &entry.registration)
     }
 }
 
@@ -726,10 +671,7 @@ impl From<&BackendRegistryKey> for String {
 /// The registry intentionally has no arbitrary identifier length constant.
 /// The authoritative hardware contracts already validate their identifiers.
 /// This helper therefore checks semantic safety only.
-fn validate_identifier(
-    field: &str,
-    value: &str,
-) -> ResilienceResult<()> {
+fn validate_identifier(field: &str, value: &str) -> ResilienceResult<()> {
     let trimmed = value.trim();
 
     if trimmed.is_empty() {
@@ -780,11 +722,9 @@ mod tests {
 
     #[test]
     fn registry_key_is_deterministic() {
-        let a = BackendRegistryKey::new("backend-a", "adapter-a")
-            .expect("valid key");
+        let a = BackendRegistryKey::new("backend-a", "adapter-a").expect("valid key");
 
-        let b = BackendRegistryKey::new("backend-b", "adapter-a")
-            .expect("valid key");
+        let b = BackendRegistryKey::new("backend-b", "adapter-a").expect("valid key");
 
         assert!(a < b);
         assert_eq!(a.backend_id(), "backend-a");
@@ -793,10 +733,7 @@ mod tests {
 
     #[test]
     fn identifier_rejects_control_characters() {
-        let result = BackendRegistryKey::new(
-            "backend\ninvalid",
-            "adapter",
-        );
+        let result = BackendRegistryKey::new("backend\ninvalid", "adapter");
 
         assert!(result.is_err());
     }

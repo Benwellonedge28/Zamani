@@ -206,8 +206,7 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::ir::QuantumCircuit;
 
 /// Stable schema identifier for this executor contract.
-pub const MITIGATION_EXECUTOR_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.mitigation.executor";
+pub const MITIGATION_EXECUTOR_SCHEMA_ID: &str = "zamani.quantum.resilience.mitigation.executor";
 
 /// Semantic version of the executor contract.
 ///
@@ -287,13 +286,7 @@ impl MitigationStrategyVersion {
 
 impl fmt::Display for MitigationStrategyVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -822,9 +815,7 @@ impl PreparedMitigationExecution {
             return Err(MitigationExecutorError::InvalidPreparedExecution);
         }
 
-        if format.chars().any(char::is_control)
-            || fingerprint.chars().any(char::is_control)
-        {
+        if format.chars().any(char::is_control) || fingerprint.chars().any(char::is_control) {
             return Err(MitigationExecutorError::InvalidPreparedExecution);
         }
 
@@ -1051,9 +1042,7 @@ where
             .ok_or(MitigationExecutorError::CompletedWithoutResult)?;
 
         let result = if request.plan.requires_postprocessing() {
-            let processor = post_processor.ok_or(
-                MitigationExecutorError::PostProcessorRequired,
-            )?;
+            let processor = post_processor.ok_or(MitigationExecutorError::PostProcessorRequired)?;
 
             processor
                 .process(request, result)
@@ -1094,12 +1083,10 @@ where
         }
 
         if request.plan.execution_id != request.authorization.execution_id {
-            return Err(
-                MitigationExecutorError::AuthorizationExecutionMismatch {
-                    expected: request.plan.execution_id.clone(),
-                    actual: request.authorization.execution_id.clone(),
-                },
-            );
+            return Err(MitigationExecutorError::AuthorizationExecutionMismatch {
+                expected: request.plan.execution_id.clone(),
+                actual: request.authorization.execution_id.clone(),
+            });
         }
 
         if request.plan.strategy_id.as_str().is_empty() {
@@ -1123,9 +1110,7 @@ where
 /// Duplicate identities are rejected because an explicitly-targeted
 /// mitigation must not accidentally contain ambiguous repeated resource
 /// references.
-fn validate_qubit_identity_sets(
-    target: &MitigationTarget,
-) -> Result<(), MitigationExecutorError> {
+fn validate_qubit_identity_sets(target: &MitigationTarget) -> Result<(), MitigationExecutorError> {
     if contains_duplicate(target.logical_qubits()) {
         return Err(MitigationExecutorError::DuplicateLogicalQubit);
     }
@@ -1142,7 +1127,10 @@ where
     T: Eq,
 {
     for index in 0..values.len() {
-        if values[index + 1..].iter().any(|value| value == &values[index]) {
+        if values[index + 1..]
+            .iter()
+            .any(|value| value == &values[index])
+        {
             return true;
         }
     }
@@ -1273,8 +1261,7 @@ impl MitigationExecutorError {
     pub const fn forbids_automatic_resubmission(&self) -> bool {
         matches!(
             self,
-            Self::SubmissionOutcomeUnknown { .. }
-                | Self::SubmissionNotConfirmed { .. }
+            Self::SubmissionOutcomeUnknown { .. } | Self::SubmissionNotConfirmed { .. }
         )
     }
 }
@@ -1294,9 +1281,7 @@ impl fmt::Display for MitigationExecutorError {
                 formatter.write_str("invalid mitigation policy revision")
             }
 
-            Self::InvalidResultFormat => {
-                formatter.write_str("invalid mitigation result format")
-            }
+            Self::InvalidResultFormat => formatter.write_str("invalid mitigation result format"),
 
             Self::InvalidPreparedExecution => {
                 formatter.write_str("invalid prepared mitigation execution")
@@ -1351,15 +1336,11 @@ impl fmt::Display for MitigationExecutorError {
             }
 
             Self::CompletedWithoutResult => {
-                formatter.write_str(
-                    "mitigation execution completed without a normalized result",
-                )
+                formatter.write_str("mitigation execution completed without a normalized result")
             }
 
             Self::PostProcessorRequired => {
-                formatter.write_str(
-                    "mitigation strategy requires classical post-processing",
-                )
+                formatter.write_str("mitigation strategy requires classical post-processing")
             }
 
             Self::Pipeline { stage, reason } => {
@@ -1423,9 +1404,7 @@ mod tests {
     fn submission_unknown_forbids_automatic_retry() {
         let id = MitigationExecutionId::new("execution-1").unwrap();
 
-        let error = MitigationExecutorError::SubmissionOutcomeUnknown {
-            execution_id: id,
-        };
+        let error = MitigationExecutorError::SubmissionOutcomeUnknown { execution_id: id };
 
         assert!(error.forbids_automatic_resubmission());
     }
@@ -1443,8 +1422,7 @@ mod tests {
 
     #[test]
     fn result_payload_does_not_expose_bytes_in_debug() {
-        let payload =
-            MitigationResultPayload::new("counts", vec![1_u8, 2_u8, 3_u8]).unwrap();
+        let payload = MitigationResultPayload::new("counts", vec![1_u8, 2_u8, 3_u8]).unwrap();
 
         let debug = format!("{payload:?}");
 
@@ -1454,12 +1432,9 @@ mod tests {
 
     #[test]
     fn prepared_execution_does_not_expose_payload_in_debug() {
-        let prepared = PreparedMitigationExecution::new(
-            "zamani-ir",
-            vec![1_u8, 2_u8, 3_u8],
-            "fingerprint",
-        )
-        .unwrap();
+        let prepared =
+            PreparedMitigationExecution::new("zamani-ir", vec![1_u8, 2_u8, 3_u8], "fingerprint")
+                .unwrap();
 
         let debug = format!("{prepared:?}");
 

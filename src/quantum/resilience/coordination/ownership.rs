@@ -157,10 +157,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::quantum::resilience::coordination::coordinator::{
-    CoordinationFence,
-    CoordinationGeneration,
-    CoordinationRequest,
-    CoordinationResourceId,
+    CoordinationFence, CoordinationGeneration, CoordinationRequest, CoordinationResourceId,
     OwnershipGrant,
 };
 
@@ -171,8 +168,7 @@ use crate::quantum::resilience::errors::error::ResilienceError;
 // =============================================================================
 
 /// Stable schema identifier for the ownership contract.
-pub const OWNERSHIP_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.coordination.ownership";
+pub const OWNERSHIP_SCHEMA_ID: &str = "zamani.quantum.resilience.coordination.ownership";
 
 /// Current ownership contract schema version.
 ///
@@ -377,12 +373,7 @@ impl OwnershipRecord {
             request_operation_id: Arc::from(request.operation_id().as_str()),
             execution_id: Arc::from(request.execution_id().as_str()),
             owner: Arc::from(grant.owner().as_str()),
-            resources: Arc::from(
-                request
-                    .resources()
-                    .to_vec()
-                    .into_boxed_slice(),
-            ),
+            resources: Arc::from(request.resources().to_vec().into_boxed_slice()),
             generation: grant.generation(),
             fence: grant.fence().clone(),
             state: OwnershipState::Active,
@@ -586,10 +577,7 @@ pub enum OwnershipOperation<'a> {
 /// any particular security protocol.
 pub trait OwnershipAuthorizer: Send + Sync {
     /// Authorizes the requested ownership operation.
-    fn authorize(
-        &self,
-        operation: OwnershipOperation<'_>,
-    ) -> OwnershipResult<()>;
+    fn authorize(&self, operation: OwnershipOperation<'_>) -> OwnershipResult<()>;
 }
 
 /// Authorizer for an already trusted deployment boundary.
@@ -599,10 +587,7 @@ pub trait OwnershipAuthorizer: Send + Sync {
 pub struct TrustedBoundaryAuthorizer;
 
 impl OwnershipAuthorizer for TrustedBoundaryAuthorizer {
-    fn authorize(
-        &self,
-        _operation: OwnershipOperation<'_>,
-    ) -> OwnershipResult<()> {
+    fn authorize(&self, _operation: OwnershipOperation<'_>) -> OwnershipResult<()> {
         Ok(())
     }
 }
@@ -723,17 +708,11 @@ pub trait OwnershipAuthority: Send + Sync {
     /// Releases ownership.
     ///
     /// A stale proof must never release a newer owner's record.
-    fn release(
-        &self,
-        request: &CoordinationRequest,
-        proof: &OwnershipProof,
-    ) -> OwnershipResult<()>;
+    fn release(&self, request: &CoordinationRequest, proof: &OwnershipProof)
+        -> OwnershipResult<()>;
 
     /// Returns persisted ownership state when the deployment permits it.
-    fn get(
-        &self,
-        ownership_id: &OwnershipId,
-    ) -> OwnershipResult<Option<OwnershipRecord>>;
+    fn get(&self, ownership_id: &OwnershipId) -> OwnershipResult<Option<OwnershipRecord>>;
 }
 
 // =============================================================================
@@ -900,12 +879,7 @@ impl<A> OwnershipService<A> {
 impl<A, P, Z, O> OwnershipService<A, P, Z, O> {
     /// Creates an ownership service with explicit dependencies.
     #[must_use]
-    pub const fn with_dependencies(
-        authority: A,
-        policy: P,
-        authorizer: Z,
-        observer: O,
-    ) -> Self {
+    pub const fn with_dependencies(authority: A, policy: P, authorizer: Z, observer: O) -> Self {
         Self {
             authority,
             policy,
@@ -954,12 +928,8 @@ where
     ) -> OwnershipResult<Option<OwnershipGrant>> {
         self.policy.validate_acquire(request, options)?;
 
-        self.authorizer.authorize(
-            OwnershipOperation::Acquire {
-                request,
-                options,
-            },
-        )?;
+        self.authorizer
+            .authorize(OwnershipOperation::Acquire { request, options })?;
 
         self.observer.observe(OwnershipEvent::new(
             OwnershipEventKind::AcquisitionRequested,
@@ -975,11 +945,8 @@ where
             OwnershipEventKind::AcquisitionDenied
         };
 
-        self.observer.observe(OwnershipEvent::new(
-            kind,
-            request,
-            None,
-        ));
+        self.observer
+            .observe(OwnershipEvent::new(kind, request, None));
 
         Ok(result)
     }
@@ -993,12 +960,8 @@ where
     ) -> OwnershipResult<OwnershipState> {
         self.policy.validate_proof(request, proof)?;
 
-        self.authorizer.authorize(
-            OwnershipOperation::Validate {
-                request,
-                proof,
-            },
-        )?;
+        self.authorizer
+            .authorize(OwnershipOperation::Validate { request, proof })?;
 
         let state = self.authority.validate(request, proof)?;
 
@@ -1031,12 +994,8 @@ where
     ) -> OwnershipResult<()> {
         self.policy.validate_release(request, proof)?;
 
-        self.authorizer.authorize(
-            OwnershipOperation::Release {
-                request,
-                proof,
-            },
-        )?;
+        self.authorizer
+            .authorize(OwnershipOperation::Release { request, proof })?;
 
         self.observer.observe(OwnershipEvent::new(
             OwnershipEventKind::ReleaseRequested,
@@ -1056,10 +1015,7 @@ where
     }
 
     /// Returns persisted ownership state.
-    pub fn get(
-        &self,
-        ownership_id: &OwnershipId,
-    ) -> OwnershipResult<Option<OwnershipRecord>> {
+    pub fn get(&self, ownership_id: &OwnershipId) -> OwnershipResult<Option<OwnershipRecord>> {
         self.authority.get(ownership_id)
     }
 }
@@ -1068,8 +1024,7 @@ where
 // Integration with distributed.rs
 // =============================================================================
 
-impl<A, P, Z, O>
-    crate::quantum::resilience::coordination::distributed::DistributedOwnershipService
+impl<A, P, Z, O> crate::quantum::resilience::coordination::distributed::DistributedOwnershipService
     for OwnershipService<A, P, Z, O>
 where
     A: OwnershipAuthority,
@@ -1077,26 +1032,18 @@ where
     Z: OwnershipAuthorizer,
     O: OwnershipObserver,
 {
-    fn validate(
-        &self,
-        request: &CoordinationRequest,
-    ) -> OwnershipResult<()> {
+    fn validate(&self, request: &CoordinationRequest) -> OwnershipResult<()> {
         let options = OwnershipOptions::new();
 
         self.policy.validate_acquire(request, &options)?;
 
-        self.authorizer.authorize(
-            OwnershipOperation::Acquire {
-                request,
-                options: &options,
-            },
-        )
+        self.authorizer.authorize(OwnershipOperation::Acquire {
+            request,
+            options: &options,
+        })
     }
 
-    fn acquire(
-        &self,
-        request: &CoordinationRequest,
-    ) -> OwnershipResult<Option<OwnershipGrant>> {
+    fn acquire(&self, request: &CoordinationRequest) -> OwnershipResult<Option<OwnershipGrant>> {
         self.acquire(request, &OwnershipOptions::new())
     }
 
@@ -1107,8 +1054,7 @@ where
     ) -> OwnershipResult<()> {
         validate_grant(request, ownership)?;
 
-        let ownership_id =
-            OwnershipId::new(request.operation_id().as_str())?;
+        let ownership_id = OwnershipId::new(request.operation_id().as_str())?;
 
         let record = OwnershipRecord::from_grant(
             ownership_id,
@@ -1134,9 +1080,7 @@ where
 /// Duplicate resource identities are rejected because ownership scopes have
 /// set semantics. This prevents multiple representations of the same ownership
 /// scope from producing different authorization decisions.
-pub fn validate_request(
-    request: &CoordinationRequest,
-) -> OwnershipResult<()> {
+pub fn validate_request(request: &CoordinationRequest) -> OwnershipResult<()> {
     if request.operation_id().as_str().trim().is_empty() {
         return Err(ResilienceError::invalid_argument(
             "coordination operation identity must not be empty",
@@ -1170,10 +1114,7 @@ pub fn validate_request(
 }
 
 /// Validates an ownership identity or metadata key.
-fn validate_identifier(
-    value: &str,
-    field: &str,
-) -> OwnershipResult<()> {
+fn validate_identifier(value: &str, field: &str) -> OwnershipResult<()> {
     if value.trim().is_empty() {
         return Err(ResilienceError::invalid_argument(format!(
             "{field} must not be empty"
@@ -1236,47 +1177,34 @@ mod tests {
     use super::*;
 
     use crate::quantum::resilience::coordination::coordinator::{
-        CoordinationOperationId,
-        ExecutionId,
-        ParticipantId,
+        CoordinationOperationId, ExecutionId, ParticipantId,
     };
 
     fn request() -> CoordinationRequest {
         CoordinationRequest::new(
-            CoordinationOperationId::new("operation-1")
-                .expect("valid operation"),
-            ExecutionId::new("execution-1")
-                .expect("valid execution"),
-            ParticipantId::new("participant-1")
-                .expect("valid participant"),
+            CoordinationOperationId::new("operation-1").expect("valid operation"),
+            ExecutionId::new("execution-1").expect("valid execution"),
+            ParticipantId::new("participant-1").expect("valid participant"),
         )
         .with_resources(vec![
-            CoordinationResourceId::new("resource-a")
-                .expect("valid resource"),
-            CoordinationResourceId::new("resource-b")
-                .expect("valid resource"),
+            CoordinationResourceId::new("resource-a").expect("valid resource"),
+            CoordinationResourceId::new("resource-b").expect("valid resource"),
         ])
     }
 
     #[test]
     fn validates_normal_request() {
-        validate_request(&request())
-            .expect("request should validate");
+        validate_request(&request()).expect("request should validate");
     }
 
     #[test]
     fn rejects_duplicate_resources() {
-        let resource =
-            CoordinationResourceId::new("resource-a")
-                .expect("valid resource");
+        let resource = CoordinationResourceId::new("resource-a").expect("valid resource");
 
         let request = CoordinationRequest::new(
-            CoordinationOperationId::new("operation-1")
-                .expect("valid operation"),
-            ExecutionId::new("execution-1")
-                .expect("valid execution"),
-            ParticipantId::new("participant-1")
-                .expect("valid participant"),
+            CoordinationOperationId::new("operation-1").expect("valid operation"),
+            ExecutionId::new("execution-1").expect("valid execution"),
+            ParticipantId::new("participant-1").expect("valid participant"),
         )
         .with_resources(vec![resource.clone(), resource]);
 
@@ -1292,24 +1220,13 @@ mod tests {
     fn metadata_is_deterministically_ordered() {
         let mut metadata = OwnershipMetadata::new();
 
-        metadata
-            .insert("b", "two")
-            .expect("metadata");
+        metadata.insert("b", "two").expect("metadata");
 
-        metadata
-            .insert("a", "one")
-            .expect("metadata");
+        metadata.insert("a", "one").expect("metadata");
 
-        let entries =
-            metadata.entries().collect::<Vec<_>>();
+        let entries = metadata.entries().collect::<Vec<_>>();
 
-        assert_eq!(
-            entries,
-            vec![
-                ("a", "one"),
-                ("b", "two"),
-            ]
-        );
+        assert_eq!(entries, vec![("a", "one"), ("b", "two"),]);
     }
 
     #[test]
@@ -1323,49 +1240,26 @@ mod tests {
 
     #[test]
     fn grant_matches_expected_generation() {
-        let request =
-            request().with_expected_generation(
-                CoordinationGeneration::new(7),
-            );
+        let request = request().with_expected_generation(CoordinationGeneration::new(7));
 
-        let owner =
-            ParticipantId::new("participant-1")
-                .expect("owner");
+        let owner = ParticipantId::new("participant-1").expect("owner");
 
-        let fence =
-            CoordinationFence::new("fence-7")
-                .expect("fence");
+        let fence = CoordinationFence::new("fence-7").expect("fence");
 
-        let grant = OwnershipGrant::new(
-            owner,
-            CoordinationGeneration::new(7),
-            fence,
-        );
+        let grant = OwnershipGrant::new(owner, CoordinationGeneration::new(7), fence);
 
-        validate_grant(&request, &grant)
-            .expect("grant should validate");
+        validate_grant(&request, &grant).expect("grant should validate");
     }
 
     #[test]
     fn rejects_generation_mismatch() {
-        let request =
-            request().with_expected_generation(
-                CoordinationGeneration::new(7),
-            );
+        let request = request().with_expected_generation(CoordinationGeneration::new(7));
 
-        let owner =
-            ParticipantId::new("participant-1")
-                .expect("owner");
+        let owner = ParticipantId::new("participant-1").expect("owner");
 
-        let fence =
-            CoordinationFence::new("fence-8")
-                .expect("fence");
+        let fence = CoordinationFence::new("fence-8").expect("fence");
 
-        let grant = OwnershipGrant::new(
-            owner,
-            CoordinationGeneration::new(8),
-            fence,
-        );
+        let grant = OwnershipGrant::new(owner, CoordinationGeneration::new(8), fence);
 
         assert!(validate_grant(&request, &grant).is_err());
     }
@@ -1374,19 +1268,11 @@ mod tests {
     fn rejects_owner_mismatch() {
         let request = request();
 
-        let owner =
-            ParticipantId::new("different-owner")
-                .expect("owner");
+        let owner = ParticipantId::new("different-owner").expect("owner");
 
-        let fence =
-            CoordinationFence::new("fence-1")
-                .expect("fence");
+        let fence = CoordinationFence::new("fence-1").expect("fence");
 
-        let grant = OwnershipGrant::new(
-            owner,
-            CoordinationGeneration::new(1),
-            fence,
-        );
+        let grant = OwnershipGrant::new(owner, CoordinationGeneration::new(1), fence);
 
         assert!(validate_grant(&request, &grant).is_err());
     }
@@ -1395,12 +1281,9 @@ mod tests {
     fn rejects_empty_fence() {
         let request = request();
 
-        let owner =
-            ParticipantId::new("participant-1")
-                .expect("owner");
+        let owner = ParticipantId::new("participant-1").expect("owner");
 
-        let fence_result =
-            CoordinationFence::new("");
+        let fence_result = CoordinationFence::new("");
 
         assert!(fence_result.is_err());
 
@@ -1412,45 +1295,21 @@ mod tests {
     fn ownership_proof_requires_active_record() {
         let request = request();
 
-        let owner =
-            ParticipantId::new("participant-1")
-                .expect("owner");
+        let owner = ParticipantId::new("participant-1").expect("owner");
 
-        let fence =
-            CoordinationFence::new("fence-1")
-                .expect("fence");
+        let fence = CoordinationFence::new("fence-1").expect("fence");
 
-        let grant = OwnershipGrant::new(
-            owner,
-            CoordinationGeneration::new(1),
-            fence,
-        );
+        let grant = OwnershipGrant::new(owner, CoordinationGeneration::new(1), fence);
 
-        let id =
-            OwnershipId::new("ownership-1")
-                .expect("ownership id");
+        let id = OwnershipId::new("ownership-1").expect("ownership id");
 
-        let record =
-            OwnershipRecord::from_grant(
-                id,
-                &request,
-                &grant,
-                OwnershipMetadata::new(),
-            )
+        let record = OwnershipRecord::from_grant(id, &request, &grant, OwnershipMetadata::new())
             .expect("record");
 
-        let proof =
-            OwnershipProof::from_record(&record)
-                .expect("proof");
+        let proof = OwnershipProof::from_record(&record).expect("proof");
 
-        assert_eq!(
-            proof.generation(),
-            CoordinationGeneration::new(1)
-        );
+        assert_eq!(proof.generation(), CoordinationGeneration::new(1));
 
-        assert_eq!(
-            proof.owner(),
-            "participant-1"
-        );
+        assert_eq!(proof.owner(), "participant-1");
     }
 }

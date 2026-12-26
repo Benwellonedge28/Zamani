@@ -596,15 +596,15 @@
 // Rust does not require declaration order for correctness, but keeping a stable
 // order makes the module boundary easier to audit.
 
-pub mod statement;
-pub mod let_stmt;
-pub mod const_stmt;
-pub mod return_stmt;
 pub mod break_stmt;
+pub mod const_stmt;
 pub mod continue_stmt;
-pub mod while_stmt;
 pub mod for_stmt;
+pub mod let_stmt;
 pub mod loop_stmt;
+pub mod return_stmt;
+pub mod statement;
+pub mod while_stmt;
 
 // -----------------------------------------------------------------------------
 // Canonical statement API
@@ -615,11 +615,7 @@ pub mod loop_stmt;
 // implementation helpers.
 
 pub use statement::{
-    Statement,
-    StatementError,
-    StatementKind,
-    StatementResult,
-    StatementValidationPolicy,
+    Statement, StatementError, StatementKind, StatementResult, StatementValidationPolicy,
     STATEMENT_SCHEMA_VERSION,
 };
 
@@ -631,14 +627,14 @@ pub use statement::{
 // validation, serialization and AstNode contracts remain owned by their
 // respective files.
 
-pub use let_stmt::LetStatement;
-pub use const_stmt::ConstStatement;
-pub use return_stmt::ReturnStatement;
 pub use break_stmt::BreakStatement;
+pub use const_stmt::ConstStatement;
 pub use continue_stmt::ContinueStatement;
-pub use while_stmt::WhileStatement;
 pub use for_stmt::ForStatement;
+pub use let_stmt::LetStatement;
 pub use loop_stmt::LoopStatement;
+pub use return_stmt::ReturnStatement;
+pub use while_stmt::WhileStatement;
 
 // -----------------------------------------------------------------------------
 // Module-level tests
@@ -656,8 +652,7 @@ mod tests {
 
     #[test]
     fn statement_modules_are_publicly_reachable() {
-        let _: fn() -> StatementValidationPolicy =
-            StatementValidationPolicy::unrestricted;
+        let _: fn() -> StatementValidationPolicy = StatementValidationPolicy::unrestricted;
 
         let _statement_type: Option<Statement> = None;
         let _statement_kind: Option<StatementKind> = None;

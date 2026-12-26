@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -153,9 +152,7 @@ pub enum ClassicalArrayError {
 impl fmt::Display for ClassicalArrayError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyShape => {
-                f.write_str("classical array shape cannot be empty")
-            }
+            Self::EmptyShape => f.write_str("classical array shape cannot be empty"),
             Self::RankMismatch { expected, actual } => {
                 write!(
                     f,
@@ -174,18 +171,11 @@ impl fmt::Display for ClassicalArrayError {
                 )
             }
             Self::ShapeSizeOverflow => {
-                f.write_str(
-                    "array element count exceeds the host index representation",
-                )
+                f.write_str("array element count exceeds the host index representation")
             }
-            Self::IndexOverflow => {
-                f.write_str("array flat-index calculation overflowed")
-            }
+            Self::IndexOverflow => f.write_str("array flat-index calculation overflowed"),
             Self::FlatIndexOutOfBounds { index, size } => {
-                write!(
-                    f,
-                    "flat index {index} is outside array size {size}"
-                )
+                write!(f, "flat index {index} is outside array size {size}")
             }
             Self::InvalidRange { start, end, length } => {
                 write!(
@@ -203,10 +193,7 @@ impl fmt::Display for ClassicalArrayError {
                 f.write_str("array element storage has not been materialized")
             }
             Self::AllocationFailed { elements } => {
-                write!(
-                    f,
-                    "unable to reserve storage for {elements} array elements"
-                )
+                write!(f, "unable to reserve storage for {elements} array elements")
             }
         }
     }
@@ -235,9 +222,7 @@ impl ClassicalArrayShape {
     ///
     /// This allocates only shape metadata, not element storage. It rejects
     /// rank zero but permits zero-length dimensions.
-    pub fn new(
-        dimensions: impl Into<Vec<usize>>,
-    ) -> Result<Self, ClassicalArrayError> {
+    pub fn new(dimensions: impl Into<Vec<usize>>) -> Result<Self, ClassicalArrayError> {
         let dimensions = dimensions.into();
 
         if dimensions.is_empty() {
@@ -248,9 +233,7 @@ impl ClassicalArrayShape {
     }
 
     /// Constructs a one-dimensional shape.
-    pub fn one_dimensional(
-        length: usize,
-    ) -> Result<Self, ClassicalArrayError> {
+    pub fn one_dimensional(length: usize) -> Result<Self, ClassicalArrayError> {
         Self::new(vec![length])
     }
 
@@ -267,10 +250,7 @@ impl ClassicalArrayShape {
     }
 
     /// Returns one dimension's length.
-    pub fn dimension(
-        &self,
-        dimension: usize,
-    ) -> Result<usize, ClassicalArrayError> {
+    pub fn dimension(&self, dimension: usize) -> Result<usize, ClassicalArrayError> {
         self.dimensions
             .get(dimension)
             .copied()
@@ -305,10 +285,7 @@ impl ClassicalArrayShape {
     /// Validates coordinates and returns their row-major flat index.
     ///
     /// The last dimension varies fastest. No allocation is performed.
-    pub fn flatten(
-        &self,
-        coordinates: &[usize],
-    ) -> Result<usize, ClassicalArrayError> {
+    pub fn flatten(&self, coordinates: &[usize]) -> Result<usize, ClassicalArrayError> {
         if coordinates.len() != self.rank() {
             return Err(ClassicalArrayError::RankMismatch {
                 expected: self.rank(),
@@ -318,10 +295,8 @@ impl ClassicalArrayShape {
 
         let mut flat = 0usize;
 
-        for (dimension, (&coordinate, &length)) in coordinates
-            .iter()
-            .zip(self.dimensions.iter())
-            .enumerate()
+        for (dimension, (&coordinate, &length)) in
+            coordinates.iter().zip(self.dimensions.iter()).enumerate()
         {
             if coordinate >= length {
                 return Err(ClassicalArrayError::IndexOutOfBounds {
@@ -341,10 +316,7 @@ impl ClassicalArrayShape {
     }
 
     /// Converts a valid row-major flat index to coordinates.
-    pub fn coordinates(
-        &self,
-        flat_index: usize,
-    ) -> Result<Vec<usize>, ClassicalArrayError> {
+    pub fn coordinates(&self, flat_index: usize) -> Result<Vec<usize>, ClassicalArrayError> {
         let size = self.logical_size()?;
 
         if flat_index >= size {
@@ -416,9 +388,7 @@ impl ClassicalArrayShape {
     ///
     /// The iterator requires a representable logical size, but does not
     /// allocate a vector of indices.
-    pub fn flat_indices(
-        &self,
-    ) -> Result<Range<usize>, ClassicalArrayError> {
+    pub fn flat_indices(&self) -> Result<Range<usize>, ClassicalArrayError> {
         Ok(0..self.logical_size()?)
     }
 }
@@ -510,9 +480,7 @@ pub struct ClassicalArray<T> {
 
 impl<T> ClassicalArray<T> {
     /// Creates a shape-only array without allocating element storage.
-    pub fn unmaterialized(
-        shape: ClassicalArrayShape,
-    ) -> Self {
+    pub fn unmaterialized(shape: ClassicalArrayShape) -> Self {
         Self {
             shape,
             storage: ClassicalArrayStorage::Unmaterialized,
@@ -523,9 +491,7 @@ impl<T> ClassicalArray<T> {
     ///
     /// Only the sparse map's initial empty state and shape metadata are
     /// constructed; no element values are allocated.
-    pub fn sparse(
-        shape: ClassicalArrayShape,
-    ) -> Self {
+    pub fn sparse(shape: ClassicalArrayShape) -> Self {
         Self {
             shape,
             storage: ClassicalArrayStorage::Sparse(BTreeMap::new()),
@@ -619,10 +585,7 @@ impl<T> ClassicalArray<T> {
     ///
     /// Returns `Ok(None)` for an absent sparse entry or for unmaterialized
     /// storage. Returns an error if the index is outside the logical shape.
-    pub fn get_flat(
-        &self,
-        index: usize,
-    ) -> Result<Option<&T>, ClassicalArrayError> {
+    pub fn get_flat(&self, index: usize) -> Result<Option<&T>, ClassicalArrayError> {
         self.validate_flat_index(index)?;
 
         match &self.storage {
@@ -636,10 +599,7 @@ impl<T> ClassicalArray<T> {
     ///
     /// An absent sparse entry is not implicitly inserted. Unmaterialized
     /// storage has no elements to mutate.
-    pub fn get_flat_mut(
-        &mut self,
-        index: usize,
-    ) -> Result<Option<&mut T>, ClassicalArrayError> {
+    pub fn get_flat_mut(&mut self, index: usize) -> Result<Option<&mut T>, ClassicalArrayError> {
         self.validate_flat_index(index)?;
 
         match &mut self.storage {
@@ -650,10 +610,7 @@ impl<T> ClassicalArray<T> {
     }
 
     /// Returns a checked reference using multidimensional coordinates.
-    pub fn get(
-        &self,
-        coordinates: &[usize],
-    ) -> Result<Option<&T>, ClassicalArrayError> {
+    pub fn get(&self, coordinates: &[usize]) -> Result<Option<&T>, ClassicalArrayError> {
         let index = self.shape.flatten(coordinates)?;
         self.get_flat(index)
     }
@@ -663,26 +620,21 @@ impl<T> ClassicalArray<T> {
     /// Sparse insertion stores only the supplied element. Dense assignment
     /// replaces an existing element. Unmaterialized storage rejects writes
     /// rather than silently allocating memory.
-    pub fn set_flat(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> Result<Option<T>, ClassicalArrayError> {
+    pub fn set_flat(&mut self, index: usize, value: T) -> Result<Option<T>, ClassicalArrayError> {
         self.validate_flat_index(index)?;
 
         match &mut self.storage {
             ClassicalArrayStorage::Dense(values) => {
-                let slot = values.get_mut(index).ok_or(
-                    ClassicalArrayError::FlatIndexOutOfBounds {
-                        index,
-                        size: values.len(),
-                    },
-                )?;
+                let slot =
+                    values
+                        .get_mut(index)
+                        .ok_or(ClassicalArrayError::FlatIndexOutOfBounds {
+                            index,
+                            size: values.len(),
+                        })?;
                 Ok(Some(core::mem::replace(slot, value)))
             }
-            ClassicalArrayStorage::Sparse(values) => {
-                Ok(values.insert(index, value))
-            }
+            ClassicalArrayStorage::Sparse(values) => Ok(values.insert(index, value)),
             ClassicalArrayStorage::Unmaterialized => {
                 Err(ClassicalArrayError::StorageNotMaterialized)
             }
@@ -704,10 +656,7 @@ impl<T> ClassicalArray<T> {
     /// For dense storage, removal would shift later elements and invalidate
     /// row-major positions, so this method returns `None` without mutation.
     /// For sparse storage, the entry is removed if present.
-    pub fn remove_flat(
-        &mut self,
-        index: usize,
-    ) -> Result<Option<T>, ClassicalArrayError> {
+    pub fn remove_flat(&mut self, index: usize) -> Result<Option<T>, ClassicalArrayError> {
         self.validate_flat_index(index)?;
 
         match &mut self.storage {
@@ -729,9 +678,7 @@ impl<T> ClassicalArray<T> {
                 values.clear();
                 Ok(())
             }
-            ClassicalArrayStorage::Dense(_) => {
-                Err(ClassicalArrayError::StorageNotMaterialized)
-            }
+            ClassicalArrayStorage::Dense(_) => Err(ClassicalArrayError::StorageNotMaterialized),
             ClassicalArrayStorage::Unmaterialized => {
                 Err(ClassicalArrayError::StorageNotMaterialized)
             }
@@ -743,15 +690,12 @@ impl<T> ClassicalArray<T> {
     /// Dense and unmaterialized storage return `None`, because neither is
     /// represented by a sparse index map.
     #[must_use]
-    pub fn sparse_entries(
-        &self,
-    ) -> Option<impl Iterator<Item = (usize, &T)>> {
+    pub fn sparse_entries(&self) -> Option<impl Iterator<Item = (usize, &T)>> {
         match &self.storage {
             ClassicalArrayStorage::Sparse(values) => {
                 Some(values.iter().map(|(&index, value)| (index, value)))
             }
-            ClassicalArrayStorage::Dense(_) |
-            ClassicalArrayStorage::Unmaterialized => None,
+            ClassicalArrayStorage::Dense(_) | ClassicalArrayStorage::Unmaterialized => None,
         }
     }
 
@@ -760,8 +704,7 @@ impl<T> ClassicalArray<T> {
     pub fn as_dense_slice(&self) -> Option<&[T]> {
         match &self.storage {
             ClassicalArrayStorage::Dense(values) => Some(values.as_slice()),
-            ClassicalArrayStorage::Sparse(_) |
-            ClassicalArrayStorage::Unmaterialized => None,
+            ClassicalArrayStorage::Sparse(_) | ClassicalArrayStorage::Unmaterialized => None,
         }
     }
 
@@ -770,24 +713,17 @@ impl<T> ClassicalArray<T> {
     pub fn into_dense(self) -> Option<Vec<T>> {
         match self.storage {
             ClassicalArrayStorage::Dense(values) => Some(values),
-            ClassicalArrayStorage::Sparse(_) |
-            ClassicalArrayStorage::Unmaterialized => None,
+            ClassicalArrayStorage::Sparse(_) | ClassicalArrayStorage::Unmaterialized => None,
         }
     }
 
-    fn validate_flat_index(
-        &self,
-        index: usize,
-    ) -> Result<(), ClassicalArrayError> {
+    fn validate_flat_index(&self, index: usize) -> Result<(), ClassicalArrayError> {
         let size = self.shape.logical_size()?;
 
         if index < size {
             Ok(())
         } else {
-            Err(ClassicalArrayError::FlatIndexOutOfBounds {
-                index,
-                size,
-            })
+            Err(ClassicalArrayError::FlatIndexOutOfBounds { index, size })
         }
     }
 }
@@ -867,8 +803,7 @@ mod tests {
 
     #[test]
     fn rejects_unrepresentable_logical_size() {
-        let shape =
-            ClassicalArrayShape::new(vec![usize::MAX, 2]).unwrap();
+        let shape = ClassicalArrayShape::new(vec![usize::MAX, 2]).unwrap();
 
         assert_eq!(
             shape.logical_size(),
@@ -878,8 +813,7 @@ mod tests {
 
     #[test]
     fn shape_metadata_does_not_materialize_values() {
-        let shape = ClassicalArrayShape::new(vec![1_000_000, 1_000_000])
-            .unwrap();
+        let shape = ClassicalArrayShape::new(vec![1_000_000, 1_000_000]).unwrap();
         let array = ClassicalArray::<u8>::unmaterialized(shape);
 
         assert_eq!(array.logical_size(), Ok(1_000_000_000_000));
@@ -916,10 +850,7 @@ mod tests {
             .map(|(index, value)| (index, *value))
             .collect();
 
-        assert_eq!(
-            entries,
-            vec![(2, "two"), (5, "five"), (7, "seven")]
-        );
+        assert_eq!(entries, vec![(2, "two"), (5, "five"), (7, "seven")]);
     }
 
     #[test]
@@ -938,19 +869,14 @@ mod tests {
     #[test]
     fn dense_access_and_replacement_are_checked() {
         let shape = ClassicalArrayShape::new(vec![2, 2]).unwrap();
-        let mut array =
-            ClassicalArray::from_dense(shape, vec![10, 20, 30, 40])
-                .unwrap();
+        let mut array = ClassicalArray::from_dense(shape, vec![10, 20, 30, 40]).unwrap();
 
         assert_eq!(array.get(&[1, 0]), Ok(Some(&30)));
         assert_eq!(array.set(&[1, 0], 99), Ok(Some(30)));
         assert_eq!(array.get_flat(2), Ok(Some(&99)));
         assert_eq!(
             array.get_flat(4),
-            Err(ClassicalArrayError::FlatIndexOutOfBounds {
-                index: 4,
-                size: 4,
-            })
+            Err(ClassicalArrayError::FlatIndexOutOfBounds { index: 4, size: 4 })
         );
     }
 
@@ -999,8 +925,7 @@ mod tests {
     #[test]
     fn dense_factory_handles_empty_shapes() {
         let shape = ClassicalArrayShape::new(vec![0, 4]).unwrap();
-        let array = ClassicalArray::<u8>::try_dense_with(shape, |_| 1)
-            .unwrap();
+        let array = ClassicalArray::<u8>::try_dense_with(shape, |_| 1).unwrap();
 
         assert_eq!(array.as_dense_slice(), Some([].as_slice()));
         assert_eq!(array.logical_size(), Ok(0));

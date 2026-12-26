@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -114,18 +113,14 @@ use std::collections::BTreeMap;
 use std::error::Error;
 
 use crate::frontend::ast::node::capabilities::capability::{
-    Capability as AstCapability,
-    CapabilityError as AstCapabilityError,
-    CapabilityVersion as AstCapabilityVersion,
-    CapabilityVersionConstraint as AstVersionConstraint,
+    Capability as AstCapability, CapabilityError as AstCapabilityError,
+    CapabilityVersion as AstCapabilityVersion, CapabilityVersionConstraint as AstVersionConstraint,
 };
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::source::span::Span;
 
 use crate::frontend::semantic::capabilities::model::{
-    CapabilityId as SemanticCapabilityName,
-    CapabilityModelError,
-    CapabilityRequirement,
+    CapabilityId as SemanticCapabilityName, CapabilityModelError, CapabilityRequirement,
     CapabilityVersion as SemanticCapabilityVersion,
     CapabilityVersionConstraint as SemanticVersionConstraint,
 };
@@ -191,9 +186,7 @@ impl CapabilityRequirementRecord {
 
     /// Consume the record and return its parts.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (NodeId, Span, CapabilityRequirement) {
+    pub fn into_parts(self) -> (NodeId, Span, CapabilityRequirement) {
         (self.source_node, self.source_span, self.requirement)
     }
 }
@@ -251,17 +244,12 @@ impl CapabilityRequirements {
 
     /// Look up a requirement by its originating AST node.
     #[must_use]
-    pub fn get(
-        &self,
-        source_node: NodeId,
-    ) -> Option<&CapabilityRequirementRecord> {
+    pub fn get(&self, source_node: NodeId) -> Option<&CapabilityRequirementRecord> {
         self.records.get(&source_node)
     }
 
     /// Iterate over records in ascending AST-node identity order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &CapabilityRequirementRecord> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &CapabilityRequirementRecord> {
         self.records.values()
     }
 
@@ -275,9 +263,7 @@ impl CapabilityRequirements {
     ) -> impl Iterator<Item = &'a CapabilityRequirementRecord> + 'a {
         self.records
             .values()
-            .filter(move |record| {
-                record.requirement().capability() == capability
-            })
+            .filter(move |record| record.requirement().capability() == capability)
     }
 
     /// Convert and insert one AST capability.
@@ -333,9 +319,7 @@ impl CapabilityRequirements {
 
     /// Consume the collection into deterministic record order.
     #[must_use]
-    pub fn into_records(
-        self,
-    ) -> Vec<CapabilityRequirementRecord> {
+    pub fn into_records(self) -> Vec<CapabilityRequirementRecord> {
         self.records.into_values().collect()
     }
 
@@ -358,20 +342,12 @@ impl CapabilityRequirements {
             .validate_structure()
             .map_err(CapabilityRequirementError::InvalidAstCapability)?;
 
-        let identity = SemanticCapabilityName::new(
-            capability.namespace(),
-            capability.name(),
-        )
-        .map_err(CapabilityRequirementError::InvalidSemanticCapability)?;
+        let identity = SemanticCapabilityName::new(capability.namespace(), capability.name())
+            .map_err(CapabilityRequirementError::InvalidSemanticCapability)?;
 
-        let version = convert_version_constraint(
-            capability.version_constraint(),
-        )?;
+        let version = convert_version_constraint(capability.version_constraint())?;
 
-        let requirement = CapabilityRequirement::with_version(
-            identity,
-            version,
-        );
+        let requirement = CapabilityRequirement::with_version(identity, version);
 
         Ok(CapabilityRequirementRecord::new(
             capability.node().id(),
@@ -391,9 +367,7 @@ impl CapabilityRequirements {
                 return Ok(());
             }
 
-            return Err(CapabilityRequirementError::ConflictingSourceNode {
-                source_node,
-            });
+            return Err(CapabilityRequirementError::ConflictingSourceNode { source_node });
         }
 
         records.insert(source_node, record);
@@ -401,14 +375,8 @@ impl CapabilityRequirements {
     }
 }
 
-fn convert_version(
-    version: AstCapabilityVersion,
-) -> SemanticCapabilityVersion {
-    SemanticCapabilityVersion::new(
-        version.major(),
-        version.minor(),
-        version.patch(),
-    )
+fn convert_version(version: AstCapabilityVersion) -> SemanticCapabilityVersion {
+    SemanticCapabilityVersion::new(version.major(), version.minor(), version.patch())
 }
 
 fn convert_version_constraint(
@@ -430,11 +398,8 @@ fn convert_version_constraint(
         }
 
         AstVersionConstraint::Between { minimum, maximum } => {
-            SemanticVersionConstraint::between(
-                convert_version(minimum),
-                convert_version(maximum),
-            )
-            .map_err(CapabilityRequirementError::InvalidSemanticCapability)
+            SemanticVersionConstraint::between(convert_version(minimum), convert_version(maximum))
+                .map_err(CapabilityRequirementError::InvalidSemanticCapability)
         }
     }
 }
@@ -503,16 +468,12 @@ mod tests {
     use super::*;
 
     use crate::frontend::ast::node::capabilities::capability::{
-        CapabilityVersion,
-        CapabilityVersionConstraint,
+        CapabilityVersion, CapabilityVersionConstraint,
     };
     use crate::frontend::ast::node::metadata::NodeMetadata;
     use crate::frontend::ast::node::source::span::SourceId;
 
-    fn ast_capability(
-        node_id: u64,
-        version: AstVersionConstraint,
-    ) -> AstCapability {
+    fn ast_capability(node_id: u64, version: AstVersionConstraint) -> AstCapability {
         let id = NodeId::new(node_id).expect("non-zero test node ID");
         let span = Span::from_usize(
             SourceId::from_raw(1),
@@ -533,11 +494,8 @@ mod tests {
     }
 
     fn semantic_identity() -> SemanticCapabilityName {
-        SemanticCapabilityName::new(
-            "zamani.quantum",
-            "dynamic_control",
-        )
-        .expect("valid semantic identity")
+        SemanticCapabilityName::new("zamani.quantum", "dynamic_control")
+            .expect("valid semantic identity")
     }
 
     #[test]
@@ -548,8 +506,7 @@ mod tests {
         );
 
         let requirements =
-            CapabilityRequirements::from_ast([&capability])
-                .expect("valid requirements");
+            CapabilityRequirements::from_ast([&capability]).expect("valid requirements");
 
         let record = requirements
             .get(NodeId::new(1).expect("valid node ID"))
@@ -558,9 +515,7 @@ mod tests {
         assert_eq!(record.requirement().capability(), &semantic_identity());
         assert_eq!(
             record.requirement().version_constraint(),
-            SemanticVersionConstraint::Exact(
-                SemanticCapabilityVersion::new(2, 3, 4)
-            )
+            SemanticVersionConstraint::Exact(SemanticCapabilityVersion::new(2, 3, 4))
         );
         assert_eq!(record.source_span(), capability.node().span());
     }
@@ -572,27 +527,18 @@ mod tests {
         let v3 = CapabilityVersion::new(3, 0, 0);
 
         let cases = [
-            (
-                AstVersionConstraint::Any,
-                SemanticVersionConstraint::Any,
-            ),
+            (AstVersionConstraint::Any, SemanticVersionConstraint::Any),
             (
                 AstVersionConstraint::Exact(v2),
-                SemanticVersionConstraint::Exact(
-                    SemanticCapabilityVersion::new(2, 0, 0)
-                ),
+                SemanticVersionConstraint::Exact(SemanticCapabilityVersion::new(2, 0, 0)),
             ),
             (
                 AstVersionConstraint::AtLeast(v2),
-                SemanticVersionConstraint::AtLeast(
-                    SemanticCapabilityVersion::new(2, 0, 0)
-                ),
+                SemanticVersionConstraint::AtLeast(SemanticCapabilityVersion::new(2, 0, 0)),
             ),
             (
                 AstVersionConstraint::AtMost(v2),
-                SemanticVersionConstraint::AtMost(
-                    SemanticCapabilityVersion::new(2, 0, 0)
-                ),
+                SemanticVersionConstraint::AtMost(SemanticCapabilityVersion::new(2, 0, 0)),
             ),
             (
                 AstVersionConstraint::Between {
@@ -611,8 +557,7 @@ mod tests {
             let capability = ast_capability(node_id, source);
 
             let requirements =
-                CapabilityRequirements::from_ast([&capability])
-                    .expect("valid version constraint");
+                CapabilityRequirements::from_ast([&capability]).expect("valid version constraint");
 
             let record = requirements
                 .get(NodeId::new(node_id).expect("valid node ID"))
@@ -627,8 +572,12 @@ mod tests {
         let capability = ast_capability(1, AstVersionConstraint::Any);
         let mut requirements = CapabilityRequirements::new();
 
-        requirements.insert_ast(&capability).expect("first insertion");
-        requirements.insert_ast(&capability).expect("identical insertion");
+        requirements
+            .insert_ast(&capability)
+            .expect("first insertion");
+        requirements
+            .insert_ast(&capability)
+            .expect("identical insertion");
 
         assert_eq!(requirements.len(), 1);
     }
@@ -639,14 +588,10 @@ mod tests {
         let second = ast_capability(2, AstVersionConstraint::Any);
 
         let requirements =
-            CapabilityRequirements::from_ast([&first, &second])
-                .expect("valid requirements");
+            CapabilityRequirements::from_ast([&first, &second]).expect("valid requirements");
 
         assert_eq!(requirements.len(), 2);
-        assert_eq!(
-            requirements.for_capability(&semantic_identity()).count(),
-            2
-        );
+        assert_eq!(requirements.for_capability(&semantic_identity()).count(), 2);
     }
 
     #[test]
@@ -655,9 +600,8 @@ mod tests {
         let second = ast_capability(2, AstVersionConstraint::Any);
         let third = ast_capability(5, AstVersionConstraint::Any);
 
-        let requirements =
-            CapabilityRequirements::from_ast([&first, &second, &third])
-                .expect("valid requirements");
+        let requirements = CapabilityRequirements::from_ast([&first, &second, &third])
+            .expect("valid requirements");
 
         let ids: Vec<u64> = requirements
             .iter()
@@ -699,25 +643,16 @@ mod tests {
 
         let other = AstCapability::without_metadata(
             NodeId::new(2).expect("valid node ID"),
-            Span::from_usize(
-                SourceId::from_raw(1),
-                2,
-                3,
-            )
-            .expect("valid span"),
+            Span::from_usize(SourceId::from_raw(1), 2, 3).expect("valid span"),
             "zamani.classical",
             "parallel_execution",
         )
         .expect("valid AST capability");
 
         let requirements =
-            CapabilityRequirements::from_ast([&first, &other])
-                .expect("valid requirements");
+            CapabilityRequirements::from_ast([&first, &other]).expect("valid requirements");
 
-        assert_eq!(
-            requirements.for_capability(&semantic_identity()).count(),
-            1
-        );
+        assert_eq!(requirements.for_capability(&semantic_identity()).count(), 1);
     }
 
     #[test]
@@ -726,9 +661,6 @@ mod tests {
             CapabilityRequirements::module_name(),
             CAPABILITY_REQUIREMENTS_MODULE_NAME
         );
-        assert_eq!(
-            CapabilityRequirements::schema_version(),
-            1
-        );
+        assert_eq!(CapabilityRequirements::schema_version(), 1);
     }
 }

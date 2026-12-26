@@ -364,7 +364,10 @@ impl fmt::Display for TargetError {
             }
 
             Self::DuplicateOperation { operation } => {
-                write!(formatter, "target operation `{operation}` is already defined")
+                write!(
+                    formatter,
+                    "target operation `{operation}` is already defined"
+                )
             }
 
             Self::InvalidArity {
@@ -397,10 +400,7 @@ impl fmt::Display for TargetError {
             }
 
             Self::InvalidCapacity { field } => {
-                write!(
-                    formatter,
-                    "target capacity field `{field}` is invalid"
-                )
+                write!(formatter, "target capacity field `{field}` is invalid")
             }
 
             Self::InvalidOperationProperties { operation, reason } => {
@@ -554,10 +554,7 @@ impl TargetKind {
     pub const fn is_abstract(self) -> bool {
         matches!(
             self,
-            Self::Generic
-                | Self::Logical
-                | Self::Simulator
-                | Self::Emulator
+            Self::Generic | Self::Logical | Self::Simulator | Self::Emulator
         )
     }
 }
@@ -892,10 +889,7 @@ impl OperationProperties {
         validate_optional_non_negative(self.duration, "operation_duration")?;
         validate_optional_non_negative(self.error, "operation_error")?;
         validate_optional_non_negative(self.energy, "operation_energy")?;
-        validate_optional_non_negative(
-            self.approximation_tolerance,
-            "approximation_tolerance",
-        )?;
+        validate_optional_non_negative(self.approximation_tolerance, "approximation_tolerance")?;
 
         if let Some(error) = self.error {
             if error > 1.0 {
@@ -1013,8 +1007,7 @@ impl TargetOperation {
     pub fn validate(&self) -> TargetResult<()> {
         self.arity.validate(&self.id)?;
 
-        if self.parameter_count == 0 && !matches!(self.parameter_domain, ParameterDomain::None)
-        {
+        if self.parameter_count == 0 && !matches!(self.parameter_domain, ParameterDomain::None) {
             return Err(TargetError::InvalidOperationProperties {
                 operation: self.id.clone(),
                 reason: "zero-parameter operation must use ParameterDomain::None",
@@ -1404,11 +1397,7 @@ impl Default for TargetMetadata {
 
 impl TargetMetadata {
     /// Adds metadata after validating its representation.
-    pub fn insert(
-        &mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> TargetResult<()> {
+    pub fn insert(&mut self, key: impl Into<String>, value: impl Into<String>) -> TargetResult<()> {
         if self.properties.len() >= MAX_METADATA_PROPERTIES {
             return Err(TargetError::TooMuchMetadata {
                 maximum: MAX_METADATA_PROPERTIES,
@@ -1911,9 +1900,10 @@ impl OptimizationTarget {
             }
         }
 
-        self.capabilities().custom.iter().try_for_each(|capability| {
-            validate_identifier("capability", capability)
-        })?;
+        self.capabilities()
+            .custom
+            .iter()
+            .try_for_each(|capability| validate_identifier("capability", capability))?;
 
         self.constraints().validate()?;
         self.optimization_policy().validate()?;
@@ -1923,8 +1913,7 @@ impl OptimizationTarget {
             && self.optimization_policy().allow_approximation
         {
             return Err(TargetError::InvalidTarget {
-                message: "approximate optimization is enabled without target capability"
-                    .to_owned(),
+                message: "approximate optimization is enabled without target capability".to_owned(),
             });
         }
 
@@ -2081,10 +2070,7 @@ impl TargetBuilder {
 
     /// Sets target optimization policy.
     #[must_use]
-    pub fn optimization_policy(
-        mut self,
-        optimization: TargetOptimizationPolicy,
-    ) -> Self {
+    pub fn optimization_policy(mut self, optimization: TargetOptimizationPolicy) -> Self {
         self.optimization = optimization;
         self
     }
@@ -2281,8 +2267,7 @@ fn add_parameterized(
     invertible: bool,
     clifford: bool,
 ) -> TargetResult<()> {
-    let mut operation =
-        TargetOperation::new(id, OperationArity::exact(arity), parameter_count)?;
+    let mut operation = TargetOperation::new(id, OperationArity::exact(arity), parameter_count)?;
 
     operation.parameter_domain = ParameterDomain::AnyFinite;
 
@@ -2435,10 +2420,7 @@ fn canonical_identifier(value: String, field: &'static str) -> TargetResult<Stri
     }
 
     if !is_valid_identifier(&value) {
-        return Err(TargetError::InvalidIdentifier {
-            field,
-            value,
-        });
+        return Err(TargetError::InvalidIdentifier { field, value });
     }
 
     Ok(value.to_ascii_lowercase())
@@ -2476,8 +2458,7 @@ fn is_valid_identifier(value: &str) -> bool {
     }
 
     characters.all(|character| {
-        character.is_ascii_alphanumeric()
-            || matches!(character, '_' | '-' | '.' | ':' | '/')
+        character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.' | ':' | '/')
     })
 }
 
@@ -2489,10 +2470,7 @@ fn validate_non_negative(value: f64, field: &'static str) -> TargetResult<()> {
     Ok(())
 }
 
-fn validate_optional_non_negative(
-    value: Option<f64>,
-    field: &'static str,
-) -> TargetResult<()> {
+fn validate_optional_non_negative(value: Option<f64>, field: &'static str) -> TargetResult<()> {
     if let Some(value) = value {
         validate_non_negative(value, field)?;
     }
@@ -2500,10 +2478,7 @@ fn validate_optional_non_negative(
     Ok(())
 }
 
-fn validate_optional_positive(
-    value: Option<u128>,
-    field: &'static str,
-) -> TargetResult<()> {
+fn validate_optional_positive(value: Option<u128>, field: &'static str) -> TargetResult<()> {
     if let Some(value) = value {
         if value == 0 {
             return Err(TargetError::InvalidCapacity { field });
@@ -2572,10 +2547,7 @@ mod tests {
     fn invalid_identifier_is_rejected() {
         let result = TargetId::new("target with spaces");
 
-        assert!(matches!(
-            result,
-            Err(TargetError::InvalidIdentifier { .. })
-        ));
+        assert!(matches!(result, Err(TargetError::InvalidIdentifier { .. })));
     }
 
     #[test]
@@ -2705,10 +2677,7 @@ mod tests {
 
         let result = metadata.insert("api_key", "not-a-real-key");
 
-        assert!(matches!(
-            result,
-            Err(TargetError::InvalidMetadata { .. })
-        ));
+        assert!(matches!(result, Err(TargetError::InvalidMetadata { .. })));
     }
 
     #[test]
@@ -2749,8 +2718,7 @@ mod tests {
 
     #[test]
     fn target_selection_resolves_auto() {
-        let target =
-            OptimizationTarget::resolve(&TargetSelection::Auto).expect("auto selection");
+        let target = OptimizationTarget::resolve(&TargetSelection::Auto).expect("auto selection");
 
         assert_eq!(target.id().as_str(), "generic");
     }
@@ -2761,10 +2729,7 @@ mod tests {
 
         let result = OptimizationTarget::resolve(&selection);
 
-        assert!(matches!(
-            result,
-            Err(TargetError::UnknownTarget { .. })
-        ));
+        assert!(matches!(result, Err(TargetError::UnknownTarget { .. })));
     }
 
     #[test]
@@ -2792,9 +2757,8 @@ mod tests {
 
     #[test]
     fn variable_arity_operations_are_supported() {
-        let operation =
-            TargetOperation::new("multi_controlled", OperationArity::at_least(2), 0)
-                .expect("operation");
+        let operation = TargetOperation::new("multi_controlled", OperationArity::at_least(2), 0)
+            .expect("operation");
 
         let target = OptimizationTarget::builder("variable")
             .name("Variable")

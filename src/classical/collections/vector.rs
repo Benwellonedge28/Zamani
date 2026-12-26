@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -178,10 +177,7 @@ impl fmt::Display for ClassicalVectorError {
             }
 
             Self::InvalidRange { start, end, len } => {
-                write!(
-                    f,
-                    "invalid vector range {start}..{end} for length {len}"
-                )
+                write!(f, "invalid vector range {start}..{end} for length {len}")
             }
         }
     }
@@ -241,9 +237,7 @@ impl<T> ClassicalVector<T> {
     /// The requested capacity is a reservation request, not a semantic
     /// vector-length limit. A successful reservation does not initialize
     /// elements or change the vector's logical length.
-    pub fn try_with_capacity(
-        capacity: usize,
-    ) -> Result<Self, ClassicalVectorError> {
+    pub fn try_with_capacity(capacity: usize) -> Result<Self, ClassicalVectorError> {
         let mut elements = Vec::new();
 
         elements.try_reserve_exact(capacity).map_err(|_| {
@@ -331,30 +325,24 @@ impl<T> ClassicalVector<T> {
     /// Fallibly reserves capacity for at least `additional` more elements.
     ///
     /// Existing elements and their order remain unchanged if reservation fails.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), ClassicalVectorError> {
-        self.elements.try_reserve(additional).map_err(|_| {
+    pub fn try_reserve(&mut self, additional: usize) -> Result<(), ClassicalVectorError> {
+        self.elements
+            .try_reserve(additional)
+            .map_err(|_| ClassicalVectorError::AllocationFailed {
+                additional,
+                elements_added: 0,
+            })
+    }
+
+    /// Fallibly reserves capacity for at least `additional` more elements,
+    /// requesting an allocation as close as possible to the required size.
+    pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), ClassicalVectorError> {
+        self.elements.try_reserve_exact(additional).map_err(|_| {
             ClassicalVectorError::AllocationFailed {
                 additional,
                 elements_added: 0,
             }
         })
-    }
-
-    /// Fallibly reserves capacity for at least `additional` more elements,
-    /// requesting an allocation as close as possible to the required size.
-    pub fn try_reserve_exact(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), ClassicalVectorError> {
-        self.elements
-            .try_reserve_exact(additional)
-            .map_err(|_| ClassicalVectorError::AllocationFailed {
-                additional,
-                elements_added: 0,
-            })
     }
 
     /// Returns the logical element count as a `usize`.
@@ -407,10 +395,7 @@ impl<T> ClassicalVector<T> {
     }
 
     /// Returns a checked slice for the half-open range `start..end`.
-    pub fn get_range(
-        &self,
-        range: Range<usize>,
-    ) -> Result<&[T], ClassicalVectorError> {
+    pub fn get_range(&self, range: Range<usize>) -> Result<&[T], ClassicalVectorError> {
         if range.start > range.end || range.end > self.len() {
             return Err(ClassicalVectorError::InvalidRange {
                 start: range.start,
@@ -443,20 +428,17 @@ impl<T> ClassicalVector<T> {
     ///
     /// If `index` is invalid, the operation returns an error and leaves the
     /// vector unchanged.
-    pub fn replace(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> Result<T, ClassicalVectorError> {
+    pub fn replace(&mut self, index: usize, value: T) -> Result<T, ClassicalVectorError> {
         let len = self.len();
 
-        let slot = self.elements.get_mut(index).ok_or(
-            ClassicalVectorError::IndexOutOfBounds {
+        let slot = self
+            .elements
+            .get_mut(index)
+            .ok_or(ClassicalVectorError::IndexOutOfBounds {
                 index,
                 len,
                 insertion_position: false,
-            },
-        )?;
+            })?;
 
         Ok(core::mem::replace(slot, value))
     }
@@ -469,10 +451,7 @@ impl<T> ClassicalVector<T> {
     ///
     /// On allocation failure, existing elements remain unchanged. The supplied
     /// value is consumed by this call and dropped if the operation fails.
-    pub fn try_push(
-        &mut self,
-        value: T,
-    ) -> Result<(), ClassicalVectorError> {
+    pub fn try_push(&mut self, value: T) -> Result<(), ClassicalVectorError> {
         if self.len() == self.capacity() {
             self.try_reserve(1)?;
         }
@@ -485,11 +464,7 @@ impl<T> ClassicalVector<T> {
     ///
     /// Positions in `0..=len` are valid. Allocation is reserved before
     /// mutation, so allocation failure leaves the vector unchanged.
-    pub fn try_insert(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> Result<(), ClassicalVectorError> {
+    pub fn try_insert(&mut self, index: usize, value: T) -> Result<(), ClassicalVectorError> {
         let len = self.len();
 
         if index > len {
@@ -511,10 +486,7 @@ impl<T> ClassicalVector<T> {
     /// If a later allocation fails, elements already appended by this
     /// operation remain appended. `elements_added` reports that partial
     /// progress. The original elements are never silently truncated.
-    pub fn try_extend<I>(
-        &mut self,
-        iter: I,
-    ) -> Result<(), ClassicalVectorError>
+    pub fn try_extend<I>(&mut self, iter: I) -> Result<(), ClassicalVectorError>
     where
         I: IntoIterator<Item = T>,
     {
@@ -533,13 +505,12 @@ impl<T> ClassicalVector<T> {
             if self.len() == self.capacity() {
                 if let Err(error) = self.try_reserve(1) {
                     return Err(match error {
-                        ClassicalVectorError::AllocationFailed {
-                            additional,
-                            ..
-                        } => ClassicalVectorError::AllocationFailed {
-                            additional,
-                            elements_added,
-                        },
+                        ClassicalVectorError::AllocationFailed { additional, .. } => {
+                            ClassicalVectorError::AllocationFailed {
+                                additional,
+                                elements_added,
+                            }
+                        }
                         other => other,
                     });
                 }
@@ -556,11 +527,7 @@ impl<T> ClassicalVector<T> {
     ///
     /// Capacity is reserved before any elements are appended. If allocation
     /// fails, the vector remains unchanged.
-    pub fn try_extend_cloned(
-        &mut self,
-        value: &T,
-        count: usize,
-    ) -> Result<(), ClassicalVectorError>
+    pub fn try_extend_cloned(&mut self, value: &T, count: usize) -> Result<(), ClassicalVectorError>
     where
         T: Clone,
     {
@@ -616,10 +583,7 @@ impl<T> ClassicalVector<T> {
     /// Removes and returns the element at `index`, shifting later elements.
     ///
     /// Returns an error for an invalid index.
-    pub fn try_remove(
-        &mut self,
-        index: usize,
-    ) -> Result<T, ClassicalVectorError> {
+    pub fn try_remove(&mut self, index: usize) -> Result<T, ClassicalVectorError> {
         let len = self.len();
 
         if index >= len {
@@ -785,9 +749,8 @@ pub type ClassicalVectorIter<'a, T> = core::slice::Iter<'a, T>;
 /// The concrete iterator returned by [`ClassicalVector::iter`] implements
 /// `ExactSizeIterator` and `FusedIterator`.
 #[allow(dead_code)]
-fn _assert_vector_iterator_contract<T>(
-    iterator: ClassicalVectorIter<'_, T>,
-) where
+fn _assert_vector_iterator_contract<T>(iterator: ClassicalVectorIter<'_, T>)
+where
     ClassicalVectorIter<'_, T>: ExactSizeIterator + FusedIterator,
 {
     let _ = iterator;
@@ -886,9 +849,7 @@ mod tests {
     fn resize_with_receives_each_new_index() {
         let mut vector = ClassicalVector::from_vec(vec![10, 20]);
 
-        vector
-            .try_resize_with(5, |index| index * 10)
-            .unwrap();
+        vector.try_resize_with(5, |index| index * 10).unwrap();
 
         assert_eq!(vector.as_slice(), &[10, 20, 20, 30, 40]);
 

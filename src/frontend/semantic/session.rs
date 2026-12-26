@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -236,19 +235,13 @@ impl fmt::Display for SessionLimitKind {
 #[non_exhaustive]
 pub enum SessionError {
     /// The session is no longer accepting work.
-    SessionNotRunning {
-        status: SessionStatus,
-    },
+    SessionNotRunning { status: SessionStatus },
 
     /// A configured operational budget prevented an operation.
-    LimitExceeded {
-        kind: SessionLimitKind,
-    },
+    LimitExceeded { kind: SessionLimitKind },
 
     /// A counter cannot be incremented without overflowing its representation.
-    CounterOverflow {
-        counter: &'static str,
-    },
+    CounterOverflow { counter: &'static str },
 
     /// A scope cannot be exited because no scope is active.
     ScopeUnderflow,
@@ -257,9 +250,7 @@ pub enum SessionError {
     AllocationFailed,
 
     /// Completion was requested while analysis remained incomplete or aborted.
-    CannotComplete {
-        status: SessionStatus,
-    },
+    CannotComplete { status: SessionStatus },
 }
 
 impl fmt::Display for SessionError {
@@ -277,9 +268,7 @@ impl fmt::Display for SessionError {
             Self::ScopeUnderflow => {
                 f.write_str("cannot exit a semantic scope when no scope is active")
             }
-            Self::AllocationFailed => {
-                f.write_str("unable to reserve semantic session storage")
-            }
+            Self::AllocationFailed => f.write_str("unable to reserve semantic session storage"),
             Self::CannotComplete { status } => {
                 write!(f, "cannot complete semantic session in state {status:?}")
             }
@@ -681,12 +670,13 @@ mod tests {
             ..SessionPolicySnapshot::unlimited()
         };
 
-        let mut session =
-            SemanticSession::<_, u32, String>::new(context(policy))
-                .expect("session construction should succeed");
+        let mut session = SemanticSession::<_, u32, String>::new(context(policy))
+            .expect("session construction should succeed");
 
         session.schedule_work(1).expect("first work item");
-        let error = session.schedule_work(2).expect_err("second item exceeds budget");
+        let error = session
+            .schedule_work(2)
+            .expect_err("second item exceeds budget");
 
         assert_eq!(
             error,
@@ -705,9 +695,8 @@ mod tests {
             ..SessionPolicySnapshot::unlimited()
         };
 
-        let mut session =
-            SemanticSession::<_, (), String>::new(context(policy))
-                .expect("session construction should succeed");
+        let mut session = SemanticSession::<_, (), String>::new(context(policy))
+            .expect("session construction should succeed");
 
         session
             .emit_diagnostic("first".to_owned())
@@ -735,9 +724,8 @@ mod tests {
             ..SessionPolicySnapshot::unlimited()
         };
 
-        let mut session =
-            SemanticSession::<_, (), String>::new(context(policy))
-                .expect("session construction should succeed");
+        let mut session = SemanticSession::<_, (), String>::new(context(policy))
+            .expect("session construction should succeed");
 
         session.enter_scope().expect("first nested scope");
         assert_eq!(session.usage().scope_depth, 1);
@@ -792,9 +780,8 @@ mod tests {
             ..SessionPolicySnapshot::unlimited()
         };
 
-        let mut session =
-            SemanticSession::<_, u32, String>::new(context(policy))
-                .expect("session construction should succeed");
+        let mut session = SemanticSession::<_, u32, String>::new(context(policy))
+            .expect("session construction should succeed");
 
         session.schedule_work(1).expect("first item");
         let _ = session.schedule_work(2);
@@ -830,16 +817,17 @@ mod tests {
         let shared = context(SessionPolicySnapshot::unlimited());
 
         let mut first =
-            SemanticSession::<_, u32, String>::new(Arc::clone(&shared))
-                .expect("first session");
+            SemanticSession::<_, u32, String>::new(Arc::clone(&shared)).expect("first session");
         let second =
-            SemanticSession::<_, u32, String>::new(Arc::clone(&shared))
-                .expect("second session");
+            SemanticSession::<_, u32, String>::new(Arc::clone(&shared)).expect("second session");
 
         first.schedule_work(99).expect("schedule first session");
 
         assert_eq!(first.pending_work().len(), 1);
         assert_eq!(second.pending_work().len(), 0);
-        assert_eq!(first.context().session_policy(), second.context().session_policy());
+        assert_eq!(
+            first.context().session_policy(),
+            second.context().session_policy()
+        );
     }
 }

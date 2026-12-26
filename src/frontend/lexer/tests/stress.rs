@@ -59,18 +59,11 @@
 //! input is accepted by the language.
 
 use crate::frontend::lexer::api::TokenSource;
-use crate::frontend::lexer::config::{
-    LexerConfig,
-    ResourceLimit,
-};
+use crate::frontend::lexer::config::{LexerConfig, ResourceLimit};
 use crate::frontend::lexer::cursor::{Cursor, CursorPosition};
 use crate::frontend::lexer::keyword_registry::KeywordRegistry;
 use crate::frontend::lexer::operator_registry::OperatorRegistry;
-use crate::frontend::lexer::scanner::{
-    Scanner,
-    ScannerError,
-    ScannerErrorKind,
-};
+use crate::frontend::lexer::scanner::{Scanner, ScannerError, ScannerErrorKind};
 use crate::frontend::lexer::token::TokenChannel;
 use crate::frontend::lexer::token_kind::TokenKind;
 
@@ -90,9 +83,7 @@ struct TokenSnapshot {
 }
 
 impl TokenSnapshot {
-    fn from_token(
-        token: &crate::frontend::lexer::token::Token<'_>,
-    ) -> Self {
+    fn from_token(token: &crate::frontend::lexer::token::Token<'_>) -> Self {
         Self {
             kind: token.kind(),
             lexeme: token.lexeme().to_owned(),
@@ -136,10 +127,7 @@ impl From<&ScannerError> for ScanFailure {
 /// whitespace, and punctuation supported independently of a global
 /// keyword/operator catalog. Domain-specific words remain identifiers
 /// unless registered by the caller.
-fn scanner_for(
-    source: &str,
-    config: LexerConfig,
-) -> Result<Scanner<'_>, ScannerError> {
+fn scanner_for(source: &str, config: LexerConfig) -> Result<Scanner<'_>, ScannerError> {
     Scanner::new(
         source,
         config,
@@ -154,10 +142,7 @@ fn scanner_for(
 /// count: the configured budget and source length are the relevant controls.
 /// Progress is verified by checking that each non-EOF token has a valid
 /// source range and that the emitted stream terminates.
-fn scan_all(
-    source: &str,
-    config: LexerConfig,
-) -> ScanOutcome {
+fn scan_all(source: &str, config: LexerConfig) -> ScanOutcome {
     let mut scanner = match scanner_for(source, config) {
         Ok(scanner) => scanner,
         Err(error) => {
@@ -192,11 +177,8 @@ fn scan_all(
                                 tokens,
                                 error: Some(ScanFailure {
                                     kind: ScannerErrorKind::InternalInvariant,
-                                    byte_range: start.byte_offset()
-                                        ..end.byte_offset(),
-                                    message: String::from(
-                                        "scanner emitted a token after EOF",
-                                    ),
+                                    byte_range: start.byte_offset()..end.byte_offset(),
+                                    message: String::from("scanner emitted a token after EOF"),
                                 }),
                             }
                         }
@@ -226,17 +208,11 @@ fn scan_all(
 /// Checks that each token range is within the source and lies on UTF-8
 /// character boundaries. Non-synthetic token spelling must equal its
 /// original source slice.
-fn assert_token_ranges_are_valid(
-    source: &str,
-    tokens: &[TokenSnapshot],
-) {
+fn assert_token_ranges_are_valid(source: &str, tokens: &[TokenSnapshot]) {
     for token in tokens {
         let range = &token.byte_range;
 
-        assert!(
-            range.start <= range.end,
-            "reversed token range: {token:?}"
-        );
+        assert!(range.start <= range.end, "reversed token range: {token:?}");
         assert!(
             range.end <= source.len(),
             "token extends beyond source: {token:?}"
@@ -258,10 +234,7 @@ fn assert_token_ranges_are_valid(
     }
 }
 
-fn assert_successful_scan(
-    source: &str,
-    outcome: &ScanOutcome,
-) {
+fn assert_successful_scan(source: &str, outcome: &ScanOutcome) {
     assert!(
         outcome.error.is_none(),
         "expected successful scan of {} source bytes; got {:?}",
@@ -343,11 +316,7 @@ fn cursor_positions_remain_byte_based_for_multibyte_scalars() {
     let source = "aλ界🛰️z";
     let mut cursor = Cursor::new(source);
 
-    let expected = [
-        (1usize, 1usize, 2usize),
-        (3, 1, 3),
-        (6, 1, 4),
-    ];
+    let expected = [(1usize, 1usize, 2usize), (3, 1, 3), (6, 1, 4)];
 
     for (byte_offset, line, column) in expected {
         assert!(cursor.consume().is_some());
@@ -425,11 +394,8 @@ fn scanner_handles_many_tokens_without_changing_source_ranges() {
     for index in 0..2_048usize {
         use core::fmt::Write as _;
 
-        writeln!(
-            &mut source,
-            "value_{index} {index} \"payload_{index}\""
-        )
-        .expect("writing to a String must succeed");
+        writeln!(&mut source, "value_{index} {index} \"payload_{index}\"")
+            .expect("writing to a String must succeed");
     }
 
     let outcome = scan_all(&source, LexerConfig::default());
@@ -445,16 +411,18 @@ fn scanner_handles_many_tokens_without_changing_source_ranges() {
     );
 
     assert!(
-        outcome.tokens.iter().any(|token| {
-            token.kind == TokenKind::StringLiteral
-        }),
+        outcome
+            .tokens
+            .iter()
+            .any(|token| { token.kind == TokenKind::StringLiteral }),
         "the generated stream should contain string literals"
     );
 
     assert!(
-        outcome.tokens.iter().any(|token| {
-            token.kind == TokenKind::IntegerLiteral
-        }),
+        outcome
+            .tokens
+            .iter()
+            .any(|token| { token.kind == TokenKind::IntegerLiteral }),
         "the generated stream should contain integer literals"
     );
 }
@@ -466,12 +434,8 @@ fn repeated_scans_of_large_input_are_observationally_identical() {
     for index in 0..1_024usize {
         use core::fmt::Write as _;
 
-        writeln!(
-            &mut source,
-            "register_{index} 0x{:X} \"λ_{index}\"",
-            index
-        )
-        .expect("writing to a String must succeed");
+        writeln!(&mut source, "register_{index} 0x{:X} \"λ_{index}\"", index)
+            .expect("writing to a String must succeed");
     }
 
     let first = scan_all(&source, LexerConfig::default());
@@ -481,8 +445,7 @@ fn repeated_scans_of_large_input_are_observationally_identical() {
         let next = scan_all(&source, LexerConfig::default());
 
         assert_eq!(
-            next,
-            first,
+            next, first,
             "identical source/configuration must produce identical \
              tokens and failures; repetition {repetition}"
         );
@@ -501,7 +464,8 @@ fn source_with_mixed_computing_domain_names_is_lexically_domain_neutral() {
 
     assert_successful_scan(source, &outcome);
 
-    let identifiers: Vec<&str> = outcome.tokens
+    let identifiers: Vec<&str> = outcome
+        .tokens
         .iter()
         .filter(|token| token.kind == TokenKind::Identifier)
         .map(|token| token.lexeme.as_str())
@@ -532,8 +496,7 @@ fn source_budget_accepts_input_at_the_configured_boundary() {
     let mut config = LexerConfig::default();
 
     config.limits.source_bytes =
-        ResourceLimit::at_most(source.len())
-            .expect("nonzero source length has a valid budget");
+        ResourceLimit::at_most(source.len()).expect("nonzero source length has a valid budget");
 
     let outcome = scan_all(source, config);
 
@@ -546,8 +509,7 @@ fn source_budget_rejects_input_above_the_configured_boundary() {
     let mut config = LexerConfig::default();
 
     config.limits.source_bytes =
-        ResourceLimit::at_most(source.len() - 1)
-            .expect("the test source has more than one byte");
+        ResourceLimit::at_most(source.len() - 1).expect("the test source has more than one byte");
 
     let first = scan_all(source, config);
 
@@ -556,9 +518,7 @@ fn source_budget_rejects_input_above_the_configured_boundary() {
         Some(ScannerErrorKind::SourceBudgetExceeded)
     );
 
-    let failure = first.error
-        .as_ref()
-        .expect("over-budget input must fail");
+    let failure = first.error.as_ref().expect("over-budget input must fail");
 
     assert_eq!(failure.byte_range, 0..source.len());
     assert!(!failure.message.is_empty());
@@ -575,9 +535,7 @@ fn token_budget_is_enforced_without_a_language_level_token_ceiling() {
 
     // The scanner's token budget includes emitted tokens, including EOF
     // when enabled. A budget of one cannot accommodate this whole stream.
-    config.limits.tokens =
-        ResourceLimit::at_most(1)
-            .expect("one token is a valid explicit budget");
+    config.limits.tokens = ResourceLimit::at_most(1).expect("one token is a valid explicit budget");
 
     let outcome = scan_all(source, config);
 
@@ -593,8 +551,7 @@ fn token_byte_budget_rejects_an_overlong_lexeme_explicitly() {
     let mut config = LexerConfig::default();
 
     config.limits.token_bytes =
-        ResourceLimit::at_most(4)
-            .expect("four bytes is a valid explicit budget");
+        ResourceLimit::at_most(4).expect("four bytes is a valid explicit budget");
 
     let outcome = scan_all(source, config);
 
@@ -624,11 +581,8 @@ fn explicit_unlimited_budgets_remain_unlimited_for_all_budget_fields() {
 #[test]
 fn explicit_eof_is_emitted_once_for_empty_and_nonempty_sources() {
     for source in ["", "identifier", "123", "\"text\""] {
-        let mut scanner = scanner_for(
-            source,
-            LexerConfig::default(),
-        )
-        .expect("default scanner configuration should be valid");
+        let mut scanner = scanner_for(source, LexerConfig::default())
+            .expect("default scanner configuration should be valid");
 
         let mut eof_count = 0usize;
 
@@ -641,9 +595,7 @@ fn explicit_eof_is_emitted_once_for_empty_and_nonempty_sources() {
                 }
                 Ok(None) => break,
                 Err(error) => {
-                    panic!(
-                        "unexpected scan error for {source:?}: {error}"
-                    );
+                    panic!("unexpected scan error for {source:?}: {error}");
                 }
             }
         }
@@ -670,8 +622,7 @@ fn malformed_string_failure_is_repeatable() {
     let second = scan_all(source, LexerConfig::default());
 
     assert_eq!(
-        second,
-        first,
+        second, first,
         "the same malformed source must produce the same failure"
     );
 }

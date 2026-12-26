@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -488,10 +487,7 @@ impl DistributedStateDescriptor {
     ///
     /// Returns [`StateValidationError::VersionRegression`] if the supplied
     /// version is older than the descriptor's current version.
-    pub fn with_version(
-        &self,
-        version: StateVersion,
-    ) -> Result<Self, StateValidationError> {
+    pub fn with_version(&self, version: StateVersion) -> Result<Self, StateValidationError> {
         if version < self.version {
             return Err(StateValidationError::VersionRegression {
                 current: self.version,
@@ -737,7 +733,8 @@ mod tests {
         .expect("valid immutable descriptor");
 
         assert_eq!(
-            descriptor.with_version(StateVersion::new(1))
+            descriptor
+                .with_version(StateVersion::new(1))
                 .expect("version can advance")
                 .version(),
             StateVersion::new(1)

@@ -577,12 +577,7 @@ impl AsyncExpression {
     ///
     /// The constructor performs no semantic validation.
     #[must_use]
-    pub fn new(
-        id: NodeId,
-        span: Span,
-        metadata: NodeMetadata,
-        body: NodeId,
-    ) -> Self {
+    pub fn new(id: NodeId, span: Span, metadata: NodeMetadata, body: NodeId) -> Self {
         Self {
             node: Node::new(
                 id,
@@ -700,31 +695,19 @@ impl AsyncExpression {
     /// Performs local structural validation.
     ///
     /// This method deliberately does not inspect the complete AST graph.
-    pub fn validate_structure(
-        &self,
-    ) -> Result<(), AsyncExpressionValidationError> {
+    pub fn validate_structure(&self) -> Result<(), AsyncExpressionValidationError> {
         if self.kind().as_core() != Some(CoreNodeKind::AsyncExpression) {
-            return Err(
-                AsyncExpressionValidationError::InvalidNodeKind {
-                    actual: self.kind().clone(),
-                },
-            );
+            return Err(AsyncExpressionValidationError::InvalidNodeKind {
+                actual: self.kind().clone(),
+            });
         }
 
         if self.body == NodeId::INVALID {
-            return Err(
-                AsyncExpressionValidationError::InvalidBodyReference {
-                    id: self.body,
-                },
-            );
+            return Err(AsyncExpressionValidationError::InvalidBodyReference { id: self.body });
         }
 
         if self.body == self.id() {
-            return Err(
-                AsyncExpressionValidationError::SelfReferentialBody {
-                    id: self.id(),
-                },
-            );
+            return Err(AsyncExpressionValidationError::SelfReferentialBody { id: self.id() });
         }
 
         Ok(())
@@ -781,12 +764,7 @@ mod tests {
     }
 
     fn async_expression(id: u64, body: u64) -> AsyncExpression {
-        AsyncExpression::new(
-            node_id(id),
-            span(),
-            metadata(),
-            node_id(body),
-        )
+        AsyncExpression::new(node_id(id), span(), metadata(), node_id(body))
     }
 
     #[test]
@@ -824,8 +802,7 @@ mod tests {
     fn children_are_deterministic() {
         let expression = async_expression(1, 2);
 
-        let children: Vec<NodeId> =
-            expression.child_node_ids().collect();
+        let children: Vec<NodeId> = expression.child_node_ids().collect();
 
         assert_eq!(children, vec![node_id(2)]);
     }
@@ -834,8 +811,7 @@ mod tests {
     fn children_alias_matches_child_node_ids() {
         let expression = async_expression(1, 2);
 
-        let children: Vec<NodeId> =
-            expression.children().collect();
+        let children: Vec<NodeId> = expression.children().collect();
 
         assert_eq!(children, vec![node_id(2)]);
     }
@@ -857,70 +833,40 @@ mod tests {
 
     #[test]
     fn invalid_body_id_is_rejected() {
-        let expression = AsyncExpression::new(
-            node_id(1),
-            span(),
-            metadata(),
-            NodeId::INVALID,
-        );
+        let expression = AsyncExpression::new(node_id(1), span(), metadata(), NodeId::INVALID);
 
         assert_eq!(
             expression.validate_structure(),
-            Err(
-                AsyncExpressionValidationError::InvalidBodyReference {
-                    id: NodeId::INVALID,
-                }
-            )
+            Err(AsyncExpressionValidationError::InvalidBodyReference {
+                id: NodeId::INVALID,
+            })
         );
     }
 
     #[test]
     fn self_referential_body_is_rejected() {
-        let expression = AsyncExpression::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(1),
-        );
+        let expression = AsyncExpression::new(node_id(1), span(), metadata(), node_id(1));
 
         assert_eq!(
             expression.validate_structure(),
-            Err(
-                AsyncExpressionValidationError::SelfReferentialBody {
-                    id: node_id(1),
-                }
-            )
+            Err(AsyncExpressionValidationError::SelfReferentialBody { id: node_id(1) })
         );
     }
 
     #[test]
     fn try_new_accepts_valid_structure() {
-        let result = AsyncExpression::try_new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(2),
-        );
+        let result = AsyncExpression::try_new(node_id(1), span(), metadata(), node_id(2));
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn try_new_rejects_invalid_body() {
-        let result = AsyncExpression::try_new(
-            node_id(1),
-            span(),
-            metadata(),
-            NodeId::INVALID,
-        );
+        let result = AsyncExpression::try_new(node_id(1), span(), metadata(), NodeId::INVALID);
 
         assert!(matches!(
             result,
-            Err(
-                AsyncExpressionValidationError::InvalidBodyReference {
-                    ..
-                }
-            )
+            Err(AsyncExpressionValidationError::InvalidBodyReference { .. })
         ));
     }
 
@@ -933,8 +879,7 @@ mod tests {
             metadata(),
         );
 
-        let expression =
-            AsyncExpression::from_node(node, node_id(2));
+        let expression = AsyncExpression::from_node(node, node_id(2));
 
         assert_eq!(expression.id(), node_id(1));
         assert_eq!(expression.body(), node_id(2));
@@ -950,16 +895,11 @@ mod tests {
             metadata(),
         );
 
-        let expression =
-            AsyncExpression::from_node(node, node_id(2));
+        let expression = AsyncExpression::from_node(node, node_id(2));
 
         assert!(matches!(
             expression.validate_structure(),
-            Err(
-                AsyncExpressionValidationError::InvalidNodeKind {
-                    ..
-                }
-            )
+            Err(AsyncExpressionValidationError::InvalidNodeKind { .. })
         ));
     }
 
@@ -968,12 +908,10 @@ mod tests {
         let expression = async_expression(1, 2);
 
         let encoded =
-            serde_json::to_string(&expression)
-                .expect("async expression should serialize");
+            serde_json::to_string(&expression).expect("async expression should serialize");
 
         let decoded: AsyncExpression =
-            serde_json::from_str(&encoded)
-                .expect("async expression should deserialize");
+            serde_json::from_str(&encoded).expect("async expression should deserialize");
 
         assert_eq!(decoded, expression);
     }

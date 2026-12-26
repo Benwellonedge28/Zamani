@@ -316,19 +316,10 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::backend::{
-    BackendError,
-    ExecutionRequest,
-    ExecutionResult,
-};
+use super::backend::{BackendError, ExecutionRequest, ExecutionResult};
 use super::backend_trait::{
-    BackendCancellation,
-    BackendJob,
-    BackendJobId,
-    BackendJobState,
-    BackendJobStatus,
-    BackendProgram,
-    QuantumBackendAdapter,
+    BackendCancellation, BackendJob, BackendJobId, BackendJobState, BackendJobStatus,
+    BackendProgram, QuantumBackendAdapter,
 };
 
 // =============================================================================
@@ -336,39 +327,33 @@ use super::backend_trait::{
 // =============================================================================
 
 /// Stable schema identifier for the execution orchestrator.
-pub const EXECUTION_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.execution";
+pub const EXECUTION_SCHEMA_ID: &str = "zamani.quantum.hardware.execution";
 
 /// Semantic version of the execution-orchestration contract.
 pub const EXECUTION_SCHEMA_VERSION: u16 = 1;
 
 /// Default maximum amount of time spent waiting for a remote job.
-pub const DEFAULT_EXECUTION_TIMEOUT: Duration =
-    Duration::from_secs(24 * 60 * 60);
+pub const DEFAULT_EXECUTION_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Default interval between lifecycle polls.
-pub const DEFAULT_POLL_INTERVAL: Duration =
-    Duration::from_millis(500);
+pub const DEFAULT_POLL_INTERVAL: Duration = Duration::from_millis(500);
 
 /// Minimum legal polling interval.
 ///
 /// A zero-duration busy loop would unnecessarily consume CPU and can overload
 /// provider APIs.
-pub const MIN_POLL_INTERVAL: Duration =
-    Duration::from_millis(1);
+pub const MIN_POLL_INTERVAL: Duration = Duration::from_millis(1);
 
 /// Maximum legal polling interval.
 ///
 /// Very large polling intervals make lifecycle control unpredictable.
-pub const MAX_POLL_INTERVAL: Duration =
-    Duration::from_secs(60 * 60);
+pub const MAX_POLL_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
 /// Maximum execution timeout accepted by this module.
 ///
 /// A caller needing longer-lived jobs should use job persistence and resume
 /// polling rather than keeping one synchronous call alive indefinitely.
-pub const MAX_EXECUTION_TIMEOUT: Duration =
-    Duration::from_secs(30 * 24 * 60 * 60);
+pub const MAX_EXECUTION_TIMEOUT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 /// Maximum number of lifecycle polls allowed by one wait operation.
 ///
@@ -470,10 +455,7 @@ impl ExecutionPolicy {
     }
 
     /// Sets the maximum wait duration.
-    pub fn with_timeout(
-        mut self,
-        timeout: Duration,
-    ) -> Result<Self, ExecutionPolicyError> {
+    pub fn with_timeout(mut self, timeout: Duration) -> Result<Self, ExecutionPolicyError> {
         validate_timeout(timeout)?;
         self.timeout = timeout;
         Ok(self)
@@ -490,25 +472,17 @@ impl ExecutionPolicy {
     }
 
     /// Enables or disables best-effort cancellation after timeout.
-    pub fn with_cancel_on_timeout(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub fn with_cancel_on_timeout(mut self, enabled: bool) -> Self {
         self.cancel_on_timeout = enabled;
         self
     }
 
     /// Sets the maximum polling attempts.
-    pub fn with_max_poll_attempts(
-        mut self,
-        attempts: u64,
-    ) -> Result<Self, ExecutionPolicyError> {
+    pub fn with_max_poll_attempts(mut self, attempts: u64) -> Result<Self, ExecutionPolicyError> {
         if attempts == 0 || attempts > MAX_POLL_ATTEMPTS {
-            return Err(
-                ExecutionPolicyError::InvalidPollAttemptLimit {
-                    maximum: MAX_POLL_ATTEMPTS,
-                },
-            );
+            return Err(ExecutionPolicyError::InvalidPollAttemptLimit {
+                maximum: MAX_POLL_ATTEMPTS,
+            });
         }
 
         self.max_poll_attempts = attempts;
@@ -516,19 +490,13 @@ impl ExecutionPolicy {
     }
 
     /// Controls backend identity verification for results.
-    pub fn with_backend_identity_check(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub fn with_backend_identity_check(mut self, enabled: bool) -> Self {
         self.require_backend_identity_match = enabled;
         self
     }
 
     /// Controls strict completed-state verification.
-    pub fn with_completed_state_requirement(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub fn with_completed_state_requirement(mut self, enabled: bool) -> Self {
         self.require_completed_state = enabled;
         self
     }
@@ -538,14 +506,10 @@ impl ExecutionPolicy {
         validate_timeout(self.timeout)?;
         validate_poll_interval(self.poll_interval)?;
 
-        if self.max_poll_attempts == 0
-            || self.max_poll_attempts > MAX_POLL_ATTEMPTS
-        {
-            return Err(
-                ExecutionPolicyError::InvalidPollAttemptLimit {
-                    maximum: MAX_POLL_ATTEMPTS,
-                },
-            );
+        if self.max_poll_attempts == 0 || self.max_poll_attempts > MAX_POLL_ATTEMPTS {
+            return Err(ExecutionPolicyError::InvalidPollAttemptLimit {
+                maximum: MAX_POLL_ATTEMPTS,
+            });
         }
 
         Ok(())
@@ -593,14 +557,10 @@ impl fmt::Display for ExecutionPolicyError {
                 maximum
             ),
 
-            Self::InvalidPollInterval {
-                minimum,
-                maximum,
-            } => write!(
+            Self::InvalidPollInterval { minimum, maximum } => write!(
                 formatter,
                 "poll interval must be between {:?} and {:?}",
-                minimum,
-                maximum
+                minimum, maximum
             ),
 
             Self::InvalidPollAttemptLimit { maximum } => write!(
@@ -614,9 +574,7 @@ impl fmt::Display for ExecutionPolicyError {
 
 impl std::error::Error for ExecutionPolicyError {}
 
-fn validate_timeout(
-    timeout: Duration,
-) -> Result<(), ExecutionPolicyError> {
+fn validate_timeout(timeout: Duration) -> Result<(), ExecutionPolicyError> {
     if timeout.is_zero() || timeout > MAX_EXECUTION_TIMEOUT {
         return Err(ExecutionPolicyError::InvalidTimeout {
             maximum: MAX_EXECUTION_TIMEOUT,
@@ -626,12 +584,8 @@ fn validate_timeout(
     Ok(())
 }
 
-fn validate_poll_interval(
-    poll_interval: Duration,
-) -> Result<(), ExecutionPolicyError> {
-    if poll_interval < MIN_POLL_INTERVAL
-        || poll_interval > MAX_POLL_INTERVAL
-    {
+fn validate_poll_interval(poll_interval: Duration) -> Result<(), ExecutionPolicyError> {
+    if poll_interval < MIN_POLL_INTERVAL || poll_interval > MAX_POLL_INTERVAL {
         return Err(ExecutionPolicyError::InvalidPollInterval {
             minimum: MIN_POLL_INTERVAL,
             maximum: MAX_POLL_INTERVAL,
@@ -688,10 +642,7 @@ impl ExecutionPhase {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Completed
-                | Self::Cancelled
-                | Self::Failed
-                | Self::TimedOut
+            Self::Completed | Self::Cancelled | Self::Failed | Self::TimedOut
         )
     }
 
@@ -1177,9 +1128,7 @@ pub struct QuantumExecutionEngine<A: QuantumBackendAdapter + ?Sized> {
     policy: ExecutionPolicy,
 }
 
-impl<A: QuantumBackendAdapter + ?Sized> Clone
-    for QuantumExecutionEngine<A>
-{
+impl<A: QuantumBackendAdapter + ?Sized> Clone for QuantumExecutionEngine<A> {
     fn clone(&self) -> Self {
         Self {
             adapter: Arc::clone(&self.adapter),
@@ -1188,9 +1137,7 @@ impl<A: QuantumBackendAdapter + ?Sized> Clone
     }
 }
 
-impl<A: QuantumBackendAdapter + ?Sized> fmt::Debug
-    for QuantumExecutionEngine<A>
-{
+impl<A: QuantumBackendAdapter + ?Sized> fmt::Debug for QuantumExecutionEngine<A> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("QuantumExecutionEngine")
@@ -1214,13 +1161,8 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
     }
 
     /// Creates an execution engine using an explicit policy.
-    pub fn with_policy(
-        adapter: Arc<A>,
-        policy: ExecutionPolicy,
-    ) -> Result<Self, ExecutionError> {
-        policy
-            .validate()
-            .map_err(ExecutionError::InvalidPolicy)?;
+    pub fn with_policy(adapter: Arc<A>, policy: ExecutionPolicy) -> Result<Self, ExecutionError> {
+        policy.validate().map_err(ExecutionError::InvalidPolicy)?;
 
         Ok(Self { adapter, policy })
     }
@@ -1292,15 +1234,13 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
         mode: ExecutionMode,
     ) -> Result<ExecutionOutcome, ExecutionError> {
         match mode {
-            ExecutionMode::SubmitOnly => {
-                self.submit(request, program)
-                    .map(ExecutionOutcome::Submitted)
-            }
+            ExecutionMode::SubmitOnly => self
+                .submit(request, program)
+                .map(ExecutionOutcome::Submitted),
 
             ExecutionMode::WaitForResult => {
                 let handle = self.submit(request, program)?;
-                let (result, receipt) =
-                    self.wait_for_result(&handle, request)?;
+                let (result, receipt) = self.wait_for_result(&handle, request)?;
 
                 Ok(ExecutionOutcome::Completed {
                     handle,
@@ -1311,12 +1251,10 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
 
             ExecutionMode::NativeSynchronous => {
                 self.execute_synchronously(request, program)
-                    .map(|(handle, result, receipt)| {
-                        ExecutionOutcome::Completed {
-                            handle,
-                            result,
-                            receipt,
-                        }
+                    .map(|(handle, result, receipt)| ExecutionOutcome::Completed {
+                        handle,
+                        result,
+                        receipt,
                     })
             }
         }
@@ -1329,8 +1267,7 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
         &self,
         request: &ExecutionRequest,
         program: &BackendProgram,
-    ) -> Result<(ExecutionHandle, ExecutionResult, ExecutionReceipt), ExecutionError>
-    {
+    ) -> Result<(ExecutionHandle, ExecutionResult, ExecutionReceipt), ExecutionError> {
         let handle = self.submit(request, program)?;
         let (result, receipt) = self.wait_for_result(&handle, request)?;
 
@@ -1346,8 +1283,7 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
         &self,
         request: &ExecutionRequest,
         program: &BackendProgram,
-    ) -> Result<(ExecutionHandle, ExecutionResult, ExecutionReceipt), ExecutionError>
-    {
+    ) -> Result<(ExecutionHandle, ExecutionResult, ExecutionReceipt), ExecutionError> {
         self.preflight(request, program)?;
 
         if !self.adapter.supports_synchronous_execution() {
@@ -1365,19 +1301,14 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
 
         let requested_shots = request.workload.circuit.shots;
 
-        self.validate_result_shots(
-            requested_shots,
-            &result,
-            None,
-        )?;
+        self.validate_result_shots(requested_shots, &result, None)?;
 
         let job_id = request
             .request_id
             .as_deref()
             .unwrap_or("synchronous-execution");
 
-        let job_id = BackendJobId::new(job_id)
-            .map_err(|_| ExecutionError::InvalidRequest)?;
+        let job_id = BackendJobId::new(job_id).map_err(|_| ExecutionError::InvalidRequest)?;
 
         let job = BackendJob::new(
             job_id,
@@ -1438,17 +1369,11 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
 
         loop {
             if attempts >= self.policy.max_poll_attempts {
-                return self.timeout_error(
-                    &handle.job.id,
-                    last_state,
-                );
+                return self.timeout_error(&handle.job.id, last_state);
             }
 
             if Instant::now() >= deadline {
-                return self.timeout_error(
-                    &handle.job.id,
-                    last_state,
-                );
+                return self.timeout_error(&handle.job.id, last_state);
             }
 
             let status = self
@@ -1463,9 +1388,7 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
 
             match status.job.state {
                 BackendJobState::Completed => {
-                    if self.policy.require_completed_state
-                        && !status.result_available
-                    {
+                    if self.policy.require_completed_state && !status.result_available {
                         return Err(ExecutionError::InvalidLifecycle {
                             job_id: handle.job.id.clone(),
                             state: status.job.state,
@@ -1473,12 +1396,7 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
                         });
                     }
 
-                    let result = self
-                        .retrieve_and_validate_result(
-                            handle,
-                            request,
-                            &status,
-                        )?;
+                    let result = self.retrieve_and_validate_result(handle, request, &status)?;
 
                     let receipt = ExecutionReceipt {
                         job: handle.job.clone(),
@@ -1546,18 +1464,14 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
 
         self.validate_status_identity(handle, &status)?;
 
-        if self.policy.require_completed_state
-            && status.job.state != BackendJobState::Completed
-        {
+        if self.policy.require_completed_state && status.job.state != BackendJobState::Completed {
             return Err(ExecutionError::ResultBeforeCompletion {
                 job_id: handle.job.id.clone(),
                 state: status.job.state,
             });
         }
 
-        if self.policy.require_completed_state
-            && !status.result_available
-        {
+        if self.policy.require_completed_state && !status.result_available {
             return Err(ExecutionError::InvalidLifecycle {
                 job_id: handle.job.id.clone(),
                 state: status.job.state,
@@ -1565,21 +1479,14 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
             });
         }
 
-        self.retrieve_and_validate_result(
-            handle,
-            request,
-            &status,
-        )
+        self.retrieve_and_validate_result(handle, request, &status)
     }
 
     /// Polls a job once without sleeping.
     ///
     /// This method is useful for external job managers that already have their
     /// own scheduling loop.
-    pub fn poll(
-        &self,
-        handle: &ExecutionHandle,
-    ) -> Result<ExecutionSnapshot, ExecutionError> {
+    pub fn poll(&self, handle: &ExecutionHandle) -> Result<ExecutionSnapshot, ExecutionError> {
         self.validate_handle_backend(handle)?;
 
         let status = self
@@ -1614,17 +1521,11 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
 
         let phase = match cancellation.outcome {
             super::backend_trait::CancellationOutcome::Accepted
-            | super::backend_trait::CancellationOutcome::Pending => {
-                ExecutionPhase::Cancelling
-            }
+            | super::backend_trait::CancellationOutcome::Pending => ExecutionPhase::Cancelling,
 
-            super::backend_trait::CancellationOutcome::Unsupported => {
-                ExecutionPhase::Failed
-            }
+            super::backend_trait::CancellationOutcome::Unsupported => ExecutionPhase::Failed,
 
-            super::backend_trait::CancellationOutcome::AlreadyTerminal => {
-                ExecutionPhase::Cancelled
-            }
+            super::backend_trait::CancellationOutcome::AlreadyTerminal => ExecutionPhase::Cancelled,
         };
 
         Ok(ExecutionCancellation {
@@ -1661,23 +1562,19 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
         let expected_backend = self.adapter.backend().id();
 
         if job.backend_id != expected_backend {
-            return Err(
-                ExecutionError::BackendIdentityMismatch {
-                    expected: expected_backend.to_string(),
-                    actual: job.backend_id.clone(),
-                },
-            );
+            return Err(ExecutionError::BackendIdentityMismatch {
+                expected: expected_backend.to_string(),
+                actual: job.backend_id.clone(),
+            });
         }
 
         if let Some(request_id) = &request.request_id {
             if let Some(job_request_id) = &job.request_id {
                 if job_request_id != request_id {
-                    return Err(
-                        ExecutionError::BackendIdentityMismatch {
-                            expected: request_id.clone(),
-                            actual: job_request_id.clone(),
-                        },
-                    );
+                    return Err(ExecutionError::BackendIdentityMismatch {
+                        expected: request_id.clone(),
+                        actual: job_request_id.clone(),
+                    });
                 }
             }
         }
@@ -1685,19 +1582,14 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
         Ok(())
     }
 
-    fn validate_handle_backend(
-        &self,
-        handle: &ExecutionHandle,
-    ) -> Result<(), ExecutionError> {
+    fn validate_handle_backend(&self, handle: &ExecutionHandle) -> Result<(), ExecutionError> {
         let expected = self.adapter.backend().id();
 
         if handle.job.backend_id != expected {
-            return Err(
-                ExecutionError::BackendIdentityMismatch {
-                    expected: expected.to_string(),
-                    actual: handle.job.backend_id.clone(),
-                },
-            );
+            return Err(ExecutionError::BackendIdentityMismatch {
+                expected: expected.to_string(),
+                actual: handle.job.backend_id.clone(),
+            });
         }
 
         Ok(())
@@ -1717,12 +1609,10 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
         }
 
         if status.job.backend_id != handle.job.backend_id {
-            return Err(
-                ExecutionError::BackendIdentityMismatch {
-                    expected: handle.job.backend_id.clone(),
-                    actual: status.job.backend_id.clone(),
-                },
-            );
+            return Err(ExecutionError::BackendIdentityMismatch {
+                expected: handle.job.backend_id.clone(),
+                actual: status.job.backend_id.clone(),
+            });
         }
 
         Ok(())
@@ -1734,18 +1624,14 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
         request: &ExecutionRequest,
         status: &BackendJobStatus,
     ) -> Result<ExecutionResult, ExecutionError> {
-        if self.policy.require_completed_state
-            && status.job.state != BackendJobState::Completed
-        {
+        if self.policy.require_completed_state && status.job.state != BackendJobState::Completed {
             return Err(ExecutionError::ResultBeforeCompletion {
                 job_id: handle.job.id.clone(),
                 state: status.job.state,
             });
         }
 
-        if self.policy.require_completed_state
-            && !status.result_available
-        {
+        if self.policy.require_completed_state && !status.result_available {
             return Err(ExecutionError::InvalidLifecycle {
                 job_id: handle.job.id.clone(),
                 state: status.job.state,
@@ -1759,10 +1645,7 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
             .map_err(ExecutionError::Result)?;
 
         if self.policy.require_completed_state {
-            self.validate_result_identity(
-                &handle.job.backend_id,
-                &result,
-            )?;
+            self.validate_result_identity(&handle.job.backend_id, &result)?;
         }
 
         self.validate_result_shots(
@@ -1779,15 +1662,11 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
         expected_backend: &str,
         result: &ExecutionResult,
     ) -> Result<(), ExecutionError> {
-        if self.policy.require_backend_identity_match
-            && result.backend_id != expected_backend
-        {
-            return Err(
-                ExecutionError::BackendIdentityMismatch {
-                    expected: expected_backend.to_string(),
-                    actual: result.backend_id.clone(),
-                },
-            );
+        if self.policy.require_backend_identity_match && result.backend_id != expected_backend {
+            return Err(ExecutionError::BackendIdentityMismatch {
+                expected: expected_backend.to_string(),
+                actual: result.backend_id.clone(),
+            });
         }
 
         Ok(())
@@ -1806,30 +1685,24 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
         let represented = result.counted_shots();
 
         if represented > requested {
-            return Err(
-                ExecutionError::ResultShotsExceeded {
-                    represented,
-                    requested,
-                },
-            );
+            return Err(ExecutionError::ResultShotsExceeded {
+                represented,
+                requested,
+            });
         }
 
         if represented != requested {
             if let Some(job_id) = job_id {
-                return Err(
-                    ExecutionError::IncompleteResult {
-                        job_id: job_id.clone(),
-                        requested,
-                        counted: represented,
-                    },
-                );
+                return Err(ExecutionError::IncompleteResult {
+                    job_id: job_id.clone(),
+                    requested,
+                    counted: represented,
+                });
             }
 
             return Err(ExecutionError::IncompleteResult {
-                job_id: BackendJobId::new(
-                    "synchronous-execution",
-                )
-                .map_err(|_| ExecutionError::InvalidRequest)?,
+                job_id: BackendJobId::new("synchronous-execution")
+                    .map_err(|_| ExecutionError::InvalidRequest)?,
                 requested,
                 counted: represented,
             });
@@ -1845,9 +1718,7 @@ impl<A: QuantumBackendAdapter + ?Sized> QuantumExecutionEngine<A> {
     ) -> Result<(ExecutionResult, ExecutionReceipt), ExecutionError> {
         let mut cancellation_attempted = false;
 
-        if self.policy.cancel_on_timeout
-            && self.adapter.supports_cancellation()
-        {
+        if self.policy.cancel_on_timeout && self.adapter.supports_cancellation() {
             cancellation_attempted = true;
 
             // Cancellation is explicitly best-effort. We intentionally do not
@@ -1897,21 +1768,13 @@ mod tests {
         let policy = ExecutionPolicy::default();
 
         assert!(policy.validate().is_ok());
-        assert_eq!(
-            policy.poll_interval,
-            DEFAULT_POLL_INTERVAL
-        );
-        assert_eq!(
-            policy.timeout,
-            DEFAULT_EXECUTION_TIMEOUT
-        );
+        assert_eq!(policy.poll_interval, DEFAULT_POLL_INTERVAL);
+        assert_eq!(policy.timeout, DEFAULT_EXECUTION_TIMEOUT);
     }
 
     #[test]
     fn zero_timeout_is_rejected() {
-        let result =
-            ExecutionPolicy::default()
-                .with_timeout(Duration::ZERO);
+        let result = ExecutionPolicy::default().with_timeout(Duration::ZERO);
 
         assert!(matches!(
             result,
@@ -1921,12 +1784,8 @@ mod tests {
 
     #[test]
     fn excessive_timeout_is_rejected() {
-        let result =
-            ExecutionPolicy::default()
-                .with_timeout(
-                    MAX_EXECUTION_TIMEOUT
-                        .saturating_add(Duration::from_secs(1)),
-                );
+        let result = ExecutionPolicy::default()
+            .with_timeout(MAX_EXECUTION_TIMEOUT.saturating_add(Duration::from_secs(1)));
 
         assert!(matches!(
             result,
@@ -1936,66 +1795,40 @@ mod tests {
 
     #[test]
     fn zero_poll_interval_is_rejected() {
-        let result =
-            ExecutionPolicy::default()
-                .with_poll_interval(Duration::ZERO);
+        let result = ExecutionPolicy::default().with_poll_interval(Duration::ZERO);
 
         assert!(matches!(
             result,
-            Err(
-                ExecutionPolicyError::InvalidPollInterval {
-                    ..
-                }
-            )
+            Err(ExecutionPolicyError::InvalidPollInterval { .. })
         ));
     }
 
     #[test]
     fn excessive_poll_interval_is_rejected() {
-        let result =
-            ExecutionPolicy::default()
-                .with_poll_interval(
-                    MAX_POLL_INTERVAL
-                        .saturating_add(Duration::from_millis(1)),
-                );
+        let result = ExecutionPolicy::default()
+            .with_poll_interval(MAX_POLL_INTERVAL.saturating_add(Duration::from_millis(1)));
 
         assert!(matches!(
             result,
-            Err(
-                ExecutionPolicyError::InvalidPollInterval {
-                    ..
-                }
-            )
+            Err(ExecutionPolicyError::InvalidPollInterval { .. })
         ));
     }
 
     #[test]
     fn invalid_poll_attempt_limit_is_rejected() {
-        let result =
-            ExecutionPolicy::default()
-                .with_max_poll_attempts(0);
+        let result = ExecutionPolicy::default().with_max_poll_attempts(0);
 
         assert!(matches!(
             result,
-            Err(
-                ExecutionPolicyError::InvalidPollAttemptLimit {
-                    ..
-                }
-            )
+            Err(ExecutionPolicyError::InvalidPollAttemptLimit { .. })
         ));
     }
 
     #[test]
     fn execution_modes_have_stable_names() {
-        assert_eq!(
-            ExecutionMode::SubmitOnly.as_str(),
-            "submit_only"
-        );
+        assert_eq!(ExecutionMode::SubmitOnly.as_str(), "submit_only");
 
-        assert_eq!(
-            ExecutionMode::WaitForResult.as_str(),
-            "wait_for_result"
-        );
+        assert_eq!(ExecutionMode::WaitForResult.as_str(), "wait_for_result");
 
         assert_eq!(
             ExecutionMode::NativeSynchronous.as_str(),
@@ -2005,15 +1838,9 @@ mod tests {
 
     #[test]
     fn execution_phases_have_stable_names() {
-        assert_eq!(
-            ExecutionPhase::Validating.as_str(),
-            "validating"
-        );
+        assert_eq!(ExecutionPhase::Validating.as_str(), "validating");
 
-        assert_eq!(
-            ExecutionPhase::Completed.as_str(),
-            "completed"
-        );
+        assert_eq!(ExecutionPhase::Completed.as_str(), "completed");
 
         assert!(ExecutionPhase::Completed.is_terminal());
         assert!(!ExecutionPhase::Waiting.is_terminal());
@@ -2021,17 +1848,9 @@ mod tests {
 
     #[test]
     fn execution_receipt_reports_complete_counts() {
-        let job_id =
-            BackendJobId::new("local-001")
-                .expect("valid job ID");
+        let job_id = BackendJobId::new("local-001").expect("valid job ID");
 
-        let job =
-            BackendJob::new(
-                job_id,
-                "local.simulator",
-                None,
-                BackendJobState::Completed,
-            )
+        let job = BackendJob::new(job_id, "local.simulator", None, BackendJobState::Completed)
             .expect("valid job");
 
         let receipt = ExecutionReceipt {
@@ -2049,17 +1868,9 @@ mod tests {
 
     #[test]
     fn execution_receipt_detects_incomplete_counts() {
-        let job_id =
-            BackendJobId::new("local-002")
-                .expect("valid job ID");
+        let job_id = BackendJobId::new("local-002").expect("valid job ID");
 
-        let job =
-            BackendJob::new(
-                job_id,
-                "local.simulator",
-                None,
-                BackendJobState::Completed,
-            )
+        let job = BackendJob::new(job_id, "local.simulator", None, BackendJobState::Completed)
             .expect("valid job");
 
         let receipt = ExecutionReceipt {
@@ -2077,17 +1888,9 @@ mod tests {
 
     #[test]
     fn execution_handle_exposes_job_identity() {
-        let job_id =
-            BackendJobId::new("provider-123")
-                .expect("valid job ID");
+        let job_id = BackendJobId::new("provider-123").expect("valid job ID");
 
-        let job =
-            BackendJob::new(
-                job_id,
-                "provider.backend",
-                None,
-                BackendJobState::Queued,
-            )
+        let job = BackendJob::new(job_id, "provider.backend", None, BackendJobState::Queued)
             .expect("valid job");
 
         let handle = ExecutionHandle {
@@ -2095,37 +1898,20 @@ mod tests {
             phase: ExecutionPhase::Submitted,
         };
 
-        assert_eq!(
-            handle.job_id().as_str(),
-            "provider-123"
-        );
+        assert_eq!(handle.job_id().as_str(), "provider-123");
 
-        assert_eq!(
-            handle.backend_id(),
-            "provider.backend"
-        );
+        assert_eq!(handle.backend_id(), "provider.backend");
 
-        assert_eq!(
-            handle.state(),
-            BackendJobState::Queued
-        );
+        assert_eq!(handle.state(), BackendJobState::Queued);
 
         assert!(!handle.is_terminal());
     }
 
     #[test]
     fn execution_snapshot_preserves_submitted_state() {
-        let job_id =
-            BackendJobId::new("provider-456")
-                .expect("valid job ID");
+        let job_id = BackendJobId::new("provider-456").expect("valid job ID");
 
-        let job =
-            BackendJob::new(
-                job_id,
-                "provider.backend",
-                None,
-                BackendJobState::Queued,
-            )
+        let job = BackendJob::new(job_id, "provider.backend", None, BackendJobState::Queued)
             .expect("valid job");
 
         let handle = ExecutionHandle {
@@ -2133,34 +1919,19 @@ mod tests {
             phase: ExecutionPhase::Submitted,
         };
 
-        let snapshot =
-            ExecutionSnapshot::submitted(handle);
+        let snapshot = ExecutionSnapshot::submitted(handle);
 
-        assert_eq!(
-            snapshot.state(),
-            BackendJobState::Queued
-        );
+        assert_eq!(snapshot.state(), BackendJobState::Queued);
 
         assert!(!snapshot.is_terminal());
-        assert_eq!(
-            snapshot.poll_attempts,
-            0
-        );
+        assert_eq!(snapshot.poll_attempts, 0);
     }
 
     #[test]
     fn execution_outcome_submission_has_no_result() {
-        let job_id =
-            BackendJobId::new("provider-789")
-                .expect("valid job ID");
+        let job_id = BackendJobId::new("provider-789").expect("valid job ID");
 
-        let job =
-            BackendJob::new(
-                job_id,
-                "provider.backend",
-                None,
-                BackendJobState::Queued,
-            )
+        let job = BackendJob::new(job_id, "provider.backend", None, BackendJobState::Queued)
             .expect("valid job");
 
         let handle = ExecutionHandle {
@@ -2168,23 +1939,15 @@ mod tests {
             phase: ExecutionPhase::Submitted,
         };
 
-        let outcome =
-            ExecutionOutcome::Submitted(handle);
+        let outcome = ExecutionOutcome::Submitted(handle);
 
         assert!(outcome.result().is_none());
-        assert_eq!(
-            outcome.job_id()
-                .expect("job ID")
-                .as_str(),
-            "provider-789"
-        );
+        assert_eq!(outcome.job_id().expect("job ID").as_str(), "provider-789");
     }
 
     #[test]
     fn timeout_error_contains_job_identity() {
-        let job_id =
-            BackendJobId::new("timeout-job")
-                .expect("valid job ID");
+        let job_id = BackendJobId::new("timeout-job").expect("valid job ID");
 
         let error = ExecutionError::TimedOut {
             job_id: job_id.clone(),
@@ -2201,16 +1964,13 @@ mod tests {
 
     #[test]
     fn cancellation_phase_for_pending_is_cancelling() {
-        let phase = match super::super::backend_trait::CancellationOutcome::Pending
-        {
+        let phase = match super::super::backend_trait::CancellationOutcome::Pending {
             super::super::backend_trait::CancellationOutcome::Accepted
             | super::super::backend_trait::CancellationOutcome::Pending => {
                 ExecutionPhase::Cancelling
             }
 
-            super::super::backend_trait::CancellationOutcome::Unsupported => {
-                ExecutionPhase::Failed
-            }
+            super::super::backend_trait::CancellationOutcome::Unsupported => ExecutionPhase::Failed,
 
             super::super::backend_trait::CancellationOutcome::AlreadyTerminal => {
                 ExecutionPhase::Cancelled

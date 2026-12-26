@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -157,8 +156,8 @@ mod tests {
 
         let map = SourceMap::new();
         let source_id = SourceId::new(1).expect("nonzero source ID");
-        let span = SourceSpan::new(source_id, 0, 3, None, None)
-            .expect("valid half-open source span");
+        let span =
+            SourceSpan::new(source_id, 0, 3, None, None).expect("valid half-open source span");
 
         accepts_canonical_map(&map);
         accepts_canonical_span(&span);
@@ -171,30 +170,19 @@ mod tests {
     #[test]
     fn facade_preserves_source_registration_and_span_validation() {
         let source_id = SourceId::new(1).expect("nonzero source ID");
-        let document = SourceDocument::new(
-            "memory://zcir-test",
-            SourceDocumentKind::Virtual,
-            Some(3),
-        )
-        .expect("valid source document");
+        let document =
+            SourceDocument::new("memory://zcir-test", SourceDocumentKind::Virtual, Some(3))
+                .expect("valid source document");
 
         let mut map = SourceMap::new();
         map.register_source(source_id, document)
             .expect("first registration succeeds");
 
-        let span = SourceSpan::new(source_id, 0, 3, None, None)
-            .expect("valid span");
+        let span = SourceSpan::new(source_id, 0, 3, None, None).expect("valid span");
 
-        let origin = SourceOrigin::new(
-            OriginKind::Direct,
-            Some(span),
-            Vec::new(),
-            None,
-        );
+        let origin = SourceOrigin::new(OriginKind::Direct, Some(span), Vec::new(), None);
 
-        let entity = SourceEntity::Program(
-            ProgramId::new(1).expect("nonzero program ID"),
-        );
+        let entity = SourceEntity::Program(ProgramId::new(1).expect("nonzero program ID"));
 
         assert!(map.add_origin(entity, origin).expect("valid origin"));
         assert_eq!(map.source_count(), 1);
@@ -232,8 +220,7 @@ mod tests {
     fn empty_source_spans_remain_valid() {
         let source_id = SourceId::new(1).expect("nonzero source ID");
 
-        let span = SourceSpan::new(source_id, 0, 0, None, None)
-            .expect("zero-width span is valid");
+        let span = SourceSpan::new(source_id, 0, 0, None, None).expect("zero-width span is valid");
 
         assert!(span.is_empty());
         assert_eq!(span.byte_length(), 0);

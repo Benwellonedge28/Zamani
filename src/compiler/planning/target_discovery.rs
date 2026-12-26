@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -106,18 +105,14 @@ use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::compiler::configuration::target::{
-    TargetDescriptor,
-    TargetId,
-};
+use crate::compiler::configuration::target::{TargetDescriptor, TargetId};
 
 // ============================================================================
 // MODULE IDENTITY
 // ============================================================================
 
 /// Stable identity of the target discovery subsystem.
-pub const TARGET_DISCOVERY_MODULE_NAME: &str =
-    "zamani.compiler.planning.target_discovery";
+pub const TARGET_DISCOVERY_MODULE_NAME: &str = "zamani.compiler.planning.target_discovery";
 
 /// Target discovery API version.
 pub const TARGET_DISCOVERY_API_VERSION: u16 = 2;
@@ -136,9 +131,7 @@ pub struct DiscoveryProviderId(String);
 
 impl DiscoveryProviderId {
     /// Creates a validated provider identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, DiscoveryError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, DiscoveryError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -170,10 +163,7 @@ impl DiscoveryProviderId {
 }
 
 impl fmt::Display for DiscoveryProviderId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -200,9 +190,7 @@ impl DiscoveryRequest {
     }
 
     /// Creates a request restricted to specified target identities.
-    pub fn for_targets(
-        targets: impl IntoIterator<Item = TargetId>,
-    ) -> Self {
+    pub fn for_targets(targets: impl IntoIterator<Item = TargetId>) -> Self {
         Self {
             requested_targets: targets.into_iter().collect(),
             include_metadata_only: true,
@@ -210,10 +198,7 @@ impl DiscoveryRequest {
     }
 
     /// Restricts the request to specified target identities.
-    pub fn with_targets(
-        mut self,
-        targets: impl IntoIterator<Item = TargetId>,
-    ) -> Self {
+    pub fn with_targets(mut self, targets: impl IntoIterator<Item = TargetId>) -> Self {
         self.requested_targets = targets.into_iter().collect();
         self
     }
@@ -226,10 +211,7 @@ impl DiscoveryRequest {
     /// For compatibility, false retains the existing execution-role
     /// filtering behavior. New integrations should avoid using role
     /// strings as a substitute for explicit target classification.
-    pub fn include_metadata_only(
-        mut self,
-        include: bool,
-    ) -> Self {
+    pub fn include_metadata_only(mut self, include: bool) -> Self {
         self.include_metadata_only = include;
         self
     }
@@ -254,12 +236,8 @@ impl DiscoveryRequest {
 
     /// Determines whether a target identity was requested.
     #[must_use]
-    pub fn accepts_identity(
-        &self,
-        target: &TargetId,
-    ) -> bool {
-        self.requested_targets.is_empty()
-            || self.requested_targets.contains(target)
+    pub fn accepts_identity(&self, target: &TargetId) -> bool {
+        self.requested_targets.is_empty() || self.requested_targets.contains(target)
     }
 }
 
@@ -298,10 +276,7 @@ impl DiscoveryPolicy {
     }
 
     /// Controls whether every provider must succeed.
-    pub const fn require_all_providers(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn require_all_providers(mut self, required: bool) -> Self {
         self.require_all_providers = required;
         self
     }
@@ -312,10 +287,7 @@ impl DiscoveryPolicy {
     ///
     /// Disabling rejection never allows an ambiguous identity
     /// to become an accepted target.
-    pub const fn reject_duplicate_target_identities(
-        mut self,
-        reject: bool,
-    ) -> Self {
+    pub const fn reject_duplicate_target_identities(mut self, reject: bool) -> Self {
         self.reject_duplicate_target_identities = reject;
         self
     }
@@ -355,10 +327,7 @@ pub struct ProviderFailure {
 
 impl ProviderFailure {
     /// Creates a provider failure.
-    pub fn new(
-        provider: DiscoveryProviderId,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(provider: DiscoveryProviderId, message: impl Into<String>) -> Self {
         Self {
             provider,
             message: message.into(),
@@ -367,15 +336,11 @@ impl ProviderFailure {
 }
 
 impl fmt::Display for ProviderFailure {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "discovery provider `{}` failed: {}",
-            self.provider,
-            self.message
+            self.provider, self.message
         )
     }
 }
@@ -423,10 +388,7 @@ pub trait TargetDiscoveryProvider: Send + Sync {
 /// Registration order does not determine discovery result order.
 #[derive(Default)]
 pub struct TargetDiscoveryRegistry {
-    providers: BTreeMap<
-        DiscoveryProviderId,
-        Arc<dyn TargetDiscoveryProvider>,
-    >,
+    providers: BTreeMap<DiscoveryProviderId, Arc<dyn TargetDiscoveryProvider>>,
 }
 
 impl TargetDiscoveryRegistry {
@@ -438,10 +400,7 @@ impl TargetDiscoveryRegistry {
     /// Registers a provider.
     ///
     /// Existing registrations are never silently overwritten.
-    pub fn register<P>(
-        &mut self,
-        provider: P,
-    ) -> Result<(), DiscoveryError>
+    pub fn register<P>(&mut self, provider: P) -> Result<(), DiscoveryError>
     where
         P: TargetDiscoveryProvider + 'static,
     {
@@ -456,9 +415,7 @@ impl TargetDiscoveryRegistry {
         let id = provider.id().clone();
 
         if self.providers.contains_key(&id) {
-            return Err(DiscoveryError::DuplicateProvider {
-                provider: id,
-            });
+            return Err(DiscoveryError::DuplicateProvider { provider: id });
         }
 
         self.providers.insert(id, provider);
@@ -469,19 +426,13 @@ impl TargetDiscoveryRegistry {
     /// Removes a registered provider.
     ///
     /// Returns true if a provider was removed.
-    pub fn unregister(
-        &mut self,
-        id: &DiscoveryProviderId,
-    ) -> bool {
+    pub fn unregister(&mut self, id: &DiscoveryProviderId) -> bool {
         self.providers.remove(id).is_some()
     }
 
     /// Returns whether a provider is registered.
     #[must_use]
-    pub fn contains(
-        &self,
-        id: &DiscoveryProviderId,
-    ) -> bool {
+    pub fn contains(&self, id: &DiscoveryProviderId) -> bool {
         self.providers.contains_key(id)
     }
 
@@ -498,9 +449,7 @@ impl TargetDiscoveryRegistry {
     }
 
     /// Returns provider identities in deterministic order.
-    pub fn provider_ids(
-        &self,
-    ) -> impl Iterator<Item = &DiscoveryProviderId> {
+    pub fn provider_ids(&self) -> impl Iterator<Item = &DiscoveryProviderId> {
         self.providers.keys()
     }
 
@@ -521,10 +470,7 @@ impl TargetDiscoveryRegistry {
         //
         // This prevents a conflicting identity from being accidentally
         // reintroduced by a later provider.
-        let mut observations: BTreeMap<
-            TargetId,
-            Vec<DescriptorObservation>,
-        > = BTreeMap::new();
+        let mut observations: BTreeMap<TargetId, Vec<DescriptorObservation>> = BTreeMap::new();
 
         for (registered_id, provider) in &self.providers {
             match provider.discover(request) {
@@ -535,27 +481,21 @@ impl TargetDiscoveryRegistry {
                         let target_id = descriptor.id().clone();
 
                         if !request.accepts_identity(&target_id) {
-                            report.rejected_descriptors.push(
-                                RejectedDescriptor {
-                                    provider: registered_id.clone(),
-                                    target: target_id,
-                                    reason: RejectionReason::NotRequested,
-                                },
-                            );
+                            report.rejected_descriptors.push(RejectedDescriptor {
+                                provider: registered_id.clone(),
+                                target: target_id,
+                                reason: RejectionReason::NotRequested,
+                            });
 
                             continue;
                         }
 
                         if let Err(error) = descriptor.validate() {
-                            report.rejected_descriptors.push(
-                                RejectedDescriptor {
-                                    provider: registered_id.clone(),
-                                    target: target_id,
-                                    reason: RejectionReason::InvalidDescriptor(
-                                        error.to_string(),
-                                    ),
-                                },
-                            );
+                            report.rejected_descriptors.push(RejectedDescriptor {
+                                provider: registered_id.clone(),
+                                target: target_id,
+                                reason: RejectionReason::InvalidDescriptor(error.to_string()),
+                            });
 
                             continue;
                         }
@@ -567,20 +507,16 @@ impl TargetDiscoveryRegistry {
                         if !request.includes_metadata_only()
                             && descriptor.role().as_str() != "execution"
                         {
-                            report.rejected_descriptors.push(
-                                RejectedDescriptor {
-                                    provider: registered_id.clone(),
-                                    target: target_id,
-                                    reason: RejectionReason::MetadataOnly,
-                                },
-                            );
+                            report.rejected_descriptors.push(RejectedDescriptor {
+                                provider: registered_id.clone(),
+                                target: target_id,
+                                reason: RejectionReason::MetadataOnly,
+                            });
 
                             continue;
                         }
 
-                        let variants = observations
-                            .entry(target_id)
-                            .or_default();
+                        let variants = observations.entry(target_id).or_default();
 
                         if let Some(existing) = variants
                             .iter_mut()
@@ -602,12 +538,9 @@ impl TargetDiscoveryRegistry {
                 Err(failure) => {
                     // The registry, not an untrusted provider response,
                     // is authoritative for provider provenance.
-                    report.failures.push(
-                        ProviderFailure::new(
-                            registered_id.clone(),
-                            failure.message,
-                        ),
-                    );
+                    report
+                        .failures
+                        .push(ProviderFailure::new(registered_id.clone(), failure.message));
                 }
             }
         }
@@ -615,7 +548,9 @@ impl TargetDiscoveryRegistry {
         // Finalize identities only after every provider has been processed.
         for (target_id, variants) in observations {
             if variants.len() == 1 {
-                let observation = variants.into_iter().next()
+                let observation = variants
+                    .into_iter()
+                    .next()
                     .expect("one observation was checked");
 
                 report.targets.insert(
@@ -629,9 +564,7 @@ impl TargetDiscoveryRegistry {
                 let mut providers = BTreeSet::new();
 
                 for observation in &variants {
-                    providers.extend(
-                        observation.providers.iter().cloned(),
-                    );
+                    providers.extend(observation.providers.iter().cloned());
                 }
 
                 report.conflicts.push(TargetIdentityConflict {
@@ -643,24 +576,23 @@ impl TargetDiscoveryRegistry {
         }
 
         report.failures.sort_by(|left, right| {
-            left.provider.cmp(&right.provider)
+            left.provider
+                .cmp(&right.provider)
                 .then_with(|| left.message.cmp(&right.message))
         });
 
         report.rejected_descriptors.sort_by(|left, right| {
-            left.target.cmp(&right.target)
+            left.target
+                .cmp(&right.target)
                 .then_with(|| left.provider.cmp(&right.provider))
         });
 
         // Strict mode must preserve the complete report if both provider
         // failures and target conflicts exist.
         let has_provider_failure =
-            policy.requires_all_providers()
-                && report.has_provider_failures();
+            policy.requires_all_providers() && report.has_provider_failures();
 
-        let has_conflict =
-            policy.rejects_duplicate_target_identities()
-                && report.has_conflicts();
+        let has_conflict = policy.rejects_duplicate_target_identities() && report.has_conflicts();
 
         if has_provider_failure || has_conflict {
             if has_provider_failure && has_conflict {
@@ -807,18 +739,13 @@ impl DiscoveryReport {
     }
 
     /// Returns accepted targets in deterministic identity order.
-    pub fn targets(
-        &self,
-    ) -> impl Iterator<Item = &DiscoveredTarget> {
+    pub fn targets(&self) -> impl Iterator<Item = &DiscoveredTarget> {
         self.targets.values()
     }
 
     /// Returns an unambiguous target by identity.
     #[must_use]
-    pub fn target(
-        &self,
-        id: &TargetId,
-    ) -> Option<&DiscoveredTarget> {
+    pub fn target(&self, id: &TargetId) -> Option<&DiscoveredTarget> {
         self.targets.get(id)
     }
 
@@ -944,46 +871,26 @@ pub enum DiscoveryError {
 }
 
 impl fmt::Display for DiscoveryError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyProviderId => {
-                write!(
-                    formatter,
-                    "provider identifier cannot be empty"
-                )
+                write!(formatter, "provider identifier cannot be empty")
             }
 
             Self::InvalidProviderId { value, reason } => {
-                write!(
-                    formatter,
-                    "invalid provider identifier `{value}`: {reason}"
-                )
+                write!(formatter, "invalid provider identifier `{value}`: {reason}")
             }
 
             Self::DuplicateProvider { provider } => {
-                write!(
-                    formatter,
-                    "provider `{provider}` is already registered"
-                )
+                write!(formatter, "provider `{provider}` is already registered")
             }
 
             Self::ProviderFailures { failures } => {
-                write!(
-                    formatter,
-                    "{} discovery provider(s) failed",
-                    failures.len()
-                )
+                write!(formatter, "{} discovery provider(s) failed", failures.len())
             }
 
             Self::TargetIdentityConflicts { conflicts } => {
-                write!(
-                    formatter,
-                    "{} target identity conflict(s)",
-                    conflicts.len()
-                )
+                write!(formatter, "{} target identity conflict(s)", conflicts.len())
             }
 
             Self::IncompleteReport { report } => {
@@ -997,10 +904,7 @@ impl fmt::Display for DiscoveryError {
             }
 
             Self::InvalidTarget { target, message } => {
-                write!(
-                    formatter,
-                    "invalid target `{target}`: {message}"
-                )
+                write!(formatter, "invalid target `{target}`: {message}")
             }
         }
     }
@@ -1053,10 +957,7 @@ mod tests {
     }
 
     impl StaticProvider {
-        fn new(
-            id: &str,
-            descriptors: Vec<TargetDescriptor>,
-        ) -> Self {
+        fn new(id: &str, descriptors: Vec<TargetDescriptor>) -> Self {
             Self {
                 id: DiscoveryProviderId::new(id).unwrap(),
                 descriptors,
@@ -1083,31 +984,20 @@ mod tests {
             _request: &DiscoveryRequest,
         ) -> Result<Vec<TargetDescriptor>, ProviderFailure> {
             if let Some(message) = &self.failure {
-                return Err(ProviderFailure::new(
-                    self.id.clone(),
-                    message.clone(),
-                ));
+                return Err(ProviderFailure::new(self.id.clone(), message.clone()));
             }
 
             Ok(self.descriptors.clone())
         }
     }
 
-    fn descriptor(
-        id: &str,
-        name: &str,
-    ) -> TargetDescriptor {
-        TargetDescriptor::builder(
-            TargetId::new(id).unwrap(),
-            name,
-        )
-        .build()
-        .unwrap()
+    fn descriptor(id: &str, name: &str) -> TargetDescriptor {
+        TargetDescriptor::builder(TargetId::new(id).unwrap(), name)
+            .build()
+            .unwrap()
     }
 
-    fn registry_with(
-        providers: Vec<StaticProvider>,
-    ) -> TargetDiscoveryRegistry {
+    fn registry_with(providers: Vec<StaticProvider>) -> TargetDiscoveryRegistry {
         let mut registry = TargetDiscoveryRegistry::new();
 
         for provider in providers {
@@ -1119,43 +1009,31 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            TargetDiscovery::module_name(),
-            TARGET_DISCOVERY_MODULE_NAME
-        );
+        assert_eq!(TargetDiscovery::module_name(), TARGET_DISCOVERY_MODULE_NAME);
 
-        assert_eq!(
-            TargetDiscovery::api_version(),
-            TARGET_DISCOVERY_API_VERSION
-        );
+        assert_eq!(TargetDiscovery::api_version(), TARGET_DISCOVERY_API_VERSION);
     }
 
     #[test]
     fn empty_provider_identifier_is_rejected() {
-        assert!(
-            DiscoveryProviderId::new(" ").is_err()
-        );
+        assert!(DiscoveryProviderId::new(" ").is_err());
     }
 
     #[test]
     fn whitespace_provider_identifier_is_rejected() {
-        assert!(
-            DiscoveryProviderId::new(" provider ").is_err()
-        );
+        assert!(DiscoveryProviderId::new(" provider ").is_err());
     }
 
     #[test]
     fn duplicate_provider_registration_is_rejected() {
         let mut registry = TargetDiscoveryRegistry::new();
 
-        registry.register(
-            StaticProvider::new("provider.a", Vec::new())
-        ).unwrap();
+        registry
+            .register(StaticProvider::new("provider.a", Vec::new()))
+            .unwrap();
 
         assert!(matches!(
-            registry.register(
-                StaticProvider::new("provider.a", Vec::new())
-            ),
+            registry.register(StaticProvider::new("provider.a", Vec::new())),
             Err(DiscoveryError::DuplicateProvider { .. })
         ));
     }
@@ -1164,10 +1042,7 @@ mod tests {
     fn provider_can_be_unregistered() {
         let mut registry = TargetDiscoveryRegistry::new();
 
-        let provider = StaticProvider::new(
-            "provider.a",
-            Vec::new(),
-        );
+        let provider = StaticProvider::new("provider.a", Vec::new());
 
         let id = provider.id.clone();
 
@@ -1179,17 +1054,17 @@ mod tests {
 
     #[test]
     fn discovers_registered_targets() {
-        let registry = registry_with(vec![
-            StaticProvider::new(
-                "provider.cpu",
-                vec![descriptor("cpu:test", "Test CPU")],
-            ),
-        ]);
+        let registry = registry_with(vec![StaticProvider::new(
+            "provider.cpu",
+            vec![descriptor("cpu:test", "Test CPU")],
+        )]);
 
-        let report = registry.discover(
-            &DiscoveryRequest::all_registered(),
-            DiscoveryPolicy::best_effort(),
-        ).unwrap();
+        let report = registry
+            .discover(
+                &DiscoveryRequest::all_registered(),
+                DiscoveryPolicy::best_effort(),
+            )
+            .unwrap();
 
         assert_eq!(report.len(), 1);
         assert!(report.is_complete());
@@ -1197,58 +1072,49 @@ mod tests {
 
     #[test]
     fn target_order_is_deterministic() {
-        let registry = registry_with(vec![
-            StaticProvider::new(
-                "provider.test",
-                vec![
-                    descriptor("target:z", "Z"),
-                    descriptor("target:a", "A"),
-                    descriptor("target:m", "M"),
-                ],
-            ),
-        ]);
+        let registry = registry_with(vec![StaticProvider::new(
+            "provider.test",
+            vec![
+                descriptor("target:z", "Z"),
+                descriptor("target:a", "A"),
+                descriptor("target:m", "M"),
+            ],
+        )]);
 
-        let report = registry.discover(
-            &DiscoveryRequest::all_registered(),
-            DiscoveryPolicy::best_effort(),
-        ).unwrap();
+        let report = registry
+            .discover(
+                &DiscoveryRequest::all_registered(),
+                DiscoveryPolicy::best_effort(),
+            )
+            .unwrap();
 
-        let ids: Vec<_> = report.targets()
+        let ids: Vec<_> = report
+            .targets()
             .map(|target| target.id().as_str())
             .collect();
 
-        assert_eq!(
-            ids,
-            vec!["target:a", "target:m", "target:z"]
-        );
+        assert_eq!(ids, vec!["target:a", "target:m", "target:z"]);
     }
 
     #[test]
     fn identical_descriptors_merge_provider_provenance() {
-        let target = descriptor(
-            "shared:target",
-            "Shared Target",
-        );
+        let target = descriptor("shared:target", "Shared Target");
 
         let registry = registry_with(vec![
-            StaticProvider::new(
-                "provider.a",
-                vec![target.clone()],
-            ),
-            StaticProvider::new(
-                "provider.b",
-                vec![target],
-            ),
+            StaticProvider::new("provider.a", vec![target.clone()]),
+            StaticProvider::new("provider.b", vec![target]),
         ]);
 
-        let report = registry.discover(
-            &DiscoveryRequest::all_registered(),
-            DiscoveryPolicy::strict(),
-        ).unwrap();
+        let report = registry
+            .discover(
+                &DiscoveryRequest::all_registered(),
+                DiscoveryPolicy::strict(),
+            )
+            .unwrap();
 
-        let discovered = report.target(
-            &TargetId::new("shared:target").unwrap()
-        ).unwrap();
+        let discovered = report
+            .target(&TargetId::new("shared:target").unwrap())
+            .unwrap();
 
         assert_eq!(discovered.provider_count(), 2);
     }
@@ -1256,20 +1122,8 @@ mod tests {
     #[test]
     fn conflicting_descriptors_are_rejected() {
         let registry = registry_with(vec![
-            StaticProvider::new(
-                "provider.a",
-                vec![descriptor(
-                    "shared:target",
-                    "First",
-                )],
-            ),
-            StaticProvider::new(
-                "provider.b",
-                vec![descriptor(
-                    "shared:target",
-                    "Second",
-                )],
-            ),
+            StaticProvider::new("provider.a", vec![descriptor("shared:target", "First")]),
+            StaticProvider::new("provider.b", vec![descriptor("shared:target", "Second")]),
         ]);
 
         assert!(matches!(
@@ -1284,53 +1138,39 @@ mod tests {
     #[test]
     fn third_provider_cannot_reintroduce_conflicting_identity() {
         let registry = registry_with(vec![
-            StaticProvider::new(
-                "provider.a",
-                vec![descriptor("target:x", "First")],
-            ),
-            StaticProvider::new(
-                "provider.b",
-                vec![descriptor("target:x", "Second")],
-            ),
-            StaticProvider::new(
-                "provider.c",
-                vec![descriptor("target:x", "Third")],
-            ),
+            StaticProvider::new("provider.a", vec![descriptor("target:x", "First")]),
+            StaticProvider::new("provider.b", vec![descriptor("target:x", "Second")]),
+            StaticProvider::new("provider.c", vec![descriptor("target:x", "Third")]),
         ]);
 
-        let report = registry.discover(
-            &DiscoveryRequest::all_registered(),
-            DiscoveryPolicy::best_effort()
-                .reject_duplicate_target_identities(false),
-        ).unwrap();
+        let report = registry
+            .discover(
+                &DiscoveryRequest::all_registered(),
+                DiscoveryPolicy::best_effort().reject_duplicate_target_identities(false),
+            )
+            .unwrap();
 
         assert_eq!(report.len(), 0);
         assert_eq!(report.conflicts().len(), 1);
-        assert_eq!(
-            report.conflicts()[0].descriptor_count,
-            3
-        );
-        assert_eq!(
-            report.conflicts()[0].providers.len(),
-            3
-        );
+        assert_eq!(report.conflicts()[0].descriptor_count, 3);
+        assert_eq!(report.conflicts()[0].providers.len(), 3);
     }
 
     #[test]
     fn repeated_identical_descriptor_from_same_provider_is_not_a_conflict() {
         let target = descriptor("target:x", "Target X");
 
-        let registry = registry_with(vec![
-            StaticProvider::new(
-                "provider.a",
-                vec![target.clone(), target],
-            ),
-        ]);
+        let registry = registry_with(vec![StaticProvider::new(
+            "provider.a",
+            vec![target.clone(), target],
+        )]);
 
-        let report = registry.discover(
-            &DiscoveryRequest::all_registered(),
-            DiscoveryPolicy::strict(),
-        ).unwrap();
+        let report = registry
+            .discover(
+                &DiscoveryRequest::all_registered(),
+                DiscoveryPolicy::strict(),
+            )
+            .unwrap();
 
         assert_eq!(report.len(), 1);
         assert!(report.conflicts().is_empty());
@@ -1340,16 +1180,15 @@ mod tests {
     fn best_effort_preserves_provider_failures() {
         let registry = registry_with(vec![
             StaticProvider::failing("provider.failure"),
-            StaticProvider::new(
-                "provider.success",
-                vec![descriptor("target:x", "X")],
-            ),
+            StaticProvider::new("provider.success", vec![descriptor("target:x", "X")]),
         ]);
 
-        let report = registry.discover(
-            &DiscoveryRequest::all_registered(),
-            DiscoveryPolicy::best_effort(),
-        ).unwrap();
+        let report = registry
+            .discover(
+                &DiscoveryRequest::all_registered(),
+                DiscoveryPolicy::best_effort(),
+            )
+            .unwrap();
 
         assert_eq!(report.len(), 1);
         assert_eq!(report.failures().len(), 1);
@@ -1358,9 +1197,7 @@ mod tests {
 
     #[test]
     fn strict_policy_rejects_provider_failures() {
-        let registry = registry_with(vec![
-            StaticProvider::failing("provider.failure"),
-        ]);
+        let registry = registry_with(vec![StaticProvider::failing("provider.failure")]);
 
         assert!(matches!(
             registry.discover(
@@ -1375,14 +1212,8 @@ mod tests {
     fn strict_policy_preserves_combined_failures_and_conflicts() {
         let registry = registry_with(vec![
             StaticProvider::failing("provider.failure"),
-            StaticProvider::new(
-                "provider.a",
-                vec![descriptor("target:x", "First")],
-            ),
-            StaticProvider::new(
-                "provider.b",
-                vec![descriptor("target:x", "Second")],
-            ),
+            StaticProvider::new("provider.a", vec![descriptor("target:x", "First")]),
+            StaticProvider::new("provider.b", vec![descriptor("target:x", "Second")]),
         ]);
 
         let result = registry.discover(
@@ -1401,24 +1232,16 @@ mod tests {
 
     #[test]
     fn requested_target_filter_is_respected() {
-        let registry = registry_with(vec![
-            StaticProvider::new(
-                "provider.test",
-                vec![
-                    descriptor("target:a", "A"),
-                    descriptor("target:b", "B"),
-                ],
-            ),
-        ]);
+        let registry = registry_with(vec![StaticProvider::new(
+            "provider.test",
+            vec![descriptor("target:a", "A"), descriptor("target:b", "B")],
+        )]);
 
-        let request = DiscoveryRequest::for_targets([
-            TargetId::new("target:a").unwrap(),
-        ]);
+        let request = DiscoveryRequest::for_targets([TargetId::new("target:a").unwrap()]);
 
-        let report = registry.discover(
-            &request,
-            DiscoveryPolicy::best_effort(),
-        ).unwrap();
+        let report = registry
+            .discover(&request, DiscoveryPolicy::best_effort())
+            .unwrap();
 
         assert_eq!(report.len(), 1);
         assert_eq!(report.rejected_descriptors().len(), 1);
@@ -1428,10 +1251,12 @@ mod tests {
     fn empty_registry_is_a_valid_empty_discovery() {
         let registry = TargetDiscoveryRegistry::new();
 
-        let report = registry.discover(
-            &DiscoveryRequest::all_registered(),
-            DiscoveryPolicy::strict(),
-        ).unwrap();
+        let report = registry
+            .discover(
+                &DiscoveryRequest::all_registered(),
+                DiscoveryPolicy::strict(),
+            )
+            .unwrap();
 
         assert!(report.is_empty());
         assert!(report.is_complete());

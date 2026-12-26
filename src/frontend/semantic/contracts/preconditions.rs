@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -106,14 +105,8 @@ use std::fmt;
 use crate::frontend::ast::node::{NodeId, Span};
 
 use super::model::{
-    Contract,
-    ContractExpression,
-    ContractKind,
-    ContractModelError,
-    ContractObligation,
-    ObligationIdAllocator,
-    ObligationOrigin,
-    VerificationOutcome,
+    Contract, ContractExpression, ContractKind, ContractModelError, ContractObligation,
+    ObligationIdAllocator, ObligationOrigin, VerificationOutcome,
 };
 
 /// Policy for running precondition analysis.
@@ -316,10 +309,7 @@ impl PredicateAnalysis {
 /// verification evidence.
 pub trait PreconditionSemantics {
     /// Assess a condition identified by its canonical AST reference.
-    fn analyze_condition(
-        &self,
-        expression: ContractExpression,
-    ) -> PredicateAnalysis;
+    fn analyze_condition(&self, expression: ContractExpression) -> PredicateAnalysis;
 }
 
 /// Final classification of one assessed precondition.
@@ -545,9 +535,7 @@ impl fmt::Display for PreconditionAnalysisError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ObligationIdentityExhausted => {
-                formatter.write_str(
-                    "verification-obligation identity space exhausted",
-                )
+                formatter.write_str("verification-obligation identity space exhausted")
             }
         }
     }
@@ -558,9 +546,7 @@ impl Error for PreconditionAnalysisError {}
 impl From<ContractModelError> for PreconditionAnalysisError {
     fn from(error: ContractModelError) -> Self {
         match error {
-            ContractModelError::ObligationIdExhausted => {
-                Self::ObligationIdentityExhausted
-            }
+            ContractModelError::ObligationIdExhausted => Self::ObligationIdentityExhausted,
             _ => Self::ObligationIdentityExhausted,
         }
     }
@@ -673,9 +659,7 @@ fn classify_assessment(
             return (
                 PreconditionStatus::InvalidType,
                 VerificationOutcome::Unknown {
-                    reason: Some(
-                        "precondition expression is not Boolean".to_owned(),
-                    ),
+                    reason: Some("precondition expression is not Boolean".to_owned()),
                 },
                 vec![PreconditionIssue::NonBooleanPredicate {
                     actual: actual.clone(),
@@ -704,8 +688,7 @@ fn classify_assessment(
                 PreconditionStatus::EffectViolation,
                 VerificationOutcome::Unknown {
                     reason: Some(
-                        "effectful precondition cannot be assessed as a pure predicate"
-                            .to_owned(),
+                        "effectful precondition cannot be assessed as a pure predicate".to_owned(),
                     ),
                 },
                 vec![PreconditionIssue::EffectfulPredicate {
@@ -793,10 +776,7 @@ mod tests {
     }
 
     impl PreconditionSemantics for FixedSemantics {
-        fn analyze_condition(
-            &self,
-            _expression: ContractExpression,
-        ) -> PredicateAnalysis {
+        fn analyze_condition(&self, _expression: ContractExpression) -> PredicateAnalysis {
             self.assessment.clone()
         }
     }
@@ -805,9 +785,7 @@ mod tests {
         node.checked_next().expect("test node ID available")
     }
 
-    fn contract_with(
-        kinds: &[ContractKind],
-    ) -> Contract {
+    fn contract_with(kinds: &[ContractKind]) -> Contract {
         let contract_node = NodeId::first();
         let contract_span = Span::default();
 
@@ -865,40 +843,24 @@ mod tests {
             evidence: Some("test-evidence".to_owned()),
         });
 
-        let result = analyze(
-            &contract,
-            &service,
-            PreconditionOptions::unrestricted(),
-        );
+        let result = analyze(&contract, &service, PreconditionOptions::unrestricted());
 
         assert!(result.is_complete());
         assert!(result.all_preconditions_proven());
         assert_eq!(result.reports().len(), 1);
-        assert_eq!(
-            result.reports()[0].status(),
-            PreconditionStatus::Proven,
-        );
+        assert_eq!(result.reports()[0].status(), PreconditionStatus::Proven,);
         assert!(result.reports()[0].obligation().is_proven());
     }
 
     #[test]
     fn proven_false_precondition_is_not_accepted() {
         let contract = contract_with(&[ContractKind::Precondition]);
-        let service = semantics(PredicateTruth::ProvenFalse {
-            evidence: None,
-        });
+        let service = semantics(PredicateTruth::ProvenFalse { evidence: None });
 
-        let result = analyze(
-            &contract,
-            &service,
-            PreconditionOptions::unrestricted(),
-        );
+        let result = analyze(&contract, &service, PreconditionOptions::unrestricted());
 
         assert!(!result.all_preconditions_proven());
-        assert_eq!(
-            result.reports()[0].status(),
-            PreconditionStatus::Disproven,
-        );
+        assert_eq!(result.reports()[0].status(), PreconditionStatus::Disproven,);
         assert!(matches!(
             result.reports()[0].obligation().outcome(),
             VerificationOutcome::Disproven { .. }
@@ -914,11 +876,7 @@ mod tests {
         let contract = contract_with(&[ContractKind::Precondition]);
         let service = semantics(PredicateTruth::RuntimeCheckRequired);
 
-        let result = analyze(
-            &contract,
-            &service,
-            PreconditionOptions::unrestricted(),
-        );
+        let result = analyze(&contract, &service, PreconditionOptions::unrestricted());
 
         assert!(!result.all_preconditions_proven());
         assert_eq!(
@@ -944,11 +902,7 @@ mod tests {
             ),
         };
 
-        let result = analyze(
-            &contract,
-            &service,
-            PreconditionOptions::unrestricted(),
-        );
+        let result = analyze(&contract, &service, PreconditionOptions::unrestricted());
 
         assert_eq!(
             result.reports()[0].status(),
@@ -974,11 +928,7 @@ mod tests {
             ),
         };
 
-        let result = analyze(
-            &contract,
-            &service,
-            PreconditionOptions::unrestricted(),
-        );
+        let result = analyze(&contract, &service, PreconditionOptions::unrestricted());
 
         assert_eq!(
             result.reports()[0].status(),
@@ -994,16 +944,9 @@ mod tests {
             reason: "symbol is unresolved".to_owned(),
         });
 
-        let result = analyze(
-            &contract,
-            &service,
-            PreconditionOptions::unrestricted(),
-        );
+        let result = analyze(&contract, &service, PreconditionOptions::unrestricted());
 
-        assert_eq!(
-            result.reports()[0].status(),
-            PreconditionStatus::Unresolved,
-        );
+        assert_eq!(result.reports()[0].status(), PreconditionStatus::Unresolved,);
         assert!(!result.reports()[0].obligation().is_proven());
     }
 
@@ -1048,26 +991,16 @@ mod tests {
         ]);
         let service = semantics(PredicateTruth::ProvenTrue { evidence: None });
 
-        let result = analyze(
-            &contract,
-            &service,
-            PreconditionOptions::unrestricted(),
-        );
+        let result = analyze(&contract, &service, PreconditionOptions::unrestricted());
 
         assert!(result.is_complete());
         assert_eq!(result.reports().len(), 1);
-        assert_eq!(
-            result.reports()[0].status(),
-            PreconditionStatus::Proven,
-        );
+        assert_eq!(result.reports()[0].status(), PreconditionStatus::Proven,);
     }
 
     #[test]
     fn zero_budget_returns_incomplete_with_next_clause() {
-        let contract = contract_with(&[
-            ContractKind::Precondition,
-            ContractKind::Precondition,
-        ]);
+        let contract = contract_with(&[ContractKind::Precondition, ContractKind::Precondition]);
         let service = semantics(PredicateTruth::ProvenTrue { evidence: None });
 
         let result = analyze(
@@ -1097,10 +1030,7 @@ mod tests {
 
     #[test]
     fn budget_limits_assessment_not_source_validity() {
-        let contract = contract_with(&[
-            ContractKind::Precondition,
-            ContractKind::Precondition,
-        ]);
+        let contract = contract_with(&[ContractKind::Precondition, ContractKind::Precondition]);
         let service = semantics(PredicateTruth::ProvenTrue { evidence: None });
 
         let result = analyze(
@@ -1130,17 +1060,10 @@ mod tests {
 
     #[test]
     fn empty_precondition_set_completes_successfully() {
-        let contract = contract_with(&[
-            ContractKind::Postcondition,
-            ContractKind::Invariant,
-        ]);
+        let contract = contract_with(&[ContractKind::Postcondition, ContractKind::Invariant]);
         let service = semantics(PredicateTruth::ProvenTrue { evidence: None });
 
-        let result = analyze(
-            &contract,
-            &service,
-            PreconditionOptions::unrestricted(),
-        );
+        let result = analyze(&contract, &service, PreconditionOptions::unrestricted());
 
         assert!(result.is_complete());
         assert!(result.reports().is_empty());
@@ -1156,11 +1079,7 @@ mod tests {
         ]);
         let service = semantics(PredicateTruth::RuntimeCheckRequired);
 
-        let result = analyze(
-            &contract,
-            &service,
-            PreconditionOptions::unrestricted(),
-        );
+        let result = analyze(&contract, &service, PreconditionOptions::unrestricted());
 
         let expected: Vec<NodeId> = contract
             .clauses()
@@ -1180,10 +1099,7 @@ mod tests {
 
     #[test]
     fn obligation_ids_are_allocated_by_the_caller_owned_allocator() {
-        let contract = contract_with(&[
-            ContractKind::Precondition,
-            ContractKind::Precondition,
-        ]);
+        let contract = contract_with(&[ContractKind::Precondition, ContractKind::Precondition]);
         let service = semantics(PredicateTruth::RuntimeCheckRequired);
         let mut allocator = ObligationIdAllocator::new();
 

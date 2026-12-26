@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -286,40 +285,17 @@ pub mod program;
 // Do not use wildcard re-exports: they can unintentionally expand the
 // public API when a child module changes.
 
-pub use facts::{
-    FactKey,
-    FactKeyComponent,
-    FactKeyError,
-    SemanticFact,
-};
+pub use facts::{FactKey, FactKeyComponent, FactKeyError, SemanticFact};
 
 pub use ids::{
-    CapabilityId,
-    ContractId,
-    ExtensionId,
-    FactId,
-    ModuleId,
-    ObligationId,
-    ProvenanceId,
-    ResourceId,
-    ScopeId,
-    SemanticId,
-    SemanticIdAllocationError,
-    SemanticIdAllocator,
-    SemanticIdParseError,
-    SemanticIdValue,
-    SymbolId,
-    TypeId,
+    CapabilityId, ContractId, ExtensionId, FactId, ModuleId, ObligationId, ProvenanceId,
+    ResourceId, ScopeId, SemanticId, SemanticIdAllocationError, SemanticIdAllocator,
+    SemanticIdParseError, SemanticIdValue, SymbolId, TypeId,
 };
 
 pub use program::{
-    AnalysisCompletion,
-    NodeFact,
-    Obligation,
-    SemanticProgram,
-    SemanticProgramError,
-    SemanticValidity,
-    SEMANTIC_PROGRAM_SCHEMA_VERSION,
+    AnalysisCompletion, NodeFact, Obligation, SemanticProgram, SemanticProgramError,
+    SemanticValidity, SEMANTIC_PROGRAM_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -358,21 +334,14 @@ mod tests {
 
     #[test]
     fn module_identity_and_schema_are_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.frontend.semantic.model"
-        );
-        assert_eq!(
-            schema_version(),
-            SEMANTIC_MODEL_SCHEMA_VERSION
-        );
+        assert_eq!(module_name(), "zamani.frontend.semantic.model");
+        assert_eq!(schema_version(), SEMANTIC_MODEL_SCHEMA_VERSION);
         assert!(schema_version() > 0);
     }
 
     #[test]
     fn typed_fact_api_is_available_through_the_facade() {
-        let key = FactKey::new("core.types", "inferred-type")
-            .expect("the test key is valid");
+        let key = FactKey::new("core.types", "inferred-type").expect("the test key is valid");
 
         let fact = SemanticFact::new(key.clone(), 42_u64);
 
@@ -421,9 +390,6 @@ mod tests {
     #[test]
     fn model_identity_does_not_encode_a_target_capacity() {
         // Target feasibility is owned by downstream target-aware analysis.
-        assert_eq!(
-            module_name(),
-            "zamani.frontend.semantic.model"
-        );
+        assert_eq!(module_name(), "zamani.frontend.semantic.model");
     }
 }

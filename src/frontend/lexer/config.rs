@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Configuration contracts for the Zamani frontend lexer.
@@ -548,8 +547,8 @@ impl std::error::Error for ConfigError {}
 #[cfg(test)]
 mod tests {
     use super::{
-        EofPolicy, LexerConfig, LexerLimits, RecoveryPolicy, ResourceLimit,
-        TriviaPolicy, UnicodePolicy,
+        EofPolicy, LexerConfig, LexerLimits, RecoveryPolicy, ResourceLimit, TriviaPolicy,
+        UnicodePolicy,
     };
     use core::num::NonZeroUsize;
 
@@ -602,10 +601,7 @@ mod tests {
 
         assert_eq!(limits.numeric_digits, ResourceLimit::Unlimited);
         assert_eq!(limits.literal_bytes, ResourceLimit::Unlimited);
-        assert_eq!(
-            limits.lexical_nesting_depth,
-            ResourceLimit::Unlimited
-        );
+        assert_eq!(limits.lexical_nesting_depth, ResourceLimit::Unlimited);
         assert_eq!(limits.diagnostics, ResourceLimit::Unlimited);
     }
 

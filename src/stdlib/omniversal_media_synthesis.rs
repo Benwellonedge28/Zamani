@@ -14,7 +14,9 @@ pub struct MediaSynthesisEngine {
 
 impl MediaSynthesisEngine {
     pub fn new() -> Self {
-        MediaSynthesisEngine { active_render_tasks: Vec::new() }
+        MediaSynthesisEngine {
+            active_render_tasks: Vec::new(),
+        }
     }
 
     pub fn synthesize_graphics(&mut self, prompt: &str) -> MediaArtifact {
@@ -42,7 +44,10 @@ impl MediaSynthesisEngine {
     }
 
     pub fn interact_vr_ar(&self, mode: &str) {
-        println!("[OMS] Initializing VR/AR interaction layer: mode = {}...", mode);
+        println!(
+            "[OMS] Initializing VR/AR interaction layer: mode = {}...",
+            mode
+        );
         println!("  -> Spatial anchors established.");
     }
 }

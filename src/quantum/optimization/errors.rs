@@ -386,9 +386,9 @@ impl OptimizationErrorCode {
 
             Self::InvalidTarget => OptimizationErrorKind::Target,
 
-            Self::UnsupportedOperation
-            | Self::UnsupportedGate
-            | Self::NotImplemented => OptimizationErrorKind::Unsupported,
+            Self::UnsupportedOperation | Self::UnsupportedGate | Self::NotImplemented => {
+                OptimizationErrorKind::Unsupported
+            }
 
             Self::UnknownPass
             | Self::UnknownAnalysis
@@ -411,9 +411,7 @@ impl OptimizationErrorCode {
                 OptimizationErrorKind::Convergence
             }
 
-            Self::ResourceLimitExceeded | Self::Timeout => {
-                OptimizationErrorKind::Resource
-            }
+            Self::ResourceLimitExceeded | Self::Timeout => OptimizationErrorKind::Resource,
 
             Self::SerializationFailed => OptimizationErrorKind::Serialization,
 
@@ -1295,17 +1293,11 @@ impl fmt::Display for OptimizationErrorDetail {
             }
 
             Self::Equivalence { method, reason } => {
-                write!(
-                    formatter,
-                    "equivalence check `{method}` failed: {reason}"
-                )
+                write!(formatter, "equivalence check `{method}` failed: {reason}")
             }
 
             Self::Verification { method, reason } => {
-                write!(
-                    formatter,
-                    "verification `{method}` failed: {reason}"
-                )
+                write!(formatter, "verification `{method}` failed: {reason}")
             }
 
             Self::Convergence {
@@ -1315,13 +1307,8 @@ impl fmt::Display for OptimizationErrorDetail {
             } => {
                 write!(formatter, "optimization did not converge: {reason}")?;
 
-                if let (Some(iterations), Some(maximum)) =
-                    (iterations, maximum_iterations)
-                {
-                    write!(
-                        formatter,
-                        " (iterations={iterations}, maximum={maximum})"
-                    )?;
+                if let (Some(iterations), Some(maximum)) = (iterations, maximum_iterations) {
+                    write!(formatter, " (iterations={iterations}, maximum={maximum})")?;
                 }
 
                 Ok(())
@@ -1340,23 +1327,14 @@ impl fmt::Display for OptimizationErrorDetail {
             }
 
             Self::Serialization { format, reason } => {
-                write!(
-                    formatter,
-                    "serialization using `{format}` failed: {reason}"
-                )
+                write!(formatter, "serialization using `{format}` failed: {reason}")
             }
 
             Self::Integration { subsystem, reason } => {
-                write!(
-                    formatter,
-                    "integration with `{subsystem}` failed: {reason}"
-                )
+                write!(formatter, "integration with `{subsystem}` failed: {reason}")
             }
 
-            Self::Invariant {
-                invariant,
-                details,
-            } => {
+            Self::Invariant { invariant, details } => {
                 write!(formatter, "optimization invariant violated: {invariant}")?;
 
                 if let Some(details) = details {
@@ -1417,8 +1395,7 @@ impl OptimizationError {
         detail: OptimizationErrorDetail,
     ) -> Self {
         let severity = match code {
-            OptimizationErrorCode::InternalInvariant
-            | OptimizationErrorCode::InvalidInvariant => {
+            OptimizationErrorCode::InternalInvariant | OptimizationErrorCode::InvalidInvariant => {
                 OptimizationErrorSeverity::Fatal
             }
 
@@ -1444,12 +1421,11 @@ impl OptimizationError {
             | OptimizationErrorCode::Timeout
             | OptimizationErrorCode::SemanticViolation
             | OptimizationErrorCode::SerializationFailed
-            | OptimizationErrorCode::IntegrationFailed => {
+            | OptimizationErrorCode::IntegrationFailed => OptimizationErrorSeverity::Error,
+
+            OptimizationErrorCode::NotImplemented | OptimizationErrorCode::Internal => {
                 OptimizationErrorSeverity::Error
             }
-
-            OptimizationErrorCode::NotImplemented
-            | OptimizationErrorCode::Internal => OptimizationErrorSeverity::Error,
         };
 
         Self {
@@ -1464,10 +1440,7 @@ impl OptimizationError {
     }
 
     /// Creates an input validation error.
-    pub fn invalid_input(
-        stage: OptimizationStage,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_input(stage: OptimizationStage, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::InvalidInput,
             stage,
@@ -1478,10 +1451,7 @@ impl OptimizationError {
     }
 
     /// Creates an invalid configuration error.
-    pub fn invalid_configuration(
-        field: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_configuration(field: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::InvalidConfiguration,
             OptimizationStage::InputValidation,
@@ -1493,10 +1463,7 @@ impl OptimizationError {
     }
 
     /// Creates an invalid target error.
-    pub fn invalid_target(
-        field: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_target(field: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::InvalidTarget,
             OptimizationStage::TargetOptimization,
@@ -1524,10 +1491,7 @@ impl OptimizationError {
     }
 
     /// Creates an unsupported-gate error.
-    pub fn unsupported_gate(
-        stage: OptimizationStage,
-        gate: impl Into<String>,
-    ) -> Self {
+    pub fn unsupported_gate(stage: OptimizationStage, gate: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::UnsupportedGate,
             stage,
@@ -1563,10 +1527,7 @@ impl OptimizationError {
     }
 
     /// Creates an invalid-rewrite error.
-    pub fn invalid_rewrite(
-        stage: OptimizationStage,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_rewrite(stage: OptimizationStage, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::InvalidRewrite,
             stage,
@@ -1623,10 +1584,7 @@ impl OptimizationError {
     }
 
     /// Creates a synthesis failure.
-    pub fn synthesis_failed(
-        method: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn synthesis_failed(method: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::SynthesisFailed,
             OptimizationStage::Synthesis,
@@ -1638,10 +1596,7 @@ impl OptimizationError {
     }
 
     /// Creates a parameter-processing error.
-    pub fn parameter_error(
-        stage: OptimizationStage,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn parameter_error(stage: OptimizationStage, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::ParameterError,
             stage,
@@ -1652,10 +1607,7 @@ impl OptimizationError {
     }
 
     /// Creates an equivalence-check failure.
-    pub fn equivalence_failed(
-        method: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn equivalence_failed(method: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::EquivalenceCheckFailed,
             OptimizationStage::Verification,
@@ -1667,10 +1619,7 @@ impl OptimizationError {
     }
 
     /// Creates a verification failure.
-    pub fn verification_failed(
-        method: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn verification_failed(method: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::VerificationFailed,
             OptimizationStage::Verification,
@@ -1699,10 +1648,7 @@ impl OptimizationError {
     }
 
     /// Creates an iteration-limit error.
-    pub fn iteration_limit(
-        iterations: u64,
-        maximum_iterations: u64,
-    ) -> Self {
+    pub fn iteration_limit(iterations: u64, maximum_iterations: u64) -> Self {
         Self::new(
             OptimizationErrorCode::IterationLimitExceeded,
             OptimizationStage::Pipeline,
@@ -1724,10 +1670,7 @@ impl OptimizationError {
     }
 
     /// Creates a timeout error.
-    pub fn timeout(
-        timeout: impl Into<String>,
-        elapsed: Option<String>,
-    ) -> Self {
+    pub fn timeout(timeout: impl Into<String>, elapsed: Option<String>) -> Self {
         Self::new(
             OptimizationErrorCode::Timeout,
             OptimizationStage::Pipeline,
@@ -1739,10 +1682,7 @@ impl OptimizationError {
     }
 
     /// Creates a semantic-violation error.
-    pub fn semantic_violation(
-        stage: OptimizationStage,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn semantic_violation(stage: OptimizationStage, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::SemanticViolation,
             stage,
@@ -1753,10 +1693,7 @@ impl OptimizationError {
     }
 
     /// Creates a serialization error.
-    pub fn serialization_failed(
-        format: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn serialization_failed(format: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::SerializationFailed,
             OptimizationStage::Serialization,
@@ -1768,10 +1705,7 @@ impl OptimizationError {
     }
 
     /// Creates an integration error.
-    pub fn integration_failed(
-        subsystem: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn integration_failed(subsystem: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::IntegrationFailed,
             OptimizationStage::Integration,
@@ -1799,10 +1733,7 @@ impl OptimizationError {
     }
 
     /// Creates an internal error.
-    pub fn internal(
-        stage: OptimizationStage,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn internal(stage: OptimizationStage, reason: impl Into<String>) -> Self {
         Self::new(
             OptimizationErrorCode::Internal,
             stage,
@@ -1843,10 +1774,7 @@ impl OptimizationError {
     }
 
     /// Attaches an operation name.
-    pub fn with_operation_name(
-        mut self,
-        operation_name: impl Into<String>,
-    ) -> Self {
+    pub fn with_operation_name(mut self, operation_name: impl Into<String>) -> Self {
         self.context.operation_name = Some(operation_name.into());
         self
     }
@@ -1858,10 +1786,7 @@ impl OptimizationError {
     }
 
     /// Attaches a circuit name.
-    pub fn with_circuit_name(
-        mut self,
-        circuit_name: impl Into<String>,
-    ) -> Self {
+    pub fn with_circuit_name(mut self, circuit_name: impl Into<String>) -> Self {
         self.context.circuit_name = Some(circuit_name.into());
         self
     }
@@ -1873,10 +1798,7 @@ impl OptimizationError {
     }
 
     /// Attaches an optimization profile.
-    pub fn with_profile_name(
-        mut self,
-        profile_name: impl Into<String>,
-    ) -> Self {
+    pub fn with_profile_name(mut self, profile_name: impl Into<String>) -> Self {
         self.context.profile_name = Some(profile_name.into());
         self
     }
@@ -1963,13 +1885,7 @@ impl OptimizationError {
 
 impl fmt::Display for OptimizationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "[{}] {}: {}",
-            self.code,
-            self.kind,
-            self.detail
-        )?;
+        write!(formatter, "[{}] {}: {}", self.code, self.kind, self.detail)?;
 
         write!(formatter, " (stage={})", self.stage)?;
 
@@ -2095,18 +2011,12 @@ mod tests {
 
     #[test]
     fn error_codes_are_stable() {
-        assert_eq!(
-            OptimizationErrorCode::InvalidInput.as_str(),
-            "QOPT-0001"
-        );
+        assert_eq!(OptimizationErrorCode::InvalidInput.as_str(), "QOPT-0001");
         assert_eq!(
             OptimizationErrorCode::VerificationFailed.as_str(),
             "QOPT-0017"
         );
-        assert_eq!(
-            OptimizationErrorCode::Internal.as_str(),
-            "QOPT-0099"
-        );
+        assert_eq!(OptimizationErrorCode::Internal.as_str(), "QOPT-0099");
     }
 
     #[test]
@@ -2142,9 +2052,7 @@ mod tests {
         assert!(PassIdentifier::new("").is_err());
         assert!(PassIdentifier::new("   ").is_err());
 
-        let pass =
-            PassIdentifier::new("local.cancellation")
-                .expect("valid pass identifier");
+        let pass = PassIdentifier::new("local.cancellation").expect("valid pass identifier");
 
         assert_eq!(pass.as_str(), "local.cancellation");
         assert_eq!(pass.to_string(), "local.cancellation");
@@ -2154,9 +2062,7 @@ mod tests {
     fn rule_identifier_rejects_empty_values() {
         assert!(RuleIdentifier::new("").is_err());
 
-        let rule =
-            RuleIdentifier::new("identity.self_inverse")
-                .expect("valid rule identifier");
+        let rule = RuleIdentifier::new("identity.self_inverse").expect("valid rule identifier");
 
         assert_eq!(rule.as_str(), "identity.self_inverse");
     }
@@ -2165,9 +2071,7 @@ mod tests {
     fn analysis_identifier_rejects_empty_values() {
         assert!(AnalysisIdentifier::new("").is_err());
 
-        let analysis =
-            AnalysisIdentifier::new("dependency")
-                .expect("valid analysis identifier");
+        let analysis = AnalysisIdentifier::new("dependency").expect("valid analysis identifier");
 
         assert_eq!(analysis.as_str(), "dependency");
     }
@@ -2233,38 +2137,21 @@ mod tests {
 
     #[test]
     fn invalid_input_error_has_expected_category() {
-        let error = OptimizationError::invalid_input(
-            OptimizationStage::InputValidation,
-            "invalid circuit",
-        );
+        let error =
+            OptimizationError::invalid_input(OptimizationStage::InputValidation, "invalid circuit");
 
-        assert_eq!(
-            error.code(),
-            OptimizationErrorCode::InvalidInput
-        );
+        assert_eq!(error.code(), OptimizationErrorCode::InvalidInput);
 
-        assert_eq!(
-            error.kind(),
-            OptimizationErrorKind::Validation
-        );
+        assert_eq!(error.kind(), OptimizationErrorKind::Validation);
 
-        assert_eq!(
-            error.stage(),
-            OptimizationStage::InputValidation
-        );
+        assert_eq!(error.stage(), OptimizationStage::InputValidation);
 
-        assert_eq!(
-            error.severity(),
-            OptimizationErrorSeverity::Error
-        );
+        assert_eq!(error.severity(), OptimizationErrorSeverity::Error);
     }
 
     #[test]
     fn configuration_error_is_retryable_class() {
-        let error = OptimizationError::invalid_configuration(
-            "optimization_level",
-            "unknown level",
-        );
+        let error = OptimizationError::invalid_configuration("optimization_level", "unknown level");
 
         assert!(error.is_configuration_related());
         assert!(!error.is_fatal());
@@ -2278,10 +2165,7 @@ mod tests {
         );
 
         assert!(error.is_verification_failure());
-        assert_eq!(
-            error.stage(),
-            OptimizationStage::Verification
-        );
+        assert_eq!(error.stage(), OptimizationStage::Verification);
     }
 
     #[test]
@@ -2289,10 +2173,7 @@ mod tests {
         let error = OptimizationError::iteration_limit(101, 100);
 
         assert!(error.is_resource_exhaustion());
-        assert_eq!(
-            error.code(),
-            OptimizationErrorCode::IterationLimitExceeded
-        );
+        assert_eq!(error.code(), OptimizationErrorCode::IterationLimitExceeded);
     }
 
     #[test]
@@ -2304,30 +2185,19 @@ mod tests {
         );
 
         assert!(error.is_fatal());
-        assert_eq!(
-            error.severity(),
-            OptimizationErrorSeverity::Fatal
-        );
+        assert_eq!(error.severity(), OptimizationErrorSeverity::Fatal);
     }
 
     #[test]
     fn context_is_attached_without_dependency_on_future_modules() {
-        let pass =
-            PassIdentifier::new("local.cancellation")
-                .expect("valid pass identifier");
+        let pass = PassIdentifier::new("local.cancellation").expect("valid pass identifier");
 
-        let error = OptimizationError::invalid_input(
-            OptimizationStage::InputValidation,
-            "test failure",
-        )
-        .with_pass(pass)
-        .with_gate_name("cx")
-        .with_circuit_name("bell_state")
-        .with_location(
-            OptimizationLocation::new()
-                .operation(3)
-                .qubit(0),
-        );
+        let error =
+            OptimizationError::invalid_input(OptimizationStage::InputValidation, "test failure")
+                .with_pass(pass)
+                .with_gate_name("cx")
+                .with_circuit_name("bell_state")
+                .with_location(OptimizationLocation::new().operation(3).qubit(0));
 
         let text = error.to_string();
 
@@ -2340,14 +2210,10 @@ mod tests {
 
     #[test]
     fn rewrite_error_can_carry_rule_context() {
-        let rule =
-            RuleIdentifier::new("h.h.identity")
-                .expect("valid rule identifier");
+        let rule = RuleIdentifier::new("h.h.identity").expect("valid rule identifier");
 
-        let error = OptimizationError::rewrite_precondition_failed(
-            Some(rule),
-            "pattern does not match",
-        );
+        let error =
+            OptimizationError::rewrite_precondition_failed(Some(rule), "pattern does not match");
 
         assert_eq!(
             error.code(),
@@ -2359,44 +2225,31 @@ mod tests {
 
     #[test]
     fn analysis_error_can_carry_analysis_context() {
-        let analysis =
-            AnalysisIdentifier::new("dependency")
-                .expect("valid analysis identifier");
+        let analysis = AnalysisIdentifier::new("dependency").expect("valid analysis identifier");
 
-        let error = OptimizationError::analysis_failed(
-            Some(analysis),
-            "dependency graph is inconsistent",
-        );
+        let error =
+            OptimizationError::analysis_failed(Some(analysis), "dependency graph is inconsistent");
 
-        assert_eq!(
-            error.code(),
-            OptimizationErrorCode::AnalysisFailed
-        );
+        assert_eq!(error.code(), OptimizationErrorCode::AnalysisFailed);
 
         assert!(error.to_string().contains("dependency"));
     }
 
     #[test]
     fn source_errors_are_preserved() {
-        let io_error =
-            std::io::Error::other("test I/O failure");
+        let io_error = std::io::Error::other("test I/O failure");
 
         let error = OptimizationError::from(io_error);
 
-        assert_eq!(
-            error.code(),
-            OptimizationErrorCode::SerializationFailed
-        );
+        assert_eq!(error.code(), OptimizationErrorCode::SerializationFailed);
 
         assert!(error.source().is_some());
     }
 
     #[test]
     fn display_is_machine_code_first() {
-        let error = OptimizationError::invalid_target(
-            "gate_set",
-            "missing required entangling operation",
-        );
+        let error =
+            OptimizationError::invalid_target("gate_set", "missing required entangling operation");
 
         let text = error.to_string();
 
@@ -2425,10 +2278,7 @@ mod tests {
 
         let error: OptimizationError = limit.into();
 
-        assert_eq!(
-            error.code(),
-            OptimizationErrorCode::ResourceLimitExceeded
-        );
+        assert_eq!(error.code(), OptimizationErrorCode::ResourceLimitExceeded);
 
         assert!(error.is_resource_exhaustion());
     }

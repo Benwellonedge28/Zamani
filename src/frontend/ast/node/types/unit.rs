@@ -520,10 +520,7 @@ impl UnitType {
     ///
     /// The policy is supplied by the compiler and does not become part of the
     /// AST representation.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -729,7 +726,10 @@ mod tests {
     fn source_formatting_delegates_to_type_expr() {
         let unit = UnitType::new();
 
-        assert_eq!(unit.to_source_string(), unit.as_type_expr().to_source_string());
+        assert_eq!(
+            unit.to_source_string(),
+            unit.as_type_expr().to_source_string()
+        );
         assert_eq!(unit.to_string(), unit.to_source_string());
     }
 
@@ -786,9 +786,7 @@ mod tests {
 
     #[test]
     fn unit_type_error_is_displayable() {
-        let error = UnitTypeError::NotUnit {
-            variant: "never",
-        };
+        let error = UnitTypeError::NotUnit { variant: "never" };
 
         assert_eq!(
             error.to_string(),
@@ -801,11 +799,11 @@ mod tests {
     fn serde_round_trip_preserves_unit() {
         let original = UnitType::new();
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serializing UnitType should succeed");
+        let encoded =
+            serde_json::to_string(&original).expect("serializing UnitType should succeed");
 
-        let decoded: UnitType = serde_json::from_str(&encoded)
-            .expect("deserializing UnitType should succeed");
+        let decoded: UnitType =
+            serde_json::from_str(&encoded).expect("deserializing UnitType should succeed");
 
         assert_eq!(original, decoded);
         assert!(matches!(decoded.as_type_expr(), TypeExpr::Unit));

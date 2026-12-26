@@ -500,19 +500,11 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::zqn::core::context::ZqnContext;
 use crate::quantum::zqn::core::errors::ZqnResult;
 use crate::quantum::zqn::noise::model::{
-    select_noise,
-    NoiseApplicationRequest,
-    NoiseModel,
-    NoiseSelection,
-    NoiseTarget,
+    select_noise, NoiseApplicationRequest, NoiseModel, NoiseSelection, NoiseTarget,
 };
 
 use crate::quantum::zqn::operations::operation::{
-    Operation,
-    OperationClass,
-    OperationDuration,
-    OperationResource,
-    ResourceRole,
+    Operation, OperationClass, OperationDuration, OperationResource, ResourceRole,
 };
 
 // =============================================================================
@@ -643,19 +635,12 @@ impl IdleOperation {
         qubit: QubitId,
         duration: OperationDuration,
     ) -> IdleNoiseLocalResult<Self> {
-        let operation = Operation::named(
-            operation_id,
-            OperationClass::Idle,
-            "idle",
-        )
-        .map_err(|_| IdleNoiseError::InvalidTarget)?
-        .with_resource(
-            OperationResource::qubit(qubit),
-            ResourceRole::Idle,
-        )
-        .map_err(|_| IdleNoiseError::InvalidTarget)?
-        .with_duration(duration)
-        .map_err(|_| IdleNoiseError::InvalidTarget)?;
+        let operation = Operation::named(operation_id, OperationClass::Idle, "idle")
+            .map_err(|_| IdleNoiseError::InvalidTarget)?
+            .with_resource(OperationResource::qubit(qubit), ResourceRole::Idle)
+            .map_err(|_| IdleNoiseError::InvalidTarget)?
+            .with_duration(duration)
+            .map_err(|_| IdleNoiseError::InvalidTarget)?;
 
         Self::new(operation)
     }
@@ -675,23 +660,14 @@ impl IdleOperation {
     {
         let resources = qubits
             .into_iter()
-            .map(|qubit| {
-                (
-                    OperationResource::qubit(qubit),
-                    ResourceRole::Idle,
-                )
-            });
+            .map(|qubit| (OperationResource::qubit(qubit), ResourceRole::Idle));
 
-        let operation = Operation::named(
-            operation_id,
-            OperationClass::Idle,
-            "idle",
-        )
-        .map_err(|_| IdleNoiseError::InvalidTarget)?
-        .with_resources(resources)
-        .map_err(|_| IdleNoiseError::InvalidTarget)?
-        .with_duration(duration)
-        .map_err(|_| IdleNoiseError::InvalidTarget)?;
+        let operation = Operation::named(operation_id, OperationClass::Idle, "idle")
+            .map_err(|_| IdleNoiseError::InvalidTarget)?
+            .with_resources(resources)
+            .map_err(|_| IdleNoiseError::InvalidTarget)?
+            .with_duration(duration)
+            .map_err(|_| IdleNoiseError::InvalidTarget)?;
 
         Self::new(operation)
     }
@@ -708,23 +684,19 @@ impl IdleOperation {
         physical_qubit: PhysicalQubitId,
         duration: OperationDuration,
     ) -> IdleNoiseLocalResult<Self> {
-        let operation = Operation::named(
-            operation_id,
-            OperationClass::Idle,
-            "idle",
-        )
-        .map_err(|_| IdleNoiseError::InvalidTarget)?
-        .with_resource(
-            OperationResource::indexed(
-                "quantum.physical_qubit",
-                physical_qubit.index() as u128,
+        let operation = Operation::named(operation_id, OperationClass::Idle, "idle")
+            .map_err(|_| IdleNoiseError::InvalidTarget)?
+            .with_resource(
+                OperationResource::indexed(
+                    "quantum.physical_qubit",
+                    physical_qubit.index() as u128,
+                )
+                .map_err(|_| IdleNoiseError::InvalidTarget)?,
+                ResourceRole::Idle,
             )
-            .map_err(|_| IdleNoiseError::InvalidTarget)?,
-            ResourceRole::Idle,
-        )
-        .map_err(|_| IdleNoiseError::InvalidTarget)?
-        .with_duration(duration)
-        .map_err(|_| IdleNoiseError::InvalidTarget)?;
+            .map_err(|_| IdleNoiseError::InvalidTarget)?
+            .with_duration(duration)
+            .map_err(|_| IdleNoiseError::InvalidTarget)?;
 
         Self::new(operation)
     }
@@ -743,25 +715,18 @@ impl IdleOperation {
     {
         let resources = qubits.into_iter().map(|qubit| {
             (
-                OperationResource::indexed(
-                    "quantum.physical_qubit",
-                    qubit.index() as u128,
-                )
-                .expect("static physical-qubit namespace is non-empty"),
+                OperationResource::indexed("quantum.physical_qubit", qubit.index() as u128)
+                    .expect("static physical-qubit namespace is non-empty"),
                 ResourceRole::Idle,
             )
         });
 
-        let operation = Operation::named(
-            operation_id,
-            OperationClass::Idle,
-            "idle",
-        )
-        .map_err(|_| IdleNoiseError::InvalidTarget)?
-        .with_resources(resources)
-        .map_err(|_| IdleNoiseError::InvalidTarget)?
-        .with_duration(duration)
-        .map_err(|_| IdleNoiseError::InvalidTarget)?;
+        let operation = Operation::named(operation_id, OperationClass::Idle, "idle")
+            .map_err(|_| IdleNoiseError::InvalidTarget)?
+            .with_resources(resources)
+            .map_err(|_| IdleNoiseError::InvalidTarget)?
+            .with_duration(duration)
+            .map_err(|_| IdleNoiseError::InvalidTarget)?;
 
         Self::new(operation)
     }
@@ -941,11 +906,7 @@ impl IdleNoiseBinding {
         qubit: QubitId,
         duration: OperationDuration,
     ) -> IdleNoiseLocalResult<Self> {
-        Self::new(IdleOperation::logical_qubit(
-            operation_id,
-            qubit,
-            duration,
-        )?)
+        Self::new(IdleOperation::logical_qubit(operation_id, qubit, duration)?)
     }
 
     /// Creates a multi-logical-qubit idle binding.
@@ -1083,11 +1044,7 @@ pub fn physical_idle(
     qubit: PhysicalQubitId,
     duration: OperationDuration,
 ) -> IdleNoiseLocalResult<IdleNoiseBinding> {
-    IdleNoiseBinding::for_physical_qubit(
-        operation_id,
-        qubit,
-        duration,
-    )
+    IdleNoiseBinding::for_physical_qubit(operation_id, qubit, duration)
 }
 
 // =============================================================================
@@ -1099,20 +1056,15 @@ mod tests {
     use super::*;
 
     fn duration() -> OperationDuration {
-        OperationDuration::from_seconds(1.0e-9)
-            .expect("finite positive duration must be valid")
+        OperationDuration::from_seconds(1.0e-9).expect("finite positive duration must be valid")
     }
 
     #[test]
     fn logical_idle_uses_canonical_qubit_identity() {
         let qubit = QubitId::new(17);
 
-        let idle = IdleNoiseBinding::for_qubit(
-            OperationId::new(1),
-            qubit,
-            duration(),
-        )
-        .expect("valid idle binding");
+        let idle = IdleNoiseBinding::for_qubit(OperationId::new(1), qubit, duration())
+            .expect("valid idle binding");
 
         assert_eq!(idle.resource_count(), 1);
         assert!(idle.contains_qubit(qubit));
@@ -1121,12 +1073,8 @@ mod tests {
 
     #[test]
     fn idle_is_explicitly_classified_as_idle() {
-        let idle = IdleOperation::logical_qubit(
-            OperationId::new(2),
-            QubitId::new(3),
-            duration(),
-        )
-        .expect("valid idle operation");
+        let idle = IdleOperation::logical_qubit(OperationId::new(2), QubitId::new(3), duration())
+            .expect("valid idle operation");
 
         assert_eq!(idle.class(), OperationClass::Idle);
     }
@@ -1139,43 +1087,28 @@ mod tests {
             OperationDuration::ZERO,
         );
 
-        assert!(matches!(
-            result,
-            Err(IdleNoiseError::ZeroDuration)
-        ));
+        assert!(matches!(result, Err(IdleNoiseError::ZeroDuration)));
     }
 
     #[test]
     fn non_finite_duration_is_rejected_by_common_duration_type() {
-        assert!(
-            OperationDuration::from_seconds(f64::NAN).is_err()
-        );
+        assert!(OperationDuration::from_seconds(f64::NAN).is_err());
 
-        assert!(
-            OperationDuration::from_seconds(f64::INFINITY).is_err()
-        );
+        assert!(OperationDuration::from_seconds(f64::INFINITY).is_err());
 
-        assert!(
-            OperationDuration::from_seconds(f64::NEG_INFINITY).is_err()
-        );
+        assert!(OperationDuration::from_seconds(f64::NEG_INFINITY).is_err());
     }
 
     #[test]
     fn negative_duration_is_rejected_by_common_duration_type() {
-        assert!(
-            OperationDuration::from_seconds(-1.0).is_err()
-        );
+        assert!(OperationDuration::from_seconds(-1.0).is_err());
     }
 
     #[test]
     fn duplicate_logical_resources_are_rejected() {
         let qubit = QubitId::new(4);
 
-        let result = IdleNoiseBinding::for_qubits(
-            OperationId::new(4),
-            [qubit, qubit],
-            duration(),
-        );
+        let result = IdleNoiseBinding::for_qubits(OperationId::new(4), [qubit, qubit], duration());
 
         assert!(result.is_err());
     }
@@ -1184,12 +1117,8 @@ mod tests {
     fn arbitrary_resource_count_is_supported() {
         let qubits = (0usize..128).map(QubitId::new);
 
-        let idle = IdleNoiseBinding::for_qubits(
-            OperationId::new(5),
-            qubits,
-            duration(),
-        )
-        .expect("generated resource set should be accepted");
+        let idle = IdleNoiseBinding::for_qubits(OperationId::new(5), qubits, duration())
+            .expect("generated resource set should be accepted");
 
         assert_eq!(idle.resource_count(), 128);
     }
@@ -1198,12 +1127,8 @@ mod tests {
     fn operation_identity_is_preserved() {
         let operation_id = OperationId::new(42);
 
-        let idle = IdleNoiseBinding::for_qubit(
-            operation_id,
-            QubitId::new(9),
-            duration(),
-        )
-        .expect("valid idle binding");
+        let idle = IdleNoiseBinding::for_qubit(operation_id, QubitId::new(9), duration())
+            .expect("valid idle binding");
 
         assert_eq!(idle.operation_id(), operation_id);
     }
@@ -1212,12 +1137,8 @@ mod tests {
     fn physical_identity_is_not_converted_into_logical_identity() {
         let physical = PhysicalQubitId::new(7);
 
-        let idle = IdleNoiseBinding::for_physical_qubit(
-            OperationId::new(6),
-            physical,
-            duration(),
-        )
-        .expect("valid physical idle binding");
+        let idle = IdleNoiseBinding::for_physical_qubit(OperationId::new(6), physical, duration())
+            .expect("valid physical idle binding");
 
         assert_eq!(idle.resource_count(), 1);
         assert!(idle.is_non_zero());
@@ -1227,16 +1148,10 @@ mod tests {
     fn request_preserves_operation_identity() {
         let operation_id = OperationId::new(7);
 
-        let idle = IdleNoiseBinding::for_qubit(
-            operation_id,
-            QubitId::new(11),
-            duration(),
-        )
-        .expect("valid idle binding");
+        let idle = IdleNoiseBinding::for_qubit(operation_id, QubitId::new(11), duration())
+            .expect("valid idle binding");
 
-        let request = idle
-            .request()
-            .expect("valid request");
+        let request = idle.request().expect("valid request");
 
         assert_eq!(request.operation(), Some(operation_id));
         assert_eq!(request.targets().len(), 1);
@@ -1246,52 +1161,32 @@ mod tests {
     fn request_preserves_logical_target() {
         let qubit = QubitId::new(12);
 
-        let idle = IdleNoiseBinding::for_qubit(
-            OperationId::new(8),
-            qubit,
-            duration(),
-        )
-        .expect("valid idle binding");
+        let idle = IdleNoiseBinding::for_qubit(OperationId::new(8), qubit, duration())
+            .expect("valid idle binding");
 
-        let request = idle
-            .request()
-            .expect("valid request");
+        let request = idle.request().expect("valid request");
 
-        assert_eq!(
-            request.targets(),
-            &[NoiseTarget::logical_qubit(qubit)]
-        );
+        assert_eq!(request.targets(), &[NoiseTarget::logical_qubit(qubit)]);
     }
 
     #[test]
     fn large_logical_identifier_does_not_create_machine_size_assumption() {
         let qubit = QubitId::new(usize::MAX);
 
-        let idle = IdleNoiseBinding::for_qubit(
-            OperationId::new(9),
-            qubit,
-            duration(),
-        )
-        .expect("identifier itself is semantically valid");
+        let idle = IdleNoiseBinding::for_qubit(OperationId::new(9), qubit, duration())
+            .expect("identifier itself is semantically valid");
 
         assert!(idle.contains_qubit(qubit));
     }
 
     #[test]
     fn construction_is_deterministic() {
-        let first = IdleNoiseBinding::for_qubit(
-            OperationId::new(10),
-            QubitId::new(21),
-            duration(),
-        )
-        .expect("valid binding");
+        let first = IdleNoiseBinding::for_qubit(OperationId::new(10), QubitId::new(21), duration())
+            .expect("valid binding");
 
-        let second = IdleNoiseBinding::for_qubit(
-            OperationId::new(10),
-            QubitId::new(21),
-            duration(),
-        )
-        .expect("valid binding");
+        let second =
+            IdleNoiseBinding::for_qubit(OperationId::new(10), QubitId::new(21), duration())
+                .expect("valid binding");
 
         assert_eq!(first, second);
     }

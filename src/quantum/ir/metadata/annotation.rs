@@ -262,25 +262,11 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 
 use super::super::identity::{
-    AnnotationId,
-    AttributeId,
-    BlockId,
-    CircuitId,
-    FunctionId,
-    ModuleId,
-    OperationId,
-    ParameterId,
-    ProgramId,
-    RegionId,
-    ResourceId,
-    TypeId,
-    ValueId,
+    AnnotationId, AttributeId, BlockId, CircuitId, FunctionId, ModuleId, OperationId, ParameterId,
+    ProgramId, RegionId, ResourceId, TypeId, ValueId,
 };
 
-use super::super::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
+use super::super::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Constants
@@ -388,37 +374,22 @@ impl fmt::Display for AnnotationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyField { field } => {
-                write!(
-                    formatter,
-                    "annotation field `{field}` must not be empty"
-                )
+                write!(formatter, "annotation field `{field}` must not be empty")
             }
 
             Self::InvalidIdentifier { field, value } => {
-                write!(
-                    formatter,
-                    "invalid annotation {field} `{value}`"
-                )
+                write!(formatter, "invalid annotation {field} `{value}`")
             }
 
             Self::InvalidNamespace { value } => {
-                write!(
-                    formatter,
-                    "invalid annotation namespace `{value}`"
-                )
+                write!(formatter, "invalid annotation namespace `{value}`")
             }
 
             Self::ConflictingAnnotation { namespace, name } => {
-                write!(
-                    formatter,
-                    "conflicting annotation `{namespace}.{name}`"
-                )
+                write!(formatter, "conflicting annotation `{namespace}.{name}`")
             }
 
-            Self::InvalidTarget {
-                annotation,
-                target,
-            } => {
+            Self::InvalidTarget { annotation, target } => {
                 write!(
                     formatter,
                     "annotation `{annotation}` cannot target `{target}`"
@@ -435,10 +406,7 @@ impl fmt::Display for AnnotationError {
                 )
             }
 
-            Self::InvalidLifecycleTransition {
-                current,
-                requested,
-            } => {
+            Self::InvalidLifecycleTransition { current, requested } => {
                 write!(
                     formatter,
                     "invalid annotation lifecycle transition from `{current}` to `{requested}`"
@@ -446,10 +414,7 @@ impl fmt::Display for AnnotationError {
             }
 
             Self::NotFound { namespace, name } => {
-                write!(
-                    formatter,
-                    "annotation `{namespace}.{name}` was not found"
-                )
+                write!(formatter, "annotation `{namespace}.{name}` was not found")
             }
         }
     }
@@ -633,10 +598,7 @@ pub struct AnnotationKey {
 
 impl AnnotationKey {
     /// Creates a validated annotation key.
-    pub fn new<N, S>(
-        namespace: N,
-        name: S,
-    ) -> AnnotationResult<Self>
+    pub fn new<N, S>(namespace: N, name: S) -> AnnotationResult<Self>
     where
         N: Into<String>,
         S: Into<String>,
@@ -670,11 +632,8 @@ impl AnnotationKey {
     /// Returns the fully qualified annotation name.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut output = String::with_capacity(
-            self.namespace.as_str().len()
-                + 1
-                + self.name.as_str().len(),
-        );
+        let mut output =
+            String::with_capacity(self.namespace.as_str().len() + 1 + self.name.as_str().len());
 
         output.push_str(self.namespace.as_str());
         output.push('.');
@@ -1210,29 +1169,20 @@ impl AnnotationLifecycle {
     /// Returns whether this annotation is semantically active.
     #[must_use]
     pub const fn is_active(self) -> bool {
-        matches!(
-            self,
-            Self::Active | Self::Experimental
-        )
+        matches!(self, Self::Active | Self::Experimental)
     }
 
     /// Returns whether this annotation is retained for compatibility.
     #[must_use]
     pub const fn is_compatibility_only(self) -> bool {
-        matches!(
-            self,
-            Self::Legacy | Self::Deprecated
-        )
+        matches!(self, Self::Legacy | Self::Deprecated)
     }
 
     /// Returns whether transitioning to `requested` is allowed.
     ///
     /// Lifecycle transitions are intentionally conservative.
     #[must_use]
-    pub const fn can_transition_to(
-        self,
-        requested: Self,
-    ) -> bool {
+    pub const fn can_transition_to(self, requested: Self) -> bool {
         match (self, requested) {
             (Self::Active, Self::Experimental)
             | (Self::Active, Self::Deprecated)
@@ -1293,9 +1243,7 @@ impl AnnotationApplicability {
     ///
     /// Duplicate kinds are rejected so the representation has one canonical
     /// meaning.
-    pub fn new(
-        kinds: impl IntoIterator<Item = AnnotationTargetKind>,
-    ) -> AnnotationResult<Self> {
+    pub fn new(kinds: impl IntoIterator<Item = AnnotationTargetKind>) -> AnnotationResult<Self> {
         let mut kinds: Vec<_> = kinds.into_iter().collect();
 
         if kinds.is_empty() {
@@ -1343,10 +1291,7 @@ impl AnnotationApplicability {
 
     /// Returns whether the supplied target kind is permitted.
     #[must_use]
-    pub fn allows(
-        &self,
-        kind: AnnotationTargetKind,
-    ) -> bool {
+    pub fn allows(&self, kind: AnnotationTargetKind) -> bool {
         self.kinds.binary_search(&kind).is_ok()
     }
 
@@ -1362,9 +1307,7 @@ impl AnnotationApplicability {
             if pair[0] >= pair[1] {
                 return Err(AnnotationError::InvalidValue {
                     annotation: "annotation applicability".to_owned(),
-                    message:
-                        "target kinds must be unique and sorted"
-                            .to_owned(),
+                    message: "target kinds must be unique and sorted".to_owned(),
                 });
             }
         }
@@ -1503,17 +1446,12 @@ impl Annotation {
     }
 
     /// Changes lifecycle explicitly.
-    pub fn transition(
-        &mut self,
-        requested: AnnotationLifecycle,
-    ) -> AnnotationResult<()> {
+    pub fn transition(&mut self, requested: AnnotationLifecycle) -> AnnotationResult<()> {
         if !self.lifecycle.can_transition_to(requested) {
-            return Err(
-                AnnotationError::InvalidLifecycleTransition {
-                    current: self.lifecycle,
-                    requested,
-                },
-            );
+            return Err(AnnotationError::InvalidLifecycleTransition {
+                current: self.lifecycle,
+                requested,
+            });
         }
 
         self.lifecycle = requested;
@@ -1523,10 +1461,7 @@ impl Annotation {
     /// Replaces the annotation value after validation.
     ///
     /// The annotation identity and target remain unchanged.
-    pub fn replace_value(
-        &mut self,
-        value: AnnotationValue,
-    ) -> AnnotationResult<()> {
+    pub fn replace_value(&mut self, value: AnnotationValue) -> AnnotationResult<()> {
         value.validate()?;
         self.value = value;
         Ok(())
@@ -1617,10 +1552,7 @@ impl AnnotationSet {
     /// - a new key is inserted;
     /// - an identical annotation is accepted idempotently;
     /// - a different annotation with the same key is rejected.
-    pub fn insert(
-        &mut self,
-        annotation: Annotation,
-    ) -> AnnotationResult<()> {
+    pub fn insert(&mut self, annotation: Annotation) -> AnnotationResult<()> {
         annotation.validate()?;
 
         let key = annotation.key().clone();
@@ -1642,56 +1574,38 @@ impl AnnotationSet {
 
     /// Returns an annotation by semantic key.
     #[must_use]
-    pub fn get(
-        &self,
-        key: &AnnotationKey,
-    ) -> Option<&Annotation> {
+    pub fn get(&self, key: &AnnotationKey) -> Option<&Annotation> {
         self.entries.get(key)
     }
 
     /// Returns a mutable annotation by semantic key.
-    pub fn get_mut(
-        &mut self,
-        key: &AnnotationKey,
-    ) -> Option<&mut Annotation> {
+    pub fn get_mut(&mut self, key: &AnnotationKey) -> Option<&mut Annotation> {
         self.entries.get_mut(key)
     }
 
     /// Removes an annotation by semantic key.
-    pub fn remove(
-        &mut self,
-        key: &AnnotationKey,
-    ) -> Option<Annotation> {
+    pub fn remove(&mut self, key: &AnnotationKey) -> Option<Annotation> {
         self.entries.remove(key)
     }
 
     /// Returns whether a key exists.
     #[must_use]
-    pub fn contains_key(
-        &self,
-        key: &AnnotationKey,
-    ) -> bool {
+    pub fn contains_key(&self, key: &AnnotationKey) -> bool {
         self.entries.contains_key(key)
     }
 
     /// Iterates over annotations in deterministic key order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&AnnotationKey, &Annotation)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&AnnotationKey, &Annotation)> {
         self.entries.iter()
     }
 
     /// Returns annotations as a deterministic slice-like iterator.
-    pub fn values(
-        &self,
-    ) -> impl Iterator<Item = &Annotation> {
+    pub fn values(&self) -> impl Iterator<Item = &Annotation> {
         self.entries.values()
     }
 
     /// Returns mutable annotations in deterministic key order.
-    pub fn values_mut(
-        &mut self,
-    ) -> impl Iterator<Item = &mut Annotation> {
+    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut Annotation> {
         self.entries.values_mut()
     }
 
@@ -1703,27 +1617,14 @@ impl AnnotationSet {
     /// Merges another set conservatively.
     ///
     /// Existing conflicts are rejected and no partial merge is committed.
-    pub fn merge(
-        &mut self,
-        other: &Self,
-    ) -> AnnotationResult<()> {
+    pub fn merge(&mut self, other: &Self) -> AnnotationResult<()> {
         for annotation in other.values() {
             if let Some(existing) = self.get(annotation.key()) {
                 if existing != annotation {
-                    return Err(
-                        AnnotationError::ConflictingAnnotation {
-                            namespace: annotation
-                                .key()
-                                .namespace()
-                                .as_str()
-                                .to_owned(),
-                            name: annotation
-                                .key()
-                                .name()
-                                .as_str()
-                                .to_owned(),
-                        },
-                    );
+                    return Err(AnnotationError::ConflictingAnnotation {
+                        namespace: annotation.key().namespace().as_str().to_owned(),
+                        name: annotation.key().name().as_str().to_owned(),
+                    });
                 }
             }
         }
@@ -1746,10 +1647,7 @@ impl AnnotationSet {
 
     /// Returns all annotations targeting a particular entity kind.
     #[must_use]
-    pub fn by_target_kind(
-        &self,
-        kind: AnnotationTargetKind,
-    ) -> Vec<&Annotation> {
+    pub fn by_target_kind(&self, kind: AnnotationTargetKind) -> Vec<&Annotation> {
         self.values()
             .filter(|annotation| annotation.target().kind() == kind)
             .collect()
@@ -1757,14 +1655,9 @@ impl AnnotationSet {
 
     /// Returns all annotations with a particular namespace.
     #[must_use]
-    pub fn by_namespace(
-        &self,
-        namespace: &str,
-    ) -> Vec<&Annotation> {
+    pub fn by_namespace(&self, namespace: &str) -> Vec<&Annotation> {
         self.values()
-            .filter(|annotation| {
-                annotation.key().namespace().as_str() == namespace
-            })
+            .filter(|annotation| annotation.key().namespace().as_str() == namespace)
             .collect()
     }
 
@@ -1800,8 +1693,7 @@ impl AnnotationSet {
 
 impl<'a> IntoIterator for &'a AnnotationSet {
     type Item = &'a Annotation;
-    type IntoIter =
-        std::collections::btree_map::Values<'a, AnnotationKey, Annotation>;
+    type IntoIter = std::collections::btree_map::Values<'a, AnnotationKey, Annotation>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.entries.values()
@@ -1828,11 +1720,7 @@ pub struct AnnotationBuilder {
 impl AnnotationBuilder {
     /// Creates a builder.
     #[must_use]
-    pub fn new(
-        id: AnnotationId,
-        key: AnnotationKey,
-        target: AnnotationTarget,
-    ) -> Self {
+    pub fn new(id: AnnotationId, key: AnnotationKey, target: AnnotationTarget) -> Self {
         Self {
             id,
             key,
@@ -1846,40 +1734,28 @@ impl AnnotationBuilder {
 
     /// Sets the annotation value.
     #[must_use]
-    pub fn value(
-        mut self,
-        value: AnnotationValue,
-    ) -> Self {
+    pub fn value(mut self, value: AnnotationValue) -> Self {
         self.value = value;
         self
     }
 
     /// Sets the annotation origin.
     #[must_use]
-    pub fn origin(
-        mut self,
-        origin: AnnotationOrigin,
-    ) -> Self {
+    pub fn origin(mut self, origin: AnnotationOrigin) -> Self {
         self.origin = origin;
         self
     }
 
     /// Sets the annotation lifecycle.
     #[must_use]
-    pub fn lifecycle(
-        mut self,
-        lifecycle: AnnotationLifecycle,
-    ) -> Self {
+    pub fn lifecycle(mut self, lifecycle: AnnotationLifecycle) -> Self {
         self.lifecycle = lifecycle;
         self
     }
 
     /// Sets the applicability.
     #[must_use]
-    pub fn applicability(
-        mut self,
-        applicability: AnnotationApplicability,
-    ) -> Self {
+    pub fn applicability(mut self, applicability: AnnotationApplicability) -> Self {
         self.applicability = Some(applicability);
         self
     }
@@ -1907,10 +1783,7 @@ impl AnnotationBuilder {
 /// These are constructors rather than a closed annotation enum so that future
 /// annotations do not require changing the annotation representation.
 pub mod standard {
-    use super::{
-        AnnotationKey,
-        AnnotationResult,
-    };
+    use super::{AnnotationKey, AnnotationResult};
 
     /// Marks an entity as native to a target dialect.
     pub fn native() -> AnnotationResult<AnnotationKey> {
@@ -1967,10 +1840,7 @@ pub mod standard {
 // Canonical helpers
 // =============================================================================
 
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> AnnotationResult<()> {
+fn validate_identifier(value: &str, field: &'static str) -> AnnotationResult<()> {
     if value.is_empty() {
         return Err(AnnotationError::EmptyField { field });
     }
@@ -1983,9 +1853,7 @@ fn validate_identifier(
         if !valid {
             return Err(AnnotationError::InvalidIdentifier {
                 field,
-                value: format!(
-                    "{value} (invalid byte at position {index})"
-                ),
+                value: format!("{value} (invalid byte at position {index})"),
             });
         }
     }
@@ -1993,13 +1861,9 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_namespace(
-    value: &str,
-) -> AnnotationResult<()> {
+fn validate_namespace(value: &str) -> AnnotationResult<()> {
     if value.is_empty() {
-        return Err(AnnotationError::EmptyField {
-            field: "namespace",
-        });
+        return Err(AnnotationError::EmptyField { field: "namespace" });
     }
 
     let components: Vec<&str> = value.split('.').collect();
@@ -2023,9 +1887,7 @@ fn validate_namespace(
     Ok(())
 }
 
-fn is_identifier_byte(
-    byte: u8,
-) -> bool {
+fn is_identifier_byte(byte: u8) -> bool {
     matches!(
         byte,
         ASCII_ZERO..=ASCII_NINE
@@ -2036,10 +1898,7 @@ fn is_identifier_byte(
     )
 }
 
-fn append_value_canonical(
-    value: &AnnotationValue,
-    output: &mut String,
-) {
+fn append_value_canonical(value: &AnnotationValue, output: &mut String) {
     match value {
         AnnotationValue::Unit => {
             output.push_str("unit");
@@ -2142,10 +2001,7 @@ fn append_value_canonical(
     }
 }
 
-fn append_escaped_string(
-    value: &str,
-    output: &mut String,
-) {
+fn append_escaped_string(value: &str, output: &mut String) {
     output.push('"');
 
     for character in value.chars() {
@@ -2162,9 +2018,7 @@ fn append_escaped_string(
     output.push('"');
 }
 
-fn hex_digit(
-    value: u8,
-) -> char {
+fn hex_digit(value: u8) -> char {
     match value & 0x0f {
         0 => '0',
         1 => '1',
@@ -2190,10 +2044,7 @@ fn hex_digit(
 // =============================================================================
 
 impl Hash for Annotation {
-    fn hash<H: Hasher>(
-        &self,
-        state: &mut H,
-    ) {
+    fn hash<H: Hasher>(&self, state: &mut H) {
         self.id.hash(state);
         self.key.hash(state);
         self.target.hash(state);
@@ -2218,10 +2069,7 @@ impl Hash for Annotation {
 }
 
 impl Hash for AnnotationApplicability {
-    fn hash<H: Hasher>(
-        &self,
-        state: &mut H,
-    ) {
+    fn hash<H: Hasher>(&self, state: &mut H) {
         for kind in &self.kinds {
             kind.hash(state);
         }
@@ -2246,47 +2094,28 @@ mod tests {
 
     #[test]
     fn namespace_validation_accepts_qualified_names() {
-        let namespace =
-            AnnotationNamespace::new("compiler.optimization")
-                .expect("valid namespace");
+        let namespace = AnnotationNamespace::new("compiler.optimization").expect("valid namespace");
 
-        assert_eq!(
-            namespace.as_str(),
-            "compiler.optimization"
-        );
+        assert_eq!(namespace.as_str(), "compiler.optimization");
     }
 
     #[test]
     fn namespace_validation_rejects_empty_components() {
-        assert!(
-            AnnotationNamespace::new("compiler..optimization")
-                .is_err()
-        );
+        assert!(AnnotationNamespace::new("compiler..optimization").is_err());
     }
 
     #[test]
     fn key_is_deterministic() {
-        let key = AnnotationKey::new(
-            "compiler.optimization",
-            "preserve",
-        )
-        .expect("valid key");
+        let key = AnnotationKey::new("compiler.optimization", "preserve").expect("valid key");
 
-        assert_eq!(
-            key.qualified_name(),
-            "compiler.optimization.preserve"
-        );
+        assert_eq!(key.qualified_name(), "compiler.optimization.preserve");
     }
 
     #[test]
     fn logical_qubit_target_uses_canonical_qubit_identity() {
-        let target =
-            AnnotationTarget::LogicalQubit(logical_qubit());
+        let target = AnnotationTarget::LogicalQubit(logical_qubit());
 
-        assert_eq!(
-            target.kind(),
-            AnnotationTargetKind::LogicalQubit
-        );
+        assert_eq!(target.kind(), AnnotationTargetKind::LogicalQubit);
 
         assert!(target.is_logical_quantum_target());
         assert!(!target.is_physical_quantum_target());
@@ -2296,10 +2125,7 @@ mod tests {
     fn values_validate_recursively() {
         let mut map = BTreeMap::new();
 
-        map.insert(
-            "enabled".to_owned(),
-            AnnotationValue::Boolean(true),
-        );
+        map.insert("enabled".to_owned(), AnnotationValue::Boolean(true));
 
         map.insert(
             "qubit".to_owned(),
@@ -2313,59 +2139,41 @@ mod tests {
 
     #[test]
     fn empty_symbol_is_rejected() {
-        let value =
-            AnnotationValue::Symbol(String::new());
+        let value = AnnotationValue::Symbol(String::new());
 
         assert!(value.validate().is_err());
     }
 
     #[test]
     fn annotation_builder_creates_valid_annotation() {
-        let key =
-            AnnotationKey::zamani("deterministic")
-                .expect("valid key");
+        let key = AnnotationKey::zamani("deterministic").expect("valid key");
 
         let annotation = AnnotationBuilder::new(
             annotation_id(),
             key,
-            AnnotationTarget::LogicalQubit(
-                logical_qubit(),
-            ),
+            AnnotationTarget::LogicalQubit(logical_qubit()),
         )
         .value(AnnotationValue::Boolean(true))
         .origin(AnnotationOrigin::Compiler)
         .build()
         .expect("valid annotation");
 
-        assert_eq!(
-            annotation.lifecycle(),
-            AnnotationLifecycle::Active
-        );
+        assert_eq!(annotation.lifecycle(), AnnotationLifecycle::Active);
 
-        assert_eq!(
-            annotation.origin(),
-            &AnnotationOrigin::Compiler
-        );
+        assert_eq!(annotation.origin(), &AnnotationOrigin::Compiler);
     }
 
     #[test]
     fn applicability_rejects_invalid_target() {
-        let applicability =
-            AnnotationApplicability::new([
-                AnnotationTargetKind::Operation,
-            ])
+        let applicability = AnnotationApplicability::new([AnnotationTargetKind::Operation])
             .expect("valid applicability");
 
-        let key =
-            AnnotationKey::zamani("operation_only")
-                .expect("valid key");
+        let key = AnnotationKey::zamani("operation_only").expect("valid key");
 
         let result = Annotation::with_metadata(
             annotation_id(),
             key,
-            AnnotationTarget::LogicalQubit(
-                logical_qubit(),
-            ),
+            AnnotationTarget::LogicalQubit(logical_qubit()),
             AnnotationValue::Unit,
             AnnotationOrigin::Compiler,
             AnnotationLifecycle::Active,
@@ -2377,43 +2185,33 @@ mod tests {
 
     #[test]
     fn duplicate_identical_annotations_are_idempotent() {
-        let key =
-            AnnotationKey::zamani("deterministic")
-                .expect("valid key");
+        let key = AnnotationKey::zamani("deterministic").expect("valid key");
 
         let annotation = Annotation::new(
             annotation_id(),
             key,
-            AnnotationTarget::LogicalQubit(
-                logical_qubit(),
-            ),
+            AnnotationTarget::LogicalQubit(logical_qubit()),
             AnnotationValue::Boolean(true),
         )
         .expect("valid annotation");
 
         let mut set = AnnotationSet::new();
 
-        set.insert(annotation.clone())
-            .expect("first insertion");
+        set.insert(annotation.clone()).expect("first insertion");
 
-        set.insert(annotation)
-            .expect("identical insertion");
+        set.insert(annotation).expect("identical insertion");
 
         assert_eq!(set.len(), 1);
     }
 
     #[test]
     fn conflicting_annotations_are_rejected() {
-        let key =
-            AnnotationKey::zamani("deterministic")
-                .expect("valid key");
+        let key = AnnotationKey::zamani("deterministic").expect("valid key");
 
         let first = Annotation::new(
             AnnotationId::new(1),
             key.clone(),
-            AnnotationTarget::LogicalQubit(
-                QubitId::new(1),
-            ),
+            AnnotationTarget::LogicalQubit(QubitId::new(1)),
             AnnotationValue::Boolean(true),
         )
         .expect("valid annotation");
@@ -2421,33 +2219,26 @@ mod tests {
         let second = Annotation::new(
             AnnotationId::new(2),
             key,
-            AnnotationTarget::LogicalQubit(
-                QubitId::new(2),
-            ),
+            AnnotationTarget::LogicalQubit(QubitId::new(2)),
             AnnotationValue::Boolean(false),
         )
         .expect("valid annotation");
 
         let mut set = AnnotationSet::new();
 
-        set.insert(first)
-            .expect("first insertion");
+        set.insert(first).expect("first insertion");
 
         assert!(set.insert(second).is_err());
     }
 
     #[test]
     fn canonical_text_is_deterministic() {
-        let key =
-            AnnotationKey::zamani("deterministic")
-                .expect("valid key");
+        let key = AnnotationKey::zamani("deterministic").expect("valid key");
 
         let annotation = Annotation::new(
             annotation_id(),
             key,
-            AnnotationTarget::LogicalQubit(
-                logical_qubit(),
-            ),
+            AnnotationTarget::LogicalQubit(logical_qubit()),
             AnnotationValue::Boolean(true),
         )
         .expect("valid annotation");
@@ -2460,19 +2251,12 @@ mod tests {
 
     #[test]
     fn lifecycle_cannot_silently_reactivate_disabled_annotation() {
-        let key =
-            AnnotationKey::zamani("temporary")
-                .expect("valid key");
+        let key = AnnotationKey::zamani("temporary").expect("valid key");
 
         let mut annotation = Annotation::new(
             annotation_id(),
-            AnnotationTarget::Operation(
-                OperationId::new(1),
-            )
-            .into_key_placeholder(),
-            AnnotationTarget::Operation(
-                OperationId::new(1),
-            ),
+            AnnotationTarget::Operation(OperationId::new(1)).into_key_placeholder(),
+            AnnotationTarget::Operation(OperationId::new(1)),
             AnnotationValue::Unit,
         );
 
@@ -2480,16 +2264,12 @@ mod tests {
         // The actual lifecycle contract is tested below.
         let _ = annotation;
 
-        let key =
-            AnnotationKey::zamani("temporary")
-                .expect("valid key");
+        let key = AnnotationKey::zamani("temporary").expect("valid key");
 
         let mut annotation = Annotation::new(
             AnnotationId::new(2),
             key,
-            AnnotationTarget::Operation(
-                OperationId::new(2),
-            ),
+            AnnotationTarget::Operation(OperationId::new(2)),
             AnnotationValue::Unit,
         )
         .expect("valid annotation");
@@ -2498,38 +2278,22 @@ mod tests {
             .transition(AnnotationLifecycle::Disabled)
             .expect("disable");
 
-        assert!(
-            annotation
-                .transition(AnnotationLifecycle::Active)
-                .is_err()
-        );
+        assert!(annotation.transition(AnnotationLifecycle::Active).is_err());
     }
 
     #[test]
     fn maps_are_canonically_ordered() {
         let mut first = BTreeMap::new();
 
-        first.insert(
-            "b".to_owned(),
-            AnnotationValue::Integer(2),
-        );
+        first.insert("b".to_owned(), AnnotationValue::Integer(2));
 
-        first.insert(
-            "a".to_owned(),
-            AnnotationValue::Integer(1),
-        );
+        first.insert("a".to_owned(), AnnotationValue::Integer(1));
 
         let mut second = BTreeMap::new();
 
-        second.insert(
-            "a".to_owned(),
-            AnnotationValue::Integer(1),
-        );
+        second.insert("a".to_owned(), AnnotationValue::Integer(1));
 
-        second.insert(
-            "b".to_owned(),
-            AnnotationValue::Integer(2),
-        );
+        second.insert("b".to_owned(), AnnotationValue::Integer(2));
 
         let left = AnnotationValue::Map(first);
         let right = AnnotationValue::Map(second);

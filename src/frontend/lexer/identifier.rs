@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Unicode-aware identifier recognition for the Zamani frontend.
@@ -222,9 +221,7 @@ pub fn is_identifier(spelling: &str) -> bool {
 ///
 /// Source slicing uses cursor byte offsets produced at character
 /// boundaries. No unsafe code or byte-wise UTF-8 traversal is used.
-pub fn scan_identifier<'src>(
-    cursor: &mut Cursor<'src>,
-) -> Option<Identifier<'src>> {
+pub fn scan_identifier<'src>(cursor: &mut Cursor<'src>) -> Option<Identifier<'src>> {
     let first = cursor.peek()?;
 
     if !is_identifier_start(first) {
@@ -268,13 +265,7 @@ mod tests {
     #[test]
     fn accepts_ascii_identifiers() {
         for spelling in [
-            "_",
-            "_value",
-            "value",
-            "Value",
-            "VALUE",
-            "value123",
-            "a_b_c",
+            "_", "_value", "value", "Value", "VALUE", "value123", "a_b_c",
         ] {
             assert!(
                 is_identifier(spelling),
@@ -366,10 +357,7 @@ mod tests {
         let ident = scan_identifier(&mut cursor).expect("Unicode identifier");
 
         assert_eq!(ident.spelling(), "λ变量42");
-        assert_eq!(
-            &source[ident.byte_range()],
-            "λ变量42"
-        );
+        assert_eq!(&source[ident.byte_range()], "λ变量42");
         assert_eq!(cursor.peek(), Some('!'));
     }
 

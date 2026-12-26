@@ -147,30 +147,14 @@
 use std::fmt::{self, Write as _};
 
 use crate::quantum::frontend::core::errors::{
-    FrontendError,
-    FrontendErrorCode,
-    FrontendErrorKind,
-    FrontendResult,
+    FrontendError, FrontendErrorCode, FrontendErrorKind, FrontendResult,
 };
-use crate::quantum::frontend::exporter::{
-    ExportedArtifact,
-    ExportOptions,
-    QuantumExporter,
-};
+use crate::quantum::frontend::exporter::{ExportOptions, ExportedArtifact, QuantumExporter};
 use crate::quantum::frontend::format::{
-    FormatCapabilities,
-    FormatCapability,
-    FormatId,
-    FormatVersion,
-    FrontendFormat,
+    FormatCapabilities, FormatCapability, FormatId, FormatVersion, FrontendFormat,
 };
 use crate::quantum::ir::{
-    Gate,
-    GateKind,
-    MeasurementBasis,
-    MeasurementMode,
-    Parameter,
-    ParameterExpression,
+    Gate, GateKind, MeasurementBasis, MeasurementMode, Parameter, ParameterExpression,
     QuantumCircuit,
 };
 
@@ -178,20 +162,16 @@ use crate::quantum::ir::{
 pub const OPENQASM_FORMAT_ID: &str = "openqasm";
 
 /// OpenQASM 3.0.
-pub const OPENQASM_3_0: FormatVersion =
-    FormatVersion::new(3, 0, 0);
+pub const OPENQASM_3_0: FormatVersion = FormatVersion::new(3, 0, 0);
 
 /// OpenQASM 3.1.
-pub const OPENQASM_3_1: FormatVersion =
-    FormatVersion::new(3, 1, 0);
+pub const OPENQASM_3_1: FormatVersion = FormatVersion::new(3, 1, 0);
 
 /// OpenQASM standard library.
-pub const STANDARD_LIBRARY_INCLUDE: &str =
-    "stdgates.inc";
+pub const STANDARD_LIBRARY_INCLUDE: &str = "stdgates.inc";
 
 /// OpenQASM textual media type.
-pub const OPENQASM_MEDIA_TYPE: &str =
-    "text/x-openqasm";
+pub const OPENQASM_MEDIA_TYPE: &str = "text/x-openqasm";
 
 /// Maximum symbolic identifier length accepted by this exporter.
 ///
@@ -266,22 +246,17 @@ impl OpenQasmExporter {
             ));
         }
 
-        let id = FormatId::new(OPENQASM_FORMAT_ID)
-            .map_err(|error| {
-                FrontendError::internal(format!(
-                    "failed to construct built-in OpenQASM \
+        let id = FormatId::new(OPENQASM_FORMAT_ID).map_err(|error| {
+            FrontendError::internal(format!(
+                "failed to construct built-in OpenQASM \
                      format identifier: {error}"
-                ))
-            })?;
+            ))
+        })?;
 
         let capabilities = openqasm_capabilities()?;
 
         Ok(Self {
-            format: FrontendFormat::new(
-                id,
-                version,
-                capabilities,
-            ),
+            format: FrontendFormat::new(id, version, capabilities),
         })
     }
 
@@ -300,14 +275,8 @@ impl OpenQasmExporter {
     /// Convenience method using generic production export options.
     ///
     /// All actual validation still passes through `QuantumExporter::export`.
-    pub fn export_circuit(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> FrontendResult<ExportedArtifact> {
-        self.export(
-            circuit,
-            &ExportOptions::default(),
-        )
+    pub fn export_circuit(&self, circuit: &QuantumCircuit) -> FrontendResult<ExportedArtifact> {
+        self.export(circuit, &ExportOptions::default())
     }
 
     /// Serializes a canonical circuit using the supplied output limit.
@@ -327,8 +296,7 @@ impl OpenQasmExporter {
             ));
         }
 
-        let mut output =
-            BoundedOutput::new(max_output_bytes);
+        let mut output = BoundedOutput::new(max_output_bytes);
 
         output.line(&format!(
             "OPENQASM {}.{};",
@@ -336,10 +304,7 @@ impl OpenQasmExporter {
             self.format.version().minor(),
         ))?;
 
-        output.line(&format!(
-            "include \"{}\";",
-            STANDARD_LIBRARY_INCLUDE,
-        ))?;
+        output.line(&format!("include \"{}\";", STANDARD_LIBRARY_INCLUDE,))?;
 
         /*
          * OpenQASM 3.1 permits zero-sized quantum registers.
@@ -348,29 +313,17 @@ impl OpenQasmExporter {
          * circuit. The canonical IR remains the source of truth.
          */
         if circuit.num_qubits() > 0 {
-            output.line(&format!(
-                "qubit[{}] q;",
-                circuit.num_qubits(),
-            ))?;
+            output.line(&format!("qubit[{}] q;", circuit.num_qubits(),))?;
         }
 
         if circuit.num_classical_bits() > 0 {
-            output.line(&format!(
-                "bit[{}] c;",
-                circuit.num_classical_bits(),
-            ))?;
+            output.line(&format!("bit[{}] c;", circuit.num_classical_bits(),))?;
         }
 
         for gate in circuit.operations() {
-            self.validate_gate_for_export(
-                gate,
-                circuit,
-            )?;
+            self.validate_gate_for_export(gate, circuit)?;
 
-            self.write_gate(
-                &mut output,
-                gate,
-            )?;
+            self.write_gate(&mut output, gate)?;
         }
 
         Ok(output.into_string())
@@ -389,10 +342,7 @@ impl OpenQasmExporter {
          * concrete format boundary checks them again so future deserialization
          * or alternate IR construction paths cannot cause invalid OpenQASM.
          */
-        if !kind
-            .operand_count()
-            .accepts(gate.qubits().len())
-        {
+        if !kind.operand_count().accepts(gate.qubits().len()) {
             return Err(export_error(
                 FrontendErrorKind::Export,
                 CODE_GATE,
@@ -405,9 +355,7 @@ impl OpenQasmExporter {
             ));
         }
 
-        if gate.parameters().len()
-            != kind.parameter_count()
-        {
+        if gate.parameters().len() != kind.parameter_count() {
             return Err(export_error(
                 FrontendErrorKind::Export,
                 CODE_PARAMETER,
@@ -441,16 +389,10 @@ impl OpenQasmExporter {
 
         match kind {
             GateKind::Measure => {
-                self.validate_measurement(
-                    gate,
-                    circuit,
-                )?;
+                self.validate_measurement(gate, circuit)?;
             }
 
-            GateKind::V
-            | GateKind::Vdg
-            | GateKind::ISWAP
-            | GateKind::ECR => {
+            GateKind::V | GateKind::Vdg | GateKind::ISWAP | GateKind::ECR => {
                 return Err(export_error(
                     FrontendErrorKind::Unsupported,
                     CODE_GATE,
@@ -496,24 +438,17 @@ impl OpenQasmExporter {
     }
 
     /// Validates the canonical measurement payload.
-    fn validate_measurement(
-        &self,
-        gate: &Gate,
-        circuit: &QuantumCircuit,
-    ) -> FrontendResult<()> {
-        let measurement =
-            gate.measurement().ok_or_else(|| {
-                export_error(
-                    FrontendErrorKind::Export,
-                    CODE_MEASUREMENT,
-                    "measurement gate is missing its \
+    fn validate_measurement(&self, gate: &Gate, circuit: &QuantumCircuit) -> FrontendResult<()> {
+        let measurement = gate.measurement().ok_or_else(|| {
+            export_error(
+                FrontendErrorKind::Export,
+                CODE_MEASUREMENT,
+                "measurement gate is missing its \
                      canonical Measurement payload",
-                )
-            })?;
+            )
+        })?;
 
-        if measurement.basis()
-            != MeasurementBasis::Z
-        {
+        if measurement.basis() != MeasurementBasis::Z {
             return Err(export_error(
                 FrontendErrorKind::Unsupported,
                 CODE_MEASUREMENT,
@@ -526,9 +461,7 @@ impl OpenQasmExporter {
             ));
         }
 
-        if measurement.mode()
-            != MeasurementMode::NonDestructive
-        {
+        if measurement.mode() != MeasurementMode::NonDestructive {
             return Err(export_error(
                 FrontendErrorKind::Unsupported,
                 CODE_MEASUREMENT,
@@ -538,8 +471,7 @@ impl OpenQasmExporter {
             ));
         }
 
-        let qubit =
-            measurement.qubit().index();
+        let qubit = measurement.qubit().index();
 
         if qubit >= circuit.num_qubits() {
             return Err(export_error(
@@ -554,8 +486,7 @@ impl OpenQasmExporter {
             ));
         }
 
-        let classical =
-            measurement.classical_bit().index();
+        let classical = measurement.classical_bit().index();
 
         if classical >= circuit.num_classical_bits() {
             return Err(export_error(
@@ -598,96 +529,69 @@ impl OpenQasmExporter {
     }
 
     /// Serializes one canonical IR operation.
-    fn write_gate(
-        &self,
-        output: &mut BoundedOutput,
-        gate: &Gate,
-    ) -> FrontendResult<()> {
+    fn write_gate(&self, output: &mut BoundedOutput, gate: &Gate) -> FrontendResult<()> {
         match gate.kind() {
             GateKind::Measure => {
-                let measurement =
-                    gate.measurement().ok_or_else(|| {
-                        export_error(
-                            FrontendErrorKind::Export,
-                            CODE_MEASUREMENT,
-                            "measurement payload disappeared \
+                let measurement = gate.measurement().ok_or_else(|| {
+                    export_error(
+                        FrontendErrorKind::Export,
+                        CODE_MEASUREMENT,
+                        "measurement payload disappeared \
                              after validation",
-                        )
-                    })?;
+                    )
+                })?;
 
                 output.line(&format!(
                     "measure q[{}] -> c[{}];",
                     measurement.qubit().index(),
-                    measurement
-                        .classical_bit()
-                        .index(),
+                    measurement.classical_bit().index(),
                 ))?;
 
                 if measurement.reset_after() {
-                    output.line(&format!(
-                        "reset q[{}];",
-                        measurement.qubit().index(),
-                    ))?;
+                    output.line(&format!("reset q[{}];", measurement.qubit().index(),))?;
                 }
 
                 Ok(())
             }
 
             GateKind::Reset => {
-                let qubit =
-                    gate.qubits().first().ok_or_else(|| {
-                        export_error(
-                            FrontendErrorKind::Export,
-                            CODE_GATE,
-                            "reset operation has no qubit operand",
-                        )
-                    })?;
+                let qubit = gate.qubits().first().ok_or_else(|| {
+                    export_error(
+                        FrontendErrorKind::Export,
+                        CODE_GATE,
+                        "reset operation has no qubit operand",
+                    )
+                })?;
 
-                output.line(&format!(
-                    "reset q[{}];",
-                    qubit.index(),
-                ))
+                output.line(&format!("reset q[{}];", qubit.index(),))
             }
 
             GateKind::Barrier => {
-                let operands =
-                    format_qubit_operands(gate)?;
+                let operands = format_qubit_operands(gate)?;
 
-                output.line(&format!(
-                    "barrier {};",
-                    operands,
-                ))
+                output.line(&format!("barrier {};", operands,))
             }
 
             kind => {
-                let name =
-                    gate_name(kind).ok_or_else(|| {
-                        export_error(
-                            FrontendErrorKind::Unsupported,
-                            CODE_GATE,
-                            format!(
-                                "gate {kind:?} cannot be emitted \
+                let name = gate_name(kind).ok_or_else(|| {
+                    export_error(
+                        FrontendErrorKind::Unsupported,
+                        CODE_GATE,
+                        format!(
+                            "gate {kind:?} cannot be emitted \
                                  as OpenQASM 3"
-                            ),
-                        )
-                    })?;
+                        ),
+                    )
+                })?;
 
-                let operands =
-                    format_qubit_operands(gate)?;
+                let operands = format_qubit_operands(gate)?;
 
-                let parameters =
-                    format_parameters(
-                        gate.parameters(),
-                    )?;
+                let parameters = format_parameters(gate.parameters())?;
 
                 if parameters.is_empty() {
-                    output.line(&format!(
-                        "{name} {operands};"
-                    ))
+                    output.line(&format!("{name} {operands};"))
                 } else {
-                    output.line(&format!(
-                        "{name}({parameters}) {operands};"
-                    ))
+                    output.line(&format!("{name}({parameters}) {operands};"))
                 }
             }
         }
@@ -704,22 +608,10 @@ impl QuantumExporter for OpenQasmExporter {
         circuit: &QuantumCircuit,
         options: &ExportOptions,
     ) -> FrontendResult<ExportedArtifact> {
-        let source = self.serialize(
-            circuit,
-            options.max_output_bytes(),
-        )?;
+        let source = self.serialize(circuit, options.max_output_bytes())?;
 
-        ExportedArtifact::text(
-            self.format.clone(),
-            OPENQASM_MEDIA_TYPE,
-            source,
-        )
-        .map_err(|error| {
-            export_error(
-                FrontendErrorKind::Export,
-                CODE_ARTIFACT,
-                error.to_string(),
-            )
+        ExportedArtifact::text(self.format.clone(), OPENQASM_MEDIA_TYPE, source).map_err(|error| {
+            export_error(FrontendErrorKind::Export, CODE_ARTIFACT, error.to_string())
         })
     }
 }
@@ -742,10 +634,7 @@ impl BoundedOutput {
         }
     }
 
-    fn line(
-        &mut self,
-        line: &str,
-    ) -> FrontendResult<()> {
+    fn line(&mut self, line: &str) -> FrontendResult<()> {
         if line.len() > MAX_OPERATION_LINE_BYTES {
             return Err(export_error(
                 FrontendErrorKind::LimitExceeded,
@@ -758,28 +647,21 @@ impl BoundedOutput {
             ));
         }
 
-        let required = line
-            .len()
-            .checked_add(1)
-            .ok_or_else(|| {
-                export_error(
-                    FrontendErrorKind::LimitExceeded,
-                    CODE_ARTIFACT,
-                    "OpenQASM output size calculation overflowed",
-                )
-            })?;
+        let required = line.len().checked_add(1).ok_or_else(|| {
+            export_error(
+                FrontendErrorKind::LimitExceeded,
+                CODE_ARTIFACT,
+                "OpenQASM output size calculation overflowed",
+            )
+        })?;
 
-        let next = self
-            .value
-            .len()
-            .checked_add(required)
-            .ok_or_else(|| {
-                export_error(
-                    FrontendErrorKind::LimitExceeded,
-                    CODE_ARTIFACT,
-                    "OpenQASM output size calculation overflowed",
-                )
-            })?;
+        let next = self.value.len().checked_add(required).ok_or_else(|| {
+            export_error(
+                FrontendErrorKind::LimitExceeded,
+                CODE_ARTIFACT,
+                "OpenQASM output size calculation overflowed",
+            )
+        })?;
 
         if next > self.max_bytes {
             return Err(export_error(
@@ -805,11 +687,8 @@ impl BoundedOutput {
 }
 
 /// Constructs the OpenQASM capability declaration.
-fn openqasm_capabilities()
-    -> FrontendResult<FormatCapabilities>
-{
-    let mut capabilities =
-        FormatCapabilities::new();
+fn openqasm_capabilities() -> FrontendResult<FormatCapabilities> {
+    let mut capabilities = FormatCapabilities::new();
 
     let supported = [
         FormatCapability::Export,
@@ -824,14 +703,12 @@ fn openqasm_capabilities()
     ];
 
     for capability in supported {
-        capabilities
-            .insert(capability)
-            .map_err(|error| {
-                FrontendError::internal(format!(
-                    "failed to construct OpenQASM \
+        capabilities.insert(capability).map_err(|error| {
+            FrontendError::internal(format!(
+                "failed to construct OpenQASM \
                      capability set: {error}"
-                ))
-            })?;
+            ))
+        })?;
     }
 
     Ok(capabilities)
@@ -841,9 +718,7 @@ fn openqasm_capabilities()
 ///
 /// All mappings below are direct semantic mappings. No decomposition is
 /// performed here.
-fn gate_name(
-    kind: GateKind,
-) -> Option<&'static str> {
+fn gate_name(kind: GateKind) -> Option<&'static str> {
     match kind {
         GateKind::I => Some("id"),
         GateKind::X => Some("x"),
@@ -891,39 +766,24 @@ fn gate_name(
 /// Formats logical qubit operands.
 ///
 /// Operand ordering is preserved exactly.
-fn format_qubit_operands(
-    gate: &Gate,
-) -> FrontendResult<String> {
+fn format_qubit_operands(gate: &Gate) -> FrontendResult<String> {
     if gate.qubits().is_empty() {
         return Err(export_error(
             FrontendErrorKind::Export,
             CODE_GATE,
-            format!(
-                "gate {:?} has no qubit operands",
-                gate.kind(),
-            ),
+            format!("gate {:?} has no qubit operands", gate.kind(),),
         ));
     }
 
     let mut result = String::new();
 
-    for (index, qubit) in
-        gate.qubits().iter().enumerate()
-    {
+    for (index, qubit) in gate.qubits().iter().enumerate() {
         if index != 0 {
             result.push_str(", ");
         }
 
-        write!(
-            &mut result,
-            "q[{}]",
-            qubit.index(),
-        )
-        .map_err(|_| {
-            FrontendError::internal(
-                "failed to format OpenQASM qubit operand",
-            )
-        })?;
+        write!(&mut result, "q[{}]", qubit.index(),)
+            .map_err(|_| FrontendError::internal("failed to format OpenQASM qubit operand"))?;
     }
 
     if result.len() > MAX_OPERATION_LINE_BYTES {
@@ -939,24 +799,17 @@ fn format_qubit_operands(
 }
 
 /// Formats all canonical parameters in deterministic order.
-fn format_parameters(
-    parameters: &[Parameter],
-) -> FrontendResult<String> {
+fn format_parameters(parameters: &[Parameter]) -> FrontendResult<String> {
     let mut result = String::new();
 
-    for (index, parameter) in
-        parameters.iter().enumerate()
-    {
+    for (index, parameter) in parameters.iter().enumerate() {
         if index != 0 {
             result.push_str(", ");
         }
 
         validate_parameter(parameter)?;
 
-        append_parameter(
-            &mut result,
-            parameter,
-        )?;
+        append_parameter(&mut result, parameter)?;
     }
 
     if result.len() > MAX_OPERATION_LINE_BYTES {
@@ -972,26 +825,13 @@ fn format_parameters(
 }
 
 /// Appends one parameter without evaluating it.
-fn append_parameter(
-    output: &mut String,
-    parameter: &Parameter,
-) -> FrontendResult<()> {
+fn append_parameter(output: &mut String, parameter: &Parameter) -> FrontendResult<()> {
     let before = output.len();
 
-    write!(
-        output,
-        "{parameter}",
-    )
-    .map_err(|_| {
-        FrontendError::internal(
-            "failed to format OpenQASM parameter",
-        )
-    })?;
+    write!(output, "{parameter}",)
+        .map_err(|_| FrontendError::internal("failed to format OpenQASM parameter"))?;
 
-    if output.len()
-        .saturating_sub(before)
-        > MAX_OPERATION_LINE_BYTES
-    {
+    if output.len().saturating_sub(before) > MAX_OPERATION_LINE_BYTES {
         return Err(export_error(
             FrontendErrorKind::LimitExceeded,
             CODE_PARAMETER,
@@ -1004,9 +844,7 @@ fn append_parameter(
 }
 
 /// Validates that a canonical IR parameter is representable.
-fn validate_parameter(
-    parameter: &Parameter,
-) -> FrontendResult<()> {
+fn validate_parameter(parameter: &Parameter) -> FrontendResult<()> {
     match parameter {
         Parameter::Constant(value) => {
             if !value.is_finite() {
@@ -1036,26 +874,12 @@ fn validate_parameter(
 /// The canonical IR already enforces expression-depth limits, so this
 /// traversal is a validation of representability rather than an independent
 /// recursive resource model.
-fn validate_expression(
-    expression: &ParameterExpression,
-) -> FrontendResult<()> {
+fn validate_expression(expression: &ParameterExpression) -> FrontendResult<()> {
     match expression {
-        ParameterExpression::Add(
-            left,
-            right,
-        )
-        | ParameterExpression::Subtract(
-            left,
-            right,
-        )
-        | ParameterExpression::Multiply(
-            left,
-            right,
-        )
-        | ParameterExpression::Divide(
-            left,
-            right,
-        ) => {
+        ParameterExpression::Add(left, right)
+        | ParameterExpression::Subtract(left, right)
+        | ParameterExpression::Multiply(left, right)
+        | ParameterExpression::Divide(left, right) => {
             validate_parameter(left)?;
             validate_parameter(right)?;
         }
@@ -1074,9 +898,7 @@ fn validate_expression(
 /// parameter symbols are currently intended for an ASCII-compatible symbol
 /// vocabulary, so this exporter refuses characters it cannot guarantee to
 /// preserve exactly.
-fn validate_identifier(
-    identifier: &str,
-) -> FrontendResult<()> {
+fn validate_identifier(identifier: &str) -> FrontendResult<()> {
     if identifier.is_empty() {
         return Err(export_error(
             FrontendErrorKind::Export,
@@ -1085,34 +907,25 @@ fn validate_identifier(
         ));
     }
 
-    if identifier.len()
-        > MAX_IDENTIFIER_BYTES
-    {
+    if identifier.len() > MAX_IDENTIFIER_BYTES {
         return Err(export_error(
             FrontendErrorKind::LimitExceeded,
             CODE_IDENTIFIER,
-            format!(
-                "OpenQASM identifier exceeds {} bytes",
-                MAX_IDENTIFIER_BYTES,
-            ),
+            format!("OpenQASM identifier exceeds {} bytes", MAX_IDENTIFIER_BYTES,),
         ));
     }
 
-    let mut characters =
-        identifier.chars();
+    let mut characters = identifier.chars();
 
-    let first =
-        characters.next().ok_or_else(|| {
-            export_error(
-                FrontendErrorKind::Export,
-                CODE_IDENTIFIER,
-                "OpenQASM identifier must not be empty",
-            )
-        })?;
+    let first = characters.next().ok_or_else(|| {
+        export_error(
+            FrontendErrorKind::Export,
+            CODE_IDENTIFIER,
+            "OpenQASM identifier must not be empty",
+        )
+    })?;
 
-    if !(first == '_'
-        || first.is_ascii_alphabetic())
-    {
+    if !(first == '_' || first.is_ascii_alphabetic()) {
         return Err(export_error(
             FrontendErrorKind::Unsupported,
             CODE_IDENTIFIER,
@@ -1124,10 +937,7 @@ fn validate_identifier(
         ));
     }
 
-    if !characters.all(|character| {
-        character == '_'
-            || character.is_ascii_alphanumeric()
-    }) {
+    if !characters.all(|character| character == '_' || character.is_ascii_alphanumeric()) {
         return Err(export_error(
             FrontendErrorKind::Unsupported,
             CODE_IDENTIFIER,
@@ -1159,9 +969,7 @@ fn validate_identifier(
 ///
 /// `switch`, `case`, and `default` are intentionally NOT included: OpenQASM
 /// 3.1 explicitly removed them from the reserved-identifier set.
-fn is_reserved_openqasm_identifier(
-    identifier: &str,
-) -> bool {
+fn is_reserved_openqasm_identifier(identifier: &str) -> bool {
     matches!(
         identifier,
         /*
@@ -1293,24 +1101,16 @@ struct BoundedFormatter<'a> {
 }
 
 impl fmt::Write for BoundedFormatter<'_> {
-    fn write_str(
-        &mut self,
-        value: &str,
-    ) -> fmt::Result {
-        let current =
-            self.output.value.len();
+    fn write_str(&mut self, value: &str) -> fmt::Result {
+        let current = self.output.value.len();
 
-        let next = current
-            .checked_add(value.len())
-            .ok_or(fmt::Error)?;
+        let next = current.checked_add(value.len()).ok_or(fmt::Error)?;
 
         if next > self.output.max_bytes {
             return Err(fmt::Error);
         }
 
-        if value.len()
-            > MAX_OPERATION_LINE_BYTES
-        {
+        if value.len() > MAX_OPERATION_LINE_BYTES {
             return Err(fmt::Error);
         }
 
@@ -1326,52 +1126,26 @@ fn export_error(
     code: &'static str,
     message: impl Into<String>,
 ) -> FrontendError {
-    FrontendError::with_code(
-        kind,
-        FrontendErrorCode::new(code),
-        message.into(),
-    )
-    .context(
-        "format",
-        OPENQASM_FORMAT_ID,
-    )
-    .context(
-        "stage",
-        "export",
-    )
+    FrontendError::with_code(kind, FrontendErrorCode::new(code), message.into())
+        .context("format", OPENQASM_FORMAT_ID)
+        .context("stage", "export")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{
-        Gate,
-        GateKind,
-        Measurement,
-        Parameter,
-        QubitId,
-    };
+    use crate::quantum::ir::{Gate, GateKind, Measurement, Parameter, QubitId};
 
     fn exporter() -> OpenQasmExporter {
-        OpenQasmExporter::production()
-            .expect(
-                "production OpenQASM exporter \
+        OpenQasmExporter::production().expect(
+            "production OpenQASM exporter \
                  must construct",
-            )
+        )
     }
 
-    fn circuit(
-        qubits: usize,
-        classical_bits: usize,
-        operations: Vec<Gate>,
-    ) -> QuantumCircuit {
-        QuantumCircuit::from_operations(
-            qubits,
-            classical_bits,
-            operations,
-        )
-        .expect(
+    fn circuit(qubits: usize, classical_bits: usize, operations: Vec<Gate>) -> QuantumCircuit {
+        QuantumCircuit::from_operations(qubits, classical_bits, operations).expect(
             "test circuit must satisfy \
              canonical IR invariants",
         )
@@ -1381,369 +1155,183 @@ mod tests {
     fn production_targets_openqasm_3_1() {
         let exporter = exporter();
 
-        assert_eq!(
-            exporter.configured_version(),
-            OPENQASM_3_1,
-        );
+        assert_eq!(exporter.configured_version(), OPENQASM_3_1,);
 
-        assert_eq!(
-            exporter.format().id().as_str(),
-            OPENQASM_FORMAT_ID,
-        );
+        assert_eq!(exporter.format().id().as_str(), OPENQASM_FORMAT_ID,);
     }
 
     #[test]
     fn explicit_openqasm_3_0_is_supported() {
-        let exporter =
-            OpenQasmExporter::new(
-                OPENQASM_3_0,
-            )
-            .expect(
-                "OpenQASM 3.0 exporter \
+        let exporter = OpenQasmExporter::new(OPENQASM_3_0).expect(
+            "OpenQASM 3.0 exporter \
                  must construct",
-            );
-
-        assert_eq!(
-            exporter.configured_version(),
-            OPENQASM_3_0,
         );
+
+        assert_eq!(exporter.configured_version(), OPENQASM_3_0,);
     }
 
     #[test]
     fn openqasm_2_is_rejected() {
-        assert!(
-            OpenQasmExporter::new(
-                FormatVersion::new(2, 0, 0),
-            )
-            .is_err()
-        );
+        assert!(OpenQasmExporter::new(FormatVersion::new(2, 0, 0),).is_err());
     }
 
     #[test]
     fn unsupported_future_minor_is_rejected() {
-        assert!(
-            OpenQasmExporter::new(
-                FormatVersion::new(3, 2, 0),
-            )
-            .is_err()
-        );
+        assert!(OpenQasmExporter::new(FormatVersion::new(3, 2, 0),).is_err());
     }
 
     #[test]
     fn capabilities_advertise_direct_features() {
         let exporter = exporter();
-        let capabilities =
-            exporter.format().capabilities();
+        let capabilities = exporter.format().capabilities();
 
-        assert!(
-            capabilities
-                .supports(FormatCapability::Export)
-        );
+        assert!(capabilities.supports(FormatCapability::Export));
 
-        assert!(
-            capabilities
-                .supports(FormatCapability::Parameters)
-        );
+        assert!(capabilities.supports(FormatCapability::Parameters));
 
-        assert!(
-            capabilities
-                .supports(FormatCapability::Measurements)
-        );
+        assert!(capabilities.supports(FormatCapability::Measurements));
 
-        assert!(
-            capabilities
-                .supports(FormatCapability::Reset)
-        );
+        assert!(capabilities.supports(FormatCapability::Reset));
 
-        assert!(
-            capabilities
-                .supports(FormatCapability::Barriers)
-        );
+        assert!(capabilities.supports(FormatCapability::Barriers));
 
-        assert!(
-            capabilities
-                .supports(FormatCapability::Expressions)
-        );
+        assert!(capabilities.supports(FormatCapability::Expressions));
 
-        assert!(
-            !capabilities
-                .supports(
-                    FormatCapability::ClassicalControl
-                )
-        );
+        assert!(!capabilities.supports(FormatCapability::ClassicalControl));
 
-        assert!(
-            !capabilities
-                .supports(
-                    FormatCapability::Calibration
-                )
-        );
+        assert!(!capabilities.supports(FormatCapability::Calibration));
     }
 
     #[test]
     fn gate_names_are_deterministic() {
-        assert_eq!(
-            gate_name(GateKind::I),
-            Some("id"),
-        );
+        assert_eq!(gate_name(GateKind::I), Some("id"),);
 
-        assert_eq!(
-            gate_name(GateKind::Phase),
-            Some("p"),
-        );
+        assert_eq!(gate_name(GateKind::Phase), Some("p"),);
 
-        assert_eq!(
-            gate_name(GateKind::CX),
-            Some("cx"),
-        );
+        assert_eq!(gate_name(GateKind::CX), Some("cx"),);
 
-        assert_eq!(
-            gate_name(GateKind::CCX),
-            Some("ccx"),
-        );
+        assert_eq!(gate_name(GateKind::CCX), Some("ccx"),);
 
-        assert_eq!(
-            gate_name(GateKind::V),
-            None,
-        );
+        assert_eq!(gate_name(GateKind::V), None,);
 
-        assert_eq!(
-            gate_name(GateKind::ISWAP),
-            None,
-        );
+        assert_eq!(gate_name(GateKind::ISWAP), None,);
 
-        assert_eq!(
-            gate_name(GateKind::ECR),
-            None,
-        );
+        assert_eq!(gate_name(GateKind::ECR), None,);
     }
 
     #[test]
     fn qubit_order_is_preserved() {
         let gate = Gate::new(
             GateKind::CX,
-            vec![
-                QubitId::new(7),
-                QubitId::new(2),
-            ],
+            vec![QubitId::new(7), QubitId::new(2)],
             Vec::new(),
             None,
             None,
         )
-        .expect(
-            "valid CX gate must construct",
-        );
+        .expect("valid CX gate must construct");
 
         assert_eq!(
-            format_qubit_operands(&gate)
-                .expect(
-                    "qubit operands must format",
-                ),
+            format_qubit_operands(&gate).expect("qubit operands must format",),
             "q[7], q[2]",
         );
     }
 
     #[test]
     fn symbolic_identifier_rules_are_stable() {
-        assert!(
-            validate_identifier("theta")
-                .is_ok()
-        );
+        assert!(validate_identifier("theta").is_ok());
 
-        assert!(
-            validate_identifier("theta_1")
-                .is_ok()
-        );
+        assert!(validate_identifier("theta_1").is_ok());
 
-        assert!(
-            validate_identifier("_theta")
-                .is_ok()
-        );
+        assert!(validate_identifier("_theta").is_ok());
 
-        assert!(
-            validate_identifier("1theta")
-                .is_err()
-        );
+        assert!(validate_identifier("1theta").is_err());
 
-        assert!(
-            validate_identifier("theta-value")
-                .is_err()
-        );
+        assert!(validate_identifier("theta-value").is_err());
 
-        assert!(
-            validate_identifier("theta.value")
-                .is_err()
-        );
+        assert!(validate_identifier("theta.value").is_err());
     }
 
     #[test]
     fn openqasm_3_1_removed_future_switch_reservation() {
-        assert!(
-            validate_identifier("switch")
-                .is_ok()
-        );
+        assert!(validate_identifier("switch").is_ok());
 
-        assert!(
-            validate_identifier("case")
-                .is_ok()
-        );
+        assert!(validate_identifier("case").is_ok());
 
-        assert!(
-            validate_identifier("default")
-                .is_ok()
-        );
+        assert!(validate_identifier("default").is_ok());
     }
 
     #[test]
     fn builtins_are_not_valid_symbol_names() {
-        assert!(
-            validate_identifier("pi")
-                .is_err()
-        );
+        assert!(validate_identifier("pi").is_err());
 
-        assert!(
-            validate_identifier("tau")
-                .is_err()
-        );
+        assert!(validate_identifier("tau").is_err());
 
-        assert!(
-            validate_identifier("euler")
-                .is_err()
-        );
+        assert!(validate_identifier("euler").is_err());
 
-        assert!(
-            validate_identifier("sin")
-                .is_err()
-        );
+        assert!(validate_identifier("sin").is_err());
 
-        assert!(
-            validate_identifier("measure")
-                .is_err()
-        );
+        assert!(validate_identifier("measure").is_err());
     }
 
     #[test]
     fn finite_parameters_are_accepted() {
-        assert!(
-            validate_parameter(
-                &Parameter::Constant(1.25),
-            )
-            .is_ok()
-        );
+        assert!(validate_parameter(&Parameter::Constant(1.25),).is_ok());
     }
 
     #[test]
     fn non_finite_parameters_are_rejected() {
-        assert!(
-            validate_parameter(
-                &Parameter::Constant(
-                    f64::NAN,
-                ),
-            )
-            .is_err()
-        );
+        assert!(validate_parameter(&Parameter::Constant(f64::NAN,),).is_err());
 
-        assert!(
-            validate_parameter(
-                &Parameter::Constant(
-                    f64::INFINITY,
-                ),
-            )
-            .is_err()
-        );
+        assert!(validate_parameter(&Parameter::Constant(f64::INFINITY,),).is_err());
 
-        assert!(
-            validate_parameter(
-                &Parameter::Constant(
-                    f64::NEG_INFINITY,
-                ),
-            )
-            .is_err()
-        );
+        assert!(validate_parameter(&Parameter::Constant(f64::NEG_INFINITY,),).is_err());
     }
 
     #[test]
     fn measurement_preserves_explicit_mapping() {
-        let measurement =
-            Measurement::new(
-                QubitId::new(3),
-                9usize.into(),
-            );
+        let measurement = Measurement::new(QubitId::new(3), 9usize.into());
 
-        assert_eq!(
-            measurement.qubit().index(),
-            3,
-        );
+        assert_eq!(measurement.qubit().index(), 3,);
 
-        assert_eq!(
-            measurement
-                .classical_bit()
-                .index(),
-            9,
-        );
+        assert_eq!(measurement.classical_bit().index(), 9,);
     }
 
     #[test]
     fn standard_library_include_is_stable() {
-        assert_eq!(
-            STANDARD_LIBRARY_INCLUDE,
-            "stdgates.inc",
-        );
+        assert_eq!(STANDARD_LIBRARY_INCLUDE, "stdgates.inc",);
     }
 
     #[test]
     fn media_type_is_stable() {
-        assert_eq!(
-            OPENQASM_MEDIA_TYPE,
-            "text/x-openqasm",
-        );
+        assert_eq!(OPENQASM_MEDIA_TYPE, "text/x-openqasm",);
     }
 
     #[test]
     fn bounded_output_rejects_oversized_output() {
-        let mut output =
-            BoundedOutput::new(8);
+        let mut output = BoundedOutput::new(8);
 
-        assert!(
-            output
-                .line("12345678")
-                .is_err()
-        );
+        assert!(output.line("12345678").is_err());
     }
 
     #[test]
     fn bounded_output_accepts_exact_limit() {
-        let mut output =
-            BoundedOutput::new(9);
+        let mut output = BoundedOutput::new(9);
 
-        assert!(
-            output
-                .line("12345678")
-                .is_ok()
-        );
+        assert!(output.line("12345678").is_ok());
     }
 
     #[test]
     fn empty_quantum_namespace_is_not_fabricated() {
-        let circuit =
-            circuit(0, 1, Vec::new());
+        let circuit = circuit(0, 1, Vec::new());
 
         let text = exporter()
             .export_circuit(&circuit)
-            .expect(
-                "zero-qubit circuit should export",
-            )
+            .expect("zero-qubit circuit should export")
             .into_text()
-            .expect(
-                "OpenQASM output must be UTF-8",
-            );
+            .expect("OpenQASM output must be UTF-8");
 
-        assert!(
-            !text.contains("qubit[0] q;")
-        );
+        assert!(!text.contains("qubit[0] q;"));
 
-        assert!(
-            text.contains("bit[1] c;")
-        );
+        assert!(text.contains("bit[1] c;"));
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -34,20 +33,13 @@ pub enum DominanceError {
     MissingEntry,
 
     /// The declared entry is absent from the graph.
-    InvalidEntry {
-        entry: BlockId,
-    },
+    InvalidEntry { entry: BlockId },
 
     /// An edge references a node missing from the graph's node index.
-    InvalidGraphEdge {
-        source: BlockId,
-        target: BlockId,
-    },
+    InvalidGraphEdge { source: BlockId, target: BlockId },
 
     /// A required vector reservation failed.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 
     /// The graph exceeds the index space supported by this process.
     IndexSpaceExhausted,
@@ -70,9 +62,7 @@ impl DominanceError {
 impl fmt::Display for DominanceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingEntry => {
-                f.write_str("dominance analysis requires an explicit CFG entry")
-            }
+            Self::MissingEntry => f.write_str("dominance analysis requires an explicit CFG entry"),
             Self::InvalidEntry { entry } => {
                 write!(f, "CFG entry block {entry} is absent from the graph")
             }
@@ -161,9 +151,9 @@ impl DominanceInfo {
 
             for edge in cfg.successors(source) {
                 let target = edge.target();
-                let target_index = *node_index.get(&target).ok_or(
-                    DominanceError::InvalidGraphEdge { source, target },
-                )?;
+                let target_index = *node_index
+                    .get(&target)
+                    .ok_or(DominanceError::InvalidGraphEdge { source, target })?;
 
                 successors[source_index].push(target_index);
                 predecessors[target_index].push(source_index);

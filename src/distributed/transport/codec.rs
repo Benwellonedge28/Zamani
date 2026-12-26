@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -93,17 +92,12 @@ use crate::distributed::config::ResourceBudgets;
 use crate::distributed::error::DeliveryState;
 
 use crate::distributed::transport::errors::{
-    TransportError,
-    TransportErrorContext,
-    TransportErrorKind,
+    TransportError, TransportErrorContext, TransportErrorKind, TransportFailurePhase,
     TransportResult,
-    TransportFailurePhase,
 };
 
 use crate::distributed::transport::messages::{
-    MessageEnvelope,
-    ProtocolVersion,
-    WireMessageEnvelope,
+    MessageEnvelope, ProtocolVersion, WireMessageEnvelope,
 };
 
 /// Protocol compatibility policy.
@@ -176,30 +170,21 @@ impl CodecLimits {
 
     /// Sets the optional maximum encoded or decoded wire size.
     #[must_use]
-    pub fn with_max_wire_bytes(
-        mut self,
-        limit: Option<NonZeroUsize>,
-    ) -> Self {
+    pub fn with_max_wire_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_wire_bytes = limit;
         self
     }
 
     /// Sets the optional maximum opaque payload size.
     #[must_use]
-    pub fn with_max_payload_bytes(
-        mut self,
-        limit: Option<NonZeroUsize>,
-    ) -> Self {
+    pub fn with_max_payload_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_payload_bytes = limit;
         self
     }
 
     /// Sets the optional maximum number of extension entries.
     #[must_use]
-    pub fn with_max_extension_entries(
-        mut self,
-        limit: Option<NonZeroUsize>,
-    ) -> Self {
+    pub fn with_max_extension_entries(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_extension_entries = limit;
         self
     }
@@ -208,10 +193,7 @@ impl CodecLimits {
     ///
     /// This counts extension keys and their opaque byte values.
     #[must_use]
-    pub fn with_max_extension_bytes(
-        mut self,
-        limit: Option<NonZeroUsize>,
-    ) -> Self {
+    pub fn with_max_extension_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_extension_bytes = limit;
         self
     }
@@ -324,44 +306,24 @@ impl DistributedMessageCodec {
     /// - extension metadata exceeds its configured budget;
     /// - the encoded message exceeds its wire-size budget;
     /// - serialization fails.
-    pub fn encode(
-        &self,
-        message: &MessageEnvelope,
-    ) -> TransportResult<Vec<u8>> {
+    pub fn encode(&self, message: &MessageEnvelope) -> TransportResult<Vec<u8>> {
         message
             .validate()
-            .map_err(|error| {
-                Self::invalid_message(
-                    "encode",
-                    error.to_string(),
-                )
-            })?;
+            .map_err(|error| Self::invalid_message("encode", error.to_string()))?;
 
-        self.validate_message_budgets(
-            message.payload().len(),
-            message.extensions(),
-        )?;
+        self.validate_message_budgets(message.payload().len(), message.extensions())?;
 
-        let mut writer = BoundedWriter::new(
-            self.limits.max_wire_bytes,
-        );
+        let mut writer = BoundedWriter::new(self.limits.max_wire_bytes);
 
         match serde_json::to_writer(&mut writer, message) {
             Ok(()) => Ok(writer.into_inner()),
 
-            Err(error) if writer.budget_exceeded() => {
-                Err(Self::resource_exhausted(
-                    "encode",
-                    "encoded message exceeds the configured wire-size budget",
-                ))
-            }
+            Err(error) if writer.budget_exceeded() => Err(Self::resource_exhausted(
+                "encode",
+                "encoded message exceeds the configured wire-size budget",
+            )),
 
-            Err(error) => {
-                Err(Self::serialization_error(
-                    "encode",
-                    error.to_string(),
-                ))
-            }
+            Err(error) => Err(Self::serialization_error("encode", error.to_string())),
         }
     }
 
@@ -389,23 +351,13 @@ impl DistributedMessageCodec {
     /// - the protocol version is incompatible;
     /// - payload or extension budgets are exceeded;
     /// - message structural validation fails.
-    pub fn decode(
-        &self,
-        bytes: &[u8],
-    ) -> TransportResult<MessageEnvelope> {
+    pub fn decode(&self, bytes: &[u8]) -> TransportResult<MessageEnvelope> {
         self.validate_wire_size(bytes.len(), "decode")?;
 
-        let wire: WireMessageEnvelope =
-            serde_json::from_slice(bytes).map_err(|error| {
-                Self::deserialization_error(
-                    "decode",
-                    error.to_string(),
-                )
-            })?;
+        let wire: WireMessageEnvelope = serde_json::from_slice(bytes)
+            .map_err(|error| Self::deserialization_error("decode", error.to_string()))?;
 
-        self.validate_protocol_version(
-            wire.protocol_version(),
-        )?;
+        self.validate_protocol_version(wire.protocol_version())?;
 
         // Validate payload and extension budgets before converting
         // the wire DTO into an application-facing envelope.
@@ -415,17 +367,11 @@ impl DistributedMessageCodec {
         //
         // Wire DTO conversion performs the authoritative structural
         // validation.
-        let message = wire.into_envelope().map_err(|error| {
-            Self::invalid_message(
-                "decode",
-                error.to_string(),
-            )
-        })?;
+        let message = wire
+            .into_envelope()
+            .map_err(|error| Self::invalid_message("decode", error.to_string()))?;
 
-        self.validate_message_budgets(
-            message.payload().len(),
-            message.extensions(),
-        )?;
+        self.validate_message_budgets(message.payload().len(), message.extensions())?;
 
         Ok(message)
     }
@@ -434,45 +380,31 @@ impl DistributedMessageCodec {
     ///
     /// This is an envelope compatibility check, not a complete
     /// application protocol negotiation.
-    pub fn validate_protocol_version(
-        &self,
-        remote: ProtocolVersion,
-    ) -> TransportResult<()> {
+    pub fn validate_protocol_version(&self, remote: ProtocolVersion) -> TransportResult<()> {
         let compatible = match self.compatibility {
-            ProtocolCompatibility::Exact => {
-                self.local_version == remote
-            }
+            ProtocolCompatibility::Exact => self.local_version == remote,
 
-            ProtocolCompatibility::SameMajor => {
-                self.local_version.major() == remote.major()
-            }
+            ProtocolCompatibility::SameMajor => self.local_version.major() == remote.major(),
         };
 
         if compatible {
             Ok(())
         } else {
-            Err(
-                TransportError::with_context(
-                    TransportErrorKind::ProtocolIncompatible,
-                    DeliveryState::NotSent,
-                    TransportErrorContext::new()
-                        .with_operation("validate_protocol_version")
-                        .with_phase(TransportFailurePhase::Negotiation),
-                    format!(
-                        "incompatible distributed protocol version: local {}, remote {}",
-                        self.local_version,
-                        remote
-                    ),
-                )
-            )
+            Err(TransportError::with_context(
+                TransportErrorKind::ProtocolIncompatible,
+                DeliveryState::NotSent,
+                TransportErrorContext::new()
+                    .with_operation("validate_protocol_version")
+                    .with_phase(TransportFailurePhase::Negotiation),
+                format!(
+                    "incompatible distributed protocol version: local {}, remote {}",
+                    self.local_version, remote
+                ),
+            ))
         }
     }
 
-    fn validate_wire_size(
-        &self,
-        actual: usize,
-        operation: &'static str,
-    ) -> TransportResult<()> {
+    fn validate_wire_size(&self, actual: usize, operation: &'static str) -> TransportResult<()> {
         if let Some(limit) = self.limits.max_wire_bytes {
             if actual > limit.get() {
                 return Err(Self::resource_exhausted(
@@ -509,14 +441,11 @@ impl DistributedMessageCodec {
         }
 
         if let Some(limit) = self.limits.max_extension_bytes {
-            let total = extensions.iter().try_fold(
-                0usize,
-                |total, (key, value)| {
-                    total
-                        .checked_add(key.len())
-                        .and_then(|n| n.checked_add(value.len()))
-                },
-            );
+            let total = extensions.iter().try_fold(0usize, |total, (key, value)| {
+                total
+                    .checked_add(key.len())
+                    .and_then(|n| n.checked_add(value.len()))
+            });
 
             let total = total.ok_or_else(|| {
                 Self::resource_exhausted(
@@ -536,10 +465,7 @@ impl DistributedMessageCodec {
         Ok(())
     }
 
-    fn invalid_message(
-        operation: &'static str,
-        message: impl Into<String>,
-    ) -> TransportError {
+    fn invalid_message(operation: &'static str, message: impl Into<String>) -> TransportError {
         TransportError::with_context(
             TransportErrorKind::InvalidMessage,
             DeliveryState::NotSent,
@@ -550,10 +476,7 @@ impl DistributedMessageCodec {
         )
     }
 
-    fn serialization_error(
-        operation: &'static str,
-        message: impl Into<String>,
-    ) -> TransportError {
+    fn serialization_error(operation: &'static str, message: impl Into<String>) -> TransportError {
         TransportError::with_context(
             TransportErrorKind::SerializationFailure,
             DeliveryState::NotSent,
@@ -578,10 +501,7 @@ impl DistributedMessageCodec {
         )
     }
 
-    fn resource_exhausted(
-        operation: &'static str,
-        message: impl Into<String>,
-    ) -> TransportError {
+    fn resource_exhausted(operation: &'static str, message: impl Into<String>) -> TransportError {
         TransportError::with_context(
             TransportErrorKind::ResourceExhausted,
             DeliveryState::NotSent,
@@ -661,18 +581,10 @@ impl Write for BoundedWriter {
 mod tests {
     use super::*;
 
-    use crate::distributed::ids::{
-        CorrelationId,
-        MessageId,
-        ParticipantId,
-    };
+    use crate::distributed::ids::{CorrelationId, MessageId, ParticipantId};
 
     use crate::distributed::transport::messages::{
-        MessageEnvelope,
-        MessageEnvelopeParts,
-        MessageExtensions,
-        MessageKind,
-        MessageRole,
+        MessageEnvelope, MessageEnvelopeParts, MessageExtensions, MessageKind, MessageRole,
     };
 
     fn codec() -> DistributedMessageCodec {
@@ -687,19 +599,11 @@ mod tests {
         MessageEnvelope::new(MessageEnvelopeParts {
             protocol_version: ProtocolVersion::new(1, 0, 0),
             message_id: MessageId::new(1, 1).unwrap(),
-            kind: MessageKind::new(
-                "zamani",
-                "task_request",
-            )
-            .unwrap(),
+            kind: MessageKind::new("zamani", "task_request").unwrap(),
             role: MessageRole::Request,
             sender: ParticipantId::new(1, 2).unwrap(),
-            recipient: Some(
-                ParticipantId::new(1, 3).unwrap(),
-            ),
-            correlation_id: Some(
-                CorrelationId::new(1, 4).unwrap(),
-            ),
+            recipient: Some(ParticipantId::new(1, 3).unwrap()),
+            correlation_id: Some(CorrelationId::new(1, 4).unwrap()),
             in_reply_to: None,
             operation_id: None,
             task_id: None,
@@ -729,19 +633,14 @@ mod tests {
 
         let error = result.unwrap_err();
 
-        assert_eq!(
-            error.kind(),
-            TransportErrorKind::DeserializationFailure
-        );
+        assert_eq!(error.kind(), TransportErrorKind::DeserializationFailure);
     }
 
     #[test]
     fn rejects_incompatible_protocol_major() {
         let codec = codec();
 
-        let result = codec.validate_protocol_version(
-            ProtocolVersion::new(2, 0, 0),
-        );
+        let result = codec.validate_protocol_version(ProtocolVersion::new(2, 0, 0));
 
         assert!(result.is_err());
 
@@ -759,34 +658,23 @@ mod tests {
             CodecLimits::new(),
         );
 
-        assert!(
-            codec
-                .validate_protocol_version(
-                    ProtocolVersion::new(1, 1, 0)
-                )
-                .is_err()
-        );
+        assert!(codec
+            .validate_protocol_version(ProtocolVersion::new(1, 1, 0))
+            .is_err());
     }
 
     #[test]
     fn same_major_policy_accepts_minor_difference() {
         let codec = codec();
 
-        assert!(
-            codec
-                .validate_protocol_version(
-                    ProtocolVersion::new(1, 9, 4)
-                )
-                .is_ok()
-        );
+        assert!(codec
+            .validate_protocol_version(ProtocolVersion::new(1, 9, 4))
+            .is_ok());
     }
 
     #[test]
     fn rejects_wire_message_over_budget() {
-        let limits = CodecLimits::new()
-            .with_max_wire_bytes(
-                NonZeroUsize::new(8),
-            );
+        let limits = CodecLimits::new().with_max_wire_bytes(NonZeroUsize::new(8));
 
         let codec = DistributedMessageCodec::new(
             ProtocolVersion::new(1, 0, 0),
@@ -794,9 +682,7 @@ mod tests {
             limits,
         );
 
-        let result = codec.decode(
-            br#"{"message":"too large"}"#,
-        );
+        let result = codec.decode(br#"{"message":"too large"}"#);
 
         assert!(result.is_err());
 
@@ -808,10 +694,7 @@ mod tests {
 
     #[test]
     fn rejects_payload_over_budget() {
-        let limits = CodecLimits::new()
-            .with_max_payload_bytes(
-                NonZeroUsize::new(4),
-            );
+        let limits = CodecLimits::new().with_max_payload_bytes(NonZeroUsize::new(4));
 
         let codec = DistributedMessageCodec::new(
             ProtocolVersion::new(1, 0, 0),
@@ -836,15 +719,9 @@ mod tests {
         // Construct a second envelope through the existing authoritative
         // constructor so the test never bypasses message validation.
         let mut extensions = MessageExtensions::new();
-        extensions.insert(
-            "zamani.trace".to_owned(),
-            vec![1, 2, 3],
-        );
+        extensions.insert("zamani.trace".to_owned(), vec![1, 2, 3]);
 
-        extensions.insert(
-            "zamani.provenance".to_owned(),
-            vec![4, 5, 6],
-        );
+        extensions.insert("zamani.provenance".to_owned(), vec![4, 5, 6]);
 
         let mut parts = MessageEnvelopeParts {
             protocol_version: message.protocol_version(),
@@ -864,10 +741,7 @@ mod tests {
 
         message = MessageEnvelope::new(parts).unwrap();
 
-        let limits = CodecLimits::new()
-            .with_max_extension_entries(
-                NonZeroUsize::new(1),
-            );
+        let limits = CodecLimits::new().with_max_extension_entries(NonZeroUsize::new(1));
 
         let codec = DistributedMessageCodec::new(
             ProtocolVersion::new(1, 0, 0),
@@ -889,27 +763,16 @@ mod tests {
     fn rejects_extension_bytes_over_budget() {
         let mut extensions = MessageExtensions::new();
 
-        extensions.insert(
-            "zamani.trace".to_owned(),
-            vec![1, 2, 3, 4, 5],
-        );
+        extensions.insert("zamani.trace".to_owned(), vec![1, 2, 3, 4, 5]);
 
         let mut parts = MessageEnvelopeParts {
             protocol_version: ProtocolVersion::new(1, 0, 0),
             message_id: MessageId::new(1, 10).unwrap(),
-            kind: MessageKind::new(
-                "zamani",
-                "task_request",
-            )
-            .unwrap(),
+            kind: MessageKind::new("zamani", "task_request").unwrap(),
             role: MessageRole::Request,
             sender: ParticipantId::new(1, 11).unwrap(),
-            recipient: Some(
-                ParticipantId::new(1, 12).unwrap(),
-            ),
-            correlation_id: Some(
-                CorrelationId::new(1, 13).unwrap(),
-            ),
+            recipient: Some(ParticipantId::new(1, 12).unwrap()),
+            correlation_id: Some(CorrelationId::new(1, 13).unwrap()),
             in_reply_to: None,
             operation_id: None,
             task_id: None,
@@ -920,10 +783,7 @@ mod tests {
 
         let message = MessageEnvelope::new(parts).unwrap();
 
-        let limits = CodecLimits::new()
-            .with_max_extension_bytes(
-                NonZeroUsize::new(8),
-            );
+        let limits = CodecLimits::new().with_max_extension_bytes(NonZeroUsize::new(8));
 
         let codec = DistributedMessageCodec::new(
             ProtocolVersion::new(1, 0, 0),
@@ -943,9 +803,7 @@ mod tests {
 
     #[test]
     fn bounded_writer_never_exceeds_its_budget() {
-        let mut writer = BoundedWriter::new(
-            NonZeroUsize::new(4),
-        );
+        let mut writer = BoundedWriter::new(NonZeroUsize::new(4));
 
         writer.write_all(b"1234").unwrap();
 

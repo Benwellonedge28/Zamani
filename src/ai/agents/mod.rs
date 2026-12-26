@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -358,49 +357,26 @@ pub mod policies;
 // ============================================================================
 
 pub use definition::{
-    AgentDefinition,
-    AgentDefinitionError,
-    AgentDefinitionResult,
-    AgentInterface,
-    AgentInterfacePort,
-    AgentLifecycle,
-    AgentLifecycleState,
-    AgentLifecycleTransition,
-    AgentName,
-    AgentPortDirection,
-    AgentResponsibility,
-    QualifiedAgentName,
+    AgentDefinition, AgentDefinitionError, AgentDefinitionResult, AgentInterface,
+    AgentInterfacePort, AgentLifecycle, AgentLifecycleState, AgentLifecycleTransition, AgentName,
+    AgentPortDirection, AgentResponsibility, QualifiedAgentName,
 };
 
 // ============================================================================
 // AGENT CAPABILITY PUBLIC API
 // ============================================================================
 
-pub use capabilities::{
-    AgentCapabilitiesError,
-    AgentCapabilitiesResult,
-    AgentCapabilityProfile,
-};
+pub use capabilities::{AgentCapabilitiesError, AgentCapabilitiesResult, AgentCapabilityProfile};
 
 // ============================================================================
 // AGENT COMMUNICATION PUBLIC API
 // ============================================================================
 
 pub use communication::{
-    AgentCommunicationChannel,
-    AgentCommunicationEndpoint,
-    AgentCommunicationError,
-    AgentCommunicationProfile,
-    AgentCommunicationResult,
-    AgentCommunicationStream,
-    AgentMessageContract,
-    AgentMessageInvocation,
-    CommunicationName,
-    CommunicationReference,
-    CommunicationTypeRef,
-    CommunicationValueRef,
-    DeliveryGuarantee,
-    EndpointDirection,
+    AgentCommunicationChannel, AgentCommunicationEndpoint, AgentCommunicationError,
+    AgentCommunicationProfile, AgentCommunicationResult, AgentCommunicationStream,
+    AgentMessageContract, AgentMessageInvocation, CommunicationName, CommunicationReference,
+    CommunicationTypeRef, CommunicationValueRef, DeliveryGuarantee, EndpointDirection,
     OrderingGuarantee,
 };
 
@@ -409,19 +385,10 @@ pub use communication::{
 // ============================================================================
 
 pub use coordination::{
-    AgentCoordinationError,
-    AgentCoordinationGroup,
-    AgentCoordinationPlan,
-    AgentCoordinationRelationship,
-    AgentCoordinationResult,
-    AgentParticipation,
-    CoordinationName,
-    CoordinationReference,
-    CoordinationRelationshipKind,
-    CoordinationRole,
-    CoordinationStrategy,
-    ParticipationKind,
-    ParticipationRequirement,
+    AgentCoordinationError, AgentCoordinationGroup, AgentCoordinationPlan,
+    AgentCoordinationRelationship, AgentCoordinationResult, AgentParticipation, CoordinationName,
+    CoordinationReference, CoordinationRelationshipKind, CoordinationRole, CoordinationStrategy,
+    ParticipationKind, ParticipationRequirement,
 };
 
 // ============================================================================
@@ -429,28 +396,11 @@ pub use coordination::{
 // ============================================================================
 
 pub use planning::{
-    AgentPlan,
-    AgentPlanningError,
-    AgentPlanningResult,
-    PlanningAction,
-    PlanningAdaptation,
-    PlanningAlternative,
-    PlanningCapability,
-    PlanningCondition,
-    PlanningConditionKind,
-    PlanningConstraint,
-    PlanningDependency,
-    PlanningDependencyKind,
-    PlanningEvidence,
-    PlanningGoal,
-    PlanningName,
-    PlanningObjective,
-    PlanningPolicy,
-    PlanningProvenance,
-    PlanningReference,
-    PlanningRequirement,
-    PlanningStep,
-    PlanningStepId,
+    AgentPlan, AgentPlanningError, AgentPlanningResult, PlanningAction, PlanningAdaptation,
+    PlanningAlternative, PlanningCapability, PlanningCondition, PlanningConditionKind,
+    PlanningConstraint, PlanningDependency, PlanningDependencyKind, PlanningEvidence, PlanningGoal,
+    PlanningName, PlanningObjective, PlanningPolicy, PlanningProvenance, PlanningReference,
+    PlanningRequirement, PlanningStep, PlanningStepId,
 };
 
 // ============================================================================
@@ -458,17 +408,9 @@ pub use planning::{
 // ============================================================================
 
 pub use memory::{
-    AgentMemoryAccess,
-    AgentMemoryDeclaration,
-    AgentMemoryError,
-    AgentMemoryFuture,
-    AgentMemoryOperation,
-    AgentMemoryProfile,
-    AgentMemoryRecord,
-    AgentMemoryRequest,
-    AgentMemoryResponse,
-    AgentMemoryResult,
-    AgentMemoryProvider,
+    AgentMemoryAccess, AgentMemoryDeclaration, AgentMemoryError, AgentMemoryFuture,
+    AgentMemoryOperation, AgentMemoryProfile, AgentMemoryProvider, AgentMemoryRecord,
+    AgentMemoryRequest, AgentMemoryResponse, AgentMemoryResult,
 };
 
 // ============================================================================
@@ -476,23 +418,11 @@ pub use memory::{
 // ============================================================================
 
 pub use tools::{
-    AgentToolDefinition,
-    AgentToolError,
-    AgentToolFuture,
-    AgentToolInvocation,
-    AgentToolInvocationId,
-    AgentToolName,
-    AgentToolParameter,
-    AgentToolProvider,
-    AgentToolProviderReference,
-    AgentToolProvenanceReference,
-    AgentToolReference,
-    AgentToolResponse,
-    AgentToolResult,
-    AgentToolSchema,
-    AgentToolValueType,
+    AgentToolAuthorizationReference, AgentToolDefinition, AgentToolError, AgentToolFuture,
+    AgentToolInvocation, AgentToolInvocationId, AgentToolName, AgentToolParameter,
+    AgentToolProvenanceReference, AgentToolProvider, AgentToolProviderReference,
+    AgentToolReference, AgentToolResponse, AgentToolResult, AgentToolSchema, AgentToolValueType,
     AgentToolVersion,
-    AgentToolAuthorizationReference,
 };
 
 // ============================================================================
@@ -500,16 +430,9 @@ pub use tools::{
 // ============================================================================
 
 pub use policies::{
-    AgentPolicyArgument,
-    AgentPolicyBinding,
-    AgentPolicyBindingId,
-    AgentPolicyError,
-    AgentPolicyExpressionReference,
-    AgentPolicyReference,
-    AgentPolicyResult,
-    AgentPolicySet,
-    AgentPolicySubject,
-    AgentPolicyTargetReference,
+    AgentPolicyArgument, AgentPolicyBinding, AgentPolicyBindingId, AgentPolicyError,
+    AgentPolicyExpressionReference, AgentPolicyReference, AgentPolicyResult, AgentPolicySet,
+    AgentPolicySubject, AgentPolicyTargetReference,
 };
 
 // ============================================================================

@@ -48,12 +48,7 @@
 //! the corresponding authoritative verifier.
 
 use crate::zuir::ids::{BlockId, RegionId, ValueId};
-use crate::zuir::ir::block::{
-    BlockArgument,
-    BlockTerminator,
-    SwitchCase,
-    ZuirBlock,
-};
+use crate::zuir::ir::block::{BlockArgument, BlockTerminator, SwitchCase, ZuirBlock};
 use crate::zuir::ir::successor::Successor;
 use crate::zuir::schema::attributes::AttributeValue;
 use crate::zuir::schema::types::QualifiedName;
@@ -80,9 +75,7 @@ fn empty_block(raw: u128, region: u128) -> ZuirBlock {
 
 fn close_with_return(block: &mut ZuirBlock) {
     block
-        .set_terminator(BlockTerminator::Return {
-            values: Vec::new(),
-        })
+        .set_terminator(BlockTerminator::Return { values: Vec::new() })
         .expect("a return terminator should be accepted");
 }
 
@@ -97,15 +90,11 @@ fn successor_preserves_target_and_argument_order() {
     let second = value_id(102);
     let third = value_id(103);
 
-    let successor =
-        Successor::with_arguments(target, vec![first, second, third]);
+    let successor = Successor::with_arguments(target, vec![first, second, third]);
 
     assert_eq!(successor.target(), target);
     assert_eq!(successor.argument_count(), 3);
-    assert_eq!(
-        successor.arguments(),
-        &[first, second, third]
-    );
+    assert_eq!(successor.arguments(), &[first, second, third]);
     assert!(!successor.has_no_arguments());
 }
 
@@ -125,8 +114,7 @@ fn successor_allows_repeated_values_when_semantically_valid() {
     let target = block_id(12);
     let repeated = value_id(120);
 
-    let successor =
-        Successor::with_arguments(target, vec![repeated, repeated]);
+    let successor = Successor::with_arguments(target, vec![repeated, repeated]);
 
     assert_eq!(
         successor.arguments(),
@@ -138,15 +126,10 @@ fn successor_allows_repeated_values_when_semantically_valid() {
 #[test]
 fn successor_try_from_iter_preserves_order() {
     let target = block_id(13);
-    let values = [
-        value_id(131),
-        value_id(132),
-        value_id(133),
-        value_id(134),
-    ];
+    let values = [value_id(131), value_id(132), value_id(133), value_id(134)];
 
-    let successor = Successor::try_from_iter(target, values)
-        .expect("finite test iterator should be collected");
+    let successor =
+        Successor::try_from_iter(target, values).expect("finite test iterator should be collected");
 
     assert_eq!(successor.target(), target);
     assert_eq!(successor.arguments(), values);
@@ -236,14 +219,8 @@ fn switch_exposes_default_before_declared_cases() {
         selector: value_id(300),
         default_successor: Successor::new(default_block),
         cases: vec![
-            SwitchCase::new(
-                AttributeValue::Bool(true),
-                Successor::new(case_one_block),
-            ),
-            SwitchCase::new(
-                AttributeValue::Bool(false),
-                Successor::new(case_two_block),
-            ),
+            SwitchCase::new(AttributeValue::Bool(true), Successor::new(case_one_block)),
+            SwitchCase::new(AttributeValue::Bool(false), Successor::new(case_two_block)),
         ],
     };
 
@@ -279,15 +256,12 @@ fn extension_terminator_preserves_explicit_edges() {
     let first = block_id(41);
     let second = block_id(42);
 
-    let name = QualifiedName::new("vendor", "dispatch")
-        .expect("qualified extension name should be valid");
+    let name =
+        QualifiedName::new("vendor", "dispatch").expect("qualified extension name should be valid");
 
     let terminator = BlockTerminator::Extension {
         name,
-        successors: vec![
-            Successor::new(first),
-            Successor::new(second),
-        ],
+        successors: vec![Successor::new(first), Successor::new(second)],
     };
 
     terminator
@@ -325,8 +299,7 @@ fn block_can_be_created_under_a_region() {
 #[test]
 fn block_argument_preserves_value_and_type_identity() {
     let value = value_id(51);
-    let ty = crate::zuir::ids::TypeId::new(510)
-        .expect("test type ID must be nonzero");
+    let ty = crate::zuir::ids::TypeId::new(510).expect("test type ID must be nonzero");
 
     let argument = BlockArgument::new(value, ty);
 
@@ -341,14 +314,13 @@ fn block_argument_preserves_value_and_type_identity() {
 #[test]
 fn block_argument_role_must_be_validated() {
     let value = value_id(52);
-    let ty = crate::zuir::ids::TypeId::new(520)
-        .expect("test type ID must be nonzero");
+    let ty = crate::zuir::ids::TypeId::new(520).expect("test type ID must be nonzero");
 
-    let role = QualifiedName::new("core", "loop_index")
-        .expect("qualified argument role should be valid");
+    let role =
+        QualifiedName::new("core", "loop_index").expect("qualified argument role should be valid");
 
-    let argument = BlockArgument::with_role(value, ty, role)
-        .expect("valid role should be accepted");
+    let argument =
+        BlockArgument::with_role(value, ty, role).expect("valid role should be accepted");
 
     assert_eq!(
         argument.role().map(ToString::to_string),
@@ -379,10 +351,7 @@ fn block_terminator_can_be_replaced_during_explicit_rewrite() {
         .set_terminator(BlockTerminator::Unreachable)
         .expect("an explicit rewrite should replace the terminator");
 
-    assert!(matches!(
-        block.terminator(),
-        BlockTerminator::Unreachable
-    ));
+    assert!(matches!(block.terminator(), BlockTerminator::Unreachable));
 }
 
 // ---------------------------------------------------------------------------
@@ -395,14 +364,8 @@ fn switch_rejects_duplicate_case_values() {
         selector: value_id(700),
         default_successor: Successor::new(block_id(70)),
         cases: vec![
-            SwitchCase::new(
-                AttributeValue::Bool(true),
-                Successor::new(block_id(71)),
-            ),
-            SwitchCase::new(
-                AttributeValue::Bool(true),
-                Successor::new(block_id(72)),
-            ),
+            SwitchCase::new(AttributeValue::Bool(true), Successor::new(block_id(71))),
+            SwitchCase::new(AttributeValue::Bool(true), Successor::new(block_id(72))),
         ],
     };
 
@@ -439,21 +402,11 @@ fn switch_with_no_explicit_cases_still_has_default_edge() {
 
 #[test]
 fn successor_iteration_is_deterministic() {
-    let targets = [
-        block_id(901),
-        block_id(902),
-        block_id(903),
-        block_id(904),
-    ];
+    let targets = [block_id(901), block_id(902), block_id(903), block_id(904)];
 
     let terminator = BlockTerminator::Extension {
-        name: QualifiedName::new("vendor", "multiway")
-            .expect("valid extension name"),
-        successors: targets
-            .iter()
-            .copied()
-            .map(Successor::new)
-            .collect(),
+        name: QualifiedName::new("vendor", "multiway").expect("valid extension name"),
+        successors: targets.iter().copied().map(Successor::new).collect(),
     };
 
     let collect = || {
@@ -479,20 +432,14 @@ fn successor_argument_storage_grows_without_a_semantic_ceiling() {
         .saturating_mul(1024);
 
     let target = block_id(1000);
-    let arguments = (1..=count)
-        .map(|n| {
-            ValueId::new(n as u128)
-                .expect("generated test IDs are nonzero")
-        });
+    let arguments =
+        (1..=count).map(|n| ValueId::new(n as u128).expect("generated test IDs are nonzero"));
 
     let successor = Successor::try_from_iter(target, arguments)
         .expect("test collection should fit available resources");
 
     assert_eq!(successor.argument_count(), count);
-    assert_eq!(
-        successor.arguments().first().copied(),
-        Some(value_id(1))
-    );
+    assert_eq!(successor.arguments().first().copied(), Some(value_id(1)));
     assert_eq!(
         successor.arguments().last().copied(),
         Some(value_id(count as u128))

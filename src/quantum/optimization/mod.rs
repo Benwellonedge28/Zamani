@@ -390,7 +390,7 @@
 //! quantum::ir::validation
 //! ```
 //!
-//! Optimization consumes those facilities. 
+//! Optimization consumes those facilities.
 //!
 //! The optimizer must not duplicate their semantics.
 //!
@@ -504,7 +504,7 @@
 //! ```
 //!
 //! The quantum root explicitly defines benchmarking as a consumer/orchestration
-//! subsystem rather than a dependency of lower semantic layers. 
+//! subsystem rather than a dependency of lower semantic layers.
 //!
 //! # Integration with reproducibility
 //!
@@ -567,24 +567,24 @@
 //! └── verification/
 //! ```
 //!
-//! These files are already present in the repository. 
+//! These files are already present in the repository.
 //!
 //! The nested namespaces likewise already have their production module
 //! boundaries. For example, local optimization exposes cancellation,
 //! commutation, fusion, identity, inverse, peephole, rotation, and templates.
-//! 
+//!
 //!
 //! Fault-tolerant optimization contains Clifford+T, logical cost, magic-state,
-//! T-count, T-depth, and T-gate reduction components. 
+//! T-count, T-depth, and T-gate reduction components.
 //!
 //! Parameter optimization contains binding, constant folding, symbolic
-//! simplification, and general simplification. 
+//! simplification, and general simplification.
 //!
 //! Target optimization contains constraints, gate sets, target definitions,
-//! and target profiles. 
+//! and target profiles.
 //!
 //! Verification contains semantic, structural, randomized, exhaustive, and
-//! certificate-based verification. 
+//! certificate-based verification.
 //!
 //! # Public namespace policy
 //!
@@ -666,7 +666,7 @@
 //! `QuantumGate` definitions is not permitted in the production architecture.
 //!
 //! The current local namespace explicitly documents that it must not introduce
-//! an alternative quantum IR. 
+//! an alternative quantum IR.
 //!
 //! # Module declarations
 //!
@@ -1001,10 +1001,7 @@ mod architecture_tests {
 
     #[test]
     fn subsystem_identity_is_stable() {
-        assert_eq!(
-            OPTIMIZATION_SUBSYSTEM_ID,
-            "zamani.quantum.optimization"
-        );
+        assert_eq!(OPTIMIZATION_SUBSYSTEM_ID, "zamani.quantum.optimization");
     }
 
     #[test]
@@ -1020,10 +1017,7 @@ mod architecture_tests {
     #[test]
     fn canonical_ir_is_authoritative() {
         assert!(uses_canonical_quantum_ir());
-        assert_eq!(
-            canonical_ir_path(),
-            "crate::quantum::ir"
-        );
+        assert_eq!(canonical_ir_path(), "crate::quantum::ir");
     }
 
     #[test]
@@ -1051,30 +1045,18 @@ mod architecture_tests {
 
         for (index, capability) in all.iter().enumerate() {
             for other in all.iter().skip(index + 1) {
-                assert_ne!(
-                    capability.as_str(),
-                    other.as_str()
-                );
+                assert_ne!(capability.as_str(), other.as_str());
             }
         }
     }
 
     #[test]
     fn integration_boundaries_are_stable() {
-        assert_eq!(
-            routing_module_path(),
-            "crate::quantum::routing"
-        );
+        assert_eq!(routing_module_path(), "crate::quantum::routing");
 
-        assert_eq!(
-            scheduling_module_path(),
-            "crate::quantum::scheduling"
-        );
+        assert_eq!(scheduling_module_path(), "crate::quantum::scheduling");
 
-        assert_eq!(
-            benchmarking_module_path(),
-            "crate::quantum::benchmarking"
-        );
+        assert_eq!(benchmarking_module_path(), "crate::quantum::benchmarking");
 
         assert_eq!(
             error_correction_module_path(),

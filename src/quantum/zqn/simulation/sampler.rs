@@ -528,10 +528,7 @@ use std::marker::PhantomData;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
-use crate::quantum::zqn::probability::distribution::{
-    Distribution,
-    DistributionError,
-};
+use crate::quantum::zqn::probability::distribution::{Distribution, DistributionError};
 
 // =============================================================================
 // Public constants
@@ -595,9 +592,7 @@ pub enum SamplingError {
     ZeroSamplesNotAllowed,
 
     /// The requested count cannot be represented by the host collection type.
-    SampleCountOverflow {
-        requested: u128,
-    },
+    SampleCountOverflow { requested: u128 },
 
     /// Materialization was requested while policy allows only streaming.
     MaterializationForbidden,
@@ -607,18 +602,14 @@ pub enum SamplingError {
 
     /// The sampler received an invalid sampling probability from the
     /// mathematical layer.
-    InvalidSamplingProbability {
-        value: f64,
-    },
+    InvalidSamplingProbability { value: f64 },
 
     /// The random draw could not be mapped to a valid outcome.
     ///
     /// This should only occur if the distribution implementation violates its
     /// own invariants or if floating-point rounding creates an impossible
     /// terminal state.
-    NoOutcomeForDraw {
-        draw: f64,
-    },
+    NoOutcomeForDraw { draw: f64 },
 
     /// The configured seed could not be used to initialize the selected RNG.
     InvalidSeed,
@@ -652,16 +643,17 @@ impl fmt::Display for SamplingError {
             ),
 
             Self::NoOutcomeForDraw { draw } => {
-                write!(formatter, "random draw {draw} could not be mapped to an outcome")
+                write!(
+                    formatter,
+                    "random draw {draw} could not be mapped to an outcome"
+                )
             }
 
             Self::InvalidSeed => {
                 formatter.write_str("the supplied seed could not initialize the RNG")
             }
 
-            Self::IndexOverflow => {
-                formatter.write_str("sampling index cannot be represented")
-            }
+            Self::IndexOverflow => formatter.write_str("sampling index cannot be represented"),
         }
     }
 }
@@ -786,10 +778,7 @@ impl<R> Sampler<R> {
 
     /// Creates a sampler with an explicit policy.
     #[must_use]
-    pub const fn with_rng_and_policy(
-        rng: R,
-        policy: SamplingPolicy,
-    ) -> Self {
+    pub const fn with_rng_and_policy(rng: R, policy: SamplingPolicy) -> Self {
         Self {
             rng,
             next_index: SampleIndex::new(0),
@@ -837,10 +826,7 @@ where
     R: Rng,
 {
     /// Samples one observation.
-    pub fn sample<T>(
-        &mut self,
-        distribution: &Distribution<T>,
-    ) -> Result<Sample<T>, SamplingError>
+    pub fn sample<T>(&mut self, distribution: &Distribution<T>) -> Result<Sample<T>, SamplingError>
     where
         T: Clone,
     {
@@ -880,11 +866,8 @@ where
             return Err(SamplingError::MaterializationForbidden);
         }
 
-        let capacity =
-            usize::try_from(count)
-                .map_err(|_| SamplingError::SampleCountOverflow {
-                    requested: count,
-                })?;
+        let capacity = usize::try_from(count)
+            .map_err(|_| SamplingError::SampleCountOverflow { requested: count })?;
 
         let mut samples = Vec::new();
 
@@ -1010,15 +993,9 @@ impl SeededSampler {
 
     /// Creates a reproducible sampler with an explicit policy.
     #[must_use]
-    pub fn from_seed_with_policy(
-        seed: [u8; 32],
-        policy: SamplingPolicy,
-    ) -> Self {
+    pub fn from_seed_with_policy(seed: [u8; 32], policy: SamplingPolicy) -> Self {
         Self {
-            sampler: Sampler::with_rng_and_policy(
-                StdRng::from_seed(seed),
-                policy,
-            ),
+            sampler: Sampler::with_rng_and_policy(StdRng::from_seed(seed), policy),
             seed,
         }
     }
@@ -1049,10 +1026,7 @@ impl SeededSampler {
     }
 
     /// Samples one observation.
-    pub fn sample<T>(
-        &mut self,
-        distribution: &Distribution<T>,
-    ) -> Result<Sample<T>, SamplingError>
+    pub fn sample<T>(&mut self, distribution: &Distribution<T>) -> Result<Sample<T>, SamplingError>
     where
         T: Clone,
     {
@@ -1194,11 +1168,7 @@ where
 /// The caller should include the complete semantic identity in the domain and
 /// index inputs when constructing distributed execution streams.
 #[must_use]
-pub fn derive_stream_seed(
-    parent_seed: [u8; 32],
-    domain: u128,
-    index: u128,
-) -> [u8; 32] {
+pub fn derive_stream_seed(parent_seed: [u8; 32], domain: u128, index: u128) -> [u8; 32] {
     /*
      * SplitMix-style integer mixing is used solely to produce deterministic,
      * well-distributed independent-looking RNG seeds.
@@ -1299,11 +1269,7 @@ pub fn deterministic_stream_sampler(
     domain: u128,
     stream_index: u128,
 ) -> SeededSampler {
-    SeededSampler::from_seed(derive_stream_seed(
-        parent_seed,
-        domain,
-        stream_index,
-    ))
+    SeededSampler::from_seed(derive_stream_seed(parent_seed, domain, stream_index))
 }
 
 // =============================================================================
@@ -1377,14 +1343,8 @@ mod tests {
     use crate::quantum::zqn::probability::distribution::Distribution;
 
     fn binary_distribution() -> Distribution<bool> {
-        Distribution::from_weighted(
-            vec![
-                (false, 0.25),
-                (true, 0.75),
-            ],
-            1.0e-12,
-        )
-        .expect("valid binary distribution")
+        Distribution::from_weighted(vec![(false, 0.25), (true, 0.75)], 1.0e-12)
+            .expect("valid binary distribution")
     }
 
     #[test]
@@ -1418,10 +1378,7 @@ mod tests {
             .expect("sampling should succeed");
 
         for (expected, sample) in samples.iter().enumerate() {
-            assert_eq!(
-                sample.index,
-                SampleIndex::new(expected as u128)
-            );
+            assert_eq!(sample.index, SampleIndex::new(expected as u128));
         }
     }
 
@@ -1448,15 +1405,11 @@ mod tests {
             allow_zero_samples: false,
         };
 
-        let mut sampler =
-            SeededSampler::from_seed_with_policy([3_u8; 32], policy);
+        let mut sampler = SeededSampler::from_seed_with_policy([3_u8; 32], policy);
 
         let result = sampler.sample_n(&distribution, 0);
 
-        assert_eq!(
-            result,
-            Err(SamplingError::ZeroSamplesNotAllowed)
-        );
+        assert_eq!(result, Err(SamplingError::ZeroSamplesNotAllowed));
     }
 
     #[test]
@@ -1542,11 +1495,9 @@ mod tests {
 
         let parent = [12_u8; 32];
 
-        let mut first =
-            deterministic_stream_sampler(parent, 42, 100);
+        let mut first = deterministic_stream_sampler(parent, 42, 100);
 
-        let mut second =
-            deterministic_stream_sampler(parent, 42, 100);
+        let mut second = deterministic_stream_sampler(parent, 42, 100);
 
         let a = first
             .sample_n(&distribution, 512)
@@ -1565,11 +1516,9 @@ mod tests {
 
         let parent = [13_u8; 32];
 
-        let mut first =
-            deterministic_stream_sampler(parent, 42, 0);
+        let mut first = deterministic_stream_sampler(parent, 42, 0);
 
-        let mut second =
-            deterministic_stream_sampler(parent, 42, 1);
+        let mut second = deterministic_stream_sampler(parent, 42, 1);
 
         let a = first
             .sample_n(&distribution, 64)
@@ -1617,10 +1566,7 @@ mod tests {
     fn sample_index_checked_increment() {
         let index = SampleIndex::new(u128::MAX);
 
-        assert_eq!(
-            index.checked_next(),
-            Err(SamplingError::IndexOverflow)
-        );
+        assert_eq!(index.checked_next(), Err(SamplingError::IndexOverflow));
     }
 
     #[test]
@@ -1645,8 +1591,7 @@ mod tests {
             allow_zero_samples: true,
         };
 
-        let mut sampler =
-            SeededSampler::from_seed_with_policy([16_u8; 32], policy);
+        let mut sampler = SeededSampler::from_seed_with_policy([16_u8; 32], policy);
 
         assert_eq!(
             sampler.sample_n(&distribution, 1),
@@ -1663,8 +1608,7 @@ mod tests {
             allow_zero_samples: true,
         };
 
-        let mut sampler =
-            SeededSampler::from_seed_with_policy([17_u8; 32], policy);
+        let mut sampler = SeededSampler::from_seed_with_policy([17_u8; 32], policy);
 
         let mut stream = sampler
             .stream(&distribution, 4)

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -309,8 +308,7 @@ pub mod providers;
 // =============================================================================
 
 /// Stable identifier for the standard-library integration namespace.
-pub const INTEGRATION_NAMESPACE: &str =
-    "zamani.stdlib.integration";
+pub const INTEGRATION_NAMESPACE: &str = "zamani.stdlib.integration";
 
 /// Version of this aggregation module's integration contract.
 ///
@@ -369,26 +367,17 @@ mod tests {
 
     #[test]
     fn integration_namespace_is_stable() {
-        assert_eq!(
-            integration_namespace(),
-            "zamani.stdlib.integration"
-        );
+        assert_eq!(integration_namespace(), "zamani.stdlib.integration");
     }
 
     #[test]
     fn integration_api_version_is_nonzero() {
-        assert_ne!(
-            integration_api_version(),
-            0
-        );
+        assert_ne!(integration_api_version(), 0);
     }
 
     #[test]
     fn integration_version_matches_constant() {
-        assert_eq!(
-            integration_api_version(),
-            INTEGRATION_API_VERSION
-        );
+        assert_eq!(integration_api_version(), INTEGRATION_API_VERSION);
     }
 
     #[test]
@@ -397,59 +386,44 @@ mod tests {
 
         assert!(!invariants.is_empty());
 
-        assert!(
-            invariants.iter().any(|invariant| {
-                invariant.contains("grammar owns source syntax")
-            })
-        );
+        assert!(invariants
+            .iter()
+            .any(|invariant| { invariant.contains("grammar owns source syntax") }));
 
-        assert!(
-            invariants.iter().any(|invariant| {
-                invariant.contains("semantic subsystem owns source meaning")
-            })
-        );
+        assert!(invariants
+            .iter()
+            .any(|invariant| { invariant.contains("semantic subsystem owns source meaning") }));
 
-        assert!(
-            invariants.iter().any(|invariant| {
-                invariant.contains("no arbitrary universal hardware ceilings")
-            })
-        );
+        assert!(invariants
+            .iter()
+            .any(|invariant| { invariant.contains("no arbitrary universal hardware ceilings") }));
     }
 
     #[test]
     fn integration_does_not_define_an_independent_ir() {
-        fn accepts_program(
-            _: ir::StandardIrProgram<
-                ir::StandardIrModule<ir::StandardIrFunction>
-            >
-        ) {}
+        fn accepts_program(_: ir::StandardIrProgram<ir::StandardIrModule<ir::StandardIrFunction>>) {
+        }
 
         let _ = accepts_program;
     }
 
     #[test]
     fn canonical_compiler_api_is_exposed() {
-        fn accepts_compiler_api(
-            _: &compiler::CompilerApi
-        ) {}
+        fn accepts_compiler_api(_: &compiler::CompilerApi) {}
 
         let _ = accepts_compiler_api;
     }
 
     #[test]
     fn canonical_semantic_result_is_exposed() {
-        fn accepts_status(
-            _: semantic::SemanticStatus
-        ) {}
+        fn accepts_status(_: semantic::SemanticStatus) {}
 
         let _ = accepts_status;
     }
 
     #[test]
     fn provider_integration_preserves_existing_authorities() {
-        fn accepts_registry(
-            _: &providers::standard_library::ProviderRegistry
-        ) {}
+        fn accepts_registry(_: &providers::standard_library::ProviderRegistry) {}
 
         let _ = accepts_registry;
     }

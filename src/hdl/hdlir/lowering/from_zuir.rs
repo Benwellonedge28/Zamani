@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -122,28 +121,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
 use crate::hdl::hdlir::ids::{
-    HdlirIdAllocator,
-    HdlirIdSpaceExhausted,
-    HdlirOperationId,
-    HdlirTypeId,
-    HdlirValueId,
+    HdlirIdAllocator, HdlirIdSpaceExhausted, HdlirOperationId, HdlirTypeId, HdlirValueId,
 };
-use crate::hdl::hdlir::ir::operations::{
-    HdlirOperation,
-    OperationResult,
-};
-use crate::hdl::hdlir::ir::values::{
-    ValueDefinition,
-    ValueRecord,
-    ValueSemantics,
-    ValueTable,
-};
+use crate::hdl::hdlir::ir::operations::{HdlirOperation, OperationResult};
+use crate::hdl::hdlir::ir::values::{ValueDefinition, ValueRecord, ValueSemantics, ValueTable};
 use crate::hdl::hdlir::schema::registry::QualifiedName as HdlirQualifiedName;
 use crate::hdl::hdlir::version::HdlirVersion;
 use crate::zuir::ids::{
-    OperationId as ZuirOperationId,
-    TypeId as ZuirTypeId,
-    ValueId as ZuirValueId,
+    OperationId as ZuirOperationId, TypeId as ZuirTypeId, ValueId as ZuirValueId,
 };
 use crate::zuir::ir::operation::ZuirOperation;
 
@@ -163,10 +148,7 @@ pub struct ZuirLoweringOptions {
 impl ZuirLoweringOptions {
     /// Construct lowering options with explicit operational budgets.
     #[must_use]
-    pub const fn new(
-        max_operations: Option<u64>,
-        max_results: Option<u64>,
-    ) -> Self {
+    pub const fn new(max_operations: Option<u64>, max_results: Option<u64>) -> Self {
         Self {
             max_operations,
             max_results,
@@ -198,11 +180,12 @@ impl OperationMapping {
         schema_version: HdlirVersion,
         result_semantics: ValueSemantics,
     ) -> Result<Self, HdlirLoweringError> {
-        let target_name = HdlirQualifiedName::parse(target_name)
-            .map_err(|error| HdlirLoweringError::InvalidMapping {
+        let target_name = HdlirQualifiedName::parse(target_name).map_err(|error| {
+            HdlirLoweringError::InvalidMapping {
                 name: target_name.into(),
                 reason: error.to_string(),
-            })?;
+            }
+        })?;
 
         result_semantics
             .validate()
@@ -354,9 +337,7 @@ impl fmt::Display for HdlirLoweringError {
             Self::ResultCountUnrepresentable => {
                 f.write_str("ZUIR result count cannot be represented as u64")
             }
-            Self::ResultCountOverflow => {
-                f.write_str("ZUIR result count overflowed u64")
-            }
+            Self::ResultCountOverflow => f.write_str("ZUIR result count overflowed u64"),
             Self::ResultBudgetExceeded { requested, limit } => {
                 write!(
                     f,
@@ -368,7 +349,10 @@ impl fmt::Display for HdlirLoweringError {
                 write!(f, "invalid ZUIR operation {id}: {reason}")
             }
             Self::MissingOperationMapping { name } => {
-                write!(f, "no explicit HDLIR mapping exists for ZUIR operation `{name}`")
+                write!(
+                    f,
+                    "no explicit HDLIR mapping exists for ZUIR operation `{name}`"
+                )
             }
             Self::InvalidMapping { name, reason } => {
                 write!(f, "invalid HDLIR mapping for `{name}`: {reason}")
@@ -381,7 +365,10 @@ impl fmt::Display for HdlirLoweringError {
                 )
             }
             Self::DuplicateSourceValue { id } => {
-                write!(f, "ZUIR value identity {id} is defined or supplied more than once")
+                write!(
+                    f,
+                    "ZUIR value identity {id} is defined or supplied more than once"
+                )
             }
             Self::DuplicateExternalTargetValue { id } => {
                 write!(
@@ -406,9 +393,7 @@ impl fmt::Display for HdlirLoweringError {
             Self::OperationIdentityExhausted => {
                 f.write_str("HDLIR operation identity space exhausted")
             }
-            Self::ValueIdentityExhausted => {
-                f.write_str("HDLIR value identity space exhausted")
-            }
+            Self::ValueIdentityExhausted => f.write_str("HDLIR value identity space exhausted"),
             Self::DestinationConstruction { reason } => {
                 write!(f, "HDLIR destination construction failed: {reason}")
             }
@@ -570,15 +555,11 @@ pub fn from_zuir(
 
         for result in operation.results() {
             if !seen_source_values.insert(result.value()) {
-                return Err(HdlirLoweringError::DuplicateSourceValue {
-                    id: result.value(),
-                });
+                return Err(HdlirLoweringError::DuplicateSourceValue { id: result.value() });
             }
 
             if external_values.contains_key(&result.value()) {
-                return Err(HdlirLoweringError::DuplicateSourceValue {
-                    id: result.value(),
-                });
+                return Err(HdlirLoweringError::DuplicateSourceValue { id: result.value() });
             }
 
             if !type_mappings.contains_key(&result.ty()) {
@@ -596,9 +577,7 @@ pub fn from_zuir(
 
     for target_id in external_values.values().copied() {
         if !seen_external_targets.insert(target_id) {
-            return Err(HdlirLoweringError::DuplicateExternalTargetValue {
-                id: target_id,
-            });
+            return Err(HdlirLoweringError::DuplicateExternalTargetValue { id: target_id });
         }
     }
 
@@ -654,12 +633,12 @@ pub fn from_zuir(
         let mut target_operands = Vec::with_capacity(source_operation.operands().len());
 
         for operand in source_operation.operands() {
-            let target_value = *source_to_value
-                .get(&operand.value())
-                .ok_or(HdlirLoweringError::UnmappedOperand {
+            let target_value = *source_to_value.get(&operand.value()).ok_or(
+                HdlirLoweringError::UnmappedOperand {
                     operation: source_operation.id(),
                     value: operand.value(),
-                })?;
+                },
+            )?;
 
             target_operands.push(target_value);
         }
@@ -671,17 +650,14 @@ pub fn from_zuir(
                 .get(&source_result.value())
                 .expect("destination result ID was allocated during preflight");
 
-            let target_type_id = *type_mappings
-                .get(&source_result.ty())
-                .ok_or(HdlirLoweringError::MissingTypeMapping {
+            let target_type_id = *type_mappings.get(&source_result.ty()).ok_or(
+                HdlirLoweringError::MissingTypeMapping {
                     operation: source_operation.id(),
                     ty: source_result.ty(),
-                })?;
+                },
+            )?;
 
-            target_results.push(OperationResult::new(
-                target_value_id,
-                target_type_id,
-            ));
+            target_results.push(OperationResult::new(target_value_id, target_type_id));
 
             let record = ValueRecord::new(
                 target_value_id,
@@ -695,11 +671,11 @@ pub fn from_zuir(
                 reason: error.to_string(),
             })?;
 
-            output_values
-                .insert(record)
-                .map_err(|error| HdlirLoweringError::DestinationConstruction {
+            output_values.insert(record).map_err(|error| {
+                HdlirLoweringError::DestinationConstruction {
                     reason: error.to_string(),
-                })?;
+                }
+            })?;
         }
 
         let target_operation = HdlirOperation::new(
@@ -715,20 +691,20 @@ pub fn from_zuir(
             reason: error.to_string(),
         })?;
 
-        target_operation
-            .validate_structure()
-            .map_err(|error| HdlirLoweringError::DestinationConstruction {
+        target_operation.validate_structure().map_err(|error| {
+            HdlirLoweringError::DestinationConstruction {
                 reason: error.to_string(),
-            })?;
+            }
+        })?;
 
         output_operations.push(target_operation);
     }
 
-    output_values
-        .validate_structure()
-        .map_err(|error| HdlirLoweringError::DestinationConstruction {
+    output_values.validate_structure().map_err(|error| {
+        HdlirLoweringError::DestinationConstruction {
             reason: error.to_string(),
-        })?;
+        }
+    })?;
 
     Ok(ZuirLoweringOutput {
         operations: output_operations,
@@ -744,13 +720,11 @@ mod tests {
 
     #[test]
     fn empty_batch_lowers_without_inventing_operations() {
-        let mut operation_ids =
-            HdlirIdAllocator::<HdlirOperationId>::with_start(1)
-                .expect("one is a valid allocator start");
+        let mut operation_ids = HdlirIdAllocator::<HdlirOperationId>::with_start(1)
+            .expect("one is a valid allocator start");
 
-        let mut value_ids =
-            HdlirIdAllocator::<HdlirValueId>::with_start(1)
-                .expect("one is a valid allocator start");
+        let mut value_ids = HdlirIdAllocator::<HdlirValueId>::with_start(1)
+            .expect("one is a valid allocator start");
 
         let output = from_zuir(
             &[],
@@ -771,13 +745,11 @@ mod tests {
 
     #[test]
     fn zero_budgets_accept_an_empty_batch() {
-        let mut operation_ids =
-            HdlirIdAllocator::<HdlirOperationId>::with_start(1)
-                .expect("one is a valid allocator start");
+        let mut operation_ids = HdlirIdAllocator::<HdlirOperationId>::with_start(1)
+            .expect("one is a valid allocator start");
 
-        let mut value_ids =
-            HdlirIdAllocator::<HdlirValueId>::with_start(1)
-                .expect("one is a valid allocator start");
+        let mut value_ids = HdlirIdAllocator::<HdlirValueId>::with_start(1)
+            .expect("one is a valid allocator start");
 
         let options = ZuirLoweringOptions::new(Some(0), Some(0));
 

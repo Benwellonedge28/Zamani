@@ -232,16 +232,14 @@ pub fn verify_process_contract(
             // declares at least one event. Event-source resolution is global.
         }
         HdlirProcessKind::Protocol | HdlirProcessKind::Custom(_) => {
-            let verifier = extensions.ok_or_else(|| {
-                HdlirError::UnsupportedFeature {
-                    feature: DIALECT_NAME.to_owned(),
-                    operation: format!("{:?}", process.kind()),
-                    detail: Some(
-                        "protocol and custom process semantics require a \
+            let verifier = extensions.ok_or_else(|| HdlirError::UnsupportedFeature {
+                feature: DIALECT_NAME.to_owned(),
+                operation: format!("{:?}", process.kind()),
+                detail: Some(
+                    "protocol and custom process semantics require a \
                          registered, version-compatible extension verifier"
-                            .to_owned(),
-                    ),
-                }
+                        .to_owned(),
+                ),
             })?;
 
             verifier.verify_extension_process(process)?;
@@ -326,10 +324,7 @@ mod tests {
         let process = process(HdlirProcessKind::Protocol);
         let result = verify_process_contract(&process, None);
 
-        assert!(matches!(
-            result,
-            Err(HdlirError::UnsupportedFeature { .. })
-        ));
+        assert!(matches!(result, Err(HdlirError::UnsupportedFeature { .. })));
     }
 
     #[test]

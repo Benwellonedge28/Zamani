@@ -405,22 +405,10 @@ pub mod syndrome;
 // ---------------------------------------------------------------------------
 
 pub use interface::{
-    AncillaPreparation,
-    ClassicalDependency,
-    FeedbackRequirement,
-    QecDependency,
-    QecDependencyKind,
-    QecOperationId,
-    QecOperationKind,
-    QecPhase,
-    QecQubit,
-    QecRoundId,
-    QecSchedulingError,
-    QecSchedulingRequest,
-    QecSchedulingResult,
-    QecSynchronization,
+    AncillaPreparation, ClassicalDependency, FeedbackRequirement, QecDependency, QecDependencyKind,
+    QecOperation, QecOperationId, QecOperationKind, QecPhase, QecQubit, QecRoundId,
+    QecSchedulingError, QecSchedulingRequest, QecSchedulingResult, QecSynchronization,
     QecTimingRequirement,
-    QecOperation,
 };
 
 // ---------------------------------------------------------------------------
@@ -430,17 +418,9 @@ pub use interface::{
 pub use syndrome::{
     AncillaPreparation as SyndromeAncillaPreparation,
     ClassicalDependency as SyndromeClassicalDependency,
-    FeedbackRequirement as SyndromeFeedbackRequirement,
-    SyndromeBasis,
-    SyndromeCheckId,
-    SyndromeFeedback,
-    SyndromeMeasurementMode,
-    SyndromeQubit,
-    SyndromeQubitRole,
-    SyndromeResult,
-    SyndromeRound,
-    SyndromeSchedulingError,
-    SyndromeSchedulingPlan,
+    FeedbackRequirement as SyndromeFeedbackRequirement, SyndromeBasis, SyndromeCheckId,
+    SyndromeFeedback, SyndromeMeasurementMode, SyndromeQubit, SyndromeQubitRole, SyndromeResult,
+    SyndromeRound, SyndromeSchedulingError, SyndromeSchedulingPlan,
 };
 
 // ============================================================================

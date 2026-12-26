@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -81,21 +80,10 @@
 //! establish synthesis feasibility, physical timing closure, or target
 //! compatibility.
 
-use crate::hdl::hdlir::errors::{
-    HdlirBudgetKind,
-    HdlirError,
-    HdlirResult,
-};
+use crate::hdl::hdlir::errors::{HdlirBudgetKind, HdlirError, HdlirResult};
 use crate::hdl::hdlir::ids::HdlirClockDomainId;
-use crate::hdl::hdlir::ir::clocks::{
-    HdlirClockDomain,
-    HdlirClockDomains,
-    HdlirClockSource,
-};
-use crate::hdl::hdlir::ir::processes::{
-    HdlirProcess,
-    HdlirProcessTable,
-};
+use crate::hdl::hdlir::ir::clocks::{HdlirClockDomain, HdlirClockDomains, HdlirClockSource};
+use crate::hdl::hdlir::ir::processes::{HdlirProcess, HdlirProcessTable};
 
 /// Identifies the semantic role in which a clock source is referenced.
 ///
@@ -128,10 +116,7 @@ pub trait ClockVerificationContext {
     ///
     /// Return a structured error for missing ownership information, invalid
     /// scope, conflicting ownership, or malformed graph relationships.
-    fn validate_domain_scope(
-        &self,
-        domain: &HdlirClockDomain,
-    ) -> HdlirResult<()>;
+    fn validate_domain_scope(&self, domain: &HdlirClockDomain) -> HdlirResult<()>;
 
     /// Validate a clock or reset source in its declared role.
     ///
@@ -317,34 +302,26 @@ pub fn verify_clocks<C: ClockVerificationContext>(
 
         verifier.consume_work("validating a clock source")?;
         domain.source().validate_structure()?;
-        context.validate_source(
-            domain,
-            domain.source(),
-            ClockSourceRole::Clock,
-        )?;
+        context.validate_source(domain, domain.source(), ClockSourceRole::Clock)?;
         verifier.increment_clock_sources()?;
 
         if let Some(reset) = domain.reset() {
             verifier.consume_work("validating a reset source")?;
             reset.source().validate_structure()?;
-            context.validate_source(
-                domain,
-                reset.source(),
-                ClockSourceRole::Reset,
-            )?;
+            context.validate_source(domain, reset.source(), ClockSourceRole::Reset)?;
             verifier.increment_reset_sources()?;
         }
 
         if let Some(parent_id) = domain.parent() {
             verifier.consume_work("validating a parent clock relationship")?;
 
-            let parent = clock_domains.get(parent_id).ok_or_else(|| {
-                HdlirError::MissingEntity {
+            let parent = clock_domains
+                .get(parent_id)
+                .ok_or_else(|| HdlirError::MissingEntity {
                     entity_kind: "parent clock domain",
                     identity: parent_id.to_string(),
                     scope: Some(format!("clock domain {}", domain.id())),
-                }
-            })?;
+                })?;
 
             context.validate_parent_relationship(domain, parent)?;
             verifier.increment_parent_relationships()?;
@@ -359,13 +336,14 @@ pub fn verify_clocks<C: ClockVerificationContext>(
 
         let domain = match process.clock_domain() {
             Some(domain_id) => {
-                let domain = clock_domains.get(domain_id).ok_or_else(|| {
-                    HdlirError::MissingEntity {
-                        entity_kind: "HDLIR clock domain",
-                        identity: domain_id.to_string(),
-                        scope: Some(format!("process {}", process.id())),
-                    }
-                })?;
+                let domain =
+                    clock_domains
+                        .get(domain_id)
+                        .ok_or_else(|| HdlirError::MissingEntity {
+                            entity_kind: "HDLIR clock domain",
+                            identity: domain_id.to_string(),
+                            scope: Some(format!("process {}", process.id())),
+                        })?;
 
                 Some(domain)
             }
@@ -394,11 +372,7 @@ impl ClockVerifier {
         self.consume_many(1, operation)
     }
 
-    fn consume_many(
-        &mut self,
-        amount: u128,
-        operation: &'static str,
-    ) -> HdlirResult<()> {
+    fn consume_many(&mut self, amount: u128, operation: &'static str) -> HdlirResult<()> {
         let next = self.report.work_items.checked_add(amount).ok_or_else(|| {
             HdlirError::budget_exceeded(
                 HdlirBudgetKind::Verification,
@@ -520,10 +494,7 @@ impl ClockVerifier {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        ClockVerificationBudget,
-        ClockVerificationReport,
-    };
+    use super::{ClockVerificationBudget, ClockVerificationReport};
 
     #[test]
     fn default_budget_has_no_configured_work_cap() {
@@ -531,18 +502,12 @@ mod tests {
             ClockVerificationBudget::default(),
             ClockVerificationBudget::unbounded()
         );
-        assert_eq!(
-            ClockVerificationBudget::default().max_items,
-            None
-        );
+        assert_eq!(ClockVerificationBudget::default().max_items, None);
     }
 
     #[test]
     fn explicit_zero_budget_is_preserved() {
-        assert_eq!(
-            ClockVerificationBudget::new(0).max_items,
-            Some(0)
-        );
+        assert_eq!(ClockVerificationBudget::new(0).max_items, Some(0));
     }
 
     #[test]

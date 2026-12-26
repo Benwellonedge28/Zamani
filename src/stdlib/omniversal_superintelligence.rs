@@ -25,14 +25,23 @@ impl SuperintelligenceEngine {
     }
 
     pub fn scale_intelligence(&mut self) {
-        println!("[OSI] Initiating recursive intelligence scaling for level {:?}...", self.level);
+        println!(
+            "[OSI] Initiating recursive intelligence scaling for level {:?}...",
+            self.level
+        );
         self.recursive_scaling_factor *= 1000.0;
-        println!("  -> Current Scaling Factor: {}x", self.recursive_scaling_factor);
+        println!(
+            "  -> Current Scaling Factor: {}x",
+            self.recursive_scaling_factor
+        );
     }
 
     pub fn synchronize_multiversal_goals(&self) {
         println!("[OSI] Synchronizing cognitive goals across all divergent timelines...");
-        println!("  -> Causal consistency verified for level {:?}.", self.level);
+        println!(
+            "  -> Causal consistency verified for level {:?}.",
+            self.level
+        );
     }
 
     pub fn manifest_supreme_logic(&self) {

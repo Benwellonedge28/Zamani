@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Configuration contracts for the Zamani frontend parser.
@@ -387,10 +386,7 @@ impl ParserConfig {
     /// An empty identifier is rejected by `validate()`. This method does not
     /// register or load an extension.
     #[must_use]
-    pub fn with_enabled_extension(
-        mut self,
-        extension_id: impl Into<String>,
-    ) -> Self {
+    pub fn with_enabled_extension(mut self, extension_id: impl Into<String>) -> Self {
         self.enabled_extensions.insert(extension_id.into());
         self
     }
@@ -514,10 +510,7 @@ impl ParserConfigBuilder {
 
     /// Replaces the explicitly enabled extension set.
     #[must_use]
-    pub fn enabled_extensions(
-        mut self,
-        extension_ids: impl IntoIterator<Item = String>,
-    ) -> Self {
+    pub fn enabled_extensions(mut self, extension_ids: impl IntoIterator<Item = String>) -> Self {
         self.config.enabled_extensions = extension_ids.into_iter().collect();
         self
     }
@@ -677,9 +670,7 @@ mod tests {
 
     #[test]
     fn empty_extension_identifier_is_rejected() {
-        let result = ParserConfig::builder()
-            .enable_extension(" ")
-            .build();
+        let result = ParserConfig::builder().enable_extension(" ").build();
 
         assert_eq!(result, Err(ParserConfigError::EmptyExtensionId));
     }
@@ -705,10 +696,7 @@ mod tests {
             .enable_extension("vendor.quantum")
             .build();
 
-        assert_eq!(
-            result,
-            Err(ParserConfigError::ConflictingExtensionPolicies)
-        );
+        assert_eq!(result, Err(ParserConfigError::ConflictingExtensionPolicies));
     }
 
     #[test]
@@ -754,7 +742,11 @@ mod tests {
 
         assert_eq!(first, second);
         assert_eq!(
-            first.enabled_extensions.iter().map(String::as_str).collect::<Vec<_>>(),
+            first
+                .enabled_extensions
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
             vec!["vendor.alpha", "vendor.zeta"]
         );
     }

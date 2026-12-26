@@ -288,11 +288,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::frontend::ast::node::{
-    metadata::NodeMetadata,
-    node::Node,
-    node_id::NodeId,
-    node_kind::NodeKind,
-    source::Span,
+    metadata::NodeMetadata, node::Node, node_id::NodeId, node_kind::NodeKind, source::Span,
 };
 
 /// Structural errors specific to a [`BlockExpression`].
@@ -302,9 +298,7 @@ use crate::frontend::ast::node::{
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum BlockExpressionError {
     /// A child reference does not identify a valid AST node.
-    #[error(
-        "block expression child at index {index} has NodeId::INVALID"
-    )]
+    #[error("block expression child at index {index} has NodeId::INVALID")]
     InvalidChild {
         /// Source-order position of the invalid child.
         index: usize,
@@ -373,12 +367,7 @@ impl BlockExpression {
         Self::validate_children(&statements)?;
 
         Ok(Self {
-            node: Node::new(
-                id,
-                NodeKind::BlockExpression,
-                span,
-                metadata,
-            ),
+            node: Node::new(id, NodeKind::BlockExpression, span, metadata),
             statements,
         })
     }
@@ -397,12 +386,7 @@ impl BlockExpression {
         span: Span,
         statements: Vec<NodeId>,
     ) -> Result<Self, BlockExpressionError> {
-        Self::try_new(
-            id,
-            span,
-            statements,
-            NodeMetadata::default(),
-        )
+        Self::try_new(id, span, statements, NodeMetadata::default())
     }
 
     /// Constructs a block expression with explicit metadata.
@@ -533,10 +517,7 @@ impl BlockExpression {
     ///
     /// Returns [`BlockExpressionError::InvalidChild`] when `statement` is
     /// `NodeId::INVALID`.
-    pub fn push_statement(
-        &mut self,
-        statement: NodeId,
-    ) -> Result<(), BlockExpressionError> {
+    pub fn push_statement(&mut self, statement: NodeId) -> Result<(), BlockExpressionError> {
         if statement.is_invalid() {
             return Err(BlockExpressionError::InvalidChild {
                 index: self.statements.len(),
@@ -601,9 +582,7 @@ impl BlockExpression {
     /// Validation is deterministic and linear in the number of children.
     ///
     /// There is deliberately no maximum child count here.
-    fn validate_children(
-        statements: &[NodeId],
-    ) -> Result<(), BlockExpressionError> {
+    fn validate_children(statements: &[NodeId]) -> Result<(), BlockExpressionError> {
         for (index, statement) in statements.iter().copied().enumerate() {
             if statement.is_invalid() {
                 return Err(BlockExpressionError::InvalidChild { index });
@@ -635,20 +614,13 @@ mod tests {
 
     #[test]
     fn constructs_empty_block() {
-        let block = BlockExpression::new(
-            NodeId::new(1),
-            test_span(),
-            Vec::new(),
-        )
-        .expect("an empty block is structurally valid");
+        let block = BlockExpression::new(NodeId::new(1), test_span(), Vec::new())
+            .expect("an empty block is structurally valid");
 
         assert!(block.is_empty());
         assert_eq!(block.statement_count(), 0);
         assert!(block.validate().is_ok());
-        assert_eq!(
-            block.kind(),
-            &NodeKind::BlockExpression
-        );
+        assert_eq!(block.kind(), &NodeKind::BlockExpression);
     }
 
     #[test]
@@ -656,22 +628,14 @@ mod tests {
         let block = BlockExpression::new(
             NodeId::new(1),
             test_span(),
-            vec![
-                NodeId::new(2),
-                NodeId::new(3),
-                NodeId::new(4),
-            ],
+            vec![NodeId::new(2), NodeId::new(3), NodeId::new(4)],
         )
         .expect("valid block");
 
         assert_eq!(block.statement_count(), 3);
         assert_eq!(
             block.statements(),
-            &[
-                NodeId::new(2),
-                NodeId::new(3),
-                NodeId::new(4)
-            ]
+            &[NodeId::new(2), NodeId::new(3), NodeId::new(4)]
         );
     }
 
@@ -680,24 +644,15 @@ mod tests {
         let block = BlockExpression::new(
             NodeId::new(1),
             test_span(),
-            vec![
-                NodeId::new(7),
-                NodeId::new(3),
-                NodeId::new(11),
-            ],
+            vec![NodeId::new(7), NodeId::new(3), NodeId::new(11)],
         )
         .expect("valid block");
 
-        let children: Vec<NodeId> =
-            block.child_node_ids().collect();
+        let children: Vec<NodeId> = block.child_node_ids().collect();
 
         assert_eq!(
             children,
-            vec![
-                NodeId::new(7),
-                NodeId::new(3),
-                NodeId::new(11),
-            ]
+            vec![NodeId::new(7), NodeId::new(3), NodeId::new(11),]
         );
     }
 
@@ -706,100 +661,55 @@ mod tests {
         let result = BlockExpression::new(
             NodeId::new(1),
             test_span(),
-            vec![
-                NodeId::new(2),
-                NodeId::INVALID,
-                NodeId::new(4),
-            ],
+            vec![NodeId::new(2), NodeId::INVALID, NodeId::new(4)],
         );
 
-        assert_eq!(
-            result,
-            Err(BlockExpressionError::InvalidChild { index: 1 })
-        );
+        assert_eq!(result, Err(BlockExpressionError::InvalidChild { index: 1 }));
     }
 
     #[test]
     fn push_rejects_invalid_child() {
-        let mut block = BlockExpression::new(
-            NodeId::new(1),
-            test_span(),
-            Vec::new(),
-        )
-        .expect("valid block");
+        let mut block =
+            BlockExpression::new(NodeId::new(1), test_span(), Vec::new()).expect("valid block");
 
         let result = block.push_statement(NodeId::INVALID);
 
-        assert_eq!(
-            result,
-            Err(BlockExpressionError::InvalidChild { index: 0 })
-        );
+        assert_eq!(result, Err(BlockExpressionError::InvalidChild { index: 0 }));
         assert!(block.is_empty());
     }
 
     #[test]
     fn push_preserves_order() {
-        let mut block = BlockExpression::new(
-            NodeId::new(1),
-            test_span(),
-            Vec::new(),
-        )
-        .expect("valid block");
+        let mut block =
+            BlockExpression::new(NodeId::new(1), test_span(), Vec::new()).expect("valid block");
 
-        block
-            .push_statement(NodeId::new(10))
-            .expect("valid child");
+        block.push_statement(NodeId::new(10)).expect("valid child");
 
-        block
-            .push_statement(NodeId::new(20))
-            .expect("valid child");
+        block.push_statement(NodeId::new(20)).expect("valid child");
 
-        assert_eq!(
-            block.statements(),
-            &[NodeId::new(10), NodeId::new(20)]
-        );
+        assert_eq!(block.statements(), &[NodeId::new(10), NodeId::new(20)]);
     }
 
     #[test]
     fn replace_statements_is_transactional_on_failure() {
-        let mut block = BlockExpression::new(
-            NodeId::new(1),
-            test_span(),
-            vec![NodeId::new(2)],
-        )
-        .expect("valid block");
+        let mut block = BlockExpression::new(NodeId::new(1), test_span(), vec![NodeId::new(2)])
+            .expect("valid block");
 
-        let result = block.replace_statements(vec![
-            NodeId::new(3),
-            NodeId::INVALID,
-            NodeId::new(5),
-        ]);
+        let result =
+            block.replace_statements(vec![NodeId::new(3), NodeId::INVALID, NodeId::new(5)]);
 
-        assert_eq!(
-            result,
-            Err(BlockExpressionError::InvalidChild { index: 1 })
-        );
+        assert_eq!(result, Err(BlockExpressionError::InvalidChild { index: 1 }));
 
-        assert_eq!(
-            block.statements(),
-            &[NodeId::new(2)]
-        );
+        assert_eq!(block.statements(), &[NodeId::new(2)]);
     }
 
     #[test]
     fn remove_statement_is_safe_for_out_of_range_index() {
-        let mut block = BlockExpression::new(
-            NodeId::new(1),
-            test_span(),
-            vec![NodeId::new(2)],
-        )
-        .expect("valid block");
+        let mut block = BlockExpression::new(NodeId::new(1), test_span(), vec![NodeId::new(2)])
+            .expect("valid block");
 
         assert_eq!(block.remove_statement(99), None);
-        assert_eq!(
-            block.statements(),
-            &[NodeId::new(2)]
-        );
+        assert_eq!(block.statements(), &[NodeId::new(2)]);
     }
 
     #[test]
@@ -807,10 +717,7 @@ mod tests {
         let mut block = BlockExpression::new(
             NodeId::new(1),
             test_span(),
-            vec![
-                NodeId::new(2),
-                NodeId::new(3),
-            ],
+            vec![NodeId::new(2), NodeId::new(3)],
         )
         .expect("valid block");
 
@@ -825,10 +732,7 @@ mod tests {
         let block = BlockExpression::new(
             NodeId::new(1),
             test_span(),
-            vec![
-                NodeId::new(2),
-                NodeId::new(3),
-            ],
+            vec![NodeId::new(2), NodeId::new(3)],
         )
         .expect("valid block");
 
@@ -851,11 +755,7 @@ mod tests {
         let block = BlockExpression::new(
             NodeId::new(1),
             test_span(),
-            vec![
-                NodeId::new(2),
-                NodeId::new(3),
-                NodeId::new(4),
-            ],
+            vec![NodeId::new(2), NodeId::new(3), NodeId::new(4)],
         )
         .expect("valid block");
 
@@ -866,16 +766,10 @@ mod tests {
     fn large_dynamic_child_sequence_has_no_ast_defined_limit() {
         let count = 10_000usize;
 
-        let statements: Vec<NodeId> = (1..=count as u64)
-            .map(NodeId::new)
-            .collect();
+        let statements: Vec<NodeId> = (1..=count as u64).map(NodeId::new).collect();
 
-        let block = BlockExpression::new(
-            NodeId::new(count as u64 + 1),
-            test_span(),
-            statements,
-        )
-        .expect("large block should be accepted");
+        let block = BlockExpression::new(NodeId::new(count as u64 + 1), test_span(), statements)
+            .expect("large block should be accepted");
 
         assert_eq!(block.statement_count(), count);
         assert!(block.validate().is_ok());

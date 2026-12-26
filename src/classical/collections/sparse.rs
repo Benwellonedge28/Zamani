@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -96,10 +95,7 @@
 use core::fmt;
 
 use super::array::{
-    ClassicalArray,
-    ClassicalArrayError,
-    ClassicalArrayShape,
-    ClassicalArrayStorageKind,
+    ClassicalArray, ClassicalArrayError, ClassicalArrayShape, ClassicalArrayStorageKind,
 };
 
 /// Errors returned by sparse one-dimensional collection operations.
@@ -192,9 +188,7 @@ impl<T> ClassicalSparse<T> {
     ///
     /// Arrays with a rank other than one, dense storage, or unmaterialized
     /// storage are rejected rather than silently converted.
-    pub fn from_array(
-        array: ClassicalArray<T>,
-    ) -> Result<Self, ClassicalSparseError> {
+    pub fn from_array(array: ClassicalArray<T>) -> Result<Self, ClassicalSparseError> {
         let actual_rank = array.shape().rank();
 
         if actual_rank != 1 {
@@ -270,10 +264,7 @@ impl<T> ClassicalSparse<T> {
     ///
     /// This does not insert an absent entry. Use `insert` to create or replace
     /// a value at an index.
-    pub fn get_mut(
-        &mut self,
-        index: usize,
-    ) -> Result<Option<&mut T>, ClassicalSparseError> {
+    pub fn get_mut(&mut self, index: usize) -> Result<Option<&mut T>, ClassicalSparseError> {
         Ok(self.array.get_flat_mut(index)?)
     }
 
@@ -285,11 +276,7 @@ impl<T> ClassicalSparse<T> {
     /// This method does not densify the collection. As with the canonical
     /// `BTreeMap` storage, allocator-level failure is not guaranteed to be
     /// recoverable on stable Rust.
-    pub fn insert(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> Result<Option<T>, ClassicalSparseError> {
+    pub fn insert(&mut self, index: usize, value: T) -> Result<Option<T>, ClassicalSparseError> {
         Ok(self.array.set_flat(index, value)?)
     }
 
@@ -365,10 +352,7 @@ impl<T> From<ClassicalSparse<T>> for ClassicalArray<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::classical::collections::array::{
-        ClassicalArray,
-        ClassicalArrayShape,
-    };
+    use crate::classical::collections::array::{ClassicalArray, ClassicalArrayShape};
 
     #[test]
     fn new_creates_sparse_collection_without_entries() {
@@ -424,10 +408,7 @@ mod tests {
         assert!(matches!(
             sparse.insert(4, 99),
             Err(ClassicalSparseError::Array(
-                ClassicalArrayError::FlatIndexOutOfBounds {
-                    index: 4,
-                    size: 4
-                }
+                ClassicalArrayError::FlatIndexOutOfBounds { index: 4, size: 4 }
             ))
         ));
 
@@ -460,12 +441,12 @@ mod tests {
         sparse.insert(2, "first").unwrap();
         sparse.insert(17, "middle").unwrap();
 
-        let entries: Vec<_> = sparse.iter().map(|(index, value)| (index, *value)).collect();
+        let entries: Vec<_> = sparse
+            .iter()
+            .map(|(index, value)| (index, *value))
+            .collect();
 
-        assert_eq!(
-            entries,
-            vec![(2, "first"), (17, "middle"), (80, "last")]
-        );
+        assert_eq!(entries, vec![(2, "first"), (17, "middle"), (80, "last")]);
     }
 
     #[test]
@@ -554,10 +535,7 @@ mod tests {
         let mut sparse = ClassicalSparse::new(8).unwrap();
         sparse.insert(6, 42).unwrap();
 
-        assert_eq!(
-            sparse.as_array().get_flat(6),
-            Ok(Some(&42))
-        );
+        assert_eq!(sparse.as_array().get_flat(6), Ok(Some(&42)));
 
         let array: ClassicalArray<i32> = sparse.into_array();
         assert_eq!(array.storage_kind(), ClassicalArrayStorageKind::Sparse);

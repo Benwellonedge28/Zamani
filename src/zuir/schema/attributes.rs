@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -131,10 +130,7 @@ pub struct AttributeKey {
 
 impl AttributeKey {
     /// Construct a key from a namespace and local name.
-    pub fn new(
-        namespace: QualifiedName,
-        name: AttributeName,
-    ) -> Result<Self, AttributeError> {
+    pub fn new(namespace: QualifiedName, name: AttributeName) -> Result<Self, AttributeError> {
         namespace.validate()?;
         name.validate()?;
         Ok(Self { namespace, name })
@@ -329,7 +325,9 @@ impl AttributeValue {
     /// this value's structural validation.
     pub fn conforms_to(&self, schema: &SchemaType) -> Result<bool, AttributeError> {
         self.validate()?;
-        schema.validate().map_err(AttributeError::InvalidSchemaType)?;
+        schema
+            .validate()
+            .map_err(AttributeError::InvalidSchemaType)?;
 
         let mut pending: Vec<(&AttributeValue, &SchemaType)> = vec![(self, schema)];
 
@@ -352,19 +350,13 @@ impl AttributeValue {
                 SchemaType::Integer { signedness, width } => {
                     let integer = match value {
                         Self::Integer(v) => {
-                            if matches!(
-                                signedness,
-                                super::types::IntegerSignedness::Unsigned
-                            ) {
+                            if matches!(signedness, super::types::IntegerSignedness::Unsigned) {
                                 return Ok(false);
                             }
                             v.as_str()
                         }
                         Self::UnsignedInteger(v) => {
-                            if matches!(
-                                signedness,
-                                super::types::IntegerSignedness::Signed
-                            ) {
+                            if matches!(signedness, super::types::IntegerSignedness::Signed) {
                                 return Ok(false);
                             }
                             v.as_str()
@@ -395,9 +387,7 @@ impl AttributeValue {
                 SchemaType::Number => {
                     if !matches!(
                         value,
-                        Self::Integer(_)
-                            | Self::UnsignedInteger(_)
-                            | Self::Float64Bits(_)
+                        Self::Integer(_) | Self::UnsignedInteger(_) | Self::Float64Bits(_)
                     ) {
                         return Ok(false);
                     }
@@ -628,10 +618,7 @@ impl AttributeSchema {
     }
 
     /// Add a definition. Duplicate keys are rejected.
-    pub fn insert(
-        &mut self,
-        definition: AttributeDefinition,
-    ) -> Result<(), AttributeError> {
+    pub fn insert(&mut self, definition: AttributeDefinition) -> Result<(), AttributeError> {
         definition.validate()?;
         let key = definition.key.clone();
 
@@ -650,9 +637,7 @@ impl AttributeSchema {
     }
 
     /// Iterate over definitions in canonical key order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&AttributeKey, &AttributeDefinition)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&AttributeKey, &AttributeDefinition)> {
         self.definitions.iter()
     }
 
@@ -676,18 +661,14 @@ impl AttributeSchema {
     }
 
     /// Validate an attribute collection against this schema.
-    pub fn validate_values(
-        &self,
-        values: &AttributeSet,
-    ) -> Result<(), AttributeError> {
+    pub fn validate_values(&self, values: &AttributeSet) -> Result<(), AttributeError> {
         self.validate()?;
         values.validate_structure()?;
 
         for (key, items) in &values.values {
             match self.definitions.get(key) {
                 Some(definition) => {
-                    if definition.multiplicity() == AttributeMultiplicity::Single
-                        && items.len() > 1
+                    if definition.multiplicity() == AttributeMultiplicity::Single && items.len() > 1
                     {
                         return Err(AttributeError::MultiplicityViolation {
                             key: key.clone(),
@@ -697,9 +678,7 @@ impl AttributeSchema {
 
                     for item in items {
                         if !item.conforms_to(definition.value_type())? {
-                            return Err(AttributeError::ValueTypeMismatch {
-                                key: key.clone(),
-                            });
+                            return Err(AttributeError::ValueTypeMismatch { key: key.clone() });
                         }
                     }
                 }
@@ -746,11 +725,7 @@ impl AttributeSet {
 
     /// Insert one value for a key, preserving insertion order for repeated
     /// values. Schema multiplicity is checked later by `validate_against`.
-    pub fn push(
-        &mut self,
-        key: AttributeKey,
-        value: AttributeValue,
-    ) -> Result<(), AttributeError> {
+    pub fn push(&mut self, key: AttributeKey, value: AttributeValue) -> Result<(), AttributeError> {
         key.validate()?;
         value.validate()?;
         self.values.entry(key).or_default().push(value);
@@ -786,9 +761,7 @@ impl AttributeSet {
     }
 
     /// Iterate over all keys and their values in canonical key order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&AttributeKey, &[AttributeValue])> {
+    pub fn iter(&self) -> impl Iterator<Item = (&AttributeKey, &[AttributeValue])> {
         self.values
             .iter()
             .map(|(key, values)| (key, values.as_slice()))
@@ -818,10 +791,7 @@ impl AttributeSet {
     }
 
     /// Validate this collection against a schema.
-    pub fn validate_against(
-        &self,
-        schema: &AttributeSchema,
-    ) -> Result<(), AttributeError> {
+    pub fn validate_against(&self, schema: &AttributeSchema) -> Result<(), AttributeError> {
         schema.validate_values(self)
     }
 }
@@ -848,13 +818,8 @@ pub enum AttributeError {
     DefinitionKeyMismatch,
     UnknownAttribute(AttributeKey),
     MissingRequiredAttribute(AttributeKey),
-    MultiplicityViolation {
-        key: AttributeKey,
-        actual: usize,
-    },
-    ValueTypeMismatch {
-        key: AttributeKey,
-    },
+    MultiplicityViolation { key: AttributeKey, actual: usize },
+    ValueTypeMismatch { key: AttributeKey },
     UnresolvedSchemaReference,
     UnresolvedSymbolicConstraint,
     InvalidSchemaType(SchemaTypeError),
@@ -876,9 +841,7 @@ impl fmt::Display for AttributeError {
             Self::InvalidUnsignedInteger(value) => {
                 write!(f, "invalid canonical unsigned integer: {value:?}")
             }
-            Self::NonFiniteFloat => {
-                f.write_str("attribute floating-point value must be finite")
-            }
+            Self::NonFiniteFloat => f.write_str("attribute floating-point value must be finite"),
             Self::DuplicateDefinition(key) => {
                 write!(f, "duplicate attribute definition: {key}")
             }
@@ -892,10 +855,7 @@ impl fmt::Display for AttributeError {
                 write!(f, "missing required attribute: {key}")
             }
             Self::MultiplicityViolation { key, actual } => {
-                write!(
-                    f,
-                    "attribute {key} allows one value but received {actual}"
-                )
+                write!(f, "attribute {key} allows one value but received {actual}")
             }
             Self::ValueTypeMismatch { key } => {
                 write!(f, "attribute value does not conform to schema: {key}")
@@ -1008,10 +968,7 @@ fn integer_fits_width(value: &str, signed: bool, width: u128) -> bool {
     }
 }
 
-fn value_conforms_to(
-    value: &AttributeValue,
-    schema: &SchemaType,
-) -> Result<bool, AttributeError> {
+fn value_conforms_to(value: &AttributeValue, schema: &SchemaType) -> Result<bool, AttributeError> {
     // The common non-union path uses the public explicit-stack checker.
     // This helper handles unions by checking each alternative independently.
     if let SchemaType::Union { variants } = schema {
@@ -1040,8 +997,7 @@ mod tests {
 
     #[test]
     fn qualified_keys_are_validated_and_canonical() {
-        let value = AttributeKey::parse("core::optimization_level")
-            .expect("valid key");
+        let value = AttributeKey::parse("core::optimization_level").expect("valid key");
 
         assert_eq!(value.canonical_string(), "core::optimization_level");
         assert!(AttributeKey::parse("core::::bad").is_err());

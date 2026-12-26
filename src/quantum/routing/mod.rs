@@ -762,13 +762,9 @@ mod namespace_tests {
 
     #[test]
     fn routing_infrastructure_modules_are_reachable() {
-        let _ = std::any::TypeId::of::<
-            algorithms::RoutingAlgorithmCapabilities,
-        >();
+        let _ = std::any::TypeId::of::<algorithms::RoutingAlgorithmCapabilities>();
 
-        let _ = std::any::TypeId::of::<
-            moves::MoveKind,
-        >();
+        let _ = std::any::TypeId::of::<moves::MoveKind>();
     }
 
     #[test]

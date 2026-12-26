@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -144,9 +143,7 @@ impl std::error::Error for IdSpaceExhausted {}
 ///
 /// Implementations must preserve the nonzero invariant and must not assign
 /// meaning to the numeric value beyond identity within the documented scope.
-pub trait TypedId:
-    Copy + Eq + Ord + std::hash::Hash + fmt::Debug + Send + Sync + 'static
-{
+pub trait TypedId: Copy + Eq + Ord + std::hash::Hash + fmt::Debug + Send + Sync + 'static {
     /// Construct an ID from a validated nonzero value.
     ///
     /// This method is public because generic allocators need it. Callers
@@ -511,8 +508,7 @@ mod tests {
     fn serde_round_trip_preserves_id_value() {
         let original = FunctionId::new(123).expect("nonzero");
         let encoded = serde_json::to_string(&original).expect("serialize");
-        let decoded: FunctionId =
-            serde_json::from_str(&encoded).expect("deserialize");
+        let decoded: FunctionId = serde_json::from_str(&encoded).expect("deserialize");
 
         assert_eq!(decoded, original);
         assert_eq!(decoded.get(), 123);

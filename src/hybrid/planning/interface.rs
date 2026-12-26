@@ -86,23 +86,17 @@ use crate::hybrid::config::HybridConfig;
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::graph::edges::HybridEdgeSet;
 use crate::hybrid::graph::model::HybridGraph;
+use crate::hybrid::graph::verify::HybridSemanticResolver;
 use crate::hybrid::planning::plan::HybridPlan;
 use crate::hybrid::planning::validation::{
-    HybridPlanValidator,
-    PlanValidationMode,
-    PlanValidationReport,
+    HybridPlanValidator, PlanValidationMode, PlanValidationReport,
 };
-use crate::hybrid::resources::capabilities::{
-    HybridCapabilityView,
-    SemanticCapabilityRequirement,
-};
+use crate::hybrid::resources::capabilities::{HybridCapabilityView, SemanticCapabilityRequirement};
 use crate::hybrid::resources::constraints::HybridResourceConstraintReport;
 use crate::hybrid::resources::requirements::HybridResourceRequirements;
-use crate::hybrid::graph::verify::HybridSemanticResolver;
 
 /// Stable identifier for this interface contract.
-pub const HYBRID_PLANNING_INTERFACE_NAME: &str =
-    "zamani.hybrid.planning.interface";
+pub const HYBRID_PLANNING_INTERFACE_NAME: &str = "zamani.hybrid.planning.interface";
 
 /// Version of this in-memory interface contract.
 ///
@@ -316,9 +310,7 @@ impl<'a> HybridPlanningRequest<'a> {
 
     /// Returns the optional authoritative semantic resolver.
     #[must_use]
-    pub const fn semantic_resolver(
-        &self,
-    ) -> Option<&'a dyn HybridSemanticResolver> {
+    pub const fn semantic_resolver(&self) -> Option<&'a dyn HybridSemanticResolver> {
         self.semantic_resolver
     }
 }
@@ -455,32 +447,20 @@ impl CanonicalHybridPlanningInterface {
             .in_component("hybrid planning interface"));
         }
 
-        request
-            .capability_view
-            .validate()
-            .map_err(|error| {
-                HybridError::new(
-                    HybridErrorCode::InvalidRepresentation,
-                    format!("invalid capability-evidence view: {error}"),
-                )
-                .in_component("hybrid planning interface")
-            })?;
+        request.capability_view.validate().map_err(|error| {
+            HybridError::new(
+                HybridErrorCode::InvalidRepresentation,
+                format!("invalid capability-evidence view: {error}"),
+            )
+            .in_component("hybrid planning interface")
+        })?;
 
-        let plan = HybridPlan::from_graph(
-            request.graph,
-            request.edges,
-            request.config,
-        )
-        .map_err(|error| error.in_component("hybrid planning interface"))?;
+        let plan = HybridPlan::from_graph(request.graph, request.edges, request.config)
+            .map_err(|error| error.in_component("hybrid planning interface"))?;
 
         let validation = match request.validation_requirement {
             PlanningValidationRequirement::Structural => {
-                HybridPlanValidator::validate(
-                    &plan,
-                    request.graph,
-                    request.edges,
-                    request.config,
-                )?
+                HybridPlanValidator::validate(&plan, request.graph, request.edges, request.config)?
             }
             PlanningValidationRequirement::Semantic => {
                 let resolver = request.semantic_resolver.ok_or_else(|| {
@@ -557,13 +537,7 @@ mod tests {
 
     #[test]
     fn missing_capability_evidence_is_not_claimed_as_support() {
-        let readiness = PlanningReadiness::new(
-            true,
-            true,
-            false,
-            false,
-            true,
-        );
+        let readiness = PlanningReadiness::new(true, true, false, false, true);
 
         // Missing evidence remains visible to downstream feasibility checks.
         assert!(readiness.capability_evidence_present() == false);
@@ -572,13 +546,7 @@ mod tests {
 
     #[test]
     fn incomplete_or_blocking_resource_evidence_is_not_hidden() {
-        let readiness = PlanningReadiness::new(
-            false,
-            false,
-            true,
-            false,
-            false,
-        );
+        let readiness = PlanningReadiness::new(false, false, true, false, false);
 
         assert!(readiness.has_known_blockers());
         assert!(!readiness.resource_requirements_complete());

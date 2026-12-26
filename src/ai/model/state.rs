@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -153,20 +152,12 @@ use std::fmt;
 use crate::ai::ids::AiModelId;
 
 use crate::ai::model::definition::{
-    ModelDefinition,
-    ModelExpressionRef,
-    ModelMemberId,
-    ModelMemberPayload,
-    ModelMemberRole,
+    ModelDefinition, ModelExpressionRef, ModelMemberId, ModelMemberPayload, ModelMemberRole,
 };
 
 use crate::ai::version::AiModelSchemaVersion;
 
-use crate::frontend::semantic::types::ty::{
-    QualifiedName,
-    SemanticName,
-    SemanticType,
-};
+use crate::frontend::semantic::types::ty::{QualifiedName, SemanticName, SemanticType};
 
 // =============================================================================
 // State slot
@@ -201,11 +192,8 @@ impl ModelStateSlot {
         parent: Option<ModelMemberId>,
         initializer: Option<ModelExpressionRef>,
     ) -> Result<Self, ModelStateError> {
-        name.validate().map_err(|error| {
-            ModelStateError::InvalidStateName(
-                error.to_string(),
-            )
-        })?;
+        name.validate()
+            .map_err(|error| ModelStateError::InvalidStateName(error.to_string()))?;
 
         Ok(Self {
             member_id,
@@ -248,11 +236,9 @@ impl ModelStateSlot {
 
     /// Validate the local state-slot invariants.
     pub fn validate(&self) -> Result<(), ModelStateError> {
-        self.name.validate().map_err(|error| {
-            ModelStateError::InvalidStateName(
-                error.to_string(),
-            )
-        })
+        self.name
+            .validate()
+            .map_err(|error| ModelStateError::InvalidStateName(error.to_string()))
     }
 }
 
@@ -291,24 +277,17 @@ impl ModelStateSchema {
         schema_version: AiModelSchemaVersion,
         slots: Vec<ModelStateSlot>,
     ) -> Result<Self, ModelStateError> {
-        model_identity.validate().map_err(|error| {
-            ModelStateError::InvalidModelIdentity(
-                error.to_string(),
-            )
-        })?;
+        model_identity
+            .validate()
+            .map_err(|error| ModelStateError::InvalidModelIdentity(error.to_string()))?;
 
         let mut by_id = BTreeMap::new();
 
         for (index, slot) in slots.iter().enumerate() {
             slot.validate()?;
 
-            if by_id
-                .insert(slot.member_id.clone(), index)
-                .is_some()
-            {
-                return Err(
-                    ModelStateError::DuplicateStateIdentity,
-                );
+            if by_id.insert(slot.member_id.clone(), index).is_some() {
+                return Err(ModelStateError::DuplicateStateIdentity);
             }
         }
 
@@ -334,37 +313,24 @@ impl ModelStateSchema {
         schema_version: AiModelSchemaVersion,
         definition: &ModelDefinition,
     ) -> Result<Self, ModelStateError> {
-        definition.validate().map_err(|error| {
-            ModelStateError::InvalidModelDefinition(
-                error.to_string(),
-            )
-        })?;
+        definition
+            .validate()
+            .map_err(|error| ModelStateError::InvalidModelDefinition(error.to_string()))?;
 
         let mut slots = Vec::new();
 
         for member in &definition.members {
-            if !matches!(
-                &member.role,
-                ModelMemberRole::State
-            ) {
+            if !matches!(&member.role, ModelMemberRole::State) {
                 continue;
             }
 
             let (ty, initializer) = match &member.payload {
-                ModelMemberPayload::Typed {
-                    ty,
-                    initializer,
-                } => (
-                    ty.clone(),
-                    initializer.clone(),
-                ),
+                ModelMemberPayload::Typed { ty, initializer } => (ty.clone(), initializer.clone()),
 
                 _ => {
-                    return Err(
-                        ModelStateError::StateMustBeTyped {
-                            member: member.id.clone(),
-                        },
-                    );
+                    return Err(ModelStateError::StateMustBeTyped {
+                        member: member.id.clone(),
+                    });
                 }
             };
 
@@ -377,12 +343,7 @@ impl ModelStateSchema {
             )?);
         }
 
-        Self::new(
-            model_id,
-            definition.identity.clone(),
-            schema_version,
-            slots,
-        )
+        Self::new(model_id, definition.identity.clone(), schema_version, slots)
     }
 
     /// Return the model identity.
@@ -423,43 +384,30 @@ impl ModelStateSchema {
 
     /// Find a state slot by its canonical member identity.
     #[must_use]
-    pub fn get(
-        &self,
-        member_id: &ModelMemberId,
-    ) -> Option<&ModelStateSlot> {
-        self.by_id
-            .get(member_id)
-            .map(|index| &self.slots[*index])
+    pub fn get(&self, member_id: &ModelMemberId) -> Option<&ModelStateSlot> {
+        self.by_id.get(member_id).map(|index| &self.slots[*index])
     }
 
     /// Iterate over state slots in declaration order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &ModelStateSlot> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &ModelStateSlot> {
         self.slots.iter()
     }
 
     /// Validate schema structure and its derived index.
     pub fn validate(&self) -> Result<(), ModelStateError> {
-        self.model_identity.validate().map_err(|error| {
-            ModelStateError::InvalidModelIdentity(
-                error.to_string(),
-            )
-        })?;
+        self.model_identity
+            .validate()
+            .map_err(|error| ModelStateError::InvalidModelIdentity(error.to_string()))?;
 
         if self.by_id.len() != self.slots.len() {
-            return Err(
-                ModelStateError::IndexInconsistency,
-            );
+            return Err(ModelStateError::IndexInconsistency);
         }
 
         for (index, slot) in self.slots.iter().enumerate() {
             slot.validate()?;
 
             if self.by_id.get(&slot.member_id) != Some(&index) {
-                return Err(
-                    ModelStateError::IndexInconsistency,
-                );
+                return Err(ModelStateError::IndexInconsistency);
             }
         }
 
@@ -521,20 +469,13 @@ impl ModelStateTransition {
     }
 
     /// Validate the transition against a model state schema.
-    pub fn validate(
-        &self,
-        schema: &ModelStateSchema,
-    ) -> Result<(), ModelStateError> {
+    pub fn validate(&self, schema: &ModelStateSchema) -> Result<(), ModelStateError> {
         if schema.get(&self.source).is_none() {
-            return Err(
-                ModelStateError::UnknownTransitionSource,
-            );
+            return Err(ModelStateError::UnknownTransitionSource);
         }
 
         if schema.get(&self.destination).is_none() {
-            return Err(
-                ModelStateError::UnknownTransitionDestination,
-            );
+            return Err(ModelStateError::UnknownTransitionDestination);
         }
 
         Ok(())
@@ -629,15 +570,9 @@ impl RuntimeStateReference {
         let provider = provider.into();
         let handle = handle.into();
 
-        validate_reference_text(
-            "runtime state provider",
-            &provider,
-        )?;
+        validate_reference_text("runtime state provider", &provider)?;
 
-        validate_reference_text(
-            "runtime state handle",
-            &handle,
-        )?;
+        validate_reference_text("runtime state handle", &handle)?;
 
         Ok(Self {
             model_id,
@@ -682,10 +617,7 @@ impl RuntimeStateReference {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuntimeStateBindings {
     model_id: AiModelId,
-    bindings: BTreeMap<
-        ModelMemberId,
-        RuntimeStateReference,
-    >,
+    bindings: BTreeMap<ModelMemberId, RuntimeStateReference>,
 }
 
 impl RuntimeStateBindings {
@@ -703,23 +635,17 @@ impl RuntimeStateBindings {
 
         for reference in references {
             if reference.model_id != schema.model_id {
-                return Err(
-                    ModelStateError::RuntimeModelMismatch,
-                );
+                return Err(ModelStateError::RuntimeModelMismatch);
             }
 
             if schema.get(&reference.slot_id).is_none() {
-                return Err(
-                    ModelStateError::UnknownRuntimeStateSlot,
-                );
+                return Err(ModelStateError::UnknownRuntimeStateSlot);
             }
 
             let slot_id = reference.slot_id.clone();
 
             if bindings.insert(slot_id, reference).is_some() {
-                return Err(
-                    ModelStateError::DuplicateRuntimeBinding,
-                );
+                return Err(ModelStateError::DuplicateRuntimeBinding);
             }
         }
 
@@ -737,10 +663,7 @@ impl RuntimeStateBindings {
 
     /// Find a runtime reference for a state slot.
     #[must_use]
-    pub fn get(
-        &self,
-        slot_id: &ModelMemberId,
-    ) -> Option<&RuntimeStateReference> {
+    pub fn get(&self, slot_id: &ModelMemberId) -> Option<&RuntimeStateReference> {
         self.bindings.get(slot_id)
     }
 
@@ -757,38 +680,23 @@ impl RuntimeStateBindings {
     }
 
     /// Iterate over runtime bindings in deterministic identity order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<
-        Item = (&ModelMemberId, &RuntimeStateReference),
-    > {
+    pub fn iter(&self) -> impl Iterator<Item = (&ModelMemberId, &RuntimeStateReference)> {
         self.bindings.iter()
     }
 
     /// Validate bindings against a model state schema.
-    pub fn validate(
-        &self,
-        schema: &ModelStateSchema,
-    ) -> Result<(), ModelStateError> {
+    pub fn validate(&self, schema: &ModelStateSchema) -> Result<(), ModelStateError> {
         if self.model_id != schema.model_id {
-            return Err(
-                ModelStateError::RuntimeModelMismatch,
-            );
+            return Err(ModelStateError::RuntimeModelMismatch);
         }
 
         for (slot_id, reference) in &self.bindings {
             if schema.get(slot_id).is_none() {
-                return Err(
-                    ModelStateError::UnknownRuntimeStateSlot,
-                );
+                return Err(ModelStateError::UnknownRuntimeStateSlot);
             }
 
-            if reference.slot_id != *slot_id
-                || reference.model_id != self.model_id
-            {
-                return Err(
-                    ModelStateError::RuntimeBindingInconsistency,
-                );
+            if reference.slot_id != *slot_id || reference.model_id != self.model_id {
+                return Err(ModelStateError::RuntimeBindingInconsistency);
             }
         }
 
@@ -813,9 +721,7 @@ pub struct StateCheckpointSchema {
 
 impl StateCheckpointSchema {
     /// Create a checkpoint schema description from a validated model schema.
-    pub fn from_schema(
-        schema: &ModelStateSchema,
-    ) -> Result<Self, ModelStateError> {
+    pub fn from_schema(schema: &ModelStateSchema) -> Result<Self, ModelStateError> {
         schema.validate()?;
 
         Ok(Self {
@@ -837,14 +743,8 @@ impl StateCheckpointSchema {
 
     /// Compare this checkpoint schema with a current model state schema.
     #[must_use]
-    pub fn compare(
-        &self,
-        current: &ModelStateSchema,
-    ) -> CheckpointCompatibilityReport {
-        compare_state_schemas(
-            current,
-            &self.schema,
-        )
+    pub fn compare(&self, current: &ModelStateSchema) -> CheckpointCompatibilityReport {
+        compare_state_schemas(current, &self.schema)
     }
 }
 
@@ -866,29 +766,19 @@ pub enum StateSchemaDifference {
     SchemaVersionMismatch,
 
     /// A state slot exists in the current model but not in the checkpoint.
-    AddedStateSlot {
-        slot: ModelMemberId,
-    },
+    AddedStateSlot { slot: ModelMemberId },
 
     /// A checkpoint contains a state slot absent from the current model.
-    RemovedStateSlot {
-        slot: ModelMemberId,
-    },
+    RemovedStateSlot { slot: ModelMemberId },
 
     /// A state slot has a different semantic type.
-    StateTypeChanged {
-        slot: ModelMemberId,
-    },
+    StateTypeChanged { slot: ModelMemberId },
 
     /// A state slot has a different semantic name.
-    StateNameChanged {
-        slot: ModelMemberId,
-    },
+    StateNameChanged { slot: ModelMemberId },
 
     /// A state slot has a different parent region.
-    StateParentChanged {
-        slot: ModelMemberId,
-    },
+    StateParentChanged { slot: ModelMemberId },
 }
 
 /// Result of logical checkpoint state-schema compatibility analysis.
@@ -930,56 +820,42 @@ pub fn compare_state_schemas(
     let mut differences = Vec::new();
 
     if current.model_id != checkpoint.model_id {
-        differences.push(
-            StateSchemaDifference::ModelIdentityMismatch,
-        );
+        differences.push(StateSchemaDifference::ModelIdentityMismatch);
     }
 
     if current.model_identity != checkpoint.model_identity {
-        differences.push(
-            StateSchemaDifference::ModelDeclarationMismatch,
-        );
+        differences.push(StateSchemaDifference::ModelDeclarationMismatch);
     }
 
     if current.schema_version != checkpoint.schema_version {
-        differences.push(
-            StateSchemaDifference::SchemaVersionMismatch,
-        );
+        differences.push(StateSchemaDifference::SchemaVersionMismatch);
     }
 
     for current_slot in &current.slots {
         match checkpoint.get(&current_slot.member_id) {
             None => {
-                differences.push(
-                    StateSchemaDifference::AddedStateSlot {
-                        slot: current_slot.member_id.clone(),
-                    },
-                );
+                differences.push(StateSchemaDifference::AddedStateSlot {
+                    slot: current_slot.member_id.clone(),
+                });
             }
 
             Some(checkpoint_slot) => {
                 if current_slot.ty != checkpoint_slot.ty {
-                    differences.push(
-                        StateSchemaDifference::StateTypeChanged {
-                            slot: current_slot.member_id.clone(),
-                        },
-                    );
+                    differences.push(StateSchemaDifference::StateTypeChanged {
+                        slot: current_slot.member_id.clone(),
+                    });
                 }
 
                 if current_slot.name != checkpoint_slot.name {
-                    differences.push(
-                        StateSchemaDifference::StateNameChanged {
-                            slot: current_slot.member_id.clone(),
-                        },
-                    );
+                    differences.push(StateSchemaDifference::StateNameChanged {
+                        slot: current_slot.member_id.clone(),
+                    });
                 }
 
                 if current_slot.parent != checkpoint_slot.parent {
-                    differences.push(
-                        StateSchemaDifference::StateParentChanged {
-                            slot: current_slot.member_id.clone(),
-                        },
-                    );
+                    differences.push(StateSchemaDifference::StateParentChanged {
+                        slot: current_slot.member_id.clone(),
+                    });
                 }
             }
         }
@@ -987,11 +863,9 @@ pub fn compare_state_schemas(
 
     for checkpoint_slot in &checkpoint.slots {
         if current.get(&checkpoint_slot.member_id).is_none() {
-            differences.push(
-                StateSchemaDifference::RemovedStateSlot {
-                    slot: checkpoint_slot.member_id.clone(),
-                },
-            );
+            differences.push(StateSchemaDifference::RemovedStateSlot {
+                slot: checkpoint_slot.member_id.clone(),
+            });
         }
     }
 
@@ -1022,9 +896,7 @@ pub enum ModelStateError {
     DuplicateStateIdentity,
 
     /// A model state member does not have a typed declaration.
-    StateMustBeTyped {
-        member: ModelMemberId,
-    },
+    StateMustBeTyped { member: ModelMemberId },
 
     /// A state transition references an unknown source.
     UnknownTransitionSource,
@@ -1045,46 +917,29 @@ pub enum ModelStateError {
     RuntimeBindingInconsistency,
 
     /// An identifying runtime reference is empty or malformed.
-    InvalidReference {
-        field: &'static str,
-    },
+    InvalidReference { field: &'static str },
 
     /// A derived index does not match its underlying collection.
     IndexInconsistency,
 }
 
 impl fmt::Display for ModelStateError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidModelDefinition(message) => {
-                write!(
-                    formatter,
-                    "invalid AI model definition: {message}"
-                )
+                write!(formatter, "invalid AI model definition: {message}")
             }
 
             Self::InvalidModelIdentity(message) => {
-                write!(
-                    formatter,
-                    "invalid AI model identity: {message}"
-                )
+                write!(formatter, "invalid AI model identity: {message}")
             }
 
             Self::InvalidStateName(message) => {
-                write!(
-                    formatter,
-                    "invalid AI model state name: {message}"
-                )
+                write!(formatter, "invalid AI model state name: {message}")
             }
 
             Self::DuplicateStateIdentity => {
-                write!(
-                    formatter,
-                    "duplicate AI model state identity"
-                )
+                write!(formatter, "duplicate AI model state identity")
             }
 
             Self::StateMustBeTyped { member } => {
@@ -1123,10 +978,7 @@ impl fmt::Display for ModelStateError {
             }
 
             Self::DuplicateRuntimeBinding => {
-                write!(
-                    formatter,
-                    "duplicate runtime binding for an AI state slot"
-                )
+                write!(formatter, "duplicate runtime binding for an AI state slot")
             }
 
             Self::RuntimeBindingInconsistency => {
@@ -1137,17 +989,11 @@ impl fmt::Display for ModelStateError {
             }
 
             Self::InvalidReference { field } => {
-                write!(
-                    formatter,
-                    "invalid or empty {field}"
-                )
+                write!(formatter, "invalid or empty {field}")
             }
 
             Self::IndexInconsistency => {
-                write!(
-                    formatter,
-                    "AI model state index is inconsistent"
-                )
+                write!(formatter, "AI model state index is inconsistent")
             }
         }
     }
@@ -1159,18 +1005,9 @@ impl Error for ModelStateError {}
 // Validation helpers
 // =============================================================================
 
-fn validate_reference_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ModelStateError> {
-    if value.trim().is_empty()
-        || value.chars().any(char::is_control)
-    {
-        return Err(
-            ModelStateError::InvalidReference {
-                field,
-            },
-        );
+fn validate_reference_text(field: &'static str, value: &str) -> Result<(), ModelStateError> {
+    if value.trim().is_empty() || value.chars().any(char::is_control) {
+        return Err(ModelStateError::InvalidReference { field });
     }
 
     Ok(())
@@ -1189,18 +1026,12 @@ mod tests {
     }
 
     fn slot_id() -> ModelMemberId {
-        ModelMemberId::new("model.state.counter")
-            .expect("valid state member identity")
+        ModelMemberId::new("model.state.counter").expect("valid state member identity")
     }
 
     #[test]
     fn runtime_reference_rejects_empty_provider() {
-        let result = RuntimeStateReference::new(
-            model_id(),
-            slot_id(),
-            "",
-            "runtime.handle",
-        );
+        let result = RuntimeStateReference::new(model_id(), slot_id(), "", "runtime.handle");
 
         assert!(matches!(
             result,
@@ -1212,12 +1043,7 @@ mod tests {
 
     #[test]
     fn runtime_reference_rejects_empty_handle() {
-        let result = RuntimeStateReference::new(
-            model_id(),
-            slot_id(),
-            "runtime.provider",
-            "",
-        );
+        let result = RuntimeStateReference::new(model_id(), slot_id(), "runtime.provider", "");
 
         assert!(matches!(
             result,
@@ -1237,80 +1063,48 @@ mod tests {
         )
         .expect("valid runtime reference");
 
-        assert_eq!(
-            reference.provider(),
-            "runtime.provider"
-        );
+        assert_eq!(reference.provider(), "runtime.provider");
 
-        assert_eq!(
-            reference.handle(),
-            "opaque://state/123"
-        );
+        assert_eq!(reference.handle(), "opaque://state/123");
 
-        assert_eq!(
-            reference.model_id(),
-            model_id()
-        );
+        assert_eq!(reference.model_id(), model_id());
     }
 
     #[test]
     fn runtime_reference_rejects_control_characters() {
-        let result = RuntimeStateReference::new(
-            model_id(),
-            slot_id(),
-            "runtime\nprovider",
-            "state.handle",
-        );
+        let result =
+            RuntimeStateReference::new(model_id(), slot_id(), "runtime\nprovider", "state.handle");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn state_transition_preserves_canonical_expression_reference() {
-        let expression = ModelExpressionRef::new(
-            "semantic.expression.update_counter",
-        )
-        .expect("valid expression reference");
+        let expression = ModelExpressionRef::new("semantic.expression.update_counter")
+            .expect("valid expression reference");
 
         let source = slot_id();
 
-        let transition = ModelStateTransition::new(
-            source.clone(),
-            source.clone(),
-            expression.clone(),
-        );
+        let transition =
+            ModelStateTransition::new(source.clone(), source.clone(), expression.clone());
 
-        assert_eq!(
-            transition.source(),
-            &source
-        );
+        assert_eq!(transition.source(), &source);
 
-        assert_eq!(
-            transition.destination(),
-            &source
-        );
+        assert_eq!(transition.destination(), &source);
 
-        assert_eq!(
-            transition.expression(),
-            &expression
-        );
+        assert_eq!(transition.expression(), &expression);
     }
 
     #[test]
     fn checkpoint_report_exposes_incompatibilities() {
         let report = CheckpointCompatibilityReport {
             compatible: false,
-            differences: vec![
-                StateSchemaDifference::SchemaVersionMismatch,
-            ],
+            differences: vec![StateSchemaDifference::SchemaVersionMismatch],
         };
 
         assert!(!report.is_compatible());
 
-        assert_eq!(
-            report.differences().len(),
-            1
-        );
+        assert_eq!(report.differences().len(), 1);
     }
 
     #[test]

@@ -263,10 +263,7 @@ impl Default for NodeId {
 
 impl fmt::Debug for NodeId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_tuple("NodeId")
-            .field(&self.get())
-            .finish()
+        formatter.debug_tuple("NodeId").field(&self.get()).finish()
     }
 }
 
@@ -398,9 +395,7 @@ impl NodeIdAllocator {
     /// independently allocated AST fragments.
     #[inline]
     pub fn starting_at(first: NodeId) -> Self {
-        Self {
-            next: first.get(),
-        }
+        Self { next: first.get() }
     }
 
     /// Creates an allocator from a raw starting value.
@@ -438,10 +433,7 @@ impl NodeIdAllocator {
     /// The operation is atomic with respect to this allocator: if the entire
     /// requested range cannot be represented, the allocator is left unchanged.
     #[inline]
-    pub fn allocate_range(
-        &mut self,
-        count: u64,
-    ) -> Result<NodeIdRange, NodeIdAllocationError> {
+    pub fn allocate_range(&mut self, count: u64) -> Result<NodeIdRange, NodeIdAllocationError> {
         if count == 0 {
             return Ok(NodeIdRange::empty());
         }
@@ -456,9 +448,7 @@ impl NodeIdAllocator {
         // The next allocation after the requested range must also be
         // representable.  If the range ends at u64::MAX, this allocator is
         // exhausted after the range, which is a valid state.
-        self.next = end_value
-            .checked_add(1)
-            .unwrap_or(u64::MAX);
+        self.next = end_value.checked_add(1).unwrap_or(u64::MAX);
 
         Ok(NodeIdRange {
             start,
@@ -675,10 +665,7 @@ mod tests {
     #[test]
     fn zero_is_not_a_valid_node_id() {
         assert_eq!(NodeId::new(0), None);
-        assert!(matches!(
-            NodeId::try_from(0),
-            Err(NodeIdParseError::Zero)
-        ));
+        assert!(matches!(NodeId::try_from(0), Err(NodeIdParseError::Zero)));
     }
 
     #[test]
@@ -783,10 +770,7 @@ mod tests {
 
     #[test]
     fn zero_text_is_rejected() {
-        assert!(matches!(
-            "0".parse::<NodeId>(),
-            Err(NodeIdParseError::Zero)
-        ));
+        assert!(matches!("0".parse::<NodeId>(), Err(NodeIdParseError::Zero)));
     }
 
     #[test]
@@ -802,7 +786,10 @@ mod tests {
         let id = NodeId::new(u64::MAX - 1).expect("valid ID");
 
         assert_eq!(id.checked_next().expect("next").get(), u64::MAX);
-        assert_eq!(NodeId::new(u64::MAX).expect("valid ID").checked_next(), None);
+        assert_eq!(
+            NodeId::new(u64::MAX).expect("valid ID").checked_next(),
+            None
+        );
     }
 
     #[test]

@@ -465,7 +465,12 @@ impl NamedType {
             return false;
         }
 
-        if self.path.segments().iter().any(|segment| segment.is_empty()) {
+        if self
+            .path
+            .segments()
+            .iter()
+            .any(|segment| segment.is_empty())
+        {
             return false;
         }
 
@@ -491,12 +496,12 @@ impl NamedType {
         }
 
         for (index, argument) in self.arguments.iter().enumerate() {
-            argument
-                .validate(policy)
-                .map_err(|source| NamedTypeValidationError::InvalidArgument {
+            argument.validate(policy).map_err(|source| {
+                NamedTypeValidationError::InvalidArgument {
                     index,
                     source: Box::new(source),
-                })?;
+                }
+            })?;
         }
 
         Ok(())
@@ -563,7 +568,10 @@ impl fmt::Display for NamedTypeValidationError {
             Self::EmptyPath => formatter.write_str("named type path cannot be empty"),
 
             Self::EmptyPathSegment { index } => {
-                write!(formatter, "named type path contains an empty segment at index {index}")
+                write!(
+                    formatter,
+                    "named type path contains an empty segment at index {index}"
+                )
             }
 
             Self::InvalidArgument { index, source } => {
@@ -604,10 +612,7 @@ pub fn named_path(path: TypePath) -> NamedType {
 /// Generic arguments remain source-level `TypeExpr` values and are not
 /// resolved here.
 #[must_use]
-pub fn named_with_arguments(
-    path: TypePath,
-    arguments: Vec<TypeExpr>,
-) -> NamedType {
+pub fn named_with_arguments(path: TypePath, arguments: Vec<TypeExpr>) -> NamedType {
     NamedType::with_arguments(path, arguments)
 }
 
@@ -663,10 +668,7 @@ mod tests {
             arguments: vec![TypeExpr::Identifier(TypePath::single("Int"))],
         };
 
-        let outer = NamedType::with_arguments(
-            TypePath::single("Container"),
-            vec![inner],
-        );
+        let outer = NamedType::with_arguments(TypePath::single("Container"), vec![inner]);
 
         assert_eq!(outer.to_string(), "Container<Vec<Int>>");
     }
@@ -693,10 +695,7 @@ mod tests {
 
         let result = ty.validate(Default::default());
 
-        assert_eq!(
-            result,
-            Err(NamedTypeValidationError::EmptyPath)
-        );
+        assert_eq!(result, Err(NamedTypeValidationError::EmptyPath));
     }
 
     #[test]
@@ -737,10 +736,7 @@ mod tests {
 
     #[test]
     fn schema_version_is_stable() {
-        assert_eq!(
-            NamedType::schema_version(),
-            NAMED_TYPE_SCHEMA_VERSION
-        );
+        assert_eq!(NamedType::schema_version(), NAMED_TYPE_SCHEMA_VERSION);
     }
 
     #[test]

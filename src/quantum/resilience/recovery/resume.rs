@@ -275,18 +275,14 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use crate::quantum::resilience::planning::action::{
-    ActionKind,
-    RecoveryAction,
-};
+use crate::quantum::resilience::planning::action::{ActionKind, RecoveryAction};
 
 // ============================================================================
 // Stable schema
 // ============================================================================
 
 /// Stable schema identifier for the resume contract.
-pub const RESUME_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.recovery.resume";
+pub const RESUME_SCHEMA_ID: &str = "zamani.quantum.resilience.recovery.resume";
 
 /// Semantic version of the resume contract.
 pub const RESUME_SCHEMA_VERSION: u16 = 1;
@@ -308,9 +304,7 @@ impl ResumeId {
         let value = value.into();
 
         if value.trim().is_empty() {
-            return Err(ResumeError::InvalidIdentity {
-                field: "resume_id",
-            });
+            return Err(ResumeError::InvalidIdentity { field: "resume_id" });
         }
 
         Ok(Self(value))
@@ -434,9 +428,7 @@ impl TargetId {
         let value = value.into();
 
         if value.trim().is_empty() {
-            return Err(ResumeError::InvalidIdentity {
-                field: "target_id",
-            });
+            return Err(ResumeError::InvalidIdentity { field: "target_id" });
         }
 
         Ok(Self(value))
@@ -626,9 +618,7 @@ impl ResumeTarget {
     /// Validates the structural target contract.
     pub fn validate(&self) -> Result<(), ResumeError> {
         if self.target_id.as_str().is_empty() {
-            return Err(ResumeError::InvalidTarget {
-                field: "target_id",
-            });
+            return Err(ResumeError::InvalidTarget { field: "target_id" });
         }
 
         if self.ir_schema_version.trim().is_empty() {
@@ -660,20 +650,15 @@ impl ResumeTarget {
     #[must_use]
     pub fn supports_boundary(&self, boundary: ResumeBoundaryKind) -> bool {
         match boundary {
-            ResumeBoundaryKind::ProgramStart
-            | ResumeBoundaryKind::ExecutionBoundary => self.runtime_reconstruction_supported,
-
-            ResumeBoundaryKind::MeasurementBoundary => {
-                self.measurement_resume_supported
+            ResumeBoundaryKind::ProgramStart | ResumeBoundaryKind::ExecutionBoundary => {
+                self.runtime_reconstruction_supported
             }
 
-            ResumeBoundaryKind::LogicalBoundary => {
-                self.logical_resume_supported
-            }
+            ResumeBoundaryKind::MeasurementBoundary => self.measurement_resume_supported,
 
-            ResumeBoundaryKind::ProviderSupportedSnapshot => {
-                self.provider_snapshot_supported
-            }
+            ResumeBoundaryKind::LogicalBoundary => self.logical_resume_supported,
+
+            ResumeBoundaryKind::ProviderSupportedSnapshot => self.provider_snapshot_supported,
 
             ResumeBoundaryKind::ReconstructibleRuntimeState => {
                 self.runtime_reconstruction_supported
@@ -884,40 +869,28 @@ impl ResumeRequest {
 
     /// Supplies authorization.
     #[must_use]
-    pub fn with_authorization(
-        mut self,
-        authorization: ResumeAuthorization,
-    ) -> Self {
+    pub fn with_authorization(mut self, authorization: ResumeAuthorization) -> Self {
         self.authorization = authorization;
         self
     }
 
     /// Supplies validated boundary status.
     #[must_use]
-    pub fn with_boundary_validity(
-        mut self,
-        validity: BoundaryValidity,
-    ) -> Self {
+    pub fn with_boundary_validity(mut self, validity: BoundaryValidity) -> Self {
         self.boundary_validity = validity;
         self
     }
 
     /// Supplies the logical semantic fingerprint.
     #[must_use]
-    pub fn with_semantic_fingerprint(
-        mut self,
-        fingerprint: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn with_semantic_fingerprint(mut self, fingerprint: impl Into<Arc<str>>) -> Self {
         self.semantic_fingerprint = Some(fingerprint.into());
         self
     }
 
     /// Supplies provenance.
     #[must_use]
-    pub fn with_provenance_reference(
-        mut self,
-        reference: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn with_provenance_reference(mut self, reference: impl Into<Arc<str>>) -> Self {
         self.provenance_reference = Some(reference.into());
         self
     }
@@ -942,10 +915,7 @@ impl ResumeRequest {
             return Err(ResumeError::InvalidBoundary);
         }
 
-        if !self
-            .target
-            .supports_boundary(self.checkpoint.boundary_kind)
-        {
+        if !self.target.supports_boundary(self.checkpoint.boundary_kind) {
             return Err(ResumeError::TargetIncompatible {
                 reason: "target does not support requested resume boundary",
             });
@@ -958,11 +928,7 @@ impl ResumeRequest {
             });
         }
 
-        if self
-            .checkpoint
-            .execution_id
-            != self.execution_id
-        {
+        if self.checkpoint.execution_id != self.execution_id {
             return Err(ResumeError::ExecutionMismatch);
         }
 
@@ -970,10 +936,7 @@ impl ResumeRequest {
             return Err(ResumeError::ProgramMismatch);
         }
 
-        if self
-            .semantic_fingerprint
-            .is_none()
-        {
+        if self.semantic_fingerprint.is_none() {
             return Err(ResumeError::MissingSemanticFingerprint);
         }
 
@@ -1157,10 +1120,7 @@ impl ResumeVerification {
     /// Returns whether the result is accepted.
     #[must_use]
     pub const fn is_accepted(&self) -> bool {
-        matches!(
-            self,
-            Self::Accepted { .. } | Self::AcceptedDegraded { .. }
-        )
+        matches!(self, Self::Accepted { .. } | Self::AcceptedDegraded { .. })
     }
 }
 
@@ -1269,10 +1229,7 @@ impl ResumeCancellation for NeverCancel {
 /// This adapter belongs to `resilience::checkpoint::*`.
 pub trait ResumeCheckpointValidator: Send + Sync {
     /// Validates integrity, compatibility and restorability.
-    fn validate(
-        &self,
-        request: &ResumeRequest,
-    ) -> Result<(), ResumeError>;
+    fn validate(&self, request: &ResumeRequest) -> Result<(), ResumeError>;
 }
 
 // ============================================================================
@@ -1284,10 +1241,7 @@ pub trait ResumeCheckpointValidator: Send + Sync {
 /// This adapter belongs to policy/security infrastructure.
 pub trait ResumeAuthorizer: Send + Sync {
     /// Authorizes the requested continuation.
-    fn authorize(
-        &self,
-        request: &ResumeRequest,
-    ) -> Result<(), ResumeError>;
+    fn authorize(&self, request: &ResumeRequest) -> Result<(), ResumeError>;
 }
 
 // ============================================================================
@@ -1331,10 +1285,7 @@ pub trait ResumeVerifier: Send + Sync {
 /// This must never be responsible for deciding semantic correctness.
 pub trait ResumeProvenance: Send + Sync {
     /// Records the beginning of the resume operation.
-    fn record_started(
-        &self,
-        request: &ResumeRequest,
-    ) -> Result<(), ResumeError>;
+    fn record_started(&self, request: &ResumeRequest) -> Result<(), ResumeError>;
 
     /// Records the continuation result.
     fn record_completed(
@@ -1367,10 +1318,7 @@ where
     /// Creates a controller with non-cancelling operation and no-op
     /// provenance.
     #[must_use]
-    pub fn new(
-        executor: Arc<E>,
-        verifier: Arc<V>,
-    ) -> Self {
+    pub fn new(executor: Arc<E>, verifier: Arc<V>) -> Self {
         Self {
             executor,
             verifier,
@@ -1421,10 +1369,7 @@ where
     /// 12. provenance completion.
     ///
     /// No accepted result can bypass verification.
-    pub fn resume(
-        &self,
-        request: &ResumeRequest,
-    ) -> Result<ResumeOutcome, ResumeError> {
+    pub fn resume(&self, request: &ResumeRequest) -> Result<ResumeOutcome, ResumeError> {
         request.validate()?;
 
         if self.cancellation.is_cancelled() {
@@ -1444,10 +1389,7 @@ where
             boundary_id: request.checkpoint.boundary_id.clone(),
             boundary_kind: request.checkpoint.boundary_kind,
             state_kind: request.checkpoint.state_kind,
-            execution_position: request
-                .checkpoint
-                .execution_position
-                .clone(),
+            execution_position: request.checkpoint.execution_position.clone(),
             target_id: request.target.target_id.clone(),
             deterministic: request.deterministic,
             deadline: request.deadline,
@@ -1457,12 +1399,11 @@ where
                 .ok_or(ResumeError::MissingProvenance)?,
         };
 
-        let execution = self
-            .executor
-            .resume(&execution_request)
-            .map_err(|error| ResumeError::ExecutionAdapter {
+        let execution = self.executor.resume(&execution_request).map_err(|error| {
+            ResumeError::ExecutionAdapter {
                 message: error.to_string(),
-            })?;
+            }
+        })?;
 
         if self.cancellation.is_cancelled() {
             // The runtime may already have changed execution state.
@@ -1472,19 +1413,15 @@ where
             // before any final operational decision is made.
             let verification = self.verifier.verify(request, &execution)?;
 
-            let outcome = ResumeOutcome::cancelled_after_execution(
-                request,
-                execution,
-                verification,
-            );
+            let outcome =
+                ResumeOutcome::cancelled_after_execution(request, execution, verification);
 
             return Ok(outcome);
         }
 
         execution.validate()?;
 
-        let verification =
-            self.verifier.verify(request, &execution)?;
+        let verification = self.verifier.verify(request, &execution)?;
 
         self.provenance
             .record_completed(request, &execution, &verification)?;
@@ -1533,9 +1470,7 @@ impl ResumeOutcome {
         verification: ResumeVerification,
     ) -> Self {
         let (state, reason) = match &verification {
-            ResumeVerification::Accepted { .. } => {
-                (ResumeState::Accepted, None)
-            }
+            ResumeVerification::Accepted { .. } => (ResumeState::Accepted, None),
 
             ResumeVerification::AcceptedDegraded { reason, .. } => {
                 (ResumeState::Degraded, Some(reason.clone()))
@@ -1549,9 +1484,7 @@ impl ResumeOutcome {
                 (ResumeState::Rejected, Some(reason.clone()))
             }
 
-            ResumeVerification::Failed { reason } => {
-                (ResumeState::Failed, Some(reason.clone()))
-            }
+            ResumeVerification::Failed { reason } => (ResumeState::Failed, Some(reason.clone())),
         };
 
         Self {
@@ -1601,10 +1534,7 @@ impl ResumeOutcome {
     /// Returns whether the result is accepted.
     #[must_use]
     pub const fn is_accepted(&self) -> bool {
-        matches!(
-            self.state,
-            ResumeState::Accepted | ResumeState::Degraded
-        )
+        matches!(self.state, ResumeState::Accepted | ResumeState::Degraded)
     }
 
     /// Returns whether replanning is required.
@@ -1632,10 +1562,7 @@ impl ResumeOutcome {
 pub struct NoopProvenance;
 
 impl ResumeProvenance for NoopProvenance {
-    fn record_started(
-        &self,
-        _request: &ResumeRequest,
-    ) -> Result<(), ResumeError> {
+    fn record_started(&self, _request: &ResumeRequest) -> Result<(), ResumeError> {
         Ok(())
     }
 
@@ -1757,29 +1684,19 @@ impl fmt::Display for ResumeError {
                 write!(f, "invalid resume identity: {field}")
             }
 
-            Self::InvalidAction => {
-                f.write_str("recovery action is not Resume")
-            }
+            Self::InvalidAction => f.write_str("recovery action is not Resume"),
 
-            Self::NotAuthorized => {
-                f.write_str("resume operation is not authorized")
-            }
+            Self::NotAuthorized => f.write_str("resume operation is not authorized"),
 
-            Self::CheckpointNotAuthorized => {
-                f.write_str("checkpoint is not authorized for resume")
-            }
+            Self::CheckpointNotAuthorized => f.write_str("checkpoint is not authorized for resume"),
 
             Self::InvalidCheckpoint { reason } => {
                 write!(f, "invalid resume checkpoint: {reason}")
             }
 
-            Self::StateNotResumable => {
-                f.write_str("checkpoint state is not resumable")
-            }
+            Self::StateNotResumable => f.write_str("checkpoint state is not resumable"),
 
-            Self::ResumeUnsupported => {
-                f.write_str("target does not support resume")
-            }
+            Self::ResumeUnsupported => f.write_str("target does not support resume"),
 
             Self::ExecutionMismatch => {
                 f.write_str("resume execution identity does not match checkpoint")
@@ -1800,21 +1717,15 @@ impl fmt::Display for ResumeError {
                 )
             }
 
-            Self::InvalidBoundary => {
-                f.write_str("resume boundary is not valid")
-            }
+            Self::InvalidBoundary => f.write_str("resume boundary is not valid"),
 
             Self::InvalidTarget { field } => {
                 write!(f, "invalid resume target field: {field}")
             }
 
-            Self::MissingSemanticFingerprint => {
-                f.write_str("semantic fingerprint is required")
-            }
+            Self::MissingSemanticFingerprint => f.write_str("semantic fingerprint is required"),
 
-            Self::MissingProvenance => {
-                f.write_str("provenance reference is required")
-            }
+            Self::MissingProvenance => f.write_str("provenance reference is required"),
 
             Self::ExecutionFailed { reason } => {
                 write!(f, "resume execution failed: {reason}")
@@ -1849,10 +1760,7 @@ impl std::error::Error for ResumeError {}
 mod tests {
     use super::*;
 
-    use std::sync::atomic::{
-        AtomicBool,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     #[derive(Debug)]
     struct MockExecutor;
@@ -1865,12 +1773,8 @@ mod tests {
             request: &ResumeExecutionRequest,
         ) -> Result<ResumeExecutionResult, Self::Error> {
             Ok(ResumeExecutionResult {
-                execution_id: ResumedExecutionId::new(
-                    request.execution_id.as_str(),
-                )
-                .map_err(|error| {
-                    std::io::Error::other(error.to_string())
-                })?,
+                execution_id: ResumedExecutionId::new(request.execution_id.as_str())
+                    .map_err(|error| std::io::Error::other(error.to_string()))?,
                 target_id: request.target_id.clone(),
                 starting_position: request.execution_position.clone(),
                 result_reference: Arc::from("test-result"),
@@ -1908,10 +1812,8 @@ mod tests {
 
     fn action() -> RecoveryAction {
         RecoveryAction::resume(
-            crate::quantum::resilience::planning::action::ActionId::new(
-                "resume-test-action",
-            )
-            .expect("valid action id"),
+            crate::quantum::resilience::planning::action::ActionId::new("resume-test-action")
+                .expect("valid action id"),
             crate::quantum::resilience::planning::action::CheckpointReference::new(
                 "checkpoint-test",
             )
@@ -1921,15 +1823,12 @@ mod tests {
     }
 
     fn request() -> ResumeRequest {
-        let execution_id =
-            ExecutionId::new("execution-test").expect("valid execution");
+        let execution_id = ExecutionId::new("execution-test").expect("valid execution");
 
-        let program_id =
-            ProgramId::new("program-test").expect("valid program");
+        let program_id = ProgramId::new("program-test").expect("valid program");
 
         let checkpoint = ResumeCheckpoint {
-            boundary_id: ResumeBoundaryId::new("boundary-test")
-                .expect("valid boundary"),
+            boundary_id: ResumeBoundaryId::new("boundary-test").expect("valid boundary"),
 
             execution_id: execution_id.clone(),
 
@@ -1953,14 +1852,11 @@ mod tests {
         };
 
         let target = ResumeTarget {
-            target_id: TargetId::new("target-test")
-                .expect("valid target"),
+            target_id: TargetId::new("target-test").expect("valid target"),
 
             ir_schema_version: Arc::from("zamani.quantum.ir.v1"),
 
-            resume_schema_version: Arc::from(
-                "zamani.quantum.resilience.recovery.resume.v1",
-            ),
+            resume_schema_version: Arc::from("zamani.quantum.resilience.recovery.resume.v1"),
 
             capability_fingerprint: Arc::from("capabilities"),
 
@@ -1992,10 +1888,7 @@ mod tests {
 
     #[test]
     fn accepts_valid_resume() {
-        let controller = ResumeController::new(
-            Arc::new(MockExecutor),
-            Arc::new(MockVerifier),
-        );
+        let controller = ResumeController::new(Arc::new(MockExecutor), Arc::new(MockVerifier));
 
         let outcome = controller
             .resume(&request())
@@ -2010,15 +1903,12 @@ mod tests {
     #[test]
     fn rejects_wrong_action_kind() {
         let result = {
-            let execution_id =
-                ExecutionId::new("execution-test").expect("valid");
+            let execution_id = ExecutionId::new("execution-test").expect("valid");
 
-            let program_id =
-                ProgramId::new("program-test").expect("valid");
+            let program_id = ProgramId::new("program-test").expect("valid");
 
             let checkpoint = ResumeCheckpoint {
-                boundary_id: ResumeBoundaryId::new("boundary")
-                    .expect("valid"),
+                boundary_id: ResumeBoundaryId::new("boundary").expect("valid"),
 
                 execution_id: execution_id.clone(),
 
@@ -2076,77 +1966,55 @@ mod tests {
     fn rejects_non_resumable_state() {
         let mut request = request();
 
-        request.checkpoint.state_kind =
-            ResumeStateKind::NotRestorable;
+        request.checkpoint.state_kind = ResumeStateKind::NotRestorable;
 
         let result = request.validate();
 
-        assert_eq!(
-            result,
-            Err(ResumeError::StateNotResumable)
-        );
+        assert_eq!(result, Err(ResumeError::StateNotResumable));
     }
 
     #[test]
     fn rejects_execution_mismatch() {
         let mut request = request();
 
-        request.checkpoint.execution_id =
-            ExecutionId::new("different-execution")
-                .expect("valid");
+        request.checkpoint.execution_id = ExecutionId::new("different-execution").expect("valid");
 
         let result = request.validate();
 
-        assert_eq!(
-            result,
-            Err(ResumeError::ExecutionMismatch)
-        );
+        assert_eq!(result, Err(ResumeError::ExecutionMismatch));
     }
 
     #[test]
     fn rejects_program_mismatch() {
         let mut request = request();
 
-        request.checkpoint.program_id =
-            ProgramId::new("different-program")
-                .expect("valid");
+        request.checkpoint.program_id = ProgramId::new("different-program").expect("valid");
 
         let result = request.validate();
 
-        assert_eq!(
-            result,
-            Err(ResumeError::ProgramMismatch)
-        );
+        assert_eq!(result, Err(ResumeError::ProgramMismatch));
     }
 
     #[test]
     fn rejects_missing_authorization() {
         let mut request = request();
 
-        request.authorization =
-            ResumeAuthorization::NotEvaluated;
+        request.authorization = ResumeAuthorization::NotEvaluated;
 
         let result = request.validate();
 
-        assert_eq!(
-            result,
-            Err(ResumeError::NotAuthorized)
-        );
+        assert_eq!(result, Err(ResumeError::NotAuthorized));
     }
 
     #[test]
     fn rejects_invalid_boundary() {
         let mut request = request();
 
-        request.boundary_validity =
-            BoundaryValidity::Unknown;
+        request.boundary_validity = BoundaryValidity::Unknown;
 
         let result = request.validate();
 
-        assert_eq!(
-            result,
-            Err(ResumeError::InvalidBoundary)
-        );
+        assert_eq!(result, Err(ResumeError::InvalidBoundary));
     }
 
     #[test]
@@ -2157,10 +2025,7 @@ mod tests {
 
         let result = request.validate();
 
-        assert_eq!(
-            result,
-            Err(ResumeError::MissingSemanticFingerprint)
-        );
+        assert_eq!(result, Err(ResumeError::MissingSemanticFingerprint));
     }
 
     #[test]
@@ -2171,10 +2036,7 @@ mod tests {
 
         let result = request.validate();
 
-        assert_eq!(
-            result,
-            Err(ResumeError::MissingProvenance)
-        );
+        assert_eq!(result, Err(ResumeError::MissingProvenance));
     }
 
     #[test]
@@ -2183,22 +2045,18 @@ mod tests {
             cancelled: AtomicBool::new(true),
         });
 
-        let controller =
-            ResumeController::with_dependencies(
-                Arc::new(MockExecutor),
-                Arc::new(MockVerifier),
-                cancellation,
-                Arc::new(NoopProvenance),
-            );
+        let controller = ResumeController::with_dependencies(
+            Arc::new(MockExecutor),
+            Arc::new(MockVerifier),
+            cancellation,
+            Arc::new(NoopProvenance),
+        );
 
         let outcome = controller
             .resume(&request())
             .expect("cancellation is not an error");
 
-        assert_eq!(
-            outcome.state,
-            ResumeState::Cancelled
-        );
+        assert_eq!(outcome.state, ResumeState::Cancelled);
 
         assert!(outcome.execution.is_none());
     }
@@ -2209,16 +2067,14 @@ mod tests {
 
         request.target.logical_resume_supported = false;
 
-        request.checkpoint.boundary_kind =
-            ResumeBoundaryKind::LogicalBoundary;
+        request.checkpoint.boundary_kind = ResumeBoundaryKind::LogicalBoundary;
 
         let result = request.validate();
 
         assert_eq!(
             result,
             Err(ResumeError::TargetIncompatible {
-                reason:
-                    "target does not support requested resume boundary",
+                reason: "target does not support requested resume boundary",
             })
         );
     }
@@ -2229,24 +2085,21 @@ mod tests {
 
         request.target.provider_snapshot_supported = false;
 
-        request.checkpoint.boundary_kind =
-            ResumeBoundaryKind::ProviderSupportedSnapshot;
+        request.checkpoint.boundary_kind = ResumeBoundaryKind::ProviderSupportedSnapshot;
 
         let result = request.validate();
 
         assert_eq!(
             result,
             Err(ResumeError::TargetIncompatible {
-                reason:
-                    "target does not support requested resume boundary",
+                reason: "target does not support requested resume boundary",
             })
         );
     }
 
     #[test]
     fn deterministic_flag_is_preserved() {
-        let request =
-            request().with_deterministic(true);
+        let request = request().with_deterministic(true);
 
         assert!(request.deterministic);
     }
@@ -2254,14 +2107,11 @@ mod tests {
     #[test]
     fn outcome_is_not_accepted_without_verification() {
         let outcome = ResumeOutcome {
-            resume_id: ResumeId::new("resume")
-                .expect("valid"),
+            resume_id: ResumeId::new("resume").expect("valid"),
 
-            execution_id: ExecutionId::new("execution")
-                .expect("valid"),
+            execution_id: ExecutionId::new("execution").expect("valid"),
 
-            boundary_id: ResumeBoundaryId::new("boundary")
-                .expect("valid"),
+            boundary_id: ResumeBoundaryId::new("boundary").expect("valid"),
 
             state: ResumeState::Continuing,
 
@@ -2296,15 +2146,9 @@ mod tests {
             "logical_boundary"
         );
 
-        assert!(
-            ResumeBoundaryKind::ProviderSupportedSnapshot
-                .requires_provider_snapshot()
-        );
+        assert!(ResumeBoundaryKind::ProviderSupportedSnapshot.requires_provider_snapshot());
 
-        assert!(
-            !ResumeBoundaryKind::LogicalBoundary
-                .requires_provider_snapshot()
-        );
+        assert!(!ResumeBoundaryKind::LogicalBoundary.requires_provider_snapshot());
     }
 
     #[test]
@@ -2314,10 +2158,7 @@ mod tests {
         // and capability negotiation rather than fixed-size arrays/constants.
         let checkpoint = request().checkpoint;
 
-        assert_eq!(
-            checkpoint.execution_position.as_ref(),
-            "logical-position"
-        );
+        assert_eq!(checkpoint.execution_position.as_ref(), "logical-position");
     }
 
     #[test]

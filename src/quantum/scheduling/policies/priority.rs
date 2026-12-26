@@ -408,12 +408,7 @@ use std::fmt;
 use crate::quantum::ir::core::identity::OperationId;
 
 use super::policy::{
-    Determinism,
-    PolicyError,
-    PolicyScore,
-    SchedulingObjective,
-    SchedulingPolicy,
-    TieBreakRule,
+    Determinism, PolicyError, PolicyScore, SchedulingObjective, SchedulingPolicy, TieBreakRule,
 };
 
 // =============================================================================
@@ -452,9 +447,7 @@ impl fmt::Display for PriorityError {
                 "invalid priority candidate operation `{operation}`"
             ),
 
-            Self::ScoreOverflow => {
-                formatter.write_str("priority score arithmetic overflowed")
-            }
+            Self::ScoreOverflow => formatter.write_str("priority score arithmetic overflowed"),
 
             Self::CandidateNotEligible { operation } => write!(
                 formatter,
@@ -562,10 +555,7 @@ impl PriorityCandidate {
         priority: i128,
         criticality: i128,
     ) -> Self {
-        Self::new(
-            operation,
-            PolicyScore::new(priority, criticality, 0, 0),
-        )
+        Self::new(operation, PolicyScore::new(priority, criticality, 0, 0))
     }
 
     /// Creates a fully specified normalized candidate.
@@ -607,11 +597,7 @@ pub struct PriorityDecision {
 }
 
 impl PriorityDecision {
-    fn new(
-        operation: OperationId,
-        score: i128,
-        eligible: bool,
-    ) -> Self {
+    fn new(operation: OperationId, score: i128, eligible: bool) -> Self {
         Self {
             operation,
             score,
@@ -677,10 +663,7 @@ impl PriorityPolicy {
 
     /// Creates a policy using the requested determinism mode.
     #[must_use]
-    pub const fn with_determinism(
-        tie_break: TieBreakRule,
-        determinism: Determinism,
-    ) -> Self {
+    pub const fn with_determinism(tie_break: TieBreakRule, determinism: Determinism) -> Self {
         Self {
             tie_break,
             determinism,
@@ -785,40 +768,24 @@ impl PriorityPolicy {
     /// total-order fallback.
     ///
     /// This method intentionally does not inspect resources or timing.
-    pub fn compare(
-        &self,
-        left: &PriorityDecision,
-        right: &PriorityDecision,
-    ) -> Ordering {
+    pub fn compare(&self, left: &PriorityDecision, right: &PriorityDecision) -> Ordering {
         match (left.eligible(), right.eligible()) {
             (true, false) => Ordering::Less,
             (false, true) => Ordering::Greater,
             (false, false) => left.operation().cmp(&right.operation()),
-            (true, true) => {
-                left.score()
-                    .cmp(&right.score())
-                    .reverse()
-                    .then_with(|| {
-                        self.compare_tie_break(
-                            left.operation(),
-                            right.operation(),
-                        )
-                    })
-                    .then_with(|| {
-                        left.operation().cmp(&right.operation())
-                    })
-            }
+            (true, true) => left
+                .score()
+                .cmp(&right.score())
+                .reverse()
+                .then_with(|| self.compare_tie_break(left.operation(), right.operation()))
+                .then_with(|| left.operation().cmp(&right.operation())),
         }
     }
 
     /// Returns whether the left decision has precedence over the right
     /// decision.
     #[must_use]
-    pub fn prefers(
-        &self,
-        left: &PriorityDecision,
-        right: &PriorityDecision,
-    ) -> bool {
+    pub fn prefers(&self, left: &PriorityDecision, right: &PriorityDecision) -> bool {
         self.compare(left, right) == Ordering::Less
     }
 
@@ -845,10 +812,7 @@ impl PriorityPolicy {
     ///
     /// All candidates must already have been evaluated using the same
     /// `SchedulingPolicy`.
-    pub fn select_best<I>(
-        &self,
-        candidates: I,
-    ) -> Option<PriorityDecision>
+    pub fn select_best<I>(&self, candidates: I) -> Option<PriorityDecision>
     where
         I: IntoIterator<Item = PriorityDecision>,
     {
@@ -906,10 +870,7 @@ impl PriorityPolicy {
     ///
     /// The operation is performed by the caller-owned vector and does not
     /// allocate a second candidate collection.
-    pub fn sort_decisions(
-        &self,
-        decisions: &mut [PriorityDecision],
-    ) {
+    pub fn sort_decisions(&self, decisions: &mut [PriorityDecision]) {
         decisions.sort_by(|left, right| self.compare(left, right));
     }
 
@@ -917,21 +878,12 @@ impl PriorityPolicy {
     /// information.
     ///
     /// Priority scoring requires the common policy's priority requirement.
-    pub fn validate_policy(
-        &self,
-        policy: &SchedulingPolicy,
-    ) -> Result<(), PriorityError> {
-        policy
-            .validate()
-            .map_err(PriorityError::from)
+    pub fn validate_policy(&self, policy: &SchedulingPolicy) -> Result<(), PriorityError> {
+        policy.validate().map_err(PriorityError::from)
     }
 
     /// Returns the tie-break ordering for operation identities.
-    fn compare_tie_break(
-        &self,
-        left: OperationId,
-        right: OperationId,
-    ) -> Ordering {
+    fn compare_tie_break(&self, left: OperationId, right: OperationId) -> Ordering {
         match self.tie_break {
             TieBreakRule::OperationId
             | TieBreakRule::Priority
@@ -939,9 +891,7 @@ impl PriorityPolicy {
             | TieBreakRule::ResourceFootprint
             | TieBreakRule::SourceOrder
             | TieBreakRule::EarliestStart
-            | TieBreakRule::DeterministicDefault => {
-                left.cmp(&right)
-            }
+            | TieBreakRule::DeterministicDefault => left.cmp(&right),
         }
     }
 }
@@ -986,10 +936,7 @@ pub struct PriorityCapabilities {
 
 /// Creates a priority candidate with explicit priority only.
 #[must_use]
-pub const fn priority_candidate(
-    operation: OperationId,
-    priority: i128,
-) -> PriorityCandidate {
+pub const fn priority_candidate(operation: OperationId, priority: i128) -> PriorityCandidate {
     PriorityCandidate::from_priority(operation, priority)
 }
 
@@ -1000,11 +947,7 @@ pub const fn critical_priority_candidate(
     priority: i128,
     criticality: i128,
 ) -> PriorityCandidate {
-    PriorityCandidate::from_priority_and_criticality(
-        operation,
-        priority,
-        criticality,
-    )
+    PriorityCandidate::from_priority_and_criticality(operation, priority, criticality)
 }
 
 /// Creates a fully weighted priority candidate.
@@ -1016,13 +959,7 @@ pub const fn weighted_priority_candidate(
     resource: i128,
     fidelity: i128,
 ) -> PriorityCandidate {
-    PriorityCandidate::from_components(
-        operation,
-        priority,
-        criticality,
-        resource,
-        fidelity,
-    )
+    PriorityCandidate::from_components(operation, priority, criticality, resource, fidelity)
 }
 
 // =============================================================================
@@ -1081,17 +1018,9 @@ mod tests {
         let priority = PriorityPolicy::new();
         let configuration = policy();
 
-        let ordinary = PriorityCandidate::from_priority_and_criticality(
-            operation(1),
-            10,
-            0,
-        );
+        let ordinary = PriorityCandidate::from_priority_and_criticality(operation(1), 10, 0);
 
-        let critical = PriorityCandidate::from_priority_and_criticality(
-            operation(2),
-            10,
-            20,
-        );
+        let critical = PriorityCandidate::from_priority_and_criticality(operation(2), 10, 20);
 
         let ordinary_decision = priority
             .evaluate(&configuration, &ordinary)
@@ -1101,10 +1030,7 @@ mod tests {
             .evaluate(&configuration, &critical)
             .expect("valid candidate");
 
-        assert!(priority.prefers(
-            &critical_decision,
-            &ordinary_decision
-        ));
+        assert!(priority.prefers(&critical_decision, &ordinary_decision));
     }
 
     #[test]
@@ -1112,21 +1038,9 @@ mod tests {
         let priority = PriorityPolicy::new();
         let configuration = policy();
 
-        let normal = weighted_priority_candidate(
-            operation(1),
-            10,
-            0,
-            0,
-            0,
-        );
+        let normal = weighted_priority_candidate(operation(1), 10, 0, 0, 0);
 
-        let resource_urgent = weighted_priority_candidate(
-            operation(2),
-            10,
-            0,
-            20,
-            0,
-        );
+        let resource_urgent = weighted_priority_candidate(operation(2), 10, 0, 20, 0);
 
         let normal_decision = priority
             .evaluate(&configuration, &normal)
@@ -1136,10 +1050,7 @@ mod tests {
             .evaluate(&configuration, &resource_urgent)
             .expect("valid candidate");
 
-        assert!(priority.prefers(
-            &urgent_decision,
-            &normal_decision
-        ));
+        assert!(priority.prefers(&urgent_decision, &normal_decision));
     }
 
     #[test]
@@ -1147,21 +1058,9 @@ mod tests {
         let priority = PriorityPolicy::new();
         let configuration = policy();
 
-        let ordinary = weighted_priority_candidate(
-            operation(1),
-            10,
-            0,
-            0,
-            0,
-        );
+        let ordinary = weighted_priority_candidate(operation(1), 10, 0, 0, 0);
 
-        let fidelity_preferred = weighted_priority_candidate(
-            operation(2),
-            10,
-            0,
-            0,
-            20,
-        );
+        let fidelity_preferred = weighted_priority_candidate(operation(2), 10, 0, 0, 20);
 
         let ordinary_decision = priority
             .evaluate(&configuration, &ordinary)
@@ -1171,10 +1070,7 @@ mod tests {
             .evaluate(&configuration, &fidelity_preferred)
             .expect("valid candidate");
 
-        assert!(priority.prefers(
-            &fidelity_decision,
-            &ordinary_decision
-        ));
+        assert!(priority.prefers(&fidelity_decision, &ordinary_decision));
     }
 
     #[test]
@@ -1193,10 +1089,7 @@ mod tests {
             .evaluate(&configuration, &second)
             .expect("valid candidate");
 
-        assert!(priority.prefers(
-            &first_decision,
-            &second_decision
-        ));
+        assert!(priority.prefers(&first_decision, &second_decision));
     }
 
     #[test]
@@ -1204,9 +1097,7 @@ mod tests {
         let priority = PriorityPolicy::new();
         let configuration = policy();
 
-        let candidate =
-            PriorityCandidate::from_priority(operation(1), 100)
-                .ineligible();
+        let candidate = PriorityCandidate::from_priority(operation(1), 100).ineligible();
 
         let result = priority.evaluate(&configuration, &candidate);
 
@@ -1279,10 +1170,7 @@ mod tests {
             .evaluate(&configuration, &higher)
             .expect("positive priority is valid");
 
-        assert!(priority.prefers(
-            &higher_decision,
-            &lower_decision
-        ));
+        assert!(priority.prefers(&higher_decision, &lower_decision));
     }
 
     #[test]
@@ -1297,22 +1185,13 @@ mod tests {
             .build()
             .expect("valid scheduling policy");
 
-        let candidate = weighted_priority_candidate(
-            operation(1),
-            1,
-            2,
-            3,
-            4,
-        );
+        let candidate = weighted_priority_candidate(operation(1), 1, 2, 3, 4);
 
         let decision = priority
             .evaluate(&configuration, &candidate)
             .expect("valid candidate");
 
-        assert_eq!(
-            decision.score(),
-            1 * 2 + 2 * 3 + 3 * 4 + 4 * 5
-        );
+        assert_eq!(decision.score(), 1 * 2 + 2 * 3 + 3 * 4 + 4 * 5);
     }
 
     #[test]

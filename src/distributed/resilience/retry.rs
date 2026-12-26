@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -135,10 +134,7 @@ use std::time::Duration;
 
 use crate::distributed::config::RetryPolicy;
 use crate::distributed::error::{
-    DeliveryState,
-    DistributedError,
-    DistributedErrorKind,
-    RetryAdvice,
+    DeliveryState, DistributedError, DistributedErrorKind, RetryAdvice,
 };
 
 // ============================================================================
@@ -146,8 +142,7 @@ use crate::distributed::error::{
 // ============================================================================
 
 /// Stable identifier for the distributed retry-decision contract.
-pub const DISTRIBUTED_RETRY_SCHEMA_ID: &str =
-    "zamani.distributed.resilience.retry";
+pub const DISTRIBUTED_RETRY_SCHEMA_ID: &str = "zamani.distributed.resilience.retry";
 
 /// Version of the distributed retry-decision contract.
 ///
@@ -270,9 +265,7 @@ impl RetryCapacity {
     /// Returns whether all capacity requirements are satisfied.
     #[must_use]
     pub const fn permits_retry(self) -> bool {
-        self.execution_budget_available
-            && self.resources_feasible
-            && self.capabilities_available
+        self.execution_budget_available && self.resources_feasible && self.capabilities_available
     }
 }
 
@@ -553,35 +546,26 @@ impl RetryEvaluator {
     ) -> RetryDecision {
         // A successful operation must never be submitted again through
         // the retry path.
-        if matches!(
-            input.previous_state,
-            PreviousAttemptState::Succeeded
-        ) {
+        if matches!(input.previous_state, PreviousAttemptState::Succeeded) {
             return RetryDecision::Stop {
                 reason: RetryStopReason::AlreadySucceeded,
             };
         }
 
         // Cancellation is authoritative.
-        if input.cancelled
-            || matches!(
-                input.error.kind(),
-                DistributedErrorKind::Cancelled
-            )
-        {
+        if input.cancelled || matches!(input.error.kind(), DistributedErrorKind::Cancelled) {
             return RetryDecision::Stop {
                 reason: RetryStopReason::Cancelled,
             };
         }
 
         // An unknown outcome must never become a blind resubmission.
-        if matches!(
-            input.previous_state,
-            PreviousAttemptState::OutcomeUnknown
-        ) || matches!(
-            input.error.retry_advice(),
-            RetryAdvice::ReconcileOutcomeFirst
-        ) {
+        if matches!(input.previous_state, PreviousAttemptState::OutcomeUnknown)
+            || matches!(
+                input.error.retry_advice(),
+                RetryAdvice::ReconcileOutcomeFirst
+            )
+        {
             return RetryDecision::ReconcileRequired {
                 action: RetryReconciliation::EstablishOutcome,
             };
@@ -589,10 +573,7 @@ impl RetryEvaluator {
 
         // Partial execution requires recovery, not repetition of the
         // original operation.
-        if matches!(
-            input.previous_state,
-            PreviousAttemptState::PartialExecution
-        ) {
+        if matches!(input.previous_state, PreviousAttemptState::PartialExecution) {
             return RetryDecision::ReconcileRequired {
                 action: RetryReconciliation::RecoverPartialExecution,
             };
@@ -633,8 +614,7 @@ impl RetryEvaluator {
                 };
             }
 
-            RetryAdvice::OnlyIfIdempotent
-            | RetryAdvice::PossiblyAfterBackoff => {}
+            RetryAdvice::OnlyIfIdempotent | RetryAdvice::PossiblyAfterBackoff => {}
         }
 
         // A submission that never reached the execution boundary,
@@ -644,8 +624,7 @@ impl RetryEvaluator {
         // All other execution states require explicit retry safety.
         let definitely_not_executed = matches!(
             input.previous_state,
-            PreviousAttemptState::NotSubmitted
-                | PreviousAttemptState::RejectedBeforeExecution
+            PreviousAttemptState::NotSubmitted | PreviousAttemptState::RejectedBeforeExecution
         );
 
         if !definitely_not_executed {
@@ -656,17 +635,13 @@ impl RetryEvaluator {
                     };
                 }
 
-                RetrySafety::Idempotent
-                | RetrySafety::DurableDeduplicationConfirmed => {}
+                RetrySafety::Idempotent | RetrySafety::DurableDeduplicationConfirmed => {}
             }
         }
 
         // The existing RetryPolicy counts the initial attempt.
         // Therefore retries = max_attempts - 1.
-        let maximum_retries = policy
-            .max_attempts()
-            .get()
-            .saturating_sub(1);
+        let maximum_retries = policy.max_attempts().get().saturating_sub(1);
 
         if input.retries_already_performed >= maximum_retries {
             return RetryDecision::Stop {
@@ -696,9 +671,7 @@ impl RetryEvaluator {
         // Compute the delay without sleeping.
         //
         // RetryPolicy uses a zero-based retry index.
-        let delay = policy.delay_before_retry(
-            input.retries_already_performed,
-        );
+        let delay = policy.delay_before_retry(input.retries_already_performed);
 
         // Check the externally supplied remaining deadline.
         if let Some(remaining) = input.remaining_deadline {
@@ -717,9 +690,7 @@ impl RetryEvaluator {
 
         // Saturating addition prevents arithmetic overflow in the
         // reported retry number.
-        let retry_number = input
-            .retries_already_performed
-            .saturating_add(1);
+        let retry_number = input.retries_already_performed.saturating_add(1);
 
         RetryDecision::RetryPermitted {
             delay,
@@ -739,23 +710,13 @@ impl fmt::Display for RetryStopReason {
             Self::ErrorNotRetryable => "error does not permit retry",
             Self::Cancelled => "operation cancelled",
             Self::DeadlineExpired => "operation deadline expired",
-            Self::InsufficientDeadline => {
-                "retry delay exceeds remaining deadline"
-            }
-            Self::UnsafeToRepeat => {
-                "operation is not established as safe to repeat"
-            }
+            Self::InsufficientDeadline => "retry delay exceeds remaining deadline",
+            Self::UnsafeToRepeat => "operation is not established as safe to repeat",
             Self::SemanticInvalid => "operation is semantically invalid",
-            Self::RevalidationRequired => {
-                "semantic revalidation is required"
-            }
-            Self::ExecutionBudgetUnavailable => {
-                "execution budget unavailable"
-            }
+            Self::RevalidationRequired => "semantic revalidation is required",
+            Self::ExecutionBudgetUnavailable => "execution budget unavailable",
             Self::ResourcesUnavailable => "required resources unavailable",
-            Self::CapabilitiesUnavailable => {
-                "required capabilities unavailable"
-            }
+            Self::CapabilitiesUnavailable => "required capabilities unavailable",
             Self::AlreadySucceeded => "operation already succeeded",
         };
 
@@ -775,8 +736,7 @@ mod tests {
 
     fn policy(max_attempts: usize) -> RetryPolicy {
         RetryPolicy::new(
-            NonZeroUsize::new(max_attempts)
-                .expect("test attempt count must be nonzero"),
+            NonZeroUsize::new(max_attempts).expect("test attempt count must be nonzero"),
             Duration::from_millis(10),
             Duration::from_secs(5),
             2,
@@ -838,9 +798,7 @@ mod tests {
     #[test]
     fn permits_explicit_pre_execution_rejection() {
         let p = policy(3);
-        let error = transport_error(
-            DeliveryState::RejectedBeforeExecution,
-        );
+        let error = transport_error(DeliveryState::RejectedBeforeExecution);
 
         let decision = evaluate(
             &p,
@@ -856,10 +814,7 @@ mod tests {
     #[test]
     fn refuses_unsafe_completed_operation() {
         let p = policy(3);
-        let error = DistributedError::execution_failed(
-            None,
-            "operation failed",
-        );
+        let error = DistributedError::execution_failed(None, "operation failed");
 
         let decision = evaluate(
             &p,
@@ -878,10 +833,7 @@ mod tests {
     #[test]
     fn permits_idempotent_completed_operation() {
         let p = policy(3);
-        let error = DistributedError::execution_failed(
-            None,
-            "operation failed",
-        );
+        let error = DistributedError::execution_failed(None, "operation failed");
 
         let decision = evaluate(
             &p,
@@ -916,10 +868,7 @@ mod tests {
     #[test]
     fn partial_execution_requires_recovery() {
         let p = policy(3);
-        let error = DistributedError::execution_failed(
-            None,
-            "partial execution",
-        );
+        let error = DistributedError::execution_failed(None, "partial execution");
 
         let decision = evaluate(
             &p,
@@ -948,19 +897,13 @@ mod tests {
             true,
         );
 
-        assert_eq!(
-            decision.stop_reason(),
-            Some(RetryStopReason::Cancelled)
-        );
+        assert_eq!(decision.stop_reason(), Some(RetryStopReason::Cancelled));
     }
 
     #[test]
     fn successful_operation_is_never_retried() {
         let p = policy(3);
-        let error = DistributedError::execution_failed(
-            None,
-            "stale error evidence",
-        );
+        let error = DistributedError::execution_failed(None, "stale error evidence");
 
         let decision = evaluate(
             &p,

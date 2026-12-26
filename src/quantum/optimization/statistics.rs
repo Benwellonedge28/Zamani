@@ -408,15 +408,13 @@ impl SaturatingCounter {
     }
 
     /// Performs strict checked addition.
-    pub fn checked_add(
-        &self,
-        amount: u128,
-    ) -> StatisticsResult<Self> {
-        let value = self.value.checked_add(amount).ok_or(
-            StatisticsError::ArithmeticOverflow {
+    pub fn checked_add(&self, amount: u128) -> StatisticsResult<Self> {
+        let value = self
+            .value
+            .checked_add(amount)
+            .ok_or(StatisticsError::ArithmeticOverflow {
                 operation: "counter addition",
-            },
-        )?;
+            })?;
 
         Ok(Self {
             value,
@@ -515,10 +513,7 @@ impl PassOutcome {
     /// Returns true when the pass changed the circuit.
     #[must_use]
     pub const fn changed(self) -> bool {
-        matches!(
-            self,
-            Self::Changed | Self::PartiallyCompleted
-        )
+        matches!(self, Self::Changed | Self::PartiallyCompleted)
     }
 
     /// Returns true when the pass completed without an error state.
@@ -582,12 +577,7 @@ pub struct OperationStatistics {
 
 impl OperationStatistics {
     /// Records an operation.
-    pub fn record_operation(
-        &mut self,
-        arity: usize,
-        unitary: bool,
-        parameterized: bool,
-    ) {
+    pub fn record_operation(&mut self, arity: usize, unitary: bool, parameterized: bool) {
         self.operations.increment();
 
         match arity {
@@ -639,12 +629,10 @@ impl OperationStatistics {
         self.operations.merge(other.operations);
         self.single_qubit_operations
             .merge(other.single_qubit_operations);
-        self.two_qubit_operations
-            .merge(other.two_qubit_operations);
+        self.two_qubit_operations.merge(other.two_qubit_operations);
         self.multi_qubit_operations
             .merge(other.multi_qubit_operations);
-        self.unitary_operations
-            .merge(other.unitary_operations);
+        self.unitary_operations.merge(other.unitary_operations);
         self.non_unitary_operations
             .merge(other.non_unitary_operations);
         self.parameterized_operations
@@ -653,8 +641,7 @@ impl OperationStatistics {
             .merge(other.measurement_operations);
         self.reset_operations.merge(other.reset_operations);
         self.barrier_operations.merge(other.barrier_operations);
-        self.identity_operations
-            .merge(other.identity_operations);
+        self.identity_operations.merge(other.identity_operations);
     }
 }
 
@@ -776,24 +763,19 @@ impl TransformationStatistics {
     pub fn merge(&mut self, other: &Self) {
         self.operations_removed.merge(other.operations_removed);
         self.operations_added.merge(other.operations_added);
-        self.operations_replaced
-            .merge(other.operations_replaced);
+        self.operations_replaced.merge(other.operations_replaced);
         self.operations_moved.merge(other.operations_moved);
         self.operations_fused.merge(other.operations_fused);
         self.operations_decomposed
             .merge(other.operations_decomposed);
-        self.identities_removed
-            .merge(other.identities_removed);
+        self.identities_removed.merge(other.identities_removed);
         self.inverse_pairs_cancelled
             .merge(other.inverse_pairs_cancelled);
-        self.rotations_combined
-            .merge(other.rotations_combined);
-        self.template_rewrites
-            .merge(other.template_rewrites);
+        self.rotations_combined.merge(other.rotations_combined);
+        self.template_rewrites.merge(other.template_rewrites);
         self.commutations.merge(other.commutations);
         self.decompositions.merge(other.decompositions);
-        self.synthesis_operations
-            .merge(other.synthesis_operations);
+        self.synthesis_operations.merge(other.synthesis_operations);
     }
 }
 
@@ -864,8 +846,7 @@ impl ResourceStatistics {
     pub fn merge(&mut self, other: &Self) {
         self.logical_qubits.merge(other.logical_qubits);
         self.ancillas.merge(other.ancillas);
-        self.peak_live_qubits
-            .merge(other.peak_live_qubits);
+        self.peak_live_qubits.merge(other.peak_live_qubits);
         self.depth_before.merge(other.depth_before);
         self.depth_after.merge(other.depth_after);
         self.two_qubit_depth_before
@@ -876,10 +857,8 @@ impl ResourceStatistics {
         self.t_count_after.merge(other.t_count_after);
         self.t_depth_before.merge(other.t_depth_before);
         self.t_depth_after.merge(other.t_depth_after);
-        self.measurements_before
-            .merge(other.measurements_before);
-        self.measurements_after
-            .merge(other.measurements_after);
+        self.measurements_before.merge(other.measurements_before);
+        self.measurements_after.merge(other.measurements_after);
         self.resets_before.merge(other.resets_before);
         self.resets_after.merge(other.resets_after);
         self.two_qubit_operations_before
@@ -939,11 +918,7 @@ impl RewriteStatistics {
     }
 
     /// Records an application.
-    pub fn record_application(
-        &mut self,
-        removed: u128,
-        added: u128,
-    ) {
+    pub fn record_application(&mut self, removed: u128, added: u128) {
         self.applications.increment();
         self.operations_removed.add(removed);
         self.operations_added.add(added);
@@ -1168,10 +1143,7 @@ pub struct PassStatistics {
 
 impl PassStatistics {
     /// Creates empty statistics for a pass.
-    pub fn new(
-        pass_id: PassId,
-        phase: OptimizationPhase,
-    ) -> Self {
+    pub fn new(pass_id: PassId, phase: OptimizationPhase) -> Self {
         Self {
             pass_id,
             phase,
@@ -1222,12 +1194,7 @@ impl PassStatistics {
     }
 
     /// Adds or updates rule statistics while preserving deterministic order.
-    pub fn record_rule_application(
-        &mut self,
-        rule_id: RuleId,
-        removed: u128,
-        added: u128,
-    ) {
+    pub fn record_rule_application(&mut self, rule_id: RuleId, removed: u128, added: u128) {
         if let Some(rule) = self
             .rewrite_rules
             .iter_mut()
@@ -1247,8 +1214,7 @@ impl PassStatistics {
     /// Returns true when the pass changed the operation count.
     #[must_use]
     pub fn operation_count_changed(&self) -> bool {
-        self.operations_before.value()
-            != self.operations_after.value()
+        self.operations_before.value() != self.operations_after.value()
     }
 
     /// Returns the signed operation-count delta when it fits in `i128`.
@@ -1464,8 +1430,7 @@ impl OptimizationStatistics {
             PassOutcome::LimitReached => {
                 self.passes_limit_reached.increment();
             }
-            PassOutcome::VerificationFailed
-            | PassOutcome::Failed => {
+            PassOutcome::VerificationFailed | PassOutcome::Failed => {
                 self.passes_failed.increment();
             }
             PassOutcome::PartiallyCompleted => {
@@ -1477,8 +1442,7 @@ impl OptimizationStatistics {
         self.iterations.merge(pass.iterations);
         self.rewrite_attempts.merge(pass.rewrite_attempts);
         self.rewrites.merge(pass.rewrites);
-        self.analysis_requests
-            .merge(pass.analysis_requests);
+        self.analysis_requests.merge(pass.analysis_requests);
         self.elapsed_nanos.merge(pass.elapsed_nanos);
 
         self.transformations.merge(&pass.transformations);
@@ -1504,15 +1468,12 @@ impl OptimizationStatistics {
     /// - optimization workers;
     /// - batch processing.
     pub fn merge(&mut self, other: &Self) {
-        self.circuits_processed
-            .merge(other.circuits_processed);
+        self.circuits_processed.merge(other.circuits_processed);
         self.passes_run.merge(other.passes_run);
         self.passes_changed.merge(other.passes_changed);
-        self.passes_unchanged
-            .merge(other.passes_unchanged);
+        self.passes_unchanged.merge(other.passes_unchanged);
         self.passes_skipped.merge(other.passes_skipped);
-        self.passes_limit_reached
-            .merge(other.passes_limit_reached);
+        self.passes_limit_reached.merge(other.passes_limit_reached);
         self.passes_failed.merge(other.passes_failed);
         self.passes_partially_completed
             .merge(other.passes_partially_completed);
@@ -1523,15 +1484,12 @@ impl OptimizationStatistics {
         self.verification.merge(&other.verification);
 
         self.iterations.merge(other.iterations);
-        self.rewrite_attempts
-            .merge(other.rewrite_attempts);
+        self.rewrite_attempts.merge(other.rewrite_attempts);
         self.rewrites.merge(other.rewrites);
-        self.analysis_requests
-            .merge(other.analysis_requests);
+        self.analysis_requests.merge(other.analysis_requests);
         self.elapsed_nanos.merge(other.elapsed_nanos);
 
-        self.passes
-            .extend(other.passes.iter().cloned());
+        self.passes.extend(other.passes.iter().cloned());
 
         self.recalculate_saturation_indicator();
     }
@@ -1654,8 +1612,7 @@ impl OptimizationStatistics {
         }
 
         if saturated > 0 {
-            self.saturated_counter_events
-                .add(saturated);
+            self.saturated_counter_events.add(saturated);
         }
     }
 }
@@ -1742,14 +1699,8 @@ impl OptimizationStatistics {
             rewrites: self.rewrites(),
             depth_before: self.resources.depth_before.value(),
             depth_after: self.resources.depth_after.value(),
-            two_qubit_operations_before: self
-                .resources
-                .two_qubit_operations_before
-                .value(),
-            two_qubit_operations_after: self
-                .resources
-                .two_qubit_operations_after
-                .value(),
+            two_qubit_operations_before: self.resources.two_qubit_operations_before.value(),
+            two_qubit_operations_after: self.resources.two_qubit_operations_after.value(),
             t_count_before: self.resources.t_count_before.value(),
             t_count_after: self.resources.t_count_after.value(),
             t_depth_before: self.resources.t_depth_before.value(),
@@ -1833,19 +1784,13 @@ impl StatisticsSnapshot {
         operations_before: u128,
         operations_after: u128,
     ) -> OptimizationDelta {
-        OptimizationDelta::new(
-            operations_before,
-            operations_after,
-        )
+        OptimizationDelta::new(operations_before, operations_after)
     }
 
     /// Returns the depth delta.
     #[must_use]
     pub const fn depth_delta(&self) -> OptimizationDelta {
-        OptimizationDelta::new(
-            self.depth_before,
-            self.depth_after,
-        )
+        OptimizationDelta::new(self.depth_before, self.depth_after)
     }
 
     /// Returns the two-qubit-operation delta.
@@ -1860,19 +1805,13 @@ impl StatisticsSnapshot {
     /// Returns the T-count delta.
     #[must_use]
     pub const fn t_count_delta(&self) -> OptimizationDelta {
-        OptimizationDelta::new(
-            self.t_count_before,
-            self.t_count_after,
-        )
+        OptimizationDelta::new(self.t_count_before, self.t_count_after)
     }
 
     /// Returns the T-depth delta.
     #[must_use]
     pub const fn t_depth_delta(&self) -> OptimizationDelta {
-        OptimizationDelta::new(
-            self.t_depth_before,
-            self.t_depth_after,
-        )
+        OptimizationDelta::new(self.t_depth_before, self.t_depth_after)
     }
 }
 
@@ -1891,10 +1830,7 @@ pub struct PassStatisticsBuilder {
 
 impl PassStatisticsBuilder {
     /// Creates a builder.
-    pub fn new(
-        pass_id: PassId,
-        phase: OptimizationPhase,
-    ) -> Self {
+    pub fn new(pass_id: PassId, phase: OptimizationPhase) -> Self {
         Self {
             statistics: PassStatistics::new(pass_id, phase),
         }
@@ -1910,16 +1846,14 @@ impl PassStatisticsBuilder {
     /// Sets the operation count before optimization.
     #[must_use]
     pub fn operations_before(mut self, count: u128) -> Self {
-        self.statistics.operations_before =
-            SaturatingCounter::from_value(count);
+        self.statistics.operations_before = SaturatingCounter::from_value(count);
         self
     }
 
     /// Sets the operation count after optimization.
     #[must_use]
     pub fn operations_after(mut self, count: u128) -> Self {
-        self.statistics.operations_after =
-            SaturatingCounter::from_value(count);
+        self.statistics.operations_after = SaturatingCounter::from_value(count);
         self
     }
 
@@ -1968,8 +1902,7 @@ mod tests {
 
     #[test]
     fn counter_addition_is_saturating() {
-        let mut counter =
-            SaturatingCounter::from_value(u128::MAX);
+        let mut counter = SaturatingCounter::from_value(u128::MAX);
 
         counter.add(1);
 
@@ -1979,11 +1912,9 @@ mod tests {
 
     #[test]
     fn counter_merge_is_saturating() {
-        let mut first =
-            SaturatingCounter::from_value(u128::MAX - 1);
+        let mut first = SaturatingCounter::from_value(u128::MAX - 1);
 
-        let second =
-            SaturatingCounter::from_value(10);
+        let second = SaturatingCounter::from_value(10);
 
         first.merge(second);
 
@@ -1993,8 +1924,7 @@ mod tests {
 
     #[test]
     fn strict_counter_addition_reports_overflow() {
-        let counter =
-            SaturatingCounter::from_value(u128::MAX);
+        let counter = SaturatingCounter::from_value(u128::MAX);
 
         let result = counter.checked_add(1);
 
@@ -2018,61 +1948,37 @@ mod tests {
 
     #[test]
     fn operation_statistics_record_arity() {
-        let mut statistics =
-            OperationStatistics::default();
+        let mut statistics = OperationStatistics::default();
 
         statistics.record_operation(1, true, false);
         statistics.record_operation(2, true, true);
         statistics.record_operation(3, true, false);
 
-        assert_eq!(
-            statistics.operations.value(),
-            3
-        );
+        assert_eq!(statistics.operations.value(), 3);
 
-        assert_eq!(
-            statistics.single_qubit_operations.value(),
-            1
-        );
+        assert_eq!(statistics.single_qubit_operations.value(), 1);
 
-        assert_eq!(
-            statistics.two_qubit_operations.value(),
-            1
-        );
+        assert_eq!(statistics.two_qubit_operations.value(), 1);
 
-        assert_eq!(
-            statistics.multi_qubit_operations.value(),
-            1
-        );
+        assert_eq!(statistics.multi_qubit_operations.value(), 1);
 
-        assert_eq!(
-            statistics.parameterized_operations.value(),
-            1
-        );
+        assert_eq!(statistics.parameterized_operations.value(), 1);
     }
 
     #[test]
     fn transformation_statistics_track_inverse_cancellation() {
-        let mut statistics =
-            TransformationStatistics::default();
+        let mut statistics = TransformationStatistics::default();
 
         statistics.record_inverse_cancellation(3);
 
-        assert_eq!(
-            statistics.inverse_pairs_cancelled.value(),
-            3
-        );
+        assert_eq!(statistics.inverse_pairs_cancelled.value(), 3);
 
-        assert_eq!(
-            statistics.operations_removed.value(),
-            6
-        );
+        assert_eq!(statistics.operations_removed.value(), 6);
     }
 
     #[test]
     fn verification_statistics_track_failures() {
-        let mut statistics =
-            VerificationStatistics::default();
+        let mut statistics = VerificationStatistics::default();
 
         statistics.record(
             VerificationMethod::ExactUnitary,
@@ -2086,91 +1992,45 @@ mod tests {
             200,
         );
 
-        assert_eq!(
-            statistics.checks.value(),
-            2
-        );
+        assert_eq!(statistics.checks.value(), 2);
 
-        assert_eq!(
-            statistics.passed.value(),
-            1
-        );
+        assert_eq!(statistics.passed.value(), 1);
 
-        assert_eq!(
-            statistics.failed.value(),
-            1
-        );
+        assert_eq!(statistics.failed.value(), 1);
 
-        assert_eq!(
-            statistics.work_units.value(),
-            300
-        );
+        assert_eq!(statistics.work_units.value(), 300);
 
-        assert_eq!(
-            statistics.last_outcome,
-            VerificationOutcome::Failed
-        );
+        assert_eq!(statistics.last_outcome, VerificationOutcome::Failed);
     }
 
     #[test]
     fn pass_statistics_record_rule_application() {
-        let pass_id =
-            PassId::from_static("local.cancellation");
+        let pass_id = PassId::from_static("local.cancellation");
 
-        let rule_id =
-            RuleId::from_static("inverse_pair");
+        let rule_id = RuleId::from_static("inverse_pair");
 
-        let mut statistics =
-            PassStatistics::new(
-                pass_id,
-                OptimizationPhase::Local,
-            );
+        let mut statistics = PassStatistics::new(pass_id, OptimizationPhase::Local);
 
         statistics.record_rewrite_attempt();
-        statistics.record_rule_application(
-            rule_id,
-            2,
-            0,
-        );
+        statistics.record_rule_application(rule_id, 2, 0);
 
-        assert_eq!(
-            statistics.rewrite_attempts.value(),
-            1
-        );
+        assert_eq!(statistics.rewrite_attempts.value(), 1);
 
-        assert_eq!(
-            statistics.rewrite_rules.len(),
-            1
-        );
+        assert_eq!(statistics.rewrite_rules.len(), 1);
 
-        assert_eq!(
-            statistics
-                .rewrite_rules[0]
-                .applications
-                .value(),
-            1
-        );
+        assert_eq!(statistics.rewrite_rules[0].applications.value(), 1);
 
-        assert_eq!(
-            statistics
-                .rewrite_rules[0]
-                .operations_removed
-                .value(),
-            2
-        );
+        assert_eq!(statistics.rewrite_rules[0].operations_removed.value(), 2);
     }
 
     #[test]
     fn aggregate_records_changed_pass() {
-        let mut statistics =
-            OptimizationStatistics::new();
+        let mut statistics = OptimizationStatistics::new();
 
         statistics.record_circuit();
 
         let pass = PassStatisticsBuilder::new(
-            PassId::from_static(
-                "local.cancellation",
-            ),
+            PassId::from_static("local.cancellation"),
             OptimizationPhase::Local,
         )
         .outcome(PassOutcome::Changed)
@@ -2182,39 +2042,24 @@ mod tests {
 
         statistics.record_pass(pass);
 
-        assert_eq!(
-            statistics.circuits_processed(),
-            1
-        );
+        assert_eq!(statistics.circuits_processed(), 1);
 
-        assert_eq!(
-            statistics.passes_run(),
-            1
-        );
+        assert_eq!(statistics.passes_run(), 1);
 
         assert!(statistics.changed());
 
-        assert_eq!(
-            statistics.passes_changed.value(),
-            1
-        );
+        assert_eq!(statistics.passes_changed.value(), 1);
 
-        assert_eq!(
-            statistics.rewrites(),
-            1
-        );
+        assert_eq!(statistics.rewrites(), 1);
     }
 
     #[test]
     fn aggregate_merge_is_associative_for_basic_counters() {
-        let mut a =
-            OptimizationStatistics::new();
+        let mut a = OptimizationStatistics::new();
 
-        let mut b =
-            OptimizationStatistics::new();
+        let mut b = OptimizationStatistics::new();
 
-        let mut c =
-            OptimizationStatistics::new();
+        let mut c = OptimizationStatistics::new();
 
         a.record_circuit();
         b.record_circuit();
@@ -2233,71 +2078,41 @@ mod tests {
         bc.merge(&c);
         right.merge(&bc);
 
-        assert_eq!(
-            left.rewrites.value(),
-            right.rewrites.value()
-        );
+        assert_eq!(left.rewrites.value(), right.rewrites.value());
 
-        assert_eq!(
-            left.circuits_processed(),
-            right.circuits_processed()
-        );
+        assert_eq!(left.circuits_processed(), right.circuits_processed());
     }
 
     #[test]
     fn snapshot_is_stable() {
-        let mut statistics =
-            OptimizationStatistics::new();
+        let mut statistics = OptimizationStatistics::new();
 
-        statistics.resources.depth_before =
-            SaturatingCounter::from_value(100);
+        statistics.resources.depth_before = SaturatingCounter::from_value(100);
 
-        statistics.resources.depth_after =
-            SaturatingCounter::from_value(60);
+        statistics.resources.depth_after = SaturatingCounter::from_value(60);
 
-        statistics.resources.t_count_before =
-            SaturatingCounter::from_value(40);
+        statistics.resources.t_count_before = SaturatingCounter::from_value(40);
 
-        statistics.resources.t_count_after =
-            SaturatingCounter::from_value(12);
+        statistics.resources.t_count_after = SaturatingCounter::from_value(12);
 
         let snapshot = statistics.snapshot();
 
-        assert_eq!(
-            snapshot.depth_before,
-            100
-        );
+        assert_eq!(snapshot.depth_before, 100);
 
-        assert_eq!(
-            snapshot.depth_after,
-            60
-        );
+        assert_eq!(snapshot.depth_after, 60);
 
-        assert_eq!(
-            snapshot.t_count_before,
-            40
-        );
+        assert_eq!(snapshot.t_count_before, 40);
 
-        assert_eq!(
-            snapshot.t_count_after,
-            12
-        );
+        assert_eq!(snapshot.t_count_after, 12);
 
-        assert_eq!(
-            snapshot.depth_delta().reduced_by,
-            40
-        );
+        assert_eq!(snapshot.depth_delta().reduced_by, 40);
 
-        assert_eq!(
-            snapshot.t_count_delta().reduced_by,
-            28
-        );
+        assert_eq!(snapshot.t_count_delta().reduced_by, 28);
     }
 
     #[test]
     fn delta_handles_increase() {
-        let delta =
-            OptimizationDelta::new(10, 15);
+        let delta = OptimizationDelta::new(10, 15);
 
         assert!(!delta.decreased());
         assert!(delta.increased());
@@ -2307,8 +2122,7 @@ mod tests {
 
     #[test]
     fn delta_handles_decrease() {
-        let delta =
-            OptimizationDelta::new(15, 10);
+        let delta = OptimizationDelta::new(15, 10);
 
         assert!(delta.decreased());
         assert!(!delta.increased());
@@ -2318,8 +2132,7 @@ mod tests {
 
     #[test]
     fn delta_handles_equality() {
-        let delta =
-            OptimizationDelta::new(10, 10);
+        let delta = OptimizationDelta::new(10, 10);
 
         assert!(!delta.decreased());
         assert!(!delta.increased());
@@ -2328,36 +2141,27 @@ mod tests {
 
     #[test]
     fn statistics_are_serializable() {
-        let statistics =
-            OptimizationStatistics::new();
+        let statistics = OptimizationStatistics::new();
 
-        let encoded =
-            serde_json::to_string(&statistics)
-                .expect("statistics should serialize");
+        let encoded = serde_json::to_string(&statistics).expect("statistics should serialize");
 
         let decoded: OptimizationStatistics =
-            serde_json::from_str(&encoded)
-                .expect("statistics should deserialize");
+            serde_json::from_str(&encoded).expect("statistics should deserialize");
 
         assert_eq!(statistics, decoded);
     }
 
     #[test]
     fn no_statistics_operation_requires_global_state() {
-        let mut first =
-            OptimizationStatistics::new();
+        let mut first = OptimizationStatistics::new();
 
-        let mut second =
-            OptimizationStatistics::new();
+        let mut second = OptimizationStatistics::new();
 
         first.record_circuit();
         second.record_circuit();
 
         first.merge(&second);
 
-        assert_eq!(
-            first.circuits_processed(),
-            2
-        );
+        assert_eq!(first.circuits_processed(), 2);
     }
 }

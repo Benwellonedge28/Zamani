@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -136,29 +135,16 @@ use core::fmt;
 use std::collections::BTreeSet;
 
 use crate::backend::capabilities::{
-    CapabilityCheckResult,
-    CapabilityOutcome,
-    CapabilityPolicy,
-    CapabilityProfile,
+    CapabilityCheckResult, CapabilityOutcome, CapabilityPolicy, CapabilityProfile,
     CapabilityRequirement,
 };
 
-use crate::backend::target::{
-    ArtifactFormat,
-    ImplementationAvailability,
-    TargetDescriptor,
-};
+use crate::backend::target::{ArtifactFormat, ImplementationAvailability, TargetDescriptor};
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::platforms::host::{
-    ExecutionInterfaceId,
-    HostAvailability,
-    HostEnvironment,
-    HostFacilityId,
+    ExecutionInterfaceId, HostAvailability, HostEnvironment, HostFacilityId,
 };
 
 // =============================================================================
@@ -171,11 +157,8 @@ const COMPONENT: &str = "zur.platforms.compatibility";
 // ERROR HANDLING
 // =============================================================================
 
-fn compatibility_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::compatibility(message)
-        .with_component(COMPONENT)
+fn compatibility_error(message: impl Into<String>) -> ZurError {
+    ZurError::compatibility(message).with_component(COMPONENT)
 }
 
 // =============================================================================
@@ -191,7 +174,6 @@ fn compatibility_error(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PlatformCompatibilityStatus {
-
     /// Every evaluated mandatory compatibility check succeeded.
     Compatible,
 
@@ -203,7 +185,6 @@ pub enum PlatformCompatibilityStatus {
 }
 
 impl PlatformCompatibilityStatus {
-
     /// Returns whether compatibility has been established.
     #[must_use]
     pub const fn is_compatible(self) -> bool {
@@ -224,12 +205,7 @@ impl PlatformCompatibilityStatus {
 }
 
 impl fmt::Display for PlatformCompatibilityStatus {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Compatible => "compatible",
             Self::Incompatible => "incompatible",
@@ -246,7 +222,6 @@ impl fmt::Display for PlatformCompatibilityStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CompatibilityFindingStatus {
-
     /// The supplied evidence satisfies the evaluated condition.
     Satisfied,
 
@@ -261,7 +236,6 @@ pub enum CompatibilityFindingStatus {
 }
 
 impl CompatibilityFindingStatus {
-
     /// Returns whether the check succeeded.
     #[must_use]
     pub const fn is_satisfied(self) -> bool {
@@ -291,7 +265,6 @@ impl CompatibilityFindingStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CompatibilityCheckKind {
-
     /// Target implementation availability.
     TargetImplementation,
 
@@ -330,7 +303,6 @@ pub enum CompatibilityCheckKind {
 /// Immutable result of one compatibility check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompatibilityFinding {
-
     kind: CompatibilityCheckKind,
 
     subject: String,
@@ -343,7 +315,6 @@ pub struct CompatibilityFinding {
 }
 
 impl CompatibilityFinding {
-
     fn new(
         kind: CompatibilityCheckKind,
         subject: impl Into<String>,
@@ -351,7 +322,6 @@ impl CompatibilityFinding {
         explanation: impl Into<String>,
         evidence_reference: Option<String>,
     ) -> Self {
-
         Self {
             kind,
             subject: subject.into(),
@@ -406,7 +376,6 @@ impl CompatibilityFinding {
 /// compatibility evaluation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlatformCompatibilityPolicy {
-
     /// Capability matching policy.
     capability_policy: CapabilityPolicy,
 
@@ -422,7 +391,6 @@ pub struct PlatformCompatibilityPolicy {
 }
 
 impl Default for PlatformCompatibilityPolicy {
-
     fn default() -> Self {
         Self {
             capability_policy: CapabilityPolicy::default(),
@@ -434,7 +402,6 @@ impl Default for PlatformCompatibilityPolicy {
 }
 
 impl PlatformCompatibilityPolicy {
-
     /// Constructs the conservative default policy.
     #[must_use]
     pub const fn new() -> Self {
@@ -452,30 +419,21 @@ impl PlatformCompatibilityPolicy {
 
     /// Sets the backend capability matching policy.
     #[must_use]
-    pub const fn with_capability_policy(
-        mut self,
-        policy: CapabilityPolicy,
-    ) -> Self {
+    pub const fn with_capability_policy(mut self, policy: CapabilityPolicy) -> Self {
         self.capability_policy = policy;
         self
     }
 
     /// Controls whether execution-interface evidence is mandatory.
     #[must_use]
-    pub const fn requiring_execution_interface_evidence(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_execution_interface_evidence(mut self, required: bool) -> Self {
         self.require_execution_interface_evidence = required;
         self
     }
 
     /// Controls whether host-facility evidence is mandatory.
     #[must_use]
-    pub const fn requiring_host_facility_evidence(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_host_facility_evidence(mut self, required: bool) -> Self {
         self.require_host_facility_evidence = required;
         self
     }
@@ -485,10 +443,7 @@ impl PlatformCompatibilityPolicy {
     /// Permitting a descriptor-only target does not establish that
     /// an implementation exists or that the target can execute.
     #[must_use]
-    pub const fn allowing_descriptor_only_targets(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn allowing_descriptor_only_targets(mut self, allowed: bool) -> Self {
         self.allow_descriptor_only_targets = allowed;
         self
     }
@@ -515,22 +470,16 @@ impl PlatformCompatibilityPolicy {
 /// determine which conditions are mandatory before constructing it.
 #[derive(Debug, Clone, Default)]
 pub struct PlatformCompatibilityRequirements {
+    required_execution_interfaces: BTreeSet<ExecutionInterfaceId>,
 
-    required_execution_interfaces:
-        BTreeSet<ExecutionInterfaceId>,
+    required_host_facilities: BTreeSet<HostFacilityId>,
 
-    required_host_facilities:
-        BTreeSet<HostFacilityId>,
+    required_capabilities: Vec<CapabilityRequirement>,
 
-    required_capabilities:
-        Vec<CapabilityRequirement>,
-
-    required_artifact_format:
-        Option<ArtifactFormat>,
+    required_artifact_format: Option<ArtifactFormat>,
 }
 
 impl PlatformCompatibilityRequirements {
-
     /// Creates an empty set of mandatory platform conditions.
     #[must_use]
     pub fn new() -> Self {
@@ -541,11 +490,7 @@ impl PlatformCompatibilityRequirements {
     ///
     /// Duplicate identities are naturally deduplicated.
     #[must_use]
-    pub fn requiring_execution_interface(
-        mut self,
-        interface: ExecutionInterfaceId,
-    ) -> Self {
-
+    pub fn requiring_execution_interface(mut self, interface: ExecutionInterfaceId) -> Self {
         self.required_execution_interfaces.insert(interface);
 
         self
@@ -553,11 +498,7 @@ impl PlatformCompatibilityRequirements {
 
     /// Adds a required host facility.
     #[must_use]
-    pub fn requiring_host_facility(
-        mut self,
-        facility: HostFacilityId,
-    ) -> Self {
-
+    pub fn requiring_host_facility(mut self, facility: HostFacilityId) -> Self {
         self.required_host_facilities.insert(facility);
 
         self
@@ -567,11 +508,7 @@ impl PlatformCompatibilityRequirements {
     ///
     /// Capability identity remains owned by the backend capability model.
     #[must_use]
-    pub fn requiring_capability(
-        mut self,
-        requirement: CapabilityRequirement,
-    ) -> Self {
-
+    pub fn requiring_capability(mut self, requirement: CapabilityRequirement) -> Self {
         self.required_capabilities.push(requirement);
 
         self
@@ -579,11 +516,7 @@ impl PlatformCompatibilityRequirements {
 
     /// Specifies the required artifact format.
     #[must_use]
-    pub fn requiring_artifact_format(
-        mut self,
-        format: ArtifactFormat,
-    ) -> Self {
-
+    pub fn requiring_artifact_format(mut self, format: ArtifactFormat) -> Self {
         self.required_artifact_format = Some(format);
 
         self
@@ -591,37 +524,25 @@ impl PlatformCompatibilityRequirements {
 
     /// Returns required execution interfaces.
     #[must_use]
-    pub fn execution_interfaces(
-        &self,
-    ) -> &BTreeSet<ExecutionInterfaceId> {
-
+    pub fn execution_interfaces(&self) -> &BTreeSet<ExecutionInterfaceId> {
         &self.required_execution_interfaces
     }
 
     /// Returns required host facilities.
     #[must_use]
-    pub fn host_facilities(
-        &self,
-    ) -> &BTreeSet<HostFacilityId> {
-
+    pub fn host_facilities(&self) -> &BTreeSet<HostFacilityId> {
         &self.required_host_facilities
     }
 
     /// Returns mandatory capability requirements.
     #[must_use]
-    pub fn capabilities(
-        &self,
-    ) -> &[CapabilityRequirement] {
-
+    pub fn capabilities(&self) -> &[CapabilityRequirement] {
         &self.required_capabilities
     }
 
     /// Returns the required artifact format.
     #[must_use]
-    pub fn artifact_format(
-        &self,
-    ) -> Option<&ArtifactFormat> {
-
+    pub fn artifact_format(&self) -> Option<&ArtifactFormat> {
         self.required_artifact_format.as_ref()
     }
 }
@@ -638,7 +559,6 @@ impl PlatformCompatibilityRequirements {
 /// provider execution receipt or successful execution result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlatformCompatibilityReport {
-
     target_id: String,
 
     host_platform_id: String,
@@ -651,21 +571,19 @@ pub struct PlatformCompatibilityReport {
 }
 
 impl PlatformCompatibilityReport {
-
     fn new(
         target_id: String,
         host_platform_id: String,
         findings: Vec<CompatibilityFinding>,
         capability_results: Option<CapabilityCheckResult>,
     ) -> Self {
+        let has_failure = findings
+            .iter()
+            .any(|finding| finding.status() == CompatibilityFindingStatus::Failed);
 
-        let has_failure = findings.iter().any(|finding| {
-            finding.status() == CompatibilityFindingStatus::Failed
-        });
-
-        let has_unknown = findings.iter().any(|finding| {
-            finding.status() == CompatibilityFindingStatus::Unknown
-        });
+        let has_unknown = findings
+            .iter()
+            .any(|finding| finding.status() == CompatibilityFindingStatus::Unknown);
 
         let capability_failure = capability_results
             .as_ref()
@@ -720,30 +638,22 @@ impl PlatformCompatibilityReport {
 
     /// Returns the backend capability matching result, if evaluated.
     #[must_use]
-    pub fn capability_results(
-        &self,
-    ) -> Option<&CapabilityCheckResult> {
+    pub fn capability_results(&self) -> Option<&CapabilityCheckResult> {
         self.capability_results.as_ref()
     }
 
     /// Returns findings that failed.
-    pub fn failures(
-        &self,
-    ) -> impl Iterator<Item = &CompatibilityFinding> {
-
-        self.findings.iter().filter(|finding| {
-            finding.status() == CompatibilityFindingStatus::Failed
-        })
+    pub fn failures(&self) -> impl Iterator<Item = &CompatibilityFinding> {
+        self.findings
+            .iter()
+            .filter(|finding| finding.status() == CompatibilityFindingStatus::Failed)
     }
 
     /// Returns findings that require additional evidence.
-    pub fn unknowns(
-        &self,
-    ) -> impl Iterator<Item = &CompatibilityFinding> {
-
-        self.findings.iter().filter(|finding| {
-            finding.status() == CompatibilityFindingStatus::Unknown
-        })
+    pub fn unknowns(&self) -> impl Iterator<Item = &CompatibilityFinding> {
+        self.findings
+            .iter()
+            .filter(|finding| finding.status() == CompatibilityFindingStatus::Unknown)
     }
 }
 
@@ -758,12 +668,10 @@ impl PlatformCompatibilityReport {
 ///
 /// All platform information must be supplied by the caller.
 pub struct PlatformCompatibilityEvaluator {
-
     policy: PlatformCompatibilityPolicy,
 }
 
 impl PlatformCompatibilityEvaluator {
-
     /// Constructs an evaluator with the conservative default policy.
     #[must_use]
     pub const fn new() -> Self {
@@ -774,10 +682,7 @@ impl PlatformCompatibilityEvaluator {
 
     /// Constructs an evaluator with an explicit policy.
     #[must_use]
-    pub const fn with_policy(
-        policy: PlatformCompatibilityPolicy,
-    ) -> Self {
-
+    pub const fn with_policy(policy: PlatformCompatibilityPolicy) -> Self {
         Self { policy }
     }
 
@@ -805,21 +710,13 @@ impl PlatformCompatibilityEvaluator {
         host: &HostEnvironment,
         requirements: &PlatformCompatibilityRequirements,
     ) -> ZurResult<PlatformCompatibilityReport> {
-
         target.validate().map_err(|error| {
-            compatibility_error(
-                format!(
-                    "target descriptor validation failed: {error}"
-                ),
-            )
+            compatibility_error(format!("target descriptor validation failed: {error}"))
         })?;
 
         let mut findings = Vec::new();
 
-        self.check_target_implementation(
-            target,
-            &mut findings,
-        );
+        self.check_target_implementation(target, &mut findings);
 
         self.compare_optional(
             CompatibilityCheckKind::Architecture,
@@ -861,67 +758,43 @@ impl PlatformCompatibilityEvaluator {
             &mut findings,
         );
 
-        self.check_artifact_format(
-            target,
-            requirements,
-            &mut findings,
-        );
+        self.check_artifact_format(target, requirements, &mut findings);
 
-        self.check_execution_interfaces(
-            host,
-            requirements,
-            &mut findings,
-        );
+        self.check_execution_interfaces(host, requirements, &mut findings);
 
-        self.check_host_facilities(
-            host,
-            requirements,
-            &mut findings,
-        );
+        self.check_host_facilities(host, requirements, &mut findings);
 
-        let capability_results =
-            self.check_capabilities(
-                target.capability_profile(),
-                requirements,
-            );
+        let capability_results = self.check_capabilities(target.capability_profile(), requirements);
 
         if let Some(results) = &capability_results {
             for result in results.results() {
-
                 let status = match result.outcome() {
-                    CapabilityOutcome::Satisfied =>
-                        CompatibilityFindingStatus::Satisfied,
+                    CapabilityOutcome::Satisfied => CompatibilityFindingStatus::Satisfied,
 
-                    CapabilityOutcome::InsufficientEvidence =>
-                        CompatibilityFindingStatus::Unknown,
+                    CapabilityOutcome::InsufficientEvidence => CompatibilityFindingStatus::Unknown,
 
-                    _ =>
-                        CompatibilityFindingStatus::Failed,
+                    _ => CompatibilityFindingStatus::Failed,
                 };
 
-                findings.push(
-                    CompatibilityFinding::new(
-                        CompatibilityCheckKind::Capability,
-                        result.id().to_string(),
-                        status,
-                        format!(
-                            "Backend capability matching returned {:?}",
-                            result.outcome()
-                        ),
-                        None,
+                findings.push(CompatibilityFinding::new(
+                    CompatibilityCheckKind::Capability,
+                    result.id().to_string(),
+                    status,
+                    format!(
+                        "Backend capability matching returned {:?}",
+                        result.outcome()
                     ),
-                );
+                    None,
+                ));
             }
         }
 
-        Ok(
-            PlatformCompatibilityReport::new(
-                target.id().to_string(),
-                host.platform().id().to_string(),
-                findings,
-                capability_results,
-            )
-        )
+        Ok(PlatformCompatibilityReport::new(
+            target.id().to_string(),
+            host.platform().id().to_string(),
+            findings,
+            capability_results,
+        ))
     }
 
     // -------------------------------------------------------------------------
@@ -933,20 +806,21 @@ impl PlatformCompatibilityEvaluator {
         target: &TargetDescriptor,
         findings: &mut Vec<CompatibilityFinding>,
     ) {
-
         let (status, explanation) = match target.availability() {
-
             ImplementationAvailability::Unavailable => (
                 CompatibilityFindingStatus::Failed,
                 "The target implementation is explicitly unavailable.",
             ),
 
             ImplementationAvailability::DescriptorOnly
-                if !self.policy.allow_descriptor_only_targets => (
-                CompatibilityFindingStatus::Unknown,
-                "Only target metadata is available; implementation support \
+                if !self.policy.allow_descriptor_only_targets =>
+            {
+                (
+                    CompatibilityFindingStatus::Unknown,
+                    "Only target metadata is available; implementation support \
                  has not been established.",
-            ),
+                )
+            }
 
             ImplementationAvailability::DescriptorOnly => (
                 CompatibilityFindingStatus::Unknown,
@@ -960,15 +834,13 @@ impl PlatformCompatibilityEvaluator {
             ),
         };
 
-        findings.push(
-            CompatibilityFinding::new(
-                CompatibilityCheckKind::TargetImplementation,
-                target.id().to_string(),
-                status,
-                explanation,
-                None,
-            ),
-        );
+        findings.push(CompatibilityFinding::new(
+            CompatibilityCheckKind::TargetImplementation,
+            target.id().to_string(),
+            status,
+            explanation,
+            None,
+        ));
     }
 
     // -------------------------------------------------------------------------
@@ -983,12 +855,7 @@ impl PlatformCompatibilityEvaluator {
         host_value: Option<&str>,
         findings: &mut Vec<CompatibilityFinding>,
     ) {
-
-        let (status, explanation) = match (
-            target_value,
-            host_value,
-        ) {
-
+        let (status, explanation) = match (target_value, host_value) {
             (None, _) => (
                 CompatibilityFindingStatus::NotApplicable,
                 "The target does not specify this property.",
@@ -999,8 +866,7 @@ impl PlatformCompatibilityEvaluator {
                 "The host has not supplied evidence for this property.",
             ),
 
-            (Some(expected), Some(actual))
-                if expected == actual => (
+            (Some(expected), Some(actual)) if expected == actual => (
                 CompatibilityFindingStatus::Satisfied,
                 "The target and host properties match.",
             ),
@@ -1012,20 +878,18 @@ impl PlatformCompatibilityEvaluator {
                         "Target requires `{expected}`, but host reports \
                          `{actual}`."
                     )
-                    .into_boxed_str()
+                    .into_boxed_str(),
                 ),
             ),
         };
 
-        findings.push(
-            CompatibilityFinding::new(
-                kind,
-                subject,
-                status,
-                explanation,
-                None,
-            ),
-        );
+        findings.push(CompatibilityFinding::new(
+            kind,
+            subject,
+            status,
+            explanation,
+            None,
+        ));
     }
 
     // -------------------------------------------------------------------------
@@ -1038,31 +902,27 @@ impl PlatformCompatibilityEvaluator {
         requirements: &PlatformCompatibilityRequirements,
         findings: &mut Vec<CompatibilityFinding>,
     ) {
-
         let Some(required) = requirements.artifact_format() else {
             return;
         };
 
-        let available = target.artifact_formats()
-            .contains(required);
+        let available = target.artifact_formats().contains(required);
 
-        findings.push(
-            CompatibilityFinding::new(
-                CompatibilityCheckKind::ArtifactFormat,
-                required.to_string(),
-                if available {
-                    CompatibilityFindingStatus::Satisfied
-                } else {
-                    CompatibilityFindingStatus::Failed
-                },
-                if available {
-                    "The target declares the required artifact format."
-                } else {
-                    "The target does not declare the required artifact format."
-                },
-                None,
-            ),
-        );
+        findings.push(CompatibilityFinding::new(
+            CompatibilityCheckKind::ArtifactFormat,
+            required.to_string(),
+            if available {
+                CompatibilityFindingStatus::Satisfied
+            } else {
+                CompatibilityFindingStatus::Failed
+            },
+            if available {
+                "The target declares the required artifact format."
+            } else {
+                "The target does not declare the required artifact format."
+            },
+            None,
+        ));
     }
 
     // -------------------------------------------------------------------------
@@ -1075,13 +935,10 @@ impl PlatformCompatibilityEvaluator {
         requirements: &PlatformCompatibilityRequirements,
         findings: &mut Vec<CompatibilityFinding>,
     ) {
-
         for required in requirements.execution_interfaces() {
-
             let interface = host.execution_interface(required);
 
             let (status, evidence, explanation) = match interface {
-
                 None => (
                     if self.policy.require_execution_interface_evidence {
                         CompatibilityFindingStatus::Unknown
@@ -1093,7 +950,6 @@ impl PlatformCompatibilityEvaluator {
                 ),
 
                 Some(interface) => match interface.availability() {
-
                     HostAvailability::Available => (
                         CompatibilityFindingStatus::Satisfied,
                         interface.evidence_reference().map(str::to_owned),
@@ -1114,15 +970,13 @@ impl PlatformCompatibilityEvaluator {
                 },
             };
 
-            findings.push(
-                CompatibilityFinding::new(
-                    CompatibilityCheckKind::ExecutionInterface,
-                    required.to_string(),
-                    status,
-                    explanation,
-                    evidence,
-                ),
-            );
+            findings.push(CompatibilityFinding::new(
+                CompatibilityCheckKind::ExecutionInterface,
+                required.to_string(),
+                status,
+                explanation,
+                evidence,
+            ));
         }
     }
 
@@ -1136,13 +990,10 @@ impl PlatformCompatibilityEvaluator {
         requirements: &PlatformCompatibilityRequirements,
         findings: &mut Vec<CompatibilityFinding>,
     ) {
-
         for required in requirements.host_facilities() {
-
             let facility = host.facility(required);
 
             let (status, evidence, explanation) = match facility {
-
                 None => (
                     if self.policy.require_host_facility_evidence {
                         CompatibilityFindingStatus::Unknown
@@ -1154,7 +1005,6 @@ impl PlatformCompatibilityEvaluator {
                 ),
 
                 Some(facility) => match facility.availability() {
-
                     HostAvailability::Available => (
                         CompatibilityFindingStatus::Satisfied,
                         facility.evidence_reference().map(str::to_owned),
@@ -1175,15 +1025,13 @@ impl PlatformCompatibilityEvaluator {
                 },
             };
 
-            findings.push(
-                CompatibilityFinding::new(
-                    CompatibilityCheckKind::HostFacility,
-                    required.to_string(),
-                    status,
-                    explanation,
-                    evidence,
-                ),
-            );
+            findings.push(CompatibilityFinding::new(
+                CompatibilityCheckKind::HostFacility,
+                required.to_string(),
+                status,
+                explanation,
+                evidence,
+            ));
         }
     }
 
@@ -1196,22 +1044,15 @@ impl PlatformCompatibilityEvaluator {
         profile: &CapabilityProfile,
         requirements: &PlatformCompatibilityRequirements,
     ) -> Option<CapabilityCheckResult> {
-
         if requirements.capabilities().is_empty() {
             return None;
         }
 
-        Some(
-            profile.check(
-                requirements.capabilities(),
-                self.policy.capability_policy,
-            )
-        )
+        Some(profile.check(requirements.capabilities(), self.policy.capability_policy))
     }
 }
 
 impl Default for PlatformCompatibilityEvaluator {
-
     fn default() -> Self {
         Self::new()
     }
@@ -1227,25 +1068,15 @@ mod tests {
     use super::*;
 
     use crate::backend::capabilities::{
-        CapabilityDescriptor,
-        CapabilityEvidence,
-        CapabilityEvidenceKind,
-        CapabilityId,
+        CapabilityDescriptor, CapabilityEvidence, CapabilityEvidenceKind, CapabilityId,
         CapabilityStatus,
     };
 
-    use crate::backend::target::{
-        ExecutionModel,
-        TargetId,
-    };
+    use crate::backend::target::{ExecutionModel, TargetId};
 
-    use crate::zur::platforms::host::{
-        ExecutionInterfaceDescriptor,
-        HostPlatformDescriptor,
-    };
+    use crate::zur::platforms::host::{ExecutionInterfaceDescriptor, HostPlatformDescriptor};
 
     fn target() -> TargetDescriptor {
-
         TargetDescriptor::new(
             TargetId::new("example.native").unwrap(),
             "Example native target",
@@ -1256,30 +1087,22 @@ mod tests {
         .unwrap()
         .with_operating_system("linux")
         .unwrap()
-        .with_availability(
-            ImplementationAvailability::LegacyEmitterPresent,
-        )
+        .with_availability(ImplementationAvailability::LegacyEmitterPresent)
     }
 
     fn host() -> HostEnvironment {
-
-        let platform = HostPlatformDescriptor::from_id(
-            "example.host",
-        )
-        .unwrap()
-        .with_architecture("aarch64")
-        .unwrap()
-        .with_operating_system("linux")
-        .unwrap();
-
-        HostEnvironment::builder(platform)
-            .build()
+        let platform = HostPlatformDescriptor::from_id("example.host")
             .unwrap()
+            .with_architecture("aarch64")
+            .unwrap()
+            .with_operating_system("linux")
+            .unwrap();
+
+        HostEnvironment::builder(platform).build().unwrap()
     }
 
     #[test]
     fn matching_platform_is_compatible() {
-
         let report = PlatformCompatibilityEvaluator::new()
             .evaluate(
                 &target(),
@@ -1288,177 +1111,99 @@ mod tests {
             )
             .unwrap();
 
-        assert!(
-            report.is_compatible(),
-            "{:?}",
-            report.findings()
-        );
+        assert!(report.is_compatible(), "{:?}", report.findings());
     }
 
     #[test]
     fn architecture_mismatch_is_incompatible() {
-
-        let target = target()
-            .with_architecture("x86_64")
-            .unwrap();
+        let target = target().with_architecture("x86_64").unwrap();
 
         let report = PlatformCompatibilityEvaluator::new()
-            .evaluate(
-                &target,
-                &host(),
-                &PlatformCompatibilityRequirements::new(),
-            )
+            .evaluate(&target, &host(), &PlatformCompatibilityRequirements::new())
             .unwrap();
 
-        assert_eq!(
-            report.status(),
-            PlatformCompatibilityStatus::Incompatible,
-        );
+        assert_eq!(report.status(), PlatformCompatibilityStatus::Incompatible,);
     }
 
     #[test]
     fn missing_host_architecture_is_indeterminate() {
+        let platform = HostPlatformDescriptor::from_id("example.host").unwrap();
 
-        let platform = HostPlatformDescriptor::from_id(
-            "example.host",
-        )
-        .unwrap();
-
-        let host = HostEnvironment::builder(platform)
-            .build()
-            .unwrap();
+        let host = HostEnvironment::builder(platform).build().unwrap();
 
         let report = PlatformCompatibilityEvaluator::new()
-            .evaluate(
-                &target(),
-                &host,
-                &PlatformCompatibilityRequirements::new(),
-            )
+            .evaluate(&target(), &host, &PlatformCompatibilityRequirements::new())
             .unwrap();
 
-        assert_eq!(
-            report.status(),
-            PlatformCompatibilityStatus::Indeterminate,
-        );
+        assert_eq!(report.status(), PlatformCompatibilityStatus::Indeterminate,);
     }
 
     #[test]
     fn unavailable_target_is_rejected() {
-
-        let target = target()
-            .with_availability(
-                ImplementationAvailability::Unavailable,
-            );
+        let target = target().with_availability(ImplementationAvailability::Unavailable);
 
         let report = PlatformCompatibilityEvaluator::new()
-            .evaluate(
-                &target,
-                &host(),
-                &PlatformCompatibilityRequirements::new(),
-            )
+            .evaluate(&target, &host(), &PlatformCompatibilityRequirements::new())
             .unwrap();
 
-        assert_eq!(
-            report.status(),
-            PlatformCompatibilityStatus::Incompatible,
-        );
+        assert_eq!(report.status(), PlatformCompatibilityStatus::Incompatible,);
     }
 
     #[test]
     fn unavailable_execution_interface_fails() {
-
-        let interface_id = ExecutionInterfaceId::new(
-            "example.execution.native",
-        )
-        .unwrap();
+        let interface_id = ExecutionInterfaceId::new("example.execution.native").unwrap();
 
         let platform = host().platform().clone();
 
         let host = HostEnvironment::builder(platform)
-            .with_execution_interface(
-                ExecutionInterfaceDescriptor::new(
-                    interface_id.clone(),
-                    HostAvailability::Unavailable,
-                ),
-            )
+            .with_execution_interface(ExecutionInterfaceDescriptor::new(
+                interface_id.clone(),
+                HostAvailability::Unavailable,
+            ))
             .unwrap()
             .build()
             .unwrap();
 
         let requirements =
-            PlatformCompatibilityRequirements::new()
-                .requiring_execution_interface(interface_id);
+            PlatformCompatibilityRequirements::new().requiring_execution_interface(interface_id);
 
         let report = PlatformCompatibilityEvaluator::new()
-            .evaluate(
-                &target(),
-                &host,
-                &requirements,
-            )
+            .evaluate(&target(), &host, &requirements)
             .unwrap();
 
-        assert_eq!(
-            report.status(),
-            PlatformCompatibilityStatus::Incompatible,
-        );
+        assert_eq!(report.status(), PlatformCompatibilityStatus::Incompatible,);
     }
 
     #[test]
     fn unknown_execution_interface_is_not_accepted() {
-
-        let interface_id = ExecutionInterfaceId::new(
-            "example.execution.native",
-        )
-        .unwrap();
+        let interface_id = ExecutionInterfaceId::new("example.execution.native").unwrap();
 
         let requirements =
-            PlatformCompatibilityRequirements::new()
-                .requiring_execution_interface(interface_id);
+            PlatformCompatibilityRequirements::new().requiring_execution_interface(interface_id);
 
         let report = PlatformCompatibilityEvaluator::new()
-            .evaluate(
-                &target(),
-                &host(),
-                &requirements,
-            )
+            .evaluate(&target(), &host(), &requirements)
             .unwrap();
 
-        assert_eq!(
-            report.status(),
-            PlatformCompatibilityStatus::Indeterminate,
-        );
+        assert_eq!(report.status(), PlatformCompatibilityStatus::Indeterminate,);
     }
 
     #[test]
     fn missing_required_capability_fails() {
-
-        let requirement =
-            CapabilityRequirement::from_name(
-                "quantum.measurement",
-            )
-            .unwrap();
+        let requirement = CapabilityRequirement::from_name("quantum.measurement").unwrap();
 
         let requirements =
-            PlatformCompatibilityRequirements::new()
-                .requiring_capability(requirement);
+            PlatformCompatibilityRequirements::new().requiring_capability(requirement);
 
         let report = PlatformCompatibilityEvaluator::new()
-            .evaluate(
-                &target(),
-                &host(),
-                &requirements,
-            )
+            .evaluate(&target(), &host(), &requirements)
             .unwrap();
 
-        assert_eq!(
-            report.status(),
-            PlatformCompatibilityStatus::Incompatible,
-        );
+        assert_eq!(report.status(), PlatformCompatibilityStatus::Incompatible,);
     }
 
     #[test]
     fn verified_capability_satisfies_requirement() {
-
         let mut target = target();
 
         let descriptor = CapabilityDescriptor::new(
@@ -1466,66 +1211,40 @@ mod tests {
             CapabilityStatus::Supported,
             "Quantum measurement capability",
         )
-        .with_evidence(
-            CapabilityEvidence::new(
-                CapabilityEvidenceKind::Verified,
-                "example.conformance",
-                None,
-            ),
-        );
+        .with_evidence(CapabilityEvidence::new(
+            CapabilityEvidenceKind::Verified,
+            "example.conformance",
+            None,
+        ));
 
-        target.capability_profile_mut()
+        target
+            .capability_profile_mut()
             .capabilities_mut()
             .insert(descriptor)
             .unwrap();
 
-        let requirements =
-            PlatformCompatibilityRequirements::new()
-                .requiring_capability(
-                    CapabilityRequirement::from_name(
-                        "quantum.measurement",
-                    )
-                    .unwrap(),
-                );
+        let requirements = PlatformCompatibilityRequirements::new()
+            .requiring_capability(CapabilityRequirement::from_name("quantum.measurement").unwrap());
 
         let report = PlatformCompatibilityEvaluator::new()
-            .evaluate(
-                &target,
-                &host(),
-                &requirements,
-            )
+            .evaluate(&target, &host(), &requirements)
             .unwrap();
 
-        assert_eq!(
-            report.status(),
-            PlatformCompatibilityStatus::Compatible,
-        );
+        assert_eq!(report.status(), PlatformCompatibilityStatus::Compatible,);
     }
 
     #[test]
     fn future_capability_names_are_supported() {
-
         let requirement =
-            CapabilityRequirement::from_name(
-                "future.photonics.optical_execution",
-            )
-            .unwrap();
+            CapabilityRequirement::from_name("future.photonics.optical_execution").unwrap();
 
         let requirements =
-            PlatformCompatibilityRequirements::new()
-                .requiring_capability(requirement);
+            PlatformCompatibilityRequirements::new().requiring_capability(requirement);
 
         let report = PlatformCompatibilityEvaluator::new()
-            .evaluate(
-                &target(),
-                &host(),
-                &requirements,
-            )
+            .evaluate(&target(), &host(), &requirements)
             .unwrap();
 
-        assert_eq!(
-            report.status(),
-            PlatformCompatibilityStatus::Incompatible,
-        );
+        assert_eq!(report.status(), PlatformCompatibilityStatus::Incompatible,);
     }
 }

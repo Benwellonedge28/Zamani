@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -150,22 +149,13 @@
 //! distributed/runtime infrastructure
 
 use crate::ai::pipeline::definition::{
-    PipelineDefinition,
-    PipelinePort,
-    PipelinePortDirection,
-    PipelineStageDefinition,
+    PipelineDefinition, PipelinePort, PipelinePortDirection, PipelineStageDefinition,
     PipelineStageId,
 };
 
-use crate::ai::pipeline::dependencies::{
-    DependencyAnalysis,
-};
+use crate::ai::pipeline::dependencies::DependencyAnalysis;
 
-use crate::ai::pipeline::graph::{
-    PipelineEdge,
-    PipelineEdgeKind,
-    PipelineGraph,
-};
+use crate::ai::pipeline::graph::{PipelineEdge, PipelineEdgeKind, PipelineGraph};
 
 use crate::ai::ids::AiPipelineId;
 
@@ -285,31 +275,20 @@ impl ValidationDecision {
 /// Default implementations return Incomplete deliberately. An unimplemented
 /// semantic check must never silently become successful.
 pub trait PipelineValidationContext {
-
     /// Validate the pipeline-level semantic contract.
     ///
     /// This can verify language-specific pipeline rules, policies,
     /// effects, requirements and obligations.
-    fn validate_pipeline(
-        &self,
-        _definition: &PipelineDefinition,
-    ) -> ValidationDecision {
-        ValidationDecision::incomplete(
-            "pipeline semantic validation was not supplied",
-        )
+    fn validate_pipeline(&self, _definition: &PipelineDefinition) -> ValidationDecision {
+        ValidationDecision::incomplete("pipeline semantic validation was not supplied")
     }
 
     /// Validate a declared stage and its referenced operation.
     ///
     /// The implementation should resolve the operation through the
     /// canonical AI operation registry or ZUIR dialect infrastructure.
-    fn validate_stage(
-        &self,
-        _stage: &PipelineStageDefinition,
-    ) -> ValidationDecision {
-        ValidationDecision::incomplete(
-            "stage operation validation was not supplied",
-        )
+    fn validate_stage(&self, _stage: &PipelineStageDefinition) -> ValidationDecision {
+        ValidationDecision::incomplete("stage operation validation was not supplied")
     }
 
     /// Validate a graph edge and its associated data contracts.
@@ -330,9 +309,7 @@ pub trait PipelineValidationContext {
         _source: &PipelineStageDefinition,
         _target: &PipelineStageDefinition,
     ) -> ValidationDecision {
-        ValidationDecision::incomplete(
-            "edge semantic validation was not supplied",
-        )
+        ValidationDecision::incomplete("edge semantic validation was not supplied")
     }
 
     /// Validate the semantic legality of a cyclic dependency component.
@@ -341,13 +318,8 @@ pub trait PipelineValidationContext {
     ///
     /// Feedback, iteration, recurrence and streaming semantics may
     /// legitimately require cycles.
-    fn validate_cycle(
-        &self,
-        _component: &[PipelineStageId],
-    ) -> ValidationDecision {
-        ValidationDecision::incomplete(
-            "cycle legality was not established by semantic analysis",
-        )
+    fn validate_cycle(&self, _component: &[PipelineStageId]) -> ValidationDecision {
+        ValidationDecision::incomplete("cycle legality was not established by semantic analysis")
     }
 }
 
@@ -411,7 +383,6 @@ pub struct PipelineValidationReport {
 }
 
 impl PipelineValidationReport {
-
     /// Return the pipeline identity.
     pub const fn pipeline_id(&self) -> AiPipelineId {
         self.pipeline_id
@@ -441,23 +412,23 @@ impl PipelineValidationReport {
 
     /// Return whether an error-level diagnostic exists.
     pub fn has_errors(&self) -> bool {
-        self.issues.iter().any(|issue| {
-            issue.severity == PipelineDiagnosticSeverity::Error
-        })
+        self.issues
+            .iter()
+            .any(|issue| issue.severity == PipelineDiagnosticSeverity::Error)
     }
 
     /// Return whether an incomplete diagnostic exists.
     pub fn has_incomplete_checks(&self) -> bool {
-        self.issues.iter().any(|issue| {
-            issue.severity == PipelineDiagnosticSeverity::Incomplete
-        })
+        self.issues
+            .iter()
+            .any(|issue| issue.severity == PipelineDiagnosticSeverity::Incomplete)
     }
 
     /// Return whether warnings exist.
     pub fn has_warnings(&self) -> bool {
-        self.issues.iter().any(|issue| {
-            issue.severity == PipelineDiagnosticSeverity::Warning
-        })
+        self.issues
+            .iter()
+            .any(|issue| issue.severity == PipelineDiagnosticSeverity::Warning)
     }
 
     /// Return all diagnostics in deterministic order.
@@ -481,16 +452,18 @@ impl PipelineValidationReport {
 
     /// Return the number of error-level diagnostics.
     pub fn error_count(&self) -> usize {
-        self.issues.iter().filter(|issue| {
-            issue.severity == PipelineDiagnosticSeverity::Error
-        }).count()
+        self.issues
+            .iter()
+            .filter(|issue| issue.severity == PipelineDiagnosticSeverity::Error)
+            .count()
     }
 
     /// Return the number of incomplete checks.
     pub fn incomplete_count(&self) -> usize {
-        self.issues.iter().filter(|issue| {
-            issue.severity == PipelineDiagnosticSeverity::Incomplete
-        }).count()
+        self.issues
+            .iter()
+            .filter(|issue| issue.severity == PipelineDiagnosticSeverity::Incomplete)
+            .count()
     }
 }
 
@@ -505,7 +478,6 @@ impl PipelineValidationReport {
 pub struct PipelineValidator;
 
 impl PipelineValidator {
-
     /// Validate a pipeline using structural checks only.
     ///
     /// Semantic checks are explicitly reported as incomplete.
@@ -584,8 +556,7 @@ impl PipelineValidator {
             .map(|stage| stage.id().clone())
             .collect();
 
-        let graph_nodes: BTreeSet<PipelineStageId> =
-            graph.nodes().cloned().collect();
+        let graph_nodes: BTreeSet<PipelineStageId> = graph.nodes().cloned().collect();
 
         if declared != graph_nodes {
             report.add_error(
@@ -662,8 +633,7 @@ impl PipelineValidator {
                     None,
                     format!(
                         "edge references an undeclared endpoint: {} -> {}",
-                        source_id,
-                        target_id,
+                        source_id, target_id,
                     ),
                 );
 
@@ -715,7 +685,6 @@ impl PipelineValidator {
 // ============================================================================
 
 impl PipelineValidationReport {
-
     fn add_issue(
         &mut self,
         code: impl Into<String>,
@@ -737,12 +706,7 @@ impl PipelineValidationReport {
         stage: Option<PipelineStageId>,
         message: impl Into<String>,
     ) {
-        self.add_issue(
-            code,
-            PipelineDiagnosticSeverity::Error,
-            stage,
-            message,
-        );
+        self.add_issue(code, PipelineDiagnosticSeverity::Error, stage, message);
     }
 
     fn add_warning(
@@ -751,12 +715,7 @@ impl PipelineValidationReport {
         stage: Option<PipelineStageId>,
         message: impl Into<String>,
     ) {
-        self.add_issue(
-            code,
-            PipelineDiagnosticSeverity::Warning,
-            stage,
-            message,
-        );
+        self.add_issue(code, PipelineDiagnosticSeverity::Warning, stage, message);
     }
 
     fn record_decision(
@@ -769,30 +728,18 @@ impl PipelineValidationReport {
             ValidationDecision::Accepted => {}
 
             ValidationDecision::Rejected { reason } => {
-                self.add_error(
-                    code,
-                    stage,
-                    reason,
-                );
+                self.add_error(code, stage, reason);
             }
 
             ValidationDecision::Incomplete { reason } => {
                 self.complete = false;
 
-                self.add_issue(
-                    code,
-                    PipelineDiagnosticSeverity::Incomplete,
-                    stage,
-                    reason,
-                );
+                self.add_issue(code, PipelineDiagnosticSeverity::Incomplete, stage, reason);
             }
         }
     }
 
-    fn validate_edge_structure(
-        &mut self,
-        edge: &PipelineEdge,
-    ) {
+    fn validate_edge_structure(&mut self, edge: &PipelineEdge) {
         match edge.kind() {
             PipelineEdgeKind::DataFlow => {
                 let source_port = edge.source().port_name();
@@ -807,11 +754,8 @@ impl PipelineValidationReport {
                 }
             }
 
-            PipelineEdgeKind::Dependency
-            | PipelineEdgeKind::Control => {
-                if edge.source().port_name().is_some()
-                    || edge.target().port_name().is_some()
-                {
+            PipelineEdgeKind::Dependency | PipelineEdgeKind::Control => {
+                if edge.source().port_name().is_some() || edge.target().port_name().is_some() {
                     self.add_error(
                         "AI-PIPELINE-STAGE-EDGE-HAS-PORT",
                         Some(edge.target().stage_id().clone()),
@@ -825,18 +769,12 @@ impl PipelineValidationReport {
     fn finish(&mut self) {
         // Stable ordering makes diagnostics reproducible.
         self.issues.sort_by(|left, right| {
-            (
-                left.severity,
-                &left.code,
-                &left.stage,
-                &left.message,
-            )
-                .cmp(&(
-                    right.severity,
-                    &right.code,
-                    &right.stage,
-                    &right.message,
-                ))
+            (left.severity, &left.code, &left.stage, &left.message).cmp(&(
+                right.severity,
+                &right.code,
+                &right.stage,
+                &right.message,
+            ))
         });
 
         // An error is a completed discovery of invalidity.
@@ -859,10 +797,7 @@ pub fn validate_pipeline_structure(
     definition: &PipelineDefinition,
     graph: &PipelineGraph,
 ) -> PipelineValidationReport {
-    PipelineValidator::validate_structure(
-        definition,
-        graph,
-    )
+    PipelineValidator::validate_structure(definition, graph)
 }
 
 /// Validate a pipeline using canonical semantic services.
@@ -894,12 +829,7 @@ pub fn validate_pipeline_with_options<C>(
 where
     C: PipelineValidationContext,
 {
-    PipelineValidator::validate_with_context(
-        definition,
-        graph,
-        context,
-        options,
-    )
+    PipelineValidator::validate_with_context(definition, graph, context, options)
 }
 
 // ============================================================================
@@ -907,10 +837,7 @@ where
 // ============================================================================
 
 impl fmt::Display for PipelineDiagnosticSeverity {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Note => f.write_str("note"),
             Self::Warning => f.write_str("warning"),
@@ -921,17 +848,8 @@ impl fmt::Display for PipelineDiagnosticSeverity {
 }
 
 impl fmt::Display for PipelineValidationIssue {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            f,
-            "{} [{}]: {}",
-            self.severity,
-            self.code,
-            self.message,
-        )?;
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} [{}]: {}", self.severity, self.code, self.message,)?;
 
         if let Some(stage) = &self.stage {
             write!(f, " (stage: {stage})")?;
@@ -942,10 +860,7 @@ impl fmt::Display for PipelineValidationIssue {
 }
 
 impl fmt::Display for PipelineValidationReport {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(
             f,
             "AI pipeline validation: {}",
@@ -981,34 +896,23 @@ mod tests {
     use super::*;
 
     use crate::ai::pipeline::definition::{
-        PipelineDefinitionBuilder,
-        PipelineOperationRef,
-        PipelinePort,
-        PipelineStageDefinition,
+        PipelineDefinitionBuilder, PipelineOperationRef, PipelinePort, PipelineStageDefinition,
     };
 
     use crate::ai::pipeline::graph::PipelineGraph;
 
     fn stage_id(value: &str) -> PipelineStageId {
-        PipelineStageId::new(value)
-            .expect("valid stage ID")
+        PipelineStageId::new(value).expect("valid stage ID")
     }
 
     fn stage(value: &str) -> PipelineStageDefinition {
         PipelineStageDefinition::new(
             stage_id(value),
-            PipelineOperationRef::new(
-                "zamani.ai",
-                "operation",
-            )
-            .expect("valid operation reference"),
+            PipelineOperationRef::new("zamani.ai", "operation").expect("valid operation reference"),
         )
     }
 
-    fn definition(
-        id: u128,
-        stages: Vec<PipelineStageDefinition>,
-    ) -> PipelineDefinition {
+    fn definition(id: u128, stages: Vec<PipelineStageDefinition>) -> PipelineDefinition {
         let mut builder = PipelineDefinitionBuilder::new(
             AiPipelineId::new(id).expect("valid pipeline ID"),
             "test_pipeline",
@@ -1022,9 +926,7 @@ mod tests {
         builder.build()
     }
 
-    fn graph(
-        definition: &PipelineDefinition,
-    ) -> PipelineGraph {
+    fn graph(definition: &PipelineDefinition) -> PipelineGraph {
         PipelineGraph::builder(definition).build()
     }
 
@@ -1032,18 +934,11 @@ mod tests {
     struct AcceptAllContext;
 
     impl PipelineValidationContext for AcceptAllContext {
-
-        fn validate_pipeline(
-            &self,
-            _definition: &PipelineDefinition,
-        ) -> ValidationDecision {
+        fn validate_pipeline(&self, _definition: &PipelineDefinition) -> ValidationDecision {
             ValidationDecision::Accepted
         }
 
-        fn validate_stage(
-            &self,
-            _stage: &PipelineStageDefinition,
-        ) -> ValidationDecision {
+        fn validate_stage(&self, _stage: &PipelineStageDefinition) -> ValidationDecision {
             ValidationDecision::Accepted
         }
 
@@ -1056,31 +951,18 @@ mod tests {
             ValidationDecision::Accepted
         }
 
-        fn validate_cycle(
-            &self,
-            _component: &[PipelineStageId],
-        ) -> ValidationDecision {
+        fn validate_cycle(&self, _component: &[PipelineStageId]) -> ValidationDecision {
             ValidationDecision::Accepted
         }
     }
 
     #[test]
     fn complete_context_produces_valid_report() {
-        let definition = definition(
-            1,
-            vec![
-                stage("source"),
-                stage("target"),
-            ],
-        );
+        let definition = definition(1, vec![stage("source"), stage("target")]);
 
         let graph = graph(&definition);
 
-        let report = validate_pipeline(
-            &definition,
-            &graph,
-            &AcceptAllContext,
-        );
+        let report = validate_pipeline(&definition, &graph, &AcceptAllContext);
 
         assert!(report.is_complete());
         assert!(report.is_valid());
@@ -1089,17 +971,11 @@ mod tests {
 
     #[test]
     fn structural_only_validation_never_claims_complete_validity() {
-        let definition = definition(
-            1,
-            vec![stage("source")],
-        );
+        let definition = definition(1, vec![stage("source")]);
 
         let graph = graph(&definition);
 
-        let report = validate_pipeline_structure(
-            &definition,
-            &graph,
-        );
+        let report = validate_pipeline_structure(&definition, &graph);
 
         assert!(!report.is_complete());
         assert!(!report.is_valid());
@@ -1108,49 +984,31 @@ mod tests {
 
     #[test]
     fn pipeline_identity_mismatch_is_rejected() {
-        let first = definition(
-            1,
-            vec![stage("source")],
-        );
+        let first = definition(1, vec![stage("source")]);
 
-        let second = definition(
-            2,
-            vec![stage("source")],
-        );
+        let second = definition(2, vec![stage("source")]);
 
         let graph = graph(&first);
 
-        let report = validate_pipeline(
-            &second,
-            &graph,
-            &AcceptAllContext,
-        );
+        let report = validate_pipeline(&second, &graph, &AcceptAllContext);
 
         assert!(report.has_errors());
         assert!(!report.is_complete());
         assert!(!report.is_valid());
 
-        assert!(
-            report.issues().iter().any(|issue| {
-                issue.code() == "AI-PIPELINE-IDENTITY-MISMATCH"
-            })
-        );
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.code() == "AI-PIPELINE-IDENTITY-MISMATCH" }));
     }
 
     #[test]
     fn empty_pipeline_is_not_universally_rejected() {
-        let definition = definition(
-            1,
-            Vec::new(),
-        );
+        let definition = definition(1, Vec::new());
 
         let graph = graph(&definition);
 
-        let report = validate_pipeline(
-            &definition,
-            &graph,
-            &AcceptAllContext,
-        );
+        let report = validate_pipeline(&definition, &graph, &AcceptAllContext);
 
         assert!(report.is_valid());
         assert!(report.has_warnings());
@@ -1161,28 +1019,16 @@ mod tests {
         struct RejectContext;
 
         impl PipelineValidationContext for RejectContext {
-            fn validate_pipeline(
-                &self,
-                _definition: &PipelineDefinition,
-            ) -> ValidationDecision {
-                ValidationDecision::rejected(
-                    "pipeline violates its declared policy",
-                )
+            fn validate_pipeline(&self, _definition: &PipelineDefinition) -> ValidationDecision {
+                ValidationDecision::rejected("pipeline violates its declared policy")
             }
         }
 
-        let definition = definition(
-            1,
-            vec![stage("source")],
-        );
+        let definition = definition(1, vec![stage("source")]);
 
         let graph = graph(&definition);
 
-        let report = validate_pipeline(
-            &definition,
-            &graph,
-            &RejectContext,
-        );
+        let report = validate_pipeline(&definition, &graph, &RejectContext);
 
         assert!(report.has_errors());
         assert!(!report.is_valid());
@@ -1190,18 +1036,11 @@ mod tests {
 
     #[test]
     fn missing_semantic_check_is_incomplete() {
-        let definition = definition(
-            1,
-            vec![stage("source")],
-        );
+        let definition = definition(1, vec![stage("source")]);
 
         let graph = graph(&definition);
 
-        let report = validate_pipeline(
-            &definition,
-            &graph,
-            &StructuralOnlyContext,
-        );
+        let report = validate_pipeline(&definition, &graph, &StructuralOnlyContext);
 
         assert!(!report.is_complete());
         assert!(report.has_incomplete_checks());
@@ -1209,28 +1048,17 @@ mod tests {
 
     #[test]
     fn dependency_analysis_is_reused() {
-        let definition = definition(
-            1,
-            vec![
-                stage("source"),
-                stage("target"),
-            ],
-        );
+        let definition = definition(1, vec![stage("source"), stage("target")]);
 
         let mut builder = PipelineGraph::builder(&definition);
 
-        builder.add_dependency(
-            &stage_id("source"),
-            &stage_id("target"),
-        ).expect("valid dependency");
+        builder
+            .add_dependency(&stage_id("source"), &stage_id("target"))
+            .expect("valid dependency");
 
         let graph = builder.build();
 
-        let report = validate_pipeline(
-            &definition,
-            &graph,
-            &AcceptAllContext,
-        );
+        let report = validate_pipeline(&definition, &graph, &AcceptAllContext);
 
         let analysis = report
             .dependency_analysis()
@@ -1240,7 +1068,8 @@ mod tests {
 
         assert_eq!(
             report.topological_order().map(|order| {
-                order.iter()
+                order
+                    .iter()
                     .map(PipelineStageId::as_str)
                     .collect::<Vec<_>>()
             }),
@@ -1250,74 +1079,49 @@ mod tests {
 
     #[test]
     fn valid_cycles_are_decided_by_semantic_context() {
-        let definition = definition(
-            1,
-            vec![
-                stage("first"),
-                stage("second"),
-            ],
-        );
+        let definition = definition(1, vec![stage("first"), stage("second")]);
 
         let mut builder = PipelineGraph::builder(&definition);
 
-        builder.add_dependency(
-            &stage_id("first"),
-            &stage_id("second"),
-        ).expect("first dependency");
+        builder
+            .add_dependency(&stage_id("first"), &stage_id("second"))
+            .expect("first dependency");
 
-        builder.add_dependency(
-            &stage_id("second"),
-            &stage_id("first"),
-        ).expect("second dependency");
+        builder
+            .add_dependency(&stage_id("second"), &stage_id("first"))
+            .expect("second dependency");
 
         let graph = builder.build();
 
-        let report = validate_pipeline(
-            &definition,
-            &graph,
-            &AcceptAllContext,
-        );
+        let report = validate_pipeline(&definition, &graph, &AcceptAllContext);
 
         assert!(report.is_valid());
 
-        assert!(
-            report.dependency_analysis()
-                .expect("analysis exists")
-                .has_cycles()
-        );
+        assert!(report
+            .dependency_analysis()
+            .expect("analysis exists")
+            .has_cycles());
 
         assert!(report.topological_order().is_none());
     }
 
     #[test]
     fn unknown_cycle_legality_is_not_accepted() {
-        let definition = definition(
-            1,
-            vec![
-                stage("first"),
-                stage("second"),
-            ],
-        );
+        let definition = definition(1, vec![stage("first"), stage("second")]);
 
         let mut builder = PipelineGraph::builder(&definition);
 
-        builder.add_dependency(
-            &stage_id("first"),
-            &stage_id("second"),
-        ).expect("first dependency");
+        builder
+            .add_dependency(&stage_id("first"), &stage_id("second"))
+            .expect("first dependency");
 
-        builder.add_dependency(
-            &stage_id("second"),
-            &stage_id("first"),
-        ).expect("second dependency");
+        builder
+            .add_dependency(&stage_id("second"), &stage_id("first"))
+            .expect("second dependency");
 
         let graph = builder.build();
 
-        let report = validate_pipeline(
-            &definition,
-            &graph,
-            &StructuralOnlyContext,
-        );
+        let report = validate_pipeline(&definition, &graph, &StructuralOnlyContext);
 
         assert!(!report.is_valid());
         assert!(report.has_incomplete_checks());
@@ -1332,30 +1136,17 @@ mod tests {
         }
 
         impl PipelineValidationContext for CountingContext {
-            fn validate_pipeline(
-                &self,
-                _definition: &PipelineDefinition,
-            ) -> ValidationDecision {
+            fn validate_pipeline(&self, _definition: &PipelineDefinition) -> ValidationDecision {
                 ValidationDecision::Accepted
             }
 
-            fn validate_stage(
-                &self,
-                _stage: &PipelineStageDefinition,
-            ) -> ValidationDecision {
+            fn validate_stage(&self, _stage: &PipelineStageDefinition) -> ValidationDecision {
                 self.count.set(self.count.get() + 1);
                 ValidationDecision::Accepted
             }
         }
 
-        let definition = definition(
-            1,
-            vec![
-                stage("a"),
-                stage("b"),
-                stage("c"),
-            ],
-        );
+        let definition = definition(1, vec![stage("a"), stage("b"), stage("c")]);
 
         let graph = graph(&definition);
 
@@ -1363,11 +1154,7 @@ mod tests {
             count: Cell::new(0),
         };
 
-        let report = validate_pipeline(
-            &definition,
-            &graph,
-            &context,
-        );
+        let report = validate_pipeline(&definition, &graph, &context);
 
         assert_eq!(context.count.get(), 3);
         assert!(report.is_valid());
@@ -1375,15 +1162,8 @@ mod tests {
 
     #[test]
     fn incomplete_is_not_equivalent_to_warning() {
-        let decision = ValidationDecision::incomplete(
-            "semantic information unavailable",
-        );
+        let decision = ValidationDecision::incomplete("semantic information unavailable");
 
-        assert!(
-            matches!(
-                decision,
-                ValidationDecision::Incomplete { .. }
-            )
-        );
+        assert!(matches!(decision, ValidationDecision::Incomplete { .. }));
     }
 }

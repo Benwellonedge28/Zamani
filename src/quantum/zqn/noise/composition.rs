@@ -302,10 +302,9 @@
 use std::collections::BTreeSet;
 
 use super::channel::{
-    validate_sequential_composition, validate_tensor_product, ChannelAccuracy,
-    ChannelCapability, ChannelDescriptor, ChannelError, ChannelId, ChannelPhysicality,
-    ChannelRepresentation, ChannelResourceRequirements, ChannelResult, ChannelSupport,
-    QuantumChannel,
+    validate_sequential_composition, validate_tensor_product, ChannelAccuracy, ChannelCapability,
+    ChannelDescriptor, ChannelError, ChannelId, ChannelPhysicality, ChannelRepresentation,
+    ChannelResourceRequirements, ChannelResult, ChannelSupport, QuantumChannel,
 };
 
 /// A representation-independent sequential composition.
@@ -336,10 +335,7 @@ impl SequentialChannel {
     ///
     /// A single channel is valid and is useful for generic composition
     /// pipelines.
-    pub fn new(
-        id: ChannelId,
-        channels: Vec<Box<dyn QuantumChannel>>,
-    ) -> ChannelResult<Self> {
+    pub fn new(id: ChannelId, channels: Vec<Box<dyn QuantumChannel>>) -> ChannelResult<Self> {
         if channels.is_empty() {
             return Err(ChannelError::EmptySupport);
         }
@@ -489,10 +485,7 @@ pub struct TensorProductChannel {
 
 impl TensorProductChannel {
     /// Creates a validated independent tensor-product composition.
-    pub fn new(
-        id: ChannelId,
-        channels: Vec<Box<dyn QuantumChannel>>,
-    ) -> ChannelResult<Self> {
+    pub fn new(id: ChannelId, channels: Vec<Box<dyn QuantumChannel>>) -> ChannelResult<Self> {
         if channels.is_empty() {
             return Err(ChannelError::EmptySupport);
         }
@@ -510,10 +503,7 @@ impl TensorProductChannel {
         let mut capabilities = union_capabilities(&channels);
 
         if channels.len() > 1 {
-            insert_capability_sorted(
-                &mut capabilities,
-                ChannelCapability::ArbitraryArity,
-            );
+            insert_capability_sorted(&mut capabilities, ChannelCapability::ArbitraryArity);
         }
 
         let resources = tensor_resources(&channels);
@@ -634,9 +624,7 @@ impl<'a> CompositionPlan<'a> {
     #[must_use]
     pub fn len(&self) -> usize {
         match self {
-            Self::Sequential { channels } | Self::TensorProduct { channels } => {
-                channels.len()
-            }
+            Self::Sequential { channels } | Self::TensorProduct { channels } => channels.len(),
         }
     }
 
@@ -667,9 +655,7 @@ impl<'a> CompositionPlan<'a> {
     #[must_use]
     pub fn channels(&self) -> &[&'a dyn QuantumChannel] {
         match self {
-            Self::Sequential { channels } | Self::TensorProduct { channels } => {
-                channels
-            }
+            Self::Sequential { channels } | Self::TensorProduct { channels } => channels,
         }
     }
 }
@@ -716,18 +702,14 @@ pub fn tensor_product(
 ///
 /// while keeping the public validation functions explicit and representation
 /// independent.
-fn borrowed_channels<'a>(
-    channels: &'a [Box<dyn QuantumChannel>],
-) -> Vec<&'a dyn QuantumChannel> {
+fn borrowed_channels<'a>(channels: &'a [Box<dyn QuantumChannel>]) -> Vec<&'a dyn QuantumChannel> {
     channels.iter().map(|channel| channel.as_ref()).collect()
 }
 
 /// Validates a borrowed sequential composition.
 ///
 /// Channels are interpreted in application order.
-pub fn validate_sequential_chain(
-    channels: &[&dyn QuantumChannel],
-) -> ChannelResult<()> {
+pub fn validate_sequential_chain(channels: &[&dyn QuantumChannel]) -> ChannelResult<()> {
     if channels.is_empty() {
         return Err(ChannelError::EmptySupport);
     }
@@ -744,9 +726,7 @@ pub fn validate_sequential_chain(
 }
 
 /// Validates a borrowed independent tensor-product composition.
-pub fn validate_tensor_chain(
-    channels: &[&dyn QuantumChannel],
-) -> ChannelResult<()> {
+pub fn validate_tensor_chain(channels: &[&dyn QuantumChannel]) -> ChannelResult<()> {
     if channels.is_empty() {
         return Err(ChannelError::EmptySupport);
     }
@@ -783,9 +763,7 @@ pub fn validate_tensor_chain(
 /// ```text
 /// H0 -> H3
 /// ```
-fn sequential_support(
-    channels: &[Box<dyn QuantumChannel>],
-) -> ChannelResult<ChannelSupport> {
+fn sequential_support(channels: &[Box<dyn QuantumChannel>]) -> ChannelResult<ChannelSupport> {
     let first = channels.first().ok_or(ChannelError::EmptySupport)?;
     let last = channels.last().ok_or(ChannelError::EmptySupport)?;
 
@@ -796,9 +774,7 @@ fn sequential_support(
 }
 
 /// Constructs the support of an independent tensor product.
-fn tensor_support(
-    channels: &[Box<dyn QuantumChannel>],
-) -> ChannelResult<ChannelSupport> {
+fn tensor_support(channels: &[Box<dyn QuantumChannel>]) -> ChannelResult<ChannelSupport> {
     if channels.is_empty() {
         return Err(ChannelError::EmptySupport);
     }
@@ -821,9 +797,7 @@ fn tensor_support(
 /// ```text
 /// NonPhysical > Conditional > Unvalidated > Validated
 /// ```
-fn combine_physicality(
-    channels: &[Box<dyn QuantumChannel>],
-) -> ChannelPhysicality {
+fn combine_physicality(channels: &[Box<dyn QuantumChannel>]) -> ChannelPhysicality {
     let mut has_conditional = false;
     let mut has_unvalidated = false;
 
@@ -866,9 +840,7 @@ fn combine_physicality(
 /// statistical contract. A mixed statistical-confidence composition produces a
 /// conservative bounded contract only when another finite bound exists; otherwise
 /// the statistical confidence claim is discarded rather than invented.
-fn combine_accuracy(
-    channels: &[Box<dyn QuantumChannel>],
-) -> ChannelResult<ChannelAccuracy> {
+fn combine_accuracy(channels: &[Box<dyn QuantumChannel>]) -> ChannelResult<ChannelAccuracy> {
     let mut accumulated_bound = 0.0_f64;
     let mut has_bound = false;
 
@@ -934,13 +906,8 @@ fn combine_accuracy(
         return ChannelAccuracy::bounded(accumulated_bound);
     }
 
-    if has_statistical
-        && !statistical_confidence_mismatch
-        && statistical_confidence.is_some()
-    {
-        return ChannelAccuracy::statistical(
-            statistical_confidence.expect("checked above"),
-        );
+    if has_statistical && !statistical_confidence_mismatch && statistical_confidence.is_some() {
+        return ChannelAccuracy::statistical(statistical_confidence.expect("checked above"));
     }
 
     if has_statistical {
@@ -969,9 +936,7 @@ fn validate_non_negative_finite(value: f64) -> ChannelResult<()> {
 /// Combines capabilities deterministically.
 ///
 /// `BTreeSet` prevents dependence on hash iteration order.
-fn union_capabilities(
-    channels: &[Box<dyn QuantumChannel>],
-) -> Vec<ChannelCapability> {
+fn union_capabilities(channels: &[Box<dyn QuantumChannel>]) -> Vec<ChannelCapability> {
     let mut capabilities = BTreeSet::new();
 
     for channel in channels {
@@ -997,9 +962,7 @@ fn insert_capability_sorted(
 }
 
 /// Combines resource requirements for sequential composition.
-fn sequential_resources(
-    channels: &[Box<dyn QuantumChannel>],
-) -> ChannelResourceRequirements {
+fn sequential_resources(channels: &[Box<dyn QuantumChannel>]) -> ChannelResourceRequirements {
     combine_resources(channels)
 }
 
@@ -1007,9 +970,7 @@ fn sequential_resources(
 ///
 /// The current semantic contract uses additive estimates. Concrete
 /// representations may provide a more precise estimate during lowering.
-fn tensor_resources(
-    channels: &[Box<dyn QuantumChannel>],
-) -> ChannelResourceRequirements {
+fn tensor_resources(channels: &[Box<dyn QuantumChannel>]) -> ChannelResourceRequirements {
     combine_resources(channels)
 }
 
@@ -1019,9 +980,7 @@ fn tensor_resources(
 ///
 /// Any arithmetic overflow also makes the aggregate unknown rather than
 /// returning a wrapped value.
-fn combine_resources(
-    channels: &[Box<dyn QuantumChannel>],
-) -> ChannelResourceRequirements {
+fn combine_resources(channels: &[Box<dyn QuantumChannel>]) -> ChannelResourceRequirements {
     let scalar_elements = checked_sum_optional(
         channels
             .iter()
@@ -1040,11 +999,7 @@ fn combine_resources(
             .map(|channel| channel.resource_requirements().arithmetic_operations),
     );
 
-    ChannelResourceRequirements::known(
-        scalar_elements,
-        memory_bytes,
-        arithmetic_operations,
-    )
+    ChannelResourceRequirements::known(scalar_elements, memory_bytes, arithmetic_operations)
 }
 
 /// Checked summation of optional unsigned resource quantities.
@@ -1096,9 +1051,7 @@ mod tests {
             capabilities: Vec<ChannelCapability>,
             resources: ChannelResourceRequirements,
         ) -> Self {
-            let support =
-                ChannelSupport::new(input, output)
-                    .expect("test support must be valid");
+            let support = ChannelSupport::new(input, output).expect("test support must be valid");
 
             let descriptor = ChannelDescriptor::new(
                 ChannelId::from_u128(id),
@@ -1157,11 +1110,8 @@ mod tests {
     }
 
     fn qutrit(id: u128) -> ChannelSubsystem {
-        super::super::channel::subsystem(
-            super::super::channel::ChannelSubsystemId::opaque(id),
-            3,
-        )
-        .expect("qutrit must be valid")
+        super::super::channel::subsystem(super::super::channel::ChannelSubsystemId::opaque(id), 3)
+            .expect("qutrit must be valid")
     }
 
     #[test]
@@ -1232,10 +1182,7 @@ mod tests {
             vec![Box::new(first), Box::new(second)],
         );
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::IncompatibleComposition)
-        ));
+        assert!(matches!(result, Err(ChannelError::IncompatibleComposition)));
     }
 
     #[test]
@@ -1266,10 +1213,7 @@ mod tests {
         )
         .expect("structural composition should succeed");
 
-        assert_eq!(
-            composed.physicality(),
-            ChannelPhysicality::NonPhysical
-        );
+        assert_eq!(composed.physicality(), ChannelPhysicality::NonPhysical);
 
         assert!(matches!(
             composed.validate_physicality(),
@@ -1305,10 +1249,7 @@ mod tests {
         )
         .expect("structural composition should succeed");
 
-        assert_eq!(
-            composed.physicality(),
-            ChannelPhysicality::Unvalidated
-        );
+        assert_eq!(composed.physicality(), ChannelPhysicality::Unvalidated);
     }
 
     #[test]
@@ -1339,10 +1280,7 @@ mod tests {
         )
         .expect("structural composition should succeed");
 
-        assert_eq!(
-            composed.physicality(),
-            ChannelPhysicality::Conditional
-        );
+        assert_eq!(composed.physicality(), ChannelPhysicality::Conditional);
     }
 
     #[test]
@@ -1352,9 +1290,7 @@ mod tests {
             vec![qubit(0)],
             vec![qubit(0)],
             ChannelPhysicality::Validated,
-            ChannelAccuracy::Approximate {
-                tolerance: 1.0e-9,
-            },
+            ChannelAccuracy::Approximate { tolerance: 1.0e-9 },
             Vec::new(),
             ChannelResourceRequirements::unknown(),
         );
@@ -1508,11 +1444,7 @@ mod tests {
             ChannelPhysicality::Validated,
             ChannelAccuracy::Exact,
             Vec::new(),
-            ChannelResourceRequirements::known(
-                Some(10),
-                Some(100),
-                Some(1_000),
-            ),
+            ChannelResourceRequirements::known(Some(10), Some(100), Some(1_000)),
         );
 
         let second = TestChannel::new(
@@ -1522,11 +1454,7 @@ mod tests {
             ChannelPhysicality::Validated,
             ChannelAccuracy::Exact,
             Vec::new(),
-            ChannelResourceRequirements::known(
-                Some(20),
-                Some(200),
-                Some(2_000),
-            ),
+            ChannelResourceRequirements::known(Some(20), Some(200), Some(2_000)),
         );
 
         let composed = sequential(
@@ -1537,11 +1465,7 @@ mod tests {
 
         assert_eq!(
             composed.resource_requirements(),
-            ChannelResourceRequirements::known(
-                Some(30),
-                Some(300),
-                Some(3_000),
-            )
+            ChannelResourceRequirements::known(Some(30), Some(300), Some(3_000),)
         );
     }
 
@@ -1554,11 +1478,7 @@ mod tests {
             ChannelPhysicality::Validated,
             ChannelAccuracy::Exact,
             Vec::new(),
-            ChannelResourceRequirements::known(
-                Some(10),
-                Some(100),
-                None,
-            ),
+            ChannelResourceRequirements::known(Some(10), Some(100), None),
         );
 
         let second = TestChannel::new(
@@ -1577,20 +1497,11 @@ mod tests {
         )
         .expect("composition should succeed");
 
-        assert_eq!(
-            composed.resource_requirements().scalar_elements,
-            None
-        );
+        assert_eq!(composed.resource_requirements().scalar_elements, None);
 
-        assert_eq!(
-            composed.resource_requirements().memory_bytes,
-            None
-        );
+        assert_eq!(composed.resource_requirements().memory_bytes, None);
 
-        assert_eq!(
-            composed.resource_requirements().arithmetic_operations,
-            None
-        );
+        assert_eq!(composed.resource_requirements().arithmetic_operations, None);
     }
 
     #[test]
@@ -1602,11 +1513,7 @@ mod tests {
             ChannelPhysicality::Validated,
             ChannelAccuracy::Exact,
             Vec::new(),
-            ChannelResourceRequirements::known(
-                Some(u128::MAX),
-                None,
-                None,
-            ),
+            ChannelResourceRequirements::known(Some(u128::MAX), None, None),
         );
 
         let second = TestChannel::new(
@@ -1616,11 +1523,7 @@ mod tests {
             ChannelPhysicality::Validated,
             ChannelAccuracy::Exact,
             Vec::new(),
-            ChannelResourceRequirements::known(
-                Some(1),
-                None,
-                None,
-            ),
+            ChannelResourceRequirements::known(Some(1), None, None),
         );
 
         let composed = sequential(
@@ -1629,10 +1532,7 @@ mod tests {
         )
         .expect("composition should succeed");
 
-        assert_eq!(
-            composed.resource_requirements().scalar_elements,
-            None
-        );
+        assert_eq!(composed.resource_requirements().scalar_elements, None);
     }
 
     #[test]
@@ -1647,11 +1547,8 @@ mod tests {
             ChannelResourceRequirements::unknown(),
         );
 
-        let composed = sequential(
-            ChannelId::from_u128(2),
-            vec![Box::new(channel)],
-        )
-        .expect("single-channel composition should be valid");
+        let composed = sequential(ChannelId::from_u128(2), vec![Box::new(channel)])
+            .expect("single-channel composition should be valid");
 
         assert_eq!(composed.len(), 1);
         assert_eq!(
@@ -1664,20 +1561,14 @@ mod tests {
     fn empty_sequential_composition_is_rejected() {
         let result = sequential(ChannelId::from_u128(1), Vec::new());
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::EmptySupport)
-        ));
+        assert!(matches!(result, Err(ChannelError::EmptySupport)));
     }
 
     #[test]
     fn empty_tensor_product_is_rejected() {
         let result = tensor_product(ChannelId::from_u128(1), Vec::new());
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::EmptySupport)
-        ));
+        assert!(matches!(result, Err(ChannelError::EmptySupport)));
     }
 
     #[test]
@@ -1712,14 +1603,8 @@ mod tests {
 
         assert_eq!(plan.kind(), CompositionKind::Sequential);
         assert_eq!(plan.len(), 2);
-        assert_eq!(
-            plan.channels()[0].id(),
-            ChannelId::from_u128(1)
-        );
-        assert_eq!(
-            plan.channels()[1].id(),
-            ChannelId::from_u128(2)
-        );
+        assert_eq!(plan.channels()[0].id(), ChannelId::from_u128(1));
+        assert_eq!(plan.channels()[1].id(), ChannelId::from_u128(2));
     }
 
     #[test]
@@ -1754,14 +1639,8 @@ mod tests {
 
         assert_eq!(plan.kind(), CompositionKind::TensorProduct);
         assert_eq!(plan.len(), 2);
-        assert_eq!(
-            plan.channels()[0].id(),
-            ChannelId::from_u128(1)
-        );
-        assert_eq!(
-            plan.channels()[1].id(),
-            ChannelId::from_u128(2)
-        );
+        assert_eq!(plan.channels()[0].id(), ChannelId::from_u128(1));
+        assert_eq!(plan.channels()[1].id(), ChannelId::from_u128(2));
     }
 
     #[test]

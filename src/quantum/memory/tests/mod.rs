@@ -158,22 +158,10 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use super::state::{
-    StateCapabilities,
-    StateConsistency,
-    StateExecutionDomain,
-    StateLifecycle,
-    StateOperation,
-    StateOperationKind,
-    StateOperationSemantics,
-    StateResult,
-    StateStorageLocation,
+    StateCapabilities, StateConsistency, StateExecutionDomain, StateLifecycle, StateOperation,
+    StateOperationKind, StateOperationSemantics, StateResult, StateStorageLocation,
 };
-use super::types::{
-    AmplitudeCount,
-    ByteCount,
-    ClassicalBitCount,
-    QubitCount,
-};
+use super::types::{AmplitudeCount, ByteCount, ClassicalBitCount, QubitCount};
 
 // =============================================================================
 // Test utilities
@@ -243,7 +231,10 @@ fn qubit_count_is_strongly_typed() {
 fn qubit_count_checked_arithmetic_is_safe() {
     let value = QubitCount::new(10);
 
-    assert_eq!(value.checked_add(QubitCount::new(5)), Some(QubitCount::new(15)));
+    assert_eq!(
+        value.checked_add(QubitCount::new(5)),
+        Some(QubitCount::new(15))
+    );
 
     assert_eq!(
         value.checked_sub(QubitCount::new(3)),
@@ -336,10 +327,7 @@ fn byte_count_has_correct_binary_units() {
 
     assert_eq!(ByteCount::new(2048).kibibytes(), 2);
     assert_eq!(ByteCount::new(2 * 1024 * 1024).mebibytes(), 2);
-    assert_eq!(
-        ByteCount::new(3 * 1024 * 1024 * 1024).gibibytes(),
-        3
-    );
+    assert_eq!(ByteCount::new(3 * 1024 * 1024 * 1024).gibibytes(), 3);
 }
 
 #[test]
@@ -358,10 +346,7 @@ fn byte_count_checked_arithmetic_is_safe() {
 
     assert_eq!(value.checked_sub(ByteCount::new(1025)), None);
 
-    assert_eq!(
-        value.checked_mul(4),
-        Some(ByteCount::new(4096))
-    );
+    assert_eq!(value.checked_mul(4), Some(ByteCount::new(4096)));
 }
 
 #[test]
@@ -548,9 +533,7 @@ fn empty_capability_set_contains_nothing() {
 #[test]
 fn capability_union_and_difference_are_correct() {
     let capabilities =
-        StateCapabilities::MEASUREMENT
-            | StateCapabilities::RESET
-            | StateCapabilities::UNITARY;
+        StateCapabilities::MEASUREMENT | StateCapabilities::RESET | StateCapabilities::UNITARY;
 
     assert!(capabilities.contains(StateCapabilities::MEASUREMENT));
     assert!(capabilities.contains(StateCapabilities::RESET));
@@ -558,8 +541,7 @@ fn capability_union_and_difference_are_correct() {
 
     assert!(!capabilities.contains(StateCapabilities::AMPLITUDE_ACCESS));
 
-    let without_measurement =
-        capabilities.without(StateCapabilities::MEASUREMENT);
+    let without_measurement = capabilities.without(StateCapabilities::MEASUREMENT);
 
     assert!(!without_measurement.contains(StateCapabilities::MEASUREMENT));
     assert!(without_measurement.contains(StateCapabilities::RESET));
@@ -592,11 +574,10 @@ fn qpu_capabilities_can_be_minimal() {
     //
     // amplitude access + probability access + pure-state semantics.
 
-    let qpu_capabilities =
-        StateCapabilities::UNITARY
-            | StateCapabilities::MEASUREMENT
-            | StateCapabilities::RESET
-            | StateCapabilities::BACKEND_NATIVE;
+    let qpu_capabilities = StateCapabilities::UNITARY
+        | StateCapabilities::MEASUREMENT
+        | StateCapabilities::RESET
+        | StateCapabilities::BACKEND_NATIVE;
 
     assert!(qpu_capabilities.contains(StateCapabilities::UNITARY));
     assert!(qpu_capabilities.contains(StateCapabilities::MEASUREMENT));
@@ -608,13 +589,12 @@ fn qpu_capabilities_can_be_minimal() {
 
 #[test]
 fn simulator_capabilities_can_expose_amplitudes() {
-    let simulator_capabilities =
-        StateCapabilities::UNITARY
-            | StateCapabilities::MEASUREMENT
-            | StateCapabilities::RESET
-            | StateCapabilities::AMPLITUDE_ACCESS
-            | StateCapabilities::PROBABILITY_ACCESS
-            | StateCapabilities::PURE_STATE;
+    let simulator_capabilities = StateCapabilities::UNITARY
+        | StateCapabilities::MEASUREMENT
+        | StateCapabilities::RESET
+        | StateCapabilities::AMPLITUDE_ACCESS
+        | StateCapabilities::PROBABILITY_ACCESS
+        | StateCapabilities::PURE_STATE;
 
     assert!(simulator_capabilities.contains(StateCapabilities::AMPLITUDE_ACCESS));
     assert!(simulator_capabilities.contains(StateCapabilities::PROBABILITY_ACCESS));
@@ -623,10 +603,9 @@ fn simulator_capabilities_can_expose_amplitudes() {
 
 #[test]
 fn distributed_capability_is_explicit() {
-    let capabilities =
-        StateCapabilities::DISTRIBUTED
-            | StateCapabilities::SYNCHRONIZE
-            | StateCapabilities::MIGRATE;
+    let capabilities = StateCapabilities::DISTRIBUTED
+        | StateCapabilities::SYNCHRONIZE
+        | StateCapabilities::MIGRATE;
 
     assert!(capabilities.contains(StateCapabilities::DISTRIBUTED));
     assert!(capabilities.contains(StateCapabilities::SYNCHRONIZE));
@@ -729,9 +708,7 @@ fn measurement_can_produce_classical_output() {
 
 #[test]
 fn state_operation_semantics_are_composable() {
-    let semantics =
-        StateOperationSemantics::UNITARY
-            | StateOperationSemantics::REVERSIBLE;
+    let semantics = StateOperationSemantics::UNITARY | StateOperationSemantics::REVERSIBLE;
 
     assert!(semantics.contains(StateOperationSemantics::UNITARY));
     assert!(semantics.contains(StateOperationSemantics::REVERSIBLE));
@@ -758,8 +735,7 @@ impl TestOperation {
         Self {
             name,
             kind: StateOperationKind::Unitary,
-            semantics: StateOperationSemantics::UNITARY
-                | StateOperationSemantics::REVERSIBLE,
+            semantics: StateOperationSemantics::UNITARY | StateOperationSemantics::REVERSIBLE,
         }
     }
 
@@ -767,8 +743,7 @@ impl TestOperation {
         Self {
             name: "measure",
             kind: StateOperationKind::Measure,
-            semantics: StateOperationSemantics::PROBABILISTIC
-                | StateOperationSemantics::COLLAPSING,
+            semantics: StateOperationSemantics::PROBABILISTIC | StateOperationSemantics::COLLAPSING,
         }
     }
 }
@@ -797,7 +772,9 @@ fn provider_neutral_operation_can_be_constructed_without_vendor_state() {
 
     assert_eq!(operation.kind(), StateOperationKind::Unitary);
     assert_eq!(operation.name(), "test_unitary");
-    assert!(operation.semantics().contains(StateOperationSemantics::UNITARY));
+    assert!(operation
+        .semantics()
+        .contains(StateOperationSemantics::UNITARY));
 }
 
 #[test]
@@ -808,17 +785,13 @@ fn measurement_operation_is_distinguished_from_unitary_operation() {
     assert_eq!(unitary.kind(), StateOperationKind::Unitary);
     assert_eq!(measurement.kind(), StateOperationKind::Measure);
 
-    assert!(
-        measurement
-            .semantics()
-            .contains(StateOperationSemantics::COLLAPSING)
-    );
+    assert!(measurement
+        .semantics()
+        .contains(StateOperationSemantics::COLLAPSING));
 
-    assert!(
-        !unitary
-            .semantics()
-            .contains(StateOperationSemantics::COLLAPSING)
-    );
+    assert!(!unitary
+        .semantics()
+        .contains(StateOperationSemantics::COLLAPSING));
 }
 
 #[test]
@@ -879,27 +852,15 @@ fn foundational_arithmetic_does_not_panic_on_boundary_values() {
     assert_does_not_panic(|| {
         let max_qubits = QubitCount::new(usize::MAX);
 
-        assert_eq!(
-            max_qubits.checked_add(QubitCount::new(1)),
-            None
-        );
+        assert_eq!(max_qubits.checked_add(QubitCount::new(1)), None);
 
-        assert_eq!(
-            max_qubits.checked_mul(2),
-            None
-        );
+        assert_eq!(max_qubits.checked_mul(2), None);
 
         let max_classical = ClassicalBitCount::new(usize::MAX);
 
-        assert_eq!(
-            max_classical.checked_add(ClassicalBitCount::new(1)),
-            None
-        );
+        assert_eq!(max_classical.checked_add(ClassicalBitCount::new(1)), None);
 
-        assert_eq!(
-            max_classical.checked_mul(2),
-            None
-        );
+        assert_eq!(max_classical.checked_mul(2), None);
     });
 }
 
@@ -908,10 +869,7 @@ fn amplitude_calculation_does_not_panic_at_shift_boundary() {
     assert_does_not_panic(|| {
         let boundary = QubitCount::new(usize::BITS as usize);
 
-        assert_eq!(
-            AmplitudeCount::checked_for_qubits(boundary),
-            None
-        );
+        assert_eq!(AmplitudeCount::checked_for_qubits(boundary), None);
     });
 }
 
@@ -920,15 +878,9 @@ fn byte_arithmetic_does_not_panic_at_u64_boundary() {
     assert_does_not_panic(|| {
         let maximum = ByteCount::new(u64::MAX);
 
-        assert_eq!(
-            maximum.checked_add(ByteCount::ONE),
-            None
-        );
+        assert_eq!(maximum.checked_add(ByteCount::ONE), None);
 
-        assert_eq!(
-            maximum.checked_mul(2),
-            None
-        );
+        assert_eq!(maximum.checked_mul(2), None);
     });
 }
 
@@ -968,11 +920,10 @@ fn state_representation_and_execution_domain_are_independent_concepts() {
 
 #[test]
 fn qpu_memory_must_not_require_amplitude_access() {
-    let capabilities =
-        StateCapabilities::UNITARY
-            | StateCapabilities::MEASUREMENT
-            | StateCapabilities::RESET
-            | StateCapabilities::BACKEND_NATIVE;
+    let capabilities = StateCapabilities::UNITARY
+        | StateCapabilities::MEASUREMENT
+        | StateCapabilities::RESET
+        | StateCapabilities::BACKEND_NATIVE;
 
     assert!(capabilities.contains(StateCapabilities::UNITARY));
     assert!(capabilities.contains(StateCapabilities::MEASUREMENT));
@@ -1003,9 +954,7 @@ fn distributed_state_requires_explicit_distribution_semantics() {
 
 #[test]
 fn backend_native_state_is_explicitly_identifiable() {
-    let capabilities =
-        StateCapabilities::BACKEND_NATIVE
-            | StateCapabilities::MEASUREMENT;
+    let capabilities = StateCapabilities::BACKEND_NATIVE | StateCapabilities::MEASUREMENT;
 
     assert!(capabilities.contains(StateCapabilities::BACKEND_NATIVE));
     assert!(capabilities.contains(StateCapabilities::MEASUREMENT));
@@ -1017,19 +966,17 @@ fn backend_native_state_is_explicitly_identifiable() {
 
 #[test]
 fn capability_matrix_does_not_assume_simulator_only_features_for_all_states() {
-    let simulator =
-        StateCapabilities::UNITARY
-            | StateCapabilities::MEASUREMENT
-            | StateCapabilities::RESET
-            | StateCapabilities::AMPLITUDE_ACCESS
-            | StateCapabilities::PROBABILITY_ACCESS
-            | StateCapabilities::PURE_STATE;
+    let simulator = StateCapabilities::UNITARY
+        | StateCapabilities::MEASUREMENT
+        | StateCapabilities::RESET
+        | StateCapabilities::AMPLITUDE_ACCESS
+        | StateCapabilities::PROBABILITY_ACCESS
+        | StateCapabilities::PURE_STATE;
 
-    let qpu =
-        StateCapabilities::UNITARY
-            | StateCapabilities::MEASUREMENT
-            | StateCapabilities::RESET
-            | StateCapabilities::BACKEND_NATIVE;
+    let qpu = StateCapabilities::UNITARY
+        | StateCapabilities::MEASUREMENT
+        | StateCapabilities::RESET
+        | StateCapabilities::BACKEND_NATIVE;
 
     assert!(simulator.contains(StateCapabilities::AMPLITUDE_ACCESS));
 
@@ -1100,11 +1047,9 @@ fn state_operation_requirements_are_not_empty_for_executable_operations() {
 
 #[test]
 fn initialize_is_the_only_basic_operation_without_a_capability_requirement() {
-    assert!(
-        StateOperationKind::Initialize
-            .required_capabilities()
-            .is_empty()
-    );
+    assert!(StateOperationKind::Initialize
+        .required_capabilities()
+        .is_empty());
 }
 
 #[test]
@@ -1297,32 +1242,28 @@ fn memory_layer_uses_canonical_ir_qubit_identity() {
 
     let operation = TestOperation::unitary("canonical_identity_test");
 
-    let _logical_qubits: &[crate::quantum::ir::QubitId] =
-        operation.logical_qubits();
+    let _logical_qubits: &[crate::quantum::ir::QubitId] = operation.logical_qubits();
 }
 
 #[test]
 fn memory_layer_uses_canonical_ir_physical_identity() {
     let operation = TestOperation::unitary("physical_identity_test");
 
-    let _physical_qubits: &[crate::quantum::ir::PhysicalQubitId] =
-        operation.physical_qubits();
+    let _physical_qubits: &[crate::quantum::ir::PhysicalQubitId] = operation.physical_qubits();
 }
 
 #[test]
 fn memory_layer_uses_canonical_ir_classical_identity() {
     let operation = TestOperation::measurement();
 
-    let _classical_bits: &[crate::quantum::ir::ClassicalBitId] =
-        operation.classical_bits();
+    let _classical_bits: &[crate::quantum::ir::ClassicalBitId] = operation.classical_bits();
 }
 
 #[test]
 fn memory_layer_uses_canonical_ir_operation_identity() {
     let operation = TestOperation::unitary("operation_identity_test");
 
-    let _operation_id: Option<crate::quantum::ir::OperationId> =
-        operation.operation_id();
+    let _operation_id: Option<crate::quantum::ir::OperationId> = operation.operation_id();
 }
 
 // =============================================================================
@@ -1339,20 +1280,14 @@ fn invalid_quantity_arithmetic_returns_options_instead_of_panicking() {
 
 #[test]
 fn underflow_is_rejected() {
-    assert_eq!(
-        QubitCount::new(0).checked_sub(QubitCount::new(1)),
-        None
-    );
+    assert_eq!(QubitCount::new(0).checked_sub(QubitCount::new(1)), None);
 
     assert_eq!(
         ClassicalBitCount::new(0).checked_sub(ClassicalBitCount::new(1)),
         None
     );
 
-    assert_eq!(
-        ByteCount::new(0).checked_sub(ByteCount::ONE),
-        None
-    );
+    assert_eq!(ByteCount::new(0).checked_sub(ByteCount::ONE), None);
 }
 
 // =============================================================================
@@ -1454,8 +1389,7 @@ fn quantum_memory_foundational_contract_is_healthy() {
     );
 
     assert_invariant(
-        StateCapabilities::MEASUREMENT
-            .contains(StateCapabilities::MEASUREMENT),
+        StateCapabilities::MEASUREMENT.contains(StateCapabilities::MEASUREMENT),
         "capability set must preserve requested capabilities",
     );
 }

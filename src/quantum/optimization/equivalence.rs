@@ -218,10 +218,7 @@ pub struct EquivalenceTolerance {
 
 impl EquivalenceTolerance {
     /// Creates a validated tolerance.
-    pub fn new(
-        absolute: f64,
-        relative: f64,
-    ) -> Result<Self, EquivalenceError> {
+    pub fn new(absolute: f64, relative: f64) -> Result<Self, EquivalenceError> {
         if !absolute.is_finite() || absolute < 0.0 {
             return Err(EquivalenceError::InvalidTolerance {
                 field: "absolute",
@@ -236,10 +233,7 @@ impl EquivalenceTolerance {
             });
         }
 
-        Ok(Self {
-            absolute,
-            relative,
-        })
+        Ok(Self { absolute, relative })
     }
 
     /// Exact floating-point comparison policy.
@@ -559,15 +553,11 @@ pub enum InconclusiveReason {
 impl fmt::Display for InconclusiveReason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::SymbolicParameters => {
-                f.write_str("symbolic parameters are not bound")
-            }
+            Self::SymbolicParameters => f.write_str("symbolic parameters are not bound"),
 
-            Self::NonUnitaryCircuit => {
-                f.write_str(
-                    "exact dense unitary verification does not cover non-unitary operations",
-                )
-            }
+            Self::NonUnitaryCircuit => f.write_str(
+                "exact dense unitary verification does not cover non-unitary operations",
+            ),
 
             Self::UnsupportedGate(gate) => {
                 write!(f, "dense verifier does not implement gate {gate:?}")
@@ -601,17 +591,13 @@ impl fmt::Display for InconclusiveReason {
                 )
             }
 
-            Self::TimeLimitExceeded => {
-                f.write_str("equivalence verification time limit exceeded")
-            }
+            Self::TimeLimitExceeded => f.write_str("equivalence verification time limit exceeded"),
 
             Self::UnsupportedRelation => {
                 f.write_str("requested equivalence relation is unsupported")
             }
 
-            Self::IncompatibleShape => {
-                f.write_str("circuits have incompatible logical namespaces")
-            }
+            Self::IncompatibleShape => f.write_str("circuits have incompatible logical namespaces"),
         }
     }
 }
@@ -620,21 +606,13 @@ impl fmt::Display for InconclusiveReason {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Difference {
     /// Circuits have different logical qubit counts.
-    QubitCount {
-        left: usize,
-        right: usize,
-    },
+    QubitCount { left: usize, right: usize },
 
     /// Circuits have different classical-bit counts.
-    ClassicalBitCount {
-        left: usize,
-        right: usize,
-    },
+    ClassicalBitCount { left: usize, right: usize },
 
     /// Structural operation mismatch.
-    StructuralOperation {
-        index: usize,
-    },
+    StructuralOperation { index: usize },
 
     /// Unitary action differs for one computational basis input.
     UnitaryAction {
@@ -644,17 +622,11 @@ pub enum Difference {
     },
 
     /// Unitary dimensions differ.
-    UnitaryDimension {
-        left: usize,
-        right: usize,
-    },
+    UnitaryDimension { left: usize, right: usize },
 
     /// The circuits differ only by a global phase when exact equality was
     /// requested.
-    GlobalPhaseOnly {
-        phase_real: f64,
-        phase_imag: f64,
-    },
+    GlobalPhaseOnly { phase_real: f64, phase_imag: f64 },
 }
 
 impl fmt::Display for Difference {
@@ -665,10 +637,7 @@ impl fmt::Display for Difference {
             }
 
             Self::ClassicalBitCount { left, right } => {
-                write!(
-                    f,
-                    "classical-bit count differs: {left} != {right}"
-                )
+                write!(f, "classical-bit count differs: {left} != {right}")
             }
 
             Self::StructuralOperation { index } => {
@@ -775,49 +744,30 @@ impl EquivalenceReport {
 #[derive(Debug, Clone, PartialEq)]
 pub enum EquivalenceError {
     /// A supplied tolerance is invalid.
-    InvalidTolerance {
-        field: &'static str,
-        value: f64,
-    },
+    InvalidTolerance { field: &'static str, value: f64 },
 
     /// A supplied verifier limit is invalid.
-    InvalidLimit {
-        field: &'static str,
-        value: usize,
-    },
+    InvalidLimit { field: &'static str, value: usize },
 
     /// A circuit failed canonical IR validation.
-    InvalidCircuit {
-        side: &'static str,
-        message: String,
-    },
+    InvalidCircuit { side: &'static str, message: String },
 
     /// Arithmetic overflow was detected.
-    ArithmeticOverflow {
-        calculation: &'static str,
-    },
+    ArithmeticOverflow { calculation: &'static str },
 
     /// A state-vector allocation was impossible under the configured policy.
-    AllocationRejected {
-        amplitudes: usize,
-    },
+    AllocationRejected { amplitudes: usize },
 }
 
 impl fmt::Display for EquivalenceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidTolerance { field, value } => {
-                write!(
-                    f,
-                    "invalid equivalence tolerance `{field}`: {value}"
-                )
+                write!(f, "invalid equivalence tolerance `{field}`: {value}")
             }
 
             Self::InvalidLimit { field, value } => {
-                write!(
-                    f,
-                    "invalid equivalence limit `{field}`: {value}"
-                )
+                write!(f, "invalid equivalence limit `{field}`: {value}")
             }
 
             Self::InvalidCircuit { side, message } => {
@@ -828,10 +778,7 @@ impl fmt::Display for EquivalenceError {
             }
 
             Self::ArithmeticOverflow { calculation } => {
-                write!(
-                    f,
-                    "arithmetic overflow while calculating {calculation}"
-                )
+                write!(f, "arithmetic overflow while calculating {calculation}")
             }
 
             Self::AllocationRejected { amplitudes } => {
@@ -933,31 +880,27 @@ pub fn verify(
                 .unwrap_or(Difference::StructuralOperation { index: 0 }),
         )),
 
-        EquivalenceMethod::ExactUnitary { relation } => {
-            verify_exact_unitary(
-                left,
-                right,
-                relation,
-                config.tolerance,
-                config.limits,
-                started,
-                left_fingerprint,
-                right_fingerprint,
-            )
-        }
+        EquivalenceMethod::ExactUnitary { relation } => verify_exact_unitary(
+            left,
+            right,
+            relation,
+            config.tolerance,
+            config.limits,
+            started,
+            left_fingerprint,
+            right_fingerprint,
+        ),
 
-        EquivalenceMethod::Auto { relation } => {
-            verify_auto(
-                left,
-                right,
-                relation,
-                config.tolerance,
-                config.limits,
-                started,
-                left_fingerprint,
-                right_fingerprint,
-            )
-        }
+        EquivalenceMethod::Auto { relation } => verify_auto(
+            left,
+            right,
+            relation,
+            config.tolerance,
+            config.limits,
+            started,
+            left_fingerprint,
+            right_fingerprint,
+        ),
     }
 }
 
@@ -1003,9 +946,7 @@ pub fn verify_unitary(
 /// This is a fingerprint, not a semantic-equivalence proof.
 ///
 /// Two equivalent circuits can intentionally have different fingerprints.
-pub fn structural_fingerprint(
-    circuit: &QuantumCircuit,
-) -> [u8; 32] {
+pub fn structural_fingerprint(circuit: &QuantumCircuit) -> [u8; 32] {
     let mut hasher = Sha256::new();
 
     hash_usize(&mut hasher, circuit.num_qubits());
@@ -1291,39 +1232,29 @@ fn verify_exact_unitary(
                 let phase = match reference_phase {
                     Some(value) => value,
 
-                    None => {
-                        match find_relative_phase(
-                            &lhs,
-                            &rhs,
-                            tolerance,
-                        ) {
-                            Some(value) => {
-                                reference_phase = Some(value);
-                                value
-                            }
-
-                            None => {
-                                let error = lhs.max_difference(&rhs);
-
-                                return Ok(
-                                    report_not_equivalent(
-                                        started,
-                                        EquivalenceMethod::ExactUnitary {
-                                            relation,
-                                        },
-                                        left,
-                                        right,
-                                        left_fingerprint,
-                                        right_fingerprint,
-                                        Difference::UnitaryAction {
-                                            basis_state: basis,
-                                            max_error: error,
-                                        },
-                                    ),
-                                );
-                            }
+                    None => match find_relative_phase(&lhs, &rhs, tolerance) {
+                        Some(value) => {
+                            reference_phase = Some(value);
+                            value
                         }
-                    }
+
+                        None => {
+                            let error = lhs.max_difference(&rhs);
+
+                            return Ok(report_not_equivalent(
+                                started,
+                                EquivalenceMethod::ExactUnitary { relation },
+                                left,
+                                right,
+                                left_fingerprint,
+                                right_fingerprint,
+                                Difference::UnitaryAction {
+                                    basis_state: basis,
+                                    max_error: error,
+                                },
+                            ));
+                        }
+                    },
                 };
 
                 let phased_rhs = rhs.scaled(phase);
@@ -1374,10 +1305,7 @@ fn verify_exact_unitary(
 // Circuit validation and result construction
 // ============================================================================
 
-fn validate_input(
-    side: &'static str,
-    circuit: &QuantumCircuit,
-) -> Result<(), EquivalenceError> {
+fn validate_input(side: &'static str, circuit: &QuantumCircuit) -> Result<(), EquivalenceError> {
     circuit
         .validate()
         .map_err(|error| EquivalenceError::InvalidCircuit {
@@ -1454,9 +1382,7 @@ fn first_structural_difference(
     }
 
     if left_ops.len() != right_ops.len() {
-        return Some(Difference::StructuralOperation {
-            index: common,
-        });
+        return Some(Difference::StructuralOperation { index: common });
     }
 
     None
@@ -1532,10 +1458,8 @@ impl Complex {
         }
 
         Some(Self {
-            re: (self.re * other.re + self.im * other.im)
-                / denominator,
-            im: (self.im * other.re - self.re * other.im)
-                / denominator,
+            re: (self.re * other.re + self.im * other.im) / denominator,
+            im: (self.im * other.re - self.re * other.im) / denominator,
         })
     }
 }
@@ -1546,20 +1470,14 @@ struct StateVector {
 }
 
 impl StateVector {
-    fn basis(
-        dimension: usize,
-        basis: usize,
-    ) -> Self {
+    fn basis(dimension: usize, basis: usize) -> Self {
         let mut amplitudes = vec![Complex::ZERO; dimension];
         amplitudes[basis] = Complex::ONE;
 
         Self { amplitudes }
     }
 
-    fn scaled(
-        &self,
-        factor: Complex,
-    ) -> Self {
+    fn scaled(&self, factor: Complex) -> Self {
         let amplitudes = self
             .amplitudes
             .iter()
@@ -1570,32 +1488,20 @@ impl StateVector {
         Self { amplitudes }
     }
 
-    fn max_difference(
-        &self,
-        other: &Self,
-    ) -> f64 {
+    fn max_difference(&self, other: &Self) -> f64 {
         self.amplitudes
             .iter()
             .zip(other.amplitudes.iter())
-            .map(|(lhs, rhs)| {
-                lhs.sub(*rhs).norm()
-            })
+            .map(|(lhs, rhs)| lhs.sub(*rhs).norm())
             .fold(0.0, f64::max)
     }
 }
 
-fn states_equal(
-    lhs: &StateVector,
-    rhs: &StateVector,
-    tolerance: EquivalenceTolerance,
-) -> bool {
+fn states_equal(lhs: &StateVector, rhs: &StateVector, tolerance: EquivalenceTolerance) -> bool {
     lhs.amplitudes
         .iter()
         .zip(rhs.amplitudes.iter())
-        .all(|(lhs, rhs)| {
-            tolerance.accepts(lhs.re, rhs.re)
-                && tolerance.accepts(lhs.im, rhs.im)
-        })
+        .all(|(lhs, rhs)| tolerance.accepts(lhs.re, rhs.re) && tolerance.accepts(lhs.im, rhs.im))
 }
 
 fn find_relative_phase(
@@ -1614,15 +1520,11 @@ fn find_relative_phase(
         let left_norm = left.norm();
         let right_norm = right.norm();
 
-        if left_norm <= tolerance.absolute
-            && right_norm <= tolerance.absolute
-        {
+        if left_norm <= tolerance.absolute && right_norm <= tolerance.absolute {
             continue;
         }
 
-        if left_norm <= tolerance.absolute
-            || right_norm <= tolerance.absolute
-        {
+        if left_norm <= tolerance.absolute || right_norm <= tolerance.absolute {
             return None;
         }
 
@@ -1630,22 +1532,16 @@ fn find_relative_phase(
 
         let candidate_norm = candidate.norm();
 
-        if !candidate_norm.is_finite()
-            || candidate_norm <= tolerance.absolute
-        {
+        if !candidate_norm.is_finite() || candidate_norm <= tolerance.absolute {
             return None;
         }
 
         let normalized = candidate.scale(1.0 / candidate_norm);
 
         if let Some(reference) = phase {
-            if !tolerance.accepts(
-                reference.re,
-                normalized.re,
-            ) || !tolerance.accepts(
-                reference.im,
-                normalized.im,
-            ) {
+            if !tolerance.accepts(reference.re, normalized.re)
+                || !tolerance.accepts(reference.im, normalized.im)
+            {
                 return None;
             }
         } else {
@@ -1665,11 +1561,7 @@ fn apply_circuit(
     state: &mut StateVector,
 ) -> Result<(), EquivalenceError> {
     for gate in circuit.operations() {
-        apply_gate(
-            gate,
-            circuit.num_qubits(),
-            state,
-        )?;
+        apply_gate(gate, circuit.num_qubits(), state)?;
     }
 
     Ok(())
@@ -1681,45 +1573,34 @@ fn apply_gate(
     state: &mut StateVector,
 ) -> Result<(), EquivalenceError> {
     match gate.kind() {
-        GateKind::I => {
-            Ok(())
-        }
+        GateKind::I => Ok(()),
 
-        GateKind::X => {
-            apply_single_qubit_matrix(
-                state,
-                qubit(gate, 0)?,
-                num_qubits,
-                [
-                    [Complex::ZERO, Complex::ONE],
-                    [Complex::ONE, Complex::ZERO],
-                ],
-            )
-        }
+        GateKind::X => apply_single_qubit_matrix(
+            state,
+            qubit(gate, 0)?,
+            num_qubits,
+            [[Complex::ZERO, Complex::ONE], [Complex::ONE, Complex::ZERO]],
+        ),
 
-        GateKind::Y => {
-            apply_single_qubit_matrix(
-                state,
-                qubit(gate, 0)?,
-                num_qubits,
-                [
-                    [Complex::ZERO, Complex::new(0.0, -1.0)],
-                    [Complex::I, Complex::ZERO],
-                ],
-            )
-        }
+        GateKind::Y => apply_single_qubit_matrix(
+            state,
+            qubit(gate, 0)?,
+            num_qubits,
+            [
+                [Complex::ZERO, Complex::new(0.0, -1.0)],
+                [Complex::I, Complex::ZERO],
+            ],
+        ),
 
-        GateKind::Z => {
-            apply_single_qubit_matrix(
-                state,
-                qubit(gate, 0)?,
-                num_qubits,
-                [
-                    [Complex::ONE, Complex::ZERO],
-                    [Complex::ZERO, Complex::new(-1.0, 0.0)],
-                ],
-            )
-        }
+        GateKind::Z => apply_single_qubit_matrix(
+            state,
+            qubit(gate, 0)?,
+            num_qubits,
+            [
+                [Complex::ONE, Complex::ZERO],
+                [Complex::ZERO, Complex::new(-1.0, 0.0)],
+            ],
+        ),
 
         GateKind::H => {
             let s = 1.0 / 2.0f64.sqrt();
@@ -1729,41 +1610,28 @@ fn apply_gate(
                 qubit(gate, 0)?,
                 num_qubits,
                 [
-                    [
-                        Complex::new(s, 0.0),
-                        Complex::new(s, 0.0),
-                    ],
-                    [
-                        Complex::new(s, 0.0),
-                        Complex::new(-s, 0.0),
-                    ],
+                    [Complex::new(s, 0.0), Complex::new(s, 0.0)],
+                    [Complex::new(s, 0.0), Complex::new(-s, 0.0)],
                 ],
             )
         }
 
-        GateKind::S => {
-            apply_single_qubit_matrix(
-                state,
-                qubit(gate, 0)?,
-                num_qubits,
-                [
-                    [Complex::ONE, Complex::ZERO],
-                    [Complex::ZERO, Complex::I],
-                ],
-            )
-        }
+        GateKind::S => apply_single_qubit_matrix(
+            state,
+            qubit(gate, 0)?,
+            num_qubits,
+            [[Complex::ONE, Complex::ZERO], [Complex::ZERO, Complex::I]],
+        ),
 
-        GateKind::Sdg => {
-            apply_single_qubit_matrix(
-                state,
-                qubit(gate, 0)?,
-                num_qubits,
-                [
-                    [Complex::ONE, Complex::ZERO],
-                    [Complex::ZERO, Complex::new(0.0, -1.0)],
-                ],
-            )
-        }
+        GateKind::Sdg => apply_single_qubit_matrix(
+            state,
+            qubit(gate, 0)?,
+            num_qubits,
+            [
+                [Complex::ONE, Complex::ZERO],
+                [Complex::ZERO, Complex::new(0.0, -1.0)],
+            ],
+        ),
 
         GateKind::T => {
             let phase = Complex::new(
@@ -1775,10 +1643,7 @@ fn apply_gate(
                 state,
                 qubit(gate, 0)?,
                 num_qubits,
-                [
-                    [Complex::ONE, Complex::ZERO],
-                    [Complex::ZERO, phase],
-                ],
+                [[Complex::ONE, Complex::ZERO], [Complex::ZERO, phase]],
             )
         }
 
@@ -1792,10 +1657,7 @@ fn apply_gate(
                 state,
                 qubit(gate, 0)?,
                 num_qubits,
-                [
-                    [Complex::ONE, Complex::ZERO],
-                    [Complex::ZERO, phase],
-                ],
+                [[Complex::ONE, Complex::ZERO], [Complex::ZERO, phase]],
             )
         }
 
@@ -1807,14 +1669,8 @@ fn apply_gate(
                 qubit(gate, 0)?,
                 num_qubits,
                 [
-                    [
-                        Complex::new(s, 0.0),
-                        Complex::new(s, 0.0),
-                    ],
-                    [
-                        Complex::new(s, 0.0),
-                        Complex::new(s, 0.0),
-                    ],
+                    [Complex::new(s, 0.0), Complex::new(s, 0.0)],
+                    [Complex::new(s, 0.0), Complex::new(s, 0.0)],
                 ],
             )
         }
@@ -1827,14 +1683,8 @@ fn apply_gate(
                 qubit(gate, 0)?,
                 num_qubits,
                 [
-                    [
-                        Complex::new(s, 0.0),
-                        Complex::new(s, 0.0),
-                    ],
-                    [
-                        Complex::new(-s, 0.0),
-                        Complex::new(s, 0.0),
-                    ],
+                    [Complex::new(s, 0.0), Complex::new(s, 0.0)],
+                    [Complex::new(-s, 0.0), Complex::new(s, 0.0)],
                 ],
             )
         }
@@ -1851,14 +1701,8 @@ fn apply_gate(
                 qubit(gate, 0)?,
                 num_qubits,
                 [
-                    [
-                        Complex::new(c, 0.0),
-                        Complex::new(0.0, -s),
-                    ],
-                    [
-                        Complex::new(0.0, -s),
-                        Complex::new(c, 0.0),
-                    ],
+                    [Complex::new(c, 0.0), Complex::new(0.0, -s)],
+                    [Complex::new(0.0, -s), Complex::new(c, 0.0)],
                 ],
             )
         }
@@ -1875,40 +1719,23 @@ fn apply_gate(
                 qubit(gate, 0)?,
                 num_qubits,
                 [
-                    [
-                        Complex::new(c, 0.0),
-                        Complex::new(-s, 0.0),
-                    ],
-                    [
-                        Complex::new(s, 0.0),
-                        Complex::new(c, 0.0),
-                    ],
+                    [Complex::new(c, 0.0), Complex::new(-s, 0.0)],
+                    [Complex::new(s, 0.0), Complex::new(c, 0.0)],
                 ],
             )
         }
 
-        GateKind::RZ
-        | GateKind::Phase
-        | GateKind::U1 => {
+        GateKind::RZ | GateKind::Phase | GateKind::U1 => {
             let theta = parameter(gate, 0)?;
 
             let half = theta / 2.0;
 
-            let minus = Complex::new(
-                half.cos(),
-                -half.sin(),
-            );
+            let minus = Complex::new(half.cos(), -half.sin());
 
-            let plus = Complex::new(
-                half.cos(),
-                half.sin(),
-            );
+            let plus = Complex::new(half.cos(), half.sin());
 
             let matrix = match gate.kind() {
-                GateKind::RZ => [
-                    [minus, Complex::ZERO],
-                    [Complex::ZERO, plus],
-                ],
+                GateKind::RZ => [[minus, Complex::ZERO], [Complex::ZERO, plus]],
 
                 GateKind::Phase | GateKind::U1 => [
                     [Complex::ONE, Complex::ZERO],
@@ -1918,12 +1745,7 @@ fn apply_gate(
                 _ => unreachable!(),
             };
 
-            apply_single_qubit_matrix(
-                state,
-                qubit(gate, 0)?,
-                num_qubits,
-                matrix,
-            )
+            apply_single_qubit_matrix(state, qubit(gate, 0)?, num_qubits, matrix)
         }
 
         GateKind::U2 => {
@@ -1935,29 +1757,15 @@ fn apply_gate(
             let matrix = [
                 [
                     Complex::new(s, 0.0),
-                    Complex::new(
-                        -lambda.cos() * s,
-                        -lambda.sin() * s,
-                    ),
+                    Complex::new(-lambda.cos() * s, -lambda.sin() * s),
                 ],
                 [
-                    Complex::new(
-                        phi.cos() * s,
-                        phi.sin() * s,
-                    ),
-                    Complex::new(
-                        (phi + lambda).cos() * s,
-                        (phi + lambda).sin() * s,
-                    ),
+                    Complex::new(phi.cos() * s, phi.sin() * s),
+                    Complex::new((phi + lambda).cos() * s, (phi + lambda).sin() * s),
                 ],
             ];
 
-            apply_single_qubit_matrix(
-                state,
-                qubit(gate, 0)?,
-                num_qubits,
-                matrix,
-            )
+            apply_single_qubit_matrix(state, qubit(gate, 0)?, num_qubits, matrix)
         }
 
         GateKind::U3 => {
@@ -1972,69 +1780,46 @@ fn apply_gate(
             let matrix = [
                 [
                     Complex::new(c, 0.0),
-                    Complex::new(
-                        -lambda.cos() * s,
-                        -lambda.sin() * s,
-                    ),
+                    Complex::new(-lambda.cos() * s, -lambda.sin() * s),
                 ],
                 [
-                    Complex::new(
-                        phi.cos() * s,
-                        phi.sin() * s,
-                    ),
-                    Complex::new(
-                        (phi + lambda).cos() * s,
-                        (phi + lambda).sin() * s,
-                    ),
+                    Complex::new(phi.cos() * s, phi.sin() * s),
+                    Complex::new((phi + lambda).cos() * s, (phi + lambda).sin() * s),
                 ],
             ];
 
-            apply_single_qubit_matrix(
-                state,
-                qubit(gate, 0)?,
-                num_qubits,
-                matrix,
-            )
+            apply_single_qubit_matrix(state, qubit(gate, 0)?, num_qubits, matrix)
         }
 
-        GateKind::CX => {
-            apply_controlled_single_qubit(
-                state,
-                qubit(gate, 0)?,
-                qubit(gate, 1)?,
-                num_qubits,
-                [
-                    [Complex::ZERO, Complex::ONE],
-                    [Complex::ONE, Complex::ZERO],
-                ],
-            )
-        }
+        GateKind::CX => apply_controlled_single_qubit(
+            state,
+            qubit(gate, 0)?,
+            qubit(gate, 1)?,
+            num_qubits,
+            [[Complex::ZERO, Complex::ONE], [Complex::ONE, Complex::ZERO]],
+        ),
 
-        GateKind::CY => {
-            apply_controlled_single_qubit(
-                state,
-                qubit(gate, 0)?,
-                qubit(gate, 1)?,
-                num_qubits,
-                [
-                    [Complex::ZERO, Complex::new(0.0, -1.0)],
-                    [Complex::I, Complex::ZERO],
-                ],
-            )
-        }
+        GateKind::CY => apply_controlled_single_qubit(
+            state,
+            qubit(gate, 0)?,
+            qubit(gate, 1)?,
+            num_qubits,
+            [
+                [Complex::ZERO, Complex::new(0.0, -1.0)],
+                [Complex::I, Complex::ZERO],
+            ],
+        ),
 
-        GateKind::CZ => {
-            apply_controlled_single_qubit(
-                state,
-                qubit(gate, 0)?,
-                qubit(gate, 1)?,
-                num_qubits,
-                [
-                    [Complex::ONE, Complex::ZERO],
-                    [Complex::ZERO, Complex::new(-1.0, 0.0)],
-                ],
-            )
-        }
+        GateKind::CZ => apply_controlled_single_qubit(
+            state,
+            qubit(gate, 0)?,
+            qubit(gate, 1)?,
+            num_qubits,
+            [
+                [Complex::ONE, Complex::ZERO],
+                [Complex::ZERO, Complex::new(-1.0, 0.0)],
+            ],
+        ),
 
         GateKind::CH => {
             let s = 1.0 / 2.0f64.sqrt();
@@ -2045,62 +1830,23 @@ fn apply_gate(
                 qubit(gate, 1)?,
                 num_qubits,
                 [
-                    [
-                        Complex::new(s, 0.0),
-                        Complex::new(s, 0.0),
-                    ],
-                    [
-                        Complex::new(s, 0.0),
-                        Complex::new(-s, 0.0),
-                    ],
+                    [Complex::new(s, 0.0), Complex::new(s, 0.0)],
+                    [Complex::new(s, 0.0), Complex::new(-s, 0.0)],
                 ],
             )
         }
 
-        GateKind::SWAP => {
-            apply_swap(
-                state,
-                qubit(gate, 0)?,
-                qubit(gate, 1)?,
-                num_qubits,
-            )
-        }
+        GateKind::SWAP => apply_swap(state, qubit(gate, 0)?, qubit(gate, 1)?, num_qubits),
 
         GateKind::ISWAP => {
             let matrix = [
-                [
-                    Complex::ONE,
-                    Complex::ZERO,
-                    Complex::ZERO,
-                    Complex::ZERO,
-                ],
-                [
-                    Complex::ZERO,
-                    Complex::ZERO,
-                    Complex::I,
-                    Complex::ZERO,
-                ],
-                [
-                    Complex::ZERO,
-                    Complex::I,
-                    Complex::ZERO,
-                    Complex::ZERO,
-                ],
-                [
-                    Complex::ZERO,
-                    Complex::ZERO,
-                    Complex::ZERO,
-                    Complex::ONE,
-                ],
+                [Complex::ONE, Complex::ZERO, Complex::ZERO, Complex::ZERO],
+                [Complex::ZERO, Complex::ZERO, Complex::I, Complex::ZERO],
+                [Complex::ZERO, Complex::I, Complex::ZERO, Complex::ZERO],
+                [Complex::ZERO, Complex::ZERO, Complex::ZERO, Complex::ONE],
             ];
 
-            apply_two_qubit_matrix(
-                state,
-                qubit(gate, 0)?,
-                qubit(gate, 1)?,
-                num_qubits,
-                matrix,
-            )
+            apply_two_qubit_matrix(state, qubit(gate, 0)?, qubit(gate, 1)?, num_qubits, matrix)
         }
 
         GateKind::CRX => {
@@ -2136,25 +1882,21 @@ fn apply_gate(
             )
         }
 
-        GateKind::CCX => {
-            apply_toffoli(
-                state,
-                qubit(gate, 0)?,
-                qubit(gate, 1)?,
-                qubit(gate, 2)?,
-                num_qubits,
-            )
-        }
+        GateKind::CCX => apply_toffoli(
+            state,
+            qubit(gate, 0)?,
+            qubit(gate, 1)?,
+            qubit(gate, 2)?,
+            num_qubits,
+        ),
 
-        GateKind::CSWAP => {
-            apply_controlled_swap(
-                state,
-                qubit(gate, 0)?,
-                qubit(gate, 1)?,
-                qubit(gate, 2)?,
-                num_qubits,
-            )
-        }
+        GateKind::CSWAP => apply_controlled_swap(
+            state,
+            qubit(gate, 0)?,
+            qubit(gate, 1)?,
+            qubit(gate, 2)?,
+            num_qubits,
+        ),
 
         GateKind::ECR => {
             return Err(EquivalenceError::InvalidCircuit {
@@ -2164,13 +1906,10 @@ fn apply_gate(
             });
         }
 
-        GateKind::Measure
-        | GateKind::Barrier
-        | GateKind::Reset => {
+        GateKind::Measure | GateKind::Barrier | GateKind::Reset => {
             return Err(EquivalenceError::InvalidCircuit {
                 side: "semantic verifier",
-                message: "non-unitary operation reached unitary executor"
-                    .to_string(),
+                message: "non-unitary operation reached unitary executor".to_string(),
             });
         }
     }
@@ -2182,14 +1921,8 @@ fn rx_matrix(theta: f64) -> [[Complex; 2]; 2] {
     let s = half.sin();
 
     [
-        [
-            Complex::new(c, 0.0),
-            Complex::new(0.0, -s),
-        ],
-        [
-            Complex::new(0.0, -s),
-            Complex::new(c, 0.0),
-        ],
+        [Complex::new(c, 0.0), Complex::new(0.0, -s)],
+        [Complex::new(0.0, -s), Complex::new(c, 0.0)],
     ]
 }
 
@@ -2199,14 +1932,8 @@ fn ry_matrix(theta: f64) -> [[Complex; 2]; 2] {
     let s = half.sin();
 
     [
-        [
-            Complex::new(c, 0.0),
-            Complex::new(-s, 0.0),
-        ],
-        [
-            Complex::new(s, 0.0),
-            Complex::new(c, 0.0),
-        ],
+        [Complex::new(c, 0.0), Complex::new(-s, 0.0)],
+        [Complex::new(s, 0.0), Complex::new(c, 0.0)],
     ]
 }
 
@@ -2214,14 +1941,8 @@ fn rz_matrix(theta: f64) -> [[Complex; 2]; 2] {
     let half = theta / 2.0;
 
     [
-        [
-            Complex::new(half.cos(), -half.sin()),
-            Complex::ZERO,
-        ],
-        [
-            Complex::ZERO,
-            Complex::new(half.cos(), half.sin()),
-        ],
+        [Complex::new(half.cos(), -half.sin()), Complex::ZERO],
+        [Complex::ZERO, Complex::new(half.cos(), half.sin())],
     ]
 }
 
@@ -2233,10 +1954,7 @@ fn apply_single_qubit_matrix(
 ) -> Result<(), EquivalenceError> {
     let bit = target.index();
 
-    validate_qubit_index(
-        bit,
-        num_qubits,
-    )?;
+    validate_qubit_index(bit, num_qubits)?;
 
     let stride = checked_power_of_two(bit)?;
 
@@ -2260,11 +1978,9 @@ fn apply_single_qubit_matrix(
             let a = state.amplitudes[zero];
             let b = state.amplitudes[one];
 
-            state.amplitudes[zero] =
-                matrix[0][0].mul(a).add(matrix[0][1].mul(b));
+            state.amplitudes[zero] = matrix[0][0].mul(a).add(matrix[0][1].mul(b));
 
-            state.amplitudes[one] =
-                matrix[1][0].mul(a).add(matrix[1][1].mul(b));
+            state.amplitudes[one] = matrix[1][0].mul(a).add(matrix[1][1].mul(b));
 
             offset += 1;
         }
@@ -2295,8 +2011,7 @@ fn apply_controlled_single_qubit(
     if control_bit == target_bit {
         return Err(EquivalenceError::InvalidCircuit {
             side: "semantic verifier",
-            message: "controlled gate uses the same control and target qubit"
-                .to_string(),
+            message: "controlled gate uses the same control and target qubit".to_string(),
         });
     }
 
@@ -2320,11 +2035,9 @@ fn apply_controlled_single_qubit(
         let a = state.amplitudes[zero];
         let b = state.amplitudes[one];
 
-        state.amplitudes[zero] =
-            matrix[0][0].mul(a).add(matrix[0][1].mul(b));
+        state.amplitudes[zero] = matrix[0][0].mul(a).add(matrix[0][1].mul(b));
 
-        state.amplitudes[one] =
-            matrix[1][0].mul(a).add(matrix[1][1].mul(b));
+        state.amplitudes[one] = matrix[1][0].mul(a).add(matrix[1][1].mul(b));
     }
 
     Ok(())
@@ -2346,8 +2059,7 @@ fn apply_two_qubit_matrix(
     if first_bit == second_bit {
         return Err(EquivalenceError::InvalidCircuit {
             side: "semantic verifier",
-            message: "two-qubit gate uses duplicate qubits"
-                .to_string(),
+            message: "two-qubit gate uses duplicate qubits".to_string(),
         });
     }
 
@@ -2377,8 +2089,7 @@ fn apply_two_qubit_matrix(
 
         for row in 0..4 {
             for column in 0..4 {
-                output[row] = output[row]
-                    .add(matrix[row][column].mul(input[column]));
+                output[row] = output[row].add(matrix[row][column].mul(input[column]));
             }
         }
 
@@ -2406,8 +2117,7 @@ fn apply_swap(
     if first_bit == second_bit {
         return Err(EquivalenceError::InvalidCircuit {
             side: "semantic verifier",
-            message: "SWAP uses duplicate qubits"
-                .to_string(),
+            message: "SWAP uses duplicate qubits".to_string(),
         });
     }
 
@@ -2443,22 +2153,15 @@ fn apply_toffoli(
     validate_qubit_index(control_b.index(), num_qubits)?;
     validate_qubit_index(target.index(), num_qubits)?;
 
-    if control_a == control_b
-        || control_a == target
-        || control_b == target
-    {
+    if control_a == control_b || control_a == target || control_b == target {
         return Err(EquivalenceError::InvalidCircuit {
             side: "semantic verifier",
-            message: "CCX uses duplicate qubits"
-                .to_string(),
+            message: "CCX uses duplicate qubits".to_string(),
         });
     }
 
     for index in 0..state.amplitudes.len() {
-        if index & a != 0
-            && index & b != 0
-            && index & t == 0
-        {
+        if index & a != 0 && index & b != 0 && index & t == 0 {
             let partner = index | t;
             state.amplitudes.swap(index, partner);
         }
@@ -2482,14 +2185,10 @@ fn apply_controlled_swap(
     validate_qubit_index(first.index(), num_qubits)?;
     validate_qubit_index(second.index(), num_qubits)?;
 
-    if control == first
-        || control == second
-        || first == second
-    {
+    if control == first || control == second || first == second {
         return Err(EquivalenceError::InvalidCircuit {
             side: "semantic verifier",
-            message: "CSWAP uses duplicate qubits"
-                .to_string(),
+            message: "CSWAP uses duplicate qubits".to_string(),
         });
     }
 
@@ -2515,31 +2214,23 @@ fn apply_controlled_swap(
 // Gate helpers
 // ============================================================================
 
-fn qubit(
-    gate: &Gate,
-    index: usize,
-) -> Result<QubitId, EquivalenceError> {
+fn qubit(gate: &Gate, index: usize) -> Result<QubitId, EquivalenceError> {
     gate.qubits()
         .get(index)
         .copied()
         .ok_or(EquivalenceError::InvalidCircuit {
             side: "semantic verifier",
-            message: "gate is missing a required qubit operand"
-                .to_string(),
+            message: "gate is missing a required qubit operand".to_string(),
         })
 }
 
-fn parameter(
-    gate: &Gate,
-    index: usize,
-) -> Result<f64, EquivalenceError> {
+fn parameter(gate: &Gate, index: usize) -> Result<f64, EquivalenceError> {
     let value = gate
         .parameters()
         .get(index)
         .ok_or(EquivalenceError::InvalidCircuit {
             side: "semantic verifier",
-            message: "gate is missing a required parameter"
-                .to_string(),
+            message: "gate is missing a required parameter".to_string(),
         })?;
 
     match value {
@@ -2549,36 +2240,23 @@ fn parameter(
             } else {
                 Err(EquivalenceError::InvalidCircuit {
                     side: "semantic verifier",
-                    message: "gate parameter is not finite"
-                        .to_string(),
+                    message: "gate parameter is not finite".to_string(),
                 })
             }
         }
 
-        Parameter::Symbol(_)
-        | Parameter::Expression(_) => {
-            Err(EquivalenceError::InvalidCircuit {
-                side: "semantic verifier",
-                message: "symbolic parameter reached constant-only dense verifier"
-                    .to_string(),
-            })
-        }
+        Parameter::Symbol(_) | Parameter::Expression(_) => Err(EquivalenceError::InvalidCircuit {
+            side: "semantic verifier",
+            message: "symbolic parameter reached constant-only dense verifier".to_string(),
+        }),
     }
 }
 
-fn unsupported_gate_reason(
-    gate: &Gate,
-) -> Option<InconclusiveReason> {
+fn unsupported_gate_reason(gate: &Gate) -> Option<InconclusiveReason> {
     match gate.kind() {
-        GateKind::ECR => {
-            Some(InconclusiveReason::UnsupportedGate(
-                GateKind::ECR,
-            ))
-        }
+        GateKind::ECR => Some(InconclusiveReason::UnsupportedGate(GateKind::ECR)),
 
-        GateKind::Measure
-        | GateKind::Barrier
-        | GateKind::Reset => {
+        GateKind::Measure | GateKind::Barrier | GateKind::Reset => {
             Some(InconclusiveReason::NonUnitaryCircuit)
         }
 
@@ -2590,31 +2268,16 @@ fn unsupported_gate_reason(
 // Structural fingerprint
 // ============================================================================
 
-fn hash_gate(
-    hasher: &mut Sha256,
-    gate: &Gate,
-) {
-    hash_u64(
-        hasher,
-        gate.kind() as u64,
-    );
+fn hash_gate(hasher: &mut Sha256, gate: &Gate) {
+    hash_u64(hasher, gate.kind() as u64);
 
-    hash_usize(
-        hasher,
-        gate.qubits().len(),
-    );
+    hash_usize(hasher, gate.qubits().len());
 
     for qubit in gate.qubits() {
-        hash_usize(
-            hasher,
-            qubit.index(),
-        );
+        hash_usize(hasher, qubit.index());
     }
 
-    hash_usize(
-        hasher,
-        gate.parameters().len(),
-    );
+    hash_usize(hasher, gate.parameters().len());
 
     for parameter in gate.parameters() {
         match parameter {
@@ -2630,10 +2293,7 @@ fn hash_gate(
 
             Parameter::Expression(expression) => {
                 hasher.update([2u8]);
-                hash_bytes(
-                    hasher,
-                    expression.to_string().as_bytes(),
-                );
+                hash_bytes(hasher, expression.to_string().as_bytes());
             }
         }
     }
@@ -2651,40 +2311,22 @@ fn hash_gate(
 
     if let Some(measurement) = gate.measurement() {
         hasher.update([1u8]);
-        hash_bytes(
-            hasher,
-            format!("{measurement:?}").as_bytes(),
-        );
+        hash_bytes(hasher, format!("{measurement:?}").as_bytes());
     } else {
         hasher.update([0u8]);
     }
 }
 
-fn hash_usize(
-    hasher: &mut Sha256,
-    value: usize,
-) {
-    hasher.update(
-        (value as u64)
-            .to_le_bytes(),
-    );
+fn hash_usize(hasher: &mut Sha256, value: usize) {
+    hasher.update((value as u64).to_le_bytes());
 }
 
-fn hash_u64(
-    hasher: &mut Sha256,
-    value: u64,
-) {
+fn hash_u64(hasher: &mut Sha256, value: u64) {
     hasher.update(value.to_le_bytes());
 }
 
-fn hash_bytes(
-    hasher: &mut Sha256,
-    value: &[u8],
-) {
-    hash_usize(
-        hasher,
-        value.len(),
-    );
+fn hash_bytes(hasher: &mut Sha256, value: &[u8]) {
+    hash_usize(hasher, value.len());
 
     hasher.update(value);
 }
@@ -2693,9 +2335,7 @@ fn hash_bytes(
 // Resource arithmetic
 // ============================================================================
 
-fn checked_dimension(
-    qubits: usize,
-) -> Result<usize, EquivalenceError> {
+fn checked_dimension(qubits: usize) -> Result<usize, EquivalenceError> {
     if qubits >= usize::BITS as usize {
         return Err(EquivalenceError::ArithmeticOverflow {
             calculation: "2^qubits state dimension",
@@ -2709,9 +2349,7 @@ fn checked_dimension(
         })
 }
 
-fn checked_power_of_two(
-    bit: usize,
-) -> Result<usize, EquivalenceError> {
+fn checked_power_of_two(bit: usize) -> Result<usize, EquivalenceError> {
     if bit >= usize::BITS as usize {
         return Err(EquivalenceError::ArithmeticOverflow {
             calculation: "qubit bit-mask",
@@ -2725,25 +2363,18 @@ fn checked_power_of_two(
         })
 }
 
-fn validate_qubit_index(
-    index: usize,
-    num_qubits: usize,
-) -> Result<(), EquivalenceError> {
+fn validate_qubit_index(index: usize, num_qubits: usize) -> Result<(), EquivalenceError> {
     if index >= num_qubits {
         return Err(EquivalenceError::InvalidCircuit {
             side: "semantic verifier",
-            message: "gate references a qubit outside the circuit namespace"
-                .to_string(),
+            message: "gate references a qubit outside the circuit namespace".to_string(),
         });
     }
 
     Ok(())
 }
 
-fn deadline_exceeded(
-    started: Instant,
-    limit: Option<Duration>,
-) -> bool {
+fn deadline_exceeded(started: Instant, limit: Option<Duration>) -> bool {
     match limit {
         Some(limit) => started.elapsed() >= limit,
         None => false,
@@ -2760,59 +2391,32 @@ mod tests {
 
     #[test]
     fn tolerance_rejects_negative_values() {
-        assert!(EquivalenceTolerance::new(
-            -1.0,
-            0.0
-        )
-        .is_err());
+        assert!(EquivalenceTolerance::new(-1.0, 0.0).is_err());
 
-        assert!(EquivalenceTolerance::new(
-            0.0,
-            -1.0
-        )
-        .is_err());
+        assert!(EquivalenceTolerance::new(0.0, -1.0).is_err());
     }
 
     #[test]
     fn tolerance_accepts_exact_values() {
         let tolerance = EquivalenceTolerance::exact();
 
-        assert!(tolerance.accepts(
-            1.0,
-            1.0
-        ));
+        assert!(tolerance.accepts(1.0, 1.0));
 
-        assert!(!tolerance.accepts(
-            1.0,
-            1.0000000001
-        ));
+        assert!(!tolerance.accepts(1.0, 1.0000000001));
     }
 
     #[test]
     fn checked_dimension_is_safe() {
-        assert_eq!(
-            checked_dimension(0).unwrap(),
-            1
-        );
+        assert_eq!(checked_dimension(0).unwrap(), 1);
 
-        assert_eq!(
-            checked_dimension(1).unwrap(),
-            2
-        );
+        assert_eq!(checked_dimension(1).unwrap(), 2);
 
-        assert_eq!(
-            checked_dimension(4).unwrap(),
-            16
-        );
+        assert_eq!(checked_dimension(4).unwrap(), 16);
     }
 
     #[test]
     fn complex_division_rejects_zero() {
-        assert!(
-            Complex::ONE
-                .div(Complex::ZERO)
-                .is_none()
-        );
+        assert!(Complex::ONE.div(Complex::ZERO).is_none());
     }
 
     #[test]
@@ -2827,28 +2431,16 @@ mod tests {
         hash_usize(&mut hasher_a, 4);
         hash_usize(&mut hasher_b, 4);
 
-        assert_eq!(
-            hasher_a.finalize(),
-            hasher_b.finalize()
-        );
+        assert_eq!(hasher_a.finalize(), hasher_b.finalize());
     }
 
     #[test]
     fn verdict_helpers_are_correct() {
-        assert!(
-            EquivalenceVerdict::Equivalent
-                .is_equivalent()
-        );
+        assert!(EquivalenceVerdict::Equivalent.is_equivalent());
 
-        assert!(
-            EquivalenceVerdict::NotEquivalent
-                .is_not_equivalent()
-        );
+        assert!(EquivalenceVerdict::NotEquivalent.is_not_equivalent());
 
-        assert!(
-            EquivalenceVerdict::Inconclusive
-                .is_inconclusive()
-        );
+        assert!(EquivalenceVerdict::Inconclusive.is_inconclusive());
     }
 
     #[test]
@@ -2856,19 +2448,10 @@ mod tests {
         let lhs = StateVector::basis(2, 0);
         let rhs = StateVector::basis(2, 0);
 
-        let phase = find_relative_phase(
-            &lhs,
-            &rhs,
-            EquivalenceTolerance::numerical(),
-        )
-        .unwrap();
+        let phase = find_relative_phase(&lhs, &rhs, EquivalenceTolerance::numerical()).unwrap();
 
-        assert!(
-            (phase.re - 1.0).abs() < 1.0e-12
-        );
+        assert!((phase.re - 1.0).abs() < 1.0e-12);
 
-        assert!(
-            phase.im.abs() < 1.0e-12
-        );
+        assert!(phase.im.abs() < 1.0e-12);
     }
 }

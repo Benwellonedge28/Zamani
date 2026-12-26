@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -59,9 +58,7 @@
 //! assumptions, or runtime execution is performed here.
 
 use crate::frontend::ast::node::expressions::expression::{
-    ExpressionExtension,
-    ExpressionKind,
-    OperatorRef,
+    ExpressionExtension, ExpressionKind, OperatorRef,
 };
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -123,18 +120,14 @@ pub enum EvaluationPlan {
     NoRuntimeChildren,
 
     /// Evaluate one child expression.
-    Evaluate {
-        expression: NodeId,
-    },
+    Evaluate { expression: NodeId },
 
     /// Evaluate all listed child expressions in the listed order.
     ///
     /// This is appropriate only where all listed children are unconditionally
     /// evaluated. It must not be used to flatten conditional branches,
     /// match arms, or deferred bodies.
-    Sequence {
-        expressions: Vec<NodeId>,
-    },
+    Sequence { expressions: Vec<NodeId> },
 
     /// Evaluate a binary expression.
     ///
@@ -173,9 +166,7 @@ pub enum EvaluationPlan {
     ///
     /// The body may execute zero, one, or many times depending on the
     /// enclosing construct and runtime conditions. This plan does not unroll it.
-    Loop {
-        body: NodeId,
-    },
+    Loop { body: NodeId },
 
     /// Construct a lambda/closure without eagerly executing its body.
     ///
@@ -201,28 +192,20 @@ pub enum EvaluationPlan {
     /// Evaluate an indexed access.
     ///
     /// The object expression is evaluated before the index expression.
-    Index {
-        object: NodeId,
-        index: NodeId,
-    },
+    Index { object: NodeId, index: NodeId },
 
     /// Evaluate a member access.
     ///
     /// The object expression is evaluated. The member identifier is syntax,
     /// not an independent runtime expression to eagerly evaluate.
-    MemberAccess {
-        object: NodeId,
-    },
+    MemberAccess { object: NodeId },
 
     /// Evaluate an assignment.
     ///
     /// First evaluate the target as a place/designator, not as an ordinary
     /// value read; then evaluate the assigned value. A consumer must ensure
     /// the target's location computation is not repeated inadvertently.
-    Assignment {
-        target: NodeId,
-        value: NodeId,
-    },
+    Assignment { target: NodeId, value: NodeId },
 
     /// Evaluate a compound assignment.
     ///
@@ -240,28 +223,20 @@ pub enum EvaluationPlan {
     ///
     /// Whether evaluation continues or propagates an error is determined by
     /// the language's result/exception semantics.
-    Try {
-        expression: NodeId,
-    },
+    Try { expression: NodeId },
 
     /// Evaluate the awaited expression before applying await semantics.
-    Await {
-        expression: NodeId,
-    },
+    Await { expression: NodeId },
 
     /// Construct an async computation without eagerly executing its body.
-    Async {
-        body: NodeId,
-    },
+    Async { body: NodeId },
 
     /// Evaluate the spawned computation expression before transferring
     /// control to the concurrency/runtime subsystem.
     ///
     /// Scheduling, synchronization, cancellation, and completion ordering
     /// are not decided here.
-    Spawn {
-        expression: NodeId,
-    },
+    Spawn { expression: NodeId },
 
     /// Evaluate range endpoints in source order.
     ///
@@ -275,23 +250,17 @@ pub enum EvaluationPlan {
     ///
     /// Type names and field names are syntactic/type information and are not
     /// independently evaluated as runtime value expressions here.
-    Aggregate {
-        values: Vec<NodeId>,
-    },
+    Aggregate { values: Vec<NodeId> },
 
     /// Evaluate the value operand of a cast or type ascription.
     ///
     /// Target type syntax is not a runtime value expression in this plan.
-    TypeOperation {
-        expression: NodeId,
-    },
+    TypeOperation { expression: NodeId },
 
     /// Delegate evaluation behavior to the expression extension contract.
     ///
     /// The core must not guess the order or effects of extension operands.
-    ExtensionDefined {
-        extension: ExpressionExtension,
-    },
+    ExtensionDefined { extension: ExpressionExtension },
 }
 
 /// Classifies whether a binary operator requires conditional right-operand
@@ -303,8 +272,7 @@ pub enum EvaluationPlan {
 ///
 /// The callback receives the canonical AST operator identity. It should use
 /// semantic operator identity, not source spelling alone, whenever possible.
-pub type ShortCircuitClassifier<'a> =
-    dyn Fn(&OperatorRef) -> Option<ShortCircuitKind> + 'a;
+pub type ShortCircuitClassifier<'a> = dyn Fn(&OperatorRef) -> Option<ShortCircuitKind> + 'a;
 
 /// Creates a structural evaluation plan for a canonical expression kind.
 ///
@@ -335,8 +303,9 @@ pub fn plan_expression(
     classify_short_circuit: &ShortCircuitClassifier<'_>,
 ) -> EvaluationPlan {
     match kind {
-        ExpressionKind::Identifier { .. }
-        | ExpressionKind::Literal { .. } => EvaluationPlan::NoRuntimeChildren,
+        ExpressionKind::Identifier { .. } | ExpressionKind::Literal { .. } => {
+            EvaluationPlan::NoRuntimeChildren
+        }
 
         ExpressionKind::Unary { operand, .. } => EvaluationPlan::Evaluate {
             expression: *operand,
@@ -406,9 +375,8 @@ pub fn plan_expression(
             end,
             inclusive,
         } => {
-            let mut endpoints = Vec::with_capacity(
-                usize::from(start.is_some()) + usize::from(end.is_some()),
-            );
+            let mut endpoints =
+                Vec::with_capacity(usize::from(start.is_some()) + usize::from(end.is_some()));
 
             if let Some(start) = start {
                 endpoints.push(*start);
@@ -424,28 +392,25 @@ pub fn plan_expression(
             }
         }
 
-        ExpressionKind::Array { elements }
-        | ExpressionKind::Tuple { elements } => EvaluationPlan::Aggregate {
-            values: elements.clone(),
-        },
+        ExpressionKind::Array { elements } | ExpressionKind::Tuple { elements } => {
+            EvaluationPlan::Aggregate {
+                values: elements.clone(),
+            }
+        }
 
         ExpressionKind::Struct { fields, .. } => EvaluationPlan::Aggregate {
             values: fields.clone(),
         },
 
         ExpressionKind::Cast { expression, .. }
-        | ExpressionKind::TypeAscription { expression, .. } => {
-            EvaluationPlan::TypeOperation {
-                expression: *expression,
-            }
-        }
+        | ExpressionKind::TypeAscription { expression, .. } => EvaluationPlan::TypeOperation {
+            expression: *expression,
+        },
 
-        ExpressionKind::Assignment { target, value } => {
-            EvaluationPlan::Assignment {
-                target: *target,
-                value: *value,
-            }
-        }
+        ExpressionKind::Assignment { target, value } => EvaluationPlan::Assignment {
+            target: *target,
+            value: *value,
+        },
 
         ExpressionKind::CompoundAssignment {
             target,
@@ -471,17 +436,13 @@ pub fn plan_expression(
             expression: *expression,
         },
 
-        ExpressionKind::Construction {
-            arguments, ..
-        } => EvaluationPlan::Aggregate {
+        ExpressionKind::Construction { arguments, .. } => EvaluationPlan::Aggregate {
             values: arguments.clone(),
         },
 
-        ExpressionKind::Extension(extension) => {
-            EvaluationPlan::ExtensionDefined {
-                extension: extension.clone(),
-            }
-        }
+        ExpressionKind::Extension(extension) => EvaluationPlan::ExtensionDefined {
+            extension: extension.clone(),
+        },
     }
 }
 
@@ -516,8 +477,7 @@ mod tests {
 
     #[test]
     fn binary_defaults_to_left_to_right_evaluation() {
-        let operator =
-            OperatorRef::native("add").expect("operator identity should be valid");
+        let operator = OperatorRef::native("add").expect("operator identity should be valid");
 
         let kind = ExpressionKind::Binary {
             left: id(1),
@@ -540,8 +500,8 @@ mod tests {
 
     #[test]
     fn semantic_classifier_can_enable_short_circuiting() {
-        let operator = OperatorRef::new("zamani", "logical-and")
-            .expect("operator identity should be valid");
+        let operator =
+            OperatorRef::new("zamani", "logical-and").expect("operator identity should be valid");
 
         let kind = ExpressionKind::Binary {
             left: id(1),
@@ -647,12 +607,8 @@ mod tests {
 
     #[test]
     fn identifiers_and_literals_have_no_runtime_child_plan() {
-        let identifier = ExpressionKind::Identifier {
-            identifier: id(1),
-        };
-        let literal = ExpressionKind::Literal {
-            literal: id(2),
-        };
+        let identifier = ExpressionKind::Identifier { identifier: id(1) };
+        let literal = ExpressionKind::Literal { literal: id(2) };
 
         assert_eq!(
             plan_expression(&identifier, &no_short_circuit),

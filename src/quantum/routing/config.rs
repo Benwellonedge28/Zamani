@@ -235,11 +235,7 @@ impl RoutingAlgorithm {
     pub const fn requires_candidate_search(&self) -> bool {
         matches!(
             self,
-            Self::Lookahead
-                | Self::Sabre
-                | Self::NoiseAware
-                | Self::Dynamic
-                | Self::Custom(_)
+            Self::Lookahead | Self::Sabre | Self::NoiseAware | Self::Dynamic | Self::Custom(_)
         )
     }
 
@@ -247,11 +243,7 @@ impl RoutingAlgorithm {
     pub const fn supports_lookahead(&self) -> bool {
         matches!(
             self,
-            Self::Lookahead
-                | Self::Sabre
-                | Self::NoiseAware
-                | Self::Dynamic
-                | Self::Custom(_)
+            Self::Lookahead | Self::Sabre | Self::NoiseAware | Self::Dynamic | Self::Custom(_)
         )
     }
 
@@ -338,11 +330,7 @@ impl LayoutStrategy {
     pub const fn requires_interaction_analysis(&self) -> bool {
         matches!(
             self,
-            Self::Dense
-                | Self::InteractionGraph
-                | Self::NoiseAware
-                | Self::Sabre
-                | Self::Custom(_)
+            Self::Dense | Self::InteractionGraph | Self::NoiseAware | Self::Sabre | Self::Custom(_)
         )
     }
 
@@ -713,11 +701,7 @@ impl RoutingWeights {
     ///
     /// Returns `None` when the result is non-finite.
     pub fn sum(&self) -> Option<f64> {
-        let sum = self.swap_count
-            + self.depth
-            + self.duration
-            + self.error
-            + self.fidelity;
+        let sum = self.swap_count + self.depth + self.duration + self.error + self.fidelity;
 
         if sum.is_finite() {
             Some(sum)
@@ -820,9 +804,7 @@ impl RoutingLimits {
 
         if let Some(timeout) = self.timeout {
             if timeout.is_zero() {
-                return Err(ConfigValidationError::ZeroDuration {
-                    field: "timeout",
-                });
+                return Err(ConfigValidationError::ZeroDuration { field: "timeout" });
             }
         }
 
@@ -1057,10 +1039,7 @@ impl RoutingConfig {
     /// Sets the verification level.
     ///
     /// `verify_output` is automatically synchronized.
-    pub fn with_verification(
-        mut self,
-        verification: VerificationLevel,
-    ) -> Self {
+    pub fn with_verification(mut self, verification: VerificationLevel) -> Self {
         self.verification = verification;
         self.verify_output = verification.enabled();
         self
@@ -1081,19 +1060,13 @@ impl RoutingConfig {
     // -------------------------------------------------------------------------
 
     /// Sets the multi-qubit operation policy.
-    pub fn with_multi_qubit_policy(
-        mut self,
-        policy: MultiQubitPolicy,
-    ) -> Self {
+    pub fn with_multi_qubit_policy(mut self, policy: MultiQubitPolicy) -> Self {
         self.multi_qubit_policy = policy;
         self
     }
 
     /// Sets the direction policy.
-    pub fn with_direction_policy(
-        mut self,
-        policy: DirectionPolicy,
-    ) -> Self {
+    pub fn with_direction_policy(mut self, policy: DirectionPolicy) -> Self {
         self.direction_policy = policy;
         self
     }
@@ -1221,13 +1194,7 @@ impl RoutingConfig {
         error: f64,
         fidelity: f64,
     ) -> Self {
-        self.weights = RoutingWeights::new(
-            swap_count,
-            depth,
-            duration,
-            error,
-            fidelity,
-        );
+        self.weights = RoutingWeights::new(swap_count, depth, duration, error, fidelity);
         self
     }
 
@@ -1248,19 +1215,13 @@ impl RoutingConfig {
     }
 
     /// Controls whether unused physical qubits may remain unassigned.
-    pub fn with_unused_physical_qubits(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub fn with_unused_physical_qubits(mut self, allowed: bool) -> Self {
         self.allow_unused_physical_qubits = allowed;
         self
     }
 
     /// Controls whether idle logical qubits may remain unmapped.
-    pub fn with_unmapped_idle_logical_qubits(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub fn with_unmapped_idle_logical_qubits(mut self, allowed: bool) -> Self {
         self.allow_unmapped_idle_logical_qubits = allowed;
         self
     }
@@ -1272,20 +1233,13 @@ impl RoutingConfig {
     /// Returns whether this configuration requires a hardware-aware cost model.
     pub const fn requires_hardware_properties(&self) -> bool {
         self.objective.requires_hardware_properties()
-            || matches!(
-                self.algorithm,
-                RoutingAlgorithm::NoiseAware
-            )
-            || matches!(
-                self.layout,
-                LayoutStrategy::NoiseAware
-            )
+            || matches!(self.algorithm, RoutingAlgorithm::NoiseAware)
+            || matches!(self.layout, LayoutStrategy::NoiseAware)
     }
 
     /// Returns whether this configuration requires lookahead state.
     pub const fn requires_lookahead(&self) -> bool {
-        self.algorithm.supports_lookahead()
-            && self.limits.lookahead_depth > 0
+        self.algorithm.supports_lookahead() && self.limits.lookahead_depth > 0
     }
 
     /// Returns whether the configuration permits speculative routing.
@@ -1319,8 +1273,7 @@ impl RoutingConfig {
     /// Returns whether a caller must provide a deterministic seed for a
     /// stochastic/custom algorithm.
     pub fn requires_seed(&self) -> bool {
-        self.deterministic
-            && !self.algorithm.has_known_determinism()
+        self.deterministic && !self.algorithm.has_known_determinism()
     }
 
     // -------------------------------------------------------------------------
@@ -1359,16 +1312,10 @@ impl RoutingConfig {
 
     fn validate_algorithm(&self) -> Result<(), ConfigValidationError> {
         if let RoutingAlgorithm::Custom(name) = &self.algorithm {
-            validate_custom_name(
-                name,
-                "algorithm",
-                MAX_CUSTOM_ALGORITHM_NAME_LENGTH,
-            )?;
+            validate_custom_name(name, "algorithm", MAX_CUSTOM_ALGORITHM_NAME_LENGTH)?;
         }
 
-        if matches!(self.algorithm, RoutingAlgorithm::None)
-            && self.allow_swap
-        {
+        if matches!(self.algorithm, RoutingAlgorithm::None) && self.allow_swap {
             // This is not an error: `None` means the algorithm itself will not
             // route, while the generic configuration can still describe a
             // target that permits SWAPs. The router is responsible for
@@ -1391,16 +1338,10 @@ impl RoutingConfig {
 
     fn validate_objective(&self) -> Result<(), ConfigValidationError> {
         if let RoutingObjective::Custom(name) = &self.objective {
-            validate_custom_name(
-                name,
-                "objective",
-                MAX_CUSTOM_OBJECTIVE_NAME_LENGTH,
-            )?;
+            validate_custom_name(name, "objective", MAX_CUSTOM_OBJECTIVE_NAME_LENGTH)?;
         }
 
-        if matches!(self.objective, RoutingObjective::Weighted)
-            && self.weights.is_zero()
-        {
+        if matches!(self.objective, RoutingObjective::Weighted) && self.weights.is_zero() {
             return Err(ConfigValidationError::ZeroObjectiveWeights);
         }
 
@@ -1409,28 +1350,16 @@ impl RoutingConfig {
 
     fn validate_layout(&self) -> Result<(), ConfigValidationError> {
         if let LayoutStrategy::Custom(name) = &self.layout {
-            validate_custom_name(
-                name,
-                "layout",
-                MAX_CUSTOM_LAYOUT_NAME_LENGTH,
-            )?;
+            validate_custom_name(name, "layout", MAX_CUSTOM_LAYOUT_NAME_LENGTH)?;
         }
 
         Ok(())
     }
 
-    fn validate_operation_policies(
-        &self,
-    ) -> Result<(), ConfigValidationError> {
-        if self.allow_direction_reversal
-            && matches!(
-                self.direction_policy,
-                DirectionPolicy::Strict
-            )
+    fn validate_operation_policies(&self) -> Result<(), ConfigValidationError> {
+        if self.allow_direction_reversal && matches!(self.direction_policy, DirectionPolicy::Strict)
         {
-            return Err(
-                ConfigValidationError::ConflictingDirectionPolicy,
-            );
+            return Err(ConfigValidationError::ConflictingDirectionPolicy);
         }
 
         if self.allow_bridge
@@ -1443,30 +1372,21 @@ impl RoutingConfig {
                     | RoutingAlgorithm::Sabre
             )
         {
-            return Err(
-                ConfigValidationError::BridgeWithoutSupportedMovePolicy,
-            );
+            return Err(ConfigValidationError::BridgeWithoutSupportedMovePolicy);
         }
 
         Ok(())
     }
 
-    fn validate_determinism(
-        &self,
-    ) -> Result<(), ConfigValidationError> {
-        if self.deterministic
-            && self.requires_seed()
-            && self.seed.is_none()
-        {
+    fn validate_determinism(&self) -> Result<(), ConfigValidationError> {
+        if self.deterministic && self.requires_seed() && self.seed.is_none() {
             return Err(ConfigValidationError::SeedRequiredForDeterminism);
         }
 
         Ok(())
     }
 
-    fn validate_verification(
-        &self,
-    ) -> Result<(), ConfigValidationError> {
+    fn validate_verification(&self) -> Result<(), ConfigValidationError> {
         if self.verification.enabled() && !self.verify_output {
             // Explicitly allowed.
             //
@@ -1479,9 +1399,7 @@ impl RoutingConfig {
         if matches!(self.verification, VerificationLevel::Strict)
             && !self.validate_mapping_after_move
         {
-            return Err(
-                ConfigValidationError::StrictVerificationRequiresMappingValidation,
-            );
+            return Err(ConfigValidationError::StrictVerificationRequiresMappingValidation);
         }
 
         Ok(())
@@ -1500,14 +1418,10 @@ impl RoutingConfig {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfigValidationError {
     /// A required numeric limit is zero.
-    ZeroLimit {
-        field: &'static str,
-    },
+    ZeroLimit { field: &'static str },
 
     /// A duration was configured as zero.
-    ZeroDuration {
-        field: &'static str,
-    },
+    ZeroDuration { field: &'static str },
 
     /// A numeric limit exceeds the configuration safety ceiling.
     LimitExceeded {
@@ -1538,9 +1452,7 @@ pub enum ConfigValidationError {
     StrictVerificationRequiresMappingValidation,
 
     /// A custom identifier is empty.
-    EmptyCustomName {
-        field: &'static str,
-    },
+    EmptyCustomName { field: &'static str },
 
     /// A custom identifier exceeds its permitted size.
     CustomNameTooLong {
@@ -1550,23 +1462,24 @@ pub enum ConfigValidationError {
     },
 
     /// A custom identifier contains forbidden whitespace.
-    InvalidCustomName {
-        field: &'static str,
-    },
+    InvalidCustomName { field: &'static str },
 }
 
 impl fmt::Display for ConfigValidationError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroLimit { field } => {
-                write!(f, "routing configuration: '{field}' must be greater than zero")
+                write!(
+                    f,
+                    "routing configuration: '{field}' must be greater than zero"
+                )
             }
 
             Self::ZeroDuration { field } => {
-                write!(f, "routing configuration: '{field}' must be greater than zero")
+                write!(
+                    f,
+                    "routing configuration: '{field}' must be greater than zero"
+                )
             }
 
             Self::LimitExceeded {
@@ -1789,8 +1702,7 @@ impl RoutingConfig {
             validate_mapping_after_move = self.validate_mapping_after_move,
             validate_input = self.validate_input,
             allow_unused_physical_qubits = self.allow_unused_physical_qubits,
-            allow_unmapped_idle_logical_qubits =
-                self.allow_unmapped_idle_logical_qubits,
+            allow_unmapped_idle_logical_qubits = self.allow_unmapped_idle_logical_qubits,
         )
     }
 }
@@ -1807,17 +1719,11 @@ mod tests {
     fn default_configuration_is_valid() {
         let config = RoutingConfig::default();
 
-        assert_eq!(
-            config.validate(),
-            Ok(())
-        );
+        assert_eq!(config.validate(), Ok(()));
 
         assert!(config.deterministic);
         assert!(config.verify_output);
-        assert_eq!(
-            config.verification,
-            VerificationLevel::Standard
-        );
+        assert_eq!(config.verification, VerificationLevel::Standard);
         assert!(config.allow_swap);
         assert!(!config.allow_bridge);
     }
@@ -1833,13 +1739,7 @@ mod tests {
 
     #[test]
     fn negative_weight_is_rejected() {
-        let config = RoutingConfig::default().with_weight_values(
-            -1.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-        );
+        let config = RoutingConfig::default().with_weight_values(-1.0, 0.0, 0.0, 0.0, 0.0);
 
         assert_eq!(
             config.validate(),
@@ -1849,13 +1749,7 @@ mod tests {
 
     #[test]
     fn nan_weight_is_rejected() {
-        let config = RoutingConfig::default().with_weight_values(
-            f64::NAN,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-        );
+        let config = RoutingConfig::default().with_weight_values(f64::NAN, 0.0, 0.0, 0.0, 0.0);
 
         assert_eq!(
             config.validate(),
@@ -1865,13 +1759,7 @@ mod tests {
 
     #[test]
     fn infinite_weight_is_rejected() {
-        let config = RoutingConfig::default().with_weight_values(
-            f64::INFINITY,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-        );
+        let config = RoutingConfig::default().with_weight_values(f64::INFINITY, 0.0, 0.0, 0.0, 0.0);
 
         assert_eq!(
             config.validate(),
@@ -1883,13 +1771,7 @@ mod tests {
     fn weighted_objective_requires_nonzero_weights() {
         let config = RoutingConfig::default()
             .with_objective(RoutingObjective::Weighted)
-            .with_weights(RoutingWeights::new(
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-            ));
+            .with_weights(RoutingWeights::new(0.0, 0.0, 0.0, 0.0, 0.0));
 
         assert_eq!(
             config.validate(),
@@ -1901,21 +1783,14 @@ mod tests {
     fn weighted_objective_accepts_valid_weights() {
         let config = RoutingConfig::default()
             .with_objective(RoutingObjective::Weighted)
-            .with_weights(RoutingWeights::new(
-                1.0,
-                0.5,
-                0.2,
-                0.1,
-                0.3,
-            ));
+            .with_weights(RoutingWeights::new(1.0, 0.5, 0.2, 0.1, 0.3));
 
         assert!(config.validate().is_ok());
     }
 
     #[test]
     fn zero_max_swaps_is_valid() {
-        let config = RoutingConfig::default()
-            .with_max_swaps(0);
+        let config = RoutingConfig::default().with_max_swaps(0);
 
         assert!(config.validate().is_ok());
         assert_eq!(config.limits.max_swaps, Some(0));
@@ -1923,8 +1798,7 @@ mod tests {
 
     #[test]
     fn zero_iterations_are_rejected() {
-        let config = RoutingConfig::default()
-            .with_max_iterations(0);
+        let config = RoutingConfig::default().with_max_iterations(0);
 
         assert_eq!(
             config.validate(),
@@ -1936,8 +1810,7 @@ mod tests {
 
     #[test]
     fn excessive_iterations_are_rejected() {
-        let config = RoutingConfig::default()
-            .with_max_iterations(MAX_ROUTING_ITERATIONS + 1);
+        let config = RoutingConfig::default().with_max_iterations(MAX_ROUTING_ITERATIONS + 1);
 
         assert_eq!(
             config.validate(),
@@ -1951,8 +1824,7 @@ mod tests {
 
     #[test]
     fn zero_lookahead_is_rejected() {
-        let config = RoutingConfig::default()
-            .with_lookahead_depth(0);
+        let config = RoutingConfig::default().with_lookahead_depth(0);
 
         assert_eq!(
             config.validate(),
@@ -1966,8 +1838,7 @@ mod tests {
     fn excessive_lookahead_is_rejected() {
         let value = MAX_LOOKAHEAD_DEPTH + 1;
 
-        let config = RoutingConfig::default()
-            .with_lookahead_depth(value);
+        let config = RoutingConfig::default().with_lookahead_depth(value);
 
         assert_eq!(
             config.validate(),
@@ -1981,8 +1852,7 @@ mod tests {
 
     #[test]
     fn zero_candidate_limit_is_rejected() {
-        let config = RoutingConfig::default()
-            .with_candidate_limit(0);
+        let config = RoutingConfig::default().with_candidate_limit(0);
 
         assert_eq!(
             config.validate(),
@@ -1994,57 +1864,40 @@ mod tests {
 
     #[test]
     fn timeout_must_be_nonzero() {
-        let config = RoutingConfig::default()
-            .with_timeout(Duration::ZERO);
+        let config = RoutingConfig::default().with_timeout(Duration::ZERO);
 
         assert_eq!(
             config.validate(),
-            Err(ConfigValidationError::ZeroDuration {
-                field: "timeout"
-            })
+            Err(ConfigValidationError::ZeroDuration { field: "timeout" })
         );
     }
 
     #[test]
     fn custom_algorithm_name_must_be_valid() {
         let config = RoutingConfig::default()
-            .with_algorithm(
-                RoutingAlgorithm::Custom(
-                    "sabre custom".to_string()
-                ),
-            );
+            .with_algorithm(RoutingAlgorithm::Custom("sabre custom".to_string()));
 
         assert_eq!(
             config.validate(),
-            Err(ConfigValidationError::InvalidCustomName {
-                field: "algorithm"
-            })
+            Err(ConfigValidationError::InvalidCustomName { field: "algorithm" })
         );
     }
 
     #[test]
     fn custom_algorithm_name_cannot_be_empty() {
-        let config = RoutingConfig::default()
-            .with_algorithm(
-                RoutingAlgorithm::Custom(String::new())
-            );
+        let config =
+            RoutingConfig::default().with_algorithm(RoutingAlgorithm::Custom(String::new()));
 
         assert_eq!(
             config.validate(),
-            Err(ConfigValidationError::EmptyCustomName {
-                field: "algorithm"
-            })
+            Err(ConfigValidationError::EmptyCustomName { field: "algorithm" })
         );
     }
 
     #[test]
     fn custom_layout_name_is_validated() {
-        let config = RoutingConfig::default()
-            .with_layout(
-                LayoutStrategy::Custom(
-                    "my_layout".to_string()
-                ),
-            );
+        let config =
+            RoutingConfig::default().with_layout(LayoutStrategy::Custom("my_layout".to_string()));
 
         assert!(config.validate().is_ok());
     }
@@ -2052,19 +1905,14 @@ mod tests {
     #[test]
     fn custom_objective_name_is_validated() {
         let config = RoutingConfig::default()
-            .with_objective(
-                RoutingObjective::Custom(
-                    "my_objective".to_string()
-                ),
-            );
+            .with_objective(RoutingObjective::Custom("my_objective".to_string()));
 
         assert!(config.validate().is_ok());
     }
 
     #[test]
     fn strict_direction_policy_rejects_explicit_reversal() {
-        let config = RoutingConfig::default()
-            .with_direction_reversal(true);
+        let config = RoutingConfig::default().with_direction_reversal(true);
 
         assert_eq!(
             config.validate(),
@@ -2075,9 +1923,7 @@ mod tests {
     #[test]
     fn reversal_is_valid_with_allow_reversal_policy() {
         let config = RoutingConfig::default()
-            .with_direction_policy(
-                DirectionPolicy::AllowReversal,
-            )
+            .with_direction_policy(DirectionPolicy::AllowReversal)
             .with_direction_reversal(true);
 
         assert!(config.validate().is_ok());
@@ -2091,39 +1937,31 @@ mod tests {
 
         assert_eq!(
             config.validate(),
-            Err(
-                ConfigValidationError::
-                    StrictVerificationRequiresMappingValidation
-            )
+            Err(ConfigValidationError::StrictVerificationRequiresMappingValidation)
         );
     }
 
     #[test]
     fn verification_level_synchronizes_verify_output() {
-        let config = RoutingConfig::default()
-            .with_verification(VerificationLevel::None);
+        let config = RoutingConfig::default().with_verification(VerificationLevel::None);
 
         assert!(!config.verify_output);
 
-        let config = RoutingConfig::default()
-            .with_verification(VerificationLevel::Strict);
+        let config = RoutingConfig::default().with_verification(VerificationLevel::Strict);
 
         assert!(config.verify_output);
     }
 
     #[test]
     fn seed_is_retained() {
-        let config = RoutingConfig::default()
-            .with_seed(42);
+        let config = RoutingConfig::default().with_seed(42);
 
         assert_eq!(config.seed, Some(42));
     }
 
     #[test]
     fn seed_can_be_removed() {
-        let config = RoutingConfig::default()
-            .with_seed(42)
-            .without_seed();
+        let config = RoutingConfig::default().with_seed(42).without_seed();
 
         assert_eq!(config.seed, None);
     }
@@ -2146,32 +1984,28 @@ mod tests {
 
     #[test]
     fn sabre_requires_lookahead() {
-        let config = RoutingConfig::default()
-            .with_algorithm(RoutingAlgorithm::Sabre);
+        let config = RoutingConfig::default().with_algorithm(RoutingAlgorithm::Sabre);
 
         assert!(config.requires_lookahead());
     }
 
     #[test]
     fn noise_aware_requires_hardware_properties() {
-        let config = RoutingConfig::default()
-            .with_algorithm(RoutingAlgorithm::NoiseAware);
+        let config = RoutingConfig::default().with_algorithm(RoutingAlgorithm::NoiseAware);
 
         assert!(config.requires_hardware_properties());
     }
 
     #[test]
     fn duration_objective_requires_hardware_properties() {
-        let config = RoutingConfig::default()
-            .with_objective(RoutingObjective::Duration);
+        let config = RoutingConfig::default().with_objective(RoutingObjective::Duration);
 
         assert!(config.requires_hardware_properties());
     }
 
     #[test]
     fn fixed_layout_requires_external_mapping() {
-        let config = RoutingConfig::default()
-            .with_layout(LayoutStrategy::Fixed);
+        let config = RoutingConfig::default().with_layout(LayoutStrategy::Fixed);
 
         assert!(config.requires_fixed_layout());
     }
@@ -2193,13 +2027,9 @@ mod tests {
 
     #[test]
     fn different_seed_changes_descriptor() {
-        let first = RoutingConfig::default()
-            .with_seed(1)
-            .stable_descriptor();
+        let first = RoutingConfig::default().with_seed(1).stable_descriptor();
 
-        let second = RoutingConfig::default()
-            .with_seed(2)
-            .stable_descriptor();
+        let second = RoutingConfig::default().with_seed(2).stable_descriptor();
 
         assert_ne!(first, second);
     }
@@ -2209,23 +2039,11 @@ mod tests {
         assert_eq!(RoutingAlgorithm::Auto.name(), "auto");
         assert_eq!(RoutingAlgorithm::None.name(), "none");
         assert_eq!(RoutingAlgorithm::Basic.name(), "basic");
-        assert_eq!(
-            RoutingAlgorithm::ShortestPath.name(),
-            "shortest_path"
-        );
-        assert_eq!(
-            RoutingAlgorithm::Lookahead.name(),
-            "lookahead"
-        );
+        assert_eq!(RoutingAlgorithm::ShortestPath.name(), "shortest_path");
+        assert_eq!(RoutingAlgorithm::Lookahead.name(), "lookahead");
         assert_eq!(RoutingAlgorithm::Sabre.name(), "sabre");
-        assert_eq!(
-            RoutingAlgorithm::NoiseAware.name(),
-            "noise_aware"
-        );
-        assert_eq!(
-            RoutingAlgorithm::Dynamic.name(),
-            "dynamic"
-        );
+        assert_eq!(RoutingAlgorithm::NoiseAware.name(), "noise_aware");
+        assert_eq!(RoutingAlgorithm::Dynamic.name(), "dynamic");
     }
 
     #[test]
@@ -2233,42 +2051,21 @@ mod tests {
         assert_eq!(LayoutStrategy::Auto.name(), "auto");
         assert_eq!(LayoutStrategy::Trivial.name(), "trivial");
         assert_eq!(LayoutStrategy::Dense.name(), "dense");
-        assert_eq!(
-            LayoutStrategy::InteractionGraph.name(),
-            "interaction_graph"
-        );
-        assert_eq!(
-            LayoutStrategy::NoiseAware.name(),
-            "noise_aware"
-        );
+        assert_eq!(LayoutStrategy::InteractionGraph.name(), "interaction_graph");
+        assert_eq!(LayoutStrategy::NoiseAware.name(), "noise_aware");
         assert_eq!(LayoutStrategy::Sabre.name(), "sabre");
         assert_eq!(LayoutStrategy::Fixed.name(), "fixed");
     }
 
     #[test]
     fn objective_names_are_stable() {
-        assert_eq!(
-            RoutingObjective::SwapCount.name(),
-            "swap_count"
-        );
+        assert_eq!(RoutingObjective::SwapCount.name(), "swap_count");
         assert_eq!(RoutingObjective::Depth.name(), "depth");
-        assert_eq!(
-            RoutingObjective::Duration.name(),
-            "duration"
-        );
+        assert_eq!(RoutingObjective::Duration.name(), "duration");
         assert_eq!(RoutingObjective::Error.name(), "error");
-        assert_eq!(
-            RoutingObjective::Fidelity.name(),
-            "fidelity"
-        );
-        assert_eq!(
-            RoutingObjective::Weighted.name(),
-            "weighted"
-        );
-        assert_eq!(
-            RoutingObjective::Lexicographic.name(),
-            "lexicographic"
-        );
+        assert_eq!(RoutingObjective::Fidelity.name(), "fidelity");
+        assert_eq!(RoutingObjective::Weighted.name(), "weighted");
+        assert_eq!(RoutingObjective::Lexicographic.name(), "lexicographic");
     }
 
     #[test]
@@ -2278,8 +2075,7 @@ mod tests {
 
     #[test]
     fn approximation_mode_is_detected() {
-        let config = RoutingConfig::default()
-            .with_mode(RoutingMode::Approximate);
+        let config = RoutingConfig::default().with_mode(RoutingMode::Approximate);
 
         assert!(config.permits_approximation());
     }
@@ -2300,9 +2096,7 @@ mod tests {
 
     #[test]
     fn move_policy_can_disable_all_moves() {
-        let config = RoutingConfig::default()
-            .with_swap(false)
-            .with_bridge(false);
+        let config = RoutingConfig::default().with_swap(false).with_bridge(false);
 
         assert!(!config.can_insert_moves());
     }
@@ -2317,41 +2111,30 @@ mod tests {
 
     #[test]
     fn none_algorithm_is_valid() {
-        let config = RoutingConfig::default()
-            .with_algorithm(RoutingAlgorithm::None);
+        let config = RoutingConfig::default().with_algorithm(RoutingAlgorithm::None);
 
         assert!(config.validate().is_ok());
     }
 
     #[test]
     fn fixed_layout_is_valid_without_embedding_mapping() {
-        let config = RoutingConfig::default()
-            .with_layout(LayoutStrategy::Fixed);
+        let config = RoutingConfig::default().with_layout(LayoutStrategy::Fixed);
 
         assert!(config.validate().is_ok());
     }
 
     #[test]
     fn native_only_is_default_multi_qubit_policy() {
-        assert_eq!(
-            MultiQubitPolicy::default(),
-            MultiQubitPolicy::NativeOnly
-        );
+        assert_eq!(MultiQubitPolicy::default(), MultiQubitPolicy::NativeOnly);
     }
 
     #[test]
     fn strict_direction_is_default() {
-        assert_eq!(
-            DirectionPolicy::default(),
-            DirectionPolicy::Strict
-        );
+        assert_eq!(DirectionPolicy::default(), DirectionPolicy::Strict);
     }
 
     #[test]
     fn standard_verification_is_default() {
-        assert_eq!(
-            VerificationLevel::default(),
-            VerificationLevel::Standard
-        );
+        assert_eq!(VerificationLevel::default(), VerificationLevel::Standard);
     }
 }

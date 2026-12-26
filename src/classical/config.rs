@@ -694,8 +694,7 @@ impl ClassicalConfig {
 fn is_valid_pass_identifier(identifier: &str) -> bool {
     !identifier.is_empty()
         && identifier.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(byte, b'_' | b'-' | b'.' | b':' | b'/')
+            byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b':' | b'/')
         })
 }
 
@@ -819,10 +818,9 @@ mod tests {
             ..ClassicalConfig::default()
         };
 
-        let encoded = serde_json::to_string(&config)
-            .expect("configuration should serialize");
-        let decoded: ClassicalConfig = serde_json::from_str(&encoded)
-            .expect("configuration should deserialize");
+        let encoded = serde_json::to_string(&config).expect("configuration should serialize");
+        let decoded: ClassicalConfig =
+            serde_json::from_str(&encoded).expect("configuration should deserialize");
 
         assert_eq!(decoded, config);
         assert!(decoded.validate().is_ok());

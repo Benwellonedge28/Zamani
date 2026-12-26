@@ -323,13 +323,7 @@ use crate::quantum::ir::core::identity::{OperationId, ResourceId};
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 use super::super::types::{
-    DependencyId,
-    Duration,
-    EpochId,
-    ReservationId,
-    ScheduleId,
-    SchedulerSessionId,
-    TimePoint,
+    DependencyId, Duration, EpochId, ReservationId, ScheduleId, SchedulerSessionId, TimePoint,
 };
 
 // =============================================================================
@@ -1147,11 +1141,7 @@ pub struct TraceEvent {
 
 impl TraceEvent {
     /// Creates a new trace event.
-    pub fn new(
-        level: TraceLevel,
-        category: TraceCategory,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn new(level: TraceLevel, category: TraceCategory, name: impl Into<String>) -> Self {
         Self {
             level,
             category,
@@ -1276,11 +1266,7 @@ pub struct EmittedTraceEvent {
 
 impl EmittedTraceEvent {
     /// Creates an emitted event.
-    fn new(
-        id: TraceEventId,
-        sequence: TraceSequence,
-        event: TraceEvent,
-    ) -> Self {
+    fn new(id: TraceEventId, sequence: TraceSequence, event: TraceEvent) -> Self {
         Self {
             id,
             sequence,
@@ -1335,9 +1321,7 @@ impl fmt::Display for TraceSinkError {
                 write!(formatter, "trace sink rejected event: {reason}")
             }
             Self::Closed => formatter.write_str("trace sink is closed"),
-            Self::CapacityExceeded => {
-                formatter.write_str("trace sink capacity exceeded")
-            }
+            Self::CapacityExceeded => formatter.write_str("trace sink capacity exceeded"),
         }
     }
 }
@@ -1368,10 +1352,7 @@ pub trait TraceSink {
 pub struct DiscardTraceSink;
 
 impl TraceSink for DiscardTraceSink {
-    fn emit(
-        &mut self,
-        _event: &EmittedTraceEvent,
-    ) -> Result<(), TraceSinkError> {
+    fn emit(&mut self, _event: &EmittedTraceEvent) -> Result<(), TraceSinkError> {
         Ok(())
     }
 }
@@ -1415,10 +1396,7 @@ impl InMemoryTraceSink {
 }
 
 impl TraceSink for InMemoryTraceSink {
-    fn emit(
-        &mut self,
-        event: &EmittedTraceEvent,
-    ) -> Result<(), TraceSinkError> {
+    fn emit(&mut self, event: &EmittedTraceEvent) -> Result<(), TraceSinkError> {
         self.events.push(event.clone());
         Ok(())
     }
@@ -1515,12 +1493,8 @@ pub enum TraceError {
 impl fmt::Display for TraceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EventIdExhausted => {
-                formatter.write_str("trace event identity space exhausted")
-            }
-            Self::SequenceExhausted => {
-                formatter.write_str("trace sequence space exhausted")
-            }
+            Self::EventIdExhausted => formatter.write_str("trace event identity space exhausted"),
+            Self::SequenceExhausted => formatter.write_str("trace sequence space exhausted"),
             Self::RetentionCapacityExceeded => {
                 formatter.write_str("trace retention capacity exceeded")
             }
@@ -1642,10 +1616,7 @@ impl TraceSession {
     ///
     /// The event is filtered according to configuration before it receives a
     /// sequence and identity.
-    pub fn emit(
-        &mut self,
-        mut event: TraceEvent,
-    ) -> Result<Option<EmittedTraceEvent>, TraceError> {
+    pub fn emit(&mut self, mut event: TraceEvent) -> Result<Option<EmittedTraceEvent>, TraceError> {
         self.statistics.emitted =
             self.statistics
                 .emitted
@@ -1660,9 +1631,7 @@ impl TraceSession {
                     .filtered
                     .checked_add(1)
                     .ok_or(TraceError::InvariantViolation {
-                        message: String::from(
-                            "trace filtered counter overflowed",
-                        ),
+                        message: String::from("trace filtered counter overflowed"),
                     })?;
 
             return Ok(None);
@@ -1673,9 +1642,7 @@ impl TraceSession {
         let id = self.next_event_id;
         let sequence = self.next_sequence;
 
-        self.next_event_id = id
-            .checked_next()
-            .ok_or(TraceError::EventIdExhausted)?;
+        self.next_event_id = id.checked_next().ok_or(TraceError::EventIdExhausted)?;
 
         self.next_sequence = sequence
             .checked_next()
@@ -1693,26 +1660,18 @@ impl TraceSession {
 
         match emitted.event.level {
             TraceLevel::Warn => {
-                self.statistics.warnings =
-                    self.statistics
-                        .warnings
-                        .checked_add(1)
-                        .ok_or(TraceError::InvariantViolation {
-                            message: String::from(
-                                "trace warning counter overflowed",
-                            ),
-                        })?;
+                self.statistics.warnings = self.statistics.warnings.checked_add(1).ok_or(
+                    TraceError::InvariantViolation {
+                        message: String::from("trace warning counter overflowed"),
+                    },
+                )?;
             }
             TraceLevel::Error => {
-                self.statistics.errors =
-                    self.statistics
-                        .errors
-                        .checked_add(1)
-                        .ok_or(TraceError::InvariantViolation {
-                            message: String::from(
-                                "trace error counter overflowed",
-                            ),
-                        })?;
+                self.statistics.errors = self.statistics.errors.checked_add(1).ok_or(
+                    TraceError::InvariantViolation {
+                        message: String::from("trace error counter overflowed"),
+                    },
+                )?;
             }
             TraceLevel::Trace | TraceLevel::Debug | TraceLevel::Info => {}
         }
@@ -1726,11 +1685,7 @@ impl TraceSession {
     ///
     /// This path is suitable for very large schedules because the caller can
     /// stream events without storing the entire trace in memory.
-    pub fn emit_to<S>(
-        &mut self,
-        event: TraceEvent,
-        sink: &mut S,
-    ) -> Result<bool, TraceError>
+    pub fn emit_to<S>(&mut self, event: TraceEvent, sink: &mut S) -> Result<bool, TraceError>
     where
         S: TraceSink,
     {
@@ -1747,11 +1702,7 @@ impl TraceSession {
     /// session.
     ///
     /// This method is the preferred API for truly streaming workloads.
-    pub fn stream_to<S>(
-        &mut self,
-        mut event: TraceEvent,
-        sink: &mut S,
-    ) -> Result<bool, TraceError>
+    pub fn stream_to<S>(&mut self, mut event: TraceEvent, sink: &mut S) -> Result<bool, TraceError>
     where
         S: TraceSink,
     {
@@ -1769,9 +1720,7 @@ impl TraceSession {
                     .filtered
                     .checked_add(1)
                     .ok_or(TraceError::InvariantViolation {
-                        message: String::from(
-                            "trace filtered counter overflowed",
-                        ),
+                        message: String::from("trace filtered counter overflowed"),
                     })?;
 
             return Ok(false);
@@ -1782,9 +1731,7 @@ impl TraceSession {
         let id = self.next_event_id;
         let sequence = self.next_sequence;
 
-        self.next_event_id = id
-            .checked_next()
-            .ok_or(TraceError::EventIdExhausted)?;
+        self.next_event_id = id.checked_next().ok_or(TraceError::EventIdExhausted)?;
 
         self.next_sequence = sequence
             .checked_next()
@@ -1802,26 +1749,18 @@ impl TraceSession {
 
         match emitted.event.level {
             TraceLevel::Warn => {
-                self.statistics.warnings =
-                    self.statistics
-                        .warnings
-                        .checked_add(1)
-                        .ok_or(TraceError::InvariantViolation {
-                            message: String::from(
-                                "trace warning counter overflowed",
-                            ),
-                        })?;
+                self.statistics.warnings = self.statistics.warnings.checked_add(1).ok_or(
+                    TraceError::InvariantViolation {
+                        message: String::from("trace warning counter overflowed"),
+                    },
+                )?;
             }
             TraceLevel::Error => {
-                self.statistics.errors =
-                    self.statistics
-                        .errors
-                        .checked_add(1)
-                        .ok_or(TraceError::InvariantViolation {
-                            message: String::from(
-                                "trace error counter overflowed",
-                            ),
-                        })?;
+                self.statistics.errors = self.statistics.errors.checked_add(1).ok_or(
+                    TraceError::InvariantViolation {
+                        message: String::from("trace error counter overflowed"),
+                    },
+                )?;
             }
             TraceLevel::Trace | TraceLevel::Debug | TraceLevel::Info => {}
         }
@@ -1871,49 +1810,34 @@ impl TraceSession {
         }
     }
 
-    fn retain(
-        &mut self,
-        event: EmittedTraceEvent,
-    ) -> Result<(), TraceError> {
+    fn retain(&mut self, event: EmittedTraceEvent) -> Result<(), TraceError> {
         match self.config.retention {
             TraceRetention::Unlimited => {
                 self.events.push(event);
-                self.statistics.retained =
-                    self.statistics
-                        .retained
-                        .checked_add(1)
-                        .ok_or(TraceError::InvariantViolation {
-                            message: String::from(
-                                "trace retained counter overflowed",
-                            ),
-                        })?;
+                self.statistics.retained = self.statistics.retained.checked_add(1).ok_or(
+                    TraceError::InvariantViolation {
+                        message: String::from("trace retained counter overflowed"),
+                    },
+                )?;
             }
 
             TraceRetention::Bounded(capacity) => {
                 if self.events.len() >= capacity.get() as usize {
-                    self.statistics.dropped =
-                        self.statistics
-                            .dropped
-                            .checked_add(1)
-                            .ok_or(TraceError::InvariantViolation {
-                                message: String::from(
-                                    "trace dropped counter overflowed",
-                                ),
-                            })?;
+                    self.statistics.dropped = self.statistics.dropped.checked_add(1).ok_or(
+                        TraceError::InvariantViolation {
+                            message: String::from("trace dropped counter overflowed"),
+                        },
+                    )?;
 
                     return Ok(());
                 }
 
                 self.events.push(event);
-                self.statistics.retained =
-                    self.statistics
-                        .retained
-                        .checked_add(1)
-                        .ok_or(TraceError::InvariantViolation {
-                            message: String::from(
-                                "trace retained counter overflowed",
-                            ),
-                        })?;
+                self.statistics.retained = self.statistics.retained.checked_add(1).ok_or(
+                    TraceError::InvariantViolation {
+                        message: String::from("trace retained counter overflowed"),
+                    },
+                )?;
             }
 
             TraceRetention::Streaming => {
@@ -1966,9 +1890,7 @@ impl<'a> TracePhaseGuard<'a> {
         self.session.emit(
             TraceEvent::new(level, self.category, name)
                 .with_phase(self.phase)
-                .with_timing(
-                    TraceTiming::new().with_host_elapsed(elapsed),
-                ),
+                .with_timing(TraceTiming::new().with_host_elapsed(elapsed)),
         )
     }
 }
@@ -2000,10 +1922,7 @@ pub fn operation_scheduled(
 
 /// Creates an operation deferral event.
 #[must_use]
-pub fn operation_deferred(
-    operation: OperationId,
-    reason: impl Into<String>,
-) -> TraceEvent {
+pub fn operation_deferred(operation: OperationId, reason: impl Into<String>) -> TraceEvent {
     let reason = reason.into();
 
     TraceEvent::new(
@@ -2019,10 +1938,7 @@ pub fn operation_deferred(
 
 /// Creates a dependency wait event.
 #[must_use]
-pub fn dependency_wait(
-    operation: OperationId,
-    dependency: DependencyId,
-) -> TraceEvent {
+pub fn dependency_wait(operation: OperationId, dependency: DependencyId) -> TraceEvent {
     TraceEvent::new(
         TraceLevel::Trace,
         TraceCategory::Dependency,
@@ -2102,18 +2018,14 @@ pub fn timing_decision(
         TraceDecision::TimingRejected
     };
 
-    TraceEvent::new(
-        TraceLevel::Trace,
-        TraceCategory::Timing,
-        "timing.decision",
-    )
-    .with_decision(decision)
-    .with_references(TraceReferences::new().with_operation(operation))
-    .with_timing(
-        TraceTiming::new()
-            .with_schedule_time(start)
-            .with_duration(duration),
-    )
+    TraceEvent::new(TraceLevel::Trace, TraceCategory::Timing, "timing.decision")
+        .with_decision(decision)
+        .with_references(TraceReferences::new().with_operation(operation))
+        .with_timing(
+            TraceTiming::new()
+                .with_schedule_time(start)
+                .with_duration(duration),
+        )
 }
 
 /// Creates a verification event.
@@ -2129,10 +2041,9 @@ pub fn verification_event(
         TraceDecision::VerificationFailed
     };
 
-    let references = operation.map_or_else(
-        TraceReferences::new,
-        |value| TraceReferences::new().with_operation(value),
-    );
+    let references = operation.map_or_else(TraceReferences::new, |value| {
+        TraceReferences::new().with_operation(value)
+    });
 
     let explanation = explanation.into();
 
@@ -2161,11 +2072,8 @@ mod tests {
 
     #[test]
     fn event_identity_starts_at_zero() {
-        let mut session = TraceSession::new(
-            TraceConfig::default().with_retention(
-                TraceRetention::Unlimited,
-            ),
-        );
+        let mut session =
+            TraceSession::new(TraceConfig::default().with_retention(TraceRetention::Unlimited));
 
         let event = session
             .emit(TraceEvent::new(
@@ -2182,11 +2090,8 @@ mod tests {
 
     #[test]
     fn event_sequence_is_monotonic() {
-        let mut session = TraceSession::new(
-            TraceConfig::default().with_retention(
-                TraceRetention::Unlimited,
-            ),
-        );
+        let mut session =
+            TraceSession::new(TraceConfig::default().with_retention(TraceRetention::Unlimited));
 
         for expected in 0_u64..3 {
             let event = session
@@ -2235,12 +2140,10 @@ mod tests {
 
     #[test]
     fn bounded_retention_does_not_stop_emission() {
-        let capacity =
-            NonZeroU64::new(2).expect("literal is non-zero");
+        let capacity = NonZeroU64::new(2).expect("literal is non-zero");
 
         let mut session = TraceSession::new(
-            TraceConfig::default()
-                .with_retention(TraceRetention::Bounded(capacity)),
+            TraceConfig::default().with_retention(TraceRetention::Bounded(capacity)),
         );
 
         for _ in 0..5 {
@@ -2260,21 +2163,15 @@ mod tests {
 
     #[test]
     fn streaming_does_not_retain_events() {
-        let mut session = TraceSession::new(
-            TraceConfig::default()
-                .with_retention(TraceRetention::Streaming),
-        );
+        let mut session =
+            TraceSession::new(TraceConfig::default().with_retention(TraceRetention::Streaming));
 
         let mut sink = InMemoryTraceSink::new();
 
         for _ in 0..3 {
             session
                 .stream_to(
-                    TraceEvent::new(
-                        TraceLevel::Info,
-                        TraceCategory::Lifecycle,
-                        "event",
-                    ),
+                    TraceEvent::new(TraceLevel::Info, TraceCategory::Lifecycle, "event"),
                     &mut sink,
                 )
                 .expect("streaming emission should succeed");
@@ -2306,14 +2203,8 @@ mod tests {
 
         assert_eq!(event.references().operation(), Some(operation));
         assert_eq!(event.references().resource(), Some(resource));
-        assert_eq!(
-            event.references().logical_qubit(),
-            Some(logical)
-        );
-        assert_eq!(
-            event.references().physical_qubit(),
-            Some(physical)
-        );
+        assert_eq!(event.references().logical_qubit(), Some(logical));
+        assert_eq!(event.references().physical_qubit(), Some(physical));
     }
 
     #[test]
@@ -2358,37 +2249,18 @@ mod tests {
     fn operation_scheduled_builder_is_structured() {
         let operation = OperationId::new(42);
 
-        let event = operation_scheduled(
-            operation,
-            TimePoint::new(100),
-            Duration::new(25),
-        );
+        let event = operation_scheduled(operation, TimePoint::new(100), Duration::new(25));
 
-        assert_eq!(
-            event.decision(),
-            TraceDecision::Scheduled
-        );
-        assert_eq!(
-            event.references().operation(),
-            Some(operation)
-        );
-        assert_eq!(
-            event.timing().schedule_time(),
-            Some(TimePoint::new(100))
-        );
-        assert_eq!(
-            event.timing().duration(),
-            Some(Duration::new(25))
-        );
+        assert_eq!(event.decision(), TraceDecision::Scheduled);
+        assert_eq!(event.references().operation(), Some(operation));
+        assert_eq!(event.timing().schedule_time(), Some(TimePoint::new(100)));
+        assert_eq!(event.timing().duration(), Some(Duration::new(25)));
     }
 
     #[test]
     fn trace_statistics_count_severity() {
-        let mut session = TraceSession::new(
-            TraceConfig::default().with_retention(
-                TraceRetention::Unlimited,
-            ),
-        );
+        let mut session =
+            TraceSession::new(TraceConfig::default().with_retention(TraceRetention::Unlimited));
 
         session
             .emit(TraceEvent::new(
@@ -2412,21 +2284,16 @@ mod tests {
 
     #[test]
     fn trace_snapshot_preserves_sequence_order() {
-        let mut session = TraceSession::new(
-            TraceConfig::default().with_retention(
-                TraceRetention::Unlimited,
-            ),
-        );
+        let mut session =
+            TraceSession::new(TraceConfig::default().with_retention(TraceRetention::Unlimited));
 
         for index in 0..4 {
             session
-                .emit(
-                    TraceEvent::new(
-                        TraceLevel::Info,
-                        TraceCategory::Lifecycle,
-                        format!("event-{index}"),
-                    ),
-                )
+                .emit(TraceEvent::new(
+                    TraceLevel::Info,
+                    TraceCategory::Lifecycle,
+                    format!("event-{index}"),
+                ))
                 .expect("trace emission should succeed");
         }
 

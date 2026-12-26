@@ -280,8 +280,7 @@ use std::fmt;
 // =============================================================================
 
 /// Stable schema identifier for the safety-policy contract.
-pub const RESILIENCE_SAFETY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.policy.safety";
+pub const RESILIENCE_SAFETY_SCHEMA_ID: &str = "zamani.quantum.resilience.policy.safety";
 
 /// Semantic version of the safety-policy contract.
 ///
@@ -761,28 +760,15 @@ impl VerificationRequirement {
     }
 
     /// Returns the stronger of two verification requirements.
-    pub const fn strongest(
-        left: Self,
-        right: Self,
-    ) -> Self {
+    pub const fn strongest(left: Self, right: Self) -> Self {
         match (left, right) {
-            (
-                Self::RequiredBeforeExecution,
-                _,
-            )
-            | (
-                _,
-                Self::RequiredBeforeExecution,
-            ) => Self::RequiredBeforeExecution,
+            (Self::RequiredBeforeExecution, _) | (_, Self::RequiredBeforeExecution) => {
+                Self::RequiredBeforeExecution
+            }
 
-            (
-                Self::RequiredBeforeAcceptance,
-                _
-            )
-            | (
-                _,
-                Self::RequiredBeforeAcceptance,
-            ) => Self::RequiredBeforeAcceptance,
+            (Self::RequiredBeforeAcceptance, _) | (_, Self::RequiredBeforeAcceptance) => {
+                Self::RequiredBeforeAcceptance
+            }
 
             (Self::None, Self::None) => Self::None,
         }
@@ -1012,10 +998,7 @@ impl SafetyRequirement {
     }
 
     /// Changes mutation-verification requirement.
-    pub const fn with_verification_for_mutating_actions(
-        self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_verification_for_mutating_actions(self, value: bool) -> Self {
         Self {
             require_verification_for_mutating_actions: value,
             ..self
@@ -1165,9 +1148,7 @@ impl SafetyAction {
     ///
     /// The final requirement is the stronger of this value and the caller's
     /// explicit verification contract.
-    pub const fn default_verification_requirement(
-        self,
-    ) -> VerificationRequirement {
+    pub const fn default_verification_requirement(self) -> VerificationRequirement {
         match self {
             Self::Observe => VerificationRequirement::None,
             Self::Abort => VerificationRequirement::None,
@@ -1183,9 +1164,7 @@ impl SafetyAction {
             | Self::AdaptQec
             | Self::Mitigate
             | Self::Migrate
-            | Self::Compensate => {
-                VerificationRequirement::RequiredBeforeAcceptance
-            }
+            | Self::Compensate => VerificationRequirement::RequiredBeforeAcceptance,
         }
     }
 }
@@ -1414,9 +1393,7 @@ impl SafetyReason {
             Self::EvidenceStale => "evidence_stale",
             Self::AuthorizationDenied => "authorization_denied",
             Self::AuthorizationUnknown => "authorization_unknown",
-            Self::SemanticPreservationUnknown => {
-                "semantic_preservation_unknown"
-            }
+            Self::SemanticPreservationUnknown => "semantic_preservation_unknown",
             Self::SemanticViolation => "semantic_violation",
             Self::CapabilityUnavailable => "capability_unavailable",
             Self::CapabilityUnknown => "capability_unknown",
@@ -1428,9 +1405,7 @@ impl SafetyReason {
             Self::ProvenanceIncomplete => "provenance_incomplete",
             Self::ProvenanceUnknown => "provenance_unknown",
             Self::VerificationRequired => "verification_required",
-            Self::AbortVerificationRequired => {
-                "abort_verification_required"
-            }
+            Self::AbortVerificationRequired => "abort_verification_required",
             Self::PolicyConflict => "policy_conflict",
             Self::StaleState => "stale_state",
             Self::EscalationRequired => "escalation_required",
@@ -1480,9 +1455,7 @@ impl SafetyEvaluation {
     }
 
     /// Returns the verification requirement attached to the decision.
-    pub const fn verification_requirement(
-        self,
-    ) -> VerificationRequirement {
+    pub const fn verification_requirement(self) -> VerificationRequirement {
         self.verification
     }
 
@@ -1631,10 +1604,7 @@ impl SafetyContext {
     }
 
     /// Sets explicit action authorization.
-    pub const fn with_action_authorization(
-        self,
-        value: ActionAuthorization,
-    ) -> Self {
+    pub const fn with_action_authorization(self, value: ActionAuthorization) -> Self {
         Self {
             action_authorization: value,
             ..self
@@ -1650,10 +1620,7 @@ impl SafetyContext {
     }
 
     /// Sets evidence trust.
-    pub const fn with_evidence_trust(
-        self,
-        value: EvidenceTrust,
-    ) -> Self {
+    pub const fn with_evidence_trust(self, value: EvidenceTrust) -> Self {
         Self {
             evidence_trust: value,
             ..self
@@ -1661,10 +1628,7 @@ impl SafetyContext {
     }
 
     /// Sets evidence consistency.
-    pub const fn with_evidence_consistency(
-        self,
-        value: EvidenceConsistency,
-    ) -> Self {
+    pub const fn with_evidence_consistency(self, value: EvidenceConsistency) -> Self {
         Self {
             evidence_consistency: value,
             ..self
@@ -1672,10 +1636,7 @@ impl SafetyContext {
     }
 
     /// Sets evidence freshness.
-    pub const fn with_freshness(
-        self,
-        value: FreshnessState,
-    ) -> Self {
+    pub const fn with_freshness(self, value: FreshnessState) -> Self {
         Self {
             freshness: value,
             ..self
@@ -1683,10 +1644,7 @@ impl SafetyContext {
     }
 
     /// Sets authorization.
-    pub const fn with_authorization(
-        self,
-        value: AuthorizationState,
-    ) -> Self {
+    pub const fn with_authorization(self, value: AuthorizationState) -> Self {
         Self {
             authorization: value,
             ..self
@@ -1694,10 +1652,7 @@ impl SafetyContext {
     }
 
     /// Sets semantic state.
-    pub const fn with_semantic(
-        self,
-        value: SemanticState,
-    ) -> Self {
+    pub const fn with_semantic(self, value: SemanticState) -> Self {
         Self {
             semantic: value,
             ..self
@@ -1705,10 +1660,7 @@ impl SafetyContext {
     }
 
     /// Sets capability state.
-    pub const fn with_capability(
-        self,
-        value: CapabilityState,
-    ) -> Self {
+    pub const fn with_capability(self, value: CapabilityState) -> Self {
         Self {
             capability: value,
             ..self
@@ -1716,10 +1668,7 @@ impl SafetyContext {
     }
 
     /// Sets resource state.
-    pub const fn with_resources(
-        self,
-        value: ResourceState,
-    ) -> Self {
+    pub const fn with_resources(self, value: ResourceState) -> Self {
         Self {
             resources: value,
             ..self
@@ -1727,10 +1676,7 @@ impl SafetyContext {
     }
 
     /// Sets budget state.
-    pub const fn with_budget(
-        self,
-        value: BudgetState,
-    ) -> Self {
+    pub const fn with_budget(self, value: BudgetState) -> Self {
         Self {
             budget: value,
             ..self
@@ -1738,10 +1684,7 @@ impl SafetyContext {
     }
 
     /// Sets provenance state.
-    pub const fn with_provenance(
-        self,
-        value: ProvenanceState,
-    ) -> Self {
+    pub const fn with_provenance(self, value: ProvenanceState) -> Self {
         Self {
             provenance: value,
             ..self
@@ -1749,10 +1692,7 @@ impl SafetyContext {
     }
 
     /// Sets verification requirement.
-    pub const fn with_verification(
-        self,
-        value: VerificationRequirement,
-    ) -> Self {
+    pub const fn with_verification(self, value: VerificationRequirement) -> Self {
         Self {
             verification: value,
             ..self
@@ -1760,10 +1700,7 @@ impl SafetyContext {
     }
 
     /// Sets explicit escalation.
-    pub const fn with_explicit_escalation(
-        self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_explicit_escalation(self, value: bool) -> Self {
         Self {
             explicit_escalation: value,
             ..self
@@ -1774,9 +1711,7 @@ impl SafetyContext {
     ///
     /// This helper is intended for tests and controlled callers. Production
     /// orchestration should populate each field from its owning subsystem.
-    pub const fn authorized_safe(
-        action: SafetyAction,
-    ) -> Self {
+    pub const fn authorized_safe(action: SafetyAction) -> Self {
         Self::new(action)
             .with_action_authorization(ActionAuthorization::Allowed)
             .with_safety(SafetyState::Safe)
@@ -1789,9 +1724,7 @@ impl SafetyContext {
             .with_resources(ResourceState::Available)
             .with_budget(BudgetState::Available)
             .with_provenance(ProvenanceState::Complete)
-            .with_verification(
-                VerificationRequirement::RequiredBeforeAcceptance,
-            )
+            .with_verification(VerificationRequirement::RequiredBeforeAcceptance)
     }
 }
 
@@ -1823,9 +1756,7 @@ impl SafetyPolicy {
     }
 
     /// Creates a policy from explicit requirements.
-    pub const fn new(
-        requirements: SafetyRequirement,
-    ) -> Self {
+    pub const fn new(requirements: SafetyRequirement) -> Self {
         Self { requirements }
     }
 
@@ -1854,12 +1785,8 @@ impl SafetyPolicy {
     /// 14. final safety state.
     ///
     /// No objective score or planner ranking participates in this decision.
-    pub const fn evaluate(
-        self,
-        context: SafetyContext,
-    ) -> SafetyEvaluation {
-        let required_verification =
-            effective_verification(context);
+    pub const fn evaluate(self, context: SafetyContext) -> SafetyEvaluation {
+        let required_verification = effective_verification(context);
 
         // ---------------------------------------------------------------------
         // Action authorization is a hard boundary.
@@ -1892,9 +1819,7 @@ impl SafetyPolicy {
 
         if context.action.is_protective()
             && context.safety.is_unsafe()
-            && self
-                .requirements
-                .allows_abort_on_unsafe_condition()
+            && self.requirements.allows_abort_on_unsafe_condition()
         {
             return self.evaluate_abort(context, required_verification);
         }
@@ -1915,10 +1840,7 @@ impl SafetyPolicy {
         // Evidence consistency.
         // ---------------------------------------------------------------------
 
-        if self
-            .requirements
-            .requires_consistent_evidence()
-        {
+        if self.requirements.requires_consistent_evidence() {
             match context.evidence_consistency {
                 EvidenceConsistency::Consistent => {}
                 EvidenceConsistency::Conflicting => {
@@ -1942,10 +1864,7 @@ impl SafetyPolicy {
         // Evidence trust.
         // ---------------------------------------------------------------------
 
-        if self
-            .requirements
-            .requires_trusted_evidence()
-        {
+        if self.requirements.requires_trusted_evidence() {
             match context.evidence_trust {
                 EvidenceTrust::Trusted => {}
                 EvidenceTrust::Untrusted => {
@@ -1969,10 +1888,7 @@ impl SafetyPolicy {
         // Freshness.
         // ---------------------------------------------------------------------
 
-        if self
-            .requirements
-            .requires_fresh_evidence()
-        {
+        if self.requirements.requires_fresh_evidence() {
             match context.freshness {
                 FreshnessState::Fresh => {}
                 FreshnessState::Stale => {
@@ -2014,14 +1930,9 @@ impl SafetyPolicy {
         // the policy explicitly allows it.
         // ---------------------------------------------------------------------
 
-        if self
-            .requirements
-            .requires_authorization()
-        {
+        if self.requirements.requires_authorization() {
             if !(context.action == SafetyAction::Observe
-                && self
-                    .requirements
-                    .allows_observe_without_authorization())
+                && self.requirements.allows_observe_without_authorization())
             {
                 match context.authorization {
                     AuthorizationState::Granted => {}
@@ -2050,9 +1961,7 @@ impl SafetyPolicy {
         // in the same way that execution-changing actions do.
         // ---------------------------------------------------------------------
 
-        if self
-            .requirements
-            .requires_semantic_preservation()
+        if self.requirements.requires_semantic_preservation()
             && requires_semantic_preservation(context.action)
         {
             match context.semantic {
@@ -2078,11 +1987,7 @@ impl SafetyPolicy {
         // Capability.
         // ---------------------------------------------------------------------
 
-        if self
-            .requirements
-            .requires_capability()
-            && requires_capability(context.action)
-        {
+        if self.requirements.requires_capability() && requires_capability(context.action) {
             match context.capability {
                 CapabilityState::Available => {}
                 CapabilityState::Unavailable => {
@@ -2106,11 +2011,7 @@ impl SafetyPolicy {
         // Resources.
         // ---------------------------------------------------------------------
 
-        if self
-            .requirements
-            .requires_resources()
-            && requires_resources(context.action)
-        {
+        if self.requirements.requires_resources() && requires_resources(context.action) {
             match context.resources {
                 ResourceState::Available => {}
                 ResourceState::Unavailable => {
@@ -2137,11 +2038,7 @@ impl SafetyPolicy {
         // the computation's ordinary recovery budget has been exhausted.
         // ---------------------------------------------------------------------
 
-        if self
-            .requirements
-            .requires_budget()
-            && requires_budget(context.action)
-        {
+        if self.requirements.requires_budget() && requires_budget(context.action) {
             match context.budget {
                 BudgetState::Available => {}
                 BudgetState::Exhausted => {
@@ -2165,11 +2062,7 @@ impl SafetyPolicy {
         // Provenance.
         // ---------------------------------------------------------------------
 
-        if self
-            .requirements
-            .requires_provenance()
-            && requires_provenance(context.action)
-        {
+        if self.requirements.requires_provenance() && requires_provenance(context.action) {
             match context.provenance {
                 ProvenanceState::Complete => {}
                 ProvenanceState::Incomplete => {
@@ -2201,9 +2094,7 @@ impl SafetyPolicy {
         // ---------------------------------------------------------------------
 
         if context.action == SafetyAction::Abort {
-            if self
-                .requirements
-                .requires_verification_for_abort()
+            if self.requirements.requires_verification_for_abort()
                 && !context.verification.is_required()
             {
                 return SafetyEvaluation::new(
@@ -2271,14 +2162,10 @@ impl SafetyPolicy {
             );
         }
 
-        if self
-            .requirements
-            .requires_consistent_evidence()
-        {
+        if self.requirements.requires_consistent_evidence() {
             match context.evidence_consistency {
                 EvidenceConsistency::Consistent => {}
-                EvidenceConsistency::Conflicting
-                | EvidenceConsistency::Unknown => {
+                EvidenceConsistency::Conflicting | EvidenceConsistency::Unknown => {
                     return SafetyEvaluation::new(
                         SafetyDecision::RequireEvidence,
                         SafetyReason::EvidenceConflicting,
@@ -2288,10 +2175,7 @@ impl SafetyPolicy {
             }
         }
 
-        if self
-            .requirements
-            .requires_trusted_evidence()
-        {
+        if self.requirements.requires_trusted_evidence() {
             match context.evidence_trust {
                 EvidenceTrust::Trusted => {}
                 EvidenceTrust::Untrusted => {
@@ -2311,10 +2195,7 @@ impl SafetyPolicy {
             }
         }
 
-        if self
-            .requirements
-            .requires_fresh_evidence()
-        {
+        if self.requirements.requires_fresh_evidence() {
             match context.freshness {
                 FreshnessState::Fresh => {}
                 FreshnessState::Stale => {
@@ -2334,10 +2215,7 @@ impl SafetyPolicy {
             }
         }
 
-        if self
-            .requirements
-            .requires_authorization()
-        {
+        if self.requirements.requires_authorization() {
             match context.authorization {
                 AuthorizationState::Granted => {}
                 AuthorizationState::Denied => {
@@ -2357,10 +2235,7 @@ impl SafetyPolicy {
             }
         }
 
-        if self
-            .requirements
-            .requires_provenance()
-        {
+        if self.requirements.requires_provenance() {
             match context.provenance {
                 ProvenanceState::Complete => {}
                 ProvenanceState::Incomplete => {
@@ -2387,9 +2262,7 @@ impl SafetyPolicy {
             }
         }
 
-        if self
-            .requirements
-            .requires_verification_for_abort()
+        if self.requirements.requires_verification_for_abort()
             && !context.verification.is_required()
         {
             return SafetyEvaluation::new(
@@ -2414,9 +2287,7 @@ impl SafetyPolicy {
 /// Returns the effective verification requirement.
 ///
 /// The stronger requirement always wins.
-const fn effective_verification(
-    context: SafetyContext,
-) -> VerificationRequirement {
+const fn effective_verification(context: SafetyContext) -> VerificationRequirement {
     VerificationRequirement::strongest(
         context.verification,
         context.action.default_verification_requirement(),
@@ -2427,13 +2298,8 @@ const fn effective_verification(
 ///
 /// Abort protects execution rather than transforming the computation.
 /// Observation does not transform computation.
-const fn requires_semantic_preservation(
-    action: SafetyAction,
-) -> bool {
-    !matches!(
-        action,
-        SafetyAction::Observe | SafetyAction::Abort
-    )
+const fn requires_semantic_preservation(action: SafetyAction) -> bool {
+    !matches!(action, SafetyAction::Observe | SafetyAction::Abort)
 }
 
 /// Determines whether capability availability is applicable.
@@ -2467,9 +2333,7 @@ const fn requires_provenance(action: SafetyAction) -> bool {
 mod tests {
     use super::*;
 
-    const fn safe_context(
-        action: SafetyAction,
-    ) -> SafetyContext {
+    const fn safe_context(action: SafetyAction) -> SafetyContext {
         SafetyContext::authorized_safe(action)
     }
 
@@ -2481,14 +2345,8 @@ mod tests {
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Allow
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::AllChecksPassed
-        );
+        assert_eq!(result.decision(), SafetyDecision::Allow);
+        assert_eq!(result.reason(), SafetyReason::AllChecksPassed);
         assert_eq!(
             result.verification_requirement(),
             VerificationRequirement::RequiredBeforeAcceptance
@@ -2499,15 +2357,11 @@ mod tests {
     fn default_context_is_not_authorized() {
         let policy = SafetyPolicy::strict();
 
-        let context =
-            SafetyContext::new(SafetyAction::Retry);
+        let context = SafetyContext::new(SafetyAction::Retry);
 
         let result = policy.evaluate(context);
 
-        assert_ne!(
-            result.decision(),
-            SafetyDecision::Allow
-        );
+        assert_ne!(result.decision(), SafetyDecision::Allow);
     }
 
     #[test]
@@ -2515,20 +2369,12 @@ mod tests {
         let policy = SafetyPolicy::strict();
 
         let context = safe_context(SafetyAction::Retry)
-            .with_action_authorization(
-                ActionAuthorization::Unknown,
-            );
+            .with_action_authorization(ActionAuthorization::Unknown);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::ActionAuthorizationUnknown
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::ActionAuthorizationUnknown);
     }
 
     #[test]
@@ -2536,58 +2382,36 @@ mod tests {
         let policy = SafetyPolicy::strict();
 
         let context = safe_context(SafetyAction::Retry)
-            .with_action_authorization(
-                ActionAuthorization::Forbidden,
-            );
+            .with_action_authorization(ActionAuthorization::Forbidden);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::ActionForbidden
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::ActionForbidden);
     }
 
     #[test]
     fn unknown_safety_fails_closed() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Retry)
-            .with_safety(SafetyState::Unknown);
+        let context = safe_context(SafetyAction::Retry).with_safety(SafetyState::Unknown);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::SafetyEvidenceUnknown
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::SafetyEvidenceUnknown);
     }
 
     #[test]
     fn explicit_unsafe_condition_denies_normal_recovery() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Retry)
-            .with_safety(SafetyState::Unsafe);
+        let context = safe_context(SafetyAction::Retry).with_safety(SafetyState::Unsafe);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::UnsafeCondition
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::UnsafeCondition);
     }
 
     #[test]
@@ -2596,20 +2420,12 @@ mod tests {
 
         let context = safe_context(SafetyAction::Abort)
             .with_safety(SafetyState::Unsafe)
-            .with_verification(
-                VerificationRequirement::None,
-            );
+            .with_verification(VerificationRequirement::None);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Allow
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::AllChecksPassed
-        );
+        assert_eq!(result.decision(), SafetyDecision::Allow);
+        assert_eq!(result.reason(), SafetyReason::AllChecksPassed);
     }
 
     #[test]
@@ -2618,20 +2434,12 @@ mod tests {
 
         let context = safe_context(SafetyAction::Abort)
             .with_safety(SafetyState::Unsafe)
-            .with_action_authorization(
-                ActionAuthorization::Forbidden,
-            );
+            .with_action_authorization(ActionAuthorization::Forbidden);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::ActionForbidden
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::ActionForbidden);
     }
 
     #[test]
@@ -2640,20 +2448,12 @@ mod tests {
 
         let context = safe_context(SafetyAction::Abort)
             .with_safety(SafetyState::Unsafe)
-            .with_authorization(
-                AuthorizationState::Denied,
-            );
+            .with_authorization(AuthorizationState::Denied);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::AuthorizationDenied
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::AuthorizationDenied);
     }
 
     #[test]
@@ -2661,20 +2461,12 @@ mod tests {
         let policy = SafetyPolicy::strict();
 
         let context = safe_context(SafetyAction::Retry)
-            .with_evidence_consistency(
-                EvidenceConsistency::Conflicting,
-            );
+            .with_evidence_consistency(EvidenceConsistency::Conflicting);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::EvidenceConflicting
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::EvidenceConflicting);
     }
 
     #[test]
@@ -2682,293 +2474,173 @@ mod tests {
         let policy = SafetyPolicy::strict();
 
         let context = safe_context(SafetyAction::Retry)
-            .with_evidence_consistency(
-                EvidenceConsistency::Unknown,
-            );
+            .with_evidence_consistency(EvidenceConsistency::Unknown);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::PolicyConflict
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::PolicyConflict);
     }
 
     #[test]
     fn untrusted_evidence_does_not_authorize_action() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Retry)
-            .with_evidence_trust(
-                EvidenceTrust::Untrusted,
-            );
+        let context =
+            safe_context(SafetyAction::Retry).with_evidence_trust(EvidenceTrust::Untrusted);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::EvidenceUntrusted
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::EvidenceUntrusted);
     }
 
     #[test]
     fn unknown_evidence_does_not_authorize_action() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Retry)
-            .with_evidence_trust(
-                EvidenceTrust::Unknown,
-            );
+        let context = safe_context(SafetyAction::Retry).with_evidence_trust(EvidenceTrust::Unknown);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::SafetyEvidenceUnknown
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::SafetyEvidenceUnknown);
     }
 
     #[test]
     fn stale_evidence_fails_closed() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Retry)
-            .with_freshness(
-                FreshnessState::Stale,
-            );
+        let context = safe_context(SafetyAction::Retry).with_freshness(FreshnessState::Stale);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::EvidenceStale
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::EvidenceStale);
     }
 
     #[test]
     fn unknown_freshness_fails_closed() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Retry)
-            .with_freshness(
-                FreshnessState::Unknown,
-            );
+        let context = safe_context(SafetyAction::Retry).with_freshness(FreshnessState::Unknown);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::EvidenceFreshnessUnknown
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::EvidenceFreshnessUnknown);
     }
 
     #[test]
     fn denied_authorization_is_terminal() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Retry)
-            .with_authorization(
-                AuthorizationState::Denied,
-            );
+        let context =
+            safe_context(SafetyAction::Retry).with_authorization(AuthorizationState::Denied);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::AuthorizationDenied
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::AuthorizationDenied);
     }
 
     #[test]
     fn unknown_authorization_fails_closed() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Retry)
-            .with_authorization(
-                AuthorizationState::Unknown,
-            );
+        let context =
+            safe_context(SafetyAction::Retry).with_authorization(AuthorizationState::Unknown);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::AuthorizationUnknown
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::AuthorizationUnknown);
     }
 
     #[test]
     fn semantic_violation_cannot_be_overridden() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Recompile)
-            .with_semantic(
-                SemanticState::Violated,
-            );
+        let context = safe_context(SafetyAction::Recompile).with_semantic(SemanticState::Violated);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::SemanticViolation
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::SemanticViolation);
     }
 
     #[test]
     fn unknown_semantics_fail_closed() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Reroute)
-            .with_semantic(
-                SemanticState::Unknown,
-            );
+        let context = safe_context(SafetyAction::Reroute).with_semantic(SemanticState::Unknown);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::SemanticPreservationUnknown
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::SemanticPreservationUnknown);
     }
 
     #[test]
     fn unavailable_capability_denies_action() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Migrate)
-            .with_capability(
-                CapabilityState::Unavailable,
-            );
+        let context =
+            safe_context(SafetyAction::Migrate).with_capability(CapabilityState::Unavailable);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::CapabilityUnavailable
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::CapabilityUnavailable);
     }
 
     #[test]
     fn unknown_capability_requires_evidence() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Migrate)
-            .with_capability(
-                CapabilityState::Unknown,
-            );
+        let context = safe_context(SafetyAction::Migrate).with_capability(CapabilityState::Unknown);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::CapabilityUnknown
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::CapabilityUnknown);
     }
 
     #[test]
     fn unavailable_resources_deny_action() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Reroute)
-            .with_resources(
-                ResourceState::Unavailable,
-            );
+        let context =
+            safe_context(SafetyAction::Reroute).with_resources(ResourceState::Unavailable);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::ResourceUnavailable
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::ResourceUnavailable);
     }
 
     #[test]
     fn unknown_resources_require_evidence() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Reroute)
-            .with_resources(
-                ResourceState::Unknown,
-            );
+        let context = safe_context(SafetyAction::Reroute).with_resources(ResourceState::Unknown);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::ResourceUnknown
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::ResourceUnknown);
     }
 
     #[test]
     fn exhausted_budget_denies_normal_action() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Retry)
-            .with_budget(
-                BudgetState::Exhausted,
-            );
+        let context = safe_context(SafetyAction::Retry).with_budget(BudgetState::Exhausted);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::BudgetExhausted
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::BudgetExhausted);
     }
 
     #[test]
@@ -2977,81 +2649,54 @@ mod tests {
 
         let context = safe_context(SafetyAction::Abort)
             .with_safety(SafetyState::Unsafe)
-            .with_budget(
-                BudgetState::Exhausted,
-            );
+            .with_budget(BudgetState::Exhausted);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Allow
-        );
+        assert_eq!(result.decision(), SafetyDecision::Allow);
     }
 
     #[test]
     fn incomplete_provenance_requires_evidence() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Recompile)
-            .with_provenance(
-                ProvenanceState::Incomplete,
-            );
+        let context =
+            safe_context(SafetyAction::Recompile).with_provenance(ProvenanceState::Incomplete);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::ProvenanceIncomplete
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::ProvenanceIncomplete);
     }
 
     #[test]
     fn invalid_provenance_denies_action() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Recompile)
-            .with_provenance(
-                ProvenanceState::Invalid,
-            );
+        let context =
+            safe_context(SafetyAction::Recompile).with_provenance(ProvenanceState::Invalid);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::ProvenanceInvalid
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::ProvenanceInvalid);
     }
 
     #[test]
     fn mutating_action_requires_verification_contract() {
         let policy = SafetyPolicy::new(
-            SafetyRequirement::strict()
-                .with_verification_for_mutating_actions(true),
+            SafetyRequirement::strict().with_verification_for_mutating_actions(true),
         );
 
-        let context = safe_context(SafetyAction::Retry)
-            .with_verification(
-                VerificationRequirement::None,
-            );
+        let context =
+            safe_context(SafetyAction::Retry).with_verification(VerificationRequirement::None);
 
         let result = policy.evaluate(context);
 
         // The action's default verification requirement is still applied,
         // therefore a missing caller-supplied requirement cannot weaken the
         // safety contract.
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Allow
-        );
+        assert_eq!(result.decision(), SafetyDecision::Allow);
         assert_eq!(
             result.verification_requirement(),
             VerificationRequirement::RequiredBeforeAcceptance
@@ -3063,16 +2708,11 @@ mod tests {
         let policy = SafetyPolicy::strict();
 
         let context = safe_context(SafetyAction::Recompile)
-            .with_verification(
-                VerificationRequirement::RequiredBeforeExecution,
-            );
+            .with_verification(VerificationRequirement::RequiredBeforeExecution);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Allow
-        );
+        assert_eq!(result.decision(), SafetyDecision::Allow);
         assert_eq!(
             result.verification_requirement(),
             VerificationRequirement::RequiredBeforeExecution
@@ -3084,19 +2724,12 @@ mod tests {
         let policy = SafetyPolicy::strict();
 
         let context = safe_context(SafetyAction::Observe)
-            .with_authorization(
-                AuthorizationState::Unknown,
-            )
-            .with_verification(
-                VerificationRequirement::None,
-            );
+            .with_authorization(AuthorizationState::Unknown)
+            .with_verification(VerificationRequirement::None);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Allow
-        );
+        assert_eq!(result.decision(), SafetyDecision::Allow);
         assert_eq!(
             result.verification_requirement(),
             VerificationRequirement::None
@@ -3108,58 +2741,36 @@ mod tests {
         let policy = SafetyPolicy::strict();
 
         let context = safe_context(SafetyAction::Observe)
-            .with_action_authorization(
-                ActionAuthorization::Unknown,
-            );
+            .with_action_authorization(ActionAuthorization::Unknown);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::ActionAuthorizationUnknown
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::ActionAuthorizationUnknown);
     }
 
     #[test]
     fn explicit_escalation_wins_over_positive_conditions() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Migrate)
-            .with_explicit_escalation(true);
+        let context = safe_context(SafetyAction::Migrate).with_explicit_escalation(true);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Escalate
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::EscalationRequired
-        );
+        assert_eq!(result.decision(), SafetyDecision::Escalate);
+        assert_eq!(result.reason(), SafetyReason::EscalationRequired);
     }
 
     #[test]
     fn explicit_unsafe_condition_precedes_normal_recovery() {
         let policy = SafetyPolicy::strict();
 
-        let context = safe_context(SafetyAction::Migrate)
-            .with_safety(SafetyState::Unsafe);
+        let context = safe_context(SafetyAction::Migrate).with_safety(SafetyState::Unsafe);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Deny
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::UnsafeCondition
-        );
+        assert_eq!(result.decision(), SafetyDecision::Deny);
+        assert_eq!(result.reason(), SafetyReason::UnsafeCondition);
     }
 
     #[test]
@@ -3172,14 +2783,8 @@ mod tests {
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::Escalate
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::EscalationRequired
-        );
+        assert_eq!(result.decision(), SafetyDecision::Escalate);
+        assert_eq!(result.reason(), SafetyReason::EscalationRequired);
     }
 
     #[test]
@@ -3192,14 +2797,8 @@ mod tests {
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::EvidenceStale
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::EvidenceStale);
     }
 
     #[test]
@@ -3208,20 +2807,12 @@ mod tests {
 
         let context = safe_context(SafetyAction::Abort)
             .with_safety(SafetyState::Unsafe)
-            .with_evidence_trust(
-                EvidenceTrust::Untrusted,
-            );
+            .with_evidence_trust(EvidenceTrust::Untrusted);
 
         let result = policy.evaluate(context);
 
-        assert_eq!(
-            result.decision(),
-            SafetyDecision::RequireEvidence
-        );
-        assert_eq!(
-            result.reason(),
-            SafetyReason::EvidenceUntrusted
-        );
+        assert_eq!(result.decision(), SafetyDecision::RequireEvidence);
+        assert_eq!(result.reason(), SafetyReason::EvidenceUntrusted);
     }
 
     #[test]
@@ -3303,36 +2894,18 @@ mod tests {
 
     #[test]
     fn implementation_changing_actions_are_explicitly_classified() {
-        assert!(
-            SafetyAction::Remap.changes_implementation()
-        );
-        assert!(
-            SafetyAction::Reroute.changes_implementation()
-        );
-        assert!(
-            SafetyAction::Reschedule.changes_implementation()
-        );
-        assert!(
-            SafetyAction::Recompile.changes_implementation()
-        );
-        assert!(
-            SafetyAction::Reoptimize.changes_implementation()
-        );
-        assert!(
-            SafetyAction::AdaptQec.changes_implementation()
-        );
-        assert!(
-            SafetyAction::Migrate.changes_implementation()
-        );
+        assert!(SafetyAction::Remap.changes_implementation());
+        assert!(SafetyAction::Reroute.changes_implementation());
+        assert!(SafetyAction::Reschedule.changes_implementation());
+        assert!(SafetyAction::Recompile.changes_implementation());
+        assert!(SafetyAction::Reoptimize.changes_implementation());
+        assert!(SafetyAction::AdaptQec.changes_implementation());
+        assert!(SafetyAction::Migrate.changes_implementation());
     }
 
     #[test]
     fn schema_identity_is_stable_and_non_empty() {
-        assert!(
-            !RESILIENCE_SAFETY_SCHEMA_ID.is_empty()
-        );
-        assert!(
-            RESILIENCE_SAFETY_SCHEMA_VERSION > 0
-        );
+        assert!(!RESILIENCE_SAFETY_SCHEMA_ID.is_empty());
+        assert!(RESILIENCE_SAFETY_SCHEMA_VERSION > 0);
     }
 }

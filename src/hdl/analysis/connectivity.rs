@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -388,9 +387,7 @@ pub fn analyze_connectivity(
             );
         }
 
-        if !signals.contains_key(&signal.id)
-            && budget_reached(config.max_signals, signals.len())
-        {
+        if !signals.contains_key(&signal.id) && budget_reached(config.max_signals, signals.len()) {
             return incomplete_report(
                 signals,
                 connections,
@@ -675,7 +672,7 @@ fn incomplete_report(
 mod tests {
     use super::*;
     use crate::frontend::semantic::domains::hdl::{
-        HdlAssignment, HdlId, HdlSignal, HdlValueType, HdlProcess,
+        HdlAssignment, HdlId, HdlProcess, HdlSignal, HdlValueType,
     };
 
     fn id(value: &str) -> HdlId {
@@ -806,13 +803,12 @@ mod tests {
 
         assert_eq!(
             report.status,
-            ConnectivityStatus::Incomplete(
-                ConnectivityIncompleteReason::WorkBudgetExceeded
-            )
+            ConnectivityStatus::Incomplete(ConnectivityIncompleteReason::WorkBudgetExceeded)
         );
-        assert!(!report.issues.iter().any(|issue| {
-            issue.kind == ConnectivityIssueKind::UndrivenOutput
-        }));
+        assert!(!report
+            .issues
+            .iter()
+            .any(|issue| { issue.kind == ConnectivityIssueKind::UndrivenOutput }));
     }
 
     #[test]
@@ -833,9 +829,7 @@ mod tests {
 
         assert_eq!(
             report.status,
-            ConnectivityStatus::Incomplete(
-                ConnectivityIncompleteReason::SignalBudgetExceeded
-            )
+            ConnectivityStatus::Incomplete(ConnectivityIncompleteReason::SignalBudgetExceeded)
         );
         assert_eq!(report.signals.len(), 1);
     }
@@ -863,9 +857,7 @@ mod tests {
 
         assert_eq!(
             report.status,
-            ConnectivityStatus::Incomplete(
-                ConnectivityIncompleteReason::ConnectionBudgetExceeded
-            )
+            ConnectivityStatus::Incomplete(ConnectivityIncompleteReason::ConnectionBudgetExceeded)
         );
         assert_eq!(report.connections.len(), 1);
         assert!(!report.issues.iter().any(|issue| {

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -177,17 +176,9 @@ use serde::{Serialize, Serializer};
 
 use crate::zur::core::context::RuntimeContext;
 
-use crate::zur::error::{
-    ErrorKind,
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ErrorKind, ZurError, ZurResult};
 
-use crate::zur::ids::{
-    ExecutionId,
-    RuntimeInstanceId,
-    RuntimeOperationId,
-};
+use crate::zur::ids::{ExecutionId, RuntimeInstanceId, RuntimeOperationId};
 
 use crate::zur::policy::ObservabilityPolicy;
 
@@ -208,17 +199,7 @@ const REDACTED: &str = "[REDACTED]";
 /// Ordering is from least severe to most severe.
 ///
 /// A minimum-level filter may suppress lower-severity events.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LogLevel {
     /// Detailed diagnostic information.
@@ -269,15 +250,7 @@ impl fmt::Display for LogLevel {
 ///
 /// Classification determines which observability policies
 /// permit an event to be emitted.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LogClass {
     /// Ordinary diagnostic information.
@@ -302,15 +275,7 @@ pub enum LogClass {
 ///
 /// Sensitive values are never exposed through the public value
 /// accessor, Debug formatting or JSON serialization.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LogVisibility {
     /// Information approved for ordinary logging.
@@ -332,27 +297,20 @@ impl LogVisibility {
 // VALIDATION
 // ============================================================================
 
-fn validate_text(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_text(value: &str, description: &str) -> ZurResult<()> {
     if value.trim().is_empty() {
         return Err(
-            ZurError::invalid_input(
-                format!("{description} must not be empty"),
-            )
-            .with_component(COMPONENT)
-            .with_operation("validate_text"),
+            ZurError::invalid_input(format!("{description} must not be empty"))
+                .with_component(COMPONENT)
+                .with_operation("validate_text"),
         );
     }
 
     if value.chars().any(char::is_control) {
         return Err(
-            ZurError::invalid_input(
-                format!("{description} contains control characters"),
-            )
-            .with_component(COMPONENT)
-            .with_operation("validate_text"),
+            ZurError::invalid_input(format!("{description} contains control characters"))
+                .with_component(COMPONENT)
+                .with_operation("validate_text"),
         );
     }
 
@@ -382,30 +340,16 @@ impl LogField {
     ///
     /// Returns an error when the key is empty or contains control
     /// characters.
-    pub fn new(
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
-        Self::with_visibility(
-            key,
-            value,
-            LogVisibility::Public,
-        )
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> ZurResult<Self> {
+        Self::with_visibility(key, value, LogVisibility::Public)
     }
 
     /// Creates a sensitive logging field.
     ///
     /// The original value remains private to this structure.
     /// Public accessors and serialization return a redacted value.
-    pub fn sensitive(
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
-        Self::with_visibility(
-            key,
-            value,
-            LogVisibility::Sensitive,
-        )
+    pub fn sensitive(key: impl Into<String>, value: impl Into<String>) -> ZurResult<Self> {
+        Self::with_visibility(key, value, LogVisibility::Sensitive)
     }
 
     /// Creates a field with an explicit visibility classification.
@@ -459,10 +403,7 @@ impl LogField {
 }
 
 impl fmt::Debug for LogField {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("LogField")
             .field("key", &self.key)
@@ -473,24 +414,15 @@ impl fmt::Debug for LogField {
 }
 
 impl Serialize for LogField {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        let mut state = serializer.serialize_struct(
-            "LogField",
-            3,
-        )?;
+        let mut state = serializer.serialize_struct("LogField", 3)?;
 
         state.serialize_field("key", &self.key)?;
         state.serialize_field("value", &self.value())?;
-        state.serialize_field(
-            "visibility",
-            &self.visibility,
-        )?;
+        state.serialize_field("visibility", &self.visibility)?;
 
         state.end()
     }
@@ -619,9 +551,7 @@ impl LogEvent {
 
     /// Returns the runtime instance identity.
     #[must_use]
-    pub fn runtime_instance_id(
-        &self,
-    ) -> Option<&RuntimeInstanceId> {
+    pub fn runtime_instance_id(&self) -> Option<&RuntimeInstanceId> {
         self.runtime_instance_id.as_ref()
     }
 
@@ -645,10 +575,7 @@ impl LogEvent {
 
     /// Changes the event classification.
     #[must_use]
-    pub fn with_class(
-        mut self,
-        class: LogClass,
-    ) -> Self {
+    pub fn with_class(mut self, class: LogClass) -> Self {
         self.class = class;
         self
     }
@@ -665,30 +592,21 @@ impl LogEvent {
 
     /// Associates a runtime instance identity.
     #[must_use]
-    pub fn with_runtime_instance(
-        mut self,
-        identity: RuntimeInstanceId,
-    ) -> Self {
+    pub fn with_runtime_instance(mut self, identity: RuntimeInstanceId) -> Self {
         self.runtime_instance_id = Some(identity);
         self
     }
 
     /// Associates an execution identity.
     #[must_use]
-    pub fn with_execution(
-        mut self,
-        identity: ExecutionId,
-    ) -> Self {
+    pub fn with_execution(mut self, identity: ExecutionId) -> Self {
         self.execution_id = Some(identity);
         self
     }
 
     /// Associates a runtime operation identity.
     #[must_use]
-    pub fn with_operation(
-        mut self,
-        identity: RuntimeOperationId,
-    ) -> Self {
+    pub fn with_operation(mut self, identity: RuntimeOperationId) -> Self {
         self.operation_id = Some(identity);
         self
     }
@@ -703,29 +621,24 @@ impl LogEvent {
     ///
     /// Returns an error for duplicate field names or unavailable
     /// allocation capacity.
-    pub fn with_field(
-        mut self,
-        field: LogField,
-    ) -> ZurResult<Self> {
-        if self.fields.iter().any(
-            |existing| existing.key() == field.key(),
-        ) {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "duplicate logging field: {}",
-                        field.key()
-                    ),
-                )
-                .with_component(COMPONENT)
-                .with_operation("with_field"),
-            );
+    pub fn with_field(mut self, field: LogField) -> ZurResult<Self> {
+        if self
+            .fields
+            .iter()
+            .any(|existing| existing.key() == field.key())
+        {
+            return Err(ZurError::invalid_input(format!(
+                "duplicate logging field: {}",
+                field.key()
+            ))
+            .with_component(COMPONENT)
+            .with_operation("with_field"));
         }
 
         self.fields.try_reserve(1).map_err(|error| {
-            ZurError::resource_unavailable(
-                format!("unable to reserve logging field storage: {error}"),
-            )
+            ZurError::resource_unavailable(format!(
+                "unable to reserve logging field storage: {error}"
+            ))
             .with_component(COMPONENT)
             .with_operation("with_field")
         })?;
@@ -737,24 +650,15 @@ impl LogEvent {
 }
 
 impl fmt::Debug for LogEvent {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("LogEvent")
-            .field(
-                "timestamp_unix_nanos",
-                &self.timestamp_unix_nanos,
-            )
+            .field("timestamp_unix_nanos", &self.timestamp_unix_nanos)
             .field("level", &self.level)
             .field("class", &self.class)
             .field("target", &self.target)
             .field("message", &self.message())
-            .field(
-                "runtime_instance_id",
-                &self.runtime_instance_id,
-            )
+            .field("runtime_instance_id", &self.runtime_instance_id)
             .field("execution_id", &self.execution_id)
             .field("operation_id", &self.operation_id)
             .field("fields", &self.fields)
@@ -812,10 +716,7 @@ impl LogConfig {
     /// The filter can restrict ordinary logging further but cannot
     /// suppress mandatory security-audit classifications.
     #[must_use]
-    pub const fn with_minimum_level(
-        mut self,
-        minimum_level: LogLevel,
-    ) -> Self {
+    pub const fn with_minimum_level(mut self, minimum_level: LogLevel) -> Self {
         self.minimum_level = minimum_level;
         self
     }
@@ -841,24 +742,19 @@ impl LogConfig {
             ObservabilityPolicy::Disabled => false,
 
             ObservabilityPolicy::ErrorsOnly => {
-                event.class() == LogClass::Operational
-                    && event.level() >= LogLevel::Error
+                event.class() == LogClass::Operational && event.level() >= LogLevel::Error
             }
 
             ObservabilityPolicy::Standard => {
                 event.level() >= self.minimum_level
                     && match event.class() {
-                        LogClass::Diagnostic => {
-                            event.level() >= LogLevel::Warn
-                        }
+                        LogClass::Diagnostic => event.level() >= LogLevel::Warn,
                         LogClass::Operational => true,
                         LogClass::SecurityAudit => true,
                     }
             }
 
-            ObservabilityPolicy::Detailed => {
-                event.level() >= self.minimum_level
-            }
+            ObservabilityPolicy::Detailed => event.level() >= self.minimum_level,
         }
     }
 }
@@ -941,11 +837,9 @@ where
     /// cannot be flushed.
     pub fn flush(&self) -> ZurResult<()> {
         let mut writer = self.writer.lock().map_err(|_| {
-            ZurError::invalid_data(
-                "JSON Lines writer lock is poisoned",
-            )
-            .with_component(COMPONENT)
-            .with_operation("flush")
+            ZurError::invalid_data("JSON Lines writer lock is poisoned")
+                .with_component(COMPONENT)
+                .with_operation("flush")
         })?;
 
         writer.flush().map_err(|error| {
@@ -964,11 +858,9 @@ where
     /// Returns an error if the writer mutex is poisoned.
     pub fn into_inner(self) -> ZurResult<W> {
         self.writer.into_inner().map_err(|_| {
-            ZurError::invalid_data(
-                "JSON Lines writer lock is poisoned",
-            )
-            .with_component(COMPONENT)
-            .with_operation("into_inner")
+            ZurError::invalid_data("JSON Lines writer lock is poisoned")
+                .with_component(COMPONENT)
+                .with_operation("into_inner")
         })
     }
 }
@@ -979,29 +871,21 @@ where
 {
     fn write(&self, event: &LogEvent) -> ZurResult<()> {
         let mut writer = self.writer.lock().map_err(|_| {
-            ZurError::invalid_data(
-                "JSON Lines writer lock is poisoned",
+            ZurError::invalid_data("JSON Lines writer lock is poisoned")
+                .with_component(COMPONENT)
+                .with_operation("write")
+        })?;
+
+        serde_json::to_writer(&mut *writer, event).map_err(|error| {
+            ZurError::with_code(
+                ErrorKind::Serialization,
+                "zur.logging.serialization",
+                error.to_string(),
             )
+            .unwrap_or_else(|_| ZurError::invalid_data("unable to serialize logging event"))
             .with_component(COMPONENT)
             .with_operation("write")
         })?;
-
-        serde_json::to_writer(&mut *writer, event).map_err(
-            |error| {
-                ZurError::with_code(
-                    ErrorKind::Serialization,
-                    "zur.logging.serialization",
-                    error.to_string(),
-                )
-                .unwrap_or_else(|_| {
-                    ZurError::invalid_data(
-                        "unable to serialize logging event",
-                    )
-                })
-                .with_component(COMPONENT)
-                .with_operation("write")
-            },
-        )?;
 
         writer.write_all(b"\n").map_err(|error| {
             ZurError::from(error)
@@ -1038,10 +922,7 @@ impl Logger {
     /// # Errors
     ///
     /// Returns an error when configuration validation fails.
-    pub fn new<S>(
-        configuration: LogConfig,
-        sink: Arc<S>,
-    ) -> ZurResult<Self>
+    pub fn new<S>(configuration: LogConfig, sink: Arc<S>) -> ZurResult<Self>
     where
         S: LogSink + 'static,
     {
@@ -1061,18 +942,11 @@ impl Logger {
     /// # Errors
     ///
     /// Returns an error when configuration validation fails.
-    pub fn from_context<S>(
-        context: &RuntimeContext,
-        sink: Arc<S>,
-    ) -> ZurResult<Self>
+    pub fn from_context<S>(context: &RuntimeContext, sink: Arc<S>) -> ZurResult<Self>
     where
         S: LogSink + 'static,
     {
-        let configuration = LogConfig::new(
-            context
-                .runtime_policy()
-                .observability_policy(),
-        );
+        let configuration = LogConfig::new(context.runtime_policy().observability_policy());
 
         Self::new(configuration, sink)
     }
@@ -1096,21 +970,14 @@ impl Logger {
     ///
     /// Logging errors must be handled separately from the primary
     /// computation result.
-    pub fn emit(
-        &self,
-        event: &LogEvent,
-    ) -> ZurResult<LogDisposition> {
+    pub fn emit(&self, event: &LogEvent) -> ZurResult<LogDisposition> {
         if !self.configuration.permits(event) {
             return Ok(LogDisposition::SuppressedByPolicy);
         }
 
         self.sink
             .write(event)
-            .map_err(|error| {
-                error
-                    .with_component(COMPONENT)
-                    .with_operation("emit")
-            })?;
+            .map_err(|error| error.with_component(COMPONENT).with_operation("emit"))?;
 
         Ok(LogDisposition::Emitted)
     }
@@ -1124,9 +991,7 @@ impl Logger {
         identity: RuntimeInstanceId,
         event: LogEvent,
     ) -> ZurResult<LogDisposition> {
-        self.emit(
-            &event.with_runtime_instance(identity),
-        )
+        self.emit(&event.with_runtime_instance(identity))
     }
 
     /// Emits an event with an explicit execution identity.
@@ -1135,9 +1000,7 @@ impl Logger {
         identity: ExecutionId,
         event: LogEvent,
     ) -> ZurResult<LogDisposition> {
-        self.emit(
-            &event.with_execution(identity),
-        )
+        self.emit(&event.with_execution(identity))
     }
 
     /// Emits an event with an explicit operation identity.
@@ -1146,17 +1009,12 @@ impl Logger {
         identity: RuntimeOperationId,
         event: LogEvent,
     ) -> ZurResult<LogDisposition> {
-        self.emit(
-            &event.with_operation(identity),
-        )
+        self.emit(&event.with_operation(identity))
     }
 }
 
 impl fmt::Debug for Logger {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("Logger")
             .field("configuration", &self.configuration)
@@ -1172,10 +1030,7 @@ impl fmt::Debug for Logger {
 /// Converts a standard I/O logging error into a structured ZUR error.
 ///
 /// This preserves the original causal error.
-pub fn logging_io_error(
-    error: io::Error,
-    operation: &'static str,
-) -> ZurError {
+pub fn logging_io_error(error: io::Error, operation: &'static str) -> ZurError {
     ZurError::from(error)
         .with_component(COMPONENT)
         .with_operation(operation)
@@ -1197,48 +1052,25 @@ mod tests {
     }
 
     impl LogSink for TestSink {
-        fn write(
-            &self,
-            event: &LogEvent,
-        ) -> ZurResult<()> {
+        fn write(&self, event: &LogEvent) -> ZurResult<()> {
             let serialized = serde_json::to_string(event)
-                .map_err(|error| {
-                    ZurError::invalid_data(error.to_string())
-                })?;
+                .map_err(|error| ZurError::invalid_data(error.to_string()))?;
 
             self.events
                 .lock()
-                .map_err(|_| {
-                    ZurError::invalid_data(
-                        "test sink lock poisoned",
-                    )
-                })?
+                .map_err(|_| ZurError::invalid_data("test sink lock poisoned"))?
                 .push(serialized);
 
             Ok(())
         }
     }
 
-    fn test_event(
-        level: LogLevel,
-    ) -> LogEvent {
-        LogEvent::new(
-            level,
-            "zur.test",
-            "test event",
-        )
-        .expect("valid test event")
+    fn test_event(level: LogLevel) -> LogEvent {
+        LogEvent::new(level, "zur.test", "test event").expect("valid test event")
     }
 
-    fn test_logger(
-        policy: ObservabilityPolicy,
-        sink: Arc<TestSink>,
-    ) -> Logger {
-        Logger::new(
-            LogConfig::new(policy),
-            sink,
-        )
-        .expect("valid logger")
+    fn test_logger(policy: ObservabilityPolicy, sink: Arc<TestSink>) -> Logger {
+        Logger::new(LogConfig::new(policy), sink).expect("valid logger")
     }
 
     #[test]
@@ -1252,35 +1084,17 @@ mod tests {
 
     #[test]
     fn empty_target_is_rejected() {
-        assert!(
-            LogEvent::new(
-                LogLevel::Info,
-                " ",
-                "message",
-            )
-            .is_err()
-        );
+        assert!(LogEvent::new(LogLevel::Info, " ", "message",).is_err());
     }
 
     #[test]
     fn control_characters_in_target_are_rejected() {
-        assert!(
-            LogEvent::new(
-                LogLevel::Info,
-                "zur.\ninvalid",
-                "message",
-            )
-            .is_err()
-        );
+        assert!(LogEvent::new(LogLevel::Info, "zur.\ninvalid", "message",).is_err());
     }
 
     #[test]
     fn sensitive_fields_are_redacted() {
-        let field = LogField::sensitive(
-            "credential",
-            "secret-value",
-        )
-        .expect("valid field");
+        let field = LogField::sensitive("credential", "secret-value").expect("valid field");
 
         assert_eq!(field.value(), REDACTED);
         assert!(field.is_sensitive());
@@ -1289,8 +1103,7 @@ mod tests {
             .with_field(field)
             .expect("field insertion");
 
-        let serialized = serde_json::to_string(&event)
-            .expect("serialization");
+        let serialized = serde_json::to_string(&event).expect("serialization");
 
         assert!(!serialized.contains("secret-value"));
         assert!(serialized.contains(REDACTED));
@@ -1298,18 +1111,13 @@ mod tests {
 
     #[test]
     fn sensitive_messages_are_redacted() {
-        let event = LogEvent::new(
-            LogLevel::Info,
-            "zur.test",
-            "private information",
-        )
-        .expect("event")
-        .with_sensitive_message();
+        let event = LogEvent::new(LogLevel::Info, "zur.test", "private information")
+            .expect("event")
+            .with_sensitive_message();
 
         assert_eq!(event.message(), REDACTED);
 
-        let serialized = serde_json::to_string(&event)
-            .expect("serialization");
+        let serialized = serde_json::to_string(&event).expect("serialization");
 
         assert!(!serialized.contains("private information"));
     }
@@ -1317,84 +1125,54 @@ mod tests {
     #[test]
     fn duplicate_fields_are_rejected() {
         let event = test_event(LogLevel::Info)
-            .with_field(
-                LogField::new("operation", "first")
-                    .expect("field"),
-            )
+            .with_field(LogField::new("operation", "first").expect("field"))
             .expect("first insertion");
 
-        assert!(
-            event
-                .with_field(
-                    LogField::new("operation", "second")
-                        .expect("field"),
-                )
-                .is_err()
-        );
+        assert!(event
+            .with_field(LogField::new("operation", "second").expect("field"),)
+            .is_err());
     }
 
     #[test]
     fn errors_only_policy_emits_operational_errors() {
         let sink = Arc::new(TestSink::default());
 
-        let logger = test_logger(
-            ObservabilityPolicy::ErrorsOnly,
-            Arc::clone(&sink),
-        );
+        let logger = test_logger(ObservabilityPolicy::ErrorsOnly, Arc::clone(&sink));
 
         assert_eq!(
-            logger.emit(&test_event(LogLevel::Info))
-                .expect("emit"),
+            logger.emit(&test_event(LogLevel::Info)).expect("emit"),
             LogDisposition::SuppressedByPolicy
         );
 
         assert_eq!(
-            logger.emit(&test_event(LogLevel::Error))
-                .expect("emit"),
+            logger.emit(&test_event(LogLevel::Error)).expect("emit"),
             LogDisposition::Emitted
         );
 
-        assert_eq!(
-            sink.events.lock().expect("lock").len(),
-            1
-        );
+        assert_eq!(sink.events.lock().expect("lock").len(), 1);
     }
 
     #[test]
     fn disabled_policy_preserves_security_audit_events() {
         let sink = Arc::new(TestSink::default());
 
-        let logger = test_logger(
-            ObservabilityPolicy::Disabled,
-            Arc::clone(&sink),
-        );
+        let logger = test_logger(ObservabilityPolicy::Disabled, Arc::clone(&sink));
 
-        let event = test_event(LogLevel::Info)
-            .with_class(LogClass::SecurityAudit);
+        let event = test_event(LogLevel::Info).with_class(LogClass::SecurityAudit);
 
-        assert_eq!(
-            logger.emit(&event).expect("emit"),
-            LogDisposition::Emitted
-        );
+        assert_eq!(logger.emit(&event).expect("emit"), LogDisposition::Emitted);
 
-        assert_eq!(
-            sink.events.lock().expect("lock").len(),
-            1
-        );
+        assert_eq!(sink.events.lock().expect("lock").len(), 1);
     }
 
     #[test]
     fn disabled_policy_suppresses_ordinary_events() {
         let sink = Arc::new(TestSink::default());
 
-        let logger = test_logger(
-            ObservabilityPolicy::Disabled,
-            Arc::clone(&sink),
-        );
+        let logger = test_logger(ObservabilityPolicy::Disabled, Arc::clone(&sink));
 
         assert_eq!(
-            logger.emit(&test_event(LogLevel::Critical))
-                .expect("emit"),
+            logger.emit(&test_event(LogLevel::Critical)).expect("emit"),
             LogDisposition::SuppressedByPolicy
         );
 
@@ -1405,26 +1183,18 @@ mod tests {
     fn standard_policy_respects_minimum_level() {
         let sink = Arc::new(TestSink::default());
 
-        let configuration = LogConfig::new(
-            ObservabilityPolicy::Standard,
-        )
-        .with_minimum_level(LogLevel::Warn);
+        let configuration =
+            LogConfig::new(ObservabilityPolicy::Standard).with_minimum_level(LogLevel::Warn);
 
-        let logger = Logger::new(
-            configuration,
-            Arc::clone(&sink),
-        )
-        .expect("logger");
+        let logger = Logger::new(configuration, Arc::clone(&sink)).expect("logger");
 
         assert_eq!(
-            logger.emit(&test_event(LogLevel::Info))
-                .expect("emit"),
+            logger.emit(&test_event(LogLevel::Info)).expect("emit"),
             LogDisposition::SuppressedByPolicy
         );
 
         assert_eq!(
-            logger.emit(&test_event(LogLevel::Warn))
-                .expect("emit"),
+            logger.emit(&test_event(LogLevel::Warn)).expect("emit"),
             LogDisposition::Emitted
         );
     }
@@ -1432,13 +1202,7 @@ mod tests {
     #[test]
     fn debug_formatting_redacts_sensitive_fields() {
         let event = test_event(LogLevel::Info)
-            .with_field(
-                LogField::sensitive(
-                    "token",
-                    "private-token",
-                )
-                .expect("field"),
-            )
+            .with_field(LogField::sensitive("token", "private-token").expect("field"))
             .expect("event");
 
         let debug = format!("{event:?}");
@@ -1457,19 +1221,16 @@ mod tests {
         sink.write(&test_event(LogLevel::Error))
             .expect("second write");
 
-        let bytes = sink.into_inner()
-            .expect("writer extraction");
+        let bytes = sink.into_inner().expect("writer extraction");
 
-        let output = String::from_utf8(bytes)
-            .expect("UTF-8");
+        let output = String::from_utf8(bytes).expect("UTF-8");
 
         let records: Vec<&str> = output.lines().collect();
 
         assert_eq!(records.len(), 2);
 
         for record in records {
-            serde_json::from_str::<serde_json::Value>(record)
-                .expect("valid JSON record");
+            serde_json::from_str::<serde_json::Value>(record).expect("valid JSON record");
         }
     }
 
@@ -1484,38 +1245,26 @@ mod tests {
     fn cloned_loggers_share_the_same_sink() {
         let sink = Arc::new(TestSink::default());
 
-        let logger = test_logger(
-            ObservabilityPolicy::Detailed,
-            Arc::clone(&sink),
-        );
+        let logger = test_logger(ObservabilityPolicy::Detailed, Arc::clone(&sink));
 
         let cloned = logger.clone();
 
-        logger.emit(&test_event(LogLevel::Info))
+        logger
+            .emit(&test_event(LogLevel::Info))
             .expect("first emit");
 
-        cloned.emit(&test_event(LogLevel::Warn))
+        cloned
+            .emit(&test_event(LogLevel::Warn))
             .expect("second emit");
 
-        assert_eq!(
-            sink.events.lock().expect("lock").len(),
-            2
-        );
+        assert_eq!(sink.events.lock().expect("lock").len(), 2);
     }
 
     #[test]
     fn field_visibility_is_preserved() {
-        let public = LogField::new(
-            "status",
-            "ready",
-        )
-        .expect("public");
+        let public = LogField::new("status", "ready").expect("public");
 
-        let sensitive = LogField::sensitive(
-            "password",
-            "secret",
-        )
-        .expect("sensitive");
+        let sensitive = LogField::sensitive("password", "secret").expect("sensitive");
 
         assert_eq!(public.value(), "ready");
         assert_eq!(sensitive.value(), REDACTED);
@@ -1525,17 +1274,10 @@ mod tests {
     fn audit_classification_is_independent_of_severity() {
         let sink = Arc::new(TestSink::default());
 
-        let logger = test_logger(
-            ObservabilityPolicy::Disabled,
-            Arc::clone(&sink),
-        );
+        let logger = test_logger(ObservabilityPolicy::Disabled, Arc::clone(&sink));
 
-        let event = test_event(LogLevel::Trace)
-            .with_class(LogClass::SecurityAudit);
+        let event = test_event(LogLevel::Trace).with_class(LogClass::SecurityAudit);
 
-        assert_eq!(
-            logger.emit(&event).expect("emit"),
-            LogDisposition::Emitted
-        );
+        assert_eq!(logger.emit(&event).expect("emit"), LogDisposition::Emitted);
     }
 }

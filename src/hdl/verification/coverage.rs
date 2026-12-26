@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -539,12 +538,7 @@ pub fn analyze_coverage(
             diagnostics.clear();
         }
 
-        return CoverageAnalysisResult::from_parts(
-            false,
-            summary,
-            statuses,
-            diagnostics,
-        );
+        return CoverageAnalysisResult::from_parts(false, summary, statuses, diagnostics);
     }
 
     let mut goal_by_id = BTreeMap::<HdlId, &CoverageGoal>::new();
@@ -577,9 +571,7 @@ pub fn analyze_coverage(
                             code: CoverageDiagnosticCode::DuplicateLabel,
                             severity: CoverageDiagnosticSeverity::Error,
                             goal_id: Some(goal.id.clone()),
-                            message: format!(
-                                "coverage label `{label}` is used by multiple goals"
-                            ),
+                            message: format!("coverage label `{label}` is used by multiple goals"),
                             location: goal.location.clone(),
                         });
                         statuses.insert(goal.id.clone(), CoverageGoalStatus::Invalid);
@@ -674,8 +666,7 @@ pub fn analyze_coverage(
                             code: CoverageDiagnosticCode::UnexpectedOccurrences,
                             severity: CoverageDiagnosticSeverity::Error,
                             goal_id: Some(goal_id.clone()),
-                            message: "a miss observation cannot report hit occurrences"
-                                .to_owned(),
+                            message: "a miss observation cannot report hit occurrences".to_owned(),
                             location: observation.location.clone(),
                         });
                     }
@@ -731,8 +722,7 @@ pub fn analyze_coverage(
                 code: CoverageDiagnosticCode::ConflictingObservations,
                 severity: CoverageDiagnosticSeverity::Warning,
                 goal_id: Some(goal_id.clone()),
-                message: "coverage goal has a hit and one or more non-hit observations"
-                    .to_owned(),
+                message: "coverage goal has a hit and one or more non-hit observations".to_owned(),
                 location: goal.location.clone(),
             });
         }
@@ -821,8 +811,7 @@ pub fn analyze_coverage(
         && !diagnostics.iter().any(|diagnostic| {
             matches!(
                 diagnostic.code,
-                CoverageDiagnosticCode::BudgetExceeded
-                    | CoverageDiagnosticCode::IncompleteAnalysis
+                CoverageDiagnosticCode::BudgetExceeded | CoverageDiagnosticCode::IncompleteAnalysis
             )
         })
     {
@@ -893,7 +882,10 @@ mod tests {
         );
 
         assert_eq!(result.status, CoverageAnalysisStatus::AllCovered);
-        assert_eq!(result.goals.get(&id("ready")), Some(&CoverageGoalStatus::Covered));
+        assert_eq!(
+            result.goals.get(&id("ready")),
+            Some(&CoverageGoalStatus::Covered)
+        );
         assert_eq!(result.summary.total_occurrences, 3);
     }
 
@@ -942,7 +934,11 @@ mod tests {
     fn incomplete_observation_makes_analysis_incomplete() {
         let result = analyze_coverage(
             &[goal("ready")],
-            &[observation("ready", CoverageObservationOutcome::Incomplete, 0)],
+            &[observation(
+                "ready",
+                CoverageObservationOutcome::Incomplete,
+                0,
+            )],
             &CoverageLimits::default(),
         );
 
@@ -974,9 +970,10 @@ mod tests {
         );
 
         assert_eq!(result.status, CoverageAnalysisStatus::Invalid);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == CoverageDiagnosticCode::UnknownGoal
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == CoverageDiagnosticCode::UnknownGoal }));
     }
 
     #[test]

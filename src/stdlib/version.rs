@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -148,9 +147,7 @@ pub enum VersionErrorKind {
 }
 
 impl std::fmt::Display for VersionErrorKind {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>)
-        -> std::fmt::Result
-    {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let message = match self {
             Self::Empty => "version is empty",
             Self::MissingComponent => "required version component is missing",
@@ -158,19 +155,13 @@ impl std::fmt::Display for VersionErrorKind {
             Self::InvalidNumericComponent => {
                 "numeric version component contains an invalid character"
             }
-            Self::LeadingZero => {
-                "numeric version component contains a leading zero"
-            }
+            Self::LeadingZero => "numeric version component contains a leading zero",
             Self::EmptyIdentifier => "version identifier is empty",
-            Self::InvalidIdentifier => {
-                "version identifier contains an invalid character"
-            }
+            Self::InvalidIdentifier => "version identifier contains an invalid character",
             Self::InvalidPrereleaseNumber => {
                 "numeric prerelease identifier contains a leading zero"
             }
-            Self::MultipleBuildSeparators => {
-                "version contains multiple build metadata separators"
-            }
+            Self::MultipleBuildSeparators => "version contains multiple build metadata separators",
             Self::InvalidSyntax => "version contains invalid syntax",
         };
 
@@ -188,11 +179,7 @@ pub struct VersionError {
 
 impl VersionError {
     /// Creates a structured version error.
-    fn new(
-        kind: VersionErrorKind,
-        component: &'static str,
-        position: usize,
-    ) -> Self {
+    fn new(kind: VersionErrorKind, component: &'static str, position: usize) -> Self {
         Self {
             kind,
             component,
@@ -220,16 +207,11 @@ impl VersionError {
 }
 
 impl std::fmt::Display for VersionError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             formatter,
             "Invalid semantic version: {} in {} at byte position {}",
-            self.kind,
-            self.component,
-            self.position
+            self.kind, self.component, self.position
         )
     }
 }
@@ -303,11 +285,7 @@ impl Version {
     /// Returns [`VersionError`] when the input violates SemVer syntax.
     pub fn parse(input: &str) -> Result<Self, VersionError> {
         if input.is_empty() {
-            return Err(VersionError::new(
-                VersionErrorKind::Empty,
-                "version",
-                0,
-            ));
+            return Err(VersionError::new(VersionErrorKind::Empty, "version", 0));
         }
 
         if input.bytes().any(|byte| byte.is_ascii_whitespace()) {
@@ -322,65 +300,49 @@ impl Version {
         }
 
         // Separate build metadata.
-        let (without_build, build_metadata) =
-            match input.split_once('+') {
-                Some((version, metadata)) => {
-                    if metadata.contains('+') {
-                        return Err(VersionError::new(
-                            VersionErrorKind::MultipleBuildSeparators,
-                            "build metadata",
-                            input.find('+').unwrap_or(0) + 1
-                                + metadata.find('+').unwrap_or(0),
-                        ));
-                    }
-
-                    validate_identifiers(
-                        metadata,
-                        false,
+        let (without_build, build_metadata) = match input.split_once('+') {
+            Some((version, metadata)) => {
+                if metadata.contains('+') {
+                    return Err(VersionError::new(
+                        VersionErrorKind::MultipleBuildSeparators,
                         "build metadata",
-                        input.find('+').unwrap_or(0) + 1,
-                    )?;
-
-                    (version, Some(metadata.to_owned()))
+                        input.find('+').unwrap_or(0) + 1 + metadata.find('+').unwrap_or(0),
+                    ));
                 }
-                None => (input, None),
-            };
+
+                validate_identifiers(
+                    metadata,
+                    false,
+                    "build metadata",
+                    input.find('+').unwrap_or(0) + 1,
+                )?;
+
+                (version, Some(metadata.to_owned()))
+            }
+            None => (input, None),
+        };
 
         // Separate prerelease identifiers.
-        let (core, prerelease) =
-            match without_build.split_once('-') {
-                Some((version, prerelease)) => {
-                    let position = without_build.find('-').unwrap_or(0) + 1;
+        let (core, prerelease) = match without_build.split_once('-') {
+            Some((version, prerelease)) => {
+                let position = without_build.find('-').unwrap_or(0) + 1;
 
-                    validate_identifiers(
-                        prerelease,
-                        true,
-                        "prerelease",
-                        position,
-                    )?;
+                validate_identifiers(prerelease, true, "prerelease", position)?;
 
-                    (version, Some(prerelease.to_owned()))
-                }
-                None => (without_build, None),
-            };
+                (version, Some(prerelease.to_owned()))
+            }
+            None => (without_build, None),
+        };
 
         // Validate the three numeric core components.
         let mut components = core.split('.');
 
-        let major = components.next().ok_or_else(|| {
-            VersionError::new(
-                VersionErrorKind::MissingComponent,
-                "major",
-                0,
-            )
-        })?;
+        let major = components
+            .next()
+            .ok_or_else(|| VersionError::new(VersionErrorKind::MissingComponent, "major", 0))?;
 
         let minor = components.next().ok_or_else(|| {
-            VersionError::new(
-                VersionErrorKind::MissingComponent,
-                "minor",
-                major.len() + 1,
-            )
+            VersionError::new(VersionErrorKind::MissingComponent, "minor", major.len() + 1)
         })?;
 
         let patch = components.next().ok_or_else(|| {
@@ -401,17 +363,9 @@ impl Version {
 
         validate_numeric_component(major, "major", 0)?;
 
-        validate_numeric_component(
-            minor,
-            "minor",
-            major.len() + 1,
-        )?;
+        validate_numeric_component(minor, "minor", major.len() + 1)?;
 
-        validate_numeric_component(
-            patch,
-            "patch",
-            major.len() + minor.len() + 2,
-        )?;
+        validate_numeric_component(patch, "patch", major.len() + minor.len() + 2)?;
 
         Ok(Self {
             major: major.to_owned(),
@@ -480,9 +434,7 @@ impl Version {
     /// Prerelease and build metadata are deliberately ignored.
     #[must_use]
     pub fn has_same_core(&self, other: &Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     // ------------------------------------------------------------------------
@@ -506,10 +458,7 @@ impl Version {
     ///
     /// No fixed-width integer conversion is performed.
     #[must_use]
-    pub fn precedence_cmp(
-        &self,
-        other: &Self,
-    ) -> std::cmp::Ordering {
+    pub fn precedence_cmp(&self, other: &Self) -> std::cmp::Ordering {
         use std::cmp::Ordering;
 
         let major = compare_numeric(&self.major, &other.major);
@@ -537,9 +486,7 @@ impl Version {
             (None, Some(_)) => Ordering::Greater,
             (Some(_), None) => Ordering::Less,
 
-            (Some(left), Some(right)) => {
-                compare_prerelease(left, right)
-            }
+            (Some(left), Some(right)) => compare_prerelease(left, right),
         }
     }
 
@@ -627,9 +574,10 @@ fn validate_identifiers(
             ));
         }
 
-        if !identifier.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || byte == b'-'
-        }) {
+        if !identifier
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
             return Err(VersionError::new(
                 VersionErrorKind::InvalidIdentifier,
                 component,
@@ -666,10 +614,7 @@ fn validate_identifiers(
 ///
 /// Comparing lengths first avoids integer overflow and fixed-width
 /// numeric limitations.
-fn compare_numeric(
-    left: &str,
-    right: &str,
-) -> std::cmp::Ordering {
+fn compare_numeric(left: &str, right: &str) -> std::cmp::Ordering {
     use std::cmp::Ordering;
 
     match left.len().cmp(&right.len()) {
@@ -683,10 +628,7 @@ fn compare_numeric(
 // ============================================================================
 
 /// Compares prerelease identifiers according to SemVer precedence.
-fn compare_prerelease(
-    left: &str,
-    right: &str,
-) -> std::cmp::Ordering {
+fn compare_prerelease(left: &str, right: &str) -> std::cmp::Ordering {
     use std::cmp::Ordering;
 
     let mut left_parts = left.split('.');
@@ -701,11 +643,9 @@ fn compare_prerelease(
             (Some(_), None) => return Ordering::Greater,
 
             (Some(left), Some(right)) => {
-                let left_numeric =
-                    left.bytes().all(|byte| byte.is_ascii_digit());
+                let left_numeric = left.bytes().all(|byte| byte.is_ascii_digit());
 
-                let right_numeric =
-                    right.bytes().all(|byte| byte.is_ascii_digit());
+                let right_numeric = right.bytes().all(|byte| byte.is_ascii_digit());
 
                 let ordering = match (left_numeric, right_numeric) {
                     (true, true) => compare_numeric(left, right),
@@ -731,17 +671,8 @@ fn compare_prerelease(
 // ============================================================================
 
 impl std::fmt::Display for Version {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )?;
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)?;
 
         if let Some(prerelease) = &self.prerelease {
             write!(formatter, "-{prerelease}")?;
@@ -808,16 +739,12 @@ mod tests {
     fn parses_build_metadata() {
         let version = Version::parse("2.0.0+build.123").unwrap();
 
-        assert_eq!(
-            version.build_metadata(),
-            Some("build.123")
-        );
+        assert_eq!(version.build_metadata(), Some("build.123"));
     }
 
     #[test]
     fn parses_complete_version() {
-        let version =
-            Version::parse("1.4.2-beta.1+build.7").unwrap();
+        let version = Version::parse("1.4.2-beta.1+build.7").unwrap();
 
         assert_eq!(version.to_string(), "1.4.2-beta.1+build.7");
     }
@@ -887,26 +814,16 @@ mod tests {
         let left = Version::parse("1.9.0").unwrap();
         let right = Version::parse("1.10.0").unwrap();
 
-        assert_eq!(
-            left.precedence_cmp(&right),
-            Ordering::Less
-        );
+        assert_eq!(left.precedence_cmp(&right), Ordering::Less);
     }
 
     #[test]
     fn compares_large_numeric_components_without_overflow() {
-        let left = Version::parse(
-            "999999999999999999999999999999999999999999.0.0"
-        ).unwrap();
+        let left = Version::parse("999999999999999999999999999999999999999999.0.0").unwrap();
 
-        let right = Version::parse(
-            "1000000000000000000000000000000000000000000.0.0"
-        ).unwrap();
+        let right = Version::parse("1000000000000000000000000000000000000000000.0.0").unwrap();
 
-        assert_eq!(
-            left.precedence_cmp(&right),
-            Ordering::Less
-        );
+        assert_eq!(left.precedence_cmp(&right), Ordering::Less);
     }
 
     #[test]
@@ -922,10 +839,7 @@ mod tests {
         let left = Version::parse("1.0.0-alpha.2").unwrap();
         let right = Version::parse("1.0.0-alpha.10").unwrap();
 
-        assert_eq!(
-            left.precedence_cmp(&right),
-            Ordering::Less
-        );
+        assert_eq!(left.precedence_cmp(&right), Ordering::Less);
     }
 
     #[test]
@@ -933,10 +847,7 @@ mod tests {
         let numeric = Version::parse("1.0.0-1").unwrap();
         let textual = Version::parse("1.0.0-alpha").unwrap();
 
-        assert_eq!(
-            numeric.precedence_cmp(&textual),
-            Ordering::Less
-        );
+        assert_eq!(numeric.precedence_cmp(&textual), Ordering::Less);
     }
 
     #[test]
@@ -944,10 +855,7 @@ mod tests {
         let left = Version::parse("1.0.0+build.1").unwrap();
         let right = Version::parse("1.0.0+build.2").unwrap();
 
-        assert_eq!(
-            left.precedence_cmp(&right),
-            Ordering::Equal
-        );
+        assert_eq!(left.precedence_cmp(&right), Ordering::Equal);
 
         // Full identity remains distinct.
         assert_ne!(left, right);
@@ -1006,10 +914,7 @@ mod tests {
 
     #[test]
     fn package_version_matches_cargo_manifest() {
-        assert_eq!(
-            package_version(),
-            env!("CARGO_PKG_VERSION")
-        );
+        assert_eq!(package_version(), env!("CARGO_PKG_VERSION"));
 
         assert!(Version::parse(PACKAGE_VERSION).is_ok());
     }

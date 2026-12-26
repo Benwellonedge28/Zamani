@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -153,22 +152,13 @@ use std::collections::BTreeMap;
 
 use crate::zur::config::ServiceKey;
 
-use crate::zur::contracts::service::{
-    DependencyRequirement,
-    ServiceDependency,
-};
+use crate::zur::contracts::service::{DependencyRequirement, ServiceDependency};
 
 use crate::zur::core::service_registry::{
-    RegisteredService,
-    ResolvedServiceGraph,
-    ServiceRegistry,
+    RegisteredService, ResolvedServiceGraph, ServiceRegistry,
 };
 
-use crate::zur::error::{
-    ErrorKind,
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ErrorKind, ZurError, ZurResult};
 
 use crate::zur::version::ServiceContractVersion;
 
@@ -183,22 +173,13 @@ const COMPONENT: &str = "zur.services.dependencies";
 // ============================================================================
 
 /// Constructs a structured dependency-planning error.
-fn dependency_error(
-    code: &'static str,
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::with_code(
-        ErrorKind::Dependency,
-        code,
-        message,
-    )
-    .unwrap_or_else(|_| {
-        ZurError::invalid_data(
-            "unable to construct a dependency-planning error",
-        )
-    })
-    .with_component(COMPONENT)
-    .with_operation("resolve")
+fn dependency_error(code: &'static str, message: impl Into<String>) -> ZurError {
+    ZurError::with_code(ErrorKind::Dependency, code, message)
+        .unwrap_or_else(|_| {
+            ZurError::invalid_data("unable to construct a dependency-planning error")
+        })
+        .with_component(COMPONENT)
+        .with_operation("resolve")
 }
 
 // ============================================================================
@@ -254,15 +235,13 @@ impl ResolvedDependency {
     /// Returns whether this dependency is required.
     #[must_use]
     pub fn is_required(&self) -> bool {
-        self.declaration.requirement()
-            == DependencyRequirement::Required
+        self.declaration.requirement() == DependencyRequirement::Required
     }
 
     /// Returns whether this dependency is optional.
     #[must_use]
     pub fn is_optional(&self) -> bool {
-        self.declaration.requirement()
-            == DependencyRequirement::Optional
+        self.declaration.requirement() == DependencyRequirement::Optional
     }
 
     /// Returns the selected registered service, if available.
@@ -307,10 +286,7 @@ pub struct DependencyPlanEntry {
 
 impl DependencyPlanEntry {
     /// Constructs one dependency-plan entry.
-    fn new(
-        service: RegisteredService,
-        dependencies: Vec<ResolvedDependency>,
-    ) -> Self {
+    fn new(service: RegisteredService, dependencies: Vec<ResolvedDependency>) -> Self {
         Self {
             service,
             dependencies,
@@ -345,22 +321,15 @@ impl DependencyPlanEntry {
 
     /// Returns the dependency declaration for an identity.
     #[must_use]
-    pub fn dependency(
-        &self,
-        identity: &ServiceKey,
-    ) -> Option<&ResolvedDependency> {
+    pub fn dependency(&self, identity: &ServiceKey) -> Option<&ResolvedDependency> {
         self.dependencies
             .iter()
-            .find(|dependency| {
-                dependency.identity() == identity
-            })
+            .find(|dependency| dependency.identity() == identity)
     }
 
     /// Returns dependencies that have compatible registrations.
     #[must_use]
-    pub fn resolved_dependencies(
-        &self,
-    ) -> impl Iterator<Item = &ResolvedDependency> {
+    pub fn resolved_dependencies(&self) -> impl Iterator<Item = &ResolvedDependency> {
         self.dependencies
             .iter()
             .filter(|dependency| dependency.is_resolved())
@@ -369,14 +338,10 @@ impl DependencyPlanEntry {
     /// Returns optional dependencies that were not registered
     /// with a compatible version.
     #[must_use]
-    pub fn missing_optional_dependencies(
-        &self,
-    ) -> impl Iterator<Item = &ResolvedDependency> {
+    pub fn missing_optional_dependencies(&self) -> impl Iterator<Item = &ResolvedDependency> {
         self.dependencies
             .iter()
-            .filter(|dependency| {
-                dependency.is_missing_optional()
-            })
+            .filter(|dependency| dependency.is_missing_optional())
     }
 }
 
@@ -401,14 +366,8 @@ pub struct ServiceDependencyPlan {
 
 impl ServiceDependencyPlan {
     /// Constructs a validated dependency plan.
-    fn new(
-        root: RegisteredService,
-        entries: Vec<DependencyPlanEntry>,
-    ) -> Self {
-        Self {
-            root,
-            entries,
-        }
+    fn new(root: RegisteredService, entries: Vec<DependencyPlanEntry>) -> Self {
+        Self { root, entries }
     }
 
     /// Returns the requested root service.
@@ -421,9 +380,7 @@ impl ServiceDependencyPlan {
     ///
     /// The root service is the final entry.
     #[must_use]
-    pub fn initialization_order(
-        &self,
-    ) -> &[DependencyPlanEntry] {
+    pub fn initialization_order(&self) -> &[DependencyPlanEntry] {
         &self.entries
     }
 
@@ -442,10 +399,9 @@ impl ServiceDependencyPlan {
     /// Returns the root service's dependency entry.
     #[must_use]
     pub fn root_entry(&self) -> Option<&DependencyPlanEntry> {
-        self.entries.last().filter(|entry| {
-            entry.service().instance_id()
-                == self.root.instance_id()
-        })
+        self.entries
+            .last()
+            .filter(|entry| entry.service().instance_id() == self.root.instance_id())
     }
 
     /// Returns the plan entry for an exact service instance.
@@ -454,9 +410,9 @@ impl ServiceDependencyPlan {
         &self,
         identity: &crate::zur::ids::ServiceInstanceId,
     ) -> Option<&DependencyPlanEntry> {
-        self.entries.iter().find(|entry| {
-            entry.service().instance_id() == identity
-        })
+        self.entries
+            .iter()
+            .find(|entry| entry.service().instance_id() == identity)
     }
 
     /// Returns the number of dependency declarations in the plan.
@@ -473,9 +429,7 @@ impl ServiceDependencyPlan {
     pub fn missing_optional_count(&self) -> usize {
         self.entries
             .iter()
-            .map(|entry| {
-                entry.missing_optional_dependencies().count()
-            })
+            .map(|entry| entry.missing_optional_dependencies().count())
             .sum()
     }
 
@@ -483,15 +437,11 @@ impl ServiceDependencyPlan {
     /// with their actual parent services.
     pub fn missing_optional_dependencies(
         &self,
-    ) -> impl Iterator<
-        Item = (&RegisteredService, &ResolvedDependency),
-    > {
+    ) -> impl Iterator<Item = (&RegisteredService, &ResolvedDependency)> {
         self.entries.iter().flat_map(|entry| {
             entry
                 .missing_optional_dependencies()
-                .map(move |dependency| {
-                    (entry.service(), dependency)
-                })
+                .map(move |dependency| (entry.service(), dependency))
         })
     }
 
@@ -503,10 +453,10 @@ impl ServiceDependencyPlan {
     #[must_use]
     pub fn required_dependencies_resolved(&self) -> bool {
         self.entries.iter().all(|entry| {
-            entry.dependencies().iter().all(|dependency| {
-                !dependency.is_required()
-                    || dependency.is_resolved()
-            })
+            entry
+                .dependencies()
+                .iter()
+                .all(|dependency| !dependency.is_required() || dependency.is_resolved())
         })
     }
 }
@@ -588,9 +538,7 @@ impl ServiceDependencyResolver {
     ///
     /// This is also useful to callers that already possess
     /// a ResolvedServiceGraph.
-    pub fn from_resolved_graph(
-        graph: ResolvedServiceGraph,
-    ) -> ZurResult<ServiceDependencyPlan> {
+    pub fn from_resolved_graph(graph: ResolvedServiceGraph) -> ZurResult<ServiceDependencyPlan> {
         let root = graph.root().clone();
 
         let order = graph.initialization_order();
@@ -607,21 +555,12 @@ impl ServiceDependencyResolver {
         //
         // The registry has already selected compatible versions.
         // This index does not discover or register additional services.
-        let mut candidates: BTreeMap<
-            ServiceKey,
-            Vec<RegisteredService>,
-        > = BTreeMap::new();
+        let mut candidates: BTreeMap<ServiceKey, Vec<RegisteredService>> = BTreeMap::new();
 
-        let mut positions: BTreeMap<
-            (ServiceKey, ServiceContractVersion),
-            usize,
-        > = BTreeMap::new();
+        let mut positions: BTreeMap<(ServiceKey, ServiceContractVersion), usize> = BTreeMap::new();
 
         for (position, service) in order.iter().enumerate() {
-            let key = (
-                service.identity().clone(),
-                service.version().clone(),
-            );
+            let key = (service.identity().clone(), service.version().clone());
 
             if positions.insert(key, position).is_some() {
                 return Err(dependency_error(
@@ -643,9 +582,7 @@ impl ServiceDependencyResolver {
 
         // Order candidate versions deterministically.
         for versions in candidates.values_mut() {
-            versions.sort_by(|left, right| {
-                left.version().cmp(right.version())
-            });
+            versions.sort_by(|left, right| left.version().cmp(right.version()));
         }
 
         // The root must be represented by the final graph entry.
@@ -668,9 +605,7 @@ impl ServiceDependencyResolver {
         // The registry already provides dependency-first ordering.
         // We preserve that order without performing another DFS.
         for (position, service) in order.iter().enumerate() {
-            let mut dependencies = Vec::with_capacity(
-                service.descriptor().dependency_count(),
-            );
+            let mut dependencies = Vec::with_capacity(service.descriptor().dependency_count());
 
             // IMPORTANT:
             //
@@ -678,20 +613,14 @@ impl ServiceDependencyResolver {
             // not from the root descriptor.
             //
             // This preserves nested dependency semantics.
-            for (dependency_identity, declaration)
-                in service.descriptor().dependencies()
-            {
+            for (dependency_identity, declaration) in service.descriptor().dependencies() {
                 let selected = candidates
                     .get(dependency_identity)
                     .and_then(|versions| {
                         versions
                             .iter()
                             .rev()
-                            .find(|candidate| {
-                                declaration.accepts_version(
-                                    candidate.version(),
-                                )
-                            })
+                            .find(|candidate| declaration.accepts_version(candidate.version()))
                     })
                     .cloned();
 
@@ -703,14 +632,13 @@ impl ServiceDependencyResolver {
                         );
 
                         let dependency_position =
-                            positions.get(&dependency_key).copied()
-                                .ok_or_else(|| {
-                                    dependency_error(
-                                        "zur.dependencies.unindexed_service",
-                                        "selected dependency is absent \
+                            positions.get(&dependency_key).copied().ok_or_else(|| {
+                                dependency_error(
+                                    "zur.dependencies.unindexed_service",
+                                    "selected dependency is absent \
                                          from the graph index",
-                                    )
-                                })?;
+                                )
+                            })?;
 
                         if dependency_position >= position {
                             return Err(dependency_error(
@@ -726,9 +654,7 @@ impl ServiceDependencyResolver {
                     }
 
                     None => {
-                        if declaration.requirement()
-                            == DependencyRequirement::Required
-                        {
+                        if declaration.requirement() == DependencyRequirement::Required {
                             return Err(dependency_error(
                                 "zur.dependencies.required_missing",
                                 format!(
@@ -742,27 +668,17 @@ impl ServiceDependencyResolver {
                     }
                 }
 
-                dependencies.push(
-                    ResolvedDependency::new(
-                        dependency_identity.clone(),
-                        declaration.clone(),
-                        selected,
-                    ),
-                );
+                dependencies.push(ResolvedDependency::new(
+                    dependency_identity.clone(),
+                    declaration.clone(),
+                    selected,
+                ));
             }
 
-            entries.push(
-                DependencyPlanEntry::new(
-                    service.clone(),
-                    dependencies,
-                ),
-            );
+            entries.push(DependencyPlanEntry::new(service.clone(), dependencies));
         }
 
-        let plan = ServiceDependencyPlan::new(
-            root,
-            entries,
-        );
+        let plan = ServiceDependencyPlan::new(root, entries);
 
         if !plan.required_dependencies_resolved() {
             return Err(dependency_error(
@@ -786,47 +702,31 @@ mod tests {
 
     use std::str::FromStr;
 
-    use crate::zur::contracts::service::{
-        ServiceDependency,
-    };
+    use crate::zur::contracts::service::ServiceDependency;
 
     use crate::zur::core::service_registry::ServiceRegistry;
 
     use crate::zur::ids::IdNamespace;
 
-    use crate::zur::version::{
-        ServiceContractVersion,
-        VersionRange,
-    };
+    use crate::zur::version::{ServiceContractVersion, VersionRange};
 
     fn registry() -> ServiceRegistry {
         ServiceRegistry::new(
-            IdNamespace::new(
-                "zamani.test.zur.dependencies.instances",
-            )
-            .expect("valid identity namespace"),
+            IdNamespace::new("zamani.test.zur.dependencies.instances")
+                .expect("valid identity namespace"),
         )
     }
 
     fn key(value: &str) -> ServiceKey {
-        ServiceKey::new(value)
-            .expect("valid service key")
+        ServiceKey::new(value).expect("valid service key")
     }
 
     fn version(value: &str) -> ServiceContractVersion {
-        ServiceContractVersion::from_str(value)
-            .expect("valid contract version")
+        ServiceContractVersion::from_str(value).expect("valid contract version")
     }
 
-    fn range(
-        minimum: &str,
-        maximum: &str,
-    ) -> VersionRange<ServiceContractVersion> {
-        VersionRange::new(
-            version(minimum),
-            version(maximum),
-        )
-        .expect("valid version range")
+    fn range(minimum: &str, maximum: &str) -> VersionRange<ServiceContractVersion> {
+        VersionRange::new(version(minimum), version(maximum)).expect("valid version range")
     }
 
     fn descriptor(
@@ -856,79 +756,47 @@ mod tests {
     fn resolves_independent_service() {
         let registry = registry();
 
-        let service = register(
-            &registry,
-            descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ),
-        );
+        let service = register(&registry, descriptor("zamani.test.executor", "1.0.0"));
 
         let plan = ServiceDependencyResolver::new()
-            .resolve(
-                &registry,
-                service.identity(),
-                service.version(),
-            )
+            .resolve(&registry, service.identity(), service.version())
             .unwrap();
 
         assert_eq!(plan.service_count(), 1);
         assert_eq!(plan.dependency_count(), 0);
         assert!(plan.required_dependencies_resolved());
 
-        assert_eq!(
-            plan.root().instance_id(),
-            service.instance_id(),
-        );
+        assert_eq!(plan.root().instance_id(), service.instance_id(),);
     }
 
     #[test]
     fn resolves_required_dependency() {
         let registry = registry();
 
-        let dependency = register(
-            &registry,
-            descriptor(
-                "zamani.test.memory",
-                "1.0.0",
-            ),
-        );
+        let dependency = register(&registry, descriptor("zamani.test.memory", "1.0.0"));
 
-        let root_descriptor = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            dependency.identity().clone(),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let root_descriptor = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                dependency.identity().clone(),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         let root = register(&registry, root_descriptor);
 
         let plan = ServiceDependencyResolver::new()
-            .resolve(
-                &registry,
-                root.identity(),
-                root.version(),
-            )
+            .resolve(&registry, root.identity(), root.version())
             .unwrap();
 
         assert_eq!(plan.service_count(), 2);
 
         assert_eq!(
-            plan.initialization_order()[0]
-                .service()
-                .identity(),
+            plan.initialization_order()[0].service().identity(),
             dependency.identity(),
         );
 
         assert_eq!(
-            plan.initialization_order()[1]
-                .service()
-                .identity(),
+            plan.initialization_order()[1].service().identity(),
             root.identity(),
         );
 
@@ -943,65 +811,35 @@ mod tests {
     fn preserves_nested_parent_dependency_relationships() {
         let registry = registry();
 
-        let storage = register(
-            &registry,
-            descriptor(
-                "zamani.test.storage",
-                "1.0.0",
-            ),
-        );
+        let storage = register(&registry, descriptor("zamani.test.storage", "1.0.0"));
 
-        let memory_descriptor = descriptor(
-            "zamani.test.memory",
-            "1.0.0",
-        )
-        .with_dependency(
-            storage.identity().clone(),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let memory_descriptor = descriptor("zamani.test.memory", "1.0.0")
+            .with_dependency(
+                storage.identity().clone(),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
-        let memory = register(
-            &registry,
-            memory_descriptor,
-        );
+        let memory = register(&registry, memory_descriptor);
 
-        let executor_descriptor = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            memory.identity().clone(),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let executor_descriptor = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                memory.identity().clone(),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
-        let executor = register(
-            &registry,
-            executor_descriptor,
-        );
+        let executor = register(&registry, executor_descriptor);
 
         let plan = ServiceDependencyResolver::new()
-            .resolve(
-                &registry,
-                executor.identity(),
-                executor.version(),
-            )
+            .resolve(&registry, executor.identity(), executor.version())
             .unwrap();
 
         assert_eq!(plan.service_count(), 3);
 
-        let memory_entry = plan
-            .entry(memory.instance_id())
-            .unwrap();
+        let memory_entry = plan.entry(memory.instance_id()).unwrap();
 
-        let nested = memory_entry
-            .dependency(storage.identity())
-            .unwrap();
+        let nested = memory_entry.dependency(storage.identity()).unwrap();
 
         assert!(nested.is_required());
         assert!(nested.is_resolved());
@@ -1013,9 +851,7 @@ mod tests {
 
         let root_entry = plan.root_entry().unwrap();
 
-        let root_dependency = root_entry
-            .dependency(memory.identity())
-            .unwrap();
+        let root_dependency = root_entry.dependency(memory.identity()).unwrap();
 
         assert!(root_dependency.is_required());
 
@@ -1033,41 +869,27 @@ mod tests {
     fn preserves_missing_optional_dependencies() {
         let registry = registry();
 
-        let root_descriptor = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.test.optional_cache"),
-            ServiceDependency::optional(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let root_descriptor = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                key("zamani.test.optional_cache"),
+                ServiceDependency::optional(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         let root = register(&registry, root_descriptor);
 
         let plan = ServiceDependencyResolver::new()
-            .resolve(
-                &registry,
-                root.identity(),
-                root.version(),
-            )
+            .resolve(&registry, root.identity(), root.version())
             .unwrap();
 
         assert_eq!(plan.service_count(), 1);
 
-        assert_eq!(
-            plan.missing_optional_count(),
-            1,
-        );
+        assert_eq!(plan.missing_optional_count(), 1,);
 
         let missing = plan
             .root_entry()
             .unwrap()
-            .dependency(
-                &key("zamani.test.optional_cache"),
-            )
+            .dependency(&key("zamani.test.optional_cache"))
             .unwrap();
 
         assert!(missing.is_optional());
@@ -1081,57 +903,36 @@ mod tests {
     fn preserves_optional_dependency_parent_when_nested() {
         let registry = registry();
 
-        let memory_descriptor = descriptor(
-            "zamani.test.memory",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.test.cache"),
-            ServiceDependency::optional(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let memory_descriptor = descriptor("zamani.test.memory", "1.0.0")
+            .with_dependency(
+                key("zamani.test.cache"),
+                ServiceDependency::optional(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
-        let memory = register(
-            &registry,
-            memory_descriptor,
-        );
+        let memory = register(&registry, memory_descriptor);
 
-        let root_descriptor = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            memory.identity().clone(),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let root_descriptor = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                memory.identity().clone(),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         let root = register(&registry, root_descriptor);
 
         let plan = ServiceDependencyResolver::new()
-            .resolve(
-                &registry,
-                root.identity(),
-                root.version(),
-            )
+            .resolve(&registry, root.identity(), root.version())
             .unwrap();
 
         assert_eq!(plan.missing_optional_count(), 1);
 
-        let memory_entry = plan
-            .entry(memory.instance_id())
-            .unwrap();
+        let memory_entry = plan.entry(memory.instance_id()).unwrap();
 
-        assert!(
-            memory_entry
-                .dependency(&key("zamani.test.cache"))
-                .unwrap()
-                .is_missing_optional()
-        );
+        assert!(memory_entry
+            .dependency(&key("zamani.test.cache"))
+            .unwrap()
+            .is_missing_optional());
 
         assert_eq!(
             plan.root_entry()
@@ -1149,66 +950,34 @@ mod tests {
     fn selects_highest_compatible_registered_version() {
         let registry = registry();
 
-        register(
-            &registry,
-            descriptor(
-                "zamani.test.memory",
-                "1.0.0",
-            ),
-        );
+        register(&registry, descriptor("zamani.test.memory", "1.0.0"));
 
-        let newer = register(
-            &registry,
-            descriptor(
-                "zamani.test.memory",
-                "1.5.0",
-            ),
-        );
+        let newer = register(&registry, descriptor("zamani.test.memory", "1.5.0"));
 
-        register(
-            &registry,
-            descriptor(
-                "zamani.test.memory",
-                "3.0.0",
-            ),
-        );
+        register(&registry, descriptor("zamani.test.memory", "3.0.0"));
 
-        let root_descriptor = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.test.memory"),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let root_descriptor = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                key("zamani.test.memory"),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         let root = register(&registry, root_descriptor);
 
         let plan = ServiceDependencyResolver::new()
-            .resolve(
-                &registry,
-                root.identity(),
-                root.version(),
-            )
+            .resolve(&registry, root.identity(), root.version())
             .unwrap();
 
         let selected = plan
             .root_entry()
             .unwrap()
-            .dependency(
-                &key("zamani.test.memory"),
-            )
+            .dependency(&key("zamani.test.memory"))
             .unwrap()
             .selected()
             .unwrap();
 
-        assert_eq!(
-            selected.instance_id(),
-            newer.instance_id(),
-        );
+        assert_eq!(selected.instance_id(), newer.instance_id(),);
     }
 
     // ------------------------------------------------------------------------
@@ -1219,59 +988,32 @@ mod tests {
     fn produces_deterministic_service_order() {
         let registry = registry();
 
-        let first = register(
-            &registry,
-            descriptor(
-                "zamani.test.first",
-                "1.0.0",
-            ),
-        );
+        let first = register(&registry, descriptor("zamani.test.first", "1.0.0"));
 
-        let second = register(
-            &registry,
-            descriptor(
-                "zamani.test.second",
-                "1.0.0",
-            ),
-        );
+        let second = register(&registry, descriptor("zamani.test.second", "1.0.0"));
 
-        let root_descriptor = descriptor(
-            "zamani.test.root",
-            "1.0.0",
-        )
-        .with_dependency(
-            first.identity().clone(),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap()
-        .with_dependency(
-            second.identity().clone(),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let root_descriptor = descriptor("zamani.test.root", "1.0.0")
+            .with_dependency(
+                first.identity().clone(),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap()
+            .with_dependency(
+                second.identity().clone(),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         let root = register(&registry, root_descriptor);
 
         let resolver = ServiceDependencyResolver::new();
 
         let first_plan = resolver
-            .resolve(
-                &registry,
-                root.identity(),
-                root.version(),
-            )
+            .resolve(&registry, root.identity(), root.version())
             .unwrap();
 
         let second_plan = resolver
-            .resolve(
-                &registry,
-                root.identity(),
-                root.version(),
-            )
+            .resolve(&registry, root.identity(), root.version())
             .unwrap();
 
         assert_eq!(first_plan, second_plan);
@@ -1281,60 +1023,35 @@ mod tests {
     fn reports_missing_optional_dependencies_with_parent() {
         let registry = registry();
 
-        let child_descriptor = descriptor(
-            "zamani.test.child",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.test.optional"),
-            ServiceDependency::optional(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let child_descriptor = descriptor("zamani.test.child", "1.0.0")
+            .with_dependency(
+                key("zamani.test.optional"),
+                ServiceDependency::optional(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
-        let child = register(
-            &registry,
-            child_descriptor,
-        );
+        let child = register(&registry, child_descriptor);
 
-        let root_descriptor = descriptor(
-            "zamani.test.root",
-            "1.0.0",
-        )
-        .with_dependency(
-            child.identity().clone(),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let root_descriptor = descriptor("zamani.test.root", "1.0.0")
+            .with_dependency(
+                child.identity().clone(),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         let root = register(&registry, root_descriptor);
 
         let plan = ServiceDependencyResolver::new()
-            .resolve(
-                &registry,
-                root.identity(),
-                root.version(),
-            )
+            .resolve(&registry, root.identity(), root.version())
             .unwrap();
 
-        let missing: Vec<_> = plan
-            .missing_optional_dependencies()
-            .collect();
+        let missing: Vec<_> = plan.missing_optional_dependencies().collect();
 
         assert_eq!(missing.len(), 1);
 
-        assert_eq!(
-            missing[0].0.identity(),
-            child.identity(),
-        );
+        assert_eq!(missing[0].0.identity(), child.identity(),);
 
-        assert_eq!(
-            missing[0].1.identity(),
-            &key("zamani.test.optional"),
-        );
+        assert_eq!(missing[0].1.identity(), &key("zamani.test.optional"),);
     }
 
     // ------------------------------------------------------------------------
@@ -1345,32 +1062,14 @@ mod tests {
     fn resolves_latest_root_version() {
         let registry = registry();
 
-        register(
-            &registry,
-            descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ),
-        );
+        register(&registry, descriptor("zamani.test.executor", "1.0.0"));
 
-        let latest = register(
-            &registry,
-            descriptor(
-                "zamani.test.executor",
-                "2.0.0",
-            ),
-        );
+        let latest = register(&registry, descriptor("zamani.test.executor", "2.0.0"));
 
         let plan = ServiceDependencyResolver::new()
-            .resolve_latest(
-                &registry,
-                latest.identity(),
-            )
+            .resolve_latest(&registry, latest.identity())
             .unwrap();
 
-        assert_eq!(
-            plan.root().version(),
-            latest.version(),
-        );
+        assert_eq!(plan.root().version(), latest.version(),);
     }
 }

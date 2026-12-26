@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -90,12 +89,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hdl::hdlir::types::bit_width::BitWidth;
 use crate::hdl::hdlir::values::constants::ConstantValue;
-use crate::hdl::hdlir::values::expressions::{
-    ExprError,
-    ExprGraph,
-    ExprId,
-    ExprKind,
-};
+use crate::hdl::hdlir::values::expressions::{ExprError, ExprGraph, ExprId, ExprKind};
 
 /// A validated parameter name.
 ///
@@ -175,9 +169,7 @@ impl ParameterExpression {
         graph.validate().map_err(ParameterError::Expression)?;
 
         if graph.get(root).is_none() {
-            return Err(ParameterError::InvalidExpressionRoot {
-                root: root.index(),
-            });
+            return Err(ParameterError::InvalidExpressionRoot { root: root.index() });
         }
 
         Ok(Self { graph, root })
@@ -348,9 +340,7 @@ impl ParameterValue {
         let valid = match kind {
             ParameterKind::Type => matches!(self, Self::TypeReference(_)),
 
-            ParameterKind::Constant => {
-                !matches!(self, Self::TypeReference(_))
-            }
+            ParameterKind::Constant => !matches!(self, Self::TypeReference(_)),
 
             ParameterKind::Value | ParameterKind::Structural => {
                 !matches!(self, Self::TypeReference(_))
@@ -478,10 +468,7 @@ pub struct ParameterDeclaration {
 
 impl ParameterDeclaration {
     /// Create a declaration without a default value or constraints.
-    pub fn new(
-        name: impl Into<String>,
-        kind: ParameterKind,
-    ) -> Result<Self, ParameterError> {
+    pub fn new(name: impl Into<String>, kind: ParameterKind) -> Result<Self, ParameterError> {
         Ok(Self {
             name: ParameterName::new(name)?,
             kind,
@@ -496,10 +483,7 @@ impl ParameterDeclaration {
     /// The name is retained without attempting resolution. An empty name
     /// is rejected; actual type compatibility is checked by semantic
     /// analysis or HDLIR verification.
-    pub fn with_type_name(
-        mut self,
-        type_name: impl Into<String>,
-    ) -> Result<Self, ParameterError> {
+    pub fn with_type_name(mut self, type_name: impl Into<String>) -> Result<Self, ParameterError> {
         let type_name = type_name.into();
 
         if type_name.trim().is_empty() {
@@ -514,20 +498,14 @@ impl ParameterDeclaration {
     ///
     /// This checks only the local parameter-category relationship. It does
     /// not evaluate the value or prove its source-language type.
-    pub fn with_default(
-        mut self,
-        value: ParameterValue,
-    ) -> Result<Self, ParameterError> {
+    pub fn with_default(mut self, value: ParameterValue) -> Result<Self, ParameterError> {
         value.validate_for(self.kind)?;
         self.default = Some(value);
         Ok(self)
     }
 
     /// Attach a constraint predicate.
-    pub fn with_constraint(
-        mut self,
-        constraint: ParameterConstraint,
-    ) -> Self {
+    pub fn with_constraint(mut self, constraint: ParameterConstraint) -> Self {
         self.constraints.push(constraint);
         self
     }
@@ -678,9 +656,7 @@ impl ParameterSet {
 
     /// Return declarations in deterministic name order.
     #[must_use]
-    pub fn declarations(
-        &self,
-    ) -> &BTreeMap<ParameterName, ParameterDeclaration> {
+    pub fn declarations(&self) -> &BTreeMap<ParameterName, ParameterDeclaration> {
         &self.declarations
     }
 
@@ -708,10 +684,7 @@ impl ParameterSet {
     ///
     /// Returns [`ParameterError::DuplicateDeclaration`] if the name is
     /// already declared.
-    pub fn declare(
-        &mut self,
-        declaration: ParameterDeclaration,
-    ) -> Result<(), ParameterError> {
+    pub fn declare(&mut self, declaration: ParameterDeclaration) -> Result<(), ParameterError> {
         let name = declaration.name.clone();
 
         if self.declarations.contains_key(&name) {
@@ -728,10 +701,7 @@ impl ParameterSet {
 
     /// Find a declaration by name.
     #[must_use]
-    pub fn declaration(
-        &self,
-        name: &str,
-    ) -> Option<&ParameterDeclaration> {
+    pub fn declaration(&self, name: &str) -> Option<&ParameterDeclaration> {
         self.declarations
             .iter()
             .find_map(|(candidate, declaration)| {
@@ -762,10 +732,7 @@ impl ParameterSet {
     ///
     /// Returns a structured error for an unknown parameter, duplicate
     /// argument, duplicate existing binding, or category mismatch.
-    pub fn bind_many<I, N>(
-        &mut self,
-        bindings: I,
-    ) -> Result<(), ParameterError>
+    pub fn bind_many<I, N>(&mut self, bindings: I) -> Result<(), ParameterError>
     where
         I: IntoIterator<Item = (N, ParameterValue)>,
         N: Into<String>,
@@ -831,9 +798,7 @@ impl ParameterSet {
                 declaration
                     .default_value()
                     .cloned()
-                    .map(|value| {
-                        (value, ParameterValueOrigin::DeclarationDefault)
-                    })
+                    .map(|value| (value, ParameterValueOrigin::DeclarationDefault))
             };
 
             let (value, origin) = match selected {
@@ -841,8 +806,7 @@ impl ParameterSet {
                 None => (
                     ParameterValue::Unresolved {
                         symbol: Some(name.as_str().to_owned()),
-                        reason: "no explicit binding or declaration default"
-                            .to_owned(),
+                        reason: "no explicit binding or declaration default".to_owned(),
                     },
                     ParameterValueOrigin::ExplicitBinding,
                 ),
@@ -862,8 +826,7 @@ impl ParameterSet {
             );
 
             if !declaration.constraints().is_empty() {
-                pending_constraints
-                    .insert(name.clone(), declaration.constraints().len());
+                pending_constraints.insert(name.clone(), declaration.constraints().len());
             }
         }
 
@@ -927,9 +890,7 @@ pub enum ParameterError {
 impl fmt::Display for ParameterError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str("parameter name must not be empty")
-            }
+            Self::EmptyName => formatter.write_str("parameter name must not be empty"),
             Self::EmptyTypeReference => {
                 formatter.write_str("parameter type reference must not be empty")
             }
@@ -990,14 +951,11 @@ mod tests {
     use super::*;
 
     fn value_parameter(name: &str) -> ParameterDeclaration {
-        ParameterDeclaration::new(name, ParameterKind::Value)
-            .expect("valid parameter declaration")
+        ParameterDeclaration::new(name, ParameterKind::Value).expect("valid parameter declaration")
     }
 
     fn width_value(name: &str) -> ParameterValue {
-        ParameterValue::Width(
-            BitWidth::symbol(name).expect("valid symbolic width"),
-        )
+        ParameterValue::Width(BitWidth::symbol(name).expect("valid symbolic width"))
     }
 
     #[test]
@@ -1030,15 +988,10 @@ mod tests {
             .declare(value_parameter("WIDTH"))
             .expect("declaration");
 
-        let result = parameters.bind_many([
-            ("WIDTH", width_value("W")),
-            ("MISSING", width_value("M")),
-        ]);
+        let result =
+            parameters.bind_many([("WIDTH", width_value("W")), ("MISSING", width_value("M"))]);
 
-        assert!(matches!(
-            result,
-            Err(ParameterError::UnknownParameter(_))
-        ));
+        assert!(matches!(result, Err(ParameterError::UnknownParameter(_))));
         assert!(parameters.bindings().is_empty());
     }
 
@@ -1051,10 +1004,7 @@ mod tests {
             .expect("declaration");
 
         assert!(matches!(
-            parameters.bind_many([
-                ("WIDTH", width_value("W1")),
-                ("WIDTH", width_value("W2")),
-            ]),
+            parameters.bind_many([("WIDTH", width_value("W1")), ("WIDTH", width_value("W2")),]),
             Err(ParameterError::DuplicateArgument(_))
         ));
 
@@ -1069,9 +1019,7 @@ mod tests {
             .with_default(width_value("DEFAULT_WIDTH"))
             .expect("default");
 
-        parameters
-            .declare(declaration)
-            .expect("declaration");
+        parameters.declare(declaration).expect("declaration");
 
         parameters
             .bind("WIDTH", width_value("SUPPLIED_WIDTH"))
@@ -1083,14 +1031,8 @@ mod tests {
             .get(&ParameterName::new("WIDTH").expect("name"))
             .expect("resolved parameter");
 
-        assert_eq!(
-            selected.origin(),
-            ParameterValueOrigin::ExplicitBinding
-        );
-        assert_eq!(
-            selected.value(),
-            &width_value("SUPPLIED_WIDTH")
-        );
+        assert_eq!(selected.origin(), ParameterValueOrigin::ExplicitBinding);
+        assert_eq!(selected.value(), &width_value("SUPPLIED_WIDTH"));
         assert!(plan.unresolved().is_empty());
     }
 
@@ -1136,12 +1078,9 @@ mod tests {
     #[test]
     fn constraints_remain_pending_until_evaluated_elsewhere() {
         let mut graph = ExprGraph::new();
-        let root = graph
-            .symbol("WIDTH")
-            .expect("symbol expression");
+        let root = graph.symbol("WIDTH").expect("symbol expression");
 
-        let expression =
-            ParameterExpression::new(graph, root).expect("expression");
+        let expression = ParameterExpression::new(graph, root).expect("expression");
 
         let constraint = ParameterConstraint::new(
             expression,
@@ -1177,15 +1116,13 @@ mod tests {
 
         let root = graph
             .insert(ExprKind::Binary {
-                operator:
-                    crate::hdl::hdlir::values::expressions::BinaryOperator::Add,
+                operator: crate::hdl::hdlir::values::expressions::BinaryOperator::Add,
                 lhs: left,
                 rhs: right,
             })
             .expect("binary expression");
 
-        let expression =
-            ParameterExpression::new(graph, root).expect("expression");
+        let expression = ParameterExpression::new(graph, root).expect("expression");
 
         let symbols = expression.referenced_symbols();
 
@@ -1197,8 +1134,7 @@ mod tests {
     #[test]
     fn type_parameters_require_type_references() {
         let declaration =
-            ParameterDeclaration::new("ELEMENT_TYPE", ParameterKind::Type)
-                .expect("type parameter");
+            ParameterDeclaration::new("ELEMENT_TYPE", ParameterKind::Type).expect("type parameter");
 
         let mut parameters = ParameterSet::new();
         parameters.declare(declaration).expect("declaration");

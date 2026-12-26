@@ -353,9 +353,7 @@ impl SchemaVersion {
     /// Returns whether this version is exactly equal to another version.
     #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 }
 
@@ -367,11 +365,7 @@ impl Default for SchemaVersion {
 
 impl fmt::Display for SchemaVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -555,9 +549,7 @@ impl fmt::Display for SchemaId {
         write!(
             formatter,
             "{}:{}@{}",
-            self.namespace,
-            self.kind,
-            self.version
+            self.namespace, self.kind, self.version
         )
     }
 }
@@ -748,11 +740,7 @@ pub struct SchemaHeader {
 impl SchemaHeader {
     /// Creates a schema header.
     #[must_use]
-    pub const fn new(
-        schema: SchemaId,
-        features: SchemaFeatures,
-        flags: SchemaFlags,
-    ) -> Self {
+    pub const fn new(schema: SchemaId, features: SchemaFeatures, flags: SchemaFlags) -> Self {
         Self {
             schema,
             features,
@@ -762,11 +750,7 @@ impl SchemaHeader {
 
     /// Creates a header for the current schema.
     #[must_use]
-    pub const fn current(
-        kind: DocumentKind,
-        features: SchemaFeatures,
-        flags: SchemaFlags,
-    ) -> Self {
+    pub const fn current(kind: DocumentKind, features: SchemaFeatures, flags: SchemaFlags) -> Self {
         Self::new(SchemaId::current(kind), features, flags)
     }
 
@@ -988,10 +972,7 @@ impl SchemaCompatibility {
     /// Returns whether the result permits direct decoding without migration.
     #[must_use]
     pub const fn allows_direct_decode(self) -> bool {
-        matches!(
-            self,
-            Self::Compatible | Self::CompatibleWithDegradation
-        )
+        matches!(self, Self::Compatible | Self::CompatibleWithDegradation)
     }
 
     /// Returns whether migration is required.
@@ -1003,10 +984,7 @@ impl SchemaCompatibility {
     /// Returns whether the result must prevent unconditional acceptance.
     #[must_use]
     pub const fn requires_additional_validation(self) -> bool {
-        matches!(
-            self,
-            Self::ConditionallyCompatible | Self::Unknown
-        )
+        matches!(self, Self::ConditionallyCompatible | Self::Unknown)
     }
 
     /// Returns whether the schema is definitively incompatible.
@@ -1049,10 +1027,7 @@ pub struct SchemaEnvelope {
 impl SchemaEnvelope {
     /// Creates an envelope.
     #[must_use]
-    pub const fn new(
-        header: SchemaHeader,
-        encoding: EncodingKind,
-    ) -> Self {
+    pub const fn new(header: SchemaHeader, encoding: EncodingKind) -> Self {
         Self { header, encoding }
     }
 
@@ -1064,10 +1039,7 @@ impl SchemaEnvelope {
         features: SchemaFeatures,
         flags: SchemaFlags,
     ) -> Self {
-        Self::new(
-            SchemaHeader::current(kind, features, flags),
-            encoding,
-        )
+        Self::new(SchemaHeader::current(kind, features, flags), encoding)
     }
 
     /// Returns the schema header.
@@ -1168,10 +1140,7 @@ impl SchemaValidation {
     /// Returns whether the schema is structurally acceptable.
     #[must_use]
     pub const fn is_valid(self) -> bool {
-        matches!(
-            self,
-            Self::Valid | Self::RequiresCompatibilityCheck
-        )
+        matches!(self, Self::Valid | Self::RequiresCompatibilityCheck)
     }
 
     /// Returns whether compatibility evaluation is still required.
@@ -1213,12 +1182,7 @@ pub const fn current_schema_envelope(
     features: SchemaFeatures,
     flags: SchemaFlags,
 ) -> SchemaEnvelope {
-    SchemaEnvelope::current(
-        kind,
-        encoding,
-        features,
-        flags,
-    )
+    SchemaEnvelope::current(kind, encoding, features, flags)
 }
 
 // =============================================================================
@@ -1244,9 +1208,7 @@ pub const fn current_schema_envelope(
 ///
 /// The function is deterministic and allocation-free.
 #[must_use]
-pub const fn validate_schema_header(
-    header: SchemaHeader,
-) -> SchemaValidation {
+pub const fn validate_schema_header(header: SchemaHeader) -> SchemaValidation {
     let version = header.version();
 
     // A zero major version is reserved for pre-production/experimental
@@ -1319,15 +1281,9 @@ mod tests {
 
     #[test]
     fn schema_id_is_deterministic() {
-        let first = SchemaId::new(
-            DocumentKind::Incident,
-            SchemaVersion::new(1, 0, 0),
-        );
+        let first = SchemaId::new(DocumentKind::Incident, SchemaVersion::new(1, 0, 0));
 
-        let second = SchemaId::new(
-            DocumentKind::Incident,
-            SchemaVersion::new(1, 0, 0),
-        );
+        let second = SchemaId::new(DocumentKind::Incident, SchemaVersion::new(1, 0, 0));
 
         assert_eq!(first, second);
         assert_eq!(
@@ -1403,28 +1359,15 @@ mod tests {
     fn current_header_can_describe_physical_resources() {
         let header = current_schema_header(
             DocumentKind::Checkpoint,
-            SchemaFeatures::PHYSICAL_QUBITS
-                .union(SchemaFeatures::RESOURCE_MAPPING),
-            SchemaFlags::DETERMINISTIC
-                .union(SchemaFlags::PERSISTABLE),
+            SchemaFeatures::PHYSICAL_QUBITS.union(SchemaFeatures::RESOURCE_MAPPING),
+            SchemaFlags::DETERMINISTIC.union(SchemaFlags::PERSISTABLE),
         );
 
-        assert_eq!(
-            header.kind(),
-            DocumentKind::Checkpoint
-        );
+        assert_eq!(header.kind(), DocumentKind::Checkpoint);
 
-        assert!(
-            header
-                .features()
-                .contains(SchemaFeatures::PHYSICAL_QUBITS)
-        );
+        assert!(header.features().contains(SchemaFeatures::PHYSICAL_QUBITS));
 
-        assert!(
-            header
-                .features()
-                .contains(SchemaFeatures::RESOURCE_MAPPING)
-        );
+        assert!(header.features().contains(SchemaFeatures::RESOURCE_MAPPING));
 
         assert!(header.is_deterministic());
     }
@@ -1438,15 +1381,9 @@ mod tests {
             SchemaFlags::DETERMINISTIC,
         );
 
-        assert_eq!(
-            envelope.encoding(),
-            EncodingKind::Binary
-        );
+        assert_eq!(envelope.encoding(), EncodingKind::Binary);
 
-        assert_eq!(
-            envelope.kind(),
-            DocumentKind::Incident
-        );
+        assert_eq!(envelope.kind(), DocumentKind::Incident);
     }
 
     #[test]
@@ -1457,19 +1394,13 @@ mod tests {
             SchemaFlags::DETERMINISTIC,
         );
 
-        assert_eq!(
-            validate_schema_header(header),
-            SchemaValidation::Valid
-        );
+        assert_eq!(validate_schema_header(header), SchemaValidation::Valid);
     }
 
     #[test]
     fn zero_major_requires_compatibility_check() {
         let header = SchemaHeader::new(
-            SchemaId::new(
-                DocumentKind::Incident,
-                SchemaVersion::new(0, 1, 0),
-            ),
+            SchemaId::new(DocumentKind::Incident, SchemaVersion::new(0, 1, 0)),
             SchemaFeatures::NONE,
             SchemaFlags::NONE,
         );
@@ -1482,25 +1413,13 @@ mod tests {
 
     #[test]
     fn compatibility_classification_is_not_execution_action() {
-        assert!(
-            SchemaCompatibility::Compatible
-                .allows_direct_decode()
-        );
+        assert!(SchemaCompatibility::Compatible.allows_direct_decode());
 
-        assert!(
-            SchemaCompatibility::CompatibleWithMigration
-                .requires_migration()
-        );
+        assert!(SchemaCompatibility::CompatibleWithMigration.requires_migration());
 
-        assert!(
-            SchemaCompatibility::Incompatible
-                .is_incompatible()
-        );
+        assert!(SchemaCompatibility::Incompatible.is_incompatible());
 
-        assert!(
-            SchemaCompatibility::Unknown
-                .requires_additional_validation()
-        );
+        assert!(SchemaCompatibility::Unknown.requires_additional_validation());
     }
 
     #[test]
@@ -1520,10 +1439,7 @@ mod tests {
 
     #[test]
     fn unknown_field_policy_defaults_to_reject() {
-        assert_eq!(
-            UnknownFieldPolicy::default(),
-            UnknownFieldPolicy::Reject
-        );
+        assert_eq!(UnknownFieldPolicy::default(), UnknownFieldPolicy::Reject);
     }
 
     #[test]

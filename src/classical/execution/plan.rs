@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -283,10 +282,7 @@ pub struct PlanStep {
 
 impl PlanStep {
     /// Construct a plan step with no dependencies.
-    pub fn new(
-        id: StepId,
-        operation_kind: impl Into<String>,
-    ) -> ExecutionPlanResult<Self> {
+    pub fn new(id: StepId, operation_kind: impl Into<String>) -> ExecutionPlanResult<Self> {
         let operation_kind = operation_kind.into();
 
         if !is_valid_identifier(&operation_kind) {
@@ -607,9 +603,7 @@ impl ExecutionPlan {
         self.topological_order_unchecked(&index_by_id)
     }
 
-    fn validate_without_cycle_check(
-        &self,
-    ) -> ExecutionPlanResult<BTreeMap<StepId, usize>> {
+    fn validate_without_cycle_check(&self) -> ExecutionPlanResult<BTreeMap<StepId, usize>> {
         if self.schema_version != EXECUTION_PLAN_SCHEMA_VERSION {
             return Err(ExecutionPlanError::UnsupportedSchemaVersion {
                 supplied: self.schema_version,
@@ -660,10 +654,7 @@ impl ExecutionPlan {
         let mut seen_demands = BTreeSet::new();
 
         for demand in &self.resource_demands {
-            if !seen_demands.insert((
-                demand.resource_class.clone(),
-                demand.unit.clone(),
-            )) {
+            if !seen_demands.insert((demand.resource_class.clone(), demand.unit.clone())) {
                 return Err(ExecutionPlanError::DuplicateResourceDemand {
                     resource_class: demand.resource_class.clone(),
                     unit: demand.unit.clone(),
@@ -735,8 +726,7 @@ fn is_valid_identifier(value: &str) -> bool {
     !value.is_empty()
         && value.bytes().any(|byte| byte.is_ascii_alphanumeric())
         && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(byte, b'.' | b'_' | b'-' | b':' | b'/')
+            byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-' | b':' | b'/')
         })
 }
 
@@ -808,8 +798,7 @@ mod tests {
 
     #[test]
     fn unknown_dependencies_are_rejected() {
-        let mut plan = ExecutionPlan::new("unknown-dependency.test")
-            .expect("valid plan");
+        let mut plan = ExecutionPlan::new("unknown-dependency.test").expect("valid plan");
 
         let mut current = step("current");
         current.depends_on(StepId::new("missing").expect("valid ID"));
@@ -823,8 +812,7 @@ mod tests {
 
     #[test]
     fn self_dependencies_are_rejected() {
-        let mut plan = ExecutionPlan::new("self-dependency.test")
-            .expect("valid plan");
+        let mut plan = ExecutionPlan::new("self-dependency.test").expect("valid plan");
 
         let mut current = step("current");
         current.depends_on(current.id().clone());
@@ -872,12 +860,10 @@ mod tests {
         let mut plan = ExecutionPlan::new("resource.test").expect("valid plan");
 
         plan.require_resource(
-            ResourceDemand::new("memory.bytes", "bytes", 1024)
-                .expect("valid resource demand"),
+            ResourceDemand::new("memory.bytes", "bytes", 1024).expect("valid resource demand"),
         );
         plan.require_resource(
-            ResourceDemand::new("memory.bytes", "bytes", 2048)
-                .expect("valid resource demand"),
+            ResourceDemand::new("memory.bytes", "bytes", 2048).expect("valid resource demand"),
         );
 
         assert!(matches!(
@@ -889,8 +875,8 @@ mod tests {
     #[test]
     fn large_quantities_are_not_reduced_to_machine_word_size() {
         let quantity = u128::MAX;
-        let demand = ResourceDemand::new("custom.resource", "units", quantity)
-            .expect("valid demand");
+        let demand =
+            ResourceDemand::new("custom.resource", "units", quantity).expect("valid demand");
 
         assert_eq!(demand.minimum(), u128::MAX);
     }

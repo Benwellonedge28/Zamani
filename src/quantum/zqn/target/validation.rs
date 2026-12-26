@@ -335,20 +335,11 @@
 use std::fmt;
 
 use super::capabilities::{
-    Capability,
-    CapabilityId,
-    CapabilityMatch,
-    CapabilityScope,
-    SupportLevel,
-    SupportRequirement,
-    TargetCapabilities,
-    TargetCapabilityPolicy,
+    Capability, CapabilityId, CapabilityMatch, CapabilityScope, SupportLevel, SupportRequirement,
+    TargetCapabilities, TargetCapabilityPolicy,
 };
 use super::requirements::{
-    ApproximationPolicy,
-    RequirementScope,
-    RequirementStrength,
-    TargetRequirements,
+    ApproximationPolicy, RequirementScope, RequirementStrength, TargetRequirements,
 };
 
 // =============================================================================
@@ -465,9 +456,7 @@ impl fmt::Display for ValidationCode {
             Self::NativeCapabilityRequired => "native capability required",
             Self::ApproximationExceeded => "approximation exceeds requested bound",
             Self::ApproximationNotAllowed => "approximation is not allowed",
-            Self::StatisticalGuaranteeInsufficient => {
-                "statistical guarantee is insufficient"
-            }
+            Self::StatisticalGuaranteeInsufficient => "statistical guarantee is insufficient",
             Self::InsufficientResources => "insufficient resources",
             Self::InconsistentResources => "inconsistent resource requirements",
             Self::InvalidResourceDeclaration => "invalid resource declaration",
@@ -479,9 +468,7 @@ impl fmt::Display for ValidationCode {
             Self::ContradictoryRequirements => "contradictory requirements",
             Self::ScopeMismatch => "scope mismatch",
             Self::UnsupportedScope => "unsupported scope",
-            Self::ExecutionGuaranteeUnavailable => {
-                "execution guarantee unavailable"
-            }
+            Self::ExecutionGuaranteeUnavailable => "execution guarantee unavailable",
             Self::PolicyConflict => "validation policy conflict",
         };
 
@@ -504,11 +491,7 @@ pub struct ValidationDiagnostic {
 impl ValidationDiagnostic {
     /// Creates a diagnostic.
     #[must_use]
-    pub fn new<S>(
-        code: ValidationCode,
-        severity: ValidationSeverity,
-        message: S,
-    ) -> Self
+    pub fn new<S>(code: ValidationCode, severity: ValidationSeverity, message: S) -> Self
     where
         S: Into<String>,
     {
@@ -543,9 +526,7 @@ impl fmt::Display for ValidationDiagnostic {
         write!(
             formatter,
             "[{:?}] {}: {}",
-            self.severity,
-            self.code,
-            self.message
+            self.severity, self.code, self.message
         )
     }
 }
@@ -646,14 +627,10 @@ impl ValidationReport {
     ) -> Self {
         let valid = !diagnostics.iter().any(|diagnostic| {
             diagnostic.severity().is_error()
-                || (warnings_are_errors
-                    && diagnostic.severity() == ValidationSeverity::Warning)
+                || (warnings_are_errors && diagnostic.severity() == ValidationSeverity::Warning)
         });
 
-        Self {
-            valid,
-            diagnostics,
-        }
+        Self { valid, diagnostics }
     }
 
     /// Returns whether validation succeeded.
@@ -675,21 +652,17 @@ impl ValidationReport {
     }
 
     /// Returns only error diagnostics.
-    pub fn errors(
-        &self,
-    ) -> impl Iterator<Item = &ValidationDiagnostic> {
+    pub fn errors(&self) -> impl Iterator<Item = &ValidationDiagnostic> {
         self.diagnostics
             .iter()
             .filter(|diagnostic| diagnostic.severity().is_error())
     }
 
     /// Returns only warnings.
-    pub fn warnings(
-        &self,
-    ) -> impl Iterator<Item = &ValidationDiagnostic> {
-        self.diagnostics.iter().filter(|diagnostic| {
-            diagnostic.severity() == ValidationSeverity::Warning
-        })
+    pub fn warnings(&self) -> impl Iterator<Item = &ValidationDiagnostic> {
+        self.diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.severity() == ValidationSeverity::Warning)
     }
 
     /// Returns the number of diagnostics.
@@ -788,8 +761,7 @@ pub fn validate_target(
     capabilities: &TargetCapabilities,
     policy: ValidationPolicy,
 ) -> Result<ValidationReport, TargetValidationError> {
-    validate_target_report(requirements, capabilities, policy)
-        .into_result()
+    validate_target_report(requirements, capabilities, policy).into_result()
 }
 
 /// Produces a complete validation report without converting failure into an
@@ -816,38 +788,20 @@ pub fn validate_target_report(
         ));
     }
 
-    if diagnostics.iter().any(|diagnostic| {
-        diagnostic.severity() == ValidationSeverity::Error
-    }) {
-        return ValidationReport::from_diagnostics(
-            diagnostics,
-            policy.warnings_are_errors,
-        );
+    if diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.severity() == ValidationSeverity::Error)
+    {
+        return ValidationReport::from_diagnostics(diagnostics, policy.warnings_are_errors);
     }
 
-    validate_capability_requirements(
-        requirements,
-        capabilities,
-        policy,
-        &mut diagnostics,
-    );
+    validate_capability_requirements(requirements, capabilities, policy, &mut diagnostics);
 
-    validate_resource_requirements(
-        requirements,
-        capabilities,
-        &mut diagnostics,
-    );
+    validate_resource_requirements(requirements, capabilities, &mut diagnostics);
 
-    validate_modality_requirements(
-        requirements,
-        capabilities,
-        &mut diagnostics,
-    );
+    validate_modality_requirements(requirements, capabilities, &mut diagnostics);
 
-    ValidationReport::from_diagnostics(
-        diagnostics,
-        policy.warnings_are_errors,
-    )
+    ValidationReport::from_diagnostics(diagnostics, policy.warnings_are_errors)
 }
 
 // =============================================================================
@@ -935,10 +889,7 @@ fn validate_capabilities_structure(
     }
 }
 
-fn validate_capability(
-    capability: &Capability,
-    diagnostics: &mut Vec<ValidationDiagnostic>,
-) {
+fn validate_capability(capability: &Capability, diagnostics: &mut Vec<ValidationDiagnostic>) {
     if !capability.support().is_valid() {
         diagnostics.push(ValidationDiagnostic::new(
             ValidationCode::InvalidCapabilityValue,
@@ -953,10 +904,7 @@ fn validate_capability(
     validate_capability_scope(capability.scope(), diagnostics);
 }
 
-fn validate_capability_scope(
-    scope: &CapabilityScope,
-    diagnostics: &mut Vec<ValidationDiagnostic>,
-) {
+fn validate_capability_scope(scope: &CapabilityScope, diagnostics: &mut Vec<ValidationDiagnostic>) {
     match scope {
         CapabilityScope::Global => {}
 
@@ -995,16 +943,11 @@ fn validate_capability_requirements(
     diagnostics: &mut Vec<ValidationDiagnostic>,
 ) {
     for requirement in requirements.capabilities() {
-        let result = capabilities.evaluate_with_policy(
-            requirement,
-            policy.capability_policy,
-        );
+        let result = capabilities.evaluate_with_policy(requirement, policy.capability_policy);
 
         push_capability_result(result, diagnostics);
 
-        if policy.require_exact_scope
-            && !has_exact_scope_match(capabilities, requirement.scope())
-        {
+        if policy.require_exact_scope && !has_exact_scope_match(capabilities, requirement.scope()) {
             diagnostics.push(ValidationDiagnostic::new(
                 ValidationCode::ScopeMismatch,
                 ValidationSeverity::Error,
@@ -1022,13 +965,9 @@ fn push_capability_result(
     diagnostics: &mut Vec<ValidationDiagnostic>,
 ) {
     match result {
-        super::capabilities::TargetCapabilityMatch::Satisfied {
-            ..
-        } => {}
+        super::capabilities::TargetCapabilityMatch::Satisfied { .. } => {}
 
-        super::capabilities::TargetCapabilityMatch::Approximate {
-            ..
-        } => {
+        super::capabilities::TargetCapabilityMatch::Approximate { .. } => {
             diagnostics.push(ValidationDiagnostic::new(
                 ValidationCode::ApproximationExceeded,
                 ValidationSeverity::Error,
@@ -1036,9 +975,7 @@ fn push_capability_result(
             ));
         }
 
-        super::capabilities::TargetCapabilityMatch::Missing {
-            requirement,
-        } => {
+        super::capabilities::TargetCapabilityMatch::Missing { requirement } => {
             diagnostics.push(ValidationDiagnostic::new(
                 ValidationCode::MissingCapability,
                 ValidationSeverity::Error,
@@ -1083,9 +1020,9 @@ fn has_exact_scope_match(
     capabilities: &TargetCapabilities,
     required_scope: &CapabilityScope,
 ) -> bool {
-    capabilities.iter().any(|capability| {
-        capability.scope() == required_scope
-    })
+    capabilities
+        .iter()
+        .any(|capability| capability.scope() == required_scope)
 }
 
 // =============================================================================
@@ -1117,11 +1054,7 @@ fn validate_resource_requirements(
     // capacity is supplied by another runtime/resource layer.
     //
     // Therefore this function only rejects explicit contradictions.
-    validate_explicit_resource_capabilities(
-        resources,
-        capabilities,
-        diagnostics,
-    );
+    validate_explicit_resource_capabilities(resources, capabilities, diagnostics);
 }
 
 fn validate_explicit_resource_capabilities(
@@ -1157,9 +1090,9 @@ fn validate_modality_requirements(
     diagnostics: &mut Vec<ValidationDiagnostic>,
 ) {
     for modality in requirements.modalities() {
-        let supported = capabilities.iter().any(|capability| {
-            capability_supports_modality(capability, modality.as_str())
-        });
+        let supported = capabilities
+            .iter()
+            .any(|capability| capability_supports_modality(capability, modality.as_str()));
 
         if !supported {
             diagnostics.push(ValidationDiagnostic::new(
@@ -1182,10 +1115,7 @@ fn validate_modality_requirements(
 ///
 /// A target capability must expose the modality through its semantic
 /// capability identifier or resource declaration.
-fn capability_supports_modality(
-    capability: &Capability,
-    modality: &str,
-) -> bool {
+fn capability_supports_modality(capability: &Capability, modality: &str) -> bool {
     match capability.id() {
         CapabilityId::NoiseModel
         | CapabilityId::NoiseChannel
@@ -1221,9 +1151,7 @@ fn capability_supports_modality(
             // accept an explicit modality declaration until the target
             // capability schema provides a first-class modality field.
             match capability.scope() {
-                CapabilityScope::Resource(resource) => {
-                    resource == modality
-                }
+                CapabilityScope::Resource(resource) => resource == modality,
                 _ => false,
             }
         }
@@ -1242,11 +1170,7 @@ pub fn validate_for_lowering(
     requirements: &TargetRequirements,
     capabilities: &TargetCapabilities,
 ) -> Result<ValidationReport, TargetValidationError> {
-    validate_target(
-        requirements,
-        capabilities,
-        ValidationPolicy::strict(),
-    )
+    validate_target(requirements, capabilities, ValidationPolicy::strict())
 }
 
 /// Performs native-only validation.
@@ -1256,11 +1180,7 @@ pub fn validate_native_target(
     requirements: &TargetRequirements,
     capabilities: &TargetCapabilities,
 ) -> Result<ValidationReport, TargetValidationError> {
-    validate_target(
-        requirements,
-        capabilities,
-        ValidationPolicy::native_only(),
-    )
+    validate_target(requirements, capabilities, ValidationPolicy::native_only())
 }
 
 /// Performs validation while allowing only explicitly declared approximation.
@@ -1314,10 +1234,7 @@ mod tests {
     fn default_policy_is_strict() {
         let policy = ValidationPolicy::default();
 
-        assert_eq!(
-            policy.capability_policy,
-            TargetCapabilityPolicy::ExactOnly
-        );
+        assert_eq!(policy.capability_policy, TargetCapabilityPolicy::ExactOnly);
         assert!(policy.reject_empty_target);
         assert!(policy.require_exact_scope);
     }
@@ -1327,20 +1244,14 @@ mod tests {
         let requirements = TargetRequirements::default();
         let capabilities = TargetCapabilities::new();
 
-        let report = validate_target_report(
-            &requirements,
-            &capabilities,
-            ValidationPolicy::strict(),
-        );
+        let report =
+            validate_target_report(&requirements, &capabilities, ValidationPolicy::strict());
 
         assert!(report.is_invalid());
         assert!(report
             .diagnostics()
             .iter()
-            .any(|diagnostic| {
-                diagnostic.code()
-                    == ValidationCode::InvalidCapabilities
-            }));
+            .any(|diagnostic| { diagnostic.code() == ValidationCode::InvalidCapabilities }));
     }
 
     #[test]
@@ -1371,10 +1282,7 @@ mod tests {
     fn policy_defaults_to_exact_only() {
         let policy = TargetCapabilityPolicy::default();
 
-        assert_eq!(
-            policy,
-            TargetCapabilityPolicy::ExactOnly
-        );
+        assert_eq!(policy, TargetCapabilityPolicy::ExactOnly);
         assert!(!policy.allows_approximate());
         assert!(policy.allows_emulation());
         assert!(!policy.requires_native());

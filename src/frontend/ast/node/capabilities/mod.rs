@@ -551,21 +551,16 @@ pub enum CapabilityAstError {
 impl fmt::Display for CapabilityAstError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyNamespace => formatter.write_str(
-                "capability namespace must not be empty",
-            ),
-            Self::EmptyName => formatter.write_str(
-                "capability name must not be empty",
-            ),
-            Self::MissingNamespaceSeparator => formatter.write_str(
-                "qualified capability identifier must contain a namespace separator",
-            ),
-            Self::InvalidVersionRange => formatter.write_str(
-                "capability version range has an invalid lower/upper bound",
-            ),
-            Self::EmptyPropertyName => formatter.write_str(
-                "capability property name must not be empty",
-            ),
+            Self::EmptyNamespace => formatter.write_str("capability namespace must not be empty"),
+            Self::EmptyName => formatter.write_str("capability name must not be empty"),
+            Self::MissingNamespaceSeparator => formatter
+                .write_str("qualified capability identifier must contain a namespace separator"),
+            Self::InvalidVersionRange => {
+                formatter.write_str("capability version range has an invalid lower/upper bound")
+            }
+            Self::EmptyPropertyName => {
+                formatter.write_str("capability property name must not be empty")
+            }
         }
     }
 }
@@ -631,9 +626,7 @@ impl CapabilityIdAst {
     /// namespace = zamani.quantum
     /// name      = mid_circuit_measurement
     /// ```
-    pub fn parse(
-        qualified: impl Into<String>,
-    ) -> Result<Self, CapabilityAstError> {
+    pub fn parse(qualified: impl Into<String>) -> Result<Self, CapabilityAstError> {
         let qualified = qualified.into();
 
         let separator = qualified
@@ -719,13 +712,7 @@ impl CapabilityVersionAst {
 
 impl fmt::Display for CapabilityVersionAst {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -773,18 +760,13 @@ impl CapabilityVersionConstraintAst {
 
     /// Tests whether a version satisfies this constraint.
     #[must_use]
-    pub const fn matches(
-        self,
-        version: CapabilityVersionAst,
-    ) -> bool {
+    pub const fn matches(self, version: CapabilityVersionAst) -> bool {
         match self {
             Self::Any => true,
             Self::Exact(required) => version == required,
             Self::AtLeast(required) => version >= required,
             Self::AtMost(required) => version <= required,
-            Self::Between { minimum, maximum } => {
-                version >= minimum && version <= maximum
-            }
+            Self::Between { minimum, maximum } => version >= minimum && version <= maximum,
         }
     }
 }
@@ -890,10 +872,7 @@ impl CapabilityRequirementAst {
     }
 
     /// Adds one property while preserving source insertion order.
-    pub fn push_property(
-        &mut self,
-        property: CapabilityPropertyAst,
-    ) {
+    pub fn push_property(&mut self, property: CapabilityPropertyAst) {
         self.properties.push(property);
     }
 
@@ -905,9 +884,7 @@ impl CapabilityRequirementAst {
 
     /// Returns the version constraint.
     #[must_use]
-    pub const fn version(
-        &self,
-    ) -> CapabilityVersionConstraintAst {
+    pub const fn version(&self) -> CapabilityVersionConstraintAst {
         self.version
     }
 
@@ -947,19 +924,13 @@ impl CapabilityDeclarationAst {
 
     /// Sets the declared semantic version.
     #[must_use]
-    pub const fn with_version(
-        mut self,
-        version: CapabilityVersionAst,
-    ) -> Self {
+    pub const fn with_version(mut self, version: CapabilityVersionAst) -> Self {
         self.version = Some(version);
         self
     }
 
     /// Adds one declaration property.
-    pub fn push_property(
-        &mut self,
-        property: CapabilityPropertyAst,
-    ) {
+    pub fn push_property(&mut self, property: CapabilityPropertyAst) {
         self.properties.push(property);
     }
 
@@ -971,9 +942,7 @@ impl CapabilityDeclarationAst {
 
     /// Returns the declared version, if present.
     #[must_use]
-    pub const fn version(
-        &self,
-    ) -> Option<CapabilityVersionAst> {
+    pub const fn version(&self) -> Option<CapabilityVersionAst> {
         self.version
     }
 
@@ -1007,10 +976,7 @@ impl CapabilityRequirementsAst {
     }
 
     /// Adds a capability requirement.
-    pub fn push(
-        &mut self,
-        requirement: CapabilityRequirementAst,
-    ) {
+    pub fn push(&mut self, requirement: CapabilityRequirementAst) {
         self.requirements.push(requirement);
     }
 
@@ -1033,17 +999,14 @@ impl CapabilityRequirementsAst {
     }
 
     /// Returns an iterator over requirements.
-    pub fn iter(
-        &self,
-    ) -> std::slice::Iter<'_, CapabilityRequirementAst> {
+    pub fn iter(&self) -> std::slice::Iter<'_, CapabilityRequirementAst> {
         self.requirements.iter()
     }
 }
 
 impl IntoIterator for CapabilityRequirementsAst {
     type Item = CapabilityRequirementAst;
-    type IntoIter =
-        std::vec::IntoIter<CapabilityRequirementAst>;
+    type IntoIter = std::vec::IntoIter<CapabilityRequirementAst>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.requirements.into_iter()
@@ -1052,8 +1015,7 @@ impl IntoIterator for CapabilityRequirementsAst {
 
 impl<'a> IntoIterator for &'a CapabilityRequirementsAst {
     type Item = &'a CapabilityRequirementAst;
-    type IntoIter =
-        std::slice::Iter<'a, CapabilityRequirementAst>;
+    type IntoIter = std::slice::Iter<'a, CapabilityRequirementAst>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.requirements.iter()
@@ -1076,10 +1038,7 @@ impl CapabilityDeclarationsAst {
     }
 
     /// Adds a capability declaration.
-    pub fn push(
-        &mut self,
-        declaration: CapabilityDeclarationAst,
-    ) {
+    pub fn push(&mut self, declaration: CapabilityDeclarationAst) {
         self.declarations.push(declaration);
     }
 
@@ -1102,17 +1061,14 @@ impl CapabilityDeclarationsAst {
     }
 
     /// Returns an iterator over declarations.
-    pub fn iter(
-        &self,
-    ) -> std::slice::Iter<'_, CapabilityDeclarationAst> {
+    pub fn iter(&self) -> std::slice::Iter<'_, CapabilityDeclarationAst> {
         self.declarations.iter()
     }
 }
 
 impl IntoIterator for CapabilityDeclarationsAst {
     type Item = CapabilityDeclarationAst;
-    type IntoIter =
-        std::vec::IntoIter<CapabilityDeclarationAst>;
+    type IntoIter = std::vec::IntoIter<CapabilityDeclarationAst>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.declarations.into_iter()
@@ -1121,8 +1077,7 @@ impl IntoIterator for CapabilityDeclarationsAst {
 
 impl<'a> IntoIterator for &'a CapabilityDeclarationsAst {
     type Item = &'a CapabilityDeclarationAst;
-    type IntoIter =
-        std::slice::Iter<'a, CapabilityDeclarationAst>;
+    type IntoIter = std::slice::Iter<'a, CapabilityDeclarationAst>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.declarations.iter()
@@ -1139,17 +1094,11 @@ mod tests {
 
     #[test]
     fn parses_qualified_capability() {
-        let capability =
-            CapabilityIdAst::parse(
-                "zamani.quantum.mid_circuit_measurement",
-            )
+        let capability = CapabilityIdAst::parse("zamani.quantum.mid_circuit_measurement")
             .expect("valid capability");
 
         assert_eq!(capability.namespace(), "zamani.quantum");
-        assert_eq!(
-            capability.name(),
-            "mid_circuit_measurement"
-        );
+        assert_eq!(capability.name(), "mid_circuit_measurement");
         assert_eq!(
             capability.qualified_name(),
             "zamani.quantum.mid_circuit_measurement"
@@ -1160,135 +1109,83 @@ mod tests {
     fn rejects_unqualified_capability() {
         let result = CapabilityIdAst::parse("measurement");
 
-        assert_eq!(
-            result,
-            Err(
-                CapabilityAstError::MissingNamespaceSeparator
-            )
-        );
+        assert_eq!(result, Err(CapabilityAstError::MissingNamespaceSeparator));
     }
 
     #[test]
     fn rejects_empty_namespace() {
-        let result =
-            CapabilityIdAst::new("", "measurement");
+        let result = CapabilityIdAst::new("", "measurement");
 
-        assert_eq!(
-            result,
-            Err(CapabilityAstError::EmptyNamespace)
-        );
+        assert_eq!(result, Err(CapabilityAstError::EmptyNamespace));
     }
 
     #[test]
     fn rejects_empty_name() {
-        let result =
-            CapabilityIdAst::new("zamani.quantum", "");
+        let result = CapabilityIdAst::new("zamani.quantum", "");
 
-        assert_eq!(
-            result,
-            Err(CapabilityAstError::EmptyName)
-        );
+        assert_eq!(result, Err(CapabilityAstError::EmptyName));
     }
 
     #[test]
     fn version_constraint_matches() {
-        let version =
-            CapabilityVersionAst::new(2, 1, 0);
+        let version = CapabilityVersionAst::new(2, 1, 0);
 
         let constraint =
-            CapabilityVersionConstraintAst::AtLeast(
-                CapabilityVersionAst::new(2, 0, 0),
-            );
+            CapabilityVersionConstraintAst::AtLeast(CapabilityVersionAst::new(2, 0, 0));
 
         assert!(constraint.matches(version));
     }
 
     #[test]
     fn invalid_version_range_is_rejected() {
-        let result =
-            CapabilityVersionConstraintAst::between(
-                CapabilityVersionAst::new(3, 0, 0),
-                CapabilityVersionAst::new(2, 0, 0),
-            );
-
-        assert_eq!(
-            result,
-            Err(CapabilityAstError::InvalidVersionRange)
+        let result = CapabilityVersionConstraintAst::between(
+            CapabilityVersionAst::new(3, 0, 0),
+            CapabilityVersionAst::new(2, 0, 0),
         );
+
+        assert_eq!(result, Err(CapabilityAstError::InvalidVersionRange));
     }
 
     #[test]
     fn property_requires_name() {
-        let result = CapabilityPropertyAst::new(
-            "",
-            CapabilityPropertyValueAst::Boolean(true),
-        );
+        let result = CapabilityPropertyAst::new("", CapabilityPropertyValueAst::Boolean(true));
 
-        assert_eq!(
-            result,
-            Err(CapabilityAstError::EmptyPropertyName)
-        );
+        assert_eq!(result, Err(CapabilityAstError::EmptyPropertyName));
     }
 
     #[test]
     fn requirement_preserves_property_order() {
         let capability =
-            CapabilityIdAst::new(
-                "zamani.quantum",
-                "dynamic_control",
-            )
-            .expect("valid capability");
+            CapabilityIdAst::new("zamani.quantum", "dynamic_control").expect("valid capability");
 
-        let first =
-            CapabilityPropertyAst::new(
-                "mode",
-                CapabilityPropertyValueAst::Text(
-                    String::from("adaptive"),
-                ),
-            )
-            .expect("valid property");
+        let first = CapabilityPropertyAst::new(
+            "mode",
+            CapabilityPropertyValueAst::Text(String::from("adaptive")),
+        )
+        .expect("valid property");
 
         let second =
-            CapabilityPropertyAst::new(
-                "enabled",
-                CapabilityPropertyValueAst::Boolean(true),
-            )
-            .expect("valid property");
+            CapabilityPropertyAst::new("enabled", CapabilityPropertyValueAst::Boolean(true))
+                .expect("valid property");
 
-        let mut requirement =
-            CapabilityRequirementAst::new(capability);
+        let mut requirement = CapabilityRequirementAst::new(capability);
 
         requirement.push_property(first);
         requirement.push_property(second);
 
-        assert_eq!(
-            requirement.properties()[0].name(),
-            "mode"
-        );
-        assert_eq!(
-            requirement.properties()[1].name(),
-            "enabled"
-        );
+        assert_eq!(requirement.properties()[0].name(), "mode");
+        assert_eq!(requirement.properties()[1].name(), "enabled");
     }
 
     #[test]
     fn requirement_collection_has_no_language_level_limit() {
-        let mut requirements =
-            CapabilityRequirementsAst::new();
+        let mut requirements = CapabilityRequirementsAst::new();
 
         for index in 0_u64..1024 {
-            let capability =
-                CapabilityIdAst::new(
-                    "test",
-                    format!("capability_{index}"),
-                )
+            let capability = CapabilityIdAst::new("test", format!("capability_{index}"))
                 .expect("valid capability");
 
-            requirements.push(
-                CapabilityRequirementAst::new(
-                    capability,
-                ),
-            );
+            requirements.push(CapabilityRequirementAst::new(capability));
         }
 
         assert_eq!(requirements.len(), 1024);
@@ -1297,17 +1194,11 @@ mod tests {
     #[test]
     fn declarations_are_deterministic() {
         let capability =
-            CapabilityIdAst::new(
-                "zamani.quantum",
-                "measurement",
-            )
-            .expect("valid capability");
+            CapabilityIdAst::new("zamani.quantum", "measurement").expect("valid capability");
 
-        let left =
-            CapabilityDeclarationAst::new(capability.clone());
+        let left = CapabilityDeclarationAst::new(capability.clone());
 
-        let right =
-            CapabilityDeclarationAst::new(capability);
+        let right = CapabilityDeclarationAst::new(capability);
 
         assert_eq!(left, right);
     }
@@ -1315,11 +1206,7 @@ mod tests {
     #[test]
     fn unicode_capability_names_are_supported() {
         let capability =
-            CapabilityIdAst::new(
-                "zamani.future",
-                "能力",
-            )
-            .expect("Unicode is valid source text");
+            CapabilityIdAst::new("zamani.future", "能力").expect("Unicode is valid source text");
 
         assert_eq!(capability.name(), "能力");
     }

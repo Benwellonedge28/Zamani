@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -60,18 +59,11 @@ use serde_json::Value;
 
 use crate::hybrid::contract::DomainInterfaceRef;
 use crate::hybrid::ids::{
-    CrossDomainValueId,
-    DomainInstanceId,
-    HybridDependencyId,
-    HybridEdgeId,
-    HybridGraphId,
-    HybridNodeId,
-    SynchronizationEventId,
+    CrossDomainValueId, DomainInstanceId, HybridDependencyId, HybridEdgeId, HybridGraphId,
+    HybridNodeId, SynchronizationEventId,
 };
 use crate::hybrid::version::{
-    HybridFormatVersion,
-    HybridSchemaVersion,
-    CURRENT_HYBRID_FORMAT_VERSION,
+    HybridFormatVersion, HybridSchemaVersion, CURRENT_HYBRID_FORMAT_VERSION,
     CURRENT_HYBRID_SCHEMA_VERSION,
 };
 
@@ -83,14 +75,12 @@ pub const HYBRID_DOCUMENT_KIND: &str = "zamani.hybrid";
 /// Current logical schema version.
 ///
 /// The authoritative version declaration lives in `version.rs`.
-pub const SCHEMA_VERSION: HybridSchemaVersion =
-    CURRENT_HYBRID_SCHEMA_VERSION;
+pub const SCHEMA_VERSION: HybridSchemaVersion = CURRENT_HYBRID_SCHEMA_VERSION;
 
 /// Current interchange format version.
 ///
 /// The authoritative version declaration lives in `version.rs`.
-pub const FORMAT_VERSION: HybridFormatVersion =
-    CURRENT_HYBRID_FORMAT_VERSION;
+pub const FORMAT_VERSION: HybridFormatVersion = CURRENT_HYBRID_FORMAT_VERSION;
 
 /// Versioned hybrid interchange document.
 ///
@@ -133,10 +123,7 @@ pub struct HybridDocument {
 impl HybridDocument {
     /// Creates a document using the current schema and format versions.
     #[must_use]
-    pub fn new(
-        metadata: DocumentMetadata,
-        composition: HybridComposition,
-    ) -> Self {
+    pub fn new(metadata: DocumentMetadata, composition: HybridComposition) -> Self {
         Self {
             kind: HYBRID_DOCUMENT_KIND.to_owned(),
             format_version: CURRENT_HYBRID_FORMAT_VERSION,
@@ -242,14 +229,8 @@ impl DocumentMetadata {
         require_non_empty("producer", &self.producer)?;
 
         validate_optional_string("document_id", self.document_id.as_deref())?;
-        validate_optional_string(
-            "producer_version",
-            self.producer_version.as_deref(),
-        )?;
-        validate_optional_string(
-            "language_version",
-            self.language_version.as_deref(),
-        )?;
+        validate_optional_string("producer_version", self.producer_version.as_deref())?;
+        validate_optional_string("language_version", self.language_version.as_deref())?;
 
         if let Some(digest) = &self.source_digest {
             digest.validate()?;
@@ -287,7 +268,11 @@ impl ArtifactDigest {
         require_non_empty("digest algorithm", &self.algorithm)?;
         require_non_empty("digest value", &self.value)?;
 
-        if self.algorithm.bytes().any(|byte| byte.is_ascii_whitespace()) {
+        if self
+            .algorithm
+            .bytes()
+            .any(|byte| byte.is_ascii_whitespace())
+        {
             return Err(SchemaError::InvalidField("digest algorithm"));
         }
 
@@ -695,14 +680,8 @@ impl CrossDomainValueRecord {
 
         require_non_empty("semantic type reference", &self.semantic_type)?;
         require_non_empty("ownership contract", &self.ownership_contract)?;
-        validate_optional_string(
-            "layout contract",
-            self.layout_contract.as_deref(),
-        )?;
-        validate_optional_string(
-            "transfer contract",
-            self.transfer_contract.as_deref(),
-        )?;
+        validate_optional_string("layout contract", self.layout_contract.as_deref())?;
+        validate_optional_string("transfer contract", self.transfer_contract.as_deref())?;
 
         let mut unique_consumers = HashSet::new();
 
@@ -756,10 +735,7 @@ impl SynchronizationRecord {
         }
 
         require_non_empty("synchronization kind", &self.kind)?;
-        validate_optional_string(
-            "ordering contract",
-            self.ordering_contract.as_deref(),
-        )?;
+        validate_optional_string("ordering contract", self.ordering_contract.as_deref())?;
 
         let mut unique_participants = HashSet::new();
 
@@ -876,90 +852,88 @@ pub enum SchemaError {
 impl fmt::Display for SchemaError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidDocumentKind =>
-                f.write_str("unrecognized hybrid document kind"),
+            Self::InvalidDocumentKind => f.write_str("unrecognized hybrid document kind"),
 
-            Self::UnsupportedFormatVersion { found, expected } =>
-                write!(f, "unsupported hybrid format version {found}; expected {expected}"),
+            Self::UnsupportedFormatVersion { found, expected } => write!(
+                f,
+                "unsupported hybrid format version {found}; expected {expected}"
+            ),
 
-            Self::UnsupportedSchemaVersion { found, expected } =>
-                write!(f, "unsupported hybrid schema version {found}; expected {expected}"),
+            Self::UnsupportedSchemaVersion { found, expected } => write!(
+                f,
+                "unsupported hybrid schema version {found}; expected {expected}"
+            ),
 
-            Self::InvalidField(field) =>
-                write!(f, "invalid value for field {field}"),
+            Self::InvalidField(field) => write!(f, "invalid value for field {field}"),
 
-            Self::EmptyField(field) =>
-                write!(f, "required field {field} is empty"),
+            Self::EmptyField(field) => write!(f, "required field {field} is empty"),
 
-            Self::InvalidDomainInterface =>
-                f.write_str("invalid domain interface reference"),
+            Self::InvalidDomainInterface => f.write_str("invalid domain interface reference"),
 
-            Self::ForeignGraphIdentity =>
-                f.write_str("an entity belongs to a different hybrid graph"),
+            Self::ForeignGraphIdentity => {
+                f.write_str("an entity belongs to a different hybrid graph")
+            }
 
-            Self::DuplicateDomainId =>
-                f.write_str("duplicate domain-instance identity"),
+            Self::DuplicateDomainId => f.write_str("duplicate domain-instance identity"),
 
-            Self::DuplicateNodeId =>
-                f.write_str("duplicate hybrid-node identity"),
+            Self::DuplicateNodeId => f.write_str("duplicate hybrid-node identity"),
 
-            Self::DuplicateEdgeId =>
-                f.write_str("duplicate hybrid-edge identity"),
+            Self::DuplicateEdgeId => f.write_str("duplicate hybrid-edge identity"),
 
-            Self::DuplicateDependencyId =>
-                f.write_str("duplicate dependency identity"),
+            Self::DuplicateDependencyId => f.write_str("duplicate dependency identity"),
 
-            Self::DuplicateValueId =>
-                f.write_str("duplicate cross-domain value identity"),
+            Self::DuplicateValueId => f.write_str("duplicate cross-domain value identity"),
 
-            Self::DuplicateSynchronizationId =>
-                f.write_str("duplicate synchronization-event identity"),
+            Self::DuplicateSynchronizationId => {
+                f.write_str("duplicate synchronization-event identity")
+            }
 
-            Self::DuplicateValueConsumer =>
-                f.write_str("duplicate consumer in a cross-domain value"),
+            Self::DuplicateValueConsumer => {
+                f.write_str("duplicate consumer in a cross-domain value")
+            }
 
-            Self::DuplicateSynchronizationParticipant =>
-                f.write_str("duplicate synchronization participant"),
+            Self::DuplicateSynchronizationParticipant => {
+                f.write_str("duplicate synchronization participant")
+            }
 
-            Self::DuplicateDeclaration =>
-                f.write_str("duplicate semantic declaration"),
+            Self::DuplicateDeclaration => f.write_str("duplicate semantic declaration"),
 
-            Self::DuplicateExtensionNamespace =>
-                f.write_str("duplicate extension namespace"),
+            Self::DuplicateExtensionNamespace => f.write_str("duplicate extension namespace"),
 
-            Self::DuplicateMetadataKey =>
-                f.write_str("duplicate metadata key"),
+            Self::DuplicateMetadataKey => f.write_str("duplicate metadata key"),
 
-            Self::UnknownDomainInstance =>
-                f.write_str("node references an unknown domain instance"),
+            Self::UnknownDomainInstance => {
+                f.write_str("node references an unknown domain instance")
+            }
 
-            Self::UnknownEdgeEndpoint =>
-                f.write_str("edge references an unknown node"),
+            Self::UnknownEdgeEndpoint => f.write_str("edge references an unknown node"),
 
-            Self::UnknownValueProducer =>
-                f.write_str("cross-domain value references an unknown producer"),
+            Self::UnknownValueProducer => {
+                f.write_str("cross-domain value references an unknown producer")
+            }
 
-            Self::UnknownValueConsumer =>
-                f.write_str("cross-domain value references an unknown consumer"),
+            Self::UnknownValueConsumer => {
+                f.write_str("cross-domain value references an unknown consumer")
+            }
 
-            Self::UnknownSynchronizationParticipant =>
-                f.write_str("synchronization references an unknown participant"),
+            Self::UnknownSynchronizationParticipant => {
+                f.write_str("synchronization references an unknown participant")
+            }
 
-            Self::SelfReferentialEdge =>
-                f.write_str("edge directly references itself as source and target"),
+            Self::SelfReferentialEdge => {
+                f.write_str("edge directly references itself as source and target")
+            }
 
-            Self::MissingRequiredSynchronizationParticipant =>
-                f.write_str("required synchronization has no participants"),
+            Self::MissingRequiredSynchronizationParticipant => {
+                f.write_str("required synchronization has no participants")
+            }
         }
     }
 }
 
 impl std::error::Error for SchemaError {}
 
-fn require_non_empty(
-    field: &'static str,
-    value: &str,
-) -> Result<(), SchemaError> {
+fn require_non_empty(field: &'static str, value: &str) -> Result<(), SchemaError> {
     if value.trim().is_empty() {
         return Err(SchemaError::EmptyField(field));
     }
@@ -967,10 +941,7 @@ fn require_non_empty(
     Ok(())
 }
 
-fn validate_optional_string(
-    field: &'static str,
-    value: Option<&str>,
-) -> Result<(), SchemaError> {
+fn validate_optional_string(field: &'static str, value: Option<&str>) -> Result<(), SchemaError> {
     if let Some(value) = value {
         require_non_empty(field, value)?;
     }
@@ -1057,23 +1028,16 @@ mod tests {
         let mut document = HybridDocument::new(metadata(), composition());
         document.kind = "other".to_owned();
 
-        assert_eq!(
-            document.validate(),
-            Err(SchemaError::InvalidDocumentKind)
-        );
+        assert_eq!(document.validate(), Err(SchemaError::InvalidDocumentKind));
     }
 
     #[test]
     fn metadata_graph_must_match_composition_graph() {
         let mut document = HybridDocument::new(metadata(), composition());
-        document.composition.graph_id =
-            HybridGraphId::new(2).expect("nonzero graph ID");
+        document.composition.graph_id = HybridGraphId::new(2).expect("nonzero graph ID");
 
         // Graph identity is validated at the document boundary too.
-        assert_eq!(
-            document.validate(),
-            Err(SchemaError::ForeignGraphIdentity)
-        );
+        assert_eq!(document.validate(), Err(SchemaError::ForeignGraphIdentity));
     }
 
     #[test]
@@ -1092,16 +1056,12 @@ mod tests {
             metadata: Vec::new(),
         });
 
-        assert_eq!(
-            graph.validate(),
-            Err(SchemaError::UnknownDomainInstance)
-        );
+        assert_eq!(graph.validate(), Err(SchemaError::UnknownDomainInstance));
     }
 
     #[test]
     fn graph_scoped_ids_cannot_cross_graph_boundaries() {
-        let foreign_graph =
-            HybridGraphId::new(9).expect("nonzero graph ID");
+        let foreign_graph = HybridGraphId::new(9).expect("nonzero graph ID");
 
         let node = HybridNodeRecord {
             id: HybridNodeId::new(GraphScopedId::new(
@@ -1128,11 +1088,9 @@ mod tests {
     fn serialization_round_trip_preserves_schema() {
         let document = HybridDocument::new(metadata(), composition());
 
-        let encoded =
-            serde_json::to_string(&document).expect("serialize document");
+        let encoded = serde_json::to_string(&document).expect("serialize document");
 
-        let decoded: HybridDocument =
-            serde_json::from_str(&encoded).expect("deserialize document");
+        let decoded: HybridDocument = serde_json::from_str(&encoded).expect("deserialize document");
 
         assert_eq!(decoded, document);
         assert!(decoded.validate().is_ok());
@@ -1153,9 +1111,6 @@ mod tests {
             },
         ];
 
-        assert_eq!(
-            document.validate(),
-            Err(SchemaError::DuplicateMetadataKey)
-        );
+        assert_eq!(document.validate(), Err(SchemaError::DuplicateMetadataKey));
     }
 }

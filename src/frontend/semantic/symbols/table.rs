@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -244,24 +243,14 @@ impl fmt::Display for SymbolTableError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyName => f.write_str("symbol name must not be empty"),
-            Self::EmptyNamespace => {
-                f.write_str("symbol namespace must not be empty")
-            }
-            Self::DuplicateId => {
-                f.write_str("symbol identity is already registered")
-            }
+            Self::EmptyNamespace => f.write_str("symbol namespace must not be empty"),
+            Self::DuplicateId => f.write_str("symbol identity is already registered"),
             Self::DuplicateName => {
                 f.write_str("symbol name already exists in this scope and namespace")
             }
-            Self::UnknownId => {
-                f.write_str("symbol identity is not registered")
-            }
-            Self::UnknownName => {
-                f.write_str("symbol name is not registered in this scope")
-            }
-            Self::InvariantViolation => {
-                f.write_str("symbol table index invariant was violated")
-            }
+            Self::UnknownId => f.write_str("symbol identity is not registered"),
+            Self::UnknownName => f.write_str("symbol name is not registered in this scope"),
+            Self::InvariantViolation => f.write_str("symbol table index invariant was violated"),
         }
     }
 }
@@ -318,10 +307,7 @@ where
     ///
     /// The operation checks both identity and scoped-name uniqueness before
     /// changing either index. A rejected insertion leaves the table unchanged.
-    pub fn insert(
-        &mut self,
-        record: SymbolRecord<Id, ScopeId, T>,
-    ) -> Result<(), SymbolTableError> {
+    pub fn insert(&mut self, record: SymbolRecord<Id, ScopeId, T>) -> Result<(), SymbolTableError> {
         let key = SymbolKey {
             scope: record.scope.clone(),
             namespace: record.namespace.clone(),
@@ -353,10 +339,7 @@ where
     /// Mutably access a symbol by declaration identity.
     ///
     /// Only the payload is mutable, preserving both index invariants.
-    pub fn get_mut(
-        &mut self,
-        id: &Id,
-    ) -> Option<&mut SymbolRecord<Id, ScopeId, T>> {
+    pub fn get_mut(&mut self, id: &Id) -> Option<&mut SymbolRecord<Id, ScopeId, T>> {
         self.by_id.get_mut(id)
     }
 
@@ -414,9 +397,7 @@ where
     }
 
     /// Iterate over every record in deterministic symbol-ID order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &SymbolRecord<Id, ScopeId, T>> {
+    pub fn iter(&self) -> impl Iterator<Item = &SymbolRecord<Id, ScopeId, T>> {
         self.by_id.values()
     }
 
@@ -426,10 +407,7 @@ where
     /// inconsistent, the operation returns an error instead of silently
     /// leaving an orphaned index entry.
     pub fn remove(&mut self, id: &Id) -> Result<T, SymbolTableError> {
-        let record = self
-            .by_id
-            .get(id)
-            .ok_or(SymbolTableError::UnknownId)?;
+        let record = self.by_id.get(id).ok_or(SymbolTableError::UnknownId)?;
 
         let key = SymbolKey {
             scope: record.scope.clone(),
@@ -457,10 +435,7 @@ where
     /// `symbols/scopes.rs`. This method only removes the scope's records.
     ///
     /// The returned payloads follow deterministic symbol-ID order.
-    pub fn remove_scope(
-        &mut self,
-        scope: &ScopeId,
-    ) -> Result<Vec<T>, SymbolTableError> {
+    pub fn remove_scope(&mut self, scope: &ScopeId) -> Result<Vec<T>, SymbolTableError> {
         let ids: Vec<Id> = self
             .by_id
             .values()
@@ -568,8 +543,7 @@ mod tests {
         name: &str,
         value: &'static str,
     ) -> SymbolRecord<u64, u64, &'static str> {
-        SymbolRecord::new(id, scope, namespace(ns), name, value)
-            .expect("valid symbol record")
+        SymbolRecord::new(id, scope, namespace(ns), name, value).expect("valid symbol record")
     }
 
     #[test]
@@ -602,7 +576,9 @@ mod tests {
         );
 
         assert_eq!(table.len(), 1);
-        assert!(table.lookup_exact(&10, &namespace("value"), "second").is_none());
+        assert!(table
+            .lookup_exact(&10, &namespace("value"), "second")
+            .is_none());
         table.validate_invariants().expect("consistent indexes");
     }
 
@@ -679,7 +655,9 @@ mod tests {
 
         assert_eq!(table.remove(&1), Ok("payload"));
         assert!(table.get(&1).is_none());
-        assert!(table.lookup_exact(&10, &namespace("value"), "item").is_none());
+        assert!(table
+            .lookup_exact(&10, &namespace("value"), "item")
+            .is_none());
         assert!(table.is_empty());
         table.validate_invariants().expect("consistent indexes");
     }
@@ -740,11 +718,17 @@ mod tests {
         let mut left = Table::new();
         let mut right = Table::new();
 
-        left.insert(record(2, 10, "value", "b", "b")).expect("insert");
-        left.insert(record(1, 10, "value", "a", "a")).expect("insert");
+        left.insert(record(2, 10, "value", "b", "b"))
+            .expect("insert");
+        left.insert(record(1, 10, "value", "a", "a"))
+            .expect("insert");
 
-        right.insert(record(1, 10, "value", "a", "a")).expect("insert");
-        right.insert(record(2, 10, "value", "b", "b")).expect("insert");
+        right
+            .insert(record(1, 10, "value", "a", "a"))
+            .expect("insert");
+        right
+            .insert(record(2, 10, "value", "b", "b"))
+            .expect("insert");
 
         let left_ids: Vec<_> = left.iter().map(SymbolRecord::id).copied().collect();
         let right_ids: Vec<_> = right.iter().map(SymbolRecord::id).copied().collect();

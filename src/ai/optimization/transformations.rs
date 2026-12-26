@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -145,9 +144,7 @@ pub struct TransformationId(Arc<str>);
 
 impl TransformationId {
     /// Creates a transformation identity.
-    pub fn new(
-        value: impl AsRef<str>,
-    ) -> Result<Self, TransformationError> {
+    pub fn new(value: impl AsRef<str>) -> Result<Self, TransformationError> {
         let value = value.as_ref();
 
         validate_identity(value)?;
@@ -173,16 +170,7 @@ impl fmt::Display for TransformationId {
 // ============================================================================
 
 /// Version of a transformation contract.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct TransformationVersion {
     major: u64,
     minor: u64,
@@ -191,11 +179,7 @@ pub struct TransformationVersion {
 
 impl TransformationVersion {
     #[must_use]
-    pub const fn new(
-        major: u64,
-        minor: u64,
-        patch: u64,
-    ) -> Self {
+    pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
         Self {
             major,
             minor,
@@ -224,16 +208,7 @@ impl TransformationVersion {
 // ============================================================================
 
 /// Classification of an AI transformation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[non_exhaustive]
 pub enum TransformationKind {
     /// Changes graph structure without intentionally changing semantics.
@@ -266,16 +241,7 @@ pub enum TransformationKind {
 // ============================================================================
 
 /// Logical phase in which a transformation may be considered.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[non_exhaustive]
 pub enum TransformationPhase {
     Initial,
@@ -385,16 +351,7 @@ impl Default for TransformationPolicy {
 /// The revision is supplied by the canonical graph adapter.
 ///
 /// It is not a hardware or execution identifier.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct GraphRevision(u128);
 
 impl GraphRevision {
@@ -600,19 +557,13 @@ where
 
     /// Sets a human-readable explanation.
     #[must_use]
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = description.into();
         self
     }
 
     /// Adds an edit.
-    pub fn push(
-        &mut self,
-        edit: GraphEdit<N, E>,
-    ) -> Result<(), TransformationError> {
+    pub fn push(&mut self, edit: GraphEdit<N, E>) -> Result<(), TransformationError> {
         self.edits
             .try_reserve(1)
             .map_err(|_| TransformationError::AllocationFailed)?;
@@ -622,10 +573,7 @@ where
     }
 
     /// Marks a node as affected.
-    pub fn affect(
-        &mut self,
-        node: N,
-    ) -> Result<(), TransformationError> {
+    pub fn affect(&mut self, node: N) -> Result<(), TransformationError> {
         self.affected_nodes
             .try_reserve(1)
             .map_err(|_| TransformationError::AllocationFailed)?;
@@ -677,10 +625,7 @@ pub trait Transformation<G: TransformationGraph> {
     fn plan(
         &self,
         graph: &G,
-    ) -> Result<
-        Vec<TransformationPlan<G::Node, G::Edge>>,
-        TransformationError,
-    >;
+    ) -> Result<Vec<TransformationPlan<G::Node, G::Edge>>, TransformationError>;
 }
 
 // ============================================================================
@@ -812,10 +757,7 @@ pub struct TransformationReport {
 }
 
 impl TransformationReport {
-    fn planned(
-        transformation: TransformationId,
-        edit_count: usize,
-    ) -> Self {
+    fn planned(transformation: TransformationId, edit_count: usize) -> Self {
         Self {
             transformation,
             outcome: TransformationOutcome::Planned,
@@ -862,15 +804,9 @@ impl TransformationEngine {
         }
 
         let result = if policy.require_legality_validation {
-            legality.validate(
-                graph,
-                plan,
-                &policy.preservation,
-            )
+            legality.validate(graph, plan, &policy.preservation)
         } else {
-            LegalityResult::incomplete(
-                "legality validation was not performed",
-            )
+            LegalityResult::incomplete("legality validation was not performed")
         };
 
         if !result.is_certified_legal() {
@@ -885,10 +821,8 @@ impl TransformationEngine {
             return Err(TransformationError::IncompleteCommit);
         }
 
-        let mut report = TransformationReport::planned(
-            plan.transformation.clone(),
-            plan.edit_count(),
-        );
+        let mut report =
+            TransformationReport::planned(plan.transformation.clone(), plan.edit_count());
 
         report.outcome = TransformationOutcome::Committed;
         report.committed_revision = Some(committed.revision);
@@ -925,9 +859,7 @@ impl BypassTransparentNode {
     /// Creates the built-in transformation.
     pub fn new() -> Result<Self, TransformationError> {
         Ok(Self {
-            id: TransformationId::new(
-                "zamani.ai.optimization.bypass_transparent_node",
-            )?,
+            id: TransformationId::new("zamani.ai.optimization.bypass_transparent_node")?,
             version: TransformationVersion::new(1, 0, 0),
             policy: TransformationPolicy::default(),
         })
@@ -946,18 +878,14 @@ impl BypassTransparentNode {
     pub fn plan_candidates<G>(
         &self,
         graph: &G,
-    ) -> Result<
-        Vec<TransformationPlan<G::Node, G::Edge>>,
-        TransformationError,
-    >
+    ) -> Result<Vec<TransformationPlan<G::Node, G::Edge>>, TransformationError>
     where
         G: TransformationGraph,
     {
         let nodes = graph.nodes();
         let edges = graph.edges();
 
-        let declared: BTreeSet<G::Node> =
-            nodes.iter().cloned().collect();
+        let declared: BTreeSet<G::Node> = nodes.iter().cloned().collect();
 
         if declared.len() != nodes.len() {
             return Err(TransformationError::InvalidGraph(
@@ -965,33 +893,23 @@ impl BypassTransparentNode {
             ));
         }
 
-        let mut incoming: BTreeMap<G::Node, Vec<G::Edge>> =
-            BTreeMap::new();
+        let mut incoming: BTreeMap<G::Node, Vec<G::Edge>> = BTreeMap::new();
 
-        let mut outgoing: BTreeMap<G::Node, Vec<G::Edge>> =
-            BTreeMap::new();
+        let mut outgoing: BTreeMap<G::Node, Vec<G::Edge>> = BTreeMap::new();
 
         for edge in &edges {
             let source = graph.source(edge);
             let destination = graph.destination(edge);
 
-            if !declared.contains(&source)
-                || !declared.contains(&destination)
-            {
+            if !declared.contains(&source) || !declared.contains(&destination) {
                 return Err(TransformationError::InvalidGraph(
                     "edge references an undeclared node",
                 ));
             }
 
-            incoming
-                .entry(destination)
-                .or_default()
-                .push(edge.clone());
+            incoming.entry(destination).or_default().push(edge.clone());
 
-            outgoing
-                .entry(source)
-                .or_default()
-                .push(edge.clone());
+            outgoing.entry(source).or_default().push(edge.clone());
         }
 
         let mut plans = Vec::new();
@@ -1029,17 +947,11 @@ impl BypassTransparentNode {
                 continue;
             }
 
-            let Some(composed) = graph.compose_edges(
-                incoming_edge,
-                outgoing_edge,
-                &node,
-            ) else {
+            let Some(composed) = graph.compose_edges(incoming_edge, outgoing_edge, &node) else {
                 continue;
             };
 
-            if graph.source(&composed) != source
-                || graph.destination(&composed) != destination
-            {
+            if graph.source(&composed) != source || graph.destination(&composed) != destination {
                 return Err(TransformationError::InvalidComposition);
             }
 
@@ -1049,17 +961,11 @@ impl BypassTransparentNode {
                 graph.revision(),
                 TransformationPhase::GraphSimplification,
             )
-            .with_description(
-                "Bypass an explicitly transparent intermediate node",
-            );
+            .with_description("Bypass an explicitly transparent intermediate node");
 
-            builder.push(GraphEdit::RemoveEdge(
-                incoming_edge.clone(),
-            ))?;
+            builder.push(GraphEdit::RemoveEdge(incoming_edge.clone()))?;
 
-            builder.push(GraphEdit::RemoveEdge(
-                outgoing_edge.clone(),
-            ))?;
+            builder.push(GraphEdit::RemoveEdge(outgoing_edge.clone()))?;
 
             builder.push(GraphEdit::AddEdge(composed))?;
 
@@ -1107,10 +1013,7 @@ where
     fn plan(
         &self,
         graph: &G,
-    ) -> Result<
-        Vec<TransformationPlan<G::Node, G::Edge>>,
-        TransformationError,
-    > {
+    ) -> Result<Vec<TransformationPlan<G::Node, G::Edge>>, TransformationError> {
         self.plan_candidates(graph)
     }
 }
@@ -1156,33 +1059,21 @@ pub enum TransformationError {
 impl fmt::Display for TransformationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidIdentity => {
-                f.write_str("invalid transformation identity")
-            }
+            Self::InvalidIdentity => f.write_str("invalid transformation identity"),
 
-            Self::MissingDescription => {
-                f.write_str("transformation description is required")
-            }
+            Self::MissingDescription => f.write_str("transformation description is required"),
 
-            Self::AllocationFailed => {
-                f.write_str("transformation allocation failed")
-            }
+            Self::AllocationFailed => f.write_str("transformation allocation failed"),
 
-            Self::EmptyPlan => {
-                f.write_str("transformation plan contains no edits")
-            }
+            Self::EmptyPlan => f.write_str("transformation plan contains no edits"),
 
-            Self::StalePlan => {
-                f.write_str("transformation plan references a stale graph revision")
-            }
+            Self::StalePlan => f.write_str("transformation plan references a stale graph revision"),
 
             Self::InvalidComposition => {
                 f.write_str("composed edge does not preserve its endpoints")
             }
 
-            Self::IncompleteCommit => {
-                f.write_str("graph adapter reported an incomplete commit")
-            }
+            Self::IncompleteCommit => f.write_str("graph adapter reported an incomplete commit"),
 
             Self::InvalidGraph(reason) => {
                 write!(f, "invalid transformation graph: {reason}")
@@ -1204,10 +1095,7 @@ impl fmt::Display for TransformationError {
                 transformation,
                 reason,
             } => {
-                write!(
-                    f,
-                    "transformation {transformation} failed: {reason}"
-                )
+                write!(f, "transformation {transformation} failed: {reason}")
             }
         }
     }
@@ -1219,13 +1107,8 @@ impl Error for TransformationError {}
 // INTERNAL VALIDATION
 // ============================================================================
 
-fn validate_identity(
-    value: &str,
-) -> Result<(), TransformationError> {
-    if value.is_empty()
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
+fn validate_identity(value: &str) -> Result<(), TransformationError> {
+    if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
         return Err(TransformationError::InvalidIdentity);
     }
 
@@ -1284,15 +1167,8 @@ mod tests {
             self.transparent.contains(node)
         }
 
-        fn compose_edges(
-            &self,
-            incoming: &Edge,
-            outgoing: &Edge,
-            removed: &Node,
-        ) -> Option<Edge> {
-            if incoming.destination != *removed
-                || outgoing.source != *removed
-            {
+        fn compose_edges(&self, incoming: &Edge, outgoing: &Edge, removed: &Node) -> Option<Edge> {
+            if incoming.destination != *removed || outgoing.source != *removed {
                 return None;
             }
 
@@ -1320,10 +1196,7 @@ mod tests {
         Node(value)
     }
 
-    fn edge(
-        source: &'static str,
-        destination: &'static str,
-    ) -> Edge {
+    fn edge(source: &'static str, destination: &'static str) -> Edge {
         Edge {
             source: node(source),
             destination: node(destination),
@@ -1336,15 +1209,8 @@ mod tests {
 
         TestGraph {
             revision: GraphRevision::new(1),
-            nodes: vec![
-                node("input"),
-                node("middle"),
-                node("output"),
-            ],
-            edges: vec![
-                edge("input", "middle"),
-                edge("middle", "output"),
-            ],
+            nodes: vec![node("input"), node("middle"), node("output")],
+            edges: vec![edge("input", "middle"), edge("middle", "output")],
             transparent,
         }
     }
@@ -1374,15 +1240,9 @@ mod tests {
     fn legality_requires_complete_validation() {
         assert!(LegalityResult::valid().is_certified_legal());
 
-        assert!(
-            !LegalityResult::incomplete("unknown")
-                .is_certified_legal()
-        );
+        assert!(!LegalityResult::incomplete("unknown").is_certified_legal());
 
-        assert!(
-            !LegalityResult::rejected("illegal")
-                .is_certified_legal()
-        );
+        assert!(!LegalityResult::rejected("illegal").is_certified_legal());
     }
 
     #[test]
@@ -1391,8 +1251,7 @@ mod tests {
 
         let before = graph.edges.clone();
 
-        let transformation =
-            BypassTransparentNode::new().unwrap();
+        let transformation = BypassTransparentNode::new().unwrap();
 
         let plans = transformation.plan(&graph).unwrap();
 
@@ -1404,8 +1263,7 @@ mod tests {
     fn bypass_produces_complete_edit_sequence() {
         let graph = graph();
 
-        let transformation =
-            BypassTransparentNode::new().unwrap();
+        let transformation = BypassTransparentNode::new().unwrap();
 
         let plans = transformation.plan(&graph).unwrap();
 
@@ -1419,10 +1277,7 @@ mod tests {
         assert!(plan.affected_nodes().contains(&node("middle")));
         assert!(plan.affected_nodes().contains(&node("output")));
 
-        assert_eq!(
-            plan.source_revision(),
-            GraphRevision::new(1)
-        );
+        assert_eq!(plan.source_revision(), GraphRevision::new(1));
     }
 
     #[test]
@@ -1431,8 +1286,7 @@ mod tests {
 
         graph.transparent.clear();
 
-        let transformation =
-            BypassTransparentNode::new().unwrap();
+        let transformation = BypassTransparentNode::new().unwrap();
 
         let plans = transformation.plan(&graph).unwrap();
 
@@ -1447,8 +1301,7 @@ mod tests {
 
         graph.edges.push(edge("second_input", "middle"));
 
-        let transformation =
-            BypassTransparentNode::new().unwrap();
+        let transformation = BypassTransparentNode::new().unwrap();
 
         let plans = transformation.plan(&graph).unwrap();
 
@@ -1463,8 +1316,7 @@ mod tests {
 
         graph.edges.push(edge("middle", "second_output"));
 
-        let transformation =
-            BypassTransparentNode::new().unwrap();
+        let transformation = BypassTransparentNode::new().unwrap();
 
         let plans = transformation.plan(&graph).unwrap();
 
@@ -1503,27 +1355,16 @@ mod tests {
                 self.0.is_transparent(node)
             }
 
-            fn compose_edges(
-                &self,
-                _: &Edge,
-                _: &Edge,
-                _: &Node,
-            ) -> Option<Edge> {
+            fn compose_edges(&self, _: &Edge, _: &Edge, _: &Node) -> Option<Edge> {
                 None
             }
         }
 
         let graph = NonComposableGraph(graph());
 
-        let transformation =
-            BypassTransparentNode::new().unwrap();
+        let transformation = BypassTransparentNode::new().unwrap();
 
-        assert!(
-            transformation
-                .plan(&graph)
-                .unwrap()
-                .is_empty()
-        );
+        assert!(transformation.plan(&graph).unwrap().is_empty());
     }
 
     #[test]

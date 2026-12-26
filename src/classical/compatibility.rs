@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -186,11 +185,7 @@ impl PartialOrd for CompatibilityVersion {
 
 impl fmt::Display for CompatibilityVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -217,10 +212,7 @@ impl fmt::Display for CompatibilityDescriptorError {
                 write!(formatter, "invalid feature identifier: {value:?}")
             }
             Self::FeatureDeclaredAsRequiredAndOptional(value) => {
-                write!(
-                    formatter,
-                    "feature is both required and optional: {value}"
-                )
+                write!(formatter, "feature is both required and optional: {value}")
             }
         }
     }
@@ -258,19 +250,12 @@ impl CompatibilityDescriptor {
             return Err(CompatibilityDescriptorError::InvalidDomain(domain));
         }
 
-        let required_features =
-            collect_valid_features(required_features)?;
-        let optional_features =
-            collect_valid_features(optional_features)?;
+        let required_features = collect_valid_features(required_features)?;
+        let optional_features = collect_valid_features(optional_features)?;
 
-        if let Some(feature) = required_features
-            .intersection(&optional_features)
-            .next()
-        {
+        if let Some(feature) = required_features.intersection(&optional_features).next() {
             return Err(
-                CompatibilityDescriptorError::FeatureDeclaredAsRequiredAndOptional(
-                    feature.clone(),
-                ),
+                CompatibilityDescriptorError::FeatureDeclaredAsRequiredAndOptional(feature.clone()),
             );
         }
 
@@ -394,10 +379,7 @@ impl CompatibilityStatus {
     /// Returns whether the artifact may proceed without migration.
     #[must_use]
     pub const fn is_compatible(self) -> bool {
-        matches!(
-            self,
-            Self::Compatible | Self::CompatibleWithWarnings
-        )
+        matches!(self, Self::Compatible | Self::CompatibleWithWarnings)
     }
 }
 
@@ -432,24 +414,12 @@ impl CompatibilityIssueCode {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::DomainMismatch => "classical.compatibility.domain_mismatch",
-            Self::ContractMajorMismatch => {
-                "classical.compatibility.contract_major_mismatch"
-            }
-            Self::ContractVersionTooNew => {
-                "classical.compatibility.contract_version_too_new"
-            }
-            Self::SemanticMajorMismatch => {
-                "classical.compatibility.semantic_major_mismatch"
-            }
-            Self::SemanticVersionTooNew => {
-                "classical.compatibility.semantic_version_too_new"
-            }
-            Self::MissingRequiredFeature => {
-                "classical.compatibility.missing_required_feature"
-            }
-            Self::MissingOptionalFeature => {
-                "classical.compatibility.missing_optional_feature"
-            }
+            Self::ContractMajorMismatch => "classical.compatibility.contract_major_mismatch",
+            Self::ContractVersionTooNew => "classical.compatibility.contract_version_too_new",
+            Self::SemanticMajorMismatch => "classical.compatibility.semantic_major_mismatch",
+            Self::SemanticVersionTooNew => "classical.compatibility.semantic_version_too_new",
+            Self::MissingRequiredFeature => "classical.compatibility.missing_required_feature",
+            Self::MissingOptionalFeature => "classical.compatibility.missing_optional_feature",
         }
     }
 
@@ -681,9 +651,9 @@ fn collect_valid_features(
 
     for feature in features {
         if !is_valid_identifier(&feature) {
-            return Err(
-                CompatibilityDescriptorError::InvalidFeatureIdentifier(feature),
-            );
+            return Err(CompatibilityDescriptorError::InvalidFeatureIdentifier(
+                feature,
+            ));
         }
 
         result.insert(feature);
@@ -710,15 +680,13 @@ fn is_valid_identifier(value: &str) -> bool {
     value.split('.').all(|component| {
         let mut chars = component.chars();
 
-        matches!(
-            chars.next(),
-            Some('a'..='z' | 'A'..='Z' | '_')
-        ) && chars.all(|character| {
-            matches!(
-                character,
-                'a'..='z' | 'A'..='Z' | '0'..='9' | '_' | '-'
-            )
-        })
+        matches!(chars.next(), Some('a'..='z' | 'A'..='Z' | '_'))
+            && chars.all(|character| {
+                matches!(
+                    character,
+                    'a'..='z' | 'A'..='Z' | '0'..='9' | '_' | '-'
+                )
+            })
     })
 }
 
@@ -782,17 +750,8 @@ mod tests {
 
     #[test]
     fn accepts_older_minor_contract_and_semantics_versions() {
-        let artifact = descriptor(
-            version(2, 3, 9),
-            version(4, 1, 0),
-            &[],
-            &[],
-        );
-        let consumer = profile(
-            version(2, 5, 0),
-            version(4, 2, 0),
-            &[],
-        );
+        let artifact = descriptor(version(2, 3, 9), version(4, 1, 0), &[], &[]);
+        let consumer = profile(version(2, 5, 0), version(4, 2, 0), &[]);
 
         assert!(assess_compatibility(&artifact, &consumer).is_compatible());
     }
@@ -805,9 +764,10 @@ mod tests {
         let report = assess_compatibility(&artifact, &consumer);
 
         assert_eq!(report.status(), CompatibilityStatus::Incompatible);
-        assert!(report.issues().iter().any(|issue| {
-            issue.code() == CompatibilityIssueCode::ContractMajorMismatch
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.code() == CompatibilityIssueCode::ContractMajorMismatch }));
     }
 
     #[test]
@@ -818,9 +778,10 @@ mod tests {
         let report = assess_compatibility(&artifact, &consumer);
 
         assert!(!report.is_compatible());
-        assert!(report.issues().iter().any(|issue| {
-            issue.code() == CompatibilityIssueCode::ContractVersionTooNew
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.code() == CompatibilityIssueCode::ContractVersionTooNew }));
     }
 
     #[test]
@@ -831,9 +792,10 @@ mod tests {
         let report = assess_compatibility(&artifact, &consumer);
 
         assert!(!report.is_compatible());
-        assert!(report.issues().iter().any(|issue| {
-            issue.code() == CompatibilityIssueCode::SemanticMajorMismatch
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.code() == CompatibilityIssueCode::SemanticMajorMismatch }));
     }
 
     #[test]
@@ -849,9 +811,10 @@ mod tests {
         let report = assess_compatibility(&artifact, &consumer);
 
         assert_eq!(report.status(), CompatibilityStatus::Incompatible);
-        assert!(report.issues().iter().any(|issue| {
-            issue.code() == CompatibilityIssueCode::MissingRequiredFeature
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.code() == CompatibilityIssueCode::MissingRequiredFeature }));
     }
 
     #[test]
@@ -866,10 +829,7 @@ mod tests {
 
         let report = assess_compatibility(&artifact, &consumer);
 
-        assert_eq!(
-            report.status(),
-            CompatibilityStatus::CompatibleWithWarnings
-        );
+        assert_eq!(report.status(), CompatibilityStatus::CompatibleWithWarnings);
         assert!(report.is_compatible());
         assert_eq!(report.issues().len(), 1);
         assert_eq!(
@@ -892,9 +852,10 @@ mod tests {
         let report = assess_compatibility(&artifact, &consumer);
 
         assert!(!report.is_compatible());
-        assert!(report.issues().iter().any(|issue| {
-            issue.code() == CompatibilityIssueCode::DomainMismatch
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.code() == CompatibilityIssueCode::DomainMismatch }));
     }
 
     #[test]
@@ -909,9 +870,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                CompatibilityDescriptorError::FeatureDeclaredAsRequiredAndOptional(_)
-            )
+            Err(CompatibilityDescriptorError::FeatureDeclaredAsRequiredAndOptional(_))
         ));
     }
 

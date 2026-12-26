@@ -143,8 +143,7 @@ use crate::quantum::ir::qubit::QubitId;
 // ============================================================================
 
 /// Stable namespace for checkpoint contracts.
-pub const CHECKPOINT_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.checkpoint";
+pub const CHECKPOINT_SCHEMA_ID: &str = "zamani.quantum.resilience.checkpoint";
 
 /// Semantic version of this checkpoint contract.
 ///
@@ -161,31 +160,17 @@ pub const CHECKPOINT_SCHEMA_VERSION: u16 = 1;
 /// encode machine size, qubit position, provider name, or storage assumptions.
 macro_rules! opaque_identifier {
     ($name:ident, $field:literal) => {
-        #[derive(
-            Debug,
-            Clone,
-            PartialEq,
-            Eq,
-            Hash,
-            PartialOrd,
-            Ord,
-            Serialize,
-            Deserialize,
-        )]
+        #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
         #[serde(transparent)]
         pub struct $name(String);
 
         impl $name {
             /// Creates a validated identifier.
-            pub fn new(
-                value: impl Into<String>,
-            ) -> Result<Self, CheckpointError> {
+            pub fn new(value: impl Into<String>) -> Result<Self, CheckpointError> {
                 let value = value.into();
 
                 if value.trim().is_empty() {
-                    return Err(CheckpointError::InvalidIdentifier {
-                        field: $field,
-                    });
+                    return Err(CheckpointError::InvalidIdentifier { field: $field });
                 }
 
                 Ok(Self(value))
@@ -205,10 +190,7 @@ macro_rules! opaque_identifier {
         }
 
         impl fmt::Display for $name {
-            fn fmt(
-                &self,
-                formatter: &mut fmt::Formatter<'_>,
-            ) -> fmt::Result {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
                 formatter.write_str(&self.0)
             }
         }
@@ -232,18 +214,7 @@ opaque_identifier!(OperationId, "operation_id");
 /// schema because checkpoint serialization needs a stable wire representation.
 ///
 /// Seconds may be negative for dates before the Unix epoch.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct CheckpointTimestamp {
     /// Signed Unix seconds.
     pub unix_seconds: i64,
@@ -254,10 +225,7 @@ pub struct CheckpointTimestamp {
 
 impl CheckpointTimestamp {
     /// Creates a timestamp after validating nanoseconds.
-    pub const fn new(
-        unix_seconds: i64,
-        nanoseconds: u32,
-    ) -> Result<Self, CheckpointError> {
+    pub const fn new(unix_seconds: i64, nanoseconds: u32) -> Result<Self, CheckpointError> {
         if nanoseconds >= 1_000_000_000 {
             return Err(CheckpointError::InvalidTimestamp);
         }
@@ -269,9 +237,7 @@ impl CheckpointTimestamp {
     }
 
     /// Converts a `SystemTime` into the checkpoint representation.
-    pub fn from_system_time(
-        value: SystemTime,
-    ) -> Result<Self, CheckpointError> {
+    pub fn from_system_time(value: SystemTime) -> Result<Self, CheckpointError> {
         match value.duration_since(UNIX_EPOCH) {
             Ok(duration) => {
                 let seconds = i64::try_from(duration.as_secs())
@@ -288,11 +254,7 @@ impl CheckpointTimestamp {
                 if duration.subsec_nanos() == 0 {
                     Self::new(-seconds, 0)
                 } else {
-                    Self::new(
-                        -seconds - 1,
-                        1_000_000_000
-                            - duration.subsec_nanos(),
-                    )
+                    Self::new(-seconds - 1, 1_000_000_000 - duration.subsec_nanos())
                 }
             }
         }
@@ -313,8 +275,8 @@ impl CheckpointTimestamp {
                 .checked_neg()
                 .ok_or(CheckpointError::TimestampOutOfRange)?;
 
-            let seconds = u64::try_from(magnitude)
-                .map_err(|_| CheckpointError::TimestampOutOfRange)?;
+            let seconds =
+                u64::try_from(magnitude).map_err(|_| CheckpointError::TimestampOutOfRange)?;
 
             let base = UNIX_EPOCH
                 .checked_sub(Duration::from_secs(seconds))
@@ -323,9 +285,9 @@ impl CheckpointTimestamp {
             if self.nanoseconds == 0 {
                 Ok(base)
             } else {
-                base.checked_sub(Duration::from_nanos(
-                    u64::from(1_000_000_000 - self.nanoseconds),
-                ))
+                base.checked_sub(Duration::from_nanos(u64::from(
+                    1_000_000_000 - self.nanoseconds,
+                )))
                 .ok_or(CheckpointError::TimestampOutOfRange)
             }
         }
@@ -342,18 +304,7 @@ impl CheckpointTimestamp {
 // ============================================================================
 
 /// Semantic boundary at which a checkpoint is valid.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum CheckpointBoundary {
     /// Program can be reconstructed from its initial state.
     ProgramStart,
@@ -389,9 +340,7 @@ impl CheckpointBoundary {
     pub const fn requires_explicit_restore_support(self) -> bool {
         matches!(
             self,
-            Self::ProviderSupportedSnapshot
-                | Self::LogicalQec
-                | Self::ReconstructibleRuntime
+            Self::ProviderSupportedSnapshot | Self::LogicalQec | Self::ReconstructibleRuntime
         )
     }
 }
@@ -401,18 +350,7 @@ impl CheckpointBoundary {
 // ============================================================================
 
 /// Semantic classification of what a checkpoint can restore.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum CheckpointStateKind {
     /// Classical state that can be deterministically reconstructed.
     Classical,
@@ -463,9 +401,7 @@ impl CheckpointStateKind {
     pub const fn requires_target_support(self) -> bool {
         matches!(
             self,
-            Self::SupportedQuantumSnapshot
-                | Self::LogicalQec
-                | Self::ReconstructibleRuntime
+            Self::SupportedQuantumSnapshot | Self::LogicalQec | Self::ReconstructibleRuntime
         )
     }
 }
@@ -541,19 +477,13 @@ impl CheckpointResourceScope {
     #[must_use]
     pub fn qubits(&self) -> Option<&[QubitId]> {
         match self {
-            Self::LogicalQubits(qubits) | Self::PhysicalQubits(qubits) => {
-                Some(qubits)
-            }
-            Self::Execution
-            | Self::LogicalRegion { .. }
-            | Self::RuntimeDefined { .. } => None,
+            Self::LogicalQubits(qubits) | Self::PhysicalQubits(qubits) => Some(qubits),
+            Self::Execution | Self::LogicalRegion { .. } | Self::RuntimeDefined { .. } => None,
         }
     }
 }
 
-fn validate_unique_qubits(
-    qubits: &[QubitId],
-) -> Result<(), CheckpointError> {
+fn validate_unique_qubits(qubits: &[QubitId]) -> Result<(), CheckpointError> {
     for index in 1..qubits.len() {
         if qubits[..index].contains(&qubits[index]) {
             return Err(CheckpointError::DuplicateQubit);
@@ -600,9 +530,7 @@ pub enum CheckpointPayloadLocation {
 
 impl CheckpointPayloadLocation {
     /// Validates that an external reference is non-empty.
-    pub fn external(
-        object_reference: impl Into<String>,
-    ) -> Result<Self, CheckpointError> {
+    pub fn external(object_reference: impl Into<String>) -> Result<Self, CheckpointError> {
         let object_reference = object_reference.into();
 
         if object_reference.trim().is_empty() {
@@ -613,9 +541,7 @@ impl CheckpointPayloadLocation {
     }
 
     /// Validates a runtime reference.
-    pub fn runtime(
-        object_reference: impl Into<String>,
-    ) -> Result<Self, CheckpointError> {
+    pub fn runtime(object_reference: impl Into<String>) -> Result<Self, CheckpointError> {
         let object_reference = object_reference.into();
 
         if object_reference.trim().is_empty() {
@@ -635,9 +561,7 @@ impl CheckpointPayloadLocation {
             return Err(CheckpointError::InvalidPayloadReference);
         }
 
-        Ok(Self::ProviderManaged {
-            snapshot_reference,
-        })
+        Ok(Self::ProviderManaged { snapshot_reference })
     }
 }
 
@@ -717,15 +641,11 @@ impl IntegrityDescriptor {
     /// Validates the descriptor.
     pub fn validate(&self) -> Result<(), CheckpointError> {
         if self.algorithm.trim().is_empty() {
-            return Err(CheckpointError::InvalidIntegrity {
-                field: "algorithm",
-            });
+            return Err(CheckpointError::InvalidIntegrity { field: "algorithm" });
         }
 
         if self.digest.trim().is_empty() {
-            return Err(CheckpointError::InvalidIntegrity {
-                field: "digest",
-            });
+            return Err(CheckpointError::InvalidIntegrity { field: "digest" });
         }
 
         Ok(())
@@ -886,9 +806,7 @@ pub struct ExecutionPosition {
 
 impl ExecutionPosition {
     /// Creates a position.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, CheckpointError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, CheckpointError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -941,9 +859,7 @@ impl RestoreSemantics {
     pub const fn requires_target_support(&self) -> bool {
         matches!(
             self,
-            Self::RuntimeSnapshot
-                | Self::ProviderSnapshot
-                | Self::LogicalQecState
+            Self::RuntimeSnapshot | Self::ProviderSnapshot | Self::LogicalQecState
         )
     }
 }
@@ -1115,11 +1031,7 @@ impl Checkpoint {
     }
 
     fn validate_boundary_and_state(&self) -> Result<(), CheckpointError> {
-        match (
-            self.boundary,
-            self.state_kind,
-            &self.restore_semantics,
-        ) {
+        match (self.boundary, self.state_kind, &self.restore_semantics) {
             (
                 CheckpointBoundary::ProviderSupportedSnapshot,
                 CheckpointStateKind::SupportedQuantumSnapshot,
@@ -1207,10 +1119,7 @@ impl Checkpoint {
 
     /// Returns whether the checkpoint has expired according to the supplied
     /// time.
-    pub fn is_expired_at(
-        &self,
-        now: CheckpointTimestamp,
-    ) -> Result<bool, CheckpointError> {
+    pub fn is_expired_at(&self, now: CheckpointTimestamp) -> Result<bool, CheckpointError> {
         match self.expires_at {
             Some(expires_at) => Ok(now > expires_at),
             None => Ok(false),
@@ -1306,10 +1215,7 @@ impl CheckpointCreateRequest {
     ///
     /// Authorization is deliberately explicit: creation and authorization are
     /// separate lifecycle decisions.
-    pub fn commit(
-        self,
-        created_at: CheckpointTimestamp,
-    ) -> Result<Checkpoint, CheckpointError> {
+    pub fn commit(self, created_at: CheckpointTimestamp) -> Result<Checkpoint, CheckpointError> {
         self.validate()?;
 
         let checkpoint = Checkpoint {
@@ -1500,22 +1406,13 @@ impl CheckpointReference {
 /// `storage.rs`.
 pub trait CheckpointStore: Send + Sync {
     /// Persists a checkpoint.
-    fn put(
-        &self,
-        checkpoint: &Checkpoint,
-    ) -> Result<CheckpointReference, CheckpointError>;
+    fn put(&self, checkpoint: &Checkpoint) -> Result<CheckpointReference, CheckpointError>;
 
     /// Loads a checkpoint by reference.
-    fn get(
-        &self,
-        reference: &CheckpointReference,
-    ) -> Result<Checkpoint, CheckpointError>;
+    fn get(&self, reference: &CheckpointReference) -> Result<Checkpoint, CheckpointError>;
 
     /// Removes/retire a checkpoint.
-    fn remove(
-        &self,
-        reference: &CheckpointReference,
-    ) -> Result<(), CheckpointError>;
+    fn remove(&self, reference: &CheckpointReference) -> Result<(), CheckpointError>;
 }
 
 // ============================================================================
@@ -1546,9 +1443,7 @@ pub fn transition(
 
     match (checkpoint.lifecycle, transition) {
         (CheckpointLifecycle::Building, CheckpointTransition::Commit) => {
-            if checkpoint.authorization
-                != CheckpointAuthorization::Authorized
-            {
+            if checkpoint.authorization != CheckpointAuthorization::Authorized {
                 return Err(CheckpointError::CheckpointNotAuthorized);
             }
 
@@ -1563,10 +1458,7 @@ pub fn transition(
             updated.authorization = CheckpointAuthorization::Revoked;
         }
 
-        (
-            CheckpointLifecycle::Revoked,
-            CheckpointTransition::Retire,
-        ) => {
+        (CheckpointLifecycle::Revoked, CheckpointTransition::Retire) => {
             updated.lifecycle = CheckpointLifecycle::Retired;
         }
 
@@ -1635,9 +1527,7 @@ pub enum CheckpointError {
     },
 
     /// Schema did not match.
-    #[error(
-        "checkpoint schema mismatch: expected `{expected}`, got `{actual}`"
-    )]
+    #[error("checkpoint schema mismatch: expected `{expected}`, got `{actual}`")]
     SchemaMismatch {
         /// Expected schema.
         expected: String,
@@ -1813,12 +1703,7 @@ pub enum CheckpointError {
 mod tests {
     use super::*;
 
-    fn test_ids() -> (
-        CheckpointId,
-        ExecutionId,
-        ProgramId,
-        ArtifactId,
-    ) {
+    fn test_ids() -> (CheckpointId, ExecutionId, ProgramId, ArtifactId) {
         (
             CheckpointId::new("checkpoint-test").expect("valid id"),
             ExecutionId::new("execution-test").expect("valid id"),
@@ -1864,15 +1749,12 @@ mod tests {
 
     #[test]
     fn timestamp_round_trip() {
-        let timestamp =
-            CheckpointTimestamp::new(123, 456_789).expect("valid timestamp");
+        let timestamp = CheckpointTimestamp::new(123, 456_789).expect("valid timestamp");
 
-        let system_time = timestamp
-            .to_system_time()
-            .expect("timestamp converts");
+        let system_time = timestamp.to_system_time().expect("timestamp converts");
 
-        let restored = CheckpointTimestamp::from_system_time(system_time)
-            .expect("timestamp round trips");
+        let restored =
+            CheckpointTimestamp::from_system_time(system_time).expect("timestamp round trips");
 
         assert_eq!(timestamp, restored);
     }
@@ -1888,8 +1770,7 @@ mod tests {
             boundary: CheckpointBoundary::ProgramStart,
             state_kind: CheckpointStateKind::Unknown,
             restore_semantics: RestoreSemantics::Replay,
-            execution_position: ExecutionPosition::new("start")
-                .expect("valid position"),
+            execution_position: ExecutionPosition::new("start").expect("valid position"),
             resource_scope: CheckpointResourceScope::execution(),
             provenance: test_provenance(),
             payload: test_payload(),
@@ -1911,8 +1792,7 @@ mod tests {
             boundary: CheckpointBoundary::ProgramStart,
             state_kind: CheckpointStateKind::ReplayableProgram,
             restore_semantics: RestoreSemantics::Replay,
-            execution_position: ExecutionPosition::new("start")
-                .expect("valid position"),
+            execution_position: ExecutionPosition::new("start").expect("valid position"),
             resource_scope: CheckpointResourceScope::execution(),
             provenance: test_provenance(),
             payload: test_payload(),
@@ -1928,10 +1808,7 @@ mod tests {
 
         assert!(checkpoint.validate().is_ok());
         assert!(checkpoint.locally_recoverable());
-        assert_eq!(
-            checkpoint.eligibility(),
-            CheckpointEligibility::Eligible
-        );
+        assert_eq!(checkpoint.eligibility(), CheckpointEligibility::Eligible);
     }
 
     #[test]
@@ -1945,8 +1822,7 @@ mod tests {
             boundary: CheckpointBoundary::ProviderSupportedSnapshot,
             state_kind: CheckpointStateKind::SupportedQuantumSnapshot,
             restore_semantics: RestoreSemantics::ProviderSnapshot,
-            execution_position: ExecutionPosition::new("snapshot")
-                .expect("valid position"),
+            execution_position: ExecutionPosition::new("snapshot").expect("valid position"),
             resource_scope: CheckpointResourceScope::execution(),
             provenance: test_provenance(),
             payload: CheckpointPayload {
@@ -1975,13 +1851,9 @@ mod tests {
         let qubit_a = QubitId::new(0);
         let qubit_b = QubitId::new(0);
 
-        let result =
-            CheckpointResourceScope::logical_qubits([qubit_a, qubit_b]);
+        let result = CheckpointResourceScope::logical_qubits([qubit_a, qubit_b]);
 
-        assert!(matches!(
-            result,
-            Err(CheckpointError::DuplicateQubit)
-        ));
+        assert!(matches!(result, Err(CheckpointError::DuplicateQubit)));
     }
 
     #[test]
@@ -1995,8 +1867,7 @@ mod tests {
             boundary: CheckpointBoundary::ProgramStart,
             state_kind: CheckpointStateKind::ReplayableProgram,
             restore_semantics: RestoreSemantics::Replay,
-            execution_position: ExecutionPosition::new("start")
-                .expect("valid position"),
+            execution_position: ExecutionPosition::new("start").expect("valid position"),
             resource_scope: CheckpointResourceScope::execution(),
             provenance: test_provenance(),
             payload: test_payload(),
@@ -2008,27 +1879,20 @@ mod tests {
             .commit(CheckpointTimestamp::new(1, 0).expect("timestamp"))
             .expect("checkpoint");
 
-        assert_eq!(
-            checkpoint.lifecycle,
-            CheckpointLifecycle::Committed
-        );
+        assert_eq!(checkpoint.lifecycle, CheckpointLifecycle::Committed);
     }
 
     #[test]
     fn expiration_is_monotonic() {
-        let timestamp =
-            CheckpointTimestamp::new(100, 0).expect("timestamp");
+        let timestamp = CheckpointTimestamp::new(100, 0).expect("timestamp");
 
-        let later =
-            CheckpointTimestamp::new(101, 0).expect("timestamp");
+        let later = CheckpointTimestamp::new(101, 0).expect("timestamp");
 
         assert_eq!(
             timestamp.to_system_time().expect("system time"),
             UNIX_EPOCH + Duration::from_secs(100)
         );
 
-        assert!(
-            later > timestamp
-        );
+        assert!(later > timestamp);
     }
 }

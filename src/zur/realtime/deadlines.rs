@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -229,9 +228,7 @@ impl Deadline {
     /// remain independently enforceable.
     #[must_use]
     pub const fn unbounded() -> Self {
-        Self {
-            instant: None,
-        }
+        Self { instant: None }
     }
 
     /// Creates a deadline at an absolute monotonic-clock instant.
@@ -259,15 +256,13 @@ impl Deadline {
     /// Returns a structured configuration error if the supplied
     /// duration cannot be represented by the underlying clock.
     pub fn after(timeout: Duration) -> ZurResult<Self> {
-        let instant = Instant::now()
-            .checked_add(timeout)
-            .ok_or_else(|| {
-                ZurError::configuration(
-                    "requested deadline exceeds the supported monotonic clock range",
-                )
-                .with_component(COMPONENT)
-                .with_operation("construct_deadline")
-            })?;
+        let instant = Instant::now().checked_add(timeout).ok_or_else(|| {
+            ZurError::configuration(
+                "requested deadline exceeds the supported monotonic clock range",
+            )
+            .with_component(COMPONENT)
+            .with_operation("construct_deadline")
+        })?;
 
         Ok(Self::at(instant))
     }
@@ -283,9 +278,7 @@ impl Deadline {
     ///
     /// Returns a configuration error if the duration cannot be
     /// represented by the underlying clock.
-    pub fn from_timeout(
-        timeout: Option<Duration>,
-    ) -> ZurResult<Self> {
+    pub fn from_timeout(timeout: Option<Duration>) -> ZurResult<Self> {
         match timeout {
             Some(duration) => Self::after(duration),
             None => Ok(Self::unbounded()),
@@ -337,13 +330,9 @@ impl Deadline {
     ///
     /// Returns `None` for an unbounded deadline.
     #[must_use]
-    pub fn remaining_at(
-        self,
-        now: Instant,
-    ) -> Option<Duration> {
-        self.instant.map(|deadline| {
-            deadline.saturating_duration_since(now)
-        })
+    pub fn remaining_at(self, now: Instant) -> Option<Duration> {
+        self.instant
+            .map(|deadline| deadline.saturating_duration_since(now))
     }
 
     // ------------------------------------------------------------------------
@@ -362,10 +351,7 @@ impl Deadline {
     ///
     /// The deadline expires at the exact boundary.
     #[must_use]
-    pub fn is_expired_at(
-        self,
-        now: Instant,
-    ) -> bool {
+    pub fn is_expired_at(self, now: Instant) -> bool {
         match self.instant {
             Some(deadline) => now >= deadline,
             None => false,
@@ -397,8 +383,7 @@ impl Deadline {
         match (self.instant, other.instant) {
             (None, None) => Self::unbounded(),
 
-            (Some(instant), None)
-            | (None, Some(instant)) => Self::at(instant),
+            (Some(instant), None) | (None, Some(instant)) => Self::at(instant),
 
             (Some(first), Some(second)) => {
                 if first <= second {
@@ -423,10 +408,7 @@ impl Deadline {
     ///
     /// Returns a configuration error if the requested timeout
     /// exceeds the supported monotonic clock range.
-    pub fn child(
-        self,
-        timeout: Option<Duration>,
-    ) -> ZurResult<Self> {
+    pub fn child(self, timeout: Option<Duration>) -> ZurResult<Self> {
         let requested = Self::from_timeout(timeout)?;
 
         Ok(self.constrain(requested))
@@ -437,10 +419,7 @@ impl Deadline {
     /// This is a convenience method for combining optional execution
     /// constraints without inventing a deadline when neither exists.
     #[must_use]
-    pub fn constrain_optional(
-        self,
-        other: Option<Self>,
-    ) -> Self {
+    pub fn constrain_optional(self, other: Option<Self>) -> Self {
         match other {
             Some(other) => self.constrain(other),
             None => self,
@@ -468,10 +447,7 @@ impl Deadline {
     /// # Errors
     ///
     /// Returns `ZurError::timed_out` when the deadline has expired.
-    pub fn check_operation(
-        self,
-        operation: &str,
-    ) -> ZurResult<()> {
+    pub fn check_operation(self, operation: &str) -> ZurResult<()> {
         self.check_at(Instant::now(), operation)
     }
 
@@ -483,22 +459,14 @@ impl Deadline {
     /// # Errors
     ///
     /// Returns a structured timeout error when the deadline has expired.
-    pub fn check_at(
-        self,
-        now: Instant,
-        operation: &str,
-    ) -> ZurResult<()> {
+    pub fn check_at(self, now: Instant, operation: &str) -> ZurResult<()> {
         if !self.is_expired_at(now) {
             return Ok(());
         }
 
-        Err(
-            ZurError::timed_out(
-                "execution deadline expired",
-            )
+        Err(ZurError::timed_out("execution deadline expired")
             .with_component(COMPONENT)
-            .with_operation(operation),
-        )
+            .with_operation(operation))
     }
 
     /// Checks cancellation and deadline conditions together.
@@ -524,18 +492,11 @@ impl Deadline {
     ///
     /// It does not guarantee that a later operation will complete
     /// before the deadline.
-    pub fn check_with_context(
-        self,
-        context: &OperationContext,
-    ) -> ZurResult<()> {
+    pub fn check_with_context(self, context: &OperationContext) -> ZurResult<()> {
         if context.is_cancelled() {
-            return Err(
-                ZurError::cancelled(
-                    "execution cancellation was requested",
-                )
+            return Err(ZurError::cancelled("execution cancellation was requested")
                 .with_component(COMPONENT)
-                .with_operation("check_execution_control"),
-            );
+                .with_operation("check_execution_control"));
         }
 
         self.check_operation("check_execution_control")
@@ -552,13 +513,9 @@ impl Deadline {
         operation: &str,
     ) -> ZurResult<()> {
         if context.is_cancelled() {
-            return Err(
-                ZurError::cancelled(
-                    "execution cancellation was requested",
-                )
+            return Err(ZurError::cancelled("execution cancellation was requested")
                 .with_component(COMPONENT)
-                .with_operation(operation),
-            );
+                .with_operation(operation));
         }
 
         self.check_operation(operation)
@@ -606,9 +563,7 @@ impl Deadline {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[must_use]
-pub fn combine_deadlines(
-    deadlines: impl IntoIterator<Item = Deadline>,
-) -> Deadline {
+pub fn combine_deadlines(deadlines: impl IntoIterator<Item = Deadline>) -> Deadline {
     deadlines
         .into_iter()
         .fold(Deadline::unbounded(), Deadline::constrain)
@@ -636,9 +591,7 @@ impl RemainingTime {
     /// Creates a remaining-time observation.
     #[must_use]
     pub const fn new(duration: Duration) -> Self {
-        Self {
-            duration,
-        }
+        Self { duration }
     }
 
     /// Returns the observed remaining duration.
@@ -694,10 +647,7 @@ mod tests {
 
     #[test]
     fn default_deadline_is_unbounded() {
-        assert_eq!(
-            Deadline::default(),
-            Deadline::unbounded(),
-        );
+        assert_eq!(Deadline::default(), Deadline::unbounded(),);
     }
 
     #[test]
@@ -712,10 +662,7 @@ mod tests {
 
     #[test]
     fn relative_deadline_is_constructed() {
-        let deadline = Deadline::after(
-            Duration::from_secs(30),
-        )
-        .expect("valid timeout");
+        let deadline = Deadline::after(Duration::from_secs(30)).expect("valid timeout");
 
         assert!(deadline.is_bounded());
         assert!(!deadline.is_expired());
@@ -724,18 +671,15 @@ mod tests {
 
     #[test]
     fn optional_timeout_supports_unbounded_execution() {
-        let deadline = Deadline::from_timeout(None)
-            .expect("unbounded deadline");
+        let deadline = Deadline::from_timeout(None).expect("unbounded deadline");
 
         assert!(deadline.is_unbounded());
     }
 
     #[test]
     fn optional_timeout_supports_bounded_execution() {
-        let deadline = Deadline::from_timeout(
-            Some(Duration::from_secs(5)),
-        )
-        .expect("valid deadline");
+        let deadline =
+            Deadline::from_timeout(Some(Duration::from_secs(5))).expect("valid deadline");
 
         assert!(deadline.is_bounded());
     }
@@ -748,14 +692,10 @@ mod tests {
     fn remaining_time_is_calculated_correctly() {
         let origin = Instant::now();
 
-        let deadline = Deadline::at(
-            origin + Duration::from_secs(10),
-        );
+        let deadline = Deadline::at(origin + Duration::from_secs(10));
 
         assert_eq!(
-            deadline.remaining_at(
-                origin + Duration::from_secs(3),
-            ),
+            deadline.remaining_at(origin + Duration::from_secs(3),),
             Some(Duration::from_secs(7)),
         );
     }
@@ -764,38 +704,26 @@ mod tests {
     fn expired_deadline_has_zero_remaining_time() {
         let origin = Instant::now();
 
-        let deadline = Deadline::at(
-            origin + Duration::from_secs(1),
-        );
+        let deadline = Deadline::at(origin + Duration::from_secs(1));
 
         assert_eq!(
-            deadline.remaining_at(
-                origin + Duration::from_secs(2),
-            ),
+            deadline.remaining_at(origin + Duration::from_secs(2),),
             Some(Duration::ZERO),
         );
     }
 
     #[test]
     fn remaining_time_observation_is_available() {
-        let deadline = Deadline::after(
-            Duration::from_secs(5),
-        )
-        .expect("deadline");
+        let deadline = Deadline::after(Duration::from_secs(5)).expect("deadline");
 
-        let remaining = deadline
-            .remaining_time()
-            .expect("bounded deadline");
+        let remaining = deadline.remaining_time().expect("bounded deadline");
 
         assert!(!remaining.is_exhausted());
     }
 
     #[test]
     fn unbounded_deadline_has_no_remaining_time_limit() {
-        assert_eq!(
-            Deadline::unbounded().remaining_time(),
-            None,
-        );
+        assert_eq!(Deadline::unbounded().remaining_time(), None,);
     }
 
     // ------------------------------------------------------------------------
@@ -806,9 +734,7 @@ mod tests {
     fn deadline_is_not_expired_before_boundary() {
         let origin = Instant::now();
 
-        let deadline = Deadline::at(
-            origin + Duration::from_secs(5),
-        );
+        let deadline = Deadline::at(origin + Duration::from_secs(5));
 
         assert!(!deadline.is_expired_at(origin));
     }
@@ -832,22 +758,14 @@ mod tests {
 
         let deadline = Deadline::at(boundary);
 
-        assert!(
-            deadline.is_expired_at(
-                boundary + Duration::from_nanos(1),
-            )
-        );
+        assert!(deadline.is_expired_at(boundary + Duration::from_nanos(1),));
     }
 
     #[test]
     fn unbounded_deadline_never_expires() {
         let origin = Instant::now();
 
-        assert!(
-            !Deadline::unbounded().is_expired_at(
-                origin + Duration::from_secs(1000),
-            )
-        );
+        assert!(!Deadline::unbounded().is_expired_at(origin + Duration::from_secs(1000),));
     }
 
     // ------------------------------------------------------------------------
@@ -856,8 +774,7 @@ mod tests {
 
     #[test]
     fn unbounded_deadlines_remain_unbounded() {
-        let effective = Deadline::unbounded()
-            .constrain(Deadline::unbounded());
+        let effective = Deadline::unbounded().constrain(Deadline::unbounded());
 
         assert!(effective.is_unbounded());
     }
@@ -866,8 +783,7 @@ mod tests {
     fn bounded_deadline_restricts_unbounded_deadline() {
         let instant = Instant::now();
 
-        let effective = Deadline::unbounded()
-            .constrain(Deadline::at(instant));
+        let effective = Deadline::unbounded().constrain(Deadline::at(instant));
 
         assert_eq!(effective.instant(), Some(instant));
     }
@@ -876,45 +792,29 @@ mod tests {
     fn earlier_deadline_wins() {
         let origin = Instant::now();
 
-        let earlier = Deadline::at(
-            origin + Duration::from_secs(5),
-        );
+        let earlier = Deadline::at(origin + Duration::from_secs(5));
 
-        let later = Deadline::at(
-            origin + Duration::from_secs(10),
-        );
+        let later = Deadline::at(origin + Duration::from_secs(10));
 
-        assert_eq!(
-            earlier.constrain(later),
-            earlier,
-        );
+        assert_eq!(earlier.constrain(later), earlier,);
     }
 
     #[test]
     fn later_parent_does_not_extend_child_deadline() {
         let origin = Instant::now();
 
-        let parent = Deadline::at(
-            origin + Duration::from_secs(30),
-        );
+        let parent = Deadline::at(origin + Duration::from_secs(30));
 
-        let child = Deadline::at(
-            origin + Duration::from_secs(10),
-        );
+        let child = Deadline::at(origin + Duration::from_secs(10));
 
-        assert_eq!(
-            parent.constrain(child),
-            child,
-        );
+        assert_eq!(parent.constrain(child), child,);
     }
 
     #[test]
     fn child_cannot_extend_parent_deadline() {
         let origin = Instant::now();
 
-        let parent = Deadline::at(
-            origin + Duration::from_secs(5),
-        );
+        let parent = Deadline::at(origin + Duration::from_secs(5));
 
         let child = parent
             .child(Some(Duration::from_secs(30)))
@@ -927,18 +827,13 @@ mod tests {
     fn child_can_restrict_parent_deadline() {
         let origin = Instant::now();
 
-        let parent = Deadline::at(
-            origin + Duration::from_secs(30),
-        );
+        let parent = Deadline::at(origin + Duration::from_secs(30));
 
         let child = parent
             .child(Some(Duration::from_secs(5)))
             .expect("valid child deadline");
 
-        assert!(
-            child.instant().expect("bounded")
-                < parent.instant().expect("bounded")
-        );
+        assert!(child.instant().expect("bounded") < parent.instant().expect("bounded"));
     }
 
     #[test]
@@ -954,59 +849,36 @@ mod tests {
 
     #[test]
     fn child_without_timeout_inherits_parent() {
-        let parent = Deadline::after(
-            Duration::from_secs(10),
-        )
-        .expect("parent deadline");
+        let parent = Deadline::after(Duration::from_secs(10)).expect("parent deadline");
 
-        assert_eq!(
-            parent.child(None).expect("child"),
-            parent,
-        );
+        assert_eq!(parent.child(None).expect("child"), parent,);
     }
 
     #[test]
     fn combine_deadlines_returns_earliest_boundary() {
         let origin = Instant::now();
 
-        let first = Deadline::at(
-            origin + Duration::from_secs(30),
-        );
+        let first = Deadline::at(origin + Duration::from_secs(30));
 
-        let second = Deadline::at(
-            origin + Duration::from_secs(10),
-        );
+        let second = Deadline::at(origin + Duration::from_secs(10));
 
-        let third = Deadline::at(
-            origin + Duration::from_secs(20),
-        );
+        let third = Deadline::at(origin + Duration::from_secs(20));
 
-        assert_eq!(
-            combine_deadlines([first, second, third]),
-            second,
-        );
+        assert_eq!(combine_deadlines([first, second, third]), second,);
     }
 
     #[test]
     fn combine_empty_deadlines_is_unbounded() {
         let deadlines = Vec::<Deadline>::new();
 
-        assert!(
-            combine_deadlines(deadlines).is_unbounded()
-        );
+        assert!(combine_deadlines(deadlines).is_unbounded());
     }
 
     #[test]
     fn optional_deadline_composition_preserves_existing_boundary() {
-        let deadline = Deadline::after(
-            Duration::from_secs(10),
-        )
-        .expect("deadline");
+        let deadline = Deadline::after(Duration::from_secs(10)).expect("deadline");
 
-        assert_eq!(
-            deadline.constrain_optional(None),
-            deadline,
-        );
+        assert_eq!(deadline.constrain_optional(None), deadline,);
     }
 
     // ------------------------------------------------------------------------
@@ -1020,10 +892,7 @@ mod tests {
 
     #[test]
     fn future_deadline_passes_validation() {
-        let deadline = Deadline::after(
-            Duration::from_secs(10),
-        )
-        .expect("deadline");
+        let deadline = Deadline::after(Duration::from_secs(10)).expect("deadline");
 
         assert!(deadline.check().is_ok());
     }
@@ -1034,41 +903,22 @@ mod tests {
 
         let deadline = Deadline::at(origin);
 
-        let result = deadline.check_at(
-            origin,
-            "test.operation",
-        );
+        let result = deadline.check_at(origin, "test.operation");
 
-        let error = result.expect_err(
-            "deadline must expire at its boundary",
-        );
+        let error = result.expect_err("deadline must expire at its boundary");
 
-        assert_eq!(
-            error.kind(),
-            crate::zur::error::ErrorKind::TimedOut,
-        );
+        assert_eq!(error.kind(), crate::zur::error::ErrorKind::TimedOut,);
 
-        assert_eq!(
-            error.component(),
-            Some(COMPONENT),
-        );
+        assert_eq!(error.component(), Some(COMPONENT),);
 
-        assert_eq!(
-            error.operation(),
-            Some("test.operation"),
-        );
+        assert_eq!(error.operation(), Some("test.operation"),);
     }
 
     #[test]
     fn unbounded_deadline_passes_deterministic_validation() {
-        assert!(
-            Deadline::unbounded()
-                .check_at(
-                    Instant::now(),
-                    "unbounded.operation",
-                )
-                .is_ok()
-        );
+        assert!(Deadline::unbounded()
+            .check_at(Instant::now(), "unbounded.operation",)
+            .is_ok());
     }
 
     // ------------------------------------------------------------------------
@@ -1081,11 +931,7 @@ mod tests {
 
         let deadline = Deadline::unbounded();
 
-        assert!(
-            deadline
-                .check_with_context(&context)
-                .is_ok()
-        );
+        assert!(deadline.check_with_context(&context).is_ok());
     }
 
     // ------------------------------------------------------------------------
@@ -1094,10 +940,7 @@ mod tests {
 
     #[test]
     fn deadline_is_copyable_and_immutable() {
-        let deadline = Deadline::after(
-            Duration::from_secs(10),
-        )
-        .expect("deadline");
+        let deadline = Deadline::after(Duration::from_secs(10)).expect("deadline");
 
         let copied = deadline;
 
@@ -1106,14 +949,8 @@ mod tests {
 
     #[test]
     fn cloned_deadline_preserves_boundary() {
-        let deadline = Deadline::after(
-            Duration::from_secs(10),
-        )
-        .expect("deadline");
+        let deadline = Deadline::after(Duration::from_secs(10)).expect("deadline");
 
-        assert_eq!(
-            deadline,
-            deadline.clone(),
-        );
+        assert_eq!(deadline, deadline.clone(),);
     }
 }

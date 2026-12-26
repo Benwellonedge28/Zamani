@@ -391,23 +391,14 @@ pub mod registry;
 ///
 /// No algorithm implementation is re-exported here.
 // =============================================================================
-
 pub use registry::{
-    RegisteredSchedulerPlugin,
-    SchedulerPluginDescriptor,
-    SchedulerPluginFactory,
-    SchedulerPluginFactoryProvider,
-    SchedulerPluginId,
-    SchedulerPluginRegistry,
-    SchedulerPluginRegistryError,
-    SCHEDULER_PLUGIN_REGISTRY_API_VERSION,
+    RegisteredSchedulerPlugin, SchedulerPluginDescriptor, SchedulerPluginFactory,
+    SchedulerPluginFactoryProvider, SchedulerPluginId, SchedulerPluginRegistry,
+    SchedulerPluginRegistryError, SCHEDULER_PLUGIN_REGISTRY_API_VERSION,
 };
 
 pub use scheduler::{
-    SchedulerPlugin,
-    SchedulerPluginError,
-    SchedulerPluginMetadata,
-    SCHEDULER_PLUGIN_API_VERSION,
+    SchedulerPlugin, SchedulerPluginError, SchedulerPluginMetadata, SCHEDULER_PLUGIN_API_VERSION,
 };
 
 // =============================================================================

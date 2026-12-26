@@ -294,13 +294,8 @@ use std::fmt;
 use crate::quantum::ir::core::identity::{OperationId, ResourceId};
 
 use super::constraint::{
-    Constraint,
-    ConstraintApplicability,
-    ConstraintContext,
-    ConstraintId,
-    ConstraintKind,
-    ConstraintSeverity,
-    ConstraintViolation,
+    Constraint, ConstraintApplicability, ConstraintContext, ConstraintId, ConstraintKind,
+    ConstraintSeverity, ConstraintViolation,
 };
 
 use super::super::types::TimePoint;
@@ -310,8 +305,7 @@ use super::super::types::TimePoint;
 // ============================================================================
 
 /// Result type for communication-specific constraint construction.
-pub type CommunicationConstraintResult<T> =
-    Result<T, CommunicationConstraintError>;
+pub type CommunicationConstraintResult<T> = Result<T, CommunicationConstraintError>;
 
 // ============================================================================
 // Communication kind
@@ -417,9 +411,7 @@ impl CommunicationResourcePolicy {
     ///
     /// A zero capacity is rejected by the public constructor returning an
     /// error. Use `unavailable()` when a resource is intentionally disabled.
-    pub const fn capacity(
-        capacity: u128,
-    ) -> CommunicationConstraintResult<Self> {
+    pub const fn capacity(capacity: u128) -> CommunicationConstraintResult<Self> {
         if capacity == 0 {
             return Err(CommunicationConstraintError::ZeroCapacity);
         }
@@ -492,15 +484,11 @@ impl CommunicationRequirement {
         policy: CommunicationResourcePolicy,
     ) -> CommunicationConstraintResult<Self> {
         if quantity == 0 {
-            return Err(CommunicationConstraintError::ZeroQuantity {
-                resource,
-            });
+            return Err(CommunicationConstraintError::ZeroQuantity { resource });
         }
 
         if policy.is_unavailable() {
-            return Err(CommunicationConstraintError::UnavailableResource {
-                resource,
-            });
+            return Err(CommunicationConstraintError::UnavailableResource { resource });
         }
 
         if let Some(capacity) = policy.capacity() {
@@ -526,12 +514,7 @@ impl CommunicationRequirement {
         resource: ResourceId,
         kind: CommunicationKind,
     ) -> CommunicationConstraintResult<Self> {
-        Self::new(
-            resource,
-            kind,
-            1,
-            CommunicationResourcePolicy::delegated(),
-        )
+        Self::new(resource, kind, 1, CommunicationResourcePolicy::delegated())
     }
 
     /// Creates an exclusive one-unit communication requirement.
@@ -539,12 +522,7 @@ impl CommunicationRequirement {
         resource: ResourceId,
         kind: CommunicationKind,
     ) -> CommunicationConstraintResult<Self> {
-        Self::new(
-            resource,
-            kind,
-            1,
-            CommunicationResourcePolicy::exclusive(),
-        )
+        Self::new(resource, kind, 1, CommunicationResourcePolicy::exclusive())
     }
 
     /// Returns the canonical resource identity.
@@ -619,10 +597,7 @@ pub struct CommunicationReadiness {
 impl CommunicationReadiness {
     /// Creates a communication readiness requirement.
     #[must_use]
-    pub const fn new(
-        operation: OperationId,
-        earliest_start: TimePoint,
-    ) -> Self {
+    pub const fn new(operation: OperationId, earliest_start: TimePoint) -> Self {
         Self {
             operation,
             earliest_start,
@@ -657,17 +632,13 @@ impl CommunicationReadiness {
 /// require this object to allocate entries for unused resources.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommunicationRequirements {
-    operation_resources:
-        BTreeMap<OperationId, Vec<CommunicationRequirement>>,
+    operation_resources: BTreeMap<OperationId, Vec<CommunicationRequirement>>,
 
-    resource_policies:
-        BTreeMap<ResourceId, CommunicationResourcePolicy>,
+    resource_policies: BTreeMap<ResourceId, CommunicationResourcePolicy>,
 
-    dependencies:
-        BTreeMap<OperationId, Vec<CommunicationDependency>>,
+    dependencies: BTreeMap<OperationId, Vec<CommunicationDependency>>,
 
-    readiness:
-        BTreeMap<OperationId, CommunicationReadiness>,
+    readiness: BTreeMap<OperationId, CommunicationReadiness>,
 }
 
 impl CommunicationRequirements {
@@ -712,11 +683,7 @@ impl CommunicationRequirements {
     }
 
     /// Registers a communication dependency.
-    pub fn add_dependency(
-        &mut self,
-        operation: OperationId,
-        dependency: CommunicationDependency,
-    ) {
+    pub fn add_dependency(&mut self, operation: OperationId, dependency: CommunicationDependency) {
         self.dependencies
             .entry(operation)
             .or_default()
@@ -724,20 +691,13 @@ impl CommunicationRequirements {
     }
 
     /// Registers an earliest legal start time.
-    pub fn set_readiness(
-        &mut self,
-        readiness: CommunicationReadiness,
-    ) {
-        self.readiness
-            .insert(readiness.operation(), readiness);
+    pub fn set_readiness(&mut self, readiness: CommunicationReadiness) {
+        self.readiness.insert(readiness.operation(), readiness);
     }
 
     /// Returns requirements for an operation.
     #[must_use]
-    pub fn requirements_for(
-        &self,
-        operation: OperationId,
-    ) -> &[CommunicationRequirement] {
+    pub fn requirements_for(&self, operation: OperationId) -> &[CommunicationRequirement] {
         self.operation_resources
             .get(&operation)
             .map(Vec::as_slice)
@@ -746,10 +706,7 @@ impl CommunicationRequirements {
 
     /// Returns communication dependencies for an operation.
     #[must_use]
-    pub fn dependencies_for(
-        &self,
-        operation: OperationId,
-    ) -> &[CommunicationDependency] {
+    pub fn dependencies_for(&self, operation: OperationId) -> &[CommunicationDependency] {
         self.dependencies
             .get(&operation)
             .map(Vec::as_slice)
@@ -758,29 +715,20 @@ impl CommunicationRequirements {
 
     /// Returns readiness information for an operation.
     #[must_use]
-    pub fn readiness_for(
-        &self,
-        operation: OperationId,
-    ) -> Option<CommunicationReadiness> {
+    pub fn readiness_for(&self, operation: OperationId) -> Option<CommunicationReadiness> {
         self.readiness.get(&operation).copied()
     }
 
     /// Returns the configured policy for a resource.
     #[must_use]
-    pub fn resource_policy(
-        &self,
-        resource: ResourceId,
-    ) -> Option<CommunicationResourcePolicy> {
+    pub fn resource_policy(&self, resource: ResourceId) -> Option<CommunicationResourcePolicy> {
         self.resource_policies.get(&resource).copied()
     }
 
     /// Returns whether the operation has an explicit communication
     /// requirement.
     #[must_use]
-    pub fn contains_operation(
-        &self,
-        operation: OperationId,
-    ) -> bool {
+    pub fn contains_operation(&self, operation: OperationId) -> bool {
         self.operation_resources.contains_key(&operation)
             || self.dependencies.contains_key(&operation)
             || self.readiness.contains_key(&operation)
@@ -788,10 +736,7 @@ impl CommunicationRequirements {
 
     /// Returns whether a resource is registered as a communication resource.
     #[must_use]
-    pub fn contains_resource(
-        &self,
-        resource: ResourceId,
-    ) -> bool {
+    pub fn contains_resource(&self, resource: ResourceId) -> bool {
         self.resource_policies.contains_key(&resource)
     }
 
@@ -850,28 +795,14 @@ pub enum CommunicationConflictKind {
 impl fmt::Display for CommunicationConflictKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ResourceUnavailable => {
-                formatter.write_str("resource-unavailable")
-            }
-            Self::ResourceOverlap => {
-                formatter.write_str("resource-overlap")
-            }
-            Self::CapacityExceeded => {
-                formatter.write_str("capacity-exceeded")
-            }
-            Self::DependencyIncomplete => {
-                formatter.write_str("dependency-incomplete")
-            }
+            Self::ResourceUnavailable => formatter.write_str("resource-unavailable"),
+            Self::ResourceOverlap => formatter.write_str("resource-overlap"),
+            Self::CapacityExceeded => formatter.write_str("capacity-exceeded"),
+            Self::DependencyIncomplete => formatter.write_str("dependency-incomplete"),
             Self::NotReady => formatter.write_str("not-ready"),
-            Self::MissingResourceClaim => {
-                formatter.write_str("missing-resource-claim")
-            }
-            Self::UnavailableResourceClaim => {
-                formatter.write_str("unavailable-resource-claim")
-            }
-            Self::RequirementExceedsCapacity => {
-                formatter.write_str("requirement-exceeds-capacity")
-            }
+            Self::MissingResourceClaim => formatter.write_str("missing-resource-claim"),
+            Self::UnavailableResourceClaim => formatter.write_str("unavailable-resource-claim"),
+            Self::RequirementExceedsCapacity => formatter.write_str("requirement-exceeds-capacity"),
             Self::TimeOverflow => formatter.write_str("time-overflow"),
         }
     }
@@ -932,12 +863,10 @@ impl fmt::Display for CommunicationConstraintError {
                 )
             }
 
-            Self::ZeroCapacity => {
-                formatter.write_str(
-                    "communication resource capacity cannot be zero; \
+            Self::ZeroCapacity => formatter.write_str(
+                "communication resource capacity cannot be zero; \
                      use unavailable() for an explicitly unavailable resource",
-                )
-            }
+            ),
 
             Self::UnavailableResource { resource } => {
                 write!(
@@ -1001,10 +930,7 @@ impl CommunicationConstraint {
     /// Creates a communication constraint with strict resource-claim
     /// validation.
     #[must_use]
-    pub fn new(
-        id: ConstraintId,
-        requirements: CommunicationRequirements,
-    ) -> Self {
+    pub fn new(id: ConstraintId, requirements: CommunicationRequirements) -> Self {
         Self {
             id,
             name: String::from("communication"),
@@ -1020,10 +946,7 @@ impl CommunicationConstraint {
     /// Permissive mode is useful for analysis where communication requirements
     /// are supplied by another constraint/resource layer.
     #[must_use]
-    pub fn permissive(
-        id: ConstraintId,
-        requirements: CommunicationRequirements,
-    ) -> Self {
+    pub fn permissive(id: ConstraintId, requirements: CommunicationRequirements) -> Self {
         Self {
             id,
             name: String::from("communication"),
@@ -1036,49 +959,35 @@ impl CommunicationConstraint {
 
     /// Changes the diagnostic name.
     #[must_use]
-    pub fn with_name(
-        mut self,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn with_name(mut self, name: impl Into<String>) -> Self {
         self.name = name.into();
         self
     }
 
     /// Changes violation severity.
     #[must_use]
-    pub const fn with_severity(
-        mut self,
-        severity: ConstraintSeverity,
-    ) -> Self {
+    pub const fn with_severity(mut self, severity: ConstraintSeverity) -> Self {
         self.severity = severity;
         self
     }
 
     /// Enables or disables strict communication resource-claim checking.
     #[must_use]
-    pub const fn require_explicit_resource_claims(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn require_explicit_resource_claims(mut self, required: bool) -> Self {
         self.require_explicit_resource_claims = required;
         self
     }
 
     /// Enables or disables explicit dependency-completion checking.
     #[must_use]
-    pub const fn require_completed_dependencies(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn require_completed_dependencies(mut self, required: bool) -> Self {
         self.require_completed_dependencies = required;
         self
     }
 
     /// Returns the configured communication requirements.
     #[must_use]
-    pub const fn requirements(
-        &self,
-    ) -> &CommunicationRequirements {
+    pub const fn requirements(&self) -> &CommunicationRequirements {
         &self.requirements
     }
 
@@ -1111,10 +1020,7 @@ impl CommunicationConstraint {
 
     /// Returns whether the candidate claims a resource.
     #[must_use]
-    fn claims_resource(
-        context: &ConstraintContext<'_>,
-        resource: ResourceId,
-    ) -> bool {
+    fn claims_resource(context: &ConstraintContext<'_>, resource: ResourceId) -> bool {
         context
             .candidate()
             .resource_claims()
@@ -1124,10 +1030,7 @@ impl CommunicationConstraint {
 
     /// Returns the quantity claimed by the candidate for a resource.
     #[must_use]
-    fn claimed_quantity(
-        context: &ConstraintContext<'_>,
-        resource: ResourceId,
-    ) -> u128 {
+    fn claimed_quantity(context: &ConstraintContext<'_>, resource: ResourceId) -> u128 {
         context
             .candidate()
             .resource_claims()
@@ -1192,10 +1095,7 @@ impl CommunicationConstraint {
             format!("{}: {}", kind, reason.into()),
         )
         .with_operation(context.candidate().operation())
-        .with_timing(
-            context.candidate().start(),
-            context.candidate().duration(),
-        );
+        .with_timing(context.candidate().start(), context.candidate().duration());
 
         if let Some(resource) = resource {
             violation = violation.with_resource(resource);
@@ -1205,15 +1105,10 @@ impl CommunicationConstraint {
     }
 
     /// Checks communication readiness.
-    fn check_readiness(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
+    fn check_readiness(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
         let operation = context.candidate().operation();
 
-        let Some(readiness) =
-            self.requirements.readiness_for(operation)
-        else {
+        let Some(readiness) = self.requirements.readiness_for(operation) else {
             return Ok(());
         };
 
@@ -1275,9 +1170,7 @@ impl CommunicationConstraint {
     ) -> Result<(), ConstraintViolation> {
         let resource = requirement.resource();
 
-        if let Some(policy) =
-            self.requirements.resource_policy(resource)
-        {
+        if let Some(policy) = self.requirements.resource_policy(resource) {
             if policy.is_unavailable() {
                 return Err(self.violation(
                     context,
@@ -1324,8 +1217,7 @@ impl CommunicationConstraint {
             return Ok(());
         }
 
-        let candidate_quantity =
-            Self::claimed_quantity(context, resource);
+        let candidate_quantity = Self::claimed_quantity(context, resource);
 
         if candidate_quantity < requirement.quantity() {
             return Err(self.violation(
@@ -1353,14 +1245,7 @@ impl CommunicationConstraint {
                 context.candidate().start(),
                 candidate_end,
             )
-            .map_err(|data| {
-                self.violation(
-                    context,
-                    data.kind(),
-                    data.reason(),
-                    Some(resource),
-                )
-            })?;
+            .map_err(|data| self.violation(context, data.kind(), data.reason(), Some(resource)))?;
 
             if reserved > 0 {
                 return Err(self.violation(
@@ -1384,25 +1269,16 @@ impl CommunicationConstraint {
                 context.candidate().start(),
                 candidate_end,
             )
-            .map_err(|data| {
+            .map_err(|data| self.violation(context, data.kind(), data.reason(), Some(resource)))?;
+
+            let total = reserved.checked_add(candidate_quantity).ok_or_else(|| {
                 self.violation(
                     context,
-                    data.kind(),
-                    data.reason(),
+                    CommunicationConflictKind::TimeOverflow,
+                    "communication resource quantity overflow",
                     Some(resource),
                 )
             })?;
-
-            let total = reserved
-                .checked_add(candidate_quantity)
-                .ok_or_else(|| {
-                    self.violation(
-                        context,
-                        CommunicationConflictKind::TimeOverflow,
-                        "communication resource quantity overflow",
-                        Some(resource),
-                    )
-                })?;
 
             if total > capacity {
                 return Err(self.violation(
@@ -1422,19 +1298,9 @@ impl CommunicationConstraint {
     }
 
     /// Performs the complete communication evaluation.
-    fn evaluate_inner(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
-        let candidate_end =
-            Self::candidate_end(context).map_err(|data| {
-                self.violation(
-                    context,
-                    data.kind(),
-                    data.reason(),
-                    None,
-                )
-            })?;
+    fn evaluate_inner(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
+        let candidate_end = Self::candidate_end(context)
+            .map_err(|data| self.violation(context, data.kind(), data.reason(), None))?;
 
         self.check_readiness(context)?;
         self.check_dependencies(context)?;
@@ -1442,11 +1308,7 @@ impl CommunicationConstraint {
         let operation = context.candidate().operation();
 
         for requirement in self.requirements.requirements_for(operation) {
-            self.check_requirement(
-                context,
-                requirement,
-                candidate_end,
-            )?;
+            self.check_requirement(context, requirement, candidate_end)?;
         }
 
         Ok(())
@@ -1470,10 +1332,7 @@ impl Constraint for CommunicationConstraint {
         self.severity
     }
 
-    fn applies(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> ConstraintApplicability {
+    fn applies(&self, context: &ConstraintContext<'_>) -> ConstraintApplicability {
         let operation = context.candidate().operation();
 
         if self.requirements.contains_operation(operation) {
@@ -1481,10 +1340,7 @@ impl Constraint for CommunicationConstraint {
         }
 
         for claim in context.candidate().resource_claims() {
-            if self
-                .requirements
-                .contains_resource(claim.resource())
-            {
+            if self.requirements.contains_resource(claim.resource()) {
                 return ConstraintApplicability::Applicable;
             }
         }
@@ -1492,10 +1348,7 @@ impl Constraint for CommunicationConstraint {
         ConstraintApplicability::NotApplicable
     }
 
-    fn evaluate(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
+    fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
         self.evaluate_inner(context)
     }
 }
@@ -1539,20 +1392,11 @@ impl CommunicationViolationData {
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::core::identity::{
-        OperationId,
-        ResourceId,
-    };
+    use crate::quantum::ir::core::identity::{OperationId, ResourceId};
 
-    use super::super::constraint::{
-        ConstraintResourceClaim,
-        ConstraintState,
-        SchedulingCandidate,
-    };
+    use super::super::constraint::{ConstraintResourceClaim, ConstraintState, SchedulingCandidate};
 
-    use super::super::super::types::{
-        Duration,
-    };
+    use super::super::super::types::Duration;
 
     fn operation(value: u64) -> OperationId {
         OperationId::new(value)
@@ -1568,29 +1412,18 @@ mod tests {
         start: TimePoint,
         duration: Duration,
     ) -> SchedulingCandidate<'a> {
-        SchedulingCandidate::new(
-            operation_id,
-            &[],
-            &[],
-            claims,
-            start,
-            duration,
-        )
+        SchedulingCandidate::new(operation_id, &[], &[], claims, start, duration)
     }
 
-    fn state<'a>(
-        reservations: &'a [ConstraintReservationView],
-    ) -> ConstraintState<'a> {
+    fn state<'a>(reservations: &'a [ConstraintReservationView]) -> ConstraintState<'a> {
         ConstraintState::new(reservations, &[], &[])
     }
 
     #[test]
     fn delegated_requirement_can_be_constructed() {
-        let requirement = CommunicationRequirement::delegated(
-            resource(1),
-            CommunicationKind::Quantum,
-        )
-        .expect("delegated requirement should be valid");
+        let requirement =
+            CommunicationRequirement::delegated(resource(1), CommunicationKind::Quantum)
+                .expect("delegated requirement should be valid");
 
         assert_eq!(requirement.resource(), resource(1));
         assert_eq!(requirement.quantity(), 1);
@@ -1598,11 +1431,9 @@ mod tests {
 
     #[test]
     fn exclusive_requirement_is_exclusive() {
-        let requirement = CommunicationRequirement::exclusive(
-            resource(2),
-            CommunicationKind::Classical,
-        )
-        .expect("exclusive requirement should be valid");
+        let requirement =
+            CommunicationRequirement::exclusive(resource(2), CommunicationKind::Classical)
+                .expect("exclusive requirement should be valid");
 
         assert!(requirement.policy().is_exclusive());
     }
@@ -1611,29 +1442,20 @@ mod tests {
     fn readiness_blocks_early_operation() {
         let mut requirements = CommunicationRequirements::new();
 
-        requirements.set_readiness(
-            CommunicationReadiness::new(operation(2), TimePoint::new(10)),
-        );
+        requirements.set_readiness(CommunicationReadiness::new(
+            operation(2),
+            TimePoint::new(10),
+        ));
 
-        let constraint =
-            CommunicationConstraint::new(ConstraintId::new(1), requirements);
+        let constraint = CommunicationConstraint::new(ConstraintId::new(1), requirements);
 
         let claims = [ConstraintResourceClaim::new(resource(1), 1)];
 
-        let candidate = candidate(
-            operation(2),
-            &claims,
-            TimePoint::new(5),
-            Duration::new(1),
-        );
+        let candidate = candidate(operation(2), &claims, TimePoint::new(5), Duration::new(1));
 
         let state = state(&[]);
 
-        let context = ConstraintContext::new(
-            &candidate,
-            &state,
-            ConstraintPhase::Planning,
-        );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert!(constraint.evaluate(&context).is_err());
     }
@@ -1642,38 +1464,21 @@ mod tests {
     fn completed_dependency_allows_operation() {
         let mut requirements = CommunicationRequirements::new();
 
-        requirements.add_dependency(
-            operation(2),
-            CommunicationDependency::new(operation(1)),
-        );
+        requirements.add_dependency(operation(2), CommunicationDependency::new(operation(1)));
 
-        let constraint =
-            CommunicationConstraint::new(ConstraintId::new(2), requirements);
+        let constraint = CommunicationConstraint::new(ConstraintId::new(2), requirements);
 
         let claims = [ConstraintResourceClaim::new(resource(1), 1)];
 
-        let candidate = candidate(
-            operation(2),
-            &claims,
-            TimePoint::new(10),
-            Duration::new(1),
-        );
+        let candidate = candidate(operation(2), &claims, TimePoint::new(10), Duration::new(1));
 
         let completed = [operation(1)];
 
         let reservations: [ConstraintReservationView; 0] = [];
 
-        let state = ConstraintState::new(
-            &reservations,
-            &completed,
-            &[],
-        );
+        let state = ConstraintState::new(&reservations, &completed, &[]);
 
-        let context = ConstraintContext::new(
-            &candidate,
-            &state,
-            ConstraintPhase::Planning,
-        );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert!(constraint.evaluate(&context).is_ok());
     }
@@ -1682,30 +1487,17 @@ mod tests {
     fn incomplete_dependency_blocks_operation() {
         let mut requirements = CommunicationRequirements::new();
 
-        requirements.add_dependency(
-            operation(2),
-            CommunicationDependency::new(operation(1)),
-        );
+        requirements.add_dependency(operation(2), CommunicationDependency::new(operation(1)));
 
-        let constraint =
-            CommunicationConstraint::new(ConstraintId::new(3), requirements);
+        let constraint = CommunicationConstraint::new(ConstraintId::new(3), requirements);
 
         let claims = [ConstraintResourceClaim::new(resource(1), 1)];
 
-        let candidate = candidate(
-            operation(2),
-            &claims,
-            TimePoint::new(10),
-            Duration::new(1),
-        );
+        let candidate = candidate(operation(2), &claims, TimePoint::new(10), Duration::new(1));
 
         let state = state(&[]);
 
-        let context = ConstraintContext::new(
-            &candidate,
-            &state,
-            ConstraintPhase::Planning,
-        );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert!(constraint.evaluate(&context).is_err());
     }

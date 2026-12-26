@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -73,9 +72,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
 
-use super::attributes::{
-    AttributeError, AttributeKey, AttributeValue,
-};
+use super::attributes::{AttributeError, AttributeKey, AttributeValue};
 use super::types::SchemaType;
 
 // =============================================================================
@@ -285,9 +282,7 @@ impl MetadataDefinition {
             }
         }
 
-        if self.class == MetadataClass::Verification
-            && self.transform == TransformPolicy::Discard
-        {
+        if self.class == MetadataClass::Verification && self.transform == TransformPolicy::Discard {
             return Err(MetadataError::InvalidPolicy {
                 key: self.key.clone(),
                 reason: "verification metadata cannot be silently discarded",
@@ -411,9 +406,7 @@ impl MetadataEntry {
             }
         }
 
-        if self.class == MetadataClass::Verification
-            && self.transform == TransformPolicy::Discard
-        {
+        if self.class == MetadataClass::Verification && self.transform == TransformPolicy::Discard {
             return Err(MetadataError::InvalidPolicy {
                 key: self.key.clone(),
                 reason: "verification metadata cannot be silently discarded",
@@ -458,16 +451,11 @@ impl MetadataSchema {
     /// Insert a definition.
     ///
     /// Duplicate definitions are rejected rather than silently overwritten.
-    pub fn insert(
-        &mut self,
-        definition: MetadataDefinition,
-    ) -> Result<(), MetadataError> {
+    pub fn insert(&mut self, definition: MetadataDefinition) -> Result<(), MetadataError> {
         definition.validate()?;
 
         if self.definitions.contains_key(definition.key()) {
-            return Err(MetadataError::DuplicateDefinition(
-                definition.key().clone(),
-            ));
+            return Err(MetadataError::DuplicateDefinition(definition.key().clone()));
         }
 
         self.definitions
@@ -482,9 +470,7 @@ impl MetadataSchema {
     }
 
     /// Iterate definitions in deterministic key order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&AttributeKey, &MetadataDefinition)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&AttributeKey, &MetadataDefinition)> {
         self.definitions.iter()
     }
 
@@ -605,10 +591,7 @@ impl MetadataSet {
     ///
     /// Required definitions must be present. Unknown entries follow the
     /// schema's explicit policy. Unknown entries are never executed here.
-    pub fn validate_against(
-        &self,
-        schema: &MetadataSchema,
-    ) -> Result<(), MetadataError> {
+    pub fn validate_against(&self, schema: &MetadataSchema) -> Result<(), MetadataError> {
         self.validate()?;
         schema.validate()?;
 
@@ -620,9 +603,7 @@ impl MetadataSet {
                         || entry.transform != definition.transform
                         || entry.persistence != definition.persistence
                     {
-                        return Err(MetadataError::PolicyMismatch {
-                            key: key.clone(),
-                        });
+                        return Err(MetadataError::PolicyMismatch { key: key.clone() });
                     }
 
                     let conforms = entry
@@ -631,9 +612,7 @@ impl MetadataSet {
                         .map_err(MetadataError::InvalidAttribute)?;
 
                     if !conforms {
-                        return Err(MetadataError::ValueTypeMismatch {
-                            key: key.clone(),
-                        });
+                        return Err(MetadataError::ValueTypeMismatch { key: key.clone() });
                     }
                 }
                 None => {
@@ -659,10 +638,7 @@ impl MetadataSet {
     /// `Discard` is allowed only for entries whose declared policy permits
     /// it. Semantic and verification entries cannot be discarded because
     /// their local validation rejects that policy.
-    pub fn ensure_removal_allowed(
-        &self,
-        key: &AttributeKey,
-    ) -> Result<(), MetadataError> {
+    pub fn ensure_removal_allowed(&self, key: &AttributeKey) -> Result<(), MetadataError> {
         let Some(entry) = self.entries.get(key) else {
             return Ok(());
         };
@@ -688,21 +664,17 @@ impl MetadataSet {
     ///
     /// The caller must feed these entries into the canonical fingerprint
     /// implementation. This method does not hash or serialize values.
-    pub fn fingerprint_entries(
-        &self,
-    ) -> impl Iterator<Item = (&AttributeKey, &MetadataEntry)> {
-        self.entries.iter().filter(|(_, entry)| {
-            entry.fingerprint_policy() == FingerprintPolicy::Include
-        })
+    pub fn fingerprint_entries(&self) -> impl Iterator<Item = (&AttributeKey, &MetadataEntry)> {
+        self.entries
+            .iter()
+            .filter(|(_, entry)| entry.fingerprint_policy() == FingerprintPolicy::Include)
     }
 
     /// Return entries that must be persisted.
-    pub fn persisted_entries(
-        &self,
-    ) -> impl Iterator<Item = (&AttributeKey, &MetadataEntry)> {
-        self.entries.iter().filter(|(_, entry)| {
-            entry.persistence_policy() == PersistencePolicy::Persist
-        })
+    pub fn persisted_entries(&self) -> impl Iterator<Item = (&AttributeKey, &MetadataEntry)> {
+        self.entries
+            .iter()
+            .filter(|(_, entry)| entry.persistence_policy() == PersistencePolicy::Persist)
     }
 
     /// Validate transformation output against the declared metadata schema.
@@ -774,9 +746,7 @@ pub enum MetadataError {
     EntryKeyMismatch,
 
     /// The value does not match the declared schema type.
-    ValueTypeMismatch {
-        key: AttributeKey,
-    },
+    ValueTypeMismatch { key: AttributeKey },
 
     /// A key is not known to the selected schema.
     UnknownMetadata(AttributeKey),
@@ -785,9 +755,7 @@ pub enum MetadataError {
     MissingRequiredMetadata(AttributeKey),
 
     /// Entry policy differs from its authoritative definition.
-    PolicyMismatch {
-        key: AttributeKey,
-    },
+    PolicyMismatch { key: AttributeKey },
 
     /// A combination of policies is not valid.
     InvalidPolicy {
@@ -895,11 +863,8 @@ mod tests {
     }
 
     fn entry(definition: &MetadataDefinition, value: &str) -> MetadataEntry {
-        MetadataEntry::from_definition(
-            definition,
-            AttributeValue::String(value.to_owned()),
-        )
-        .expect("test entry must be valid")
+        MetadataEntry::from_definition(definition, AttributeValue::String(value.to_owned()))
+            .expect("test entry must be valid")
     }
 
     #[test]

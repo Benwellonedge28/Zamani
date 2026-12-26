@@ -105,22 +105,9 @@ use std::fmt;
 
 use crate::quantum::ir::QuantumCircuit;
 
-use super::core::errors::{
-    FrontendError,
-    FrontendErrorCode,
-    FrontendErrorKind,
-    FrontendResult,
-};
-use super::core::limits::{
-    FrontendLimitKind,
-    FrontendLimitViolation,
-};
-use super::format::{
-    FormatCapabilities,
-    FormatCapability,
-    FormatVersion,
-    FrontendFormat,
-};
+use super::core::errors::{FrontendError, FrontendErrorCode, FrontendErrorKind, FrontendResult};
+use super::core::limits::{FrontendLimitKind, FrontendLimitViolation};
+use super::format::{FormatCapabilities, FormatCapability, FormatVersion, FrontendFormat};
 
 /// Default maximum serialized export size.
 ///
@@ -219,10 +206,7 @@ impl ExportOptions {
     /// Requests an exact or compatible target revision according to
     /// [`ExportVersionPolicy`].
     #[must_use]
-    pub fn with_requested_version(
-        mut self,
-        version: FormatVersion,
-    ) -> Self {
+    pub fn with_requested_version(mut self, version: FormatVersion) -> Self {
         self.requested_version = Some(version);
         self
     }
@@ -236,10 +220,7 @@ impl ExportOptions {
 
     /// Replaces the required capability set.
     #[must_use]
-    pub fn with_required_capabilities(
-        mut self,
-        capabilities: FormatCapabilities,
-    ) -> Self {
+    pub fn with_required_capabilities(mut self, capabilities: FormatCapabilities) -> Self {
         self.required_capabilities = capabilities;
         self
     }
@@ -252,13 +233,8 @@ impl ExportOptions {
     /// `FormatCapability` value under the current contract. The result is
     /// nevertheless checked so this method does not discard a `Result`.
     #[must_use]
-    pub fn require_capability(
-        mut self,
-        capability: FormatCapability,
-    ) -> Self {
-        if let Err(error) =
-            self.required_capabilities.insert(capability)
-        {
+    pub fn require_capability(mut self, capability: FormatCapability) -> Self {
+        if let Err(error) = self.required_capabilities.insert(capability) {
             debug_assert!(
                 false,
                 "FormatCapability insertion unexpectedly failed: {error}"
@@ -270,20 +246,14 @@ impl ExportOptions {
 
     /// Sets the version matching policy.
     #[must_use]
-    pub fn with_version_policy(
-        mut self,
-        policy: ExportVersionPolicy,
-    ) -> Self {
+    pub fn with_version_policy(mut self, policy: ExportVersionPolicy) -> Self {
         self.version_policy = policy;
         self
     }
 
     /// Sets the maximum serialized output size.
     #[must_use]
-    pub fn with_max_output_bytes(
-        mut self,
-        max_output_bytes: usize,
-    ) -> Self {
+    pub fn with_max_output_bytes(mut self, max_output_bytes: usize) -> Self {
         self.max_output_bytes = max_output_bytes;
         self
     }
@@ -324,11 +294,7 @@ impl ExportedArtifact {
         media_type: impl Into<String>,
         text: String,
     ) -> FrontendResult<Self> {
-        Self::new(
-            format,
-            media_type,
-            text.into_bytes(),
-        )
+        Self::new(format, media_type, text.into_bytes())
     }
 
     /// Returns the format descriptor carried by this artifact.
@@ -370,18 +336,14 @@ impl ExportedArtifact {
     /// Returns the artifact as UTF-8 text.
     pub fn as_text(&self) -> FrontendResult<&str> {
         std::str::from_utf8(&self.bytes).map_err(|error| {
-            FrontendError::export(format!(
-                "exported artifact is not valid UTF-8: {error}"
-            ))
+            FrontendError::export(format!("exported artifact is not valid UTF-8: {error}"))
         })
     }
 
     /// Consumes the artifact and converts it to UTF-8 text.
     pub fn into_text(self) -> FrontendResult<String> {
         String::from_utf8(self.bytes).map_err(|error| {
-            FrontendError::export(format!(
-                "exported artifact is not valid UTF-8: {error}"
-            ))
+            FrontendError::export(format!("exported artifact is not valid UTF-8: {error}"))
         })
     }
 }
@@ -411,20 +373,11 @@ pub trait QuantumExporter {
         circuit: &QuantumCircuit,
         options: &ExportOptions,
     ) -> FrontendResult<ExportedArtifact> {
-        validate_export_request(
-            self.format(),
-            circuit,
-            options,
-        )?;
+        validate_export_request(self.format(), circuit, options)?;
 
-        let artifact =
-            self.export_impl(circuit, options)?;
+        let artifact = self.export_impl(circuit, options)?;
 
-        validate_exported_artifact(
-            self.format(),
-            &artifact,
-            options,
-        )?;
+        validate_exported_artifact(self.format(), &artifact, options)?;
 
         Ok(artifact)
     }
@@ -441,27 +394,17 @@ pub fn validate_export_request(
     options: &ExportOptions,
 ) -> FrontendResult<()> {
     if !format.supports(FormatCapability::Export) {
-        return Err(
-            FrontendError::unsupported(format!(
-                "format `{}` does not support export",
-                format.id()
-            ))
-            .context(
-                "format",
-                format.id().as_str(),
-            )
-            .context(
-                "stage",
-                "export-request",
-            ),
-        );
+        return Err(FrontendError::unsupported(format!(
+            "format `{}` does not support export",
+            format.id()
+        ))
+        .context("format", format.id().as_str())
+        .context("stage", "export-request"));
     }
 
     let missing = format
         .capabilities()
-        .missing_from(
-            &options.required_capabilities,
-        );
+        .missing_from(&options.required_capabilities);
 
     if !missing.is_empty() {
         let names = missing
@@ -470,87 +413,50 @@ pub fn validate_export_request(
             .collect::<Vec<_>>()
             .join(", ");
 
-        return Err(
-            FrontendError::unsupported(format!(
-                "format `{}` does not provide required export capabilities: {}",
-                format.id(),
-                names,
-            ))
-            .context(
-                "format",
-                format.id().as_str(),
-            )
-            .context(
-                "stage",
-                "export-request",
-            ),
-        );
+        return Err(FrontendError::unsupported(format!(
+            "format `{}` does not provide required export capabilities: {}",
+            format.id(),
+            names,
+        ))
+        .context("format", format.id().as_str())
+        .context("stage", "export-request"));
     }
 
-    if let Some(requested_version) =
-        options.requested_version()
-    {
+    if let Some(requested_version) = options.requested_version() {
         let compatible = match options.version_policy() {
-            ExportVersionPolicy::Exact => {
-                format.version() == requested_version
-            }
+            ExportVersionPolicy::Exact => format.version() == requested_version,
 
-            ExportVersionPolicy::SameMajor => {
-                format
-                    .version()
-                    .same_major(requested_version)
-            }
+            ExportVersionPolicy::SameMajor => format.version().same_major(requested_version),
         };
 
         if !compatible {
-            return Err(
-                FrontendError::unsupported(format!(
-                    "format `{}` provides version {}, but version {} was requested under {} policy",
-                    format.id(),
-                    format.version(),
-                    requested_version,
-                    options.version_policy(),
-                ))
-                .context(
-                    "format",
-                    format.id().as_str(),
-                )
-                .context(
-                    "stage",
-                    "export-version",
-                ),
-            );
+            return Err(FrontendError::unsupported(format!(
+                "format `{}` provides version {}, but version {} was requested under {} policy",
+                format.id(),
+                format.version(),
+                requested_version,
+                options.version_policy(),
+            ))
+            .context("format", format.id().as_str())
+            .context("stage", "export-version"));
         }
     }
 
     if options.max_output_bytes() == 0 {
-        return Err(
-            FrontendError::invalid_input(
-                "maximum export output size must be greater than zero",
-            )
-            .context(
-                "stage",
-                "export-request",
-            ),
-        );
+        return Err(FrontendError::invalid_input(
+            "maximum export output size must be greater than zero",
+        )
+        .context("stage", "export-request"));
     }
 
     circuit.validate().map_err(|error| {
         FrontendError::with_code(
             FrontendErrorKind::Export,
             FrontendErrorCode::EXPORT,
-            format!(
-                "cannot export invalid Quantum IR: {error}"
-            ),
+            format!("cannot export invalid Quantum IR: {error}"),
         )
-        .context(
-            "format",
-            format.id().as_str(),
-        )
-        .context(
-            "stage",
-            "ir-validation",
-        )
+        .context("format", format.id().as_str())
+        .context("stage", "ir-validation")
     })?;
 
     Ok(())
@@ -563,107 +469,59 @@ pub fn validate_exported_artifact(
     options: &ExportOptions,
 ) -> FrontendResult<()> {
     if artifact.format() != exporter_format {
-        return Err(
-            FrontendError::internal(format!(
-                "exporter returned artifact for format `{}` version {}, \
+        return Err(FrontendError::internal(format!(
+            "exporter returned artifact for format `{}` version {}, \
                  but exporter implements format `{}` version {}",
-                artifact.format().id(),
-                artifact.format().version(),
-                exporter_format.id(),
-                exporter_format.version(),
-            ))
-            .context(
-                "stage",
-                "export-artifact-validation",
-            ),
-        );
+            artifact.format().id(),
+            artifact.format().version(),
+            exporter_format.id(),
+            exporter_format.version(),
+        ))
+        .context("stage", "export-artifact-validation"));
     }
 
     if artifact.is_empty() {
-        return Err(
-            FrontendError::export(
-                "exporter produced an empty artifact",
-            )
-            .context(
-                "format",
-                exporter_format.id().as_str(),
-            )
-            .context(
-                "stage",
-                "export-artifact-validation",
-            ),
-        );
+        return Err(FrontendError::export("exporter produced an empty artifact")
+            .context("format", exporter_format.id().as_str())
+            .context("stage", "export-artifact-validation"));
     }
 
-    if artifact.len()
-        > options.max_output_bytes()
-    {
-        let actual =
-            u64::try_from(artifact.len())
-                .unwrap_or(u64::MAX);
+    if artifact.len() > options.max_output_bytes() {
+        let actual = u64::try_from(artifact.len()).unwrap_or(u64::MAX);
 
-        let maximum =
-            u64::try_from(
-                options.max_output_bytes(),
-            )
-            .unwrap_or(u64::MAX);
+        let maximum = u64::try_from(options.max_output_bytes()).unwrap_or(u64::MAX);
 
-        return Err(
-            FrontendError::limit_exceeded(
-                FrontendLimitViolation::new(
-                    FrontendLimitKind::OutputBytes,
-                    actual,
-                    maximum,
-                ),
-            )
-            .context(
-                "format",
-                exporter_format.id().as_str(),
-            )
-            .context(
-                "stage",
-                "export-artifact-validation",
-            ),
-        );
+        return Err(FrontendError::limit_exceeded(FrontendLimitViolation::new(
+            FrontendLimitKind::OutputBytes,
+            actual,
+            maximum,
+        ))
+        .context("format", exporter_format.id().as_str())
+        .context("stage", "export-artifact-validation"));
     }
 
     Ok(())
 }
 
 /// Validates the generic media-type metadata attached to an artifact.
-fn validate_media_type(
-    media_type: &str,
-) -> FrontendResult<()> {
+fn validate_media_type(media_type: &str) -> FrontendResult<()> {
     if media_type.trim().is_empty() {
-        return Err(
-            FrontendError::invalid_input(
-                "exported artifact media type must not be empty",
-            )
-        );
+        return Err(FrontendError::invalid_input(
+            "exported artifact media type must not be empty",
+        ));
     }
 
-    if media_type.len()
-        > MAX_MEDIA_TYPE_BYTES
-    {
-        return Err(
-            FrontendError::invalid_input(
-                format!(
-                    "exported artifact media type exceeds {} bytes",
-                    MAX_MEDIA_TYPE_BYTES
-                ),
-            )
-        );
+    if media_type.len() > MAX_MEDIA_TYPE_BYTES {
+        return Err(FrontendError::invalid_input(format!(
+            "exported artifact media type exceeds {} bytes",
+            MAX_MEDIA_TYPE_BYTES
+        )));
     }
 
-    if media_type
-        .chars()
-        .any(char::is_control)
-    {
-        return Err(
-            FrontendError::invalid_input(
-                "exported artifact media type must not contain control characters",
-            )
-        );
+    if media_type.chars().any(char::is_control) {
+        return Err(FrontendError::invalid_input(
+            "exported artifact media type must not contain control characters",
+        ));
     }
 
     Ok(())
@@ -680,95 +538,46 @@ mod tests {
         version: FormatVersion,
         capabilities: &[FormatCapability],
     ) -> FrontendFormat {
-        let id =
-            super::super::format::FormatId::new(id)
-                .expect(
-                    "test format id must be valid",
-                );
+        let id = super::super::format::FormatId::new(id).expect("test format id must be valid");
 
-        let capabilities =
-            FormatCapabilities::from_iter(
-                capabilities.iter().copied(),
-            )
-            .expect(
-                "test capabilities must be valid",
-            );
+        let capabilities = FormatCapabilities::from_iter(capabilities.iter().copied())
+            .expect("test capabilities must be valid");
 
-        FrontendFormat::new(
-            id,
-            version,
-            capabilities,
-        )
+        FrontendFormat::new(id, version, capabilities)
     }
 
     #[test]
     fn default_options_are_bounded_and_exact() {
-        let options =
-            ExportOptions::default();
+        let options = ExportOptions::default();
 
-        assert_eq!(
-            options.version_policy(),
-            ExportVersionPolicy::Exact
-        );
+        assert_eq!(options.version_policy(), ExportVersionPolicy::Exact);
 
-        assert_eq!(
-            options.max_output_bytes(),
-            DEFAULT_MAX_OUTPUT_BYTES
-        );
+        assert_eq!(options.max_output_bytes(), DEFAULT_MAX_OUTPUT_BYTES);
 
-        assert!(
-            options
-                .requested_version()
-                .is_none()
-        );
+        assert!(options.requested_version().is_none());
 
-        assert!(
-            options
-                .required_capabilities()
-                .is_empty()
-        );
+        assert!(options.required_capabilities().is_empty());
     }
 
     #[test]
     fn options_builder_preserves_requested_contract() {
-        let version =
-            FormatVersion::major_minor(3, 1);
+        let version = FormatVersion::major_minor(3, 1);
 
-        let options =
-            ExportOptions::new()
-                .with_requested_version(
-                    version,
-                )
-                .with_version_policy(
-                    ExportVersionPolicy::Exact,
-                )
-                .require_capability(
-                    FormatCapability::Export,
-                )
-                .with_max_output_bytes(4096);
+        let options = ExportOptions::new()
+            .with_requested_version(version)
+            .with_version_policy(ExportVersionPolicy::Exact)
+            .require_capability(FormatCapability::Export)
+            .with_max_output_bytes(4096);
 
-        assert_eq!(
-            options.requested_version(),
-            Some(version)
-        );
+        assert_eq!(options.requested_version(), Some(version));
 
-        assert_eq!(
-            options.version_policy(),
-            ExportVersionPolicy::Exact
-        );
+        assert_eq!(options.version_policy(), ExportVersionPolicy::Exact);
 
-        assert!(
-            options
-                .required_capabilities()
-                .supports(
-                    FormatCapability::Export
-                )
-        );
+        assert!(options
+            .required_capabilities()
+            .supports(FormatCapability::Export));
 
-        assert_eq!(
-            options.max_output_bytes(),
-            4096
-        );
+        assert_eq!(options.max_output_bytes(), 4096);
     }
 
     #[test]
@@ -779,23 +588,9 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        assert!(
-            ExportedArtifact::new(
-                format.clone(),
-                "",
-                vec![1],
-            )
-            .is_err()
-        );
+        assert!(ExportedArtifact::new(format.clone(), "", vec![1],).is_err());
 
-        assert!(
-            ExportedArtifact::new(
-                format,
-                "text/x-test\ninvalid",
-                vec![1],
-            )
-            .is_err()
-        );
+        assert!(ExportedArtifact::new(format, "text/x-test\ninvalid", vec![1],).is_err());
     }
 
     #[test]
@@ -806,29 +601,14 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        let artifact =
-            ExportedArtifact::new(
-                format,
-                "application/octet-stream",
-                vec![0, 1, 2],
-            )
-            .expect(
-                "valid artifact should construct",
-            );
+        let artifact = ExportedArtifact::new(format, "application/octet-stream", vec![0, 1, 2])
+            .expect("valid artifact should construct");
 
-        assert_eq!(
-            artifact.len(),
-            3
-        );
+        assert_eq!(artifact.len(), 3);
 
-        assert_eq!(
-            artifact.bytes(),
-            &[0, 1, 2]
-        );
+        assert_eq!(artifact.bytes(), &[0, 1, 2]);
 
-        assert!(
-            artifact.as_text().is_err()
-        );
+        assert!(artifact.as_text().is_err());
     }
 
     #[test]
@@ -840,60 +620,30 @@ mod tests {
         );
 
         let artifact =
-            ExportedArtifact::text(
-                format,
-                "text/x-test",
-                "OPENQASM-like text"
-                    .to_owned(),
-            )
-            .expect(
-                "valid text artifact should construct",
-            );
+            ExportedArtifact::text(format, "text/x-test", "OPENQASM-like text".to_owned())
+                .expect("valid text artifact should construct");
 
         assert_eq!(
-            artifact
-                .as_text()
-                .expect("UTF-8 must decode"),
+            artifact.as_text().expect("UTF-8 must decode"),
             "OPENQASM-like text"
         );
 
         assert_eq!(
-            artifact
-                .clone()
-                .into_text()
-                .expect("UTF-8 must decode"),
+            artifact.clone().into_text().expect("UTF-8 must decode"),
             "OPENQASM-like text"
         );
     }
 
     #[test]
     fn request_rejects_missing_export_capability() {
-        let format = test_format(
-            "test",
-            FormatVersion::major_minor(1, 0),
-            &[],
-        );
+        let format = test_format("test", FormatVersion::major_minor(1, 0), &[]);
 
-        let circuit =
-            QuantumCircuit::new(1, 0)
-                .expect(
-                    "test circuit should construct",
-                );
+        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should construct");
 
-        let error =
-            validate_export_request(
-                &format,
-                &circuit,
-                &ExportOptions::default(),
-            )
-            .expect_err(
-                "format without export must fail",
-            );
+        let error = validate_export_request(&format, &circuit, &ExportOptions::default())
+            .expect_err("format without export must fail");
 
-        assert_eq!(
-            error.kind(),
-            FrontendErrorKind::Unsupported
-        );
+        assert_eq!(error.kind(), FrontendErrorKind::Unsupported);
     }
 
     #[test]
@@ -904,30 +654,14 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        let circuit =
-            QuantumCircuit::new(1, 0)
-                .expect(
-                    "test circuit should construct",
-                );
+        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should construct");
 
-        let options =
-            ExportOptions::default()
-                .with_max_output_bytes(0);
+        let options = ExportOptions::default().with_max_output_bytes(0);
 
-        let error =
-            validate_export_request(
-                &format,
-                &circuit,
-                &options,
-            )
-            .expect_err(
-                "zero output limit must fail",
-            );
+        let error = validate_export_request(&format, &circuit, &options)
+            .expect_err("zero output limit must fail");
 
-        assert_eq!(
-            error.kind(),
-            FrontendErrorKind::InvalidInput
-        );
+        assert_eq!(error.kind(), FrontendErrorKind::InvalidInput);
     }
 
     #[test]
@@ -938,35 +672,15 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        let circuit =
-            QuantumCircuit::new(1, 0)
-                .expect(
-                    "test circuit should construct",
-                );
+        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should construct");
 
         let options =
-            ExportOptions::default()
-                .with_requested_version(
-                    FormatVersion::major_minor(
-                        1,
-                        0,
-                    ),
-                );
+            ExportOptions::default().with_requested_version(FormatVersion::major_minor(1, 0));
 
-        let error =
-            validate_export_request(
-                &format,
-                &circuit,
-                &options,
-            )
-            .expect_err(
-                "exact mismatch must fail",
-            );
+        let error = validate_export_request(&format, &circuit, &options)
+            .expect_err("exact mismatch must fail");
 
-        assert_eq!(
-            error.kind(),
-            FrontendErrorKind::Unsupported
-        );
+        assert_eq!(error.kind(), FrontendErrorKind::Unsupported);
     }
 
     #[test]
@@ -977,32 +691,14 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        let circuit =
-            QuantumCircuit::new(1, 0)
-                .expect(
-                    "test circuit should construct",
-                );
+        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should construct");
 
-        let options =
-            ExportOptions::default()
-                .with_requested_version(
-                    FormatVersion::major_minor(
-                        1,
-                        0,
-                    ),
-                )
-                .with_version_policy(
-                    ExportVersionPolicy::SameMajor,
-                );
+        let options = ExportOptions::default()
+            .with_requested_version(FormatVersion::major_minor(1, 0))
+            .with_version_policy(ExportVersionPolicy::SameMajor);
 
-        validate_export_request(
-            &format,
-            &circuit,
-            &options,
-        )
-        .expect(
-            "same-major request should pass",
-        );
+        validate_export_request(&format, &circuit, &options)
+            .expect("same-major request should pass");
     }
 
     #[test]
@@ -1014,39 +710,20 @@ mod tests {
         );
 
         let artifact =
-            ExportedArtifact::new(
-                format.clone(),
-                "application/octet-stream",
-                vec![0; 8],
-            )
-            .expect(
-                "artifact should construct",
-            );
+            ExportedArtifact::new(format.clone(), "application/octet-stream", vec![0; 8])
+                .expect("artifact should construct");
 
-        let options =
-            ExportOptions::default()
-                .with_max_output_bytes(4);
+        let options = ExportOptions::default().with_max_output_bytes(4);
 
-        let error =
-            validate_exported_artifact(
-                &format,
-                &artifact,
-                &options,
-            )
-            .expect_err(
-                "oversized artifact must fail",
-            );
+        let error = validate_exported_artifact(&format, &artifact, &options)
+            .expect_err("oversized artifact must fail");
 
-        assert!(
-            error.is_limit_exceeded()
-        );
+        assert!(error.is_limit_exceeded());
 
         assert_eq!(
             error
                 .limit_violation()
-                .expect(
-                    "limit information must exist",
-                )
+                .expect("limit information must exist",)
                 .kind(),
             FrontendLimitKind::OutputBytes
         );
@@ -1060,19 +737,9 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        let circuit =
-            QuantumCircuit::new(1, 0)
-                .expect(
-                    "test circuit should construct",
-                );
+        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should construct");
 
-        validate_export_request(
-            &format,
-            &circuit,
-            &ExportOptions::default(),
-        )
-        .expect(
-            "valid IR must pass the generic boundary",
-        );
+        validate_export_request(&format, &circuit, &ExportOptions::default())
+            .expect("valid IR must pass the generic boundary");
     }
 }

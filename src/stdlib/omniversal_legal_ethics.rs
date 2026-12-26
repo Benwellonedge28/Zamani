@@ -14,11 +14,16 @@ pub struct EthicsFramework {
 
 impl EthicsFramework {
     pub fn new() -> Self {
-        EthicsFramework { compliance_verified: true }
+        EthicsFramework {
+            compliance_verified: true,
+        }
     }
 
     pub fn apply_copyright(&self, notice: CopyrightNotice) {
-        println!("[OLE] Applying formal copyright notice: (C) {} {}, Jurisdiction: {}", notice.year, notice.owner, notice.jurisdiction);
+        println!(
+            "[OLE] Applying formal copyright notice: (C) {} {}, Jurisdiction: {}",
+            notice.year, notice.owner, notice.jurisdiction
+        );
     }
 
     pub fn verify_legal_compliance(&mut self) -> bool {
@@ -29,7 +34,10 @@ impl EthicsFramework {
     }
 
     pub fn handle_legal_action(&self, action_id: &str) {
-        println!("[OLE] Handling formal legal action request: {}...", action_id);
+        println!(
+            "[OLE] Handling formal legal action request: {}...",
+            action_id
+        );
         println!("  -> Automated legal response generated.");
     }
 }

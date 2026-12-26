@@ -547,11 +547,7 @@ use core::fmt;
 use crate::quantum::ir::core::identity::OperationId;
 
 use super::policy::{
-    Determinism,
-    SchedulingObjective,
-    SchedulingPolicy,
-    SchedulingPolicyKind,
-    TieBreakRule,
+    Determinism, SchedulingObjective, SchedulingPolicy, SchedulingPolicyKind, TieBreakRule,
 };
 
 // =============================================================================
@@ -559,8 +555,7 @@ use super::policy::{
 // =============================================================================
 
 /// Stable schema identifier for the hybrid policy.
-pub const HYBRID_POLICY_SCHEMA_ID: &str =
-    "zamani.quantum.scheduling.policy.hybrid";
+pub const HYBRID_POLICY_SCHEMA_ID: &str = "zamani.quantum.scheduling.policy.hybrid";
 
 /// Semantic schema version for the hybrid policy.
 pub const HYBRID_POLICY_SCHEMA_VERSION: u16 = 1;
@@ -1608,8 +1603,7 @@ impl HybridPolicy {
     pub const fn is_hybrid_kind(kind: SchedulingPolicyKind) -> bool {
         matches!(
             kind,
-            SchedulingPolicyKind::CriticalPathResourceAware
-                | SchedulingPolicyKind::Adaptive
+            SchedulingPolicyKind::CriticalPathResourceAware | SchedulingPolicyKind::Adaptive
         )
     }
 
@@ -1677,10 +1671,7 @@ impl HybridPolicy {
 
     /// Replaces the primary objective.
     #[must_use]
-    pub const fn with_objective(
-        mut self,
-        objective: SchedulingObjective,
-    ) -> Self {
+    pub const fn with_objective(mut self, objective: SchedulingObjective) -> Self {
         self.objective = objective;
         self
     }
@@ -1701,10 +1692,7 @@ impl HybridPolicy {
     /// This method does not determine legality and does not reserve resources.
     ///
     /// A caller must still perform full planner/verification checks.
-    pub fn evaluate(
-        &self,
-        candidate: &HybridCandidate,
-    ) -> Result<HybridEvaluation, HybridError> {
+    pub fn evaluate(&self, candidate: &HybridCandidate) -> Result<HybridEvaluation, HybridError> {
         self.validate()?;
 
         let mut total = 0_u128;
@@ -1832,12 +1820,7 @@ impl HybridPolicy {
         let left_evaluation = self.evaluate(left)?;
         let right_evaluation = self.evaluate(right)?;
 
-        Ok(self.compare_evaluations(
-            left,
-            &left_evaluation,
-            right,
-            &right_evaluation,
-        ))
+        Ok(self.compare_evaluations(left, &left_evaluation, right, &right_evaluation))
     }
 
     /// Returns whether the left candidate is preferred.
@@ -1856,10 +1839,7 @@ impl HybridPolicy {
     /// This function does not require storing the complete candidate set,
     /// making it suitable for planners whose ready set is large or generated
     /// incrementally.
-    pub fn select<'a, I>(
-        &self,
-        candidates: I,
-    ) -> Result<&'a HybridCandidate, HybridError>
+    pub fn select<'a, I>(&self, candidates: I) -> Result<&'a HybridCandidate, HybridError>
     where
         I: IntoIterator<Item = &'a HybridCandidate>,
     {
@@ -1917,10 +1897,7 @@ impl HybridPolicy {
     /// Unlike `select`, this method necessarily materializes one evaluation per
     /// supplied candidate and should therefore be used only where that memory
     /// trade-off is intentional.
-    pub fn evaluate_all<'a, I>(
-        &self,
-        candidates: I,
-    ) -> Result<Vec<HybridEvaluation>, HybridError>
+    pub fn evaluate_all<'a, I>(&self, candidates: I) -> Result<Vec<HybridEvaluation>, HybridError>
     where
         I: IntoIterator<Item = &'a HybridCandidate>,
     {
@@ -1938,10 +1915,7 @@ impl HybridPolicy {
     ///
     /// Duplicate detection is optional at the planner level, but this method
     /// provides a safe boundary for callers that need it.
-    pub fn select_unique<'a, I>(
-        &self,
-        candidates: I,
-    ) -> Result<&'a HybridCandidate, HybridError>
+    pub fn select_unique<'a, I>(&self, candidates: I) -> Result<&'a HybridCandidate, HybridError>
     where
         I: IntoIterator<Item = &'a HybridCandidate>,
     {
@@ -1967,12 +1941,8 @@ impl HybridPolicy {
                 }
 
                 (Some(current), Some(current_evaluation)) => {
-                    if self.compare_evaluations(
-                        candidate,
-                        &evaluation,
-                        current,
-                        current_evaluation,
-                    ) == Ordering::Greater
+                    if self.compare_evaluations(candidate, &evaluation, current, current_evaluation)
+                        == Ordering::Greater
                     {
                         selected = Some(candidate);
                         selected_evaluation = Some(evaluation);
@@ -2011,24 +1981,13 @@ impl HybridPolicy {
 
         let contribution = value
             .checked_mul(weight)
-            .ok_or(HybridError::ScoreOverflow {
-                signal,
-                operation,
-            })?;
+            .ok_or(HybridError::ScoreOverflow { signal, operation })?;
 
         *total = total
             .checked_add(contribution)
-            .ok_or(HybridError::ScoreOverflow {
-                signal,
-                operation,
-            })?;
+            .ok_or(HybridError::ScoreOverflow { signal, operation })?;
 
-        contributions.push(ScoreContribution::new(
-            signal,
-            value,
-            weight,
-            contribution,
-        ));
+        contributions.push(ScoreContribution::new(signal, value, weight, contribution));
 
         Ok(())
     }
@@ -2045,18 +2004,13 @@ impl HybridPolicy {
             (true, false) => return Ordering::Greater,
             (false, true) => return Ordering::Less,
             (false, false) => {
-                return self.compare_legal_tie_breakers(
-                    left,
-                    right,
-                );
+                return self.compare_legal_tie_breakers(left, right);
             }
             (true, true) => {}
         }
 
         // Higher hybrid score is preferred.
-        let score_order = left_evaluation
-            .score()
-            .cmp(&right_evaluation.score());
+        let score_order = left_evaluation.score().cmp(&right_evaluation.score());
 
         if score_order != Ordering::Equal {
             return score_order;
@@ -2075,22 +2029,17 @@ impl HybridPolicy {
 
         // The configured tie-break rule is respected first.
         let configured = match self.tie_break {
-            TieBreakRule::EarliestStart => left
-                .earliest_start()
-                .cmp(&right.earliest_start())
-                .reverse(),
-
-            TieBreakRule::Priority => left_signals
-                .priority()
-                .cmp(&right_signals.priority()),
-
-            TieBreakRule::Criticality => left_signals
-                .criticality()
-                .cmp(&right_signals.criticality()),
-
-            TieBreakRule::OperationId => {
-                right.operation().cmp(&left.operation())
+            TieBreakRule::EarliestStart => {
+                left.earliest_start().cmp(&right.earliest_start()).reverse()
             }
+
+            TieBreakRule::Priority => left_signals.priority().cmp(&right_signals.priority()),
+
+            TieBreakRule::Criticality => {
+                left_signals.criticality().cmp(&right_signals.criticality())
+            }
+
+            TieBreakRule::OperationId => right.operation().cmp(&left.operation()),
 
             TieBreakRule::SourceOrder => self.compare_source_order(left, right),
 
@@ -2109,17 +2058,13 @@ impl HybridPolicy {
         // independent of hash-map iteration or thread timing.
         //
         // Higher urgency wins.
-        let deadline = left_signals
-            .deadline()
-            .cmp(&right_signals.deadline());
+        let deadline = left_signals.deadline().cmp(&right_signals.deadline());
 
         if deadline != Ordering::Equal {
             return deadline;
         }
 
-        let criticality = left_signals
-            .criticality()
-            .cmp(&right_signals.criticality());
+        let criticality = left_signals.criticality().cmp(&right_signals.criticality());
 
         if criticality != Ordering::Equal {
             return criticality;
@@ -2133,18 +2078,14 @@ impl HybridPolicy {
             return resource_pressure;
         }
 
-        let priority = left_signals
-            .priority()
-            .cmp(&right_signals.priority());
+        let priority = left_signals.priority().cmp(&right_signals.priority());
 
         if priority != Ordering::Equal {
             return priority;
         }
 
         // Earlier start is preferred.
-        let earliest_start = right
-            .earliest_start()
-            .cmp(&left.earliest_start());
+        let earliest_start = right.earliest_start().cmp(&left.earliest_start());
 
         if earliest_start != Ordering::Equal {
             return earliest_start;
@@ -2160,15 +2101,9 @@ impl HybridPolicy {
         right.operation().cmp(&left.operation())
     }
 
-    fn compare_source_order(
-        &self,
-        left: &HybridCandidate,
-        right: &HybridCandidate,
-    ) -> Ordering {
+    fn compare_source_order(&self, left: &HybridCandidate, right: &HybridCandidate) -> Ordering {
         match (left.source_order(), right.source_order()) {
-            (Some(left_order), Some(right_order)) => {
-                right_order.value().cmp(&left_order.value())
-            }
+            (Some(left_order), Some(right_order)) => right_order.value().cmp(&left_order.value()),
 
             (Some(_), None) => Ordering::Greater,
 
@@ -2277,9 +2212,7 @@ impl HybridPolicy {
     ///
     /// This deliberately returns stable policy vocabulary rather than
     /// importing planner internals.
-    pub fn requirements(
-        &self,
-    ) -> Vec<super::policy::PolicyRequirement> {
+    pub fn requirements(&self) -> Vec<super::policy::PolicyRequirement> {
         use super::policy::PolicyRequirement;
 
         let mut requirements = Vec::new();
@@ -2340,8 +2273,7 @@ mod tests {
 
     #[test]
     fn zero_weight_disables_signal() {
-        let weights = HybridWeights::new()
-            .with_priority(Weight::new(100));
+        let weights = HybridWeights::new().with_priority(Weight::new(100));
 
         let policy = HybridPolicy::new(weights);
 
@@ -2349,21 +2281,13 @@ mod tests {
             .with_asap(Signal::MAX)
             .with_priority(Signal::new(10));
 
-        let candidate = HybridCandidate::new(
-            operation(1),
-            true,
-            signals,
-            0,
-        );
+        let candidate = HybridCandidate::new(operation(1), true, signals, 0);
 
         let evaluation = policy
             .evaluate(&candidate)
             .expect("evaluation must succeed");
 
-        assert_eq!(
-            evaluation.score().value(),
-            10_u128 * 100_u128
-        );
+        assert_eq!(evaluation.score().value(), 10_u128 * 100_u128);
     }
 
     #[test]
@@ -2378,12 +2302,7 @@ mod tests {
             .with_priority(Signal::new(10))
             .with_criticality(Signal::new(20));
 
-        let candidate = HybridCandidate::new(
-            operation(2),
-            true,
-            signals,
-            0,
-        );
+        let candidate = HybridCandidate::new(operation(2), true, signals, 0);
 
         let evaluation = policy
             .evaluate(&candidate)
@@ -2397,24 +2316,19 @@ mod tests {
 
     #[test]
     fn legal_candidate_always_beats_illegal_candidate() {
-        let policy = HybridPolicy::new(
-            HybridWeights::new()
-                .with_priority(Weight::new(1)),
-        );
+        let policy = HybridPolicy::new(HybridWeights::new().with_priority(Weight::new(1)));
 
         let illegal = HybridCandidate::new(
             operation(1),
             false,
-            HybridSignals::new()
-                .with_priority(Signal::MAX),
+            HybridSignals::new().with_priority(Signal::MAX),
             0,
         );
 
         let legal = HybridCandidate::new(
             operation(2),
             true,
-            HybridSignals::new()
-                .with_priority(Signal::MIN),
+            HybridSignals::new().with_priority(Signal::MIN),
             0,
         );
 
@@ -2428,51 +2342,34 @@ mod tests {
 
     #[test]
     fn higher_score_is_preferred() {
-        let policy = HybridPolicy::new(
-            HybridWeights::new()
-                .with_priority(Weight::new(1)),
-        );
+        let policy = HybridPolicy::new(HybridWeights::new().with_priority(Weight::new(1)));
 
         let lower = HybridCandidate::new(
             operation(1),
             true,
-            HybridSignals::new()
-                .with_priority(Signal::new(10)),
+            HybridSignals::new().with_priority(Signal::new(10)),
             0,
         );
 
         let higher = HybridCandidate::new(
             operation(2),
             true,
-            HybridSignals::new()
-                .with_priority(Signal::new(20)),
+            HybridSignals::new().with_priority(Signal::new(20)),
             0,
         );
 
-        assert!(
-            policy
-                .prefers(&higher, &lower)
-                .expect("comparison must succeed")
-        );
+        assert!(policy
+            .prefers(&higher, &lower)
+            .expect("comparison must succeed"));
     }
 
     #[test]
     fn final_operation_id_tie_break_is_deterministic() {
         let policy = HybridPolicy::new(HybridWeights::new());
 
-        let first = HybridCandidate::new(
-            operation(1),
-            true,
-            HybridSignals::new(),
-            0,
-        );
+        let first = HybridCandidate::new(operation(1), true, HybridSignals::new(), 0);
 
-        let second = HybridCandidate::new(
-            operation(2),
-            true,
-            HybridSignals::new(),
-            0,
-        );
+        let second = HybridCandidate::new(operation(2), true, HybridSignals::new(), 0);
 
         assert_eq!(
             policy
@@ -2484,87 +2381,55 @@ mod tests {
 
     #[test]
     fn earliest_start_tie_break_prefers_earlier_candidate() {
-        let policy = HybridPolicy::new(
-            HybridWeights::new(),
-        )
-        .with_tie_break(TieBreakRule::EarliestStart);
+        let policy =
+            HybridPolicy::new(HybridWeights::new()).with_tie_break(TieBreakRule::EarliestStart);
 
-        let early = HybridCandidate::new(
-            operation(1),
-            true,
-            HybridSignals::new(),
-            10,
-        );
+        let early = HybridCandidate::new(operation(1), true, HybridSignals::new(), 10);
 
-        let late = HybridCandidate::new(
-            operation(2),
-            true,
-            HybridSignals::new(),
-            20,
-        );
+        let late = HybridCandidate::new(operation(2), true, HybridSignals::new(), 20);
 
-        assert!(
-            policy
-                .prefers(&early, &late)
-                .expect("comparison must succeed")
-        );
+        assert!(policy
+            .prefers(&early, &late)
+            .expect("comparison must succeed"));
     }
 
     #[test]
     fn source_order_is_supported() {
-        let policy = HybridPolicy::new(HybridWeights::new())
-            .with_tie_break(TieBreakRule::SourceOrder);
+        let policy =
+            HybridPolicy::new(HybridWeights::new()).with_tie_break(TieBreakRule::SourceOrder);
 
-        let first = HybridCandidate::new(
-            operation(1),
-            true,
-            HybridSignals::new(),
-            0,
-        )
-        .with_source_order(SourceOrder::new(1));
+        let first = HybridCandidate::new(operation(1), true, HybridSignals::new(), 0)
+            .with_source_order(SourceOrder::new(1));
 
-        let second = HybridCandidate::new(
-            operation(2),
-            true,
-            HybridSignals::new(),
-            0,
-        )
-        .with_source_order(SourceOrder::new(2));
+        let second = HybridCandidate::new(operation(2), true, HybridSignals::new(), 0)
+            .with_source_order(SourceOrder::new(2));
 
-        assert!(
-            policy
-                .prefers(&first, &second)
-                .expect("comparison must succeed")
-        );
+        assert!(policy
+            .prefers(&first, &second)
+            .expect("comparison must succeed"));
     }
 
     #[test]
     fn select_does_not_require_materializing_all_candidates() {
-        let policy = HybridPolicy::new(
-            HybridWeights::new()
-                .with_priority(Weight::new(1)),
-        );
+        let policy = HybridPolicy::new(HybridWeights::new().with_priority(Weight::new(1)));
 
         let candidates = [
             HybridCandidate::new(
                 operation(1),
                 true,
-                HybridSignals::new()
-                    .with_priority(Signal::new(1)),
+                HybridSignals::new().with_priority(Signal::new(1)),
                 0,
             ),
             HybridCandidate::new(
                 operation(2),
                 true,
-                HybridSignals::new()
-                    .with_priority(Signal::new(100)),
+                HybridSignals::new().with_priority(Signal::new(100)),
                 0,
             ),
             HybridCandidate::new(
                 operation(3),
                 true,
-                HybridSignals::new()
-                    .with_priority(Signal::new(50)),
+                HybridSignals::new().with_priority(Signal::new(50)),
                 0,
             ),
         ];
@@ -2581,18 +2446,8 @@ mod tests {
         let policy = HybridPolicy::new(HybridWeights::new());
 
         let candidates = [
-            HybridCandidate::new(
-                operation(1),
-                false,
-                HybridSignals::new(),
-                0,
-            ),
-            HybridCandidate::new(
-                operation(2),
-                false,
-                HybridSignals::new(),
-                0,
-            ),
+            HybridCandidate::new(operation(1), false, HybridSignals::new(), 0),
+            HybridCandidate::new(operation(2), false, HybridSignals::new(), 0),
         ];
 
         assert_eq!(
@@ -2618,18 +2473,8 @@ mod tests {
         let policy = HybridPolicy::new(HybridWeights::new());
 
         let candidates = [
-            HybridCandidate::new(
-                operation(1),
-                true,
-                HybridSignals::new(),
-                0,
-            ),
-            HybridCandidate::new(
-                operation(1),
-                true,
-                HybridSignals::new(),
-                1,
-            ),
+            HybridCandidate::new(operation(1), true, HybridSignals::new(), 0),
+            HybridCandidate::new(operation(1), true, HybridSignals::new(), 1),
         ];
 
         assert_eq!(
@@ -2642,33 +2487,23 @@ mod tests {
 
     #[test]
     fn canonical_hybrid_kind_is_recognized() {
-        assert!(
-            HybridPolicy::is_hybrid_kind(
-                SchedulingPolicyKind::CriticalPathResourceAware
-            )
-        );
+        assert!(HybridPolicy::is_hybrid_kind(
+            SchedulingPolicyKind::CriticalPathResourceAware
+        ));
 
-        assert!(
-            HybridPolicy::is_hybrid_kind(
-                SchedulingPolicyKind::Adaptive
-            )
-        );
+        assert!(HybridPolicy::is_hybrid_kind(SchedulingPolicyKind::Adaptive));
 
-        assert!(
-            !HybridPolicy::is_hybrid_kind(
-                SchedulingPolicyKind::AsSoonAsPossible
-            )
-        );
+        assert!(!HybridPolicy::is_hybrid_kind(
+            SchedulingPolicyKind::AsSoonAsPossible
+        ));
     }
 
     #[test]
     fn critical_path_resource_policy_can_construct_hybrid_policy() {
-        let descriptor = SchedulingPolicy::new(
-            SchedulingPolicyKind::CriticalPathResourceAware,
-        );
+        let descriptor = SchedulingPolicy::new(SchedulingPolicyKind::CriticalPathResourceAware);
 
-        let policy = HybridPolicy::from_policy(&descriptor)
-            .expect("hybrid policy must be accepted");
+        let policy =
+            HybridPolicy::from_policy(&descriptor).expect("hybrid policy must be accepted");
 
         assert_eq!(policy.name(), "hybrid");
         assert!(policy.deterministic());
@@ -2676,15 +2511,12 @@ mod tests {
 
     #[test]
     fn non_hybrid_policy_is_rejected() {
-        let descriptor = SchedulingPolicy::new(
-            SchedulingPolicyKind::AsSoonAsPossible,
-        );
+        let descriptor = SchedulingPolicy::new(SchedulingPolicyKind::AsSoonAsPossible);
 
         assert_eq!(
             HybridPolicy::from_policy(&descriptor),
             Err(HybridError::InvalidPolicy {
-                reason:
-                    "the supplied SchedulingPolicyKind is not a hybrid policy kind",
+                reason: "the supplied SchedulingPolicyKind is not a hybrid policy kind",
             })
         );
     }
@@ -2700,12 +2532,7 @@ mod tests {
 
     #[test]
     fn candidate_preserves_canonical_operation_identity() {
-        let candidate = HybridCandidate::new(
-            operation(123),
-            true,
-            HybridSignals::new(),
-            0,
-        );
+        let candidate = HybridCandidate::new(operation(123), true, HybridSignals::new(), 0);
 
         assert_eq!(candidate.operation(), operation(123));
     }

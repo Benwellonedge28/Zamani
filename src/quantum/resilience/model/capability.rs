@@ -167,10 +167,7 @@ use std::fmt;
 
 use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::ir::resources::capability::{
-    CapabilityId,
-    CapabilitySupport,
-    CapabilityVersion,
-    VersionConstraint,
+    CapabilityId, CapabilitySupport, CapabilityVersion, VersionConstraint,
 };
 use crate::quantum::ir::resources::resource::ResourceQuantity;
 
@@ -337,10 +334,8 @@ impl CapabilityCapacity {
         usable: ResourceQuantity,
         total: ResourceQuantity,
     ) -> Result<Self, CapabilityStateError> {
-        if let (
-            ResourceQuantity::Finite(usable_value),
-            ResourceQuantity::Finite(total_value),
-        ) = (usable, total)
+        if let (ResourceQuantity::Finite(usable_value), ResourceQuantity::Finite(total_value)) =
+            (usable, total)
         {
             if usable_value > total_value {
                 return Err(CapabilityStateError::UsableExceedsTotal {
@@ -636,8 +631,7 @@ impl CapabilityProfile {
     ///
     /// Replacement is deterministic because the key is canonical.
     pub fn insert(&mut self, capability: EffectiveCapability) -> Option<EffectiveCapability> {
-        self.capabilities
-            .insert(capability.key.clone(), capability)
+        self.capabilities.insert(capability.key.clone(), capability)
     }
 
     /// Removes a capability by key.
@@ -654,10 +648,7 @@ impl CapabilityProfile {
     /// Returns the capability with a global scope.
     #[must_use]
     pub fn get_global(&self, id: &CapabilityId) -> Option<&EffectiveCapability> {
-        self.get(&CapabilityKey::new(
-            id.clone(),
-            CapabilityScope::Global,
-        ))
+        self.get(&CapabilityKey::new(id.clone(), CapabilityScope::Global))
     }
 
     /// Returns the capability scoped to one logical qubit.
@@ -693,34 +684,27 @@ impl CapabilityProfile {
     /// Returns whether an exact capability is currently usable.
     #[must_use]
     pub fn is_usable(&self, key: &CapabilityKey) -> bool {
-        self.get(key)
-            .is_some_and(EffectiveCapability::is_usable)
+        self.get(key).is_some_and(EffectiveCapability::is_usable)
     }
 
     /// Returns all currently usable capabilities.
     ///
     /// The returned iterator follows deterministic key ordering.
-    pub fn usable(
-        &self,
-    ) -> impl Iterator<Item = (&CapabilityKey, &EffectiveCapability)> {
+    pub fn usable(&self) -> impl Iterator<Item = (&CapabilityKey, &EffectiveCapability)> {
         self.capabilities
             .iter()
             .filter(|(_, capability)| capability.is_usable())
     }
 
     /// Returns all currently degraded capabilities.
-    pub fn degraded(
-        &self,
-    ) -> impl Iterator<Item = (&CapabilityKey, &EffectiveCapability)> {
+    pub fn degraded(&self) -> impl Iterator<Item = (&CapabilityKey, &EffectiveCapability)> {
         self.capabilities
             .iter()
             .filter(|(_, capability)| capability.is_degraded())
     }
 
     /// Returns all currently unavailable capabilities.
-    pub fn unavailable(
-        &self,
-    ) -> impl Iterator<Item = (&CapabilityKey, &EffectiveCapability)> {
+    pub fn unavailable(&self) -> impl Iterator<Item = (&CapabilityKey, &EffectiveCapability)> {
         self.capabilities
             .iter()
             .filter(|(_, capability)| capability.is_unavailable())
@@ -737,18 +721,17 @@ impl CapabilityProfile {
         capacity: Option<CapabilityCapacity>,
         degradation: Option<Degradation>,
     ) -> Result<(), CapabilityStateError> {
-        let existing = self
-            .capabilities
-            .get(key)
-            .ok_or_else(|| CapabilityStateError::CapabilityNotFound {
-                capability: key.id.clone(),
-            })?;
+        let existing =
+            self.capabilities
+                .get(key)
+                .ok_or_else(|| CapabilityStateError::CapabilityNotFound {
+                    capability: key.id.clone(),
+                })?;
 
-        let updated = existing.clone().with_effective_state(
-            effective_support,
-            capacity,
-            degradation,
-        )?;
+        let updated =
+            existing
+                .clone()
+                .with_effective_state(effective_support, capacity, degradation)?;
 
         self.capabilities.insert(key.clone(), updated);
 
@@ -843,9 +826,7 @@ pub fn check_capability(
 // Validation
 // =============================================================================
 
-fn validate_capability(
-    capability: &EffectiveCapability,
-) -> Result<(), CapabilityStateError> {
+fn validate_capability(capability: &EffectiveCapability) -> Result<(), CapabilityStateError> {
     if capability.is_unavailable() {
         if capability
             .capacity()
@@ -921,22 +902,15 @@ impl fmt::Display for CapabilityStateError {
             }
 
             Self::UnavailableHasUsableCapacity => {
-                formatter.write_str(
-                    "an unavailable capability cannot advertise usable capacity",
-                )
+                formatter.write_str("an unavailable capability cannot advertise usable capacity")
             }
 
             Self::AvailableHasDegradation => {
-                formatter.write_str(
-                    "an available capability cannot carry a non-zero degradation",
-                )
+                formatter.write_str("an available capability cannot carry a non-zero degradation")
             }
 
-            Self::UsableCapabilityMarkedUnsupported => {
-                formatter.write_str(
-                    "a usable capability cannot be marked unsupported by its provider",
-                )
-            }
+            Self::UsableCapabilityMarkedUnsupported => formatter
+                .write_str("a usable capability cannot be marked unsupported by its provider"),
 
             Self::CapabilityNotFound { capability } => {
                 write!(
@@ -959,11 +933,8 @@ mod tests {
     use super::*;
 
     fn capability_id() -> CapabilityId {
-        CapabilityId::new(
-            "zamani.quantum",
-            "mid_circuit_measurement",
-        )
-        .expect("valid capability identifier")
+        CapabilityId::new("zamani.quantum", "mid_circuit_measurement")
+            .expect("valid capability identifier")
     }
 
     fn version() -> CapabilityVersion {
@@ -972,12 +943,9 @@ mod tests {
 
     #[test]
     fn global_capability_is_available() {
-        let capability = EffectiveCapability::available(
-            capability_id(),
-            CapabilityScope::Global,
-            version(),
-        )
-        .expect("valid capability");
+        let capability =
+            EffectiveCapability::available(capability_id(), CapabilityScope::Global, version())
+                .expect("valid capability");
 
         assert!(capability.is_usable());
         assert!(!capability.is_degraded());
@@ -1001,14 +969,9 @@ mod tests {
 
     #[test]
     fn empty_logical_scope_is_rejected() {
-        let result = CapabilityScope::logical_qubits(
-            std::iter::empty::<QubitId>(),
-        );
+        let result = CapabilityScope::logical_qubits(std::iter::empty::<QubitId>());
 
-        assert_eq!(
-            result,
-            Err(CapabilityStateError::EmptyQubitScope)
-        );
+        assert_eq!(result, Err(CapabilityStateError::EmptyQubitScope));
     }
 
     #[test]
@@ -1043,34 +1006,18 @@ mod tests {
     fn profile_is_deterministic() {
         let mut profile = CapabilityProfile::new();
 
-        let second = CapabilityId::new(
-            "zamani.quantum",
-            "b",
-        )
-        .expect("valid identifier");
+        let second = CapabilityId::new("zamani.quantum", "b").expect("valid identifier");
 
-        let first = CapabilityId::new(
-            "zamani.quantum",
-            "a",
-        )
-        .expect("valid identifier");
+        let first = CapabilityId::new("zamani.quantum", "a").expect("valid identifier");
 
         profile.insert(
-            EffectiveCapability::available(
-                second,
-                CapabilityScope::Global,
-                version(),
-            )
-            .expect("valid capability"),
+            EffectiveCapability::available(second, CapabilityScope::Global, version())
+                .expect("valid capability"),
         );
 
         profile.insert(
-            EffectiveCapability::available(
-                first,
-                CapabilityScope::Global,
-                version(),
-            )
-            .expect("valid capability"),
+            EffectiveCapability::available(first, CapabilityScope::Global, version())
+                .expect("valid capability"),
         );
 
         let names: Vec<String> = profile
@@ -1080,10 +1027,7 @@ mod tests {
 
         assert_eq!(
             names,
-            vec![
-                "zamani.quantum.a".to_owned(),
-                "zamani.quantum.b".to_owned(),
-            ]
+            vec!["zamani.quantum.a".to_owned(), "zamani.quantum.b".to_owned(),]
         );
     }
 
@@ -1108,12 +1052,8 @@ mod tests {
         let mut profile = CapabilityProfile::new();
 
         profile.insert(
-            EffectiveCapability::available(
-                capability_id(),
-                CapabilityScope::Global,
-                version(),
-            )
-            .expect("valid capability"),
+            EffectiveCapability::available(capability_id(), CapabilityScope::Global, version())
+                .expect("valid capability"),
         );
 
         assert_eq!(
@@ -1131,12 +1071,9 @@ mod tests {
 
     #[test]
     fn unavailable_capability_is_not_usable() {
-        let capability = EffectiveCapability::unavailable(
-            capability_id(),
-            CapabilityScope::Global,
-            version(),
-        )
-        .expect("valid capability");
+        let capability =
+            EffectiveCapability::unavailable(capability_id(), CapabilityScope::Global, version())
+                .expect("valid capability");
 
         assert!(!capability.is_usable());
         assert!(capability.is_unavailable());

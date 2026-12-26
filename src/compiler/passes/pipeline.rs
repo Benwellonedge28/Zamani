@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -81,18 +80,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use super::manager::{
-    CancellationToken,
-    IrVerifier,
-    OperationalPass,
-    OperationalPassDescriptor,
-    OperationalPassError,
-    OperationalPassErrorKind,
-    OperationalPassId,
-    OperationalPassOutcome,
-    OperationalPassVersion,
-    PassManager,
-    PassManagerConfig,
-    PipelineReport,
+    CancellationToken, IrVerifier, OperationalPass, OperationalPassDescriptor,
+    OperationalPassError, OperationalPassErrorKind, OperationalPassId, OperationalPassOutcome,
+    OperationalPassVersion, PassManager, PassManagerConfig, PipelineReport,
 };
 
 // -----------------------------------------------------------------------------
@@ -183,10 +173,7 @@ struct FrozenPass<P> {
 }
 
 impl<P> FrozenPass<P> {
-    fn new(
-        descriptor: OperationalPassDescriptor,
-        implementation: P,
-    ) -> Self {
+    fn new(descriptor: OperationalPassDescriptor, implementation: P) -> Self {
         Self {
             descriptor,
             implementation,
@@ -261,8 +248,7 @@ impl<I> PassPipeline<I> {
     pub fn new(config: PassManagerConfig) -> Self {
         let cancellation = CancellationToken::new();
 
-        let manager = PassManager::new(config.clone())
-            .with_cancellation(cancellation.clone());
+        let manager = PassManager::new(config.clone()).with_cancellation(cancellation.clone());
 
         Self {
             manager,
@@ -382,10 +368,7 @@ impl<I> PassPipeline<I> {
     ///
     /// Duplicate pass identities are rejected by the existing manager.
     /// Registration order determines execution order.
-    pub fn add_pass<P>(
-        &mut self,
-        pass: P,
-    ) -> Result<(), OperationalPassError>
+    pub fn add_pass<P>(&mut self, pass: P) -> Result<(), OperationalPassError>
     where
         P: OperationalPass<I> + 'static,
     {
@@ -420,9 +403,7 @@ impl<I> PassPipeline<I> {
             OperationalPassError::for_pass(
                 OperationalPassErrorKind::InvalidConfiguration,
                 descriptor.id.clone(),
-                format!(
-                    "unable to reserve pipeline descriptor storage: {error}"
-                ),
+                format!("unable to reserve pipeline descriptor storage: {error}"),
             )
         })?;
 
@@ -441,9 +422,7 @@ impl<I> PassPipeline<I> {
     /// This is a structural preflight check. Required-analysis availability
     /// is checked by the manager against the actual analysis state when the
     /// pipeline executes.
-    pub fn validate(
-        &self,
-    ) -> Result<PipelineValidationReport, OperationalPassError> {
+    pub fn validate(&self) -> Result<PipelineValidationReport, OperationalPassError> {
         if self.manager.pass_count() != self.steps.len() {
             return Err(OperationalPassError::new(
                 OperationalPassErrorKind::InvalidConfiguration,
@@ -507,10 +486,7 @@ impl<I> PassPipeline<I> {
     ///
     /// On error, the IR may have been partially mutated by a pass. The caller
     /// must discard it or verify it again before reuse.
-    pub fn run(
-        &mut self,
-        ir: &mut I,
-    ) -> Result<PipelineReport, OperationalPassError> {
+    pub fn run(&mut self, ir: &mut I) -> Result<PipelineReport, OperationalPassError> {
         self.validate()?;
 
         self.manager.run(ir)
@@ -529,9 +505,7 @@ impl<I> PassPipeline<I> {
     // Internal lifecycle
     // -------------------------------------------------------------------------
 
-    fn ensure_unconfigured(
-        &self,
-    ) -> Result<(), OperationalPassError> {
+    fn ensure_unconfigured(&self) -> Result<(), OperationalPassError> {
         if !self.steps.is_empty() {
             return Err(OperationalPassError::new(
                 OperationalPassErrorKind::InvalidConfiguration,
@@ -554,9 +528,7 @@ impl<I> PassPipeline<I> {
 
         manager = manager.with_cancellation(self.cancellation.clone());
 
-        manager = manager.with_initial_analyses(
-            self.initial_analyses.iter().cloned(),
-        );
+        manager = manager.with_initial_analyses(self.initial_analyses.iter().cloned());
 
         self.manager = manager;
     }
@@ -572,9 +544,7 @@ impl<I> PassPipeline<I> {
 /// The canonical `contracts.rs` descriptor validator remains authoritative
 /// for canonical descriptors. This adapter validates the fields present in
 /// the operational descriptor currently accepted by the manager.
-fn validate_descriptor(
-    descriptor: &OperationalPassDescriptor,
-) -> Result<(), OperationalPassError> {
+fn validate_descriptor(descriptor: &OperationalPassDescriptor) -> Result<(), OperationalPassError> {
     if descriptor.description.trim().is_empty() {
         return Err(OperationalPassError::for_pass(
             OperationalPassErrorKind::InvalidConfiguration,
@@ -583,9 +553,7 @@ fn validate_descriptor(
         ));
     }
 
-    if descriptor.preserves_all_analyses
-        && !descriptor.invalidated_analyses.is_empty()
-    {
+    if descriptor.preserves_all_analyses && !descriptor.invalidated_analyses.is_empty() {
         return Err(OperationalPassError::for_pass(
             OperationalPassErrorKind::InvalidConfiguration,
             descriptor.id.clone(),
@@ -599,9 +567,8 @@ fn validate_descriptor(
         .iter()
         .chain(descriptor.invalidated_analyses.iter())
     {
-        validate_analysis_id(analysis).map_err(|error| {
-            error.with_pass_if_missing(&descriptor.id)
-        })?;
+        validate_analysis_id(analysis)
+            .map_err(|error| error.with_pass_if_missing(&descriptor.id))?;
     }
 
     Ok(())
@@ -620,16 +587,12 @@ fn validate_descriptor(
 /// - `distributed.consistency`
 ///
 /// This function intentionally imposes no arbitrary length limit.
-fn validate_analysis_id(
-    analysis: &str,
-) -> Result<(), OperationalPassError> {
+fn validate_analysis_id(analysis: &str) -> Result<(), OperationalPassError> {
     if analysis.is_empty()
         || analysis.trim() != analysis
         || analysis
             .chars()
-            .any(|character| {
-                character.is_whitespace() || character.is_control()
-            })
+            .any(|character| character.is_whitespace() || character.is_control())
     {
         return Err(OperationalPassError::new(
             OperationalPassErrorKind::InvalidConfiguration,
@@ -652,10 +615,7 @@ mod tests {
     struct IdentityVerifier;
 
     impl IrVerifier<u64> for IdentityVerifier {
-        fn verify(
-            &self,
-            _ir: &u64,
-        ) -> Result<(), OperationalPassError> {
+        fn verify(&self, _ir: &u64) -> Result<(), OperationalPassError> {
             Ok(())
         }
     }
@@ -692,8 +652,7 @@ mod tests {
     fn add_pass(name: &str, amount: u64) -> AddPass {
         AddPass {
             descriptor: OperationalPassDescriptor::new(
-                OperationalPassId::new(name)
-                    .expect("test pass ID must be valid"),
+                OperationalPassId::new(name).expect("test pass ID must be valid"),
                 OperationalPassVersion::new(1, 0, 0),
                 "Test arithmetic pass",
             ),
@@ -819,10 +778,7 @@ mod tests {
             .run(&mut value)
             .expect_err("missing verifier must fail closed");
 
-        assert_eq!(
-            error.kind,
-            OperationalPassErrorKind::VerificationFailed
-        );
+        assert_eq!(error.kind, OperationalPassErrorKind::VerificationFailed);
     }
 
     #[test]

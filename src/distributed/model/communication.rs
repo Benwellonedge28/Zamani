@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -74,12 +73,7 @@ use core::fmt;
 use std::collections::HashSet;
 use std::error::Error;
 
-use crate::distributed::ids::{
-    ChannelId,
-    CorrelationId,
-    MessageId,
-    ParticipantId,
-};
+use crate::distributed::ids::{ChannelId, CorrelationId, MessageId, ParticipantId};
 
 /// A validated, open-world name for a logical communication channel.
 ///
@@ -535,7 +529,10 @@ impl fmt::Display for CommunicationValidationError {
                 write!(f, "duplicate communication recipient {participant}")
             }
             Self::SelfDeliveryForbidden(participant) => {
-                write!(f, "self-delivery is forbidden for participant {participant}")
+                write!(
+                    f,
+                    "self-delivery is forbidden for participant {participant}"
+                )
             }
         }
     }
@@ -560,10 +557,7 @@ impl From<TextField> for CommunicationTextField {
     }
 }
 
-fn validate_text(
-    value: &str,
-    field: TextField,
-) -> Result<(), CommunicationValidationError> {
+fn validate_text(value: &str, field: TextField) -> Result<(), CommunicationValidationError> {
     if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(CommunicationValidationError::InvalidText {
             field: field.into(),
@@ -590,8 +584,7 @@ mod tests {
     }
 
     fn operation() -> CommunicationOperation {
-        CommunicationOperation::new("distributed", "send")
-            .expect("valid operation name")
+        CommunicationOperation::new("distributed", "send").expect("valid operation name")
     }
 
     #[test]
@@ -606,11 +599,8 @@ mod tests {
 
     #[test]
     fn preserves_open_world_operation_names() {
-        let operation = CommunicationOperation::new(
-            "future::transport",
-            "specialized_send",
-        )
-        .expect("valid open-world operation");
+        let operation = CommunicationOperation::new("future::transport", "specialized_send")
+            .expect("valid open-world operation");
 
         assert_eq!(operation.namespace(), "future::transport");
         assert_eq!(operation.name(), "specialized_send");
@@ -660,8 +650,8 @@ mod tests {
     fn permits_multiple_distinct_recipients() {
         let first = participant_id(1);
         let second = participant_id(2);
-        let recipients = CommunicationRecipients::new([first, second])
-            .expect("distinct recipients");
+        let recipients =
+            CommunicationRecipients::new([first, second]).expect("distinct recipients");
 
         assert_eq!(recipients.len(), 2);
         assert!(recipients.contains(first));
@@ -672,8 +662,7 @@ mod tests {
     fn message_preserves_payload_and_correlation() {
         let sender = participant_id(1);
         let recipient = participant_id(2);
-        let correlation =
-            CorrelationId::new(17, 3).expect("non-zero ID components");
+        let correlation = CorrelationId::new(17, 3).expect("non-zero ID components");
 
         let message = CommunicationMessage::new(
             message_id(),

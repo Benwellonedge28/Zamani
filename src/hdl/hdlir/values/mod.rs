@@ -173,11 +173,7 @@ pub mod parameters;
 // -----------------------------------------------------------------------------
 
 /// Canonical concrete HDLIR constants and their construction errors.
-pub use self::constants::{
-    ConstantError,
-    ConstantValue,
-    LogicConstant,
-};
+pub use self::constants::{ConstantError, ConstantValue, LogicConstant};
 
 // -----------------------------------------------------------------------------
 // Symbolic expressions
@@ -185,15 +181,8 @@ pub use self::constants::{
 
 /// Canonical HDLIR expression nodes, graph identities, and graph errors.
 pub use self::expressions::{
-    BinaryOperator,
-    CastSignedness,
-    ExprError,
-    ExprGraph,
-    ExprGraphBudget,
-    ExprId,
-    ExprKind,
-    ExprNode,
-    UnaryOperator,
+    BinaryOperator, CastSignedness, ExprError, ExprGraph, ExprGraphBudget, ExprId, ExprKind,
+    ExprNode, UnaryOperator,
 };
 
 // -----------------------------------------------------------------------------
@@ -202,16 +191,8 @@ pub use self::expressions::{
 
 /// Canonical HDLIR parameter declarations, values, bindings, and resolution.
 pub use self::parameters::{
-    ParameterConstraint,
-    ParameterDeclaration,
-    ParameterError,
-    ParameterExpression,
-    ParameterKind,
-    ParameterName,
-    ParameterResolution,
-    ParameterSet,
-    ParameterValue,
-    ParameterValueOrigin,
+    ParameterConstraint, ParameterDeclaration, ParameterError, ParameterExpression, ParameterKind,
+    ParameterName, ParameterResolution, ParameterSet, ParameterValue, ParameterValueOrigin,
     ResolvedParameter,
 };
 
@@ -222,12 +203,7 @@ pub use self::parameters::{
 #[cfg(test)]
 mod tests {
     use super::{
-        ConstantValue,
-        ExprGraph,
-        ParameterDeclaration,
-        ParameterKind,
-        ParameterName,
-        ParameterSet,
+        ConstantValue, ExprGraph, ParameterDeclaration, ParameterKind, ParameterName, ParameterSet,
         ParameterValue,
     };
 
@@ -256,19 +232,15 @@ mod tests {
 
     #[test]
     fn parameter_name_api_is_reexported() {
-        let name = ParameterName::new("WIDTH")
-            .expect("a non-empty parameter name should be valid");
+        let name = ParameterName::new("WIDTH").expect("a non-empty parameter name should be valid");
 
         assert_eq!(name.as_str(), "WIDTH");
     }
 
     #[test]
     fn parameter_declaration_and_set_apis_are_reexported() {
-        let declaration = ParameterDeclaration::new(
-            "WIDTH",
-            ParameterKind::Value,
-        )
-        .expect("the declaration should be structurally valid");
+        let declaration = ParameterDeclaration::new("WIDTH", ParameterKind::Value)
+            .expect("the declaration should be structurally valid");
 
         let mut parameters = ParameterSet::new();
 
@@ -282,11 +254,8 @@ mod tests {
 
     #[test]
     fn parameter_binding_preserves_the_declared_value() {
-        let declaration = ParameterDeclaration::new(
-            "MODE",
-            ParameterKind::Value,
-        )
-        .expect("the declaration should be valid");
+        let declaration = ParameterDeclaration::new("MODE", ParameterKind::Value)
+            .expect("the declaration should be valid");
 
         let mut parameters = ParameterSet::new();
 
@@ -308,10 +277,7 @@ mod tests {
 
         let resolved = resolution
             .parameters()
-            .get(
-                &ParameterName::new("MODE")
-                    .expect("the lookup name should be valid"),
-            )
+            .get(&ParameterName::new("MODE").expect("the lookup name should be valid"))
             .expect("the declared parameter should be present");
 
         assert_eq!(

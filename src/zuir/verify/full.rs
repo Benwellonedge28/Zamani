@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -84,36 +83,20 @@ use crate::zuir::dialect::operation::OperationDefinition;
 use crate::zuir::dialect::registry::DialectRegistry;
 use crate::zuir::ids::TypeId;
 use crate::zuir::ir::{
-    EffectDefinition, OwnershipIndex, ZuirBlock, ZuirFunction, ZuirModule,
-    ZuirOperation, ZuirProgram, ZuirRegion,
+    EffectDefinition, OwnershipIndex, ZuirBlock, ZuirFunction, ZuirModule, ZuirOperation,
+    ZuirProgram, ZuirRegion,
 };
 use crate::zuir::schema::types::QualifiedName;
 use crate::zuir::types::type_def::TypeDef;
 
-use super::control_flow::{
-    verify_control_flow, ControlFlowInput,
-};
-use super::dialects::{
-    verify_dialects, DialectIssueSeverity,
-};
-use super::dominance::{
-    verify_dominance, DominanceInput,
-};
-use super::effects::{
-    verify_effects, EffectVerificationInput,
-};
-use super::ownership::{
-    verify_ownership, OwnershipVerificationInput,
-};
-use super::resources::{
-    verify_resources, ResourceIntentEntry, ResourceIssueSeverity,
-};
-use super::structural::{
-    verify_structural, StructuralInput,
-};
-use super::types::{
-    verify_types, TypeVerificationInput,
-};
+use super::control_flow::{verify_control_flow, ControlFlowInput};
+use super::dialects::{verify_dialects, DialectIssueSeverity};
+use super::dominance::{verify_dominance, DominanceInput};
+use super::effects::{verify_effects, EffectVerificationInput};
+use super::ownership::{verify_ownership, OwnershipVerificationInput};
+use super::resources::{verify_resources, ResourceIntentEntry, ResourceIssueSeverity};
+use super::structural::{verify_structural, StructuralInput};
+use super::types::{verify_types, TypeVerificationInput};
 
 /// The severity of an aggregated verification finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -330,9 +313,8 @@ impl FullVerificationReport {
         code: impl Into<String>,
         message: impl Into<String>,
     ) {
-        self.issues.push(VerificationIssue::new(
-            stage, severity, code, message,
-        ));
+        self.issues
+            .push(VerificationIssue::new(stage, severity, code, message));
     }
 
     fn complete_stage(&mut self, stage: VerificationStage) {
@@ -341,18 +323,12 @@ impl FullVerificationReport {
 
     fn sort_findings(&mut self) {
         self.issues.sort_by(|left, right| {
-            (
-                left.stage,
-                left.severity,
-                &left.code,
-                &left.message,
-            )
-                .cmp(&(
-                    right.stage,
-                    right.severity,
-                    &right.code,
-                    &right.message,
-                ))
+            (left.stage, left.severity, &left.code, &left.message).cmp(&(
+                right.stage,
+                right.severity,
+                &right.code,
+                &right.message,
+            ))
         });
     }
 }
@@ -381,9 +357,7 @@ impl FullVerificationReport {
 /// availability, complete interprocedural effect correctness, arbitrary
 /// extension correctness, or SSA legality unless those properties are
 /// independently implemented and invoked by an integrated verifier.
-pub fn verify_full(
-    input: &FullVerificationInput<'_>,
-) -> FullVerificationReport {
+pub fn verify_full(input: &FullVerificationInput<'_>) -> FullVerificationReport {
     let mut report = FullVerificationReport::default();
 
     // 1. Structural integrity.

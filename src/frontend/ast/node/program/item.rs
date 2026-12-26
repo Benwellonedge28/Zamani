@@ -456,13 +456,7 @@ impl Item {
         span: Span,
         target: NodeId,
     ) -> Result<Self, ItemError> {
-        Self::new(
-            id,
-            kind,
-            span,
-            NodeMetadata::default(),
-            target,
-        )
+        Self::new(id, kind, span, NodeMetadata::default(), target)
     }
 
     /// Returns the identity of this item entry.
@@ -592,10 +586,7 @@ impl Item {
     #[inline]
     #[must_use]
     pub fn is_module(&self) -> bool {
-        matches!(
-            self.kind().as_core(),
-            Some(CoreNodeKind::Module)
-        )
+        matches!(self.kind().as_core(), Some(CoreNodeKind::Module))
     }
 
     /// Returns whether the item is a declaration.
@@ -641,11 +632,7 @@ impl Item {
     pub fn is_annotation_like(&self) -> bool {
         matches!(
             self.kind().as_core(),
-            Some(
-                CoreNodeKind::Attribute
-                    | CoreNodeKind::Annotation
-                    | CoreNodeKind::Directive
-            )
+            Some(CoreNodeKind::Attribute | CoreNodeKind::Annotation | CoreNodeKind::Directive)
         )
     }
 
@@ -653,10 +640,7 @@ impl Item {
     #[inline]
     #[must_use]
     pub fn is_macro(&self) -> bool {
-        matches!(
-            self.kind().as_core(),
-            Some(CoreNodeKind::Macro)
-        )
+        matches!(self.kind().as_core(), Some(CoreNodeKind::Macro))
     }
 
     /// Validates local item invariants.
@@ -686,10 +670,7 @@ impl Item {
     /// # Errors
     ///
     /// Returns [`ItemError::SelfReference`] when `target == self.id()`.
-    pub fn replace_target(
-        &mut self,
-        target: NodeId,
-    ) -> Result<NodeId, ItemError> {
+    pub fn replace_target(&mut self, target: NodeId) -> Result<NodeId, ItemError> {
         if target == self.id() {
             return Err(ItemError::SelfReference {
                 id: self.id(),
@@ -726,12 +707,7 @@ impl Item {
 
 impl fmt::Display for Item {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} -> node {}",
-            self.kind(),
-            self.target
-        )
+        write!(formatter, "{} -> node {}", self.kind(), self.target)
     }
 }
 
@@ -758,10 +734,7 @@ impl fmt::Display for ItemDiagnosticSummary {
         write!(
             formatter,
             "{} (item {}, target {}) at {}",
-            self.kind,
-            self.id,
-            self.target,
-            self.span
+            self.kind, self.id, self.target, self.span
         )
     }
 }
@@ -868,10 +841,7 @@ mod tests {
 
         assert_eq!(item.id(), id(1));
         assert_eq!(item.target(), id(2));
-        assert_eq!(
-            item.kind().as_core(),
-            Some(CoreNodeKind::Function)
-        );
+        assert_eq!(item.kind().as_core(), Some(CoreNodeKind::Function));
     }
 
     #[test]
@@ -955,12 +925,9 @@ mod tests {
 
     #[test]
     fn import_like_classification_is_source_level() {
-        for (index, kind) in [
-            CoreNodeKind::Import,
-            CoreNodeKind::Use,
-        ]
-        .into_iter()
-        .enumerate()
+        for (index, kind) in [CoreNodeKind::Import, CoreNodeKind::Use]
+            .into_iter()
+            .enumerate()
         {
             let item = Item::without_metadata(
                 id(index as u64 + 200),
@@ -998,19 +965,11 @@ mod tests {
 
     #[test]
     fn extension_items_remain_open_ended() {
-        let kind = NodeKind::extension(
-            "example.extension",
-            "future-item",
-        )
-        .expect("extension kind should be valid");
+        let kind = NodeKind::extension("example.extension", "future-item")
+            .expect("extension kind should be valid");
 
-        let item = Item::without_metadata(
-            id(400),
-            kind,
-            Span::default(),
-            id(1400),
-        )
-        .expect("extension item should be valid");
+        let item = Item::without_metadata(id(400), kind, Span::default(), id(1400))
+            .expect("extension item should be valid");
 
         assert!(item.is_extension());
         assert!(!item.is_core());
@@ -1073,10 +1032,7 @@ mod tests {
 
         assert_eq!(summary.id, id(700));
         assert_eq!(summary.target, id(1700));
-        assert_eq!(
-            summary.kind.as_core(),
-            Some(CoreNodeKind::Function)
-        );
+        assert_eq!(summary.kind.as_core(), Some(CoreNodeKind::Function));
     }
 
     #[test]

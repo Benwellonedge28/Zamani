@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -276,9 +275,7 @@ impl BigInt {
 
             for (j, right) in other.limbs.iter().copied().enumerate() {
                 let index = i + j;
-                let current = u64::from(result[index])
-                    + u64::from(left) * u64::from(right)
-                    + carry;
+                let current = u64::from(result[index]) + u64::from(left) * u64::from(right) + carry;
 
                 result[index] = (current % LIMB_BASE) as u32;
                 carry = current / LIMB_BASE;
@@ -314,20 +311,13 @@ impl BigInt {
             return Ok((Self::zero(), Self::zero()));
         }
 
-        let dividend_magnitude =
-            Self::normalized(false, self.limbs.clone());
-        let divisor_magnitude =
-            Self::normalized(false, divisor.limbs.clone());
+        let dividend_magnitude = Self::normalized(false, self.limbs.clone());
+        let divisor_magnitude = Self::normalized(false, divisor.limbs.clone());
 
-        if Self::compare_magnitudes(
-            &dividend_magnitude.limbs,
-            &divisor_magnitude.limbs,
-        ) == Ordering::Less
+        if Self::compare_magnitudes(&dividend_magnitude.limbs, &divisor_magnitude.limbs)
+            == Ordering::Less
         {
-            return Ok((
-                Self::zero(),
-                self.clone(),
-            ));
+            return Ok((Self::zero(), self.clone()));
         }
 
         let (mut quotient, mut remainder) =
@@ -407,8 +397,7 @@ impl BigInt {
         let mut carry = 0_u64;
 
         for limb in &mut self.limbs {
-            let current =
-                u64::from(*limb) * u64::from(multiplier) + carry;
+            let current = u64::from(*limb) * u64::from(multiplier) + carry;
             *limb = (current % LIMB_BASE) as u32;
             carry = current / LIMB_BASE;
         }
@@ -493,10 +482,7 @@ impl BigInt {
         }
     }
 
-    fn divide_magnitudes(
-        dividend: &Self,
-        divisor: &Self,
-    ) -> Result<(Self, Self), ConstantError> {
+    fn divide_magnitudes(dividend: &Self, divisor: &Self) -> Result<(Self, Self), ConstantError> {
         if divisor.is_zero() {
             return Err(ConstantError::DivisionByZero);
         }
@@ -516,10 +502,7 @@ impl BigInt {
                 let middle = low + (high - low) / 2;
                 let product = Self::multiply_magnitude_small(divisor, middle as u32);
 
-                match Self::compare_magnitudes(
-                    &product.limbs,
-                    &remainder.limbs,
-                ) {
+                match Self::compare_magnitudes(&product.limbs, &remainder.limbs) {
                     Ordering::Greater => {
                         if middle == 0 {
                             break;
@@ -562,12 +545,8 @@ impl Ord for BigInt {
         match (self.negative, other.negative) {
             (true, false) => Ordering::Less,
             (false, true) => Ordering::Greater,
-            (false, false) => {
-                Self::compare_magnitudes(&self.limbs, &other.limbs)
-            }
-            (true, true) => {
-                Self::compare_magnitudes(&other.limbs, &self.limbs)
-            }
+            (false, false) => Self::compare_magnitudes(&self.limbs, &other.limbs),
+            (true, true) => Self::compare_magnitudes(&other.limbs, &self.limbs),
         }
     }
 }
@@ -634,9 +613,7 @@ impl ExactDecimal {
                 let (left, right) = unsigned.split_at(index);
                 let exponent = right.get(1..).unwrap_or_default();
 
-                if exponent.is_empty()
-                    || exponent.parse::<i64>().is_err()
-                {
+                if exponent.is_empty() || exponent.parse::<i64>().is_err() {
                     return Err(ConstantError::InvalidDecimalLiteral(
                         "invalid decimal exponent".into(),
                     ));
@@ -686,8 +663,7 @@ impl ExactDecimal {
 
         if digits == 0 || !previous_digit {
             return Err(ConstantError::InvalidDecimalLiteral(
-                "decimal mantissa must contain digits and end with a digit"
-                    .into(),
+                "decimal mantissa must contain digits and end with a digit".into(),
             ));
         }
 
@@ -800,9 +776,7 @@ impl fmt::Display for ConstantError {
                 formatter,
                 "constant operation {operation} expected {expected}, got {actual}"
             ),
-            Self::DivisionByZero => {
-                formatter.write_str("division by zero in constant expression")
-            }
+            Self::DivisionByZero => formatter.write_str("division by zero in constant expression"),
             Self::NonConstantExpression => {
                 formatter.write_str("expression is not a compile-time constant")
             }
@@ -810,7 +784,11 @@ impl fmt::Display for ConstantError {
                 write!(formatter, "unknown constant {name}")
             }
             Self::CyclicConstantDependency(path) => {
-                write!(formatter, "cyclic constant dependency: {}", path.join(" -> "))
+                write!(
+                    formatter,
+                    "cyclic constant dependency: {}",
+                    path.join(" -> ")
+                )
             }
             Self::WorkBudgetExceeded { budget, consumed } => write!(
                 formatter,
@@ -820,9 +798,7 @@ impl fmt::Display for ConstantError {
                 formatter,
                 "constant value budget {budget} exceeded by value size {observed}"
             ),
-            Self::ArithmeticOverflow => {
-                formatter.write_str("internal checked arithmetic overflow")
-            }
+            Self::ArithmeticOverflow => formatter.write_str("internal checked arithmetic overflow"),
             Self::AdapterFailure(message) => {
                 write!(formatter, "constant expression adapter failed: {message}")
             }
@@ -858,10 +834,7 @@ impl ConstantEvaluationConfig {
 
     /// Construct a configuration with explicit budgets.
     #[must_use]
-    pub const fn bounded(
-        max_steps: usize,
-        max_value_units: usize,
-    ) -> Self {
+    pub const fn bounded(max_steps: usize, max_value_units: usize) -> Self {
         Self {
             max_steps: Some(max_steps),
             max_value_units: Some(max_value_units),
@@ -872,10 +845,7 @@ impl ConstantEvaluationConfig {
 /// Source expression identity.
 ///
 /// Implement this for the canonical AST's `NodeId` in the adapter layer.
-pub trait ConstantExpressionId:
-    Copy + Ord + fmt::Debug
-{
-}
+pub trait ConstantExpressionId: Copy + Ord + fmt::Debug {}
 
 impl<T> ConstantExpressionId for T where T: Copy + Ord + fmt::Debug {}
 
@@ -914,16 +884,10 @@ pub trait ConstantExpressionHost {
     type Id: ConstantExpressionId;
 
     /// Retrieve the semantic view for one canonical AST expression.
-    fn expression(
-        &self,
-        id: Self::Id,
-    ) -> Result<ConstantExpression<Self::Id>, ConstantError>;
+    fn expression(&self, id: Self::Id) -> Result<ConstantExpression<Self::Id>, ConstantError>;
 
     /// Resolve a constant name to its canonical expression identity.
-    fn resolve_constant(
-        &self,
-        name: &str,
-    ) -> Result<Self::Id, ConstantError>;
+    fn resolve_constant(&self, name: &str) -> Result<Self::Id, ConstantError>;
 }
 
 /// Per-invocation constant evaluator.
@@ -954,10 +918,7 @@ impl<'a, H: ConstantExpressionHost> ConstantEvaluator<'a, H> {
     }
 
     /// Evaluate a canonical AST expression by identity.
-    pub fn evaluate(
-        &mut self,
-        id: H::Id,
-    ) -> Result<ConstantValue, ConstantError> {
+    pub fn evaluate(&mut self, id: H::Id) -> Result<ConstantValue, ConstantError> {
         self.evaluate_inner(id)
     }
 
@@ -993,10 +954,7 @@ impl<'a, H: ConstantExpressionHost> ConstantEvaluator<'a, H> {
         Ok(())
     }
 
-    fn evaluate_inner(
-        &mut self,
-        id: H::Id,
-    ) -> Result<ConstantValue, ConstantError> {
+    fn evaluate_inner(&mut self, id: H::Id) -> Result<ConstantValue, ConstantError> {
         if let Some(value) = self.cache.get(&id) {
             return Ok(value.clone());
         }
@@ -1031,25 +989,19 @@ impl<'a, H: ConstantExpressionHost> ConstantEvaluator<'a, H> {
             E::Literal(value) => Ok(value),
             E::ConstantName(name) => {
                 self.dependency_names.push(name.clone());
-                let result = self.host.resolve_constant(&name)
+                let result = self
+                    .host
+                    .resolve_constant(&name)
                     .and_then(|id| self.evaluate_inner(id));
                 self.dependency_names.pop();
                 result
             }
             E::Negate(id) => match self.evaluate_inner(id)? {
-                ConstantValue::Integer(value) => {
-                    Ok(ConstantValue::Integer(value.negated()))
-                }
-                other => Err(type_mismatch(
-                    "unary -",
-                    "integer",
-                    constant_kind(&other),
-                )),
+                ConstantValue::Integer(value) => Ok(ConstantValue::Integer(value.negated())),
+                other => Err(type_mismatch("unary -", "integer", constant_kind(&other))),
             },
             E::LogicalNot(id) => match self.evaluate_inner(id)? {
-                ConstantValue::Boolean(value) => {
-                    Ok(ConstantValue::Boolean(!value))
-                }
+                ConstantValue::Boolean(value) => Ok(ConstantValue::Boolean(!value)),
                 other => Err(type_mismatch(
                     "logical not",
                     "boolean",
@@ -1057,25 +1009,17 @@ impl<'a, H: ConstantExpressionHost> ConstantEvaluator<'a, H> {
                 )),
             },
             E::Add(left, right) => {
-                self.eval_integer_binary(left, right, "addition", |a, b| {
-                    Ok(a.add(b))
-                })
+                self.eval_integer_binary(left, right, "addition", |a, b| Ok(a.add(b)))
             }
             E::Subtract(left, right) => {
-                self.eval_integer_binary(left, right, "subtraction", |a, b| {
-                    Ok(a.sub(b))
-                })
+                self.eval_integer_binary(left, right, "subtraction", |a, b| Ok(a.sub(b)))
             }
             E::Multiply(left, right) => {
-                self.eval_integer_binary(left, right, "multiplication", |a, b| {
-                    Ok(a.mul(b))
-                })
+                self.eval_integer_binary(left, right, "multiplication", |a, b| Ok(a.mul(b)))
             }
-            E::Divide(left, right) => {
-                self.eval_integer_binary(left, right, "division", |a, b| {
-                    a.div_rem(b).map(|pair| pair.0)
-                })
-            }
+            E::Divide(left, right) => self.eval_integer_binary(left, right, "division", |a, b| {
+                a.div_rem(b).map(|pair| pair.0)
+            }),
             E::Remainder(left, right) => {
                 self.eval_integer_binary(left, right, "remainder", |a, b| {
                     a.div_rem(b).map(|pair| pair.1)
@@ -1092,42 +1036,38 @@ impl<'a, H: ConstantExpressionHost> ConstantEvaluator<'a, H> {
             E::LessThanOrEqual(left, right) => {
                 self.eval_integer_compare(left, right, |order| order != Ordering::Greater)
             }
-            E::LogicalAnd(left, right) => {
-                match self.evaluate_inner(left)? {
-                    ConstantValue::Boolean(false) => Ok(ConstantValue::Boolean(false)),
-                    ConstantValue::Boolean(true) => match self.evaluate_inner(right)? {
-                        ConstantValue::Boolean(value) => Ok(ConstantValue::Boolean(value)),
-                        other => Err(type_mismatch(
-                            "logical and",
-                            "boolean",
-                            constant_kind(&other),
-                        )),
-                    },
+            E::LogicalAnd(left, right) => match self.evaluate_inner(left)? {
+                ConstantValue::Boolean(false) => Ok(ConstantValue::Boolean(false)),
+                ConstantValue::Boolean(true) => match self.evaluate_inner(right)? {
+                    ConstantValue::Boolean(value) => Ok(ConstantValue::Boolean(value)),
                     other => Err(type_mismatch(
                         "logical and",
                         "boolean",
                         constant_kind(&other),
                     )),
-                }
-            }
-            E::LogicalOr(left, right) => {
-                match self.evaluate_inner(left)? {
-                    ConstantValue::Boolean(true) => Ok(ConstantValue::Boolean(true)),
-                    ConstantValue::Boolean(false) => match self.evaluate_inner(right)? {
-                        ConstantValue::Boolean(value) => Ok(ConstantValue::Boolean(value)),
-                        other => Err(type_mismatch(
-                            "logical or",
-                            "boolean",
-                            constant_kind(&other),
-                        )),
-                    },
+                },
+                other => Err(type_mismatch(
+                    "logical and",
+                    "boolean",
+                    constant_kind(&other),
+                )),
+            },
+            E::LogicalOr(left, right) => match self.evaluate_inner(left)? {
+                ConstantValue::Boolean(true) => Ok(ConstantValue::Boolean(true)),
+                ConstantValue::Boolean(false) => match self.evaluate_inner(right)? {
+                    ConstantValue::Boolean(value) => Ok(ConstantValue::Boolean(value)),
                     other => Err(type_mismatch(
                         "logical or",
                         "boolean",
                         constant_kind(&other),
                     )),
-                }
-            }
+                },
+                other => Err(type_mismatch(
+                    "logical or",
+                    "boolean",
+                    constant_kind(&other),
+                )),
+            },
             E::Tuple(items) => {
                 let mut values = Vec::with_capacity(items.len());
                 for item in items {
@@ -1192,18 +1132,12 @@ impl<'a, H: ConstantExpressionHost> ConstantEvaluator<'a, H> {
         }
     }
 
-    fn check_value_budget(
-        &self,
-        value: &ConstantValue,
-    ) -> Result<(), ConstantError> {
+    fn check_value_budget(&self, value: &ConstantValue) -> Result<(), ConstantError> {
         let observed = value_size_units(value);
 
         if let Some(budget) = self.config.max_value_units {
             if observed > budget {
-                return Err(ConstantError::ValueBudgetExceeded {
-                    budget,
-                    observed,
-                });
+                return Err(ConstantError::ValueBudgetExceeded { budget, observed });
             }
         }
 
@@ -1211,11 +1145,7 @@ impl<'a, H: ConstantExpressionHost> ConstantEvaluator<'a, H> {
     }
 }
 
-fn type_mismatch(
-    operation: &str,
-    expected: &str,
-    actual: &str,
-) -> ConstantError {
+fn type_mismatch(operation: &str, expected: &str, actual: &str) -> ConstantError {
     ConstantError::TypeMismatch {
         operation: operation.to_owned(),
         expected: expected.to_owned(),
@@ -1258,11 +1188,8 @@ mod tests {
 
     #[test]
     fn parses_arbitrary_magnitude_integer() {
-        let value = BigInt::parse_radix(
-            "12345678901234567890123456789012345678901234567890",
-            10,
-        )
-        .expect("valid integer");
+        let value = BigInt::parse_radix("12345678901234567890123456789012345678901234567890", 10)
+            .expect("valid integer");
 
         assert_eq!(
             value.to_string(),
@@ -1276,7 +1203,10 @@ mod tests {
         assert_eq!(BigInt::parse_radix("0xff", 16).unwrap().to_string(), "255");
         assert_eq!(BigInt::parse_radix("0b1010", 2).unwrap().to_string(), "10");
         assert_eq!(BigInt::parse_radix("0o755", 8).unwrap().to_string(), "493");
-        assert_eq!(BigInt::parse_radix("1_000_000", 10).unwrap().to_string(), "1000000");
+        assert_eq!(
+            BigInt::parse_radix("1_000_000", 10).unwrap().to_string(),
+            "1000000"
+        );
     }
 
     #[test]
@@ -1286,7 +1216,10 @@ mod tests {
 
         assert_eq!(a.add(&b).to_string(), "1100000000000000000000");
         assert_eq!(a.sub(&b).to_string(), "899999999999999999998");
-        assert_eq!(a.mul(&b).to_string(), "99999999999999999999899999999999999999999");
+        assert_eq!(
+            a.mul(&b).to_string(),
+            "99999999999999999999899999999999999999999"
+        );
         assert_eq!(b.negated().to_string(), "-100000000000000000001");
     }
 

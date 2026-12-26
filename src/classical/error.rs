@@ -169,9 +169,7 @@ impl ClassicalErrorKind {
             Self::SerializationFailure => "classical.serialization_failure",
             Self::VersionMismatch => "classical.version_mismatch",
             Self::InteroperabilityFailure => "classical.interoperability_failure",
-            Self::InternalInvariantViolation => {
-                "classical.internal_invariant_violation"
-            }
+            Self::InternalInvariantViolation => "classical.internal_invariant_violation",
             Self::Context => "classical.context",
         }
     }
@@ -419,10 +417,7 @@ impl ClassicalError {
 
     /// Constructs an arithmetic error.
     #[must_use]
-    pub fn arithmetic(
-        operation: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn arithmetic(operation: impl Into<String>, message: impl Into<String>) -> Self {
         Self::ArithmeticError {
             operation: operation.into(),
             message: message.into(),
@@ -448,10 +443,7 @@ impl ClassicalError {
 
     /// Constructs an unsupported-operation error.
     #[must_use]
-    pub fn unsupported_operation(
-        operation: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn unsupported_operation(operation: impl Into<String>, message: impl Into<String>) -> Self {
         Self::UnsupportedOperation {
             operation: operation.into(),
             message: message.into(),
@@ -474,41 +466,23 @@ impl ClassicalError {
     pub fn kind(&self) -> ClassicalErrorKind {
         match self {
             Self::InvalidInput { .. } => ClassicalErrorKind::InvalidInput,
-            Self::InvalidConfiguration { .. } => {
-                ClassicalErrorKind::InvalidConfiguration
-            }
+            Self::InvalidConfiguration { .. } => ClassicalErrorKind::InvalidConfiguration,
             Self::ValidationFailed { .. } => ClassicalErrorKind::ValidationFailed,
             Self::TypeError { .. } => ClassicalErrorKind::TypeError,
-            Self::RepresentationFailure { .. } => {
-                ClassicalErrorKind::RepresentationFailure
-            }
+            Self::RepresentationFailure { .. } => ClassicalErrorKind::RepresentationFailure,
             Self::ArithmeticError { .. } => ClassicalErrorKind::ArithmeticError,
             Self::NumericalError { .. } => ClassicalErrorKind::NumericalError,
-            Self::UnsupportedOperation { .. } => {
-                ClassicalErrorKind::UnsupportedOperation
-            }
-            Self::CapabilityUnavailable { .. } => {
-                ClassicalErrorKind::CapabilityUnavailable
-            }
-            Self::ResourceLimitExceeded { .. } => {
-                ClassicalErrorKind::ResourceLimitExceeded
-            }
-            Self::BackendUnavailable { .. } => {
-                ClassicalErrorKind::BackendUnavailable
-            }
+            Self::UnsupportedOperation { .. } => ClassicalErrorKind::UnsupportedOperation,
+            Self::CapabilityUnavailable { .. } => ClassicalErrorKind::CapabilityUnavailable,
+            Self::ResourceLimitExceeded { .. } => ClassicalErrorKind::ResourceLimitExceeded,
+            Self::BackendUnavailable { .. } => ClassicalErrorKind::BackendUnavailable,
             Self::ExecutionFailed { .. } => ClassicalErrorKind::ExecutionFailed,
             Self::Timeout { .. } => ClassicalErrorKind::Timeout,
             Self::Cancelled { .. } => ClassicalErrorKind::Cancelled,
-            Self::DeterminismViolation { .. } => {
-                ClassicalErrorKind::DeterminismViolation
-            }
-            Self::SerializationFailure { .. } => {
-                ClassicalErrorKind::SerializationFailure
-            }
+            Self::DeterminismViolation { .. } => ClassicalErrorKind::DeterminismViolation,
+            Self::SerializationFailure { .. } => ClassicalErrorKind::SerializationFailure,
             Self::VersionMismatch { .. } => ClassicalErrorKind::VersionMismatch,
-            Self::InteroperabilityFailure { .. } => {
-                ClassicalErrorKind::InteroperabilityFailure
-            }
+            Self::InteroperabilityFailure { .. } => ClassicalErrorKind::InteroperabilityFailure,
             Self::InternalInvariantViolation { .. } => {
                 ClassicalErrorKind::InternalInvariantViolation
             }
@@ -528,8 +502,7 @@ impl ClassicalError {
         match self.kind() {
             ClassicalErrorKind::InvalidInput => ClassicalErrorSeverity::Input,
 
-            ClassicalErrorKind::InvalidConfiguration
-            | ClassicalErrorKind::VersionMismatch => {
+            ClassicalErrorKind::InvalidConfiguration | ClassicalErrorKind::VersionMismatch => {
                 ClassicalErrorSeverity::Configuration
             }
 
@@ -537,15 +510,11 @@ impl ClassicalError {
             | ClassicalErrorKind::TypeError
             | ClassicalErrorKind::RepresentationFailure
             | ClassicalErrorKind::UnsupportedOperation
-            | ClassicalErrorKind::CapabilityUnavailable => {
-                ClassicalErrorSeverity::Validation
-            }
+            | ClassicalErrorKind::CapabilityUnavailable => ClassicalErrorSeverity::Validation,
 
             ClassicalErrorKind::ArithmeticError
             | ClassicalErrorKind::NumericalError
-            | ClassicalErrorKind::DeterminismViolation => {
-                ClassicalErrorSeverity::Numerical
-            }
+            | ClassicalErrorKind::DeterminismViolation => ClassicalErrorSeverity::Numerical,
 
             ClassicalErrorKind::ResourceLimitExceeded
             | ClassicalErrorKind::Timeout
@@ -554,13 +523,9 @@ impl ClassicalError {
             ClassicalErrorKind::BackendUnavailable
             | ClassicalErrorKind::ExecutionFailed
             | ClassicalErrorKind::SerializationFailure
-            | ClassicalErrorKind::InteroperabilityFailure => {
-                ClassicalErrorSeverity::Operational
-            }
+            | ClassicalErrorKind::InteroperabilityFailure => ClassicalErrorSeverity::Operational,
 
-            ClassicalErrorKind::InternalInvariantViolation => {
-                ClassicalErrorSeverity::Internal
-            }
+            ClassicalErrorKind::InternalInvariantViolation => ClassicalErrorSeverity::Internal,
 
             // `kind()` unwraps context; this branch is defensive if the
             // classification model is extended in the future.
@@ -674,7 +639,10 @@ impl fmt::Display for ClassicalError {
                 "version mismatch for {subject}: expected {expected}, found {actual}"
             ),
             Self::InteroperabilityFailure { interface, message } => {
-                write!(formatter, "interoperability failure at {interface}: {message}")
+                write!(
+                    formatter,
+                    "interoperability failure at {interface}: {message}"
+                )
             }
             Self::InternalInvariantViolation { message } => {
                 write!(formatter, "internal invariant violated: {message}")
@@ -754,12 +722,8 @@ mod tests {
 
     #[test]
     fn contextual_wrapping_does_not_change_retry_classification() {
-        let error = ClassicalError::resource_limit(
-            "memory.bytes",
-            Some(200),
-            Some(100),
-        )
-        .with_context("while evaluating an expression");
+        let error = ClassicalError::resource_limit("memory.bytes", Some(200), Some(100))
+            .with_context("while evaluating an expression");
 
         assert!(error.is_retryable());
     }

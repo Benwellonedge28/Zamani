@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -250,12 +249,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -272,16 +266,7 @@ use crate::frontend::ast::node::node_id::NodeId;
 ///
 /// Existence and expression classification are checked by
 /// AbductionNodeResolver during validation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AbductionExpressionRef {
     node_id: NodeId,
 }
@@ -292,9 +277,7 @@ impl AbductionExpressionRef {
     /// This does not establish that the node exists or is an expression.
     #[must_use]
     pub const fn new(node_id: NodeId) -> Self {
-        Self {
-            node_id,
-        }
+        Self { node_id }
     }
 
     /// Return the canonical AST node identity.
@@ -359,10 +342,7 @@ impl AbductionStatement {
     ///
     /// An empty context is rejected because the canonical grammar
     /// requires at least one expression inside the context clause.
-    pub fn with_context(
-        mut self,
-        context: Vec<AbductionExpressionRef>,
-    ) -> AiResult<Self> {
+    pub fn with_context(mut self, context: Vec<AbductionExpressionRef>) -> AiResult<Self> {
         if context.is_empty() {
             return Err(abduction_error(
                 AiErrorKind::InvalidInput,
@@ -428,17 +408,11 @@ impl AbductionStatement {
 pub trait AbductionNodeResolver {
     /// Return true only when the node exists in the current canonical AST
     /// and represents an expression.
-    fn is_expression_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_expression_node(&self, node_id: NodeId) -> bool;
 
     /// Return true only when the node exists in the current canonical AST
     /// and represents an abductive reasoning construct.
-    fn is_abduction_construct_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_abduction_construct_node(&self, node_id: NodeId) -> bool;
 }
 
 // ============================================================================
@@ -479,10 +453,7 @@ impl AbductiveProgram {
     /// Add an abductive statement.
     ///
     /// Structural correctness is established by validate().
-    pub fn add_statement(
-        &mut self,
-        statement: AbductionStatement,
-    ) {
+    pub fn add_statement(&mut self, statement: AbductionStatement) {
         self.statements.push(statement);
     }
 
@@ -533,9 +504,7 @@ impl AbductiveProgram {
             // Canonical abductive construct
             // ------------------------------------------------------------
 
-            if !resolver.is_abduction_construct_node(
-                statement.source_node,
-            ) {
+            if !resolver.is_abduction_construct_node(statement.source_node) {
                 return Err(abduction_error(
                     AiErrorKind::InvalidInput,
                     "abductive statement does not reference a valid canonical AST construct",
@@ -548,21 +517,13 @@ impl AbductiveProgram {
             // Hypothesis
             // ------------------------------------------------------------
 
-            validate_expression(
-                resolver,
-                statement.hypothesis,
-                &mut report,
-            )?;
+            validate_expression(resolver, statement.hypothesis, &mut report)?;
 
             // ------------------------------------------------------------
             // Evidence / observations
             // ------------------------------------------------------------
 
-            validate_expression(
-                resolver,
-                statement.evidence,
-                &mut report,
-            )?;
+            validate_expression(resolver, statement.evidence, &mut report)?;
 
             // ------------------------------------------------------------
             // Optional context
@@ -577,11 +538,7 @@ impl AbductiveProgram {
                 }
 
                 for expression in &statement.context {
-                    validate_expression(
-                        resolver,
-                        *expression,
-                        &mut report,
-                    )?;
+                    validate_expression(resolver, *expression, &mut report)?;
                 }
             }
         }
@@ -637,15 +594,12 @@ pub struct AbductionValidationReport {
 impl AbductionValidationReport {
     /// Record a successfully validated abductive statement.
     fn record_statement(&mut self) -> AiResult<()> {
-        self.statements_checked = self
-            .statements_checked
-            .checked_add(1)
-            .ok_or_else(|| {
-                abduction_error(
-                    AiErrorKind::ResourceExhausted,
-                    "abductive statement validation counter exhausted its representation",
-                )
-            })?;
+        self.statements_checked = self.statements_checked.checked_add(1).ok_or_else(|| {
+            abduction_error(
+                AiErrorKind::ResourceExhausted,
+                "abductive statement validation counter exhausted its representation",
+            )
+        })?;
 
         Ok(())
     }
@@ -691,12 +645,8 @@ impl AbductionValidationReport {
 /// Construct a structured abductive reasoning error.
 ///
 /// The shared AI error infrastructure remains authoritative.
-fn abduction_error(
-    kind: AiErrorKind,
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(kind, message)
-        .with_phase(AiErrorPhase::Reasoning)
+fn abduction_error(kind: AiErrorKind, message: impl Into<String>) -> AiError {
+    AiError::new(kind, message).with_phase(AiErrorPhase::Reasoning)
 }
 
 // ============================================================================
@@ -725,8 +675,7 @@ mod tests {
         }
 
         fn expression(&mut self, id: u64) -> NodeId {
-            let id = NodeId::new(id)
-                .expect("test expression identity must be nonzero");
+            let id = NodeId::new(id).expect("test expression identity must be nonzero");
 
             self.expressions.insert(id);
 
@@ -734,8 +683,7 @@ mod tests {
         }
 
         fn construct(&mut self, id: u64) -> NodeId {
-            let id = NodeId::new(id)
-                .expect("test construct identity must be nonzero");
+            let id = NodeId::new(id).expect("test construct identity must be nonzero");
 
             self.constructs.insert(id);
 
@@ -744,24 +692,16 @@ mod tests {
     }
 
     impl AbductionNodeResolver for TestResolver {
-        fn is_expression_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_expression_node(&self, node_id: NodeId) -> bool {
             self.expressions.contains(&node_id)
         }
 
-        fn is_abduction_construct_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_abduction_construct_node(&self, node_id: NodeId) -> bool {
             self.constructs.contains(&node_id)
         }
     }
 
-    fn expression(
-        node_id: NodeId,
-    ) -> AbductionExpressionRef {
+    fn expression(node_id: NodeId) -> AbductionExpressionRef {
         AbductionExpressionRef::new(node_id)
     }
 
@@ -777,11 +717,7 @@ mod tests {
 
         let evidence = resolver.expression(evidence_id);
 
-        AbductionStatement::new(
-            construct,
-            expression(hypothesis),
-            expression(evidence),
-        )
+        AbductionStatement::new(construct, expression(hypothesis), expression(evidence))
     }
 
     // ------------------------------------------------------------------------
@@ -792,27 +728,13 @@ mod tests {
     fn constructs_abductive_statement() {
         let mut resolver = TestResolver::new();
 
-        let statement = statement(
-            &mut resolver,
-            1,
-            2,
-            3,
-        );
+        let statement = statement(&mut resolver, 1, 2, 3);
 
-        assert_eq!(
-            statement.source_node(),
-            NodeId::new(1).unwrap()
-        );
+        assert_eq!(statement.source_node(), NodeId::new(1).unwrap());
 
-        assert_eq!(
-            statement.hypothesis().node_id(),
-            NodeId::new(2).unwrap()
-        );
+        assert_eq!(statement.hypothesis().node_id(), NodeId::new(2).unwrap());
 
-        assert_eq!(
-            statement.evidence().node_id(),
-            NodeId::new(3).unwrap()
-        );
+        assert_eq!(statement.evidence().node_id(), NodeId::new(3).unwrap());
 
         assert!(!statement.has_context());
     }
@@ -821,21 +743,13 @@ mod tests {
     fn accepts_nonempty_abductive_context() {
         let mut resolver = TestResolver::new();
 
-        let mut statement = statement(
-            &mut resolver,
-            1,
-            2,
-            3,
-        );
+        let mut statement = statement(&mut resolver, 1, 2, 3);
 
         let first = resolver.expression(4);
         let second = resolver.expression(5);
 
         statement = statement
-            .with_context(vec![
-                expression(first),
-                expression(second),
-            ])
+            .with_context(vec![expression(first), expression(second)])
             .unwrap();
 
         assert!(statement.has_context());
@@ -847,12 +761,7 @@ mod tests {
     fn rejects_explicit_empty_context() {
         let mut resolver = TestResolver::new();
 
-        let statement = statement(
-            &mut resolver,
-            1,
-            2,
-            3,
-        );
+        let statement = statement(&mut resolver, 1, 2, 3);
 
         let result = statement.with_context(Vec::new());
 
@@ -860,15 +769,9 @@ mod tests {
 
         let error = result.unwrap_err();
 
-        assert_eq!(
-            error.kind(),
-            AiErrorKind::InvalidInput
-        );
+        assert_eq!(error.kind(), AiErrorKind::InvalidInput);
 
-        assert_eq!(
-            error.context().phase(),
-            Some(AiErrorPhase::Reasoning)
-        );
+        assert_eq!(error.context().phase(), Some(AiErrorPhase::Reasoning));
     }
 
     // ------------------------------------------------------------------------
@@ -879,12 +782,7 @@ mod tests {
     fn validates_abductive_statement_without_context() {
         let mut resolver = TestResolver::new();
 
-        let statement = statement(
-            &mut resolver,
-            1,
-            2,
-            3,
-        );
+        let statement = statement(&mut resolver, 1, 2, 3);
 
         let mut program = AbductiveProgram::new();
 
@@ -894,35 +792,20 @@ mod tests {
 
         assert!(report.is_complete());
 
-        assert_eq!(
-            report.statements_checked(),
-            1
-        );
+        assert_eq!(report.statements_checked(), 1);
 
-        assert_eq!(
-            report.expression_references_checked(),
-            2
-        );
+        assert_eq!(report.expression_references_checked(), 2);
     }
 
     #[test]
     fn validates_abductive_statement_with_context() {
         let mut resolver = TestResolver::new();
 
-        let mut statement = statement(
-            &mut resolver,
-            1,
-            2,
-            3,
-        );
+        let mut statement = statement(&mut resolver, 1, 2, 3);
 
         let context = resolver.expression(4);
 
-        statement = statement
-            .with_context(vec![
-                expression(context),
-            ])
-            .unwrap();
+        statement = statement.with_context(vec![expression(context)]).unwrap();
 
         let mut program = AbductiveProgram::new();
 
@@ -932,10 +815,7 @@ mod tests {
 
         assert!(report.is_complete());
 
-        assert_eq!(
-            report.expression_references_checked(),
-            3
-        );
+        assert_eq!(report.expression_references_checked(), 3);
     }
 
     #[test]
@@ -1001,17 +881,10 @@ mod tests {
     fn rejects_unknown_context_expression() {
         let mut resolver = TestResolver::new();
 
-        let mut statement = statement(
-            &mut resolver,
-            1,
-            2,
-            3,
-        );
+        let mut statement = statement(&mut resolver, 1, 2, 3);
 
         statement = statement
-            .with_context(vec![
-                expression(NodeId::new(99).unwrap()),
-            ])
+            .with_context(vec![expression(NodeId::new(99).unwrap())])
             .unwrap();
 
         let mut program = AbductiveProgram::new();
@@ -1029,19 +902,9 @@ mod tests {
     fn rejects_duplicate_abductive_construct_identity() {
         let mut resolver = TestResolver::new();
 
-        let first = statement(
-            &mut resolver,
-            1,
-            2,
-            3,
-        );
+        let first = statement(&mut resolver, 1, 2, 3);
 
-        let second = statement(
-            &mut resolver,
-            1,
-            4,
-            5,
-        );
+        let second = statement(&mut resolver, 1, 4, 5);
 
         let mut program = AbductiveProgram::new();
 
@@ -1053,10 +916,7 @@ mod tests {
 
         assert!(result.is_err());
 
-        assert_eq!(
-            result.unwrap_err().kind(),
-            AiErrorKind::Conflict
-        );
+        assert_eq!(result.unwrap_err().kind(), AiErrorKind::Conflict);
     }
 
     #[test]
@@ -1092,15 +952,9 @@ mod tests {
 
         assert!(report.is_complete());
 
-        assert_eq!(
-            report.statements_checked(),
-            2
-        );
+        assert_eq!(report.statements_checked(), 2);
 
-        assert_eq!(
-            report.expression_references_checked(),
-            4
-        );
+        assert_eq!(report.expression_references_checked(), 4);
     }
 
     #[test]
@@ -1113,15 +967,9 @@ mod tests {
 
         assert!(report.is_complete());
 
-        assert_eq!(
-            report.statements_checked(),
-            0
-        );
+        assert_eq!(report.statements_checked(), 0);
 
-        assert_eq!(
-            report.expression_references_checked(),
-            0
-        );
+        assert_eq!(report.expression_references_checked(), 0);
     }
 
     // ------------------------------------------------------------------------
@@ -1144,12 +992,7 @@ mod tests {
             let hypothesis_id = base + 1;
             let evidence_id = base + 2;
 
-            let statement = statement(
-                &mut resolver,
-                construct_id,
-                hypothesis_id,
-                evidence_id,
-            );
+            let statement = statement(&mut resolver, construct_id, hypothesis_id, evidence_id);
 
             program.add_statement(statement);
         }
@@ -1158,15 +1001,9 @@ mod tests {
 
         assert!(report.is_complete());
 
-        assert_eq!(
-            report.statements_checked(),
-            1024
-        );
+        assert_eq!(report.statements_checked(), 1024);
 
-        assert_eq!(
-            report.expression_references_checked(),
-            2048
-        );
+        assert_eq!(report.expression_references_checked(), 2048);
     }
 
     #[test]
@@ -1177,19 +1014,13 @@ mod tests {
 
         let construct = resolver.construct(1);
 
-        let statement = AbductionStatement::new(
-            construct,
-            expression(shared),
-            expression(shared),
-        );
+        let statement = AbductionStatement::new(construct, expression(shared), expression(shared));
 
         let mut program = AbductiveProgram::new();
 
         program.add_statement(statement);
 
-        assert!(
-            program.validate(&resolver).is_ok()
-        );
+        assert!(program.validate(&resolver).is_ok());
     }
 
     // ------------------------------------------------------------------------
@@ -1212,27 +1043,16 @@ mod tests {
 
         let error = program.validate(&resolver).unwrap_err();
 
-        assert_eq!(
-            error.kind(),
-            AiErrorKind::InvalidInput
-        );
+        assert_eq!(error.kind(), AiErrorKind::InvalidInput);
 
-        assert_eq!(
-            error.context().phase(),
-            Some(AiErrorPhase::Reasoning)
-        );
+        assert_eq!(error.context().phase(), Some(AiErrorPhase::Reasoning));
     }
 
     #[test]
     fn structural_validation_does_not_claim_hypothesis_truth() {
         let mut resolver = TestResolver::new();
 
-        let statement = statement(
-            &mut resolver,
-            1,
-            2,
-            3,
-        );
+        let statement = statement(&mut resolver, 1, 2, 3);
 
         let mut program = AbductiveProgram::new();
 

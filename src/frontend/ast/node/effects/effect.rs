@@ -508,7 +508,7 @@
 //! ## Compatibility with current grammar
 //!
 //! The current grammar explicitly permits generic parameters and parameters
-//! on effect declarations. 
+//! on effect declarations.
 //!
 //! Therefore this representation deliberately does not reduce an effect to
 //! only a string name.
@@ -701,9 +701,7 @@ pub enum EffectValidationError {
 impl fmt::Display for EffectValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str("effect name cannot be empty")
-            }
+            Self::EmptyName => formatter.write_str("effect name cannot be empty"),
 
             Self::NameTooLarge { actual, maximum } => {
                 write!(
@@ -737,21 +735,15 @@ impl fmt::Display for EffectValidationError {
             }
 
             Self::SelfReferenceAsGenericParameter => {
-                formatter.write_str(
-                    "effect cannot reference itself as a generic parameter node",
-                )
+                formatter.write_str("effect cannot reference itself as a generic parameter node")
             }
 
             Self::SelfReferenceAsParameter => {
-                formatter.write_str(
-                    "effect cannot reference itself as a parameter node",
-                )
+                formatter.write_str("effect cannot reference itself as a parameter node")
             }
 
             Self::SelfReferenceAsReturnType => {
-                formatter.write_str(
-                    "effect cannot reference itself as its return-type node",
-                )
+                formatter.write_str("effect cannot reference itself as its return-type node")
             }
 
             Self::DuplicateGenericParameter { node_id } => {
@@ -854,20 +846,9 @@ impl Effect {
         parameters: Vec<NodeId>,
         return_type: Option<NodeId>,
     ) -> Self {
-        let node = Node::new(
-            id,
-            effect_node_kind(),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, effect_node_kind(), span, metadata);
 
-        Self::from_node(
-            node,
-            name,
-            generic_parameters,
-            parameters,
-            return_type,
-        )
+        Self::from_node(node, name, generic_parameters, parameters, return_type)
     }
 
     /// Constructs an effect with empty metadata.
@@ -1137,12 +1118,8 @@ impl Effect {
 
     /// Validates local structural invariants without imposing compiler
     /// resource limits.
-    pub fn validate_structure(
-        &self,
-    ) -> Result<(), EffectValidationError> {
-        self.validate_structure_with_policy(
-            &EffectValidationPolicy::unrestricted(),
-        )
+    pub fn validate_structure(&self) -> Result<(), EffectValidationError> {
+        self.validate_structure_with_policy(&EffectValidationPolicy::unrestricted())
     }
 
     /// Validates local structural invariants using an explicit compiler
@@ -1180,12 +1157,10 @@ impl Effect {
 
         if let Some(maximum) = policy.max_generic_parameters {
             if self.generic_parameters.len() > maximum {
-                return Err(
-                    EffectValidationError::TooManyGenericParameters {
-                        actual: self.generic_parameters.len(),
-                        maximum,
-                    },
-                );
+                return Err(EffectValidationError::TooManyGenericParameters {
+                    actual: self.generic_parameters.len(),
+                    maximum,
+                });
             }
         }
 
@@ -1205,38 +1180,24 @@ impl Effect {
             .iter()
             .any(|&node_id| node_id == self_id)
         {
-            return Err(
-                EffectValidationError::SelfReferenceAsGenericParameter,
-            );
+            return Err(EffectValidationError::SelfReferenceAsGenericParameter);
         }
 
-        if self
-            .parameters
-            .iter()
-            .any(|&node_id| node_id == self_id)
-        {
+        if self.parameters.iter().any(|&node_id| node_id == self_id) {
             return Err(EffectValidationError::SelfReferenceAsParameter);
         }
 
         if self.return_type == Some(self_id) {
-            return Err(
-                EffectValidationError::SelfReferenceAsReturnType,
-            );
+            return Err(EffectValidationError::SelfReferenceAsReturnType);
         }
 
-        validate_unique_node_ids(
-            &self.generic_parameters,
-            |node_id| EffectValidationError::DuplicateGenericParameter {
-                node_id,
-            },
-        )?;
+        validate_unique_node_ids(&self.generic_parameters, |node_id| {
+            EffectValidationError::DuplicateGenericParameter { node_id }
+        })?;
 
-        validate_unique_node_ids(
-            &self.parameters,
-            |node_id| EffectValidationError::DuplicateParameter {
-                node_id,
-            },
-        )?;
+        validate_unique_node_ids(&self.parameters, |node_id| {
+            EffectValidationError::DuplicateParameter { node_id }
+        })?;
 
         Ok(())
     }
@@ -1257,8 +1218,7 @@ impl Effect {
     /// complete source reconstruction is required.
     #[must_use]
     pub fn declaration_prefix(&self) -> String {
-        let mut output =
-            String::with_capacity("effect ".len() + self.name.len());
+        let mut output = String::with_capacity("effect ".len() + self.name.len());
 
         output.push_str("effect ");
         output.push_str(&self.name);
@@ -1266,9 +1226,7 @@ impl Effect {
         if !self.generic_parameters.is_empty() {
             output.push('<');
 
-            for (index, node_id) in
-                self.generic_parameters.iter().enumerate()
-            {
+            for (index, node_id) in self.generic_parameters.iter().enumerate() {
                 if index != 0 {
                     output.push_str(", ");
                 }
@@ -1296,15 +1254,7 @@ impl Effect {
     ///
     /// This avoids cloning potentially large child-reference collections.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (
-        Node,
-        String,
-        Vec<NodeId>,
-        Vec<NodeId>,
-        Option<NodeId>,
-    ) {
+    pub fn into_parts(self) -> (Node, String, Vec<NodeId>, Vec<NodeId>, Option<NodeId>) {
         (
             self.node,
             self.name,
@@ -1360,9 +1310,7 @@ impl fmt::Display for Effect {
         if !self.generic_parameters.is_empty() {
             formatter.write_str("<")?;
 
-            for (index, node_id) in
-                self.generic_parameters.iter().enumerate()
-            {
+            for (index, node_id) in self.generic_parameters.iter().enumerate() {
                 if index != 0 {
                     formatter.write_str(", ")?;
                 }
@@ -1396,9 +1344,9 @@ impl fmt::Display for Effect {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::node_id::NodeId;
     use super::super::super::source::SourceId;
+    use super::*;
 
     fn test_span() -> Span {
         Span::point(SourceId::from_raw(1), Default::default())
@@ -1442,10 +1390,7 @@ mod tests {
             &[test_id(2), test_id(3), test_id(4)]
         );
 
-        assert_eq!(
-            effect.parameters(),
-            &[test_id(5), test_id(6)]
-        );
+        assert_eq!(effect.parameters(), &[test_id(5), test_id(6)]);
 
         assert_eq!(
             effect.child_node_ids(),
@@ -1462,14 +1407,8 @@ mod tests {
 
     #[test]
     fn validates_empty_name() {
-        let effect = Effect::without_metadata(
-            test_id(1),
-            test_span(),
-            "",
-            Vec::new(),
-            Vec::new(),
-            None,
-        );
+        let effect =
+            Effect::without_metadata(test_id(1), test_span(), "", Vec::new(), Vec::new(), None);
 
         assert_eq!(
             effect.validate_structure(),
@@ -1486,13 +1425,7 @@ mod tests {
             NodeMetadata::default(),
         );
 
-        let effect = Effect::from_node(
-            node,
-            "Read",
-            Vec::new(),
-            Vec::new(),
-            None,
-        );
+        let effect = Effect::from_node(node, "Read", Vec::new(), Vec::new(), None);
 
         assert!(matches!(
             effect.validate_structure(),
@@ -1515,11 +1448,7 @@ mod tests {
 
         assert_eq!(
             effect.validate_structure(),
-            Err(
-                EffectValidationError::DuplicateGenericParameter {
-                    node_id: id,
-                }
-            )
+            Err(EffectValidationError::DuplicateGenericParameter { node_id: id })
         );
     }
 
@@ -1538,11 +1467,7 @@ mod tests {
 
         assert_eq!(
             effect.validate_structure(),
-            Err(
-                EffectValidationError::DuplicateParameter {
-                    node_id: id,
-                }
-            )
+            Err(EffectValidationError::DuplicateParameter { node_id: id })
         );
     }
 
@@ -1567,11 +1492,9 @@ mod tests {
 
     #[test]
     fn unrestricted_validation_has_no_artificial_cardinality_limit() {
-        let generic_parameters =
-            (2_u64..=1025).map(test_id).collect::<Vec<_>>();
+        let generic_parameters = (2_u64..=1025).map(test_id).collect::<Vec<_>>();
 
-        let parameters =
-            (1026_u64..=2049).map(test_id).collect::<Vec<_>>();
+        let parameters = (1026_u64..=2049).map(test_id).collect::<Vec<_>>();
 
         let effect = Effect::without_metadata(
             test_id(1),
@@ -1604,12 +1527,10 @@ mod tests {
 
         assert_eq!(
             effect.validate_structure_with_policy(&policy),
-            Err(
-                EffectValidationError::TooManyGenericParameters {
-                    actual: 2,
-                    maximum: 1,
-                }
-            )
+            Err(EffectValidationError::TooManyGenericParameters {
+                actual: 2,
+                maximum: 1,
+            })
         );
     }
 
@@ -1632,12 +1553,7 @@ mod tests {
 
         assert_eq!(
             visited,
-            vec![
-                test_id(2),
-                test_id(3),
-                test_id(4),
-                test_id(5),
-            ]
+            vec![test_id(2), test_id(3), test_id(4), test_id(5),]
         );
     }
 
@@ -1652,12 +1568,10 @@ mod tests {
             Some(test_id(4)),
         );
 
-        let serialized =
-            serde_json::to_string(&effect).expect("serialization must succeed");
+        let serialized = serde_json::to_string(&effect).expect("serialization must succeed");
 
         let decoded: Effect =
-            serde_json::from_str(&serialized)
-                .expect("deserialization must succeed");
+            serde_json::from_str(&serialized).expect("deserialization must succeed");
 
         assert_eq!(decoded, effect);
     }

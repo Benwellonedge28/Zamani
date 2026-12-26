@@ -44,18 +44,11 @@
 use std::collections::BTreeSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use crate::quantum::error_correction::{
-    QubitIndex,
-    SurfaceCode,
-};
+use crate::quantum::error_correction::{QubitIndex, SurfaceCode};
 
 use crate::quantum::error_correction::surface_code::Coordinate;
 
-use crate::runtime::quantum::{
-    NoiseModel,
-    QubitState,
-    QuantumProcessor,
-};
+use crate::runtime::quantum::{NoiseModel, QuantumProcessor, QubitState};
 
 // ============================================================================
 // Fuzz configuration
@@ -229,9 +222,7 @@ fn fuzz_surface_code_construction_never_panics() {
     for _ in 0..FUZZ_CASES {
         let distance = fuzz_distance(&mut rng);
 
-        let result = assert_no_panic(|| {
-            SurfaceCode::new(distance)
-        });
+        let result = assert_no_panic(|| SurfaceCode::new(distance));
 
         // The important invariant is no panic. Validity is intentionally
         // delegated to the constructor/validation contract.
@@ -251,9 +242,7 @@ fn fuzz_surface_code_from_distance_never_panics() {
     for _ in 0..FUZZ_CASES {
         let distance = fuzz_distance(&mut rng);
 
-        let result = assert_no_panic(|| {
-            SurfaceCode::from_distance(distance)
-        });
+        let result = assert_no_panic(|| SurfaceCode::from_distance(distance));
 
         if let Ok(code) = result {
             assert_eq!(
@@ -271,8 +260,8 @@ fn fuzz_surface_code_from_distance_never_panics() {
 
 #[test]
 fn fuzz_coordinate_lookup_never_panics() {
-    let code = SurfaceCode::new(5)
-        .expect("distance-5 surface code must be available for fuzz tests");
+    let code =
+        SurfaceCode::new(5).expect("distance-5 surface code must be available for fuzz tests");
 
     let mut rng = FuzzRng::new(0xC001_D001);
 
@@ -309,9 +298,7 @@ fn fuzz_coordinate_lookup_never_panics() {
 
         let coordinate = Coordinate::new(row, column);
 
-        let result = assert_no_panic(|| {
-            code.qubit_at(coordinate)
-        });
+        let result = assert_no_panic(|| code.qubit_at(coordinate));
 
         if let Ok(qubit) = result {
             assert_eq!(
@@ -325,8 +312,7 @@ fn fuzz_coordinate_lookup_never_panics() {
 
 #[test]
 fn fuzz_qubit_index_lookup_never_panics() {
-    let code = SurfaceCode::new(5)
-        .expect("distance-5 surface code must construct");
+    let code = SurfaceCode::new(5).expect("distance-5 surface code must construct");
 
     let mut rng = FuzzRng::new(0xC001_D002);
 
@@ -339,19 +325,14 @@ fn fuzz_qubit_index_lookup_never_panics() {
             _ => rng.range(128),
         };
 
-        let result = assert_no_panic(|| {
-            code.coordinate_of(QubitIndex::new(index))
-        });
+        let result = assert_no_panic(|| code.coordinate_of(QubitIndex::new(index)));
 
         if let Ok(coordinate) = result {
             let qubit = code
                 .qubit_at(coordinate)
                 .expect("returned coordinate must map to a qubit");
 
-            assert_eq!(
-                qubit.index(),
-                QubitIndex::new(index)
-            );
+            assert_eq!(qubit.index(), QubitIndex::new(index));
         }
     }
 }
@@ -362,8 +343,7 @@ fn fuzz_qubit_index_lookup_never_panics() {
 
 #[test]
 fn fuzz_face_lookup_never_panics() {
-    let code = SurfaceCode::new(7)
-        .expect("distance-7 surface code must construct");
+    let code = SurfaceCode::new(7).expect("distance-7 surface code must construct");
 
     let mut rng = FuzzRng::new(0xFACE_0001);
 
@@ -378,13 +358,10 @@ fn fuzz_face_lookup_never_panics() {
             _ => rng.range(16),
         };
 
-        let result = assert_no_panic(|| {
-            code.face_qubits(row, column)
-        });
+        let result = assert_no_panic(|| code.face_qubits(row, column));
 
         if let Ok(qubits) = result {
-            let unique: BTreeSet<_> =
-                qubits.iter().copied().collect();
+            let unique: BTreeSet<_> = qubits.iter().copied().collect();
 
             assert_eq!(
                 unique.len(),
@@ -419,14 +396,10 @@ fn fuzz_validation_is_panic_free() {
             _ => fuzz_distance(&mut rng),
         };
 
-        let code = assert_no_panic(|| {
-            SurfaceCode::new(distance)
-        });
+        let code = assert_no_panic(|| SurfaceCode::new(distance));
 
         if let Ok(code) = code {
-            let validation = assert_no_panic(|| {
-                code.validate()
-            });
+            let validation = assert_no_panic(|| code.validate());
 
             assert!(
                 validation.is_ok(),
@@ -448,12 +421,9 @@ fn fuzz_logical_operator_validation_is_panic_free() {
             _ => 9,
         };
 
-        let code = SurfaceCode::new(distance)
-            .expect("production fixture must construct");
+        let code = SurfaceCode::new(distance).expect("production fixture must construct");
 
-        let result = assert_no_panic(|| {
-            code.validate_logical_operators()
-        });
+        let result = assert_no_panic(|| code.validate_logical_operators());
 
         assert!(
             result.is_ok(),
@@ -478,12 +448,9 @@ fn fuzz_stabilizer_iteration_is_panic_free() {
             _ => 9,
         };
 
-        let code = SurfaceCode::new(distance)
-            .expect("valid surface-code fixture must construct");
+        let code = SurfaceCode::new(distance).expect("valid surface-code fixture must construct");
 
-        let result = assert_no_panic(|| {
-            code.stabilizers().collect::<Vec<_>>()
-        });
+        let result = assert_no_panic(|| code.stabilizers().collect::<Vec<_>>());
 
         assert_eq!(
             result.len(),
@@ -494,8 +461,7 @@ fn fuzz_stabilizer_iteration_is_panic_free() {
         for stabilizer in result {
             let support = stabilizer.support();
 
-            let unique: BTreeSet<_> =
-                support.iter().copied().collect();
+            let unique: BTreeSet<_> = support.iter().copied().collect();
 
             assert_eq!(
                 unique.len(),
@@ -556,10 +522,7 @@ impl FuzzSyndrome {
             events.push((round, stabilizer, rng.bool()));
         }
 
-        Self {
-            rounds,
-            events,
-        }
+        Self { rounds, events }
     }
 }
 
@@ -583,8 +546,7 @@ fn fuzz_syndrome_generation_is_bounded() {
 
 #[test]
 fn fuzz_syndrome_indices_are_checked_before_use() {
-    let code = SurfaceCode::new(5)
-        .expect("distance-5 surface code must construct");
+    let code = SurfaceCode::new(5).expect("distance-5 surface code must construct");
 
     let mut rng = FuzzRng::new(0x574D_0002);
 
@@ -595,13 +557,10 @@ fn fuzz_syndrome_indices_are_checked_before_use() {
             // This is the invariant that future streaming/decoder code must
             // preserve: untrusted indices must never be blindly indexed.
             let round_valid = round < 10_000;
-            let stabilizer_valid =
-                stabilizer < code.num_stabilizers();
+            let stabilizer_valid = stabilizer < code.num_stabilizers();
 
             if stabilizer_valid {
-                assert!(
-                    stabilizer < code.num_stabilizers()
-                );
+                assert!(stabilizer < code.num_stabilizers());
             }
 
             let _ = round_valid;
@@ -620,8 +579,7 @@ fn fuzz_probability_values_are_classified_without_panics() {
     for _ in 0..FUZZ_CASES {
         let probability = rng.probability_like();
 
-        let valid = probability.is_finite()
-            && (0.0..=1.0).contains(&probability);
+        let valid = probability.is_finite() && (0.0..=1.0).contains(&probability);
 
         // This mirrors the required arithmetic contract:
         //
@@ -634,16 +592,9 @@ fn fuzz_probability_values_are_classified_without_panics() {
         // The test deliberately does not call an implementation-specific
         // arithmetic helper so it remains compatible while that module evolves.
         if valid {
-            assert!(
-                probability >= 0.0
-                    && probability <= 1.0
-            );
+            assert!(probability >= 0.0 && probability <= 1.0);
         } else {
-            assert!(
-                !probability.is_finite()
-                    || probability < 0.0
-                    || probability > 1.0
-            );
+            assert!(!probability.is_finite() || probability < 0.0 || probability > 1.0);
         }
     }
 }
@@ -669,10 +620,7 @@ fn fuzz_log_probability_precondition_never_panics() {
                 "valid probability must produce finite logarithmic weight"
             );
 
-            assert!(
-                weight >= 0.0,
-                "-ln(p) must be non-negative for 0 < p <= 1"
-            );
+            assert!(weight >= 0.0, "-ln(p) must be non-negative for 0 < p <= 1");
         }
     }
 }
@@ -706,10 +654,7 @@ fn fuzz_extreme_sizes_do_not_trigger_test_side_allocations() {
         });
 
         if size > usize::MAX / size.max(1) {
-            assert!(
-                result.0.is_none()
-                    || result.1.is_some()
-            );
+            assert!(result.0.is_none() || result.1.is_some());
         }
     }
 }
@@ -752,41 +697,20 @@ fn fuzz_valid_surface_codes_are_deterministic() {
             _ => 9,
         };
 
-        let first = SurfaceCode::new(distance)
-            .expect("valid distance must construct");
+        let first = SurfaceCode::new(distance).expect("valid distance must construct");
 
-        let second = SurfaceCode::new(distance)
-            .expect("same valid distance must construct");
+        let second = SurfaceCode::new(distance).expect("same valid distance must construct");
 
-        assert_eq!(
-            first.distance(),
-            second.distance()
-        );
+        assert_eq!(first.distance(), second.distance());
 
-        assert_eq!(
-            first.num_data_qubits(),
-            second.num_data_qubits()
-        );
+        assert_eq!(first.num_data_qubits(), second.num_data_qubits());
 
-        assert_eq!(
-            first.num_stabilizers(),
-            second.num_stabilizers()
-        );
+        assert_eq!(first.num_stabilizers(), second.num_stabilizers());
 
-        for (a, b) in first
-            .data_qubits()
-            .iter()
-            .zip(second.data_qubits().iter())
-        {
-            assert_eq!(
-                a.index(),
-                b.index()
-            );
+        for (a, b) in first.data_qubits().iter().zip(second.data_qubits().iter()) {
+            assert_eq!(a.index(), b.index());
 
-            assert_eq!(
-                a.coordinate(),
-                b.coordinate()
-            );
+            assert_eq!(a.coordinate(), b.coordinate());
         }
     }
 }
@@ -800,8 +724,7 @@ fn fuzz_qpu_allocation_is_panic_free() {
     let mut rng = FuzzRng::new(0x8900_0001);
 
     for _ in 0..256 {
-        let count =
-            rng.range(MAX_QPU_QUBITS + 1);
+        let count = rng.range(MAX_QPU_QUBITS + 1);
 
         let result = assert_no_panic(|| {
             let mut qpu = QuantumProcessor::new();
@@ -820,8 +743,7 @@ fn fuzz_qpu_allocation_is_panic_free() {
             "QPU fuzz allocation exceeded explicit test bound"
         );
 
-        let unique: BTreeSet<_> =
-            result.iter().copied().collect();
+        let unique: BTreeSet<_> = result.iter().copied().collect();
 
         assert_eq!(
             unique.len(),
@@ -892,29 +814,18 @@ fn fuzz_qpu_invalid_qubit_operations_fail_safely() {
     let invalid_id = usize::MAX;
 
     assert_no_panic(|| {
-        qpu.apply_single_qubit_gate(
-            invalid_id,
-            "H",
-        );
+        qpu.apply_single_qubit_gate(invalid_id, "H");
     });
 
     assert_no_panic(|| {
-        qpu.apply_single_qubit_gate(
-            invalid_id,
-            "INVALID",
-        );
+        qpu.apply_single_qubit_gate(invalid_id, "INVALID");
     });
 
     assert_no_panic(|| {
-        qpu.apply_cnot_gate(
-            invalid_id,
-            invalid_id,
-        );
+        qpu.apply_cnot_gate(invalid_id, invalid_id);
     });
 
-    let measurement = assert_no_panic(|| {
-        qpu.measure_qubit(invalid_id)
-    });
+    let measurement = assert_no_panic(|| qpu.measure_qubit(invalid_id));
 
     assert!(
         !measurement,
@@ -929,28 +840,18 @@ fn fuzz_qpu_measurement_is_panic_free() {
     for _ in 0..256 {
         let mut qpu = QuantumProcessor::new();
 
-        let qubits: Vec<_> = (0..8)
-            .map(|_| qpu.allocate_qubit())
-            .collect();
+        let qubits: Vec<_> = (0..8).map(|_| qpu.allocate_qubit()).collect();
 
         for qubit in qubits {
             if rng.bool() {
-                qpu.apply_single_qubit_gate(
-                    qubit,
-                    "H",
-                );
+                qpu.apply_single_qubit_gate(qubit, "H");
             }
 
             if rng.bool() {
-                qpu.apply_single_qubit_gate(
-                    qubit,
-                    "X",
-                );
+                qpu.apply_single_qubit_gate(qubit, "X");
             }
 
-            let _measurement = assert_no_panic(|| {
-                qpu.measure_qubit(qubit)
-            });
+            let _measurement = assert_no_panic(|| qpu.measure_qubit(qubit));
         }
     }
 }
@@ -1011,20 +912,15 @@ fn fuzz_qpu_state_machine_never_panics() {
                 match rng.range(7) {
                     0 => {
                         if allocated.len() < MAX_QPU_QUBITS {
-                            allocated.push(
-                                qpu.allocate_qubit()
-                            );
+                            allocated.push(qpu.allocate_qubit());
                         }
                     }
 
                     1 => {
-                        let id = if allocated.is_empty()
-                        {
+                        let id = if allocated.is_empty() {
                             rng.next_u64() as usize
                         } else if rng.bool() {
-                            allocated[
-                                rng.range(allocated.len())
-                            ]
+                            allocated[rng.range(allocated.len())]
                         } else {
                             rng.next_u64() as usize
                         };
@@ -1033,49 +929,32 @@ fn fuzz_qpu_state_machine_never_panics() {
                     }
 
                     2 | 3 => {
-                        let id = if rng.bool() && !allocated.is_empty()
-                        {
-                            allocated[
-                                rng.range(allocated.len())
-                            ]
+                        let id = if rng.bool() && !allocated.is_empty() {
+                            allocated[rng.range(allocated.len())]
                         } else {
                             rng.next_u64() as usize
                         };
 
-                        let gate =
-                            if rng.bool() { "H" } else { "X" };
+                        let gate = if rng.bool() { "H" } else { "X" };
 
-                        qpu.apply_single_qubit_gate(
-                            id,
-                            gate,
-                        );
+                        qpu.apply_single_qubit_gate(id, gate);
                     }
 
                     4 => {
-                        let a =
-                            rng.next_u64() as usize;
-                        let b =
-                            rng.next_u64() as usize;
+                        let a = rng.next_u64() as usize;
+                        let b = rng.next_u64() as usize;
 
-                        qpu.apply_cnot_gate(
-                            a,
-                            b,
-                        );
+                        qpu.apply_cnot_gate(a, b);
                     }
 
                     5 => {
-                        let id =
-                            rng.next_u64() as usize;
+                        let id = rng.next_u64() as usize;
 
-                        let _ =
-                            qpu.measure_qubit(id);
+                        let _ = qpu.measure_qubit(id);
                     }
 
                     _ => {
-                        let _ =
-                            qpu.simulate_state_vector(
-                                rng.range(16)
-                            );
+                        let _ = qpu.simulate_state_vector(rng.range(16));
                     }
                 }
             }
@@ -1096,15 +975,9 @@ fn qpu_zero_state_is_stable_under_repeated_measurement() {
     let qubit = qpu.allocate_qubit();
 
     for _ in 0..128 {
-        let result =
-            assert_no_panic(|| {
-                qpu.measure_qubit(qubit)
-            });
+        let result = assert_no_panic(|| qpu.measure_qubit(qubit));
 
-        assert!(
-            !result,
-            "a conceptual |0> qubit must measure as zero"
-        );
+        assert!(!result, "a conceptual |0> qubit must measure as zero");
     }
 }
 
@@ -1114,21 +987,12 @@ fn qpu_one_state_is_stable_under_repeated_measurement() {
 
     let qubit = qpu.allocate_qubit();
 
-    qpu.apply_single_qubit_gate(
-        qubit,
-        "X",
-    );
+    qpu.apply_single_qubit_gate(qubit, "X");
 
     for _ in 0..128 {
-        let result =
-            assert_no_panic(|| {
-                qpu.measure_qubit(qubit)
-            });
+        let result = assert_no_panic(|| qpu.measure_qubit(qubit));
 
-        assert!(
-            result,
-            "a conceptual |1> qubit must measure as one"
-        );
+        assert!(result, "a conceptual |1> qubit must measure as one");
     }
 }
 
@@ -1138,15 +1002,9 @@ fn qpu_invalid_gate_does_not_corrupt_known_state() {
 
     let qubit = qpu.allocate_qubit();
 
-    qpu.apply_single_qubit_gate(
-        qubit,
-        "INVALID_GATE",
-    );
+    qpu.apply_single_qubit_gate(qubit, "INVALID_GATE");
 
-    let measurement =
-        assert_no_panic(|| {
-            qpu.measure_qubit(qubit)
-        });
+    let measurement = assert_no_panic(|| qpu.measure_qubit(qubit));
 
     assert!(
         !measurement,
@@ -1176,9 +1034,7 @@ fn fuzz_qpu_state_vector_simulation_is_panic_free() {
             _ => rng.range(32),
         };
 
-        let result = assert_no_panic(|| {
-            qpu.simulate_state_vector(requested)
-        });
+        let result = assert_no_panic(|| qpu.simulate_state_vector(requested));
 
         // The current conceptual implementation intentionally limits the
         // display simulation to four qubits. This test verifies that hostile
@@ -1207,40 +1063,26 @@ fn fuzz_qec_qpu_boundary_workflow_is_panic_free() {
         };
 
         let result = assert_no_panic(|| {
-            let code = SurfaceCode::new(distance)
-                .expect("test distance must construct");
+            let code = SurfaceCode::new(distance).expect("test distance must construct");
 
-            let mut qpu =
-                QuantumProcessor::new();
+            let mut qpu = QuantumProcessor::new();
 
-            let count =
-                code.num_data_qubits();
+            let count = code.num_data_qubits();
 
-            let bounded_count =
-                count.min(MAX_QPU_QUBITS);
+            let bounded_count = count.min(MAX_QPU_QUBITS);
 
-            let qubits: Vec<_> =
-                (0..bounded_count)
-                    .map(|_| qpu.allocate_qubit())
-                    .collect();
+            let qubits: Vec<_> = (0..bounded_count).map(|_| qpu.allocate_qubit()).collect();
 
             for qubit in qubits {
                 if rng.bool() {
-                    qpu.apply_single_qubit_gate(
-                        qubit,
-                        "X",
-                    );
+                    qpu.apply_single_qubit_gate(qubit, "X");
                 }
 
                 if rng.bool() {
-                    qpu.apply_single_qubit_gate(
-                        qubit,
-                        "H",
-                    );
+                    qpu.apply_single_qubit_gate(qubit, "H");
                 }
 
-                let _ =
-                    qpu.measure_qubit(qubit);
+                let _ = qpu.measure_qubit(qubit);
             }
 
             code.validate()
@@ -1262,22 +1104,17 @@ fn fuzz_repeated_surface_code_lifecycle_is_panic_free() {
     let mut rng = FuzzRng::new(0x11FE_0001);
 
     for _ in 0..512 {
-        let distance =
-            match rng.range(3) {
-                0 => 3,
-                1 => 5,
-                _ => 7,
-            };
+        let distance = match rng.range(3) {
+            0 => 3,
+            1 => 5,
+            _ => 7,
+        };
 
         let result = assert_no_panic(|| {
             for _ in 0..8 {
-                let code =
-                    SurfaceCode::new(distance)
-                        .expect("valid test distance");
+                let code = SurfaceCode::new(distance).expect("valid test distance");
 
-                assert!(
-                    code.validate().is_ok()
-                );
+                assert!(code.validate().is_ok());
             }
         });
 
@@ -1291,31 +1128,23 @@ fn fuzz_repeated_qpu_lifecycle_is_panic_free() {
 
     for _ in 0..256 {
         let result = assert_no_panic(|| {
-            let mut qpu =
-                QuantumProcessor::new();
+            let mut qpu = QuantumProcessor::new();
 
-            let count =
-                rng.range(MAX_QPU_QUBITS + 1);
+            let count = rng.range(MAX_QPU_QUBITS + 1);
 
             let mut ids = Vec::new();
 
             for _ in 0..count {
-                ids.push(
-                    qpu.allocate_qubit()
-                );
+                ids.push(qpu.allocate_qubit());
             }
 
             for id in ids {
                 if rng.bool() {
-                    qpu.apply_single_qubit_gate(
-                        id,
-                        "X",
-                    );
+                    qpu.apply_single_qubit_gate(id, "X");
                 }
 
                 if rng.bool() {
-                    let _ =
-                        qpu.measure_qubit(id);
+                    let _ = qpu.measure_qubit(id);
                 }
 
                 qpu.deallocate_qubit(id);
@@ -1332,22 +1161,10 @@ fn fuzz_repeated_qpu_lifecycle_is_panic_free() {
 
 #[test]
 fn fuzz_invalid_distance_never_becomes_a_valid_code() {
-    let invalid_distances = [
-        0usize,
-        1,
-        2,
-        4,
-        6,
-        8,
-        10,
-        usize::MAX,
-        usize::MAX - 1,
-    ];
+    let invalid_distances = [0usize, 1, 2, 4, 6, 8, 10, usize::MAX, usize::MAX - 1];
 
     for distance in invalid_distances {
-        let result = assert_no_panic(|| {
-            SurfaceCode::new(distance)
-        });
+        let result = assert_no_panic(|| SurfaceCode::new(distance));
 
         assert!(
             result.is_err(),
@@ -1358,8 +1175,7 @@ fn fuzz_invalid_distance_never_becomes_a_valid_code() {
 
 #[test]
 fn fuzz_invalid_coordinates_never_alias_valid_coordinates() {
-    let code = SurfaceCode::new(5)
-        .expect("distance-5 code must construct");
+    let code = SurfaceCode::new(5).expect("distance-5 code must construct");
 
     let invalid = [
         Coordinate::new(5, 0),
@@ -1371,10 +1187,7 @@ fn fuzz_invalid_coordinates_never_alias_valid_coordinates() {
     ];
 
     for coordinate in invalid {
-        let result =
-            assert_no_panic(|| {
-                code.qubit_at(coordinate)
-            });
+        let result = assert_no_panic(|| code.qubit_at(coordinate));
 
         assert!(
             result.is_err(),
@@ -1389,59 +1202,34 @@ fn fuzz_invalid_coordinates_never_alias_valid_coordinates() {
 
 #[test]
 fn fuzz_security_allocation_bomb_surface_code() {
-    let hostile = [
-        usize::MAX,
-        usize::MAX - 1,
-        usize::MAX / 2,
-        1_000_000_000,
-    ];
+    let hostile = [usize::MAX, usize::MAX - 1, usize::MAX / 2, 1_000_000_000];
 
     for distance in hostile {
-        let result =
-            assert_no_panic(|| {
-                SurfaceCode::new(distance)
-            });
+        let result = assert_no_panic(|| SurfaceCode::new(distance));
 
         // A hostile constructor input may be rejected for many legitimate
         // reasons. It must never require an unbounded allocation merely to
         // discover that it is invalid.
-        assert!(
-            result.is_err(),
-            "allocation-bomb distance must be rejected"
-        );
+        assert!(result.is_err(), "allocation-bomb distance must be rejected");
     }
 }
 
 #[test]
 fn fuzz_security_invalid_qpu_ids_do_not_allocate_qubits() {
-    let mut qpu =
-        QuantumProcessor::new();
+    let mut qpu = QuantumProcessor::new();
 
-    let invalid_ids = [
-        usize::MAX,
-        usize::MAX - 1,
-        1_000_000_000,
-    ];
+    let invalid_ids = [usize::MAX, usize::MAX - 1, 1_000_000_000];
 
     for id in invalid_ids {
         assert_no_panic(|| {
-            qpu.apply_single_qubit_gate(
-                id,
-                "H",
-            );
+            qpu.apply_single_qubit_gate(id, "H");
         });
 
         assert_no_panic(|| {
-            qpu.apply_cnot_gate(
-                id,
-                id,
-            );
+            qpu.apply_cnot_gate(id, id);
         });
 
-        let _ =
-            assert_no_panic(|| {
-                qpu.measure_qubit(id)
-            });
+        let _ = assert_no_panic(|| qpu.measure_qubit(id));
     }
 
     // Invalid IDs must not implicitly allocate storage.
@@ -1449,12 +1237,10 @@ fn fuzz_security_invalid_qpu_ids_do_not_allocate_qubits() {
     // The public API intentionally does not expose the internal map, so the
     // invariant is checked indirectly: subsequent allocation must still begin
     // at the normal processor sequence.
-    let first =
-        qpu.allocate_qubit();
+    let first = qpu.allocate_qubit();
 
     assert_eq!(
-        first,
-        0,
+        first, 0,
         "invalid QPU operations must not implicitly allocate a qubit"
     );
 }
@@ -1467,22 +1253,7 @@ fn fuzz_security_invalid_qpu_ids_do_not_allocate_qubits() {
 fn fuzz_corpus_smoke_suite() {
     // Representative hostile corpus. Keeping this explicit makes failures
     // easy to reproduce without a random seed.
-    let distances = [
-        0usize,
-        1,
-        2,
-        3,
-        4,
-        5,
-        7,
-        8,
-        9,
-        15,
-        25,
-        51,
-        52,
-        usize::MAX,
-    ];
+    let distances = [0usize, 1, 2, 3, 4, 5, 7, 8, 9, 15, 25, 51, 52, usize::MAX];
 
     let coordinates = [
         (0usize, 0usize),
@@ -1497,10 +1268,7 @@ fn fuzz_corpus_smoke_suite() {
     ];
 
     for distance in distances {
-        let result =
-            assert_no_panic(|| {
-                SurfaceCode::new(distance)
-            });
+        let result = assert_no_panic(|| SurfaceCode::new(distance));
 
         if let Ok(code) = result {
             assert!(
@@ -1509,15 +1277,7 @@ fn fuzz_corpus_smoke_suite() {
             );
 
             for (row, column) in coordinates {
-                let _ =
-                    assert_no_panic(|| {
-                        code.qubit_at(
-                            Coordinate::new(
-                                row,
-                                column,
-                            ),
-                        )
-                    });
+                let _ = assert_no_panic(|| code.qubit_at(Coordinate::new(row, column)));
             }
         }
     }

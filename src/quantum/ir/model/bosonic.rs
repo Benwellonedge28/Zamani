@@ -356,9 +356,7 @@ impl BosonicModes {
     /// Creates a collection from explicit identifiers.
     ///
     /// Identifiers must be unique.
-    pub fn from_ids<I>(
-        ids: I,
-    ) -> Result<Self, BosonicModelError>
+    pub fn from_ids<I>(ids: I) -> Result<Self, BosonicModelError>
     where
         I: IntoIterator<Item = BosonicModeId>,
     {
@@ -380,13 +378,10 @@ impl BosonicModes {
     /// `start`.
     ///
     /// This is a convenience constructor, not a hardware allocation API.
-    pub fn consecutive(
-        start: u64,
-        count: u64,
-    ) -> Result<Self, BosonicModelError> {
-        let end = start.checked_add(count).ok_or(
-            BosonicModelError::IdentifierOverflow,
-        )?;
+    pub fn consecutive(start: u64, count: u64) -> Result<Self, BosonicModelError> {
+        let end = start
+            .checked_add(count)
+            .ok_or(BosonicModelError::IdentifierOverflow)?;
 
         let mut modes = Vec::new();
         let mut current = start;
@@ -394,9 +389,9 @@ impl BosonicModes {
         while current < end {
             modes.push(BosonicModeId::new(current));
 
-            current = current.checked_add(1).ok_or(
-                BosonicModelError::IdentifierOverflow,
-            )?;
+            current = current
+                .checked_add(1)
+                .ok_or(BosonicModelError::IdentifierOverflow)?;
         }
 
         Ok(Self { modes })
@@ -433,10 +428,7 @@ impl BosonicModes {
     }
 
     /// Appends a mode if it does not already exist.
-    pub fn push(
-        &mut self,
-        mode: BosonicModeId,
-    ) -> Result<(), BosonicModelError> {
+    pub fn push(&mut self, mode: BosonicModeId) -> Result<(), BosonicModelError> {
         if self.contains(mode) {
             return Err(BosonicModelError::DuplicateMode(mode));
         }
@@ -446,9 +438,7 @@ impl BosonicModes {
     }
 
     /// Returns an iterator over modes in declaration order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = BosonicModeId> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = BosonicModeId> + '_ {
         self.modes.iter().copied()
     }
 }
@@ -552,9 +542,7 @@ impl FockState {
     }
 
     /// Creates a Fock state from explicit assignments.
-    pub fn from_assignments<I>(
-        assignments: I,
-    ) -> Result<Self, BosonicModelError>
+    pub fn from_assignments<I>(assignments: I) -> Result<Self, BosonicModelError>
     where
         I: IntoIterator<Item = (BosonicModeId, FockOccupation)>,
     {
@@ -590,10 +578,7 @@ impl FockState {
 
     /// Returns an occupation assignment.
     #[must_use]
-    pub fn get(
-        &self,
-        mode: BosonicModeId,
-    ) -> Option<FockOccupation> {
+    pub fn get(&self, mode: BosonicModeId) -> Option<FockOccupation> {
         self.occupations
             .iter()
             .find(|(candidate, _)| *candidate == mode)
@@ -602,9 +587,7 @@ impl FockState {
 
     /// Returns all assignments.
     #[must_use]
-    pub fn assignments(
-        &self,
-    ) -> &[(BosonicModeId, FockOccupation)] {
+    pub fn assignments(&self) -> &[(BosonicModeId, FockOccupation)] {
         &self.occupations
     }
 
@@ -672,9 +655,7 @@ pub enum BosonicOperatorKind {
 
 impl BosonicOperatorKind {
     /// Creates a validated custom operator name.
-    pub fn custom<S: Into<String>>(
-        name: S,
-    ) -> Result<Self, BosonicModelError> {
+    pub fn custom<S: Into<String>>(name: S) -> Result<Self, BosonicModelError> {
         let name = name.into();
 
         validate_name(&name, "bosonic operator")?;
@@ -722,10 +703,7 @@ pub struct BosonicOperator {
 impl BosonicOperator {
     /// Creates a primitive bosonic operator.
     #[must_use]
-    pub const fn new(
-        mode: BosonicModeId,
-        kind: BosonicOperatorKind,
-    ) -> Self {
+    pub const fn new(mode: BosonicModeId, kind: BosonicOperatorKind) -> Self {
         Self { mode, kind }
     }
 
@@ -773,9 +751,7 @@ impl BosonicOperatorProduct {
     }
 
     /// Creates a product from explicit factors.
-    pub fn from_factors<I>(
-        factors: I,
-    ) -> Result<Self, BosonicModelError>
+    pub fn from_factors<I>(factors: I) -> Result<Self, BosonicModelError>
     where
         I: IntoIterator<Item = BosonicOperator>,
     {
@@ -789,10 +765,7 @@ impl BosonicOperatorProduct {
     }
 
     /// Appends an operator factor.
-    pub fn push(
-        &mut self,
-        factor: BosonicOperator,
-    ) -> Result<(), BosonicModelError> {
+    pub fn push(&mut self, factor: BosonicOperator) -> Result<(), BosonicModelError> {
         factor.validate()?;
         self.factors.push(factor);
         Ok(())
@@ -869,9 +842,7 @@ impl BosonicOperatorExpression {
     }
 
     /// Creates an expression from explicit terms.
-    pub fn from_terms<I>(
-        terms: I,
-    ) -> Result<Self, BosonicModelError>
+    pub fn from_terms<I>(terms: I) -> Result<Self, BosonicModelError>
     where
         I: IntoIterator<Item = BosonicOperatorTerm>,
     {
@@ -885,10 +856,7 @@ impl BosonicOperatorExpression {
     }
 
     /// Appends an operator term.
-    pub fn push(
-        &mut self,
-        term: BosonicOperatorTerm,
-    ) -> Result<(), BosonicModelError> {
+    pub fn push(&mut self, term: BosonicOperatorTerm) -> Result<(), BosonicModelError> {
         term.validate()?;
         self.terms.push(term);
         Ok(())
@@ -956,9 +924,7 @@ impl BosonicOperatorTerm {
     ) -> Result<Self, BosonicModelError> {
         coefficient
             .validate()
-            .map_err(|error| {
-                BosonicModelError::InvalidParameter(error.to_string())
-            })?;
+            .map_err(|error| BosonicModelError::InvalidParameter(error.to_string()))?;
 
         product.validate()?;
 
@@ -984,9 +950,7 @@ impl BosonicOperatorTerm {
     pub fn validate(&self) -> Result<(), BosonicModelError> {
         self.coefficient
             .validate()
-            .map_err(|error| {
-                BosonicModelError::InvalidParameter(error.to_string())
-            })?;
+            .map_err(|error| BosonicModelError::InvalidParameter(error.to_string()))?;
 
         self.product.validate()
     }
@@ -1059,11 +1023,7 @@ impl BosonicStatePreparation {
     #[must_use]
     pub fn modes(&self) -> Vec<BosonicModeId> {
         match self {
-            Self::Fock(state) => state
-                .assignments()
-                .iter()
-                .map(|(mode, _)| *mode)
-                .collect(),
+            Self::Fock(state) => state.assignments().iter().map(|(mode, _)| *mode).collect(),
 
             Self::Coherent { mode, .. }
             | Self::Squeezed { mode, .. }
@@ -1090,9 +1050,7 @@ impl BosonicStatePreparation {
             }
 
             Self::Squeezed {
-                magnitude,
-                phase,
-                ..
+                magnitude, phase, ..
             } => {
                 validate_parameter(magnitude)?;
                 validate_parameter(phase)?;
@@ -1100,8 +1058,7 @@ impl BosonicStatePreparation {
             }
 
             Self::Thermal {
-                mean_occupation,
-                ..
+                mean_occupation, ..
             } => validate_parameter(mean_occupation),
 
             Self::Vacuum { .. } => Ok(()),
@@ -1262,15 +1219,11 @@ impl BosonicOperation {
             | Self::Squeezing { mode, .. }
             | Self::PhaseShifter { mode, .. } => vec![*mode],
 
-            Self::BeamSplitter {
-                first, second, ..
-            } => vec![*first, *second],
+            Self::BeamSplitter { first, second, .. } => vec![*first, *second],
 
             Self::Interferometer { modes, .. } => modes.clone(),
 
-            Self::OperatorEvolution { generator, .. } => {
-                generator.referenced_modes()
-            }
+            Self::OperatorEvolution { generator, .. } => generator.referenced_modes(),
 
             Self::Measure(measurement) => measurement.modes(),
 
@@ -1284,18 +1237,13 @@ impl BosonicOperation {
     #[must_use]
     pub fn is_symbolic(&self) -> bool {
         match self {
-            Self::Prepare(preparation) => {
-                preparation_is_symbolic(preparation)
-            }
+            Self::Prepare(preparation) => preparation_is_symbolic(preparation),
 
             Self::Displacement {
-                real,
-                imaginary,
-                ..
+                real, imaginary, ..
             } => real.is_symbolic() || imaginary.is_symbolic(),
 
-            Self::PhaseRotation { angle, .. }
-            | Self::PhaseShifter { phase: angle, .. } => {
+            Self::PhaseRotation { angle, .. } | Self::PhaseShifter { phase: angle, .. } => {
                 angle.is_symbolic()
             }
 
@@ -1303,13 +1251,9 @@ impl BosonicOperation {
                 magnitude, phase, ..
             } => magnitude.is_symbolic() || phase.is_symbolic(),
 
-            Self::BeamSplitter { angle, phase, .. } => {
-                angle.is_symbolic() || phase.is_symbolic()
-            }
+            Self::BeamSplitter { angle, phase, .. } => angle.is_symbolic() || phase.is_symbolic(),
 
-            Self::Interferometer { matrix, .. } => {
-                matrix.iter().any(Parameter::is_symbolic)
-            }
+            Self::Interferometer { matrix, .. } => matrix.iter().any(Parameter::is_symbolic),
 
             Self::OperatorEvolution {
                 generator,
@@ -1322,17 +1266,11 @@ impl BosonicOperation {
                         .any(|term| term.coefficient().is_symbolic())
             }
 
-            Self::Measure(measurement) => {
-                measurement_is_symbolic(measurement)
-            }
+            Self::Measure(measurement) => measurement_is_symbolic(measurement),
 
-            Self::Conditional { operation, .. } => {
-                operation.is_symbolic()
-            }
+            Self::Conditional { operation, .. } => operation.is_symbolic(),
 
-            Self::Custom { parameters, .. } => {
-                parameters.iter().any(Parameter::is_symbolic)
-            }
+            Self::Custom { parameters, .. } => parameters.iter().any(Parameter::is_symbolic),
         }
     }
 
@@ -1342,17 +1280,14 @@ impl BosonicOperation {
             Self::Prepare(preparation) => preparation.validate(),
 
             Self::Displacement {
-                real,
-                imaginary,
-                ..
+                real, imaginary, ..
             } => {
                 validate_parameter(real)?;
                 validate_parameter(imaginary)?;
                 Ok(())
             }
 
-            Self::PhaseRotation { angle, .. }
-            | Self::PhaseShifter { phase: angle, .. } => {
+            Self::PhaseRotation { angle, .. } | Self::PhaseShifter { phase: angle, .. } => {
                 validate_parameter(angle)
             }
 
@@ -1386,12 +1321,10 @@ impl BosonicOperation {
                     .ok_or(BosonicModelError::MatrixDimensionOverflow)?;
 
                 if matrix.len() != expected {
-                    return Err(
-                        BosonicModelError::InvalidMatrixDimension {
-                            modes: mode_count,
-                            elements: matrix.len(),
-                        },
-                    );
+                    return Err(BosonicModelError::InvalidMatrixDimension {
+                        modes: mode_count,
+                        elements: matrix.len(),
+                    });
                 }
 
                 for parameter in matrix {
@@ -1525,41 +1458,29 @@ impl BosonicMeasurement {
                 validate_unique_modes(modes)?;
 
                 if modes.is_empty() {
-                    return Err(
-                        BosonicModelError::EmptyModeSet {
-                            context: "photon-number measurement",
-                        },
-                    );
+                    return Err(BosonicModelError::EmptyModeSet {
+                        context: "photon-number measurement",
+                    });
                 }
 
                 Ok(())
             }
 
-            Self::Homodyne { phase, .. }
-            | Self::Quadrature { angle: phase, .. } => {
+            Self::Homodyne { phase, .. } | Self::Quadrature { angle: phase, .. } => {
                 validate_parameter(phase)
             }
 
-            Self::Heterodyne { .. }
-            | Self::Parity { .. } => Ok(()),
+            Self::Heterodyne { .. } | Self::Parity { .. } => Ok(()),
 
-            Self::Observable {
-                observable,
-                modes,
-            } => {
+            Self::Observable { observable, modes } => {
                 validate_unique_modes(modes)?;
                 observable.validate()?;
 
-                let referenced =
-                    observable.referenced_modes();
+                let referenced = observable.referenced_modes();
 
                 for mode in referenced {
                     if !modes.contains(&mode) {
-                        return Err(
-                            BosonicModelError::ObservableModeNotDeclared {
-                                mode,
-                            },
-                        );
+                        return Err(BosonicModelError::ObservableModeNotDeclared { mode });
                     }
                 }
 
@@ -1620,10 +1541,7 @@ impl BosonicProgram {
         modes: BosonicModes,
         operations: Vec<BosonicOperation>,
     ) -> Result<Self, BosonicModelError> {
-        let program = Self {
-            modes,
-            operations,
-        };
+        let program = Self { modes, operations };
 
         program.validate()?;
 
@@ -1631,27 +1549,19 @@ impl BosonicProgram {
     }
 
     /// Adds a semantic mode declaration.
-    pub fn add_mode(
-        &mut self,
-        mode: BosonicModeId,
-    ) -> Result<(), BosonicModelError> {
+    pub fn add_mode(&mut self, mode: BosonicModeId) -> Result<(), BosonicModelError> {
         self.modes.push(mode)
     }
 
     /// Adds a semantic operation.
     ///
     /// The operation is validated before being inserted.
-    pub fn push(
-        &mut self,
-        operation: BosonicOperation,
-    ) -> Result<(), BosonicModelError> {
+    pub fn push(&mut self, operation: BosonicOperation) -> Result<(), BosonicModelError> {
         operation.validate()?;
 
         for mode in operation.modes() {
             if !self.modes.contains(mode) {
-                return Err(
-                    BosonicModelError::UndeclaredMode(mode),
-                );
+                return Err(BosonicModelError::UndeclaredMode(mode));
             }
         }
 
@@ -1686,9 +1596,7 @@ impl BosonicProgram {
     /// Returns whether any operation contains symbolic parameters.
     #[must_use]
     pub fn is_symbolic(&self) -> bool {
-        self.operations
-            .iter()
-            .any(BosonicOperation::is_symbolic)
+        self.operations.iter().any(BosonicOperation::is_symbolic)
     }
 
     /// Returns all modes actually referenced by operations.
@@ -1712,9 +1620,7 @@ impl BosonicProgram {
 
             for mode in operation.modes() {
                 if !self.modes.contains(mode) {
-                    return Err(
-                        BosonicModelError::UndeclaredMode(mode),
-                    );
+                    return Err(BosonicModelError::UndeclaredMode(mode));
                 }
             }
         }
@@ -1788,10 +1694,7 @@ pub enum BosonicModelError {
 }
 
 impl fmt::Display for BosonicModelError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateMode(mode) => {
                 write!(formatter, "duplicate bosonic mode {mode}")
@@ -1809,36 +1712,22 @@ impl fmt::Display for BosonicModelError {
             }
 
             Self::EmptyModeSet { context } => {
-                write!(
-                    formatter,
-                    "{context} requires at least one mode"
-                )
+                write!(formatter, "{context} requires at least one mode")
             }
 
             Self::InvalidName { kind, name } => {
-                write!(
-                    formatter,
-                    "invalid {kind} name `{name}`"
-                )
+                write!(formatter, "invalid {kind} name `{name}`")
             }
 
             Self::InvalidParameter(message) => {
-                write!(
-                    formatter,
-                    "invalid bosonic parameter: {message}"
-                )
+                write!(formatter, "invalid bosonic parameter: {message}")
             }
 
             Self::MatrixDimensionOverflow => {
-                formatter.write_str(
-                    "bosonic matrix dimension calculation overflowed",
-                )
+                formatter.write_str("bosonic matrix dimension calculation overflowed")
             }
 
-            Self::InvalidMatrixDimension {
-                modes,
-                elements,
-            } => {
+            Self::InvalidMatrixDimension { modes, elements } => {
                 write!(
                     formatter,
                     "invalid bosonic transformation matrix: \
@@ -1856,9 +1745,7 @@ impl fmt::Display for BosonicModelError {
             }
 
             Self::IdentifierOverflow => {
-                formatter.write_str(
-                    "bosonic identifier arithmetic overflowed",
-                )
+                formatter.write_str("bosonic identifier arithmetic overflowed")
             }
         }
     }
@@ -1870,20 +1757,15 @@ impl std::error::Error for BosonicModelError {}
 // Internal validation helpers
 // =============================================================================
 
-fn validate_name(
-    name: &str,
-    kind: &'static str,
-) -> Result<(), BosonicModelError> {
+fn validate_name(name: &str, kind: &'static str) -> Result<(), BosonicModelError> {
     if name.is_empty()
-        || !name
-            .chars()
-            .all(|character| {
-                character.is_alphanumeric()
-                    || character == '_'
-                    || character == '.'
-                    || character == ':'
-                    || character == '-'
-            })
+        || !name.chars().all(|character| {
+            character.is_alphanumeric()
+                || character == '_'
+                || character == '.'
+                || character == ':'
+                || character == '-'
+        })
     {
         return Err(BosonicModelError::InvalidName {
             kind,
@@ -1894,21 +1776,13 @@ fn validate_name(
     Ok(())
 }
 
-fn validate_parameter(
-    parameter: &Parameter,
-) -> Result<(), BosonicModelError> {
+fn validate_parameter(parameter: &Parameter) -> Result<(), BosonicModelError> {
     parameter
         .validate()
-        .map_err(|error| {
-            BosonicModelError::InvalidParameter(
-                error.to_string(),
-            )
-        })
+        .map_err(|error| BosonicModelError::InvalidParameter(error.to_string()))
 }
 
-fn validate_unique_modes(
-    modes: &[BosonicModeId],
-) -> Result<(), BosonicModelError> {
+fn validate_unique_modes(modes: &[BosonicModeId]) -> Result<(), BosonicModelError> {
     let mut seen = BTreeSet::new();
 
     for mode in modes {
@@ -1931,9 +1805,7 @@ fn validate_distinct_modes(
     Ok(())
 }
 
-fn preparation_is_symbolic(
-    preparation: &BosonicStatePreparation,
-) -> bool {
+fn preparation_is_symbolic(preparation: &BosonicStatePreparation) -> bool {
     match preparation {
         BosonicStatePreparation::Fock(_) => false,
 
@@ -1941,53 +1813,41 @@ fn preparation_is_symbolic(
             amplitude_real,
             amplitude_imaginary,
             ..
-        } => {
-            amplitude_real.is_symbolic()
-                || amplitude_imaginary.is_symbolic()
-        }
+        } => amplitude_real.is_symbolic() || amplitude_imaginary.is_symbolic(),
 
         BosonicStatePreparation::Squeezed {
-            magnitude,
-            phase,
-            ..
+            magnitude, phase, ..
         } => magnitude.is_symbolic() || phase.is_symbolic(),
 
         BosonicStatePreparation::Thermal {
-            mean_occupation,
-            ..
+            mean_occupation, ..
         } => mean_occupation.is_symbolic(),
 
         BosonicStatePreparation::Vacuum { .. } => false,
 
-        BosonicStatePreparation::Custom {
-            parameters, ..
-        } => parameters.iter().any(Parameter::is_symbolic),
+        BosonicStatePreparation::Custom { parameters, .. } => {
+            parameters.iter().any(Parameter::is_symbolic)
+        }
     }
 }
 
-fn measurement_is_symbolic(
-    measurement: &BosonicMeasurement,
-) -> bool {
+fn measurement_is_symbolic(measurement: &BosonicMeasurement) -> bool {
     match measurement {
         BosonicMeasurement::PhotonNumber { .. }
         | BosonicMeasurement::Heterodyne { .. }
         | BosonicMeasurement::Parity { .. } => false,
 
         BosonicMeasurement::Homodyne { phase, .. }
-        | BosonicMeasurement::Quadrature { angle: phase, .. } => {
-            phase.is_symbolic()
-        }
+        | BosonicMeasurement::Quadrature { angle: phase, .. } => phase.is_symbolic(),
 
-        BosonicMeasurement::Observable { observable, .. } => {
-            observable
-                .terms()
-                .iter()
-                .any(|term| term.coefficient().is_symbolic())
-        }
+        BosonicMeasurement::Observable { observable, .. } => observable
+            .terms()
+            .iter()
+            .any(|term| term.coefficient().is_symbolic()),
 
-        BosonicMeasurement::Custom {
-            parameters, ..
-        } => parameters.iter().any(Parameter::is_symbolic),
+        BosonicMeasurement::Custom { parameters, .. } => {
+            parameters.iter().any(Parameter::is_symbolic)
+        }
     }
 }
 
@@ -2000,8 +1860,7 @@ mod tests {
     use super::*;
 
     fn constant(value: f64) -> Parameter {
-        Parameter::constant(value)
-            .expect("test parameter must be finite")
+        Parameter::constant(value).expect("test parameter must be finite")
     }
 
     #[test]
@@ -2035,34 +1894,20 @@ mod tests {
 
     #[test]
     fn duplicate_modes_are_rejected() {
-        let result = BosonicModes::from_ids([
-            BosonicModeId::new(1),
-            BosonicModeId::new(1),
-        ]);
+        let result = BosonicModes::from_ids([BosonicModeId::new(1), BosonicModeId::new(1)]);
 
         assert!(matches!(
             result,
-            Err(BosonicModelError::DuplicateMode(
-                BosonicModeId(1)
-            ))
+            Err(BosonicModelError::DuplicateMode(BosonicModeId(1)))
         ));
     }
 
     #[test]
     fn fock_state_supports_arbitrary_finite_occupations() {
         let state = FockState::from_assignments([
-            (
-                BosonicModeId::new(0),
-                FockOccupation::new(0),
-            ),
-            (
-                BosonicModeId::new(1),
-                FockOccupation::new(1_000_000),
-            ),
-            (
-                BosonicModeId::new(2),
-                FockOccupation::new(u64::MAX),
-            ),
+            (BosonicModeId::new(0), FockOccupation::new(0)),
+            (BosonicModeId::new(1), FockOccupation::new(1_000_000)),
+            (BosonicModeId::new(2), FockOccupation::new(u64::MAX)),
         ])
         .expect("valid assignments");
 
@@ -2079,36 +1924,19 @@ mod tests {
 
     #[test]
     fn operator_expression_collects_modes() {
-        let first = BosonicOperator::new(
-            BosonicModeId::new(0),
-            BosonicOperatorKind::Creation,
-        );
+        let first = BosonicOperator::new(BosonicModeId::new(0), BosonicOperatorKind::Creation);
 
-        let second = BosonicOperator::new(
-            BosonicModeId::new(7),
-            BosonicOperatorKind::Annihilation,
-        );
+        let second = BosonicOperator::new(BosonicModeId::new(7), BosonicOperatorKind::Annihilation);
 
-        let product =
-            BosonicOperatorProduct::from_factors([
-                first, second,
-            ])
-            .expect("valid product");
+        let product = BosonicOperatorProduct::from_factors([first, second]).expect("valid product");
 
-        let term =
-            BosonicOperatorTerm::new(constant(1.0), product)
-                .expect("valid term");
+        let term = BosonicOperatorTerm::new(constant(1.0), product).expect("valid term");
 
-        let expression =
-            BosonicOperatorExpression::from_terms([term])
-                .expect("valid expression");
+        let expression = BosonicOperatorExpression::from_terms([term]).expect("valid expression");
 
         assert_eq!(
             expression.referenced_modes(),
-            vec![
-                BosonicModeId::new(0),
-                BosonicModeId::new(7)
-            ]
+            vec![BosonicModeId::new(0), BosonicModeId::new(7)]
         );
     }
 
@@ -2123,9 +1951,7 @@ mod tests {
 
         assert!(matches!(
             operation.validate(),
-            Err(BosonicModelError::NonDistinctModes(
-                BosonicModeId(0)
-            ))
+            Err(BosonicModelError::NonDistinctModes(BosonicModeId(0)))
         ));
     }
 
@@ -2137,40 +1963,27 @@ mod tests {
             BosonicModeId::new(2),
         ];
 
-        let matrix = (0..9)
-            .map(|_| constant(0.0))
-            .collect::<Vec<_>>();
+        let matrix = (0..9).map(|_| constant(0.0)).collect::<Vec<_>>();
 
-        let operation =
-            BosonicOperation::Interferometer { modes, matrix };
+        let operation = BosonicOperation::Interferometer { modes, matrix };
 
         assert!(operation.validate().is_ok());
     }
 
     #[test]
     fn invalid_interferometer_dimension_is_rejected() {
-        let modes = vec![
-            BosonicModeId::new(0),
-            BosonicModeId::new(1),
-        ];
+        let modes = vec![BosonicModeId::new(0), BosonicModeId::new(1)];
 
-        let matrix = vec![
-            constant(1.0),
-            constant(0.0),
-            constant(0.0),
-        ];
+        let matrix = vec![constant(1.0), constant(0.0), constant(0.0)];
 
-        let operation =
-            BosonicOperation::Interferometer { modes, matrix };
+        let operation = BosonicOperation::Interferometer { modes, matrix };
 
         assert!(matches!(
             operation.validate(),
-            Err(
-                BosonicModelError::InvalidMatrixDimension {
-                    modes: 2,
-                    elements: 3
-                }
-            )
+            Err(BosonicModelError::InvalidMatrixDimension {
+                modes: 2,
+                elements: 3
+            })
         ));
     }
 
@@ -2190,9 +2003,7 @@ mod tests {
 
         assert!(matches!(
             program.push(operation),
-            Err(BosonicModelError::UndeclaredMode(
-                BosonicModeId(1)
-            ))
+            Err(BosonicModelError::UndeclaredMode(BosonicModeId(1)))
         ));
     }
 
@@ -2204,9 +2015,7 @@ mod tests {
             .add_mode(BosonicModeId::new(0))
             .expect("mode insertion");
 
-        let theta =
-            Parameter::symbol("theta")
-                .expect("valid symbol");
+        let theta = Parameter::symbol("theta").expect("valid symbol");
 
         program
             .push(BosonicOperation::PhaseRotation {
@@ -2221,22 +2030,13 @@ mod tests {
 
     #[test]
     fn observable_requires_declared_modes() {
-        let operator = BosonicOperator::new(
-            BosonicModeId::new(3),
-            BosonicOperatorKind::Number,
-        );
+        let operator = BosonicOperator::new(BosonicModeId::new(3), BosonicOperatorKind::Number);
 
-        let product =
-            BosonicOperatorProduct::from_factors([operator])
-                .expect("valid product");
+        let product = BosonicOperatorProduct::from_factors([operator]).expect("valid product");
 
-        let term =
-            BosonicOperatorTerm::new(constant(1.0), product)
-                .expect("valid term");
+        let term = BosonicOperatorTerm::new(constant(1.0), product).expect("valid term");
 
-        let observable =
-            BosonicOperatorExpression::from_terms([term])
-                .expect("valid observable");
+        let observable = BosonicOperatorExpression::from_terms([term]).expect("valid observable");
 
         let measurement = BosonicMeasurement::Observable {
             observable,
@@ -2245,11 +2045,9 @@ mod tests {
 
         assert!(matches!(
             measurement.validate(),
-            Err(
-                BosonicModelError::ObservableModeNotDeclared {
-                    mode: BosonicModeId(3)
-                }
-            )
+            Err(BosonicModelError::ObservableModeNotDeclared {
+                mode: BosonicModeId(3)
+            })
         ));
     }
 
@@ -2257,10 +2055,7 @@ mod tests {
     fn custom_operations_are_extensible() {
         let operation = BosonicOperation::Custom {
             name: "zamani.future.bosonic_operation".to_owned(),
-            modes: vec![
-                BosonicModeId::new(0),
-                BosonicModeId::new(1),
-            ],
+            modes: vec![BosonicModeId::new(0), BosonicModeId::new(1)],
             parameters: vec![constant(1.0)],
         };
 
@@ -2269,25 +2064,18 @@ mod tests {
 
     #[test]
     fn custom_operator_names_are_extensible() {
-        let operator =
-            BosonicOperatorKind::custom(
-                "vendor.example.non_gaussian",
-            )
+        let operator = BosonicOperatorKind::custom("vendor.example.non_gaussian")
             .expect("valid custom operator");
 
         assert!(operator.is_custom());
-        assert_eq!(
-            operator.name(),
-            "vendor.example.non_gaussian"
-        );
+        assert_eq!(operator.name(), "vendor.example.non_gaussian");
     }
 
     #[test]
     fn vacuum_preparation_has_no_symbolic_parameters() {
-        let preparation =
-            BosonicStatePreparation::Vacuum {
-                mode: BosonicModeId::new(0),
-            };
+        let preparation = BosonicStatePreparation::Vacuum {
+            mode: BosonicModeId::new(0),
+        };
 
         assert!(preparation.validate().is_ok());
         assert!(!preparation_is_symbolic(&preparation));
@@ -2303,19 +2091,11 @@ mod tests {
 
     #[test]
     fn zero_parameter_operator_is_valid() {
-        let product =
-            BosonicOperatorProduct::identity();
+        let product = BosonicOperatorProduct::identity();
 
-        let term =
-            BosonicOperatorTerm::new(
-                constant(1.0),
-                product,
-            )
-            .expect("identity term");
+        let term = BosonicOperatorTerm::new(constant(1.0), product).expect("identity term");
 
-        let expression =
-            BosonicOperatorExpression::from_terms([term])
-                .expect("valid expression");
+        let expression = BosonicOperatorExpression::from_terms([term]).expect("valid expression");
 
         assert!(expression.validate().is_ok());
         assert!(expression.referenced_modes().is_empty());

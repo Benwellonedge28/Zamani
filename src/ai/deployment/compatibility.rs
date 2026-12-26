@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -136,23 +135,14 @@
 use std::fmt;
 
 use crate::ai::compatibility::{
-    evaluate_compatibility,
-    AiCompatibilityDescriptor,
-    AiCompatibilityError,
-    AiCompatibilityProfile,
-    AiCompatibilityReport,
+    evaluate_compatibility, AiCompatibilityDescriptor, AiCompatibilityError,
+    AiCompatibilityProfile, AiCompatibilityReport,
 };
 
-use crate::ai::deployment::manifests::{
-    AiDeploymentManifest,
-    AiDeploymentManifestError,
-};
+use crate::ai::deployment::manifests::{AiDeploymentManifest, AiDeploymentManifestError};
 
 use crate::backend::compatibility::{
-    CompatibilityEvaluator,
-    CompatibilityReport,
-    CompatibilityRequest,
-    CompatibilityStatus,
+    CompatibilityEvaluator, CompatibilityReport, CompatibilityRequest, CompatibilityStatus,
     TargetCapabilityProfile,
 };
 
@@ -175,15 +165,7 @@ use crate::zuir::version::Compatibility;
 ///
 /// A deployment coordinator must not interpret any of the
 /// non-compatible states as permission to execute.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AiDeploymentCompatibilityStatus {
     /// Every required compatibility check passed.
     Compatible,
@@ -205,51 +187,33 @@ impl AiDeploymentCompatibilityStatus {
     /// Whether the deployment is compatible without migration.
     #[must_use]
     pub const fn is_compatible(self) -> bool {
-        matches!(
-            self,
-            Self::Compatible
-                | Self::CompatibleWithWarnings
-        )
+        matches!(self, Self::Compatible | Self::CompatibleWithWarnings)
     }
 
     /// Whether migration must occur before deployment.
     #[must_use]
     pub const fn requires_migration(self) -> bool {
-        matches!(
-            self,
-            Self::RequiresMigration
-        )
+        matches!(self, Self::RequiresMigration)
     }
 
     /// Whether the result must be rejected.
     #[must_use]
     pub const fn is_incompatible(self) -> bool {
-        matches!(
-            self,
-            Self::Incompatible
-        )
+        matches!(self, Self::Incompatible)
     }
 
     /// Whether additional evidence is necessary.
     #[must_use]
     pub const fn is_indeterminate(self) -> bool {
-        matches!(
-            self,
-            Self::Indeterminate
-        )
+        matches!(self, Self::Indeterminate)
     }
 }
 
 impl fmt::Display for AiDeploymentCompatibilityStatus {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let value = match self {
             Self::Compatible => "compatible",
-            Self::CompatibleWithWarnings => {
-                "compatible_with_warnings"
-            }
+            Self::CompatibleWithWarnings => "compatible_with_warnings",
             Self::RequiresMigration => "requires_migration",
             Self::Indeterminate => "indeterminate",
             Self::Incompatible => "incompatible",
@@ -269,15 +233,7 @@ impl fmt::Display for AiDeploymentCompatibilityStatus {
 /// was evaluated.
 ///
 /// They do not replace the canonical error or diagnostic systems.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AiDeploymentCompatibilityDomain {
     /// AI public API contract.
     Api,
@@ -308,15 +264,7 @@ pub enum AiDeploymentCompatibilityDomain {
 }
 
 /// Stable deployment compatibility finding code.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AiDeploymentCompatibilityCode {
     /// A deployment representation needs migration.
     MigrationRequired,
@@ -347,15 +295,7 @@ pub enum AiDeploymentCompatibilityCode {
 }
 
 /// Severity of a deployment compatibility finding.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AiDeploymentCompatibilitySeverity {
     /// Informational finding.
     Info,
@@ -373,12 +313,7 @@ pub enum AiDeploymentCompatibilitySeverity {
 ///
 /// `message` is explanatory text. Consumers should use `code`,
 /// `domain`, and `severity` for programmatic decisions.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AiDeploymentCompatibilityIssue {
     /// Finding domain.
     pub domain: AiDeploymentCompatibilityDomain,
@@ -477,10 +412,7 @@ impl<'a> AiDeploymentCompatibilityRequest<'a> {
 
     /// Attach a deployment manifest for validation.
     #[must_use]
-    pub const fn with_manifest(
-        mut self,
-        manifest: &'a AiDeploymentManifest,
-    ) -> Self {
+    pub const fn with_manifest(mut self, manifest: &'a AiDeploymentManifest) -> Self {
         self.manifest = Some(manifest);
         self
     }
@@ -497,12 +429,7 @@ impl<'a> AiDeploymentCompatibilityRequest<'a> {
 ///
 /// This prevents loss of information when several compatibility
 /// domains are evaluated together.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AiDeploymentCompatibilityReport {
     /// Final aggregated status.
     pub status: AiDeploymentCompatibilityStatus,
@@ -545,33 +472,24 @@ impl AiDeploymentCompatibilityReport {
     }
 
     /// Return blocking findings.
-    pub fn errors(
-        &self,
-    ) -> impl Iterator<Item = &AiDeploymentCompatibilityIssue> {
-        self.issues.iter().filter(|issue| {
-            issue.severity
-                == AiDeploymentCompatibilitySeverity::Error
-        })
+    pub fn errors(&self) -> impl Iterator<Item = &AiDeploymentCompatibilityIssue> {
+        self.issues
+            .iter()
+            .filter(|issue| issue.severity == AiDeploymentCompatibilitySeverity::Error)
     }
 
     /// Return non-blocking findings.
-    pub fn warnings(
-        &self,
-    ) -> impl Iterator<Item = &AiDeploymentCompatibilityIssue> {
-        self.issues.iter().filter(|issue| {
-            issue.severity
-                == AiDeploymentCompatibilitySeverity::Warning
-        })
+    pub fn warnings(&self) -> impl Iterator<Item = &AiDeploymentCompatibilityIssue> {
+        self.issues
+            .iter()
+            .filter(|issue| issue.severity == AiDeploymentCompatibilitySeverity::Warning)
     }
 
     /// Return informational findings.
-    pub fn information(
-        &self,
-    ) -> impl Iterator<Item = &AiDeploymentCompatibilityIssue> {
-        self.issues.iter().filter(|issue| {
-            issue.severity
-                == AiDeploymentCompatibilitySeverity::Info
-        })
+    pub fn information(&self) -> impl Iterator<Item = &AiDeploymentCompatibilityIssue> {
+        self.issues
+            .iter()
+            .filter(|issue| issue.severity == AiDeploymentCompatibilitySeverity::Info)
     }
 }
 
@@ -615,43 +533,32 @@ impl AiDeploymentCompatibilityEvaluator {
     pub fn evaluate(
         &self,
         request: &AiDeploymentCompatibilityRequest<'_>,
-    ) -> Result<
-        AiDeploymentCompatibilityReport,
-        AiDeploymentCompatibilityError,
-    > {
+    ) -> Result<AiDeploymentCompatibilityReport, AiDeploymentCompatibilityError> {
         // ------------------------------------------------------------
         // 1. Validate the optional deployment manifest.
         // ------------------------------------------------------------
 
         if let Some(manifest) = request.manifest {
-            manifest.validate().map_err(
-                AiDeploymentCompatibilityError::Manifest,
-            )?;
+            manifest
+                .validate()
+                .map_err(AiDeploymentCompatibilityError::Manifest)?;
 
-            self.validate_manifest_versions(
-                manifest,
-                request.ai_descriptor,
-            )?;
+            self.validate_manifest_versions(manifest, request.ai_descriptor)?;
         }
 
         // ------------------------------------------------------------
         // 2. Evaluate AI contract compatibility.
         // ------------------------------------------------------------
 
-        let ai_report = evaluate_compatibility(
-            request.ai_descriptor,
-            request.ai_consumer,
-        )
-        .map_err(AiDeploymentCompatibilityError::Ai)?;
+        let ai_report = evaluate_compatibility(request.ai_descriptor, request.ai_consumer)
+            .map_err(AiDeploymentCompatibilityError::Ai)?;
 
         // ------------------------------------------------------------
         // 3. Evaluate target compatibility.
         // ------------------------------------------------------------
 
-        let target_report = CompatibilityEvaluator.evaluate(
-            request.target_requirements,
-            request.target_profile,
-        );
+        let target_report =
+            CompatibilityEvaluator.evaluate(request.target_requirements, request.target_profile);
 
         // ------------------------------------------------------------
         // 4. Aggregate domain-specific findings.
@@ -659,15 +566,9 @@ impl AiDeploymentCompatibilityEvaluator {
 
         let mut issues = Vec::new();
 
-        self.collect_ai_issues(
-            &ai_report,
-            &mut issues,
-        );
+        self.collect_ai_issues(&ai_report, &mut issues);
 
-        self.collect_target_issues(
-            &target_report,
-            &mut issues,
-        );
+        self.collect_target_issues(&target_report, &mut issues);
 
         // ------------------------------------------------------------
         // 5. Establish deterministic ordering.
@@ -686,11 +587,7 @@ impl AiDeploymentCompatibilityEvaluator {
         // 6. Determine the final status.
         // ------------------------------------------------------------
 
-        let status = classify_deployment(
-            &ai_report,
-            &target_report,
-            &issues,
-        );
+        let status = classify_deployment(&ai_report, &target_report, &issues);
 
         Ok(AiDeploymentCompatibilityReport {
             status,
@@ -706,29 +603,21 @@ impl AiDeploymentCompatibilityEvaluator {
         descriptor: &AiCompatibilityDescriptor,
     ) -> Result<(), AiDeploymentCompatibilityError> {
         if manifest.api_version != descriptor.api_version {
-            return Err(
-                AiDeploymentCompatibilityError::ManifestVersionMismatch {
-                    domain: "AI API",
-                },
-            );
+            return Err(AiDeploymentCompatibilityError::ManifestVersionMismatch {
+                domain: "AI API",
+            });
         }
 
         if manifest.semantic_version != descriptor.semantic_version {
-            return Err(
-                AiDeploymentCompatibilityError::ManifestVersionMismatch {
-                    domain: "AI semantics",
-                },
-            );
+            return Err(AiDeploymentCompatibilityError::ManifestVersionMismatch {
+                domain: "AI semantics",
+            });
         }
 
-        if manifest.artifact_format_version
-            != descriptor.artifact_format_version
-        {
-            return Err(
-                AiDeploymentCompatibilityError::ManifestVersionMismatch {
-                    domain: "AI artifact format",
-                },
-            );
+        if manifest.artifact_format_version != descriptor.artifact_format_version {
+            return Err(AiDeploymentCompatibilityError::ManifestVersionMismatch {
+                domain: "AI artifact format",
+            });
         }
 
         Ok(())
@@ -771,27 +660,23 @@ impl AiDeploymentCompatibilityEvaluator {
 
         self.collect_version_issue(
             "artifact_format",
-            Compatibility::from_version_decision(
-                &versions.artifact_format,
-            ),
+            Compatibility::from_version_decision(&versions.artifact_format),
             AiDeploymentCompatibilityDomain::ArtifactFormat,
             issues,
         );
 
         for feature in &report.features.unsupported {
-            issues.push(
-                AiDeploymentCompatibilityIssue::new(
-                    AiDeploymentCompatibilityDomain::Features,
-                    AiDeploymentCompatibilityCode::FeatureUnsupported,
-                    AiDeploymentCompatibilitySeverity::Error,
-                    feature.qualified_name(),
-                    format!(
-                        "Required AI feature `{feature}` is not supported \
+            issues.push(AiDeploymentCompatibilityIssue::new(
+                AiDeploymentCompatibilityDomain::Features,
+                AiDeploymentCompatibilityCode::FeatureUnsupported,
+                AiDeploymentCompatibilitySeverity::Error,
+                feature.qualified_name(),
+                format!(
+                    "Required AI feature `{feature}` is not supported \
                          by consumer `{}`",
-                        report.consumer_identity
-                    ),
+                    report.consumer_identity
                 ),
-            );
+            ));
         }
     }
 
@@ -801,40 +686,33 @@ impl AiDeploymentCompatibilityEvaluator {
         decision: Compatibility,
         domain: AiDeploymentCompatibilityDomain,
         issues: &mut Vec<AiDeploymentCompatibilityIssue>,
-    )
-    where
+    ) where
         T: ?Sized,
     {
         match decision {
             Compatibility::Compatible => {}
 
             Compatibility::RequiresMigration => {
-                issues.push(
-                    AiDeploymentCompatibilityIssue::new(
-                        domain,
-                        AiDeploymentCompatibilityCode::MigrationRequired,
-                        AiDeploymentCompatibilitySeverity::Warning,
-                        subject,
-                        format!(
-                            "{subject} requires an explicit migration \
+                issues.push(AiDeploymentCompatibilityIssue::new(
+                    domain,
+                    AiDeploymentCompatibilityCode::MigrationRequired,
+                    AiDeploymentCompatibilitySeverity::Warning,
+                    subject,
+                    format!(
+                        "{subject} requires an explicit migration \
                              before deployment"
-                        ),
                     ),
-                );
+                ));
             }
 
             Compatibility::Incompatible => {
-                issues.push(
-                    AiDeploymentCompatibilityIssue::new(
-                        domain,
-                        AiDeploymentCompatibilityCode::VersionIncompatible,
-                        AiDeploymentCompatibilitySeverity::Error,
-                        subject,
-                        format!(
-                            "{subject} version is incompatible"
-                        ),
-                    ),
-                );
+                issues.push(AiDeploymentCompatibilityIssue::new(
+                    domain,
+                    AiDeploymentCompatibilityCode::VersionIncompatible,
+                    AiDeploymentCompatibilitySeverity::Error,
+                    subject,
+                    format!("{subject} version is incompatible"),
+                ));
             }
         }
     }
@@ -844,10 +722,7 @@ impl AiDeploymentCompatibilityEvaluator {
         report: &CompatibilityReport,
         issues: &mut Vec<AiDeploymentCompatibilityIssue>,
     ) {
-        use crate::backend::compatibility::{
-            CompatibilityIssueCode,
-            CompatibilitySeverity,
-        };
+        use crate::backend::compatibility::{CompatibilityIssueCode, CompatibilitySeverity};
 
         for finding in &report.issues {
             let (code, severity) = match finding.code {
@@ -894,23 +769,18 @@ impl AiDeploymentCompatibilityEvaluator {
             };
 
             let severity = match finding.severity {
-                CompatibilitySeverity::Info =>
-                    AiDeploymentCompatibilitySeverity::Info,
-                CompatibilitySeverity::Warning =>
-                    AiDeploymentCompatibilitySeverity::Warning,
-                CompatibilitySeverity::Error =>
-                    AiDeploymentCompatibilitySeverity::Error,
+                CompatibilitySeverity::Info => AiDeploymentCompatibilitySeverity::Info,
+                CompatibilitySeverity::Warning => AiDeploymentCompatibilitySeverity::Warning,
+                CompatibilitySeverity::Error => AiDeploymentCompatibilitySeverity::Error,
             };
 
-            issues.push(
-                AiDeploymentCompatibilityIssue::new(
-                    domain,
-                    code,
-                    severity,
-                    finding.subject.clone(),
-                    finding.message.clone(),
-                ),
-            );
+            issues.push(AiDeploymentCompatibilityIssue::new(
+                domain,
+                code,
+                severity,
+                finding.subject.clone(),
+                finding.message.clone(),
+            ));
         }
     }
 }
@@ -927,10 +797,9 @@ fn classify_deployment(
     // Hard failures always take precedence.
     if ai.must_reject()
         || target.status == CompatibilityStatus::Incompatible
-        || issues.iter().any(|issue| {
-            issue.severity
-                == AiDeploymentCompatibilitySeverity::Error
-        })
+        || issues
+            .iter()
+            .any(|issue| issue.severity == AiDeploymentCompatibilitySeverity::Error)
     {
         return AiDeploymentCompatibilityStatus::Incompatible;
     }
@@ -945,17 +814,17 @@ fn classify_deployment(
         return AiDeploymentCompatibilityStatus::RequiresMigration;
     }
 
-    if issues.iter().any(|issue| {
-        issue.code == AiDeploymentCompatibilityCode::MigrationRequired
-    }) {
+    if issues
+        .iter()
+        .any(|issue| issue.code == AiDeploymentCompatibilityCode::MigrationRequired)
+    {
         return AiDeploymentCompatibilityStatus::RequiresMigration;
     }
 
     if target.status == CompatibilityStatus::CompatibleWithWarnings
-        || issues.iter().any(|issue| {
-            issue.severity
-                == AiDeploymentCompatibilitySeverity::Warning
-        })
+        || issues
+            .iter()
+            .any(|issue| issue.severity == AiDeploymentCompatibilitySeverity::Warning)
     {
         return AiDeploymentCompatibilityStatus::CompatibleWithWarnings;
     }
@@ -969,14 +838,11 @@ fn map_target_severity(
     use crate::backend::compatibility::CompatibilitySeverity;
 
     match severity {
-        CompatibilitySeverity::Info =>
-            AiDeploymentCompatibilitySeverity::Info,
+        CompatibilitySeverity::Info => AiDeploymentCompatibilitySeverity::Info,
 
-        CompatibilitySeverity::Warning =>
-            AiDeploymentCompatibilitySeverity::Warning,
+        CompatibilitySeverity::Warning => AiDeploymentCompatibilitySeverity::Warning,
 
-        CompatibilitySeverity::Error =>
-            AiDeploymentCompatibilitySeverity::Error,
+        CompatibilitySeverity::Error => AiDeploymentCompatibilitySeverity::Error,
     }
 }
 
@@ -1015,24 +881,15 @@ mod tests {
     use super::*;
 
     use crate::ai::compatibility::{
-        AiCompatibilityDescriptor,
-        AiCompatibilityPolicies,
-        AiCompatibilityProfile,
+        AiCompatibilityDescriptor, AiCompatibilityPolicies, AiCompatibilityProfile,
     };
 
     use crate::ai::version::{
-        exact_ai_policy,
-        AiApiVersion,
-        AiArtifactFormatVersion,
-        AiModelSchemaVersion,
-        AiOperationSetVersion,
-        AiSemanticVersion,
+        exact_ai_policy, AiApiVersion, AiArtifactFormatVersion, AiModelSchemaVersion,
+        AiOperationSetVersion, AiSemanticVersion,
     };
 
-    use crate::backend::compatibility::{
-        CompatibilityRequest,
-        TargetCapabilityProfile,
-    };
+    use crate::backend::compatibility::{CompatibilityRequest, TargetCapabilityProfile};
 
     fn descriptor() -> AiCompatibilityDescriptor {
         AiCompatibilityDescriptor::new(
@@ -1053,16 +910,12 @@ mod tests {
             exact_ai_policy(AiArtifactFormatVersion::new(1, 0, 0)),
         );
 
-        AiCompatibilityProfile::new(
-            "zamani-ai-deployment-consumer",
-            policies,
-        )
-        .expect("valid profile")
+        AiCompatibilityProfile::new("zamani-ai-deployment-consumer", policies)
+            .expect("valid profile")
     }
 
     fn target() -> TargetCapabilityProfile {
-        TargetCapabilityProfile::new("test-target")
-            .expect("valid target")
+        TargetCapabilityProfile::new("test-target").expect("valid target")
     }
 
     #[test]
@@ -1072,100 +925,65 @@ mod tests {
         let requirements = CompatibilityRequest::new();
         let target = target();
 
-        let request = AiDeploymentCompatibilityRequest::new(
-            &descriptor,
-            &profile,
-            &requirements,
-            &target,
-        );
+        let request =
+            AiDeploymentCompatibilityRequest::new(&descriptor, &profile, &requirements, &target);
 
         let report = AiDeploymentCompatibilityEvaluator::new()
             .evaluate(&request)
             .expect("valid compatibility request");
 
-        assert_eq!(
-            report.status,
-            AiDeploymentCompatibilityStatus::Compatible
-        );
+        assert_eq!(report.status, AiDeploymentCompatibilityStatus::Compatible);
     }
 
     #[test]
     fn unknown_required_target_capability_is_not_success() {
-        use crate::backend::compatibility::{
-            CapabilityId,
-            CapabilityRequirement,
-        };
+        use crate::backend::compatibility::{CapabilityId, CapabilityRequirement};
 
         let descriptor = descriptor();
         let profile = profile();
 
         let mut requirements = CompatibilityRequest::new();
 
-        requirements.require_capability(
-            CapabilityRequirement::required(
-                CapabilityId::new("ai.inference")
-                    .expect("valid capability"),
-            ),
-        );
+        requirements.require_capability(CapabilityRequirement::required(
+            CapabilityId::new("ai.inference").expect("valid capability"),
+        ));
 
         let target = target();
 
-        let request = AiDeploymentCompatibilityRequest::new(
-            &descriptor,
-            &profile,
-            &requirements,
-            &target,
-        );
+        let request =
+            AiDeploymentCompatibilityRequest::new(&descriptor, &profile, &requirements, &target);
 
         let report = AiDeploymentCompatibilityEvaluator::new()
             .evaluate(&request)
             .expect("valid request");
 
-        assert_eq!(
-            report.status,
-            AiDeploymentCompatibilityStatus::Incompatible
-        );
+        assert_eq!(report.status, AiDeploymentCompatibilityStatus::Incompatible);
     }
 
     #[test]
     fn compatible_ai_contract_does_not_imply_resource_feasibility() {
-        use crate::backend::compatibility::{
-            DecimalInteger,
-            ResourceId,
-            ResourceRequirement,
-        };
+        use crate::backend::compatibility::{DecimalInteger, ResourceId, ResourceRequirement};
 
         let descriptor = descriptor();
         let profile = profile();
 
         let mut requirements = CompatibilityRequest::new();
 
-        requirements.require_resource(
-            ResourceRequirement::required(
-                ResourceId::new("memory.bytes")
-                    .expect("valid resource"),
-                DecimalInteger::new("1024")
-                    .expect("valid quantity"),
-            ),
-        );
+        requirements.require_resource(ResourceRequirement::required(
+            ResourceId::new("memory.bytes").expect("valid resource"),
+            DecimalInteger::new("1024").expect("valid quantity"),
+        ));
 
         let target = target();
 
-        let request = AiDeploymentCompatibilityRequest::new(
-            &descriptor,
-            &profile,
-            &requirements,
-            &target,
-        );
+        let request =
+            AiDeploymentCompatibilityRequest::new(&descriptor, &profile, &requirements, &target);
 
         let report = AiDeploymentCompatibilityEvaluator::new()
             .evaluate(&request)
             .expect("valid request");
 
-        assert_eq!(
-            report.status,
-            AiDeploymentCompatibilityStatus::Incompatible
-        );
+        assert_eq!(report.status, AiDeploymentCompatibilityStatus::Incompatible);
 
         assert!(report.ai.is_compatible_without_migration());
     }
@@ -1177,12 +995,8 @@ mod tests {
         let requirements = CompatibilityRequest::new();
         let target = target();
 
-        let request = AiDeploymentCompatibilityRequest::new(
-            &descriptor,
-            &profile,
-            &requirements,
-            &target,
-        );
+        let request =
+            AiDeploymentCompatibilityRequest::new(&descriptor, &profile, &requirements, &target);
 
         let evaluator = AiDeploymentCompatibilityEvaluator::new();
 
@@ -1194,23 +1008,12 @@ mod tests {
 
     #[test]
     fn status_helpers_are_consistent() {
-        assert!(
-            AiDeploymentCompatibilityStatus::Compatible.is_compatible()
-        );
+        assert!(AiDeploymentCompatibilityStatus::Compatible.is_compatible());
 
-        assert!(
-            AiDeploymentCompatibilityStatus::RequiresMigration
-                .requires_migration()
-        );
+        assert!(AiDeploymentCompatibilityStatus::RequiresMigration.requires_migration());
 
-        assert!(
-            AiDeploymentCompatibilityStatus::Incompatible
-                .is_incompatible()
-        );
+        assert!(AiDeploymentCompatibilityStatus::Incompatible.is_incompatible());
 
-        assert!(
-            AiDeploymentCompatibilityStatus::Indeterminate
-                .is_indeterminate()
-        );
+        assert!(AiDeploymentCompatibilityStatus::Indeterminate.is_indeterminate());
     }
 }

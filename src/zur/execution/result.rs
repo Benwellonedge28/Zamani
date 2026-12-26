@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -92,17 +91,10 @@
 use core::fmt;
 
 use crate::zur::contracts::execution::{
-    CancellationDisposition,
-    ExecutionObservation,
-    ExecutionReference,
-    ExecutionStatus,
+    CancellationDisposition, ExecutionObservation, ExecutionReference, ExecutionStatus,
 };
 
-use crate::zur::error::{
-    RecoveryDisposition,
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{RecoveryDisposition, ZurError, ZurResult};
 
 use crate::zur::ids::ExecutionId;
 
@@ -284,18 +276,14 @@ impl RecoveryReport {
         evidence: Option<ExecutionReference>,
         disposition: RecoveryDisposition,
     ) -> ZurResult<Self> {
-        if matches!(
-            status,
-            RecoveryStatus::Recovered | RecoveryStatus::Failed
-        ) && evidence.is_none()
+        if matches!(status, RecoveryStatus::Recovered | RecoveryStatus::Failed)
+            && evidence.is_none()
         {
-            return Err(
-                ZurError::invalid_input(
-                    "completed or failed recovery requires an evidence reference",
-                )
-                .with_component("zur.execution.result")
-                .with_operation("recovery_report.create"),
-            );
+            return Err(ZurError::invalid_input(
+                "completed or failed recovery requires an evidence reference",
+            )
+            .with_component("zur.execution.result")
+            .with_operation("recovery_report.create"));
         }
 
         Ok(Self {
@@ -457,13 +445,11 @@ impl ExecutionResult {
         recovery: RecoveryReport,
     ) -> ZurResult<Self> {
         if !disposition.is_confirmed() {
-            return Err(
-                ZurError::invalid_input(
-                    "a cancelled result requires explicitly confirmed cancellation",
-                )
-                .with_component("zur.execution.result")
-                .with_operation("result.cancelled"),
-            );
+            return Err(ZurError::invalid_input(
+                "a cancelled result requires explicitly confirmed cancellation",
+            )
+            .with_component("zur.execution.result")
+            .with_operation("result.cancelled"));
         }
 
         Ok(Self {
@@ -580,9 +566,7 @@ impl ExecutionResult {
 
     /// Returns the cancellation disposition, if any.
     #[must_use]
-    pub const fn cancellation_disposition(
-        &self,
-    ) -> Option<CancellationDisposition> {
+    pub const fn cancellation_disposition(&self) -> Option<CancellationDisposition> {
         self.cancellation
     }
 
@@ -597,16 +581,11 @@ impl ExecutionResult {
     /// Allocation failure is returned as a structured ZUR error.
     ///
     /// No fixed output-count limit is imposed.
-    pub fn add_output(
-        &mut self,
-        output: ExecutionReference,
-    ) -> ZurResult<()> {
+    pub fn add_output(&mut self, output: ExecutionReference) -> ZurResult<()> {
         self.outputs.try_reserve(1).map_err(|error| {
-            ZurError::resource_exhausted(
-                format!(
-                    "unable to reserve storage for an execution output reference: {error}"
-                ),
-            )
+            ZurError::resource_exhausted(format!(
+                "unable to reserve storage for an execution output reference: {error}"
+            ))
             .with_component("zur.execution.result")
             .with_operation("result.add_output")
             .with_execution(self.execution_id.to_string())
@@ -627,50 +606,37 @@ impl ExecutionResult {
     ///
     /// It does not authenticate the observation, verify external records,
     /// or independently prove that the provider's claims are true.
-    pub fn validate_against(
-        &self,
-        observation: &ExecutionObservation,
-    ) -> ZurResult<()> {
+    pub fn validate_against(&self, observation: &ExecutionObservation) -> ZurResult<()> {
         if self.execution_id != *observation.execution_id() {
-            return Err(
-                ZurError::invalid_input(
-                    "execution result identity does not match the execution observation",
-                )
-                .with_component("zur.execution.result")
-                .with_operation("result.validate_observation")
-                .with_execution(self.execution_id.to_string()),
-            );
+            return Err(ZurError::invalid_input(
+                "execution result identity does not match the execution observation",
+            )
+            .with_component("zur.execution.result")
+            .with_operation("result.validate_observation")
+            .with_execution(self.execution_id.to_string()));
         }
 
         let observed_status = observation.state().status();
 
         let consistent = match self.status {
-            ExecutionResultStatus::Completed => {
-                observed_status == ExecutionStatus::Completed
-            }
+            ExecutionResultStatus::Completed => observed_status == ExecutionStatus::Completed,
 
             ExecutionResultStatus::PartiallyCompleted => {
                 observed_status == ExecutionStatus::PartiallyCompleted
             }
 
-            ExecutionResultStatus::Failed => {
-                observed_status == ExecutionStatus::Failed
-            }
+            ExecutionResultStatus::Failed => observed_status == ExecutionStatus::Failed,
 
             ExecutionResultStatus::Cancelled => {
                 observed_status == ExecutionStatus::Cancelled
-                    && self.cancellation
-                        == Some(CancellationDisposition::Confirmed)
+                    && self.cancellation == Some(CancellationDisposition::Confirmed)
             }
 
-            ExecutionResultStatus::TimedOut => {
-                observed_status == ExecutionStatus::TimedOut
-            }
+            ExecutionResultStatus::TimedOut => observed_status == ExecutionStatus::TimedOut,
 
             ExecutionResultStatus::Incomplete => {
                 observed_status != ExecutionStatus::Completed
-                    && observed_status
-                        != ExecutionStatus::PartiallyCompleted
+                    && observed_status != ExecutionStatus::PartiallyCompleted
             }
         };
 
@@ -721,9 +687,7 @@ impl From<RecoveryDisposition> for RecoveryStatus {
 
             RecoveryDisposition::RecoveryUnavailable => Self::Unavailable,
 
-            RecoveryDisposition::ExternalInterventionRequired => {
-                Self::RequiresIntervention
-            }
+            RecoveryDisposition::ExternalInterventionRequired => Self::RequiresIntervention,
 
             RecoveryDisposition::Unspecified
             | RecoveryDisposition::RetryMayBeAppropriate
@@ -742,55 +706,33 @@ impl From<RecoveryDisposition> for RecoveryStatus {
 mod tests {
     use super::*;
 
-    use crate::zur::ids::{
-        ExecutionId,
-        IdentityNamespace,
-    };
+    use crate::zur::ids::{ExecutionId, IdentityNamespace};
 
     fn execution_id() -> ExecutionId {
         ExecutionId::new(
-            IdentityNamespace::new(
-                "zamani.runtime.execution",
-            )
-            .expect("valid identity namespace"),
+            IdentityNamespace::new("zamani.runtime.execution").expect("valid identity namespace"),
             vec![1],
         )
         .expect("valid execution identity")
     }
 
     fn reference(record: &str) -> ExecutionReference {
-        ExecutionReference::new(
-            "zamani.results",
-            record,
-        )
-        .expect("valid execution reference")
+        ExecutionReference::new("zamani.results", record).expect("valid execution reference")
     }
 
     #[test]
     fn only_full_completion_is_success() {
-        assert!(
-            ExecutionResultStatus::Completed.is_successful()
-        );
+        assert!(ExecutionResultStatus::Completed.is_successful());
 
-        assert!(
-            !ExecutionResultStatus::PartiallyCompleted.is_successful()
-        );
+        assert!(!ExecutionResultStatus::PartiallyCompleted.is_successful());
 
-        assert!(
-            !ExecutionResultStatus::Failed.is_successful()
-        );
+        assert!(!ExecutionResultStatus::Failed.is_successful());
 
-        assert!(
-            !ExecutionResultStatus::Cancelled.is_successful()
-        );
+        assert!(!ExecutionResultStatus::Cancelled.is_successful());
 
-        assert!(
-            !ExecutionResultStatus::TimedOut.is_successful()
-        );
+        assert!(!ExecutionResultStatus::TimedOut.is_successful());
 
-        assert!(
-            !ExecutionResultStatus::Incomplete.is_successful()
-        );
+        assert!(!ExecutionResultStatus::Incomplete.is_successful());
     }
 
     #[test]
@@ -805,10 +747,7 @@ mod tests {
 
         assert_eq!(result.execution_id(), &id);
 
-        assert_eq!(
-            result.status(),
-            ExecutionResultStatus::Completed,
-        );
+        assert_eq!(result.status(), ExecutionResultStatus::Completed,);
 
         assert!(result.is_successful());
 
@@ -833,9 +772,7 @@ mod tests {
         let result = ExecutionResult::partially_completed(
             execution_id(),
             vec![reference("partial-output")],
-            ZurError::execution(
-                "some execution operations did not complete",
-            ),
+            ZurError::execution("some execution operations did not complete"),
             RecoveryReport::not_attempted(),
         );
 
@@ -853,9 +790,7 @@ mod tests {
         let result = ExecutionResult::failed(
             execution_id(),
             vec![reference("committed-output")],
-            ZurError::execution(
-                "a later operation failed",
-            ),
+            ZurError::execution("a later operation failed"),
             RecoveryReport::not_attempted(),
         );
 
@@ -917,9 +852,7 @@ mod tests {
         let result = ExecutionResult::incomplete(
             execution_id(),
             Vec::new(),
-            ZurError::execution(
-                "execution outcome could not be established",
-            ),
+            ZurError::execution("execution outcome could not be established"),
             RecoveryReport::not_attempted(),
         );
 
@@ -974,9 +907,7 @@ mod tests {
 
     #[test]
     fn recovery_disposition_does_not_claim_recovery() {
-        let status = RecoveryStatus::from(
-            RecoveryDisposition::RecoveryRequired,
-        );
+        let status = RecoveryStatus::from(RecoveryDisposition::RecoveryRequired);
 
         assert_eq!(status, RecoveryStatus::NotAttempted);
     }

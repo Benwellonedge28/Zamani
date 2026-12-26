@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -619,9 +618,7 @@ pub fn validate_catalog() -> Result<(), CatalogError> {
 
         for earlier in &HYBRID_INVARIANTS[..index] {
             if earlier.id == definition.id {
-                return Err(CatalogError::DuplicateIdentifier {
-                    id: definition.id,
-                });
+                return Err(CatalogError::DuplicateIdentifier { id: definition.id });
             }
 
             if earlier.id.as_str() == definition.id.as_str() {
@@ -704,10 +701,7 @@ mod tests {
         ];
 
         for id in required {
-            assert!(
-                contains_invariant(id),
-                "required invariant missing: {id}"
-            );
+            assert!(contains_invariant(id), "required invariant missing: {id}");
         }
     }
 
@@ -753,18 +747,9 @@ mod tests {
 
     #[test]
     fn identifiers_have_stable_display_formatting() {
-        assert_eq!(
-            InvariantId::CanonicalOwnership.to_string(),
-            "HYB-INV-001"
-        );
-        assert_eq!(
-            InvariantId::NoUniversalLimits.to_string(),
-            "HYB-INV-013"
-        );
-        assert_eq!(
-            InvariantId::SafeImplementation.to_string(),
-            "HYB-INV-020"
-        );
+        assert_eq!(InvariantId::CanonicalOwnership.to_string(), "HYB-INV-001");
+        assert_eq!(InvariantId::NoUniversalLimits.to_string(), "HYB-INV-013");
+        assert_eq!(InvariantId::SafeImplementation.to_string(), "HYB-INV-020");
     }
 
     #[test]

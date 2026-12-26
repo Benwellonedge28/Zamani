@@ -122,15 +122,13 @@ pub const DEFAULT_MAX_GRAPH_EDGES: usize = 2_000_000_000;
 pub const DEFAULT_MAX_MEMORY_BYTES: u64 = 64 * 1024 * 1024 * 1024;
 
 /// Default maximum decoder execution time: 24 hours.
-pub const DEFAULT_MAX_DECODER_TIME_NS: u64 =
-    24 * 60 * 60 * 1_000_000_000;
+pub const DEFAULT_MAX_DECODER_TIME_NS: u64 = 24 * 60 * 60 * 1_000_000_000;
 
 /// Default maximum parallel workers.
 pub const DEFAULT_MAX_PARALLELISM: usize = 1024;
 
 /// Default maximum checkpoint size: 16 GiB.
-pub const DEFAULT_MAX_CHECKPOINT_SIZE_BYTES: u64 =
-    16 * 1024 * 1024 * 1024;
+pub const DEFAULT_MAX_CHECKPOINT_SIZE_BYTES: u64 = 16 * 1024 * 1024 * 1024;
 
 /// Default maximum number of partitions.
 pub const DEFAULT_MAX_PARTITIONS: usize = 1_000_000;
@@ -167,16 +165,7 @@ pub const DEFAULT_MAX_VERIFICATION_OPERATIONS: u64 = 100_000_000;
 ///
 /// This enum intentionally describes policy dimensions rather than runtime
 /// counters. Runtime resource kinds belong to `resources.rs`.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum LimitKind {
     CodeDistance,
     Qubits,
@@ -242,10 +231,7 @@ impl fmt::Display for LimitKind {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LimitError {
     /// A configured limit is zero and therefore unusable.
-    InvalidLimit {
-        resource: LimitKind,
-        value: u128,
-    },
+    InvalidLimit { resource: LimitKind, value: u128 },
 
     /// A requested amount exceeds the configured policy.
     Exceeded {
@@ -255,9 +241,7 @@ pub enum LimitError {
     },
 
     /// A checked derived-resource calculation overflowed.
-    ArithmeticOverflow {
-        resource: LimitKind,
-    },
+    ArithmeticOverflow { resource: LimitKind },
 
     /// Two policy dimensions contradict one another.
     InconsistentLimits {
@@ -267,10 +251,7 @@ pub enum LimitError {
     },
 
     /// The serialized policy uses an unsupported schema.
-    UnsupportedSchema {
-        found: u32,
-        expected: u32,
-    },
+    UnsupportedSchema { found: u32, expected: u32 },
 }
 
 impl fmt::Display for LimitError {
@@ -297,10 +278,7 @@ impl fmt::Display for LimitError {
             }
 
             Self::ArithmeticOverflow { resource } => {
-                write!(
-                    f,
-                    "arithmetic overflow while estimating {resource}"
-                )
+                write!(f, "arithmetic overflow while estimating {resource}")
             }
 
             Self::InconsistentLimits {
@@ -337,15 +315,7 @@ impl std::error::Error for LimitError {}
 /// This is the single source of truth for production resource ceilings.
 ///
 /// It contains policy only. Runtime usage belongs to `resources.rs`.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct QecLimits {
     /// Schema version of this policy.
     pub schema_version: u32,
@@ -436,31 +406,24 @@ impl QecLimits {
             max_decoder_time_ns: DEFAULT_MAX_DECODER_TIME_NS,
             max_parallelism: DEFAULT_MAX_PARALLELISM,
 
-            max_checkpoint_size_bytes:
-                DEFAULT_MAX_CHECKPOINT_SIZE_BYTES,
+            max_checkpoint_size_bytes: DEFAULT_MAX_CHECKPOINT_SIZE_BYTES,
 
             max_partitions: DEFAULT_MAX_PARTITIONS,
 
-            max_stream_buffer_events:
-                DEFAULT_MAX_STREAM_BUFFER_EVENTS,
+            max_stream_buffer_events: DEFAULT_MAX_STREAM_BUFFER_EVENTS,
 
-            max_decoder_iterations:
-                DEFAULT_MAX_DECODER_ITERATIONS,
+            max_decoder_iterations: DEFAULT_MAX_DECODER_ITERATIONS,
 
-            max_stabilizer_weight:
-                DEFAULT_MAX_STABILIZER_WEIGHT,
+            max_stabilizer_weight: DEFAULT_MAX_STABILIZER_WEIGHT,
 
-            max_logical_operator_weight:
-                DEFAULT_MAX_LOGICAL_OPERATOR_WEIGHT,
+            max_logical_operator_weight: DEFAULT_MAX_LOGICAL_OPERATOR_WEIGHT,
 
-            max_qubits_per_partition:
-                DEFAULT_MAX_QUBITS_PER_PARTITION,
+            max_qubits_per_partition: DEFAULT_MAX_QUBITS_PER_PARTITION,
 
             max_qpu_shots: DEFAULT_MAX_QPU_SHOTS,
             max_qpu_circuits: DEFAULT_MAX_QPU_CIRCUITS,
 
-            max_verification_operations:
-                DEFAULT_MAX_VERIFICATION_OPERATIONS,
+            max_verification_operations: DEFAULT_MAX_VERIFICATION_OPERATIONS,
         }
     }
 
@@ -480,65 +443,32 @@ impl QecLimits {
             });
         }
 
-        self.require_nonzero(
-            LimitKind::CodeDistance,
-            self.max_code_distance as u128,
-        )?;
+        self.require_nonzero(LimitKind::CodeDistance, self.max_code_distance as u128)?;
 
-        self.require_nonzero(
-            LimitKind::Qubits,
-            self.max_qubits as u128,
-        )?;
+        self.require_nonzero(LimitKind::Qubits, self.max_qubits as u128)?;
 
-        self.require_nonzero(
-            LimitKind::Stabilizers,
-            self.max_stabilizers as u128,
-        )?;
+        self.require_nonzero(LimitKind::Stabilizers, self.max_stabilizers as u128)?;
 
-        self.require_nonzero(
-            LimitKind::SyndromeEvents,
-            self.max_syndrome_events as u128,
-        )?;
+        self.require_nonzero(LimitKind::SyndromeEvents, self.max_syndrome_events as u128)?;
 
-        self.require_nonzero(
-            LimitKind::MeasurementRounds,
-            self.max_rounds as u128,
-        )?;
+        self.require_nonzero(LimitKind::MeasurementRounds, self.max_rounds as u128)?;
 
-        self.require_nonzero(
-            LimitKind::GraphNodes,
-            self.max_graph_nodes as u128,
-        )?;
+        self.require_nonzero(LimitKind::GraphNodes, self.max_graph_nodes as u128)?;
 
-        self.require_nonzero(
-            LimitKind::GraphEdges,
-            self.max_graph_edges as u128,
-        )?;
+        self.require_nonzero(LimitKind::GraphEdges, self.max_graph_edges as u128)?;
 
-        self.require_nonzero(
-            LimitKind::MemoryBytes,
-            self.max_memory_bytes as u128,
-        )?;
+        self.require_nonzero(LimitKind::MemoryBytes, self.max_memory_bytes as u128)?;
 
-        self.require_nonzero(
-            LimitKind::DecoderTimeNs,
-            self.max_decoder_time_ns as u128,
-        )?;
+        self.require_nonzero(LimitKind::DecoderTimeNs, self.max_decoder_time_ns as u128)?;
 
-        self.require_nonzero(
-            LimitKind::Parallelism,
-            self.max_parallelism as u128,
-        )?;
+        self.require_nonzero(LimitKind::Parallelism, self.max_parallelism as u128)?;
 
         self.require_nonzero(
             LimitKind::CheckpointSizeBytes,
             self.max_checkpoint_size_bytes as u128,
         )?;
 
-        self.require_nonzero(
-            LimitKind::Partitions,
-            self.max_partitions as u128,
-        )?;
+        self.require_nonzero(LimitKind::Partitions, self.max_partitions as u128)?;
 
         self.require_nonzero(
             LimitKind::StreamBufferEvents,
@@ -565,15 +495,9 @@ impl QecLimits {
             self.max_qubits_per_partition as u128,
         )?;
 
-        self.require_nonzero(
-            LimitKind::QpuShots,
-            self.max_qpu_shots as u128,
-        )?;
+        self.require_nonzero(LimitKind::QpuShots, self.max_qpu_shots as u128)?;
 
-        self.require_nonzero(
-            LimitKind::QpuCircuits,
-            self.max_qpu_circuits as u128,
-        )?;
+        self.require_nonzero(LimitKind::QpuCircuits, self.max_qpu_circuits as u128)?;
 
         self.require_nonzero(
             LimitKind::VerificationOperations,
@@ -589,8 +513,7 @@ impl QecLimits {
             return Err(LimitError::InconsistentLimits {
                 resource: LimitKind::Stabilizers,
                 related_resource: LimitKind::Qubits,
-                reason:
-                    "stabilizers cannot exceed qubits under the canonical \
+                reason: "stabilizers cannot exceed qubits under the canonical \
                      stabilizer-code policy",
             });
         }
@@ -599,8 +522,7 @@ impl QecLimits {
             return Err(LimitError::InconsistentLimits {
                 resource: LimitKind::QubitsPerPartition,
                 related_resource: LimitKind::Qubits,
-                reason:
-                    "per-partition qubits cannot exceed total allowed \
+                reason: "per-partition qubits cannot exceed total allowed \
                      qubits",
             });
         }
@@ -609,8 +531,7 @@ impl QecLimits {
             return Err(LimitError::InconsistentLimits {
                 resource: LimitKind::StreamBufferEvents,
                 related_resource: LimitKind::SyndromeEvents,
-                reason:
-                    "stream-buffer capacity cannot exceed the total \
+                reason: "stream-buffer capacity cannot exceed the total \
                      syndrome-event policy",
             });
         }
@@ -619,8 +540,7 @@ impl QecLimits {
             return Err(LimitError::InconsistentLimits {
                 resource: LimitKind::LogicalOperatorWeight,
                 related_resource: LimitKind::Qubits,
-                reason:
-                    "logical-operator weight cannot exceed total allowed \
+                reason: "logical-operator weight cannot exceed total allowed \
                      qubits",
             });
         }
@@ -628,11 +548,7 @@ impl QecLimits {
         Ok(())
     }
 
-    fn require_nonzero(
-        &self,
-        resource: LimitKind,
-        value: u128,
-    ) -> Result<(), LimitError> {
+    fn require_nonzero(&self, resource: LimitKind, value: u128) -> Result<(), LimitError> {
         if value == 0 {
             Err(LimitError::InvalidLimit { resource, value })
         } else {
@@ -648,11 +564,7 @@ impl QecLimits {
     ///
     /// This is the preferred primitive for new QEC modules when no
     /// domain-specific helper below is appropriate.
-    pub fn check(
-        &self,
-        resource: LimitKind,
-        requested: u128,
-    ) -> Result<(), LimitError> {
+    pub fn check(&self, resource: LimitKind, requested: u128) -> Result<(), LimitError> {
         let maximum = self.maximum(resource);
 
         if requested > maximum {
@@ -676,41 +588,23 @@ impl QecLimits {
             LimitKind::CodeDistance => self.max_code_distance as u128,
             LimitKind::Qubits => self.max_qubits as u128,
             LimitKind::Stabilizers => self.max_stabilizers as u128,
-            LimitKind::SyndromeEvents => {
-                self.max_syndrome_events as u128
-            }
+            LimitKind::SyndromeEvents => self.max_syndrome_events as u128,
             LimitKind::MeasurementRounds => self.max_rounds as u128,
             LimitKind::GraphNodes => self.max_graph_nodes as u128,
             LimitKind::GraphEdges => self.max_graph_edges as u128,
             LimitKind::MemoryBytes => self.max_memory_bytes as u128,
-            LimitKind::DecoderTimeNs => {
-                self.max_decoder_time_ns as u128
-            }
+            LimitKind::DecoderTimeNs => self.max_decoder_time_ns as u128,
             LimitKind::Parallelism => self.max_parallelism as u128,
-            LimitKind::CheckpointSizeBytes => {
-                self.max_checkpoint_size_bytes as u128
-            }
+            LimitKind::CheckpointSizeBytes => self.max_checkpoint_size_bytes as u128,
             LimitKind::Partitions => self.max_partitions as u128,
-            LimitKind::StreamBufferEvents => {
-                self.max_stream_buffer_events as u128
-            }
-            LimitKind::DecoderIterations => {
-                self.max_decoder_iterations as u128
-            }
-            LimitKind::StabilizerWeight => {
-                self.max_stabilizer_weight as u128
-            }
-            LimitKind::LogicalOperatorWeight => {
-                self.max_logical_operator_weight as u128
-            }
-            LimitKind::QubitsPerPartition => {
-                self.max_qubits_per_partition as u128
-            }
+            LimitKind::StreamBufferEvents => self.max_stream_buffer_events as u128,
+            LimitKind::DecoderIterations => self.max_decoder_iterations as u128,
+            LimitKind::StabilizerWeight => self.max_stabilizer_weight as u128,
+            LimitKind::LogicalOperatorWeight => self.max_logical_operator_weight as u128,
+            LimitKind::QubitsPerPartition => self.max_qubits_per_partition as u128,
             LimitKind::QpuShots => self.max_qpu_shots as u128,
             LimitKind::QpuCircuits => self.max_qpu_circuits as u128,
-            LimitKind::VerificationOperations => {
-                self.max_verification_operations as u128
-            }
+            LimitKind::VerificationOperations => self.max_verification_operations as u128,
         }
     }
 
@@ -725,82 +619,37 @@ impl QecLimits {
         qubits: usize,
         stabilizers: usize,
     ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::CodeDistance,
-            distance as u128,
-        )?;
+        self.check(LimitKind::CodeDistance, distance as u128)?;
 
-        self.check(
-            LimitKind::Qubits,
-            qubits as u128,
-        )?;
+        self.check(LimitKind::Qubits, qubits as u128)?;
 
-        self.check(
-            LimitKind::Stabilizers,
-            stabilizers as u128,
-        )
+        self.check(LimitKind::Stabilizers, stabilizers as u128)
     }
 
     /// Validates a memory reservation before allocation.
-    pub fn validate_memory(
-        &self,
-        bytes: u64,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::MemoryBytes,
-            bytes as u128,
-        )
+    pub fn validate_memory(&self, bytes: u64) -> Result<(), LimitError> {
+        self.check(LimitKind::MemoryBytes, bytes as u128)
     }
 
     /// Validates decoding-graph size before graph allocation.
-    pub fn validate_graph(
-        &self,
-        nodes: usize,
-        edges: usize,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::GraphNodes,
-            nodes as u128,
-        )?;
+    pub fn validate_graph(&self, nodes: usize, edges: usize) -> Result<(), LimitError> {
+        self.check(LimitKind::GraphNodes, nodes as u128)?;
 
-        self.check(
-            LimitKind::GraphEdges,
-            edges as u128,
-        )
+        self.check(LimitKind::GraphEdges, edges as u128)
     }
 
     /// Validates syndrome-event and round counts.
-    pub fn validate_syndrome(
-        &self,
-        events: usize,
-        rounds: usize,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::SyndromeEvents,
-            events as u128,
-        )?;
+    pub fn validate_syndrome(&self, events: usize, rounds: usize) -> Result<(), LimitError> {
+        self.check(LimitKind::SyndromeEvents, events as u128)?;
 
-        self.check(
-            LimitKind::MeasurementRounds,
-            rounds as u128,
-        )
+        self.check(LimitKind::MeasurementRounds, rounds as u128)
     }
 
     /// Validates decoder iteration and time budgets.
-    pub fn validate_decoder_work(
-        &self,
-        iterations: usize,
-        time_ns: u64,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::DecoderIterations,
-            iterations as u128,
-        )?;
+    pub fn validate_decoder_work(&self, iterations: usize, time_ns: u64) -> Result<(), LimitError> {
+        self.check(LimitKind::DecoderIterations, iterations as u128)?;
 
-        self.check(
-            LimitKind::DecoderTimeNs,
-            time_ns as u128,
-        )
+        self.check(LimitKind::DecoderTimeNs, time_ns as u128)
     }
 
     /// Validates partition count and partition size.
@@ -809,98 +658,46 @@ impl QecLimits {
         partitions: usize,
         qubits_per_partition: usize,
     ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::Partitions,
-            partitions as u128,
-        )?;
+        self.check(LimitKind::Partitions, partitions as u128)?;
 
-        self.check(
-            LimitKind::QubitsPerPartition,
-            qubits_per_partition as u128,
-        )
+        self.check(LimitKind::QubitsPerPartition, qubits_per_partition as u128)
     }
 
     /// Validates bounded streaming capacity.
-    pub fn validate_stream(
-        &self,
-        buffer_events: usize,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::StreamBufferEvents,
-            buffer_events as u128,
-        )
+    pub fn validate_stream(&self, buffer_events: usize) -> Result<(), LimitError> {
+        self.check(LimitKind::StreamBufferEvents, buffer_events as u128)
     }
 
     /// Validates checkpoint size before persistence.
-    pub fn validate_checkpoint(
-        &self,
-        bytes: u64,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::CheckpointSizeBytes,
-            bytes as u128,
-        )
+    pub fn validate_checkpoint(&self, bytes: u64) -> Result<(), LimitError> {
+        self.check(LimitKind::CheckpointSizeBytes, bytes as u128)
     }
 
     /// Validates QPU shot/circuit budgets.
-    pub fn validate_qpu(
-        &self,
-        shots: u64,
-        circuits: u64,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::QpuShots,
-            shots as u128,
-        )?;
+    pub fn validate_qpu(&self, shots: u64, circuits: u64) -> Result<(), LimitError> {
+        self.check(LimitKind::QpuShots, shots as u128)?;
 
-        self.check(
-            LimitKind::QpuCircuits,
-            circuits as u128,
-        )
+        self.check(LimitKind::QpuCircuits, circuits as u128)
     }
 
     /// Validates exact mathematical verification work.
-    pub fn validate_verification(
-        &self,
-        operations: u64,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::VerificationOperations,
-            operations as u128,
-        )
+    pub fn validate_verification(&self, operations: u64) -> Result<(), LimitError> {
+        self.check(LimitKind::VerificationOperations, operations as u128)
     }
 
     /// Validates stabilizer weight.
-    pub fn validate_stabilizer(
-        &self,
-        weight: usize,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::StabilizerWeight,
-            weight as u128,
-        )
+    pub fn validate_stabilizer(&self, weight: usize) -> Result<(), LimitError> {
+        self.check(LimitKind::StabilizerWeight, weight as u128)
     }
 
     /// Validates logical-operator weight.
-    pub fn validate_logical_operator(
-        &self,
-        weight: usize,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::LogicalOperatorWeight,
-            weight as u128,
-        )
+    pub fn validate_logical_operator(&self, weight: usize) -> Result<(), LimitError> {
+        self.check(LimitKind::LogicalOperatorWeight, weight as u128)
     }
 
     /// Validates parallel worker count.
-    pub fn validate_parallelism(
-        &self,
-        workers: usize,
-    ) -> Result<(), LimitError> {
-        self.check(
-            LimitKind::Parallelism,
-            workers as u128,
-        )
+    pub fn validate_parallelism(&self, workers: usize) -> Result<(), LimitError> {
+        self.check(LimitKind::Parallelism, workers as u128)
     }
 
     /* ---------------------------------------------------------------------- */
@@ -908,15 +705,10 @@ impl QecLimits {
     /* ---------------------------------------------------------------------- */
 
     /// Performs checked multiplication and then applies the policy.
-    pub fn checked_product(
-        &self,
-        resource: LimitKind,
-        a: u64,
-        b: u64,
-    ) -> Result<u64, LimitError> {
-        let value = a.checked_mul(b).ok_or(
-            LimitError::ArithmeticOverflow { resource },
-        )?;
+    pub fn checked_product(&self, resource: LimitKind, a: u64, b: u64) -> Result<u64, LimitError> {
+        let value = a
+            .checked_mul(b)
+            .ok_or(LimitError::ArithmeticOverflow { resource })?;
 
         self.check(resource, value as u128)?;
 
@@ -924,15 +716,10 @@ impl QecLimits {
     }
 
     /// Performs checked addition and then applies the policy.
-    pub fn checked_sum(
-        &self,
-        resource: LimitKind,
-        a: u64,
-        b: u64,
-    ) -> Result<u64, LimitError> {
-        let value = a.checked_add(b).ok_or(
-            LimitError::ArithmeticOverflow { resource },
-        )?;
+    pub fn checked_sum(&self, resource: LimitKind, a: u64, b: u64) -> Result<u64, LimitError> {
+        let value = a
+            .checked_add(b)
+            .ok_or(LimitError::ArithmeticOverflow { resource })?;
 
         self.check(resource, value as u128)?;
 
@@ -940,65 +727,44 @@ impl QecLimits {
     }
 
     /// Calculates `count * bytes_per_item` safely.
-    pub fn checked_bytes(
-        &self,
-        count: u64,
-        bytes_per_item: u64,
-    ) -> Result<u64, LimitError> {
-        self.checked_product(
-            LimitKind::MemoryBytes,
-            count,
-            bytes_per_item,
-        )
+    pub fn checked_bytes(&self, count: u64, bytes_per_item: u64) -> Result<u64, LimitError> {
+        self.checked_product(LimitKind::MemoryBytes, count, bytes_per_item)
     }
 
     /// Calculates the number of edges in a complete undirected graph.
     ///
     /// This is an estimator only. It performs no allocation.
-    pub fn checked_complete_graph_edges(
-        &self,
-        nodes: u64,
-    ) -> Result<u64, LimitError> {
+    pub fn checked_complete_graph_edges(&self, nodes: u64) -> Result<u64, LimitError> {
         if nodes < 2 {
             return Ok(0);
         }
 
-        let n_minus_one = nodes.checked_sub(1).ok_or(
-            LimitError::ArithmeticOverflow {
-                resource: LimitKind::GraphEdges,
-            },
-        )?;
+        let n_minus_one = nodes.checked_sub(1).ok_or(LimitError::ArithmeticOverflow {
+            resource: LimitKind::GraphEdges,
+        })?;
 
-        let product = nodes.checked_mul(n_minus_one).ok_or(
-            LimitError::ArithmeticOverflow {
+        let product = nodes
+            .checked_mul(n_minus_one)
+            .ok_or(LimitError::ArithmeticOverflow {
                 resource: LimitKind::GraphEdges,
-            },
-        )?;
+            })?;
 
         let edges = product / 2;
 
-        self.check(
-            LimitKind::GraphEdges,
-            edges as u128,
-        )?;
+        self.check(LimitKind::GraphEdges, edges as u128)?;
 
         Ok(edges)
     }
 
     /// Calculates `ceil(a / b)` safely.
-    pub fn checked_ceil_div(
-        &self,
-        resource: LimitKind,
-        a: u64,
-        b: u64,
-    ) -> Result<u64, LimitError> {
+    pub fn checked_ceil_div(&self, resource: LimitKind, a: u64, b: u64) -> Result<u64, LimitError> {
         if b == 0 {
             return Err(LimitError::ArithmeticOverflow { resource });
         }
 
-        let adjusted = a.checked_add(b - 1).ok_or(
-            LimitError::ArithmeticOverflow { resource },
-        )?;
+        let adjusted = a
+            .checked_add(b - 1)
+            .ok_or(LimitError::ArithmeticOverflow { resource })?;
 
         let value = adjusted / b;
 
@@ -1012,118 +778,79 @@ impl QecLimits {
     /* ---------------------------------------------------------------------- */
 
     #[must_use]
-    pub const fn with_max_memory_bytes(
-        mut self,
-        value: u64,
-    ) -> Self {
+    pub const fn with_max_memory_bytes(mut self, value: u64) -> Self {
         self.max_memory_bytes = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_qubits(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_qubits(mut self, value: usize) -> Self {
         self.max_qubits = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_code_distance(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_code_distance(mut self, value: usize) -> Self {
         self.max_code_distance = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_syndrome_events(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_syndrome_events(mut self, value: usize) -> Self {
         self.max_syndrome_events = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_graph_nodes(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_graph_nodes(mut self, value: usize) -> Self {
         self.max_graph_nodes = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_graph_edges(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_graph_edges(mut self, value: usize) -> Self {
         self.max_graph_edges = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_decoder_iterations(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_decoder_iterations(mut self, value: usize) -> Self {
         self.max_decoder_iterations = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_parallelism(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_parallelism(mut self, value: usize) -> Self {
         self.max_parallelism = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_partitions(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_partitions(mut self, value: usize) -> Self {
         self.max_partitions = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_stream_buffer_events(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_stream_buffer_events(mut self, value: usize) -> Self {
         self.max_stream_buffer_events = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_qpu_shots(
-        mut self,
-        value: u64,
-    ) -> Self {
+    pub const fn with_max_qpu_shots(mut self, value: u64) -> Self {
         self.max_qpu_shots = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_qpu_circuits(
-        mut self,
-        value: u64,
-    ) -> Self {
+    pub const fn with_max_qpu_circuits(mut self, value: u64) -> Self {
         self.max_qpu_circuits = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_verification_operations(
-        mut self,
-        value: u64,
-    ) -> Self {
+    pub const fn with_max_verification_operations(mut self, value: u64) -> Self {
         self.max_verification_operations = value;
         self
     }
@@ -1162,17 +889,9 @@ mod tests {
     fn scalar_limit_is_enforced() {
         let limits = QecLimits::default().with_max_qubits(10);
 
-        assert!(
-            limits
-                .check(LimitKind::Qubits, 10)
-                .is_ok()
-        );
+        assert!(limits.check(LimitKind::Qubits, 10).is_ok());
 
-        assert!(
-            limits
-                .check(LimitKind::Qubits, 11)
-                .is_err()
-        );
+        assert!(limits.check(LimitKind::Qubits, 11).is_err());
     }
 
     #[test]
@@ -1181,54 +900,27 @@ mod tests {
             .with_max_code_distance(5)
             .with_max_qubits(100);
 
-        assert!(
-            limits
-                .validate_code_size(5, 100, 100)
-                .is_ok()
-        );
+        assert!(limits.validate_code_size(5, 100, 100).is_ok());
 
-        assert!(
-            limits
-                .validate_code_size(6, 100, 100)
-                .is_err()
-        );
+        assert!(limits.validate_code_size(6, 100, 100).is_err());
     }
 
     #[test]
     fn memory_is_checked_before_allocation() {
-        let limits = QecLimits::default()
-            .with_max_memory_bytes(100);
+        let limits = QecLimits::default().with_max_memory_bytes(100);
 
-        assert!(
-            limits
-                .checked_bytes(10, 10)
-                .is_ok()
-        );
+        assert!(limits.checked_bytes(10, 10).is_ok());
 
-        assert!(
-            limits
-                .checked_bytes(11, 10)
-                .is_err()
-        );
+        assert!(limits.checked_bytes(11, 10).is_err());
     }
 
     #[test]
     fn complete_graph_estimate_is_checked() {
-        let limits = QecLimits::default()
-            .with_max_graph_edges(3);
+        let limits = QecLimits::default().with_max_graph_edges(3);
 
-        assert_eq!(
-            limits
-                .checked_complete_graph_edges(3)
-                .unwrap(),
-            3
-        );
+        assert_eq!(limits.checked_complete_graph_edges(3).unwrap(), 3);
 
-        assert!(
-            limits
-                .checked_complete_graph_edges(4)
-                .is_err()
-        );
+        assert!(limits.checked_complete_graph_edges(4).is_err());
     }
 
     #[test]
@@ -1236,11 +928,7 @@ mod tests {
         let limits = QecLimits::default();
 
         assert!(matches!(
-            limits.checked_product(
-                LimitKind::MemoryBytes,
-                u64::MAX,
-                2,
-            ),
+            limits.checked_product(LimitKind::MemoryBytes, u64::MAX, 2,),
             Err(LimitError::ArithmeticOverflow {
                 resource: LimitKind::MemoryBytes,
             })
@@ -1286,40 +974,19 @@ mod tests {
             .with_max_qpu_shots(100)
             .with_max_qpu_circuits(2);
 
-        assert!(
-            limits
-                .validate_qpu(100, 2)
-                .is_ok()
-        );
+        assert!(limits.validate_qpu(100, 2).is_ok());
 
-        assert!(
-            limits
-                .validate_qpu(101, 2)
-                .is_err()
-        );
+        assert!(limits.validate_qpu(101, 2).is_err());
 
-        assert!(
-            limits
-                .validate_qpu(100, 3)
-                .is_err()
-        );
+        assert!(limits.validate_qpu(100, 3).is_err());
     }
 
     #[test]
     fn verification_budget_is_independent() {
-        let limits = QecLimits::default()
-            .with_max_verification_operations(100);
+        let limits = QecLimits::default().with_max_verification_operations(100);
 
-        assert!(
-            limits
-                .validate_verification(100)
-                .is_ok()
-        );
+        assert!(limits.validate_verification(100).is_ok());
 
-        assert!(
-            limits
-                .validate_verification(101)
-                .is_err()
-        );
+        assert!(limits.validate_verification(101).is_err());
     }
 }

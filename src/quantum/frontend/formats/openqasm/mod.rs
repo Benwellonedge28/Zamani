@@ -508,110 +508,62 @@ mod tests {
     fn production_importer_is_constructible() {
         let importer = OpenQasmImporter::production();
 
-        assert_eq!(
-            importer.configured_version(),
-            OPENQASM_3_1
-        );
+        assert_eq!(importer.configured_version(), OPENQASM_3_1);
     }
 
     #[test]
     fn production_importer_exposes_public_validation_configuration() {
         let importer = OpenQasmImporter::production();
 
-        let configuration: ValidationConfig =
-            importer.validation_config();
+        let configuration: ValidationConfig = importer.validation_config();
 
-        assert_eq!(
-            configuration,
-            ValidationConfig::production()
-        );
+        assert_eq!(configuration, ValidationConfig::production());
     }
 
     #[test]
     fn production_exporter_is_constructible() {
-        let exporter =
-            OpenQasmExporter::production()
-                .expect(
-                    "production OpenQASM exporter \
+        let exporter = OpenQasmExporter::production().expect(
+            "production OpenQASM exporter \
                      must be constructible",
-                );
-
-        assert_eq!(
-            exporter.configured_version(),
-            OPENQASM_3_1
         );
+
+        assert_eq!(exporter.configured_version(), OPENQASM_3_1);
     }
 
     #[test]
     fn supported_openqasm_versions_are_stable() {
-        assert_eq!(
-            OPENQASM_3_0.major(),
-            3
-        );
-        assert_eq!(
-            OPENQASM_3_0.minor(),
-            0
-        );
-        assert_eq!(
-            OPENQASM_3_0.patch(),
-            0
-        );
+        assert_eq!(OPENQASM_3_0.major(), 3);
+        assert_eq!(OPENQASM_3_0.minor(), 0);
+        assert_eq!(OPENQASM_3_0.patch(), 0);
 
-        assert_eq!(
-            OPENQASM_3_1.major(),
-            3
-        );
-        assert_eq!(
-            OPENQASM_3_1.minor(),
-            1
-        );
-        assert_eq!(
-            OPENQASM_3_1.patch(),
-            0
-        );
+        assert_eq!(OPENQASM_3_1.major(), 3);
+        assert_eq!(OPENQASM_3_1.minor(), 1);
+        assert_eq!(OPENQASM_3_1.patch(), 0);
     }
 
     #[test]
     fn format_identity_is_stable() {
-        assert_eq!(
-            OPENQASM_FORMAT_ID,
-            "openqasm"
-        );
+        assert_eq!(OPENQASM_FORMAT_ID, "openqasm");
 
-        assert_eq!(
-            OPENQASM_MEDIA_TYPE,
-            "text/x-openqasm"
-        );
+        assert_eq!(OPENQASM_MEDIA_TYPE, "text/x-openqasm");
     }
 
     #[test]
     fn standard_library_include_is_stable() {
-        assert_eq!(
-            STANDARD_LIBRARY_INCLUDE,
-            "stdgates.inc"
-        );
+        assert_eq!(STANDARD_LIBRARY_INCLUDE, "stdgates.inc");
     }
 
     #[test]
     fn importer_and_exporter_share_the_same_format_identity() {
-        let importer =
-            OpenQasmImporter::production();
+        let importer = OpenQasmImporter::production();
 
-        let exporter =
-            OpenQasmExporter::production()
-                .expect(
-                    "production OpenQASM exporter \
+        let exporter = OpenQasmExporter::production().expect(
+            "production OpenQASM exporter \
                      must be constructible",
-                );
-
-        assert_eq!(
-            importer.configured_version().major(),
-            OPENQASM_3_1.major()
         );
 
-        assert_eq!(
-            exporter.configured_version().major(),
-            OPENQASM_3_1.major()
-        );
+        assert_eq!(importer.configured_version().major(), OPENQASM_3_1.major());
+
+        assert_eq!(exporter.configured_version().major(), OPENQASM_3_1.major());
     }
 }

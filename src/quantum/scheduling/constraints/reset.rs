@@ -211,14 +211,8 @@ use crate::quantum::ir::core::identity::OperationId;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId, QubitRef};
 
 use super::constraint::{
-    Constraint,
-    ConstraintApplicability,
-    ConstraintContext,
-    ConstraintId,
-    ConstraintKind,
-    ConstraintPhase,
-    ConstraintSeverity,
-    ConstraintViolation,
+    Constraint, ConstraintApplicability, ConstraintContext, ConstraintId, ConstraintKind,
+    ConstraintPhase, ConstraintSeverity, ConstraintViolation,
 };
 
 // ============================================================================
@@ -245,10 +239,7 @@ pub struct ResetTiming {
 impl ResetTiming {
     /// Creates a reset timing policy.
     #[must_use]
-    pub const fn new(
-        settling: super::super::types::Duration,
-        enforce_settling: bool,
-    ) -> Self {
+    pub const fn new(settling: super::super::types::Duration, enforce_settling: bool) -> Self {
         Self {
             settling,
             enforce_settling,
@@ -266,9 +257,7 @@ impl ResetTiming {
 
     /// Creates a policy that enforces the supplied settling duration.
     #[must_use]
-    pub const fn with_settling(
-        settling: super::super::types::Duration,
-    ) -> Self {
+    pub const fn with_settling(settling: super::super::types::Duration) -> Self {
         Self {
             settling,
             enforce_settling: true,
@@ -334,9 +323,7 @@ impl ResetResourceRequirement {
 
     /// Returns the resource identity.
     #[must_use]
-    pub const fn resource(
-        self,
-    ) -> crate::quantum::ir::core::identity::ResourceId {
+    pub const fn resource(self) -> crate::quantum::ir::core::identity::ResourceId {
         self.resource
     }
 
@@ -671,17 +658,13 @@ impl<'a> ResetCandidate<'a> {
     }
 
     /// Validates that no logical identity is repeated.
-    pub fn validate_logical_uniqueness(
-        self,
-    ) -> Result<(), ResetCandidateError> {
+    pub fn validate_logical_uniqueness(self) -> Result<(), ResetCandidateError> {
         let mut logical = BTreeSet::new();
 
         for qubit in self.qubits {
             if let QubitRef::Logical(id) = *qubit {
                 if !logical.insert(id) {
-                    return Err(
-                        ResetCandidateError::DuplicateLogicalQubit(id),
-                    );
+                    return Err(ResetCandidateError::DuplicateLogicalQubit(id));
                 }
             }
         }
@@ -690,17 +673,13 @@ impl<'a> ResetCandidate<'a> {
     }
 
     /// Validates that no physical identity is repeated.
-    pub fn validate_physical_uniqueness(
-        self,
-    ) -> Result<(), ResetCandidateError> {
+    pub fn validate_physical_uniqueness(self) -> Result<(), ResetCandidateError> {
         let mut physical = BTreeSet::new();
 
         for qubit in self.qubits {
             if let QubitRef::Physical(id) = *qubit {
                 if !physical.insert(id) {
-                    return Err(
-                        ResetCandidateError::DuplicatePhysicalQubit(id),
-                    );
+                    return Err(ResetCandidateError::DuplicatePhysicalQubit(id));
                 }
             }
         }
@@ -709,10 +688,7 @@ impl<'a> ResetCandidate<'a> {
     }
 
     /// Performs all intrinsic candidate validation.
-    pub fn validate(
-        self,
-        config: &ResetConstraintConfig,
-    ) -> Result<(), ResetCandidateError> {
+    pub fn validate(self, config: &ResetConstraintConfig) -> Result<(), ResetCandidateError> {
         if config.require_qubit_operand && self.qubits.is_empty() {
             return Err(ResetCandidateError::NoQubitOperand);
         }
@@ -750,11 +726,12 @@ pub enum ResetCandidateError {
 impl fmt::Display for ResetCandidateError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoQubitOperand => {
-                formatter.write_str("reset operation has no qubit operand")
-            }
+            Self::NoQubitOperand => formatter.write_str("reset operation has no qubit operand"),
             Self::DuplicateLogicalQubit(id) => {
-                write!(formatter, "reset references logical qubit {id} more than once")
+                write!(
+                    formatter,
+                    "reset references logical qubit {id} more than once"
+                )
             }
             Self::DuplicatePhysicalQubit(id) => {
                 write!(
@@ -813,9 +790,7 @@ impl ResetConstraint {
 
     /// Creates a reset candidate view.
     #[must_use]
-    pub const fn candidate<'a>(
-        qubits: &'a [QubitRef],
-    ) -> ResetCandidate<'a> {
+    pub const fn candidate<'a>(qubits: &'a [QubitRef]) -> ResetCandidate<'a> {
         ResetCandidate::new(qubits)
     }
 
@@ -927,10 +902,7 @@ impl ResetConstraint {
             reason,
         )
         .with_operation(context.candidate().operation())
-        .with_timing(
-            context.candidate().start(),
-            context.candidate().duration(),
-        )
+        .with_timing(context.candidate().start(), context.candidate().duration())
     }
 
     /// Validates intrinsic reset-candidate semantics.
@@ -954,36 +926,26 @@ impl ResetConstraint {
         let mut logical = BTreeSet::new();
 
         for qubit in context.candidate().logical_qubits() {
-            if self.config.reject_duplicate_logical_qubits
-                && !logical.insert(*qubit)
-            {
-                return Err(
-                    self.violation(
+            if self.config.reject_duplicate_logical_qubits && !logical.insert(*qubit) {
+                return Err(self
+                    .violation(
                         context,
-                        format!(
-                            "reset operation references logical qubit {qubit} more than once"
-                        ),
+                        format!("reset operation references logical qubit {qubit} more than once"),
                     )
-                    .with_logical_qubit(*qubit),
-                );
+                    .with_logical_qubit(*qubit));
             }
         }
 
         let mut physical = BTreeSet::new();
 
         for qubit in context.candidate().physical_qubits() {
-            if self.config.reject_duplicate_physical_qubits
-                && !physical.insert(*qubit)
-            {
-                return Err(
-                    self.violation(
+            if self.config.reject_duplicate_physical_qubits && !physical.insert(*qubit) {
+                return Err(self
+                    .violation(
                         context,
-                        format!(
-                            "reset operation references physical qubit {qubit} more than once"
-                        ),
+                        format!("reset operation references physical qubit {qubit} more than once"),
                     )
-                    .with_physical_qubit(*qubit),
-                );
+                    .with_physical_qubit(*qubit));
             }
         }
 
@@ -1000,20 +962,13 @@ impl ResetConstraint {
                 continue;
             }
 
-            if context
-                .state()
-                .is_resource_unavailable(claim.resource())
-            {
-                return Err(
-                    self.violation(
+            if context.state().is_resource_unavailable(claim.resource()) {
+                return Err(self
+                    .violation(
                         context,
-                        format!(
-                            "reset resource {} is unavailable",
-                            claim.resource()
-                        ),
+                        format!("reset resource {} is unavailable", claim.resource()),
                     )
-                    .with_resource(claim.resource()),
-                );
+                    .with_resource(claim.resource()));
             }
         }
 
@@ -1033,8 +988,8 @@ impl ResetConstraint {
             if let Some(reservation) =
                 self.resource_conflict(context, claim.resource(), claim.quantity())
             {
-                return Err(
-                    self.violation(
+                return Err(self
+                    .violation(
                         context,
                         format!(
                             "reset resource {} overlaps reservation {}",
@@ -1042,8 +997,7 @@ impl ResetConstraint {
                             reservation.reservation()
                         ),
                     )
-                    .with_resource(claim.resource()),
-                );
+                    .with_resource(claim.resource()));
             }
         }
 
@@ -1051,10 +1005,7 @@ impl ResetConstraint {
     }
 
     /// Checks reset timing arithmetic.
-    fn validate_timing(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
+    fn validate_timing(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
         let candidate_end = context.candidate().checked_end().ok_or_else(|| {
             self.violation(
                 context,
@@ -1111,21 +1062,18 @@ impl Constraint for ResetConstraint {
         self.config.severity()
     }
 
-    fn applies(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> ConstraintApplicability {
-        if self.config.is_reset_operation(context.candidate().operation()) {
+    fn applies(&self, context: &ConstraintContext<'_>) -> ConstraintApplicability {
+        if self
+            .config
+            .is_reset_operation(context.candidate().operation())
+        {
             ConstraintApplicability::Applicable
         } else {
             ConstraintApplicability::NotApplicable
         }
     }
 
-    fn evaluate(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
+    fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
         // If no reset IDs have been supplied, this constraint deliberately
         // does not infer reset semantics from operation representation.
         //
@@ -1167,9 +1115,7 @@ impl Constraint for ResetConstraint {
 /// This function deliberately does not reject operation ID zero because the
 /// canonical identity type owns the meaning of that value.
 #[must_use]
-pub fn validate_reset_operation_set(
-    operations: &ResetOperationSet,
-) -> bool {
+pub fn validate_reset_operation_set(operations: &ResetOperationSet) -> bool {
     // BTreeSet construction guarantees uniqueness.
     //
     // The operation identity domain itself is authoritative.
@@ -1222,24 +1168,17 @@ mod tests {
     use crate::quantum::ir::core::identity::OperationId;
     use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId, QubitRef};
 
-    use super::super::constraint::{
-        ConstraintContext,
-        ConstraintPhase,
-        ConstraintState,
-        SchedulingCandidate,
-    };
     use super::super::super::types::{Duration, TimePoint};
+    use super::super::constraint::{
+        ConstraintContext, ConstraintPhase, ConstraintState, SchedulingCandidate,
+    };
 
     #[test]
     fn reset_operation_set_is_deterministic_and_deduplicated() {
         let first = OperationId::new(7);
         let second = OperationId::new(2);
 
-        let set = ResetOperationSet::from_iter([
-            first,
-            second,
-            first,
-        ]);
+        let set = ResetOperationSet::from_iter([first, second, first]);
 
         assert_eq!(set.len(), 2);
         assert!(set.contains(first));
@@ -1340,17 +1279,13 @@ mod tests {
             Duration::new(1),
         );
 
-        let reservations: [super::super::constraint::ConstraintReservationView; 0] =
-            [];
+        let reservations: [super::super::constraint::ConstraintReservationView; 0] = [];
         let completed: [OperationId; 0] = [];
-        let unavailable: [crate::quantum::ir::core::identity::ResourceId; 0] =
-            [];
+        let unavailable: [crate::quantum::ir::core::identity::ResourceId; 0] = [];
 
-        let state =
-            ConstraintState::new(&reservations, &completed, &unavailable);
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert!(matches!(
             constraint.applies(&context),
@@ -1380,17 +1315,13 @@ mod tests {
             Duration::new(1),
         );
 
-        let reservations: [super::super::constraint::ConstraintReservationView; 0] =
-            [];
+        let reservations: [super::super::constraint::ConstraintReservationView; 0] = [];
         let completed: [OperationId; 0] = [];
-        let unavailable: [crate::quantum::ir::core::identity::ResourceId; 0] =
-            [];
+        let unavailable: [crate::quantum::ir::core::identity::ResourceId; 0] = [];
 
-        let state =
-            ConstraintState::new(&reservations, &completed, &unavailable);
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         let result = constraint.evaluate(&context);
 
@@ -1417,25 +1348,20 @@ mod tests {
             Duration::new(10),
         );
 
-        let reservations: [super::super::constraint::ConstraintReservationView; 0] =
-            [];
+        let reservations: [super::super::constraint::ConstraintReservationView; 0] = [];
         let completed: [OperationId; 0] = [];
-        let unavailable: [crate::quantum::ir::core::identity::ResourceId; 0] =
-            [];
+        let unavailable: [crate::quantum::ir::core::identity::ResourceId; 0] = [];
 
-        let state =
-            ConstraintState::new(&reservations, &completed, &unavailable);
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert!(constraint.evaluate(&context).is_ok());
     }
 
     #[test]
     fn unavailable_reset_resource_is_rejected() {
-        let resource =
-            crate::quantum::ir::core::identity::ResourceId::new(77);
+        let resource = crate::quantum::ir::core::identity::ResourceId::new(77);
 
         let mut constraint = ResetConstraint::new(ConstraintId::new(1));
         constraint
@@ -1445,12 +1371,9 @@ mod tests {
         let logical = [QubitId::new(0)];
         let physical: [PhysicalQubitId; 0] = [];
 
-        let claims = [
-            super::super::constraint::ConstraintResourceClaim::new(
-                resource,
-                1,
-            ),
-        ];
+        let claims = [super::super::constraint::ConstraintResourceClaim::new(
+            resource, 1,
+        )];
 
         let candidate = SchedulingCandidate::new(
             OperationId::new(1),
@@ -1461,16 +1384,13 @@ mod tests {
             Duration::new(10),
         );
 
-        let reservations: [super::super::constraint::ConstraintReservationView; 0] =
-            [];
+        let reservations: [super::super::constraint::ConstraintReservationView; 0] = [];
         let completed: [OperationId; 0] = [];
         let unavailable = [resource];
 
-        let state =
-            ConstraintState::new(&reservations, &completed, &unavailable);
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         let result = constraint.evaluate(&context);
 

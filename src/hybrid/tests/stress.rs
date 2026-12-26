@@ -62,9 +62,7 @@ use crate::frontend::parser::domains::hybrid::{
 fn workload_from_env(variable: &str, default: usize) -> usize {
     match std::env::var(variable) {
         Ok(value) => value.parse::<usize>().unwrap_or_else(|error| {
-            panic!(
-                "{variable} must be a non-negative integer, got {value:?}: {error}"
-            )
+            panic!("{variable} must be a non-negative integer, got {value:?}: {error}")
         }),
         Err(std::env::VarError::NotPresent) => default,
         Err(error) => panic!("unable to read {variable}: {error}"),
@@ -74,12 +72,14 @@ fn workload_from_env(variable: &str, default: usize) -> usize {
 /// Reserve storage explicitly so ordinary reservation failures produce a
 /// useful test diagnostic instead of being mistaken for a parser failure.
 fn reserve_tokens(tokens: &mut Vec<Token<'static>>, additional: usize) {
-    tokens.try_reserve_exact(additional).unwrap_or_else(|error| {
-        panic!(
-            "unable to reserve storage for {additional} additional hybrid-test tokens: \
+    tokens
+        .try_reserve_exact(additional)
+        .unwrap_or_else(|error| {
+            panic!(
+                "unable to reserve storage for {additional} additional hybrid-test tokens: \
              {error}; reduce the configured test workload or provide more memory"
-        )
-    });
+            )
+        });
 }
 
 /// Append a token with a monotonically increasing byte span.
@@ -93,9 +93,9 @@ fn append_token(
     kind: TokenKind,
 ) {
     let start = *offset;
-    let end = start.checked_add(spelling.len()).unwrap_or_else(|| {
-        panic!("hybrid stress input byte offset overflowed usize")
-    });
+    let end = start
+        .checked_add(spelling.len())
+        .unwrap_or_else(|| panic!("hybrid stress input byte offset overflowed usize"));
 
     let span = Span::new(
         CursorPosition::new(start, 1, start + 1),
@@ -104,16 +104,12 @@ fn append_token(
 
     tokens.push(Token::borrowed(kind, spelling, span));
 
-    *offset = end.checked_add(1).unwrap_or_else(|| {
-        panic!("hybrid stress input byte offset overflowed usize")
-    });
+    *offset = end
+        .checked_add(1)
+        .unwrap_or_else(|| panic!("hybrid stress input byte offset overflowed usize"));
 }
 
-fn append_identifier(
-    tokens: &mut Vec<Token<'static>>,
-    offset: &mut usize,
-    spelling: &'static str,
-) {
+fn append_identifier(tokens: &mut Vec<Token<'static>>, offset: &mut usize, spelling: &'static str) {
     append_token(tokens, offset, spelling, TokenKind::Identifier);
 }
 
@@ -127,15 +123,9 @@ fn append_punctuation(
 }
 
 /// Finish a token stream with the canonical synthetic EOF token.
-fn finish_tokens(
-    mut tokens: Vec<Token<'static>>,
-    offset: usize,
-) -> Vec<Token<'static>> {
+fn finish_tokens(mut tokens: Vec<Token<'static>>, offset: usize) -> Vec<Token<'static>> {
     let eof_position = CursorPosition::new(offset, 1, offset + 1);
-    tokens.push(Token::synthetic(
-        TokenKind::Eof,
-        Span::at(eof_position),
-    ));
+    tokens.push(Token::synthetic(TokenKind::Eof, Span::at(eof_position)));
     tokens
 }
 
@@ -145,18 +135,8 @@ fn empty_region_tokens() -> Vec<Token<'static>> {
 
     let mut offset = 0;
     append_identifier(&mut tokens, &mut offset, "hybrid");
-    append_punctuation(
-        &mut tokens,
-        &mut offset,
-        "{",
-        TokenKind::LeftBrace,
-    );
-    append_punctuation(
-        &mut tokens,
-        &mut offset,
-        "}",
-        TokenKind::RightBrace,
-    );
+    append_punctuation(&mut tokens, &mut offset, "{", TokenKind::LeftBrace);
+    append_punctuation(&mut tokens, &mut offset, "}", TokenKind::RightBrace);
 
     finish_tokens(tokens, offset)
 }
@@ -171,9 +151,7 @@ fn flat_region_tokens(count: usize) -> Vec<Token<'static>> {
     let capacity = count
         .checked_mul(per_invocation)
         .and_then(|value| value.checked_add(3))
-        .unwrap_or_else(|| {
-            panic!("configured flat-region token count overflows usize")
-        });
+        .unwrap_or_else(|| panic!("configured flat-region token count overflows usize"));
 
     let mut tokens = Vec::new();
     reserve_tokens(&mut tokens, capacity);
@@ -181,49 +159,19 @@ fn flat_region_tokens(count: usize) -> Vec<Token<'static>> {
     let mut offset = 0;
 
     append_identifier(&mut tokens, &mut offset, "hybrid");
-    append_punctuation(
-        &mut tokens,
-        &mut offset,
-        "{",
-        TokenKind::LeftBrace,
-    );
+    append_punctuation(&mut tokens, &mut offset, "{", TokenKind::LeftBrace);
 
     for _ in 0..count {
         append_identifier(&mut tokens, &mut offset, "future_domain");
-        append_punctuation(
-            &mut tokens,
-            &mut offset,
-            "::",
-            TokenKind::DoubleColon,
-        );
+        append_punctuation(&mut tokens, &mut offset, "::", TokenKind::DoubleColon);
         append_identifier(&mut tokens, &mut offset, "compute");
-        append_punctuation(
-            &mut tokens,
-            &mut offset,
-            "(",
-            TokenKind::LeftParen,
-        );
+        append_punctuation(&mut tokens, &mut offset, "(", TokenKind::LeftParen);
         append_identifier(&mut tokens, &mut offset, "input");
-        append_punctuation(
-            &mut tokens,
-            &mut offset,
-            ")",
-            TokenKind::RightParen,
-        );
-        append_punctuation(
-            &mut tokens,
-            &mut offset,
-            ";",
-            TokenKind::Semicolon,
-        );
+        append_punctuation(&mut tokens, &mut offset, ")", TokenKind::RightParen);
+        append_punctuation(&mut tokens, &mut offset, ";", TokenKind::Semicolon);
     }
 
-    append_punctuation(
-        &mut tokens,
-        &mut offset,
-        "}",
-        TokenKind::RightBrace,
-    );
+    append_punctuation(&mut tokens, &mut offset, "}", TokenKind::RightBrace);
 
     finish_tokens(tokens, offset)
 }
@@ -247,9 +195,7 @@ fn mixed_domain_region_tokens(count: usize) -> Vec<Token<'static>> {
     let capacity = count
         .checked_mul(per_invocation)
         .and_then(|value| value.checked_add(3))
-        .unwrap_or_else(|| {
-            panic!("configured mixed-domain token count overflows usize")
-        });
+        .unwrap_or_else(|| panic!("configured mixed-domain token count overflows usize"));
 
     let mut tokens = Vec::new();
     reserve_tokens(&mut tokens, capacity);
@@ -257,51 +203,21 @@ fn mixed_domain_region_tokens(count: usize) -> Vec<Token<'static>> {
     let mut offset = 0;
 
     append_identifier(&mut tokens, &mut offset, "hybrid");
-    append_punctuation(
-        &mut tokens,
-        &mut offset,
-        "{",
-        TokenKind::LeftBrace,
-    );
+    append_punctuation(&mut tokens, &mut offset, "{", TokenKind::LeftBrace);
 
     for index in 0..count {
         let domain = DOMAINS[index % DOMAINS.len()];
 
         append_identifier(&mut tokens, &mut offset, domain);
-        append_punctuation(
-            &mut tokens,
-            &mut offset,
-            "::",
-            TokenKind::DoubleColon,
-        );
+        append_punctuation(&mut tokens, &mut offset, "::", TokenKind::DoubleColon);
         append_identifier(&mut tokens, &mut offset, "compute");
-        append_punctuation(
-            &mut tokens,
-            &mut offset,
-            "(",
-            TokenKind::LeftParen,
-        );
+        append_punctuation(&mut tokens, &mut offset, "(", TokenKind::LeftParen);
         append_identifier(&mut tokens, &mut offset, "input");
-        append_punctuation(
-            &mut tokens,
-            &mut offset,
-            ")",
-            TokenKind::RightParen,
-        );
-        append_punctuation(
-            &mut tokens,
-            &mut offset,
-            ";",
-            TokenKind::Semicolon,
-        );
+        append_punctuation(&mut tokens, &mut offset, ")", TokenKind::RightParen);
+        append_punctuation(&mut tokens, &mut offset, ";", TokenKind::Semicolon);
     }
 
-    append_punctuation(
-        &mut tokens,
-        &mut offset,
-        "}",
-        TokenKind::RightBrace,
-    );
+    append_punctuation(&mut tokens, &mut offset, "}", TokenKind::RightBrace);
 
     finish_tokens(tokens, offset)
 }
@@ -316,9 +232,7 @@ fn nested_control_region_tokens(depth: usize) -> Vec<Token<'static>> {
     let capacity = depth
         .checked_mul(tokens_per_level)
         .and_then(|value| value.checked_add(3))
-        .unwrap_or_else(|| {
-            panic!("configured nested-region token count overflows usize")
-        });
+        .unwrap_or_else(|| panic!("configured nested-region token count overflows usize"));
 
     let mut tokens = Vec::new();
     reserve_tokens(&mut tokens, capacity);
@@ -326,39 +240,19 @@ fn nested_control_region_tokens(depth: usize) -> Vec<Token<'static>> {
     let mut offset = 0;
 
     append_identifier(&mut tokens, &mut offset, "hybrid");
-    append_punctuation(
-        &mut tokens,
-        &mut offset,
-        "{",
-        TokenKind::LeftBrace,
-    );
+    append_punctuation(&mut tokens, &mut offset, "{", TokenKind::LeftBrace);
 
     for _ in 0..depth {
         append_identifier(&mut tokens, &mut offset, "when");
         append_identifier(&mut tokens, &mut offset, "condition");
-        append_punctuation(
-            &mut tokens,
-            &mut offset,
-            "{",
-            TokenKind::LeftBrace,
-        );
+        append_punctuation(&mut tokens, &mut offset, "{", TokenKind::LeftBrace);
     }
 
     for _ in 0..depth {
-        append_punctuation(
-            &mut tokens,
-            &mut offset,
-            "}",
-            TokenKind::RightBrace,
-        );
+        append_punctuation(&mut tokens, &mut offset, "}", TokenKind::RightBrace);
     }
 
-    append_punctuation(
-        &mut tokens,
-        &mut offset,
-        "}",
-        TokenKind::RightBrace,
-    );
+    append_punctuation(&mut tokens, &mut offset, "}", TokenKind::RightBrace);
 
     finish_tokens(tokens, offset)
 }
@@ -386,13 +280,12 @@ fn handles_a_configurable_number_of_flat_domain_invocations() {
     let count = workload_from_env("ZAMANI_HYBRID_STRESS_ELEMENTS", 4_096);
     let tokens = flat_region_tokens(count);
 
-    let region = parse_hybrid_region(&tokens)
-        .unwrap_or_else(|error| {
-            panic!(
-                "hybrid parser failed for a flat workload of {count} elements: \
+    let region = parse_hybrid_region(&tokens).unwrap_or_else(|error| {
+        panic!(
+            "hybrid parser failed for a flat workload of {count} elements: \
                  {error:?}"
-            )
-        });
+        )
+    });
 
     assert_eq!(
         region.elements().len(),
@@ -401,9 +294,10 @@ fn handles_a_configurable_number_of_flat_domain_invocations() {
     );
 
     assert!(
-        region.elements().iter().all(|element| {
-            element.kind() == HybridElementKind::DomainInvocation
-        }),
+        region
+            .elements()
+            .iter()
+            .all(|element| { element.kind() == HybridElementKind::DomainInvocation }),
         "all generated domain-qualified calls must retain their classification"
     );
 
@@ -435,20 +329,20 @@ fn handles_repeated_crossings_between_extensible_domain_names() {
     let count = workload_from_env("ZAMANI_HYBRID_STRESS_CROSSINGS", 1_024);
     let tokens = mixed_domain_region_tokens(count);
 
-    let region = parse_hybrid_region(&tokens)
-        .unwrap_or_else(|error| {
-            panic!(
-                "hybrid parser failed for a mixed-domain workload of \
+    let region = parse_hybrid_region(&tokens).unwrap_or_else(|error| {
+        panic!(
+            "hybrid parser failed for a mixed-domain workload of \
                  {count} invocations: {error:?}"
-            )
-        });
+        )
+    });
 
     assert_eq!(region.elements().len(), count);
 
     assert!(
-        region.elements().iter().all(|element| {
-            element.kind() == HybridElementKind::DomainInvocation
-        }),
+        region
+            .elements()
+            .iter()
+            .all(|element| { element.kind() == HybridElementKind::DomainInvocation }),
         "domain-qualified calls must remain recognizable across domain names"
     );
 
@@ -467,12 +361,9 @@ fn handles_configurable_nested_control_constructs() {
     let depth = workload_from_env("ZAMANI_HYBRID_STRESS_NESTING", 256);
     let tokens = nested_control_region_tokens(depth);
 
-    let region = parse_hybrid_region(&tokens)
-        .unwrap_or_else(|error| {
-            panic!(
-                "hybrid parser failed for nested-control depth {depth}: {error:?}"
-            )
-        });
+    let region = parse_hybrid_region(&tokens).unwrap_or_else(|error| {
+        panic!("hybrid parser failed for nested-control depth {depth}: {error:?}")
+    });
 
     if depth == 0 {
         assert!(region.is_empty());
@@ -480,10 +371,7 @@ fn handles_configurable_nested_control_constructs() {
         // The current syntax adapter represents the outer block-bearing
         // construct as one element. It does not create a nested AST here.
         assert_eq!(region.elements().len(), 1);
-        assert_eq!(
-            region.elements()[0].kind(),
-            HybridElementKind::Control
-        );
+        assert_eq!(region.elements()[0].kind(), HybridElementKind::Control);
     }
 }
 
@@ -494,10 +382,8 @@ fn parsing_identical_large_inputs_is_deterministic() {
     let first_tokens = mixed_domain_region_tokens(count);
     let second_tokens = mixed_domain_region_tokens(count);
 
-    let first = parse_hybrid_region(&first_tokens)
-        .expect("first identical input should parse");
-    let second = parse_hybrid_region(&second_tokens)
-        .expect("second identical input should parse");
+    let first = parse_hybrid_region(&first_tokens).expect("first identical input should parse");
+    let second = parse_hybrid_region(&second_tokens).expect("second identical input should parse");
 
     assert_eq!(
         first, second,
@@ -532,18 +418,14 @@ fn reports_a_stable_structured_error_for_malformed_input_near_the_end() {
 
     tokens.insert(
         close_brace_index,
-        Token::borrowed(
-            TokenKind::RightBracket,
-            "]",
-            malformed_span,
-        ),
+        Token::borrowed(TokenKind::RightBracket, "]", malformed_span),
     );
 
-    let first_error = parse_hybrid_region(&tokens)
-        .expect_err("mismatched closing delimiters must be rejected");
+    let first_error =
+        parse_hybrid_region(&tokens).expect_err("mismatched closing delimiters must be rejected");
 
-    let second_error = parse_hybrid_region(&tokens)
-        .expect_err("repeated malformed input must also be rejected");
+    let second_error =
+        parse_hybrid_region(&tokens).expect_err("repeated malformed input must also be rejected");
 
     assert_eq!(
         first_error.kind(),
@@ -571,16 +453,13 @@ fn hybrid_grammar_documents_open_ended_composition() {
     let determinism = include_str!("../../../grammar/spec/determinism.md");
 
     assert!(
-        grammar.contains("hybridDeclaration")
-            && grammar.contains("hybridStatement"),
+        grammar.contains("hybridDeclaration") && grammar.contains("hybridStatement"),
         "the hybrid grammar must retain its declared composition entry points"
     );
 
     assert!(
         architecture.contains("POCO-REAF")
-            || architecture.contains(
-                "Program_Once_Compile_Once_Run_Everywhere_Anywhere_Forever"
-            ),
+            || architecture.contains("Program_Once_Compile_Once_Run_Everywhere_Anywhere_Forever"),
         "the hybrid architecture must document the portability contract"
     );
 

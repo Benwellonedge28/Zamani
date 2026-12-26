@@ -251,11 +251,7 @@ impl PassId {
     pub fn new(value: impl Into<String>) -> Result<Self, RegistryError> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            MAX_PASS_ID_LENGTH,
-            "pass identifier",
-        )?;
+        validate_identifier(&value, MAX_PASS_ID_LENGTH, "pass identifier")?;
 
         Ok(Self(value))
     }
@@ -268,8 +264,7 @@ impl PassId {
     ///
     /// Panics only if the programmer supplies an invalid static identifier.
     pub fn from_static(value: &'static str) -> Self {
-        Self::new(value)
-            .expect("static optimization pass identifier must be valid")
+        Self::new(value).expect("static optimization pass identifier must be valid")
     }
 
     /// Returns the identifier as a string slice.
@@ -331,11 +326,7 @@ pub struct PassVersion {
 
 impl PassVersion {
     /// Creates a pass version.
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -345,12 +336,7 @@ impl PassVersion {
 
     /// Stable version string.
     pub fn as_string(&self) -> String {
-        format!(
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        format!("{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -362,13 +348,7 @@ impl Default for PassVersion {
 
 impl fmt::Display for PassVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -555,58 +535,38 @@ impl PassCapability {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::HandlesEmptyCircuit => "handles_empty_circuit",
-            Self::PreservesUnitarySemantics => {
-                "preserves_unitary_semantics"
-            }
+            Self::PreservesUnitarySemantics => "preserves_unitary_semantics",
             Self::PreservesGlobalPhaseEquivalentSemantics => {
                 "preserves_global_phase_equivalent_semantics"
             }
-            Self::PreservesMeasurementSemantics => {
-                "preserves_measurement_semantics"
-            }
+            Self::PreservesMeasurementSemantics => "preserves_measurement_semantics",
             Self::MayChangeGlobalPhase => "may_change_global_phase",
-            Self::SupportsSymbolicParameters => {
-                "supports_symbolic_parameters"
-            }
-            Self::RequiresBoundParameters => {
-                "requires_bound_parameters"
-            }
+            Self::SupportsSymbolicParameters => "supports_symbolic_parameters",
+            Self::RequiresBoundParameters => "requires_bound_parameters",
             Self::SupportsMeasurements => "supports_measurements",
             Self::SupportsReset => "supports_reset",
-            Self::SupportsClassicalControl => {
-                "supports_classical_control"
-            }
+            Self::SupportsClassicalControl => "supports_classical_control",
             Self::SupportsControlFlow => "supports_control_flow",
-            Self::SupportsMultiQubitOperations => {
-                "supports_multi_qubit_operations"
-            }
+            Self::SupportsMultiQubitOperations => "supports_multi_qubit_operations",
             Self::PerformsSynthesis => "performs_synthesis",
             Self::MayIntroduceOperations => "may_introduce_operations",
             Self::MayRemoveOperations => "may_remove_operations",
             Self::MayChangeDepth => "may_change_depth",
             Self::MayChangeWidth => "may_change_width",
-            Self::MayChangeTwoQubitCount => {
-                "may_change_two_qubit_count"
-            }
+            Self::MayChangeTwoQubitCount => "may_change_two_qubit_count",
             Self::MayChangeTCount => "may_change_t_count",
             Self::MayChangeTDepth => "may_change_t_depth",
             Self::TargetIndependent => "target_independent",
-            Self::RequiresTargetGateSet => {
-                "requires_target_gate_set"
-            }
+            Self::RequiresTargetGateSet => "requires_target_gate_set",
             Self::Expensive => "expensive",
             Self::Aggressive => "aggressive",
             Self::Deterministic => "deterministic",
             Self::UsesRandomness => "uses_randomness",
-            Self::SupportsDeterministicSeed => {
-                "supports_deterministic_seed"
-            }
+            Self::SupportsDeterministicSeed => "supports_deterministic_seed",
             Self::FixedPointSafe => "fixed_point_safe",
             Self::SingleShotRecommended => "single_shot_recommended",
             Self::ParallelSafe => "parallel_safe",
-            Self::RequiresExclusiveCircuitAccess => {
-                "requires_exclusive_circuit_access"
-            }
+            Self::RequiresExclusiveCircuitAccess => "requires_exclusive_circuit_access",
         }
     }
 }
@@ -744,11 +704,7 @@ impl PassDescriptor {
         let name = name.into();
         let description = description.into();
 
-        validate_text(
-            &name,
-            MAX_PASS_NAME_LENGTH,
-            "pass name",
-        )?;
+        validate_text(&name, MAX_PASS_NAME_LENGTH, "pass name")?;
 
         validate_text(
             &description,
@@ -798,9 +754,7 @@ impl PassDescriptor {
     }
 
     /// Returns all capabilities.
-    pub fn capabilities(
-        &self,
-    ) -> impl Iterator<Item = PassCapability> + '_ {
+    pub fn capabilities(&self) -> impl Iterator<Item = PassCapability> + '_ {
         self.capabilities.iter().copied()
     }
 
@@ -835,37 +789,25 @@ impl PassDescriptor {
     }
 
     /// Sets the category.
-    pub fn with_category(
-        mut self,
-        category: PassCategory,
-    ) -> Self {
+    pub fn with_category(mut self, category: PassCategory) -> Self {
         self.category = category;
         self
     }
 
     /// Adds a capability.
-    pub fn with_capability(
-        mut self,
-        capability: PassCapability,
-    ) -> Self {
+    pub fn with_capability(mut self, capability: PassCapability) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Adds a target family.
-    pub fn with_target(
-        mut self,
-        target: PassTarget,
-    ) -> Self {
+    pub fn with_target(mut self, target: PassTarget) -> Self {
         self.targets.insert(target);
         self
     }
 
     /// Replaces the complete target set.
-    pub fn with_targets<I>(
-        mut self,
-        targets: I,
-    ) -> Self
+    pub fn with_targets<I>(mut self, targets: I) -> Self
     where
         I: IntoIterator<Item = PassTarget>,
     {
@@ -879,28 +821,21 @@ impl PassDescriptor {
     }
 
     /// Adds an alias.
-    pub fn with_alias(
-        mut self,
-        alias: impl Into<String>,
-    ) -> Result<Self, RegistryError> {
+    pub fn with_alias(mut self, alias: impl Into<String>) -> Result<Self, RegistryError> {
         let alias = normalize_alias(&alias.into())?;
 
         if self.aliases.len() >= MAX_ALIASES_PER_PASS {
-            return Err(
-                RegistryError::AliasLimitExceeded {
-                    pass: self.id.clone(),
-                    maximum: MAX_ALIASES_PER_PASS,
-                },
-            );
+            return Err(RegistryError::AliasLimitExceeded {
+                pass: self.id.clone(),
+                maximum: MAX_ALIASES_PER_PASS,
+            });
         }
 
         if alias == self.id.as_str() {
-            return Err(
-                RegistryError::AliasEqualsCanonicalId {
-                    pass: self.id.clone(),
-                    alias,
-                },
-            );
+            return Err(RegistryError::AliasEqualsCanonicalId {
+                pass: self.id.clone(),
+                alias,
+            });
         }
 
         self.aliases.insert(alias);
@@ -909,19 +844,14 @@ impl PassDescriptor {
     }
 
     /// Adds a machine-readable tag.
-    pub fn with_tag(
-        mut self,
-        tag: impl Into<String>,
-    ) -> Result<Self, RegistryError> {
+    pub fn with_tag(mut self, tag: impl Into<String>) -> Result<Self, RegistryError> {
         let tag = normalize_tag(&tag.into())?;
 
         if self.tags.len() >= MAX_TAGS_PER_PASS {
-            return Err(
-                RegistryError::TagLimitExceeded {
-                    pass: self.id.clone(),
-                    maximum: MAX_TAGS_PER_PASS,
-                },
-            );
+            return Err(RegistryError::TagLimitExceeded {
+                pass: self.id.clone(),
+                maximum: MAX_TAGS_PER_PASS,
+            });
         }
 
         self.tags.insert(tag);
@@ -942,30 +872,20 @@ impl PassDescriptor {
     }
 
     /// Marks this pass as replaced by another pass.
-    pub fn replaced_by(
-        mut self,
-        replacement: PassId,
-    ) -> Self {
+    pub fn replaced_by(mut self, replacement: PassId) -> Self {
         self.replacement = Some(replacement);
         self.enabled_by_default = false;
         self
     }
 
     /// Returns whether a capability is present.
-    pub fn has_capability(
-        &self,
-        capability: PassCapability,
-    ) -> bool {
+    pub fn has_capability(&self, capability: PassCapability) -> bool {
         self.capabilities.contains(&capability)
     }
 
     /// Returns whether the pass advertises support for a target.
-    pub fn supports_target(
-        &self,
-        target: PassTarget,
-    ) -> bool {
-        self.targets.contains(&target)
-            || self.targets.contains(&PassTarget::Generic)
+    pub fn supports_target(&self, target: PassTarget) -> bool {
+        self.targets.contains(&target) || self.targets.contains(&PassTarget::Generic)
     }
 }
 
@@ -981,14 +901,10 @@ impl PassDescriptor {
 ///
 /// This distinction is important for parallel compilation and for preventing
 /// accidental sharing of mutable pass state between compilations.
-pub type PassFactory =
-    Arc<dyn Fn() -> Box<dyn OptimizationPass> + Send + Sync + 'static>;
+pub type PassFactory = Arc<dyn Fn() -> Box<dyn OptimizationPass> + Send + Sync + 'static>;
 
 impl fmt::Debug for PassFactory {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("PassFactory")
             .finish_non_exhaustive()
@@ -999,10 +915,7 @@ impl PassFactory {
     /// Creates a factory from a closure/function.
     pub fn from_fn<F>(factory: F) -> Self
     where
-        F: Fn() -> Box<dyn OptimizationPass>
-            + Send
-            + Sync
-            + 'static,
+        F: Fn() -> Box<dyn OptimizationPass> + Send + Sync + 'static,
     {
         Arc::new(factory)
     }
@@ -1030,10 +943,7 @@ pub struct PassRegistration {
 }
 
 impl fmt::Debug for PassRegistration {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("PassRegistration")
             .field("descriptor", &self.descriptor)
@@ -1043,10 +953,7 @@ impl fmt::Debug for PassRegistration {
 
 impl PassRegistration {
     /// Creates a pass registration.
-    pub fn new(
-        descriptor: PassDescriptor,
-        factory: PassFactory,
-    ) -> Self {
+    pub fn new(descriptor: PassDescriptor, factory: PassFactory) -> Self {
         Self {
             descriptor,
             factory,
@@ -1064,9 +971,7 @@ impl PassRegistration {
     }
 
     /// Constructs a fresh pass instance.
-    pub fn construct(
-        &self,
-    ) -> Box<dyn OptimizationPass> {
+    pub fn construct(&self) -> Box<dyn OptimizationPass> {
         self.factory.construct()
     }
 }
@@ -1086,37 +991,22 @@ pub enum RegistryError {
     },
 
     /// Text field is invalid.
-    InvalidText {
-        field: &'static str,
-        maximum: usize,
-    },
+    InvalidText { field: &'static str, maximum: usize },
 
     /// Alias is invalid.
-    InvalidAlias {
-        value: String,
-    },
+    InvalidAlias { value: String },
 
     /// Tag is invalid.
-    InvalidTag {
-        value: String,
-    },
+    InvalidTag { value: String },
 
     /// A pass is already registered.
-    DuplicatePass {
-        id: PassId,
-    },
+    DuplicatePass { id: PassId },
 
     /// Alias is already registered.
-    DuplicateAlias {
-        alias: String,
-        existing: PassId,
-    },
+    DuplicateAlias { alias: String, existing: PassId },
 
     /// Alias equals the canonical pass ID.
-    AliasEqualsCanonicalId {
-        pass: PassId,
-        alias: String,
-    },
+    AliasEqualsCanonicalId { pass: PassId, alias: String },
 
     /// Alias belongs to another pass.
     AliasConflict {
@@ -1126,55 +1016,32 @@ pub enum RegistryError {
     },
 
     /// Pass count exceeds registry capacity.
-    RegistryCapacityExceeded {
-        maximum: usize,
-    },
+    RegistryCapacityExceeded { maximum: usize },
 
     /// Alias count exceeds registry capacity.
-    AliasCapacityExceeded {
-        maximum: usize,
-    },
+    AliasCapacityExceeded { maximum: usize },
 
     /// One pass has too many aliases.
-    AliasLimitExceeded {
-        pass: PassId,
-        maximum: usize,
-    },
+    AliasLimitExceeded { pass: PassId, maximum: usize },
 
     /// One pass has too many tags.
-    TagLimitExceeded {
-        pass: PassId,
-        maximum: usize,
-    },
+    TagLimitExceeded { pass: PassId, maximum: usize },
 
     /// Requested pass does not exist.
-    PassNotFound {
-        name: String,
-    },
+    PassNotFound { name: String },
 
     /// Alias resolves to a missing pass.
-    BrokenAlias {
-        alias: String,
-        target: PassId,
-    },
+    BrokenAlias { alias: String, target: PassId },
 
     /// Replacement target does not exist.
-    MissingReplacement {
-        pass: PassId,
-        replacement: PassId,
-    },
+    MissingReplacement { pass: PassId, replacement: PassId },
 
     /// Registry contains an inconsistent alias mapping.
-    RegistryInvariantViolation {
-        message: &'static str,
-    },
+    RegistryInvariantViolation { message: &'static str },
 }
 
 impl fmt::Display for RegistryError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier {
                 field,
@@ -1185,13 +1052,9 @@ impl fmt::Display for RegistryError {
                 "invalid {field} `{value}`; maximum length is {maximum}"
             ),
 
-            Self::InvalidText {
-                field,
-                maximum,
-            } => write!(
-                formatter,
-                "invalid {field}; maximum length is {maximum}"
-            ),
+            Self::InvalidText { field, maximum } => {
+                write!(formatter, "invalid {field}; maximum length is {maximum}")
+            }
 
             Self::InvalidAlias { value } => {
                 write!(formatter, "invalid pass alias `{value}`")
@@ -1205,10 +1068,7 @@ impl fmt::Display for RegistryError {
                 write!(formatter, "optimization pass `{id}` is already registered")
             }
 
-            Self::DuplicateAlias {
-                alias,
-                existing,
-            } => write!(
+            Self::DuplicateAlias { alias, existing } => write!(
                 formatter,
                 "alias `{alias}` is already registered for pass `{existing}`"
             ),
@@ -1242,10 +1102,9 @@ impl fmt::Display for RegistryError {
                 "pass `{pass}` exceeds maximum aliases per pass: {maximum}"
             ),
 
-            Self::TagLimitExceeded { pass, maximum } => write!(
-                formatter,
-                "pass `{pass}` exceeds maximum tags: {maximum}"
-            ),
+            Self::TagLimitExceeded { pass, maximum } => {
+                write!(formatter, "pass `{pass}` exceeds maximum tags: {maximum}")
+            }
 
             Self::PassNotFound { name } => {
                 write!(formatter, "optimization pass `{name}` was not found")
@@ -1256,16 +1115,16 @@ impl fmt::Display for RegistryError {
                 "alias `{alias}` points to missing pass `{target}`"
             ),
 
-            Self::MissingReplacement {
-                pass,
-                replacement,
-            } => write!(
+            Self::MissingReplacement { pass, replacement } => write!(
                 formatter,
                 "pass `{pass}` declares missing replacement pass `{replacement}`"
             ),
 
             Self::RegistryInvariantViolation { message } => {
-                write!(formatter, "optimization registry invariant violated: {message}")
+                write!(
+                    formatter,
+                    "optimization registry invariant violated: {message}"
+                )
             }
         }
     }
@@ -1301,10 +1160,7 @@ impl Default for RegistryLimits {
 
 impl RegistryLimits {
     /// Creates registry limits.
-    pub const fn new(
-        max_passes: usize,
-        max_aliases: usize,
-    ) -> Self {
+    pub const fn new(max_passes: usize, max_aliases: usize) -> Self {
         Self {
             max_passes,
             max_aliases,
@@ -1314,19 +1170,11 @@ impl RegistryLimits {
     /// Validates the limits.
     pub fn validate(self) -> Result<Self, RegistryError> {
         if self.max_passes == 0 {
-            return Err(
-                RegistryError::RegistryCapacityExceeded {
-                    maximum: 0,
-                },
-            );
+            return Err(RegistryError::RegistryCapacityExceeded { maximum: 0 });
         }
 
         if self.max_aliases == 0 {
-            return Err(
-                RegistryError::AliasCapacityExceeded {
-                    maximum: 0,
-                },
-            );
+            return Err(RegistryError::AliasCapacityExceeded { maximum: 0 });
         }
 
         Ok(self)
@@ -1367,28 +1215,18 @@ impl PassRegistrySnapshot {
 
     /// Resolves a canonical ID or alias.
     pub fn resolve(&self, name: &str) -> Option<&PassRegistration> {
-        let canonical = resolve_name(
-            name,
-            &self.registrations,
-            &self.aliases,
-        )?;
+        let canonical = resolve_name(name, &self.registrations, &self.aliases)?;
 
         self.registrations.get(canonical)
     }
 
     /// Returns metadata for a pass.
-    pub fn descriptor(
-        &self,
-        name: &str,
-    ) -> Option<&PassDescriptor> {
+    pub fn descriptor(&self, name: &str) -> Option<&PassDescriptor> {
         self.resolve(name).map(PassRegistration::descriptor)
     }
 
     /// Constructs a pass by ID or alias.
-    pub fn construct(
-        &self,
-        name: &str,
-    ) -> Result<Box<dyn OptimizationPass>, RegistryError> {
+    pub fn construct(&self, name: &str) -> Result<Box<dyn OptimizationPass>, RegistryError> {
         self.resolve(name)
             .map(PassRegistration::construct)
             .ok_or_else(|| RegistryError::PassNotFound {
@@ -1397,85 +1235,53 @@ impl PassRegistrySnapshot {
     }
 
     /// Iterates over registrations in deterministic canonical-ID order.
-    pub fn registrations(
-        &self,
-    ) -> impl Iterator<Item = &PassRegistration> {
+    pub fn registrations(&self) -> impl Iterator<Item = &PassRegistration> {
         self.registrations.values()
     }
 
     /// Iterates over pass descriptors.
-    pub fn descriptors(
-        &self,
-    ) -> impl Iterator<Item = &PassDescriptor> {
+    pub fn descriptors(&self) -> impl Iterator<Item = &PassDescriptor> {
         self.registrations
             .values()
             .map(PassRegistration::descriptor)
     }
 
     /// Returns the canonical pass IDs.
-    pub fn pass_ids(
-        &self,
-    ) -> impl Iterator<Item = &PassId> {
+    pub fn pass_ids(&self) -> impl Iterator<Item = &PassId> {
         self.registrations.keys()
     }
 
     /// Returns aliases in deterministic order.
-    pub fn aliases(
-        &self,
-    ) -> impl Iterator<Item = (&str, &PassId)> {
-        self.aliases
-            .iter()
-            .map(|(alias, id)| (alias.as_str(), id))
+    pub fn aliases(&self) -> impl Iterator<Item = (&str, &PassId)> {
+        self.aliases.iter().map(|(alias, id)| (alias.as_str(), id))
     }
 
     /// Finds all passes belonging to a category.
-    pub fn by_category(
-        &self,
-        category: PassCategory,
-    ) -> Vec<&PassRegistration> {
+    pub fn by_category(&self, category: PassCategory) -> Vec<&PassRegistration> {
         self.registrations
             .values()
-            .filter(|registration| {
-                registration.descriptor().category() == category
-            })
+            .filter(|registration| registration.descriptor().category() == category)
             .collect()
     }
 
     /// Finds all passes supporting a target.
-    pub fn by_target(
-        &self,
-        target: PassTarget,
-    ) -> Vec<&PassRegistration> {
+    pub fn by_target(&self, target: PassTarget) -> Vec<&PassRegistration> {
         self.registrations
             .values()
-            .filter(|registration| {
-                registration
-                    .descriptor()
-                    .supports_target(target)
-            })
+            .filter(|registration| registration.descriptor().supports_target(target))
             .collect()
     }
 
     /// Finds all passes containing a capability.
-    pub fn by_capability(
-        &self,
-        capability: PassCapability,
-    ) -> Vec<&PassRegistration> {
+    pub fn by_capability(&self, capability: PassCapability) -> Vec<&PassRegistration> {
         self.registrations
             .values()
-            .filter(|registration| {
-                registration
-                    .descriptor()
-                    .has_capability(capability)
-            })
+            .filter(|registration| registration.descriptor().has_capability(capability))
             .collect()
     }
 
     /// Finds all passes containing a tag.
-    pub fn by_tag(
-        &self,
-        tag: &str,
-    ) -> Vec<&PassRegistration> {
+    pub fn by_tag(&self, tag: &str) -> Vec<&PassRegistration> {
         self.registrations
             .values()
             .filter(|registration| {
@@ -1522,9 +1328,7 @@ impl PassRegistry {
     }
 
     /// Creates an empty registry with explicit resource limits.
-    pub fn with_limits(
-        limits: RegistryLimits,
-    ) -> Result<Self, RegistryError> {
+    pub fn with_limits(limits: RegistryLimits) -> Result<Self, RegistryError> {
         Ok(Self {
             registrations: BTreeMap::new(),
             aliases: BTreeMap::new(),
@@ -1556,49 +1360,35 @@ impl PassRegistry {
     ///
     /// Registration is atomic: if validation fails, the registry remains
     /// unchanged.
-    pub fn register(
-        &mut self,
-        registration: PassRegistration,
-    ) -> Result<(), RegistryError> {
+    pub fn register(&mut self, registration: PassRegistration) -> Result<(), RegistryError> {
         let descriptor = registration.descriptor();
 
         let id = descriptor.id().clone();
 
         if self.registrations.contains_key(&id) {
-            return Err(
-                RegistryError::DuplicatePass { id },
-            );
+            return Err(RegistryError::DuplicatePass { id });
         }
 
         if self.registrations.len() >= self.limits.max_passes {
-            return Err(
-                RegistryError::RegistryCapacityExceeded {
-                    maximum: self.limits.max_passes,
-                },
-            );
+            return Err(RegistryError::RegistryCapacityExceeded {
+                maximum: self.limits.max_passes,
+            });
         }
 
-        self.validate_aliases_for_registration(
-            descriptor,
-        )?;
+        self.validate_aliases_for_registration(descriptor)?;
 
         if let Some(replacement) = descriptor.replacement() {
             if replacement == descriptor.id() {
-                return Err(
-                    RegistryError::MissingReplacement {
-                        pass: id,
-                        replacement: replacement.clone(),
-                    },
-                );
+                return Err(RegistryError::MissingReplacement {
+                    pass: id,
+                    replacement: replacement.clone(),
+                });
             }
         }
 
         // Insert the canonical registration only after all validation has
         // succeeded. This preserves atomicity.
-        self.registrations.insert(
-            id.clone(),
-            registration,
-        );
+        self.registrations.insert(id.clone(), registration);
 
         // Alias insertion cannot fail after the previous validation unless
         // this method's invariants are violated. Keep the operation explicit
@@ -1613,10 +1403,7 @@ impl PassRegistry {
             .collect::<Vec<_>>();
 
         for alias in aliases {
-            if self.aliases.insert(
-                alias.clone(),
-                id.clone(),
-            ).is_some() {
+            if self.aliases.insert(alias.clone(), id.clone()).is_some() {
                 // Roll back rather than leaving a partially registered pass.
                 for inserted_alias in self
                     .registrations
@@ -1630,12 +1417,9 @@ impl PassRegistry {
 
                 self.registrations.remove(&id);
 
-                return Err(
-                    RegistryError::RegistryInvariantViolation {
-                        message:
-                            "alias insertion unexpectedly replaced an existing alias",
-                    },
-                );
+                return Err(RegistryError::RegistryInvariantViolation {
+                    message: "alias insertion unexpectedly replaced an existing alias",
+                });
             }
         }
 
@@ -1645,10 +1429,7 @@ impl PassRegistry {
     /// Registers several passes atomically.
     ///
     /// If any registration fails, none of the registrations are committed.
-    pub fn register_all<I>(
-        &mut self,
-        registrations: I,
-    ) -> Result<(), RegistryError>
+    pub fn register_all<I>(&mut self, registrations: I) -> Result<(), RegistryError>
     where
         I: IntoIterator<Item = PassRegistration>,
     {
@@ -1667,10 +1448,7 @@ impl PassRegistry {
     ///
     /// Removing a pass is explicit and therefore cannot accidentally happen
     /// during normal lookup.
-    pub fn unregister(
-        &mut self,
-        name: &str,
-    ) -> Result<PassRegistration, RegistryError> {
+    pub fn unregister(&mut self, name: &str) -> Result<PassRegistration, RegistryError> {
         let id = self
             .resolve_id(name)
             .cloned()
@@ -1678,15 +1456,11 @@ impl PassRegistry {
                 name: name.to_string(),
             })?;
 
-        let registration = self
-            .registrations
-            .remove(&id)
-            .ok_or_else(|| {
-                RegistryError::RegistryInvariantViolation {
-                    message:
-                        "resolved pass ID disappeared before unregister",
-                }
-            })?;
+        let registration = self.registrations.remove(&id).ok_or_else(|| {
+            RegistryError::RegistryInvariantViolation {
+                message: "resolved pass ID disappeared before unregister",
+            }
+        })?;
 
         let aliases = registration
             .descriptor()
@@ -1706,18 +1480,13 @@ impl PassRegistry {
     /// Replacement is allowed only when the canonical ID is identical.
     /// Changing a canonical ID must be represented as unregister/register or
     /// by an explicit alias migration.
-    pub fn replace(
-        &mut self,
-        registration: PassRegistration,
-    ) -> Result<(), RegistryError> {
+    pub fn replace(&mut self, registration: PassRegistration) -> Result<(), RegistryError> {
         let id = registration.descriptor().id().clone();
 
         if !self.registrations.contains_key(&id) {
-            return Err(
-                RegistryError::PassNotFound {
-                    name: id.to_string(),
-                },
-            );
+            return Err(RegistryError::PassNotFound {
+                name: id.to_string(),
+            });
         }
 
         let mut staged = self.clone();
@@ -1731,28 +1500,18 @@ impl PassRegistry {
     }
 
     /// Returns a registration by canonical ID or alias.
-    pub fn get(
-        &self,
-        name: &str,
-    ) -> Option<&PassRegistration> {
+    pub fn get(&self, name: &str) -> Option<&PassRegistration> {
         let id = self.resolve_id(name)?;
         self.registrations.get(id)
     }
 
     /// Returns a descriptor by canonical ID or alias.
-    pub fn descriptor(
-        &self,
-        name: &str,
-    ) -> Option<&PassDescriptor> {
-        self.get(name)
-            .map(PassRegistration::descriptor)
+    pub fn descriptor(&self, name: &str) -> Option<&PassDescriptor> {
+        self.get(name).map(PassRegistration::descriptor)
     }
 
     /// Constructs a fresh pass instance by canonical ID or alias.
-    pub fn construct(
-        &self,
-        name: &str,
-    ) -> Result<Box<dyn OptimizationPass>, RegistryError> {
+    pub fn construct(&self, name: &str) -> Result<Box<dyn OptimizationPass>, RegistryError> {
         self.get(name)
             .map(PassRegistration::construct)
             .ok_or_else(|| RegistryError::PassNotFound {
@@ -1761,18 +1520,12 @@ impl PassRegistry {
     }
 
     /// Returns whether a canonical ID or alias exists.
-    pub fn contains(
-        &self,
-        name: &str,
-    ) -> bool {
+    pub fn contains(&self, name: &str) -> bool {
         self.get(name).is_some()
     }
 
     /// Resolves a canonical ID or alias to a canonical ID.
-    pub fn resolve_id(
-        &self,
-        name: &str,
-    ) -> Option<&PassId> {
+    pub fn resolve_id(&self, name: &str) -> Option<&PassId> {
         let normalized = normalize_lookup_name(name).ok()?;
 
         if let Some(id) = self.aliases.get(&normalized) {
@@ -1785,85 +1538,53 @@ impl PassRegistry {
     }
 
     /// Returns all registered pass IDs in deterministic order.
-    pub fn pass_ids(
-        &self,
-    ) -> impl Iterator<Item = &PassId> {
+    pub fn pass_ids(&self) -> impl Iterator<Item = &PassId> {
         self.registrations.keys()
     }
 
     /// Returns all registrations in deterministic order.
-    pub fn registrations(
-        &self,
-    ) -> impl Iterator<Item = &PassRegistration> {
+    pub fn registrations(&self) -> impl Iterator<Item = &PassRegistration> {
         self.registrations.values()
     }
 
     /// Returns all descriptors.
-    pub fn descriptors(
-        &self,
-    ) -> impl Iterator<Item = &PassDescriptor> {
+    pub fn descriptors(&self) -> impl Iterator<Item = &PassDescriptor> {
         self.registrations
             .values()
             .map(PassRegistration::descriptor)
     }
 
     /// Returns all aliases.
-    pub fn aliases(
-        &self,
-    ) -> impl Iterator<Item = (&str, &PassId)> {
-        self.aliases
-            .iter()
-            .map(|(alias, id)| (alias.as_str(), id))
+    pub fn aliases(&self) -> impl Iterator<Item = (&str, &PassId)> {
+        self.aliases.iter().map(|(alias, id)| (alias.as_str(), id))
     }
 
     /// Finds passes by category.
-    pub fn by_category(
-        &self,
-        category: PassCategory,
-    ) -> Vec<&PassRegistration> {
+    pub fn by_category(&self, category: PassCategory) -> Vec<&PassRegistration> {
         self.registrations
             .values()
-            .filter(|registration| {
-                registration.descriptor().category() == category
-            })
+            .filter(|registration| registration.descriptor().category() == category)
             .collect()
     }
 
     /// Finds passes by target family.
-    pub fn by_target(
-        &self,
-        target: PassTarget,
-    ) -> Vec<&PassRegistration> {
+    pub fn by_target(&self, target: PassTarget) -> Vec<&PassRegistration> {
         self.registrations
             .values()
-            .filter(|registration| {
-                registration
-                    .descriptor()
-                    .supports_target(target)
-            })
+            .filter(|registration| registration.descriptor().supports_target(target))
             .collect()
     }
 
     /// Finds passes by capability.
-    pub fn by_capability(
-        &self,
-        capability: PassCapability,
-    ) -> Vec<&PassRegistration> {
+    pub fn by_capability(&self, capability: PassCapability) -> Vec<&PassRegistration> {
         self.registrations
             .values()
-            .filter(|registration| {
-                registration
-                    .descriptor()
-                    .has_capability(capability)
-            })
+            .filter(|registration| registration.descriptor().has_capability(capability))
             .collect()
     }
 
     /// Finds passes by tag.
-    pub fn by_tag(
-        &self,
-        tag: &str,
-    ) -> Vec<&PassRegistration> {
+    pub fn by_tag(&self, tag: &str) -> Vec<&PassRegistration> {
         let tag = match normalize_tag(tag) {
             Ok(value) => value,
             Err(_) => return Vec::new(),
@@ -1881,9 +1602,7 @@ impl PassRegistry {
     }
 
     /// Returns stable passes intended for automatic selection.
-    pub fn automatic_passes(
-        &self,
-    ) -> Vec<&PassRegistration> {
+    pub fn automatic_passes(&self) -> Vec<&PassRegistration> {
         self.registrations
             .values()
             .filter(|registration| {
@@ -1897,59 +1616,39 @@ impl PassRegistry {
     }
 
     /// Returns deprecated passes.
-    pub fn deprecated_passes(
-        &self,
-    ) -> Vec<&PassRegistration> {
+    pub fn deprecated_passes(&self) -> Vec<&PassRegistration> {
         self.registrations
             .values()
-            .filter(|registration| {
-                registration
-                    .descriptor()
-                    .replacement()
-                    .is_some()
-            })
+            .filter(|registration| registration.descriptor().replacement().is_some())
             .collect()
     }
 
     /// Validates all registry invariants.
     pub fn validate(&self) -> Result<(), RegistryError> {
         if self.registrations.len() > self.limits.max_passes {
-            return Err(
-                RegistryError::RegistryInvariantViolation {
-                    message:
-                        "pass count exceeds configured registry limit",
-                },
-            );
+            return Err(RegistryError::RegistryInvariantViolation {
+                message: "pass count exceeds configured registry limit",
+            });
         }
 
         if self.aliases.len() > self.limits.max_aliases {
-            return Err(
-                RegistryError::RegistryInvariantViolation {
-                    message:
-                        "alias count exceeds configured registry limit",
-                },
-            );
+            return Err(RegistryError::RegistryInvariantViolation {
+                message: "alias count exceeds configured registry limit",
+            });
         }
 
         for (alias, target) in &self.aliases {
             if !self.registrations.contains_key(target) {
-                return Err(
-                    RegistryError::BrokenAlias {
-                        alias: alias.clone(),
-                        target: target.clone(),
-                    },
-                );
+                return Err(RegistryError::BrokenAlias {
+                    alias: alias.clone(),
+                    target: target.clone(),
+                });
             }
 
-            if self.registrations.contains_key(
-                &PassId(alias.clone()),
-            ) {
-                return Err(
-                    RegistryError::RegistryInvariantViolation {
-                        message:
-                            "alias collides with a canonical pass ID",
-                    },
-                );
+            if self.registrations.contains_key(&PassId(alias.clone())) {
+                return Err(RegistryError::RegistryInvariantViolation {
+                    message: "alias collides with a canonical pass ID",
+                });
             }
         }
 
@@ -1958,45 +1657,35 @@ impl PassRegistry {
 
             for alias in descriptor.aliases() {
                 match self.aliases.get(alias) {
-                    Some(target)
-                        if target == descriptor.id() => {}
+                    Some(target) if target == descriptor.id() => {}
 
                     Some(_) => {
-                        return Err(
-                            RegistryError::AliasConflict {
-                                alias: alias.to_string(),
-                                requested: descriptor.id().clone(),
-                                existing: self.aliases
-                                    .get(alias)
-                                    .expect(
-                                        "alias was checked above",
-                                    )
-                                    .clone(),
-                            },
-                        );
+                        return Err(RegistryError::AliasConflict {
+                            alias: alias.to_string(),
+                            requested: descriptor.id().clone(),
+                            existing: self
+                                .aliases
+                                .get(alias)
+                                .expect("alias was checked above")
+                                .clone(),
+                        });
                     }
 
                     None => {
-                        return Err(
-                            RegistryError::BrokenAlias {
-                                alias: alias.to_string(),
-                                target: descriptor.id().clone(),
-                            },
-                        );
+                        return Err(RegistryError::BrokenAlias {
+                            alias: alias.to_string(),
+                            target: descriptor.id().clone(),
+                        });
                     }
                 }
             }
 
-            if let Some(replacement) =
-                descriptor.replacement()
-            {
+            if let Some(replacement) = descriptor.replacement() {
                 if !self.registrations.contains_key(replacement) {
-                    return Err(
-                        RegistryError::MissingReplacement {
-                            pass: descriptor.id().clone(),
-                            replacement: replacement.clone(),
-                        },
-                    );
+                    return Err(RegistryError::MissingReplacement {
+                        pass: descriptor.id().clone(),
+                        replacement: replacement.clone(),
+                    });
                 }
             }
         }
@@ -2021,9 +1710,7 @@ impl PassRegistry {
     }
 
     /// Creates a registry containing the supplied registrations.
-    pub fn from_registrations<I>(
-        registrations: I,
-    ) -> Result<Self, RegistryError>
+    pub fn from_registrations<I>(registrations: I) -> Result<Self, RegistryError>
     where
         I: IntoIterator<Item = PassRegistration>,
     {
@@ -2036,43 +1723,29 @@ impl PassRegistry {
         &self,
         descriptor: &PassDescriptor,
     ) -> Result<(), RegistryError> {
-        let aliases = descriptor
-            .aliases()
-            .collect::<Vec<_>>();
+        let aliases = descriptor.aliases().collect::<Vec<_>>();
 
-        let projected_alias_count = self
-            .aliases
-            .len()
-            .checked_add(aliases.len())
-            .ok_or(
-                RegistryError::AliasCapacityExceeded {
-                    maximum: self.limits.max_aliases,
-                },
-            )?;
+        let projected_alias_count = self.aliases.len().checked_add(aliases.len()).ok_or(
+            RegistryError::AliasCapacityExceeded {
+                maximum: self.limits.max_aliases,
+            },
+        )?;
 
-        if projected_alias_count
-            > self.limits.max_aliases
-        {
-            return Err(
-                RegistryError::AliasCapacityExceeded {
-                    maximum: self.limits.max_aliases,
-                },
-            );
+        if projected_alias_count > self.limits.max_aliases {
+            return Err(RegistryError::AliasCapacityExceeded {
+                maximum: self.limits.max_aliases,
+            });
         }
 
         for alias in aliases {
             if alias == descriptor.id().as_str() {
-                return Err(
-                    RegistryError::AliasEqualsCanonicalId {
-                        pass: descriptor.id().clone(),
-                        alias: alias.to_string(),
-                    },
-                );
+                return Err(RegistryError::AliasEqualsCanonicalId {
+                    pass: descriptor.id().clone(),
+                    alias: alias.to_string(),
+                });
             }
 
-            if self.registrations.keys().any(|id| {
-                id.as_str() == alias
-            }) {
+            if self.registrations.keys().any(|id| id.as_str() == alias) {
                 let existing = self
                     .registrations
                     .keys()
@@ -2080,23 +1753,19 @@ impl PassRegistry {
                     .expect("canonical ID was found above")
                     .clone();
 
-                return Err(
-                    RegistryError::AliasConflict {
-                        alias: alias.to_string(),
-                        requested: descriptor.id().clone(),
-                        existing,
-                    },
-                );
+                return Err(RegistryError::AliasConflict {
+                    alias: alias.to_string(),
+                    requested: descriptor.id().clone(),
+                    existing,
+                });
             }
 
             if let Some(existing) = self.aliases.get(alias) {
-                return Err(
-                    RegistryError::AliasConflict {
-                        alias: alias.to_string(),
-                        requested: descriptor.id().clone(),
-                        existing: existing.clone(),
-                    },
-                );
+                return Err(RegistryError::AliasConflict {
+                    alias: alias.to_string(),
+                    requested: descriptor.id().clone(),
+                    existing: existing.clone(),
+                });
             }
         }
 
@@ -2117,12 +1786,7 @@ pub fn register_pass(
     descriptor: PassDescriptor,
     factory: PassFactory,
 ) -> Result<(), RegistryError> {
-    registry.register(
-        PassRegistration::new(
-            descriptor,
-            factory,
-        ),
-    )
+    registry.register(PassRegistration::new(descriptor, factory))
 }
 
 /// Registers multiple passes atomically.
@@ -2170,70 +1834,49 @@ impl PassQuery {
     }
 
     /// Restricts the query to one category.
-    pub const fn category(
-        mut self,
-        category: PassCategory,
-    ) -> Self {
+    pub const fn category(mut self, category: PassCategory) -> Self {
         self.category = Some(category);
         self
     }
 
     /// Restricts the query to one capability.
-    pub const fn capability(
-        mut self,
-        capability: PassCapability,
-    ) -> Self {
+    pub const fn capability(mut self, capability: PassCapability) -> Self {
         self.capability = Some(capability);
         self
     }
 
     /// Restricts the query to one target.
-    pub const fn target(
-        mut self,
-        target: PassTarget,
-    ) -> Self {
+    pub const fn target(mut self, target: PassTarget) -> Self {
         self.target = Some(target);
         self
     }
 
     /// Restricts the query to a tag.
-    pub fn tag(
-        mut self,
-        tag: impl Into<String>,
-    ) -> Result<Self, RegistryError> {
+    pub fn tag(mut self, tag: impl Into<String>) -> Result<Self, RegistryError> {
         self.tag = Some(normalize_tag(&tag.into())?);
         Ok(self)
     }
 
     /// Requires stable passes.
-    pub const fn stable_only(
-        mut self,
-    ) -> Self {
+    pub const fn stable_only(mut self) -> Self {
         self.stable_only = true;
         self
     }
 
     /// Requires automatic/default passes.
-    pub const fn automatic_only(
-        mut self,
-    ) -> Self {
+    pub const fn automatic_only(mut self) -> Self {
         self.automatic_only = true;
         self
     }
 
     /// Allows deprecated/replaced passes.
-    pub const fn include_deprecated(
-        mut self,
-    ) -> Self {
+    pub const fn include_deprecated(mut self) -> Self {
         self.include_deprecated = true;
         self
     }
 
     /// Executes the query.
-    pub fn execute<'a>(
-        &self,
-        registry: &'a PassRegistry,
-    ) -> Vec<&'a PassRegistration> {
+    pub fn execute<'a>(&self, registry: &'a PassRegistry) -> Vec<&'a PassRegistration> {
         registry
             .registrations()
             .filter(|registration| {
@@ -2258,29 +1901,20 @@ impl PassQuery {
                 }
 
                 if let Some(tag) = &self.tag {
-                    if !descriptor
-                        .tags()
-                        .any(|candidate| candidate == tag)
-                    {
+                    if !descriptor.tags().any(|candidate| candidate == tag) {
                         return false;
                     }
                 }
 
-                if self.stable_only
-                    && !descriptor.is_stable()
-                {
+                if self.stable_only && !descriptor.is_stable() {
                     return false;
                 }
 
-                if self.automatic_only
-                    && !descriptor.enabled_by_default()
-                {
+                if self.automatic_only && !descriptor.enabled_by_default() {
                     return false;
                 }
 
-                if !self.include_deprecated
-                    && descriptor.replacement().is_some()
-                {
+                if !self.include_deprecated && descriptor.replacement().is_some() {
                     return false;
                 }
 
@@ -2304,139 +1938,84 @@ fn validate_identifier(
         || value.trim() != value
         || value.chars().any(char::is_whitespace)
     {
-        return Err(
-            RegistryError::InvalidIdentifier {
-                field,
-                value: value.to_string(),
-                maximum,
-            },
-        );
+        return Err(RegistryError::InvalidIdentifier {
+            field,
+            value: value.to_string(),
+            maximum,
+        });
     }
 
-    if value.starts_with('.')
-        || value.ends_with('.')
-        || value.contains("..")
-    {
-        return Err(
-            RegistryError::InvalidIdentifier {
-                field,
-                value: value.to_string(),
-                maximum,
-            },
-        );
+    if value.starts_with('.') || value.ends_with('.') || value.contains("..") {
+        return Err(RegistryError::InvalidIdentifier {
+            field,
+            value: value.to_string(),
+            maximum,
+        });
     }
 
     if !value
         .chars()
-        .all(|character| {
-            character.is_ascii_alphanumeric()
-                || matches!(
-                    character,
-                    '_' | '-' | '.'
-                )
-        })
+        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.'))
     {
-        return Err(
-            RegistryError::InvalidIdentifier {
-                field,
-                value: value.to_string(),
-                maximum,
-            },
-        );
+        return Err(RegistryError::InvalidIdentifier {
+            field,
+            value: value.to_string(),
+            maximum,
+        });
     }
 
     Ok(())
 }
 
-fn validate_text(
-    value: &str,
-    maximum: usize,
-    field: &'static str,
-) -> Result<(), RegistryError> {
-    if value.is_empty()
-        || value.len() > maximum
-        || value.trim() != value
-    {
-        return Err(
-            RegistryError::InvalidText {
-                field,
-                maximum,
-            },
-        );
+fn validate_text(value: &str, maximum: usize, field: &'static str) -> Result<(), RegistryError> {
+    if value.is_empty() || value.len() > maximum || value.trim() != value {
+        return Err(RegistryError::InvalidText { field, maximum });
     }
 
     Ok(())
 }
 
-fn normalize_alias(
-    value: &str,
-) -> Result<String, RegistryError> {
-    let normalized = value
-        .trim()
-        .to_ascii_lowercase();
+fn normalize_alias(value: &str) -> Result<String, RegistryError> {
+    let normalized = value.trim().to_ascii_lowercase();
 
-    validate_identifier(
-        &normalized,
-        MAX_PASS_ALIAS_LENGTH,
-        "pass alias",
-    )
-    .map_err(|_| RegistryError::InvalidAlias {
-        value: value.to_string(),
+    validate_identifier(&normalized, MAX_PASS_ALIAS_LENGTH, "pass alias").map_err(|_| {
+        RegistryError::InvalidAlias {
+            value: value.to_string(),
+        }
     })?;
 
     Ok(normalized)
 }
 
-fn normalize_tag(
-    value: &str,
-) -> Result<String, RegistryError> {
-    let normalized = value
-        .trim()
-        .to_ascii_lowercase();
+fn normalize_tag(value: &str) -> Result<String, RegistryError> {
+    let normalized = value.trim().to_ascii_lowercase();
 
     if normalized.is_empty()
         || normalized.len() > MAX_PASS_ALIAS_LENGTH
         || normalized.contains(char::is_whitespace)
         || !normalized.chars().all(|character| {
-            character.is_ascii_alphanumeric()
-                || matches!(
-                    character,
-                    '_' | '-' | '.'
-                )
+            character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
         })
     {
-        return Err(
-            RegistryError::InvalidTag {
-                value: value.to_string(),
-            },
-        );
+        return Err(RegistryError::InvalidTag {
+            value: value.to_string(),
+        });
     }
 
     Ok(normalized)
 }
 
-fn normalize_lookup_name(
-    value: &str,
-) -> Result<String, RegistryError> {
-    let normalized = value
-        .trim()
-        .to_ascii_lowercase();
+fn normalize_lookup_name(value: &str) -> Result<String, RegistryError> {
+    let normalized = value.trim().to_ascii_lowercase();
 
-    validate_identifier(
-        &normalized,
-        MAX_PASS_ID_LENGTH,
-        "pass lookup name",
-    )?;
+    validate_identifier(&normalized, MAX_PASS_ID_LENGTH, "pass lookup name")?;
 
     Ok(normalized)
 }
 
 fn resolve_name<'a>(
     name: &str,
-    registrations: &'a BTreeMap<
-        PassId,
-        PassRegistration,
-    >,
+    registrations: &'a BTreeMap<PassId, PassRegistration>,
     aliases: &'a BTreeMap<String, PassId>,
 ) -> Option<&'a PassId> {
     let normalized = normalize_lookup_name(name).ok()?;
@@ -2445,9 +2024,7 @@ fn resolve_name<'a>(
         return Some(id);
     }
 
-    registrations
-        .keys()
-        .find(|id| id.as_str() == normalized)
+    registrations.keys().find(|id| id.as_str() == normalized)
 }
 
 // =============================================================================
@@ -2474,14 +2051,10 @@ mod tests {
     }
 
     fn test_factory() -> PassFactory {
-        PassFactory::from_fn(|| {
-            Box::new(TestPass)
-        })
+        PassFactory::from_fn(|| Box::new(TestPass))
     }
 
-    fn descriptor(
-        id: &'static str,
-    ) -> PassDescriptor {
+    fn descriptor(id: &'static str) -> PassDescriptor {
         PassDescriptor::new(
             PassId::from_static(id),
             id,
@@ -2491,13 +2064,8 @@ mod tests {
         .expect("test descriptor should be valid")
     }
 
-    fn registration(
-        id: &'static str,
-    ) -> PassRegistration {
-        PassRegistration::new(
-            descriptor(id),
-            test_factory(),
-        )
+    fn registration(id: &'static str) -> PassRegistration {
+        PassRegistration::new(descriptor(id), test_factory())
     }
 
     // -------------------------------------------------------------------------
@@ -2506,47 +2074,28 @@ mod tests {
 
     #[test]
     fn pass_id_accepts_namespaced_identifier() {
-        let id = PassId::new(
-            "local.cancellation",
-        )
-        .expect("ID should be valid");
+        let id = PassId::new("local.cancellation").expect("ID should be valid");
 
-        assert_eq!(
-            id.as_str(),
-            "local.cancellation"
-        );
+        assert_eq!(id.as_str(), "local.cancellation");
 
-        assert_eq!(
-            id.namespace(),
-            Some("local")
-        );
+        assert_eq!(id.namespace(), Some("local"));
 
-        assert_eq!(
-            id.local_name(),
-            "cancellation"
-        );
+        assert_eq!(id.local_name(), "cancellation");
     }
 
     #[test]
     fn pass_id_rejects_empty_identifier() {
-        assert!(
-            PassId::new("").is_err()
-        );
+        assert!(PassId::new("").is_err());
     }
 
     #[test]
     fn pass_id_rejects_whitespace() {
-        assert!(
-            PassId::new("local cancellation").is_err()
-        );
+        assert!(PassId::new("local cancellation").is_err());
     }
 
     #[test]
     fn pass_id_rejects_double_dot() {
-        assert!(
-            PassId::new("local..cancellation")
-                .is_err()
-        );
+        assert!(PassId::new("local..cancellation").is_err());
     }
 
     // -------------------------------------------------------------------------
@@ -2555,81 +2104,39 @@ mod tests {
 
     #[test]
     fn descriptor_defaults_to_generic_target() {
-        let descriptor =
-            descriptor("local.test");
+        let descriptor = descriptor("local.test");
 
-        assert!(
-            descriptor.supports_target(
-                PassTarget::Generic
-            )
-        );
+        assert!(descriptor.supports_target(PassTarget::Generic));
 
-        assert_eq!(
-            descriptor.category(),
-            PassCategory::Other
-        );
+        assert_eq!(descriptor.category(), PassCategory::Other);
     }
 
     #[test]
     fn descriptor_supports_builder_methods() {
-        let descriptor =
-            descriptor("local.test")
-                .with_category(
-                    PassCategory::Local,
-                )
-                .with_capability(
-                    PassCapability::MayRemoveOperations,
-                )
-                .with_target(
-                    PassTarget::CliffordT,
-                )
-                .with_alias(
-                    "test",
-                )
-                .expect("alias should be valid")
-                .with_tag(
-                    "unit-test",
-                )
-                .expect("tag should be valid")
-                .stable()
-                .enabled_by_default();
+        let descriptor = descriptor("local.test")
+            .with_category(PassCategory::Local)
+            .with_capability(PassCapability::MayRemoveOperations)
+            .with_target(PassTarget::CliffordT)
+            .with_alias("test")
+            .expect("alias should be valid")
+            .with_tag("unit-test")
+            .expect("tag should be valid")
+            .stable()
+            .enabled_by_default();
 
-        assert_eq!(
-            descriptor.category(),
-            PassCategory::Local
-        );
+        assert_eq!(descriptor.category(), PassCategory::Local);
 
-        assert!(
-            descriptor.has_capability(
-                PassCapability::MayRemoveOperations
-            )
-        );
+        assert!(descriptor.has_capability(PassCapability::MayRemoveOperations));
 
-        assert!(
-            descriptor.supports_target(
-                PassTarget::CliffordT
-            )
-        );
+        assert!(descriptor.supports_target(PassTarget::CliffordT));
 
-        assert!(
-            descriptor.aliases().any(
-                |alias| alias == "test"
-            )
-        );
+        assert!(descriptor.aliases().any(|alias| alias == "test"));
 
-        assert!(
-            descriptor.tags().any(
-                |tag| tag == "unit-test"
-            )
-        );
+        assert!(descriptor.tags().any(|tag| tag == "unit-test"));
 
-        assert!(
-            descriptor.is_stable()
-        );
+        assert!(descriptor.is_stable());
 
-        assert!(
-            descriptor.enabled_by_default()
-        );
+        assert!(descriptor.enabled_by_default());
     }
 
     // -------------------------------------------------------------------------
@@ -2638,96 +2145,54 @@ mod tests {
 
     #[test]
     fn registers_pass() {
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         registry
-            .register(
-                registration(
-                    "local.test",
-                ),
-            )
+            .register(registration("local.test"))
             .expect("registration should succeed");
 
-        assert_eq!(
-            registry.len(),
-            1
-        );
+        assert_eq!(registry.len(), 1);
 
-        assert!(
-            registry.contains(
-                "local.test"
-            )
-        );
+        assert!(registry.contains("local.test"));
     }
 
     #[test]
     fn rejects_duplicate_pass() {
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         registry
-            .register(
-                registration(
-                    "local.test",
-                ),
-            )
+            .register(registration("local.test"))
             .expect("first registration should succeed");
 
         let error = registry
-            .register(
-                registration(
-                    "local.test",
-                ),
-            )
-            .expect_err(
-                "duplicate should fail",
-            );
+            .register(registration("local.test"))
+            .expect_err("duplicate should fail");
 
         assert_eq!(
             error,
             RegistryError::DuplicatePass {
-                id: PassId::from_static(
-                    "local.test"
-                ),
+                id: PassId::from_static("local.test"),
             }
         );
     }
 
     #[test]
     fn aliases_resolve_to_canonical_id() {
-        let descriptor =
-            descriptor(
-                "local.cancellation",
-            )
-            .with_alias(
-                "cancellation",
-            )
+        let descriptor = descriptor("local.cancellation")
+            .with_alias("cancellation")
             .expect("alias should be valid");
 
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         registry
-            .register(
-                PassRegistration::new(
-                    descriptor,
-                    test_factory(),
-                ),
-            )
+            .register(PassRegistration::new(descriptor, test_factory()))
             .expect("registration should succeed");
 
-        assert!(
-            registry.contains(
-                "cancellation"
-            )
-        );
+        assert!(registry.contains("cancellation"));
 
         assert_eq!(
             registry
-                .resolve_id(
-                    "cancellation"
-                )
+                .resolve_id("cancellation")
                 .expect("alias should resolve")
                 .as_str(),
             "local.cancellation"
@@ -2736,98 +2201,46 @@ mod tests {
 
     #[test]
     fn rejects_alias_collision() {
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         registry
-            .register(
-                registration(
-                    "local.first",
-                ),
-            )
+            .register(registration("local.first"))
             .expect("registration should succeed");
 
-        let descriptor =
-            descriptor(
-                "local.second",
-            )
-            .with_alias(
-                "local.first",
-            )
+        let descriptor = descriptor("local.second")
+            .with_alias("local.first")
             .expect("descriptor construction itself is valid");
 
         let error = registry
-            .register(
-                PassRegistration::new(
-                    descriptor,
-                    test_factory(),
-                ),
-            )
-            .expect_err(
-                "alias collision should fail",
-            );
+            .register(PassRegistration::new(descriptor, test_factory()))
+            .expect_err("alias collision should fail");
 
-        assert!(matches!(
-            error,
-            RegistryError::AliasConflict { .. }
-        ));
+        assert!(matches!(error, RegistryError::AliasConflict { .. }));
 
-        assert!(
-            registry.contains(
-                "local.first"
-            )
-        );
+        assert!(registry.contains("local.first"));
 
-        assert!(
-            !registry.contains(
-                "local.second"
-            )
-        );
+        assert!(!registry.contains("local.second"));
     }
 
     #[test]
     fn failed_registration_is_atomic() {
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         registry
-            .register(
-                registration(
-                    "local.first",
-                ),
-            )
+            .register(registration("local.first"))
             .expect("registration should succeed");
 
-        let descriptor =
-            descriptor(
-                "local.second",
-            )
-            .with_alias(
-                "local.first",
-            )
+        let descriptor = descriptor("local.second")
+            .with_alias("local.first")
             .expect("descriptor should be constructible");
 
-        assert!(
-            registry
-                .register(
-                    PassRegistration::new(
-                        descriptor,
-                        test_factory(),
-                    ),
-                )
-                .is_err()
-        );
+        assert!(registry
+            .register(PassRegistration::new(descriptor, test_factory(),),)
+            .is_err());
 
-        assert_eq!(
-            registry.len(),
-            1
-        );
+        assert_eq!(registry.len(), 1);
 
-        assert!(
-            !registry.contains(
-                "local.second"
-            )
-        );
+        assert!(!registry.contains("local.second"));
     }
 
     // -------------------------------------------------------------------------
@@ -2836,36 +2249,23 @@ mod tests {
 
     #[test]
     fn constructs_fresh_pass_instances() {
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         registry
-            .register(
-                registration(
-                    "local.test",
-                ),
-            )
+            .register(registration("local.test"))
             .expect("registration should succeed");
 
         let first = registry
-            .construct(
-                "local.test",
-            )
+            .construct("local.test")
             .expect("pass should construct");
 
         let second = registry
-            .construct(
-                "local.test",
-            )
+            .construct("local.test")
             .expect("pass should construct");
 
         assert_eq!(
-            std::any::type_name_of_val(
-                &*first
-            ),
-            std::any::type_name_of_val(
-                &*second
-            )
+            std::any::type_name_of_val(&*first),
+            std::any::type_name_of_val(&*second)
         );
     }
 
@@ -2875,76 +2275,37 @@ mod tests {
 
     #[test]
     fn query_filters_by_category() {
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
-        let descriptor =
-            descriptor(
-                "local.test",
-            )
-            .with_category(
-                PassCategory::Local,
-            );
+        let descriptor = descriptor("local.test").with_category(PassCategory::Local);
 
         registry
-            .register(
-                PassRegistration::new(
-                    descriptor,
-                    test_factory(),
-                ),
-            )
+            .register(PassRegistration::new(descriptor, test_factory()))
             .expect("registration should succeed");
 
-        let results =
-            PassQuery::new()
-                .category(
-                    PassCategory::Local,
-                )
-                .execute(
-                    &registry,
-                );
+        let results = PassQuery::new()
+            .category(PassCategory::Local)
+            .execute(&registry);
 
-        assert_eq!(
-            results.len(),
-            1
-        );
+        assert_eq!(results.len(), 1);
     }
 
     #[test]
     fn query_filters_by_capability() {
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         let descriptor =
-            descriptor(
-                "local.test",
-            )
-            .with_capability(
-                PassCapability::MayRemoveOperations,
-            );
+            descriptor("local.test").with_capability(PassCapability::MayRemoveOperations);
 
         registry
-            .register(
-                PassRegistration::new(
-                    descriptor,
-                    test_factory(),
-                ),
-            )
+            .register(PassRegistration::new(descriptor, test_factory()))
             .expect("registration should succeed");
 
-        let results =
-            PassQuery::new()
-                .capability(
-                    PassCapability::MayRemoveOperations,
-                )
-                .execute(
-                    &registry,
-                );
+        let results = PassQuery::new()
+            .capability(PassCapability::MayRemoveOperations)
+            .execute(&registry);
 
-        assert_eq!(
-            results.len(),
-            1
-        );
+        assert_eq!(results.len(), 1);
     }
 
     // -------------------------------------------------------------------------
@@ -2953,32 +2314,19 @@ mod tests {
 
     #[test]
     fn snapshot_is_stable() {
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         registry
-            .register(
-                registration(
-                    "local.test",
-                ),
-            )
+            .register(registration("local.test"))
             .expect("registration should succeed");
 
-        let snapshot =
-            registry.snapshot();
+        let snapshot = registry.snapshot();
 
         registry.clear();
 
-        assert_eq!(
-            snapshot.len(),
-            1
-        );
+        assert_eq!(snapshot.len(), 1);
 
-        assert!(
-            snapshot.contains(
-                "local.test"
-            )
-        );
+        assert!(snapshot.contains("local.test"));
     }
 
     // -------------------------------------------------------------------------
@@ -2987,50 +2335,25 @@ mod tests {
 
     #[test]
     fn unregister_removes_aliases() {
-        let descriptor =
-            descriptor(
-                "local.test",
-            )
-            .with_alias(
-                "test",
-            )
+        let descriptor = descriptor("local.test")
+            .with_alias("test")
             .expect("alias should be valid");
 
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         registry
-            .register(
-                PassRegistration::new(
-                    descriptor,
-                    test_factory(),
-                ),
-            )
+            .register(PassRegistration::new(descriptor, test_factory()))
             .expect("registration should succeed");
 
-        assert!(
-            registry.contains(
-                "test"
-            )
-        );
+        assert!(registry.contains("test"));
 
         registry
-            .unregister(
-                "local.test",
-            )
+            .unregister("local.test")
             .expect("unregister should succeed");
 
-        assert!(
-            !registry.contains(
-                "local.test"
-            )
-        );
+        assert!(!registry.contains("local.test"));
 
-        assert!(
-            !registry.contains(
-                "test"
-            )
-        );
+        assert!(!registry.contains("test"));
     }
 
     // -------------------------------------------------------------------------
@@ -3039,30 +2362,17 @@ mod tests {
 
     #[test]
     fn valid_registry_passes_validation() {
-        let descriptor =
-            descriptor(
-                "local.test",
-            )
-            .with_alias(
-                "test",
-            )
+        let descriptor = descriptor("local.test")
+            .with_alias("test")
             .expect("alias should be valid");
 
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         registry
-            .register(
-                PassRegistration::new(
-                    descriptor,
-                    test_factory(),
-                ),
-            )
+            .register(PassRegistration::new(descriptor, test_factory()))
             .expect("registration should succeed");
 
-        registry
-            .validate()
-            .expect("registry should be valid");
+        registry.validate().expect("registry should be valid");
     }
 
     // -------------------------------------------------------------------------
@@ -3071,46 +2381,23 @@ mod tests {
 
     #[test]
     fn registry_iteration_is_deterministic() {
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         registry
-            .register(
-                registration(
-                    "z.last",
-                ),
-            )
+            .register(registration("z.last"))
             .expect("registration should succeed");
 
         registry
-            .register(
-                registration(
-                    "a.first",
-                ),
-            )
+            .register(registration("a.first"))
             .expect("registration should succeed");
 
         registry
-            .register(
-                registration(
-                    "m.middle",
-                ),
-            )
+            .register(registration("m.middle"))
             .expect("registration should succeed");
 
-        let ids = registry
-            .pass_ids()
-            .map(PassId::as_str)
-            .collect::<Vec<_>>();
+        let ids = registry.pass_ids().map(PassId::as_str).collect::<Vec<_>>();
 
-        assert_eq!(
-            ids,
-            vec![
-                "a.first",
-                "m.middle",
-                "z.last",
-            ]
-        );
+        assert_eq!(ids, vec!["a.first", "m.middle", "z.last",]);
     }
 
     // -------------------------------------------------------------------------
@@ -3119,32 +2406,17 @@ mod tests {
 
     #[test]
     fn batch_registration_is_atomic() {
-        let mut registry =
-            PassRegistry::new();
+        let mut registry = PassRegistry::new();
 
         let registrations = vec![
-            registration(
-                "local.first",
-            ),
-            registration(
-                "local.second",
-            ),
-            registration(
-                "local.first",
-            ),
+            registration("local.first"),
+            registration("local.second"),
+            registration("local.first"),
         ];
 
-        assert!(
-            registry
-                .register_all(
-                    registrations,
-                )
-                .is_err()
-        );
+        assert!(registry.register_all(registrations,).is_err());
 
-        assert!(
-            registry.is_empty()
-        );
+        assert!(registry.is_empty());
     }
 
     // -------------------------------------------------------------------------
@@ -3153,41 +2425,21 @@ mod tests {
 
     #[test]
     fn registry_respects_capacity() {
-        let limits =
-            RegistryLimits::new(
-                1,
-                10,
-            );
+        let limits = RegistryLimits::new(1, 10);
 
-        let mut registry =
-            PassRegistry::with_limits(
-                limits,
-            )
-            .expect("limits should be valid");
+        let mut registry = PassRegistry::with_limits(limits).expect("limits should be valid");
 
         registry
-            .register(
-                registration(
-                    "local.first",
-                ),
-            )
+            .register(registration("local.first"))
             .expect("first registration should succeed");
 
         let error = registry
-            .register(
-                registration(
-                    "local.second",
-                ),
-            )
-            .expect_err(
-                "second registration should exceed capacity",
-            );
+            .register(registration("local.second"))
+            .expect_err("second registration should exceed capacity");
 
         assert_eq!(
             error,
-            RegistryError::RegistryCapacityExceeded {
-                maximum: 1,
-            }
+            RegistryError::RegistryCapacityExceeded { maximum: 1 }
         );
     }
 
@@ -3197,26 +2449,13 @@ mod tests {
 
     #[test]
     fn deprecated_pass_is_not_automatic() {
-        let replacement =
-            PassId::from_static(
-                "local.new",
-            );
+        let replacement = PassId::from_static("local.new");
 
-        let descriptor =
-            descriptor(
-                "local.old",
-            )
-            .replaced_by(
-                replacement,
-            );
+        let descriptor = descriptor("local.old").replaced_by(replacement);
 
-        assert!(
-            !descriptor.enabled_by_default()
-        );
+        assert!(!descriptor.enabled_by_default());
 
-        assert!(
-            descriptor.replacement().is_some()
-        );
+        assert!(descriptor.replacement().is_some());
     }
 
     // -------------------------------------------------------------------------
@@ -3225,21 +2464,10 @@ mod tests {
 
     #[test]
     fn pass_version_formats_stably() {
-        let version =
-            PassVersion::new(
-                2,
-                4,
-                7,
-            );
+        let version = PassVersion::new(2, 4, 7);
 
-        assert_eq!(
-            version.as_string(),
-            "2.4.7"
-        );
+        assert_eq!(version.as_string(), "2.4.7");
 
-        assert_eq!(
-            version.to_string(),
-            "2.4.7"
-        );
+        assert_eq!(version.to_string(), "2.4.7");
     }
 }

@@ -623,10 +623,7 @@ where
             });
         }
 
-        Ok(Self {
-            entries,
-            tolerance,
-        })
+        Ok(Self { entries, tolerance })
     }
 
     /// Returns the number of categories.
@@ -656,10 +653,7 @@ where
     /// one by no more than the distribution's normalization tolerance.
     #[must_use]
     pub fn total_probability(&self) -> f64 {
-        self.entries
-            .iter()
-            .map(CategoricalEntry::probability)
-            .sum()
+        self.entries.iter().map(CategoricalEntry::probability).sum()
     }
 
     /// Returns the probability associated with an outcome.
@@ -695,9 +689,7 @@ where
     /// This is useful for downstream sampling, serialization, channel
     /// construction and statistical analysis without exposing internal
     /// storage.
-    pub fn outcomes_and_probabilities(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&T, f64)> {
+    pub fn outcomes_and_probabilities(&self) -> impl ExactSizeIterator<Item = (&T, f64)> {
         self.entries
             .iter()
             .map(|entry| (&entry.outcome, entry.probability))
@@ -795,9 +787,7 @@ where
     /// Returns whether the distribution contains an outcome.
     #[must_use]
     pub fn contains(&self, outcome: &T) -> bool {
-        self.entries
-            .iter()
-            .any(|entry| &entry.outcome == outcome)
+        self.entries.iter().any(|entry| &entry.outcome == outcome)
     }
 
     /// Consumes the distribution and returns its entries.
@@ -911,9 +901,7 @@ mod tests {
 
     #[test]
     fn nan_probability_is_rejected() {
-        let result = Categorical::new(vec![
-            CategoricalEntry::new("a", f64::NAN),
-        ]);
+        let result = Categorical::new(vec![CategoricalEntry::new("a", f64::NAN)]);
 
         assert!(matches!(
             result,
@@ -923,9 +911,7 @@ mod tests {
 
     #[test]
     fn positive_infinity_is_rejected() {
-        let result = Categorical::new(vec![
-            CategoricalEntry::new("a", f64::INFINITY),
-        ]);
+        let result = Categorical::new(vec![CategoricalEntry::new("a", f64::INFINITY)]);
 
         assert!(matches!(
             result,
@@ -935,9 +921,7 @@ mod tests {
 
     #[test]
     fn negative_infinity_is_rejected() {
-        let result = Categorical::new(vec![
-            CategoricalEntry::new("a", f64::NEG_INFINITY),
-        ]);
+        let result = Categorical::new(vec![CategoricalEntry::new("a", f64::NEG_INFINITY)]);
 
         assert!(matches!(
             result,
@@ -1016,10 +1000,7 @@ mod tests {
 
     #[test]
     fn invalid_tolerance_is_rejected() {
-        let result = Categorical::with_tolerance(
-            vec![CategoricalEntry::new("a", 1.0)],
-            f64::NAN,
-        );
+        let result = Categorical::with_tolerance(vec![CategoricalEntry::new("a", 1.0)], f64::NAN);
 
         assert!(matches!(
             result,
@@ -1029,10 +1010,7 @@ mod tests {
 
     #[test]
     fn negative_tolerance_is_rejected() {
-        let result = Categorical::with_tolerance(
-            vec![CategoricalEntry::new("a", 1.0)],
-            -1.0,
-        );
+        let result = Categorical::with_tolerance(vec![CategoricalEntry::new("a", 1.0)], -1.0);
 
         assert!(matches!(
             result,
@@ -1103,15 +1081,10 @@ mod tests {
 
     #[test]
     fn non_finite_expectation_is_rejected() {
-        let distribution = Categorical::new(vec![
-            CategoricalEntry::new("a", 1.0),
-        ])
-        .expect("valid distribution");
+        let distribution =
+            Categorical::new(vec![CategoricalEntry::new("a", 1.0)]).expect("valid distribution");
 
-        assert_eq!(
-            distribution.expectation(|_| f64::INFINITY),
-            None
-        );
+        assert_eq!(distribution.expectation(|_| f64::INFINITY), None);
     }
 
     #[test]
@@ -1126,16 +1099,17 @@ mod tests {
         assert!(distribution.contains(&"b"));
         assert!(!distribution.contains(&"c"));
 
-        assert_eq!(distribution.get(0).map(CategoricalEntry::outcome), Some(&"a"));
+        assert_eq!(
+            distribution.get(0).map(CategoricalEntry::outcome),
+            Some(&"a")
+        );
         assert!(distribution.get(2).is_none());
     }
 
     #[test]
     fn indexing_is_supported() {
-        let distribution = Categorical::new(vec![
-            CategoricalEntry::new("a", 1.0),
-        ])
-        .expect("valid distribution");
+        let distribution =
+            Categorical::new(vec![CategoricalEntry::new("a", 1.0)]).expect("valid distribution");
 
         assert_eq!(distribution[0].outcome(), &"a");
         assert_eq!(distribution[0].probability(), 1.0);

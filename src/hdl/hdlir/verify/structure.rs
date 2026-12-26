@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -102,9 +101,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hdl::hdlir::errors::HdlirError;
-use crate::hdl::hdlir::ids::{
-    HdlirBlockId, HdlirModuleId, HdlirOperationId, HdlirRegionId,
-};
+use crate::hdl::hdlir::ids::{HdlirBlockId, HdlirModuleId, HdlirOperationId, HdlirRegionId};
 use crate::hdl::hdlir::ir::blocks::HdlirBlock;
 use crate::hdl::hdlir::ir::design::{DesignModule, HdlirDesign};
 use crate::hdl::hdlir::ir::module::HdlirModule;
@@ -286,10 +283,7 @@ impl StructureVerificationReport {
         ));
     }
 
-    fn consume_work(
-        &mut self,
-        options: StructureVerificationOptions,
-    ) -> bool {
+    fn consume_work(&mut self, options: StructureVerificationOptions) -> bool {
         if let Some(limit) = options.max_work {
             if self.work_performed >= limit {
                 self.stop_incomplete();
@@ -396,11 +390,7 @@ pub fn verify_structure(
         }
 
         if let Err(error) = region.validate_structure() {
-            report.push(issue_from_error(
-                "region",
-                region.id().to_string(),
-                error,
-            ));
+            report.push(issue_from_error("region", region.id().to_string(), error));
         }
     }
 
@@ -419,11 +409,7 @@ pub fn verify_structure(
         }
 
         if let Err(error) = block.validate_structure() {
-            report.push(issue_from_error(
-                "block",
-                block.id().to_string(),
-                error,
-            ));
+            report.push(issue_from_error("block", block.id().to_string(), error));
         }
     }
 
@@ -453,12 +439,9 @@ pub fn verify_structure(
     // Ownership maps are derived from explicit references.
     // Counts are used instead of first-owner-wins behavior so ambiguous
     // ownership is never silently accepted.
-    let mut region_owners: BTreeMap<HdlirRegionId, Vec<String>> =
-        BTreeMap::new();
-    let mut block_owners: BTreeMap<HdlirBlockId, Vec<String>> =
-        BTreeMap::new();
-    let mut operation_owners: BTreeMap<HdlirOperationId, Vec<String>> =
-        BTreeMap::new();
+    let mut region_owners: BTreeMap<HdlirRegionId, Vec<String>> = BTreeMap::new();
+    let mut block_owners: BTreeMap<HdlirBlockId, Vec<String>> = BTreeMap::new();
+    let mut operation_owners: BTreeMap<HdlirOperationId, Vec<String>> = BTreeMap::new();
 
     // Module body regions are owned by their declaring module.
     for (module_id, module) in design.modules() {
@@ -479,11 +462,7 @@ pub fn verify_structure(
         }
 
         if let Err(error) = module.validate_structure() {
-            report.push(issue_from_error(
-                "module",
-                module.id().to_string(),
-                error,
-            ));
+            report.push(issue_from_error("module", module.id().to_string(), error));
         }
 
         let mut seen_regions = BTreeSet::new();
@@ -676,10 +655,7 @@ pub fn verify_structure(
                     StructureIssueKind::MultipleOwners,
                     "operation",
                     operation.id().to_string(),
-                    format!(
-                        "operation has multiple owners: {}",
-                        owners.join(", ")
-                    ),
+                    format!("operation has multiple owners: {}", owners.join(", ")),
                 ));
             }
             Some(_) => {}
@@ -704,9 +680,7 @@ fn issue_from_error(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        verify_structure, StructureIssueKind, StructureVerificationOptions,
-    };
+    use super::{verify_structure, StructureIssueKind, StructureVerificationOptions};
     use crate::hdl::hdlir::ids::HdlirDesignId;
     use crate::hdl::hdlir::ir::design::HdlirDesign;
     use crate::hdl::hdlir::ir::module::HdlirModule;
@@ -728,9 +702,7 @@ mod tests {
             &[],
             &[],
             &[],
-            StructureVerificationOptions {
-                max_work: Some(0),
-            },
+            StructureVerificationOptions { max_work: Some(0) },
         );
 
         assert!(!report.is_complete());
@@ -766,15 +738,10 @@ mod tests {
             &[],
             &[],
             &[],
-            StructureVerificationOptions {
-                max_work: Some(1),
-            },
+            StructureVerificationOptions { max_work: Some(1) },
         );
 
         assert!(!report.is_valid());
-        assert!(
-            report.is_complete()
-                || report.contains_kind(StructureIssueKind::BudgetExhausted)
-        );
+        assert!(report.is_complete() || report.contains_kind(StructureIssueKind::BudgetExhausted));
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -397,11 +396,7 @@ where
 /// );
 /// ```
 #[must_use]
-pub fn compare_by<T, K, F>(
-    left: &T,
-    right: &T,
-    mut key: F,
-) -> Option<Ordering>
+pub fn compare_by<T, K, F>(left: &T, right: &T, mut key: F) -> Option<Ordering>
 where
     T: ?Sized,
     K: PartialOrd,
@@ -419,11 +414,7 @@ where
 ///
 /// The projection is evaluated once for each operand.
 #[must_use]
-pub fn total_compare_by<T, K, F>(
-    left: &T,
-    right: &T,
-    mut key: F,
-) -> Ordering
+pub fn total_compare_by<T, K, F>(left: &T, right: &T, mut key: F) -> Ordering
 where
     T: ?Sized,
     K: Ord,
@@ -441,11 +432,7 @@ where
 ///
 /// Equality follows the projected key's `PartialEq` implementation.
 #[must_use]
-pub fn equal_by<T, K, F>(
-    left: &T,
-    right: &T,
-    mut key: F,
-) -> bool
+pub fn equal_by<T, K, F>(left: &T, right: &T, mut key: F) -> bool
 where
     T: ?Sized,
     K: PartialEq,
@@ -461,11 +448,7 @@ where
 ///
 /// This is the logical negation of [`equal_by`].
 #[must_use]
-pub fn not_equal_by<T, K, F>(
-    left: &T,
-    right: &T,
-    key: F,
-) -> bool
+pub fn not_equal_by<T, K, F>(left: &T, right: &T, key: F) -> bool
 where
     T: ?Sized,
     K: PartialEq,
@@ -510,20 +493,11 @@ mod tests {
 
     #[test]
     fn partial_ordering_distinguishes_all_ordered_results() {
-        assert_eq!(
-            partial_compare(&1, &2),
-            Some(Ordering::Less),
-        );
+        assert_eq!(partial_compare(&1, &2), Some(Ordering::Less),);
 
-        assert_eq!(
-            partial_compare(&2, &2),
-            Some(Ordering::Equal),
-        );
+        assert_eq!(partial_compare(&2, &2), Some(Ordering::Equal),);
 
-        assert_eq!(
-            partial_compare(&3, &2),
-            Some(Ordering::Greater),
-        );
+        assert_eq!(partial_compare(&3, &2), Some(Ordering::Greater),);
     }
 
     #[test]
@@ -563,38 +537,20 @@ mod tests {
 
     #[test]
     fn total_ordering_uses_ord() {
-        assert_eq!(
-            total_compare(&1_u64, &2_u64),
-            Ordering::Less,
-        );
+        assert_eq!(total_compare(&1_u64, &2_u64), Ordering::Less,);
 
-        assert_eq!(
-            total_compare(&2_u64, &2_u64),
-            Ordering::Equal,
-        );
+        assert_eq!(total_compare(&2_u64, &2_u64), Ordering::Equal,);
 
-        assert_eq!(
-            total_compare(&3_u64, &2_u64),
-            Ordering::Greater,
-        );
+        assert_eq!(total_compare(&3_u64, &2_u64), Ordering::Greater,);
     }
 
     #[test]
     fn total_ordering_supports_strings() {
-        assert_eq!(
-            total_compare("alpha", "beta"),
-            Ordering::Less,
-        );
+        assert_eq!(total_compare("alpha", "beta"), Ordering::Less,);
 
-        assert_eq!(
-            total_compare("beta", "alpha"),
-            Ordering::Greater,
-        );
+        assert_eq!(total_compare("beta", "alpha"), Ordering::Greater,);
 
-        assert_eq!(
-            total_compare("same", "same"),
-            Ordering::Equal,
-        );
+        assert_eq!(total_compare("same", "same"), Ordering::Equal,);
     }
 
     #[test]
@@ -606,10 +562,7 @@ mod tests {
         // No normalization is silently applied.
         assert!(!equal(composed, decomposed));
 
-        assert_ne!(
-            partial_compare(composed, decomposed),
-            Some(Ordering::Equal),
-        );
+        assert_ne!(partial_compare(composed, decomposed), Some(Ordering::Equal),);
     }
 
     // ------------------------------------------------------------------------
@@ -672,25 +625,13 @@ mod tests {
         );
 
         assert_eq!(
-            total_compare_by(
-                &first,
-                &second,
-                |record| record.identifier,
-            ),
+            total_compare_by(&first, &second, |record| record.identifier,),
             Ordering::Less,
         );
 
-        assert!(equal_by(
-            &first,
-            &second,
-            |record| record.label.len(),
-        ));
+        assert!(equal_by(&first, &second, |record| record.label.len(),));
 
-        assert!(not_equal_by(
-            &first,
-            &second,
-            |record| record.identifier,
-        ));
+        assert!(not_equal_by(&first, &second, |record| record.identifier,));
     }
 
     #[test]
@@ -707,11 +648,7 @@ mod tests {
             label: "second",
         };
 
-        let result = compare_by(
-            &first,
-            &second,
-            |_| f64::NAN,
-        );
+        let result = compare_by(&first, &second, |_| f64::NAN);
 
         assert_eq!(result, None);
     }
@@ -725,10 +662,7 @@ mod tests {
         let left = [1, 2, 3];
         let right = [1, 2, 4];
 
-        assert_eq!(
-            partial_compare(&left[..], &right[..]),
-            Some(Ordering::Less),
-        );
+        assert_eq!(partial_compare(&left[..], &right[..]), Some(Ordering::Less),);
     }
 
     #[test]

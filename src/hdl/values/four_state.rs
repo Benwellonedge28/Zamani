@@ -271,9 +271,7 @@ impl LogicState {
     /// are outside this method's contract. A dialect requiring such behavior
     /// must use its own explicitly defined resolution model.
     #[must_use]
-    pub fn resolve_drivers(
-        drivers: impl IntoIterator<Item = Self>,
-    ) -> Self {
+    pub fn resolve_drivers(drivers: impl IntoIterator<Item = Self>) -> Self {
         let mut resolved: Option<Self> = None;
 
         for driver in drivers {
@@ -352,9 +350,7 @@ impl fmt::Display for FourStateError {
                 "invalid four-state logic character {character:?} at byte \
                  offset {byte_offset}"
             ),
-            Self::EmptyVector => {
-                f.write_str("four-state vector must contain at least one bit")
-            }
+            Self::EmptyVector => f.write_str("four-state vector must contain at least one bit"),
             Self::WidthMismatch { expected, actual } => write!(
                 f,
                 "four-state vector width mismatch: expected {expected} bits, \
@@ -364,13 +360,10 @@ impl fmt::Display for FourStateError {
                 f,
                 "four-state bit index {index} is outside vector width {width}"
             ),
-            Self::NotScalar { width } => write!(
-                f,
-                "cannot convert a {width}-bit vector to a scalar Boolean"
-            ),
-            Self::UnknownConversion => {
-                f.write_str("cannot convert unknown logic value to Boolean")
+            Self::NotScalar { width } => {
+                write!(f, "cannot convert a {width}-bit vector to a scalar Boolean")
             }
+            Self::UnknownConversion => f.write_str("cannot convert unknown logic value to Boolean"),
             Self::HighImpedanceConversion => {
                 f.write_str("cannot convert high-impedance logic value to Boolean")
             }
@@ -396,9 +389,7 @@ impl FourStateVector {
     ///
     /// Empty vectors are rejected so that a constructed value always has a
     /// positive width.
-    pub fn from_lsb_first(
-        bits: impl Into<Vec<LogicState>>,
-    ) -> Result<Self, FourStateError> {
+    pub fn from_lsb_first(bits: impl Into<Vec<LogicState>>) -> Result<Self, FourStateError> {
         let bits_lsb_first = bits.into();
 
         if bits_lsb_first.is_empty() {
@@ -425,12 +416,11 @@ impl FourStateVector {
                 continue;
             }
 
-            let state = LogicState::from_char(character).map_err(|_| {
-                FourStateError::InvalidCharacter {
+            let state =
+                LogicState::from_char(character).map_err(|_| FourStateError::InvalidCharacter {
                     character,
                     byte_offset,
-                }
-            })?;
+                })?;
 
             saw_logic_digit = true;
             bits_lsb_first.push(state);
@@ -470,10 +460,7 @@ impl FourStateVector {
     /// A width of zero is rejected. Allocation behavior follows the
     /// standard allocator; this method does not impose a separate capacity
     /// limit.
-    pub fn filled(
-        width: usize,
-        state: LogicState,
-    ) -> Result<Self, FourStateError> {
+    pub fn filled(width: usize, state: LogicState) -> Result<Self, FourStateError> {
         if width == 0 {
             return Err(FourStateError::EmptyVector);
         }
@@ -504,15 +491,12 @@ impl FourStateVector {
     /// Set a bit by its least-significant-bit-based index.
     ///
     /// Returns an error rather than indexing outside the vector.
-    pub fn set_lsb(
-        &mut self,
-        index: usize,
-        state: LogicState,
-    ) -> Result<(), FourStateError> {
+    pub fn set_lsb(&mut self, index: usize, state: LogicState) -> Result<(), FourStateError> {
         let width = self.width();
-        let bit = self.bits_lsb_first.get_mut(index).ok_or(
-            FourStateError::IndexOutOfBounds { index, width },
-        )?;
+        let bit = self
+            .bits_lsb_first
+            .get_mut(index)
+            .ok_or(FourStateError::IndexOutOfBounds { index, width })?;
 
         *bit = state;
         Ok(())
@@ -607,14 +591,9 @@ impl FourStateVector {
 
         let mut saw_indeterminate = false;
 
-        for (left, right) in self
-            .bits_lsb_first
-            .iter()
-            .zip(other.bits_lsb_first.iter())
-        {
+        for (left, right) in self.bits_lsb_first.iter().zip(other.bits_lsb_first.iter()) {
             match (*left, *right) {
-                (LogicState::Zero, LogicState::One)
-                | (LogicState::One, LogicState::Zero) => {
+                (LogicState::Zero, LogicState::One) | (LogicState::One, LogicState::Zero) => {
                     return Ok(LogicState::Zero);
                 }
                 (a, b) if a.is_known() && b.is_known() => {}
@@ -681,9 +660,7 @@ impl FourStateVector {
     /// An empty driver collection resolves to high impedance. This method
     /// is useful when a caller already has drivers grouped per bit.
     #[must_use]
-    pub fn resolve_bit_drivers(
-        drivers: impl IntoIterator<Item = LogicState>,
-    ) -> LogicState {
+    pub fn resolve_bit_drivers(drivers: impl IntoIterator<Item = LogicState>) -> LogicState {
         LogicState::resolve_drivers(drivers)
     }
 
@@ -717,11 +694,8 @@ impl FourStateVector {
         let bits_lsb_first = (0..width)
             .map(|index| {
                 LogicState::resolve_drivers(
-                    std::iter::once(first.bits_lsb_first[index]).chain(
-                        drivers
-                            .iter()
-                            .map(|driver| driver.bits_lsb_first[index]),
-                    ),
+                    std::iter::once(first.bits_lsb_first[index])
+                        .chain(drivers.iter().map(|driver| driver.bits_lsb_first[index])),
                 )
             })
             .collect();
@@ -735,7 +709,9 @@ impl FourStateVector {
     /// rejected explicitly.
     pub fn to_bool(&self) -> Result<bool, FourStateError> {
         if self.width() != 1 {
-            return Err(FourStateError::NotScalar { width: self.width() });
+            return Err(FourStateError::NotScalar {
+                width: self.width(),
+            });
         }
 
         self.bits_lsb_first[0].to_bool()
@@ -786,10 +762,7 @@ mod tests {
         assert_eq!(LogicState::Zero.bit_not(), LogicState::One);
         assert_eq!(LogicState::One.bit_not(), LogicState::Zero);
         assert_eq!(LogicState::Unknown.bit_not(), LogicState::Unknown);
-        assert_eq!(
-            LogicState::HighImpedance.bit_not(),
-            LogicState::Unknown
-        );
+        assert_eq!(LogicState::HighImpedance.bit_not(), LogicState::Unknown);
     }
 
     #[test]
@@ -844,8 +817,7 @@ mod tests {
 
     #[test]
     fn parsing_and_formatting_use_msb_first_text() {
-        let value = FourStateVector::from_msb_str("10_xZ")
-            .expect("valid four-state vector");
+        let value = FourStateVector::from_msb_str("10_xZ").expect("valid four-state vector");
 
         assert_eq!(value.width(), 4);
         assert_eq!(value.to_msb_string(), "10xz");
@@ -881,27 +853,19 @@ mod tests {
 
     #[test]
     fn vector_bitwise_operations_preserve_width_and_unknowns() {
-        let left =
-            FourStateVector::from_msb_str("10x0").expect("valid vector");
-        let right =
-            FourStateVector::from_msb_str("01x1").expect("valid vector");
+        let left = FourStateVector::from_msb_str("10x0").expect("valid vector");
+        let right = FourStateVector::from_msb_str("01x1").expect("valid vector");
 
         assert_eq!(
-            left.bit_and(&right)
-                .expect("equal widths")
-                .to_msb_string(),
+            left.bit_and(&right).expect("equal widths").to_msb_string(),
             "00x0"
         );
         assert_eq!(
-            left.bit_or(&right)
-                .expect("equal widths")
-                .to_msb_string(),
+            left.bit_or(&right).expect("equal widths").to_msb_string(),
             "11xx"
         );
         assert_eq!(
-            left.bit_xor(&right)
-                .expect("equal widths")
-                .to_msb_string(),
+            left.bit_xor(&right).expect("equal widths").to_msb_string(),
             "11xx"
         );
         assert_eq!(left.bit_not().to_msb_string(), "01x1");
@@ -923,8 +887,7 @@ mod tests {
 
     #[test]
     fn checked_bit_access_rejects_out_of_bounds() {
-        let mut value =
-            FourStateVector::from_msb_str("101").expect("valid vector");
+        let mut value = FourStateVector::from_msb_str("101").expect("valid vector");
 
         assert_eq!(value.get_lsb(3), None);
         assert_eq!(
@@ -974,37 +937,22 @@ mod tests {
     fn logical_equality_propagates_unknown_unless_mismatch_is_known() {
         let left = FourStateVector::from_msb_str("10x").expect("valid vector");
         let same = FourStateVector::from_msb_str("10x").expect("valid vector");
-        let different =
-            FourStateVector::from_msb_str("11x").expect("valid vector");
+        let different = FourStateVector::from_msb_str("11x").expect("valid vector");
 
-        assert_eq!(
-            left.logical_eq(&same),
-            Ok(LogicState::Unknown)
-        );
-        assert_eq!(
-            left.logical_eq(&different),
-            Ok(LogicState::Zero)
-        );
+        assert_eq!(left.logical_eq(&same), Ok(LogicState::Unknown));
+        assert_eq!(left.logical_eq(&different), Ok(LogicState::Zero));
 
-        let known_left =
-            FourStateVector::from_msb_str("101").expect("valid vector");
-        let known_right =
-            FourStateVector::from_msb_str("101").expect("valid vector");
+        let known_left = FourStateVector::from_msb_str("101").expect("valid vector");
+        let known_right = FourStateVector::from_msb_str("101").expect("valid vector");
 
-        assert_eq!(
-            known_left.logical_eq(&known_right),
-            Ok(LogicState::One)
-        );
+        assert_eq!(known_left.logical_eq(&known_right), Ok(LogicState::One));
     }
 
     #[test]
     fn case_equality_compares_unknown_states_exactly() {
-        let left = FourStateVector::from_msb_str("1xz")
-            .expect("valid vector");
-        let same =
-            FourStateVector::from_msb_str("1XZ").expect("valid vector");
-        let different =
-            FourStateVector::from_msb_str("1xx").expect("valid vector");
+        let left = FourStateVector::from_msb_str("1xz").expect("valid vector");
+        let same = FourStateVector::from_msb_str("1XZ").expect("valid vector");
+        let different = FourStateVector::from_msb_str("1xx").expect("valid vector");
 
         assert!(left.case_eq(&same));
         assert!(!left.case_eq(&different));
@@ -1012,45 +960,29 @@ mod tests {
 
     #[test]
     fn unknown_selector_merges_equal_bits_and_marks_differences_unknown() {
-        let when_zero =
-            FourStateVector::from_msb_str("10z0").expect("valid vector");
-        let when_one =
-            FourStateVector::from_msb_str("11z1").expect("valid vector");
+        let when_zero = FourStateVector::from_msb_str("10z0").expect("valid vector");
+        let when_one = FourStateVector::from_msb_str("11z1").expect("valid vector");
 
-        let merged = FourStateVector::conditional_merge(
-            LogicState::Unknown,
-            &when_zero,
-            &when_one,
-        )
-        .expect("equal widths");
+        let merged = FourStateVector::conditional_merge(LogicState::Unknown, &when_zero, &when_one)
+            .expect("equal widths");
 
         assert_eq!(merged.to_msb_string(), "1xzX".to_lowercase());
     }
 
     #[test]
     fn known_selector_selects_the_corresponding_vector() {
-        let when_zero =
-            FourStateVector::from_msb_str("10").expect("valid vector");
-        let when_one =
-            FourStateVector::from_msb_str("01").expect("valid vector");
+        let when_zero = FourStateVector::from_msb_str("10").expect("valid vector");
+        let when_one = FourStateVector::from_msb_str("01").expect("valid vector");
 
         assert_eq!(
-            FourStateVector::conditional_merge(
-                LogicState::Zero,
-                &when_zero,
-                &when_one,
-            )
-            .expect("equal widths"),
+            FourStateVector::conditional_merge(LogicState::Zero, &when_zero, &when_one,)
+                .expect("equal widths"),
             when_zero
         );
 
         assert_eq!(
-            FourStateVector::conditional_merge(
-                LogicState::One,
-                &when_zero,
-                &when_one,
-            )
-            .expect("equal widths"),
+            FourStateVector::conditional_merge(LogicState::One, &when_zero, &when_one,)
+                .expect("equal widths"),
             when_one
         );
     }
@@ -1069,24 +1001,18 @@ mod tests {
 
     #[test]
     fn vector_driver_resolution_is_bitwise() {
-        let first =
-            FourStateVector::from_msb_str("10z").expect("valid vector");
-        let second =
-            FourStateVector::from_msb_str("1z0").expect("valid vector");
+        let first = FourStateVector::from_msb_str("10z").expect("valid vector");
+        let second = FourStateVector::from_msb_str("1z0").expect("valid vector");
 
-        let resolved =
-            FourStateVector::resolve_vectors([&first, &second])
-                .expect("equal widths");
+        let resolved = FourStateVector::resolve_vectors([&first, &second]).expect("equal widths");
 
         assert_eq!(resolved.to_msb_string(), "1x0");
     }
 
     #[test]
     fn vector_driver_resolution_rejects_mismatched_widths() {
-        let first =
-            FourStateVector::from_msb_str("10").expect("valid vector");
-        let second =
-            FourStateVector::from_msb_str("101").expect("valid vector");
+        let first = FourStateVector::from_msb_str("10").expect("valid vector");
+        let second = FourStateVector::from_msb_str("101").expect("valid vector");
 
         assert_eq!(
             FourStateVector::resolve_vectors([&first, &second]),
@@ -1101,16 +1027,11 @@ mod tests {
     fn scalar_boolean_conversion_requires_one_known_bit() {
         let zero = FourStateVector::from_msb_str("0").expect("valid vector");
         let unknown = FourStateVector::from_msb_str("x").expect("valid vector");
-        let high_impedance =
-            FourStateVector::from_msb_str("z").expect("valid vector");
-        let multiple =
-            FourStateVector::from_msb_str("01").expect("valid vector");
+        let high_impedance = FourStateVector::from_msb_str("z").expect("valid vector");
+        let multiple = FourStateVector::from_msb_str("01").expect("valid vector");
 
         assert_eq!(zero.to_bool(), Ok(false));
-        assert_eq!(
-            unknown.to_bool(),
-            Err(FourStateError::UnknownConversion)
-        );
+        assert_eq!(unknown.to_bool(), Err(FourStateError::UnknownConversion));
         assert_eq!(
             high_impedance.to_bool(),
             Err(FourStateError::HighImpedanceConversion)

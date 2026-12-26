@@ -119,11 +119,7 @@ impl EnumPattern {
     /// Graph-level structural validation is responsible for checking that the
     /// referenced nodes exist and are compatible with the pattern.
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        constructor: NodeId,
-        payload: Option<NodeId>,
-    ) -> Self {
+    pub fn from_node(node: Node, constructor: NodeId, payload: Option<NodeId>) -> Self {
         Self {
             node,
             constructor,

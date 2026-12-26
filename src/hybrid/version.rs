@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -82,11 +81,7 @@ use core::str::FromStr;
 use serde::{Deserialize, Serialize};
 
 use crate::zuir::version::{
-    Compatibility,
-    CompatibilityDecision,
-    CompatibilityPolicy,
-    CompatibilityReason,
-    VersionTriple,
+    Compatibility, CompatibilityDecision, CompatibilityPolicy, CompatibilityReason, VersionTriple,
 };
 
 /// Stable prefix for hybrid interchange-format identifiers.
@@ -98,15 +93,13 @@ pub const HYBRID_FORMAT_PREFIX: &str = "zamani-hybrid-v";
 ///
 /// Change this only when a reviewed change to the hybrid representation
 /// contract requires a schema-version change.
-pub const CURRENT_HYBRID_SCHEMA_VERSION: HybridSchemaVersion =
-    HybridSchemaVersion::new(1, 0, 0);
+pub const CURRENT_HYBRID_SCHEMA_VERSION: HybridSchemaVersion = HybridSchemaVersion::new(1, 0, 0);
 
 /// Initial hybrid serialized-format version.
 ///
 /// Change this independently of the logical schema when the encoding
 /// contract changes without an equivalent schema change.
-pub const CURRENT_HYBRID_FORMAT_VERSION: HybridFormatVersion =
-    HybridFormatVersion::new(1, 0, 0);
+pub const CURRENT_HYBRID_FORMAT_VERSION: HybridFormatVersion = HybridFormatVersion::new(1, 0, 0);
 
 /// Initial domain-contract version.
 ///
@@ -134,12 +127,8 @@ pub enum VersionParseError {
 impl fmt::Display for VersionParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingComponent => {
-                f.write_str("version must contain major, minor, and patch")
-            }
-            Self::UnexpectedComponent => {
-                f.write_str("version contains more than three components")
-            }
+            Self::MissingComponent => f.write_str("version must contain major, minor, and patch"),
+            Self::UnexpectedComponent => f.write_str("version contains more than three components"),
             Self::InvalidComponent => {
                 f.write_str("version component is not an unsigned decimal integer")
             }
@@ -159,17 +148,11 @@ impl std::error::Error for VersionParseError {}
 fn parse_components(input: &str) -> Result<VersionTriple, VersionParseError> {
     let mut parts = input.split('.');
 
-    let major = parse_component(parts.next().ok_or(
-        VersionParseError::MissingComponent,
-    )?)?;
+    let major = parse_component(parts.next().ok_or(VersionParseError::MissingComponent)?)?;
 
-    let minor = parse_component(parts.next().ok_or(
-        VersionParseError::MissingComponent,
-    )?)?;
+    let minor = parse_component(parts.next().ok_or(VersionParseError::MissingComponent)?)?;
 
-    let patch = parse_component(parts.next().ok_or(
-        VersionParseError::MissingComponent,
-    )?)?;
+    let patch = parse_component(parts.next().ok_or(VersionParseError::MissingComponent)?)?;
 
     if parts.next().is_some() {
         return Err(VersionParseError::UnexpectedComponent);
@@ -332,9 +315,7 @@ impl HybridFormatVersion {
 /// does not claim that historical schema migrations already exist.
 #[must_use]
 pub const fn hybrid_schema_compatibility_policy() -> CompatibilityPolicy {
-    CompatibilityPolicy::exact(
-        CURRENT_HYBRID_SCHEMA_VERSION.components(),
-    )
+    CompatibilityPolicy::exact(CURRENT_HYBRID_SCHEMA_VERSION.components())
 }
 
 /// Returns the conservative policy for hybrid format versions.
@@ -343,9 +324,7 @@ pub const fn hybrid_schema_compatibility_policy() -> CompatibilityPolicy {
 /// must be checked independently before attempting to decode an artifact.
 #[must_use]
 pub const fn hybrid_format_compatibility_policy() -> CompatibilityPolicy {
-    CompatibilityPolicy::exact(
-        CURRENT_HYBRID_FORMAT_VERSION.components(),
-    )
+    CompatibilityPolicy::exact(CURRENT_HYBRID_FORMAT_VERSION.components())
 }
 
 /// Checks a supplied schema version against the current hybrid schema policy.
@@ -384,18 +363,14 @@ pub const fn check_domain_contract_compatibility(
 /// Returns `true` when a compatibility decision permits direct interpretation
 /// without a migration.
 #[must_use]
-pub const fn is_compatible_without_migration(
-    decision: CompatibilityDecision,
-) -> bool {
+pub const fn is_compatible_without_migration(decision: CompatibilityDecision) -> bool {
     matches!(decision.compatibility(), Compatibility::Compatible)
 }
 
 /// Returns `true` when the supplied version is a future version relative to
 /// the target version used by the compatibility decision.
 #[must_use]
-pub const fn is_future_version(
-    decision: CompatibilityDecision,
-) -> bool {
+pub const fn is_future_version(decision: CompatibilityDecision) -> bool {
     matches!(decision.reason(), CompatibilityReason::FutureVersion)
 }
 
@@ -478,20 +453,17 @@ mod tests {
         );
 
         assert_eq!(
-            HybridSchemaVersion::new(1, 0, u32::MAX)
-                .checked_next_patch(),
+            HybridSchemaVersion::new(1, 0, u32::MAX).checked_next_patch(),
             None
         );
 
         assert_eq!(
-            HybridSchemaVersion::new(1, u32::MAX, 0)
-                .checked_next_minor(),
+            HybridSchemaVersion::new(1, u32::MAX, 0).checked_next_minor(),
             None
         );
 
         assert_eq!(
-            HybridSchemaVersion::new(u32::MAX, 0, 0)
-                .checked_next_major(),
+            HybridSchemaVersion::new(u32::MAX, 0, 0).checked_next_major(),
             None
         );
     }
@@ -511,9 +483,7 @@ mod tests {
 
     #[test]
     fn current_schema_is_accepted_without_migration() {
-        let decision = check_hybrid_schema_compatibility(
-            CURRENT_HYBRID_SCHEMA_VERSION,
-        );
+        let decision = check_hybrid_schema_compatibility(CURRENT_HYBRID_SCHEMA_VERSION);
 
         assert!(is_compatible_without_migration(decision));
         assert_eq!(decision.reason(), CompatibilityReason::ExactMatch);
@@ -521,11 +491,7 @@ mod tests {
 
     #[test]
     fn future_schema_is_rejected() {
-        let future = HybridSchemaVersion::new(
-            CURRENT_HYBRID_SCHEMA_VERSION.major() + 1,
-            0,
-            0,
-        );
+        let future = HybridSchemaVersion::new(CURRENT_HYBRID_SCHEMA_VERSION.major() + 1, 0, 0);
 
         let decision = check_hybrid_schema_compatibility(future);
 
@@ -539,67 +505,44 @@ mod tests {
 
         let decision = check_hybrid_schema_compatibility(historical);
 
-        assert_eq!(
-            decision.compatibility(),
-            Compatibility::Incompatible
-        );
+        assert_eq!(decision.compatibility(), Compatibility::Incompatible);
 
-        assert_eq!(
-            decision.reason(),
-            CompatibilityReason::MajorVersionMismatch
-        );
+        assert_eq!(decision.reason(), CompatibilityReason::MajorVersionMismatch);
     }
 
     #[test]
     fn schema_and_format_policies_are_independent() {
-        let schema_decision = check_hybrid_schema_compatibility(
-            CURRENT_HYBRID_SCHEMA_VERSION,
-        );
+        let schema_decision = check_hybrid_schema_compatibility(CURRENT_HYBRID_SCHEMA_VERSION);
 
-        let format_decision = check_hybrid_format_compatibility(
-            HybridFormatVersion::new(2, 0, 0),
-        );
+        let format_decision = check_hybrid_format_compatibility(HybridFormatVersion::new(2, 0, 0));
 
-        assert_eq!(
-            schema_decision.compatibility(),
-            Compatibility::Compatible
-        );
+        assert_eq!(schema_decision.compatibility(), Compatibility::Compatible);
 
-        assert_eq!(
-            format_decision.compatibility(),
-            Compatibility::Incompatible
-        );
+        assert_eq!(format_decision.compatibility(), Compatibility::Incompatible);
     }
 
     #[test]
     fn domain_versions_use_the_callers_policy() {
         let current = DomainContractVersion::new(2, 1, 0);
 
-        let policy = CompatibilityPolicy::exact(
-            current.components(),
-        );
+        let policy = CompatibilityPolicy::exact(current.components());
 
-        let decision =
-            check_domain_contract_compatibility(current, policy);
+        let decision = check_domain_contract_compatibility(current, policy);
 
-        assert_eq!(
-            decision.compatibility(),
-            Compatibility::Compatible
-        );
+        assert_eq!(decision.compatibility(), Compatibility::Compatible);
     }
 
     #[test]
     fn format_version_serialization_is_transparent() {
         let version = HybridFormatVersion::new(1, 2, 3);
 
-        let encoded = serde_json::to_string(&version)
-            .expect("version serialization should succeed");
+        let encoded =
+            serde_json::to_string(&version).expect("version serialization should succeed");
 
         assert_eq!(encoded, r#""1.2.3""#);
 
         let decoded: HybridFormatVersion =
-            serde_json::from_str(&encoded)
-                .expect("version deserialization should succeed");
+            serde_json::from_str(&encoded).expect("version deserialization should succeed");
 
         assert_eq!(decoded, version);
     }

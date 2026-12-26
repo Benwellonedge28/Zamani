@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -182,10 +181,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::classical::concurrency::determinism::{
-    DeterminismMode,
-    DeterminismPolicy,
-    NumericReproducibility,
-    ObservableOrder,
+    DeterminismMode, DeterminismPolicy, NumericReproducibility, ObservableOrder,
 };
 
 /// Public API version of this determinism assessment contract.
@@ -233,17 +229,11 @@ impl ComponentId {
     ///
     /// Empty identifiers and identifiers containing leading or trailing
     /// whitespace are rejected.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, DeterminismAssessmentError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, DeterminismAssessmentError> {
         let value = value.into();
 
         if value.is_empty() || value.trim() != value {
-            return Err(
-                DeterminismAssessmentError::InvalidComponentId {
-                    value,
-                },
-            );
+            return Err(DeterminismAssessmentError::InvalidComponentId { value });
         }
 
         Ok(Self(value))
@@ -257,10 +247,7 @@ impl ComponentId {
 }
 
 impl fmt::Display for ComponentId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -319,17 +306,10 @@ impl DeterminismEvidence {
         let reference = reference.into();
 
         if reference.is_empty() || reference.trim() != reference {
-            return Err(
-                DeterminismAssessmentError::InvalidEvidenceReference {
-                    reference,
-                },
-            );
+            return Err(DeterminismAssessmentError::InvalidEvidenceReference { reference });
         }
 
-        Ok(Self {
-            kind,
-            reference,
-        })
+        Ok(Self { kind, reference })
     }
 
     /// Returns the evidence classification.
@@ -366,10 +346,7 @@ impl DeterminismObservation {
     ///
     /// Evidence can subsequently be attached using `add_evidence`.
     #[must_use]
-    pub fn new(
-        component: ComponentId,
-        guarantee: DeterminismPolicy,
-    ) -> Self {
+    pub fn new(component: ComponentId, guarantee: DeterminismPolicy) -> Self {
         Self {
             component,
             guarantee,
@@ -398,19 +375,13 @@ impl DeterminismObservation {
     /// Adds evidence supporting the component declaration.
     ///
     /// Duplicate evidence references are rejected during assessment.
-    pub fn add_evidence(
-        &mut self,
-        evidence: DeterminismEvidence,
-    ) {
+    pub fn add_evidence(&mut self, evidence: DeterminismEvidence) {
         self.evidence.push(evidence);
     }
 
     /// Adds evidence through a builder-style interface.
     #[must_use]
-    pub fn with_evidence(
-        mut self,
-        evidence: DeterminismEvidence,
-    ) -> Self {
+    pub fn with_evidence(mut self, evidence: DeterminismEvidence) -> Self {
         self.add_evidence(evidence);
         self
     }
@@ -453,14 +424,8 @@ pub struct DeterminismFinding {
 }
 
 impl DeterminismFinding {
-    fn new(
-        component: ComponentId,
-        kind: DeterminismFindingKind,
-    ) -> Self {
-        Self {
-            component,
-            kind,
-        }
+    fn new(component: ComponentId, kind: DeterminismFindingKind) -> Self {
+        Self { component, kind }
     }
 
     /// Returns the affected component.
@@ -516,29 +481,19 @@ pub enum DeterminismAssessmentStatus {
 #[non_exhaustive]
 pub enum DeterminismAssessmentError {
     /// Invalid component identifier.
-    InvalidComponentId {
-        value: String,
-    },
+    InvalidComponentId { value: String },
 
     /// Invalid evidence reference.
-    InvalidEvidenceReference {
-        reference: String,
-    },
+    InvalidEvidenceReference { reference: String },
 
     /// An expected component was supplied more than once.
-    DuplicateExpectedComponent {
-        component: ComponentId,
-    },
+    DuplicateExpectedComponent { component: ComponentId },
 
     /// Multiple observations were supplied for the same component.
-    DuplicateObservation {
-        component: ComponentId,
-    },
+    DuplicateObservation { component: ComponentId },
 
     /// An observation refers to a component outside the expected inventory.
-    UnexpectedObservation {
-        component: ComponentId,
-    },
+    UnexpectedObservation { component: ComponentId },
 
     /// Duplicate evidence was supplied for a component.
     DuplicateEvidence {
@@ -548,10 +503,7 @@ pub enum DeterminismAssessmentError {
 }
 
 impl fmt::Display for DeterminismAssessmentError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidComponentId { value } => {
                 write!(
@@ -575,17 +527,11 @@ impl fmt::Display for DeterminismAssessmentError {
             }
 
             Self::DuplicateObservation { component } => {
-                write!(
-                    formatter,
-                    "duplicate determinism observation: {component}"
-                )
+                write!(formatter, "duplicate determinism observation: {component}")
             }
 
             Self::UnexpectedObservation { component } => {
-                write!(
-                    formatter,
-                    "unexpected determinism observation: {component}"
-                )
+                write!(formatter, "unexpected determinism observation: {component}")
             }
 
             Self::DuplicateEvidence {
@@ -660,11 +606,7 @@ impl DeterminismAssessment {
 
         for component in expected_components {
             if !expected.insert(component.clone()) {
-                return Err(
-                    DeterminismAssessmentError::DuplicateExpectedComponent {
-                        component,
-                    },
-                );
+                return Err(DeterminismAssessmentError::DuplicateExpectedComponent { component });
             }
         }
 
@@ -674,22 +616,11 @@ impl DeterminismAssessment {
             let component = observation.component.clone();
 
             if !expected.contains(&component) {
-                return Err(
-                    DeterminismAssessmentError::UnexpectedObservation {
-                        component,
-                    },
-                );
+                return Err(DeterminismAssessmentError::UnexpectedObservation { component });
             }
 
-            if supplied
-                .insert(component.clone(), observation)
-                .is_some()
-            {
-                return Err(
-                    DeterminismAssessmentError::DuplicateObservation {
-                        component,
-                    },
-                );
+            if supplied.insert(component.clone(), observation).is_some() {
+                return Err(DeterminismAssessmentError::DuplicateObservation { component });
             }
         }
 
@@ -708,33 +639,22 @@ impl DeterminismAssessment {
 
         for component in expected {
             let Some(observation) = supplied.remove(&component) else {
-                findings.push(
-                    DeterminismFinding::new(
-                        component,
-                        DeterminismFindingKind::MissingObservation,
-                    ),
-                );
+                findings.push(DeterminismFinding::new(
+                    component,
+                    DeterminismFindingKind::MissingObservation,
+                ));
 
                 continue;
             };
 
-            if policy.requires_determinism()
-                || policy.requires_reproducibility()
-            {
-                Self::assess_observation(
-                    &policy,
-                    &observation,
-                    &mut findings,
-                )?;
+            if policy.requires_determinism() || policy.requires_reproducibility() {
+                Self::assess_observation(&policy, &observation, &mut findings)?;
             }
 
             ordered_observations.push(observation);
         }
 
-        let status = Self::determine_status(
-            policy,
-            &findings,
-        );
+        let status = Self::determine_status(policy, &findings);
 
         Ok(Self {
             policy,
@@ -757,41 +677,29 @@ impl DeterminismAssessment {
 
         for evidence in &observation.evidence {
             if !evidence_seen.insert(evidence.clone()) {
-                return Err(
-                    DeterminismAssessmentError::DuplicateEvidence {
-                        component: component.clone(),
-                        reference: evidence.reference.clone(),
-                    },
-                );
+                return Err(DeterminismAssessmentError::DuplicateEvidence {
+                    component: component.clone(),
+                    reference: evidence.reference.clone(),
+                });
             }
         }
 
         if !guarantee_satisfies(required, &guarantee) {
-            let kind = if !guarantee.requires_determinism()
-                && !guarantee.requires_reproducibility()
+            let kind = if !guarantee.requires_determinism() && !guarantee.requires_reproducibility()
             {
                 DeterminismFindingKind::Unspecified
             } else {
                 DeterminismFindingKind::InsufficientGuarantee
             };
 
-            findings.push(
-                DeterminismFinding::new(
-                    component.clone(),
-                    kind,
-                ),
-            );
+            findings.push(DeterminismFinding::new(component.clone(), kind));
         }
 
-        if guarantee.requires_determinism()
-            && observation.evidence.is_empty()
-        {
-            findings.push(
-                DeterminismFinding::new(
-                    component.clone(),
-                    DeterminismFindingKind::MissingEvidence,
-                ),
-            );
+        if guarantee.requires_determinism() && observation.evidence.is_empty() {
+            findings.push(DeterminismFinding::new(
+                component.clone(),
+                DeterminismFindingKind::MissingEvidence,
+            ));
         }
 
         Ok(())
@@ -806,9 +714,7 @@ impl DeterminismAssessment {
             return DeterminismAssessmentStatus::BestEffort;
         }
 
-        if !policy.requires_determinism()
-            && !policy.requires_reproducibility()
-        {
+        if !policy.requires_determinism() && !policy.requires_reproducibility() {
             return DeterminismAssessmentStatus::NotRequired;
         }
 
@@ -839,8 +745,7 @@ impl DeterminismAssessment {
     pub const fn contract_satisfied(&self) -> bool {
         matches!(
             self.status,
-            DeterminismAssessmentStatus::Satisfied
-                | DeterminismAssessmentStatus::NotRequired
+            DeterminismAssessmentStatus::Satisfied | DeterminismAssessmentStatus::NotRequired
         )
     }
 
@@ -876,14 +781,9 @@ impl DeterminismAssessment {
 
     /// Looks up a component observation.
     #[must_use]
-    pub fn observation(
-        &self,
-        component: &ComponentId,
-    ) -> Option<&DeterminismObservation> {
+    pub fn observation(&self, component: &ComponentId) -> Option<&DeterminismObservation> {
         self.observations
-            .binary_search_by(|observation| {
-                observation.component.cmp(component)
-            })
+            .binary_search_by(|observation| observation.component.cmp(component))
             .ok()
             .map(|index| &self.observations[index])
     }
@@ -901,18 +801,12 @@ impl DeterminismAssessment {
 /// sufficiently strong.
 ///
 /// It does not execute or prove the component's behavior.
-fn guarantee_satisfies(
-    required: &DeterminismPolicy,
-    provided: &DeterminismPolicy,
-) -> bool {
+fn guarantee_satisfies(required: &DeterminismPolicy, provided: &DeterminismPolicy) -> bool {
     if required.mode() > provided.mode() {
         return false;
     }
 
-    if !observable_order_satisfies(
-        required.observable_order(),
-        provided.observable_order(),
-    ) {
+    if !observable_order_satisfies(required.observable_order(), provided.observable_order()) {
         return false;
     }
 
@@ -923,26 +817,19 @@ fn guarantee_satisfies(
 }
 
 /// Checks whether an observable ordering guarantee is sufficiently strong.
-fn observable_order_satisfies(
-    required: ObservableOrder,
-    provided: ObservableOrder,
-) -> bool {
+fn observable_order_satisfies(required: ObservableOrder, provided: ObservableOrder) -> bool {
     match required {
         ObservableOrder::SemanticDependencies => true,
 
         ObservableOrder::LogicalKeyOrder => {
             matches!(
                 provided,
-                ObservableOrder::LogicalKeyOrder
-                    | ObservableOrder::SourceOrder
+                ObservableOrder::LogicalKeyOrder | ObservableOrder::SourceOrder
             )
         }
 
         ObservableOrder::SourceOrder => {
-            matches!(
-                provided,
-                ObservableOrder::SourceOrder
-            )
+            matches!(provided, ObservableOrder::SourceOrder)
         }
     }
 }
@@ -964,25 +851,16 @@ fn numeric_policy_satisfies(
         PreserveEvaluationOrder => {
             matches!(
                 provided,
-                PreserveEvaluationOrder
-                    | StableReduction
-                    | RequireReproducibleResult
+                PreserveEvaluationOrder | StableReduction | RequireReproducibleResult
             )
         }
 
         StableReduction => {
-            matches!(
-                provided,
-                StableReduction
-                    | RequireReproducibleResult
-            )
+            matches!(provided, StableReduction | RequireReproducibleResult)
         }
 
         RequireReproducibleResult => {
-            matches!(
-                provided,
-                RequireReproducibleResult
-            )
+            matches!(provided, RequireReproducibleResult)
         }
     }
 }
@@ -995,32 +873,18 @@ fn numeric_policy_satisfies(
 mod tests {
     use super::*;
 
-    fn component(
-        value: &str,
-    ) -> ComponentId {
-        ComponentId::new(value)
-            .expect("valid component identity")
+    fn component(value: &str) -> ComponentId {
+        ComponentId::new(value).expect("valid component identity")
     }
 
-    fn evidence(
-        reference: &str,
-    ) -> DeterminismEvidence {
-        DeterminismEvidence::new(
-            EvidenceKind::ConformanceTest,
-            reference,
-        )
-        .expect("valid evidence reference")
+    fn evidence(reference: &str) -> DeterminismEvidence {
+        DeterminismEvidence::new(EvidenceKind::ConformanceTest, reference)
+            .expect("valid evidence reference")
     }
 
-    fn observation(
-        name: &str,
-        policy: DeterminismPolicy,
-    ) -> DeterminismObservation {
-        DeterminismObservation::new(
-            component(name),
-            policy,
-        )
-        .with_evidence(evidence("determinism.conformance"))
+    fn observation(name: &str, policy: DeterminismPolicy) -> DeterminismObservation {
+        DeterminismObservation::new(component(name), policy)
+            .with_evidence(evidence("determinism.conformance"))
     }
 
     fn evaluate(
@@ -1044,28 +908,19 @@ mod tests {
     fn accepts_dynamic_component_identifiers() {
         let id = component("future.quantum.backend");
 
-        assert_eq!(
-            id.as_str(),
-            "future.quantum.backend"
-        );
+        assert_eq!(id.as_str(), "future.quantum.backend");
     }
 
     #[test]
     fn rejects_empty_component_identifiers() {
-        assert!(
-            ComponentId::new("").is_err()
-        );
+        assert!(ComponentId::new("").is_err());
     }
 
     #[test]
     fn rejects_noncanonical_component_identifiers() {
-        assert!(
-            ComponentId::new(" compiler.backend").is_err()
-        );
+        assert!(ComponentId::new(" compiler.backend").is_err());
 
-        assert!(
-            ComponentId::new("compiler.backend ").is_err()
-        );
+        assert!(ComponentId::new("compiler.backend ").is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -1081,10 +936,7 @@ mod tests {
         )
         .expect("empty scope assessment");
 
-        assert_eq!(
-            result.status(),
-            DeterminismAssessmentStatus::NoScope
-        );
+        assert_eq!(result.status(), DeterminismAssessmentStatus::NoScope);
 
         assert!(!result.contract_satisfied());
     }
@@ -1099,21 +951,12 @@ mod tests {
             DeterminismPolicy::deterministic(),
             &["frontend", "optimizer"],
             vec![
-                observation(
-                    "optimizer",
-                    DeterminismPolicy::deterministic(),
-                ),
-                observation(
-                    "frontend",
-                    DeterminismPolicy::deterministic(),
-                ),
+                observation("optimizer", DeterminismPolicy::deterministic()),
+                observation("frontend", DeterminismPolicy::deterministic()),
             ],
         );
 
-        assert_eq!(
-            result.status(),
-            DeterminismAssessmentStatus::Satisfied
-        );
+        assert_eq!(result.status(), DeterminismAssessmentStatus::Satisfied);
 
         assert!(result.contract_satisfied());
     }
@@ -1123,18 +966,10 @@ mod tests {
         let result = evaluate(
             DeterminismPolicy::reproducible(),
             &["frontend"],
-            vec![
-                observation(
-                    "frontend",
-                    DeterminismPolicy::deterministic(),
-                ),
-            ],
+            vec![observation("frontend", DeterminismPolicy::deterministic())],
         );
 
-        assert_eq!(
-            result.status(),
-            DeterminismAssessmentStatus::Unsatisfied
-        );
+        assert_eq!(result.status(), DeterminismAssessmentStatus::Unsatisfied);
 
         assert!(!result.contract_satisfied());
     }
@@ -1144,18 +979,10 @@ mod tests {
         let result = evaluate(
             DeterminismPolicy::reproducible(),
             &["frontend"],
-            vec![
-                observation(
-                    "frontend",
-                    DeterminismPolicy::reproducible(),
-                ),
-            ],
+            vec![observation("frontend", DeterminismPolicy::reproducible())],
         );
 
-        assert_eq!(
-            result.status(),
-            DeterminismAssessmentStatus::Satisfied
-        );
+        assert_eq!(result.status(), DeterminismAssessmentStatus::Satisfied);
     }
 
     #[test]
@@ -1163,18 +990,13 @@ mod tests {
         let result = evaluate(
             DeterminismPolicy::unspecified(),
             &["frontend"],
-            vec![
-                DeterminismObservation::new(
-                    component("frontend"),
-                    DeterminismPolicy::unspecified(),
-                ),
-            ],
+            vec![DeterminismObservation::new(
+                component("frontend"),
+                DeterminismPolicy::unspecified(),
+            )],
         );
 
-        assert_eq!(
-            result.status(),
-            DeterminismAssessmentStatus::NotRequired
-        );
+        assert_eq!(result.status(), DeterminismAssessmentStatus::NotRequired);
 
         assert!(result.contract_satisfied());
     }
@@ -1188,27 +1010,14 @@ mod tests {
         let result = evaluate(
             DeterminismPolicy::deterministic(),
             &["frontend", "optimizer"],
-            vec![
-                observation(
-                    "frontend",
-                    DeterminismPolicy::deterministic(),
-                ),
-            ],
+            vec![observation("frontend", DeterminismPolicy::deterministic())],
         );
 
-        assert_eq!(
-            result.status(),
-            DeterminismAssessmentStatus::Unsatisfied
-        );
+        assert_eq!(result.status(), DeterminismAssessmentStatus::Unsatisfied);
 
-        assert!(
-            result.findings().iter().any(|finding| {
-                matches!(
-                    finding.kind(),
-                    DeterminismFindingKind::MissingObservation
-                )
-            })
-        );
+        assert!(result.findings().iter().any(|finding| {
+            matches!(finding.kind(), DeterminismFindingKind::MissingObservation)
+        }));
     }
 
     #[test]
@@ -1216,22 +1025,16 @@ mod tests {
         let result = evaluate(
             DeterminismPolicy::deterministic(),
             &["frontend"],
-            vec![
-                DeterminismObservation::new(
-                    component("frontend"),
-                    DeterminismPolicy::unspecified(),
-                ),
-            ],
+            vec![DeterminismObservation::new(
+                component("frontend"),
+                DeterminismPolicy::unspecified(),
+            )],
         );
 
-        assert!(
-            result.findings().iter().any(|finding| {
-                matches!(
-                    finding.kind(),
-                    DeterminismFindingKind::Unspecified
-                )
-            })
-        );
+        assert!(result
+            .findings()
+            .iter()
+            .any(|finding| { matches!(finding.kind(), DeterminismFindingKind::Unspecified) }));
     }
 
     #[test]
@@ -1239,22 +1042,16 @@ mod tests {
         let result = evaluate(
             DeterminismPolicy::deterministic(),
             &["frontend"],
-            vec![
-                DeterminismObservation::new(
-                    component("frontend"),
-                    DeterminismPolicy::deterministic(),
-                ),
-            ],
+            vec![DeterminismObservation::new(
+                component("frontend"),
+                DeterminismPolicy::deterministic(),
+            )],
         );
 
-        assert!(
-            result.findings().iter().any(|finding| {
-                matches!(
-                    finding.kind(),
-                    DeterminismFindingKind::MissingEvidence
-                )
-            })
-        );
+        assert!(result
+            .findings()
+            .iter()
+            .any(|finding| { matches!(finding.kind(), DeterminismFindingKind::MissingEvidence) }));
     }
 
     // ------------------------------------------------------------------------
@@ -1263,42 +1060,34 @@ mod tests {
 
     #[test]
     fn source_order_satisfies_logical_key_order() {
-        assert!(
-            observable_order_satisfies(
-                ObservableOrder::LogicalKeyOrder,
-                ObservableOrder::SourceOrder,
-            )
-        );
+        assert!(observable_order_satisfies(
+            ObservableOrder::LogicalKeyOrder,
+            ObservableOrder::SourceOrder,
+        ));
     }
 
     #[test]
     fn logical_key_order_does_not_satisfy_source_order() {
-        assert!(
-            !observable_order_satisfies(
-                ObservableOrder::SourceOrder,
-                ObservableOrder::LogicalKeyOrder,
-            )
-        );
+        assert!(!observable_order_satisfies(
+            ObservableOrder::SourceOrder,
+            ObservableOrder::LogicalKeyOrder,
+        ));
     }
 
     #[test]
     fn stable_reduction_satisfies_preserved_evaluation_order() {
-        assert!(
-            numeric_policy_satisfies(
-                NumericReproducibility::PreserveEvaluationOrder,
-                NumericReproducibility::StableReduction,
-            )
-        );
+        assert!(numeric_policy_satisfies(
+            NumericReproducibility::PreserveEvaluationOrder,
+            NumericReproducibility::StableReduction,
+        ));
     }
 
     #[test]
     fn stable_reduction_does_not_claim_reproducible_result() {
-        assert!(
-            !numeric_policy_satisfies(
-                NumericReproducibility::RequireReproducibleResult,
-                NumericReproducibility::StableReduction,
-            )
-        );
+        assert!(!numeric_policy_satisfies(
+            NumericReproducibility::RequireReproducibleResult,
+            NumericReproducibility::StableReduction,
+        ));
     }
 
     // ------------------------------------------------------------------------
@@ -1327,10 +1116,7 @@ mod tests {
             ],
         );
 
-        assert_eq!(
-            first.observations(),
-            second.observations()
-        );
+        assert_eq!(first.observations(), second.observations());
     }
 
     #[test]
@@ -1344,13 +1130,9 @@ mod tests {
             ],
         );
 
-        assert!(
-            result.observation(&component("a")).is_some()
-        );
+        assert!(result.observation(&component("a")).is_some());
 
-        assert!(
-            result.observation(&component("missing")).is_none()
-        );
+        assert!(result.observation(&component("missing")).is_none());
     }
 
     // ------------------------------------------------------------------------
@@ -1361,20 +1143,13 @@ mod tests {
     fn rejects_duplicate_expected_components() {
         let result = DeterminismAssessment::evaluate(
             DeterminismPolicy::deterministic(),
-            vec![
-                component("frontend"),
-                component("frontend"),
-            ],
+            vec![component("frontend"), component("frontend")],
             Vec::<DeterminismObservation>::new(),
         );
 
         assert!(matches!(
             result,
-            Err(
-                DeterminismAssessmentError::DuplicateExpectedComponent {
-                    ..
-                }
-            )
+            Err(DeterminismAssessmentError::DuplicateExpectedComponent { .. })
         ));
     }
 
@@ -1384,24 +1159,14 @@ mod tests {
             DeterminismPolicy::deterministic(),
             vec![component("frontend")],
             vec![
-                observation(
-                    "frontend",
-                    DeterminismPolicy::deterministic(),
-                ),
-                observation(
-                    "frontend",
-                    DeterminismPolicy::deterministic(),
-                ),
+                observation("frontend", DeterminismPolicy::deterministic()),
+                observation("frontend", DeterminismPolicy::deterministic()),
             ],
         );
 
         assert!(matches!(
             result,
-            Err(
-                DeterminismAssessmentError::DuplicateObservation {
-                    ..
-                }
-            )
+            Err(DeterminismAssessmentError::DuplicateObservation { .. })
         ));
     }
 
@@ -1410,32 +1175,24 @@ mod tests {
         let result = DeterminismAssessment::evaluate(
             DeterminismPolicy::deterministic(),
             vec![component("frontend")],
-            vec![
-                observation(
-                    "unknown.backend",
-                    DeterminismPolicy::deterministic(),
-                ),
-            ],
+            vec![observation(
+                "unknown.backend",
+                DeterminismPolicy::deterministic(),
+            )],
         );
 
         assert!(matches!(
             result,
-            Err(
-                DeterminismAssessmentError::UnexpectedObservation {
-                    ..
-                }
-            )
+            Err(DeterminismAssessmentError::UnexpectedObservation { .. })
         ));
     }
 
     #[test]
     fn rejects_duplicate_evidence_references() {
-        let observation = DeterminismObservation::new(
-            component("frontend"),
-            DeterminismPolicy::deterministic(),
-        )
-        .with_evidence(evidence("test.same"))
-        .with_evidence(evidence("test.same"));
+        let observation =
+            DeterminismObservation::new(component("frontend"), DeterminismPolicy::deterministic())
+                .with_evidence(evidence("test.same"))
+                .with_evidence(evidence("test.same"));
 
         let result = DeterminismAssessment::evaluate(
             DeterminismPolicy::deterministic(),
@@ -1445,11 +1202,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                DeterminismAssessmentError::DuplicateEvidence {
-                    ..
-                }
-            )
+            Err(DeterminismAssessmentError::DuplicateEvidence { .. })
         ));
     }
 
@@ -1472,19 +1225,12 @@ mod tests {
 
         let expected = domains
             .iter()
-            .map(|domain| {
-                component(domain)
-            })
+            .map(|domain| component(domain))
             .collect::<Vec<_>>();
 
         let observations = domains
             .iter()
-            .map(|domain| {
-                observation(
-                    domain,
-                    DeterminismPolicy::deterministic(),
-                )
-            })
+            .map(|domain| observation(domain, DeterminismPolicy::deterministic()))
             .collect::<Vec<_>>();
 
         let result = DeterminismAssessment::evaluate(
@@ -1494,15 +1240,9 @@ mod tests {
         )
         .expect("extensible assessment");
 
-        assert_eq!(
-            result.status(),
-            DeterminismAssessmentStatus::Satisfied
-        );
+        assert_eq!(result.status(), DeterminismAssessmentStatus::Satisfied);
 
-        assert_eq!(
-            result.observed_component_count(),
-            domains.len()
-        );
+        assert_eq!(result.observed_component_count(), domains.len());
     }
 
     // ------------------------------------------------------------------------
@@ -1520,18 +1260,13 @@ mod tests {
         let result = evaluate(
             policy,
             &["frontend"],
-            vec![
-                DeterminismObservation::new(
-                    component("frontend"),
-                    DeterminismPolicy::unspecified(),
-                ),
-            ],
+            vec![DeterminismObservation::new(
+                component("frontend"),
+                DeterminismPolicy::unspecified(),
+            )],
         );
 
-        assert_eq!(
-            result.status(),
-            DeterminismAssessmentStatus::BestEffort
-        );
+        assert_eq!(result.status(), DeterminismAssessmentStatus::BestEffort);
 
         assert!(!result.contract_satisfied());
     }

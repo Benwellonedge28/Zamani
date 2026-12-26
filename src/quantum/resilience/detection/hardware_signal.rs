@@ -302,24 +302,11 @@
 #![deny(unused_must_use)]
 
 use crate::quantum::resilience::detection::detector::{
-    DetectionClassification,
-    DetectionConfidence,
-    DetectionContext,
-    DetectionInput,
-    DetectionMetadata,
-    DetectionObservation,
-    DetectionOutput,
-    DetectionSignal,
-    Detector,
-    DetectorIdentity,
-    ObservationFreshness,
-    ObservationPayload,
+    DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
+    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSignal, Detector,
+    DetectorIdentity, ObservationFreshness, ObservationPayload,
 };
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 // =============================================================================
 // Stable detector schema
@@ -577,10 +564,7 @@ impl HardwareSignalDetector {
         let confidence = DetectionConfidence::new(confidence_value)
             .map_err(|_| Self::invalid_detection_input())?;
 
-        Ok(Some(ParsedHardwareSignal {
-            kind,
-            confidence,
-        }))
+        Ok(Some(ParsedHardwareSignal { kind, confidence }))
     }
 
     /// Validates a hardware signal kind.
@@ -751,10 +735,7 @@ impl Detector for HardwareSignalDetector {
         &self.identity
     }
 
-    fn detect<'a, I>(
-        &mut self,
-        input: DetectionInput<'a, I>,
-    ) -> ResilienceResult<DetectionOutput>
+    fn detect<'a, I>(&mut self, input: DetectionInput<'a, I>) -> ResilienceResult<DetectionOutput>
     where
         I: Iterator<Item = &'a DetectionObservation>,
     {
@@ -767,9 +748,7 @@ impl Detector for HardwareSignalDetector {
         for observation in observations {
             observations_examined = observations_examined
                 .checked_add(1)
-                .ok_or_else(|| {
-                    ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow)
-                })?;
+                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow))?;
 
             if let Some(signal) = self.detect_observation(context, observation)? {
                 signals.push(signal);
@@ -805,39 +784,22 @@ mod tests {
     use core::num::NonZeroU64;
 
     use crate::quantum::resilience::detection::detector::{
-        DetectionFreshness,
-        DetectionSequence,
-        ObservationId,
-        ObservationSource,
-        ObservationTrust,
+        DetectionFreshness, DetectionSequence, ObservationId, ObservationSource, ObservationTrust,
     };
 
     fn observation_id(value: u64) -> ObservationId {
-        ObservationId::new(
-            NonZeroU64::new(value)
-                .expect("test observation IDs must be non-zero"),
-        )
+        ObservationId::new(NonZeroU64::new(value).expect("test observation IDs must be non-zero"))
     }
 
     fn sequence(value: u64) -> DetectionSequence {
-        DetectionSequence::new(
-            NonZeroU64::new(value)
-                .expect("test sequences must be non-zero"),
-        )
+        DetectionSequence::new(NonZeroU64::new(value).expect("test sequences must be non-zero"))
     }
 
     fn context() -> DetectionContext {
-        DetectionContext::new(
-            sequence(1),
-            false,
-            true,
-        )
+        DetectionContext::new(sequence(1), false, true)
     }
 
-    fn hardware_observation(
-        id: u64,
-        payload: &str,
-    ) -> DetectionObservation {
+    fn hardware_observation(id: u64, payload: &str) -> DetectionObservation {
         DetectionObservation::new(
             observation_id(id),
             sequence(1),
@@ -852,13 +814,9 @@ mod tests {
     #[test]
     fn production_detector_has_stable_identity() {
         let detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        assert_eq!(
-            detector.identity().name(),
-            HARDWARE_SIGNAL_DETECTOR_NAME
-        );
+        assert_eq!(detector.identity().name(), HARDWARE_SIGNAL_DETECTOR_NAME);
 
         assert_eq!(
             detector.identity().version(),
@@ -869,13 +827,10 @@ mod tests {
     #[test]
     fn explicit_hardware_signal_is_detected() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation = hardware_observation(
-            1,
-            "zamani.hardware_signal|kind=unavailable|confidence=1.0",
-        );
+        let observation =
+            hardware_observation(1, "zamani.hardware_signal|kind=unavailable|confidence=1.0");
 
         let output = detector
             .detect(DetectionInput::new(
@@ -900,13 +855,10 @@ mod tests {
     #[test]
     fn confidence_is_preserved() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation = hardware_observation(
-            1,
-            "zamani.hardware_signal|kind=degraded|confidence=0.75",
-        );
+        let observation =
+            hardware_observation(1, "zamani.hardware_signal|kind=degraded|confidence=0.75");
 
         let output = detector
             .detect(DetectionInput::new(
@@ -922,13 +874,9 @@ mod tests {
     #[test]
     fn ordinary_text_is_not_a_hardware_signal() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation = hardware_observation(
-            1,
-            "device failed",
-        );
+        let observation = hardware_observation(1, "device failed");
 
         let output = detector
             .detect(DetectionInput::new(
@@ -943,13 +891,9 @@ mod tests {
     #[test]
     fn provider_specific_text_is_not_interpreted() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation = hardware_observation(
-            1,
-            "ibm qpu unavailable",
-        );
+        let observation = hardware_observation(1, "ibm qpu unavailable");
 
         let output = detector
             .detect(DetectionInput::new(
@@ -964,13 +908,9 @@ mod tests {
     #[test]
     fn malformed_envelope_is_rejected() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation = hardware_observation(
-            1,
-            "zamani.hardware_signal|kind",
-        );
+        let observation = hardware_observation(1, "zamani.hardware_signal|kind");
 
         let result = detector.detect(DetectionInput::new(
             &context(),
@@ -983,13 +923,10 @@ mod tests {
     #[test]
     fn duplicate_fields_are_rejected() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation = hardware_observation(
-            1,
-            "zamani.hardware_signal|kind=unavailable|kind=degraded",
-        );
+        let observation =
+            hardware_observation(1, "zamani.hardware_signal|kind=unavailable|kind=degraded");
 
         let result = detector.detect(DetectionInput::new(
             &context(),
@@ -1002,13 +939,10 @@ mod tests {
     #[test]
     fn unknown_fields_are_rejected() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation = hardware_observation(
-            1,
-            "zamani.hardware_signal|kind=unavailable|secret=value",
-        );
+        let observation =
+            hardware_observation(1, "zamani.hardware_signal|kind=unavailable|secret=value");
 
         let result = detector.detect(DetectionInput::new(
             &context(),
@@ -1021,13 +955,10 @@ mod tests {
     #[test]
     fn invalid_confidence_is_rejected() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation = hardware_observation(
-            1,
-            "zamani.hardware_signal|kind=unavailable|confidence=2.0",
-        );
+        let observation =
+            hardware_observation(1, "zamani.hardware_signal|kind=unavailable|confidence=2.0");
 
         let result = detector.detect(DetectionInput::new(
             &context(),
@@ -1040,13 +971,9 @@ mod tests {
     #[test]
     fn invalid_kind_syntax_is_rejected() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation = hardware_observation(
-            1,
-            "zamani.hardware_signal|kind=UNAVAILABLE",
-        );
+        let observation = hardware_observation(1, "zamani.hardware_signal|kind=UNAVAILABLE");
 
         let result = detector.detect(DetectionInput::new(
             &context(),
@@ -1059,8 +986,7 @@ mod tests {
     #[test]
     fn non_hardware_source_is_ignored_by_default() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
         let observation = DetectionObservation::new(
             observation_id(1),
@@ -1068,9 +994,7 @@ mod tests {
             ObservationSource::Runtime,
             ObservationTrust::Verified,
             ObservationFreshness::Fresh,
-            ObservationPayload::Text(
-                "zamani.hardware_signal|kind=unavailable".to_owned(),
-            ),
+            ObservationPayload::Text("zamani.hardware_signal|kind=unavailable".to_owned()),
         )
         .expect("test observation should be valid");
 
@@ -1087,8 +1011,7 @@ mod tests {
     #[test]
     fn stale_hardware_signal_is_rejected_by_default() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
         let observation = DetectionObservation::new(
             observation_id(1),
@@ -1096,9 +1019,7 @@ mod tests {
             ObservationSource::Hardware,
             ObservationTrust::Verified,
             ObservationFreshness::Stale,
-            ObservationPayload::Text(
-                "zamani.hardware_signal|kind=unavailable".to_owned(),
-            ),
+            ObservationPayload::Text("zamani.hardware_signal|kind=unavailable".to_owned()),
         )
         .expect("test observation should be valid");
 
@@ -1113,22 +1034,16 @@ mod tests {
     #[test]
     fn signal_id_is_deterministic() {
         let mut detector_a =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
         let mut detector_b =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation_a = hardware_observation(
-            42,
-            "zamani.hardware_signal|kind=degraded|confidence=0.8",
-        );
+        let observation_a =
+            hardware_observation(42, "zamani.hardware_signal|kind=degraded|confidence=0.8");
 
-        let observation_b = hardware_observation(
-            42,
-            "zamani.hardware_signal|kind=degraded|confidence=0.8",
-        );
+        let observation_b =
+            hardware_observation(42, "zamani.hardware_signal|kind=degraded|confidence=0.8");
 
         let output_a = detector_a
             .detect(DetectionInput::new(
@@ -1144,27 +1059,17 @@ mod tests {
             ))
             .expect("second detection should succeed");
 
-        assert_eq!(
-            output_a.signals()[0].id(),
-            output_b.signals()[0].id()
-        );
+        assert_eq!(output_a.signals()[0].id(), output_b.signals()[0].id());
     }
 
     #[test]
     fn different_signal_kinds_have_different_signal_ids() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
-        let observation_a = hardware_observation(
-            1,
-            "zamani.hardware_signal|kind=degraded",
-        );
+        let observation_a = hardware_observation(1, "zamani.hardware_signal|kind=degraded");
 
-        let observation_b = hardware_observation(
-            1,
-            "zamani.hardware_signal|kind=unavailable",
-        );
+        let observation_b = hardware_observation(1, "zamani.hardware_signal|kind=unavailable");
 
         let output = detector
             .detect(DetectionInput::new(
@@ -1174,32 +1079,22 @@ mod tests {
             .expect("detection should succeed");
 
         assert_eq!(output.len(), 2);
-        assert_ne!(
-            output.signals()[0].id(),
-            output.signals()[1].id()
-        );
+        assert_ne!(output.signals()[0].id(), output.signals()[1].id());
     }
 
     #[test]
     fn detector_processes_stream_without_hardware_size_assumptions() {
         let mut detector =
-            HardwareSignalDetector::production()
-                .expect("detector construction should succeed");
+            HardwareSignalDetector::production().expect("detector construction should succeed");
 
         let observations: Vec<DetectionObservation> = (1_u64..=64_u64)
             .map(|id| {
-                hardware_observation(
-                    id,
-                    "zamani.hardware_signal|kind=degraded|confidence=0.5",
-                )
+                hardware_observation(id, "zamani.hardware_signal|kind=degraded|confidence=0.5")
             })
             .collect();
 
         let output = detector
-            .detect(DetectionInput::new(
-                &context(),
-                observations.iter(),
-            ))
+            .detect(DetectionInput::new(&context(), observations.iter()))
             .expect("stream detection should succeed");
 
         assert_eq!(output.metadata().observations_examined(), 64);

@@ -79,10 +79,7 @@ use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 
 use super::cancellation::CancellationToken;
-use super::configuration::{
-    FloatingPointMode,
-    QecConfig,
-};
+use super::configuration::{FloatingPointMode, QecConfig};
 use super::errors::{QecError, QecResult};
 
 // ============================================================================
@@ -108,54 +105,31 @@ pub const DEFAULT_DETERMINISTIC_SEED: u64 = 0x5A4D_414E_4951_4543;
 /// Errors local to deterministic execution.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DeterministicError {
-    ArithmeticOverflow {
-        operation: &'static str,
-    },
+    ArithmeticOverflow { operation: &'static str },
 
-    InvalidConfiguration {
-        reason: String,
-    },
+    InvalidConfiguration { reason: String },
 
-    ConfigurationValidation {
-        message: String,
-    },
+    ConfigurationValidation { message: String },
 
-    InvalidIdentifier {
-        value: u64,
-    },
+    InvalidIdentifier { value: u64 },
 
-    DuplicateIdentifier {
-        value: u64,
-    },
+    DuplicateIdentifier { value: u64 },
 
-    EmptyInput {
-        operation: &'static str,
-    },
+    EmptyInput { operation: &'static str },
 
     SequenceExhausted,
 
-    InvalidWorkerCount {
-        workers: usize,
-    },
+    InvalidWorkerCount { workers: usize },
 
-    InvalidWorkerId {
-        worker_id: usize,
-        workers: usize,
-    },
+    InvalidWorkerId { worker_id: usize, workers: usize },
 
-    InvalidPartitionCount {
-        partitions: usize,
-    },
+    InvalidPartitionCount { partitions: usize },
 
     IndexOverflow,
 
-    InvalidFloatingPoint {
-        operation: &'static str,
-    },
+    InvalidFloatingPoint { operation: &'static str },
 
-    InvariantViolation {
-        invariant: &'static str,
-    },
+    InvariantViolation { invariant: &'static str },
 }
 
 impl fmt::Display for DeterministicError {
@@ -185,18 +159,13 @@ impl fmt::Display for DeterministicError {
                 write!(f, "empty input for deterministic operation: {operation}")
             }
 
-            Self::SequenceExhausted => {
-                f.write_str("deterministic sequence exhausted")
-            }
+            Self::SequenceExhausted => f.write_str("deterministic sequence exhausted"),
 
             Self::InvalidWorkerCount { workers } => {
                 write!(f, "invalid deterministic worker count: {workers}")
             }
 
-            Self::InvalidWorkerId {
-                worker_id,
-                workers,
-            } => {
+            Self::InvalidWorkerId { worker_id, workers } => {
                 write!(
                     f,
                     "invalid worker id {worker_id}; configured workers: {workers}"
@@ -204,15 +173,10 @@ impl fmt::Display for DeterministicError {
             }
 
             Self::InvalidPartitionCount { partitions } => {
-                write!(
-                    f,
-                    "invalid deterministic partition count: {partitions}"
-                )
+                write!(f, "invalid deterministic partition count: {partitions}")
             }
 
-            Self::IndexOverflow => {
-                f.write_str("deterministic index conversion overflow")
-            }
+            Self::IndexOverflow => f.write_str("deterministic index conversion overflow"),
 
             Self::InvalidFloatingPoint { operation } => {
                 write!(
@@ -222,10 +186,7 @@ impl fmt::Display for DeterministicError {
             }
 
             Self::InvariantViolation { invariant } => {
-                write!(
-                    f,
-                    "deterministic invariant violated: {invariant}"
-                )
+                write!(f, "deterministic invariant violated: {invariant}")
             }
         }
     }
@@ -236,24 +197,15 @@ impl std::error::Error for DeterministicError {}
 impl From<DeterministicError> for QecError {
     fn from(error: DeterministicError) -> Self {
         match error {
-            DeterministicError::ArithmeticOverflow { operation } => {
-                QecError::NumericalFailure {
-                    operation: super::errors::NumericalOperation::Arithmetic,
-                    message: format!(
-                        "deterministic arithmetic overflow: {operation}"
-                    ),
-                }
-            }
+            DeterministicError::ArithmeticOverflow { operation } => QecError::NumericalFailure {
+                operation: super::errors::NumericalOperation::Arithmetic,
+                message: format!("deterministic arithmetic overflow: {operation}"),
+            },
 
-            DeterministicError::InvalidFloatingPoint { operation } => {
-                QecError::NumericalFailure {
-                    operation:
-                        super::errors::NumericalOperation::FloatingPoint,
-                    message: format!(
-                        "invalid floating-point value: {operation}"
-                    ),
-                }
-            }
+            DeterministicError::InvalidFloatingPoint { operation } => QecError::NumericalFailure {
+                operation: super::errors::NumericalOperation::FloatingPoint,
+                message: format!("invalid floating-point value: {operation}"),
+            },
 
             DeterministicError::ConfigurationValidation { message } => {
                 QecError::InvalidInput { message }
@@ -266,20 +218,15 @@ impl From<DeterministicError> for QecError {
                 }
             }
 
-            DeterministicError::SequenceExhausted => {
-                QecError::InternalInvariantViolation {
-                    invariant:
-                        "deterministic_sequence_must_not_wrap".to_owned(),
-                    message: "deterministic sequence exhausted".to_owned(),
-                }
-            }
+            DeterministicError::SequenceExhausted => QecError::InternalInvariantViolation {
+                invariant: "deterministic_sequence_must_not_wrap".to_owned(),
+                message: "deterministic sequence exhausted".to_owned(),
+            },
 
             DeterministicError::InvariantViolation { invariant } => {
                 QecError::InternalInvariantViolation {
                     invariant: invariant.to_owned(),
-                    message:
-                        "deterministic execution invariant violated"
-                            .to_owned(),
+                    message: "deterministic execution invariant violated".to_owned(),
                 }
             }
 
@@ -354,24 +301,18 @@ impl Default for DeterministicRuntimeConfig {
 
 impl DeterministicRuntimeConfig {
     /// Builds execution state from the canonical `QecConfig`.
-    pub fn from_qec_config(
-        config: &QecConfig,
-    ) -> DeterministicResult<Self> {
+    pub fn from_qec_config(config: &QecConfig) -> DeterministicResult<Self> {
         config
             .validate()
-            .map_err(|error| {
-                DeterministicError::ConfigurationValidation {
-                    message: error.to_string(),
-                }
+            .map_err(|error| DeterministicError::ConfigurationValidation {
+                message: error.to_string(),
             })?;
 
         let policy = &config.determinism;
 
         let mode = if !policy.enabled {
             DeterminismMode::Disabled
-        } else if config.numerical.floating_point_mode
-            == FloatingPointMode::Strict
-        {
+        } else if config.numerical.floating_point_mode == FloatingPointMode::Strict {
             DeterminismMode::Strict
         } else {
             DeterminismMode::Deterministic
@@ -380,25 +321,16 @@ impl DeterministicRuntimeConfig {
         let worker_count = config.parallelism.max_workers;
 
         if worker_count == 0 {
-            return Err(
-                DeterministicError::InvalidWorkerCount {
-                    workers: 0,
-                },
-            );
+            return Err(DeterministicError::InvalidWorkerCount { workers: 0 });
         }
 
         let runtime = Self {
             mode,
-            seed: policy
-                .seed
-                .unwrap_or(DEFAULT_DETERMINISTIC_SEED),
+            seed: policy.seed.unwrap_or(DEFAULT_DETERMINISTIC_SEED),
             worker_count,
-            deterministic_scheduling:
-                policy.deterministic_scheduling,
-            deterministic_reductions:
-                policy.deterministic_reductions,
-            deterministic_serialization:
-                policy.deterministic_serialization,
+            deterministic_scheduling: policy.deterministic_scheduling,
+            deterministic_reductions: policy.deterministic_reductions,
+            deterministic_serialization: policy.deterministic_serialization,
             require_fingerprint: policy.enabled,
         };
 
@@ -409,42 +341,27 @@ impl DeterministicRuntimeConfig {
     /// Validates execution invariants.
     pub fn validate(&self) -> DeterministicResult<()> {
         if self.worker_count == 0 {
-            return Err(
-                DeterministicError::InvalidWorkerCount {
-                    workers: 0,
-                },
-            );
+            return Err(DeterministicError::InvalidWorkerCount { workers: 0 });
         }
 
         if self.mode != DeterminismMode::Disabled {
             if !self.deterministic_scheduling {
-                return Err(
-                    DeterministicError::InvalidConfiguration {
-                        reason:
-                            "deterministic execution requires deterministic scheduling"
-                                .to_owned(),
-                    },
-                );
+                return Err(DeterministicError::InvalidConfiguration {
+                    reason: "deterministic execution requires deterministic scheduling".to_owned(),
+                });
             }
 
             if !self.deterministic_reductions {
-                return Err(
-                    DeterministicError::InvalidConfiguration {
-                        reason:
-                            "deterministic execution requires deterministic reductions"
-                                .to_owned(),
-                    },
-                );
+                return Err(DeterministicError::InvalidConfiguration {
+                    reason: "deterministic execution requires deterministic reductions".to_owned(),
+                });
             }
 
             if !self.deterministic_serialization {
-                return Err(
-                    DeterministicError::InvalidConfiguration {
-                        reason:
-                            "deterministic execution requires deterministic serialization"
-                                .to_owned(),
-                    },
-                );
+                return Err(DeterministicError::InvalidConfiguration {
+                    reason: "deterministic execution requires deterministic serialization"
+                        .to_owned(),
+                });
             }
         }
 
@@ -498,51 +415,36 @@ impl Default for DeterministicConfig {
 impl DeterministicConfig {
     pub fn validate(&self) -> DeterministicResult<()> {
         if self.worker_count == 0 {
-            return Err(
-                DeterministicError::InvalidWorkerCount {
-                    workers: 0,
-                },
-            );
+            return Err(DeterministicError::InvalidWorkerCount { workers: 0 });
         }
 
         if self.mode != DeterminismMode::Disabled {
             if !self.deterministic_worker_assignment {
-                return Err(
-                    DeterministicError::InvalidConfiguration {
-                        reason:
-                            "deterministic execution requires deterministic worker assignment"
-                                .to_owned(),
-                    },
-                );
+                return Err(DeterministicError::InvalidConfiguration {
+                    reason: "deterministic execution requires deterministic worker assignment"
+                        .to_owned(),
+                });
             }
 
             if !self.deterministic_reduction {
-                return Err(
-                    DeterministicError::InvalidConfiguration {
-                        reason:
-                            "deterministic execution requires deterministic reduction"
-                                .to_owned(),
-                    },
-                );
+                return Err(DeterministicError::InvalidConfiguration {
+                    reason: "deterministic execution requires deterministic reduction".to_owned(),
+                });
             }
         }
 
         Ok(())
     }
 
-    pub fn runtime(
-        &self,
-    ) -> DeterministicResult<DeterministicRuntimeConfig> {
+    pub fn runtime(&self) -> DeterministicResult<DeterministicRuntimeConfig> {
         self.validate()?;
 
         let runtime = DeterministicRuntimeConfig {
             mode: self.mode,
             seed: self.seed,
             worker_count: self.worker_count,
-            deterministic_scheduling:
-                self.deterministic_worker_assignment,
-            deterministic_reductions:
-                self.deterministic_reduction,
+            deterministic_scheduling: self.deterministic_worker_assignment,
+            deterministic_reductions: self.deterministic_reduction,
             deterministic_serialization: true,
             require_fingerprint: self.require_fingerprint,
         };
@@ -657,11 +559,11 @@ impl DeterministicReduction {
         let mut result = 0_u64;
 
         for value in ordered {
-            result = result.checked_add(value).ok_or(
-                DeterministicError::ArithmeticOverflow {
+            result = result
+                .checked_add(value)
+                .ok_or(DeterministicError::ArithmeticOverflow {
                     operation: "u64 deterministic reduction",
-                },
-            )?;
+                })?;
         }
 
         Ok(result)
@@ -671,9 +573,7 @@ impl DeterministicReduction {
         let mut ordered = values.to_vec();
         ordered.sort_unstable();
 
-        ordered
-            .into_iter()
-            .fold(0_u64, |acc, value| acc ^ value)
+        ordered.into_iter().fold(0_u64, |acc, value| acc ^ value)
     }
 
     pub fn count<T>(values: &[T]) -> usize {
@@ -700,11 +600,7 @@ pub struct WorkerAssignment {
 impl WorkerAssignment {
     pub fn new(worker_count: usize) -> DeterministicResult<Self> {
         if worker_count == 0 {
-            return Err(
-                DeterministicError::InvalidWorkerCount {
-                    workers: 0,
-                },
-            );
+            return Err(DeterministicError::InvalidWorkerCount { workers: 0 });
         }
 
         Ok(Self { worker_count })
@@ -718,17 +614,12 @@ impl WorkerAssignment {
         (job_id % self.worker_count as u64) as usize
     }
 
-    pub fn validate_worker(
-        &self,
-        worker_id: usize,
-    ) -> DeterministicResult<()> {
+    pub fn validate_worker(&self, worker_id: usize) -> DeterministicResult<()> {
         if worker_id >= self.worker_count {
-            return Err(
-                DeterministicError::InvalidWorkerId {
-                    worker_id,
-                    workers: self.worker_count,
-                },
-            );
+            return Err(DeterministicError::InvalidWorkerId {
+                worker_id,
+                workers: self.worker_count,
+            });
         }
 
         Ok(())
@@ -780,18 +671,11 @@ impl ReproducibleRng {
         self.next_u64() & 1 == 1
     }
 
-    pub fn next_bounded(
-        &mut self,
-        upper_exclusive: u64,
-    ) -> DeterministicResult<u64> {
+    pub fn next_bounded(&mut self, upper_exclusive: u64) -> DeterministicResult<u64> {
         if upper_exclusive == 0 {
-            return Err(
-                DeterministicError::InvalidConfiguration {
-                    reason:
-                        "bounded deterministic RNG requires non-zero upper bound"
-                            .to_owned(),
-                },
-            );
+            return Err(DeterministicError::InvalidConfiguration {
+                reason: "bounded deterministic RNG requires non-zero upper bound".to_owned(),
+            });
         }
 
         Ok(self.next_u64() % upper_exclusive)
@@ -820,8 +704,7 @@ impl ExecutionFingerprint {
     }
 
     pub fn hex(&self) -> String {
-        let mut output =
-            String::with_capacity(FINGERPRINT_SIZE * 2);
+        let mut output = String::with_capacity(FINGERPRINT_SIZE * 2);
 
         for byte in self.0 {
             use fmt::Write;
@@ -855,13 +738,10 @@ pub struct DeterministicContext {
 }
 
 impl DeterministicContext {
-    pub fn new(
-        runtime: DeterministicRuntimeConfig,
-    ) -> DeterministicResult<Self> {
+    pub fn new(runtime: DeterministicRuntimeConfig) -> DeterministicResult<Self> {
         runtime.validate()?;
 
-        let worker_assignment =
-            WorkerAssignment::new(runtime.worker_count)?;
+        let worker_assignment = WorkerAssignment::new(runtime.worker_count)?;
 
         Ok(Self {
             rng: ReproducibleRng::from_seed(runtime.seed),
@@ -871,17 +751,11 @@ impl DeterministicContext {
         })
     }
 
-    pub fn from_qec_config(
-        config: &QecConfig,
-    ) -> DeterministicResult<Self> {
-        Self::new(
-            DeterministicRuntimeConfig::from_qec_config(config)?,
-        )
+    pub fn from_qec_config(config: &QecConfig) -> DeterministicResult<Self> {
+        Self::new(DeterministicRuntimeConfig::from_qec_config(config)?)
     }
 
-    pub const fn runtime(
-        &self,
-    ) -> &DeterministicRuntimeConfig {
+    pub const fn runtime(&self) -> &DeterministicRuntimeConfig {
         &self.runtime
     }
 
@@ -898,22 +772,14 @@ impl DeterministicContext {
     }
 
     pub const fn is_enabled(&self) -> bool {
-        !matches!(
-            self.runtime.mode,
-            DeterminismMode::Disabled
-        )
+        !matches!(self.runtime.mode, DeterminismMode::Disabled)
     }
 
     pub const fn is_strict(&self) -> bool {
-        matches!(
-            self.runtime.mode,
-            DeterminismMode::Strict
-        )
+        matches!(self.runtime.mode, DeterminismMode::Strict)
     }
 
-    pub fn next_sequence(
-        &mut self,
-    ) -> DeterministicResult<u64> {
+    pub fn next_sequence(&mut self) -> DeterministicResult<u64> {
         self.sequence.next()
     }
 
@@ -925,10 +791,7 @@ impl DeterministicContext {
         self.worker_assignment.worker_for(job_id)
     }
 
-    pub fn validate_worker(
-        &self,
-        worker_id: usize,
-    ) -> DeterministicResult<()> {
+    pub fn validate_worker(&self, worker_id: usize) -> DeterministicResult<()> {
         self.worker_assignment.validate_worker(worker_id)
     }
 
@@ -940,18 +803,12 @@ impl DeterministicContext {
         self.rng.next_bool()
     }
 
-    pub fn random_bounded(
-        &mut self,
-        upper_exclusive: u64,
-    ) -> DeterministicResult<u64> {
+    pub fn random_bounded(&mut self, upper_exclusive: u64) -> DeterministicResult<u64> {
         self.rng.next_bounded(upper_exclusive)
     }
 
     /// Checks cancellation at a deterministic execution boundary.
-    pub fn check_cancellation(
-        &self,
-        cancellation: &CancellationToken,
-    ) -> QecResult<()> {
+    pub fn check_cancellation(&self, cancellation: &CancellationToken) -> QecResult<()> {
         cancellation.check()
     }
 
@@ -965,29 +822,17 @@ impl DeterministicContext {
         algorithm_version: u64,
         input_digest: &[u8],
     ) -> ExecutionFingerprint {
-        let mut values = Vec::with_capacity(
-            input_digest.len() + 40,
-        );
+        let mut values = Vec::with_capacity(input_digest.len() + 40);
 
-        values.extend_from_slice(
-            DETERMINISTIC_API_VERSION.as_bytes(),
-        );
+        values.extend_from_slice(DETERMINISTIC_API_VERSION.as_bytes());
 
-        values.extend_from_slice(
-            &self.runtime.seed.to_le_bytes(),
-        );
+        values.extend_from_slice(&self.runtime.seed.to_le_bytes());
 
-        values.extend_from_slice(
-            &self.runtime.worker_count.to_le_bytes(),
-        );
+        values.extend_from_slice(&self.runtime.worker_count.to_le_bytes());
 
-        values.extend_from_slice(
-            &algorithm_id.to_le_bytes(),
-        );
+        values.extend_from_slice(&algorithm_id.to_le_bytes());
 
-        values.extend_from_slice(
-            &algorithm_version.to_le_bytes(),
-        );
+        values.extend_from_slice(&algorithm_version.to_le_bytes());
 
         values.extend_from_slice(input_digest);
 
@@ -999,9 +844,7 @@ impl DeterministicContext {
 // Stable fingerprint implementation
 // ============================================================================
 
-fn stable_fingerprint(
-    bytes: &[u8],
-) -> ExecutionFingerprint {
+fn stable_fingerprint(bytes: &[u8]) -> ExecutionFingerprint {
     let mut output = [0_u8; FINGERPRINT_SIZE];
 
     let mut lanes = [
@@ -1014,35 +857,25 @@ fn stable_fingerprint(
     for (index, byte) in bytes.iter().enumerate() {
         let lane = index & 3;
 
-        lanes[lane] ^= (*byte as u64)
-            .wrapping_add(index as u64);
+        lanes[lane] ^= (*byte as u64).wrapping_add(index as u64);
 
         lanes[lane] = lanes[lane]
             .rotate_left(13)
-            .wrapping_mul(
-                0x9E37_79B9_7F4A_7C15_u64,
-            );
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15_u64);
     }
 
     for lane in &mut lanes {
         *lane ^= *lane >> 30;
-        *lane = lane.wrapping_mul(
-            0xBF58_476D_1CE4_E5B9_u64,
-        );
+        *lane = lane.wrapping_mul(0xBF58_476D_1CE4_E5B9_u64);
         *lane ^= *lane >> 27;
-        *lane = lane.wrapping_mul(
-            0x94D0_49BB_1331_11EB_u64,
-        );
+        *lane = lane.wrapping_mul(0x94D0_49BB_1331_11EB_u64);
         *lane ^= *lane >> 31;
     }
 
     for (index, lane) in lanes.iter().enumerate() {
         let start = index * 8;
 
-        output[start..start + 8]
-            .copy_from_slice(
-                &lane.to_le_bytes(),
-            );
+        output[start..start + 8].copy_from_slice(&lane.to_le_bytes());
     }
 
     ExecutionFingerprint(output)
@@ -1053,9 +886,7 @@ fn stable_fingerprint(
 // ============================================================================
 
 /// Builds a canonical map independent of insertion order.
-pub fn canonical_map<K, V, I>(
-    entries: I,
-) -> DeterministicResult<BTreeMap<K, V>>
+pub fn canonical_map<K, V, I>(entries: I) -> DeterministicResult<BTreeMap<K, V>>
 where
     K: Ord,
     I: IntoIterator<Item = (K, V)>,
@@ -1064,12 +895,9 @@ where
 
     for (key, value) in entries {
         if map.insert(key, value).is_some() {
-            return Err(
-                DeterministicError::InvariantViolation {
-                    invariant:
-                        "canonical_map_keys_must_be_unique",
-                },
-            );
+            return Err(DeterministicError::InvariantViolation {
+                invariant: "canonical_map_keys_must_be_unique",
+            });
         }
     }
 
@@ -1081,19 +909,13 @@ where
 // ============================================================================
 
 /// Returns identifiers in canonical order.
-pub fn canonical_ids(
-    ids: &[u64],
-) -> DeterministicResult<Vec<u64>> {
+pub fn canonical_ids(ids: &[u64]) -> DeterministicResult<Vec<u64>> {
     let mut result = ids.to_vec();
     result.sort_unstable();
 
     for window in result.windows(2) {
         if window[0] == window[1] {
-            return Err(
-                DeterministicError::DuplicateIdentifier {
-                    value: window[0],
-                },
-            );
+            return Err(DeterministicError::DuplicateIdentifier { value: window[0] });
         }
     }
 
@@ -1101,9 +923,7 @@ pub fn canonical_ids(
 }
 
 /// Canonically sorts `(identifier, value)` pairs.
-pub fn canonical_pairs<T>(
-    pairs: &[(u64, T)],
-) -> DeterministicResult<Vec<(u64, T)>>
+pub fn canonical_pairs<T>(pairs: &[(u64, T)]) -> DeterministicResult<Vec<(u64, T)>>
 where
     T: Clone,
 {
@@ -1113,11 +933,7 @@ where
 
     for window in result.windows(2) {
         if window[0].0 == window[1].0 {
-            return Err(
-                DeterministicError::DuplicateIdentifier {
-                    value: window[0].0,
-                },
-            );
+            return Err(DeterministicError::DuplicateIdentifier { value: window[0].0 });
         }
     }
 
@@ -1129,34 +945,23 @@ where
 // ============================================================================
 
 /// Validates a floating-point value for deterministic execution.
-pub fn validate_f64(
-    value: f64,
-    operation: &'static str,
-) -> DeterministicResult<f64> {
+pub fn validate_f64(value: f64, operation: &'static str) -> DeterministicResult<f64> {
     if !value.is_finite() {
-        return Err(
-            DeterministicError::InvalidFloatingPoint {
-                operation,
-            },
-        );
+        return Err(DeterministicError::InvalidFloatingPoint { operation });
     }
 
     Ok(value)
 }
 
 /// Deterministically compares two finite floating-point values.
-pub fn compare_f64(
-    left: f64,
-    right: f64,
-) -> DeterministicResult<Ordering> {
+pub fn compare_f64(left: f64, right: f64) -> DeterministicResult<Ordering> {
     validate_f64(left, "comparison")?;
     validate_f64(right, "comparison")?;
 
-    left.partial_cmp(&right).ok_or(
-        DeterministicError::InvalidFloatingPoint {
+    left.partial_cmp(&right)
+        .ok_or(DeterministicError::InvalidFloatingPoint {
             operation: "comparison",
-        },
-    )
+        })
 }
 
 // ============================================================================
@@ -1170,27 +975,17 @@ pub fn assign_partition(
     workers: usize,
 ) -> DeterministicResult<usize> {
     if partitions == 0 {
-        return Err(
-            DeterministicError::InvalidPartitionCount {
-                partitions: 0,
-            },
-        );
+        return Err(DeterministicError::InvalidPartitionCount { partitions: 0 });
     }
 
     if workers == 0 {
-        return Err(
-            DeterministicError::InvalidWorkerCount {
-                workers: 0,
-            },
-        );
+        return Err(DeterministicError::InvalidWorkerCount { workers: 0 });
     }
 
     if partition_id >= partitions {
-        return Err(
-            DeterministicError::InvalidIdentifier {
-                value: partition_id as u64,
-            },
-        );
+        return Err(DeterministicError::InvalidIdentifier {
+            value: partition_id as u64,
+        });
     }
 
     Ok(partition_id % workers)
@@ -1202,9 +997,7 @@ pub fn assign_partition(
 
 /// Checks cancellation without changing deterministic state.
 #[inline]
-pub fn check_cancellation(
-    token: &CancellationToken,
-) -> QecResult<()> {
+pub fn check_cancellation(token: &CancellationToken) -> QecResult<()> {
     token.check()
 }
 
@@ -1231,33 +1024,22 @@ mod tests {
         let mut second = DeterministicSequence::new();
 
         for _ in 0..1024 {
-            assert_eq!(
-                first.next().unwrap(),
-                second.next().unwrap()
-            );
+            assert_eq!(first.next().unwrap(), second.next().unwrap());
         }
     }
 
     #[test]
     fn sequence_detects_overflow() {
-        let mut sequence =
-            DeterministicSequence::from(u64::MAX);
+        let mut sequence = DeterministicSequence::from(u64::MAX);
 
-        assert_eq!(
-            sequence.next().unwrap(),
-            u64::MAX
-        );
+        assert_eq!(sequence.next().unwrap(), u64::MAX);
 
-        assert_eq!(
-            sequence.next(),
-            Err(DeterministicError::SequenceExhausted)
-        );
+        assert_eq!(sequence.next(), Err(DeterministicError::SequenceExhausted));
     }
 
     #[test]
     fn worker_assignment_is_stable() {
-        let assignment =
-            WorkerAssignment::new(4).unwrap();
+        let assignment = WorkerAssignment::new(4).unwrap();
 
         assert_eq!(assignment.worker_for(0), 0);
         assert_eq!(assignment.worker_for(1), 1);
@@ -1267,40 +1049,30 @@ mod tests {
 
     #[test]
     fn rng_is_reproducible() {
-        let mut first =
-            ReproducibleRng::from_seed(1234);
+        let mut first = ReproducibleRng::from_seed(1234);
 
-        let mut second =
-            ReproducibleRng::from_seed(1234);
+        let mut second = ReproducibleRng::from_seed(1234);
 
         for _ in 0..1024 {
-            assert_eq!(
-                first.next_u64(),
-                second.next_u64()
-            );
+            assert_eq!(first.next_u64(), second.next_u64());
         }
     }
 
     #[test]
     fn canonical_ids_reject_duplicates() {
-        let result =
-            canonical_ids(&[3, 1, 2, 1]);
+        let result = canonical_ids(&[3, 1, 2, 1]);
 
         assert!(matches!(
             result,
-            Err(DeterministicError::DuplicateIdentifier {
-                value: 1
-            })
+            Err(DeterministicError::DuplicateIdentifier { value: 1 })
         ));
     }
 
     #[test]
     fn canonical_ids_are_order_independent() {
-        let first =
-            canonical_ids(&[9, 3, 7, 1]).unwrap();
+        let first = canonical_ids(&[9, 3, 7, 1]).unwrap();
 
-        let second =
-            canonical_ids(&[1, 7, 3, 9]).unwrap();
+        let second = canonical_ids(&[1, 7, 3, 9]).unwrap();
 
         assert_eq!(first, second);
     }
@@ -1314,37 +1086,23 @@ mod tests {
 
     #[test]
     fn fingerprint_is_reproducible() {
-        let runtime =
-            DeterministicRuntimeConfig::default();
+        let runtime = DeterministicRuntimeConfig::default();
 
-        let context =
-            DeterministicContext::new(runtime)
-                .unwrap();
+        let context = DeterministicContext::new(runtime).unwrap();
 
-        let first =
-            context.fingerprint(1, 2, b"input");
+        let first = context.fingerprint(1, 2, b"input");
 
-        let second =
-            context.fingerprint(1, 2, b"input");
+        let second = context.fingerprint(1, 2, b"input");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn partition_assignment_is_stable() {
-        assert_eq!(
-            assign_partition(0, 16, 4).unwrap(),
-            0
-        );
+        assert_eq!(assign_partition(0, 16, 4).unwrap(), 0);
 
-        assert_eq!(
-            assign_partition(5, 16, 4).unwrap(),
-            1
-        );
+        assert_eq!(assign_partition(5, 16, 4).unwrap(), 1);
 
-        assert_eq!(
-            assign_partition(15, 16, 4).unwrap(),
-            3
-        );
+        assert_eq!(assign_partition(15, 16, 4).unwrap(), 3);
     }
 }

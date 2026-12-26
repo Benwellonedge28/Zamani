@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -149,13 +148,7 @@ pub mod partitioning;
 // =============================================================================
 
 pub use reduction::{
-    fold,
-    reduce,
-    reduce_with,
-    reduce_with_identity,
-    try_fold,
-    try_reduce,
-    try_reduce_with_identity,
+    fold, reduce, reduce_with, reduce_with_identity, try_fold, try_reduce, try_reduce_with_identity,
 };
 
 // =============================================================================
@@ -163,11 +156,7 @@ pub use reduction::{
 // =============================================================================
 
 pub use scan::{
-    exclusive_scan,
-    inclusive_scan,
-    try_inclusive_scan,
-    ExclusiveScan,
-    InclusiveScan,
+    exclusive_scan, inclusive_scan, try_inclusive_scan, ExclusiveScan, InclusiveScan,
     TryInclusiveScan,
 };
 
@@ -176,12 +165,7 @@ pub use scan::{
 // =============================================================================
 
 pub use sorting::{
-    sort,
-    sort_by,
-    sort_by_key,
-    sort_unstable,
-    sort_unstable_by,
-    sort_unstable_by_key,
+    sort, sort_by, sort_by_key, sort_unstable, sort_unstable_by, sort_unstable_by_key,
 };
 
 // =============================================================================
@@ -189,16 +173,8 @@ pub use sorting::{
 // =============================================================================
 
 pub use searching::{
-    binary_search,
-    binary_search_by,
-    binary_search_by_key,
-    find_iter,
-    linear_search,
-    linear_search_by,
-    linear_search_by_key,
-    lower_bound,
-    lower_bound_by,
-    upper_bound,
+    binary_search, binary_search_by, binary_search_by_key, find_iter, linear_search,
+    linear_search_by, linear_search_by_key, lower_bound, lower_bound_by, upper_bound,
     upper_bound_by,
 };
 
@@ -207,11 +183,7 @@ pub use searching::{
 // =============================================================================
 
 pub use partitioning::{
-    partition_by,
-    stable_partition_by,
-    PartitionPlan,
-    PartitionPlanError,
-    PartitionRanges,
+    partition_by, stable_partition_by, PartitionPlan, PartitionPlanError, PartitionRanges,
 };
 
 #[cfg(test)]
@@ -228,9 +200,7 @@ mod tests {
 
     #[test]
     fn root_api_exposes_inclusive_scan() {
-        let values: Vec<_> =
-            inclusive_scan([1_i64, 2, 3, 4], |left, right| left + right)
-                .collect();
+        let values: Vec<_> = inclusive_scan([1_i64, 2, 3, 4], |left, right| left + right).collect();
 
         assert_eq!(values, [1, 3, 6, 10]);
     }
@@ -250,8 +220,7 @@ mod tests {
     fn stable_partition_preserves_relative_order() {
         let mut values = [1, 2, 3, 4, 5, 6];
 
-        let boundary =
-            stable_partition_by(&mut values, |value| value % 2 == 0);
+        let boundary = stable_partition_by(&mut values, |value| value % 2 == 0);
 
         assert_eq!(boundary, 3);
         assert_eq!(values, [2, 4, 6, 1, 3, 5]);

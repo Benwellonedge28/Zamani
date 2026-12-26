@@ -744,12 +744,7 @@ impl Resource {
         initializer: Option<NodeId>,
         attributes: ResourceAttributes,
     ) -> Result<Self, ResourceError> {
-        let node = Node::new(
-            id,
-            resource_node_kind(),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, resource_node_kind(), span, metadata);
 
         let resource = Self {
             node,
@@ -768,11 +763,7 @@ impl Resource {
     }
 
     /// Creates a resource declaration with no optional components.
-    pub fn declaration(
-        id: NodeId,
-        span: Span,
-        name: ResourceName,
-    ) -> Result<Self, ResourceError> {
+    pub fn declaration(id: NodeId, span: Span, name: ResourceName) -> Result<Self, ResourceError> {
         Self::new(
             id,
             span,
@@ -788,11 +779,7 @@ impl Resource {
     }
 
     /// Creates a resource reference with no optional components.
-    pub fn reference(
-        id: NodeId,
-        span: Span,
-        name: ResourceName,
-    ) -> Result<Self, ResourceError> {
+    pub fn reference(id: NodeId, span: Span, name: ResourceName) -> Result<Self, ResourceError> {
         Self::new(
             id,
             span,
@@ -1090,9 +1077,7 @@ impl fmt::Display for ResourceDiagnosticSummary {
         write!(
             formatter,
             "{} resource `{}` at {}",
-            self.mode,
-            self.name,
-            self.span
+            self.mode, self.name, self.span
         )
     }
 }
@@ -1199,24 +1184,16 @@ pub enum ResourceError {
 impl fmt::Display for ResourceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str("resource name cannot be empty")
-            }
+            Self::EmptyName => formatter.write_str("resource name cannot be empty"),
 
-            Self::EmptyScope => {
-                formatter.write_str("resource scope cannot be empty")
-            }
+            Self::EmptyScope => formatter.write_str("resource scope cannot be empty"),
 
             Self::InvalidNodeKind => {
-                formatter.write_str(
-                    "resource node has an invalid AST node kind",
-                )
+                formatter.write_str("resource node has an invalid AST node kind")
             }
 
             Self::SelfReference => {
-                formatter.write_str(
-                    "resource node cannot directly reference itself",
-                )
+                formatter.write_str("resource node cannot directly reference itself")
             }
 
             Self::DuplicateChildReference(id) => {
@@ -1265,46 +1242,29 @@ mod tests {
 
     #[test]
     fn resource_kind_is_canonical() {
-        assert_eq!(
-            resource_node_kind(),
-            NodeKind::Core(CoreNodeKind::Resource)
-        );
+        assert_eq!(resource_node_kind(), NodeKind::Core(CoreNodeKind::Resource));
     }
 
     #[test]
     fn resource_kind_name_is_stable() {
-        assert_eq!(
-            Resource::kind_name(),
-            "zamani:resource"
-        );
+        assert_eq!(Resource::kind_name(), "zamani:resource");
     }
 
     #[test]
     fn schema_version_is_stable() {
-        assert_eq!(
-            Resource::schema_version(),
-            RESOURCE_AST_SCHEMA_VERSION
-        );
+        assert_eq!(Resource::schema_version(), RESOURCE_AST_SCHEMA_VERSION);
     }
 
     #[test]
     fn resource_name_rejects_empty_values() {
-        assert_eq!(
-            ResourceName::new(""),
-            Err(ResourceError::EmptyName)
-        );
+        assert_eq!(ResourceName::new(""), Err(ResourceError::EmptyName));
 
-        assert_eq!(
-            ResourceName::new("   "),
-            Err(ResourceError::EmptyName)
-        );
+        assert_eq!(ResourceName::new("   "), Err(ResourceError::EmptyName));
     }
 
     #[test]
     fn resource_name_preserves_source_text() {
-        let name =
-            ResourceName::new("logical_qubits")
-                .expect("name should be valid");
+        let name = ResourceName::new("logical_qubits").expect("name should be valid");
 
         assert_eq!(name.as_str(), "logical_qubits");
         assert_eq!(name.byte_len(), "logical_qubits".len());
@@ -1315,8 +1275,7 @@ mod tests {
         let resource = Resource::declaration(
             test_node_id(1),
             test_span(),
-            ResourceName::new("q")
-                .expect("resource name should be valid"),
+            ResourceName::new("q").expect("resource name should be valid"),
         )
         .expect("resource should be valid");
 
@@ -1331,8 +1290,7 @@ mod tests {
         let resource = Resource::reference(
             test_node_id(2),
             test_span(),
-            ResourceName::new("q")
-                .expect("resource name should be valid"),
+            ResourceName::new("q").expect("resource name should be valid"),
         )
         .expect("resource should be valid");
 
@@ -1344,26 +1302,18 @@ mod tests {
     fn cardinality_preserves_symbolic_expression() {
         let expression_id = test_node_id(10);
 
-        let cardinality =
-            ResourceCardinality::expression(expression_id);
+        let cardinality = ResourceCardinality::expression(expression_id);
 
-        assert_eq!(
-            cardinality.expression_id(),
-            Some(expression_id)
-        );
+        assert_eq!(cardinality.expression_id(), Some(expression_id));
         assert!(cardinality.is_specified());
     }
 
     #[test]
     fn unspecified_cardinality_has_no_machine_size_assumption() {
-        let cardinality =
-            ResourceCardinality::unspecified();
+        let cardinality = ResourceCardinality::unspecified();
 
         assert!(!cardinality.is_specified());
-        assert_eq!(
-            cardinality.expression_id(),
-            None
-        );
+        assert_eq!(cardinality.expression_id(), None);
     }
 
     #[test]
@@ -1372,35 +1322,21 @@ mod tests {
         let resource_type = ResourceType::node(type_id);
 
         assert!(resource_type.is_specified());
-        assert_eq!(
-            resource_type.node_id(),
-            Some(type_id)
-        );
+        assert_eq!(resource_type.node_id(), Some(type_id));
     }
 
     #[test]
     fn named_scope_rejects_empty_values() {
-        assert_eq!(
-            ResourceScope::named(""),
-            Err(ResourceError::EmptyScope)
-        );
+        assert_eq!(ResourceScope::named(""), Err(ResourceError::EmptyScope));
 
-        assert_eq!(
-            ResourceScope::named("   "),
-            Err(ResourceError::EmptyScope)
-        );
+        assert_eq!(ResourceScope::named("   "), Err(ResourceError::EmptyScope));
     }
 
     #[test]
     fn named_scope_is_source_level() {
-        let scope =
-            ResourceScope::named("module_scope")
-                .expect("scope should be valid");
+        let scope = ResourceScope::named("module_scope").expect("scope should be valid");
 
-        assert_eq!(
-            scope.named_value(),
-            Some("module_scope")
-        );
+        assert_eq!(scope.named_value(), Some("module_scope"));
     }
 
     #[test]
@@ -1419,8 +1355,7 @@ mod tests {
             test_span(),
             NodeMetadata::default(),
             ResourceMode::Declaration,
-            ResourceName::new("q")
-                .expect("name should be valid"),
+            ResourceName::new("q").expect("name should be valid"),
             ResourceType::node(type_id),
             ResourceCardinality::expression(cardinality_id),
             ResourceScope::node(scope_id),
@@ -1450,8 +1385,7 @@ mod tests {
             test_span(),
             NodeMetadata::default(),
             ResourceMode::Declaration,
-            ResourceName::new("q")
-                .expect("name should be valid"),
+            ResourceName::new("q").expect("name should be valid"),
             ResourceType::node(id),
             ResourceCardinality::Unspecified,
             ResourceScope::Implicit,
@@ -1459,10 +1393,7 @@ mod tests {
             ResourceAttributes::new(),
         );
 
-        assert_eq!(
-            result,
-            Err(ResourceError::SelfReference)
-        );
+        assert_eq!(result, Err(ResourceError::SelfReference));
     }
 
     #[test]
@@ -1478,8 +1409,7 @@ mod tests {
             test_span(),
             NodeMetadata::default(),
             ResourceMode::Declaration,
-            ResourceName::new("q")
-                .expect("name should be valid"),
+            ResourceName::new("q").expect("name should be valid"),
             ResourceType::node(child),
             ResourceCardinality::Unspecified,
             ResourceScope::Implicit,
@@ -1506,10 +1436,7 @@ mod tests {
         attributes.push(second);
         attributes.push(third);
 
-        assert_eq!(
-            attributes.as_slice(),
-            &[first, second, third]
-        );
+        assert_eq!(attributes.as_slice(), &[first, second, third]);
     }
 
     #[test]
@@ -1517,13 +1444,11 @@ mod tests {
         let resource = Resource::declaration(
             test_node_id(1),
             test_span(),
-            ResourceName::new("arbitrarily_named_resource")
-                .expect("name should be valid"),
+            ResourceName::new("arbitrarily_named_resource").expect("name should be valid"),
         )
         .expect("resource should be valid");
 
-        let policy =
-            ResourceValidationPolicy::unrestricted();
+        let policy = ResourceValidationPolicy::unrestricted();
 
         assert!(policy.validate(&resource).is_ok());
     }
@@ -1533,8 +1458,7 @@ mod tests {
         let resource = Resource::declaration(
             test_node_id(1),
             test_span(),
-            ResourceName::new("resource")
-                .expect("name should be valid"),
+            ResourceName::new("resource").expect("name should be valid"),
         )
         .expect("resource should be valid");
 
@@ -1557,20 +1481,13 @@ mod tests {
         let resource = Resource::declaration(
             test_node_id(1),
             test_span(),
-            ResourceName::new("q")
-                .expect("name should be valid"),
+            ResourceName::new("q").expect("name should be valid"),
         )
         .expect("resource should be valid");
 
-        assert_eq!(
-            resource.kind(),
-            &NodeKind::Core(CoreNodeKind::Resource)
-        );
+        assert_eq!(resource.kind(), &NodeKind::Core(CoreNodeKind::Resource));
 
-        assert_eq!(
-            resource.id(),
-            test_node_id(1)
-        );
+        assert_eq!(resource.id(), test_node_id(1));
     }
 
     #[test]
@@ -1578,14 +1495,11 @@ mod tests {
         let resource = Resource::declaration(
             test_node_id(1),
             test_span(),
-            ResourceName::new("q")
-                .expect("name should be valid"),
+            ResourceName::new("q").expect("name should be valid"),
         )
         .expect("resource should be valid");
 
-        let serialized =
-            serde_json::to_string(&resource)
-                .expect("resource should serialize");
+        let serialized = serde_json::to_string(&resource).expect("resource should serialize");
 
         assert!(serialized.contains("q"));
         assert!(!serialized.contains("IBM"));
@@ -1603,8 +1517,7 @@ mod tests {
             test_span(),
             NodeMetadata::default(),
             ResourceMode::Declaration,
-            ResourceName::new("q")
-                .expect("name should be valid"),
+            ResourceName::new("q").expect("name should be valid"),
             ResourceType::Unspecified,
             ResourceCardinality::expression(expression_id),
             ResourceScope::Implicit,
@@ -1613,10 +1526,7 @@ mod tests {
         )
         .expect("resource should remain representable");
 
-        assert_eq!(
-            resource.cardinality_id(),
-            Some(expression_id)
-        );
+        assert_eq!(resource.cardinality_id(), Some(expression_id));
     }
 
     #[test]
@@ -1624,8 +1534,7 @@ mod tests {
         let resource = Resource::declaration(
             test_node_id(1),
             test_span(),
-            ResourceName::new("q")
-                .expect("resource name should be valid"),
+            ResourceName::new("q").expect("resource name should be valid"),
         )
         .expect("resource should be valid");
 
@@ -1633,9 +1542,6 @@ mod tests {
 
         assert_eq!(summary.id, test_node_id(1));
         assert_eq!(summary.name.as_str(), "q");
-        assert_eq!(
-            summary.mode,
-            ResourceMode::Declaration
-        );
+        assert_eq!(summary.mode, ResourceMode::Declaration);
     }
 }

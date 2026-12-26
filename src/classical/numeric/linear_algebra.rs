@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -91,14 +90,8 @@
 
 use core::fmt;
 
-use crate::classical::collections::matrix::{
-    ClassicalMatrix,
-    ClassicalMatrixError,
-};
-use crate::quantum::ir::classical::float::{
-    ClassicalFloat,
-    ClassicalFloatError,
-};
+use crate::classical::collections::matrix::{ClassicalMatrix, ClassicalMatrixError};
+use crate::quantum::ir::classical::float::{ClassicalFloat, ClassicalFloatError};
 
 /// Error returned by concrete linear-algebra operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -195,21 +188,17 @@ impl fmt::Display for LinearAlgebraError {
                 f,
                 "matrix element ({row}, {column}) has no concrete stored value"
             ),
-            Self::AllocationFailed { elements } => write!(
-                f,
-                "unable to reserve storage for {elements} elements"
-            ),
-            Self::SingularMatrix { column } => write!(
-                f,
-                "matrix is singular at elimination column {column}"
-            ),
+            Self::AllocationFailed { elements } => {
+                write!(f, "unable to reserve storage for {elements} elements")
+            }
+            Self::SingularMatrix { column } => {
+                write!(f, "matrix is singular at elimination column {column}")
+            }
             Self::NonSquareMatrix { rows, columns } => write!(
                 f,
                 "operation requires a square matrix, received {rows}x{columns}"
             ),
-            Self::SizeOverflow => {
-                f.write_str("linear-algebra result size is not representable")
-            }
+            Self::SizeOverflow => f.write_str("linear-algebra result size is not representable"),
         }
     }
 }
@@ -252,9 +241,7 @@ fn element(
 }
 
 /// Reserves output storage fallibly before filling it.
-fn reserve_values(
-    elements: usize,
-) -> LinearAlgebraResult<Vec<ClassicalFloat>> {
+fn reserve_values(elements: usize) -> LinearAlgebraResult<Vec<ClassicalFloat>> {
     let mut values = Vec::new();
     values
         .try_reserve_exact(elements)
@@ -287,25 +274,15 @@ fn require_same_shape(
 /// Computes a checked elementwise sum.
 ///
 /// Both operands must have identical shapes.
-pub fn add(
-    left: &NumericMatrix,
-    right: &NumericMatrix,
-) -> LinearAlgebraResult<NumericMatrix> {
-    elementwise_binary("matrix addition", left, right, |a, b| {
-        a.checked_add(b)
-    })
+pub fn add(left: &NumericMatrix, right: &NumericMatrix) -> LinearAlgebraResult<NumericMatrix> {
+    elementwise_binary("matrix addition", left, right, |a, b| a.checked_add(b))
 }
 
 /// Computes a checked elementwise difference.
 ///
 /// Both operands must have identical shapes.
-pub fn subtract(
-    left: &NumericMatrix,
-    right: &NumericMatrix,
-) -> LinearAlgebraResult<NumericMatrix> {
-    elementwise_binary("matrix subtraction", left, right, |a, b| {
-        a.checked_sub(b)
-    })
+pub fn subtract(left: &NumericMatrix, right: &NumericMatrix) -> LinearAlgebraResult<NumericMatrix> {
+    elementwise_binary("matrix subtraction", left, right, |a, b| a.checked_sub(b))
 }
 
 fn elementwise_binary<F>(
@@ -315,8 +292,7 @@ fn elementwise_binary<F>(
     mut apply: F,
 ) -> LinearAlgebraResult<NumericMatrix>
 where
-    F: FnMut(ClassicalFloat, ClassicalFloat)
-        -> Result<ClassicalFloat, ClassicalFloatError>,
+    F: FnMut(ClassicalFloat, ClassicalFloat) -> Result<ClassicalFloat, ClassicalFloatError>,
 {
     require_same_shape(operation, left, right)?;
 
@@ -338,10 +314,7 @@ where
 }
 
 /// Multiplies every matrix element by a finite scalar using checked arithmetic.
-pub fn scale(
-    matrix: &NumericMatrix,
-    scalar: ClassicalFloat,
-) -> LinearAlgebraResult<NumericMatrix> {
+pub fn scale(matrix: &NumericMatrix, scalar: ClassicalFloat) -> LinearAlgebraResult<NumericMatrix> {
     let (rows, columns) = matrix.shape();
     let size = rows
         .checked_mul(columns)
@@ -362,10 +335,7 @@ pub fn scale(
 /// If `left` has shape `(m, k)`, `right` must have shape `(k, n)` and the
 /// result has shape `(m, n)`. The implementation checks dimension products
 /// and uses checked scalar arithmetic.
-pub fn multiply(
-    left: &NumericMatrix,
-    right: &NumericMatrix,
-) -> LinearAlgebraResult<NumericMatrix> {
+pub fn multiply(left: &NumericMatrix, right: &NumericMatrix) -> LinearAlgebraResult<NumericMatrix> {
     let (left_rows, left_columns) = left.shape();
     let (right_rows, right_columns) = right.shape();
 
@@ -389,8 +359,8 @@ pub fn multiply(
             let mut sum = ClassicalFloat::zero();
 
             for inner in 0..left_columns {
-                let product = element(left, row, inner)?
-                    .checked_mul(element(right, inner, column)?)?;
+                let product =
+                    element(left, row, inner)?.checked_mul(element(right, inner, column)?)?;
                 sum = sum.checked_add(product)?;
             }
 
@@ -409,9 +379,7 @@ pub fn multiply(
 ///
 /// Transposition copies elements into a new row-major matrix. The input is
 /// unchanged.
-pub fn transpose(
-    matrix: &NumericMatrix,
-) -> LinearAlgebraResult<NumericMatrix> {
+pub fn transpose(matrix: &NumericMatrix) -> LinearAlgebraResult<NumericMatrix> {
     let (rows, columns) = matrix.shape();
     let size = rows
         .checked_mul(columns)
@@ -530,16 +498,14 @@ pub fn solve_linear_system(
 
     for pivot_column in 0..rows {
         let mut pivot_row = pivot_column;
-        let mut pivot_magnitude =
-            coefficients[pivot_column * columns + pivot_column]
-                .get()
-                .abs();
+        let mut pivot_magnitude = coefficients[pivot_column * columns + pivot_column]
+            .get()
+            .abs();
 
         for candidate_row in (pivot_column + 1)..rows {
-            let magnitude =
-                coefficients[candidate_row * columns + pivot_column]
-                    .get()
-                    .abs();
+            let magnitude = coefficients[candidate_row * columns + pivot_column]
+                .get()
+                .abs();
 
             if magnitude > pivot_magnitude {
                 pivot_magnitude = magnitude;
@@ -566,20 +532,16 @@ pub fn solve_linear_system(
         let pivot = coefficients[pivot_column * columns + pivot_column];
 
         for row in (pivot_column + 1)..rows {
-            let factor = coefficients[row * columns + pivot_column]
-                .checked_div(pivot)?;
+            let factor = coefficients[row * columns + pivot_column].checked_div(pivot)?;
 
-            coefficients[row * columns + pivot_column] =
-                ClassicalFloat::zero();
+            coefficients[row * columns + pivot_column] = ClassicalFloat::zero();
 
             for column in (pivot_column + 1)..columns {
-                let reduction = factor.checked_mul(
-                    coefficients[pivot_column * columns + column],
-                )?;
+                let reduction =
+                    factor.checked_mul(coefficients[pivot_column * columns + column])?;
 
                 let index = row * columns + column;
-                coefficients[index] =
-                    coefficients[index].checked_sub(reduction)?;
+                coefficients[index] = coefficients[index].checked_sub(reduction)?;
             }
 
             let rhs_reduction = factor.checked_mul(rhs[pivot_column])?;
@@ -597,8 +559,7 @@ pub fn solve_linear_system(
         let mut value = rhs[row];
 
         for column in (row + 1)..columns {
-            let term = coefficients[row * columns + column]
-                .checked_mul(solution[column])?;
+            let term = coefficients[row * columns + column].checked_mul(solution[column])?;
             value = value.checked_sub(term)?;
         }
 
@@ -618,9 +579,7 @@ pub fn solve_linear_system(
 /// The determinant is zero when an exactly zero pivot is encountered. Row
 /// swaps reverse the determinant sign. All products and updates use checked
 /// finite floating-point arithmetic.
-pub fn determinant(
-    matrix: &NumericMatrix,
-) -> LinearAlgebraResult<ClassicalFloat> {
+pub fn determinant(matrix: &NumericMatrix) -> LinearAlgebraResult<ClassicalFloat> {
     let (rows, columns) = matrix.shape();
 
     if rows != columns {
@@ -649,12 +608,10 @@ pub fn determinant(
 
     for pivot_column in 0..columns {
         let mut pivot_row = pivot_column;
-        let mut pivot_magnitude =
-            work[pivot_column * columns + pivot_column].get().abs();
+        let mut pivot_magnitude = work[pivot_column * columns + pivot_column].get().abs();
 
         for candidate_row in (pivot_column + 1)..rows {
-            let magnitude =
-                work[candidate_row * columns + pivot_column].get().abs();
+            let magnitude = work[candidate_row * columns + pivot_column].get().abs();
 
             if magnitude > pivot_magnitude {
                 pivot_magnitude = magnitude;
@@ -680,14 +637,12 @@ pub fn determinant(
         determinant = determinant.checked_mul(pivot)?;
 
         for row in (pivot_column + 1)..rows {
-            let factor =
-                work[row * columns + pivot_column].checked_div(pivot)?;
+            let factor = work[row * columns + pivot_column].checked_div(pivot)?;
 
             work[row * columns + pivot_column] = ClassicalFloat::zero();
 
             for column in (pivot_column + 1)..columns {
-                let reduction =
-                    factor.checked_mul(work[pivot_column * columns + column])?;
+                let reduction = factor.checked_mul(work[pivot_column * columns + column])?;
                 let index = row * columns + column;
                 work[index] = work[index].checked_sub(reduction)?;
             }
@@ -704,18 +659,8 @@ pub fn determinant(
 #[cfg(test)]
 mod tests {
     use super::{
-        add,
-        determinant,
-        dot,
-        multiply,
-        multiply_vector,
-        norm2,
-        scale,
-        solve_linear_system,
-        subtract,
-        transpose,
-        LinearAlgebraError,
-        NumericMatrix,
+        add, determinant, dot, multiply, multiply_vector, norm2, scale, solve_linear_system,
+        subtract, transpose, LinearAlgebraError, NumericMatrix,
     };
     use crate::quantum::ir::classical::float::ClassicalFloat;
 
@@ -724,12 +669,8 @@ mod tests {
     }
 
     fn matrix(rows: usize, columns: usize, values: &[f64]) -> NumericMatrix {
-        NumericMatrix::from_row_major(
-            rows,
-            columns,
-            values.iter().copied().map(f).collect(),
-        )
-        .expect("test matrix dimensions must be valid")
+        NumericMatrix::from_row_major(rows, columns, values.iter().copied().map(f).collect())
+            .expect("test matrix dimensions must be valid")
     }
 
     fn values(matrix: &NumericMatrix) -> Vec<f64> {
@@ -815,11 +756,13 @@ mod tests {
     #[test]
     fn matrix_vector_product_is_checked() {
         let input = matrix(2, 3, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
-        let output = multiply_vector(&input, &[f(1.0), f(2.0), f(3.0)])
-            .expect("compatible vector");
+        let output = multiply_vector(&input, &[f(1.0), f(2.0), f(3.0)]).expect("compatible vector");
 
         assert_eq!(
-            output.into_iter().map(ClassicalFloat::get).collect::<Vec<_>>(),
+            output
+                .into_iter()
+                .map(ClassicalFloat::get)
+                .collect::<Vec<_>>(),
             vec![14.0, 32.0]
         );
     }
@@ -899,8 +842,7 @@ mod tests {
 
     #[test]
     fn empty_square_determinant_is_one() {
-        let empty = NumericMatrix::from_row_major(0, 0, Vec::new())
-            .expect("empty square matrix");
+        let empty = NumericMatrix::from_row_major(0, 0, Vec::new()).expect("empty square matrix");
 
         assert_eq!(determinant(&empty).expect("empty determinant").get(), 1.0);
     }
@@ -908,8 +850,7 @@ mod tests {
     #[test]
     fn overflow_is_reported_instead_of_returning_infinity() {
         let large = f(f64::MAX);
-        let a = NumericMatrix::from_row_major(1, 1, vec![large])
-            .expect("single-element matrix");
+        let a = NumericMatrix::from_row_major(1, 1, vec![large]).expect("single-element matrix");
 
         assert!(matches!(
             scale(&a, f(2.0)),

@@ -151,7 +151,6 @@
 mod dispatch;
 pub use dispatch::{dispatch_extension, ProductionOutcome};
 
-
 /// Source-unit and complete-program grammar.
 pub mod program;
 

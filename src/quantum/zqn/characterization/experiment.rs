@@ -721,10 +721,7 @@ impl AcquisitionPolicy {
     }
 
     /// Creates a repeated acquisition policy.
-    pub fn repeated(
-        repetitions: u64,
-        shots_per_repetition: u64,
-    ) -> ZqnResult<Self> {
+    pub fn repeated(repetitions: u64, shots_per_repetition: u64) -> ZqnResult<Self> {
         if repetitions == 0 {
             return Err(invalid_experiment(
                 "repetitions must be greater than zero",
@@ -824,15 +821,11 @@ pub enum ReproducibilityPolicy {
     ///
     /// `seed` is the caller-supplied root seed for deterministic downstream
     /// sampling where sampling is applicable.
-    Required {
-        seed: u64,
-    },
+    Required { seed: u64 },
 
     /// Reproducibility is requested but the execution layer may report that it
     /// cannot provide it under the selected target/capabilities.
-    Requested {
-        seed: u64,
-    },
+    Requested { seed: u64 },
 
     /// The experiment does not require deterministic stochastic replay.
     NotRequired,
@@ -915,10 +908,7 @@ impl CharacterizationMetadata {
     }
 
     /// Sets a human-readable description.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> ZqnResult<Self> {
+    pub fn with_description(mut self, description: impl Into<String>) -> ZqnResult<Self> {
         let description = description.into();
 
         if contains_control_character(&description) {
@@ -1066,19 +1056,13 @@ impl CharacterizationExperiment {
 
     /// Adds multiple canonical IR circuit references.
     #[must_use]
-    pub fn with_circuits(
-        mut self,
-        circuits: impl IntoIterator<Item = CircuitId>,
-    ) -> Self {
+    pub fn with_circuits(mut self, circuits: impl IntoIterator<Item = CircuitId>) -> Self {
         self.circuits.extend(circuits);
         self
     }
 
     /// Replaces the acquisition policy.
-    pub fn with_acquisition(
-        mut self,
-        acquisition: AcquisitionPolicy,
-    ) -> ZqnResult<Self> {
+    pub fn with_acquisition(mut self, acquisition: AcquisitionPolicy) -> ZqnResult<Self> {
         validate_acquisition_policy(&acquisition)?;
         self.acquisition = acquisition;
         Ok(self)
@@ -1086,10 +1070,7 @@ impl CharacterizationExperiment {
 
     /// Sets the reproducibility policy.
     #[must_use]
-    pub const fn with_reproducibility(
-        mut self,
-        reproducibility: ReproducibilityPolicy,
-    ) -> Self {
+    pub const fn with_reproducibility(mut self, reproducibility: ReproducibilityPolicy) -> Self {
         self.reproducibility = reproducibility;
         self
     }
@@ -1098,10 +1079,7 @@ impl CharacterizationExperiment {
     ///
     /// The calibration subsystem remains the owner of the actual snapshot.
     #[must_use]
-    pub const fn with_calibration(
-        mut self,
-        calibration_id: CalibrationId,
-    ) -> Self {
+    pub const fn with_calibration(mut self, calibration_id: CalibrationId) -> Self {
         self.calibration_id = Some(calibration_id);
         self
     }
@@ -1111,10 +1089,7 @@ impl CharacterizationExperiment {
     /// The revision is metadata identifying the protocol contract to be used
     /// downstream. It does not implement or validate the protocol itself.
     #[must_use]
-    pub const fn with_protocol_revision(
-        mut self,
-        revision: u32,
-    ) -> Self {
+    pub const fn with_protocol_revision(mut self, revision: u32) -> Self {
         self.protocol_revision = Some(revision);
         self
     }
@@ -1127,20 +1102,14 @@ impl CharacterizationExperiment {
     /// When `false`, a downstream compatibility layer may select an explicitly
     /// declared approximation, subject to its own error/uncertainty contract.
     #[must_use]
-    pub const fn with_exact_semantics_required(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_exact_semantics_required(mut self, required: bool) -> Self {
         self.exact_semantics_required = required;
         self
     }
 
     /// Attaches descriptive metadata.
     #[must_use]
-    pub fn with_metadata(
-        mut self,
-        metadata: CharacterizationMetadata,
-    ) -> Self {
+    pub fn with_metadata(mut self, metadata: CharacterizationMetadata) -> Self {
         self.metadata = metadata;
         self
     }
@@ -1273,9 +1242,7 @@ impl CharacterizationExperiment {
 // Validation helpers
 // =============================================================================
 
-fn validate_resources(
-    resources: &[CharacterizationResource],
-) -> ZqnResult<()> {
+fn validate_resources(resources: &[CharacterizationResource]) -> ZqnResult<()> {
     if resources.is_empty() {
         return Err(invalid_experiment(
             "at least one characterization resource is required",
@@ -1322,9 +1289,7 @@ fn validate_resources(
     Ok(())
 }
 
-fn ensure_unique_logical_qubits(
-    qubits: &[QubitId],
-) -> ZqnResult<()> {
+fn ensure_unique_logical_qubits(qubits: &[QubitId]) -> ZqnResult<()> {
     // O(n²) validation is intentionally kept local to construction/validation.
     //
     // This avoids requiring a particular hash implementation or allocation
@@ -1346,9 +1311,7 @@ fn ensure_unique_logical_qubits(
     Ok(())
 }
 
-fn ensure_unique_physical_qubits(
-    qubits: &[PhysicalQubitId],
-) -> ZqnResult<()> {
+fn ensure_unique_physical_qubits(qubits: &[PhysicalQubitId]) -> ZqnResult<()> {
     for (index, left) in qubits.iter().enumerate() {
         if qubits[index + 1..].iter().any(|right| right == left) {
             return Err(invalid_experiment(
@@ -1361,9 +1324,7 @@ fn ensure_unique_physical_qubits(
     Ok(())
 }
 
-fn validate_acquisition_policy(
-    policy: &AcquisitionPolicy,
-) -> ZqnResult<()> {
+fn validate_acquisition_policy(policy: &AcquisitionPolicy) -> ZqnResult<()> {
     match policy {
         AcquisitionPolicy::FixedShots(shots) => {
             if *shots == 0 {
@@ -1392,12 +1353,14 @@ fn validate_acquisition_policy(
                 ));
             }
 
-            repetitions.checked_mul(*shots_per_repetition).ok_or_else(|| {
-                invalid_experiment(
-                    "requested repeated acquisition count overflows u64",
-                    "acquisition",
-                )
-            })?;
+            repetitions
+                .checked_mul(*shots_per_repetition)
+                .ok_or_else(|| {
+                    invalid_experiment(
+                        "requested repeated acquisition count overflows u64",
+                        "acquisition",
+                    )
+                })?;
         }
 
         AcquisitionPolicy::UntilConverged {
@@ -1405,18 +1368,14 @@ fn validate_acquisition_policy(
             absolute_tolerance,
             max_shots,
         } => {
-            if !confidence.is_finite()
-                || !(0.0 < *confidence && *confidence < 1.0)
-            {
+            if !confidence.is_finite() || !(0.0 < *confidence && *confidence < 1.0) {
                 return Err(invalid_experiment(
                     "confidence must be finite and strictly between zero and one",
                     "acquisition.confidence",
                 ));
             }
 
-            if !absolute_tolerance.is_finite()
-                || *absolute_tolerance <= 0.0
-            {
+            if !absolute_tolerance.is_finite() || *absolute_tolerance <= 0.0 {
                 return Err(invalid_experiment(
                     "absolute_tolerance must be finite and greater than zero",
                     "acquisition.absolute_tolerance",
@@ -1437,9 +1396,7 @@ fn validate_acquisition_policy(
     Ok(())
 }
 
-fn validate_reproducibility_policy(
-    policy: &ReproducibilityPolicy,
-) -> ZqnResult<()> {
+fn validate_reproducibility_policy(policy: &ReproducibilityPolicy) -> ZqnResult<()> {
     // All currently representable seeds are valid by construction.
     //
     // Keeping validation as an explicit function establishes a stable
@@ -1452,9 +1409,7 @@ fn validate_reproducibility_policy(
     }
 }
 
-fn validate_metadata(
-    metadata: &CharacterizationMetadata,
-) -> ZqnResult<()> {
+fn validate_metadata(metadata: &CharacterizationMetadata) -> ZqnResult<()> {
     if let Some(name) = &metadata.name {
         if name.is_empty() {
             return Err(invalid_experiment(
@@ -1487,10 +1442,7 @@ fn validate_metadata(
     Ok(())
 }
 
-fn validate_text_identifier(
-    field: &str,
-    value: &str,
-) -> ZqnResult<()> {
+fn validate_text_identifier(field: &str, value: &str) -> ZqnResult<()> {
     if value.is_empty() {
         return Err(invalid_experiment(
             &format!("{field} must not be empty"),
@@ -1512,10 +1464,7 @@ fn contains_control_character(value: &str) -> bool {
     value.chars().any(char::is_control)
 }
 
-fn invalid_experiment(
-    message: &str,
-    field: &str,
-) -> ZqnError {
+fn invalid_experiment(message: &str, field: &str) -> ZqnError {
     // `ZqnError` is the canonical ZQN error boundary. The exact constructor
     // contract is centralized there so characterization does not create a
     // competing error hierarchy.
@@ -1567,9 +1516,7 @@ mod tests {
             characterization_id(),
             experiment_id(),
             CharacterizationKind::Operation,
-            vec![CharacterizationResource::LogicalQubit(
-                logical_qubit(0),
-            )],
+            vec![CharacterizationResource::LogicalQubit(logical_qubit(0))],
         )
         .expect("test experiment should construct")
     }
@@ -1582,15 +1529,9 @@ mod tests {
     fn constructs_valid_experiment() {
         let experiment = experiment();
 
-        assert_eq!(
-            experiment.characterization_id(),
-            characterization_id()
-        );
+        assert_eq!(experiment.characterization_id(), characterization_id());
         assert_eq!(experiment.experiment_id(), experiment_id());
-        assert_eq!(
-            experiment.kind(),
-            &CharacterizationKind::Operation
-        );
+        assert_eq!(experiment.kind(), &CharacterizationKind::Operation);
         assert_eq!(experiment.resource_reference_count(), 1);
         assert!(!experiment.has_circuits());
     }
@@ -1613,9 +1554,7 @@ mod tests {
             characterization_id(),
             experiment_id(),
             CharacterizationKind::Operation,
-            vec![CharacterizationResource::LogicalQubits(
-                Vec::new(),
-            )],
+            vec![CharacterizationResource::LogicalQubits(Vec::new())],
         );
 
         assert!(result.is_err());
@@ -1627,9 +1566,7 @@ mod tests {
             characterization_id(),
             experiment_id(),
             CharacterizationKind::Operation,
-            vec![CharacterizationResource::PhysicalQubits(
-                Vec::new(),
-            )],
+            vec![CharacterizationResource::PhysicalQubits(Vec::new())],
         );
 
         assert!(result.is_err());
@@ -1742,11 +1679,7 @@ mod tests {
 
     #[test]
     fn supports_multiple_circuit_references() {
-        let experiment = experiment().with_circuits([
-            circuit_id(1),
-            circuit_id(2),
-            circuit_id(3),
-        ]);
+        let experiment = experiment().with_circuits([circuit_id(1), circuit_id(2), circuit_id(3)]);
 
         assert_eq!(experiment.circuit_reference_count(), 3);
     }
@@ -1763,9 +1696,7 @@ mod tests {
 
     #[test]
     fn repeated_policy_calculates_exact_total() {
-        let policy =
-            AcquisitionPolicy::repeated(10, 100)
-                .expect("valid repeated policy");
+        let policy = AcquisitionPolicy::repeated(10, 100).expect("valid repeated policy");
 
         assert_eq!(
             policy.exact_total_shots().expect("calculation"),
@@ -1785,62 +1716,24 @@ mod tests {
 
     #[test]
     fn convergence_policy_validates_confidence() {
-        assert!(
-            AcquisitionPolicy::until_converged(
-                0.95,
-                0.01,
-                None,
-            )
-            .is_ok()
-        );
+        assert!(AcquisitionPolicy::until_converged(0.95, 0.01, None,).is_ok());
 
-        assert!(
-            AcquisitionPolicy::until_converged(
-                1.0,
-                0.01,
-                None,
-            )
-            .is_err()
-        );
+        assert!(AcquisitionPolicy::until_converged(1.0, 0.01, None,).is_err());
 
-        assert!(
-            AcquisitionPolicy::until_converged(
-                0.0,
-                0.01,
-                None,
-            )
-            .is_err()
-        );
+        assert!(AcquisitionPolicy::until_converged(0.0, 0.01, None,).is_err());
     }
 
     #[test]
     fn convergence_policy_validates_tolerance() {
-        assert!(
-            AcquisitionPolicy::until_converged(
-                0.95,
-                0.01,
-                None,
-            )
-            .is_ok()
-        );
+        assert!(AcquisitionPolicy::until_converged(0.95, 0.01, None,).is_ok());
 
-        assert!(
-            AcquisitionPolicy::until_converged(
-                0.95,
-                0.0,
-                None,
-            )
-            .is_err()
-        );
+        assert!(AcquisitionPolicy::until_converged(0.95, 0.0, None,).is_err());
     }
 
     #[test]
     fn experiment_accepts_acquisition_policy() {
         let experiment = experiment()
-            .with_acquisition(
-                AcquisitionPolicy::fixed_shots(10)
-                    .expect("valid policy"),
-            )
+            .with_acquisition(AcquisitionPolicy::fixed_shots(10).expect("valid policy"))
             .expect("experiment should accept policy");
 
         assert_eq!(
@@ -1857,8 +1750,7 @@ mod tests {
 
     #[test]
     fn reproducibility_policy_preserves_seed() {
-        let policy =
-            ReproducibilityPolicy::Required { seed: 12345 };
+        let policy = ReproducibilityPolicy::Required { seed: 12345 };
 
         assert_eq!(policy.seed(), Some(12345));
         assert!(policy.is_required());
@@ -1874,14 +1766,10 @@ mod tests {
 
     #[test]
     fn experiment_preserves_reproducibility_contract() {
-        let experiment = experiment().with_reproducibility(
-            ReproducibilityPolicy::Required { seed: 99 },
-        );
+        let experiment =
+            experiment().with_reproducibility(ReproducibilityPolicy::Required { seed: 99 });
 
-        assert_eq!(
-            experiment.reproducibility().seed(),
-            Some(99)
-        );
+        assert_eq!(experiment.reproducibility().seed(), Some(99));
         assert!(experiment.reproducibility().is_required());
     }
 
@@ -1898,8 +1786,7 @@ mod tests {
 
     #[test]
     fn exact_semantics_requirement_can_be_explicitly_relaxed() {
-        let experiment =
-            experiment().with_exact_semantics_required(false);
+        let experiment = experiment().with_exact_semantics_required(false);
 
         assert!(!experiment.exact_semantics_required());
     }
@@ -1917,13 +1804,9 @@ mod tests {
     fn calibration_reference_can_be_attached() {
         let calibration_id = CalibrationId::new(5);
 
-        let experiment =
-            experiment().with_calibration(calibration_id);
+        let experiment = experiment().with_calibration(calibration_id);
 
-        assert_eq!(
-            experiment.calibration_id(),
-            Some(calibration_id)
-        );
+        assert_eq!(experiment.calibration_id(), Some(calibration_id));
     }
 
     #[test]
@@ -1933,19 +1816,14 @@ mod tests {
 
     #[test]
     fn protocol_revision_can_be_attached() {
-        let experiment =
-            experiment().with_protocol_revision(1);
+        let experiment = experiment().with_protocol_revision(1);
 
-        assert_eq!(
-            experiment.protocol_revision(),
-            Some(1)
-        );
+        assert_eq!(experiment.protocol_revision(), Some(1));
     }
 
     #[test]
     fn protocol_revision_zero_is_rejected() {
-        let experiment =
-            experiment().with_protocol_revision(0);
+        let experiment = experiment().with_protocol_revision(0);
 
         assert!(experiment.validate().is_err());
     }
@@ -1964,8 +1842,7 @@ mod tests {
             .with_label("production")
             .expect("valid label");
 
-        let experiment =
-            experiment().with_metadata(metadata);
+        let experiment = experiment().with_metadata(metadata);
 
         assert_eq!(
             experiment.metadata().name(),
@@ -1977,28 +1854,19 @@ mod tests {
             Some("Characterize one operation")
         );
 
-        assert_eq!(
-            experiment.metadata().labels(),
-            &["production".to_string()]
-        );
+        assert_eq!(experiment.metadata().labels(), &["production".to_string()]);
     }
 
     #[test]
     fn metadata_rejects_empty_name() {
-        assert!(
-            CharacterizationMetadata::new()
-                .with_name("")
-                .is_err()
-        );
+        assert!(CharacterizationMetadata::new().with_name("").is_err());
     }
 
     #[test]
     fn metadata_rejects_control_characters_in_name() {
-        assert!(
-            CharacterizationMetadata::new()
-                .with_name("invalid\nname")
-                .is_err()
-        );
+        assert!(CharacterizationMetadata::new()
+            .with_name("invalid\nname")
+            .is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -2007,14 +1875,10 @@ mod tests {
 
     #[test]
     fn custom_characterization_kind_is_supported() {
-        let kind =
-            CharacterizationKind::custom("future_process");
+        let kind = CharacterizationKind::custom("future_process");
 
         assert!(kind.is_ok());
-        assert_eq!(
-            kind.expect("valid custom kind").as_str(),
-            "future_process"
-        );
+        assert_eq!(kind.expect("valid custom kind").as_str(), "future_process");
     }
 
     #[test]
@@ -2024,10 +1888,7 @@ mod tests {
 
     #[test]
     fn extension_resource_is_supported() {
-        let resource =
-            CharacterizationResource::extension(
-                "future_quantum_resource",
-            )
+        let resource = CharacterizationResource::extension("future_quantum_resource")
             .expect("valid extension");
 
         assert!(resource.is_non_empty());
@@ -2041,14 +1902,9 @@ mod tests {
     fn complete_valid_experiment_validates() {
         let experiment = experiment()
             .with_circuit(circuit_id(1))
-            .with_acquisition(
-                AcquisitionPolicy::fixed_shots(100)
-                    .expect("valid acquisition"),
-            )
+            .with_acquisition(AcquisitionPolicy::fixed_shots(100).expect("valid acquisition"))
             .expect("acquisition accepted")
-            .with_reproducibility(
-                ReproducibilityPolicy::Required { seed: 42 },
-            )
+            .with_reproducibility(ReproducibilityPolicy::Required { seed: 42 })
             .with_protocol_revision(1);
 
         assert!(experiment.validate().is_ok());
@@ -2057,9 +1913,7 @@ mod tests {
     #[test]
     fn runtime_controlled_acquisition_has_no_static_shot_count() {
         let experiment = experiment()
-            .with_acquisition(
-                AcquisitionPolicy::RuntimeControlled,
-            )
+            .with_acquisition(AcquisitionPolicy::RuntimeControlled)
             .expect("runtime policy should be valid");
 
         assert_eq!(
@@ -2078,9 +1932,7 @@ mod tests {
     fn cloning_preserves_experiment_definition() {
         let original = experiment()
             .with_circuit(circuit_id(7))
-            .with_reproducibility(
-                ReproducibilityPolicy::Required { seed: 123 },
-            );
+            .with_reproducibility(ReproducibilityPolicy::Required { seed: 123 });
 
         let clone = original.clone();
 
@@ -2096,9 +1948,6 @@ mod tests {
         //
         // Execution handles, QPU sessions, RNG objects, threads, sockets,
         // simulator state, and observations are absent from this type.
-        assert_eq!(
-            experiment.resource_reference_count(),
-            1
-        );
+        assert_eq!(experiment.resource_reference_count(), 1);
     }
 }

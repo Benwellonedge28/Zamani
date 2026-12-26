@@ -428,10 +428,7 @@ impl EnumDeclaration {
             });
         }
 
-        validate_unique_ids(
-            &generic_parameters,
-            EnumReferenceRelation::GenericParameter,
-        )?;
+        validate_unique_ids(&generic_parameters, EnumReferenceRelation::GenericParameter)?;
 
         validate_unique_ids(&variants, EnumReferenceRelation::Variant)?;
 
@@ -453,18 +450,9 @@ impl EnumDeclaration {
         generic_parameters: Vec<NodeId>,
         variants: Vec<NodeId>,
     ) -> Result<Self, EnumDeclarationError> {
-        let node = Node::without_metadata(
-            id,
-            NodeKind::core(CoreNodeKind::Enum),
-            span,
-        );
+        let node = Node::without_metadata(id, NodeKind::core(CoreNodeKind::Enum), span);
 
-        Self::new(
-            node,
-            name,
-            generic_parameters,
-            variants,
-        )
+        Self::new(node, name, generic_parameters, variants)
     }
 
     /// Returns the embedded common AST node.
@@ -552,10 +540,7 @@ impl EnumDeclaration {
         &mut self,
         generic_parameters: Vec<NodeId>,
     ) -> Result<Vec<NodeId>, EnumDeclarationError> {
-        validate_unique_ids(
-            &generic_parameters,
-            EnumReferenceRelation::GenericParameter,
-        )?;
+        validate_unique_ids(&generic_parameters, EnumReferenceRelation::GenericParameter)?;
 
         Ok(std::mem::replace(
             &mut self.generic_parameters,
@@ -646,10 +631,7 @@ impl EnumDeclaration {
             EnumReferenceRelation::GenericParameter,
         )?;
 
-        validate_unique_ids(
-            &self.variants,
-            EnumReferenceRelation::Variant,
-        )?;
+        validate_unique_ids(&self.variants, EnumReferenceRelation::Variant)?;
 
         Ok(())
     }
@@ -669,7 +651,8 @@ impl EnumDeclaration {
     /// declaration structure.
     pub fn referenced_nodes(&self) -> Vec<NodeId> {
         let mut result = Vec::with_capacity(
-            self.generic_parameters.len()
+            self.generic_parameters
+                .len()
                 .saturating_add(self.variants.len()),
         );
 
@@ -702,10 +685,7 @@ impl EnumDeclaration {
     ///
     /// This helper avoids requiring traversal code to infer the relation from
     /// collection position.
-    pub fn reference_relation(
-        &self,
-        id: NodeId,
-    ) -> Option<EnumReferenceRelation> {
+    pub fn reference_relation(&self, id: NodeId) -> Option<EnumReferenceRelation> {
         if self.generic_parameters.contains(&id) {
             Some(EnumReferenceRelation::GenericParameter)
         } else if self.variants.contains(&id) {
@@ -736,9 +716,7 @@ impl fmt::Display for EnumDeclaration {
         if !self.generic_parameters.is_empty() {
             formatter.write_str("<")?;
 
-            for (index, parameter) in
-                self.generic_parameters.iter().enumerate()
-            {
+            for (index, parameter) in self.generic_parameters.iter().enumerate() {
                 if index != 0 {
                     formatter.write_str(", ")?;
                 }
@@ -799,9 +777,7 @@ pub enum EnumDeclarationError {
 impl fmt::Display for EnumDeclarationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str("enum declaration name must not be empty")
-            }
+            Self::EmptyName => formatter.write_str("enum declaration name must not be empty"),
 
             Self::InvalidNodeKind { actual } => write!(
                 formatter,
@@ -810,14 +786,10 @@ impl fmt::Display for EnumDeclarationError {
                 actual
             ),
 
-            Self::DuplicateReference {
-                relation,
-                node_id,
-            } => write!(
+            Self::DuplicateReference { relation, node_id } => write!(
                 formatter,
                 "enum declaration contains duplicate {} reference {}",
-                relation,
-                node_id
+                relation, node_id
             ),
         }
     }
@@ -897,8 +869,8 @@ fn validate_unique_ids(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::node_id::NodeId;
+    use super::*;
 
     fn id(value: u64) -> NodeId {
         NodeId::new(value).expect("test IDs must be non-zero")
@@ -935,10 +907,7 @@ mod tests {
     fn uses_canonical_enum_kind() {
         let value = declaration();
 
-        assert_eq!(
-            value.kind().as_core(),
-            Some(CoreNodeKind::Enum)
-        );
+        assert_eq!(value.kind().as_core(), Some(CoreNodeKind::Enum));
     }
 
     #[test]
@@ -948,26 +917,14 @@ mod tests {
             ENUM_DECLARATION_SCHEMA_VERSION
         );
 
-        assert_eq!(
-            EnumDeclaration::stable_kind_name(),
-            "zamani:enum"
-        );
+        assert_eq!(EnumDeclaration::stable_kind_name(), "zamani:enum");
     }
 
     #[test]
     fn rejects_empty_name() {
-        let result = EnumDeclaration::without_metadata(
-            id(1),
-            span(),
-            "",
-            Vec::new(),
-            Vec::new(),
-        );
+        let result = EnumDeclaration::without_metadata(id(1), span(), "", Vec::new(), Vec::new());
 
-        assert_eq!(
-            result,
-            Err(EnumDeclarationError::EmptyName)
-        );
+        assert_eq!(result, Err(EnumDeclarationError::EmptyName));
     }
 
     #[test]
@@ -981,10 +938,7 @@ mod tests {
         )
         .expect("enum should be valid");
 
-        assert_eq!(
-            value.generic_parameters(),
-            &[id(7), id(3), id(9)]
-        );
+        assert_eq!(value.generic_parameters(), &[id(7), id(3), id(9)]);
     }
 
     #[test]
@@ -998,10 +952,7 @@ mod tests {
         )
         .expect("enum should be valid");
 
-        assert_eq!(
-            value.variants(),
-            &[id(8), id(2), id(6)]
-        );
+        assert_eq!(value.variants(), &[id(8), id(2), id(6)]);
     }
 
     #[test]
@@ -1010,13 +961,7 @@ mod tests {
 
         assert_eq!(
             value.referenced_nodes(),
-            vec![
-                id(2),
-                id(3),
-                id(4),
-                id(5),
-                id(6)
-            ]
+            vec![id(2), id(3), id(4), id(5), id(6)]
         );
     }
 
@@ -1029,16 +974,7 @@ mod tests {
             actual.push(node_id);
         });
 
-        assert_eq!(
-            actual,
-            vec![
-                id(2),
-                id(3),
-                id(4),
-                id(5),
-                id(6)
-            ]
-        );
+        assert_eq!(actual, vec![id(2), id(3), id(4), id(5), id(6)]);
     }
 
     #[test]
@@ -1055,10 +991,7 @@ mod tests {
             Some(EnumReferenceRelation::Variant)
         );
 
-        assert_eq!(
-            value.reference_relation(id(99)),
-            None
-        );
+        assert_eq!(value.reference_relation(id(99)), None);
     }
 
     #[test]
@@ -1101,14 +1034,9 @@ mod tests {
 
     #[test]
     fn empty_enum_is_structurally_representable() {
-        let value = EnumDeclaration::without_metadata(
-            id(1),
-            span(),
-            "Empty",
-            Vec::new(),
-            Vec::new(),
-        )
-        .expect("empty enum should remain structurally representable");
+        let value =
+            EnumDeclaration::without_metadata(id(1), span(), "Empty", Vec::new(), Vec::new())
+                .expect("empty enum should remain structurally representable");
 
         assert!(value.is_empty());
         assert!(value.is_locally_valid());
@@ -1147,10 +1075,7 @@ mod tests {
 
         let result = value.replace_name("");
 
-        assert_eq!(
-            result,
-            Err(EnumDeclarationError::EmptyName)
-        );
+        assert_eq!(result, Err(EnumDeclarationError::EmptyName));
 
         assert_eq!(value.name(), "Example");
     }
@@ -1159,10 +1084,7 @@ mod tests {
     fn display_is_deterministic() {
         let value = declaration();
 
-        assert_eq!(
-            value.to_string(),
-            "enum Example<2, 3> { 4, 5, 6 }"
-        );
+        assert_eq!(value.to_string(), "enum Example<2, 3> { 4, 5, 6 }");
     }
 
     #[test]
@@ -1170,10 +1092,7 @@ mod tests {
         let value = declaration();
 
         assert_eq!(AstNode::id(&value), id(1));
-        assert_eq!(
-            AstNode::kind(&value).as_core(),
-            Some(CoreNodeKind::Enum)
-        );
+        assert_eq!(AstNode::kind(&value).as_core(), Some(CoreNodeKind::Enum));
     }
 
     #[test]
@@ -1196,12 +1115,10 @@ mod tests {
     fn serde_round_trip_preserves_declaration() {
         let value = declaration();
 
-        let encoded =
-            serde_json::to_string(&value).expect("serialization should work");
+        let encoded = serde_json::to_string(&value).expect("serialization should work");
 
         let decoded: EnumDeclaration =
-            serde_json::from_str(&encoded)
-                .expect("deserialization should work");
+            serde_json::from_str(&encoded).expect("deserialization should work");
 
         assert_eq!(decoded, value);
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -189,13 +188,8 @@ pub mod provenance;
 
 /// Public lowering entry points, backend contracts, outcomes, and errors.
 pub use self::api::{
-    lower_with,
-    permits_direct_lowering,
-    BackendOutput,
-    LoweringApiError,
-    LoweringApiResult,
-    LoweringBackend,
-    LoweringOutcome,
+    lower_with, permits_direct_lowering, BackendOutput, LoweringApiError, LoweringApiResult,
+    LoweringBackend, LoweringOutcome,
 };
 
 // -----------------------------------------------------------------------------
@@ -205,16 +199,8 @@ pub use self::api::{
 /// Lowering-local entity identities, context state, policies, requirements,
 /// dispositions, provenance records, and context errors.
 pub use self::context::{
-    EntityKey,
-    EntityKind,
-    LoweringContext,
-    LoweringContextError,
-    LoweringDisposition,
-    LoweringNote,
-    LoweringPolicy,
-    ProvenanceOrigin,
-    RequirementRelation,
-    ResourceRequirement,
+    EntityKey, EntityKind, LoweringContext, LoweringContextError, LoweringDisposition,
+    LoweringNote, LoweringPolicy, ProvenanceOrigin, RequirementRelation, ResourceRequirement,
 };
 
 // -----------------------------------------------------------------------------
@@ -223,14 +209,8 @@ pub use self::context::{
 
 /// Legality inputs, reports, statuses, semantic contracts, and analysis.
 pub use self::legality::{
-    analyze_legality,
-    DestinationSemantics,
-    LegalityCandidate,
-    LegalityError,
-    LegalityReport,
-    LegalityResult,
-    LegalityStatus,
-    OperationSemantics,
+    analyze_legality, DestinationSemantics, LegalityCandidate, LegalityError, LegalityReport,
+    LegalityResult, LegalityStatus, OperationSemantics,
 };
 
 // -----------------------------------------------------------------------------
@@ -240,16 +220,9 @@ pub use self::legality::{
 /// Stable metadata keys and functions for adapting lowering records to
 /// canonical ZUIR diagnostics.
 pub use self::diagnostics::{
-    lowering_context_diagnostics,
-    lowering_error_to_diagnostic,
-    lowering_note_to_diagnostic,
-    lowering_note_to_diagnostic_with_span,
-    LoweringDiagnosticError,
-    DATA_ENTITY_EXTENSION,
-    DATA_ENTITY_IDENTITY,
-    DATA_ENTITY_KIND,
-    DATA_ENTITY_NAMESPACE,
-    DATA_LOWERING_CODE,
+    lowering_context_diagnostics, lowering_error_to_diagnostic, lowering_note_to_diagnostic,
+    lowering_note_to_diagnostic_with_span, LoweringDiagnosticError, DATA_ENTITY_EXTENSION,
+    DATA_ENTITY_IDENTITY, DATA_ENTITY_KIND, DATA_ENTITY_NAMESPACE, DATA_LOWERING_CODE,
     LOWERING_NOTE_DIAGNOSTIC_CODE,
 };
 
@@ -259,9 +232,5 @@ pub use self::diagnostics::{
 
 /// Explicit identity resolution, provenance attachment, and reporting.
 pub use self::provenance::{
-    attach_provenance,
-    ProvenanceError,
-    ProvenanceReport,
-    ProvenanceResolver,
-    SourceIdentityMap,
+    attach_provenance, ProvenanceError, ProvenanceReport, ProvenanceResolver, SourceIdentityMap,
 };

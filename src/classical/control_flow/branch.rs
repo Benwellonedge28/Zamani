@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -128,11 +127,7 @@ impl BranchPlan {
     /// It does not verify that the referenced values or blocks exist in a
     /// particular IR, or that the condition has Boolean type.
     #[must_use]
-    pub fn new(
-        condition: ValueId,
-        then_target: BlockId,
-        else_target: Option<BlockId>,
-    ) -> Self {
+    pub fn new(condition: ValueId, then_target: BlockId, else_target: Option<BlockId>) -> Self {
         Self {
             condition,
             then_target,
@@ -176,10 +171,7 @@ impl BranchPlan {
     }
 
     /// Replaces the optional false destination and returns the previous value.
-    pub fn replace_else_target(
-        &mut self,
-        target: Option<BlockId>,
-    ) -> Option<BlockId> {
+    pub fn replace_else_target(&mut self, target: Option<BlockId>) -> Option<BlockId> {
         core::mem::replace(&mut self.else_target, target)
     }
 
@@ -253,10 +245,7 @@ impl BranchChain {
     /// This method does not check condition types, block existence, graph
     /// reachability, ownership, or IR validity. Those checks require the
     /// canonical semantic or IR context.
-    pub fn new(
-        arms: Vec<ConditionalArm>,
-        fallback: Option<BlockId>,
-    ) -> ClassicalResult<Self> {
+    pub fn new(arms: Vec<ConditionalArm>, fallback: Option<BlockId>) -> ClassicalResult<Self> {
         if arms.is_empty() {
             return Err(ClassicalError::invalid_input(
                 "a conditional branch chain must contain at least one arm",
@@ -306,10 +295,7 @@ impl BranchChain {
     }
 
     /// Replaces the fallback destination and returns the previous value.
-    pub fn replace_fallback(
-        &mut self,
-        fallback: Option<BlockId>,
-    ) -> Option<BlockId> {
+    pub fn replace_fallback(&mut self, fallback: Option<BlockId>) -> Option<BlockId> {
         core::mem::replace(&mut self.fallback, fallback)
     }
 }
@@ -352,15 +338,11 @@ mod tests {
 
     #[test]
     fn branch_replacements_return_previous_references() {
-        let mut plan =
-            BranchPlan::new(value_id(1), block_id(2), Some(block_id(3)));
+        let mut plan = BranchPlan::new(value_id(1), block_id(2), Some(block_id(3)));
 
         assert_eq!(plan.replace_condition(value_id(4)), value_id(1));
         assert_eq!(plan.replace_then_target(block_id(5)), block_id(2));
-        assert_eq!(
-            plan.replace_else_target(None),
-            Some(block_id(3))
-        );
+        assert_eq!(plan.replace_else_target(None), Some(block_id(3)));
 
         assert_eq!(plan.condition(), &value_id(4));
         assert_eq!(plan.then_target(), &block_id(5));
@@ -375,8 +357,8 @@ mod tests {
             ConditionalArm::new(value_id(3), block_id(30)),
         ];
 
-        let chain = BranchChain::new(arms, Some(block_id(40)))
-            .expect("a non-empty chain must be valid");
+        let chain =
+            BranchChain::new(arms, Some(block_id(40))).expect("a non-empty chain must be valid");
 
         assert_eq!(chain.arm_count(), 3);
         assert_eq!(chain.arms()[0].condition(), &value_id(1));
@@ -389,19 +371,13 @@ mod tests {
     fn empty_conditional_chain_is_rejected() {
         let result = BranchChain::new(Vec::new(), None);
 
-        assert!(matches!(
-            result,
-            Err(ClassicalError::InvalidInput { .. })
-        ));
+        assert!(matches!(result, Err(ClassicalError::InvalidInput { .. })));
     }
 
     #[test]
     fn chain_without_fallback_is_valid() {
-        let chain = BranchChain::new(
-            vec![ConditionalArm::new(value_id(1), block_id(2))],
-            None,
-        )
-        .expect("a non-empty chain may omit its fallback");
+        let chain = BranchChain::new(vec![ConditionalArm::new(value_id(1), block_id(2))], None)
+            .expect("a non-empty chain may omit its fallback");
 
         assert_eq!(chain.arm_count(), 1);
         assert!(!chain.has_fallback());
@@ -431,12 +407,17 @@ mod tests {
             .map(|id| ConditionalArm::new(value_id(id), block_id(id + 10_000)))
             .collect::<Vec<_>>();
 
-        let chain = BranchChain::new(arms, None)
-            .expect("all supplied arms must be preserved");
+        let chain = BranchChain::new(arms, None).expect("all supplied arms must be preserved");
 
         assert_eq!(chain.arm_count(), 1_024);
-        assert_eq!(chain.arms().first().map(ConditionalArm::condition), Some(&value_id(1)));
-        assert_eq!(chain.arms().last().map(ConditionalArm::condition), Some(&value_id(1_024)));
+        assert_eq!(
+            chain.arms().first().map(ConditionalArm::condition),
+            Some(&value_id(1))
+        );
+        assert_eq!(
+            chain.arms().last().map(ConditionalArm::condition),
+            Some(&value_id(1_024))
+        );
     }
 
     #[test]
@@ -446,8 +427,8 @@ mod tests {
             ConditionalArm::new(value_id(2), block_id(22)),
         ];
 
-        let chain = BranchChain::new(arms, Some(block_id(33)))
-            .expect("a non-empty chain must be valid");
+        let chain =
+            BranchChain::new(arms, Some(block_id(33))).expect("a non-empty chain must be valid");
 
         let (arms, fallback) = chain.into_parts();
 

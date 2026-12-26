@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -224,12 +223,8 @@ use core::fmt;
 use std::error::Error;
 
 use crate::zuir::verify::{
-    verify_full,
-    FullVerificationInput,
-    FullVerificationReport,
-    VerificationSeverity,
-    VerificationStage,
-    VerificationStatus,
+    verify_full, FullVerificationInput, FullVerificationReport, VerificationSeverity,
+    VerificationStage, VerificationStatus,
 };
 
 // =============================================================================
@@ -302,20 +297,13 @@ impl IrVerificationError {
     /// Construct a strict verification error from a non-valid report.
     ///
     /// This constructor is private to prevent inconsistent error states.
-    fn from_report(
-        point: VerificationPoint,
-        report: FullVerificationReport,
-    ) -> Result<(), Self> {
+    fn from_report(point: VerificationPoint, report: FullVerificationReport) -> Result<(), Self> {
         let kind = match report.status() {
             VerificationStatus::Valid => return Ok(()),
 
-            VerificationStatus::Invalid => {
-                IrVerificationErrorKind::InvalidIr
-            }
+            VerificationStatus::Invalid => IrVerificationErrorKind::InvalidIr,
 
-            VerificationStatus::Incomplete => {
-                IrVerificationErrorKind::IncompleteVerification
-            }
+            VerificationStatus::Incomplete => IrVerificationErrorKind::IncompleteVerification,
         };
 
         Err(Self {
@@ -364,27 +352,18 @@ impl IrVerificationError {
     /// Return whether the failure represents invalid IR.
     #[must_use]
     pub const fn is_invalid(&self) -> bool {
-        matches!(
-            self.kind,
-            IrVerificationErrorKind::InvalidIr
-        )
+        matches!(self.kind, IrVerificationErrorKind::InvalidIr)
     }
 
     /// Return whether verification was incomplete.
     #[must_use]
     pub const fn is_incomplete(&self) -> bool {
-        matches!(
-            self.kind,
-            IrVerificationErrorKind::IncompleteVerification
-        )
+        matches!(self.kind, IrVerificationErrorKind::IncompleteVerification)
     }
 }
 
 impl fmt::Display for IrVerificationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.kind {
             IrVerificationErrorKind::InvalidIr => {
                 write!(
@@ -430,14 +409,8 @@ impl IrVerificationOutcome {
     ///
     /// This constructor is private. Production outcomes must originate
     /// from the canonical verification entry point.
-    fn from_report(
-        point: VerificationPoint,
-        report: FullVerificationReport,
-    ) -> Self {
-        Self {
-            point,
-            report,
-        }
+    fn from_report(point: VerificationPoint, report: FullVerificationReport) -> Self {
+        Self { point, report }
     }
 
     /// Return the pipeline point associated with this verification.
@@ -502,10 +475,7 @@ impl IrVerificationOutcome {
 
     /// Return the number of findings at the requested severity.
     #[must_use]
-    pub fn count(
-        &self,
-        severity: VerificationSeverity,
-    ) -> usize {
+    pub fn count(&self, severity: VerificationSeverity) -> usize {
         self.report.count(severity)
     }
 
@@ -529,13 +499,8 @@ impl IrVerificationOutcome {
     /// A successful result proves only the properties covered by the
     /// canonical verifier. It does not prove target feasibility,
     /// backend compatibility, or execution success.
-    pub fn into_result(
-        self,
-    ) -> Result<Self, IrVerificationError> {
-        match IrVerificationError::from_report(
-            self.point,
-            self.report.clone(),
-        ) {
+    pub fn into_result(self) -> Result<Self, IrVerificationError> {
+        match IrVerificationError::from_report(self.point, self.report.clone()) {
             Ok(()) => Ok(self),
             Err(error) => Err(error),
         }
@@ -608,13 +573,8 @@ pub fn verify_zuir_required(
 /// Use `verify_zuir_required` with `CompilationInput` when admission
 /// requires successful verification.
 #[must_use = "IR verification outcomes must be inspected"]
-pub fn verify_compilation_input(
-    input: &FullVerificationInput<'_>,
-) -> IrVerificationOutcome {
-    verify_zuir(
-        input,
-        VerificationPoint::CompilationInput,
-    )
+pub fn verify_compilation_input(input: &FullVerificationInput<'_>) -> IrVerificationOutcome {
+    verify_zuir(input, VerificationPoint::CompilationInput)
 }
 
 /// Verify ZUIR after an optimization or transformation.
@@ -622,13 +582,8 @@ pub fn verify_compilation_input(
 /// The supplied input must describe the transformed representation,
 /// not a stale pre-transformation snapshot.
 #[must_use = "IR verification outcomes must be inspected"]
-pub fn verify_after_transformation(
-    input: &FullVerificationInput<'_>,
-) -> IrVerificationOutcome {
-    verify_zuir(
-        input,
-        VerificationPoint::AfterTransformation,
-    )
+pub fn verify_after_transformation(input: &FullVerificationInput<'_>) -> IrVerificationOutcome {
+    verify_zuir(input, VerificationPoint::AfterTransformation)
 }
 
 /// Verify ZUIR before representation lowering.
@@ -636,13 +591,8 @@ pub fn verify_after_transformation(
 /// This is target-independent IR verification. It does not replace
 /// conversion legality or target feasibility checks.
 #[must_use = "IR verification outcomes must be inspected"]
-pub fn verify_before_lowering(
-    input: &FullVerificationInput<'_>,
-) -> IrVerificationOutcome {
-    verify_zuir(
-        input,
-        VerificationPoint::BeforeLowering,
-    )
+pub fn verify_before_lowering(input: &FullVerificationInput<'_>) -> IrVerificationOutcome {
+    verify_zuir(input, VerificationPoint::BeforeLowering)
 }
 
 /// Verify ZUIR before backend input construction.
@@ -650,13 +600,8 @@ pub fn verify_before_lowering(
 /// Backend-specific compatibility, ABI validation, and artifact
 /// verification remain separate responsibilities.
 #[must_use = "IR verification outcomes must be inspected"]
-pub fn verify_before_backend(
-    input: &FullVerificationInput<'_>,
-) -> IrVerificationOutcome {
-    verify_zuir(
-        input,
-        VerificationPoint::BeforeBackend,
-    )
+pub fn verify_before_backend(input: &FullVerificationInput<'_>) -> IrVerificationOutcome {
+    verify_zuir(input, VerificationPoint::BeforeBackend)
 }
 
 // =============================================================================
@@ -667,40 +612,28 @@ pub fn verify_before_backend(
 pub fn require_valid_compilation_input(
     input: &FullVerificationInput<'_>,
 ) -> Result<IrVerificationOutcome, IrVerificationError> {
-    verify_zuir_required(
-        input,
-        VerificationPoint::CompilationInput,
-    )
+    verify_zuir_required(input, VerificationPoint::CompilationInput)
 }
 
 /// Verify transformed IR and reject invalid or incomplete IR.
 pub fn require_valid_transformation(
     input: &FullVerificationInput<'_>,
 ) -> Result<IrVerificationOutcome, IrVerificationError> {
-    verify_zuir_required(
-        input,
-        VerificationPoint::AfterTransformation,
-    )
+    verify_zuir_required(input, VerificationPoint::AfterTransformation)
 }
 
 /// Verify IR before lowering and reject invalid or incomplete IR.
 pub fn require_valid_before_lowering(
     input: &FullVerificationInput<'_>,
 ) -> Result<IrVerificationOutcome, IrVerificationError> {
-    verify_zuir_required(
-        input,
-        VerificationPoint::BeforeLowering,
-    )
+    verify_zuir_required(input, VerificationPoint::BeforeLowering)
 }
 
 /// Verify IR before backend construction and reject invalid or incomplete IR.
 pub fn require_valid_before_backend(
     input: &FullVerificationInput<'_>,
 ) -> Result<IrVerificationOutcome, IrVerificationError> {
-    verify_zuir_required(
-        input,
-        VerificationPoint::BeforeBackend,
-    )
+    verify_zuir_required(input, VerificationPoint::BeforeBackend)
 }
 
 // =============================================================================
@@ -723,10 +656,7 @@ mod tests {
 
     #[test]
     fn verification_api_version_is_available() {
-        assert_eq!(
-            api_version(),
-            IR_VERIFICATION_API_VERSION
-        );
+        assert_eq!(api_version(), IR_VERIFICATION_API_VERSION);
         assert_ne!(IR_VERIFICATION_API_VERSION, 0);
     }
 
@@ -747,10 +677,8 @@ mod tests {
     fn strict_conversion_accepts_only_valid_reports() {
         let report = FullVerificationReport::default();
 
-        let outcome = IrVerificationOutcome::from_report(
-            VerificationPoint::CompilationInput,
-            report,
-        );
+        let outcome =
+            IrVerificationOutcome::from_report(VerificationPoint::CompilationInput, report);
 
         assert!(outcome.is_valid());
         assert!(outcome.into_result().is_ok());
@@ -763,41 +691,28 @@ mod tests {
             FullVerificationReport::default(),
         );
 
-        assert_eq!(
-            outcome.point(),
-            VerificationPoint::AfterTransformation
-        );
+        assert_eq!(outcome.point(), VerificationPoint::AfterTransformation);
     }
 
     #[test]
     fn canonical_report_is_preserved() {
         let report = FullVerificationReport::default();
 
-        let outcome = IrVerificationOutcome::from_report(
-            VerificationPoint::BeforeLowering,
-            report.clone(),
-        );
+        let outcome =
+            IrVerificationOutcome::from_report(VerificationPoint::BeforeLowering, report.clone());
 
         assert_eq!(outcome.report(), &report);
         assert_eq!(outcome.status(), report.status());
-        assert_eq!(
-            outcome.finding_count(),
-            report.issues().len()
-        );
-        assert_eq!(
-            outcome.completed_stages(),
-            report.stages_completed()
-        );
+        assert_eq!(outcome.finding_count(), report.issues().len());
+        assert_eq!(outcome.completed_stages(), report.stages_completed());
     }
 
     #[test]
     fn outcome_can_return_the_original_report() {
         let report = FullVerificationReport::default();
 
-        let outcome = IrVerificationOutcome::from_report(
-            VerificationPoint::BeforeBackend,
-            report.clone(),
-        );
+        let outcome =
+            IrVerificationOutcome::from_report(VerificationPoint::BeforeBackend, report.clone());
 
         assert_eq!(outcome.into_report(), report);
     }

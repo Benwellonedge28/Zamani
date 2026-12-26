@@ -554,10 +554,7 @@ impl SymbolValidationBudget {
 
     /// Construct a budget with explicit optional limits.
     #[must_use]
-    pub const fn new(
-        max_name_segments: Option<usize>,
-        max_text_bytes: Option<usize>,
-    ) -> Self {
+    pub const fn new(max_name_segments: Option<usize>, max_text_bytes: Option<usize>) -> Self {
         Self {
             max_name_segments,
             max_text_bytes,
@@ -665,27 +662,15 @@ pub enum SymbolValidationError {
 impl fmt::Display for SymbolValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidQualifiedName => {
-                f.write_str("symbol has an invalid qualified name")
-            }
-            Self::InvalidOriginName => {
-                f.write_str("symbol origin has an invalid qualified name")
-            }
-            Self::SelfParent => {
-                f.write_str("a symbol cannot be its own immediate parent")
-            }
-            Self::EmptyAttributeKey => {
-                f.write_str("symbol attribute key must not be empty")
-            }
-            Self::CounterOverflow => {
-                f.write_str("symbol validation counter overflowed")
-            }
+            Self::InvalidQualifiedName => f.write_str("symbol has an invalid qualified name"),
+            Self::InvalidOriginName => f.write_str("symbol origin has an invalid qualified name"),
+            Self::SelfParent => f.write_str("a symbol cannot be its own immediate parent"),
+            Self::EmptyAttributeKey => f.write_str("symbol attribute key must not be empty"),
+            Self::CounterOverflow => f.write_str("symbol validation counter overflowed"),
             Self::NameBudgetExceeded => {
                 f.write_str("symbol qualified-name segment budget exceeded")
             }
-            Self::TextBudgetExceeded => {
-                f.write_str("symbol text-byte budget exceeded")
-            }
+            Self::TextBudgetExceeded => f.write_str("symbol text-byte budget exceeded"),
         }
     }
 }
@@ -749,16 +734,19 @@ mod tests {
     #[test]
     fn rejects_self_parent_relationship() {
         let id = symbol_id(5);
-        let symbol = Symbol::new(id, qualified_name("app::value"), SymbolKind::Variable)
-            .with_parent(id);
+        let symbol =
+            Symbol::new(id, qualified_name("app::value"), SymbolKind::Variable).with_parent(id);
 
         assert_eq!(symbol.validate(), Err(SymbolValidationError::SelfParent));
     }
 
     #[test]
     fn rejects_blank_attribute_keys() {
-        let mut symbol =
-            Symbol::new(symbol_id(2), qualified_name("app::value"), SymbolKind::Variable);
+        let mut symbol = Symbol::new(
+            symbol_id(2),
+            qualified_name("app::value"),
+            SymbolKind::Variable,
+        );
 
         assert_eq!(
             symbol.insert_attribute("   ", "metadata"),
@@ -768,13 +756,13 @@ mod tests {
 
     #[test]
     fn replaces_duplicate_attribute_and_returns_previous_value() {
-        let mut symbol =
-            Symbol::new(symbol_id(3), qualified_name("app::value"), SymbolKind::Variable);
-
-        assert_eq!(
-            symbol.insert_attribute("docs::purpose", "first"),
-            Ok(None)
+        let mut symbol = Symbol::new(
+            symbol_id(3),
+            qualified_name("app::value"),
+            SymbolKind::Variable,
         );
+
+        assert_eq!(symbol.insert_attribute("docs::purpose", "first"), Ok(None));
         assert_eq!(
             symbol.insert_attribute("docs::purpose", "second"),
             Ok(Some("first".to_owned()))

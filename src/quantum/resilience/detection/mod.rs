@@ -785,28 +785,11 @@ pub mod timeout;
 // cannot accidentally collide with an existing public name.
 
 pub use detector::{
-    detect_with_all,
-    sort_signals_deterministically,
-    validate_observations,
-    DetectionClassification,
-    DetectionConfidence,
-    DetectionContext,
-    DetectionInput,
-    DetectionMetadata,
-    DetectionObservation,
-    DetectionOutput,
-    DetectionSequence,
-    DetectionSignal,
-    Detector,
-    DetectorIdentity,
-    DetectorObject,
-    ObservationFreshness,
-    ObservationId,
-    ObservationPayload,
-    ObservationSource,
-    ObservationTrust,
-    SignalId,
-    DETECTOR_SCHEMA_ID,
+    detect_with_all, sort_signals_deterministically, validate_observations,
+    DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
+    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSequence, DetectionSignal,
+    Detector, DetectorIdentity, DetectorObject, ObservationFreshness, ObservationId,
+    ObservationPayload, ObservationSource, ObservationTrust, SignalId, DETECTOR_SCHEMA_ID,
     DETECTOR_SCHEMA_VERSION,
 };
 
@@ -842,14 +825,12 @@ mod tests {
 
     #[test]
     fn canonical_detection_types_are_available_at_namespace_boundary() {
-        let sequence = DetectionSequence::from_u64(1)
-            .expect("non-zero sequence should be valid");
+        let sequence = DetectionSequence::from_u64(1).expect("non-zero sequence should be valid");
 
-        let observation_id = ObservationId::from_u64(1)
-            .expect("non-zero observation ID should be valid");
+        let observation_id =
+            ObservationId::from_u64(1).expect("non-zero observation ID should be valid");
 
-        let signal_id = SignalId::from_u64(1)
-            .expect("non-zero signal ID should be valid");
+        let signal_id = SignalId::from_u64(1).expect("non-zero signal ID should be valid");
 
         let context = DetectionContext::new(sequence, false, false);
 
@@ -863,11 +844,10 @@ mod tests {
         )
         .expect("observation should be valid");
 
-        let identity = DetectorIdentity::new("test-detector", "1.0.0")
-            .expect("identity should be valid");
+        let identity =
+            DetectorIdentity::new("test-detector", "1.0.0").expect("identity should be valid");
 
-        let confidence =
-            DetectionConfidence::new(1.0).expect("confidence should be valid");
+        let confidence = DetectionConfidence::new(1.0).expect("confidence should be valid");
 
         let signal = DetectionSignal::new(
             signal_id,
@@ -878,8 +858,7 @@ mod tests {
             sequence,
         );
 
-        let metadata =
-            DetectionMetadata::new(identity, sequence, 1);
+        let metadata = DetectionMetadata::new(identity, sequence, 1);
 
         let output = DetectionOutput::new(metadata, vec![signal]);
 
@@ -890,20 +869,11 @@ mod tests {
 
     #[test]
     fn detection_classification_remains_provider_neutral() {
-        assert_eq!(
-            DetectionClassification::Anomaly.as_str(),
-            "anomaly"
-        );
+        assert_eq!(DetectionClassification::Anomaly.as_str(), "anomaly");
 
-        assert_eq!(
-            DetectionClassification::Fault.as_str(),
-            "fault"
-        );
+        assert_eq!(DetectionClassification::Fault.as_str(), "fault");
 
-        assert_eq!(
-            DetectionClassification::QecSignal.as_str(),
-            "qec_signal"
-        );
+        assert_eq!(DetectionClassification::QecSignal.as_str(), "qec_signal");
 
         assert_eq!(
             DetectionClassification::HardwareSignal.as_str(),
@@ -924,15 +894,13 @@ mod tests {
     #[test]
     fn canonical_detection_helpers_are_reachable() {
         let context = DetectionContext::new(
-            DetectionSequence::from_u64(1)
-                .expect("sequence should be valid"),
+            DetectionSequence::from_u64(1).expect("sequence should be valid"),
             false,
             false,
         );
 
         let observation = DetectionObservation::new(
-            ObservationId::from_u64(1)
-                .expect("observation ID should be valid"),
+            ObservationId::from_u64(1).expect("observation ID should be valid"),
             context.sequence(),
             ObservationSource::Runtime,
             ObservationTrust::Verified,
@@ -941,9 +909,8 @@ mod tests {
         )
         .expect("observation should be valid");
 
-        let validated =
-            validate_observations(&context, [observation].iter())
-                .expect("observation should validate");
+        let validated = validate_observations(&context, [observation].iter())
+            .expect("observation should validate");
 
         assert_eq!(validated.len(), 1);
     }

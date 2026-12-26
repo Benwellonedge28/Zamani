@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -170,10 +169,7 @@ pub const HDL_TARGET_MODEL_MODULE_NAME: &str = "zamani.hdl.targets.model";
 /// Empty identifiers and control characters are rejected. Namespaces and
 /// identifier syntax beyond these representation-level checks are not
 /// restricted to a closed list.
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> Result<(), HdlTargetModelError> {
+fn validate_identifier(value: &str, field: &'static str) -> Result<(), HdlTargetModelError> {
     if value.trim().is_empty() {
         return Err(HdlTargetModelError::EmptyField { field });
     }
@@ -418,20 +414,14 @@ impl HdlTargetDescription {
     }
 
     /// Set or replace provider metadata.
-    pub fn set_provider(
-        &mut self,
-        provider: Option<TargetProvider>,
-    ) {
+    pub fn set_provider(&mut self, provider: Option<TargetProvider>) {
         self.provider = provider;
     }
 
     /// Insert a descriptive label.
     ///
     /// Duplicate labels are idempotent. Labels are not capability evidence.
-    pub fn insert_label(
-        &mut self,
-        label: impl Into<String>,
-    ) -> Result<bool, HdlTargetModelError> {
+    pub fn insert_label(&mut self, label: impl Into<String>) -> Result<bool, HdlTargetModelError> {
         let label = label.into();
         validate_identifier(&label, "target label")?;
         Ok(self.labels.insert(label))
@@ -466,10 +456,7 @@ impl HdlTargetDescription {
     /// authenticity, evaluate compatibility, or infer resource sufficiency.
     /// The canonical evidence subsystem remains responsible for validating
     /// and evaluating its semantics.
-    pub fn push_capability_evidence(
-        &mut self,
-        evidence: HdlCapabilityEvidence,
-    ) {
+    pub fn push_capability_evidence(&mut self, evidence: HdlCapabilityEvidence) {
         self.capability_evidence.push(evidence);
     }
 
@@ -477,10 +464,7 @@ impl HdlTargetDescription {
     ///
     /// The profile uses canonical shared resource types. No target feasibility
     /// or physical allocation is performed by this operation.
-    pub fn set_resources(
-        &mut self,
-        resources: Option<HdlResourceProfile>,
-    ) {
+    pub fn set_resources(&mut self, resources: Option<HdlResourceProfile>) {
         self.resources = resources;
     }
 
@@ -580,8 +564,7 @@ mod tests {
 
     #[test]
     fn target_identity_is_open_ended_and_preserved() {
-        let id = TargetId::new("provider:v2/future.fabric")
-            .expect("open-ended identifier");
+        let id = TargetId::new("provider:v2/future.fabric").expect("open-ended identifier");
 
         assert_eq!(id.as_str(), "provider:v2/future.fabric");
         assert_eq!(id.to_string(), "provider:v2/future.fabric");
@@ -611,10 +594,7 @@ mod tests {
     fn new_description_is_partial_and_has_no_implied_capacity() {
         let description = target();
 
-        assert_eq!(
-            description.status(),
-            TargetDescriptionStatus::Partial
-        );
+        assert_eq!(description.status(), TargetDescriptionStatus::Partial);
         assert!(description.resources().is_none());
         assert!(description.capability_evidence().is_empty());
         assert!(description.has_no_inventory_data());
@@ -625,16 +605,10 @@ mod tests {
         let mut description = target();
 
         description.set_status(TargetDescriptionStatus::Unknown);
-        assert_eq!(
-            description.status(),
-            TargetDescriptionStatus::Unknown
-        );
+        assert_eq!(description.status(), TargetDescriptionStatus::Unknown);
 
         description.set_status(TargetDescriptionStatus::Complete);
-        assert_eq!(
-            description.status(),
-            TargetDescriptionStatus::Complete
-        );
+        assert_eq!(description.status(), TargetDescriptionStatus::Complete);
     }
 
     #[test]
@@ -646,7 +620,11 @@ mod tests {
         assert!(!description.insert_label("simulator").unwrap());
 
         assert_eq!(
-            description.labels().iter().map(String::as_str).collect::<Vec<_>>(),
+            description
+                .labels()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
             vec!["portable", "simulator"]
         );
     }
@@ -670,7 +648,10 @@ mod tests {
         );
 
         assert_eq!(
-            description.metadata().get("provider.revision").map(String::as_str),
+            description
+                .metadata()
+                .get("provider.revision")
+                .map(String::as_str),
             Some("second")
         );
     }
@@ -687,11 +668,8 @@ mod tests {
 
     #[test]
     fn provider_metadata_is_optional_and_validated() {
-        let provider = TargetProvider::new(
-            "example.provider",
-            Some("schema-v1".to_owned()),
-        )
-        .expect("valid provider");
+        let provider = TargetProvider::new("example.provider", Some("schema-v1".to_owned()))
+            .expect("valid provider");
 
         assert_eq!(provider.id(), "example.provider");
         assert_eq!(provider.version(), Some("schema-v1"));
@@ -724,9 +702,6 @@ mod tests {
     #[test]
     fn schema_version_is_explicit() {
         assert_eq!(HDL_TARGET_MODEL_SCHEMA_VERSION, 1);
-        assert_eq!(
-            HDL_TARGET_MODEL_MODULE_NAME,
-            "zamani.hdl.targets.model"
-        );
+        assert_eq!(HDL_TARGET_MODEL_MODULE_NAME, "zamani.hdl.targets.model");
     }
 }

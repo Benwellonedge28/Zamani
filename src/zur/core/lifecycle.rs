@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -753,11 +752,7 @@ impl RuntimeLifecycle {
         requested: RuntimeState,
     ) -> ZurResult<()> {
         if self.state != expected {
-            return Err(invalid_transition(
-                operation,
-                self.state,
-                requested,
-            ));
+            return Err(invalid_transition(operation, self.state, requested));
         }
 
         self.state = requested;
@@ -778,8 +773,7 @@ mod tests {
 
     fn runtime_id() -> RuntimeInstanceId {
         RuntimeInstanceId::new(
-            IdNamespace::new("zamani.runtime.instance")
-                .expect("valid test namespace"),
+            IdNamespace::new("zamani.runtime.instance").expect("valid test namespace"),
             vec![1],
         )
         .expect("valid test runtime identity")
@@ -789,10 +783,7 @@ mod tests {
         let mut lifecycle = RuntimeLifecycle::new(runtime_id());
 
         lifecycle
-            .configure(
-                &RuntimeConfig::default(),
-                &RuntimePolicy::default(),
-            )
+            .configure(&RuntimeConfig::default(), &RuntimePolicy::default())
             .expect("default configuration and policy are valid");
 
         lifecycle
@@ -821,10 +812,7 @@ mod tests {
         let mut lifecycle = RuntimeLifecycle::new(runtime_id());
 
         lifecycle
-            .configure(
-                &RuntimeConfig::default(),
-                &RuntimePolicy::default(),
-            )
+            .configure(&RuntimeConfig::default(), &RuntimePolicy::default())
             .expect("valid configuration");
 
         assert_eq!(lifecycle.state(), RuntimeState::Configured);
@@ -834,10 +822,7 @@ mod tests {
     fn configuration_cannot_be_applied_twice() {
         let mut lifecycle = configured_lifecycle();
 
-        let result = lifecycle.configure(
-            &RuntimeConfig::default(),
-            &RuntimePolicy::default(),
-        );
+        let result = lifecycle.configure(&RuntimeConfig::default(), &RuntimePolicy::default());
 
         assert!(result.is_err());
         assert_eq!(lifecycle.state(), RuntimeState::Configured);
@@ -861,9 +846,7 @@ mod tests {
 
         assert_eq!(lifecycle.state(), RuntimeState::Initializing);
 
-        lifecycle
-            .mark_ready()
-            .expect("initialization completes");
+        lifecycle.mark_ready().expect("initialization completes");
 
         assert_eq!(lifecycle.state(), RuntimeState::Ready);
         assert!(lifecycle.is_ready());

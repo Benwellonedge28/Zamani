@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -244,12 +243,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -260,12 +254,8 @@ use crate::frontend::ast::node::node_id::NodeId;
 /// Construct a structured causal reasoning error.
 ///
 /// The shared AI error infrastructure remains authoritative.
-fn causal_error(
-    kind: AiErrorKind,
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(kind, message)
-        .with_phase(AiErrorPhase::Reasoning)
+fn causal_error(kind: AiErrorKind, message: impl Into<String>) -> AiError {
+    AiError::new(kind, message).with_phase(AiErrorPhase::Reasoning)
 }
 
 // ============================================================================
@@ -296,15 +286,7 @@ fn causal_error(
 ///
 /// This type records identity only. It does not establish that an operation
 /// exists, is authorized, or has an executable implementation.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CausalOperationName {
     namespace: Option<String>,
     name: String,
@@ -315,10 +297,7 @@ impl CausalOperationName {
     ///
     /// The namespace and name must be nonempty and contain no control
     /// characters. Whitespace is not silently normalized.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> AiResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -335,9 +314,7 @@ impl CausalOperationName {
     ///
     /// Whether an unqualified name resolves to a valid causal operation is
     /// determined by canonical semantic name resolution.
-    pub fn unqualified(
-        name: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn unqualified(name: impl Into<String>) -> AiResult<Self> {
         let name = name.into();
 
         validate_name_component("operation name", &name)?;
@@ -375,16 +352,11 @@ impl CausalOperationName {
     }
 }
 
-fn validate_name_component(
-    component: &'static str,
-    value: &str,
-) -> AiResult<()> {
+fn validate_name_component(component: &'static str, value: &str) -> AiResult<()> {
     if value.is_empty() || value.chars().any(char::is_control) {
         return Err(causal_error(
             AiErrorKind::InvalidInput,
-            format!(
-                "causal {component} must be nonempty and contain no control characters"
-            ),
+            format!("causal {component} must be nonempty and contain no control characters"),
         ));
     }
 
@@ -404,16 +376,7 @@ fn validate_name_component(
 ///
 /// A NodeId alone does not prove that the referenced node exists or is an
 /// expression. Those properties are checked through CausalNodeResolver.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CausalExpressionRef {
     node_id: NodeId,
 }
@@ -424,9 +387,7 @@ impl CausalExpressionRef {
     /// Existence and node classification are checked during validation.
     #[must_use]
     pub const fn new(node_id: NodeId) -> Self {
-        Self {
-            node_id,
-        }
+        Self { node_id }
     }
 
     /// Return the canonical AST node identity.
@@ -460,9 +421,7 @@ impl CausalExpressionRef {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CausalArgument {
     /// An ordered positional argument.
-    Positional {
-        expression: CausalExpressionRef,
-    },
+    Positional { expression: CausalExpressionRef },
 
     /// An ordered named argument.
     Named {
@@ -474,12 +433,8 @@ pub enum CausalArgument {
 impl CausalArgument {
     /// Construct a positional causal argument.
     #[must_use]
-    pub const fn positional(
-        expression: CausalExpressionRef,
-    ) -> Self {
-        Self::Positional {
-            expression,
-        }
+    pub const fn positional(expression: CausalExpressionRef) -> Self {
+        Self::Positional { expression }
     }
 
     /// Construct a named causal argument.
@@ -488,28 +443,19 @@ impl CausalArgument {
     ///
     /// Duplicate named arguments are deliberately left to semantic
     /// validation, which knows the registered operation's argument contract.
-    pub fn named(
-        name: impl Into<String>,
-        expression: CausalExpressionRef,
-    ) -> AiResult<Self> {
+    pub fn named(name: impl Into<String>, expression: CausalExpressionRef) -> AiResult<Self> {
         let name = name.into();
 
         validate_name_component("named argument", &name)?;
 
-        Ok(Self::Named {
-            name,
-            expression,
-        })
+        Ok(Self::Named { name, expression })
     }
 
     /// Return the referenced canonical expression.
     #[must_use]
-    pub const fn expression(
-        &self,
-    ) -> CausalExpressionRef {
+    pub const fn expression(&self) -> CausalExpressionRef {
         match self {
-            Self::Positional { expression }
-            | Self::Named { expression, .. } => *expression,
+            Self::Positional { expression } | Self::Named { expression, .. } => *expression,
         }
     }
 
@@ -633,10 +579,7 @@ impl CausalOperation {
 pub trait CausalNodeResolver {
     /// Return true only when the node exists in the current canonical AST
     /// and represents an expression.
-    fn is_expression_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_expression_node(&self, node_id: NodeId) -> bool;
 
     /// Return true only when the node exists in the current canonical AST
     /// and represents a causal operation construct.
@@ -644,10 +587,7 @@ pub trait CausalNodeResolver {
     /// A causal operation may occur in either expression or statement
     /// position. The adapter should recognize the canonical AST operation
     /// representation in both cases.
-    fn is_causal_operation_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_causal_operation_node(&self, node_id: NodeId) -> bool;
 }
 
 // ============================================================================
@@ -691,10 +631,7 @@ impl CausalProgram {
     /// Add a causal operation description.
     ///
     /// Structural correctness is established by validate().
-    pub fn add_operation(
-        &mut self,
-        operation: CausalOperation,
-    ) {
+    pub fn add_operation(&mut self, operation: CausalOperation) {
         self.operations.push(operation);
     }
 
@@ -761,9 +698,7 @@ impl CausalProgram {
             // Canonical causal construct
             // ------------------------------------------------------------
 
-            if !resolver.is_causal_operation_node(
-                operation.source_node,
-            ) {
+            if !resolver.is_causal_operation_node(operation.source_node) {
                 return Err(causal_error(
                     AiErrorKind::InvalidInput,
                     "causal operation does not reference a valid canonical AST causal construct",
@@ -777,11 +712,7 @@ impl CausalProgram {
             // ------------------------------------------------------------
 
             for argument in &operation.arguments {
-                validate_expression(
-                    resolver,
-                    argument.expression(),
-                    &mut report,
-                )?;
+                validate_expression(resolver, argument.expression(), &mut report)?;
             }
         }
 
@@ -835,15 +766,12 @@ pub struct CausalValidationReport {
 impl CausalValidationReport {
     /// Record a successfully validated causal operation.
     fn record_operation(&mut self) -> AiResult<()> {
-        self.operations_checked = self
-            .operations_checked
-            .checked_add(1)
-            .ok_or_else(|| {
-                causal_error(
-                    AiErrorKind::ResourceExhausted,
-                    "causal operation validation counter exhausted its representation",
-                )
-            })?;
+        self.operations_checked = self.operations_checked.checked_add(1).ok_or_else(|| {
+            causal_error(
+                AiErrorKind::ResourceExhausted,
+                "causal operation validation counter exhausted its representation",
+            )
+        })?;
 
         Ok(())
     }
@@ -908,8 +836,7 @@ mod tests {
         }
 
         fn expression(&mut self, id: u64) -> NodeId {
-            let id = NodeId::new(id)
-                .expect("test AST node identity must be nonzero");
+            let id = NodeId::new(id).expect("test AST node identity must be nonzero");
 
             self.expressions.insert(id);
 
@@ -917,8 +844,7 @@ mod tests {
         }
 
         fn causal_operation(&mut self, id: u64) -> NodeId {
-            let id = NodeId::new(id)
-                .expect("test AST node identity must be nonzero");
+            let id = NodeId::new(id).expect("test AST node identity must be nonzero");
 
             self.causal_operations.insert(id);
 
@@ -927,32 +853,20 @@ mod tests {
     }
 
     impl CausalNodeResolver for TestResolver {
-        fn is_expression_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_expression_node(&self, node_id: NodeId) -> bool {
             self.expressions.contains(&node_id)
         }
 
-        fn is_causal_operation_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_causal_operation_node(&self, node_id: NodeId) -> bool {
             self.causal_operations.contains(&node_id)
         }
     }
 
-    fn operation_name(
-        namespace: &str,
-        name: &str,
-    ) -> CausalOperationName {
-        CausalOperationName::new(namespace, name)
-            .expect("test operation name must be valid")
+    fn operation_name(namespace: &str, name: &str) -> CausalOperationName {
+        CausalOperationName::new(namespace, name).expect("test operation name must be valid")
     }
 
-    fn expression(
-        node_id: NodeId,
-    ) -> CausalExpressionRef {
+    fn expression(node_id: NodeId) -> CausalExpressionRef {
         CausalExpressionRef::new(node_id)
     }
 
@@ -962,33 +876,18 @@ mod tests {
 
     #[test]
     fn constructs_qualified_operation_names() {
-        let name = operation_name(
-            "causal",
-            "counterfactual",
-        );
+        let name = operation_name("causal", "counterfactual");
 
-        assert_eq!(
-            name.namespace(),
-            Some("causal")
-        );
+        assert_eq!(name.namespace(), Some("causal"));
 
-        assert_eq!(
-            name.name(),
-            "counterfactual"
-        );
+        assert_eq!(name.name(), "counterfactual");
 
-        assert_eq!(
-            name.qualified(),
-            "causal::counterfactual"
-        );
+        assert_eq!(name.qualified(), "causal::counterfactual");
     }
 
     #[test]
     fn constructs_unqualified_operation_names() {
-        let name = CausalOperationName::unqualified(
-            "observe",
-        )
-        .unwrap();
+        let name = CausalOperationName::unqualified("observe").unwrap();
 
         assert_eq!(name.namespace(), None);
         assert_eq!(name.name(), "observe");
@@ -997,50 +896,23 @@ mod tests {
 
     #[test]
     fn permits_extensible_operation_namespaces() {
-        let name = operation_name(
-            "extension.scientific.causality",
-            "discover",
-        );
+        let name = operation_name("extension.scientific.causality", "discover");
 
-        assert_eq!(
-            name.qualified(),
-            "extension.scientific.causality::discover"
-        );
+        assert_eq!(name.qualified(), "extension.scientific.causality::discover");
     }
 
     #[test]
     fn rejects_empty_operation_name_components() {
-        assert!(
-            CausalOperationName::new(
-                "",
-                "cause",
-            )
-            .is_err()
-        );
+        assert!(CausalOperationName::new("", "cause",).is_err());
 
-        assert!(
-            CausalOperationName::new(
-                "causal",
-                "",
-            )
-            .is_err()
-        );
+        assert!(CausalOperationName::new("causal", "",).is_err());
 
-        assert!(
-            CausalOperationName::unqualified("")
-                .is_err()
-        );
+        assert!(CausalOperationName::unqualified("").is_err());
     }
 
     #[test]
     fn rejects_control_characters_in_operation_names() {
-        assert!(
-            CausalOperationName::new(
-                "causal",
-                "cause\ninvalid",
-            )
-            .is_err()
-        );
+        assert!(CausalOperationName::new("causal", "cause\ninvalid",).is_err());
     }
 
     // ---------------------------------------------------------------------
@@ -1051,55 +923,31 @@ mod tests {
     fn constructs_positional_arguments() {
         let node_id = NodeId::new(1).unwrap();
 
-        let argument = CausalArgument::positional(
-            expression(node_id),
-        );
+        let argument = CausalArgument::positional(expression(node_id));
 
         assert!(!argument.is_named());
         assert_eq!(argument.name(), None);
-        assert_eq!(
-            argument.expression().node_id(),
-            node_id
-        );
+        assert_eq!(argument.expression().node_id(), node_id);
     }
 
     #[test]
     fn constructs_named_arguments() {
         let node_id = NodeId::new(1).unwrap();
 
-        let argument = CausalArgument::named(
-            "evidence",
-            expression(node_id),
-        )
-        .unwrap();
+        let argument = CausalArgument::named("evidence", expression(node_id)).unwrap();
 
         assert!(argument.is_named());
         assert_eq!(argument.name(), Some("evidence"));
-        assert_eq!(
-            argument.expression().node_id(),
-            node_id
-        );
+        assert_eq!(argument.expression().node_id(), node_id);
     }
 
     #[test]
     fn rejects_invalid_named_argument_names() {
         let node_id = NodeId::new(1).unwrap();
 
-        assert!(
-            CausalArgument::named(
-                "",
-                expression(node_id),
-            )
-            .is_err()
-        );
+        assert!(CausalArgument::named("", expression(node_id),).is_err());
 
-        assert!(
-            CausalArgument::named(
-                "invalid\nname",
-                expression(node_id),
-            )
-            .is_err()
-        );
+        assert!(CausalArgument::named("invalid\nname", expression(node_id),).is_err());
     }
 
     // ---------------------------------------------------------------------
@@ -1118,12 +966,8 @@ mod tests {
             source,
             operation_name("causal", "cause"),
             vec![
-                CausalArgument::positional(
-                    expression(cause),
-                ),
-                CausalArgument::positional(
-                    expression(effect),
-                ),
+                CausalArgument::positional(expression(cause)),
+                CausalArgument::positional(expression(effect)),
             ],
         );
 
@@ -1131,16 +975,11 @@ mod tests {
 
         program.add_operation(operation);
 
-        let report = program
-            .validate(&resolver)
-            .unwrap();
+        let report = program.validate(&resolver).unwrap();
 
         assert!(report.is_complete());
         assert_eq!(report.operations_checked(), 1);
-        assert_eq!(
-            report.expression_references_checked(),
-            2
-        );
+        assert_eq!(report.expression_references_checked(), 2);
     }
 
     #[test]
@@ -1154,24 +993,11 @@ mod tests {
 
         let operation = CausalOperation::new(
             source,
-            operation_name(
-                "causal",
-                "counterfactual",
-            ),
+            operation_name("causal", "counterfactual"),
             vec![
-                CausalArgument::positional(
-                    expression(outcome),
-                ),
-                CausalArgument::named(
-                    "evidence",
-                    expression(evidence),
-                )
-                .unwrap(),
-                CausalArgument::named(
-                    "context",
-                    expression(context),
-                )
-                .unwrap(),
+                CausalArgument::positional(expression(outcome)),
+                CausalArgument::named("evidence", expression(evidence)).unwrap(),
+                CausalArgument::named("context", expression(context)).unwrap(),
             ],
         );
 
@@ -1179,16 +1005,11 @@ mod tests {
 
         program.add_operation(operation);
 
-        let report = program
-            .validate(&resolver)
-            .unwrap();
+        let report = program.validate(&resolver).unwrap();
 
         assert!(report.is_complete());
 
-        assert_eq!(
-            report.expression_references_checked(),
-            3
-        );
+        assert_eq!(report.expression_references_checked(), 3);
     }
 
     #[test]
@@ -1197,19 +1018,14 @@ mod tests {
 
         let source = NodeId::new(1).unwrap();
 
-        let operation = CausalOperation::new(
-            source,
-            operation_name("causal", "observe"),
-            Vec::new(),
-        );
+        let operation =
+            CausalOperation::new(source, operation_name("causal", "observe"), Vec::new());
 
         let mut program = CausalProgram::new();
 
         program.add_operation(operation);
 
-        assert!(
-            program.validate(&resolver).is_err()
-        );
+        assert!(program.validate(&resolver).is_err());
     }
 
     #[test]
@@ -1223,20 +1039,14 @@ mod tests {
         let operation = CausalOperation::new(
             source,
             operation_name("causal", "observe"),
-            vec![
-                CausalArgument::positional(
-                    expression(missing_expression),
-                ),
-            ],
+            vec![CausalArgument::positional(expression(missing_expression))],
         );
 
         let mut program = CausalProgram::new();
 
         program.add_operation(operation);
 
-        assert!(
-            program.validate(&resolver).is_err()
-        );
+        assert!(program.validate(&resolver).is_err());
     }
 
     #[test]
@@ -1249,21 +1059,13 @@ mod tests {
         let first = CausalOperation::new(
             source,
             operation_name("causal", "cause"),
-            vec![
-                CausalArgument::positional(
-                    expression(input),
-                ),
-            ],
+            vec![CausalArgument::positional(expression(input))],
         );
 
         let second = CausalOperation::new(
             source,
             operation_name("causal", "effect"),
-            vec![
-                CausalArgument::positional(
-                    expression(input),
-                ),
-            ],
+            vec![CausalArgument::positional(expression(input))],
         );
 
         let mut program = CausalProgram::new();
@@ -1271,14 +1073,9 @@ mod tests {
         program.add_operation(first);
         program.add_operation(second);
 
-        let error = program
-            .validate(&resolver)
-            .unwrap_err();
+        let error = program.validate(&resolver).unwrap_err();
 
-        assert_eq!(
-            error.kind(),
-            AiErrorKind::Conflict
-        );
+        assert_eq!(error.kind(), AiErrorKind::Conflict);
     }
 
     #[test]
@@ -1295,12 +1092,8 @@ mod tests {
             first_source,
             operation_name("causal", "cause"),
             vec![
-                CausalArgument::positional(
-                    expression(first_expression),
-                ),
-                CausalArgument::positional(
-                    expression(second_expression),
-                ),
+                CausalArgument::positional(expression(first_expression)),
+                CausalArgument::positional(expression(second_expression)),
             ],
         );
 
@@ -1315,10 +1108,7 @@ mod tests {
         program.add_operation(first);
         program.add_operation(second);
 
-        assert_eq!(
-            program.operations()[0].name().name(),
-            "cause"
-        );
+        assert_eq!(program.operations()[0].name().name(), "cause");
 
         assert_eq!(
             program.operations()[0].arguments()[0]
@@ -1334,14 +1124,9 @@ mod tests {
             second_expression
         );
 
-        assert_eq!(
-            program.operations()[1].name().name(),
-            "effect"
-        );
+        assert_eq!(program.operations()[1].name().name(), "effect");
 
-        let report = program
-            .validate(&resolver)
-            .unwrap();
+        let report = program.validate(&resolver).unwrap();
 
         assert_eq!(report.operations_checked(), 2);
     }
@@ -1351,17 +1136,12 @@ mod tests {
         let resolver = TestResolver::new();
         let program = CausalProgram::new();
 
-        let report = program
-            .validate(&resolver)
-            .unwrap();
+        let report = program.validate(&resolver).unwrap();
 
         assert!(program.is_empty());
         assert!(report.is_complete());
         assert_eq!(report.operations_checked(), 0);
-        assert_eq!(
-            report.expression_references_checked(),
-            0
-        );
+        assert_eq!(report.expression_references_checked(), 0);
     }
 
     #[test]
@@ -1372,10 +1152,7 @@ mod tests {
 
         let operation = CausalOperation::new(
             source,
-            operation_name(
-                "unregistered.extension",
-                "future_operation",
-            ),
+            operation_name("unregistered.extension", "future_operation"),
             Vec::new(),
         );
 
@@ -1383,9 +1160,7 @@ mod tests {
 
         program.add_operation(operation);
 
-        let report = program
-            .validate(&resolver)
-            .unwrap();
+        let report = program.validate(&resolver).unwrap();
 
         // This report certifies only the structural checks performed here.
         // Operation registration remains the semantic layer's responsibility.

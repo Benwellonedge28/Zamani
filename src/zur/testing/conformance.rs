@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -192,23 +191,14 @@ use std::collections::BTreeSet;
 use crate::stdlib::context::OperationContext;
 
 use crate::zur::domains::conformance::{
-    assess_domain_provider,
-    validate_conformance_report,
-    DomainProviderConformanceReport,
+    assess_domain_provider, validate_conformance_report, DomainProviderConformanceReport,
 };
 
 use crate::zur::domains::provider::DomainProvider;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
-use crate::zur::testing::provider_harness::{
-    ProviderHarness,
-    ProviderProbe,
-    ProviderProbeReport,
-};
+use crate::zur::testing::provider_harness::{ProviderHarness, ProviderProbe, ProviderProbeReport};
 
 // ============================================================================
 // COMPONENT IDENTIFICATION
@@ -232,12 +222,10 @@ const COMPONENT: &str = "zur.testing.conformance";
 /// An empty report collection is not considered conformant.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ConformanceSuiteReport {
-
     providers: Vec<DomainProviderConformanceReport>,
 }
 
 impl ConformanceSuiteReport {
-
     /// Creates an empty conformance-suite report.
     ///
     /// An empty report is not a successful conformance assessment.
@@ -250,9 +238,7 @@ impl ConformanceSuiteReport {
     ///
     /// Reports are ordered by canonical provider identity.
     #[must_use]
-    pub fn providers(
-        &self,
-    ) -> &[DomainProviderConformanceReport] {
+    pub fn providers(&self) -> &[DomainProviderConformanceReport] {
         &self.providers
     }
 
@@ -335,27 +321,19 @@ impl ConformanceSuiteReport {
     /// resource feasibility, reservation, or successful execution.
     #[must_use]
     pub fn is_conformant(&self) -> bool {
-
-        !self.providers.is_empty()
-            && self.providers
-                .iter()
-                .all(|report| report.is_conformant())
+        !self.providers.is_empty() && self.providers.iter().all(|report| report.is_conformant())
     }
 
     /// Returns whether any provider failed to establish
     /// structural conformance.
     #[must_use]
     pub fn has_non_conformant_providers(&self) -> bool {
-
-        self.providers
-            .iter()
-            .any(|report| !report.is_conformant())
+        self.providers.iter().any(|report| !report.is_conformant())
     }
 
     /// Returns whether the aggregate contains any non-passing finding.
     #[must_use]
     pub fn has_blocking_findings(&self) -> bool {
-
         self.providers
             .iter()
             .any(|report| report.has_blocking_findings())
@@ -372,18 +350,13 @@ impl ConformanceSuiteReport {
     /// Returns the canonical structured error when an individual
     /// report violates its internal consistency requirements.
     pub fn validate(&self) -> ZurResult<()> {
-
         for report in &self.providers {
-
-            validate_conformance_report(report)
-                .map_err(|error| {
-                    error
-                        .with_component(COMPONENT)
-                        .with_operation("validate_aggregate_report")
-                        .with_provider(
-                            report.provider_id().to_string(),
-                        )
-                })?;
+            validate_conformance_report(report).map_err(|error| {
+                error
+                    .with_component(COMPONENT)
+                    .with_operation("validate_aggregate_report")
+                    .with_provider(report.provider_id().to_string())
+            })?;
         }
 
         Ok(())
@@ -407,16 +380,13 @@ impl ConformanceSuiteReport {
 /// or allocate resources for providers.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct ConformanceSuite {
-
     harness: ProviderHarness,
 }
 
 impl ConformanceSuite {
-
     /// Creates a conformance suite.
     #[must_use]
     pub const fn new() -> Self {
-
         Self {
             harness: ProviderHarness::new(),
         }
@@ -451,18 +421,14 @@ impl ConformanceSuite {
         &self,
         provider: &dyn DomainProvider,
     ) -> ZurResult<DomainProviderConformanceReport> {
-
         let report = self.harness.assess_structure(provider);
 
-        validate_conformance_report(&report)
-            .map_err(|error| {
-                error
-                    .with_component(COMPONENT)
-                    .with_operation("assess_provider")
-                    .with_provider(
-                        report.provider_id().to_string(),
-                    )
-            })?;
+        validate_conformance_report(&report).map_err(|error| {
+            error
+                .with_component(COMPONENT)
+                .with_operation("assess_provider")
+                .with_provider(report.provider_id().to_string())
+        })?;
 
         Ok(report)
     }
@@ -494,40 +460,27 @@ impl ConformanceSuite {
     /// - an individual generated report fails integrity validation.
     ///
     /// Structural incompatibilities are preserved as report findings.
-    pub fn assess_providers<'a, I>(
-        &self,
-        providers: I,
-    ) -> ZurResult<ConformanceSuiteReport>
+    pub fn assess_providers<'a, I>(&self, providers: I) -> ZurResult<ConformanceSuiteReport>
     where
         I: IntoIterator<Item = &'a dyn DomainProvider>,
     {
+        let mut reports = Vec::<DomainProviderConformanceReport>::new();
 
-        let mut reports =
-            Vec::<DomainProviderConformanceReport>::new();
-
-        let mut identities =
-            BTreeSet::<String>::new();
+        let mut identities = BTreeSet::<String>::new();
 
         for provider in providers {
-
             let report = self.assess_provider(provider)?;
 
-            let identity =
-                report.provider_id().to_string();
+            let identity = report.provider_id().to_string();
 
             if !identities.insert(identity.clone()) {
-
-                return Err(
-                    ZurError::invalid_input(
-                        format!(
-                            "duplicate provider identity in \
+                return Err(ZurError::invalid_input(format!(
+                    "duplicate provider identity in \
                              conformance assessment: {identity}"
-                        ),
-                    )
-                    .with_component(COMPONENT)
-                    .with_operation("assess_providers")
-                    .with_provider(identity),
-                );
+                ))
+                .with_component(COMPONENT)
+                .with_operation("assess_providers")
+                .with_provider(identity));
             }
 
             reports.push(report);
@@ -544,9 +497,7 @@ impl ConformanceSuite {
                 .cmp(&right.provider_id().to_string())
         });
 
-        let aggregate = ConformanceSuiteReport {
-            providers: reports,
-        };
+        let aggregate = ConformanceSuiteReport { providers: reports };
 
         aggregate.validate()?;
 
@@ -591,10 +542,7 @@ impl ConformanceSuite {
         probe: &dyn ProviderProbe,
         context: &OperationContext,
     ) -> ProviderProbeReport {
-
-        self.harness
-            .run_probe(provider, probe, context)
-            .await
+        self.harness.run_probe(provider, probe, context).await
     }
 
     // ------------------------------------------------------------------------
@@ -615,18 +563,14 @@ impl ConformanceSuite {
         &self,
         provider: &dyn DomainProvider,
     ) -> ZurResult<DomainProviderConformanceReport> {
-
         let report = assess_domain_provider(provider);
 
-        validate_conformance_report(&report)
-            .map_err(|error| {
-                error
-                    .with_component(COMPONENT)
-                    .with_operation("verify_provider")
-                    .with_provider(
-                        report.provider_id().to_string(),
-                    )
-            })?;
+        validate_conformance_report(&report).map_err(|error| {
+            error
+                .with_component(COMPONENT)
+                .with_operation("verify_provider")
+                .with_provider(report.provider_id().to_string())
+        })?;
 
         Ok(report)
     }
@@ -647,9 +591,7 @@ impl ConformanceSuite {
 pub fn assess_provider_conformance(
     provider: &dyn DomainProvider,
 ) -> ZurResult<DomainProviderConformanceReport> {
-
-    ConformanceSuite::new()
-        .assess_provider(provider)
+    ConformanceSuite::new().assess_provider(provider)
 }
 
 /// Assesses multiple explicitly supplied providers.
@@ -662,15 +604,11 @@ pub fn assess_provider_conformance(
 ///
 /// Returns an error for duplicate provider identities or
 /// invalid generated reports.
-pub fn assess_provider_conformances<'a, I>(
-    providers: I,
-) -> ZurResult<ConformanceSuiteReport>
+pub fn assess_provider_conformances<'a, I>(providers: I) -> ZurResult<ConformanceSuiteReport>
 where
     I: IntoIterator<Item = &'a dyn DomainProvider>,
 {
-
-    ConformanceSuite::new()
-        .assess_providers(providers)
+    ConformanceSuite::new().assess_providers(providers)
 }
 
 // ============================================================================
@@ -684,27 +622,19 @@ mod tests {
 
     #[test]
     fn empty_suite_is_not_conformant() {
-
         let report = ConformanceSuiteReport::new();
 
         assert_eq!(report.provider_count(), 0);
 
-        assert_eq!(
-            report.conformant_provider_count(),
-            0,
-        );
+        assert_eq!(report.conformant_provider_count(), 0,);
 
-        assert_eq!(
-            report.non_conformant_provider_count(),
-            0,
-        );
+        assert_eq!(report.non_conformant_provider_count(), 0,);
 
         assert!(!report.is_conformant());
     }
 
     #[test]
     fn empty_suite_has_no_findings() {
-
         let report = ConformanceSuiteReport::new();
 
         assert_eq!(report.finding_count(), 0);
@@ -716,7 +646,6 @@ mod tests {
 
     #[test]
     fn empty_suite_report_is_internally_valid() {
-
         let report = ConformanceSuiteReport::new();
 
         assert!(report.validate().is_ok());
@@ -724,13 +653,10 @@ mod tests {
 
     #[test]
     fn empty_provider_assessment_does_not_claim_success() {
-
         let suite = ConformanceSuite::new();
 
         let report = suite
-            .assess_providers(
-                std::iter::empty::<&dyn DomainProvider>(),
-            )
+            .assess_providers(std::iter::empty::<&dyn DomainProvider>())
             .expect("empty assessment should be valid");
 
         assert_eq!(report.provider_count(), 0);
@@ -740,7 +666,6 @@ mod tests {
 
     #[test]
     fn suite_construction_is_independent() {
-
         let first = ConformanceSuite::new();
         let second = ConformanceSuite::new();
 
@@ -757,7 +682,6 @@ mod tests {
 
     #[test]
     fn empty_report_does_not_report_blocking_findings() {
-
         let report = ConformanceSuiteReport::new();
 
         assert!(!report.has_blocking_findings());

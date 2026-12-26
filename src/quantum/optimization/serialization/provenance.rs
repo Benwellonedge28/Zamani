@@ -295,17 +295,14 @@ use std::fmt;
 use std::io::{self, Read, Write};
 use thiserror::Error;
 
-use crate::quantum::optimization::provenance::{
-    OptimizationProvenanceSnapshot,
-};
+use crate::quantum::optimization::provenance::OptimizationProvenanceSnapshot;
 
 // =============================================================================
 // Schema constants
 // =============================================================================
 
 /// Stable schema identifier for serialized optimization provenance.
-pub const PROVENANCE_SCHEMA: &str =
-    "zamani.quantum.optimization.provenance";
+pub const PROVENANCE_SCHEMA: &str = "zamani.quantum.optimization.provenance";
 
 /// Current serialized provenance schema version.
 ///
@@ -328,8 +325,7 @@ pub const FINGERPRINT_ALGORITHM: &str = "sha256";
 // =============================================================================
 
 /// Result returned by provenance serialization operations.
-pub type ProvenanceSerializationResult<T> =
-    Result<T, ProvenanceSerializationError>;
+pub type ProvenanceSerializationResult<T> = Result<T, ProvenanceSerializationError>;
 
 // =============================================================================
 // Serialization format
@@ -412,10 +408,7 @@ impl SerializationLimits {
 
     /// Creates explicit input/output limits.
     #[must_use]
-    pub const fn new(
-        max_input_bytes: Option<u64>,
-        max_output_bytes: Option<u64>,
-    ) -> Self {
+    pub const fn new(max_input_bytes: Option<u64>, max_output_bytes: Option<u64>) -> Self {
         Self {
             max_input_bytes,
             max_output_bytes,
@@ -458,9 +451,7 @@ pub struct OptimizationProvenanceDocument {
 impl OptimizationProvenanceDocument {
     /// Creates a document from a provenance snapshot.
     #[must_use]
-    pub fn from_snapshot(
-        snapshot: &OptimizationProvenanceSnapshot,
-    ) -> Self {
+    pub fn from_snapshot(snapshot: &OptimizationProvenanceSnapshot) -> Self {
         Self {
             schema: PROVENANCE_SCHEMA.to_owned(),
             schema_version: CURRENT_SCHEMA_VERSION,
@@ -489,17 +480,13 @@ impl OptimizationProvenanceDocument {
 
     /// Returns the contained provenance snapshot.
     #[must_use]
-    pub const fn provenance(
-        &self,
-    ) -> &OptimizationProvenanceSnapshot {
+    pub const fn provenance(&self) -> &OptimizationProvenanceSnapshot {
         &self.provenance
     }
 
     /// Consumes the document and returns its provenance snapshot.
     #[must_use]
-    pub fn into_provenance(
-        self,
-    ) -> OptimizationProvenanceSnapshot {
+    pub fn into_provenance(self) -> OptimizationProvenanceSnapshot {
         self.provenance
     }
 }
@@ -512,9 +499,7 @@ impl OptimizationProvenanceDocument {
 #[derive(Debug, Error)]
 pub enum ProvenanceSerializationError {
     /// The serialized document belongs to another schema.
-    #[error(
-        "unsupported provenance schema `{actual}`; expected `{expected}`"
-    )]
+    #[error("unsupported provenance schema `{actual}`; expected `{expected}`")]
     UnsupportedSchema {
         /// Actual schema identifier.
         actual: String,
@@ -524,9 +509,7 @@ pub enum ProvenanceSerializationError {
     },
 
     /// The provenance schema version is unsupported.
-    #[error(
-        "unsupported provenance schema version {actual}; supported version is {supported}"
-    )]
+    #[error("unsupported provenance schema version {actual}; supported version is {supported}")]
     UnsupportedSchemaVersion {
         /// Actual schema version.
         actual: u32,
@@ -536,9 +519,7 @@ pub enum ProvenanceSerializationError {
     },
 
     /// The envelope format version is unsupported.
-    #[error(
-        "unsupported provenance format version {actual}; supported version is {supported}"
-    )]
+    #[error("unsupported provenance format version {actual}; supported version is {supported}")]
     UnsupportedFormatVersion {
         /// Actual format version.
         actual: u32,
@@ -604,30 +585,24 @@ pub fn validate_document(
     document: &OptimizationProvenanceDocument,
 ) -> ProvenanceSerializationResult<()> {
     if document.schema != PROVENANCE_SCHEMA {
-        return Err(
-            ProvenanceSerializationError::UnsupportedSchema {
-                actual: document.schema.clone(),
-                expected: PROVENANCE_SCHEMA,
-            },
-        );
+        return Err(ProvenanceSerializationError::UnsupportedSchema {
+            actual: document.schema.clone(),
+            expected: PROVENANCE_SCHEMA,
+        });
     }
 
     if document.schema_version != CURRENT_SCHEMA_VERSION {
-        return Err(
-            ProvenanceSerializationError::UnsupportedSchemaVersion {
-                actual: document.schema_version,
-                supported: CURRENT_SCHEMA_VERSION,
-            },
-        );
+        return Err(ProvenanceSerializationError::UnsupportedSchemaVersion {
+            actual: document.schema_version,
+            supported: CURRENT_SCHEMA_VERSION,
+        });
     }
 
     if document.format_version != FORMAT_VERSION {
-        return Err(
-            ProvenanceSerializationError::UnsupportedFormatVersion {
-                actual: document.format_version,
-                supported: FORMAT_VERSION,
-            },
-        );
+        return Err(ProvenanceSerializationError::UnsupportedFormatVersion {
+            actual: document.format_version,
+            supported: FORMAT_VERSION,
+        });
     }
 
     validate_snapshot_metadata(&document.provenance)?;
@@ -644,40 +619,27 @@ fn validate_snapshot_metadata(
     snapshot: &OptimizationProvenanceSnapshot,
 ) -> ProvenanceSerializationResult<()> {
     if snapshot.metadata.schema_version == 0 {
-        return Err(
-            ProvenanceSerializationError::InvalidDocument {
-                message:
-                    "provenance metadata schema version must be non-zero"
-                        .to_owned(),
-            },
-        );
+        return Err(ProvenanceSerializationError::InvalidDocument {
+            message: "provenance metadata schema version must be non-zero".to_owned(),
+        });
     }
 
     if snapshot.metadata.provenance_id.as_str().trim().is_empty() {
-        return Err(
-            ProvenanceSerializationError::InvalidDocument {
-                message:
-                    "provenance identifier must not be empty".to_owned(),
-            },
-        );
+        return Err(ProvenanceSerializationError::InvalidDocument {
+            message: "provenance identifier must not be empty".to_owned(),
+        });
     }
 
     if snapshot.metadata.optimizer.name.trim().is_empty() {
-        return Err(
-            ProvenanceSerializationError::InvalidDocument {
-                message:
-                    "optimizer name must not be empty".to_owned(),
-            },
-        );
+        return Err(ProvenanceSerializationError::InvalidDocument {
+            message: "optimizer name must not be empty".to_owned(),
+        });
     }
 
     if snapshot.metadata.optimizer.version.trim().is_empty() {
-        return Err(
-            ProvenanceSerializationError::InvalidDocument {
-                message:
-                    "optimizer version must not be empty".to_owned(),
-            },
-        );
+        return Err(ProvenanceSerializationError::InvalidDocument {
+            message: "optimizer version must not be empty".to_owned(),
+        });
     }
 
     Ok(())
@@ -726,8 +688,7 @@ pub fn serialize_json(
 
     validate_document(&document)?;
 
-    serde_json::to_string(&document)
-        .map_err(ProvenanceSerializationError::Json)
+    serde_json::to_string(&document).map_err(ProvenanceSerializationError::Json)
 }
 
 /// Serializes provenance into human-readable JSON.
@@ -746,8 +707,7 @@ pub fn serialize_json_pretty(
 
     validate_document(&document)?;
 
-    serde_json::to_string_pretty(&document)
-        .map_err(ProvenanceSerializationError::Json)
+    serde_json::to_string_pretty(&document).map_err(ProvenanceSerializationError::Json)
 }
 
 /// Deserializes canonical or ordinary JSON provenance.
@@ -770,8 +730,7 @@ pub fn deserialize_json_with_limit(
     check_input_length(input.as_bytes(), max_input_bytes)?;
 
     let document: OptimizationProvenanceDocument =
-        serde_json::from_str(input)
-            .map_err(ProvenanceSerializationError::Json)?;
+        serde_json::from_str(input).map_err(ProvenanceSerializationError::Json)?;
 
     snapshot_from_document(document)
 }
@@ -788,11 +747,7 @@ pub fn serialize_json_to_writer<W: Write>(
     snapshot: &OptimizationProvenanceSnapshot,
     writer: &mut W,
 ) -> ProvenanceSerializationResult<()> {
-    serialize_json_to_writer_with_limits(
-        snapshot,
-        writer,
-        SerializationLimits::unlimited(),
-    )
+    serialize_json_to_writer_with_limits(snapshot, writer, SerializationLimits::unlimited())
 }
 
 /// Serializes canonical compact JSON directly to a writer with explicit
@@ -806,11 +761,9 @@ pub fn serialize_json_to_writer_with_limits<W: Write>(
 
     validate_document(&document)?;
 
-    let mut limited =
-        LimitedWriter::new(writer, limits.max_output_bytes);
+    let mut limited = LimitedWriter::new(writer, limits.max_output_bytes);
 
-    serde_json::to_writer(&mut limited, &document)
-        .map_err(ProvenanceSerializationError::Json)?;
+    serde_json::to_writer(&mut limited, &document).map_err(ProvenanceSerializationError::Json)?;
 
     limited.finish()?;
 
@@ -822,11 +775,7 @@ pub fn serialize_json_pretty_to_writer<W: Write>(
     snapshot: &OptimizationProvenanceSnapshot,
     writer: &mut W,
 ) -> ProvenanceSerializationResult<()> {
-    serialize_json_pretty_to_writer_with_limits(
-        snapshot,
-        writer,
-        SerializationLimits::unlimited(),
-    )
+    serialize_json_pretty_to_writer_with_limits(snapshot, writer, SerializationLimits::unlimited())
 }
 
 /// Serializes pretty JSON directly to a writer with explicit limits.
@@ -839,8 +788,7 @@ pub fn serialize_json_pretty_to_writer_with_limits<W: Write>(
 
     validate_document(&document)?;
 
-    let mut limited =
-        LimitedWriter::new(writer, limits.max_output_bytes);
+    let mut limited = LimitedWriter::new(writer, limits.max_output_bytes);
 
     serde_json::to_writer_pretty(&mut limited, &document)
         .map_err(ProvenanceSerializationError::Json)?;
@@ -856,10 +804,7 @@ pub fn serialize_json_pretty_to_writer_with_limits<W: Write>(
 pub fn deserialize_json_from_reader<R: Read>(
     reader: R,
 ) -> ProvenanceSerializationResult<OptimizationProvenanceSnapshot> {
-    deserialize_json_from_reader_with_limits(
-        reader,
-        SerializationLimits::unlimited(),
-    )
+    deserialize_json_from_reader_with_limits(reader, SerializationLimits::unlimited())
 }
 
 /// Deserializes provenance from a reader with optional input/output limits.
@@ -869,12 +814,10 @@ pub fn deserialize_json_from_reader_with_limits<R: Read>(
     reader: R,
     limits: SerializationLimits,
 ) -> ProvenanceSerializationResult<OptimizationProvenanceSnapshot> {
-    let mut limited =
-        LimitedReader::new(reader, limits.max_input_bytes);
+    let mut limited = LimitedReader::new(reader, limits.max_input_bytes);
 
     let document: OptimizationProvenanceDocument =
-        serde_json::from_reader(&mut limited)
-            .map_err(ProvenanceSerializationError::Json)?;
+        serde_json::from_reader(&mut limited).map_err(ProvenanceSerializationError::Json)?;
 
     limited.finish()?;
 
@@ -896,8 +839,7 @@ pub fn serialize_toml(
 
     validate_document(&document)?;
 
-    toml::to_string_pretty(&document)
-        .map_err(ProvenanceSerializationError::TomlSerialize)
+    toml::to_string_pretty(&document).map_err(ProvenanceSerializationError::TomlSerialize)
 }
 
 /// Deserializes provenance from TOML.
@@ -915,8 +857,7 @@ pub fn deserialize_toml_with_limit(
     check_input_length(input.as_bytes(), max_input_bytes)?;
 
     let document: OptimizationProvenanceDocument =
-        toml::from_str(input)
-            .map_err(ProvenanceSerializationError::TomlDeserialize)?;
+        toml::from_str(input).map_err(ProvenanceSerializationError::TomlDeserialize)?;
 
     snapshot_from_document(document)
 }
@@ -937,11 +878,7 @@ pub fn serialize_toml_to_writer<W: Write>(
     snapshot: &OptimizationProvenanceSnapshot,
     writer: &mut W,
 ) -> ProvenanceSerializationResult<()> {
-    serialize_toml_to_writer_with_limits(
-        snapshot,
-        writer,
-        SerializationLimits::unlimited(),
-    )
+    serialize_toml_to_writer_with_limits(snapshot, writer, SerializationLimits::unlimited())
 }
 
 /// Serializes TOML to a writer with an explicit output limit.
@@ -952,21 +889,14 @@ pub fn serialize_toml_to_writer_with_limits<W: Write>(
 ) -> ProvenanceSerializationResult<()> {
     let encoded = serialize_toml(snapshot)?;
 
-    write_all_limited(
-        writer,
-        encoded.as_bytes(),
-        limits.max_output_bytes,
-    )
+    write_all_limited(writer, encoded.as_bytes(), limits.max_output_bytes)
 }
 
 /// Deserializes TOML directly from a reader.
 pub fn deserialize_toml_from_reader<R: Read>(
     reader: R,
 ) -> ProvenanceSerializationResult<OptimizationProvenanceSnapshot> {
-    deserialize_toml_from_reader_with_limits(
-        reader,
-        SerializationLimits::unlimited(),
-    )
+    deserialize_toml_from_reader_with_limits(reader, SerializationLimits::unlimited())
 }
 
 /// Deserializes TOML from a reader with an optional input limit.
@@ -976,18 +906,12 @@ pub fn deserialize_toml_from_reader_with_limits<R: Read>(
 ) -> ProvenanceSerializationResult<OptimizationProvenanceSnapshot> {
     let mut input = Vec::new();
 
-    read_all_limited(
-        reader,
-        &mut input,
-        limits.max_input_bytes,
-    )?;
+    read_all_limited(reader, &mut input, limits.max_input_bytes)?;
 
-    let text = std::str::from_utf8(&input).map_err(|_| {
-        ProvenanceSerializationError::InvalidDocument {
-            message:
-                "TOML provenance input must be valid UTF-8".to_owned(),
-        }
-    })?;
+    let text =
+        std::str::from_utf8(&input).map_err(|_| ProvenanceSerializationError::InvalidDocument {
+            message: "TOML provenance input must be valid UTF-8".to_owned(),
+        })?;
 
     deserialize_toml_with_limit(text, None)
 }
@@ -1036,10 +960,7 @@ pub fn fingerprint(
     {
         let mut hashing_writer = HashingWriter::new(&mut hasher);
 
-        write_canonical_json(
-            snapshot,
-            &mut hashing_writer,
-        )?;
+        write_canonical_json(snapshot, &mut hashing_writer)?;
 
         hashing_writer.finish()?;
     }
@@ -1070,9 +991,7 @@ pub fn fingerprint_hex(
 /// fingerprints the supplied bytes exactly as supplied.
 ///
 /// Use `fingerprint(snapshot)` when a canonical fingerprint is required.
-pub fn fingerprint_from_json(
-    input: &str,
-) -> String {
+pub fn fingerprint_from_json(input: &str) -> String {
     let digest = Sha256::digest(input.as_bytes());
 
     hex_encode(&digest)
@@ -1083,24 +1002,16 @@ pub fn fingerprint_from_json(
 // =============================================================================
 
 /// Checks a caller-provided input byte limit.
-fn check_input_length(
-    bytes: &[u8],
-    maximum: Option<u64>,
-) -> ProvenanceSerializationResult<()> {
+fn check_input_length(bytes: &[u8], maximum: Option<u64>) -> ProvenanceSerializationResult<()> {
     if let Some(maximum) = maximum {
-        let actual =
-            u64::try_from(bytes.len())
-                .map_err(|_| {
-                    ProvenanceSerializationError::ByteCounterOverflow
-                })?;
+        let actual = u64::try_from(bytes.len())
+            .map_err(|_| ProvenanceSerializationError::ByteCounterOverflow)?;
 
         if actual > maximum {
-            return Err(
-                ProvenanceSerializationError::ByteLimitExceeded {
-                    actual_bytes: actual,
-                    maximum_bytes: maximum,
-                },
-            );
+            return Err(ProvenanceSerializationError::ByteLimitExceeded {
+                actual_bytes: actual,
+                maximum_bytes: maximum,
+            });
         }
     }
 
@@ -1113,20 +1024,15 @@ fn write_all_limited<W: Write>(
     bytes: &[u8],
     maximum: Option<u64>,
 ) -> ProvenanceSerializationResult<()> {
-    let actual =
-        u64::try_from(bytes.len())
-            .map_err(|_| {
-                ProvenanceSerializationError::ByteCounterOverflow
-            })?;
+    let actual = u64::try_from(bytes.len())
+        .map_err(|_| ProvenanceSerializationError::ByteCounterOverflow)?;
 
     if let Some(maximum) = maximum {
         if actual > maximum {
-            return Err(
-                ProvenanceSerializationError::ByteLimitExceeded {
-                    actual_bytes: actual,
-                    maximum_bytes: maximum,
-                },
-            );
+            return Err(ProvenanceSerializationError::ByteLimitExceeded {
+                actual_bytes: actual,
+                maximum_bytes: maximum,
+            });
         }
     }
 
@@ -1156,25 +1062,18 @@ fn read_all_limited<R: Read>(
         }
 
         let read_u64 =
-            u64::try_from(read)
-                .map_err(|_| {
-                    ProvenanceSerializationError::ByteCounterOverflow
-                })?;
+            u64::try_from(read).map_err(|_| ProvenanceSerializationError::ByteCounterOverflow)?;
 
         total = total
             .checked_add(read_u64)
-            .ok_or(
-                ProvenanceSerializationError::ByteCounterOverflow,
-            )?;
+            .ok_or(ProvenanceSerializationError::ByteCounterOverflow)?;
 
         if let Some(maximum) = maximum {
             if total > maximum {
-                return Err(
-                    ProvenanceSerializationError::ByteLimitExceeded {
-                        actual_bytes: total,
-                        maximum_bytes: maximum,
-                    },
-                );
+                return Err(ProvenanceSerializationError::ByteLimitExceeded {
+                    actual_bytes: total,
+                    maximum_bytes: maximum,
+                });
             }
         }
 
@@ -1187,13 +1086,9 @@ fn read_all_limited<R: Read>(
 /// Encodes bytes as lowercase hexadecimal without introducing another runtime
 /// dependency.
 fn hex_encode(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] =
-        b"0123456789abcdef";
+    const HEX: &[u8; 16] = b"0123456789abcdef";
 
-    let capacity = bytes
-        .len()
-        .checked_mul(2)
-        .unwrap_or(0);
+    let capacity = bytes.len().checked_mul(2).unwrap_or(0);
 
     let mut result = String::with_capacity(capacity);
 
@@ -1219,10 +1114,7 @@ struct LimitedWriter<'a, W: Write + ?Sized> {
 }
 
 impl<'a, W: Write + ?Sized> LimitedWriter<'a, W> {
-    fn new(
-        inner: &'a mut W,
-        maximum: Option<u64>,
-    ) -> Self {
+    fn new(inner: &'a mut W, maximum: Option<u64>) -> Self {
         Self {
             inner,
             maximum,
@@ -1230,36 +1122,20 @@ impl<'a, W: Write + ?Sized> LimitedWriter<'a, W> {
         }
     }
 
-    fn finish(
-        self,
-    ) -> ProvenanceSerializationResult<()> {
+    fn finish(self) -> ProvenanceSerializationResult<()> {
         Ok(())
     }
 }
 
 impl<W: Write + ?Sized> Write for LimitedWriter<'_, W> {
-    fn write(
-        &mut self,
-        buffer: &[u8],
-    ) -> io::Result<usize> {
-        let requested =
-            u64::try_from(buffer.len())
-                .map_err(|_| {
-                    io::Error::new(
-                        io::ErrorKind::Other,
-                        "serialization byte counter overflow",
-                    )
-                })?;
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+        let requested = u64::try_from(buffer.len()).map_err(|_| {
+            io::Error::new(io::ErrorKind::Other, "serialization byte counter overflow")
+        })?;
 
-        let new_total =
-            self.written
-                .checked_add(requested)
-                .ok_or_else(|| {
-                    io::Error::new(
-                        io::ErrorKind::Other,
-                        "serialization byte counter overflow",
-                    )
-                })?;
+        let new_total = self.written.checked_add(requested).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::Other, "serialization byte counter overflow")
+        })?;
 
         if let Some(maximum) = self.maximum {
             if new_total > maximum {
@@ -1275,24 +1151,13 @@ impl<W: Write + ?Sized> Write for LimitedWriter<'_, W> {
 
         let written = self.inner.write(buffer)?;
 
-        let written_u64 =
-            u64::try_from(written)
-                .map_err(|_| {
-                    io::Error::new(
-                        io::ErrorKind::Other,
-                        "serialization byte counter overflow",
-                    )
-                })?;
+        let written_u64 = u64::try_from(written).map_err(|_| {
+            io::Error::new(io::ErrorKind::Other, "serialization byte counter overflow")
+        })?;
 
-        self.written =
-            self.written
-                .checked_add(written_u64)
-                .ok_or_else(|| {
-                    io::Error::new(
-                        io::ErrorKind::Other,
-                        "serialization byte counter overflow",
-                    )
-                })?;
+        self.written = self.written.checked_add(written_u64).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::Other, "serialization byte counter overflow")
+        })?;
 
         Ok(written)
     }
@@ -1314,10 +1179,7 @@ struct LimitedReader<R: Read> {
 }
 
 impl<R: Read> LimitedReader<R> {
-    fn new(
-        inner: R,
-        maximum: Option<u64>,
-    ) -> Self {
+    fn new(inner: R, maximum: Option<u64>) -> Self {
         Self {
             inner,
             maximum,
@@ -1325,69 +1187,48 @@ impl<R: Read> LimitedReader<R> {
         }
     }
 
-    fn finish(
-        self,
-    ) -> ProvenanceSerializationResult<()> {
+    fn finish(self) -> ProvenanceSerializationResult<()> {
         Ok(())
     }
 }
 
 impl<R: Read> Read for LimitedReader<R> {
-    fn read(
-        &mut self,
-        buffer: &mut [u8],
-    ) -> io::Result<usize> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         if buffer.is_empty() {
             return Ok(0);
         }
 
-        let allowed_len =
-            match self.maximum {
-                Some(maximum) => {
-                    if self.read >= maximum {
-                        return Err(io::Error::new(
-                            io::ErrorKind::InvalidData,
-                            format!(
-                                "provenance input byte limit exceeded: \
+        let allowed_len = match self.maximum {
+            Some(maximum) => {
+                if self.read >= maximum {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!(
+                            "provenance input byte limit exceeded: \
                                  maximum {maximum}"
-                            ),
-                        ));
-                    }
-
-                    let remaining =
-                        maximum - self.read;
-
-                    let remaining_usize =
-                        usize::try_from(remaining)
-                            .unwrap_or(usize::MAX);
-
-                    buffer.len().min(remaining_usize)
+                        ),
+                    ));
                 }
 
-                None => buffer.len(),
-            };
+                let remaining = maximum - self.read;
 
-        let read =
-            self.inner.read(&mut buffer[..allowed_len])?;
+                let remaining_usize = usize::try_from(remaining).unwrap_or(usize::MAX);
 
-        let read_u64 =
-            u64::try_from(read)
-                .map_err(|_| {
-                    io::Error::new(
-                        io::ErrorKind::Other,
-                        "serialization byte counter overflow",
-                    )
-                })?;
+                buffer.len().min(remaining_usize)
+            }
 
-        self.read =
-            self.read
-                .checked_add(read_u64)
-                .ok_or_else(|| {
-                    io::Error::new(
-                        io::ErrorKind::Other,
-                        "serialization byte counter overflow",
-                    )
-                })?;
+            None => buffer.len(),
+        };
+
+        let read = self.inner.read(&mut buffer[..allowed_len])?;
+
+        let read_u64 = u64::try_from(read).map_err(|_| {
+            io::Error::new(io::ErrorKind::Other, "serialization byte counter overflow")
+        })?;
+
+        self.read = self.read.checked_add(read_u64).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::Other, "serialization byte counter overflow")
+        })?;
 
         Ok(read)
     }
@@ -1408,44 +1249,31 @@ struct HashingWriter<'a> {
 
 impl<'a> HashingWriter<'a> {
     fn new(hasher: &'a mut Sha256) -> Self {
-        Self {
-            hasher,
-            written: 0,
-        }
+        Self { hasher, written: 0 }
     }
 
-    fn finish(
-        self,
-    ) -> ProvenanceSerializationResult<()> {
+    fn finish(self) -> ProvenanceSerializationResult<()> {
         Ok(())
     }
 }
 
 impl Write for HashingWriter<'_> {
-    fn write(
-        &mut self,
-        buffer: &[u8],
-    ) -> io::Result<usize> {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         self.hasher.update(buffer);
 
-        let amount =
-            u128::try_from(buffer.len())
-                .map_err(|_| {
-                    io::Error::new(
-                        io::ErrorKind::Other,
-                        "provenance fingerprint byte counter overflow",
-                    )
-                })?;
+        let amount = u128::try_from(buffer.len()).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::Other,
+                "provenance fingerprint byte counter overflow",
+            )
+        })?;
 
-        self.written =
-            self.written
-                .checked_add(amount)
-                .ok_or_else(|| {
-                    io::Error::new(
-                        io::ErrorKind::Other,
-                        "provenance fingerprint byte counter overflow",
-                    )
-                })?;
+        self.written = self.written.checked_add(amount).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::Other,
+                "provenance fingerprint byte counter overflow",
+            )
+        })?;
 
         Ok(buffer.len())
     }
@@ -1463,17 +1291,13 @@ impl Write for HashingWriter<'_> {
 mod tests {
     use super::*;
     use crate::quantum::optimization::provenance::{
-        OptimizationProvenance,
-        ProvenanceLimits,
-        ProvenanceMode,
+        OptimizationProvenance, ProvenanceLimits, ProvenanceMode,
     };
 
     fn sample_snapshot() -> OptimizationProvenanceSnapshot {
-        let provenance = OptimizationProvenance::new(
-            ProvenanceMode::Bounded,
-            ProvenanceLimits::compact(),
-        )
-        .expect("create provenance");
+        let provenance =
+            OptimizationProvenance::new(ProvenanceMode::Bounded, ProvenanceLimits::compact())
+                .expect("create provenance");
 
         provenance.snapshot()
     }
@@ -1482,35 +1306,22 @@ mod tests {
     fn document_has_stable_schema() {
         let snapshot = sample_snapshot();
 
-        let document =
-            document_from_snapshot(&snapshot);
+        let document = document_from_snapshot(&snapshot);
 
-        assert_eq!(
-            document.schema(),
-            PROVENANCE_SCHEMA
-        );
+        assert_eq!(document.schema(), PROVENANCE_SCHEMA);
 
-        assert_eq!(
-            document.schema_version(),
-            CURRENT_SCHEMA_VERSION
-        );
+        assert_eq!(document.schema_version(), CURRENT_SCHEMA_VERSION);
 
-        assert_eq!(
-            document.format_version(),
-            FORMAT_VERSION
-        );
+        assert_eq!(document.format_version(), FORMAT_VERSION);
     }
 
     #[test]
     fn document_round_trip_preserves_snapshot() {
         let snapshot = sample_snapshot();
 
-        let document =
-            document_from_snapshot(&snapshot);
+        let document = document_from_snapshot(&snapshot);
 
-        let decoded =
-            snapshot_from_document(document)
-                .expect("decode document");
+        let decoded = snapshot_from_document(document).expect("decode document");
 
         assert_eq!(decoded, snapshot);
     }
@@ -1519,15 +1330,11 @@ mod tests {
     fn json_round_trip_preserves_snapshot() {
         let snapshot = sample_snapshot();
 
-        let encoded =
-            serialize_json(&snapshot)
-                .expect("serialize JSON");
+        let encoded = serialize_json(&snapshot).expect("serialize JSON");
 
         assert!(!encoded.is_empty());
 
-        let decoded =
-            deserialize_json(&encoded)
-                .expect("deserialize JSON");
+        let decoded = deserialize_json(&encoded).expect("deserialize JSON");
 
         assert_eq!(decoded, snapshot);
     }
@@ -1536,15 +1343,11 @@ mod tests {
     fn pretty_json_round_trip_preserves_snapshot() {
         let snapshot = sample_snapshot();
 
-        let encoded =
-            serialize_json_pretty(&snapshot)
-                .expect("serialize pretty JSON");
+        let encoded = serialize_json_pretty(&snapshot).expect("serialize pretty JSON");
 
         assert!(encoded.contains('\n'));
 
-        let decoded =
-            deserialize_json(&encoded)
-                .expect("deserialize pretty JSON");
+        let decoded = deserialize_json(&encoded).expect("deserialize pretty JSON");
 
         assert_eq!(decoded, snapshot);
     }
@@ -1553,15 +1356,11 @@ mod tests {
     fn toml_round_trip_preserves_snapshot() {
         let snapshot = sample_snapshot();
 
-        let encoded =
-            serialize_toml(&snapshot)
-                .expect("serialize TOML");
+        let encoded = serialize_toml(&snapshot).expect("serialize TOML");
 
         assert!(!encoded.is_empty());
 
-        let decoded =
-            deserialize_toml(&encoded)
-                .expect("deserialize TOML");
+        let decoded = deserialize_toml(&encoded).expect("deserialize TOML");
 
         assert_eq!(decoded, snapshot);
     }
@@ -1570,13 +1369,9 @@ mod tests {
     fn canonical_json_is_deterministic() {
         let snapshot = sample_snapshot();
 
-        let first =
-            canonical_json(&snapshot)
-                .expect("canonical JSON");
+        let first = canonical_json(&snapshot).expect("canonical JSON");
 
-        let second =
-            canonical_json(&snapshot)
-                .expect("canonical JSON");
+        let second = canonical_json(&snapshot).expect("canonical JSON");
 
         assert_eq!(first, second);
     }
@@ -1585,63 +1380,39 @@ mod tests {
     fn fingerprint_is_deterministic() {
         let snapshot = sample_snapshot();
 
-        let first =
-            fingerprint_hex(&snapshot)
-                .expect("fingerprint");
+        let first = fingerprint_hex(&snapshot).expect("fingerprint");
 
-        let second =
-            fingerprint_hex(&snapshot)
-                .expect("fingerprint");
+        let second = fingerprint_hex(&snapshot).expect("fingerprint");
 
         assert_eq!(first, second);
         assert_eq!(first.len(), 64);
-        assert!(
-            first
-                .bytes()
-                .all(|byte| byte.is_ascii_hexdigit())
-        );
+        assert!(first.bytes().all(|byte| byte.is_ascii_hexdigit()));
     }
 
     #[test]
     fn fingerprint_from_canonical_json_matches_snapshot_fingerprint() {
         let snapshot = sample_snapshot();
 
-        let canonical =
-            canonical_json(&snapshot)
-                .expect("canonical JSON");
+        let canonical = canonical_json(&snapshot).expect("canonical JSON");
 
-        let from_snapshot =
-            fingerprint_hex(&snapshot)
-                .expect("snapshot fingerprint");
+        let from_snapshot = fingerprint_hex(&snapshot).expect("snapshot fingerprint");
 
-        let from_json =
-            fingerprint_from_json(&canonical);
+        let from_json = fingerprint_from_json(&canonical);
 
-        assert_eq!(
-            from_snapshot,
-            from_json
-        );
+        assert_eq!(from_snapshot, from_json);
     }
 
     #[test]
     fn writer_json_matches_string_json() {
         let snapshot = sample_snapshot();
 
-        let expected =
-            serialize_json(&snapshot)
-                .expect("JSON");
+        let expected = serialize_json(&snapshot).expect("JSON");
 
         let mut output = Vec::new();
 
-        serialize_json_to_writer(
-            &snapshot,
-            &mut output,
-        )
-        .expect("writer JSON");
+        serialize_json_to_writer(&snapshot, &mut output).expect("writer JSON");
 
-        let actual =
-            String::from_utf8(output)
-                .expect("UTF-8");
+        let actual = String::from_utf8(output).expect("UTF-8");
 
         assert_eq!(actual, expected);
     }
@@ -1650,15 +1421,9 @@ mod tests {
     fn reader_json_matches_string_json() {
         let snapshot = sample_snapshot();
 
-        let encoded =
-            serialize_json(&snapshot)
-                .expect("JSON");
+        let encoded = serialize_json(&snapshot).expect("JSON");
 
-        let decoded =
-            deserialize_json_from_reader(
-                encoded.as_bytes(),
-            )
-            .expect("reader JSON");
+        let decoded = deserialize_json_from_reader(encoded.as_bytes()).expect("reader JSON");
 
         assert_eq!(decoded, snapshot);
     }
@@ -1667,15 +1432,9 @@ mod tests {
     fn reader_toml_matches_string_toml() {
         let snapshot = sample_snapshot();
 
-        let encoded =
-            serialize_toml(&snapshot)
-                .expect("TOML");
+        let encoded = serialize_toml(&snapshot).expect("TOML");
 
-        let decoded =
-            deserialize_toml_from_reader(
-                encoded.as_bytes(),
-            )
-            .expect("reader TOML");
+        let decoded = deserialize_toml_from_reader(encoded.as_bytes()).expect("reader TOML");
 
         assert_eq!(decoded, snapshot);
     }
@@ -1684,22 +1443,15 @@ mod tests {
     fn invalid_schema_is_rejected() {
         let snapshot = sample_snapshot();
 
-        let mut document =
-            document_from_snapshot(&snapshot);
+        let mut document = document_from_snapshot(&snapshot);
 
-        document.schema =
-            "some.other.schema".to_owned();
+        document.schema = "some.other.schema".to_owned();
 
-        let result =
-            validate_document(&document);
+        let result = validate_document(&document);
 
         assert!(matches!(
             result,
-            Err(
-                ProvenanceSerializationError::UnsupportedSchema {
-                    ..
-                }
-            )
+            Err(ProvenanceSerializationError::UnsupportedSchema { .. })
         ));
     }
 
@@ -1707,22 +1459,15 @@ mod tests {
     fn future_schema_version_is_rejected() {
         let snapshot = sample_snapshot();
 
-        let mut document =
-            document_from_snapshot(&snapshot);
+        let mut document = document_from_snapshot(&snapshot);
 
-        document.schema_version =
-            CURRENT_SCHEMA_VERSION + 1;
+        document.schema_version = CURRENT_SCHEMA_VERSION + 1;
 
-        let result =
-            validate_document(&document);
+        let result = validate_document(&document);
 
         assert!(matches!(
             result,
-            Err(
-                ProvenanceSerializationError::UnsupportedSchemaVersion {
-                    ..
-                }
-            )
+            Err(ProvenanceSerializationError::UnsupportedSchemaVersion { .. })
         ));
     }
 
@@ -1730,22 +1475,15 @@ mod tests {
     fn future_format_version_is_rejected() {
         let snapshot = sample_snapshot();
 
-        let mut document =
-            document_from_snapshot(&snapshot);
+        let mut document = document_from_snapshot(&snapshot);
 
-        document.format_version =
-            FORMAT_VERSION + 1;
+        document.format_version = FORMAT_VERSION + 1;
 
-        let result =
-            validate_document(&document);
+        let result = validate_document(&document);
 
         assert!(matches!(
             result,
-            Err(
-                ProvenanceSerializationError::UnsupportedFormatVersion {
-                    ..
-                }
-            )
+            Err(ProvenanceSerializationError::UnsupportedFormatVersion { .. })
         ));
     }
 
@@ -1753,23 +1491,13 @@ mod tests {
     fn input_limit_is_enforced() {
         let snapshot = sample_snapshot();
 
-        let encoded =
-            serialize_json(&snapshot)
-                .expect("JSON");
+        let encoded = serialize_json(&snapshot).expect("JSON");
 
-        let result =
-            deserialize_json_with_limit(
-                &encoded,
-                Some(1),
-            );
+        let result = deserialize_json_with_limit(&encoded, Some(1));
 
         assert!(matches!(
             result,
-            Err(
-                ProvenanceSerializationError::ByteLimitExceeded {
-                    ..
-                }
-            )
+            Err(ProvenanceSerializationError::ByteLimitExceeded { .. })
         ));
     }
 
@@ -1777,18 +1505,12 @@ mod tests {
     fn reader_input_limit_is_enforced() {
         let snapshot = sample_snapshot();
 
-        let encoded =
-            serialize_json(&snapshot)
-                .expect("JSON");
+        let encoded = serialize_json(&snapshot).expect("JSON");
 
-        let result =
-            deserialize_json_from_reader_with_limits(
-                encoded.as_bytes(),
-                SerializationLimits::new(
-                    Some(1),
-                    None,
-                ),
-            );
+        let result = deserialize_json_from_reader_with_limits(
+            encoded.as_bytes(),
+            SerializationLimits::new(Some(1), None),
+        );
 
         assert!(result.is_err());
     }
@@ -1799,15 +1521,11 @@ mod tests {
 
         let mut output = Vec::new();
 
-        let result =
-            serialize_json_to_writer_with_limits(
-                &snapshot,
-                &mut output,
-                SerializationLimits::new(
-                    None,
-                    Some(1),
-                ),
-            );
+        let result = serialize_json_to_writer_with_limits(
+            &snapshot,
+            &mut output,
+            SerializationLimits::new(None, Some(1)),
+        );
 
         assert!(result.is_err());
     }
@@ -1816,21 +1534,13 @@ mod tests {
     fn pretty_writer_matches_pretty_string() {
         let snapshot = sample_snapshot();
 
-        let expected =
-            serialize_json_pretty(&snapshot)
-                .expect("pretty JSON");
+        let expected = serialize_json_pretty(&snapshot).expect("pretty JSON");
 
         let mut output = Vec::new();
 
-        serialize_json_pretty_to_writer(
-            &snapshot,
-            &mut output,
-        )
-        .expect("pretty writer");
+        serialize_json_pretty_to_writer(&snapshot, &mut output).expect("pretty writer");
 
-        let actual =
-            String::from_utf8(output)
-                .expect("UTF-8");
+        let actual = String::from_utf8(output).expect("UTF-8");
 
         assert_eq!(actual, expected);
     }
@@ -1841,19 +1551,11 @@ mod tests {
 
         let mut output = Vec::new();
 
-        serialize_toml_to_writer(
-            &snapshot,
-            &mut output,
-        )
-        .expect("TOML writer");
+        serialize_toml_to_writer(&snapshot, &mut output).expect("TOML writer");
 
-        let text =
-            String::from_utf8(output)
-                .expect("UTF-8");
+        let text = String::from_utf8(output).expect("UTF-8");
 
-        let decoded =
-            deserialize_toml(&text)
-                .expect("TOML decode");
+        let decoded = deserialize_toml(&text).expect("TOML decode");
 
         assert_eq!(decoded, snapshot);
     }
@@ -1862,9 +1564,7 @@ mod tests {
     fn sha256_fingerprint_has_expected_length() {
         let snapshot = sample_snapshot();
 
-        let digest =
-            fingerprint(&snapshot)
-                .expect("fingerprint");
+        let digest = fingerprint(&snapshot).expect("fingerprint");
 
         assert_eq!(digest.len(), 32);
     }
@@ -1873,80 +1573,47 @@ mod tests {
     fn fingerprint_is_lowercase_hex() {
         let snapshot = sample_snapshot();
 
-        let fingerprint =
-            fingerprint_hex(&snapshot)
-                .expect("fingerprint");
+        let fingerprint = fingerprint_hex(&snapshot).expect("fingerprint");
 
         assert_eq!(fingerprint.len(), 64);
 
-        assert!(
-            fingerprint
-                .bytes()
-                .all(|byte| {
-                    byte.is_ascii_digit()
-                        || (b'a'..=b'f').contains(&byte)
-                })
-        );
+        assert!(fingerprint
+            .bytes()
+            .all(|byte| { byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte) }));
     }
 
     #[test]
     fn serialization_format_identifiers_are_stable() {
-        assert_eq!(
-            ProvenanceSerializationFormat::Json.as_str(),
-            "json"
-        );
+        assert_eq!(ProvenanceSerializationFormat::Json.as_str(), "json");
 
         assert_eq!(
             ProvenanceSerializationFormat::JsonPretty.as_str(),
             "json_pretty"
         );
 
-        assert_eq!(
-            ProvenanceSerializationFormat::Toml.as_str(),
-            "toml"
-        );
+        assert_eq!(ProvenanceSerializationFormat::Toml.as_str(), "toml");
 
-        assert!(
-            ProvenanceSerializationFormat::Json
-                .is_canonical()
-        );
+        assert!(ProvenanceSerializationFormat::Json.is_canonical());
 
-        assert!(
-            !ProvenanceSerializationFormat::Toml
-                .is_canonical()
-        );
+        assert!(!ProvenanceSerializationFormat::Toml.is_canonical());
     }
 
     #[test]
     fn unlimited_limits_have_no_bounds() {
-        let limits =
-            SerializationLimits::unlimited();
+        let limits = SerializationLimits::unlimited();
 
-        assert_eq!(
-            limits.max_input_bytes,
-            None
-        );
+        assert_eq!(limits.max_input_bytes, None);
 
-        assert_eq!(
-            limits.max_output_bytes,
-            None
-        );
+        assert_eq!(limits.max_output_bytes, None);
     }
 
     #[test]
     fn bounded_limits_are_explicit() {
-        let limits =
-            SerializationLimits::bounded(1024);
+        let limits = SerializationLimits::bounded(1024);
 
-        assert_eq!(
-            limits.max_input_bytes,
-            Some(1024)
-        );
+        assert_eq!(limits.max_input_bytes, Some(1024));
 
-        assert_eq!(
-            limits.max_output_bytes,
-            Some(1024)
-        );
+        assert_eq!(limits.max_output_bytes, Some(1024));
     }
 
     #[test]
@@ -1957,11 +1624,7 @@ mod tests {
 
         let mut output = Vec::new();
 
-        write_canonical_json(
-            &snapshot,
-            &mut output,
-        )
-        .expect("canonical streaming JSON");
+        write_canonical_json(&snapshot, &mut output).expect("canonical streaming JSON");
 
         assert!(!output.is_empty());
     }

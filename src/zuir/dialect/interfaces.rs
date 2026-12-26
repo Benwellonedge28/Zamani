@@ -129,10 +129,7 @@ use crate::zuir::version::DialectVersion;
 pub enum InterfaceError {
     /// A qualified name or declaration contains invalid data.
     #[error("invalid interface declaration `{name}`: {reason}")]
-    InvalidDeclaration {
-        name: String,
-        reason: String,
-    },
+    InvalidDeclaration { name: String, reason: String },
 
     /// An interface cannot require itself.
     #[error("interface `{0}` cannot require itself")]
@@ -143,18 +140,11 @@ pub enum InterfaceError {
     DuplicateRequirement(String),
 
     /// The provider implements a different interface from the required one.
-    #[error(
-        "interface mismatch: required `{required}`, provided `{provided}`"
-    )]
-    InterfaceMismatch {
-        required: String,
-        provided: String,
-    },
+    #[error("interface mismatch: required `{required}`, provided `{provided}`")]
+    InterfaceMismatch { required: String, provided: String },
 
     /// The provided interface version does not satisfy the requirement.
-    #[error(
-        "interface `{interface}` version {actual} does not satisfy {requirement}"
-    )]
+    #[error("interface `{interface}` version {actual} does not satisfy {requirement}")]
     VersionMismatch {
         interface: String,
         actual: DialectVersion,
@@ -262,12 +252,11 @@ impl InterfaceRequirement {
         name: QualifiedName,
         version: InterfaceVersionRequirement,
     ) -> Result<Self, InterfaceError> {
-        name.validate().map_err(|error| {
-            InterfaceError::InvalidDeclaration {
+        name.validate()
+            .map_err(|error| InterfaceError::InvalidDeclaration {
                 name: name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         version.validate()?;
 
@@ -288,12 +277,12 @@ impl InterfaceRequirement {
 
     /// Validate the requirement, including after deserialization.
     pub fn validate(&self) -> Result<(), InterfaceError> {
-        self.name.validate().map_err(|error| {
-            InterfaceError::InvalidDeclaration {
+        self.name
+            .validate()
+            .map_err(|error| InterfaceError::InvalidDeclaration {
                 name: self.name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         self.version.validate()
     }
@@ -305,12 +294,12 @@ impl InterfaceRequirement {
         provided_version: DialectVersion,
     ) -> Result<(), InterfaceError> {
         self.validate()?;
-        provided_name.validate().map_err(|error| {
-            InterfaceError::InvalidDeclaration {
+        provided_name
+            .validate()
+            .map_err(|error| InterfaceError::InvalidDeclaration {
                 name: provided_name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         if &self.name != provided_name {
             return Err(InterfaceError::InterfaceMismatch {
@@ -350,16 +339,12 @@ pub struct InterfaceDefinition {
 
 impl InterfaceDefinition {
     /// Construct an interface definition.
-    pub fn new(
-        name: QualifiedName,
-        version: DialectVersion,
-    ) -> Result<Self, InterfaceError> {
-        name.validate().map_err(|error| {
-            InterfaceError::InvalidDeclaration {
+    pub fn new(name: QualifiedName, version: DialectVersion) -> Result<Self, InterfaceError> {
+        name.validate()
+            .map_err(|error| InterfaceError::InvalidDeclaration {
                 name: name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         Ok(Self {
             name,
@@ -440,12 +425,12 @@ impl InterfaceDefinition {
     /// This method does not resolve dependencies against a registry or prove
     /// that the required interfaces are installed.
     pub fn validate(&self) -> Result<(), InterfaceError> {
-        self.name.validate().map_err(|error| {
-            InterfaceError::InvalidDeclaration {
+        self.name
+            .validate()
+            .map_err(|error| InterfaceError::InvalidDeclaration {
                 name: self.name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         if let Some(description) = &self.description {
             if description.trim().is_empty() {
@@ -457,12 +442,11 @@ impl InterfaceDefinition {
         }
 
         for (name, version) in &self.required_interfaces {
-            name.validate().map_err(|error| {
-                InterfaceError::InvalidDeclaration {
+            name.validate()
+                .map_err(|error| InterfaceError::InvalidDeclaration {
                     name: name.canonical_string(),
                     reason: error.to_string(),
-                }
-            })?;
+                })?;
 
             version.validate()?;
 
@@ -556,10 +540,9 @@ mod tests {
 
     #[test]
     fn constructs_and_validates_interface_definition() {
-        let definition =
-            InterfaceDefinition::new(qname("core::Pure"), version(1, 0, 0))
-                .expect("definition should be valid")
-                .with_description("Declares an operation with no observable effects.");
+        let definition = InterfaceDefinition::new(qname("core::Pure"), version(1, 0, 0))
+            .expect("definition should be valid")
+            .with_description("Declares an operation with no observable effects.");
 
         assert_eq!(definition.name().canonical_string(), "core::Pure");
         assert_eq!(definition.version(), version(1, 0, 0));
@@ -624,9 +607,8 @@ mod tests {
 
     #[test]
     fn rejects_self_requirements() {
-        let mut definition =
-            InterfaceDefinition::new(qname("core::Pure"), version(1, 0, 0))
-                .expect("definition should be valid");
+        let mut definition = InterfaceDefinition::new(qname("core::Pure"), version(1, 0, 0))
+            .expect("definition should be valid");
 
         let requirement = InterfaceRequirement::new(
             qname("core::Pure"),

@@ -80,14 +80,8 @@ use std::fmt;
 use crate::quantum::ir::QuantumCircuit;
 
 use super::config::{
-    Determinism,
-    FixedPointPolicy,
-    OptimizationConfig,
-    OptimizationLevel,
-    OptimizationObjective,
-    OptimizationProfile,
-    TargetSelection,
-    VerificationMode,
+    Determinism, FixedPointPolicy, OptimizationConfig, OptimizationLevel, OptimizationObjective,
+    OptimizationProfile, TargetSelection, VerificationMode,
 };
 use super::operation::OperationView;
 
@@ -177,16 +171,13 @@ pub mod pass_id {
     pub const FAULT_TOLERANT_T_DEPTH: &str = "fault_tolerant.t_depth";
 
     /// T-gate reduction.
-    pub const FAULT_TOLERANT_T_REDUCTION: &str =
-        "fault_tolerant.t_gate_reduction";
+    pub const FAULT_TOLERANT_T_REDUCTION: &str = "fault_tolerant.t_gate_reduction";
 
     /// Clifford+T optimization.
-    pub const FAULT_TOLERANT_CLIFFORD_T: &str =
-        "fault_tolerant.clifford_t";
+    pub const FAULT_TOLERANT_CLIFFORD_T: &str = "fault_tolerant.clifford_t";
 
     /// Constant folding.
-    pub const PARAMETER_CONSTANT_FOLD: &str =
-        "parameter.constant_fold";
+    pub const PARAMETER_CONSTANT_FOLD: &str = "parameter.constant_fold";
 
     /// Symbolic-parameter optimization.
     pub const PARAMETER_SYMBOLIC: &str = "parameter.symbolic";
@@ -198,32 +189,25 @@ pub mod pass_id {
     pub const STRUCTURE_REGION: &str = "structure.region";
 
     /// Conditional optimization.
-    pub const STRUCTURE_CONDITIONAL: &str =
-        "structure.conditional";
+    pub const STRUCTURE_CONDITIONAL: &str = "structure.conditional";
 
     /// General control-flow optimization.
-    pub const STRUCTURE_CONTROL_FLOW: &str =
-        "structure.control_flow";
+    pub const STRUCTURE_CONTROL_FLOW: &str = "structure.control_flow";
 
     /// Composite gate-count optimization.
-    pub const OPTIMIZE_GATE_COUNT: &str =
-        "passes.optimize_gate_count";
+    pub const OPTIMIZE_GATE_COUNT: &str = "passes.optimize_gate_count";
 
     /// Composite depth optimization.
-    pub const OPTIMIZE_DEPTH: &str =
-        "passes.optimize_depth";
+    pub const OPTIMIZE_DEPTH: &str = "passes.optimize_depth";
 
     /// Composite width optimization.
-    pub const OPTIMIZE_WIDTH: &str =
-        "passes.optimize_width";
+    pub const OPTIMIZE_WIDTH: &str = "passes.optimize_width";
 
     /// Composite two-qubit optimization.
-    pub const OPTIMIZE_TWO_QUBIT: &str =
-        "passes.optimize_two_qubit";
+    pub const OPTIMIZE_TWO_QUBIT: &str = "passes.optimize_two_qubit";
 
     /// Composite fault-tolerance optimization.
-    pub const OPTIMIZE_FAULT_TOLERANCE: &str =
-        "passes.optimize_fault_tolerance";
+    pub const OPTIMIZE_FAULT_TOLERANCE: &str = "passes.optimize_fault_tolerance";
 }
 
 // =============================================================================
@@ -303,26 +287,17 @@ impl fmt::Display for PlannerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration { message } => {
-                write!(
-                    f,
-                    "invalid optimization planner configuration: {message}"
-                )
+                write!(f, "invalid optimization planner configuration: {message}")
             }
 
-            Self::PlanPassLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::PlanPassLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "optimization plan contains {requested} passes, maximum {maximum}"
                 )
             }
 
-            Self::CircuitOperationsLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CircuitOperationsLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "circuit contains {requested} operations, \
@@ -330,10 +305,7 @@ impl fmt::Display for PlannerError {
                 )
             }
 
-            Self::CircuitQubitsLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CircuitQubitsLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "circuit contains {requested} qubits, \
@@ -350,17 +322,11 @@ impl fmt::Display for PlannerError {
             }
 
             Self::InvalidPassIdentifier { value } => {
-                write!(
-                    f,
-                    "invalid optimization pass identifier `{value}`"
-                )
+                write!(f, "invalid optimization pass identifier `{value}`")
             }
 
             Self::ConflictingPassSelection { pass } => {
-                write!(
-                    f,
-                    "optimization pass `{pass}` is both enabled and disabled"
-                )
+                write!(f, "optimization pass `{pass}` is both enabled and disabled")
             }
 
             Self::MissingPass { pass } => {
@@ -464,42 +430,32 @@ impl CircuitCharacteristics {
     /// Returns whether the circuit contains semantic boundaries.
     #[must_use]
     pub const fn has_semantic_boundaries(self) -> bool {
-        self.measurements > 0
-            || self.resets > 0
-            || self.barriers > 0
-            || self.classical_targets > 0
+        self.measurements > 0 || self.resets > 0 || self.barriers > 0 || self.classical_targets > 0
     }
 
     /// Returns whether the circuit is predominantly Clifford.
     #[must_use]
     pub const fn is_predominantly_clifford(self) -> bool {
         self.operations > 0
-            && self.clifford_operations.saturating_mul(4)
-                >= self.operations.saturating_mul(3)
+            && self.clifford_operations.saturating_mul(4) >= self.operations.saturating_mul(3)
     }
 
     /// Returns whether the circuit is non-Clifford heavy.
     #[must_use]
     pub const fn is_non_clifford_heavy(self) -> bool {
-        self.operations > 0
-            && self.non_clifford_operations.saturating_mul(3)
-                >= self.operations
+        self.operations > 0 && self.non_clifford_operations.saturating_mul(3) >= self.operations
     }
 
     /// Returns whether the circuit is entangling heavy.
     #[must_use]
     pub const fn is_entangling_heavy(self) -> bool {
-        self.operations > 0
-            && self.multi_qubit_operations.saturating_mul(3)
-                >= self.operations
+        self.operations > 0 && self.multi_qubit_operations.saturating_mul(3) >= self.operations
     }
 
     /// Returns whether symbolic parameters are significant.
     #[must_use]
     pub const fn is_symbolic_heavy(self) -> bool {
-        self.operations > 0
-            && self.symbolic_operations.saturating_mul(4)
-                >= self.operations
+        self.operations > 0 && self.symbolic_operations.saturating_mul(4) >= self.operations
     }
 
     /// Returns a coarse size class used only for planning heuristics.
@@ -927,16 +883,11 @@ impl OptimizationPlanner {
         }
 
         plan.passes.retain(|pass| {
-            if config
-                .enabled_passes
-                .iter()
-                .any(|id| id == pass.id())
-            {
+            if config.enabled_passes.iter().any(|id| id == pass.id()) {
                 return true;
             }
 
-            catalog.contains(pass.id())
-                && catalog.supports_target(pass.id(), target)
+            catalog.contains(pass.id()) && catalog.supports_target(pass.id(), target)
         });
 
         // Explicit enablement is authoritative and can add a pass that was
@@ -944,12 +895,10 @@ impl OptimizationPlanner {
         for requested in &config.enabled_passes {
             if !plan.contains(requested) {
                 if plan.passes.len() >= MAX_PLAN_PASSES {
-                    return Err(
-                        PlannerError::PlanPassLimitExceeded {
-                            requested: plan.passes.len() + 1,
-                            maximum: MAX_PLAN_PASSES,
-                        },
-                    );
+                    return Err(PlannerError::PlanPassLimitExceeded {
+                        requested: plan.passes.len() + 1,
+                        maximum: MAX_PLAN_PASSES,
+                    });
                 }
 
                 plan.passes.push(PlannedPass {
@@ -978,11 +927,11 @@ impl OptimizationPlanner {
         characteristics: CircuitCharacteristics,
         config: &OptimizationConfig,
     ) -> PlannerResult<OptimizationPlan> {
-        config.validate().map_err(|error| {
-            PlannerError::InvalidConfiguration {
+        config
+            .validate()
+            .map_err(|error| PlannerError::InvalidConfiguration {
                 message: error.to_string(),
-            }
-        })?;
+            })?;
 
         check_limits(characteristics, config)?;
 
@@ -1086,21 +1035,16 @@ impl OptimizationPlanner {
         // Semantic-boundary safety
         // ---------------------------------------------------------------------
 
-        let structurally_open =
-            !config.respect_measurements
-                || characteristics.measurements == 0;
+        let structurally_open = !config.respect_measurements || characteristics.measurements == 0;
 
-        let reset_safe =
-            !config.respect_resets || characteristics.resets == 0;
+        let reset_safe = !config.respect_resets || characteristics.resets == 0;
 
-        let barrier_safe =
-            !config.respect_barriers || characteristics.barriers == 0;
+        let barrier_safe = !config.respect_barriers || characteristics.barriers == 0;
 
-        let movement_safe =
-            structurally_open
-                && reset_safe
-                && barrier_safe
-                && characteristics.classical_targets == 0;
+        let movement_safe = structurally_open
+            && reset_safe
+            && barrier_safe
+            && characteristics.classical_targets == 0;
 
         // ---------------------------------------------------------------------
         // Commutation
@@ -1130,9 +1074,7 @@ impl OptimizationPlanner {
             )?;
         }
 
-        if characteristics.operations > 0
-            && characteristics.single_qubit_operations > 0
-        {
+        if characteristics.operations > 0 && characteristics.single_qubit_operations > 0 {
             builder.add(
                 pass_id::LOCAL_FUSION,
                 PlanStage::Local,
@@ -1160,9 +1102,7 @@ impl OptimizationPlanner {
         // Diagonal optimization
         // ---------------------------------------------------------------------
 
-        if characteristics.diagonal_operations > 0
-            && characteristics.multi_qubit_operations > 0
-        {
+        if characteristics.diagonal_operations > 0 && characteristics.multi_qubit_operations > 0 {
             builder.add(
                 pass_id::ALGEBRA_DIAGONAL,
                 PlanStage::Algebraic,
@@ -1176,9 +1116,7 @@ impl OptimizationPlanner {
         // Phase-polynomial optimization
         // ---------------------------------------------------------------------
 
-        if characteristics.is_non_clifford_heavy()
-            || config.profile.is_fault_tolerant()
-        {
+        if characteristics.is_non_clifford_heavy() || config.profile.is_fault_tolerant() {
             builder.add(
                 pass_id::ALGEBRA_PHASE_POLYNOMIAL,
                 PlanStage::Algebraic,
@@ -1192,9 +1130,7 @@ impl OptimizationPlanner {
         // Synthesis
         // ---------------------------------------------------------------------
 
-        if characteristics.operations > 0
-            && characteristics.multi_qubit_operations > 0
-        {
+        if characteristics.operations > 0 && characteristics.multi_qubit_operations > 0 {
             builder.add(
                 pass_id::SYNTHESIS_TWO_QUBIT,
                 PlanStage::Synthesis,
@@ -1218,9 +1154,7 @@ impl OptimizationPlanner {
         // Structural optimization
         // ---------------------------------------------------------------------
 
-        if config.allow_ancillas
-            && characteristics.multi_qubit_operations > 0
-        {
+        if config.allow_ancillas && characteristics.multi_qubit_operations > 0 {
             builder.add(
                 pass_id::STRUCTURE_BLOCK,
                 PlanStage::Structural,
@@ -1243,8 +1177,7 @@ impl OptimizationPlanner {
         // ---------------------------------------------------------------------
 
         match config.objective {
-            OptimizationObjective::MinimizeGateCount
-            | OptimizationObjective::PreserveCost => {
+            OptimizationObjective::MinimizeGateCount | OptimizationObjective::PreserveCost => {
                 builder.add(
                     pass_id::OPTIMIZE_GATE_COUNT,
                     PlanStage::Objective,
@@ -1254,8 +1187,7 @@ impl OptimizationPlanner {
                 )?;
             }
 
-            OptimizationObjective::MinimizeDepth
-            | OptimizationObjective::MinimizeTwoQubitDepth => {
+            OptimizationObjective::MinimizeDepth | OptimizationObjective::MinimizeTwoQubitDepth => {
                 if movement_safe {
                     builder.add(
                         pass_id::LOCAL_COMMUTATION,
@@ -1345,23 +1277,19 @@ impl OptimizationPlanner {
                 // belong to specialized passes.
             }
 
-            OptimizationObjective::MinimizeDuration
-            | OptimizationObjective::MinimizeError => {
+            OptimizationObjective::MinimizeDuration | OptimizationObjective::MinimizeError => {
                 // These objectives require a concrete target/cost model.
                 // The planner does not guess hardware-specific transformations.
             }
 
-            OptimizationObjective::Balanced
-            | OptimizationObjective::Lexicographic => {}
+            OptimizationObjective::Balanced | OptimizationObjective::Lexicographic => {}
         }
 
         // ---------------------------------------------------------------------
         // Fault-tolerant planning
         // ---------------------------------------------------------------------
 
-        if config.level.is_fault_tolerant()
-            || config.profile.is_fault_tolerant()
-        {
+        if config.level.is_fault_tolerant() || config.profile.is_fault_tolerant() {
             builder.add(
                 pass_id::FAULT_TOLERANT_CLIFFORD_T,
                 PlanStage::FaultTolerant,
@@ -1407,10 +1335,8 @@ impl OptimizationPlanner {
         // Aggressive planning
         // ---------------------------------------------------------------------
 
-        if matches!(
-            config.profile,
-            OptimizationProfile::Aggressive
-        ) || config.level == OptimizationLevel::O3
+        if matches!(config.profile, OptimizationProfile::Aggressive)
+            || config.level == OptimizationLevel::O3
         {
             if movement_safe {
                 builder.add(
@@ -1459,17 +1385,13 @@ impl OptimizationPlanner {
         // Verification-oriented policy
         // ---------------------------------------------------------------------
 
-        if matches!(
-            config.profile,
-            OptimizationProfile::Verified
-        ) || matches!(
-            config.verification.mode,
-            VerificationMode::EveryRewrite
-                | VerificationMode::ExhaustiveSmall
-        ) {
-            builder.note(
-                "verification-oriented planning requested",
-            );
+        if matches!(config.profile, OptimizationProfile::Verified)
+            || matches!(
+                config.verification.mode,
+                VerificationMode::EveryRewrite | VerificationMode::ExhaustiveSmall
+            )
+        {
+            builder.note("verification-oriented planning requested");
         }
 
         // ---------------------------------------------------------------------
@@ -1498,11 +1420,9 @@ impl OptimizationPlanner {
                 .iter()
                 .any(|disabled| disabled == requested)
             {
-                return Err(
-                    PlannerError::ConflictingPassSelection {
-                        pass: requested.clone(),
-                    },
-                );
+                return Err(PlannerError::ConflictingPassSelection {
+                    pass: requested.clone(),
+                });
             }
 
             if !builder.contains(requested) {
@@ -1532,9 +1452,7 @@ impl OptimizationPlanner {
         // O0 means normalization-only by default. Explicitly selected passes
         // remain authoritative.
         if config.level == OptimizationLevel::O0 {
-            builder.retain_only_normalization_parameter_and_explicit(
-                &config.enabled_passes,
-            );
+            builder.retain_only_normalization_parameter_and_explicit(&config.enabled_passes);
         }
 
         let mut plan = builder.finish(config)?;
@@ -1551,15 +1469,11 @@ impl OptimizationPlanner {
             CircuitSizeClass::Large | CircuitSizeClass::Massive
         ) && !matches!(
             config.profile,
-            OptimizationProfile::Aggressive
-                | OptimizationProfile::FaultTolerant
+            OptimizationProfile::Aggressive | OptimizationProfile::FaultTolerant
         ) {
             plan.passes.retain(|pass| {
                 !is_expensive_search_pass(pass.id())
-                    || config
-                        .enabled_passes
-                        .iter()
-                        .any(|id| id == pass.id())
+                    || config.enabled_passes.iter().any(|id| id == pass.id())
             });
         }
 
@@ -1597,13 +1511,7 @@ impl PlanBuilder {
         priority: u16,
         repeatable: bool,
     ) -> PlannerResult<()> {
-        self.add_owned(
-            id,
-            stage,
-            reason,
-            priority,
-            repeatable,
-        )
+        self.add_owned(id, stage, reason, priority, repeatable)
     }
 
     fn add_owned(
@@ -1623,12 +1531,10 @@ impl PlanBuilder {
         }
 
         if self.passes.len() >= MAX_PLAN_PASSES {
-            return Err(
-                PlannerError::PlanPassLimitExceeded {
-                    requested: self.passes.len() + 1,
-                    maximum: MAX_PLAN_PASSES,
-                },
-            );
+            return Err(PlannerError::PlanPassLimitExceeded {
+                requested: self.passes.len() + 1,
+                maximum: MAX_PLAN_PASSES,
+            });
         }
 
         self.passes.push(PlannedPass {
@@ -1656,31 +1562,21 @@ impl PlanBuilder {
         }
     }
 
-    fn retain_only_normalization_parameter_and_explicit(
-        &mut self,
-        explicit: &[String],
-    ) {
+    fn retain_only_normalization_parameter_and_explicit(&mut self, explicit: &[String]) {
         self.passes.retain(|pass| {
-            matches!(
-                pass.stage,
-                PlanStage::Normalize | PlanStage::Parameter
-            ) || explicit.iter().any(|id| id == &pass.id)
+            matches!(pass.stage, PlanStage::Normalize | PlanStage::Parameter)
+                || explicit.iter().any(|id| id == &pass.id)
         });
     }
 
-    fn finish(
-        mut self,
-        config: &OptimizationConfig,
-    ) -> PlannerResult<OptimizationPlan> {
+    fn finish(mut self, config: &OptimizationConfig) -> PlannerResult<OptimizationPlan> {
         sort_and_deduplicate(&mut self.passes);
 
         if self.passes.len() > MAX_PLAN_PASSES {
-            return Err(
-                PlannerError::PlanPassLimitExceeded {
-                    requested: self.passes.len(),
-                    maximum: MAX_PLAN_PASSES,
-                },
-            );
+            return Err(PlannerError::PlanPassLimitExceeded {
+                requested: self.passes.len(),
+                maximum: MAX_PLAN_PASSES,
+            });
         }
 
         let deterministic = matches!(
@@ -1688,8 +1584,7 @@ impl PlanBuilder {
             Determinism::Deterministic | Determinism::Seeded(_)
         );
 
-        let seeded =
-            matches!(config.determinism, Determinism::Seeded(_));
+        let seeded = matches!(config.determinism, Determinism::Seeded(_));
 
         let mut plan = OptimizationPlan {
             planner_version: PLANNER_VERSION,
@@ -1717,9 +1612,7 @@ impl PlanBuilder {
 // Circuit characterization
 // =============================================================================
 
-fn characterize(
-    circuit: &QuantumCircuit,
-) -> CircuitCharacteristics {
+fn characterize(circuit: &QuantumCircuit) -> CircuitCharacteristics {
     let mut result = CircuitCharacteristics {
         qubits: circuit.num_qubits() as u128,
         operations: circuit.len() as u128,
@@ -1803,85 +1696,57 @@ fn check_limits(
     characteristics: CircuitCharacteristics,
     config: &OptimizationConfig,
 ) -> PlannerResult<()> {
-    let operations = usize_from_u128(
-        characteristics.operations,
-        "circuit operation count",
-    )?;
+    let operations = usize_from_u128(characteristics.operations, "circuit operation count")?;
 
-    let qubits = usize_from_u128(
-        characteristics.qubits,
-        "circuit qubit count",
-    )?;
+    let qubits = usize_from_u128(characteristics.qubits, "circuit qubit count")?;
 
     if operations > config.limits.max_circuit_operations {
-        return Err(
-            PlannerError::CircuitOperationsLimitExceeded {
-                requested: operations,
-                maximum: config.limits.max_circuit_operations,
-            },
-        );
+        return Err(PlannerError::CircuitOperationsLimitExceeded {
+            requested: operations,
+            maximum: config.limits.max_circuit_operations,
+        });
     }
 
     if qubits > config.limits.max_circuit_qubits {
-        return Err(
-            PlannerError::CircuitQubitsLimitExceeded {
-                requested: qubits,
-                maximum: config.limits.max_circuit_qubits,
-            },
-        );
+        return Err(PlannerError::CircuitQubitsLimitExceeded {
+            requested: qubits,
+            maximum: config.limits.max_circuit_qubits,
+        });
     }
 
     Ok(())
 }
 
-fn usize_from_u128(
-    value: u128,
-    calculation: &'static str,
-) -> PlannerResult<usize> {
-    usize::try_from(value).map_err(|_| {
-        PlannerError::ArithmeticOverflow { calculation }
-    })
+fn usize_from_u128(value: u128, calculation: &'static str) -> PlannerResult<usize> {
+    usize::try_from(value).map_err(|_| PlannerError::ArithmeticOverflow { calculation })
 }
 
-fn validate_pass_identifier(
-    value: &str,
-) -> PlannerResult<()> {
+fn validate_pass_identifier(value: &str) -> PlannerResult<()> {
     if value.is_empty() || value.len() > 256 {
-        return Err(
-            PlannerError::InvalidPassIdentifier {
-                value: value.to_owned(),
-            },
-        );
+        return Err(PlannerError::InvalidPassIdentifier {
+            value: value.to_owned(),
+        });
     }
 
-    if value.starts_with('.')
-        || value.ends_with('.')
-        || value.contains("..")
+    if value.starts_with('.') || value.ends_with('.') || value.contains("..") {
+        return Err(PlannerError::InvalidPassIdentifier {
+            value: value.to_owned(),
+        });
+    }
+
+    if !value
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
     {
-        return Err(
-            PlannerError::InvalidPassIdentifier {
-                value: value.to_owned(),
-            },
-        );
-    }
-
-    if !value.bytes().all(|byte| {
-        byte.is_ascii_alphanumeric()
-            || matches!(byte, b'.' | b'_' | b'-')
-    }) {
-        return Err(
-            PlannerError::InvalidPassIdentifier {
-                value: value.to_owned(),
-            },
-        );
+        return Err(PlannerError::InvalidPassIdentifier {
+            value: value.to_owned(),
+        });
     }
 
     Ok(())
 }
 
-fn target_identifier(
-    target: &TargetSelection,
-) -> &str {
+fn target_identifier(target: &TargetSelection) -> &str {
     match target {
         TargetSelection::Auto => "auto",
         TargetSelection::Generic => "generic",
@@ -1893,9 +1758,7 @@ fn target_identifier(
 // Ordering and work estimation
 // =============================================================================
 
-fn sort_and_deduplicate(
-    passes: &mut Vec<PlannedPass>,
-) {
+fn sort_and_deduplicate(passes: &mut Vec<PlannedPass>) {
     passes.sort_by(|left, right| {
         left.priority
             .cmp(&right.priority)
@@ -1903,9 +1766,7 @@ fn sort_and_deduplicate(
             .then_with(|| left.id.cmp(&right.id))
     });
 
-    passes.dedup_by(|left, right| {
-        left.id == right.id
-    });
+    passes.dedup_by(|left, right| left.id == right.id);
 }
 
 fn is_expensive_search_pass(id: &str) -> bool {
@@ -1919,52 +1780,49 @@ fn is_expensive_search_pass(id: &str) -> bool {
     )
 }
 
-fn recompute_work_estimate(
-    plan: &mut OptimizationPlan,
-) -> PlannerResult<()> {
+fn recompute_work_estimate(plan: &mut OptimizationPlan) -> PlannerResult<()> {
     let n = plan.characteristics.operations;
     let q = plan.characteristics.qubits;
     let passes = plan.passes.len() as u128;
 
-    let mut total = n.checked_mul(passes).ok_or(
-        PlannerError::ArithmeticOverflow {
+    let mut total = n
+        .checked_mul(passes)
+        .ok_or(PlannerError::ArithmeticOverflow {
             calculation: "planner linear work estimate",
-        },
-    )?;
+        })?;
 
-    let qubit_work = q.checked_mul(passes).ok_or(
-        PlannerError::ArithmeticOverflow {
+    let qubit_work = q
+        .checked_mul(passes)
+        .ok_or(PlannerError::ArithmeticOverflow {
             calculation: "planner qubit work estimate",
-        },
-    )?;
+        })?;
 
-    total = total.checked_add(qubit_work).ok_or(
-        PlannerError::ArithmeticOverflow {
+    total = total
+        .checked_add(qubit_work)
+        .ok_or(PlannerError::ArithmeticOverflow {
             calculation: "planner total work estimate",
-        },
-    )?;
+        })?;
 
     for pass in &plan.passes {
-        let multiplier: u128 =
-            if is_expensive_search_pass(&pass.id) {
-                8
-            } else if pass.repeatable {
-                2
-            } else {
-                1
-            };
+        let multiplier: u128 = if is_expensive_search_pass(&pass.id) {
+            8
+        } else if pass.repeatable {
+            2
+        } else {
+            1
+        };
 
-        let pass_work = n.checked_mul(multiplier).ok_or(
-            PlannerError::ArithmeticOverflow {
+        let pass_work = n
+            .checked_mul(multiplier)
+            .ok_or(PlannerError::ArithmeticOverflow {
                 calculation: "planner pass work estimate",
-            },
-        )?;
+            })?;
 
-        total = total.checked_add(pass_work).ok_or(
-            PlannerError::ArithmeticOverflow {
+        total = total
+            .checked_add(pass_work)
+            .ok_or(PlannerError::ArithmeticOverflow {
                 calculation: "planner accumulated work estimate",
-            },
-        )?;
+            })?;
     }
 
     plan.estimated_work_units = total;
@@ -1983,9 +1841,7 @@ mod tests {
 
     #[test]
     fn empty_circuit_gets_bounded_normalization_plan() {
-        let circuit =
-            QuantumCircuit::new(0, 0)
-                .expect("empty circuit must be valid");
+        let circuit = QuantumCircuit::new(0, 0).expect("empty circuit must be valid");
 
         let config = OptimizationConfig::o0();
 
@@ -1993,117 +1849,71 @@ mod tests {
             .plan(&circuit, &config)
             .expect("planning must succeed");
 
-        assert!(
-            plan.contains(pass_id::NORMALIZE_CANONICAL)
-        );
+        assert!(plan.contains(pass_id::NORMALIZE_CANONICAL));
 
-        assert!(
-            plan.passes().len() <= MAX_PLAN_PASSES
-        );
+        assert!(plan.passes().len() <= MAX_PLAN_PASSES);
     }
 
     #[test]
     fn planning_is_deterministic() {
-        let circuit =
-            QuantumCircuit::new(4, 0)
-                .expect("circuit must be valid");
+        let circuit = QuantumCircuit::new(4, 0).expect("circuit must be valid");
 
-        let config =
-            OptimizationConfig::balanced();
+        let config = OptimizationConfig::balanced();
 
-        let planner =
-            OptimizationPlanner::new();
+        let planner = OptimizationPlanner::new();
 
-        let first = planner
-            .plan(&circuit, &config)
-            .expect("first plan");
+        let first = planner.plan(&circuit, &config).expect("first plan");
 
-        let second = planner
-            .plan(&circuit, &config)
-            .expect("second plan");
+        let second = planner.plan(&circuit, &config).expect("second plan");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn explicit_disabled_pass_is_removed() {
-        let circuit =
-            QuantumCircuit::new(2, 0)
-                .expect("circuit must be valid");
+        let circuit = QuantumCircuit::new(2, 0).expect("circuit must be valid");
 
-        let mut config =
-            OptimizationConfig::balanced();
+        let mut config = OptimizationConfig::balanced();
 
         config
             .disabled_passes
-            .push(
-                pass_id::LOCAL_CANCELLATION
-                    .to_owned(),
-            );
+            .push(pass_id::LOCAL_CANCELLATION.to_owned());
 
         let plan = OptimizationPlanner::new()
             .plan(&circuit, &config)
             .expect("planning must succeed");
 
-        assert!(
-            !plan.contains(
-                pass_id::LOCAL_CANCELLATION
-            )
-        );
+        assert!(!plan.contains(pass_id::LOCAL_CANCELLATION));
     }
 
     #[test]
     fn invalid_pass_identifier_is_rejected() {
-        let circuit =
-            QuantumCircuit::new(1, 0)
-                .expect("circuit must be valid");
+        let circuit = QuantumCircuit::new(1, 0).expect("circuit must be valid");
 
-        let mut config =
-            OptimizationConfig::balanced();
+        let mut config = OptimizationConfig::balanced();
 
-        config
-            .enabled_passes
-            .push("bad pass id".to_owned());
+        config.enabled_passes.push("bad pass id".to_owned());
 
         let error = OptimizationPlanner::new()
             .plan(&circuit, &config)
-            .expect_err(
-                "invalid id must fail",
-            );
+            .expect_err("invalid id must fail");
 
-        assert!(
-            matches!(
-                error,
-                PlannerError::InvalidConfiguration { .. }
-            )
-        );
+        assert!(matches!(error, PlannerError::InvalidConfiguration { .. }));
     }
 
     #[test]
     fn explicit_unknown_pass_remains_extensible() {
-        let circuit =
-            QuantumCircuit::new(1, 0)
-                .expect("circuit must be valid");
+        let circuit = QuantumCircuit::new(1, 0).expect("circuit must be valid");
 
-        let mut config =
-            OptimizationConfig::balanced();
+        let mut config = OptimizationConfig::balanced();
 
-        config
-            .enabled_passes
-            .push(
-                "future.domain.pass"
-                    .to_owned(),
-            );
+        config.enabled_passes.push("future.domain.pass".to_owned());
 
-        let plan = OptimizationPlanner::new()
-            .plan(&circuit, &config)
-            .expect(
-                "unknown future pass must be allowed \
+        let plan = OptimizationPlanner::new().plan(&circuit, &config).expect(
+            "unknown future pass must be allowed \
                  without a registry",
-            );
-
-        assert!(
-            plan.contains("future.domain.pass")
         );
+
+        assert!(plan.contains("future.domain.pass"));
     }
 }

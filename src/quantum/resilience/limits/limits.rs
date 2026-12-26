@@ -156,10 +156,8 @@
 //! No silent integer truncation is permitted.
 //! -----------------------------------------------------------------------------
 
-
 use core::fmt;
 use core::num::NonZeroU64;
-
 
 /// A resource quantity that can either be explicitly bounded or unlimited.
 ///
@@ -320,7 +318,6 @@ impl fmt::Display for Limit {
     }
 }
 
-
 /// A named category of resource constrained by the resilience subsystem.
 ///
 /// This is deliberately generic and does not encode a hardware topology or
@@ -421,7 +418,6 @@ impl fmt::Display for ResourceKind {
     }
 }
 
-
 /// A structured violation produced when a requested quantity exceeds an
 /// explicit limit.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -472,7 +468,6 @@ impl fmt::Display for LimitViolation {
 }
 
 impl std::error::Error for LimitViolation {}
-
 
 /// Explicit resilience limits.
 ///
@@ -622,9 +617,7 @@ impl LimitSet {
             compilation_time_nanos: self
                 .compilation_time_nanos
                 .intersection(other.compilation_time_nanos),
-            queue_time_nanos: self
-                .queue_time_nanos
-                .intersection(other.queue_time_nanos),
+            queue_time_nanos: self.queue_time_nanos.intersection(other.queue_time_nanos),
             recovery_time_nanos: self
                 .recovery_time_nanos
                 .intersection(other.recovery_time_nanos),
@@ -640,22 +633,12 @@ impl LimitSet {
     }
 
     /// Checks logical-qubit demand.
-    pub const fn check_logical_qubits(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
-        check(
-            ResourceKind::LogicalQubits,
-            self.logical_qubits,
-            requested,
-        )
+    pub const fn check_logical_qubits(self, requested: u64) -> Result<(), LimitViolation> {
+        check(ResourceKind::LogicalQubits, self.logical_qubits, requested)
     }
 
     /// Checks physical-qubit demand.
-    pub const fn check_physical_qubits(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_physical_qubits(self, requested: u64) -> Result<(), LimitViolation> {
         check(
             ResourceKind::PhysicalQubits,
             self.physical_qubits,
@@ -664,18 +647,12 @@ impl LimitSet {
     }
 
     /// Checks operation count.
-    pub const fn check_operations(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_operations(self, requested: u64) -> Result<(), LimitViolation> {
         check(ResourceKind::Operations, self.operations, requested)
     }
 
     /// Checks circuit depth.
-    pub const fn check_circuit_depth(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_circuit_depth(self, requested: u64) -> Result<(), LimitViolation> {
         check(ResourceKind::CircuitDepth, self.circuit_depth, requested)
     }
 
@@ -685,10 +662,7 @@ impl LimitSet {
     }
 
     /// Checks recovery attempts.
-    pub const fn check_recovery_attempts(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_recovery_attempts(self, requested: u64) -> Result<(), LimitViolation> {
         check(
             ResourceKind::RecoveryAttempts,
             self.recovery_attempts,
@@ -697,10 +671,7 @@ impl LimitSet {
     }
 
     /// Checks mitigation executions.
-    pub const fn check_mitigation_executions(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_mitigation_executions(self, requested: u64) -> Result<(), LimitViolation> {
         check(
             ResourceKind::MitigationExecutions,
             self.mitigation_executions,
@@ -709,58 +680,41 @@ impl LimitSet {
     }
 
     /// Checks checkpoint count.
-    pub const fn check_checkpoints(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_checkpoints(self, requested: u64) -> Result<(), LimitViolation> {
         check(ResourceKind::Checkpoints, self.checkpoints, requested)
     }
 
     /// Checks storage bytes.
-    pub const fn check_storage_bytes(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_storage_bytes(self, requested: u64) -> Result<(), LimitViolation> {
         check(ResourceKind::StorageBytes, self.storage_bytes, requested)
     }
 
     /// Checks CPU units.
-    pub const fn check_cpu_units(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_cpu_units(self, requested: u64) -> Result<(), LimitViolation> {
         check(ResourceKind::CpuUnits, self.cpu_units, requested)
     }
 
     /// Checks GPU units.
-    pub const fn check_gpu_units(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_gpu_units(self, requested: u64) -> Result<(), LimitViolation> {
         check(ResourceKind::GpuUnits, self.gpu_units, requested)
     }
 
     /// Checks network bytes.
-    pub const fn check_network_bytes(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_network_bytes(self, requested: u64) -> Result<(), LimitViolation> {
         check(ResourceKind::NetworkBytes, self.network_bytes, requested)
     }
 
     /// Checks telemetry events.
-    pub const fn check_telemetry_events(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
-        check(ResourceKind::TelemetryEvents, self.telemetry_events, requested)
+    pub const fn check_telemetry_events(self, requested: u64) -> Result<(), LimitViolation> {
+        check(
+            ResourceKind::TelemetryEvents,
+            self.telemetry_events,
+            requested,
+        )
     }
 
     /// Checks concurrent executions.
-    pub const fn check_concurrent_executions(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_concurrent_executions(self, requested: u64) -> Result<(), LimitViolation> {
         check(
             ResourceKind::ConcurrentExecutions,
             self.concurrent_executions,
@@ -769,10 +723,7 @@ impl LimitSet {
     }
 
     /// Checks execution duration in nanoseconds.
-    pub const fn check_execution_time_nanos(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_execution_time_nanos(self, requested: u64) -> Result<(), LimitViolation> {
         check(
             ResourceKind::ExecutionTimeNanos,
             self.execution_time_nanos,
@@ -781,10 +732,7 @@ impl LimitSet {
     }
 
     /// Checks compilation duration in nanoseconds.
-    pub const fn check_compilation_time_nanos(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_compilation_time_nanos(self, requested: u64) -> Result<(), LimitViolation> {
         check(
             ResourceKind::CompilationTimeNanos,
             self.compilation_time_nanos,
@@ -793,10 +741,7 @@ impl LimitSet {
     }
 
     /// Checks queue/wait duration in nanoseconds.
-    pub const fn check_queue_time_nanos(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_queue_time_nanos(self, requested: u64) -> Result<(), LimitViolation> {
         check(
             ResourceKind::QueueTimeNanos,
             self.queue_time_nanos,
@@ -805,10 +750,7 @@ impl LimitSet {
     }
 
     /// Checks recovery duration in nanoseconds.
-    pub const fn check_recovery_time_nanos(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_recovery_time_nanos(self, requested: u64) -> Result<(), LimitViolation> {
         check(
             ResourceKind::RecoveryTimeNanos,
             self.recovery_time_nanos,
@@ -817,18 +759,12 @@ impl LimitSet {
     }
 
     /// Checks caller-defined cost units.
-    pub const fn check_cost_units(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_cost_units(self, requested: u64) -> Result<(), LimitViolation> {
         check(ResourceKind::CostUnits, self.cost_units, requested)
     }
 
     /// Checks caller/target-defined energy units.
-    pub const fn check_energy_units(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_energy_units(self, requested: u64) -> Result<(), LimitViolation> {
         check(ResourceKind::EnergyUnits, self.energy_units, requested)
     }
 
@@ -867,22 +803,13 @@ impl LimitSet {
     }
 
     /// Checks an arbitrary resource category.
-    pub const fn check(
-        self,
-        resource: ResourceKind,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check(self, resource: ResourceKind, requested: u64) -> Result<(), LimitViolation> {
         check(resource, self.get(resource), requested)
     }
 }
 
-
 /// Performs a common limit check.
-const fn check(
-    resource: ResourceKind,
-    limit: Limit,
-    requested: u64,
-) -> Result<(), LimitViolation> {
+const fn check(resource: ResourceKind, limit: Limit, requested: u64) -> Result<(), LimitViolation> {
     match limit {
         Limit::Bounded(value) if requested > value => {
             Err(LimitViolation::new(resource, requested, value))
@@ -890,7 +817,6 @@ const fn check(
         Limit::Bounded(_) | Limit::Unlimited => Ok(()),
     }
 }
-
 
 /// Combines multiple independently sourced limit sets.
 ///
@@ -946,11 +872,7 @@ impl EffectiveLimits {
     }
 
     /// Checks an effective resource constraint.
-    pub const fn check(
-        self,
-        resource: ResourceKind,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check(self, resource: ResourceKind, requested: u64) -> Result<(), LimitViolation> {
         self.limits.check(resource, requested)
     }
 }
@@ -960,7 +882,6 @@ impl Default for EffectiveLimits {
         Self::unlimited()
     }
 }
-
 
 /// A requirement for a resource.
 ///
@@ -982,10 +903,7 @@ impl Requirement {
     /// Creates a resource requirement.
     #[must_use]
     pub const fn new(resource: ResourceKind, quantity: u64) -> Self {
-        Self {
-            resource,
-            quantity,
-        }
+        Self { resource, quantity }
     }
 
     /// Checks this requirement against a limit.
@@ -993,7 +911,6 @@ impl Requirement {
         check(self.resource, limit, self.quantity)
     }
 }
-
 
 /// A collection of resource requirements.
 ///
@@ -1114,18 +1031,9 @@ impl ResourceRequirements {
         check_field!(cpu_units, ResourceKind::CpuUnits);
         check_field!(gpu_units, ResourceKind::GpuUnits);
         check_field!(network_bytes, ResourceKind::NetworkBytes);
-        check_field!(
-            concurrent_executions,
-            ResourceKind::ConcurrentExecutions
-        );
-        check_field!(
-            execution_time_nanos,
-            ResourceKind::ExecutionTimeNanos
-        );
-        check_field!(
-            compilation_time_nanos,
-            ResourceKind::CompilationTimeNanos
-        );
+        check_field!(concurrent_executions, ResourceKind::ConcurrentExecutions);
+        check_field!(execution_time_nanos, ResourceKind::ExecutionTimeNanos);
+        check_field!(compilation_time_nanos, ResourceKind::CompilationTimeNanos);
         check_field!(queue_time_nanos, ResourceKind::QueueTimeNanos);
         check_field!(recovery_time_nanos, ResourceKind::RecoveryTimeNanos);
         check_field!(cost_units, ResourceKind::CostUnits);
@@ -1140,7 +1048,6 @@ impl Default for ResourceRequirements {
         Self::empty()
     }
 }
-
 
 /// Checked resource accounting.
 ///
@@ -1182,10 +1089,7 @@ impl ResourceBudget {
     /// Unlimited dimensions remain unlimited.
     ///
     /// This operation is checked and cannot underflow.
-    pub const fn consume(
-        self,
-        requirements: ResourceRequirements,
-    ) -> Result<Self, LimitViolation> {
+    pub const fn consume(self, requirements: ResourceRequirements) -> Result<Self, LimitViolation> {
         requirements.check(self.remaining)?;
 
         Ok(Self {
@@ -1198,10 +1102,7 @@ impl ResourceBudget {
                     self.remaining.physical_qubits,
                     requirements.physical_qubits,
                 ),
-                operations: subtract_limit(
-                    self.remaining.operations,
-                    requirements.operations,
-                ),
+                operations: subtract_limit(self.remaining.operations, requirements.operations),
                 circuit_depth: subtract_limit(
                     self.remaining.circuit_depth,
                     requirements.circuit_depth,
@@ -1214,14 +1115,8 @@ impl ResourceBudget {
                     self.remaining.storage_bytes,
                     requirements.storage_bytes,
                 ),
-                cpu_units: subtract_limit(
-                    self.remaining.cpu_units,
-                    requirements.cpu_units,
-                ),
-                gpu_units: subtract_limit(
-                    self.remaining.gpu_units,
-                    requirements.gpu_units,
-                ),
+                cpu_units: subtract_limit(self.remaining.cpu_units, requirements.cpu_units),
+                gpu_units: subtract_limit(self.remaining.gpu_units, requirements.gpu_units),
                 network_bytes: subtract_limit(
                     self.remaining.network_bytes,
                     requirements.network_bytes,
@@ -1247,10 +1142,7 @@ impl ResourceBudget {
                     self.remaining.recovery_time_nanos,
                     requirements.recovery_time_nanos,
                 ),
-                cost_units: subtract_limit(
-                    self.remaining.cost_units,
-                    requirements.cost_units,
-                ),
+                cost_units: subtract_limit(self.remaining.cost_units, requirements.cost_units),
                 energy_units: subtract_limit(
                     self.remaining.energy_units,
                     requirements.energy_units,
@@ -1259,7 +1151,6 @@ impl ResourceBudget {
         })
     }
 }
-
 
 /// Subtracts a consumed quantity from an explicit limit.
 ///
@@ -1270,7 +1161,6 @@ const fn subtract_limit(limit: Limit, consumed: u64) -> Limit {
         Limit::Unlimited => Limit::Unlimited,
     }
 }
-
 
 /// A recovery-specific budget.
 ///
@@ -1327,18 +1217,12 @@ impl RecoveryBudget {
     }
 
     /// Checks recovery attempts.
-    pub const fn check_attempts(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_attempts(self, requested: u64) -> Result<(), LimitViolation> {
         check(ResourceKind::RecoveryAttempts, self.attempts, requested)
     }
 
     /// Checks recovery time.
-    pub const fn check_time(
-        self,
-        requested_nanos: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_time(self, requested_nanos: u64) -> Result<(), LimitViolation> {
         check(
             ResourceKind::RecoveryTimeNanos,
             self.time_nanos,
@@ -1347,10 +1231,7 @@ impl RecoveryBudget {
     }
 
     /// Checks mitigation executions.
-    pub const fn check_mitigation(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
+    pub const fn check_mitigation(self, requested: u64) -> Result<(), LimitViolation> {
         check(
             ResourceKind::MitigationExecutions,
             self.mitigation_executions,
@@ -1359,15 +1240,8 @@ impl RecoveryBudget {
     }
 
     /// Checks checkpoints.
-    pub const fn check_checkpoints(
-        self,
-        requested: u64,
-    ) -> Result<(), LimitViolation> {
-        check(
-            ResourceKind::Checkpoints,
-            self.checkpoints,
-            requested,
-        )
+    pub const fn check_checkpoints(self, requested: u64) -> Result<(), LimitViolation> {
+        check(ResourceKind::Checkpoints, self.checkpoints, requested)
     }
 
     /// Converts the recovery budget into a general limit set.
@@ -1383,7 +1257,6 @@ impl RecoveryBudget {
         limits
     }
 }
-
 
 /// Represents why a concrete limit exists.
 ///
@@ -1435,7 +1308,6 @@ impl fmt::Display for LimitSource {
     }
 }
 
-
 /// An explicitly sourced set of limits.
 ///
 /// The source is metadata; the actual constraint values remain in `LimitSet`.
@@ -1456,7 +1328,6 @@ impl SourcedLimits {
     }
 }
 
-
 /// Combines independently sourced limits.
 ///
 /// This function is intentionally deterministic: source order does not affect
@@ -1473,7 +1344,6 @@ where
         })
 }
 
-
 /// Checks that a proposed limit is compatible with a capability limit.
 ///
 /// A resilience policy may tighten a hardware capability, but must never claim
@@ -1488,13 +1358,9 @@ where
 /// that the hardware is physically infinite; it means that this capability
 /// source did not impose a finite bound.
 #[must_use]
-pub const fn limit_is_compatible_with_capability(
-    proposed: Limit,
-    capability: Limit,
-) -> bool {
+pub const fn limit_is_compatible_with_capability(proposed: Limit, capability: Limit) -> bool {
     capability.permits_limit(proposed)
 }
-
 
 /// Validates that a complete proposed limit set does not exceed the target
 /// capability set.
@@ -1505,12 +1371,16 @@ pub const fn limits_are_compatible_with_capabilities(
     proposed: LimitSet,
     capability: LimitSet,
 ) -> bool {
-    proposed.logical_qubits.permits_limit(capability.logical_qubits)
+    proposed
+        .logical_qubits
+        .permits_limit(capability.logical_qubits)
         && proposed
             .physical_qubits
             .permits_limit(capability.physical_qubits)
         && proposed.operations.permits_limit(capability.operations)
-        && proposed.circuit_depth.permits_limit(capability.circuit_depth)
+        && proposed
+            .circuit_depth
+            .permits_limit(capability.circuit_depth)
         && proposed.shots.permits_limit(capability.shots)
         && proposed
             .recovery_attempts
@@ -1519,10 +1389,14 @@ pub const fn limits_are_compatible_with_capabilities(
             .mitigation_executions
             .permits_limit(capability.mitigation_executions)
         && proposed.checkpoints.permits_limit(capability.checkpoints)
-        && proposed.storage_bytes.permits_limit(capability.storage_bytes)
+        && proposed
+            .storage_bytes
+            .permits_limit(capability.storage_bytes)
         && proposed.cpu_units.permits_limit(capability.cpu_units)
         && proposed.gpu_units.permits_limit(capability.gpu_units)
-        && proposed.network_bytes.permits_limit(capability.network_bytes)
+        && proposed
+            .network_bytes
+            .permits_limit(capability.network_bytes)
         && proposed
             .telemetry_events
             .permits_limit(capability.telemetry_events)
@@ -1545,7 +1419,6 @@ pub const fn limits_are_compatible_with_capabilities(
         && proposed.energy_units.permits_limit(capability.energy_units)
 }
 
-
 /// A compact, deterministic representation of a limit decision.
 ///
 /// This is useful to feed into provenance/serialization without making
@@ -1562,11 +1435,7 @@ pub enum LimitDecision {
 impl LimitDecision {
     /// Evaluates a request.
     #[must_use]
-    pub const fn evaluate(
-        resource: ResourceKind,
-        limit: Limit,
-        requested: u64,
-    ) -> Self {
+    pub const fn evaluate(resource: ResourceKind, limit: Limit, requested: u64) -> Self {
         match check(resource, limit, requested) {
             Ok(()) => Self::Allowed,
             Err(error) => Self::Rejected(error),
@@ -1589,17 +1458,13 @@ impl LimitDecision {
     }
 }
 
-
 /// Converts a resource count into `usize` only when the conversion is safe.
 ///
 /// This helper is intentionally fallible because `usize` is host-width
 /// dependent while serialized/resource values are represented by `u64`.
 pub fn checked_usize(value: u64) -> Result<usize, ResourceConversionError> {
-    usize::try_from(value).map_err(|_| ResourceConversionError::UsizeOverflow {
-        value,
-    })
+    usize::try_from(value).map_err(|_| ResourceConversionError::UsizeOverflow { value })
 }
-
 
 /// Errors produced when converting resource quantities between representations.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1622,7 +1487,6 @@ impl fmt::Display for ResourceConversionError {
 }
 
 impl std::error::Error for ResourceConversionError {}
-
 
 // -----------------------------------------------------------------------------
 // TESTS
@@ -1803,10 +1667,7 @@ mod tests {
 
         let remaining = budget.consume(requirements).expect("must fit");
 
-        assert_eq!(
-            remaining.remaining.operations,
-            Limit::bounded(60)
-        );
+        assert_eq!(remaining.remaining.operations, Limit::bounded(60));
     }
 
     #[test]
@@ -1853,10 +1714,7 @@ mod tests {
         let capability = Limit::bounded(100);
         let proposed = Limit::bounded(50);
 
-        assert!(limit_is_compatible_with_capability(
-            proposed,
-            capability
-        ));
+        assert!(limit_is_compatible_with_capability(proposed, capability));
     }
 
     #[test]
@@ -1864,10 +1722,7 @@ mod tests {
         let capability = Limit::bounded(100);
         let proposed = Limit::bounded(101);
 
-        assert!(!limit_is_compatible_with_capability(
-            proposed,
-            capability
-        ));
+        assert!(!limit_is_compatible_with_capability(proposed, capability));
     }
 
     #[test]
@@ -1896,8 +1751,7 @@ mod tests {
         };
 
         assert!(!limits_are_compatible_with_capabilities(
-            proposed,
-            capability
+            proposed, capability
         ));
     }
 
@@ -1932,14 +1786,8 @@ mod tests {
 
         let effective = combine([capability, policy, runtime]);
 
-        assert_eq!(
-            effective.logical_qubits,
-            Limit::bounded(80)
-        );
-        assert_eq!(
-            effective.operations,
-            Limit::bounded(5_000)
-        );
+        assert_eq!(effective.logical_qubits, Limit::bounded(80));
+        assert_eq!(effective.operations, Limit::bounded(5_000));
     }
 
     #[test]
@@ -1968,17 +1816,9 @@ mod tests {
 
     #[test]
     fn decision_is_deterministic() {
-        let first = LimitDecision::evaluate(
-            ResourceKind::LogicalQubits,
-            Limit::bounded(10),
-            11,
-        );
+        let first = LimitDecision::evaluate(ResourceKind::LogicalQubits, Limit::bounded(10), 11);
 
-        let second = LimitDecision::evaluate(
-            ResourceKind::LogicalQubits,
-            Limit::bounded(10),
-            11,
-        );
+        let second = LimitDecision::evaluate(ResourceKind::LogicalQubits, Limit::bounded(10), 11);
 
         assert_eq!(first, second);
     }
@@ -1997,22 +1837,13 @@ mod tests {
     #[test]
     fn limit_as_non_zero_rejects_zero() {
         assert_eq!(Limit::bounded(0).as_non_zero(), None);
-        assert_eq!(
-            Limit::bounded(1).as_non_zero(),
-            NonZeroU64::new(1)
-        );
+        assert_eq!(Limit::bounded(1).as_non_zero(), NonZeroU64::new(1));
     }
 
     #[test]
     fn resource_kind_display_is_stable() {
-        assert_eq!(
-            ResourceKind::LogicalQubits.to_string(),
-            "logical_qubits"
-        );
-        assert_eq!(
-            ResourceKind::PhysicalQubits.to_string(),
-            "physical_qubits"
-        );
+        assert_eq!(ResourceKind::LogicalQubits.to_string(), "logical_qubits");
+        assert_eq!(ResourceKind::PhysicalQubits.to_string(), "physical_qubits");
         assert_eq!(
             ResourceKind::RecoveryAttempts.to_string(),
             "recovery_attempts"

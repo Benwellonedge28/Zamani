@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -197,17 +196,10 @@ use std::error::Error;
 
 use crate::compiler::ir::adapters::AdapterDescriptor;
 use crate::compiler::ir::input::VerifiedIrInput;
-use crate::compiler::ir::translation::{
-    translate_with,
-    TranslationError,
-    TranslationOutcome,
-};
+use crate::compiler::ir::translation::{translate_with, TranslationError, TranslationOutcome};
 
 use crate::zuir::lowering::api::LoweringBackend;
-use crate::zuir::lowering::context::{
-    EntityKey,
-    LoweringContext,
-};
+use crate::zuir::lowering::context::{EntityKey, LoweringContext};
 use crate::zuir::lowering::legality::LegalityCandidate;
 
 // =============================================================================
@@ -238,8 +230,7 @@ pub const fn api_version() -> u16 {
 /// It does not necessarily mean that an artifact was produced.
 /// Inspect [`IrLoweringOutcome::is_lowered`] before consuming
 /// the artifact.
-pub type IrLoweringResult<T, E> =
-    Result<IrLoweringOutcome<T>, IrLoweringError<E>>;
+pub type IrLoweringResult<T, E> = Result<IrLoweringOutcome<T>, IrLoweringError<E>>;
 
 // =============================================================================
 // ERRORS
@@ -265,10 +256,7 @@ pub enum IrLoweringError<E> {
 }
 
 impl<E: fmt::Display> fmt::Display for IrLoweringError<E> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidVerifiedInput => {
                 write!(
@@ -285,10 +273,7 @@ impl<E: fmt::Display> fmt::Display for IrLoweringError<E> {
             }
 
             Self::Translation(error) => {
-                write!(
-                    formatter,
-                    "compiler IR lowering failed: {error}"
-                )
+                write!(formatter, "compiler IR lowering failed: {error}")
             }
         }
     }
@@ -310,9 +295,7 @@ where
 impl<E> IrLoweringError<E> {
     /// Return the underlying translation error, if one exists.
     #[must_use]
-    pub fn translation_error(
-        &self,
-    ) -> Option<&TranslationError<E>> {
+    pub fn translation_error(&self) -> Option<&TranslationError<E>> {
         match self {
             Self::Translation(error) => Some(error),
             _ => None,
@@ -322,9 +305,7 @@ impl<E> IrLoweringError<E> {
     /// Consume the error and return its underlying translation error,
     /// if one exists.
     #[must_use]
-    pub fn into_translation_error(
-        self,
-    ) -> Option<TranslationError<E>> {
+    pub fn into_translation_error(self) -> Option<TranslationError<E>> {
         match self {
             Self::Translation(error) => Some(error),
             _ => None,
@@ -341,10 +322,7 @@ impl<E> IrLoweringError<E> {
     /// evidence.
     #[must_use]
     pub const fn is_source_unverified(&self) -> bool {
-        matches!(
-            self,
-            Self::SourceVerificationNotEstablished
-        )
+        matches!(self, Self::SourceVerificationNotEstablished)
     }
 }
 
@@ -449,9 +427,7 @@ impl<T> IrLoweringOutcome<T> {
     /// This report describes the supplied conversion evidence.
     /// It is not a physical hardware feasibility report.
     #[must_use]
-    pub fn legality(
-        &self,
-    ) -> &crate::zuir::lowering::legality::LegalityReport {
+    pub fn legality(&self) -> &crate::zuir::lowering::legality::LegalityReport {
         self.translation.legality()
     }
 }
@@ -545,9 +521,7 @@ where
     // The canonical lowering subsystem must not be asked to infer
     // source verification from an entity identity or descriptor.
     if !candidate.source_verified {
-        return Err(
-            IrLoweringError::SourceVerificationNotEstablished,
-        );
+        return Err(IrLoweringError::SourceVerificationNotEstablished);
     }
 
     // Do not reconstruct a converter here. The existing translation
@@ -555,13 +529,8 @@ where
     //
     // The canonical lowering API remains responsible for legality,
     // backend invocation, and destination mapping registration.
-    let translation = translate_with(
-        descriptor,
-        context,
-        candidate,
-        backend,
-    )
-    .map_err(IrLoweringError::Translation)?;
+    let translation = translate_with(descriptor, context, candidate, backend)
+        .map_err(IrLoweringError::Translation)?;
 
     Ok(IrLoweringOutcome::new(translation))
 }
@@ -578,21 +547,14 @@ mod tests {
 
     #[test]
     fn lowering_api_version_is_available() {
-        assert_eq!(
-            api_version(),
-            IR_LOWERING_API_VERSION
-        );
+        assert_eq!(api_version(), IR_LOWERING_API_VERSION);
 
-        assert_eq!(
-            IR_LOWERING_API_VERSION,
-            1
-        );
+        assert_eq!(IR_LOWERING_API_VERSION, 1);
     }
 
     #[test]
     fn source_verification_error_is_distinct() {
-        let error: IrLoweringError<io::Error> =
-            IrLoweringError::SourceVerificationNotEstablished;
+        let error: IrLoweringError<io::Error> = IrLoweringError::SourceVerificationNotEstablished;
 
         assert!(error.is_source_unverified());
 
@@ -603,8 +565,7 @@ mod tests {
 
     #[test]
     fn invalid_verified_input_error_is_distinct() {
-        let error: IrLoweringError<io::Error> =
-            IrLoweringError::InvalidVerifiedInput;
+        let error: IrLoweringError<io::Error> = IrLoweringError::InvalidVerifiedInput;
 
         assert!(error.is_invalid_verified_input());
 
@@ -615,8 +576,7 @@ mod tests {
 
     #[test]
     fn source_verification_error_display_is_stable() {
-        let error: IrLoweringError<io::Error> =
-            IrLoweringError::SourceVerificationNotEstablished;
+        let error: IrLoweringError<io::Error> = IrLoweringError::SourceVerificationNotEstablished;
 
         assert_eq!(
             error.to_string(),
@@ -626,8 +586,7 @@ mod tests {
 
     #[test]
     fn invalid_verified_input_error_display_is_stable() {
-        let error: IrLoweringError<io::Error> =
-            IrLoweringError::InvalidVerifiedInput;
+        let error: IrLoweringError<io::Error> = IrLoweringError::InvalidVerifiedInput;
 
         assert_eq!(
             error.to_string(),
@@ -637,8 +596,7 @@ mod tests {
 
     #[test]
     fn lowering_error_has_no_translation_error_when_admission_fails() {
-        let error: IrLoweringError<io::Error> =
-            IrLoweringError::InvalidVerifiedInput;
+        let error: IrLoweringError<io::Error> = IrLoweringError::InvalidVerifiedInput;
 
         assert!(error.into_translation_error().is_none());
     }

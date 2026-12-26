@@ -855,12 +855,7 @@ pub use pragma::Pragma;
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Annotation,
-        Attribute,
-        Directive,
-        Pragma,
-    };
+    use super::{Annotation, Attribute, Directive, Pragma};
 
     /// Ensures the four canonical annotation-family types remain publicly
     /// reachable through this module.

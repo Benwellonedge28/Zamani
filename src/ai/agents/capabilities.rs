@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -185,26 +184,18 @@ use std::collections::BTreeSet;
 use std::error::Error;
 
 use crate::ai::capabilities::{
-    AiCapabilityDescriptor,
-    AiCapabilityId,
-    AiCapabilityCategory,
-    ai_capability_id,
+    ai_capability_id, AiCapabilityCategory, AiCapabilityDescriptor, AiCapabilityId,
 };
 
 use crate::ai::ids::AiAgentId;
 
 use crate::ai::requirements::{
-    AiCapabilityRequirement,
-    AiRequirements,
-    CapabilityStrength,
+    AiCapabilityRequirement, AiRequirements, CapabilityStrength, RequirementError,
     RequirementProvenance,
-    RequirementError,
 };
 
 use crate::frontend::semantic::capabilities::model::{
-    CapabilityId,
-    CapabilityModelError,
-    CapabilityRequirement,
+    CapabilityId, CapabilityModelError, CapabilityRequirement,
 };
 
 // ============================================================================
@@ -212,8 +203,7 @@ use crate::frontend::semantic::capabilities::model::{
 // ============================================================================
 
 /// Result type for agent capability operations.
-pub type AgentCapabilitiesResult<T> =
-    Result<T, AgentCapabilitiesError>;
+pub type AgentCapabilitiesResult<T> = Result<T, AgentCapabilitiesError>;
 
 // ============================================================================
 // AGENT CAPABILITY PROFILE
@@ -332,31 +322,24 @@ impl AgentCapabilityProfile {
     ///
     /// - descriptor validation fails;
     /// - the capability has already been declared by this agent.
-    pub fn add_offer(
-        &mut self,
-        descriptor: AiCapabilityDescriptor,
-    ) -> AgentCapabilitiesResult<()> {
+    pub fn add_offer(&mut self, descriptor: AiCapabilityDescriptor) -> AgentCapabilitiesResult<()> {
         descriptor
             .validate()
-            .map_err(|source| {
-                AgentCapabilitiesError::InvalidOffer {
-                    capability: descriptor
-                        .capability()
-                        .qualified_name(),
-                    source,
-                }
+            .map_err(|source| AgentCapabilitiesError::InvalidOffer {
+                capability: descriptor.capability().qualified_name(),
+                source,
             })?;
 
         let identity = descriptor.capability().qualified_name();
 
-        if self.offers.iter().any(|existing| {
-            existing.capability().qualified_name() == identity
-        }) {
-            return Err(
-                AgentCapabilitiesError::DuplicateOffer {
-                    capability: identity,
-                },
-            );
+        if self
+            .offers
+            .iter()
+            .any(|existing| existing.capability().qualified_name() == identity)
+        {
+            return Err(AgentCapabilitiesError::DuplicateOffer {
+                capability: identity,
+            });
         }
 
         self.offers.push(descriptor);
@@ -381,26 +364,15 @@ impl AgentCapabilityProfile {
         category: AiCapabilityCategory,
         description: impl Into<String>,
     ) -> AgentCapabilitiesResult<()> {
-        let descriptor = AiCapabilityDescriptor::for_ai(
-            name,
-            category,
-            description,
-        )
-        .map_err(|source| {
-            AgentCapabilitiesError::InvalidCapabilityIdentity {
-                source,
-            }
-        })?;
+        let descriptor = AiCapabilityDescriptor::for_ai(name, category, description)
+            .map_err(|source| AgentCapabilitiesError::InvalidCapabilityIdentity { source })?;
 
         self.add_offer(descriptor)
     }
 
     /// Find a declared capability offer by canonical identity.
     #[must_use]
-    pub fn find_offer(
-        &self,
-        capability: &CapabilityId,
-    ) -> Option<&AiCapabilityDescriptor> {
+    pub fn find_offer(&self, capability: &CapabilityId) -> Option<&AiCapabilityDescriptor> {
         self.offers
             .iter()
             .find(|offer| offer.capability() == capability)
@@ -411,10 +383,7 @@ impl AgentCapabilityProfile {
     /// Returns the removed descriptor when one existed.
     ///
     /// Removing an offer does not modify capability requirements.
-    pub fn remove_offer(
-        &mut self,
-        capability: &CapabilityId,
-    ) -> Option<AiCapabilityDescriptor> {
+    pub fn remove_offer(&mut self, capability: &CapabilityId) -> Option<AiCapabilityDescriptor> {
         let position = self
             .offers
             .iter()
@@ -437,10 +406,7 @@ impl AgentCapabilityProfile {
     /// - provenance.
     ///
     /// No conversion into a different capability representation occurs.
-    pub fn add_capability_requirement(
-        &mut self,
-        requirement: AiCapabilityRequirement,
-    ) {
+    pub fn add_capability_requirement(&mut self, requirement: AiCapabilityRequirement) {
         self.requirements.add_capability(requirement);
     }
 
@@ -463,13 +429,11 @@ impl AgentCapabilityProfile {
         predicate: CapabilityRequirement,
         strength: CapabilityStrength,
     ) {
-        self.add_capability_requirement(
-            AiCapabilityRequirement::new(
-                predicate,
-                strength,
-                RequirementProvenance::derived(),
-            ),
-        );
+        self.add_capability_requirement(AiCapabilityRequirement::new(
+            predicate,
+            strength,
+            RequirementProvenance::derived(),
+        ));
     }
 
     /// Add a requirement for an AI-owned capability.
@@ -487,16 +451,9 @@ impl AgentCapabilityProfile {
         strength: CapabilityStrength,
     ) -> AgentCapabilitiesResult<()> {
         let identity = ai_capability_id(name)
-            .map_err(|source| {
-                AgentCapabilitiesError::InvalidCapabilityIdentity {
-                    source,
-                }
-            })?;
+            .map_err(|source| AgentCapabilitiesError::InvalidCapabilityIdentity { source })?;
 
-        self.require_capability(
-            CapabilityRequirement::new(identity),
-            strength,
-        );
+        self.require_capability(CapabilityRequirement::new(identity), strength);
 
         Ok(())
     }
@@ -511,13 +468,9 @@ impl AgentCapabilityProfile {
         strength: CapabilityStrength,
         provenance: RequirementProvenance,
     ) {
-        self.add_capability_requirement(
-            AiCapabilityRequirement::new(
-                predicate,
-                strength,
-                provenance,
-            ),
-        );
+        self.add_capability_requirement(AiCapabilityRequirement::new(
+            predicate, strength, provenance,
+        ));
     }
 
     // ========================================================================
@@ -527,10 +480,7 @@ impl AgentCapabilityProfile {
     /// Add another AI-specific computational requirement.
     ///
     /// This delegates to the canonical AI requirement envelope.
-    pub fn add_ai_requirement(
-        &mut self,
-        requirement: crate::ai::requirements::AiRequirement,
-    ) {
+    pub fn add_ai_requirement(&mut self, requirement: crate::ai::requirements::AiRequirement) {
         self.requirements.add_requirement(requirement);
     }
 
@@ -556,10 +506,7 @@ impl AgentCapabilityProfile {
     /// All existing requirements and provenance are preserved.
     ///
     /// The completeness status is propagated.
-    pub fn merge_requirements(
-        &mut self,
-        requirements: AiRequirements,
-    ) {
+    pub fn merge_requirements(&mut self, requirements: AiRequirements) {
         self.requirements.merge(requirements);
     }
 
@@ -585,23 +532,17 @@ impl AgentCapabilityProfile {
         for descriptor in &self.offers {
             descriptor
                 .validate()
-                .map_err(|source| {
-                    AgentCapabilitiesError::InvalidOffer {
-                        capability: descriptor
-                            .capability()
-                            .qualified_name(),
-                        source,
-                    }
+                .map_err(|source| AgentCapabilitiesError::InvalidOffer {
+                    capability: descriptor.capability().qualified_name(),
+                    source,
                 })?;
 
             let identity = descriptor.capability().qualified_name();
 
             if !identities.insert(identity.clone()) {
-                return Err(
-                    AgentCapabilitiesError::DuplicateOffer {
-                        capability: identity,
-                    },
-                );
+                return Err(AgentCapabilitiesError::DuplicateOffer {
+                    capability: identity,
+                });
             }
         }
 
@@ -618,9 +559,7 @@ impl AgentCapabilityProfile {
     ///
     /// Returns an error if one or more requirement sources remain
     /// unresolved.
-    pub fn ensure_complete(
-        &self,
-    ) -> AgentCapabilitiesResult<()> {
+    pub fn ensure_complete(&self) -> AgentCapabilitiesResult<()> {
         self.requirements
             .clone()
             .into_complete()
@@ -632,9 +571,7 @@ impl AgentCapabilityProfile {
     ///
     /// Use this when a downstream consumer requires a fully analyzed
     /// agent capability contract.
-    pub fn validate_complete(
-        &self,
-    ) -> AgentCapabilitiesResult<()> {
+    pub fn validate_complete(&self) -> AgentCapabilitiesResult<()> {
         self.validate()?;
         self.ensure_complete()
     }
@@ -657,17 +594,12 @@ impl AgentCapabilityProfile {
     /// - the profiles belong to different agents;
     /// - a duplicate capability offer exists;
     /// - a descriptor is invalid.
-    pub fn merge(
-        &mut self,
-        other: Self,
-    ) -> AgentCapabilitiesResult<()> {
+    pub fn merge(&mut self, other: Self) -> AgentCapabilitiesResult<()> {
         if self.agent_id != other.agent_id {
-            return Err(
-                AgentCapabilitiesError::AgentIdentityMismatch {
-                    expected: self.agent_id,
-                    actual: other.agent_id,
-                },
-            );
+            return Err(AgentCapabilitiesError::AgentIdentityMismatch {
+                expected: self.agent_id,
+                actual: other.agent_id,
+            });
         }
 
         // Validate before mutating the current profile.
@@ -675,13 +607,9 @@ impl AgentCapabilityProfile {
 
         for offer in &other.offers {
             if self.find_offer(offer.capability()).is_some() {
-                return Err(
-                    AgentCapabilitiesError::DuplicateOffer {
-                        capability: offer
-                            .capability()
-                            .qualified_name(),
-                    },
-                );
+                return Err(AgentCapabilitiesError::DuplicateOffer {
+                    capability: offer.capability().qualified_name(),
+                });
             }
         }
 
@@ -743,46 +671,29 @@ pub enum AgentCapabilitiesError {
 }
 
 impl fmt::Display for AgentCapabilitiesError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidOffer {
-                capability,
-                source,
-            } => write!(
+            Self::InvalidOffer { capability, source } => write!(
                 formatter,
                 "invalid capability offer `{capability}`: {source}"
             ),
 
-            Self::DuplicateOffer {
-                capability,
-            } => write!(
+            Self::DuplicateOffer { capability } => write!(
                 formatter,
                 "agent capability `{capability}` has already been declared"
             ),
 
-            Self::InvalidCapabilityIdentity {
-                source,
-            } => write!(
-                formatter,
-                "invalid agent capability identity: {source}"
-            ),
+            Self::InvalidCapabilityIdentity { source } => {
+                write!(formatter, "invalid agent capability identity: {source}")
+            }
 
-            Self::AgentIdentityMismatch {
-                expected,
-                actual,
-            } => write!(
+            Self::AgentIdentityMismatch { expected, actual } => write!(
                 formatter,
                 "agent capability profile identity mismatch: \
                  expected {expected}, received {actual}"
             ),
 
-            Self::Requirement(source) => write!(
-                formatter,
-                "agent requirement error: {source}"
-            ),
+            Self::Requirement(source) => write!(formatter, "agent requirement error: {source}"),
 
             Self::IncompleteRequirements(source) => write!(
                 formatter,
@@ -795,18 +706,13 @@ impl fmt::Display for AgentCapabilitiesError {
 impl Error for AgentCapabilitiesError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::InvalidOffer { source, .. }
-            | Self::InvalidCapabilityIdentity { source } => {
+            Self::InvalidOffer { source, .. } | Self::InvalidCapabilityIdentity { source } => {
                 Some(source)
             }
 
-            Self::Requirement(source)
-            | Self::IncompleteRequirements(source) => {
-                Some(source)
-            }
+            Self::Requirement(source) | Self::IncompleteRequirements(source) => Some(source),
 
-            Self::DuplicateOffer { .. }
-            | Self::AgentIdentityMismatch { .. } => None,
+            Self::DuplicateOffer { .. } | Self::AgentIdentityMismatch { .. } => None,
         }
     }
 }
@@ -820,18 +726,14 @@ mod tests {
     use super::*;
 
     fn agent_id(value: u128) -> AiAgentId {
-        AiAgentId::new(value)
-            .expect("valid agent identity")
+        AiAgentId::new(value).expect("valid agent identity")
     }
 
     fn category(value: &str) -> AiCapabilityCategory {
-        AiCapabilityCategory::new(value)
-            .expect("valid capability category")
+        AiCapabilityCategory::new(value).expect("valid capability category")
     }
 
-    fn ai_offer(
-        name: &str,
-    ) -> AiCapabilityDescriptor {
+    fn ai_offer(name: &str) -> AiCapabilityDescriptor {
         AiCapabilityDescriptor::for_ai(
             name,
             category("agent_computation"),
@@ -859,8 +761,7 @@ mod tests {
             .add_offer(ai_offer("inference"))
             .expect("valid offer");
 
-        let identity = ai_capability_id("inference")
-            .expect("valid identity");
+        let identity = ai_capability_id("inference").expect("valid identity");
 
         assert!(profile.find_offer(&identity).is_some());
         assert_eq!(profile.offers().len(), 1);
@@ -881,11 +782,7 @@ mod tests {
     fn supports_external_domain_capabilities() {
         let mut profile = AgentCapabilityProfile::new(agent_id(1));
 
-        let identity = CapabilityId::new(
-            "quantum",
-            "computation",
-        )
-        .expect("valid capability");
+        let identity = CapabilityId::new("quantum", "computation").expect("valid capability");
 
         let descriptor = AiCapabilityDescriptor::new(
             identity.clone(),
@@ -924,8 +821,7 @@ mod tests {
             .add_offer(ai_offer("planning"))
             .expect("valid offer");
 
-        let identity = ai_capability_id("planning")
-            .expect("valid identity");
+        let identity = ai_capability_id("planning").expect("valid identity");
 
         assert!(profile.remove_offer(&identity).is_some());
         assert!(profile.find_offer(&identity).is_none());
@@ -936,10 +832,7 @@ mod tests {
         let mut profile = AgentCapabilityProfile::new(agent_id(1));
 
         profile
-            .require_ai_capability(
-                "inference",
-                CapabilityStrength::Required,
-            )
+            .require_ai_capability("inference", CapabilityStrength::Required)
             .expect("valid requirement");
 
         let requirements = profile.requirements();
@@ -957,10 +850,7 @@ mod tests {
         let mut profile = AgentCapabilityProfile::new(agent_id(1));
 
         profile
-            .require_ai_capability(
-                "accelerated_inference",
-                CapabilityStrength::Preferred,
-            )
+            .require_ai_capability("accelerated_inference", CapabilityStrength::Preferred)
             .expect("valid preference");
 
         assert_eq!(
@@ -974,46 +864,29 @@ mod tests {
         let mut profile = AgentCapabilityProfile::new(agent_id(1));
 
         profile
-            .require_ai_capability(
-                "distributed_execution",
-                CapabilityStrength::Allowed,
-            )
+            .require_ai_capability("distributed_execution", CapabilityStrength::Allowed)
             .expect("allowed capability");
 
         profile
-            .require_ai_capability(
-                "untrusted_execution",
-                CapabilityStrength::Forbidden,
-            )
+            .require_ai_capability("untrusted_execution", CapabilityStrength::Forbidden)
             .expect("forbidden capability");
 
         let requirements = profile.requirements().capabilities();
 
         assert_eq!(requirements.len(), 2);
 
-        assert_eq!(
-            requirements[0].strength(),
-            CapabilityStrength::Allowed
-        );
+        assert_eq!(requirements[0].strength(), CapabilityStrength::Allowed);
 
-        assert_eq!(
-            requirements[1].strength(),
-            CapabilityStrength::Forbidden
-        );
+        assert_eq!(requirements[1].strength(), CapabilityStrength::Forbidden);
     }
 
     #[test]
     fn invalid_capability_names_are_rejected() {
         let mut profile = AgentCapabilityProfile::new(agent_id(1));
 
-        assert!(
-            profile
-                .require_ai_capability(
-                    "",
-                    CapabilityStrength::Required,
-                )
-                .is_err()
-        );
+        assert!(profile
+            .require_ai_capability("", CapabilityStrength::Required,)
+            .is_err());
     }
 
     #[test]
@@ -1021,9 +894,7 @@ mod tests {
         let mut profile = AgentCapabilityProfile::new(agent_id(1));
 
         profile
-            .mark_analysis_incomplete(
-                "An agent capability annotation remains unresolved",
-            )
+            .mark_analysis_incomplete("An agent capability annotation remains unresolved")
             .expect("valid incomplete reason");
 
         assert!(!profile.is_analysis_complete());
@@ -1057,19 +928,14 @@ mod tests {
         let mut first = AgentCapabilityProfile::new(agent_id(1));
         let mut second = AgentCapabilityProfile::new(agent_id(1));
 
-        first
-            .add_offer(ai_offer("reasoning"))
-            .expect("first offer");
+        first.add_offer(ai_offer("reasoning")).expect("first offer");
 
         second
             .add_offer(ai_offer("planning"))
             .expect("second offer");
 
         second
-            .require_ai_capability(
-                "inference",
-                CapabilityStrength::Required,
-            )
+            .require_ai_capability("inference", CapabilityStrength::Required)
             .expect("requirement");
 
         first.merge(second).expect("valid merge");
@@ -1083,9 +949,7 @@ mod tests {
         let mut first = AgentCapabilityProfile::new(agent_id(1));
         let mut second = AgentCapabilityProfile::new(agent_id(1));
 
-        first
-            .add_offer(ai_offer("reasoning"))
-            .expect("first offer");
+        first.add_offer(ai_offer("reasoning")).expect("first offer");
 
         second
             .add_offer(ai_offer("reasoning"))

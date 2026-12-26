@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -99,12 +98,7 @@
 //! substitute for a future verified conversion from a distinct IR.
 
 use crate::zuir::ir::{
-    ZuirBlock,
-    ZuirFunction,
-    ZuirModule,
-    ZuirOperation,
-    ZuirProgram,
-    ZuirRegion,
+    ZuirBlock, ZuirFunction, ZuirModule, ZuirOperation, ZuirProgram, ZuirRegion,
 };
 
 /// Marks a type whose representation is already owned by canonical ZUIR.

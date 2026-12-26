@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -307,7 +306,6 @@
 //! New computational domains and relationship types must not require
 //! changing this composition root merely to become representable.
 
-
 // ============================================================================
 // CHILD MODULES
 // ============================================================================
@@ -350,7 +348,6 @@ pub mod transformation;
 /// Does not replace frontend or domain-specific verification.
 pub mod validation;
 
-
 // ============================================================================
 // MODULE API VERSION
 // ============================================================================
@@ -362,119 +359,74 @@ pub mod validation;
 pub const COMPILATION_GRAPH_API_VERSION: u16 = 1;
 
 /// Canonical module name.
-pub const COMPILATION_GRAPH_MODULE_NAME: &str =
-    "zamani.compiler.graph";
-
+pub const COMPILATION_GRAPH_MODULE_NAME: &str = "zamani.compiler.graph";
 
 // ============================================================================
 // MODEL EXPORTS
 // ============================================================================
 
 pub use model::{
-    CanonicalEntityRef,
-    CompilationGraph,
-    CompilationGraphId,
-    CompilationGraphNode,
-    CompilationGraphNodeId,
-    CompilationGraphNodeKind,
-    GraphModelError,
-    GraphModelResult,
-    COMPILATION_GRAPH_MODEL_API_VERSION,
-    COMPILATION_GRAPH_SCHEMA_VERSION,
+    CanonicalEntityRef, CompilationGraph, CompilationGraphId, CompilationGraphNode,
+    CompilationGraphNodeId, CompilationGraphNodeKind, GraphModelError, GraphModelResult,
+    COMPILATION_GRAPH_MODEL_API_VERSION, COMPILATION_GRAPH_SCHEMA_VERSION,
 };
-
 
 // ============================================================================
 // EDGE EXPORTS
 // ============================================================================
 
 pub use edges::{
-    CompilationGraphEdge,
-    CompilationGraphEdgeId,
-    CompilationGraphEdgeKind,
-    CompilationGraphEdgeSet,
-    GraphEdgesError,
-    GraphEdgesResult,
-    COMPILATION_GRAPH_EDGES_API_VERSION,
-    COMPILATION_GRAPH_EDGES_SCHEMA_VERSION,
+    CompilationGraphEdge, CompilationGraphEdgeId, CompilationGraphEdgeKind,
+    CompilationGraphEdgeSet, GraphEdgesError, GraphEdgesResult,
+    COMPILATION_GRAPH_EDGES_API_VERSION, COMPILATION_GRAPH_EDGES_SCHEMA_VERSION,
 };
-
 
 // ============================================================================
 // BUILDER EXPORTS
 // ============================================================================
 
 pub use builder::{
-    BuiltCompilationGraph,
-    CompilationGraphBuilder,
-    GraphBuilderConfig,
-    GraphBuilderError,
-    GraphBuilderResult,
-    COMPILATION_GRAPH_BUILDER_API_VERSION,
+    BuiltCompilationGraph, CompilationGraphBuilder, GraphBuilderConfig, GraphBuilderError,
+    GraphBuilderResult, COMPILATION_GRAPH_BUILDER_API_VERSION,
 };
-
 
 // ============================================================================
 // VALIDATION EXPORTS
 // ============================================================================
 
 pub use validation::{
-    CompilationGraphSemanticResolver,
-    CompilationGraphValidationReport,
-    CompilationGraphValidator,
-    GraphValidationError,
-    GraphValidationResult,
-    validate_compilation_graph,
-    validate_compilation_graph_with_resolver,
-    COMPILATION_GRAPH_VALIDATION_API_VERSION,
+    validate_compilation_graph, validate_compilation_graph_with_resolver,
+    CompilationGraphSemanticResolver, CompilationGraphValidationReport, CompilationGraphValidator,
+    GraphValidationError, GraphValidationResult, COMPILATION_GRAPH_VALIDATION_API_VERSION,
     COMPILATION_GRAPH_VALIDATION_SCHEMA_VERSION,
 };
-
 
 // ============================================================================
 // SNAPSHOT EXPORTS
 // ============================================================================
 
 pub use snapshot::{
-    CompilationGraphSnapshot,
-    GraphSnapshotError,
-    GraphSnapshotResult,
-    COMPILATION_GRAPH_SNAPSHOT_API_VERSION,
-    COMPILATION_GRAPH_SNAPSHOT_SCHEMA_VERSION,
+    CompilationGraphSnapshot, GraphSnapshotError, GraphSnapshotResult,
+    COMPILATION_GRAPH_SNAPSHOT_API_VERSION, COMPILATION_GRAPH_SNAPSHOT_SCHEMA_VERSION,
 };
-
 
 // ============================================================================
 // TRANSFORMATION EXPORTS
 // ============================================================================
 
 pub use transformation::{
-    GraphEdit,
-    GraphTransformation,
-    GraphTransformationError,
-    GraphTransformationResult,
-    TransformedCompilationGraph,
-    COMPILATION_GRAPH_TRANSFORMATION_API_VERSION,
+    GraphEdit, GraphTransformation, GraphTransformationError, GraphTransformationResult,
+    TransformedCompilationGraph, COMPILATION_GRAPH_TRANSFORMATION_API_VERSION,
 };
-
 
 // ============================================================================
 // CANONICAL DEPENDENCY INTEGRATION EXPORTS
 // ============================================================================
 
 pub use dependency::{
-    DependencyGraph,
-    DEPENDENCY_GRAPH_API_VERSION,
-    DEPENDENCY_GRAPH_MODULE_NAME,
-    GraphBuilder,
-    GraphEdge,
-    GraphEdgeKind,
-    GraphError,
-    GraphUnit,
-    GraphUnitId,
-    GraphUnitKind,
+    DependencyGraph, GraphBuilder, GraphEdge, GraphEdgeKind, GraphError, GraphUnit, GraphUnitId,
+    GraphUnitKind, DEPENDENCY_GRAPH_API_VERSION, DEPENDENCY_GRAPH_MODULE_NAME,
 };
-
 
 // ============================================================================
 // PUBLIC API TESTS
@@ -511,10 +463,7 @@ mod tests {
     /// The public module identity must remain stable.
     #[test]
     fn graph_module_identity_is_stable() {
-        assert_eq!(
-            COMPILATION_GRAPH_MODULE_NAME,
-            "zamani.compiler.graph"
-        );
+        assert_eq!(COMPILATION_GRAPH_MODULE_NAME, "zamani.compiler.graph");
     }
 
     /// The canonical dependency integration must remain separately
@@ -559,8 +508,6 @@ mod tests {
     fn semantic_validation_is_an_explicit_contract() {
         fn accepts_resolver<T: CompilationGraphSemanticResolver>(_: &T) {}
 
-        let _ = accepts_resolver::<
-            dyn CompilationGraphSemanticResolver
-        >;
+        let _ = accepts_resolver::<dyn CompilationGraphSemanticResolver>;
     }
 }

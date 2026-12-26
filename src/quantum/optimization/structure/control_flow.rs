@@ -210,16 +210,9 @@
 use std::fmt;
 use std::ops::Range;
 
-use super::block::{
-    BlockDescriptor,
-    BlockId,
-    BlockKind,
-};
+use super::block::{BlockDescriptor, BlockId, BlockKind};
 
-use crate::quantum::optimization::circuit::{
-    OperationId,
-    RegionId,
-};
+use crate::quantum::optimization::circuit::{OperationId, RegionId};
 
 // ============================================================================
 // Public result type
@@ -348,10 +341,7 @@ impl ControlFlowNodeKind {
     /// Returns true when the node represents a branch.
     #[must_use]
     pub const fn is_branch(self) -> bool {
-        matches!(
-            self,
-            Self::ConditionalBranch | Self::ConditionalDispatch
-        )
+        matches!(self, Self::ConditionalBranch | Self::ConditionalDispatch)
     }
 
     /// Returns true when the node represents a merge.
@@ -365,10 +355,7 @@ impl ControlFlowNodeKind {
     pub const fn is_loop(self) -> bool {
         matches!(
             self,
-            Self::LoopHeader
-                | Self::LoopBody
-                | Self::LoopCondition
-                | Self::LoopExit
+            Self::LoopHeader | Self::LoopBody | Self::LoopCondition | Self::LoopExit
         )
     }
 
@@ -439,9 +426,7 @@ impl ControlFlowEdgeKind {
     pub const fn is_branch(self) -> bool {
         matches!(
             self,
-            Self::BranchTrue
-                | Self::BranchFalse
-                | Self::BranchCase
+            Self::BranchTrue | Self::BranchFalse | Self::BranchCase
         )
     }
 
@@ -460,12 +445,7 @@ impl ControlFlowEdgeKind {
     /// Returns whether traversing this edge changes the iteration of a loop.
     #[must_use]
     pub const fn is_loop_related(self) -> bool {
-        matches!(
-            self,
-            Self::LoopEntry
-                | Self::LoopBack
-                | Self::LoopExit
-        )
+        matches!(self, Self::LoopEntry | Self::LoopBack | Self::LoopExit)
     }
 }
 
@@ -583,8 +563,7 @@ impl ControlCondition {
 
         while let Some(condition) = stack.pop() {
             match condition {
-                Self::BitSet { bit: value }
-                | Self::BitClear { bit: value } => {
+                Self::BitSet { bit: value } | Self::BitClear { bit: value } => {
                     if *value == bit {
                         return true;
                     }
@@ -688,30 +667,21 @@ impl ControlFlowSource {
 
     /// Associates a region.
     #[must_use]
-    pub const fn with_region(
-        mut self,
-        region: RegionId,
-    ) -> Self {
+    pub const fn with_region(mut self, region: RegionId) -> Self {
         self.region = Some(region);
         self
     }
 
     /// Associates the first operation.
     #[must_use]
-    pub const fn with_first_operation(
-        mut self,
-        operation: OperationId,
-    ) -> Self {
+    pub const fn with_first_operation(mut self, operation: OperationId) -> Self {
         self.first_operation = Some(operation);
         self
     }
 
     /// Associates the exclusive final operation.
     #[must_use]
-    pub const fn with_end_operation(
-        mut self,
-        operation: OperationId,
-    ) -> Self {
+    pub const fn with_end_operation(mut self, operation: OperationId) -> Self {
         self.end_operation = Some(operation);
         self
     }
@@ -789,29 +759,23 @@ impl ControlFlowNode {
     pub fn straight_line(block: BlockDescriptor) -> Self {
         let mut node = Self::new(ControlFlowNodeKind::StraightLine);
         node.source = ControlFlowSource::from_block(block.id());
-        node.optimization_barrier = !block.is_optimizable()
-            || !block.kind().permits_unitary_local_rewrites();
+        node.optimization_barrier =
+            !block.is_optimizable() || !block.kind().permits_unitary_local_rewrites();
         node
     }
 
     /// Creates a conditional dispatch node.
     #[must_use]
-    pub fn conditional_dispatch(
-        condition: ControlCondition,
-    ) -> Self {
-        let mut node =
-            Self::new(ControlFlowNodeKind::ConditionalDispatch);
+    pub fn conditional_dispatch(condition: ControlCondition) -> Self {
+        let mut node = Self::new(ControlFlowNodeKind::ConditionalDispatch);
         node.condition = Some(condition);
         node
     }
 
     /// Creates a conditional branch node.
     #[must_use]
-    pub fn conditional_branch(
-        condition: ControlCondition,
-    ) -> Self {
-        let mut node =
-            Self::new(ControlFlowNodeKind::ConditionalBranch);
+    pub fn conditional_branch(condition: ControlCondition) -> Self {
+        let mut node = Self::new(ControlFlowNodeKind::ConditionalBranch);
         node.condition = Some(condition);
         node
     }
@@ -825,8 +789,7 @@ impl ControlFlowNode {
     /// Creates a loop header.
     #[must_use]
     pub fn loop_header(loop_id: u64) -> Self {
-        let mut node =
-            Self::new(ControlFlowNodeKind::LoopHeader);
+        let mut node = Self::new(ControlFlowNodeKind::LoopHeader);
         node.loop_id = Some(loop_id);
         node
     }
@@ -834,20 +797,15 @@ impl ControlFlowNode {
     /// Creates a loop body.
     #[must_use]
     pub fn loop_body(loop_id: u64) -> Self {
-        let mut node =
-            Self::new(ControlFlowNodeKind::LoopBody);
+        let mut node = Self::new(ControlFlowNodeKind::LoopBody);
         node.loop_id = Some(loop_id);
         node
     }
 
     /// Creates a loop condition.
     #[must_use]
-    pub fn loop_condition(
-        loop_id: u64,
-        condition: ControlCondition,
-    ) -> Self {
-        let mut node =
-            Self::new(ControlFlowNodeKind::LoopCondition);
+    pub fn loop_condition(loop_id: u64, condition: ControlCondition) -> Self {
+        let mut node = Self::new(ControlFlowNodeKind::LoopCondition);
         node.loop_id = Some(loop_id);
         node.condition = Some(condition);
         node
@@ -856,38 +814,28 @@ impl ControlFlowNode {
     /// Creates a loop exit.
     #[must_use]
     pub fn loop_exit(loop_id: u64) -> Self {
-        let mut node =
-            Self::new(ControlFlowNodeKind::LoopExit);
+        let mut node = Self::new(ControlFlowNodeKind::LoopExit);
         node.loop_id = Some(loop_id);
         node
     }
 
     /// Assigns the invocation-local node ID.
     #[must_use]
-    pub const fn with_id(
-        mut self,
-        id: ControlFlowNodeId,
-    ) -> Self {
+    pub const fn with_id(mut self, id: ControlFlowNodeId) -> Self {
         self.id = id;
         self
     }
 
     /// Associates source metadata.
     #[must_use]
-    pub const fn with_source(
-        mut self,
-        source: ControlFlowSource,
-    ) -> Self {
+    pub const fn with_source(mut self, source: ControlFlowSource) -> Self {
         self.source = source;
         self
     }
 
     /// Associates a nesting depth.
     #[must_use]
-    pub const fn with_depth(
-        mut self,
-        depth: usize,
-    ) -> Self {
+    pub const fn with_depth(mut self, depth: usize) -> Self {
         self.depth = depth;
         self
     }
@@ -897,10 +845,7 @@ impl ControlFlowNode {
     /// Unmarking is only a structural declaration. Transformation passes still
     /// need to prove semantic legality.
     #[must_use]
-    pub const fn with_optimization_barrier(
-        mut self,
-        barrier: bool,
-    ) -> Self {
+    pub const fn with_optimization_barrier(mut self, barrier: bool) -> Self {
         self.optimization_barrier = barrier;
         self
     }
@@ -966,10 +911,7 @@ pub struct ControlFlowEdge {
 impl ControlFlowEdge {
     /// Creates an unconditional normal edge.
     #[must_use]
-    pub const fn normal(
-        from: ControlFlowNodeId,
-        to: ControlFlowNodeId,
-    ) -> Self {
+    pub const fn normal(from: ControlFlowNodeId, to: ControlFlowNodeId) -> Self {
         Self {
             id: ControlFlowEdgeId::new(0),
             from,
@@ -1016,10 +958,7 @@ impl ControlFlowEdge {
 
     /// Creates a join edge.
     #[must_use]
-    pub const fn join(
-        from: ControlFlowNodeId,
-        to: ControlFlowNodeId,
-    ) -> Self {
+    pub const fn join(from: ControlFlowNodeId, to: ControlFlowNodeId) -> Self {
         Self {
             id: ControlFlowEdgeId::new(0),
             from,
@@ -1032,11 +971,7 @@ impl ControlFlowEdge {
 
     /// Creates a loop-entry edge.
     #[must_use]
-    pub fn loop_entry(
-        from: ControlFlowNodeId,
-        to: ControlFlowNodeId,
-        loop_id: u64,
-    ) -> Self {
+    pub fn loop_entry(from: ControlFlowNodeId, to: ControlFlowNodeId, loop_id: u64) -> Self {
         Self {
             id: ControlFlowEdgeId::new(0),
             from,
@@ -1049,11 +984,7 @@ impl ControlFlowEdge {
 
     /// Creates a loop back-edge.
     #[must_use]
-    pub fn loop_back(
-        from: ControlFlowNodeId,
-        to: ControlFlowNodeId,
-        loop_id: u64,
-    ) -> Self {
+    pub fn loop_back(from: ControlFlowNodeId, to: ControlFlowNodeId, loop_id: u64) -> Self {
         Self {
             id: ControlFlowEdgeId::new(0),
             from,
@@ -1066,11 +997,7 @@ impl ControlFlowEdge {
 
     /// Creates a loop-exit edge.
     #[must_use]
-    pub fn loop_exit(
-        from: ControlFlowNodeId,
-        to: ControlFlowNodeId,
-        loop_id: u64,
-    ) -> Self {
+    pub fn loop_exit(from: ControlFlowNodeId, to: ControlFlowNodeId, loop_id: u64) -> Self {
         Self {
             id: ControlFlowEdgeId::new(0),
             from,
@@ -1083,11 +1010,7 @@ impl ControlFlowEdge {
 
     /// Creates an arbitrary edge.
     #[must_use]
-    pub fn new(
-        from: ControlFlowNodeId,
-        to: ControlFlowNodeId,
-        kind: ControlFlowEdgeKind,
-    ) -> Self {
+    pub fn new(from: ControlFlowNodeId, to: ControlFlowNodeId, kind: ControlFlowEdgeKind) -> Self {
         Self {
             id: ControlFlowEdgeId::new(0),
             from,
@@ -1100,30 +1023,21 @@ impl ControlFlowEdge {
 
     /// Associates an edge condition.
     #[must_use]
-    pub fn with_condition(
-        mut self,
-        condition: ControlCondition,
-    ) -> Self {
+    pub fn with_condition(mut self, condition: ControlCondition) -> Self {
         self.condition = Some(condition);
         self
     }
 
     /// Associates a loop identifier.
     #[must_use]
-    pub const fn with_loop_id(
-        mut self,
-        loop_id: u64,
-    ) -> Self {
+    pub const fn with_loop_id(mut self, loop_id: u64) -> Self {
         self.loop_id = Some(loop_id);
         self
     }
 
     /// Assigns the invocation-local edge ID.
     #[must_use]
-    pub const fn with_id(
-        mut self,
-        id: ControlFlowEdgeId,
-    ) -> Self {
+    pub const fn with_id(mut self, id: ControlFlowEdgeId) -> Self {
         self.id = id;
         self
     }
@@ -1300,33 +1214,18 @@ pub enum ControlFlowError {
 }
 
 impl fmt::Display for ControlFlowError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingEntry => {
-                formatter.write_str(
-                    "control-flow graph has no entry node",
-                )
-            }
+            Self::MissingEntry => formatter.write_str("control-flow graph has no entry node"),
 
             Self::MultipleEntries => {
-                formatter.write_str(
-                    "control-flow graph has multiple entry nodes",
-                )
+                formatter.write_str("control-flow graph has multiple entry nodes")
             }
 
-            Self::MissingExit => {
-                formatter.write_str(
-                    "control-flow graph has no exit node",
-                )
-            }
+            Self::MissingExit => formatter.write_str("control-flow graph has no exit node"),
 
             Self::MultipleExits => {
-                formatter.write_str(
-                    "control-flow graph has multiple exit nodes",
-                )
+                formatter.write_str("control-flow graph has multiple exit nodes")
             }
 
             Self::UnknownNode { node } => {
@@ -1358,40 +1257,25 @@ impl fmt::Display for ControlFlowError {
             }
 
             Self::MissingBranchCondition { node } => {
-                write!(
-                    formatter,
-                    "branch node {node} has no condition"
-                )
+                write!(formatter, "branch node {node} has no condition")
             }
 
             Self::MissingLoopId { edge } => {
-                write!(
-                    formatter,
-                    "loop edge {edge} has no loop identifier"
-                )
+                write!(formatter, "loop edge {edge} has no loop identifier")
             }
 
             Self::InvalidLoopTarget { edge } => {
-                write!(
-                    formatter,
-                    "loop back-edge {edge} has an invalid target"
-                )
+                write!(formatter, "loop back-edge {edge} has an invalid target")
             }
 
-            Self::InvalidBranchStructure {
-                node,
-                outgoing,
-            } => {
+            Self::InvalidBranchStructure { node, outgoing } => {
                 write!(
                     formatter,
                     "branch node {node} has invalid outgoing-edge count {outgoing}"
                 )
             }
 
-            Self::InvalidMergeStructure {
-                node,
-                incoming,
-            } => {
+            Self::InvalidMergeStructure { node, incoming } => {
                 write!(
                     formatter,
                     "merge node {node} has invalid incoming-edge count {incoming}"
@@ -1399,10 +1283,7 @@ impl fmt::Display for ControlFlowError {
             }
 
             Self::UnreachableNode { node } => {
-                write!(
-                    formatter,
-                    "control-flow node {node} is unreachable"
-                )
+                write!(formatter, "control-flow node {node} is unreachable")
             }
 
             Self::InvalidLoopStructure { loop_id } => {
@@ -1420,10 +1301,7 @@ impl fmt::Display for ControlFlowError {
             }
 
             Self::InvalidOperationRange { start, end } => {
-                write!(
-                    formatter,
-                    "invalid operation range {start}..{end}"
-                )
+                write!(formatter, "invalid operation range {start}..{end}")
             }
 
             Self::ArithmeticOverflow { calculation } => {
@@ -1445,9 +1323,7 @@ impl fmt::Display for ControlFlowError {
             }
 
             Self::BuilderConsumed => {
-                formatter.write_str(
-                    "control-flow graph builder has already been consumed",
-                )
+                formatter.write_str("control-flow graph builder has already been consumed")
             }
 
             Self::MissingNodeForOperation { operation } => {
@@ -1496,17 +1372,9 @@ impl ControlFlowGraph {
         entry: ControlFlowNodeId,
         exit: ControlFlowNodeId,
     ) -> ControlFlowResult<Self> {
-        let outgoing = build_adjacency(
-            nodes.len(),
-            &edges,
-            true,
-        )?;
+        let outgoing = build_adjacency(nodes.len(), &edges, true)?;
 
-        let incoming = build_adjacency(
-            nodes.len(),
-            &edges,
-            false,
-        )?;
+        let incoming = build_adjacency(nodes.len(), &edges, false)?;
 
         let graph = Self {
             nodes,
@@ -1548,19 +1416,13 @@ impl ControlFlowGraph {
 
     /// Returns a node.
     #[must_use]
-    pub fn node(
-        &self,
-        id: ControlFlowNodeId,
-    ) -> Option<&ControlFlowNode> {
+    pub fn node(&self, id: ControlFlowNodeId) -> Option<&ControlFlowNode> {
         self.nodes.get(id.index())
     }
 
     /// Returns an edge.
     #[must_use]
-    pub fn edge(
-        &self,
-        id: ControlFlowEdgeId,
-    ) -> Option<&ControlFlowEdge> {
+    pub fn edge(&self, id: ControlFlowEdgeId) -> Option<&ControlFlowEdge> {
         self.edges.get(id.index())
     }
 
@@ -1578,61 +1440,37 @@ impl ControlFlowGraph {
 
     /// Returns outgoing edge IDs.
     #[must_use]
-    pub fn outgoing_edges(
-        &self,
-        node: ControlFlowNodeId,
-    ) -> Option<&[ControlFlowEdgeId]> {
-        self.outgoing
-            .get(node.index())
-            .map(Vec::as_slice)
+    pub fn outgoing_edges(&self, node: ControlFlowNodeId) -> Option<&[ControlFlowEdgeId]> {
+        self.outgoing.get(node.index()).map(Vec::as_slice)
     }
 
     /// Returns incoming edge IDs.
     #[must_use]
-    pub fn incoming_edges(
-        &self,
-        node: ControlFlowNodeId,
-    ) -> Option<&[ControlFlowEdgeId]> {
-        self.incoming
-            .get(node.index())
-            .map(Vec::as_slice)
+    pub fn incoming_edges(&self, node: ControlFlowNodeId) -> Option<&[ControlFlowEdgeId]> {
+        self.incoming.get(node.index()).map(Vec::as_slice)
     }
 
     /// Returns outgoing successor nodes.
-    pub fn successors(
-        &self,
-        node: ControlFlowNodeId,
-    ) -> Vec<ControlFlowNodeId> {
+    pub fn successors(&self, node: ControlFlowNodeId) -> Vec<ControlFlowNodeId> {
         self.outgoing
             .get(node.index())
             .map(|edges| {
                 edges
                     .iter()
-                    .filter_map(|edge_id| {
-                        self.edge(*edge_id).map(
-                            |edge| edge.to(),
-                        )
-                    })
+                    .filter_map(|edge_id| self.edge(*edge_id).map(|edge| edge.to()))
                     .collect()
             })
             .unwrap_or_default()
     }
 
     /// Returns incoming predecessor nodes.
-    pub fn predecessors(
-        &self,
-        node: ControlFlowNodeId,
-    ) -> Vec<ControlFlowNodeId> {
+    pub fn predecessors(&self, node: ControlFlowNodeId) -> Vec<ControlFlowNodeId> {
         self.incoming
             .get(node.index())
             .map(|edges| {
                 edges
                     .iter()
-                    .filter_map(|edge_id| {
-                        self.edge(*edge_id).map(
-                            |edge| edge.from(),
-                        )
-                    })
+                    .filter_map(|edge_id| self.edge(*edge_id).map(|edge| edge.from()))
                     .collect()
             })
             .unwrap_or_default()
@@ -1640,72 +1478,45 @@ impl ControlFlowGraph {
 
     /// Returns whether a node is a transformation barrier.
     #[must_use]
-    pub fn is_transformation_barrier(
-        &self,
-        node: ControlFlowNodeId,
-    ) -> bool {
+    pub fn is_transformation_barrier(&self, node: ControlFlowNodeId) -> bool {
         self.node(node)
             .map(ControlFlowNode::is_optimization_barrier)
             .unwrap_or(true)
     }
 
     /// Returns all branch nodes.
-    pub fn branch_nodes(
-        &self,
-    ) -> impl Iterator<Item = &ControlFlowNode> {
-        self.nodes
-            .iter()
-            .filter(|node| node.kind().is_branch())
+    pub fn branch_nodes(&self) -> impl Iterator<Item = &ControlFlowNode> {
+        self.nodes.iter().filter(|node| node.kind().is_branch())
     }
 
     /// Returns all loop nodes.
-    pub fn loop_nodes(
-        &self,
-    ) -> impl Iterator<Item = &ControlFlowNode> {
-        self.nodes
-            .iter()
-            .filter(|node| node.kind().is_loop())
+    pub fn loop_nodes(&self) -> impl Iterator<Item = &ControlFlowNode> {
+        self.nodes.iter().filter(|node| node.kind().is_loop())
     }
 
     /// Returns all merge nodes.
-    pub fn merge_nodes(
-        &self,
-    ) -> impl Iterator<Item = &ControlFlowNode> {
-        self.nodes
-            .iter()
-            .filter(|node| node.kind().is_merge())
+    pub fn merge_nodes(&self) -> impl Iterator<Item = &ControlFlowNode> {
+        self.nodes.iter().filter(|node| node.kind().is_merge())
     }
 
     /// Returns nodes associated with an optimizer block.
-    pub fn nodes_for_block(
-        &self,
-        block: BlockId,
-    ) -> impl Iterator<Item = &ControlFlowNode> {
-        self.nodes.iter().filter(move |node| {
-            node.source().block() == Some(block)
-        })
+    pub fn nodes_for_block(&self, block: BlockId) -> impl Iterator<Item = &ControlFlowNode> {
+        self.nodes
+            .iter()
+            .filter(move |node| node.source().block() == Some(block))
     }
 
     /// Returns nodes associated with an operation.
-    pub fn node_for_operation(
-        &self,
-        operation: OperationId,
-    ) -> Option<&ControlFlowNode> {
+    pub fn node_for_operation(&self, operation: OperationId) -> Option<&ControlFlowNode> {
         self.nodes.iter().find(|node| {
             let source = node.source();
 
-            match (
-                source.first_operation(),
-                source.end_operation(),
-            ) {
+            match (source.first_operation(), source.end_operation()) {
                 (Some(start), Some(end)) => {
-                    operation.index() >= start.index()
-                        && operation.index() < end.index()
+                    operation.index() >= start.index() && operation.index() < end.index()
                 }
 
-                (Some(start), None) => {
-                    operation.index() == start.index()
-                }
+                (Some(start), None) => operation.index() == start.index(),
 
                 _ => false,
             }
@@ -1715,11 +1526,8 @@ impl ControlFlowGraph {
     /// Performs deterministic breadth-first traversal.
     ///
     /// No recursion is used.
-    pub fn reachable_from_entry(
-        &self,
-    ) -> Vec<ControlFlowNodeId> {
-        let mut visited =
-            vec![false; self.nodes.len()];
+    pub fn reachable_from_entry(&self) -> Vec<ControlFlowNodeId> {
+        let mut visited = vec![false; self.nodes.len()];
         let mut queue = Vec::new();
         let mut result = Vec::new();
 
@@ -1734,9 +1542,7 @@ impl ControlFlowGraph {
 
             result.push(node);
 
-            if let Some(edges) =
-                self.outgoing.get(node.index())
-            {
+            if let Some(edges) = self.outgoing.get(node.index()) {
                 for edge_id in edges {
                     if let Some(edge) = self.edge(*edge_id) {
                         let target = edge.to();
@@ -1756,8 +1562,7 @@ impl ControlFlowGraph {
     /// Returns true when every graph node is reachable from entry.
     #[must_use]
     pub fn is_fully_reachable(&self) -> bool {
-        self.reachable_from_entry().len()
-            == self.nodes.len()
+        self.reachable_from_entry().len() == self.nodes.len()
     }
 
     /// Validates the complete graph.
@@ -1796,38 +1601,23 @@ impl ControlFlowGraph {
 
         for node in &self.nodes {
             if node.id().index() >= self.nodes.len() {
-                return Err(
-                    ControlFlowError::UnknownNode {
-                        node: node.id(),
-                    },
-                );
+                return Err(ControlFlowError::UnknownNode { node: node.id() });
             }
 
-            if let (
-                Some(start),
-                Some(end),
-            ) = (
+            if let (Some(start), Some(end)) = (
                 node.source().first_operation(),
                 node.source().end_operation(),
             ) {
                 if start.index() > end.index() {
-                    return Err(
-                        ControlFlowError::InvalidOperationRange {
-                            start: start.index(),
-                            end: end.index(),
-                        },
-                    );
+                    return Err(ControlFlowError::InvalidOperationRange {
+                        start: start.index(),
+                        end: end.index(),
+                    });
                 }
             }
 
-            if node.kind().is_branch()
-                && node.condition().is_none()
-            {
-                return Err(
-                    ControlFlowError::MissingBranchCondition {
-                        node: node.id(),
-                    },
-                );
+            if node.kind().is_branch() && node.condition().is_none() {
+                return Err(ControlFlowError::MissingBranchCondition { node: node.id() });
             }
         }
 
@@ -1836,51 +1626,26 @@ impl ControlFlowGraph {
             let to = edge.to();
 
             if from.index() >= self.nodes.len() {
-                return Err(
-                    ControlFlowError::UnknownNode {
-                        node: from,
-                    },
-                );
+                return Err(ControlFlowError::UnknownNode { node: from });
             }
 
             if to.index() >= self.nodes.len() {
-                return Err(
-                    ControlFlowError::UnknownNode {
-                        node: to,
-                    },
-                );
+                return Err(ControlFlowError::UnknownNode { node: to });
             }
 
-            if from == to
-                && !edge.kind().is_loop_back()
-            {
-                return Err(
-                    ControlFlowError::SelfEdge {
-                        edge: edge.id(),
-                    },
-                );
+            if from == to && !edge.kind().is_loop_back() {
+                return Err(ControlFlowError::SelfEdge { edge: edge.id() });
             }
 
-            if edge.kind().is_loop_related()
-                && edge.loop_id().is_none()
-            {
-                return Err(
-                    ControlFlowError::MissingLoopId {
-                        edge: edge.id(),
-                    },
-                );
+            if edge.kind().is_loop_related() && edge.loop_id().is_none() {
+                return Err(ControlFlowError::MissingLoopId { edge: edge.id() });
             }
 
             if edge.kind().is_loop_back() {
-                let target =
-                    &self.nodes[to.index()];
+                let target = &self.nodes[to.index()];
 
                 if !target.kind().is_loop() {
-                    return Err(
-                        ControlFlowError::InvalidLoopTarget {
-                            edge: edge.id(),
-                        },
-                    );
+                    return Err(ControlFlowError::InvalidLoopTarget { edge: edge.id() });
                 }
             }
         }
@@ -1897,63 +1662,51 @@ impl ControlFlowGraph {
             match node.kind() {
                 ControlFlowNodeKind::Entry => {
                     if incoming != 0 {
-                        return Err(
-                            ControlFlowError::InvalidBranchStructure {
-                                node: node.id(),
-                                outgoing,
-                            },
-                        );
+                        return Err(ControlFlowError::InvalidBranchStructure {
+                            node: node.id(),
+                            outgoing,
+                        });
                     }
 
                     if outgoing == 0 {
-                        return Err(
-                            ControlFlowError::InvalidBranchStructure {
-                                node: node.id(),
-                                outgoing,
-                            },
-                        );
+                        return Err(ControlFlowError::InvalidBranchStructure {
+                            node: node.id(),
+                            outgoing,
+                        });
                     }
                 }
 
                 ControlFlowNodeKind::Exit => {
                     if outgoing != 0 {
-                        return Err(
-                            ControlFlowError::InvalidBranchStructure {
-                                node: node.id(),
-                                outgoing,
-                            },
-                        );
+                        return Err(ControlFlowError::InvalidBranchStructure {
+                            node: node.id(),
+                            outgoing,
+                        });
                     }
 
                     if incoming == 0 {
-                        return Err(
-                            ControlFlowError::InvalidMergeStructure {
-                                node: node.id(),
-                                incoming,
-                            },
-                        );
+                        return Err(ControlFlowError::InvalidMergeStructure {
+                            node: node.id(),
+                            incoming,
+                        });
                     }
                 }
 
                 ControlFlowNodeKind::ConditionalDispatch => {
                     if outgoing < 2 {
-                        return Err(
-                            ControlFlowError::InvalidBranchStructure {
-                                node: node.id(),
-                                outgoing,
-                            },
-                        );
+                        return Err(ControlFlowError::InvalidBranchStructure {
+                            node: node.id(),
+                            outgoing,
+                        });
                     }
                 }
 
                 ControlFlowNodeKind::ConditionalMerge => {
                     if incoming < 2 {
-                        return Err(
-                            ControlFlowError::InvalidMergeStructure {
-                                node: node.id(),
-                                incoming,
-                            },
-                        );
+                        return Err(ControlFlowError::InvalidMergeStructure {
+                            node: node.id(),
+                            incoming,
+                        });
                     }
                 }
 
@@ -1962,8 +1715,7 @@ impl ControlFlowGraph {
         }
 
         if !self.is_fully_reachable() {
-            let mut reachable =
-                vec![false; self.nodes.len()];
+            let mut reachable = vec![false; self.nodes.len()];
 
             for node in self.reachable_from_entry() {
                 reachable[node.index()] = true;
@@ -1971,11 +1723,7 @@ impl ControlFlowGraph {
 
             for node in &self.nodes {
                 if !reachable[node.id().index()] {
-                    return Err(
-                        ControlFlowError::UnreachableNode {
-                            node: node.id(),
-                        },
-                    );
+                    return Err(ControlFlowError::UnreachableNode { node: node.id() });
                 }
             }
         }
@@ -2011,14 +1759,9 @@ impl ControlFlowGraph {
     /// This is deliberately conservative: unknown control-flow structure is
     /// treated as protected.
     #[must_use]
-    pub fn operation_is_protected(
-        &self,
-        operation: OperationId,
-    ) -> bool {
+    pub fn operation_is_protected(&self, operation: OperationId) -> bool {
         self.node_for_operation(operation)
-            .map_or(true, |node| {
-                node.is_optimization_barrier()
-            })
+            .map_or(true, |node| node.is_optimization_barrier())
     }
 }
 
@@ -2055,28 +1798,19 @@ impl ControlFlowGraphBuilder {
     ///
     /// This is an optional optimizer-local safety limit. No limit is applied
     /// unless explicitly supplied.
-    pub fn with_max_nodes(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub fn with_max_nodes(mut self, maximum: usize) -> Self {
         self.max_nodes = Some(maximum);
         self
     }
 
     /// Sets the maximum number of edges.
-    pub fn with_max_edges(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub fn with_max_edges(mut self, maximum: usize) -> Self {
         self.max_edges = Some(maximum);
         self
     }
 
     /// Adds a node and returns its assigned ID.
-    pub fn add_node(
-        &mut self,
-        node: ControlFlowNode,
-    ) -> ControlFlowResult<ControlFlowNodeId> {
+    pub fn add_node(&mut self, node: ControlFlowNode) -> ControlFlowResult<ControlFlowNodeId> {
         self.ensure_not_consumed()?;
 
         if let Some(maximum) = self.max_nodes {
@@ -2084,25 +1818,20 @@ impl ControlFlowGraphBuilder {
                 self.nodes
                     .len()
                     .checked_add(1)
-                    .ok_or(
-                        ControlFlowError::ArithmeticOverflow {
-                            calculation: "control-flow node count",
-                        },
-                    )?;
+                    .ok_or(ControlFlowError::ArithmeticOverflow {
+                        calculation: "control-flow node count",
+                    })?;
 
             if requested > maximum {
-                return Err(
-                    ControlFlowError::ResourceLimitExceeded {
-                        resource: "nodes",
-                        requested,
-                        maximum,
-                    },
-                );
+                return Err(ControlFlowError::ResourceLimitExceeded {
+                    resource: "nodes",
+                    requested,
+                    maximum,
+                });
             }
         }
 
-        let id =
-            ControlFlowNodeId::new(self.nodes.len());
+        let id = ControlFlowNodeId::new(self.nodes.len());
 
         self.nodes.push(node.with_id(id));
 
@@ -2110,10 +1839,7 @@ impl ControlFlowGraphBuilder {
     }
 
     /// Adds an edge and returns its assigned ID.
-    pub fn add_edge(
-        &mut self,
-        edge: ControlFlowEdge,
-    ) -> ControlFlowResult<ControlFlowEdgeId> {
+    pub fn add_edge(&mut self, edge: ControlFlowEdge) -> ControlFlowResult<ControlFlowEdgeId> {
         self.ensure_not_consumed()?;
 
         if let Some(maximum) = self.max_edges {
@@ -2121,25 +1847,20 @@ impl ControlFlowGraphBuilder {
                 self.edges
                     .len()
                     .checked_add(1)
-                    .ok_or(
-                        ControlFlowError::ArithmeticOverflow {
-                            calculation: "control-flow edge count",
-                        },
-                    )?;
+                    .ok_or(ControlFlowError::ArithmeticOverflow {
+                        calculation: "control-flow edge count",
+                    })?;
 
             if requested > maximum {
-                return Err(
-                    ControlFlowError::ResourceLimitExceeded {
-                        resource: "edges",
-                        requested,
-                        maximum,
-                    },
-                );
+                return Err(ControlFlowError::ResourceLimitExceeded {
+                    resource: "edges",
+                    requested,
+                    maximum,
+                });
             }
         }
 
-        let id =
-            ControlFlowEdgeId::new(self.edges.len());
+        let id = ControlFlowEdgeId::new(self.edges.len());
 
         self.edges.push(edge.with_id(id));
 
@@ -2147,19 +1868,12 @@ impl ControlFlowGraphBuilder {
     }
 
     /// Adds a complete block node.
-    pub fn add_block(
-        &mut self,
-        block: BlockDescriptor,
-    ) -> ControlFlowResult<ControlFlowNodeId> {
-        self.add_node(
-            ControlFlowNode::straight_line(block),
-        )
+    pub fn add_block(&mut self, block: BlockDescriptor) -> ControlFlowResult<ControlFlowNodeId> {
+        self.add_node(ControlFlowNode::straight_line(block))
     }
 
     /// Finishes the graph.
-    pub fn finish(
-        &mut self,
-    ) -> ControlFlowResult<ControlFlowGraph> {
+    pub fn finish(&mut self) -> ControlFlowResult<ControlFlowGraph> {
         self.ensure_not_consumed()?;
         self.consumed = true;
 
@@ -2174,9 +1888,7 @@ impl ControlFlowGraphBuilder {
         )
     }
 
-    fn ensure_not_consumed(
-        &self,
-    ) -> ControlFlowResult<()> {
+    fn ensure_not_consumed(&self) -> ControlFlowResult<()> {
         if self.consumed {
             Err(ControlFlowError::BuilderConsumed)
         } else {
@@ -2194,8 +1906,7 @@ fn build_adjacency(
     edges: &[ControlFlowEdge],
     outgoing: bool,
 ) -> ControlFlowResult<Vec<Vec<ControlFlowEdgeId>>> {
-    let mut adjacency =
-        vec![Vec::<ControlFlowEdgeId>::new(); node_count];
+    let mut adjacency = vec![Vec::<ControlFlowEdgeId>::new(); node_count];
 
     for edge in edges {
         let index = if outgoing {
@@ -2205,15 +1916,9 @@ fn build_adjacency(
         };
 
         if index >= node_count {
-            return Err(
-                ControlFlowError::UnknownNode {
-                    node: if outgoing {
-                        edge.from()
-                    } else {
-                        edge.to()
-                    },
-                },
-            );
+            return Err(ControlFlowError::UnknownNode {
+                node: if outgoing { edge.from() } else { edge.to() },
+            });
         }
 
         adjacency[index].push(edge.id());
@@ -2226,17 +1931,13 @@ fn build_adjacency(
 // Entry / exit helpers
 // ============================================================================
 
-fn find_unique_entry(
-    nodes: &[ControlFlowNode],
-) -> ControlFlowResult<ControlFlowNodeId> {
+fn find_unique_entry(nodes: &[ControlFlowNode]) -> ControlFlowResult<ControlFlowNodeId> {
     let mut found = None;
 
     for node in nodes {
         if node.kind().is_entry() {
             if found.is_some() {
-                return Err(
-                    ControlFlowError::MultipleEntries,
-                );
+                return Err(ControlFlowError::MultipleEntries);
             }
 
             found = Some(node.id());
@@ -2246,17 +1947,13 @@ fn find_unique_entry(
     found.ok_or(ControlFlowError::MissingEntry)
 }
 
-fn find_unique_exit(
-    nodes: &[ControlFlowNode],
-) -> ControlFlowResult<ControlFlowNodeId> {
+fn find_unique_exit(nodes: &[ControlFlowNode]) -> ControlFlowResult<ControlFlowNodeId> {
     let mut found = None;
 
     for node in nodes {
         if node.kind().is_exit() {
             if found.is_some() {
-                return Err(
-                    ControlFlowError::MultipleExits,
-                );
+                return Err(ControlFlowError::MultipleExits);
             }
 
             found = Some(node.id());
@@ -2270,9 +1967,7 @@ fn find_unique_exit(
 // Loop validation
 // ============================================================================
 
-fn validate_loop_structure(
-    graph: &ControlFlowGraph,
-) -> ControlFlowResult<()> {
+fn validate_loop_structure(graph: &ControlFlowGraph) -> ControlFlowResult<()> {
     for edge in graph.edges() {
         if !edge.kind().is_loop_back() {
             continue;
@@ -2280,34 +1975,18 @@ fn validate_loop_structure(
 
         let loop_id = edge
             .loop_id()
-            .ok_or(
-                ControlFlowError::MissingLoopId {
-                    edge: edge.id(),
-                },
-            )?;
+            .ok_or(ControlFlowError::MissingLoopId { edge: edge.id() })?;
 
-        let source =
-            graph.node(edge.from()).ok_or(
-                ControlFlowError::UnknownNode {
-                    node: edge.from(),
-                },
-            )?;
+        let source = graph
+            .node(edge.from())
+            .ok_or(ControlFlowError::UnknownNode { node: edge.from() })?;
 
-        let target =
-            graph.node(edge.to()).ok_or(
-                ControlFlowError::UnknownNode {
-                    node: edge.to(),
-                },
-            )?;
+        let target = graph
+            .node(edge.to())
+            .ok_or(ControlFlowError::UnknownNode { node: edge.to() })?;
 
-        if source.loop_id() != Some(loop_id)
-            || target.loop_id() != Some(loop_id)
-        {
-            return Err(
-                ControlFlowError::InvalidLoopStructure {
-                    loop_id,
-                },
-            );
+        if source.loop_id() != Some(loop_id) || target.loop_id() != Some(loop_id) {
+            return Err(ControlFlowError::InvalidLoopStructure { loop_id });
         }
     }
 
@@ -2325,43 +2004,28 @@ fn validate_loop_structure(
 /// Each block becomes a node and blocks are connected sequentially.
 ///
 /// The caller must provide at least one block.
-pub fn graph_from_blocks(
-    blocks: &[BlockDescriptor],
-) -> ControlFlowResult<ControlFlowGraph> {
+pub fn graph_from_blocks(blocks: &[BlockDescriptor]) -> ControlFlowResult<ControlFlowGraph> {
     if blocks.is_empty() {
         return Err(ControlFlowError::MissingEntry);
     }
 
-    let mut builder =
-        ControlFlowGraphBuilder::new();
+    let mut builder = ControlFlowGraphBuilder::new();
 
-    let entry =
-        builder.add_node(ControlFlowNode::entry())?;
+    let entry = builder.add_node(ControlFlowNode::entry())?;
 
     let mut previous = entry;
 
     for block in blocks {
         let node = builder.add_block(block.clone())?;
 
-        builder.add_edge(
-            ControlFlowEdge::normal(
-                previous,
-                node,
-            ),
-        )?;
+        builder.add_edge(ControlFlowEdge::normal(previous, node))?;
 
         previous = node;
     }
 
-    let exit =
-        builder.add_node(ControlFlowNode::exit())?;
+    let exit = builder.add_node(ControlFlowNode::exit())?;
 
-    builder.add_edge(
-        ControlFlowEdge::normal(
-            previous,
-            exit,
-        ),
-    )?;
+    builder.add_edge(ControlFlowEdge::normal(previous, exit))?;
 
     builder.finish()
 }
@@ -2407,15 +2071,11 @@ pub fn operation_protection(
     graph: &ControlFlowGraph,
     operation: OperationId,
 ) -> OperationProtection {
-    let Some(node) =
-        graph.node_for_operation(operation)
-    else {
+    let Some(node) = graph.node_for_operation(operation) else {
         return OperationProtection::Unknown;
     };
 
-    if node.kind()
-        == ControlFlowNodeKind::Barrier
-    {
+    if node.kind() == ControlFlowNodeKind::Barrier {
         return OperationProtection::Barrier;
     }
 
@@ -2432,8 +2092,7 @@ pub fn operation_protection(
     }
 
     match node.kind() {
-        ControlFlowNodeKind::Unknown
-        | ControlFlowNodeKind::ControlFlowRegion => {
+        ControlFlowNodeKind::Unknown | ControlFlowNodeKind::ControlFlowRegion => {
             OperationProtection::Unknown
         }
 
@@ -2463,9 +2122,7 @@ pub fn same_optimization_region(
         return false;
     };
 
-    if a.is_optimization_barrier()
-        || b.is_optimization_barrier()
-    {
+    if a.is_optimization_barrier() || b.is_optimization_barrier() {
         return false;
     }
 
@@ -2478,10 +2135,7 @@ pub fn same_optimization_region(
 
         (None, None) => {
             matches!(
-                (
-                    a.kind(),
-                    b.kind()
-                ),
+                (a.kind(), b.kind()),
                 (
                     ControlFlowNodeKind::StraightLine,
                     ControlFlowNodeKind::StraightLine
@@ -2495,16 +2149,10 @@ pub fn same_optimization_region(
 
 /// Returns whether a node lies on a control-flow boundary.
 #[must_use]
-pub fn is_control_flow_boundary(
-    graph: &ControlFlowGraph,
-    node: ControlFlowNodeId,
-) -> bool {
+pub fn is_control_flow_boundary(graph: &ControlFlowGraph, node: ControlFlowNodeId) -> bool {
     graph
         .node(node)
-        .map_or(true, |value| {
-            value.kind()
-                .is_transformation_boundary()
-        })
+        .map_or(true, |value| value.kind().is_transformation_boundary())
 }
 
 // ============================================================================
@@ -2512,16 +2160,12 @@ pub fn is_control_flow_boundary(
 // ============================================================================
 
 /// Validates a half-open operation range.
-pub fn validate_operation_range(
-    range: &Range<usize>,
-) -> ControlFlowResult<()> {
+pub fn validate_operation_range(range: &Range<usize>) -> ControlFlowResult<()> {
     if range.start > range.end {
-        return Err(
-            ControlFlowError::InvalidOperationRange {
-                start: range.start,
-                end: range.end,
-            },
-        );
+        return Err(ControlFlowError::InvalidOperationRange {
+            start: range.start,
+            end: range.end,
+        });
     }
 
     Ok(())
@@ -2536,44 +2180,22 @@ mod tests {
     use super::*;
 
     fn simple_graph() -> ControlFlowGraph {
-        let mut builder =
-            ControlFlowGraphBuilder::new();
+        let mut builder = ControlFlowGraphBuilder::new();
 
-        let entry =
-            builder
-                .add_node(ControlFlowNode::entry())
-                .expect("entry");
+        let entry = builder.add_node(ControlFlowNode::entry()).expect("entry");
 
-        let body =
-            builder
-                .add_node(
-                    ControlFlowNode::new(
-                        ControlFlowNodeKind::StraightLine,
-                    ),
-                )
-                .expect("body");
+        let body = builder
+            .add_node(ControlFlowNode::new(ControlFlowNodeKind::StraightLine))
+            .expect("body");
 
-        let exit =
-            builder
-                .add_node(ControlFlowNode::exit())
-                .expect("exit");
+        let exit = builder.add_node(ControlFlowNode::exit()).expect("exit");
 
         builder
-            .add_edge(
-                ControlFlowEdge::normal(
-                    entry,
-                    body,
-                ),
-            )
+            .add_edge(ControlFlowEdge::normal(entry, body))
             .expect("entry edge");
 
         builder
-            .add_edge(
-                ControlFlowEdge::normal(
-                    body,
-                    exit,
-                ),
-            )
+            .add_edge(ControlFlowEdge::normal(body, exit))
             .expect("exit edge");
 
         builder.finish().expect("valid graph")
@@ -2592,272 +2214,144 @@ mod tests {
 
     #[test]
     fn branch_graph_is_valid() {
-        let mut builder =
-            ControlFlowGraphBuilder::new();
+        let mut builder = ControlFlowGraphBuilder::new();
 
-        let entry =
-            builder
-                .add_node(ControlFlowNode::entry())
-                .expect("entry");
+        let entry = builder.add_node(ControlFlowNode::entry()).expect("entry");
 
-        let dispatch =
-            builder
-                .add_node(
-                    ControlFlowNode::conditional_dispatch(
-                        ControlCondition::BitSet {
-                            bit: 0,
-                        },
-                    ),
-                )
-                .expect("dispatch");
+        let dispatch = builder
+            .add_node(ControlFlowNode::conditional_dispatch(
+                ControlCondition::BitSet { bit: 0 },
+            ))
+            .expect("dispatch");
 
-        let then_node =
-            builder
-                .add_node(
-                    ControlFlowNode::conditional_branch(
-                        ControlCondition::BitSet {
-                            bit: 0,
-                        },
-                    ),
-                )
-                .expect("then");
+        let then_node = builder
+            .add_node(ControlFlowNode::conditional_branch(
+                ControlCondition::BitSet { bit: 0 },
+            ))
+            .expect("then");
 
-        let else_node =
-            builder
-                .add_node(
-                    ControlFlowNode::conditional_branch(
-                        ControlCondition::BitClear {
-                            bit: 0,
-                        },
-                    ),
-                )
-                .expect("else");
+        let else_node = builder
+            .add_node(ControlFlowNode::conditional_branch(
+                ControlCondition::BitClear { bit: 0 },
+            ))
+            .expect("else");
 
-        let merge =
-            builder
-                .add_node(
-                    ControlFlowNode::conditional_merge(),
-                )
-                .expect("merge");
+        let merge = builder
+            .add_node(ControlFlowNode::conditional_merge())
+            .expect("merge");
 
-        let exit =
-            builder
-                .add_node(ControlFlowNode::exit())
-                .expect("exit");
+        let exit = builder.add_node(ControlFlowNode::exit()).expect("exit");
 
         builder
-            .add_edge(
-                ControlFlowEdge::normal(
-                    entry,
-                    dispatch,
-                ),
-            )
+            .add_edge(ControlFlowEdge::normal(entry, dispatch))
             .expect("entry");
 
         builder
-            .add_edge(
-                ControlFlowEdge::branch_true(
-                    dispatch,
-                    then_node,
-                    ControlCondition::BitSet {
-                        bit: 0,
-                    },
-                ),
-            )
+            .add_edge(ControlFlowEdge::branch_true(
+                dispatch,
+                then_node,
+                ControlCondition::BitSet { bit: 0 },
+            ))
             .expect("true");
 
         builder
-            .add_edge(
-                ControlFlowEdge::branch_false(
-                    dispatch,
-                    else_node,
-                    ControlCondition::BitClear {
-                        bit: 0,
-                    },
-                ),
-            )
+            .add_edge(ControlFlowEdge::branch_false(
+                dispatch,
+                else_node,
+                ControlCondition::BitClear { bit: 0 },
+            ))
             .expect("false");
 
         builder
-            .add_edge(
-                ControlFlowEdge::join(
-                    then_node,
-                    merge,
-                ),
-            )
+            .add_edge(ControlFlowEdge::join(then_node, merge))
             .expect("then join");
 
         builder
-            .add_edge(
-                ControlFlowEdge::join(
-                    else_node,
-                    merge,
-                ),
-            )
+            .add_edge(ControlFlowEdge::join(else_node, merge))
             .expect("else join");
 
         builder
-            .add_edge(
-                ControlFlowEdge::normal(
-                    merge,
-                    exit,
-                ),
-            )
+            .add_edge(ControlFlowEdge::normal(merge, exit))
             .expect("exit");
 
-        let graph =
-            builder.finish().expect("valid branch");
+        let graph = builder.finish().expect("valid branch");
 
-        assert_eq!(
-            graph.branch_nodes().count(),
-            3
-        );
+        assert_eq!(graph.branch_nodes().count(), 3);
 
-        assert_eq!(
-            graph.merge_nodes().count(),
-            1
-        );
+        assert_eq!(graph.merge_nodes().count(), 1);
 
         assert!(graph.is_fully_reachable());
     }
 
     #[test]
     fn loop_graph_is_valid() {
-        let mut builder =
-            ControlFlowGraphBuilder::new();
+        let mut builder = ControlFlowGraphBuilder::new();
 
-        let entry =
-            builder
-                .add_node(ControlFlowNode::entry())
-                .expect("entry");
+        let entry = builder.add_node(ControlFlowNode::entry()).expect("entry");
 
-        let header =
-            builder
-                .add_node(
-                    ControlFlowNode::loop_header(1),
-                )
-                .expect("header");
+        let header = builder
+            .add_node(ControlFlowNode::loop_header(1))
+            .expect("header");
 
-        let body =
-            builder
-                .add_node(
-                    ControlFlowNode::loop_body(1),
-                )
-                .expect("body");
+        let body = builder
+            .add_node(ControlFlowNode::loop_body(1))
+            .expect("body");
 
-        let condition =
-            builder
-                .add_node(
-                    ControlFlowNode::loop_condition(
-                        1,
-                        ControlCondition::BitSet {
-                            bit: 0,
-                        },
-                    ),
-                )
-                .expect("condition");
+        let condition = builder
+            .add_node(ControlFlowNode::loop_condition(
+                1,
+                ControlCondition::BitSet { bit: 0 },
+            ))
+            .expect("condition");
 
-        let exit_loop =
-            builder
-                .add_node(
-                    ControlFlowNode::loop_exit(1),
-                )
-                .expect("loop exit");
+        let exit_loop = builder
+            .add_node(ControlFlowNode::loop_exit(1))
+            .expect("loop exit");
 
-        let exit =
-            builder
-                .add_node(ControlFlowNode::exit())
-                .expect("exit");
+        let exit = builder.add_node(ControlFlowNode::exit()).expect("exit");
 
         builder
-            .add_edge(
-                ControlFlowEdge::normal(
-                    entry,
-                    header,
-                ),
-            )
+            .add_edge(ControlFlowEdge::normal(entry, header))
             .expect("entry");
 
         builder
-            .add_edge(
-                ControlFlowEdge::loop_entry(
-                    header,
-                    body,
-                    1,
-                ),
-            )
+            .add_edge(ControlFlowEdge::loop_entry(header, body, 1))
             .expect("loop entry");
 
         builder
-            .add_edge(
-                ControlFlowEdge::normal(
-                    body,
-                    condition,
-                ),
-            )
+            .add_edge(ControlFlowEdge::normal(body, condition))
             .expect("condition");
 
         builder
-            .add_edge(
-                ControlFlowEdge::loop_back(
-                    condition,
-                    header,
-                    1,
-                ),
-            )
+            .add_edge(ControlFlowEdge::loop_back(condition, header, 1))
             .expect("back");
 
         builder
-            .add_edge(
-                ControlFlowEdge::loop_exit(
-                    condition,
-                    exit_loop,
-                    1,
-                ),
-            )
+            .add_edge(ControlFlowEdge::loop_exit(condition, exit_loop, 1))
             .expect("loop exit");
 
         builder
-            .add_edge(
-                ControlFlowEdge::normal(
-                    exit_loop,
-                    exit,
-                ),
-            )
+            .add_edge(ControlFlowEdge::normal(exit_loop, exit))
             .expect("exit");
 
-        let graph =
-            builder.finish().expect("valid loop");
+        let graph = builder.finish().expect("valid loop");
 
-        assert_eq!(
-            graph.loop_back_edge_count(),
-            1
-        );
+        assert_eq!(graph.loop_back_edge_count(), 1);
 
         assert!(graph.is_fully_reachable());
     }
 
     #[test]
     fn condition_complexity_is_iterative() {
-        let condition =
-            ControlCondition::All(vec![
-                ControlCondition::BitSet { bit: 0 },
-                ControlCondition::Any(vec![
-                    ControlCondition::BitClear { bit: 1 },
-                    ControlCondition::Not(
-                        Box::new(
-                            ControlCondition::BitSet {
-                                bit: 2,
-                            },
-                        ),
-                    ),
-                ]),
-            ]);
+        let condition = ControlCondition::All(vec![
+            ControlCondition::BitSet { bit: 0 },
+            ControlCondition::Any(vec![
+                ControlCondition::BitClear { bit: 1 },
+                ControlCondition::Not(Box::new(ControlCondition::BitSet { bit: 2 })),
+            ]),
+        ]);
 
-        assert_eq!(
-            condition.complexity(),
-            4
-        );
+        assert_eq!(condition.complexity(), 4);
 
         assert!(condition.references_bit(2));
         assert!(!condition.references_bit(99));
@@ -2866,166 +2360,95 @@ mod tests {
     #[test]
     fn block_graph_is_sequential() {
         let blocks = vec![
-            BlockDescriptor::new(
-                BlockId::new(0),
-                0..2,
-                BlockKind::StraightLine,
-            )
-            .expect("block 0"),
-            BlockDescriptor::new(
-                BlockId::new(1),
-                2..4,
-                BlockKind::StraightLine,
-            )
-            .expect("block 1"),
+            BlockDescriptor::new(BlockId::new(0), 0..2, BlockKind::StraightLine).expect("block 0"),
+            BlockDescriptor::new(BlockId::new(1), 2..4, BlockKind::StraightLine).expect("block 1"),
         ];
 
-        let graph =
-            graph_from_blocks(&blocks)
-                .expect("graph");
+        let graph = graph_from_blocks(&blocks).expect("graph");
 
-        assert_eq!(
-            graph.node_count(),
-            4
-        );
+        assert_eq!(graph.node_count(), 4);
 
-        assert_eq!(
-            graph.edge_count(),
-            3
-        );
+        assert_eq!(graph.edge_count(), 3);
     }
 
     #[test]
     fn invalid_branch_without_condition_is_rejected() {
-        let mut builder =
-            ControlFlowGraphBuilder::new();
+        let mut builder = ControlFlowGraphBuilder::new();
+
+        builder.add_node(ControlFlowNode::entry()).expect("entry");
 
         builder
-            .add_node(ControlFlowNode::entry())
-            .expect("entry");
-
-        builder
-            .add_node(
-                ControlFlowNode::new(
-                    ControlFlowNodeKind::ConditionalDispatch,
-                ),
-            )
+            .add_node(ControlFlowNode::new(
+                ControlFlowNodeKind::ConditionalDispatch,
+            ))
             .expect("dispatch");
 
-        builder
-            .add_node(ControlFlowNode::exit())
-            .expect("exit");
+        builder.add_node(ControlFlowNode::exit()).expect("exit");
 
         assert!(matches!(
             builder.finish(),
-            Err(
-                ControlFlowError::MissingBranchCondition {
-                    ..
-                }
-            )
+            Err(ControlFlowError::MissingBranchCondition { .. })
         ));
     }
 
     #[test]
     fn operation_protection_is_conservative() {
-        let mut builder =
-            ControlFlowGraphBuilder::new();
+        let mut builder = ControlFlowGraphBuilder::new();
 
-        let entry =
-            builder
-                .add_node(ControlFlowNode::entry())
-                .expect("entry");
+        let entry = builder.add_node(ControlFlowNode::entry()).expect("entry");
 
-        let body =
-            builder
-                .add_node(
-                    ControlFlowNode::new(
-                        ControlFlowNodeKind::Unknown,
-                    )
-                    .with_source(
-                        ControlFlowSource::empty()
-                            .with_first_operation(
-                                OperationId::new(0),
-                            )
-                            .with_end_operation(
-                                OperationId::new(1),
-                            ),
-                    ),
-                )
-                .expect("body");
-
-        let exit =
-            builder
-                .add_node(ControlFlowNode::exit())
-                .expect("exit");
-
-        builder
-            .add_edge(
-                ControlFlowEdge::normal(
-                    entry,
-                    body,
+        let body = builder
+            .add_node(
+                ControlFlowNode::new(ControlFlowNodeKind::Unknown).with_source(
+                    ControlFlowSource::empty()
+                        .with_first_operation(OperationId::new(0))
+                        .with_end_operation(OperationId::new(1)),
                 ),
             )
+            .expect("body");
+
+        let exit = builder.add_node(ControlFlowNode::exit()).expect("exit");
+
+        builder
+            .add_edge(ControlFlowEdge::normal(entry, body))
             .expect("entry");
 
         builder
-            .add_edge(
-                ControlFlowEdge::normal(
-                    body,
-                    exit,
-                ),
-            )
+            .add_edge(ControlFlowEdge::normal(body, exit))
             .expect("exit");
 
-        let graph =
-            builder.finish().expect("graph");
+        let graph = builder.finish().expect("graph");
 
         assert_eq!(
-            operation_protection(
-                &graph,
-                OperationId::new(0),
-            ),
+            operation_protection(&graph, OperationId::new(0),),
             OperationProtection::Unknown
         );
     }
 
     #[test]
     fn builder_limits_are_enforced() {
-        let mut builder =
-            ControlFlowGraphBuilder::new()
-                .with_max_nodes(1);
+        let mut builder = ControlFlowGraphBuilder::new().with_max_nodes(1);
 
         builder
             .add_node(ControlFlowNode::entry())
             .expect("first node");
 
         assert!(matches!(
-            builder.add_node(
-                ControlFlowNode::exit()
-            ),
-            Err(
-                ControlFlowError::ResourceLimitExceeded {
-                    resource: "nodes",
-                    ..
-                }
-            )
+            builder.add_node(ControlFlowNode::exit()),
+            Err(ControlFlowError::ResourceLimitExceeded {
+                resource: "nodes",
+                ..
+            })
         ));
     }
 
     #[test]
     fn deterministic_ids_follow_insertion_order() {
-        let mut builder =
-            ControlFlowGraphBuilder::new();
+        let mut builder = ControlFlowGraphBuilder::new();
 
-        let first =
-            builder
-                .add_node(ControlFlowNode::entry())
-                .expect("first");
+        let first = builder.add_node(ControlFlowNode::entry()).expect("first");
 
-        let second =
-            builder
-                .add_node(ControlFlowNode::exit())
-                .expect("second");
+        let second = builder.add_node(ControlFlowNode::exit()).expect("second");
 
         assert_eq!(first.index(), 0);
         assert_eq!(second.index(), 1);

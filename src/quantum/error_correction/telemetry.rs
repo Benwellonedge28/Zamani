@@ -249,9 +249,7 @@ impl Default for TelemetryRuntimeConfig {
 
 impl TelemetryRuntimeConfig {
     /// Construct runtime telemetry configuration from the central QEC config.
-    pub fn from_qec_config(
-        config: &QecConfig,
-    ) -> Result<Self, TelemetryError> {
+    pub fn from_qec_config(config: &QecConfig) -> Result<Self, TelemetryError> {
         config
             .telemetry
             .validate()
@@ -261,10 +259,7 @@ impl TelemetryRuntimeConfig {
             TelemetryPolicy::Disabled
         } else if config.telemetry.export_remote {
             TelemetryPolicy::ExplicitRemote
-        } else if config.telemetry.metrics
-            || config.telemetry.events
-            || config.telemetry.traces
-        {
+        } else if config.telemetry.metrics || config.telemetry.events || config.telemetry.traces {
             TelemetryPolicy::LocalOnly
         } else {
             TelemetryPolicy::Aggregated
@@ -287,17 +282,13 @@ impl TelemetryRuntimeConfig {
 
     /// Validate telemetry configuration.
     pub fn validate(&self) -> Result<(), TelemetryError> {
-        if self.max_buffer_records == 0
-            || self.max_buffer_records > MAX_BUFFER_CAPACITY
-        {
+        if self.max_buffer_records == 0 || self.max_buffer_records > MAX_BUFFER_CAPACITY {
             return Err(TelemetryError::InvalidConfiguration(
                 "max_buffer_records is outside the bounded telemetry range",
             ));
         }
 
-        if !self.sampling_rate.is_finite()
-            || !(0.0..=1.0).contains(&self.sampling_rate)
-        {
+        if !self.sampling_rate.is_finite() || !(0.0..=1.0).contains(&self.sampling_rate) {
             return Err(TelemetryError::InvalidConfiguration(
                 "sampling_rate must be finite and between zero and one",
             ));
@@ -443,9 +434,7 @@ impl From<&MetricsSnapshot> for TelemetryMetrics {
             worker_count: snapshot.worker_count,
 
             decoder_latency_nanos: duration_nanos(snapshot.decoder_latency),
-            max_decoder_latency_nanos: duration_nanos(
-                snapshot.max_decoder_latency,
-            ),
+            max_decoder_latency_nanos: duration_nanos(snapshot.max_decoder_latency),
 
             peak_memory: snapshot.peak_memory,
             current_memory: snapshot.current_memory,
@@ -458,9 +447,7 @@ impl From<&MetricsSnapshot> for TelemetryMetrics {
             decoder_success_rate: snapshot.decoder_success_rate,
             decoder_failure_rate: snapshot.decoder_failure_rate,
 
-            average_decoder_latency_nanos: snapshot
-                .average_decoder_latency
-                .map(duration_nanos),
+            average_decoder_latency_nanos: snapshot.average_decoder_latency.map(duration_nanos),
 
             had_logical_failure: snapshot.had_logical_failure,
         }
@@ -650,10 +637,7 @@ pub struct TelemetryCollector {
 }
 
 impl fmt::Debug for TelemetryCollector {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("TelemetryCollector")
             .field("config", &self.config)
@@ -664,17 +648,13 @@ impl fmt::Debug for TelemetryCollector {
 
 impl TelemetryCollector {
     /// Create a bounded telemetry collector.
-    pub fn new(
-        config: TelemetryRuntimeConfig,
-    ) -> Result<Self, TelemetryError> {
+    pub fn new(config: TelemetryRuntimeConfig) -> Result<Self, TelemetryError> {
         config.validate()?;
 
         Ok(Self {
             config,
 
-            records: Mutex::new(VecDeque::with_capacity(
-                config.max_buffer_records.min(1024),
-            )),
+            records: Mutex::new(VecDeque::with_capacity(config.max_buffer_records.min(1024))),
 
             sequence: AtomicU64::new(0),
 
@@ -707,12 +687,8 @@ impl TelemetryCollector {
     }
 
     /// Construct telemetry from the central QEC configuration.
-    pub fn from_qec_config(
-        config: &QecConfig,
-    ) -> Result<Self, TelemetryError> {
-        Self::new(
-            TelemetryRuntimeConfig::from_qec_config(config)?,
-        )
+    pub fn from_qec_config(config: &QecConfig) -> Result<Self, TelemetryError> {
+        Self::new(TelemetryRuntimeConfig::from_qec_config(config)?)
     }
 
     /// Return runtime configuration.
@@ -727,10 +703,7 @@ impl TelemetryCollector {
     /// Record aggregate metrics.
     ///
     /// Local telemetry never requires a remote authorization object.
-    pub fn record_metrics(
-        &self,
-        metrics: &MetricsSnapshot,
-    ) -> QecResult<()> {
+    pub fn record_metrics(&self, metrics: &MetricsSnapshot) -> QecResult<()> {
         self.record_metrics_authorized(metrics, None)
     }
 
@@ -754,10 +727,7 @@ impl TelemetryCollector {
     }
 
     /// Record aggregate resources.
-    pub fn record_resources(
-        &self,
-        resources: &ResourceSnapshot,
-    ) -> QecResult<()> {
+    pub fn record_resources(&self, resources: &ResourceSnapshot) -> QecResult<()> {
         self.record_resources_authorized(resources, None)
     }
 
@@ -786,11 +756,7 @@ impl TelemetryCollector {
         metrics: &MetricsSnapshot,
         resources: &ResourceSnapshot,
     ) -> QecResult<()> {
-        self.record_execution_authorized(
-            metrics,
-            resources,
-            None,
-        )
+        self.record_execution_authorized(metrics, resources, None)
     }
 
     /// Record the preferred combined decoder execution summary with
@@ -801,9 +767,7 @@ impl TelemetryCollector {
         resources: &ResourceSnapshot,
         authorization: Option<&dyn TelemetryAuthorization>,
     ) -> QecResult<()> {
-        if !self.config.include_metrics
-            && !self.config.include_resources
-        {
+        if !self.config.include_metrics && !self.config.include_resources {
             return Ok(());
         }
 
@@ -867,9 +831,7 @@ impl TelemetryCollector {
         }
 
         if let Some(rate) = readout_error_rate {
-            if !rate.is_finite()
-                || !(0.0..=1.0).contains(&rate)
-            {
+            if !rate.is_finite() || !(0.0..=1.0).contains(&rate) {
                 return Err(QecError::invalid_input(
                     "telemetry readout_error_rate must be finite and between 0 and 1",
                 ));
@@ -904,13 +866,7 @@ impl TelemetryCollector {
         match self.records.lock() {
             Ok(records) => records.iter().cloned().collect(),
 
-            Err(poisoned) => {
-                poisoned
-                    .into_inner()
-                    .iter()
-                    .cloned()
-                    .collect()
-            }
+            Err(poisoned) => poisoned.into_inner().iter().cloned().collect(),
         }
     }
 
@@ -927,25 +883,15 @@ impl TelemetryCollector {
 
             retained_records,
 
-            emitted_records: self
-                .emitted_records
-                .load(Ordering::Relaxed),
+            emitted_records: self.emitted_records.load(Ordering::Relaxed),
 
-            sampled_out_records: self
-                .sampled_out_records
-                .load(Ordering::Relaxed),
+            sampled_out_records: self.sampled_out_records.load(Ordering::Relaxed),
 
-            dropped_records: self
-                .dropped_records
-                .load(Ordering::Relaxed),
+            dropped_records: self.dropped_records.load(Ordering::Relaxed),
 
-            export_successes: self
-                .export_successes
-                .load(Ordering::Relaxed),
+            export_successes: self.export_successes.load(Ordering::Relaxed),
 
-            export_failures: self
-                .export_failures
-                .load(Ordering::Relaxed),
+            export_failures: self.export_failures.load(Ordering::Relaxed),
         }
     }
 
@@ -986,12 +932,8 @@ impl TelemetryCollector {
             .fetch_add(1, Ordering::Relaxed)
             .saturating_add(1);
 
-        if !sample_sequence(
-            sequence,
-            self.config.sampling_rate,
-        ) {
-            self.sampled_out_records
-                .fetch_add(1, Ordering::Relaxed);
+        if !sample_sequence(sequence, self.config.sampling_rate) {
+            self.sampled_out_records.fetch_add(1, Ordering::Relaxed);
 
             return Ok(());
         }
@@ -1006,8 +948,7 @@ impl TelemetryCollector {
 
         self.retain(record.clone());
 
-        self.emitted_records
-            .fetch_add(1, Ordering::Relaxed);
+        self.emitted_records.fetch_add(1, Ordering::Relaxed);
 
         /*
          * Remote export is deliberately best-effort.
@@ -1018,13 +959,11 @@ impl TelemetryCollector {
             if let Some(exporter) = &self.exporter {
                 match exporter.export(&record) {
                     Ok(()) => {
-                        self.export_successes
-                            .fetch_add(1, Ordering::Relaxed);
+                        self.export_successes.fetch_add(1, Ordering::Relaxed);
                     }
 
                     Err(_) => {
-                        self.export_failures
-                            .fetch_add(1, Ordering::Relaxed);
+                        self.export_failures.fetch_add(1, Ordering::Relaxed);
                     }
                 }
             }
@@ -1067,8 +1006,7 @@ impl TelemetryCollector {
         if records.len() >= capacity {
             records.pop_front();
 
-            dropped_records
-                .fetch_add(1, Ordering::Relaxed);
+            dropped_records.fetch_add(1, Ordering::Relaxed);
         }
 
         records.push_back(record);
@@ -1129,26 +1067,16 @@ pub enum TelemetryError {
 }
 
 impl fmt::Display for TelemetryError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidConfiguration(message) => {
-                formatter.write_str(message)
-            }
+            Self::InvalidConfiguration(message) => formatter.write_str(message),
 
             Self::Configuration(message) => {
-                write!(
-                    formatter,
-                    "invalid QEC telemetry configuration: {message}"
-                )
+                write!(formatter, "invalid QEC telemetry configuration: {message}")
             }
 
             Self::RemoteExportNotPermitted => {
-                formatter.write_str(
-                    "remote telemetry is not permitted by policy",
-                )
+                formatter.write_str("remote telemetry is not permitted by policy")
             }
         }
     }
@@ -1164,9 +1092,7 @@ impl std::error::Error for TelemetryError {}
 ///
 /// Overflow is saturated rather than wrapped.
 fn duration_nanos(duration: Duration) -> u64 {
-    duration
-        .as_nanos()
-        .min(u64::MAX as u128) as u64
+    duration.as_nanos().min(u64::MAX as u128) as u64
 }
 
 /// Deterministic sampling.
@@ -1180,10 +1106,7 @@ fn duration_nanos(duration: Duration) -> u64 {
 ///
 /// Consequently, a sequence number always produces the same sampling
 /// decision for a given rate.
-fn sample_sequence(
-    sequence: u64,
-    rate: f64,
-) -> bool {
+fn sample_sequence(sequence: u64, rate: f64) -> bool {
     if rate <= 0.0 {
         return false;
     }
@@ -1194,8 +1117,7 @@ fn sample_sequence(
 
     let hash = stable_digest_u64(sequence);
 
-    let fraction =
-        (hash as f64) / (u64::MAX as f64);
+    let fraction = (hash as f64) / (u64::MAX as f64);
 
     fraction < rate
 }
@@ -1210,9 +1132,7 @@ fn stable_digest_u64(value: u64) -> u64 {
     for byte in value.to_le_bytes() {
         hash ^= byte as u64;
 
-        hash = hash.wrapping_mul(
-            0x100000001b3,
-        );
+        hash = hash.wrapping_mul(0x100000001b3);
     }
 
     hash
@@ -1226,10 +1146,7 @@ fn stable_digest_u64(value: u64) -> u64 {
 mod tests {
     use super::*;
 
-    use std::sync::atomic::{
-        AtomicU64,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::thread;
 
     struct TestExporter {
@@ -1254,18 +1171,11 @@ mod tests {
     }
 
     impl TelemetryExporter for TestExporter {
-        fn export(
-            &self,
-            _record: &TelemetryRecord,
-        ) -> Result<(), String> {
-            self.calls
-                .fetch_add(1, Ordering::Relaxed);
+        fn export(&self, _record: &TelemetryRecord) -> Result<(), String> {
+            self.calls.fetch_add(1, Ordering::Relaxed);
 
             if self.failures.load(Ordering::Relaxed) > 0 {
-                Err(
-                    "simulated exporter failure"
-                        .to_owned(),
-                )
+                Err("simulated exporter failure".to_owned())
             } else {
                 Ok(())
             }
@@ -1288,9 +1198,7 @@ mod tests {
         }
     }
 
-    fn configuration(
-        policy: TelemetryPolicy,
-    ) -> TelemetryRuntimeConfig {
+    fn configuration(policy: TelemetryPolicy) -> TelemetryRuntimeConfig {
         TelemetryRuntimeConfig {
             policy,
             ..TelemetryRuntimeConfig::default()
@@ -1298,10 +1206,7 @@ mod tests {
     }
 
     fn empty_metrics() -> MetricsSnapshot {
-        MetricsSnapshot::empty(
-            DecoderId::UnionFind,
-            BackendKind::Cpu,
-        )
+        MetricsSnapshot::empty(DecoderId::UnionFind, BackendKind::Cpu)
     }
 
     fn empty_resources() -> ResourceSnapshot {
@@ -1320,937 +1225,484 @@ mod tests {
 
     #[test]
     fn telemetry_is_bounded() {
-        let mut config =
-            configuration(
-                TelemetryPolicy::LocalOnly,
-            );
+        let mut config = configuration(TelemetryPolicy::LocalOnly);
 
         config.max_buffer_records = 2;
 
-        let collector =
-            TelemetryCollector::new(config)
-                .unwrap();
+        let collector = TelemetryCollector::new(config).unwrap();
 
         let metrics = empty_metrics();
 
-        collector
-            .record_metrics(&metrics)
-            .unwrap();
+        collector.record_metrics(&metrics).unwrap();
 
-        collector
-            .record_metrics(&metrics)
-            .unwrap();
+        collector.record_metrics(&metrics).unwrap();
 
-        collector
-            .record_metrics(&metrics)
-            .unwrap();
+        collector.record_metrics(&metrics).unwrap();
 
-        let snapshot =
-            collector.snapshot();
+        let snapshot = collector.snapshot();
 
-        assert_eq!(
-            snapshot.retained_records,
-            2
-        );
+        assert_eq!(snapshot.retained_records, 2);
 
-        assert_eq!(
-            snapshot.dropped_records,
-            1
-        );
+        assert_eq!(snapshot.dropped_records, 1);
 
-        assert_eq!(
-            snapshot.emitted_records,
-            3
-        );
+        assert_eq!(snapshot.emitted_records, 3);
     }
 
     #[test]
     fn disabled_telemetry_retains_nothing() {
-        let collector =
-            TelemetryCollector::new(
-                configuration(
-                    TelemetryPolicy::Disabled,
-                ),
-            )
-            .unwrap();
+        let collector = TelemetryCollector::new(configuration(TelemetryPolicy::Disabled)).unwrap();
 
-        collector
-            .record_metrics(
-                &empty_metrics(),
-            )
-            .unwrap();
+        collector.record_metrics(&empty_metrics()).unwrap();
 
-        let snapshot =
-            collector.snapshot();
+        let snapshot = collector.snapshot();
 
-        assert_eq!(
-            snapshot.retained_records,
-            0
-        );
+        assert_eq!(snapshot.retained_records, 0);
 
-        assert_eq!(
-            snapshot.emitted_records,
-            0
-        );
+        assert_eq!(snapshot.emitted_records, 0);
     }
 
     #[test]
     fn invalid_capacity_is_rejected() {
-        let mut config =
-            configuration(
-                TelemetryPolicy::LocalOnly,
-            );
+        let mut config = configuration(TelemetryPolicy::LocalOnly);
 
         config.max_buffer_records = 0;
 
-        assert!(
-            TelemetryCollector::new(config)
-                .is_err()
-        );
+        assert!(TelemetryCollector::new(config).is_err());
 
-        config.max_buffer_records =
-            MAX_BUFFER_CAPACITY + 1;
+        config.max_buffer_records = MAX_BUFFER_CAPACITY + 1;
 
-        assert!(
-            TelemetryCollector::new(config)
-                .is_err()
-        );
+        assert!(TelemetryCollector::new(config).is_err());
     }
 
     #[test]
     fn invalid_sampling_rate_is_rejected() {
-        let mut config =
-            configuration(
-                TelemetryPolicy::LocalOnly,
-            );
+        let mut config = configuration(TelemetryPolicy::LocalOnly);
 
-        config.sampling_rate =
-            f64::NAN;
+        config.sampling_rate = f64::NAN;
 
-        assert!(
-            TelemetryCollector::new(config)
-                .is_err()
-        );
+        assert!(TelemetryCollector::new(config).is_err());
 
         config.sampling_rate = 1.1;
 
-        assert!(
-            TelemetryCollector::new(config)
-                .is_err()
-        );
+        assert!(TelemetryCollector::new(config).is_err());
 
         config.sampling_rate = -0.1;
 
-        assert!(
-            TelemetryCollector::new(config)
-                .is_err()
-        );
+        assert!(TelemetryCollector::new(config).is_err());
     }
 
     #[test]
     fn zero_sampling_retains_nothing() {
-        let mut config =
-            configuration(
-                TelemetryPolicy::LocalOnly,
-            );
+        let mut config = configuration(TelemetryPolicy::LocalOnly);
 
         config.sampling_rate = 0.0;
 
-        let collector =
-            TelemetryCollector::new(config)
-                .unwrap();
+        let collector = TelemetryCollector::new(config).unwrap();
 
         let metrics = empty_metrics();
 
         for _ in 0..100 {
-            collector
-                .record_metrics(&metrics)
-                .unwrap();
+            collector.record_metrics(&metrics).unwrap();
         }
 
-        let snapshot =
-            collector.snapshot();
+        let snapshot = collector.snapshot();
 
-        assert_eq!(
-            snapshot.retained_records,
-            0
-        );
+        assert_eq!(snapshot.retained_records, 0);
 
-        assert_eq!(
-            snapshot.emitted_records,
-            0
-        );
+        assert_eq!(snapshot.emitted_records, 0);
 
-        assert_eq!(
-            snapshot.sampled_out_records,
-            100
-        );
+        assert_eq!(snapshot.sampled_out_records, 100);
     }
 
     #[test]
     fn full_sampling_retains_every_record() {
-        let mut config =
-            configuration(
-                TelemetryPolicy::LocalOnly,
-            );
+        let mut config = configuration(TelemetryPolicy::LocalOnly);
 
         config.sampling_rate = 1.0;
 
-        let collector =
-            TelemetryCollector::new(config)
-                .unwrap();
+        let collector = TelemetryCollector::new(config).unwrap();
 
         let metrics = empty_metrics();
 
         for _ in 0..100 {
-            collector
-                .record_metrics(&metrics)
-                .unwrap();
+            collector.record_metrics(&metrics).unwrap();
         }
 
-        let snapshot =
-            collector.snapshot();
+        let snapshot = collector.snapshot();
 
-        assert_eq!(
-            snapshot.retained_records,
-            100
-        );
+        assert_eq!(snapshot.retained_records, 100);
 
-        assert_eq!(
-            snapshot.emitted_records,
-            100
-        );
+        assert_eq!(snapshot.emitted_records, 100);
 
-        assert_eq!(
-            snapshot.sampled_out_records,
-            0
-        );
+        assert_eq!(snapshot.sampled_out_records, 0);
     }
 
     #[test]
     fn deterministic_sampling_is_stable() {
-        let first: Vec<bool> =
-            (1..10_000)
-                .map(|sequence| {
-                    sample_sequence(
-                        sequence,
-                        0.5,
-                    )
-                })
-                .collect();
+        let first: Vec<bool> = (1..10_000)
+            .map(|sequence| sample_sequence(sequence, 0.5))
+            .collect();
 
-        let second: Vec<bool> =
-            (1..10_000)
-                .map(|sequence| {
-                    sample_sequence(
-                        sequence,
-                        0.5,
-                    )
-                })
-                .collect();
+        let second: Vec<bool> = (1..10_000)
+            .map(|sequence| sample_sequence(sequence, 0.5))
+            .collect();
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn sampling_boundaries_are_correct() {
-        assert!(
-            !sample_sequence(1, 0.0)
-        );
+        assert!(!sample_sequence(1, 0.0));
 
-        assert!(
-            !sample_sequence(2, 0.0)
-        );
+        assert!(!sample_sequence(2, 0.0));
 
-        assert!(
-            sample_sequence(1, 1.0)
-        );
+        assert!(sample_sequence(1, 1.0));
 
-        assert!(
-            sample_sequence(2, 1.0)
-        );
+        assert!(sample_sequence(2, 1.0));
     }
 
     #[test]
     fn resource_conversion_is_aggregate_only() {
-        let resources =
-            empty_resources();
+        let resources = empty_resources();
 
-        let telemetry =
-            TelemetryResources::from(
-                &resources,
-            );
+        let telemetry = TelemetryResources::from(&resources);
 
-        assert_eq!(
-            telemetry.allocated_bytes,
-            100
-        );
+        assert_eq!(telemetry.allocated_bytes, 100);
 
-        assert_eq!(
-            telemetry.peak_bytes,
-            200
-        );
+        assert_eq!(telemetry.peak_bytes, 200);
 
-        assert_eq!(
-            telemetry.syndrome_events,
-            10
-        );
+        assert_eq!(telemetry.syndrome_events, 10);
 
-        assert_eq!(
-            telemetry.graph_nodes,
-            20
-        );
+        assert_eq!(telemetry.graph_nodes, 20);
 
-        assert_eq!(
-            telemetry.graph_edges,
-            30
-        );
+        assert_eq!(telemetry.graph_edges, 30);
     }
 
     #[test]
     fn metrics_conversion_is_aggregate_only() {
-        let metrics =
-            empty_metrics();
+        let metrics = empty_metrics();
 
-        let telemetry =
-            TelemetryMetrics::from(
-                &metrics,
-            );
+        let telemetry = TelemetryMetrics::from(&metrics);
 
-        assert_eq!(
-            telemetry.decode_operations,
-            0
-        );
+        assert_eq!(telemetry.decode_operations, 0);
 
-        assert_eq!(
-            telemetry.detection_event_count,
-            0
-        );
+        assert_eq!(telemetry.detection_event_count, 0);
 
-        assert!(
-            !telemetry
-                .had_logical_failure
-        );
+        assert!(!telemetry.had_logical_failure);
     }
 
     #[test]
     fn execution_summary_combines_metrics_and_resources() {
-        let collector =
-            TelemetryCollector::new(
-                configuration(
-                    TelemetryPolicy::LocalOnly,
-                ),
-            )
-            .unwrap();
+        let collector = TelemetryCollector::new(configuration(TelemetryPolicy::LocalOnly)).unwrap();
 
-        let metrics =
-            empty_metrics();
+        let metrics = empty_metrics();
 
-        let resources =
-            empty_resources();
+        let resources = empty_resources();
 
-        collector
-            .record_execution(
-                &metrics,
-                &resources,
-            )
-            .unwrap();
+        collector.record_execution(&metrics, &resources).unwrap();
 
-        let records =
-            collector.records();
+        let records = collector.records();
 
-        assert_eq!(
-            records.len(),
-            1
-        );
+        assert_eq!(records.len(), 1);
 
-        assert_eq!(
-            records[0].kind,
-            TelemetryEventKind::DecoderSummary
-        );
+        assert_eq!(records[0].kind, TelemetryEventKind::DecoderSummary);
 
-        assert!(
-            records[0]
-                .metrics
-                .is_some()
-        );
+        assert!(records[0].metrics.is_some());
 
-        assert!(
-            records[0]
-                .resources
-                .is_some()
-        );
+        assert!(records[0].resources.is_some());
     }
 
     #[test]
     fn remote_export_requires_explicit_policy() {
-        let exporter =
-            Arc::new(
-                TestExporter::successful(),
-            );
+        let exporter = Arc::new(TestExporter::successful());
 
-        assert!(
-            TelemetryCollector::with_exporter(
-                configuration(
-                    TelemetryPolicy::LocalOnly,
-                ),
-                exporter,
-            )
-            .is_err()
-        );
+        assert!(TelemetryCollector::with_exporter(
+            configuration(TelemetryPolicy::LocalOnly,),
+            exporter,
+        )
+        .is_err());
     }
 
     #[test]
     fn remote_export_requires_exporter() {
         let collector =
-            TelemetryCollector::new(
-                configuration(
-                    TelemetryPolicy::ExplicitRemote,
-                ),
-            )
-            .unwrap();
+            TelemetryCollector::new(configuration(TelemetryPolicy::ExplicitRemote)).unwrap();
 
-        let result =
-            collector.record_metrics_authorized(
-                &empty_metrics(),
-                Some(&AllowRemote),
-            );
+        let result = collector.record_metrics_authorized(&empty_metrics(), Some(&AllowRemote));
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn remote_export_requires_authorization() {
-        let exporter =
-            Arc::new(
-                TestExporter::successful(),
-            );
+        let exporter = Arc::new(TestExporter::successful());
 
-        let collector =
-            TelemetryCollector::with_exporter(
-                configuration(
-                    TelemetryPolicy::ExplicitRemote,
-                ),
-                exporter.clone(),
-            )
-            .unwrap();
+        let collector = TelemetryCollector::with_exporter(
+            configuration(TelemetryPolicy::ExplicitRemote),
+            exporter.clone(),
+        )
+        .unwrap();
 
-        let denied =
-            DenyRemote;
+        let denied = DenyRemote;
 
-        let result =
-            collector
-                .record_metrics_authorized(
-                    &empty_metrics(),
-                    Some(&denied),
-                );
+        let result = collector.record_metrics_authorized(&empty_metrics(), Some(&denied));
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
 
-        assert_eq!(
-            exporter
-                .calls
-                .load(Ordering::Relaxed),
-            0
-        );
+        assert_eq!(exporter.calls.load(Ordering::Relaxed), 0);
     }
 
     #[test]
     fn remote_export_succeeds_when_authorized() {
-        let exporter =
-            Arc::new(
-                TestExporter::successful(),
-            );
+        let exporter = Arc::new(TestExporter::successful());
 
-        let collector =
-            TelemetryCollector::with_exporter(
-                configuration(
-                    TelemetryPolicy::ExplicitRemote,
-                ),
-                exporter.clone(),
-            )
-            .unwrap();
+        let collector = TelemetryCollector::with_exporter(
+            configuration(TelemetryPolicy::ExplicitRemote),
+            exporter.clone(),
+        )
+        .unwrap();
 
-        let authorization =
-            AllowRemote;
+        let authorization = AllowRemote;
 
         collector
-            .record_metrics_authorized(
-                &empty_metrics(),
-                Some(&authorization),
-            )
+            .record_metrics_authorized(&empty_metrics(), Some(&authorization))
             .unwrap();
 
-        let snapshot =
-            collector.snapshot();
+        let snapshot = collector.snapshot();
 
-        assert_eq!(
-            snapshot.export_successes,
-            1
-        );
+        assert_eq!(snapshot.export_successes, 1);
 
-        assert_eq!(
-            snapshot.export_failures,
-            0
-        );
+        assert_eq!(snapshot.export_failures, 0);
 
-        assert_eq!(
-            exporter.calls.load(
-                Ordering::Relaxed
-            ),
-            1
-        );
+        assert_eq!(exporter.calls.load(Ordering::Relaxed), 1);
     }
 
     #[test]
     fn exporter_failure_does_not_fail_qec_telemetry_record() {
-        let exporter =
-            Arc::new(
-                TestExporter::failing(),
-            );
+        let exporter = Arc::new(TestExporter::failing());
 
-        let collector =
-            TelemetryCollector::with_exporter(
-                configuration(
-                    TelemetryPolicy::ExplicitRemote,
-                ),
-                exporter.clone(),
-            )
-            .unwrap();
+        let collector = TelemetryCollector::with_exporter(
+            configuration(TelemetryPolicy::ExplicitRemote),
+            exporter.clone(),
+        )
+        .unwrap();
 
-        let authorization =
-            AllowRemote;
+        let authorization = AllowRemote;
 
-        let result =
-            collector
-                .record_metrics_authorized(
-                    &empty_metrics(),
-                    Some(&authorization),
-                );
+        let result = collector.record_metrics_authorized(&empty_metrics(), Some(&authorization));
 
-        assert!(
-            result.is_ok()
-        );
+        assert!(result.is_ok());
 
-        let snapshot =
-            collector.snapshot();
+        let snapshot = collector.snapshot();
 
-        assert_eq!(
-            snapshot.export_successes,
-            0
-        );
+        assert_eq!(snapshot.export_successes, 0);
 
-        assert_eq!(
-            snapshot.export_failures,
-            1
-        );
+        assert_eq!(snapshot.export_failures, 1);
 
-        assert_eq!(
-            exporter.calls.load(
-                Ordering::Relaxed
-            ),
-            1
-        );
+        assert_eq!(exporter.calls.load(Ordering::Relaxed), 1);
 
-        assert_eq!(
-            snapshot.retained_records,
-            1
-        );
+        assert_eq!(snapshot.retained_records, 1);
     }
 
     #[test]
     fn remote_export_does_not_store_raw_identifiers() {
-        let summary =
-            TelemetryQpuSummary {
-                shots: 10,
-                queue_time_nanos: 100,
-                execution_time_nanos: 200,
-                measurement_count: 20,
-                readout_error_rate:
-                    Some(0.01),
-                backend_digest:
-                    Some(1234),
-                calibration_digest:
-                    Some(5678),
-            };
+        let summary = TelemetryQpuSummary {
+            shots: 10,
+            queue_time_nanos: 100,
+            execution_time_nanos: 200,
+            measurement_count: 20,
+            readout_error_rate: Some(0.01),
+            backend_digest: Some(1234),
+            calibration_digest: Some(5678),
+        };
 
-        let debug =
-            format!("{summary:?}");
+        let debug = format!("{summary:?}");
 
-        assert!(
-            !debug.contains(
-                "backend-secret"
-            )
-        );
+        assert!(!debug.contains("backend-secret"));
 
-        assert!(
-            !debug.contains(
-                "calibration-secret"
-            )
-        );
+        assert!(!debug.contains("calibration-secret"));
     }
 
     #[test]
     fn qpu_invalid_readout_rate_is_rejected() {
-        let collector =
-            TelemetryCollector::new(
-                configuration(
-                    TelemetryPolicy::LocalOnly,
-                ),
+        let collector = TelemetryCollector::new(configuration(TelemetryPolicy::LocalOnly)).unwrap();
+
+        assert!(collector
+            .record_qpu_summary(
+                10,
+                Duration::ZERO,
+                Duration::ZERO,
+                10,
+                Some(f64::NAN),
+                None,
+                None,
             )
-            .unwrap();
+            .is_err());
 
-        assert!(
-            collector
-                .record_qpu_summary(
-                    10,
-                    Duration::ZERO,
-                    Duration::ZERO,
-                    10,
-                    Some(f64::NAN),
-                    None,
-                    None,
-                )
-                .is_err()
-        );
+        assert!(collector
+            .record_qpu_summary(
+                10,
+                Duration::ZERO,
+                Duration::ZERO,
+                10,
+                Some(1.1),
+                None,
+                None,
+            )
+            .is_err());
 
-        assert!(
-            collector
-                .record_qpu_summary(
-                    10,
-                    Duration::ZERO,
-                    Duration::ZERO,
-                    10,
-                    Some(1.1),
-                    None,
-                    None,
-                )
-                .is_err()
-        );
-
-        assert!(
-            collector
-                .record_qpu_summary(
-                    10,
-                    Duration::ZERO,
-                    Duration::ZERO,
-                    10,
-                    Some(-0.1),
-                    None,
-                    None,
-                )
-                .is_err()
-        );
+        assert!(collector
+            .record_qpu_summary(
+                10,
+                Duration::ZERO,
+                Duration::ZERO,
+                10,
+                Some(-0.1),
+                None,
+                None,
+            )
+            .is_err());
     }
 
     #[test]
     fn clear_only_affects_telemetry_retention() {
-        let collector =
-            TelemetryCollector::new(
-                configuration(
-                    TelemetryPolicy::LocalOnly,
-                ),
-            )
-            .unwrap();
+        let collector = TelemetryCollector::new(configuration(TelemetryPolicy::LocalOnly)).unwrap();
 
-        collector
-            .record_metrics(
-                &empty_metrics(),
-            )
-            .unwrap();
+        collector.record_metrics(&empty_metrics()).unwrap();
 
-        assert_eq!(
-            collector
-                .snapshot()
-                .retained_records,
-            1
-        );
+        assert_eq!(collector.snapshot().retained_records, 1);
 
         collector.clear();
 
-        assert_eq!(
-            collector
-                .snapshot()
-                .retained_records,
-            0
-        );
+        assert_eq!(collector.snapshot().retained_records, 0);
 
-        assert_eq!(
-            collector
-                .snapshot()
-                .emitted_records,
-            1
-        );
+        assert_eq!(collector.snapshot().emitted_records, 1);
     }
 
     #[test]
     fn concurrent_recording_remains_bounded() {
-        let mut config =
-            configuration(
-                TelemetryPolicy::LocalOnly,
-            );
+        let mut config = configuration(TelemetryPolicy::LocalOnly);
 
-        config.max_buffer_records =
-            128;
+        config.max_buffer_records = 128;
 
-        let collector =
-            Arc::new(
-                TelemetryCollector::new(
-                    config,
-                )
-                .unwrap(),
-            );
+        let collector = Arc::new(TelemetryCollector::new(config).unwrap());
 
-        let metrics =
-            Arc::new(
-                empty_metrics(),
-            );
+        let metrics = Arc::new(empty_metrics());
 
-        let mut handles =
-            Vec::new();
+        let mut handles = Vec::new();
 
         for _ in 0..8 {
-            let collector =
-                Arc::clone(&collector);
+            let collector = Arc::clone(&collector);
 
-            let metrics =
-                Arc::clone(&metrics);
+            let metrics = Arc::clone(&metrics);
 
-            handles.push(
-                thread::spawn(
-                    move || {
-                        for _ in 0..1_000 {
-                            collector
-                                .record_metrics(
-                                    &metrics,
-                                )
-                                .unwrap();
-                        }
-                    },
-                ),
-            );
+            handles.push(thread::spawn(move || {
+                for _ in 0..1_000 {
+                    collector.record_metrics(&metrics).unwrap();
+                }
+            }));
         }
 
         for handle in handles {
-            handle
-                .join()
-                .unwrap();
+            handle.join().unwrap();
         }
 
-        let snapshot =
-            collector.snapshot();
+        let snapshot = collector.snapshot();
 
-        assert!(
-            snapshot.retained_records
-                <= 128
-        );
+        assert!(snapshot.retained_records <= 128);
 
-        assert_eq!(
-            snapshot.emitted_records,
-            8_000
-        );
+        assert_eq!(snapshot.emitted_records, 8_000);
 
-        assert_eq!(
-            snapshot.dropped_records,
-            8_000 - 128
-        );
+        assert_eq!(snapshot.dropped_records, 8_000 - 128);
     }
 
     #[test]
     fn sequence_numbers_are_monotonic() {
-        let collector =
-            TelemetryCollector::new(
-                configuration(
-                    TelemetryPolicy::LocalOnly,
-                ),
-            )
-            .unwrap();
+        let collector = TelemetryCollector::new(configuration(TelemetryPolicy::LocalOnly)).unwrap();
 
-        let metrics =
-            empty_metrics();
+        let metrics = empty_metrics();
 
         for _ in 0..10 {
-            collector
-                .record_metrics(
-                    &metrics,
-                )
-                .unwrap();
+            collector.record_metrics(&metrics).unwrap();
         }
 
-        let records =
-            collector.records();
+        let records = collector.records();
 
         for pair in records.windows(2) {
-            assert!(
-                pair[0].sequence
-                    < pair[1].sequence
-            );
+            assert!(pair[0].sequence < pair[1].sequence);
         }
     }
 
     #[test]
     fn telemetry_contains_no_raw_qec_payload() {
-        let metrics =
-            empty_metrics();
+        let metrics = empty_metrics();
 
-        let telemetry =
-            TelemetryMetrics::from(
-                &metrics,
-            );
+        let telemetry = TelemetryMetrics::from(&metrics);
 
-        let debug =
-            format!("{telemetry:?}");
+        let debug = format!("{telemetry:?}");
 
-        assert!(
-            !debug.contains(
-                "circuit"
-            )
-        );
+        assert!(!debug.contains("circuit"));
 
-        assert!(
-            !debug.contains(
-                "credential"
-            )
-        );
+        assert!(!debug.contains("credential"));
 
-        assert!(
-            !debug.contains(
-                "private_key"
-            )
-        );
+        assert!(!debug.contains("private_key"));
 
-        assert!(
-            !debug.contains(
-                "raw_measurement"
-            )
-        );
+        assert!(!debug.contains("raw_measurement"));
 
-        assert!(
-            !debug.contains(
-                "syndrome_stream"
-            )
-        );
+        assert!(!debug.contains("syndrome_stream"));
     }
 
     #[test]
     fn duration_conversion_saturates() {
-        let duration =
-            Duration::from_secs(
-                u64::MAX,
-            );
+        let duration = Duration::from_secs(u64::MAX);
 
-        let nanos =
-            duration_nanos(
-                duration,
-            );
+        let nanos = duration_nanos(duration);
 
-        assert_eq!(
-            nanos,
-            u64::MAX
-        );
+        assert_eq!(nanos, u64::MAX);
     }
 
     #[test]
     fn policy_names_are_stable() {
-        assert_eq!(
-            TelemetryPolicy::Disabled
-                .as_str(),
-            "disabled"
-        );
+        assert_eq!(TelemetryPolicy::Disabled.as_str(), "disabled");
 
-        assert_eq!(
-            TelemetryPolicy::LocalOnly
-                .as_str(),
-            "local_only"
-        );
+        assert_eq!(TelemetryPolicy::LocalOnly.as_str(), "local_only");
 
-        assert_eq!(
-            TelemetryPolicy::Aggregated
-                .as_str(),
-            "aggregated"
-        );
+        assert_eq!(TelemetryPolicy::Aggregated.as_str(), "aggregated");
 
-        assert_eq!(
-            TelemetryPolicy::ExplicitRemote
-                .as_str(),
-            "explicit_remote"
-        );
+        assert_eq!(TelemetryPolicy::ExplicitRemote.as_str(), "explicit_remote");
     }
 
     #[test]
     fn authorization_is_not_required_for_local_telemetry() {
-        let collector =
-            TelemetryCollector::new(
-                configuration(
-                    TelemetryPolicy::LocalOnly,
-                ),
-            )
-            .unwrap();
+        let collector = TelemetryCollector::new(configuration(TelemetryPolicy::LocalOnly)).unwrap();
 
-        collector
-            .record_metrics(
-                &empty_metrics(),
-            )
-            .unwrap();
+        collector.record_metrics(&empty_metrics()).unwrap();
 
-        assert_eq!(
-            collector
-                .snapshot()
-                .retained_records,
-            1
-        );
+        assert_eq!(collector.snapshot().retained_records, 1);
     }
 
     #[test]
     fn denied_remote_authorization_never_reaches_exporter() {
-        let exporter =
-            Arc::new(
-                TestExporter::successful(),
-            );
+        let exporter = Arc::new(TestExporter::successful());
 
-        let collector =
-            TelemetryCollector::with_exporter(
-                configuration(
-                    TelemetryPolicy::ExplicitRemote,
-                ),
-                exporter.clone(),
-            )
-            .unwrap();
+        let collector = TelemetryCollector::with_exporter(
+            configuration(TelemetryPolicy::ExplicitRemote),
+            exporter.clone(),
+        )
+        .unwrap();
 
-        let denied =
-            DenyRemote;
+        let denied = DenyRemote;
 
-        let result =
-            collector
-                .record_execution_authorized(
-                    &empty_metrics(),
-                    &empty_resources(),
-                    Some(&denied),
-                );
-
-        assert!(
-            result.is_err()
+        let result = collector.record_execution_authorized(
+            &empty_metrics(),
+            &empty_resources(),
+            Some(&denied),
         );
 
-        assert_eq!(
-            exporter
-                .calls
-                .load(Ordering::Relaxed),
-            0
-        );
+        assert!(result.is_err());
 
-        assert_eq!(
-            collector
-                .snapshot()
-                .retained_records,
-            0
-        );
+        assert_eq!(exporter.calls.load(Ordering::Relaxed), 0);
+
+        assert_eq!(collector.snapshot().retained_records, 0);
     }
 }

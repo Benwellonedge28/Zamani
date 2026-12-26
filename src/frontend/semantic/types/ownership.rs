@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani native frontend — ownership, borrowing, and move analysis.
@@ -119,7 +118,10 @@ pub enum Projection {
     /// Extension-defined projections are conservatively treated as possibly
     /// overlapping unless the adapter canonicalizes them to known fields or
     /// known constant indices.
-    Extension { namespace: String, key: String },
+    Extension {
+        namespace: String,
+        key: String,
+    },
 }
 
 /// A place is a root binding plus a sequence of projections.
@@ -607,10 +609,7 @@ struct PlaceInfo {
 ///
 /// The result is valid only when `status == Complete` and diagnostics are
 /// empty. A caller must not treat an incomplete result as successful analysis.
-pub fn analyze_ownership(
-    cfg: &ControlFlowGraph,
-    config: &OwnershipConfig,
-) -> OwnershipReport {
+pub fn analyze_ownership(cfg: &ControlFlowGraph, config: &OwnershipConfig) -> OwnershipReport {
     let mut diagnostics = Vec::new();
 
     if let Err(error) = cfg.validate() {
@@ -660,10 +659,7 @@ pub fn analyze_ownership(
             incomplete = true;
             break;
         };
-        let mut output = incoming
-            .get(&block_id)
-            .cloned()
-            .unwrap_or_default();
+        let mut output = incoming.get(&block_id).cloned().unwrap_or_default();
 
         for event in &block.events {
             let _ = transfer_event(&mut output, event, &place_info, &cfg.scopes);
@@ -721,12 +717,7 @@ pub fn analyze_ownership(
         let mut state = incoming.get(&block_id).cloned().unwrap_or_default();
 
         for (event_index, event) in block.events.iter().enumerate() {
-            let event_diagnostics = transfer_event(
-                &mut state,
-                event,
-                &place_info,
-                &cfg.scopes,
-            );
+            let event_diagnostics = transfer_event(&mut state, event, &place_info, &cfg.scopes);
             for mut diagnostic in event_diagnostics {
                 diagnostic.block = Some(block_id);
                 diagnostic.event_index = Some(event_index);
@@ -840,9 +831,7 @@ fn collect_declarations(
                 }
 
                 match info.get(&place.root) {
-                    Some(existing)
-                        if existing.mode != *mode || existing.scope != *scope =>
-                    {
+                    Some(existing) if existing.mode != *mode || existing.scope != *scope => {
                         diagnostics.push(OwnershipDiagnostic {
                             code: OwnershipDiagnosticCode::ConflictingDeclaration,
                             block: Some(block.id),
@@ -850,7 +839,9 @@ fn collect_declarations(
                             place: Some(place.clone()),
                             loan: None,
                             site: site.clone(),
-                            message: "the same place identity has inconsistent ownership declarations".into(),
+                            message:
+                                "the same place identity has inconsistent ownership declarations"
+                                    .into(),
                         });
                     }
                     Some(_) => {}
@@ -956,9 +947,9 @@ fn transfer_event(
                 if place.projections.is_empty() {
                     // Whole-place reinitialization supersedes stale partial
                     // move states under that root.
-                    state.places.retain(|candidate, _| {
-                        candidate.root != place.root || candidate == place
-                    });
+                    state
+                        .places
+                        .retain(|candidate, _| candidate.root != place.root || candidate == place);
                 }
             }
         }
@@ -1047,8 +1038,7 @@ fn transfer_event(
             }
 
             for existing in overlapping_loans(state, place) {
-                let conflict = *kind == BorrowKind::Mutable
-                    || existing.kind == BorrowKind::Mutable;
+                let conflict = *kind == BorrowKind::Mutable || existing.kind == BorrowKind::Mutable;
                 if conflict {
                     diagnostics.push(diag(
                         OwnershipDiagnosticCode::ConflictingBorrow,
@@ -1168,9 +1158,7 @@ fn transfer_event(
                     .copied()
                     .unwrap_or(Availability::Uninitialized);
 
-                if info.mode == OwnershipMode::Linear
-                    && availability != Availability::Moved
-                {
+                if info.mode == OwnershipMode::Linear && availability != Availability::Moved {
                     diagnostics.push(diag(
                         OwnershipDiagnosticCode::LinearValueNotConsumed,
                         Some(place.clone()),
@@ -1180,9 +1168,7 @@ fn transfer_event(
                     ));
                 }
 
-                if availability == Availability::Available
-                    && info.mode != OwnershipMode::Linear
-                {
+                if availability == Availability::Available && info.mode != OwnershipMode::Linear {
                     state.places.insert(place.clone(), Availability::Dropped);
                 }
             }
@@ -1232,10 +1218,7 @@ fn diag(
     }
 }
 
-fn overlapping_loans<'a>(
-    state: &'a FlowState,
-    place: &PlacePath,
-) -> Vec<&'a ActiveLoan> {
+fn overlapping_loans<'a>(state: &'a FlowState, place: &PlacePath) -> Vec<&'a ActiveLoan> {
     state
         .loans
         .values()

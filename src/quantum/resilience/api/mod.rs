@@ -214,40 +214,22 @@ pub mod response;
 // details remain reachable through their module-qualified namespaces but are
 // not flattened into this namespace.
 pub use controller::{
-    ResilienceController,
-    ResilienceControllerResult,
-    ResilienceCycleId,
-    ResilienceCycleSummary,
-    ResilienceDecision,
-    ResiliencePhase,
-    RESILIENCE_CONTROLLER_SCHEMA_ID,
+    ResilienceController, ResilienceControllerResult, ResilienceCycleId, ResilienceCycleSummary,
+    ResilienceDecision, ResiliencePhase, RESILIENCE_CONTROLLER_SCHEMA_ID,
     RESILIENCE_CONTROLLER_SCHEMA_VERSION,
 };
 
 pub use context::ResilienceContext;
 
 pub use request::{
-    AdaptationPermissions,
-    RecoveryPermissions,
-    ResilienceExecutionMode,
-    ResilienceRequest,
-    ResilienceRequestId,
-    ResilienceScope,
-    ResourcePreference,
-    SemanticGuarantee,
-    RESILIENCE_REQUEST_SCHEMA_ID,
-    RESILIENCE_REQUEST_SCHEMA_VERSION,
+    AdaptationPermissions, RecoveryPermissions, ResilienceExecutionMode, ResilienceRequest,
+    ResilienceRequestId, ResilienceScope, ResourcePreference, SemanticGuarantee,
+    RESILIENCE_REQUEST_SCHEMA_ID, RESILIENCE_REQUEST_SCHEMA_VERSION,
 };
 
 pub use response::{
-    ArtifactId,
-    DegradationStatus,
-    ExecutionStatus,
-    ResourceImpact,
-    ResilienceActivitySummary,
-    ResilienceResponse,
-    VerificationStatus,
-    RESILIENCE_RESPONSE_SCHEMA_ID,
+    ArtifactId, DegradationStatus, ExecutionStatus, ResilienceActivitySummary, ResilienceResponse,
+    ResourceImpact, VerificationStatus, RESILIENCE_RESPONSE_SCHEMA_ID,
     RESILIENCE_RESPONSE_SCHEMA_VERSION,
 };
 

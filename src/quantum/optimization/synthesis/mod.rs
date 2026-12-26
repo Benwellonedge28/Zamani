@@ -811,12 +811,7 @@ pub const fn supports(domain: SynthesisDomain) -> bool {
 /// from creating public-name collisions as the subsystem grows.
 pub mod prelude {
     pub use super::{
-        domains,
-        info,
-        supports,
-        SynthesisCapabilities,
-        SynthesisDomain,
-        SynthesisInfo,
+        domains, info, supports, SynthesisCapabilities, SynthesisDomain, SynthesisInfo,
         SYNTHESIS_API_VERSION,
     };
 

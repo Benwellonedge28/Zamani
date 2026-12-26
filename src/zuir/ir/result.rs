@@ -111,18 +111,7 @@ use crate::zuir::ids::{TypeId, ValueId};
 /// `TypeId` identifies the declared semantic type. It does not describe
 /// physical layout, ABI representation, register width, memory placement,
 /// quantum hardware allocation, or HDL signal allocation.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct OperationValueResult {
     value: ValueId,
     ty: TypeId,
@@ -192,10 +181,7 @@ mod tests {
     fn consumes_into_typed_identities() {
         let result = OperationValueResult::new(value_id(3), type_id(4));
 
-        assert_eq!(
-            result.into_parts(),
-            (value_id(3), type_id(4)),
-        );
+        assert_eq!(result.into_parts(), (value_id(3), type_id(4)),);
     }
 
     #[test]
@@ -204,19 +190,16 @@ mod tests {
 
         let first = OperationValueResult::new(value_id(5), type_id(6));
         let same = OperationValueResult::new(value_id(5), type_id(6));
-        let different_type =
-            OperationValueResult::new(value_id(5), type_id(7));
-        let different_value =
-            OperationValueResult::new(value_id(8), type_id(6));
+        let different_type = OperationValueResult::new(value_id(5), type_id(7));
+        let different_value = OperationValueResult::new(value_id(8), type_id(6));
 
         assert_eq!(first, same);
         assert_ne!(first, different_type);
         assert_ne!(first, different_value);
 
-        let unique: HashSet<_> =
-            [first, same, different_type, different_value]
-                .into_iter()
-                .collect();
+        let unique: HashSet<_> = [first, same, different_type, different_value]
+            .into_iter()
+            .collect();
 
         assert_eq!(unique.len(), 3);
     }
@@ -225,16 +208,14 @@ mod tests {
     fn preserves_existing_serde_field_names_and_round_trips() {
         let result = OperationValueResult::new(value_id(9), type_id(10));
 
-        let encoded =
-            serde_json::to_string(&result).expect("serialization succeeds");
+        let encoded = serde_json::to_string(&result).expect("serialization succeeds");
 
         let decoded: OperationValueResult =
             serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert_eq!(decoded, result);
 
-        let json: serde_json::Value =
-            serde_json::from_str(&encoded).expect("valid JSON");
+        let json: serde_json::Value = serde_json::from_str(&encoded).expect("valid JSON");
 
         assert_eq!(json["value"], serde_json::json!(9));
         assert_eq!(json["ty"], serde_json::json!(10));
@@ -242,27 +223,18 @@ mod tests {
 
     #[test]
     fn deserialization_rejects_zero_ids() {
-        let invalid_value =
-            r#"{"value":0,"ty":1}"#;
+        let invalid_value = r#"{"value":0,"ty":1}"#;
 
-        let invalid_type =
-            r#"{"value":1,"ty":0}"#;
+        let invalid_type = r#"{"value":1,"ty":0}"#;
 
-        assert!(
-            serde_json::from_str::<OperationValueResult>(invalid_value)
-                .is_err()
-        );
+        assert!(serde_json::from_str::<OperationValueResult>(invalid_value).is_err());
 
-        assert!(
-            serde_json::from_str::<OperationValueResult>(invalid_type)
-                .is_err()
-        );
+        assert!(serde_json::from_str::<OperationValueResult>(invalid_type).is_err());
     }
 
     #[test]
     fn supports_large_nonzero_id_values_without_truncation() {
-        let result =
-            OperationValueResult::new(value_id(u128::MAX), type_id(u128::MAX));
+        let result = OperationValueResult::new(value_id(u128::MAX), type_id(u128::MAX));
 
         assert_eq!(result.value().get(), u128::MAX);
         assert_eq!(result.ty().get(), u128::MAX);

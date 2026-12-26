@@ -260,10 +260,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::quantum::resilience::errors::ResilienceError;
-use crate::quantum::resilience::planning::action::{
-    ActionKind,
-    RecoveryAction,
-};
+use crate::quantum::resilience::planning::action::{ActionKind, RecoveryAction};
 
 use super::super::recovery::recoverer::ActionOutcome;
 
@@ -272,8 +269,7 @@ use super::super::recovery::recoverer::ActionOutcome;
 // ============================================================================
 
 /// Stable schema identifier for the recovery registry.
-pub const RECOVERY_REGISTRY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.registry.recovery";
+pub const RECOVERY_REGISTRY_SCHEMA_ID: &str = "zamani.quantum.resilience.registry.recovery";
 
 /// Current semantic version of the registry contract.
 ///
@@ -354,10 +350,7 @@ pub struct RecoveryRegistryKey {
 
 impl RecoveryRegistryKey {
     /// Creates a registry key.
-    pub fn new(
-        action: ActionKind,
-        implementation: RecoveryImplementationId,
-    ) -> Self {
+    pub fn new(action: ActionKind, implementation: RecoveryImplementationId) -> Self {
         Self {
             action,
             implementation,
@@ -379,12 +372,7 @@ impl RecoveryRegistryKey {
 
 impl fmt::Display for RecoveryRegistryKey {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}:{}",
-            self.action,
-            self.implementation
-        )
+        write!(formatter, "{}:{}", self.action, self.implementation)
     }
 }
 
@@ -430,10 +418,7 @@ pub trait RecoveryImplementation: Send + Sync {
     ///
     /// Authorization, policy, feasibility, state validation and verification
     /// remain outside this registry.
-    fn execute(
-        &mut self,
-        action: &RecoveryAction,
-    ) -> Result<ActionOutcome, ResilienceError>;
+    fn execute(&mut self, action: &RecoveryAction) -> Result<ActionOutcome, ResilienceError>;
 }
 
 // ============================================================================
@@ -491,8 +476,7 @@ impl RecoveryRegistration {
 /// For distributed deployments, create registries per execution domain/shard
 /// and coordinate ownership through `resilience::coordination`.
 pub struct RecoveryRegistry {
-    implementations:
-        BTreeMap<RecoveryRegistryKey, Box<dyn RecoveryImplementation>>,
+    implementations: BTreeMap<RecoveryRegistryKey, Box<dyn RecoveryImplementation>>,
 }
 
 impl Default for RecoveryRegistry {
@@ -559,16 +543,12 @@ impl RecoveryRegistry {
         let mut keys = Vec::with_capacity(actions.len());
 
         for &action in actions {
-            let key = RecoveryRegistryKey::new(
-                action,
-                identity.clone(),
-            );
+            let key = RecoveryRegistryKey::new(action, identity.clone());
 
             if self.implementations.contains_key(&key) {
                 return Err(ResilienceError::already_exists(format!(
                     "recovery implementation '{}' is already registered for action '{}'",
-                    identity,
-                    action
+                    identity, action
                 )));
             }
 
@@ -578,10 +558,7 @@ impl RecoveryRegistry {
         // Validate identity again immediately before insertion so an
         // implementation with mutable identity cannot change between the
         // initial snapshot and registration.
-        ensure_implementation_identity(
-            implementation.as_ref(),
-            &identity,
-        )?;
+        ensure_implementation_identity(implementation.as_ref(), &identity)?;
 
         let mut registrations = Vec::with_capacity(keys.len());
 
@@ -633,10 +610,7 @@ impl RecoveryRegistry {
         let identity = implementation.identity().clone();
 
         validate_implementation_identity(&identity)?;
-        ensure_implementation_identity(
-            implementation.as_ref(),
-            &identity,
-        )?;
+        ensure_implementation_identity(implementation.as_ref(), &identity)?;
 
         if !implementation
             .supported_actions()
@@ -645,8 +619,7 @@ impl RecoveryRegistry {
         {
             return Err(ResilienceError::validation(format!(
                 "implementation '{}' does not declare support for action '{}'",
-                identity,
-                action
+                identity, action
             )));
         }
 
@@ -661,13 +634,11 @@ impl RecoveryRegistry {
 
                 Ok(RecoveryRegistration::new(key))
             }
-            Entry::Occupied(_) => Err(ResilienceError::already_exists(
-                format!(
-                    "recovery implementation '{}' is already registered for action '{}'",
-                    key.implementation(),
-                    action
-                ),
-            )),
+            Entry::Occupied(_) => Err(ResilienceError::already_exists(format!(
+                "recovery implementation '{}' is already registered for action '{}'",
+                key.implementation(),
+                action
+            ))),
         }
     }
 
@@ -684,10 +655,7 @@ impl RecoveryRegistry {
         let identity = implementation.identity().clone();
 
         validate_implementation_identity(&identity)?;
-        ensure_implementation_identity(
-            implementation.as_ref(),
-            &identity,
-        )?;
+        ensure_implementation_identity(implementation.as_ref(), &identity)?;
 
         if !implementation
             .supported_actions()
@@ -696,18 +664,13 @@ impl RecoveryRegistry {
         {
             return Err(ResilienceError::validation(format!(
                 "implementation '{}' does not declare support for action '{}'",
-                identity,
-                action
+                identity, action
             )));
         }
 
         let key = RecoveryRegistryKey::new(action, identity.clone());
 
-        let replacement =
-            Box::new(IdentityCheckedImplementation::new(
-                implementation,
-                identity,
-            ));
+        let replacement = Box::new(IdentityCheckedImplementation::new(implementation, identity));
 
         Ok(self
             .implementations
@@ -749,10 +712,7 @@ impl RecoveryRegistry {
 
     /// Returns an immutable implementation for an exact registration.
     #[must_use]
-    pub fn get(
-        &self,
-        key: &RecoveryRegistryKey,
-    ) -> Option<&dyn RecoveryImplementation> {
+    pub fn get(&self, key: &RecoveryRegistryKey) -> Option<&dyn RecoveryImplementation> {
         self.implementations
             .get(key)
             .map(|implementation| implementation.as_ref())
@@ -773,13 +733,10 @@ impl RecoveryRegistry {
     #[must_use]
     pub fn iter(
         &self,
-    ) -> impl Iterator<Item = (&RecoveryRegistryKey, &dyn RecoveryImplementation)> + '_
-    {
+    ) -> impl Iterator<Item = (&RecoveryRegistryKey, &dyn RecoveryImplementation)> + '_ {
         self.implementations
             .iter()
-            .map(|(key, implementation)| {
-                (key, implementation.as_ref())
-            })
+            .map(|(key, implementation)| (key, implementation.as_ref()))
     }
 
     /// Returns a mutable deterministic iterator over registrations.
@@ -788,24 +745,15 @@ impl RecoveryRegistry {
     /// identity changes are rejected by execution-time consistency checks.
     pub fn iter_mut(
         &mut self,
-    ) -> impl Iterator<
-        Item = (
-            &RecoveryRegistryKey,
-            &mut dyn RecoveryImplementation,
-        ),
-    > + '_ {
+    ) -> impl Iterator<Item = (&RecoveryRegistryKey, &mut dyn RecoveryImplementation)> + '_ {
         self.implementations
             .iter_mut()
-            .map(|(key, implementation)| {
-                (key, implementation.as_mut())
-            })
+            .map(|(key, implementation)| (key, implementation.as_mut()))
     }
 
     /// Returns a deterministic iterator over registry keys.
     #[must_use]
-    pub fn keys(
-        &self,
-    ) -> impl Iterator<Item = &RecoveryRegistryKey> + '_ {
+    pub fn keys(&self) -> impl Iterator<Item = &RecoveryRegistryKey> + '_ {
         self.implementations.keys()
     }
 
@@ -824,15 +772,11 @@ impl RecoveryRegistry {
     /// The returned vector is deterministic and sorted by implementation
     /// identity.
     #[must_use]
-    pub fn implementations_for(
-        &self,
-        action: ActionKind,
-    ) -> Vec<RecoveryRegistration> {
+    pub fn implementations_for(&self, action: ActionKind) -> Vec<RecoveryRegistration> {
         self.implementations
             .iter()
             .filter_map(|(key, _)| {
-                (key.action() == action)
-                    .then(|| RecoveryRegistration::new(key.clone()))
+                (key.action() == action).then(|| RecoveryRegistration::new(key.clone()))
             })
             .collect()
     }
@@ -842,19 +786,14 @@ impl RecoveryRegistry {
         &self,
         key: &RecoveryRegistryKey,
     ) -> Result<&dyn RecoveryImplementation, ResilienceError> {
-        let implementation = self
-            .get(key)
-            .ok_or_else(|| {
-                ResilienceError::not_found(format!(
-                    "no recovery implementation registered for '{}'",
-                    key
-                ))
-            })?;
+        let implementation = self.get(key).ok_or_else(|| {
+            ResilienceError::not_found(format!(
+                "no recovery implementation registered for '{}'",
+                key
+            ))
+        })?;
 
-        ensure_implementation_identity_for_key(
-            key,
-            implementation,
-        )?;
+        ensure_implementation_identity_for_key(key, implementation)?;
 
         Ok(implementation)
     }
@@ -864,19 +803,14 @@ impl RecoveryRegistry {
         &mut self,
         key: &RecoveryRegistryKey,
     ) -> Result<&mut dyn RecoveryImplementation, ResilienceError> {
-        let implementation = self
-            .get_mut(key)
-            .ok_or_else(|| {
-                ResilienceError::not_found(format!(
-                    "no recovery implementation registered for '{}'",
-                    key
-                ))
-            })?;
+        let implementation = self.get_mut(key).ok_or_else(|| {
+            ResilienceError::not_found(format!(
+                "no recovery implementation registered for '{}'",
+                key
+            ))
+        })?;
 
-        ensure_implementation_identity_for_key(
-            key,
-            implementation,
-        )?;
+        ensure_implementation_identity_for_key(key, implementation)?;
 
         Ok(implementation)
     }
@@ -907,37 +841,23 @@ impl RecoveryRegistry {
             )));
         }
 
-        let implementation = self
-            .implementations
-            .get_mut(key)
-            .ok_or_else(|| {
-                ResilienceError::not_found(format!(
-                    "no recovery implementation registered for '{}'",
-                    key
-                ))
-            })?;
+        let implementation = self.implementations.get_mut(key).ok_or_else(|| {
+            ResilienceError::not_found(format!(
+                "no recovery implementation registered for '{}'",
+                key
+            ))
+        })?;
 
-        ensure_implementation_identity_for_key(
-            key,
-            implementation.as_ref(),
-        )?;
+        ensure_implementation_identity_for_key(key, implementation.as_ref())?;
 
         let outcome = implementation
             .execute(action)
-            .map_err(|error| {
-                error.with_context(format!(
-                    "recovery implementation '{}'",
-                    key
-                ))
-            })?;
+            .map_err(|error| error.with_context(format!("recovery implementation '{}'", key)))?;
 
         // The implementation identity is part of the registry integrity
         // contract. A mutable implementation must not change its identity
         // while registered.
-        ensure_implementation_identity_for_key(
-            key,
-            implementation.as_ref(),
-        )?;
+        ensure_implementation_identity_for_key(key, implementation.as_ref())?;
 
         Ok(outcome)
     }
@@ -952,10 +872,7 @@ impl RecoveryRegistry {
         action: &RecoveryAction,
         implementation: &RecoveryImplementationId,
     ) -> Result<ActionOutcome, ResilienceError> {
-        let key = RecoveryRegistryKey::new(
-            action.kind(),
-            implementation.clone(),
-        );
+        let key = RecoveryRegistryKey::new(action.kind(), implementation.clone());
 
         self.execute(&key, action)
     }
@@ -991,10 +908,7 @@ impl IdentityCheckedImplementation {
     }
 
     fn ensure_identity(&self) -> Result<(), ResilienceError> {
-        ensure_implementation_identity(
-            self.implementation.as_ref(),
-            &self.registered_identity,
-        )
+        ensure_implementation_identity(self.implementation.as_ref(), &self.registered_identity)
     }
 }
 
@@ -1007,10 +921,7 @@ impl RecoveryImplementation for IdentityCheckedImplementation {
         self.implementation.supported_actions()
     }
 
-    fn execute(
-        &mut self,
-        action: &RecoveryAction,
-    ) -> Result<ActionOutcome, ResilienceError> {
+    fn execute(&mut self, action: &RecoveryAction) -> Result<ActionOutcome, ResilienceError> {
         self.ensure_identity()?;
 
         let result = self.implementation.execute(action);
@@ -1025,10 +936,7 @@ impl RecoveryImplementation for IdentityCheckedImplementation {
 // Validation helpers
 // ============================================================================
 
-fn validate_identity_component(
-    field: &str,
-    value: &str,
-) -> Result<(), ResilienceError> {
+fn validate_identity_component(field: &str, value: &str) -> Result<(), ResilienceError> {
     if value.is_empty() {
         return Err(ResilienceError::invalid_argument(format!(
             "{} must not be empty",
@@ -1070,8 +978,7 @@ fn ensure_implementation_identity(
     if actual != expected {
         return Err(ResilienceError::state_conflict(format!(
             "recovery implementation identity changed: expected '{}', found '{}'",
-            expected,
-            actual
+            expected, actual
         )));
     }
 
@@ -1082,10 +989,7 @@ fn ensure_implementation_identity_for_key(
     key: &RecoveryRegistryKey,
     implementation: &dyn RecoveryImplementation,
 ) -> Result<(), ResilienceError> {
-    ensure_implementation_identity(
-        implementation,
-        key.implementation(),
-    )
+    ensure_implementation_identity(implementation, key.implementation())
 }
 
 // ============================================================================
@@ -1115,10 +1019,7 @@ fn ensure_implementation_identity_for_key(
 // ============================================================================
 
 fn keys_after_first(
-    _registry: &BTreeMap<
-        RecoveryRegistryKey,
-        Box<dyn RecoveryImplementation>,
-    >,
+    _registry: &BTreeMap<RecoveryRegistryKey, Box<dyn RecoveryImplementation>>,
     _registrations: &[RecoveryRegistration],
 ) -> Vec<RecoveryRegistryKey> {
     Vec::new()
@@ -1169,17 +1070,10 @@ mod tests {
     }
 
     impl StubImplementation {
-        fn new(
-            name: &str,
-            version: &str,
-            action: ActionKind,
-        ) -> Self {
+        fn new(name: &str, version: &str, action: ActionKind) -> Self {
             Self {
-                identity: RecoveryImplementationId::new(
-                    name,
-                    version,
-                )
-                .expect("test identity must be valid"),
+                identity: RecoveryImplementationId::new(name, version)
+                    .expect("test identity must be valid"),
                 supported: vec![action],
             }
         }
@@ -1194,26 +1088,21 @@ mod tests {
             &self.supported
         }
 
-        fn execute(
-            &mut self,
-            _action: &RecoveryAction,
-        ) -> Result<ActionOutcome, ResilienceError> {
+        fn execute(&mut self, _action: &RecoveryAction) -> Result<ActionOutcome, ResilienceError> {
             Ok(ActionOutcome::Applied)
         }
     }
 
     #[test]
     fn identity_rejects_empty_name() {
-        let result =
-            RecoveryImplementationId::new("", "1");
+        let result = RecoveryImplementationId::new("", "1");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn identity_rejects_empty_version() {
-        let result =
-            RecoveryImplementationId::new("retry", "");
+        let result = RecoveryImplementationId::new("retry", "");
 
         assert!(result.is_err());
     }
@@ -1233,22 +1122,12 @@ mod tests {
         let registration = registry
             .register_for(
                 ActionKind::Retry,
-                Box::new(StubImplementation::new(
-                    "default",
-                    "1",
-                    ActionKind::Retry,
-                )),
+                Box::new(StubImplementation::new("default", "1", ActionKind::Retry)),
             )
             .expect("registration should succeed");
 
-        assert_eq!(
-            registration.action(),
-            ActionKind::Retry
-        );
-        assert_eq!(
-            registration.implementation().name(),
-            "default"
-        );
+        assert_eq!(registration.action(), ActionKind::Retry);
+        assert_eq!(registration.implementation().name(), "default");
         assert_eq!(registry.len(), 1);
     }
 
@@ -1259,21 +1138,13 @@ mod tests {
         registry
             .register_for(
                 ActionKind::Retry,
-                Box::new(StubImplementation::new(
-                    "default",
-                    "1",
-                    ActionKind::Retry,
-                )),
+                Box::new(StubImplementation::new("default", "1", ActionKind::Retry)),
             )
             .expect("first registration should succeed");
 
         let result = registry.register_for(
             ActionKind::Retry,
-            Box::new(StubImplementation::new(
-                "default",
-                "1",
-                ActionKind::Retry,
-            )),
+            Box::new(StubImplementation::new("default", "1", ActionKind::Retry)),
         );
 
         assert!(result.is_err());
@@ -1287,33 +1158,20 @@ mod tests {
         registry
             .register_for(
                 ActionKind::Retry,
-                Box::new(StubImplementation::new(
-                    "default",
-                    "1",
-                    ActionKind::Retry,
-                )),
+                Box::new(StubImplementation::new("default", "1", ActionKind::Retry)),
             )
             .expect("version 1 should register");
 
         registry
             .register_for(
                 ActionKind::Retry,
-                Box::new(StubImplementation::new(
-                    "default",
-                    "2",
-                    ActionKind::Retry,
-                )),
+                Box::new(StubImplementation::new("default", "2", ActionKind::Retry)),
             )
             .expect("version 2 should register");
 
         assert_eq!(registry.len(), 2);
 
-        assert_eq!(
-            registry
-                .implementations_for(ActionKind::Retry)
-                .len(),
-            2
-        );
+        assert_eq!(registry.implementations_for(ActionKind::Retry).len(), 2);
     }
 
     #[test]
@@ -1323,37 +1181,22 @@ mod tests {
         registry
             .register_for(
                 ActionKind::Retry,
-                Box::new(StubImplementation::new(
-                    "zeta",
-                    "1",
-                    ActionKind::Retry,
-                )),
+                Box::new(StubImplementation::new("zeta", "1", ActionKind::Retry)),
             )
             .expect("zeta should register");
 
         registry
             .register_for(
                 ActionKind::Retry,
-                Box::new(StubImplementation::new(
-                    "alpha",
-                    "1",
-                    ActionKind::Retry,
-                )),
+                Box::new(StubImplementation::new("alpha", "1", ActionKind::Retry)),
             )
             .expect("alpha should register");
 
-        let registrations =
-            registry.implementations_for(ActionKind::Retry);
+        let registrations = registry.implementations_for(ActionKind::Retry);
 
-        assert_eq!(
-            registrations[0].implementation().name(),
-            "alpha"
-        );
+        assert_eq!(registrations[0].implementation().name(), "alpha");
 
-        assert_eq!(
-            registrations[1].implementation().name(),
-            "zeta"
-        );
+        assert_eq!(registrations[1].implementation().name(), "zeta");
     }
 
     #[test]
@@ -1363,11 +1206,7 @@ mod tests {
         registry
             .register_for(
                 ActionKind::Retry,
-                Box::new(StubImplementation::new(
-                    "default",
-                    "1",
-                    ActionKind::Retry,
-                )),
+                Box::new(StubImplementation::new("default", "1", ActionKind::Retry)),
             )
             .expect("registration should succeed");
 
@@ -1384,22 +1223,14 @@ mod tests {
         registry
             .register_for(
                 ActionKind::Retry,
-                Box::new(StubImplementation::new(
-                    "retry",
-                    "1",
-                    ActionKind::Retry,
-                )),
+                Box::new(StubImplementation::new("retry", "1", ActionKind::Retry)),
             )
             .expect("registration should succeed");
 
         registry
             .register_for(
                 ActionKind::Restart,
-                Box::new(StubImplementation::new(
-                    "restart",
-                    "1",
-                    ActionKind::Restart,
-                )),
+                Box::new(StubImplementation::new("restart", "1", ActionKind::Restart)),
             )
             .expect("registration should succeed");
 

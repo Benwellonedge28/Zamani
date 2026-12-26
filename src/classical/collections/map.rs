@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -179,9 +178,7 @@ impl<K, V> ClassicalMap<K, V> {
     ///
     /// The requested capacity is a reservation request, not a semantic
     /// maximum. The map can grow beyond it through fallible insertion.
-    pub fn try_with_capacity(
-        capacity: usize,
-    ) -> Result<Self, ClassicalMapError> {
+    pub fn try_with_capacity(capacity: usize) -> Result<Self, ClassicalMapError> {
         let mut entries = Vec::new();
 
         entries
@@ -238,10 +235,7 @@ impl<K, V> ClassicalMap<K, V> {
     /// the map's current length.
     ///
     /// On failure, the map's logical contents remain unchanged.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), ClassicalMapError> {
+    pub fn try_reserve(&mut self, additional: usize) -> Result<(), ClassicalMapError> {
         self.entries
             .try_reserve(additional)
             .map_err(|_| ClassicalMapError::AllocationFailed {
@@ -252,16 +246,13 @@ impl<K, V> ClassicalMap<K, V> {
 
     /// Fallibly reserves capacity for at least `additional` entries beyond
     /// the current length, requesting an exact reservation where supported.
-    pub fn try_reserve_exact(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), ClassicalMapError> {
-        self.entries
-            .try_reserve_exact(additional)
-            .map_err(|_| ClassicalMapError::AllocationFailed {
+    pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), ClassicalMapError> {
+        self.entries.try_reserve_exact(additional).map_err(|_| {
+            ClassicalMapError::AllocationFailed {
                 additional,
                 entries_processed: 0,
-            })
+            }
+        })
     }
 
     /// Returns the value associated with `key`, if present.
@@ -271,9 +262,7 @@ impl<K, V> ClassicalMap<K, V> {
         K: Ord + core::borrow::Borrow<Q>,
         Q: Ord + ?Sized,
     {
-        self.search(key)
-            .ok()
-            .map(|index| &self.entries[index].1)
+        self.search(key).ok().map(|index| &self.entries[index].1)
     }
 
     /// Returns a mutable reference to the value associated with `key`.
@@ -311,10 +300,7 @@ impl<K, V> ClassicalMap<K, V> {
         K: Ord,
     {
         match self.search(&key) {
-            Ok(index) => Some(core::mem::replace(
-                &mut self.entries[index].1,
-                value,
-            )),
+            Ok(index) => Some(core::mem::replace(&mut self.entries[index].1, value)),
             Err(index) => {
                 self.entries.insert(index, (key, value));
                 None
@@ -328,19 +314,12 @@ impl<K, V> ClassicalMap<K, V> {
     /// before the map is modified. If reservation fails, the map remains
     /// unchanged and ownership of `key` and `value` is dropped with the
     /// returned error path.
-    pub fn try_insert(
-        &mut self,
-        key: K,
-        value: V,
-    ) -> Result<Option<V>, ClassicalMapError>
+    pub fn try_insert(&mut self, key: K, value: V) -> Result<Option<V>, ClassicalMapError>
     where
         K: Ord,
     {
         match self.search(&key) {
-            Ok(index) => Ok(Some(core::mem::replace(
-                &mut self.entries[index].1,
-                value,
-            ))),
+            Ok(index) => Ok(Some(core::mem::replace(&mut self.entries[index].1, value))),
             Err(index) => {
                 self.entries
                     .try_reserve(1)
@@ -361,10 +340,7 @@ impl<K, V> ClassicalMap<K, V> {
     /// if an allocation fails, earlier successful updates are retained.
     /// `entries_processed` in the error counts successful input entries,
     /// including replacements.
-    pub fn try_extend<I>(
-        &mut self,
-        iter: I,
-    ) -> Result<(), ClassicalMapError>
+    pub fn try_extend<I>(&mut self, iter: I) -> Result<(), ClassicalMapError>
     where
         I: IntoIterator<Item = (K, V)>,
         K: Ord,
@@ -411,26 +387,19 @@ impl<K, V> ClassicalMap<K, V> {
     /// Returns the smallest key and its value, if present.
     #[must_use]
     pub fn first_key_value(&self) -> Option<(&K, &V)> {
-        self.entries
-            .first()
-            .map(|(key, value)| (key, value))
+        self.entries.first().map(|(key, value)| (key, value))
     }
 
     /// Returns the largest key and its value, if present.
     #[must_use]
     pub fn last_key_value(&self) -> Option<(&K, &V)> {
-        self.entries
-            .last()
-            .map(|(key, value)| (key, value))
+        self.entries.last().map(|(key, value)| (key, value))
     }
 
     /// Returns an iterator over key/value pairs in ascending key order.
     pub fn iter(
         &self,
-    ) -> impl DoubleEndedIterator<Item = (&K, &V)>
-           + ExactSizeIterator
-           + FusedIterator
-    {
+    ) -> impl DoubleEndedIterator<Item = (&K, &V)> + ExactSizeIterator + FusedIterator {
         self.entries.iter().map(|(key, value)| (key, value))
     }
 
@@ -439,22 +408,12 @@ impl<K, V> ClassicalMap<K, V> {
     /// Keys are not mutable through this iterator, preserving map ordering.
     pub fn iter_mut(
         &mut self,
-    ) -> impl DoubleEndedIterator<Item = (&K, &mut V)>
-           + ExactSizeIterator
-           + FusedIterator
-    {
-        self.entries
-            .iter_mut()
-            .map(|(key, value)| (&*key, value))
+    ) -> impl DoubleEndedIterator<Item = (&K, &mut V)> + ExactSizeIterator + FusedIterator {
+        self.entries.iter_mut().map(|(key, value)| (&*key, value))
     }
 
     /// Returns an iterator over keys in ascending key order.
-    pub fn keys(
-        &self,
-    ) -> impl DoubleEndedIterator<Item = &K>
-           + ExactSizeIterator
-           + FusedIterator
-    {
+    pub fn keys(&self) -> impl DoubleEndedIterator<Item = &K> + ExactSizeIterator + FusedIterator {
         self.entries.iter().map(|(key, _)| key)
     }
 
@@ -463,20 +422,14 @@ impl<K, V> ClassicalMap<K, V> {
     /// Value order therefore follows the corresponding key order.
     pub fn values(
         &self,
-    ) -> impl DoubleEndedIterator<Item = &V>
-           + ExactSizeIterator
-           + FusedIterator
-    {
+    ) -> impl DoubleEndedIterator<Item = &V> + ExactSizeIterator + FusedIterator {
         self.entries.iter().map(|(_, value)| value)
     }
 
     /// Returns a mutable iterator over values in ascending key order.
     pub fn values_mut(
         &mut self,
-    ) -> impl DoubleEndedIterator<Item = &mut V>
-           + ExactSizeIterator
-           + FusedIterator
-    {
+    ) -> impl DoubleEndedIterator<Item = &mut V> + ExactSizeIterator + FusedIterator {
         self.entries.iter_mut().map(|(_, value)| value)
     }
 
@@ -502,8 +455,7 @@ impl<K, V> ClassicalMap<K, V> {
     where
         F: FnMut(&K, &mut V) -> bool,
     {
-        self.entries
-            .retain_mut(|(key, value)| keep(key, value));
+        self.entries.retain_mut(|(key, value)| keep(key, value));
     }
 
     /// Returns the underlying entries as a borrowed slice.
@@ -521,12 +473,10 @@ impl<K, V> ClassicalMap<K, V> {
         Q: Ord + ?Sized,
     {
         self.entries
-            .binary_search_by(|(stored_key, _)| {
-                match stored_key.borrow().cmp(key) {
-                    Ordering::Less => Ordering::Less,
-                    Ordering::Equal => Ordering::Equal,
-                    Ordering::Greater => Ordering::Greater,
-                }
+            .binary_search_by(|(stored_key, _)| match stored_key.borrow().cmp(key) {
+                Ordering::Less => Ordering::Less,
+                Ordering::Equal => Ordering::Equal,
+                Ordering::Greater => Ordering::Greater,
             })
     }
 }
@@ -542,8 +492,7 @@ impl<K: Ord, V> IntoIterator for ClassicalMap<K, V> {
 
 impl<'a, K, V> IntoIterator for &'a ClassicalMap<K, V> {
     type Item = (&'a K, &'a V);
-    type IntoIter =
-        std::iter::Map<slice::Iter<'a, (K, V)>, fn(&(K, V)) -> (&K, &V)>;
+    type IntoIter = std::iter::Map<slice::Iter<'a, (K, V)>, fn(&(K, V)) -> (&K, &V)>;
 
     fn into_iter(self) -> Self::IntoIter {
         fn borrow_pair<K, V>((key, value): &(K, V)) -> (&K, &V) {
@@ -556,15 +505,11 @@ impl<'a, K, V> IntoIterator for &'a ClassicalMap<K, V> {
 
 impl<'a, K, V> IntoIterator for &'a mut ClassicalMap<K, V> {
     type Item = (&'a K, &'a mut V);
-    type IntoIter = std::iter::Map<
-        slice::IterMut<'a, (K, V)>,
-        fn(&'a mut (K, V)) -> (&'a K, &'a mut V),
-    >;
+    type IntoIter =
+        std::iter::Map<slice::IterMut<'a, (K, V)>, fn(&'a mut (K, V)) -> (&'a K, &'a mut V)>;
 
     fn into_iter(self) -> Self::IntoIter {
-        fn borrow_pair_mut<K, V>(
-            (key, value): &mut (K, V),
-        ) -> (&K, &mut V) {
+        fn borrow_pair_mut<K, V>((key, value): &mut (K, V)) -> (&K, &mut V) {
             (&*key, value)
         }
 
@@ -661,16 +606,12 @@ mod tests {
 
         assert_eq!(map.len(), 2);
         assert_eq!(map.get(&2), Some(&"new"));
-        assert_eq!(
-            map.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
-            vec![1, 2]
-        );
+        assert_eq!(map.iter().map(|(k, _)| *k).collect::<Vec<_>>(), vec![1, 2]);
     }
 
     #[test]
     fn try_from_iter_builds_a_deterministic_map() {
-        let map = ClassicalMap::try_from_iter([(3, "c"), (1, "a"), (2, "b")])
-            .unwrap();
+        let map = ClassicalMap::try_from_iter([(3, "c"), (1, "a"), (2, "b")]).unwrap();
 
         assert_eq!(
             map.iter().map(|(key, _)| *key).collect::<Vec<_>>(),
@@ -688,10 +629,7 @@ mod tests {
 
         assert_eq!(map.remove(&2), Some("b"));
         assert_eq!(map.remove(&99), None);
-        assert_eq!(
-            map.keys().copied().collect::<Vec<_>>(),
-            vec![1, 3]
-        );
+        assert_eq!(map.keys().copied().collect::<Vec<_>>(), vec![1, 3]);
     }
 
     #[test]
@@ -700,10 +638,7 @@ mod tests {
 
         map.insert(String::from("key"), 9);
 
-        assert_eq!(
-            map.remove_entry("key"),
-            Some((String::from("key"), 9))
-        );
+        assert_eq!(map.remove_entry("key"), Some((String::from("key"), 9)));
         assert!(map.is_empty());
     }
 

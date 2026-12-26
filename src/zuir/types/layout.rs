@@ -85,8 +85,7 @@
 use crate::zuir::schema::types::QualifiedName;
 use crate::zuir::types::type_def::{
     ConstantArgument, Dimension, FunctionParameter, IntegerSignedness, IntegerWidth,
-    SymbolicExpression, TypeArgument, TypeAttribute, TypeConstraint, TypeDef, TypeKind,
-    TypeRef,
+    SymbolicExpression, TypeArgument, TypeAttribute, TypeConstraint, TypeDef, TypeKind, TypeRef,
 };
 
 use serde::{Deserialize, Serialize};
@@ -148,14 +147,10 @@ pub enum LayoutShape {
     },
 
     /// Floating-point semantics identified by a qualified format name.
-    Float {
-        format: QualifiedName,
-    },
+    Float { format: QualifiedName },
 
     /// Decimal semantics identified by a qualified format name.
-    Decimal {
-        format: QualifiedName,
-    },
+    Decimal { format: QualifiedName },
 
     /// Unicode text with representation determined downstream.
     String,
@@ -164,9 +159,7 @@ pub enum LayoutShape {
     Bytes,
 
     /// Ordered tuple elements.
-    Tuple {
-        elements: Vec<LayoutShape>,
-    },
+    Tuple { elements: Vec<LayoutShape> },
 
     /// Array with a preserved symbolic or concrete dimension.
     Array {
@@ -175,37 +168,25 @@ pub enum LayoutShape {
     },
 
     /// Record with ordered fields.
-    Record {
-        fields: Vec<LayoutField>,
-    },
+    Record { fields: Vec<LayoutField> },
 
     /// Sum type with ordered variants.
-    Sum {
-        variants: Vec<LayoutVariant>,
-    },
+    Sum { variants: Vec<LayoutVariant> },
 
     /// Union whose representation strategy remains unspecified.
-    Union {
-        alternatives: Vec<LayoutShape>,
-    },
+    Union { alternatives: Vec<LayoutShape> },
 
     /// Named reference that has not been resolved by this module.
     ///
     /// It is deliberately not treated as a pointer: the semantic type model
     /// does not establish that a named reference has pointer semantics.
-    NamedType {
-        name: QualifiedName,
-    },
+    NamedType { name: QualifiedName },
 
     /// Newtype retaining its semantic wrapper.
-    Newtype {
-        underlying: Box<LayoutShape>,
-    },
+    Newtype { underlying: Box<LayoutShape> },
 
     /// Opaque type whose physical representation is not exposed here.
-    Opaque {
-        constraints: Vec<TypeConstraint>,
-    },
+    Opaque { constraints: Vec<TypeConstraint> },
 
     /// Generic parameter whose representation requires specialization or
     /// an explicitly defined generic representation policy.
@@ -320,13 +301,8 @@ pub enum LayoutError {
     InvalidQualifiedName(String),
 
     /// Inline nesting exceeded the caller's configured operational budget.
-    #[error(
-        "inline type nesting budget exceeded: maximum {maximum}, observed depth {observed}"
-    )]
-    NestingBudgetExceeded {
-        maximum: usize,
-        observed: usize,
-    },
+    #[error("inline type nesting budget exceeded: maximum {maximum}, observed depth {observed}")]
+    NestingBudgetExceeded { maximum: usize, observed: usize },
 }
 
 impl LogicalLayout {
@@ -422,12 +398,10 @@ fn describe_argument(
     depth: usize,
 ) -> Result<LayoutTypeArgument, LayoutError> {
     match argument {
-        TypeArgument::Type(reference) => Ok(LayoutTypeArgument::Type(Box::new(
-            describe_ref(reference, budget, depth)?,
-        ))),
-        TypeArgument::Constant(value) => {
-            Ok(LayoutTypeArgument::Constant(value.clone()))
-        }
+        TypeArgument::Type(reference) => Ok(LayoutTypeArgument::Type(Box::new(describe_ref(
+            reference, budget, depth,
+        )?))),
+        TypeArgument::Constant(value) => Ok(LayoutTypeArgument::Constant(value.clone())),
         TypeArgument::Symbolic(expression) => {
             if expression.expression.trim().is_empty() {
                 return Err(LayoutError::InvalidTypeDefinition(
@@ -739,9 +713,7 @@ fn describe_kind(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::types::type_def::{
-        Dimension, IntegerSignedness, IntegerWidth, TypeDef,
-    };
+    use crate::zuir::types::type_def::{Dimension, IntegerSignedness, IntegerWidth, TypeDef};
 
     fn qualified_name(value: &str) -> QualifiedName {
         QualifiedName::parse(value).expect("test name must be valid")
@@ -878,12 +850,16 @@ mod tests {
         );
 
         assert!(matches!(
-            LogicalLayout::from_type_def(&quantum).expect("quantum layout").shape,
+            LogicalLayout::from_type_def(&quantum)
+                .expect("quantum layout")
+                .shape,
             LayoutShape::Quantum { .. }
         ));
 
         assert!(matches!(
-            LogicalLayout::from_type_def(&hardware).expect("hardware layout").shape,
+            LogicalLayout::from_type_def(&hardware)
+                .expect("hardware layout")
+                .shape,
             LayoutShape::Hardware { .. }
         ));
     }
@@ -964,17 +940,12 @@ mod tests {
             max_inline_depth: Some(8),
         };
 
-        assert!(
-            LogicalLayout::from_type_def_with_policy(&definition, &policy).is_ok()
-        );
+        assert!(LogicalLayout::from_type_def_with_policy(&definition, &policy).is_ok());
     }
 
     #[test]
     fn reports_invalid_type_definitions() {
-        let mut definition = type_def(
-            "core::InitiallyValid",
-            TypeKind::Boolean,
-        );
+        let mut definition = type_def("core::InitiallyValid", TypeKind::Boolean);
 
         definition.name = qualified_name("core::StillNamed");
 
@@ -984,12 +955,13 @@ mod tests {
 
     #[test]
     fn supports_empty_tuple_and_empty_record() {
-        let tuple = type_def("core::UnitTuple", TypeKind::Tuple {
-            elements: Vec::new(),
-        });
-        let record = type_def("core::EmptyRecord", TypeKind::Record {
-            fields: Vec::new(),
-        });
+        let tuple = type_def(
+            "core::UnitTuple",
+            TypeKind::Tuple {
+                elements: Vec::new(),
+            },
+        );
+        let record = type_def("core::EmptyRecord", TypeKind::Record { fields: Vec::new() });
 
         assert!(matches!(
             LogicalLayout::from_type_def(&tuple).expect("tuple layout").shape,

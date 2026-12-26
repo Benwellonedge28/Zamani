@@ -292,8 +292,7 @@
 /// Stable standard-library identity for the future-extensibility facade.
 ///
 /// This is a facade identity, not a computational-domain identity.
-pub const FUTURE_EXTENSIBILITY_FACADE_NAME: &str =
-    "zamani.stdlib.domains.future";
+pub const FUTURE_EXTENSIBILITY_FACADE_NAME: &str = "zamani.stdlib.domains.future";
 
 /// Version of the standard-library future-extensibility facade contract.
 ///
@@ -418,15 +417,9 @@ mod tests {
 
     #[test]
     fn facade_identity_is_stable() {
-        assert_eq!(
-            facade_name(),
-            "zamani.stdlib.domains.future"
-        );
+        assert_eq!(facade_name(), "zamani.stdlib.domains.future");
 
-        assert_eq!(
-            facade_name(),
-            FUTURE_EXTENSIBILITY_FACADE_NAME
-        );
+        assert_eq!(facade_name(), FUTURE_EXTENSIBILITY_FACADE_NAME);
     }
 
     #[test]
@@ -443,21 +436,15 @@ mod tests {
     fn ast_domain_type_is_the_canonical_type() {
         assert_eq!(
             core::any::type_name::<ast::Domain>(),
-            core::any::type_name::<
-                crate::frontend::ast::node::domains::Domain
-            >()
+            core::any::type_name::<crate::frontend::ast::node::domains::Domain>()
         );
     }
 
     #[test]
     fn parser_extension_collection_is_canonical() {
         assert_eq!(
-            core::any::type_name::<
-                parser::DomainExtensionSet<()>
-            >(),
-            core::any::type_name::<
-                crate::frontend::parser::domains::DomainExtensionSet<()>
-            >()
+            core::any::type_name::<parser::DomainExtensionSet<()>>(),
+            core::any::type_name::<crate::frontend::parser::domains::DomainExtensionSet<()>>()
         );
     }
 
@@ -465,45 +452,31 @@ mod tests {
     fn semantic_extension_identity_is_canonical() {
         assert_eq!(
             core::any::type_name::<semantic::QualifiedName>(),
-            core::any::type_name::<
-                crate::frontend::semantic::domains::QualifiedName
-            >()
+            core::any::type_name::<crate::frontend::semantic::domains::QualifiedName>()
         );
     }
 
     #[test]
     fn provider_contract_is_canonical() {
         assert_eq!(
-            core::any::type_name::<
-                dyn provider_contracts::Provider
-            >(),
-            core::any::type_name::<
-                dyn crate::stdlib::provider::Provider
-            >()
+            core::any::type_name::<dyn provider_contracts::Provider>(),
+            core::any::type_name::<dyn crate::stdlib::provider::Provider>()
         );
     }
 
     #[test]
     fn provider_registry_is_canonical() {
         assert_eq!(
-            core::any::type_name::<
-                provider_registry::ProviderRegistry
-            >(),
-            core::any::type_name::<
-                crate::stdlib::registry::ProviderRegistry
-            >()
+            core::any::type_name::<provider_registry::ProviderRegistry>(),
+            core::any::type_name::<crate::stdlib::registry::ProviderRegistry>()
         );
     }
 
     #[test]
     fn compiler_backend_registry_is_canonical() {
         assert_eq!(
-            core::any::type_name::<
-                compiler_backends::CompilerBackendRegistry
-            >(),
-            core::any::type_name::<
-                crate::compiler::backends::CompilerBackendRegistry
-            >()
+            core::any::type_name::<compiler_backends::CompilerBackendRegistry>(),
+            core::any::type_name::<crate::compiler::backends::CompilerBackendRegistry>()
         );
     }
 

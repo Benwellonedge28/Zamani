@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -90,9 +89,7 @@ use crate::zuir::errors::{ZuirError, ZuirErrorKind, ZuirResult};
 /// Names are semantic identifiers, not physical addresses or device IDs.
 /// Namespaces are separated by dots. The vocabulary is intentionally open:
 /// extensions can introduce new names without modifying this module.
-#[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ResourceKey(String);
 
@@ -112,11 +109,9 @@ impl ResourceKey {
             && value.split('.').all(|segment| {
                 !segment.is_empty()
                     && !segment.starts_with('-')
-                    && segment.bytes().all(|byte| {
-                        byte.is_ascii_alphanumeric()
-                            || byte == b'_'
-                            || byte == b'-'
-                    })
+                    && segment
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
             });
 
         if !valid {
@@ -161,9 +156,7 @@ impl fmt::Display for ResourceKey {
 /// This representation supports exact ordering without `f32`, `f64`, or
 /// conversion to a fixed-width integer. Arithmetic and unit conversion are
 /// intentionally delegated to a dedicated evaluator/analysis subsystem.
-#[derive(
-    Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct DecimalMagnitude(String);
 
@@ -184,9 +177,7 @@ impl DecimalMagnitude {
         if parts.next().is_some()
             || integer.is_empty()
             || !integer.bytes().all(|b| b.is_ascii_digit())
-            || fraction.is_some_and(|f| {
-                f.is_empty() || !f.bytes().all(|b| b.is_ascii_digit())
-            })
+            || fraction.is_some_and(|f| f.is_empty() || !f.bytes().all(|b| b.is_ascii_digit()))
         {
             return Err(invalid_magnitude(input));
         }
@@ -236,11 +227,13 @@ impl DecimalMagnitude {
             .then_with(|| {
                 let width = left_fraction.len().max(right_fraction.len());
                 (0..width)
-                    .map(|index| {
-                        left_fraction.as_bytes().get(index).copied().unwrap_or(b'0')
-                    })
+                    .map(|index| left_fraction.as_bytes().get(index).copied().unwrap_or(b'0'))
                     .cmp((0..width).map(|index| {
-                        right_fraction.as_bytes().get(index).copied().unwrap_or(b'0')
+                        right_fraction
+                            .as_bytes()
+                            .get(index)
+                            .copied()
+                            .unwrap_or(b'0')
                     }))
             })
     }
@@ -306,10 +299,7 @@ pub struct ResourceQuantity {
 
 impl ResourceQuantity {
     /// Construct a quantity from a decimal magnitude and semantic unit name.
-    pub fn new(
-        magnitude: DecimalMagnitude,
-        unit: ResourceKey,
-    ) -> ZuirResult<Self> {
+    pub fn new(magnitude: DecimalMagnitude, unit: ResourceKey) -> ZuirResult<Self> {
         magnitude.validate()?;
         unit.validate()?;
 
@@ -317,14 +307,8 @@ impl ResourceQuantity {
     }
 
     /// Parse a quantity without converting it to machine-sized numeric types.
-    pub fn parse(
-        magnitude: &str,
-        unit: impl Into<String>,
-    ) -> ZuirResult<Self> {
-        Self::new(
-            DecimalMagnitude::parse(magnitude)?,
-            ResourceKey::new(unit)?,
-        )
+    pub fn parse(magnitude: &str, unit: impl Into<String>) -> ZuirResult<Self> {
+        Self::new(DecimalMagnitude::parse(magnitude)?, ResourceKey::new(unit)?)
     }
 
     #[must_use]
@@ -352,9 +336,7 @@ impl ResourceQuantity {
 /// Requirements and hard constraints must be satisfied for a valid
 /// realization. Budgets express declared limits or allowances. Preferences
 /// and hints must never silently become mandatory constraints.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ResourceIntentKind {
     /// A mandatory resource condition.
@@ -374,9 +356,7 @@ pub enum ResourceIntentKind {
 }
 
 /// Comparison between a resource quantity and a declared bound.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ResourceRelation {
     /// Actual value must be greater than or equal to the declared value.
@@ -458,10 +438,7 @@ impl ResourceAssertion {
     /// This method compares values only when the units have identical names.
     /// It does not perform implicit unit conversion or target feasibility
     /// analysis. `Ok(false)` means the known value violates the relation.
-    pub fn evaluate_same_unit(
-        &self,
-        actual: &ResourceQuantity,
-    ) -> ZuirResult<bool> {
+    pub fn evaluate_same_unit(&self, actual: &ResourceQuantity) -> ZuirResult<bool> {
         actual.validate()?;
 
         if actual.unit != self.quantity.unit {
@@ -502,10 +479,7 @@ pub struct CapabilityIntent {
 }
 
 impl CapabilityIntent {
-    pub fn new(
-        name: ResourceKey,
-        kind: ResourceIntentKind,
-    ) -> ZuirResult<Self> {
+    pub fn new(name: ResourceKey, kind: ResourceIntentKind) -> ZuirResult<Self> {
         if !matches!(
             kind,
             ResourceIntentKind::Requirement
@@ -546,9 +520,7 @@ impl CapabilityIntent {
 ///
 /// `left` and `right` are logical names, not physical device identifiers.
 /// Physical placement and topology discovery are downstream responsibilities.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TopologyRelation {
     /// Logical resources should be close under the selected topology metric.
@@ -620,21 +592,14 @@ impl TopologyIntent {
         left.validate()?;
         right.validate()?;
 
-        if left == right
-            && matches!(
-                relation,
-                TopologyRelation::Separate
-            )
-        {
+        if left == right && matches!(relation, TopologyRelation::Separate) {
             return Err(resource_error(
                 ZuirErrorKind::ResourceConstraintViolation,
                 "a logical resource group cannot be required to be separate from itself",
             ));
         }
 
-        if relation == TopologyRelation::Extension
-            && extension_relation.is_none()
-        {
+        if relation == TopologyRelation::Extension && extension_relation.is_none() {
             return Err(resource_error(
                 ZuirErrorKind::InvalidInput,
                 "extension topology relation requires a qualified relation name",
@@ -727,28 +692,19 @@ impl ResourceIntent {
     ///
     /// Conflicting mandatory assertions are retained so the verifier can
     /// produce a useful diagnostic with the full source context.
-    pub fn add_assertion(
-        &mut self,
-        assertion: ResourceAssertion,
-    ) -> ZuirResult<()> {
+    pub fn add_assertion(&mut self, assertion: ResourceAssertion) -> ZuirResult<()> {
         assertion.validate()?;
         self.assertions.push(assertion);
         Ok(())
     }
 
-    pub fn add_capability(
-        &mut self,
-        capability: CapabilityIntent,
-    ) -> ZuirResult<()> {
+    pub fn add_capability(&mut self, capability: CapabilityIntent) -> ZuirResult<()> {
         capability.validate()?;
         self.capabilities.push(capability);
         Ok(())
     }
 
-    pub fn add_topology(
-        &mut self,
-        topology: TopologyIntent,
-    ) -> ZuirResult<()> {
+    pub fn add_topology(&mut self, topology: TopologyIntent) -> ZuirResult<()> {
         topology.validate()?;
         self.topology.push(topology);
         Ok(())
@@ -831,14 +787,11 @@ impl ResourceIntent {
     }
 
     /// Return only mandatory assertions.
-    pub fn mandatory_assertions(
-        &self,
-    ) -> impl Iterator<Item = &ResourceAssertion> {
+    pub fn mandatory_assertions(&self) -> impl Iterator<Item = &ResourceAssertion> {
         self.assertions.iter().filter(|assertion| {
             matches!(
                 assertion.kind(),
-                ResourceIntentKind::Requirement
-                    | ResourceIntentKind::Constraint
+                ResourceIntentKind::Requirement | ResourceIntentKind::Constraint
             )
         })
     }
@@ -847,14 +800,11 @@ impl ResourceIntent {
     ///
     /// This is a view of declarations, not evidence that a target provides
     /// those capabilities.
-    pub fn required_capabilities(
-        &self,
-    ) -> impl Iterator<Item = &ResourceKey> {
+    pub fn required_capabilities(&self) -> impl Iterator<Item = &ResourceKey> {
         self.capabilities.iter().filter_map(|capability| {
             matches!(
                 capability.kind(),
-                ResourceIntentKind::Requirement
-                    | ResourceIntentKind::Constraint
+                ResourceIntentKind::Requirement | ResourceIntentKind::Constraint
             )
             .then_some(capability.name())
         })
@@ -867,14 +817,11 @@ impl ResourceIntent {
     /// expressions, convert units, infer target capacity, or replace the
     /// authoritative whole-program resource verifier.
     pub fn validate_obvious_contradictions(&self) -> ZuirResult<()> {
-        let mandatory: Vec<&ResourceAssertion> =
-            self.mandatory_assertions().collect();
+        let mandatory: Vec<&ResourceAssertion> = self.mandatory_assertions().collect();
 
         for (index, left) in mandatory.iter().enumerate() {
             for right in mandatory.iter().skip(index + 1) {
-                if left.dimension != right.dimension
-                    || left.quantity.unit != right.quantity.unit
-                {
+                if left.dimension != right.dimension || left.quantity.unit != right.quantity.unit {
                     continue;
                 }
 
@@ -905,39 +852,17 @@ fn assertions_are_obviously_incompatible(
         (ResourceRelation::Exactly, _) => {
             !relation_accepts(right.relation, left_value, right_value)
         }
-        (_, ResourceRelation::Exactly) => {
-            !relation_accepts(left.relation, right_value, left_value)
-        }
-        (ResourceRelation::AtLeast, ResourceRelation::AtMost) => {
-            left_value > right_value
-        }
-        (ResourceRelation::AtMost, ResourceRelation::AtLeast) => {
-            right_value > left_value
-        }
-        (ResourceRelation::GreaterThan, ResourceRelation::AtMost) => {
-            left_value >= right_value
-        }
-        (ResourceRelation::AtMost, ResourceRelation::GreaterThan) => {
-            right_value >= left_value
-        }
-        (ResourceRelation::GreaterThan, ResourceRelation::LessThan) => {
-            left_value >= right_value
-        }
-        (ResourceRelation::LessThan, ResourceRelation::GreaterThan) => {
-            right_value >= left_value
-        }
-        (ResourceRelation::GreaterThan, ResourceRelation::AtLeast) => {
-            left_value < right_value
-        }
-        (ResourceRelation::AtLeast, ResourceRelation::GreaterThan) => {
-            right_value < left_value
-        }
-        (ResourceRelation::LessThan, ResourceRelation::AtMost) => {
-            left_value > right_value
-        }
-        (ResourceRelation::AtMost, ResourceRelation::LessThan) => {
-            right_value > left_value
-        }
+        (_, ResourceRelation::Exactly) => !relation_accepts(left.relation, right_value, left_value),
+        (ResourceRelation::AtLeast, ResourceRelation::AtMost) => left_value > right_value,
+        (ResourceRelation::AtMost, ResourceRelation::AtLeast) => right_value > left_value,
+        (ResourceRelation::GreaterThan, ResourceRelation::AtMost) => left_value >= right_value,
+        (ResourceRelation::AtMost, ResourceRelation::GreaterThan) => right_value >= left_value,
+        (ResourceRelation::GreaterThan, ResourceRelation::LessThan) => left_value >= right_value,
+        (ResourceRelation::LessThan, ResourceRelation::GreaterThan) => right_value >= left_value,
+        (ResourceRelation::GreaterThan, ResourceRelation::AtLeast) => left_value < right_value,
+        (ResourceRelation::AtLeast, ResourceRelation::GreaterThan) => right_value < left_value,
+        (ResourceRelation::LessThan, ResourceRelation::AtMost) => left_value > right_value,
+        (ResourceRelation::AtMost, ResourceRelation::LessThan) => right_value > left_value,
         _ => false,
     }
 }
@@ -956,10 +881,7 @@ fn relation_accepts(
     }
 }
 
-fn resource_error(
-    kind: ZuirErrorKind,
-    message: impl Into<String>,
-) -> ZuirError {
+fn resource_error(kind: ZuirErrorKind, message: impl Into<String>) -> ZuirError {
     ZuirError::new(kind, message.into())
 }
 
@@ -986,13 +908,8 @@ mod tests {
         unit: &str,
         kind: ResourceIntentKind,
     ) -> ResourceAssertion {
-        ResourceAssertion::new(
-            key(dimension),
-            relation,
-            quantity(value, unit),
-            kind,
-        )
-        .expect("valid assertion")
+        ResourceAssertion::new(key(dimension), relation, quantity(value, unit), kind)
+            .expect("valid assertion")
     }
 
     #[test]
@@ -1012,9 +929,7 @@ mod tests {
             "12.34"
         );
         assert_eq!(
-            DecimalMagnitude::parse("000.000")
-                .expect("parse")
-                .as_str(),
+            DecimalMagnitude::parse("000.000").expect("parse").as_str(),
             "0"
         );
         assert!(DecimalMagnitude::parse("-1").is_err());
@@ -1024,20 +939,15 @@ mod tests {
 
     #[test]
     fn decimal_comparison_is_exact_beyond_machine_width() {
-        let large = DecimalMagnitude::parse(
-            "99999999999999999999999999999999999999999999999999",
-        )
-        .expect("large value");
+        let large = DecimalMagnitude::parse("99999999999999999999999999999999999999999999999999")
+            .expect("large value");
 
-        let larger = DecimalMagnitude::parse(
-            "100000000000000000000000000000000000000000000000000",
-        )
-        .expect("larger value");
+        let larger = DecimalMagnitude::parse("100000000000000000000000000000000000000000000000000")
+            .expect("larger value");
 
         assert!(large < larger);
         assert!(
-            DecimalMagnitude::parse("0.1000000000000000000001")
-                .expect("decimal")
+            DecimalMagnitude::parse("0.1000000000000000000001").expect("decimal")
                 > DecimalMagnitude::parse("0.1").expect("decimal")
         );
     }
@@ -1053,10 +963,7 @@ mod tests {
         );
 
         assert!(item.evaluate_same_unit(&quantity("2048", "byte")).unwrap());
-        assert!(
-            item.evaluate_same_unit(&quantity("2", "kibibyte"))
-                .is_err()
-        );
+        assert!(item.evaluate_same_unit(&quantity("2", "kibibyte")).is_err());
     }
 
     #[test]
@@ -1157,15 +1064,13 @@ mod tests {
 
     #[test]
     fn invalid_self_separation_is_rejected() {
-        assert!(
-            TopologyIntent::new(
-                TopologyRelation::Separate,
-                key("worker"),
-                key("worker"),
-                ResourceIntentKind::Constraint,
-            )
-            .is_err()
-        );
+        assert!(TopologyIntent::new(
+            TopologyRelation::Separate,
+            key("worker"),
+            key("worker"),
+            ResourceIntentKind::Constraint,
+        )
+        .is_err());
     }
 
     #[test]
@@ -1174,11 +1079,8 @@ mod tests {
 
         intent
             .add_capability(
-                CapabilityIntent::new(
-                    key("quantum.measurement"),
-                    ResourceIntentKind::Requirement,
-                )
-                .expect("capability"),
+                CapabilityIntent::new(key("quantum.measurement"), ResourceIntentKind::Requirement)
+                    .expect("capability"),
             )
             .unwrap();
 

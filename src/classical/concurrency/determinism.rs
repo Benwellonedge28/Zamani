@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -249,10 +248,7 @@ impl DeterminismPolicy {
     pub const fn combine(self, other: Self) -> Self {
         Self {
             mode: stronger_mode(self.mode, other.mode),
-            observable_order: stronger_order(
-                self.observable_order,
-                other.observable_order,
-            ),
+            observable_order: stronger_order(self.observable_order, other.observable_order),
             numeric_reproducibility: stronger_numeric_policy(
                 self.numeric_reproducibility,
                 other.numeric_reproducibility,
@@ -261,10 +257,7 @@ impl DeterminismPolicy {
     }
 }
 
-const fn stronger_mode(
-    left: DeterminismMode,
-    right: DeterminismMode,
-) -> DeterminismMode {
+const fn stronger_mode(left: DeterminismMode, right: DeterminismMode) -> DeterminismMode {
     if left as u8 >= right as u8 {
         left
     } else {
@@ -272,10 +265,7 @@ const fn stronger_mode(
     }
 }
 
-const fn stronger_order(
-    left: ObservableOrder,
-    right: ObservableOrder,
-) -> ObservableOrder {
+const fn stronger_order(left: ObservableOrder, right: ObservableOrder) -> ObservableOrder {
     use ObservableOrder::*;
 
     match (left, right) {
@@ -296,9 +286,7 @@ const fn stronger_numeric_policy(
             RequireReproducibleResult
         }
         (StableReduction, _) | (_, StableReduction) => StableReduction,
-        (PreserveEvaluationOrder, _) | (_, PreserveEvaluationOrder) => {
-            PreserveEvaluationOrder
-        }
+        (PreserveEvaluationOrder, _) | (_, PreserveEvaluationOrder) => PreserveEvaluationOrder,
         _ => LanguageDefined,
     }
 }
@@ -363,10 +351,7 @@ impl OrderKey {
     }
 
     /// Return a key with another path appended.
-    pub fn extend(
-        &self,
-        suffix: impl IntoIterator<Item = u128>,
-    ) -> Self {
+    pub fn extend(&self, suffix: impl IntoIterator<Item = u128>) -> Self {
         let mut components = self.components.clone();
         components.extend(suffix);
         Self { components }
@@ -419,19 +404,13 @@ impl<T> OrderedEvent<T> {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DeterminismError {
     /// Multiple events were assigned the same logical key.
-    DuplicateOrderKey {
-        key: OrderKey,
-    },
+    DuplicateOrderKey { key: OrderKey },
 
     /// A caller attempted an operation incompatible with the declared policy.
-    PolicyViolation {
-        message: String,
-    },
+    PolicyViolation { message: String },
 
     /// A checked operation exceeded the host's representational capacity.
-    RepresentationLimit {
-        operation: &'static str,
-    },
+    RepresentationLimit { operation: &'static str },
 }
 
 impl std::fmt::Display for DeterminismError {
@@ -444,10 +423,7 @@ impl std::fmt::Display for DeterminismError {
                 write!(f, "determinism policy violation: {message}")
             }
             Self::RepresentationLimit { operation } => {
-                write!(
-                    f,
-                    "host representation limit reached during {operation}"
-                )
+                write!(f, "host representation limit reached during {operation}")
             }
         }
     }
@@ -496,11 +472,7 @@ impl<T> OrderedEvents<T> {
     ///
     /// On a duplicate, the new payload is returned to the caller and the
     /// existing event remains unchanged.
-    pub fn insert(
-        &mut self,
-        key: OrderKey,
-        payload: T,
-    ) -> Result<(), (DeterminismError, T)> {
+    pub fn insert(&mut self, key: OrderKey, payload: T) -> Result<(), (DeterminismError, T)> {
         use std::collections::btree_map::Entry;
 
         match self.events.entry(key) {
@@ -508,14 +480,12 @@ impl<T> OrderedEvents<T> {
                 entry.insert(payload);
                 Ok(())
             }
-            Entry::Occupied(entry) => {
-                Err((
-                    DeterminismError::DuplicateOrderKey {
-                        key: entry.key().clone(),
-                    },
-                    payload,
-                ))
-            }
+            Entry::Occupied(entry) => Err((
+                DeterminismError::DuplicateOrderKey {
+                    key: entry.key().clone(),
+                },
+                payload,
+            )),
         }
     }
 
@@ -547,9 +517,7 @@ impl<T> OrderedEvents<T> {
     ///
     /// The iterator owns the map. It avoids constructing a second vector of
     /// all events, although the original map itself still occupies memory.
-    pub fn into_iter_ordered(
-        self,
-    ) -> impl Iterator<Item = OrderedEvent<T>> {
+    pub fn into_iter_ordered(self) -> impl Iterator<Item = OrderedEvent<T>> {
         self.events
             .into_iter()
             .map(|(key, payload)| OrderedEvent { key, payload })
@@ -564,10 +532,7 @@ impl<T> OrderedEvents<T> {
 ///
 /// An empty iterator returns `None`; a singleton returns its only value
 /// without calling the reducer.
-pub fn reduce_ordered<I, F>(
-    values: I,
-    mut combine: F,
-) -> Option<I::Item>
+pub fn reduce_ordered<I, F>(values: I, mut combine: F) -> Option<I::Item>
 where
     I: IntoIterator,
     F: FnMut(I::Item, I::Item) -> I::Item,
@@ -575,19 +540,14 @@ where
     let mut values = values.into_iter();
     let first = values.next()?;
 
-    Some(values.fold(first, |accumulator, value| {
-        combine(accumulator, value)
-    }))
+    Some(values.fold(first, |accumulator, value| combine(accumulator, value)))
 }
 
 /// Reduce values in order while propagating an error.
 ///
 /// The first error encountered in iteration order is returned. Partial
 /// accumulator state is not returned on failure.
-pub fn try_reduce_ordered<I, F, T, E>(
-    values: I,
-    mut combine: F,
-) -> Result<Option<T>, E>
+pub fn try_reduce_ordered<I, F, T, E>(values: I, mut combine: F) -> Result<Option<T>, E>
 where
     I: IntoIterator<Item = T>,
     F: FnMut(T, T) -> Result<T, E>,
@@ -598,9 +558,9 @@ where
         return Ok(None);
     };
 
-    values.try_fold(first, |accumulator, value| {
-        combine(accumulator, value)
-    }).map(Some)
+    values
+        .try_fold(first, |accumulator, value| combine(accumulator, value))
+        .map(Some)
 }
 
 /// Validate that a policy permits a requested implementation property.
@@ -608,9 +568,7 @@ where
 /// This function only checks the supplied policy and property. It cannot
 /// inspect a program, prove that its effects are deterministic, or certify
 /// that a backend implementation satisfies the property.
-pub fn require_logical_key_order(
-    policy: DeterminismPolicy,
-) -> Result<(), DeterminismError> {
+pub fn require_logical_key_order(policy: DeterminismPolicy) -> Result<(), DeterminismError> {
     match policy.observable_order() {
         ObservableOrder::LogicalKeyOrder => Ok(()),
         ObservableOrder::SemanticDependencies | ObservableOrder::SourceOrder => {
@@ -628,9 +586,7 @@ pub fn require_logical_key_order(
 ///
 /// This checks the declared numerical policy only. The numeric subsystem must
 /// still supply a suitable reducer and prove that it satisfies the contract.
-pub fn require_stable_reduction(
-    policy: DeterminismPolicy,
-) -> Result<(), DeterminismError> {
+pub fn require_stable_reduction(policy: DeterminismPolicy) -> Result<(), DeterminismError> {
     match policy.numeric_reproducibility() {
         NumericReproducibility::StableReduction
         | NumericReproducibility::RequireReproducibleResult => Ok(()),
@@ -712,8 +668,7 @@ mod tests {
 
     #[test]
     fn keys_support_deep_paths_and_large_components() {
-        let key = OrderKey::new([u128::MAX, 0, 7])
-            .extend([1, 2, 3, 4, 5]);
+        let key = OrderKey::new([u128::MAX, 0, 7]).extend([1, 2, 3, 4, 5]);
 
         assert_eq!(key.depth(), 8);
         assert_eq!(key.components()[0], u128::MAX);
@@ -786,9 +741,7 @@ mod tests {
 
     #[test]
     fn ordered_reduction_preserves_input_order() {
-        let result = reduce_ordered(["a", "b", "c"], |left, right| {
-            format!("({left}+{right})")
-        });
+        let result = reduce_ordered(["a", "b", "c"], |left, right| format!("({left}+{right})"));
 
         assert_eq!(result.as_deref(), Some("((a+b)+c)"));
     }
@@ -816,10 +769,7 @@ mod tests {
 
     #[test]
     fn stable_reduction_requires_explicit_policy() {
-        assert!(require_stable_reduction(
-            DeterminismPolicy::deterministic()
-        )
-        .is_err());
+        assert!(require_stable_reduction(DeterminismPolicy::deterministic()).is_err());
 
         let policy = DeterminismPolicy::new(
             DeterminismMode::Deterministic,
@@ -839,9 +789,7 @@ mod tests {
         );
 
         assert!(require_logical_key_order(policy).is_ok());
-        assert!(
-            require_logical_key_order(DeterminismPolicy::deterministic()).is_err()
-        );
+        assert!(require_logical_key_order(DeterminismPolicy::deterministic()).is_err());
     }
 
     #[test]

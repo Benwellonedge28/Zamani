@@ -246,8 +246,7 @@ use crate::quantum::resilience::planning::action::ResourceId;
 // =============================================================================
 
 /// Stable schema identifier for rollback requests/results.
-pub const ROLLBACK_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.rollback";
+pub const ROLLBACK_SCHEMA_ID: &str = "zamani.quantum.resilience.rollback";
 
 /// Semantic schema version.
 pub const ROLLBACK_SCHEMA_VERSION: u16 = 1;
@@ -571,9 +570,7 @@ impl RollbackTarget {
     /// Returns whether all target-level verification gates have passed.
     #[must_use]
     pub const fn is_verified(&self) -> bool {
-        self.integrity_verified
-            && self.semantic_compatibility_verified
-            && self.freshness_verified
+        self.integrity_verified && self.semantic_compatibility_verified && self.freshness_verified
     }
 
     /// Marks target integrity as verified.
@@ -970,10 +967,7 @@ impl RollbackExecutionHandle {
 pub trait RollbackCapabilityProvider: Send + Sync {
     /// Validates whether the current target can restore the supplied rollback
     /// target.
-    fn validate_target(
-        &self,
-        request: &RollbackRequest,
-    ) -> Result<(), ResilienceError>;
+    fn validate_target(&self, request: &RollbackRequest) -> Result<(), ResilienceError>;
 }
 
 /// Current execution-state provider.
@@ -981,10 +975,7 @@ pub trait RollbackCapabilityProvider: Send + Sync {
 /// This prevents a stale rollback request from overwriting newer state.
 pub trait RollbackStateProvider: Send + Sync {
     /// Returns whether the execution still has the expected state identity.
-    fn validate_current_state(
-        &self,
-        request: &RollbackRequest,
-    ) -> Result<(), ResilienceError>;
+    fn validate_current_state(&self, request: &RollbackRequest) -> Result<(), ResilienceError>;
 }
 
 /// Authorization provider.
@@ -1033,18 +1024,10 @@ pub trait RollbackObserver: Send + Sync {
     fn prepared(&self, request: &RollbackRequest);
 
     /// Called after the state provider reports successful restoration.
-    fn restored(
-        &self,
-        request: &RollbackRequest,
-        execution: &RollbackExecutionHandle,
-    );
+    fn restored(&self, request: &RollbackRequest, execution: &RollbackExecutionHandle);
 
     /// Called after verification.
-    fn verified(
-        &self,
-        request: &RollbackRequest,
-        verification: &RollbackVerification,
-    );
+    fn verified(&self, request: &RollbackRequest, verification: &RollbackVerification);
 }
 
 // =============================================================================
@@ -1302,14 +1285,8 @@ impl RollbackOutcome {
 
 /// Coordinates safe rollback without owning the underlying quantum execution
 /// technology.
-pub struct RollbackExecutor<
-    C,
-    S,
-    A,
-    E,
-    V,
-    O = NoopRollbackObserver,
-> where
+pub struct RollbackExecutor<C, S, A, E, V, O = NoopRollbackObserver>
+where
     C: RollbackCapabilityProvider,
     S: RollbackStateProvider,
     A: RollbackAuthorizationProvider,
@@ -1451,8 +1428,7 @@ where
             let state = match verification.status() {
                 RollbackVerificationStatus::Accepted => RollbackState::Accepted,
                 RollbackVerificationStatus::Degraded => RollbackState::Degraded,
-                RollbackVerificationStatus::Rejected
-                | RollbackVerificationStatus::Inconclusive => {
+                RollbackVerificationStatus::Rejected | RollbackVerificationStatus::Inconclusive => {
                     RollbackState::Rejected
                 }
             };
@@ -1485,10 +1461,7 @@ where
     }
 
     /// Performs structural validation before external calls.
-    pub fn validate_request(
-        &self,
-        request: &RollbackRequest,
-    ) -> Result<(), ResilienceError> {
+    pub fn validate_request(&self, request: &RollbackRequest) -> Result<(), ResilienceError> {
         let target = request.target();
 
         if target.source_execution() != request.execution_id() {
@@ -1537,10 +1510,7 @@ where
             ));
         }
 
-        if matches!(
-            request.side_effect_mode(),
-            SideEffectMode::NonReversible
-        ) {
+        if matches!(request.side_effect_mode(), SideEffectMode::NonReversible) {
             return Err(ResilienceError::invalid_state(
                 "rollback would replay non-reversible external side effects",
             ));
@@ -1581,19 +1551,9 @@ pub struct NoopRollbackObserver;
 impl RollbackObserver for NoopRollbackObserver {
     fn prepared(&self, _request: &RollbackRequest) {}
 
-    fn restored(
-        &self,
-        _request: &RollbackRequest,
-        _execution: &RollbackExecutionHandle,
-    ) {
-    }
+    fn restored(&self, _request: &RollbackRequest, _execution: &RollbackExecutionHandle) {}
 
-    fn verified(
-        &self,
-        _request: &RollbackRequest,
-        _verification: &RollbackVerification,
-    ) {
-    }
+    fn verified(&self, _request: &RollbackRequest, _verification: &RollbackVerification) {}
 }
 
 // =============================================================================
@@ -1608,10 +1568,7 @@ mod tests {
     struct TestCapabilities;
 
     impl RollbackCapabilityProvider for TestCapabilities {
-        fn validate_target(
-            &self,
-            _request: &RollbackRequest,
-        ) -> Result<(), ResilienceError> {
+        fn validate_target(&self, _request: &RollbackRequest) -> Result<(), ResilienceError> {
             Ok(())
         }
     }
@@ -1632,10 +1589,7 @@ mod tests {
     struct TestAuthorization;
 
     impl RollbackAuthorizationProvider for TestAuthorization {
-        fn authorize(
-            &self,
-            _request: &RollbackRequest,
-        ) -> Result<(), ResilienceError> {
+        fn authorize(&self, _request: &RollbackRequest) -> Result<(), ResilienceError> {
             Ok(())
         }
     }
@@ -1671,12 +1625,9 @@ mod tests {
     }
 
     fn valid_request() -> RollbackRequest {
-        let execution =
-            ExecutionId::new("execution-1").expect("valid execution identity");
+        let execution = ExecutionId::new("execution-1").expect("valid execution identity");
 
-        let target_id =
-            RollbackTargetId::new("checkpoint-1")
-                .expect("valid target identity");
+        let target_id = RollbackTargetId::new("checkpoint-1").expect("valid target identity");
 
         let target = RollbackTarget::new(
             target_id,
@@ -1693,8 +1644,7 @@ mod tests {
         .with_freshness_verified(true);
 
         RollbackRequest::new(
-            RollbackId::new("rollback-1")
-                .expect("valid rollback identity"),
+            RollbackId::new("rollback-1").expect("valid rollback identity"),
             execution,
             target,
             "program-hash-1",
@@ -1704,19 +1654,13 @@ mod tests {
         )
         .expect("valid rollback request")
         .with_authorization(
-            AuthorizationRef::new("authorization-reference")
-                .expect("valid authorization"),
+            AuthorizationRef::new("authorization-reference").expect("valid authorization"),
         )
     }
 
     fn executor(
-    ) -> RollbackExecutor<
-        TestCapabilities,
-        TestState,
-        TestAuthorization,
-        TestExecutor,
-        TestVerifier,
-    > {
+    ) -> RollbackExecutor<TestCapabilities, TestState, TestAuthorization, TestExecutor, TestVerifier>
+    {
         RollbackExecutor::new(
             Arc::new(TestCapabilities),
             Arc::new(TestState),
@@ -1742,12 +1686,10 @@ mod tests {
 
     #[test]
     fn arbitrary_non_restorable_target_is_rejected() {
-        let execution =
-            ExecutionId::new("execution-1").expect("valid execution");
+        let execution = ExecutionId::new("execution-1").expect("valid execution");
 
         let target = RollbackTarget::new(
-            RollbackTargetId::new("unsafe-target")
-                .expect("valid target"),
+            RollbackTargetId::new("unsafe-target").expect("valid target"),
             RollbackBoundaryKind::ProviderBoundary,
             execution.clone(),
             "state-hash",
@@ -1761,8 +1703,7 @@ mod tests {
         .with_freshness_verified(true);
 
         let request = RollbackRequest::new(
-            RollbackId::new("rollback-1")
-                .expect("valid rollback"),
+            RollbackId::new("rollback-1").expect("valid rollback"),
             execution,
             target,
             "program-hash",
@@ -1771,10 +1712,7 @@ mod tests {
             SideEffectMode::None,
         )
         .expect("request")
-        .with_authorization(
-            AuthorizationRef::new("auth")
-                .expect("authorization"),
-        );
+        .with_authorization(AuthorizationRef::new("auth").expect("authorization"));
 
         let result = executor().rollback(&request, &NeverCancelled);
 
@@ -1887,8 +1825,7 @@ mod tests {
 
     #[test]
     fn disabling_verification_produces_degraded_not_accepted() {
-        let request = valid_request()
-            .with_post_rollback_verification(false);
+        let request = valid_request().with_post_rollback_verification(false);
 
         let result = executor()
             .rollback(&request, &NeverCancelled)
@@ -1919,11 +1856,9 @@ mod tests {
             let mut request = valid_request();
 
             request.target = RollbackTarget::new(
-                RollbackTargetId::new("target")
-                    .expect("target"),
+                RollbackTargetId::new("target").expect("target"),
                 RollbackBoundaryKind::CheckpointBoundary,
-                ExecutionId::new("different-execution")
-                    .expect("execution"),
+                ExecutionId::new("different-execution").expect("execution"),
                 "state",
                 "program-hash-1",
                 "capability",

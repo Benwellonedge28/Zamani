@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -185,10 +184,7 @@
 //! - Unsafe Rust is forbidden.
 
 use crate::ai::pipeline::definition::{
-    PipelineDefinition,
-    PipelinePortDirection,
-    PipelineStageDefinition,
-    PipelineStageId,
+    PipelineDefinition, PipelinePortDirection, PipelineStageDefinition, PipelineStageId,
 };
 
 use crate::ai::ids::AiPipelineId;
@@ -378,10 +374,7 @@ impl PipelineGraph {
     ///
     /// The result is deterministic and contains no duplicate stage IDs,
     /// even when multiple distinct edges connect the same pair of stages.
-    pub fn successors(
-        &self,
-        stage: &PipelineStageId,
-    ) -> impl Iterator<Item = &PipelineStageId> {
+    pub fn successors(&self, stage: &PipelineStageId) -> impl Iterator<Item = &PipelineStageId> {
         self.outgoing
             .get(stage)
             .into_iter()
@@ -392,10 +385,7 @@ impl PipelineGraph {
     ///
     /// The result is deterministic and contains no duplicate stage IDs,
     /// even when multiple distinct edges connect the same pair of stages.
-    pub fn predecessors(
-        &self,
-        stage: &PipelineStageId,
-    ) -> impl Iterator<Item = &PipelineStageId> {
+    pub fn predecessors(&self, stage: &PipelineStageId) -> impl Iterator<Item = &PipelineStageId> {
         self.incoming
             .get(stage)
             .into_iter()
@@ -406,20 +396,14 @@ impl PipelineGraph {
     ///
     /// This scans the ordered edge collection. It preserves all distinct
     /// edge kinds and port relationships.
-    pub fn outgoing_edges(
-        &self,
-        stage: &PipelineStageId,
-    ) -> impl Iterator<Item = &PipelineEdge> {
+    pub fn outgoing_edges(&self, stage: &PipelineStageId) -> impl Iterator<Item = &PipelineEdge> {
         self.edges
             .iter()
             .filter(move |edge| edge.source.stage_id() == stage)
     }
 
     /// Return all edges entering a stage.
-    pub fn incoming_edges(
-        &self,
-        stage: &PipelineStageId,
-    ) -> impl Iterator<Item = &PipelineEdge> {
+    pub fn incoming_edges(&self, stage: &PipelineStageId) -> impl Iterator<Item = &PipelineEdge> {
         self.edges
             .iter()
             .filter(move |edge| edge.target.stage_id() == stage)
@@ -435,8 +419,7 @@ impl PipelineGraph {
         target: &'a PipelineStageId,
     ) -> impl Iterator<Item = &'a PipelineEdge> + 'a {
         self.edges.iter().filter(move |edge| {
-            edge.source.stage_id() == source
-                && edge.target.stage_id() == target
+            edge.source.stage_id() == source && edge.target.stage_id() == target
         })
     }
 
@@ -455,11 +438,9 @@ impl PipelineGraph {
     /// These nodes have no declared predecessor in this graph. This does not
     /// prove that they are valid pipeline entry points.
     pub fn source_nodes(&self) -> impl Iterator<Item = &PipelineStageId> {
-        self.nodes.iter().filter(|node| {
-            self.incoming
-                .get(*node)
-                .is_none_or(BTreeSet::is_empty)
-        })
+        self.nodes
+            .iter()
+            .filter(|node| self.incoming.get(*node).is_none_or(BTreeSet::is_empty))
     }
 
     /// Return all graph nodes that have no outgoing edges.
@@ -467,29 +448,25 @@ impl PipelineGraph {
     /// These nodes have no declared successor in this graph. This does not
     /// prove that they are valid pipeline completion points.
     pub fn sink_nodes(&self) -> impl Iterator<Item = &PipelineStageId> {
-        self.nodes.iter().filter(|node| {
-            self.outgoing
-                .get(*node)
-                .is_none_or(BTreeSet::is_empty)
-        })
+        self.nodes
+            .iter()
+            .filter(|node| self.outgoing.get(*node).is_none_or(BTreeSet::is_empty))
     }
 
     /// Return whether an exact self-edge exists.
     ///
     /// This is a structural observation, not a semantic legality decision.
     pub fn has_self_edge(&self) -> bool {
-        self.edges.iter().any(|edge| {
-            edge.source.stage_id() == edge.target.stage_id()
-        })
+        self.edges
+            .iter()
+            .any(|edge| edge.source.stage_id() == edge.target.stage_id())
     }
 
     /// Return a graph builder initialized from a pipeline definition.
     ///
     /// Every stage in the definition becomes a graph node. No edges are
     /// inferred from declaration order.
-    pub fn builder(
-        definition: &PipelineDefinition,
-    ) -> PipelineGraphBuilder<'_> {
+    pub fn builder(definition: &PipelineDefinition) -> PipelineGraphBuilder<'_> {
         PipelineGraphBuilder::new(definition)
     }
 }
@@ -578,27 +555,13 @@ impl<'a> PipelineGraphBuilder<'a> {
         let source_port = source_port.into();
         let target_port = target_port.into();
 
-        self.validate_port(
-            source_stage,
-            &source_port,
-            PipelinePortDirection::Output,
-        )?;
+        self.validate_port(source_stage, &source_port, PipelinePortDirection::Output)?;
 
-        self.validate_port(
-            target_stage,
-            &target_port,
-            PipelinePortDirection::Input,
-        )?;
+        self.validate_port(target_stage, &target_port, PipelinePortDirection::Input)?;
 
-        let source = PipelineEndpoint::port(
-            source_stage.clone(),
-            source_port,
-        )?;
+        let source = PipelineEndpoint::port(source_stage.clone(), source_port)?;
 
-        let target = PipelineEndpoint::port(
-            target_stage.clone(),
-            target_port,
-        )?;
+        let target = PipelineEndpoint::port(target_stage.clone(), target_port)?;
 
         self.add_edge(PipelineEdge {
             kind: PipelineEdgeKind::DataFlow,
@@ -611,26 +574,19 @@ impl<'a> PipelineGraphBuilder<'a> {
     ///
     /// This method is intentionally private. Public callers must use the
     /// methods that preserve endpoint and port invariants.
-    fn add_edge(
-        &mut self,
-        edge: PipelineEdge,
-    ) -> Result<(), PipelineGraphError> {
+    fn add_edge(&mut self, edge: PipelineEdge) -> Result<(), PipelineGraphError> {
         self.validate_stage(edge.source.stage_id())?;
         self.validate_stage(edge.target.stage_id())?;
 
         match edge.kind {
             PipelineEdgeKind::DataFlow => {
-                if edge.source.port_name().is_none()
-                    || edge.target.port_name().is_none()
-                {
+                if edge.source.port_name().is_none() || edge.target.port_name().is_none() {
                     return Err(PipelineGraphError::DataFlowRequiresPorts);
                 }
             }
 
             PipelineEdgeKind::Dependency | PipelineEdgeKind::Control => {
-                if edge.source.port_name().is_some()
-                    || edge.target.port_name().is_some()
-                {
+                if edge.source.port_name().is_some() || edge.target.port_name().is_some() {
                     return Err(PipelineGraphError::StageOnlyEdgeHasPort);
                 }
             }
@@ -650,10 +606,7 @@ impl<'a> PipelineGraphBuilder<'a> {
     }
 
     /// Verify that a stage is declared in the source definition.
-    fn validate_stage(
-        &self,
-        stage: &PipelineStageId,
-    ) -> Result<(), PipelineGraphError> {
+    fn validate_stage(&self, stage: &PipelineStageId) -> Result<(), PipelineGraphError> {
         if self.nodes.contains(stage) {
             Ok(())
         } else {
@@ -672,12 +625,12 @@ impl<'a> PipelineGraphBuilder<'a> {
     ) -> Result<(), PipelineGraphError> {
         self.validate_stage(stage_id)?;
 
-        let stage = self
-            .definition
-            .stage(stage_id)
-            .ok_or_else(|| PipelineGraphError::UnknownStage {
-                stage: stage_id.clone(),
-            })?;
+        let stage =
+            self.definition
+                .stage(stage_id)
+                .ok_or_else(|| PipelineGraphError::UnknownStage {
+                    stage: stage_id.clone(),
+                })?;
 
         let port = stage
             .ports()
@@ -704,20 +657,14 @@ impl<'a> PipelineGraphBuilder<'a> {
     ///
     /// No partial graph is returned if construction fails.
     pub fn build(self) -> PipelineGraph {
-        let mut outgoing: BTreeMap<
-            PipelineStageId,
-            BTreeSet<PipelineStageId>,
-        > = self
+        let mut outgoing: BTreeMap<PipelineStageId, BTreeSet<PipelineStageId>> = self
             .nodes
             .iter()
             .cloned()
             .map(|node| (node, BTreeSet::new()))
             .collect();
 
-        let mut incoming: BTreeMap<
-            PipelineStageId,
-            BTreeSet<PipelineStageId>,
-        > = self
+        let mut incoming: BTreeMap<PipelineStageId, BTreeSet<PipelineStageId>> = self
             .nodes
             .iter()
             .cloned()
@@ -757,9 +704,7 @@ impl<'a> PipelineGraphBuilder<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PipelineGraphError {
     /// A referenced stage was not declared in the pipeline definition.
-    UnknownStage {
-        stage: PipelineStageId,
-    },
+    UnknownStage { stage: PipelineStageId },
 
     /// A referenced port was not declared on the stage.
     UnknownPort {
@@ -776,9 +721,7 @@ pub enum PipelineGraphError {
     },
 
     /// A port name was empty or contained a control character.
-    InvalidPortName {
-        port: String,
-    },
+    InvalidPortName { port: String },
 
     /// A data-flow edge must identify both endpoint ports.
     DataFlowRequiresPorts,
@@ -829,15 +772,11 @@ impl fmt::Display for PipelineGraphError {
             }
 
             Self::DataFlowRequiresPorts => {
-                f.write_str(
-                    "a data-flow edge requires both a source port and a target port",
-                )
+                f.write_str("a data-flow edge requires both a source port and a target port")
             }
 
             Self::StageOnlyEdgeHasPort => {
-                f.write_str(
-                    "dependency and control edges must use stage-only endpoints",
-                )
+                f.write_str("dependency and control edges must use stage-only endpoints")
             }
 
             Self::DuplicateEdge {
@@ -865,10 +804,7 @@ mod tests {
     use super::*;
 
     use crate::ai::pipeline::definition::{
-        PipelineDefinitionBuilder,
-        PipelineOperationRef,
-        PipelinePort,
-        PipelineStageDefinition,
+        PipelineDefinitionBuilder, PipelineOperationRef, PipelinePort, PipelineStageDefinition,
     };
 
     fn stage_id(value: &str) -> PipelineStageId {
@@ -878,19 +814,15 @@ mod tests {
     fn stage(value: &str) -> PipelineStageDefinition {
         PipelineStageDefinition::new(
             stage_id(value),
-            PipelineOperationRef::new("zamani.ai", "operation")
-                .expect("valid operation reference"),
+            PipelineOperationRef::new("zamani.ai", "operation").expect("valid operation reference"),
         )
     }
 
-    fn definition(
-        stages: Vec<PipelineStageDefinition>,
-    ) -> PipelineDefinition {
+    fn definition(stages: Vec<PipelineStageDefinition>) -> PipelineDefinition {
         let id = AiPipelineId::new(1).expect("valid pipeline ID");
 
         let mut builder =
-            PipelineDefinitionBuilder::new(id, "test_pipeline")
-                .expect("valid pipeline definition");
+            PipelineDefinitionBuilder::new(id, "test_pipeline").expect("valid pipeline definition");
 
         for stage in stages {
             builder.add_stage(stage).expect("unique stage");
@@ -899,10 +831,7 @@ mod tests {
         builder.build()
     }
 
-    fn stage_with_ports(
-        name: &str,
-        ports: Vec<PipelinePort>,
-    ) -> PipelineStageDefinition {
+    fn stage_with_ports(name: &str, ports: Vec<PipelinePort>) -> PipelineStageDefinition {
         let mut result = stage(name);
 
         for port in ports {
@@ -913,30 +842,16 @@ mod tests {
     }
 
     fn input(name: &str) -> PipelinePort {
-        PipelinePort::new(
-            name,
-            PipelinePortDirection::Input,
-            None,
-        )
-        .expect("valid input")
+        PipelinePort::new(name, PipelinePortDirection::Input, None).expect("valid input")
     }
 
     fn output(name: &str) -> PipelinePort {
-        PipelinePort::new(
-            name,
-            PipelinePortDirection::Output,
-            None,
-        )
-        .expect("valid output")
+        PipelinePort::new(name, PipelinePortDirection::Output, None).expect("valid output")
     }
 
     #[test]
     fn graph_contains_every_declared_stage() {
-        let definition = definition(vec![
-            stage("first"),
-            stage("second"),
-            stage("third"),
-        ]);
+        let definition = definition(vec![stage("first"), stage("second"), stage("third")]);
 
         let graph = PipelineGraph::builder(&definition).build();
 
@@ -959,10 +874,7 @@ mod tests {
 
     #[test]
     fn dependency_connects_two_declared_stages() {
-        let definition = definition(vec![
-            stage("first"),
-            stage("second"),
-        ]);
+        let definition = definition(vec![stage("first"), stage("second")]);
 
         let first = stage_id("first");
         let second = stage_id("second");
@@ -992,10 +904,7 @@ mod tests {
 
         let mut builder = PipelineGraph::builder(&definition);
 
-        let result = builder.add_dependency(
-            &stage_id("missing"),
-            &stage_id("known"),
-        );
+        let result = builder.add_dependency(&stage_id("missing"), &stage_id("known"));
 
         assert!(matches!(
             result,
@@ -1009,10 +918,7 @@ mod tests {
 
         let mut builder = PipelineGraph::builder(&definition);
 
-        let result = builder.add_dependency(
-            &stage_id("known"),
-            &stage_id("missing"),
-        );
+        let result = builder.add_dependency(&stage_id("known"), &stage_id("missing"));
 
         assert!(matches!(
             result,
@@ -1022,19 +928,14 @@ mod tests {
 
     #[test]
     fn exact_duplicate_dependency_is_rejected() {
-        let definition = definition(vec![
-            stage("first"),
-            stage("second"),
-        ]);
+        let definition = definition(vec![stage("first"), stage("second")]);
 
         let first = stage_id("first");
         let second = stage_id("second");
 
         let mut builder = PipelineGraph::builder(&definition);
 
-        builder
-            .add_dependency(&first, &second)
-            .expect("first edge");
+        builder.add_dependency(&first, &second).expect("first edge");
 
         assert!(matches!(
             builder.add_dependency(&first, &second),
@@ -1044,19 +945,14 @@ mod tests {
 
     #[test]
     fn different_edge_kinds_between_stages_are_supported() {
-        let definition = definition(vec![
-            stage("first"),
-            stage("second"),
-        ]);
+        let definition = definition(vec![stage("first"), stage("second")]);
 
         let first = stage_id("first");
         let second = stage_id("second");
 
         let mut builder = PipelineGraph::builder(&definition);
 
-        builder
-            .add_dependency(&first, &second)
-            .expect("dependency");
+        builder.add_dependency(&first, &second).expect("dependency");
 
         builder
             .add_control_dependency(&first, &second)
@@ -1154,12 +1050,8 @@ mod tests {
 
         let mut builder = PipelineGraph::builder(&definition);
 
-        let result = builder.add_data_flow(
-            &stage_id("producer"),
-            "data",
-            &stage_id("consumer"),
-            "data",
-        );
+        let result =
+            builder.add_data_flow(&stage_id("producer"), "data", &stage_id("consumer"), "data");
 
         assert!(matches!(
             result,
@@ -1198,25 +1090,14 @@ mod tests {
     #[test]
     fn distinct_port_connections_between_same_stages_are_supported() {
         let definition = definition(vec![
-            stage_with_ports(
-                "producer",
-                vec![output("left"), output("right")],
-            ),
-            stage_with_ports(
-                "consumer",
-                vec![input("left"), input("right")],
-            ),
+            stage_with_ports("producer", vec![output("left"), output("right")]),
+            stage_with_ports("consumer", vec![input("left"), input("right")]),
         ]);
 
         let mut builder = PipelineGraph::builder(&definition);
 
         builder
-            .add_data_flow(
-                &stage_id("producer"),
-                "left",
-                &stage_id("consumer"),
-                "left",
-            )
+            .add_data_flow(&stage_id("producer"), "left", &stage_id("consumer"), "left")
             .expect("left flow");
 
         builder
@@ -1231,10 +1112,7 @@ mod tests {
         let graph = builder.build();
 
         assert_eq!(graph.edge_count(), 2);
-        assert_eq!(
-            graph.successor_count(&stage_id("producer")),
-            1,
-        );
+        assert_eq!(graph.successor_count(&stage_id("producer")), 1,);
     }
 
     #[test]
@@ -1257,11 +1135,7 @@ mod tests {
 
     #[test]
     fn cycles_are_preserved_for_semantic_validation() {
-        let definition = definition(vec![
-            stage("first"),
-            stage("second"),
-            stage("third"),
-        ]);
+        let definition = definition(vec![stage("first"), stage("second"), stage("third")]);
 
         let first = stage_id("first");
         let second = stage_id("second");
@@ -1269,17 +1143,13 @@ mod tests {
 
         let mut builder = PipelineGraph::builder(&definition);
 
-        builder
-            .add_dependency(&first, &second)
-            .expect("first edge");
+        builder.add_dependency(&first, &second).expect("first edge");
 
         builder
             .add_dependency(&second, &third)
             .expect("second edge");
 
-        builder
-            .add_dependency(&third, &first)
-            .expect("third edge");
+        builder.add_dependency(&third, &first).expect("third edge");
 
         let graph = builder.build();
 
@@ -1289,11 +1159,7 @@ mod tests {
 
     #[test]
     fn source_and_sink_nodes_are_identified() {
-        let definition = definition(vec![
-            stage("source"),
-            stage("middle"),
-            stage("sink"),
-        ]);
+        let definition = definition(vec![stage("source"), stage("middle"), stage("sink")]);
 
         let source = stage_id("source");
         let middle = stage_id("middle");
@@ -1305,9 +1171,7 @@ mod tests {
             .add_dependency(&source, &middle)
             .expect("first edge");
 
-        builder
-            .add_dependency(&middle, &sink)
-            .expect("second edge");
+        builder.add_dependency(&middle, &sink).expect("second edge");
 
         let graph = builder.build();
 
@@ -1316,10 +1180,7 @@ mod tests {
             vec![source],
         );
 
-        assert_eq!(
-            graph.sink_nodes().cloned().collect::<Vec<_>>(),
-            vec![sink],
-        );
+        assert_eq!(graph.sink_nodes().cloned().collect::<Vec<_>>(), vec![sink],);
     }
 
     #[test]
@@ -1336,37 +1197,25 @@ mod tests {
 
     #[test]
     fn graph_iteration_is_deterministic() {
-        let definition = definition(vec![
-            stage("zeta"),
-            stage("alpha"),
-            stage("middle"),
-        ]);
+        let definition = definition(vec![stage("zeta"), stage("alpha"), stage("middle")]);
 
         let graph = PipelineGraph::builder(&definition).build();
 
-        let nodes: Vec<_> = graph
-            .nodes()
-            .map(PipelineStageId::as_str)
-            .collect();
+        let nodes: Vec<_> = graph.nodes().map(PipelineStageId::as_str).collect();
 
         assert_eq!(nodes, ["alpha", "middle", "zeta"]);
     }
 
     #[test]
     fn outgoing_and_incoming_edges_preserve_edge_details() {
-        let definition = definition(vec![
-            stage("first"),
-            stage("second"),
-        ]);
+        let definition = definition(vec![stage("first"), stage("second")]);
 
         let first = stage_id("first");
         let second = stage_id("second");
 
         let mut builder = PipelineGraph::builder(&definition);
 
-        builder
-            .add_dependency(&first, &second)
-            .expect("dependency");
+        builder.add_dependency(&first, &second).expect("dependency");
 
         builder
             .add_control_dependency(&first, &second)

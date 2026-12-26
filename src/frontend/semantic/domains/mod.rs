@@ -277,14 +277,9 @@ impl VersionRange {
         minimum_inclusive: Option<ExtensionVersion>,
         maximum_exclusive: Option<ExtensionVersion>,
     ) -> ExtensionValidationResult<Self> {
-        if let (Some(minimum), Some(maximum)) =
-            (minimum_inclusive, maximum_exclusive)
-        {
+        if let (Some(minimum), Some(maximum)) = (minimum_inclusive, maximum_exclusive) {
             if minimum >= maximum {
-                return Err(ExtensionInputError::EmptyVersionRange {
-                    minimum,
-                    maximum,
-                });
+                return Err(ExtensionInputError::EmptyVersionRange { minimum, maximum });
             }
         }
 
@@ -382,11 +377,7 @@ pub struct ExtensionDependency {
 impl ExtensionDependency {
     /// Construct an extension dependency.
     #[must_use]
-    pub const fn new(
-        id: ExtensionId,
-        versions: VersionRange,
-        optional: bool,
-    ) -> Self {
+    pub const fn new(id: ExtensionId, versions: VersionRange, optional: bool) -> Self {
         Self {
             id,
             versions,
@@ -427,10 +418,7 @@ pub struct ExtensionContribution {
 impl ExtensionContribution {
     /// Construct a contribution identity and contract version.
     #[must_use]
-    pub const fn new(
-        id: QualifiedName,
-        contract_version: ExtensionVersion,
-    ) -> Self {
+    pub const fn new(id: QualifiedName, contract_version: ExtensionVersion) -> Self {
         Self {
             id,
             contract_version,
@@ -530,10 +518,7 @@ impl ExtensionManifest {
 
     /// Declare a semantic contribution.
     #[must_use]
-    pub fn with_contribution(
-        mut self,
-        contribution: ExtensionContribution,
-    ) -> Self {
+    pub fn with_contribution(mut self, contribution: ExtensionContribution) -> Self {
         self.contributions.push(contribution);
         self
     }
@@ -675,9 +660,7 @@ impl fmt::Display for ExtensionInputError {
                      below upper bound {maximum}"
                 )
             }
-            Self::EmptyDescription => {
-                f.write_str("extension description must not be empty")
-            }
+            Self::EmptyDescription => f.write_str("extension description must not be empty"),
         }
     }
 }
@@ -864,18 +847,14 @@ pub fn validate_extensions(
                 Some(manifest.id().clone()),
                 Some(previous.id().clone()),
                 manifest.source_node(),
-                format!(
-                    "extension `{}` is declared more than once",
-                    manifest.id()
-                ),
+                format!("extension `{}` is declared more than once", manifest.id()),
             ));
         } else {
             by_id.insert(manifest.id().clone(), manifest);
         }
     }
 
-    let mut contribution_owners: BTreeMap<QualifiedName, ExtensionId> =
-        BTreeMap::new();
+    let mut contribution_owners: BTreeMap<QualifiedName, ExtensionId> = BTreeMap::new();
 
     for manifest in by_id.values().copied() {
         if !manifest.language_versions().contains(language_version) {
@@ -950,10 +929,7 @@ pub fn validate_extensions(
                     Some(manifest.id().clone()),
                     Some(dependency.id().clone()),
                     manifest.source_node(),
-                    format!(
-                        "extension `{}` cannot depend on itself",
-                        manifest.id()
-                    ),
+                    format!("extension `{}` cannot depend on itself", manifest.id()),
                 ));
                 continue;
             }
@@ -976,7 +952,9 @@ pub fn validate_extensions(
                     // Optional absent dependencies do not create graph edges.
                 }
                 Some(dependency_manifest)
-                    if !dependency.versions().contains(dependency_manifest.version()) =>
+                    if !dependency
+                        .versions()
+                        .contains(dependency_manifest.version()) =>
                 {
                     issues.push(ExtensionIssue::new(
                         ExtensionIssueKind::DependencyVersionIncompatible,
@@ -1030,8 +1008,7 @@ pub fn validate_extensions(
                     ));
                 }
             } else {
-                contribution_owners
-                    .insert(contribution_id, manifest.id().clone());
+                contribution_owners.insert(contribution_id, manifest.id().clone());
             }
         }
     }
@@ -1070,8 +1047,11 @@ fn compute_dependency_order(
     let mut indegree: BTreeMap<ExtensionId, usize> =
         by_id.keys().cloned().map(|id| (id, 0)).collect();
 
-    let mut outgoing: BTreeMap<ExtensionId, BTreeSet<ExtensionId>> =
-        by_id.keys().cloned().map(|id| (id, BTreeSet::new())).collect();
+    let mut outgoing: BTreeMap<ExtensionId, BTreeSet<ExtensionId>> = by_id
+        .keys()
+        .cloned()
+        .map(|id| (id, BTreeSet::new()))
+        .collect();
 
     for manifest in by_id.values().copied() {
         for dependency in manifest.dependencies() {
@@ -1133,9 +1113,7 @@ fn compute_dependency_order(
                 Some(id.clone()),
                 None,
                 source_node,
-                format!(
-                    "extension `{id}` participates in or is blocked by a dependency cycle"
-                ),
+                format!("extension `{id}` participates in or is blocked by a dependency cycle"),
             ));
         }
     }
@@ -1151,11 +1129,7 @@ mod tests {
         QualifiedName::new(namespace, name).expect("test identity must be valid")
     }
 
-    fn manifest(
-        namespace: &str,
-        name: &str,
-        version: ExtensionVersion,
-    ) -> ExtensionManifest {
+    fn manifest(namespace: &str, name: &str, version: ExtensionVersion) -> ExtensionManifest {
         ExtensionManifest::new(
             id(namespace, name),
             version,
@@ -1192,33 +1166,21 @@ mod tests {
 
     #[test]
     fn rejects_contradictory_version_range() {
-        assert!(
-            VersionRange::new(
-                Some(ExtensionVersion::new(2, 0, 0)),
-                Some(ExtensionVersion::new(2, 0, 0)),
-            )
-            .is_err()
-        );
+        assert!(VersionRange::new(
+            Some(ExtensionVersion::new(2, 0, 0)),
+            Some(ExtensionVersion::new(2, 0, 0)),
+        )
+        .is_err());
     }
 
     #[test]
     fn accepts_valid_dependency_order() {
-        let base = manifest(
-            "example",
-            "base",
-            ExtensionVersion::new(1, 0, 0),
-        );
+        let base = manifest("example", "base", ExtensionVersion::new(1, 0, 0));
 
-        let consumer = manifest(
-            "example",
-            "consumer",
-            ExtensionVersion::new(1, 0, 0),
-        )
-        .with_dependency(ExtensionDependency::new(
-            id("example", "base"),
-            VersionRange::any(),
-            false,
-        ));
+        let consumer =
+            manifest("example", "consumer", ExtensionVersion::new(1, 0, 0)).with_dependency(
+                ExtensionDependency::new(id("example", "base"), VersionRange::any(), false),
+            );
 
         let report = validate_extensions(
             &[consumer, base],
@@ -1235,16 +1197,10 @@ mod tests {
 
     #[test]
     fn reports_missing_required_dependency() {
-        let extension = manifest(
-            "example",
-            "consumer",
-            ExtensionVersion::new(1, 0, 0),
-        )
-        .with_dependency(ExtensionDependency::new(
-            id("example", "missing"),
-            VersionRange::any(),
-            false,
-        ));
+        let extension =
+            manifest("example", "consumer", ExtensionVersion::new(1, 0, 0)).with_dependency(
+                ExtensionDependency::new(id("example", "missing"), VersionRange::any(), false),
+            );
 
         let report = validate_extensions(
             &[extension],
@@ -1261,26 +1217,18 @@ mod tests {
 
     #[test]
     fn reports_dependency_version_mismatch() {
-        let base = manifest(
-            "example",
-            "base",
-            ExtensionVersion::new(3, 0, 0),
-        );
+        let base = manifest("example", "base", ExtensionVersion::new(3, 0, 0));
 
-        let consumer = manifest(
-            "example",
-            "consumer",
-            ExtensionVersion::new(1, 0, 0),
-        )
-        .with_dependency(ExtensionDependency::new(
-            id("example", "base"),
-            VersionRange::new(
-                Some(ExtensionVersion::new(1, 0, 0)),
-                Some(ExtensionVersion::new(2, 0, 0)),
-            )
-            .expect("range must be valid"),
-            false,
-        ));
+        let consumer = manifest("example", "consumer", ExtensionVersion::new(1, 0, 0))
+            .with_dependency(ExtensionDependency::new(
+                id("example", "base"),
+                VersionRange::new(
+                    Some(ExtensionVersion::new(1, 0, 0)),
+                    Some(ExtensionVersion::new(2, 0, 0)),
+                )
+                .expect("range must be valid"),
+                false,
+            ));
 
         let report = validate_extensions(
             &[base, consumer],
@@ -1288,34 +1236,21 @@ mod tests {
             ExtensionPolicy::StableOnly,
         );
 
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind == ExtensionIssueKind::DependencyVersionIncompatible
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind == ExtensionIssueKind::DependencyVersionIncompatible }));
     }
 
     #[test]
     fn reports_cycles_without_returning_partial_order() {
-        let first = manifest(
-            "example",
-            "first",
-            ExtensionVersion::new(1, 0, 0),
-        )
-        .with_dependency(ExtensionDependency::new(
-            id("example", "second"),
-            VersionRange::any(),
-            false,
-        ));
+        let first = manifest("example", "first", ExtensionVersion::new(1, 0, 0)).with_dependency(
+            ExtensionDependency::new(id("example", "second"), VersionRange::any(), false),
+        );
 
-        let second = manifest(
-            "example",
-            "second",
-            ExtensionVersion::new(1, 0, 0),
-        )
-        .with_dependency(ExtensionDependency::new(
-            id("example", "first"),
-            VersionRange::any(),
-            false,
-        ));
+        let second = manifest("example", "second", ExtensionVersion::new(1, 0, 0)).with_dependency(
+            ExtensionDependency::new(id("example", "first"), VersionRange::any(), false),
+        );
 
         let report = validate_extensions(
             &[first, second],
@@ -1338,19 +1273,11 @@ mod tests {
             ExtensionVersion::new(1, 0, 0),
         );
 
-        let first = manifest(
-            "example",
-            "first",
-            ExtensionVersion::new(1, 0, 0),
-        )
-        .with_contribution(contribution.clone());
+        let first = manifest("example", "first", ExtensionVersion::new(1, 0, 0))
+            .with_contribution(contribution.clone());
 
-        let second = manifest(
-            "example",
-            "second",
-            ExtensionVersion::new(1, 0, 0),
-        )
-        .with_contribution(contribution);
+        let second = manifest("example", "second", ExtensionVersion::new(1, 0, 0))
+            .with_contribution(contribution);
 
         let report = validate_extensions(
             &[first, second],
@@ -1358,9 +1285,10 @@ mod tests {
             ExtensionPolicy::StableOnly,
         );
 
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind == ExtensionIssueKind::DuplicateContribution
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind == ExtensionIssueKind::DuplicateContribution }));
     }
 
     #[test]
@@ -1380,9 +1308,10 @@ mod tests {
             ExtensionPolicy::StableOnly,
         );
 
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind == ExtensionIssueKind::PolicyViolation
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind == ExtensionIssueKind::PolicyViolation }));
     }
 
     #[test]
@@ -1396,28 +1325,16 @@ mod tests {
         )
         .expect("test manifest must be valid");
 
-        let report = validate_extensions(
-            &[core],
-            language_version(),
-            ExtensionPolicy::Disabled,
-        );
+        let report = validate_extensions(&[core], language_version(), ExtensionPolicy::Disabled);
 
         assert!(report.is_valid(), "{:?}", report.issues());
     }
 
     #[test]
     fn rejects_duplicate_extension_identities() {
-        let first = manifest(
-            "example",
-            "duplicate",
-            ExtensionVersion::new(1, 0, 0),
-        );
+        let first = manifest("example", "duplicate", ExtensionVersion::new(1, 0, 0));
 
-        let second = manifest(
-            "example",
-            "duplicate",
-            ExtensionVersion::new(2, 0, 0),
-        );
+        let second = manifest("example", "duplicate", ExtensionVersion::new(2, 0, 0));
 
         let report = validate_extensions(
             &[first, second],
@@ -1425,34 +1342,21 @@ mod tests {
             ExtensionPolicy::StableOnly,
         );
 
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind == ExtensionIssueKind::DuplicateExtension
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind == ExtensionIssueKind::DuplicateExtension }));
     }
 
     #[test]
     fn diagnostic_order_does_not_depend_on_manifest_input_order() {
-        let first = manifest(
-            "example",
-            "first",
-            ExtensionVersion::new(1, 0, 0),
-        )
-        .with_dependency(ExtensionDependency::new(
-            id("example", "missing_a"),
-            VersionRange::any(),
-            false,
-        ));
+        let first = manifest("example", "first", ExtensionVersion::new(1, 0, 0)).with_dependency(
+            ExtensionDependency::new(id("example", "missing_a"), VersionRange::any(), false),
+        );
 
-        let second = manifest(
-            "example",
-            "second",
-            ExtensionVersion::new(1, 0, 0),
-        )
-        .with_dependency(ExtensionDependency::new(
-            id("example", "missing_b"),
-            VersionRange::any(),
-            false,
-        ));
+        let second = manifest("example", "second", ExtensionVersion::new(1, 0, 0)).with_dependency(
+            ExtensionDependency::new(id("example", "missing_b"), VersionRange::any(), false),
+        );
 
         let left = validate_extensions(
             &[first.clone(), second.clone()],

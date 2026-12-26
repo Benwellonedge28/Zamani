@@ -970,38 +970,9 @@ mod tests {
     #[test]
     fn official_standard_library_members_are_present() {
         let expected = [
-            "p",
-            "x",
-            "y",
-            "z",
-            "h",
-            "s",
-            "sdg",
-            "t",
-            "tdg",
-            "sx",
-            "rx",
-            "ry",
-            "rz",
-            "cx",
-            "cy",
-            "cz",
-            "cp",
-            "crx",
-            "cry",
-            "crz",
-            "ch",
-            "cu",
-            "swap",
-            "ccx",
-            "cswap",
-            "CX",
-            "phase",
-            "cphase",
-            "id",
-            "u1",
-            "u2",
-            "u3",
+            "p", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "sx", "rx", "ry", "rz", "cx", "cy",
+            "cz", "cp", "crx", "cry", "crz", "ch", "cu", "swap", "ccx", "cswap", "CX", "phase",
+            "cphase", "id", "u1", "u2", "u3",
         ];
 
         for name in expected {
@@ -1065,14 +1036,9 @@ mod tests {
         ];
 
         for (name, qubits, parameters) in expected {
-            let gate = lookup(name)
-                .unwrap_or_else(|| panic!("missing standard gate: {name}"));
+            let gate = lookup(name).unwrap_or_else(|| panic!("missing standard gate: {name}"));
 
-            assert_eq!(
-                gate.qubit_count(),
-                qubits,
-                "wrong qubit count for {name}"
-            );
+            assert_eq!(gate.qubit_count(), qubits, "wrong qubit count for {name}");
 
             assert_eq!(
                 gate.parameter_count(),
@@ -1084,11 +1050,7 @@ mod tests {
 
     #[test]
     fn canonical_aliases_resolve_correctly() {
-        let aliases = [
-            ("CX", "cx"),
-            ("phase", "p"),
-            ("cphase", "cp"),
-        ];
+        let aliases = [("CX", "cx"), ("phase", "p"), ("cphase", "cp")];
 
         for (source, canonical) in aliases {
             let gate = lookup(source).expect("alias must exist");
@@ -1096,8 +1058,7 @@ mod tests {
             assert_eq!(gate.canonical_name(), canonical);
             assert!(gate.is_alias());
 
-            let canonical_gate =
-                lookup_canonical(source).expect("canonical gate must exist");
+            let canonical_gate = lookup_canonical(source).expect("canonical gate must exist");
 
             assert_eq!(canonical_gate.name(), canonical);
             assert_eq!(canonical_gate.canonical_name(), canonical);
@@ -1156,13 +1117,9 @@ mod tests {
     #[test]
     fn unsupported_standard_gates_are_explicit() {
         for name in ["sx", "cp", "cu"] {
-            let gate =
-                lookup(name).expect("standard-library gate must exist");
+            let gate = lookup(name).expect("standard-library gate must exist");
 
-            assert!(
-                !gate.is_supported(),
-                "{name} must not be silently lowered"
-            );
+            assert!(!gate.is_supported(), "{name} must not be silently lowered");
 
             assert!(
                 gate.lowering().unsupported_reason().is_some(),
@@ -1250,22 +1207,18 @@ mod tests {
             .filter(|gate| !gate.is_supported())
             .count();
 
-        assert_eq!(
-            supported_count + unsupported_count,
-            STANDARD_GATES.len()
-        );
+        assert_eq!(supported_count + unsupported_count, STANDARD_GATES.len());
     }
 
     #[test]
     fn every_canonical_name_resolves_to_itself() {
         for gate in STANDARD_GATES {
-            let canonical = lookup(gate.canonical_name())
-                .unwrap_or_else(|| {
-                    panic!(
-                        "canonical name {} has no catalogue entry",
-                        gate.canonical_name()
-                    )
-                });
+            let canonical = lookup(gate.canonical_name()).unwrap_or_else(|| {
+                panic!(
+                    "canonical name {} has no catalogue entry",
+                    gate.canonical_name()
+                )
+            });
 
             assert_eq!(
                 canonical.canonical_name(),
@@ -1282,8 +1235,8 @@ mod tests {
                 continue;
             }
 
-            let canonical = lookup_canonical(gate.name())
-                .expect("alias must resolve to canonical entry");
+            let canonical =
+                lookup_canonical(gate.name()).expect("alias must resolve to canonical entry");
 
             if gate.is_supported() {
                 assert_eq!(

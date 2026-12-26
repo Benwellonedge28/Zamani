@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -148,17 +147,10 @@ use core::fmt;
 use std::collections::BTreeSet;
 
 use crate::zur::contracts::execution::{
-    ExecutionEngine,
-    ExecutionFuture,
-    ExecutionHandle,
-    ExecutionPlanReference,
-    ExecutionRequest,
+    ExecutionEngine, ExecutionFuture, ExecutionHandle, ExecutionPlanReference, ExecutionRequest,
 };
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // =============================================================================
 // COMPONENT IDENTITY
@@ -168,8 +160,7 @@ use crate::zur::error::{
 pub const COMPONENT: &str = "zur.execution.dispatch";
 
 /// Stable dispatch contract identifier.
-pub const DISPATCH_CONTRACT_ID: &str =
-    "zamani.zur.execution.dispatch";
+pub const DISPATCH_CONTRACT_ID: &str = "zamani.zur.execution.dispatch";
 
 /// Dispatch contract major version.
 pub const DISPATCH_CONTRACT_MAJOR: u32 = 1;
@@ -184,32 +175,20 @@ pub const DISPATCH_CONTRACT_PATCH: u32 = 0;
 // ERROR CONSTRUCTION
 // =============================================================================
 
-fn invalid_input(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::invalid_input(message)
-        .with_component(COMPONENT)
+fn invalid_input(message: impl Into<String>) -> ZurError {
+    ZurError::invalid_input(message).with_component(COMPONENT)
 }
 
-fn compatibility_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::compatibility(message)
-        .with_component(COMPONENT)
+fn compatibility_error(message: impl Into<String>) -> ZurError {
+    ZurError::compatibility(message).with_component(COMPONENT)
 }
 
-fn unavailable_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::service_unavailable(message)
-        .with_component(COMPONENT)
+fn unavailable_error(message: impl Into<String>) -> ZurError {
+    ZurError::service_unavailable(message).with_component(COMPONENT)
 }
 
-fn cancellation_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::cancelled(message)
-        .with_component(COMPONENT)
+fn cancellation_error(message: impl Into<String>) -> ZurError {
+    ZurError::cancelled(message).with_component(COMPONENT)
 }
 
 // =============================================================================
@@ -239,9 +218,7 @@ pub struct ExecutionAuthorityId(String);
 
 impl ExecutionAuthorityId {
     /// Constructs a validated execution-authority identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
@@ -281,10 +258,7 @@ impl ExecutionAuthorityId {
 }
 
 impl fmt::Display for ExecutionAuthorityId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -322,11 +296,9 @@ pub struct DispatchPlanEvidence {
 
     execution_authority: ExecutionAuthorityId,
 
-    validation_record:
-        crate::zur::contracts::execution::ExecutionReference,
+    validation_record: crate::zur::contracts::execution::ExecutionReference,
 
-    compatibility_evidence:
-        Vec<crate::zur::contracts::execution::ExecutionReference>,
+    compatibility_evidence: Vec<crate::zur::contracts::execution::ExecutionReference>,
 }
 
 impl DispatchPlanEvidence {
@@ -341,18 +313,15 @@ impl DispatchPlanEvidence {
     /// It does not authenticate evidence or independently establish
     /// plan feasibility.
     pub fn new(
-        artifact:
-            crate::zur::contracts::execution::ArtifactReference,
+        artifact: crate::zur::contracts::execution::ArtifactReference,
 
         plan: ExecutionPlanReference,
 
         execution_authority: ExecutionAuthorityId,
 
-        validation_record:
-            crate::zur::contracts::execution::ExecutionReference,
+        validation_record: crate::zur::contracts::execution::ExecutionReference,
 
-        compatibility_evidence:
-            Vec<crate::zur::contracts::execution::ExecutionReference>,
+        compatibility_evidence: Vec<crate::zur::contracts::execution::ExecutionReference>,
     ) -> ZurResult<Self> {
         if compatibility_evidence.is_empty() {
             return Err(invalid_input(
@@ -381,9 +350,7 @@ impl DispatchPlanEvidence {
 
     /// Returns the canonical executable artifact reference.
     #[must_use]
-    pub fn artifact(&self)
-        -> &crate::zur::contracts::execution::ArtifactReference
-    {
+    pub fn artifact(&self) -> &crate::zur::contracts::execution::ArtifactReference {
         &self.artifact
     }
 
@@ -401,9 +368,7 @@ impl DispatchPlanEvidence {
 
     /// Returns the plan-validation evidence reference.
     #[must_use]
-    pub fn validation_record(
-        &self,
-    ) -> &crate::zur::contracts::execution::ExecutionReference {
+    pub fn validation_record(&self) -> &crate::zur::contracts::execution::ExecutionReference {
         &self.validation_record
     }
 
@@ -497,14 +462,8 @@ pub struct ExecutionAuthority<'a> {
 
 impl<'a> ExecutionAuthority<'a> {
     /// Creates an explicit execution-authority binding.
-    pub fn new(
-        id: ExecutionAuthorityId,
-        engine: &'a dyn ExecutionEngine,
-    ) -> Self {
-        Self {
-            id,
-            engine,
-        }
+    pub fn new(id: ExecutionAuthorityId, engine: &'a dyn ExecutionEngine) -> Self {
+        Self { id, engine }
     }
 
     /// Returns the authority identity.
@@ -524,10 +483,7 @@ impl<'a> ExecutionAuthority<'a> {
 }
 
 impl fmt::Debug for ExecutionAuthority<'_> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ExecutionAuthority")
             .field("id", &self.id)
@@ -568,10 +524,8 @@ impl DispatchReceipt {
     fn new(
         handle: ExecutionHandle,
         evidence: DispatchPlanEvidence,
-        execution_id:
-            &crate::zur::ids::ExecutionId,
-        artifact:
-            &crate::zur::contracts::execution::ArtifactReference,
+        execution_id: &crate::zur::ids::ExecutionId,
+        artifact: &crate::zur::contracts::execution::ArtifactReference,
         plan: &ExecutionPlanReference,
     ) -> ZurResult<Self> {
         if handle.execution_id() != execution_id {
@@ -595,10 +549,7 @@ impl DispatchReceipt {
             .with_execution(execution_id.to_string()));
         }
 
-        Ok(Self {
-            handle,
-            evidence,
-        })
+        Ok(Self { handle, evidence })
     }
 
     /// Returns the accepted canonical execution handle.
@@ -653,12 +604,8 @@ pub struct DispatchCoordinator<'a> {
 impl<'a> DispatchCoordinator<'a> {
     /// Creates a dispatch coordinator with an explicit plan authority.
     #[must_use]
-    pub const fn new(
-        plan_authority: &'a dyn DispatchPlanAuthority,
-    ) -> Self {
-        Self {
-            plan_authority,
-        }
+    pub const fn new(plan_authority: &'a dyn DispatchPlanAuthority) -> Self {
+        Self { plan_authority }
     }
 
     /// Dispatches an execution request to an explicitly supplied
@@ -709,33 +656,25 @@ impl<'a> DispatchCoordinator<'a> {
             // ----------------------------------------------------------------
 
             if request.context().is_cancelled() {
-                return Err(cancellation_error(
-                    "execution was cancelled before dispatch",
-                )
-                .with_execution(
-                    request.execution_id().to_string(),
-                ));
+                return Err(
+                    cancellation_error("execution was cancelled before dispatch")
+                        .with_execution(request.execution_id().to_string()),
+                );
             }
 
             // Preserve request identity before transferring ownership
             // of the request to the canonical execution engine.
-            let execution_id =
-                request.execution_id().clone();
+            let execution_id = request.execution_id().clone();
 
-            let artifact =
-                request.artifact().clone();
+            let artifact = request.artifact().clone();
 
-            let plan =
-                request.plan().clone();
+            let plan = request.plan().clone();
 
             // ----------------------------------------------------------------
             // 2. Validate the exact plan through its owner.
             // ----------------------------------------------------------------
 
-            let evidence = self.plan_authority.validate(
-                &request,
-                authority.id(),
-            )?;
+            let evidence = self.plan_authority.validate(&request, authority.id())?;
 
             // ----------------------------------------------------------------
             // 3. Verify artifact binding.
@@ -791,13 +730,7 @@ impl<'a> DispatchCoordinator<'a> {
             // 8. Validate actual submission identity.
             // ----------------------------------------------------------------
 
-            DispatchReceipt::new(
-                handle,
-                evidence,
-                &execution_id,
-                &artifact,
-                &plan,
-            )
+            DispatchReceipt::new(handle, evidence, &execution_id, &artifact, &plan)
         })
     }
 }
@@ -807,16 +740,10 @@ impl<'a> DispatchCoordinator<'a> {
 // =============================================================================
 
 impl fmt::Debug for DispatchCoordinator<'_> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("DispatchCoordinator")
-            .field(
-                "plan_authority",
-                &"explicitly injected",
-            )
+            .field("plan_authority", &"explicitly injected")
             .finish()
     }
 }
@@ -830,94 +757,58 @@ mod tests {
     use super::*;
 
     use crate::zur::contracts::execution::{
-        ArtifactReference,
-        ExecutionPlanReference,
-        ExecutionReference,
+        ArtifactReference, ExecutionPlanReference, ExecutionReference,
     };
 
     fn test_authority_id() -> ExecutionAuthorityId {
-        ExecutionAuthorityId::new(
-            "zamani.classical.native",
-        )
-        .expect("valid authority identity")
+        ExecutionAuthorityId::new("zamani.classical.native").expect("valid authority identity")
     }
 
     fn test_artifact() -> ArtifactReference {
-        ArtifactReference::new(
-            "zamani.compiler.artifacts",
-            "artifact-001",
-        )
-        .expect("valid artifact reference")
+        ArtifactReference::new("zamani.compiler.artifacts", "artifact-001")
+            .expect("valid artifact reference")
     }
 
     fn test_plan() -> ExecutionPlanReference {
-        ExecutionPlanReference::new(
-            "zamani.compiler.planning",
-            "plan-001",
-        )
-        .expect("valid plan reference")
+        ExecutionPlanReference::new("zamani.compiler.planning", "plan-001")
+            .expect("valid plan reference")
     }
 
     fn test_validation_record() -> ExecutionReference {
-        ExecutionReference::new(
-            "zamani.compiler.validation",
-            "validation-001",
-        )
-        .expect("valid validation reference")
+        ExecutionReference::new("zamani.compiler.validation", "validation-001")
+            .expect("valid validation reference")
     }
 
     fn test_compatibility_evidence() -> Vec<ExecutionReference> {
         vec![
-            ExecutionReference::new(
-                "zamani.backend.compatibility",
-                "compatibility-001",
-            )
-            .expect("valid compatibility reference"),
+            ExecutionReference::new("zamani.backend.compatibility", "compatibility-001")
+                .expect("valid compatibility reference"),
         ]
     }
 
     #[test]
     fn accepts_open_ended_authority_identity() {
-        let authority = ExecutionAuthorityId::new(
-            "future.photonics.execution",
-        )
-        .expect("future authority should be supported");
+        let authority = ExecutionAuthorityId::new("future.photonics.execution")
+            .expect("future authority should be supported");
 
-        assert_eq!(
-            authority.as_str(),
-            "future.photonics.execution",
-        );
+        assert_eq!(authority.as_str(), "future.photonics.execution",);
     }
 
     #[test]
     fn rejects_empty_authority_identity() {
-        assert!(
-            ExecutionAuthorityId::new("").is_err()
-        );
+        assert!(ExecutionAuthorityId::new("").is_err());
     }
 
     #[test]
     fn rejects_unqualified_authority_identity() {
-        assert!(
-            ExecutionAuthorityId::new("classical").is_err()
-        );
+        assert!(ExecutionAuthorityId::new("classical").is_err());
     }
 
     #[test]
     fn rejects_invalid_authority_identity() {
-        assert!(
-            ExecutionAuthorityId::new(
-                "zamani..classical",
-            )
-            .is_err()
-        );
+        assert!(ExecutionAuthorityId::new("zamani..classical",).is_err());
 
-        assert!(
-            ExecutionAuthorityId::new(
-                "zamani.classical\n",
-            )
-            .is_err()
-        );
+        assert!(ExecutionAuthorityId::new("zamani.classical\n",).is_err());
     }
 
     #[test]
@@ -936,10 +827,7 @@ mod tests {
             "zamani.classical.native",
         );
 
-        assert_eq!(
-            evidence.compatibility_evidence().len(),
-            1,
-        );
+        assert_eq!(evidence.compatibility_evidence().len(), 1,);
     }
 
     #[test]
@@ -957,21 +845,16 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_compatibility_evidence() {
-        let reference = ExecutionReference::new(
-            "zamani.backend.compatibility",
-            "compatibility-001",
-        )
-        .expect("valid reference");
+        let reference =
+            ExecutionReference::new("zamani.backend.compatibility", "compatibility-001")
+                .expect("valid reference");
 
         let result = DispatchPlanEvidence::new(
             test_artifact(),
             test_plan(),
             test_authority_id(),
             test_validation_record(),
-            vec![
-                reference.clone(),
-                reference,
-            ],
+            vec![reference.clone(), reference],
         );
 
         assert!(result.is_err());
@@ -991,15 +874,9 @@ mod tests {
         )
         .expect("valid evidence");
 
-        assert_eq!(
-            evidence.artifact(),
-            &artifact,
-        );
+        assert_eq!(evidence.artifact(), &artifact,);
 
-        assert_eq!(
-            evidence.plan(),
-            &plan,
-        );
+        assert_eq!(evidence.plan(), &plan,);
     }
 
     #[test]
@@ -1015,23 +892,15 @@ mod tests {
 
         let cloned = evidence.clone();
 
-        assert_eq!(
-            evidence,
-            cloned,
-        );
+        assert_eq!(evidence, cloned,);
     }
 
     #[test]
     fn evidence_supports_future_computational_domains() {
-        let authority = ExecutionAuthorityId::new(
-            "future.optical.execution",
-        )
-        .expect("future authority identity");
+        let authority = ExecutionAuthorityId::new("future.optical.execution")
+            .expect("future authority identity");
 
-        assert_eq!(
-            authority.as_str(),
-            "future.optical.execution",
-        );
+        assert_eq!(authority.as_str(), "future.optical.execution",);
     }
 
     #[test]
@@ -1045,19 +914,15 @@ mod tests {
                 _execution_authority: &ExecutionAuthorityId,
             ) -> ZurResult<DispatchPlanEvidence> {
                 Err(
-                    ZurError::unsupported(
-                        "test authority does not validate execution plans",
-                    )
-                    .with_component(COMPONENT),
+                    ZurError::unsupported("test authority does not validate execution plans")
+                        .with_component(COMPONENT),
                 )
             }
         }
 
         let plan_authority = TestPlanAuthority;
 
-        let coordinator = DispatchCoordinator::new(
-            &plan_authority,
-        );
+        let coordinator = DispatchCoordinator::new(&plan_authority);
 
         // Construction has no global initialization side effects.
         let _ = format!("{coordinator:?}");

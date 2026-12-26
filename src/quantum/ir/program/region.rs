@@ -226,9 +226,7 @@ fn region_error<S: Into<String>>(reason: S) -> IrSemanticError {
 
 /// Converts a failed collection reservation into a canonical IR error.
 fn allocation_error(context: &'static str) -> IrSemanticError {
-    region_error(format!(
-        "unable to reserve memory for {context}"
-    ))
+    region_error(format!("unable to reserve memory for {context}"))
 }
 
 // =============================================================================
@@ -541,9 +539,7 @@ impl Region {
     /// A region may not be its own parent.
     pub fn set_parent(&mut self, parent: Option<RegionId>) -> RegionResult<()> {
         if parent == Some(self.id) {
-            return Err(region_error(
-                "a region cannot be its own parent",
-            ));
+            return Err(region_error("a region cannot be its own parent"));
         }
 
         self.parent = parent;
@@ -669,9 +665,7 @@ impl Region {
     /// Returns the zero-based position of a block.
     #[must_use]
     pub fn block_position(&self, block: BlockId) -> Option<usize> {
-        self.blocks
-            .iter()
-            .position(|candidate| *candidate == block)
+        self.blocks.iter().position(|candidate| *candidate == block)
     }
 
     /// Appends a block to the region.
@@ -697,11 +691,7 @@ impl Region {
     /// Inserts a block at `index`.
     ///
     /// Existing block order is preserved around the insertion point.
-    pub fn insert_block(
-        &mut self,
-        index: usize,
-        block: BlockId,
-    ) -> RegionResult<()> {
+    pub fn insert_block(&mut self, index: usize, block: BlockId) -> RegionResult<()> {
         if self.blocks.contains(&block) {
             return Err(region_error(format!(
                 "region {} already contains block {}",
@@ -732,11 +722,7 @@ impl Region {
     ///
     /// The concrete block object is not removed from the program registry.
     pub fn remove_block(&mut self, block: BlockId) -> bool {
-        let Some(index) = self
-            .blocks
-            .iter()
-            .position(|candidate| *candidate == block)
-        else {
+        let Some(index) = self.blocks.iter().position(|candidate| *candidate == block) else {
             return false;
         };
 
@@ -953,11 +939,7 @@ impl Region {
     ///
     /// Returns `true` when the port existed.
     pub fn remove_output(&mut self, port: RegionQubitPort) -> bool {
-        if let Some(index) = self
-            .outputs
-            .iter()
-            .position(|candidate| *candidate == port)
-        {
+        if let Some(index) = self.outputs.iter().position(|candidate| *candidate == port) {
             self.outputs.remove(index);
             true
         } else {
@@ -997,45 +979,29 @@ impl Region {
     /// Returns all logical qubits appearing in the input interface.
     ///
     /// The returned iterator preserves input-port order.
-    pub fn logical_inputs(
-        &self,
-    ) -> impl Iterator<Item = QubitId> + '_ {
-        self.inputs
-            .iter()
-            .filter_map(|port| port.logical_qubit())
+    pub fn logical_inputs(&self) -> impl Iterator<Item = QubitId> + '_ {
+        self.inputs.iter().filter_map(|port| port.logical_qubit())
     }
 
     /// Returns all logical qubits appearing in the output interface.
     ///
     /// The returned iterator preserves output-port order.
-    pub fn logical_outputs(
-        &self,
-    ) -> impl Iterator<Item = QubitId> + '_ {
-        self.outputs
-            .iter()
-            .filter_map(|port| port.logical_qubit())
+    pub fn logical_outputs(&self) -> impl Iterator<Item = QubitId> + '_ {
+        self.outputs.iter().filter_map(|port| port.logical_qubit())
     }
 
     /// Returns all physical qubits appearing in the input interface.
     ///
     /// The returned iterator preserves input-port order.
-    pub fn physical_inputs(
-        &self,
-    ) -> impl Iterator<Item = PhysicalQubitId> + '_ {
-        self.inputs
-            .iter()
-            .filter_map(|port| port.physical_qubit())
+    pub fn physical_inputs(&self) -> impl Iterator<Item = PhysicalQubitId> + '_ {
+        self.inputs.iter().filter_map(|port| port.physical_qubit())
     }
 
     /// Returns all physical qubits appearing in the output interface.
     ///
     /// The returned iterator preserves output-port order.
-    pub fn physical_outputs(
-        &self,
-    ) -> impl Iterator<Item = PhysicalQubitId> + '_ {
-        self.outputs
-            .iter()
-            .filter_map(|port| port.physical_qubit())
+    pub fn physical_outputs(&self) -> impl Iterator<Item = PhysicalQubitId> + '_ {
+        self.outputs.iter().filter_map(|port| port.physical_qubit())
     }
 
     // =========================================================================
@@ -1106,9 +1072,7 @@ impl Region {
     /// belong to the global IR validation layer.
     pub fn validate_local(&self) -> RegionResult<()> {
         if self.parent == Some(self.id) {
-            return Err(region_error(
-                "region cannot reference itself as its parent",
-            ));
+            return Err(region_error("region cannot reference itself as its parent"));
         }
 
         if self.child_regions.iter().any(|child| *child == self.id) {
@@ -1184,10 +1148,7 @@ impl Region {
     }
 
     /// Reserves capacity for additional child regions.
-    pub fn reserve_child_regions(
-        &mut self,
-        additional: usize,
-    ) -> RegionResult<()> {
+    pub fn reserve_child_regions(&mut self, additional: usize) -> RegionResult<()> {
         self.child_regions
             .try_reserve(additional)
             .map_err(|_| allocation_error("child regions"))
@@ -1312,14 +1273,11 @@ fn has_duplicates<T>(values: &[T]) -> bool
 where
     T: PartialEq,
 {
-    values
-        .iter()
-        .enumerate()
-        .any(|(index, value)| {
-            values[index + 1..]
-                .iter()
-                .any(|candidate| candidate == value)
-        })
+    values.iter().enumerate().any(|(index, value)| {
+        values[index + 1..]
+            .iter()
+            .any(|candidate| candidate == value)
+    })
 }
 
 // =============================================================================
@@ -1416,10 +1374,7 @@ mod tests {
         region.add_block(block(20)).expect("block insertion");
         region.add_block(block(30)).expect("block insertion");
 
-        assert_eq!(
-            region.blocks(),
-            &[block(10), block(20), block(30)]
-        );
+        assert_eq!(region.blocks(), &[block(10), block(20), block(30)]);
     }
 
     #[test]
@@ -1428,14 +1383,9 @@ mod tests {
 
         region.add_block(block(10)).expect("block insertion");
         region.add_block(block(30)).expect("block insertion");
-        region
-            .insert_block(1, block(20))
-            .expect("block insertion");
+        region.insert_block(1, block(20)).expect("block insertion");
 
-        assert_eq!(
-            region.blocks(),
-            &[block(10), block(20), block(30)]
-        );
+        assert_eq!(region.blocks(), &[block(10), block(20), block(30)]);
     }
 
     #[test]
@@ -1501,55 +1451,34 @@ mod tests {
     fn preserves_child_order() {
         let mut region = region(1);
 
-        region
-            .add_child_region(child(2))
-            .expect("child insertion");
-        region
-            .add_child_region(child(3))
-            .expect("child insertion");
+        region.add_child_region(child(2)).expect("child insertion");
+        region.add_child_region(child(3)).expect("child insertion");
 
-        assert_eq!(
-            region.child_regions(),
-            &[child(2), child(3)]
-        );
+        assert_eq!(region.child_regions(), &[child(2), child(3)]);
     }
 
     #[test]
     fn supports_logical_and_physical_ports() {
         let mut region = region(1);
 
-        region
-            .add_input(logical(0))
-            .expect("logical input");
-        region
-            .add_output(physical(4))
-            .expect("physical output");
+        region.add_input(logical(0)).expect("logical input");
+        region.add_output(physical(4)).expect("physical output");
 
-        assert_eq!(
-            region.inputs(),
-            &[RegionQubitPort::Logical(logical(0))]
-        );
+        assert_eq!(region.inputs(), &[RegionQubitPort::Logical(logical(0))]);
 
-        assert_eq!(
-            region.outputs(),
-            &[RegionQubitPort::Physical(physical(4))]
-        );
+        assert_eq!(region.outputs(), &[RegionQubitPort::Physical(physical(4))]);
     }
 
     #[test]
     fn rejects_duplicate_ports() {
         let mut region = region(1);
 
-        region
-            .add_input(logical(0))
-            .expect("first input");
+        region.add_input(logical(0)).expect("first input");
 
         assert!(region.add_input(logical(0)).is_err());
         assert_eq!(region.input_count(), 1);
 
-        region
-            .add_output(logical(1))
-            .expect("first output");
+        region.add_output(logical(1)).expect("first output");
 
         assert!(region.add_output(logical(1)).is_err());
         assert_eq!(region.output_count(), 1);
@@ -1561,15 +1490,9 @@ mod tests {
 
         region.add_inout(logical(0)).expect("inout");
 
-        assert_eq!(
-            region.inputs(),
-            &[RegionQubitPort::Logical(logical(0))]
-        );
+        assert_eq!(region.inputs(), &[RegionQubitPort::Logical(logical(0))]);
 
-        assert_eq!(
-            region.outputs(),
-            &[RegionQubitPort::Logical(logical(0))]
-        );
+        assert_eq!(region.outputs(), &[RegionQubitPort::Logical(logical(0))]);
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -132,15 +131,8 @@ use std::error::Error;
 use crate::frontend::semantic::model::ids::ProvenanceId;
 
 use crate::frontend::semantic::model::provenance::{
-    ArtifactReference,
-    GeneratedOrigin,
-    ProvenanceError,
-    ProvenanceGraph,
-    ProvenanceOrigin,
-    ProvenanceRecord,
-    ProvenanceRelation,
-    ProvenanceRelationKind,
-    ProvenanceSubject,
+    ArtifactReference, GeneratedOrigin, ProvenanceError, ProvenanceGraph, ProvenanceOrigin,
+    ProvenanceRecord, ProvenanceRelation, ProvenanceRelationKind, ProvenanceSubject,
 };
 
 /// AI provenance adapter schema version.
@@ -180,15 +172,10 @@ impl AiEntityKind {
     pub fn new(namespace: impl Into<String>) -> Result<Self, AiProvenanceError> {
         let namespace = namespace.into();
 
-        validate_qualified_name(
-            "AI entity namespace",
-            &namespace,
-        )?;
+        validate_qualified_name("AI entity namespace", &namespace)?;
 
         if !namespace.starts_with("ai.") {
-            return Err(AiProvenanceError::InvalidEntityNamespace {
-                value: namespace,
-            });
+            return Err(AiProvenanceError::InvalidEntityNamespace { value: namespace });
         }
 
         Ok(Self { namespace })
@@ -359,15 +346,9 @@ impl ReproducibilityMetadata {
         let key = key.into();
         let value = value.into();
 
-        validate_qualified_name(
-            "reproducibility metadata key",
-            &key,
-        )?;
+        validate_qualified_name("reproducibility metadata key", &key)?;
 
-        validate_text(
-            "reproducibility metadata value",
-            &value,
-        )?;
+        validate_text("reproducibility metadata value", &value)?;
 
         Ok(self.details.insert(key, value))
     }
@@ -381,8 +362,7 @@ impl ReproducibilityMetadata {
     /// Whether no reproducibility information has been supplied.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.determinism == DeterminismClaim::Unknown
-            && self.details.is_empty()
+        self.determinism == DeterminismClaim::Unknown && self.details.is_empty()
     }
 }
 
@@ -422,10 +402,7 @@ impl AiProvenanceRecord {
         entity_kind: AiEntityKind,
         artifact_identifier: impl Into<String>,
     ) -> Result<Self, AiProvenanceError> {
-        let artifact = ArtifactReference::new(
-            entity_kind.as_str(),
-            artifact_identifier,
-        )?;
+        let artifact = ArtifactReference::new(entity_kind.as_str(), artifact_identifier)?;
 
         Ok(Self {
             id,
@@ -477,9 +454,7 @@ impl AiProvenanceRecord {
     ) -> Self {
         use crate::frontend::semantic::model::provenance::SourceOrigin;
 
-        self.with_origin(ProvenanceOrigin::Source(
-            SourceOrigin::new(node_id, span),
-        ))
+        self.with_origin(ProvenanceOrigin::Source(SourceOrigin::new(node_id, span)))
     }
 
     /// Set a generated origin.
@@ -488,14 +463,9 @@ impl AiProvenanceRecord {
         activity: impl Into<String>,
         activity_version: Option<String>,
     ) -> Result<Self, AiProvenanceError> {
-        let origin = GeneratedOrigin::new(
-            activity,
-            activity_version,
-        )?;
+        let origin = GeneratedOrigin::new(activity, activity_version)?;
 
-        Ok(self.with_origin(
-            ProvenanceOrigin::Generated(origin),
-        ))
+        Ok(self.with_origin(ProvenanceOrigin::Generated(origin)))
     }
 
     /// Append a canonical provenance relationship.
@@ -504,20 +474,14 @@ impl AiProvenanceRecord {
     ///
     /// Referential integrity is checked by the universal graph.
     #[must_use]
-    pub fn with_relation(
-        mut self,
-        relation: ProvenanceRelation,
-    ) -> Self {
+    pub fn with_relation(mut self, relation: ProvenanceRelation) -> Self {
         self.relations.push(relation);
         self
     }
 
     /// Record derivation from another provenance entity.
     #[must_use]
-    pub fn derived_from(
-        self,
-        target: ProvenanceId,
-    ) -> Self {
+    pub fn derived_from(self, target: ProvenanceId) -> Self {
         self.with_relation(ProvenanceRelation::new(
             ProvenanceRelationKind::WasDerivedFrom,
             target,
@@ -526,10 +490,7 @@ impl AiProvenanceRecord {
 
     /// Record use of another provenance entity.
     #[must_use]
-    pub fn used(
-        self,
-        target: ProvenanceId,
-    ) -> Self {
+    pub fn used(self, target: ProvenanceId) -> Self {
         self.with_relation(ProvenanceRelation::new(
             ProvenanceRelationKind::Used,
             target,
@@ -538,10 +499,7 @@ impl AiProvenanceRecord {
 
     /// Record generation by another provenance activity.
     #[must_use]
-    pub fn generated_by(
-        self,
-        target: ProvenanceId,
-    ) -> Self {
+    pub fn generated_by(self, target: ProvenanceId) -> Self {
         self.with_relation(ProvenanceRelation::new(
             ProvenanceRelationKind::WasGeneratedBy,
             target,
@@ -550,10 +508,7 @@ impl AiProvenanceRecord {
 
     /// Record influence by another provenance entity.
     #[must_use]
-    pub fn influenced_by(
-        self,
-        target: ProvenanceId,
-    ) -> Self {
+    pub fn influenced_by(self, target: ProvenanceId) -> Self {
         self.with_relation(ProvenanceRelation::new(
             ProvenanceRelationKind::WasInfluencedBy,
             target,
@@ -572,13 +527,9 @@ impl AiProvenanceRecord {
         qualified_name: impl Into<String>,
         target: ProvenanceId,
     ) -> Result<Self, AiProvenanceError> {
-        let relation = ProvenanceRelationKind::extension(
-            qualified_name,
-        )?;
+        let relation = ProvenanceRelationKind::extension(qualified_name)?;
 
-        Ok(self.with_relation(
-            ProvenanceRelation::new(relation, target),
-        ))
+        Ok(self.with_relation(ProvenanceRelation::new(relation, target)))
     }
 
     /// Insert AI-specific descriptive metadata.
@@ -599,15 +550,9 @@ impl AiProvenanceRecord {
         let key = key.into();
         let value = value.into();
 
-        validate_qualified_name(
-            "AI metadata key",
-            &key,
-        )?;
+        validate_qualified_name("AI metadata key", &key)?;
 
-        validate_text(
-            "AI metadata value",
-            &value,
-        )?;
+        validate_text("AI metadata value", &value)?;
 
         let canonical_key = format!("ai.metadata.{key}");
 
@@ -677,10 +622,7 @@ impl AiProvenanceRecord {
 
     /// Set reproducibility information.
     #[must_use]
-    pub fn with_reproducibility(
-        mut self,
-        reproducibility: ReproducibilityMetadata,
-    ) -> Self {
+    pub fn with_reproducibility(mut self, reproducibility: ReproducibilityMetadata) -> Self {
         self.reproducibility = reproducibility;
         self
     }
@@ -694,9 +636,7 @@ impl AiProvenanceRecord {
     /// Convert this AI record into the canonical semantic record.
     ///
     /// No separate AI provenance graph is created.
-    pub fn into_semantic_record(
-        self,
-    ) -> Result<ProvenanceRecord, AiProvenanceError> {
+    pub fn into_semantic_record(self) -> Result<ProvenanceRecord, AiProvenanceError> {
         let Self {
             id,
             entity_kind,
@@ -718,18 +658,13 @@ impl AiProvenanceRecord {
             AI_PROVENANCE_SCHEMA_VERSION.to_string(),
         )?;
 
-        record.set_attribute(
-            "ai.entity-kind",
-            entity_kind.as_str(),
-        )?;
+        record.set_attribute("ai.entity-kind", entity_kind.as_str())?;
 
         for (key, value) in metadata {
             record.set_attribute(key, value)?;
         }
 
-        if reproducibility.determinism()
-            != DeterminismClaim::Unknown
-        {
+        if reproducibility.determinism() != DeterminismClaim::Unknown {
             record.set_attribute(
                 "ai.reproducibility.determinism",
                 reproducibility.determinism().as_str(),
@@ -737,10 +672,7 @@ impl AiProvenanceRecord {
         }
 
         for (key, value) in reproducibility.details() {
-            record.set_attribute(
-                format!("ai.reproducibility.{key}"),
-                value,
-            )?;
+            record.set_attribute(format!("ai.reproducibility.{key}"), value)?;
         }
 
         Ok(record)
@@ -790,35 +722,23 @@ impl AiProvenanceRecord {
 #[non_exhaustive]
 pub enum AiProvenanceError {
     /// Invalid AI entity namespace.
-    InvalidEntityNamespace {
-        value: String,
-    },
+    InvalidEntityNamespace { value: String },
 
     /// Empty metadata or identifier field.
-    EmptyField {
-        field: &'static str,
-    },
+    EmptyField { field: &'static str },
 
     /// A field contains a control character.
-    ControlCharacter {
-        field: &'static str,
-    },
+    ControlCharacter { field: &'static str },
 
     /// Invalid qualified metadata name.
-    InvalidQualifiedName {
-        field: &'static str,
-        value: String,
-    },
+    InvalidQualifiedName { field: &'static str, value: String },
 
     /// Failure from the canonical semantic provenance system.
     Semantic(ProvenanceError),
 }
 
 impl fmt::Display for AiProvenanceError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidEntityNamespace { value } => {
                 write!(
@@ -828,10 +748,7 @@ impl fmt::Display for AiProvenanceError {
             }
 
             Self::EmptyField { field } => {
-                write!(
-                    formatter,
-                    "AI provenance field `{field}` must not be empty"
-                )
+                write!(formatter, "AI provenance field `{field}` must not be empty")
             }
 
             Self::ControlCharacter { field } => {
@@ -842,17 +759,11 @@ impl fmt::Display for AiProvenanceError {
             }
 
             Self::InvalidQualifiedName { field, value } => {
-                write!(
-                    formatter,
-                    "invalid AI provenance {field}: `{value}`"
-                )
+                write!(formatter, "invalid AI provenance {field}: `{value}`")
             }
 
             Self::Semantic(error) => {
-                write!(
-                    formatter,
-                    "canonical semantic provenance failure: {error}"
-                )
+                write!(formatter, "canonical semantic provenance failure: {error}")
             }
         }
     }
@@ -874,10 +785,7 @@ impl From<ProvenanceError> for AiProvenanceError {
 }
 
 /// Validate a non-empty descriptive text value.
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), AiProvenanceError> {
+fn validate_text(field: &'static str, value: &str) -> Result<(), AiProvenanceError> {
     if value.trim().is_empty() {
         return Err(AiProvenanceError::EmptyField { field });
     }
@@ -893,23 +801,16 @@ fn validate_text(
 ///
 /// This is a metadata namespace contract, not a restriction on
 /// Zamani source-language identifiers.
-fn validate_qualified_name(
-    field: &'static str,
-    value: &str,
-) -> Result<(), AiProvenanceError> {
+fn validate_qualified_name(field: &'static str, value: &str) -> Result<(), AiProvenanceError> {
     validate_text(field, value)?;
 
     let valid = value.split('.').all(|segment| {
         let mut characters = segment.chars();
 
         match characters.next() {
-            Some(first)
-                if first.is_ascii_alphabetic() || first == '_' =>
-            {
+            Some(first) if first.is_ascii_alphabetic() || first == '_' => {
                 characters.all(|character| {
-                    character.is_ascii_alphanumeric()
-                        || character == '_'
-                        || character == '-'
+                    character.is_ascii_alphanumeric() || character == '_' || character == '-'
                 })
             }
 
@@ -932,65 +833,35 @@ mod tests {
     use super::*;
 
     fn provenance_id(value: u64) -> ProvenanceId {
-        ProvenanceId::new(value)
-            .expect("test provenance ID must be non-zero")
+        ProvenanceId::new(value).expect("test provenance ID must be non-zero")
     }
 
-    fn ai_record(
-        id: u64,
-        kind: AiEntityKind,
-        identifier: &str,
-    ) -> AiProvenanceRecord {
-        AiProvenanceRecord::new(
-            provenance_id(id),
-            kind,
-            identifier,
-        )
-        .expect("test AI provenance record must be valid")
+    fn ai_record(id: u64, kind: AiEntityKind, identifier: &str) -> AiProvenanceRecord {
+        AiProvenanceRecord::new(provenance_id(id), kind, identifier)
+            .expect("test AI provenance record must be valid")
     }
 
     #[test]
     fn creates_ai_entity_kinds() {
-        assert_eq!(
-            AiEntityKind::model().as_str(),
-            "ai.model"
-        );
+        assert_eq!(AiEntityKind::model().as_str(), "ai.model");
 
-        assert_eq!(
-            AiEntityKind::dataset().as_str(),
-            "ai.dataset"
-        );
+        assert_eq!(AiEntityKind::dataset().as_str(), "ai.dataset");
 
-        assert!(
-            AiEntityKind::new(
-                "ai.custom.future-computational-domain"
-            )
-            .is_ok()
-        );
+        assert!(AiEntityKind::new("ai.custom.future-computational-domain").is_ok());
     }
 
     #[test]
     fn rejects_non_ai_entity_namespaces() {
-        assert!(
-            AiEntityKind::new("classical.tensor").is_err()
-        );
+        assert!(AiEntityKind::new("classical.tensor").is_err());
 
-        assert!(
-            AiEntityKind::new("ai..model").is_err()
-        );
+        assert!(AiEntityKind::new("ai..model").is_err());
 
-        assert!(
-            AiEntityKind::new("ai.model.").is_err()
-        );
+        assert!(AiEntityKind::new("ai.model.").is_err());
     }
 
     #[test]
     fn creates_canonical_semantic_records() {
-        let record = ai_record(
-            1,
-            AiEntityKind::model(),
-            "model-001",
-        );
+        let record = ai_record(1, AiEntityKind::model(), "model-001");
 
         let semantic = record
             .into_semantic_record()
@@ -1011,11 +882,7 @@ mod tests {
 
     #[test]
     fn preserves_model_and_dataset_versions() {
-        let mut record = ai_record(
-            1,
-            AiEntityKind::model(),
-            "model-001",
-        );
+        let mut record = ai_record(1, AiEntityKind::model(), "model-001");
 
         record
             .set_model_version("2.4.0")
@@ -1030,65 +897,46 @@ mod tests {
             .expect("conversion must succeed");
 
         assert_eq!(
-            semantic.attributes().get(
-                "ai.metadata.model.version"
-            ),
+            semantic.attributes().get("ai.metadata.model.version"),
             Some(&"2.4.0".to_owned())
         );
 
         assert_eq!(
-            semantic.attributes().get(
-                "ai.metadata.dataset.version"
-            ),
+            semantic.attributes().get("ai.metadata.dataset.version"),
             Some(&"dataset-7".to_owned())
         );
     }
 
     #[test]
     fn preserves_reproducibility_metadata() {
-        let mut reproducibility =
-            ReproducibilityMetadata::new();
+        let mut reproducibility = ReproducibilityMetadata::new();
 
-        reproducibility.set_determinism(
-            DeterminismClaim::Conditional,
-        );
+        reproducibility.set_determinism(DeterminismClaim::Conditional);
 
         reproducibility
-            .set_detail(
-                "compiler.version",
-                "1.97",
-            )
+            .set_detail("compiler.version", "1.97")
             .expect("compiler version must be accepted");
 
         reproducibility
-            .set_detail(
-                "model.fingerprint",
-                "externally-computed-fingerprint",
-            )
+            .set_detail("model.fingerprint", "externally-computed-fingerprint")
             .expect("fingerprint must be accepted");
 
-        let record = ai_record(
-            1,
-            AiEntityKind::model(),
-            "model-001",
-        )
-        .with_reproducibility(reproducibility);
+        let record =
+            ai_record(1, AiEntityKind::model(), "model-001").with_reproducibility(reproducibility);
 
         let semantic = record
             .into_semantic_record()
             .expect("conversion must succeed");
 
         assert_eq!(
-            semantic.attributes().get(
-                "ai.reproducibility.determinism"
-            ),
+            semantic.attributes().get("ai.reproducibility.determinism"),
             Some(&"conditional".to_owned())
         );
 
         assert_eq!(
-            semantic.attributes().get(
-                "ai.reproducibility.compiler.version"
-            ),
+            semantic
+                .attributes()
+                .get("ai.reproducibility.compiler.version"),
             Some(&"1.97".to_owned())
         );
     }
@@ -1097,22 +945,13 @@ mod tests {
     fn inserts_into_canonical_provenance_graph() {
         let mut graph = ProvenanceGraph::new();
 
-        let dataset = ai_record(
-            1,
-            AiEntityKind::dataset(),
-            "dataset-001",
-        );
+        let dataset = ai_record(1, AiEntityKind::dataset(), "dataset-001");
 
         dataset
             .insert_into(&mut graph)
             .expect("dataset insertion must succeed");
 
-        let model = ai_record(
-            2,
-            AiEntityKind::model(),
-            "model-001",
-        )
-        .used(provenance_id(1));
+        let model = ai_record(2, AiEntityKind::model(), "model-001").used(provenance_id(1));
 
         model
             .insert_into(&mut graph)
@@ -1120,39 +959,24 @@ mod tests {
 
         assert_eq!(graph.len(), 2);
 
-        assert!(
-            graph.validate().is_ok(),
-            "canonical graph must be valid"
-        );
+        assert!(graph.validate().is_ok(), "canonical graph must be valid");
     }
 
     #[test]
     fn preserves_training_and_transformation_lineage() {
         let mut graph = ProvenanceGraph::new();
 
-        ai_record(
-            1,
-            AiEntityKind::dataset(),
-            "training-dataset",
-        )
-        .insert_into(&mut graph)
-        .expect("dataset insertion must succeed");
+        ai_record(1, AiEntityKind::dataset(), "training-dataset")
+            .insert_into(&mut graph)
+            .expect("dataset insertion must succeed");
 
-        ai_record(
-            2,
-            AiEntityKind::training_run(),
-            "training-run-001",
-        )
-        .used(provenance_id(1))
-        .insert_into(&mut graph)
-        .expect("training insertion must succeed");
+        ai_record(2, AiEntityKind::training_run(), "training-run-001")
+            .used(provenance_id(1))
+            .insert_into(&mut graph)
+            .expect("training insertion must succeed");
 
-        let mut model = ai_record(
-            3,
-            AiEntityKind::model(),
-            "trained-model",
-        )
-        .derived_from(provenance_id(2));
+        let mut model =
+            ai_record(3, AiEntityKind::model(), "trained-model").derived_from(provenance_id(2));
 
         model
             .set_transformation("training")
@@ -1169,20 +993,11 @@ mod tests {
     fn rejects_duplicate_record_ids() {
         let mut graph = ProvenanceGraph::new();
 
-        ai_record(
-            1,
-            AiEntityKind::model(),
-            "model-a",
-        )
-        .insert_into(&mut graph)
-        .expect("first insertion must succeed");
+        ai_record(1, AiEntityKind::model(), "model-a")
+            .insert_into(&mut graph)
+            .expect("first insertion must succeed");
 
-        let result = ai_record(
-            1,
-            AiEntityKind::model(),
-            "model-b",
-        )
-        .insert_into(&mut graph);
+        let result = ai_record(1, AiEntityKind::model(), "model-b").insert_into(&mut graph);
 
         assert!(result.is_err());
         assert_eq!(graph.len(), 1);
@@ -1192,13 +1007,9 @@ mod tests {
     fn validated_insertion_is_atomic() {
         let mut graph = ProvenanceGraph::new();
 
-        let result = ai_record(
-            2,
-            AiEntityKind::model(),
-            "model-001",
-        )
-        .derived_from(provenance_id(99))
-        .insert_validated(&mut graph);
+        let result = ai_record(2, AiEntityKind::model(), "model-001")
+            .derived_from(provenance_id(99))
+            .insert_validated(&mut graph);
 
         assert!(result.is_err());
 
@@ -1208,51 +1019,26 @@ mod tests {
 
     #[test]
     fn rejects_invalid_metadata_keys() {
-        let mut record = ai_record(
-            1,
-            AiEntityKind::model(),
-            "model-001",
-        );
+        let mut record = ai_record(1, AiEntityKind::model(), "model-001");
 
-        assert!(
-            record.set_metadata(
-                "invalid key",
-                "value",
-            ).is_err()
-        );
+        assert!(record.set_metadata("invalid key", "value",).is_err());
 
-        assert!(
-            record.set_metadata(
-                "valid.key",
-                "value",
-            ).is_ok()
-        );
+        assert!(record.set_metadata("valid.key", "value",).is_ok());
     }
 
     #[test]
     fn supports_open_ended_extension_relationships() {
         let mut graph = ProvenanceGraph::new();
 
-        ai_record(
-            1,
-            AiEntityKind::dataset(),
-            "dataset-001",
-        )
-        .insert_into(&mut graph)
-        .expect("dataset insertion must succeed");
+        ai_record(1, AiEntityKind::dataset(), "dataset-001")
+            .insert_into(&mut graph)
+            .expect("dataset insertion must succeed");
 
-        ai_record(
-            2,
-            AiEntityKind::model(),
-            "model-001",
-        )
-        .with_extension_relation(
-            "ai.trained-from",
-            provenance_id(1),
-        )
-        .expect("extension relationship must be valid")
-        .insert_into(&mut graph)
-        .expect("model insertion must succeed");
+        ai_record(2, AiEntityKind::model(), "model-001")
+            .with_extension_relation("ai.trained-from", provenance_id(1))
+            .expect("extension relationship must be valid")
+            .insert_into(&mut graph)
+            .expect("model insertion must succeed");
 
         assert!(graph.validate().is_ok());
     }
@@ -1261,23 +1047,15 @@ mod tests {
     fn rejects_derivation_cycles() {
         let mut graph = ProvenanceGraph::new();
 
-        ai_record(
-            1,
-            AiEntityKind::model(),
-            "model-a",
-        )
-        .derived_from(provenance_id(2))
-        .insert_into(&mut graph)
-        .expect("first insertion must succeed");
+        ai_record(1, AiEntityKind::model(), "model-a")
+            .derived_from(provenance_id(2))
+            .insert_into(&mut graph)
+            .expect("first insertion must succeed");
 
-        ai_record(
-            2,
-            AiEntityKind::model(),
-            "model-b",
-        )
-        .derived_from(provenance_id(1))
-        .insert_into(&mut graph)
-        .expect("second insertion must succeed");
+        ai_record(2, AiEntityKind::model(), "model-b")
+            .derived_from(provenance_id(1))
+            .insert_into(&mut graph)
+            .expect("second insertion must succeed");
 
         assert!(graph.validate().is_err());
     }

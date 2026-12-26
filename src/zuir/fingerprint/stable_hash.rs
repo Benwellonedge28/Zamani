@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -189,9 +188,7 @@ impl fmt::Display for Fingerprint {
 
 impl fmt::Debug for Fingerprint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Fingerprint")
-            .field(&self.to_hex())
-            .finish()
+        f.debug_tuple("Fingerprint").field(&self.to_hex()).finish()
     }
 }
 
@@ -205,14 +202,10 @@ pub enum FingerprintError {
     InvalidFieldName,
 
     /// A byte, field, or item counter exceeded its representable range.
-    CounterOverflow {
-        counter: &'static str,
-    },
+    CounterOverflow { counter: &'static str },
 
     /// A value cannot be represented by the specified encoding contract.
-    InvalidEncoding {
-        detail: &'static str,
-    },
+    InvalidEncoding { detail: &'static str },
 }
 
 impl fmt::Display for FingerprintError {
@@ -221,9 +214,9 @@ impl fmt::Display for FingerprintError {
             Self::InvalidDomain => {
                 f.write_str("fingerprint domain must be nonempty and contain no control characters")
             }
-            Self::InvalidFieldName => {
-                f.write_str("fingerprint field name must be nonempty and contain no control characters")
-            }
+            Self::InvalidFieldName => f.write_str(
+                "fingerprint field name must be nonempty and contain no control characters",
+            ),
             Self::CounterOverflow { counter } => {
                 write!(f, "fingerprint {counter} counter overflowed")
             }
@@ -282,19 +275,13 @@ impl StableHashBuilder {
     /// Append a named field whose value is a byte string.
     ///
     /// The field name and field order are part of the canonical encoding.
-    pub fn field_bytes(
-        &mut self,
-        name: &str,
-        value: &[u8],
-    ) -> Result<&mut Self, FingerprintError> {
+    pub fn field_bytes(&mut self, name: &str, value: &[u8]) -> Result<&mut Self, FingerprintError> {
         validate_name(name).map_err(|_| FingerprintError::InvalidFieldName)?;
 
         let next_fields = self
             .fields_hashed
             .checked_add(1)
-            .ok_or(FingerprintError::CounterOverflow {
-                counter: "field",
-            })?;
+            .ok_or(FingerprintError::CounterOverflow { counter: "field" })?;
 
         self.write_raw(&[0xF1])?;
         self.write_len_prefixed(name.as_bytes())?;
@@ -305,65 +292,37 @@ impl StableHashBuilder {
     }
 
     /// Append a UTF-8 string field.
-    pub fn field_str(
-        &mut self,
-        name: &str,
-        value: &str,
-    ) -> Result<&mut Self, FingerprintError> {
+    pub fn field_str(&mut self, name: &str, value: &str) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, value.as_bytes())
     }
 
     /// Append a boolean as exactly one byte: zero or one.
-    pub fn field_bool(
-        &mut self,
-        name: &str,
-        value: bool,
-    ) -> Result<&mut Self, FingerprintError> {
+    pub fn field_bool(&mut self, name: &str, value: bool) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &[u8::from(value)])
     }
 
     /// Append a u8 field.
-    pub fn field_u8(
-        &mut self,
-        name: &str,
-        value: u8,
-    ) -> Result<&mut Self, FingerprintError> {
+    pub fn field_u8(&mut self, name: &str, value: u8) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &[value])
     }
 
     /// Append a u32 field using big-endian byte order.
-    pub fn field_u32(
-        &mut self,
-        name: &str,
-        value: u32,
-    ) -> Result<&mut Self, FingerprintError> {
+    pub fn field_u32(&mut self, name: &str, value: u32) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &value.to_be_bytes())
     }
 
     /// Append a u64 field using big-endian byte order.
-    pub fn field_u64(
-        &mut self,
-        name: &str,
-        value: u64,
-    ) -> Result<&mut Self, FingerprintError> {
+    pub fn field_u64(&mut self, name: &str, value: u64) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &value.to_be_bytes())
     }
 
     /// Append a u128 field using big-endian byte order.
-    pub fn field_u128(
-        &mut self,
-        name: &str,
-        value: u128,
-    ) -> Result<&mut Self, FingerprintError> {
+    pub fn field_u128(&mut self, name: &str, value: u128) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &value.to_be_bytes())
     }
 
     /// Append an i64 field using its fixed-width two's-complement encoding.
-    pub fn field_i64(
-        &mut self,
-        name: &str,
-        value: i64,
-    ) -> Result<&mut Self, FingerprintError> {
+    pub fn field_i64(&mut self, name: &str, value: i64) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &value.to_be_bytes())
     }
 
@@ -402,14 +361,9 @@ impl StableHashBuilder {
         Fingerprint(output)
     }
 
-    fn write_len_prefixed(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), FingerprintError> {
-        let length = u64::try_from(bytes.len()).map_err(|_| {
-            FingerprintError::CounterOverflow {
-                counter: "field-length",
-            }
+    fn write_len_prefixed(&mut self, bytes: &[u8]) -> Result<(), FingerprintError> {
+        let length = u64::try_from(bytes.len()).map_err(|_| FingerprintError::CounterOverflow {
+            counter: "field-length",
         })?;
 
         self.write_raw(&length.to_be_bytes())?;
@@ -417,18 +371,13 @@ impl StableHashBuilder {
     }
 
     fn write_raw(&mut self, bytes: &[u8]) -> Result<(), FingerprintError> {
-        let length = u64::try_from(bytes.len()).map_err(|_| {
-            FingerprintError::CounterOverflow {
-                counter: "byte",
-            }
-        })?;
+        let length = u64::try_from(bytes.len())
+            .map_err(|_| FingerprintError::CounterOverflow { counter: "byte" })?;
 
         let next = self
             .bytes_hashed
             .checked_add(length)
-            .ok_or(FingerprintError::CounterOverflow {
-                counter: "byte",
-            })?;
+            .ok_or(FingerprintError::CounterOverflow { counter: "byte" })?;
 
         self.hasher.update(bytes);
         self.bytes_hashed = next;
@@ -460,10 +409,7 @@ fn validate_name(value: &str) -> Result<(), ()> {
 /// invalidate persisted cache keys and must be reviewed accordingly.
 pub trait StableEncode {
     /// Append this value's canonical representation to a fingerprint builder.
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError>;
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError>;
 }
 
 /// Compute a fingerprint using an explicit domain and canonical encoder.
@@ -477,108 +423,75 @@ pub fn fingerprint<T: StableEncode + ?Sized>(
 }
 
 impl StableEncode for str {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         builder.field_str("value", self)?;
         Ok(())
     }
 }
 
 impl StableEncode for String {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         self.as_str().stable_encode(builder)
     }
 }
 
 impl StableEncode for [u8] {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         builder.field_bytes("value", self)?;
         Ok(())
     }
 }
 
 impl StableEncode for Vec<u8> {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         self.as_slice().stable_encode(builder)
     }
 }
 
 impl StableEncode for bool {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         builder.field_bool("value", *self)?;
         Ok(())
     }
 }
 
 impl StableEncode for u8 {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         builder.field_u8("value", *self)?;
         Ok(())
     }
 }
 
 impl StableEncode for u32 {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         builder.field_u32("value", *self)?;
         Ok(())
     }
 }
 
 impl StableEncode for u64 {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         builder.field_u64("value", *self)?;
         Ok(())
     }
 }
 
 impl StableEncode for u128 {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         builder.field_u128("value", *self)?;
         Ok(())
     }
 }
 
 impl StableEncode for i64 {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         builder.field_i64("value", *self)?;
         Ok(())
     }
 }
 
 impl<T: StableEncode> StableEncode for Option<T> {
-    fn stable_encode(
-        &self,
-        builder: &mut StableHashBuilder,
-    ) -> Result<(), FingerprintError> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
         match self {
             None => {
                 builder.field_u8("option.tag", 0)?;
@@ -603,10 +516,8 @@ pub fn encode_sequence<T: StableEncode>(
 ) -> Result<(), FingerprintError> {
     builder.field_u64(
         &format!("{name}.length"),
-        u64::try_from(values.len()).map_err(|_| {
-            FingerprintError::CounterOverflow {
-                counter: "sequence-length",
-            }
+        u64::try_from(values.len()).map_err(|_| FingerprintError::CounterOverflow {
+            counter: "sequence-length",
         })?,
     )?;
 
@@ -614,10 +525,8 @@ pub fn encode_sequence<T: StableEncode>(
         // Decimal index is unambiguous, stable, and independent of host width.
         builder.field_u64(
             &format!("{name}.index"),
-            u64::try_from(index).map_err(|_| {
-                FingerprintError::CounterOverflow {
-                    counter: "sequence-index",
-                }
+            u64::try_from(index).map_err(|_| FingerprintError::CounterOverflow {
+                counter: "sequence-index",
             })?,
         )?;
         value.stable_encode(builder)?;
@@ -638,10 +547,8 @@ pub fn encode_string_map<T: StableEncode>(
 ) -> Result<(), FingerprintError> {
     builder.field_u64(
         &format!("{name}.length"),
-        u64::try_from(values.len()).map_err(|_| {
-            FingerprintError::CounterOverflow {
-                counter: "map-length",
-            }
+        u64::try_from(values.len()).map_err(|_| FingerprintError::CounterOverflow {
+            counter: "map-length",
         })?,
     )?;
 
@@ -659,35 +566,25 @@ mod tests {
 
     #[test]
     fn same_domain_and_fields_produce_same_fingerprint() {
-        let mut first =
-            StableHashBuilder::new("zuir.test").expect("valid domain");
-        first
-            .field_str("name", "add")
-            .expect("field should encode");
-        first
-            .field_u64("arity", 2)
-            .expect("field should encode");
+        let mut first = StableHashBuilder::new("zuir.test").expect("valid domain");
+        first.field_str("name", "add").expect("field should encode");
+        first.field_u64("arity", 2).expect("field should encode");
 
-        let mut second =
-            StableHashBuilder::new("zuir.test").expect("valid domain");
+        let mut second = StableHashBuilder::new("zuir.test").expect("valid domain");
         second
             .field_str("name", "add")
             .expect("field should encode");
-        second
-            .field_u64("arity", 2)
-            .expect("field should encode");
+        second.field_u64("arity", 2).expect("field should encode");
 
         assert_eq!(first.finish(), second.finish());
     }
 
     #[test]
     fn domain_separation_changes_fingerprint() {
-        let mut first =
-            StableHashBuilder::new("zuir.operation").expect("valid domain");
+        let mut first = StableHashBuilder::new("zuir.operation").expect("valid domain");
         first.field_str("name", "add").expect("field");
 
-        let mut second =
-            StableHashBuilder::new("zuir.type").expect("valid domain");
+        let mut second = StableHashBuilder::new("zuir.type").expect("valid domain");
         second.field_str("name", "add").expect("field");
 
         assert_ne!(first.finish(), second.finish());
@@ -695,13 +592,11 @@ mod tests {
 
     #[test]
     fn field_boundaries_prevent_concatenation_ambiguity() {
-        let mut first =
-            StableHashBuilder::new("zuir.test").expect("valid domain");
+        let mut first = StableHashBuilder::new("zuir.test").expect("valid domain");
         first.field_str("a", "ab").expect("field");
         first.field_str("b", "c").expect("field");
 
-        let mut second =
-            StableHashBuilder::new("zuir.test").expect("valid domain");
+        let mut second = StableHashBuilder::new("zuir.test").expect("valid domain");
         second.field_str("a", "a").expect("field");
         second.field_str("b", "bc").expect("field");
 
@@ -710,13 +605,11 @@ mod tests {
 
     #[test]
     fn field_order_is_significant() {
-        let mut first =
-            StableHashBuilder::new("zuir.test").expect("valid domain");
+        let mut first = StableHashBuilder::new("zuir.test").expect("valid domain");
         first.field_u8("a", 1).expect("field");
         first.field_u8("b", 2).expect("field");
 
-        let mut second =
-            StableHashBuilder::new("zuir.test").expect("valid domain");
+        let mut second = StableHashBuilder::new("zuir.test").expect("valid domain");
         second.field_u8("b", 2).expect("field");
         second.field_u8("a", 1).expect("field");
 
@@ -725,14 +618,12 @@ mod tests {
 
     #[test]
     fn integer_encoding_is_explicit_and_stable() {
-        let mut first =
-            StableHashBuilder::new("zuir.integer").expect("valid domain");
+        let mut first = StableHashBuilder::new("zuir.integer").expect("valid domain");
         first
             .field_u64("number", 0x0102_0304_0506_0708)
             .expect("field");
 
-        let mut second =
-            StableHashBuilder::new("zuir.integer").expect("valid domain");
+        let mut second = StableHashBuilder::new("zuir.integer").expect("valid domain");
         second
             .field_bytes("number", &[1, 2, 3, 4, 5, 6, 7, 8])
             .expect("field");
@@ -754,8 +645,7 @@ mod tests {
             Err(FingerprintError::InvalidDomain)
         ));
 
-        let mut builder =
-            StableHashBuilder::new("zuir.test").expect("valid domain");
+        let mut builder = StableHashBuilder::new("zuir.test").expect("valid domain");
 
         assert!(matches!(
             builder.field_str("", "value"),
@@ -778,8 +668,7 @@ mod tests {
 
     #[test]
     fn reports_accounting_information() {
-        let mut builder =
-            StableHashBuilder::new("zuir.test").expect("valid domain");
+        let mut builder = StableHashBuilder::new("zuir.test").expect("valid domain");
 
         builder.field_str("name", "value").expect("field");
         assert_eq!(builder.fields_hashed(), 1);
@@ -788,8 +677,7 @@ mod tests {
 
     #[test]
     fn digest_hex_is_fixed_length_lowercase() {
-        let fingerprint =
-            fingerprint("zuir.test", "value").expect("fingerprint");
+        let fingerprint = fingerprint("zuir.test", "value").expect("fingerprint");
         let hex = fingerprint.to_hex();
 
         assert_eq!(hex.len(), FINGERPRINT_BYTES * 2);
@@ -800,18 +688,15 @@ mod tests {
 
     #[test]
     fn fingerprint_is_not_tied_to_runtime_identity() {
-        let first = fingerprint("zuir.operation", "core.add")
-            .expect("fingerprint");
-        let second = fingerprint("zuir.operation", "core.add")
-            .expect("fingerprint");
+        let first = fingerprint("zuir.operation", "core.add").expect("fingerprint");
+        let second = fingerprint("zuir.operation", "core.add").expect("fingerprint");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn fingerprints_are_fixed_size_values() {
-        let value = fingerprint("zuir.test", "value")
-            .expect("fingerprint");
+        let value = fingerprint("zuir.test", "value").expect("fingerprint");
         let bytes = value.into_bytes();
 
         assert_eq!(bytes.len(), FINGERPRINT_BYTES);

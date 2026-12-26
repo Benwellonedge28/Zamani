@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -164,32 +163,21 @@ use std::fmt;
 #[non_exhaustive]
 pub enum OptimizationGraphError<N> {
     /// The input contains the same canonical node identity more than once.
-    DuplicateNode {
-        node: N,
-    },
+    DuplicateNode { node: N },
 
     /// An edge references a node that was not declared.
-    MissingEndpoint {
-        endpoint: N,
-        edge_index: usize,
-    },
+    MissingEndpoint { endpoint: N, edge_index: usize },
 
     /// An allocation reservation failed.
     ///
     /// This is an operational resource failure, not a graph semantic error.
-    AllocationFailed {
-        structure: &'static str,
-    },
+    AllocationFailed { structure: &'static str },
 
     /// An internal degree or index calculation overflowed.
-    IndexOverflow {
-        structure: &'static str,
-    },
+    IndexOverflow { structure: &'static str },
 
     /// An internal graph invariant was violated.
-    InvariantViolation {
-        reason: &'static str,
-    },
+    InvariantViolation { reason: &'static str },
 }
 
 impl<N: fmt::Debug> fmt::Display for OptimizationGraphError<N> {
@@ -219,17 +207,11 @@ impl<N: fmt::Debug> fmt::Display for OptimizationGraphError<N> {
             }
 
             Self::IndexOverflow { structure } => {
-                write!(
-                    f,
-                    "optimization graph index overflow: {structure}"
-                )
+                write!(f, "optimization graph index overflow: {structure}")
             }
 
             Self::InvariantViolation { reason } => {
-                write!(
-                    f,
-                    "optimization graph invariant violation: {reason}"
-                )
+                write!(f, "optimization graph invariant violation: {reason}")
             }
         }
     }
@@ -335,8 +317,7 @@ impl<N> OptimizationGraphAnalysis<N> {
     /// dependencies.
     #[must_use]
     pub fn topological_order(&self) -> Option<&[N]> {
-        self.is_acyclic()
-            .then_some(&self.topological_prefix)
+        self.is_acyclic().then_some(&self.topological_prefix)
     }
 
     /// Returns the nodes successfully emitted by Kahn's algorithm.
@@ -380,8 +361,7 @@ impl<N> OptimizationGraphAnalysis<N> {
     /// Returns whether the graph has a complete topological ordering.
     #[must_use]
     pub fn has_complete_topological_order(&self) -> bool {
-        self.topological_prefix.len() == self.node_count
-            && self.blocked_nodes.is_empty()
+        self.topological_prefix.len() == self.node_count && self.blocked_nodes.is_empty()
     }
 }
 
@@ -399,9 +379,7 @@ struct IndexedGraph {
     self_loop_count: usize,
 }
 
-fn allocation_error(
-    structure: &'static str,
-) -> OptimizationGraphError<impl Sized> {
+fn allocation_error(structure: &'static str) -> OptimizationGraphError<impl Sized> {
     OptimizationGraphError::AllocationFailed { structure }
 }
 
@@ -507,61 +485,59 @@ where
     let mut indexed_edges: Vec<(usize, usize)> = Vec::new();
 
     let mut outgoing_counts = Vec::new();
-    outgoing_counts
-        .try_reserve_exact(node_count)
-        .map_err(|_| OptimizationGraphError::AllocationFailed {
+    outgoing_counts.try_reserve_exact(node_count).map_err(|_| {
+        OptimizationGraphError::AllocationFailed {
             structure: "outgoing degree counters",
-        })?;
+        }
+    })?;
 
     outgoing_counts.resize(node_count, 0usize);
 
     let mut incoming_counts = Vec::new();
-    incoming_counts
-        .try_reserve_exact(node_count)
-        .map_err(|_| OptimizationGraphError::AllocationFailed {
+    incoming_counts.try_reserve_exact(node_count).map_err(|_| {
+        OptimizationGraphError::AllocationFailed {
             structure: "incoming degree counters",
-        })?;
+        }
+    })?;
 
     incoming_counts.resize(node_count, 0usize);
 
     let mut self_loop_count = 0usize;
 
-    for (edge_index, (source, destination)) in
-        edges.into_iter().enumerate()
-    {
-        let source_index = ordered_nodes
-            .binary_search(&source)
-            .map_err(|_| OptimizationGraphError::MissingEndpoint {
+    for (edge_index, (source, destination)) in edges.into_iter().enumerate() {
+        let source_index = ordered_nodes.binary_search(&source).map_err(|_| {
+            OptimizationGraphError::MissingEndpoint {
                 endpoint: source,
                 edge_index,
-            })?;
+            }
+        })?;
 
-        let destination_index = ordered_nodes
-            .binary_search(&destination)
-            .map_err(|_| OptimizationGraphError::MissingEndpoint {
+        let destination_index = ordered_nodes.binary_search(&destination).map_err(|_| {
+            OptimizationGraphError::MissingEndpoint {
                 endpoint: destination,
                 edge_index,
-            })?;
+            }
+        })?;
 
-        outgoing_counts[source_index] = outgoing_counts[source_index]
+        outgoing_counts[source_index] = outgoing_counts[source_index].checked_add(1).ok_or(
+            OptimizationGraphError::IndexOverflow {
+                structure: "outgoing degree",
+            },
+        )?;
+
+        incoming_counts[destination_index] = incoming_counts[destination_index]
             .checked_add(1)
             .ok_or(OptimizationGraphError::IndexOverflow {
-                structure: "outgoing degree",
+                structure: "incoming degree",
             })?;
 
-        incoming_counts[destination_index] =
-            incoming_counts[destination_index]
-                .checked_add(1)
-                .ok_or(OptimizationGraphError::IndexOverflow {
-                    structure: "incoming degree",
-                })?;
-
         if source_index == destination_index {
-            self_loop_count = self_loop_count
-                .checked_add(1)
-                .ok_or(OptimizationGraphError::IndexOverflow {
-                    structure: "self-loop count",
-                })?;
+            self_loop_count =
+                self_loop_count
+                    .checked_add(1)
+                    .ok_or(OptimizationGraphError::IndexOverflow {
+                        structure: "self-loop count",
+                    })?;
         }
 
         indexed_edges
@@ -581,21 +557,21 @@ where
 
     let mut outgoing = Vec::new();
 
-    outgoing
-        .try_reserve_exact(node_count)
-        .map_err(|_| OptimizationGraphError::AllocationFailed {
+    outgoing.try_reserve_exact(node_count).map_err(|_| {
+        OptimizationGraphError::AllocationFailed {
             structure: "outgoing adjacency",
-        })?;
+        }
+    })?;
 
     outgoing.resize_with(node_count, Vec::new);
 
     let mut incoming = Vec::new();
 
-    incoming
-        .try_reserve_exact(node_count)
-        .map_err(|_| OptimizationGraphError::AllocationFailed {
+    incoming.try_reserve_exact(node_count).map_err(|_| {
+        OptimizationGraphError::AllocationFailed {
             structure: "incoming adjacency",
-        })?;
+        }
+    })?;
 
     incoming.resize_with(node_count, Vec::new);
 
@@ -645,11 +621,11 @@ where
             structure: "sink nodes",
         })?;
 
-    isolated_nodes
-        .try_reserve_exact(node_count)
-        .map_err(|_| OptimizationGraphError::AllocationFailed {
+    isolated_nodes.try_reserve_exact(node_count).map_err(|_| {
+        OptimizationGraphError::AllocationFailed {
             structure: "isolated nodes",
-        })?;
+        }
+    })?;
 
     let mut maximum_in_degree = None;
     let mut maximum_out_degree = None;
@@ -658,15 +634,11 @@ where
         let in_degree = incoming[index].len();
         let out_degree = outgoing[index].len();
 
-        maximum_in_degree = Some(
-            maximum_in_degree
-                .map_or(in_degree, |current: usize| current.max(in_degree)),
-        );
+        maximum_in_degree =
+            Some(maximum_in_degree.map_or(in_degree, |current: usize| current.max(in_degree)));
 
-        maximum_out_degree = Some(
-            maximum_out_degree
-                .map_or(out_degree, |current: usize| current.max(out_degree)),
-        );
+        maximum_out_degree =
+            Some(maximum_out_degree.map_or(out_degree, |current: usize| current.max(out_degree)));
 
         if in_degree == 0 {
             roots.push(ordered_nodes[index].clone());
@@ -698,9 +670,7 @@ where
             structure: "topological degree counters",
         })?;
 
-    remaining_dependencies.extend(
-        incoming.iter().map(Vec::len),
-    );
+    remaining_dependencies.extend(incoming.iter().map(Vec::len));
 
     let mut ready = BinaryHeap::new();
 
@@ -728,17 +698,18 @@ where
         topological_indices.push(current);
 
         for &successor in &outgoing[current] {
-            let remaining = remaining_dependencies
-                .get_mut(successor)
-                .ok_or(OptimizationGraphError::InvariantViolation {
-                    reason: "successor index is outside the node collection",
-                })?;
-
-            *remaining = remaining.checked_sub(1).ok_or(
+            let remaining = remaining_dependencies.get_mut(successor).ok_or(
                 OptimizationGraphError::InvariantViolation {
-                    reason: "topological degree counter underflow",
+                    reason: "successor index is outside the node collection",
                 },
             )?;
+
+            *remaining =
+                remaining
+                    .checked_sub(1)
+                    .ok_or(OptimizationGraphError::InvariantViolation {
+                        reason: "topological degree counter underflow",
+                    })?;
 
             if *remaining == 0 {
                 ready.push(Reverse(successor));
@@ -757,9 +728,7 @@ where
     let mut blocked_nodes = Vec::new();
 
     blocked_nodes
-        .try_reserve_exact(
-            node_count.saturating_sub(topological_indices.len()),
-        )
+        .try_reserve_exact(node_count.saturating_sub(topological_indices.len()))
         .map_err(|_| OptimizationGraphError::AllocationFailed {
             structure: "blocked nodes",
         })?;
@@ -783,11 +752,11 @@ where
         })?;
 
     for index in topological_indices {
-        let node = ordered_nodes.get(index).ok_or(
-            OptimizationGraphError::InvariantViolation {
+        let node = ordered_nodes
+            .get(index)
+            .ok_or(OptimizationGraphError::InvariantViolation {
                 reason: "topological index is outside the node collection",
-            },
-        )?;
+            })?;
 
         topological_prefix.push(node.clone());
     }
@@ -802,10 +771,9 @@ where
         });
     }
 
-    let indexed_edge_count = outgoing.iter().try_fold(
-        0usize,
-        |total, adjacency| total.checked_add(adjacency.len()),
-    );
+    let indexed_edge_count = outgoing.iter().try_fold(0usize, |total, adjacency| {
+        total.checked_add(adjacency.len())
+    });
 
     if indexed_edge_count != Some(edge_count) {
         return Err(OptimizationGraphError::InvariantViolation {
@@ -813,10 +781,9 @@ where
         });
     }
 
-    let incoming_edge_count = incoming.iter().try_fold(
-        0usize,
-        |total, adjacency| total.checked_add(adjacency.len()),
-    );
+    let incoming_edge_count = incoming.iter().try_fold(0usize, |total, adjacency| {
+        total.checked_add(adjacency.len())
+    });
 
     if incoming_edge_count != Some(edge_count) {
         return Err(OptimizationGraphError::InvariantViolation {
@@ -848,24 +815,14 @@ mod tests {
 
     type Node = u64;
 
-    fn analyze(
-        nodes: &[Node],
-        edges: &[(Node, Node)],
-    ) -> OptimizationGraphAnalysis<Node> {
-        analyze_graph(
-            nodes.iter().copied(),
-            edges.iter().copied(),
-        )
-        .expect("valid graph should be analyzed")
+    fn analyze(nodes: &[Node], edges: &[(Node, Node)]) -> OptimizationGraphAnalysis<Node> {
+        analyze_graph(nodes.iter().copied(), edges.iter().copied())
+            .expect("valid graph should be analyzed")
     }
 
     #[test]
     fn analyzes_empty_graph() {
-        let result = analyze_graph(
-            Vec::<Node>::new(),
-            Vec::<(Node, Node)>::new(),
-        )
-        .unwrap();
+        let result = analyze_graph(Vec::<Node>::new(), Vec::<(Node, Node)>::new()).unwrap();
 
         assert!(result.is_empty());
         assert!(result.has_no_edges());
@@ -889,17 +846,11 @@ mod tests {
 
     #[test]
     fn analyzes_linear_graph() {
-        let result = analyze(
-            &[1, 2, 3, 4],
-            &[(1, 2), (2, 3), (3, 4)],
-        );
+        let result = analyze(&[1, 2, 3, 4], &[(1, 2), (2, 3), (3, 4)]);
 
         assert!(result.is_acyclic());
 
-        assert_eq!(
-            result.topological_order(),
-            Some(&[1, 2, 3, 4][..])
-        );
+        assert_eq!(result.topological_order(), Some(&[1, 2, 3, 4][..]));
 
         assert_eq!(result.roots(), &[1]);
         assert_eq!(result.sinks(), &[4]);
@@ -910,28 +861,16 @@ mod tests {
 
     #[test]
     fn topological_order_is_deterministic() {
-        let first = analyze(
-            &[4, 3, 2, 1],
-            &[(1, 3), (2, 3)],
-        );
+        let first = analyze(&[4, 3, 2, 1], &[(1, 3), (2, 3)]);
 
-        let second = analyze(
-            &[1, 2, 3, 4],
-            &[(2, 3), (1, 3)],
-        );
+        let second = analyze(&[1, 2, 3, 4], &[(2, 3), (1, 3)]);
 
-        assert_eq!(
-            first.topological_order(),
-            second.topological_order()
-        );
+        assert_eq!(first.topological_order(), second.topological_order());
     }
 
     #[test]
     fn preserves_parallel_edges() {
-        let result = analyze(
-            &[1, 2],
-            &[(1, 2), (1, 2), (1, 2)],
-        );
+        let result = analyze(&[1, 2], &[(1, 2), (1, 2), (1, 2)]);
 
         assert_eq!(result.edge_count(), 3);
         assert_eq!(result.maximum_out_degree(), Some(3));
@@ -941,15 +880,7 @@ mod tests {
 
     #[test]
     fn identifies_fan_in_and_fan_out() {
-        let result = analyze(
-            &[1, 2, 3, 4, 5],
-            &[
-                (1, 3),
-                (2, 3),
-                (3, 4),
-                (3, 5),
-            ],
-        );
+        let result = analyze(&[1, 2, 3, 4, 5], &[(1, 3), (2, 3), (3, 4), (3, 5)]);
 
         assert_eq!(result.maximum_in_degree(), Some(2));
         assert_eq!(result.maximum_out_degree(), Some(2));
@@ -959,20 +890,14 @@ mod tests {
 
     #[test]
     fn identifies_isolated_nodes() {
-        let result = analyze(
-            &[1, 2, 3, 4],
-            &[(1, 2)],
-        );
+        let result = analyze(&[1, 2, 3, 4], &[(1, 2)]);
 
         assert_eq!(result.isolated_nodes(), &[3, 4]);
     }
 
     #[test]
     fn detects_self_loop() {
-        let result = analyze(
-            &[1, 2],
-            &[(1, 1)],
-        );
+        let result = analyze(&[1, 2], &[(1, 1)]);
 
         assert!(!result.is_acyclic());
         assert_eq!(result.self_loop_count(), 1);
@@ -983,56 +908,28 @@ mod tests {
 
     #[test]
     fn detects_multi_node_cycle() {
-        let result = analyze(
-            &[1, 2, 3],
-            &[
-                (1, 2),
-                (2, 3),
-                (3, 1),
-            ],
-        );
+        let result = analyze(&[1, 2, 3], &[(1, 2), (2, 3), (3, 1)]);
 
         assert!(!result.is_acyclic());
         assert!(result.topological_order().is_none());
 
-        assert_eq!(
-            result.blocked_nodes(),
-            &[1, 2, 3]
-        );
+        assert_eq!(result.blocked_nodes(), &[1, 2, 3]);
     }
 
     #[test]
     fn distinguishes_cycle_blocked_nodes_from_exact_cycle_members() {
-        let result = analyze(
-            &[1, 2, 3, 4],
-            &[
-                (1, 2),
-                (2, 1),
-                (2, 3),
-                (3, 4),
-            ],
-        );
+        let result = analyze(&[1, 2, 3, 4], &[(1, 2), (2, 1), (2, 3), (3, 4)]);
 
         assert!(!result.is_acyclic());
 
         // Nodes 3 and 4 are downstream of the cycle.
         // They are blocked but are not necessarily cycle members.
-        assert_eq!(
-            result.blocked_nodes(),
-            &[1, 2, 3, 4]
-        );
+        assert_eq!(result.blocked_nodes(), &[1, 2, 3, 4]);
     }
 
     #[test]
     fn retains_acyclic_prefix_when_cycle_exists() {
-        let result = analyze(
-            &[1, 2, 3, 4],
-            &[
-                (1, 2),
-                (3, 4),
-                (4, 3),
-            ],
-        );
+        let result = analyze(&[1, 2, 3, 4], &[(1, 2), (3, 4), (4, 3)]);
 
         assert_eq!(result.topological_prefix(), &[1, 2]);
         assert_eq!(result.blocked_nodes(), &[3, 4]);
@@ -1041,25 +938,17 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_nodes() {
-        let result = analyze_graph(
-            vec![1_u64, 2, 1],
-            Vec::<(u64, u64)>::new(),
-        );
+        let result = analyze_graph(vec![1_u64, 2, 1], Vec::<(u64, u64)>::new());
 
         assert!(matches!(
             result,
-            Err(OptimizationGraphError::DuplicateNode {
-                node: 1
-            })
+            Err(OptimizationGraphError::DuplicateNode { node: 1 })
         ));
     }
 
     #[test]
     fn rejects_missing_source_endpoint() {
-        let result = analyze_graph(
-            vec![1_u64, 2],
-            vec![(3_u64, 2_u64)],
-        );
+        let result = analyze_graph(vec![1_u64, 2], vec![(3_u64, 2_u64)]);
 
         assert!(matches!(
             result,
@@ -1072,10 +961,7 @@ mod tests {
 
     #[test]
     fn rejects_missing_destination_endpoint() {
-        let result = analyze_graph(
-            vec![1_u64, 2],
-            vec![(1_u64, 3_u64)],
-        );
+        let result = analyze_graph(vec![1_u64, 2], vec![(1_u64, 3_u64)]);
 
         assert!(matches!(
             result,
@@ -1088,40 +974,25 @@ mod tests {
 
     #[test]
     fn empty_graph_has_complete_topological_order() {
-        let result = analyze(
-            &[],
-            &[],
-        );
+        let result = analyze(&[], &[]);
 
         assert!(result.has_complete_topological_order());
     }
 
     #[test]
     fn cyclic_graph_does_not_claim_complete_order() {
-        let result = analyze(
-            &[1, 2],
-            &[(1, 2), (2, 1)],
-        );
+        let result = analyze(&[1, 2], &[(1, 2), (2, 1)]);
 
         assert!(!result.has_complete_topological_order());
     }
 
     #[test]
     fn handles_disconnected_acyclic_components() {
-        let result = analyze(
-            &[1, 2, 3, 4, 5],
-            &[
-                (1, 2),
-                (3, 4),
-            ],
-        );
+        let result = analyze(&[1, 2, 3, 4, 5], &[(1, 2), (3, 4)]);
 
         assert!(result.is_acyclic());
 
-        assert_eq!(
-            result.topological_order(),
-            Some(&[1, 2, 3, 4, 5][..])
-        );
+        assert_eq!(result.topological_order(), Some(&[1, 2, 3, 4, 5][..]));
 
         assert_eq!(result.roots(), &[1, 3, 5]);
         assert_eq!(result.sinks(), &[2, 4, 5]);
@@ -1136,14 +1007,8 @@ mod tests {
                 String::from("output"),
             ],
             vec![
-                (
-                    String::from("input"),
-                    String::from("hidden"),
-                ),
-                (
-                    String::from("hidden"),
-                    String::from("output"),
-                ),
+                (String::from("input"), String::from("hidden")),
+                (String::from("hidden"), String::from("output")),
             ],
         )
         .unwrap();

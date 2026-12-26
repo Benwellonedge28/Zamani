@@ -161,10 +161,7 @@ pub enum CacheError {
     InvalidConfiguration(String),
 
     /// Entry size exceeds the cache's maximum single-entry size.
-    EntryTooLarge {
-        size_bytes: u64,
-        maximum_bytes: u64,
-    },
+    EntryTooLarge { size_bytes: u64, maximum_bytes: u64 },
 
     /// Cache accounting would overflow.
     AccountingOverflow,
@@ -650,7 +647,9 @@ struct Expiration {
 
 impl Expiration {
     fn from_duration(duration: Duration) -> Option<Self> {
-        Instant::now().checked_add(duration).map(|instant| Self { instant })
+        Instant::now()
+            .checked_add(duration)
+            .map(|instant| Self { instant })
     }
 
     fn is_expired(self) -> bool {
@@ -717,9 +716,7 @@ struct Entry<T> {
 
 impl<T> Entry<T> {
     fn is_expired(&self) -> bool {
-        self.expiration
-            .map(Expiration::is_expired)
-            .unwrap_or(false)
+        self.expiration.map(Expiration::is_expired).unwrap_or(false)
     }
 }
 
@@ -791,10 +788,7 @@ impl CacheStatistics {
 }
 
 impl fmt::Display for CacheStatistics {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "hits={}, misses={}, hit_rate={:.4}, insertions={}, \
@@ -913,60 +907,42 @@ impl CacheConfig {
 
     /// Sets the maximum entry count.
     #[must_use]
-    pub const fn with_max_entries(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_entries(mut self, value: usize) -> Self {
         self.max_entries = value;
         self
     }
 
     /// Sets maximum retained bytes.
     #[must_use]
-    pub const fn with_max_bytes(
-        mut self,
-        value: u64,
-    ) -> Self {
+    pub const fn with_max_bytes(mut self, value: u64) -> Self {
         self.max_bytes = value;
         self
     }
 
     /// Sets maximum size for one entry.
     #[must_use]
-    pub const fn with_max_entry_bytes(
-        mut self,
-        value: u64,
-    ) -> Self {
+    pub const fn with_max_entry_bytes(mut self, value: u64) -> Self {
         self.max_entry_bytes = value;
         self
     }
 
     /// Enables or disables recency updates on hits.
     #[must_use]
-    pub const fn with_recency_updates(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_recency_updates(mut self, enabled: bool) -> Self {
         self.update_recency_on_hit = enabled;
         self
     }
 
     /// Sets the admission policy.
     #[must_use]
-    pub const fn with_admission_policy(
-        mut self,
-        policy: CacheAdmissionPolicy,
-    ) -> Self {
+    pub const fn with_admission_policy(mut self, policy: CacheAdmissionPolicy) -> Self {
         self.admission = policy;
         self
     }
 
     /// Sets the default TTL.
     #[must_use]
-    pub const fn with_default_ttl(
-        mut self,
-        ttl: Option<Duration>,
-    ) -> Self {
+    pub const fn with_default_ttl(mut self, ttl: Option<Duration>) -> Self {
         self.default_ttl = ttl;
         self
     }
@@ -1006,10 +982,7 @@ impl CacheInsertOptions {
 
     /// Sets TTL.
     #[must_use]
-    pub const fn with_ttl(
-        mut self,
-        ttl: Option<Duration>,
-    ) -> Self {
+    pub const fn with_ttl(mut self, ttl: Option<Duration>) -> Self {
         self.ttl = ttl;
         self
     }
@@ -1064,8 +1037,7 @@ impl<T> MemoryCache<T> {
 
     /// Creates a cache with production defaults.
     pub fn default_cache() -> Self {
-        Self::new(CacheConfig::default())
-            .expect("MemoryCache default configuration must be valid")
+        Self::new(CacheConfig::default()).expect("MemoryCache default configuration must be valid")
     }
 
     /// Returns the cache configuration.
@@ -1101,36 +1073,27 @@ impl<T> MemoryCache<T> {
     /// Returns the number of available entry slots.
     #[must_use]
     pub fn available_entry_slots(&self) -> usize {
-        self.config
-            .max_entries
-            .saturating_sub(self.entries.len())
+        self.config.max_entries.saturating_sub(self.entries.len())
     }
 
     /// Returns remaining byte capacity.
     #[must_use]
     pub fn available_bytes(&self) -> u64 {
-        self.config
-            .max_bytes
-            .saturating_sub(self.current_bytes)
+        self.config.max_bytes.saturating_sub(self.current_bytes)
     }
 
     /// Returns whether caching is enabled.
     #[must_use]
     pub const fn enabled(&self) -> bool {
-        !matches!(
-            self.config.admission,
-            CacheAdmissionPolicy::Disabled
-        ) && self.config.max_entries != 0
+        !matches!(self.config.admission, CacheAdmissionPolicy::Disabled)
+            && self.config.max_entries != 0
             && self.config.max_bytes != 0
     }
 
     /// Looks up a value.
     ///
     /// Expired entries are treated as misses and removed.
-    pub fn get(
-        &mut self,
-        key: &CacheKey,
-    ) -> Option<Arc<T>> {
+    pub fn get(&mut self, key: &CacheKey) -> Option<Arc<T>> {
         let expired = self
             .entries
             .get(key)
@@ -1139,30 +1102,26 @@ impl<T> MemoryCache<T> {
 
         if expired {
             self.remove_expired_key(*key);
-            self.statistics.misses =
-                self.statistics.misses.saturating_add(1);
+            self.statistics.misses = self.statistics.misses.saturating_add(1);
             return None;
         }
 
         let entry = match self.entries.get_mut(key) {
             Some(entry) => entry,
             None => {
-                self.statistics.misses =
-                    self.statistics.misses.saturating_add(1);
+                self.statistics.misses = self.statistics.misses.saturating_add(1);
                 return None;
             }
         };
 
         if self.config.update_recency_on_hit {
-            self.access_sequence =
-                self.access_sequence.saturating_add(1);
+            self.access_sequence = self.access_sequence.saturating_add(1);
 
             entry.last_access = Instant::now();
             entry.access_sequence = self.access_sequence;
         }
 
-        self.statistics.hits =
-            self.statistics.hits.saturating_add(1);
+        self.statistics.hits = self.statistics.hits.saturating_add(1);
 
         Some(Arc::clone(&entry.value.value))
     }
@@ -1172,10 +1131,7 @@ impl<T> MemoryCache<T> {
     /// This method does not update LRU recency and therefore is useful for
     /// inspection APIs where mutation of cache ordering is undesirable.
     #[must_use]
-    pub fn peek(
-        &self,
-        key: &CacheKey,
-    ) -> Option<&T> {
+    pub fn peek(&self, key: &CacheKey) -> Option<&T> {
         let entry = self.entries.get(key)?;
 
         if entry.is_expired() {
@@ -1195,12 +1151,7 @@ impl<T> MemoryCache<T> {
     }
 
     /// Inserts a value using default insertion options.
-    pub fn insert(
-        &mut self,
-        key: CacheKey,
-        value: T,
-        size_bytes: u64,
-    ) -> CacheResult<()> {
+    pub fn insert(&mut self, key: CacheKey, value: T, size_bytes: u64) -> CacheResult<()> {
         self.insert_with_options(
             key,
             CacheValue::new(value, size_bytes),
@@ -1227,10 +1178,8 @@ impl<T> MemoryCache<T> {
         let size_bytes = value.size_bytes();
 
         if size_bytes > self.config.max_entry_bytes {
-            self.statistics.oversized_rejections = self
-                .statistics
-                .oversized_rejections
-                .saturating_add(1);
+            self.statistics.oversized_rejections =
+                self.statistics.oversized_rejections.saturating_add(1);
 
             return Err(CacheError::EntryTooLarge {
                 size_bytes,
@@ -1238,34 +1187,29 @@ impl<T> MemoryCache<T> {
             });
         }
 
-        if matches!(
-            self.config.admission,
-            CacheAdmissionPolicy::Disabled
-        ) || self.config.max_entries == 0
+        if matches!(self.config.admission, CacheAdmissionPolicy::Disabled)
+            || self.config.max_entries == 0
             || self.config.max_bytes == 0
         {
-            self.statistics.bypasses =
-                self.statistics.bypasses.saturating_add(1);
+            self.statistics.bypasses = self.statistics.bypasses.saturating_add(1);
             return Ok(());
         }
 
         if self.config.admission == CacheAdmissionPolicy::SizeBounded
             && size_bytes > self.config.max_entry_bytes
         {
-            self.statistics.rejected_insertions = self
-                .statistics
-                .rejected_insertions
-                .saturating_add(1);
+            self.statistics.rejected_insertions =
+                self.statistics.rejected_insertions.saturating_add(1);
             return Ok(());
         }
 
         // Remove an existing entry before accounting for the replacement.
         if let Some(existing) = self.entries.remove(&key) {
-            self.current_bytes =
-                self.current_bytes.saturating_sub(existing.value.size_bytes());
+            self.current_bytes = self
+                .current_bytes
+                .saturating_sub(existing.value.size_bytes());
 
-            self.statistics.replacements =
-                self.statistics.replacements.saturating_add(1);
+            self.statistics.replacements = self.statistics.replacements.saturating_add(1);
         }
 
         // Remove expired entries before deciding what to evict.
@@ -1274,8 +1218,7 @@ impl<T> MemoryCache<T> {
         // Ensure enough space.
         self.make_room_for(size_bytes)?;
 
-        self.access_sequence =
-            self.access_sequence.saturating_add(1);
+        self.access_sequence = self.access_sequence.saturating_add(1);
 
         let now = Instant::now();
 
@@ -1303,8 +1246,7 @@ impl<T> MemoryCache<T> {
 
         self.entries.insert(key, entry);
 
-        self.statistics.insertions =
-            self.statistics.insertions.saturating_add(1);
+        self.statistics.insertions = self.statistics.insertions.saturating_add(1);
 
         Ok(())
     }
@@ -1312,17 +1254,12 @@ impl<T> MemoryCache<T> {
     /// Removes a key.
     ///
     /// Returns the removed value if present and valid.
-    pub fn remove(
-        &mut self,
-        key: &CacheKey,
-    ) -> Option<Arc<T>> {
+    pub fn remove(&mut self, key: &CacheKey) -> Option<Arc<T>> {
         let entry = self.entries.remove(key)?;
 
-        self.current_bytes =
-            self.current_bytes.saturating_sub(entry.value.size_bytes());
+        self.current_bytes = self.current_bytes.saturating_sub(entry.value.size_bytes());
 
-        self.statistics.invalidations =
-            self.statistics.invalidations.saturating_add(1);
+        self.statistics.invalidations = self.statistics.invalidations.saturating_add(1);
 
         Some(entry.value.value)
     }
@@ -1330,10 +1267,7 @@ impl<T> MemoryCache<T> {
     /// Invalidates all entries belonging to the supplied generation.
     ///
     /// Returns the number of removed entries.
-    pub fn invalidate_generation(
-        &mut self,
-        generation: CacheGeneration,
-    ) -> usize {
+    pub fn invalidate_generation(&mut self, generation: CacheGeneration) -> usize {
         let keys: Vec<CacheKey> = self
             .entries
             .iter()
@@ -1364,12 +1298,8 @@ impl<T> MemoryCache<T> {
     ///
     /// The caller should use the same `CacheNamespace` used to construct the
     /// keys.
-    pub fn invalidate_namespace(
-        &mut self,
-        namespace: &CacheNamespace,
-    ) -> usize {
-        let namespace_hash =
-            CacheFingerprint::of(namespace).value();
+    pub fn invalidate_namespace(&mut self, namespace: &CacheNamespace) -> usize {
+        let namespace_hash = CacheFingerprint::of(namespace).value();
 
         let keys: Vec<CacheKey> = self
             .entries
@@ -1401,10 +1331,7 @@ impl<T> MemoryCache<T> {
     ///
     /// This is intentionally key-only: the cache must not interpret the
     /// cached value.
-    pub fn invalidate_where<F>(
-        &mut self,
-        predicate: F,
-    ) -> usize
+    pub fn invalidate_where<F>(&mut self, predicate: F) -> usize
     where
         F: FnMut(&CacheKey) -> bool,
     {
@@ -1413,13 +1340,7 @@ impl<T> MemoryCache<T> {
         let keys: Vec<CacheKey> = self
             .entries
             .keys()
-            .filter_map(|key| {
-                if predicate(key) {
-                    Some(*key)
-                } else {
-                    None
-                }
-            })
+            .filter_map(|key| if predicate(key) { Some(*key) } else { None })
             .collect();
 
         let count = keys.len();
@@ -1428,10 +1349,7 @@ impl<T> MemoryCache<T> {
             self.remove_without_general_stat(key);
         }
 
-        self.statistics.invalidations = self
-            .statistics
-            .invalidations
-            .saturating_add(count as u64);
+        self.statistics.invalidations = self.statistics.invalidations.saturating_add(count as u64);
 
         count
     }
@@ -1443,10 +1361,7 @@ impl<T> MemoryCache<T> {
         self.entries.clear();
         self.current_bytes = 0;
 
-        self.statistics.invalidations = self
-            .statistics
-            .invalidations
-            .saturating_add(count as u64);
+        self.statistics.invalidations = self.statistics.invalidations.saturating_add(count as u64);
     }
 
     /// Removes all expired entries.
@@ -1477,51 +1392,30 @@ impl<T> MemoryCache<T> {
     /// Pins an existing entry against LRU eviction.
     ///
     /// Expiration still applies. Pinning is not a correctness bypass.
-    pub fn pin(
-        &mut self,
-        key: &CacheKey,
-    ) -> CacheResult<()> {
-        let entry = self
-            .entries
-            .get_mut(key)
-            .ok_or(CacheError::EntryNotFound)?;
+    pub fn pin(&mut self, key: &CacheKey) -> CacheResult<()> {
+        let entry = self.entries.get_mut(key).ok_or(CacheError::EntryNotFound)?;
 
         entry.pinned = true;
 
-        self.statistics.pin_operations = self
-            .statistics
-            .pin_operations
-            .saturating_add(1);
+        self.statistics.pin_operations = self.statistics.pin_operations.saturating_add(1);
 
         Ok(())
     }
 
     /// Removes an entry's eviction pin.
-    pub fn unpin(
-        &mut self,
-        key: &CacheKey,
-    ) -> CacheResult<()> {
-        let entry = self
-            .entries
-            .get_mut(key)
-            .ok_or(CacheError::EntryNotFound)?;
+    pub fn unpin(&mut self, key: &CacheKey) -> CacheResult<()> {
+        let entry = self.entries.get_mut(key).ok_or(CacheError::EntryNotFound)?;
 
         entry.pinned = false;
 
-        self.statistics.pin_operations = self
-            .statistics
-            .pin_operations
-            .saturating_add(1);
+        self.statistics.pin_operations = self.statistics.pin_operations.saturating_add(1);
 
         Ok(())
     }
 
     /// Returns whether an entry is pinned.
     #[must_use]
-    pub fn is_pinned(
-        &self,
-        key: &CacheKey,
-    ) -> bool {
+    pub fn is_pinned(&self, key: &CacheKey) -> bool {
         self.entries
             .get(key)
             .map(|entry| entry.pinned)
@@ -1530,38 +1424,24 @@ impl<T> MemoryCache<T> {
 
     /// Returns the insertion time of an entry.
     #[must_use]
-    pub fn inserted_at(
-        &self,
-        key: &CacheKey,
-    ) -> Option<Instant> {
+    pub fn inserted_at(&self, key: &CacheKey) -> Option<Instant> {
         self.entries.get(key).map(|entry| entry.inserted_at)
     }
 
     /// Returns the last-access time of an entry.
     #[must_use]
-    pub fn last_access(
-        &self,
-        key: &CacheKey,
-    ) -> Option<Instant> {
+    pub fn last_access(&self, key: &CacheKey) -> Option<Instant> {
         self.entries.get(key).map(|entry| entry.last_access)
     }
 
     /// Returns the accounted size of an entry.
     #[must_use]
-    pub fn entry_size_bytes(
-        &self,
-        key: &CacheKey,
-    ) -> Option<u64> {
-        self.entries
-            .get(key)
-            .map(|entry| entry.value.size_bytes())
+    pub fn entry_size_bytes(&self, key: &CacheKey) -> Option<u64> {
+        self.entries.get(key).map(|entry| entry.value.size_bytes())
     }
 
     /// Removes entries until a new entry of `required_bytes` can fit.
-    fn make_room_for(
-        &mut self,
-        required_bytes: u64,
-    ) -> CacheResult<()> {
+    fn make_room_for(&mut self, required_bytes: u64) -> CacheResult<()> {
         if required_bytes > self.config.max_bytes {
             return Err(CacheError::EntryTooLarge {
                 size_bytes: required_bytes,
@@ -1582,16 +1462,11 @@ impl<T> MemoryCache<T> {
                 Some(key) => {
                     self.remove_without_general_stat(key);
 
-                    self.statistics.evictions = self
-                        .statistics
-                        .evictions
-                        .saturating_add(1);
+                    self.statistics.evictions = self.statistics.evictions.saturating_add(1);
                 }
                 None => {
-                    self.statistics.rejected_insertions = self
-                        .statistics
-                        .rejected_insertions
-                        .saturating_add(1);
+                    self.statistics.rejected_insertions =
+                        self.statistics.rejected_insertions.saturating_add(1);
 
                     return Err(CacheError::InvalidConfiguration(
                         "cache has insufficient evictable capacity; \
@@ -1621,28 +1496,17 @@ impl<T> MemoryCache<T> {
             .map(|(key, _)| *key)
     }
 
-    fn remove_expired_key(
-        &mut self,
-        key: CacheKey,
-    ) {
+    fn remove_expired_key(&mut self, key: CacheKey) {
         if let Some(entry) = self.entries.remove(&key) {
-            self.current_bytes =
-                self.current_bytes.saturating_sub(entry.value.size_bytes());
+            self.current_bytes = self.current_bytes.saturating_sub(entry.value.size_bytes());
 
-            self.statistics.expirations = self
-                .statistics
-                .expirations
-                .saturating_add(1);
+            self.statistics.expirations = self.statistics.expirations.saturating_add(1);
         }
     }
 
-    fn remove_without_general_stat(
-        &mut self,
-        key: CacheKey,
-    ) {
+    fn remove_without_general_stat(&mut self, key: CacheKey) {
         if let Some(entry) = self.entries.remove(&key) {
-            self.current_bytes =
-                self.current_bytes.saturating_sub(entry.value.size_bytes());
+            self.current_bytes = self.current_bytes.saturating_sub(entry.value.size_bytes());
         }
     }
 }
@@ -1672,30 +1536,17 @@ impl CacheGenerationRegistry {
 
     /// Returns the current generation for a namespace.
     #[must_use]
-    pub fn current(
-        &self,
-        namespace: &CacheNamespace,
-    ) -> CacheGeneration {
+    pub fn current(&self, namespace: &CacheNamespace) -> CacheGeneration {
         let key = CacheFingerprint::of(namespace).value();
 
-        self.generations
-            .get(&key)
-            .copied()
-            .unwrap_or_default()
+        self.generations.get(&key).copied().unwrap_or_default()
     }
 
     /// Advances a namespace generation.
-    pub fn invalidate(
-        &mut self,
-        namespace: &CacheNamespace,
-    ) -> CacheResult<CacheGeneration> {
+    pub fn invalidate(&mut self, namespace: &CacheNamespace) -> CacheResult<CacheGeneration> {
         let key = CacheFingerprint::of(namespace).value();
 
-        let current = self
-            .generations
-            .get(&key)
-            .copied()
-            .unwrap_or_default();
+        let current = self.generations.get(&key).copied().unwrap_or_default();
 
         let next = current.next()?;
 
@@ -1705,14 +1556,10 @@ impl CacheGenerationRegistry {
     }
 
     /// Resets a namespace generation to zero.
-    pub fn reset(
-        &mut self,
-        namespace: &CacheNamespace,
-    ) {
+    pub fn reset(&mut self, namespace: &CacheNamespace) {
         let key = CacheFingerprint::of(namespace).value();
 
-        self.generations
-            .insert(key, CacheGeneration::default());
+        self.generations.insert(key, CacheGeneration::default());
     }
 
     /// Clears all generation state.
@@ -1765,11 +1612,7 @@ impl CacheScope {
 
     /// Constructs a complete key from an operation and semantic fingerprint.
     #[must_use]
-    pub fn key(
-        self,
-        operation: u64,
-        semantic: CacheFingerprint,
-    ) -> CacheKey {
+    pub fn key(self, operation: u64, semantic: CacheFingerprint) -> CacheKey {
         CacheKey {
             namespace_hash: self.namespace_hash,
             operation,
@@ -1881,8 +1724,7 @@ mod tests {
     use super::*;
 
     fn namespace() -> CacheNamespace {
-        CacheNamespace::new("quantum.memory.test")
-            .expect("test namespace must be valid")
+        CacheNamespace::new("quantum.memory.test").expect("test namespace must be valid")
     }
 
     fn key(operation: u64) -> CacheKey {
@@ -1907,12 +1749,9 @@ mod tests {
     #[test]
     fn insert_and_get() {
         let mut cache =
-            MemoryCache::<u64>::new(CacheConfig::default())
-                .expect("cache must construct");
+            MemoryCache::<u64>::new(CacheConfig::default()).expect("cache must construct");
 
-        cache
-            .insert(key(1), 42, 8)
-            .expect("insert must succeed");
+        cache.insert(key(1), 42, 8).expect("insert must succeed");
 
         let value = cache.get(&key(1));
 
@@ -1923,8 +1762,7 @@ mod tests {
     #[test]
     fn missing_key_is_miss() {
         let mut cache =
-            MemoryCache::<u64>::new(CacheConfig::default())
-                .expect("cache must construct");
+            MemoryCache::<u64>::new(CacheConfig::default()).expect("cache must construct");
 
         assert!(cache.get(&key(99)).is_none());
         assert_eq!(cache.statistics().misses, 1);
@@ -1937,9 +1775,7 @@ mod tests {
             .with_max_bytes(1024)
             .with_max_entry_bytes(1024);
 
-        let mut cache =
-            MemoryCache::<u64>::new(config)
-                .expect("cache must construct");
+        let mut cache = MemoryCache::<u64>::new(config).expect("cache must construct");
 
         cache.insert(key(1), 1, 8).unwrap();
         cache.insert(key(2), 2, 8).unwrap();
@@ -1959,9 +1795,7 @@ mod tests {
             .with_max_bytes(1024)
             .with_max_entry_bytes(1024);
 
-        let mut cache =
-            MemoryCache::<u64>::new(config)
-                .expect("cache must construct");
+        let mut cache = MemoryCache::<u64>::new(config).expect("cache must construct");
 
         cache.insert(key(1), 1, 8).unwrap();
         cache.insert(key(2), 2, 8).unwrap();
@@ -1982,9 +1816,7 @@ mod tests {
             .with_max_bytes(16)
             .with_max_entry_bytes(16);
 
-        let mut cache =
-            MemoryCache::<u64>::new(config)
-                .expect("cache must construct");
+        let mut cache = MemoryCache::<u64>::new(config).expect("cache must construct");
 
         cache.insert(key(1), 1, 8).unwrap();
         cache.insert(key(2), 2, 8).unwrap();
@@ -2001,21 +1833,13 @@ mod tests {
             .with_max_bytes(16)
             .with_max_entry_bytes(8);
 
-        let mut cache =
-            MemoryCache::<u64>::new(config)
-                .expect("cache must construct");
+        let mut cache = MemoryCache::<u64>::new(config).expect("cache must construct");
 
         let result = cache.insert(key(1), 1, 9);
 
-        assert!(matches!(
-            result,
-            Err(CacheError::EntryTooLarge { .. })
-        ));
+        assert!(matches!(result, Err(CacheError::EntryTooLarge { .. })));
 
-        assert_eq!(
-            cache.statistics().oversized_rejections,
-            1
-        );
+        assert_eq!(cache.statistics().oversized_rejections, 1);
     }
 
     #[test]
@@ -2025,9 +1849,7 @@ mod tests {
             .with_max_bytes(1024)
             .with_max_entry_bytes(1024);
 
-        let mut cache =
-            MemoryCache::<u64>::new(config)
-                .expect("cache must construct");
+        let mut cache = MemoryCache::<u64>::new(config).expect("cache must construct");
 
         cache.insert(key(1), 1, 8).unwrap();
         cache.insert(key(2), 2, 8).unwrap();
@@ -2044,14 +1866,11 @@ mod tests {
     fn generation_invalidation_removes_matching_generation() {
         let config = CacheConfig::default();
 
-        let mut cache =
-            MemoryCache::<u64>::new(config)
-                .expect("cache must construct");
+        let mut cache = MemoryCache::<u64>::new(config).expect("cache must construct");
 
         cache.insert(key(1), 1, 8).unwrap();
 
-        let removed =
-            cache.invalidate_generation(CacheGeneration::new(0));
+        let removed = cache.invalidate_generation(CacheGeneration::new(0));
 
         assert_eq!(removed, 1);
         assert!(cache.is_empty());
@@ -2061,10 +1880,8 @@ mod tests {
     fn namespace_invalidation_is_isolated() {
         let config = CacheConfig::default();
 
-        let namespace_a =
-            CacheNamespace::new("a").unwrap();
-        let namespace_b =
-            CacheNamespace::new("b").unwrap();
+        let namespace_a = CacheNamespace::new("a").unwrap();
+        let namespace_b = CacheNamespace::new("b").unwrap();
 
         let key_a = CacheKey::new(
             &namespace_a,
@@ -2090,9 +1907,7 @@ mod tests {
             CacheGeneration::new(0),
         );
 
-        let mut cache =
-            MemoryCache::<u64>::new(config)
-                .expect("cache must construct");
+        let mut cache = MemoryCache::<u64>::new(config).expect("cache must construct");
 
         cache.insert(key_a, 1, 8).unwrap();
         cache.insert(key_b, 2, 8).unwrap();
@@ -2105,14 +1920,9 @@ mod tests {
 
     #[test]
     fn disabled_cache_does_not_store() {
-        let config = CacheConfig::default()
-            .with_admission_policy(
-                CacheAdmissionPolicy::Disabled,
-            );
+        let config = CacheConfig::default().with_admission_policy(CacheAdmissionPolicy::Disabled);
 
-        let mut cache =
-            MemoryCache::<u64>::new(config)
-                .expect("cache must construct");
+        let mut cache = MemoryCache::<u64>::new(config).expect("cache must construct");
 
         cache.insert(key(1), 1, 8).unwrap();
 
@@ -2175,9 +1985,7 @@ mod tests {
             CachePrecision::F64,
             CacheStorageLocation::Remote,
             CacheLayoutId::new(1),
-            CacheHardwareContext::backend(
-                BackendDomainId::new(7),
-            ),
+            CacheHardwareContext::backend(BackendDomainId::new(7)),
             CacheGeneration::new(0),
         );
 
@@ -2194,16 +2002,12 @@ mod tests {
             CachePrecision::F64,
             CacheStorageLocation::Device,
             CacheLayoutId::new(55),
-            CacheHardwareContext::backend(
-                BackendDomainId::new(10),
-            ),
+            CacheHardwareContext::backend(BackendDomainId::new(10)),
             CacheGeneration::new(3),
         );
 
-        let first =
-            scope.key(1, CacheFingerprint::new(100));
-        let second =
-            scope.key(1, CacheFingerprint::new(100));
+        let first = scope.key(1, CacheFingerprint::new(100));
+        let second = scope.key(1, CacheFingerprint::new(100));
 
         assert_eq!(first, second);
     }
@@ -2212,22 +2016,14 @@ mod tests {
     fn generation_registry_advances() {
         let namespace = namespace();
 
-        let mut registry =
-            CacheGenerationRegistry::new();
+        let mut registry = CacheGenerationRegistry::new();
 
-        assert_eq!(
-            registry.current(&namespace),
-            CacheGeneration::new(0)
-        );
+        assert_eq!(registry.current(&namespace), CacheGeneration::new(0));
 
-        let next =
-            registry.invalidate(&namespace).unwrap();
+        let next = registry.invalidate(&namespace).unwrap();
 
         assert_eq!(next, CacheGeneration::new(1));
-        assert_eq!(
-            registry.current(&namespace),
-            CacheGeneration::new(1)
-        );
+        assert_eq!(registry.current(&namespace), CacheGeneration::new(1));
     }
 
     #[test]
@@ -2242,8 +2038,7 @@ mod tests {
 
     #[test]
     fn metadata_is_consistent() {
-        let mut cache =
-            MemoryCache::<u64>::default_cache();
+        let mut cache = MemoryCache::<u64>::default_cache();
 
         cache.insert(key(1), 1, 8).unwrap();
 
@@ -2251,13 +2046,7 @@ mod tests {
 
         assert_eq!(metadata.entries, 1);
         assert_eq!(metadata.bytes, 8);
-        assert_eq!(
-            metadata.available_entry_slots,
-            DEFAULT_MAX_ENTRIES - 1
-        );
-        assert_eq!(
-            metadata.available_bytes,
-            DEFAULT_MAX_BYTES - 8
-        );
+        assert_eq!(metadata.available_entry_slots, DEFAULT_MAX_ENTRIES - 1);
+        assert_eq!(metadata.available_bytes, DEFAULT_MAX_BYTES - 8);
     }
 }

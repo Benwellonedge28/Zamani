@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -172,10 +171,7 @@
 
 use crate::ai::pipeline::definition::PipelineStageId;
 
-use crate::ai::pipeline::graph::{
-    PipelineEdgeKind,
-    PipelineGraph,
-};
+use crate::ai::pipeline::graph::{PipelineEdgeKind, PipelineGraph};
 
 use crate::ai::ids::AiPipelineId;
 
@@ -205,10 +201,7 @@ pub struct DependencyAnalysis {
     /// Edge classifications for each directed stage relationship.
     ///
     /// Multiple edge kinds may exist between the same two stages.
-    edge_kinds: BTreeMap<
-        (PipelineStageId, PipelineStageId),
-        BTreeSet<PipelineEdgeKind>,
-    >,
+    edge_kinds: BTreeMap<(PipelineStageId, PipelineStageId), BTreeSet<PipelineEdgeKind>>,
 
     /// Deterministic topological order, present only for acyclic graphs.
     topological_order: Option<Vec<PipelineStageId>>,
@@ -282,10 +275,7 @@ impl DependencyAnalysis {
 
         let relationship_count = edge_kinds.len();
 
-        let components = strongly_connected_components(
-            &predecessors,
-            &dependents,
-        );
+        let components = strongly_connected_components(&predecessors, &dependents);
 
         let cyclic_components: Vec<Vec<PipelineStageId>> = components
             .iter()
@@ -301,10 +291,7 @@ impl DependencyAnalysis {
             .collect();
 
         let topological_order = if cyclic_components.is_empty() {
-            Some(compute_topological_order(
-                &predecessors,
-                &dependents,
-            ))
+            Some(compute_topological_order(&predecessors, &dependents))
         } else {
             None
         };
@@ -400,9 +387,7 @@ impl DependencyAnalysis {
     ///
     /// It must not be used to reject language constructs whose semantics
     /// explicitly permit cycles or feedback.
-    pub fn require_acyclic(
-        &self,
-    ) -> Result<&[PipelineStageId], DependencyAnalysisError> {
+    pub fn require_acyclic(&self) -> Result<&[PipelineStageId], DependencyAnalysisError> {
         self.topological_order()
             .ok_or_else(|| DependencyAnalysisError::CyclicDependencies {
                 components: self.cyclic_components.clone(),
@@ -424,10 +409,7 @@ impl DependencyAnalysis {
     ///
     /// Returns `None` when the stage does not belong to this pipeline.
     #[must_use]
-    pub fn direct_dependents(
-        &self,
-        stage: &PipelineStageId,
-    ) -> Option<&BTreeSet<PipelineStageId>> {
+    pub fn direct_dependents(&self, stage: &PipelineStageId) -> Option<&BTreeSet<PipelineStageId>> {
         self.dependents.get(stage)
     }
 
@@ -442,8 +424,7 @@ impl DependencyAnalysis {
         source: &PipelineStageId,
         target: &PipelineStageId,
     ) -> Option<&BTreeSet<PipelineEdgeKind>> {
-        self.edge_kinds
-            .get(&(source.clone(), target.clone()))
+        self.edge_kinds.get(&(source.clone(), target.clone()))
     }
 
     /// Return whether a stage is present in this analysis.
@@ -465,10 +446,7 @@ impl DependencyAnalysis {
         &self,
         stage: &PipelineStageId,
     ) -> Result<BTreeSet<PipelineStageId>, DependencyAnalysisError> {
-        self.reachable(
-            stage,
-            &self.predecessors,
-        )
+        self.reachable(stage, &self.predecessors)
     }
 
     /// Return every stage transitively depending on the supplied stage.
@@ -483,10 +461,7 @@ impl DependencyAnalysis {
         &self,
         stage: &PipelineStageId,
     ) -> Result<BTreeSet<PipelineStageId>, DependencyAnalysisError> {
-        self.reachable(
-            stage,
-            &self.dependents,
-        )
+        self.reachable(stage, &self.dependents)
     }
 
     /// Return all stages that have no direct dependencies.
@@ -517,10 +492,7 @@ impl DependencyAnalysis {
     ///
     /// Returns `None` for an unknown stage.
     #[must_use]
-    pub fn direct_dependency_count(
-        &self,
-        stage: &PipelineStageId,
-    ) -> Option<usize> {
+    pub fn direct_dependency_count(&self, stage: &PipelineStageId) -> Option<usize> {
         self.predecessors.get(stage).map(BTreeSet::len)
     }
 
@@ -528,10 +500,7 @@ impl DependencyAnalysis {
     ///
     /// Returns `None` for an unknown stage.
     #[must_use]
-    pub fn direct_dependent_count(
-        &self,
-        stage: &PipelineStageId,
-    ) -> Option<usize> {
+    pub fn direct_dependent_count(&self, stage: &PipelineStageId) -> Option<usize> {
         self.dependents.get(stage).map(BTreeSet::len)
     }
 
@@ -542,10 +511,7 @@ impl DependencyAnalysis {
     fn reachable(
         &self,
         start: &PipelineStageId,
-        relationships: &BTreeMap<
-            PipelineStageId,
-            BTreeSet<PipelineStageId>,
-        >,
+        relationships: &BTreeMap<PipelineStageId, BTreeSet<PipelineStageId>>,
     ) -> Result<BTreeSet<PipelineStageId>, DependencyAnalysisError> {
         if !relationships.contains_key(start) {
             return Err(DependencyAnalysisError::UnknownStage {
@@ -585,14 +551,8 @@ impl DependencyAnalysis {
 ///
 /// The returned vector contains every graph stage exactly once.
 fn compute_topological_order(
-    predecessors: &BTreeMap<
-        PipelineStageId,
-        BTreeSet<PipelineStageId>,
-    >,
-    dependents: &BTreeMap<
-        PipelineStageId,
-        BTreeSet<PipelineStageId>,
-    >,
+    predecessors: &BTreeMap<PipelineStageId, BTreeSet<PipelineStageId>>,
+    dependents: &BTreeMap<PipelineStageId, BTreeSet<PipelineStageId>>,
 ) -> Vec<PipelineStageId> {
     let mut indegree: BTreeMap<PipelineStageId, usize> = predecessors
         .iter()
@@ -638,14 +598,8 @@ fn compute_topological_order(
 ///
 /// Both passes are iterative, avoiding recursive call-stack growth.
 fn strongly_connected_components(
-    predecessors: &BTreeMap<
-        PipelineStageId,
-        BTreeSet<PipelineStageId>,
-    >,
-    dependents: &BTreeMap<
-        PipelineStageId,
-        BTreeSet<PipelineStageId>,
-    >,
+    predecessors: &BTreeMap<PipelineStageId, BTreeSet<PipelineStageId>>,
+    dependents: &BTreeMap<PipelineStageId, BTreeSet<PipelineStageId>>,
 ) -> Vec<Vec<PipelineStageId>> {
     let mut visited = BTreeSet::new();
     let mut finish_order = Vec::with_capacity(predecessors.len());
@@ -768,10 +722,7 @@ mod tests {
     use super::*;
 
     use crate::ai::pipeline::definition::{
-        PipelineDefinitionBuilder,
-        PipelineOperationRef,
-        PipelinePort,
-        PipelinePortDirection,
+        PipelineDefinitionBuilder, PipelineOperationRef, PipelinePort, PipelinePortDirection,
         PipelineStageDefinition,
     };
 
@@ -784,8 +735,7 @@ mod tests {
     fn stage(value: &str) -> PipelineStageDefinition {
         PipelineStageDefinition::new(
             stage_id(value),
-            PipelineOperationRef::new("zamani.ai", "transform")
-                .expect("valid operation"),
+            PipelineOperationRef::new("zamani.ai", "transform").expect("valid operation"),
         )
     }
 
@@ -805,13 +755,8 @@ mod tests {
         builder.build()
     }
 
-    fn graph(
-        stages: &[&str],
-        edges: &[(&str, &str)],
-    ) -> PipelineGraph {
-        let definition = definition(
-            stages.iter().map(|name| stage(name)).collect(),
-        );
+    fn graph(stages: &[&str], edges: &[(&str, &str)]) -> PipelineGraph {
+        let definition = definition(stages.iter().map(|name| stage(name)).collect());
 
         let mut builder = PipelineGraph::builder(&definition);
 
@@ -848,12 +793,18 @@ mod tests {
         let analysis = DependencyAnalysis::analyze(&graph);
 
         assert_eq!(
-            analysis.source_stages().map(PipelineStageId::as_str).collect::<Vec<_>>(),
+            analysis
+                .source_stages()
+                .map(PipelineStageId::as_str)
+                .collect::<Vec<_>>(),
             ["alpha", "beta", "gamma"],
         );
 
         assert_eq!(
-            analysis.sink_stages().map(PipelineStageId::as_str).collect::<Vec<_>>(),
+            analysis
+                .sink_stages()
+                .map(PipelineStageId::as_str)
+                .collect::<Vec<_>>(),
             ["alpha", "beta", "gamma"],
         );
 
@@ -899,10 +850,7 @@ mod tests {
 
     #[test]
     fn transitive_dependencies_are_computed() {
-        let graph = graph(
-            &["a", "b", "c", "d"],
-            &[("a", "b"), ("b", "c"), ("c", "d")],
-        );
+        let graph = graph(&["a", "b", "c", "d"], &[("a", "b"), ("b", "c"), ("c", "d")]);
 
         let analysis = DependencyAnalysis::analyze(&graph);
 
@@ -911,17 +859,17 @@ mod tests {
             .expect("known stage");
 
         assert_eq!(
-            dependencies.iter().map(PipelineStageId::as_str).collect::<Vec<_>>(),
+            dependencies
+                .iter()
+                .map(PipelineStageId::as_str)
+                .collect::<Vec<_>>(),
             ["a", "b", "c"],
         );
     }
 
     #[test]
     fn transitive_dependents_are_computed() {
-        let graph = graph(
-            &["a", "b", "c", "d"],
-            &[("a", "b"), ("b", "c"), ("c", "d")],
-        );
+        let graph = graph(&["a", "b", "c", "d"], &[("a", "b"), ("b", "c"), ("c", "d")]);
 
         let analysis = DependencyAnalysis::analyze(&graph);
 
@@ -930,7 +878,10 @@ mod tests {
             .expect("known stage");
 
         assert_eq!(
-            dependents.iter().map(PipelineStageId::as_str).collect::<Vec<_>>(),
+            dependents
+                .iter()
+                .map(PipelineStageId::as_str)
+                .collect::<Vec<_>>(),
             ["b", "c", "d"],
         );
     }
@@ -953,10 +904,7 @@ mod tests {
 
     #[test]
     fn topological_order_respects_dependency_direction() {
-        let graph = graph(
-            &["z", "a", "m"],
-            &[("a", "m"), ("m", "z")],
-        );
+        let graph = graph(&["z", "a", "m"], &[("a", "m"), ("m", "z")]);
 
         let analysis = DependencyAnalysis::analyze(&graph);
 
@@ -968,15 +916,9 @@ mod tests {
 
     #[test]
     fn topological_order_is_deterministic_for_independent_stages() {
-        let first = graph(
-            &["z", "a", "m"],
-            &[],
-        );
+        let first = graph(&["z", "a", "m"], &[]);
 
-        let second = graph(
-            &["m", "z", "a"],
-            &[],
-        );
+        let second = graph(&["m", "z", "a"], &[]);
 
         let left = DependencyAnalysis::analyze(&first);
         let right = DependencyAnalysis::analyze(&second);
@@ -987,18 +929,12 @@ mod tests {
 
     #[test]
     fn detects_multi_stage_cycles() {
-        let graph = graph(
-            &["a", "b", "c"],
-            &[("a", "b"), ("b", "c"), ("c", "a")],
-        );
+        let graph = graph(&["a", "b", "c"], &[("a", "b"), ("b", "c"), ("c", "a")]);
 
         let analysis = DependencyAnalysis::analyze(&graph);
 
         assert!(analysis.has_cycles());
-        assert_eq!(
-            analysis.cyclic_components().len(),
-            1,
-        );
+        assert_eq!(analysis.cyclic_components().len(), 1,);
 
         assert_eq!(
             analysis.cyclic_components()[0]
@@ -1032,12 +968,7 @@ mod tests {
     fn identifies_multiple_independent_cyclic_components() {
         let graph = graph(
             &["a", "b", "c", "d", "e"],
-            &[
-                ("a", "b"),
-                ("b", "a"),
-                ("c", "d"),
-                ("d", "c"),
-            ],
+            &[("a", "b"), ("b", "a"), ("c", "d"), ("d", "c")],
         );
 
         let analysis = DependencyAnalysis::analyze(&graph);
@@ -1048,10 +979,7 @@ mod tests {
 
     #[test]
     fn distinguishes_cycle_members_from_downstream_stages() {
-        let graph = graph(
-            &["a", "b", "c"],
-            &[("a", "b"), ("b", "a"), ("b", "c")],
-        );
+        let graph = graph(&["a", "b", "c"], &[("a", "b"), ("b", "a"), ("b", "c")]);
 
         let analysis = DependencyAnalysis::analyze(&graph);
 
@@ -1068,10 +996,7 @@ mod tests {
 
     #[test]
     fn acyclic_order_request_reports_cycle_components() {
-        let graph = graph(
-            &["a", "b"],
-            &[("a", "b"), ("b", "a")],
-        );
+        let graph = graph(&["a", "b"], &[("a", "b"), ("b", "a")]);
 
         let analysis = DependencyAnalysis::analyze(&graph);
 
@@ -1088,24 +1013,16 @@ mod tests {
         let mut producer = stage("producer");
         producer
             .add_port(
-                PipelinePort::new(
-                    "result",
-                    PipelinePortDirection::Output,
-                    None,
-                )
-                .expect("valid output"),
+                PipelinePort::new("result", PipelinePortDirection::Output, None)
+                    .expect("valid output"),
             )
             .expect("unique port");
 
         let mut consumer = stage("consumer");
         consumer
             .add_port(
-                PipelinePort::new(
-                    "input",
-                    PipelinePortDirection::Input,
-                    None,
-                )
-                .expect("valid input"),
+                PipelinePort::new("input", PipelinePortDirection::Input, None)
+                    .expect("valid input"),
             )
             .expect("unique port");
 
@@ -1137,20 +1054,14 @@ mod tests {
         );
 
         assert_eq!(
-            analysis.edge_kinds(
-                &stage_id("producer"),
-                &stage_id("consumer"),
-            ),
+            analysis.edge_kinds(&stage_id("producer"), &stage_id("consumer"),),
             Some(&BTreeSet::from([PipelineEdgeKind::DataFlow])),
         );
     }
 
     #[test]
     fn edge_kinds_are_preserved_between_the_same_stages() {
-        let graph_definition = definition(vec![
-            stage("first"),
-            stage("second"),
-        ]);
+        let graph_definition = definition(vec![stage("first"), stage("second")]);
 
         let mut builder = PipelineGraph::builder(&graph_definition);
 
@@ -1168,10 +1079,7 @@ mod tests {
         assert_eq!(analysis.relationship_count(), 1);
 
         assert_eq!(
-            analysis.edge_kinds(
-                &stage_id("first"),
-                &stage_id("second"),
-            ),
+            analysis.edge_kinds(&stage_id("first"), &stage_id("second"),),
             Some(&BTreeSet::from([
                 PipelineEdgeKind::Dependency,
                 PipelineEdgeKind::Control,
@@ -1196,10 +1104,7 @@ mod tests {
 
     #[test]
     fn every_stage_belongs_to_exactly_one_component() {
-        let graph = graph(
-            &["a", "b", "c", "d"],
-            &[("a", "b"), ("b", "a"), ("c", "d")],
-        );
+        let graph = graph(&["a", "b", "c", "d"], &[("a", "b"), ("b", "a"), ("c", "d")]);
 
         let analysis = DependencyAnalysis::analyze(&graph);
 

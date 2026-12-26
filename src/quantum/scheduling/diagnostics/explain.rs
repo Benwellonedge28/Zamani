@@ -225,12 +225,7 @@ use std::fmt;
 // =============================================================================
 
 use super::trace::{
-    EmittedTraceEvent,
-    TraceCategory,
-    TraceDecision,
-    TraceEvent,
-    TraceLevel,
-    TracePhase,
+    EmittedTraceEvent, TraceCategory, TraceDecision, TraceEvent, TraceLevel, TracePhase,
     TraceSnapshot,
 };
 
@@ -554,11 +549,7 @@ pub struct Explanation {
 }
 
 impl Explanation {
-    fn new(
-        event: &TraceEvent,
-        subject: ExplanationSubject,
-        text: String,
-    ) -> Self {
+    fn new(event: &TraceEvent, subject: ExplanationSubject, text: String) -> Self {
         Self {
             event_name: event.name().to_owned(),
             level: event.level(),
@@ -740,17 +731,14 @@ impl ExplanationStatistics {
     }
 
     fn checked_increment(value: &mut u64) -> Result<(), ExplanationError> {
-        *value = value.checked_add(1).ok_or(
-            ExplanationError::CounterOverflow,
-        )?;
+        *value = value
+            .checked_add(1)
+            .ok_or(ExplanationError::CounterOverflow)?;
 
         Ok(())
     }
 
-    fn record(
-        &mut self,
-        event: &EmittedTraceEvent,
-    ) -> Result<(), ExplanationError> {
+    fn record(&mut self, event: &EmittedTraceEvent) -> Result<(), ExplanationError> {
         Self::checked_increment(&mut self.processed)?;
 
         match event.event().level() {
@@ -760,49 +748,21 @@ impl ExplanationStatistics {
         }
 
         match event.event().category() {
-            TraceCategory::Lifecycle => {
-                Self::checked_increment(&mut self.lifecycle)?
-            }
-            TraceCategory::Planner => {
-                Self::checked_increment(&mut self.planner)?
-            }
-            TraceCategory::Algorithm => {
-                Self::checked_increment(&mut self.algorithm)?
-            }
-            TraceCategory::Dependency => {
-                Self::checked_increment(&mut self.dependency)?
-            }
-            TraceCategory::Operation => {
-                Self::checked_increment(&mut self.operation)?
-            }
-            TraceCategory::Resource => {
-                Self::checked_increment(&mut self.resource)?
-            }
-            TraceCategory::Timing => {
-                Self::checked_increment(&mut self.timing)?
-            }
-            TraceCategory::Constraint => {
-                Self::checked_increment(&mut self.constraint)?
-            }
+            TraceCategory::Lifecycle => Self::checked_increment(&mut self.lifecycle)?,
+            TraceCategory::Planner => Self::checked_increment(&mut self.planner)?,
+            TraceCategory::Algorithm => Self::checked_increment(&mut self.algorithm)?,
+            TraceCategory::Dependency => Self::checked_increment(&mut self.dependency)?,
+            TraceCategory::Operation => Self::checked_increment(&mut self.operation)?,
+            TraceCategory::Resource => Self::checked_increment(&mut self.resource)?,
+            TraceCategory::Timing => Self::checked_increment(&mut self.timing)?,
+            TraceCategory::Constraint => Self::checked_increment(&mut self.constraint)?,
             TraceCategory::Routing => {}
-            TraceCategory::Qec => {
-                Self::checked_increment(&mut self.qec)?
-            }
-            TraceCategory::Dynamic => {
-                Self::checked_increment(&mut self.dynamic)?
-            }
-            TraceCategory::Distributed => {
-                Self::checked_increment(&mut self.distributed)?
-            }
-            TraceCategory::Verification => {
-                Self::checked_increment(&mut self.verification)?
-            }
-            TraceCategory::Transformation => {
-                Self::checked_increment(&mut self.transformation)?
-            }
-            TraceCategory::Optimization => {
-                Self::checked_increment(&mut self.optimization)?
-            }
+            TraceCategory::Qec => Self::checked_increment(&mut self.qec)?,
+            TraceCategory::Dynamic => Self::checked_increment(&mut self.dynamic)?,
+            TraceCategory::Distributed => Self::checked_increment(&mut self.distributed)?,
+            TraceCategory::Verification => Self::checked_increment(&mut self.verification)?,
+            TraceCategory::Transformation => Self::checked_increment(&mut self.transformation)?,
+            TraceCategory::Optimization => Self::checked_increment(&mut self.optimization)?,
             TraceCategory::Capacity => {}
             TraceCategory::Serialization => {}
             TraceCategory::Profile => {}
@@ -838,9 +798,7 @@ impl fmt::Display for ExplanationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CounterOverflow => {
-                formatter.write_str(
-                    "explanation statistics counter overflowed",
-                )
+                formatter.write_str("explanation statistics counter overflowed")
             }
             Self::InvalidOutput { message } => {
                 write!(formatter, "invalid explanation output: {message}")
@@ -934,13 +892,8 @@ pub fn explain_event_with_config(
 /// requested materialization.
 ///
 /// For extremely large traces, use [`explain_stream`] instead.
-pub fn explain_snapshot(
-    snapshot: &TraceSnapshot,
-) -> Result<ExplanationReport, ExplanationError> {
-    explain_snapshot_with_config(
-        snapshot,
-        ExplanationConfig::default(),
-    )
+pub fn explain_snapshot(snapshot: &TraceSnapshot) -> Result<ExplanationReport, ExplanationError> {
+    explain_snapshot_with_config(snapshot, ExplanationConfig::default())
 }
 
 /// Explains every retained event using an explicit configuration.
@@ -953,8 +906,7 @@ pub fn explain_snapshot_with_config(
     for event in snapshot.events() {
         report.statistics.record(event)?;
 
-        let explanation =
-            explain_event_with_config(event, config);
+        let explanation = explain_event_with_config(event, config);
 
         report.statistics.record_explanation()?;
         report.explanations.push(explanation);
@@ -993,8 +945,7 @@ where
 
         statistics.record(event)?;
 
-        let explanation =
-            explain_event_with_config(event, config);
+        let explanation = explain_event_with_config(event, config);
 
         statistics.record_explanation()?;
         output(explanation)?;
@@ -1007,10 +958,7 @@ where
 // Human-readable formatting
 // =============================================================================
 
-fn build_text(
-    emitted: &EmittedTraceEvent,
-    config: ExplanationConfig,
-) -> String {
+fn build_text(emitted: &EmittedTraceEvent, config: ExplanationConfig) -> String {
     let event = emitted.event();
 
     let mut text = String::new();
@@ -1039,135 +987,72 @@ fn build_text(
     text
 }
 
-fn append_header(
-    output: &mut String,
-    emitted: &EmittedTraceEvent,
-    config: ExplanationConfig,
-) {
+fn append_header(output: &mut String, emitted: &EmittedTraceEvent, config: ExplanationConfig) {
     let event = emitted.event();
 
     if config.includes_sequence() {
-        let _ = write!(
-            output,
-            "[sequence {}] ",
-            emitted.sequence().value()
-        );
+        let _ = write!(output, "[sequence {}] ", emitted.sequence().value());
     }
 
     if config.includes_event_id() {
-        let _ = write!(
-            output,
-            "[event {}] ",
-            emitted.id().value()
-        );
+        let _ = write!(output, "[event {}] ", emitted.id().value());
     }
 
     if config.includes_category() {
-        let _ = write!(
-            output,
-            "[{}] ",
-            event.category()
-        );
+        let _ = write!(output, "[{}] ", event.category());
     }
 
     if config.includes_phase() {
         if let Some(phase) = event.phase() {
-            let _ = write!(
-                output,
-                "[phase={}] ",
-                phase
-            );
+            let _ = write!(output, "[phase={}] ", phase);
         }
     }
 
-    let _ = write!(
-        output,
-        "{}: ",
-        event.name()
-    );
+    let _ = write!(output, "{}: ", event.name());
 
     if config.includes_decision() {
-        let _ = write!(
-            output,
-            "{}. ",
-            decision_sentence(event.decision())
-        );
+        let _ = write!(output, "{}. ", decision_sentence(event.decision()));
     }
 }
 
-fn append_primary_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_primary_reason(output: &mut String, event: &TraceEvent) {
     match event.category() {
-        TraceCategory::Dependency => {
-            append_dependency_reason(output, event)
-        }
+        TraceCategory::Dependency => append_dependency_reason(output, event),
 
-        TraceCategory::Resource => {
-            append_resource_reason(output, event)
-        }
+        TraceCategory::Resource => append_resource_reason(output, event),
 
-        TraceCategory::Timing => {
-            append_timing_reason(output, event)
-        }
+        TraceCategory::Timing => append_timing_reason(output, event),
 
-        TraceCategory::Constraint => {
-            append_constraint_reason(output, event)
-        }
+        TraceCategory::Constraint => append_constraint_reason(output, event),
 
-        TraceCategory::Operation => {
-            append_operation_reason(output, event)
-        }
+        TraceCategory::Operation => append_operation_reason(output, event),
 
-        TraceCategory::Verification => {
-            append_verification_reason(output, event)
-        }
+        TraceCategory::Verification => append_verification_reason(output, event),
 
-        TraceCategory::Qec => {
-            append_qec_reason(output, event)
-        }
+        TraceCategory::Qec => append_qec_reason(output, event),
 
-        TraceCategory::Dynamic => {
-            append_dynamic_reason(output, event)
-        }
+        TraceCategory::Dynamic => append_dynamic_reason(output, event),
 
-        TraceCategory::Distributed => {
-            append_distributed_reason(output, event)
-        }
+        TraceCategory::Distributed => append_distributed_reason(output, event),
 
-        TraceCategory::Transformation => {
-            append_transformation_reason(output, event)
-        }
+        TraceCategory::Transformation => append_transformation_reason(output, event),
 
-        TraceCategory::Optimization => {
-            append_optimization_reason(output, event)
-        }
+        TraceCategory::Optimization => append_optimization_reason(output, event),
 
-        TraceCategory::Planner => {
-            append_planner_reason(output, event)
-        }
+        TraceCategory::Planner => append_planner_reason(output, event),
 
-        TraceCategory::Algorithm => {
-            append_algorithm_reason(output, event)
-        }
+        TraceCategory::Algorithm => append_algorithm_reason(output, event),
 
         TraceCategory::Routing => {
-            output.push_str(
-                "The event records information supplied by the routing stage. ",
-            );
+            output.push_str("The event records information supplied by the routing stage. ");
         }
 
         TraceCategory::Capacity => {
-            output.push_str(
-                "The decision was influenced by an explicit capacity or limit. ",
-            );
+            output.push_str("The decision was influenced by an explicit capacity or limit. ");
         }
 
         TraceCategory::Lifecycle => {
-            output.push_str(
-                "The event describes scheduler lifecycle activity. ",
-            );
+            output.push_str("The event describes scheduler lifecycle activity. ");
         }
 
         TraceCategory::Transformation
@@ -1177,10 +1062,7 @@ fn append_primary_reason(
     }
 }
 
-fn append_dependency_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_dependency_reason(output: &mut String, event: &TraceEvent) {
     let references = event.references();
 
     match (
@@ -1213,17 +1095,12 @@ fn append_dependency_reason(
         }
 
         _ => {
-            output.push_str(
-                "The event concerns dependency ordering. ",
-            );
+            output.push_str("The event concerns dependency ordering. ");
         }
     }
 }
 
-fn append_resource_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_resource_reason(output: &mut String, event: &TraceEvent) {
     let references = event.references();
 
     match (
@@ -1232,12 +1109,7 @@ fn append_resource_reason(
         references.reservation(),
         event.decision(),
     ) {
-        (
-            Some(operation),
-            Some(resource),
-            _,
-            TraceDecision::Deferred,
-        ) => {
+        (Some(operation), Some(resource), _, TraceDecision::Deferred) => {
             let _ = write!(
                 output,
                 "Operation {operation} was deferred because resource \
@@ -1245,12 +1117,7 @@ fn append_resource_reason(
             );
         }
 
-        (
-            Some(operation),
-            Some(resource),
-            Some(reservation),
-            TraceDecision::Reserved,
-        ) => {
+        (Some(operation), Some(resource), Some(reservation), TraceDecision::Reserved) => {
             let _ = write!(
                 output,
                 "Resource {resource} was reserved for operation {operation} \
@@ -1275,17 +1142,12 @@ fn append_resource_reason(
         }
 
         _ => {
-            output.push_str(
-                "The event concerns resource availability or allocation. ",
-            );
+            output.push_str("The event concerns resource availability or allocation. ");
         }
     }
 }
 
-fn append_timing_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_timing_reason(output: &mut String, event: &TraceEvent) {
     match event.decision() {
         TraceDecision::TimingAccepted => {
             output.push_str(
@@ -1309,28 +1171,19 @@ fn append_timing_reason(
         }
 
         _ => {
-            output.push_str(
-                "The event records a scheduling-time decision. ",
-            );
+            output.push_str("The event records a scheduling-time decision. ");
         }
     }
 }
 
-fn append_constraint_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_constraint_reason(output: &mut String, event: &TraceEvent) {
     match event.decision() {
         TraceDecision::ConstraintSatisfied => {
-            output.push_str(
-                "The evaluated scheduling constraint was satisfied. ",
-            );
+            output.push_str("The evaluated scheduling constraint was satisfied. ");
         }
 
         TraceDecision::ConstraintViolated => {
-            output.push_str(
-                "The evaluated scheduling constraint was violated. ",
-            );
+            output.push_str("The evaluated scheduling constraint was violated. ");
         }
 
         TraceDecision::Rejected => {
@@ -1341,26 +1194,19 @@ fn append_constraint_reason(
         }
 
         _ => {
-            output.push_str(
-                "The event records constraint evaluation. ",
-            );
+            output.push_str("The event records constraint evaluation. ");
         }
     }
 }
 
-fn append_operation_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_operation_reason(output: &mut String, event: &TraceEvent) {
     if let Some(operation) = event.references().operation() {
         let _ = write!(
             output,
             "Operation {operation} is the primary scheduling subject. "
         );
     } else {
-        output.push_str(
-            "The event concerns an operation-level scheduling decision. ",
-        );
+        output.push_str("The event concerns an operation-level scheduling decision. ");
     }
 
     if let Some(qubit) = event.references().logical_qubit() {
@@ -1378,111 +1224,73 @@ fn append_operation_reason(
     }
 }
 
-fn append_verification_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_verification_reason(output: &mut String, event: &TraceEvent) {
     match event.decision() {
         TraceDecision::VerificationPassed => {
-            output.push_str(
-                "The represented verification check passed. ",
-            );
+            output.push_str("The represented verification check passed. ");
         }
 
         TraceDecision::VerificationFailed => {
-            output.push_str(
-                "The represented verification check failed. ",
-            );
+            output.push_str("The represented verification check failed. ");
         }
 
         _ => {
-            output.push_str(
-                "The event records verification activity. ",
-            );
+            output.push_str("The event records verification activity. ");
         }
     }
 }
 
-fn append_qec_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_qec_reason(output: &mut String, event: &TraceEvent) {
     output.push_str(
         "The event represents a QEC-related scheduling requirement or \
          observation. ",
     );
 
     if let Some(operation) = event.references().operation() {
-        let _ = write!(
-            output,
-            "The associated operation is {operation}. "
-        );
+        let _ = write!(output, "The associated operation is {operation}. ");
     }
 }
 
-fn append_dynamic_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_dynamic_reason(output: &mut String, event: &TraceEvent) {
     output.push_str(
         "The event represents scheduling affected by dynamic or classical \
          execution state. ",
     );
 }
 
-fn append_distributed_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_distributed_reason(output: &mut String, event: &TraceEvent) {
     output.push_str(
         "The event represents distributed execution, communication, or \
          synchronization constraints. ",
     );
 }
 
-fn append_transformation_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_transformation_reason(output: &mut String, event: &TraceEvent) {
     output.push_str(
         "The event records a transformation applied to the scheduled \
          representation. ",
     );
 }
 
-fn append_optimization_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_optimization_reason(output: &mut String, event: &TraceEvent) {
     output.push_str(
         "The event records evaluation or application of a scheduling \
          optimization objective. ",
     );
 }
 
-fn append_planner_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
-    output.push_str(
-        "The planner generated or evaluated a scheduling decision. ",
-    );
+fn append_planner_reason(output: &mut String, event: &TraceEvent) {
+    output.push_str("The planner generated or evaluated a scheduling decision. ");
 }
 
-fn append_algorithm_reason(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_algorithm_reason(output: &mut String, event: &TraceEvent) {
     output.push_str(
         "A scheduling algorithm or algorithmic strategy generated or \
          evaluated this event. ",
     );
 }
 
-fn append_timing(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_timing(output: &mut String, event: &TraceEvent) {
     let timing = event.timing();
 
     if let Some(start) = timing.schedule_time() {
@@ -1509,83 +1317,53 @@ fn append_timing(
     }
 }
 
-fn append_references(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_references(output: &mut String, event: &TraceEvent) {
     let references = event.references();
     let mut wrote = false;
 
     if let Some(operation) = references.operation() {
-        let _ = write!(
-            output,
-            "Operation={operation}"
-        );
+        let _ = write!(output, "Operation={operation}");
         wrote = true;
     }
 
     if let Some(dependency) = references.dependency() {
         append_reference_separator(output, &mut wrote);
-        let _ = write!(
-            output,
-            "Dependency={dependency}"
-        );
+        let _ = write!(output, "Dependency={dependency}");
     }
 
     if let Some(resource) = references.resource() {
         append_reference_separator(output, &mut wrote);
-        let _ = write!(
-            output,
-            "Resource={resource}"
-        );
+        let _ = write!(output, "Resource={resource}");
     }
 
     if let Some(reservation) = references.reservation() {
         append_reference_separator(output, &mut wrote);
-        let _ = write!(
-            output,
-            "Reservation={reservation}"
-        );
+        let _ = write!(output, "Reservation={reservation}");
     }
 
     if let Some(logical) = references.logical_qubit() {
         append_reference_separator(output, &mut wrote);
-        let _ = write!(
-            output,
-            "LogicalQubit={logical}"
-        );
+        let _ = write!(output, "LogicalQubit={logical}");
     }
 
     if let Some(physical) = references.physical_qubit() {
         append_reference_separator(output, &mut wrote);
-        let _ = write!(
-            output,
-            "PhysicalQubit={physical}"
-        );
+        let _ = write!(output, "PhysicalQubit={physical}");
     }
 
     if let Some(schedule) = references.schedule() {
         append_reference_separator(output, &mut wrote);
-        let _ = write!(
-            output,
-            "Schedule={schedule}"
-        );
+        let _ = write!(output, "Schedule={schedule}");
     }
 
     if let Some(epoch) = references.epoch() {
         append_reference_separator(output, &mut wrote);
-        let _ = write!(
-            output,
-            "Epoch={epoch}"
-        );
+        let _ = write!(output, "Epoch={epoch}");
     }
 
     if let Some(session) = references.session() {
         append_reference_separator(output, &mut wrote);
-        let _ = write!(
-            output,
-            "Session={session}"
-        );
+        let _ = write!(output, "Session={session}");
     }
 
     if wrote {
@@ -1594,10 +1372,7 @@ fn append_references(
     }
 }
 
-fn append_reference_separator(
-    output: &mut String,
-    wrote: &mut bool,
-) {
+fn append_reference_separator(output: &mut String, wrote: &mut bool) {
     if *wrote {
         output.push_str(", ");
     } else {
@@ -1605,10 +1380,7 @@ fn append_reference_separator(
     }
 }
 
-fn append_message(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_message(output: &mut String, event: &TraceEvent) {
     if let Some(message) = event.message() {
         if !message.is_empty() {
             output.push_str("Scheduler message: ");
@@ -1618,10 +1390,7 @@ fn append_message(
     }
 }
 
-fn append_explicit_explanation(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_explicit_explanation(output: &mut String, event: &TraceEvent) {
     if let Some(explanation) = event.explanation() {
         if !explanation.is_empty() {
             output.push_str("Recorded explanation: ");
@@ -1631,10 +1400,7 @@ fn append_explicit_explanation(
     }
 }
 
-fn append_consequence(
-    output: &mut String,
-    event: &TraceEvent,
-) {
+fn append_consequence(output: &mut String, event: &TraceEvent) {
     match event.decision() {
         TraceDecision::Ready => {
             output.push_str(
@@ -1644,15 +1410,11 @@ fn append_consequence(
         }
 
         TraceDecision::Selected => {
-            output.push_str(
-                "The operation was selected by the scheduling process.",
-            );
+            output.push_str("The operation was selected by the scheduling process.");
         }
 
         TraceDecision::Scheduled => {
-            output.push_str(
-                "The operation received a scheduling position.",
-            );
+            output.push_str("The operation received a scheduling position.");
         }
 
         TraceDecision::Deferred => {
@@ -1684,39 +1446,27 @@ fn append_consequence(
         }
 
         TraceDecision::TimingAccepted => {
-            output.push_str(
-                "The timing candidate was accepted.",
-            );
+            output.push_str("The timing candidate was accepted.");
         }
 
         TraceDecision::TimingRejected => {
-            output.push_str(
-                "The timing candidate was not accepted.",
-            );
+            output.push_str("The timing candidate was not accepted.");
         }
 
         TraceDecision::ConstraintSatisfied => {
-            output.push_str(
-                "The candidate satisfied the represented constraint.",
-            );
+            output.push_str("The candidate satisfied the represented constraint.");
         }
 
         TraceDecision::ConstraintViolated => {
-            output.push_str(
-                "The candidate did not satisfy the represented constraint.",
-            );
+            output.push_str("The candidate did not satisfy the represented constraint.");
         }
 
         TraceDecision::VerificationPassed => {
-            output.push_str(
-                "The represented verification check passed.",
-            );
+            output.push_str("The represented verification check passed.");
         }
 
         TraceDecision::VerificationFailed => {
-            output.push_str(
-                "The represented verification check failed.",
-            );
+            output.push_str("The represented verification check failed.");
         }
 
         TraceDecision::Observed => {
@@ -1737,24 +1487,12 @@ fn decision_sentence(decision: TraceDecision) -> &'static str {
         TraceDecision::Rejected => "rejection was recorded",
         TraceDecision::Reserved => "reservation was recorded",
         TraceDecision::Released => "release was recorded",
-        TraceDecision::TimingAccepted => {
-            "a timing candidate was accepted"
-        }
-        TraceDecision::TimingRejected => {
-            "a timing candidate was rejected"
-        }
-        TraceDecision::ConstraintSatisfied => {
-            "a constraint was satisfied"
-        }
-        TraceDecision::ConstraintViolated => {
-            "a constraint was violated"
-        }
-        TraceDecision::VerificationPassed => {
-            "verification passed"
-        }
-        TraceDecision::VerificationFailed => {
-            "verification failed"
-        }
+        TraceDecision::TimingAccepted => "a timing candidate was accepted",
+        TraceDecision::TimingRejected => "a timing candidate was rejected",
+        TraceDecision::ConstraintSatisfied => "a constraint was satisfied",
+        TraceDecision::ConstraintViolated => "a constraint was violated",
+        TraceDecision::VerificationPassed => "verification passed",
+        TraceDecision::VerificationFailed => "verification failed",
         TraceDecision::Observed => "an observation was recorded",
     }
 }
@@ -1814,9 +1552,7 @@ pub fn explain_phase(phase: TracePhase) -> &'static str {
              session."
         }
 
-        TracePhase::Input => {
-            "The scheduler is normalizing or validating scheduling input."
-        }
+        TracePhase::Input => "The scheduler is normalizing or validating scheduling input.",
 
         TracePhase::DependencyAnalysis => {
             "The scheduler is determining ordering relationships between \
@@ -1828,13 +1564,9 @@ pub fn explain_phase(phase: TracePhase) -> &'static str {
              contention."
         }
 
-        TracePhase::TimingAnalysis => {
-            "The scheduler is determining legal temporal positions."
-        }
+        TracePhase::TimingAnalysis => "The scheduler is determining legal temporal positions.",
 
-        TracePhase::Planning => {
-            "The scheduler is constructing or evaluating a schedule."
-        }
+        TracePhase::Planning => "The scheduler is constructing or evaluating a schedule.",
 
         TracePhase::Transformation => {
             "The scheduled representation is being transformed while \
@@ -1856,9 +1588,7 @@ pub fn explain_phase(phase: TracePhase) -> &'static str {
              runtime or dynamic execution."
         }
 
-        TracePhase::Custom => {
-            "A caller-defined scheduling phase is being diagnosed."
-        }
+        TracePhase::Custom => "A caller-defined scheduling phase is being diagnosed.",
     }
 }
 
@@ -1896,10 +1626,7 @@ pub fn is_success_event(event: &TraceEvent) -> bool {
 /// Returns true when the event should normally attract operator attention.
 #[must_use]
 pub fn requires_attention(event: &TraceEvent) -> bool {
-    matches!(
-        event.level(),
-        TraceLevel::Warn | TraceLevel::Error
-    ) || is_blocking_event(event)
+    matches!(event.level(), TraceLevel::Warn | TraceLevel::Error) || is_blocking_event(event)
 }
 
 // =============================================================================
@@ -1909,27 +1636,14 @@ pub fn requires_attention(event: &TraceEvent) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quantum::ir::core::identity::{
-        OperationId,
-        ResourceId,
-    };
-    use crate::quantum::ir::qubit::{
-        PhysicalQubitId,
-        QubitId,
-    };
-    use crate::quantum::scheduling::types::{
-        DependencyId,
-        Duration,
-        ReservationId,
-        TimePoint,
-    };
+    use crate::quantum::ir::core::identity::{OperationId, ResourceId};
+    use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+    use crate::quantum::scheduling::types::{DependencyId, Duration, ReservationId, TimePoint};
 
     fn event() -> EmittedTraceEvent {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
-                .with_retention(
-                    super::super::trace::TraceRetention::Unlimited,
-                ),
+                .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
         session
@@ -1946,29 +1660,17 @@ mod tests {
                         .with_operation(OperationId::new(1))
                         .with_dependency(DependencyId::new(2))
                         .with_resource(ResourceId::new(3))
-                        .with_reservation(
-                            ReservationId::new(4),
-                        )
+                        .with_reservation(ReservationId::new(4))
                         .with_logical_qubit(QubitId::new(5))
-                        .with_physical_qubit(
-                            PhysicalQubitId::new(6),
-                        ),
+                        .with_physical_qubit(PhysicalQubitId::new(6)),
                 )
                 .with_timing(
                     super::super::trace::TraceTiming::new()
-                        .with_schedule_time(
-                            TimePoint::new(100),
-                        )
-                        .with_duration(
-                            Duration::new(20),
-                        ),
+                        .with_schedule_time(TimePoint::new(100))
+                        .with_duration(Duration::new(20)),
                 )
-                .with_message(
-                    "resource is occupied until the candidate interval",
-                )
-                .with_explanation(
-                    "the candidate interval overlaps an existing reservation",
-                ),
+                .with_message("resource is occupied until the candidate interval")
+                .with_explanation("the candidate interval overlaps an existing reservation"),
             )
             .expect("trace emission must succeed")
             .expect("event must pass filtering")
@@ -1980,35 +1682,19 @@ mod tests {
 
         let explanation = explain_event(&emitted);
 
-        assert_eq!(
-            explanation.category(),
-            TraceCategory::Resource
-        );
-        assert_eq!(
-            explanation.decision(),
-            TraceDecision::Deferred
-        );
+        assert_eq!(explanation.category(), TraceCategory::Resource);
+        assert_eq!(explanation.decision(), TraceDecision::Deferred);
 
-        assert!(
-            explanation
-                .text()
-                .contains("resource")
-        );
+        assert!(explanation.text().contains("resource"));
 
-        assert!(
-            explanation
-                .text()
-                .contains("resource:3")
-        );
+        assert!(explanation.text().contains("resource:3"));
     }
 
     #[test]
     fn event_with_no_specific_cause_does_not_invent_one() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
-                .with_retention(
-                    super::super::trace::TraceRetention::Unlimited,
-                ),
+                .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
         let emitted = session
@@ -2025,19 +1711,11 @@ mod tests {
 
         let explanation = explain_event(&emitted);
 
-        assert!(
-            explanation
-                .text()
-                .contains("operation")
-        );
+        assert!(explanation.text().contains("operation"));
 
         assert!(
-            !explanation
-                .text()
-                .contains("resource")
-                || explanation
-                    .text()
-                    .contains("resource availability")
+            !explanation.text().contains("resource")
+                || explanation.text().contains("resource availability")
         );
     }
 
@@ -2053,21 +1731,13 @@ mod tests {
     fn blocking_classification_is_correct() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
-                .with_retention(
-                    super::super::trace::TraceRetention::Unlimited,
-                ),
+                .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
         let emitted = session
             .emit(
-                TraceEvent::new(
-                    TraceLevel::Debug,
-                    TraceCategory::Timing,
-                    "timing.decision",
-                )
-                .with_decision(
-                    TraceDecision::TimingRejected,
-                ),
+                TraceEvent::new(TraceLevel::Debug, TraceCategory::Timing, "timing.decision")
+                    .with_decision(TraceDecision::TimingRejected),
             )
             .expect("trace emission must succeed")
             .expect("event must pass filtering");
@@ -2080,9 +1750,7 @@ mod tests {
     fn successful_classification_is_correct() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
-                .with_retention(
-                    super::super::trace::TraceRetention::Unlimited,
-                ),
+                .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
         let emitted = session
@@ -2092,9 +1760,7 @@ mod tests {
                     TraceCategory::Operation,
                     "operation.scheduled",
                 )
-                .with_decision(
-                    TraceDecision::Scheduled,
-                ),
+                .with_decision(TraceDecision::Scheduled),
             )
             .expect("trace emission must succeed")
             .expect("event must pass filtering");
@@ -2107,44 +1773,31 @@ mod tests {
     fn snapshot_explanation_is_owned() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
-                .with_retention(
-                    super::super::trace::TraceRetention::Unlimited,
-                ),
+                .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
         session
-            .emit(
-                TraceEvent::new(
-                    TraceLevel::Info,
-                    TraceCategory::Lifecycle,
-                    "session.started",
-                ),
-            )
+            .emit(TraceEvent::new(
+                TraceLevel::Info,
+                TraceCategory::Lifecycle,
+                "session.started",
+            ))
             .expect("trace emission must succeed");
 
         let snapshot = session.snapshot();
 
-        let report = explain_snapshot(&snapshot)
-            .expect("snapshot explanation must succeed");
+        let report = explain_snapshot(&snapshot).expect("snapshot explanation must succeed");
 
         assert_eq!(report.len(), 1);
-        assert_eq!(
-            report.statistics().processed(),
-            1
-        );
-        assert_eq!(
-            report.statistics().explained(),
-            1
-        );
+        assert_eq!(report.statistics().processed(), 1);
+        assert_eq!(report.statistics().explained(), 1);
     }
 
     #[test]
     fn streaming_does_not_require_explanation_retention() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
-                .with_retention(
-                    super::super::trace::TraceRetention::Unlimited,
-                ),
+                .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
         for index in 0_u64..4 {
@@ -2155,9 +1808,7 @@ mod tests {
                         TraceCategory::Lifecycle,
                         "scheduler.event",
                     )
-                    .with_message(
-                        format!("event {index}"),
-                    ),
+                    .with_message(format!("event {index}")),
                 )
                 .expect("trace emission must succeed");
         }
@@ -2173,9 +1824,7 @@ mod tests {
                 assert!(!explanation.text().is_empty());
                 count = count
                     .checked_add(1)
-                    .ok_or(
-                        ExplanationError::CounterOverflow
-                    )?;
+                    .ok_or(ExplanationError::CounterOverflow)?;
                 Ok(())
             },
         )
@@ -2190,9 +1839,7 @@ mod tests {
     fn canonical_qubit_references_are_explained() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
-                .with_retention(
-                    super::super::trace::TraceRetention::Unlimited,
-                ),
+                .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
         let emitted = session
@@ -2204,12 +1851,8 @@ mod tests {
                 )
                 .with_references(
                     super::super::trace::TraceReferences::new()
-                        .with_logical_qubit(
-                            QubitId::new(10)
-                        )
-                        .with_physical_qubit(
-                            PhysicalQubitId::new(20)
-                        ),
+                        .with_logical_qubit(QubitId::new(10))
+                        .with_physical_qubit(PhysicalQubitId::new(20)),
                 ),
             )
             .expect("trace emission must succeed")
@@ -2217,26 +1860,16 @@ mod tests {
 
         let explanation = explain_event(&emitted);
 
-        assert!(
-            explanation
-                .text()
-                .contains("Logical qubit")
-        );
+        assert!(explanation.text().contains("Logical qubit"));
 
-        assert!(
-            explanation
-                .text()
-                .contains("Physical qubit")
-        );
+        assert!(explanation.text().contains("Physical qubit"));
     }
 
     #[test]
     fn attention_detection_includes_warnings() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
-                .with_retention(
-                    super::super::trace::TraceRetention::Unlimited,
-                ),
+                .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
         let emitted = session
@@ -2246,9 +1879,7 @@ mod tests {
                     TraceCategory::Constraint,
                     "constraint.warning",
                 )
-                .with_decision(
-                    TraceDecision::Observed,
-                ),
+                .with_decision(TraceDecision::Observed),
             )
             .expect("trace emission must succeed")
             .expect("event must pass filtering");

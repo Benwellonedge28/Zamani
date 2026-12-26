@@ -262,8 +262,7 @@ impl AmplitudeExecutionResult {
 /// is being used.
 pub trait AmplitudeExecutor {
     /// Executes an amplitude circuit.
-    fn execute(&mut self, request: &AmplitudeExecutionRequest)
-        -> Result<AmplitudeExecutionResult>;
+    fn execute(&mut self, request: &AmplitudeExecutionRequest) -> Result<AmplitudeExecutionResult>;
 }
 
 /// Limits protecting amplitude algorithms from unbounded execution.
@@ -392,8 +391,7 @@ impl AmplitudeAmplificationConfig {
             validate_probability(probability)?;
         } else {
             return Err(AlgorithmError::InvalidConfiguration(
-                "initial_probability is required when iterations are not specified"
-                    .to_owned(),
+                "initial_probability is required when iterations are not specified".to_owned(),
             ));
         }
 
@@ -463,15 +461,11 @@ impl AmplitudeAmplification {
     ///
     /// The result is capped by the configured resource limit.
     pub fn recommended_iterations(&self) -> Result<usize> {
-        let probability = self
-            .config
-            .initial_probability
-            .ok_or_else(|| {
-                AlgorithmError::InvalidConfiguration(
-                    "initial_probability is required to calculate automatic iterations"
-                        .to_owned(),
-                )
-            })?;
+        let probability = self.config.initial_probability.ok_or_else(|| {
+            AlgorithmError::InvalidConfiguration(
+                "initial_probability is required to calculate automatic iterations".to_owned(),
+            )
+        })?;
 
         validate_probability(probability)?;
 
@@ -770,8 +764,11 @@ impl AmplitudeEstimation {
 
         validate_probability(estimate)?;
 
-        let (lower_bound, upper_bound) =
-            wilson_interval(execution.good_count, execution.shots, self.config.confidence)?;
+        let (lower_bound, upper_bound) = wilson_interval(
+            execution.good_count,
+            execution.shots,
+            self.config.confidence,
+        )?;
 
         let width = upper_bound - lower_bound;
 
@@ -962,8 +959,7 @@ fn inverse_standard_normal(p: f64) -> Result<f64> {
 
     if p <= 0.0 || p >= 1.0 {
         return Err(AlgorithmError::InvalidParameter(
-            "normal-distribution probability must be strictly between 0 and 1"
-                .to_owned(),
+            "normal-distribution probability must be strictly between 0 and 1".to_owned(),
         ));
     }
 
@@ -1008,22 +1004,18 @@ fn inverse_standard_normal(p: f64) -> Result<f64> {
     if p < LOW {
         let q = (-2.0 * p.ln()).sqrt();
 
-        result = (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q
-            + C[5])
+        result = (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
             / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     } else if p <= HIGH {
         let q = p - 0.5;
         let r = q * q;
 
-        result = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r
-            + A[5])
-            * q
+        result = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
             / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0);
     } else {
         let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        result = -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q
-            + C[5])
+        result = -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
             / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     }
 
@@ -1257,9 +1249,7 @@ mod tests {
             shots: 100,
         };
 
-        let result = algorithm
-            .run(&preparation, &oracle, &mut executor)
-            .unwrap();
+        let result = algorithm.run(&preparation, &oracle, &mut executor).unwrap();
 
         assert_eq!(executor.calls, 1);
         assert_eq!(result.iterations, 2);
@@ -1293,9 +1283,7 @@ mod tests {
             shots: 1_000,
         };
 
-        let result = estimator
-            .run(&preparation, &oracle, &mut executor)
-            .unwrap();
+        let result = estimator.run(&preparation, &oracle, &mut executor).unwrap();
 
         assert_eq!(executor.calls, 1);
         assert!((result.estimate() - 0.25).abs() < 1e-12);

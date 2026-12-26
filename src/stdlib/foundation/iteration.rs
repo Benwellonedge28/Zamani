@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -177,47 +176,11 @@ use std::collections::TryReserveError;
 /// These are re-exported for a consistent Zamani standard-library import
 /// path. Their semantics remain those of Rust's standard library.
 pub use core::iter::{
-    empty,
-    from_fn,
-    once,
-    once_with,
-    repeat,
-    repeat_with,
-    successors,
-    Chain,
-    Cloned,
-    Copied,
-    Cycle,
-    DoubleEndedIterator,
-    Enumerate,
-    ExactSizeIterator,
-    Extend,
-    Filter,
-    FilterMap,
-    FlatMap,
-    Flatten,
-    FromIterator,
-    FusedIterator,
-    Fuse,
-    Inspect,
-    IntoIterator,
-    Iterator,
-    Map,
-    MapWhile,
-    Once,
-    OnceWith,
-    Peekable,
-    Repeat,
-    RepeatWith,
-    Rev,
-    Scan,
-    Skip,
-    SkipWhile,
-    StepBy,
-    Successors,
-    Take,
-    TakeWhile,
-    Zip,
+    empty, from_fn, once, once_with, repeat, repeat_with, successors, Chain, Cloned, Copied, Cycle,
+    DoubleEndedIterator, Enumerate, ExactSizeIterator, Extend, Filter, FilterMap, FlatMap, Flatten,
+    FromIterator, Fuse, FusedIterator, Inspect, IntoIterator, Iterator, Map, MapWhile, Once,
+    OnceWith, Peekable, Repeat, RepeatWith, Rev, Scan, Skip, SkipWhile, StepBy, Successors, Take,
+    TakeWhile, Zip,
 };
 
 // ============================================================================
@@ -251,8 +214,7 @@ impl IterationError {
     pub const fn items_collected(&self) -> usize {
         match self {
             Self::AllocationFailed {
-                items_collected,
-                ..
+                items_collected, ..
             } => *items_collected,
         }
     }
@@ -417,12 +379,12 @@ pub trait FallibleIteratorExt: Iterator {
 
         let mut collected = Vec::new();
 
-        collected
-            .try_reserve(initial_reservation)
-            .map_err(|_| IterationError::AllocationFailed {
+        collected.try_reserve(initial_reservation).map_err(|_| {
+            IterationError::AllocationFailed {
                 requested_additional: initial_reservation,
                 items_collected: 0,
-            })?;
+            }
+        })?;
 
         for item in iterator.by_ref() {
             // Reserve before pushing so that this operation can report
@@ -445,11 +407,7 @@ pub trait FallibleIteratorExt: Iterator {
 // Every standard iterator receives the extension automatically.
 //
 // No per-collection implementation is required.
-impl<I> FallibleIteratorExt for I
-where
-    I: Iterator,
-{
-}
+impl<I> FallibleIteratorExt for I where I: Iterator {}
 
 // ============================================================================
 // FREE-FUNCTION API
@@ -473,9 +431,7 @@ where
 ///
 /// assert_eq!(values, vec![3, 1, 4, 1, 5]);
 /// ```
-pub fn try_collect_vec<I>(
-    iterator: I,
-) -> Result<Vec<I::Item>, IterationError>
+pub fn try_collect_vec<I>(iterator: I) -> Result<Vec<I::Item>, IterationError>
 where
     I: IntoIterator,
 {
@@ -511,10 +467,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::{
-        try_collect_vec,
-        try_collect_vec_with_capacity,
-        FallibleIteratorExt,
-        IterationError,
+        try_collect_vec, try_collect_vec_with_capacity, FallibleIteratorExt, IterationError,
     };
 
     #[test]
@@ -553,10 +506,7 @@ mod tests {
             .try_collect_vec()
             .expect("adapted collection should succeed");
 
-        assert_eq!(
-            result,
-            vec![0, 6, 12, 18, 24, 30, 36, 42, 48, 54]
-        );
+        assert_eq!(result, vec![0, 6, 12, 18, 24, 30, 36, 42, 48, 54]);
     }
 
     #[test]
@@ -588,8 +538,7 @@ mod tests {
 
     #[test]
     fn free_function_uses_the_same_contract() {
-        let result = try_collect_vec(["a", "b", "c"])
-            .expect("collection should succeed");
+        let result = try_collect_vec(["a", "b", "c"]).expect("collection should succeed");
 
         assert_eq!(result, vec!["a", "b", "c"]);
     }
@@ -630,12 +579,9 @@ mod tests {
             }
         }
 
-        let result = UnknownUpper {
-            next: 0,
-            end: 100,
-        }
-        .try_collect_vec()
-        .expect("unknown upper bound must not impose a limit");
+        let result = UnknownUpper { next: 0, end: 100 }
+            .try_collect_vec()
+            .expect("unknown upper bound must not impose a limit");
 
         assert_eq!(result.len(), 100);
         assert_eq!(result.first(), Some(&0));

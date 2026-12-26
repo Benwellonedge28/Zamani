@@ -118,8 +118,7 @@ pub const PHASE_ESTIMATION_ID: AlgorithmId = AlgorithmId::PhaseEstimation;
 ///
 /// A major-version change means the public algorithm/execution contract is no
 /// longer backward compatible.
-pub const PHASE_ESTIMATION_VERSION: AlgorithmVersion =
-    AlgorithmVersion::new(1, 0, 0);
+pub const PHASE_ESTIMATION_VERSION: AlgorithmVersion = AlgorithmVersion::new(1, 0, 0);
 
 // =============================================================================
 // Numerical constants
@@ -321,8 +320,7 @@ impl PhaseEstimationPlan {
         for (expected_index, operation) in self.controlled_powers.iter().enumerate() {
             if operation.control_index != expected_index {
                 return Err(AlgorithmError::InternalInvariantViolation(
-                    "controlled powers must be ordered by phase-register index"
-                        .to_owned(),
+                    "controlled powers must be ordered by phase-register index".to_owned(),
                 ));
             }
 
@@ -330,8 +328,7 @@ impl PhaseEstimationPlan {
 
             if operation.exponent != expected_exponent {
                 return Err(AlgorithmError::InternalInvariantViolation(
-                    "controlled-unitary exponent does not match phase-register index"
-                        .to_owned(),
+                    "controlled-unitary exponent does not match phase-register index".to_owned(),
                 ));
             }
         }
@@ -521,15 +518,12 @@ impl PhasePrecision {
 
         while resolution > target_precision {
             qubits = qubits.checked_add(1).ok_or_else(|| {
-                AlgorithmError::ResourceLimitExceeded(
-                    "phase-register size overflowed".to_owned(),
-                )
+                AlgorithmError::ResourceLimitExceeded("phase-register size overflowed".to_owned())
             })?;
 
             if qubits > MAX_PHASE_REGISTER_BITS {
                 return Err(AlgorithmError::ResourceLimitExceeded(
-                    "requested phase precision requires too many phase qubits"
-                        .to_owned(),
+                    "requested phase precision requires too many phase qubits".to_owned(),
                 ));
             }
 
@@ -603,8 +597,7 @@ impl Default for PhaseEstimationConfig {
         let execution = ExecutionConfig::default();
 
         Self {
-            precision: PhasePrecision::from_qubits(8)
-                .expect("constant default precision is valid"),
+            precision: PhasePrecision::from_qubits(8).expect("constant default precision is valid"),
             shots: execution.shots,
             confidence: 0.95,
             execution,
@@ -637,8 +630,7 @@ impl PhaseEstimationConfig {
 
         if self.execution.shots != self.shots {
             return Err(AlgorithmError::InvalidConfiguration(
-                "execution.shots must equal PhaseEstimationConfig.shots"
-                    .to_owned(),
+                "execution.shots must equal PhaseEstimationConfig.shots".to_owned(),
             ));
         }
 
@@ -898,9 +890,7 @@ impl fmt::Display for PhaseEstimationResult {
         write!(
             formatter,
             "PhaseEstimationResult(algorithm={:?}, version={:?}, {})",
-            self.algorithm,
-            self.algorithm_version,
-            self.estimate
+            self.algorithm, self.algorithm_version, self.estimate
         )
     }
 }
@@ -929,25 +919,16 @@ impl PhaseEstimation {
     }
 
     /// Builds the backend-independent logical QPE plan.
-    pub fn build_plan<U, S>(
-        &self,
-        unitary: &U,
-        eigenstate: &S,
-    ) -> Result<PhaseEstimationPlan>
+    pub fn build_plan<U, S>(&self, unitary: &U, eigenstate: &S) -> Result<PhaseEstimationPlan>
     where
         U: Unitary,
         S: EigenstatePreparation,
     {
-        validate_problem(
-            unitary,
-            eigenstate,
-            &self.config.limits,
-        )?;
+        validate_problem(unitary, eigenstate, &self.config.limits)?;
 
         let phase_qubits = self.config.precision.phase_qubits;
 
-        let mut controlled_powers =
-            Vec::with_capacity(phase_qubits);
+        let mut controlled_powers = Vec::with_capacity(phase_qubits);
 
         for control_index in 0..phase_qubits {
             controlled_powers.push(ControlledPower::new(control_index)?);
@@ -969,17 +950,13 @@ impl PhaseEstimation {
 
         let total_qubits = plan.total_qubits()?;
 
-        self.config
-            .limits
-            .validate_phase_qubits(phase_qubits)?;
+        self.config.limits.validate_phase_qubits(phase_qubits)?;
 
         self.config
             .limits
             .validate_target_qubits(unitary.qubit_count())?;
 
-        self.config
-            .limits
-            .validate_total_qubits(total_qubits)?;
+        self.config.limits.validate_total_qubits(total_qubits)?;
 
         if phase_qubits > self.config.limits.max_controlled_powers {
             return Err(AlgorithmError::ResourceLimitExceeded(
@@ -1034,23 +1011,18 @@ impl PhaseEstimation {
         if execution.phase_qubits != request.plan.phase_qubits {
             return Err(AlgorithmError::ExecutionFailed(format!(
                 "executor returned {} phase qubits but {} were requested",
-                execution.phase_qubits,
-                request.plan.phase_qubits
+                execution.phase_qubits, request.plan.phase_qubits
             )));
         }
 
         if execution.shots != self.config.shots {
             return Err(AlgorithmError::ExecutionFailed(format!(
                 "executor returned {} shots but {} were requested",
-                execution.shots,
-                self.config.shots
+                execution.shots, self.config.shots
             )));
         }
 
-        let estimate = decode_phase(
-            &execution,
-            self.config.confidence,
-        )?;
+        let estimate = decode_phase(&execution, self.config.confidence)?;
 
         Ok(PhaseEstimationResult {
             estimate,
@@ -1072,11 +1044,7 @@ impl PhaseEstimation {
 // =============================================================================
 
 /// Validates the unitary/eigenstate compatibility.
-fn validate_problem<U, S>(
-    unitary: &U,
-    eigenstate: &S,
-    limits: &PhaseEstimationLimits,
-) -> Result<()>
+fn validate_problem<U, S>(unitary: &U, eigenstate: &S, limits: &PhaseEstimationLimits) -> Result<()>
 where
     U: Unitary,
     S: EigenstatePreparation,
@@ -1140,8 +1108,7 @@ pub fn decode_phase(
 
     if execution.measurements.is_empty() {
         return Err(AlgorithmError::EmptyInput(
-            "cannot decode phase from an empty measurement distribution"
-                .to_owned(),
+            "cannot decode phase from an empty measurement distribution".to_owned(),
         ));
     }
 
@@ -1156,21 +1123,15 @@ pub fn decode_phase(
                 .then_with(|| right.value.cmp(&left.value))
         })
         .ok_or_else(|| {
-            AlgorithmError::EmptyInput(
-                "cannot select a phase measurement".to_owned(),
-            )
+            AlgorithmError::EmptyInput("cannot select a phase measurement".to_owned())
         })?;
 
-    let phase =
-        selected.value as f64 / phase_register_size(execution.phase_qubits)?;
+    let phase = selected.value as f64 / phase_register_size(execution.phase_qubits)?;
 
     validate_phase(phase)?;
 
-    let (lower_bound, upper_bound) = phase_confidence_interval(
-        execution,
-        selected.value,
-        confidence,
-    )?;
+    let (lower_bound, upper_bound) =
+        phase_confidence_interval(execution, selected.value, confidence)?;
 
     let width = upper_bound - lower_bound;
 
@@ -1225,8 +1186,7 @@ fn phase_confidence_interval(
     let denominator = 1.0 + z2 / n;
     let center = (p + z2 / (2.0 * n)) / denominator;
 
-    let variance =
-        (p * (1.0 - p) / n) + (z2 / (4.0 * n * n));
+    let variance = (p * (1.0 - p) / n) + (z2 / (4.0 * n * n));
 
     if !variance.is_finite() || variance < 0.0 {
         return Err(AlgorithmError::NumericalInstability(
@@ -1234,43 +1194,32 @@ fn phase_confidence_interval(
         ));
     }
 
-    let margin =
-        z * variance.sqrt() / denominator;
+    let margin = z * variance.sqrt() / denominator;
 
-    let lower_probability =
-        (center - margin).clamp(0.0, 1.0);
+    let lower_probability = (center - margin).clamp(0.0, 1.0);
 
-    let upper_probability =
-        (center + margin).clamp(0.0, 1.0);
+    let upper_probability = (center + margin).clamp(0.0, 1.0);
 
     // The selected-bin probability is not itself a phase. We therefore
     // translate the probability interval into a conservative phase interval
     // around the quantized estimate.
     //
     // The quantization resolution is the irreducible phase-register scale.
-    let resolution =
-        phase_resolution(execution.phase_qubits)?;
+    let resolution = phase_resolution(execution.phase_qubits)?;
 
     let half_resolution = resolution / 2.0;
 
-    let probability_width =
-        upper_probability - lower_probability;
+    let probability_width = upper_probability - lower_probability;
 
-    let statistical_half_width =
-        probability_width * 0.5;
+    let statistical_half_width = probability_width * 0.5;
 
-    let total_half_width =
-        half_resolution + statistical_half_width;
+    let total_half_width = half_resolution + statistical_half_width;
 
-    let phase =
-        selected_value as f64 /
-        phase_register_size(execution.phase_qubits)?;
+    let phase = selected_value as f64 / phase_register_size(execution.phase_qubits)?;
 
-    let lower =
-        (phase - total_half_width).clamp(0.0, 1.0);
+    let lower = (phase - total_half_width).clamp(0.0, 1.0);
 
-    let upper =
-        (phase + total_half_width).clamp(0.0, 1.0);
+    let upper = (phase + total_half_width).clamp(0.0, 1.0);
 
     Ok((lower, upper))
 }
@@ -1299,9 +1248,7 @@ fn phase_register_size(qubits: usize) -> Result<f64> {
     }
 
     let size = 2_u64.checked_pow(qubits as u32).ok_or_else(|| {
-        AlgorithmError::ResourceLimitExceeded(
-            "phase-register size overflowed u64".to_owned(),
-        )
+        AlgorithmError::ResourceLimitExceeded("phase-register size overflowed u64".to_owned())
     })?;
 
     Ok(size as f64)
@@ -1349,8 +1296,7 @@ fn phase_resolution(qubits: usize) -> Result<f64> {
 fn checked_power_of_two(index: usize) -> Result<u64> {
     if index >= 64 {
         return Err(AlgorithmError::ResourceLimitExceeded(
-            "controlled-unitary exponent cannot be represented by u64"
-                .to_owned(),
+            "controlled-unitary exponent cannot be represented by u64".to_owned(),
         ));
     }
 
@@ -1385,8 +1331,7 @@ fn validate_precision(value: f64) -> Result<()> {
 
     if value <= 0.0 || value >= 1.0 {
         return Err(AlgorithmError::InvalidParameter(
-            "phase precision must be greater than zero and less than one"
-                .to_owned(),
+            "phase precision must be greater than zero and less than one".to_owned(),
         ));
     }
 
@@ -1424,8 +1369,7 @@ fn inverse_standard_normal(p: f64) -> Result<f64> {
 
     if p <= 0.0 || p >= 1.0 {
         return Err(AlgorithmError::InvalidParameter(
-            "normal-distribution probability must be strictly between zero and one"
-                .to_owned(),
+            "normal-distribution probability must be strictly between zero and one".to_owned(),
         ));
     }
 
@@ -1470,46 +1414,24 @@ fn inverse_standard_normal(p: f64) -> Result<f64> {
     if p < LOW {
         let q = (-2.0 * p.ln()).sqrt();
 
-        result = (((((C[0] * q + C[1]) * q + C[2]) * q + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3])
-                * q
-                + 1.0);
+        result = (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     } else if p <= HIGH {
         let q = p - 0.5;
         let r = q * q;
 
-        result = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3])
-            * r
-            + A[4])
-            * r
-            + A[5])
-            * q
-            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3])
-                * r
-                + B[4])
-                * r
-                + 1.0);
+        result = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
+            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0);
     } else {
         let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        result = -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3])
-                * q
-                + 1.0);
+        result = -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     }
 
     if !result.is_finite() {
         return Err(AlgorithmError::NumericalInstability(
-            "inverse normal approximation produced a non-finite result"
-                .to_owned(),
+            "inverse normal approximation produced a non-finite result".to_owned(),
         ));
     }
 
@@ -1572,8 +1494,7 @@ mod tests {
 
             if request.plan.phase_qubits != self.phase_qubits {
                 return Err(AlgorithmError::ExecutionFailed(
-                    "test executor received unexpected phase-register size"
-                        .to_owned(),
+                    "test executor received unexpected phase-register size".to_owned(),
                 ));
             }
 
@@ -1710,10 +1631,7 @@ mod tests {
 
         let qpe = PhaseEstimation::new(config).unwrap();
 
-        let unitary = TestUnitary {
-            qubits: 2,
-            id: "",
-        };
+        let unitary = TestUnitary { qubits: 2, id: "" };
 
         let eigenstate = TestEigenstate {
             qubits: 2,
@@ -1730,20 +1648,14 @@ mod tests {
             PhaseMeasurement::new(2, 40).unwrap(),
         ];
 
-        assert!(
-            PhaseEstimationExecutionResult::new(4, 100, measurements)
-                .is_err()
-        );
+        assert!(PhaseEstimationExecutionResult::new(4, 100, measurements).is_err());
     }
 
     #[test]
     fn execution_result_rejects_out_of_range_measurement() {
         let measurements = vec![PhaseMeasurement::new(16, 10).unwrap()];
 
-        assert!(
-            PhaseEstimationExecutionResult::new(4, 10, measurements)
-                .is_err()
-        );
+        assert!(PhaseEstimationExecutionResult::new(4, 10, measurements).is_err());
     }
 
     #[test]
@@ -1754,9 +1666,7 @@ mod tests {
             PhaseMeasurement::new(6, 10).unwrap(),
         ];
 
-        let execution =
-            PhaseEstimationExecutionResult::new(4, 100, measurements)
-                .unwrap();
+        let execution = PhaseEstimationExecutionResult::new(4, 100, measurements).unwrap();
 
         let estimate = decode_phase(&execution, 0.95).unwrap();
 
@@ -1771,9 +1681,7 @@ mod tests {
             PhaseMeasurement::new(6, 50).unwrap(),
         ];
 
-        let execution =
-            PhaseEstimationExecutionResult::new(4, 100, measurements)
-                .unwrap();
+        let execution = PhaseEstimationExecutionResult::new(4, 100, measurements).unwrap();
 
         let estimate = decode_phase(&execution, 0.95).unwrap();
 
@@ -1815,8 +1723,7 @@ mod tests {
             calls: 0,
         };
 
-        let result =
-            qpe.run(&unitary, &eigenstate, &mut executor).unwrap();
+        let result = qpe.run(&unitary, &eigenstate, &mut executor).unwrap();
 
         assert_eq!(executor.calls, 1);
         assert_eq!(result.phase_qubits, 4);
@@ -1834,27 +1741,13 @@ mod tests {
             PhaseMeasurement::new(8, 20).unwrap(),
         ];
 
-        let first =
-            PhaseEstimationExecutionResult::new(
-                4,
-                100,
-                measurements.clone(),
-            )
-            .unwrap();
+        let first = PhaseEstimationExecutionResult::new(4, 100, measurements.clone()).unwrap();
 
-        let second =
-            PhaseEstimationExecutionResult::new(
-                4,
-                100,
-                measurements,
-            )
-            .unwrap();
+        let second = PhaseEstimationExecutionResult::new(4, 100, measurements).unwrap();
 
-        let first_estimate =
-            decode_phase(&first, 0.95).unwrap();
+        let first_estimate = decode_phase(&first, 0.95).unwrap();
 
-        let second_estimate =
-            decode_phase(&second, 0.95).unwrap();
+        let second_estimate = decode_phase(&second, 0.95).unwrap();
 
         assert_eq!(first_estimate, second_estimate);
     }

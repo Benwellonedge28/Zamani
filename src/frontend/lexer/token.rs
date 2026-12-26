@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Canonical Zamani frontend token representation.
@@ -129,11 +128,7 @@ impl<'src> Token<'src> {
     /// This is useful when the caller already manages borrowing versus
     /// ownership. Prefer `borrowed` or `owned` when the choice is known.
     #[must_use]
-    pub fn new(
-        kind: TokenKind,
-        lexeme: impl Into<Cow<'src, str>>,
-        span: Span,
-    ) -> Self {
+    pub fn new(kind: TokenKind, lexeme: impl Into<Cow<'src, str>>, span: Span) -> Self {
         Self {
             kind,
             lexeme: lexeme.into(),
@@ -275,12 +270,7 @@ impl fmt::Display for Token<'_> {
     /// This representation is intended for diagnostics and debugging, not
     /// as a serialization format or a replacement for source reconstruction.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{:?}({:?})",
-            self.kind,
-            self.lexeme.as_ref()
-        )
+        write!(formatter, "{:?}({:?})", self.kind, self.lexeme.as_ref())
     }
 }
 
@@ -326,12 +316,8 @@ mod tests {
 
     #[test]
     fn channel_builder_preserves_token_identity() {
-        let token = Token::borrowed(
-            TokenKind::Identifier,
-            "commented_name",
-            test_span(),
-        )
-        .with_channel(TokenChannel::Trivia);
+        let token = Token::borrowed(TokenKind::Identifier, "commented_name", test_span())
+            .with_channel(TokenChannel::Trivia);
 
         assert_eq!(token.kind(), TokenKind::Identifier);
         assert_eq!(token.lexeme(), "commented_name");
@@ -350,11 +336,7 @@ mod tests {
 
     #[test]
     fn display_contains_kind_and_lexeme() {
-        let token = Token::borrowed(
-            TokenKind::Identifier,
-            "sample",
-            test_span(),
-        );
+        let token = Token::borrowed(TokenKind::Identifier, "sample", test_span());
 
         let rendered = token.to_string();
 

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -158,10 +157,7 @@ use core::fmt;
 
 use std::collections::BTreeMap;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // =============================================================================
 // COMPONENT IDENTIFICATION
@@ -186,53 +182,39 @@ const COMPONENT: &str = "zur.platforms.host";
 /// Identifiers are case-sensitive.
 ///
 /// No arbitrary identifier-length or namespace-depth ceiling exists.
-fn validate_identifier(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_identifier(value: &str, description: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(host_error(
-            format!("{description} must not be empty"),
-        ));
+        return Err(host_error(format!("{description} must not be empty")));
     }
 
     if value.trim() != value {
-        return Err(host_error(
-            format!(
-                "{description} must not contain surrounding whitespace"
-            ),
-        ));
+        return Err(host_error(format!(
+            "{description} must not contain surrounding whitespace"
+        )));
     }
 
     let mut segments = value.split('.');
 
-    let first = segments.next().ok_or_else(|| {
-        host_error(
-            format!("{description} must not be empty"),
-        )
-    })?;
+    let first = segments
+        .next()
+        .ok_or_else(|| host_error(format!("{description} must not be empty")))?;
 
     let mut count = 0usize;
 
     for segment in std::iter::once(first).chain(segments) {
         if segment.is_empty() {
-            return Err(host_error(
-                format!(
-                    "{description} contains an empty namespace segment"
-                ),
-            ));
+            return Err(host_error(format!(
+                "{description} contains an empty namespace segment"
+            )));
         }
 
-        if !segment.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || byte == b'_'
-                || byte == b'-'
-        }) {
-            return Err(host_error(
-                format!(
-                    "{description} contains an invalid character"
-                ),
-            ));
+        if !segment
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+        {
+            return Err(host_error(format!(
+                "{description} contains an invalid character"
+            )));
         }
 
         if segment.starts_with('_')
@@ -240,22 +222,18 @@ fn validate_identifier(
             || segment.ends_with('_')
             || segment.ends_with('-')
         {
-            return Err(host_error(
-                format!(
-                    "{description} contains an invalid segment boundary"
-                ),
-            ));
+            return Err(host_error(format!(
+                "{description} contains an invalid segment boundary"
+            )));
         }
 
         count += 1;
     }
 
     if count < 2 {
-        return Err(host_error(
-            format!(
-                "{description} must contain at least two namespace segments"
-            ),
-        ));
+        return Err(host_error(format!(
+            "{description} must contain at least two namespace segments"
+        )));
     }
 
     Ok(())
@@ -265,33 +243,23 @@ fn validate_identifier(
 ///
 /// Empty values and control characters are rejected.
 /// Unicode descriptions are permitted.
-fn validate_description(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_description(value: &str, description: &str) -> ZurResult<()> {
     if value.trim().is_empty() {
-        return Err(host_error(
-            format!("{description} must not be empty"),
-        ));
+        return Err(host_error(format!("{description} must not be empty")));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(host_error(
-            format!(
-                "{description} must not contain control characters"
-            ),
-        ));
+        return Err(host_error(format!(
+            "{description} must not contain control characters"
+        )));
     }
 
     Ok(())
 }
 
 /// Constructs a structured host-platform error.
-fn host_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::invalid_input(message)
-        .with_component(COMPONENT)
+fn host_error(message: impl Into<String>) -> ZurError {
+    ZurError::invalid_input(message).with_component(COMPONENT)
 }
 
 // =============================================================================
@@ -315,15 +283,10 @@ pub struct HostPlatformId(String);
 
 impl HostPlatformId {
     /// Constructs a validated host platform identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "host platform identifier",
-        )?;
+        validate_identifier(&value, "host platform identifier")?;
 
         Ok(Self(value))
     }
@@ -342,10 +305,7 @@ impl HostPlatformId {
 }
 
 impl fmt::Display for HostPlatformId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -389,9 +349,7 @@ impl HostPlatformDescriptor {
     /// No operating system, architecture, ABI or target triple
     /// is inferred.
     #[must_use]
-    pub fn new(
-        id: HostPlatformId,
-    ) -> Self {
+    pub fn new(id: HostPlatformId) -> Self {
         Self {
             id,
             operating_system: None,
@@ -405,27 +363,17 @@ impl HostPlatformDescriptor {
     }
 
     /// Constructs a descriptor from an identifier string.
-    pub fn from_id(
-        id: impl Into<String>,
-    ) -> ZurResult<Self> {
-        Ok(Self::new(
-            HostPlatformId::new(id)?,
-        ))
+    pub fn from_id(id: impl Into<String>) -> ZurResult<Self> {
+        Ok(Self::new(HostPlatformId::new(id)?))
     }
 
     /// Sets the operating-system identity.
     ///
     /// The value is an open-world identifier.
-    pub fn with_operating_system(
-        mut self,
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_operating_system(mut self, value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "operating-system identifier",
-        )?;
+        validate_identifier(&value, "operating-system identifier")?;
 
         self.operating_system = Some(value);
 
@@ -435,16 +383,10 @@ impl HostPlatformDescriptor {
     /// Sets the operating-system version.
     ///
     /// The version is descriptive metadata, not a compatibility decision.
-    pub fn with_operating_system_version(
-        mut self,
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_operating_system_version(mut self, value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_description(
-            &value,
-            "operating-system version",
-        )?;
+        validate_description(&value, "operating-system version")?;
 
         self.operating_system_version = Some(value);
 
@@ -456,16 +398,10 @@ impl HostPlatformDescriptor {
     /// Architecture identifiers are open-world.
     ///
     /// No architecture is assumed by this module.
-    pub fn with_architecture(
-        mut self,
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_architecture(mut self, value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "host architecture identifier",
-        )?;
+        validate_identifier(&value, "host architecture identifier")?;
 
         self.architecture = Some(value);
 
@@ -475,16 +411,10 @@ impl HostPlatformDescriptor {
     /// Sets the ABI identity.
     ///
     /// ABI semantics remain owned by the corresponding ABI authority.
-    pub fn with_abi(
-        mut self,
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_abi(mut self, value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "host ABI identifier",
-        )?;
+        validate_identifier(&value, "host ABI identifier")?;
 
         self.abi = Some(value);
 
@@ -492,16 +422,10 @@ impl HostPlatformDescriptor {
     }
 
     /// Sets the ABI version.
-    pub fn with_abi_version(
-        mut self,
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_abi_version(mut self, value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_description(
-            &value,
-            "host ABI version",
-        )?;
+        validate_description(&value, "host ABI version")?;
 
         self.abi_version = Some(value);
 
@@ -512,21 +436,13 @@ impl HostPlatformDescriptor {
     ///
     /// Target triples are opaque because their interpretation
     /// depends on the associated target ecosystem.
-    pub fn with_target_triple(
-        mut self,
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_target_triple(mut self, value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_description(
-            &value,
-            "host target triple",
-        )?;
+        validate_description(&value, "host target triple")?;
 
         if value.chars().any(char::is_whitespace) {
-            return Err(host_error(
-                "host target triple must not contain whitespace",
-            ));
+            return Err(host_error("host target triple must not contain whitespace"));
         }
 
         self.target_triple = Some(value);
@@ -545,15 +461,9 @@ impl HostPlatformDescriptor {
         let key = key.into();
         let value = value.into();
 
-        validate_identifier(
-            &key,
-            "host platform property key",
-        )?;
+        validate_identifier(&key, "host platform property key")?;
 
-        validate_description(
-            &value,
-            "host platform property value",
-        )?;
+        validate_description(&value, "host platform property value")?;
 
         self.properties.insert(key, value);
 
@@ -610,10 +520,7 @@ impl HostPlatformDescriptor {
 
     /// Returns a property by key.
     #[must_use]
-    pub fn property(
-        &self,
-        key: &str,
-    ) -> Option<&str> {
+    pub fn property(&self, key: &str) -> Option<&str> {
         self.properties.get(key).map(String::as_str)
     }
 }
@@ -645,15 +552,10 @@ pub struct HostProcessDescriptor {
 
 impl HostProcessDescriptor {
     /// Constructs a process descriptor.
-    pub fn new(
-        model: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(model: impl Into<String>) -> ZurResult<Self> {
         let model = model.into();
 
-        validate_identifier(
-            &model,
-            "host process model",
-        )?;
+        validate_identifier(&model, "host process model")?;
 
         Ok(Self {
             model,
@@ -666,16 +568,10 @@ impl HostProcessDescriptor {
     ///
     /// The value is not interpreted as a PID or machine-specific
     /// integer. Its representation belongs to the supplying platform.
-    pub fn with_identity(
-        mut self,
-        identity: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_identity(mut self, identity: impl Into<String>) -> ZurResult<Self> {
         let identity = identity.into();
 
-        validate_description(
-            &identity,
-            "host process identity",
-        )?;
+        validate_description(&identity, "host process identity")?;
 
         self.identity = Some(identity);
 
@@ -691,15 +587,9 @@ impl HostProcessDescriptor {
         let key = key.into();
         let value = value.into();
 
-        validate_identifier(
-            &key,
-            "process property key",
-        )?;
+        validate_identifier(&key, "process property key")?;
 
-        validate_description(
-            &value,
-            "process property value",
-        )?;
+        validate_description(&value, "process property value")?;
 
         self.properties.insert(key, value);
 
@@ -749,15 +639,10 @@ pub struct HostFacilityId(String);
 
 impl HostFacilityId {
     /// Constructs a validated host facility identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "host facility identifier",
-        )?;
+        validate_identifier(&value, "host facility identifier")?;
 
         Ok(Self(value))
     }
@@ -770,10 +655,7 @@ impl HostFacilityId {
 }
 
 impl fmt::Display for HostFacilityId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -801,15 +683,10 @@ pub struct ExecutionInterfaceId(String);
 
 impl ExecutionInterfaceId {
     /// Constructs a validated execution-interface identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "execution interface identifier",
-        )?;
+        validate_identifier(&value, "execution interface identifier")?;
 
         Ok(Self(value))
     }
@@ -822,10 +699,7 @@ impl ExecutionInterfaceId {
 }
 
 impl fmt::Display for ExecutionInterfaceId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -878,10 +752,7 @@ impl HostFacilityDescriptor {
     /// The availability value must come from the supplying platform
     /// implementation or another explicitly trusted source.
     #[must_use]
-    pub fn new(
-        id: HostFacilityId,
-        availability: HostAvailability,
-    ) -> Self {
+    pub fn new(id: HostFacilityId, availability: HostAvailability) -> Self {
         Self {
             id,
             availability,
@@ -893,16 +764,10 @@ impl HostFacilityDescriptor {
     /// Adds an opaque reference to external availability evidence.
     ///
     /// This module does not authenticate or verify that evidence.
-    pub fn with_evidence_reference(
-        mut self,
-        reference: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_evidence_reference(mut self, reference: impl Into<String>) -> ZurResult<Self> {
         let reference = reference.into();
 
-        validate_description(
-            &reference,
-            "host facility evidence reference",
-        )?;
+        validate_description(&reference, "host facility evidence reference")?;
 
         self.evidence_reference = Some(reference);
 
@@ -918,15 +783,9 @@ impl HostFacilityDescriptor {
         let key = key.into();
         let value = value.into();
 
-        validate_identifier(
-            &key,
-            "host facility property key",
-        )?;
+        validate_identifier(&key, "host facility property key")?;
 
-        validate_description(
-            &value,
-            "host facility property value",
-        )?;
+        validate_description(&value, "host facility property value")?;
 
         self.properties.insert(key, value);
 
@@ -984,10 +843,7 @@ pub struct ExecutionInterfaceDescriptor {
 impl ExecutionInterfaceDescriptor {
     /// Constructs an execution-interface descriptor.
     #[must_use]
-    pub fn new(
-        id: ExecutionInterfaceId,
-        availability: HostAvailability,
-    ) -> Self {
+    pub fn new(id: ExecutionInterfaceId, availability: HostAvailability) -> Self {
         Self {
             id,
             availability,
@@ -998,16 +854,10 @@ impl ExecutionInterfaceDescriptor {
     }
 
     /// Sets the external execution-interface contract reference.
-    pub fn with_contract_reference(
-        mut self,
-        reference: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_contract_reference(mut self, reference: impl Into<String>) -> ZurResult<Self> {
         let reference = reference.into();
 
-        validate_identifier(
-            &reference,
-            "execution interface contract reference",
-        )?;
+        validate_identifier(&reference, "execution interface contract reference")?;
 
         self.contract_reference = Some(reference);
 
@@ -1015,16 +865,10 @@ impl ExecutionInterfaceDescriptor {
     }
 
     /// Sets the external availability evidence reference.
-    pub fn with_evidence_reference(
-        mut self,
-        reference: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_evidence_reference(mut self, reference: impl Into<String>) -> ZurResult<Self> {
         let reference = reference.into();
 
-        validate_description(
-            &reference,
-            "execution interface evidence reference",
-        )?;
+        validate_description(&reference, "execution interface evidence reference")?;
 
         self.evidence_reference = Some(reference);
 
@@ -1040,15 +884,9 @@ impl ExecutionInterfaceDescriptor {
         let key = key.into();
         let value = value.into();
 
-        validate_identifier(
-            &key,
-            "execution interface property key",
-        )?;
+        validate_identifier(&key, "execution interface property key")?;
 
-        validate_description(
-            &value,
-            "execution interface property value",
-        )?;
+        validate_description(&value, "execution interface property value")?;
 
         self.properties.insert(key, value);
 
@@ -1096,15 +934,10 @@ pub struct HostAttributeKey(String);
 
 impl HostAttributeKey {
     /// Constructs a validated attribute key.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "host attribute key",
-        )?;
+        validate_identifier(&value, "host attribute key")?;
 
         Ok(Self(value))
     }
@@ -1117,10 +950,7 @@ impl HostAttributeKey {
 }
 
 impl fmt::Display for HostAttributeKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -1154,28 +984,17 @@ pub struct HostEnvironment {
 
     process: Option<HostProcessDescriptor>,
 
-    facilities: BTreeMap<
-        HostFacilityId,
-        HostFacilityDescriptor,
-    >,
+    facilities: BTreeMap<HostFacilityId, HostFacilityDescriptor>,
 
-    execution_interfaces: BTreeMap<
-        ExecutionInterfaceId,
-        ExecutionInterfaceDescriptor,
-    >,
+    execution_interfaces: BTreeMap<ExecutionInterfaceId, ExecutionInterfaceDescriptor>,
 
-    attributes: BTreeMap<
-        HostAttributeKey,
-        String,
-    >,
+    attributes: BTreeMap<HostAttributeKey, String>,
 }
 
 impl HostEnvironment {
     /// Creates a builder for a host environment.
     #[must_use]
-    pub fn builder(
-        platform: HostPlatformDescriptor,
-    ) -> HostEnvironmentBuilder {
+    pub fn builder(platform: HostPlatformDescriptor) -> HostEnvironmentBuilder {
         HostEnvironmentBuilder::new(platform)
     }
 
@@ -1193,18 +1012,13 @@ impl HostEnvironment {
 
     /// Returns all host facility descriptors.
     #[must_use]
-    pub fn facilities(
-        &self,
-    ) -> &BTreeMap<HostFacilityId, HostFacilityDescriptor> {
+    pub fn facilities(&self) -> &BTreeMap<HostFacilityId, HostFacilityDescriptor> {
         &self.facilities
     }
 
     /// Returns a host facility by identity.
     #[must_use]
-    pub fn facility(
-        &self,
-        id: &HostFacilityId,
-    ) -> Option<&HostFacilityDescriptor> {
+    pub fn facility(&self, id: &HostFacilityId) -> Option<&HostFacilityDescriptor> {
         self.facilities.get(id)
     }
 
@@ -1212,10 +1026,7 @@ impl HostEnvironment {
     #[must_use]
     pub fn execution_interfaces(
         &self,
-    ) -> &BTreeMap<
-        ExecutionInterfaceId,
-        ExecutionInterfaceDescriptor,
-    > {
+    ) -> &BTreeMap<ExecutionInterfaceId, ExecutionInterfaceDescriptor> {
         &self.execution_interfaces
     }
 
@@ -1230,18 +1041,13 @@ impl HostEnvironment {
 
     /// Returns all host attributes.
     #[must_use]
-    pub fn attributes(
-        &self,
-    ) -> &BTreeMap<HostAttributeKey, String> {
+    pub fn attributes(&self) -> &BTreeMap<HostAttributeKey, String> {
         &self.attributes
     }
 
     /// Returns a host attribute by identity.
     #[must_use]
-    pub fn attribute(
-        &self,
-        key: &HostAttributeKey,
-    ) -> Option<&str> {
+    pub fn attribute(&self, key: &HostAttributeKey) -> Option<&str> {
         self.attributes.get(key).map(String::as_str)
     }
 
@@ -1251,15 +1057,9 @@ impl HostEnvironment {
     ///
     /// This does not establish workload feasibility.
     #[must_use]
-    pub fn reports_facility_available(
-        &self,
-        id: &HostFacilityId,
-    ) -> bool {
+    pub fn reports_facility_available(&self, id: &HostFacilityId) -> bool {
         self.facility(id)
-            .is_some_and(|facility| {
-                facility.availability()
-                    == HostAvailability::Available
-            })
+            .is_some_and(|facility| facility.availability() == HostAvailability::Available)
     }
 
     /// Returns whether the environment reports an execution interface
@@ -1269,15 +1069,9 @@ impl HostEnvironment {
     ///
     /// This does not establish artifact compatibility or execution success.
     #[must_use]
-    pub fn reports_interface_available(
-        &self,
-        id: &ExecutionInterfaceId,
-    ) -> bool {
+    pub fn reports_interface_available(&self, id: &ExecutionInterfaceId) -> bool {
         self.execution_interface(id)
-            .is_some_and(|interface| {
-                interface.availability()
-                    == HostAvailability::Available
-            })
+            .is_some_and(|interface| interface.availability() == HostAvailability::Available)
     }
 
     /// Returns the number of registered host facilities.
@@ -1318,28 +1112,17 @@ pub struct HostEnvironmentBuilder {
 
     process: Option<HostProcessDescriptor>,
 
-    facilities: BTreeMap<
-        HostFacilityId,
-        HostFacilityDescriptor,
-    >,
+    facilities: BTreeMap<HostFacilityId, HostFacilityDescriptor>,
 
-    execution_interfaces: BTreeMap<
-        ExecutionInterfaceId,
-        ExecutionInterfaceDescriptor,
-    >,
+    execution_interfaces: BTreeMap<ExecutionInterfaceId, ExecutionInterfaceDescriptor>,
 
-    attributes: BTreeMap<
-        HostAttributeKey,
-        String,
-    >,
+    attributes: BTreeMap<HostAttributeKey, String>,
 }
 
 impl HostEnvironmentBuilder {
     /// Creates a builder for the supplied platform.
     #[must_use]
-    pub fn new(
-        platform: HostPlatformDescriptor,
-    ) -> Self {
+    pub fn new(platform: HostPlatformDescriptor) -> Self {
         Self {
             platform,
             process: None,
@@ -1353,10 +1136,7 @@ impl HostEnvironmentBuilder {
     ///
     /// Replacing process metadata is explicit.
     #[must_use]
-    pub fn with_process(
-        mut self,
-        process: HostProcessDescriptor,
-    ) -> Self {
+    pub fn with_process(mut self, process: HostProcessDescriptor) -> Self {
         self.process = Some(process);
         self
     }
@@ -1364,18 +1144,13 @@ impl HostEnvironmentBuilder {
     /// Registers a host facility descriptor.
     ///
     /// Duplicate identities are rejected rather than silently overwritten.
-    pub fn with_facility(
-        mut self,
-        facility: HostFacilityDescriptor,
-    ) -> ZurResult<Self> {
+    pub fn with_facility(mut self, facility: HostFacilityDescriptor) -> ZurResult<Self> {
         let id = facility.id().clone();
 
         if self.facilities.contains_key(&id) {
-            return Err(host_error(
-                format!(
-                    "duplicate host facility identity `{id}`"
-                ),
-            ));
+            return Err(host_error(format!(
+                "duplicate host facility identity `{id}`"
+            )));
         }
 
         self.facilities.insert(id, facility);
@@ -1393,11 +1168,9 @@ impl HostEnvironmentBuilder {
         let id = interface.id().clone();
 
         if self.execution_interfaces.contains_key(&id) {
-            return Err(host_error(
-                format!(
-                    "duplicate execution interface identity `{id}`"
-                ),
-            ));
+            return Err(host_error(format!(
+                "duplicate execution interface identity `{id}`"
+            )));
         }
 
         self.execution_interfaces.insert(id, interface);
@@ -1415,17 +1188,10 @@ impl HostEnvironmentBuilder {
     ) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_description(
-            &value,
-            "host environment attribute",
-        )?;
+        validate_description(&value, "host environment attribute")?;
 
         if self.attributes.contains_key(&key) {
-            return Err(host_error(
-                format!(
-                    "duplicate host attribute key `{key}`"
-                ),
-            ));
+            return Err(host_error(format!("duplicate host attribute key `{key}`")));
         }
 
         self.attributes.insert(key, value);
@@ -1457,58 +1223,34 @@ mod tests {
     use super::*;
 
     fn platform() -> HostPlatformDescriptor {
-        HostPlatformDescriptor::from_id(
-            "org.example.host",
-        )
-        .expect("valid platform")
+        HostPlatformDescriptor::from_id("org.example.host").expect("valid platform")
     }
 
     #[test]
     fn creates_open_world_platform_identity() {
-        let id = HostPlatformId::new(
-            "vendor.future-platform",
-        )
-        .expect("valid identity");
+        let id = HostPlatformId::new("vendor.future-platform").expect("valid identity");
 
-        assert_eq!(
-            id.as_str(),
-            "vendor.future-platform"
-        );
+        assert_eq!(id.as_str(), "vendor.future-platform");
     }
 
     #[test]
     fn rejects_invalid_platform_identity() {
-        assert!(
-            HostPlatformId::new("").is_err()
-        );
+        assert!(HostPlatformId::new("").is_err());
 
-        assert!(
-            HostPlatformId::new("invalid").is_err()
-        );
+        assert!(HostPlatformId::new("invalid").is_err());
 
-        assert!(
-            HostPlatformId::new("vendor..platform").is_err()
-        );
+        assert!(HostPlatformId::new("vendor..platform").is_err());
     }
 
     #[test]
     fn preserves_unknown_platform_information() {
         let descriptor = platform();
 
-        assert_eq!(
-            descriptor.operating_system(),
-            None
-        );
+        assert_eq!(descriptor.operating_system(), None);
 
-        assert_eq!(
-            descriptor.architecture(),
-            None
-        );
+        assert_eq!(descriptor.architecture(), None);
 
-        assert_eq!(
-            descriptor.abi(),
-            None
-        );
+        assert_eq!(descriptor.abi(), None);
     }
 
     #[test]
@@ -1524,25 +1266,14 @@ mod tests {
             .expect("ABI")
             .with_abi_version("example-abi-version")
             .expect("ABI version")
-            .with_target_triple(
-                "aarch64-unknown-linux-gnu",
-            )
+            .with_target_triple("aarch64-unknown-linux-gnu")
             .expect("target triple");
 
-        assert_eq!(
-            descriptor.operating_system(),
-            Some("linux")
-        );
+        assert_eq!(descriptor.operating_system(), Some("linux"));
 
-        assert_eq!(
-            descriptor.architecture(),
-            Some("aarch64")
-        );
+        assert_eq!(descriptor.architecture(), Some("aarch64"));
 
-        assert_eq!(
-            descriptor.abi(),
-            Some("gnu")
-        );
+        assert_eq!(descriptor.abi(), Some("gnu"));
 
         assert_eq!(
             descriptor.target_triple(),
@@ -1552,33 +1283,18 @@ mod tests {
 
     #[test]
     fn creates_process_descriptor_without_os_assumptions() {
-        let process = HostProcessDescriptor::new(
-            "host.freestanding",
-        )
-        .expect("process model");
+        let process = HostProcessDescriptor::new("host.freestanding").expect("process model");
 
-        assert_eq!(
-            process.model(),
-            "host.freestanding"
-        );
+        assert_eq!(process.model(), "host.freestanding");
 
-        assert_eq!(
-            process.identity(),
-            None
-        );
+        assert_eq!(process.identity(), None);
     }
 
     #[test]
     fn accepts_extensible_host_facilities() {
-        let id = HostFacilityId::new(
-            "host.memory.virtual",
-        )
-        .expect("facility identity");
+        let id = HostFacilityId::new("host.memory.virtual").expect("facility identity");
 
-        let facility = HostFacilityDescriptor::new(
-            id,
-            HostAvailability::Available,
-        );
+        let facility = HostFacilityDescriptor::new(id, HostAvailability::Available);
 
         let environment = HostEnvironment::builder(platform())
             .with_facility(facility)
@@ -1586,23 +1302,15 @@ mod tests {
             .build()
             .expect("environment");
 
-        assert_eq!(
-            environment.facility_count(),
-            1
-        );
+        assert_eq!(environment.facility_count(), 1);
     }
 
     #[test]
     fn accepts_future_execution_interfaces() {
-        let id = ExecutionInterfaceId::new(
-            "future.photonics.execution",
-        )
-        .expect("interface identity");
+        let id =
+            ExecutionInterfaceId::new("future.photonics.execution").expect("interface identity");
 
-        let interface = ExecutionInterfaceDescriptor::new(
-            id,
-            HostAvailability::Available,
-        );
+        let interface = ExecutionInterfaceDescriptor::new(id, HostAvailability::Available);
 
         let environment = HostEnvironment::builder(platform())
             .with_execution_interface(interface)
@@ -1610,145 +1318,88 @@ mod tests {
             .build()
             .expect("environment");
 
-        assert_eq!(
-            environment.execution_interface_count(),
-            1
-        );
+        assert_eq!(environment.execution_interface_count(), 1);
     }
 
     #[test]
     fn unknown_availability_is_not_treated_as_available() {
-        let id = HostFacilityId::new(
-            "host.process.creation",
-        )
-        .expect("facility identity");
+        let id = HostFacilityId::new("host.process.creation").expect("facility identity");
 
         let environment = HostEnvironment::builder(platform())
-            .with_facility(
-                HostFacilityDescriptor::new(
-                    id.clone(),
-                    HostAvailability::Unknown,
-                ),
-            )
+            .with_facility(HostFacilityDescriptor::new(
+                id.clone(),
+                HostAvailability::Unknown,
+            ))
             .expect("registration")
             .build()
             .expect("environment");
 
-        assert!(
-            !environment.reports_facility_available(&id)
-        );
+        assert!(!environment.reports_facility_available(&id));
     }
 
     #[test]
     fn rejects_duplicate_facilities() {
-        let id = HostFacilityId::new(
-            "host.memory.virtual",
-        )
-        .expect("identity");
+        let id = HostFacilityId::new("host.memory.virtual").expect("identity");
 
-        let first = HostFacilityDescriptor::new(
-            id.clone(),
-            HostAvailability::Available,
-        );
+        let first = HostFacilityDescriptor::new(id.clone(), HostAvailability::Available);
 
-        let second = HostFacilityDescriptor::new(
-            id,
-            HostAvailability::Unavailable,
-        );
+        let second = HostFacilityDescriptor::new(id, HostAvailability::Unavailable);
 
         let builder = HostEnvironment::builder(platform())
             .with_facility(first)
             .expect("first registration");
 
-        assert!(
-            builder.with_facility(second).is_err()
-        );
+        assert!(builder.with_facility(second).is_err());
     }
 
     #[test]
     fn rejects_duplicate_execution_interfaces() {
-        let id = ExecutionInterfaceId::new(
-            "host.execution.native",
-        )
-        .expect("identity");
+        let id = ExecutionInterfaceId::new("host.execution.native").expect("identity");
 
-        let first = ExecutionInterfaceDescriptor::new(
-            id.clone(),
-            HostAvailability::Available,
-        );
+        let first = ExecutionInterfaceDescriptor::new(id.clone(), HostAvailability::Available);
 
-        let second = ExecutionInterfaceDescriptor::new(
-            id,
-            HostAvailability::Unavailable,
-        );
+        let second = ExecutionInterfaceDescriptor::new(id, HostAvailability::Unavailable);
 
         let builder = HostEnvironment::builder(platform())
             .with_execution_interface(first)
             .expect("first registration");
 
-        assert!(
-            builder.with_execution_interface(second).is_err()
-        );
+        assert!(builder.with_execution_interface(second).is_err());
     }
 
     #[test]
     fn rejects_duplicate_attributes() {
-        let key = HostAttributeKey::new(
-            "host.environment.region",
-        )
-        .expect("attribute key");
+        let key = HostAttributeKey::new("host.environment.region").expect("attribute key");
 
         let builder = HostEnvironment::builder(platform())
-            .with_attribute(
-                key.clone(),
-                "region-a",
-            )
+            .with_attribute(key.clone(), "region-a")
             .expect("first attribute");
 
-        assert!(
-            builder.with_attribute(
-                key,
-                "region-b",
-            ).is_err()
-        );
+        assert!(builder.with_attribute(key, "region-b",).is_err());
     }
 
     #[test]
     fn preserves_extensible_attributes() {
-        let key = HostAttributeKey::new(
-            "vendor.platform.configuration",
-        )
-        .expect("key");
+        let key = HostAttributeKey::new("vendor.platform.configuration").expect("key");
 
         let environment = HostEnvironment::builder(platform())
-            .with_attribute(
-                key.clone(),
-                "custom-value",
-            )
+            .with_attribute(key.clone(), "custom-value")
             .expect("attribute")
             .build()
             .expect("environment");
 
-        assert_eq!(
-            environment.attribute(&key),
-            Some("custom-value")
-        );
+        assert_eq!(environment.attribute(&key), Some("custom-value"));
     }
 
     #[test]
     fn does_not_infer_execution_interface_availability() {
-        let id = ExecutionInterfaceId::new(
-            "host.execution.external",
-        )
-        .expect("identity");
+        let id = ExecutionInterfaceId::new("host.execution.external").expect("identity");
 
         let environment = HostEnvironment::builder(platform())
             .build()
             .expect("environment");
 
-        assert!(
-            !environment.reports_interface_available(&id)
-        );
+        assert!(!environment.reports_interface_available(&id));
     }
 
     #[test]
@@ -1756,41 +1407,24 @@ mod tests {
         let mut builder = HostEnvironment::builder(platform());
 
         for index in 0..512 {
-            let id = HostFacilityId::new(
-                format!("extension.facility_{index}"),
-            )
-            .expect("facility identity");
+            let id = HostFacilityId::new(format!("extension.facility_{index}"))
+                .expect("facility identity");
 
             builder = builder
-                .with_facility(
-                    HostFacilityDescriptor::new(
-                        id,
-                        HostAvailability::Unknown,
-                    ),
-                )
+                .with_facility(HostFacilityDescriptor::new(id, HostAvailability::Unknown))
                 .expect("registration");
         }
 
-        let environment = builder.build()
-            .expect("environment");
+        let environment = builder.build().expect("environment");
 
-        assert_eq!(
-            environment.facility_count(),
-            512
-        );
+        assert_eq!(environment.facility_count(), 512);
     }
 
     #[test]
     fn supports_future_computing_domains() {
-        let id = ExecutionInterfaceId::new(
-            "future.photonic.execution",
-        )
-        .expect("future interface");
+        let id = ExecutionInterfaceId::new("future.photonic.execution").expect("future interface");
 
-        let interface = ExecutionInterfaceDescriptor::new(
-            id,
-            HostAvailability::Unknown,
-        );
+        let interface = ExecutionInterfaceDescriptor::new(id, HostAvailability::Unknown);
 
         let environment = HostEnvironment::builder(platform())
             .with_execution_interface(interface)
@@ -1798,10 +1432,7 @@ mod tests {
             .build()
             .expect("environment");
 
-        assert_eq!(
-            environment.execution_interface_count(),
-            1
-        );
+        assert_eq!(environment.execution_interface_count(), 1);
     }
 
     #[test]

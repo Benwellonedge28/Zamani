@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -57,12 +56,10 @@
 use std::error::Error;
 use std::fmt;
 use std::num::NonZeroUsize;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
 use std::sync::{
-    Barrier, BarrierWaitResult, Condvar, LockResult, Mutex, MutexGuard, OnceLock,
-    PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, WaitTimeoutResult,
-};
-use std::sync::atomic::{
-    AtomicBool, AtomicUsize, Ordering as AtomicOrdering,
+    Barrier, BarrierWaitResult, Condvar, LockResult, Mutex, MutexGuard, OnceLock, PoisonError,
+    RwLock, RwLockReadGuard, RwLockWriteGuard, WaitTimeoutResult,
 };
 use std::time::Duration;
 
@@ -238,9 +235,7 @@ pub enum SynchronizationError {
 impl fmt::Display for SynchronizationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::LockPoisoned => {
-                f.write_str("synchronization lock is poisoned")
-            }
+            Self::LockPoisoned => f.write_str("synchronization lock is poisoned"),
             Self::InvalidMemoryOrder { operation, order } => {
                 write!(f, "memory order {order:?} is invalid for {operation}")
             }
@@ -294,15 +289,11 @@ impl<T> SyncMutex<T> {
         self.inner.lock().map_err(map_poison)
     }
 
-    pub fn try_lock(
-        &self,
-    ) -> Result<Option<MutexGuard<'_, T>>, SynchronizationError> {
+    pub fn try_lock(&self) -> Result<Option<MutexGuard<'_, T>>, SynchronizationError> {
         match self.inner.try_lock() {
             Ok(guard) => Ok(Some(guard)),
             Err(std::sync::TryLockError::WouldBlock) => Ok(None),
-            Err(std::sync::TryLockError::Poisoned(_)) => {
-                Err(SynchronizationError::LockPoisoned)
-            }
+            Err(std::sync::TryLockError::Poisoned(_)) => Err(SynchronizationError::LockPoisoned),
         }
     }
 
@@ -344,27 +335,19 @@ impl<T> SyncRwLock<T> {
         self.inner.write().map_err(map_poison)
     }
 
-    pub fn try_read(
-        &self,
-    ) -> Result<Option<RwLockReadGuard<'_, T>>, SynchronizationError> {
+    pub fn try_read(&self) -> Result<Option<RwLockReadGuard<'_, T>>, SynchronizationError> {
         match self.inner.try_read() {
             Ok(guard) => Ok(Some(guard)),
             Err(std::sync::TryLockError::WouldBlock) => Ok(None),
-            Err(std::sync::TryLockError::Poisoned(_)) => {
-                Err(SynchronizationError::LockPoisoned)
-            }
+            Err(std::sync::TryLockError::Poisoned(_)) => Err(SynchronizationError::LockPoisoned),
         }
     }
 
-    pub fn try_write(
-        &self,
-    ) -> Result<Option<RwLockWriteGuard<'_, T>>, SynchronizationError> {
+    pub fn try_write(&self) -> Result<Option<RwLockWriteGuard<'_, T>>, SynchronizationError> {
         match self.inner.try_write() {
             Ok(guard) => Ok(Some(guard)),
             Err(std::sync::TryLockError::WouldBlock) => Ok(None),
-            Err(std::sync::TryLockError::Poisoned(_)) => {
-                Err(SynchronizationError::LockPoisoned)
-            }
+            Err(std::sync::TryLockError::Poisoned(_)) => Err(SynchronizationError::LockPoisoned),
         }
     }
 
@@ -419,8 +402,10 @@ impl SyncCondvar {
         guard: MutexGuard<'a, T>,
         timeout: Duration,
     ) -> Result<(MutexGuard<'a, T>, bool), SynchronizationError> {
-        let (guard, result): (MutexGuard<'a, T>, WaitTimeoutResult) =
-            self.inner.wait_timeout(guard, timeout).map_err(map_poison)?;
+        let (guard, result): (MutexGuard<'a, T>, WaitTimeoutResult) = self
+            .inner
+            .wait_timeout(guard, timeout)
+            .map_err(map_poison)?;
         Ok((guard, result.timed_out()))
     }
 }
@@ -441,9 +426,7 @@ pub struct SyncBarrier {
 }
 
 impl SyncBarrier {
-    pub fn new(
-        participants: NonZeroUsize,
-    ) -> Result<Self, SynchronizationError> {
+    pub fn new(participants: NonZeroUsize) -> Result<Self, SynchronizationError> {
         Ok(Self {
             participants,
             inner: Barrier::new(participants.get()),
@@ -536,11 +519,7 @@ impl SyncAtomicBool {
         Ok(self.inner.load(order.to_rust()))
     }
 
-    pub fn store(
-        &self,
-        value: bool,
-        order: MemoryOrder,
-    ) -> Result<(), SynchronizationError> {
+    pub fn store(&self, value: bool, order: MemoryOrder) -> Result<(), SynchronizationError> {
         if !order.is_valid_for_store() {
             return Err(SynchronizationError::InvalidMemoryOrder {
                 operation: "atomic store",
@@ -551,11 +530,7 @@ impl SyncAtomicBool {
         Ok(())
     }
 
-    pub fn swap(
-        &self,
-        value: bool,
-        order: MemoryOrder,
-    ) -> bool {
+    pub fn swap(&self, value: bool, order: MemoryOrder) -> bool {
         self.inner.swap(value, order.to_rust())
     }
 
@@ -567,12 +542,9 @@ impl SyncAtomicBool {
         failure: MemoryOrder,
     ) -> Result<Result<bool, bool>, SynchronizationError> {
         validate_compare_exchange_orders(success, failure)?;
-        Ok(self.inner.compare_exchange(
-            current,
-            new,
-            success.to_rust(),
-            failure.to_rust(),
-        ))
+        Ok(self
+            .inner
+            .compare_exchange(current, new, success.to_rust(), failure.to_rust()))
     }
 }
 
@@ -607,11 +579,7 @@ impl SyncAtomicUsize {
         Ok(self.inner.load(order.to_rust()))
     }
 
-    pub fn store(
-        &self,
-        value: usize,
-        order: MemoryOrder,
-    ) -> Result<(), SynchronizationError> {
+    pub fn store(&self, value: usize, order: MemoryOrder) -> Result<(), SynchronizationError> {
         if !order.is_valid_for_store() {
             return Err(SynchronizationError::InvalidMemoryOrder {
                 operation: "atomic store",
@@ -622,11 +590,7 @@ impl SyncAtomicUsize {
         Ok(())
     }
 
-    pub fn swap(
-        &self,
-        value: usize,
-        order: MemoryOrder,
-    ) -> usize {
+    pub fn swap(&self, value: usize, order: MemoryOrder) -> usize {
         self.inner.swap(value, order.to_rust())
     }
 
@@ -634,19 +598,11 @@ impl SyncAtomicUsize {
     ///
     /// Use `checked_fetch_add` when wrapping is not part of the intended
     /// counter semantics.
-    pub fn fetch_add_wrapping(
-        &self,
-        value: usize,
-        order: MemoryOrder,
-    ) -> usize {
+    pub fn fetch_add_wrapping(&self, value: usize, order: MemoryOrder) -> usize {
         self.inner.fetch_add(value, order.to_rust())
     }
 
-    pub fn fetch_sub_wrapping(
-        &self,
-        value: usize,
-        order: MemoryOrder,
-    ) -> usize {
+    pub fn fetch_sub_wrapping(&self, value: usize, order: MemoryOrder) -> usize {
         self.inner.fetch_sub(value, order.to_rust())
     }
 
@@ -654,15 +610,12 @@ impl SyncAtomicUsize {
     ///
     /// The update is atomic. On overflow, the value is left unchanged and
     /// `None` is returned.
-    pub fn checked_fetch_add(
-        &self,
-        value: usize,
-    ) -> Option<usize> {
-        self.inner.fetch_update(
-            AtomicOrdering::SeqCst,
-            AtomicOrdering::SeqCst,
-            |current| current.checked_add(value),
-        ).ok()
+    pub fn checked_fetch_add(&self, value: usize) -> Option<usize> {
+        self.inner
+            .fetch_update(AtomicOrdering::SeqCst, AtomicOrdering::SeqCst, |current| {
+                current.checked_add(value)
+            })
+            .ok()
     }
 
     pub fn compare_exchange(
@@ -673,12 +626,9 @@ impl SyncAtomicUsize {
         failure: MemoryOrder,
     ) -> Result<Result<usize, usize>, SynchronizationError> {
         validate_compare_exchange_orders(success, failure)?;
-        Ok(self.inner.compare_exchange(
-            current,
-            new,
-            success.to_rust(),
-            failure.to_rust(),
-        ))
+        Ok(self
+            .inner
+            .compare_exchange(current, new, success.to_rust(), failure.to_rust()))
     }
 }
 
@@ -687,12 +637,7 @@ fn validate_compare_exchange_orders(
     failure: MemoryOrder,
 ) -> Result<(), SynchronizationError> {
     if !success.is_valid_failure_order(failure) {
-        return Err(
-            SynchronizationError::InvalidCompareExchangeFailureOrder {
-                success,
-                failure,
-            },
-        );
+        return Err(SynchronizationError::InvalidCompareExchangeFailureOrder { success, failure });
     }
     Ok(())
 }
@@ -731,10 +676,7 @@ mod tests {
             true,
         );
 
-        assert_eq!(
-            result,
-            Err(SynchronizationError::MemoryOrderNotApplicable)
-        );
+        assert_eq!(result, Err(SynchronizationError::MemoryOrderNotApplicable));
     }
 
     #[test]
@@ -857,12 +799,7 @@ mod tests {
     fn compare_exchange_rejects_stronger_failure_order() {
         let atomic = SyncAtomicUsize::new(1);
         assert_eq!(
-            atomic.compare_exchange(
-                1,
-                2,
-                MemoryOrder::Release,
-                MemoryOrder::Acquire,
-            ),
+            atomic.compare_exchange(1, 2, MemoryOrder::Release, MemoryOrder::Acquire,),
             Err(SynchronizationError::InvalidCompareExchangeFailureOrder {
                 success: MemoryOrder::Release,
                 failure: MemoryOrder::Acquire,
@@ -874,19 +811,11 @@ mod tests {
     fn atomic_compare_exchange_updates_expected_value() {
         let atomic = SyncAtomicUsize::new(4);
         let result = atomic
-            .compare_exchange(
-                4,
-                8,
-                MemoryOrder::AcquireRelease,
-                MemoryOrder::Acquire,
-            )
+            .compare_exchange(4, 8, MemoryOrder::AcquireRelease, MemoryOrder::Acquire)
             .expect("valid ordering");
 
         assert_eq!(result, Ok(4));
-        assert_eq!(
-            atomic.load(MemoryOrder::Acquire),
-            Ok(8)
-        );
+        assert_eq!(atomic.load(MemoryOrder::Acquire), Ok(8));
     }
 
     #[test]

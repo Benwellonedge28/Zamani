@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -77,12 +76,10 @@ use core::fmt;
 use std::error::Error;
 
 use crate::hdl::memory::access::{
-    AddressOverlap, MemoryAccessOperation, MemoryAccessRequest, MemoryCollisionAssessment,
-    MemoryCollisionKind, analyze_collision,
+    analyze_collision, AddressOverlap, MemoryAccessOperation, MemoryAccessRequest,
+    MemoryCollisionAssessment, MemoryCollisionKind,
 };
-use crate::hdl::memory::model::{
-    HdlMemory, MemoryId, MemoryInitialization, MemoryPortId,
-};
+use crate::hdl::memory::model::{HdlMemory, MemoryId, MemoryInitialization, MemoryPortId};
 use crate::zuir::types::SymbolicExpression;
 
 /// Version of this module's in-memory behavioral contract.
@@ -309,7 +306,10 @@ pub enum MemorySemanticsError {
 impl fmt::Display for MemorySemanticsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MemoryIdentityMismatch { declared, requested } => write!(
+            Self::MemoryIdentityMismatch {
+                declared,
+                requested,
+            } => write!(
                 f,
                 "memory semantics for `{declared}` cannot be applied to access on `{requested}`"
             ),
@@ -368,9 +368,7 @@ impl MemorySemantics {
             let mut seen = std::collections::BTreeSet::new();
             for port in highest_first {
                 if !seen.insert(port) {
-                    return Err(MemorySemanticsError::DuplicatePriorityPort {
-                        port: port.clone(),
-                    });
+                    return Err(MemorySemanticsError::DuplicatePriorityPort { port: port.clone() });
                 }
             }
         }
@@ -498,9 +496,7 @@ impl MemorySemantics {
                     MemoryCollisionKind::ReadWrite => {
                         CollisionEffect::ReadValue(self.read_during_write)
                     }
-                    MemoryCollisionKind::WriteWrite => {
-                        self.write_write_effect(left, right)?
-                    }
+                    MemoryCollisionKind::WriteWrite => self.write_write_effect(left, right)?,
                 };
 
                 match overlap {
@@ -523,23 +519,17 @@ impl MemorySemantics {
             WriteCollisionPolicy::Reject => Ok(CollisionEffect::Rejected),
             WriteCollisionPolicy::Unspecified => Ok(CollisionEffect::Unspecified),
             WriteCollisionPolicy::PortPriority { highest_first } => {
-                let left_rank = highest_first
-                    .iter()
-                    .position(|port| port == left.port());
-                let right_rank = highest_first
-                    .iter()
-                    .position(|port| port == right.port());
+                let left_rank = highest_first.iter().position(|port| port == left.port());
+                let right_rank = highest_first.iter().position(|port| port == right.port());
 
-                let left_rank = left_rank.ok_or_else(|| {
-                    MemorySemanticsError::MissingPriorityPort {
+                let left_rank =
+                    left_rank.ok_or_else(|| MemorySemanticsError::MissingPriorityPort {
                         port: left.port().clone(),
-                    }
-                })?;
-                let right_rank = right_rank.ok_or_else(|| {
-                    MemorySemanticsError::MissingPriorityPort {
+                    })?;
+                let right_rank =
+                    right_rank.ok_or_else(|| MemorySemanticsError::MissingPriorityPort {
                         port: right.port().clone(),
-                    }
-                })?;
+                    })?;
 
                 if left_rank < right_rank {
                     Ok(CollisionEffect::WriteWinner(left.port().clone()))
@@ -603,6 +593,9 @@ mod tests {
 
     #[test]
     fn explicit_write_policies_remain_distinct() {
-        assert_ne!(WriteCollisionPolicy::Reject, WriteCollisionPolicy::Unspecified);
+        assert_ne!(
+            WriteCollisionPolicy::Reject,
+            WriteCollisionPolicy::Unspecified
+        );
     }
 }

@@ -313,8 +313,7 @@ use std::fmt;
 // =============================================================================
 
 /// Stable schema identifier.
-pub const RESULT_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.result";
+pub const RESULT_SCHEMA_ID: &str = "zamani.quantum.hardware.result";
 
 /// Semantic version of the canonical result schema.
 ///
@@ -472,7 +471,8 @@ impl Complex64 {
 
     /// Returns squared magnitude.
     pub fn norm_squared(self) -> f64 {
-        self.real.mul_add(self.real, self.imaginary * self.imaginary)
+        self.real
+            .mul_add(self.real, self.imaginary * self.imaginary)
     }
 
     /// Returns magnitude.
@@ -509,9 +509,7 @@ pub struct MeasurementCounts {
 
 impl MeasurementCounts {
     /// Creates a validated count distribution.
-    pub fn new(
-        counts: BTreeMap<String, u64>,
-    ) -> Result<Self, ResultError> {
+    pub fn new(counts: BTreeMap<String, u64>) -> Result<Self, ResultError> {
         if counts.len() > MAX_MEASUREMENT_OUTCOMES {
             return Err(ResultError::CollectionLimitExceeded {
                 collection: "measurement_counts",
@@ -524,9 +522,9 @@ impl MeasurementCounts {
         for (outcome, count) in &counts {
             validate_measurement_outcome(outcome)?;
 
-            total = total.checked_add(*count).ok_or(
-                ResultError::ShotCountOverflow,
-            )?;
+            total = total
+                .checked_add(*count)
+                .ok_or(ResultError::ShotCountOverflow)?;
         }
 
         Ok(Self {
@@ -544,18 +542,12 @@ impl MeasurementCounts {
     }
 
     /// Adds one outcome count.
-    pub fn insert(
-        &mut self,
-        outcome: impl Into<String>,
-        count: u64,
-    ) -> Result<(), ResultError> {
+    pub fn insert(&mut self, outcome: impl Into<String>, count: u64) -> Result<(), ResultError> {
         let outcome = outcome.into();
 
         validate_measurement_outcome(&outcome)?;
 
-        if !self.counts.contains_key(&outcome)
-            && self.counts.len() >= MAX_MEASUREMENT_OUTCOMES
-        {
+        if !self.counts.contains_key(&outcome) && self.counts.len() >= MAX_MEASUREMENT_OUTCOMES {
             return Err(ResultError::CollectionLimitExceeded {
                 collection: "measurement_counts",
                 maximum: MAX_MEASUREMENT_OUTCOMES,
@@ -600,9 +592,7 @@ impl MeasurementCounts {
     }
 
     /// Converts counts to probabilities.
-    pub fn probabilities(
-        &self,
-    ) -> Result<ProbabilityDistribution, ResultError> {
+    pub fn probabilities(&self) -> Result<ProbabilityDistribution, ResultError> {
         if self.total_shots == 0 {
             return Ok(ProbabilityDistribution::empty());
         }
@@ -611,10 +601,7 @@ impl MeasurementCounts {
         let mut probabilities = BTreeMap::new();
 
         for (outcome, count) in &self.counts {
-            probabilities.insert(
-                outcome.clone(),
-                *count as f64 / denominator,
-            );
+            probabilities.insert(outcome.clone(), *count as f64 / denominator);
         }
 
         ProbabilityDistribution::new(probabilities)
@@ -633,9 +620,7 @@ pub struct ProbabilityDistribution {
 
 impl ProbabilityDistribution {
     /// Creates a validated probability distribution.
-    pub fn new(
-        probabilities: BTreeMap<String, f64>,
-    ) -> Result<Self, ResultError> {
+    pub fn new(probabilities: BTreeMap<String, f64>) -> Result<Self, ResultError> {
         if probabilities.len() > MAX_MEASUREMENT_OUTCOMES {
             return Err(ResultError::CollectionLimitExceeded {
                 collection: "probabilities",
@@ -653,12 +638,8 @@ impl ProbabilityDistribution {
             total += *probability;
         }
 
-        if !probabilities.is_empty()
-            && (total - 1.0).abs() > PROBABILITY_NORMALIZATION_TOLERANCE
-        {
-            return Err(ResultError::ProbabilityNotNormalized {
-                total,
-            });
+        if !probabilities.is_empty() && (total - 1.0).abs() > PROBABILITY_NORMALIZATION_TOLERANCE {
+            return Err(ResultError::ProbabilityNotNormalized { total });
         }
 
         Ok(Self { probabilities })
@@ -772,14 +753,8 @@ pub struct ExpectationValue {
 
 impl ExpectationValue {
     /// Creates a validated expectation value.
-    pub fn new(
-        observable: impl Into<String>,
-        value: f64,
-    ) -> Result<Self, ResultError> {
-        let observable = validate_named_value(
-            "observable",
-            observable.into(),
-        )?;
+    pub fn new(observable: impl Into<String>, value: f64) -> Result<Self, ResultError> {
+        let observable = validate_named_value("observable", observable.into())?;
 
         validate_finite(value)?;
 
@@ -791,10 +766,7 @@ impl ExpectationValue {
     }
 
     /// Adds a validated standard error.
-    pub fn with_standard_error(
-        mut self,
-        standard_error: f64,
-    ) -> Result<Self, ResultError> {
+    pub fn with_standard_error(mut self, standard_error: f64) -> Result<Self, ResultError> {
         if !standard_error.is_finite() || standard_error < 0.0 {
             return Err(ResultError::InvalidStandardError);
         }
@@ -820,9 +792,7 @@ impl ExpectationValues {
     }
 
     /// Creates a validated collection.
-    pub fn new(
-        values: Vec<ExpectationValue>,
-    ) -> Result<Self, ResultError> {
+    pub fn new(values: Vec<ExpectationValue>) -> Result<Self, ResultError> {
         if values.len() > MAX_OBSERVABLES {
             return Err(ResultError::CollectionLimitExceeded {
                 collection: "expectation_values",
@@ -842,13 +812,8 @@ impl ExpectationValues {
     }
 
     /// Inserts an expectation value.
-    pub fn insert(
-        &mut self,
-        value: ExpectationValue,
-    ) -> Result<(), ResultError> {
-        if !self.values.contains_key(&value.observable)
-            && self.values.len() >= MAX_OBSERVABLES
-        {
+    pub fn insert(&mut self, value: ExpectationValue) -> Result<(), ResultError> {
+        if !self.values.contains_key(&value.observable) && self.values.len() >= MAX_OBSERVABLES {
             return Err(ResultError::CollectionLimitExceeded {
                 collection: "expectation_values",
                 maximum: MAX_OBSERVABLES,
@@ -898,19 +863,10 @@ pub struct Amplitude {
 
 impl Amplitude {
     /// Creates a validated amplitude.
-    pub fn new(
-        basis_state: impl Into<String>,
-        value: Complex64,
-    ) -> Result<Self, ResultError> {
-        let basis_state = validate_named_value(
-            "basis_state",
-            basis_state.into(),
-        )?;
+    pub fn new(basis_state: impl Into<String>, value: Complex64) -> Result<Self, ResultError> {
+        let basis_state = validate_named_value("basis_state", basis_state.into())?;
 
-        Ok(Self {
-            basis_state,
-            value,
-        })
+        Ok(Self { basis_state, value })
     }
 }
 
@@ -922,9 +878,7 @@ pub struct Amplitudes {
 
 impl Amplitudes {
     /// Creates an amplitude collection.
-    pub fn new(
-        values: Vec<Amplitude>,
-    ) -> Result<Self, ResultError> {
+    pub fn new(values: Vec<Amplitude>) -> Result<Self, ResultError> {
         if values.len() > MAX_AMPLITUDES {
             return Err(ResultError::CollectionLimitExceeded {
                 collection: "amplitudes",
@@ -998,10 +952,7 @@ pub struct StateVector {
 
 impl StateVector {
     /// Creates a validated state vector.
-    pub fn new(
-        qubit_count: usize,
-        amplitudes: Vec<Complex64>,
-    ) -> Result<Self, ResultError> {
+    pub fn new(qubit_count: usize, amplitudes: Vec<Complex64>) -> Result<Self, ResultError> {
         let expected = checked_power_of_two(qubit_count)?;
 
         if expected != amplitudes.len() {
@@ -1078,10 +1029,7 @@ pub struct DensityMatrix {
 
 impl DensityMatrix {
     /// Creates a validated density matrix.
-    pub fn new(
-        qubit_count: usize,
-        elements: Vec<Complex64>,
-    ) -> Result<Self, ResultError> {
+    pub fn new(qubit_count: usize, elements: Vec<Complex64>) -> Result<Self, ResultError> {
         let dimension = checked_power_of_two(qubit_count)?;
 
         let expected_elements = dimension
@@ -1129,18 +1077,12 @@ impl DensityMatrix {
     }
 
     /// Returns an element by row and column.
-    pub fn get(
-        &self,
-        row: usize,
-        column: usize,
-    ) -> Option<Complex64> {
+    pub fn get(&self, row: usize, column: usize) -> Option<Complex64> {
         if row >= self.dimension || column >= self.dimension {
             return None;
         }
 
-        self.elements
-            .get(row * self.dimension + column)
-            .copied()
+        self.elements.get(row * self.dimension + column).copied()
     }
 
     /// Validates Hermiticity and unit trace.
@@ -1150,18 +1092,12 @@ impl DensityMatrix {
     pub fn validate(&self) -> Result<(), ResultError> {
         for row in 0..self.dimension {
             for column in 0..self.dimension {
-                let a = self
-                    .get(row, column)
-                    .ok_or(ResultError::MatrixIndexError)?;
+                let a = self.get(row, column).ok_or(ResultError::MatrixIndexError)?;
 
-                let b = self
-                    .get(column, row)
-                    .ok_or(ResultError::MatrixIndexError)?;
+                let b = self.get(column, row).ok_or(ResultError::MatrixIndexError)?;
 
-                if (a.real - b.real).abs()
-                    > STATE_NORMALIZATION_TOLERANCE
-                    || (a.imaginary + b.imaginary).abs()
-                        > STATE_NORMALIZATION_TOLERANCE
+                if (a.real - b.real).abs() > STATE_NORMALIZATION_TOLERANCE
+                    || (a.imaginary + b.imaginary).abs() > STATE_NORMALIZATION_TOLERANCE
                 {
                     return Err(ResultError::DensityMatrixNotHermitian);
                 }
@@ -1175,9 +1111,7 @@ impl DensityMatrix {
                 .get(index, index)
                 .ok_or(ResultError::MatrixIndexError)?;
 
-            if diagonal.imaginary.abs()
-                > STATE_NORMALIZATION_TOLERANCE
-            {
+            if diagonal.imaginary.abs() > STATE_NORMALIZATION_TOLERANCE {
                 return Err(ResultError::DensityMatrixInvalidTrace);
             }
 
@@ -1185,9 +1119,7 @@ impl DensityMatrix {
         }
 
         if (trace - 1.0).abs() > STATE_NORMALIZATION_TOLERANCE {
-            return Err(ResultError::DensityMatrixTraceInvalid {
-                trace,
-            });
+            return Err(ResultError::DensityMatrixTraceInvalid { trace });
         }
 
         Ok(())
@@ -1210,10 +1142,7 @@ pub struct ClassicalRegister {
 
 impl ClassicalRegister {
     /// Creates a validated register.
-    pub fn new(
-        name: impl Into<String>,
-        values: Vec<u64>,
-    ) -> Result<Self, ResultError> {
+    pub fn new(name: impl Into<String>, values: Vec<u64>) -> Result<Self, ResultError> {
         if values.len() > MAX_CLASSICAL_REGISTER_VALUES {
             return Err(ResultError::CollectionLimitExceeded {
                 collection: "classical_register",
@@ -1221,10 +1150,7 @@ impl ClassicalRegister {
             });
         }
 
-        let name = validate_named_value(
-            "classical_register",
-            name.into(),
-        )?;
+        let name = validate_named_value("classical_register", name.into())?;
 
         Ok(Self { name, values })
     }
@@ -1245,10 +1171,7 @@ impl ClassicalRegisters {
     }
 
     /// Inserts a register.
-    pub fn insert(
-        &mut self,
-        register: ClassicalRegister,
-    ) -> Result<(), ResultError> {
+    pub fn insert(&mut self, register: ClassicalRegister) -> Result<(), ResultError> {
         if self
             .registers
             .insert(register.name.clone(), register)
@@ -1261,9 +1184,7 @@ impl ClassicalRegisters {
     }
 
     /// Returns registers.
-    pub fn as_map(
-        &self,
-    ) -> &BTreeMap<String, ClassicalRegister> {
+    pub fn as_map(&self) -> &BTreeMap<String, ClassicalRegister> {
         &self.registers
     }
 
@@ -1332,12 +1253,8 @@ pub struct AnalogObservable {
 
 impl AnalogObservable {
     /// Creates an analog observable.
-    pub fn new(
-        name: impl Into<String>,
-        value: f64,
-    ) -> Result<Self, ResultError> {
-        let name =
-            validate_named_value("analog_observable", name.into())?;
+    pub fn new(name: impl Into<String>, value: f64) -> Result<Self, ResultError> {
+        let name = validate_named_value("analog_observable", name.into())?;
 
         validate_finite(value)?;
 
@@ -1350,10 +1267,7 @@ impl AnalogObservable {
     }
 
     /// Sets uncertainty.
-    pub fn with_uncertainty(
-        mut self,
-        uncertainty: f64,
-    ) -> Result<Self, ResultError> {
+    pub fn with_uncertainty(mut self, uncertainty: f64) -> Result<Self, ResultError> {
         if !uncertainty.is_finite() || uncertainty < 0.0 {
             return Err(ResultError::InvalidStandardError);
         }
@@ -1364,14 +1278,8 @@ impl AnalogObservable {
     }
 
     /// Sets the unit.
-    pub fn with_unit(
-        mut self,
-        unit: impl Into<String>,
-    ) -> Result<Self, ResultError> {
-        self.unit = Some(validate_named_value(
-            "unit",
-            unit.into(),
-        )?);
+    pub fn with_unit(mut self, unit: impl Into<String>) -> Result<Self, ResultError> {
+        self.unit = Some(validate_named_value("unit", unit.into())?);
 
         Ok(self)
     }
@@ -1429,9 +1337,7 @@ pub struct AnnealingResults {
 
 impl AnnealingResults {
     /// Creates validated annealing results.
-    pub fn new(
-        samples: Vec<AnnealingSample>,
-    ) -> Result<Self, ResultError> {
+    pub fn new(samples: Vec<AnnealingSample>) -> Result<Self, ResultError> {
         if samples.len() > MAX_ANNEALING_SAMPLES {
             return Err(ResultError::CollectionLimitExceeded {
                 collection: "annealing_samples",
@@ -1477,11 +1383,7 @@ pub struct AcquisitionSample {
 
 impl AcquisitionSample {
     /// Creates a validated acquisition sample.
-    pub fn new(
-        time: f64,
-        real: f64,
-        imaginary: f64,
-    ) -> Result<Self, ResultError> {
+    pub fn new(time: f64, real: f64, imaginary: f64) -> Result<Self, ResultError> {
         validate_finite(time)?;
         validate_finite(real)?;
         validate_finite(imaginary)?;
@@ -1520,8 +1422,7 @@ impl PulseAcquisition {
             });
         }
 
-        let channel =
-            validate_named_value("pulse_channel", channel.into())?;
+        let channel = validate_named_value("pulse_channel", channel.into())?;
 
         Ok(Self {
             channel,
@@ -1531,10 +1432,7 @@ impl PulseAcquisition {
     }
 
     /// Sets the sample rate.
-    pub fn with_sample_rate(
-        mut self,
-        sample_rate_hz: f64,
-    ) -> Result<Self, ResultError> {
+    pub fn with_sample_rate(mut self, sample_rate_hz: f64) -> Result<Self, ResultError> {
         if !sample_rate_hz.is_finite() || sample_rate_hz <= 0.0 {
             return Err(ResultError::InvalidSampleRate);
         }
@@ -1624,9 +1522,7 @@ impl ResultPayload {
     pub fn shot_count(&self) -> Option<u64> {
         match self {
             Self::Counts(counts) => Some(counts.total_shots()),
-            Self::Samples(samples) => {
-                Some(samples.len() as u64)
-            }
+            Self::Samples(samples) => Some(samples.len() as u64),
             _ => None,
         }
     }
@@ -1684,11 +1580,8 @@ pub struct ResultProvenance {
 
 impl ResultProvenance {
     /// Creates provenance with mandatory backend identity.
-    pub fn new(
-        backend_id: impl Into<String>,
-    ) -> Result<Self, ResultError> {
-        let backend_id =
-            validate_identifier("backend_id", backend_id.into())?;
+    pub fn new(backend_id: impl Into<String>) -> Result<Self, ResultError> {
+        let backend_id = validate_identifier("backend_id", backend_id.into())?;
 
         Ok(Self {
             backend_id,
@@ -1709,55 +1602,30 @@ impl ResultProvenance {
     }
 
     /// Sets provider identity.
-    pub fn with_provider(
-        mut self,
-        provider_id: impl Into<String>,
-    ) -> Result<Self, ResultError> {
-        self.provider_id = Some(validate_identifier(
-            "provider_id",
-            provider_id.into(),
-        )?);
+    pub fn with_provider(mut self, provider_id: impl Into<String>) -> Result<Self, ResultError> {
+        self.provider_id = Some(validate_identifier("provider_id", provider_id.into())?);
 
         Ok(self)
     }
 
     /// Sets job identity.
-    pub fn with_job_id(
-        mut self,
-        job_id: impl Into<String>,
-    ) -> Result<Self, ResultError> {
-        self.job_id = Some(validate_identifier(
-            "job_id",
-            job_id.into(),
-        )?);
+    pub fn with_job_id(mut self, job_id: impl Into<String>) -> Result<Self, ResultError> {
+        self.job_id = Some(validate_identifier("job_id", job_id.into())?);
 
         Ok(self)
     }
 
     /// Sets request identity.
-    pub fn with_request_id(
-        mut self,
-        request_id: impl Into<String>,
-    ) -> Result<Self, ResultError> {
-        self.request_id = Some(validate_identifier(
-            "request_id",
-            request_id.into(),
-        )?);
+    pub fn with_request_id(mut self, request_id: impl Into<String>) -> Result<Self, ResultError> {
+        self.request_id = Some(validate_identifier("request_id", request_id.into())?);
 
         Ok(self)
     }
 
     /// Sets calibration snapshot.
-    pub fn with_calibration_snapshot(
-        mut self,
-        id: impl Into<String>,
-    ) -> Result<Self, ResultError> {
-        self.calibration_snapshot_id = Some(
-            validate_identifier(
-                "calibration_snapshot_id",
-                id.into(),
-            )?,
-        );
+    pub fn with_calibration_snapshot(mut self, id: impl Into<String>) -> Result<Self, ResultError> {
+        self.calibration_snapshot_id =
+            Some(validate_identifier("calibration_snapshot_id", id.into())?);
 
         Ok(self)
     }
@@ -1807,18 +1675,14 @@ impl ResultMetadata {
         validate_metadata_key(&key)?;
         validate_metadata_value(&value)?;
 
-        if !self.values.contains_key(&key)
-            && self.values.len() >= MAX_RESULT_METADATA_ENTRIES
-        {
+        if !self.values.contains_key(&key) && self.values.len() >= MAX_RESULT_METADATA_ENTRIES {
             return Err(ResultError::CollectionLimitExceeded {
                 collection: "result_metadata",
                 maximum: MAX_RESULT_METADATA_ENTRIES,
             });
         }
 
-        if contains_secret_indicator(&key)
-            || contains_secret_indicator(&value)
-        {
+        if contains_secret_indicator(&key) || contains_secret_indicator(&value) {
             return Err(ResultError::SecretLikeMetadata);
         }
 
@@ -1883,9 +1747,7 @@ pub struct QuantumExecutionResult {
 
 impl QuantumExecutionResult {
     /// Creates a complete result with mandatory provenance.
-    pub fn new(
-        provenance: ResultProvenance,
-    ) -> Self {
+    pub fn new(provenance: ResultProvenance) -> Self {
         Self {
             schema_id: RESULT_SCHEMA_ID,
             schema_version: RESULT_SCHEMA_VERSION,
@@ -1899,37 +1761,25 @@ impl QuantumExecutionResult {
     }
 
     /// Sets requested shot count.
-    pub fn with_requested_shots(
-        mut self,
-        shots: u64,
-    ) -> Self {
+    pub fn with_requested_shots(mut self, shots: u64) -> Self {
         self.requested_shots = Some(shots);
         self
     }
 
     /// Sets completed shot count.
-    pub fn with_completed_shots(
-        mut self,
-        shots: u64,
-    ) -> Self {
+    pub fn with_completed_shots(mut self, shots: u64) -> Self {
         self.completed_shots = Some(shots);
         self
     }
 
     /// Sets result status.
-    pub fn with_status(
-        mut self,
-        status: ResultStatus,
-    ) -> Self {
+    pub fn with_status(mut self, status: ResultStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Adds a payload.
-    pub fn add_payload(
-        &mut self,
-        payload: ResultPayload,
-    ) -> Result<(), ResultError> {
+    pub fn add_payload(&mut self, payload: ResultPayload) -> Result<(), ResultError> {
         if self.payloads.len() >= 128 {
             return Err(ResultError::TooManyPayloadKinds);
         }
@@ -1954,13 +1804,8 @@ impl QuantumExecutionResult {
     }
 
     /// Returns first payload of the requested type.
-    pub fn find_payload(
-        &self,
-        kind: &str,
-    ) -> Option<&ResultPayload> {
-        self.payloads.iter().find(|payload| {
-            payload.kind() == kind
-        })
+    pub fn find_payload(&self, kind: &str) -> Option<&ResultPayload> {
+        self.payloads.iter().find(|payload| payload.kind() == kind)
     }
 
     /// Returns measurement counts if present.
@@ -1972,9 +1817,7 @@ impl QuantumExecutionResult {
     }
 
     /// Returns probabilities if present.
-    pub fn probabilities(
-        &self,
-    ) -> Option<&ProbabilityDistribution> {
+    pub fn probabilities(&self) -> Option<&ProbabilityDistribution> {
         self.payloads.iter().find_map(|payload| match payload {
             ResultPayload::Probabilities(value) => Some(value),
             _ => None,
@@ -1982,9 +1825,7 @@ impl QuantumExecutionResult {
     }
 
     /// Returns expectation values if present.
-    pub fn expectation_values(
-        &self,
-    ) -> Option<&ExpectationValues> {
+    pub fn expectation_values(&self) -> Option<&ExpectationValues> {
         self.payloads.iter().find_map(|payload| match payload {
             ResultPayload::ExpectationValues(value) => Some(value),
             _ => None,
@@ -2016,9 +1857,7 @@ impl QuantumExecutionResult {
             return Some(shots);
         }
 
-        self.payloads
-            .iter()
-            .find_map(ResultPayload::shot_count)
+        self.payloads.iter().find_map(ResultPayload::shot_count)
     }
 
     /// Validates the complete result.
@@ -2044,24 +1883,20 @@ impl QuantumExecutionResult {
         if let Some(requested) = self.requested_shots {
             if let Some(completed) = self.completed_shots {
                 if completed > requested {
-                    return Err(
-                        ResultError::CompletedShotsExceedRequested {
-                            requested,
-                            completed,
-                        },
-                    );
+                    return Err(ResultError::CompletedShotsExceedRequested {
+                        requested,
+                        completed,
+                    });
                 }
             }
 
             for payload in &self.payloads {
                 if let Some(shots) = payload.shot_count() {
                     if shots > requested {
-                        return Err(
-                            ResultError::PayloadShotsExceedRequested {
-                                requested,
-                                actual: shots,
-                            },
-                        );
+                        return Err(ResultError::PayloadShotsExceedRequested {
+                            requested,
+                            actual: shots,
+                        });
                     }
                 }
             }
@@ -2071,9 +1906,7 @@ impl QuantumExecutionResult {
             validate_payload(payload)?;
         }
 
-        if matches!(self.status, ResultStatus::Complete)
-            && self.payloads.is_empty()
-        {
+        if matches!(self.status, ResultStatus::Complete) && self.payloads.is_empty() {
             return Err(ResultError::CompleteResultWithoutPayload);
         }
 
@@ -2081,12 +1914,10 @@ impl QuantumExecutionResult {
             if let Some(requested) = self.requested_shots {
                 if let Some(completed) = self.completed_shots {
                     if completed != requested {
-                        return Err(
-                            ResultError::CompleteResultShotMismatch {
-                                requested,
-                                completed,
-                            },
-                        );
+                        return Err(ResultError::CompleteResultShotMismatch {
+                            requested,
+                            completed,
+                        });
                     }
                 }
             }
@@ -2102,8 +1933,7 @@ impl QuantumExecutionResult {
 
     /// Returns whether this is a complete usable result.
     pub fn is_complete(&self) -> bool {
-        self.status == ResultStatus::Complete
-            && self.is_valid()
+        self.status == ResultStatus::Complete && self.is_valid()
     }
 }
 
@@ -2111,9 +1941,7 @@ impl QuantumExecutionResult {
 // Validation
 // =============================================================================
 
-fn validate_payload(
-    payload: &ResultPayload,
-) -> Result<(), ResultError> {
+fn validate_payload(payload: &ResultPayload) -> Result<(), ResultError> {
     match payload {
         ResultPayload::Counts(counts) => {
             if counts.total_shots() == 0 {
@@ -2125,14 +1953,8 @@ fn validate_payload(
             if !probabilities.is_empty() {
                 let total = probabilities.total_probability();
 
-                if (total - 1.0).abs()
-                    > PROBABILITY_NORMALIZATION_TOLERANCE
-                {
-                    return Err(
-                        ResultError::ProbabilityNotNormalized {
-                            total,
-                        },
-                    );
+                if (total - 1.0).abs() > PROBABILITY_NORMALIZATION_TOLERANCE {
+                    return Err(ResultError::ProbabilityNotNormalized { total });
                 }
             }
         }
@@ -2198,12 +2020,8 @@ fn validate_payload(
                 validate_finite(observable.value)?;
 
                 if let Some(uncertainty) = observable.uncertainty {
-                    if !uncertainty.is_finite()
-                        || uncertainty < 0.0
-                    {
-                        return Err(
-                            ResultError::InvalidStandardError,
-                        );
+                    if !uncertainty.is_finite() || uncertainty < 0.0 {
+                        return Err(ResultError::InvalidStandardError);
                     }
                 }
             }
@@ -2438,19 +2256,11 @@ pub enum ResultError {
 }
 
 impl fmt::Display for ResultError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::SchemaMismatch => {
-                formatter.write_str("result schema mismatch")
-            }
+            Self::SchemaMismatch => formatter.write_str("result schema mismatch"),
 
-            Self::UnsupportedSchemaVersion {
-                expected,
-                actual,
-            } => write!(
+            Self::UnsupportedSchemaVersion { expected, actual } => write!(
                 formatter,
                 "unsupported result schema version: expected {expected}, got {actual}"
             ),
@@ -2493,14 +2303,9 @@ impl fmt::Display for ResultError {
                 )
             }
 
-            Self::ShotCountOverflow => {
-                formatter.write_str("shot count overflow")
-            }
+            Self::ShotCountOverflow => formatter.write_str("shot count overflow"),
 
-            Self::PayloadShotsExceedRequested {
-                requested,
-                actual,
-            } => write!(
+            Self::PayloadShotsExceedRequested { requested, actual } => write!(
                 formatter,
                 "payload contains {actual} shots but only {requested} were requested"
             ),
@@ -2522,31 +2327,21 @@ impl fmt::Display for ResultError {
             ),
 
             Self::CompleteResultWithoutPayload => {
-                formatter.write_str(
-                    "complete result contains no result payload",
-                )
+                formatter.write_str("complete result contains no result payload")
             }
 
-            Self::EmptyShotResult => {
-                formatter.write_str("shot result contains zero shots")
-            }
+            Self::EmptyShotResult => formatter.write_str("shot result contains zero shots"),
 
             Self::CollectionLimitExceeded {
                 collection,
                 maximum,
-            } => write!(
-                formatter,
-                "{collection} exceeds maximum size of {maximum}"
-            ),
+            } => write!(formatter, "{collection} exceeds maximum size of {maximum}"),
 
             Self::DimensionOverflow => {
                 formatter.write_str("quantum dimension calculation overflowed")
             }
 
-            Self::InvalidStateVectorDimension {
-                expected,
-                actual,
-            } => write!(
+            Self::InvalidStateVectorDimension { expected, actual } => write!(
                 formatter,
                 "invalid state-vector dimension: expected {expected}, got {actual}"
             ),
@@ -2558,10 +2353,7 @@ impl fmt::Display for ResultError {
                 )
             }
 
-            Self::InvalidDensityMatrixDimension {
-                expected,
-                actual,
-            } => write!(
+            Self::InvalidDensityMatrixDimension { expected, actual } => write!(
                 formatter,
                 "invalid density-matrix dimension: expected {expected}, got {actual}"
             ),
@@ -2571,9 +2363,7 @@ impl fmt::Display for ResultError {
             }
 
             Self::DensityMatrixInvalidTrace => {
-                formatter.write_str(
-                    "density matrix has an invalid complex trace",
-                )
+                formatter.write_str("density matrix has an invalid complex trace")
             }
 
             Self::DensityMatrixTraceInvalid { trace } => {
@@ -2583,25 +2373,15 @@ impl fmt::Display for ResultError {
                 )
             }
 
-            Self::MatrixIndexError => {
-                formatter.write_str("density-matrix index out of bounds")
-            }
+            Self::MatrixIndexError => formatter.write_str("density-matrix index out of bounds"),
 
-            Self::DuplicateObservable => {
-                formatter.write_str("duplicate observable")
-            }
+            Self::DuplicateObservable => formatter.write_str("duplicate observable"),
 
-            Self::DuplicateAmplitude => {
-                formatter.write_str("duplicate amplitude basis state")
-            }
+            Self::DuplicateAmplitude => formatter.write_str("duplicate amplitude basis state"),
 
-            Self::DuplicateClassicalRegister => {
-                formatter.write_str("duplicate classical register")
-            }
+            Self::DuplicateClassicalRegister => formatter.write_str("duplicate classical register"),
 
-            Self::InvalidStandardError => {
-                formatter.write_str("invalid standard error")
-            }
+            Self::InvalidStandardError => formatter.write_str("invalid standard error"),
 
             Self::EmptyExpectationValues => {
                 formatter.write_str("empty expectation-value collection")
@@ -2611,47 +2391,31 @@ impl fmt::Display for ResultError {
                 formatter.write_str("empty classical-register collection")
             }
 
-            Self::EmptyAssignment => {
-                formatter.write_str("annealing assignment is empty")
-            }
+            Self::EmptyAssignment => formatter.write_str("annealing assignment is empty"),
 
             Self::InvalidAnnealingValue => {
-                formatter.write_str(
-                    "annealing assignment must contain -1, 0 or 1",
-                )
+                formatter.write_str("annealing assignment must contain -1, 0 or 1")
             }
 
-            Self::EmptyAnnealingResult => {
-                formatter.write_str("annealing result is empty")
-            }
+            Self::EmptyAnnealingResult => formatter.write_str("annealing result is empty"),
 
             Self::EmptyPulseAcquisition => {
                 formatter.write_str("pulse acquisition contains no samples")
             }
 
-            Self::InvalidSampleRate => {
-                formatter.write_str("invalid acquisition sample rate")
-            }
+            Self::InvalidSampleRate => formatter.write_str("invalid acquisition sample rate"),
 
             Self::SecretLikeMetadata => {
-                formatter.write_str(
-                    "result metadata contains secret-like information",
-                )
+                formatter.write_str("result metadata contains secret-like information")
             }
 
-            Self::InvalidMetadataKey => {
-                formatter.write_str("invalid result metadata key")
-            }
+            Self::InvalidMetadataKey => formatter.write_str("invalid result metadata key"),
 
             Self::MetadataValueTooLong => {
-                formatter.write_str(
-                    "result metadata value exceeds maximum length",
-                )
+                formatter.write_str("result metadata value exceeds maximum length")
             }
 
-            Self::TooManyPayloadKinds => {
-                formatter.write_str("too many result payload kinds")
-            }
+            Self::TooManyPayloadKinds => formatter.write_str("too many result payload kinds"),
         }
     }
 }
@@ -2670,9 +2434,7 @@ fn validate_finite(value: f64) -> Result<(), ResultError> {
     Ok(())
 }
 
-fn validate_probability(
-    value: f64,
-) -> Result<(), ResultError> {
+fn validate_probability(value: f64) -> Result<(), ResultError> {
     if !value.is_finite() || !(0.0..=1.0).contains(&value) {
         return Err(ResultError::InvalidProbability { value });
     }
@@ -2680,9 +2442,7 @@ fn validate_probability(
     Ok(())
 }
 
-fn validate_measurement_outcome(
-    outcome: &str,
-) -> Result<(), ResultError> {
+fn validate_measurement_outcome(outcome: &str) -> Result<(), ResultError> {
     if outcome.is_empty() {
         return Err(ResultError::EmptyNamedValue {
             field: "measurement_outcome",
@@ -2713,10 +2473,7 @@ fn validate_measurement_outcome(
     Ok(())
 }
 
-fn validate_identifier(
-    field: &'static str,
-    value: String,
-) -> Result<String, ResultError> {
+fn validate_identifier(field: &'static str, value: String) -> Result<String, ResultError> {
     if value.is_empty() {
         return Err(ResultError::EmptyIdentifier { field });
     }
@@ -2735,10 +2492,7 @@ fn validate_identifier(
     Ok(value)
 }
 
-fn validate_named_value(
-    field: &'static str,
-    value: String,
-) -> Result<String, ResultError> {
+fn validate_named_value(field: &'static str, value: String) -> Result<String, ResultError> {
     if value.trim().is_empty() {
         return Err(ResultError::EmptyNamedValue { field });
     }
@@ -2750,20 +2504,14 @@ fn validate_named_value(
     Ok(value)
 }
 
-fn validate_metadata_key(
-    key: &str,
-) -> Result<(), ResultError> {
+fn validate_metadata_key(key: &str) -> Result<(), ResultError> {
     if key.trim().is_empty() || key.len() > MAX_METADATA_KEY_LENGTH {
         return Err(ResultError::InvalidMetadataKey);
     }
 
     if key.chars().any(|character| {
         character.is_control()
-            || !(character.is_ascii_alphanumeric()
-                || matches!(
-                    character,
-                    '_' | '-' | '.' | ':'
-                ))
+            || !(character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.' | ':'))
     }) {
         return Err(ResultError::InvalidMetadataKey);
     }
@@ -2771,9 +2519,7 @@ fn validate_metadata_key(
     Ok(())
 }
 
-fn validate_metadata_value(
-    value: &str,
-) -> Result<(), ResultError> {
+fn validate_metadata_value(value: &str) -> Result<(), ResultError> {
     if value.len() > MAX_METADATA_VALUE_LENGTH {
         return Err(ResultError::MetadataValueTooLong);
     }
@@ -2802,14 +2548,10 @@ fn contains_secret_indicator(value: &str) -> bool {
         "refresh_token",
     ];
 
-    indicators
-        .iter()
-        .any(|indicator| value.contains(indicator))
+    indicators.iter().any(|indicator| value.contains(indicator))
 }
 
-fn checked_power_of_two(
-    qubit_count: usize,
-) -> Result<usize, ResultError> {
+fn checked_power_of_two(qubit_count: usize) -> Result<usize, ResultError> {
     if qubit_count >= usize::BITS as usize {
         return Err(ResultError::DimensionOverflow);
     }
@@ -2840,14 +2582,10 @@ mod tests {
         counts.insert("1".to_string(), 3);
         counts.insert("0".to_string(), 7);
 
-        let counts =
-            MeasurementCounts::new(counts).expect("valid counts");
+        let counts = MeasurementCounts::new(counts).expect("valid counts");
 
         assert_eq!(counts.total_shots(), 10);
-        assert_eq!(
-            counts.as_map().keys().collect::<Vec<_>>(),
-            vec!["0", "1"]
-        );
+        assert_eq!(counts.as_map().keys().collect::<Vec<_>>(), vec!["0", "1"]);
     }
 
     #[test]
@@ -2857,11 +2595,9 @@ mod tests {
         counts.insert("0".to_string(), 3);
         counts.insert("1".to_string(), 1);
 
-        let counts =
-            MeasurementCounts::new(counts).expect("valid counts");
+        let counts = MeasurementCounts::new(counts).expect("valid counts");
 
-        let probabilities =
-            counts.probabilities().expect("valid probabilities");
+        let probabilities = counts.probabilities().expect("valid probabilities");
 
         assert!((probabilities.total_probability() - 1.0).abs() < 1e-12);
         assert_eq!(probabilities.get("0"), Some(0.75));
@@ -2873,9 +2609,7 @@ mod tests {
 
         probabilities.insert("0".to_string(), 2.0);
 
-        assert!(
-            ProbabilityDistribution::new(probabilities).is_err()
-        );
+        assert!(ProbabilityDistribution::new(probabilities).is_err());
     }
 
     #[test]
@@ -2885,19 +2619,14 @@ mod tests {
         probabilities.insert("0".to_string(), 0.4);
         probabilities.insert("1".to_string(), 0.4);
 
-        assert!(
-            ProbabilityDistribution::new(probabilities).is_err()
-        );
+        assert!(ProbabilityDistribution::new(probabilities).is_err());
     }
 
     #[test]
     fn samples_can_be_converted_to_counts() {
-        let samples = MeasurementSamples::new(vec![
-            "0".to_string(),
-            "1".to_string(),
-            "1".to_string(),
-        ])
-        .expect("valid samples");
+        let samples =
+            MeasurementSamples::new(vec!["0".to_string(), "1".to_string(), "1".to_string()])
+                .expect("valid samples");
 
         let counts = samples.counts().expect("valid counts");
 
@@ -2907,13 +2636,9 @@ mod tests {
 
     #[test]
     fn state_vector_requires_power_of_two_dimension() {
-        let amplitudes = vec![
-            Complex64::one(),
-            Complex64::zero(),
-        ];
+        let amplitudes = vec![Complex64::one(), Complex64::zero()];
 
-        let state =
-            StateVector::new(1, amplitudes).expect("valid state");
+        let state = StateVector::new(1, amplitudes).expect("valid state");
 
         assert_eq!(state.qubit_count(), 1);
         assert!((state.norm_squared() - 1.0).abs() < 1e-12);
@@ -2938,9 +2663,7 @@ mod tests {
             Complex64::zero(),
         ];
 
-        let matrix =
-            DensityMatrix::new(1, elements)
-                .expect("valid density matrix");
+        let matrix = DensityMatrix::new(1, elements).expect("valid density matrix");
 
         assert_eq!(matrix.dimension(), 2);
     }
@@ -2954,33 +2677,21 @@ mod tests {
             Complex64::zero(),
         ];
 
-        assert!(
-            DensityMatrix::new(1, elements).is_err()
-        );
+        assert!(DensityMatrix::new(1, elements).is_err());
     }
 
     #[test]
     fn metadata_rejects_secret_like_fields() {
         let mut metadata = ResultMetadata::empty();
 
-        assert!(
-            metadata
-                .insert("api_key", "redacted")
-                .is_err()
-        );
+        assert!(metadata.insert("api_key", "redacted").is_err());
 
-        assert!(
-            metadata
-                .insert("provider", "example")
-                .is_ok()
-        );
+        assert!(metadata.insert("provider", "example").is_ok());
     }
 
     #[test]
     fn complete_result_requires_payload() {
-        let provenance =
-            ResultProvenance::new("local/simulator")
-                .expect("valid provenance");
+        let provenance = ResultProvenance::new("local/simulator").expect("valid provenance");
 
         let result = QuantumExecutionResult::new(provenance);
 
@@ -2989,22 +2700,17 @@ mod tests {
 
     #[test]
     fn complete_result_with_counts_is_valid() {
-        let provenance =
-            ResultProvenance::new("local/simulator")
-                .expect("valid provenance");
+        let provenance = ResultProvenance::new("local/simulator").expect("valid provenance");
 
-        let mut result =
-            QuantumExecutionResult::new(provenance)
-                .with_requested_shots(2)
-                .with_completed_shots(2);
+        let mut result = QuantumExecutionResult::new(provenance)
+            .with_requested_shots(2)
+            .with_completed_shots(2);
 
         let mut counts = BTreeMap::new();
         counts.insert("0".to_string(), 1);
         counts.insert("1".to_string(), 1);
 
-        let counts =
-            MeasurementCounts::new(counts)
-                .expect("valid counts");
+        let counts = MeasurementCounts::new(counts).expect("valid counts");
 
         result
             .add_payload(ResultPayload::Counts(counts))
@@ -3016,21 +2722,16 @@ mod tests {
 
     #[test]
     fn complete_result_cannot_claim_more_shots_than_requested() {
-        let provenance =
-            ResultProvenance::new("local/simulator")
-                .expect("valid provenance");
+        let provenance = ResultProvenance::new("local/simulator").expect("valid provenance");
 
-        let mut result =
-            QuantumExecutionResult::new(provenance)
-                .with_requested_shots(2)
-                .with_completed_shots(3);
+        let mut result = QuantumExecutionResult::new(provenance)
+            .with_requested_shots(2)
+            .with_completed_shots(3);
 
         let mut counts = BTreeMap::new();
         counts.insert("0".to_string(), 3);
 
-        let counts =
-            MeasurementCounts::new(counts)
-                .expect("valid counts");
+        let counts = MeasurementCounts::new(counts).expect("valid counts");
 
         result
             .add_payload(ResultPayload::Counts(counts))
@@ -3041,21 +2742,16 @@ mod tests {
 
     #[test]
     fn complete_result_must_represent_all_requested_shots() {
-        let provenance =
-            ResultProvenance::new("local/simulator")
-                .expect("valid provenance");
+        let provenance = ResultProvenance::new("local/simulator").expect("valid provenance");
 
-        let mut result =
-            QuantumExecutionResult::new(provenance)
-                .with_requested_shots(10)
-                .with_completed_shots(9);
+        let mut result = QuantumExecutionResult::new(provenance)
+            .with_requested_shots(10)
+            .with_completed_shots(9);
 
         let mut counts = BTreeMap::new();
         counts.insert("0".to_string(), 9);
 
-        let counts =
-            MeasurementCounts::new(counts)
-                .expect("valid counts");
+        let counts = MeasurementCounts::new(counts).expect("valid counts");
 
         result
             .add_payload(ResultPayload::Counts(counts))
@@ -3069,31 +2765,15 @@ mod tests {
         let mut assignment = BTreeMap::new();
         assignment.insert("x".to_string(), 2);
 
-        assert!(
-            AnnealingSample::new(
-                assignment,
-                1.0,
-                1
-            )
-            .is_err()
-        );
+        assert!(AnnealingSample::new(assignment, 1.0, 1).is_err());
     }
 
     #[test]
     fn pulse_sample_rate_must_be_positive() {
-        let samples = vec![
-            AcquisitionSample::new(0.0, 1.0, 0.0)
-                .expect("valid sample")
-        ];
+        let samples = vec![AcquisitionSample::new(0.0, 1.0, 0.0).expect("valid sample")];
 
-        let acquisition =
-            PulseAcquisition::new("drive0", samples)
-                .expect("valid acquisition");
+        let acquisition = PulseAcquisition::new("drive0", samples).expect("valid acquisition");
 
-        assert!(
-            acquisition
-                .with_sample_rate(0.0)
-                .is_err()
-        );
+        assert!(acquisition.with_sample_rate(0.0).is_err());
     }
 }

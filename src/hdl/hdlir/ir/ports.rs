@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -336,10 +335,8 @@ impl HdlirPortList {
 
         self.ports.push(port);
         self.by_id.insert(id, index);
-        self.by_name.insert(
-            self.ports[index].name().to_owned(),
-            index,
-        );
+        self.by_name
+            .insert(self.ports[index].name().to_owned(), index);
 
         Ok(())
     }
@@ -363,9 +360,7 @@ impl HdlirPortList {
     /// Look up a declaration by HDLIR identity.
     #[must_use]
     pub fn get(&self, id: HdlirPortId) -> Option<&HdlirPort> {
-        self.by_id
-            .get(&id)
-            .and_then(|index| self.ports.get(*index))
+        self.by_id.get(&id).and_then(|index| self.ports.get(*index))
     }
 
     /// Look up a declaration by exact logical name.
@@ -406,9 +401,7 @@ impl HdlirPortList {
     /// Returns a structured error if a declaration or internal index is
     /// inconsistent.
     pub fn validate_structure(&self) -> HdlirResult<()> {
-        if self.by_id.len() != self.ports.len()
-            || self.by_name.len() != self.ports.len()
-        {
+        if self.by_id.len() != self.ports.len() || self.by_name.len() != self.ports.len() {
             return Err(HdlirError::invalid_invariant(
                 "port_list_indexes_match_declarations",
                 "port lookup index cardinality differs from declaration count",
@@ -421,20 +414,14 @@ impl HdlirPortList {
             if self.by_id.get(&port.id()) != Some(&index) {
                 return Err(HdlirError::invalid_invariant(
                     "port_id_index_matches_declaration_order",
-                    format!(
-                        "port ID {} has an inconsistent lookup index",
-                        port.id()
-                    ),
+                    format!("port ID {} has an inconsistent lookup index", port.id()),
                 ));
             }
 
             if self.by_name.get(port.name()) != Some(&index) {
                 return Err(HdlirError::invalid_invariant(
                     "port_name_index_matches_declaration_order",
-                    format!(
-                        "port `{}` has an inconsistent lookup index",
-                        port.name()
-                    ),
+                    format!("port `{}` has an inconsistent lookup index", port.name()),
                 ));
             }
         }
@@ -445,9 +432,7 @@ impl HdlirPortList {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        HdlirPort, HdlirPortDirection, HdlirPortList, HdlirPortMode,
-    };
+    use super::{HdlirPort, HdlirPortDirection, HdlirPortList, HdlirPortMode};
     use crate::hdl::hdlir::ids::{HdlirPortId, HdlirValueId};
     use crate::hdl::hdlir::types::signal::SignalType;
 
@@ -459,11 +444,7 @@ mod tests {
         HdlirValueId::new(value).expect("test value ID must be non-zero")
     }
 
-    fn port(
-        id: u128,
-        name: &str,
-        direction: HdlirPortDirection,
-    ) -> HdlirPort {
+    fn port(id: u128, name: &str, direction: HdlirPortDirection) -> HdlirPort {
         HdlirPort::new(
             port_id(id),
             name,
@@ -489,33 +470,29 @@ mod tests {
     #[test]
     fn rejects_empty_or_whitespace_only_names() {
         for name in ["", " ", "\t\n"] {
-            assert!(
-                HdlirPort::new(
-                    port_id(1),
-                    name,
-                    HdlirPortDirection::Input,
-                    SignalType::Clock,
-                    Vec::new(),
-                    None,
-                )
-                .is_err()
-            );
-        }
-    }
-
-    #[test]
-    fn rejects_names_with_surrounding_whitespace() {
-        assert!(
-            HdlirPort::new(
+            assert!(HdlirPort::new(
                 port_id(1),
-                " data ",
+                name,
                 HdlirPortDirection::Input,
                 SignalType::Clock,
                 Vec::new(),
                 None,
             )
-            .is_err()
-        );
+            .is_err());
+        }
+    }
+
+    #[test]
+    fn rejects_names_with_surrounding_whitespace() {
+        assert!(HdlirPort::new(
+            port_id(1),
+            " data ",
+            HdlirPortDirection::Input,
+            SignalType::Clock,
+            Vec::new(),
+            None,
+        )
+        .is_err());
     }
 
     #[test]
@@ -530,25 +507,20 @@ mod tests {
         )
         .expect("valid modes");
 
-        assert_eq!(
-            port.modes(),
-            &[HdlirPortMode::Const, HdlirPortMode::Ref]
-        );
+        assert_eq!(port.modes(), &[HdlirPortMode::Const, HdlirPortMode::Ref]);
     }
 
     #[test]
     fn rejects_repeated_port_modes() {
-        assert!(
-            HdlirPort::new(
-                port_id(1),
-                "data",
-                HdlirPortDirection::Input,
-                SignalType::Clock,
-                vec![HdlirPortMode::Const, HdlirPortMode::Const],
-                None,
-            )
-            .is_err()
-        );
+        assert!(HdlirPort::new(
+            port_id(1),
+            "data",
+            HdlirPortDirection::Input,
+            SignalType::Clock,
+            vec![HdlirPortMode::Const, HdlirPortMode::Const],
+            None,
+        )
+        .is_err());
     }
 
     #[test]
@@ -582,10 +554,7 @@ mod tests {
             ports.ids().collect::<Vec<_>>(),
             vec![port_id(2), port_id(1)]
         );
-        assert_eq!(
-            ports.get(port_id(1)).map(HdlirPort::name),
-            Some("first")
-        );
+        assert_eq!(ports.get(port_id(1)).map(HdlirPort::name), Some("first"));
         assert_eq!(
             ports.get_by_name("second").map(HdlirPort::id),
             Some(port_id(2))
@@ -600,11 +569,9 @@ mod tests {
             .insert(port(1, "first", HdlirPortDirection::Input))
             .expect("initial insertion");
 
-        assert!(
-            ports
-                .insert(port(1, "second", HdlirPortDirection::Output))
-                .is_err()
-        );
+        assert!(ports
+            .insert(port(1, "second", HdlirPortDirection::Output))
+            .is_err());
 
         assert_eq!(ports.len(), 1);
         assert!(ports.get_by_name("second").is_none());
@@ -618,11 +585,9 @@ mod tests {
             .insert(port(1, "data", HdlirPortDirection::Input))
             .expect("initial insertion");
 
-        assert!(
-            ports
-                .insert(port(2, "data", HdlirPortDirection::Output))
-                .is_err()
-        );
+        assert!(ports
+            .insert(port(2, "data", HdlirPortDirection::Output))
+            .is_err());
 
         assert_eq!(ports.len(), 1);
         assert!(ports.get(port_id(2)).is_none());

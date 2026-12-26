@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -621,8 +620,7 @@ impl OwnershipContract {
             ));
         }
 
-        if self.completion == CompletionRequirement::Stream
-            && self.lifetime != LifetimeKind::Stream
+        if self.completion == CompletionRequirement::Stream && self.lifetime != LifetimeKind::Stream
         {
             return Err(ownership_error(
                 "stream completion requires a stream-compatible semantic lifetime",
@@ -682,9 +680,7 @@ fn ownership_error(message: impl Into<String>) -> HybridError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hybrid::ids::{
-        GraphScopedId, HybridGraphId, IdComponent,
-    };
+    use crate::hybrid::ids::{GraphScopedId, HybridGraphId, IdComponent};
 
     fn graph(value: u128) -> HybridGraphId {
         HybridGraphId::new(value).expect("non-zero graph ID")
@@ -704,11 +700,7 @@ mod tests {
         ))
     }
 
-    fn entity(
-        namespace: &str,
-        kind: &str,
-        identifier: &str,
-    ) -> CanonicalEntityRef {
+    fn entity(namespace: &str, kind: &str, identifier: &str) -> CanonicalEntityRef {
         CanonicalEntityRef::new(namespace, kind, identifier)
             .expect("valid canonical entity reference")
     }
@@ -804,7 +796,9 @@ mod tests {
         );
 
         assert_eq!(
-            result.expect_err("borrow must identify its consumer").code(),
+            result
+                .expect_err("borrow must identify its consumer")
+                .code(),
             HybridErrorCode::OwnershipViolation
         );
     }
@@ -834,7 +828,9 @@ mod tests {
         );
 
         assert_eq!(
-            result.expect_err("scope lifetime needs a canonical region").code(),
+            result
+                .expect_err("scope lifetime needs a canonical region")
+                .code(),
             HybridErrorCode::OwnershipViolation
         );
     }
@@ -864,7 +860,9 @@ mod tests {
         );
 
         assert_eq!(
-            result.expect_err("mutable sharing needs synchronization").code(),
+            result
+                .expect_err("mutable sharing needs synchronization")
+                .code(),
             HybridErrorCode::OwnershipViolation
         );
     }
@@ -954,7 +952,9 @@ mod tests {
         );
 
         assert_eq!(
-            result.expect_err("stream completion requires stream lifetime").code(),
+            result
+                .expect_err("stream completion requires stream lifetime")
+                .code(),
             HybridErrorCode::OwnershipViolation
         );
     }
@@ -989,8 +989,7 @@ mod tests {
     fn serializes_and_deserializes_valid_contracts() {
         let original = borrowed_contract();
 
-        let encoded =
-            serde_json::to_string(&original).expect("serialization succeeds");
+        let encoded = serde_json::to_string(&original).expect("serialization succeeds");
         let decoded: OwnershipContract =
             serde_json::from_str(&encoded).expect("valid contract decodes");
 
@@ -1000,8 +999,7 @@ mod tests {
     #[test]
     fn deserialization_cannot_bypass_constructor_validation() {
         let original = borrowed_contract();
-        let mut encoded =
-            serde_json::to_value(&original).expect("serialization succeeds");
+        let mut encoded = serde_json::to_value(&original).expect("serialization succeeds");
 
         encoded["lifetime_region"] = serde_json::Value::Null;
 
@@ -1019,11 +1017,7 @@ mod tests {
         let large_id = format!("entity:{}", "x".repeat(16_384));
 
         let contract = OwnershipContract::new(
-            entity(
-                "hybrid.data.ownership",
-                "ownership_contract",
-                &large_id,
-            ),
+            entity("hybrid.data.ownership", "ownership_contract", &large_id),
             value(graph, 2),
             domain(graph, 3),
             Some(domain(graph, 4)),

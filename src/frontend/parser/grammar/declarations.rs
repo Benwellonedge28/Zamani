@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani frontend — declaration grammar dispatcher.
@@ -127,9 +126,7 @@ impl DeclarationKind {
         match kind {
             TokenKind::KeywordFn => Some(Self::Function),
 
-            TokenKind::KeywordLet | TokenKind::KeywordVar => {
-                Some(Self::Variable)
-            }
+            TokenKind::KeywordLet | TokenKind::KeywordVar => Some(Self::Variable),
 
             TokenKind::KeywordConst => Some(Self::Constant),
             TokenKind::KeywordType => Some(Self::Type),
@@ -309,35 +306,17 @@ where
     let core_kind = DeclarationKind::from_token_kind(kind);
 
     let selected = match core_kind {
-        Some(DeclarationKind::Function) => {
-            productions.parse_function(cursor)?
-        }
-        Some(DeclarationKind::Variable) => {
-            productions.parse_variable(cursor)?
-        }
-        Some(DeclarationKind::Constant) => {
-            productions.parse_constant(cursor)?
-        }
+        Some(DeclarationKind::Function) => productions.parse_function(cursor)?,
+        Some(DeclarationKind::Variable) => productions.parse_variable(cursor)?,
+        Some(DeclarationKind::Constant) => productions.parse_constant(cursor)?,
         Some(DeclarationKind::Type) => productions.parse_type(cursor)?,
-        Some(DeclarationKind::Struct) => {
-            productions.parse_struct(cursor)?
-        }
-        Some(DeclarationKind::Record) => {
-            productions.parse_record(cursor)?
-        }
+        Some(DeclarationKind::Struct) => productions.parse_struct(cursor)?,
+        Some(DeclarationKind::Record) => productions.parse_record(cursor)?,
         Some(DeclarationKind::Enum) => productions.parse_enum(cursor)?,
-        Some(DeclarationKind::Class) => {
-            productions.parse_class(cursor)?
-        }
-        Some(DeclarationKind::Trait) => {
-            productions.parse_trait(cursor)?
-        }
-        Some(DeclarationKind::Interface) => {
-            productions.parse_interface(cursor)?
-        }
-        Some(DeclarationKind::Implementation) => {
-            productions.parse_implementation(cursor)?
-        }
+        Some(DeclarationKind::Class) => productions.parse_class(cursor)?,
+        Some(DeclarationKind::Trait) => productions.parse_trait(cursor)?,
+        Some(DeclarationKind::Interface) => productions.parse_interface(cursor)?,
+        Some(DeclarationKind::Implementation) => productions.parse_implementation(cursor)?,
         Some(DeclarationKind::Extension) | None => {
             if productions.recognizes_extension(kind) {
                 productions.parse_extension(cursor)?
@@ -352,9 +331,7 @@ where
     if after <= before {
         return Err(ParserError::new(
             ParserErrorKind::NoProgress,
-            cursor
-                .current_span()
-                .unwrap_or_else(|_| empty_span()),
+            cursor.current_span().unwrap_or_else(|_| empty_span()),
             format!(
                 "declaration production returned success without consuming \
                  input (token position {before})"
@@ -366,9 +343,7 @@ where
 }
 
 /// Construct an error for a token that cannot begin a declaration.
-fn unexpected_declaration<'tokens, 'src>(
-    cursor: &TokenCursor<'tokens, 'src>,
-) -> ParserError {
+fn unexpected_declaration<'tokens, 'src>(cursor: &TokenCursor<'tokens, 'src>) -> ParserError {
     match cursor.current() {
         Some(token) => ParserError::at_token(
             ParserErrorKind::UnexpectedToken,
@@ -411,10 +386,7 @@ mod tests {
             (TokenKind::KeywordEnum, DeclarationKind::Enum),
             (TokenKind::KeywordClass, DeclarationKind::Class),
             (TokenKind::KeywordTrait, DeclarationKind::Trait),
-            (
-                TokenKind::KeywordInterface,
-                DeclarationKind::Interface,
-            ),
+            (TokenKind::KeywordInterface, DeclarationKind::Interface),
             (TokenKind::KeywordImpl, DeclarationKind::Implementation),
         ];
 

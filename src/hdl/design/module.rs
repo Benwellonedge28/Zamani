@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
@@ -240,10 +239,7 @@ impl ModuleName {
     #[must_use]
     pub fn leaf(&self) -> &str {
         // Construction and validation guarantee a non-empty segment list.
-        self.segments
-            .last()
-            .map(String::as_str)
-            .unwrap_or("")
+        self.segments.last().map(String::as_str).unwrap_or("")
     }
 
     /// Return the canonical structural representation using `::`.
@@ -532,9 +528,7 @@ impl HdlModule {
     ///
     /// Returns the first local invariant violation in deterministic order.
     pub fn validate(&self) -> Result<(), HdlModuleError> {
-        self.name
-            .validate()
-            .map_err(HdlModuleError::InvalidName)?;
+        self.name.validate().map_err(HdlModuleError::InvalidName)?;
 
         let mut seen = BTreeSet::new();
 
@@ -564,9 +558,7 @@ impl HdlModule {
 
             if !seen.insert(*node) {
                 if self.generic_parameters.contains(node) {
-                    return Err(HdlModuleError::ReferenceInMultipleRoles {
-                        node: *node,
-                    });
+                    return Err(HdlModuleError::ReferenceInMultipleRoles { node: *node });
                 }
 
                 return Err(HdlModuleError::DuplicateReference {
@@ -597,8 +589,7 @@ mod tests {
     }
 
     fn test_span() -> Span {
-        Span::point_usize(SourceId::from_raw(1), 0)
-            .expect("zero offset is representable")
+        Span::point_usize(SourceId::from_raw(1), 0).expect("zero offset is representable")
     }
 
     fn module(
@@ -607,8 +598,7 @@ mod tests {
     ) -> Result<HdlModule, HdlModuleError> {
         HdlModule::new(
             node_id(1),
-            ModuleName::parse_qualified("math::adder")
-                .expect("test name is valid"),
+            ModuleName::parse_qualified("math::adder").expect("test name is valid"),
             test_span(),
             generic_parameters,
             body_members,
@@ -663,14 +653,8 @@ mod tests {
         )
         .expect("module should be valid");
 
-        assert_eq!(
-            result.generic_parameters(),
-            &[node_id(2), node_id(3)]
-        );
-        assert_eq!(
-            result.body_members(),
-            &[node_id(4), node_id(5), node_id(6)]
-        );
+        assert_eq!(result.generic_parameters(), &[node_id(2), node_id(3)]);
+        assert_eq!(result.body_members(), &[node_id(4), node_id(5), node_id(6)]);
     }
 
     #[test]
@@ -718,16 +702,13 @@ mod tests {
     fn rejects_a_node_reused_across_roles() {
         assert_eq!(
             module(vec![node_id(2)], vec![node_id(2)]),
-            Err(HdlModuleError::ReferenceInMultipleRoles {
-                node: node_id(2),
-            })
+            Err(HdlModuleError::ReferenceInMultipleRoles { node: node_id(2) })
         );
     }
 
     #[test]
     fn reference_queries_are_consistent() {
-        let result = module(vec![node_id(2)], vec![node_id(3)])
-            .expect("module should be valid");
+        let result = module(vec![node_id(2)], vec![node_id(3)]).expect("module should be valid");
 
         assert!(result.references(node_id(2)));
         assert!(result.references(node_id(3)));

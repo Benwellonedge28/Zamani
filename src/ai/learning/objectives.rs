@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -136,11 +135,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ai::error::{AiError, AiErrorKind, AiResult};
-use crate::ai::learning::training::{
-    TrainingBinding,
-    TrainingBindingKind,
-    TrainingValueRef,
-};
+use crate::ai::learning::training::{TrainingBinding, TrainingBindingKind, TrainingValueRef};
 use crate::ai::requirements::AiRequirements;
 use crate::zuir::version::VersionTriple;
 
@@ -148,19 +143,13 @@ use crate::zuir::version::VersionTriple;
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn invalid_input(
-    message: impl Into<String>,
-    subject: &'static str,
-) -> AiError {
+fn invalid_input(message: impl Into<String>, subject: &'static str) -> AiError {
     AiError::new(AiErrorKind::InvalidInput, message)
         .with_detail("subsystem", "ai.learning.objectives")
         .with_detail("subject", subject)
 }
 
-fn validate_text(
-    value: &str,
-    subject: &'static str,
-) -> AiResult<()> {
+fn validate_text(value: &str, subject: &'static str) -> AiResult<()> {
     if value.trim().is_empty() {
         return Err(invalid_input(
             format!("{subject} must not be empty"),
@@ -178,16 +167,11 @@ fn validate_text(
     Ok(())
 }
 
-fn validate_reference(
-    reference: &TrainingValueRef,
-    subject: &'static str,
-) -> AiResult<()> {
+fn validate_reference(reference: &TrainingValueRef, subject: &'static str) -> AiResult<()> {
     validate_text(reference.as_str(), subject)
 }
 
-fn validate_metadata(
-    metadata: &BTreeMap<String, TrainingValueRef>,
-) -> AiResult<()> {
+fn validate_metadata(metadata: &BTreeMap<String, TrainingValueRef>) -> AiResult<()> {
     for (key, value) in metadata {
         validate_text(key, "metadata key")?;
         validate_reference(value, "metadata reference")?;
@@ -287,20 +271,14 @@ impl ObjectiveTerm {
     /// The referenced expression is not evaluated here. Its type,
     /// numerical meaning, and compatibility are resolved by semantic
     /// analysis and the appropriate numerical subsystem.
-    pub fn with_weight(
-        mut self,
-        weight: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn with_weight(mut self, weight: TrainingValueRef) -> AiResult<Self> {
         validate_reference(&weight, "objective term weight")?;
         self.weight = Some(weight);
         Ok(self)
     }
 
     /// Attach a human-readable description.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn with_description(mut self, description: impl Into<String>) -> AiResult<Self> {
         let description = description.into();
         validate_text(&description, "objective term description")?;
         self.description = Some(description);
@@ -455,20 +433,14 @@ impl ObjectiveConstraint {
     ///
     /// A penalty is meaningful only according to the selected constraint
     /// and optimization semantics. This method does not calculate it.
-    pub fn with_penalty(
-        mut self,
-        penalty: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn with_penalty(mut self, penalty: TrainingValueRef) -> AiResult<Self> {
         validate_reference(&penalty, "objective constraint penalty")?;
         self.penalty = Some(penalty);
         Ok(self)
     }
 
     /// Attach a human-readable description.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn with_description(mut self, description: impl Into<String>) -> AiResult<Self> {
         let description = description.into();
         validate_text(&description, "objective constraint description")?;
         self.description = Some(description);
@@ -507,28 +479,16 @@ impl ObjectiveConstraint {
 
     /// Validate the local constraint contract.
     pub fn validate(&self) -> AiResult<()> {
-        validate_text(
-            &self.identity,
-            "objective constraint identity",
-        )?;
+        validate_text(&self.identity, "objective constraint identity")?;
 
-        validate_reference(
-            &self.predicate,
-            "objective constraint predicate",
-        )?;
+        validate_reference(&self.predicate, "objective constraint predicate")?;
 
         if let Some(penalty) = &self.penalty {
-            validate_reference(
-                penalty,
-                "objective constraint penalty",
-            )?;
+            validate_reference(penalty, "objective constraint penalty")?;
         }
 
         if let Some(description) = &self.description {
-            validate_text(
-                description,
-                "objective constraint description",
-            )?;
+            validate_text(description, "objective constraint description")?;
         }
 
         Ok(())
@@ -588,20 +548,14 @@ impl ObjectiveDefinition {
     /// Term ordering is preserved. For lexicographic composition this
     /// ordering is semantically significant.
     #[must_use]
-    pub fn with_term(
-        mut self,
-        term: ObjectiveTerm,
-    ) -> Self {
+    pub fn with_term(mut self, term: ObjectiveTerm) -> Self {
         self.terms.push(term);
         self
     }
 
     /// Append an objective constraint.
     #[must_use]
-    pub fn with_constraint(
-        mut self,
-        constraint: ObjectiveConstraint,
-    ) -> Self {
+    pub fn with_constraint(mut self, constraint: ObjectiveConstraint) -> Self {
         self.constraints.push(constraint);
         self
     }
@@ -611,10 +565,7 @@ impl ObjectiveDefinition {
     /// The supplied requirement analysis status is preserved. Incomplete
     /// analysis is not silently promoted to complete.
     #[must_use]
-    pub fn with_requirements(
-        mut self,
-        requirements: AiRequirements,
-    ) -> Self {
+    pub fn with_requirements(mut self, requirements: AiRequirements) -> Self {
         self.requirements = requirements;
         self
     }
@@ -634,10 +585,7 @@ impl ObjectiveDefinition {
     }
 
     /// Attach a human-readable description.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn with_description(mut self, description: impl Into<String>) -> AiResult<Self> {
         let description = description.into();
         validate_text(&description, "objective description")?;
         self.description = Some(description);
@@ -715,10 +663,7 @@ impl ObjectiveDefinition {
 
             if !term_identities.insert(term.identity()) {
                 return Err(invalid_input(
-                    format!(
-                        "duplicate objective term identity: {}",
-                        term.identity()
-                    ),
+                    format!("duplicate objective term identity: {}", term.identity()),
                     "objective terms",
                 ));
             }
@@ -826,10 +771,7 @@ impl LossReduction {
 
     /// Validate the reduction declaration.
     pub fn validate(&self) -> AiResult<()> {
-        validate_reference(
-            &self.operation,
-            "loss reduction operation",
-        )
+        validate_reference(&self.operation, "loss reduction operation")
     }
 }
 
@@ -893,34 +835,22 @@ impl LossDefinition {
     }
 
     /// Attach a symbolic sample-weight reference.
-    pub fn with_sample_weights(
-        mut self,
-        sample_weights: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            &sample_weights,
-            "loss sample weights",
-        )?;
+    pub fn with_sample_weights(mut self, sample_weights: TrainingValueRef) -> AiResult<Self> {
+        validate_reference(&sample_weights, "loss sample weights")?;
 
         self.sample_weights = Some(sample_weights);
         Ok(self)
     }
 
     /// Attach a symbolic mask reference.
-    pub fn with_mask(
-        mut self,
-        mask: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn with_mask(mut self, mask: TrainingValueRef) -> AiResult<Self> {
         validate_reference(&mask, "loss mask")?;
         self.mask = Some(mask);
         Ok(self)
     }
 
     /// Attach an explicit reduction contract.
-    pub fn with_reduction(
-        mut self,
-        reduction: LossReduction,
-    ) -> AiResult<Self> {
+    pub fn with_reduction(mut self, reduction: LossReduction) -> AiResult<Self> {
         reduction.validate()?;
         self.reduction = Some(reduction);
         Ok(self)
@@ -930,10 +860,7 @@ impl LossDefinition {
     ///
     /// The supplied analysis status is preserved.
     #[must_use]
-    pub fn with_requirements(
-        mut self,
-        requirements: AiRequirements,
-    ) -> Self {
+    pub fn with_requirements(mut self, requirements: AiRequirements) -> Self {
         self.requirements = requirements;
         self
     }
@@ -953,10 +880,7 @@ impl LossDefinition {
     }
 
     /// Attach a human-readable description.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn with_description(mut self, description: impl Into<String>) -> AiResult<Self> {
         let description = description.into();
         validate_text(&description, "loss description")?;
         self.description = Some(description);
@@ -1093,17 +1017,9 @@ mod tests {
         VersionTriple::new(1, 0, 0)
     }
 
-    fn term(
-        identity: &str,
-        expression: &str,
-        direction: ObjectiveDirection,
-    ) -> ObjectiveTerm {
-        ObjectiveTerm::new(
-            identity,
-            reference(expression),
-            direction,
-        )
-        .expect("valid test objective term")
+    fn term(identity: &str, expression: &str, direction: ObjectiveDirection) -> ObjectiveTerm {
+        ObjectiveTerm::new(identity, reference(expression), direction)
+            .expect("valid test objective term")
     }
 
     #[test]
@@ -1375,8 +1291,7 @@ mod tests {
         .with_mask(reference("dataset.mask"))
         .expect("valid mask")
         .with_reduction(
-            LossReduction::new(reference("operations.reduction"))
-                .expect("valid reduction"),
+            LossReduction::new(reference("operations.reduction")).expect("valid reduction"),
         )
         .expect("valid reduction attachment");
 
@@ -1394,9 +1309,7 @@ mod tests {
         )
         .expect("valid loss");
 
-        let binding = loss
-            .to_training_binding()
-            .expect("valid training binding");
+        let binding = loss.to_training_binding().expect("valid training binding");
 
         assert_eq!(binding.kind(), TrainingBindingKind::Loss);
         assert_eq!(binding.name(), "training.loss");
@@ -1408,9 +1321,7 @@ mod tests {
         let objective = ObjectiveDefinition::new(
             reference("training.objective"),
             version(),
-            ObjectiveComposition::Custom(reference(
-                "extensions.custom_composition",
-            )),
+            ObjectiveComposition::Custom(reference("extensions.custom_composition")),
         )
         .expect("valid objective")
         .with_term(term(

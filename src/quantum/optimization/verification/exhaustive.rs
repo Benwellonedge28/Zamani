@@ -246,8 +246,7 @@ use crate::quantum::ir::QuantumCircuit;
 // ============================================================================
 
 /// Stable subsystem identifier.
-pub const EXHAUSTIVE_VERIFICATION_ID: &str =
-    "quantum.optimization.verification.exhaustive";
+pub const EXHAUSTIVE_VERIFICATION_ID: &str = "quantum.optimization.verification.exhaustive";
 
 /// Public API contract version.
 pub const EXHAUSTIVE_VERIFICATION_VERSION: u32 = 1;
@@ -621,41 +620,25 @@ pub enum ExhaustiveReason {
     UnsupportedGate(GateKind),
 
     /// Number of logical qubits exceeds the configured budget.
-    QubitLimitExceeded {
-        actual: usize,
-        maximum: usize,
-    },
+    QubitLimitExceeded { actual: usize, maximum: usize },
 
     /// Required state-vector size exceeds the configured budget.
-    AmplitudeLimitExceeded {
-        required: usize,
-        maximum: usize,
-    },
+    AmplitudeLimitExceeded { required: usize, maximum: usize },
 
     /// Required basis-state count exceeds the configured budget.
-    BasisStateLimitExceeded {
-        required: usize,
-        maximum: usize,
-    },
+    BasisStateLimitExceeded { required: usize, maximum: usize },
 
     /// Operation count exceeds the configured budget.
-    OperationLimitExceeded {
-        actual: usize,
-        maximum: usize,
-    },
+    OperationLimitExceeded { actual: usize, maximum: usize },
 
     /// Verification deadline reached.
     TimeLimitExceeded,
 
     /// Arithmetic overflow while calculating a resource requirement.
-    ArithmeticOverflow {
-        calculation: &'static str,
-    },
+    ArithmeticOverflow { calculation: &'static str },
 
     /// Memory reservation could not be satisfied.
-    AllocationFailed {
-        amplitudes: usize,
-    },
+    AllocationFailed { amplitudes: usize },
 
     /// Input circuits do not have compatible logical dimensions.
     IncompatibleShape,
@@ -677,22 +660,15 @@ impl fmt::Display for ExhaustiveReason {
                 formatter.write_str("circuit contains unbound symbolic parameters")
             }
 
-            Self::Measurement => {
-                formatter.write_str(
-                    "measurement semantics are outside the unitary exhaustive verifier",
-                )
-            }
+            Self::Measurement => formatter
+                .write_str("measurement semantics are outside the unitary exhaustive verifier"),
 
             Self::Reset => {
-                formatter.write_str(
-                    "reset semantics are outside the unitary exhaustive verifier",
-                )
+                formatter.write_str("reset semantics are outside the unitary exhaustive verifier")
             }
 
             Self::Barrier => {
-                formatter.write_str(
-                    "barrier semantics are not simulated as unitary operations",
-                )
+                formatter.write_str("barrier semantics are not simulated as unitary operations")
             }
 
             Self::UnsupportedGate(gate) => {
@@ -760,11 +736,8 @@ impl fmt::Display for ExhaustiveReason {
                 formatter.write_str("state-vector simulation produced a non-finite amplitude")
             }
 
-            Self::UndefinedGlobalPhase => {
-                formatter.write_str(
-                    "a global phase could not be determined from the compared states",
-                )
-            }
+            Self::UndefinedGlobalPhase => formatter
+                .write_str("a global phase could not be determined from the compared states"),
         }
     }
 }
@@ -855,12 +828,7 @@ pub struct ExhaustiveReport {
 }
 
 impl ExhaustiveReport {
-    fn base(
-        config: ExhaustiveConfig,
-        qubits: usize,
-        amplitudes: usize,
-        operations: usize,
-    ) -> Self {
+    fn base(config: ExhaustiveConfig, qubits: usize, amplitudes: usize, operations: usize) -> Self {
         Self {
             verifier_id: EXHAUSTIVE_VERIFICATION_ID,
             verifier_version: EXHAUSTIVE_VERIFICATION_VERSION,
@@ -908,16 +876,10 @@ impl ExhaustiveReport {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExhaustiveError {
     /// Invalid numerical tolerance.
-    InvalidTolerance {
-        field: &'static str,
-        value: f64,
-    },
+    InvalidTolerance { field: &'static str, value: f64 },
 
     /// Invalid resource limit.
-    InvalidLimit {
-        field: &'static str,
-        value: usize,
-    },
+    InvalidLimit { field: &'static str, value: usize },
 
     /// Canonical IR validation failed.
     InvalidCircuit {
@@ -944,10 +906,7 @@ impl fmt::Display for ExhaustiveError {
             }
 
             Self::InvalidCircuit { circuit, message } => {
-                write!(
-                    formatter,
-                    "invalid {circuit} quantum circuit: {message}"
-                )
+                write!(formatter, "invalid {circuit} quantum circuit: {message}")
             }
         }
     }
@@ -965,11 +924,7 @@ pub fn verify(
     original: &QuantumCircuit,
     optimized: &QuantumCircuit,
 ) -> Result<ExhaustiveReport, ExhaustiveError> {
-    verify_with_config(
-        original,
-        optimized,
-        ExhaustiveConfig::production(),
-    )
+    verify_with_config(original, optimized, ExhaustiveConfig::production())
 }
 
 /// Exhaustively verifies two canonical Quantum IR circuits using the supplied
@@ -996,12 +951,8 @@ pub fn verify_with_config(
     let operations = original_operations.max(optimized_operations);
 
     if original_qubits != optimized_qubits {
-        let mut report = ExhaustiveReport::base(
-            config,
-            original_qubits.max(optimized_qubits),
-            0,
-            operations,
-        );
+        let mut report =
+            ExhaustiveReport::base(config, original_qubits.max(optimized_qubits), 0, operations);
 
         report.verdict = ExhaustiveVerdict::Inconclusive;
         report.inconclusive_reason = Some(ExhaustiveReason::IncompatibleShape);
@@ -1013,69 +964,43 @@ pub fn verify_with_config(
     let qubits = original_qubits;
 
     if qubits > config.limits.max_qubits {
-        let mut report = ExhaustiveReport::base(
-            config,
-            qubits,
-            0,
-            operations,
-        );
+        let mut report = ExhaustiveReport::base(config, qubits, 0, operations);
 
-        report.inconclusive_reason = Some(
-            ExhaustiveReason::QubitLimitExceeded {
-                actual: qubits,
-                maximum: config.limits.max_qubits,
-            },
-        );
+        report.inconclusive_reason = Some(ExhaustiveReason::QubitLimitExceeded {
+            actual: qubits,
+            maximum: config.limits.max_qubits,
+        });
         report.elapsed = started.elapsed();
 
         return Ok(report);
     }
 
     if original_operations > config.limits.max_operations {
-        let mut report = ExhaustiveReport::base(
-            config,
-            qubits,
-            0,
-            operations,
-        );
+        let mut report = ExhaustiveReport::base(config, qubits, 0, operations);
 
-        report.inconclusive_reason = Some(
-            ExhaustiveReason::OperationLimitExceeded {
-                actual: original_operations,
-                maximum: config.limits.max_operations,
-            },
-        );
+        report.inconclusive_reason = Some(ExhaustiveReason::OperationLimitExceeded {
+            actual: original_operations,
+            maximum: config.limits.max_operations,
+        });
         report.elapsed = started.elapsed();
 
         return Ok(report);
     }
 
     if optimized_operations > config.limits.max_operations {
-        let mut report = ExhaustiveReport::base(
-            config,
-            qubits,
-            0,
-            operations,
-        );
+        let mut report = ExhaustiveReport::base(config, qubits, 0, operations);
 
-        report.inconclusive_reason = Some(
-            ExhaustiveReason::OperationLimitExceeded {
-                actual: optimized_operations,
-                maximum: config.limits.max_operations,
-            },
-        );
+        report.inconclusive_reason = Some(ExhaustiveReason::OperationLimitExceeded {
+            actual: optimized_operations,
+            maximum: config.limits.max_operations,
+        });
         report.elapsed = started.elapsed();
 
         return Ok(report);
     }
 
     if let Some(reason) = unsupported_semantics(original) {
-        let mut report = ExhaustiveReport::base(
-            config,
-            qubits,
-            0,
-            operations,
-        );
+        let mut report = ExhaustiveReport::base(config, qubits, 0, operations);
 
         report.inconclusive_reason = Some(reason);
         report.elapsed = started.elapsed();
@@ -1084,12 +1009,7 @@ pub fn verify_with_config(
     }
 
     if let Some(reason) = unsupported_semantics(optimized) {
-        let mut report = ExhaustiveReport::base(
-            config,
-            qubits,
-            0,
-            operations,
-        );
+        let mut report = ExhaustiveReport::base(config, qubits, 0, operations);
 
         report.inconclusive_reason = Some(reason);
         report.elapsed = started.elapsed();
@@ -1097,18 +1017,10 @@ pub fn verify_with_config(
         return Ok(report);
     }
 
-    if contains_symbolic_parameters(original)
-        || contains_symbolic_parameters(optimized)
-    {
-        let mut report = ExhaustiveReport::base(
-            config,
-            qubits,
-            0,
-            operations,
-        );
+    if contains_symbolic_parameters(original) || contains_symbolic_parameters(optimized) {
+        let mut report = ExhaustiveReport::base(config, qubits, 0, operations);
 
-        report.inconclusive_reason =
-            Some(ExhaustiveReason::SymbolicParameters);
+        report.inconclusive_reason = Some(ExhaustiveReason::SymbolicParameters);
         report.elapsed = started.elapsed();
 
         return Ok(report);
@@ -1117,12 +1029,7 @@ pub fn verify_with_config(
     let amplitudes = match basis_size(qubits) {
         Ok(value) => value,
         Err(reason) => {
-            let mut report = ExhaustiveReport::base(
-                config,
-                qubits,
-                0,
-                operations,
-            );
+            let mut report = ExhaustiveReport::base(config, qubits, 0, operations);
 
             report.inconclusive_reason = Some(reason);
             report.elapsed = started.elapsed();
@@ -1132,19 +1039,12 @@ pub fn verify_with_config(
     };
 
     if amplitudes > config.limits.max_amplitudes {
-        let mut report = ExhaustiveReport::base(
-            config,
-            qubits,
-            amplitudes,
-            operations,
-        );
+        let mut report = ExhaustiveReport::base(config, qubits, amplitudes, operations);
 
-        report.inconclusive_reason = Some(
-            ExhaustiveReason::AmplitudeLimitExceeded {
-                required: amplitudes,
-                maximum: config.limits.max_amplitudes,
-            },
-        );
+        report.inconclusive_reason = Some(ExhaustiveReason::AmplitudeLimitExceeded {
+            required: amplitudes,
+            maximum: config.limits.max_amplitudes,
+        });
         report.elapsed = started.elapsed();
 
         return Ok(report);
@@ -1152,89 +1052,56 @@ pub fn verify_with_config(
 
     let basis_states = amplitudes;
 
-    if config.limits.max_basis_states != 0
-        && basis_states > config.limits.max_basis_states
-    {
-        let mut report = ExhaustiveReport::base(
-            config,
-            qubits,
-            amplitudes,
-            operations,
-        );
+    if config.limits.max_basis_states != 0 && basis_states > config.limits.max_basis_states {
+        let mut report = ExhaustiveReport::base(config, qubits, amplitudes, operations);
 
-        report.inconclusive_reason = Some(
-            ExhaustiveReason::BasisStateLimitExceeded {
-                required: basis_states,
-                maximum: config.limits.max_basis_states,
-            },
-        );
+        report.inconclusive_reason = Some(ExhaustiveReason::BasisStateLimitExceeded {
+            required: basis_states,
+            maximum: config.limits.max_basis_states,
+        });
         report.elapsed = started.elapsed();
 
         return Ok(report);
     }
 
-    let mut original_state =
-        match allocate_state(amplitudes) {
-            Ok(state) => state,
-            Err(reason) => {
-                let mut report = ExhaustiveReport::base(
-                    config,
-                    qubits,
-                    amplitudes,
-                    operations,
-                );
+    let mut original_state = match allocate_state(amplitudes) {
+        Ok(state) => state,
+        Err(reason) => {
+            let mut report = ExhaustiveReport::base(config, qubits, amplitudes, operations);
 
-                report.inconclusive_reason = Some(reason);
-                report.elapsed = started.elapsed();
+            report.inconclusive_reason = Some(reason);
+            report.elapsed = started.elapsed();
 
-                return Ok(report);
-            }
-        };
+            return Ok(report);
+        }
+    };
 
-    let mut optimized_state =
-        match allocate_state(amplitudes) {
-            Ok(state) => state,
-            Err(reason) => {
-                let mut report = ExhaustiveReport::base(
-                    config,
-                    qubits,
-                    amplitudes,
-                    operations,
-                );
+    let mut optimized_state = match allocate_state(amplitudes) {
+        Ok(state) => state,
+        Err(reason) => {
+            let mut report = ExhaustiveReport::base(config, qubits, amplitudes, operations);
 
-                report.inconclusive_reason = Some(reason);
-                report.elapsed = started.elapsed();
+            report.inconclusive_reason = Some(reason);
+            report.elapsed = started.elapsed();
 
-                return Ok(report);
-            }
-        };
+            return Ok(report);
+        }
+    };
 
-    let mut report = ExhaustiveReport::base(
-        config,
-        qubits,
-        amplitudes,
-        operations,
-    );
+    let mut report = ExhaustiveReport::base(config, qubits, amplitudes, operations);
 
     let mut global_phase: Option<Complex> = None;
 
     for basis_state in 0..basis_states {
         if deadline_reached(started, config.limits.max_duration) {
-            report.inconclusive_reason =
-                Some(ExhaustiveReason::TimeLimitExceeded);
+            report.inconclusive_reason = Some(ExhaustiveReason::TimeLimitExceeded);
             report.elapsed = started.elapsed();
             return Ok(report);
         }
 
-        reset_basis_state(
-            &mut original_state,
-            basis_state,
-        );
+        reset_basis_state(&mut original_state, basis_state);
 
-        reset_basis_state(
-            &mut optimized_state,
-            basis_state,
-        );
+        reset_basis_state(&mut optimized_state, basis_state);
 
         if let Err(reason) = simulate(
             original,
@@ -1267,11 +1134,9 @@ pub fn verify_with_config(
                     config.absolute_tolerance,
                     config.relative_tolerance,
                 ) {
-                    report.verdict =
-                        ExhaustiveVerdict::NotEquivalent;
+                    report.verdict = ExhaustiveVerdict::NotEquivalent;
                     report.mismatch = Some(mismatch);
-                    report.basis_states_checked =
-                        basis_state.saturating_add(1);
+                    report.basis_states_checked = basis_state.saturating_add(1);
                     report.elapsed = started.elapsed();
 
                     return Ok(report);
@@ -1290,23 +1155,17 @@ pub fn verify_with_config(
                     PhaseComparison::Equivalent => {}
 
                     PhaseComparison::Mismatch(mismatch) => {
-                        report.verdict =
-                            ExhaustiveVerdict::NotEquivalent;
+                        report.verdict = ExhaustiveVerdict::NotEquivalent;
                         report.mismatch = Some(mismatch);
-                        report.basis_states_checked =
-                            basis_state.saturating_add(1);
+                        report.basis_states_checked = basis_state.saturating_add(1);
                         report.elapsed = started.elapsed();
 
                         return Ok(report);
                     }
 
                     PhaseComparison::UndefinedPhase => {
-                        report.inconclusive_reason =
-                            Some(
-                                ExhaustiveReason::UndefinedGlobalPhase,
-                            );
-                        report.basis_states_checked =
-                            basis_state.saturating_add(1);
+                        report.inconclusive_reason = Some(ExhaustiveReason::UndefinedGlobalPhase);
+                        report.basis_states_checked = basis_state.saturating_add(1);
                         report.elapsed = started.elapsed();
 
                         return Ok(report);
@@ -1315,14 +1174,11 @@ pub fn verify_with_config(
             }
         }
 
-        report.basis_states_checked =
-            basis_state.saturating_add(1);
+        report.basis_states_checked = basis_state.saturating_add(1);
     }
 
     report.verdict = ExhaustiveVerdict::Equivalent;
-    report.global_phase = global_phase.map(|value| {
-        (value.re, value.im)
-    });
+    report.global_phase = global_phase.map(|value| (value.re, value.im));
     report.elapsed = started.elapsed();
 
     Ok(report)
@@ -1339,11 +1195,7 @@ pub fn prove(
     original: &QuantumCircuit,
     optimized: &QuantumCircuit,
 ) -> Result<ExhaustiveReport, ExhaustiveProofError> {
-    prove_with_config(
-        original,
-        optimized,
-        ExhaustiveConfig::production(),
-    )
+    prove_with_config(original, optimized, ExhaustiveConfig::production())
 }
 
 /// Strict exhaustive verification with an explicit configuration.
@@ -1352,18 +1204,13 @@ pub fn prove_with_config(
     optimized: &QuantumCircuit,
     config: ExhaustiveConfig,
 ) -> Result<ExhaustiveReport, ExhaustiveProofError> {
-    let report = verify_with_config(
-        original,
-        optimized,
-        config,
-    )
-    .map_err(ExhaustiveProofError::Execution)?;
+    let report =
+        verify_with_config(original, optimized, config).map_err(ExhaustiveProofError::Execution)?;
 
     match report.verdict {
         ExhaustiveVerdict::Equivalent => Ok(report),
 
-        ExhaustiveVerdict::NotEquivalent
-        | ExhaustiveVerdict::Inconclusive => {
+        ExhaustiveVerdict::NotEquivalent | ExhaustiveVerdict::Inconclusive => {
             Err(ExhaustiveProofError::NotProven(report))
         }
     }
@@ -1393,27 +1240,19 @@ impl fmt::Display for ExhaustiveProofError {
                 )
             }
 
-            Self::NotProven(report) => {
-                match report.verdict {
-                    ExhaustiveVerdict::NotEquivalent => {
-                        formatter.write_str(
-                            "exhaustive verification proved non-equivalence",
-                        )
-                    }
-
-                    ExhaustiveVerdict::Inconclusive => {
-                        formatter.write_str(
-                            "exhaustive verification could not prove equivalence",
-                        )
-                    }
-
-                    ExhaustiveVerdict::Equivalent => {
-                        formatter.write_str(
-                            "internal exhaustive proof-state inconsistency",
-                        )
-                    }
+            Self::NotProven(report) => match report.verdict {
+                ExhaustiveVerdict::NotEquivalent => {
+                    formatter.write_str("exhaustive verification proved non-equivalence")
                 }
-            }
+
+                ExhaustiveVerdict::Inconclusive => {
+                    formatter.write_str("exhaustive verification could not prove equivalence")
+                }
+
+                ExhaustiveVerdict::Equivalent => {
+                    formatter.write_str("internal exhaustive proof-state inconsistency")
+                }
+            },
         }
     }
 }
@@ -1424,21 +1263,15 @@ impl std::error::Error for ExhaustiveProofError {}
 // Configuration/input validation
 // ============================================================================
 
-fn validate_config(
-    config: &ExhaustiveConfig,
-) -> Result<(), ExhaustiveError> {
-    if !config.absolute_tolerance.is_finite()
-        || config.absolute_tolerance < 0.0
-    {
+fn validate_config(config: &ExhaustiveConfig) -> Result<(), ExhaustiveError> {
+    if !config.absolute_tolerance.is_finite() || config.absolute_tolerance < 0.0 {
         return Err(ExhaustiveError::InvalidTolerance {
             field: "absolute_tolerance",
             value: config.absolute_tolerance,
         });
     }
 
-    if !config.relative_tolerance.is_finite()
-        || config.relative_tolerance < 0.0
-    {
+    if !config.relative_tolerance.is_finite() || config.relative_tolerance < 0.0 {
         return Err(ExhaustiveError::InvalidTolerance {
             field: "relative_tolerance",
             value: config.relative_tolerance,
@@ -1469,10 +1302,7 @@ fn validate_config(
     Ok(())
 }
 
-fn validate_input(
-    circuit: &QuantumCircuit,
-    name: &'static str,
-) -> Result<(), ExhaustiveError> {
+fn validate_input(circuit: &QuantumCircuit, name: &'static str) -> Result<(), ExhaustiveError> {
     circuit
         .validate()
         .map_err(|error| ExhaustiveError::InvalidCircuit {
@@ -1481,33 +1311,25 @@ fn validate_input(
         })
 }
 
-fn basis_size(
-    qubits: usize,
-) -> Result<usize, ExhaustiveReason> {
+fn basis_size(qubits: usize) -> Result<usize, ExhaustiveReason> {
     if qubits >= usize::BITS as usize {
-        return Err(
-            ExhaustiveReason::ArithmeticOverflow {
-                calculation: "2^qubits basis-state count",
-            },
-        );
+        return Err(ExhaustiveReason::ArithmeticOverflow {
+            calculation: "2^qubits basis-state count",
+        });
     }
 
     1usize
         .checked_shl(qubits as u32)
-        .ok_or(
-            ExhaustiveReason::ArithmeticOverflow {
-                calculation: "2^qubits basis-state count",
-            },
-        )
+        .ok_or(ExhaustiveReason::ArithmeticOverflow {
+            calculation: "2^qubits basis-state count",
+        })
 }
 
 // ============================================================================
 // Semantic preflight
 // ============================================================================
 
-fn unsupported_semantics(
-    circuit: &QuantumCircuit,
-) -> Option<ExhaustiveReason> {
+fn unsupported_semantics(circuit: &QuantumCircuit) -> Option<ExhaustiveReason> {
     for gate in circuit.operations() {
         match gate.kind() {
             GateKind::Measure => {
@@ -1529,34 +1351,22 @@ fn unsupported_semantics(
     None
 }
 
-fn contains_symbolic_parameters(
-    circuit: &QuantumCircuit,
-) -> bool {
+fn contains_symbolic_parameters(circuit: &QuantumCircuit) -> bool {
     circuit
         .operations()
         .iter()
-        .any(|gate| {
-            gate.parameters()
-                .iter()
-                .any(Parameter::is_symbolic)
-        })
+        .any(|gate| gate.parameters().iter().any(Parameter::is_symbolic))
 }
 
 // ============================================================================
 // State-vector allocation
 // ============================================================================
 
-fn allocate_state(
-    amplitudes: usize,
-) -> Result<Vec<Complex>, ExhaustiveReason> {
+fn allocate_state(amplitudes: usize) -> Result<Vec<Complex>, ExhaustiveReason> {
     let mut state = Vec::new();
 
     if state.try_reserve_exact(amplitudes).is_err() {
-        return Err(
-            ExhaustiveReason::AllocationFailed {
-                amplitudes,
-            },
-        );
+        return Err(ExhaustiveReason::AllocationFailed { amplitudes });
     }
 
     state.resize(amplitudes, Complex::ZERO);
@@ -1564,10 +1374,7 @@ fn allocate_state(
     Ok(state)
 }
 
-fn reset_basis_state(
-    state: &mut [Complex],
-    basis_state: usize,
-) {
+fn reset_basis_state(state: &mut [Complex], basis_state: usize) {
     for value in state.iter_mut() {
         *value = Complex::ZERO;
     }
@@ -1588,13 +1395,8 @@ fn simulate(
     started: Instant,
 ) -> Result<(), ExhaustiveReason> {
     for gate in circuit.operations() {
-        if deadline_reached(
-            started,
-            max_duration,
-        ) {
-            return Err(
-                ExhaustiveReason::TimeLimitExceeded,
-            );
+        if deadline_reached(started, max_duration) {
+            return Err(ExhaustiveReason::TimeLimitExceeded);
         }
 
         apply_gate(gate, state)?;
@@ -1603,10 +1405,7 @@ fn simulate(
     Ok(())
 }
 
-fn apply_gate(
-    gate: &Gate,
-    state: &mut [Complex],
-) -> Result<(), ExhaustiveReason> {
+fn apply_gate(gate: &Gate, state: &mut [Complex]) -> Result<(), ExhaustiveReason> {
     match gate.kind() {
         GateKind::I => {
             // Identity.
@@ -1616,10 +1415,7 @@ fn apply_gate(
             apply_single_matrix(
                 state,
                 gate.qubits(),
-                [
-                    [Complex::ZERO, Complex::ONE],
-                    [Complex::ONE, Complex::ZERO],
-                ],
+                [[Complex::ZERO, Complex::ONE], [Complex::ONE, Complex::ZERO]],
             )?;
         }
 
@@ -1652,14 +1448,8 @@ fn apply_gate(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::new(scale, 0.0),
-                        Complex::new(scale, 0.0),
-                    ],
-                    [
-                        Complex::new(scale, 0.0),
-                        Complex::new(-scale, 0.0),
-                    ],
+                    [Complex::new(scale, 0.0), Complex::new(scale, 0.0)],
+                    [Complex::new(scale, 0.0), Complex::new(-scale, 0.0)],
                 ],
             )?;
         }
@@ -1668,10 +1458,7 @@ fn apply_gate(
             apply_single_matrix(
                 state,
                 gate.qubits(),
-                [
-                    [Complex::ONE, Complex::ZERO],
-                    [Complex::ZERO, Complex::I],
-                ],
+                [[Complex::ONE, Complex::ZERO], [Complex::ZERO, Complex::I]],
             )?;
         }
 
@@ -1681,45 +1468,28 @@ fn apply_gate(
                 gate.qubits(),
                 [
                     [Complex::ONE, Complex::ZERO],
-                    [
-                        Complex::ZERO,
-                        Complex::new(0.0, -1.0),
-                    ],
+                    [Complex::ZERO, Complex::new(0.0, -1.0)],
                 ],
             )?;
         }
 
         GateKind::T => {
-            let phase = phase_from_parameter(
-                gate,
-                0,
-                std::f64::consts::FRAC_PI_4,
-            )?;
+            let phase = phase_from_parameter(gate, 0, std::f64::consts::FRAC_PI_4)?;
 
             apply_single_matrix(
                 state,
                 gate.qubits(),
-                [
-                    [Complex::ONE, Complex::ZERO],
-                    [Complex::ZERO, phase],
-                ],
+                [[Complex::ONE, Complex::ZERO], [Complex::ZERO, phase]],
             )?;
         }
 
         GateKind::Tdg => {
-            let phase = phase_from_parameter(
-                gate,
-                0,
-                -std::f64::consts::FRAC_PI_4,
-            )?;
+            let phase = phase_from_parameter(gate, 0, -std::f64::consts::FRAC_PI_4)?;
 
             apply_single_matrix(
                 state,
                 gate.qubits(),
-                [
-                    [Complex::ONE, Complex::ZERO],
-                    [Complex::ZERO, phase],
-                ],
+                [[Complex::ONE, Complex::ZERO], [Complex::ZERO, phase]],
             )?;
         }
 
@@ -1730,14 +1500,8 @@ fn apply_gate(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::new(half, half),
-                        Complex::new(half, -half),
-                    ],
-                    [
-                        Complex::new(half, -half),
-                        Complex::new(half, half),
-                    ],
+                    [Complex::new(half, half), Complex::new(half, -half)],
+                    [Complex::new(half, -half), Complex::new(half, half)],
                 ],
             )?;
         }
@@ -1749,14 +1513,8 @@ fn apply_gate(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::new(half, -half),
-                        Complex::new(half, half),
-                    ],
-                    [
-                        Complex::new(half, half),
-                        Complex::new(half, -half),
-                    ],
+                    [Complex::new(half, -half), Complex::new(half, half)],
+                    [Complex::new(half, half), Complex::new(half, -half)],
                 ],
             )?;
         }
@@ -1770,14 +1528,8 @@ fn apply_gate(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::new(cos, 0.0),
-                        Complex::new(0.0, -sin),
-                    ],
-                    [
-                        Complex::new(0.0, -sin),
-                        Complex::new(cos, 0.0),
-                    ],
+                    [Complex::new(cos, 0.0), Complex::new(0.0, -sin)],
+                    [Complex::new(0.0, -sin), Complex::new(cos, 0.0)],
                 ],
             )?;
         }
@@ -1791,14 +1543,8 @@ fn apply_gate(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::new(cos, 0.0),
-                        Complex::new(-sin, 0.0),
-                    ],
-                    [
-                        Complex::new(sin, 0.0),
-                        Complex::new(cos, 0.0),
-                    ],
+                    [Complex::new(cos, 0.0), Complex::new(-sin, 0.0)],
+                    [Complex::new(sin, 0.0), Complex::new(cos, 0.0)],
                 ],
             )?;
         }
@@ -1807,41 +1553,26 @@ fn apply_gate(
             let theta = parameter_value(gate, 0)?;
             let half = theta * 0.5;
 
-            let minus =
-                Complex::exp_i(-half).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+            let minus = Complex::exp_i(-half).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
-            let plus =
-                Complex::exp_i(half).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+            let plus = Complex::exp_i(half).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
             apply_single_matrix(
                 state,
                 gate.qubits(),
-                [
-                    [minus, Complex::ZERO],
-                    [Complex::ZERO, plus],
-                ],
+                [[minus, Complex::ZERO], [Complex::ZERO, plus]],
             )?;
         }
 
         GateKind::Phase | GateKind::U1 => {
             let theta = parameter_value(gate, 0)?;
 
-            let phase =
-                Complex::exp_i(theta).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+            let phase = Complex::exp_i(theta).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
             apply_single_matrix(
                 state,
                 gate.qubits(),
-                [
-                    [Complex::ONE, Complex::ZERO],
-                    [Complex::ZERO, phase],
-                ],
+                [[Complex::ONE, Complex::ZERO], [Complex::ZERO, phase]],
             )?;
         }
 
@@ -1849,36 +1580,22 @@ fn apply_gate(
             let phi = parameter_value(gate, 0)?;
             let lambda = parameter_value(gate, 1)?;
 
-            let scale =
-                std::f64::consts::FRAC_1_SQRT_2;
+            let scale = std::f64::consts::FRAC_1_SQRT_2;
 
             let e_lambda =
-                Complex::exp_i(lambda).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+                Complex::exp_i(lambda).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
-            let e_phi =
-                Complex::exp_i(phi).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+            let e_phi = Complex::exp_i(phi).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
             let e_sum =
-                Complex::exp_i(phi + lambda).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+                Complex::exp_i(phi + lambda).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
             apply_single_matrix(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::new(scale, 0.0),
-                        e_lambda.scale(-scale),
-                    ],
-                    [
-                        e_phi.scale(scale),
-                        e_sum.scale(scale),
-                    ],
+                    [Complex::new(scale, 0.0), e_lambda.scale(-scale)],
+                    [e_phi.scale(scale), e_sum.scale(scale)],
                 ],
             )?;
         }
@@ -1892,32 +1609,19 @@ fn apply_gate(
             let (sin, cos) = half.sin_cos();
 
             let e_lambda =
-                Complex::exp_i(lambda).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+                Complex::exp_i(lambda).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
-            let e_phi =
-                Complex::exp_i(phi).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+            let e_phi = Complex::exp_i(phi).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
             let e_sum =
-                Complex::exp_i(phi + lambda).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+                Complex::exp_i(phi + lambda).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
             apply_single_matrix(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::new(cos, 0.0),
-                        e_lambda.scale(-sin),
-                    ],
-                    [
-                        e_phi.scale(sin),
-                        e_sum.scale(cos),
-                    ],
+                    [Complex::new(cos, 0.0), e_lambda.scale(-sin)],
+                    [e_phi.scale(sin), e_sum.scale(cos)],
                 ],
             )?;
         }
@@ -1926,10 +1630,7 @@ fn apply_gate(
             apply_controlled_matrix(
                 state,
                 gate.qubits(),
-                [
-                    [Complex::ZERO, Complex::ONE],
-                    [Complex::ONE, Complex::ZERO],
-                ],
+                [[Complex::ZERO, Complex::ONE], [Complex::ONE, Complex::ZERO]],
             )?;
         }
 
@@ -1950,30 +1651,20 @@ fn apply_gate(
                 gate.qubits(),
                 [
                     [Complex::ONE, Complex::ZERO],
-                    [
-                        Complex::ZERO,
-                        Complex::new(-1.0, 0.0),
-                    ],
+                    [Complex::ZERO, Complex::new(-1.0, 0.0)],
                 ],
             )?;
         }
 
         GateKind::CH => {
-            let scale =
-                std::f64::consts::FRAC_1_SQRT_2;
+            let scale = std::f64::consts::FRAC_1_SQRT_2;
 
             apply_controlled_matrix(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::new(scale, 0.0),
-                        Complex::new(scale, 0.0),
-                    ],
-                    [
-                        Complex::new(scale, 0.0),
-                        Complex::new(-scale, 0.0),
-                    ],
+                    [Complex::new(scale, 0.0), Complex::new(scale, 0.0)],
+                    [Complex::new(scale, 0.0), Complex::new(-scale, 0.0)],
                 ],
             )?;
         }
@@ -1987,14 +1678,8 @@ fn apply_gate(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::new(cos, 0.0),
-                        Complex::new(0.0, -sin),
-                    ],
-                    [
-                        Complex::new(0.0, -sin),
-                        Complex::new(cos, 0.0),
-                    ],
+                    [Complex::new(cos, 0.0), Complex::new(0.0, -sin)],
+                    [Complex::new(0.0, -sin), Complex::new(cos, 0.0)],
                 ],
             )?;
         }
@@ -2008,14 +1693,8 @@ fn apply_gate(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::new(cos, 0.0),
-                        Complex::new(-sin, 0.0),
-                    ],
-                    [
-                        Complex::new(sin, 0.0),
-                        Complex::new(cos, 0.0),
-                    ],
+                    [Complex::new(cos, 0.0), Complex::new(-sin, 0.0)],
+                    [Complex::new(sin, 0.0), Complex::new(cos, 0.0)],
                 ],
             )?;
         }
@@ -2024,23 +1703,14 @@ fn apply_gate(
             let theta = parameter_value(gate, 0)?;
             let half = theta * 0.5;
 
-            let minus =
-                Complex::exp_i(-half).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+            let minus = Complex::exp_i(-half).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
-            let plus =
-                Complex::exp_i(half).ok_or(
-                    ExhaustiveReason::NonFiniteGateParameter,
-                )?;
+            let plus = Complex::exp_i(half).ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
             apply_controlled_matrix(
                 state,
                 gate.qubits(),
-                [
-                    [minus, Complex::ZERO],
-                    [Complex::ZERO, plus],
-                ],
+                [[minus, Complex::ZERO], [Complex::ZERO, plus]],
             )?;
         }
 
@@ -2049,30 +1719,10 @@ fn apply_gate(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::ONE,
-                        Complex::ZERO,
-                        Complex::ZERO,
-                        Complex::ZERO,
-                    ],
-                    [
-                        Complex::ZERO,
-                        Complex::ZERO,
-                        Complex::ONE,
-                        Complex::ZERO,
-                    ],
-                    [
-                        Complex::ZERO,
-                        Complex::ONE,
-                        Complex::ZERO,
-                        Complex::ZERO,
-                    ],
-                    [
-                        Complex::ZERO,
-                        Complex::ZERO,
-                        Complex::ZERO,
-                        Complex::ONE,
-                    ],
+                    [Complex::ONE, Complex::ZERO, Complex::ZERO, Complex::ZERO],
+                    [Complex::ZERO, Complex::ZERO, Complex::ONE, Complex::ZERO],
+                    [Complex::ZERO, Complex::ONE, Complex::ZERO, Complex::ZERO],
+                    [Complex::ZERO, Complex::ZERO, Complex::ZERO, Complex::ONE],
                 ],
             )?;
         }
@@ -2082,30 +1732,10 @@ fn apply_gate(
                 state,
                 gate.qubits(),
                 [
-                    [
-                        Complex::ONE,
-                        Complex::ZERO,
-                        Complex::ZERO,
-                        Complex::ZERO,
-                    ],
-                    [
-                        Complex::ZERO,
-                        Complex::ZERO,
-                        Complex::I,
-                        Complex::ZERO,
-                    ],
-                    [
-                        Complex::ZERO,
-                        Complex::I,
-                        Complex::ZERO,
-                        Complex::ZERO,
-                    ],
-                    [
-                        Complex::ZERO,
-                        Complex::ZERO,
-                        Complex::ZERO,
-                        Complex::ONE,
-                    ],
+                    [Complex::ONE, Complex::ZERO, Complex::ZERO, Complex::ZERO],
+                    [Complex::ZERO, Complex::ZERO, Complex::I, Complex::ZERO],
+                    [Complex::ZERO, Complex::I, Complex::ZERO, Complex::ZERO],
+                    [Complex::ZERO, Complex::ZERO, Complex::ZERO, Complex::ONE],
                 ],
             )?;
         }
@@ -2113,8 +1743,7 @@ fn apply_gate(
         GateKind::CZ => unreachable!(),
 
         GateKind::ECR => {
-            let scale =
-                std::f64::consts::FRAC_1_SQRT_2;
+            let scale = std::f64::consts::FRAC_1_SQRT_2;
 
             apply_two_qubit_matrix(
                 state,
@@ -2149,27 +1778,15 @@ fn apply_gate(
         }
 
         GateKind::CCX => {
-            apply_ccx(
-                state,
-                gate.qubits(),
-            )?;
+            apply_ccx(state, gate.qubits())?;
         }
 
         GateKind::CSWAP => {
-            apply_cswap(
-                state,
-                gate.qubits(),
-            )?;
+            apply_cswap(state, gate.qubits())?;
         }
 
-        GateKind::Measure
-        | GateKind::Barrier
-        | GateKind::Reset => {
-            return Err(
-                ExhaustiveReason::UnsupportedGate(
-                    gate.kind(),
-                ),
-            );
+        GateKind::Measure | GateKind::Barrier | GateKind::Reset => {
+            return Err(ExhaustiveReason::UnsupportedGate(gate.kind()));
         }
     }
 
@@ -2180,23 +1797,16 @@ fn apply_gate(
 // Parameter helpers
 // ============================================================================
 
-fn parameter_value(
-    gate: &Gate,
-    index: usize,
-) -> Result<f64, ExhaustiveReason> {
+fn parameter_value(gate: &Gate, index: usize) -> Result<f64, ExhaustiveReason> {
     let parameter = gate
         .parameters()
         .get(index)
-        .ok_or(
-            ExhaustiveReason::NonFiniteGateParameter,
-        )?;
+        .ok_or(ExhaustiveReason::NonFiniteGateParameter)?;
 
     parameter
         .as_constant()
         .filter(|value| value.is_finite())
-        .ok_or(
-            ExhaustiveReason::NonFiniteGateParameter,
-        )
+        .ok_or(ExhaustiveReason::NonFiniteGateParameter)
 }
 
 fn phase_from_parameter(
@@ -2210,18 +1820,14 @@ fn phase_from_parameter(
         parameter_value(gate, index)?
     };
 
-    Complex::exp_i(theta).ok_or(
-        ExhaustiveReason::NonFiniteGateParameter,
-    )
+    Complex::exp_i(theta).ok_or(ExhaustiveReason::NonFiniteGateParameter)
 }
 
 // ============================================================================
 // Matrix application
 // ============================================================================
 
-fn qubit_index(
-    qubit: QubitId,
-) -> Result<usize, ExhaustiveReason> {
+fn qubit_index(qubit: QubitId) -> Result<usize, ExhaustiveReason> {
     Ok(qubit.index())
 }
 
@@ -2232,29 +1838,21 @@ fn apply_single_matrix(
 ) -> Result<(), ExhaustiveReason> {
     let qubit = *qubits
         .first()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::I,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::I))?;
 
     let bit = qubit_index(qubit)?;
 
     if bit >= usize::BITS as usize {
-        return Err(
-            ExhaustiveReason::ArithmeticOverflow {
-                calculation: "single-qubit bit mask",
-            },
-        );
+        return Err(ExhaustiveReason::ArithmeticOverflow {
+            calculation: "single-qubit bit mask",
+        });
     }
 
     let mask = 1usize
         .checked_shl(bit as u32)
-        .ok_or(
-            ExhaustiveReason::ArithmeticOverflow {
-                calculation: "single-qubit bit mask",
-            },
-        )?;
+        .ok_or(ExhaustiveReason::ArithmeticOverflow {
+            calculation: "single-qubit bit mask",
+        })?;
 
     for base in 0..state.len() {
         if base & mask != 0 {
@@ -2266,13 +1864,9 @@ fn apply_single_matrix(
         let a0 = state[base];
         let a1 = state[one];
 
-        state[base] = matrix[0][0]
-            .multiply(a0)
-            .add(matrix[0][1].multiply(a1));
+        state[base] = matrix[0][0].multiply(a0).add(matrix[0][1].multiply(a1));
 
-        state[one] = matrix[1][0]
-            .multiply(a0)
-            .add(matrix[1][1].multiply(a1));
+        state[one] = matrix[1][0].multiply(a0).add(matrix[1][1].multiply(a1));
     }
 
     Ok(())
@@ -2286,62 +1880,42 @@ fn apply_controlled_matrix(
     let control = qubits
         .first()
         .copied()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CX,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::CX))?;
 
     let target = qubits
         .get(1)
         .copied()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CX,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::CX))?;
 
     let control_bit = qubit_index(control)?;
     let target_bit = qubit_index(target)?;
 
     if control_bit == target_bit {
-        return Err(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CX,
-            ),
-        );
+        return Err(ExhaustiveReason::UnsupportedGate(GateKind::CX));
     }
 
-    if control_bit >= usize::BITS as usize
-        || target_bit >= usize::BITS as usize
-    {
-        return Err(
-            ExhaustiveReason::ArithmeticOverflow {
-                calculation: "controlled-gate bit mask",
-            },
-        );
+    if control_bit >= usize::BITS as usize || target_bit >= usize::BITS as usize {
+        return Err(ExhaustiveReason::ArithmeticOverflow {
+            calculation: "controlled-gate bit mask",
+        });
     }
 
-    let control_mask = 1usize
-        .checked_shl(control_bit as u32)
-        .ok_or(
-            ExhaustiveReason::ArithmeticOverflow {
+    let control_mask =
+        1usize
+            .checked_shl(control_bit as u32)
+            .ok_or(ExhaustiveReason::ArithmeticOverflow {
                 calculation: "controlled-gate control mask",
-            },
-        )?;
+            })?;
 
-    let target_mask = 1usize
-        .checked_shl(target_bit as u32)
-        .ok_or(
-            ExhaustiveReason::ArithmeticOverflow {
+    let target_mask =
+        1usize
+            .checked_shl(target_bit as u32)
+            .ok_or(ExhaustiveReason::ArithmeticOverflow {
                 calculation: "controlled-gate target mask",
-            },
-        )?;
+            })?;
 
     for base in 0..state.len() {
-        if base & control_mask == 0
-            || base & target_mask != 0
-        {
+        if base & control_mask == 0 || base & target_mask != 0 {
             continue;
         }
 
@@ -2370,62 +1944,42 @@ fn apply_two_qubit_matrix(
     let first = qubits
         .first()
         .copied()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::SWAP,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::SWAP))?;
 
     let second = qubits
         .get(1)
         .copied()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::SWAP,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::SWAP))?;
 
     let first_bit = qubit_index(first)?;
     let second_bit = qubit_index(second)?;
 
     if first_bit == second_bit {
-        return Err(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::SWAP,
-            ),
-        );
+        return Err(ExhaustiveReason::UnsupportedGate(GateKind::SWAP));
     }
 
-    if first_bit >= usize::BITS as usize
-        || second_bit >= usize::BITS as usize
-    {
-        return Err(
-            ExhaustiveReason::ArithmeticOverflow {
-                calculation: "two-qubit bit mask",
-            },
-        );
+    if first_bit >= usize::BITS as usize || second_bit >= usize::BITS as usize {
+        return Err(ExhaustiveReason::ArithmeticOverflow {
+            calculation: "two-qubit bit mask",
+        });
     }
 
-    let first_mask = 1usize
-        .checked_shl(first_bit as u32)
-        .ok_or(
-            ExhaustiveReason::ArithmeticOverflow {
+    let first_mask =
+        1usize
+            .checked_shl(first_bit as u32)
+            .ok_or(ExhaustiveReason::ArithmeticOverflow {
                 calculation: "two-qubit first mask",
-            },
-        )?;
+            })?;
 
-    let second_mask = 1usize
-        .checked_shl(second_bit as u32)
-        .ok_or(
-            ExhaustiveReason::ArithmeticOverflow {
+    let second_mask =
+        1usize
+            .checked_shl(second_bit as u32)
+            .ok_or(ExhaustiveReason::ArithmeticOverflow {
                 calculation: "two-qubit second mask",
-            },
-        )?;
+            })?;
 
     for base in 0..state.len() {
-        if base & first_mask != 0
-            || base & second_mask != 0
-        {
+        if base & first_mask != 0 || base & second_mask != 0 {
             continue;
         }
 
@@ -2434,27 +1988,13 @@ fn apply_two_qubit_matrix(
         let i10 = base | first_mask;
         let i11 = base | first_mask | second_mask;
 
-        let input = [
-            state[i00],
-            state[i01],
-            state[i10],
-            state[i11],
-        ];
+        let input = [state[i00], state[i01], state[i10], state[i11]];
 
-        let mut output = [
-            Complex::ZERO,
-            Complex::ZERO,
-            Complex::ZERO,
-            Complex::ZERO,
-        ];
+        let mut output = [Complex::ZERO, Complex::ZERO, Complex::ZERO, Complex::ZERO];
 
         for row in 0..4 {
             for column in 0..4 {
-                output[row] = output[row]
-                    .add(
-                        matrix[row][column]
-                            .multiply(input[column]),
-                    );
+                output[row] = output[row].add(matrix[row][column].multiply(input[column]));
             }
         }
 
@@ -2471,47 +2011,28 @@ fn apply_two_qubit_matrix(
 // Three-qubit permutations
 // ============================================================================
 
-fn apply_ccx(
-    state: &mut [Complex],
-    qubits: &[QubitId],
-) -> Result<(), ExhaustiveReason> {
+fn apply_ccx(state: &mut [Complex], qubits: &[QubitId]) -> Result<(), ExhaustiveReason> {
     let control_a = qubits
         .first()
         .copied()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CCX,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::CCX))?;
 
     let control_b = qubits
         .get(1)
         .copied()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CCX,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::CCX))?;
 
     let target = qubits
         .get(2)
         .copied()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CCX,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::CCX))?;
 
     let a = qubit_index(control_a)?;
     let b = qubit_index(control_b)?;
     let t = qubit_index(target)?;
 
     if a == b || a == t || b == t {
-        return Err(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CCX,
-            ),
-        );
+        return Err(ExhaustiveReason::UnsupportedGate(GateKind::CCX));
     }
 
     let mask_a = bit_mask(a)?;
@@ -2519,10 +2040,7 @@ fn apply_ccx(
     let mask_t = bit_mask(t)?;
 
     for index in 0..state.len() {
-        if index & mask_a != 0
-            && index & mask_b != 0
-            && index & mask_t == 0
-        {
+        if index & mask_a != 0 && index & mask_b != 0 && index & mask_t == 0 {
             let partner = index | mask_t;
             state.swap(index, partner);
         }
@@ -2531,47 +2049,28 @@ fn apply_ccx(
     Ok(())
 }
 
-fn apply_cswap(
-    state: &mut [Complex],
-    qubits: &[QubitId],
-) -> Result<(), ExhaustiveReason> {
+fn apply_cswap(state: &mut [Complex], qubits: &[QubitId]) -> Result<(), ExhaustiveReason> {
     let control = qubits
         .first()
         .copied()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CSWAP,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::CSWAP))?;
 
     let first = qubits
         .get(1)
         .copied()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CSWAP,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::CSWAP))?;
 
     let second = qubits
         .get(2)
         .copied()
-        .ok_or(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CSWAP,
-            ),
-        )?;
+        .ok_or(ExhaustiveReason::UnsupportedGate(GateKind::CSWAP))?;
 
     let c = qubit_index(control)?;
     let a = qubit_index(first)?;
     let b = qubit_index(second)?;
 
     if c == a || c == b || a == b {
-        return Err(
-            ExhaustiveReason::UnsupportedGate(
-                GateKind::CSWAP,
-            ),
-        );
+        return Err(ExhaustiveReason::UnsupportedGate(GateKind::CSWAP));
     }
 
     let control_mask = bit_mask(c)?;
@@ -2579,15 +2078,11 @@ fn apply_cswap(
     let second_mask = bit_mask(b)?;
 
     for index in 0..state.len() {
-        if index & control_mask == 0
-            || index & first_mask == 0
-            || index & second_mask != 0
-        {
+        if index & control_mask == 0 || index & first_mask == 0 || index & second_mask != 0 {
             continue;
         }
 
-        let partner =
-            index ^ first_mask ^ second_mask;
+        let partner = index ^ first_mask ^ second_mask;
 
         state.swap(index, partner);
     }
@@ -2595,33 +2090,25 @@ fn apply_cswap(
     Ok(())
 }
 
-fn bit_mask(
-    bit: usize,
-) -> Result<usize, ExhaustiveReason> {
+fn bit_mask(bit: usize) -> Result<usize, ExhaustiveReason> {
     if bit >= usize::BITS as usize {
-        return Err(
-            ExhaustiveReason::ArithmeticOverflow {
-                calculation: "qubit bit mask",
-            },
-        );
+        return Err(ExhaustiveReason::ArithmeticOverflow {
+            calculation: "qubit bit mask",
+        });
     }
 
     1usize
         .checked_shl(bit as u32)
-        .ok_or(
-            ExhaustiveReason::ArithmeticOverflow {
-                calculation: "qubit bit mask",
-            },
-        )
+        .ok_or(ExhaustiveReason::ArithmeticOverflow {
+            calculation: "qubit bit mask",
+        })
 }
 
 // ============================================================================
 // State validation
 // ============================================================================
 
-fn ensure_finite_state(
-    state: &[Complex],
-) -> Result<(), ExhaustiveReason> {
+fn ensure_finite_state(state: &[Complex]) -> Result<(), ExhaustiveReason> {
     if state.iter().all(|value| value.is_finite()) {
         Ok(())
     } else {
@@ -2653,15 +2140,13 @@ fn compare_exact(
             absolute_tolerance,
             relative_tolerance,
         ) {
-            return Some(
-                ExhaustiveMismatch::new(
-                    basis_state,
-                    index,
-                    original[index],
-                    optimized[index],
-                    None,
-                ),
-            );
+            return Some(ExhaustiveMismatch::new(
+                basis_state,
+                index,
+                original[index],
+                optimized[index],
+                None,
+            ));
         }
     }
 
@@ -2686,24 +2171,18 @@ fn compare_up_to_global_phase(
             let lhs_norm = lhs.norm();
             let rhs_norm = rhs.norm();
 
-            if lhs_norm <= absolute_tolerance
-                && rhs_norm <= absolute_tolerance
-            {
+            if lhs_norm <= absolute_tolerance && rhs_norm <= absolute_tolerance {
                 continue;
             }
 
-            if lhs_norm <= absolute_tolerance
-                || rhs_norm <= absolute_tolerance
-            {
-                return PhaseComparison::Mismatch(
-                    ExhaustiveMismatch::new(
-                        basis_state,
-                        index,
-                        lhs,
-                        rhs,
-                        None,
-                    ),
-                );
+            if lhs_norm <= absolute_tolerance || rhs_norm <= absolute_tolerance {
+                return PhaseComparison::Mismatch(ExhaustiveMismatch::new(
+                    basis_state,
+                    index,
+                    lhs,
+                    rhs,
+                    None,
+                ));
             }
 
             let phase = match lhs.divide(rhs) {
@@ -2715,26 +2194,17 @@ fn compare_up_to_global_phase(
 
             let magnitude = phase.norm();
 
-            if !approximately_scalar(
-                magnitude,
-                1.0,
-                absolute_tolerance,
-                relative_tolerance,
-            ) {
-                return PhaseComparison::Mismatch(
-                    ExhaustiveMismatch::new(
-                        basis_state,
-                        index,
-                        lhs,
-                        rhs,
-                        Some(phase),
-                    ),
-                );
+            if !approximately_scalar(magnitude, 1.0, absolute_tolerance, relative_tolerance) {
+                return PhaseComparison::Mismatch(ExhaustiveMismatch::new(
+                    basis_state,
+                    index,
+                    lhs,
+                    rhs,
+                    Some(phase),
+                ));
             }
 
-            found = Some(
-                phase.scale(1.0 / magnitude),
-            );
+            found = Some(phase.scale(1.0 / magnitude));
 
             break;
         }
@@ -2758,8 +2228,7 @@ fn compare_up_to_global_phase(
     };
 
     for index in 0..original.len() {
-        let expected =
-            phase.multiply(optimized[index]);
+        let expected = phase.multiply(optimized[index]);
 
         if !approximately_equal(
             original[index],
@@ -2767,15 +2236,13 @@ fn compare_up_to_global_phase(
             absolute_tolerance,
             relative_tolerance,
         ) {
-            return PhaseComparison::Mismatch(
-                ExhaustiveMismatch::new(
-                    basis_state,
-                    index,
-                    original[index],
-                    optimized[index],
-                    Some(phase),
-                ),
-            );
+            return PhaseComparison::Mismatch(ExhaustiveMismatch::new(
+                basis_state,
+                index,
+                original[index],
+                optimized[index],
+                Some(phase),
+            ));
         }
     }
 
@@ -2788,17 +2255,8 @@ fn approximately_equal(
     absolute_tolerance: f64,
     relative_tolerance: f64,
 ) -> bool {
-    approximately_scalar(
-        lhs.re,
-        rhs.re,
-        absolute_tolerance,
-        relative_tolerance,
-    ) && approximately_scalar(
-        lhs.im,
-        rhs.im,
-        absolute_tolerance,
-        relative_tolerance,
-    )
+    approximately_scalar(lhs.re, rhs.re, absolute_tolerance, relative_tolerance)
+        && approximately_scalar(lhs.im, rhs.im, absolute_tolerance, relative_tolerance)
 }
 
 fn approximately_scalar(
@@ -2814,19 +2272,14 @@ fn approximately_scalar(
     let difference = (lhs - rhs).abs();
     let scale = lhs.abs().max(rhs.abs());
 
-    difference
-        <= absolute_tolerance
-            + relative_tolerance * scale
+    difference <= absolute_tolerance + relative_tolerance * scale
 }
 
 // ============================================================================
 // Deadline
 // ============================================================================
 
-fn deadline_reached(
-    started: Instant,
-    maximum: Option<Duration>,
-) -> bool {
+fn deadline_reached(started: Instant, maximum: Option<Duration>) -> bool {
     match maximum {
         Some(limit) => started.elapsed() >= limit,
         None => false,
@@ -2841,23 +2294,12 @@ fn deadline_reached(
 mod tests {
     use super::*;
 
-    fn parameter(
-        value: f64,
-    ) -> Parameter {
-        Parameter::constant(value)
-            .expect("test parameter must be finite")
+    fn parameter(value: f64) -> Parameter {
+        Parameter::constant(value).expect("test parameter must be finite")
     }
 
-    fn gate(
-        kind: GateKind,
-        qubits: &[usize],
-        parameters: &[f64],
-    ) -> Gate {
-        let operands = qubits
-            .iter()
-            .copied()
-            .map(QubitId::new)
-            .collect::<Vec<_>>();
+    fn gate(kind: GateKind, qubits: &[usize], parameters: &[f64]) -> Gate {
+        let operands = qubits.iter().copied().map(QubitId::new).collect::<Vec<_>>();
 
         let params = parameters
             .iter()
@@ -2865,23 +2307,11 @@ mod tests {
             .map(parameter)
             .collect::<Vec<_>>();
 
-        Gate::new(
-            kind,
-            operands,
-            params,
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+        Gate::new(kind, operands, params, None, None).expect("test gate must be valid")
     }
 
-    fn circuit(
-        qubits: usize,
-        gates: Vec<Gate>,
-    ) -> QuantumCircuit {
-        let mut circuit =
-            QuantumCircuit::new(qubits, 0)
-                .expect("test circuit must be valid");
+    fn circuit(qubits: usize, gates: Vec<Gate>) -> QuantumCircuit {
+        let mut circuit = QuantumCircuit::new(qubits, 0).expect("test circuit must be valid");
 
         for operation in gates {
             circuit
@@ -2897,159 +2327,88 @@ mod tests {
         let original = circuit(1, Vec::new());
         let optimized = circuit(1, Vec::new());
 
-        let report = verify(
-            &original,
-            &optimized,
-        )
-        .expect("verification must execute");
+        let report = verify(&original, &optimized).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::Equivalent
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::Equivalent);
 
-        assert_eq!(
-            report.basis_states_checked,
-            2
-        );
+        assert_eq!(report.basis_states_checked, 2);
     }
 
     #[test]
     fn identical_x_circuits_are_equivalent() {
-        let original = circuit(
-            1,
-            vec![gate(GateKind::X, &[0], &[])],
-        );
+        let original = circuit(1, vec![gate(GateKind::X, &[0], &[])]);
 
-        let optimized = circuit(
-            1,
-            vec![gate(GateKind::X, &[0], &[])],
-        );
+        let optimized = circuit(1, vec![gate(GateKind::X, &[0], &[])]);
 
-        let report = verify(
-            &original,
-            &optimized,
-        )
-        .expect("verification must execute");
+        let report = verify(&original, &optimized).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::Equivalent
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::Equivalent);
     }
 
     #[test]
     fn x_and_identity_are_not_equivalent() {
-        let original = circuit(
-            1,
-            vec![gate(GateKind::X, &[0], &[])],
-        );
+        let original = circuit(1, vec![gate(GateKind::X, &[0], &[])]);
 
         let optimized = circuit(1, Vec::new());
 
-        let report = verify(
-            &original,
-            &optimized,
-        )
-        .expect("verification must execute");
+        let report = verify(&original, &optimized).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::NotEquivalent
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::NotEquivalent);
 
-        assert!(
-            report.mismatch.is_some()
-        );
+        assert!(report.mismatch.is_some());
     }
 
     #[test]
     fn h_h_is_equivalent_to_identity() {
         let original = circuit(
             1,
-            vec![
-                gate(GateKind::H, &[0], &[]),
-                gate(GateKind::H, &[0], &[]),
-            ],
+            vec![gate(GateKind::H, &[0], &[]), gate(GateKind::H, &[0], &[])],
         );
 
         let optimized = circuit(1, Vec::new());
 
-        let report = verify(
-            &original,
-            &optimized,
-        )
-        .expect("verification must execute");
+        let report = verify(&original, &optimized).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::Equivalent
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::Equivalent);
     }
 
     #[test]
     fn global_phase_can_be_ignored() {
         let original = circuit(
             1,
-            vec![gate(
-                GateKind::RZ,
-                &[0],
-                &[std::f64::consts::PI * 2.0],
-            )],
+            vec![gate(GateKind::RZ, &[0], &[std::f64::consts::PI * 2.0])],
         );
 
         let optimized = circuit(1, Vec::new());
 
-        let config =
-            ExhaustiveConfig::up_to_global_phase();
+        let config = ExhaustiveConfig::up_to_global_phase();
 
-        let report = verify_with_config(
-            &original,
-            &optimized,
-            config,
-        )
-        .expect("verification must execute");
+        let report =
+            verify_with_config(&original, &optimized, config).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::Equivalent
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::Equivalent);
     }
 
     #[test]
     fn exact_relation_rejects_global_phase() {
         let original = circuit(
             1,
-            vec![gate(
-                GateKind::RZ,
-                &[0],
-                &[std::f64::consts::PI * 2.0],
-            )],
+            vec![gate(GateKind::RZ, &[0], &[std::f64::consts::PI * 2.0])],
         );
 
         let optimized = circuit(1, Vec::new());
 
-        let config =
-            ExhaustiveConfig::exact();
+        let config = ExhaustiveConfig::exact();
 
-        let report = verify_with_config(
-            &original,
-            &optimized,
-            config,
-        )
-        .expect("verification must execute");
+        let report =
+            verify_with_config(&original, &optimized, config).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::NotEquivalent
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::NotEquivalent);
     }
 
     #[test]
     fn symbolic_parameters_are_never_silently_bound() {
-        let symbolic =
-            Parameter::symbol("theta")
-                .expect("symbol must be valid");
+        let symbolic = Parameter::symbol("theta").expect("symbol must be valid");
 
         let operation = Gate::new(
             GateKind::RX,
@@ -3060,29 +2419,17 @@ mod tests {
         )
         .expect("symbolic gate must be valid");
 
-        let original = circuit(
-            1,
-            vec![operation],
-        );
+        let original = circuit(1, vec![operation]);
 
         let optimized = circuit(1, Vec::new());
 
-        let report = verify(
-            &original,
-            &optimized,
-        )
-        .expect("verification must execute");
+        let report = verify(&original, &optimized).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::Inconclusive
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::Inconclusive);
 
         assert_eq!(
             report.inconclusive_reason,
-            Some(
-                ExhaustiveReason::SymbolicParameters
-            )
+            Some(ExhaustiveReason::SymbolicParameters)
         );
     }
 
@@ -3097,23 +2444,13 @@ mod tests {
         )
         .expect("measurement must be valid");
 
-        let original = circuit(
-            1,
-            vec![measurement],
-        );
+        let original = circuit(1, vec![measurement]);
 
         let optimized = circuit(1, Vec::new());
 
-        let report = verify(
-            &original,
-            &optimized,
-        )
-        .expect("verification must execute");
+        let report = verify(&original, &optimized).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::Inconclusive
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::Inconclusive);
 
         assert_eq!(
             report.inconclusive_reason,
@@ -3123,140 +2460,63 @@ mod tests {
 
     #[test]
     fn resource_limit_is_inconclusive() {
-        let original = circuit(
-            3,
-            vec![gate(GateKind::H, &[0], &[])],
-        );
+        let original = circuit(3, vec![gate(GateKind::H, &[0], &[])]);
 
         let optimized = original.clone();
 
-        let limits = ExhaustiveLimits::new(
-            2,
-            4,
-            0,
-            100,
-            None,
-        )
-        .expect("limits must be valid");
+        let limits = ExhaustiveLimits::new(2, 4, 0, 100, None).expect("limits must be valid");
 
-        let config =
-            ExhaustiveConfig::new(
-                ExhaustiveRelation::Exact,
-                1.0e-12,
-                1.0e-10,
-                limits,
-            )
+        let config = ExhaustiveConfig::new(ExhaustiveRelation::Exact, 1.0e-12, 1.0e-10, limits)
             .expect("configuration must be valid");
 
-        let report = verify_with_config(
-            &original,
-            &optimized,
-            config,
-        )
-        .expect("verification must execute");
+        let report =
+            verify_with_config(&original, &optimized, config).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::Inconclusive
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::Inconclusive);
 
         assert_eq!(
             report.inconclusive_reason,
-            Some(
-                ExhaustiveReason::QubitLimitExceeded {
-                    actual: 3,
-                    maximum: 2,
-                }
-            )
+            Some(ExhaustiveReason::QubitLimitExceeded {
+                actual: 3,
+                maximum: 2,
+            })
         );
     }
 
     #[test]
     fn controlled_x_is_exhaustively_verified() {
-        let original = circuit(
-            2,
-            vec![
-                gate(GateKind::CX, &[0, 1], &[]),
-            ],
-        );
+        let original = circuit(2, vec![gate(GateKind::CX, &[0, 1], &[])]);
 
-        let optimized = circuit(
-            2,
-            vec![
-                gate(GateKind::CX, &[0, 1], &[]),
-            ],
-        );
+        let optimized = circuit(2, vec![gate(GateKind::CX, &[0, 1], &[])]);
 
-        let report = verify(
-            &original,
-            &optimized,
-        )
-        .expect("verification must execute");
+        let report = verify(&original, &optimized).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::Equivalent
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::Equivalent);
 
-        assert_eq!(
-            report.basis_states_checked,
-            4
-        );
+        assert_eq!(report.basis_states_checked, 4);
     }
 
     #[test]
     fn three_qubit_toffoli_is_exhaustively_verified() {
-        let original = circuit(
-            3,
-            vec![
-                gate(
-                    GateKind::CCX,
-                    &[0, 1, 2],
-                    &[],
-                ),
-            ],
-        );
+        let original = circuit(3, vec![gate(GateKind::CCX, &[0, 1, 2], &[])]);
 
         let optimized = original.clone();
 
-        let report = verify(
-            &original,
-            &optimized,
-        )
-        .expect("verification must execute");
+        let report = verify(&original, &optimized).expect("verification must execute");
 
-        assert_eq!(
-            report.verdict,
-            ExhaustiveVerdict::Equivalent
-        );
+        assert_eq!(report.verdict, ExhaustiveVerdict::Equivalent);
 
-        assert_eq!(
-            report.basis_states_checked,
-            8
-        );
+        assert_eq!(report.basis_states_checked, 8);
     }
 
     #[test]
     fn prove_rejects_non_equivalent_circuits() {
-        let original = circuit(
-            1,
-            vec![gate(GateKind::X, &[0], &[])],
-        );
+        let original = circuit(1, vec![gate(GateKind::X, &[0], &[])]);
 
         let optimized = circuit(1, Vec::new());
 
-        let result = prove(
-            &original,
-            &optimized,
-        );
+        let result = prove(&original, &optimized);
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    ExhaustiveProofError::NotProven(_)
-                )
-            )
-        );
+        assert!(matches!(result, Err(ExhaustiveProofError::NotProven(_))));
     }
 }

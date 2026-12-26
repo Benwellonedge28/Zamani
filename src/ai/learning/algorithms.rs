@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -239,19 +238,13 @@ pub struct LearningAlgorithmVersion(VersionTriple);
 impl LearningAlgorithmVersion {
     /// Construct an algorithm contract version.
     #[must_use]
-    pub const fn new(
-        major: u32,
-        minor: u32,
-        patch: u32,
-    ) -> Self {
+    pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self(VersionTriple::new(major, minor, patch))
     }
 
     /// Construct from the canonical version representation.
     #[must_use]
-    pub const fn from_components(
-        version: VersionTriple,
-    ) -> Self {
+    pub const fn from_components(version: VersionTriple) -> Self {
         Self(version)
     }
 
@@ -347,15 +340,10 @@ impl AlgorithmMetadataValue {
 
         while let Some(value) = pending.pop() {
             match value {
-                Self::Boolean(_)
-                | Self::Signed(_)
-                | Self::Unsigned(_) => {}
+                Self::Boolean(_) | Self::Signed(_) | Self::Unsigned(_) => {}
 
                 Self::Number(number) => {
-                    validate_identity_component(
-                        "metadata number",
-                        number,
-                    )?;
+                    validate_identity_component("metadata number", number)?;
                 }
 
                 Self::Text(text) => {
@@ -367,10 +355,7 @@ impl AlgorithmMetadataValue {
                 }
 
                 Self::Symbolic(expression) => {
-                    validate_identity_component(
-                        "symbolic metadata reference",
-                        expression,
-                    )?;
+                    validate_identity_component("symbolic metadata reference", expression)?;
                 }
 
                 Self::Sequence(values) => {
@@ -379,10 +364,7 @@ impl AlgorithmMetadataValue {
 
                 Self::Object(values) => {
                     for (key, nested) in values {
-                        validate_identity_component(
-                            "metadata key",
-                            key,
-                        )?;
+                        validate_identity_component("metadata key", key)?;
 
                         pending.push(nested);
                     }
@@ -575,14 +557,8 @@ pub struct AlgorithmSignature {
 impl AlgorithmSignature {
     /// Construct a signature.
     #[must_use]
-    pub fn new(
-        inputs: Vec<AlgorithmPort>,
-        outputs: Vec<AlgorithmPort>,
-    ) -> Self {
-        Self {
-            inputs,
-            outputs,
-        }
+    pub fn new(inputs: Vec<AlgorithmPort>, outputs: Vec<AlgorithmPort>) -> Self {
+        Self { inputs, outputs }
     }
 
     /// Return input ports in declaration order.
@@ -761,30 +737,21 @@ impl LearningAlgorithmDescriptor {
     /// Incomplete requirements are retained as incomplete and rejected
     /// during descriptor validation.
     #[must_use]
-    pub fn with_requirements(
-        mut self,
-        requirements: AiRequirements,
-    ) -> Self {
+    pub fn with_requirements(mut self, requirements: AiRequirements) -> Self {
         self.requirements = requirements;
         self
     }
 
     /// Set the determinism declaration.
     #[must_use]
-    pub fn with_determinism(
-        mut self,
-        determinism: AlgorithmDeterminism,
-    ) -> Self {
+    pub fn with_determinism(mut self, determinism: AlgorithmDeterminism) -> Self {
         self.determinism = determinism;
         self
     }
 
     /// Set the logical state model.
     #[must_use]
-    pub fn with_state_model(
-        mut self,
-        state_model: AlgorithmStateModel,
-    ) -> Self {
+    pub fn with_state_model(mut self, state_model: AlgorithmStateModel) -> Self {
         self.state_model = state_model;
         self
     }
@@ -810,7 +777,8 @@ impl LearningAlgorithmDescriptor {
     ) -> Result<(), LearningAlgorithmError> {
         parameter.validate()?;
 
-        if self.parameters
+        if self
+            .parameters
             .iter()
             .any(|existing| existing.name() == parameter.name())
         {
@@ -837,9 +805,7 @@ impl LearningAlgorithmDescriptor {
         value.validate()?;
 
         if self.metadata.contains_key(&key) {
-            return Err(LearningAlgorithmError::DuplicateMetadata {
-                key,
-            });
+            return Err(LearningAlgorithmError::DuplicateMetadata { key });
         }
 
         self.metadata.insert(key, value);
@@ -934,9 +900,7 @@ impl LearningAlgorithmDescriptor {
         self.state_model.validate()?;
 
         if !self.requirements.is_complete() {
-            return Err(
-                LearningAlgorithmError::IncompleteRequirements
-            );
+            return Err(LearningAlgorithmError::IncompleteRequirements);
         }
 
         if let Some(description) = &self.description {
@@ -978,9 +942,7 @@ struct LearningAlgorithmKey {
 }
 
 impl LearningAlgorithmKey {
-    fn from_descriptor(
-        descriptor: &LearningAlgorithmDescriptor,
-    ) -> Self {
+    fn from_descriptor(descriptor: &LearningAlgorithmDescriptor) -> Self {
         Self {
             identity: descriptor.identity.clone(),
             version: descriptor.version,
@@ -1072,9 +1034,7 @@ impl fmt::Display for LearningAlgorithmError {
             }
 
             Self::IncompleteRequirements => {
-                formatter.write_str(
-                    "learning algorithm requirements analysis is incomplete"
-                )
+                formatter.write_str("learning algorithm requirements analysis is incomplete")
             }
 
             Self::DuplicateAlgorithm { identity, version } => {
@@ -1102,29 +1062,17 @@ impl From<LearningAlgorithmError> for AiError {
             LearningAlgorithmError::DuplicateAlgorithm { .. }
             | LearningAlgorithmError::DuplicatePort { .. }
             | LearningAlgorithmError::DuplicateParameter { .. }
-            | LearningAlgorithmError::DuplicateMetadata { .. } => {
-                AiErrorKind::Conflict
-            }
+            | LearningAlgorithmError::DuplicateMetadata { .. } => AiErrorKind::Conflict,
 
-            LearningAlgorithmError::UnknownAlgorithm { .. } => {
-                AiErrorKind::NotFound
-            }
+            LearningAlgorithmError::UnknownAlgorithm { .. } => AiErrorKind::NotFound,
 
-            LearningAlgorithmError::IncompleteRequirements => {
-                AiErrorKind::RequirementUnsatisfied
-            }
+            LearningAlgorithmError::IncompleteRequirements => AiErrorKind::RequirementUnsatisfied,
 
             LearningAlgorithmError::InvalidIdentity { .. }
-            | LearningAlgorithmError::InvalidText { .. } => {
-                AiErrorKind::InvalidOperation
-            }
+            | LearningAlgorithmError::InvalidText { .. } => AiErrorKind::InvalidOperation,
         };
 
-        AiError::from_source(
-            kind,
-            error.to_string(),
-            error,
-        )
+        AiError::from_source(kind, error.to_string(), error)
     }
 }
 
@@ -1143,10 +1091,7 @@ impl From<LearningAlgorithmError> for AiError {
 /// immutable declaration snapshots.
 #[derive(Clone, Debug, Default)]
 pub struct LearningAlgorithmRegistry {
-    algorithms: BTreeMap<
-        LearningAlgorithmKey,
-        Arc<LearningAlgorithmDescriptor>,
-    >,
+    algorithms: BTreeMap<LearningAlgorithmKey, Arc<LearningAlgorithmDescriptor>>,
 }
 
 impl LearningAlgorithmRegistry {
@@ -1190,10 +1135,7 @@ impl LearningAlgorithmRegistry {
 
         let descriptor = Arc::new(descriptor);
 
-        self.algorithms.insert(
-            key,
-            Arc::clone(&descriptor),
-        );
+        self.algorithms.insert(key, Arc::clone(&descriptor));
 
         Ok(descriptor)
     }
@@ -1204,10 +1146,7 @@ impl LearningAlgorithmRegistry {
     /// The original registry remains unchanged if any entry fails.
     ///
     /// An empty batch succeeds without changing the registry.
-    pub fn register_batch<I>(
-        &mut self,
-        descriptors: I,
-    ) -> Result<(), LearningAlgorithmError>
+    pub fn register_batch<I>(&mut self, descriptors: I) -> Result<(), LearningAlgorithmError>
     where
         I: IntoIterator<Item = LearningAlgorithmDescriptor>,
     {
@@ -1225,10 +1164,7 @@ impl LearningAlgorithmRegistry {
                 });
             }
 
-            staged.insert(
-                key,
-                Arc::new(descriptor),
-            );
+            staged.insert(key, Arc::new(descriptor));
         }
 
         self.algorithms = staged;
@@ -1244,12 +1180,12 @@ impl LearningAlgorithmRegistry {
         identity: &LearningAlgorithmId,
         version: LearningAlgorithmVersion,
     ) -> Result<Arc<LearningAlgorithmDescriptor>, LearningAlgorithmError> {
-        self.get(identity, version)
-            .cloned()
-            .ok_or_else(|| LearningAlgorithmError::UnknownAlgorithm {
+        self.get(identity, version).cloned().ok_or_else(|| {
+            LearningAlgorithmError::UnknownAlgorithm {
                 identity: qualified_name_string(identity),
                 version,
-            })
+            }
+        })
     }
 
     /// Look up an exact algorithm registration.
@@ -1281,9 +1217,7 @@ impl LearningAlgorithmRegistry {
     /// Iterate over all descriptors in deterministic order.
     ///
     /// Ordering is by qualified identity and then exact version.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &Arc<LearningAlgorithmDescriptor>> {
+    pub fn iter(&self) -> impl Iterator<Item = &Arc<LearningAlgorithmDescriptor>> {
         self.algorithms.values()
     }
 
@@ -1327,42 +1261,29 @@ fn validate_identity_component(
     field: &'static str,
     value: &str,
 ) -> Result<(), LearningAlgorithmError> {
-    if value.trim().is_empty()
-        || value.chars().any(char::is_control)
-    {
-        return Err(LearningAlgorithmError::InvalidIdentity {
-            field,
-        });
+    if value.trim().is_empty() || value.chars().any(char::is_control) {
+        return Err(LearningAlgorithmError::InvalidIdentity { field });
     }
 
     Ok(())
 }
 
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), LearningAlgorithmError> {
+fn validate_text(field: &'static str, value: &str) -> Result<(), LearningAlgorithmError> {
     if value.trim().is_empty() || value.contains('\0') {
-        return Err(LearningAlgorithmError::InvalidText {
-            field,
-        });
+        return Err(LearningAlgorithmError::InvalidText { field });
     }
 
     Ok(())
 }
 
-fn validate_qualified_name(
-    name: &QualifiedName,
-) -> Result<(), LearningAlgorithmError> {
+fn validate_qualified_name(name: &QualifiedName) -> Result<(), LearningAlgorithmError> {
     validate_identity_component("namespace", &name.namespace)?;
     validate_identity_component("name", &name.name)?;
 
     Ok(())
 }
 
-fn qualified_name_string(
-    name: &QualifiedName,
-) -> String {
+fn qualified_name_string(name: &QualifiedName) -> String {
     format!("{}::{}", name.namespace, name.name)
 }
 
@@ -1375,20 +1296,11 @@ mod tests {
     use super::*;
 
     fn name(namespace: &str, value: &str) -> QualifiedName {
-        QualifiedName::new(namespace, value)
-            .expect("valid qualified name")
+        QualifiedName::new(namespace, value).expect("valid qualified name")
     }
 
-    fn version(
-        major: u32,
-        minor: u32,
-        patch: u32,
-    ) -> LearningAlgorithmVersion {
-        LearningAlgorithmVersion::new(
-            major,
-            minor,
-            patch,
-        )
+    fn version(major: u32, minor: u32, patch: u32) -> LearningAlgorithmVersion {
+        LearningAlgorithmVersion::new(major, minor, patch)
     }
 
     fn descriptor(
@@ -1406,8 +1318,7 @@ mod tests {
 
     #[test]
     fn algorithm_identity_reuses_canonical_qualified_name() {
-        let identity: LearningAlgorithmId =
-            name("future.ai.learning", "new_method");
+        let identity: LearningAlgorithmId = name("future.ai.learning", "new_method");
 
         assert_eq!(identity.namespace, "future.ai.learning");
         assert_eq!(identity.name, "new_method");
@@ -1433,10 +1344,7 @@ mod tests {
         )
         .expect("open-world family is valid");
 
-        assert_eq!(
-            algorithm.family().namespace,
-            "future.photonic"
-        );
+        assert_eq!(algorithm.family().namespace, "future.photonic");
     }
 
     #[test]
@@ -1455,10 +1363,7 @@ mod tests {
         )
         .expect("valid port");
 
-        let signature = AlgorithmSignature::new(
-            vec![first.clone(), second.clone()],
-            vec![second],
-        );
+        let signature = AlgorithmSignature::new(vec![first.clone(), second.clone()], vec![second]);
 
         // Port identities must be unique across the complete signature.
         assert!(matches!(
@@ -1468,14 +1373,12 @@ mod tests {
 
         let valid = AlgorithmSignature::new(
             vec![first],
-            vec![
-                AlgorithmPort::new(
-                    name("port", "updated_model"),
-                    name("type", "model"),
-                    AlgorithmPortCardinality::One,
-                )
-                .expect("valid output"),
-            ],
+            vec![AlgorithmPort::new(
+                name("port", "updated_model"),
+                name("type", "model"),
+                AlgorithmPortCardinality::One,
+            )
+            .expect("valid output")],
         );
 
         assert!(valid.validate().is_ok());
@@ -1483,17 +1386,11 @@ mod tests {
 
     #[test]
     fn duplicate_parameters_are_rejected() {
-        let mut algorithm = descriptor(
-            "custom_method",
-            version(1, 0, 0),
-        );
+        let mut algorithm = descriptor("custom_method", version(1, 0, 0));
 
-        let parameter = AlgorithmParameter::new(
-            name("parameter", "rate"),
-            name("type", "real"),
-            true,
-        )
-        .expect("valid parameter");
+        let parameter =
+            AlgorithmParameter::new(name("parameter", "rate"), name("type", "real"), true)
+                .expect("valid parameter");
 
         algorithm
             .add_parameter(parameter.clone())
@@ -1514,10 +1411,7 @@ mod tests {
         )
         .expect("valid parameter");
 
-        assert_eq!(
-            parameter.value_type().namespace,
-            "numeric"
-        );
+        assert_eq!(parameter.value_type().namespace, "numeric");
     }
 
     #[test]
@@ -1528,11 +1422,8 @@ mod tests {
             .mark_incomplete("unresolved algorithm requirement")
             .expect("valid incomplete reason");
 
-        let algorithm = descriptor(
-            "incomplete_method",
-            version(1, 0, 0),
-        )
-        .with_requirements(requirements);
+        let algorithm =
+            descriptor("incomplete_method", version(1, 0, 0)).with_requirements(requirements);
 
         assert_eq!(
             algorithm.validate(),
@@ -1542,23 +1433,14 @@ mod tests {
 
     #[test]
     fn metadata_rejects_duplicate_keys() {
-        let mut algorithm = descriptor(
-            "metadata_method",
-            version(1, 0, 0),
-        );
+        let mut algorithm = descriptor("metadata_method", version(1, 0, 0));
 
         algorithm
-            .add_metadata(
-                "domain",
-                AlgorithmMetadataValue::Text("statistical".into()),
-            )
+            .add_metadata("domain", AlgorithmMetadataValue::Text("statistical".into()))
             .expect("first metadata value");
 
         assert!(matches!(
-            algorithm.add_metadata(
-                "domain",
-                AlgorithmMetadataValue::Text("symbolic".into()),
-            ),
+            algorithm.add_metadata("domain", AlgorithmMetadataValue::Text("symbolic".into()),),
             Err(LearningAlgorithmError::DuplicateMetadata { .. })
         ));
     }
@@ -1584,12 +1466,8 @@ mod tests {
                 "future_property".to_owned(),
                 AlgorithmMetadataValue::Sequence(vec![
                     AlgorithmMetadataValue::Boolean(true),
-                    AlgorithmMetadataValue::Identity(
-                        name("future.domain", "identity"),
-                    ),
-                    AlgorithmMetadataValue::Number(
-                        "1.234567890123456789".to_owned(),
-                    ),
+                    AlgorithmMetadataValue::Identity(name("future.domain", "identity")),
+                    AlgorithmMetadataValue::Number("1.234567890123456789".to_owned()),
                 ]),
             )]
             .into_iter()
@@ -1611,14 +1489,9 @@ mod tests {
     fn registry_registers_and_resolves_exact_version() {
         let mut registry = LearningAlgorithmRegistry::new();
 
-        let algorithm = descriptor(
-            "custom_method",
-            version(1, 0, 0),
-        );
+        let algorithm = descriptor("custom_method", version(1, 0, 0));
 
-        registry
-            .register(algorithm)
-            .expect("registration succeeds");
+        registry.register(algorithm).expect("registration succeeds");
 
         let resolved = registry
             .resolve(
@@ -1635,10 +1508,7 @@ mod tests {
         let mut registry = LearningAlgorithmRegistry::new();
 
         registry
-            .register(descriptor(
-                "custom_method",
-                version(1, 0, 0),
-            ))
+            .register(descriptor("custom_method", version(1, 0, 0)))
             .expect("registration succeeds");
 
         assert!(registry
@@ -1654,17 +1524,11 @@ mod tests {
         let mut registry = LearningAlgorithmRegistry::new();
 
         registry
-            .register(descriptor(
-                "custom_method",
-                version(1, 0, 0),
-            ))
+            .register(descriptor("custom_method", version(1, 0, 0)))
             .expect("first version");
 
         registry
-            .register(descriptor(
-                "custom_method",
-                version(2, 0, 0),
-            ))
+            .register(descriptor("custom_method", version(2, 0, 0)))
             .expect("second version");
 
         assert_eq!(registry.len(), 2);
@@ -1675,17 +1539,11 @@ mod tests {
         let mut registry = LearningAlgorithmRegistry::new();
 
         registry
-            .register(descriptor(
-                "custom_method",
-                version(1, 0, 0),
-            ))
+            .register(descriptor("custom_method", version(1, 0, 0)))
             .expect("first registration");
 
         assert!(matches!(
-            registry.register(descriptor(
-                "custom_method",
-                version(1, 0, 0),
-            )),
+            registry.register(descriptor("custom_method", version(1, 0, 0),)),
             Err(LearningAlgorithmError::DuplicateAlgorithm { .. })
         ));
     }
@@ -1695,10 +1553,7 @@ mod tests {
         let mut registry = LearningAlgorithmRegistry::new();
 
         registry
-            .register(descriptor(
-                "existing",
-                version(1, 0, 0),
-            ))
+            .register(descriptor("existing", version(1, 0, 0)))
             .expect("initial registration");
 
         let result = registry.register_batch(vec![
@@ -1749,11 +1604,7 @@ mod tests {
 
         assert_eq!(
             versions,
-            vec![
-                version(1, 0, 0),
-                version(1, 1, 0),
-                version(2, 0, 0),
-            ]
+            vec![version(1, 0, 0), version(1, 1, 0), version(2, 0, 0),]
         );
     }
 
@@ -1762,23 +1613,14 @@ mod tests {
         let mut registry = LearningAlgorithmRegistry::new();
 
         registry
-            .register(descriptor(
-                "method",
-                version(1, 0, 0),
-            ))
+            .register(descriptor("method", version(1, 0, 0)))
             .expect("registration");
 
         let snapshot = registry
-            .resolve(
-                &name("zamani.ai.learning", "method"),
-                version(1, 0, 0),
-            )
+            .resolve(&name("zamani.ai.learning", "method"), version(1, 0, 0))
             .expect("snapshot");
 
-        registry.remove(
-            &name("zamani.ai.learning", "method"),
-            version(1, 0, 0),
-        );
+        registry.remove(&name("zamani.ai.learning", "method"), version(1, 0, 0));
 
         assert_eq!(snapshot.version(), version(1, 0, 0));
         assert!(registry.is_empty());
@@ -1814,31 +1656,17 @@ mod tests {
             ])
             .expect("registrations");
 
-        registry.remove(
-            &name("zamani.ai.learning", "method"),
-            version(1, 0, 0),
-        );
+        registry.remove(&name("zamani.ai.learning", "method"), version(1, 0, 0));
 
-        assert!(!registry.contains(
-            &name("zamani.ai.learning", "method"),
-            version(1, 0, 0),
-        ));
+        assert!(!registry.contains(&name("zamani.ai.learning", "method"), version(1, 0, 0),));
 
-        assert!(registry.contains(
-            &name("zamani.ai.learning", "method"),
-            version(2, 0, 0),
-        ));
+        assert!(registry.contains(&name("zamani.ai.learning", "method"), version(2, 0, 0),));
     }
 
     #[test]
     fn algorithm_errors_integrate_with_ai_error_contract() {
-        let error = AiError::from(
-            LearningAlgorithmError::IncompleteRequirements
-        );
+        let error = AiError::from(LearningAlgorithmError::IncompleteRequirements);
 
-        assert_eq!(
-            error.kind(),
-            AiErrorKind::RequirementUnsatisfied
-        );
+        assert_eq!(error.kind(), AiErrorKind::RequirementUnsatisfied);
     }
 }

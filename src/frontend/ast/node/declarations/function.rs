@@ -475,8 +475,7 @@ impl FunctionModifier {
     /// Returns the stable `namespace:name` identity.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut result =
-            String::with_capacity(self.namespace.len() + 1 + self.name.len());
+        let mut result = String::with_capacity(self.namespace.len() + 1 + self.name.len());
 
         result.push_str(&self.namespace);
         result.push(':');
@@ -530,9 +529,7 @@ impl fmt::Display for FunctionModifierError {
                     "function modifier {component} cannot contain whitespace"
                 )
             }
-            Self::EmptyValue => {
-                formatter.write_str("function modifier value cannot be empty")
-            }
+            Self::EmptyValue => formatter.write_str("function modifier value cannot be empty"),
         }
     }
 }
@@ -682,12 +679,7 @@ impl Function {
         ensure_unique_ids("contracts", &contracts)?;
 
         Ok(Self {
-            node: Node::new(
-                id,
-                function_node_kind(),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, function_node_kind(), span, metadata),
             name,
             visibility,
             modifiers,
@@ -825,10 +817,7 @@ impl Function {
     ///
     /// Returns an error when the ID duplicates an existing generic parameter or
     /// equals the function's own ID.
-    pub fn push_generic_parameter(
-        &mut self,
-        parameter: NodeId,
-    ) -> Result<(), FunctionError> {
+    pub fn push_generic_parameter(&mut self, parameter: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "generic parameter", parameter)?;
 
         if self.generic_parameters.contains(&parameter) {
@@ -858,10 +847,7 @@ impl Function {
     /// Adds one function parameter.
     ///
     /// Parameter ordering is significant and is therefore preserved.
-    pub fn push_parameter(
-        &mut self,
-        parameter: NodeId,
-    ) -> Result<(), FunctionError> {
+    pub fn push_parameter(&mut self, parameter: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "parameter", parameter)?;
 
         if self.parameters.contains(&parameter) {
@@ -885,10 +871,7 @@ impl Function {
     /// Replaces the optional return-type node.
     ///
     /// Passing `None` removes the explicit return type.
-    pub fn set_return_type(
-        &mut self,
-        return_type: Option<NodeId>,
-    ) -> Result<(), FunctionError> {
+    pub fn set_return_type(&mut self, return_type: Option<NodeId>) -> Result<(), FunctionError> {
         validate_optional_child_id(self.id(), "return type", return_type)?;
         self.return_type = return_type;
         Ok(())
@@ -902,10 +885,7 @@ impl Function {
     }
 
     /// Replaces the function body node.
-    pub fn set_body(
-        &mut self,
-        body: NodeId,
-    ) -> Result<(), FunctionError> {
+    pub fn set_body(&mut self, body: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "body", body)?;
         self.body = body;
         Ok(())
@@ -925,10 +905,7 @@ impl Function {
     }
 
     /// Adds an effect reference.
-    pub fn push_effect(
-        &mut self,
-        effect: NodeId,
-    ) -> Result<(), FunctionError> {
+    pub fn push_effect(&mut self, effect: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "effect", effect)?;
 
         if self.effects.contains(&effect) {
@@ -956,10 +933,7 @@ impl Function {
     }
 
     /// Adds a capability reference.
-    pub fn push_capability(
-        &mut self,
-        capability: NodeId,
-    ) -> Result<(), FunctionError> {
+    pub fn push_capability(&mut self, capability: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "capability", capability)?;
 
         if self.capabilities.contains(&capability) {
@@ -987,10 +961,7 @@ impl Function {
     }
 
     /// Adds a contract reference.
-    pub fn push_contract(
-        &mut self,
-        contract: NodeId,
-    ) -> Result<(), FunctionError> {
+    pub fn push_contract(&mut self, contract: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "contract", contract)?;
 
         if self.contracts.contains(&contract) {
@@ -1084,9 +1055,7 @@ impl Function {
     /// enclosing AST store. That is intentionally left to graph-level AST
     /// validation.
     pub fn validate(&self) -> Result<(), FunctionError> {
-        if !self.kind().is_core()
-            || self.kind().as_core() != Some(CoreNodeKind::Function)
-        {
+        if !self.kind().is_core() || self.kind().as_core() != Some(CoreNodeKind::Function) {
             return Err(FunctionError::InvalidNodeKind {
                 actual: self.kind().clone(),
             });
@@ -1094,68 +1063,29 @@ impl Function {
 
         validate_function_name(&self.name)?;
 
-        validate_child_ids(
-            self.id(),
-            "generic parameters",
-            &self.generic_parameters,
-        )?;
+        validate_child_ids(self.id(), "generic parameters", &self.generic_parameters)?;
 
-        validate_child_ids(
-            self.id(),
-            "parameters",
-            &self.parameters,
-        )?;
+        validate_child_ids(self.id(), "parameters", &self.parameters)?;
 
-        validate_optional_child_id(
-            self.id(),
-            "return type",
-            self.return_type,
-        )?;
+        validate_optional_child_id(self.id(), "return type", self.return_type)?;
 
         validate_child_id(self.id(), "body", self.body)?;
 
-        validate_child_ids(
-            self.id(),
-            "effects",
-            &self.effects,
-        )?;
+        validate_child_ids(self.id(), "effects", &self.effects)?;
 
-        validate_child_ids(
-            self.id(),
-            "capabilities",
-            &self.capabilities,
-        )?;
+        validate_child_ids(self.id(), "capabilities", &self.capabilities)?;
 
-        validate_child_ids(
-            self.id(),
-            "contracts",
-            &self.contracts,
-        )?;
+        validate_child_ids(self.id(), "contracts", &self.contracts)?;
 
-        ensure_unique_ids(
-            "generic parameters",
-            &self.generic_parameters,
-        )?;
+        ensure_unique_ids("generic parameters", &self.generic_parameters)?;
 
-        ensure_unique_ids(
-            "parameters",
-            &self.parameters,
-        )?;
+        ensure_unique_ids("parameters", &self.parameters)?;
 
-        ensure_unique_ids(
-            "effects",
-            &self.effects,
-        )?;
+        ensure_unique_ids("effects", &self.effects)?;
 
-        ensure_unique_ids(
-            "capabilities",
-            &self.capabilities,
-        )?;
+        ensure_unique_ids("capabilities", &self.capabilities)?;
 
-        ensure_unique_ids(
-            "contracts",
-            &self.contracts,
-        )?;
+        ensure_unique_ids("contracts", &self.contracts)?;
 
         Ok(())
     }
@@ -1299,14 +1229,10 @@ pub enum FunctionError {
 impl fmt::Display for FunctionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str("function name cannot be empty")
-            }
+            Self::EmptyName => formatter.write_str("function name cannot be empty"),
 
             Self::NameContainsWhitespace => {
-                formatter.write_str(
-                    "function name cannot contain structural whitespace",
-                )
+                formatter.write_str("function name cannot contain structural whitespace")
             }
 
             Self::SelfReference { category, function } => {
@@ -1317,17 +1243,11 @@ impl fmt::Display for FunctionError {
             }
 
             Self::DuplicateChildId { category, id } => {
-                write!(
-                    formatter,
-                    "duplicate {category} node identity: {id}"
-                )
+                write!(formatter, "duplicate {category} node identity: {id}")
             }
 
             Self::InvalidNodeKind { actual } => {
-                write!(
-                    formatter,
-                    "function node has invalid AST kind: {actual}"
-                )
+                write!(formatter, "function node has invalid AST kind: {actual}")
             }
 
             Self::InvalidModifier(error) => {
@@ -1411,10 +1331,7 @@ fn validate_child_ids(
 /// storage.
 ///
 /// This method introduces no maximum collection size.
-fn ensure_unique_ids(
-    category: &'static str,
-    children: &[NodeId],
-) -> Result<(), FunctionError> {
+fn ensure_unique_ids(category: &'static str, children: &[NodeId]) -> Result<(), FunctionError> {
     let mut left = 0usize;
 
     while left < children.len() {
@@ -1470,10 +1387,7 @@ mod tests {
 
     #[test]
     fn function_has_canonical_function_kind() {
-        assert_eq!(
-            function_node_kind(),
-            NodeKind::Core(CoreNodeKind::Function)
-        );
+        assert_eq!(function_node_kind(), NodeKind::Core(CoreNodeKind::Function));
     }
 
     #[test]
@@ -1491,53 +1405,26 @@ mod tests {
         assert_eq!(function.name(), "compute");
         assert_eq!(function.parameter_count(), 2);
         assert_eq!(function.body(), node_id(4));
-        assert_eq!(
-            function.kind(),
-            &NodeKind::Core(CoreNodeKind::Function)
-        );
+        assert_eq!(function.kind(), &NodeKind::Core(CoreNodeKind::Function));
     }
 
     #[test]
     fn function_rejects_empty_name() {
-        let result = Function::simple(
-            node_id(1),
-            span(),
-            "",
-            Vec::new(),
-            node_id(2),
-        );
+        let result = Function::simple(node_id(1), span(), "", Vec::new(), node_id(2));
 
-        assert_eq!(
-            result,
-            Err(FunctionError::EmptyName)
-        );
+        assert_eq!(result, Err(FunctionError::EmptyName));
     }
 
     #[test]
     fn function_rejects_whitespace_in_name() {
-        let result = Function::simple(
-            node_id(1),
-            span(),
-            "bad name",
-            Vec::new(),
-            node_id(2),
-        );
+        let result = Function::simple(node_id(1), span(), "bad name", Vec::new(), node_id(2));
 
-        assert_eq!(
-            result,
-            Err(FunctionError::NameContainsWhitespace)
-        );
+        assert_eq!(result, Err(FunctionError::NameContainsWhitespace));
     }
 
     #[test]
     fn function_rejects_self_referencing_body() {
-        let result = Function::simple(
-            node_id(1),
-            span(),
-            "compute",
-            Vec::new(),
-            node_id(1),
-        );
+        let result = Function::simple(node_id(1), span(), "compute", Vec::new(), node_id(1));
 
         assert!(matches!(
             result,
@@ -1595,45 +1482,26 @@ mod tests {
         .expect("generic function should construct");
 
         assert!(function.is_generic());
-        assert_eq!(
-            function.generic_parameter_count(),
-            1
-        );
-        assert_eq!(
-            function.return_type(),
-            Some(node_id(4))
-        );
+        assert_eq!(function.generic_parameter_count(), 1);
+        assert_eq!(function.return_type(), Some(node_id(4)));
     }
 
     #[test]
     fn modifiers_are_open_and_namespaced() {
-        let modifier = FunctionModifier::new(
-            "quantum",
-            "adaptive",
-        )
-        .expect("modifier should construct");
+        let modifier =
+            FunctionModifier::new("quantum", "adaptive").expect("modifier should construct");
 
         assert_eq!(modifier.namespace(), "quantum");
         assert_eq!(modifier.name(), "adaptive");
-        assert_eq!(
-            modifier.qualified_name(),
-            "quantum:adaptive"
-        );
+        assert_eq!(modifier.qualified_name(), "quantum:adaptive");
     }
 
     #[test]
     fn modifiers_can_carry_opaque_source_values() {
-        let modifier = FunctionModifier::with_value(
-            "zamani",
-            "mode",
-            "adaptive",
-        )
-        .expect("modifier should construct");
+        let modifier = FunctionModifier::with_value("zamani", "mode", "adaptive")
+            .expect("modifier should construct");
 
-        assert_eq!(
-            modifier.value(),
-            Some("adaptive")
-        );
+        assert_eq!(modifier.value(), Some("adaptive"));
     }
 
     #[test]
@@ -1650,16 +1518,11 @@ mod tests {
 
     #[test]
     fn modifiers_reject_whitespace() {
-        let result = FunctionModifier::new(
-            "zamani",
-            "not valid",
-        );
+        let result = FunctionModifier::new("zamani", "not valid");
 
         assert_eq!(
             result,
-            Err(FunctionModifierError::Whitespace {
-                component: "name"
-            })
+            Err(FunctionModifierError::Whitespace { component: "name" })
         );
     }
 
@@ -1744,74 +1607,40 @@ mod tests {
         assert_eq!(summary.generic_parameter_count, 1);
         assert_eq!(summary.parameter_count, 2);
         assert!(summary.has_explicit_return_type);
-        assert_eq!(
-            summary.to_string(),
-            "compute(_, _) -> _"
-        );
+        assert_eq!(summary.to_string(), "compute(_, _) -> _");
     }
 
     #[test]
     fn function_is_ast_node() {
-        let function = Function::simple(
-            node_id(1),
-            span(),
-            "compute",
-            Vec::new(),
-            node_id(2),
-        )
-        .expect("function should construct");
+        let function = Function::simple(node_id(1), span(), "compute", Vec::new(), node_id(2))
+            .expect("function should construct");
 
         let node: &dyn AstNode = &function;
 
         assert_eq!(node.id(), node_id(1));
-        assert_eq!(
-            node.kind(),
-            &NodeKind::Core(CoreNodeKind::Function)
-        );
+        assert_eq!(node.kind(), &NodeKind::Core(CoreNodeKind::Function));
     }
 
     #[test]
     fn function_schema_version_is_stable() {
-        assert_eq!(
-            Function::schema_version(),
-            FUNCTION_AST_SCHEMA_VERSION
-        );
+        assert_eq!(Function::schema_version(), FUNCTION_AST_SCHEMA_VERSION);
     }
 
     #[test]
     fn function_supports_unicode_names() {
-        let function = Function::simple(
-            node_id(1),
-            span(),
-            "compute_量子",
-            Vec::new(),
-            node_id(2),
-        )
-        .expect("Unicode function names should be accepted");
+        let function = Function::simple(node_id(1), span(), "compute_量子", Vec::new(), node_id(2))
+            .expect("Unicode function names should be accepted");
 
-        assert_eq!(
-            function.name(),
-            "compute_量子"
-        );
+        assert_eq!(function.name(), "compute_量子");
     }
 
     #[test]
     fn function_has_no_fixed_parameter_limit() {
-        let parameters: Vec<NodeId> =
-            (2..=10_001).map(node_id).collect();
+        let parameters: Vec<NodeId> = (2..=10_001).map(node_id).collect();
 
-        let function = Function::simple(
-            node_id(1),
-            span(),
-            "large",
-            parameters,
-            node_id(10_002),
-        )
-        .expect("large parameter lists should be representable");
+        let function = Function::simple(node_id(1), span(), "large", parameters, node_id(10_002))
+            .expect("large parameter lists should be representable");
 
-        assert_eq!(
-            function.parameter_count(),
-            10_000
-        );
+        assert_eq!(function.parameter_count(), 10_000);
     }
 }

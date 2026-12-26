@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Transactional checkpoints for speculative Zamani parsing.
@@ -186,9 +185,7 @@ pub enum CheckpointError {
     /// This includes attempting to close a checkpoint that was already
     /// committed or rolled back, or closing an outer checkpoint before
     /// closing its inner checkpoint.
-    NotActiveTop {
-        sequence: u64,
-    },
+    NotActiveTop { sequence: u64 },
 
     /// No checkpoint is currently active.
     NoActiveCheckpoint,
@@ -215,9 +212,7 @@ impl fmt::Display for CheckpointError {
                 formatter,
                 "checkpoint {sequence} is not the active top checkpoint"
             ),
-            Self::NoActiveCheckpoint => {
-                formatter.write_str("no parser checkpoint is active")
-            }
+            Self::NoActiveCheckpoint => formatter.write_str("no parser checkpoint is active"),
             Self::SequenceExhausted => {
                 formatter.write_str("parser checkpoint sequence is exhausted")
             }
@@ -290,10 +285,7 @@ impl CheckpointManager {
     ///
     /// A successful call pushes a new checkpoint. On failure, the active
     /// checkpoint stack and sequence counter remain unchanged.
-    pub fn begin(
-        &mut self,
-        state: CheckpointState,
-    ) -> Result<Checkpoint, CheckpointError> {
+    pub fn begin(&mut self, state: CheckpointState) -> Result<Checkpoint, CheckpointError> {
         let sequence = self
             .next_sequence
             .checked_add(1)
@@ -323,10 +315,7 @@ impl CheckpointManager {
     ///
     /// The caller is responsible for deciding which diagnostics and parser
     /// state changes should survive the committed branch.
-    pub fn commit(
-        &mut self,
-        checkpoint: Checkpoint,
-    ) -> Result<(), CheckpointError> {
+    pub fn commit(&mut self, checkpoint: Checkpoint) -> Result<(), CheckpointError> {
         self.validate_top(checkpoint)?;
         self.stack.pop();
         Ok(())
@@ -338,10 +327,7 @@ impl CheckpointManager {
     /// cursor, diagnostic sink, nesting counters, or recovery state. The
     /// caller must restore the returned snapshot to the appropriate
     /// session-owned components.
-    pub fn rollback(
-        &mut self,
-        checkpoint: Checkpoint,
-    ) -> Result<CheckpointState, CheckpointError> {
+    pub fn rollback(&mut self, checkpoint: Checkpoint) -> Result<CheckpointState, CheckpointError> {
         self.validate_top(checkpoint)?;
         let removed = self.stack.pop();
 
@@ -359,10 +345,7 @@ impl CheckpointManager {
     /// This is useful when a caller has already captured or restored the
     /// state through a higher-level transaction. Prefer `commit` or
     /// `rollback` when their semantics apply.
-    pub fn discard(
-        &mut self,
-        checkpoint: Checkpoint,
-    ) -> Result<(), CheckpointError> {
+    pub fn discard(&mut self, checkpoint: Checkpoint) -> Result<(), CheckpointError> {
         self.validate_top(checkpoint)?;
         self.stack.pop();
         Ok(())
@@ -378,10 +361,7 @@ impl CheckpointManager {
         self.stack.clear();
     }
 
-    fn validate_top(
-        &self,
-        checkpoint: Checkpoint,
-    ) -> Result<(), CheckpointError> {
+    fn validate_top(&self, checkpoint: Checkpoint) -> Result<(), CheckpointError> {
         if checkpoint.session_id != self.session_id {
             return Err(CheckpointError::ForeignSession {
                 expected_session: self.session_id,
@@ -401,9 +381,7 @@ impl CheckpointManager {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        CheckpointError, CheckpointManager, CheckpointState,
-    };
+    use super::{CheckpointError, CheckpointManager, CheckpointState};
 
     fn state(token_index: usize) -> CheckpointState {
         CheckpointState::new(token_index, 2, 3, 1, 7)

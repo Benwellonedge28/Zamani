@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -93,9 +92,7 @@
 
 use core::fmt;
 
-use crate::zuir::types::{
-    IntegerSignedness, IntegerWidth, SymbolicExpression, TypeKind,
-};
+use crate::zuir::types::{IntegerSignedness, IntegerWidth, SymbolicExpression, TypeKind};
 
 /// A validated view of a canonical scalar semantic type.
 ///
@@ -231,11 +228,9 @@ pub fn validate_scalar_kind(kind: &TypeKind) -> Result<(), ScalarTypeError> {
 
         TypeKind::Integer { width, .. } => validate_integer_width(width),
 
-        TypeKind::Float { format } | TypeKind::Decimal { format } => {
-            format
-                .validate()
-                .map_err(|_| ScalarTypeError::InvalidFormatName)
-        }
+        TypeKind::Float { format } | TypeKind::Decimal { format } => format
+            .validate()
+            .map_err(|_| ScalarTypeError::InvalidFormatName),
 
         // TypeKind is intentionally extensible. A type added by a later
         // version is not presumed to be scalar without an explicit rule.
@@ -255,9 +250,7 @@ fn validate_integer_width(width: &IntegerWidth) -> Result<(), ScalarTypeError> {
     }
 }
 
-fn validate_symbolic_expression(
-    expression: &SymbolicExpression,
-) -> Result<(), ScalarTypeError> {
+fn validate_symbolic_expression(expression: &SymbolicExpression) -> Result<(), ScalarTypeError> {
     if expression.expression.trim().is_empty() {
         return Err(ScalarTypeError::EmptySymbolicWidth);
     }
@@ -284,18 +277,12 @@ pub enum ScalarTypeError {
 impl fmt::Display for ScalarTypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotScalar => {
-                f.write_str("canonical type is not a supported scalar type")
-            }
-            Self::ZeroIntegerWidth => {
-                f.write_str("fixed integer width must be greater than zero")
-            }
+            Self::NotScalar => f.write_str("canonical type is not a supported scalar type"),
+            Self::ZeroIntegerWidth => f.write_str("fixed integer width must be greater than zero"),
             Self::EmptySymbolicWidth => {
                 f.write_str("symbolic integer width expression must not be empty")
             }
-            Self::InvalidFormatName => {
-                f.write_str("scalar format name is invalid")
-            }
+            Self::InvalidFormatName => f.write_str("scalar format name is invalid"),
         }
     }
 }
@@ -330,10 +317,7 @@ mod tests {
             descriptor.integer_signedness(),
             Some(IntegerSignedness::Signed)
         );
-        assert_eq!(
-            descriptor.integer_width(),
-            Some(&IntegerWidth::Fixed(127))
-        );
+        assert_eq!(descriptor.integer_width(), Some(&IntegerWidth::Fixed(127)));
     }
 
     #[test]
@@ -354,10 +338,7 @@ mod tests {
         })
         .expect("unbounded integer semantics should be preserved");
 
-        assert_eq!(
-            descriptor.integer_width(),
-            Some(&IntegerWidth::Unbounded)
-        );
+        assert_eq!(descriptor.integer_width(), Some(&IntegerWidth::Unbounded));
     }
 
     #[test]
@@ -424,8 +405,8 @@ mod tests {
             }),
         };
 
-        let descriptor = ScalarTypeDescriptor::new(original.clone())
-            .expect("valid scalar descriptor");
+        let descriptor =
+            ScalarTypeDescriptor::new(original.clone()).expect("valid scalar descriptor");
 
         assert_eq!(descriptor.canonical_kind(), &original);
         assert_eq!(descriptor.into_canonical_kind(), original);

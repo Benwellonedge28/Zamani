@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -156,14 +155,10 @@ pub enum TypeKind {
     ///
     /// A format name is a semantic format identifier, not a promise that
     /// every target natively supports that format.
-    Float {
-        format: QualifiedName,
-    },
+    Float { format: QualifiedName },
 
     /// Exact or inexact decimal semantics identified by a format.
-    Decimal {
-        format: QualifiedName,
-    },
+    Decimal { format: QualifiedName },
 
     /// Unicode text.
     String,
@@ -172,48 +167,31 @@ pub enum TypeKind {
     Bytes,
 
     /// A tuple whose elements may have distinct types.
-    Tuple {
-        elements: Vec<TypeRef>,
-    },
+    Tuple { elements: Vec<TypeRef> },
 
     /// A sequence with an element type and symbolic or known length.
-    Array {
-        element: TypeRef,
-        length: Dimension,
-    },
+    Array { element: TypeRef, length: Dimension },
 
     /// A record with named, typed fields.
-    Record {
-        fields: Vec<FieldDef>,
-    },
+    Record { fields: Vec<FieldDef> },
 
     /// A sum type with named variants.
-    Sum {
-        variants: Vec<VariantDef>,
-    },
+    Sum { variants: Vec<VariantDef> },
 
     /// A union with explicitly declared alternatives.
     ///
     /// Whether the representation is tagged, untagged, or target-specific
     /// is not decided here.
-    Union {
-        alternatives: Vec<TypeRef>,
-    },
+    Union { alternatives: Vec<TypeRef> },
 
     /// A reference to another named semantic type.
-    Reference {
-        target: QualifiedName,
-    },
+    Reference { target: QualifiedName },
 
     /// A nominal type that wraps another type but retains distinct identity.
-    Newtype {
-        underlying: TypeRef,
-    },
+    Newtype { underlying: TypeRef },
 
     /// An opaque type whose representation is intentionally hidden.
-    Opaque {
-        constraints: Vec<TypeConstraint>,
-    },
+    Opaque { constraints: Vec<TypeConstraint> },
 
     /// A generic parameter.
     Parameter {
@@ -437,9 +415,9 @@ impl TypeDef {
                     },
 
                     TypeKind::Float { format } | TypeKind::Decimal { format } => {
-                        format.validate().map_err(|e| {
-                            TypeDefError::InvalidName(e.to_string())
-                        })?;
+                        format
+                            .validate()
+                            .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                     }
 
                     TypeKind::Tuple { elements } => {
@@ -497,9 +475,9 @@ impl TypeDef {
                     }
 
                     TypeKind::Reference { target } => {
-                        target.validate().map_err(|e| {
-                            TypeDefError::InvalidName(e.to_string())
-                        })?;
+                        target
+                            .validate()
+                            .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                     }
 
                     TypeKind::Newtype { underlying } => {
@@ -523,9 +501,9 @@ impl TypeDef {
                         constructor,
                         arguments,
                     } => {
-                        constructor.validate().map_err(|e| {
-                            TypeDefError::InvalidName(e.to_string())
-                        })?;
+                        constructor
+                            .validate()
+                            .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                         for argument in arguments {
                             pending.push(WorkItem::Argument(argument));
                         }
@@ -547,14 +525,14 @@ impl TypeDef {
                             pending.push(WorkItem::TypeRef(result));
                         }
                         for effect in effects {
-                            effect.validate().map_err(|e| {
-                                TypeDefError::InvalidName(e.to_string())
-                            })?;
+                            effect
+                                .validate()
+                                .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                         }
                         if let Some(convention) = calling_convention {
-                            convention.validate().map_err(|e| {
-                                TypeDefError::InvalidName(e.to_string())
-                            })?;
+                            convention
+                                .validate()
+                                .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                         }
                     }
 
@@ -566,9 +544,9 @@ impl TypeDef {
                         domain_type,
                         parameters,
                     } => {
-                        domain_type.validate().map_err(|e| {
-                            TypeDefError::InvalidName(e.to_string())
-                        })?;
+                        domain_type
+                            .validate()
+                            .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                         for argument in parameters {
                             pending.push(WorkItem::Argument(argument));
                         }
@@ -579,12 +557,12 @@ impl TypeDef {
                         type_name,
                         arguments,
                     } => {
-                        dialect.validate().map_err(|e| {
-                            TypeDefError::InvalidName(e.to_string())
-                        })?;
-                        type_name.validate().map_err(|e| {
-                            TypeDefError::InvalidName(e.to_string())
-                        })?;
+                        dialect
+                            .validate()
+                            .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
+                        type_name
+                            .validate()
+                            .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                         for argument in arguments {
                             pending.push(WorkItem::Argument(argument));
                         }
@@ -593,9 +571,8 @@ impl TypeDef {
 
                 WorkItem::TypeRef(ty) => match ty {
                     TypeRef::Named(name) => {
-                        name.validate().map_err(|e| {
-                            TypeDefError::InvalidName(e.to_string())
-                        })?;
+                        name.validate()
+                            .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                     }
                     TypeRef::Inline(kind) => pending.push(WorkItem::Kind(kind)),
                 },
@@ -606,9 +583,8 @@ impl TypeDef {
                     }
                     TypeArgument::Constant(value) => {
                         if let ConstantArgument::Name(name) = value {
-                            name.validate().map_err(|e| {
-                                TypeDefError::InvalidName(e.to_string())
-                            })?;
+                            name.validate()
+                                .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                         }
                     }
                     TypeArgument::Symbolic(expr) => {
@@ -618,27 +594,25 @@ impl TypeDef {
 
                 WorkItem::Constraint(constraint) => match constraint {
                     TypeConstraint::Implements(name) => {
-                        name.validate().map_err(|e| {
-                            TypeDefError::InvalidName(e.to_string())
-                        })?;
+                        name.validate()
+                            .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                     }
                     TypeConstraint::EqualTo(ty) => {
                         pending.push(WorkItem::TypeRef(ty));
                     }
-                    TypeConstraint::IntegerWidthAtLeast(expr)
-                    | TypeConstraint::Shape(expr) => {
+                    TypeConstraint::IntegerWidthAtLeast(expr) | TypeConstraint::Shape(expr) => {
                         validate_expression(expr)?;
                     }
                     TypeConstraint::Dialect {
                         namespace,
                         constraint,
                     } => {
-                        namespace.validate().map_err(|e| {
-                            TypeDefError::InvalidName(e.to_string())
-                        })?;
-                        constraint.validate().map_err(|e| {
-                            TypeDefError::InvalidName(e.to_string())
-                        })?;
+                        namespace
+                            .validate()
+                            .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
+                        constraint
+                            .validate()
+                            .map_err(|e| TypeDefError::InvalidName(e.to_string()))?;
                     }
                 },
             }
@@ -662,9 +636,7 @@ fn validate_expression(expr: &SymbolicExpression) -> Result<(), TypeDefError> {
     Ok(())
 }
 
-fn validate_attributes(
-    attributes: &BTreeMap<String, TypeAttribute>,
-) -> Result<(), TypeDefError> {
+fn validate_attributes(attributes: &BTreeMap<String, TypeAttribute>) -> Result<(), TypeDefError> {
     for (key, value) in attributes {
         validate_identifier(key)?;
         validate_attribute(value)?;
@@ -680,10 +652,7 @@ fn validate_attribute(value: &TypeAttribute) -> Result<(), TypeDefError> {
     Ok(())
 }
 
-fn validate_unique_names<'a, I>(
-    names: I,
-    category: &'static str,
-) -> Result<(), TypeDefError>
+fn validate_unique_names<'a, I>(names: I, category: &'static str) -> Result<(), TypeDefError>
 where
     I: IntoIterator<Item = &'a str>,
 {
@@ -746,12 +715,8 @@ impl fmt::Display for TypeDefError {
             Self::InvalidIdentifier(name) => {
                 write!(f, "invalid type-definition identifier: {name:?}")
             }
-            Self::ZeroIntegerWidth => {
-                f.write_str("fixed integer width must be greater than zero")
-            }
-            Self::EmptyUnion => {
-                f.write_str("union type must contain at least one alternative")
-            }
+            Self::ZeroIntegerWidth => f.write_str("fixed integer width must be greater than zero"),
+            Self::EmptyUnion => f.write_str("union type must contain at least one alternative"),
             Self::EmptySymbolicExpression => {
                 f.write_str("symbolic expression reference must not be empty")
             }
@@ -869,8 +834,7 @@ mod tests {
 
     #[test]
     fn validates_after_deserialization_or_direct_mutation() {
-        let mut ty = TypeDef::new(name("core::Value"), TypeKind::Unit)
-            .expect("valid initial type");
+        let mut ty = TypeDef::new(name("core::Value"), TypeKind::Unit).expect("valid initial type");
         ty.kind = TypeKind::Union {
             alternatives: Vec::new(),
         };

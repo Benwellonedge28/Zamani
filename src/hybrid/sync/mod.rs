@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -124,35 +123,18 @@ pub mod ordering;
 
 /// Cancellation contracts and in-memory cancellation bookkeeping.
 pub use cancellation::{
-    CancellationFailure,
-    CancellationPropagation,
-    CancellationRecord,
-    CancellationRequest,
-    CancellationStatus,
-    CancellationTracker,
+    CancellationFailure, CancellationPropagation, CancellationRecord, CancellationRequest,
+    CancellationStatus, CancellationTracker,
 };
 
 /// Completion contracts and in-memory completion bookkeeping.
-pub use completion::{
-    CompletionFailure,
-    CompletionRecord,
-    CompletionStatus,
-    CompletionTracker,
-};
+pub use completion::{CompletionFailure, CompletionRecord, CompletionStatus, CompletionTracker};
 
 /// Canonical synchronization declarations.
 pub use model::{
-    ExecutionMode,
-    SynchronizationEvent,
-    SynchronizationKind,
-    SynchronizationModel,
+    ExecutionMode, SynchronizationEvent, SynchronizationKind, SynchronizationModel,
     SynchronizationScope,
 };
 
 /// Ordering guarantees and analysis results.
-pub use ordering::{
-    OrderingAnalysis,
-    OrderingAssessment,
-    OrderingConstraint,
-    OrderingGuarantee,
-};
+pub use ordering::{OrderingAnalysis, OrderingAssessment, OrderingConstraint, OrderingGuarantee};

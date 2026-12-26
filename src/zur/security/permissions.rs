@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -146,10 +145,7 @@ use crate::distributed::security::authentication::SessionId;
 
 use crate::distributed::security::authorization::AuthorizationService;
 
-use crate::distributed::security::policy::{
-    PolicyIdentifier,
-    PolicyPermit,
-};
+use crate::distributed::security::policy::{PolicyIdentifier, PolicyPermit};
 
 /// Permission-specific result type.
 ///
@@ -179,15 +175,7 @@ pub type PermissionResult<T> = DistributedResult<T>;
 ///
 /// The identifier represents security intent, not a capability
 /// or an authorization grant.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PermissionIdentifier {
     identifier: PolicyIdentifier,
 }
@@ -198,9 +186,7 @@ impl PermissionIdentifier {
     /// Validation is delegated to the canonical PolicyIdentifier
     /// implementation to avoid introducing a competing identifier
     /// validation model.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> PermissionResult<Self> {
+    pub fn new(value: impl Into<String>) -> PermissionResult<Self> {
         Ok(Self {
             identifier: PolicyIdentifier::new(value)?,
         })
@@ -223,10 +209,7 @@ impl PermissionIdentifier {
 }
 
 impl fmt::Display for PermissionIdentifier {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -234,9 +217,7 @@ impl fmt::Display for PermissionIdentifier {
 impl TryFrom<String> for PermissionIdentifier {
     type Error = crate::distributed::error::DistributedError;
 
-    fn try_from(
-        value: String,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)
     }
 }
@@ -287,18 +268,13 @@ impl<'a> PermissionPermit<'a> {
 
     /// Return the principal authorized by the canonical policy.
     #[must_use]
-    pub fn principal(
-        &self,
-    ) -> &crate::distributed::security::identity::PrincipalId {
+    pub fn principal(&self) -> &crate::distributed::security::identity::PrincipalId {
         self.policy_permit.principal()
     }
 }
 
 impl fmt::Debug for PermissionPermit<'_> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("PermissionPermit")
             .field("permission", &self.permission)
@@ -342,12 +318,8 @@ impl PermissionAuthorizer {
     ///
     /// No authentication or policy implementation is silently selected.
     #[must_use]
-    pub fn new(
-        authorization: Arc<AuthorizationService>,
-    ) -> Self {
-        Self {
-            authorization,
-        }
+    pub fn new(authorization: Arc<AuthorizationService>) -> Self {
+        Self { authorization }
     }
 
     /// Authorize a protected operation and execute it only after
@@ -409,24 +381,16 @@ impl PermissionAuthorizer {
     /// authorize_and_execute rather than independently constructing
     /// policy requests.
     #[must_use]
-    pub fn authorization_service(
-        &self,
-    ) -> &AuthorizationService {
+    pub fn authorization_service(&self) -> &AuthorizationService {
         &self.authorization
     }
 }
 
 impl fmt::Debug for PermissionAuthorizer {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("PermissionAuthorizer")
-            .field(
-                "authorization",
-                &"[CANONICAL AUTHORIZATION SERVICE]",
-            )
+            .field("authorization", &"[CANONICAL AUTHORIZATION SERVICE]")
             .finish()
     }
 }
@@ -452,8 +416,7 @@ mod tests {
 
         for value in identifiers {
             let permission =
-                PermissionIdentifier::new(value.to_owned())
-                    .expect("valid permission identifier");
+                PermissionIdentifier::new(value.to_owned()).expect("valid permission identifier");
 
             assert_eq!(permission.as_str(), value);
         }
@@ -461,49 +424,29 @@ mod tests {
 
     #[test]
     fn rejects_empty_permission_identifier() {
-        assert!(
-            PermissionIdentifier::new(String::new()).is_err()
-        );
+        assert!(PermissionIdentifier::new(String::new()).is_err());
     }
 
     #[test]
     fn rejects_permission_identifiers_with_whitespace() {
-        assert!(
-            PermissionIdentifier::new("read data".to_owned())
-                .is_err()
-        );
+        assert!(PermissionIdentifier::new("read data".to_owned()).is_err());
 
-        assert!(
-            PermissionIdentifier::new(" read_data".to_owned())
-                .is_err()
-        );
+        assert!(PermissionIdentifier::new(" read_data".to_owned()).is_err());
 
-        assert!(
-            PermissionIdentifier::new("read_data ".to_owned())
-                .is_err()
-        );
+        assert!(PermissionIdentifier::new("read_data ".to_owned()).is_err());
     }
 
     #[test]
     fn permission_identifier_preserves_namespace() {
-        let permission =
-            PermissionIdentifier::new(
-                "project::quantum::execute".to_owned(),
-            )
+        let permission = PermissionIdentifier::new("project::quantum::execute".to_owned())
             .expect("valid permission identifier");
 
-        assert_eq!(
-            permission.as_str(),
-            "project::quantum::execute"
-        );
+        assert_eq!(permission.as_str(), "project::quantum::execute");
     }
 
     #[test]
     fn permission_identifier_uses_canonical_policy_identity() {
-        let permission =
-            PermissionIdentifier::new(
-                "quantum.execution".to_owned(),
-            )
+        let permission = PermissionIdentifier::new("quantum.execution".to_owned())
             .expect("valid permission identifier");
 
         assert_eq!(
@@ -514,16 +457,10 @@ mod tests {
 
     #[test]
     fn equivalent_permission_identifiers_are_equal() {
-        let first =
-            PermissionIdentifier::new(
-                "distributed.execution".to_owned(),
-            )
+        let first = PermissionIdentifier::new("distributed.execution".to_owned())
             .expect("valid identifier");
 
-        let second =
-            PermissionIdentifier::new(
-                "distributed.execution".to_owned(),
-            )
+        let second = PermissionIdentifier::new("distributed.execution".to_owned())
             .expect("valid identifier");
 
         assert_eq!(first, second);
@@ -532,29 +469,19 @@ mod tests {
     #[test]
     fn different_permission_identifiers_are_distinct() {
         let first =
-            PermissionIdentifier::new(
-                "classical.execution".to_owned(),
-            )
-            .expect("valid identifier");
+            PermissionIdentifier::new("classical.execution".to_owned()).expect("valid identifier");
 
         let second =
-            PermissionIdentifier::new(
-                "quantum.execution".to_owned(),
-            )
-            .expect("valid identifier");
+            PermissionIdentifier::new("quantum.execution".to_owned()).expect("valid identifier");
 
         assert_ne!(first, second);
     }
 
     #[test]
     fn permission_identifier_is_orderable() {
-        let first =
-            PermissionIdentifier::new("a.read".to_owned())
-                .expect("valid identifier");
+        let first = PermissionIdentifier::new("a.read".to_owned()).expect("valid identifier");
 
-        let second =
-            PermissionIdentifier::new("b.write".to_owned())
-                .expect("valid identifier");
+        let second = PermissionIdentifier::new("b.write".to_owned()).expect("valid identifier");
 
         assert!(first < second);
     }

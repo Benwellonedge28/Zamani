@@ -241,8 +241,7 @@ use serde::{Deserialize, Serialize};
 // =============================================================================
 
 /// Stable schema identifier for target constraints.
-pub const TARGET_CONSTRAINTS_SCHEMA_ID: &str =
-    "zamani.quantum.optimization.target_constraints";
+pub const TARGET_CONSTRAINTS_SCHEMA_ID: &str = "zamani.quantum.optimization.target_constraints";
 
 /// Semantic version of the serialized constraint contract.
 pub const TARGET_CONSTRAINTS_SCHEMA_VERSION: u32 = 1;
@@ -400,17 +399,11 @@ impl fmt::Display for ConstraintError {
             }
 
             Self::InvalidResourceBound { field } => {
-                write!(
-                    formatter,
-                    "constraint resource bound `{field}` is invalid"
-                )
+                write!(formatter, "constraint resource bound `{field}` is invalid")
             }
 
             Self::InvalidRange { field } => {
-                write!(
-                    formatter,
-                    "constraint range `{field}` is invalid"
-                )
+                write!(formatter, "constraint range `{field}` is invalid")
             }
 
             Self::InvalidConstraint { message } => {
@@ -468,11 +461,7 @@ impl ConstraintId {
     pub fn new(value: impl Into<String>) -> ConstraintResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            "constraint",
-            &value,
-            MAX_CONSTRAINT_ID_LENGTH,
-        )?;
+        validate_identifier("constraint", &value, MAX_CONSTRAINT_ID_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -830,9 +819,7 @@ impl ResourceConstraints {
     #[must_use]
     pub fn accepts_duration(&self, value: f64) -> bool {
         match self.duration {
-            Some(maximum) => {
-                value.is_finite() && value >= 0.0 && value <= maximum
-            }
+            Some(maximum) => value.is_finite() && value >= 0.0 && value <= maximum,
             None => value.is_finite() && value >= 0.0,
         }
     }
@@ -899,62 +886,49 @@ impl OperationConstraints {
         if let Some(max_arity) = self.max_arity {
             if max_arity == 0 && !self.zero_qubit_operations {
                 return Err(ConstraintError::InvalidConstraint {
-                    message:
-                        "max_arity=0 requires zero_qubit_operations=true".to_owned(),
+                    message: "max_arity=0 requires zero_qubit_operations=true".to_owned(),
                 });
             }
 
             if max_arity < 1 && self.one_qubit_operations {
                 return Err(ConstraintError::InvalidConstraint {
-                    message:
-                        "one_qubit_operations cannot be enabled when max_arity < 1"
-                            .to_owned(),
+                    message: "one_qubit_operations cannot be enabled when max_arity < 1".to_owned(),
                 });
             }
 
             if max_arity < 2 && self.two_qubit_operations {
                 return Err(ConstraintError::InvalidConstraint {
-                    message:
-                        "two_qubit_operations cannot be enabled when max_arity < 2"
-                            .to_owned(),
+                    message: "two_qubit_operations cannot be enabled when max_arity < 2".to_owned(),
                 });
             }
 
             if max_arity < 3 && self.three_qubit_operations {
                 return Err(ConstraintError::InvalidConstraint {
-                    message:
-                        "three_qubit_operations cannot be enabled when max_arity < 3"
-                            .to_owned(),
+                    message: "three_qubit_operations cannot be enabled when max_arity < 3"
+                        .to_owned(),
                 });
             }
 
             if max_arity < 4 && self.multi_qubit_operations {
                 return Err(ConstraintError::InvalidConstraint {
-                    message:
-                        "multi_qubit_operations cannot be enabled when max_arity < 4"
-                            .to_owned(),
+                    message: "multi_qubit_operations cannot be enabled when max_arity < 4"
+                        .to_owned(),
                 });
             }
         }
 
-        if let (Some(max_controls), Some(max_arity)) =
-            (self.max_controls, self.max_arity)
-        {
+        if let (Some(max_controls), Some(max_arity)) = (self.max_controls, self.max_arity) {
             if max_controls > max_arity {
                 return Err(ConstraintError::InvalidConstraint {
-                    message:
-                        "max_controls cannot exceed max_arity".to_owned(),
+                    message: "max_controls cannot exceed max_arity".to_owned(),
                 });
             }
         }
 
-        if let (Some(max_targets), Some(max_arity)) =
-            (self.max_targets, self.max_arity)
-        {
+        if let (Some(max_targets), Some(max_arity)) = (self.max_targets, self.max_arity) {
             if max_targets > max_arity {
                 return Err(ConstraintError::InvalidConstraint {
-                    message:
-                        "max_targets cannot exceed max_arity".to_owned(),
+                    message: "max_targets cannot exceed max_arity".to_owned(),
                 });
             }
         }
@@ -991,11 +965,7 @@ impl OperationConstraints {
 
     /// Returns whether a control/target shape is accepted.
     #[must_use]
-    pub fn accepts_control_target_shape(
-        &self,
-        controls: usize,
-        targets: usize,
-    ) -> bool {
+    pub fn accepts_control_target_shape(&self, controls: usize, targets: usize) -> bool {
         if let Some(maximum) = self.max_controls {
             if controls > maximum {
                 return false;
@@ -1079,8 +1049,7 @@ impl ParameterConstraints {
         self.max_expression_nodes.validate()?;
 
         if !self.symbolic_parameters
-            && (self.unresolved_symbols_allowed
-                || self.max_symbolic_parameters.maximum().is_some())
+            && (self.unresolved_symbols_allowed || self.max_symbolic_parameters.maximum().is_some())
         {
             return Err(ConstraintError::InvalidConstraint {
                 message:
@@ -1115,19 +1084,13 @@ impl ParameterConstraints {
 
     /// Returns whether a symbolic-parameter count is accepted.
     #[must_use]
-    pub const fn accepts_symbolic_parameter_count(
-        &self,
-        count: u128,
-    ) -> bool {
+    pub const fn accepts_symbolic_parameter_count(&self, count: u128) -> bool {
         self.max_symbolic_parameters.accepts(count)
     }
 
     /// Returns whether a distinct-symbol count is accepted.
     #[must_use]
-    pub const fn accepts_distinct_symbol_count(
-        &self,
-        count: u128,
-    ) -> bool {
+    pub const fn accepts_distinct_symbol_count(&self, count: u128) -> bool {
         self.max_distinct_symbols.accepts(count)
     }
 }
@@ -1188,10 +1151,7 @@ impl Default for TimingConstraints {
 impl TimingConstraints {
     /// Validates timing constraints.
     pub fn validate(&self) -> ConstraintResult<()> {
-        validate_optional_non_negative_finite(
-            self.max_circuit_duration,
-            "max_circuit_duration",
-        )?;
+        validate_optional_non_negative_finite(self.max_circuit_duration, "max_circuit_duration")?;
 
         validate_optional_non_negative_finite(
             self.preferred_circuit_duration,
@@ -1203,15 +1163,11 @@ impl TimingConstraints {
             "max_operation_duration",
         )?;
 
-        validate_optional_non_negative_finite(
-            self.max_delay_duration,
-            "max_delay_duration",
-        )?;
+        validate_optional_non_negative_finite(self.max_delay_duration, "max_delay_duration")?;
 
-        if let (Some(preferred), Some(maximum)) = (
-            self.preferred_circuit_duration,
-            self.max_circuit_duration,
-        ) {
+        if let (Some(preferred), Some(maximum)) =
+            (self.preferred_circuit_duration, self.max_circuit_duration)
+        {
             if preferred > maximum {
                 return Err(ConstraintError::InvalidRange {
                     field: "preferred_circuit_duration",
@@ -1342,18 +1298,11 @@ impl DynamicCircuitConstraints {
             .iter()
             .any(|existing| existing == &operation)
         {
-            if self.supported_control_flow_operations.len()
-                >= MAX_CONTROL_FLOW_OPERATIONS
-            {
-                return Err(
-                    ConstraintError::TooManyControlFlowOperations {
-                        maximum: MAX_CONTROL_FLOW_OPERATIONS,
-                        actual: self
-                            .supported_control_flow_operations
-                            .len()
-                            + 1,
-                    },
-                );
+            if self.supported_control_flow_operations.len() >= MAX_CONTROL_FLOW_OPERATIONS {
+                return Err(ConstraintError::TooManyControlFlowOperations {
+                    maximum: MAX_CONTROL_FLOW_OPERATIONS,
+                    actual: self.supported_control_flow_operations.len() + 1,
+                });
             }
 
             self.supported_control_flow_operations.push(operation);
@@ -1365,63 +1314,44 @@ impl DynamicCircuitConstraints {
 
     /// Validates dynamic-circuit constraints.
     pub fn validate(&self) -> ConstraintResult<()> {
-        if self.measurement_based_control
-            && !self.mid_circuit_measurement
-        {
+        if self.measurement_based_control && !self.mid_circuit_measurement {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "measurement_based_control requires mid_circuit_measurement"
-                        .to_owned(),
+                message: "measurement_based_control requires mid_circuit_measurement".to_owned(),
             });
         }
 
         if self.dynamic_loops && !self.loops {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "dynamic_loops requires loops=true".to_owned(),
+                message: "dynamic_loops requires loops=true".to_owned(),
             });
         }
 
-        if self.post_measurement_quantum_operations
-            && !self.mid_circuit_measurement
-        {
+        if self.post_measurement_quantum_operations && !self.mid_circuit_measurement {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "post_measurement_quantum_operations requires mid_circuit_measurement"
-                        .to_owned(),
+                message: "post_measurement_quantum_operations requires mid_circuit_measurement"
+                    .to_owned(),
             });
         }
 
-        if self.measurement_result_reuse
-            && !self.measurement_based_control
-        {
+        if self.measurement_result_reuse && !self.measurement_based_control {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "measurement_result_reuse requires measurement_based_control"
-                        .to_owned(),
+                message: "measurement_result_reuse requires measurement_based_control".to_owned(),
             });
         }
 
-        if self.terminal_measurement_only
-            && self.post_measurement_quantum_operations
-        {
+        if self.terminal_measurement_only && self.post_measurement_quantum_operations {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "terminal_measurement_only conflicts with \
+                message: "terminal_measurement_only conflicts with \
                      post_measurement_quantum_operations"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
-        if self.supported_control_flow_operations.len()
-            > MAX_CONTROL_FLOW_OPERATIONS
-        {
-            return Err(
-                ConstraintError::TooManyControlFlowOperations {
-                    maximum: MAX_CONTROL_FLOW_OPERATIONS,
-                    actual: self.supported_control_flow_operations.len(),
-                },
-            );
+        if self.supported_control_flow_operations.len() > MAX_CONTROL_FLOW_OPERATIONS {
+            return Err(ConstraintError::TooManyControlFlowOperations {
+                maximum: MAX_CONTROL_FLOW_OPERATIONS,
+                actual: self.supported_control_flow_operations.len(),
+            });
         }
 
         for operation in &self.supported_control_flow_operations {
@@ -1439,9 +1369,7 @@ impl DynamicCircuitConstraints {
     #[must_use]
     pub fn supports_control_flow(&self, operation: &str) -> bool {
         match operation {
-            "if" | "if_else" | "conditional" => {
-                self.conditional_branches
-            }
+            "if" | "if_else" | "conditional" => self.conditional_branches,
 
             "switch" | "switch_case" => self.switch_case,
 
@@ -1509,25 +1437,19 @@ impl MeasurementConstraints {
     pub fn validate(&self) -> ConstraintResult<()> {
         if self.mid_circuit && !self.supported {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "mid_circuit measurement requires measurement support"
-                        .to_owned(),
+                message: "mid_circuit measurement requires measurement support".to_owned(),
             });
         }
 
         if self.terminal && !self.supported {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "terminal measurement requires measurement support"
-                        .to_owned(),
+                message: "terminal measurement requires measurement support".to_owned(),
             });
         }
 
         if self.result_reuse && !self.mid_circuit {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "measurement result reuse requires mid-circuit measurement"
-                        .to_owned(),
+                message: "measurement result reuse requires mid-circuit measurement".to_owned(),
             });
         }
 
@@ -1571,15 +1493,13 @@ impl ResetConstraints {
     pub fn validate(&self) -> ConstraintResult<()> {
         if self.after_measurement && !self.supported {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "after_measurement reset requires reset support".to_owned(),
+                message: "after_measurement reset requires reset support".to_owned(),
             });
         }
 
         if self.mid_circuit && !self.supported {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "mid_circuit reset requires reset support".to_owned(),
+                message: "mid_circuit reset requires reset support".to_owned(),
             });
         }
 
@@ -1634,36 +1554,27 @@ impl Default for OrderingConstraints {
 impl OrderingConstraints {
     /// Validates ordering constraints.
     pub fn validate(&self) -> ConstraintResult<()> {
-        if self.operation_order_semantic
-            && self.independent_reordering_allowed
-        {
+        if self.operation_order_semantic && self.independent_reordering_allowed {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "operation_order_semantic conflicts with \
+                message: "operation_order_semantic conflicts with \
                      independent_reordering_allowed"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
-        if !self.independent_reordering_allowed
-            && self.commutation_optimization_allowed
-        {
+        if !self.independent_reordering_allowed && self.commutation_optimization_allowed {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "commutation optimization requires independent \
+                message: "commutation optimization requires independent \
                      reordering to be allowed"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
-        if !self.barriers_semantic
-            && self.barriers_block_reordering
-        {
+        if !self.barriers_semantic && self.barriers_block_reordering {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "barriers cannot block reordering when they are not \
+                message: "barriers cannot block reordering when they are not \
                      semantically meaningful"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
@@ -1701,25 +1612,19 @@ impl Default for GlobalPhaseConstraints {
 impl GlobalPhaseConstraints {
     /// Validates global-phase semantics.
     pub fn validate(&self) -> ConstraintResult<()> {
-        if self.exact_unitary_required
-            && self.optimization_may_change_global_phase
-        {
+        if self.exact_unitary_required && self.optimization_may_change_global_phase {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "exact_unitary_required conflicts with \
+                message: "exact_unitary_required conflicts with \
                      optimization_may_change_global_phase"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
-        if !self.global_phase_ignored
-            && self.optimization_may_change_global_phase
-        {
+        if !self.global_phase_ignored && self.optimization_may_change_global_phase {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "global phase cannot be changed when it is semantically \
+                message: "global phase cannot be changed when it is semantically \
                      observable"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
@@ -1773,26 +1678,17 @@ impl Default for ApproximationConstraints {
 impl ApproximationConstraints {
     /// Validates approximation policy.
     pub fn validate(&self) -> ConstraintResult<()> {
-        validate_optional_non_negative_finite(
-            self.absolute_tolerance,
-            "absolute_tolerance",
-        )?;
+        validate_optional_non_negative_finite(self.absolute_tolerance, "absolute_tolerance")?;
 
-        validate_optional_non_negative_finite(
-            self.relative_tolerance,
-            "relative_tolerance",
-        )?;
+        validate_optional_non_negative_finite(self.relative_tolerance, "relative_tolerance")?;
 
         if !self.allowed
-            && (self.optimization_allowed
-                || self.synthesis_allowed
-                || self.fault_tolerant_allowed)
+            && (self.optimization_allowed || self.synthesis_allowed || self.fault_tolerant_allowed)
         {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "approximate sub-policies cannot be enabled when \
+                message: "approximate sub-policies cannot be enabled when \
                      approximation is disabled"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
@@ -1870,9 +1766,7 @@ impl FaultTolerantConstraints {
 
         if self.clifford_t_required && !self.enabled {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "clifford_t_required requires fault-tolerant optimization"
-                        .to_owned(),
+                message: "clifford_t_required requires fault-tolerant optimization".to_owned(),
             });
         }
 
@@ -1931,17 +1825,15 @@ impl ControlConstraints {
 
         if self.measurement_control && !self.classical_control {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "measurement_control requires classical_control".to_owned(),
+                message: "measurement_control requires classical_control".to_owned(),
             });
         }
 
         if self.max_quantum_controls == Some(0) && self.quantum_control {
             return Err(ConstraintError::InvalidConstraint {
-                message:
-                    "quantum_control cannot be enabled with \
+                message: "quantum_control cannot be enabled with \
                      max_quantum_controls=0"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
@@ -2015,10 +1907,7 @@ pub struct CustomConstraint {
 
 impl CustomConstraint {
     /// Creates a custom constraint.
-    pub fn new(
-        id: impl Into<String>,
-        description: impl Into<String>,
-    ) -> ConstraintResult<Self> {
+    pub fn new(id: impl Into<String>, description: impl Into<String>) -> ConstraintResult<Self> {
         Ok(Self {
             id: ConstraintId::new(id)?,
             description: description.into(),
@@ -2033,39 +1922,27 @@ impl CustomConstraint {
 
     /// Sets the constraint scope.
     #[must_use]
-    pub const fn with_scope(
-        mut self,
-        scope: ConstraintScope,
-    ) -> Self {
+    pub const fn with_scope(mut self, scope: ConstraintScope) -> Self {
         self.scope = scope;
         self
     }
 
     /// Sets the constraint strength.
     #[must_use]
-    pub const fn with_strength(
-        mut self,
-        strength: ConstraintStrength,
-    ) -> Self {
+    pub const fn with_strength(mut self, strength: ConstraintStrength) -> Self {
         self.strength = strength;
         self
     }
 
     /// Sets the violation policy.
     #[must_use]
-    pub const fn with_policy(
-        mut self,
-        policy: ConstraintPolicy,
-    ) -> Self {
+    pub const fn with_policy(mut self, policy: ConstraintPolicy) -> Self {
         self.policy = policy;
         self
     }
 
     /// Sets an optional threshold.
-    pub fn with_threshold(
-        mut self,
-        threshold: f64,
-    ) -> ConstraintResult<Self> {
+    pub fn with_threshold(mut self, threshold: f64) -> ConstraintResult<Self> {
         validate_non_negative_finite(threshold, "custom_constraint_threshold")?;
         self.threshold = Some(threshold);
         Ok(self)
@@ -2073,10 +1950,7 @@ impl CustomConstraint {
 
     /// Sets an optional custom value.
     #[must_use]
-    pub fn with_value(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_value(mut self, value: impl Into<String>) -> Self {
         self.value = Some(value.into());
         self
     }
@@ -2116,19 +1990,14 @@ impl CustomConstraint {
         }
 
         if let Some(threshold) = self.threshold {
-            validate_non_negative_finite(
-                threshold,
-                "custom_constraint_threshold",
-            )?;
+            validate_non_negative_finite(threshold, "custom_constraint_threshold")?;
         }
 
         for (key, value) in &self.metadata {
             validate_metadata_key(key)?;
 
             if value.len() > MAX_METADATA_VALUE_LENGTH {
-                return Err(ConstraintError::InvalidMetadataValue {
-                    key: key.clone(),
-                });
+                return Err(ConstraintError::InvalidMetadataValue { key: key.clone() });
             }
         }
 
@@ -2308,23 +2177,16 @@ impl TargetConstraints {
     }
 
     /// Adds a custom constraint.
-    pub fn add_custom(
-        &mut self,
-        constraint: CustomConstraint,
-    ) -> ConstraintResult<()> {
+    pub fn add_custom(&mut self, constraint: CustomConstraint) -> ConstraintResult<()> {
         constraint.validate()?;
 
         let id = constraint.id.clone();
 
-        if !self.custom.contains_key(&id)
-            && self.custom.len() >= MAX_CUSTOM_CONSTRAINTS
-        {
-            return Err(
-                ConstraintError::TooManyCustomConstraints {
-                    maximum: MAX_CUSTOM_CONSTRAINTS,
-                    actual: self.custom.len() + 1,
-                },
-            );
+        if !self.custom.contains_key(&id) && self.custom.len() >= MAX_CUSTOM_CONSTRAINTS {
+            return Err(ConstraintError::TooManyCustomConstraints {
+                maximum: MAX_CUSTOM_CONSTRAINTS,
+                actual: self.custom.len() + 1,
+            });
         }
 
         self.custom.insert(id, constraint);
@@ -2362,19 +2224,13 @@ impl TargetConstraints {
     pub fn validate(&self) -> ConstraintResult<()> {
         if self.schema_id != TARGET_CONSTRAINTS_SCHEMA_ID {
             return Err(ConstraintError::InvalidConstraint {
-                message: format!(
-                    "unexpected schema id `{}`",
-                    self.schema_id
-                ),
+                message: format!("unexpected schema id `{}`", self.schema_id),
             });
         }
 
         if self.schema_version != TARGET_CONSTRAINTS_SCHEMA_VERSION {
             return Err(ConstraintError::InvalidConstraint {
-                message: format!(
-                    "unsupported schema version {}",
-                    self.schema_version
-                ),
+                message: format!("unsupported schema version {}", self.schema_version),
             });
         }
 
@@ -2396,21 +2252,17 @@ impl TargetConstraints {
         }
 
         if self.custom.len() > MAX_CUSTOM_CONSTRAINTS {
-            return Err(
-                ConstraintError::TooManyCustomConstraints {
-                    maximum: MAX_CUSTOM_CONSTRAINTS,
-                    actual: self.custom.len(),
-                },
-            );
+            return Err(ConstraintError::TooManyCustomConstraints {
+                maximum: MAX_CUSTOM_CONSTRAINTS,
+                actual: self.custom.len(),
+            });
         }
 
         for (key, value) in &self.metadata {
             validate_metadata_key(key)?;
 
             if value.len() > MAX_METADATA_VALUE_LENGTH {
-                return Err(ConstraintError::InvalidMetadataValue {
-                    key: key.clone(),
-                });
+                return Err(ConstraintError::InvalidMetadataValue { key: key.clone() });
             }
         }
 
@@ -2469,15 +2321,13 @@ impl TargetConstraints {
     /// Returns whether mid-circuit measurement is allowed.
     #[must_use]
     pub const fn allows_mid_circuit_measurement(&self) -> bool {
-        self.dynamic_circuits.mid_circuit_measurement
-            && self.measurement.mid_circuit
+        self.dynamic_circuits.mid_circuit_measurement && self.measurement.mid_circuit
     }
 
     /// Returns whether classical measurement control is allowed.
     #[must_use]
     pub const fn allows_measurement_control(&self) -> bool {
-        self.dynamic_circuits.measurement_based_control
-            && self.control.measurement_control
+        self.dynamic_circuits.measurement_based_control && self.control.measurement_control
     }
 
     /// Returns whether loops are allowed.
@@ -2507,8 +2357,7 @@ impl TargetConstraints {
     /// Returns whether approximate optimization is allowed.
     #[must_use]
     pub const fn allows_approximation(&self) -> bool {
-        self.approximation.allowed
-            && self.approximation.optimization_allowed
+        self.approximation.allowed && self.approximation.optimization_allowed
     }
 
     /// Returns whether fault-tolerant optimization is enabled.
@@ -2519,13 +2368,15 @@ impl TargetConstraints {
 
     /// Returns whether a circuit summary satisfies target resource bounds.
     #[must_use]
-    pub fn accepts_resource_summary(
-        &self,
-        summary: &ResourceSummary,
-    ) -> bool {
-        self.resources.logical_qubits.accepts(summary.logical_qubits)
+    pub fn accepts_resource_summary(&self, summary: &ResourceSummary) -> bool {
+        self.resources
+            .logical_qubits
+            .accepts(summary.logical_qubits)
             && self.resources.ancillas.accepts(summary.ancillas)
-            && self.resources.classical_bits.accepts(summary.classical_bits)
+            && self
+                .resources
+                .classical_bits
+                .accepts(summary.classical_bits)
             && self.resources.operations.accepts(summary.operations)
             && self.resources.depth.accepts(summary.depth)
             && self
@@ -2563,9 +2414,11 @@ impl TargetConstraints {
                 .non_clifford_operations
                 .accepts(summary.non_clifford_operations)
             && match self.resources.duration {
-                Some(maximum) => summary.duration.is_finite()
-                    && summary.duration >= 0.0
-                    && summary.duration <= maximum,
+                Some(maximum) => {
+                    summary.duration.is_finite()
+                        && summary.duration >= 0.0
+                        && summary.duration <= maximum
+                }
                 None => true,
             }
     }
@@ -2750,139 +2603,97 @@ impl TargetConstraintsBuilder {
 
     /// Sets the resource constraints.
     #[must_use]
-    pub fn resources(
-        mut self,
-        resources: ResourceConstraints,
-    ) -> Self {
+    pub fn resources(mut self, resources: ResourceConstraints) -> Self {
         self.constraints.resources = resources;
         self
     }
 
     /// Sets operation constraints.
     #[must_use]
-    pub fn operations(
-        mut self,
-        operations: OperationConstraints,
-    ) -> Self {
+    pub fn operations(mut self, operations: OperationConstraints) -> Self {
         self.constraints.operations = operations;
         self
     }
 
     /// Sets parameter constraints.
     #[must_use]
-    pub fn parameters(
-        mut self,
-        parameters: ParameterConstraints,
-    ) -> Self {
+    pub fn parameters(mut self, parameters: ParameterConstraints) -> Self {
         self.constraints.parameters = parameters;
         self
     }
 
     /// Sets timing constraints.
     #[must_use]
-    pub fn timing(
-        mut self,
-        timing: TimingConstraints,
-    ) -> Self {
+    pub fn timing(mut self, timing: TimingConstraints) -> Self {
         self.constraints.timing = timing;
         self
     }
 
     /// Sets dynamic-circuit constraints.
     #[must_use]
-    pub fn dynamic_circuits(
-        mut self,
-        constraints: DynamicCircuitConstraints,
-    ) -> Self {
+    pub fn dynamic_circuits(mut self, constraints: DynamicCircuitConstraints) -> Self {
         self.constraints.dynamic_circuits = constraints;
         self
     }
 
     /// Sets measurement constraints.
     #[must_use]
-    pub fn measurement(
-        mut self,
-        measurement: MeasurementConstraints,
-    ) -> Self {
+    pub fn measurement(mut self, measurement: MeasurementConstraints) -> Self {
         self.constraints.measurement = measurement;
         self
     }
 
     /// Sets reset constraints.
     #[must_use]
-    pub fn reset(
-        mut self,
-        reset: ResetConstraints,
-    ) -> Self {
+    pub fn reset(mut self, reset: ResetConstraints) -> Self {
         self.constraints.reset = reset;
         self
     }
 
     /// Sets ordering constraints.
     #[must_use]
-    pub fn ordering(
-        mut self,
-        ordering: OrderingConstraints,
-    ) -> Self {
+    pub fn ordering(mut self, ordering: OrderingConstraints) -> Self {
         self.constraints.ordering = ordering;
         self
     }
 
     /// Sets global-phase constraints.
     #[must_use]
-    pub fn global_phase(
-        mut self,
-        global_phase: GlobalPhaseConstraints,
-    ) -> Self {
+    pub fn global_phase(mut self, global_phase: GlobalPhaseConstraints) -> Self {
         self.constraints.global_phase = global_phase;
         self
     }
 
     /// Sets approximation constraints.
     #[must_use]
-    pub fn approximation(
-        mut self,
-        approximation: ApproximationConstraints,
-    ) -> Self {
+    pub fn approximation(mut self, approximation: ApproximationConstraints) -> Self {
         self.constraints.approximation = approximation;
         self
     }
 
     /// Sets fault-tolerant constraints.
     #[must_use]
-    pub fn fault_tolerance(
-        mut self,
-        fault_tolerance: FaultTolerantConstraints,
-    ) -> Self {
+    pub fn fault_tolerance(mut self, fault_tolerance: FaultTolerantConstraints) -> Self {
         self.constraints.fault_tolerance = fault_tolerance;
         self
     }
 
     /// Sets control constraints.
     #[must_use]
-    pub fn control(
-        mut self,
-        control: ControlConstraints,
-    ) -> Self {
+    pub fn control(mut self, control: ControlConstraints) -> Self {
         self.constraints.control = control;
         self
     }
 
     /// Sets the default policy.
     #[must_use]
-    pub const fn default_policy(
-        mut self,
-        policy: ConstraintPolicy,
-    ) -> Self {
+    pub const fn default_policy(mut self, policy: ConstraintPolicy) -> Self {
         self.constraints.default_policy = policy;
         self
     }
 
     /// Adds a custom constraint.
-    pub fn add_custom(
-        mut self,
-        constraint: CustomConstraint,
-    ) -> ConstraintResult<Self> {
+    pub fn add_custom(mut self, constraint: CustomConstraint) -> ConstraintResult<Self> {
         self.constraints.add_custom(constraint)?;
         Ok(self)
     }
@@ -2908,11 +2719,7 @@ impl TargetConstraintsBuilder {
 // Utility functions
 // =============================================================================
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-    maximum: usize,
-) -> ConstraintResult<()> {
+fn validate_identifier(field: &'static str, value: &str, maximum: usize) -> ConstraintResult<()> {
     if value.is_empty() {
         return Err(ConstraintError::EmptyIdentifier { field });
     }
@@ -2947,15 +2754,11 @@ fn is_valid_identifier(value: &str) -> bool {
     }
 
     characters.all(|character| {
-        character.is_ascii_alphanumeric()
-            || matches!(character, '_' | '.' | '-' | ':')
+        character.is_ascii_alphanumeric() || matches!(character, '_' | '.' | '-' | ':')
     })
 }
 
-fn validate_non_negative_finite(
-    value: f64,
-    field: &'static str,
-) -> ConstraintResult<()> {
+fn validate_non_negative_finite(value: f64, field: &'static str) -> ConstraintResult<()> {
     if !value.is_finite() || value < 0.0 {
         return Err(ConstraintError::InvalidNumericValue { field });
     }
@@ -2975,11 +2778,7 @@ fn validate_optional_non_negative_finite(
 }
 
 fn validate_metadata_key(key: &str) -> ConstraintResult<()> {
-    validate_identifier(
-        "metadata_key",
-        key,
-        MAX_METADATA_KEY_LENGTH,
-    )
+    validate_identifier("metadata_key", key, MAX_METADATA_KEY_LENGTH)
 }
 
 // =============================================================================
@@ -3033,8 +2832,7 @@ mod tests {
 
     #[test]
     fn numeric_range_accepts_boundaries() {
-        let range = NumericRange::new(0.0, 1.0)
-            .expect("valid range");
+        let range = NumericRange::new(0.0, 1.0).expect("valid range");
 
         assert!(range.accepts(0.0));
         assert!(range.accepts(0.5));
@@ -3137,11 +2935,9 @@ mod tests {
 
     #[test]
     fn custom_constraint_can_be_added() {
-        let constraint = CustomConstraint::new(
-            "custom.example",
-            "Example target-specific constraint",
-        )
-        .expect("valid custom constraint");
+        let constraint =
+            CustomConstraint::new("custom.example", "Example target-specific constraint")
+                .expect("valid custom constraint");
 
         let mut constraints = TargetConstraints::unrestricted();
 
@@ -3156,11 +2952,9 @@ mod tests {
     fn resource_summary_can_be_checked() {
         let mut constraints = TargetConstraints::unrestricted();
 
-        constraints.resources.logical_qubits =
-            ResourceBound::bounded(8);
+        constraints.resources.logical_qubits = ResourceBound::bounded(8);
 
-        constraints.resources.operations =
-            ResourceBound::bounded(100);
+        constraints.resources.operations = ResourceBound::bounded(100);
 
         let mut summary = ResourceSummary::empty();
         summary.logical_qubits = 8;
@@ -3199,10 +2993,7 @@ mod tests {
             .build()
             .expect("valid constraints");
 
-        assert_eq!(
-            constraints.schema_id,
-            TARGET_CONSTRAINTS_SCHEMA_ID
-        );
+        assert_eq!(constraints.schema_id, TARGET_CONSTRAINTS_SCHEMA_ID);
         assert_eq!(
             constraints.schema_version,
             TARGET_CONSTRAINTS_SCHEMA_VERSION

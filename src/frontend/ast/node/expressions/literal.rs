@@ -178,11 +178,7 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-use super::super::{
-    metadata::NodeMetadata,
-    node::Node,
-    node_id::NodeId,
-};
+use super::super::{metadata::NodeMetadata, node::Node, node_id::NodeId};
 use crate::frontend::ast::node::source::Span;
 
 /// A native Zamani literal expression.
@@ -321,9 +317,7 @@ impl Literal {
 
         match &self.kind {
             LiteralKind::Extension {
-                namespace,
-                name,
-                ..
+                namespace, name, ..
             } => {
                 if namespace.is_empty() {
                     return Err(LiteralStructureError::EmptyExtensionNamespace);
@@ -626,10 +620,7 @@ impl IntegerRadix {
     pub const fn is_standard(self) -> bool {
         matches!(
             self,
-            Self::Binary
-                | Self::Octal
-                | Self::Decimal
-                | Self::Hexadecimal
+            Self::Binary | Self::Octal | Self::Decimal | Self::Hexadecimal
         )
     }
 }
@@ -698,18 +689,12 @@ pub enum LiteralStructureError {
 impl fmt::Display for LiteralStructureError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidNodeId => {
-                f.write_str("literal contains an invalid AST node ID")
-            }
-            Self::EmptyLiteral => {
-                f.write_str("literal contains an empty source representation")
-            }
+            Self::InvalidNodeId => f.write_str("literal contains an invalid AST node ID"),
+            Self::EmptyLiteral => f.write_str("literal contains an empty source representation"),
             Self::EmptyExtensionNamespace => {
                 f.write_str("literal extension namespace cannot be empty")
             }
-            Self::EmptyExtensionName => {
-                f.write_str("literal extension name cannot be empty")
-            }
+            Self::EmptyExtensionName => f.write_str("literal extension name cannot be empty"),
         }
     }
 }
@@ -728,8 +713,7 @@ mod tests {
 
     #[test]
     fn preserves_arbitrarily_large_integer_spelling() {
-        let source =
-            "999999999999999999999999999999999999999999999999999999999999999999";
+        let source = "999999999999999999999999999999999999999999999999999999999999999999";
 
         let literal = Literal::new(
             NodeId::new(1),
@@ -769,22 +753,14 @@ mod tests {
 
     #[test]
     fn preserves_character_source_spelling() {
-        let literal = Literal::new(
-            NodeId::new(1),
-            span(),
-            LiteralKind::character("'\\n'"),
-        );
+        let literal = Literal::new(NodeId::new(1), span(), LiteralKind::character("'\\n'"));
 
         assert_eq!(literal.raw(), "'\\n'");
     }
 
     #[test]
     fn boolean_keeps_source_and_value() {
-        let literal = Literal::new(
-            NodeId::new(1),
-            span(),
-            LiteralKind::boolean(true, "true"),
-        );
+        let literal = Literal::new(NodeId::new(1), span(), LiteralKind::boolean(true, "true"));
 
         assert_eq!(literal.raw(), "true");
         assert_eq!(literal.kind().boolean_value(), Some(true));
@@ -809,11 +785,7 @@ mod tests {
 
     #[test]
     fn literal_is_a_leaf() {
-        let literal = Literal::new(
-            NodeId::new(1),
-            span(),
-            LiteralKind::decimal_integer("42"),
-        );
+        let literal = Literal::new(NodeId::new(1), span(), LiteralKind::decimal_integer("42"));
 
         assert!(literal.is_leaf());
         assert_eq!(literal.children_count(), 0);
@@ -834,11 +806,7 @@ mod tests {
 
     #[test]
     fn structure_validation_rejects_invalid_node_id() {
-        let literal = Literal::new(
-            NodeId::INVALID,
-            span(),
-            LiteralKind::decimal_integer("42"),
-        );
+        let literal = Literal::new(NodeId::INVALID, span(), LiteralKind::decimal_integer("42"));
 
         assert_eq!(
             literal.validate_structure(),
@@ -872,8 +840,7 @@ mod tests {
             ),
         );
 
-        let encoded =
-            serde_json::to_string(&literal).expect("literal serialization must succeed");
+        let encoded = serde_json::to_string(&literal).expect("literal serialization must succeed");
 
         let decoded: Literal =
             serde_json::from_str(&encoded).expect("literal deserialization must succeed");

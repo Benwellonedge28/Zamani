@@ -364,12 +364,10 @@ pub type DomainKindComponent = super::domain::DomainComponent;
 ///
 /// Do not create an independent version number here. Domain identity and
 /// domain-kind identity are the same AST representation.
-pub const DOMAIN_KIND_SCHEMA_VERSION: u16 =
-    super::domain::DOMAIN_SCHEMA_VERSION;
+pub const DOMAIN_KIND_SCHEMA_VERSION: u16 = super::domain::DOMAIN_SCHEMA_VERSION;
 
 /// Stable AST kind name inherited from the canonical domain implementation.
-pub const DOMAIN_KIND_AST_NAME: &str =
-    super::domain::DOMAIN_KIND_NAME;
+pub const DOMAIN_KIND_AST_NAME: &str = super::domain::DOMAIN_KIND_NAME;
 
 /// Compile-time constructor convenience.
 ///
@@ -528,18 +526,12 @@ mod tests {
 
     #[test]
     fn arbitrary_future_domains_are_supported() {
-        let kind = new(
-            "future.example",
-            "photonic-computing",
-        )
-        .expect("future domain must be representable");
+        let kind = new("future.example", "photonic-computing")
+            .expect("future domain must be representable");
 
         assert_eq!(namespace(&kind), "future.example");
         assert_eq!(name(&kind), "photonic-computing");
-        assert_eq!(
-            qualified_name(&kind),
-            "future.example.photonic-computing"
-        );
+        assert_eq!(qualified_name(&kind), "future.example.photonic-computing");
     }
 
     #[test]
@@ -575,10 +567,7 @@ mod tests {
             super::super::domain::DOMAIN_SCHEMA_VERSION
         );
 
-        assert_eq!(
-            DOMAIN_KIND_AST_NAME,
-            super::super::domain::DOMAIN_KIND_NAME
-        );
+        assert_eq!(DOMAIN_KIND_AST_NAME, super::super::domain::DOMAIN_KIND_NAME);
     }
 
     #[test]

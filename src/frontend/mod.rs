@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -287,14 +286,8 @@ pub use ast::node::program::Program;
 
 /// Public semantic-analysis entry point and lifecycle contracts.
 pub use semantic::{
-    analyze,
-    SemanticApiError,
-    SemanticDiagnostic,
-    SemanticModelState,
-    SemanticResult,
-    SemanticService,
-    SemanticStatus,
-    SEMANTIC_API_VERSION,
+    analyze, SemanticApiError, SemanticDiagnostic, SemanticModelState, SemanticResult,
+    SemanticService, SemanticStatus, SEMANTIC_API_VERSION,
 };
 
 // =============================================================================

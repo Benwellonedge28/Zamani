@@ -265,10 +265,7 @@ pub trait SourceRangeProvider {
     /// Returns the byte length of the identified source unit.
     ///
     /// The returned value is the length in bytes, not characters.
-    fn byte_len(
-        &self,
-        source: super::super::source::SourceId,
-    ) -> Result<Option<u64>, Self::Error>;
+    fn byte_len(&self, source: super::super::source::SourceId) -> Result<Option<u64>, Self::Error>;
 
     /// Returns whether `offset` is a valid UTF-8 character boundary in the
     /// identified source unit.
@@ -298,14 +295,8 @@ pub struct SingleSource<'a> {
 impl<'a> SingleSource<'a> {
     /// Creates a provider for one source unit.
     #[must_use]
-    pub const fn new(
-        source_id: super::super::source::SourceId,
-        source: &'a str,
-    ) -> Self {
-        Self {
-            source_id,
-            source,
-        }
+    pub const fn new(source_id: super::super::source::SourceId, source: &'a str) -> Self {
+        Self { source_id, source }
     }
 
     /// Returns the source identity represented by this provider.
@@ -327,10 +318,7 @@ impl<'a> SingleSource<'a> {
 impl<'a> SourceRangeProvider for SingleSource<'a> {
     type Error = core::convert::Infallible;
 
-    fn byte_len(
-        &self,
-        source: super::super::source::SourceId,
-    ) -> Result<Option<u64>, Self::Error> {
+    fn byte_len(&self, source: super::super::source::SourceId) -> Result<Option<u64>, Self::Error> {
         if source == self.source_id {
             Ok(Some(self.source.len() as u64))
         } else {
@@ -430,20 +418,14 @@ impl SourceRangePolicy {
 
     /// Sets the parent/child containment policy.
     #[must_use]
-    pub const fn with_containment(
-        mut self,
-        policy: SpanContainmentPolicy,
-    ) -> Self {
+    pub const fn with_containment(mut self, policy: SpanContainmentPolicy) -> Self {
         self.containment = policy;
         self
     }
 
     /// Enables or disables same-source requirements for relationships.
     #[must_use]
-    pub const fn with_same_source_requirement(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_same_source_requirement(mut self, enabled: bool) -> Self {
         self.require_same_source = enabled;
         self
     }
@@ -698,27 +680,18 @@ impl SourceRangeReport {
     }
 
     fn increment_spans(&mut self) -> Result<(), SourceRangeError> {
-        self.spans_checked = self
-            .spans_checked
-            .checked_add(1)
-            .ok_or_else(|| {
-                SourceRangeError::Provider(
-                    "source-range validation statistics overflowed"
-                        .to_owned(),
-                )
-            })?;
+        self.spans_checked = self.spans_checked.checked_add(1).ok_or_else(|| {
+            SourceRangeError::Provider("source-range validation statistics overflowed".to_owned())
+        })?;
 
         Ok(())
     }
 
     fn increment_relationships(&mut self) -> Result<(), SourceRangeError> {
-        self.relationships_checked = self
-            .relationships_checked
-            .checked_add(1)
-            .ok_or_else(|| {
+        self.relationships_checked =
+            self.relationships_checked.checked_add(1).ok_or_else(|| {
                 SourceRangeError::Provider(
-                    "source-range validation statistics overflowed"
-                        .to_owned(),
+                    "source-range validation statistics overflowed".to_owned(),
                 )
             })?;
 
@@ -726,29 +699,17 @@ impl SourceRangeReport {
     }
 
     fn increment_bounds(&mut self) -> Result<(), SourceRangeError> {
-        self.bounds_checks = self
-            .bounds_checks
-            .checked_add(1)
-            .ok_or_else(|| {
-                SourceRangeError::Provider(
-                    "source-range validation statistics overflowed"
-                        .to_owned(),
-                )
-            })?;
+        self.bounds_checks = self.bounds_checks.checked_add(1).ok_or_else(|| {
+            SourceRangeError::Provider("source-range validation statistics overflowed".to_owned())
+        })?;
 
         Ok(())
     }
 
     fn increment_utf8(&mut self) -> Result<(), SourceRangeError> {
-        self.utf8_boundary_checks = self
-            .utf8_boundary_checks
-            .checked_add(1)
-            .ok_or_else(|| {
-                SourceRangeError::Provider(
-                    "source-range validation statistics overflowed"
-                        .to_owned(),
-                )
-            })?;
+        self.utf8_boundary_checks = self.utf8_boundary_checks.checked_add(1).ok_or_else(|| {
+            SourceRangeError::Provider("source-range validation statistics overflowed".to_owned())
+        })?;
 
         Ok(())
     }
@@ -847,21 +808,9 @@ where
     }
 
     if policy.check_utf8_boundaries {
-        validate_utf8_boundary(
-            span,
-            provider,
-            start,
-            RangePosition::Start,
-            report,
-        )?;
+        validate_utf8_boundary(span, provider, start, RangePosition::Start, report)?;
 
-        validate_utf8_boundary(
-            span,
-            provider,
-            end,
-            RangePosition::End,
-            report,
-        )?;
+        validate_utf8_boundary(span, provider, end, RangePosition::End, report)?;
     }
 
     Ok(())
@@ -894,12 +843,10 @@ where
                 position,
             }),
 
-            RangePosition::End => {
-                Err(SourceRangeError::InvalidEndUtf8Boundary {
-                    source: span.source(),
-                    offset,
-                })
-            }
+            RangePosition::End => Err(SourceRangeError::InvalidEndUtf8Boundary {
+                source: span.source(),
+                offset,
+            }),
         },
     }
 }
@@ -1034,12 +981,7 @@ where
     let mut report = SourceRangeReport::empty();
 
     for (parent, child) in relationships {
-        validate_parent_child_with_report(
-            parent,
-            child,
-            policy,
-            &mut report,
-        )?;
+        validate_parent_child_with_report(parent, child, policy, &mut report)?;
     }
 
     Ok(report)
@@ -1087,10 +1029,7 @@ where
 mod tests {
     use super::*;
 
-    use crate::frontend::ast::node::source::{
-        SourceId,
-        SourceOffset,
-    };
+    use crate::frontend::ast::node::source::{SourceId, SourceOffset};
 
     fn source_id(value: u64) -> SourceId {
         SourceId::from_raw(value)
@@ -1101,12 +1040,7 @@ mod tests {
     }
 
     fn span(source: u64, start: u64, end: u64) -> Span {
-        Span::new(
-            source_id(source),
-            offset(start),
-            offset(end),
-        )
-        .expect("test span must be ordered")
+        Span::new(source_id(source), offset(start), offset(end)).expect("test span must be ordered")
     }
 
     #[test]
@@ -1136,31 +1070,19 @@ mod tests {
     fn rejects_out_of_bounds_end() {
         let value = span(1, 0, 8);
 
-        let error = validate_span_in_source(
-            &value,
-            source_id(1),
-            "abc",
-            SourceRangePolicy::default(),
-        )
-        .expect_err("range must exceed source");
+        let error =
+            validate_span_in_source(&value, source_id(1), "abc", SourceRangePolicy::default())
+                .expect_err("range must exceed source");
 
-        assert!(matches!(
-            error,
-            SourceRangeError::OutOfBounds { .. }
-        ));
+        assert!(matches!(error, SourceRangeError::OutOfBounds { .. }));
     }
 
     #[test]
     fn accepts_end_at_eof() {
         let value = span(1, 0, 3);
 
-        validate_span_in_source(
-            &value,
-            source_id(1),
-            "abc",
-            SourceRangePolicy::default(),
-        )
-        .expect("EOF is a valid half-open end");
+        validate_span_in_source(&value, source_id(1), "abc", SourceRangePolicy::default())
+            .expect("EOF is a valid half-open end");
     }
 
     #[test]
@@ -1173,13 +1095,8 @@ mod tests {
         // b = byte 3
         let value = span(1, 1, 3);
 
-        validate_span_in_source(
-            &value,
-            source_id(1),
-            source,
-            SourceRangePolicy::default(),
-        )
-        .expect("range covers the complete UTF-8 character");
+        validate_span_in_source(&value, source_id(1), source, SourceRangePolicy::default())
+            .expect("range covers the complete UTF-8 character");
     }
 
     #[test]
@@ -1189,13 +1106,9 @@ mod tests {
         // Byte offset 2 lies inside λ.
         let value = span(1, 1, 2);
 
-        let error = validate_span_in_source(
-            &value,
-            source_id(1),
-            source,
-            SourceRangePolicy::default(),
-        )
-        .expect_err("offset 2 is not a UTF-8 boundary");
+        let error =
+            validate_span_in_source(&value, source_id(1), source, SourceRangePolicy::default())
+                .expect_err("offset 2 is not a UTF-8 boundary");
 
         assert!(matches!(
             error,
@@ -1211,11 +1124,10 @@ mod tests {
         let parent = span(1, 0, 10);
         let child = span(1, 2, 7);
 
-        let policy = SourceRangePolicy::default()
-            .with_containment(SpanContainmentPolicy::Contained);
+        let policy =
+            SourceRangePolicy::default().with_containment(SpanContainmentPolicy::Contained);
 
-        validate_parent_child(&parent, &child, policy)
-            .expect("child is contained");
+        validate_parent_child(&parent, &child, policy).expect("child is contained");
     }
 
     #[test]
@@ -1223,16 +1135,13 @@ mod tests {
         let parent = span(1, 0, 5);
         let child = span(1, 2, 7);
 
-        let policy = SourceRangePolicy::default()
-            .with_containment(SpanContainmentPolicy::Contained);
+        let policy =
+            SourceRangePolicy::default().with_containment(SpanContainmentPolicy::Contained);
 
-        let error = validate_parent_child(&parent, &child, policy)
-            .expect_err("child exceeds parent");
+        let error =
+            validate_parent_child(&parent, &child, policy).expect_err("child exceeds parent");
 
-        assert!(matches!(
-            error,
-            SourceRangeError::ChildNotContained { .. }
-        ));
+        assert!(matches!(error, SourceRangeError::ChildNotContained { .. }));
     }
 
     #[test]
@@ -1240,8 +1149,8 @@ mod tests {
         let parent = span(1, 0, 5);
         let child = span(1, 0, 5);
 
-        let policy = SourceRangePolicy::default()
-            .with_containment(SpanContainmentPolicy::StrictlyContained);
+        let policy =
+            SourceRangePolicy::default().with_containment(SpanContainmentPolicy::StrictlyContained);
 
         let error = validate_parent_child(&parent, &child, policy)
             .expect_err("equal spans are not strict containment");
@@ -1257,8 +1166,8 @@ mod tests {
         let parent = span(1, 0, 5);
         let child = span(2, 0, 5);
 
-        let policy = SourceRangePolicy::default()
-            .with_containment(SpanContainmentPolicy::Contained);
+        let policy =
+            SourceRangePolicy::default().with_containment(SpanContainmentPolicy::Contained);
 
         validate_parent_child(&parent, &child, policy)
             .expect("different provenance is not automatically invalid");
@@ -1276,10 +1185,7 @@ mod tests {
         let error = validate_parent_child(&parent, &child, policy)
             .expect_err("same-source policy must reject mismatch");
 
-        assert!(matches!(
-            error,
-            SourceRangeError::DifferentSources { .. }
-        ));
+        assert!(matches!(error, SourceRangeError::DifferentSources { .. }));
     }
 
     #[test]
@@ -1316,13 +1222,9 @@ mod tests {
     fn direct_source_validation_reports_checks() {
         let value = span(1, 0, 3);
 
-        let report = validate_span_in_source(
-            &value,
-            source_id(1),
-            "abc",
-            SourceRangePolicy::default(),
-        )
-        .expect("valid source range");
+        let report =
+            validate_span_in_source(&value, source_id(1), "abc", SourceRangePolicy::default())
+                .expect("valid source range");
 
         assert_eq!(report.spans_checked, 1);
         assert_eq!(report.bounds_checks, 1);
@@ -1333,13 +1235,8 @@ mod tests {
     fn validation_does_not_require_non_empty_source() {
         let value = span(1, 0, 0);
 
-        validate_span_in_source(
-            &value,
-            source_id(1),
-            "",
-            SourceRangePolicy::default(),
-        )
-        .expect("empty source has valid EOF span");
+        validate_span_in_source(&value, source_id(1), "", SourceRangePolicy::default())
+            .expect("empty source has valid EOF span");
     }
 
     #[test]

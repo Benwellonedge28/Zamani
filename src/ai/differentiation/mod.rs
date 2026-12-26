@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -247,7 +246,7 @@ pub mod prelude {
     pub use super::checkpoints;
     pub use super::forward;
     pub use super::graph;
-    pub use super::rules;
     pub use super::reverse;
+    pub use super::rules;
     pub use super::validation;
 }

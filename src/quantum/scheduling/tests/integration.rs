@@ -215,19 +215,12 @@
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::scheduling::adapters::ir::adapt;
 use crate::quantum::scheduling::algorithms::asap::{
-    AsapScheduler,
-    ASAP_ALGORITHM_ID,
-    ASAP_ALGORITHM_NAME,
-    ASAP_ALGORITHM_VERSION,
+    AsapScheduler, ASAP_ALGORITHM_ID, ASAP_ALGORITHM_NAME, ASAP_ALGORITHM_VERSION,
 };
 use crate::quantum::scheduling::timing::time::{
-    Duration as TimingDuration,
-    TimePoint as TimingTimePoint,
+    Duration as TimingDuration, TimePoint as TimingTimePoint,
 };
-use crate::quantum::scheduling::types::{
-    Duration,
-    TimePoint,
-};
+use crate::quantum::scheduling::types::{Duration, TimePoint};
 
 // =============================================================================
 // Test helpers
@@ -311,8 +304,7 @@ fn scheduling_uses_canonical_logical_qubit_identity() {
     let canonical: crate::quantum::ir::qubit::QubitId = logical;
 
     assert_eq!(
-        canonical,
-        logical,
+        canonical, logical,
         "scheduling integration must preserve canonical logical qubit identity"
     );
 }
@@ -337,8 +329,7 @@ fn scheduling_uses_canonical_physical_qubit_identity() {
     let canonical: crate::quantum::ir::qubit::PhysicalQubitId = physical;
 
     assert_eq!(
-        canonical,
-        physical,
+        canonical, physical,
         "scheduling integration must preserve canonical physical qubit identity"
     );
 }
@@ -594,8 +585,7 @@ fn schedule_interval_preserves_start_duration_finish_relationship() {
         .expect("finish must not precede start");
 
     assert_eq!(
-        reconstructed_duration,
-        duration,
+        reconstructed_duration, duration,
         "finish - start must equal the scheduled duration"
     );
 }
@@ -784,10 +774,7 @@ fn core_scheduling_boundaries_are_available_together() {
     assert!(start.is_zero());
     assert!(duration.is_zero());
 
-    assert_eq!(
-        scheduler.algorithm_id(),
-        ASAP_ALGORITHM_ID
-    );
+    assert_eq!(scheduler.algorithm_id(), ASAP_ALGORITHM_ID);
 }
 
 // =============================================================================

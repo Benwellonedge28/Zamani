@@ -265,13 +265,8 @@ use crate::quantum::ir::QuantumCircuit;
 use crate::quantum::optimization::config::OptimizationConfig;
 use crate::quantum::optimization::context::OptimizationContext;
 use crate::quantum::optimization::equivalence::{
-    verify,
-    verify_structural,
-    verify_unitary,
-    EquivalenceConfig,
-    EquivalenceMethod,
-    EquivalenceVerdict,
-    UnitaryRelation,
+    verify, verify_structural, verify_unitary, EquivalenceConfig, EquivalenceMethod,
+    EquivalenceVerdict, UnitaryRelation,
 };
 use crate::quantum::optimization::local::cancellation::CancellationPass;
 use crate::quantum::optimization::pass::OptimizationPass;
@@ -326,17 +321,13 @@ impl DeterministicGenerator {
 
     /// Advances the generator.
     fn next_u64(&mut self) -> u64 {
-        self.state = self
-            .state
-            .wrapping_add(0x9E37_79B9_7F4A_7C15);
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
         let mut value = self.state;
 
-        value = (value ^ (value >> 30))
-            .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-        value = (value ^ (value >> 27))
-            .wrapping_mul(0x94D0_49BB_1331_11EB);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
         value ^ (value >> 31)
     }
@@ -376,19 +367,14 @@ fn q(index: usize) -> QubitId {
 
 /// Constructs a validated finite canonical parameter.
 fn parameter(value: f64) -> Parameter {
-    Parameter::constant(value)
-        .expect("finite test parameters must be accepted by canonical IR")
+    Parameter::constant(value).expect("finite test parameters must be accepted by canonical IR")
 }
 
 /// Constructs a non-parameterized canonical gate.
 fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
     Gate::new(
         kind,
-        qubits
-            .iter()
-            .copied()
-            .map(q)
-            .collect(),
+        qubits.iter().copied().map(q).collect(),
         Vec::new(),
         None,
         None,
@@ -397,18 +383,10 @@ fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
 }
 
 /// Constructs a one-parameter canonical gate.
-fn parameterized_gate(
-    kind: GateKind,
-    qubits: &[usize],
-    value: f64,
-) -> Gate {
+fn parameterized_gate(kind: GateKind, qubits: &[usize], value: f64) -> Gate {
     Gate::new(
         kind,
-        qubits
-            .iter()
-            .copied()
-            .map(q)
-            .collect(),
+        qubits.iter().copied().map(q).collect(),
         vec![parameter(value)],
         None,
         None,
@@ -417,16 +395,9 @@ fn parameterized_gate(
 }
 
 /// Constructs a validated canonical circuit.
-fn circuit(
-    num_qubits: usize,
-    operations: Vec<Gate>,
-) -> QuantumCircuit {
-    QuantumCircuit::from_operations(
-        num_qubits,
-        0,
-        operations,
-    )
-    .expect("test circuit must satisfy canonical IR invariants")
+fn circuit(num_qubits: usize, operations: Vec<Gate>) -> QuantumCircuit {
+    QuantumCircuit::from_operations(num_qubits, 0, operations)
+        .expect("test circuit must satisfy canonical IR invariants")
 }
 
 /// Constructs a validated canonical circuit with an explicit classical
@@ -436,12 +407,8 @@ fn circuit_with_classical_bits(
     num_classical_bits: usize,
     operations: Vec<Gate>,
 ) -> QuantumCircuit {
-    QuantumCircuit::from_operations(
-        num_qubits,
-        num_classical_bits,
-        operations,
-    )
-    .expect("test circuit must satisfy canonical IR invariants")
+    QuantumCircuit::from_operations(num_qubits, num_classical_bits, operations)
+        .expect("test circuit must satisfy canonical IR invariants")
 }
 
 // =============================================================================
@@ -454,10 +421,8 @@ fn circuit_with_classical_bits(
 ///
 /// The optimizer must not depend on process-global mutable state.
 fn production_context() -> OptimizationContext {
-    OptimizationContext::production(
-        OptimizationConfig::default(),
-    )
-    .expect("production optimization context must be constructible")
+    OptimizationContext::production(OptimizationConfig::default())
+        .expect("production optimization context must be constructible")
 }
 
 /// Optimizes a circuit with the canonical local cancellation pass.
@@ -467,22 +432,15 @@ fn production_context() -> OptimizationContext {
 ///
 /// Production optimization code itself is responsible for its own mutation
 /// and transaction policy.
-fn run_cancellation(
-    original: &QuantumCircuit,
-) -> QuantumCircuit {
+fn run_cancellation(original: &QuantumCircuit) -> QuantumCircuit {
     let mut optimized = original.clone();
 
     let pass = CancellationPass::new();
 
     let mut context = production_context();
 
-    pass.run(
-        &mut optimized,
-        &mut context,
-    )
-    .expect(
-        "cancellation must succeed for a valid canonical test circuit",
-    );
+    pass.run(&mut optimized, &mut context)
+        .expect("cancellation must succeed for a valid canonical test circuit");
 
     optimized
 }
@@ -492,15 +450,8 @@ fn run_cancellation(
 // =============================================================================
 
 /// Verifies that two circuits are structurally equivalent.
-fn assert_structurally_equivalent(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
-) {
-    let report = verify_structural(
-        left,
-        right,
-    )
-    .expect("structural verification must execute");
+fn assert_structurally_equivalent(left: &QuantumCircuit, right: &QuantumCircuit) {
+    let report = verify_structural(left, right).expect("structural verification must execute");
 
     assert_eq!(
         report.verdict,
@@ -519,15 +470,8 @@ fn assert_structurally_equivalent(
 ///
 /// `Inconclusive` is intentionally accepted as a distinct outcome for
 /// resource-sensitive verification, but it is never treated as proof.
-fn assert_semantically_equivalent(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
-) {
-    let report = verify_unitary(
-        left,
-        right,
-    )
-    .expect("unitary verification must execute");
+fn assert_semantically_equivalent(left: &QuantumCircuit, right: &QuantumCircuit) {
+    let report = verify_unitary(left, right).expect("unitary verification must execute");
 
     match report.verdict {
         EquivalenceVerdict::Equivalent => {}
@@ -554,10 +498,7 @@ fn assert_semantically_equivalent(
 ///
 /// This deliberately exercises the same public dispatch boundary used by
 /// higher-level optimization infrastructure.
-fn assert_semantically_equivalent_through_dispatch(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
-) {
+fn assert_semantically_equivalent_through_dispatch(left: &QuantumCircuit, right: &QuantumCircuit) {
     let report = verify(
         left,
         right,
@@ -587,12 +528,10 @@ fn assert_semantically_equivalent_through_dispatch(
 /// The environment variable controls test workload only. It does not alter
 /// production optimizer behavior.
 fn integration_scale() -> usize {
-    let configured = std::env::var(
-        "ZAMANI_OPTIMIZATION_INTEGRATION_SCALE",
-    )
-    .ok()
-    .and_then(|value| value.parse::<usize>().ok())
-    .filter(|value| *value > 0);
+    let configured = std::env::var("ZAMANI_OPTIMIZATION_INTEGRATION_SCALE")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0);
 
     configured
         .unwrap_or(DEFAULT_INTEGRATION_SCALE)
@@ -623,10 +562,7 @@ fn canonical_ir_constructs_optimization_input() {
 
     let optimized = run_cancellation(&circuit);
 
-    assert_semantically_equivalent(
-        &circuit,
-        &optimized,
-    );
+    assert_semantically_equivalent(&circuit, &optimized);
 }
 
 #[test]
@@ -635,35 +571,22 @@ fn canonical_qubit_module_is_used_for_optimizer_input() {
     let second = q(1);
 
     assert_ne!(
-        first,
-        second,
+        first, second,
         "distinct canonical logical qubits must remain distinct",
     );
 
     let circuit = circuit(
         2,
-        vec![
-            gate(GateKind::CX, &[0, 1]),
-            gate(GateKind::CX, &[0, 1]),
-        ],
+        vec![gate(GateKind::CX, &[0, 1]), gate(GateKind::CX, &[0, 1])],
     );
 
     let optimized = run_cancellation(&circuit);
 
-    let expected = circuit(
-        2,
-        Vec::new(),
-    );
+    let expected = circuit(2, Vec::new());
 
-    assert_structurally_equivalent(
-        &optimized,
-        &expected,
-    );
+    assert_structurally_equivalent(&optimized, &expected);
 
-    assert_semantically_equivalent(
-        &circuit,
-        &optimized,
-    );
+    assert_semantically_equivalent(&circuit, &optimized);
 }
 
 // =============================================================================
@@ -672,86 +595,44 @@ fn canonical_qubit_module_is_used_for_optimizer_input() {
 
 #[test]
 fn self_inverse_single_qubit_gate_is_cancelled_end_to_end() {
-    let original = circuit(
-        1,
-        vec![
-            gate(GateKind::X, &[0]),
-            gate(GateKind::X, &[0]),
-        ],
-    );
+    let original = circuit(1, vec![gate(GateKind::X, &[0]), gate(GateKind::X, &[0])]);
 
-    let expected = circuit(
-        1,
-        Vec::new(),
-    );
+    let expected = circuit(1, Vec::new());
 
     let optimized = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &optimized,
-        &expected,
-    );
+    assert_structurally_equivalent(&optimized, &expected);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 #[test]
 fn self_inverse_hadamard_pair_is_cancelled_end_to_end() {
-    let original = circuit(
-        1,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::H, &[0]),
-        ],
-    );
+    let original = circuit(1, vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[0])]);
 
-    let expected = circuit(
-        1,
-        Vec::new(),
-    );
+    let expected = circuit(1, Vec::new());
 
     let optimized = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &optimized,
-        &expected,
-    );
+    assert_structurally_equivalent(&optimized, &expected);
 
-    assert_semantically_equivalent_through_dispatch(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent_through_dispatch(&original, &optimized);
 }
 
 #[test]
 fn controlled_self_inverse_pair_is_cancelled_end_to_end() {
     let original = circuit(
         2,
-        vec![
-            gate(GateKind::CX, &[0, 1]),
-            gate(GateKind::CX, &[0, 1]),
-        ],
+        vec![gate(GateKind::CX, &[0, 1]), gate(GateKind::CX, &[0, 1])],
     );
 
-    let expected = circuit(
-        2,
-        Vec::new(),
-    );
+    let expected = circuit(2, Vec::new());
 
     let optimized = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &optimized,
-        &expected,
-    );
+    assert_structurally_equivalent(&optimized, &expected);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 // =============================================================================
@@ -765,46 +646,23 @@ fn identical_rotation_pair_integrates_with_canonical_parameter_ir() {
     let original = circuit(
         1,
         vec![
-            parameterized_gate(
-                GateKind::RZ,
-                &[0],
-                angle,
-            ),
-            parameterized_gate(
-                GateKind::RZ,
-                &[0],
-                -angle,
-            ),
+            parameterized_gate(GateKind::RZ, &[0], angle),
+            parameterized_gate(GateKind::RZ, &[0], -angle),
         ],
     );
 
     let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 #[test]
 fn zero_rotation_does_not_break_optimizer_integration() {
-    let original = circuit(
-        1,
-        vec![
-            parameterized_gate(
-                GateKind::RZ,
-                &[0],
-                0.0,
-            ),
-        ],
-    );
+    let original = circuit(1, vec![parameterized_gate(GateKind::RZ, &[0], 0.0)]);
 
     let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 #[test]
@@ -822,23 +680,11 @@ fn parameterized_rotation_uses_finite_canonical_parameters() {
     ];
 
     for value in values {
-        let original = circuit(
-            1,
-            vec![
-                parameterized_gate(
-                    GateKind::RZ,
-                    &[0],
-                    value,
-                ),
-            ],
-        );
+        let original = circuit(1, vec![parameterized_gate(GateKind::RZ, &[0], value)]);
 
         let optimized = run_cancellation(&original);
 
-        assert_semantically_equivalent(
-            &original,
-            &optimized,
-        );
+        assert_semantically_equivalent(&original, &optimized);
     }
 }
 
@@ -848,20 +694,11 @@ fn parameterized_rotation_uses_finite_canonical_parameters() {
 
 #[test]
 fn independent_qubits_remain_semantically_independent() {
-    let original = circuit(
-        2,
-        vec![
-            gate(GateKind::X, &[0]),
-            gate(GateKind::X, &[1]),
-        ],
-    );
+    let original = circuit(2, vec![gate(GateKind::X, &[0]), gate(GateKind::X, &[1])]);
 
     let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 #[test]
@@ -878,10 +715,7 @@ fn cancellation_does_not_require_contiguous_global_qubit_usage() {
 
     let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 #[test]
@@ -898,10 +732,7 @@ fn sparse_logical_qubit_namespace_is_supported() {
 
     let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 // =============================================================================
@@ -923,17 +754,9 @@ fn barrier_remains_a_semantic_optimization_boundary() {
 
     let optimized = run_cancellation(&original);
 
-    let expected = circuit(
-        1,
-        vec![
-            gate(GateKind::Barrier, &[0]),
-        ],
-    );
+    let expected = circuit(1, vec![gate(GateKind::Barrier, &[0])]);
 
-    assert_structurally_equivalent(
-        &optimized,
-        &expected,
-    );
+    assert_structurally_equivalent(&optimized, &expected);
 }
 
 #[test]
@@ -951,17 +774,9 @@ fn reset_is_not_treated_as_an_ordinary_unitary_operation() {
 
     let optimized = run_cancellation(&original);
 
-    let expected = circuit(
-        1,
-        vec![
-            gate(GateKind::Reset, &[0]),
-        ],
-    );
+    let expected = circuit(1, vec![gate(GateKind::Reset, &[0])]);
 
-    assert_structurally_equivalent(
-        &optimized,
-        &expected,
-    );
+    assert_structurally_equivalent(&optimized, &expected);
 }
 
 // =============================================================================
@@ -970,17 +785,11 @@ fn reset_is_not_treated_as_an_ordinary_unitary_operation() {
 
 #[test]
 fn empty_circuit_integrates_with_optimizer() {
-    let original = circuit(
-        0,
-        Vec::new(),
-    );
+    let original = circuit(0, Vec::new());
 
     let optimized = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_structurally_equivalent(&original, &optimized);
 }
 
 #[test]
@@ -996,10 +805,7 @@ fn already_optimized_circuit_is_preserved_semantically() {
 
     let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 // =============================================================================
@@ -1021,16 +827,9 @@ fn optimization_preserves_classical_namespace() {
 
     let optimized = run_cancellation(&original);
 
-    let expected = circuit_with_classical_bits(
-        2,
-        4,
-        Vec::new(),
-    );
+    let expected = circuit_with_classical_bits(2, 4, Vec::new());
 
-    assert_structurally_equivalent(
-        &optimized,
-        &expected,
-    );
+    assert_structurally_equivalent(&optimized, &expected);
 }
 
 // =============================================================================
@@ -1055,15 +854,9 @@ fn cancellation_is_idempotent() {
     let once = run_cancellation(&original);
     let twice = run_cancellation(&once);
 
-    assert_structurally_equivalent(
-        &once,
-        &twice,
-    );
+    assert_structurally_equivalent(&once, &twice);
 
-    assert_semantically_equivalent(
-        &original,
-        &once,
-    );
+    assert_semantically_equivalent(&original, &once);
 }
 
 #[test]
@@ -1083,13 +876,8 @@ fn repeated_optimization_converges() {
     for _ in 0..8 {
         let next = run_cancellation(&current);
 
-        let report = verify_structural(
-            &current,
-            &next,
-        )
-        .expect(
-            "structural verification must execute during convergence test",
-        );
+        let report = verify_structural(&current, &next)
+            .expect("structural verification must execute during convergence test");
 
         if report.verdict == EquivalenceVerdict::Equivalent {
             current = next;
@@ -1101,15 +889,9 @@ fn repeated_optimization_converges() {
         }
     }
 
-    let expected = circuit(
-        2,
-        Vec::new(),
-    );
+    let expected = circuit(2, Vec::new());
 
-    assert_structurally_equivalent(
-        &current,
-        &expected,
-    );
+    assert_structurally_equivalent(&current, &expected);
 }
 
 // =============================================================================
@@ -1133,10 +915,7 @@ fn identical_inputs_produce_identical_structural_outputs() {
     let first = run_cancellation(&original);
     let second = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &first,
-        &second,
-    );
+    assert_structurally_equivalent(&first, &second);
 }
 
 // =============================================================================
@@ -1147,16 +926,10 @@ fn identical_inputs_produce_identical_structural_outputs() {
 ///
 /// The construction is linear in the requested number of pairs and does not
 /// require quadratic test-side work.
-fn build_large_cancellation_circuit(
-    pairs: usize,
-) -> QuantumCircuit {
-    let mut generator = DeterministicGenerator::new(
-        INTEGRATION_SEED,
-    );
+fn build_large_cancellation_circuit(pairs: usize) -> QuantumCircuit {
+    let mut generator = DeterministicGenerator::new(INTEGRATION_SEED);
 
-    let mut operations = Vec::with_capacity(
-        pairs.saturating_mul(2),
-    );
+    let mut operations = Vec::with_capacity(pairs.saturating_mul(2));
 
     for _ in 0..pairs {
         let kind = match generator.index(4) {
@@ -1168,57 +941,31 @@ fn build_large_cancellation_circuit(
 
         let qubit = generator.index(4);
 
-        operations.push(
-            gate(
-                kind,
-                &[qubit],
-            ),
-        );
+        operations.push(gate(kind, &[qubit]));
 
-        operations.push(
-            gate(
-                kind,
-                &[qubit],
-            ),
-        );
+        operations.push(gate(kind, &[qubit]));
 
         // Consume deterministic generator state so future extensions of the
         // workload remain reproducible without relying on external randomness.
         let _ = generator.boolean();
     }
 
-    circuit(
-        4,
-        operations,
-    )
+    circuit(4, operations)
 }
 
 #[test]
 fn large_deterministic_workload_integrates_without_fixed_small_circuit_limits() {
     let pairs = stress_pair_count();
 
-    let original = build_large_cancellation_circuit(
-        pairs,
-    );
+    let original = build_large_cancellation_circuit(pairs);
 
-    let optimized = run_cancellation(
-        &original,
-    );
+    let optimized = run_cancellation(&original);
 
-    let expected = circuit(
-        4,
-        Vec::new(),
-    );
+    let expected = circuit(4, Vec::new());
 
-    assert_structurally_equivalent(
-        &optimized,
-        &expected,
-    );
+    assert_structurally_equivalent(&optimized, &expected);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 // =============================================================================
@@ -1229,41 +976,24 @@ fn large_deterministic_workload_integrates_without_fixed_small_circuit_limits() 
 fn resource_driven_scale_is_deterministic() {
     let scale = integration_scale();
 
-    assert!(
-        scale > 0,
-        "integration workload must always be positive",
-    );
+    assert!(scale > 0, "integration workload must always be positive",);
 
-    let first = build_large_cancellation_circuit(
-        scale / 2,
-    );
+    let first = build_large_cancellation_circuit(scale / 2);
 
-    let second = build_large_cancellation_circuit(
-        scale / 2,
-    );
+    let second = build_large_cancellation_circuit(scale / 2);
 
-    assert_structurally_equivalent(
-        &first,
-        &second,
-    );
+    assert_structurally_equivalent(&first, &second);
 }
 
 #[test]
 fn large_workload_preserves_optimizer_semantic_contract() {
     let pairs = stress_pair_count();
 
-    let original = build_large_cancellation_circuit(
-        pairs.min(2_048),
-    );
+    let original = build_large_cancellation_circuit(pairs.min(2_048));
 
-    let optimized = run_cancellation(
-        &original,
-    );
+    let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent_through_dispatch(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent_through_dispatch(&original, &optimized);
 }
 
 // =============================================================================
@@ -1295,23 +1025,13 @@ fn fresh_context_can_optimize_the_same_circuit_repeatedly() {
         ],
     );
 
-    let first = run_cancellation(
-        &original,
-    );
+    let first = run_cancellation(&original);
 
-    let second = run_cancellation(
-        &original,
-    );
+    let second = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &first,
-        &second,
-    );
+    assert_structurally_equivalent(&first, &second);
 
-    assert_semantically_equivalent(
-        &original,
-        &first,
-    );
+    assert_semantically_equivalent(&original, &first);
 }
 
 // =============================================================================
@@ -1333,14 +1053,9 @@ fn optimization_preserves_a_mixed_single_and_two_qubit_circuit() {
         ],
     );
 
-    let optimized = run_cancellation(
-        &original,
-    );
+    let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 #[test]
@@ -1354,14 +1069,9 @@ fn optimization_preserves_non_cancelled_operations() {
         ],
     );
 
-    let optimized = run_cancellation(
-        &original,
-    );
+    let optimized = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_structurally_equivalent(&original, &optimized);
 }
 
 #[test]
@@ -1378,25 +1088,14 @@ fn optimization_can_remove_cancelled_regions_while_preserving_surrounding_operat
 
     let expected = circuit(
         2,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::CX, &[0, 1]),
-        ],
+        vec![gate(GateKind::H, &[0]), gate(GateKind::CX, &[0, 1])],
     );
 
-    let optimized = run_cancellation(
-        &original,
-    );
+    let optimized = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &optimized,
-        &expected,
-    );
+    assert_structurally_equivalent(&optimized, &expected);
 
-    assert_semantically_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent(&original, &optimized);
 }
 
 // =============================================================================
@@ -1405,26 +1104,12 @@ fn optimization_can_remove_cancelled_regions_while_preserving_surrounding_operat
 
 #[test]
 fn structural_and_semantic_verification_are_distinct_contracts() {
-    let original = circuit(
-        1,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::H, &[0]),
-        ],
-    );
+    let original = circuit(1, vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[0])]);
 
-    let optimized = circuit(
-        1,
-        Vec::new(),
-    );
+    let optimized = circuit(1, Vec::new());
 
-    let structural_report = verify_structural(
-        &original,
-        &optimized,
-    )
-    .expect(
-        "structural verification must execute",
-    );
+    let structural_report =
+        verify_structural(&original, &optimized).expect("structural verification must execute");
 
     assert_eq!(
         structural_report.verdict,
@@ -1432,13 +1117,8 @@ fn structural_and_semantic_verification_are_distinct_contracts() {
         "different gate sequences must not be called structurally equal",
     );
 
-    let semantic_report = verify_unitary(
-        &original,
-        &optimized,
-    )
-    .expect(
-        "semantic verification must execute",
-    );
+    let semantic_report =
+        verify_unitary(&original, &optimized).expect("semantic verification must execute");
 
     assert_eq!(
         semantic_report.verdict,
@@ -1459,14 +1139,9 @@ fn optimization_output_can_be_verified_through_general_equivalence_api() {
         ],
     );
 
-    let optimized = run_cancellation(
-        &original,
-    );
+    let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent_through_dispatch(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent_through_dispatch(&original, &optimized);
 }
 
 // =============================================================================

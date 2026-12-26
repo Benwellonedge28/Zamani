@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -89,21 +88,15 @@ use std::error::Error;
 use std::fmt;
 
 use crate::frontend::semantic::domains::hdl::{
-    validate_hdl, HdlDirection, HdlId, HdlProgram, HdlSeverity,
-    HdlSourceLocation, HdlValidationResult, HdlValidationStatus,
+    validate_hdl, HdlDirection, HdlId, HdlProgram, HdlSeverity, HdlSourceLocation,
+    HdlValidationResult, HdlValidationStatus,
 };
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
-use crate::hdl::hdlir::ids::{
-    HdlirDesignId, HdlirIdAllocator, HdlirModuleId, HdlirPortId,
-};
+use crate::hdl::hdlir::ids::{HdlirDesignId, HdlirIdAllocator, HdlirModuleId, HdlirPortId};
 use crate::hdl::hdlir::ir::design::HdlirDesign;
 use crate::hdl::hdlir::ir::module::HdlirModule;
-use crate::hdl::hdlir::ir::ports::{
-    HdlirPort, HdlirPortDirection, HdlirPortList,
-};
-use crate::hdl::hdlir::types::logic::{
-    LogicStateModel, WidthConversionBudget,
-};
+use crate::hdl::hdlir::ir::ports::{HdlirPort, HdlirPortDirection, HdlirPortList};
+use crate::hdl::hdlir::types::logic::{LogicStateModel, WidthConversionBudget};
 use crate::hdl::hdlir::types::signal::SignalType;
 
 /// Caller-selected limits for semantic-to-HDLIR conversion.
@@ -175,24 +168,18 @@ impl fmt::Display for UnsupportedSemanticConstruct {
                      losslessly by the integrated HDLIR graph"
                 )
             }
-            Self::ClockDeclarations => {
-                f.write_str(
-                    "clock declarations require the integrated HDLIR \
+            Self::ClockDeclarations => f.write_str(
+                "clock declarations require the integrated HDLIR \
                      clock-domain representation",
-                )
-            }
-            Self::ResetDeclarations => {
-                f.write_str(
-                    "reset declarations require the integrated HDLIR \
+            ),
+            Self::ResetDeclarations => f.write_str(
+                "reset declarations require the integrated HDLIR \
                      reset and clock relationship representation",
-                )
-            }
-            Self::Processes => {
-                f.write_str(
-                    "process summaries require the integrated HDLIR \
+            ),
+            Self::Processes => f.write_str(
+                "process summaries require the integrated HDLIR \
                      behavioral-process and connectivity representation",
-                )
-            }
+            ),
         }
     }
 }
@@ -265,9 +252,7 @@ impl fmt::Display for SemanticLoweringError {
             Self::Graph { source } => {
                 write!(f, "HDLIR graph construction failed: {source}")
             }
-            Self::IdentitySpaceExhausted => {
-                f.write_str("HDLIR port identity space exhausted")
-            }
+            Self::IdentitySpaceExhausted => f.write_str("HDLIR port identity space exhausted"),
         }
     }
 }
@@ -353,9 +338,7 @@ pub fn from_semantic(
             .iter()
             .any(|diagnostic| diagnostic.severity == HdlSeverity::Error)
     {
-        return Err(SemanticLoweringError::SemanticValidation {
-            result: validation,
-        });
+        return Err(SemanticLoweringError::SemanticValidation { result: validation });
     }
 
     let declaration_count = u64::try_from(program.signals.len()).map_err(|_| {
@@ -460,10 +443,7 @@ pub fn from_semantic(
         ports.insert(port)?;
         module.add_port(port_id)?;
 
-        if source_to_port
-            .insert(signal.id.clone(), port_id)
-            .is_some()
-        {
+        if source_to_port.insert(signal.id.clone(), port_id).is_some() {
             // The canonical validator should already reject duplicate
             // identities. Keep this invariant local to the lowering boundary.
             return Err(SemanticLoweringError::Graph {
@@ -529,10 +509,7 @@ mod tests {
         assert!(output.source_to_port.is_empty());
         assert!(output.port_locations.is_empty());
         assert_eq!(output.design.module_count(), 1);
-        assert_eq!(
-            output.design.entry_module_id(),
-            HdlirModuleId::new(1)
-        );
+        assert_eq!(output.design.entry_module_id(), HdlirModuleId::new(1));
         output.design.validate_structure().expect("valid design");
     }
 

@@ -1436,11 +1436,11 @@
 //
 // The declarations are intentionally explicit rather than wildcard-based.
 
-pub mod resource;
+pub mod availability;
+pub mod calendar;
 pub mod pool;
 pub mod reservation;
-pub mod calendar;
-pub mod availability;
+pub mod resource;
 
 // =============================================================================
 // Stable public resource vocabulary
@@ -1455,13 +1455,7 @@ pub mod availability;
 // Do not add local aliases for QubitId or PhysicalQubitId here. Those identities
 // belong to `crate::quantum::ir::qubit`.
 
-pub use resource::{
-    Resource,
-    ResourceCapacity,
-    ResourceKind,
-    ResourceQuantity,
-    ResourceScope,
-};
+pub use resource::{Resource, ResourceCapacity, ResourceKind, ResourceQuantity, ResourceScope};
 
 // =============================================================================
 // Stable pool API

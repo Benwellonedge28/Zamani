@@ -214,15 +214,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::quantum::ir::core::identity::{OperationId, ResourceId};
-use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::ir::model::distributed::{LinkId, NodeId};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::scheduling::types::{
-    DependencyId,
-    Duration,
-    EpochId,
-    ReservationId,
-    ScheduleId,
-    TimePoint,
+    DependencyId, Duration, EpochId, ReservationId, ScheduleId, TimePoint,
 };
 
 // ============================================================================
@@ -288,7 +283,11 @@ impl fmt::Display for DistributedSchedulingError {
             Self::UnknownNode(node) => write!(formatter, "unknown distributed node: {}", node),
             Self::UnknownLink(link) => write!(formatter, "unknown distributed link: {}", link),
             Self::QubitLocationMissing(qubit) => {
-                write!(formatter, "missing distributed location for logical qubit {:?}", qubit)
+                write!(
+                    formatter,
+                    "missing distributed location for logical qubit {:?}",
+                    qubit
+                )
             }
             Self::PhysicalQubitLocationMissing(qubit) => {
                 write!(
@@ -303,9 +302,13 @@ impl fmt::Display for DistributedSchedulingError {
             Self::UnknownOperation(id) => {
                 write!(formatter, "unknown operation: {:?}", id)
             }
-            Self::DependencyCycle => write!(formatter, "distributed dependency graph contains a cycle"),
+            Self::DependencyCycle => {
+                write!(formatter, "distributed dependency graph contains a cycle")
+            }
             Self::UnsupportedOperation => write!(formatter, "unsupported distributed operation"),
-            Self::ArithmeticOverflow => write!(formatter, "distributed scheduling arithmetic overflow"),
+            Self::ArithmeticOverflow => {
+                write!(formatter, "distributed scheduling arithmetic overflow")
+            }
             Self::DeadlineExceeded(id) => {
                 write!(formatter, "deadline exceeded for operation {:?}", id)
             }
@@ -319,13 +322,25 @@ impl fmt::Display for DistributedSchedulingError {
                 write!(formatter, "communication link capacity exceeded: {}", id)
             }
             Self::VerificationFailed(reason) => {
-                write!(formatter, "distributed schedule verification failed: {}", reason)
+                write!(
+                    formatter,
+                    "distributed schedule verification failed: {}",
+                    reason
+                )
             }
             Self::InvalidRequest(reason) => {
-                write!(formatter, "invalid distributed scheduling request: {}", reason)
+                write!(
+                    formatter,
+                    "invalid distributed scheduling request: {}",
+                    reason
+                )
             }
             Self::Unschedulable(reason) => {
-                write!(formatter, "distributed schedule is unschedulable: {}", reason)
+                write!(
+                    formatter,
+                    "distributed schedule is unschedulable: {}",
+                    reason
+                )
             }
         }
     }
@@ -334,8 +349,7 @@ impl fmt::Display for DistributedSchedulingError {
 impl std::error::Error for DistributedSchedulingError {}
 
 /// Result type for distributed scheduling.
-pub type DistributedSchedulingResult<T> =
-    Result<T, DistributedSchedulingError>;
+pub type DistributedSchedulingResult<T> = Result<T, DistributedSchedulingError>;
 
 // ============================================================================
 // Capacity
@@ -608,11 +622,7 @@ impl QubitLocation {
 
     /// Associates a physical qubit.
     #[must_use]
-    pub const fn with_physical(
-        logical: QubitId,
-        node: NodeId,
-        physical: PhysicalQubitId,
-    ) -> Self {
+    pub const fn with_physical(logical: QubitId, node: NodeId, physical: PhysicalQubitId) -> Self {
         Self {
             logical,
             node,
@@ -640,10 +650,7 @@ pub struct CommunicationPath {
 
 impl CommunicationPath {
     /// Creates a path after validating its basic structural relationship.
-    pub fn new(
-        nodes: Vec<NodeId>,
-        links: Vec<LinkId>,
-    ) -> DistributedSchedulingResult<Self> {
+    pub fn new(nodes: Vec<NodeId>, links: Vec<LinkId>) -> DistributedSchedulingResult<Self> {
         if nodes.is_empty() {
             return Err(DistributedSchedulingError::InvalidRequest(
                 "communication path must contain at least one node".to_string(),
@@ -652,8 +659,7 @@ impl CommunicationPath {
 
         if nodes.len() != links.len().saturating_add(1) {
             return Err(DistributedSchedulingError::InvalidRequest(
-                "communication path must contain exactly one more node than link"
-                    .to_string(),
+                "communication path must contain exactly one more node than link".to_string(),
             ));
         }
 
@@ -825,9 +831,7 @@ impl DistributedOperationRequest {
     /// Validates intrinsic request invariants.
     pub fn validate(&self) -> DistributedSchedulingResult<()> {
         if let Some(path) = &self.path {
-            if path.links.is_empty()
-                && path.nodes.len() > 1
-            {
+            if path.links.is_empty() && path.nodes.len() > 1 {
                 return Err(DistributedSchedulingError::InvalidRequest(
                     "multi-node operation requires communication links".to_string(),
                 ));
@@ -931,10 +935,7 @@ impl DistributedDependencyGraph {
         let mut indegree = BTreeMap::new();
 
         for operation in self.predecessors.keys() {
-            let degree = self
-                .predecessors
-                .get(operation)
-                .map_or(0, BTreeSet::len);
+            let degree = self.predecessors.get(operation).map_or(0, BTreeSet::len);
 
             indegree.insert(*operation, degree);
         }
@@ -969,9 +970,7 @@ impl DistributedDependencyGraph {
     }
 
     /// Produces deterministic topological order.
-    pub fn topological_order(
-        &self,
-    ) -> DistributedSchedulingResult<Vec<OperationId>> {
+    pub fn topological_order(&self) -> DistributedSchedulingResult<Vec<OperationId>> {
         if self.has_cycle() {
             return Err(DistributedSchedulingError::DependencyCycle);
         }
@@ -981,9 +980,7 @@ impl DistributedDependencyGraph {
         for operation in self.predecessors.keys() {
             indegree.insert(
                 *operation,
-                self.predecessors
-                    .get(operation)
-                    .map_or(0, BTreeSet::len),
+                self.predecessors.get(operation).map_or(0, BTreeSet::len),
             );
         }
 
@@ -1168,10 +1165,7 @@ impl DistributedSchedule {
     }
 
     /// Inserts a scheduled operation.
-    pub fn insert_operation(
-        &mut self,
-        operation: ScheduledDistributedOperation,
-    ) {
+    pub fn insert_operation(&mut self, operation: ScheduledDistributedOperation) {
         if operation.end > self.makespan {
             self.makespan = operation.end;
         }
@@ -1180,10 +1174,7 @@ impl DistributedSchedule {
     }
 
     /// Inserts a reservation.
-    pub fn insert_reservation(
-        &mut self,
-        reservation: DistributedReservation,
-    ) {
+    pub fn insert_reservation(&mut self, reservation: DistributedReservation) {
         self.reservations
             .insert(reservation.reservation, reservation);
     }
@@ -1242,11 +1233,7 @@ impl DistributedSchedulingTarget {
     }
 
     /// Registers a scheduler resource.
-    pub fn add_resource(
-        &mut self,
-        resource: ResourceId,
-        capacity: Capacity,
-    ) {
+    pub fn add_resource(&mut self, resource: ResourceId, capacity: Capacity) {
         self.resource_capacities.insert(resource, capacity);
     }
 
@@ -1259,11 +1246,9 @@ impl DistributedSchedulingTarget {
 
             if let Some(physical) = location.physical {
                 if !self.physical_locations.contains_key(&physical) {
-                    return Err(
-                        DistributedSchedulingError::PhysicalQubitLocationMissing(
-                            physical,
-                        ),
-                    );
+                    return Err(DistributedSchedulingError::PhysicalQubitLocationMissing(
+                        physical,
+                    ));
                 }
             }
         }
@@ -1274,9 +1259,7 @@ impl DistributedSchedulingTarget {
             }
 
             if !self.nodes.contains_key(&link.destination) {
-                return Err(DistributedSchedulingError::UnknownNode(
-                    link.destination,
-                ));
+                return Err(DistributedSchedulingError::UnknownNode(link.destination));
             }
         }
 
@@ -1357,8 +1340,10 @@ impl DistributedScheduler {
     ) -> DistributedSchedulingResult<DistributedDependencyGraph> {
         let mut graph = DistributedDependencyGraph::new();
 
-        let operation_ids: BTreeSet<_> =
-            operations.iter().map(|operation| operation.operation).collect();
+        let operation_ids: BTreeSet<_> = operations
+            .iter()
+            .map(|operation| operation.operation)
+            .collect();
 
         if operation_ids.len() != operations.len() {
             return Err(DistributedSchedulingError::InvalidRequest(
@@ -1374,9 +1359,7 @@ impl DistributedScheduler {
         for operation in operations {
             for dependency in &operation.dependencies {
                 if !operation_ids.contains(dependency) {
-                    return Err(
-                        DistributedSchedulingError::UnknownOperation(*dependency)
-                    );
+                    return Err(DistributedSchedulingError::UnknownOperation(*dependency));
                 }
 
                 graph.add_dependency(*dependency, operation.operation)?;
@@ -1402,11 +1385,10 @@ impl DistributedScheduler {
 
         let graph = self.build_dependency_graph(operations)?;
 
-        let by_id: BTreeMap<OperationId, &DistributedOperationRequest> =
-            operations
-                .iter()
-                .map(|operation| (operation.operation, operation))
-                .collect();
+        let by_id: BTreeMap<OperationId, &DistributedOperationRequest> = operations
+            .iter()
+            .map(|operation| (operation.operation, operation))
+            .collect();
 
         let order = graph.topological_order()?;
 
@@ -1416,15 +1398,9 @@ impl DistributedScheduler {
             let operation = by_id
                 .get(&operation_id)
                 .copied()
-                .ok_or(DistributedSchedulingError::UnknownOperation(
-                    operation_id,
-                ))?;
+                .ok_or(DistributedSchedulingError::UnknownOperation(operation_id))?;
 
-            let earliest = self.earliest_dependency_completion(
-                &graph,
-                operation,
-                &schedule,
-            )?;
+            let earliest = self.earliest_dependency_completion(&graph, operation, &schedule)?;
 
             let start = if earliest > operation.release_time {
                 earliest
@@ -1432,12 +1408,7 @@ impl DistributedScheduler {
                 operation.release_time
             };
 
-            let scheduled = self.schedule_one(
-                &mut schedule,
-                target,
-                operation,
-                start,
-            )?;
+            let scheduled = self.schedule_one(&mut schedule, target, operation, start)?;
 
             schedule.insert_operation(scheduled);
         }
@@ -1458,19 +1429,15 @@ impl DistributedScheduler {
     ) -> DistributedSchedulingResult<TimePoint> {
         let mut earliest = operation.release_time;
 
-        let predecessors = graph
-            .predecessors(operation.operation)
-            .ok_or(DistributedSchedulingError::UnknownOperation(
-                operation.operation,
-            ))?;
+        let predecessors = graph.predecessors(operation.operation).ok_or(
+            DistributedSchedulingError::UnknownOperation(operation.operation),
+        )?;
 
         for predecessor in predecessors {
             let scheduled = schedule
                 .operations
                 .get(predecessor)
-                .ok_or(DistributedSchedulingError::UnknownOperation(
-                    *predecessor,
-                ))?;
+                .ok_or(DistributedSchedulingError::UnknownOperation(*predecessor))?;
 
             let mut completion = scheduled.end;
 
@@ -1510,11 +1477,9 @@ impl DistributedScheduler {
 
             if let Some(deadline) = operation.deadline {
                 if end > deadline {
-                    return Err(
-                        DistributedSchedulingError::DeadlineExceeded(
-                            operation.operation,
-                        ),
-                    );
+                    return Err(DistributedSchedulingError::DeadlineExceeded(
+                        operation.operation,
+                    ));
                 }
             }
 
@@ -1526,30 +1491,13 @@ impl DistributedScheduler {
                 operation.duration,
                 operation.exclusive_node,
             )? {
-                start = next_conflict_end(
-                    schedule,
-                    start,
-                    operation.duration,
-                    &nodes,
-                    &links,
-                )?;
+                start = next_conflict_end(schedule, start, operation.duration, &nodes, &links)?;
 
                 continue;
             }
 
-            if !self.links_available(
-                schedule,
-                target,
-                &links,
-                start,
-                operation.duration,
-            )? {
-                start = next_link_conflict_end(
-                    schedule,
-                    start,
-                    operation.duration,
-                    &links,
-                )?;
+            if !self.links_available(schedule, target, &links, start, operation.duration)? {
+                start = next_link_conflict_end(schedule, start, operation.duration, &links)?;
 
                 continue;
             }
@@ -1694,9 +1642,7 @@ impl DistributedScheduler {
                 .values()
                 .filter(|reservation| {
                     reservation.node == Some(*node)
-                        && reservation.start < start
-                            .checked_add(duration)
-                            .unwrap_or(start)
+                        && reservation.start < start.checked_add(duration).unwrap_or(start)
                         && start < reservation.end
                 })
                 .fold(0u64, |total, reservation| {
@@ -1732,9 +1678,7 @@ impl DistributedScheduler {
             let link = target
                 .links
                 .get(link_id)
-                .ok_or(DistributedSchedulingError::UnknownLink(
-                    *link_id,
-                ))?;
+                .ok_or(DistributedSchedulingError::UnknownLink(*link_id))?;
 
             if !link.supports(start, duration)? {
                 return Ok(false);
@@ -1756,9 +1700,7 @@ impl DistributedScheduler {
                     total.saturating_add(reservation.quantity)
                 });
 
-            if !link.capacity.can_fit(
-                used.saturating_add(1),
-            ) {
+            if !link.capacity.can_fit(used.saturating_add(1)) {
                 return Ok(false);
             }
         }
@@ -1783,9 +1725,7 @@ impl DistributedScheduler {
                 .resource_capacities
                 .get(resource)
                 .copied()
-                .ok_or(
-                    DistributedSchedulingError::ResourceUnavailable(*resource),
-                )?;
+                .ok_or(DistributedSchedulingError::ResourceUnavailable(*resource))?;
 
             let used = schedule
                 .reservations
@@ -1822,23 +1762,15 @@ fn resolve_nodes(
         let location = target
             .qubit_locations
             .get(qubit)
-            .ok_or(
-                DistributedSchedulingError::QubitLocationMissing(*qubit)
-            )?;
+            .ok_or(DistributedSchedulingError::QubitLocationMissing(*qubit))?;
 
         nodes.insert(location.node);
     }
 
     for qubit in &operation.physical_qubits {
-        let node = target
-            .physical_locations
-            .get(qubit)
-            .copied()
-            .ok_or(
-                DistributedSchedulingError::PhysicalQubitLocationMissing(
-                    *qubit,
-                ),
-            )?;
+        let node = target.physical_locations.get(qubit).copied().ok_or(
+            DistributedSchedulingError::PhysicalQubitLocationMissing(*qubit),
+        )?;
 
         nodes.insert(node);
     }
@@ -1962,23 +1894,21 @@ pub fn verify(
         return Err(DistributedSchedulingError::DependencyCycle);
     }
 
-    let requests: BTreeMap<OperationId, &DistributedOperationRequest> =
-        operations
-            .iter()
-            .map(|operation| (operation.operation, operation))
-            .collect();
+    let requests: BTreeMap<OperationId, &DistributedOperationRequest> = operations
+        .iter()
+        .map(|operation| (operation.operation, operation))
+        .collect();
 
     if schedule.operations.len() != requests.len() {
         return Err(DistributedSchedulingError::VerificationFailed(
-            "schedule does not contain exactly one result for each operation"
-                .to_string(),
+            "schedule does not contain exactly one result for each operation".to_string(),
         ));
     }
 
     for (operation_id, scheduled) in &schedule.operations {
-        let request = requests.get(operation_id).ok_or(
-            DistributedSchedulingError::UnknownOperation(*operation_id),
-        )?;
+        let request = requests
+            .get(operation_id)
+            .ok_or(DistributedSchedulingError::UnknownOperation(*operation_id))?;
 
         let expected_end = scheduled
             .start
@@ -1986,28 +1916,22 @@ pub fn verify(
             .ok_or(DistributedSchedulingError::ArithmeticOverflow)?;
 
         if expected_end != scheduled.end {
-            return Err(DistributedSchedulingError::VerificationFailed(
-                format!(
-                    "operation {:?} has inconsistent start/duration/end",
-                    operation_id
-                ),
-            ));
+            return Err(DistributedSchedulingError::VerificationFailed(format!(
+                "operation {:?} has inconsistent start/duration/end",
+                operation_id
+            )));
         }
 
         if scheduled.start < request.release_time {
-            return Err(DistributedSchedulingError::VerificationFailed(
-                format!(
-                    "operation {:?} starts before its release time",
-                    operation_id
-                ),
-            ));
+            return Err(DistributedSchedulingError::VerificationFailed(format!(
+                "operation {:?} starts before its release time",
+                operation_id
+            )));
         }
 
         if let Some(deadline) = request.deadline {
             if scheduled.end > deadline {
-                return Err(DistributedSchedulingError::DeadlineExceeded(
-                    *operation_id,
-                ));
+                return Err(DistributedSchedulingError::DeadlineExceeded(*operation_id));
             }
         }
 
@@ -2028,17 +1952,16 @@ pub fn verify(
             .into_iter()
             .flat_map(|set| set.iter())
         {
-            let predecessor = schedule.operations.get(dependency).ok_or(
-                DistributedSchedulingError::UnknownOperation(*dependency),
-            )?;
+            let predecessor = schedule
+                .operations
+                .get(dependency)
+                .ok_or(DistributedSchedulingError::UnknownOperation(*dependency))?;
 
             if predecessor.end > scheduled.start {
-                return Err(DistributedSchedulingError::VerificationFailed(
-                    format!(
-                        "dependency {:?} completes after dependent {:?} starts",
-                        dependency, operation_id
-                    ),
-                ));
+                return Err(DistributedSchedulingError::VerificationFailed(format!(
+                    "dependency {:?} completes after dependent {:?} starts",
+                    dependency, operation_id
+                )));
             }
         }
     }
@@ -2052,8 +1975,7 @@ fn verify_reservation_conflicts(
     schedule: &DistributedSchedule,
     target: &DistributedSchedulingTarget,
 ) -> DistributedSchedulingResult<()> {
-    let reservations: Vec<&DistributedReservation> =
-        schedule.reservations.values().collect();
+    let reservations: Vec<&DistributedReservation> = schedule.reservations.values().collect();
 
     for left_index in 0..reservations.len() {
         for right_index in (left_index + 1)..reservations.len() {
@@ -2064,21 +1986,17 @@ fn verify_reservation_conflicts(
                 continue;
             }
 
-            if left.node.is_some()
-                && left.node == right.node
-            {
-                let node = left.node.ok_or(
-                    DistributedSchedulingError::VerificationFailed(
+            if left.node.is_some() && left.node == right.node {
+                let node = left
+                    .node
+                    .ok_or(DistributedSchedulingError::VerificationFailed(
                         "node reservation disappeared".to_string(),
-                    ),
-                )?;
+                    ))?;
 
                 let capacity = target
                     .nodes
                     .get(&node)
-                    .ok_or(
-                        DistributedSchedulingError::UnknownNode(node)
-                    )?
+                    .ok_or(DistributedSchedulingError::UnknownNode(node))?
                     .capacity;
 
                 if capacity != Capacity::Unbounded
@@ -2089,30 +2007,24 @@ fn verify_reservation_conflicts(
                             > value
                     )
                 {
-                    return Err(
-                        DistributedSchedulingError::VerificationFailed(
-                            format!(
-                                "node {} exceeds declared scheduling capacity",
-                                node
-                            ),
-                        ),
-                    );
+                    return Err(DistributedSchedulingError::VerificationFailed(format!(
+                        "node {} exceeds declared scheduling capacity",
+                        node
+                    )));
                 }
             }
 
             if left.link.is_some() && left.link == right.link {
-                let link = left.link.ok_or(
-                    DistributedSchedulingError::VerificationFailed(
+                let link = left
+                    .link
+                    .ok_or(DistributedSchedulingError::VerificationFailed(
                         "link reservation disappeared".to_string(),
-                    ),
-                )?;
+                    ))?;
 
                 let capacity = target
                     .links
                     .get(&link)
-                    .ok_or(
-                        DistributedSchedulingError::UnknownLink(link)
-                    )?
+                    .ok_or(DistributedSchedulingError::UnknownLink(link))?
                     .capacity;
 
                 if capacity != Capacity::Unbounded
@@ -2123,11 +2035,7 @@ fn verify_reservation_conflicts(
                             > value
                     )
                 {
-                    return Err(
-                        DistributedSchedulingError::LinkCapacityExceeded(
-                            link,
-                        ),
-                    );
+                    return Err(DistributedSchedulingError::LinkCapacityExceeded(link));
                 }
             }
         }
@@ -2150,8 +2058,12 @@ pub fn schedule(
     target: &DistributedSchedulingTarget,
     operations: &[DistributedOperationRequest],
 ) -> DistributedSchedulingResult<DistributedSchedule> {
-    DistributedScheduler::new(DistributedSchedulingConfig::default())
-        .schedule(schedule_id, epoch, target, operations)
+    DistributedScheduler::new(DistributedSchedulingConfig::default()).schedule(
+        schedule_id,
+        epoch,
+        target,
+        operations,
+    )
 }
 
 // ============================================================================
@@ -2178,13 +2090,8 @@ mod tests {
     fn empty_schedule_is_valid() {
         let target = DistributedSchedulingTarget::new();
 
-        let schedule = schedule(
-            ScheduleId::new(1),
-            EpochId::new(1),
-            &target,
-            &[],
-        )
-        .expect("empty schedule must be valid");
+        let schedule = schedule(ScheduleId::new(1), EpochId::new(1), &target, &[])
+            .expect("empty schedule must be valid");
 
         assert!(schedule.operations.is_empty());
         assert!(schedule.reservations.is_empty());
@@ -2195,21 +2102,12 @@ mod tests {
     fn dependency_order_is_preserved() {
         let mut target = DistributedSchedulingTarget::new();
 
-        target.add_node(NodeScheduleResource::new(
-            node(1),
-            Capacity::finite(1),
-        ));
+        target.add_node(NodeScheduleResource::new(node(1), Capacity::finite(1)));
 
-        let first = DistributedOperationRequest::local(
-            operation(1),
-            Duration::new(10),
-        );
+        let first = DistributedOperationRequest::local(operation(1), Duration::new(10));
 
-        let second = DistributedOperationRequest::local(
-            operation(2),
-            Duration::new(10),
-        )
-        .depends_on(operation(1));
+        let second = DistributedOperationRequest::local(operation(2), Duration::new(10))
+            .depends_on(operation(1));
 
         let result = schedule(
             ScheduleId::new(1),
@@ -2236,15 +2134,9 @@ mod tests {
     fn link_conflict_is_serialized() {
         let mut target = DistributedSchedulingTarget::new();
 
-        target.add_node(NodeScheduleResource::new(
-            node(1),
-            Capacity::unbounded(),
-        ));
+        target.add_node(NodeScheduleResource::new(node(1), Capacity::unbounded()));
 
-        target.add_node(NodeScheduleResource::new(
-            node(2),
-            Capacity::unbounded(),
-        ));
+        target.add_node(NodeScheduleResource::new(node(2), Capacity::unbounded()));
 
         target.add_link(CommunicationResource::new(
             link(1),
@@ -2256,23 +2148,14 @@ mod tests {
             Duration::ZERO,
         ));
 
-        let path = CommunicationPath::new(
-            vec![node(1), node(2)],
-            vec![link(1)],
-        )
-        .expect("valid path");
+        let path =
+            CommunicationPath::new(vec![node(1), node(2)], vec![link(1)]).expect("valid path");
 
-        let first = DistributedOperationRequest::local(
-            operation(1),
-            Duration::new(10),
-        )
-        .with_path(path.clone());
+        let first = DistributedOperationRequest::local(operation(1), Duration::new(10))
+            .with_path(path.clone());
 
-        let second = DistributedOperationRequest::local(
-            operation(2),
-            Duration::new(10),
-        )
-        .with_path(path);
+        let second =
+            DistributedOperationRequest::local(operation(2), Duration::new(10)).with_path(path);
 
         let result = schedule(
             ScheduleId::new(1),
@@ -2292,32 +2175,20 @@ mod tests {
             .get(&operation(2))
             .expect("second operation");
 
-        assert!(
-            first_result.end <= second_result.start
-                || second_result.end <= first_result.start
-        );
+        assert!(first_result.end <= second_result.start || second_result.end <= first_result.start);
     }
 
     #[test]
     fn cycle_is_rejected() {
         let mut target = DistributedSchedulingTarget::new();
 
-        target.add_node(NodeScheduleResource::new(
-            node(1),
-            Capacity::unbounded(),
-        ));
+        target.add_node(NodeScheduleResource::new(node(1), Capacity::unbounded()));
 
-        let first = DistributedOperationRequest::local(
-            operation(1),
-            Duration::new(1),
-        )
-        .depends_on(operation(2));
+        let first = DistributedOperationRequest::local(operation(1), Duration::new(1))
+            .depends_on(operation(2));
 
-        let second = DistributedOperationRequest::local(
-            operation(2),
-            Duration::new(1),
-        )
-        .depends_on(operation(1));
+        let second = DistributedOperationRequest::local(operation(2), Duration::new(1))
+            .depends_on(operation(1));
 
         let result = schedule(
             ScheduleId::new(1),
@@ -2343,22 +2214,15 @@ mod tests {
 
     #[test]
     fn availability_window_is_checked() {
-        let window = AvailabilityWindow::new(
-            TimePoint::new(10),
-            Duration::new(10),
-        );
+        let window = AvailabilityWindow::new(TimePoint::new(10), Duration::new(10));
 
-        assert!(
-            window
-                .contains(TimePoint::new(10), Duration::new(10))
-                .expect("valid interval")
-        );
+        assert!(window
+            .contains(TimePoint::new(10), Duration::new(10))
+            .expect("valid interval"));
 
-        assert!(
-            !window
-                .contains(TimePoint::new(5), Duration::new(5))
-                .expect("valid interval")
-        );
+        assert!(!window
+            .contains(TimePoint::new(5), Duration::new(5))
+            .expect("valid interval"));
     }
 
     #[test]

@@ -278,8 +278,7 @@ use crate::quantum::resilience::errors::error::ResilienceError;
 // =============================================================================
 
 /// Stable schema identifier for the controller API.
-pub const RESILIENCE_CONTROLLER_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.api.controller";
+pub const RESILIENCE_CONTROLLER_SCHEMA_ID: &str = "zamani.quantum.resilience.api.controller";
 
 /// Semantic version of the controller contract.
 ///
@@ -695,10 +694,7 @@ pub trait ResilienceOrchestration {
     fn cycle_id(&self, request: &Self::Request) -> Result<ResilienceCycleId, ResilienceError>;
 
     /// Observe the current execution/environment.
-    fn observe(
-        &self,
-        request: &Self::Request,
-    ) -> Result<Self::Observation, ResilienceError>;
+    fn observe(&self, request: &Self::Request) -> Result<Self::Observation, ResilienceError>;
 
     /// Detect faults/anomalies from the observation.
     fn detect(
@@ -965,33 +961,22 @@ impl ResilienceController {
         // DIAGNOSE
         // ---------------------------------------------------------------------
 
-        let diagnosis =
-            orchestration.diagnose(request, &observation, &detection)?;
+        let diagnosis = orchestration.diagnose(request, &observation, &detection)?;
         summary = summary.with_phase_completed();
 
         // ---------------------------------------------------------------------
         // POLICY
         // ---------------------------------------------------------------------
 
-        let policy = orchestration.evaluate_policy(
-            request,
-            &observation,
-            &detection,
-            &diagnosis,
-        )?;
+        let policy =
+            orchestration.evaluate_policy(request, &observation, &detection, &diagnosis)?;
         summary = summary.with_phase_completed();
 
         // ---------------------------------------------------------------------
         // PLAN
         // ---------------------------------------------------------------------
 
-        let plan = orchestration.plan(
-            request,
-            &observation,
-            &detection,
-            &diagnosis,
-            &policy,
-        )?;
+        let plan = orchestration.plan(request, &observation, &detection, &diagnosis, &policy)?;
         summary = summary.with_phase_completed();
 
         // ---------------------------------------------------------------------
@@ -999,12 +984,7 @@ impl ResilienceController {
         // ---------------------------------------------------------------------
 
         let adaptation = if orchestration.requires_adaptation(&plan) {
-            let result = orchestration.adapt(
-                request,
-                &observation,
-                &diagnosis,
-                &plan,
-            )?;
+            let result = orchestration.adapt(request, &observation, &diagnosis, &plan)?;
 
             summary = summary.with_phase_completed();
             summary = summary.with_adaptation();
@@ -1105,10 +1085,7 @@ impl ResilienceController {
         )?;
 
         Ok(ResilienceControllerResult::new(
-            cycle_id,
-            decision,
-            summary,
-            response,
+            cycle_id, decision, summary, response,
         ))
     }
 }
@@ -1142,17 +1119,11 @@ mod tests {
         type Mitigation = ();
         type Verification = ();
 
-        fn cycle_id(
-            &self,
-            _request: &Self::Request,
-        ) -> Result<ResilienceCycleId, ResilienceError> {
+        fn cycle_id(&self, _request: &Self::Request) -> Result<ResilienceCycleId, ResilienceError> {
             Ok(self.cycle)
         }
 
-        fn observe(
-            &self,
-            _request: &Self::Request,
-        ) -> Result<Self::Observation, ResilienceError> {
+        fn observe(&self, _request: &Self::Request) -> Result<Self::Observation, ResilienceError> {
             Ok(())
         }
 

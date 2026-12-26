@@ -648,9 +648,7 @@ impl StochasticVerificationConfig {
             });
         }
 
-        if self.confidence < MIN_CONFIDENCE
-            || self.confidence >= MAX_CONFIDENCE_EXCLUSIVE
-        {
+        if self.confidence < MIN_CONFIDENCE || self.confidence >= MAX_CONFIDENCE_EXCLUSIVE {
             return Err(StochasticVerificationError::InvalidConfiguration {
                 field: "confidence",
                 reason: "must be in [0.5, 1.0)",
@@ -713,9 +711,7 @@ impl StatisticalSummary {
         mismatch_tolerance: f64,
     ) -> Result<Self, StochasticVerificationError> {
         if samples == 0 {
-            return Err(StochasticVerificationError::InvalidSampleCount {
-                value: samples,
-            });
+            return Err(StochasticVerificationError::InvalidSampleCount { value: samples });
         }
 
         if matches > samples || mismatches > samples {
@@ -758,31 +754,25 @@ impl StatisticalSummary {
         let alpha = 1.0 - confidence;
 
         if !(0.0..1.0).contains(&alpha) || !alpha.is_finite() {
-            return Err(
-                StochasticVerificationError::StatisticalCalculationFailure {
-                    reason: "invalid significance level",
-                },
-            );
+            return Err(StochasticVerificationError::StatisticalCalculationFailure {
+                reason: "invalid significance level",
+            });
         }
 
         let logarithmic_term = (1.0 / alpha).ln();
 
         if !logarithmic_term.is_finite() || logarithmic_term < 0.0 {
-            return Err(
-                StochasticVerificationError::StatisticalCalculationFailure {
-                    reason: "invalid logarithmic confidence term",
-                },
-            );
+            return Err(StochasticVerificationError::StatisticalCalculationFailure {
+                reason: "invalid logarithmic confidence term",
+            });
         }
 
         let radius = (logarithmic_term / (2.0 * samples as f64)).sqrt();
 
         if !radius.is_finite() {
-            return Err(
-                StochasticVerificationError::StatisticalCalculationFailure {
-                    reason: "non-finite confidence radius",
-                },
-            );
+            return Err(StochasticVerificationError::StatisticalCalculationFailure {
+                reason: "non-finite confidence radius",
+            });
         }
 
         let upper_bound = (empirical + radius).min(1.0);
@@ -908,9 +898,7 @@ pub struct StochasticVerifier {
 
 impl StochasticVerifier {
     /// Creates a verifier after validating configuration.
-    pub fn new(
-        config: StochasticVerificationConfig,
-    ) -> Result<Self, StochasticVerificationError> {
+    pub fn new(config: StochasticVerificationConfig) -> Result<Self, StochasticVerificationError> {
         config.validate()?;
 
         Ok(Self { config })
@@ -1031,9 +1019,7 @@ impl StochasticVerifier {
                 self.config.mismatch_tolerance,
             )?;
 
-            if self.config.stop_on_statistical_success
-                && statistics.satisfies_tolerance()
-            {
+            if self.config.stop_on_statistical_success && statistics.satisfies_tolerance() {
                 return Ok(StochasticVerificationReport {
                     decision: VerificationDecision::StatisticalPass,
                     statistics,
@@ -1079,9 +1065,7 @@ impl StochasticVerifier {
         E: TrialEvaluator,
     {
         if samples == 0 || samples > self.config.maximum_samples {
-            return Err(StochasticVerificationError::InvalidSampleCount {
-                value: samples,
-            });
+            return Err(StochasticVerificationError::InvalidSampleCount { value: samples });
         }
 
         let mut config = self.config.clone();
@@ -1188,9 +1172,7 @@ pub fn required_samples_for_zero_mismatch(
     }
 
     if !tolerance.is_finite() {
-        return Err(StochasticVerificationError::NonFiniteValue {
-            field: "tolerance",
-        });
+        return Err(StochasticVerificationError::NonFiniteValue { field: "tolerance" });
     }
 
     if !(MIN_TOLERANCE..=MAX_TOLERANCE).contains(&tolerance) {
@@ -1211,11 +1193,9 @@ pub fn required_samples_for_zero_mismatch(
     let required = numerator / denominator;
 
     if !required.is_finite() || required < 0.0 {
-        return Err(
-            StochasticVerificationError::StatisticalCalculationFailure {
-                reason: "required sample calculation overflowed or became non-finite",
-            },
-        );
+        return Err(StochasticVerificationError::StatisticalCalculationFailure {
+            reason: "required sample calculation overflowed or became non-finite",
+        });
     }
 
     if required >= u64::MAX as f64 {
@@ -1241,17 +1221,13 @@ pub fn hoeffding_upper_bound(
     confidence: f64,
 ) -> Result<f64, StochasticVerificationError> {
     if samples == 0 {
-        return Err(StochasticVerificationError::InvalidSampleCount {
-            value: samples,
-        });
+        return Err(StochasticVerificationError::InvalidSampleCount { value: samples });
     }
 
     if mismatches > samples {
-        return Err(
-            StochasticVerificationError::StatisticalCalculationFailure {
-                reason: "mismatch count exceeds sample count",
-            },
-        );
+        return Err(StochasticVerificationError::StatisticalCalculationFailure {
+            reason: "mismatch count exceeds sample count",
+        });
     }
 
     if !confidence.is_finite() {
@@ -1274,11 +1250,9 @@ pub fn hoeffding_upper_bound(
     let radius = ((1.0 / alpha).ln() / (2.0 * samples as f64)).sqrt();
 
     if !radius.is_finite() {
-        return Err(
-            StochasticVerificationError::StatisticalCalculationFailure {
-                reason: "confidence radius is non-finite",
-            },
-        );
+        return Err(StochasticVerificationError::StatisticalCalculationFailure {
+            reason: "confidence radius is non-finite",
+        });
     }
 
     Ok((empirical + radius).min(1.0))
@@ -1310,7 +1284,9 @@ mod tests {
 
     #[test]
     fn production_configuration_is_valid() {
-        assert!(StochasticVerificationConfig::production().validate().is_ok());
+        assert!(StochasticVerificationConfig::production()
+            .validate()
+            .is_ok());
     }
 
     #[test]
@@ -1463,9 +1439,7 @@ mod tests {
         let verifier = StochasticVerifier::new(config).unwrap();
 
         let mut evaluator = ClosureEvaluator::new(
-            |_trial, _rng| -> Result<VerificationObservation, TestError> {
-                Err(TestError)
-            },
+            |_trial, _rng| -> Result<VerificationObservation, TestError> { Err(TestError) },
         );
 
         let result = verifier.verify(&mut evaluator);
@@ -1506,32 +1480,28 @@ mod tests {
 
     #[test]
     fn observation_rejects_non_finite_discrepancy() {
-        let observation =
-            VerificationObservation::with_discrepancy(true, f64::NAN);
+        let observation = VerificationObservation::with_discrepancy(true, f64::NAN);
 
         assert!(observation.validate().is_err());
     }
 
     #[test]
     fn observation_rejects_out_of_range_discrepancy() {
-        let observation =
-            VerificationObservation::with_discrepancy(true, 1.1);
+        let observation = VerificationObservation::with_discrepancy(true, 1.1);
 
         assert!(observation.validate().is_err());
     }
 
     #[test]
     fn statistical_summary_requires_matching_counts() {
-        let result =
-            StatisticalSummary::from_counts(10, 9, 0, 0.95, 0.1);
+        let result = StatisticalSummary::from_counts(10, 9, 0, 0.95, 0.1);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn statistical_summary_reports_empirical_rate() {
-        let summary =
-            StatisticalSummary::from_counts(100, 90, 10, 0.95, 0.2).unwrap();
+        let summary = StatisticalSummary::from_counts(100, 90, 10, 0.95, 0.2).unwrap();
 
         assert!((summary.empirical_mismatch_rate - 0.1).abs() < 1e-12);
         assert!(summary.upper_mismatch_bound >= 0.1);

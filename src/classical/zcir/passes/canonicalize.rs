@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -70,9 +69,7 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::zuir::pass::contracts::{
-    PassDescriptor, PassError, PassId, PassVersion,
-};
+use crate::zuir::pass::contracts::{PassDescriptor, PassError, PassId, PassVersion};
 
 /// Stable identity of this pass in the canonical pass registry.
 pub const CANONICALIZE_PASS_ID: &str = "classical.zcir.canonicalize";
@@ -226,10 +223,7 @@ pub struct CanonicalizationError {
 
 impl CanonicalizationError {
     #[must_use]
-    pub fn new(
-        kind: CanonicalizationErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: CanonicalizationErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -238,10 +232,7 @@ impl CanonicalizationError {
 
     #[must_use]
     pub fn invalid_configuration(message: impl Into<String>) -> Self {
-        Self::new(
-            CanonicalizationErrorKind::InvalidConfiguration,
-            message,
-        )
+        Self::new(CanonicalizationErrorKind::InvalidConfiguration, message)
     }
 }
 
@@ -373,8 +364,9 @@ pub fn canonicalize<A: CanonicalizationAdapter>(
             ));
         }
 
-        let next_rewrite_count =
-            rewrite_count.checked_add(summary.rewrite_count).ok_or_else(|| {
+        let next_rewrite_count = rewrite_count
+            .checked_add(summary.rewrite_count)
+            .ok_or_else(|| {
                 CanonicalizationError::new(
                     CanonicalizationErrorKind::CounterOverflow,
                     "canonicalization rewrite counter overflowed",
@@ -496,11 +488,8 @@ mod tests {
             committed: 0,
         };
 
-        let report = canonicalize(
-            &mut adapter,
-            &CanonicalizationConfig::portable_default(),
-        )
-        .expect("mock should reach a fixed point");
+        let report = canonicalize(&mut adapter, &CanonicalizationConfig::portable_default())
+            .expect("mock should reach a fixed point");
 
         assert_eq!(report.iterations, 4);
         assert_eq!(report.rewrite_count, 3);
@@ -542,10 +531,7 @@ mod tests {
         let error = canonicalize(&mut adapter, &config)
             .expect_err("adapter must refuse an over-budget rewrite");
 
-        assert_eq!(
-            error.kind,
-            CanonicalizationErrorKind::RewriteBudgetExceeded
-        );
+        assert_eq!(error.kind, CanonicalizationErrorKind::RewriteBudgetExceeded);
         assert_eq!(adapter.committed, 0);
     }
 
@@ -571,9 +557,6 @@ mod tests {
         )
         .expect_err("inconsistent report must fail");
 
-        assert_eq!(
-            error.kind,
-            CanonicalizationErrorKind::InvalidAdapterReport
-        );
+        assert_eq!(error.kind, CanonicalizationErrorKind::InvalidAdapterReport);
     }
 }

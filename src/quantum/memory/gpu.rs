@@ -430,11 +430,7 @@ impl DeviceMemoryKind {
     pub const fn supports_mutation(self) -> bool {
         matches!(
             self,
-            Self::DeviceLocal
-                | Self::Unified
-                | Self::Managed
-                | Self::Remote
-                | Self::BackendNative
+            Self::DeviceLocal | Self::Unified | Self::Managed | Self::Remote | Self::BackendNative
         )
     }
 }
@@ -1062,8 +1058,7 @@ impl DeviceMemoryStats {
 
         if self.peak_allocated_bytes < self.allocated_bytes {
             return Err(MemoryError::InvariantViolation {
-                reason: "device peak allocation is lower than current allocation"
-                    .to_string(),
+                reason: "device peak allocation is lower than current allocation".to_string(),
             });
         }
 
@@ -1116,10 +1111,7 @@ pub trait DeviceMemoryProvider: Send + Sync {
     /// Implementations must make this operation idempotent with respect to
     /// their own internal bookkeeping, or return a deterministic error for an
     /// already-released allocation.
-    fn deallocate(
-        &self,
-        buffer: DeviceBuffer,
-    ) -> Result<(), MemoryError>;
+    fn deallocate(&self, buffer: DeviceBuffer) -> Result<(), MemoryError>;
 
     /// Copies bytes from host memory into a device buffer.
     ///
@@ -1157,10 +1149,7 @@ pub trait DeviceMemoryProvider: Send + Sync {
     ) -> Result<DeviceOperation, MemoryError>;
 
     /// Creates a device stream.
-    fn create_stream(
-        &self,
-        device_id: DeviceId,
-    ) -> Result<DeviceStreamId, MemoryError>;
+    fn create_stream(&self, device_id: DeviceId) -> Result<DeviceStreamId, MemoryError>;
 
     /// Destroys a device stream.
     fn destroy_stream(
@@ -1170,17 +1159,10 @@ pub trait DeviceMemoryProvider: Send + Sync {
     ) -> Result<(), MemoryError>;
 
     /// Creates a synchronization event.
-    fn create_event(
-        &self,
-        device_id: DeviceId,
-    ) -> Result<DeviceEventId, MemoryError>;
+    fn create_event(&self, device_id: DeviceId) -> Result<DeviceEventId, MemoryError>;
 
     /// Destroys a synchronization event.
-    fn destroy_event(
-        &self,
-        device_id: DeviceId,
-        event: DeviceEventId,
-    ) -> Result<(), MemoryError>;
+    fn destroy_event(&self, device_id: DeviceId, event: DeviceEventId) -> Result<(), MemoryError>;
 
     /// Records an event on a stream.
     fn record_event(
@@ -1209,10 +1191,7 @@ pub trait DeviceMemoryProvider: Send + Sync {
     ) -> Result<(), MemoryError>;
 
     /// Returns memory statistics.
-    fn memory_stats(
-        &self,
-        device_id: DeviceId,
-    ) -> Result<DeviceMemoryStats, MemoryError>;
+    fn memory_stats(&self, device_id: DeviceId) -> Result<DeviceMemoryStats, MemoryError>;
 }
 
 // =============================================================================
@@ -1273,11 +1252,11 @@ pub fn validate_buffer_range(
     offset: u64,
     length: u64,
 ) -> Result<(), MemoryError> {
-    let end = offset.checked_add(length).ok_or_else(|| {
-        MemoryError::ArithmeticOverflow {
+    let end = offset
+        .checked_add(length)
+        .ok_or_else(|| MemoryError::ArithmeticOverflow {
             operation: "device buffer range end".to_string(),
-        }
-    })?;
+        })?;
 
     if end > buffer.bytes() {
         return Err(MemoryError::OutOfBounds {
@@ -1299,9 +1278,8 @@ pub fn validate_host_transfer(
     offset: u64,
     host_bytes: usize,
 ) -> Result<u64, MemoryError> {
-    let host_bytes_u64 = u64::try_from(host_bytes).map_err(|error| {
-        MemoryError::IntegerConversion { source: error }
-    })?;
+    let host_bytes_u64 = u64::try_from(host_bytes)
+        .map_err(|error| MemoryError::IntegerConversion { source: error })?;
 
     validate_buffer_range(buffer, offset, host_bytes_u64)?;
 
@@ -1330,14 +1308,14 @@ pub fn validate_device_copy(
             }
         })?;
 
-        let source_end = source_offset.checked_add(bytes).ok_or_else(|| {
-            MemoryError::ArithmeticOverflow {
-                operation: "source copy range".to_string(),
-            }
-        })?;
+        let source_end =
+            source_offset
+                .checked_add(bytes)
+                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                    operation: "source copy range".to_string(),
+                })?;
 
-        let overlaps =
-            destination_offset < source_end && source_offset < destination_end;
+        let overlaps = destination_offset < source_end && source_offset < destination_end;
 
         if overlaps && destination_offset != source_offset {
             return Err(MemoryError::AliasingViolation {
@@ -1370,10 +1348,7 @@ impl DeviceCapabilityRequest {
     }
 
     /// Adds a required capability.
-    pub fn require(
-        &mut self,
-        capability: DeviceCapability,
-    ) -> Result<(), MemoryError> {
+    pub fn require(&mut self, capability: DeviceCapability) -> Result<(), MemoryError> {
         if !self.capabilities.contains(&capability) {
             if self.capabilities.len() >= MAX_DEVICE_CAPABILITIES {
                 return Err(MemoryError::InvalidArgument {
@@ -1453,9 +1428,7 @@ impl QuantumProcessorMemoryModel {
 
     /// Validates the model.
     pub const fn validate(self) -> bool {
-        if self.addressable_quantum_state_memory
-            && !self.backend_native_memory
-        {
+        if self.addressable_quantum_state_memory && !self.backend_native_memory {
             return false;
         }
 
@@ -1485,10 +1458,7 @@ pub trait QuantumDeviceMemoryProvider: Send + Sync {
     fn memory_model(&self) -> QuantumProcessorMemoryModel;
 
     /// Writes classical execution input.
-    fn write_classical_input(
-        &self,
-        data: &[u8],
-    ) -> Result<DeviceOperation, MemoryError>;
+    fn write_classical_input(&self, data: &[u8]) -> Result<DeviceOperation, MemoryError>;
 
     /// Reads classical execution results.
     fn read_classical_results(
@@ -1503,16 +1473,11 @@ pub trait QuantumDeviceMemoryProvider: Send + Sync {
     ) -> Result<DeviceAllocationId, MemoryError>;
 
     /// Releases an opaque provider-native execution resource.
-    fn release_execution_resource(
-        &self,
-        allocation: DeviceAllocationId,
-    ) -> Result<(), MemoryError>;
+    fn release_execution_resource(&self, allocation: DeviceAllocationId)
+        -> Result<(), MemoryError>;
 
     /// Synchronizes with the physical device.
-    fn synchronize(
-        &self,
-        timeout: Option<Duration>,
-    ) -> Result<(), MemoryError>;
+    fn synchronize(&self, timeout: Option<Duration>) -> Result<(), MemoryError>;
 }
 
 // =============================================================================
@@ -1537,11 +1502,7 @@ impl DeviceProviderInfo {
         name: impl Into<String>,
         devices: Vec<DeviceId>,
     ) -> Result<Self, MemoryError> {
-        let name = validate_name(
-            name.into(),
-            MAX_PROVIDER_NAME_LENGTH,
-            "provider name",
-        )?;
+        let name = validate_name(name.into(), MAX_PROVIDER_NAME_LENGTH, "provider name")?;
 
         if devices.len() > MAX_ENUMERATED_DEVICES {
             return Err(MemoryError::InvalidArgument {
@@ -1603,14 +1564,12 @@ pub enum DeviceSelectionPolicy {
 }
 
 /// Validates a device against a selection policy.
-pub fn matches_selection_policy(
-    device: &DeviceInfo,
-    policy: DeviceSelectionPolicy,
-) -> bool {
+pub fn matches_selection_policy(device: &DeviceInfo, policy: DeviceSelectionPolicy) -> bool {
     match policy {
         DeviceSelectionPolicy::Exact(id) => device.device_id() == id,
-        DeviceSelectionPolicy::SufficientMemory
-        | DeviceSelectionPolicy::MostAvailableMemory => true,
+        DeviceSelectionPolicy::SufficientMemory | DeviceSelectionPolicy::MostAvailableMemory => {
+            true
+        }
         DeviceSelectionPolicy::Accelerator => matches!(
             device.kind(),
             DeviceKind::Accelerator
@@ -1619,12 +1578,8 @@ pub fn matches_selection_policy(
                 | DeviceKind::TensorAccelerator
                 | DeviceKind::CpuAccelerator
         ),
-        DeviceSelectionPolicy::QuantumSimulator => {
-            device.kind() == DeviceKind::QuantumSimulator
-        }
-        DeviceSelectionPolicy::QuantumProcessor => {
-            device.kind() == DeviceKind::QuantumProcessor
-        }
+        DeviceSelectionPolicy::QuantumSimulator => device.kind() == DeviceKind::QuantumSimulator,
+        DeviceSelectionPolicy::QuantumProcessor => device.kind() == DeviceKind::QuantumProcessor,
         DeviceSelectionPolicy::ProviderDefault => true,
     }
 }
@@ -1813,8 +1768,7 @@ mod tests {
         let source = [0u8; 16];
 
         assert_eq!(
-            validate_host_transfer(&buffer, 0, source.len())
-                .expect("valid transfer"),
+            validate_host_transfer(&buffer, 0, source.len()).expect("valid transfer"),
             16
         );
 
@@ -1867,9 +1821,7 @@ mod tests {
 
         let mut request = DeviceCapabilityRequest::new();
 
-        request
-            .require(DeviceCapability::F64)
-            .expect("capability");
+        request.require(DeviceCapability::F64).expect("capability");
 
         request
             .require(DeviceCapability::QuantumStateVector)

@@ -193,7 +193,7 @@
 //! or equivalent competing wrappers.
 //!
 //! The repository explicitly establishes `quantum::ir::qubit` as the
-//! authoritative quantum-resource identity boundary. 
+//! authoritative quantum-resource identity boundary.
 //!
 //! # Logical versus physical reset
 //!
@@ -484,19 +484,10 @@
 use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::zqn::core::context::ZqnContext;
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
 use crate::quantum::zqn::core::ids::NoiseApplicationId;
 use crate::quantum::zqn::noise::application::NoiseApplication;
-use crate::quantum::zqn::noise::model::{
-    NoiseApplicationRequest,
-    NoiseModel,
-    NoiseTarget,
-};
+use crate::quantum::zqn::noise::model::{NoiseApplicationRequest, NoiseModel, NoiseTarget};
 
 // ============================================================================
 // Reset target
@@ -802,10 +793,7 @@ impl ResetNoiseRequest {
     /// This convenience function still uses the canonical IR identities and
     /// canonical `OperationId`.
     #[must_use]
-    pub const fn logical(
-        operation: OperationId,
-        qubit: QubitId,
-    ) -> Self {
+    pub const fn logical(operation: OperationId, qubit: QubitId) -> Self {
         Self {
             operation: Some(operation),
             targets: vec![ResetTarget::Logical(qubit)],
@@ -816,10 +804,7 @@ impl ResetNoiseRequest {
     ///
     /// This is useful after placement/lowering.
     #[must_use]
-    pub const fn physical(
-        operation: OperationId,
-        qubit: PhysicalQubitId,
-    ) -> Self {
+    pub const fn physical(operation: OperationId, qubit: PhysicalQubitId) -> Self {
         Self {
             operation: Some(operation),
             targets: vec![ResetTarget::Physical(qubit)],
@@ -862,10 +847,7 @@ impl ResetNoiseApplication {
     /// ZQN application.
     ///
     /// The application must have the same semantic targets as `request`.
-    pub fn new(
-        request: ResetNoiseRequest,
-        application: NoiseApplication,
-    ) -> ZqnResult<Self> {
+    pub fn new(request: ResetNoiseRequest, application: NoiseApplication) -> ZqnResult<Self> {
         request.validate()?;
 
         let canonical_request = request.to_noise_request()?;
@@ -922,25 +904,19 @@ impl ResetNoiseApplication {
 
     /// Returns the model revision used for this reset application.
     #[must_use]
-    pub const fn model_revision(
-        &self,
-    ) -> crate::quantum::zqn::noise::model::NoiseModelRevision {
+    pub const fn model_revision(&self) -> crate::quantum::zqn::noise::model::NoiseModelRevision {
         self.application.model_revision()
     }
 
     /// Returns the semantic guarantee declared by the selected noise model.
     #[must_use]
-    pub const fn guarantee(
-        &self,
-    ) -> crate::quantum::zqn::noise::model::NoiseSemanticGuarantee {
+    pub const fn guarantee(&self) -> crate::quantum::zqn::noise::model::NoiseSemanticGuarantee {
         self.application.guarantee()
     }
 
     /// Returns the canonical ZQN application status.
     #[must_use]
-    pub const fn status(
-        &self,
-    ) -> crate::quantum::zqn::noise::application::NoiseApplicationStatus {
+    pub const fn status(&self) -> crate::quantum::zqn::noise::application::NoiseApplicationStatus {
         self.application.status()
     }
 }
@@ -970,10 +946,7 @@ mod tests {
         assert_eq!(target.logical_qubit(), Some(qubit));
         assert_eq!(target.physical_qubit(), None);
 
-        assert_eq!(
-            target.as_noise_target(),
-            NoiseTarget::logical_qubit(qubit)
-        );
+        assert_eq!(target.as_noise_target(), NoiseTarget::logical_qubit(qubit));
     }
 
     #[test]
@@ -984,10 +957,7 @@ mod tests {
         assert_eq!(target.logical_qubit(), None);
         assert_eq!(target.physical_qubit(), Some(qubit));
 
-        assert_eq!(
-            target.as_noise_target(),
-            NoiseTarget::physical_qubit(qubit)
-        );
+        assert_eq!(target.as_noise_target(), NoiseTarget::physical_qubit(qubit));
     }
 
     #[test]
@@ -1017,19 +987,13 @@ mod tests {
         let logical = ResetTarget::logical(QubitId::new(9));
         let physical = ResetTarget::physical(PhysicalQubitId::new(9));
 
-        assert_ne!(
-            format!("{logical:?}"),
-            format!("{physical:?}")
-        );
+        assert_ne!(format!("{logical:?}"), format!("{physical:?}"));
     }
 
     #[test]
     fn request_preserves_operation_identity() {
         let operation = OperationId::new(42);
-        let request = ResetNoiseRequest::logical(
-            operation,
-            QubitId::new(4),
-        );
+        let request = ResetNoiseRequest::logical(operation, QubitId::new(4));
 
         assert_eq!(request.operation(), Some(operation));
     }

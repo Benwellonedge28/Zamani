@@ -128,15 +128,8 @@ use crate::quantum::ir::QuantumCircuit;
 
 use super::error::{AlgorithmError, Result};
 use super::types::{
-    ExecutionConfig,
-    ExecutionDigests,
-    ExecutionMetadata,
-    ExpectationValue,
-    MeasurementCounts,
-    Probability,
-    QubitCount,
-    ResourceKind,
-    ShotCount,
+    ExecutionConfig, ExecutionDigests, ExecutionMetadata, ExpectationValue, MeasurementCounts,
+    Probability, QubitCount, ResourceKind, ShotCount,
 };
 
 // =============================================================================
@@ -216,26 +209,17 @@ impl ExecutionRequest {
     /// Creates a measurement execution request.
     ///
     /// Measurement execution requires a positive shot count.
-    pub fn measurement(
-        circuit: QuantumCircuit,
-        config: ExecutionConfig,
-    ) -> Result<Self> {
+    pub fn measurement(circuit: QuantumCircuit, config: ExecutionConfig) -> Result<Self> {
         Self::new(circuit, config, ExecutionMode::Measurement)
     }
 
     /// Creates an expectation-value execution request.
-    pub fn expectation(
-        circuit: QuantumCircuit,
-        config: ExecutionConfig,
-    ) -> Result<Self> {
+    pub fn expectation(circuit: QuantumCircuit, config: ExecutionConfig) -> Result<Self> {
         Self::new(circuit, config, ExecutionMode::Expectation)
     }
 
     /// Creates a state-preparation execution request.
-    pub fn state_preparation(
-        circuit: QuantumCircuit,
-        config: ExecutionConfig,
-    ) -> Result<Self> {
+    pub fn state_preparation(circuit: QuantumCircuit, config: ExecutionConfig) -> Result<Self> {
         Self::new(circuit, config, ExecutionMode::StatePreparation)
     }
 
@@ -249,14 +233,10 @@ impl ExecutionRequest {
 
         validate_circuit(&circuit, &config)?;
 
-        if mode == ExecutionMode::Measurement
-            && config.shots.is_none()
-        {
+        if mode == ExecutionMode::Measurement && config.shots.is_none() {
             return Err(AlgorithmError::InvalidConfiguration {
                 field: "shots".to_string(),
-                message:
-                    "measurement execution requires a positive shot count"
-                        .to_string(),
+                message: "measurement execution requires a positive shot count".to_string(),
             });
         }
 
@@ -271,29 +251,15 @@ impl ExecutionRequest {
     }
 
     /// Associates the request with an algorithm identifier.
-    pub fn with_algorithm<S: Into<String>>(
-        mut self,
-        algorithm: S,
-    ) -> Result<Self> {
-        self.algorithm = Some(validate_text(
-            algorithm.into(),
-            "algorithm",
-            256,
-        )?);
+    pub fn with_algorithm<S: Into<String>>(mut self, algorithm: S) -> Result<Self> {
+        self.algorithm = Some(validate_text(algorithm.into(), "algorithm", 256)?);
 
         Ok(self)
     }
 
     /// Associates the request with an algorithm operation.
-    pub fn with_operation<S: Into<String>>(
-        mut self,
-        operation: S,
-    ) -> Result<Self> {
-        self.operation = Some(validate_text(
-            operation.into(),
-            "operation",
-            256,
-        )?);
+    pub fn with_operation<S: Into<String>>(mut self, operation: S) -> Result<Self> {
+        self.operation = Some(validate_text(operation.into(), "operation", 256)?);
 
         Ok(self)
     }
@@ -303,24 +269,15 @@ impl ExecutionRequest {
     ///
     /// The observable's mathematical representation is deliberately not
     /// duplicated here.
-    pub fn with_observable<S: Into<String>>(
-        mut self,
-        observable: S,
-    ) -> Result<Self> {
+    pub fn with_observable<S: Into<String>>(mut self, observable: S) -> Result<Self> {
         if self.mode != ExecutionMode::Expectation {
             return Err(AlgorithmError::UnsupportedOperation {
                 operation: "requested_observable".to_string(),
-                message:
-                    "an observable may only be attached to an expectation request"
-                        .to_string(),
+                message: "an observable may only be attached to an expectation request".to_string(),
             });
         }
 
-        self.requested_observable = Some(validate_text(
-            observable.into(),
-            "observable",
-            256,
-        )?);
+        self.requested_observable = Some(validate_text(observable.into(), "observable", 256)?);
 
         Ok(self)
     }
@@ -357,13 +314,12 @@ impl ExecutionRequest {
 
     /// Returns the logical qubit count using the canonical algorithm type.
     pub fn qubit_count(&self) -> Result<QubitCount> {
-        let count = u64::try_from(self.circuit.num_qubits())
-            .map_err(|_| AlgorithmError::InvalidQubitCount {
+        let count = u64::try_from(self.circuit.num_qubits()).map_err(|_| {
+            AlgorithmError::InvalidQubitCount {
                 count: self.circuit.num_qubits(),
-                message:
-                    "logical qubit count cannot be represented as u64"
-                        .to_string(),
-            })?;
+                message: "logical qubit count cannot be represented as u64".to_string(),
+            }
+        })?;
 
         QubitCount::new(count)
     }
@@ -416,13 +372,10 @@ pub struct ExecutionResult {
 
 impl ExecutionResult {
     /// Creates an empty execution result with valid backend metadata.
-    pub fn new(
-        metadata: ExecutionMetadata,
-    ) -> Result<Self> {
+    pub fn new(metadata: ExecutionMetadata) -> Result<Self> {
         if metadata.backend_id.is_empty() {
             return Err(AlgorithmError::InvalidInput {
-                message: "backend identifier cannot be empty"
-                    .to_string(),
+                message: "backend identifier cannot be empty".to_string(),
             });
         }
 
@@ -438,36 +391,26 @@ impl ExecutionResult {
     }
 
     /// Adds measurement counts.
-    pub fn with_measurement_counts(
-        mut self,
-        counts: MeasurementCounts,
-    ) -> Result<Self> {
+    pub fn with_measurement_counts(mut self, counts: MeasurementCounts) -> Result<Self> {
         counts.validate()?;
 
         let total = counts.total_shots();
 
         if total == 0 {
             return Err(AlgorithmError::InvalidInput {
-                message:
-                    "measurement counts cannot represent zero shots"
-                        .to_string(),
+                message: "measurement counts cannot represent zero shots".to_string(),
             });
         }
 
         self.measurement_counts = Some(counts);
 
-        self.shots_executed = Some(
-            ShotCount::new(total)?,
-        );
+        self.shots_executed = Some(ShotCount::new(total)?);
 
         Ok(self)
     }
 
     /// Adds an expectation value.
-    pub fn with_expectation(
-        mut self,
-        expectation: ExpectationValue,
-    ) -> Self {
+    pub fn with_expectation(mut self, expectation: ExpectationValue) -> Self {
         self.expectation = Some(expectation);
         self
     }
@@ -488,15 +431,10 @@ impl ExecutionResult {
     }
 
     /// Sets the number of circuit executions.
-    pub fn with_circuit_executions(
-        mut self,
-        count: u64,
-    ) -> Result<Self> {
+    pub fn with_circuit_executions(mut self, count: u64) -> Result<Self> {
         if count == 0 {
             return Err(AlgorithmError::InvalidInput {
-                message:
-                    "circuit execution count must be greater than zero"
-                        .to_string(),
+                message: "circuit execution count must be greater than zero".to_string(),
             });
         }
 
@@ -506,69 +444,49 @@ impl ExecutionResult {
     }
 
     /// Sets explicit shot accounting.
-    pub fn with_shots_executed(
-        mut self,
-        shots: ShotCount,
-    ) -> Self {
+    pub fn with_shots_executed(mut self, shots: ShotCount) -> Self {
         self.shots_executed = Some(shots);
         self
     }
 
     /// Sets reproducibility/provenance digests.
-    pub fn with_digests(
-        mut self,
-        digests: ExecutionDigests,
-    ) -> Self {
+    pub fn with_digests(mut self, digests: ExecutionDigests) -> Self {
         self.digests = digests;
         self
     }
 
     /// Returns execution metadata.
-    pub const fn metadata(
-        &self,
-    ) -> &ExecutionMetadata {
+    pub const fn metadata(&self) -> &ExecutionMetadata {
         &self.metadata
     }
 
     /// Returns measurement counts, if available.
-    pub fn measurement_counts(
-        &self,
-    ) -> Option<&MeasurementCounts> {
+    pub fn measurement_counts(&self) -> Option<&MeasurementCounts> {
         self.measurement_counts.as_ref()
     }
 
     /// Returns the probability distribution in deterministic key order.
-    pub fn probabilities(
-        &self,
-    ) -> &BTreeMap<String, Probability> {
+    pub fn probabilities(&self) -> &BTreeMap<String, Probability> {
         &self.probabilities
     }
 
     /// Returns the expectation value, if available.
-    pub const fn expectation(
-        &self,
-    ) -> Option<ExpectationValue> {
+    pub const fn expectation(&self) -> Option<ExpectationValue> {
         self.expectation
     }
 
     /// Returns the number of executed logical circuits.
-    pub const fn circuit_executions(
-        &self,
-    ) -> u64 {
+    pub const fn circuit_executions(&self) -> u64 {
         self.circuit_executions
     }
 
     /// Returns the number of executed shots, when meaningful.
-    pub const fn shots_executed(
-        &self,
-    ) -> Option<ShotCount> {
+    pub const fn shots_executed(&self) -> Option<ShotCount> {
         self.shots_executed
     }
 
     /// Returns reproducibility/provenance digests.
-    pub const fn digests(
-        &self,
-    ) -> &ExecutionDigests {
+    pub const fn digests(&self) -> &ExecutionDigests {
         &self.digests
     }
 
@@ -577,79 +495,43 @@ impl ExecutionResult {
     /// This is deliberately performed after backend execution so that an
     /// executor cannot silently violate the algorithm-level execution
     /// contract.
-    pub fn validate_against(
-        &self,
-        request: &ExecutionRequest,
-    ) -> Result<()> {
+    pub fn validate_against(&self, request: &ExecutionRequest) -> Result<()> {
         if self.circuit_executions == 0 {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    message:
-                        "execution result reports zero circuit executions"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::InternalInvariantViolation {
+                message: "execution result reports zero circuit executions".to_string(),
+            });
         }
 
         // A deterministic request must never be satisfied by a backend that
         // reports nondeterministic behavior.
-        if request.config.deterministic
-            && !self.metadata.deterministic
-        {
-            return Err(
-                AlgorithmError::DeterminismViolation {
-                    contract:
-                        "deterministic execution".to_string(),
-                    message:
-                        "executor returned a non-deterministic result for a deterministic request"
-                            .to_string(),
-                },
-            );
+        if request.config.deterministic && !self.metadata.deterministic {
+            return Err(AlgorithmError::DeterminismViolation {
+                contract: "deterministic execution".to_string(),
+                message: "executor returned a non-deterministic result for a deterministic request"
+                    .to_string(),
+            });
         }
 
         match request.mode {
             ExecutionMode::Measurement => {
-                if self.measurement_counts.is_none()
-                    && self.probabilities.is_empty()
-                {
-                    return Err(
-                        AlgorithmError::ExecutionFailed {
-                            backend: Some(
-                                self.metadata
-                                    .backend_id
-                                    .clone(),
-                            ),
-                            operation:
-                                "measurement".to_string(),
-                            message:
-                                "measurement execution returned neither counts nor probabilities"
-                                    .to_string(),
-                        },
-                    );
+                if self.measurement_counts.is_none() && self.probabilities.is_empty() {
+                    return Err(AlgorithmError::ExecutionFailed {
+                        backend: Some(self.metadata.backend_id.clone()),
+                        operation: "measurement".to_string(),
+                        message: "measurement execution returned neither counts nor probabilities"
+                            .to_string(),
+                    });
                 }
 
-                if let Some(requested) =
-                    request.config.shots
-                {
-                    if let Some(actual) =
-                        self.shots_executed
-                    {
-                        if actual.get()
-                            > requested.get()
-                        {
-                            return Err(
-                                AlgorithmError::ResourceLimitExceeded {
-                                    resource:
-                                        "shots".to_string(),
-                                    requested:
-                                        actual.get() as u128,
-                                    limit:
-                                        requested.get() as u128,
-                                    message:
-                                        "executor returned more shots than requested"
-                                            .to_string(),
-                                },
-                            );
+                if let Some(requested) = request.config.shots {
+                    if let Some(actual) = self.shots_executed {
+                        if actual.get() > requested.get() {
+                            return Err(AlgorithmError::ResourceLimitExceeded {
+                                resource: "shots".to_string(),
+                                requested: actual.get() as u128,
+                                limit: requested.get() as u128,
+                                message: "executor returned more shots than requested".to_string(),
+                            });
                         }
                     }
                 }
@@ -657,20 +539,11 @@ impl ExecutionResult {
 
             ExecutionMode::Expectation => {
                 if self.expectation.is_none() {
-                    return Err(
-                        AlgorithmError::ExecutionFailed {
-                            backend: Some(
-                                self.metadata
-                                    .backend_id
-                                    .clone(),
-                            ),
-                            operation:
-                                "expectation".to_string(),
-                            message:
-                                "expectation execution returned no expectation value"
-                                    .to_string(),
-                        },
-                    );
+                    return Err(AlgorithmError::ExecutionFailed {
+                        backend: Some(self.metadata.backend_id.clone()),
+                        operation: "expectation".to_string(),
+                        message: "expectation execution returned no expectation value".to_string(),
+                    });
                 }
             }
 
@@ -704,10 +577,7 @@ pub trait QuantumExecutor {
     ///
     /// The request and its circuit are immutable for the duration of this
     /// call.
-    fn execute(
-        &mut self,
-        request: &ExecutionRequest,
-    ) -> Result<ExecutionResult>;
+    fn execute(&mut self, request: &ExecutionRequest) -> Result<ExecutionResult>;
 }
 
 /// Capability marker for executors that explicitly guarantee deterministic
@@ -715,10 +585,7 @@ pub trait QuantumExecutor {
 ///
 /// This trait does not alter execution semantics. It is an additional static
 /// capability contract for higher-level components.
-pub trait DeterministicQuantumExecutor:
-    QuantumExecutor
-{
-}
+pub trait DeterministicQuantumExecutor: QuantumExecutor {}
 
 // =============================================================================
 // Canonical execution entry points
@@ -752,11 +619,7 @@ pub fn execute_measurement(
     circuit: QuantumCircuit,
     config: ExecutionConfig,
 ) -> Result<ExecutionResult> {
-    let request =
-        ExecutionRequest::measurement(
-            circuit,
-            config,
-        )?;
+    let request = ExecutionRequest::measurement(circuit, config)?;
 
     execute(executor, &request)
 }
@@ -767,30 +630,17 @@ pub fn execute_expectation(
     circuit: QuantumCircuit,
     config: ExecutionConfig,
 ) -> Result<ExpectationValue> {
-    let request =
-        ExecutionRequest::expectation(
-            circuit,
-            config,
-        )?;
+    let request = ExecutionRequest::expectation(circuit, config)?;
 
-    let result =
-        execute(executor, &request)?;
+    let result = execute(executor, &request)?;
 
-    result.expectation().ok_or_else(|| {
-        AlgorithmError::ExecutionFailed {
-            backend: Some(
-                result
-                    .metadata
-                    .backend_id
-                    .clone(),
-            ),
-            operation:
-                "expectation".to_string(),
-            message:
-                "executor returned no expectation value"
-                    .to_string(),
-        }
-    })
+    result
+        .expectation()
+        .ok_or_else(|| AlgorithmError::ExecutionFailed {
+            backend: Some(result.metadata.backend_id.clone()),
+            operation: "expectation".to_string(),
+            message: "executor returned no expectation value".to_string(),
+        })
 }
 
 // =============================================================================
@@ -801,61 +651,30 @@ pub fn execute_expectation(
 ///
 /// The algorithm layer checks algorithm-level resource limits first, then
 /// delegates circuit semantics to `quantum::ir`.
-fn validate_circuit(
-    circuit: &QuantumCircuit,
-    config: &ExecutionConfig,
-) -> Result<()> {
+fn validate_circuit(circuit: &QuantumCircuit, config: &ExecutionConfig) -> Result<()> {
     let qubits =
-        u64::try_from(circuit.num_qubits())
-            .map_err(|_| {
-                AlgorithmError::InvalidQubitCount {
-                    count:
-                        circuit.num_qubits(),
-                    message:
-                        "logical qubit count cannot be represented as u64"
-                            .to_string(),
-                }
-            })?;
+        u64::try_from(circuit.num_qubits()).map_err(|_| AlgorithmError::InvalidQubitCount {
+            count: circuit.num_qubits(),
+            message: "logical qubit count cannot be represented as u64".to_string(),
+        })?;
 
     let gates =
-        u64::try_from(circuit.len())
-            .map_err(|_| {
-                AlgorithmError::ResourceLimitExceeded {
-                    resource:
-                        "gates".to_string(),
-                    requested:
-                        u128::MAX,
-                    limit:
-                        config
-                            .limits
-                            .max_gates
-                            as u128,
-                    message:
-                        "gate count cannot be represented as u64"
-                            .to_string(),
-                }
-            })?;
+        u64::try_from(circuit.len()).map_err(|_| AlgorithmError::ResourceLimitExceeded {
+            resource: "gates".to_string(),
+            requested: u128::MAX,
+            limit: config.limits.max_gates as u128,
+            message: "gate count cannot be represented as u64".to_string(),
+        })?;
 
-    config.limits.check(
-        ResourceKind::Qubits,
-        qubits,
-    )?;
+    config.limits.check(ResourceKind::Qubits, qubits)?;
 
-    config.limits.check(
-        ResourceKind::Gates,
-        gates,
-    )?;
+    config.limits.check(ResourceKind::Gates, gates)?;
 
     // The Quantum IR owns circuit semantics. Do not duplicate gate,
     // measurement, namespace, version, or structural validation here.
-    crate::quantum::ir::validate_circuit(
-        circuit,
-    )
-    .map_err(|error| {
+    crate::quantum::ir::validate_circuit(circuit).map_err(|error| {
         AlgorithmError::InvalidCircuit {
-            circuit: Some(
-                circuit.id().to_string(),
-            ),
+            circuit: Some(circuit.id().to_string()),
             message: error.to_string(),
         }
     })?;
@@ -870,9 +689,7 @@ fn validate_circuit(
 /// Validates a probability distribution.
 ///
 /// The map is deterministic because callers provide a `BTreeMap`.
-fn validate_probabilities(
-    probabilities: &BTreeMap<String, Probability>,
-) -> Result<()> {
+fn validate_probabilities(probabilities: &BTreeMap<String, Probability>) -> Result<()> {
     if probabilities.is_empty() {
         return Ok(());
     }
@@ -883,32 +700,19 @@ fn validate_probabilities(
         sum += probability.get();
 
         if !sum.is_finite() {
-            return Err(
-                AlgorithmError::NumericalInstability {
-                    operation:
-                        "probability normalization"
-                            .to_string(),
-                    message:
-                        "probability sum became non-finite"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::NumericalInstability {
+                operation: "probability normalization".to_string(),
+                message: "probability sum became non-finite".to_string(),
+            });
         }
     }
 
-    const NORMALIZATION_TOLERANCE: f64 =
-        1.0e-12;
+    const NORMALIZATION_TOLERANCE: f64 = 1.0e-12;
 
-    if (sum - 1.0).abs()
-        > NORMALIZATION_TOLERANCE
-    {
-        return Err(
-            AlgorithmError::InvalidInput {
-                message: format!(
-                    "probability distribution is not normalized: sum={sum}"
-                ),
-            },
-        );
+    if (sum - 1.0).abs() > NORMALIZATION_TOLERANCE {
+        return Err(AlgorithmError::InvalidInput {
+            message: format!("probability distribution is not normalized: sum={sum}"),
+        });
     }
 
     Ok(())
@@ -922,48 +726,26 @@ fn validate_probabilities(
 ///
 /// Text fields are identifiers rather than arbitrary user documents. Control
 /// characters are therefore rejected.
-fn validate_text(
-    value: String,
-    field: &str,
-    maximum_bytes: usize,
-) -> Result<String> {
+fn validate_text(value: String, field: &str, maximum_bytes: usize) -> Result<String> {
     if value.is_empty() {
-        return Err(
-            AlgorithmError::InvalidInput {
-                message: format!(
-                    "{field} cannot be empty"
-                ),
-            },
-        );
+        return Err(AlgorithmError::InvalidInput {
+            message: format!("{field} cannot be empty"),
+        });
     }
 
     if value.len() > maximum_bytes {
-        return Err(
-            AlgorithmError::ResourceLimitExceeded {
-                resource:
-                    format!("{field}_bytes"),
-                requested:
-                    value.len() as u128,
-                limit:
-                    maximum_bytes as u128,
-                message:
-                    format!(
-                        "{field} exceeds its maximum byte length"
-                    ),
-            },
-        );
+        return Err(AlgorithmError::ResourceLimitExceeded {
+            resource: format!("{field}_bytes"),
+            requested: value.len() as u128,
+            limit: maximum_bytes as u128,
+            message: format!("{field} exceeds its maximum byte length"),
+        });
     }
 
-    if value.chars().any(char::is_control)
-    {
-        return Err(
-            AlgorithmError::InvalidInput {
-                message:
-                    format!(
-                        "{field} contains control characters"
-                    ),
-            },
-        );
+    if value.chars().any(char::is_control) {
+        return Err(AlgorithmError::InvalidInput {
+            message: format!("{field} contains control characters"),
+        });
     }
 
     Ok(value)
@@ -977,10 +759,7 @@ fn validate_text(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{
-        QuantumCircuit,
-        QuantumIrLimits,
-    };
+    use crate::quantum::ir::{QuantumCircuit, QuantumIrLimits};
 
     // -------------------------------------------------------------------------
     // Test executor
@@ -989,50 +768,25 @@ mod tests {
     struct MockExecutor;
 
     impl QuantumExecutor for MockExecutor {
-        fn execute(
-            &mut self,
-            request: &ExecutionRequest,
-        ) -> Result<ExecutionResult> {
-            let metadata =
-                ExecutionMetadata::new(
-                    "test-executor",
-                    true,
-                )?;
+        fn execute(&mut self, request: &ExecutionRequest) -> Result<ExecutionResult> {
+            let metadata = ExecutionMetadata::new("test-executor", true)?;
 
-            let result =
-                ExecutionResult::new(
-                    metadata,
-                )?;
+            let result = ExecutionResult::new(metadata)?;
 
             match request.mode() {
                 ExecutionMode::Measurement => {
-                    let mut counts =
-                        MeasurementCounts::new();
+                    let mut counts = MeasurementCounts::new();
 
-                    counts.insert(
-                        "0",
-                        1,
-                    )?;
+                    counts.insert("0", 1)?;
 
-                    result
-                        .with_measurement_counts(
-                            counts,
-                        )
+                    result.with_measurement_counts(counts)
                 }
 
                 ExecutionMode::Expectation => {
-                    Ok(
-                        result.with_expectation(
-                            ExpectationValue::new(
-                                0.5,
-                            )?,
-                        ),
-                    )
+                    Ok(result.with_expectation(ExpectationValue::new(0.5)?))
                 }
 
-                ExecutionMode::StatePreparation => {
-                    Ok(result)
-                }
+                ExecutionMode::StatePreparation => Ok(result),
             }
         }
     }
@@ -1042,12 +796,8 @@ mod tests {
     // -------------------------------------------------------------------------
 
     fn test_circuit() -> QuantumCircuit {
-        QuantumCircuit::try_new_with_limits(
-            1,
-            1,
-            QuantumIrLimits::production(),
-        )
-        .expect("valid test circuit")
+        QuantumCircuit::try_new_with_limits(1, 1, QuantumIrLimits::production())
+            .expect("valid test circuit")
     }
 
     // -------------------------------------------------------------------------
@@ -1055,25 +805,16 @@ mod tests {
     // -------------------------------------------------------------------------
 
     #[test]
-    fn measurement_request_requires_shots()
-    {
-        let request =
-            ExecutionRequest::measurement(
-                test_circuit(),
-                ExecutionConfig::default(),
-            );
+    fn measurement_request_requires_shots() {
+        let request = ExecutionRequest::measurement(test_circuit(), ExecutionConfig::default());
 
         assert!(request.is_err());
     }
 
     #[test]
-    fn expectation_request_does_not_require_shots()
-    {
+    fn expectation_request_does_not_require_shots() {
         let request =
-            ExecutionRequest::expectation(
-                test_circuit(),
-                ExecutionConfig::deterministic(),
-            );
+            ExecutionRequest::expectation(test_circuit(), ExecutionConfig::deterministic());
 
         assert!(request.is_ok());
     }
@@ -1083,52 +824,21 @@ mod tests {
     // -------------------------------------------------------------------------
 
     #[test]
-    fn deterministic_execution_is_verified()
-    {
-        let config =
-            ExecutionConfig::deterministic()
-                .with_shots(
-                    ShotCount::new(1)
-                        .expect(
-                            "valid shot count",
-                        ),
-                )
-                .expect(
-                    "valid execution configuration",
-                );
+    fn deterministic_execution_is_verified() {
+        let config = ExecutionConfig::deterministic()
+            .with_shots(ShotCount::new(1).expect("valid shot count"))
+            .expect("valid execution configuration");
 
         let request =
-            ExecutionRequest::measurement(
-                test_circuit(),
-                config,
-            )
-            .expect(
-                "valid execution request",
-            );
+            ExecutionRequest::measurement(test_circuit(), config).expect("valid execution request");
 
-        let mut executor =
-            MockExecutor;
+        let mut executor = MockExecutor;
 
-        let result =
-            execute(
-                &mut executor,
-                &request,
-            )
-            .expect(
-                "execution succeeds",
-            );
+        let result = execute(&mut executor, &request).expect("execution succeeds");
 
-        assert!(
-            result
-                .measurement_counts()
-                .is_some()
-        );
+        assert!(result.measurement_counts().is_some());
 
-        assert!(
-            result
-                .metadata()
-                .deterministic
-        );
+        assert!(result.metadata().deterministic);
     }
 
     // -------------------------------------------------------------------------
@@ -1136,38 +846,16 @@ mod tests {
     // -------------------------------------------------------------------------
 
     #[test]
-    fn expectation_execution_returns_value()
-    {
+    fn expectation_execution_returns_value() {
         let request =
-            ExecutionRequest::expectation(
-                test_circuit(),
-                ExecutionConfig::deterministic(),
-            )
-            .expect(
-                "valid expectation request",
-            );
+            ExecutionRequest::expectation(test_circuit(), ExecutionConfig::deterministic())
+                .expect("valid expectation request");
 
-        let mut executor =
-            MockExecutor;
+        let mut executor = MockExecutor;
 
-        let result =
-            execute(
-                &mut executor,
-                &request,
-            )
-            .expect(
-                "execution succeeds",
-            );
+        let result = execute(&mut executor, &request).expect("execution succeeds");
 
-        assert_eq!(
-            result
-                .expectation()
-                .expect(
-                    "expectation value",
-                )
-                .get(),
-            0.5
-        );
+        assert_eq!(result.expectation().expect("expectation value",).get(), 0.5);
     }
 
     // -------------------------------------------------------------------------
@@ -1176,56 +864,28 @@ mod tests {
 
     struct NondeterministicExecutor;
 
-    impl QuantumExecutor
-        for NondeterministicExecutor
-    {
-        fn execute(
-            &mut self,
-            _request: &ExecutionRequest,
-        ) -> Result<ExecutionResult> {
-            let metadata =
-                ExecutionMetadata::new(
-                    "nondeterministic-test",
-                    false,
-                )?;
+    impl QuantumExecutor for NondeterministicExecutor {
+        fn execute(&mut self, _request: &ExecutionRequest) -> Result<ExecutionResult> {
+            let metadata = ExecutionMetadata::new("nondeterministic-test", false)?;
 
-            ExecutionResult::new(
-                metadata,
-            )
+            ExecutionResult::new(metadata)
         }
     }
 
     #[test]
-    fn deterministic_request_rejects_nondeterministic_backend()
-    {
+    fn deterministic_request_rejects_nondeterministic_backend() {
         let request =
-            ExecutionRequest::state_preparation(
-                test_circuit(),
-                ExecutionConfig::deterministic(),
-            )
-            .expect(
-                "valid request",
-            );
+            ExecutionRequest::state_preparation(test_circuit(), ExecutionConfig::deterministic())
+                .expect("valid request");
 
-        let mut executor =
-            NondeterministicExecutor;
+        let mut executor = NondeterministicExecutor;
 
-        let result =
-            execute(
-                &mut executor,
-                &request,
-            );
+        let result = execute(&mut executor, &request);
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    AlgorithmError::DeterminismViolation {
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            result,
+            Err(AlgorithmError::DeterminismViolation { .. })
+        ));
     }
 
     // -------------------------------------------------------------------------
@@ -1233,99 +893,47 @@ mod tests {
     // -------------------------------------------------------------------------
 
     #[test]
-    fn normalized_probabilities_are_accepted()
-    {
-        let mut probabilities =
-            BTreeMap::new();
+    fn normalized_probabilities_are_accepted() {
+        let mut probabilities = BTreeMap::new();
 
         probabilities.insert(
             "0".to_string(),
-            Probability::new(
-                0.5,
-            )
-            .expect(
-                "valid probability",
-            ),
+            Probability::new(0.5).expect("valid probability"),
         );
 
         probabilities.insert(
             "1".to_string(),
-            Probability::new(
-                0.5,
-            )
-            .expect(
-                "valid probability",
-            ),
+            Probability::new(0.5).expect("valid probability"),
         );
 
-        let metadata =
-            ExecutionMetadata::new(
-                "test",
-                true,
-            )
-            .expect(
-                "valid metadata",
-            );
+        let metadata = ExecutionMetadata::new("test", true).expect("valid metadata");
 
-        let result =
-            ExecutionResult::new(
-                metadata,
-            )
-            .expect(
-                "valid result",
-            )
-            .with_probabilities(
-                probabilities,
-            );
+        let result = ExecutionResult::new(metadata)
+            .expect("valid result")
+            .with_probabilities(probabilities);
 
         assert!(result.is_ok());
     }
 
     #[test]
-    fn unnormalized_probabilities_are_rejected()
-    {
-        let mut probabilities =
-            BTreeMap::new();
+    fn unnormalized_probabilities_are_rejected() {
+        let mut probabilities = BTreeMap::new();
 
         probabilities.insert(
             "0".to_string(),
-            Probability::new(
-                0.4,
-            )
-            .expect(
-                "valid probability",
-            ),
+            Probability::new(0.4).expect("valid probability"),
         );
 
         probabilities.insert(
             "1".to_string(),
-            Probability::new(
-                0.4,
-            )
-            .expect(
-                "valid probability",
-            ),
+            Probability::new(0.4).expect("valid probability"),
         );
 
-        let metadata =
-            ExecutionMetadata::new(
-                "test",
-                true,
-            )
-            .expect(
-                "valid metadata",
-            );
+        let metadata = ExecutionMetadata::new("test", true).expect("valid metadata");
 
-        let result =
-            ExecutionResult::new(
-                metadata,
-            )
-            .expect(
-                "valid result",
-            )
-            .with_probabilities(
-                probabilities,
-            );
+        let result = ExecutionResult::new(metadata)
+            .expect("valid result")
+            .with_probabilities(probabilities);
 
         assert!(result.is_err());
     }
@@ -1335,60 +943,20 @@ mod tests {
     // -------------------------------------------------------------------------
 
     #[test]
-    fn measurement_counts_record_shots()
-    {
-        let mut counts =
-            MeasurementCounts::new();
+    fn measurement_counts_record_shots() {
+        let mut counts = MeasurementCounts::new();
 
-        counts
-            .insert(
-                "00",
-                3,
-            )
-            .expect(
-                "valid count",
-            );
+        counts.insert("00", 3).expect("valid count");
 
-        counts
-            .insert(
-                "11",
-                2,
-            )
-            .expect(
-                "valid count",
-            );
+        counts.insert("11", 2).expect("valid count");
 
-        let metadata =
-            ExecutionMetadata::new(
-                "test",
-                true,
-            )
-            .expect(
-                "valid metadata",
-            );
+        let metadata = ExecutionMetadata::new("test", true).expect("valid metadata");
 
-        let result =
-            ExecutionResult::new(
-                metadata,
-            )
-            .expect(
-                "valid result",
-            )
-            .with_measurement_counts(
-                counts,
-            )
-            .expect(
-                "valid measurement result",
-            );
+        let result = ExecutionResult::new(metadata)
+            .expect("valid result")
+            .with_measurement_counts(counts)
+            .expect("valid measurement result");
 
-        assert_eq!(
-            result
-                .shots_executed()
-                .expect(
-                    "shot accounting",
-                )
-                .get(),
-            5
-        );
+        assert_eq!(result.shots_executed().expect("shot accounting",).get(), 5);
     }
 }

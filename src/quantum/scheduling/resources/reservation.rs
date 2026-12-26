@@ -348,23 +348,12 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
-use crate::quantum::ir::core::identity::{
-    OperationId,
-    ResourceId,
-};
+use crate::quantum::ir::core::identity::{OperationId, ResourceId};
 
-use super::super::errors::{
-    SchedulingError,
-    SchedulingResult,
-};
+use super::super::errors::{SchedulingError, SchedulingResult};
 
 use super::super::types::{
-    OperationRef,
-    ReservationId,
-    ReservationRef,
-    ResourceRef,
-    TimeInterval,
-    TimePoint,
+    OperationRef, ReservationId, ReservationRef, ResourceRef, TimeInterval, TimePoint,
 };
 
 // =============================================================================
@@ -510,9 +499,7 @@ impl ReservationMode {
     pub const fn is_capacity_based(self) -> bool {
         matches!(
             self,
-            Self::Capacity { .. }
-                | Self::Consumable { .. }
-                | Self::Reusable { .. }
+            Self::Capacity { .. } | Self::Consumable { .. } | Self::Reusable { .. }
         )
     }
 
@@ -521,9 +508,9 @@ impl ReservationMode {
     pub const fn units(self) -> Option<u128> {
         match self {
             Self::Exclusive | Self::Shared => None,
-            Self::Capacity { units }
-            | Self::Consumable { units }
-            | Self::Reusable { units } => Some(units),
+            Self::Capacity { units } | Self::Consumable { units } | Self::Reusable { units } => {
+                Some(units)
+            }
         }
     }
 
@@ -543,13 +530,9 @@ impl ReservationMode {
 impl fmt::Display for ReservationMode {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Exclusive | Self::Shared => {
-                formatter.write_str(self.as_str())
-            }
+            Self::Exclusive | Self::Shared => formatter.write_str(self.as_str()),
 
-            Self::Capacity { units }
-            | Self::Consumable { units }
-            | Self::Reusable { units } => {
+            Self::Capacity { units } | Self::Consumable { units } | Self::Reusable { units } => {
                 write!(formatter, "{}({units})", self.as_str())
             }
         }
@@ -643,22 +626,12 @@ impl Reservation {
         mode: ReservationMode,
         quantity: u128,
     ) -> SchedulingResult<Self> {
-        let interval = TimeInterval::new(start, end).map_err(|_| {
-            SchedulingError::InvalidInput {
-                reason: format!(
-                    "reservation `{id}` has an invalid interval [{start}, {end})"
-                ),
-            }
-        })?;
+        let interval =
+            TimeInterval::new(start, end).map_err(|_| SchedulingError::InvalidInput {
+                reason: format!("reservation `{id}` has an invalid interval [{start}, {end})"),
+            })?;
 
-        Ok(Self::new(
-            id,
-            operation,
-            resource,
-            interval,
-            mode,
-            quantity,
-        ))
+        Ok(Self::new(id, operation, resource, interval, mode, quantity))
     }
 
     /// Creates an exclusive reservation.
@@ -953,8 +926,7 @@ impl Reservation {
                         reason: format!(
                             "reservation `{}` has mode quantity `{units}` \
                              but reservation quantity is `{}`",
-                            self.id,
-                            self.quantity
+                            self.id, self.quantity
                         ),
                     });
                 }
@@ -975,12 +947,7 @@ impl Reservation {
     /// structures, diagnostics, and serialization metadata.
     #[must_use]
     pub const fn reference(self) -> ReservationRef {
-        ReservationRef::new(
-            self.id,
-            self.operation,
-            self.resource,
-            self.interval,
-        )
+        ReservationRef::new(self.id, self.operation, self.resource, self.interval)
     }
 
     // =========================================================================
@@ -997,15 +964,7 @@ impl Reservation {
     /// 4. operation;
     /// 5. reservation identity.
     #[must_use]
-    pub fn ordering_key(
-        self,
-    ) -> (
-        TimePoint,
-        TimePoint,
-        ResourceId,
-        OperationId,
-        ReservationId,
-    ) {
+    pub fn ordering_key(self) -> (TimePoint, TimePoint, ResourceId, OperationId, ReservationId) {
         (
             self.start(),
             self.end(),
@@ -1017,15 +976,7 @@ impl Reservation {
 
     /// Returns a compact deterministic tuple for conflict diagnostics.
     #[must_use]
-    pub fn conflict_key(
-        self,
-    ) -> (
-        ResourceId,
-        TimePoint,
-        TimePoint,
-        OperationId,
-        ReservationId,
-    ) {
+    pub fn conflict_key(self) -> (ResourceId, TimePoint, TimePoint, OperationId, ReservationId) {
         (
             self.resource_id(),
             self.start(),
@@ -1063,28 +1014,19 @@ impl Hash for Reservation {
 }
 
 impl PartialOrd for Reservation {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl Ord for Reservation {
-    fn cmp(
-        &self,
-        other: &Self,
-    ) -> Ordering {
+    fn cmp(&self, other: &Self) -> Ordering {
         self.ordering_key().cmp(&other.ordering_key())
     }
 }
 
 impl fmt::Display for Reservation {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "{}: operation={} resource={} interval={} mode={} quantity={}",
@@ -1112,10 +1054,7 @@ impl fmt::Display for Reservation {
 ///
 /// Use the resource pool/calendar for the complete capacity decision.
 #[must_use]
-pub fn definitely_conflicts(
-    left: Reservation,
-    right: Reservation,
-) -> bool {
+pub fn definitely_conflicts(left: Reservation, right: Reservation) -> bool {
     if !left.same_resource(right) {
         return false;
     }
@@ -1148,10 +1087,7 @@ pub fn definitely_conflicts(
 /// The pool/calendar must compare the aggregate usage with actual resource
 /// capacity.
 #[must_use]
-pub fn requires_capacity_check(
-    left: Reservation,
-    right: Reservation,
-) -> bool {
+pub fn requires_capacity_check(left: Reservation, right: Reservation) -> bool {
     left.same_resource(right)
         && left.overlaps(right)
         && left.occupies_resource()
@@ -1163,10 +1099,7 @@ pub fn requires_capacity_check(
 ///
 /// Different resources are disjoint even if their intervals overlap.
 #[must_use]
-pub fn are_disjoint(
-    left: Reservation,
-    right: Reservation,
-) -> bool {
+pub fn are_disjoint(left: Reservation, right: Reservation) -> bool {
     !left.same_resource(right) || !left.overlaps(right)
 }
 
@@ -1178,13 +1111,7 @@ pub fn are_disjoint(
 mod tests {
     use super::*;
 
-    fn reservation(
-        id: u64,
-        operation: u64,
-        resource: u64,
-        start: u128,
-        end: u128,
-    ) -> Reservation {
+    fn reservation(id: u64, operation: u64, resource: u64, start: u128, end: u128) -> Reservation {
         Reservation::exclusive(
             ReservationId::new(id),
             OperationRef::new(OperationId::new(operation)),
@@ -1297,11 +1224,7 @@ mod tests {
             ReservationId::new(1),
             OperationRef::new(OperationId::new(1)),
             ResourceRef::new(ResourceId::new(1)),
-            TimeInterval::new(
-                TimePoint::new(0),
-                TimePoint::new(10),
-            )
-            .expect("valid interval"),
+            TimeInterval::new(TimePoint::new(0), TimePoint::new(10)).expect("valid interval"),
             ReservationMode::Capacity { units: 4 },
             3,
         );
@@ -1365,22 +1288,10 @@ mod tests {
         let reference = value.reference();
 
         assert_eq!(reference.id(), ReservationId::new(77));
-        assert_eq!(
-            reference.operation().id(),
-            OperationId::new(88)
-        );
-        assert_eq!(
-            reference.resource().id(),
-            ResourceId::new(99)
-        );
-        assert_eq!(
-            reference.interval().start(),
-            TimePoint::new(100)
-        );
-        assert_eq!(
-            reference.interval().end(),
-            TimePoint::new(200)
-        );
+        assert_eq!(reference.operation().id(), OperationId::new(88));
+        assert_eq!(reference.resource().id(), ResourceId::new(99));
+        assert_eq!(reference.interval().start(), TimePoint::new(100));
+        assert_eq!(reference.interval().end(), TimePoint::new(200));
     }
 
     #[test]

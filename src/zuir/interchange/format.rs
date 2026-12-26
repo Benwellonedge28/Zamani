@@ -116,29 +116,23 @@ impl FormatId {
 
         let mut chars = value.chars();
 
-        let first = chars.next().ok_or_else(|| {
-            FormatError::InvalidIdentifier {
-                kind: "format",
-                value: value.clone(),
-            }
+        let first = chars.next().ok_or_else(|| FormatError::InvalidIdentifier {
+            kind: "format",
+            value: value.clone(),
         })?;
 
-        let last = value.chars().last().ok_or_else(|| {
-            FormatError::InvalidIdentifier {
+        let last = value
+            .chars()
+            .last()
+            .ok_or_else(|| FormatError::InvalidIdentifier {
                 kind: "format",
                 value: value.clone(),
-            }
-        })?;
+            })?;
 
         let is_alphanumeric = |ch: char| ch.is_ascii_alphanumeric();
-        let is_allowed = |ch: char| {
-            is_alphanumeric(ch) || matches!(ch, '.' | '_' | '-' | '/')
-        };
+        let is_allowed = |ch: char| is_alphanumeric(ch) || matches!(ch, '.' | '_' | '-' | '/');
 
-        if !is_alphanumeric(first)
-            || !is_alphanumeric(last)
-            || !value.chars().all(is_allowed)
-        {
+        if !is_alphanumeric(first) || !is_alphanumeric(last) || !value.chars().all(is_allowed) {
             return Err(FormatError::InvalidIdentifier {
                 kind: "format",
                 value,
@@ -228,9 +222,7 @@ impl CapabilityId {
         let last = value.chars().last();
 
         let is_alphanumeric = |ch: char| ch.is_ascii_alphanumeric();
-        let is_allowed = |ch: char| {
-            is_alphanumeric(ch) || matches!(ch, '.' | '_' | '-' | '/')
-        };
+        let is_allowed = |ch: char| is_alphanumeric(ch) || matches!(ch, '.' | '_' | '-' | '/');
 
         if first.is_none_or(|ch| !is_alphanumeric(ch))
             || last.is_none_or(|ch| !is_alphanumeric(ch))
@@ -295,10 +287,7 @@ impl FormatCapabilities {
     }
 
     /// True only if every required capability is declared.
-    pub fn contains_all<'a>(
-        &self,
-        required: impl IntoIterator<Item = &'a CapabilityId>,
-    ) -> bool {
+    pub fn contains_all<'a>(&self, required: impl IntoIterator<Item = &'a CapabilityId>) -> bool {
         required.into_iter().all(|item| self.contains(item))
     }
 
@@ -367,10 +356,7 @@ impl FormatDescriptor {
     /// This validates basic portable spelling, not the complete IANA media
     /// type registry. Parameters should be normalized by the adapter before
     /// they are used as lookup keys.
-    pub fn with_media_type(
-        mut self,
-        media_type: impl Into<String>,
-    ) -> Result<Self, FormatError> {
+    pub fn with_media_type(mut self, media_type: impl Into<String>) -> Result<Self, FormatError> {
         let media_type = media_type.into();
 
         if !is_valid_media_type(&media_type) {
@@ -384,10 +370,7 @@ impl FormatDescriptor {
     /// Declare a file extension without a leading dot.
     ///
     /// Extensions are hints for discovery, not proof of content or format.
-    pub fn with_extension(
-        mut self,
-        extension: impl Into<String>,
-    ) -> Result<Self, FormatError> {
+    pub fn with_extension(mut self, extension: impl Into<String>) -> Result<Self, FormatError> {
         let extension = extension.into();
 
         if !is_valid_extension(&extension) {
@@ -438,8 +421,7 @@ fn is_valid_media_type(value: &str) -> bool {
             byte.is_ascii_alphanumeric()
                 || matches!(
                     byte,
-                    b'!' | b'#' | b'$' | b'&' | b'-' | b'^' | b'_'
-                        | b'.' | b'+'
+                    b'!' | b'#' | b'$' | b'&' | b'-' | b'^' | b'_' | b'.' | b'+'
                 )
         })
     };
@@ -450,9 +432,9 @@ fn is_valid_media_type(value: &str) -> bool {
 fn is_valid_extension(value: &str) -> bool {
     !value.is_empty()
         && !value.starts_with('.')
-        && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')
-        })
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
 /// Error raised when an interchange contract is malformed or incompatible.
@@ -560,10 +542,7 @@ impl FormatRequirement {
     ///
     /// This intentionally does not infer compatibility across versions.
     /// A migration or adapter must explicitly establish that compatibility.
-    pub fn matches_exact(
-        &self,
-        descriptor: &FormatDescriptor,
-    ) -> Result<(), FormatError> {
+    pub fn matches_exact(&self, descriptor: &FormatDescriptor) -> Result<(), FormatError> {
         if self.id != descriptor.id || self.version != descriptor.version {
             return Err(FormatError::UnsupportedFormat {
                 id: self.id.clone(),
@@ -626,8 +605,7 @@ pub fn negotiate_exact<'a>(
             version: requirement.version,
         }),
         _ => {
-            let mut ids: Vec<FormatId> =
-                matched.iter().map(|item| item.id.clone()).collect();
+            let mut ids: Vec<FormatId> = matched.iter().map(|item| item.id.clone()).collect();
             ids.sort();
             ids.dedup();
 
@@ -660,7 +638,10 @@ mod tests {
             id("org.example.custom-ir").as_str(),
             "org.example.custom-ir"
         );
-        assert_eq!(capability("semantics.quantum").as_str(), "semantics.quantum");
+        assert_eq!(
+            capability("semantics.quantum").as_str(),
+            "semantics.quantum"
+        );
     }
 
     #[test]
@@ -687,22 +668,16 @@ mod tests {
 
         let values: Vec<&str> = capabilities.iter().map(CapabilityId::as_str).collect();
 
-        assert_eq!(
-            values,
-            vec!["semantics.classical", "semantics.quantum"]
-        );
+        assert_eq!(values, vec!["semantics.classical", "semantics.quantum"]);
     }
 
     #[test]
     fn descriptor_validates_media_types_and_extensions() {
-        let value = FormatDescriptor::new(
-            id("zamani.zuir"),
-            FormatVersion::new(1, 0, 0),
-        )
-        .with_media_type("application/json")
-        .expect("valid media type")
-        .with_extension("zui")
-        .expect("valid extension");
+        let value = FormatDescriptor::new(id("zamani.zuir"), FormatVersion::new(1, 0, 0))
+            .with_media_type("application/json")
+            .expect("valid media type")
+            .with_extension("zui")
+            .expect("valid extension");
 
         assert!(value.validate().is_ok());
         assert!(
@@ -719,72 +694,47 @@ mod tests {
 
     #[test]
     fn exact_negotiation_requires_every_capability() {
-        let requirement = FormatRequirement::new(
-            id("zamani.zuir"),
-            FormatVersion::new(1, 0, 0),
-        )
-        .requiring(capability("semantics.quantum"))
-        .requiring(capability("semantics.control-flow"));
+        let requirement = FormatRequirement::new(id("zamani.zuir"), FormatVersion::new(1, 0, 0))
+            .requiring(capability("semantics.quantum"))
+            .requiring(capability("semantics.control-flow"));
 
-        assert!(
-            negotiate_exact(&requirement, &[descriptor()]).is_ok()
-        );
+        assert!(negotiate_exact(&requirement, &[descriptor()]).is_ok());
 
-        let missing = FormatRequirement::new(
-            id("zamani.zuir"),
-            FormatVersion::new(1, 0, 0),
-        )
-        .requiring(capability("encoding.lossless-hdl"));
+        let missing = FormatRequirement::new(id("zamani.zuir"), FormatVersion::new(1, 0, 0))
+            .requiring(capability("encoding.lossless-hdl"));
 
-        assert!(
-            matches!(
-                negotiate_exact(&missing, &[descriptor()]),
-                Err(FormatError::UnsupportedFormat { .. })
-            )
-        );
+        assert!(matches!(
+            negotiate_exact(&missing, &[descriptor()]),
+            Err(FormatError::UnsupportedFormat { .. })
+        ));
     }
 
     #[test]
     fn negotiation_rejects_unknown_versions() {
-        let requirement = FormatRequirement::new(
-            id("zamani.zuir"),
-            FormatVersion::new(2, 0, 0),
-        );
+        let requirement = FormatRequirement::new(id("zamani.zuir"), FormatVersion::new(2, 0, 0));
 
-        assert!(
-            matches!(
-                negotiate_exact(&requirement, &[descriptor()]),
-                Err(FormatError::UnsupportedFormat { .. })
-            )
-        );
+        assert!(matches!(
+            negotiate_exact(&requirement, &[descriptor()]),
+            Err(FormatError::UnsupportedFormat { .. })
+        ));
     }
 
     #[test]
     fn negotiation_rejects_ambiguous_matches() {
         let candidate = descriptor();
-        let requirement = FormatRequirement::new(
-            id("zamani.zuir"),
-            FormatVersion::new(1, 0, 0),
-        );
+        let requirement = FormatRequirement::new(id("zamani.zuir"), FormatVersion::new(1, 0, 0));
 
-        assert!(
-            matches!(
-                negotiate_exact(
-                    &requirement,
-                    &[candidate.clone(), candidate]
-                ),
-                Err(FormatError::AmbiguousFormat { .. })
-            )
-        );
+        assert!(matches!(
+            negotiate_exact(&requirement, &[candidate.clone(), candidate]),
+            Err(FormatError::AmbiguousFormat { .. })
+        ));
     }
 
     #[test]
     fn unsupported_capabilities_are_not_implicitly_added() {
         let value = descriptor();
-        assert!(
-            !value
-                .capabilities()
-                .contains(&capability("encoding.lossless-hdl"))
-        );
+        assert!(!value
+            .capabilities()
+            .contains(&capability("encoding.lossless-hdl")));
     }
 }

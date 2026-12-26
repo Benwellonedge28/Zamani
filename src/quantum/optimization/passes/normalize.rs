@@ -284,9 +284,7 @@ use std::mem;
 use crate::quantum::ir::QuantumCircuit;
 
 use super::super::canonical::{
-    canonicalize_circuit_with_policy,
-    CanonicalizationPolicy,
-    CanonicalizationReport,
+    canonicalize_circuit_with_policy, CanonicalizationPolicy, CanonicalizationReport,
     CanonicalizationResult,
 };
 
@@ -295,16 +293,8 @@ use super::super::context::OptimizationContext;
 use super::super::errors::OptimizationError;
 
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassChange,
-    PassComplexity,
-    PassDeterminism,
-    PassExecutionPolicy,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassChange, PassComplexity, PassDeterminism,
+    PassExecutionPolicy, PassKind, PassMetadata, PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -357,15 +347,10 @@ impl Normalize {
     /// representation policy.
     ///
     /// The policy does not introduce a second normalization implementation.
-    pub fn with_policy(
-        policy: CanonicalizationPolicy,
-    ) -> Result<Self, OptimizationError> {
+    pub fn with_policy(policy: CanonicalizationPolicy) -> Result<Self, OptimizationError> {
         let metadata = build_metadata()?;
 
-        Ok(Self {
-            metadata,
-            policy,
-        })
+        Ok(Self { metadata, policy })
     }
 
     /// Returns the stable pass identifier.
@@ -410,16 +395,8 @@ impl Normalize {
         &self,
         circuit: &QuantumCircuit,
     ) -> Result<CanonicalizationResult, OptimizationError> {
-        canonicalize_circuit_with_policy(
-            circuit,
-            self.policy,
-        )
-        .map_err(|error| {
-            canonicalization_error(
-                "canonicalization failed",
-                error.to_string(),
-            )
-        })
+        canonicalize_circuit_with_policy(circuit, self.policy)
+            .map_err(|error| canonicalization_error("canonicalization failed", error.to_string()))
     }
 
     /// Returns the canonicalization report without installing the result.
@@ -460,9 +437,7 @@ impl Normalize {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 super::super::errors::OptimizationStage::InputValidation,
-                format!(
-                    "{PASS_ID}: input Quantum IR validation failed: {error}"
-                ),
+                format!("{PASS_ID}: input Quantum IR validation failed: {error}"),
             )
         })?;
 
@@ -479,10 +454,7 @@ impl Normalize {
         // resource policy.
 
         context.check_limits().map_err(|error| {
-            canonicalization_error(
-                "optimizer resource check failed",
-                error.to_string(),
-            )
+            canonicalization_error("optimizer resource check failed", error.to_string())
         })?;
 
         let operations_before = checked_u64(circuit.len())?;
@@ -502,25 +474,20 @@ impl Normalize {
         // Treat a violation as an optimizer invariant failure rather than
         // silently accepting an unexpected transformation.
         if operations_before != operations_after {
-            return Err(
-                OptimizationError::pass_failure(
-                    PASS_ID,
-                    format!(
-                        "canonicalization changed operation count: \
+            return Err(OptimizationError::pass_failure(
+                PASS_ID,
+                format!(
+                    "canonicalization changed operation count: \
                          before={operations_before}, \
                          after={operations_after}"
-                    ),
                 ),
-            );
+            ));
         }
 
         // The canonicalizer has already validated the output. Perform the
         // final optimizer-level resource check before installation.
         context.check_limits().map_err(|error| {
-            canonicalization_error(
-                "final optimizer resource check failed",
-                error.to_string(),
-            )
+            canonicalization_error("final optimizer resource check failed", error.to_string())
         })?;
 
         // ---------------------------------------------------------------------
@@ -549,8 +516,7 @@ impl Normalize {
             PassChange::Unchanged
         };
 
-        let changed_operations =
-            checked_u64(report.operations_changed())?;
+        let changed_operations = checked_u64(report.operations_changed())?;
 
         let message = if changed {
             format!(
@@ -568,21 +534,12 @@ impl Normalize {
             "circuit was already canonical".to_string()
         };
 
-        Ok(
-            PassOutcome::unchanged(
-                operations_before,
-                operations_after,
-            )
+        Ok(PassOutcome::unchanged(operations_before, operations_after)
             .with_change(change)
-            .with_operations_replaced(
-                changed_operations,
-            )
-            .with_rewrites(
-                changed_operations,
-            )
+            .with_operations_replaced(changed_operations)
+            .with_rewrites(changed_operations)
             .with_iterations(1)
-            .with_message(message),
-        )
+            .with_message(message))
     }
 }
 
@@ -640,9 +597,7 @@ fn build_metadata() -> Result<PassMetadata, OptimizationError> {
     metadata.validate().map_err(|error| {
         OptimizationError::pass_failure(
             PASS_ID,
-            format!(
-                "invalid normalization pass metadata: {error}"
-            ),
+            format!("invalid normalization pass metadata: {error}"),
         )
     })?;
 
@@ -658,23 +613,15 @@ fn build_metadata() -> Result<PassMetadata, OptimizationError> {
 /// The canonicalizer intentionally owns its own local error vocabulary. This
 /// adapter prevents that implementation detail from leaking through the
 /// optimizer pass interface.
-fn canonicalization_error(
-    operation: &str,
-    detail: String,
-) -> OptimizationError {
-    OptimizationError::pass_failure(
-        PASS_ID,
-        format!("{operation}: {detail}"),
-    )
+fn canonicalization_error(operation: &str, detail: String) -> OptimizationError {
+    OptimizationError::pass_failure(PASS_ID, format!("{operation}: {detail}"))
 }
 
 /// Converts a platform-sized operation count into the optimizer's standardized
 /// u64 statistics representation.
 ///
 /// The conversion is checked rather than truncated.
-fn checked_u64(
-    value: usize,
-) -> Result<u64, OptimizationError> {
+fn checked_u64(value: usize) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         OptimizationError::pass_failure(
             PASS_ID,
@@ -694,139 +641,76 @@ fn checked_u64(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{
-        Gate,
-        GateKind,
-        Parameter,
-        QubitId,
-        QuantumCircuit,
-    };
+    use crate::quantum::ir::{Gate, GateKind, Parameter, QuantumCircuit, QubitId};
 
-    fn single_qubit_circuit(
-        gate: Gate,
-    ) -> QuantumCircuit {
-        QuantumCircuit::from_operations(
-            1,
-            0,
-            vec![gate],
-        )
-        .expect("test circuit must be valid")
+    fn single_qubit_circuit(gate: Gate) -> QuantumCircuit {
+        QuantumCircuit::from_operations(1, 0, vec![gate]).expect("test circuit must be valid")
     }
 
     #[test]
     fn metadata_is_valid() {
-        let pass =
-            Normalize::new()
-                .expect("normalization metadata must be valid");
+        let pass = Normalize::new().expect("normalization metadata must be valid");
 
-        assert_eq!(
-            pass.metadata().id_str(),
-            PASS_ID
-        );
+        assert_eq!(pass.metadata().id_str(), PASS_ID);
 
-        assert_eq!(
-            pass.metadata().name(),
-            PASS_NAME
-        );
+        assert_eq!(pass.metadata().name(), PASS_NAME);
 
-        assert_eq!(
-            pass.metadata().kind(),
-            PassKind::Normalization
-        );
+        assert_eq!(pass.metadata().kind(), PassKind::Normalization);
 
-        assert_eq!(
-            pass.metadata().complexity(),
-            PassComplexity::Linear
-        );
+        assert_eq!(pass.metadata().complexity(), PassComplexity::Linear);
 
         assert_eq!(
             pass.metadata().determinism(),
             PassDeterminism::Deterministic
         );
 
-        assert!(
-            pass.metadata().semantic_preserving()
-        );
+        assert!(pass.metadata().semantic_preserving());
 
-        assert!(
-            pass.metadata().supports_empty_circuit()
-        );
+        assert!(pass.metadata().supports_empty_circuit());
 
-        assert!(
-            pass.metadata().supports_large_circuits()
-        );
+        assert!(pass.metadata().supports_large_circuits());
 
-        assert!(
-            pass.metadata().fixed_point_safe()
-        );
+        assert!(pass.metadata().fixed_point_safe());
     }
 
     #[test]
     fn production_policy_is_default() {
-        let pass =
-            Normalize::new()
-                .expect("normalization pass must construct");
+        let pass = Normalize::new().expect("normalization pass must construct");
 
-        assert_eq!(
-            pass.policy(),
-            CanonicalizationPolicy::production()
-        );
+        assert_eq!(pass.policy(), CanonicalizationPolicy::production());
     }
 
     #[test]
     fn empty_circuit_is_canonical() {
-        let circuit =
-            QuantumCircuit::new(0, 0)
-                .expect("empty circuit must be valid");
+        let circuit = QuantumCircuit::new(0, 0).expect("empty circuit must be valid");
 
-        let pass =
-            Normalize::new()
-                .expect("normalization pass must construct");
+        let pass = Normalize::new().expect("normalization pass must construct");
 
         let result = pass
             .normalize_circuit(&circuit)
             .expect("empty circuit must normalize");
 
-        assert!(
-            result.report().is_unchanged()
-        );
+        assert!(result.report().is_unchanged());
 
-        assert_eq!(
-            result.circuit().len(),
-            0
-        );
+        assert_eq!(result.circuit().len(), 0);
     }
 
     #[test]
     fn single_operation_remains_single_operation() {
-        let gate = Gate::new(
-            GateKind::X,
-            vec![QubitId::new(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("X gate must be valid");
+        let gate = Gate::new(GateKind::X, vec![QubitId::new(0)], Vec::new(), None, None)
+            .expect("X gate must be valid");
 
-        let circuit =
-            single_qubit_circuit(gate);
+        let circuit = single_qubit_circuit(gate);
 
-        let pass =
-            Normalize::new()
-                .expect("normalization pass must construct");
+        let pass = Normalize::new().expect("normalization pass must construct");
 
         let result = pass
             .normalize_circuit(&circuit)
             .expect("circuit must normalize");
 
-        assert_eq!(
-            result.circuit().len(),
-            1
-        );
+        assert_eq!(result.circuit().len(), 1);
 
-        assert!(
-            result.report().is_unchanged()
-        );
+        assert!(result.report().is_unchanged());
     }
 
     #[test]
@@ -834,60 +718,33 @@ mod tests {
         let gate = Gate::new(
             GateKind::RX,
             vec![QubitId::new(0)],
-            vec![Parameter::constant(
-                -0.0,
-            )
-            .expect("zero parameter must be valid")],
+            vec![Parameter::constant(-0.0).expect("zero parameter must be valid")],
             None,
             None,
         )
         .expect("RX gate must be valid");
 
-        let circuit =
-            single_qubit_circuit(gate);
+        let circuit = single_qubit_circuit(gate);
 
-        let pass =
-            Normalize::new()
-                .expect("normalization pass must construct");
+        let pass = Normalize::new().expect("normalization pass must construct");
 
         let result = pass
             .normalize_circuit(&circuit)
             .expect("circuit must normalize");
 
-        assert_eq!(
-            result.circuit().len(),
-            1
-        );
+        assert_eq!(result.circuit().len(), 1);
 
-        assert_eq!(
-            result
-                .circuit()
-                .operations()[0]
-                .parameters()
-                .len(),
-            1
-        );
+        assert_eq!(result.circuit().operations()[0].parameters().len(), 1);
 
-        match result
-            .circuit()
-            .operations()[0]
-            .parameters()[0]
-        {
+        match result.circuit().operations()[0].parameters()[0] {
             Parameter::Constant(value) => {
                 assert_eq!(value, 0.0);
                 assert!(!value.is_sign_negative());
             }
-            _ => panic!(
-                "normalized constant must remain a constant"
-            ),
+            _ => panic!("normalized constant must remain a constant"),
         }
 
-        assert_eq!(
-            result
-                .report()
-                .signed_zero_normalized(),
-            1
-        );
+        assert_eq!(result.report().signed_zero_normalized(), 1);
     }
 
     #[test]
@@ -895,93 +752,55 @@ mod tests {
         let gate = Gate::new(
             GateKind::RX,
             vec![QubitId::new(0)],
-            vec![Parameter::constant(
-                -0.0,
-            )
-            .expect("zero parameter must be valid")],
+            vec![Parameter::constant(-0.0).expect("zero parameter must be valid")],
             None,
             None,
         )
         .expect("RX gate must be valid");
 
-        let circuit =
-            single_qubit_circuit(gate);
+        let circuit = single_qubit_circuit(gate);
 
-        let pass =
-            Normalize::new()
-                .expect("normalization pass must construct");
+        let pass = Normalize::new().expect("normalization pass must construct");
 
-        let first =
-            pass.normalize_circuit(&circuit)
-                .expect("first normalization must succeed");
+        let first = pass
+            .normalize_circuit(&circuit)
+            .expect("first normalization must succeed");
 
-        let second =
-            pass.normalize_circuit(
-                first.circuit(),
-            )
+        let second = pass
+            .normalize_circuit(first.circuit())
             .expect("second normalization must succeed");
 
-        assert!(
-            second.report().is_unchanged()
-        );
+        assert!(second.report().is_unchanged());
 
-        assert_eq!(
-            first.circuit(),
-            second.circuit()
-        );
+        assert_eq!(first.circuit(), second.circuit());
     }
 
     #[test]
     fn normalization_does_not_change_operation_count() {
         let gates = vec![
-            Gate::new(
-                GateKind::X,
-                vec![QubitId::new(0)],
-                Vec::new(),
-                None,
-                None,
-            )
-            .expect("X gate must be valid"),
-            Gate::new(
-                GateKind::H,
-                vec![QubitId::new(1)],
-                Vec::new(),
-                None,
-                None,
-            )
-            .expect("H gate must be valid"),
+            Gate::new(GateKind::X, vec![QubitId::new(0)], Vec::new(), None, None)
+                .expect("X gate must be valid"),
+            Gate::new(GateKind::H, vec![QubitId::new(1)], Vec::new(), None, None)
+                .expect("H gate must be valid"),
         ];
 
         let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                gates,
-            )
-            .expect("test circuit must be valid");
+            QuantumCircuit::from_operations(2, 0, gates).expect("test circuit must be valid");
 
-        let pass =
-            Normalize::new()
-                .expect("normalization pass must construct");
+        let pass = Normalize::new().expect("normalization pass must construct");
 
-        let result =
-            pass.normalize_circuit(&circuit)
-                .expect("normalization must succeed");
+        let result = pass
+            .normalize_circuit(&circuit)
+            .expect("normalization must succeed");
 
-        assert_eq!(
-            result.circuit().len(),
-            circuit.len()
-        );
+        assert_eq!(result.circuit().len(), circuit.len());
     }
 
     #[test]
     fn symmetric_gate_operands_can_be_canonicalized() {
         let gate = Gate::new(
             GateKind::CZ,
-            vec![
-                QubitId::new(1),
-                QubitId::new(0),
-            ],
+            vec![QubitId::new(1), QubitId::new(0)],
             Vec::new(),
             None,
             None,
@@ -989,48 +808,27 @@ mod tests {
         .expect("CZ gate must be valid");
 
         let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                vec![gate],
-            )
-            .expect("test circuit must be valid");
+            QuantumCircuit::from_operations(2, 0, vec![gate]).expect("test circuit must be valid");
 
-        let pass =
-            Normalize::new()
-                .expect("normalization pass must construct");
+        let pass = Normalize::new().expect("normalization pass must construct");
 
-        let result =
-            pass.normalize_circuit(&circuit)
-                .expect("normalization must succeed");
+        let result = pass
+            .normalize_circuit(&circuit)
+            .expect("normalization must succeed");
 
         assert_eq!(
-            result
-                .circuit()
-                .operations()[0]
-                .qubits(),
-            &[
-                QubitId::new(0),
-                QubitId::new(1),
-            ]
+            result.circuit().operations()[0].qubits(),
+            &[QubitId::new(0), QubitId::new(1),]
         );
 
-        assert_eq!(
-            result
-                .report()
-                .symmetric_operands_normalized(),
-            1
-        );
+        assert_eq!(result.report().symmetric_operands_normalized(), 1);
     }
 
     #[test]
     fn validation_only_policy_preserves_representation() {
         let gate = Gate::new(
             GateKind::CZ,
-            vec![
-                QubitId::new(1),
-                QubitId::new(0),
-            ],
+            vec![QubitId::new(1), QubitId::new(0)],
             Vec::new(),
             None,
             None,
@@ -1038,39 +836,23 @@ mod tests {
         .expect("CZ gate must be valid");
 
         let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                vec![gate],
-            )
-            .expect("test circuit must be valid");
+            QuantumCircuit::from_operations(2, 0, vec![gate]).expect("test circuit must be valid");
 
-        let pass =
-            Normalize::with_policy(
-                CanonicalizationPolicy::validation_only(),
-            )
+        let pass = Normalize::with_policy(CanonicalizationPolicy::validation_only())
             .expect("validation-only pass must construct");
 
-        let result =
-            pass.normalize_circuit(&circuit)
-                .expect("validation-only normalization must succeed");
+        let result = pass
+            .normalize_circuit(&circuit)
+            .expect("validation-only normalization must succeed");
 
-        assert!(
-            result.report().is_unchanged()
-        );
+        assert!(result.report().is_unchanged());
 
-        assert_eq!(
-            result.circuit(),
-            &circuit
-        );
+        assert_eq!(result.circuit(), &circuit);
     }
 
     #[test]
     fn canonicalizer_version_is_exposed_separately() {
-        assert_eq!(
-            Normalize::pass_version(),
-            PASS_VERSION
-        );
+        assert_eq!(Normalize::pass_version(), PASS_VERSION);
 
         assert_eq!(
             Normalize::canonicalization_version(),

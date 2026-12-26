@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Validated, deterministic cursor over the canonical Zamani lexer token stream.
@@ -75,11 +74,11 @@
 
 use core::fmt;
 
-use super::error::{ParseError, ParseErrorClass, ParseErrorKind};
-use super::limits::{ParserBudget, ParserLimitKind};
 use super::super::lexer::span::Span;
 use super::super::lexer::token::{Token, TokenChannel};
 use super::super::lexer::token_kind::TokenKind;
+use super::error::{ParseError, ParseErrorClass, ParseErrorKind};
+use super::limits::{ParserBudget, ParserLimitKind};
 
 /// A validated position in a particular token slice.
 ///
@@ -110,18 +109,13 @@ pub enum TokenCursorCheckpointError {
     ForeignStream,
 
     /// The requested index is outside the valid cursor range.
-    InvalidIndex {
-        index: usize,
-        eof_index: usize,
-    },
+    InvalidIndex { index: usize, eof_index: usize },
 }
 
 impl fmt::Display for TokenCursorCheckpointError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ForeignStream => {
-                f.write_str("token cursor checkpoint belongs to another stream")
-            }
+            Self::ForeignStream => f.write_str("token cursor checkpoint belongs to another stream"),
             Self::InvalidIndex { index, eof_index } => write!(
                 f,
                 "token index {index} is outside the valid range 0..={eof_index}"
@@ -308,9 +302,7 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
             }
 
             index += 1;
-            while index < self.eof_index
-                && self.tokens[index].channel() == TokenChannel::Trivia
-            {
+            while index < self.eof_index && self.tokens[index].channel() == TokenChannel::Trivia {
                 index += 1;
             }
         }
@@ -395,10 +387,7 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     ///
     /// Cumulative budget usage and `consumed_tokens` are intentionally not
     /// rolled back.
-    pub fn restore_index(
-        &mut self,
-        index: usize,
-    ) -> Result<(), TokenCursorCheckpointError> {
+    pub fn restore_index(&mut self, index: usize) -> Result<(), TokenCursorCheckpointError> {
         if index > self.eof_index {
             return Err(TokenCursorCheckpointError::InvalidIndex {
                 index,
@@ -567,9 +556,7 @@ mod tests {
     fn checkpoint_from_another_stream_is_rejected() {
         let first = tokens();
         let second = tokens();
-        let checkpoint = TokenCursor::new(&first)
-            .expect("valid stream")
-            .checkpoint();
+        let checkpoint = TokenCursor::new(&first).expect("valid stream").checkpoint();
         let mut cursor = TokenCursor::new(&second).expect("valid stream");
 
         assert_eq!(
@@ -601,11 +588,7 @@ mod tests {
 
     #[test]
     fn rejects_missing_eof() {
-        let input = vec![Token::borrowed(
-            TokenKind::Identifier,
-            "alpha",
-            span(0, 5),
-        )];
+        let input = vec![Token::borrowed(TokenKind::Identifier, "alpha", span(0, 5))];
 
         assert!(matches!(
             TokenCursor::new(&input),
@@ -664,9 +647,7 @@ mod tests {
         let mut cursor = TokenCursor::new(&input).expect("valid stream");
 
         let limits = ParserLimits {
-            tokens: ResourceLimit::AtMost(
-                NonZeroUsize::new(1).expect("one is non-zero"),
-            ),
+            tokens: ResourceLimit::AtMost(NonZeroUsize::new(1).expect("one is non-zero")),
             ..ParserLimits::unlimited()
         };
         let mut budget = ParserBudget::new(limits);
@@ -689,11 +670,17 @@ mod tests {
         let mut cursor = TokenCursor::new(&input).expect("valid stream");
         let mut budget = ParserBudget::new(ParserLimits::unlimited());
 
-        cursor.advance_with_budget(&mut budget).expect("first token");
-        cursor.advance_with_budget(&mut budget).expect("second token");
+        cursor
+            .advance_with_budget(&mut budget)
+            .expect("first token");
+        cursor
+            .advance_with_budget(&mut budget)
+            .expect("second token");
         assert!(cursor.is_eof());
 
-        cursor.advance_with_budget(&mut budget).expect("EOF is stable");
+        cursor
+            .advance_with_budget(&mut budget)
+            .expect("EOF is stable");
         assert_eq!(budget.usage().get(ParserLimitKind::Tokens), 2);
     }
 
@@ -712,8 +699,7 @@ mod tests {
     #[test]
     fn lexical_error_channel_remains_visible() {
         let input = vec![
-            Token::borrowed(TokenKind::Invalid, "?", span(0, 1))
-                .with_channel(TokenChannel::Error),
+            Token::borrowed(TokenKind::Invalid, "?", span(0, 1)).with_channel(TokenChannel::Error),
             Token::synthetic(TokenKind::Eof, span(1, 1)),
         ];
         let cursor = TokenCursor::new(&input).expect("valid stream");

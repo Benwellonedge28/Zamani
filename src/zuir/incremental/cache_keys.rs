@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -108,10 +107,7 @@ use core::fmt;
 use std::error::Error;
 
 use crate::zuir::fingerprint::stable_hash::{
-    Fingerprint,
-    FingerprintError,
-    StableHashBuilder,
-    FINGERPRINT_ALGORITHM,
+    Fingerprint, FingerprintError, StableHashBuilder, FINGERPRINT_ALGORITHM,
     FINGERPRINT_FORMAT_VERSION,
 };
 use crate::zuir::incremental::dependencies::DependencyKey;
@@ -156,12 +152,9 @@ impl CacheKey {
         validate_nonempty("artifact kind", input.artifact_kind)?;
         validate_nonempty("compiler identity", input.compiler_identity)?;
 
-        let mut dependencies: Vec<&DependencyFingerprint> =
-            input.dependencies.iter().collect();
+        let mut dependencies: Vec<&DependencyFingerprint> = input.dependencies.iter().collect();
 
-        dependencies.sort_unstable_by(|left, right| {
-            left.key.cmp(&right.key)
-        });
+        dependencies.sort_unstable_by(|left, right| left.key.cmp(&right.key));
 
         for pair in dependencies.windows(2) {
             if pair[0].key == pair[1].key {
@@ -172,10 +165,8 @@ impl CacheKey {
         }
 
         let dependency_count =
-            u64::try_from(dependencies.len()).map_err(|_| {
-                CacheKeyError::InputCountOverflow {
-                    input: "dependency",
-                }
+            u64::try_from(dependencies.len()).map_err(|_| CacheKeyError::InputCountOverflow {
+                input: "dependency",
             })?;
 
         let mut hash = StableHashBuilder::new(CACHE_KEY_DOMAIN)?;
@@ -183,16 +174,10 @@ impl CacheKey {
         // Bind the key to the fingerprint protocol so an algorithm migration
         // cannot accidentally share the same cache namespace.
         hash.field_str("fingerprint_algorithm", FINGERPRINT_ALGORITHM)?;
-        hash.field_u32(
-            "fingerprint_format_version",
-            FINGERPRINT_FORMAT_VERSION,
-        )?;
+        hash.field_u32("fingerprint_format_version", FINGERPRINT_FORMAT_VERSION)?;
 
         hash.field_str("artifact_kind", input.artifact_kind)?;
-        hash.field_str(
-            "artifact_identity",
-            input.artifact_identity.as_str(),
-        )?;
+        hash.field_str("artifact_identity", input.artifact_identity.as_str())?;
         hash.field_str("compiler_identity", input.compiler_identity)?;
 
         hash.field_u32("schema_major", input.schema_version.major())?;
@@ -204,14 +189,8 @@ impl CacheKey {
         hash.field_u32("format_patch", input.format_version.patch())?;
 
         hash.field_fingerprint("direct_input", input.direct_input)?;
-        hash.field_fingerprint(
-            "configuration",
-            input.configuration_fingerprint,
-        )?;
-        hash.field_fingerprint(
-            "pass_pipeline",
-            input.pass_pipeline_fingerprint,
-        )?;
+        hash.field_fingerprint("configuration", input.configuration_fingerprint)?;
+        hash.field_fingerprint("pass_pipeline", input.pass_pipeline_fingerprint)?;
         hash.field_fingerprint(
             "semantic_environment",
             input.semantic_environment_fingerprint,
@@ -232,14 +211,8 @@ impl CacheKey {
         for dependency in dependencies {
             // The identity and fingerprint are separately framed fields.
             // A key cannot be confused with another key or with digest bytes.
-            hash.field_str(
-                "dependency_identity",
-                dependency.key.as_str(),
-            )?;
-            hash.field_fingerprint(
-                "dependency_fingerprint",
-                dependency.fingerprint,
-            )?;
+            hash.field_str("dependency_identity", dependency.key.as_str())?;
+            hash.field_fingerprint("dependency_fingerprint", dependency.fingerprint)?;
         }
 
         Ok(Self(hash.finish()))
@@ -248,9 +221,7 @@ impl CacheKey {
 
 impl fmt::Debug for CacheKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("CacheKey")
-            .field(&self.to_hex())
-            .finish()
+        f.debug_tuple("CacheKey").field(&self.to_hex()).finish()
     }
 }
 
@@ -274,10 +245,7 @@ pub struct DependencyFingerprint {
 impl DependencyFingerprint {
     /// Construct a dependency fingerprint from its logical key and digest.
     #[must_use]
-    pub const fn new(
-        key: DependencyKey,
-        fingerprint: Fingerprint,
-    ) -> Self {
+    pub const fn new(key: DependencyKey, fingerprint: Fingerprint) -> Self {
         Self { key, fingerprint }
     }
 
@@ -412,10 +380,7 @@ impl From<FingerprintError> for CacheKeyError {
     }
 }
 
-fn validate_nonempty(
-    field: &'static str,
-    value: &str,
-) -> Result<(), CacheKeyError> {
+fn validate_nonempty(field: &'static str, value: &str) -> Result<(), CacheKeyError> {
     if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(CacheKeyError::InvalidField { field });
     }
@@ -428,14 +393,10 @@ mod tests {
     use super::*;
     use crate::zuir::fingerprint::stable_hash::fingerprint;
     use crate::zuir::incremental::dependencies::DependencyKey;
-    use crate::zuir::version::{
-        CURRENT_ZUIR_FORMAT_VERSION,
-        CURRENT_ZUIR_SCHEMA_VERSION,
-    };
+    use crate::zuir::version::{CURRENT_ZUIR_FORMAT_VERSION, CURRENT_ZUIR_SCHEMA_VERSION};
 
     fn digest(value: &str) -> Fingerprint {
-        fingerprint("zuir.cache-key.test-input", value)
-            .expect("test fingerprint")
+        fingerprint("zuir.cache-key.test-input", value).expect("test fingerprint")
     }
 
     fn key(value: &str) -> DependencyKey {
@@ -469,10 +430,8 @@ mod tests {
             DependencyFingerprint::new(key("semantic:module:math"), digest("math")),
         ];
 
-        let first = CacheKey::derive(&input(&identity, &dependencies))
-            .expect("derive first");
-        let second = CacheKey::derive(&input(&identity, &dependencies))
-            .expect("derive second");
+        let first = CacheKey::derive(&input(&identity, &dependencies)).expect("derive first");
+        let second = CacheKey::derive(&input(&identity, &dependencies)).expect("derive second");
 
         assert_eq!(first, second);
         assert_eq!(first.to_hex().len(), 64);
@@ -490,10 +449,9 @@ mod tests {
             DependencyFingerprint::new(key("source:b.zm"), digest("b")),
         ];
 
-        let first = CacheKey::derive(&input(&identity, &first_dependencies))
-            .expect("derive first");
-        let second = CacheKey::derive(&input(&identity, &second_dependencies))
-            .expect("derive second");
+        let first = CacheKey::derive(&input(&identity, &first_dependencies)).expect("derive first");
+        let second =
+            CacheKey::derive(&input(&identity, &second_dependencies)).expect("derive second");
 
         assert_eq!(first, second);
     }
@@ -510,10 +468,9 @@ mod tests {
             digest("new-source"),
         )];
 
-        let first = CacheKey::derive(&input(&identity, &first_dependencies))
-            .expect("derive first");
-        let second = CacheKey::derive(&input(&identity, &second_dependencies))
-            .expect("derive second");
+        let first = CacheKey::derive(&input(&identity, &first_dependencies)).expect("derive first");
+        let second =
+            CacheKey::derive(&input(&identity, &second_dependencies)).expect("derive second");
 
         assert_ne!(first, second);
     }
@@ -537,15 +494,13 @@ mod tests {
         let identity = key("zuir:module:main");
         let dependencies = Vec::new();
         let base = input(&identity, &dependencies);
-        let original =
-            CacheKey::derive(&base).expect("derive original");
+        let original = CacheKey::derive(&base).expect("derive original");
 
         let changed = CacheKeyInput {
             configuration_fingerprint: digest("different-configuration"),
             ..base
         };
-        let changed_key =
-            CacheKey::derive(&changed).expect("derive changed");
+        let changed_key = CacheKey::derive(&changed).expect("derive changed");
 
         assert_ne!(original, changed_key);
     }
@@ -555,15 +510,13 @@ mod tests {
         let identity = key("zuir:module:main");
         let dependencies = Vec::new();
         let portable_input = input(&identity, &dependencies);
-        let portable =
-            CacheKey::derive(&portable_input).expect("portable key");
+        let portable = CacheKey::derive(&portable_input).expect("portable key");
 
         let target_input = CacheKeyInput {
             target_fingerprint: Some(digest("target:example")),
             ..portable_input
         };
-        let target =
-            CacheKey::derive(&target_input).expect("target key");
+        let target = CacheKey::derive(&target_input).expect("target key");
 
         assert_ne!(portable, target);
     }
@@ -591,12 +544,8 @@ mod tests {
         let second_identity = key("zuir:module:second");
         let dependencies = Vec::new();
 
-        let first =
-            CacheKey::derive(&input(&first_identity, &dependencies))
-                .expect("first");
-        let second =
-            CacheKey::derive(&input(&second_identity, &dependencies))
-                .expect("second");
+        let first = CacheKey::derive(&input(&first_identity, &dependencies)).expect("first");
+        let second = CacheKey::derive(&input(&second_identity, &dependencies)).expect("second");
 
         assert_ne!(first, second);
     }

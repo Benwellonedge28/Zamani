@@ -434,10 +434,7 @@ impl AlapAlgorithm {
     ///
     /// This method is therefore the stable algorithm boundary used by
     /// orchestration code.
-    pub fn schedule(
-        &self,
-        context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact> {
+    pub fn schedule(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         Self::schedule_with_planner(context)
     }
 
@@ -448,9 +445,7 @@ impl AlapAlgorithm {
     /// ```text
     /// AlapAlgorithm::new().schedule(context)
     /// ```
-    pub fn run(
-        context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact> {
+    pub fn run(context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         Self::new().schedule(context)
     }
 
@@ -459,9 +454,7 @@ impl AlapAlgorithm {
     /// This method deliberately remains isolated so the algorithm's public
     /// contract does not change when the concrete ALAP planner implementation
     /// changes.
-    fn schedule_with_planner(
-        _context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact> {
+    fn schedule_with_planner(_context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         Err(crate::quantum::scheduling::errors::SchedulingError::Unsupported(
             "ALAP planner implementation is not yet registered in the scheduling planner registry"
                 .to_owned(),
@@ -485,10 +478,7 @@ mod tests {
 
     #[test]
     fn algorithm_is_zero_sized_and_machine_independent() {
-        assert_eq!(
-            core::mem::size_of::<AlapAlgorithm>(),
-            0
-        );
+        assert_eq!(core::mem::size_of::<AlapAlgorithm>(), 0);
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -162,21 +161,15 @@ impl fmt::Display for DomainIdError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Empty => f.write_str("domain identifier cannot be empty"),
-            Self::EmptySegment => {
-                f.write_str("domain identifier contains an empty segment")
-            }
-            Self::InvalidSegmentStart => {
-                f.write_str(
-                    "each domain identifier segment must start with an \
+            Self::EmptySegment => f.write_str("domain identifier contains an empty segment"),
+            Self::InvalidSegmentStart => f.write_str(
+                "each domain identifier segment must start with an \
                      ASCII lowercase letter or digit",
-                )
-            }
-            Self::InvalidCharacter => {
-                f.write_str(
-                    "domain identifier contains a character outside the \
+            ),
+            Self::InvalidCharacter => f.write_str(
+                "domain identifier contains a character outside the \
                      permitted ASCII alphabet",
-                )
-            }
+            ),
         }
     }
 }
@@ -470,9 +463,7 @@ pub enum DomainIdentityError {
 impl fmt::Display for DomainIdentityError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyDisplayName => {
-                f.write_str("domain display name cannot be empty")
-            }
+            Self::EmptyDisplayName => f.write_str("domain display name cannot be empty"),
         }
     }
 }
@@ -509,11 +500,7 @@ fn validate_domain_id(value: &str) -> Result<(), DomainIdError> {
             continue;
         }
 
-        if !byte.is_ascii_lowercase()
-            && !byte.is_ascii_digit()
-            && byte != b'-'
-            && byte != b'_'
-        {
+        if !byte.is_ascii_lowercase() && !byte.is_ascii_digit() && byte != b'-' && byte != b'_' {
             return Err(DomainIdError::InvalidCharacter);
         }
     }
@@ -559,14 +546,8 @@ mod tests {
     #[test]
     fn rejects_empty_and_malformed_identifiers() {
         assert_eq!(DomainId::new(""), Err(DomainIdError::Empty));
-        assert_eq!(
-            DomainId::new(".quantum"),
-            Err(DomainIdError::EmptySegment)
-        );
-        assert_eq!(
-            DomainId::new("quantum."),
-            Err(DomainIdError::EmptySegment)
-        );
+        assert_eq!(DomainId::new(".quantum"), Err(DomainIdError::EmptySegment));
+        assert_eq!(DomainId::new("quantum."), Err(DomainIdError::EmptySegment));
         assert_eq!(
             DomainId::new("quantum..accelerator"),
             Err(DomainIdError::EmptySegment)
@@ -668,8 +649,7 @@ mod tests {
             Err(DomainIdentityError::EmptyDisplayName)
         );
 
-        let mut identity =
-            DomainIdentity::new(id.clone(), "Classical", None).unwrap();
+        let mut identity = DomainIdentity::new(id.clone(), "Classical", None).unwrap();
 
         assert_eq!(
             identity.update_metadata("", None),
@@ -690,9 +670,7 @@ mod tests {
         assert_eq!(id.as_str(), value);
         assert_eq!(id.segment_count(), 3);
 
-        let many_segments = std::iter::repeat_n("x", 512)
-            .collect::<Vec<_>>()
-            .join(".");
+        let many_segments = std::iter::repeat_n("x", 512).collect::<Vec<_>>().join(".");
         let id = DomainId::new(many_segments).unwrap();
 
         assert_eq!(id.segment_count(), 512);

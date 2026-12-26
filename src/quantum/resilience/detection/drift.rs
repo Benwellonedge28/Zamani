@@ -253,17 +253,11 @@ impl DriftMeasure {
             Self::Absolute => Ok(()),
 
             Self::Standardized { minimum_stddev } => {
-                validate_positive_finite(
-                    minimum_stddev,
-                    "minimum standard deviation",
-                )
+                validate_positive_finite(minimum_stddev, "minimum standard deviation")
             }
 
             Self::Relative { denominator_floor } => {
-                validate_positive_finite(
-                    denominator_floor,
-                    "relative denominator floor",
-                )
+                validate_positive_finite(denominator_floor, "relative denominator floor")
             }
         }
     }
@@ -292,8 +286,7 @@ impl DriftMeasure {
             }
 
             Self::Relative { denominator_floor } => {
-                let denominator =
-                    baseline_mean.abs().max(denominator_floor);
+                let denominator = baseline_mean.abs().max(denominator_floor);
 
                 if !denominator.is_finite() || denominator <= 0.0 {
                     return Err(DriftError::NumericalFailure(
@@ -471,11 +464,7 @@ impl DriftBaseline {
     ///
     /// A zero-sample baseline is invalid because it cannot represent a
     /// statistical reference.
-    pub fn new(
-        sample_count: u64,
-        mean: f64,
-        variance: f64,
-    ) -> Result<Self, DriftError> {
+    pub fn new(sample_count: u64, mean: f64, variance: f64) -> Result<Self, DriftError> {
         if sample_count == 0 {
             return Err(DriftError::InvalidConfiguration(
                 "baseline sample count must be greater than zero",
@@ -541,9 +530,7 @@ impl DriftConfig {
         self.confirmation.validate()?;
         self.clearing.validate()?;
 
-        if !self.detection_threshold.is_finite()
-            || self.detection_threshold < 0.0
-        {
+        if !self.detection_threshold.is_finite() || self.detection_threshold < 0.0 {
             return Err(DriftError::InvalidConfiguration(
                 "detection threshold must be finite and non-negative",
             ));
@@ -720,10 +707,7 @@ pub enum DriftError {
     NonFiniteValue,
 
     /// An observation sequence violates the configured ordering policy.
-    SequenceRegression {
-        previous: u64,
-        current: u64,
-    },
+    SequenceRegression { previous: u64, current: u64 },
 
     /// The observation cannot be associated with this detector.
     MetricMismatch {
@@ -860,10 +844,7 @@ impl DriftDetector {
     ) -> Result<Self, DriftError> {
         config.validate()?;
 
-        if matches!(
-            config.baseline_policy,
-            BaselinePolicy::FixedInitial { .. }
-        ) {
+        if matches!(config.baseline_policy, BaselinePolicy::FixedInitial { .. }) {
             return Err(DriftError::InvalidConfiguration(
                 "fixed-initial policy must establish its baseline from observations",
             ));
@@ -946,10 +927,7 @@ impl DriftDetector {
         let baseline = self.baseline.ok_or(DriftError::BaselineUnavailable)?;
 
         let current_mean = match self.config.baseline_policy {
-            BaselinePolicy::Fixed
-            | BaselinePolicy::FixedInitial { .. } => {
-                observation.value
-            }
+            BaselinePolicy::Fixed | BaselinePolicy::FixedInitial { .. } => observation.value,
 
             BaselinePolicy::Adaptive { .. } => {
                 // The current observation is intentionally evaluated against
@@ -970,8 +948,7 @@ impl DriftDetector {
             ));
         }
 
-        let drift_observed =
-            drift_magnitude >= self.config.detection_threshold;
+        let drift_observed = drift_magnitude >= self.config.detection_threshold;
 
         let previous_state = self.state;
 
@@ -1009,11 +986,7 @@ impl DriftDetector {
     /// telemetry, converted into incidents, or discarded.
     ///
     /// Memory usage inside this detector remains O(1).
-    pub fn process_stream<I, F>(
-        &mut self,
-        observations: I,
-        mut emit: F,
-    ) -> Result<(), DriftError>
+    pub fn process_stream<I, F>(&mut self, observations: I, mut emit: F) -> Result<(), DriftError>
     where
         I: IntoIterator<Item = DriftObservation>,
         F: FnMut(DriftEvaluation),
@@ -1032,10 +1005,7 @@ impl DriftDetector {
     /// This operation should normally be performed only by a trusted
     /// calibration/management layer after the new baseline has been
     /// validated.
-    pub fn replace_baseline(
-        &mut self,
-        baseline: DriftBaseline,
-    ) -> Result<(), DriftError> {
+    pub fn replace_baseline(&mut self, baseline: DriftBaseline) -> Result<(), DriftError> {
         self.baseline = Some(baseline);
         self.state = DriftState::Normal;
         self.positive_streak = 0;
@@ -1114,14 +1084,8 @@ impl DriftDetector {
         Ok(())
     }
 
-    fn update_baseline(
-        &mut self,
-        value: f64,
-        drift_observed: bool,
-    ) -> Result<(), DriftError> {
-        let BaselinePolicy::Adaptive { alpha } =
-            self.config.baseline_policy
-        else {
+    fn update_baseline(&mut self, value: f64, drift_observed: bool) -> Result<(), DriftError> {
+        let BaselinePolicy::Adaptive { alpha } = self.config.baseline_policy else {
             return Ok(());
         };
 
@@ -1144,8 +1108,7 @@ impl DriftDetector {
 
         let old_variance = previous.variance;
 
-        let new_variance =
-            (1.0 - a) * (old_variance + a * deviation * deviation);
+        let new_variance = (1.0 - a) * (old_variance + a * deviation * deviation);
 
         if !new_mean.is_finite() || !new_variance.is_finite() {
             return Err(DriftError::NumericalFailure(
@@ -1162,10 +1125,7 @@ impl DriftDetector {
         Ok(())
     }
 
-    fn update_state(
-        &mut self,
-        drift_observed: bool,
-    ) -> Result<DriftEventKind, DriftError> {
+    fn update_state(&mut self, drift_observed: bool) -> Result<DriftEventKind, DriftError> {
         match self.state {
             DriftState::Normal => {
                 self.negative_streak = 0;
@@ -1230,9 +1190,7 @@ impl DriftDetector {
         match self.config.confirmation {
             ConfirmationPolicy::Immediate => true,
 
-            ConfirmationPolicy::Consecutive { required } => {
-                self.positive_streak >= required.get()
-            }
+            ConfirmationPolicy::Consecutive { required } => self.positive_streak >= required.get(),
         }
     }
 
@@ -1240,9 +1198,7 @@ impl DriftDetector {
         match self.config.clearing {
             ClearPolicy::Immediate => true,
 
-            ClearPolicy::Consecutive { required } => {
-                self.negative_streak >= required.get()
-            }
+            ClearPolicy::Consecutive { required } => self.negative_streak >= required.get(),
         }
     }
 
@@ -1253,17 +1209,12 @@ impl DriftDetector {
         }
     }
 
-    fn should_emit(
-        &self,
-        kind: DriftEventKind,
-        drift_observed: bool,
-    ) -> bool {
+    fn should_emit(&self, kind: DriftEventKind, drift_observed: bool) -> bool {
         match self.config.emission {
             EmissionPolicy::TransitionsOnly => {
                 matches!(
                     kind,
-                    DriftEventKind::DriftStarted
-                        | DriftEventKind::DriftCleared
+                    DriftEventKind::DriftStarted | DriftEventKind::DriftCleared
                 )
             }
 
@@ -1274,10 +1225,7 @@ impl DriftDetector {
     }
 }
 
-fn validate_positive_finite(
-    value: f64,
-    name: &'static str,
-) -> Result<(), DriftError> {
+fn validate_positive_finite(value: f64, name: &'static str) -> Result<(), DriftError> {
     if !value.is_finite() || value <= 0.0 {
         return Err(DriftError::InvalidConfiguration(name));
     }
@@ -1289,10 +1237,7 @@ fn validate_positive_finite(
 mod tests {
     use super::*;
 
-    fn detector(
-        config: DriftConfig,
-        baseline: DriftBaseline,
-    ) -> DriftDetector {
+    fn detector(config: DriftConfig, baseline: DriftBaseline) -> DriftDetector {
         DriftDetector::new_with_baseline(
             DriftDetectorId::new("test-detector").expect("valid id"),
             DriftMetricId::new("test.metric").expect("valid metric"),
@@ -1325,8 +1270,7 @@ mod tests {
             emission: EmissionPolicy::TransitionsOnly,
         };
 
-        let baseline =
-            DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
@@ -1338,10 +1282,7 @@ mod tests {
 
         let evaluation = result.expect("evaluation");
 
-        assert_eq!(
-            evaluation.kind,
-            DriftEventKind::DriftStarted
-        );
+        assert_eq!(evaluation.kind, DriftEventKind::DriftStarted);
         assert_eq!(evaluation.current_state, DriftState::Drifted);
         assert!(evaluation.drift_observed);
     }
@@ -1358,8 +1299,7 @@ mod tests {
             emission: EmissionPolicy::EveryEvaluation,
         };
 
-        let baseline =
-            DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
@@ -1387,24 +1327,19 @@ mod tests {
             emission: EmissionPolicy::TransitionsOnly,
         };
 
-        let baseline =
-            DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
-        assert!(
-            detector
-                .observe(observation(1, 12.0))
-                .expect("valid")
-                .is_none()
-        );
+        assert!(detector
+            .observe(observation(1, 12.0))
+            .expect("valid")
+            .is_none());
 
-        assert!(
-            detector
-                .observe(observation(2, 12.0))
-                .expect("valid")
-                .is_none()
-        );
+        assert!(detector
+            .observe(observation(2, 12.0))
+            .expect("valid")
+            .is_none());
 
         let event = detector
             .observe(observation(3, 12.0))
@@ -1429,8 +1364,7 @@ mod tests {
             emission: EmissionPolicy::TransitionsOnly,
         };
 
-        let baseline =
-            DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
@@ -1441,12 +1375,10 @@ mod tests {
 
         assert_eq!(start.kind, DriftEventKind::DriftStarted);
 
-        assert!(
-            detector
-                .observe(observation(2, 10.1))
-                .expect("valid")
-                .is_none()
-        );
+        assert!(detector
+            .observe(observation(2, 10.1))
+            .expect("valid")
+            .is_none());
 
         let cleared = detector
             .observe(observation(3, 10.1))
@@ -1469,8 +1401,7 @@ mod tests {
             emission: EmissionPolicy::TransitionsOnly,
         };
 
-        let baseline =
-            DriftBaseline::new(10, 1.0, 0.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(10, 1.0, 0.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
@@ -1503,24 +1434,19 @@ mod tests {
             emission: EmissionPolicy::EveryEvaluation,
         };
 
-        let baseline =
-            DriftBaseline::new(10, 1.0, 0.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(10, 1.0, 0.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
-        assert!(
-            detector
-                .observe(observation(1, 1.0))
-                .expect("valid")
-                .is_some()
-        );
+        assert!(detector
+            .observe(observation(1, 1.0))
+            .expect("valid")
+            .is_some());
 
-        assert!(
-            detector
-                .observe(observation(1, 1.0))
-                .expect("equal sequence is valid")
-                .is_some()
-        );
+        assert!(detector
+            .observe(observation(1, 1.0))
+            .expect("equal sequence is valid")
+            .is_some());
     }
 
     #[test]
@@ -1537,8 +1463,7 @@ mod tests {
             emission: EmissionPolicy::EveryEvaluation,
         };
 
-        let baseline =
-            DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
@@ -1565,8 +1490,7 @@ mod tests {
             emission: EmissionPolicy::EveryEvaluation,
         };
 
-        let baseline =
-            DriftBaseline::new(100, 10.0, 0.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(100, 10.0, 0.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
@@ -1593,17 +1517,13 @@ mod tests {
             emission: EmissionPolicy::EveryEvaluation,
         };
 
-        let baseline =
-            DriftBaseline::new(100, 10.0, 0.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(100, 10.0, 0.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
-        detector
-            .observe(observation(1, 12.0))
-            .expect("valid");
+        detector.observe(observation(1, 12.0)).expect("valid");
 
-        let baseline_after_drift =
-            detector.baseline().expect("baseline remains");
+        let baseline_after_drift = detector.baseline().expect("baseline remains");
 
         assert_eq!(baseline_after_drift.mean, 10.0);
     }
@@ -1622,17 +1542,13 @@ mod tests {
             emission: EmissionPolicy::EveryEvaluation,
         };
 
-        let baseline =
-            DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(100, 10.0, 1.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
-        detector
-            .observe(observation(1, 12.0))
-            .expect("valid");
+        detector.observe(observation(1, 12.0)).expect("valid");
 
-        let updated =
-            detector.baseline().expect("baseline remains");
+        let updated = detector.baseline().expect("baseline remains");
 
         assert!(updated.mean > 10.0);
     }
@@ -1658,26 +1574,20 @@ mod tests {
         )
         .expect("valid detector");
 
-        assert!(
-            detector
-                .observe(observation(1, 10.0))
-                .expect("valid")
-                .is_none()
-        );
+        assert!(detector
+            .observe(observation(1, 10.0))
+            .expect("valid")
+            .is_none());
 
-        assert!(
-            detector
-                .observe(observation(2, 10.0))
-                .expect("valid")
-                .is_none()
-        );
+        assert!(detector
+            .observe(observation(2, 10.0))
+            .expect("valid")
+            .is_none());
 
-        assert!(
-            detector
-                .observe(observation(3, 10.0))
-                .expect("valid")
-                .is_none()
-        );
+        assert!(detector
+            .observe(observation(3, 10.0))
+            .expect("valid")
+            .is_none());
 
         assert!(detector.baseline().is_some());
 
@@ -1701,8 +1611,7 @@ mod tests {
             emission: EmissionPolicy::EveryEvaluation,
         };
 
-        let baseline =
-            DriftBaseline::new(10, 0.0, 1.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(10, 0.0, 1.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
@@ -1710,9 +1619,7 @@ mod tests {
 
         detector
             .process_stream(
-                (0_u64..10_000).map(|sequence| {
-                    observation(sequence, 0.5)
-                }),
+                (0_u64..10_000).map(|sequence| observation(sequence, 0.5)),
                 |_| {
                     count += 1;
                 },
@@ -1734,14 +1641,11 @@ mod tests {
             emission: EmissionPolicy::TransitionsOnly,
         };
 
-        let baseline =
-            DriftBaseline::new(10, 0.0, 1.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(10, 0.0, 1.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 
-        detector
-            .observe(observation(1, 2.0))
-            .expect("valid");
+        detector.observe(observation(1, 2.0)).expect("valid");
 
         assert_eq!(detector.state(), DriftState::Drifted);
 
@@ -1764,8 +1668,7 @@ mod tests {
             emission: EmissionPolicy::TransitionsOnly,
         };
 
-        let baseline =
-            DriftBaseline::new(10, 0.0, 1.0).expect("valid baseline");
+        let baseline = DriftBaseline::new(10, 0.0, 1.0).expect("valid baseline");
 
         let mut detector = detector(config, baseline);
 

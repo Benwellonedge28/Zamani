@@ -192,7 +192,7 @@
 //! The repository's `NodeKind` architecture intentionally has a core and an
 //! extensible extension form, allowing future language constructs without
 //! coupling the native AST to a fixed computational technology. The pattern
-//! abstraction follows that same design principle. 
+//! abstraction follows that same design principle.
 //!
 //! ## Dependency boundary
 //!
@@ -449,10 +449,7 @@ impl fmt::Display for PatternError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidNodeKind { actual } => {
-                write!(
-                    formatter,
-                    "pattern has invalid AST node kind: {actual}"
-                )
+                write!(formatter, "pattern has invalid AST node kind: {actual}")
             }
 
             Self::SelfReferentialChild { child_index } => {
@@ -509,9 +506,7 @@ impl PatternValidationPolicy {
     /// Creates a policy with no pattern-local limits.
     #[must_use]
     pub const fn unrestricted() -> Self {
-        Self {
-            max_children: None,
-        }
+        Self { max_children: None }
     }
 
     /// Creates a policy with a caller-defined maximum number of direct
@@ -827,9 +822,7 @@ pub const fn kind_name() -> &'static str {
 ///
 /// No recursion is performed here.
 #[must_use]
-pub fn direct_children<'a>(
-    children: &'a [NodeId],
-) -> slice::Iter<'a, NodeId> {
+pub fn direct_children<'a>(children: &'a [NodeId]) -> slice::Iter<'a, NodeId> {
     children.iter()
 }
 
@@ -898,9 +891,7 @@ impl fmt::Display for PatternDiagnosticSummary {
         write!(
             formatter,
             "{} pattern {} at {}",
-            self.pattern_kind,
-            self.id,
-            self.span
+            self.pattern_kind, self.id, self.span
         )
     }
 }
@@ -912,19 +903,11 @@ mod tests {
     use crate::frontend::ast::node::metadata::NodeMetadata;
     use crate::frontend::ast::node::node::Node;
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::node::node_kind::{
-        CoreNodeKind,
-        NodeKind,
-    };
+    use crate::frontend::ast::node::node_kind::{CoreNodeKind, NodeKind};
     use crate::frontend::ast::node::source::Span;
 
     fn test_node(id: NodeId, kind: NodeKind) -> Node {
-        Node::new(
-            id,
-            kind,
-            Span::default(),
-            NodeMetadata::default(),
-        )
+        Node::new(id, kind, Span::default(), NodeMetadata::default())
     }
 
     #[test]
@@ -954,10 +937,7 @@ mod tests {
 
     #[test]
     fn core_pattern_kind_is_accepted() {
-        let node = test_node(
-            NodeId::new(1),
-            NodeKind::core(CoreNodeKind::Pattern),
-        );
+        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
 
         assert!(validate_pattern_node_kind(node.kind()).is_ok());
         assert!(is_pattern_node_kind(node.kind()));
@@ -976,10 +956,7 @@ mod tests {
 
     #[test]
     fn identifier_pattern_kind_is_accepted() {
-        let node = test_node(
-            NodeId::new(1),
-            NodeKind::core(CoreNodeKind::Identifier),
-        );
+        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Identifier));
 
         assert!(validate_pattern_node_kind(node.kind()).is_ok());
         assert!(is_pattern_node_kind(node.kind()));
@@ -987,10 +964,7 @@ mod tests {
 
     #[test]
     fn literal_pattern_kind_is_accepted() {
-        let node = test_node(
-            NodeId::new(1),
-            NodeKind::core(CoreNodeKind::Literal),
-        );
+        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Literal));
 
         assert!(validate_pattern_node_kind(node.kind()).is_ok());
         assert!(is_pattern_node_kind(node.kind()));
@@ -998,11 +972,8 @@ mod tests {
 
     #[test]
     fn extension_pattern_kind_is_accepted() {
-        let kind = NodeKind::extension(
-            "zamani.test",
-            "custom-pattern",
-        )
-        .expect("test extension kind should be valid");
+        let kind = NodeKind::extension("zamani.test", "custom-pattern")
+            .expect("test extension kind should be valid");
 
         assert!(validate_pattern_node_kind(&kind).is_ok());
         assert!(is_pattern_node_kind(&kind));
@@ -1010,39 +981,25 @@ mod tests {
 
     #[test]
     fn unrelated_core_kind_is_rejected() {
-        let node = test_node(
-            NodeId::new(1),
-            NodeKind::core(CoreNodeKind::ForStatement),
-        );
+        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::ForStatement));
 
         let result = validate_pattern_node_kind(node.kind());
 
-        assert!(matches!(
-            result,
-            Err(PatternError::InvalidNodeKind { .. })
-        ));
+        assert!(matches!(result, Err(PatternError::InvalidNodeKind { .. })));
     }
 
     #[test]
     fn invalid_default_child_is_rejected() {
-        let node = test_node(
-            NodeId::new(1),
-            NodeKind::core(CoreNodeKind::Pattern),
-        );
+        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
 
         let children = [NodeId::default()];
 
-        let result = validate_pattern_structure(
-            &node,
-            &children,
-            PatternValidationPolicy::unrestricted(),
-        );
+        let result =
+            validate_pattern_structure(&node, &children, PatternValidationPolicy::unrestricted());
 
         assert_eq!(
             result,
-            Err(PatternError::InvalidChildReference {
-                child_index: 0,
-            })
+            Err(PatternError::InvalidChildReference { child_index: 0 })
         );
     }
 
@@ -1050,83 +1007,52 @@ mod tests {
     fn self_referential_child_is_rejected() {
         let node_id = NodeId::new(7);
 
-        let node = test_node(
-            node_id,
-            NodeKind::core(CoreNodeKind::Pattern),
-        );
+        let node = test_node(node_id, NodeKind::core(CoreNodeKind::Pattern));
 
         let children = [node_id];
 
-        let result = validate_pattern_structure(
-            &node,
-            &children,
-            PatternValidationPolicy::unrestricted(),
-        );
+        let result =
+            validate_pattern_structure(&node, &children, PatternValidationPolicy::unrestricted());
 
         assert_eq!(
             result,
-            Err(PatternError::SelfReferentialChild {
-                child_index: 0,
-            })
+            Err(PatternError::SelfReferentialChild { child_index: 0 })
         );
     }
 
     #[test]
     fn valid_children_are_accepted() {
-        let node = test_node(
-            NodeId::new(1),
-            NodeKind::core(CoreNodeKind::Pattern),
-        );
+        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
 
-        let children = [
-            NodeId::new(2),
-            NodeId::new(3),
-            NodeId::new(4),
-        ];
+        let children = [NodeId::new(2), NodeId::new(3), NodeId::new(4)];
 
-        assert!(
-            validate_pattern_structure(
-                &node,
-                &children,
-                PatternValidationPolicy::unrestricted(),
-            )
-            .is_ok()
-        );
+        assert!(validate_pattern_structure(
+            &node,
+            &children,
+            PatternValidationPolicy::unrestricted(),
+        )
+        .is_ok());
     }
 
     #[test]
     fn unrestricted_policy_allows_arbitrary_child_count() {
-        let node = test_node(
-            NodeId::new(1),
-            NodeKind::core(CoreNodeKind::Pattern),
-        );
+        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
 
-        let children: Vec<NodeId> = (2..=1025)
-            .map(NodeId::new)
-            .collect();
+        let children: Vec<NodeId> = (2..=1025).map(NodeId::new).collect();
 
-        assert!(
-            validate_pattern_structure(
-                &node,
-                &children,
-                PatternValidationPolicy::unrestricted(),
-            )
-            .is_ok()
-        );
+        assert!(validate_pattern_structure(
+            &node,
+            &children,
+            PatternValidationPolicy::unrestricted(),
+        )
+        .is_ok());
     }
 
     #[test]
     fn explicit_child_limit_is_enforced() {
-        let node = test_node(
-            NodeId::new(1),
-            NodeKind::core(CoreNodeKind::Pattern),
-        );
+        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
 
-        let children = [
-            NodeId::new(2),
-            NodeId::new(3),
-            NodeId::new(4),
-        ];
+        let children = [NodeId::new(2), NodeId::new(3), NodeId::new(4)];
 
         let result = validate_pattern_structure(
             &node,
@@ -1146,17 +1072,12 @@ mod tests {
 
     #[test]
     fn direct_child_helpers_are_non_recursive() {
-        let children = [
-            NodeId::new(2),
-            NodeId::new(3),
-            NodeId::new(4),
-        ];
+        let children = [NodeId::new(2), NodeId::new(3), NodeId::new(4)];
 
         assert_eq!(direct_child_count(&children), 3);
         assert!(!has_no_direct_children(&children));
 
-        let collected: Vec<NodeId> =
-            direct_children(&children).copied().collect();
+        let collected: Vec<NodeId> = direct_children(&children).copied().collect();
 
         assert_eq!(collected, children);
     }
@@ -1167,34 +1088,23 @@ mod tests {
 
         assert_eq!(direct_child_count(&children), 0);
         assert!(has_no_direct_children(&children));
-        assert_eq!(
-            direct_children(&children).count(),
-            0
-        );
+        assert_eq!(direct_children(&children).count(), 0);
     }
 
     #[test]
     fn validation_does_not_resolve_graph_references() {
-        let node = test_node(
-            NodeId::new(1),
-            NodeKind::core(CoreNodeKind::Pattern),
-        );
+        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
 
         // These IDs do not have to exist in the current local test fixture.
         // Graph-wide validation is responsible for reference resolution.
-        let children = [
-            NodeId::new(100),
-            NodeId::new(200),
-        ];
+        let children = [NodeId::new(100), NodeId::new(200)];
 
-        assert!(
-            validate_pattern_structure(
-                &node,
-                &children,
-                PatternValidationPolicy::unrestricted(),
-            )
-            .is_ok()
-        );
+        assert!(validate_pattern_structure(
+            &node,
+            &children,
+            PatternValidationPolicy::unrestricted(),
+        )
+        .is_ok());
     }
 
     #[test]
@@ -1219,11 +1129,8 @@ mod tests {
 
     #[test]
     fn extension_kind_is_not_a_closed_world_failure() {
-        let kind = NodeKind::extension(
-            "future.domain",
-            "resource-pattern",
-        )
-        .expect("future extension kind should be representable");
+        let kind = NodeKind::extension("future.domain", "resource-pattern")
+            .expect("future extension kind should be representable");
 
         assert!(is_pattern_node_kind(&kind));
     }
@@ -1234,12 +1141,8 @@ mod tests {
             PatternError::InvalidNodeKind {
                 actual: NodeKind::core(CoreNodeKind::ForStatement),
             },
-            PatternError::SelfReferentialChild {
-                child_index: 0,
-            },
-            PatternError::InvalidChildReference {
-                child_index: 1,
-            },
+            PatternError::SelfReferentialChild { child_index: 0 },
+            PatternError::InvalidChildReference { child_index: 1 },
             PatternError::LimitExceeded {
                 limit: "max_children",
                 actual: 3,
@@ -1254,10 +1157,7 @@ mod tests {
 
     #[test]
     fn diagnostic_summary_is_source_level_only() {
-        let node = test_node(
-            NodeId::new(9),
-            NodeKind::core(CoreNodeKind::Pattern),
-        );
+        let node = test_node(NodeId::new(9), NodeKind::core(CoreNodeKind::Pattern));
 
         // Construct a minimal test implementation through a local wrapper.
         struct TestPattern {
@@ -1324,22 +1224,12 @@ mod tests {
         }
 
         let pattern = TestPattern {
-            node: test_node(
-                NodeId::new(1),
-                NodeKind::core(CoreNodeKind::Pattern),
-            ),
-            children: vec![
-                NodeId::new(2),
-                NodeId::new(3),
-            ],
+            node: test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern)),
+            children: vec![NodeId::new(2), NodeId::new(3)],
         };
 
-        assert!(
-            pattern
-                .validate_pattern(
-                    PatternValidationPolicy::unrestricted()
-                )
-                .is_ok()
-        );
+        assert!(pattern
+            .validate_pattern(PatternValidationPolicy::unrestricted())
+            .is_ok());
     }
 }

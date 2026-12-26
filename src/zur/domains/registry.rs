@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -277,21 +276,17 @@ impl ProviderEntry {
     ///
     /// Only interfaces implemented by the provider's canonical
     /// execution contract are indexed.
-    fn new(
-        provider: Arc<dyn DomainProvider>,
-    ) -> ZurResult<(ProviderId, Self)> {
+    fn new(provider: Arc<dyn DomainProvider>) -> ZurResult<(ProviderId, Self)> {
         provider.validate_domain_integration()?;
 
-        let provider_id =
-            provider.descriptor().id().clone();
+        let provider_id = provider.descriptor().id().clone();
 
-        let implemented_interfaces =
-            provider
-                .execution_contract()
-                .interfaces()
-                .iter()
-                .map(|interface| interface.id().clone())
-                .collect::<BTreeSet<_>>();
+        let implemented_interfaces = provider
+            .execution_contract()
+            .interfaces()
+            .iter()
+            .map(|interface| interface.id().clone())
+            .collect::<BTreeSet<_>>();
 
         let mut domains = BTreeSet::new();
         let mut interface_keys = BTreeSet::new();
@@ -305,24 +300,17 @@ impl ProviderEntry {
 
             for interface in descriptor.interfaces() {
                 if implemented_interfaces.contains(interface) {
-                    interface_keys.insert((
-                        domain.clone(),
-                        interface.clone(),
-                    ));
+                    interface_keys.insert((domain.clone(), interface.clone()));
                 }
             }
         }
 
         if domains.is_empty() {
-            return Err(
-                registry_error(
-                    ZurError::invalid_input(
-                        "a domain provider must declare at least one domain",
-                    ),
-                    "prepare_registration",
-                    Some(&provider_id),
-                ),
-            );
+            return Err(registry_error(
+                ZurError::invalid_input("a domain provider must declare at least one domain"),
+                "prepare_registration",
+                Some(&provider_id),
+            ));
         }
 
         Ok((
@@ -350,14 +338,9 @@ impl ProviderEntry {
 struct RegistryState {
     providers: BTreeMap<ProviderId, ProviderEntry>,
 
-    providers_by_domain:
-        BTreeMap<Domain, BTreeSet<ProviderId>>,
+    providers_by_domain: BTreeMap<Domain, BTreeSet<ProviderId>>,
 
-    providers_by_domain_interface:
-        BTreeMap<
-            (Domain, ProviderInterfaceId),
-            BTreeSet<ProviderId>,
-        >,
+    providers_by_domain_interface: BTreeMap<(Domain, ProviderInterfaceId), BTreeSet<ProviderId>>,
 }
 
 impl RegistryState {
@@ -370,17 +353,11 @@ impl RegistryState {
         entry: ProviderEntry,
     ) -> ZurResult<ProviderRegistration> {
         if self.providers.contains_key(&provider_id) {
-            return Err(
-                registry_error(
-                    ZurError::compatibility(
-                        format!(
-                            "provider {provider_id} is already registered"
-                        ),
-                    ),
-                    "register",
-                    Some(&provider_id),
-                ),
-            );
+            return Err(registry_error(
+                ZurError::compatibility(format!("provider {provider_id} is already registered")),
+                "register",
+                Some(&provider_id),
+            ));
         }
 
         let domains = entry.domains.iter().cloned().collect::<Vec<_>>();
@@ -410,17 +387,12 @@ impl RegistryState {
     /// Removes a provider and all indexes derived from its descriptors.
     ///
     /// The caller must hold the registry write lock.
-    fn remove(
-        &mut self,
-        provider_id: &ProviderId,
-    ) -> Option<Arc<dyn DomainProvider>> {
+    fn remove(&mut self, provider_id: &ProviderId) -> Option<Arc<dyn DomainProvider>> {
         let entry = self.providers.remove(provider_id)?;
 
         for domain in &entry.domains {
             let remove_domain_key =
-                if let Some(providers) =
-                    self.providers_by_domain.get_mut(domain)
-                {
+                if let Some(providers) = self.providers_by_domain.get_mut(domain) {
                     providers.remove(provider_id);
                     providers.is_empty()
                 } else {
@@ -434,9 +406,7 @@ impl RegistryState {
 
         for key in &entry.interface_keys {
             let remove_interface_key =
-                if let Some(providers) =
-                    self.providers_by_domain_interface.get_mut(key)
-                {
+                if let Some(providers) = self.providers_by_domain_interface.get_mut(key) {
                     providers.remove(provider_id);
                     providers.is_empty()
                 } else {
@@ -506,18 +476,9 @@ impl DomainProviderRegistry {
     /// - the provider has no domain descriptors;
     /// - the provider identity is already registered;
     /// - the registry lock has been poisoned.
-    pub fn register(
-        &self,
-        provider: Arc<dyn DomainProvider>,
-    ) -> ZurResult<ProviderRegistration> {
-        let (provider_id, entry) =
-            ProviderEntry::new(provider).map_err(|error| {
-                registry_error(
-                    error,
-                    "register",
-                    None,
-                )
-            })?;
+    pub fn register(&self, provider: Arc<dyn DomainProvider>) -> ZurResult<ProviderRegistration> {
+        let (provider_id, entry) = ProviderEntry::new(provider)
+            .map_err(|error| registry_error(error, "register", None))?;
 
         let mut state = self.write_state()?;
 
@@ -557,10 +518,7 @@ impl DomainProviderRegistry {
     ///
     /// A successful lookup proves registry membership only.
     #[must_use]
-    pub fn get(
-        &self,
-        provider_id: &ProviderId,
-    ) -> ZurResult<Option<Arc<dyn DomainProvider>>> {
+    pub fn get(&self, provider_id: &ProviderId) -> ZurResult<Option<Arc<dyn DomainProvider>>> {
         let state = self.read_state()?;
 
         Ok(state
@@ -576,15 +534,10 @@ impl DomainProviderRegistry {
     /// The returned references do not imply provider availability,
     /// capability availability, feasibility, or resource reservation.
     #[must_use]
-    pub fn providers_for_domain(
-        &self,
-        domain: &Domain,
-    ) -> ZurResult<Vec<Arc<dyn DomainProvider>>> {
+    pub fn providers_for_domain(&self, domain: &Domain) -> ZurResult<Vec<Arc<dyn DomainProvider>>> {
         let state = self.read_state()?;
 
-        let Some(provider_ids) =
-            state.providers_by_domain.get(domain)
-        else {
+        let Some(provider_ids) = state.providers_by_domain.get(domain) else {
             return Ok(Vec::new());
         };
 
@@ -619,9 +572,7 @@ impl DomainProviderRegistry {
 
         let key = (domain.clone(), interface.clone());
 
-        let Some(provider_ids) =
-            state.providers_by_domain_interface.get(&key)
-        else {
+        let Some(provider_ids) = state.providers_by_domain_interface.get(&key) else {
             return Ok(Vec::new());
         };
 
@@ -640,10 +591,7 @@ impl DomainProviderRegistry {
     ///
     /// Results are ordered by canonical provider identity.
     #[must_use]
-    pub fn provider_ids_for_domain(
-        &self,
-        domain: &Domain,
-    ) -> ZurResult<Vec<ProviderId>> {
+    pub fn provider_ids_for_domain(&self, domain: &Domain) -> ZurResult<Vec<ProviderId>> {
         let state = self.read_state()?;
 
         Ok(state
@@ -675,10 +623,7 @@ impl DomainProviderRegistry {
 
     /// Returns whether this registry contains a provider identity.
     #[must_use]
-    pub fn contains_provider(
-        &self,
-        provider_id: &ProviderId,
-    ) -> ZurResult<bool> {
+    pub fn contains_provider(&self, provider_id: &ProviderId) -> ZurResult<bool> {
         let state = self.read_state()?;
 
         Ok(state.providers.contains_key(provider_id))
@@ -688,10 +633,7 @@ impl DomainProviderRegistry {
     ///
     /// This does not establish that a provider is currently available.
     #[must_use]
-    pub fn contains_domain(
-        &self,
-        domain: &Domain,
-    ) -> ZurResult<bool> {
+    pub fn contains_domain(&self, domain: &Domain) -> ZurResult<bool> {
         let state = self.read_state()?;
 
         Ok(state.providers_by_domain.contains_key(domain))
@@ -726,9 +668,7 @@ impl DomainProviderRegistry {
     fn read_state(&self) -> ZurResult<RwLockReadGuard<'_, RegistryState>> {
         self.state.read().map_err(|_| {
             registry_error(
-                ZurError::internal(
-                    "domain-provider registry read lock is poisoned",
-                ),
+                ZurError::internal("domain-provider registry read lock is poisoned"),
                 "read",
                 None,
             )
@@ -739,9 +679,7 @@ impl DomainProviderRegistry {
     fn write_state(&self) -> ZurResult<RwLockWriteGuard<'_, RegistryState>> {
         self.state.write().map_err(|_| {
             registry_error(
-                ZurError::internal(
-                    "domain-provider registry write lock is poisoned",
-                ),
+                ZurError::internal("domain-provider registry write lock is poisoned"),
                 "write",
                 None,
             )
@@ -760,10 +698,7 @@ impl Default for DomainProviderRegistry {
 // ============================================================================
 
 impl fmt::Debug for DomainProviderRegistry {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.read_state() {
             Ok(state) => formatter
                 .debug_struct("DomainProviderRegistry")
@@ -794,14 +729,10 @@ fn registry_error(
     operation: &'static str,
     provider_id: Option<&ProviderId>,
 ) -> ZurError {
-    let error = error
-        .with_component(COMPONENT)
-        .with_operation(operation);
+    let error = error.with_component(COMPONENT).with_operation(operation);
 
     match provider_id {
-        Some(provider_id) => {
-            error.with_provider(provider_id.to_string())
-        }
+        Some(provider_id) => error.with_provider(provider_id.to_string()),
         None => error,
     }
 }
@@ -819,25 +750,23 @@ mod tests {
         let registry = DomainProviderRegistry::new();
 
         assert_eq!(
-            registry.provider_count().expect("registry read must succeed"),
+            registry
+                .provider_count()
+                .expect("registry read must succeed"),
             0,
         );
 
-        assert!(
-            registry.is_empty().expect("registry read must succeed"),
-        );
+        assert!(registry.is_empty().expect("registry read must succeed"),);
     }
 
     #[test]
     fn empty_registry_has_no_domains() {
         let registry = DomainProviderRegistry::default();
 
-        assert!(
-            registry
-                .registered_domains()
-                .expect("registry read must succeed")
-                .is_empty(),
-        );
+        assert!(registry
+            .registered_domains()
+            .expect("registry read must succeed")
+            .is_empty(),);
     }
 
     #[test]
@@ -845,69 +774,48 @@ mod tests {
         let registry = DomainProviderRegistry::new();
 
         let provider_id =
-            ProviderId::new("org.example.unknown")
-                .expect("provider identity must be valid");
+            ProviderId::new("org.example.unknown").expect("provider identity must be valid");
 
-        assert!(
-            registry
-                .get(&provider_id)
-                .expect("registry read must succeed")
-                .is_none(),
-        );
+        assert!(registry
+            .get(&provider_id)
+            .expect("registry read must succeed")
+            .is_none(),);
     }
 
     #[test]
     fn unknown_domain_lookup_returns_empty_results() {
         let registry = DomainProviderRegistry::new();
 
-        let domain = Domain::new(
-            "zamani",
-            "future_domain",
-        )
-        .expect("domain identity must be valid");
+        let domain = Domain::new("zamani", "future_domain").expect("domain identity must be valid");
 
-        assert!(
-            registry
-                .providers_for_domain(&domain)
-                .expect("registry read must succeed")
-                .is_empty(),
-        );
+        assert!(registry
+            .providers_for_domain(&domain)
+            .expect("registry read must succeed")
+            .is_empty(),);
 
-        assert!(
-            registry
-                .provider_ids_for_domain(&domain)
-                .expect("registry read must succeed")
-                .is_empty(),
-        );
+        assert!(registry
+            .provider_ids_for_domain(&domain)
+            .expect("registry read must succeed")
+            .is_empty(),);
     }
 
     #[test]
     fn unknown_domain_interface_lookup_returns_empty_results() {
         let registry = DomainProviderRegistry::new();
 
-        let domain = Domain::new(
-            "zamani",
-            "future_domain",
-        )
-        .expect("domain identity must be valid");
+        let domain = Domain::new("zamani", "future_domain").expect("domain identity must be valid");
 
-        let interface = ProviderInterfaceId::new(
-            "future.domain.execution",
-        )
-        .expect("interface identity must be valid");
+        let interface = ProviderInterfaceId::new("future.domain.execution")
+            .expect("interface identity must be valid");
 
-        assert!(
-            registry
-                .providers_for_domain_interface(&domain, &interface)
-                .expect("registry read must succeed")
-                .is_empty(),
-        );
+        assert!(registry
+            .providers_for_domain_interface(&domain, &interface)
+            .expect("registry read must succeed")
+            .is_empty(),);
 
-        assert!(
-            !registry
-                .contains_domain_interface(&domain, &interface)
-                .expect("registry read must succeed"),
-        );
+        assert!(!registry
+            .contains_domain_interface(&domain, &interface)
+            .expect("registry read must succeed"),);
     }
 
     #[test]
@@ -922,15 +830,10 @@ mod tests {
 
     #[test]
     fn provider_registration_receipt_preserves_identity_and_domains() {
-        let domain = Domain::new(
-            "zamani",
-            "classical",
-        )
-        .expect("domain identity must be valid");
+        let domain = Domain::new("zamani", "classical").expect("domain identity must be valid");
 
         let provider_id =
-            ProviderId::new("org.example.classical")
-                .expect("provider identity must be valid");
+            ProviderId::new("org.example.classical").expect("provider identity must be valid");
 
         let receipt = ProviderRegistration {
             provider_id: provider_id.clone(),
@@ -944,31 +847,26 @@ mod tests {
 
     #[test]
     fn registry_state_removes_empty_domain_indexes() {
-        let domain = Domain::new(
-            "zamani",
-            "classical",
-        )
-        .expect("domain identity must be valid");
+        let domain = Domain::new("zamani", "classical").expect("domain identity must be valid");
 
-        let interface = ProviderInterfaceId::new(
-            "zamani.classical.execution",
-        )
-        .expect("interface identity must be valid");
+        let interface = ProviderInterfaceId::new("zamani.classical.execution")
+            .expect("interface identity must be valid");
 
         let provider_id =
-            ProviderId::new("org.example.classical")
-                .expect("provider identity must be valid");
+            ProviderId::new("org.example.classical").expect("provider identity must be valid");
 
         let mut state = RegistryState::default();
 
         // The test exercises the index-cleanup rule independently
         // of a provider implementation.
-        state.providers_by_domain
+        state
+            .providers_by_domain
             .entry(domain.clone())
             .or_default()
             .insert(provider_id.clone());
 
-        state.providers_by_domain_interface
+        state
+            .providers_by_domain_interface
             .entry((domain.clone(), interface.clone()))
             .or_default()
             .insert(provider_id.clone());
@@ -1000,9 +898,7 @@ mod tests {
         };
 
         if interface_is_empty {
-            state
-                .providers_by_domain_interface
-                .remove(&interface_key);
+            state.providers_by_domain_interface.remove(&interface_key);
         }
 
         assert!(state.providers_by_domain.is_empty());

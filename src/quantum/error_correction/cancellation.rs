@@ -161,8 +161,7 @@ impl CancellationMetadata {
 // Shared state
 // ============================================================================
 
-type CancellationCallback =
-    Arc<dyn Fn(CancellationReason) + Send + Sync + 'static>;
+type CancellationCallback = Arc<dyn Fn(CancellationReason) + Send + Sync + 'static>;
 
 struct CancellationState {
     cancelled: AtomicBool,
@@ -191,14 +190,8 @@ impl fmt::Debug for CancellationState {
             .len();
 
         f.debug_struct("CancellationState")
-            .field(
-                "cancelled",
-                &self.cancelled.load(Ordering::Acquire),
-            )
-            .field(
-                "generation",
-                &self.generation.load(Ordering::Acquire),
-            )
+            .field("cancelled", &self.cancelled.load(Ordering::Acquire))
+            .field("generation", &self.generation.load(Ordering::Acquire))
             .field("metadata", &metadata)
             .field("callback_count", &callback_count)
             .finish()
@@ -256,11 +249,9 @@ impl CancellationState {
         for callback in callbacks {
             let callback_reason = reason.clone();
 
-            let _ = std::panic::catch_unwind(
-                std::panic::AssertUnwindSafe(|| {
-                    callback(callback_reason);
-                }),
-            );
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                callback(callback_reason);
+            }));
         }
 
         true
@@ -301,11 +292,9 @@ impl CancellationState {
         };
 
         if let Some(reason) = immediate_reason {
-            let _ = std::panic::catch_unwind(
-                std::panic::AssertUnwindSafe(|| {
-                    callback(reason);
-                }),
-            );
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                callback(reason);
+            }));
         }
     }
 }
@@ -487,9 +476,7 @@ impl CancellationToken {
             .deadline
             .is_some_and(|deadline| Instant::now() >= deadline)
         {
-            let _ = self
-                .state
-                .cancel(CancellationReason::DeadlineExceeded);
+            let _ = self.state.cancel(CancellationReason::DeadlineExceeded);
 
             return true;
         }
@@ -510,9 +497,7 @@ impl CancellationToken {
             .is_some_and(|deadline| Instant::now() >= deadline)
             && !self.state.is_cancelled()
         {
-            let _ = self
-                .state
-                .cancel(CancellationReason::DeadlineExceeded);
+            let _ = self.state.cancel(CancellationReason::DeadlineExceeded);
         }
 
         self.state.reason()
@@ -550,9 +535,7 @@ impl CancellationToken {
             return Ok(());
         }
 
-        let reason = self
-            .reason()
-            .unwrap_or(CancellationReason::Requested);
+        let reason = self.reason().unwrap_or(CancellationReason::Requested);
 
         Err(QecError::cancelled(format!(
             "QEC operation cancelled: {reason}"
@@ -658,9 +641,7 @@ impl ChildCancellation {
     pub fn new(parent: CancellationToken) -> Self {
         let source = CancellationSource::new();
 
-        let token = source
-            .token()
-            .with_parent(parent.clone());
+        let token = source.token().with_parent(parent.clone());
 
         Self {
             parent,
@@ -770,10 +751,7 @@ impl CancellationBudget {
     pub fn check(&self, token: &CancellationToken) -> QecResult<()> {
         token.check()?;
 
-        let current = self
-            .checks
-            .fetch_add(1, Ordering::AcqRel)
-            .saturating_add(1);
+        let current = self.checks.fetch_add(1, Ordering::AcqRel).saturating_add(1);
 
         if let Some(limit) = self.maximum_checks {
             if current > limit {
@@ -874,9 +852,7 @@ impl CancellationPoller {
     pub fn poll(&mut self, token: &CancellationToken) -> QecResult<()> {
         let iteration = self.iterations;
 
-        self.iterations = self
-            .iterations
-            .saturating_add(1);
+        self.iterations = self.iterations.saturating_add(1);
 
         if self.policy.should_poll(iteration, self.last_poll) {
             token.check()?;
@@ -936,10 +912,7 @@ impl CancellationGuard {
     }
 
     /// Creates a guard with an explicit drop reason.
-    pub fn with_reason(
-        source: CancellationSource,
-        reason: CancellationReason,
-    ) -> Self {
+    pub fn with_reason(source: CancellationSource, reason: CancellationReason) -> Self {
         Self {
             source,
             cancel_on_drop: true,
@@ -959,17 +932,14 @@ impl CancellationGuard {
 
     /// Explicitly cancels the guarded operation.
     pub fn cancel(&self) -> bool {
-        self.source
-            .cancel_with_reason(self.reason.clone())
+        self.source.cancel_with_reason(self.reason.clone())
     }
 }
 
 impl Drop for CancellationGuard {
     fn drop(&mut self) {
         if self.cancel_on_drop {
-            let _ = self
-                .source
-                .cancel_with_reason(self.reason.clone());
+            let _ = self.source.cancel_with_reason(self.reason.clone());
         }
     }
 }
@@ -983,10 +953,7 @@ impl Drop for CancellationGuard {
 /// A cancellation check occurs both before and after the operation. This
 /// prevents an operation that completed after cancellation from being reported
 /// as successful.
-pub fn run_cancellable<T, F>(
-    token: &CancellationToken,
-    operation: F,
-) -> QecResult<T>
+pub fn run_cancellable<T, F>(token: &CancellationToken, operation: F) -> QecResult<T>
 where
     F: FnOnce(&CancellationToken) -> QecResult<T>,
 {
@@ -1041,9 +1008,7 @@ where
 
     while !handle.is_finished() {
         if started.elapsed() >= wait {
-            let _ = source.cancel_with_reason(
-                CancellationReason::DeadlineExceeded,
-            );
+            let _ = source.cancel_with_reason(CancellationReason::DeadlineExceeded);
 
             return Err(QecError::cancelled(
                 "worker did not terminate within the configured \
@@ -1098,9 +1063,7 @@ mod tests {
 
         source.cancel();
 
-        let error = token
-            .check()
-            .expect_err("cancelled token must fail");
+        let error = token.check().expect_err("cancelled token must fail");
 
         assert!(error.is_cancellation());
         assert_eq!(error.code(), "QEC-CANCEL-001");
@@ -1110,14 +1073,9 @@ mod tests {
     fn custom_reason_is_preserved() {
         let source = CancellationSource::new();
 
-        source.cancel_with_reason(
-            CancellationReason::SchedulerShutdown,
-        );
+        source.cancel_with_reason(CancellationReason::SchedulerShutdown);
 
-        assert_eq!(
-            source.reason(),
-            Some(CancellationReason::SchedulerShutdown)
-        );
+        assert_eq!(source.reason(), Some(CancellationReason::SchedulerShutdown));
     }
 
     #[test]
@@ -1131,25 +1089,17 @@ mod tests {
             .expect("metadata must exist after cancellation");
 
         assert_eq!(metadata.generation(), 1);
-        assert_eq!(
-            metadata.reason(),
-            &CancellationReason::Requested
-        );
+        assert_eq!(metadata.reason(), &CancellationReason::Requested);
     }
 
     #[test]
     fn deadline_materializes_local_cancellation() {
-        let token = CancellationToken::with_timeout(
-            Duration::from_millis(1),
-        );
+        let token = CancellationToken::with_timeout(Duration::from_millis(1));
 
         thread::sleep(Duration::from_millis(5));
 
         assert!(token.is_cancelled());
-        assert_eq!(
-            token.reason(),
-            Some(CancellationReason::DeadlineExceeded)
-        );
+        assert_eq!(token.reason(), Some(CancellationReason::DeadlineExceeded));
         assert!(token.generation() >= 1);
     }
 
@@ -1158,15 +1108,10 @@ mod tests {
         let parent = CancellationSource::new();
         let child = parent.token().child();
 
-        parent.cancel_with_reason(
-            CancellationReason::SchedulerShutdown,
-        );
+        parent.cancel_with_reason(CancellationReason::SchedulerShutdown);
 
         assert!(child.is_cancelled());
-        assert_eq!(
-            child.reason(),
-            Some(CancellationReason::ParentCancelled)
-        );
+        assert_eq!(child.reason(), Some(CancellationReason::ParentCancelled));
 
         assert!(child.check().is_err());
     }
@@ -1184,20 +1129,11 @@ mod tests {
 
     #[test]
     fn deadline_never_extends() {
-        let token = CancellationToken::with_timeout(
-            Duration::from_secs(1),
-        );
+        let token = CancellationToken::with_timeout(Duration::from_secs(1));
 
-        let shortened = token.with_timeout_from_now(
-            Duration::from_millis(1),
-        );
+        let shortened = token.with_timeout_from_now(Duration::from_millis(1));
 
-        assert!(
-            shortened
-                .remaining()
-                .expect("deadline must exist")
-                <= Duration::from_millis(1)
-        );
+        assert!(shortened.remaining().expect("deadline must exist") <= Duration::from_millis(1));
     }
 
     #[test]
@@ -1289,8 +1225,7 @@ mod tests {
         let source = CancellationSource::new();
         let token = source.token();
 
-        let mut poller =
-            CancellationPoller::new(PollingPolicy::EVERY_ITERATION);
+        let mut poller = CancellationPoller::new(PollingPolicy::EVERY_ITERATION);
 
         assert!(poller.poll(&token).is_ok());
         assert!(poller.poll(&token).is_ok());
@@ -1303,8 +1238,7 @@ mod tests {
         let source = CancellationSource::new();
         let token = source.token();
 
-        let value = run_cancellable(&token, |_| Ok(42))
-            .expect("operation should succeed");
+        let value = run_cancellable(&token, |_| Ok(42)).expect("operation should succeed");
 
         assert_eq!(value, 42);
     }
@@ -1330,10 +1264,7 @@ mod tests {
         }
 
         assert!(source.is_cancelled());
-        assert_eq!(
-            source.reason(),
-            Some(CancellationReason::Superseded)
-        );
+        assert_eq!(source.reason(), Some(CancellationReason::Superseded));
     }
 
     #[test]

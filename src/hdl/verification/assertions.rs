@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -467,13 +466,9 @@ pub struct AssertionValidationResult {
 }
 
 impl AssertionValidationResult {
-    fn from_diagnostics(
-        mut diagnostics: Vec<AssertionDiagnostic>,
-        complete: bool,
-    ) -> Self {
+    fn from_diagnostics(mut diagnostics: Vec<AssertionDiagnostic>, complete: bool) -> Self {
         diagnostics.sort_by(|a, b| {
-            (&a.location, &a.code, &a.message)
-                .cmp(&(&b.location, &b.code, &b.message))
+            (&a.location, &a.code, &a.message).cmp(&(&b.location, &b.code, &b.message))
         });
 
         let has_error = diagnostics
@@ -593,28 +588,15 @@ pub fn validate_assertions<E: AssertionEnvironment>(
     validate_assertion_labels(&program.assertions, &mut diagnostics);
 
     for assertion in &program.assertions {
-        validate_assertion(
-            assertion,
-            &properties_by_id,
-            environment,
-            &mut diagnostics,
-        );
+        validate_assertion(assertion, &properties_by_id, environment, &mut diagnostics);
     }
 
     for property in &program.properties {
-        validate_property_references(
-            property,
-            &properties_by_id,
-            environment,
-            &mut diagnostics,
-        );
+        validate_property_references(property, &properties_by_id, environment, &mut diagnostics);
     }
 
-    let dependency_result = validate_property_dependencies(
-        &program.properties,
-        &properties_by_id,
-        limits,
-    );
+    let dependency_result =
+        validate_property_dependencies(&program.properties, &properties_by_id, limits);
     diagnostics.extend(dependency_result.diagnostics);
     complete &= dependency_result.complete;
 
@@ -657,7 +639,10 @@ fn index_properties<'a>(
             ));
         }
 
-        by_name.entry(property.name.as_str()).or_default().push(property);
+        by_name
+            .entry(property.name.as_str())
+            .or_default()
+            .push(property);
     }
 
     for (name, declarations) in by_name {
@@ -811,8 +796,7 @@ fn validate_assertion<E: AssertionEnvironment>(
             continue;
         }
 
-        if matches!(qualifier.name.as_str(), "clock" | "disable")
-            && qualifier.arguments.len() != 1
+        if matches!(qualifier.name.as_str(), "clock" | "disable") && qualifier.arguments.len() != 1
         {
             diagnostics.push(AssertionDiagnostic::error(
                 AssertionDiagnosticCode::InvalidQualifier,
@@ -833,11 +817,11 @@ fn validate_assertion<E: AssertionEnvironment>(
 
         for argument in &qualifier.arguments {
             record_expression_check(
-                environment.check_qualifier_expression(
-                    &qualifier.name,
-                    &argument.value,
-                ),
-                argument.location.clone().or_else(|| qualifier.location.clone()),
+                environment.check_qualifier_expression(&qualifier.name, &argument.value),
+                argument
+                    .location
+                    .clone()
+                    .or_else(|| qualifier.location.clone()),
                 "qualifier expression",
                 diagnostics,
             );
@@ -867,13 +851,11 @@ fn validate_assertion<E: AssertionEnvironment>(
                     // The property is supplied by an outer scope or imported
                     // package. The canonical resolver owns its signature.
                 }
-                PropertyResolution::Missing => diagnostics.push(
-                    AssertionDiagnostic::error(
-                        AssertionDiagnosticCode::UnknownProperty,
-                        format!("unknown property identity `{property_id}`"),
-                        assertion.location.clone(),
-                    ),
-                ),
+                PropertyResolution::Missing => diagnostics.push(AssertionDiagnostic::error(
+                    AssertionDiagnosticCode::UnknownProperty,
+                    format!("unknown property identity `{property_id}`"),
+                    assertion.location.clone(),
+                )),
                 PropertyResolution::Incomplete { message } => {
                     diagnostics.push(AssertionDiagnostic::warning(
                         AssertionDiagnosticCode::IncompleteAnalysis,
@@ -905,7 +887,10 @@ fn validate_arguments<E: AssertionEnvironment>(
                 diagnostics.push(AssertionDiagnostic::error(
                     AssertionDiagnosticCode::InvalidPropertyReference,
                     "named argument cannot have an empty name",
-                    argument.location.clone().or_else(|| fallback_location.clone()),
+                    argument
+                        .location
+                        .clone()
+                        .or_else(|| fallback_location.clone()),
                 ));
             }
 
@@ -913,20 +898,29 @@ fn validate_arguments<E: AssertionEnvironment>(
                 diagnostics.push(AssertionDiagnostic::error(
                     AssertionDiagnosticCode::DuplicateNamedArgument,
                     format!("named argument `{name}` is supplied more than once"),
-                    argument.location.clone().or_else(|| fallback_location.clone()),
+                    argument
+                        .location
+                        .clone()
+                        .or_else(|| fallback_location.clone()),
                 ));
             }
         } else if saw_named {
             diagnostics.push(AssertionDiagnostic::error(
                 AssertionDiagnosticCode::PositionalAfterNamedArgument,
                 "a positional argument cannot follow a named argument",
-                argument.location.clone().or_else(|| fallback_location.clone()),
+                argument
+                    .location
+                    .clone()
+                    .or_else(|| fallback_location.clone()),
             ));
         }
 
         record_expression_check(
             environment.check_argument(&argument.value),
-            argument.location.clone().or_else(|| fallback_location.clone()),
+            argument
+                .location
+                .clone()
+                .or_else(|| fallback_location.clone()),
             "verification argument",
             diagnostics,
         );
@@ -998,23 +992,21 @@ fn validate_property_references<E: AssertionEnvironment>(
             ),
             None => match environment.resolve_property(&reference.property) {
                 PropertyResolution::Found => {}
-                PropertyResolution::Missing => diagnostics.push(
-                    AssertionDiagnostic::error(
-                        AssertionDiagnosticCode::UnknownProperty,
-                        format!(
-                            "property `{}` references unknown property `{}`",
-                            property.name, reference.property
-                        ),
-                        reference.location.clone(),
+                PropertyResolution::Missing => diagnostics.push(AssertionDiagnostic::error(
+                    AssertionDiagnosticCode::UnknownProperty,
+                    format!(
+                        "property `{}` references unknown property `{}`",
+                        property.name, reference.property
                     ),
-                ),
-                PropertyResolution::Incomplete { message } => diagnostics.push(
-                    AssertionDiagnostic::warning(
+                    reference.location.clone(),
+                )),
+                PropertyResolution::Incomplete { message } => {
+                    diagnostics.push(AssertionDiagnostic::warning(
                         AssertionDiagnosticCode::IncompleteAnalysis,
                         format!("property dependency lookup incomplete: {message}"),
                         reference.location.clone(),
-                    ),
-                ),
+                    ))
+                }
             },
         }
     }
@@ -1242,9 +1234,13 @@ mod tests {
             Self {
                 expressions: BTreeMap::new(),
                 properties: BTreeSet::new(),
-                qualifiers: ["clock".to_owned(), "disable".to_owned(), "metadata".to_owned()]
-                    .into_iter()
-                    .collect(),
+                qualifiers: [
+                    "clock".to_owned(),
+                    "disable".to_owned(),
+                    "metadata".to_owned(),
+                ]
+                .into_iter()
+                .collect(),
             }
         }
     }
@@ -1323,7 +1319,10 @@ mod tests {
     #[test]
     fn duplicate_assertion_id_is_rejected() {
         let program = AssertionProgram {
-            assertions: vec![assertion("assertion-1", "expr-a"), assertion("assertion-1", "expr-b")],
+            assertions: vec![
+                assertion("assertion-1", "expr-a"),
+                assertion("assertion-1", "expr-b"),
+            ],
             properties: Vec::new(),
         };
 
@@ -1354,11 +1353,7 @@ mod tests {
             properties: Vec::new(),
         };
 
-        let result = validate_assertions(
-            &program,
-            &environment,
-            &AssertionLimits::default(),
-        );
+        let result = validate_assertions(&program, &environment, &AssertionLimits::default());
 
         assert_eq!(result.status, AssertionValidationStatus::ValidUnproven);
         assert!(result.diagnostics.iter().any(|diagnostic| {
@@ -1406,9 +1401,10 @@ mod tests {
         );
 
         assert_eq!(result.status, AssertionValidationStatus::Invalid);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == AssertionDiagnosticCode::RecursiveProperty
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == AssertionDiagnosticCode::RecursiveProperty }));
     }
 
     #[test]

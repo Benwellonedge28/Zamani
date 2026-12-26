@@ -591,18 +591,7 @@ impl fmt::Display for HealthCheck {
 ///
 /// The type is deliberately independent of `SystemTime` so health records can
 /// be transported between machines and providers.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct HealthTimestamp {
     nanos_since_epoch: u64,
 }
@@ -641,12 +630,8 @@ impl HealthTimestamp {
     ///
     /// A timestamp in the future has age zero rather than producing a negative
     /// duration.
-    pub const fn age_since(
-        self,
-        now: HealthTimestamp,
-    ) -> u64 {
-        now.as_unix_nanos()
-            .saturating_sub(self.as_unix_nanos())
+    pub const fn age_since(self, now: HealthTimestamp) -> u64 {
+        now.as_unix_nanos().saturating_sub(self.as_unix_nanos())
     }
 }
 
@@ -679,17 +664,9 @@ impl HealthTarget {
         let provider_id = provider_id.into();
         let target_id = target_id.into();
 
-        validate_identifier(
-            "provider_id",
-            &provider_id,
-            MAX_PROVIDER_ID_LENGTH,
-        )?;
+        validate_identifier("provider_id", &provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
-        validate_identifier(
-            "target_id",
-            &target_id,
-            MAX_TARGET_ID_LENGTH,
-        )?;
+        validate_identifier("target_id", &target_id, MAX_TARGET_ID_LENGTH)?;
 
         Ok(Self {
             provider_id,
@@ -733,14 +710,7 @@ impl HealthDiagnostic {
         severity: HealthSeverity,
         message: impl Into<String>,
     ) -> Result<Self, HealthError> {
-        Self::with_details(
-            code,
-            severity,
-            message,
-            None,
-            None,
-            false,
-        )
+        Self::with_details(code, severity, message, None, None, false)
     }
 
     /// Creates a fully specified diagnostic.
@@ -755,11 +725,7 @@ impl HealthDiagnostic {
         let code = code.into();
         let message = message.into();
 
-        validate_identifier(
-            "diagnostic_code",
-            &code,
-            MAX_DIAGNOSTIC_CODE_LENGTH,
-        )?;
+        validate_identifier("diagnostic_code", &code, MAX_DIAGNOSTIC_CODE_LENGTH)?;
 
         if message.trim().is_empty() {
             return Err(HealthError::EmptyField {
@@ -790,11 +756,7 @@ impl HealthDiagnostic {
         }
 
         if let Some(value) = provider_code.as_deref() {
-            validate_identifier(
-                "provider_code",
-                value,
-                MAX_DIAGNOSTIC_CODE_LENGTH,
-            )?;
+            validate_identifier("provider_code", value, MAX_DIAGNOSTIC_CODE_LENGTH)?;
 
             reject_secret_like_text(value)?;
         }
@@ -919,11 +881,7 @@ impl HealthObservation {
     }
 
     /// Returns true when this observation is older than `maximum_age_ns`.
-    pub const fn is_stale(
-        &self,
-        now: HealthTimestamp,
-        maximum_age_ns: u64,
-    ) -> bool {
+    pub const fn is_stale(&self, now: HealthTimestamp, maximum_age_ns: u64) -> bool {
         self.observed_at.age_since(now) > maximum_age_ns
     }
 }
@@ -945,10 +903,7 @@ pub struct HealthFreshnessPolicy {
 
 impl HealthFreshnessPolicy {
     /// Creates a freshness policy.
-    pub const fn new(
-        maximum_age_ns: u64,
-        stale_is_blocking: bool,
-    ) -> Self {
+    pub const fn new(maximum_age_ns: u64, stale_is_blocking: bool) -> Self {
         Self {
             maximum_age_ns,
             stale_is_blocking,
@@ -957,26 +912,17 @@ impl HealthFreshnessPolicy {
 
     /// Policy requiring observations to be no older than one minute.
     pub const fn one_minute() -> Self {
-        Self::new(
-            60 * NANOS_PER_SECOND,
-            true,
-        )
+        Self::new(60 * NANOS_PER_SECOND, true)
     }
 
     /// Policy requiring observations to be no older than five minutes.
     pub const fn five_minutes() -> Self {
-        Self::new(
-            5 * 60 * NANOS_PER_SECOND,
-            true,
-        )
+        Self::new(5 * 60 * NANOS_PER_SECOND, true)
     }
 
     /// Policy requiring observations to be no older than one hour.
     pub const fn one_hour() -> Self {
-        Self::new(
-            60 * 60 * NANOS_PER_SECOND,
-            true,
-        )
+        Self::new(60 * 60 * NANOS_PER_SECOND, true)
     }
 
     /// Validates the policy.
@@ -1047,10 +993,7 @@ impl HealthReport {
     ///
     /// Empty reports are intentionally `Unknown`; callers must add actual
     /// observations before treating health as authoritative.
-    pub fn empty(
-        target: HealthTarget,
-        generated_at: HealthTimestamp,
-    ) -> Self {
+    pub fn empty(target: HealthTarget, generated_at: HealthTimestamp) -> Self {
         Self {
             schema_id: HEALTH_SCHEMA_ID.to_owned(),
             schema_version: HEALTH_SCHEMA_VERSION,
@@ -1189,27 +1132,17 @@ impl HealthReport {
     }
 
     /// Returns one observation.
-    pub fn observation(
-        &self,
-        check: HealthCheck,
-    ) -> Option<&HealthObservation> {
+    pub fn observation(&self, check: HealthCheck) -> Option<&HealthObservation> {
         self.observations.get(&check)
     }
 
     /// Returns the age of the newest observation.
-    pub const fn age_ns(
-        &self,
-        now: HealthTimestamp,
-    ) -> u64 {
+    pub const fn age_ns(&self, now: HealthTimestamp) -> u64 {
         self.observed_at.age_since(now)
     }
 
     /// Returns whether this entire report is stale according to a policy.
-    pub const fn is_stale(
-        &self,
-        now: HealthTimestamp,
-        policy: HealthFreshnessPolicy,
-    ) -> bool {
+    pub const fn is_stale(&self, now: HealthTimestamp, policy: HealthFreshnessPolicy) -> bool {
         self.age_ns(now) > policy.maximum_age_ns
     }
 
@@ -1261,9 +1194,7 @@ impl HealthReport {
 
         validate_metadata_entry(&key, &value)?;
 
-        if self.metadata.len() >= MAX_METADATA_FIELDS
-            && !self.metadata.contains_key(&key)
-        {
+        if self.metadata.len() >= MAX_METADATA_FIELDS && !self.metadata.contains_key(&key) {
             return Err(HealthError::MetadataLimitExceeded {
                 requested: self.metadata.len() + 1,
                 maximum: MAX_METADATA_FIELDS,
@@ -1336,9 +1267,7 @@ impl HealthPolicy {
 
         Self {
             required_checks,
-            allow_degraded: BTreeSet::from([
-                HealthCheck::ProviderService,
-            ]),
+            allow_degraded: BTreeSet::from([HealthCheck::ProviderService]),
             unknown_is_blocking: false,
             stale_is_blocking: false,
             freshness: HealthFreshnessPolicy::one_hour(),
@@ -1350,8 +1279,7 @@ impl HealthPolicy {
     /// Benchmarking itself remains outside this module. This policy merely
     /// describes the health evidence required before a benchmark may execute.
     pub fn benchmarking() -> Self {
-        let mut required_checks = HealthPolicy::production()
-            .required_checks;
+        let mut required_checks = HealthPolicy::production().required_checks;
 
         required_checks.insert(HealthCheck::Calibration);
         required_checks.insert(HealthCheck::Timing);
@@ -1366,11 +1294,7 @@ impl HealthPolicy {
     }
 
     /// Evaluates a report against this policy.
-    pub fn evaluate(
-        &self,
-        report: &HealthReport,
-        now: HealthTimestamp,
-    ) -> HealthEvaluation {
+    pub fn evaluate(&self, report: &HealthReport, now: HealthTimestamp) -> HealthEvaluation {
         let mut diagnostics = Vec::new();
 
         if report.is_stale(now, self.freshness) {
@@ -1383,10 +1307,7 @@ impl HealthPolicy {
                         HealthSeverity::Warning
                     },
                     "health report is older than the permitted freshness window",
-                    Some(
-                        "refresh the target health report before proceeding"
-                            .to_owned(),
-                    ),
+                    Some("refresh the target health report before proceeding".to_owned()),
                     None,
                     true,
                 )
@@ -1405,10 +1326,7 @@ impl HealthPolicy {
                             } else {
                                 HealthSeverity::Warning
                             },
-                            format!(
-                                "required health check `{}` is missing",
-                                check.as_str()
-                            ),
+                            format!("required health check `{}` is missing", check.as_str()),
                             Some(
                                 "perform the required health check before \
                                  proceeding"
@@ -1421,61 +1339,55 @@ impl HealthPolicy {
                     );
                 }
 
-                Some(observation) => {
-                    match observation.status {
-                        HealthStatus::Healthy => {}
+                Some(observation) => match observation.status {
+                    HealthStatus::Healthy => {}
 
-                        HealthStatus::Degraded
-                            if self.allow_degraded.contains(check) => {}
+                    HealthStatus::Degraded if self.allow_degraded.contains(check) => {}
 
-                        HealthStatus::Unknown => {
-                            diagnostics.push(
-                                HealthDiagnostic::with_details(
-                                    "health.check_unknown",
-                                    if self.unknown_is_blocking {
-                                        HealthSeverity::Critical
-                                    } else {
-                                        HealthSeverity::Warning
-                                    },
-                                    format!(
-                                        "required health check `{}` is unknown",
-                                        check.as_str()
-                                    ),
-                                    Some(
-                                        "obtain an authoritative health \
+                    HealthStatus::Unknown => {
+                        diagnostics.push(
+                            HealthDiagnostic::with_details(
+                                "health.check_unknown",
+                                if self.unknown_is_blocking {
+                                    HealthSeverity::Critical
+                                } else {
+                                    HealthSeverity::Warning
+                                },
+                                format!("required health check `{}` is unknown", check.as_str()),
+                                Some(
+                                    "obtain an authoritative health \
                                          observation"
-                                            .to_owned(),
-                                    ),
-                                    None,
-                                    true,
-                                )
-                                .expect("static health diagnostic must be valid"),
-                            );
-                        }
-
-                        status => {
-                            diagnostics.push(
-                                HealthDiagnostic::with_details(
-                                    "health.check_unhealthy",
-                                    HealthSeverity::Critical,
-                                    format!(
-                                        "required health check `{}` is `{}`",
-                                        check.as_str(),
-                                        status.as_str()
-                                    ),
-                                    Some(
-                                        "resolve the reported health issue \
-                                         before execution"
-                                            .to_owned(),
-                                    ),
-                                    None,
-                                    status != HealthStatus::Retired,
-                                )
-                                .expect("static health diagnostic must be valid"),
-                            );
-                        }
+                                        .to_owned(),
+                                ),
+                                None,
+                                true,
+                            )
+                            .expect("static health diagnostic must be valid"),
+                        );
                     }
-                }
+
+                    status => {
+                        diagnostics.push(
+                            HealthDiagnostic::with_details(
+                                "health.check_unhealthy",
+                                HealthSeverity::Critical,
+                                format!(
+                                    "required health check `{}` is `{}`",
+                                    check.as_str(),
+                                    status.as_str()
+                                ),
+                                Some(
+                                    "resolve the reported health issue \
+                                         before execution"
+                                        .to_owned(),
+                                ),
+                                None,
+                                status != HealthStatus::Retired,
+                            )
+                            .expect("static health diagnostic must be valid"),
+                        );
+                    }
+                },
             }
         }
 
@@ -1524,9 +1436,7 @@ impl HealthEvaluation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HealthError {
     /// Required field was empty.
-    EmptyField {
-        field: &'static str,
-    },
+    EmptyField { field: &'static str },
 
     /// Field exceeded its permitted size.
     FieldTooLong {
@@ -1536,40 +1446,25 @@ pub enum HealthError {
     },
 
     /// Identifier contains invalid characters/format.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// Health diagnostic appears to contain a secret.
-    SecretLikeData {
-        field: &'static str,
-    },
+    SecretLikeData { field: &'static str },
 
     /// Too many diagnostics.
-    DiagnosticLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    DiagnosticLimitExceeded { requested: usize, maximum: usize },
 
     /// Too many observations.
-    ObservationLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    ObservationLimitExceeded { requested: usize, maximum: usize },
 
     /// Too many metadata entries.
-    MetadataLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    MetadataLimitExceeded { requested: usize, maximum: usize },
 
     /// Empty report.
     EmptyReport,
 
     /// Same health check appeared more than once.
-    DuplicateCheck {
-        check: &'static str,
-    },
+    DuplicateCheck { check: &'static str },
 
     /// Observation belongs to another target.
     TargetMismatch,
@@ -1584,9 +1479,7 @@ pub enum HealthError {
     },
 
     /// Observation contains logically contradictory state.
-    InconsistentObservation {
-        message: &'static str,
-    },
+    InconsistentObservation { message: &'static str },
 
     /// Failed/unavailable state did not contain an explanation.
     MissingFailureDiagnostic,
@@ -1598,18 +1491,13 @@ pub enum HealthError {
     },
 
     /// Schema version is not supported.
-    UnsupportedSchemaVersion {
-        version: u16,
-    },
+    UnsupportedSchemaVersion { version: u16 },
 
     /// Freshness policy is invalid.
     InvalidFreshnessPolicy,
 
     /// Observation is stale.
-    StaleHealth {
-        age_ns: u64,
-        maximum_age_ns: u64,
-    },
+    StaleHealth { age_ns: u64, maximum_age_ns: u64 },
 
     /// System clock predates Unix epoch.
     ClockBeforeUnixEpoch,
@@ -1618,9 +1506,7 @@ pub enum HealthError {
     TimestampOverflow,
 
     /// Invalid metadata.
-    InvalidMetadata {
-        key: String,
-    },
+    InvalidMetadata { key: String },
 }
 
 impl fmt::Display for HealthError {
@@ -1646,16 +1532,10 @@ impl fmt::Display for HealthError {
             }
 
             Self::SecretLikeData { field } => {
-                write!(
-                    formatter,
-                    "{field} appears to contain secret-bearing data"
-                )
+                write!(formatter, "{field} appears to contain secret-bearing data")
             }
 
-            Self::DiagnosticLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::DiagnosticLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "health report contains {requested} diagnostics; \
@@ -1663,10 +1543,7 @@ impl fmt::Display for HealthError {
                 )
             }
 
-            Self::ObservationLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ObservationLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "health report contains {requested} observations; \
@@ -1674,10 +1551,7 @@ impl fmt::Display for HealthError {
                 )
             }
 
-            Self::MetadataLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::MetadataLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "health metadata contains {requested} entries; \
@@ -1686,9 +1560,7 @@ impl fmt::Display for HealthError {
             }
 
             Self::EmptyReport => {
-                formatter.write_str(
-                    "health report must contain at least one observation",
-                )
+                formatter.write_str("health report must contain at least one observation")
             }
 
             Self::DuplicateCheck { check } => {
@@ -1696,15 +1568,11 @@ impl fmt::Display for HealthError {
             }
 
             Self::TargetMismatch => {
-                formatter.write_str(
-                    "health observation belongs to a different target",
-                )
+                formatter.write_str("health observation belongs to a different target")
             }
 
             Self::ObservationKeyMismatch => {
-                formatter.write_str(
-                    "health observation map key does not match observation",
-                )
+                formatter.write_str("health observation map key does not match observation")
             }
 
             Self::InconsistentReportStatus { expected, actual } => {
@@ -1720,9 +1588,7 @@ impl fmt::Display for HealthError {
             }
 
             Self::MissingFailureDiagnostic => {
-                formatter.write_str(
-                    "failed or unavailable health state requires a diagnostic",
-                )
+                formatter.write_str("failed or unavailable health state requires a diagnostic")
             }
 
             Self::InvalidSchemaId { expected, actual } => {
@@ -1734,15 +1600,10 @@ impl fmt::Display for HealthError {
             }
 
             Self::UnsupportedSchemaVersion { version } => {
-                write!(
-                    formatter,
-                    "unsupported health schema version {version}"
-                )
+                write!(formatter, "unsupported health schema version {version}")
             }
 
-            Self::InvalidFreshnessPolicy => {
-                formatter.write_str("invalid health freshness policy")
-            }
+            Self::InvalidFreshnessPolicy => formatter.write_str("invalid health freshness policy"),
 
             Self::StaleHealth {
                 age_ns,
@@ -1755,13 +1616,9 @@ impl fmt::Display for HealthError {
                 )
             }
 
-            Self::ClockBeforeUnixEpoch => {
-                formatter.write_str("system clock is before Unix epoch")
-            }
+            Self::ClockBeforeUnixEpoch => formatter.write_str("system clock is before Unix epoch"),
 
-            Self::TimestampOverflow => {
-                formatter.write_str("health timestamp arithmetic overflow")
-            }
+            Self::TimestampOverflow => formatter.write_str("health timestamp arithmetic overflow"),
 
             Self::InvalidMetadata { key } => {
                 write!(formatter, "invalid health metadata key `{key}`")
@@ -1800,9 +1657,7 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_diagnostics(
-    diagnostics: &[HealthDiagnostic],
-) -> Result<(), HealthError> {
+fn validate_diagnostics(diagnostics: &[HealthDiagnostic]) -> Result<(), HealthError> {
     if diagnostics.len() > MAX_DIAGNOSTICS {
         return Err(HealthError::DiagnosticLimitExceeded {
             requested: diagnostics.len(),
@@ -1845,9 +1700,7 @@ fn validate_diagnostics(
     Ok(())
 }
 
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> Result<(), HealthError> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> Result<(), HealthError> {
     if metadata.len() > MAX_METADATA_FIELDS {
         return Err(HealthError::MetadataLimitExceeded {
             requested: metadata.len(),
@@ -1862,10 +1715,7 @@ fn validate_metadata(
     Ok(())
 }
 
-fn validate_metadata_entry(
-    key: &str,
-    value: &str,
-) -> Result<(), HealthError> {
+fn validate_metadata_entry(key: &str, value: &str) -> Result<(), HealthError> {
     if key.trim().is_empty() || key.len() > MAX_METADATA_KEY_LENGTH {
         return Err(HealthError::InvalidMetadata {
             key: key.to_owned(),
@@ -1923,9 +1773,7 @@ fn reject_secret_like_text(value: &str) -> Result<(), HealthError> {
     Ok(())
 }
 
-fn aggregate_status<'a, I>(
-    observations: I,
-) -> HealthStatus
+fn aggregate_status<'a, I>(observations: I) -> HealthStatus
 where
     I: IntoIterator<Item = &'a HealthObservation>,
 {
@@ -1947,9 +1795,7 @@ where
     status
 }
 
-fn aggregate_diagnostics<'a, I>(
-    observations: I,
-) -> Result<Vec<HealthDiagnostic>, HealthError>
+fn aggregate_diagnostics<'a, I>(observations: I) -> Result<Vec<HealthDiagnostic>, HealthError>
 where
     I: IntoIterator<Item = &'a HealthObservation>,
 {
@@ -1980,20 +1826,15 @@ mod tests {
     use super::*;
 
     fn target() -> HealthTarget {
-        HealthTarget::new(
-            "local",
-            "local://simulator/statevector",
-        )
-        .expect("test target must be valid")
+        HealthTarget::new("local", "local://simulator/statevector")
+            .expect("test target must be valid")
     }
 
     fn timestamp(value: u64) -> HealthTimestamp {
         HealthTimestamp::from_unix_nanos(value)
     }
 
-    fn healthy_observation(
-        check: HealthCheck,
-    ) -> HealthObservation {
+    fn healthy_observation(check: HealthCheck) -> HealthObservation {
         HealthObservation::new(
             target(),
             check,
@@ -2005,47 +1846,29 @@ mod tests {
 
     #[test]
     fn schema_constants_are_stable() {
-        assert_eq!(
-            HEALTH_SCHEMA_ID,
-            "zamani.quantum.hardware.health"
-        );
+        assert_eq!(HEALTH_SCHEMA_ID, "zamani.quantum.hardware.health");
         assert_eq!(HEALTH_SCHEMA_VERSION, 1);
     }
 
     #[test]
     fn health_status_order_is_deterministic() {
-        assert!(
-            HealthStatus::Healthy.severity_rank()
-                < HealthStatus::Degraded.severity_rank()
-        );
+        assert!(HealthStatus::Healthy.severity_rank() < HealthStatus::Degraded.severity_rank());
 
-        assert!(
-            HealthStatus::Degraded.severity_rank()
-                < HealthStatus::Failed.severity_rank()
-        );
+        assert!(HealthStatus::Degraded.severity_rank() < HealthStatus::Failed.severity_rank());
 
-        assert!(
-            HealthStatus::Failed.severity_rank()
-                < HealthStatus::Retired.severity_rank()
-        );
+        assert!(HealthStatus::Failed.severity_rank() < HealthStatus::Retired.severity_rank());
     }
 
     #[test]
     fn health_target_rejects_empty_provider() {
-        let result = HealthTarget::new(
-            "",
-            "device",
-        );
+        let result = HealthTarget::new("", "device");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn health_target_rejects_empty_target() {
-        let result = HealthTarget::new(
-            "provider",
-            "",
-        );
+        let result = HealthTarget::new("provider", "");
 
         assert!(result.is_err());
     }
@@ -2058,21 +1881,14 @@ mod tests {
             "authorization: Bearer abc123",
         );
 
-        assert!(matches!(
-            result,
-            Err(HealthError::SecretLikeData { .. })
-        ));
+        assert!(matches!(result, Err(HealthError::SecretLikeData { .. })));
     }
 
     #[test]
     fn healthy_observation_is_valid_without_diagnostics() {
-        let observation =
-            healthy_observation(HealthCheck::Reachability);
+        let observation = healthy_observation(HealthCheck::Reachability);
 
-        assert_eq!(
-            observation.status,
-            HealthStatus::Healthy
-        );
+        assert_eq!(observation.status, HealthStatus::Healthy);
     }
 
     #[test]
@@ -2084,20 +1900,14 @@ mod tests {
             timestamp(1_000_000_000),
         );
 
-        assert!(matches!(
-            result,
-            Err(HealthError::MissingFailureDiagnostic)
-        ));
+        assert!(matches!(result, Err(HealthError::MissingFailureDiagnostic)));
     }
 
     #[test]
     fn healthy_observation_rejects_error_diagnostic() {
-        let diagnostic = HealthDiagnostic::new(
-            "test.error",
-            HealthSeverity::Error,
-            "service is broken",
-        )
-        .expect("diagnostic must be valid");
+        let diagnostic =
+            HealthDiagnostic::new("test.error", HealthSeverity::Error, "service is broken")
+                .expect("diagnostic must be valid");
 
         let result = HealthObservation::with_details(
             target(),
@@ -2117,40 +1927,23 @@ mod tests {
 
     #[test]
     fn report_requires_observations() {
-        let report =
-            HealthReport::empty(
-                target(),
-                timestamp(1_000_000_000),
-            );
+        let report = HealthReport::empty(target(), timestamp(1_000_000_000));
 
-        assert!(matches!(
-            report.validate(),
-            Err(HealthError::EmptyReport)
-        ));
+        assert!(matches!(report.validate(), Err(HealthError::EmptyReport)));
     }
 
     #[test]
     fn report_aggregates_healthy_observations() {
         let observations = vec![
-            healthy_observation(
-                HealthCheck::Reachability,
-            ),
-            healthy_observation(
-                HealthCheck::Execution,
-            ),
+            healthy_observation(HealthCheck::Reachability),
+            healthy_observation(HealthCheck::Execution),
         ];
 
-        let report = HealthReport::from_observations(
-            target(),
-            timestamp(2_000_000_000),
-            observations,
-        )
-        .expect("report must be valid");
+        let report =
+            HealthReport::from_observations(target(), timestamp(2_000_000_000), observations)
+                .expect("report must be valid");
 
-        assert_eq!(
-            report.status,
-            HealthStatus::Healthy
-        );
+        assert_eq!(report.status, HealthStatus::Healthy);
 
         assert!(report.is_healthy());
         assert!(report.is_operational());
@@ -2165,34 +1958,25 @@ mod tests {
         )
         .expect("diagnostic must be valid");
 
-        let observation =
-            HealthObservation::with_details(
-                target(),
-                HealthCheck::Execution,
-                HealthStatus::Unavailable,
-                timestamp(1_000_000_000),
-                None,
-                vec![diagnostic],
-                BTreeMap::new(),
-            )
-            .expect("observation must be valid");
+        let observation = HealthObservation::with_details(
+            target(),
+            HealthCheck::Execution,
+            HealthStatus::Unavailable,
+            timestamp(1_000_000_000),
+            None,
+            vec![diagnostic],
+            BTreeMap::new(),
+        )
+        .expect("observation must be valid");
 
         let report = HealthReport::from_observations(
             target(),
             timestamp(2_000_000_000),
-            vec![
-                healthy_observation(
-                    HealthCheck::Reachability,
-                ),
-                observation,
-            ],
+            vec![healthy_observation(HealthCheck::Reachability), observation],
         )
         .expect("report must be valid");
 
-        assert_eq!(
-            report.status,
-            HealthStatus::Failed
-        );
+        assert_eq!(report.status, HealthStatus::Failed);
 
         assert!(!report.is_healthy());
         assert!(!report.is_operational());
@@ -2204,137 +1988,80 @@ mod tests {
             target(),
             timestamp(2_000_000_000),
             vec![
-                healthy_observation(
-                    HealthCheck::Reachability,
-                ),
-                healthy_observation(
-                    HealthCheck::Reachability,
-                ),
+                healthy_observation(HealthCheck::Reachability),
+                healthy_observation(HealthCheck::Reachability),
             ],
         );
 
-        assert!(matches!(
-            result,
-            Err(HealthError::DuplicateCheck { .. })
-        ));
+        assert!(matches!(result, Err(HealthError::DuplicateCheck { .. })));
     }
 
     #[test]
     fn report_rejects_mixed_targets() {
-        let other_target = HealthTarget::new(
-            "other-provider",
-            "other-device",
-        )
-        .expect("other target must be valid");
+        let other_target = HealthTarget::new("other-provider", "other-device")
+            .expect("other target must be valid");
 
-        let observation =
-            HealthObservation::new(
-                other_target,
-                HealthCheck::Execution,
-                HealthStatus::Healthy,
-                timestamp(1_000_000_000),
-            )
-            .expect("observation must be valid");
+        let observation = HealthObservation::new(
+            other_target,
+            HealthCheck::Execution,
+            HealthStatus::Healthy,
+            timestamp(1_000_000_000),
+        )
+        .expect("observation must be valid");
 
         let result =
-            HealthReport::from_observations(
-                target(),
-                timestamp(2_000_000_000),
-                vec![observation],
-            );
+            HealthReport::from_observations(target(), timestamp(2_000_000_000), vec![observation]);
 
-        assert!(matches!(
-            result,
-            Err(HealthError::TargetMismatch)
-        ));
+        assert!(matches!(result, Err(HealthError::TargetMismatch)));
     }
 
     #[test]
     fn freshness_detects_stale_report() {
-        let report =
-            HealthReport::from_observations(
-                target(),
-                timestamp(2_000_000_000),
-                vec![
-                    healthy_observation(
-                        HealthCheck::Reachability,
-                    ),
-                ],
-            )
-            .expect("report must be valid");
+        let report = HealthReport::from_observations(
+            target(),
+            timestamp(2_000_000_000),
+            vec![healthy_observation(HealthCheck::Reachability)],
+        )
+        .expect("report must be valid");
 
-        assert!(
-            report.is_stale(
-                timestamp(10_000_000_000),
-                1_000_000,
-            )
-        );
+        assert!(report.is_stale(timestamp(10_000_000_000), 1_000_000,));
     }
 
     #[test]
     fn freshness_accepts_recent_report() {
-        let report =
-            HealthReport::from_observations(
-                target(),
-                timestamp(2_000_000_000),
-                vec![
-                    healthy_observation(
-                        HealthCheck::Reachability,
-                    ),
-                ],
-            )
-            .expect("report must be valid");
+        let report = HealthReport::from_observations(
+            target(),
+            timestamp(2_000_000_000),
+            vec![healthy_observation(HealthCheck::Reachability)],
+        )
+        .expect("report must be valid");
 
-        assert!(
-            !report.is_stale(
-                timestamp(2_500_000_000),
-                1_000_000_000,
-            )
-        );
+        assert!(!report.is_stale(timestamp(2_500_000_000), 1_000_000_000,));
     }
 
     #[test]
     fn production_policy_requires_core_checks() {
         let policy = HealthPolicy::production();
 
-        assert!(
-            policy
-                .required_checks
-                .contains(&HealthCheck::Reachability)
-        );
+        assert!(policy.required_checks.contains(&HealthCheck::Reachability));
 
-        assert!(
-            policy
-                .required_checks
-                .contains(&HealthCheck::Execution)
-        );
+        assert!(policy.required_checks.contains(&HealthCheck::Execution));
 
-        assert!(
-            policy
-                .required_checks
-                .contains(&HealthCheck::ResultRetrieval)
-        );
+        assert!(policy
+            .required_checks
+            .contains(&HealthCheck::ResultRetrieval));
     }
 
     #[test]
     fn production_policy_rejects_missing_required_checks() {
-        let report =
-            HealthReport::from_observations(
-                target(),
-                timestamp(1_000_000_000),
-                vec![
-                    healthy_observation(
-                        HealthCheck::Reachability,
-                    ),
-                ],
-            )
-            .expect("report must be valid");
+        let report = HealthReport::from_observations(
+            target(),
+            timestamp(1_000_000_000),
+            vec![healthy_observation(HealthCheck::Reachability)],
+        )
+        .expect("report must be valid");
 
-        let evaluation =
-            HealthPolicy::production().evaluate(
-                &report,
-                timestamp(1_000_000_000),
-            );
+        let evaluation = HealthPolicy::production().evaluate(&report, timestamp(1_000_000_000));
 
         assert!(!evaluation.allowed);
         assert!(!evaluation.diagnostics.is_empty());
@@ -2342,29 +2069,18 @@ mod tests {
 
     #[test]
     fn discovery_policy_is_less_strict() {
-        let report =
-            HealthReport::from_observations(
-                target(),
-                timestamp(1_000_000_000),
-                vec![
-                    healthy_observation(
-                        HealthCheck::Reachability,
-                    ),
-                    healthy_observation(
-                        HealthCheck::ApiCompatibility,
-                    ),
-                    healthy_observation(
-                        HealthCheck::ProviderService,
-                    ),
-                ],
-            )
-            .expect("report must be valid");
+        let report = HealthReport::from_observations(
+            target(),
+            timestamp(1_000_000_000),
+            vec![
+                healthy_observation(HealthCheck::Reachability),
+                healthy_observation(HealthCheck::ApiCompatibility),
+                healthy_observation(HealthCheck::ProviderService),
+            ],
+        )
+        .expect("report must be valid");
 
-        let evaluation =
-            HealthPolicy::discovery().evaluate(
-                &report,
-                timestamp(1_000_000_000),
-            );
+        let evaluation = HealthPolicy::discovery().evaluate(&report, timestamp(1_000_000_000));
 
         assert!(evaluation.allowed);
     }
@@ -2373,53 +2089,27 @@ mod tests {
     fn benchmarking_policy_requires_calibration_and_timing() {
         let policy = HealthPolicy::benchmarking();
 
-        assert!(
-            policy
-                .required_checks
-                .contains(&HealthCheck::Calibration)
-        );
+        assert!(policy.required_checks.contains(&HealthCheck::Calibration));
 
-        assert!(
-            policy
-                .required_checks
-                .contains(&HealthCheck::Timing)
-        );
+        assert!(policy.required_checks.contains(&HealthCheck::Timing));
     }
 
     #[test]
     fn metadata_is_deterministically_ordered() {
-        let report =
-            HealthReport::from_observations(
-                target(),
-                timestamp(1_000_000_000),
-                vec![
-                    healthy_observation(
-                        HealthCheck::Reachability,
-                    ),
-                ],
-            )
-            .expect("report must be valid")
-            .with_metadata(
-                "z",
-                "last",
-            )
-            .expect("metadata must be valid")
-            .with_metadata(
-                "a",
-                "first",
-            )
-            .expect("metadata must be valid");
+        let report = HealthReport::from_observations(
+            target(),
+            timestamp(1_000_000_000),
+            vec![healthy_observation(HealthCheck::Reachability)],
+        )
+        .expect("report must be valid")
+        .with_metadata("z", "last")
+        .expect("metadata must be valid")
+        .with_metadata("a", "first")
+        .expect("metadata must be valid");
 
-        let keys: Vec<&String> =
-            report.metadata.keys().collect();
+        let keys: Vec<&String> = report.metadata.keys().collect();
 
-        assert_eq!(
-            keys,
-            vec![
-                &"a".to_owned(),
-                &"z".to_owned(),
-            ]
-        );
+        assert_eq!(keys, vec![&"a".to_owned(), &"z".to_owned(),]);
     }
 
     #[test]
@@ -2431,35 +2121,25 @@ mod tests {
         )
         .expect("diagnostic must be valid");
 
-        let failed =
-            HealthObservation::with_details(
-                target(),
-                HealthCheck::Execution,
-                HealthStatus::Failed,
-                timestamp(1_000_000_000),
-                None,
-                vec![diagnostic],
-                BTreeMap::new(),
-            )
-            .expect("observation must be valid");
+        let failed = HealthObservation::with_details(
+            target(),
+            HealthCheck::Execution,
+            HealthStatus::Failed,
+            timestamp(1_000_000_000),
+            None,
+            vec![diagnostic],
+            BTreeMap::new(),
+        )
+        .expect("observation must be valid");
 
-        let report =
-            HealthReport::from_observations(
-                target(),
-                timestamp(1_000_000_000),
-                vec![
-                    healthy_observation(
-                        HealthCheck::Reachability,
-                    ),
-                    failed,
-                ],
-            )
-            .expect("report must be valid");
+        let report = HealthReport::from_observations(
+            target(),
+            timestamp(1_000_000_000),
+            vec![healthy_observation(HealthCheck::Reachability), failed],
+        )
+        .expect("report must be valid");
 
-        assert_eq!(
-            report.unhealthy_checks(),
-            vec![HealthCheck::Execution]
-        );
+        assert_eq!(report.unhealthy_checks(), vec![HealthCheck::Execution]);
     }
 
     #[test]
@@ -2467,10 +2147,7 @@ mod tests {
         let future = timestamp(2_000);
         let now = timestamp(1_000);
 
-        assert_eq!(
-            future.age_since(now),
-            0
-        );
+        assert_eq!(future.age_since(now), 0);
     }
 
     #[test]
@@ -2478,24 +2155,15 @@ mod tests {
         let observation = timestamp(1_000);
         let now = timestamp(5_000);
 
-        assert_eq!(
-            observation.age_since(now),
-            4_000
-        );
+        assert_eq!(observation.age_since(now), 4_000);
     }
 
     #[test]
     fn health_check_order_is_stable() {
         let order = HealthCheck::canonical_order();
 
-        assert_eq!(
-            order.first().copied(),
-            Some(HealthCheck::Reachability)
-        );
+        assert_eq!(order.first().copied(), Some(HealthCheck::Reachability));
 
-        assert_eq!(
-            order.last().copied(),
-            Some(HealthCheck::Timing)
-        );
+        assert_eq!(order.last().copied(), Some(HealthCheck::Timing));
     }
 }

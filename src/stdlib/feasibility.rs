@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -189,11 +188,7 @@
 use core::fmt;
 use std::error::Error;
 
-use super::capability::{
-    CapabilityId,
-    CapabilitySnapshot,
-    CapabilityStatus,
-};
+use super::capability::{CapabilityId, CapabilitySnapshot, CapabilityStatus};
 
 // ============================================================================
 // FEASIBILITY STATUS
@@ -474,19 +469,13 @@ impl FeasibilityFinding {
 
     /// Attaches evidence while preserving the finding.
     #[must_use]
-    pub fn with_evidence(
-        mut self,
-        evidence: FeasibilityEvidence,
-    ) -> Self {
+    pub fn with_evidence(mut self, evidence: FeasibilityEvidence) -> Self {
         self.evidence.push(evidence);
         self
     }
 
     /// Attaches multiple evidence records in their supplied order.
-    pub fn extend_evidence(
-        &mut self,
-        evidence: impl IntoIterator<Item = FeasibilityEvidence>,
-    ) {
+    pub fn extend_evidence(&mut self, evidence: impl IntoIterator<Item = FeasibilityEvidence>) {
         self.evidence.extend(evidence);
     }
 
@@ -563,9 +552,7 @@ impl FeasibilityReport {
     ///
     /// The supplied order and duplicate findings are preserved.
     #[must_use]
-    pub fn from_findings(
-        findings: impl IntoIterator<Item = FeasibilityFinding>,
-    ) -> Self {
+    pub fn from_findings(findings: impl IntoIterator<Item = FeasibilityFinding>) -> Self {
         Self {
             findings: findings.into_iter().collect(),
         }
@@ -578,10 +565,7 @@ impl FeasibilityReport {
 
     /// Adds a finding and returns the updated report.
     #[must_use]
-    pub fn with_finding(
-        mut self,
-        finding: FeasibilityFinding,
-    ) -> Self {
+    pub fn with_finding(mut self, finding: FeasibilityFinding) -> Self {
         self.push(finding);
         self
     }
@@ -592,10 +576,7 @@ impl FeasibilityReport {
     }
 
     /// Appends findings from an iterator.
-    pub fn extend(
-        &mut self,
-        findings: impl IntoIterator<Item = FeasibilityFinding>,
-    ) {
+    pub fn extend(&mut self, findings: impl IntoIterator<Item = FeasibilityFinding>) {
         self.findings.extend(findings);
     }
 
@@ -618,9 +599,7 @@ impl FeasibilityReport {
     }
 
     /// Returns an iterator over findings in insertion order.
-    pub fn iter(
-        &self,
-    ) -> core::slice::Iter<'_, FeasibilityFinding> {
+    pub fn iter(&self) -> core::slice::Iter<'_, FeasibilityFinding> {
         self.findings.iter()
     }
 
@@ -711,25 +690,26 @@ impl FeasibilityReport {
     /// Returns whether the report contains any blocking finding.
     #[must_use]
     pub fn has_blocking_findings(&self) -> bool {
-        self.findings.iter().any(|finding| {
-            finding.impact().is_blocking()
-        })
+        self.findings
+            .iter()
+            .any(|finding| finding.impact().is_blocking())
     }
 
     /// Returns whether the report contains explicit unsupported findings.
     #[must_use]
     pub fn has_unsupported_findings(&self) -> bool {
-        self.findings.iter().any(|finding| {
-            finding.impact().is_unsupported()
-        })
+        self.findings
+            .iter()
+            .any(|finding| finding.impact().is_unsupported())
     }
 
     /// Returns whether the report requires additional evidence.
     #[must_use]
     pub fn needs_more_evidence(&self) -> bool {
-        self.findings.iter().any(|finding| {
-            finding.impact().is_unknown()
-        }) || self.is_empty()
+        self.findings
+            .iter()
+            .any(|finding| finding.impact().is_unknown())
+            || self.is_empty()
     }
 
     /// Returns whether the report contains at least one substantive finding.
@@ -737,9 +717,9 @@ impl FeasibilityReport {
     /// Advisory-only and empty reports are not complete assessments.
     #[must_use]
     pub fn has_substantive_findings(&self) -> bool {
-        self.findings.iter().any(|finding| {
-            !finding.impact().is_advisory()
-        })
+        self.findings
+            .iter()
+            .any(|finding| !finding.impact().is_advisory())
     }
 
     /// Returns whether every recorded assessment is decisive.
@@ -751,17 +731,12 @@ impl FeasibilityReport {
     /// decisive negative assessments.
     #[must_use]
     pub fn is_complete(&self) -> bool {
-        !self.is_empty()
-            && self.has_substantive_findings()
-            && !self.needs_more_evidence()
+        !self.is_empty() && self.has_substantive_findings() && !self.needs_more_evidence()
     }
 
     /// Counts findings having the specified impact.
     #[must_use]
-    pub fn count_impact(
-        &self,
-        impact: FeasibilityImpact,
-    ) -> usize {
+    pub fn count_impact(&self, impact: FeasibilityImpact) -> usize {
         self.findings
             .iter()
             .filter(|finding| finding.impact() == impact)
@@ -773,8 +748,7 @@ impl FeasibilityReport {
     /// Findings with equal sort keys retain their relative insertion order.
     #[must_use]
     pub fn canonicalized(&self) -> Vec<&FeasibilityFinding> {
-        let mut findings: Vec<&FeasibilityFinding> =
-            self.findings.iter().collect();
+        let mut findings: Vec<&FeasibilityFinding> = self.findings.iter().collect();
 
         findings.sort_by(|left, right| {
             left.category()
@@ -854,20 +828,14 @@ impl FeasibilityReport {
                         ),
                     };
 
-                    let mut finding = FeasibilityFinding::new(
-                        category,
-                        Some(subject),
-                        impact,
-                        message,
-                    )?;
+                    let mut finding =
+                        FeasibilityFinding::new(category, Some(subject), impact, message)?;
 
                     for evidence in state.evidence() {
-                        finding.extend_evidence([
-                            FeasibilityEvidence::new(
-                                evidence.source(),
-                                evidence.description(),
-                            )?,
-                        ]);
+                        finding.extend_evidence([FeasibilityEvidence::new(
+                            evidence.source(),
+                            evidence.description(),
+                        )?]);
                     }
 
                     report.push(finding);
@@ -914,10 +882,7 @@ impl fmt::Display for FeasibilityError {
                 )
             }
             Self::ControlCharacter(field) => {
-                write!(
-                    formatter,
-                    "{field} must not contain control characters"
-                )
+                write!(formatter, "{field} must not contain control characters")
             }
         }
     }
@@ -929,10 +894,7 @@ impl Error for FeasibilityError {}
 // INTERNAL VALIDATION
 // ============================================================================
 
-fn validate_text(
-    value: &str,
-    field: &'static str,
-) -> Result<(), FeasibilityError> {
+fn validate_text(value: &str, field: &'static str) -> Result<(), FeasibilityError> {
     if value.trim().is_empty() {
         return Err(FeasibilityError::EmptyField(field));
     }
@@ -979,38 +941,22 @@ mod tests {
     use super::*;
 
     use crate::stdlib::capability::{
-        Capability,
-        CapabilityEvidence,
-        CapabilityKind,
-        CapabilityState,
+        Capability, CapabilityEvidence, CapabilityKind, CapabilityState,
     };
 
-    fn finding(
-        category: &str,
-        impact: FeasibilityImpact,
-    ) -> FeasibilityFinding {
-        FeasibilityFinding::new(
-            category,
-            None,
-            impact,
-            "test assessment",
-        )
-        .expect("test finding should be valid")
+    fn finding(category: &str, impact: FeasibilityImpact) -> FeasibilityFinding {
+        FeasibilityFinding::new(category, None, impact, "test assessment")
+            .expect("test finding should be valid")
     }
 
     fn capability_id(value: &str) -> CapabilityId {
-        CapabilityId::new(value)
-            .expect("test capability identity should be valid")
+        CapabilityId::new(value).expect("test capability identity should be valid")
     }
 
-    fn capability_state(
-        id: &str,
-        status: CapabilityStatus,
-    ) -> CapabilityState {
+    fn capability_state(id: &str, status: CapabilityStatus) -> CapabilityState {
         let capability = Capability::new(
             capability_id(id),
-            CapabilityKind::new("computational")
-                .expect("test capability kind should be valid"),
+            CapabilityKind::new("computational").expect("test capability kind should be valid"),
         );
 
         CapabilityState::new(capability, status)
@@ -1050,10 +996,7 @@ mod tests {
                 "requirement.satisfied",
                 FeasibilityImpact::Satisfied,
             ))
-            .with_finding(finding(
-                "constraint.violated",
-                FeasibilityImpact::Blocking,
-            ));
+            .with_finding(finding("constraint.violated", FeasibilityImpact::Blocking));
 
         assert_eq!(report.status(), FeasibilityStatus::Infeasible);
         assert!(report.blocks_acceptance());
@@ -1062,11 +1005,10 @@ mod tests {
 
     #[test]
     fn explicit_unsupported_finding_is_not_unknown() {
-        let report = FeasibilityReport::new()
-            .with_finding(finding(
-                "domain.unsupported",
-                FeasibilityImpact::Unsupported,
-            ));
+        let report = FeasibilityReport::new().with_finding(finding(
+            "domain.unsupported",
+            FeasibilityImpact::Unsupported,
+        ));
 
         assert_eq!(report.status(), FeasibilityStatus::Unsupported);
         assert!(report.is_unsupported());
@@ -1080,10 +1022,7 @@ mod tests {
                 "requirement.satisfied",
                 FeasibilityImpact::Satisfied,
             ))
-            .with_finding(finding(
-                "resource.unknown",
-                FeasibilityImpact::Unknown,
-            ));
+            .with_finding(finding("resource.unknown", FeasibilityImpact::Unknown));
 
         assert_eq!(report.status(), FeasibilityStatus::Unknown);
         assert!(!report.is_feasible());
@@ -1107,11 +1046,10 @@ mod tests {
 
     #[test]
     fn advisory_only_report_is_unknown() {
-        let report = FeasibilityReport::new()
-            .with_finding(finding(
-                "optimization.advisory",
-                FeasibilityImpact::Advisory,
-            ));
+        let report = FeasibilityReport::new().with_finding(finding(
+            "optimization.advisory",
+            FeasibilityImpact::Advisory,
+        ));
 
         assert_eq!(report.status(), FeasibilityStatus::Unknown);
         assert!(!report.is_complete());
@@ -1141,11 +1079,8 @@ mod tests {
 
         let required = capability_id("classical.parallel_execution");
 
-        let report = FeasibilityReport::from_capability_requirements(
-            &snapshot,
-            [&required],
-        )
-        .expect("capability assessment should succeed");
+        let report = FeasibilityReport::from_capability_requirements(&snapshot, [&required])
+            .expect("capability assessment should succeed");
 
         assert_eq!(report.status(), FeasibilityStatus::Infeasible);
         assert_eq!(report.len(), 1);
@@ -1164,11 +1099,8 @@ mod tests {
 
         let required = capability_id("quantum.measurement");
 
-        let report = FeasibilityReport::from_capability_requirements(
-            &snapshot,
-            [&required],
-        )
-        .expect("capability assessment should succeed");
+        let report = FeasibilityReport::from_capability_requirements(&snapshot, [&required])
+            .expect("capability assessment should succeed");
 
         assert_eq!(report.status(), FeasibilityStatus::Feasible);
     }
@@ -1178,11 +1110,8 @@ mod tests {
         let snapshot = CapabilitySnapshot::new();
         let required = capability_id("future.computing.operation");
 
-        let report = FeasibilityReport::from_capability_requirements(
-            &snapshot,
-            [&required],
-        )
-        .expect("capability assessment should succeed");
+        let report = FeasibilityReport::from_capability_requirements(&snapshot, [&required])
+            .expect("capability assessment should succeed");
 
         assert_eq!(report.status(), FeasibilityStatus::Unknown);
         assert!(!report.is_unsupported());
@@ -1201,11 +1130,8 @@ mod tests {
 
         let required = capability_id("hdl.synthesis");
 
-        let report = FeasibilityReport::from_capability_requirements(
-            &snapshot,
-            [&required],
-        )
-        .expect("capability assessment should succeed");
+        let report = FeasibilityReport::from_capability_requirements(&snapshot, [&required])
+            .expect("capability assessment should succeed");
 
         assert_eq!(report.status(), FeasibilityStatus::Unknown);
         assert!(report.needs_more_evidence());
@@ -1222,14 +1148,10 @@ mod tests {
             ))
             .expect("unique capability should be inserted");
 
-        let required =
-            capability_id("distributed.collective_communication");
+        let required = capability_id("distributed.collective_communication");
 
-        let report = FeasibilityReport::from_capability_requirements(
-            &snapshot,
-            [&required],
-        )
-        .expect("capability assessment should succeed");
+        let report = FeasibilityReport::from_capability_requirements(&snapshot, [&required])
+            .expect("capability assessment should succeed");
 
         assert_eq!(report.status(), FeasibilityStatus::Unknown);
     }
@@ -1247,11 +1169,9 @@ mod tests {
 
         let required = capability_id("classical.parallel_execution");
 
-        let report = FeasibilityReport::from_capability_requirements(
-            &snapshot,
-            [&required, &required],
-        )
-        .expect("capability assessment should succeed");
+        let report =
+            FeasibilityReport::from_capability_requirements(&snapshot, [&required, &required])
+                .expect("capability assessment should succeed");
 
         assert_eq!(report.len(), 2);
         assert_eq!(report.status(), FeasibilityStatus::Feasible);
@@ -1261,17 +1181,12 @@ mod tests {
     fn capability_evidence_is_preserved() {
         let mut snapshot = CapabilitySnapshot::new();
 
-        let evidence = CapabilityEvidence::new(
-            "runtime.provider",
-            "Provider reported measurement support.",
-        )
-        .expect("test evidence should be valid");
+        let evidence =
+            CapabilityEvidence::new("runtime.provider", "Provider reported measurement support.")
+                .expect("test evidence should be valid");
 
-        let state = capability_state(
-            "quantum.measurement",
-            CapabilityStatus::Available,
-        )
-        .with_evidence(evidence);
+        let state = capability_state("quantum.measurement", CapabilityStatus::Available)
+            .with_evidence(evidence);
 
         snapshot
             .insert(state)
@@ -1279,11 +1194,8 @@ mod tests {
 
         let required = capability_id("quantum.measurement");
 
-        let report = FeasibilityReport::from_capability_requirements(
-            &snapshot,
-            [&required],
-        )
-        .expect("capability assessment should succeed");
+        let report = FeasibilityReport::from_capability_requirements(&snapshot, [&required])
+            .expect("capability assessment should succeed");
 
         assert_eq!(report.findings()[0].evidence().len(), 1);
         assert_eq!(
@@ -1300,11 +1212,10 @@ mod tests {
             FeasibilityImpact::Satisfied,
         ));
 
-        let second = FeasibilityReport::new()
-            .with_finding(finding(
-                "constraint.satisfied",
-                FeasibilityImpact::Satisfied,
-            ));
+        let second = FeasibilityReport::new().with_finding(finding(
+            "constraint.satisfied",
+            FeasibilityImpact::Satisfied,
+        ));
 
         first.merge(second);
 
@@ -1315,20 +1226,10 @@ mod tests {
     #[test]
     fn canonicalized_view_is_deterministic() {
         let report = FeasibilityReport::from_findings([
-            FeasibilityFinding::new(
-                "zeta",
-                None,
-                FeasibilityImpact::Satisfied,
-                "second",
-            )
-            .expect("valid finding"),
-            FeasibilityFinding::new(
-                "alpha",
-                None,
-                FeasibilityImpact::Satisfied,
-                "first",
-            )
-            .expect("valid finding"),
+            FeasibilityFinding::new("zeta", None, FeasibilityImpact::Satisfied, "second")
+                .expect("valid finding"),
+            FeasibilityFinding::new("alpha", None, FeasibilityImpact::Satisfied, "first")
+                .expect("valid finding"),
         ]);
 
         let canonical = report.canonicalized();
@@ -1340,12 +1241,7 @@ mod tests {
     #[test]
     fn invalid_finding_text_is_rejected() {
         assert!(matches!(
-            FeasibilityFinding::new(
-                "",
-                None,
-                FeasibilityImpact::Unknown,
-                "message",
-            ),
+            FeasibilityFinding::new("", None, FeasibilityImpact::Unknown, "message",),
             Err(FeasibilityError::EmptyField("finding category")),
         ));
 
@@ -1356,38 +1252,27 @@ mod tests {
                 FeasibilityImpact::Unknown,
                 " message",
             ),
-            Err(FeasibilityError::SurroundingWhitespace(
-                "finding message"
-            )),
+            Err(FeasibilityError::SurroundingWhitespace("finding message")),
         ));
     }
 
     #[test]
     fn invalid_evidence_is_rejected() {
         assert!(matches!(
-            FeasibilityEvidence::new(
-                "provider",
-                "",
-            ),
-            Err(FeasibilityError::EmptyField(
-                "evidence description"
-            )),
+            FeasibilityEvidence::new("provider", "",),
+            Err(FeasibilityError::EmptyField("evidence description")),
         ));
     }
 
     #[test]
     fn unsupported_and_unknown_are_not_infeasible() {
-        let unsupported = FeasibilityReport::new()
-            .with_finding(finding(
-                "domain.unsupported",
-                FeasibilityImpact::Unsupported,
-            ));
+        let unsupported = FeasibilityReport::new().with_finding(finding(
+            "domain.unsupported",
+            FeasibilityImpact::Unsupported,
+        ));
 
         let unknown = FeasibilityReport::new()
-            .with_finding(finding(
-                "resource.unknown",
-                FeasibilityImpact::Unknown,
-            ));
+            .with_finding(finding("resource.unknown", FeasibilityImpact::Unknown));
 
         assert!(!unsupported.is_infeasible());
         assert!(!unknown.is_infeasible());

@@ -509,16 +509,10 @@ impl fmt::Display for BranchError {
             }
 
             Self::MissingTarget { target } => {
-                write!(
-                    formatter,
-                    "conditional branch requires a {target} target"
-                )
+                write!(formatter, "conditional branch requires a {target} target")
             }
 
-            Self::DuplicateTransferredValue {
-                value,
-                target,
-            } => {
+            Self::DuplicateTransferredValue { value, target } => {
                 write!(
                     formatter,
                     "value {value} is transferred more than once on \
@@ -526,10 +520,7 @@ impl fmt::Display for BranchError {
                 )
             }
 
-            Self::InvalidTransferredValue {
-                value,
-                target,
-            } => {
+            Self::InvalidTransferredValue { value, target } => {
                 write!(
                     formatter,
                     "invalid transferred value {value} on \
@@ -545,10 +536,7 @@ impl fmt::Display for BranchError {
             }
 
             Self::InvalidStructure { reason } => {
-                write!(
-                    formatter,
-                    "invalid conditional branch structure: {reason}"
-                )
+                write!(formatter, "invalid conditional branch structure: {reason}")
             }
         }
     }
@@ -628,10 +616,7 @@ impl BranchTarget {
     ///
     /// Duplicate values are rejected because a destination argument list must
     /// not contain the same semantic value more than once.
-    pub fn try_with_arguments(
-        block: BlockId,
-        arguments: Vec<ValueId>,
-    ) -> BranchResult<Self> {
+    pub fn try_with_arguments(block: BlockId, arguments: Vec<ValueId>) -> BranchResult<Self> {
         validate_arguments(&arguments, BranchTargetKind::True)?;
 
         Ok(Self { block, arguments })
@@ -667,10 +652,7 @@ impl BranchTarget {
     ///
     /// The method performs a fallible allocation attempt. If allocation fails,
     /// the target remains unchanged.
-    pub fn try_reserve_arguments(
-        &mut self,
-        additional: usize,
-    ) -> BranchResult<()> {
+    pub fn try_reserve_arguments(&mut self, additional: usize) -> BranchResult<()> {
         self.arguments
             .try_reserve(additional)
             .map_err(|_| BranchError::AllocationFailure {
@@ -682,10 +664,7 @@ impl BranchTarget {
     ///
     /// The operation is atomic from the semantic perspective: duplicate values
     /// are rejected before mutation.
-    pub fn try_push_argument(
-        &mut self,
-        value: ValueId,
-    ) -> BranchResult<()> {
+    pub fn try_push_argument(&mut self, value: ValueId) -> BranchResult<()> {
         if self.arguments.contains(&value) {
             return Err(BranchError::DuplicateTransferredValue {
                 value,
@@ -705,9 +684,7 @@ impl BranchTarget {
     }
 
     /// Returns an iterator over destination argument identities.
-    pub fn arguments_iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &ValueId> {
+    pub fn arguments_iter(&self) -> impl ExactSizeIterator<Item = &ValueId> {
         self.arguments.iter()
     }
 
@@ -716,10 +693,7 @@ impl BranchTarget {
     /// The target block's existence cannot be checked here because that
     /// requires the surrounding region/program.
     pub fn validate(&self) -> BranchResult<()> {
-        validate_arguments(
-            &self.arguments,
-            BranchTargetKind::True,
-        )
+        validate_arguments(&self.arguments, BranchTargetKind::True)
     }
 
     /// Consumes this target and returns its components.
@@ -868,10 +842,7 @@ impl Branch {
     /// `BranchTargetKind` is semantic metadata and does not evaluate the
     /// predicate.
     #[must_use]
-    pub fn arguments_for(
-        &self,
-        target: BranchTargetKind,
-    ) -> &[ValueId] {
+    pub fn arguments_for(&self, target: BranchTargetKind) -> &[ValueId] {
         match target {
             BranchTargetKind::True => self.true_arguments(),
             BranchTargetKind::False => self.false_arguments(),
@@ -886,10 +857,7 @@ impl Branch {
     /// It is useful to lowering/interpretation layers that have already
     /// evaluated the predicate.
     #[must_use]
-    pub fn target_for_bool(
-        &self,
-        condition_value: bool,
-    ) -> &BranchTarget {
+    pub fn target_for_bool(&self, condition_value: bool) -> &BranchTarget {
         if condition_value {
             self.true_target()
         } else {
@@ -900,20 +868,14 @@ impl Branch {
     /// Replaces the branch condition.
     ///
     /// The destination structure remains unchanged.
-    pub fn set_condition(
-        &mut self,
-        condition: ClassicalPredicate,
-    ) {
+    pub fn set_condition(&mut self, condition: ClassicalPredicate) {
         self.condition = condition;
     }
 
     /// Replaces the true destination.
     ///
     /// The new target is validated before state is changed.
-    pub fn set_true_target(
-        &mut self,
-        target: BranchTarget,
-    ) -> BranchResult<()> {
+    pub fn set_true_target(&mut self, target: BranchTarget) -> BranchResult<()> {
         target.validate()?;
         self.true_target = target;
         Ok(())
@@ -922,10 +884,7 @@ impl Branch {
     /// Replaces the false destination.
     ///
     /// The new target is validated before state is changed.
-    pub fn set_false_target(
-        &mut self,
-        target: BranchTarget,
-    ) -> BranchResult<()> {
+    pub fn set_false_target(&mut self, target: BranchTarget) -> BranchResult<()> {
         target.validate()?;
         self.false_target = target;
         Ok(())
@@ -938,10 +897,7 @@ impl Branch {
     pub fn validate(&self) -> BranchResult<()> {
         self.true_target.validate()?;
 
-        validate_arguments(
-            self.false_target.arguments(),
-            BranchTargetKind::False,
-        )?;
+        validate_arguments(self.false_target.arguments(), BranchTargetKind::False)?;
 
         Ok(())
     }
@@ -950,18 +906,8 @@ impl Branch {
     ///
     /// This provides a stable integration boundary for lowering layers.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (
-        ClassicalPredicate,
-        BranchTarget,
-        BranchTarget,
-    ) {
-        (
-            self.condition,
-            self.true_target,
-            self.false_target,
-        )
+    pub fn into_parts(self) -> (ClassicalPredicate, BranchTarget, BranchTarget) {
+        (self.condition, self.true_target, self.false_target)
     }
 }
 
@@ -978,10 +924,7 @@ impl Branch {
 ///
 /// The surrounding limits/validation layer can impose an explicit bound if
 /// desired for hostile or exceptionally large input.
-fn validate_arguments(
-    arguments: &[ValueId],
-    target: BranchTargetKind,
-) -> BranchResult<()> {
+fn validate_arguments(arguments: &[ValueId], target: BranchTargetKind) -> BranchResult<()> {
     let length = arguments.len();
 
     let mut index = 0usize;
@@ -996,10 +939,7 @@ fn validate_arguments(
 
         while next < length {
             if arguments[next] == value {
-                return Err(BranchError::DuplicateTransferredValue {
-                    value,
-                    target,
-                });
+                return Err(BranchError::DuplicateTransferredValue { value, target });
             }
 
             next += 1;
@@ -1049,16 +989,10 @@ impl Branch {
         false_block: BlockId,
         false_arguments: Vec<ValueId>,
     ) -> BranchResult<Self> {
-        let true_target = BranchTarget::try_with_arguments(
-            true_block,
-            true_arguments,
-        )?;
+        let true_target = BranchTarget::try_with_arguments(true_block, true_arguments)?;
 
         let false_target = {
-            validate_arguments(
-                &false_arguments,
-                BranchTargetKind::False,
-            )?;
+            validate_arguments(&false_arguments, BranchTargetKind::False)?;
 
             BranchTarget {
                 block: false_block,
@@ -1066,11 +1000,7 @@ impl Branch {
             }
         };
 
-        Self::try_new(
-            condition,
-            true_target,
-            false_target,
-        )
+        Self::try_new(condition, true_target, false_target)
     }
 }
 
@@ -1082,8 +1012,7 @@ impl Branch {
     /// Returns whether the branch has any transferred values.
     #[must_use]
     pub fn has_transferred_values(&self) -> bool {
-        !self.true_arguments().is_empty()
-            || !self.false_arguments().is_empty()
+        !self.true_arguments().is_empty() || !self.false_arguments().is_empty()
     }
 
     /// Returns whether both paths transfer the same number of values.
@@ -1109,9 +1038,7 @@ impl Branch {
     ///
     /// The true destination is always yielded first, followed by the false
     /// destination.
-    pub fn targets(
-        &self,
-    ) -> impl Iterator<Item = (BranchTargetKind, &BranchTarget)> {
+    pub fn targets(&self) -> impl Iterator<Item = (BranchTargetKind, &BranchTarget)> {
         [
             (BranchTargetKind::True, self.true_target()),
             (BranchTargetKind::False, self.false_target()),
@@ -1140,12 +1067,8 @@ mod tests {
 
     #[test]
     fn creates_unparameterized_branch() {
-        let branch = Branch::try_unparameterized(
-            ClassicalPredicate::always(),
-            block(1),
-            block(2),
-        )
-        .expect("branch should be valid");
+        let branch = Branch::try_unparameterized(ClassicalPredicate::always(), block(1), block(2))
+            .expect("branch should be valid");
 
         assert_eq!(branch.true_block(), block(1));
         assert_eq!(branch.false_block(), block(2));
@@ -1157,12 +1080,8 @@ mod tests {
 
     #[test]
     fn allows_same_destination_block() {
-        let branch = Branch::try_unparameterized(
-            ClassicalPredicate::never(),
-            block(7),
-            block(7),
-        )
-        .expect("convergent branch should be valid");
+        let branch = Branch::try_unparameterized(ClassicalPredicate::never(), block(7), block(7))
+            .expect("convergent branch should be valid");
 
         assert!(branch.converges_immediately());
     }
@@ -1178,15 +1097,9 @@ mod tests {
         )
         .expect("branch should be valid");
 
-        assert_eq!(
-            branch.true_arguments(),
-            &[value(10), value(11), value(12)]
-        );
+        assert_eq!(branch.true_arguments(), &[value(10), value(11), value(12)]);
 
-        assert_eq!(
-            branch.false_arguments(),
-            &[value(20), value(21)]
-        );
+        assert_eq!(branch.false_arguments(), &[value(20), value(21)]);
     }
 
     #[test]
@@ -1245,23 +1158,15 @@ mod tests {
     #[test]
     fn target_selection_does_not_evaluate_predicate() {
         let branch = Branch::try_unparameterized(
-            ClassicalPredicate::bit(
-                super::super::super::classical::bit::ClassicalBitId::new(0),
-            ),
+            ClassicalPredicate::bit(super::super::super::classical::bit::ClassicalBitId::new(0)),
             block(1),
             block(2),
         )
         .expect("branch should be valid");
 
-        assert_eq!(
-            branch.target_for_bool(true).block(),
-            block(1)
-        );
+        assert_eq!(branch.target_for_bool(true).block(), block(1));
 
-        assert_eq!(
-            branch.target_for_bool(false).block(),
-            block(2)
-        );
+        assert_eq!(branch.target_for_bool(false).block(), block(2));
     }
 
     #[test]
@@ -1275,10 +1180,7 @@ mod tests {
         )
         .expect("branch should be valid");
 
-        assert_eq!(
-            branch.total_transferred_values().unwrap(),
-            3
-        );
+        assert_eq!(branch.total_transferred_values().unwrap(), 3);
     }
 
     #[test]
@@ -1304,12 +1206,9 @@ mod tests {
 
     #[test]
     fn branch_replacement_is_validated_before_commit() {
-        let mut branch = Branch::try_unparameterized(
-            ClassicalPredicate::always(),
-            block(1),
-            block(2),
-        )
-        .expect("branch should be valid");
+        let mut branch =
+            Branch::try_unparameterized(ClassicalPredicate::always(), block(1), block(2))
+                .expect("branch should be valid");
 
         let invalid_target = BranchTarget {
             block: block(3),
@@ -1324,12 +1223,8 @@ mod tests {
 
     #[test]
     fn targets_are_deterministic() {
-        let branch = Branch::try_unparameterized(
-            ClassicalPredicate::always(),
-            block(1),
-            block(2),
-        )
-        .expect("branch should be valid");
+        let branch = Branch::try_unparameterized(ClassicalPredicate::always(), block(1), block(2))
+            .expect("branch should be valid");
 
         let collected: Vec<_> = branch
             .targets()

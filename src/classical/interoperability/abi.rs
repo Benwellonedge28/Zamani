@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unused_must_use)]
 
@@ -98,11 +97,7 @@ pub struct AbiError {
 }
 
 impl AbiError {
-    fn new(
-        kind: AbiErrorKind,
-        subject: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    fn new(kind: AbiErrorKind, subject: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             kind,
             subject: subject.into(),
@@ -249,13 +244,7 @@ impl AbiVersion {
     pub fn new(value: impl Into<String>) -> AbiResult<Self> {
         AbiIdentifier::new(value)
             .map(Self)
-            .map_err(|error| {
-                AbiError::new(
-                    AbiErrorKind::InvalidVersion,
-                    "version",
-                    error.message,
-                )
-            })
+            .map_err(|error| AbiError::new(AbiErrorKind::InvalidVersion, "version", error.message))
     }
 
     /// Returns the original version identifier.
@@ -413,10 +402,7 @@ impl AbiTypeRef {
     ///
     /// The hint is not proof that a target can implement the representation.
     #[must_use]
-    pub fn with_representation_hint(
-        mut self,
-        hint: impl Into<String>,
-    ) -> AbiResult<Self> {
+    pub fn with_representation_hint(mut self, hint: impl Into<String>) -> AbiResult<Self> {
         self.representation_hint = Some(AbiIdentifier::new(hint)?);
         Ok(self)
     }
@@ -454,9 +440,7 @@ impl AbiTypeRef {
     /// Returns the optional representation hint.
     #[must_use]
     pub fn representation_hint(&self) -> Option<&str> {
-        self.representation_hint
-            .as_ref()
-            .map(AbiIdentifier::as_str)
+        self.representation_hint.as_ref().map(AbiIdentifier::as_str)
     }
 }
 
@@ -469,10 +453,7 @@ pub struct AbiParameter {
 
 impl AbiParameter {
     /// Creates a named parameter.
-    pub fn new(
-        name: impl Into<String>,
-        value_type: AbiTypeRef,
-    ) -> AbiResult<Self> {
+    pub fn new(name: impl Into<String>, value_type: AbiTypeRef) -> AbiResult<Self> {
         Ok(Self {
             name: AbiIdentifier::new(name)?,
             value_type,
@@ -546,10 +527,7 @@ impl AbiFunction {
     }
 
     /// Declares a required capability identifier.
-    pub fn require_capability(
-        &mut self,
-        capability: impl Into<String>,
-    ) -> AbiResult<()> {
+    pub fn require_capability(&mut self, capability: impl Into<String>) -> AbiResult<()> {
         self.required_capabilities
             .insert(AbiIdentifier::new(capability)?);
         Ok(())
@@ -682,10 +660,7 @@ impl AbiProfile {
     }
 
     /// Adds a target-neutral constraint identifier.
-    pub fn add_target_constraint(
-        &mut self,
-        constraint: impl Into<String>,
-    ) -> AbiResult<()> {
+    pub fn add_target_constraint(&mut self, constraint: impl Into<String>) -> AbiResult<()> {
         self.target_constraints
             .insert(AbiIdentifier::new(constraint)?);
         Ok(())
@@ -800,10 +775,7 @@ impl AbiCompatibility {
     }
 
     /// Sets an open-world compatibility policy identifier.
-    pub fn with_policy(
-        mut self,
-        policy: impl Into<String>,
-    ) -> AbiResult<Self> {
+    pub fn with_policy(mut self, policy: impl Into<String>) -> AbiResult<Self> {
         self.policy = Some(AbiIdentifier::new(policy)?);
         Ok(self)
     }
@@ -815,8 +787,7 @@ impl AbiCompatibility {
     /// defines lexicographic ordering. Callers using another scheme must
     /// validate ordering through that scheme's compatibility adapter.
     pub fn validate_lexicographic(&self) -> AbiResult<()> {
-        if let (Some(minimum), Some(maximum)) =
-            (&self.minimum_compatible, &self.maximum_compatible)
+        if let (Some(minimum), Some(maximum)) = (&self.minimum_compatible, &self.maximum_compatible)
         {
             if minimum > maximum {
                 return Err(AbiError::new(
@@ -852,9 +823,11 @@ impl AbiContract {
     pub fn add_function(&mut self, function: AbiFunction) -> AbiResult<()> {
         function.validate()?;
 
-        if self.functions.iter().any(|existing| {
-            existing.name == function.name || existing.symbol == function.symbol
-        }) {
+        if self
+            .functions
+            .iter()
+            .any(|existing| existing.name == function.name || existing.symbol == function.symbol)
+        {
             return Err(AbiError::new(
                 AbiErrorKind::DuplicateDeclaration,
                 function.name(),
@@ -885,10 +858,7 @@ impl AbiContract {
     }
 
     /// Sets compatibility metadata.
-    pub fn set_compatibility(
-        &mut self,
-        compatibility: AbiCompatibility,
-    ) -> AbiResult<()> {
+    pub fn set_compatibility(&mut self, compatibility: AbiCompatibility) -> AbiResult<()> {
         compatibility.validate_lexicographic()?;
         self.compatibility = Some(compatibility);
         Ok(())
@@ -979,24 +949,24 @@ mod tests {
 
         let output = AbiTypeRef::new("zamani.integer").expect("valid type");
 
-        AbiFunction::new("add", "external_add", vec![
-            AbiParameter::new("left", input.clone()).expect("valid parameter"),
-            AbiParameter::new("right", input).expect("valid parameter"),
-        ], Some(output))
+        AbiFunction::new(
+            "add",
+            "external_add",
+            vec![
+                AbiParameter::new("left", input.clone()).expect("valid parameter"),
+                AbiParameter::new("right", input).expect("valid parameter"),
+            ],
+            Some(output),
+        )
         .expect("valid function")
     }
 
     fn sample_contract() -> AbiContract {
-        let profile = AbiProfile::new(
-            "portable",
-            "example.calling-convention",
-            AbiLinkage::Host,
-        )
-        .expect("valid profile");
+        let profile = AbiProfile::new("portable", "example.calling-convention", AbiLinkage::Host)
+            .expect("valid profile");
 
-        let mut contract =
-            AbiContract::new("example.math", AbiBoundaryKind::Callable, profile)
-                .expect("valid contract");
+        let mut contract = AbiContract::new("example.math", AbiBoundaryKind::Callable, profile)
+            .expect("valid contract");
 
         contract
             .add_function(sample_function())
@@ -1010,16 +980,11 @@ mod tests {
         let profile = AbiProfile::new(
             "future-profile",
             "future.vendor.convention.v2",
-            AbiLinkage::Custom(
-                AbiIdentifier::new("future.linker").expect("valid linkage"),
-            ),
+            AbiLinkage::Custom(AbiIdentifier::new("future.linker").expect("valid linkage")),
         )
         .expect("profile is independent of a closed convention enum");
 
-        assert_eq!(
-            profile.calling_convention(),
-            "future.vendor.convention.v2"
-        );
+        assert_eq!(profile.calling_convention(), "future.vendor.convention.v2");
     }
 
     #[test]
@@ -1034,12 +999,7 @@ mod tests {
         let first = AbiParameter::new("value", ty.clone()).expect("parameter");
         let second = AbiParameter::new("value", ty).expect("parameter");
 
-        let result = AbiFunction::new(
-            "f",
-            "foreign_f",
-            vec![first, second],
-            None,
-        );
+        let result = AbiFunction::new("f", "foreign_f", vec![first, second], None);
 
         assert!(matches!(
             result,
@@ -1054,13 +1014,8 @@ mod tests {
     fn rejects_duplicate_external_symbols() {
         let mut contract = sample_contract();
 
-        let duplicate = AbiFunction::new(
-            "different_name",
-            "external_add",
-            Vec::new(),
-            None,
-        )
-        .expect("valid individual function");
+        let duplicate = AbiFunction::new("different_name", "external_add", Vec::new(), None)
+            .expect("valid individual function");
 
         assert!(matches!(
             contract.add_function(duplicate),
@@ -1088,11 +1043,9 @@ mod tests {
 
     #[test]
     fn rejects_inverted_lexicographic_compatibility_range() {
-        let compatibility = AbiCompatibility::new(
-            AbiVersion::new("2").expect("version"),
-        )
-        .with_minimum(AbiVersion::new("3").expect("version"))
-        .with_maximum(AbiVersion::new("1").expect("version"));
+        let compatibility = AbiCompatibility::new(AbiVersion::new("2").expect("version"))
+            .with_minimum(AbiVersion::new("3").expect("version"))
+            .with_maximum(AbiVersion::new("1").expect("version"));
 
         assert!(matches!(
             compatibility.validate_lexicographic(),
@@ -1113,8 +1066,7 @@ mod tests {
 
             contract
                 .add_function(
-                    AbiFunction::new(name, symbol, Vec::new(), None)
-                        .expect("valid function"),
+                    AbiFunction::new(name, symbol, Vec::new(), None).expect("valid function"),
                 )
                 .expect("unique function");
         }
@@ -1131,9 +1083,7 @@ mod tests {
             .insert_property("provider", "first")
             .expect("first property");
 
-        assert!(contract
-            .insert_property("provider", "second")
-            .is_err());
+        assert!(contract.insert_property("provider", "second").is_err());
 
         assert_eq!(
             contract

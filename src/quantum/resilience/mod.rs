@@ -975,41 +975,23 @@ mod architecture_tests {
         // These references intentionally validate namespace composition only.
         // Behavioral tests remain in `crate::quantum::resilience::tests`.
 
-        let _ = type_name::<
-            crate::quantum::resilience::api::ResilienceController,
-        >();
+        let _ = type_name::<crate::quantum::resilience::api::ResilienceController>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::model::resource::ResourceIdentity,
-        >();
+        let _ = type_name::<crate::quantum::resilience::model::resource::ResourceIdentity>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::detection::detector::Detector,
-        >();
+        let _ = type_name::<crate::quantum::resilience::detection::detector::Detector>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::diagnosis::diagnostician::Diagnostician,
-        >();
+        let _ = type_name::<crate::quantum::resilience::diagnosis::diagnostician::Diagnostician>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::planning::planner::Planner,
-        >();
+        let _ = type_name::<crate::quantum::resilience::planning::planner::Planner>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::adaptation::adapter::Adapter,
-        >();
+        let _ = type_name::<crate::quantum::resilience::adaptation::adapter::Adapter>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::recovery::recoverer::Recoverer,
-        >();
+        let _ = type_name::<crate::quantum::resilience::recovery::recoverer::Recoverer>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::mitigation::strategy::MitigationStrategy,
-        >();
+        let _ = type_name::<crate::quantum::resilience::mitigation::strategy::MitigationStrategy>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::verification::verifier::Verifier,
-        >();
+        let _ = type_name::<crate::quantum::resilience::verification::verifier::Verifier>();
     }
 
     #[test]

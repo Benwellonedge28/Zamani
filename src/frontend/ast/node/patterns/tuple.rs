@@ -245,8 +245,7 @@ pub const TUPLE_PATTERN_SCHEMA_VERSION: u16 = 1;
 /// rather than a separate `TuplePattern` variant. Keeping the classification
 /// generic avoids coupling this file to a closed enumeration of every possible
 /// pattern form.
-pub const TUPLE_PATTERN_NODE_KIND: NodeKind =
-    NodeKind::Core(CoreNodeKind::Pattern);
+pub const TUPLE_PATTERN_NODE_KIND: NodeKind = NodeKind::Core(CoreNodeKind::Pattern);
 
 /// Errors produced while constructing a tuple pattern.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -270,10 +269,7 @@ impl core::fmt::Display for TuplePatternError {
                 formatter.write_str("tuple pattern must contain at least one child pattern")
             }
             Self::InvalidNodeKind { actual } => {
-                write!(
-                    formatter,
-                    "invalid node kind for tuple pattern: {actual}"
-                )
+                write!(formatter, "invalid node kind for tuple pattern: {actual}")
             }
         }
     }
@@ -343,12 +339,7 @@ impl TuplePattern {
         }
 
         Ok(Self {
-            node: Node::new(
-                id,
-                TUPLE_PATTERN_NODE_KIND.clone(),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, TUPLE_PATTERN_NODE_KIND.clone(), span, metadata),
             children,
         })
     }
@@ -363,12 +354,7 @@ impl TuplePattern {
         span: Span,
         children: Vec<NodeId>,
     ) -> Result<Self, TuplePatternError> {
-        Self::new(
-            id,
-            span,
-            NodeMetadata::default(),
-            children,
-        )
+        Self::new(id, span, NodeMetadata::default(), children)
     }
 
     /// Constructs a tuple pattern from an already-created common [`Node`].
@@ -386,10 +372,7 @@ impl TuplePattern {
     /// Returns [`TuplePatternError::Empty`] when no child patterns are
     /// supplied.
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        children: Vec<NodeId>,
-    ) -> Result<Self, TuplePatternError> {
+    pub fn from_node(node: Node, children: Vec<NodeId>) -> Result<Self, TuplePatternError> {
         if node.kind() != &TUPLE_PATTERN_NODE_KIND {
             return Err(TuplePatternError::InvalidNodeKind {
                 actual: node.kind_owned(),
@@ -400,10 +383,7 @@ impl TuplePattern {
             return Err(TuplePatternError::Empty);
         }
 
-        Ok(Self {
-            node,
-            children,
-        })
+        Ok(Self { node, children })
     }
 
     /// Returns the common AST node.
@@ -592,10 +572,7 @@ impl TuplePattern {
             return Err(TuplePatternError::Empty);
         }
 
-        Ok(std::mem::replace(
-            &mut self.children,
-            children,
-        ))
+        Ok(std::mem::replace(&mut self.children, children))
     }
 
     /// Validates the local structural invariants of this tuple pattern.
@@ -626,8 +603,7 @@ impl TuplePattern {
     #[must_use]
     #[inline]
     pub fn is_structurally_valid(&self) -> bool {
-        self.node.kind() == &TUPLE_PATTERN_NODE_KIND
-            && !self.children.is_empty()
+        self.node.kind() == &TUPLE_PATTERN_NODE_KIND && !self.children.is_empty()
     }
 }
 
@@ -685,25 +661,15 @@ mod tests {
             pattern.children().collect::<Vec<_>>(),
             vec![node_id(2), node_id(3), node_id(4)]
         );
-        assert_eq!(
-            pattern.kind(),
-            &TUPLE_PATTERN_NODE_KIND
-        );
+        assert_eq!(pattern.kind(), &TUPLE_PATTERN_NODE_KIND);
         assert!(pattern.is_structurally_valid());
     }
 
     #[test]
     fn rejects_empty_tuple_pattern() {
-        let result = TuplePattern::without_metadata(
-            node_id(1),
-            span(),
-            Vec::new(),
-        );
+        let result = TuplePattern::without_metadata(node_id(1), span(), Vec::new());
 
-        assert_eq!(
-            result,
-            Err(TuplePatternError::Empty)
-        );
+        assert_eq!(result, Err(TuplePatternError::Empty));
     }
 
     #[test]
@@ -711,34 +677,20 @@ mod tests {
         let pattern = TuplePattern::without_metadata(
             node_id(1),
             span(),
-            vec![
-                node_id(10),
-                node_id(20),
-                node_id(30),
-                node_id(40),
-            ],
+            vec![node_id(10), node_id(20), node_id(30), node_id(40)],
         )
         .expect("valid tuple pattern");
 
         assert_eq!(
             pattern.child_node_ids().collect::<Vec<_>>(),
-            vec![
-                node_id(10),
-                node_id(20),
-                node_id(30),
-                node_id(40),
-            ]
+            vec![node_id(10), node_id(20), node_id(30), node_id(40),]
         );
     }
 
     #[test]
     fn supports_single_element_tuple_pattern() {
-        let pattern = TuplePattern::without_metadata(
-            node_id(1),
-            span(),
-            vec![node_id(2)],
-        )
-        .expect("single-element tuple pattern should construct");
+        let pattern = TuplePattern::without_metadata(node_id(1), span(), vec![node_id(2)])
+            .expect("single-element tuple pattern should construct");
 
         assert_eq!(pattern.len(), 1);
         assert_eq!(pattern.first(), Some(node_id(2)));
@@ -747,12 +699,8 @@ mod tests {
 
     #[test]
     fn child_lookup_is_bounds_safe() {
-        let pattern = TuplePattern::without_metadata(
-            node_id(1),
-            span(),
-            vec![node_id(2)],
-        )
-        .expect("valid tuple pattern");
+        let pattern = TuplePattern::without_metadata(node_id(1), span(), vec![node_id(2)])
+            .expect("valid tuple pattern");
 
         assert_eq!(pattern.child(0), Some(node_id(2)));
         assert_eq!(pattern.child(1), None);
@@ -760,49 +708,28 @@ mod tests {
 
     #[test]
     fn push_child_preserves_order() {
-        let mut pattern = TuplePattern::without_metadata(
-            node_id(1),
-            span(),
-            vec![node_id(2)],
-        )
-        .expect("valid tuple pattern");
+        let mut pattern = TuplePattern::without_metadata(node_id(1), span(), vec![node_id(2)])
+            .expect("valid tuple pattern");
 
         pattern.push_child(node_id(3));
         pattern.push_child(node_id(4));
 
         assert_eq!(
             pattern.children().collect::<Vec<_>>(),
-            vec![
-                node_id(2),
-                node_id(3),
-                node_id(4),
-            ]
+            vec![node_id(2), node_id(3), node_id(4),]
         );
     }
 
     #[test]
     fn extend_children_preserves_order() {
-        let mut pattern = TuplePattern::without_metadata(
-            node_id(1),
-            span(),
-            vec![node_id(2)],
-        )
-        .expect("valid tuple pattern");
+        let mut pattern = TuplePattern::without_metadata(node_id(1), span(), vec![node_id(2)])
+            .expect("valid tuple pattern");
 
-        pattern.extend_children([
-            node_id(3),
-            node_id(4),
-            node_id(5),
-        ]);
+        pattern.extend_children([node_id(3), node_id(4), node_id(5)]);
 
         assert_eq!(
             pattern.children().collect::<Vec<_>>(),
-            vec![
-                node_id(2),
-                node_id(3),
-                node_id(4),
-                node_id(5),
-            ]
+            vec![node_id(2), node_id(3), node_id(4), node_id(5),]
         );
     }
 
@@ -811,25 +738,15 @@ mod tests {
         let mut pattern = TuplePattern::without_metadata(
             node_id(1),
             span(),
-            vec![
-                node_id(2),
-                node_id(3),
-                node_id(4),
-            ],
+            vec![node_id(2), node_id(3), node_id(4)],
         )
         .expect("valid tuple pattern");
 
-        assert_eq!(
-            pattern.pop_child(),
-            Some(node_id(4))
-        );
+        assert_eq!(pattern.pop_child(), Some(node_id(4)));
 
         assert_eq!(
             pattern.children().collect::<Vec<_>>(),
-            vec![
-                node_id(2),
-                node_id(3),
-            ]
+            vec![node_id(2), node_id(3),]
         );
     }
 
@@ -842,11 +759,8 @@ mod tests {
             NodeMetadata::default(),
         );
 
-        let pattern = TuplePattern::from_node(
-            node,
-            vec![node_id(2)],
-        )
-        .expect("pattern-kind node should be accepted");
+        let pattern = TuplePattern::from_node(node, vec![node_id(2)])
+            .expect("pattern-kind node should be accepted");
 
         assert_eq!(pattern.id(), node_id(1));
         assert_eq!(pattern.len(), 1);
@@ -861,10 +775,7 @@ mod tests {
             NodeMetadata::default(),
         );
 
-        let result = TuplePattern::from_node(
-            node,
-            vec![node_id(2)],
-        );
+        let result = TuplePattern::from_node(node, vec![node_id(2)]);
 
         assert!(matches!(
             result,
@@ -874,51 +785,31 @@ mod tests {
 
     #[test]
     fn replace_children_preserves_new_order() {
-        let mut pattern = TuplePattern::without_metadata(
-            node_id(1),
-            span(),
-            vec![node_id(2), node_id(3)],
-        )
-        .expect("valid tuple pattern");
+        let mut pattern =
+            TuplePattern::without_metadata(node_id(1), span(), vec![node_id(2), node_id(3)])
+                .expect("valid tuple pattern");
 
         let old = pattern
-            .replace_children(vec![
-                node_id(7),
-                node_id(8),
-                node_id(9),
-            ])
+            .replace_children(vec![node_id(7), node_id(8), node_id(9)])
             .expect("replacement must be non-empty");
 
-        assert_eq!(
-            old,
-            vec![node_id(2), node_id(3)]
-        );
+        assert_eq!(old, vec![node_id(2), node_id(3)]);
 
         assert_eq!(
             pattern.children().collect::<Vec<_>>(),
-            vec![
-                node_id(7),
-                node_id(8),
-                node_id(9),
-            ]
+            vec![node_id(7), node_id(8), node_id(9),]
         );
     }
 
     #[test]
     fn replace_children_rejects_empty_and_preserves_original() {
-        let mut pattern = TuplePattern::without_metadata(
-            node_id(1),
-            span(),
-            vec![node_id(2), node_id(3)],
-        )
-        .expect("valid tuple pattern");
+        let mut pattern =
+            TuplePattern::without_metadata(node_id(1), span(), vec![node_id(2), node_id(3)])
+                .expect("valid tuple pattern");
 
         let result = pattern.replace_children(Vec::new());
 
-        assert_eq!(
-            result,
-            Err(TuplePatternError::Empty)
-        );
+        assert_eq!(result, Err(TuplePatternError::Empty));
 
         assert_eq!(
             pattern.children().collect::<Vec<_>>(),
@@ -928,43 +819,27 @@ mod tests {
 
     #[test]
     fn child_slice_is_zero_copy_view() {
-        let pattern = TuplePattern::without_metadata(
-            node_id(1),
-            span(),
-            vec![node_id(2), node_id(3)],
-        )
-        .expect("valid tuple pattern");
+        let pattern =
+            TuplePattern::without_metadata(node_id(1), span(), vec![node_id(2), node_id(3)])
+                .expect("valid tuple pattern");
 
-        assert_eq!(
-            pattern.child_slice(),
-            &[node_id(2), node_id(3)]
-        );
+        assert_eq!(pattern.child_slice(), &[node_id(2), node_id(3)]);
     }
 
     #[test]
     fn ast_node_trait_exposes_common_identity() {
-        let pattern = TuplePattern::without_metadata(
-            node_id(100),
-            span(),
-            vec![node_id(200)],
-        )
-        .expect("valid tuple pattern");
+        let pattern = TuplePattern::without_metadata(node_id(100), span(), vec![node_id(200)])
+            .expect("valid tuple pattern");
 
         let ast_node: &dyn AstNode = &pattern;
 
         assert_eq!(ast_node.id(), node_id(100));
-        assert_eq!(
-            ast_node.kind(),
-            &TUPLE_PATTERN_NODE_KIND
-        );
+        assert_eq!(ast_node.kind(), &TUPLE_PATTERN_NODE_KIND);
     }
 
     #[test]
     fn schema_version_is_stable() {
-        assert_eq!(
-            TuplePattern::schema_version(),
-            TUPLE_PATTERN_SCHEMA_VERSION
-        );
+        assert_eq!(TuplePattern::schema_version(), TUPLE_PATTERN_SCHEMA_VERSION);
     }
 
     #[test]
@@ -975,17 +850,11 @@ mod tests {
             .map(|index| NodeId::new(index as u64 + 1))
             .collect();
 
-        let pattern = TuplePattern::without_metadata(
-            NodeId::new(count as u64 + 1),
-            span(),
-            children,
-        )
-        .expect("large tuple pattern should construct");
+        let pattern =
+            TuplePattern::without_metadata(NodeId::new(count as u64 + 1), span(), children)
+                .expect("large tuple pattern should construct");
 
         assert_eq!(pattern.len(), count);
-        assert_eq!(
-            pattern.child(9_999),
-            Some(NodeId::new(10_000))
-        );
+        assert_eq!(pattern.child(9_999), Some(NodeId::new(10_000)));
     }
 }

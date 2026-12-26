@@ -459,9 +459,7 @@ impl ProbabilityWeight {
 }
 
 impl<'de> Deserialize<'de> for ProbabilityWeight {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -472,10 +470,7 @@ impl<'de> Deserialize<'de> for ProbabilityWeight {
 }
 
 impl fmt::Display for ProbabilityWeight {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(formatter)
     }
 }
@@ -502,9 +497,7 @@ impl<'de, T> Deserialize<'de> for Distribution<T>
 where
     T: Deserialize<'de>,
 {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -550,10 +543,7 @@ pub enum DistributionError {
     ZeroTotalProbability,
 
     /// The probability sum is not sufficiently close to one.
-    NotNormalized {
-        total: f64,
-        tolerance: f64,
-    },
+    NotNormalized { total: f64, tolerance: f64 },
 
     /// The outcomes and probabilities have different lengths.
     LengthMismatch {
@@ -563,9 +553,7 @@ pub enum DistributionError {
 
     /// The requested collection length cannot be represented by the host
     /// collection index type.
-    LengthOverflow {
-        requested: DistributionCount,
-    },
+    LengthOverflow { requested: DistributionCount },
 
     /// A caller requested an operation that would overflow.
     ArithmeticOverflow,
@@ -588,14 +576,9 @@ pub enum DistributionError {
 }
 
 impl fmt::Display for DistributionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Empty => {
-                formatter.write_str("probability distribution is empty")
-            }
+            Self::Empty => formatter.write_str("probability distribution is empty"),
             Self::NonFiniteProbability { value } => {
                 write!(formatter, "probability is not finite: {value}")
             }
@@ -611,9 +594,7 @@ impl fmt::Display for DistributionError {
                     "normalization tolerance must be finite and non-negative: {tolerance}"
                 )
             }
-            Self::ZeroTotalProbability => {
-                formatter.write_str("total probability is zero")
-            }
+            Self::ZeroTotalProbability => formatter.write_str("total probability is zero"),
             Self::NotNormalized { total, tolerance } => {
                 write!(
                     formatter,
@@ -635,21 +616,15 @@ impl fmt::Display for DistributionError {
                     "distribution length cannot be represented by the host collection type: {requested}"
                 )
             }
-            Self::ArithmeticOverflow => {
-                formatter.write_str("distribution arithmetic overflow")
-            }
+            Self::ArithmeticOverflow => formatter.write_str("distribution arithmetic overflow"),
             Self::NonFiniteValue { value } => {
                 write!(formatter, "non-finite numerical value: {value}")
             }
             Self::NumericOperationRequiresNumericOutcomes => {
-                formatter.write_str(
-                    "this statistical operation requires numeric outcomes",
-                )
+                formatter.write_str("this statistical operation requires numeric outcomes")
             }
             Self::CumulativeProbabilityOverflow => {
-                formatter.write_str(
-                    "cumulative probability became non-finite",
-                )
+                formatter.write_str("cumulative probability became non-finite")
             }
             Self::InvalidInternalState => {
                 formatter.write_str("distribution contains invalid internal state")
@@ -671,10 +646,7 @@ impl<T> Distribution<T> {
     /// Zero-weight outcomes are discarded.
     ///
     /// `tolerance` controls normalization validation.
-    pub fn from_weighted<I>(
-        entries: I,
-        tolerance: f64,
-    ) -> Result<Self, DistributionError>
+    pub fn from_weighted<I>(entries: I, tolerance: f64) -> Result<Self, DistributionError>
     where
         I: IntoIterator<Item = (T, f64)>,
         T: Ord,
@@ -697,9 +669,7 @@ impl<T> Distribution<T> {
                 .ok_or(DistributionError::ArithmeticOverflow)?;
 
             if !entry.is_finite() {
-                return Err(DistributionError::NonFiniteValue {
-                    value: *entry,
-                });
+                return Err(DistributionError::NonFiniteValue { value: *entry });
             }
         }
 
@@ -730,19 +700,17 @@ impl<T> Distribution<T> {
     ) -> Result<Self, DistributionError> {
         validate_tolerance(tolerance)?;
 
-        let outcome_count =
-            DistributionCount::try_from(outcomes.len()).map_err(|_| {
-                DistributionError::LengthOverflow {
-                    requested: DistributionCount::MAX,
-                }
-            })?;
+        let outcome_count = DistributionCount::try_from(outcomes.len()).map_err(|_| {
+            DistributionError::LengthOverflow {
+                requested: DistributionCount::MAX,
+            }
+        })?;
 
-        let probability_count =
-            DistributionCount::try_from(probabilities.len()).map_err(|_| {
-                DistributionError::LengthOverflow {
-                    requested: DistributionCount::MAX,
-                }
-            })?;
+        let probability_count = DistributionCount::try_from(probabilities.len()).map_err(|_| {
+            DistributionError::LengthOverflow {
+                requested: DistributionCount::MAX,
+            }
+        })?;
 
         if outcome_count != probability_count {
             return Err(DistributionError::LengthMismatch {
@@ -761,15 +729,11 @@ impl<T> Distribution<T> {
                 let value = probability.get();
 
                 if !value.is_finite() {
-                    return Err(DistributionError::NonFiniteProbability {
-                        value,
-                    });
+                    return Err(DistributionError::NonFiniteProbability { value });
                 }
 
                 if value <= 0.0 {
-                    return Err(DistributionError::ProbabilityOutOfRange {
-                        value,
-                    });
+                    return Err(DistributionError::ProbabilityOutOfRange { value });
                 }
 
                 let next = accumulator
@@ -777,9 +741,7 @@ impl<T> Distribution<T> {
                     .ok_or(DistributionError::ArithmeticOverflow)?;
 
                 if !next.is_finite() {
-                    return Err(DistributionError::NonFiniteValue {
-                        value: next,
-                    });
+                    return Err(DistributionError::NonFiniteValue { value: next });
                 }
 
                 Ok(next)
@@ -790,10 +752,7 @@ impl<T> Distribution<T> {
         }
 
         if (total - 1.0).abs() > tolerance {
-            return Err(DistributionError::NotNormalized {
-                total,
-                tolerance,
-            });
+            return Err(DistributionError::NotNormalized { total, tolerance });
         }
 
         Ok(Self {
@@ -833,22 +792,15 @@ impl<T> Distribution<T> {
     }
 
     /// Returns an iterator over `(outcome, probability)` pairs.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&T, ProbabilityWeight)> {
-        self.outcomes
-            .iter()
-            .zip(self.probabilities.iter().copied())
+    pub fn iter(&self) -> impl Iterator<Item = (&T, ProbabilityWeight)> {
+        self.outcomes.iter().zip(self.probabilities.iter().copied())
     }
 
     /// Returns the probability assigned to `outcome`.
     ///
     /// The outcome type must implement `PartialEq`.
     #[must_use]
-    pub fn probability_of(
-        &self,
-        outcome: &T,
-    ) -> f64
+    pub fn probability_of(&self, outcome: &T) -> f64
     where
         T: PartialEq,
     {
@@ -863,10 +815,7 @@ impl<T> Distribution<T> {
     /// the first occurrence of `outcome`.
     ///
     /// This method uses the distribution's deterministic storage order.
-    pub fn cumulative_probability_until(
-        &self,
-        outcome: &T,
-    ) -> Result<f64, DistributionError>
+    pub fn cumulative_probability_until(&self, outcome: &T) -> Result<f64, DistributionError>
     where
         T: PartialEq,
     {
@@ -892,10 +841,7 @@ impl<T> Distribution<T> {
     /// Returns the cumulative distribution function at `index`.
     ///
     /// This is useful for deterministic sampling and statistical analysis.
-    pub fn cumulative_probability_at(
-        &self,
-        index: usize,
-    ) -> Result<f64, DistributionError> {
+    pub fn cumulative_probability_at(&self, index: usize) -> Result<f64, DistributionError> {
         if index >= self.len() {
             return Err(DistributionError::LengthOverflow {
                 requested: (index as DistributionCount)
@@ -943,10 +889,7 @@ impl<T> Distribution<T> {
     }
 
     /// Returns whether the distribution is normalized within `tolerance`.
-    pub fn is_normalized(
-        &self,
-        tolerance: f64,
-    ) -> Result<bool, DistributionError> {
+    pub fn is_normalized(&self, tolerance: f64) -> Result<bool, DistributionError> {
         validate_tolerance(tolerance)?;
 
         let total = self.total_probability()?;
@@ -958,18 +901,14 @@ impl<T> Distribution<T> {
     ///
     /// This operation is explicit. Construction never silently performs this
     /// operation.
-    pub fn normalized(
-        &self,
-    ) -> Result<Self, DistributionError>
+    pub fn normalized(&self) -> Result<Self, DistributionError>
     where
         T: Clone,
     {
         let total = self.total_probability()?;
 
         if !total.is_finite() {
-            return Err(DistributionError::NonFiniteValue {
-                value: total,
-            });
+            return Err(DistributionError::NonFiniteValue { value: total });
         }
 
         if total <= 0.0 {
@@ -982,9 +921,7 @@ impl<T> Distribution<T> {
             let normalized = probability.get() / total;
 
             if !normalized.is_finite() {
-                return Err(DistributionError::NonFiniteValue {
-                    value: normalized,
-                });
+                return Err(DistributionError::NonFiniteValue { value: normalized });
             }
 
             probabilities.push(ProbabilityWeight::new(normalized)?);
@@ -993,11 +930,7 @@ impl<T> Distribution<T> {
         // Normalization by division can accumulate a tiny floating-point
         // residual. Use the caller-independent exact normalization operation
         // and validate with a conservative floating-point tolerance.
-        Self::from_parts(
-            self.outcomes.clone(),
-            probabilities,
-            1.0e-12,
-        )
+        Self::from_parts(self.outcomes.clone(), probabilities, 1.0e-12)
     }
 
     /// Returns Shannon entropy in nats.
@@ -1015,9 +948,7 @@ impl<T> Distribution<T> {
         }
 
         if !entropy.is_finite() {
-            return Err(DistributionError::NonFiniteValue {
-                value: entropy,
-            });
+            return Err(DistributionError::NonFiniteValue { value: entropy });
         }
 
         Ok(entropy)
@@ -1029,9 +960,7 @@ impl<T> Distribution<T> {
     }
 
     /// Computes the expectation of numeric outcomes.
-    pub fn expectation(
-        &self,
-    ) -> Result<f64, DistributionError>
+    pub fn expectation(&self) -> Result<f64, DistributionError>
     where
         T: Copy + Into<f64>,
     {
@@ -1041,9 +970,7 @@ impl<T> Distribution<T> {
             let value = (*outcome).into();
 
             if !value.is_finite() {
-                return Err(DistributionError::NonFiniteValue {
-                    value,
-                });
+                return Err(DistributionError::NonFiniteValue { value });
             }
 
             let contribution = value * probability.get();
@@ -1060,18 +987,14 @@ impl<T> Distribution<T> {
         }
 
         if !expectation.is_finite() {
-            return Err(DistributionError::NonFiniteValue {
-                value: expectation,
-            });
+            return Err(DistributionError::NonFiniteValue { value: expectation });
         }
 
         Ok(expectation)
     }
 
     /// Computes the second raw moment.
-    pub fn second_moment(
-        &self,
-    ) -> Result<f64, DistributionError>
+    pub fn second_moment(&self) -> Result<f64, DistributionError>
     where
         T: Copy + Into<f64>,
     {
@@ -1081,17 +1004,13 @@ impl<T> Distribution<T> {
             let value = (*outcome).into();
 
             if !value.is_finite() {
-                return Err(DistributionError::NonFiniteValue {
-                    value,
-                });
+                return Err(DistributionError::NonFiniteValue { value });
             }
 
             let squared = value * value;
 
             if !squared.is_finite() {
-                return Err(DistributionError::NonFiniteValue {
-                    value: squared,
-                });
+                return Err(DistributionError::NonFiniteValue { value: squared });
             }
 
             let contribution = squared * probability.get();
@@ -1115,9 +1034,7 @@ impl<T> Distribution<T> {
     ///
     /// A tiny negative floating-point residual is clamped to zero only when
     /// caused by rounding at the representable precision boundary.
-    pub fn variance(
-        &self,
-    ) -> Result<f64, DistributionError>
+    pub fn variance(&self) -> Result<f64, DistributionError>
     where
         T: Copy + Into<f64>,
     {
@@ -1127,9 +1044,7 @@ impl<T> Distribution<T> {
         let variance = second - (mean * mean);
 
         if !variance.is_finite() {
-            return Err(DistributionError::NonFiniteValue {
-                value: variance,
-            });
+            return Err(DistributionError::NonFiniteValue { value: variance });
         }
 
         if variance >= 0.0 {
@@ -1144,19 +1059,14 @@ impl<T> Distribution<T> {
         if variance >= -rounding_bound {
             Ok(0.0)
         } else {
-            Err(DistributionError::NonFiniteValue {
-                value: variance,
-            })
+            Err(DistributionError::NonFiniteValue { value: variance })
         }
     }
 
     /// Samples one outcome using the caller-owned RNG.
     ///
     /// The RNG is never stored by the distribution.
-    pub fn sample<R>(
-        &self,
-        rng: &mut R,
-    ) -> Result<&T, DistributionError>
+    pub fn sample<R>(&self, rng: &mut R) -> Result<&T, DistributionError>
     where
         R: Rng + ?Sized,
     {
@@ -1169,9 +1079,7 @@ impl<T> Distribution<T> {
         let draw: f64 = rng.gen();
 
         if !draw.is_finite() || !(0.0..1.0).contains(&draw) {
-            return Err(DistributionError::NonFiniteValue {
-                value: draw,
-            });
+            return Err(DistributionError::NonFiniteValue { value: draw });
         }
 
         let mut cumulative = 0.0;
@@ -1217,15 +1125,17 @@ impl<T> Distribution<T> {
             return Err(DistributionError::CannotSampleEmptyDistribution);
         }
 
-        let requested = DistributionCount::try_from(samples)
-            .map_err(|_| DistributionError::LengthOverflow {
+        let requested = DistributionCount::try_from(samples).map_err(|_| {
+            DistributionError::LengthOverflow {
                 requested: DistributionCount::MAX,
-            })?;
+            }
+        })?;
 
-        let current = DistributionCount::try_from(output.len())
-            .map_err(|_| DistributionError::LengthOverflow {
+        let current = DistributionCount::try_from(output.len()).map_err(|_| {
+            DistributionError::LengthOverflow {
                 requested: DistributionCount::MAX,
-            })?;
+            }
+        })?;
 
         current
             .checked_add(requested)
@@ -1243,9 +1153,7 @@ impl<T> Distribution<T> {
     ///
     /// This is useful before hashing, serialization or deterministic
     /// cross-process interchange.
-    pub fn canonicalized(
-        &self,
-    ) -> Result<Self, DistributionError>
+    pub fn canonicalized(&self) -> Result<Self, DistributionError>
     where
         T: Clone + Ord,
     {
@@ -1263,23 +1171,13 @@ impl<T> Distribution<T> {
             .map(|entry| entry.0.clone())
             .collect::<Vec<_>>();
 
-        let probabilities = entries
-            .iter()
-            .map(|entry| entry.1)
-            .collect::<Vec<_>>();
+        let probabilities = entries.iter().map(|entry| entry.1).collect::<Vec<_>>();
 
-        Self::from_parts(
-            outcomes,
-            probabilities,
-            1.0e-12,
-        )
+        Self::from_parts(outcomes, probabilities, 1.0e-12)
     }
 
     /// Checks whether the internal representation satisfies all invariants.
-    pub fn validate(
-        &self,
-        tolerance: f64,
-    ) -> Result<(), DistributionError> {
+    pub fn validate(&self, tolerance: f64) -> Result<(), DistributionError> {
         validate_tolerance(tolerance)?;
 
         if self.outcomes.len() != self.probabilities.len() {
@@ -1304,10 +1202,7 @@ impl<T> Distribution<T> {
         let total = self.total_probability()?;
 
         if (total - 1.0).abs() > tolerance {
-            return Err(DistributionError::NotNormalized {
-                total,
-                tolerance,
-            });
+            return Err(DistributionError::NotNormalized { total, tolerance });
         }
 
         Ok(())
@@ -1324,12 +1219,8 @@ impl<T> Distribution<T> {
 
     /// Checks whether a proposed entry count can be represented as a Rust
     /// collection length on this host.
-    pub fn validate_entry_count(
-        requested: DistributionCount,
-    ) -> Result<usize, DistributionError> {
-        usize::try_from(requested).map_err(|_| {
-            DistributionError::LengthOverflow { requested }
-        })
+    pub fn validate_entry_count(requested: DistributionCount) -> Result<usize, DistributionError> {
+        usize::try_from(requested).map_err(|_| DistributionError::LengthOverflow { requested })
     }
 
     /// Creates an empty capacity reservation after checking the requested
@@ -1351,10 +1242,7 @@ where
 {
     /// Constructs a distribution from weighted outcomes and retains canonical
     /// outcome ordering.
-    pub fn from_weighted_canonical<I>(
-        entries: I,
-        tolerance: f64,
-    ) -> Result<Self, DistributionError>
+    pub fn from_weighted_canonical<I>(entries: I, tolerance: f64) -> Result<Self, DistributionError>
     where
         I: IntoIterator<Item = (T, f64)>,
     {
@@ -1376,9 +1264,7 @@ where
     }
 }
 
-fn validate_probability(
-    value: f64,
-) -> Result<(), DistributionError> {
+fn validate_probability(value: f64) -> Result<(), DistributionError> {
     if !value.is_finite() {
         return Err(DistributionError::NonFiniteProbability { value });
     }
@@ -1390,13 +1276,9 @@ fn validate_probability(
     Ok(())
 }
 
-fn validate_tolerance(
-    tolerance: f64,
-) -> Result<(), DistributionError> {
+fn validate_tolerance(tolerance: f64) -> Result<(), DistributionError> {
     if !tolerance.is_finite() || tolerance < 0.0 {
-        return Err(DistributionError::InvalidTolerance {
-            tolerance,
-        });
+        return Err(DistributionError::InvalidTolerance { tolerance });
     }
 
     Ok(())
@@ -1413,29 +1295,17 @@ mod tests {
         let distribution = Distribution::singleton("a");
 
         assert_eq!(distribution.len(), 1);
-        assert_eq!(
-            distribution.probability_of(&"a"),
-            1.0
-        );
-        assert!(
-            distribution
-                .is_normalized(0.0)
-                .expect("singleton must validate")
-        );
+        assert_eq!(distribution.probability_of(&"a"), 1.0);
+        assert!(distribution
+            .is_normalized(0.0)
+            .expect("singleton must validate"));
     }
 
     #[test]
     fn rejects_empty_distribution() {
-        let result = Distribution::<u8>::from_parts(
-            Vec::new(),
-            Vec::new(),
-            0.0,
-        );
+        let result = Distribution::<u8>::from_parts(Vec::new(), Vec::new(), 0.0);
 
-        assert_eq!(
-            result,
-            Err(DistributionError::Empty)
-        );
+        assert_eq!(result, Err(DistributionError::Empty));
     }
 
     #[test]
@@ -1490,56 +1360,29 @@ mod tests {
 
     #[test]
     fn merges_duplicate_outcomes() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.2),
-                ("a", 0.3),
-                ("b", 0.5),
-            ],
-            0.0,
-        )
-        .expect("distribution should be valid");
+        let distribution =
+            Distribution::from_weighted(vec![("a", 0.2), ("a", 0.3), ("b", 0.5)], 0.0)
+                .expect("distribution should be valid");
 
         assert_eq!(distribution.len(), 2);
-        assert_eq!(
-            distribution.probability_of(&"a"),
-            0.5
-        );
-        assert_eq!(
-            distribution.probability_of(&"b"),
-            0.5
-        );
+        assert_eq!(distribution.probability_of(&"a"), 0.5);
+        assert_eq!(distribution.probability_of(&"b"), 0.5);
     }
 
     #[test]
     fn removes_zero_weight_outcomes() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.0),
-                ("b", 1.0),
-            ],
-            0.0,
-        )
-        .expect("distribution should be valid");
+        let distribution = Distribution::from_weighted(vec![("a", 0.0), ("b", 1.0)], 0.0)
+            .expect("distribution should be valid");
 
         assert_eq!(distribution.len(), 1);
-        assert_eq!(
-            distribution.probability_of(&"b"),
-            1.0
-        );
+        assert_eq!(distribution.probability_of(&"b"), 1.0);
     }
 
     #[test]
     fn rejects_zero_total_probability() {
-        let result = Distribution::from_weighted(
-            vec![("a", 0.0)],
-            0.0,
-        );
+        let result = Distribution::from_weighted(vec![("a", 0.0)], 0.0);
 
-        assert_eq!(
-            result,
-            Err(DistributionError::Empty)
-        );
+        assert_eq!(result, Err(DistributionError::Empty));
     }
 
     #[test]
@@ -1565,8 +1408,7 @@ mod tests {
             vec!["a", "b"],
             vec![
                 ProbabilityWeight::new(0.5).expect("valid"),
-                ProbabilityWeight::new(0.500_000_000_000_1)
-                    .expect("valid"),
+                ProbabilityWeight::new(0.500_000_000_000_1).expect("valid"),
             ],
             1.0e-9,
         );
@@ -1576,55 +1418,28 @@ mod tests {
 
     #[test]
     fn rejects_invalid_tolerance() {
-        let result = Distribution::<u8>::from_parts(
-            vec![1],
-            vec![ProbabilityWeight::ONE],
-            -1.0,
-        );
+        let result = Distribution::<u8>::from_parts(vec![1], vec![ProbabilityWeight::ONE], -1.0);
 
         assert_eq!(
             result,
-            Err(DistributionError::InvalidTolerance {
-                tolerance: -1.0,
-            })
+            Err(DistributionError::InvalidTolerance { tolerance: -1.0 })
         );
     }
 
     #[test]
     fn probability_lookup_is_deterministic() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.25),
-                ("b", 0.75),
-            ],
-            0.0,
-        )
-        .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![("a", 0.25), ("b", 0.75)], 0.0).expect("valid");
 
-        assert_eq!(
-            distribution.probability_of(&"a"),
-            0.25
-        );
-        assert_eq!(
-            distribution.probability_of(&"b"),
-            0.75
-        );
-        assert_eq!(
-            distribution.probability_of(&"missing"),
-            0.0
-        );
+        assert_eq!(distribution.probability_of(&"a"), 0.25);
+        assert_eq!(distribution.probability_of(&"b"), 0.75);
+        assert_eq!(distribution.probability_of(&"missing"), 0.0);
     }
 
     #[test]
     fn cumulative_probability_is_correct() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.25),
-                ("b", 0.75),
-            ],
-            0.0,
-        )
-        .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![("a", 0.25), ("b", 0.75)], 0.0).expect("valid");
 
         assert_eq!(
             distribution
@@ -1643,80 +1458,47 @@ mod tests {
 
     #[test]
     fn expectation_is_correct() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                (0.0_f64, 0.25),
-                (2.0_f64, 0.75),
-            ],
-            0.0,
-        )
-        .expect("valid");
+        let distribution = Distribution::from_weighted(vec![(0.0_f64, 0.25), (2.0_f64, 0.75)], 0.0)
+            .expect("valid");
 
-        let expectation =
-            distribution.expectation().expect("valid");
+        let expectation = distribution.expectation().expect("valid");
 
         assert!((expectation - 1.5).abs() < 1.0e-12);
     }
 
     #[test]
     fn variance_is_correct() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                (0.0_f64, 0.5),
-                (2.0_f64, 0.5),
-            ],
-            0.0,
-        )
-        .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![(0.0_f64, 0.5), (2.0_f64, 0.5)], 0.0).expect("valid");
 
-        let variance =
-            distribution.variance().expect("valid");
+        let variance = distribution.variance().expect("valid");
 
         assert!((variance - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn entropy_is_correct() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.5),
-                ("b", 0.5),
-            ],
-            0.0,
-        )
-        .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![("a", 0.5), ("b", 0.5)], 0.0).expect("valid");
 
-        let entropy =
-            distribution.entropy_bits().expect("valid");
+        let entropy = distribution.entropy_bits().expect("valid");
 
         assert!((entropy - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn seeded_sampling_is_reproducible() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.25),
-                ("b", 0.75),
-            ],
-            0.0,
-        )
-        .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![("a", 0.25), ("b", 0.75)], 0.0).expect("valid");
 
-        let mut first =
-            StdRng::seed_from_u64(12345);
+        let mut first = StdRng::seed_from_u64(12345);
 
-        let mut second =
-            StdRng::seed_from_u64(12345);
+        let mut second = StdRng::seed_from_u64(12345);
 
         for _ in 0..10_000 {
-            let left =
-                distribution.sample(&mut first)
-                    .expect("valid");
+            let left = distribution.sample(&mut first).expect("valid");
 
-            let right =
-                distribution.sample(&mut second)
-                    .expect("valid");
+            let right = distribution.sample(&mut second).expect("valid");
 
             assert_eq!(left, right);
         }
@@ -1724,50 +1506,27 @@ mod tests {
 
     #[test]
     fn sampling_never_returns_unknown_outcome() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.25),
-                ("b", 0.75),
-            ],
-            0.0,
-        )
-        .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![("a", 0.25), ("b", 0.75)], 0.0).expect("valid");
 
-        let mut rng =
-            StdRng::seed_from_u64(99);
+        let mut rng = StdRng::seed_from_u64(99);
 
         for _ in 0..10_000 {
-            let sample =
-                distribution.sample(&mut rng)
-                    .expect("valid");
+            let sample = distribution.sample(&mut rng).expect("valid");
 
-            assert!(
-                *sample == "a" || *sample == "b"
-            );
+            assert!(*sample == "a" || *sample == "b");
         }
     }
 
     #[test]
     fn canonicalization_is_sorted() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("c", 0.2),
-                ("a", 0.3),
-                ("b", 0.5),
-            ],
-            0.0,
-        )
-        .expect("valid");
-
-        let canonical =
-            distribution
-                .canonicalized()
+        let distribution =
+            Distribution::from_weighted(vec![("c", 0.2), ("a", 0.3), ("b", 0.5)], 0.0)
                 .expect("valid");
 
-        assert_eq!(
-            canonical.outcomes(),
-            &["a", "b", "c"]
-        );
+        let canonical = distribution.canonicalized().expect("valid");
+
+        assert_eq!(canonical.outcomes(), &["a", "b", "c"]);
     }
 
     #[test]
@@ -1782,66 +1541,39 @@ mod tests {
         )
         .expect("valid");
 
-        let normalized =
-            distribution.normalized()
-                .expect("valid");
+        let normalized = distribution.normalized().expect("valid");
 
-        assert!(
-            normalized
-                .is_normalized(1.0e-12)
-                .expect("valid")
-        );
+        assert!(normalized.is_normalized(1.0e-12).expect("valid"));
     }
 
     #[test]
     fn checked_entry_count_accepts_large_portable_count_when_host_can_represent_it() {
         let count = DistributionCount::from(1024_u64);
 
-        let result =
-            Distribution::<u8>::validate_entry_count(count);
+        let result = Distribution::<u8>::validate_entry_count(count);
 
         assert_eq!(result.expect("1024 fits"), 1024);
     }
 
     #[test]
     fn resource_entry_count_matches_storage() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.5),
-                ("b", 0.5),
-            ],
-            0.0,
-        )
-        .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![("a", 0.5), ("b", 0.5)], 0.0).expect("valid");
 
-        assert_eq!(
-            distribution.resource_entry_count(),
-            2
-        );
+        assert_eq!(distribution.resource_entry_count(), 2);
     }
 
     #[test]
     fn sample_into_respects_requested_count() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.5),
-                ("b", 0.5),
-            ],
-            0.0,
-        )
-        .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![("a", 0.5), ("b", 0.5)], 0.0).expect("valid");
 
-        let mut rng =
-            StdRng::seed_from_u64(7);
+        let mut rng = StdRng::seed_from_u64(7);
 
         let mut samples = Vec::new();
 
         distribution
-            .sample_into(
-                &mut rng,
-                1_000,
-                &mut samples,
-            )
+            .sample_into(&mut rng, 1_000, &mut samples)
             .expect("sampling must succeed");
 
         assert_eq!(samples.len(), 1_000);
@@ -1849,45 +1581,22 @@ mod tests {
 
     #[test]
     fn serialized_distribution_round_trips() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.25),
-                ("b", 0.75),
-            ],
-            0.0,
-        )
-        .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![("a", 0.25), ("b", 0.75)], 0.0).expect("valid");
 
-        let encoded =
-            serde_json::to_string(
-                &distribution
-            )
-            .expect("serialize");
+        let encoded = serde_json::to_string(&distribution).expect("serialize");
 
-        let decoded: Distribution<&str> =
-            serde_json::from_str(&encoded)
-                .expect("deserialize");
+        let decoded: Distribution<&str> = serde_json::from_str(&encoded).expect("deserialize");
 
-        assert_eq!(
-            distribution,
-            decoded
-        );
+        assert_eq!(distribution, decoded);
     }
 
     #[test]
     fn validate_detects_valid_distribution() {
-        let distribution = Distribution::from_weighted(
-            vec![
-                ("a", 0.1),
-                ("b", 0.2),
-                ("c", 0.7),
-            ],
-            1.0e-12,
-        )
-        .expect("valid");
+        let distribution =
+            Distribution::from_weighted(vec![("a", 0.1), ("b", 0.2), ("c", 0.7)], 1.0e-12)
+                .expect("valid");
 
-        distribution
-            .validate(1.0e-12)
-            .expect("must validate");
+        distribution.validate(1.0e-12).expect("must validate");
     }
 }

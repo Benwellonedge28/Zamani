@@ -185,8 +185,7 @@ use crate::quantum::ir::qubit::QubitId;
 // ============================================================================
 
 /// Stable identifier for this recovery-facing checkpoint contract.
-pub const RECOVERY_CHECKPOINT_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.recovery.checkpoint";
+pub const RECOVERY_CHECKPOINT_SCHEMA_ID: &str = "zamani.quantum.resilience.recovery.checkpoint";
 
 /// Semantic version of this recovery-facing contract.
 pub const RECOVERY_CHECKPOINT_SCHEMA_VERSION: u16 = 1;
@@ -525,9 +524,7 @@ impl RestoreTarget {
     /// Validates basic target information.
     pub fn validate(&self) -> Result<(), CheckpointRecoveryError> {
         if self.target_id.trim().is_empty() {
-            return Err(CheckpointRecoveryError::InvalidTarget {
-                field: "target_id",
-            });
+            return Err(CheckpointRecoveryError::InvalidTarget { field: "target_id" });
         }
 
         if self.ir_schema_version.trim().is_empty() {
@@ -757,10 +754,7 @@ impl RestoreVerification {
     /// Returns whether every mandatory acceptance dimension passed.
     #[must_use]
     pub const fn accepted(&self) -> bool {
-        self.semantic_valid
-            && self.capability_valid
-            && self.provenance_valid
-            && self.security_valid
+        self.semantic_valid && self.capability_valid && self.provenance_valid && self.security_valid
     }
 
     /// Validates that a verification fingerprint is present when required by
@@ -1054,21 +1048,13 @@ where
     ) -> Result<CheckpointRecoveryOutcome<R::Restored>, CheckpointRecoveryError> {
         request.validate()?;
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::Prepared,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::Prepared, None);
 
         self.check_cancelled(request)?;
 
         let metadata = self.metadata_provider.metadata(&request.checkpoint_id)?;
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::MetadataLoaded,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::MetadataLoaded, None);
 
         metadata.validate()?;
 
@@ -1079,11 +1065,7 @@ where
 
         self.integrity_verifier.verify_integrity(&metadata)?;
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::IntegrityVerified,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::IntegrityVerified, None);
 
         self.compatibility_validator
             .validate_compatibility(&metadata, request)?;
@@ -1099,23 +1081,13 @@ where
 
         self.check_cancelled(request)?;
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::Restoring,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::Restoring, None);
 
         let restored = self.restorer.restore(&metadata, request)?;
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::Verifying,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::Verifying, None);
 
-        let verification = self
-            .verifier
-            .verify(&metadata, request, &restored)?;
+        let verification = self.verifier.verify(&metadata, request, &restored)?;
 
         verification.validate(request.deterministic)?;
 
@@ -1145,11 +1117,7 @@ where
             });
         }
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::Accepted,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::Accepted, None);
 
         Ok(CheckpointRecoveryOutcome {
             status: CheckpointRecoveryStatus::Accepted,
@@ -1197,10 +1165,7 @@ where
             .map_err(|_| CheckpointRecoveryError::ClockError)?;
 
         if age > maximum_age {
-            return Err(CheckpointRecoveryError::CheckpointTooOld {
-                age,
-                maximum_age,
-            });
+            return Err(CheckpointRecoveryError::CheckpointTooOld { age, maximum_age });
         }
 
         Ok(())
@@ -1222,9 +1187,7 @@ where
                 Err(CheckpointRecoveryError::PolicyRejected)
             }
 
-            CheckpointBoundary::MeasurementBoundary
-                if !policy.measurement_restore_allowed =>
-            {
+            CheckpointBoundary::MeasurementBoundary if !policy.measurement_restore_allowed => {
                 Err(CheckpointRecoveryError::PolicyRejected)
             }
 
@@ -1238,9 +1201,7 @@ where
         target: &RestoreTarget,
     ) -> Result<(), CheckpointRecoveryError> {
         match metadata.boundary {
-            CheckpointBoundary::ProviderSupportedSnapshot
-                if !target.snapshot_restore_supported =>
-            {
+            CheckpointBoundary::ProviderSupportedSnapshot if !target.snapshot_restore_supported => {
                 Err(CheckpointRecoveryError::TargetBoundaryUnsupported {
                     boundary: metadata.boundary,
                 })
@@ -1252,9 +1213,7 @@ where
                 })
             }
 
-            CheckpointBoundary::MeasurementBoundary
-                if !target.measurement_restore_supported =>
-            {
+            CheckpointBoundary::MeasurementBoundary if !target.measurement_restore_supported => {
                 Err(CheckpointRecoveryError::TargetBoundaryUnsupported {
                     boundary: metadata.boundary,
                 })
@@ -1430,7 +1389,10 @@ impl fmt::Display for CheckpointRecoveryError {
             }
 
             Self::TargetBoundaryUnsupported { boundary } => {
-                write!(formatter, "target does not support checkpoint boundary: {boundary:?}")
+                write!(
+                    formatter,
+                    "target does not support checkpoint boundary: {boundary:?}"
+                )
             }
 
             Self::ExecutionIdentityMismatch => {
@@ -1441,10 +1403,7 @@ impl fmt::Display for CheckpointRecoveryError {
                 formatter.write_str("checkpoint program identity does not match recovery request")
             }
 
-            Self::CheckpointTooOld {
-                age,
-                maximum_age,
-            } => {
+            Self::CheckpointTooOld { age, maximum_age } => {
                 write!(
                     formatter,
                     "checkpoint is too old: age={age:?}, maximum_age={maximum_age:?}"
@@ -1456,11 +1415,17 @@ impl fmt::Display for CheckpointRecoveryError {
             }
 
             Self::IntegrityFailure(message) => {
-                write!(formatter, "checkpoint integrity verification failed: {message}")
+                write!(
+                    formatter,
+                    "checkpoint integrity verification failed: {message}"
+                )
             }
 
             Self::CompatibilityFailure(message) => {
-                write!(formatter, "checkpoint compatibility verification failed: {message}")
+                write!(
+                    formatter,
+                    "checkpoint compatibility verification failed: {message}"
+                )
             }
 
             Self::StorageFailure(message) => {
@@ -1472,18 +1437,16 @@ impl fmt::Display for CheckpointRecoveryError {
             }
 
             Self::VerificationFailure(message) => {
-                write!(formatter, "checkpoint restore verification failed: {message}")
-            }
-
-            Self::VerificationFingerprintMissing => {
-                formatter.write_str(
-                    "deterministic checkpoint recovery requires a verification fingerprint",
+                write!(
+                    formatter,
+                    "checkpoint restore verification failed: {message}"
                 )
             }
 
-            Self::Cancelled => {
-                formatter.write_str("checkpoint recovery was cancelled")
-            }
+            Self::VerificationFingerprintMissing => formatter
+                .write_str("deterministic checkpoint recovery requires a verification fingerprint"),
+
+            Self::Cancelled => formatter.write_str("checkpoint recovery was cancelled"),
         }
     }
 }
@@ -1666,10 +1629,7 @@ mod tests {
         let result = coordinator.restore(&request()).expect("restore succeeds");
 
         assert!(result.accepted());
-        assert_eq!(
-            result.final_state,
-            CheckpointRecoveryState::Accepted
-        );
+        assert_eq!(result.final_state, CheckpointRecoveryState::Accepted);
         assert_eq!(
             result.restored.as_deref(),
             Some(&"restored-execution".to_owned())
@@ -1687,17 +1647,13 @@ mod tests {
         );
 
         let mut request = request();
-        request.execution_id =
-            ExecutionId::new("execution:different").expect("valid execution id");
+        request.execution_id = ExecutionId::new("execution:different").expect("valid execution id");
 
         let error = coordinator
             .restore(&request)
             .expect_err("identity mismatch must fail");
 
-        assert_eq!(
-            error,
-            CheckpointRecoveryError::ExecutionIdentityMismatch
-        );
+        assert_eq!(error, CheckpointRecoveryError::ExecutionIdentityMismatch);
     }
 
     #[test]
@@ -1730,10 +1686,7 @@ mod tests {
             .restore(&request())
             .expect_err("unauthorized restore must fail");
 
-        assert_eq!(
-            error,
-            CheckpointRecoveryError::RestorationNotAuthorized
-        );
+        assert_eq!(error, CheckpointRecoveryError::RestorationNotAuthorized);
 
         let _ = &mut checkpoint;
     }
@@ -1862,14 +1815,8 @@ mod tests {
             .expect("verification rejection is a valid recovery outcome");
 
         assert!(!result.accepted());
-        assert_eq!(
-            result.status,
-            CheckpointRecoveryStatus::Rejected
-        );
-        assert_eq!(
-            result.final_state,
-            CheckpointRecoveryState::Rejected
-        );
+        assert_eq!(result.status, CheckpointRecoveryStatus::Rejected);
+        assert_eq!(result.final_state, CheckpointRecoveryState::Rejected);
     }
 
     #[test]

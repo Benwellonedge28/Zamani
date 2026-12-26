@@ -401,10 +401,7 @@ impl ExpressionValidationPolicy {
 
     /// Creates a policy with explicit depth and node limits.
     #[must_use]
-    pub const fn bounded(
-        max_depth: usize,
-        max_nodes: usize,
-    ) -> Self {
+    pub const fn bounded(max_depth: usize, max_nodes: usize) -> Self {
         Self {
             max_depth: Some(max_depth),
             max_nodes: Some(max_nodes),
@@ -418,40 +415,28 @@ impl ExpressionValidationPolicy {
 
     /// Sets the maximum symbol length.
     #[must_use]
-    pub const fn with_max_symbol_bytes(
-        mut self,
-        limit: usize,
-    ) -> Self {
+    pub const fn with_max_symbol_bytes(mut self, limit: usize) -> Self {
         self.max_symbol_bytes = Some(limit);
         self
     }
 
     /// Sets the maximum number of collected symbols.
     #[must_use]
-    pub const fn with_max_collected_symbols(
-        mut self,
-        limit: usize,
-    ) -> Self {
+    pub const fn with_max_collected_symbols(mut self, limit: usize) -> Self {
         self.max_collected_symbols = Some(limit);
         self
     }
 
     /// Sets the maximum number of collected classical-bit references.
     #[must_use]
-    pub const fn with_max_collected_classical_bits(
-        mut self,
-        limit: usize,
-    ) -> Self {
+    pub const fn with_max_collected_classical_bits(mut self, limit: usize) -> Self {
         self.max_collected_classical_bits = Some(limit);
         self
     }
 
     /// Sets the maximum number of collected IR-value references.
     #[must_use]
-    pub const fn with_max_collected_values(
-        mut self,
-        limit: usize,
-    ) -> Self {
+    pub const fn with_max_collected_values(mut self, limit: usize) -> Self {
         self.max_collected_values = Some(limit);
         self
     }
@@ -634,14 +619,9 @@ pub enum ExpressionError {
 }
 
 impl fmt::Display for ExpressionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptySymbol => {
-                formatter.write_str("classical expression symbol cannot be empty")
-            }
+            Self::EmptySymbol => formatter.write_str("classical expression symbol cannot be empty"),
 
             Self::SymbolTooLong { actual, maximum } => {
                 write!(
@@ -689,17 +669,13 @@ impl fmt::Display for ExpressionError {
                 formatter.write_str("classical expression floating-point value must be finite")
             }
 
-            Self::ArithmeticOverflow => {
-                formatter.write_str("classical expression arithmetic overflowed or produced a non-finite result")
-            }
+            Self::ArithmeticOverflow => formatter.write_str(
+                "classical expression arithmetic overflowed or produced a non-finite result",
+            ),
 
-            Self::DivisionByZero => {
-                formatter.write_str("classical expression division by zero")
-            }
+            Self::DivisionByZero => formatter.write_str("classical expression division by zero"),
 
-            Self::ModuloByZero => {
-                formatter.write_str("classical expression modulo by zero")
-            }
+            Self::ModuloByZero => formatter.write_str("classical expression modulo by zero"),
 
             Self::InvalidShift => {
                 formatter.write_str("classical expression shift amount is invalid")
@@ -837,10 +813,7 @@ impl FiniteFloat {
 }
 
 impl PartialEq for FiniteFloat {
-    fn eq(
-        &self,
-        other: &Self,
-    ) -> bool {
+    fn eq(&self, other: &Self) -> bool {
         self.bits == other.bits
     }
 }
@@ -848,19 +821,13 @@ impl PartialEq for FiniteFloat {
 impl Eq for FiniteFloat {}
 
 impl Hash for FiniteFloat {
-    fn hash<H: Hasher>(
-        &self,
-        state: &mut H,
-    ) {
+    fn hash<H: Hasher>(&self, state: &mut H) {
         self.bits.hash(state);
     }
 }
 
 impl PartialOrd for FiniteFloat {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         self.value().partial_cmp(&other.value())
     }
 }
@@ -928,17 +895,12 @@ impl BitVector {
 
     /// Returns one bit.
     #[must_use]
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> Option<bool> {
+    pub fn get(&self, index: usize) -> Option<bool> {
         self.bits.get(index).copied()
     }
 
     /// Returns an iterator over logical bits.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &bool> {
+    pub fn iter(&self) -> impl Iterator<Item = &bool> {
         self.bits.iter()
     }
 
@@ -1008,10 +970,7 @@ impl ExpressionType {
     /// Returns whether this is an integer expression type.
     #[must_use]
     pub const fn is_integer(self) -> bool {
-        matches!(
-            self,
-            Self::SignedInteger(_) | Self::UnsignedInteger(_)
-        )
+        matches!(self, Self::SignedInteger(_) | Self::UnsignedInteger(_))
     }
 
     /// Returns whether this is a numeric expression type.
@@ -1019,9 +978,7 @@ impl ExpressionType {
     pub const fn is_numeric(self) -> bool {
         matches!(
             self,
-            Self::SignedInteger(_)
-                | Self::UnsignedInteger(_)
-                | Self::Float
+            Self::SignedInteger(_) | Self::UnsignedInteger(_) | Self::Float
         )
     }
 
@@ -1033,10 +990,7 @@ impl ExpressionType {
 }
 
 impl fmt::Display for ExpressionType {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Bool => formatter.write_str("bool"),
 
@@ -1044,17 +998,13 @@ impl fmt::Display for ExpressionType {
                 write!(formatter, "i{width}")
             }
 
-            Self::SignedInteger(None) => {
-                formatter.write_str("signed_integer")
-            }
+            Self::SignedInteger(None) => formatter.write_str("signed_integer"),
 
             Self::UnsignedInteger(Some(width)) => {
                 write!(formatter, "u{width}")
             }
 
-            Self::UnsignedInteger(None) => {
-                formatter.write_str("unsigned_integer")
-            }
+            Self::UnsignedInteger(None) => formatter.write_str("unsigned_integer"),
 
             Self::Float => formatter.write_str("float"),
 
@@ -1062,9 +1012,7 @@ impl fmt::Display for ExpressionType {
                 write!(formatter, "bits<{width}>")
             }
 
-            Self::BitVector(None) => {
-                formatter.write_str("bit_vector")
-            }
+            Self::BitVector(None) => formatter.write_str("bit_vector"),
 
             Self::Unit => formatter.write_str("unit"),
 
@@ -1111,10 +1059,7 @@ pub enum UnaryOperator {
 }
 
 impl fmt::Display for UnaryOperator {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Self::Negate => "-",
             Self::LogicalNot => "!",
@@ -1209,10 +1154,7 @@ pub enum BinaryOperator {
 }
 
 impl fmt::Display for BinaryOperator {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Self::Add => "+",
             Self::Subtract => "-",
@@ -1275,16 +1217,12 @@ impl ExpressionLiteral {
             Self::SignedInteger(_) => ExpressionType::SignedInteger(None),
             Self::UnsignedInteger(_) => ExpressionType::UnsignedInteger(None),
             Self::Float(_) => ExpressionType::Float,
-            Self::BitVector(bits) => {
-                ExpressionType::BitVector(Some(bits.len()))
-            }
+            Self::BitVector(bits) => ExpressionType::BitVector(Some(bits.len())),
         }
     }
 
     /// Creates a finite floating-point literal.
-    pub fn float(
-        value: f64,
-    ) -> ExpressionResult<Self> {
+    pub fn float(value: f64) -> ExpressionResult<Self> {
         Ok(Self::Float(FiniteFloat::new(value)?))
     }
 }
@@ -1314,10 +1252,7 @@ pub struct NamedCall {
 
 impl NamedCall {
     /// Creates a named semantic call.
-    pub fn new<S: Into<String>>(
-        name: S,
-        result_type: ExpressionType,
-    ) -> ExpressionResult<Self> {
+    pub fn new<S: Into<String>>(name: S, result_type: ExpressionType) -> ExpressionResult<Self> {
         let name = name.into();
 
         validate_symbol_name(&name, &ExpressionValidationPolicy::default())?;
@@ -1343,9 +1278,7 @@ impl NamedCall {
 
     /// Returns all arguments in deterministic key order.
     #[must_use]
-    pub fn arguments(
-        &self,
-    ) -> &BTreeMap<String, ClassicalExpression> {
+    pub fn arguments(&self) -> &BTreeMap<String, ClassicalExpression> {
         &self.arguments
     }
 
@@ -1357,10 +1290,7 @@ impl NamedCall {
     ) -> ExpressionResult<Self> {
         let name = name.into();
 
-        validate_symbol_name(
-            &name,
-            &ExpressionValidationPolicy::default(),
-        )?;
+        validate_symbol_name(&name, &ExpressionValidationPolicy::default())?;
 
         self.arguments.insert(name, expression);
 
@@ -1368,10 +1298,7 @@ impl NamedCall {
     }
 
     /// Validates the call and all arguments.
-    pub fn validate(
-        &self,
-        policy: ExpressionValidationPolicy,
-    ) -> ExpressionResult<()> {
+    pub fn validate(&self, policy: ExpressionValidationPolicy) -> ExpressionResult<()> {
         validate_symbol_name(&self.name, &policy)?;
 
         for (name, expression) in &self.arguments {
@@ -1507,18 +1434,14 @@ impl ClassicalExpression {
     }
 
     /// Creates a finite floating-point literal.
-    pub fn float(
-        value: f64,
-    ) -> ExpressionResult<Self> {
+    pub fn float(value: f64) -> ExpressionResult<Self> {
         Ok(Self::Literal(ExpressionLiteral::float(value)?))
     }
 
     /// Creates a bit-vector literal.
     #[must_use]
     pub fn bit_vector(bits: Vec<bool>) -> Self {
-        Self::Literal(ExpressionLiteral::BitVector(
-            BitVector::new(bits),
-        ))
+        Self::Literal(ExpressionLiteral::BitVector(BitVector::new(bits)))
     }
 
     // =========================================================================
@@ -1529,30 +1452,21 @@ impl ClassicalExpression {
     ///
     /// This uses the canonical `quantum::ir::classical::bit::ClassicalBitId`.
     #[must_use]
-    pub const fn classical_bit(
-        bit: ClassicalBitId,
-    ) -> Self {
+    pub const fn classical_bit(bit: ClassicalBitId) -> Self {
         Self::ClassicalBit(bit)
     }
 
     /// Creates an IR-value reference.
     #[must_use]
-    pub const fn value(
-        value: ValueId,
-    ) -> Self {
+    pub const fn value(value: ValueId) -> Self {
         Self::Value(value)
     }
 
     /// Creates a symbolic reference.
-    pub fn symbol<S: Into<String>>(
-        name: S,
-    ) -> ExpressionResult<Self> {
+    pub fn symbol<S: Into<String>>(name: S) -> ExpressionResult<Self> {
         let name = name.into();
 
-        validate_symbol_name(
-            &name,
-            &ExpressionValidationPolicy::default(),
-        )?;
+        validate_symbol_name(&name, &ExpressionValidationPolicy::default())?;
 
         Ok(Self::Symbol(name))
     }
@@ -1560,9 +1474,7 @@ impl ClassicalExpression {
     /// Creates a symbolic reference without applying a default byte limit.
     ///
     /// Structural validation can still apply a caller-supplied policy later.
-    pub fn symbol_unchecked_by_policy<S: Into<String>>(
-        name: S,
-    ) -> ExpressionResult<Self> {
+    pub fn symbol_unchecked_by_policy<S: Into<String>>(name: S) -> ExpressionResult<Self> {
         let name = name.into();
 
         if name.is_empty() {
@@ -1578,11 +1490,7 @@ impl ClassicalExpression {
 
     /// Creates a unary operation.
     #[must_use]
-    pub fn unary(
-        operator: UnaryOperator,
-        operand: Self,
-        result_type: ExpressionType,
-    ) -> Self {
+    pub fn unary(operator: UnaryOperator, operand: Self, result_type: ExpressionType) -> Self {
         Self::Unary {
             operator,
             operand: Box::new(operand),
@@ -1592,49 +1500,29 @@ impl ClassicalExpression {
 
     /// Creates arithmetic negation.
     #[must_use]
-    pub fn negate(
-        operand: Self,
-    ) -> Self {
+    pub fn negate(operand: Self) -> Self {
         let result_type = operand.expression_type();
 
-        Self::unary(
-            UnaryOperator::Negate,
-            operand,
-            result_type,
-        )
+        Self::unary(UnaryOperator::Negate, operand, result_type)
     }
 
     /// Creates Boolean NOT.
     #[must_use]
-    pub fn logical_not(
-        operand: Self,
-    ) -> Self {
-        Self::unary(
-            UnaryOperator::LogicalNot,
-            operand,
-            ExpressionType::Bool,
-        )
+    pub fn logical_not(operand: Self) -> Self {
+        Self::unary(UnaryOperator::LogicalNot, operand, ExpressionType::Bool)
     }
 
     /// Creates bitwise NOT.
     #[must_use]
-    pub fn bitwise_not(
-        operand: Self,
-    ) -> Self {
+    pub fn bitwise_not(operand: Self) -> Self {
         let result_type = operand.expression_type();
 
-        Self::unary(
-            UnaryOperator::BitwiseNot,
-            operand,
-            result_type,
-        )
+        Self::unary(UnaryOperator::BitwiseNot, operand, result_type)
     }
 
     /// Creates population-count operation.
     #[must_use]
-    pub fn popcount(
-        operand: Self,
-    ) -> Self {
+    pub fn popcount(operand: Self) -> Self {
         Self::unary(
             UnaryOperator::PopCount,
             operand,
@@ -1644,16 +1532,10 @@ impl ClassicalExpression {
 
     /// Creates absolute-value operation.
     #[must_use]
-    pub fn absolute(
-        operand: Self,
-    ) -> Self {
+    pub fn absolute(operand: Self) -> Self {
         let result_type = operand.expression_type();
 
-        Self::unary(
-            UnaryOperator::Absolute,
-            operand,
-            result_type,
-        )
+        Self::unary(UnaryOperator::Absolute, operand, result_type)
     }
 
     // =========================================================================
@@ -1678,166 +1560,73 @@ impl ClassicalExpression {
 
     /// Creates addition.
     #[must_use]
-    pub fn add(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        let result_type = promote_numeric_type(
-            left.expression_type(),
-            right.expression_type(),
-        );
+    pub fn add(left: Self, right: Self) -> Self {
+        let result_type = promote_numeric_type(left.expression_type(), right.expression_type());
 
-        Self::binary(
-            BinaryOperator::Add,
-            left,
-            right,
-            result_type,
-        )
+        Self::binary(BinaryOperator::Add, left, right, result_type)
     }
 
     /// Creates subtraction.
     #[must_use]
-    pub fn subtract(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        let result_type = promote_numeric_type(
-            left.expression_type(),
-            right.expression_type(),
-        );
+    pub fn subtract(left: Self, right: Self) -> Self {
+        let result_type = promote_numeric_type(left.expression_type(), right.expression_type());
 
-        Self::binary(
-            BinaryOperator::Subtract,
-            left,
-            right,
-            result_type,
-        )
+        Self::binary(BinaryOperator::Subtract, left, right, result_type)
     }
 
     /// Creates multiplication.
     #[must_use]
-    pub fn multiply(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        let result_type = promote_numeric_type(
-            left.expression_type(),
-            right.expression_type(),
-        );
+    pub fn multiply(left: Self, right: Self) -> Self {
+        let result_type = promote_numeric_type(left.expression_type(), right.expression_type());
 
-        Self::binary(
-            BinaryOperator::Multiply,
-            left,
-            right,
-            result_type,
-        )
+        Self::binary(BinaryOperator::Multiply, left, right, result_type)
     }
 
     /// Creates division.
     #[must_use]
-    pub fn divide(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        let result_type = promote_numeric_type(
-            left.expression_type(),
-            right.expression_type(),
-        );
+    pub fn divide(left: Self, right: Self) -> Self {
+        let result_type = promote_numeric_type(left.expression_type(), right.expression_type());
 
-        Self::binary(
-            BinaryOperator::Divide,
-            left,
-            right,
-            result_type,
-        )
+        Self::binary(BinaryOperator::Divide, left, right, result_type)
     }
 
     /// Creates remainder/modulo.
     #[must_use]
-    pub fn remainder(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        let result_type = promote_numeric_type(
-            left.expression_type(),
-            right.expression_type(),
-        );
+    pub fn remainder(left: Self, right: Self) -> Self {
+        let result_type = promote_numeric_type(left.expression_type(), right.expression_type());
 
-        Self::binary(
-            BinaryOperator::Remainder,
-            left,
-            right,
-            result_type,
-        )
+        Self::binary(BinaryOperator::Remainder, left, right, result_type)
     }
 
     /// Creates exponentiation.
     #[must_use]
-    pub fn power(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        let result_type = promote_numeric_type(
-            left.expression_type(),
-            right.expression_type(),
-        );
+    pub fn power(left: Self, right: Self) -> Self {
+        let result_type = promote_numeric_type(left.expression_type(), right.expression_type());
 
-        Self::binary(
-            BinaryOperator::Power,
-            left,
-            right,
-            result_type,
-        )
+        Self::binary(BinaryOperator::Power, left, right, result_type)
     }
 
     /// Creates equality comparison.
     #[must_use]
-    pub fn equal(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        Self::binary(
-            BinaryOperator::Equal,
-            left,
-            right,
-            ExpressionType::Bool,
-        )
+    pub fn equal(left: Self, right: Self) -> Self {
+        Self::binary(BinaryOperator::Equal, left, right, ExpressionType::Bool)
     }
 
     /// Creates inequality comparison.
     #[must_use]
-    pub fn not_equal(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        Self::binary(
-            BinaryOperator::NotEqual,
-            left,
-            right,
-            ExpressionType::Bool,
-        )
+    pub fn not_equal(left: Self, right: Self) -> Self {
+        Self::binary(BinaryOperator::NotEqual, left, right, ExpressionType::Bool)
     }
 
     /// Creates less-than comparison.
     #[must_use]
-    pub fn less_than(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        Self::binary(
-            BinaryOperator::LessThan,
-            left,
-            right,
-            ExpressionType::Bool,
-        )
+    pub fn less_than(left: Self, right: Self) -> Self {
+        Self::binary(BinaryOperator::LessThan, left, right, ExpressionType::Bool)
     }
 
     /// Creates less-than-or-equal comparison.
     #[must_use]
-    pub fn less_than_or_equal(
-        left: Self,
-        right: Self,
-    ) -> Self {
+    pub fn less_than_or_equal(left: Self, right: Self) -> Self {
         Self::binary(
             BinaryOperator::LessThanOrEqual,
             left,
@@ -1848,10 +1637,7 @@ impl ClassicalExpression {
 
     /// Creates greater-than comparison.
     #[must_use]
-    pub fn greater_than(
-        left: Self,
-        right: Self,
-    ) -> Self {
+    pub fn greater_than(left: Self, right: Self) -> Self {
         Self::binary(
             BinaryOperator::GreaterThan,
             left,
@@ -1862,10 +1648,7 @@ impl ClassicalExpression {
 
     /// Creates greater-than-or-equal comparison.
     #[must_use]
-    pub fn greater_than_or_equal(
-        left: Self,
-        right: Self,
-    ) -> Self {
+    pub fn greater_than_or_equal(left: Self, right: Self) -> Self {
         Self::binary(
             BinaryOperator::GreaterThanOrEqual,
             left,
@@ -1876,10 +1659,7 @@ impl ClassicalExpression {
 
     /// Creates Boolean AND.
     #[must_use]
-    pub fn logical_and(
-        left: Self,
-        right: Self,
-    ) -> Self {
+    pub fn logical_and(left: Self, right: Self) -> Self {
         Self::binary(
             BinaryOperator::LogicalAnd,
             left,
@@ -1890,24 +1670,13 @@ impl ClassicalExpression {
 
     /// Creates Boolean OR.
     #[must_use]
-    pub fn logical_or(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        Self::binary(
-            BinaryOperator::LogicalOr,
-            left,
-            right,
-            ExpressionType::Bool,
-        )
+    pub fn logical_or(left: Self, right: Self) -> Self {
+        Self::binary(BinaryOperator::LogicalOr, left, right, ExpressionType::Bool)
     }
 
     /// Creates Boolean XOR.
     #[must_use]
-    pub fn logical_xor(
-        left: Self,
-        right: Self,
-    ) -> Self {
+    pub fn logical_xor(left: Self, right: Self) -> Self {
         Self::binary(
             BinaryOperator::LogicalXor,
             left,
@@ -1918,110 +1687,50 @@ impl ClassicalExpression {
 
     /// Creates bitwise AND.
     #[must_use]
-    pub fn bitwise_and(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        let result_type = promote_bitwise_type(
-            left.expression_type(),
-            right.expression_type(),
-        );
+    pub fn bitwise_and(left: Self, right: Self) -> Self {
+        let result_type = promote_bitwise_type(left.expression_type(), right.expression_type());
 
-        Self::binary(
-            BinaryOperator::BitwiseAnd,
-            left,
-            right,
-            result_type,
-        )
+        Self::binary(BinaryOperator::BitwiseAnd, left, right, result_type)
     }
 
     /// Creates bitwise OR.
     #[must_use]
-    pub fn bitwise_or(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        let result_type = promote_bitwise_type(
-            left.expression_type(),
-            right.expression_type(),
-        );
+    pub fn bitwise_or(left: Self, right: Self) -> Self {
+        let result_type = promote_bitwise_type(left.expression_type(), right.expression_type());
 
-        Self::binary(
-            BinaryOperator::BitwiseOr,
-            left,
-            right,
-            result_type,
-        )
+        Self::binary(BinaryOperator::BitwiseOr, left, right, result_type)
     }
 
     /// Creates bitwise XOR.
     #[must_use]
-    pub fn bitwise_xor(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        let result_type = promote_bitwise_type(
-            left.expression_type(),
-            right.expression_type(),
-        );
+    pub fn bitwise_xor(left: Self, right: Self) -> Self {
+        let result_type = promote_bitwise_type(left.expression_type(), right.expression_type());
 
-        Self::binary(
-            BinaryOperator::BitwiseXor,
-            left,
-            right,
-            result_type,
-        )
+        Self::binary(BinaryOperator::BitwiseXor, left, right, result_type)
     }
 
     /// Creates a left shift.
     #[must_use]
-    pub fn shift_left(
-        value: Self,
-        amount: Self,
-    ) -> Self {
+    pub fn shift_left(value: Self, amount: Self) -> Self {
         let result_type = value.expression_type();
 
-        Self::binary(
-            BinaryOperator::ShiftLeft,
-            value,
-            amount,
-            result_type,
-        )
+        Self::binary(BinaryOperator::ShiftLeft, value, amount, result_type)
     }
 
     /// Creates a right shift.
     #[must_use]
-    pub fn shift_right(
-        value: Self,
-        amount: Self,
-    ) -> Self {
+    pub fn shift_right(value: Self, amount: Self) -> Self {
         let result_type = value.expression_type();
 
-        Self::binary(
-            BinaryOperator::ShiftRight,
-            value,
-            amount,
-            result_type,
-        )
+        Self::binary(BinaryOperator::ShiftRight, value, amount, result_type)
     }
 
     /// Creates bit-vector concatenation.
     #[must_use]
-    pub fn concatenate(
-        left: Self,
-        right: Self,
-    ) -> Self {
-        let result_type = concatenate_type(
-            left.expression_type(),
-            right.expression_type(),
-        );
+    pub fn concatenate(left: Self, right: Self) -> Self {
+        let result_type = concatenate_type(left.expression_type(), right.expression_type());
 
-        Self::binary(
-            BinaryOperator::Concatenate,
-            left,
-            right,
-            result_type,
-        )
+        Self::binary(BinaryOperator::Concatenate, left, right, result_type)
     }
 
     // =========================================================================
@@ -2030,10 +1739,7 @@ impl ClassicalExpression {
 
     /// Creates a bit extraction.
     #[must_use]
-    pub fn bit(
-        source: Self,
-        index: usize,
-    ) -> Self {
+    pub fn bit(source: Self, index: usize) -> Self {
         Self::Bit {
             source: Box::new(source),
             index,
@@ -2042,11 +1748,7 @@ impl ClassicalExpression {
 
     /// Creates a half-open bit slice `[start, end)`.
     #[must_use]
-    pub fn slice(
-        source: Self,
-        start: usize,
-        end: usize,
-    ) -> Self {
+    pub fn slice(source: Self, start: usize, end: usize) -> Self {
         Self::Slice {
             source: Box::new(source),
             start,
@@ -2056,11 +1758,7 @@ impl ClassicalExpression {
 
     /// Creates a conditional select.
     #[must_use]
-    pub fn select(
-        condition: Self,
-        then_value: Self,
-        else_value: Self,
-    ) -> Self {
+    pub fn select(condition: Self, then_value: Self, else_value: Self) -> Self {
         let result_type = then_value.expression_type();
 
         Self::Select {
@@ -2073,18 +1771,11 @@ impl ClassicalExpression {
 
     /// Creates an explicitly typed cast.
     #[must_use]
-    pub fn cast(
-        operand: Self,
-        target: ExpressionType,
-    ) -> Self {
+    pub fn cast(operand: Self, target: ExpressionType) -> Self {
         let operator = match target {
             ExpressionType::Bool => UnaryOperator::ToBool,
-            ExpressionType::SignedInteger(_) => {
-                UnaryOperator::ToSignedInteger
-            }
-            ExpressionType::UnsignedInteger(_) => {
-                UnaryOperator::ToUnsignedInteger
-            }
+            ExpressionType::SignedInteger(_) => UnaryOperator::ToSignedInteger,
+            ExpressionType::UnsignedInteger(_) => UnaryOperator::ToUnsignedInteger,
             ExpressionType::Float => UnaryOperator::ToFloat,
             _ => UnaryOperator::ToUnsignedInteger,
         };
@@ -2093,9 +1784,7 @@ impl ClassicalExpression {
     }
 
     /// Creates a named semantic call.
-    pub fn call(
-        call: NamedCall,
-    ) -> Self {
+    pub fn call(call: NamedCall) -> Self {
         Self::Call(call)
     }
 
@@ -2121,11 +1810,7 @@ impl ClassicalExpression {
 
             Self::Bit { .. } => ExpressionType::Bool,
 
-            Self::Slice {
-                source,
-                start,
-                end,
-            } => {
+            Self::Slice { source, start, end } => {
                 if end >= start {
                     let width = end - start;
 
@@ -2170,26 +1855,18 @@ impl ClassicalExpression {
             count = count.checked_add(1)?;
 
             match expression {
-                Self::Literal(_)
-                | Self::ClassicalBit(_)
-                | Self::Value(_)
-                | Self::Symbol(_) => {}
+                Self::Literal(_) | Self::ClassicalBit(_) | Self::Value(_) | Self::Symbol(_) => {}
 
                 Self::Unary { operand, .. } => {
                     stack.push(operand);
                 }
 
-                Self::Binary {
-                    left,
-                    right,
-                    ..
-                } => {
+                Self::Binary { left, right, .. } => {
                     stack.push(right);
                     stack.push(left);
                 }
 
-                Self::Bit { source, .. }
-                | Self::Slice { source, .. } => {
+                Self::Bit { source, .. } | Self::Slice { source, .. } => {
                     stack.push(source);
                 }
 
@@ -2244,26 +1921,18 @@ impl ClassicalExpression {
             };
 
             match expression {
-                Self::Literal(_)
-                | Self::ClassicalBit(_)
-                | Self::Value(_)
-                | Self::Symbol(_) => {}
+                Self::Literal(_) | Self::ClassicalBit(_) | Self::Value(_) | Self::Symbol(_) => {}
 
                 Self::Unary { operand, .. } => {
                     stack.push((operand, child_depth));
                 }
 
-                Self::Binary {
-                    left,
-                    right,
-                    ..
-                } => {
+                Self::Binary { left, right, .. } => {
                     stack.push((left, child_depth));
                     stack.push((right, child_depth));
                 }
 
-                Self::Bit { source, .. }
-                | Self::Slice { source, .. } => {
+                Self::Bit { source, .. } | Self::Slice { source, .. } => {
                     stack.push((source, child_depth));
                 }
 
@@ -2305,18 +1974,13 @@ impl ClassicalExpression {
 
     /// Validates the expression using unrestricted structural policy.
     pub fn validate(&self) -> ExpressionResult<()> {
-        self.validate_with_policy(
-            ExpressionValidationPolicy::default(),
-        )
+        self.validate_with_policy(ExpressionValidationPolicy::default())
     }
 
     /// Validates using an explicit policy.
     ///
     /// Traversal is iterative.
-    pub fn validate_with_policy(
-        &self,
-        policy: ExpressionValidationPolicy,
-    ) -> ExpressionResult<()> {
+    pub fn validate_with_policy(&self, policy: ExpressionValidationPolicy) -> ExpressionResult<()> {
         policy.validate()?;
 
         let mut stack = vec![(self, 0usize)];
@@ -2332,23 +1996,13 @@ impl ClassicalExpression {
 
             if let Some(maximum) = policy.max_nodes {
                 if count > maximum {
-                    return Err(
-                        ExpressionError::NodeCountExceeded {
-                            count,
-                            maximum,
-                        },
-                    );
+                    return Err(ExpressionError::NodeCountExceeded { count, maximum });
                 }
             }
 
             if let Some(maximum) = policy.max_depth {
                 if depth > maximum {
-                    return Err(
-                        ExpressionError::DepthExceeded {
-                            depth,
-                            maximum,
-                        },
-                    );
+                    return Err(ExpressionError::DepthExceeded { depth, maximum });
                 }
             }
 
@@ -2356,9 +2010,7 @@ impl ClassicalExpression {
                 Self::Literal(literal) => {
                     if let ExpressionLiteral::Float(value) = literal {
                         if !value.value().is_finite() {
-                            return Err(
-                                ExpressionError::NonFiniteFloat,
-                            );
+                            return Err(ExpressionError::NonFiniteFloat);
                         }
                     }
 
@@ -2378,22 +2030,13 @@ impl ClassicalExpression {
                     operand,
                     result_type,
                 } => {
-                    validate_unary(
-                        *operator,
-                        operand.expression_type(),
-                        *result_type,
-                    )?;
+                    validate_unary(*operator, operand.expression_type(), *result_type)?;
 
-                    let next_depth = depth
-                        .checked_add(1)
-                        .ok_or(
-                            ExpressionError::DepthExceeded {
-                                depth: usize::MAX,
-                                maximum: policy
-                                    .max_depth
-                                    .unwrap_or(usize::MAX),
-                            },
-                        )?;
+                    let next_depth =
+                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
+                            depth: usize::MAX,
+                            maximum: policy.max_depth.unwrap_or(usize::MAX),
+                        })?;
 
                     stack.push((operand, next_depth));
                 }
@@ -2411,62 +2054,36 @@ impl ClassicalExpression {
                         *result_type,
                     )?;
 
-                    let next_depth = depth
-                        .checked_add(1)
-                        .ok_or(
-                            ExpressionError::DepthExceeded {
-                                depth: usize::MAX,
-                                maximum: policy
-                                    .max_depth
-                                    .unwrap_or(usize::MAX),
-                            },
-                        )?;
+                    let next_depth =
+                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
+                            depth: usize::MAX,
+                            maximum: policy.max_depth.unwrap_or(usize::MAX),
+                        })?;
 
                     stack.push((left, next_depth));
                     stack.push((right, next_depth));
                 }
 
                 Self::Bit { source, index } => {
-                    validate_bit_index(
-                        source.expression_type(),
-                        *index,
-                    )?;
+                    validate_bit_index(source.expression_type(), *index)?;
 
-                    let next_depth = depth
-                        .checked_add(1)
-                        .ok_or(
-                            ExpressionError::DepthExceeded {
-                                depth: usize::MAX,
-                                maximum: policy
-                                    .max_depth
-                                    .unwrap_or(usize::MAX),
-                            },
-                        )?;
+                    let next_depth =
+                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
+                            depth: usize::MAX,
+                            maximum: policy.max_depth.unwrap_or(usize::MAX),
+                        })?;
 
                     stack.push((source, next_depth));
                 }
 
-                Self::Slice {
-                    source,
-                    start,
-                    end,
-                } => {
-                    validate_slice(
-                        source.expression_type(),
-                        *start,
-                        *end,
-                    )?;
+                Self::Slice { source, start, end } => {
+                    validate_slice(source.expression_type(), *start, *end)?;
 
-                    let next_depth = depth
-                        .checked_add(1)
-                        .ok_or(
-                            ExpressionError::DepthExceeded {
-                                depth: usize::MAX,
-                                maximum: policy
-                                    .max_depth
-                                    .unwrap_or(usize::MAX),
-                            },
-                        )?;
+                    let next_depth =
+                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
+                            depth: usize::MAX,
+                            maximum: policy.max_depth.unwrap_or(usize::MAX),
+                        })?;
 
                     stack.push((source, next_depth));
                 }
@@ -2478,55 +2095,38 @@ impl ClassicalExpression {
                     result_type,
                 } => {
                     if !condition.expression_type().is_boolean()
-                        && condition.expression_type()
-                            != ExpressionType::Unknown
+                        && condition.expression_type() != ExpressionType::Unknown
                     {
-                        return Err(
-                            ExpressionError::ExpectedBoolean(
-                                condition.expression_type(),
-                            ),
-                        );
+                        return Err(ExpressionError::ExpectedBoolean(
+                            condition.expression_type(),
+                        ));
                     }
 
-                    if then_value.expression_type()
-                        != ExpressionType::Unknown
-                        && else_value.expression_type()
-                            != ExpressionType::Unknown
-                        && then_value.expression_type()
-                            != else_value.expression_type()
+                    if then_value.expression_type() != ExpressionType::Unknown
+                        && else_value.expression_type() != ExpressionType::Unknown
+                        && then_value.expression_type() != else_value.expression_type()
                     {
-                        return Err(
-                            ExpressionError::TypeMismatch {
-                                left: then_value.expression_type(),
-                                right: else_value.expression_type(),
-                            },
-                        );
+                        return Err(ExpressionError::TypeMismatch {
+                            left: then_value.expression_type(),
+                            right: else_value.expression_type(),
+                        });
                     }
 
                     if *result_type != ExpressionType::Unknown
-                        && then_value.expression_type()
-                            != ExpressionType::Unknown
-                        && *result_type
-                            != then_value.expression_type()
+                        && then_value.expression_type() != ExpressionType::Unknown
+                        && *result_type != then_value.expression_type()
                     {
-                        return Err(
-                            ExpressionError::TypeMismatch {
-                                left: *result_type,
-                                right: then_value.expression_type(),
-                            },
-                        );
+                        return Err(ExpressionError::TypeMismatch {
+                            left: *result_type,
+                            right: then_value.expression_type(),
+                        });
                     }
 
-                    let next_depth = depth
-                        .checked_add(1)
-                        .ok_or(
-                            ExpressionError::DepthExceeded {
-                                depth: usize::MAX,
-                                maximum: policy
-                                    .max_depth
-                                    .unwrap_or(usize::MAX),
-                            },
-                        )?;
+                    let next_depth =
+                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
+                            depth: usize::MAX,
+                            maximum: policy.max_depth.unwrap_or(usize::MAX),
+                        })?;
 
                     stack.push((condition, next_depth));
                     stack.push((then_value, next_depth));
@@ -2536,16 +2136,11 @@ impl ClassicalExpression {
                 Self::Call(call) => {
                     call.validate(policy)?;
 
-                    let next_depth = depth
-                        .checked_add(1)
-                        .ok_or(
-                            ExpressionError::DepthExceeded {
-                                depth: usize::MAX,
-                                maximum: policy
-                                    .max_depth
-                                    .unwrap_or(usize::MAX),
-                            },
-                        )?;
+                    let next_depth =
+                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
+                            depth: usize::MAX,
+                            maximum: policy.max_depth.unwrap_or(usize::MAX),
+                        })?;
 
                     for expression in call.arguments().values() {
                         stack.push((expression, next_depth));
@@ -2562,13 +2157,9 @@ impl ClassicalExpression {
     // =========================================================================
 
     /// Collects all symbolic names in deterministic lexical order.
-    pub fn collect_symbols(
-        &self,
-    ) -> Vec<String> {
-        self.collect_symbols_with_policy(
-            ExpressionValidationPolicy::default(),
-        )
-        .unwrap_or_default()
+    pub fn collect_symbols(&self) -> Vec<String> {
+        self.collect_symbols_with_policy(ExpressionValidationPolicy::default())
+            .unwrap_or_default()
     }
 
     /// Collects symbols under an explicit collection policy.
@@ -2582,12 +2173,10 @@ impl ClassicalExpression {
 
         if let Some(maximum) = policy.max_collected_symbols {
             if symbols.len() > maximum {
-                return Err(
-                    ExpressionError::SymbolCollectionExceeded {
-                        count: symbols.len(),
-                        maximum,
-                    },
-                );
+                return Err(ExpressionError::SymbolCollectionExceeded {
+                    count: symbols.len(),
+                    maximum,
+                });
             }
         }
 
@@ -2595,10 +2184,7 @@ impl ClassicalExpression {
     }
 
     /// Adds all symbols to an existing deterministic set.
-    pub fn collect_symbols_into(
-        &self,
-        symbols: &mut BTreeSet<String>,
-    ) {
+    pub fn collect_symbols_into(&self, symbols: &mut BTreeSet<String>) {
         let mut stack = vec![self];
 
         while let Some(expression) = stack.pop() {
@@ -2607,25 +2193,18 @@ impl ClassicalExpression {
                     symbols.insert(name.clone());
                 }
 
-                Self::Literal(_)
-                | Self::ClassicalBit(_)
-                | Self::Value(_) => {}
+                Self::Literal(_) | Self::ClassicalBit(_) | Self::Value(_) => {}
 
                 Self::Unary { operand, .. } => {
                     stack.push(operand);
                 }
 
-                Self::Binary {
-                    left,
-                    right,
-                    ..
-                } => {
+                Self::Binary { left, right, .. } => {
                     stack.push(right);
                     stack.push(left);
                 }
 
-                Self::Bit { source, .. }
-                | Self::Slice { source, .. } => {
+                Self::Bit { source, .. } | Self::Slice { source, .. } => {
                     stack.push(source);
                 }
 
@@ -2650,13 +2229,9 @@ impl ClassicalExpression {
     }
 
     /// Collects all classical-bit references in deterministic order.
-    pub fn collect_classical_bits(
-        &self,
-    ) -> Vec<ClassicalBitId> {
-        self.collect_classical_bits_with_policy(
-            ExpressionValidationPolicy::default(),
-        )
-        .unwrap_or_default()
+    pub fn collect_classical_bits(&self) -> Vec<ClassicalBitId> {
+        self.collect_classical_bits_with_policy(ExpressionValidationPolicy::default())
+            .unwrap_or_default()
     }
 
     /// Collects classical-bit references with an explicit collection policy.
@@ -2668,16 +2243,12 @@ impl ClassicalExpression {
 
         self.collect_classical_bits_into(&mut bits);
 
-        if let Some(maximum) =
-            policy.max_collected_classical_bits
-        {
+        if let Some(maximum) = policy.max_collected_classical_bits {
             if bits.len() > maximum {
-                return Err(
-                    ExpressionError::ClassicalBitCollectionExceeded {
-                        count: bits.len(),
-                        maximum,
-                    },
-                );
+                return Err(ExpressionError::ClassicalBitCollectionExceeded {
+                    count: bits.len(),
+                    maximum,
+                });
             }
         }
 
@@ -2685,10 +2256,7 @@ impl ClassicalExpression {
     }
 
     /// Adds all classical-bit references to an existing ordered set.
-    pub fn collect_classical_bits_into(
-        &self,
-        bits: &mut BTreeSet<ClassicalBitId>,
-    ) {
+    pub fn collect_classical_bits_into(&self, bits: &mut BTreeSet<ClassicalBitId>) {
         let mut stack = vec![self];
 
         while let Some(expression) = stack.pop() {
@@ -2697,25 +2265,18 @@ impl ClassicalExpression {
                     bits.insert(*bit);
                 }
 
-                Self::Literal(_)
-                | Self::Value(_)
-                | Self::Symbol(_) => {}
+                Self::Literal(_) | Self::Value(_) | Self::Symbol(_) => {}
 
                 Self::Unary { operand, .. } => {
                     stack.push(operand);
                 }
 
-                Self::Binary {
-                    left,
-                    right,
-                    ..
-                } => {
+                Self::Binary { left, right, .. } => {
                     stack.push(right);
                     stack.push(left);
                 }
 
-                Self::Bit { source, .. }
-                | Self::Slice { source, .. } => {
+                Self::Bit { source, .. } | Self::Slice { source, .. } => {
                     stack.push(source);
                 }
 
@@ -2740,13 +2301,9 @@ impl ClassicalExpression {
     }
 
     /// Collects all IR value references in deterministic numeric order.
-    pub fn collect_values(
-        &self,
-    ) -> Vec<ValueId> {
-        self.collect_values_with_policy(
-            ExpressionValidationPolicy::default(),
-        )
-        .unwrap_or_default()
+    pub fn collect_values(&self) -> Vec<ValueId> {
+        self.collect_values_with_policy(ExpressionValidationPolicy::default())
+            .unwrap_or_default()
     }
 
     /// Collects IR value references under an explicit collection policy.
@@ -2760,12 +2317,10 @@ impl ClassicalExpression {
 
         if let Some(maximum) = policy.max_collected_values {
             if values.len() > maximum {
-                return Err(
-                    ExpressionError::ValueCollectionExceeded {
-                        count: values.len(),
-                        maximum,
-                    },
-                );
+                return Err(ExpressionError::ValueCollectionExceeded {
+                    count: values.len(),
+                    maximum,
+                });
             }
         }
 
@@ -2773,10 +2328,7 @@ impl ClassicalExpression {
     }
 
     /// Adds all IR value references to an existing ordered set.
-    pub fn collect_values_into(
-        &self,
-        values: &mut BTreeSet<ValueId>,
-    ) {
+    pub fn collect_values_into(&self, values: &mut BTreeSet<ValueId>) {
         let mut stack = vec![self];
 
         while let Some(expression) = stack.pop() {
@@ -2785,25 +2337,18 @@ impl ClassicalExpression {
                     values.insert(*value);
                 }
 
-                Self::Literal(_)
-                | Self::ClassicalBit(_)
-                | Self::Symbol(_) => {}
+                Self::Literal(_) | Self::ClassicalBit(_) | Self::Symbol(_) => {}
 
                 Self::Unary { operand, .. } => {
                     stack.push(operand);
                 }
 
-                Self::Binary {
-                    left,
-                    right,
-                    ..
-                } => {
+                Self::Binary { left, right, .. } => {
                     stack.push(right);
                     stack.push(left);
                 }
 
-                Self::Bit { source, .. }
-                | Self::Slice { source, .. } => {
+                Self::Bit { source, .. } | Self::Slice { source, .. } => {
                     stack.push(source);
                 }
 
@@ -2836,17 +2381,11 @@ impl ClassicalExpression {
     /// This evaluator is intentionally finite and side-effect free.
     ///
     /// It does not execute `NamedCall`.
-    pub fn evaluate<E>(
-        &self,
-        environment: &E,
-    ) -> ExpressionResult<ExpressionValue>
+    pub fn evaluate<E>(&self, environment: &E) -> ExpressionResult<ExpressionValue>
     where
         E: ExpressionEnvironment,
     {
-        self.evaluate_with_policy(
-            environment,
-            ExpressionValidationPolicy::default(),
-        )
+        self.evaluate_with_policy(environment, ExpressionValidationPolicy::default())
     }
 
     /// Evaluates using an explicit structural policy.
@@ -2885,10 +2424,7 @@ impl ClassicalExpression {
                 }
 
                 FormatItem::Expression(expression) => {
-                    push_format_items(
-                        expression,
-                        &mut stack,
-                    );
+                    push_format_items(expression, &mut stack);
                 }
             }
         }
@@ -2898,10 +2434,7 @@ impl ClassicalExpression {
 }
 
 impl fmt::Display for ClassicalExpression {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.to_semantic_string())
     }
 }
@@ -2918,22 +2451,13 @@ impl fmt::Display for ClassicalExpression {
 /// The environment itself is not owned by the IR.
 pub trait ExpressionEnvironment {
     /// Resolves a symbolic name.
-    fn resolve_symbol(
-        &self,
-        name: &str,
-    ) -> Option<ExpressionValue>;
+    fn resolve_symbol(&self, name: &str) -> Option<ExpressionValue>;
 
     /// Resolves an existing IR value.
-    fn resolve_value(
-        &self,
-        value: ValueId,
-    ) -> Option<ExpressionValue>;
+    fn resolve_value(&self, value: ValueId) -> Option<ExpressionValue>;
 
     /// Resolves a logical classical bit.
-    fn resolve_classical_bit(
-        &self,
-        bit: ClassicalBitId,
-    ) -> Option<ExpressionValue>;
+    fn resolve_classical_bit(&self, bit: ClassicalBitId) -> Option<ExpressionValue>;
 }
 
 /// Simple deterministic evaluation environment.
@@ -2972,43 +2496,26 @@ impl SimpleExpressionEnvironment {
     }
 
     /// Binds an IR value.
-    pub fn bind_value(
-        &mut self,
-        id: ValueId,
-        value: ExpressionValue,
-    ) {
+    pub fn bind_value(&mut self, id: ValueId, value: ExpressionValue) {
         self.values.insert(id, value);
     }
 
     /// Binds a classical bit.
-    pub fn bind_classical_bit(
-        &mut self,
-        id: ClassicalBitId,
-        value: ExpressionValue,
-    ) {
+    pub fn bind_classical_bit(&mut self, id: ClassicalBitId, value: ExpressionValue) {
         self.classical_bits.insert(id, value);
     }
 }
 
 impl ExpressionEnvironment for SimpleExpressionEnvironment {
-    fn resolve_symbol(
-        &self,
-        name: &str,
-    ) -> Option<ExpressionValue> {
+    fn resolve_symbol(&self, name: &str) -> Option<ExpressionValue> {
         self.symbols.get(name).cloned()
     }
 
-    fn resolve_value(
-        &self,
-        value: ValueId,
-    ) -> Option<ExpressionValue> {
+    fn resolve_value(&self, value: ValueId) -> Option<ExpressionValue> {
         self.values.get(&value).cloned()
     }
 
-    fn resolve_classical_bit(
-        &self,
-        bit: ClassicalBitId,
-    ) -> Option<ExpressionValue> {
+    fn resolve_classical_bit(&self, bit: ClassicalBitId) -> Option<ExpressionValue> {
         self.classical_bits.get(&bit).cloned()
     }
 }
@@ -3049,16 +2556,10 @@ impl ExpressionValue {
     pub fn expression_type(&self) -> ExpressionType {
         match self {
             Self::Bool(_) => ExpressionType::Bool,
-            Self::SignedInteger(_) => {
-                ExpressionType::SignedInteger(None)
-            }
-            Self::UnsignedInteger(_) => {
-                ExpressionType::UnsignedInteger(None)
-            }
+            Self::SignedInteger(_) => ExpressionType::SignedInteger(None),
+            Self::UnsignedInteger(_) => ExpressionType::UnsignedInteger(None),
             Self::Float(_) => ExpressionType::Float,
-            Self::BitVector(bits) => {
-                ExpressionType::BitVector(Some(bits.len()))
-            }
+            Self::BitVector(bits) => ExpressionType::BitVector(Some(bits.len())),
             Self::Unit => ExpressionType::Unit,
         }
     }
@@ -3145,10 +2646,7 @@ impl From<BitVector> for ExpressionValue {
 // Internal validation helpers
 // =============================================================================
 
-fn validate_symbol_name(
-    name: &str,
-    policy: &ExpressionValidationPolicy,
-) -> ExpressionResult<()> {
+fn validate_symbol_name(name: &str, policy: &ExpressionValidationPolicy) -> ExpressionResult<()> {
     if policy.reject_empty_symbols && name.is_empty() {
         return Err(ExpressionError::EmptySymbol);
     }
@@ -3157,19 +2655,14 @@ fn validate_symbol_name(
         let actual = name.len();
 
         if actual > maximum {
-            return Err(ExpressionError::SymbolTooLong {
-                actual,
-                maximum,
-            });
+            return Err(ExpressionError::SymbolTooLong { actual, maximum });
         }
     }
 
     Ok(())
 }
 
-fn validate_bit_vector(
-    bits: &BitVector,
-) -> ExpressionResult<()> {
+fn validate_bit_vector(bits: &BitVector) -> ExpressionResult<()> {
     if bits.len() > isize::MAX as usize {
         return Err(ExpressionError::InvalidStructure(
             "bit-vector length exceeds host addressable object size",
@@ -3186,27 +2679,17 @@ fn validate_unary(
 ) -> ExpressionResult<()> {
     match operator {
         UnaryOperator::Negate => {
-            if !operand.is_numeric()
-                && operand != ExpressionType::Unknown
-            {
-                return Err(ExpressionError::ExpectedNumeric(
-                    operand,
-                ));
+            if !operand.is_numeric() && operand != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedNumeric(operand));
             }
         }
 
         UnaryOperator::LogicalNot => {
-            if !operand.is_boolean()
-                && operand != ExpressionType::Unknown
-            {
-                return Err(ExpressionError::ExpectedBoolean(
-                    operand,
-                ));
+            if !operand.is_boolean() && operand != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedBoolean(operand));
             }
 
-            if result != ExpressionType::Bool
-                && result != ExpressionType::Unknown
-            {
+            if result != ExpressionType::Bool && result != ExpressionType::Unknown {
                 return Err(ExpressionError::TypeMismatch {
                     left: ExpressionType::Bool,
                     right: result,
@@ -3214,25 +2697,18 @@ fn validate_unary(
             }
         }
 
-        UnaryOperator::BitwiseNot
-        | UnaryOperator::PopCount => {
+        UnaryOperator::BitwiseNot | UnaryOperator::PopCount => {
             if !operand.is_integer()
                 && !operand.is_bit_vector()
                 && operand != ExpressionType::Unknown
             {
-                return Err(
-                    ExpressionError::ExpectedBitVector(operand),
-                );
+                return Err(ExpressionError::ExpectedBitVector(operand));
             }
         }
 
         UnaryOperator::Absolute => {
-            if !operand.is_numeric()
-                && operand != ExpressionType::Unknown
-            {
-                return Err(ExpressionError::ExpectedNumeric(
-                    operand,
-                ));
+            if !operand.is_numeric() && operand != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedNumeric(operand));
             }
         }
 
@@ -3259,16 +2735,13 @@ fn validate_binary(
         | BinaryOperator::Remainder
         | BinaryOperator::Power => {
             if (!left.is_numeric() && left != ExpressionType::Unknown)
-                || (!right.is_numeric()
-                    && right != ExpressionType::Unknown)
+                || (!right.is_numeric() && right != ExpressionType::Unknown)
             {
-                return Err(ExpressionError::ExpectedNumeric(
-                    if !left.is_numeric() {
-                        left
-                    } else {
-                        right
-                    },
-                ));
+                return Err(ExpressionError::ExpectedNumeric(if !left.is_numeric() {
+                    left
+                } else {
+                    right
+                }));
             }
         }
 
@@ -3283,15 +2756,10 @@ fn validate_binary(
                 && left != right
                 && !compatible_numeric_types(left, right)
             {
-                return Err(ExpressionError::TypeMismatch {
-                    left,
-                    right,
-                });
+                return Err(ExpressionError::TypeMismatch { left, right });
             }
 
-            if result != ExpressionType::Bool
-                && result != ExpressionType::Unknown
-            {
+            if result != ExpressionType::Bool && result != ExpressionType::Unknown {
                 return Err(ExpressionError::TypeMismatch {
                     left: ExpressionType::Bool,
                     right: result,
@@ -3299,28 +2767,16 @@ fn validate_binary(
             }
         }
 
-        BinaryOperator::LogicalAnd
-        | BinaryOperator::LogicalOr
-        | BinaryOperator::LogicalXor => {
-            if !left.is_boolean()
-                && left != ExpressionType::Unknown
-            {
-                return Err(ExpressionError::ExpectedBoolean(
-                    left,
-                ));
+        BinaryOperator::LogicalAnd | BinaryOperator::LogicalOr | BinaryOperator::LogicalXor => {
+            if !left.is_boolean() && left != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedBoolean(left));
             }
 
-            if !right.is_boolean()
-                && right != ExpressionType::Unknown
-            {
-                return Err(ExpressionError::ExpectedBoolean(
-                    right,
-                ));
+            if !right.is_boolean() && right != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedBoolean(right));
             }
 
-            if result != ExpressionType::Bool
-                && result != ExpressionType::Unknown
-            {
+            if result != ExpressionType::Bool && result != ExpressionType::Unknown {
                 return Err(ExpressionError::TypeMismatch {
                     left: ExpressionType::Bool,
                     right: result,
@@ -3328,61 +2784,33 @@ fn validate_binary(
             }
         }
 
-        BinaryOperator::BitwiseAnd
-        | BinaryOperator::BitwiseOr
-        | BinaryOperator::BitwiseXor => {
-            if (!left.is_integer() && !left.is_bit_vector())
-                && left != ExpressionType::Unknown
-            {
-                return Err(
-                    ExpressionError::ExpectedBitVector(left),
-                );
+        BinaryOperator::BitwiseAnd | BinaryOperator::BitwiseOr | BinaryOperator::BitwiseXor => {
+            if (!left.is_integer() && !left.is_bit_vector()) && left != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedBitVector(left));
             }
 
-            if (!right.is_integer() && !right.is_bit_vector())
-                && right != ExpressionType::Unknown
-            {
-                return Err(
-                    ExpressionError::ExpectedBitVector(right),
-                );
+            if (!right.is_integer() && !right.is_bit_vector()) && right != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedBitVector(right));
             }
         }
 
-        BinaryOperator::ShiftLeft
-        | BinaryOperator::ShiftRight => {
-            if !left.is_integer()
-                && !left.is_bit_vector()
-                && left != ExpressionType::Unknown
-            {
-                return Err(
-                    ExpressionError::ExpectedBitVector(left),
-                );
+        BinaryOperator::ShiftLeft | BinaryOperator::ShiftRight => {
+            if !left.is_integer() && !left.is_bit_vector() && left != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedBitVector(left));
             }
 
-            if !right.is_integer()
-                && right != ExpressionType::Unknown
-            {
-                return Err(
-                    ExpressionError::ExpectedInteger(right),
-                );
+            if !right.is_integer() && right != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedInteger(right));
             }
         }
 
         BinaryOperator::Concatenate => {
-            if !left.is_bit_vector()
-                && left != ExpressionType::Unknown
-            {
-                return Err(
-                    ExpressionError::ExpectedBitVector(left),
-                );
+            if !left.is_bit_vector() && left != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedBitVector(left));
             }
 
-            if !right.is_bit_vector()
-                && right != ExpressionType::Unknown
-            {
-                return Err(
-                    ExpressionError::ExpectedBitVector(right),
-                );
+            if !right.is_bit_vector() && right != ExpressionType::Unknown {
+                return Err(ExpressionError::ExpectedBitVector(right));
             }
         }
 
@@ -3392,19 +2820,11 @@ fn validate_binary(
     Ok(())
 }
 
-fn validate_bit_index(
-    source: ExpressionType,
-    index: usize,
-) -> ExpressionResult<()> {
+fn validate_bit_index(source: ExpressionType, index: usize) -> ExpressionResult<()> {
     match source {
         ExpressionType::BitVector(Some(width)) => {
             if index >= width {
-                return Err(
-                    ExpressionError::BitIndexOutOfBounds {
-                        index,
-                        width,
-                    },
-                );
+                return Err(ExpressionError::BitIndexOutOfBounds { index, width });
             }
         }
 
@@ -3414,20 +2834,14 @@ fn validate_bit_index(
         | ExpressionType::Unknown => {}
 
         other => {
-            return Err(
-                ExpressionError::ExpectedBitVector(other),
-            );
+            return Err(ExpressionError::ExpectedBitVector(other));
         }
     }
 
     Ok(())
 }
 
-fn validate_slice(
-    source: ExpressionType,
-    start: usize,
-    end: usize,
-) -> ExpressionResult<()> {
+fn validate_slice(source: ExpressionType, start: usize, end: usize) -> ExpressionResult<()> {
     if end < start {
         return Err(ExpressionError::InvalidSlice {
             start,
@@ -3439,13 +2853,7 @@ fn validate_slice(
     match source {
         ExpressionType::BitVector(Some(width)) => {
             if end > width {
-                return Err(
-                    ExpressionError::InvalidSlice {
-                        start,
-                        end,
-                        width,
-                    },
-                );
+                return Err(ExpressionError::InvalidSlice { start, end, width });
             }
         }
 
@@ -3455,37 +2863,23 @@ fn validate_slice(
         | ExpressionType::Unknown => {}
 
         other => {
-            return Err(
-                ExpressionError::ExpectedBitVector(other),
-            );
+            return Err(ExpressionError::ExpectedBitVector(other));
         }
     }
 
     Ok(())
 }
 
-fn compatible_numeric_types(
-    left: ExpressionType,
-    right: ExpressionType,
-) -> bool {
+fn compatible_numeric_types(left: ExpressionType, right: ExpressionType) -> bool {
     left.is_numeric() && right.is_numeric()
 }
 
-fn promote_numeric_type(
-    left: ExpressionType,
-    right: ExpressionType,
-) -> ExpressionType {
-    if left == ExpressionType::Float
-        || right == ExpressionType::Float
-    {
+fn promote_numeric_type(left: ExpressionType, right: ExpressionType) -> ExpressionType {
+    if left == ExpressionType::Float || right == ExpressionType::Float {
         ExpressionType::Float
-    } else if matches!(
-        left,
-        ExpressionType::SignedInteger(_)
-    ) || matches!(
-        right,
-        ExpressionType::SignedInteger(_)
-    ) {
+    } else if matches!(left, ExpressionType::SignedInteger(_))
+        || matches!(right, ExpressionType::SignedInteger(_))
+    {
         ExpressionType::SignedInteger(None)
     } else if left.is_integer() && right.is_integer() {
         ExpressionType::UnsignedInteger(None)
@@ -3494,16 +2888,12 @@ fn promote_numeric_type(
     }
 }
 
-fn promote_bitwise_type(
-    left: ExpressionType,
-    right: ExpressionType,
-) -> ExpressionType {
+fn promote_bitwise_type(left: ExpressionType, right: ExpressionType) -> ExpressionType {
     if left.is_bit_vector() || right.is_bit_vector() {
         let width = match (left, right) {
-            (
-                ExpressionType::BitVector(Some(a)),
-                ExpressionType::BitVector(Some(b)),
-            ) if a == b => Some(a),
+            (ExpressionType::BitVector(Some(a)), ExpressionType::BitVector(Some(b))) if a == b => {
+                Some(a)
+            }
 
             _ => None,
         };
@@ -3514,18 +2904,14 @@ fn promote_bitwise_type(
     }
 }
 
-fn concatenate_type(
-    left: ExpressionType,
-    right: ExpressionType,
-) -> ExpressionType {
+fn concatenate_type(left: ExpressionType, right: ExpressionType) -> ExpressionType {
     match (left, right) {
-        (
-            ExpressionType::BitVector(Some(a)),
-            ExpressionType::BitVector(Some(b)),
-        ) => match a.checked_add(b) {
-            Some(width) => ExpressionType::BitVector(Some(width)),
-            None => ExpressionType::BitVector(None),
-        },
+        (ExpressionType::BitVector(Some(a)), ExpressionType::BitVector(Some(b))) => {
+            match a.checked_add(b) {
+                Some(width) => ExpressionType::BitVector(Some(width)),
+                None => ExpressionType::BitVector(None),
+            }
+        }
 
         _ => ExpressionType::BitVector(None),
     }
@@ -3545,10 +2931,7 @@ where
     enum Frame<'a> {
         Evaluate(&'a ClassicalExpression),
         ApplyUnary(UnaryOperator, ExpressionType),
-        ApplyBinary(
-            BinaryOperator,
-            ExpressionType,
-        ),
+        ApplyBinary(BinaryOperator, ExpressionType),
         ApplyBit(usize),
         ApplySlice(usize, usize),
         ApplySelect(ExpressionType),
@@ -3559,268 +2942,166 @@ where
 
     while let Some(frame) = frames.pop() {
         match frame {
-            Frame::Evaluate(expression) => {
-                match expression {
-                    ClassicalExpression::Literal(literal) => {
-                        values.push(literal_to_value(literal)?);
-                    }
-
-                    ClassicalExpression::ClassicalBit(bit) => {
-                        let value = environment
-                            .resolve_classical_bit(*bit)
-                            .ok_or(
-                                ExpressionError::UnboundClassicalBit(
-                                    *bit,
-                                ),
-                            )?;
-
-                        values.push(value);
-                    }
-
-                    ClassicalExpression::Value(id) => {
-                        let value =
-                            environment.resolve_value(*id).ok_or(
-                                ExpressionError::UnboundValue(*id),
-                            )?;
-
-                        values.push(value);
-                    }
-
-                    ClassicalExpression::Symbol(name) => {
-                        let value = environment
-                            .resolve_symbol(name)
-                            .ok_or_else(|| {
-                                ExpressionError::UnboundSymbol(
-                                    name.clone(),
-                                )
-                            })?;
-
-                        values.push(value);
-                    }
-
-                    ClassicalExpression::Unary {
-                        operator,
-                        operand,
-                        result_type,
-                    } => {
-                        frames.push(Frame::ApplyUnary(
-                            *operator,
-                            *result_type,
-                        ));
-                        frames.push(Frame::Evaluate(operand));
-                    }
-
-                    ClassicalExpression::Binary {
-                        operator,
-                        left,
-                        right,
-                        result_type,
-                    } => {
-                        frames.push(Frame::ApplyBinary(
-                            *operator,
-                            *result_type,
-                        ));
-
-                        frames.push(Frame::Evaluate(right));
-                        frames.push(Frame::Evaluate(left));
-                    }
-
-                    ClassicalExpression::Bit {
-                        source,
-                        index,
-                    } => {
-                        frames.push(Frame::ApplyBit(*index));
-                        frames.push(Frame::Evaluate(source));
-                    }
-
-                    ClassicalExpression::Slice {
-                        source,
-                        start,
-                        end,
-                    } => {
-                        frames.push(Frame::ApplySlice(
-                            *start,
-                            *end,
-                        ));
-                        frames.push(Frame::Evaluate(source));
-                    }
-
-                    ClassicalExpression::Select {
-                        condition,
-                        then_value,
-                        else_value,
-                        result_type,
-                    } => {
-                        frames.push(Frame::ApplySelect(
-                            *result_type,
-                        ));
-
-                        frames.push(Frame::Evaluate(else_value));
-                        frames.push(Frame::Evaluate(then_value));
-                        frames.push(Frame::Evaluate(condition));
-                    }
-
-                    ClassicalExpression::Call(call) => {
-                        return Err(
-                            ExpressionError::ExternalCallNotEvaluable(
-                                call.name().to_owned(),
-                            ),
-                        );
-                    }
+            Frame::Evaluate(expression) => match expression {
+                ClassicalExpression::Literal(literal) => {
+                    values.push(literal_to_value(literal)?);
                 }
-            }
+
+                ClassicalExpression::ClassicalBit(bit) => {
+                    let value = environment
+                        .resolve_classical_bit(*bit)
+                        .ok_or(ExpressionError::UnboundClassicalBit(*bit))?;
+
+                    values.push(value);
+                }
+
+                ClassicalExpression::Value(id) => {
+                    let value = environment
+                        .resolve_value(*id)
+                        .ok_or(ExpressionError::UnboundValue(*id))?;
+
+                    values.push(value);
+                }
+
+                ClassicalExpression::Symbol(name) => {
+                    let value = environment
+                        .resolve_symbol(name)
+                        .ok_or_else(|| ExpressionError::UnboundSymbol(name.clone()))?;
+
+                    values.push(value);
+                }
+
+                ClassicalExpression::Unary {
+                    operator,
+                    operand,
+                    result_type,
+                } => {
+                    frames.push(Frame::ApplyUnary(*operator, *result_type));
+                    frames.push(Frame::Evaluate(operand));
+                }
+
+                ClassicalExpression::Binary {
+                    operator,
+                    left,
+                    right,
+                    result_type,
+                } => {
+                    frames.push(Frame::ApplyBinary(*operator, *result_type));
+
+                    frames.push(Frame::Evaluate(right));
+                    frames.push(Frame::Evaluate(left));
+                }
+
+                ClassicalExpression::Bit { source, index } => {
+                    frames.push(Frame::ApplyBit(*index));
+                    frames.push(Frame::Evaluate(source));
+                }
+
+                ClassicalExpression::Slice { source, start, end } => {
+                    frames.push(Frame::ApplySlice(*start, *end));
+                    frames.push(Frame::Evaluate(source));
+                }
+
+                ClassicalExpression::Select {
+                    condition,
+                    then_value,
+                    else_value,
+                    result_type,
+                } => {
+                    frames.push(Frame::ApplySelect(*result_type));
+
+                    frames.push(Frame::Evaluate(else_value));
+                    frames.push(Frame::Evaluate(then_value));
+                    frames.push(Frame::Evaluate(condition));
+                }
+
+                ClassicalExpression::Call(call) => {
+                    return Err(ExpressionError::ExternalCallNotEvaluable(
+                        call.name().to_owned(),
+                    ));
+                }
+            },
 
             Frame::ApplyUnary(operator, result_type) => {
-                let operand = values
-                    .pop()
-                    .ok_or(ExpressionError::InvalidStructure(
-                        "missing unary operand during evaluation",
-                    ))?;
+                let operand = values.pop().ok_or(ExpressionError::InvalidStructure(
+                    "missing unary operand during evaluation",
+                ))?;
 
-                let result =
-                    evaluate_unary(operator, operand)?;
+                let result = evaluate_unary(operator, operand)?;
 
-                values.push(coerce_value(
-                    result,
-                    result_type,
-                )?);
+                values.push(coerce_value(result, result_type)?);
             }
 
             Frame::ApplyBinary(operator, result_type) => {
-                let right = values
-                    .pop()
-                    .ok_or(ExpressionError::InvalidStructure(
-                        "missing right binary operand during evaluation",
-                    ))?;
+                let right = values.pop().ok_or(ExpressionError::InvalidStructure(
+                    "missing right binary operand during evaluation",
+                ))?;
 
-                let left = values
-                    .pop()
-                    .ok_or(ExpressionError::InvalidStructure(
-                        "missing left binary operand during evaluation",
-                    ))?;
+                let left = values.pop().ok_or(ExpressionError::InvalidStructure(
+                    "missing left binary operand during evaluation",
+                ))?;
 
-                let result =
-                    evaluate_binary(operator, left, right)?;
+                let result = evaluate_binary(operator, left, right)?;
 
-                values.push(coerce_value(
-                    result,
-                    result_type,
-                )?);
+                values.push(coerce_value(result, result_type)?);
             }
 
             Frame::ApplyBit(index) => {
-                let source =
-                    values
-                        .pop()
-                        .ok_or(
-                            ExpressionError::InvalidStructure(
-                                "missing bit-extraction source",
-                            ),
-                        )?;
+                let source = values.pop().ok_or(ExpressionError::InvalidStructure(
+                    "missing bit-extraction source",
+                ))?;
 
-                values.push(extract_bit(
-                    source,
-                    index,
-                )?);
+                values.push(extract_bit(source, index)?);
             }
 
             Frame::ApplySlice(start, end) => {
-                let source =
-                    values
-                        .pop()
-                        .ok_or(
-                            ExpressionError::InvalidStructure(
-                                "missing slice source",
-                            ),
-                        )?;
+                let source = values
+                    .pop()
+                    .ok_or(ExpressionError::InvalidStructure("missing slice source"))?;
 
-                values.push(extract_slice(
-                    source,
-                    start,
-                    end,
-                )?);
+                values.push(extract_slice(source, start, end)?);
             }
 
             Frame::ApplySelect(result_type) => {
-                let else_value =
-                    values
-                        .pop()
-                        .ok_or(
-                            ExpressionError::InvalidStructure(
-                                "missing select else value",
-                            ),
-                        )?;
+                let else_value = values.pop().ok_or(ExpressionError::InvalidStructure(
+                    "missing select else value",
+                ))?;
 
-                let then_value =
-                    values
-                        .pop()
-                        .ok_or(
-                            ExpressionError::InvalidStructure(
-                                "missing select then value",
-                            ),
-                        )?;
+                let then_value = values.pop().ok_or(ExpressionError::InvalidStructure(
+                    "missing select then value",
+                ))?;
 
-                let condition =
-                    values
-                        .pop()
-                        .ok_or(
-                            ExpressionError::InvalidStructure(
-                                "missing select condition",
-                            ),
-                        )?;
+                let condition = values.pop().ok_or(ExpressionError::InvalidStructure(
+                    "missing select condition",
+                ))?;
 
-                let condition = condition
-                    .as_bool()
-                    .ok_or(
-                        ExpressionError::ExpectedBoolean(
-                            condition.expression_type(),
-                        ),
-                    )?;
+                let condition = condition.as_bool().ok_or(ExpressionError::ExpectedBoolean(
+                    condition.expression_type(),
+                ))?;
 
-                let selected = if condition {
-                    then_value
-                } else {
-                    else_value
-                };
+                let selected = if condition { then_value } else { else_value };
 
-                values.push(coerce_value(
-                    selected,
-                    result_type,
-                )?);
+                values.push(coerce_value(selected, result_type)?);
             }
         }
     }
 
-    values
-        .pop()
-        .ok_or(ExpressionError::InvalidStructure(
-            "expression evaluation produced no value",
-        ))
+    values.pop().ok_or(ExpressionError::InvalidStructure(
+        "expression evaluation produced no value",
+    ))
 }
 
-fn literal_to_value(
-    literal: &ExpressionLiteral,
-) -> ExpressionResult<ExpressionValue> {
+fn literal_to_value(literal: &ExpressionLiteral) -> ExpressionResult<ExpressionValue> {
     match literal {
-        ExpressionLiteral::Bool(value) => {
-            Ok(ExpressionValue::Bool(*value))
-        }
+        ExpressionLiteral::Bool(value) => Ok(ExpressionValue::Bool(*value)),
 
-        ExpressionLiteral::SignedInteger(value) => {
-            Ok(ExpressionValue::SignedInteger(*value))
-        }
+        ExpressionLiteral::SignedInteger(value) => Ok(ExpressionValue::SignedInteger(*value)),
 
-        ExpressionLiteral::UnsignedInteger(value) => {
-            Ok(ExpressionValue::UnsignedInteger(*value))
-        }
+        ExpressionLiteral::UnsignedInteger(value) => Ok(ExpressionValue::UnsignedInteger(*value)),
 
-        ExpressionLiteral::Float(value) => {
-            Ok(ExpressionValue::Float(*value))
-        }
+        ExpressionLiteral::Float(value) => Ok(ExpressionValue::Float(*value)),
 
-        ExpressionLiteral::BitVector(value) => {
-            Ok(ExpressionValue::BitVector(value.clone()))
-        }
+        ExpressionLiteral::BitVector(value) => Ok(ExpressionValue::BitVector(value.clone())),
     }
 }
 
@@ -3839,9 +3120,7 @@ fn evaluate_unary(
                 if value == 0 {
                     Ok(ExpressionValue::SignedInteger(0))
                 } else if value <= i128::MAX as u128 {
-                    Ok(ExpressionValue::SignedInteger(
-                        -(value as i128),
-                    ))
+                    Ok(ExpressionValue::SignedInteger(-(value as i128)))
                 } else {
                     Err(ExpressionError::ArithmeticOverflow)
                 }
@@ -3850,132 +3129,81 @@ fn evaluate_unary(
             ExpressionValue::Float(value) => {
                 let result = -value.value();
 
-                Ok(ExpressionValue::Float(
-                    FiniteFloat::new(result)?,
-                ))
+                Ok(ExpressionValue::Float(FiniteFloat::new(result)?))
             }
 
-            other => Err(
-                ExpressionError::ExpectedNumeric(
-                    other.expression_type(),
-                ),
-            ),
+            other => Err(ExpressionError::ExpectedNumeric(other.expression_type())),
         },
 
         UnaryOperator::LogicalNot => {
             let value = operand
                 .as_bool()
-                .ok_or(
-                    ExpressionError::ExpectedBoolean(
-                        operand.expression_type(),
-                    ),
-                )?;
+                .ok_or(ExpressionError::ExpectedBoolean(operand.expression_type()))?;
 
             Ok(ExpressionValue::Bool(!value))
         }
 
         UnaryOperator::BitwiseNot => match operand {
-            ExpressionValue::SignedInteger(value) => {
-                Ok(ExpressionValue::SignedInteger(!value))
-            }
+            ExpressionValue::SignedInteger(value) => Ok(ExpressionValue::SignedInteger(!value)),
 
-            ExpressionValue::UnsignedInteger(value) => {
-                Ok(ExpressionValue::UnsignedInteger(!value))
-            }
+            ExpressionValue::UnsignedInteger(value) => Ok(ExpressionValue::UnsignedInteger(!value)),
 
             ExpressionValue::BitVector(bits) => {
-                let result = BitVector::from_bits(
-                    bits.iter().map(|bit| !*bit),
-                );
+                let result = BitVector::from_bits(bits.iter().map(|bit| !*bit));
 
                 Ok(ExpressionValue::BitVector(result))
             }
 
-            other => Err(
-                ExpressionError::ExpectedBitVector(
-                    other.expression_type(),
-                ),
-            ),
+            other => Err(ExpressionError::ExpectedBitVector(other.expression_type())),
         },
 
         UnaryOperator::PopCount => match operand {
-            ExpressionValue::SignedInteger(value) => {
-                Ok(ExpressionValue::UnsignedInteger(
-                    (value as u128).count_ones() as u128,
-                ))
-            }
+            ExpressionValue::SignedInteger(value) => Ok(ExpressionValue::UnsignedInteger(
+                (value as u128).count_ones() as u128,
+            )),
 
             ExpressionValue::UnsignedInteger(value) => {
-                Ok(ExpressionValue::UnsignedInteger(
-                    value.count_ones() as u128,
-                ))
+                Ok(ExpressionValue::UnsignedInteger(value.count_ones() as u128))
             }
 
             ExpressionValue::BitVector(bits) => {
-                let count = bits
-                    .iter()
-                    .filter(|bit| **bit)
-                    .count();
+                let count = bits.iter().filter(|bit| **bit).count();
 
-                Ok(ExpressionValue::UnsignedInteger(
-                    count as u128,
-                ))
+                Ok(ExpressionValue::UnsignedInteger(count as u128))
             }
 
-            other => Err(
-                ExpressionError::ExpectedBitVector(
-                    other.expression_type(),
-                ),
-            ),
+            other => Err(ExpressionError::ExpectedBitVector(other.expression_type())),
         },
 
         UnaryOperator::Absolute => match operand {
-            ExpressionValue::SignedInteger(value) => {
-                value
-                    .checked_abs()
-                    .map(ExpressionValue::SignedInteger)
-                    .ok_or(ExpressionError::ArithmeticOverflow)
-            }
+            ExpressionValue::SignedInteger(value) => value
+                .checked_abs()
+                .map(ExpressionValue::SignedInteger)
+                .ok_or(ExpressionError::ArithmeticOverflow),
 
             ExpressionValue::Float(value) => {
                 let result = value.value().abs();
 
-                Ok(ExpressionValue::Float(
-                    FiniteFloat::new(result)?,
-                ))
+                Ok(ExpressionValue::Float(FiniteFloat::new(result)?))
             }
 
-            other => Err(
-                ExpressionError::ExpectedNumeric(
-                    other.expression_type(),
-                ),
-            ),
+            other => Err(ExpressionError::ExpectedNumeric(other.expression_type())),
         },
 
-        UnaryOperator::ToBool => {
-            Ok(ExpressionValue::Bool(
-                value_to_bool(&operand)?,
-            ))
-        }
+        UnaryOperator::ToBool => Ok(ExpressionValue::Bool(value_to_bool(&operand)?)),
 
         UnaryOperator::ToSignedInteger => {
-            Ok(ExpressionValue::SignedInteger(
-                value_to_signed(&operand)?,
-            ))
+            Ok(ExpressionValue::SignedInteger(value_to_signed(&operand)?))
         }
 
-        UnaryOperator::ToUnsignedInteger => {
-            Ok(ExpressionValue::UnsignedInteger(
-                value_to_unsigned(&operand)?,
-            ))
-        }
+        UnaryOperator::ToUnsignedInteger => Ok(ExpressionValue::UnsignedInteger(
+            value_to_unsigned(&operand)?,
+        )),
 
         UnaryOperator::ToFloat => {
             let value = value_to_float(&operand)?;
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
     }
 }
@@ -3986,158 +3214,76 @@ fn evaluate_binary(
     right: ExpressionValue,
 ) -> ExpressionResult<ExpressionValue> {
     match operator {
-        BinaryOperator::Add => {
-            arithmetic_add(left, right)
-        }
+        BinaryOperator::Add => arithmetic_add(left, right),
 
-        BinaryOperator::Subtract => {
-            arithmetic_subtract(left, right)
-        }
+        BinaryOperator::Subtract => arithmetic_subtract(left, right),
 
-        BinaryOperator::Multiply => {
-            arithmetic_multiply(left, right)
-        }
+        BinaryOperator::Multiply => arithmetic_multiply(left, right),
 
-        BinaryOperator::Divide => {
-            arithmetic_divide(left, right)
-        }
+        BinaryOperator::Divide => arithmetic_divide(left, right),
 
-        BinaryOperator::Remainder => {
-            arithmetic_remainder(left, right)
-        }
+        BinaryOperator::Remainder => arithmetic_remainder(left, right),
 
-        BinaryOperator::Power => {
-            arithmetic_power(left, right)
-        }
+        BinaryOperator::Power => arithmetic_power(left, right),
 
         BinaryOperator::Equal
         | BinaryOperator::NotEqual
         | BinaryOperator::LessThan
         | BinaryOperator::LessThanOrEqual
         | BinaryOperator::GreaterThan
-        | BinaryOperator::GreaterThanOrEqual => {
-            compare_values(operator, left, right)
-        }
+        | BinaryOperator::GreaterThanOrEqual => compare_values(operator, left, right),
 
         BinaryOperator::LogicalAnd => {
             let left = left
                 .as_bool()
-                .ok_or(
-                    ExpressionError::ExpectedBoolean(
-                        left.expression_type(),
-                    ),
-                )?;
+                .ok_or(ExpressionError::ExpectedBoolean(left.expression_type()))?;
 
             let right = right
                 .as_bool()
-                .ok_or(
-                    ExpressionError::ExpectedBoolean(
-                        right.expression_type(),
-                    ),
-                )?;
+                .ok_or(ExpressionError::ExpectedBoolean(right.expression_type()))?;
 
-            Ok(ExpressionValue::Bool(
-                left && right,
-            ))
+            Ok(ExpressionValue::Bool(left && right))
         }
 
         BinaryOperator::LogicalOr => {
             let left = left
                 .as_bool()
-                .ok_or(
-                    ExpressionError::ExpectedBoolean(
-                        left.expression_type(),
-                    ),
-                )?;
+                .ok_or(ExpressionError::ExpectedBoolean(left.expression_type()))?;
 
             let right = right
                 .as_bool()
-                .ok_or(
-                    ExpressionError::ExpectedBoolean(
-                        right.expression_type(),
-                    ),
-                )?;
+                .ok_or(ExpressionError::ExpectedBoolean(right.expression_type()))?;
 
-            Ok(ExpressionValue::Bool(
-                left || right,
-            ))
+            Ok(ExpressionValue::Bool(left || right))
         }
 
         BinaryOperator::LogicalXor => {
             let left = left
                 .as_bool()
-                .ok_or(
-                    ExpressionError::ExpectedBoolean(
-                        left.expression_type(),
-                    ),
-                )?;
+                .ok_or(ExpressionError::ExpectedBoolean(left.expression_type()))?;
 
             let right = right
                 .as_bool()
-                .ok_or(
-                    ExpressionError::ExpectedBoolean(
-                        right.expression_type(),
-                    ),
-                )?;
+                .ok_or(ExpressionError::ExpectedBoolean(right.expression_type()))?;
 
-            Ok(ExpressionValue::Bool(
-                left ^ right,
-            ))
+            Ok(ExpressionValue::Bool(left ^ right))
         }
 
-        BinaryOperator::BitwiseAnd => {
-            bitwise_binary(
-                left,
-                right,
-                |a, b| a & b,
-                |a, b| a & b,
-            )
-        }
+        BinaryOperator::BitwiseAnd => bitwise_binary(left, right, |a, b| a & b, |a, b| a & b),
 
-        BinaryOperator::BitwiseOr => {
-            bitwise_binary(
-                left,
-                right,
-                |a, b| a | b,
-                |a, b| a | b,
-            )
-        }
+        BinaryOperator::BitwiseOr => bitwise_binary(left, right, |a, b| a | b, |a, b| a | b),
 
-        BinaryOperator::BitwiseXor => {
-            bitwise_binary(
-                left,
-                right,
-                |a, b| a ^ b,
-                |a, b| a ^ b,
-            )
-        }
+        BinaryOperator::BitwiseXor => bitwise_binary(left, right, |a, b| a ^ b, |a, b| a ^ b),
 
-        BinaryOperator::ShiftLeft => {
-            shift_binary(
-                left,
-                right,
-                false,
-            )
-        }
+        BinaryOperator::ShiftLeft => shift_binary(left, right, false),
 
-        BinaryOperator::ShiftRight => {
-            shift_binary(
-                left,
-                right,
-                true,
-            )
-        }
+        BinaryOperator::ShiftRight => shift_binary(left, right, true),
 
-        BinaryOperator::Concatenate => {
-            concatenate_values(left, right)
-        }
+        BinaryOperator::Concatenate => concatenate_values(left, right),
 
-        BinaryOperator::In
-        | BinaryOperator::Custom => Err(
-            ExpressionError::UnsupportedEvaluation(
-                operator.to_string(),
-            ),
-        ),
+        BinaryOperator::In | BinaryOperator::Custom => {
+            Err(ExpressionError::UnsupportedEvaluation(operator.to_string()))
+        }
     }
 }
 
@@ -4146,31 +3292,20 @@ fn arithmetic_add(
     right: ExpressionValue,
 ) -> ExpressionResult<ExpressionValue> {
     match (left, right) {
-        (
-            ExpressionValue::SignedInteger(a),
-            ExpressionValue::SignedInteger(b),
-        ) => a
+        (ExpressionValue::SignedInteger(a), ExpressionValue::SignedInteger(b)) => a
             .checked_add(b)
             .map(ExpressionValue::SignedInteger)
             .ok_or(ExpressionError::ArithmeticOverflow),
 
-        (
-            ExpressionValue::UnsignedInteger(a),
-            ExpressionValue::UnsignedInteger(b),
-        ) => a
+        (ExpressionValue::UnsignedInteger(a), ExpressionValue::UnsignedInteger(b)) => a
             .checked_add(b)
             .map(ExpressionValue::UnsignedInteger)
             .ok_or(ExpressionError::ArithmeticOverflow),
 
-        (
-            ExpressionValue::Float(a),
-            ExpressionValue::Float(b),
-        ) => {
+        (ExpressionValue::Float(a), ExpressionValue::Float(b)) => {
             let value = a.value() + b.value();
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
 
         (a, b) => {
@@ -4178,9 +3313,7 @@ fn arithmetic_add(
             let right = value_to_float(&b)?;
             let value = left + right;
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
     }
 }
@@ -4190,31 +3323,20 @@ fn arithmetic_subtract(
     right: ExpressionValue,
 ) -> ExpressionResult<ExpressionValue> {
     match (left, right) {
-        (
-            ExpressionValue::SignedInteger(a),
-            ExpressionValue::SignedInteger(b),
-        ) => a
+        (ExpressionValue::SignedInteger(a), ExpressionValue::SignedInteger(b)) => a
             .checked_sub(b)
             .map(ExpressionValue::SignedInteger)
             .ok_or(ExpressionError::ArithmeticOverflow),
 
-        (
-            ExpressionValue::UnsignedInteger(a),
-            ExpressionValue::UnsignedInteger(b),
-        ) => a
+        (ExpressionValue::UnsignedInteger(a), ExpressionValue::UnsignedInteger(b)) => a
             .checked_sub(b)
             .map(ExpressionValue::UnsignedInteger)
             .ok_or(ExpressionError::ArithmeticOverflow),
 
-        (
-            ExpressionValue::Float(a),
-            ExpressionValue::Float(b),
-        ) => {
+        (ExpressionValue::Float(a), ExpressionValue::Float(b)) => {
             let value = a.value() - b.value();
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
 
         (a, b) => {
@@ -4222,9 +3344,7 @@ fn arithmetic_subtract(
             let right = value_to_float(&b)?;
             let value = left - right;
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
     }
 }
@@ -4234,31 +3354,20 @@ fn arithmetic_multiply(
     right: ExpressionValue,
 ) -> ExpressionResult<ExpressionValue> {
     match (left, right) {
-        (
-            ExpressionValue::SignedInteger(a),
-            ExpressionValue::SignedInteger(b),
-        ) => a
+        (ExpressionValue::SignedInteger(a), ExpressionValue::SignedInteger(b)) => a
             .checked_mul(b)
             .map(ExpressionValue::SignedInteger)
             .ok_or(ExpressionError::ArithmeticOverflow),
 
-        (
-            ExpressionValue::UnsignedInteger(a),
-            ExpressionValue::UnsignedInteger(b),
-        ) => a
+        (ExpressionValue::UnsignedInteger(a), ExpressionValue::UnsignedInteger(b)) => a
             .checked_mul(b)
             .map(ExpressionValue::UnsignedInteger)
             .ok_or(ExpressionError::ArithmeticOverflow),
 
-        (
-            ExpressionValue::Float(a),
-            ExpressionValue::Float(b),
-        ) => {
+        (ExpressionValue::Float(a), ExpressionValue::Float(b)) => {
             let value = a.value() * b.value();
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
 
         (a, b) => {
@@ -4266,9 +3375,7 @@ fn arithmetic_multiply(
             let right = value_to_float(&b)?;
             let value = left * right;
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
     }
 }
@@ -4278,14 +3385,9 @@ fn arithmetic_divide(
     right: ExpressionValue,
 ) -> ExpressionResult<ExpressionValue> {
     match (left, right) {
-        (
-            ExpressionValue::SignedInteger(a),
-            ExpressionValue::SignedInteger(b),
-        ) => {
+        (ExpressionValue::SignedInteger(a), ExpressionValue::SignedInteger(b)) => {
             if b == 0 {
-                return Err(
-                    ExpressionError::DivisionByZero,
-                );
+                return Err(ExpressionError::DivisionByZero);
             }
 
             a.checked_div(b)
@@ -4293,14 +3395,9 @@ fn arithmetic_divide(
                 .ok_or(ExpressionError::ArithmeticOverflow)
         }
 
-        (
-            ExpressionValue::UnsignedInteger(a),
-            ExpressionValue::UnsignedInteger(b),
-        ) => {
+        (ExpressionValue::UnsignedInteger(a), ExpressionValue::UnsignedInteger(b)) => {
             if b == 0 {
-                return Err(
-                    ExpressionError::DivisionByZero,
-                );
+                return Err(ExpressionError::DivisionByZero);
             }
 
             a.checked_div(b)
@@ -4308,40 +3405,28 @@ fn arithmetic_divide(
                 .ok_or(ExpressionError::ArithmeticOverflow)
         }
 
-        (
-            ExpressionValue::Float(a),
-            ExpressionValue::Float(b),
-        ) => {
+        (ExpressionValue::Float(a), ExpressionValue::Float(b)) => {
             let denominator = b.value();
 
             if denominator == 0.0 {
-                return Err(
-                    ExpressionError::DivisionByZero,
-                );
+                return Err(ExpressionError::DivisionByZero);
             }
 
             let value = a.value() / denominator;
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
 
         (a, b) => {
             let denominator = value_to_float(&b)?;
 
             if denominator == 0.0 {
-                return Err(
-                    ExpressionError::DivisionByZero,
-                );
+                return Err(ExpressionError::DivisionByZero);
             }
 
-            let value =
-                value_to_float(&a)? / denominator;
+            let value = value_to_float(&a)? / denominator;
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
     }
 }
@@ -4351,14 +3436,9 @@ fn arithmetic_remainder(
     right: ExpressionValue,
 ) -> ExpressionResult<ExpressionValue> {
     match (left, right) {
-        (
-            ExpressionValue::SignedInteger(a),
-            ExpressionValue::SignedInteger(b),
-        ) => {
+        (ExpressionValue::SignedInteger(a), ExpressionValue::SignedInteger(b)) => {
             if b == 0 {
-                return Err(
-                    ExpressionError::ModuloByZero,
-                );
+                return Err(ExpressionError::ModuloByZero);
             }
 
             a.checked_rem(b)
@@ -4366,14 +3446,9 @@ fn arithmetic_remainder(
                 .ok_or(ExpressionError::ArithmeticOverflow)
         }
 
-        (
-            ExpressionValue::UnsignedInteger(a),
-            ExpressionValue::UnsignedInteger(b),
-        ) => {
+        (ExpressionValue::UnsignedInteger(a), ExpressionValue::UnsignedInteger(b)) => {
             if b == 0 {
-                return Err(
-                    ExpressionError::ModuloByZero,
-                );
+                return Err(ExpressionError::ModuloByZero);
             }
 
             a.checked_rem(b)
@@ -4381,40 +3456,28 @@ fn arithmetic_remainder(
                 .ok_or(ExpressionError::ArithmeticOverflow)
         }
 
-        (
-            ExpressionValue::Float(a),
-            ExpressionValue::Float(b),
-        ) => {
+        (ExpressionValue::Float(a), ExpressionValue::Float(b)) => {
             let denominator = b.value();
 
             if denominator == 0.0 {
-                return Err(
-                    ExpressionError::ModuloByZero,
-                );
+                return Err(ExpressionError::ModuloByZero);
             }
 
             let value = a.value() % denominator;
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
 
         (a, b) => {
             let denominator = value_to_float(&b)?;
 
             if denominator == 0.0 {
-                return Err(
-                    ExpressionError::ModuloByZero,
-                );
+                return Err(ExpressionError::ModuloByZero);
             }
 
-            let value =
-                value_to_float(&a)? % denominator;
+            let value = value_to_float(&a)? % denominator;
 
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(value)?,
-            ))
+            Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
         }
     }
 }
@@ -4432,9 +3495,7 @@ fn arithmetic_power(
         return Err(ExpressionError::ArithmeticOverflow);
     }
 
-    Ok(ExpressionValue::Float(
-        FiniteFloat::new(value)?,
-    ))
+    Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
 }
 
 fn compare_values(
@@ -4443,25 +3504,13 @@ fn compare_values(
     right: ExpressionValue,
 ) -> ExpressionResult<ExpressionValue> {
     let ordering = match (&left, &right) {
-        (
-            ExpressionValue::SignedInteger(a),
-            ExpressionValue::SignedInteger(b),
-        ) => a.cmp(b),
+        (ExpressionValue::SignedInteger(a), ExpressionValue::SignedInteger(b)) => a.cmp(b),
 
-        (
-            ExpressionValue::UnsignedInteger(a),
-            ExpressionValue::UnsignedInteger(b),
-        ) => a.cmp(b),
+        (ExpressionValue::UnsignedInteger(a), ExpressionValue::UnsignedInteger(b)) => a.cmp(b),
 
-        (
-            ExpressionValue::Bool(a),
-            ExpressionValue::Bool(b),
-        ) => a.cmp(b),
+        (ExpressionValue::Bool(a), ExpressionValue::Bool(b)) => a.cmp(b),
 
-        (
-            ExpressionValue::Float(a),
-            ExpressionValue::Float(b),
-        ) => a
+        (ExpressionValue::Float(a), ExpressionValue::Float(b)) => a
             .value()
             .partial_cmp(&b.value())
             .ok_or(ExpressionError::NonFiniteFloat)?,
@@ -4470,42 +3519,27 @@ fn compare_values(
             let a = value_to_float(&left)?;
             let b = value_to_float(&right)?;
 
-            a.partial_cmp(&b)
-                .ok_or(ExpressionError::NonFiniteFloat)?
+            a.partial_cmp(&b).ok_or(ExpressionError::NonFiniteFloat)?
         }
     };
 
     let result = match operator {
-        BinaryOperator::Equal => {
-            ordering == std::cmp::Ordering::Equal
-        }
+        BinaryOperator::Equal => ordering == std::cmp::Ordering::Equal,
 
-        BinaryOperator::NotEqual => {
-            ordering != std::cmp::Ordering::Equal
-        }
+        BinaryOperator::NotEqual => ordering != std::cmp::Ordering::Equal,
 
-        BinaryOperator::LessThan => {
-            ordering == std::cmp::Ordering::Less
-        }
+        BinaryOperator::LessThan => ordering == std::cmp::Ordering::Less,
 
-        BinaryOperator::LessThanOrEqual => {
-            ordering != std::cmp::Ordering::Greater
-        }
+        BinaryOperator::LessThanOrEqual => ordering != std::cmp::Ordering::Greater,
 
-        BinaryOperator::GreaterThan => {
-            ordering == std::cmp::Ordering::Greater
-        }
+        BinaryOperator::GreaterThan => ordering == std::cmp::Ordering::Greater,
 
-        BinaryOperator::GreaterThanOrEqual => {
-            ordering != std::cmp::Ordering::Less
-        }
+        BinaryOperator::GreaterThanOrEqual => ordering != std::cmp::Ordering::Less,
 
         _ => {
-            return Err(
-                ExpressionError::InvalidStructure(
-                    "non-comparison operator passed to comparison evaluator",
-                ),
-            )
+            return Err(ExpressionError::InvalidStructure(
+                "non-comparison operator passed to comparison evaluator",
+            ))
         }
     };
 
@@ -4519,58 +3553,34 @@ fn bitwise_binary(
     unsigned_operation: impl Fn(u128, u128) -> u128,
 ) -> ExpressionResult<ExpressionValue> {
     match (left, right) {
-        (
-            ExpressionValue::SignedInteger(a),
-            ExpressionValue::SignedInteger(b),
-        ) => Ok(ExpressionValue::SignedInteger(
-            signed_operation(a, b),
-        )),
+        (ExpressionValue::SignedInteger(a), ExpressionValue::SignedInteger(b)) => {
+            Ok(ExpressionValue::SignedInteger(signed_operation(a, b)))
+        }
 
-        (
-            ExpressionValue::UnsignedInteger(a),
-            ExpressionValue::UnsignedInteger(b),
-        ) => Ok(ExpressionValue::UnsignedInteger(
-            unsigned_operation(a, b),
-        )),
+        (ExpressionValue::UnsignedInteger(a), ExpressionValue::UnsignedInteger(b)) => {
+            Ok(ExpressionValue::UnsignedInteger(unsigned_operation(a, b)))
+        }
 
-        (
-            ExpressionValue::BitVector(a),
-            ExpressionValue::BitVector(b),
-        ) => {
+        (ExpressionValue::BitVector(a), ExpressionValue::BitVector(b)) => {
             if a.len() != b.len() {
-                return Err(
-                    ExpressionError::TypeMismatch {
-                        left: ExpressionType::BitVector(
-                            Some(a.len()),
-                        ),
-                        right: ExpressionType::BitVector(
-                            Some(b.len()),
-                        ),
-                    },
-                );
+                return Err(ExpressionError::TypeMismatch {
+                    left: ExpressionType::BitVector(Some(a.len())),
+                    right: ExpressionType::BitVector(Some(b.len())),
+                });
             }
 
             let result = a
                 .iter()
                 .zip(b.iter())
                 .map(|(left, right)| {
-                    signed_operation(
-                        if *left { 1 } else { 0 },
-                        if *right { 1 } else { 0 },
-                    ) != 0
+                    signed_operation(if *left { 1 } else { 0 }, if *right { 1 } else { 0 }) != 0
                 })
                 .collect();
 
-            Ok(ExpressionValue::BitVector(
-                BitVector::from_bits(result),
-            ))
+            Ok(ExpressionValue::BitVector(BitVector::from_bits(result)))
         }
 
-        (a, _) => Err(
-            ExpressionError::ExpectedBitVector(
-                a.expression_type(),
-            ),
-        ),
+        (a, _) => Err(ExpressionError::ExpectedBitVector(a.expression_type())),
     }
 }
 
@@ -4584,9 +3594,7 @@ fn shift_binary(
     match left {
         ExpressionValue::UnsignedInteger(value) => {
             if amount > u128::from(u32::MAX) {
-                return Err(
-                    ExpressionError::InvalidShift,
-                );
+                return Err(ExpressionError::InvalidShift);
             }
 
             let amount = amount as u32;
@@ -4603,9 +3611,7 @@ fn shift_binary(
 
         ExpressionValue::SignedInteger(value) => {
             if amount > u128::from(u32::MAX) {
-                return Err(
-                    ExpressionError::InvalidShift,
-                );
+                return Err(ExpressionError::InvalidShift);
             }
 
             let amount = amount as u32;
@@ -4622,22 +3628,17 @@ fn shift_binary(
 
         ExpressionValue::BitVector(bits) => {
             if amount > usize::MAX as u128 {
-                return Err(
-                    ExpressionError::InvalidShift,
-                );
+                return Err(ExpressionError::InvalidShift);
             }
 
             let amount = amount as usize;
             let width = bits.len();
 
             if amount > width {
-                return Ok(ExpressionValue::BitVector(
-                    BitVector::zeros(width),
-                ));
+                return Ok(ExpressionValue::BitVector(BitVector::zeros(width)));
             }
 
-            let mut output =
-                vec![false; width];
+            let mut output = vec![false; width];
 
             for index in 0..width {
                 let source = if right_shift {
@@ -4648,22 +3649,15 @@ fn shift_binary(
 
                 if let Some(source) = source {
                     if source < width {
-                        output[index] =
-                            bits.get(source).unwrap_or(false);
+                        output[index] = bits.get(source).unwrap_or(false);
                     }
                 }
             }
 
-            Ok(ExpressionValue::BitVector(
-                BitVector::from_bits(output),
-            ))
+            Ok(ExpressionValue::BitVector(BitVector::from_bits(output)))
         }
 
-        other => Err(
-            ExpressionError::ExpectedBitVector(
-                other.expression_type(),
-            ),
-        ),
+        other => Err(ExpressionError::ExpectedBitVector(other.expression_type())),
     }
 }
 
@@ -4672,39 +3666,27 @@ fn concatenate_values(
     right: ExpressionValue,
 ) -> ExpressionResult<ExpressionValue> {
     match (left, right) {
-        (
-            ExpressionValue::BitVector(left),
-            ExpressionValue::BitVector(right),
-        ) => {
+        (ExpressionValue::BitVector(left), ExpressionValue::BitVector(right)) => {
             let mut bits = left.to_vec();
 
             bits.extend(right.iter().copied());
 
-            Ok(ExpressionValue::BitVector(
-                BitVector::from_bits(bits),
-            ))
+            Ok(ExpressionValue::BitVector(BitVector::from_bits(bits)))
         }
 
-        (left, _) => Err(
-            ExpressionError::ExpectedBitVector(
-                left.expression_type(),
-            ),
-        ),
+        (left, _) => Err(ExpressionError::ExpectedBitVector(left.expression_type())),
     }
 }
 
-fn extract_bit(
-    source: ExpressionValue,
-    index: usize,
-) -> ExpressionResult<ExpressionValue> {
+fn extract_bit(source: ExpressionValue, index: usize) -> ExpressionResult<ExpressionValue> {
     match source {
         ExpressionValue::BitVector(bits) => {
-            let value = bits.get(index).ok_or(
-                ExpressionError::BitIndexOutOfBounds {
+            let value = bits
+                .get(index)
+                .ok_or(ExpressionError::BitIndexOutOfBounds {
                     index,
                     width: bits.len(),
-                },
-            )?;
+                })?;
 
             Ok(ExpressionValue::Bool(value))
         }
@@ -4713,41 +3695,23 @@ fn extract_bit(
             let width = 128usize;
 
             if index >= width {
-                return Err(
-                    ExpressionError::BitIndexOutOfBounds {
-                        index,
-                        width,
-                    },
-                );
+                return Err(ExpressionError::BitIndexOutOfBounds { index, width });
             }
 
-            Ok(ExpressionValue::Bool(
-                ((value >> index) & 1) != 0,
-            ))
+            Ok(ExpressionValue::Bool(((value >> index) & 1) != 0))
         }
 
         ExpressionValue::SignedInteger(value) => {
             let width = 128usize;
 
             if index >= width {
-                return Err(
-                    ExpressionError::BitIndexOutOfBounds {
-                        index,
-                        width,
-                    },
-                );
+                return Err(ExpressionError::BitIndexOutOfBounds { index, width });
             }
 
-            Ok(ExpressionValue::Bool(
-                (((value as u128) >> index) & 1) != 0,
-            ))
+            Ok(ExpressionValue::Bool((((value as u128) >> index) & 1) != 0))
         }
 
-        other => Err(
-            ExpressionError::ExpectedBitVector(
-                other.expression_type(),
-            ),
-        ),
+        other => Err(ExpressionError::ExpectedBitVector(other.expression_type())),
     }
 }
 
@@ -4767,88 +3731,53 @@ fn extract_slice(
     match source {
         ExpressionValue::BitVector(bits) => {
             if end > bits.len() {
-                return Err(
-                    ExpressionError::InvalidSlice {
-                        start,
-                        end,
-                        width: bits.len(),
-                    },
-                );
+                return Err(ExpressionError::InvalidSlice {
+                    start,
+                    end,
+                    width: bits.len(),
+                });
             }
 
-            let output = bits
-                .iter()
-                .skip(start)
-                .take(end - start)
-                .copied()
-                .collect();
+            let output = bits.iter().skip(start).take(end - start).copied().collect();
 
-            Ok(ExpressionValue::BitVector(
-                BitVector::from_bits(output),
-            ))
+            Ok(ExpressionValue::BitVector(BitVector::from_bits(output)))
         }
 
-        other => Err(
-            ExpressionError::ExpectedBitVector(
-                other.expression_type(),
-            ),
-        ),
+        other => Err(ExpressionError::ExpectedBitVector(other.expression_type())),
     }
 }
 
-fn value_to_bool(
-    value: &ExpressionValue,
-) -> ExpressionResult<bool> {
+fn value_to_bool(value: &ExpressionValue) -> ExpressionResult<bool> {
     match value {
         ExpressionValue::Bool(value) => Ok(*value),
 
-        ExpressionValue::SignedInteger(value) => {
-            Ok(*value != 0)
-        }
+        ExpressionValue::SignedInteger(value) => Ok(*value != 0),
 
-        ExpressionValue::UnsignedInteger(value) => {
-            Ok(*value != 0)
-        }
+        ExpressionValue::UnsignedInteger(value) => Ok(*value != 0),
 
-        ExpressionValue::Float(value) => {
-            Ok(value.value() != 0.0)
-        }
+        ExpressionValue::Float(value) => Ok(value.value() != 0.0),
 
-        ExpressionValue::BitVector(bits) => {
-            Ok(bits.iter().any(|bit| *bit))
-        }
+        ExpressionValue::BitVector(bits) => Ok(bits.iter().any(|bit| *bit)),
 
         ExpressionValue::Unit => Ok(false),
     }
 }
 
-fn value_to_signed(
-    value: &ExpressionValue,
-) -> ExpressionResult<i128> {
+fn value_to_signed(value: &ExpressionValue) -> ExpressionResult<i128> {
     match value {
-        ExpressionValue::Bool(value) => {
-            Ok(if *value { 1 } else { 0 })
-        }
+        ExpressionValue::Bool(value) => Ok(if *value { 1 } else { 0 }),
 
-        ExpressionValue::SignedInteger(value) => {
-            Ok(*value)
-        }
+        ExpressionValue::SignedInteger(value) => Ok(*value),
 
         ExpressionValue::UnsignedInteger(value) => {
-            i128::try_from(*value)
-                .map_err(|_| ExpressionError::ArithmeticOverflow)
+            i128::try_from(*value).map_err(|_| ExpressionError::ArithmeticOverflow)
         }
 
         ExpressionValue::Float(value) => {
             let value = value.value();
 
-            if !value.is_finite()
-                || value < i128::MIN as f64
-                || value > i128::MAX as f64
-            {
-                return Err(
-                    ExpressionError::ArithmeticOverflow,
-                );
+            if !value.is_finite() || value < i128::MIN as f64 || value > i128::MAX as f64 {
+                return Err(ExpressionError::ArithmeticOverflow);
             }
 
             Ok(value as i128)
@@ -4860,50 +3789,35 @@ fn value_to_signed(
             for (index, bit) in bits.iter().enumerate() {
                 if *bit {
                     if index >= 128 {
-                        return Err(
-                            ExpressionError::ArithmeticOverflow,
-                        );
+                        return Err(ExpressionError::ArithmeticOverflow);
                     }
 
                     result |= 1u128 << index;
                 }
             }
 
-            i128::try_from(result)
-                .map_err(|_| ExpressionError::ArithmeticOverflow)
+            i128::try_from(result).map_err(|_| ExpressionError::ArithmeticOverflow)
         }
 
         ExpressionValue::Unit => Ok(0),
     }
 }
 
-fn value_to_unsigned(
-    value: &ExpressionValue,
-) -> ExpressionResult<u128> {
+fn value_to_unsigned(value: &ExpressionValue) -> ExpressionResult<u128> {
     match value {
-        ExpressionValue::Bool(value) => {
-            Ok(if *value { 1 } else { 0 })
-        }
+        ExpressionValue::Bool(value) => Ok(if *value { 1 } else { 0 }),
 
         ExpressionValue::SignedInteger(value) => {
-            u128::try_from(*value)
-                .map_err(|_| ExpressionError::ArithmeticOverflow)
+            u128::try_from(*value).map_err(|_| ExpressionError::ArithmeticOverflow)
         }
 
-        ExpressionValue::UnsignedInteger(value) => {
-            Ok(*value)
-        }
+        ExpressionValue::UnsignedInteger(value) => Ok(*value),
 
         ExpressionValue::Float(value) => {
             let value = value.value();
 
-            if !value.is_finite()
-                || value < 0.0
-                || value > u128::MAX as f64
-            {
-                return Err(
-                    ExpressionError::ArithmeticOverflow,
-                );
+            if !value.is_finite() || value < 0.0 || value > u128::MAX as f64 {
+                return Err(ExpressionError::ArithmeticOverflow);
             }
 
             Ok(value as u128)
@@ -4915,9 +3829,7 @@ fn value_to_unsigned(
             for (index, bit) in bits.iter().enumerate() {
                 if *bit {
                     if index >= 128 {
-                        return Err(
-                            ExpressionError::ArithmeticOverflow,
-                        );
+                        return Err(ExpressionError::ArithmeticOverflow);
                     }
 
                     result |= 1u128 << index;
@@ -4931,9 +3843,7 @@ fn value_to_unsigned(
     }
 }
 
-fn value_to_float(
-    value: &ExpressionValue,
-) -> ExpressionResult<f64> {
+fn value_to_float(value: &ExpressionValue) -> ExpressionResult<f64> {
     let result = match value {
         ExpressionValue::Bool(value) => {
             if *value {
@@ -4943,20 +3853,14 @@ fn value_to_float(
             }
         }
 
-        ExpressionValue::SignedInteger(value) => {
-            *value as f64
-        }
+        ExpressionValue::SignedInteger(value) => *value as f64,
 
-        ExpressionValue::UnsignedInteger(value) => {
-            *value as f64
-        }
+        ExpressionValue::UnsignedInteger(value) => *value as f64,
 
         ExpressionValue::Float(value) => value.value(),
 
         ExpressionValue::BitVector(bits) => {
-            let value = value_to_unsigned(
-                &ExpressionValue::BitVector(bits.clone()),
-            )?;
+            let value = value_to_unsigned(&ExpressionValue::BitVector(bits.clone()))?;
 
             value as f64
         }
@@ -4978,31 +3882,19 @@ fn coerce_value(
     match target {
         ExpressionType::Unknown => Ok(value),
 
-        ExpressionType::Bool => {
-            Ok(ExpressionValue::Bool(
-                value_to_bool(&value)?,
-            ))
-        }
+        ExpressionType::Bool => Ok(ExpressionValue::Bool(value_to_bool(&value)?)),
 
         ExpressionType::SignedInteger(_) => {
-            Ok(ExpressionValue::SignedInteger(
-                value_to_signed(&value)?,
-            ))
+            Ok(ExpressionValue::SignedInteger(value_to_signed(&value)?))
         }
 
         ExpressionType::UnsignedInteger(_) => {
-            Ok(ExpressionValue::UnsignedInteger(
-                value_to_unsigned(&value)?,
-            ))
+            Ok(ExpressionValue::UnsignedInteger(value_to_unsigned(&value)?))
         }
 
-        ExpressionType::Float => {
-            Ok(ExpressionValue::Float(
-                FiniteFloat::new(
-                    value_to_float(&value)?,
-                )?,
-            ))
-        }
+        ExpressionType::Float => Ok(ExpressionValue::Float(FiniteFloat::new(value_to_float(
+            &value,
+        )?)?)),
 
         ExpressionType::BitVector(width) => {
             let value = value_to_unsigned(&value)?;
@@ -5010,30 +3902,23 @@ fn coerce_value(
             let width = width.unwrap_or(128);
 
             if width > 128 {
-                return Err(
-                    ExpressionError::ArithmeticOverflow,
-                );
+                return Err(ExpressionError::ArithmeticOverflow);
             }
 
             let mut bits = vec![false; width];
 
             for index in 0..width {
-                bits[index] =
-                    ((value >> index) & 1) != 0;
+                bits[index] = ((value >> index) & 1) != 0;
             }
 
-            Ok(ExpressionValue::BitVector(
-                BitVector::from_bits(bits),
-            ))
+            Ok(ExpressionValue::BitVector(BitVector::from_bits(bits)))
         }
 
         ExpressionType::Unit => Ok(ExpressionValue::Unit),
 
-        ExpressionType::Opaque => Err(
-            ExpressionError::UnsupportedEvaluation(
-                "opaque expression value".to_owned(),
-            ),
-        ),
+        ExpressionType::Opaque => Err(ExpressionError::UnsupportedEvaluation(
+            "opaque expression value".to_owned(),
+        )),
     }
 }
 
@@ -5046,10 +3931,7 @@ enum FormatItem<'a> {
     Text(&'static str),
 }
 
-fn push_format_items<'a>(
-    expression: &'a ClassicalExpression,
-    stack: &mut Vec<FormatItem<'a>>,
-) {
+fn push_format_items<'a>(expression: &'a ClassicalExpression, stack: &mut Vec<FormatItem<'a>>) {
     match expression {
         ClassicalExpression::Literal(literal) => {
             match literal {
@@ -5067,30 +3949,22 @@ fn push_format_items<'a>(
                     // We need an owned string for arbitrary integers.
                     // The fallback representation is emitted through a
                     // dedicated leak-free helper below.
-                    stack.push(FormatItem::Text(
-                        format_integer_text(value),
-                    ));
+                    stack.push(FormatItem::Text(format_integer_text(value)));
                     let _ = text;
                 }
 
                 ExpressionLiteral::UnsignedInteger(value) => {
-                    stack.push(FormatItem::Text(
-                        format_unsigned_text(value),
-                    ));
+                    stack.push(FormatItem::Text(format_unsigned_text(value)));
                 }
 
                 ExpressionLiteral::Float(value) => {
-                    stack.push(FormatItem::Text(
-                        format_float_text(value),
-                    ));
+                    stack.push(FormatItem::Text(format_float_text(value)));
                 }
 
                 ExpressionLiteral::BitVector(bits) => {
                     let text = format_bit_vector_text(bits);
 
-                    stack.push(FormatItem::Text(
-                        Box::leak(text.into_boxed_str()),
-                    ));
+                    stack.push(FormatItem::Text(Box::leak(text.into_boxed_str())));
                 }
             }
         }
@@ -5098,40 +3972,29 @@ fn push_format_items<'a>(
         ClassicalExpression::ClassicalBit(bit) => {
             let text = format!("c{}", bit.index());
 
-            stack.push(FormatItem::Text(
-                Box::leak(text.into_boxed_str()),
-            ));
+            stack.push(FormatItem::Text(Box::leak(text.into_boxed_str())));
         }
 
         ClassicalExpression::Value(value) => {
             let text = format!("{value}");
 
-            stack.push(FormatItem::Text(
-                Box::leak(text.into_boxed_str()),
-            ));
+            stack.push(FormatItem::Text(Box::leak(text.into_boxed_str())));
         }
 
         ClassicalExpression::Symbol(name) => {
-            stack.push(FormatItem::Text(
-                Box::leak(name.clone().into_boxed_str()),
-            ));
+            stack.push(FormatItem::Text(Box::leak(name.clone().into_boxed_str())));
         }
 
         ClassicalExpression::Unary {
-            operator,
-            operand,
-            ..
+            operator, operand, ..
         } => {
-            let operator_text =
-                operator.to_string();
+            let operator_text = operator.to_string();
 
             stack.push(FormatItem::Text(")"));
             stack.push(FormatItem::Expression(operand));
             stack.push(FormatItem::Text(" ("));
 
-            stack.push(FormatItem::Text(
-                Box::leak(operator_text.into_boxed_str()),
-            ));
+            stack.push(FormatItem::Text(Box::leak(operator_text.into_boxed_str())));
         }
 
         ClassicalExpression::Binary {
@@ -5140,46 +4003,35 @@ fn push_format_items<'a>(
             right,
             ..
         } => {
-            let operator_text =
-                operator.to_string();
+            let operator_text = operator.to_string();
 
             stack.push(FormatItem::Text(")"));
             stack.push(FormatItem::Expression(right));
-            stack.push(FormatItem::Text(
-                Box::leak(
-                    format!(" {operator_text} ")
-                        .into_boxed_str(),
-                ),
-            ));
+            stack.push(FormatItem::Text(Box::leak(
+                format!(" {operator_text} ").into_boxed_str(),
+            )));
             stack.push(FormatItem::Expression(left));
             stack.push(FormatItem::Text("("));
         }
 
-        ClassicalExpression::Bit {
-            source,
-            index,
-        } => {
+        ClassicalExpression::Bit { source, index } => {
             stack.push(FormatItem::Text("]"));
-            stack.push(FormatItem::Text(
-                Box::leak(index.to_string().into_boxed_str()),
-            ));
+            stack.push(FormatItem::Text(Box::leak(
+                index.to_string().into_boxed_str(),
+            )));
             stack.push(FormatItem::Text("["));
             stack.push(FormatItem::Expression(source));
         }
 
-        ClassicalExpression::Slice {
-            source,
-            start,
-            end,
-        } => {
+        ClassicalExpression::Slice { source, start, end } => {
             stack.push(FormatItem::Text("]"));
-            stack.push(FormatItem::Text(
-                Box::leak(end.to_string().into_boxed_str()),
-            ));
+            stack.push(FormatItem::Text(Box::leak(
+                end.to_string().into_boxed_str(),
+            )));
             stack.push(FormatItem::Text(":"));
-            stack.push(FormatItem::Text(
-                Box::leak(start.to_string().into_boxed_str()),
-            ));
+            stack.push(FormatItem::Text(Box::leak(
+                start.to_string().into_boxed_str(),
+            )));
             stack.push(FormatItem::Text("["));
             stack.push(FormatItem::Expression(source));
         }
@@ -5202,44 +4054,27 @@ fn push_format_items<'a>(
         ClassicalExpression::Call(call) => {
             let name = call.name();
 
-            let text = format_call_header(
-                name,
-                call.arguments(),
-            );
+            let text = format_call_header(name, call.arguments());
 
-            stack.push(FormatItem::Text(
-                Box::leak(text.into_boxed_str()),
-            ));
+            stack.push(FormatItem::Text(Box::leak(text.into_boxed_str())));
         }
     }
 }
 
-fn format_integer_text(
-    value: &i128,
-) -> &'static str {
+fn format_integer_text(value: &i128) -> &'static str {
     Box::leak(value.to_string().into_boxed_str())
 }
 
-fn format_unsigned_text(
-    value: &u128,
-) -> &'static str {
+fn format_unsigned_text(value: &u128) -> &'static str {
     Box::leak(value.to_string().into_boxed_str())
 }
 
-fn format_float_text(
-    value: &FiniteFloat,
-) -> &'static str {
-    Box::leak(
-        value.value().to_string().into_boxed_str(),
-    )
+fn format_float_text(value: &FiniteFloat) -> &'static str {
+    Box::leak(value.value().to_string().into_boxed_str())
 }
 
-fn format_bit_vector_text(
-    bits: &BitVector,
-) -> String {
-    let mut output = String::with_capacity(
-        bits.len().saturating_add(2),
-    );
+fn format_bit_vector_text(bits: &BitVector) -> String {
+    let mut output = String::with_capacity(bits.len().saturating_add(2));
 
     output.push_str("0b");
 
@@ -5254,10 +4089,7 @@ fn format_bit_vector_text(
     output
 }
 
-fn format_call_header(
-    name: &str,
-    arguments: &BTreeMap<String, ClassicalExpression>,
-) -> String {
+fn format_call_header(name: &str, arguments: &BTreeMap<String, ClassicalExpression>) -> String {
     let mut output = String::new();
 
     output.push_str(name);
@@ -5289,57 +4121,41 @@ mod tests {
     #[test]
     fn bit_identity_is_canonical() {
         let bit = ClassicalBitId::new(7);
-        let expression =
-            ClassicalExpression::classical_bit(bit);
+        let expression = ClassicalExpression::classical_bit(bit);
 
-        assert_eq!(
-            expression.collect_classical_bits(),
-            vec![bit]
-        );
+        assert_eq!(expression.collect_classical_bits(), vec![bit]);
     }
 
     #[test]
     fn literals_have_expected_types() {
         assert_eq!(
-            ClassicalExpression::bool(true)
-                .expression_type(),
+            ClassicalExpression::bool(true).expression_type(),
             ExpressionType::Bool
         );
 
         assert_eq!(
-            ClassicalExpression::signed(1)
-                .expression_type(),
+            ClassicalExpression::signed(1).expression_type(),
             ExpressionType::SignedInteger(None)
         );
 
         assert_eq!(
-            ClassicalExpression::unsigned(1)
-                .expression_type(),
+            ClassicalExpression::unsigned(1).expression_type(),
             ExpressionType::UnsignedInteger(None)
         );
 
         assert_eq!(
-            ClassicalExpression::bit_vector(vec![
-                true,
-                false,
-                true,
-            ])
-            .expression_type(),
+            ClassicalExpression::bit_vector(vec![true, false, true,]).expression_type(),
             ExpressionType::BitVector(Some(3))
         );
     }
 
     #[test]
-    fn symbolic_expression_collects_symbols_deterministically(
-    ) {
-        let a =
-            ClassicalExpression::symbol("a").unwrap();
+    fn symbolic_expression_collects_symbols_deterministically() {
+        let a = ClassicalExpression::symbol("a").unwrap();
 
-        let z =
-            ClassicalExpression::symbol("z").unwrap();
+        let z = ClassicalExpression::symbol("z").unwrap();
 
-        let expression =
-            ClassicalExpression::add(a, z);
+        let expression = ClassicalExpression::add(a, z);
 
         assert_eq!(
             expression.collect_symbols(),
@@ -5349,57 +4165,37 @@ mod tests {
 
     #[test]
     fn duplicate_symbols_are_deduplicated() {
-        let a1 =
-            ClassicalExpression::symbol("a").unwrap();
+        let a1 = ClassicalExpression::symbol("a").unwrap();
 
-        let a2 =
-            ClassicalExpression::symbol("a").unwrap();
+        let a2 = ClassicalExpression::symbol("a").unwrap();
 
-        let expression =
-            ClassicalExpression::add(a1, a2);
+        let expression = ClassicalExpression::add(a1, a2);
 
-        assert_eq!(
-            expression.collect_symbols(),
-            vec!["a".to_owned()]
-        );
+        assert_eq!(expression.collect_symbols(), vec!["a".to_owned()]);
     }
 
     #[test]
     fn node_count_is_iterative() {
-        let mut expression =
-            ClassicalExpression::signed(0);
+        let mut expression = ClassicalExpression::signed(0);
 
         for _ in 0..10_000 {
-            expression =
-                ClassicalExpression::negate(expression);
+            expression = ClassicalExpression::negate(expression);
         }
 
-        assert_eq!(
-            expression.node_count(),
-            10_001
-        );
+        assert_eq!(expression.node_count(), 10_001);
 
-        assert_eq!(
-            expression.depth(),
-            10_000
-        );
+        assert_eq!(expression.depth(), 10_000);
     }
 
     #[test]
     fn validation_supports_explicit_limits() {
-        let mut expression =
-            ClassicalExpression::signed(0);
+        let mut expression = ClassicalExpression::signed(0);
 
         for _ in 0..100 {
-            expression =
-                ClassicalExpression::negate(expression);
+            expression = ClassicalExpression::negate(expression);
         }
 
-        let policy =
-            ExpressionValidationPolicy::bounded(
-                32,
-                1_000,
-            );
+        let policy = ExpressionValidationPolicy::bounded(32, 1_000);
 
         assert!(matches!(
             expression.validate_with_policy(policy),
@@ -5409,158 +4205,103 @@ mod tests {
 
     #[test]
     fn boolean_expression_evaluates() {
-        let expression =
-            ClassicalExpression::logical_and(
-                ClassicalExpression::bool(true),
-                ClassicalExpression::bool(false),
-            );
-
-        let environment =
-            SimpleExpressionEnvironment::new();
-
-        let value =
-            expression.evaluate(&environment).unwrap();
-
-        assert_eq!(
-            value,
-            ExpressionValue::Bool(false)
+        let expression = ClassicalExpression::logical_and(
+            ClassicalExpression::bool(true),
+            ClassicalExpression::bool(false),
         );
+
+        let environment = SimpleExpressionEnvironment::new();
+
+        let value = expression.evaluate(&environment).unwrap();
+
+        assert_eq!(value, ExpressionValue::Bool(false));
     }
 
     #[test]
     fn arithmetic_expression_evaluates() {
-        let expression =
-            ClassicalExpression::multiply(
-                ClassicalExpression::signed(6),
-                ClassicalExpression::signed(7),
-            );
-
-        let environment =
-            SimpleExpressionEnvironment::new();
-
-        let value =
-            expression.evaluate(&environment).unwrap();
-
-        assert_eq!(
-            value,
-            ExpressionValue::SignedInteger(42)
+        let expression = ClassicalExpression::multiply(
+            ClassicalExpression::signed(6),
+            ClassicalExpression::signed(7),
         );
+
+        let environment = SimpleExpressionEnvironment::new();
+
+        let value = expression.evaluate(&environment).unwrap();
+
+        assert_eq!(value, ExpressionValue::SignedInteger(42));
     }
 
     #[test]
     fn classical_bit_expression_evaluates() {
-        let bit =
-            ClassicalBitId::new(3);
+        let bit = ClassicalBitId::new(3);
 
-        let expression =
-            ClassicalExpression::equal(
-                ClassicalExpression::classical_bit(bit),
-                ClassicalExpression::bool(true),
-            );
-
-        let mut environment =
-            SimpleExpressionEnvironment::new();
-
-        environment.bind_classical_bit(
-            bit,
-            ExpressionValue::Bool(true),
+        let expression = ClassicalExpression::equal(
+            ClassicalExpression::classical_bit(bit),
+            ClassicalExpression::bool(true),
         );
 
-        let value =
-            expression.evaluate(&environment).unwrap();
+        let mut environment = SimpleExpressionEnvironment::new();
 
-        assert_eq!(
-            value,
-            ExpressionValue::Bool(true)
-        );
+        environment.bind_classical_bit(bit, ExpressionValue::Bool(true));
+
+        let value = expression.evaluate(&environment).unwrap();
+
+        assert_eq!(value, ExpressionValue::Bool(true));
     }
 
     #[test]
     fn bit_extraction_evaluates() {
         let expression =
-            ClassicalExpression::bit(
-                ClassicalExpression::bit_vector(vec![
-                    true,
-                    false,
-                    true,
-                ]),
-                2,
-            );
+            ClassicalExpression::bit(ClassicalExpression::bit_vector(vec![true, false, true]), 2);
 
-        let environment =
-            SimpleExpressionEnvironment::new();
+        let environment = SimpleExpressionEnvironment::new();
 
-        let value =
-            expression.evaluate(&environment).unwrap();
+        let value = expression.evaluate(&environment).unwrap();
 
-        assert_eq!(
-            value,
-            ExpressionValue::Bool(true)
-        );
+        assert_eq!(value, ExpressionValue::Bool(true));
     }
 
     #[test]
     fn slice_evaluates() {
-        let expression =
-            ClassicalExpression::slice(
-                ClassicalExpression::bit_vector(vec![
-                    true,
-                    false,
-                    true,
-                    true,
-                ]),
-                1,
-                3,
-            );
+        let expression = ClassicalExpression::slice(
+            ClassicalExpression::bit_vector(vec![true, false, true, true]),
+            1,
+            3,
+        );
 
-        let environment =
-            SimpleExpressionEnvironment::new();
+        let environment = SimpleExpressionEnvironment::new();
 
-        let value =
-            expression.evaluate(&environment).unwrap();
+        let value = expression.evaluate(&environment).unwrap();
 
         assert_eq!(
             value,
-            ExpressionValue::BitVector(
-                BitVector::from_bits(vec![
-                    false,
-                    true,
-                ])
-            )
+            ExpressionValue::BitVector(BitVector::from_bits(vec![false, true,]))
         );
     }
 
     #[test]
     fn select_evaluates() {
-        let expression =
-            ClassicalExpression::select(
-                ClassicalExpression::bool(true),
-                ClassicalExpression::signed(42),
-                ClassicalExpression::signed(7),
-            );
-
-        let environment =
-            SimpleExpressionEnvironment::new();
-
-        let value =
-            expression.evaluate(&environment).unwrap();
-
-        assert_eq!(
-            value,
-            ExpressionValue::SignedInteger(42)
+        let expression = ClassicalExpression::select(
+            ClassicalExpression::bool(true),
+            ClassicalExpression::signed(42),
+            ClassicalExpression::signed(7),
         );
+
+        let environment = SimpleExpressionEnvironment::new();
+
+        let value = expression.evaluate(&environment).unwrap();
+
+        assert_eq!(value, ExpressionValue::SignedInteger(42));
     }
 
     #[test]
     fn division_by_zero_is_rejected() {
-        let expression =
-            ClassicalExpression::divide(
-                ClassicalExpression::signed(10),
-                ClassicalExpression::signed(0),
-            );
+        let expression = ClassicalExpression::divide(
+            ClassicalExpression::signed(10),
+            ClassicalExpression::signed(0),
+        );
 
-        let environment =
-            SimpleExpressionEnvironment::new();
+        let environment = SimpleExpressionEnvironment::new();
 
         assert!(matches!(
             expression.evaluate(&environment),
@@ -5571,9 +4312,7 @@ mod tests {
     #[test]
     fn non_finite_float_is_rejected() {
         assert!(matches!(
-            ClassicalExpression::float(
-                f64::INFINITY
-            ),
+            ClassicalExpression::float(f64::INFINITY),
             Err(ExpressionError::NonFiniteFloat)
         ));
 
@@ -5585,24 +4324,11 @@ mod tests {
 
     #[test]
     fn concatenation_is_scalable() {
-        let left =
-            ClassicalExpression::bit_vector(vec![
-                true,
-                false,
-            ]);
+        let left = ClassicalExpression::bit_vector(vec![true, false]);
 
-        let right =
-            ClassicalExpression::bit_vector(vec![
-                false,
-                true,
-                true,
-            ]);
+        let right = ClassicalExpression::bit_vector(vec![false, true, true]);
 
-        let expression =
-            ClassicalExpression::concatenate(
-                left,
-                right,
-            );
+        let expression = ClassicalExpression::concatenate(left, right);
 
         assert_eq!(
             expression.expression_type(),
@@ -5612,39 +4338,28 @@ mod tests {
 
     #[test]
     fn deterministic_classical_bit_collection() {
-        let expression =
-            ClassicalExpression::logical_and(
-                ClassicalExpression::classical_bit(
-                    ClassicalBitId::new(9),
-                ),
-                ClassicalExpression::classical_bit(
-                    ClassicalBitId::new(2),
-                ),
-            );
+        let expression = ClassicalExpression::logical_and(
+            ClassicalExpression::classical_bit(ClassicalBitId::new(9)),
+            ClassicalExpression::classical_bit(ClassicalBitId::new(2)),
+        );
 
         assert_eq!(
             expression.collect_classical_bits(),
-            vec![
-                ClassicalBitId::new(2),
-                ClassicalBitId::new(9),
-            ]
+            vec![ClassicalBitId::new(2), ClassicalBitId::new(9),]
         );
     }
 
     #[test]
     fn external_calls_are_not_executed() {
-        let call =
-            NamedCall::new(
-                "vendor::classical::foo",
-                ExpressionType::UnsignedInteger(None),
-            )
-            .unwrap();
+        let call = NamedCall::new(
+            "vendor::classical::foo",
+            ExpressionType::UnsignedInteger(None),
+        )
+        .unwrap();
 
-        let expression =
-            ClassicalExpression::call(call);
+        let expression = ClassicalExpression::call(call);
 
-        let environment =
-            SimpleExpressionEnvironment::new();
+        let environment = SimpleExpressionEnvironment::new();
 
         assert!(matches!(
             expression.evaluate(&environment),
@@ -5654,23 +4369,16 @@ mod tests {
 
     #[test]
     fn no_fixed_expression_depth_is_built_into_semantics() {
-        let mut expression =
-            ClassicalExpression::signed(1);
+        let mut expression = ClassicalExpression::signed(1);
 
         for _ in 0..5_000 {
-            expression =
-                ClassicalExpression::negate(expression);
+            expression = ClassicalExpression::negate(expression);
         }
 
-        assert_eq!(
-            expression.depth(),
-            5_000
-        );
+        assert_eq!(expression.depth(), 5_000);
 
         assert!(expression
-            .validate_with_policy(
-                ExpressionValidationPolicy::unrestricted()
-            )
+            .validate_with_policy(ExpressionValidationPolicy::unrestricted())
             .is_ok());
     }
 }

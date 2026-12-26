@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -106,14 +105,10 @@ pub type ComplexityResult<T> = Result<T, ComplexityError>;
 #[non_exhaustive]
 pub enum ComplexityError {
     /// A block was registered more than once.
-    DuplicateBlock {
-        block: BlockId,
-    },
+    DuplicateBlock { block: BlockId },
 
     /// A fact or edge refers to an unregistered source block.
-    UnknownBlock {
-        block: BlockId,
-    },
+    UnknownBlock { block: BlockId },
 
     /// An edge targets a block that is not registered.
     UnknownSuccessor {
@@ -125,9 +120,7 @@ pub enum ComplexityError {
     MissingEntryBlock,
 
     /// A configured entry block is not registered.
-    UnknownEntryBlock {
-        block: BlockId,
-    },
+    UnknownEntryBlock { block: BlockId },
 
     /// The entry block was already configured.
     EntryBlockAlreadySet {
@@ -170,9 +163,7 @@ impl fmt::Display for ComplexityError {
                 "complexity entry is already {existing:?}; cannot replace it \
                  with {attempted:?}"
             ),
-            Self::CountOverflow => {
-                f.write_str("structural complexity count exceeds u128")
-            }
+            Self::CountOverflow => f.write_str("structural complexity count exceeds u128"),
         }
     }
 }
@@ -215,12 +206,10 @@ impl AbstractCost {
             (Self::Unbounded, _) | (_, Self::Unbounded) => Self::Unbounded,
             (Self::Overflow, _) | (_, Self::Overflow) => Self::Overflow,
             (Self::Unknown, _) | (_, Self::Unknown) => Self::Unknown,
-            (Self::Exact(left), Self::Exact(right)) => {
-                match left.checked_add(right) {
-                    Some(value) => Self::Exact(value),
-                    None => Self::Overflow,
-                }
-            }
+            (Self::Exact(left), Self::Exact(right)) => match left.checked_add(right) {
+                Some(value) => Self::Exact(value),
+                None => Self::Overflow,
+            },
         }
     }
 
@@ -232,12 +221,10 @@ impl AbstractCost {
             (Self::Unbounded, _) | (_, Self::Unbounded) => Self::Unbounded,
             (Self::Overflow, _) | (_, Self::Overflow) => Self::Overflow,
             (Self::Unknown, _) | (_, Self::Unknown) => Self::Unknown,
-            (Self::Exact(left), Self::Exact(right)) => {
-                match left.checked_mul(right) {
-                    Some(value) => Self::Exact(value),
-                    None => Self::Overflow,
-                }
-            }
+            (Self::Exact(left), Self::Exact(right)) => match left.checked_mul(right) {
+                Some(value) => Self::Exact(value),
+                None => Self::Overflow,
+            },
         }
     }
 
@@ -343,11 +330,7 @@ impl ComplexityProblem {
     }
 
     /// Register a block with caller-supplied complexity facts.
-    pub fn add_block(
-        &mut self,
-        block: BlockId,
-        cost: BlockCost,
-    ) -> ComplexityResult<()> {
+    pub fn add_block(&mut self, block: BlockId, cost: BlockCost) -> ComplexityResult<()> {
         if self.blocks.contains_key(&block) {
             return Err(ComplexityError::DuplicateBlock { block });
         }
@@ -384,11 +367,7 @@ impl ComplexityProblem {
     /// Add a directed control-flow edge.
     ///
     /// Duplicate edges are idempotent for this block-level analysis.
-    pub fn add_edge(
-        &mut self,
-        source: BlockId,
-        destination: BlockId,
-    ) -> ComplexityResult<()> {
+    pub fn add_edge(&mut self, source: BlockId, destination: BlockId) -> ComplexityResult<()> {
         let facts = self
             .blocks
             .get_mut(&source)
@@ -432,9 +411,7 @@ impl ComplexityProblem {
 
         for (&source, facts) in &self.blocks {
             for &destination in &facts.successors {
-                let Some(destination_predecessors) =
-                    predecessors.get_mut(&destination)
-                else {
+                let Some(destination_predecessors) = predecessors.get_mut(&destination) else {
                     return Err(ComplexityError::UnknownSuccessor {
                         source,
                         destination,
@@ -478,12 +455,9 @@ impl ComplexityProblem {
             all_operations = all_operations.checked_add(operations);
 
             if reachable.contains(&block) {
-                reachable_operations =
-                    reachable_operations.checked_add(operations);
-                reachable_work =
-                    reachable_work.checked_add(facts.cost.abstract_work);
-                reachable_storage =
-                    reachable_storage.checked_add(facts.cost.static_storage);
+                reachable_operations = reachable_operations.checked_add(operations);
+                reachable_work = reachable_work.checked_add(facts.cost.abstract_work);
+                reachable_storage = reachable_storage.checked_add(facts.cost.static_storage);
             }
         }
 
@@ -526,9 +500,7 @@ impl ComplexityProblem {
 
                 let degree = indegree
                     .get_mut(&successor)
-                    .ok_or(ComplexityError::UnknownBlock {
-                        block: successor,
-                    })?;
+                    .ok_or(ComplexityError::UnknownBlock { block: successor })?;
 
                 *degree = degree
                     .checked_sub(1)
@@ -710,10 +682,7 @@ mod tests {
         let mut problem = ComplexityProblem::new();
         problem.add_block(block(1), known(2, 3, 4)).unwrap();
 
-        assert_eq!(
-            problem.analyze(),
-            Err(ComplexityError::MissingEntryBlock)
-        );
+        assert_eq!(problem.analyze(), Err(ComplexityError::MissingEntryBlock));
     }
 
     #[test]
@@ -769,22 +738,10 @@ mod tests {
         assert_eq!(result.reachable_blocks(), 2);
         assert_eq!(result.unreachable_blocks(), 1);
         assert_eq!(result.all_static_operations(), AbstractCost::Exact(14));
-        assert_eq!(
-            result.reachable_static_operations(),
-            AbstractCost::Exact(5)
-        );
-        assert_eq!(
-            result.reachable_one_visit_work(),
-            AbstractCost::Exact(12)
-        );
-        assert_eq!(
-            result.acyclic_work_upper_bound(),
-            AbstractCost::Exact(12)
-        );
-        assert_eq!(
-            result.reachable_static_storage(),
-            AbstractCost::Exact(12)
-        );
+        assert_eq!(result.reachable_static_operations(), AbstractCost::Exact(5));
+        assert_eq!(result.reachable_one_visit_work(), AbstractCost::Exact(12));
+        assert_eq!(result.acyclic_work_upper_bound(), AbstractCost::Exact(12));
+        assert_eq!(result.reachable_static_storage(), AbstractCost::Exact(12));
         assert!(!result.has_reachable_cycle());
     }
 
@@ -800,14 +757,8 @@ mod tests {
         let result = problem.analyze().unwrap();
 
         assert!(result.has_reachable_cycle());
-        assert_eq!(
-            result.acyclic_work_upper_bound(),
-            AbstractCost::Unknown
-        );
-        assert_eq!(
-            result.reachable_one_visit_work(),
-            AbstractCost::Exact(6)
-        );
+        assert_eq!(result.acyclic_work_upper_bound(), AbstractCost::Unknown);
+        assert_eq!(result.reachable_one_visit_work(), AbstractCost::Exact(6));
     }
 
     #[test]
@@ -825,19 +776,14 @@ mod tests {
         assert!(!result.has_reachable_cycle());
         assert_eq!(result.reachable_blocks(), 1);
         assert_eq!(result.unreachable_blocks(), 2);
-        assert_eq!(
-            result.acyclic_work_upper_bound(),
-            AbstractCost::Exact(2)
-        );
+        assert_eq!(result.acyclic_work_upper_bound(), AbstractCost::Exact(2));
     }
 
     #[test]
     fn branch_merge_is_acyclic() {
         let mut problem = ComplexityProblem::new();
         for id in 1..=4 {
-            problem
-                .add_block(block(id), known(1, id, 1))
-                .unwrap();
+            problem.add_block(block(id), known(1, id, 1)).unwrap();
         }
         problem.set_entry(block(1)).unwrap();
         problem.add_edge(block(1), block(2)).unwrap();
@@ -850,10 +796,7 @@ mod tests {
         assert!(!result.has_reachable_cycle());
         assert_eq!(result.reachable_blocks(), 4);
         // Summing every reachable block is conservative for either branch.
-        assert_eq!(
-            result.acyclic_work_upper_bound(),
-            AbstractCost::Exact(10)
-        );
+        assert_eq!(result.acyclic_work_upper_bound(), AbstractCost::Exact(10));
     }
 
     #[test]
@@ -876,18 +819,9 @@ mod tests {
 
         let result = problem.analyze().unwrap();
 
-        assert_eq!(
-            result.reachable_static_operations(),
-            AbstractCost::Exact(5)
-        );
-        assert_eq!(
-            result.reachable_one_visit_work(),
-            AbstractCost::Unknown
-        );
-        assert_eq!(
-            result.reachable_static_storage(),
-            AbstractCost::Unknown
-        );
+        assert_eq!(result.reachable_static_operations(), AbstractCost::Exact(5));
+        assert_eq!(result.reachable_one_visit_work(), AbstractCost::Unknown);
+        assert_eq!(result.reachable_static_storage(), AbstractCost::Unknown);
     }
 
     #[test]

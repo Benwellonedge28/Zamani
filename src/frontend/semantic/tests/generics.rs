@@ -55,20 +55,13 @@ use core::fmt;
 use std::error::Error;
 
 use crate::frontend::ast::node::generics::parameter::TypeParameter;
-use crate::frontend::ast::node::generics::where_clause::{
-    WhereClause, WherePredicate,
-};
-use crate::frontend::ast::node::types::type_expr::{
-    TypeExpr, TypeParameterName, TypePath,
-};
+use crate::frontend::ast::node::generics::where_clause::{WhereClause, WherePredicate};
+use crate::frontend::ast::node::types::type_expr::{TypeExpr, TypeParameterName, TypePath};
 use crate::frontend::semantic::types::generics::{
-    bind_type_arguments, lookup_parameter, validate_parameters,
-    ConstraintEvaluation, ConstraintOrigin, GenericError, GenericSubstitution,
-    GenericTypeSystem,
+    bind_type_arguments, lookup_parameter, validate_parameters, ConstraintEvaluation,
+    ConstraintOrigin, GenericError, GenericSubstitution, GenericTypeSystem,
 };
-use crate::frontend::semantic::types::ty::{
-    QualifiedName, SemanticName, SemanticType,
-};
+use crate::frontend::semantic::types::ty::{QualifiedName, SemanticName, SemanticType};
 
 // =============================================================================
 // Test adapter
@@ -110,18 +103,14 @@ impl TestTypeSystem {
 
     fn source_name(expression: &TypeExpr) -> Option<&str> {
         match expression {
-            TypeExpr::Identifier(path) => {
-                path.last().map(|name| name.as_str())
-            }
+            TypeExpr::Identifier(path) => path.last().map(|name| name.as_str()),
             _ => None,
         }
     }
 
     fn semantic_name(ty: &SemanticType) -> Option<&str> {
         match ty {
-            SemanticType::Named { name, .. } => {
-                name.last().map(SemanticName::as_str)
-            }
+            SemanticType::Named { name, .. } => name.last().map(SemanticName::as_str),
             _ => None,
         }
     }
@@ -139,15 +128,11 @@ impl GenericTypeSystem for TestTypeSystem {
         match expression {
             TypeExpr::Identifier(path) => {
                 if path.is_empty() {
-                    return Err(TestTypeError::new(
-                        "cannot resolve an empty type path",
-                    ));
+                    return Err(TestTypeError::new("cannot resolve an empty type path"));
                 }
 
                 let name = QualifiedName::from_segments(
-                    path.segments()
-                        .iter()
-                        .map(|segment| segment.as_str()),
+                    path.segments().iter().map(|segment| segment.as_str()),
                 );
 
                 Ok(SemanticType::named(name))
@@ -164,14 +149,11 @@ impl GenericTypeSystem for TestTypeSystem {
                 }),
 
             TypeExpr::Generic { base, arguments } => {
-                let resolved_base =
-                    self.resolve_type_expr(base, substitutions)?;
+                let resolved_base = self.resolve_type_expr(base, substitutions)?;
 
                 let resolved_arguments = arguments
                     .iter()
-                    .map(|argument| {
-                        self.resolve_type_expr(argument, substitutions)
-                    })
+                    .map(|argument| self.resolve_type_expr(argument, substitutions))
                     .collect::<Result<Vec<_>, _>>()?;
 
                 match resolved_base {
@@ -196,14 +178,11 @@ impl GenericTypeSystem for TestTypeSystem {
         bound: &TypeExpr,
         _substitutions: &GenericSubstitution<Self::Type>,
     ) -> Result<ConstraintEvaluation, Self::Error> {
-        let bound_name = Self::source_name(bound).ok_or_else(|| {
-            TestTypeError::new("test bound must be a named type")
-        })?;
+        let bound_name = Self::source_name(bound)
+            .ok_or_else(|| TestTypeError::new("test bound must be a named type"))?;
 
         let actual_name = Self::semantic_name(actual).ok_or_else(|| {
-            TestTypeError::new(
-                "test adapter cannot establish a bound for this type shape",
-            )
+            TestTypeError::new("test adapter cannot establish a bound for this type shape")
         })?;
 
         match bound_name {
@@ -299,10 +278,7 @@ fn rejects_whitespace_only_parameter_names() {
 
 #[test]
 fn parameter_validation_does_not_conflate_case_distinct_names() {
-    let parameters = vec![
-        TypeParameter::new("T"),
-        TypeParameter::new("t"),
-    ];
+    let parameters = vec![TypeParameter::new("T"), TypeParameter::new("t")];
 
     // Name normalization and case rules belong to the language's canonical
     // identifier/name-resolution contract, not this generic binding module.
@@ -318,13 +294,8 @@ fn binds_one_argument_to_one_parameter() {
     let parameters = vec![TypeParameter::new("T")];
     let arguments = vec![semantic_named("Value")];
 
-    let binding = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    )
-    .expect("matching generic arity should bind");
+    let binding = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem)
+        .expect("matching generic arity should bind");
 
     assert!(binding.is_complete());
     assert_eq!(binding.substitutions().len(), 1);
@@ -336,22 +307,11 @@ fn binds_one_argument_to_one_parameter() {
 
 #[test]
 fn binds_multiple_arguments_without_cross_contamination() {
-    let parameters = vec![
-        TypeParameter::new("T"),
-        TypeParameter::new("U"),
-    ];
-    let arguments = vec![
-        semantic_named("LeftValue"),
-        semantic_named("RightValue"),
-    ];
+    let parameters = vec![TypeParameter::new("T"), TypeParameter::new("U")];
+    let arguments = vec![semantic_named("LeftValue"), semantic_named("RightValue")];
 
-    let binding = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    )
-    .expect("both arguments should bind independently");
+    let binding = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem)
+        .expect("both arguments should bind independently");
 
     assert_eq!(
         binding.substitutions().get("T"),
@@ -365,13 +325,8 @@ fn binds_multiple_arguments_without_cross_contamination() {
 
 #[test]
 fn accepts_zero_parameters_and_zero_arguments() {
-    let binding = bind_type_arguments(
-        &[],
-        &[],
-        None,
-        &mut TestTypeSystem,
-    )
-    .expect("a nongeneric declaration has valid zero arity");
+    let binding = bind_type_arguments(&[], &[], None, &mut TestTypeSystem)
+        .expect("a nongeneric declaration has valid zero arity");
 
     assert!(binding.is_complete());
     assert!(binding.substitutions().is_empty());
@@ -380,18 +335,10 @@ fn accepts_zero_parameters_and_zero_arguments() {
 
 #[test]
 fn rejects_too_few_arguments() {
-    let parameters = vec![
-        TypeParameter::new("T"),
-        TypeParameter::new("U"),
-    ];
+    let parameters = vec![TypeParameter::new("T"), TypeParameter::new("U")];
     let arguments = vec![semantic_named("OnlyOne")];
 
-    let result = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    );
+    let result = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem);
 
     assert!(matches!(
         result,
@@ -405,17 +352,9 @@ fn rejects_too_few_arguments() {
 #[test]
 fn rejects_too_many_arguments() {
     let parameters = vec![TypeParameter::new("T")];
-    let arguments = vec![
-        semantic_named("First"),
-        semantic_named("Unexpected"),
-    ];
+    let arguments = vec![semantic_named("First"), semantic_named("Unexpected")];
 
-    let result = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    );
+    let result = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem);
 
     assert!(matches!(
         result,
@@ -439,13 +378,8 @@ fn substitution_iteration_is_deterministic() {
         semantic_named("TypeM"),
     ];
 
-    let binding = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    )
-    .expect("the arguments should bind");
+    let binding = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem)
+        .expect("the arguments should bind");
 
     let names = binding
         .substitutions()
@@ -472,13 +406,8 @@ fn accepts_an_argument_that_satisfies_its_bound() {
     let parameters = vec![numeric_parameter("T")];
     let arguments = vec![semantic_named("i32")];
 
-    let binding = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    )
-    .expect("the Numeric fixture accepts i32");
+    let binding = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem)
+        .expect("the Numeric fixture accepts i32");
 
     assert!(binding.is_complete());
     assert_eq!(binding.satisfied_constraint_count(), 1);
@@ -490,12 +419,7 @@ fn rejects_an_argument_that_violates_its_bound() {
     let parameters = vec![numeric_parameter("T")];
     let arguments = vec![semantic_named("Text")];
 
-    let result = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    );
+    let result = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem);
 
     assert!(matches!(
         result,
@@ -515,13 +439,8 @@ fn preserves_deferred_parameter_bounds_as_pending_obligations() {
     )];
     let arguments = vec![semantic_named("SomeType")];
 
-    let binding = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    )
-    .expect("a deferred bound is pending work, not proof of failure");
+    let binding = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem)
+        .expect("a deferred bound is pending work, not proof of failure");
 
     assert!(!binding.is_complete());
     assert_eq!(binding.pending_constraint_count(), 1);
@@ -545,20 +464,12 @@ fn preserves_deferred_parameter_bounds_as_pending_obligations() {
 fn retains_satisfied_count_when_a_later_bound_is_deferred() {
     let parameters = vec![TypeParameter::with_bounds(
         "T",
-        vec![
-            source_named("Numeric"),
-            source_named("DeferredBound"),
-        ],
+        vec![source_named("Numeric"), source_named("DeferredBound")],
     )];
     let arguments = vec![semantic_named("i32")];
 
-    let binding = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    )
-    .expect("the unresolved second bound should remain pending");
+    let binding = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem)
+        .expect("the unresolved second bound should remain pending");
 
     assert_eq!(binding.satisfied_constraint_count(), 1);
     assert_eq!(binding.pending_constraint_count(), 1);
@@ -582,12 +493,10 @@ fn checks_where_clause_using_the_complete_substitution() {
     let parameters = vec![TypeParameter::new("T")];
     let arguments = vec![semantic_named("i32")];
 
-    let where_clause = WhereClause::from_predicates(vec![
-        WherePredicate::with_bounds(
-            source_parameter("T"),
-            vec![source_named("Numeric")],
-        ),
-    ]);
+    let where_clause = WhereClause::from_predicates(vec![WherePredicate::with_bounds(
+        source_parameter("T"),
+        vec![source_named("Numeric")],
+    )]);
 
     let binding = bind_type_arguments(
         &parameters,
@@ -606,12 +515,10 @@ fn reports_an_unsatisfied_where_clause_bound() {
     let parameters = vec![TypeParameter::new("T")];
     let arguments = vec![semantic_named("Text")];
 
-    let where_clause = WhereClause::from_predicates(vec![
-        WherePredicate::with_bounds(
-            source_parameter("T"),
-            vec![source_named("Numeric")],
-        ),
-    ]);
+    let where_clause = WhereClause::from_predicates(vec![WherePredicate::with_bounds(
+        source_parameter("T"),
+        vec![source_named("Numeric")],
+    )]);
 
     let result = bind_type_arguments(
         &parameters,
@@ -635,9 +542,8 @@ fn rejects_a_where_predicate_without_bounds() {
     let parameters = vec![TypeParameter::new("T")];
     let arguments = vec![semantic_named("i32")];
 
-    let where_clause = WhereClause::from_predicates(vec![
-        WherePredicate::new(source_parameter("T")),
-    ]);
+    let where_clause =
+        WhereClause::from_predicates(vec![WherePredicate::new(source_parameter("T"))]);
 
     let result = bind_type_arguments(
         &parameters,
@@ -648,9 +554,7 @@ fn rejects_a_where_predicate_without_bounds() {
 
     assert!(matches!(
         result,
-        Err(GenericError::EmptyWherePredicate {
-            predicate_index: 0,
-        })
+        Err(GenericError::EmptyWherePredicate { predicate_index: 0 })
     ));
 }
 
@@ -659,12 +563,10 @@ fn propagates_unresolved_where_clause_subject_errors() {
     let parameters = vec![TypeParameter::new("T")];
     let arguments = vec![semantic_named("i32")];
 
-    let where_clause = WhereClause::from_predicates(vec![
-        WherePredicate::with_bounds(
-            source_parameter("Missing"),
-            vec![source_named("Numeric")],
-        ),
-    ]);
+    let where_clause = WhereClause::from_predicates(vec![WherePredicate::with_bounds(
+        source_parameter("Missing"),
+        vec![source_named("Numeric")],
+    )]);
 
     let result = bind_type_arguments(
         &parameters,
@@ -673,32 +575,17 @@ fn propagates_unresolved_where_clause_subject_errors() {
         &mut TestTypeSystem,
     );
 
-    assert!(matches!(
-        result,
-        Err(GenericError::Resolution { .. })
-    ));
+    assert!(matches!(result, Err(GenericError::Resolution { .. })));
 }
 
 #[test]
 fn records_multiple_where_clause_obligations_in_source_order() {
-    let parameters = vec![
-        TypeParameter::new("T"),
-        TypeParameter::new("U"),
-    ];
-    let arguments = vec![
-        semantic_named("i32"),
-        semantic_named("SomeType"),
-    ];
+    let parameters = vec![TypeParameter::new("T"), TypeParameter::new("U")];
+    let arguments = vec![semantic_named("i32"), semantic_named("SomeType")];
 
     let where_clause = WhereClause::from_predicates(vec![
-        WherePredicate::with_bounds(
-            source_parameter("T"),
-            vec![source_named("Numeric")],
-        ),
-        WherePredicate::with_bounds(
-            source_parameter("U"),
-            vec![source_named("DeferredBound")],
-        ),
+        WherePredicate::with_bounds(source_parameter("T"), vec![source_named("Numeric")]),
+        WherePredicate::with_bounds(source_parameter("U"), vec![source_named("DeferredBound")]),
     ]);
 
     let binding = bind_type_arguments(
@@ -730,13 +617,8 @@ fn resolves_a_nested_generic_type_using_bound_arguments() {
     let parameters = vec![TypeParameter::new("T")];
     let arguments = vec![semantic_named("Element")];
 
-    let binding = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    )
-    .expect("T should bind to Element");
+    let binding = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem)
+        .expect("T should bind to Element");
 
     let source_type = TypeExpr::generic(
         TypeExpr::name("Container"),
@@ -747,11 +629,7 @@ fn resolves_a_nested_generic_type_using_bound_arguments() {
     );
 
     let resolved = TestTypeSystem
-        .resolve_type_expr(
-            &mut TestTypeSystem,
-            &source_type,
-            binding.substitutions(),
-        )
+        .resolve_type_expr(&mut TestTypeSystem, &source_type, binding.substitutions())
         .expect("nested generic arguments should resolve recursively");
 
     let expected = SemanticType::applied(
@@ -774,13 +652,8 @@ fn lookup_parameter_uses_the_canonical_ast_parameter_name() {
     let parameters = vec![TypeParameter::new("T")];
     let arguments = vec![semantic_named("ResolvedValue")];
 
-    let binding = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    )
-    .expect("the substitution should be constructed");
+    let binding = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem)
+        .expect("the substitution should be constructed");
 
     // Avoid inventing a second insertion API: use the binding's canonical map.
     substitutions = binding.substitutions().clone();
@@ -809,13 +682,8 @@ fn supports_a_large_parameter_collection_without_a_language_arity_ceiling() {
         .map(|index| semantic_named(&format!("Type{index}")))
         .collect::<Vec<_>>();
 
-    let binding = bind_type_arguments(
-        &parameters,
-        &arguments,
-        None,
-        &mut TestTypeSystem,
-    )
-    .expect("the test sample should bind without an arbitrary small ceiling");
+    let binding = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem)
+        .expect("the test sample should bind without an arbitrary small ceiling");
 
     assert!(binding.is_complete());
     assert_eq!(binding.substitutions().len(), sample_size);
@@ -844,13 +712,8 @@ fn generic_binding_does_not_require_hardware_specific_type_names() {
     for domain_type in domain_types {
         let arguments = vec![semantic_named(domain_type)];
 
-        let binding = bind_type_arguments(
-            &parameters,
-            &arguments,
-            None,
-            &mut TestTypeSystem,
-        )
-        .expect("unbounded generic binding should remain domain-neutral");
+        let binding = bind_type_arguments(&parameters, &arguments, None, &mut TestTypeSystem)
+            .expect("unbounded generic binding should remain domain-neutral");
 
         assert_eq!(
             binding.substitutions().get("T"),

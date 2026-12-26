@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -219,10 +218,7 @@ impl ControlFlowForm {
                 Ok(())
             }
 
-            Self::Nested {
-                entry: _,
-                exit: _,
-            } => Ok(()),
+            Self::Nested { entry: _, exit: _ } => Ok(()),
 
             Self::Repeated {
                 entry: _,
@@ -606,10 +602,7 @@ fn validate_node_reference(
     Ok(())
 }
 
-fn validate_extension_identifier(
-    role: &str,
-    value: &str,
-) -> Result<(), HybridError> {
+fn validate_extension_identifier(role: &str, value: &str) -> Result<(), HybridError> {
     if value.is_empty() || value.chars().any(char::is_control) {
         return Err(HybridError::new(
             HybridErrorCode::InvalidContract,
@@ -628,7 +621,9 @@ impl fmt::Display for ControlFlowForm {
             Self::Loop { .. } => f.write_str("loop"),
             Self::Nested { .. } => f.write_str("nested"),
             Self::Repeated { .. } => f.write_str("repeated"),
-            Self::Extension { namespace, name, .. } => {
+            Self::Extension {
+                namespace, name, ..
+            } => {
                 write!(f, "extension:{namespace}::{name}")
             }
         }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -228,9 +227,7 @@ pub enum RegistryIdentityError {
 impl fmt::Display for RegistryIdentityError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyNamespace => {
-                f.write_str("semantic registry namespace must not be empty")
-            }
+            Self::EmptyNamespace => f.write_str("semantic registry namespace must not be empty"),
         }
     }
 }
@@ -373,9 +370,7 @@ impl SemanticContext {
 
         extensions
             .validate_policy(config.extension_policy())
-            .map_err(|message| SemanticContextError::ExtensionPolicy {
-                message,
-            })?;
+            .map_err(|message| SemanticContextError::ExtensionPolicy { message })?;
 
         Ok(Self {
             config: Arc::new(config),
@@ -393,13 +388,8 @@ impl SemanticContext {
     /// # Errors
     ///
     /// Returns an error if configuration validation fails.
-    pub fn without_extensions(
-        config: SemanticConfig,
-    ) -> Result<Self, SemanticContextError> {
-        Self::new(
-            config,
-            Arc::new(EmptySemanticExtensionCatalog::new()),
-        )
+    pub fn without_extensions(config: SemanticConfig) -> Result<Self, SemanticContextError> {
+        Self::new(config, Arc::new(EmptySemanticExtensionCatalog::new()))
     }
 
     /// Return the immutable semantic configuration.
@@ -496,9 +486,7 @@ impl std::error::Error for SemanticContextError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::semantic::config::{
-        AnalysisMode, LanguageVersion,
-    };
+    use crate::frontend::semantic::config::{AnalysisMode, LanguageVersion};
 
     #[derive(Debug)]
     struct TestCatalog {
@@ -507,11 +495,7 @@ mod tests {
     }
 
     impl TestCatalog {
-        fn new(
-            namespace: &str,
-            revision: u64,
-            ids: &[&str],
-        ) -> Self {
+        fn new(namespace: &str, revision: u64, ids: &[&str]) -> Self {
             Self {
                 identity: RegistryIdentity::new(namespace, revision)
                     .expect("test namespace is valid"),
@@ -548,8 +532,7 @@ mod tests {
 
     #[test]
     fn registry_identity_preserves_namespace_and_revision() {
-        let identity = RegistryIdentity::new("example.domain", 42)
-            .expect("namespace is valid");
+        let identity = RegistryIdentity::new("example.domain", 42).expect("namespace is valid");
 
         assert_eq!(identity.namespace(), "example.domain");
         assert_eq!(identity.revision(), 42);
@@ -561,18 +544,13 @@ mod tests {
 
         assert_eq!(catalog.extension_count(), 0);
         assert!(!catalog.contains("example.domain.operation"));
-        assert_eq!(
-            catalog.identity().namespace(),
-            "zamani.semantic.empty"
-        );
+        assert_eq!(catalog.identity().namespace(), "zamani.semantic.empty");
     }
 
     #[test]
     fn context_constructs_with_default_configuration() {
-        let context = SemanticContext::without_extensions(
-            SemanticConfig::default(),
-        )
-        .expect("default configuration is valid");
+        let context = SemanticContext::without_extensions(SemanticConfig::default())
+            .expect("default configuration is valid");
 
         assert_eq!(
             context.config().language_version(),
@@ -590,43 +568,26 @@ mod tests {
         let catalog = Arc::new(TestCatalog::new(
             "example.semantic",
             7,
-            &[
-                "example.quantum.operation",
-                "example.tensor.operation",
-            ],
+            &["example.quantum.operation", "example.tensor.operation"],
         ));
 
-        let context = SemanticContext::new(
-            SemanticConfig::default(),
-            catalog.clone(),
-        )
-        .expect("test catalog is valid");
+        let context = SemanticContext::new(SemanticConfig::default(), catalog.clone())
+            .expect("test catalog is valid");
 
         assert_eq!(context.extensions().extension_count(), 2);
-        assert!(context
-            .extensions()
-            .contains("example.quantum.operation"));
-        assert!(context
-            .extensions()
-            .contains("example.tensor.operation"));
-        assert!(!context
-            .extensions()
-            .contains("example.unknown.operation"));
+        assert!(context.extensions().contains("example.quantum.operation"));
+        assert!(context.extensions().contains("example.tensor.operation"));
+        assert!(!context.extensions().contains("example.unknown.operation"));
 
-        assert_eq!(
-            context.registry_identity().namespace(),
-            "example.semantic"
-        );
+        assert_eq!(context.registry_identity().namespace(), "example.semantic");
         assert_eq!(context.registry_identity().revision(), 7);
         assert_eq!(catalog.extension_count(), 2);
     }
 
     #[test]
     fn context_clones_share_the_same_immutable_services() {
-        let context = SemanticContext::without_extensions(
-            SemanticConfig::default(),
-        )
-        .expect("default configuration is valid");
+        let context = SemanticContext::without_extensions(SemanticConfig::default())
+            .expect("default configuration is valid");
 
         let cloned = context.clone();
 
@@ -643,8 +604,7 @@ mod tests {
     #[test]
     fn context_debug_output_is_safe_and_useful() {
         let context = SemanticContext::without_extensions(
-            SemanticConfig::default()
-                .with_analysis_mode(AnalysisMode::Strict),
+            SemanticConfig::default().with_analysis_mode(AnalysisMode::Strict),
         )
         .expect("default configuration is valid");
 

@@ -262,34 +262,23 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::quantum::resilience::detection::detector::DetectionClassification;
 use crate::quantum::resilience::diagnosis::diagnostician::{
-    ContributorIdentity,
-    DiagnosisCategory,
-    DiagnosisConfidence,
-    DiagnosisContributor,
-    DiagnosisFinding,
-    DiagnosisRequest,
-    EvidenceReference,
+    ContributorIdentity, DiagnosisCategory, DiagnosisConfidence, DiagnosisContributor,
+    DiagnosisFinding, DiagnosisRequest, EvidenceReference,
 };
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 // =============================================================================
 // Stable schema
 // =============================================================================
 
 /// Stable schema identifier for the classifier contract.
-pub const CLASSIFIER_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.diagnosis.classifier";
+pub const CLASSIFIER_SCHEMA_ID: &str = "zamani.quantum.resilience.diagnosis.classifier";
 
 /// Semantic version of this classifier contract.
 pub const CLASSIFIER_SCHEMA_VERSION: u16 = 1;
 
 /// Stable identity used by the built-in classifier.
-pub const DEFAULT_CLASSIFIER_NAME: &str =
-    "zamani.diagnosis.classifier";
+pub const DEFAULT_CLASSIFIER_NAME: &str = "zamani.diagnosis.classifier";
 
 /// Stable default classifier implementation version.
 pub const DEFAULT_CLASSIFIER_VERSION: &str = "1";
@@ -324,25 +313,18 @@ impl ConfidencePolicy {
     /// Creates a validated scaling policy.
     pub fn scale(factor: f64) -> ResilienceResult<Self> {
         if !factor.is_finite() || !(0.0..=1.0).contains(&factor) {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
         Ok(Self::Scale(factor))
     }
 
     /// Applies the configured transformation.
-    pub fn apply(
-        self,
-        confidence: DiagnosisConfidence,
-    ) -> ResilienceResult<DiagnosisConfidence> {
+    pub fn apply(self, confidence: DiagnosisConfidence) -> ResilienceResult<DiagnosisConfidence> {
         match self {
             Self::Propagate => Ok(confidence),
 
-            Self::Scale(factor) => {
-                DiagnosisConfidence::new(confidence.value() * factor)
-            }
+            Self::Scale(factor) => DiagnosisConfidence::new(confidence.value() * factor),
         }
     }
 }
@@ -480,65 +462,43 @@ impl DiagnosisClassifierConfig {
     pub fn standard() -> Self {
         let mut config = Self::empty();
 
-        config
-            .insert_standard_rule(
-                DetectionClassification::NoCondition,
-                DiagnosisCategory::NoCondition,
-            );
+        config.insert_standard_rule(
+            DetectionClassification::NoCondition,
+            DiagnosisCategory::NoCondition,
+        );
 
-        config
-            .insert_standard_rule(
-                DetectionClassification::Anomaly,
-                DiagnosisCategory::Anomaly,
-            );
+        config.insert_standard_rule(DetectionClassification::Anomaly, DiagnosisCategory::Anomaly);
 
-        config
-            .insert_standard_rule(
-                DetectionClassification::Fault,
-                DiagnosisCategory::Fault,
-            );
+        config.insert_standard_rule(DetectionClassification::Fault, DiagnosisCategory::Fault);
 
-        config
-            .insert_standard_rule(
-                DetectionClassification::Degradation,
-                DiagnosisCategory::Resource,
-            );
+        config.insert_standard_rule(
+            DetectionClassification::Degradation,
+            DiagnosisCategory::Resource,
+        );
 
-        config
-            .insert_standard_rule(
-                DetectionClassification::Unavailability,
-                DiagnosisCategory::Resource,
-            );
+        config.insert_standard_rule(
+            DetectionClassification::Unavailability,
+            DiagnosisCategory::Resource,
+        );
 
-        config
-            .insert_standard_rule(
-                DetectionClassification::Timeout,
-                DiagnosisCategory::Timeout,
-            );
+        config.insert_standard_rule(DetectionClassification::Timeout, DiagnosisCategory::Timeout);
 
-        config
-            .insert_standard_rule(
-                DetectionClassification::ExecutionFailure,
-                DiagnosisCategory::ExecutionFailure,
-            );
+        config.insert_standard_rule(
+            DetectionClassification::ExecutionFailure,
+            DiagnosisCategory::ExecutionFailure,
+        );
 
-        config
-            .insert_standard_rule(
-                DetectionClassification::QecSignal,
-                DiagnosisCategory::Qec,
-            );
+        config.insert_standard_rule(DetectionClassification::QecSignal, DiagnosisCategory::Qec);
 
-        config
-            .insert_standard_rule(
-                DetectionClassification::HardwareSignal,
-                DiagnosisCategory::Hardware,
-            );
+        config.insert_standard_rule(
+            DetectionClassification::HardwareSignal,
+            DiagnosisCategory::Hardware,
+        );
 
-        config
-            .insert_standard_rule(
-                DetectionClassification::Inconclusive,
-                DiagnosisCategory::Unknown,
-            );
+        config.insert_standard_rule(
+            DetectionClassification::Inconclusive,
+            DiagnosisCategory::Unknown,
+        );
 
         config
     }
@@ -562,10 +522,7 @@ impl DiagnosisClassifierConfig {
     ///
     /// Replacement is deterministic because each detection classification has
     /// at most one active rule.
-    pub fn insert_rule(
-        &mut self,
-        rule: ClassificationRule,
-    ) -> Option<ClassificationRule> {
+    pub fn insert_rule(&mut self, rule: ClassificationRule) -> Option<ClassificationRule> {
         self.rules.insert(rule.detection(), rule)
     }
 
@@ -579,18 +536,13 @@ impl DiagnosisClassifierConfig {
 
     /// Returns the rule for a detection classification.
     #[must_use]
-    pub fn rule(
-        &self,
-        detection: DetectionClassification,
-    ) -> Option<&ClassificationRule> {
+    pub fn rule(&self, detection: DetectionClassification) -> Option<&ClassificationRule> {
         self.rules.get(&detection)
     }
 
     /// Returns all configured rules in deterministic order.
     #[must_use]
-    pub fn rules(
-        &self,
-    ) -> impl Iterator<Item = &ClassificationRule> {
+    pub fn rules(&self) -> impl Iterator<Item = &ClassificationRule> {
         self.rules.values()
     }
 
@@ -603,10 +555,7 @@ impl DiagnosisClassifierConfig {
     /// Sets the fallback category.
     ///
     /// The fallback is used only when no rule exists for a classification.
-    pub fn set_fallback_category(
-        &mut self,
-        category: DiagnosisCategory,
-    ) {
+    pub fn set_fallback_category(&mut self, category: DiagnosisCategory) {
         self.fallback_category = category;
     }
 
@@ -617,10 +566,7 @@ impl DiagnosisClassifierConfig {
     }
 
     /// Controls whether `NoCondition` is emitted.
-    pub const fn set_include_no_condition(
-        &mut self,
-        include: bool,
-    ) {
+    pub const fn set_include_no_condition(&mut self, include: bool) {
         self.include_no_condition = include;
     }
 
@@ -631,10 +577,7 @@ impl DiagnosisClassifierConfig {
     }
 
     /// Controls duplicate signal handling.
-    pub const fn set_deduplicate_signals(
-        &mut self,
-        deduplicate: bool,
-    ) {
+    pub const fn set_deduplicate_signals(&mut self, deduplicate: bool) {
         self.deduplicate_signals = deduplicate;
     }
 
@@ -644,21 +587,15 @@ impl DiagnosisClassifierConfig {
     /// minimum confidence belongs elsewhere.
     pub fn validate(&self) -> ResilienceResult<()> {
         for rule in self.rules.values() {
-            if let ConfidencePolicy::Scale(factor) =
-                rule.confidence_policy()
-            {
-                if !factor.is_finite()
-                    || !(0.0..=1.0).contains(&factor)
-                {
+            if let ConfidencePolicy::Scale(factor) = rule.confidence_policy() {
+                if !factor.is_finite() || !(0.0..=1.0).contains(&factor) {
                     return Err(ResilienceError::new(
                         ResilienceErrorCode::InvalidConfiguration,
                     ));
                 }
             }
 
-            if let DiagnosisCategory::External(name) =
-                rule.diagnosis()
-            {
+            if let DiagnosisCategory::External(name) = rule.diagnosis() {
                 if name.trim().is_empty() {
                     return Err(ResilienceError::new(
                         ResilienceErrorCode::InvalidConfiguration,
@@ -667,9 +604,7 @@ impl DiagnosisClassifierConfig {
             }
         }
 
-        if let DiagnosisCategory::External(name) =
-            &self.fallback_category
-        {
+        if let DiagnosisCategory::External(name) = &self.fallback_category {
             if name.trim().is_empty() {
                 return Err(ResilienceError::new(
                     ResilienceErrorCode::InvalidConfiguration,
@@ -712,13 +647,8 @@ pub struct DiagnosisClassifier {
 
 impl DiagnosisClassifier {
     /// Creates the standard Zamani classifier.
-    pub fn new(
-        version: impl Into<String>,
-    ) -> ResilienceResult<Self> {
-        Self::with_config(
-            version,
-            DiagnosisClassifierConfig::standard(),
-        )
+    pub fn new(version: impl Into<String>) -> ResilienceResult<Self> {
+        Self::with_config(version, DiagnosisClassifierConfig::standard())
     }
 
     /// Creates a classifier with explicit configuration.
@@ -729,10 +659,7 @@ impl DiagnosisClassifier {
         config.validate()?;
 
         Ok(Self {
-            identity: ContributorIdentity::new(
-                DEFAULT_CLASSIFIER_NAME,
-                version,
-            )?,
+            identity: ContributorIdentity::new(DEFAULT_CLASSIFIER_NAME, version)?,
             config,
         })
     }
@@ -756,15 +683,9 @@ impl DiagnosisClassifier {
         &self,
         classification: DetectionClassification,
         confidence: DiagnosisConfidence,
-    ) -> ResilienceResult<(
-        DiagnosisCategory,
-        DiagnosisConfidence,
-        Option<String>,
-    )> {
-        if matches!(
-            classification,
-            DetectionClassification::NoCondition
-        ) && !self.config.include_no_condition()
+    ) -> ResilienceResult<(DiagnosisCategory, DiagnosisConfidence, Option<String>)> {
+        if matches!(classification, DetectionClassification::NoCondition)
+            && !self.config.include_no_condition()
         {
             return Ok((
                 DiagnosisCategory::NoCondition,
@@ -774,8 +695,7 @@ impl DiagnosisClassifier {
         }
 
         if let Some(rule) = self.config.rule(classification) {
-            let confidence =
-                rule.confidence_policy().apply(confidence)?;
+            let confidence = rule.confidence_policy().apply(confidence)?;
 
             return Ok((
                 rule.diagnosis().clone(),
@@ -784,11 +704,7 @@ impl DiagnosisClassifier {
             ));
         }
 
-        Ok((
-            self.config.fallback_category().clone(),
-            confidence,
-            None,
-        ))
+        Ok((self.config.fallback_category().clone(), confidence, None))
     }
 
     /// Produces a finding for one normalized detection signal.
@@ -799,21 +715,16 @@ impl DiagnosisClassifier {
         &self,
         signal: &crate::quantum::resilience::detection::detector::DetectionSignal,
     ) -> ResilienceResult<Option<DiagnosisFinding>> {
-        if signal.is_no_condition()
-            && !self.config.include_no_condition()
-        {
+        if signal.is_no_condition() && !self.config.include_no_condition() {
             return Ok(None);
         }
 
-        let confidence =
-            DiagnosisConfidence::new(signal.confidence().value())?;
+        let confidence = DiagnosisConfidence::new(signal.confidence().value())?;
 
         let (category, confidence, explanation) =
             self.classify(signal.classification(), confidence)?;
 
-        if !category.is_actionable()
-            && !self.config.include_no_condition()
-        {
+        if !category.is_actionable() && !self.config.include_no_condition() {
             return Ok(None);
         }
 
@@ -854,15 +765,11 @@ impl DiagnosisClassifier {
                     ));
                 }
 
-                if self.config.deduplicate_signals()
-                    && !seen.insert(signal.id())
-                {
+                if self.config.deduplicate_signals() && !seen.insert(signal.id()) {
                     continue;
                 }
 
-                if let Some(finding) =
-                    self.classify_signal(signal)?
-                {
+                if let Some(finding) = self.classify_signal(signal)? {
                     findings.push(finding);
                 }
             }
@@ -877,10 +784,7 @@ impl DiagnosisContributor for DiagnosisClassifier {
         &self.identity
     }
 
-    fn diagnose(
-        &mut self,
-        request: &DiagnosisRequest,
-    ) -> ResilienceResult<Vec<DiagnosisFinding>> {
+    fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Vec<DiagnosisFinding>> {
         self.classify_request(request)
     }
 
@@ -919,27 +823,16 @@ mod tests {
     use core::num::NonZeroU64;
 
     use crate::quantum::resilience::detection::detector::{
-        DetectionConfidence,
-        DetectionMetadata,
-        DetectionOutput,
-        DetectionSequence,
-        DetectionSignal,
-        DetectorIdentity,
-        SignalId,
+        DetectionConfidence, DetectionMetadata, DetectionOutput, DetectionSequence,
+        DetectionSignal, DetectorIdentity, SignalId,
     };
 
     fn sequence(value: u64) -> DetectionSequence {
-        DetectionSequence::new(
-            NonZeroU64::new(value)
-                .expect("test sequence must be non-zero"),
-        )
+        DetectionSequence::new(NonZeroU64::new(value).expect("test sequence must be non-zero"))
     }
 
     fn signal_id(value: u64) -> SignalId {
-        SignalId::new(
-            NonZeroU64::new(value)
-                .expect("test signal ID must be non-zero"),
-        )
+        SignalId::new(NonZeroU64::new(value).expect("test signal ID must be non-zero"))
     }
 
     fn signal(
@@ -949,36 +842,24 @@ mod tests {
     ) -> DetectionSignal {
         DetectionSignal::new(
             signal_id(id),
-            DetectorIdentity::new(
-                "test.detector",
-                "1",
-            )
-            .expect("test detector identity must be valid"),
+            DetectorIdentity::new("test.detector", "1")
+                .expect("test detector identity must be valid"),
             classification,
-            DetectionConfidence::new(confidence)
-                .expect("test confidence must be valid"),
+            DetectionConfidence::new(confidence).expect("test confidence must be valid"),
             None,
             sequence(1),
         )
     }
 
-    fn request(
-        signals: Vec<DetectionSignal>,
-    ) -> DiagnosisRequest {
-        let detector = DetectorIdentity::new(
-            "test.detector",
-            "1",
-        )
-        .expect("test detector identity must be valid");
+    fn request(signals: Vec<DetectionSignal>) -> DiagnosisRequest {
+        let detector = DetectorIdentity::new("test.detector", "1")
+            .expect("test detector identity must be valid");
 
-        let metadata =
-            DetectionMetadata::new(detector, sequence(1), signals.len() as u64);
+        let metadata = DetectionMetadata::new(detector, sequence(1), signals.len() as u64);
 
         DiagnosisRequest::new(
-            crate::quantum::resilience::diagnosis::diagnostician::DiagnosisId::from_u64(
-                1,
-            )
-            .expect("test diagnosis ID must be valid"),
+            crate::quantum::resilience::diagnosis::diagnostician::DiagnosisId::from_u64(1)
+                .expect("test diagnosis ID must be valid"),
             sequence(1),
             None,
             [DetectionOutput::new(metadata, signals)],
@@ -988,14 +869,12 @@ mod tests {
 
     #[test]
     fn standard_mapping_classifies_fault() {
-        let classifier =
-            DiagnosisClassifier::new("1").expect("valid classifier");
+        let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
         let result = classifier
             .classify(
                 DetectionClassification::Fault,
-                DiagnosisConfidence::new(0.8)
-                    .expect("valid confidence"),
+                DiagnosisConfidence::new(0.8).expect("valid confidence"),
             )
             .expect("classification must succeed");
 
@@ -1005,14 +884,12 @@ mod tests {
 
     #[test]
     fn standard_mapping_classifies_degradation_as_resource() {
-        let classifier =
-            DiagnosisClassifier::new("1").expect("valid classifier");
+        let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
         let result = classifier
             .classify(
                 DetectionClassification::Degradation,
-                DiagnosisConfidence::new(0.7)
-                    .expect("valid confidence"),
+                DiagnosisConfidence::new(0.7).expect("valid confidence"),
             )
             .expect("classification must succeed");
 
@@ -1021,14 +898,12 @@ mod tests {
 
     #[test]
     fn standard_mapping_classifies_qec_signal_as_qec() {
-        let classifier =
-            DiagnosisClassifier::new("1").expect("valid classifier");
+        let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
         let result = classifier
             .classify(
                 DetectionClassification::QecSignal,
-                DiagnosisConfidence::new(0.9)
-                    .expect("valid confidence"),
+                DiagnosisConfidence::new(0.9).expect("valid confidence"),
             )
             .expect("classification must succeed");
 
@@ -1037,14 +912,12 @@ mod tests {
 
     #[test]
     fn standard_mapping_classifies_hardware_signal_as_hardware() {
-        let classifier =
-            DiagnosisClassifier::new("1").expect("valid classifier");
+        let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
         let result = classifier
             .classify(
                 DetectionClassification::HardwareSignal,
-                DiagnosisConfidence::new(0.9)
-                    .expect("valid confidence"),
+                DiagnosisConfidence::new(0.9).expect("valid confidence"),
             )
             .expect("classification must succeed");
 
@@ -1053,17 +926,10 @@ mod tests {
 
     #[test]
     fn no_condition_is_not_emitted_by_default() {
-        let classifier =
-            DiagnosisClassifier::new("1").expect("valid classifier");
+        let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
         let result = classifier
-            .classify_signal(
-                &signal(
-                    1,
-                    DetectionClassification::NoCondition,
-                    1.0,
-                ),
-            )
+            .classify_signal(&signal(1, DetectionClassification::NoCondition, 1.0))
             .expect("classification must succeed");
 
         assert!(result.is_none());
@@ -1071,46 +937,31 @@ mod tests {
 
     #[test]
     fn no_condition_can_be_explicitly_emitted() {
-        let mut config =
-            DiagnosisClassifierConfig::standard();
+        let mut config = DiagnosisClassifierConfig::standard();
 
         config.set_include_no_condition(true);
 
-        let classifier =
-            DiagnosisClassifier::with_config("1", config)
-                .expect("valid classifier");
+        let classifier = DiagnosisClassifier::with_config("1", config).expect("valid classifier");
 
         let result = classifier
-            .classify_signal(
-                &signal(
-                    1,
-                    DetectionClassification::NoCondition,
-                    1.0,
-                ),
-            )
+            .classify_signal(&signal(1, DetectionClassification::NoCondition, 1.0))
             .expect("classification must succeed");
 
         assert!(result.is_some());
 
-        let finding =
-            result.expect("finding should exist");
+        let finding = result.expect("finding should exist");
 
-        assert_eq!(
-            finding.category(),
-            &DiagnosisCategory::NoCondition
-        );
+        assert_eq!(finding.category(), &DiagnosisCategory::NoCondition);
     }
 
     #[test]
     fn confidence_is_propagated_by_default() {
-        let classifier =
-            DiagnosisClassifier::new("1").expect("valid classifier");
+        let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
         let result = classifier
             .classify(
                 DetectionClassification::Anomaly,
-                DiagnosisConfidence::new(0.731)
-                    .expect("valid confidence"),
+                DiagnosisConfidence::new(0.731).expect("valid confidence"),
             )
             .expect("classification must succeed");
 
@@ -1119,74 +970,49 @@ mod tests {
 
     #[test]
     fn confidence_scaling_is_explicit() {
-        let mut config =
-            DiagnosisClassifierConfig::standard();
+        let mut config = DiagnosisClassifierConfig::standard();
 
-        let rule =
-            ClassificationRule::new(
-                DetectionClassification::Anomaly,
-                DiagnosisCategory::Hardware,
-                ConfidencePolicy::scale(0.5)
-                    .expect("valid scale"),
-                Some("explicit test transformation".to_owned()),
-            )
-            .expect("valid rule");
+        let rule = ClassificationRule::new(
+            DetectionClassification::Anomaly,
+            DiagnosisCategory::Hardware,
+            ConfidencePolicy::scale(0.5).expect("valid scale"),
+            Some("explicit test transformation".to_owned()),
+        )
+        .expect("valid rule");
 
         config.insert_rule(rule);
 
-        let classifier =
-            DiagnosisClassifier::with_config("1", config)
-                .expect("valid classifier");
+        let classifier = DiagnosisClassifier::with_config("1", config).expect("valid classifier");
 
         let result = classifier
             .classify(
                 DetectionClassification::Anomaly,
-                DiagnosisConfidence::new(0.8)
-                    .expect("valid confidence"),
+                DiagnosisConfidence::new(0.8).expect("valid confidence"),
             )
             .expect("classification must succeed");
 
         assert_eq!(result.0, DiagnosisCategory::Hardware);
         assert_eq!(result.1.value(), 0.4);
-        assert_eq!(
-            result.2.as_deref(),
-            Some("explicit test transformation")
-        );
+        assert_eq!(result.2.as_deref(), Some("explicit test transformation"));
     }
 
     #[test]
     fn invalid_confidence_scale_is_rejected() {
-        assert!(
-            ConfidencePolicy::scale(1.1).is_err()
-        );
+        assert!(ConfidencePolicy::scale(1.1).is_err());
 
-        assert!(
-            ConfidencePolicy::scale(-0.1).is_err()
-        );
+        assert!(ConfidencePolicy::scale(-0.1).is_err());
 
-        assert!(
-            ConfidencePolicy::scale(f64::NAN).is_err()
-        );
+        assert!(ConfidencePolicy::scale(f64::NAN).is_err());
     }
 
     #[test]
     fn duplicate_signals_are_deduplicated() {
-        let classifier =
-            DiagnosisClassifier::new("1").expect("valid classifier");
+        let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
-        let repeated = signal(
-            1,
-            DetectionClassification::Fault,
-            0.8,
-        );
+        let repeated = signal(1, DetectionClassification::Fault, 0.8);
 
         let findings = classifier
-            .classify_request(
-                &request(vec![
-                    repeated.clone(),
-                    repeated,
-                ]),
-            )
+            .classify_request(&request(vec![repeated.clone(), repeated]))
             .expect("classification must succeed");
 
         assert_eq!(findings.len(), 1);
@@ -1194,28 +1020,16 @@ mod tests {
 
     #[test]
     fn duplicate_signals_can_be_preserved_when_explicitly_requested() {
-        let mut config =
-            DiagnosisClassifierConfig::standard();
+        let mut config = DiagnosisClassifierConfig::standard();
 
         config.set_deduplicate_signals(false);
 
-        let classifier =
-            DiagnosisClassifier::with_config("1", config)
-                .expect("valid classifier");
+        let classifier = DiagnosisClassifier::with_config("1", config).expect("valid classifier");
 
-        let repeated = signal(
-            1,
-            DetectionClassification::Fault,
-            0.8,
-        );
+        let repeated = signal(1, DetectionClassification::Fault, 0.8);
 
         let findings = classifier
-            .classify_request(
-                &request(vec![
-                    repeated.clone(),
-                    repeated,
-                ]),
-            )
+            .classify_request(&request(vec![repeated.clone(), repeated]))
             .expect("classification must succeed");
 
         assert_eq!(findings.len(), 2);
@@ -1223,48 +1037,34 @@ mod tests {
 
     #[test]
     fn sequence_mismatch_is_rejected() {
-        let classifier =
-            DiagnosisClassifier::new("1").expect("valid classifier");
+        let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
         let invalid = DetectionSignal::new(
             signal_id(1),
-            DetectorIdentity::new(
-                "test.detector",
-                "1",
-            )
-            .expect("valid detector"),
+            DetectorIdentity::new("test.detector", "1").expect("valid detector"),
             DetectionClassification::Fault,
-            DetectionConfidence::new(0.8)
-                .expect("valid confidence"),
+            DetectionConfidence::new(0.8).expect("valid confidence"),
             None,
             sequence(2),
         );
 
-        assert!(
-            classifier
-                .classify_request(&request(vec![invalid]))
-                .is_err()
-        );
+        assert!(classifier
+            .classify_request(&request(vec![invalid]))
+            .is_err());
     }
 
     #[test]
     fn configuration_can_fall_back_to_unknown() {
-        let mut config =
-            DiagnosisClassifierConfig::empty();
+        let mut config = DiagnosisClassifierConfig::empty();
 
-        config.set_fallback_category(
-            DiagnosisCategory::Unknown,
-        );
+        config.set_fallback_category(DiagnosisCategory::Unknown);
 
-        let classifier =
-            DiagnosisClassifier::with_config("1", config)
-                .expect("valid classifier");
+        let classifier = DiagnosisClassifier::with_config("1", config).expect("valid classifier");
 
         let result = classifier
             .classify(
                 DetectionClassification::Fault,
-                DiagnosisConfidence::new(0.5)
-                    .expect("valid confidence"),
+                DiagnosisConfidence::new(0.5).expect("valid confidence"),
             )
             .expect("classification must succeed");
 
@@ -1274,17 +1074,10 @@ mod tests {
 
     #[test]
     fn classifier_has_no_fixed_machine_limit() {
-        let classifier =
-            DiagnosisClassifier::new("1").expect("valid classifier");
+        let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
         let signals: Vec<_> = (1_u64..=10_000_u64)
-            .map(|id| {
-                signal(
-                    id,
-                    DetectionClassification::Fault,
-                    0.5,
-                )
-            })
+            .map(|id| signal(id, DetectionClassification::Fault, 0.5))
             .collect();
 
         let findings = classifier

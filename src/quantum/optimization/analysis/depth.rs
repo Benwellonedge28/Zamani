@@ -375,10 +375,7 @@ impl fmt::Display for DepthAnalysisError {
                 )
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                qubit_count,
-            } => {
+            Self::QubitOutOfRange { qubit, qubit_count } => {
                 write!(
                     formatter,
                     "logical qubit {qubit:?} is outside circuit namespace 0..{qubit_count}"
@@ -426,12 +423,12 @@ impl QubitDepth {
 
         self.last_operation = Some(operation);
 
-        self.operation_count = self
-            .operation_count
-            .checked_add(1)
-            .ok_or(DepthAnalysisError::ArithmeticOverflow {
-                calculation: "per-qubit operation count",
-            })?;
+        self.operation_count =
+            self.operation_count
+                .checked_add(1)
+                .ok_or(DepthAnalysisError::ArithmeticOverflow {
+                    calculation: "per-qubit operation count",
+                })?;
 
         if layer > self.depth {
             self.depth = layer;
@@ -511,12 +508,12 @@ impl LayerInfo {
     }
 
     fn record(&mut self, gate: &Gate) -> Result<(), DepthAnalysisError> {
-        self.operation_count = self
-            .operation_count
-            .checked_add(1)
-            .ok_or(DepthAnalysisError::ArithmeticOverflow {
-                calculation: "layer operation count",
-            })?;
+        self.operation_count =
+            self.operation_count
+                .checked_add(1)
+                .ok_or(DepthAnalysisError::ArithmeticOverflow {
+                    calculation: "layer operation count",
+                })?;
 
         self.qubit_operand_count = self
             .qubit_operand_count
@@ -542,39 +539,36 @@ impl LayerInfo {
         }
 
         if gate.is_unitary() {
-            self.unitary_operation_count = self
-                .unitary_operation_count
-                .checked_add(1)
-                .ok_or(DepthAnalysisError::ArithmeticOverflow {
+            self.unitary_operation_count = self.unitary_operation_count.checked_add(1).ok_or(
+                DepthAnalysisError::ArithmeticOverflow {
                     calculation: "layer unitary operation count",
-                })?;
+                },
+            )?;
         }
 
         if gate.is_measurement() {
-            self.measurement_count = self
-                .measurement_count
-                .checked_add(1)
-                .ok_or(DepthAnalysisError::ArithmeticOverflow {
+            self.measurement_count = self.measurement_count.checked_add(1).ok_or(
+                DepthAnalysisError::ArithmeticOverflow {
                     calculation: "layer measurement count",
-                })?;
+                },
+            )?;
         }
 
         if gate.is_reset() {
-            self.reset_count = self
-                .reset_count
-                .checked_add(1)
-                .ok_or(DepthAnalysisError::ArithmeticOverflow {
-                    calculation: "layer reset count",
-                })?;
+            self.reset_count =
+                self.reset_count
+                    .checked_add(1)
+                    .ok_or(DepthAnalysisError::ArithmeticOverflow {
+                        calculation: "layer reset count",
+                    })?;
         }
 
         if gate.is_barrier() {
-            self.barrier_count = self
-                .barrier_count
-                .checked_add(1)
-                .ok_or(DepthAnalysisError::ArithmeticOverflow {
+            self.barrier_count = self.barrier_count.checked_add(1).ok_or(
+                DepthAnalysisError::ArithmeticOverflow {
                     calculation: "layer barrier count",
-                })?;
+                },
+            )?;
         }
 
         Ok(())
@@ -695,9 +689,7 @@ impl DepthAnalysis {
     /// conservative because optimizer analyses may eventually receive IR from
     /// deserialization, generated code, external tools, or other compiler
     /// stages.
-    pub fn analyze(
-        circuit: &QuantumCircuit,
-    ) -> Result<Self, DepthAnalysisError> {
+    pub fn analyze(circuit: &QuantumCircuit) -> Result<Self, DepthAnalysisError> {
         circuit
             .validate()
             .map_err(|error| DepthAnalysisError::InvalidCircuit {
@@ -715,9 +707,7 @@ impl DepthAnalysis {
     ///
     /// The method is safe Rust. The caller is responsible for maintaining the
     /// documented validation precondition.
-    pub fn analyze_validated(
-        circuit: &QuantumCircuit,
-    ) -> Result<Self, DepthAnalysisError> {
+    pub fn analyze_validated(circuit: &QuantumCircuit) -> Result<Self, DepthAnalysisError> {
         let operations = circuit.operations();
 
         let operation_count = operations.len();
@@ -750,8 +740,7 @@ impl DepthAnalysis {
 
         let mut qubit_depths: HashMap<QubitId, QubitDepth> = HashMap::new();
 
-        let mut operation_layers =
-            Vec::with_capacity(operation_count);
+        let mut operation_layers = Vec::with_capacity(operation_count);
 
         let mut layers: Vec<LayerInfo> = Vec::new();
 
@@ -781,39 +770,33 @@ impl DepthAnalysis {
 
             for &qubit in qubits {
                 if qubit.index() >= declared_qubits {
-                    return Err(
-                        DepthAnalysisError::QubitOutOfRange {
-                            qubit,
-                            qubit_count: declared_qubits,
-                        },
-                    );
+                    return Err(DepthAnalysisError::QubitOutOfRange {
+                        qubit,
+                        qubit_count: declared_qubits,
+                    });
                 }
 
-                let predecessor_layer =
-                    last_layer.get(&qubit).copied().unwrap_or(0);
+                let predecessor_layer = last_layer.get(&qubit).copied().unwrap_or(0);
 
                 if predecessor_layer > required_layer {
                     required_layer = predecessor_layer;
                 }
             }
 
-            let layer = required_layer
-                .checked_add(1)
-                .ok_or(
-                    DepthAnalysisError::ArithmeticOverflow {
+            let layer =
+                required_layer
+                    .checked_add(1)
+                    .ok_or(DepthAnalysisError::ArithmeticOverflow {
                         calculation: "logical circuit depth layer",
-                    },
-                )?;
+                    })?;
 
             operation_layers.push(layer);
 
-            total_qubit_operands = total_qubit_operands
-                .checked_add(qubits.len())
-                .ok_or(
-                    DepthAnalysisError::ArithmeticOverflow {
-                        calculation: "total qubit operand count",
-                    },
-                )?;
+            total_qubit_operands = total_qubit_operands.checked_add(qubits.len()).ok_or(
+                DepthAnalysisError::ArithmeticOverflow {
+                    calculation: "total qubit operand count",
+                },
+            )?;
 
             // Record per-qubit depth and advance each qubit's frontier.
             for &qubit in qubits {
@@ -830,17 +813,13 @@ impl DepthAnalysis {
             let zero_based_layer = layer - 1;
 
             if zero_based_layer >= layers.len() {
-                let new_len = zero_based_layer
-                    .checked_add(1)
-                    .ok_or(
-                        DepthAnalysisError::ArithmeticOverflow {
-                            calculation: "layer vector length",
-                        },
-                    )?;
+                let new_len = zero_based_layer.checked_add(1).ok_or(
+                    DepthAnalysisError::ArithmeticOverflow {
+                        calculation: "layer vector length",
+                    },
+                )?;
 
-                layers.resize_with(new_len, || {
-                    LayerInfo::new(0)
-                });
+                layers.resize_with(new_len, || LayerInfo::new(0));
 
                 // Fill the layer numbers only for newly created entries.
                 //
@@ -848,8 +827,7 @@ impl DepthAnalysis {
                 // uninitialized placeholders deterministically.
                 for index in 0..layers.len() {
                     if layers[index].layer == 0 {
-                        layers[index] =
-                            LayerInfo::new(index + 1);
+                        layers[index] = LayerInfo::new(index + 1);
                     }
                 }
             }
@@ -862,13 +840,11 @@ impl DepthAnalysis {
             }
 
             if qubits.len() > 1 {
-                multi_qubit_depth =
-                    multi_qubit_depth.max(layer);
+                multi_qubit_depth = multi_qubit_depth.max(layer);
             }
 
             if gate.is_measurement() {
-                measurement_depth =
-                    measurement_depth.max(layer);
+                measurement_depth = measurement_depth.max(layer);
             }
 
             if gate.is_reset() {
@@ -880,29 +856,20 @@ impl DepthAnalysis {
             }
         }
 
-        let depth = operation_layers
-            .iter()
-            .copied()
-            .max()
-            .unwrap_or(0);
+        let depth = operation_layers.iter().copied().max().unwrap_or(0);
 
         for layer in &layers {
             if layer.operation_count() > max_parallelism {
-                max_parallelism =
-                    layer.operation_count();
+                max_parallelism = layer.operation_count();
             }
 
-            if layer.multi_qubit_operation_count()
-                > max_multi_qubit_parallelism
-            {
-                max_multi_qubit_parallelism =
-                    layer.multi_qubit_operation_count();
+            if layer.multi_qubit_operation_count() > max_multi_qubit_parallelism {
+                max_multi_qubit_parallelism = layer.multi_qubit_operation_count();
             }
         }
 
         // HashMap iteration order must never become compiler-visible behavior.
-        let mut used_qubits: Vec<QubitDepth> =
-            qubit_depths.into_values().collect();
+        let mut used_qubits: Vec<QubitDepth> = qubit_depths.into_values().collect();
 
         used_qubits.sort_by_key(|usage| usage.qubit());
 
@@ -1031,15 +998,12 @@ impl DepthAnalysis {
         &self,
         operation: OperationIndex,
     ) -> Result<DepthLayer, DepthAnalysisError> {
-        self.operation_layers
-            .get(operation)
-            .copied()
-            .ok_or(
-                DepthAnalysisError::OperationOutOfRange {
-                    index: operation,
-                    operation_count: self.operation_count,
-                },
-            )
+        self.operation_layers.get(operation).copied().ok_or(
+            DepthAnalysisError::OperationOutOfRange {
+                index: operation,
+                operation_count: self.operation_count,
+            },
+        )
     }
 
     /// Returns the operation-to-layer mapping.
@@ -1099,8 +1063,7 @@ impl DepthAnalysis {
             return 0.0;
         }
 
-        self.total_qubit_operands as f64
-            / self.operation_count as f64
+        self.total_qubit_operands as f64 / self.operation_count as f64
     }
 
     /// Returns the fraction of logical layers containing at least one
@@ -1116,13 +1079,10 @@ impl DepthAnalysis {
         let layers_with_multi_qubit = self
             .layers
             .iter()
-            .filter(|layer| {
-                layer.contains_multi_qubit_operation()
-            })
+            .filter(|layer| layer.contains_multi_qubit_operation())
             .count();
 
-        layers_with_multi_qubit as f64
-            / self.depth as f64
+        layers_with_multi_qubit as f64 / self.depth as f64
     }
 
     /// Returns the number of operations in the deepest logical layer.
@@ -1150,9 +1110,7 @@ impl DepthAnalysis {
 ///
 /// This is the recommended one-shot API for callers that do not need the
 /// complete `DepthAnalysis` result.
-pub fn analyze_depth(
-    circuit: &QuantumCircuit,
-) -> Result<DepthAnalysis, DepthAnalysisError> {
+pub fn analyze_depth(circuit: &QuantumCircuit) -> Result<DepthAnalysis, DepthAnalysisError> {
     DepthAnalysis::analyze(circuit)
 }
 
@@ -1169,9 +1127,7 @@ pub fn analyze_depth_validated(
 /// Computes only the total logical depth.
 ///
 /// This still validates the circuit because it is a public safety boundary.
-pub fn logical_depth(
-    circuit: &QuantumCircuit,
-) -> Result<DepthLayer, DepthAnalysisError> {
+pub fn logical_depth(circuit: &QuantumCircuit) -> Result<DepthLayer, DepthAnalysisError> {
     Ok(DepthAnalysis::analyze(circuit)?.depth())
 }
 
@@ -1192,39 +1148,16 @@ mod tests {
         QubitId::new(index)
     }
 
-    fn single_qubit_gate(
-        kind: GateKind,
-        qubit: usize,
-    ) -> Gate {
-        Gate::new(
-            kind,
-            vec![q(qubit)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+    fn single_qubit_gate(kind: GateKind, qubit: usize) -> Gate {
+        Gate::new(kind, vec![q(qubit)], Vec::new(), None, None).expect("test gate must be valid")
     }
 
-    fn two_qubit_gate(
-        kind: GateKind,
-        first: usize,
-        second: usize,
-    ) -> Gate {
-        Gate::new(
-            kind,
-            vec![q(first), q(second)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+    fn two_qubit_gate(kind: GateKind, first: usize, second: usize) -> Gate {
+        Gate::new(kind, vec![q(first), q(second)], Vec::new(), None, None)
+            .expect("test gate must be valid")
     }
 
-    fn rotation_gate(
-        kind: GateKind,
-        qubit: usize,
-    ) -> Gate {
+    fn rotation_gate(kind: GateKind, qubit: usize) -> Gate {
         Gate::new(
             kind,
             vec![q(qubit)],
@@ -1235,13 +1168,9 @@ mod tests {
         .expect("test rotation gate must be valid")
     }
 
-    fn circuit_with(
-        qubits: usize,
-        gates: Vec<Gate>,
-    ) -> QuantumCircuit {
-        let mut circuit =
-            QuantumCircuit::new(qubits, 0, Default::default())
-                .expect("test circuit must be constructible");
+    fn circuit_with(qubits: usize, gates: Vec<Gate>) -> QuantumCircuit {
+        let mut circuit = QuantumCircuit::new(qubits, 0, Default::default())
+            .expect("test circuit must be constructible");
 
         for gate in gates {
             circuit
@@ -1254,12 +1183,9 @@ mod tests {
 
     #[test]
     fn empty_circuit_has_zero_depth() {
-        let circuit =
-            circuit_with(4, Vec::new());
+        let circuit = circuit_with(4, Vec::new());
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.depth(), 0);
         assert_eq!(analysis.unitary_depth(), 0);
@@ -1279,18 +1205,13 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.depth(), 1);
         assert_eq!(analysis.operation_count(), 3);
         assert_eq!(analysis.max_parallelism(), 3);
 
-        assert_eq!(
-            analysis.operation_layers(),
-            &[1, 1, 1]
-        );
+        assert_eq!(analysis.operation_layers(), &[1, 1, 1]);
     }
 
     #[test]
@@ -1304,15 +1225,10 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.depth(), 3);
-        assert_eq!(
-            analysis.operation_layers(),
-            &[1, 2, 3]
-        );
+        assert_eq!(analysis.operation_layers(), &[1, 2, 3]);
         assert_eq!(analysis.max_parallelism(), 1);
     }
 
@@ -1328,76 +1244,35 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            analysis.operation_layers(),
-            &[1, 1, 2, 3]
-        );
+        assert_eq!(analysis.operation_layers(), &[1, 1, 2, 3]);
         assert_eq!(analysis.depth(), 3);
-        assert_eq!(
-            analysis.multi_qubit_depth(),
-            2
-        );
+        assert_eq!(analysis.multi_qubit_depth(), 2);
 
-        assert_eq!(
-            analysis.qubit(q(0))
-                .expect("q0 must exist")
-                .depth(),
-            3
-        );
+        assert_eq!(analysis.qubit(q(0)).expect("q0 must exist").depth(), 3);
 
-        assert_eq!(
-            analysis.qubit(q(1))
-                .expect("q1 must exist")
-                .depth(),
-            2
-        );
+        assert_eq!(analysis.qubit(q(1)).expect("q1 must exist").depth(), 2);
     }
 
     #[test]
     fn measurement_is_a_logical_layer() {
-        let measure = Gate::new(
-            GateKind::Measure,
-            vec![q(0)],
-            Vec::new(),
-            Some(0),
-            None,
-        )
-        .expect("measurement must be valid");
+        let measure = Gate::new(GateKind::Measure, vec![q(0)], Vec::new(), Some(0), None)
+            .expect("measurement must be valid");
 
-        let circuit = circuit_with(
-            1,
-            vec![
-                single_qubit_gate(GateKind::H, 0),
-                measure,
-            ],
-        );
+        let circuit = circuit_with(1, vec![single_qubit_gate(GateKind::H, 0), measure]);
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            analysis.operation_layers(),
-            &[1, 2]
-        );
+        assert_eq!(analysis.operation_layers(), &[1, 2]);
         assert_eq!(analysis.depth(), 2);
         assert_eq!(analysis.measurement_depth(), 2);
     }
 
     #[test]
     fn reset_is_a_logical_layer() {
-        let reset = Gate::new(
-            GateKind::Reset,
-            vec![q(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("reset must be valid");
+        let reset = Gate::new(GateKind::Reset, vec![q(0)], Vec::new(), None, None)
+            .expect("reset must be valid");
 
         let circuit = circuit_with(
             1,
@@ -1408,28 +1283,17 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            analysis.operation_layers(),
-            &[1, 2, 3]
-        );
+        assert_eq!(analysis.operation_layers(), &[1, 2, 3]);
         assert_eq!(analysis.reset_depth(), 2);
         assert_eq!(analysis.depth(), 3);
     }
 
     #[test]
     fn barrier_synchronizes_all_its_operands() {
-        let barrier = Gate::new(
-            GateKind::Barrier,
-            vec![q(0), q(1)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("barrier must be valid");
+        let barrier = Gate::new(GateKind::Barrier, vec![q(0), q(1)], Vec::new(), None, None)
+            .expect("barrier must be valid");
 
         let circuit = circuit_with(
             2,
@@ -1442,14 +1306,9 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            analysis.operation_layers(),
-            &[1, 1, 2, 3, 3]
-        );
+        assert_eq!(analysis.operation_layers(), &[1, 1, 2, 3, 3]);
         assert_eq!(analysis.barrier_depth(), 2);
         assert_eq!(analysis.depth(), 3);
     }
@@ -1464,9 +1323,7 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.depth(), 2);
         assert_eq!(analysis.unitary_depth(), 2);
@@ -1483,9 +1340,7 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         let qubits: Vec<QubitId> = analysis
             .qubits()
@@ -1493,61 +1348,37 @@ mod tests {
             .map(|entry| entry.qubit())
             .collect();
 
-        assert_eq!(
-            qubits,
-            vec![q(1), q(2), q(3)]
-        );
+        assert_eq!(qubits, vec![q(1), q(2), q(3)]);
     }
 
     #[test]
     fn unused_declared_qubits_are_not_materialized() {
-        let circuit = circuit_with(
-            1_000_000,
-            vec![
-                single_qubit_gate(GateKind::H, 999_999),
-            ],
-        );
+        let circuit = circuit_with(1_000_000, vec![single_qubit_gate(GateKind::H, 999_999)]);
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.declared_qubits(), 1_000_000);
         assert_eq!(analysis.used_qubit_count(), 1);
-        assert_eq!(
-            analysis.qubits()[0].qubit(),
-            q(999_999)
-        );
+        assert_eq!(analysis.qubits()[0].qubit(), q(999_999));
     }
 
     #[test]
     fn operation_layer_lookup_is_checked() {
-        let circuit = circuit_with(
-            1,
-            vec![
-                single_qubit_gate(GateKind::H, 0),
-            ],
-        );
+        let circuit = circuit_with(1, vec![single_qubit_gate(GateKind::H, 0)]);
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(
-            analysis
-                .operation_layer(0)
-                .expect("operation must exist"),
+            analysis.operation_layer(0).expect("operation must exist"),
             1
         );
 
         assert!(matches!(
             analysis.operation_layer(1),
-            Err(
-                DepthAnalysisError::OperationOutOfRange {
-                    index: 1,
-                    operation_count: 1
-                }
-            )
+            Err(DepthAnalysisError::OperationOutOfRange {
+                index: 1,
+                operation_count: 1
+            })
         ));
     }
 
@@ -1562,39 +1393,20 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.depth(), 2);
 
-        let layer_one =
-            analysis.layer(1).expect("layer 1 exists");
+        let layer_one = analysis.layer(1).expect("layer 1 exists");
 
-        assert_eq!(
-            layer_one.operation_count(),
-            2
-        );
-        assert_eq!(
-            layer_one.single_qubit_operation_count(),
-            2
-        );
-        assert_eq!(
-            layer_one.multi_qubit_operation_count(),
-            0
-        );
+        assert_eq!(layer_one.operation_count(), 2);
+        assert_eq!(layer_one.single_qubit_operation_count(), 2);
+        assert_eq!(layer_one.multi_qubit_operation_count(), 0);
 
-        let layer_two =
-            analysis.layer(2).expect("layer 2 exists");
+        let layer_two = analysis.layer(2).expect("layer 2 exists");
 
-        assert_eq!(
-            layer_two.operation_count(),
-            1
-        );
-        assert_eq!(
-            layer_two.multi_qubit_operation_count(),
-            1
-        );
+        assert_eq!(layer_two.operation_count(), 1);
+        assert_eq!(layer_two.multi_qubit_operation_count(), 1);
         assert!(layer_two.contains_multi_qubit_operation());
     }
 
@@ -1608,14 +1420,9 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            analysis.average_parallelism(),
-            2.0
-        );
+        assert_eq!(analysis.average_parallelism(), 2.0);
     }
 
     #[test]
@@ -1628,14 +1435,9 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            analysis.average_qubit_arity(),
-            1.5
-        );
+        assert_eq!(analysis.average_qubit_arity(), 1.5);
     }
 
     #[test]
@@ -1650,18 +1452,13 @@ mod tests {
             ],
         );
 
-        let analysis =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let analysis = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         // Layers:
         // 1: H/X
         // 2: CX
         // 3: Z
-        assert_eq!(
-            analysis.multi_qubit_layer_fraction(),
-            1.0 / 3.0
-        );
+        assert_eq!(analysis.multi_qubit_layer_fraction(), 1.0 / 3.0);
     }
 
     #[test]
@@ -1675,13 +1472,9 @@ mod tests {
             ],
         );
 
-        let first =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let first = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        let second =
-            DepthAnalysis::analyze(&circuit)
-                .expect("analysis must succeed");
+        let second = DepthAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(first, second);
     }

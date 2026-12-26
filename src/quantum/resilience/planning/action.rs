@@ -356,7 +356,10 @@ impl ActionKind {
     /// blocked by safety policy.
     #[must_use]
     pub const fn is_protective(self) -> bool {
-        matches!(self, Self::QuarantineResource | Self::Abort | Self::Escalate)
+        matches!(
+            self,
+            Self::QuarantineResource | Self::Abort | Self::Escalate
+        )
     }
 }
 
@@ -388,9 +391,9 @@ pub enum ActionScope {
     LogicalQubit(QubitId),
 
     /// A physical quantum resource represented by the canonical QubitId.
-///
-/// The distinction between logical and physical meaning is carried by the
-/// scope variant rather than by inventing another identifier type here.
+    ///
+    /// The distinction between logical and physical meaning is carried by the
+    /// scope variant rather than by inventing another identifier type here.
     PhysicalQubit(QubitId),
 
     /// A provider-neutral resource identifier.
@@ -740,9 +743,7 @@ impl ActionReason {
             Self::ResourceDegradation => "resource_degradation",
             Self::PhysicalRealizationInvalid => "physical_realization_invalid",
             Self::CapabilityChange => "capability_change",
-            Self::ExecutionEnvironmentUnavailable => {
-                "execution_environment_unavailable"
-            }
+            Self::ExecutionEnvironmentUnavailable => "execution_environment_unavailable",
             Self::RoutingInvalid => "routing_invalid",
             Self::SchedulingInvalid => "scheduling_invalid",
             Self::CompilationInvalid => "compilation_invalid",
@@ -811,8 +812,8 @@ impl fmt::Display for ActionId {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ActionPayload {
     /// Retry the current execution.
-///
-/// Retry policy such as retry budget, backoff and attempt accounting belongs
+    ///
+    /// Retry policy such as retry budget, backoff and attempt accounting belongs
     /// to `policy/retry.rs`, not here.
     Retry {
         /// Optional resource/environment scope.
@@ -1666,25 +1667,18 @@ pub enum ActionError {
 impl fmt::Display for ActionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidActionId => {
-                formatter.write_str("invalid resilience action identifier")
-            }
+            Self::InvalidActionId => formatter.write_str("invalid resilience action identifier"),
 
             Self::EmptyResourceId => {
                 formatter.write_str("resilience resource identifier cannot be empty")
             }
 
             Self::MissingPreconditions => {
-                formatter.write_str(
-                    "mutating resilience action requires at least one precondition",
-                )
+                formatter.write_str("mutating resilience action requires at least one precondition")
             }
 
-            Self::VerificationRequired => {
-                formatter.write_str(
-                    "resilience action requires an explicit verification requirement",
-                )
-            }
+            Self::VerificationRequired => formatter
+                .write_str("resilience action requires an explicit verification requirement"),
         }
     }
 }
@@ -1740,11 +1734,9 @@ mod tests {
         )
         .expect("retry action must construct");
 
-        assert!(
-            action
-                .preconditions()
-                .contains(&ActionPrecondition::RetrySafetyEstablished)
-        );
+        assert!(action
+            .preconditions()
+            .contains(&ActionPrecondition::RetrySafetyEstablished));
 
         assert!(action.requires_semantic_preservation());
         assert_eq!(
@@ -1763,11 +1755,9 @@ mod tests {
         )
         .expect("migration action must construct");
 
-        assert!(
-            action
-                .preconditions()
-                .contains(&ActionPrecondition::MigrationCompatibility)
-        );
+        assert!(action
+            .preconditions()
+            .contains(&ActionPrecondition::MigrationCompatibility));
 
         assert!(action.requires_semantic_preservation());
         assert_eq!(
@@ -1843,18 +1833,12 @@ mod tests {
 
     #[test]
     fn zero_action_id_is_rejected() {
-        assert_eq!(
-            ActionId::new(0),
-            Err(ActionError::InvalidActionId)
-        );
+        assert_eq!(ActionId::new(0), Err(ActionError::InvalidActionId));
     }
 
     #[test]
     fn empty_resource_id_is_rejected() {
-        assert_eq!(
-            ResourceId::new(""),
-            Err(ActionError::EmptyResourceId)
-        );
+        assert_eq!(ResourceId::new(""), Err(ActionError::EmptyResourceId));
     }
 
     #[test]

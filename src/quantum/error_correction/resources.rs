@@ -112,12 +112,7 @@ use std::time::{Duration, Instant};
 
 use super::{
     cancellation::CancellationToken,
-    errors::{
-        NumericalOperation,
-        QecError,
-        QecResult,
-        ResourceKind as QecResourceKind,
-    },
+    errors::{NumericalOperation, QecError, QecResult, ResourceKind as QecResourceKind},
     limits::{LimitError, LimitKind, QecLimits},
 };
 
@@ -236,9 +231,7 @@ impl fmt::Display for ResourceKind {
 ///
 /// This type intentionally remains only as a migration boundary so existing
 /// callers do not need to be rewritten simultaneously.
-#[deprecated(
-    note = "use limits::QecLimits and ResourceManager::new instead"
-)]
+#[deprecated(note = "use limits::QecLimits and ResourceManager::new instead")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ResourceLimits {
     pub max_memory_bytes: u64,
@@ -294,30 +287,17 @@ impl ResourceLimits {
 
         limits.max_memory_bytes = self.max_memory_bytes;
         limits.max_syndrome_events =
-            checked_u64_to_usize(
-                self.max_syndrome_events,
-                ResourceKind::SyndromeEvents,
-            )?;
+            checked_u64_to_usize(self.max_syndrome_events, ResourceKind::SyndromeEvents)?;
         limits.max_graph_nodes =
-            checked_u64_to_usize(
-                self.max_graph_nodes,
-                ResourceKind::GraphNodes,
-            )?;
+            checked_u64_to_usize(self.max_graph_nodes, ResourceKind::GraphNodes)?;
         limits.max_graph_edges =
-            checked_u64_to_usize(
-                self.max_graph_edges,
-                ResourceKind::GraphEdges,
-            )?;
+            checked_u64_to_usize(self.max_graph_edges, ResourceKind::GraphEdges)?;
         limits.max_decoder_iterations =
-            checked_u64_to_usize(
-                self.max_decoder_iterations,
-                ResourceKind::DecoderIterations,
-            )?;
+            checked_u64_to_usize(self.max_decoder_iterations, ResourceKind::DecoderIterations)?;
         limits.max_parallelism = self.max_parallelism;
 
         if let Some(duration) = self.max_wall_time {
-            limits.max_decoder_time_ns =
-                duration_to_u64_nanos(duration)?;
+            limits.max_decoder_time_ns = duration_to_u64_nanos(duration)?;
         }
 
         limits.validate().map_err(ResourceError::from)
@@ -326,20 +306,12 @@ impl ResourceLimits {
     pub fn from_qec_limits(limits: &QecLimits) -> Self {
         Self {
             max_memory_bytes: limits.max_memory_bytes,
-            max_syndrome_events:
-                limits.max_syndrome_events as u64,
-            max_graph_nodes:
-                limits.max_graph_nodes as u64,
-            max_graph_edges:
-                limits.max_graph_edges as u64,
-            max_decoder_iterations:
-                limits.max_decoder_iterations as u64,
+            max_syndrome_events: limits.max_syndrome_events as u64,
+            max_graph_nodes: limits.max_graph_nodes as u64,
+            max_graph_edges: limits.max_graph_edges as u64,
+            max_decoder_iterations: limits.max_decoder_iterations as u64,
             max_parallelism: limits.max_parallelism,
-            max_wall_time: Some(
-                Duration::from_nanos(
-                    limits.max_decoder_time_ns,
-                ),
-            ),
+            max_wall_time: Some(Duration::from_nanos(limits.max_decoder_time_ns)),
         }
     }
 }
@@ -384,9 +356,7 @@ impl ResourceQuota {
             ($value:expr, $reason:expr) => {
                 if let Some(value) = $value {
                     if value == 0 {
-                        return Err(ResourceError::InvalidLimit {
-                            reason: $reason,
-                        });
+                        return Err(ResourceError::InvalidLimit { reason: $reason });
                     }
                 }
             };
@@ -540,8 +510,7 @@ pub struct ResourceSnapshot {
 
 impl ResourceSnapshot {
     pub fn is_idle(&self) -> bool {
-        self.allocated_bytes == 0
-            && self.parallel_workers == 0
+        self.allocated_bytes == 0 && self.parallel_workers == 0
     }
 }
 
@@ -615,14 +584,8 @@ impl fmt::Display for ResourceError {
                 write!(f, "invalid resource policy: {reason}")
             }
 
-            Self::PolicyInvalid {
-                resource,
-                message,
-            } => {
-                write!(
-                    f,
-                    "invalid QEC resource policy for {resource}: {message}"
-                )
+            Self::PolicyInvalid { resource, message } => {
+                write!(f, "invalid QEC resource policy for {resource}: {message}")
             }
 
             Self::LimitExceeded {
@@ -676,16 +639,10 @@ impl fmt::Display for ResourceError {
             }
 
             Self::ArithmeticOverflow { resource } => {
-                write!(
-                    f,
-                    "resource accounting arithmetic overflow for {resource}"
-                )
+                write!(f, "resource accounting arithmetic overflow for {resource}")
             }
 
-            Self::WallTimeLimitExceeded {
-                elapsed,
-                limit,
-            } => {
+            Self::WallTimeLimitExceeded { elapsed, limit } => {
                 write!(
                     f,
                     "QEC wall-time limit exceeded: \
@@ -693,9 +650,7 @@ impl fmt::Display for ResourceError {
                 )
             }
 
-            Self::Cancelled => {
-                f.write_str("QEC resource operation cancelled")
-            }
+            Self::Cancelled => f.write_str("QEC resource operation cancelled"),
 
             Self::AccountingInvariantViolation {
                 resource,
@@ -721,59 +676,38 @@ impl std::error::Error for ResourceError {}
 impl From<LimitError> for ResourceError {
     fn from(error: LimitError) -> Self {
         match error {
-            LimitError::InvalidLimit { resource, value } => {
-                Self::PolicyInvalid {
-                    resource,
-                    message: format!(
-                        "configured value {value} must be greater than zero"
-                    ),
-                }
-            }
+            LimitError::InvalidLimit { resource, value } => Self::PolicyInvalid {
+                resource,
+                message: format!("configured value {value} must be greater than zero"),
+            },
 
             LimitError::Exceeded {
                 resource,
                 requested,
                 maximum,
-            } => {
-                Self::PolicyInvalid {
-                    resource,
-                    message: format!(
-                        "requested {requested} exceeds maximum {maximum}"
-                    ),
-                }
-            }
+            } => Self::PolicyInvalid {
+                resource,
+                message: format!("requested {requested} exceeds maximum {maximum}"),
+            },
 
-            LimitError::ArithmeticOverflow { resource } => {
-                Self::PolicyInvalid {
-                    resource,
-                    message: "policy arithmetic overflow".to_owned(),
-                }
-            }
+            LimitError::ArithmeticOverflow { resource } => Self::PolicyInvalid {
+                resource,
+                message: "policy arithmetic overflow".to_owned(),
+            },
 
             LimitError::InconsistentLimits {
                 resource,
                 related_resource,
                 reason,
-            } => {
-                Self::PolicyInvalid {
-                    resource,
-                    message: format!(
-                        "inconsistent with {related_resource}: {reason}"
-                    ),
-                }
-            }
+            } => Self::PolicyInvalid {
+                resource,
+                message: format!("inconsistent with {related_resource}: {reason}"),
+            },
 
-            LimitError::UnsupportedSchema {
-                found,
-                expected,
-            } => {
-                Self::PolicyInvalid {
-                    resource: LimitKind::MemoryBytes,
-                    message: format!(
-                        "unsupported limits schema {found}; expected {expected}"
-                    ),
-                }
-            }
+            LimitError::UnsupportedSchema { found, expected } => Self::PolicyInvalid {
+                resource: LimitKind::MemoryBytes,
+                message: format!("unsupported limits schema {found}; expected {expected}"),
+            },
         }
     }
 }
@@ -858,17 +792,13 @@ impl ResourceManager {
     }
 
     /// Explicit canonical constructor alias.
-    pub fn from_qec_limits(
-        limits: QecLimits,
-    ) -> Result<Self, ResourceError> {
+    pub fn from_qec_limits(limits: QecLimits) -> Result<Self, ResourceError> {
         Self::new(limits)
     }
 
     /// Legacy constructor.
     #[allow(deprecated)]
-    pub fn from_resource_limits(
-        limits: ResourceLimits,
-    ) -> Result<Self, ResourceError> {
+    pub fn from_resource_limits(limits: ResourceLimits) -> Result<Self, ResourceError> {
         Self::new(limits.into_qec_limits()?)
     }
 
@@ -883,9 +813,7 @@ impl ResourceManager {
     }
 
     /// Creates a shareable manager.
-    pub fn shared(
-        limits: QecLimits,
-    ) -> Result<Arc<Self>, ResourceError> {
+    pub fn shared(limits: QecLimits) -> Result<Arc<Self>, ResourceError> {
         Ok(Arc::new(Self::new(limits)?))
     }
 
@@ -906,14 +834,10 @@ impl ResourceManager {
             .map_err(|_| ResourceError::Cancelled)?;
 
         let elapsed = self.started.elapsed();
-        let limit =
-            Duration::from_nanos(self.limits.max_decoder_time_ns);
+        let limit = Duration::from_nanos(self.limits.max_decoder_time_ns);
 
         if elapsed > limit {
-            return Err(ResourceError::WallTimeLimitExceeded {
-                elapsed,
-                limit,
-            });
+            return Err(ResourceError::WallTimeLimitExceeded { elapsed, limit });
         }
 
         Ok(())
@@ -930,85 +854,37 @@ impl ResourceManager {
 
     pub fn snapshot(&self) -> ResourceSnapshot {
         ResourceSnapshot {
-            allocated_bytes: self
-                .counters
-                .allocated_bytes
-                .load(Ordering::Acquire),
+            allocated_bytes: self.counters.allocated_bytes.load(Ordering::Acquire),
 
-            peak_bytes: self
-                .counters
-                .peak_bytes
-                .load(Ordering::Acquire),
+            peak_bytes: self.counters.peak_bytes.load(Ordering::Acquire),
 
-            syndrome_events: self
-                .counters
-                .syndrome_events
-                .load(Ordering::Acquire),
+            syndrome_events: self.counters.syndrome_events.load(Ordering::Acquire),
 
-            graph_nodes: self
-                .counters
-                .graph_nodes
-                .load(Ordering::Acquire),
+            graph_nodes: self.counters.graph_nodes.load(Ordering::Acquire),
 
-            graph_edges: self
-                .counters
-                .graph_edges
-                .load(Ordering::Acquire),
+            graph_edges: self.counters.graph_edges.load(Ordering::Acquire),
 
-            decoder_iterations: self
-                .counters
-                .decoder_iterations
-                .load(Ordering::Acquire),
+            decoder_iterations: self.counters.decoder_iterations.load(Ordering::Acquire),
 
-            parallel_workers: self
-                .counters
-                .parallel_workers
-                .load(Ordering::Acquire),
+            parallel_workers: self.counters.parallel_workers.load(Ordering::Acquire),
 
-            code_distance: self
-                .counters
-                .code_distance
-                .load(Ordering::Acquire),
+            code_distance: self.counters.code_distance.load(Ordering::Acquire),
 
-            qubits: self
-                .counters
-                .qubits
-                .load(Ordering::Acquire),
+            qubits: self.counters.qubits.load(Ordering::Acquire),
 
-            stabilizers: self
-                .counters
-                .stabilizers
-                .load(Ordering::Acquire),
+            stabilizers: self.counters.stabilizers.load(Ordering::Acquire),
 
-            measurement_rounds: self
-                .counters
-                .measurement_rounds
-                .load(Ordering::Acquire),
+            measurement_rounds: self.counters.measurement_rounds.load(Ordering::Acquire),
 
-            checkpoint_bytes: self
-                .counters
-                .checkpoint_bytes
-                .load(Ordering::Acquire),
+            checkpoint_bytes: self.counters.checkpoint_bytes.load(Ordering::Acquire),
 
-            partitions: self
-                .counters
-                .partitions
-                .load(Ordering::Acquire),
+            partitions: self.counters.partitions.load(Ordering::Acquire),
 
-            stream_buffer_events: self
-                .counters
-                .stream_buffer_events
-                .load(Ordering::Acquire),
+            stream_buffer_events: self.counters.stream_buffer_events.load(Ordering::Acquire),
 
-            qpu_shots: self
-                .counters
-                .qpu_shots
-                .load(Ordering::Acquire),
+            qpu_shots: self.counters.qpu_shots.load(Ordering::Acquire),
 
-            qpu_circuits: self
-                .counters
-                .qpu_circuits
-                .load(Ordering::Acquire),
+            qpu_circuits: self.counters.qpu_circuits.load(Ordering::Acquire),
 
             verification_operations: self
                 .counters
@@ -1018,9 +894,7 @@ impl ResourceManager {
             wall_time: self.started.elapsed(),
 
             compute_time: Duration::from_nanos(
-                self.counters
-                    .compute_time_nanos
-                    .load(Ordering::Acquire),
+                self.counters.compute_time_nanos.load(Ordering::Acquire),
             ),
         }
     }
@@ -1030,10 +904,7 @@ impl ResourceManager {
     /* ---------------------------------------------------------------------- */
 
     /// Validates a complete workload request without changing runtime state.
-    pub fn preflight(
-        &self,
-        request: &ResourceRequest,
-    ) -> Result<(), ResourceError> {
+    pub fn preflight(&self, request: &ResourceRequest) -> Result<(), ResourceError> {
         self.check()?;
         request.validate()?;
 
@@ -1093,10 +964,7 @@ impl ResourceManager {
 
         self.check_request_limit(
             ResourceKind::ParallelWorkers,
-            usize_to_u64(
-                request.parallel_workers,
-                ResourceKind::ParallelWorkers,
-            )?,
+            usize_to_u64(request.parallel_workers, ResourceKind::ParallelWorkers)?,
             self.limits.max_parallelism as u64,
         )?;
 
@@ -1108,10 +976,7 @@ impl ResourceManager {
 
         self.check_request_limit(
             ResourceKind::Partitions,
-            usize_to_u64(
-                request.partitions,
-                ResourceKind::Partitions,
-            )?,
+            usize_to_u64(request.partitions, ResourceKind::Partitions)?,
             self.limits.max_partitions as u64,
         )?;
 
@@ -1126,10 +991,7 @@ impl ResourceManager {
 
         self.check_request_limit(
             ResourceKind::StabilizerWeight,
-            usize_to_u64(
-                request.stabilizer_weight,
-                ResourceKind::StabilizerWeight,
-            )?,
+            usize_to_u64(request.stabilizer_weight, ResourceKind::StabilizerWeight)?,
             self.limits.max_stabilizer_weight as u64,
         )?;
 
@@ -1175,21 +1037,14 @@ impl ResourceManager {
     pub fn available_memory(&self) -> u64 {
         self.limits
             .max_memory_bytes
-            .saturating_sub(
-                self.counters
-                    .allocated_bytes
-                    .load(Ordering::Acquire),
-            )
+            .saturating_sub(self.counters.allocated_bytes.load(Ordering::Acquire))
     }
 
     /* ---------------------------------------------------------------------- */
     /* Memory reservations                                                     */
     /* ---------------------------------------------------------------------- */
 
-    pub fn reserve_memory(
-        &self,
-        bytes: u64,
-    ) -> Result<MemoryReservation<'_>, ResourceError> {
+    pub fn reserve_memory(&self, bytes: u64) -> Result<MemoryReservation<'_>, ResourceError> {
         self.reserve_memory_with_quota(bytes, None)?;
 
         Ok(MemoryReservation {
@@ -1219,10 +1074,7 @@ impl ResourceManager {
         Ok(())
     }
 
-    pub fn release_memory(
-        &self,
-        bytes: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn release_memory(&self, bytes: u64) -> Result<(), ResourceError> {
         release_u64_checked(
             ResourceKind::MemoryBytes,
             &self.counters.allocated_bytes,
@@ -1234,10 +1086,7 @@ impl ResourceManager {
     /* Cumulative counters                                                      */
     /* ---------------------------------------------------------------------- */
 
-    pub fn record_syndrome_events(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_syndrome_events(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::SyndromeEvents,
             &self.counters.syndrome_events,
@@ -1247,10 +1096,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_graph_nodes(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_graph_nodes(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::GraphNodes,
             &self.counters.graph_nodes,
@@ -1260,10 +1106,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_graph_edges(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_graph_edges(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::GraphEdges,
             &self.counters.graph_edges,
@@ -1273,10 +1116,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_decoder_iterations(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_decoder_iterations(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::DecoderIterations,
             &self.counters.decoder_iterations,
@@ -1286,10 +1126,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_qpu_shots(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_qpu_shots(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::QpuShots,
             &self.counters.qpu_shots,
@@ -1299,10 +1136,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_qpu_circuits(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_qpu_circuits(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::QpuCircuits,
             &self.counters.qpu_circuits,
@@ -1312,10 +1146,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_verification_operations(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_verification_operations(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::VerificationOperations,
             &self.counters.verification_operations,
@@ -1329,12 +1160,8 @@ impl ResourceManager {
     /* Cumulative usize resources                                               */
     /* ---------------------------------------------------------------------- */
 
-    pub fn record_code_distance(
-        &self,
-        distance: usize,
-    ) -> Result<(), ResourceError> {
-        let distance_u64 =
-            usize_to_u64(distance, ResourceKind::CodeDistance)?;
+    pub fn record_code_distance(&self, distance: usize) -> Result<(), ResourceError> {
+        let distance_u64 = usize_to_u64(distance, ResourceKind::CodeDistance)?;
 
         self.check_request_limit(
             ResourceKind::CodeDistance,
@@ -1342,18 +1169,12 @@ impl ResourceManager {
             self.limits.max_code_distance as u64,
         )?;
 
-        store_max_usize(
-            &self.counters.code_distance,
-            distance,
-        );
+        store_max_usize(&self.counters.code_distance, distance);
 
         Ok(())
     }
 
-    pub fn record_qubits(
-        &self,
-        count: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn record_qubits(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Qubits,
             &self.counters.qubits,
@@ -1362,10 +1183,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_stabilizers(
-        &self,
-        count: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn record_stabilizers(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Stabilizers,
             &self.counters.stabilizers,
@@ -1374,10 +1192,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_measurement_rounds(
-        &self,
-        count: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn record_measurement_rounds(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::MeasurementRounds,
             &self.counters.measurement_rounds,
@@ -1386,10 +1201,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_checkpoint_bytes(
-        &self,
-        bytes: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_checkpoint_bytes(&self, bytes: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::CheckpointSizeBytes,
             &self.counters.checkpoint_bytes,
@@ -1399,10 +1211,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_partitions(
-        &self,
-        count: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn record_partitions(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Partitions,
             &self.counters.partitions,
@@ -1411,10 +1220,7 @@ impl ResourceManager {
         )
     }
 
-    pub fn record_stream_buffer_events(
-        &self,
-        count: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn record_stream_buffer_events(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::StreamBufferEvents,
             &self.counters.stream_buffer_events,
@@ -1427,10 +1233,7 @@ impl ResourceManager {
     /* Worker reservations                                                      */
     /* ---------------------------------------------------------------------- */
 
-    pub fn acquire_workers(
-        &self,
-        workers: usize,
-    ) -> Result<WorkerReservation<'_>, ResourceError> {
+    pub fn acquire_workers(&self, workers: usize) -> Result<WorkerReservation<'_>, ResourceError> {
         self.acquire_workers_with_quota(workers, None)?;
 
         Ok(WorkerReservation {
@@ -1451,60 +1254,46 @@ impl ResourceManager {
             return Ok(());
         }
 
-        let mut current = self
-            .counters
-            .parallel_workers
-            .load(Ordering::Acquire);
+        let mut current = self.counters.parallel_workers.load(Ordering::Acquire);
 
         loop {
-            let next = current.checked_add(workers).ok_or(
-                ResourceError::ArithmeticOverflow {
+            let next = current
+                .checked_add(workers)
+                .ok_or(ResourceError::ArithmeticOverflow {
                     resource: ResourceKind::ParallelWorkers,
-                },
-            )?;
+                })?;
 
             if next > self.limits.max_parallelism {
-                return Err(
-                    ResourceError::ParallelismLimitExceeded {
-                        requested: workers,
-                        current,
-                        limit: self.limits.max_parallelism,
-                    },
-                );
+                return Err(ResourceError::ParallelismLimitExceeded {
+                    requested: workers,
+                    current,
+                    limit: self.limits.max_parallelism,
+                });
             }
 
             if let Some(quota_limit) = quota {
                 if next > quota_limit {
-                    return Err(
-                        ResourceError::ParallelismQuotaExceeded {
-                            requested: workers,
-                            current,
-                            limit: quota_limit,
-                        },
-                    );
+                    return Err(ResourceError::ParallelismQuotaExceeded {
+                        requested: workers,
+                        current,
+                        limit: quota_limit,
+                    });
                 }
             }
 
-            match self
-                .counters
-                .parallel_workers
-                .compare_exchange_weak(
-                    current,
-                    next,
-                    Ordering::AcqRel,
-                    Ordering::Acquire,
-                )
-            {
+            match self.counters.parallel_workers.compare_exchange_weak(
+                current,
+                next,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
                 Ok(_) => return Ok(()),
                 Err(actual) => current = actual,
             }
         }
     }
 
-    pub fn release_workers(
-        &self,
-        workers: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn release_workers(&self, workers: usize) -> Result<(), ResourceError> {
         release_usize_checked(
             ResourceKind::ParallelWorkers,
             &self.counters.parallel_workers,
@@ -1516,34 +1305,24 @@ impl ResourceManager {
     /* Compute time                                                             */
     /* ---------------------------------------------------------------------- */
 
-    pub fn record_compute_time(
-        &self,
-        duration: Duration,
-    ) -> Result<(), ResourceError> {
+    pub fn record_compute_time(&self, duration: Duration) -> Result<(), ResourceError> {
         let nanos = duration_to_u64_nanos(duration)?;
 
-        let mut current = self
-            .counters
-            .compute_time_nanos
-            .load(Ordering::Acquire);
+        let mut current = self.counters.compute_time_nanos.load(Ordering::Acquire);
 
         loop {
-            let next = current.checked_add(nanos).ok_or(
-                ResourceError::ArithmeticOverflow {
+            let next = current
+                .checked_add(nanos)
+                .ok_or(ResourceError::ArithmeticOverflow {
                     resource: ResourceKind::DecoderIterations,
-                },
-            )?;
+                })?;
 
-            match self
-                .counters
-                .compute_time_nanos
-                .compare_exchange_weak(
-                    current,
-                    next,
-                    Ordering::AcqRel,
-                    Ordering::Acquire,
-                )
-            {
+            match self.counters.compute_time_nanos.compare_exchange_weak(
+                current,
+                next,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
                 Ok(_) => return Ok(()),
                 Err(actual) => current = actual,
             }
@@ -1584,13 +1363,7 @@ impl ResourceManager {
     ) -> Result<(), ResourceError> {
         self.check()?;
 
-        self.try_add_u64(
-            resource,
-            counter,
-            requested,
-            global_limit,
-            quota,
-        )
+        self.try_add_u64(resource, counter, requested, global_limit, quota)
     }
 
     fn record_usize(
@@ -1602,38 +1375,24 @@ impl ResourceManager {
     ) -> Result<(), ResourceError> {
         self.check()?;
 
-        let mut current =
-            counter.load(Ordering::Acquire);
+        let mut current = counter.load(Ordering::Acquire);
 
         loop {
-            let next = current.checked_add(requested).ok_or(
-                ResourceError::ArithmeticOverflow { resource },
-            )?;
+            let next = current
+                .checked_add(requested)
+                .ok_or(ResourceError::ArithmeticOverflow { resource })?;
 
             if next > global_limit {
                 return Err(ResourceError::LimitExceeded {
                     resource,
-                    requested: usize_to_u64(
-                        requested,
-                        resource,
-                    )?,
-                    current: usize_to_u64(
-                        current,
-                        resource,
-                    )?,
-                    limit: usize_to_u64(
-                        global_limit,
-                        resource,
-                    )?,
+                    requested: usize_to_u64(requested, resource)?,
+                    current: usize_to_u64(current, resource)?,
+                    limit: usize_to_u64(global_limit, resource)?,
                 });
             }
 
-            match counter.compare_exchange_weak(
-                current,
-                next,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            ) {
+            match counter.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire)
+            {
                 Ok(_) => return Ok(()),
                 Err(actual) => current = actual,
             }
@@ -1648,13 +1407,12 @@ impl ResourceManager {
         global_limit: u64,
         quota: Option<u64>,
     ) -> Result<(), ResourceError> {
-        let mut current =
-            counter.load(Ordering::Acquire);
+        let mut current = counter.load(Ordering::Acquire);
 
         loop {
-            let next = current.checked_add(requested).ok_or(
-                ResourceError::ArithmeticOverflow { resource },
-            )?;
+            let next = current
+                .checked_add(requested)
+                .ok_or(ResourceError::ArithmeticOverflow { resource })?;
 
             if next > global_limit {
                 return Err(ResourceError::LimitExceeded {
@@ -1676,12 +1434,8 @@ impl ResourceManager {
                 }
             }
 
-            match counter.compare_exchange_weak(
-                current,
-                next,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            ) {
+            match counter.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire)
+            {
                 Ok(_) => return Ok(()),
                 Err(actual) => current = actual,
             }
@@ -1707,27 +1461,17 @@ impl ResourceManager {
     }
 
     fn update_peak(&self) {
-        let current = self
-            .counters
-            .allocated_bytes
-            .load(Ordering::Acquire);
+        let current = self.counters.allocated_bytes.load(Ordering::Acquire);
 
-        let mut peak = self
-            .counters
-            .peak_bytes
-            .load(Ordering::Acquire);
+        let mut peak = self.counters.peak_bytes.load(Ordering::Acquire);
 
         while current > peak {
-            match self
-                .counters
-                .peak_bytes
-                .compare_exchange_weak(
-                    peak,
-                    current,
-                    Ordering::AcqRel,
-                    Ordering::Acquire,
-                )
-            {
+            match self.counters.peak_bytes.compare_exchange_weak(
+                peak,
+                current,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
                 Ok(_) => break,
                 Err(actual) => peak = actual,
             }
@@ -1779,70 +1523,39 @@ impl ResourceRequest {
     /// Builds a conservative surface-code resource estimate.
     ///
     /// No allocation is performed.
-    pub fn surface_code(
-        distance: usize,
-        stabilizer_weight: usize,
-    ) -> Result<Self, ResourceError> {
-        let distance_u64 =
-            usize_to_u64(
-                distance,
-                ResourceKind::CodeDistance,
-            )?;
+    pub fn surface_code(distance: usize, stabilizer_weight: usize) -> Result<Self, ResourceError> {
+        let distance_u64 = usize_to_u64(distance, ResourceKind::CodeDistance)?;
 
-        let d2 = distance.checked_mul(distance).ok_or(
-            ResourceError::ArithmeticOverflow {
+        let d2 = distance
+            .checked_mul(distance)
+            .ok_or(ResourceError::ArithmeticOverflow {
                 resource: ResourceKind::Qubits,
-            },
-        )?;
+            })?;
 
-        let stabilizers = d2.checked_sub(1).ok_or(
-            ResourceError::ArithmeticOverflow {
-                resource: ResourceKind::Stabilizers,
-            },
-        )?;
+        let stabilizers = d2.checked_sub(1).ok_or(ResourceError::ArithmeticOverflow {
+            resource: ResourceKind::Stabilizers,
+        })?;
 
-        let d2_u64 =
-            usize_to_u64(
-                d2,
-                ResourceKind::Qubits,
-            )?;
+        let d2_u64 = usize_to_u64(d2, ResourceKind::Qubits)?;
 
-        let stabilizers_u64 =
-            usize_to_u64(
-                stabilizers,
-                ResourceKind::Stabilizers,
-            )?;
+        let stabilizers_u64 = usize_to_u64(stabilizers, ResourceKind::Stabilizers)?;
 
-        let weight_u64 =
-            usize_to_u64(
-                stabilizer_weight,
-                ResourceKind::StabilizerWeight,
-            )?;
+        let weight_u64 = usize_to_u64(stabilizer_weight, ResourceKind::StabilizerWeight)?;
 
-        let node_bytes =
-            usize_to_u64(
-                std::mem::size_of::<usize>(),
-                ResourceKind::MemoryBytes,
-            )?;
+        let node_bytes = usize_to_u64(std::mem::size_of::<usize>(), ResourceKind::MemoryBytes)?;
 
         let memory_bytes = d2_u64
             .checked_mul(node_bytes)
             .and_then(|value| value.checked_mul(8))
-            .ok_or(
-                ResourceError::ArithmeticOverflow {
-                    resource: ResourceKind::MemoryBytes,
-                },
-            )?;
+            .ok_or(ResourceError::ArithmeticOverflow {
+                resource: ResourceKind::MemoryBytes,
+            })?;
 
         Ok(Self {
             code_distance: distance_u64,
             qubits: d2_u64,
             stabilizers: stabilizers_u64,
-            stabilizer_weight:
-                checked_u64_to_usize(
-                    weight_u64,
-                    ResourceKind::StabilizerWeight,
-                )?,
+            stabilizer_weight: checked_u64_to_usize(weight_u64, ResourceKind::StabilizerWeight)?,
             memory_bytes,
             ..Self::default()
         })
@@ -1851,46 +1564,33 @@ impl ResourceRequest {
     /// Builds a conservative graph resource estimate.
     ///
     /// No allocation is performed.
-    pub fn graph(
-        nodes: usize,
-        edges: usize,
-    ) -> Result<Self, ResourceError> {
-        let nodes_u64 =
-            usize_to_u64(nodes, ResourceKind::GraphNodes)?;
+    pub fn graph(nodes: usize, edges: usize) -> Result<Self, ResourceError> {
+        let nodes_u64 = usize_to_u64(nodes, ResourceKind::GraphNodes)?;
 
-        let edges_u64 =
-            usize_to_u64(edges, ResourceKind::GraphEdges)?;
+        let edges_u64 = usize_to_u64(edges, ResourceKind::GraphEdges)?;
 
-        let element_bytes =
-            usize_to_u64(
-                std::mem::size_of::<usize>(),
-                ResourceKind::MemoryBytes,
-            )?;
+        let element_bytes = usize_to_u64(std::mem::size_of::<usize>(), ResourceKind::MemoryBytes)?;
 
         let node_memory =
             nodes_u64
                 .checked_mul(element_bytes)
-                .ok_or(
-                    ResourceError::ArithmeticOverflow {
-                        resource: ResourceKind::MemoryBytes,
-                    },
-                )?;
+                .ok_or(ResourceError::ArithmeticOverflow {
+                    resource: ResourceKind::MemoryBytes,
+                })?;
 
         let edge_memory =
             edges_u64
                 .checked_mul(element_bytes)
-                .ok_or(
-                    ResourceError::ArithmeticOverflow {
-                        resource: ResourceKind::MemoryBytes,
-                    },
-                )?;
+                .ok_or(ResourceError::ArithmeticOverflow {
+                    resource: ResourceKind::MemoryBytes,
+                })?;
 
         let memory_bytes =
-            node_memory.checked_add(edge_memory).ok_or(
-                ResourceError::ArithmeticOverflow {
+            node_memory
+                .checked_add(edge_memory)
+                .ok_or(ResourceError::ArithmeticOverflow {
                     resource: ResourceKind::MemoryBytes,
-                },
-            )?;
+                })?;
 
         Ok(Self {
             graph_nodes: nodes_u64,
@@ -1920,15 +1620,12 @@ impl<'a> MemoryReservation<'a> {
     /// Explicitly releases the reservation.
     ///
     /// Consumes the guard so a second release cannot occur.
-    pub fn release(
-        mut self,
-    ) -> bool {
+    pub fn release(mut self) -> bool {
         if !self.active {
             return false;
         }
 
-        let result =
-            self.manager.release_memory(self.bytes);
+        let result = self.manager.release_memory(self.bytes);
 
         self.active = false;
 
@@ -1962,15 +1659,12 @@ impl<'a> WorkerReservation<'a> {
     }
 
     /// Explicitly releases the worker reservation.
-    pub fn release(
-        mut self,
-    ) -> bool {
+    pub fn release(mut self) -> bool {
         if !self.active {
             return false;
         }
 
-        let result =
-            self.manager.release_workers(self.workers);
+        let result = self.manager.release_workers(self.workers);
 
         self.active = false;
 
@@ -2028,12 +1722,7 @@ impl<'a> ResourceScope<'a> {
             let elapsed = self.elapsed();
 
             if elapsed > limit {
-                return Err(
-                    ResourceError::WallTimeLimitExceeded {
-                        elapsed,
-                        limit,
-                    },
-                );
+                return Err(ResourceError::WallTimeLimitExceeded { elapsed, limit });
             }
         }
 
@@ -2048,16 +1737,11 @@ impl<'a> ResourceScope<'a> {
         self.manager.cancellation_token()
     }
 
-    pub fn reserve_memory(
-        &self,
-        bytes: u64,
-    ) -> Result<MemoryReservation<'a>, ResourceError> {
+    pub fn reserve_memory(&self, bytes: u64) -> Result<MemoryReservation<'a>, ResourceError> {
         self.check()?;
 
-        self.manager.reserve_memory_with_quota(
-            bytes,
-            self.quota.max_memory_bytes,
-        )?;
+        self.manager
+            .reserve_memory_with_quota(bytes, self.quota.max_memory_bytes)?;
 
         Ok(MemoryReservation {
             manager: self.manager,
@@ -2066,10 +1750,7 @@ impl<'a> ResourceScope<'a> {
         })
     }
 
-    pub fn record_syndrome_events(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_syndrome_events(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::SyndromeEvents,
             count,
@@ -2078,10 +1759,7 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
-    pub fn record_graph_nodes(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_graph_nodes(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::GraphNodes,
             count,
@@ -2090,10 +1768,7 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
-    pub fn record_graph_edges(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_graph_edges(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::GraphEdges,
             count,
@@ -2102,24 +1777,16 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
-    pub fn record_decoder_iterations(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_decoder_iterations(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::DecoderIterations,
             count,
-            self.manager
-                .limits
-                .max_decoder_iterations as u64,
+            self.manager.limits.max_decoder_iterations as u64,
             self.quota.max_decoder_iterations,
         )
     }
 
-    pub fn record_qpu_shots(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_qpu_shots(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::QpuShots,
             count,
@@ -2128,10 +1795,7 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
-    pub fn record_qpu_circuits(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_qpu_circuits(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::QpuCircuits,
             count,
@@ -2140,24 +1804,16 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
-    pub fn record_verification_operations(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_verification_operations(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::VerificationOperations,
             count,
-            self.manager
-                .limits
-                .max_verification_operations,
+            self.manager.limits.max_verification_operations,
             self.quota.max_verification_operations,
         )
     }
 
-    pub fn record_qubits(
-        &self,
-        count: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn record_qubits(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Qubits,
             count,
@@ -2166,10 +1822,7 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
-    pub fn record_stabilizers(
-        &self,
-        count: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn record_stabilizers(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Stabilizers,
             count,
@@ -2178,10 +1831,7 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
-    pub fn record_measurement_rounds(
-        &self,
-        count: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn record_measurement_rounds(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::MeasurementRounds,
             count,
@@ -2190,10 +1840,7 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
-    pub fn record_partitions(
-        &self,
-        count: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn record_partitions(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Partitions,
             count,
@@ -2202,44 +1849,29 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
-    pub fn record_stream_buffer_events(
-        &self,
-        count: usize,
-    ) -> Result<(), ResourceError> {
+    pub fn record_stream_buffer_events(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::StreamBufferEvents,
             count,
-            self.manager
-                .limits
-                .max_stream_buffer_events,
+            self.manager.limits.max_stream_buffer_events,
             self.quota.max_stream_buffer_events,
         )
     }
 
-    pub fn record_checkpoint_bytes(
-        &self,
-        count: u64,
-    ) -> Result<(), ResourceError> {
+    pub fn record_checkpoint_bytes(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::CheckpointSizeBytes,
             count,
-            self.manager
-                .limits
-                .max_checkpoint_size_bytes,
+            self.manager.limits.max_checkpoint_size_bytes,
             self.quota.max_checkpoint_size_bytes,
         )
     }
 
-    pub fn acquire_workers(
-        &self,
-        workers: usize,
-    ) -> Result<WorkerReservation<'a>, ResourceError> {
+    pub fn acquire_workers(&self, workers: usize) -> Result<WorkerReservation<'a>, ResourceError> {
         self.check()?;
 
-        self.manager.acquire_workers_with_quota(
-            workers,
-            self.quota.max_parallelism,
-        )?;
+        self.manager
+            .acquire_workers_with_quota(workers, self.quota.max_parallelism)?;
 
         Ok(WorkerReservation {
             manager: self.manager,
@@ -2251,10 +1883,7 @@ impl<'a> ResourceScope<'a> {
     /// Performs global and operation-local preflight.
     ///
     /// No runtime counters are modified.
-    pub fn preflight(
-        &self,
-        request: &ResourceRequest,
-    ) -> Result<(), ResourceError> {
+    pub fn preflight(&self, request: &ResourceRequest) -> Result<(), ResourceError> {
         self.check()?;
         self.manager.preflight(request)?;
 
@@ -2262,14 +1891,12 @@ impl<'a> ResourceScope<'a> {
             ($field:ident, $kind:expr) => {
                 if let Some(limit) = self.quota.$field {
                     if request.$field > limit {
-                        return Err(
-                            ResourceError::QuotaExceeded {
-                                resource: $kind,
-                                requested: request.$field,
-                                current: 0,
-                                limit,
-                            },
-                        );
+                        return Err(ResourceError::QuotaExceeded {
+                            resource: $kind,
+                            requested: request.$field,
+                            current: 0,
+                            limit,
+                        });
                     }
                 }
             };
@@ -2278,107 +1905,48 @@ impl<'a> ResourceScope<'a> {
         macro_rules! quota_usize {
             ($field:ident, $kind:expr) => {
                 if let Some(limit) = self.quota.$field {
-                    let requested = usize_to_u64(
-                        request.$field,
-                        $kind,
-                    )?;
+                    let requested = usize_to_u64(request.$field, $kind)?;
 
-                    let limit_u64 = usize_to_u64(
-                        limit,
-                        $kind,
-                    )?;
+                    let limit_u64 = usize_to_u64(limit, $kind)?;
 
                     if requested > limit_u64 {
-                        return Err(
-                            ResourceError::QuotaExceeded {
-                                resource: $kind,
-                                requested,
-                                current: 0,
-                                limit: limit_u64,
-                            },
-                        );
+                        return Err(ResourceError::QuotaExceeded {
+                            resource: $kind,
+                            requested,
+                            current: 0,
+                            limit: limit_u64,
+                        });
                     }
                 }
             };
         }
 
-        quota_u64!(
-            max_memory_bytes,
-            ResourceKind::MemoryBytes
-        );
-        quota_u64!(
-            max_syndrome_events,
-            ResourceKind::SyndromeEvents
-        );
-        quota_u64!(
-            max_graph_nodes,
-            ResourceKind::GraphNodes
-        );
-        quota_u64!(
-            max_graph_edges,
-            ResourceKind::GraphEdges
-        );
-        quota_u64!(
-            max_decoder_iterations,
-            ResourceKind::DecoderIterations
-        );
-        quota_u64!(
-            max_checkpoint_size_bytes,
-            ResourceKind::CheckpointSizeBytes
-        );
-        quota_u64!(
-            max_qpu_shots,
-            ResourceKind::QpuShots
-        );
-        quota_u64!(
-            max_qpu_circuits,
-            ResourceKind::QpuCircuits
-        );
+        quota_u64!(max_memory_bytes, ResourceKind::MemoryBytes);
+        quota_u64!(max_syndrome_events, ResourceKind::SyndromeEvents);
+        quota_u64!(max_graph_nodes, ResourceKind::GraphNodes);
+        quota_u64!(max_graph_edges, ResourceKind::GraphEdges);
+        quota_u64!(max_decoder_iterations, ResourceKind::DecoderIterations);
+        quota_u64!(max_checkpoint_size_bytes, ResourceKind::CheckpointSizeBytes);
+        quota_u64!(max_qpu_shots, ResourceKind::QpuShots);
+        quota_u64!(max_qpu_circuits, ResourceKind::QpuCircuits);
         quota_u64!(
             max_verification_operations,
             ResourceKind::VerificationOperations
         );
 
-        quota_usize!(
-            max_parallelism,
-            ResourceKind::ParallelWorkers
-        );
-        quota_usize!(
-            max_code_distance,
-            ResourceKind::CodeDistance
-        );
-        quota_usize!(
-            max_qubits,
-            ResourceKind::Qubits
-        );
-        quota_usize!(
-            max_stabilizers,
-            ResourceKind::Stabilizers
-        );
-        quota_usize!(
-            max_rounds,
-            ResourceKind::MeasurementRounds
-        );
-        quota_usize!(
-            max_partitions,
-            ResourceKind::Partitions
-        );
-        quota_usize!(
-            max_stream_buffer_events,
-            ResourceKind::StreamBufferEvents
-        );
-        quota_usize!(
-            max_stabilizer_weight,
-            ResourceKind::StabilizerWeight
-        );
+        quota_usize!(max_parallelism, ResourceKind::ParallelWorkers);
+        quota_usize!(max_code_distance, ResourceKind::CodeDistance);
+        quota_usize!(max_qubits, ResourceKind::Qubits);
+        quota_usize!(max_stabilizers, ResourceKind::Stabilizers);
+        quota_usize!(max_rounds, ResourceKind::MeasurementRounds);
+        quota_usize!(max_partitions, ResourceKind::Partitions);
+        quota_usize!(max_stream_buffer_events, ResourceKind::StreamBufferEvents);
+        quota_usize!(max_stabilizer_weight, ResourceKind::StabilizerWeight);
         quota_usize!(
             max_logical_operator_weight,
             ResourceKind::LogicalOperatorWeight
         );
-        quota_usize!(
-            max_qubits_per_partition,
-            ResourceKind::QubitsPerPartition
-        );
+        quota_usize!(max_qubits_per_partition, ResourceKind::QubitsPerPartition);
 
         Ok(())
     }
@@ -2398,10 +1966,7 @@ impl<'a> ResourceScope<'a> {
 
         self.manager.try_add_u64(
             resource,
-            counter_for_u64(
-                resource,
-                &self.manager.counters,
-            )?,
+            counter_for_u64(resource, &self.manager.counters)?,
             count,
             global_limit,
             quota,
@@ -2417,27 +1982,19 @@ impl<'a> ResourceScope<'a> {
     ) -> Result<(), ResourceError> {
         self.check()?;
 
-        let requested =
-            usize_to_u64(count, resource)?;
+        let requested = usize_to_u64(count, resource)?;
 
-        let quota_u64 =
-            quota.map(|value| {
-                usize_to_u64(value, resource)
-            });
+        let quota_u64 = quota.map(|value| usize_to_u64(value, resource));
 
-        let quota_u64 =
-            match quota_u64 {
-                Some(Ok(value)) => Some(value),
-                Some(Err(error)) => return Err(error),
-                None => None,
-            };
+        let quota_u64 = match quota_u64 {
+            Some(Ok(value)) => Some(value),
+            Some(Err(error)) => return Err(error),
+            None => None,
+        };
 
         self.manager.try_add_usize(
             resource,
-            counter_for_usize(
-                resource,
-                &self.manager.counters,
-            )?,
+            counter_for_usize(resource, &self.manager.counters)?,
             count,
             global_limit,
             quota,
@@ -2458,24 +2015,17 @@ impl<'a> ResourceScope<'a> {
 impl From<ResourceError> for QecError {
     fn from(error: ResourceError) -> Self {
         match error {
-            ResourceError::InvalidLimit { reason } => {
-                QecError::InvalidInput {
-                    message: reason.to_owned(),
-                }
-            }
+            ResourceError::InvalidLimit { reason } => QecError::InvalidInput {
+                message: reason.to_owned(),
+            },
 
-            ResourceError::PolicyInvalid {
-                resource,
+            ResourceError::PolicyInvalid { resource, message } => QecError::ResourceLimitExceeded {
+                resource: resource_to_qec_kind(resource),
+                requested: 0,
+                current: 0,
+                limit: 0,
                 message,
-            } => {
-                QecError::ResourceLimitExceeded {
-                    resource: resource_to_qec_kind(resource),
-                    requested: 0,
-                    current: 0,
-                    limit: 0,
-                    message,
-                }
-            }
+            },
 
             ResourceError::LimitExceeded {
                 resource,
@@ -2488,9 +2038,7 @@ impl From<ResourceError> for QecError {
                         requested_bytes: requested,
                         current_bytes: current,
                         limit_bytes: limit,
-                        message:
-                            "QEC memory resource limit exceeded"
-                                .to_owned(),
+                        message: "QEC memory resource limit exceeded".to_owned(),
                     }
                 } else {
                     QecError::ResourceLimitExceeded {
@@ -2498,9 +2046,7 @@ impl From<ResourceError> for QecError {
                         requested: requested as u128,
                         current: current as u128,
                         limit: limit as u128,
-                        message:
-                            "QEC resource limit exceeded"
-                                .to_owned(),
+                        message: "QEC resource limit exceeded".to_owned(),
                     }
                 }
             }
@@ -2509,98 +2055,67 @@ impl From<ResourceError> for QecError {
                 requested,
                 current,
                 limit,
-            } => {
-                QecError::ResourceLimitExceeded {
-                    resource: QecResourceKind::Parallelism,
-                    requested: requested as u128,
-                    current: current as u128,
-                    limit: limit as u128,
-                    message:
-                        "QEC parallelism limit exceeded"
-                            .to_owned(),
-                }
-            }
+            } => QecError::ResourceLimitExceeded {
+                resource: QecResourceKind::Parallelism,
+                requested: requested as u128,
+                current: current as u128,
+                limit: limit as u128,
+                message: "QEC parallelism limit exceeded".to_owned(),
+            },
 
             ResourceError::QuotaExceeded {
                 resource,
                 requested,
                 current,
                 limit,
-            } => {
-                QecError::ResourceLimitExceeded {
-                    resource: resource.to_qec_kind(),
-                    requested: requested as u128,
-                    current: current as u128,
-                    limit: limit as u128,
-                    message:
-                        "QEC operation quota exceeded"
-                            .to_owned(),
-                }
-            }
+            } => QecError::ResourceLimitExceeded {
+                resource: resource.to_qec_kind(),
+                requested: requested as u128,
+                current: current as u128,
+                limit: limit as u128,
+                message: "QEC operation quota exceeded".to_owned(),
+            },
 
             ResourceError::ParallelismQuotaExceeded {
                 requested,
                 current,
                 limit,
-            } => {
-                QecError::ResourceLimitExceeded {
-                    resource: QecResourceKind::Parallelism,
-                    requested: requested as u128,
-                    current: current as u128,
-                    limit: limit as u128,
-                    message:
-                        "QEC operation parallelism quota exceeded"
-                            .to_owned(),
-                }
-            }
+            } => QecError::ResourceLimitExceeded {
+                resource: QecResourceKind::Parallelism,
+                requested: requested as u128,
+                current: current as u128,
+                limit: limit as u128,
+                message: "QEC operation parallelism quota exceeded".to_owned(),
+            },
 
-            ResourceError::ArithmeticOverflow { resource } => {
-                QecError::NumericalFailure {
-                    operation: NumericalOperation::IntegerConversion,
-                    message: format!(
-                        "resource accounting overflow for {resource}"
-                    ),
-                }
-            }
+            ResourceError::ArithmeticOverflow { resource } => QecError::NumericalFailure {
+                operation: NumericalOperation::IntegerConversion,
+                message: format!("resource accounting overflow for {resource}"),
+            },
 
-            ResourceError::WallTimeLimitExceeded {
-                elapsed,
-                limit,
-            } => {
+            ResourceError::WallTimeLimitExceeded { elapsed, limit } => {
                 QecError::TimeLimitExceeded {
-                    elapsed_nanos:
-                        duration_to_u64_nanos_saturating(elapsed),
-                    limit_nanos:
-                        duration_to_u64_nanos_saturating(limit),
-                    message:
-                        "QEC wall-time limit exceeded"
-                            .to_owned(),
+                    elapsed_nanos: duration_to_u64_nanos_saturating(elapsed),
+                    limit_nanos: duration_to_u64_nanos_saturating(limit),
+                    message: "QEC wall-time limit exceeded".to_owned(),
                 }
             }
 
-            ResourceError::Cancelled => {
-                QecError::CancellationRequested {
-                    message:
-                        "QEC resource operation cancelled"
-                            .to_owned(),
-                }
-            }
+            ResourceError::Cancelled => QecError::CancellationRequested {
+                message: "QEC resource operation cancelled".to_owned(),
+            },
 
             ResourceError::AccountingInvariantViolation {
                 resource,
                 attempted_release,
                 current,
-            } => {
-                QecError::InternalInvariantViolation {
-                    invariant: format!(
-                        "{resource} release cannot exceed current reservation"
-                    ),
-                    message: format!(
-                        "attempted release={attempted_release}, \
+            } => QecError::InternalInvariantViolation {
+                invariant: format!("{resource} release cannot exceed current reservation"),
+                message: format!(
+                    "attempted release={attempted_release}, \
                          current={current}"
-                    ),
-                }
-            }
+                ),
+            },
         }
     }
 }
@@ -2610,17 +2125,13 @@ impl From<ResourceError> for QecError {
 /* ========================================================================== */
 
 /// Creates a shareable canonical resource manager.
-pub fn shared(
-    limits: QecLimits,
-) -> Result<Arc<ResourceManager>, ResourceError> {
+pub fn shared(limits: QecLimits) -> Result<Arc<ResourceManager>, ResourceError> {
     ResourceManager::shared(limits)
 }
 
 /// Compatibility shared constructor.
 #[allow(deprecated)]
-pub fn shared_legacy(
-    limits: ResourceLimits,
-) -> Result<Arc<ResourceManager>, ResourceError> {
+pub fn shared_legacy(limits: ResourceLimits) -> Result<Arc<ResourceManager>, ResourceError> {
     ResourceManager::from_resource_limits(limits)
 }
 
@@ -2628,55 +2139,29 @@ pub fn shared_legacy(
 /* Helper functions                                                            */
 /* ========================================================================== */
 
-fn usize_to_u64(
-    value: usize,
-    resource: ResourceKind,
-) -> Result<u64, ResourceError> {
-    u64::try_from(value).map_err(|_| {
-        ResourceError::ArithmeticOverflow { resource }
+fn usize_to_u64(value: usize, resource: ResourceKind) -> Result<u64, ResourceError> {
+    u64::try_from(value).map_err(|_| ResourceError::ArithmeticOverflow { resource })
+}
+
+fn checked_u64_to_usize(value: u64, resource: ResourceKind) -> Result<usize, ResourceError> {
+    usize::try_from(value).map_err(|_| ResourceError::ArithmeticOverflow { resource })
+}
+
+fn duration_to_u64_nanos(duration: Duration) -> Result<u64, ResourceError> {
+    u64::try_from(duration.as_nanos()).map_err(|_| ResourceError::ArithmeticOverflow {
+        resource: ResourceKind::MemoryBytes,
     })
 }
 
-fn checked_u64_to_usize(
-    value: u64,
-    resource: ResourceKind,
-) -> Result<usize, ResourceError> {
-    usize::try_from(value).map_err(|_| {
-        ResourceError::ArithmeticOverflow { resource }
-    })
+fn duration_to_u64_nanos_saturating(duration: Duration) -> u64 {
+    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
 }
 
-fn duration_to_u64_nanos(
-    duration: Duration,
-) -> Result<u64, ResourceError> {
-    u64::try_from(duration.as_nanos()).map_err(|_| {
-        ResourceError::ArithmeticOverflow {
-            resource: ResourceKind::MemoryBytes,
-        }
-    })
-}
-
-fn duration_to_u64_nanos_saturating(
-    duration: Duration,
-) -> u64 {
-    u64::try_from(duration.as_nanos())
-        .unwrap_or(u64::MAX)
-}
-
-fn store_max_usize(
-    target: &AtomicUsize,
-    value: usize,
-) {
-    let mut current =
-        target.load(Ordering::Acquire);
+fn store_max_usize(target: &AtomicUsize, value: usize) {
+    let mut current = target.load(Ordering::Acquire);
 
     while value > current {
-        match target.compare_exchange_weak(
-            current,
-            value,
-            Ordering::AcqRel,
-            Ordering::Acquire,
-        ) {
+        match target.compare_exchange_weak(current, value, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => break,
             Err(actual) => current = actual,
         }
@@ -2688,28 +2173,20 @@ fn release_u64_checked(
     counter: &AtomicU64,
     amount: u64,
 ) -> Result<(), ResourceError> {
-    let mut current =
-        counter.load(Ordering::Acquire);
+    let mut current = counter.load(Ordering::Acquire);
 
     loop {
         if amount > current {
-            return Err(
-                ResourceError::AccountingInvariantViolation {
-                    resource,
-                    attempted_release: amount,
-                    current,
-                },
-            );
+            return Err(ResourceError::AccountingInvariantViolation {
+                resource,
+                attempted_release: amount,
+                current,
+            });
         }
 
         let next = current - amount;
 
-        match counter.compare_exchange_weak(
-            current,
-            next,
-            Ordering::AcqRel,
-            Ordering::Acquire,
-        ) {
+        match counter.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => return Ok(()),
             Err(actual) => current = actual,
         }
@@ -2721,99 +2198,67 @@ fn release_usize_checked(
     counter: &AtomicUsize,
     amount: usize,
 ) -> Result<(), ResourceError> {
-    let mut current =
-        counter.load(Ordering::Acquire);
+    let mut current = counter.load(Ordering::Acquire);
 
     loop {
         if amount > current {
-            return Err(
-                ResourceError::AccountingInvariantViolation {
-                    resource,
-                    attempted_release:
-                        usize_to_u64(amount, resource)?,
-                    current:
-                        usize_to_u64(current, resource)?,
-                },
-            );
+            return Err(ResourceError::AccountingInvariantViolation {
+                resource,
+                attempted_release: usize_to_u64(amount, resource)?,
+                current: usize_to_u64(current, resource)?,
+            });
         }
 
         let next = current - amount;
 
-        match counter.compare_exchange_weak(
-            current,
-            next,
-            Ordering::AcqRel,
-            Ordering::Acquire,
-        ) {
+        match counter.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => return Ok(()),
             Err(actual) => current = actual,
         }
     }
 }
 
-fn resource_to_qec_kind(
-    resource: LimitKind,
-) -> QecResourceKind {
+fn resource_to_qec_kind(resource: LimitKind) -> QecResourceKind {
     match resource {
-        LimitKind::CodeDistance =>
-            QecResourceKind::CodeDistance,
+        LimitKind::CodeDistance => QecResourceKind::CodeDistance,
 
-        LimitKind::Qubits =>
-            QecResourceKind::Qubits,
+        LimitKind::Qubits => QecResourceKind::Qubits,
 
-        LimitKind::Stabilizers =>
-            QecResourceKind::Stabilizers,
+        LimitKind::Stabilizers => QecResourceKind::Stabilizers,
 
-        LimitKind::SyndromeEvents =>
-            QecResourceKind::SyndromeEvents,
+        LimitKind::SyndromeEvents => QecResourceKind::SyndromeEvents,
 
-        LimitKind::MeasurementRounds =>
-            QecResourceKind::MeasurementRounds,
+        LimitKind::MeasurementRounds => QecResourceKind::MeasurementRounds,
 
-        LimitKind::GraphNodes =>
-            QecResourceKind::GraphNodes,
+        LimitKind::GraphNodes => QecResourceKind::GraphNodes,
 
-        LimitKind::GraphEdges =>
-            QecResourceKind::GraphEdges,
+        LimitKind::GraphEdges => QecResourceKind::GraphEdges,
 
-        LimitKind::MemoryBytes =>
-            QecResourceKind::MemoryBytes,
+        LimitKind::MemoryBytes => QecResourceKind::MemoryBytes,
 
-        LimitKind::DecoderTimeNs =>
-            QecResourceKind::Time,
+        LimitKind::DecoderTimeNs => QecResourceKind::Time,
 
-        LimitKind::Parallelism =>
-            QecResourceKind::Parallelism,
+        LimitKind::Parallelism => QecResourceKind::Parallelism,
 
-        LimitKind::CheckpointSizeBytes =>
-            QecResourceKind::CheckpointSize,
+        LimitKind::CheckpointSizeBytes => QecResourceKind::CheckpointSize,
 
-        LimitKind::Partitions =>
-            QecResourceKind::Partitions,
+        LimitKind::Partitions => QecResourceKind::Partitions,
 
-        LimitKind::StreamBufferEvents =>
-            QecResourceKind::StreamBuffer,
+        LimitKind::StreamBufferEvents => QecResourceKind::StreamBuffer,
 
-        LimitKind::DecoderIterations =>
-            QecResourceKind::DecoderIterations,
+        LimitKind::DecoderIterations => QecResourceKind::DecoderIterations,
 
-        LimitKind::StabilizerWeight =>
-            QecResourceKind::StabilizerWeight,
+        LimitKind::StabilizerWeight => QecResourceKind::StabilizerWeight,
 
-        LimitKind::LogicalOperatorWeight =>
-            QecResourceKind::LogicalWeight,
+        LimitKind::LogicalOperatorWeight => QecResourceKind::LogicalWeight,
 
-        LimitKind::QubitsPerPartition =>
-            QecResourceKind::Custom,
+        LimitKind::QubitsPerPartition => QecResourceKind::Custom,
 
-        LimitKind::QpuShots =>
-            QecResourceKind::QpuShots,
+        LimitKind::QpuShots => QecResourceKind::QpuShots,
 
-        LimitKind::QpuCircuits =>
-            QecResourceKind::QpuCircuits,
+        LimitKind::QpuCircuits => QecResourceKind::QpuCircuits,
 
-        LimitKind::VerificationOperations =>
-            QecResourceKind::Operations,
+        LimitKind::VerificationOperations => QecResourceKind::Operations,
     }
 }
 
@@ -2822,39 +2267,27 @@ fn counter_for_u64<'a>(
     counters: &'a ResourceCounters,
 ) -> Result<&'a AtomicU64, ResourceError> {
     match resource {
-        ResourceKind::SyndromeEvents =>
-            Ok(&counters.syndrome_events),
+        ResourceKind::SyndromeEvents => Ok(&counters.syndrome_events),
 
-        ResourceKind::GraphNodes =>
-            Ok(&counters.graph_nodes),
+        ResourceKind::GraphNodes => Ok(&counters.graph_nodes),
 
-        ResourceKind::GraphEdges =>
-            Ok(&counters.graph_edges),
+        ResourceKind::GraphEdges => Ok(&counters.graph_edges),
 
-        ResourceKind::DecoderIterations =>
-            Ok(&counters.decoder_iterations),
+        ResourceKind::DecoderIterations => Ok(&counters.decoder_iterations),
 
-        ResourceKind::CheckpointSizeBytes =>
-            Ok(&counters.checkpoint_bytes),
+        ResourceKind::CheckpointSizeBytes => Ok(&counters.checkpoint_bytes),
 
-        ResourceKind::QpuShots =>
-            Ok(&counters.qpu_shots),
+        ResourceKind::QpuShots => Ok(&counters.qpu_shots),
 
-        ResourceKind::QpuCircuits =>
-            Ok(&counters.qpu_circuits),
+        ResourceKind::QpuCircuits => Ok(&counters.qpu_circuits),
 
-        ResourceKind::VerificationOperations =>
-            Ok(&counters.verification_operations),
+        ResourceKind::VerificationOperations => Ok(&counters.verification_operations),
 
-        ResourceKind::MemoryBytes =>
-            Ok(&counters.allocated_bytes),
+        ResourceKind::MemoryBytes => Ok(&counters.allocated_bytes),
 
-        _ => Err(
-            ResourceError::InvalidLimit {
-                reason:
-                    "resource dimension is not a u64 cumulative counter",
-            },
-        ),
+        _ => Err(ResourceError::InvalidLimit {
+            reason: "resource dimension is not a u64 cumulative counter",
+        }),
     }
 }
 
@@ -2863,27 +2296,19 @@ fn counter_for_usize<'a>(
     counters: &'a ResourceCounters,
 ) -> Result<&'a AtomicUsize, ResourceError> {
     match resource {
-        ResourceKind::Qubits =>
-            Ok(&counters.qubits),
+        ResourceKind::Qubits => Ok(&counters.qubits),
 
-        ResourceKind::Stabilizers =>
-            Ok(&counters.stabilizers),
+        ResourceKind::Stabilizers => Ok(&counters.stabilizers),
 
-        ResourceKind::MeasurementRounds =>
-            Ok(&counters.measurement_rounds),
+        ResourceKind::MeasurementRounds => Ok(&counters.measurement_rounds),
 
-        ResourceKind::Partitions =>
-            Ok(&counters.partitions),
+        ResourceKind::Partitions => Ok(&counters.partitions),
 
-        ResourceKind::StreamBufferEvents =>
-            Ok(&counters.stream_buffer_events),
+        ResourceKind::StreamBufferEvents => Ok(&counters.stream_buffer_events),
 
-        _ => Err(
-            ResourceError::InvalidLimit {
-                reason:
-                    "resource dimension is not a usize cumulative counter",
-            },
-        ),
+        _ => Err(ResourceError::InvalidLimit {
+            reason: "resource dimension is not a usize cumulative counter",
+        }),
     }
 }
 
@@ -2896,66 +2321,35 @@ impl ResourceManager {
         global_limit: usize,
         quota: Option<usize>,
     ) -> Result<(), ResourceError> {
-        let mut current =
-            counter.load(Ordering::Acquire);
+        let mut current = counter.load(Ordering::Acquire);
 
         loop {
-            let next = current.checked_add(requested).ok_or(
-                ResourceError::ArithmeticOverflow { resource },
-            )?;
+            let next = current
+                .checked_add(requested)
+                .ok_or(ResourceError::ArithmeticOverflow { resource })?;
 
             if next > global_limit {
                 return Err(ResourceError::LimitExceeded {
                     resource,
-                    requested:
-                        usize_to_u64(
-                            requested,
-                            resource,
-                        )?,
-                    current:
-                        usize_to_u64(
-                            current,
-                            resource,
-                        )?,
-                    limit:
-                        usize_to_u64(
-                            global_limit,
-                            resource,
-                        )?,
+                    requested: usize_to_u64(requested, resource)?,
+                    current: usize_to_u64(current, resource)?,
+                    limit: usize_to_u64(global_limit, resource)?,
                 });
             }
 
             if let Some(quota_limit) = quota {
                 if next > quota_limit {
-                    return Err(
-                        ResourceError::QuotaExceeded {
-                            resource,
-                            requested:
-                                usize_to_u64(
-                                    requested,
-                                    resource,
-                                )?,
-                            current:
-                                usize_to_u64(
-                                    current,
-                                    resource,
-                                )?,
-                            limit:
-                                usize_to_u64(
-                                    quota_limit,
-                                    resource,
-                                )?,
-                        },
-                    );
+                    return Err(ResourceError::QuotaExceeded {
+                        resource,
+                        requested: usize_to_u64(requested, resource)?,
+                        current: usize_to_u64(current, resource)?,
+                        limit: usize_to_u64(quota_limit, resource)?,
+                    });
                 }
             }
 
-            match counter.compare_exchange_weak(
-                current,
-                next,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            ) {
+            match counter.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire)
+            {
                 Ok(_) => return Ok(()),
                 Err(actual) => current = actual,
             }
@@ -2984,67 +2378,40 @@ mod tests {
 
     #[test]
     fn canonical_limits_create_manager() {
-        let manager =
-            ResourceManager::new(limits())
-                .expect("limits must be valid");
+        let manager = ResourceManager::new(limits()).expect("limits must be valid");
 
-        assert_eq!(
-            manager.snapshot().allocated_bytes,
-            0
-        );
+        assert_eq!(manager.snapshot().allocated_bytes, 0);
     }
 
     #[test]
     fn memory_reservation_is_raii() {
-        let manager =
-            ResourceManager::new(limits())
-                .unwrap();
+        let manager = ResourceManager::new(limits()).unwrap();
 
         {
-            let reservation =
-                manager.reserve_memory(512)
-                    .unwrap();
+            let reservation = manager.reserve_memory(512).unwrap();
 
-            assert_eq!(
-                reservation.bytes(),
-                512
-            );
+            assert_eq!(reservation.bytes(), 512);
 
-            assert_eq!(
-                manager.snapshot().allocated_bytes,
-                512
-            );
+            assert_eq!(manager.snapshot().allocated_bytes, 512);
         }
 
-        assert_eq!(
-            manager.snapshot().allocated_bytes,
-            0
-        );
+        assert_eq!(manager.snapshot().allocated_bytes, 0);
 
-        assert_eq!(
-            manager.snapshot().peak_bytes,
-            512
-        );
+        assert_eq!(manager.snapshot().peak_bytes, 512);
     }
 
     #[test]
     fn memory_limit_is_enforced_atomically() {
-        let manager =
-            ResourceManager::new(limits())
-                .unwrap();
+        let manager = ResourceManager::new(limits()).unwrap();
 
-        manager
-            .reserve_memory(1_024)
-            .unwrap();
+        manager.reserve_memory(1_024).unwrap();
 
-        let result =
-            manager.reserve_memory(1);
+        let result = manager.reserve_memory(1);
 
         assert!(matches!(
             result,
             Err(ResourceError::LimitExceeded {
-                resource:
-                    ResourceKind::MemoryBytes,
+                resource: ResourceKind::MemoryBytes,
                 ..
             })
         ));
@@ -3052,100 +2419,63 @@ mod tests {
 
     #[test]
     fn worker_reservation_is_raii() {
-        let manager =
-            ResourceManager::new(limits())
-                .unwrap();
+        let manager = ResourceManager::new(limits()).unwrap();
 
         {
-            let reservation =
-                manager.acquire_workers(2)
-                    .unwrap();
+            let reservation = manager.acquire_workers(2).unwrap();
 
-            assert_eq!(
-                reservation.workers(),
-                2
-            );
+            assert_eq!(reservation.workers(), 2);
 
-            assert_eq!(
-                manager.snapshot().parallel_workers,
-                2
-            );
+            assert_eq!(manager.snapshot().parallel_workers, 2);
         }
 
-        assert_eq!(
-            manager.snapshot().parallel_workers,
-            0
-        );
+        assert_eq!(manager.snapshot().parallel_workers, 0);
     }
 
     #[test]
     fn cancellation_is_delegated_to_canonical_token() {
-        let token =
-            CancellationToken::new();
+        let token = CancellationToken::new();
 
-        let manager =
-            ResourceManager::with_cancellation(
-                limits(),
-                token.clone(),
-            )
-            .unwrap();
+        let manager = ResourceManager::with_cancellation(limits(), token.clone()).unwrap();
 
         token.request();
 
-        assert!(matches!(
-            manager.check(),
-            Err(ResourceError::Cancelled)
-        ));
+        assert!(matches!(manager.check(), Err(ResourceError::Cancelled)));
     }
 
     #[test]
     fn operation_quota_cannot_expand_global_limit() {
-        let manager =
-            ResourceManager::new(limits())
-                .unwrap();
+        let manager = ResourceManager::new(limits()).unwrap();
 
         let quota = ResourceQuota {
             max_memory_bytes: Some(10_000),
             ..ResourceQuota::default()
         };
 
-        let scope =
-            manager.scope("test", quota)
-                .unwrap();
+        let scope = manager.scope("test", quota).unwrap();
 
-        assert!(
-            scope.reserve_memory(1_025).is_err()
-        );
+        assert!(scope.reserve_memory(1_025).is_err());
     }
 
     #[test]
     fn operation_quota_can_tighten_global_limit() {
-        let manager =
-            ResourceManager::new(limits())
-                .unwrap();
+        let manager = ResourceManager::new(limits()).unwrap();
 
         let quota = ResourceQuota {
             max_memory_bytes: Some(100),
             ..ResourceQuota::default()
         };
 
-        let scope =
-            manager.scope("test", quota)
-                .unwrap();
+        let scope = manager.scope("test", quota).unwrap();
 
-        scope.reserve_memory(100)
-            .unwrap();
+        scope.reserve_memory(100).unwrap();
 
-        assert!(
-            scope.reserve_memory(1).is_err()
-        );
+        assert!(scope.reserve_memory(1).is_err());
     }
 
     #[test]
     fn preflight_performs_no_allocation() {
-        let manager =
-            ResourceManager::new(limits())
-                .unwrap();
+        let manager = ResourceManager::new(limits()).unwrap();
 
         let request = ResourceRequest {
             qubits: 10,
@@ -3153,118 +2483,69 @@ mod tests {
             ..ResourceRequest::default()
         };
 
-        manager
-            .preflight(&request)
-            .unwrap();
+        manager.preflight(&request).unwrap();
 
-        assert_eq!(
-            manager.snapshot().allocated_bytes,
-            0
-        );
+        assert_eq!(manager.snapshot().allocated_bytes, 0);
     }
 
     #[test]
     fn qpu_limits_are_enforced() {
-        let manager =
-            ResourceManager::new(limits())
-                .unwrap();
+        let manager = ResourceManager::new(limits()).unwrap();
 
-        manager
-            .record_qpu_shots(10)
-            .unwrap();
+        manager.record_qpu_shots(10).unwrap();
 
-        assert!(
-            manager.record_qpu_shots(1).is_err()
-        );
+        assert!(manager.record_qpu_shots(1).is_err());
     }
 
     #[test]
     fn verification_limits_are_enforced() {
-        let manager =
-            ResourceManager::new(limits())
-                .unwrap();
+        let manager = ResourceManager::new(limits()).unwrap();
 
-        manager
-            .record_verification_operations(10)
-            .unwrap();
+        manager.record_verification_operations(10).unwrap();
 
-        assert!(
-            manager
-                .record_verification_operations(1)
-                .is_err()
-        );
+        assert!(manager.record_verification_operations(1).is_err());
     }
 
     #[test]
     fn surface_code_request_uses_checked_arithmetic() {
-        let request =
-            ResourceRequest::surface_code(5, 4)
-                .unwrap();
+        let request = ResourceRequest::surface_code(5, 4).unwrap();
 
-        assert_eq!(
-            request.code_distance,
-            5
-        );
+        assert_eq!(request.code_distance, 5);
 
-        assert_eq!(
-            request.qubits,
-            25
-        );
+        assert_eq!(request.qubits, 25);
 
-        assert_eq!(
-            request.stabilizer_weight,
-            4
-        );
+        assert_eq!(request.stabilizer_weight, 4);
     }
 
     #[test]
     fn graph_request_uses_checked_arithmetic() {
-        let request =
-            ResourceRequest::graph(10, 20)
-                .unwrap();
+        let request = ResourceRequest::graph(10, 20).unwrap();
 
-        assert_eq!(
-            request.graph_nodes,
-            10
-        );
+        assert_eq!(request.graph_nodes, 10);
 
-        assert_eq!(
-            request.graph_edges,
-            20
-        );
+        assert_eq!(request.graph_edges, 20);
 
-        assert!(
-            request.memory_bytes > 0
-        );
+        assert!(request.memory_bytes > 0);
     }
 
     #[test]
     fn release_cannot_underflow_accounting() {
-        let manager =
-            ResourceManager::new(limits())
-                .unwrap();
+        let manager = ResourceManager::new(limits()).unwrap();
 
-        let result =
-            manager.release_memory(1);
+        let result = manager.release_memory(1);
 
         assert!(matches!(
             result,
-            Err(
-                ResourceError::
-                    AccountingInvariantViolation {
-                        resource:
-                            ResourceKind::MemoryBytes,
-                        ..
-                    }
-            )
+            Err(ResourceError::AccountingInvariantViolation {
+                resource: ResourceKind::MemoryBytes,
+                ..
+            })
         ));
     }
 
     #[test]
     fn operation_quota_preflight_checks_all_dimensions() {
-        let manager =
-            ResourceManager::new(limits())
-                .unwrap();
+        let manager = ResourceManager::new(limits()).unwrap();
 
         let quota = ResourceQuota {
             max_qubits: Some(4),
@@ -3273,9 +2554,7 @@ mod tests {
             ..ResourceQuota::default()
         };
 
-        let scope =
-            manager.scope("test", quota)
-                .unwrap();
+        let scope = manager.scope("test", quota).unwrap();
 
         let request = ResourceRequest {
             qubits: 5,
@@ -3285,8 +2564,7 @@ mod tests {
         assert!(matches!(
             scope.preflight(&request),
             Err(ResourceError::QuotaExceeded {
-                resource:
-                    ResourceKind::Qubits,
+                resource: ResourceKind::Qubits,
                 ..
             })
         ));

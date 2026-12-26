@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -198,8 +197,7 @@ impl AllocationRequest {
 
         if class.trim().is_empty() {
             return Err(AllocationError::InvalidRequest {
-                reason: "allocation-class identifier must not be empty"
-                    .to_owned(),
+                reason: "allocation-class identifier must not be empty".to_owned(),
             });
         }
 
@@ -267,9 +265,7 @@ pub enum AllocationError {
     },
 
     /// The selected backend does not support the requested memory space.
-    #[error(
-        "backend {backend:?} does not support memory space {space:?}"
-    )]
+    #[error("backend {backend:?} does not support memory space {space:?}")]
     UnsupportedSpace {
         /// Selected backend identifier.
         backend: String,
@@ -376,10 +372,8 @@ pub trait AllocationBackend: Send + Sync + 'static {
     fn supports_space(&self, space: &str) -> bool;
 
     /// Allocate storage for a validated request.
-    fn allocate(
-        &self,
-        request: &AllocationRequest,
-    ) -> AllocationResult<Box<dyn AllocationStorage>>;
+    fn allocate(&self, request: &AllocationRequest)
+        -> AllocationResult<Box<dyn AllocationStorage>>;
 }
 
 struct AllocatorInner {
@@ -418,10 +412,7 @@ impl fmt::Debug for MemoryAllocator {
 impl MemoryAllocator {
     /// Construct an allocator with an explicit backend and budget policy.
     #[must_use]
-    pub fn new(
-        backend: Arc<dyn AllocationBackend>,
-        limits: AllocationLimits,
-    ) -> Self {
+    pub fn new(backend: Arc<dyn AllocationBackend>, limits: AllocationLimits) -> Self {
         Self {
             inner: Arc::new(AllocatorInner {
                 backend,
@@ -459,10 +450,7 @@ impl MemoryAllocator {
     ///
     /// Reservation happens before the backend call. A backend failure or
     /// size mismatch rolls the reservation back before returning the error.
-    pub fn allocate(
-        &self,
-        request: AllocationRequest,
-    ) -> AllocationResult<MemoryAllocation> {
+    pub fn allocate(&self, request: AllocationRequest) -> AllocationResult<MemoryAllocation> {
         if !self.inner.backend.supports_space(request.space()) {
             return Err(AllocationError::UnsupportedSpace {
                 backend: self.inner.backend.backend_id().to_owned(),
@@ -514,9 +502,7 @@ impl MemoryAllocator {
         })
     }
 
-    fn lock_accounting(
-        &self,
-    ) -> AllocationResult<MutexGuard<'_, AllocationAccounting>> {
+    fn lock_accounting(&self) -> AllocationResult<MutexGuard<'_, AllocationAccounting>> {
         self.inner
             .accounting
             .lock()
@@ -537,17 +523,21 @@ impl MemoryAllocator {
             }
         }
 
-        let new_bytes = state.live_bytes.checked_add(bytes).ok_or(
-            AllocationError::ArithmeticOverflow {
-                operation: "live-byte reservation",
-            },
-        )?;
+        let new_bytes =
+            state
+                .live_bytes
+                .checked_add(bytes)
+                .ok_or(AllocationError::ArithmeticOverflow {
+                    operation: "live-byte reservation",
+                })?;
 
-        let new_allocations = state.live_allocations.checked_add(1).ok_or(
-            AllocationError::ArithmeticOverflow {
-                operation: "live-allocation reservation",
-            },
-        )?;
+        let new_allocations =
+            state
+                .live_allocations
+                .checked_add(1)
+                .ok_or(AllocationError::ArithmeticOverflow {
+                    operation: "live-allocation reservation",
+                })?;
 
         if let Some(limit) = self.inner.limits.max_live_bytes {
             if new_bytes > limit {
@@ -563,8 +553,7 @@ impl MemoryAllocator {
         state.live_bytes = new_bytes;
         state.live_allocations = new_allocations;
         state.peak_live_bytes = state.peak_live_bytes.max(new_bytes);
-        state.peak_live_allocations =
-            state.peak_live_allocations.max(new_allocations);
+        state.peak_live_allocations = state.peak_live_allocations.max(new_allocations);
 
         Ok(())
     }
@@ -574,9 +563,7 @@ impl MemoryAllocator {
         // another allocation error.
         if let Ok(mut state) = self.inner.accounting.lock() {
             if let Some(live_bytes) = state.live_bytes.checked_sub(bytes) {
-                if let Some(live_allocations) =
-                    state.live_allocations.checked_sub(1)
-                {
+                if let Some(live_allocations) = state.live_allocations.checked_sub(1) {
                     state.live_bytes = live_bytes;
                     state.live_allocations = live_allocations;
                 }
@@ -701,20 +688,19 @@ impl AllocationBackend for HostAllocationBackend {
         &self,
         request: &AllocationRequest,
     ) -> AllocationResult<Box<dyn AllocationStorage>> {
-        let length = usize::try_from(request.bytes()).map_err(|_| {
-            AllocationError::PlatformLimit {
+        let length =
+            usize::try_from(request.bytes()).map_err(|_| AllocationError::PlatformLimit {
                 requested_bytes: request.bytes(),
-            }
-        })?;
+            })?;
 
         let mut bytes = Vec::<u8>::new();
-        bytes.try_reserve_exact(length).map_err(|error| {
-            AllocationError::BackendFailure {
+        bytes
+            .try_reserve_exact(length)
+            .map_err(|error| AllocationError::BackendFailure {
                 backend: self.backend_id().to_owned(),
                 requested_bytes: request.bytes(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         // Capacity has been reserved fallibly; resizing within that capacity
         // initializes the requested bytes without another capacity growth.
@@ -775,10 +761,7 @@ mod tests {
                 .allocate(AllocationRequest::host(32))
                 .expect("host allocation");
 
-            assert_eq!(
-                allocator.accounting().expect("accounting").live_bytes,
-                32
-            );
+            assert_eq!(allocator.accounting().expect("accounting").live_bytes, 32);
         }
 
         let snapshot = allocator.accounting().expect("accounting");
@@ -788,8 +771,7 @@ mod tests {
 
     #[test]
     fn byte_budget_is_enforced_before_backend_allocation() {
-        let limits =
-            AllocationLimits::unbounded().with_max_live_bytes(10);
+        let limits = AllocationLimits::unbounded().with_max_live_bytes(10);
         let allocator = MemoryAllocator::host(limits);
 
         let error = allocator
@@ -811,8 +793,7 @@ mod tests {
 
     #[test]
     fn allocation_count_budget_is_enforced() {
-        let limits =
-            AllocationLimits::unbounded().with_max_live_allocations(1);
+        let limits = AllocationLimits::unbounded().with_max_live_allocations(1);
         let allocator = MemoryAllocator::host(limits);
 
         let first = allocator
@@ -841,17 +822,14 @@ mod tests {
 
     #[test]
     fn failed_budget_request_does_not_change_accounting() {
-        let limits =
-            AllocationLimits::unbounded().with_max_live_bytes(5);
+        let limits = AllocationLimits::unbounded().with_max_live_bytes(5);
         let allocator = MemoryAllocator::host(limits);
 
         let first = allocator
             .allocate(AllocationRequest::host(4))
             .expect("first allocation");
 
-        assert!(allocator
-            .allocate(AllocationRequest::host(2))
-            .is_err());
+        assert!(allocator.allocate(AllocationRequest::host(2)).is_err());
 
         let snapshot = allocator.accounting().expect("accounting");
         assert_eq!(snapshot.live_bytes, 4);
@@ -897,10 +875,7 @@ mod tests {
             .allocate(request)
             .expect_err("host backend cannot satisfy device space");
 
-        assert!(matches!(
-            error,
-            AllocationError::UnsupportedSpace { .. }
-        ));
+        assert!(matches!(error, AllocationError::UnsupportedSpace { .. }));
 
         let snapshot = allocator.accounting().expect("accounting");
         assert_eq!(snapshot.live_bytes, 0);
@@ -922,17 +897,11 @@ mod tests {
             .allocate(AllocationRequest::host(64))
             .expect("allocation");
 
-        assert_eq!(
-            allocator.accounting().expect("accounting").live_bytes,
-            64
-        );
+        assert_eq!(allocator.accounting().expect("accounting").live_bytes, 64);
 
         drop(allocation);
 
-        assert_eq!(
-            allocator.accounting().expect("accounting").live_bytes,
-            0
-        );
+        assert_eq!(allocator.accounting().expect("accounting").live_bytes, 0);
     }
 
     #[test]

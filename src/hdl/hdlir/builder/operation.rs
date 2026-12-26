@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -80,21 +79,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
-use crate::hdl::hdlir::ids::{
-    HdlirOperationId,
-    HdlirRegionId,
-    HdlirTypeId,
-    HdlirValueId,
-};
-use crate::hdl::hdlir::ir::operations::{
-    HdlirOperation,
-    OperationAttributeValue,
-    OperationResult,
-};
-use crate::hdl::hdlir::schema::operation::{
-    AttributeKind,
-    OperationContract,
-};
+use crate::hdl::hdlir::ids::{HdlirOperationId, HdlirRegionId, HdlirTypeId, HdlirValueId};
+use crate::hdl::hdlir::ir::operations::{HdlirOperation, OperationAttributeValue, OperationResult};
+use crate::hdl::hdlir::schema::operation::{AttributeKind, OperationContract};
 use crate::hdl::hdlir::schema::registry::Arity;
 
 /// Checked, single-operation construction context.
@@ -126,10 +113,7 @@ impl<'contract> OperationBuilder<'contract> {
     /// This constructor has no input-dependent failure after receiving valid
     /// typed IDs and a reference to an already constructed contract.
     #[must_use]
-    pub fn new(
-        id: HdlirOperationId,
-        contract: &'contract OperationContract,
-    ) -> Self {
+    pub fn new(id: HdlirOperationId, contract: &'contract OperationContract) -> Self {
         Self {
             id,
             contract,
@@ -154,9 +138,7 @@ impl<'contract> OperationBuilder<'contract> {
 
     /// Return the schema version used for this operation.
     #[must_use]
-    pub fn schema_version(
-        &self,
-    ) -> crate::hdl::hdlir::version::HdlirVersion {
+    pub fn schema_version(&self) -> crate::hdl::hdlir::version::HdlirVersion {
         self.contract.definition().version()
     }
 
@@ -191,19 +173,13 @@ impl<'contract> OperationBuilder<'contract> {
     ///
     /// Reference existence, dominance, scope, and type compatibility are
     /// checked by the relevant graph and verification components.
-    pub fn add_operand(
-        &mut self,
-        operand: HdlirValueId,
-    ) -> &mut Self {
+    pub fn add_operand(&mut self, operand: HdlirValueId) -> &mut Self {
         self.operands.push(operand);
         self
     }
 
     /// Append multiple operand references while preserving their order.
-    pub fn add_operands(
-        &mut self,
-        operands: impl IntoIterator<Item = HdlirValueId>,
-    ) -> &mut Self {
+    pub fn add_operands(&mut self, operands: impl IntoIterator<Item = HdlirValueId>) -> &mut Self {
         self.operands.extend(operands);
         self
     }
@@ -212,19 +188,13 @@ impl<'contract> OperationBuilder<'contract> {
     ///
     /// Duplicate result identities are rejected during finalization.
     /// The referenced type must be resolved by the type registry and verifier.
-    pub fn add_result(
-        &mut self,
-        result: OperationResult,
-    ) -> &mut Self {
+    pub fn add_result(&mut self, result: OperationResult) -> &mut Self {
         self.results.push(result);
         self
     }
 
     /// Append multiple typed results while preserving their order.
-    pub fn add_results(
-        &mut self,
-        results: impl IntoIterator<Item = OperationResult>,
-    ) -> &mut Self {
+    pub fn add_results(&mut self, results: impl IntoIterator<Item = OperationResult>) -> &mut Self {
         self.results.extend(results);
         self
     }
@@ -256,9 +226,7 @@ impl<'contract> OperationBuilder<'contract> {
             HdlirError::OperationContractViolation {
                 schema: self.contract.definition().name().to_string(),
                 operation: self.id.to_string(),
-                detail: format!(
-                    "attribute `{name}` is not declared by the operation contract"
-                ),
+                detail: format!("attribute `{name}` is not declared by the operation contract"),
             }
         })?;
 
@@ -290,19 +258,13 @@ impl<'contract> OperationBuilder<'contract> {
     ///
     /// This records an identity reference only. Region existence, ownership,
     /// shape, terminators, and block membership are graph-wide invariants.
-    pub fn add_region(
-        &mut self,
-        region: HdlirRegionId,
-    ) -> &mut Self {
+    pub fn add_region(&mut self, region: HdlirRegionId) -> &mut Self {
         self.regions.push(region);
         self
     }
 
     /// Append multiple region references while preserving their order.
-    pub fn add_regions(
-        &mut self,
-        regions: impl IntoIterator<Item = HdlirRegionId>,
-    ) -> &mut Self {
+    pub fn add_regions(&mut self, regions: impl IntoIterator<Item = HdlirRegionId>) -> &mut Self {
         self.regions.extend(regions);
         self
     }
@@ -320,19 +282,17 @@ impl<'contract> OperationBuilder<'contract> {
     pub fn validate(&self) -> HdlirResult<()> {
         let definition = self.contract.definition();
 
-        let operand_count = u64::try_from(self.operands.len()).map_err(|_| {
-            HdlirError::ConversionOutOfRange {
+        let operand_count =
+            u64::try_from(self.operands.len()).map_err(|_| HdlirError::ConversionOutOfRange {
                 value: self.operands.len().to_string(),
                 destination: "u64 operand count",
-            }
-        })?;
+            })?;
 
-        let result_count = u64::try_from(self.results.len()).map_err(|_| {
-            HdlirError::ConversionOutOfRange {
+        let result_count =
+            u64::try_from(self.results.len()).map_err(|_| HdlirError::ConversionOutOfRange {
                 value: self.results.len().to_string(),
                 destination: "u64 result count",
-            }
-        })?;
+            })?;
 
         if !self.contract.accepts_operand_count(operand_count) {
             return Err(contract_violation(
@@ -405,16 +365,13 @@ impl<'contract> OperationBuilder<'contract> {
 
     fn validate_attributes(&self) -> HdlirResult<()> {
         for (name, value) in &self.attributes {
-            let attribute_contract =
-                self.contract.attribute(name).ok_or_else(|| {
-                    contract_violation(
-                        self.contract,
-                        self.id,
-                        format!(
-                            "attribute `{name}` is not declared by the operation contract"
-                        ),
-                    )
-                })?;
+            let attribute_contract = self.contract.attribute(name).ok_or_else(|| {
+                contract_violation(
+                    self.contract,
+                    self.id,
+                    format!("attribute `{name}` is not declared by the operation contract"),
+                )
+            })?;
 
             if !attribute_kind_matches(attribute_contract.kind(), value) {
                 return Err(contract_violation(
@@ -447,35 +404,32 @@ impl<'contract> OperationBuilder<'contract> {
     }
 
     fn validate_region_count(&self) -> HdlirResult<()> {
-        let actual = u64::try_from(self.regions.len()).map_err(|_| {
-            HdlirError::ConversionOutOfRange {
+        let actual =
+            u64::try_from(self.regions.len()).map_err(|_| HdlirError::ConversionOutOfRange {
                 value: self.regions.len().to_string(),
                 destination: "u64 region count",
-            }
-        })?;
+            })?;
 
         let mut minimum = 0_u64;
         let mut maximum: Option<u64> = Some(0);
 
         for region_contract in self.contract.regions() {
-            minimum = minimum.checked_add(region_contract.arity().min())
+            minimum = minimum
+                .checked_add(region_contract.arity().min())
                 .ok_or_else(|| HdlirError::ArithmeticOverflow {
                     operation: "sum operation region minimum arities",
-                    context: Some(
-                        self.contract.definition().name().to_string()
-                    ),
+                    context: Some(self.contract.definition().name().to_string()),
                 })?;
 
             maximum = match (maximum, region_contract.arity().max()) {
                 (Some(left), Some(right)) => {
-                    Some(left.checked_add(right).ok_or_else(|| {
-                        HdlirError::ArithmeticOverflow {
-                            operation: "sum operation region maximum arities",
-                            context: Some(
-                                self.contract.definition().name().to_string()
-                            ),
-                        }
-                    })?)
+                    Some(
+                        left.checked_add(right)
+                            .ok_or_else(|| HdlirError::ArithmeticOverflow {
+                                operation: "sum operation region maximum arities",
+                                context: Some(self.contract.definition().name().to_string()),
+                            })?,
+                    )
                 }
                 _ => None,
             };
@@ -516,43 +470,22 @@ fn contract_violation(
 /// This deliberately checks representation category, not the semantic
 /// validity of the payload. Schema-specific decoders and verifiers own
 /// payload interpretation.
-fn attribute_kind_matches(
-    kind: AttributeKind,
-    value: &OperationAttributeValue,
-) -> bool {
+fn attribute_kind_matches(kind: AttributeKind, value: &OperationAttributeValue) -> bool {
     match (kind, value) {
         (AttributeKind::Boolean, OperationAttributeValue::Boolean(_)) => true,
-        (
-            AttributeKind::SignedInteger,
-            OperationAttributeValue::SignedInteger(_),
-        ) => true,
-        (
-            AttributeKind::UnsignedInteger,
-            OperationAttributeValue::UnsignedInteger(_),
-        ) => true,
+        (AttributeKind::SignedInteger, OperationAttributeValue::SignedInteger(_)) => true,
+        (AttributeKind::UnsignedInteger, OperationAttributeValue::UnsignedInteger(_)) => true,
         (AttributeKind::String, OperationAttributeValue::String(_)) => true,
-        (
-            AttributeKind::QualifiedName,
-            OperationAttributeValue::QualifiedName(_),
-        ) => true,
+        (AttributeKind::QualifiedName, OperationAttributeValue::QualifiedName(_)) => true,
         (AttributeKind::Type, OperationAttributeValue::Type(_)) => true,
-        (
-            AttributeKind::Constant,
-            OperationAttributeValue::ConstantPayload { .. },
-        ) => true,
+        (AttributeKind::Constant, OperationAttributeValue::ConstantPayload { .. }) => true,
         (
             AttributeKind::SymbolicExpression,
             OperationAttributeValue::SymbolicExpressionPayload { .. },
         ) => true,
         (AttributeKind::Array, OperationAttributeValue::Array(_)) => true,
-        (
-            AttributeKind::Dictionary,
-            OperationAttributeValue::Dictionary(_),
-        ) => true,
-        (
-            AttributeKind::Extension,
-            OperationAttributeValue::ExtensionPayload { .. },
-        ) => true,
+        (AttributeKind::Dictionary, OperationAttributeValue::Dictionary(_)) => true,
+        (AttributeKind::Extension, OperationAttributeValue::ExtensionPayload { .. }) => true,
 
         // `OperationAttributeValue::Value` does not have a corresponding
         // declared AttributeKind in the current schema API. Do not silently
@@ -566,18 +499,11 @@ mod tests {
     use super::*;
 
     use crate::hdl::hdlir::schema::operation::{
-        AttributeContract,
-        OperationEffect,
-        RegionContract,
-        RegionShape,
-        TypeConstraint,
+        AttributeContract, OperationEffect, RegionContract, RegionShape, TypeConstraint,
         ValueGroupContract,
     };
     use crate::hdl::hdlir::schema::registry::{
-        DefinitionStability,
-        OperationDefinition,
-        OperationSignature,
-        QualifiedName,
+        DefinitionStability, OperationDefinition, OperationSignature, QualifiedName,
     };
     use crate::hdl::hdlir::version::HdlirVersion;
 
@@ -587,10 +513,7 @@ mod tests {
         QualifiedName::parse(value).expect("test qualified name must be valid")
     }
 
-    fn operation_definition(
-        operands: Arity,
-        results: Arity,
-    ) -> OperationDefinition {
+    fn operation_definition(operands: Arity, results: Arity) -> OperationDefinition {
         let dialect = qualified("structural.core");
         let name = qualified("structural.core.noop");
 
@@ -612,38 +535,25 @@ mod tests {
         attributes: Vec<AttributeContract>,
         regions: Vec<RegionContract>,
     ) -> OperationContract {
-        let operand_groups = if operand_arity.min() == 0
-            && operand_arity.max() == Some(0)
-        {
+        let operand_groups = if operand_arity.min() == 0 && operand_arity.max() == Some(0) {
             Vec::new()
         } else {
             vec![
-                ValueGroupContract::new(
-                    "operands",
-                    operand_arity,
-                    TypeConstraint::Any,
-                )
-                .expect("operand group must be valid"),
+                ValueGroupContract::new("operands", operand_arity, TypeConstraint::Any)
+                    .expect("operand group must be valid"),
             ]
         };
 
-        let result_groups = if result_arity.min() == 0
-            && result_arity.max() == Some(0)
-        {
+        let result_groups = if result_arity.min() == 0 && result_arity.max() == Some(0) {
             Vec::new()
         } else {
             vec![
-                ValueGroupContract::new(
-                    "results",
-                    result_arity,
-                    TypeConstraint::Any,
-                )
-                .expect("result group must be valid"),
+                ValueGroupContract::new("results", result_arity, TypeConstraint::Any)
+                    .expect("result group must be valid"),
             ]
         };
 
-        let definition =
-            operation_definition(operand_arity, result_arity);
+        let definition = operation_definition(operand_arity, result_arity);
 
         OperationContract::new(
             definition,
@@ -683,12 +593,7 @@ mod tests {
 
     #[test]
     fn builds_a_minimal_operation() {
-        let schema = contract(
-            zero_arity(),
-            zero_arity(),
-            Vec::new(),
-            Vec::new(),
-        );
+        let schema = contract(zero_arity(), zero_arity(), Vec::new(), Vec::new());
 
         let operation = OperationBuilder::new(operation_id(1), &schema)
             .build()
@@ -704,27 +609,16 @@ mod tests {
 
     #[test]
     fn rejects_missing_required_operands() {
-        let schema = contract(
-            exactly_one(),
-            zero_arity(),
-            Vec::new(),
-            Vec::new(),
-        );
+        let schema = contract(exactly_one(), zero_arity(), Vec::new(), Vec::new());
 
-        let result =
-            OperationBuilder::new(operation_id(1), &schema).build();
+        let result = OperationBuilder::new(operation_id(1), &schema).build();
 
         assert!(result.is_err());
     }
 
     #[test]
     fn accepts_an_operand_when_the_schema_requires_one() {
-        let schema = contract(
-            exactly_one(),
-            zero_arity(),
-            Vec::new(),
-            Vec::new(),
-        );
+        let schema = contract(exactly_one(), zero_arity(), Vec::new(), Vec::new());
 
         let mut builder = OperationBuilder::new(operation_id(1), &schema);
         builder.add_operand(value_id(10));
@@ -736,23 +630,13 @@ mod tests {
 
     #[test]
     fn rejects_undeclared_attributes() {
-        let schema = contract(
-            zero_arity(),
-            zero_arity(),
-            Vec::new(),
-            Vec::new(),
-        );
+        let schema = contract(zero_arity(), zero_arity(), Vec::new(), Vec::new());
 
         let mut builder = OperationBuilder::new(operation_id(1), &schema);
 
-        assert!(
-            builder
-                .add_attribute(
-                    "undeclared",
-                    OperationAttributeValue::Boolean(true),
-                )
-                .is_err()
-        );
+        assert!(builder
+            .add_attribute("undeclared", OperationAttributeValue::Boolean(true),)
+            .is_err());
     }
 
     #[test]
@@ -765,23 +649,16 @@ mod tests {
         )
         .expect("attribute contract must be valid");
 
-        let schema = contract(
-            zero_arity(),
-            zero_arity(),
-            vec![attribute],
-            Vec::new(),
-        );
+        let schema = contract(zero_arity(), zero_arity(), vec![attribute], Vec::new());
 
         let mut builder = OperationBuilder::new(operation_id(1), &schema);
 
-        assert!(
-            builder
-                .add_attribute(
-                    "enabled",
-                    OperationAttributeValue::String("true".to_owned()),
-                )
-                .is_err()
-        );
+        assert!(builder
+            .add_attribute(
+                "enabled",
+                OperationAttributeValue::String("true".to_owned()),
+            )
+            .is_err());
 
         // A rejected insertion must not mutate the builder.
         assert_eq!(builder.attribute_count(), 0);
@@ -797,18 +674,11 @@ mod tests {
         )
         .expect("attribute contract must be valid");
 
-        let schema = contract(
-            zero_arity(),
-            zero_arity(),
-            vec![attribute],
-            Vec::new(),
-        );
+        let schema = contract(zero_arity(), zero_arity(), vec![attribute], Vec::new());
 
-        assert!(
-            OperationBuilder::new(operation_id(1), &schema)
-                .build()
-                .is_err()
-        );
+        assert!(OperationBuilder::new(operation_id(1), &schema)
+            .build()
+            .is_err());
     }
 
     #[test]
@@ -817,20 +687,10 @@ mod tests {
             zero_arity(),
             zero_arity(),
             vec![
-                AttributeContract::new(
-                    "alpha",
-                    AttributeKind::Boolean,
-                    true,
-                    "First flag",
-                )
-                .expect("valid attribute"),
-                AttributeContract::new(
-                    "beta",
-                    AttributeKind::Boolean,
-                    true,
-                    "Second flag",
-                )
-                .expect("valid attribute"),
+                AttributeContract::new("alpha", AttributeKind::Boolean, true, "First flag")
+                    .expect("valid attribute"),
+                AttributeContract::new("beta", AttributeKind::Boolean, true, "Second flag")
+                    .expect("valid attribute"),
             ],
             Vec::new(),
         );
@@ -845,8 +705,7 @@ mod tests {
 
         let operation = builder.build().expect("attributes should validate");
 
-        let names: Vec<&str> =
-            operation.attributes().keys().map(String::as_str).collect();
+        let names: Vec<&str> = operation.attributes().keys().map(String::as_str).collect();
 
         assert_eq!(names, vec!["alpha", "beta"]);
     }
@@ -861,11 +720,10 @@ mod tests {
         );
 
         let mut builder = OperationBuilder::new(operation_id(1), &schema);
-        builder
-            .add_results([
-                OperationResult::new(value_id(10), type_id(1)),
-                OperationResult::new(value_id(10), type_id(1)),
-            ]);
+        builder.add_results([
+            OperationResult::new(value_id(10), type_id(1)),
+            OperationResult::new(value_id(10), type_id(1)),
+        ]);
 
         assert!(builder.build().is_err());
     }
@@ -912,11 +770,9 @@ mod tests {
             vec![region_contract],
         );
 
-        assert!(
-            OperationBuilder::new(operation_id(1), &schema)
-                .build()
-                .is_err()
-        );
+        assert!(OperationBuilder::new(operation_id(1), &schema)
+            .build()
+            .is_err());
     }
 
     #[test]
@@ -948,12 +804,7 @@ mod tests {
         )
         .expect("attribute contract must be valid");
 
-        let schema = contract(
-            zero_arity(),
-            zero_arity(),
-            vec![attribute],
-            Vec::new(),
-        );
+        let schema = contract(zero_arity(), zero_arity(), vec![attribute], Vec::new());
 
         let mut builder = OperationBuilder::new(operation_id(1), &schema);
 
@@ -961,14 +812,9 @@ mod tests {
             .add_attribute("enabled", OperationAttributeValue::Boolean(true))
             .expect("first insertion should succeed");
 
-        assert!(
-            builder
-                .add_attribute(
-                    "enabled",
-                    OperationAttributeValue::Boolean(false),
-                )
-                .is_err()
-        );
+        assert!(builder
+            .add_attribute("enabled", OperationAttributeValue::Boolean(false),)
+            .is_err());
 
         assert_eq!(builder.attribute_count(), 1);
     }

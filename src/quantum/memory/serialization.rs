@@ -200,8 +200,7 @@ use std::fmt;
 // =============================================================================
 
 /// Stable identifier for the quantum-memory serialization format.
-pub const MEMORY_SERIALIZATION_SCHEMA_ID: &str =
-    "zamani.quantum.memory.serialization";
+pub const MEMORY_SERIALIZATION_SCHEMA_ID: &str = "zamani.quantum.memory.serialization";
 
 /// Major version of the memory serialization envelope.
 ///
@@ -213,10 +212,7 @@ pub const MEMORY_SERIALIZATION_MINOR: u16 = 0;
 
 /// Current format version.
 pub const MEMORY_SERIALIZATION_VERSION: SerializationVersion =
-    SerializationVersion::new(
-        MEMORY_SERIALIZATION_MAJOR,
-        MEMORY_SERIALIZATION_MINOR,
-    );
+    SerializationVersion::new(MEMORY_SERIALIZATION_MAJOR, MEMORY_SERIALIZATION_MINOR);
 
 /// Four-byte binary magic value.
 pub const MEMORY_SERIALIZATION_MAGIC: [u8; 4] = *b"ZQMS";
@@ -272,18 +268,7 @@ pub const DEFAULT_MAX_JSON_DEPTH: usize = 64;
 // =============================================================================
 
 /// Semantic serialization-format version.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct SerializationVersion {
     /// Major version.
     pub major: u16,
@@ -308,8 +293,7 @@ impl SerializationVersion {
 
     /// Returns whether this is exactly the current version.
     pub const fn is_current(self) -> bool {
-        self.major == Self::CURRENT.major
-            && self.minor == Self::CURRENT.minor
+        self.major == Self::CURRENT.major && self.minor == Self::CURRENT.minor
     }
 }
 
@@ -448,16 +432,7 @@ impl SerializedStorageLocation {
 // =============================================================================
 
 /// Numeric precision associated with the payload.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SerializedPrecision {
     /// IEEE-754 binary32 components.
     F32,
@@ -477,16 +452,7 @@ pub enum SerializedPrecision {
 // =============================================================================
 
 /// Byte order declared for the payload.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SerializedEndianness {
     /// Little endian.
     Little,
@@ -511,15 +477,7 @@ impl SerializedEndianness {
 // =============================================================================
 
 /// Encoding of the opaque semantic payload.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PayloadEncoding {
     /// Raw bytes owned by the representation provider.
     Raw,
@@ -572,16 +530,7 @@ impl PayloadEncoding {
 // =============================================================================
 
 /// Integrity algorithm.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum IntegrityAlgorithm {
     /// No digest.
     None,
@@ -744,11 +693,7 @@ impl SerializationMetadata {
             MAX_METADATA_KEY_LENGTH,
         )?;
 
-        validate_optional_text(
-            self.provider.as_deref(),
-            "provider",
-            MAX_IDENTIFIER_LENGTH,
-        )?;
+        validate_optional_text(self.provider.as_deref(), "provider", MAX_IDENTIFIER_LENGTH)?;
 
         validate_optional_text(
             self.provider_version.as_deref(),
@@ -784,8 +729,7 @@ impl SerializationMetadata {
 
             if entry.key.chars().any(|c| c.is_control()) {
                 return Err(SerializationError::InvalidMetadata {
-                    message: "metadata key contains a control character"
-                        .to_owned(),
+                    message: "metadata key contains a control character".to_owned(),
                 });
             }
         }
@@ -874,18 +818,9 @@ impl MemorySerializationEnvelope {
 
         validate_schema_id(&document_schema_id)?;
         validate_document_version(document_schema_version)?;
-        validate_identifier(
-            &representation.identifier()?,
-            "representation",
-        )?;
-        validate_identifier(
-            &storage_location.identifier()?,
-            "storage location",
-        )?;
-        validate_identifier(
-            &payload_encoding.identifier()?,
-            "payload encoding",
-        )?;
+        validate_identifier(&representation.identifier()?, "representation")?;
+        validate_identifier(&storage_location.identifier()?, "storage location")?;
+        validate_identifier(&payload_encoding.identifier()?, "payload encoding")?;
         metadata.validate()?;
 
         options.validate()?;
@@ -897,8 +832,8 @@ impl MemorySerializationEnvelope {
             });
         }
 
-        let payload_length = u64::try_from(payload.len())
-            .map_err(|_| SerializationError::LengthOverflow)?;
+        let payload_length =
+            u64::try_from(payload.len()).map_err(|_| SerializationError::LengthOverflow)?;
 
         let payload_integrity = if options.include_integrity {
             Integrity::sha256(&payload)
@@ -931,16 +866,11 @@ impl MemorySerializationEnvelope {
     }
 
     /// Validates the complete envelope.
-    pub fn validate(
-        &self,
-        options: &SerializationOptions,
-    ) -> Result<(), SerializationError> {
+    pub fn validate(&self, options: &SerializationOptions) -> Result<(), SerializationError> {
         options.validate()?;
 
         if self.magic != MEMORY_SERIALIZATION_MAGIC {
-            return Err(SerializationError::InvalidMagic {
-                actual: self.magic,
-            });
+            return Err(SerializationError::InvalidMagic { actual: self.magic });
         }
 
         if !self.format_version.supported_major() {
@@ -967,8 +897,8 @@ impl MemorySerializationEnvelope {
             });
         }
 
-        let actual_length = u64::try_from(self.payload.len())
-            .map_err(|_| SerializationError::LengthOverflow)?;
+        let actual_length =
+            u64::try_from(self.payload.len()).map_err(|_| SerializationError::LengthOverflow)?;
 
         if actual_length != self.payload_length {
             return Err(SerializationError::PayloadLengthMismatch {
@@ -988,8 +918,7 @@ impl MemorySerializationEnvelope {
         self.payload_integrity.validate()?;
 
         if options.include_integrity {
-            if self.payload_integrity.algorithm != IntegrityAlgorithm::Sha256
-            {
+            if self.payload_integrity.algorithm != IntegrityAlgorithm::Sha256 {
                 return Err(SerializationError::IntegrityRequired);
             }
 
@@ -1122,17 +1051,15 @@ pub fn serialize_envelope(
     options.validate()?;
     envelope.validate(&options)?;
 
-    let value = serde_json::to_value(envelope)
-        .map_err(|error| SerializationError::Serialize {
-            message: error.to_string(),
-        })?;
+    let value = serde_json::to_value(envelope).map_err(|error| SerializationError::Serialize {
+        message: error.to_string(),
+    })?;
 
     let canonical = canonicalize_json(value);
 
-    let bytes = serde_json::to_vec(&canonical)
-        .map_err(|error| SerializationError::Serialize {
-            message: error.to_string(),
-        })?;
+    let bytes = serde_json::to_vec(&canonical).map_err(|error| SerializationError::Serialize {
+        message: error.to_string(),
+    })?;
 
     if bytes.len() > options.max_document_bytes {
         return Err(SerializationError::DocumentTooLarge {
@@ -1166,19 +1093,15 @@ pub fn deserialize_envelope(
     }
 
     let value: Value =
-        serde_json::from_slice(bytes).map_err(|error| {
-            SerializationError::Deserialize {
-                message: error.to_string(),
-            }
+        serde_json::from_slice(bytes).map_err(|error| SerializationError::Deserialize {
+            message: error.to_string(),
         })?;
 
     validate_json_depth(&value, options.max_json_depth)?;
 
     let envelope: MemorySerializationEnvelope =
-        serde_json::from_value(value).map_err(|error| {
-            SerializationError::Deserialize {
-                message: error.to_string(),
-            }
+        serde_json::from_value(value).map_err(|error| SerializationError::Deserialize {
+            message: error.to_string(),
         })?;
 
     envelope.validate(&options)?;
@@ -1205,10 +1128,8 @@ pub fn serialize_document<T: Serialize>(
     options: SerializationOptions,
 ) -> Result<Vec<u8>, SerializationError> {
     let payload_value =
-        serde_json::to_value(document).map_err(|error| {
-            SerializationError::Serialize {
-                message: error.to_string(),
-            }
+        serde_json::to_value(document).map_err(|error| SerializationError::Serialize {
+            message: error.to_string(),
         })?;
 
     validate_json_depth(&payload_value, options.max_json_depth)?;
@@ -1216,10 +1137,8 @@ pub fn serialize_document<T: Serialize>(
     let canonical_payload = canonicalize_json(payload_value);
 
     let payload =
-        serde_json::to_vec(&canonical_payload).map_err(|error| {
-            SerializationError::Serialize {
-                message: error.to_string(),
-            }
+        serde_json::to_vec(&canonical_payload).map_err(|error| SerializationError::Serialize {
+            message: error.to_string(),
         })?;
 
     if payload.len() > options.max_payload_bytes {
@@ -1277,19 +1196,16 @@ pub fn deserialize_document<T: DeserializeOwned>(
         });
     }
 
-    let value: Value =
-        serde_json::from_slice(&envelope.payload).map_err(|error| {
-            SerializationError::Deserialize {
-                message: error.to_string(),
-            }
-        })?;
-
-    validate_json_depth(&value, options.max_json_depth)?;
-
-    serde_json::from_value(value).map_err(|error| {
+    let value: Value = serde_json::from_slice(&envelope.payload).map_err(|error| {
         SerializationError::Deserialize {
             message: error.to_string(),
         }
+    })?;
+
+    validate_json_depth(&value, options.max_json_depth)?;
+
+    serde_json::from_value(value).map_err(|error| SerializationError::Deserialize {
+        message: error.to_string(),
     })
 }
 
@@ -1356,8 +1272,7 @@ pub fn check_version_compatibility(
 pub fn canonicalize_json(value: Value) -> Value {
     match value {
         Value::Object(object) => {
-            let mut entries: Vec<(String, Value)> =
-                object.into_iter().collect();
+            let mut entries: Vec<(String, Value)> = object.into_iter().collect();
 
             entries.sort_by(|left, right| left.0.cmp(&right.0));
 
@@ -1370,12 +1285,7 @@ pub fn canonicalize_json(value: Value) -> Value {
             Value::Object(canonical)
         }
 
-        Value::Array(values) => Value::Array(
-            values
-                .into_iter()
-                .map(canonicalize_json)
-                .collect(),
-        ),
+        Value::Array(values) => Value::Array(values.into_iter().map(canonicalize_json).collect()),
 
         other => other,
     }
@@ -1387,20 +1297,15 @@ pub fn fingerprint_json(value: &Value) -> Result<Vec<u8>, SerializationError> {
 
     let canonical = canonicalize_json(value);
 
-    let bytes =
-        serde_json::to_vec(&canonical).map_err(|error| {
-            SerializationError::Serialize {
-                message: error.to_string(),
-            }
-        })?;
+    let bytes = serde_json::to_vec(&canonical).map_err(|error| SerializationError::Serialize {
+        message: error.to_string(),
+    })?;
 
     Ok(sha256(&bytes))
 }
 
 /// Calculates a hexadecimal fingerprint of a JSON value.
-pub fn fingerprint_json_hex(
-    value: &Value,
-) -> Result<String, SerializationError> {
+pub fn fingerprint_json_hex(value: &Value) -> Result<String, SerializationError> {
     Ok(hex_encode(&fingerprint_json(value)?))
 }
 
@@ -1412,10 +1317,7 @@ pub fn fingerprint_json_hex(
 ///
 /// This is intentionally applied to representation payloads serialized as
 /// JSON. Raw binary payloads do not require JSON-depth validation.
-pub fn validate_json_depth(
-    value: &Value,
-    maximum: usize,
-) -> Result<(), SerializationError> {
+pub fn validate_json_depth(value: &Value, maximum: usize) -> Result<(), SerializationError> {
     if maximum == 0 {
         return Err(SerializationError::InvalidLimit {
             field: "max_json_depth",
@@ -1453,8 +1355,7 @@ fn validate_json_depth_inner(
             for (key, value) in object {
                 if key.len() > MAX_METADATA_KEY_LENGTH {
                     return Err(SerializationError::InvalidMetadata {
-                        message: "JSON object key exceeds maximum length"
-                            .to_owned(),
+                        message: "JSON object key exceeds maximum length".to_owned(),
                     });
                 }
 
@@ -1485,9 +1386,7 @@ fn validate_schema_id(value: &str) -> Result<(), SerializationError> {
     }
 
     if value.chars().any(|character| {
-        character.is_control()
-            || character.is_whitespace()
-            || matches!(character, '"' | '\\')
+        character.is_control() || character.is_whitespace() || matches!(character, '"' | '\\')
     }) {
         return Err(SerializationError::InvalidSchemaId);
     }
@@ -1495,22 +1394,15 @@ fn validate_schema_id(value: &str) -> Result<(), SerializationError> {
     Ok(())
 }
 
-fn validate_document_version(
-    version: u16,
-) -> Result<(), SerializationError> {
+fn validate_document_version(version: u16) -> Result<(), SerializationError> {
     if version > MAX_DOCUMENT_SCHEMA_VERSION {
-        return Err(SerializationError::InvalidDocumentVersion {
-            version,
-        });
+        return Err(SerializationError::InvalidDocumentVersion { version });
     }
 
     Ok(())
 }
 
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> Result<(), SerializationError> {
+fn validate_identifier(value: &str, field: &'static str) -> Result<(), SerializationError> {
     if value.is_empty() {
         return Err(SerializationError::EmptyIdentifier { field });
     }
@@ -1523,9 +1415,10 @@ fn validate_identifier(
         });
     }
 
-    if value.chars().any(|character| {
-        character.is_control() || character.is_whitespace()
-    }) {
+    if value
+        .chars()
+        .any(|character| character.is_control() || character.is_whitespace())
+    {
         return Err(SerializationError::InvalidIdentifier { field });
     }
 
@@ -1793,9 +1686,7 @@ pub enum SerializationError {
 impl fmt::Display for SerializationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyDocument => {
-                f.write_str("serialization document is empty")
-            }
+            Self::EmptyDocument => f.write_str("serialization document is empty"),
 
             Self::InvalidMagic { actual } => {
                 write!(
@@ -1824,9 +1715,7 @@ impl fmt::Display for SerializationError {
                 )
             }
 
-            Self::EmptySchemaId => {
-                f.write_str("schema identifier cannot be empty")
-            }
+            Self::EmptySchemaId => f.write_str("schema identifier cannot be empty"),
 
             Self::SchemaIdTooLong { length, maximum } => {
                 write!(
@@ -1835,9 +1724,7 @@ impl fmt::Display for SerializationError {
                 )
             }
 
-            Self::InvalidSchemaId => {
-                f.write_str("schema identifier contains invalid characters")
-            }
+            Self::InvalidSchemaId => f.write_str("schema identifier contains invalid characters"),
 
             Self::InvalidDocumentVersion { version } => {
                 write!(f, "invalid document schema version {version}")
@@ -1885,10 +1772,7 @@ impl fmt::Display for SerializationError {
                 length,
                 maximum,
             } => {
-                write!(
-                    f,
-                    "{field} contains {length} bytes; maximum is {maximum}"
-                )
+                write!(f, "{field} contains {length} bytes; maximum is {maximum}")
             }
 
             Self::InvalidLimit { field } => {
@@ -1896,10 +1780,7 @@ impl fmt::Display for SerializationError {
             }
 
             Self::InvalidLimitRelation { field, maximum } => {
-                write!(
-                    f,
-                    "serialization limit {field} exceeds {maximum}"
-                )
+                write!(f, "serialization limit {field} exceeds {maximum}")
             }
 
             Self::DocumentTooLarge { size, maximum } => {
@@ -1923,17 +1804,13 @@ impl fmt::Display for SerializationError {
                 )
             }
 
-            Self::LengthOverflow => {
-                f.write_str("serialization length calculation overflowed")
-            }
+            Self::LengthOverflow => f.write_str("serialization length calculation overflowed"),
 
             Self::QuantityOverflow { field } => {
                 write!(f, "serialization quantity overflow in {field}")
             }
 
-            Self::IntegrityRequired => {
-                f.write_str("SHA-256 payload integrity is required")
-            }
+            Self::IntegrityRequired => f.write_str("SHA-256 payload integrity is required"),
 
             Self::InvalidIntegrityLength { expected, actual } => {
                 write!(
@@ -1950,10 +1827,7 @@ impl fmt::Display for SerializationError {
             }
 
             Self::JsonDepthExceeded { maximum } => {
-                write!(
-                    f,
-                    "JSON nesting exceeds maximum depth {maximum}"
-                )
+                write!(f, "JSON nesting exceeds maximum depth {maximum}")
             }
 
             Self::Serialize { message } => {
@@ -2028,15 +1902,12 @@ mod tests {
         let options = SerializationOptions::production();
         let envelope = test_envelope();
 
-        let first =
-            serialize_envelope(&envelope, options).expect("serialize");
-        let second =
-            serialize_envelope(&envelope, options).expect("serialize");
+        let first = serialize_envelope(&envelope, options).expect("serialize");
+        let second = serialize_envelope(&envelope, options).expect("serialize");
 
         assert_eq!(first, second);
 
-        let decoded =
-            deserialize_envelope(&first, options).expect("deserialize");
+        let decoded = deserialize_envelope(&first, options).expect("deserialize");
 
         assert_eq!(decoded, envelope);
     }
@@ -2046,14 +1917,11 @@ mod tests {
         let options = SerializationOptions::production();
         let envelope = test_envelope();
 
-        let mut encoded =
-            serialize_envelope(&envelope, options).expect("serialize");
+        let mut encoded = serialize_envelope(&envelope, options).expect("serialize");
 
         // Change one byte in the encoded document without changing its
         // declared digest.
-        if let Some(position) =
-            encoded.iter().position(|byte| *byte == b'q')
-        {
+        if let Some(position) = encoded.iter().position(|byte| *byte == b'q') {
             encoded[position] = b'x';
         }
 
@@ -2066,11 +1934,9 @@ mod tests {
     fn payload_length_is_verified() {
         let mut envelope = test_envelope();
 
-        envelope.payload_length =
-            envelope.payload_length.saturating_add(1);
+        envelope.payload_length = envelope.payload_length.saturating_add(1);
 
-        let result =
-            envelope.validate(&SerializationOptions::production());
+        let result = envelope.validate(&SerializationOptions::production());
 
         assert!(matches!(
             result,
@@ -2138,13 +2004,12 @@ mod tests {
         )
         .expect("serialize");
 
-        let result: Result<TestState, SerializationError> =
-            deserialize_document(
-                &bytes,
-                "zamani.quantum.memory.other.state",
-                1,
-                SerializationOptions::production(),
-            );
+        let result: Result<TestState, SerializationError> = deserialize_document(
+            &bytes,
+            "zamani.quantum.memory.other.state",
+            1,
+            SerializationOptions::production(),
+        );
 
         assert!(matches!(
             result,
@@ -2175,13 +2040,12 @@ mod tests {
         )
         .expect("serialize");
 
-        let result: Result<TestState, SerializationError> =
-            deserialize_document(
-                &bytes,
-                "zamani.quantum.memory.test.state",
-                2,
-                SerializationOptions::production(),
-            );
+        let result: Result<TestState, SerializationError> = deserialize_document(
+            &bytes,
+            "zamani.quantum.memory.test.state",
+            2,
+            SerializationOptions::production(),
+        );
 
         assert!(matches!(
             result,
@@ -2226,13 +2090,9 @@ mod tests {
 
         let canonical = canonicalize_json(value);
 
-        let encoded =
-            serde_json::to_vec(&canonical).expect("encode canonical JSON");
+        let encoded = serde_json::to_vec(&canonical).expect("encode canonical JSON");
 
-        assert_eq!(
-            encoded,
-            br#"{"a":{"a":3,"z":2},"z":1}"#
-        );
+        assert_eq!(encoded, br#"{"a":{"a":3,"z":2},"z":1}"#);
     }
 
     #[test]
@@ -2247,9 +2107,7 @@ mod tests {
             }
         });
 
-        assert!(
-            validate_json_depth(&value, 2).is_err()
-        );
+        assert!(validate_json_depth(&value, 2).is_err());
     }
 
     #[test]

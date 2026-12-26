@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -133,26 +132,16 @@ pub type CfgResult<T> = Result<T, CfgError>;
 #[non_exhaustive]
 pub enum CfgError {
     /// The region failed its local validation contract.
-    InvalidRegion {
-        region: RegionId,
-        reason: String,
-    },
+    InvalidRegion { region: RegionId, reason: String },
 
     /// The supplied region is not a control-flow region.
-    NotControlFlowRegion {
-        region: RegionId,
-    },
+    NotControlFlowRegion { region: RegionId },
 
     /// A region references a block absent from the supplied block view.
-    MissingRegionBlock {
-        region: RegionId,
-        block: BlockId,
-    },
+    MissingRegionBlock { region: RegionId, block: BlockId },
 
     /// A block identity occurs more than once in the supplied block view.
-    DuplicateBlockId {
-        block: BlockId,
-    },
+    DuplicateBlockId { block: BlockId },
 
     /// A block does not identify the region that claims it.
     BlockRegionMismatch {
@@ -162,21 +151,13 @@ pub enum CfgError {
     },
 
     /// A supplied block has invalid local structure.
-    InvalidBlock {
-        block: BlockId,
-        reason: String,
-    },
+    InvalidBlock { block: BlockId, reason: String },
 
     /// A block is still in its construction state.
-    OpenTerminator {
-        block: BlockId,
-    },
+    OpenTerminator { block: BlockId },
 
     /// A terminator failed its local validation contract.
-    InvalidTerminator {
-        block: BlockId,
-        reason: String,
-    },
+    InvalidTerminator { block: BlockId, reason: String },
 
     /// An edge targets a block not contained in the current region.
     SuccessorOutsideRegion {
@@ -186,10 +167,7 @@ pub enum CfgError {
     },
 
     /// An edge targets a block that is not present in the supplied view.
-    MissingSuccessorTarget {
-        source: BlockId,
-        target: BlockId,
-    },
+    MissingSuccessorTarget { source: BlockId, target: BlockId },
 
     /// A successor targets a block whose declared parent is inconsistent.
     SuccessorRegionMismatch {
@@ -200,15 +178,10 @@ pub enum CfgError {
     },
 
     /// An explicitly supplied entry block is not part of this CFG.
-    InvalidEntry {
-        region: RegionId,
-        entry: BlockId,
-    },
+    InvalidEntry { region: RegionId, entry: BlockId },
 
     /// A fallible vector reservation failed.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 
     /// The edge count cannot be represented by the platform's indexing type.
     EdgeIndexExhausted,
@@ -273,10 +246,7 @@ impl fmt::Display for CfgError {
                 source,
                 target,
                 region,
-            } => write!(
-                f,
-                "edge {source} -> {target} leaves region {region}"
-            ),
+            } => write!(f, "edge {source} -> {target} leaves region {region}"),
             Self::MissingSuccessorTarget { source, target } => {
                 write!(f, "edge {source} -> {target} targets a missing block")
             }
@@ -460,12 +430,13 @@ impl ControlFlowGraph {
                 });
             }
 
-            let block = by_id.get(&block_id).copied().ok_or(
-                CfgError::MissingRegionBlock {
+            let block = by_id
+                .get(&block_id)
+                .copied()
+                .ok_or(CfgError::MissingRegionBlock {
                     region: region.id(),
                     block: block_id,
-                },
-            )?;
+                })?;
 
             if block.parent_region() != Some(region.id()) {
                 return Err(CfgError::BlockRegionMismatch {
@@ -484,12 +455,13 @@ impl ControlFlowGraph {
                 return Err(CfgError::OpenTerminator { block: block_id });
             }
 
-            block.terminator().validate().map_err(|error| {
-                CfgError::InvalidTerminator {
+            block
+                .terminator()
+                .validate()
+                .map_err(|error| CfgError::InvalidTerminator {
                     block: block_id,
                     reason: error.to_string(),
-                }
-            })?;
+                })?;
         }
 
         if let Some(entry_id) = entry {
@@ -545,20 +517,18 @@ impl ControlFlowGraph {
                 let target_id = successor.target();
 
                 if !membership.contains(&target_id) {
-                    pending_error = Some(
-                        if by_id.contains_key(&target_id) {
-                            CfgError::SuccessorOutsideRegion {
-                                source: source_id,
-                                target: target_id,
-                                region: region.id(),
-                            }
-                        } else {
-                            CfgError::MissingSuccessorTarget {
-                                source: source_id,
-                                target: target_id,
-                            }
-                        },
-                    );
+                    pending_error = Some(if by_id.contains_key(&target_id) {
+                        CfgError::SuccessorOutsideRegion {
+                            source: source_id,
+                            target: target_id,
+                            region: region.id(),
+                        }
+                    } else {
+                        CfgError::MissingSuccessorTarget {
+                            source: source_id,
+                            target: target_id,
+                        }
+                    });
                     return;
                 }
 
@@ -712,10 +682,7 @@ impl ControlFlowGraph {
     }
 
     /// Iterate over outgoing edges in the terminator's declared order.
-    pub fn successors(
-        &self,
-        block: BlockId,
-    ) -> impl Iterator<Item = &CfgEdge> + '_ {
+    pub fn successors(&self, block: BlockId) -> impl Iterator<Item = &CfgEdge> + '_ {
         self.nodes
             .get(&block)
             .into_iter()
@@ -724,10 +691,7 @@ impl ControlFlowGraph {
     }
 
     /// Iterate over incoming edges in graph construction order.
-    pub fn predecessors(
-        &self,
-        block: BlockId,
-    ) -> impl Iterator<Item = &CfgEdge> + '_ {
+    pub fn predecessors(&self, block: BlockId) -> impl Iterator<Item = &CfgEdge> + '_ {
         self.nodes
             .get(&block)
             .into_iter()
@@ -743,16 +707,12 @@ impl ControlFlowGraph {
     pub fn reachable_from_entry(&self) -> CfgResult<BTreeSet<BlockId>> {
         let entry = self.entry.ok_or(CfgError::InvalidEntry {
             region: self.region,
-            entry: self
-                .block_order
-                .first()
-                .copied()
-                .unwrap_or_else(|| {
-                    // This value is never observed as a successful result.
-                    // Empty and entry-less graphs have no meaningful entry.
-                    // The branch below returns before using it.
-                    self.region_entry_sentinel()
-                }),
+            entry: self.block_order.first().copied().unwrap_or_else(|| {
+                // This value is never observed as a successful result.
+                // Empty and entry-less graphs have no meaningful entry.
+                // The branch below returns before using it.
+                self.region_entry_sentinel()
+            }),
         })?;
 
         let mut reachable = BTreeSet::new();
@@ -771,11 +731,11 @@ impl ControlFlowGraph {
             }
 
             if let Some(node) = self.nodes.get(&current) {
-                pending
-                    .try_reserve(node.successors.len())
-                    .map_err(|_| CfgError::AllocationFailure {
+                pending.try_reserve(node.successors.len()).map_err(|_| {
+                    CfgError::AllocationFailure {
                         collection: "reachability worklist",
-                    })?;
+                    }
+                })?;
 
                 for edge_index in node.successors.iter().rev() {
                     if let Some(edge) = self.edges.get(*edge_index) {

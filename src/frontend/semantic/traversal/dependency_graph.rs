@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -88,9 +87,7 @@ pub enum DependencyGraphError {
 impl fmt::Display for DependencyGraphError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EdgeCountOverflow => {
-                f.write_str("dependency graph edge count overflow")
-            }
+            Self::EdgeCountOverflow => f.write_str("dependency graph edge count overflow"),
             Self::EdgeCountUnderflow => {
                 f.write_str("dependency graph edge count invariant underflow")
             }
@@ -203,10 +200,7 @@ where
     /// The returned map is read-only and ordered. A missing vertex returns
     /// `None`; an existing vertex without dependencies returns an empty map.
     #[must_use]
-    pub fn dependencies_of(
-        &self,
-        dependent: &N,
-    ) -> Option<&BTreeMap<N, BTreeSet<K>>> {
+    pub fn dependencies_of(&self, dependent: &N) -> Option<&BTreeMap<N, BTreeSet<K>>> {
         self.dependencies.get(dependent)
     }
 
@@ -303,10 +297,7 @@ where
     /// on the removed vertex remain present but no longer have that edge;
     /// callers performing incremental analysis must invalidate those
     /// dependents before trusting prior semantic results.
-    pub fn remove_node(
-        &mut self,
-        node: &N,
-    ) -> Result<bool, DependencyGraphError> {
+    pub fn remove_node(&mut self, node: &N) -> Result<bool, DependencyGraphError> {
         let Some(outgoing) = self.dependencies.get(node) else {
             return Ok(false);
         };
@@ -388,9 +379,7 @@ where
 
         let mut ready: BTreeSet<N> = remaining_dependency_count
             .iter()
-            .filter_map(|(node, count)| {
-                (*count == 0).then_some(node.clone())
-            })
+            .filter_map(|(node, count)| (*count == 0).then_some(node.clone()))
             .collect();
 
         let mut order = Vec::with_capacity(self.node_count());
@@ -401,9 +390,7 @@ where
 
             if let Some(children) = dependents.get(&node) {
                 for dependent in children {
-                    if let Some(count) =
-                        remaining_dependency_count.get_mut(dependent)
-                    {
+                    if let Some(count) = remaining_dependency_count.get_mut(dependent) {
                         // A zero count here would indicate a broken internal
                         // invariant. Avoid underflow even in that situation.
                         if *count == 0 {
@@ -459,8 +446,7 @@ where
 
             visited.insert(root.clone());
             let root_neighbors = adjacency.get(root).cloned().unwrap_or_default();
-            let mut stack: Vec<(N, Vec<N>, usize)> =
-                vec![(root.clone(), root_neighbors, 0)];
+            let mut stack: Vec<(N, Vec<N>, usize)> = vec![(root.clone(), root_neighbors, 0)];
 
             while let Some((node, neighbors, next_index)) = stack.last_mut() {
                 if *next_index < neighbors.len() {
@@ -468,16 +454,12 @@ where
                     *next_index += 1;
 
                     if visited.insert(neighbor.clone()) {
-                        let next_neighbors = adjacency
-                            .get(&neighbor)
-                            .cloned()
-                            .unwrap_or_default();
+                        let next_neighbors = adjacency.get(&neighbor).cloned().unwrap_or_default();
 
                         stack.push((neighbor, next_neighbors, 0));
                     }
                 } else {
-                    let (finished, _, _) =
-                        stack.pop().expect("nonempty DFS stack");
+                    let (finished, _, _) = stack.pop().expect("nonempty DFS stack");
                     finish_order.push(finished);
                 }
             }
@@ -602,10 +584,7 @@ mod tests {
         let result = graph.topological_order();
 
         assert!(result.complete);
-        assert_eq!(
-            result.order,
-            vec!["declaration", "type", "function"]
-        );
+        assert_eq!(result.order, vec!["declaration", "type", "function"]);
     }
 
     #[test]
@@ -615,24 +594,15 @@ mod tests {
         graph.add_node("a");
         graph.add_node("m");
 
-        assert_eq!(
-            graph.topological_order().order,
-            vec!["a", "m", "z"]
-        );
+        assert_eq!(graph.topological_order().order, vec!["a", "m", "z"]);
     }
 
     #[test]
     fn duplicate_typed_edges_are_idempotent() {
         let mut graph = Graph::new();
 
-        assert_eq!(
-            graph.add_dependency("f", "t", "type").unwrap(),
-            true
-        );
-        assert_eq!(
-            graph.add_dependency("f", "t", "type").unwrap(),
-            false
-        );
+        assert_eq!(graph.add_dependency("f", "t", "type").unwrap(), true);
+        assert_eq!(graph.add_dependency("f", "t", "type").unwrap(), false);
         assert_eq!(graph.node_count(), 2);
         assert_eq!(graph.edge_count(), 1);
     }
@@ -680,10 +650,7 @@ mod tests {
         edge(&mut graph, "y", "x", "depends");
         edge(&mut graph, "x", "y", "depends");
 
-        assert_eq!(
-            graph.cycles(),
-            vec![vec!["a", "b"], vec!["x", "y"]]
-        );
+        assert_eq!(graph.cycles(), vec![vec!["a", "b"], vec!["x", "y"]]);
     }
 
     #[test]
@@ -754,7 +721,11 @@ mod tests {
 
         assert_eq!(dependencies, vec!["a", "m", "z"]);
         assert_eq!(
-            graph.dependents_of(&"a").into_iter().copied().collect::<Vec<_>>(),
+            graph
+                .dependents_of(&"a")
+                .into_iter()
+                .copied()
+                .collect::<Vec<_>>(),
             vec!["consumer"]
         );
     }

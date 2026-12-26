@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -194,11 +193,7 @@ pub struct PassDescriptor {
 impl PassDescriptor {
     /// Construct a descriptor with conservative verification defaults.
     #[must_use]
-    pub fn new(
-        id: PassId,
-        version: PassVersion,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn new(id: PassId, version: PassVersion, description: impl Into<String>) -> Self {
         Self {
             id,
             version,
@@ -301,11 +296,7 @@ impl PassError {
 
     /// Create an error attributed to a specific pass.
     #[must_use]
-    pub fn for_pass(
-        kind: PassErrorKind,
-        pass: PassId,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn for_pass(kind: PassErrorKind, pass: PassId, message: impl Into<String>) -> Self {
         Self {
             kind,
             pass: Some(pass),
@@ -374,10 +365,7 @@ impl PassOutcome {
 
     /// Report whether the IR changed and which analyses remain valid.
     #[must_use]
-    pub fn preserving(
-        changed: bool,
-        analyses: impl IntoIterator<Item = String>,
-    ) -> Self {
+    pub fn preserving(changed: bool, analyses: impl IntoIterator<Item = String>) -> Self {
         Self {
             changed,
             preserved_analyses: analyses.into_iter().collect(),
@@ -405,9 +393,7 @@ fn is_valid_id_segment(segment: &str) -> bool {
     };
 
     first.is_ascii_alphanumeric()
-        && chars.all(|ch| {
-            ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'
-        })
+        && chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
 }
 
 fn is_valid_analysis_id(value: &str) -> bool {
@@ -499,11 +485,7 @@ mod tests {
 
     #[test]
     fn descriptor_rejects_blank_description() {
-        let descriptor = PassDescriptor::new(
-            id("core.example"),
-            PassVersion::new(1, 0, 0),
-            " \t ",
-        );
+        let descriptor = PassDescriptor::new(id("core.example"), PassVersion::new(1, 0, 0), " \t ");
 
         assert_eq!(
             descriptor.validate().unwrap_err().kind,
@@ -572,8 +554,8 @@ mod tests {
         assert_eq!(error.pass.as_ref(), Some(&pass_id));
         assert!(error.to_string().contains("core.canonicalize"));
 
-        let attached = PassError::new(PassErrorKind::PassFailed, "failure")
-            .with_pass_if_missing(&pass_id);
+        let attached =
+            PassError::new(PassErrorKind::PassFailed, "failure").with_pass_if_missing(&pass_id);
         assert_eq!(attached.pass, Some(pass_id));
     }
 
@@ -582,10 +564,8 @@ mod tests {
         assert!(!PassOutcome::unchanged().changed);
         assert!(PassOutcome::changed().changed);
 
-        let outcome = PassOutcome::preserving(
-            true,
-            ["core.cfg".to_owned(), "core.dominance".to_owned()],
-        );
+        let outcome =
+            PassOutcome::preserving(true, ["core.cfg".to_owned(), "core.dominance".to_owned()]);
 
         assert!(outcome.changed);
         assert_eq!(outcome.preserved_analyses.len(), 2);

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Per-invocation parser session for the Zamani frontend.
@@ -62,28 +61,10 @@
 
 use core::fmt;
 
-use super::checkpoint::{
-    Checkpoint,
-    CheckpointError,
-    CheckpointManager,
-    CheckpointState,
-};
-use super::diagnostics::{
-    DiagnosticCollection,
-    ParserDiagnostic,
-};
-use super::error::{
-    ParseError,
-    ParseErrorClass,
-    ParseErrorKind,
-};
-use super::limits::{
-    ParserBudget,
-    ParserLimitKind,
-    ParserLimits,
-    ParserUsage,
-    ResourceLimit,
-};
+use super::checkpoint::{Checkpoint, CheckpointError, CheckpointManager, CheckpointState};
+use super::diagnostics::{DiagnosticCollection, ParserDiagnostic};
+use super::error::{ParseError, ParseErrorClass, ParseErrorKind};
+use super::limits::{ParserBudget, ParserLimitKind, ParserLimits, ParserUsage, ResourceLimit};
 use super::token_cursor::TokenCursor;
 
 /// Errors raised by session-local state management.
@@ -93,22 +74,16 @@ use super::token_cursor::TokenCursor;
 #[non_exhaustive]
 pub enum SessionError {
     /// A nesting counter cannot be incremented without overflow.
-    NestingOverflow {
-        expression: bool,
-    },
+    NestingOverflow { expression: bool },
 
     /// A nesting counter cannot be decremented because it is already zero.
-    NestingUnderflow {
-        expression: bool,
-    },
+    NestingUnderflow { expression: bool },
 
     /// The recovery generation cannot be incremented without overflow.
     RecoveryEpochExhausted,
 
     /// The requested operation violates a session invariant.
-    InvariantViolation {
-        message: String,
-    },
+    InvariantViolation { message: String },
 
     /// A parser checkpoint operation failed.
     Checkpoint(CheckpointError),
@@ -123,20 +98,12 @@ impl fmt::Display for SessionError {
             Self::NestingOverflow { expression } => write!(
                 f,
                 "{} nesting depth cannot be incremented",
-                if *expression {
-                    "expression"
-                } else {
-                    "grammar"
-                }
+                if *expression { "expression" } else { "grammar" }
             ),
             Self::NestingUnderflow { expression } => write!(
                 f,
                 "{} nesting depth is already zero",
-                if *expression {
-                    "expression"
-                } else {
-                    "grammar"
-                }
+                if *expression { "expression" } else { "grammar" }
             ),
             Self::RecoveryEpochExhausted => {
                 f.write_str("parser recovery generation counter exhausted")
@@ -147,9 +114,7 @@ impl fmt::Display for SessionError {
             Self::Checkpoint(error) => {
                 write!(f, "parser checkpoint operation failed: {error}")
             }
-            Self::AllocationFailed => {
-                f.write_str("unable to reserve parser session storage")
-            }
+            Self::AllocationFailed => f.write_str("unable to reserve parser session storage"),
         }
     }
 }
@@ -420,9 +385,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     pub fn charge_work(&mut self, amount: usize) -> Result<(), ParseError> {
         self.budget
             .charge(ParserLimitKind::TotalWork, amount)
-            .map_err(|violation| {
-                ParseError::resource_limit(violation, Some(self.cursor.span()))
-            })
+            .map_err(|violation| ParseError::resource_limit(violation, Some(self.cursor.span())))
     }
 
     /// Charge the number of AST nodes before committing their construction.
@@ -432,9 +395,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     pub fn charge_ast_nodes(&mut self, amount: usize) -> Result<(), ParseError> {
         self.budget
             .charge(ParserLimitKind::AstNodes, amount)
-            .map_err(|violation| {
-                ParseError::resource_limit(violation, Some(self.cursor.span()))
-            })
+            .map_err(|violation| ParseError::resource_limit(violation, Some(self.cursor.span())))
     }
 
     /// Enter one grammar nesting level.
@@ -454,9 +415,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
 
         self.budget
             .observe_max(ParserLimitKind::NestingDepth, next)
-            .map_err(|violation| {
-                ParseError::resource_limit(violation, Some(self.cursor.span()))
-            })?;
+            .map_err(|violation| ParseError::resource_limit(violation, Some(self.cursor.span())))?;
 
         self.nesting_depth = next;
         Ok(())
@@ -488,9 +447,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
 
         self.budget
             .observe_max(ParserLimitKind::ExpressionDepth, next)
-            .map_err(|violation| {
-                ParseError::resource_limit(violation, Some(self.cursor.span()))
-            })?;
+            .map_err(|violation| ParseError::resource_limit(violation, Some(self.cursor.span())))?;
 
         self.expression_depth = next;
         Ok(())
@@ -510,20 +467,15 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     /// The error remains available in `errors()` even if diagnostic retention
     /// or diagnostic accounting prevents its corresponding diagnostic from
     /// being retained. Callers must inspect the returned outcome.
-    pub fn record_error(
-        &mut self,
-        error: ParseError,
-    ) -> Result<DiagnosticOutcome, ParseError> {
-        self.errors
-            .try_reserve(1)
-            .map_err(|_| {
-                ParseError::new(
-                    ParseErrorKind::InternalInvariant {
-                        message: "unable to reserve parser error storage".to_owned(),
-                    },
-                    ParseErrorClass::Internal,
-                )
-            })?;
+    pub fn record_error(&mut self, error: ParseError) -> Result<DiagnosticOutcome, ParseError> {
+        self.errors.try_reserve(1).map_err(|_| {
+            ParseError::new(
+                ParseErrorKind::InternalInvariant {
+                    message: "unable to reserve parser error storage".to_owned(),
+                },
+                ParseErrorClass::Internal,
+            )
+        })?;
 
         let class = error.class();
         self.errors.push(error.clone());
@@ -546,9 +498,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ) -> Result<DiagnosticOutcome, ParseError> {
         self.budget
             .charge(ParserLimitKind::Diagnostics, 1)
-            .map_err(|violation| {
-                ParseError::resource_limit(violation, Some(self.cursor.span()))
-            })?;
+            .map_err(|violation| ParseError::resource_limit(violation, Some(self.cursor.span())))?;
 
         let retained = self.diagnostics.push(diagnostic);
         if retained {
@@ -566,9 +516,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     pub fn record_recovery(&mut self) -> Result<(), ParseError> {
         self.budget
             .charge(ParserLimitKind::TotalWork, 1)
-            .map_err(|violation| {
-                ParseError::resource_limit(violation, Some(self.cursor.span()))
-            })?;
+            .map_err(|violation| ParseError::resource_limit(violation, Some(self.cursor.span())))?;
 
         self.recovery_count = self.recovery_count.checked_add(1).ok_or_else(|| {
             ParseError::new(
@@ -613,10 +561,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     }
 
     /// Commit the active checkpoint without restoring parser state.
-    pub fn commit_checkpoint(
-        &mut self,
-        checkpoint: Checkpoint,
-    ) -> Result<(), SessionError> {
+    pub fn commit_checkpoint(&mut self, checkpoint: Checkpoint) -> Result<(), SessionError> {
         self.checkpoints
             .commit(checkpoint)
             .map_err(SessionError::from)
@@ -629,10 +574,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// Diagnostics and recovery history are not rolled back. A grammar
     /// production must not emit speculative diagnostics before it commits.
-    pub fn rollback_checkpoint(
-        &mut self,
-        checkpoint: Checkpoint,
-    ) -> Result<(), SessionError> {
+    pub fn rollback_checkpoint(&mut self, checkpoint: Checkpoint) -> Result<(), SessionError> {
         let state = self
             .checkpoints
             .rollback(checkpoint)
@@ -805,9 +747,6 @@ mod tests {
     fn unlimited_session_has_no_explicit_source_budget() {
         let session = empty_session();
 
-        assert_eq!(
-            session.usage().get(ParserLimitKind::SourceBytes),
-            0
-        );
+        assert_eq!(session.usage().get(ParserLimitKind::SourceBytes), 0);
     }
 }

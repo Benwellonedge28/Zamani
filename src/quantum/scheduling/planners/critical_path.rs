@@ -311,23 +311,11 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use crate::quantum::ir::core::identity::OperationId;
 use crate::quantum::scheduling::context::SchedulingContext;
 use crate::quantum::scheduling::errors::{SchedulingError, SchedulingResult};
-use crate::quantum::scheduling::ir::critical_path::{
-    CriticalPathAnalyzer,
-    CriticalPathResult,
-};
+use crate::quantum::scheduling::ir::critical_path::{CriticalPathAnalyzer, CriticalPathResult};
 use crate::quantum::scheduling::result::SchedulingResult as ScheduleArtifact;
-use crate::quantum::scheduling::types::{
-    Duration,
-    OperationRef,
-    TimePoint,
-};
+use crate::quantum::scheduling::types::{Duration, OperationRef, TimePoint};
 
-use super::planner::{
-    PlannerCapabilities,
-    PlannerId,
-    PlannerMetadata,
-    SchedulingPlanner,
-};
+use super::planner::{PlannerCapabilities, PlannerId, PlannerMetadata, SchedulingPlanner};
 
 // =============================================================================
 // Planner identity
@@ -391,30 +379,21 @@ impl CriticalPathConfig {
 
     /// Enables or disables zero-duration operations.
     #[must_use]
-    pub const fn with_zero_duration(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_zero_duration(mut self, enabled: bool) -> Self {
         self.allow_zero_duration = enabled;
         self
     }
 
     /// Enables or disables non-critical resource filling.
     #[must_use]
-    pub const fn with_non_critical_fill(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_non_critical_fill(mut self, enabled: bool) -> Self {
         self.allow_non_critical_fill = enabled;
         self
     }
 
     /// Enables or disables earliest-start preference.
     #[must_use]
-    pub const fn with_earliest_start_preference(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_earliest_start_preference(mut self, enabled: bool) -> Self {
         self.prefer_earliest_start = enabled;
         self
     }
@@ -532,10 +511,7 @@ struct Candidate {
 }
 
 impl Candidate {
-    fn priority_cmp(
-        &self,
-        other: &Self,
-    ) -> Ordering {
+    fn priority_cmp(&self, other: &Self) -> Ordering {
         self.criticality
             .cmp(&other.criticality)
             .then_with(|| other.critical.cmp(&self.critical))
@@ -545,19 +521,13 @@ impl Candidate {
 }
 
 impl Ord for Candidate {
-    fn cmp(
-        &self,
-        other: &Self,
-    ) -> Ordering {
+    fn cmp(&self, other: &Self) -> Ordering {
         self.priority_cmp(other)
     }
 }
 
 impl PartialOrd for Candidate {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -580,17 +550,10 @@ struct PlanningState {
 }
 
 impl PlanningState {
-    fn new(
-        operations: impl IntoIterator<Item = OperationRef>,
-    ) -> Self {
+    fn new(operations: impl IntoIterator<Item = OperationRef>) -> Self {
         let states = operations
             .into_iter()
-            .map(|operation| {
-                (
-                    operation,
-                    OperationState::Unscheduled,
-                )
-            })
+            .map(|operation| (operation, OperationState::Unscheduled))
             .collect();
 
         Self {
@@ -600,24 +563,12 @@ impl PlanningState {
         }
     }
 
-    fn is_scheduled(
-        &self,
-        operation: OperationRef,
-    ) -> bool {
-        matches!(
-            self.states.get(&operation),
-            Some(OperationState::Scheduled)
-        )
+    fn is_scheduled(&self, operation: OperationRef) -> bool {
+        matches!(self.states.get(&operation), Some(OperationState::Scheduled))
     }
 
-    fn mark_scheduled(
-        &mut self,
-        operation: OperationRef,
-        start: TimePoint,
-        finish: TimePoint,
-    ) {
-        self.states
-            .insert(operation, OperationState::Scheduled);
+    fn mark_scheduled(&mut self, operation: OperationRef, start: TimePoint, finish: TimePoint) {
+        self.states.insert(operation, OperationState::Scheduled);
         self.starts.insert(operation, start);
         self.finishes.insert(operation, finish);
     }
@@ -659,9 +610,7 @@ impl CriticalPathPlanner {
 
     /// Creates a planner with explicit configuration.
     #[must_use]
-    pub const fn with_config(
-        config: CriticalPathConfig,
-    ) -> Self {
+    pub const fn with_config(config: CriticalPathConfig) -> Self {
         Self { config }
     }
 
@@ -675,8 +624,7 @@ impl CriticalPathPlanner {
     #[must_use]
     pub fn metadata() -> PlannerMetadata {
         PlannerMetadata::new(
-            PlannerId::new(CRITICAL_PATH_PLANNER_ID)
-                .expect("static planner identifier is valid"),
+            PlannerId::new(CRITICAL_PATH_PLANNER_ID).expect("static planner identifier is valid"),
             CRITICAL_PATH_PLANNER_VERSION,
             PlannerCapabilities::critical_path(),
         )
@@ -688,15 +636,10 @@ impl CriticalPathPlanner {
     /// that only need dependency analysis do not have to construct a schedule.
     ///
     /// The actual graph remains owned by `scheduling::ir`.
-    pub fn analyze(
-        &self,
-        context: &SchedulingContext,
-    ) -> SchedulingResult<CriticalPathResult> {
+    pub fn analyze(&self, context: &SchedulingContext) -> SchedulingResult<CriticalPathResult> {
         let analyzer = CriticalPathAnalyzer::new();
 
-        analyzer
-            .analyze(context)
-            .map_err(Self::map_analysis_error)
+        analyzer.analyze(context).map_err(Self::map_analysis_error)
     }
 
     /// Converts an operation duration into a checked finish time.
@@ -707,11 +650,7 @@ impl CriticalPathPlanner {
     ) -> SchedulingResult<TimePoint> {
         start
             .checked_add(duration)
-            .ok_or_else(|| {
-                SchedulingError::TimeOverflow {
-                    operation,
-                }
-            })
+            .ok_or_else(|| SchedulingError::TimeOverflow { operation })
     }
 
     /// Computes the earliest dependency-feasible start for an operation.
@@ -725,15 +664,11 @@ impl CriticalPathPlanner {
         let mut ready = TimePoint::ZERO;
 
         for predecessor in predecessors {
-            let finish = state
-                .finishes
-                .get(&predecessor)
-                .copied()
-                .ok_or_else(|| {
-                    SchedulingError::InvalidDependencyGraph {
-                        operation: operation.into(),
-                    }
-                })?;
+            let finish = state.finishes.get(&predecessor).copied().ok_or_else(|| {
+                SchedulingError::InvalidDependencyGraph {
+                    operation: operation.into(),
+                }
+            })?;
 
             if finish > ready {
                 ready = finish;
@@ -765,25 +700,17 @@ impl CriticalPathPlanner {
                 .predecessors(operation)
                 .map_err(Self::map_context_error)?;
 
-            let ready = Self::dependency_ready_time(
-                operation,
-                predecessors,
-                state,
-            )?;
+            let ready = Self::dependency_ready_time(operation, predecessors, state)?;
 
-            let entry = analysis
-                .entry(operation)
-                .ok_or_else(|| {
-                    SchedulingError::InvalidDependencyGraph {
-                        operation: operation.into(),
-                    }
-                })?;
+            let entry = analysis.entry(operation).ok_or_else(|| {
+                SchedulingError::InvalidDependencyGraph {
+                    operation: operation.into(),
+                }
+            })?;
 
             let criticality = entry
                 .latest_finish()
-                .checked_duration_until(
-                    entry.earliest_start(),
-                )
+                .checked_duration_until(entry.earliest_start())
                 .unwrap_or(Duration::ZERO);
 
             queue.push(Candidate {
@@ -834,11 +761,7 @@ impl CriticalPathPlanner {
                 continue;
             }
 
-            if Self::predecessors_scheduled(
-                context,
-                candidate.operation,
-                state,
-            )? {
+            if Self::predecessors_scheduled(context, candidate.operation, state)? {
                 selected = Some(candidate);
                 break;
             }
@@ -869,12 +792,7 @@ impl CriticalPathPlanner {
             .predecessors(operation)
             .map_err(Self::map_context_error)?;
 
-        let dependency_ready =
-            Self::dependency_ready_time(
-                operation,
-                predecessors,
-                state,
-            )?;
+        let dependency_ready = Self::dependency_ready_time(operation, predecessors, state)?;
 
         let start = if dependency_ready > candidate.earliest_start {
             dependency_ready
@@ -886,29 +804,16 @@ impl CriticalPathPlanner {
             .operation_duration(operation)
             .map_err(Self::map_context_error)?;
 
-        if duration.is_zero()
-            && !self.config.allows_zero_duration()
-        {
-            return Err(
-                SchedulingError::InvalidDuration {
-                    operation: operation.into(),
-                },
-            );
+        if duration.is_zero() && !self.config.allows_zero_duration() {
+            return Err(SchedulingError::InvalidDuration {
+                operation: operation.into(),
+            });
         }
 
-        let finish =
-            Self::checked_finish(
-                operation.into(),
-                start,
-                duration,
-            )?;
+        let finish = Self::checked_finish(operation.into(), start, duration)?;
 
         context
-            .validate_placement(
-                operation,
-                start,
-                finish,
-            )
+            .validate_placement(operation, start, finish)
             .map_err(Self::map_context_error)?;
 
         Ok((start, finish))
@@ -922,11 +827,9 @@ impl CriticalPathPlanner {
     ) -> SchedulingResult<()> {
         for operation in analysis.entries().keys().copied() {
             if !state.is_scheduled(operation) {
-                return Err(
-                    SchedulingError::Unschedulable {
-                        operation: operation.into(),
-                    },
-                );
+                return Err(SchedulingError::Unschedulable {
+                    operation: operation.into(),
+                });
             }
         }
 
@@ -934,9 +837,7 @@ impl CriticalPathPlanner {
     }
 
     /// Maps context errors into the canonical scheduler error boundary.
-    fn map_context_error(
-        error: impl std::fmt::Display,
-    ) -> SchedulingError {
+    fn map_context_error(error: impl std::fmt::Display) -> SchedulingError {
         SchedulingError::InvalidInput {
             message: error.to_string(),
         }
@@ -944,9 +845,7 @@ impl CriticalPathPlanner {
 
     /// Maps critical-path analysis errors into the canonical scheduler error
     /// boundary.
-    fn map_analysis_error(
-        error: impl std::fmt::Display,
-    ) -> SchedulingError {
+    fn map_analysis_error(error: impl std::fmt::Display) -> SchedulingError {
         SchedulingError::InvalidDependencyGraph {
             message: error.to_string(),
         }
@@ -965,11 +864,7 @@ impl CriticalPathPlanner {
         analysis: &CriticalPathResult,
     ) -> SchedulingResult<ScheduleArtifact> {
         context
-            .build_result(
-                state.starts,
-                state.finishes,
-                analysis,
-            )
+            .build_result(state.starts, state.finishes, analysis)
             .map_err(Self::map_context_error)
     }
 }
@@ -983,80 +878,42 @@ impl SchedulingPlanner for CriticalPathPlanner {
         Self::metadata()
     }
 
-    fn plan(
-        &self,
-        context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact> {
+    fn plan(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         let analysis = self.analyze(context)?;
 
-        let operations =
-            analysis.entries().keys().copied();
+        let operations = analysis.entries().keys().copied();
 
-        let mut state =
-            PlanningState::new(operations);
+        let mut state = PlanningState::new(operations);
 
-        let mut remaining =
-            analysis.operation_count();
+        let mut remaining = analysis.operation_count();
 
         while remaining > 0 {
-            let mut queue =
-                self.build_ready_queue(
-                    context,
-                    &analysis,
-                    &state,
-                )?;
+            let mut queue = self.build_ready_queue(context, &analysis, &state)?;
 
-            let candidate =
-                self.select_ready_candidate(
-                    context,
-                    &mut queue,
-                    &state,
-                )?;
+            let candidate = self.select_ready_candidate(context, &mut queue, &state)?;
 
             let candidate = match candidate {
                 Some(candidate) => candidate,
                 None => {
-                    return Err(
-                        SchedulingError::Unschedulable {
-                            operation: context
-                                .first_unscheduled_operation()
-                                .map(|operation| {
-                                    operation.into()
-                                })
-                                .unwrap_or(
-                                    OperationId::new(0),
-                                ),
-                        },
-                    );
+                    return Err(SchedulingError::Unschedulable {
+                        operation: context
+                            .first_unscheduled_operation()
+                            .map(|operation| operation.into())
+                            .unwrap_or(OperationId::new(0)),
+                    });
                 }
             };
 
-            let (start, finish) =
-                self.place_candidate(
-                    context,
-                    candidate,
-                    &state,
-                )?;
+            let (start, finish) = self.place_candidate(context, candidate, &state)?;
 
-            state.mark_scheduled(
-                candidate.operation,
-                start,
-                finish,
-            );
+            state.mark_scheduled(candidate.operation, start, finish);
 
             remaining -= 1;
         }
 
-        Self::ensure_complete(
-            &analysis,
-            &state,
-        )?;
+        Self::ensure_complete(&analysis, &state)?;
 
-        self.build_result(
-            context,
-            state,
-            &analysis,
-        )
+        self.build_result(context, state, &analysis)
     }
 }
 
@@ -1079,36 +936,26 @@ mod tests {
 
     #[test]
     fn planner_identifier_is_stable() {
-        assert_eq!(
-            CRITICAL_PATH_PLANNER_ID,
-            "scheduling.critical_path"
-        );
+        assert_eq!(CRITICAL_PATH_PLANNER_ID, "scheduling.critical_path");
     }
 
     #[test]
     fn candidate_order_prefers_larger_criticality() {
         let first = Candidate {
-            operation: OperationRef::new(
-                OperationId::new(1),
-            ),
+            operation: OperationRef::new(OperationId::new(1)),
             earliest_start: TimePoint::ZERO,
             criticality: Duration::new(20),
             critical: true,
         };
 
         let second = Candidate {
-            operation: OperationRef::new(
-                OperationId::new(2),
-            ),
+            operation: OperationRef::new(OperationId::new(2)),
             earliest_start: TimePoint::ZERO,
             criticality: Duration::new(10),
             critical: true,
         };
 
-        assert_eq!(
-            first.cmp(&second),
-            Ordering::Greater
-        );
+        assert_eq!(first.cmp(&second), Ordering::Greater);
     }
 
     #[test]
@@ -1116,16 +963,9 @@ mod tests {
         let operation = OperationId::new(1);
 
         let finish =
-            CriticalPathPlanner::checked_finish(
-                operation,
-                TimePoint::new(100),
-                Duration::ZERO,
-            )
-            .expect("zero duration cannot overflow");
+            CriticalPathPlanner::checked_finish(operation, TimePoint::new(100), Duration::ZERO)
+                .expect("zero duration cannot overflow");
 
-        assert_eq!(
-            finish,
-            TimePoint::new(100)
-        );
+        assert_eq!(finish, TimePoint::new(100));
     }
 }

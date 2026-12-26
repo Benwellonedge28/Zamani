@@ -258,11 +258,7 @@ pub mod error;
 // part of the public API accidentally.
 
 pub use error::{
-    ResilienceError,
-    ResilienceErrorCategory,
-    ResilienceErrorCode,
-    ResilienceResult,
-    Retryability,
+    ResilienceError, ResilienceErrorCategory, ResilienceErrorCode, ResilienceResult, Retryability,
 };
 
 // =============================================================================

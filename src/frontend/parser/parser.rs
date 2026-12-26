@@ -132,11 +132,7 @@ pub struct ParserError {
 impl ParserError {
     /// Create a parser error with a stable classification and source span.
     #[must_use]
-    pub fn new(
-        kind: ParserErrorKind,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: ParserErrorKind, span: Span, message: impl Into<String>) -> Self {
         Self {
             kind,
             span,
@@ -146,11 +142,7 @@ impl ParserError {
 
     /// Create a token-stream error using the token's canonical source span.
     #[must_use]
-    pub fn at_token(
-        kind: ParserErrorKind,
-        token: &Token<'_>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn at_token(kind: ParserErrorKind, token: &Token<'_>, message: impl Into<String>) -> Self {
         Self::new(kind, *token.span(), message)
     }
 }
@@ -330,10 +322,7 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     }
 
     /// Consume the current token, requiring its kind to match `expected`.
-    pub fn expect(
-        &mut self,
-        expected: TokenKind,
-    ) -> Result<&'tokens Token<'src>, ParserError> {
+    pub fn expect(&mut self, expected: TokenKind) -> Result<&'tokens Token<'src>, ParserError> {
         let Some(token) = self.current() else {
             return Err(ParserError::new(
                 ParserErrorKind::InvalidParserState,
@@ -346,10 +335,7 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
             return Err(ParserError::at_token(
                 ParserErrorKind::UnexpectedToken,
                 token,
-                format!(
-                    "expected token kind {expected:?}, found {:?}",
-                    token.kind()
-                ),
+                format!("expected token kind {expected:?}, found {:?}", token.kind()),
             ));
         }
 
@@ -388,15 +374,13 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
 
     /// Return the current token's source span.
     pub fn current_span(&self) -> Result<Span, ParserError> {
-        self.current()
-            .map(|token| *token.span())
-            .ok_or_else(|| {
-                ParserError::new(
-                    ParserErrorKind::InvalidParserState,
-                    empty_span(),
-                    "cursor has no current token",
-                )
-            })
+        self.current().map(|token| *token.span()).ok_or_else(|| {
+            ParserError::new(
+                ParserErrorKind::InvalidParserState,
+                empty_span(),
+                "cursor has no current token",
+            )
+        })
     }
 
     /// Require EOF without consuming any trailing input.
@@ -458,10 +442,7 @@ where
     G: ParserGrammar<'tokens, 'src>,
 {
     /// Create a parser after validating the token stream.
-    pub fn new(
-        tokens: &'tokens [Token<'src>],
-        grammar: G,
-    ) -> Result<Self, ParserError> {
+    pub fn new(tokens: &'tokens [Token<'src>], grammar: G) -> Result<Self, ParserError> {
         Ok(Self {
             cursor: TokenCursor::new(tokens)?,
             grammar,

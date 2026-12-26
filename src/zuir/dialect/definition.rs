@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -61,8 +60,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::zuir::schema::attributes::{
-    AttributeDefinition, AttributeError, AttributeKey, AttributeSchema,
-    UnknownAttributePolicy,
+    AttributeDefinition, AttributeError, AttributeKey, AttributeSchema, UnknownAttributePolicy,
 };
 use crate::zuir::schema::types::{QualifiedName, SchemaType, SchemaTypeError};
 use crate::zuir::version::DialectVersion;
@@ -193,10 +191,7 @@ pub struct DialectExport {
 
 impl DialectExport {
     /// Construct an export declaration.
-    pub fn new(
-        name: DialectExportName,
-        kind: ExportKind,
-    ) -> Result<Self, DialectDefinitionError> {
+    pub fn new(name: DialectExportName, kind: ExportKind) -> Result<Self, DialectDefinitionError> {
         name.validate()?;
         Ok(Self {
             name,
@@ -319,17 +314,9 @@ impl DialectDependency {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum VersionRequirement {
     /// Require the exact version.
-    Exact {
-        major: u32,
-        minor: u32,
-        patch: u32,
-    },
+    Exact { major: u32, minor: u32, patch: u32 },
     /// Require the same major version and at least the stated minor/patch.
-    SameMajorAtLeast {
-        major: u32,
-        minor: u32,
-        patch: u32,
-    },
+    SameMajorAtLeast { major: u32, minor: u32, patch: u32 },
     /// Accept any version allowed by the registry's explicit policy.
     RegistryPolicy,
 }
@@ -338,17 +325,21 @@ impl VersionRequirement {
     /// Create an exact version requirement.
     #[must_use]
     pub const fn exact(major: u32, minor: u32, patch: u32) -> Self {
-        Self::Exact { major, minor, patch }
+        Self::Exact {
+            major,
+            minor,
+            patch,
+        }
     }
 
     /// Create a same-major minimum version requirement.
     #[must_use]
-    pub const fn same_major_at_least(
-        major: u32,
-        minor: u32,
-        patch: u32,
-    ) -> Self {
-        Self::SameMajorAtLeast { major, minor, patch }
+    pub const fn same_major_at_least(major: u32, minor: u32, patch: u32) -> Self {
+        Self::SameMajorAtLeast {
+            major,
+            minor,
+            patch,
+        }
     }
 
     /// Defer compatibility to the registry's declared policy.
@@ -597,10 +588,7 @@ impl DialectDefinition {
     ///
     /// Detailed operation schemas must be registered separately with the
     /// operation schema owner. This method records the dialect-level export.
-    pub fn add_export(
-        &mut self,
-        export: DialectExport,
-    ) -> Result<(), DialectDefinitionError> {
+    pub fn add_export(&mut self, export: DialectExport) -> Result<(), DialectDefinitionError> {
         export.validate()?;
         let key = export.name().clone();
 
@@ -623,9 +611,7 @@ impl DialectDefinition {
         dependency.validate()?;
 
         if dependency.dialect() == &self.name {
-            return Err(DialectDefinitionError::SelfDependency(
-                self.name.clone(),
-            ));
+            return Err(DialectDefinitionError::SelfDependency(self.name.clone()));
         }
 
         let key = dependency.dialect().clone();
@@ -760,9 +746,7 @@ impl DialectDefinition {
                 return Err(DialectDefinitionError::DependencyKeyMismatch);
             }
             if dependency.dialect() == &self.name {
-                return Err(DialectDefinitionError::SelfDependency(
-                    self.name.clone(),
-                ));
+                return Err(DialectDefinitionError::SelfDependency(self.name.clone()));
             }
         }
 
@@ -791,11 +775,7 @@ impl DialectDefinition {
 
     /// Return whether the manifest declares an export with the given kind.
     #[must_use]
-    pub fn has_export(
-        &self,
-        name: &DialectExportName,
-        kind: ExportKind,
-    ) -> bool {
+    pub fn has_export(&self, name: &DialectExportName, kind: ExportKind) -> bool {
         self.exports
             .get(name)
             .is_some_and(|export| export.kind() == kind)
@@ -865,15 +845,11 @@ fn validate_optional_text(
 
 fn validate_metadata_key(value: &str) -> Result<(), DialectDefinitionError> {
     if value.is_empty() || value.trim() != value {
-        return Err(DialectDefinitionError::InvalidMetadataKey(
-            value.to_owned(),
-        ));
+        return Err(DialectDefinitionError::InvalidMetadataKey(value.to_owned()));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(DialectDefinitionError::InvalidMetadataKey(
-            value.to_owned(),
-        ));
+        return Err(DialectDefinitionError::InvalidMetadataKey(value.to_owned()));
     }
 
     Ok(())
@@ -920,8 +896,7 @@ mod tests {
         let mut dialect = definition("quantum");
 
         let export = DialectExport::new(
-            DialectExportName::parse("quantum::custom_operation")
-                .expect("valid export"),
+            DialectExportName::parse("quantum::custom_operation").expect("valid export"),
             ExportKind::Operation,
         )
         .expect("valid declaration");
@@ -934,19 +909,16 @@ mod tests {
     #[test]
     fn rejects_duplicate_exports() {
         let mut dialect = definition("core");
-        let name = DialectExportName::parse("core::calculate")
-            .expect("valid export name");
+        let name = DialectExportName::parse("core::calculate").expect("valid export name");
 
         dialect
             .add_export(
-                DialectExport::new(name.clone(), ExportKind::Operation)
-                    .expect("valid declaration"),
+                DialectExport::new(name.clone(), ExportKind::Operation).expect("valid declaration"),
             )
             .expect("first export");
 
         let result = dialect.add_export(
-            DialectExport::new(name, ExportKind::Operation)
-                .expect("valid declaration"),
+            DialectExport::new(name, ExportKind::Operation).expect("valid declaration"),
         );
 
         assert!(matches!(
@@ -973,20 +945,15 @@ mod tests {
 
     #[test]
     fn accepts_symbolic_future_capabilities() {
-        let mut implementation =
-            DialectImplementation::new(DialectTrust::HostApproved);
+        let mut implementation = DialectImplementation::new(DialectTrust::HostApproved);
 
         implementation
             .require_capability(
-                QualifiedName::parse("future::accelerator_capability")
-                    .expect("valid capability"),
+                QualifiedName::parse("future::accelerator_capability").expect("valid capability"),
             )
             .expect("valid capability declaration");
 
-        assert_eq!(
-            implementation.required_capabilities().count(),
-            1
-        );
+        assert_eq!(implementation.required_capabilities().count(), 1);
         assert!(implementation.validate().is_ok());
     }
 

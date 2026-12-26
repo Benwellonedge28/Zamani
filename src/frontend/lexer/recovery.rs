@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Conservative, deterministic lexical error recovery for the Zamani frontend.
@@ -449,10 +448,7 @@ pub mod boundaries {
     /// punctuation registries when a construct requires exact token rules.
     #[must_use]
     pub const fn delimiter(ch: char) -> bool {
-        matches!(
-            ch,
-            ';' | ',' | ')' | ']' | '}' | '(' | '[' | '{'
-        )
+        matches!(ch, ';' | ',' | ')' | ']' | '}' | '(' | '[' | '{')
     }
 
     /// Matches a quote used to terminate a string or character literal.
@@ -470,9 +466,7 @@ pub mod boundaries {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        boundaries, RecoveryEngine, RecoveryStopReason,
-    };
+    use super::{boundaries, RecoveryEngine, RecoveryStopReason};
     use crate::frontend::lexer::config::RecoveryPolicy;
     use crate::frontend::lexer::cursor::Cursor;
     use crate::frontend::lexer::span::Span;
@@ -525,10 +519,7 @@ mod tests {
             |ch| ch == ';',
         );
 
-        assert_eq!(
-            outcome.reason(),
-            RecoveryStopReason::AlreadyAtBoundary
-        );
+        assert_eq!(outcome.reason(), RecoveryStopReason::AlreadyAtBoundary);
         assert!(!outcome.made_progress());
         assert_eq!(cursor.byte_offset(), 0);
         assert_eq!(cursor.peek(), Some(';'));

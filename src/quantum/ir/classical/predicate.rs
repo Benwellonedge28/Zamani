@@ -224,8 +224,8 @@
 
 use std::fmt;
 
-use super::bit::ClassicalBitId;
 use super::super::identity::ValueId;
+use super::bit::ClassicalBitId;
 
 // =============================================================================
 // Result type
@@ -287,10 +287,7 @@ impl std::hash::Hash for PredicateFloat {
 }
 
 impl PartialOrd for PredicateFloat {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         self.value().partial_cmp(&other.value())
     }
 }
@@ -582,10 +579,7 @@ pub enum PredicateOperandKind {
 }
 
 impl fmt::Display for PredicateOperandKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Self::Bool => "bool",
             Self::SignedInteger => "signed_integer",
@@ -651,19 +645,13 @@ impl ComparisonOperator {
     pub const fn is_ordering(self) -> bool {
         matches!(
             self,
-            Self::LessThan
-                | Self::LessOrEqual
-                | Self::GreaterThan
-                | Self::GreaterOrEqual
+            Self::LessThan | Self::LessOrEqual | Self::GreaterThan | Self::GreaterOrEqual
         )
     }
 }
 
 impl fmt::Display for ComparisonOperator {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let symbol = match self {
             Self::Equal => "==",
             Self::NotEqual => "!=",
@@ -695,10 +683,7 @@ pub enum LogicalOperator {
 }
 
 impl fmt::Display for LogicalOperator {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let symbol = match self {
             Self::And => "&&",
             Self::Or => "||",
@@ -839,10 +824,7 @@ impl ClassicalPredicate {
 
     /// Creates `bit == value`.
     #[must_use]
-    pub const fn bit_equals(
-        bit: ClassicalBitId,
-        value: bool,
-    ) -> Self {
+    pub const fn bit_equals(bit: ClassicalBitId, value: bool) -> Self {
         Self::Compare {
             left: PredicateOperand::ClassicalBit(bit),
             operator: ComparisonOperator::Equal,
@@ -856,10 +838,7 @@ impl ClassicalPredicate {
 
     /// Creates `bit != value`.
     #[must_use]
-    pub const fn bit_not_equals(
-        bit: ClassicalBitId,
-        value: bool,
-    ) -> Self {
+    pub const fn bit_not_equals(bit: ClassicalBitId, value: bool) -> Self {
         Self::Compare {
             left: PredicateOperand::ClassicalBit(bit),
             operator: ComparisonOperator::NotEqual,
@@ -894,42 +873,27 @@ impl ClassicalPredicate {
     }
 
     /// Creates an equality predicate.
-    pub fn equal(
-        left: PredicateOperand,
-        right: PredicateOperand,
-    ) -> PredicateResult<Self> {
+    pub fn equal(left: PredicateOperand, right: PredicateOperand) -> PredicateResult<Self> {
         Self::compare(left, ComparisonOperator::Equal, right)
     }
 
     /// Creates an inequality predicate.
-    pub fn not_equal(
-        left: PredicateOperand,
-        right: PredicateOperand,
-    ) -> PredicateResult<Self> {
+    pub fn not_equal(left: PredicateOperand, right: PredicateOperand) -> PredicateResult<Self> {
         Self::compare(left, ComparisonOperator::NotEqual, right)
     }
 
     /// Creates a less-than predicate.
-    pub fn less_than(
-        left: PredicateOperand,
-        right: PredicateOperand,
-    ) -> PredicateResult<Self> {
+    pub fn less_than(left: PredicateOperand, right: PredicateOperand) -> PredicateResult<Self> {
         Self::compare(left, ComparisonOperator::LessThan, right)
     }
 
     /// Creates a less-than-or-equal predicate.
-    pub fn less_or_equal(
-        left: PredicateOperand,
-        right: PredicateOperand,
-    ) -> PredicateResult<Self> {
+    pub fn less_or_equal(left: PredicateOperand, right: PredicateOperand) -> PredicateResult<Self> {
         Self::compare(left, ComparisonOperator::LessOrEqual, right)
     }
 
     /// Creates a greater-than predicate.
-    pub fn greater_than(
-        left: PredicateOperand,
-        right: PredicateOperand,
-    ) -> PredicateResult<Self> {
+    pub fn greater_than(left: PredicateOperand, right: PredicateOperand) -> PredicateResult<Self> {
         Self::compare(left, ComparisonOperator::GreaterThan, right)
     }
 
@@ -954,9 +918,7 @@ impl ClassicalPredicate {
     /// Creates an n-ary AND.
     ///
     /// At least one predicate is required.
-    pub fn and(
-        predicates: Vec<Self>,
-    ) -> PredicateResult<Self> {
+    pub fn and(predicates: Vec<Self>) -> PredicateResult<Self> {
         Self::validate_non_empty_terms(&predicates)?;
 
         Ok(Self::And(predicates))
@@ -965,9 +927,7 @@ impl ClassicalPredicate {
     /// Creates an n-ary OR.
     ///
     /// At least one predicate is required.
-    pub fn or(
-        predicates: Vec<Self>,
-    ) -> PredicateResult<Self> {
+    pub fn or(predicates: Vec<Self>) -> PredicateResult<Self> {
         Self::validate_non_empty_terms(&predicates)?;
 
         Ok(Self::Or(predicates))
@@ -976,9 +936,7 @@ impl ClassicalPredicate {
     /// Creates an n-ary XOR.
     ///
     /// At least one predicate is required.
-    pub fn xor(
-        predicates: Vec<Self>,
-    ) -> PredicateResult<Self> {
+    pub fn xor(predicates: Vec<Self>) -> PredicateResult<Self> {
         Self::validate_non_empty_terms(&predicates)?;
 
         Ok(Self::Xor(predicates))
@@ -986,10 +944,7 @@ impl ClassicalPredicate {
 
     /// Creates logical implication.
     #[must_use]
-    pub fn implies(
-        antecedent: Self,
-        consequent: Self,
-    ) -> Self {
+    pub fn implies(antecedent: Self, consequent: Self) -> Self {
         Self::Implies {
             antecedent: Box::new(antecedent),
             consequent: Box::new(consequent),
@@ -998,10 +953,7 @@ impl ClassicalPredicate {
 
     /// Creates logical equivalence.
     #[must_use]
-    pub fn equivalent(
-        left: Self,
-        right: Self,
-    ) -> Self {
+    pub fn equivalent(left: Self, right: Self) -> Self {
         Self::Equivalent {
             left: Box::new(left),
             right: Box::new(right),
@@ -1091,14 +1043,8 @@ impl ClassicalPredicate {
 
             Self::Not(predicate) => 1usize.saturating_add(predicate.depth()),
 
-            Self::And(predicates)
-            | Self::Or(predicates)
-            | Self::Xor(predicates) => {
-                let child_depth = predicates
-                    .iter()
-                    .map(Self::depth)
-                    .max()
-                    .unwrap_or(0);
+            Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
+                let child_depth = predicates.iter().map(Self::depth).max().unwrap_or(0);
 
                 1usize.saturating_add(child_depth)
             }
@@ -1111,9 +1057,7 @@ impl ClassicalPredicate {
                 left: antecedent,
                 right: consequent,
             } => {
-                let child_depth = antecedent
-                    .depth()
-                    .max(consequent.depth());
+                let child_depth = antecedent.depth().max(consequent.depth());
 
                 1usize.saturating_add(child_depth)
             }
@@ -1131,13 +1075,9 @@ impl ClassicalPredicate {
         match self {
             Self::Constant(_) | Self::Bit(_) | Self::Compare { .. } => 1,
 
-            Self::Not(predicate) => {
-                1usize.saturating_add(predicate.node_count())
-            }
+            Self::Not(predicate) => 1usize.saturating_add(predicate.node_count()),
 
-            Self::And(predicates)
-            | Self::Or(predicates)
-            | Self::Xor(predicates) => {
+            Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
                 predicates.iter().fold(1usize, |total, predicate| {
                     total.saturating_add(predicate.node_count())
                 })
@@ -1161,9 +1101,7 @@ impl ClassicalPredicate {
     /// Returns the number of distinct classical bits directly referenced.
     ///
     /// The returned count is structural and may count the same bit only once.
-    pub fn referenced_classical_bits(
-        &self,
-    ) -> std::collections::BTreeSet<ClassicalBitId> {
+    pub fn referenced_classical_bits(&self) -> std::collections::BTreeSet<ClassicalBitId> {
         let mut result = std::collections::BTreeSet::new();
         self.collect_classical_bits(&mut result);
         result
@@ -1171,10 +1109,7 @@ impl ClassicalPredicate {
 
     /// Returns whether the predicate directly references a classical bit.
     #[must_use]
-    pub fn references_classical_bit(
-        &self,
-        bit: ClassicalBitId,
-    ) -> bool {
+    pub fn references_classical_bit(&self, bit: ClassicalBitId) -> bool {
         self.referenced_classical_bits().contains(&bit)
     }
 
@@ -1191,11 +1126,9 @@ impl ClassicalPredicate {
 
             Self::Not(predicate) => predicate.contains_value_reference(),
 
-            Self::And(predicates)
-            | Self::Or(predicates)
-            | Self::Xor(predicates) => predicates
-                .iter()
-                .any(Self::contains_value_reference),
+            Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
+                predicates.iter().any(Self::contains_value_reference)
+            }
 
             Self::Implies {
                 antecedent,
@@ -1204,10 +1137,7 @@ impl ClassicalPredicate {
             | Self::Equivalent {
                 left: antecedent,
                 right: consequent,
-            } => {
-                antecedent.contains_value_reference()
-                    || consequent.contains_value_reference()
-            }
+            } => antecedent.contains_value_reference() || consequent.contains_value_reference(),
 
             Self::InSet { value, candidates } => {
                 Self::operand_contains_value_reference(value)
@@ -1232,10 +1162,7 @@ impl ClassicalPredicate {
     }
 
     /// Validates this predicate under an explicit resource/security policy.
-    pub fn validate_with_limits(
-        &self,
-        limits: &PredicateValidationLimits,
-    ) -> PredicateResult<()> {
+    pub fn validate_with_limits(&self, limits: &PredicateValidationLimits) -> PredicateResult<()> {
         limits.validate()?;
 
         let mut state = ValidationState {
@@ -1285,9 +1212,7 @@ impl ClassicalPredicate {
                 let predicate = predicate.simplify();
 
                 match predicate {
-                    Self::Constant(value) => {
-                        Self::Constant(value.not())
-                    }
+                    Self::Constant(value) => Self::Constant(value.not()),
 
                     Self::Not(inner) => *inner,
 
@@ -1324,9 +1249,7 @@ impl ClassicalPredicate {
 
                 match simplified.len() {
                     0 => Self::always(),
-                    1 => simplified
-                        .pop()
-                        .unwrap_or_else(Self::always),
+                    1 => simplified.pop().unwrap_or_else(Self::always),
                     _ => Self::And(simplified),
                 }
             }
@@ -1350,9 +1273,7 @@ impl ClassicalPredicate {
 
                 match simplified.len() {
                     0 => Self::never(),
-                    1 => simplified
-                        .pop()
-                        .unwrap_or_else(Self::never),
+                    1 => simplified.pop().unwrap_or_else(Self::never),
                     _ => Self::Or(simplified),
                 }
             }
@@ -1378,9 +1299,7 @@ impl ClassicalPredicate {
                 match simplified.len() {
                     0 => Self::never(),
 
-                    1 => simplified
-                        .pop()
-                        .unwrap_or_else(Self::never),
+                    1 => simplified.pop().unwrap_or_else(Self::never),
 
                     _ => Self::Xor(simplified),
                 }
@@ -1395,17 +1314,11 @@ impl ClassicalPredicate {
 
                 match (&antecedent, &consequent) {
                     (Self::Constant(PredicateBool::False), _)
-                    | (_, Self::Constant(PredicateBool::True)) => {
-                        Self::always()
-                    }
+                    | (_, Self::Constant(PredicateBool::True)) => Self::always(),
 
-                    (Self::Constant(PredicateBool::True), _) => {
-                        consequent
-                    }
+                    (Self::Constant(PredicateBool::True), _) => consequent,
 
-                    (_, Self::Constant(PredicateBool::False)) => {
-                        Self::not(antecedent).simplify()
-                    }
+                    (_, Self::Constant(PredicateBool::False)) => Self::not(antecedent).simplify(),
 
                     _ => Self::Implies {
                         antecedent: Box::new(antecedent),
@@ -1423,12 +1336,9 @@ impl ClassicalPredicate {
                 }
 
                 match (&left, &right) {
-                    (
-                        Self::Constant(left_value),
-                        Self::Constant(right_value),
-                    ) => Self::constant(
-                        left_value.as_bool() == right_value.as_bool(),
-                    ),
+                    (Self::Constant(left_value), Self::Constant(right_value)) => {
+                        Self::constant(left_value.as_bool() == right_value.as_bool())
+                    }
 
                     _ => Self::Equivalent {
                         left: Box::new(left),
@@ -1437,13 +1347,7 @@ impl ClassicalPredicate {
                 }
             }
 
-            Self::InSet {
-                value,
-                candidates,
-            } => Self::InSet {
-                value,
-                candidates,
-            },
+            Self::InSet { value, candidates } => Self::InSet { value, candidates },
         }
     }
 
@@ -1483,33 +1387,17 @@ impl ClassicalPredicate {
                 left,
                 operator,
                 right,
-            } => {
-                Self::validate_comparison_operands(
-                    left,
-                    *operator,
-                    right,
-                )
-            }
+            } => Self::validate_comparison_operands(left, *operator, right),
 
             Self::Not(predicate) => {
-                predicate.validate_recursive(
-                    depth.saturating_add(1),
-                    limits,
-                    state,
-                )
+                predicate.validate_recursive(depth.saturating_add(1), limits, state)
             }
 
-            Self::And(predicates)
-            | Self::Or(predicates)
-            | Self::Xor(predicates) => {
+            Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
                 Self::validate_non_empty_terms(predicates)?;
 
                 for predicate in predicates {
-                    predicate.validate_recursive(
-                        depth.saturating_add(1),
-                        limits,
-                        state,
-                    )?;
+                    predicate.validate_recursive(depth.saturating_add(1), limits, state)?;
                 }
 
                 Ok(())
@@ -1523,17 +1411,9 @@ impl ClassicalPredicate {
                 left: antecedent,
                 right: consequent,
             } => {
-                antecedent.validate_recursive(
-                    depth.saturating_add(1),
-                    limits,
-                    state,
-                )?;
+                antecedent.validate_recursive(depth.saturating_add(1), limits, state)?;
 
-                consequent.validate_recursive(
-                    depth.saturating_add(1),
-                    limits,
-                    state,
-                )
+                consequent.validate_recursive(depth.saturating_add(1), limits, state)
             }
 
             Self::InSet { value, candidates } => {
@@ -1542,37 +1422,28 @@ impl ClassicalPredicate {
                 }
 
                 if candidates.len() > limits.max_membership_candidates {
-                    return Err(
-                        PredicateError::MembershipLimitExceeded {
-                            requested: candidates.len(),
-                            maximum: limits.max_membership_candidates,
-                        },
-                    );
+                    return Err(PredicateError::MembershipLimitExceeded {
+                        requested: candidates.len(),
+                        maximum: limits.max_membership_candidates,
+                    });
                 }
 
                 state.membership_candidates = state
                     .membership_candidates
                     .checked_add(candidates.len())
-                    .ok_or(
-                        PredicateError::MembershipCountOverflow,
-                    )?;
+                    .ok_or(PredicateError::MembershipCountOverflow)?;
 
                 for candidate in candidates {
-                    Self::validate_membership_operands(
-                        value,
-                        candidate,
-                    )?;
+                    Self::validate_membership_operands(value, candidate)?;
                 }
 
                 for index in 0..candidates.len() {
                     for other in (index + 1)..candidates.len() {
                         if candidates[index] == candidates[other] {
-                            return Err(
-                                PredicateError::DuplicateMembershipCandidate {
-                                    index,
-                                    duplicate_index: other,
-                                },
-                            );
+                            return Err(PredicateError::DuplicateMembershipCandidate {
+                                index,
+                                duplicate_index: other,
+                            });
                         }
                     }
                 }
@@ -1582,9 +1453,7 @@ impl ClassicalPredicate {
         }
     }
 
-    fn validate_non_empty_terms(
-        predicates: &[Self],
-    ) -> PredicateResult<()> {
+    fn validate_non_empty_terms(predicates: &[Self]) -> PredicateResult<()> {
         if predicates.is_empty() {
             return Err(PredicateError::EmptyLogicalOperandList);
         }
@@ -1611,43 +1480,23 @@ impl ClassicalPredicate {
         }
 
         let compatible = match (left, right) {
-            (PredicateOperand::Bool(_), PredicateOperand::Bool(_)) => {
+            (PredicateOperand::Bool(_), PredicateOperand::Bool(_)) => operator.is_equality(),
+
+            (PredicateOperand::SignedInteger(_), PredicateOperand::SignedInteger(_))
+            | (PredicateOperand::UnsignedInteger(_), PredicateOperand::UnsignedInteger(_))
+            | (PredicateOperand::Float(_), PredicateOperand::Float(_)) => true,
+
+            (PredicateOperand::ClassicalBit(_), PredicateOperand::Bool(_))
+            | (PredicateOperand::Bool(_), PredicateOperand::ClassicalBit(_)) => {
                 operator.is_equality()
             }
 
-            (
-                PredicateOperand::SignedInteger(_),
-                PredicateOperand::SignedInteger(_),
-            )
-            | (
-                PredicateOperand::UnsignedInteger(_),
-                PredicateOperand::UnsignedInteger(_),
-            )
-            | (
-                PredicateOperand::Float(_),
-                PredicateOperand::Float(_),
-            ) => true,
+            (PredicateOperand::ClassicalBit(_), PredicateOperand::ClassicalBit(_)) => {
+                operator.is_equality()
+            }
 
-            (
-                PredicateOperand::ClassicalBit(_),
-                PredicateOperand::Bool(_),
-            )
-            | (
-                PredicateOperand::Bool(_),
-                PredicateOperand::ClassicalBit(_),
-            ) => operator.is_equality(),
-
-            (
-                PredicateOperand::ClassicalBit(_),
-                PredicateOperand::ClassicalBit(_),
-            ) => operator.is_equality(),
-
-            (
-                PredicateOperand::BitVector(left),
-                PredicateOperand::BitVector(right),
-            ) => {
-                left.len() == right.len()
-                    && operator.is_equality()
+            (PredicateOperand::BitVector(left), PredicateOperand::BitVector(right)) => {
+                left.len() == right.len() && operator.is_equality()
             }
 
             _ => false,
@@ -1678,40 +1527,19 @@ impl ClassicalPredicate {
         }
 
         let compatible = match (value, candidate) {
-            (PredicateOperand::Bool(_), PredicateOperand::Bool(_)) => {
-                true
+            (PredicateOperand::Bool(_), PredicateOperand::Bool(_)) => true,
+
+            (PredicateOperand::SignedInteger(_), PredicateOperand::SignedInteger(_))
+            | (PredicateOperand::UnsignedInteger(_), PredicateOperand::UnsignedInteger(_))
+            | (PredicateOperand::Float(_), PredicateOperand::Float(_))
+            | (PredicateOperand::ClassicalBit(_), PredicateOperand::ClassicalBit(_)) => true,
+
+            (PredicateOperand::BitVector(left), PredicateOperand::BitVector(right)) => {
+                left.len() == right.len()
             }
 
-            (
-                PredicateOperand::SignedInteger(_),
-                PredicateOperand::SignedInteger(_),
-            )
-            | (
-                PredicateOperand::UnsignedInteger(_),
-                PredicateOperand::UnsignedInteger(_),
-            )
-            | (
-                PredicateOperand::Float(_),
-                PredicateOperand::Float(_),
-            )
-            | (
-                PredicateOperand::ClassicalBit(_),
-                PredicateOperand::ClassicalBit(_),
-            ) => true,
-
-            (
-                PredicateOperand::BitVector(left),
-                PredicateOperand::BitVector(right),
-            ) => left.len() == right.len(),
-
-            (
-                PredicateOperand::ClassicalBit(_),
-                PredicateOperand::Bool(_),
-            )
-            | (
-                PredicateOperand::Bool(_),
-                PredicateOperand::ClassicalBit(_),
-            ) => true,
+            (PredicateOperand::ClassicalBit(_), PredicateOperand::Bool(_))
+            | (PredicateOperand::Bool(_), PredicateOperand::ClassicalBit(_)) => true,
 
             _ => false,
         };
@@ -1726,16 +1554,11 @@ impl ClassicalPredicate {
         Ok(())
     }
 
-    fn operand_contains_value_reference(
-        operand: &PredicateOperand,
-    ) -> bool {
+    fn operand_contains_value_reference(operand: &PredicateOperand) -> bool {
         matches!(operand, PredicateOperand::Value(_))
     }
 
-    fn collect_classical_bits(
-        &self,
-        output: &mut std::collections::BTreeSet<ClassicalBitId>,
-    ) {
+    fn collect_classical_bits(&self, output: &mut std::collections::BTreeSet<ClassicalBitId>) {
         match self {
             Self::Constant(_) => {}
 
@@ -1752,9 +1575,7 @@ impl ClassicalPredicate {
                 predicate.collect_classical_bits(output);
             }
 
-            Self::And(predicates)
-            | Self::Or(predicates)
-            | Self::Xor(predicates) => {
+            Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
                 for predicate in predicates {
                     predicate.collect_classical_bits(output);
                 }
@@ -1777,10 +1598,7 @@ impl ClassicalPredicate {
                 Self::collect_operand_classical_bit(value, output);
 
                 for candidate in candidates {
-                    Self::collect_operand_classical_bit(
-                        candidate,
-                        output,
-                    );
+                    Self::collect_operand_classical_bit(candidate, output);
                 }
             }
         }
@@ -1835,10 +1653,7 @@ pub enum PredicateKind {
 }
 
 impl fmt::Display for PredicateKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Self::Constant => "constant",
             Self::Bit => "bit",
@@ -1882,11 +1697,7 @@ pub struct PredicateValidationLimits {
 impl PredicateValidationLimits {
     /// Creates an explicit validation policy.
     #[must_use]
-    pub const fn new(
-        max_depth: usize,
-        max_nodes: usize,
-        max_membership_candidates: usize,
-    ) -> Self {
+    pub const fn new(max_depth: usize, max_nodes: usize, max_membership_candidates: usize) -> Self {
         Self {
             max_depth,
             max_nodes,
@@ -1897,15 +1708,11 @@ impl PredicateValidationLimits {
     /// Validates the policy itself.
     pub fn validate(&self) -> PredicateResult<()> {
         if self.max_depth == 0 {
-            return Err(PredicateError::InvalidValidationLimit {
-                field: "max_depth",
-            });
+            return Err(PredicateError::InvalidValidationLimit { field: "max_depth" });
         }
 
         if self.max_nodes == 0 {
-            return Err(PredicateError::InvalidValidationLimit {
-                field: "max_nodes",
-            });
+            return Err(PredicateError::InvalidValidationLimit { field: "max_nodes" });
         }
 
         if self.max_membership_candidates == 0 {
@@ -2025,27 +1832,18 @@ pub enum PredicateError {
 }
 
 impl fmt::Display for PredicateError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFiniteFloat => {
-                formatter.write_str(
-                    "predicate floating-point literal must be finite",
-                )
+                formatter.write_str("predicate floating-point literal must be finite")
             }
 
             Self::EmptyLogicalOperandList => {
-                formatter.write_str(
-                    "logical predicate operator requires at least one operand",
-                )
+                formatter.write_str("logical predicate operator requires at least one operand")
             }
 
             Self::EmptyMembershipSet => {
-                formatter.write_str(
-                    "membership predicate requires at least one candidate",
-                )
+                formatter.write_str("membership predicate requires at least one candidate")
             }
 
             Self::DuplicateMembershipCandidate {
@@ -2070,20 +1868,14 @@ impl fmt::Display for PredicateError {
                 )
             }
 
-            Self::IncompatibleMembershipOperands {
-                value,
-                candidate,
-            } => {
+            Self::IncompatibleMembershipOperands { value, candidate } => {
                 write!(
                     formatter,
                     "incompatible membership operands: {value} and {candidate}"
                 )
             }
 
-            Self::DepthLimitExceeded {
-                depth,
-                maximum,
-            } => {
+            Self::DepthLimitExceeded { depth, maximum } => {
                 write!(
                     formatter,
                     "predicate depth limit exceeded: \
@@ -2091,10 +1883,7 @@ impl fmt::Display for PredicateError {
                 )
             }
 
-            Self::NodeLimitExceeded {
-                nodes,
-                maximum,
-            } => {
+            Self::NodeLimitExceeded { nodes, maximum } => {
                 write!(
                     formatter,
                     "predicate node limit exceeded: \
@@ -2102,10 +1891,7 @@ impl fmt::Display for PredicateError {
                 )
             }
 
-            Self::MembershipLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::MembershipLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "predicate membership limit exceeded: \
@@ -2114,15 +1900,11 @@ impl fmt::Display for PredicateError {
             }
 
             Self::NodeCountOverflow => {
-                formatter.write_str(
-                    "predicate node-count arithmetic overflowed",
-                )
+                formatter.write_str("predicate node-count arithmetic overflowed")
             }
 
             Self::MembershipCountOverflow => {
-                formatter.write_str(
-                    "predicate membership-count arithmetic overflowed",
-                )
+                formatter.write_str("predicate membership-count arithmetic overflowed")
             }
 
             Self::InvalidValidationLimit { field } => {
@@ -2142,17 +1924,10 @@ impl std::error::Error for PredicateError {}
 // =============================================================================
 
 impl fmt::Display for PredicateOperand {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Bool(value) => {
-                formatter.write_str(if value.as_bool() {
-                    "true"
-                } else {
-                    "false"
-                })
+                formatter.write_str(if value.as_bool() { "true" } else { "false" })
             }
 
             Self::SignedInteger(value) => {
@@ -2189,17 +1964,10 @@ impl fmt::Display for PredicateOperand {
 }
 
 impl fmt::Display for ClassicalPredicate {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Constant(value) => {
-                formatter.write_str(if value.as_bool() {
-                    "true"
-                } else {
-                    "false"
-                })
+                formatter.write_str(if value.as_bool() { "true" } else { "false" })
             }
 
             Self::Bit(bit) => {
@@ -2211,61 +1979,31 @@ impl fmt::Display for ClassicalPredicate {
                 operator,
                 right,
             } => {
-                write!(
-                    formatter,
-                    "{left} {operator} {right}"
-                )
+                write!(formatter, "{left} {operator} {right}")
             }
 
             Self::Not(predicate) => {
                 write!(formatter, "!({predicate})")
             }
 
-            Self::And(predicates) => {
-                Self::fmt_logical_list(
-                    formatter,
-                    predicates,
-                    " && ",
-                )
-            }
+            Self::And(predicates) => Self::fmt_logical_list(formatter, predicates, " && "),
 
-            Self::Or(predicates) => {
-                Self::fmt_logical_list(
-                    formatter,
-                    predicates,
-                    " || ",
-                )
-            }
+            Self::Or(predicates) => Self::fmt_logical_list(formatter, predicates, " || "),
 
-            Self::Xor(predicates) => {
-                Self::fmt_logical_list(
-                    formatter,
-                    predicates,
-                    " xor ",
-                )
-            }
+            Self::Xor(predicates) => Self::fmt_logical_list(formatter, predicates, " xor "),
 
             Self::Implies {
                 antecedent,
                 consequent,
             } => {
-                write!(
-                    formatter,
-                    "({antecedent}) -> ({consequent})"
-                )
+                write!(formatter, "({antecedent}) -> ({consequent})")
             }
 
             Self::Equivalent { left, right } => {
-                write!(
-                    formatter,
-                    "({left}) <-> ({right})"
-                )
+                write!(formatter, "({left}) <-> ({right})")
             }
 
-            Self::InSet {
-                value,
-                candidates,
-            } => {
+            Self::InSet { value, candidates } => {
                 write!(formatter, "{value} in {{")?;
 
                 for (index, candidate) in candidates.iter().enumerate() {
@@ -2398,15 +2136,9 @@ mod tests {
 
     #[test]
     fn constants_are_correct() {
-        assert_eq!(
-            ClassicalPredicate::always().constant_value(),
-            Some(true)
-        );
+        assert_eq!(ClassicalPredicate::always().constant_value(), Some(true));
 
-        assert_eq!(
-            ClassicalPredicate::never().constant_value(),
-            Some(false)
-        );
+        assert_eq!(ClassicalPredicate::never().constant_value(), Some(false));
     }
 
     #[test]
@@ -2419,24 +2151,18 @@ mod tests {
 
     #[test]
     fn bit_equality_is_constructible() {
-        let predicate =
-            ClassicalPredicate::bit_equals(bit(0), true);
+        let predicate = ClassicalPredicate::bit_equals(bit(0), true);
 
-        assert_eq!(
-            predicate.to_string(),
-            "c0 == true"
-        );
+        assert_eq!(predicate.to_string(), "c0 == true");
 
         assert!(predicate.validate().is_ok());
     }
 
     #[test]
     fn comparisons_are_constructible() {
-        let predicate = ClassicalPredicate::equal(
-            PredicateOperand::signed(10),
-            PredicateOperand::signed(10),
-        )
-        .expect("valid comparison");
+        let predicate =
+            ClassicalPredicate::equal(PredicateOperand::signed(10), PredicateOperand::signed(10))
+                .expect("valid comparison");
 
         assert_eq!(predicate.kind(), PredicateKind::Compare);
         assert!(predicate.validate().is_ok());
@@ -2487,10 +2213,7 @@ mod tests {
     fn duplicate_membership_is_rejected() {
         let result = ClassicalPredicate::in_set(
             PredicateOperand::unsigned(3),
-            vec![
-                PredicateOperand::unsigned(1),
-                PredicateOperand::unsigned(1),
-            ],
+            vec![PredicateOperand::unsigned(1), PredicateOperand::unsigned(1)],
         );
 
         assert!(matches!(
@@ -2515,73 +2238,56 @@ mod tests {
     #[test]
     fn simplification_of_not_constant_works() {
         assert_eq!(
-            ClassicalPredicate::not(
-                ClassicalPredicate::always()
-            )
-            .simplify(),
+            ClassicalPredicate::not(ClassicalPredicate::always()).simplify(),
             ClassicalPredicate::never()
         );
     }
 
     #[test]
     fn simplification_of_and_works() {
-        let predicate =
-            ClassicalPredicate::and(vec![
-                ClassicalPredicate::always(),
-                ClassicalPredicate::bit(bit(0)),
-            ])
-            .expect("valid conjunction")
-            .simplify();
+        let predicate = ClassicalPredicate::and(vec![
+            ClassicalPredicate::always(),
+            ClassicalPredicate::bit(bit(0)),
+        ])
+        .expect("valid conjunction")
+        .simplify();
 
-        assert_eq!(
-            predicate,
-            ClassicalPredicate::bit(bit(0))
-        );
+        assert_eq!(predicate, ClassicalPredicate::bit(bit(0)));
     }
 
     #[test]
     fn simplification_of_or_works() {
-        let predicate =
-            ClassicalPredicate::or(vec![
-                ClassicalPredicate::never(),
-                ClassicalPredicate::bit(bit(0)),
-            ])
-            .expect("valid disjunction")
-            .simplify();
+        let predicate = ClassicalPredicate::or(vec![
+            ClassicalPredicate::never(),
+            ClassicalPredicate::bit(bit(0)),
+        ])
+        .expect("valid disjunction")
+        .simplify();
 
-        assert_eq!(
-            predicate,
-            ClassicalPredicate::bit(bit(0))
-        );
+        assert_eq!(predicate, ClassicalPredicate::bit(bit(0)));
     }
 
     #[test]
     fn referenced_bits_are_deterministic() {
-        let predicate =
-            ClassicalPredicate::and(vec![
-                ClassicalPredicate::bit(bit(5)),
-                ClassicalPredicate::bit(bit(1)),
-                ClassicalPredicate::bit(bit(5)),
-            ])
-            .expect("valid conjunction");
+        let predicate = ClassicalPredicate::and(vec![
+            ClassicalPredicate::bit(bit(5)),
+            ClassicalPredicate::bit(bit(1)),
+            ClassicalPredicate::bit(bit(5)),
+        ])
+        .expect("valid conjunction");
 
         let bits = predicate.referenced_classical_bits();
 
-        let values: Vec<usize> =
-            bits.iter().map(|id| id.index()).collect();
+        let values: Vec<usize> = bits.iter().map(|id| id.index()).collect();
 
         assert_eq!(values, vec![1, 5]);
     }
 
     #[test]
     fn explicit_validation_limits_are_enforced() {
-        let predicate =
-            ClassicalPredicate::not(
-                ClassicalPredicate::bit(bit(0)),
-            );
+        let predicate = ClassicalPredicate::not(ClassicalPredicate::bit(bit(0)));
 
-        let limits =
-            PredicateValidationLimits::new(1, 100, 100);
+        let limits = PredicateValidationLimits::new(1, 100, 100);
 
         assert!(matches!(
             predicate.validate_with_limits(&limits),
@@ -2591,28 +2297,22 @@ mod tests {
 
     #[test]
     fn display_is_deterministic() {
-        let predicate =
-            ClassicalPredicate::and(vec![
-                ClassicalPredicate::bit(bit(0)),
-                ClassicalPredicate::bit_equals(bit(1), true),
-            ])
-            .expect("valid conjunction");
+        let predicate = ClassicalPredicate::and(vec![
+            ClassicalPredicate::bit(bit(0)),
+            ClassicalPredicate::bit_equals(bit(1), true),
+        ])
+        .expect("valid conjunction");
 
-        assert_eq!(
-            predicate.to_string(),
-            "(c0 && c1 == true)"
-        );
+        assert_eq!(predicate.to_string(), "(c0 && c1 == true)");
     }
 
     #[test]
     fn value_reference_is_supported() {
         let value = ValueId::new(42);
 
-        let predicate = ClassicalPredicate::equal(
-            PredicateOperand::value(value),
-            PredicateOperand::signed(1),
-        )
-        .expect("value references are type-resolved later");
+        let predicate =
+            ClassicalPredicate::equal(PredicateOperand::value(value), PredicateOperand::signed(1))
+                .expect("value references are type-resolved later");
 
         assert!(predicate.contains_value_reference());
         assert!(predicate.validate().is_ok());

@@ -7,8 +7,8 @@ pub const ORIGINAL_SOURCE: &str = include_str!(concat!(
     "/src/stdlib/crypto/quantum_identity_zamani_native.zn"
 ));
 
+use crate::stdlib::crypto::quantum_safe_primitives::{dsa, kem};
 use std::collections::{HashMap, HashSet};
-use crate::stdlib::crypto::quantum_safe_primitives::{kem, dsa};
 
 pub fn init_quantum_identity() {
     println!("  - Initializing StdLib Quantum-Secure Identity & Trust Fabric...");
@@ -51,7 +51,11 @@ impl IdentityManager {
         }
     }
 
-    pub fn register_entity(&mut self, name: &str, entity_type: EntityType) -> Result<QuantumIdentity, String> {
+    pub fn register_entity(
+        &mut self,
+        name: &str,
+        entity_type: EntityType,
+    ) -> Result<QuantumIdentity, String> {
         let (priv_key, pub_key) = dsa::generate_keypair();
         let did = format!("did:zamani:{}", hex::encode(&pub_key[..8]));
 
@@ -82,7 +86,11 @@ pub struct VerifiableCredential {
 }
 
 impl VerifiableCredential {
-    pub fn new(issuer: &QuantumIdentity, subject_did: &str, claims: HashMap<String, String>) -> Self {
+    pub fn new(
+        issuer: &QuantumIdentity,
+        subject_did: &str,
+        claims: HashMap<String, String>,
+    ) -> Self {
         let mut claim_data = Vec::new();
         for (k, v) in &claims {
             claim_data.extend_from_slice(k.as_bytes());

@@ -457,9 +457,9 @@
 
 pub mod operation;
 
+pub mod critical_path;
 pub mod dependency;
 pub mod graph;
-pub mod critical_path;
 
 // =============================================================================
 // Stable scheduler-IR exports
@@ -472,31 +472,18 @@ pub mod critical_path;
 
 // Operation model.
 pub use operation::{
-    ClassicalDependencyId,
-    OperationClass,
-    OperationMetadata,
-    OperationProvenance,
-    OperandRole,
-    QubitOperand,
-    SchedulingOperation,
+    ClassicalDependencyId, OperandRole, OperationClass, OperationMetadata, OperationProvenance,
+    QubitOperand, SchedulingOperation,
 };
 
 // Dependency model.
 pub use dependency::{
-    Dependency,
-    DependencyAnalysis,
-    DependencyAnalyzer,
-    DependencyError,
-    DependencyKind,
+    Dependency, DependencyAnalysis, DependencyAnalyzer, DependencyError, DependencyKind,
     DependencyRef,
 };
 
 // Graph model.
-pub use graph::{
-    DependencyGraph,
-    DependencyGraphError,
-    DependencyGraphResult,
-};
+pub use graph::{DependencyGraph, DependencyGraphError, DependencyGraphResult};
 
 // Critical-path model.
 //

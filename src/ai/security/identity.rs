@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -187,12 +186,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use crate::ai::ids::{
-    AiAgentId,
-    AiArtifactId,
-    AiDatasetId,
-    AiModelId,
-    AiPipelineId,
-    AiTrainingRunId,
+    AiAgentId, AiArtifactId, AiDatasetId, AiModelId, AiPipelineId, AiTrainingRunId,
 };
 
 // ============================================================================
@@ -235,17 +229,13 @@ pub enum AiIdentityError {
 impl fmt::Display for AiIdentityError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyAuthority => {
-                f.write_str("identity authority cannot be empty")
-            }
+            Self::EmptyAuthority => f.write_str("identity authority cannot be empty"),
 
             Self::InvalidAuthority(value) => {
                 write!(f, "invalid identity authority: {value}")
             }
 
-            Self::EmptySubject => {
-                f.write_str("identity subject cannot be empty")
-            }
+            Self::EmptySubject => f.write_str("identity subject cannot be empty"),
 
             Self::InvalidSubject(value) => {
                 write!(f, "invalid external identity subject: {value}")
@@ -255,13 +245,9 @@ impl fmt::Display for AiIdentityError {
                 f.write_str("identity reference has a missing component")
             }
 
-            Self::IncompatibleIdentityCategory => {
-                f.write_str("incompatible AI identity category")
-            }
+            Self::IncompatibleIdentityCategory => f.write_str("incompatible AI identity category"),
 
-            Self::NotAnExecutionPrincipal => {
-                f.write_str("identity is not an execution principal")
-            }
+            Self::NotAnExecutionPrincipal => f.write_str("identity is not an execution principal"),
         }
     }
 }
@@ -278,17 +264,13 @@ impl std::error::Error for AiIdentityError {}
 ///
 /// Whitespace surrounding a value is rejected rather than silently
 /// normalized, preserving exact identity semantics.
-fn validate_identity_string(
-    value: &str,
-) -> AiIdentityResult<()> {
+fn validate_identity_string(value: &str) -> AiIdentityResult<()> {
     if value.is_empty() {
         return Err(AiIdentityError::EmptySubject);
     }
 
     if value.trim() != value || value.chars().any(char::is_control) {
-        return Err(AiIdentityError::InvalidSubject(
-            value.to_owned(),
-        ));
+        return Err(AiIdentityError::InvalidSubject(value.to_owned()));
     }
 
     Ok(())
@@ -314,37 +296,21 @@ fn validate_identity_string(
 /// - `future::authority`
 ///
 /// The namespace is open-world.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct IdentityAuthority(String);
 
 impl IdentityAuthority {
     /// Creates a validated identity authority.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiIdentityResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiIdentityResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
             return Err(AiIdentityError::EmptyAuthority);
         }
 
-        if value.trim() != value
-            || value.chars().any(char::is_control)
-        {
-            return Err(
-                AiIdentityError::InvalidAuthority(value),
-            );
+        if value.trim() != value || value.chars().any(char::is_control) {
+            return Err(AiIdentityError::InvalidAuthority(value));
         }
 
         Ok(Self(value))
@@ -402,25 +368,13 @@ impl fmt::Display for IdentityAuthority {
 ///
 /// Authentication and validation against the external authority
 /// must happen elsewhere.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct ExternalSubjectId(String);
 
 impl ExternalSubjectId {
     /// Creates a validated external subject identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiIdentityResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiIdentityResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
@@ -482,18 +436,7 @@ impl fmt::Display for ExternalSubjectId {
 ///
 /// New entity categories can be introduced through the canonical AI
 /// identifier architecture without changing unrelated security systems.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiIdentityCategory {
     Model,
@@ -516,17 +459,7 @@ pub enum AiIdentityCategory {
 ///
 /// For example, a model definition is an AI entity but is not automatically
 /// an authenticated actor capable of requesting privileged operations.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiEntityRef {
     Model(AiModelId),
@@ -598,17 +531,7 @@ impl AiEntityRef {
 ///
 /// Thus, identical local numeric IDs belonging to different authorities
 /// are distinct identities.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AiIdentityRef {
     authority: IdentityAuthority,
 
@@ -617,14 +540,8 @@ pub struct AiIdentityRef {
 
 impl AiIdentityRef {
     /// Creates an AI identity reference.
-    pub fn new(
-        authority: IdentityAuthority,
-        entity: AiEntityRef,
-    ) -> Self {
-        Self {
-            authority,
-            entity,
-        }
+    pub fn new(authority: IdentityAuthority, entity: AiEntityRef) -> Self {
+        Self { authority, entity }
     }
 
     /// Returns the identity authority.
@@ -660,17 +577,7 @@ impl AiIdentityRef {
 /// authority namespace.
 ///
 /// It cannot authenticate an execution or prove that an execution exists.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AiExecutionRef {
     authority: IdentityAuthority,
 
@@ -679,14 +586,8 @@ pub struct AiExecutionRef {
 
 impl AiExecutionRef {
     /// Creates an execution identity reference.
-    pub fn new(
-        authority: IdentityAuthority,
-        subject: ExternalSubjectId,
-    ) -> Self {
-        Self {
-            authority,
-            subject,
-        }
+    pub fn new(authority: IdentityAuthority, subject: ExternalSubjectId) -> Self {
+        Self { authority, subject }
     }
 
     /// Returns the authority.
@@ -711,17 +612,7 @@ impl AiExecutionRef {
 ///
 /// A dataset, model artifact or model definition is not automatically
 /// a principal.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiPrincipalSubject {
     Agent(AiAgentId),
@@ -750,17 +641,7 @@ pub enum AiPrincipalSubject {
 ///
 /// The canonical security system must establish those properties
 /// independently.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AiPrincipalRef {
     authority: IdentityAuthority,
 
@@ -769,10 +650,7 @@ pub struct AiPrincipalRef {
 
 impl AiPrincipalRef {
     /// Creates a principal reference for an AI agent.
-    pub fn agent(
-        authority: IdentityAuthority,
-        agent: AiAgentId,
-    ) -> Self {
+    pub fn agent(authority: IdentityAuthority, agent: AiAgentId) -> Self {
         Self {
             authority,
             subject: AiPrincipalSubject::Agent(agent),
@@ -780,22 +658,15 @@ impl AiPrincipalRef {
     }
 
     /// Creates a principal reference for an execution.
-    pub fn execution(
-        execution: AiExecutionRef,
-    ) -> Self {
+    pub fn execution(execution: AiExecutionRef) -> Self {
         Self {
             authority: execution.authority,
-            subject: AiPrincipalSubject::Execution(
-                execution.subject,
-            ),
+            subject: AiPrincipalSubject::Execution(execution.subject),
         }
     }
 
     /// Creates a reference to an externally managed principal.
-    pub fn external(
-        authority: IdentityAuthority,
-        subject: ExternalSubjectId,
-    ) -> Self {
+    pub fn external(authority: IdentityAuthority, subject: ExternalSubjectId) -> Self {
         Self {
             authority,
             subject: AiPrincipalSubject::External(subject),
@@ -814,18 +685,12 @@ impl AiPrincipalRef {
 
     /// Returns whether the principal represents an execution.
     pub fn is_execution(&self) -> bool {
-        matches!(
-            self.subject,
-            AiPrincipalSubject::Execution(_)
-        )
+        matches!(self.subject, AiPrincipalSubject::Execution(_))
     }
 
     /// Returns whether the principal represents an AI agent.
     pub fn is_agent(&self) -> bool {
-        matches!(
-            self.subject,
-            AiPrincipalSubject::Agent(_)
-        )
+        matches!(self.subject, AiPrincipalSubject::Agent(_))
     }
 }
 
@@ -842,14 +707,7 @@ impl AiPrincipalRef {
 /// An execution may operate on a model without becoming that model.
 ///
 /// The relationship itself does not grant authority.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AiIdentityAssociation {
     entity: AiIdentityRef,
 
@@ -858,14 +716,8 @@ pub struct AiIdentityAssociation {
 
 impl AiIdentityAssociation {
     /// Creates an explicit identity association.
-    pub fn new(
-        entity: AiIdentityRef,
-        principal: AiPrincipalRef,
-    ) -> Self {
-        Self {
-            entity,
-            principal,
-        }
+    pub fn new(entity: AiIdentityRef, principal: AiPrincipalRef) -> Self {
+        Self { entity, principal }
     }
 
     /// Returns the AI entity.
@@ -888,20 +740,14 @@ impl AiIdentityAssociation {
 /// Local numeric IDs alone are never sufficient to establish identity.
 ///
 /// Both the authority and the typed entity category must match.
-pub fn same_identity(
-    left: &AiIdentityRef,
-    right: &AiIdentityRef,
-) -> bool {
+pub fn same_identity(left: &AiIdentityRef, right: &AiIdentityRef) -> bool {
     left == right
 }
 
 /// Compares two security-principal references.
 ///
 /// Authority namespaces are included in the comparison.
-pub fn same_principal(
-    left: &AiPrincipalRef,
-    right: &AiPrincipalRef,
-) -> bool {
+pub fn same_principal(left: &AiPrincipalRef, right: &AiPrincipalRef) -> bool {
     left == right
 }
 
@@ -914,8 +760,7 @@ mod tests {
     use super::*;
 
     fn authority(value: &str) -> IdentityAuthority {
-        IdentityAuthority::new(value)
-            .expect("valid identity authority")
+        IdentityAuthority::new(value).expect("valid identity authority")
     }
 
     #[test]
@@ -935,9 +780,7 @@ mod tests {
 
     #[test]
     fn authority_rejects_control_characters() {
-        assert!(
-            IdentityAuthority::new("authority\nname").is_err()
-        );
+        assert!(IdentityAuthority::new("authority\nname").is_err());
     }
 
     #[test]
@@ -957,65 +800,39 @@ mod tests {
 
     #[test]
     fn valid_external_subject_is_preserved() {
-        let subject = ExternalSubjectId::new(
-            "runtime::execution::session-123",
-        )
-        .expect("valid external subject");
+        let subject = ExternalSubjectId::new("runtime::execution::session-123")
+            .expect("valid external subject");
 
-        assert_eq!(
-            subject.as_str(),
-            "runtime::execution::session-123"
-        );
+        assert_eq!(subject.as_str(), "runtime::execution::session-123");
     }
 
     #[test]
     fn model_identity_preserves_canonical_identifier() {
-        let id = AiModelId::new(42)
-            .expect("valid model identifier");
+        let id = AiModelId::new(42).expect("valid model identifier");
 
-        let identity = AiIdentityRef::new(
-            authority("zamani::local"),
-            AiEntityRef::Model(id),
-        );
+        let identity = AiIdentityRef::new(authority("zamani::local"), AiEntityRef::Model(id));
 
-        assert_eq!(
-            identity.category(),
-            AiIdentityCategory::Model
-        );
+        assert_eq!(identity.category(), AiIdentityCategory::Model);
 
         assert_eq!(identity.local_id(), 42);
     }
 
     #[test]
     fn agent_identity_uses_canonical_agent_identifier() {
-        let id = AiAgentId::new(19)
-            .expect("valid agent identifier");
+        let id = AiAgentId::new(19).expect("valid agent identifier");
 
-        let identity = AiIdentityRef::new(
-            authority("zamani::agents"),
-            AiEntityRef::Agent(id),
-        );
+        let identity = AiIdentityRef::new(authority("zamani::agents"), AiEntityRef::Agent(id));
 
-        assert_eq!(
-            identity.category(),
-            AiIdentityCategory::Agent
-        );
+        assert_eq!(identity.category(), AiIdentityCategory::Agent);
     }
 
     #[test]
     fn different_authorities_produce_different_identities() {
-        let id = AiModelId::new(7)
-            .expect("valid model identifier");
+        let id = AiModelId::new(7).expect("valid model identifier");
 
-        let first = AiIdentityRef::new(
-            authority("organization::one"),
-            AiEntityRef::Model(id),
-        );
+        let first = AiIdentityRef::new(authority("organization::one"), AiEntityRef::Model(id));
 
-        let second = AiIdentityRef::new(
-            authority("organization::two"),
-            AiEntityRef::Model(id),
-        );
+        let second = AiIdentityRef::new(authority("organization::two"), AiEntityRef::Model(id));
 
         assert_ne!(first, second);
 
@@ -1024,39 +841,24 @@ mod tests {
 
     #[test]
     fn different_entity_categories_are_not_interchangeable() {
-        let model_id = AiModelId::new(7)
-            .expect("valid model identifier");
+        let model_id = AiModelId::new(7).expect("valid model identifier");
 
-        let dataset_id = AiDatasetId::new(7)
-            .expect("valid dataset identifier");
+        let dataset_id = AiDatasetId::new(7).expect("valid dataset identifier");
 
-        let model = AiIdentityRef::new(
-            authority("zamani"),
-            AiEntityRef::Model(model_id),
-        );
+        let model = AiIdentityRef::new(authority("zamani"), AiEntityRef::Model(model_id));
 
-        let dataset = AiIdentityRef::new(
-            authority("zamani"),
-            AiEntityRef::Dataset(dataset_id),
-        );
+        let dataset = AiIdentityRef::new(authority("zamani"), AiEntityRef::Dataset(dataset_id));
 
         assert_ne!(model, dataset);
     }
 
     #[test]
     fn identical_identity_references_compare_equal() {
-        let id = AiModelId::new(100)
-            .expect("valid identifier");
+        let id = AiModelId::new(100).expect("valid identifier");
 
-        let first = AiIdentityRef::new(
-            authority("zamani"),
-            AiEntityRef::Model(id),
-        );
+        let first = AiIdentityRef::new(authority("zamani"), AiEntityRef::Model(id));
 
-        let second = AiIdentityRef::new(
-            authority("zamani"),
-            AiEntityRef::Model(id),
-        );
+        let second = AiIdentityRef::new(authority("zamani"), AiEntityRef::Model(id));
 
         assert!(same_identity(&first, &second));
     }
@@ -1068,13 +870,10 @@ mod tests {
             AiAgentId::new(10).expect("valid agent"),
         );
 
-        let execution = AiPrincipalRef::execution(
-            AiExecutionRef::new(
-                authority("runtime"),
-                ExternalSubjectId::new("execution-10")
-                    .expect("valid execution"),
-            ),
-        );
+        let execution = AiPrincipalRef::execution(AiExecutionRef::new(
+            authority("runtime"),
+            ExternalSubjectId::new("execution-10").expect("valid execution"),
+        ));
 
         assert!(agent.is_agent());
         assert!(!agent.is_execution());
@@ -1087,18 +886,11 @@ mod tests {
 
     #[test]
     fn principal_identity_includes_authority() {
-        let subject = ExternalSubjectId::new("principal-1")
-            .expect("valid subject");
+        let subject = ExternalSubjectId::new("principal-1").expect("valid subject");
 
-        let first = AiPrincipalRef::external(
-            authority("provider::one"),
-            subject.clone(),
-        );
+        let first = AiPrincipalRef::external(authority("provider::one"), subject.clone());
 
-        let second = AiPrincipalRef::external(
-            authority("provider::two"),
-            subject,
-        );
+        let second = AiPrincipalRef::external(authority("provider::two"), subject);
 
         assert_ne!(first, second);
     }
@@ -1107,20 +899,13 @@ mod tests {
     fn identity_association_does_not_merge_entity_and_principal() {
         let entity = AiIdentityRef::new(
             authority("zamani"),
-            AiEntityRef::Model(
-                AiModelId::new(5).expect("valid model"),
-            ),
+            AiEntityRef::Model(AiModelId::new(5).expect("valid model")),
         );
 
-        let principal = AiPrincipalRef::agent(
-            authority("zamani"),
-            AiAgentId::new(8).expect("valid agent"),
-        );
+        let principal =
+            AiPrincipalRef::agent(authority("zamani"), AiAgentId::new(8).expect("valid agent"));
 
-        let association = AiIdentityAssociation::new(
-            entity.clone(),
-            principal.clone(),
-        );
+        let association = AiIdentityAssociation::new(entity.clone(), principal.clone());
 
         assert_eq!(association.entity(), &entity);
 
@@ -1139,72 +924,49 @@ mod tests {
     fn identity_authority_serde_round_trip() {
         let original = authority("organization::research");
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialize authority");
+        let encoded = serde_json::to_string(&original).expect("serialize authority");
 
         let decoded: IdentityAuthority =
-            serde_json::from_str(&encoded)
-                .expect("deserialize authority");
+            serde_json::from_str(&encoded).expect("deserialize authority");
 
         assert_eq!(original, decoded);
     }
 
     #[test]
     fn identity_authority_serde_rejects_invalid_values() {
-        assert!(
-            serde_json::from_str::<IdentityAuthority>("\"\"")
-                .is_err()
-        );
+        assert!(serde_json::from_str::<IdentityAuthority>("\"\"").is_err());
 
-        assert!(
-            serde_json::from_str::<IdentityAuthority>(
-                "\" invalid\""
-            )
-            .is_err()
-        );
+        assert!(serde_json::from_str::<IdentityAuthority>("\" invalid\"").is_err());
     }
 
     #[test]
     fn external_subject_serde_round_trip() {
-        let original = ExternalSubjectId::new(
-            "distributed::execution::worker",
-        )
-        .expect("valid subject");
+        let original =
+            ExternalSubjectId::new("distributed::execution::worker").expect("valid subject");
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialize subject");
+        let encoded = serde_json::to_string(&original).expect("serialize subject");
 
         let decoded: ExternalSubjectId =
-            serde_json::from_str(&encoded)
-                .expect("deserialize subject");
+            serde_json::from_str(&encoded).expect("deserialize subject");
 
         assert_eq!(original, decoded);
     }
 
     #[test]
     fn external_subject_serde_rejects_empty_values() {
-        assert!(
-            serde_json::from_str::<ExternalSubjectId>("\"\"")
-                .is_err()
-        );
+        assert!(serde_json::from_str::<ExternalSubjectId>("\"\"").is_err());
     }
 
     #[test]
     fn complete_ai_identity_serde_round_trip() {
         let original = AiIdentityRef::new(
             authority("zamani::models"),
-            AiEntityRef::Model(
-                AiModelId::new(123)
-                    .expect("valid model"),
-            ),
+            AiEntityRef::Model(AiModelId::new(123).expect("valid model")),
         );
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialize identity");
+        let encoded = serde_json::to_string(&original).expect("serialize identity");
 
-        let decoded: AiIdentityRef =
-            serde_json::from_str(&encoded)
-                .expect("deserialize identity");
+        let decoded: AiIdentityRef = serde_json::from_str(&encoded).expect("deserialize identity");
 
         assert_eq!(original, decoded);
     }
@@ -1213,52 +975,35 @@ mod tests {
     fn principal_serde_round_trip() {
         let original = AiPrincipalRef::agent(
             authority("zamani::agents"),
-            AiAgentId::new(17)
-                .expect("valid agent"),
+            AiAgentId::new(17).expect("valid agent"),
         );
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialize principal");
+        let encoded = serde_json::to_string(&original).expect("serialize principal");
 
         let decoded: AiPrincipalRef =
-            serde_json::from_str(&encoded)
-                .expect("deserialize principal");
+            serde_json::from_str(&encoded).expect("deserialize principal");
 
         assert_eq!(original, decoded);
     }
 
     #[test]
     fn maximum_supported_local_identifier_is_preserved() {
-        let id = AiModelId::new(u128::MAX)
-            .expect("valid nonzero identifier");
+        let id = AiModelId::new(u128::MAX).expect("valid nonzero identifier");
 
-        let identity = AiIdentityRef::new(
-            authority("zamani"),
-            AiEntityRef::Model(id),
-        );
+        let identity = AiIdentityRef::new(authority("zamani"), AiEntityRef::Model(id));
 
         assert_eq!(identity.local_id(), u128::MAX);
     }
 
     #[test]
     fn same_principal_requires_matching_authority_and_subject() {
-        let subject = ExternalSubjectId::new("agent-execution")
-            .expect("valid subject");
+        let subject = ExternalSubjectId::new("agent-execution").expect("valid subject");
 
-        let first = AiPrincipalRef::external(
-            authority("authority-a"),
-            subject.clone(),
-        );
+        let first = AiPrincipalRef::external(authority("authority-a"), subject.clone());
 
-        let second = AiPrincipalRef::external(
-            authority("authority-a"),
-            subject.clone(),
-        );
+        let second = AiPrincipalRef::external(authority("authority-a"), subject.clone());
 
-        let third = AiPrincipalRef::external(
-            authority("authority-b"),
-            subject,
-        );
+        let third = AiPrincipalRef::external(authority("authority-b"), subject);
 
         assert!(same_principal(&first, &second));
 

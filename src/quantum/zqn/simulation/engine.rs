@@ -336,17 +336,9 @@ use core::fmt;
 
 use crate::quantum::ir::identity::OperationId;
 use crate::quantum::zqn::core::context::ZqnContext;
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
 use crate::quantum::zqn::noise::model::{
-    NoiseApplicationRequest,
-    NoiseModel,
-    NoiseSelection,
-    select_noise,
+    select_noise, NoiseApplicationRequest, NoiseModel, NoiseSelection,
 };
 
 // =============================================================================
@@ -427,20 +419,14 @@ impl SimulationConfig {
 
     /// Enables or disables the deterministic-execution requirement.
     #[must_use]
-    pub const fn with_determinism_required(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_determinism_required(mut self, required: bool) -> Self {
         self.require_determinism = required;
         self
     }
 
     /// Enables or disables the no-noise identity fast path.
     #[must_use]
-    pub const fn with_noise_identity_fast_path(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn with_noise_identity_fast_path(mut self, allowed: bool) -> Self {
         self.allow_noise_identity_fast_path = allowed;
         self
     }
@@ -494,10 +480,7 @@ impl SimulationOperation {
     /// Creates a simulation operation from a canonical operation ID and ZQN
     /// noise request.
     #[must_use]
-    pub fn new(
-        operation_id: OperationId,
-        noise_request: NoiseApplicationRequest,
-    ) -> Self {
+    pub fn new(operation_id: OperationId, noise_request: NoiseApplicationRequest) -> Self {
         Self {
             operation_id,
             noise_request,
@@ -549,11 +532,7 @@ pub struct SimulationCoordinates {
 impl SimulationCoordinates {
     /// Creates explicit simulation coordinates.
     #[must_use]
-    pub const fn new(
-        shot_index: u64,
-        operation_index: u64,
-        operation_id: OperationId,
-    ) -> Self {
+    pub const fn new(shot_index: u64, operation_index: u64, operation_id: OperationId) -> Self {
         Self {
             shot_index,
             operation_index,
@@ -608,11 +587,7 @@ pub struct SimulationStepOutcome {
 impl SimulationStepOutcome {
     /// Creates a step outcome.
     #[must_use]
-    pub const fn new(
-        applied_effects: u64,
-        observations: u64,
-        state_changed: bool,
-    ) -> Self {
+    pub const fn new(applied_effects: u64, observations: u64, state_changed: bool) -> Self {
         Self {
             applied_effects,
             observations,
@@ -722,10 +697,7 @@ impl SimulationReport {
             && self.state_changes == 0
     }
 
-    fn record_step(
-        &mut self,
-        outcome: SimulationStepOutcome,
-    ) -> ZqnResult<()> {
+    fn record_step(&mut self, outcome: SimulationStepOutcome) -> ZqnResult<()> {
         self.completed_operations = self
             .completed_operations
             .checked_add(1)
@@ -811,11 +783,7 @@ pub trait SimulationExecutor {
     ///
     /// This is where a concrete executor can reject unsupported state
     /// representations or semantics.
-    fn validate(
-        &self,
-        context: &ZqnContext,
-        config: &SimulationConfig,
-    ) -> ZqnResult<()>;
+    fn validate(&self, context: &ZqnContext, config: &SimulationConfig) -> ZqnResult<()>;
 
     /// Begins a simulation shot.
     ///
@@ -823,11 +791,7 @@ pub trait SimulationExecutor {
     ///
     /// An executor that maintains a mutable state must reset/initialize that
     /// state here according to its own state contract.
-    fn begin_shot(
-        &mut self,
-        _context: &ZqnContext,
-        _shot_index: u64,
-    ) -> ZqnResult<()> {
+    fn begin_shot(&mut self, _context: &ZqnContext, _shot_index: u64) -> ZqnResult<()> {
         Ok(())
     }
 
@@ -849,11 +813,7 @@ pub trait SimulationExecutor {
     ///
     /// An executor may use this hook to finalize shot-local measurements,
     /// checkpoints, or result publication.
-    fn end_shot(
-        &mut self,
-        _context: &ZqnContext,
-        _shot_index: u64,
-    ) -> ZqnResult<()> {
+    fn end_shot(&mut self, _context: &ZqnContext, _shot_index: u64) -> ZqnResult<()> {
         Ok(())
     }
 
@@ -863,10 +823,7 @@ pub trait SimulationExecutor {
     /// operation has failed or cancellation has been detected.
     ///
     /// The default implementation does nothing.
-    fn abort(
-        &mut self,
-        _context: &ZqnContext,
-    ) -> ZqnResult<()> {
+    fn abort(&mut self, _context: &ZqnContext) -> ZqnResult<()> {
         Ok(())
     }
 }
@@ -897,10 +854,7 @@ impl SimulationEngine {
     ///
     /// The context and configuration are copied, making the engine independent
     /// of subsequent caller-side mutation.
-    pub fn new(
-        context: ZqnContext,
-        config: SimulationConfig,
-    ) -> ZqnResult<Self> {
+    pub fn new(context: ZqnContext, config: SimulationConfig) -> ZqnResult<Self> {
         context.preflight()?;
         config.validate()?;
 
@@ -946,11 +900,7 @@ impl SimulationEngine {
         I: IntoIterator<Item = SimulationOperation> + Clone,
         E: SimulationExecutor + ?Sized,
     {
-        self.run_with_factory(
-            || operations.clone().into_iter(),
-            executor,
-            noise_model,
-        )
+        self.run_with_factory(|| operations.clone().into_iter(), executor, noise_model)
     }
 
     /// Executes a simulation using a fresh operation iterator for every shot.
@@ -997,10 +947,7 @@ impl SimulationEngine {
 
             match shot_result {
                 Ok(()) => {
-                    executor.end_shot(
-                        &self.context,
-                        shot_index,
-                    )?;
+                    executor.end_shot(&self.context, shot_index)?;
 
                     report.record_shot()?;
                 }
@@ -1015,11 +962,7 @@ impl SimulationEngine {
     }
 
     /// Validates engine, noise-model, and executor contracts before execution.
-    pub fn preflight<E>(
-        &self,
-        noise_model: &dyn NoiseModel,
-        executor: &E,
-    ) -> ZqnResult<()>
+    pub fn preflight<E>(&self, noise_model: &dyn NoiseModel, executor: &E) -> ZqnResult<()>
     where
         E: SimulationExecutor + ?Sized,
     {
@@ -1064,45 +1007,30 @@ impl SimulationEngine {
 
             operation.validate()?;
 
-            let coordinates = SimulationCoordinates::new(
-                shot_index,
-                operation_index,
-                operation.operation_id(),
-            );
+            let coordinates =
+                SimulationCoordinates::new(shot_index, operation_index, operation.operation_id());
 
-            let selection = select_noise(
-                noise_model,
-                operation.noise_request(),
-                &self.context,
-            )?;
+            let selection = select_noise(noise_model, operation.noise_request(), &self.context)?;
 
-            if self.config.allows_noise_identity_fast_path()
-                && selection.is_none()
-            {
+            if self.config.allows_noise_identity_fast_path() && selection.is_none() {
                 // The selection remains explicitly passed to the executor.
                 // The executor may choose its own identity fast path.
             }
 
-            let outcome = executor.execute(
-                &operation,
-                &selection,
-                coordinates,
-                &self.context,
-            )?;
+            let outcome = executor.execute(&operation, &selection, coordinates, &self.context)?;
 
             report.record_step(outcome)?;
 
             operation_index = operation_index
                 .checked_add(1)
-                .ok_or_else(|| {
-                    simulation_overflow("operation index")
-                })?;
+                .ok_or_else(|| simulation_overflow("operation index"))?;
 
-            self.context.check_limit(
-                crate::quantum::zqn::core::limits::LimitKind::Operations,
-                operation_index.into(),
-            )
-            .map_err(limit_error_to_zqn)?;
+            self.context
+                .check_limit(
+                    crate::quantum::zqn::core::limits::LimitKind::Operations,
+                    operation_index.into(),
+                )
+                .map_err(limit_error_to_zqn)?;
         }
 
         Ok(())
@@ -1113,9 +1041,7 @@ impl SimulationEngine {
 // Error helpers
 // =============================================================================
 
-fn simulation_overflow(
-    what: &'static str,
-) -> ZqnError {
+fn simulation_overflow(what: &'static str) -> ZqnError {
     ZqnError::new(
         ZqnErrorKind::Simulation,
         ZqnErrorCode::ResourceOverflow,
@@ -1123,9 +1049,7 @@ fn simulation_overflow(
     )
 }
 
-fn limit_error_to_zqn(
-    error: crate::quantum::zqn::core::limits::LimitError,
-) -> ZqnError {
+fn limit_error_to_zqn(error: crate::quantum::zqn::core::limits::LimitError) -> ZqnError {
     ZqnError::new(
         ZqnErrorKind::Limits,
         ZqnErrorCode::LimitExceeded,
@@ -1133,21 +1057,15 @@ fn limit_error_to_zqn(
     )
 }
 
-fn validate_deterministic_context(
-    context: &ZqnContext,
-) -> ZqnResult<()> {
+fn validate_deterministic_context(context: &ZqnContext) -> ZqnResult<()> {
     match context.determinism() {
-        crate::quantum::zqn::core::context::ZqnDeterminism::Deterministic {
-            ..
-        } => Ok(()),
+        crate::quantum::zqn::core::context::ZqnDeterminism::Deterministic { .. } => Ok(()),
 
-        crate::quantum::zqn::core::context::ZqnDeterminism::Nondeterministic => {
-            Err(ZqnError::new(
-                ZqnErrorKind::Determinism,
-                ZqnErrorCode::DeterminismViolation,
-                "deterministic simulation requires a deterministic ZQN context",
-            ))
-        }
+        crate::quantum::zqn::core::context::ZqnDeterminism::Nondeterministic => Err(ZqnError::new(
+            ZqnErrorKind::Determinism,
+            ZqnErrorCode::DeterminismViolation,
+            "deterministic simulation requires a deterministic ZQN context",
+        )),
     }
 }
 
@@ -1156,16 +1074,11 @@ fn validate_deterministic_context(
 // =============================================================================
 
 impl fmt::Display for SimulationCoordinates {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "shot={}, operation_index={}, operation={}",
-            self.shot_index,
-            self.operation_index,
-            self.operation_id
+            self.shot_index, self.operation_index, self.operation_id
         )
     }
 }
@@ -1179,14 +1092,8 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::identity::OperationId;
-    use crate::quantum::zqn::core::ids::{
-        ChannelId,
-        NoiseModelId,
-    };
-    use crate::quantum::zqn::noise::model::{
-        NoNoiseModel,
-        NoiseEffect,
-    };
+    use crate::quantum::zqn::core::ids::{ChannelId, NoiseModelId};
+    use crate::quantum::zqn::noise::model::{NoNoiseModel, NoiseEffect};
 
     // ------------------------------------------------------------------------
     // Test executor
@@ -1201,25 +1108,15 @@ mod tests {
     }
 
     impl SimulationExecutor for CountingExecutor {
-        fn validate(
-            &self,
-            _context: &ZqnContext,
-            _config: &SimulationConfig,
-        ) -> ZqnResult<()> {
+        fn validate(&self, _context: &ZqnContext, _config: &SimulationConfig) -> ZqnResult<()> {
             Ok(())
         }
 
-        fn begin_shot(
-            &mut self,
-            _context: &ZqnContext,
-            _shot_index: u64,
-        ) -> ZqnResult<()> {
+        fn begin_shot(&mut self, _context: &ZqnContext, _shot_index: u64) -> ZqnResult<()> {
             self.begin_shots = self
                 .begin_shots
                 .checked_add(1)
-                .ok_or_else(|| {
-                    simulation_overflow("test begin-shot count")
-                })?;
+                .ok_or_else(|| simulation_overflow("test begin-shot count"))?;
 
             Ok(())
         }
@@ -1234,32 +1131,18 @@ mod tests {
             self.executed_operations = self
                 .executed_operations
                 .checked_add(1)
-                .ok_or_else(|| {
-                    simulation_overflow(
-                        "test executed-operation count",
-                    )
-                })?;
+                .ok_or_else(|| simulation_overflow("test executed-operation count"))?;
 
             self.seen_coordinates.push(coordinates);
 
-            Ok(SimulationStepOutcome::new(
-                selection.len() as u64,
-                0,
-                false,
-            ))
+            Ok(SimulationStepOutcome::new(selection.len() as u64, 0, false))
         }
 
-        fn end_shot(
-            &mut self,
-            _context: &ZqnContext,
-            _shot_index: u64,
-        ) -> ZqnResult<()> {
+        fn end_shot(&mut self, _context: &ZqnContext, _shot_index: u64) -> ZqnResult<()> {
             self.end_shots = self
                 .end_shots
                 .checked_add(1)
-                .ok_or_else(|| {
-                    simulation_overflow("test end-shot count")
-                })?;
+                .ok_or_else(|| simulation_overflow("test end-shot count"))?;
 
             Ok(())
         }
@@ -1268,8 +1151,7 @@ mod tests {
     fn operation(index: u64) -> SimulationOperation {
         SimulationOperation::new(
             OperationId::new(index),
-            NoiseApplicationRequest::new()
-                .with_operation(OperationId::new(index)),
+            NoiseApplicationRequest::new().with_operation(OperationId::new(index)),
         )
     }
 
@@ -1300,17 +1182,11 @@ mod tests {
     #[test]
     fn operation_preserves_canonical_operation_identity() {
         let id = OperationId::new(17);
-        let operation = SimulationOperation::new(
-            id,
-            NoiseApplicationRequest::new()
-                .with_operation(id),
-        );
+        let operation =
+            SimulationOperation::new(id, NoiseApplicationRequest::new().with_operation(id));
 
         assert_eq!(operation.operation_id(), id);
-        assert_eq!(
-            operation.noise_request().operation(),
-            Some(id)
-        );
+        assert_eq!(operation.noise_request().operation(), Some(id));
     }
 
     // ------------------------------------------------------------------------
@@ -1321,8 +1197,7 @@ mod tests {
     fn coordinates_are_stable_values() {
         let id = OperationId::new(31);
 
-        let coordinates =
-            SimulationCoordinates::new(7, 13, id);
+        let coordinates = SimulationCoordinates::new(7, 13, id);
 
         assert_eq!(coordinates.shot_index(), 7);
         assert_eq!(coordinates.operation_index(), 13);
@@ -1351,29 +1226,17 @@ mod tests {
         let context = ZqnContext::new();
         let config = SimulationConfig::new(1);
 
-        let engine =
-            SimulationEngine::new(context, config)
-                .expect("engine should be valid");
+        let engine = SimulationEngine::new(context, config).expect("engine should be valid");
 
-        let mut executor =
-            CountingExecutor::default();
+        let mut executor = CountingExecutor::default();
 
         let noise_model =
-            NoNoiseModel::new(NoiseModelId::new(1))
-                .expect("no-noise model should be valid");
+            NoNoiseModel::new(NoiseModelId::new(1)).expect("no-noise model should be valid");
 
-        let operations = vec![
-            operation(0),
-            operation(1),
-            operation(2),
-        ];
+        let operations = vec![operation(0), operation(1), operation(2)];
 
         let report = engine
-            .run(
-                operations,
-                &mut executor,
-                &noise_model,
-            )
+            .run(operations, &mut executor, &noise_model)
             .expect("simulation should succeed");
 
         assert_eq!(report.completed_shots(), 1);
@@ -1393,16 +1256,12 @@ mod tests {
         let context = ZqnContext::new();
         let config = SimulationConfig::new(3);
 
-        let engine =
-            SimulationEngine::new(context, config)
-                .expect("engine should be valid");
+        let engine = SimulationEngine::new(context, config).expect("engine should be valid");
 
-        let mut executor =
-            CountingExecutor::default();
+        let mut executor = CountingExecutor::default();
 
         let noise_model =
-            NoNoiseModel::new(NoiseModelId::new(2))
-                .expect("no-noise model should be valid");
+            NoNoiseModel::new(NoiseModelId::new(2)).expect("no-noise model should be valid");
 
         let mut generated = 0_u64;
 
@@ -1433,16 +1292,12 @@ mod tests {
         let context = ZqnContext::new();
         let config = SimulationConfig::new(2);
 
-        let engine =
-            SimulationEngine::new(context, config)
-                .expect("engine should be valid");
+        let engine = SimulationEngine::new(context, config).expect("engine should be valid");
 
-        let mut executor =
-            CountingExecutor::default();
+        let mut executor = CountingExecutor::default();
 
         let noise_model =
-            NoNoiseModel::new(NoiseModelId::new(3))
-                .expect("no-noise model should be valid");
+            NoNoiseModel::new(NoiseModelId::new(3)).expect("no-noise model should be valid");
 
         engine
             .run_with_factory(
@@ -1455,26 +1310,10 @@ mod tests {
         assert_eq!(
             executor.seen_coordinates,
             vec![
-                SimulationCoordinates::new(
-                    0,
-                    0,
-                    OperationId::new(50),
-                ),
-                SimulationCoordinates::new(
-                    0,
-                    1,
-                    OperationId::new(60),
-                ),
-                SimulationCoordinates::new(
-                    1,
-                    0,
-                    OperationId::new(50),
-                ),
-                SimulationCoordinates::new(
-                    1,
-                    1,
-                    OperationId::new(60),
-                ),
+                SimulationCoordinates::new(0, 0, OperationId::new(50),),
+                SimulationCoordinates::new(0, 1, OperationId::new(60),),
+                SimulationCoordinates::new(1, 0, OperationId::new(50),),
+                SimulationCoordinates::new(1, 1, OperationId::new(60),),
             ]
         );
     }
@@ -1491,25 +1330,15 @@ mod tests {
 
         let context = context.with_cancellation(cancellation);
 
-        let engine =
-            SimulationEngine::new(
-                context,
-                SimulationConfig::new(1),
-            )
+        let engine = SimulationEngine::new(context, SimulationConfig::new(1))
             .expect("construction should preserve context");
 
-        let mut executor =
-            CountingExecutor::default();
+        let mut executor = CountingExecutor::default();
 
         let noise_model =
-            NoNoiseModel::new(NoiseModelId::new(4))
-                .expect("no-noise model should be valid");
+            NoNoiseModel::new(NoiseModelId::new(4)).expect("no-noise model should be valid");
 
-        let result = engine.run(
-            vec![operation(0)],
-            &mut executor,
-            &noise_model,
-        );
+        let result = engine.run(vec![operation(0)], &mut executor, &noise_model);
 
         assert!(result.is_err());
         assert_eq!(executor.executed_operations, 0);
@@ -1521,16 +1350,11 @@ mod tests {
 
     #[derive(Debug)]
     struct SingleChannelModel {
-        descriptor:
-            crate::quantum::zqn::noise::model::NoiseModelDescriptor,
+        descriptor: crate::quantum::zqn::noise::model::NoiseModelDescriptor,
     }
 
     impl SimulationExecutor for SingleChannelModel {
-        fn validate(
-            &self,
-            _context: &ZqnContext,
-            _config: &SimulationConfig,
-        ) -> ZqnResult<()> {
+        fn validate(&self, _context: &ZqnContext, _config: &SimulationConfig) -> ZqnResult<()> {
             Ok(())
         }
 
@@ -1542,11 +1366,7 @@ mod tests {
             _context: &ZqnContext,
         ) -> ZqnResult<SimulationStepOutcome> {
             assert_eq!(selection.len(), 1);
-            Ok(SimulationStepOutcome::new(
-                1,
-                0,
-                true,
-            ))
+            Ok(SimulationStepOutcome::new(1, 0, true))
         }
     }
 
@@ -1555,23 +1375,14 @@ mod tests {
         let context = ZqnContext::new();
         let config = SimulationConfig::new(1);
 
-        let engine =
-            SimulationEngine::new(context, config)
-                .expect("engine should be valid");
+        let engine = SimulationEngine::new(context, config).expect("engine should be valid");
 
-        let mut executor =
-            CountingExecutor::default();
+        let mut executor = CountingExecutor::default();
 
-        let noise_model =
-            NoNoiseModel::new(NoiseModelId::new(5))
-                .expect("model should be valid");
+        let noise_model = NoNoiseModel::new(NoiseModelId::new(5)).expect("model should be valid");
 
         let report = engine
-            .run(
-                vec![operation(0)],
-                &mut executor,
-                &noise_model,
-            )
+            .run(vec![operation(0)], &mut executor, &noise_model)
             .expect("simulation should succeed");
 
         assert_eq!(report.applied_effects(), 0);
@@ -1586,15 +1397,11 @@ mod tests {
         let mut report = SimulationReport::new();
 
         report
-            .record_step(
-                SimulationStepOutcome::new(0, 2, true),
-            )
+            .record_step(SimulationStepOutcome::new(0, 2, true))
             .expect("first step should fit");
 
         report
-            .record_step(
-                SimulationStepOutcome::new(0, 3, false),
-            )
+            .record_step(SimulationStepOutcome::new(0, 3, false))
             .expect("second step should fit");
 
         assert_eq!(report.completed_operations(), 2);
@@ -1608,12 +1415,7 @@ mod tests {
 
     #[test]
     fn noise_selection_can_represent_a_channel_reference() {
-        let selection =
-            NoiseSelection::single(
-                NoiseEffect::Channel(
-                    ChannelId::new(11),
-                ),
-            );
+        let selection = NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(11)));
 
         assert_eq!(selection.len(), 1);
         assert!(!selection.is_none());

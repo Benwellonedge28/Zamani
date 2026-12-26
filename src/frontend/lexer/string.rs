@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! String-literal recognition for the Zamani frontend.
@@ -237,8 +236,7 @@ impl StringError {
     pub const fn is_resource_exhaustion(&self) -> bool {
         matches!(
             self.kind,
-            StringErrorKind::LiteralBudgetExceeded
-                | StringErrorKind::CounterOverflow
+            StringErrorKind::LiteralBudgetExceeded | StringErrorKind::CounterOverflow
         )
     }
 }
@@ -246,12 +244,8 @@ impl StringError {
 impl fmt::Display for StringError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.kind {
-            StringErrorKind::Unterminated => {
-                formatter.write_str("unterminated string literal")
-            }
-            StringErrorKind::IncompleteEscape => {
-                formatter.write_str("incomplete escape sequence")
-            }
+            StringErrorKind::Unterminated => formatter.write_str("unterminated string literal"),
+            StringErrorKind::IncompleteEscape => formatter.write_str("incomplete escape sequence"),
             StringErrorKind::InvalidEscape => {
                 formatter.write_str("unsupported string escape sequence")
             }
@@ -259,9 +253,7 @@ impl fmt::Display for StringError {
                 formatter.write_str("invalid Unicode escape syntax")
             }
             StringErrorKind::InvalidRawCharacter => {
-                formatter.write_str(
-                    "raw control character or line separator in string literal",
-                )
+                formatter.write_str("raw control character or line separator in string literal")
             }
             StringErrorKind::LiteralBudgetExceeded => {
                 write!(
@@ -271,12 +263,10 @@ impl fmt::Display for StringError {
                     self.observed_bytes
                 )
             }
-            StringErrorKind::CounterOverflow => {
-                formatter.write_str(
-                    "string scanning counter exceeded the implementation's \
+            StringErrorKind::CounterOverflow => formatter.write_str(
+                "string scanning counter exceeded the implementation's \
                      representable range",
-                )
-            }
+            ),
         }
     }
 }
@@ -331,13 +321,7 @@ pub fn scan_string_with_limit<'src>(
     let start = cursor.position();
     let start_offset = cursor.byte_offset();
 
-    let result = scan_inner(
-        cursor,
-        source,
-        start,
-        start_offset,
-        byte_limit,
-    );
+    let result = scan_inner(cursor, source, start, start_offset, byte_limit);
 
     if result.is_err() {
         // The checkpoint was obtained from this cursor.
@@ -357,12 +341,7 @@ fn scan_inner<'src>(
 ) -> Result<Option<StringLiteral<'src>>, StringError> {
     cursor.consume(); // opening quote
 
-    check_byte_budget(
-        cursor,
-        start,
-        start_offset,
-        byte_limit,
-    )?;
+    check_byte_budget(cursor, start, start_offset, byte_limit)?;
 
     let content_start = cursor.byte_offset();
     let mut escape_count = 0usize;
@@ -382,12 +361,7 @@ fn scan_inner<'src>(
                 let content_end = cursor.byte_offset();
                 cursor.consume(); // closing quote
 
-                check_byte_budget(
-                    cursor,
-                    start,
-                    start_offset,
-                    byte_limit,
-                )?;
+                check_byte_budget(cursor, start, start_offset, byte_limit)?;
 
                 let end = cursor.position();
                 let end_offset = cursor.byte_offset();
@@ -405,19 +379,9 @@ fn scan_inner<'src>(
             Some('\\') => {
                 cursor.consume();
 
-                check_byte_budget(
-                    cursor,
-                    start,
-                    start_offset,
-                    byte_limit,
-                )?;
+                check_byte_budget(cursor, start, start_offset, byte_limit)?;
 
-                consume_escape(
-                    cursor,
-                    start,
-                    start_offset,
-                    byte_limit,
-                )?;
+                consume_escape(cursor, start, start_offset, byte_limit)?;
 
                 escape_count = escape_count.checked_add(1).ok_or_else(|| {
                     error_at(
@@ -441,12 +405,7 @@ fn scan_inner<'src>(
             Some(_) => {
                 cursor.consume();
 
-                check_byte_budget(
-                    cursor,
-                    start,
-                    start_offset,
-                    byte_limit,
-                )?;
+                check_byte_budget(cursor, start, start_offset, byte_limit)?;
             }
         }
     }
@@ -472,24 +431,12 @@ fn consume_escape(
 
     cursor.consume();
 
-    check_byte_budget(
-        cursor,
-        start,
-        start_offset,
-        byte_limit,
-    )?;
+    check_byte_budget(cursor, start, start_offset, byte_limit)?;
 
     match escape {
-        '\'' | '"' | '\\' | 'b' | 'f' | 'n' | 'r' | 't' | 'v' | '0' => {
-            Ok(())
-        }
+        '\'' | '"' | '\\' | 'b' | 'f' | 'n' | 'r' | 't' | 'v' | '0' => Ok(()),
 
-        'u' => consume_unicode_escape(
-            cursor,
-            start,
-            start_offset,
-            byte_limit,
-        ),
+        'u' => consume_unicode_escape(cursor, start, start_offset, byte_limit),
 
         _ => Err(error_at(
             cursor,
@@ -510,12 +457,7 @@ fn consume_unicode_escape(
         Some('{') => {
             cursor.consume();
 
-            check_byte_budget(
-                cursor,
-                start,
-                start_offset,
-                byte_limit,
-            )?;
+            check_byte_budget(cursor, start, start_offset, byte_limit)?;
 
             let mut digit_count = 0usize;
 
@@ -524,12 +466,7 @@ fn consume_unicode_escape(
                     Some(ch) if ch.is_ascii_hexdigit() => {
                         cursor.consume();
 
-                        check_byte_budget(
-                            cursor,
-                            start,
-                            start_offset,
-                            byte_limit,
-                        )?;
+                        check_byte_budget(cursor, start, start_offset, byte_limit)?;
 
                         digit_count = digit_count.checked_add(1).ok_or_else(|| {
                             error_at(
@@ -544,12 +481,7 @@ fn consume_unicode_escape(
                     Some('}') if digit_count > 0 => {
                         cursor.consume();
 
-                        check_byte_budget(
-                            cursor,
-                            start,
-                            start_offset,
-                            byte_limit,
-                        )?;
+                        check_byte_budget(cursor, start, start_offset, byte_limit)?;
 
                         return Ok(());
                     }
@@ -573,12 +505,7 @@ fn consume_unicode_escape(
                     Some(ch) if ch.is_ascii_hexdigit() => {
                         cursor.consume();
 
-                        check_byte_budget(
-                            cursor,
-                            start,
-                            start_offset,
-                            byte_limit,
-                        )?;
+                        check_byte_budget(cursor, start, start_offset, byte_limit)?;
                     }
 
                     _ => {
@@ -677,9 +604,7 @@ mod tests {
             assert_eq!(literal.byte_len(), source.len());
         }
 
-        let empty = scan(r#""""#)
-            .expect("valid")
-            .expect("empty string");
+        let empty = scan(r#""""#).expect("valid").expect("empty string");
 
         assert!(empty.is_empty());
         assert_eq!(empty.raw_content(), "");
@@ -688,9 +613,7 @@ mod tests {
     #[test]
     fn preserves_raw_content_without_decoding() {
         let source = r#""line\nnext\tend""#;
-        let literal = scan(source)
-            .expect("valid")
-            .expect("string");
+        let literal = scan(source).expect("valid").expect("string");
 
         assert_eq!(literal.spelling(), source);
         assert_eq!(literal.raw_content(), r"line\nnext\tend");
@@ -700,20 +623,10 @@ mod tests {
     #[test]
     fn accepts_supported_simple_escapes() {
         for source in [
-            r#""\'""#,
-            r#""\"""#,
-            r#""\\""#,
-            r#""\b""#,
-            r#""\f""#,
-            r#""\n""#,
-            r#""\r""#,
-            r#""\t""#,
-            r#""\v""#,
-            r#""\0""#,
+            r#""\'""#, r#""\"""#, r#""\\""#, r#""\b""#, r#""\f""#, r#""\n""#, r#""\r""#, r#""\t""#,
+            r#""\v""#, r#""\0""#,
         ] {
-            let literal = scan(source)
-                .expect("valid escape")
-                .expect("string");
+            let literal = scan(source).expect("valid escape").expect("string");
 
             assert_eq!(literal.spelling(), source);
             assert_eq!(literal.escape_count(), 1);
@@ -723,9 +636,7 @@ mod tests {
     #[test]
     fn accepts_fixed_width_unicode_escape_syntax() {
         for source in [r#""\u0041""#, r#""\u03BB""#, r#""\uFFFF""#] {
-            let literal = scan(source)
-                .expect("valid syntax")
-                .expect("string");
+            let literal = scan(source).expect("valid syntax").expect("string");
 
             assert_eq!(literal.spelling(), source);
             assert_eq!(literal.escape_count(), 1);
@@ -735,9 +646,7 @@ mod tests {
     #[test]
     fn accepts_braced_unicode_escape_syntax() {
         for source in [r#""\u{41}""#, r#""\u{03BB}""#, r#""\u{1F680}""#] {
-            let literal = scan(source)
-                .expect("valid syntax")
-                .expect("string");
+            let literal = scan(source).expect("valid syntax").expect("string");
 
             assert_eq!(literal.spelling(), source);
             assert_eq!(literal.escape_count(), 1);
@@ -749,8 +658,7 @@ mod tests {
         for source in [r#""\q""#, r#""\x41""#, r#""\z""#] {
             let mut cursor = Cursor::new(source);
 
-            let error = scan_string(&mut cursor)
-                .expect_err("unknown escape must fail");
+            let error = scan_string(&mut cursor).expect_err("unknown escape must fail");
 
             assert_eq!(error.kind(), StringErrorKind::InvalidEscape);
             assert_eq!(cursor.byte_offset(), 0);
@@ -761,8 +669,7 @@ mod tests {
     fn rejects_incomplete_escape_sequences() {
         let mut cursor = Cursor::new("\"abc\\");
 
-        let error = scan_string(&mut cursor)
-            .expect_err("incomplete escape");
+        let error = scan_string(&mut cursor).expect_err("incomplete escape");
 
         assert_eq!(error.kind(), StringErrorKind::IncompleteEscape);
         assert_eq!(cursor.byte_offset(), 0);
@@ -780,13 +687,9 @@ mod tests {
         ] {
             let mut cursor = Cursor::new(source);
 
-            let error = scan_string(&mut cursor)
-                .expect_err("invalid Unicode escape");
+            let error = scan_string(&mut cursor).expect_err("invalid Unicode escape");
 
-            assert_eq!(
-                error.kind(),
-                StringErrorKind::InvalidUnicodeEscape
-            );
+            assert_eq!(error.kind(), StringErrorKind::InvalidUnicodeEscape);
             assert_eq!(cursor.byte_offset(), 0);
         }
     }
@@ -796,14 +699,12 @@ mod tests {
         for source in ["\"", "\"hello", "\"hello\\n", "\"hello\\"] {
             let mut cursor = Cursor::new(source);
 
-            let error = scan_string(&mut cursor)
-                .expect_err("unterminated string");
+            let error = scan_string(&mut cursor).expect_err("unterminated string");
 
             assert!(
                 matches!(
                     error.kind(),
-                    StringErrorKind::Unterminated
-                        | StringErrorKind::IncompleteEscape
+                    StringErrorKind::Unterminated | StringErrorKind::IncompleteEscape
                 ),
                 "unexpected error for {source:?}: {:?}",
                 error.kind()
@@ -818,13 +719,9 @@ mod tests {
         for source in ["\"a\nb\"", "\"a\rb\"", "\"a\tb\"", "\"a\u{2028}b\""] {
             let mut cursor = Cursor::new(source);
 
-            let error = scan_string(&mut cursor)
-                .expect_err("raw control or line separator");
+            let error = scan_string(&mut cursor).expect_err("raw control or line separator");
 
-            assert_eq!(
-                error.kind(),
-                StringErrorKind::InvalidRawCharacter
-            );
+            assert_eq!(error.kind(), StringErrorKind::InvalidRawCharacter);
             assert_eq!(cursor.byte_offset(), 0);
         }
     }
@@ -832,9 +729,7 @@ mod tests {
     #[test]
     fn unicode_source_content_is_preserved() {
         let source = "\"λ 世界 🛰️\"";
-        let literal = scan(source)
-            .expect("valid")
-            .expect("string");
+        let literal = scan(source).expect("valid").expect("string");
 
         assert_eq!(literal.spelling(), source);
         assert_eq!(literal.raw_content(), "λ 世界 🛰️");
@@ -845,8 +740,7 @@ mod tests {
         for source in ["", "name", "'x'", "123", " ", "\\\""] {
             let mut cursor = Cursor::new(source);
 
-            let result = scan_string(&mut cursor)
-                .expect("not a string error");
+            let result = scan_string(&mut cursor).expect("not a string error");
 
             assert!(result.is_none());
             assert_eq!(cursor.byte_offset(), 0);
@@ -871,8 +765,7 @@ mod tests {
     fn byte_budget_is_inclusive() {
         let source = "\"abc\"";
         let mut cursor = Cursor::new(source);
-        let limit = ResourceLimit::at_most(source.len())
-            .expect("nonzero limit");
+        let limit = ResourceLimit::at_most(source.len()).expect("nonzero limit");
 
         let literal = scan_string_with_limit(&mut cursor, limit)
             .expect("within budget")
@@ -887,12 +780,9 @@ mod tests {
         let source = format!("\"{content}\"");
         let mut cursor = Cursor::new(&source);
 
-        let literal = scan_string_with_limit(
-            &mut cursor,
-            ResourceLimit::Unlimited,
-        )
-        .expect("valid string")
-        .expect("string");
+        let literal = scan_string_with_limit(&mut cursor, ResourceLimit::Unlimited)
+            .expect("valid string")
+            .expect("string");
 
         assert_eq!(literal.raw_content(), content);
         assert_eq!(literal.byte_len(), source.len());
@@ -905,9 +795,7 @@ mod tests {
         cursor.consume();
         cursor.consume();
 
-        let literal = scan_string(&mut cursor)
-            .expect("valid")
-            .expect("string");
+        let literal = scan_string(&mut cursor).expect("valid").expect("string");
 
         assert_eq!(literal.spelling(), "\"hi\"");
         assert_eq!(literal.byte_range(), 3..7);
@@ -921,8 +809,7 @@ mod tests {
         let mut cursor = Cursor::new(source);
         let initial = cursor.position();
 
-        let _ = scan_string(&mut cursor)
-            .expect_err("bad escape");
+        let _ = scan_string(&mut cursor).expect_err("bad escape");
 
         assert_eq!(cursor.position(), initial);
         assert_eq!(cursor.remaining(), source);

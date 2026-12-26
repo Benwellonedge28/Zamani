@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -93,9 +92,7 @@ use std::error::Error;
 
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::resources::resource::{
-    Resource as AstResource,
-    ResourceCardinality,
-    ResourceScope as AstResourceScope,
+    Resource as AstResource, ResourceCardinality, ResourceScope as AstResourceScope,
     ResourceType as AstResourceType,
 };
 use crate::frontend::ast::node::resources::resource_kind::ResourceKind;
@@ -144,15 +141,12 @@ impl ExactQuantity {
             || !integer.bytes().all(|byte| byte.is_ascii_digit())
         {
             return Err(ResourceModelError::InvalidQuantity(
-                "expected unsigned decimal digits with at most one decimal point"
-                    .to_owned(),
+                "expected unsigned decimal digits with at most one decimal point".to_owned(),
             ));
         }
 
         if let Some(fraction) = fraction {
-            if fraction.is_empty()
-                || !fraction.bytes().all(|byte| byte.is_ascii_digit())
-            {
+            if fraction.is_empty() || !fraction.bytes().all(|byte| byte.is_ascii_digit()) {
                 return Err(ResourceModelError::InvalidQuantity(
                     "fractional digits must be present and numeric".to_owned(),
                 ));
@@ -169,8 +163,7 @@ impl ExactQuantity {
                 if fraction.is_empty() {
                     integer.to_owned()
                 } else {
-                    let mut result =
-                        String::with_capacity(integer.len() + 1 + fraction.len());
+                    let mut result = String::with_capacity(integer.len() + 1 + fraction.len());
                     result.push_str(integer);
                     result.push('.');
                     result.push_str(fraction);
@@ -222,8 +215,11 @@ fn compare_decimal(left: &str, right: &str) -> core::cmp::Ordering {
 
             for index in 0..width {
                 let left_digit = left_fraction.as_bytes().get(index).copied().unwrap_or(b'0');
-                let right_digit =
-                    right_fraction.as_bytes().get(index).copied().unwrap_or(b'0');
+                let right_digit = right_fraction
+                    .as_bytes()
+                    .get(index)
+                    .copied()
+                    .unwrap_or(b'0');
 
                 let ordering = left_digit.cmp(&right_digit);
                 if ordering != core::cmp::Ordering::Equal {
@@ -727,10 +723,7 @@ impl fmt::Display for ResourceModelError {
 
 impl Error for ResourceModelError {}
 
-fn validate_identity_component(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ResourceModelError> {
+fn validate_identity_component(field: &'static str, value: &str) -> Result<(), ResourceModelError> {
     if value.is_empty() {
         return Err(ResourceModelError::InvalidIdentity {
             field,
@@ -761,8 +754,8 @@ mod tests {
 
     #[test]
     fn exact_quantity_canonicalizes_without_machine_integer_conversion() {
-        let value = ExactQuantity::new("000123456789012345678901234567890.1200")
-            .expect("valid decimal");
+        let value =
+            ExactQuantity::new("000123456789012345678901234567890.1200").expect("valid decimal");
 
         assert_eq!(value.as_str(), "123456789012345678901234567890.12");
     }
@@ -770,22 +763,19 @@ mod tests {
     #[test]
     fn exact_quantity_canonicalizes_zero() {
         assert_eq!(
-            ExactQuantity::new("000.000").expect("valid decimal").as_str(),
+            ExactQuantity::new("000.000")
+                .expect("valid decimal")
+                .as_str(),
             "0"
         );
     }
 
     #[test]
     fn exact_quantity_compares_arbitrary_decimal_values() {
-        let smaller = ExactQuantity::new("999999999999999999999999.99")
-            .expect("valid decimal");
-        let larger = ExactQuantity::new("1000000000000000000000000")
-            .expect("valid decimal");
+        let smaller = ExactQuantity::new("999999999999999999999999.99").expect("valid decimal");
+        let larger = ExactQuantity::new("1000000000000000000000000").expect("valid decimal");
 
-        assert_eq!(
-            smaller.numeric_cmp(&larger),
-            core::cmp::Ordering::Less
-        );
+        assert_eq!(smaller.numeric_cmp(&larger), core::cmp::Ordering::Less);
     }
 
     #[test]
@@ -802,17 +792,14 @@ mod tests {
     fn exact_quantity_accepts_zero_and_fractional_values() {
         assert!(ExactQuantity::new("0").expect("valid").is_zero());
         assert_eq!(
-            ExactQuantity::new("000.0500")
-                .expect("valid")
-                .as_str(),
+            ExactQuantity::new("000.0500").expect("valid").as_str(),
             "0.05"
         );
     }
 
     #[test]
     fn unit_identity_is_extensible_and_namespaced() {
-        let unit = ResourceUnit::new("quantum", "logical-qubit")
-            .expect("valid extension unit");
+        let unit = ResourceUnit::new("quantum", "logical-qubit").expect("valid extension unit");
 
         assert_eq!(unit.canonical_name(), "quantum:logical-qubit");
     }

@@ -101,9 +101,7 @@ pub enum LayoutExpression {
 
 impl LayoutExpression {
     /// Constructs a non-negative decimal constant without narrowing it.
-    pub fn constant_decimal(
-        decimal: impl AsRef<str>,
-    ) -> Result<Self, LayoutError> {
+    pub fn constant_decimal(decimal: impl AsRef<str>) -> Result<Self, LayoutError> {
         let input = decimal.as_ref();
 
         if input.is_empty() || !input.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -111,7 +109,11 @@ impl LayoutExpression {
         }
 
         let normalized = input.trim_start_matches('0');
-        let normalized = if normalized.is_empty() { "0" } else { normalized };
+        let normalized = if normalized.is_empty() {
+            "0"
+        } else {
+            normalized
+        };
 
         Ok(Self::Constant(normalized.to_owned()))
     }
@@ -234,9 +236,9 @@ impl LayoutValue {
                 LayoutExpression::from_value(self),
                 LayoutExpression::from_value(other),
             ) {
-                (Some(left), Some(right)) => Self::symbolic(
-                    LayoutExpression::Multiply(Box::new(left), Box::new(right)),
-                ),
+                (Some(left), Some(right)) => {
+                    Self::symbolic(LayoutExpression::Multiply(Box::new(left), Box::new(right)))
+                }
                 _ => Self::Unknown,
             },
         }
@@ -270,9 +272,7 @@ impl LayoutValue {
                 }
             }
             (Self::Unsized, _) => Ok(Self::Unsized),
-            (Self::Unknown, _) | (_, Self::Unknown) | (_, Self::Unsized) => {
-                Ok(Self::Unknown)
-            }
+            (Self::Unknown, _) | (_, Self::Unknown) | (_, Self::Unsized) => Ok(Self::Unknown),
             _ => {
                 let value = LayoutExpression::from_value(self);
                 let alignment = LayoutExpression::from_value(alignment);
@@ -402,10 +402,7 @@ pub struct TypeLayout {
 
 impl TypeLayout {
     /// Constructs a scalar layout from a size and alignment.
-    pub fn scalar(
-        size: LayoutValue,
-        alignment: LayoutValue,
-    ) -> Result<Self, LayoutError> {
+    pub fn scalar(size: LayoutValue, alignment: LayoutValue) -> Result<Self, LayoutError> {
         Self::validate_alignment(&alignment)?;
 
         let stride = size.align_up(&alignment)?;
@@ -487,9 +484,10 @@ impl TypeLayout {
         self.size.is_known()
             && self.alignment.is_known()
             && self.stride.is_known()
-            && self.fields.iter().all(|field| {
-                field.offset.is_known() && field.layout.is_fully_concrete()
-            })
+            && self
+                .fields
+                .iter()
+                .all(|field| field.offset.is_known() && field.layout.is_fully_concrete())
     }
 
     fn validate_alignment(alignment: &LayoutValue) -> Result<(), LayoutError> {
@@ -531,7 +529,8 @@ impl LayoutEngine {
         I: IntoIterator<Item = (Option<String>, TypeLayout)>,
     {
         let fields = fields.into_iter().collect::<Vec<_>>();
-        let mut alignments = Vec::with_capacity(fields.len() + usize::from(minimum_alignment.is_some()));
+        let mut alignments =
+            Vec::with_capacity(fields.len() + usize::from(minimum_alignment.is_some()));
 
         for (_, field) in &fields {
             TypeLayout::validate_alignment(&field.alignment)?;
@@ -687,11 +686,8 @@ mod tests {
     use super::*;
 
     fn scalar(size: usize, alignment: usize) -> TypeLayout {
-        TypeLayout::scalar(
-            LayoutValue::Known(size),
-            LayoutValue::Known(alignment),
-        )
-        .expect("valid test scalar layout")
+        TypeLayout::scalar(LayoutValue::Known(size), LayoutValue::Known(alignment))
+            .expect("valid test scalar layout")
     }
 
     #[test]
@@ -735,12 +731,10 @@ mod tests {
 
     #[test]
     fn symbolic_field_size_produces_symbolic_offsets_and_size() {
-        let symbolic_size = LayoutValue::symbolic(
-            LayoutExpression::symbol("N").expect("non-empty symbol"),
-        );
-        let symbolic_field =
-            TypeLayout::scalar(symbolic_size, LayoutValue::Known(1))
-                .expect("symbolic scalar layout");
+        let symbolic_size =
+            LayoutValue::symbolic(LayoutExpression::symbol("N").expect("non-empty symbol"));
+        let symbolic_field = TypeLayout::scalar(symbolic_size, LayoutValue::Known(1))
+            .expect("symbolic scalar layout");
 
         let record = LayoutEngine
             .record(
@@ -766,26 +760,21 @@ mod tests {
 
     #[test]
     fn host_multiplication_overflow_becomes_symbolic() {
-        let value =
-            LayoutValue::Known(usize::MAX).multiply(&LayoutValue::Known(2));
+        let value = LayoutValue::Known(usize::MAX).multiply(&LayoutValue::Known(2));
 
         assert!(matches!(value, LayoutValue::Symbolic(_)));
     }
 
     #[test]
     fn symbolic_array_length_is_not_narrowed_to_usize() {
-        let length = LayoutValue::symbolic(
-            LayoutExpression::symbol("N").expect("non-empty symbol"),
-        );
+        let length =
+            LayoutValue::symbolic(LayoutExpression::symbol("N").expect("non-empty symbol"));
 
         let array = LayoutEngine
             .array(scalar(4, 4), length.clone())
             .expect("symbolic array layout");
 
-        assert_eq!(
-            array.kind(),
-            &LayoutKind::Array { length }
-        );
+        assert_eq!(array.kind(), &LayoutKind::Array { length });
         assert!(matches!(array.size(), LayoutValue::Symbolic(_)));
         assert_eq!(array.stride(), &LayoutValue::Known(4));
     }
@@ -800,8 +789,7 @@ mod tests {
 
     #[test]
     fn unsized_record_member_is_not_guessed() {
-        let r#unsized = TypeLayout::r#unsized(LayoutValue::Known(1))
-            .expect("valid unsized layout");
+        let r#unsized = TypeLayout::r#unsized(LayoutValue::Known(1)).expect("valid unsized layout");
 
         assert_eq!(
             LayoutEngine.record(vec![(None, r#unsized)], None),
@@ -811,9 +799,8 @@ mod tests {
 
     #[test]
     fn decimal_constants_are_normalized_without_narrowing() {
-        let expression =
-            LayoutExpression::constant_decimal("000123456789012345678901234567890")
-                .expect("decimal constant");
+        let expression = LayoutExpression::constant_decimal("000123456789012345678901234567890")
+            .expect("decimal constant");
 
         assert_eq!(
             expression,

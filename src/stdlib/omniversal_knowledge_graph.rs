@@ -32,7 +32,13 @@ impl KnowledgeGraph {
 
     pub fn add_entity(&mut self, id: &str) {
         println!("[OKG] Adding entity: {}", id);
-        self.entities.insert(id.into(), Entity { id: id.into(), properties: HashMap::new() });
+        self.entities.insert(
+            id.into(),
+            Entity {
+                id: id.into(),
+                properties: HashMap::new(),
+            },
+        );
     }
 
     pub fn add_relation(&mut self, from: &str, to: &str, kind: &str) {

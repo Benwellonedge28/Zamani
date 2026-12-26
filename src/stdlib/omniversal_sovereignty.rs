@@ -1,4 +1,3 @@
-
 //! Zamani Standard Library: Omniversal Sovereignty & Infinite Scalability Module
 //!
 //! This module defines the "final touches" for Zamani's "infinity Advanced and
@@ -18,7 +17,9 @@
 use crate::ast::Identifier;
 pub struct SecureExecutionEnvironment;
 impl SecureExecutionEnvironment {
-    pub fn new() -> Self { Self }
+    pub fn new() -> Self {
+        Self
+    }
 }
 use crate::nimbus_os::evas::{EvasActionContext, EvasDecision, EvasFilter, EvasPolicyLevel};
 use crate::runtime::mts::{TimelineId as MtsTimelineId, Timestamp as MtsTimePoint};

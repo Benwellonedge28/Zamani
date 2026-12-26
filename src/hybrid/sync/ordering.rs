@@ -112,9 +112,9 @@ use std::collections::{BTreeSet, VecDeque};
 use crate::hybrid::config::{BudgetKind, HybridConfig};
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::graph::analysis::HybridGraphAnalysis;
+use crate::hybrid::graph::edges::HybridEdgeSet;
 use crate::hybrid::graph::edges::{EdgeKind, HybridEdge};
 use crate::hybrid::graph::model::HybridGraph;
-use crate::hybrid::graph::edges::HybridEdgeSet;
 use crate::hybrid::ids::{HybridEdgeId, HybridNodeId};
 
 use super::model::SynchronizationModel;
@@ -157,9 +157,7 @@ impl OrderingGuarantee {
         match kind {
             EdgeKind::Data { .. } => Some(Self::DataAvailability),
             EdgeKind::Control => Some(Self::ControlDependency),
-            EdgeKind::Completion { .. } => {
-                Some(Self::CompletionBeforeProceeding)
-            }
+            EdgeKind::Completion { .. } => Some(Self::CompletionBeforeProceeding),
             EdgeKind::Ordering => Some(Self::ExplicitOrdering),
             EdgeKind::Feedback => Some(Self::CausalFeedback),
 
@@ -183,9 +181,7 @@ impl OrderingGuarantee {
         match self {
             Self::DataAvailability => "data_availability",
             Self::ControlDependency => "control_dependency",
-            Self::CompletionBeforeProceeding => {
-                "completion_before_proceeding"
-            }
+            Self::CompletionBeforeProceeding => "completion_before_proceeding",
             Self::ExplicitOrdering => "explicit_ordering",
             Self::CausalFeedback => "causal_feedback",
         }
@@ -305,9 +301,7 @@ impl<'a> OrderingAnalysis<'a> {
     ///
     /// This iterator is a derived view; the edge set remains authoritative.
     #[must_use]
-    pub fn constraints(
-        &self,
-    ) -> impl Iterator<Item = OrderingConstraint> + '_ {
+    pub fn constraints(&self) -> impl Iterator<Item = OrderingConstraint> + '_ {
         self.graph
             .edges()
             .edges()
@@ -325,9 +319,8 @@ impl<'a> OrderingAnalysis<'a> {
         source: HybridNodeId,
         target: HybridNodeId,
     ) -> impl Iterator<Item = OrderingConstraint> + '_ {
-        self.constraints().filter(move |constraint| {
-            constraint.source == source && constraint.target == target
-        })
+        self.constraints()
+            .filter(move |constraint| constraint.source == source && constraint.target == target)
     }
 
     /// Determine whether a recognized ordering path exists from `before`
@@ -375,9 +368,7 @@ impl<'a> OrderingAnalysis<'a> {
 
                 self.config
                     .check_budget(BudgetKind::ValidationSteps, work)
-                    .map_err(|error| {
-                        error.in_component("hybrid ordering query")
-                    })?;
+                    .map_err(|error| error.in_component("hybrid ordering query"))?;
 
                 let next = edge.target();
 
@@ -476,9 +467,7 @@ mod tests {
     #[test]
     fn completion_edges_establish_completion_ordering() {
         assert_eq!(
-            OrderingGuarantee::from_edge_kind(
-                &EdgeKind::Completion { event: None }
-            ),
+            OrderingGuarantee::from_edge_kind(&EdgeKind::Completion { event: None }),
             Some(OrderingGuarantee::CompletionBeforeProceeding)
         );
     }

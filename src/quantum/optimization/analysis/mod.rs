@@ -222,7 +222,7 @@
 //! The existing [`qubit_use`] and [`depth`] implementations follow this
 //! principle by using sparse state for encountered qubits. Their documented
 //! complexity is proportional to operations and actual operands rather than
-//! blindly scaling with the declared logical namespace. 
+//! blindly scaling with the declared logical namespace.
 //!
 //! # Determinism
 //!
@@ -524,7 +524,7 @@
 //! ```
 //!
 //! The repository confirms these concrete analysis files are already present.
-//! 
+//!
 //!
 //! # Architectural smoke tests
 //!
@@ -820,9 +820,7 @@ impl AnalysisInvalidation {
 
             Self::Metadata => matches!(
                 analysis,
-                AnalysisKind::GateCounts
-                    | AnalysisKind::Commutation
-                    | AnalysisKind::ParameterUsage
+                AnalysisKind::GateCounts | AnalysisKind::Commutation | AnalysisKind::ParameterUsage
             ),
         }
     }
@@ -1006,11 +1004,8 @@ impl Iterator for AnalysisSetIter {
             .set
             .bits()
             .count_ones()
-            .saturating_sub(
-                self.index
-                    .min(AnalysisKind::all().len())
-                    as u32,
-            ) as usize;
+            .saturating_sub(self.index.min(AnalysisKind::all().len()) as u32)
+            as usize;
 
         (0, Some(remaining))
     }
@@ -1021,11 +1016,7 @@ impl ExactSizeIterator for AnalysisSetIter {
         self.set
             .bits()
             .count_ones()
-            .saturating_sub(
-                self.index
-                    .min(AnalysisKind::all().len())
-                    as u32,
-            ) as usize
+            .saturating_sub(self.index.min(AnalysisKind::all().len()) as u32) as usize
     }
 }
 
@@ -1055,20 +1046,16 @@ pub const DEPTH: AnalysisSet = AnalysisSet::singleton(AnalysisKind::Depth);
 pub const WIDTH: AnalysisSet = AnalysisSet::singleton(AnalysisKind::Width);
 
 /// Analysis set containing critical-path analysis.
-pub const CRITICAL_PATH: AnalysisSet =
-    AnalysisSet::singleton(AnalysisKind::CriticalPath);
+pub const CRITICAL_PATH: AnalysisSet = AnalysisSet::singleton(AnalysisKind::CriticalPath);
 
 /// Analysis set containing gate-count analysis.
-pub const GATE_COUNTS: AnalysisSet =
-    AnalysisSet::singleton(AnalysisKind::GateCounts);
+pub const GATE_COUNTS: AnalysisSet = AnalysisSet::singleton(AnalysisKind::GateCounts);
 
 /// Analysis set containing parameter-usage analysis.
-pub const PARAMETER_USAGE: AnalysisSet =
-    AnalysisSet::singleton(AnalysisKind::ParameterUsage);
+pub const PARAMETER_USAGE: AnalysisSet = AnalysisSet::singleton(AnalysisKind::ParameterUsage);
 
 /// Analysis set containing entanglement analysis.
-pub const ENTANGLEMENT: AnalysisSet =
-    AnalysisSet::singleton(AnalysisKind::Entanglement);
+pub const ENTANGLEMENT: AnalysisSet = AnalysisSet::singleton(AnalysisKind::Entanglement);
 
 // =============================================================================
 // Common analysis bundles
@@ -1077,40 +1064,25 @@ pub const ENTANGLEMENT: AnalysisSet =
 /// Structural analysis bundle.
 ///
 /// Useful for passes that need the basic logical structure of a circuit.
-pub const STRUCTURAL: AnalysisSet = AnalysisSet(
-    QUBIT_USE.bits()
-        | DEPENDENCY.bits()
-        | DEPTH.bits()
-        | WIDTH.bits(),
-);
+pub const STRUCTURAL: AnalysisSet =
+    AnalysisSet(QUBIT_USE.bits() | DEPENDENCY.bits() | DEPTH.bits() | WIDTH.bits());
 
 /// Optimization/resource analysis bundle.
 ///
 /// Useful for cost-oriented optimization planning.
-pub const RESOURCE: AnalysisSet = AnalysisSet(
-    GATE_COUNTS.bits()
-        | DEPTH.bits()
-        | WIDTH.bits()
-        | CRITICAL_PATH.bits(),
-);
+pub const RESOURCE: AnalysisSet =
+    AnalysisSet(GATE_COUNTS.bits() | DEPTH.bits() | WIDTH.bits() | CRITICAL_PATH.bits());
 
 /// Interaction analysis bundle.
 ///
 /// Useful for transformations involving dependencies, commutation and
 /// multi-qubit interactions.
-pub const INTERACTION: AnalysisSet = AnalysisSet(
-    QUBIT_USE.bits()
-        | DEPENDENCY.bits()
-        | COMMUTATION.bits()
-        | ENTANGLEMENT.bits(),
-);
+pub const INTERACTION: AnalysisSet =
+    AnalysisSet(QUBIT_USE.bits() | DEPENDENCY.bits() | COMMUTATION.bits() | ENTANGLEMENT.bits());
 
 /// Parameterized-circuit analysis bundle.
-pub const PARAMETERIZED: AnalysisSet = AnalysisSet(
-    PARAMETER_USAGE.bits()
-        | GATE_COUNTS.bits()
-        | DEPTH.bits(),
-);
+pub const PARAMETERIZED: AnalysisSet =
+    AnalysisSet(PARAMETER_USAGE.bits() | GATE_COUNTS.bits() | DEPTH.bits());
 
 /// Broad analysis bundle for aggressive optimization planning.
 ///
@@ -1159,8 +1131,10 @@ mod tests {
 
     #[test]
     fn analysis_identifiers_are_stable() {
-        let identifiers: Vec<&'static str> =
-            AnalysisKind::all().iter().map(|kind| kind.as_str()).collect();
+        let identifiers: Vec<&'static str> = AnalysisKind::all()
+            .iter()
+            .map(|kind| kind.as_str())
+            .collect();
 
         assert_eq!(
             identifiers,
@@ -1245,20 +1219,11 @@ mod tests {
                 == AnalysisKind::all().len()
         );
 
-        assert!(
-            AnalysisInvalidation::QubitOperands
-                .invalidates(AnalysisKind::QubitUse)
-        );
+        assert!(AnalysisInvalidation::QubitOperands.invalidates(AnalysisKind::QubitUse));
 
-        assert!(
-            AnalysisInvalidation::QubitOperands
-                .invalidates(AnalysisKind::Dependency)
-        );
+        assert!(AnalysisInvalidation::QubitOperands.invalidates(AnalysisKind::Dependency));
 
-        assert!(
-            AnalysisInvalidation::Parameters
-                .invalidates(AnalysisKind::ParameterUsage)
-        );
+        assert!(AnalysisInvalidation::Parameters.invalidates(AnalysisKind::ParameterUsage));
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -188,16 +187,8 @@ pub mod authorization;
 // =============================================================================
 
 pub use model::{
-    ConstantKey,
-    DeclarationKey,
-    EffectArgument,
-    EffectInstance,
-    EffectModelError,
-    EffectRow,
-    EffectSet,
-    EffectVariable,
-    TypeKey,
-    SEMANTIC_EFFECT_MODEL_SCHEMA_VERSION,
+    ConstantKey, DeclarationKey, EffectArgument, EffectInstance, EffectModelError, EffectRow,
+    EffectSet, EffectVariable, TypeKey, SEMANTIC_EFFECT_MODEL_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -205,13 +196,8 @@ pub use model::{
 // =============================================================================
 
 pub use inference::{
-    infer_effects,
-    EffectDependency,
-    EffectInferenceError,
-    EffectInferenceGraph,
-    EffectInferenceNode,
-    EffectInferenceResult,
-    EffectPropagation,
+    infer_effects, EffectDependency, EffectInferenceError, EffectInferenceGraph,
+    EffectInferenceNode, EffectInferenceResult, EffectPropagation,
 };
 
 // =============================================================================
@@ -219,17 +205,9 @@ pub use inference::{
 // =============================================================================
 
 pub use checking::{
-    check_effect_compatibility,
-    check_effect_compatibility_with,
-    same_effect_kind,
-    validate_effect_row,
-    EffectCheckIssue,
-    EffectCheckReport,
-    EffectCheckingError,
-    EffectCheckingPolicy,
-    EffectRelation,
-    EffectWidening,
-    EffectWideningPolicy,
+    check_effect_compatibility, check_effect_compatibility_with, same_effect_kind,
+    validate_effect_row, EffectCheckIssue, EffectCheckReport, EffectCheckingError,
+    EffectCheckingPolicy, EffectRelation, EffectWidening, EffectWideningPolicy,
     ExactEffectRelation,
 };
 
@@ -238,12 +216,7 @@ pub use checking::{
 // =============================================================================
 
 pub use authorization::{
-    AuthorizationDecision,
-    AuthorizationDecisionSource,
-    AuthorizationPolicyError,
-    AuthorizationRule,
-    EffectAuthorizationError,
-    EffectAuthorizationPolicy,
-    EffectAuthorizationRecord,
-    EffectAuthorizationReport,
+    AuthorizationDecision, AuthorizationDecisionSource, AuthorizationPolicyError,
+    AuthorizationRule, EffectAuthorizationError, EffectAuthorizationPolicy,
+    EffectAuthorizationRecord, EffectAuthorizationReport,
 };

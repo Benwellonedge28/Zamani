@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -110,13 +109,9 @@ impl OperationOperand {
     ///
     /// Returns `OperandError::InvalidRole` if the supplied qualified name
     /// violates the canonical qualified-name rules.
-    pub fn with_role(
-        value: ValueId,
-        role: QualifiedName,
-    ) -> OperandResult<Self> {
-        role.validate().map_err(|error| {
-            OperandError::InvalidRole(error.to_string())
-        })?;
+    pub fn with_role(value: ValueId, role: QualifiedName) -> OperandResult<Self> {
+        role.validate()
+            .map_err(|error| OperandError::InvalidRole(error.to_string()))?;
 
         Ok(Self {
             value,
@@ -139,14 +134,11 @@ impl OperationOperand {
     /// Replace the optional role after validating the new value.
     ///
     /// The existing role is unchanged if validation fails.
-    pub fn set_role(
-        &mut self,
-        role: Option<QualifiedName>,
-    ) -> OperandResult<()> {
+    pub fn set_role(&mut self, role: Option<QualifiedName>) -> OperandResult<()> {
         if let Some(candidate) = &role {
-            candidate.validate().map_err(|error| {
-                OperandError::InvalidRole(error.to_string())
-            })?;
+            candidate
+                .validate()
+                .map_err(|error| OperandError::InvalidRole(error.to_string()))?;
         }
 
         self.role = role;
@@ -159,9 +151,8 @@ impl OperationOperand {
     /// infer operation-specific role semantics.
     pub fn validate(&self) -> OperandResult<()> {
         if let Some(role) = &self.role {
-            role.validate().map_err(|error| {
-                OperandError::InvalidRole(error.to_string())
-            })?;
+            role.validate()
+                .map_err(|error| OperandError::InvalidRole(error.to_string()))?;
         }
 
         Ok(())
@@ -229,15 +220,15 @@ mod tests {
 
     #[test]
     fn creates_operand_with_qualified_role() {
-        let operand = OperationOperand::with_role(
-            value_id(2),
-            role("quantum::control"),
-        )
-        .expect("qualified role should be accepted");
+        let operand = OperationOperand::with_role(value_id(2), role("quantum::control"))
+            .expect("qualified role should be accepted");
 
         assert_eq!(operand.value(), value_id(2));
         assert_eq!(
-            operand.role().map(QualifiedName::canonical_string).as_deref(),
+            operand
+                .role()
+                .map(QualifiedName::canonical_string)
+                .as_deref(),
             Some("quantum::control"),
         );
         assert_eq!(operand.validate(), Ok(()));
@@ -253,18 +244,18 @@ mod tests {
 
     #[test]
     fn role_can_be_replaced_and_removed() {
-        let mut operand = OperationOperand::with_role(
-            value_id(4),
-            role("core::input"),
-        )
-        .expect("role should be valid");
+        let mut operand = OperationOperand::with_role(value_id(4), role("core::input"))
+            .expect("role should be valid");
 
         operand
             .set_role(Some(role("tensor::element")))
             .expect("replacement role should be valid");
 
         assert_eq!(
-            operand.role().map(QualifiedName::canonical_string).as_deref(),
+            operand
+                .role()
+                .map(QualifiedName::canonical_string)
+                .as_deref(),
             Some("tensor::element"),
         );
 
@@ -278,11 +269,8 @@ mod tests {
 
     #[test]
     fn exposes_parts_without_changing_identity() {
-        let operand = OperationOperand::with_role(
-            value_id(5),
-            role("hdl::signal"),
-        )
-        .expect("role should be valid");
+        let operand = OperationOperand::with_role(value_id(5), role("hdl::signal"))
+            .expect("role should be valid");
 
         let (value, role) = operand.parts();
 
@@ -295,14 +283,10 @@ mod tests {
 
     #[test]
     fn round_trips_through_serde_json() {
-        let operand = OperationOperand::with_role(
-            value_id(6),
-            role("core::argument"),
-        )
-        .expect("role should be valid");
+        let operand = OperationOperand::with_role(value_id(6), role("core::argument"))
+            .expect("role should be valid");
 
-        let encoded =
-            serde_json::to_string(&operand).expect("serialization should succeed");
+        let encoded = serde_json::to_string(&operand).expect("serialization should succeed");
         let decoded: OperationOperand =
             serde_json::from_str(&encoded).expect("deserialization should succeed");
 
@@ -314,10 +298,9 @@ mod tests {
     fn detects_malformed_role_after_deserialization() {
         // The representation is deliberately malformed to prove that callers
         // must validate decoded data instead of trusting deserialization.
-        let decoded: OperationOperand = serde_json::from_str(
-            r#"{"value":7,"role":{"segments":[]}}"#,
-        )
-        .expect("structurally decodable malformed role");
+        let decoded: OperationOperand =
+            serde_json::from_str(r#"{"value":7,"role":{"segments":[]}}"#)
+                .expect("structurally decodable malformed role");
 
         assert!(matches!(
             decoded.validate(),

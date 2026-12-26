@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -86,11 +85,7 @@
 //! The API and configuration contracts referenced below must be implemented
 //! by their owning modules before this test module can compile.
 
-use crate::frontend::semantic::api::{
-    AnalysisResult,
-    AnalysisStatus,
-    SemanticAnalyzer,
-};
+use crate::frontend::semantic::api::{AnalysisResult, AnalysisStatus, SemanticAnalyzer};
 use crate::frontend::semantic::config::SemanticConfig;
 
 // =============================================================================
@@ -137,29 +132,17 @@ impl SemanticAnalyzer for MockSemanticAnalyzer {
     type Ast = TestInput;
     type Model = TestModel;
 
-    fn analyze(
-        &self,
-        ast: &Self::Ast,
-        _config: &SemanticConfig,
-    ) -> AnalysisResult<Self::Model> {
+    fn analyze(&self, ast: &Self::Ast, _config: &SemanticConfig) -> AnalysisResult<Self::Model> {
         match ast.outcome {
             RequestedOutcome::Complete => AnalysisResult::complete(TestModel {
                 semantic_identity: ast.source_identity,
             }),
 
-            RequestedOutcome::Invalid => AnalysisResult::invalid(
-                None,
-                Vec::new(),
-            ),
+            RequestedOutcome::Invalid => AnalysisResult::invalid(None, Vec::new()),
 
-            RequestedOutcome::Incomplete => AnalysisResult::incomplete(
-                None,
-                Vec::new(),
-            ),
+            RequestedOutcome::Incomplete => AnalysisResult::incomplete(None, Vec::new()),
 
-            RequestedOutcome::Failed => {
-                AnalysisResult::failed(Vec::new())
-            }
+            RequestedOutcome::Failed => AnalysisResult::failed(Vec::new()),
         }
     }
 }
@@ -201,10 +184,7 @@ fn public_analyzer_accepts_its_declared_ast_type() {
         .value()
         .expect("complete analysis must contain a semantic model");
 
-    assert_eq!(
-        model.semantic_identity,
-        "test-program",
-    );
+    assert_eq!(model.semantic_identity, "test-program",);
 }
 
 #[test]
@@ -225,8 +205,7 @@ fn complete_analysis_contains_a_model() {
 
 #[test]
 fn invalid_analysis_is_never_reported_as_valid() {
-    let result: AnalysisResult<TestModel> =
-        AnalysisResult::invalid(None, Vec::new());
+    let result: AnalysisResult<TestModel> = AnalysisResult::invalid(None, Vec::new());
 
     assert_eq!(result.status(), AnalysisStatus::Invalid);
     assert!(!result.is_valid());
@@ -239,11 +218,9 @@ fn invalid_analysis_is_never_reported_as_valid() {
 
 #[test]
 fn incomplete_analysis_is_distinct_from_invalid_analysis() {
-    let incomplete: AnalysisResult<TestModel> =
-        AnalysisResult::incomplete(None, Vec::new());
+    let incomplete: AnalysisResult<TestModel> = AnalysisResult::incomplete(None, Vec::new());
 
-    let invalid: AnalysisResult<TestModel> =
-        AnalysisResult::invalid(None, Vec::new());
+    let invalid: AnalysisResult<TestModel> = AnalysisResult::invalid(None, Vec::new());
 
     assert_eq!(incomplete.status(), AnalysisStatus::Incomplete);
     assert_eq!(invalid.status(), AnalysisStatus::Invalid);
@@ -257,11 +234,9 @@ fn incomplete_analysis_is_distinct_from_invalid_analysis() {
 
 #[test]
 fn failed_analysis_is_distinct_from_incomplete_analysis() {
-    let incomplete: AnalysisResult<TestModel> =
-        AnalysisResult::incomplete(None, Vec::new());
+    let incomplete: AnalysisResult<TestModel> = AnalysisResult::incomplete(None, Vec::new());
 
-    let failed: AnalysisResult<TestModel> =
-        AnalysisResult::failed(Vec::new());
+    let failed: AnalysisResult<TestModel> = AnalysisResult::failed(Vec::new());
 
     assert_eq!(incomplete.status(), AnalysisStatus::Incomplete);
     assert_eq!(failed.status(), AnalysisStatus::Failed);
@@ -275,8 +250,7 @@ fn failed_analysis_is_distinct_from_incomplete_analysis() {
 
 #[test]
 fn failed_analysis_does_not_expose_a_valid_model() {
-    let result: AnalysisResult<TestModel> =
-        AnalysisResult::failed(Vec::new());
+    let result: AnalysisResult<TestModel> = AnalysisResult::failed(Vec::new());
 
     assert_eq!(result.status(), AnalysisStatus::Failed);
     assert!(result.is_failed());
@@ -289,25 +263,13 @@ fn analyzer_dispatches_each_outcome_without_conflating_states() {
     let analyzer = MockSemanticAnalyzer;
     let configuration = config();
 
-    let complete = analyzer.analyze(
-        &input(RequestedOutcome::Complete),
-        &configuration,
-    );
+    let complete = analyzer.analyze(&input(RequestedOutcome::Complete), &configuration);
 
-    let invalid = analyzer.analyze(
-        &input(RequestedOutcome::Invalid),
-        &configuration,
-    );
+    let invalid = analyzer.analyze(&input(RequestedOutcome::Invalid), &configuration);
 
-    let incomplete = analyzer.analyze(
-        &input(RequestedOutcome::Incomplete),
-        &configuration,
-    );
+    let incomplete = analyzer.analyze(&input(RequestedOutcome::Incomplete), &configuration);
 
-    let failed = analyzer.analyze(
-        &input(RequestedOutcome::Failed),
-        &configuration,
-    );
+    let failed = analyzer.analyze(&input(RequestedOutcome::Failed), &configuration);
 
     assert_eq!(complete.status(), AnalysisStatus::Complete);
     assert_eq!(invalid.status(), AnalysisStatus::Invalid);
@@ -343,15 +305,9 @@ fn independent_requests_do_not_share_mutable_result_state() {
     let analyzer = MockSemanticAnalyzer;
     let configuration = config();
 
-    let first = analyzer.analyze(
-        &input(RequestedOutcome::Complete),
-        &configuration,
-    );
+    let first = analyzer.analyze(&input(RequestedOutcome::Complete), &configuration);
 
-    let second = analyzer.analyze(
-        &input(RequestedOutcome::Invalid),
-        &configuration,
-    );
+    let second = analyzer.analyze(&input(RequestedOutcome::Invalid), &configuration);
 
     assert_eq!(first.status(), AnalysisStatus::Complete);
     assert_eq!(second.status(), AnalysisStatus::Invalid);
@@ -365,15 +321,9 @@ fn analyzer_can_be_reused_after_a_failed_request() {
     let analyzer = MockSemanticAnalyzer;
     let configuration = config();
 
-    let failed = analyzer.analyze(
-        &input(RequestedOutcome::Failed),
-        &configuration,
-    );
+    let failed = analyzer.analyze(&input(RequestedOutcome::Failed), &configuration);
 
-    let completed = analyzer.analyze(
-        &input(RequestedOutcome::Complete),
-        &configuration,
-    );
+    let completed = analyzer.analyze(&input(RequestedOutcome::Complete), &configuration);
 
     assert!(failed.is_failed());
     assert!(completed.is_valid());
@@ -465,27 +415,15 @@ fn complete_result_is_independent_of_call_order() {
     let first_input = input(RequestedOutcome::Complete);
     let second_input = input(RequestedOutcome::Incomplete);
 
-    let first_before = analyzer.analyze(
-        &first_input,
-        &configuration,
-    );
+    let first_before = analyzer.analyze(&first_input, &configuration);
 
-    let _intervening = analyzer.analyze(
-        &second_input,
-        &configuration,
-    );
+    let _intervening = analyzer.analyze(&second_input, &configuration);
 
-    let first_after = analyzer.analyze(
-        &first_input,
-        &configuration,
-    );
+    let first_after = analyzer.analyze(&first_input, &configuration);
 
     assert_eq!(first_before.status(), first_after.status());
     assert_eq!(first_before.value(), first_after.value());
-    assert_eq!(
-        first_before.diagnostics(),
-        first_after.diagnostics(),
-    );
+    assert_eq!(first_before.diagnostics(), first_after.diagnostics(),);
 }
 
 // =============================================================================

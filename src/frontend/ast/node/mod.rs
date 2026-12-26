@@ -628,46 +628,15 @@ pub mod visitors;
 //
 // This keeps ownership clear and prevents accidental API collisions.
 
-pub use metadata::{
-    MetadataFlags,
-    MetadataKey,
-    MetadataKeyError,
-    MetadataValue,
-    NodeMetadata,
-};
+pub use metadata::{MetadataFlags, MetadataKey, MetadataKeyError, MetadataValue, NodeMetadata};
 
-pub use node::{
-    AstNode,
-    Node,
-    NodeDiagnosticSummary,
-    NodeValidationError,
-    validate_node,
-};
+pub use node::{validate_node, AstNode, Node, NodeDiagnosticSummary, NodeValidationError};
 
-pub use node_id::{
-    NodeId,
-    NodeIdAllocationError,
-    NodeIdAllocator,
-    NodeIdParseError,
-    NodeIdRange,
-};
+pub use node_id::{NodeId, NodeIdAllocationError, NodeIdAllocator, NodeIdParseError, NodeIdRange};
 
-pub use node_kind::{
-    CoreNodeCategory,
-    CoreNodeKind,
-    ExtensionNodeKind,
-    NodeKind,
-    NodeKindError,
-};
+pub use node_kind::{CoreNodeCategory, CoreNodeKind, ExtensionNodeKind, NodeKind, NodeKindError};
 
-pub use source::{
-    SourceId,
-    SourceLocation,
-    SourceOffset,
-    SourceOrigin,
-    Span,
-    SpanError,
-};
+pub use source::{SourceId, SourceLocation, SourceOffset, SourceOrigin, Span, SpanError};
 
 // =============================================================================
 // Stable module-level contract

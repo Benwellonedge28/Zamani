@@ -364,10 +364,7 @@ impl std::fmt::Display for ResourceConstrainedSchedulingError {
             }
 
             Self::InvalidDuration { operation } => {
-                write!(
-                    formatter,
-                    "invalid duration for operation `{operation}`"
-                )
+                write!(formatter, "invalid duration for operation `{operation}`")
             }
 
             Self::InvalidTimingWindow { operation } => {
@@ -412,10 +409,7 @@ impl std::fmt::Display for ResourceConstrainedSchedulingError {
             }
 
             Self::DeadlineExceeded { operation } => {
-                write!(
-                    formatter,
-                    "deadline exceeded for operation `{operation}`"
-                )
+                write!(formatter, "deadline exceeded for operation `{operation}`")
             }
 
             Self::InvalidModel { operation } => {
@@ -438,8 +432,7 @@ impl std::fmt::Display for ResourceConstrainedSchedulingError {
 impl std::error::Error for ResourceConstrainedSchedulingError {}
 
 /// Result alias for this planner.
-pub type ResourceConstrainedResult<T> =
-    Result<T, ResourceConstrainedSchedulingError>;
+pub type ResourceConstrainedResult<T> = Result<T, ResourceConstrainedSchedulingError>;
 
 // ============================================================================
 // Resource requirement
@@ -557,10 +550,7 @@ impl ResourceConstrainedOperation {
 
     /// Replaces resource requirements.
     #[must_use]
-    pub fn with_resources(
-        mut self,
-        resources: Vec<ResourceRequirement>,
-    ) -> Self {
+    pub fn with_resources(mut self, resources: Vec<ResourceRequirement>) -> Self {
         self.resources = resources;
         self
     }
@@ -579,15 +569,10 @@ impl ResourceConstrainedOperation {
         self
     }
 
-    fn finish(
-        &self,
-        start: TimePoint,
-    ) -> ResourceConstrainedResult<TimePoint> {
+    fn finish(&self, start: TimePoint) -> ResourceConstrainedResult<TimePoint> {
         start
             .checked_add(self.duration)
-            .ok_or(ResourceConstrainedSchedulingError::TimeOverflow {
-                operation: self.id,
-            })
+            .ok_or(ResourceConstrainedSchedulingError::TimeOverflow { operation: self.id })
     }
 }
 
@@ -625,10 +610,7 @@ impl ResourceCapacity {
 /// The planner does not know the implementation.
 pub trait ResourceModel {
     /// Returns the capacity of a resource.
-    fn capacity(
-        &self,
-        resource: ResourceId,
-    ) -> Option<u64>;
+    fn capacity(&self, resource: ResourceId) -> Option<u64>;
 
     /// Returns whether the resource is available for the complete interval.
     fn available(
@@ -720,18 +702,12 @@ pub struct ResourceConstrainedSchedule {
 impl ResourceConstrainedSchedule {
     /// Returns the scheduled operation for an ID.
     #[must_use]
-    pub fn operation(
-        &self,
-        id: OperationId,
-    ) -> Option<&ScheduledOperation> {
+    pub fn operation(&self, id: OperationId) -> Option<&ScheduledOperation> {
         self.operations.get(&id)
     }
 
     /// Returns reservations for one resource.
-    pub fn reservations_for(
-        &self,
-        resource: ResourceId,
-    ) -> impl Iterator<Item = &Reservation> {
+    pub fn reservations_for(&self, resource: ResourceId) -> impl Iterator<Item = &Reservation> {
         self.reservations
             .iter()
             .filter(move |reservation| reservation.resource == resource)
@@ -760,10 +736,7 @@ pub struct ResourceConstrainedProblem<'a, R> {
 impl<'a, R> ResourceConstrainedProblem<'a, R> {
     /// Creates a problem.
     #[must_use]
-    pub const fn new(
-        operations: &'a [ResourceConstrainedOperation],
-        resources: &'a R,
-    ) -> Self {
+    pub const fn new(operations: &'a [ResourceConstrainedOperation], resources: &'a R) -> Self {
         Self {
             operations,
             resources,
@@ -774,20 +747,14 @@ impl<'a, R> ResourceConstrainedProblem<'a, R> {
 
     /// Sets the global release time.
     #[must_use]
-    pub const fn with_release_time(
-        mut self,
-        release_time: TimePoint,
-    ) -> Self {
+    pub const fn with_release_time(mut self, release_time: TimePoint) -> Self {
         self.release_time = release_time;
         self
     }
 
     /// Sets a global deadline.
     #[must_use]
-    pub const fn with_deadline(
-        mut self,
-        deadline: TimePoint,
-    ) -> Self {
+    pub const fn with_deadline(mut self, deadline: TimePoint) -> Self {
         self.deadline = Some(deadline);
         self
     }
@@ -863,10 +830,7 @@ impl Ord for CandidateKey {
 }
 
 impl PartialOrd for CandidateKey {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -927,46 +891,25 @@ impl ResourceConstrainedPlanner {
             });
         }
 
-        self.validate_dependencies(
-            problem.operations,
-            &operation_map,
-        )?;
+        self.validate_dependencies(problem.operations, &operation_map)?;
 
-        let successor_map =
-            self.build_successors(problem.operations);
+        let successor_map = self.build_successors(problem.operations);
 
-        let mut remaining_predecessors =
-            BTreeMap::<OperationId, usize>::new();
+        let mut remaining_predecessors = BTreeMap::<OperationId, usize>::new();
 
         for operation in problem.operations {
-            remaining_predecessors.insert(
-                operation.id,
-                operation.predecessors.len(),
-            );
+            remaining_predecessors.insert(operation.id, operation.predecessors.len());
         }
 
-        let downstream =
-            self.calculate_downstream_lengths(
-                problem.operations,
-                &successor_map,
-            )?;
+        let downstream = self.calculate_downstream_lengths(problem.operations, &successor_map)?;
 
         let mut ready = BinaryHeap::<CandidateKey>::new();
 
         for operation in problem.operations {
             if operation.predecessors.is_empty() {
-                let earliest =
-                    self.initial_earliest_start(
-                        operation,
-                        problem.release_time,
-                    )?;
+                let earliest = self.initial_earliest_start(operation, problem.release_time)?;
 
-                let slack =
-                    self.calculate_slack(
-                        operation,
-                        earliest,
-                        problem.deadline,
-                    )?;
+                let slack = self.calculate_slack(operation, earliest, problem.deadline)?;
 
                 ready.push(
                     Candidate {
@@ -974,17 +917,14 @@ impl ResourceConstrainedPlanner {
                         earliest_start: earliest,
                         priority: operation.priority,
                         slack,
-                        downstream: *downstream
-                            .get(&operation.id)
-                            .unwrap_or(&Duration::ZERO),
+                        downstream: *downstream.get(&operation.id).unwrap_or(&Duration::ZERO),
                     }
                     .cmp_key(),
                 );
             }
         }
 
-        let mut scheduled =
-            BTreeMap::<OperationId, ScheduledOperation>::new();
+        let mut scheduled = BTreeMap::<OperationId, ScheduledOperation>::new();
 
         let mut reservations = Vec::<Reservation>::new();
 
@@ -995,38 +935,26 @@ impl ResourceConstrainedPlanner {
                 let operation = problem
                     .operations
                     .iter()
-                    .find(|operation| {
-                        !scheduled.contains_key(&operation.id)
-                    })
+                    .find(|operation| !scheduled.contains_key(&operation.id))
                     .map(|operation| operation.id)
-                    .ok_or(
-                        ResourceConstrainedSchedulingError::InvalidModel {
-                            operation: OperationId::from(0),
-                        },
-                    )?;
+                    .ok_or(ResourceConstrainedSchedulingError::InvalidModel {
+                        operation: OperationId::from(0),
+                    })?;
 
-                return Err(
-                    ResourceConstrainedSchedulingError::CycleDetected {
-                        operation,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::CycleDetected { operation });
             }
 
-            let candidate =
-                ready.pop().expect("ready set was checked non-empty");
+            let candidate = ready.pop().expect("ready set was checked non-empty");
 
             if scheduled.contains_key(&candidate.operation) {
                 continue;
             }
 
-            let operation =
-                operation_map
-                    .get(&candidate.operation)
-                    .ok_or(
-                        ResourceConstrainedSchedulingError::UnknownOperation {
-                            operation: candidate.operation,
-                        },
-                    )?;
+            let operation = operation_map.get(&candidate.operation).ok_or(
+                ResourceConstrainedSchedulingError::UnknownOperation {
+                    operation: candidate.operation,
+                },
+            )?;
 
             let start = self.find_feasible_start(
                 operation,
@@ -1039,32 +967,27 @@ impl ResourceConstrainedPlanner {
 
             if let Some(deadline) = operation.timing.deadline {
                 if finish > deadline {
-                    return Err(
-                        ResourceConstrainedSchedulingError::DeadlineExceeded {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::DeadlineExceeded {
+                        operation: operation.id,
+                    });
                 }
             }
 
             if let Some(global_deadline) = problem.deadline {
                 if finish > global_deadline {
-                    return Err(
-                        ResourceConstrainedSchedulingError::DeadlineExceeded {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::DeadlineExceeded {
+                        operation: operation.id,
+                    });
                 }
             }
 
-            let new_reservations =
-                self.build_reservations(
-                    operation,
-                    start,
-                    finish,
-                    problem.resources,
-                    &reservations,
-                )?;
+            let new_reservations = self.build_reservations(
+                operation,
+                start,
+                finish,
+                problem.resources,
+                &reservations,
+            )?;
 
             reservations.extend(new_reservations);
 
@@ -1081,52 +1004,36 @@ impl ResourceConstrainedPlanner {
                 makespan = finish;
             }
 
-            if let Some(successors) =
-                successor_map.get(&operation.id)
-            {
+            if let Some(successors) = successor_map.get(&operation.id) {
                 for successor_id in successors {
-                    let count =
-                        remaining_predecessors
-                            .get_mut(successor_id)
-                            .ok_or(
-                                ResourceConstrainedSchedulingError::InvalidModel {
-                                    operation: *successor_id,
-                                },
-                            )?;
+                    let count = remaining_predecessors.get_mut(successor_id).ok_or(
+                        ResourceConstrainedSchedulingError::InvalidModel {
+                            operation: *successor_id,
+                        },
+                    )?;
 
                     if *count == 0 {
-                        return Err(
-                            ResourceConstrainedSchedulingError::InvalidModel {
-                                operation: *successor_id,
-                            },
-                        );
+                        return Err(ResourceConstrainedSchedulingError::InvalidModel {
+                            operation: *successor_id,
+                        });
                     }
 
                     *count -= 1;
 
                     if *count == 0 {
-                        let successor =
-                            operation_map
-                                .get(successor_id)
-                                .ok_or(
-                                    ResourceConstrainedSchedulingError::UnknownOperation {
-                                        operation: *successor_id,
-                                    },
-                                )?;
+                        let successor = operation_map.get(successor_id).ok_or(
+                            ResourceConstrainedSchedulingError::UnknownOperation {
+                                operation: *successor_id,
+                            },
+                        )?;
 
-                        let earliest =
-                            self.predecessor_finish_time(
-                                successor,
-                                &scheduled,
-                                problem.release_time,
-                            )?;
+                        let earliest = self.predecessor_finish_time(
+                            successor,
+                            &scheduled,
+                            problem.release_time,
+                        )?;
 
-                        let slack =
-                            self.calculate_slack(
-                                successor,
-                                earliest,
-                                problem.deadline,
-                            )?;
+                        let slack = self.calculate_slack(successor, earliest, problem.deadline)?;
 
                         ready.push(
                             Candidate {
@@ -1156,26 +1063,20 @@ impl ResourceConstrainedPlanner {
     fn validate_operations<'a>(
         &self,
         operations: &'a [ResourceConstrainedOperation],
-    ) -> ResourceConstrainedResult<
-        BTreeMap<OperationId, &'a ResourceConstrainedOperation>,
-    > {
+    ) -> ResourceConstrainedResult<BTreeMap<OperationId, &'a ResourceConstrainedOperation>> {
         let mut map = BTreeMap::new();
 
         for operation in operations {
             if map.insert(operation.id, operation).is_some() {
-                return Err(
-                    ResourceConstrainedSchedulingError::InvalidModel {
-                        operation: operation.id,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::InvalidModel {
+                    operation: operation.id,
+                });
             }
 
             if !operation.timing.is_valid() {
-                return Err(
-                    ResourceConstrainedSchedulingError::InvalidTimingWindow {
-                        operation: operation.id,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::InvalidTimingWindow {
+                    operation: operation.id,
+                });
             }
         }
 
@@ -1185,30 +1086,23 @@ impl ResourceConstrainedPlanner {
     fn validate_dependencies(
         &self,
         operations: &[ResourceConstrainedOperation],
-        operation_map: &BTreeMap<
-            OperationId,
-            &ResourceConstrainedOperation,
-        >,
+        operation_map: &BTreeMap<OperationId, &ResourceConstrainedOperation>,
     ) -> ResourceConstrainedResult<()> {
         for operation in operations {
             let mut seen = BTreeSet::new();
 
             for predecessor in &operation.predecessors {
                 if !operation_map.contains_key(predecessor) {
-                    return Err(
-                        ResourceConstrainedSchedulingError::UnknownDependency {
-                            operation: operation.id,
-                            dependency: *predecessor,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::UnknownDependency {
+                        operation: operation.id,
+                        dependency: *predecessor,
+                    });
                 }
 
                 if !seen.insert(*predecessor) {
-                    return Err(
-                        ResourceConstrainedSchedulingError::InvalidModel {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::InvalidModel {
+                        operation: operation.id,
+                    });
                 }
             }
         }
@@ -1220,8 +1114,7 @@ impl ResourceConstrainedPlanner {
         &self,
         operations: &[ResourceConstrainedOperation],
     ) -> BTreeMap<OperationId, Vec<OperationId>> {
-        let mut successors =
-            BTreeMap::<OperationId, Vec<OperationId>>::new();
+        let mut successors = BTreeMap::<OperationId, Vec<OperationId>>::new();
 
         for operation in operations {
             successors.entry(operation.id).or_default();
@@ -1246,21 +1139,14 @@ impl ResourceConstrainedPlanner {
         &self,
         operations: &[ResourceConstrainedOperation],
         successors: &BTreeMap<OperationId, Vec<OperationId>>,
-    ) -> ResourceConstrainedResult<
-        BTreeMap<OperationId, Duration>,
-    > {
-        let mut indegree =
-            BTreeMap::<OperationId, usize>::new();
+    ) -> ResourceConstrainedResult<BTreeMap<OperationId, Duration>> {
+        let mut indegree = BTreeMap::<OperationId, usize>::new();
 
         for operation in operations {
-            indegree.insert(
-                operation.id,
-                operation.predecessors.len(),
-            );
+            indegree.insert(operation.id, operation.predecessors.len());
         }
 
-        let mut queue =
-            BTreeSet::<OperationId>::new();
+        let mut queue = BTreeSet::<OperationId>::new();
 
         for operation in operations {
             if operation.predecessors.is_empty() {
@@ -1268,31 +1154,23 @@ impl ResourceConstrainedPlanner {
             }
         }
 
-        let mut topological =
-            Vec::<OperationId>::with_capacity(operations.len());
+        let mut topological = Vec::<OperationId>::with_capacity(operations.len());
 
-        while let Some(operation) =
-            queue.pop_first()
-        {
+        while let Some(operation) = queue.pop_first() {
             topological.push(operation);
 
             if let Some(next) = successors.get(&operation) {
                 for successor in next {
-                    let count =
-                        indegree
-                            .get_mut(successor)
-                            .ok_or(
-                                ResourceConstrainedSchedulingError::InvalidModel {
-                                    operation: *successor,
-                                },
-                            )?;
+                    let count = indegree.get_mut(successor).ok_or(
+                        ResourceConstrainedSchedulingError::InvalidModel {
+                            operation: *successor,
+                        },
+                    )?;
 
                     if *count == 0 {
-                        return Err(
-                            ResourceConstrainedSchedulingError::InvalidModel {
-                                operation: *successor,
-                            },
-                        );
+                        return Err(ResourceConstrainedSchedulingError::InvalidModel {
+                            operation: *successor,
+                        });
                     }
 
                     *count -= 1;
@@ -1311,11 +1189,7 @@ impl ResourceConstrainedPlanner {
                 .map(|operation| operation.id)
                 .unwrap_or_else(|| operations[0].id);
 
-            return Err(
-                ResourceConstrainedSchedulingError::CycleDetected {
-                    operation,
-                },
-            );
+            return Err(ResourceConstrainedSchedulingError::CycleDetected { operation });
         }
 
         let operation_map = operations
@@ -1323,47 +1197,33 @@ impl ResourceConstrainedPlanner {
             .map(|operation| (operation.id, operation))
             .collect::<BTreeMap<_, _>>();
 
-        let mut downstream =
-            BTreeMap::<OperationId, Duration>::new();
+        let mut downstream = BTreeMap::<OperationId, Duration>::new();
 
         for operation_id in topological.into_iter().rev() {
-            let operation =
-                operation_map
-                    .get(&operation_id)
-                    .ok_or(
-                        ResourceConstrainedSchedulingError::UnknownOperation {
-                            operation: operation_id,
-                        },
-                    )?;
+            let operation = operation_map.get(&operation_id).ok_or(
+                ResourceConstrainedSchedulingError::UnknownOperation {
+                    operation: operation_id,
+                },
+            )?;
 
-            let mut longest =
-                Duration::ZERO;
+            let mut longest = Duration::ZERO;
 
             if let Some(next) = successors.get(&operation_id) {
                 for successor in next {
-                    let successor_length =
-                        *downstream
-                            .get(successor)
-                            .unwrap_or(&Duration::ZERO);
+                    let successor_length = *downstream.get(successor).unwrap_or(&Duration::ZERO);
 
-                    let successor_operation =
-                        operation_map
-                            .get(successor)
-                            .ok_or(
-                                ResourceConstrainedSchedulingError::UnknownOperation {
-                                    operation: *successor,
-                                },
-                            )?;
+                    let successor_operation = operation_map.get(successor).ok_or(
+                        ResourceConstrainedSchedulingError::UnknownOperation {
+                            operation: *successor,
+                        },
+                    )?;
 
-                    let total =
-                        successor_operation
-                            .duration
-                            .checked_add(successor_length)
-                            .ok_or(
-                                ResourceConstrainedSchedulingError::TimeOverflow {
-                                    operation: *successor,
-                                },
-                            )?;
+                    let total = successor_operation
+                        .duration
+                        .checked_add(successor_length)
+                        .ok_or(ResourceConstrainedSchedulingError::TimeOverflow {
+                            operation: *successor,
+                        })?;
 
                     if total > longest {
                         longest = total;
@@ -1386,9 +1246,7 @@ impl ResourceConstrainedPlanner {
     ) -> ResourceConstrainedResult<TimePoint> {
         let mut earliest = release_time;
 
-        if let Some(operation_release) =
-            operation.timing.earliest_start
-        {
+        if let Some(operation_release) = operation.timing.earliest_start {
             if operation_release > earliest {
                 earliest = operation_release;
             }
@@ -1396,11 +1254,9 @@ impl ResourceConstrainedPlanner {
 
         if let Some(latest) = operation.timing.latest_start {
             if earliest > latest {
-                return Err(
-                    ResourceConstrainedSchedulingError::InvalidTimingWindow {
-                        operation: operation.id,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::InvalidTimingWindow {
+                    operation: operation.id,
+                });
             }
         }
 
@@ -1410,47 +1266,35 @@ impl ResourceConstrainedPlanner {
     fn predecessor_finish_time(
         &self,
         operation: &ResourceConstrainedOperation,
-        scheduled: &BTreeMap<
-            OperationId,
-            ScheduledOperation,
-        >,
+        scheduled: &BTreeMap<OperationId, ScheduledOperation>,
         release_time: TimePoint,
     ) -> ResourceConstrainedResult<TimePoint> {
         let mut earliest = release_time;
 
-        if let Some(operation_release) =
-            operation.timing.earliest_start
-        {
+        if let Some(operation_release) = operation.timing.earliest_start {
             if operation_release > earliest {
                 earliest = operation_release;
             }
         }
 
         for predecessor in &operation.predecessors {
-            let finish =
-                scheduled
-                    .get(predecessor)
-                    .ok_or(
-                        ResourceConstrainedSchedulingError::InvalidModel {
-                            operation: operation.id,
-                        },
-                    )?
-                    .finish;
+            let finish = scheduled
+                .get(predecessor)
+                .ok_or(ResourceConstrainedSchedulingError::InvalidModel {
+                    operation: operation.id,
+                })?
+                .finish;
 
             if finish > earliest {
                 earliest = finish;
             }
         }
 
-        if let Some(latest) =
-            operation.timing.latest_start
-        {
+        if let Some(latest) = operation.timing.latest_start {
             if earliest > latest {
-                return Err(
-                    ResourceConstrainedSchedulingError::Unschedulable {
-                        operation: operation.id,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::Unschedulable {
+                    operation: operation.id,
+                });
             }
         }
 
@@ -1463,22 +1307,18 @@ impl ResourceConstrainedPlanner {
         earliest: TimePoint,
         global_deadline: Option<TimePoint>,
     ) -> ResourceConstrainedResult<Option<Duration>> {
-        let deadline =
-            operation.timing.deadline.or(global_deadline);
+        let deadline = operation.timing.deadline.or(global_deadline);
 
         let Some(deadline) = deadline else {
             return Ok(None);
         };
 
-        let finish =
-            operation.finish(earliest)?;
+        let finish = operation.finish(earliest)?;
 
         if finish > deadline {
-            return Err(
-                ResourceConstrainedSchedulingError::DeadlineExceeded {
-                    operation: operation.id,
-                },
-            );
+            return Err(ResourceConstrainedSchedulingError::DeadlineExceeded {
+                operation: operation.id,
+            });
         }
 
         Ok(finish.checked_duration_until(deadline))
@@ -1494,37 +1334,26 @@ impl ResourceConstrainedPlanner {
     where
         R: ResourceModel,
     {
-        self.validate_resource_requirements(
-            operation,
-            resources,
-        )?;
+        self.validate_resource_requirements(operation, resources)?;
 
         let mut candidate = earliest;
 
         loop {
             let finish = operation.finish(candidate)?;
 
-            if let Some(latest_start) =
-                operation.timing.latest_start
-            {
+            if let Some(latest_start) = operation.timing.latest_start {
                 if candidate > latest_start {
-                    return Err(
-                        ResourceConstrainedSchedulingError::Unschedulable {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::Unschedulable {
+                        operation: operation.id,
+                    });
                 }
             }
 
-            if let Some(deadline) =
-                operation.timing.deadline
-            {
+            if let Some(deadline) = operation.timing.deadline {
                 if finish > deadline {
-                    return Err(
-                        ResourceConstrainedSchedulingError::DeadlineExceeded {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::DeadlineExceeded {
+                        operation: operation.id,
+                    });
                 }
             }
 
@@ -1543,11 +1372,7 @@ impl ResourceConstrainedPlanner {
                     reservations,
                 ) {
                     let next =
-                        self.next_resource_boundary(
-                            requirement.resource,
-                            candidate,
-                            reservations,
-                        )?;
+                        self.next_resource_boundary(requirement.resource, candidate, reservations)?;
 
                     conflict_end = Some(match conflict_end {
                         Some(current) if current > next => current,
@@ -1559,11 +1384,9 @@ impl ResourceConstrainedPlanner {
             match conflict_end {
                 Some(next) => {
                     if next <= candidate {
-                        return Err(
-                            ResourceConstrainedSchedulingError::Unschedulable {
-                                operation: operation.id,
-                            },
-                        );
+                        return Err(ResourceConstrainedSchedulingError::Unschedulable {
+                            operation: operation.id,
+                        });
                     }
 
                     candidate = next;
@@ -1582,53 +1405,37 @@ impl ResourceConstrainedPlanner {
     where
         R: ResourceModel,
     {
-        let mut aggregate =
-            BTreeMap::<ResourceId, u64>::new();
+        let mut aggregate = BTreeMap::<ResourceId, u64>::new();
 
         for requirement in &operation.resources {
             if requirement.amount == 0 {
                 continue;
             }
 
-            let capacity =
-                resources
-                    .capacity(requirement.resource)
-                    .ok_or(
-                        ResourceConstrainedSchedulingError::UnknownResource {
-                            operation: operation.id,
-                            resource: requirement.resource,
-                        },
-                    )?;
+            let capacity = resources.capacity(requirement.resource).ok_or(
+                ResourceConstrainedSchedulingError::UnknownResource {
+                    operation: operation.id,
+                    resource: requirement.resource,
+                },
+            )?;
 
-            let current =
-                aggregate
-                    .get(&requirement.resource)
-                    .copied()
-                    .unwrap_or(0);
+            let current = aggregate.get(&requirement.resource).copied().unwrap_or(0);
 
-            let total =
-                current
-                    .checked_add(requirement.amount)
-                    .ok_or(
-                        ResourceConstrainedSchedulingError::CapacityExceeded {
-                            operation: operation.id,
-                            resource: requirement.resource,
-                        },
-                    )?;
+            let total = current.checked_add(requirement.amount).ok_or(
+                ResourceConstrainedSchedulingError::CapacityExceeded {
+                    operation: operation.id,
+                    resource: requirement.resource,
+                },
+            )?;
 
             if total > capacity {
-                return Err(
-                    ResourceConstrainedSchedulingError::CapacityExceeded {
-                        operation: operation.id,
-                        resource: requirement.resource,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::CapacityExceeded {
+                    operation: operation.id,
+                    resource: requirement.resource,
+                });
             }
 
-            aggregate.insert(
-                requirement.resource,
-                total,
-            );
+            aggregate.insert(requirement.resource, total);
         }
 
         Ok(())
@@ -1645,15 +1452,9 @@ impl ResourceConstrainedPlanner {
     where
         R: ResourceModel,
     {
-        self.validate_resource_requirements(
-            operation,
-            resources,
-        )?;
+        self.validate_resource_requirements(operation, resources)?;
 
-        let mut result =
-            Vec::<Reservation>::with_capacity(
-                operation.resources.len(),
-            );
+        let mut result = Vec::<Reservation>::with_capacity(operation.resources.len());
 
         for requirement in &operation.resources {
             if requirement.amount == 0 {
@@ -1667,22 +1468,18 @@ impl ResourceConstrainedPlanner {
                 requirement.amount,
                 reservations,
             ) {
-                return Err(
-                    ResourceConstrainedSchedulingError::Unschedulable {
-                        operation: operation.id,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::Unschedulable {
+                    operation: operation.id,
+                });
             }
 
-            result.push(
-                Reservation::new(
-                    operation.id,
-                    requirement.resource,
-                    start,
-                    finish,
-                    requirement.amount,
-                ),
-            );
+            result.push(Reservation::new(
+                operation.id,
+                requirement.resource,
+                start,
+                finish,
+                requirement.amount,
+            ));
         }
 
         Ok(result)
@@ -1719,11 +1516,9 @@ impl ResourceConstrainedPlanner {
             }
         }
 
-        next.ok_or(
-            ResourceConstrainedSchedulingError::Unschedulable {
-                operation: OperationId::from(0),
-            },
-        )
+        next.ok_or(ResourceConstrainedSchedulingError::Unschedulable {
+            operation: OperationId::from(0),
+        })
     }
 }
 
@@ -1771,26 +1566,17 @@ impl ResourceConstrainedPlanner {
     /// Schedules a repository-provided adapter input.
     ///
     /// This is the intended integration boundary for `SchedulingContext`.
-    pub fn plan<I>(
-        &self,
-        input: &I,
-    ) -> ResourceConstrainedResult<ResourceConstrainedSchedule>
+    pub fn plan<I>(&self, input: &I) -> ResourceConstrainedResult<ResourceConstrainedSchedule>
     where
         I: ResourceConstrainedInput,
     {
-        let problem =
-            ResourceConstrainedProblem::new(
-                input.operations(),
-                input.resources(),
-            )
+        let problem = ResourceConstrainedProblem::new(input.operations(), input.resources())
             .with_release_time(input.release_time());
 
-        let problem =
-            match input.deadline() {
-                Some(deadline) =>
-                    problem.with_deadline(deadline),
-                None => problem,
-            };
+        let problem = match input.deadline() {
+            Some(deadline) => problem.with_deadline(deadline),
+            None => problem,
+        };
 
         self.schedule(&problem)
     }
@@ -1810,21 +1596,14 @@ mod tests {
     }
 
     impl TestResources {
-        fn with(
-            mut self,
-            resource: ResourceId,
-            capacity: u64,
-        ) -> Self {
+        fn with(mut self, resource: ResourceId, capacity: u64) -> Self {
             self.capacities.insert(resource, capacity);
             self
         }
     }
 
     impl ResourceModel for TestResources {
-        fn capacity(
-            &self,
-            resource: ResourceId,
-        ) -> Option<u64> {
+        fn capacity(&self, resource: ResourceId) -> Option<u64> {
             self.capacities.get(&resource).copied()
         }
 
@@ -1836,11 +1615,10 @@ mod tests {
             amount: u64,
             reservations: &[Reservation],
         ) -> bool {
-            let capacity =
-                match self.capacity(resource) {
-                    Some(value) => value,
-                    None => return false,
-                };
+            let capacity = match self.capacity(resource) {
+                Some(value) => value,
+                None => return false,
+            };
 
             let mut used = 0u64;
 
@@ -1849,14 +1627,10 @@ mod tests {
                     continue;
                 }
 
-                let overlaps =
-                    reservation.start < finish
-                        && start < reservation.finish;
+                let overlaps = reservation.start < finish && start < reservation.finish;
 
                 if overlaps {
-                    used = match used.checked_add(
-                        reservation.amount,
-                    ) {
+                    used = match used.checked_add(reservation.amount) {
                         Some(value) => value,
                         None => return false,
                     };
@@ -1875,35 +1649,19 @@ mod tests {
         let resource = ResourceId::from(1u64);
 
         let operations = vec![
-            ResourceConstrainedOperation::new(
-                OperationId::from(1u64),
-                Duration::new(10),
-            )
-            .with_resources(vec![
-                ResourceRequirement::new(resource, 1),
-            ]),
-            ResourceConstrainedOperation::new(
-                OperationId::from(2u64),
-                Duration::new(10),
-            )
-            .with_resources(vec![
-                ResourceRequirement::new(resource, 1),
-            ]),
+            ResourceConstrainedOperation::new(OperationId::from(1u64), Duration::new(10))
+                .with_resources(vec![ResourceRequirement::new(resource, 1)]),
+            ResourceConstrainedOperation::new(OperationId::from(2u64), Duration::new(10))
+                .with_resources(vec![ResourceRequirement::new(resource, 1)]),
         ];
 
-        let resources =
-            TestResources::default().with(resource, 1);
+        let resources = TestResources::default().with(resource, 1);
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            ResourceConstrainedPlanner::new()
-                .schedule(&problem)
-                .expect("schedule must succeed");
+        let result = ResourceConstrainedPlanner::new()
+            .schedule(&problem)
+            .expect("schedule must succeed");
 
         assert_eq!(result.operation_count, 2);
         assert_eq!(result.makespan, TimePoint::new(20));
@@ -1914,35 +1672,19 @@ mod tests {
         let resource = ResourceId::from(1u64);
 
         let operations = vec![
-            ResourceConstrainedOperation::new(
-                OperationId::from(1u64),
-                Duration::new(10),
-            )
-            .with_resources(vec![
-                ResourceRequirement::new(resource, 1),
-            ]),
-            ResourceConstrainedOperation::new(
-                OperationId::from(2u64),
-                Duration::new(10),
-            )
-            .with_resources(vec![
-                ResourceRequirement::new(resource, 1),
-            ]),
+            ResourceConstrainedOperation::new(OperationId::from(1u64), Duration::new(10))
+                .with_resources(vec![ResourceRequirement::new(resource, 1)]),
+            ResourceConstrainedOperation::new(OperationId::from(2u64), Duration::new(10))
+                .with_resources(vec![ResourceRequirement::new(resource, 1)]),
         ];
 
-        let resources =
-            TestResources::default().with(resource, 2);
+        let resources = TestResources::default().with(resource, 2);
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            ResourceConstrainedPlanner::new()
-                .schedule(&problem)
-                .expect("schedule must succeed");
+        let result = ResourceConstrainedPlanner::new()
+            .schedule(&problem)
+            .expect("schedule must succeed");
 
         assert_eq!(result.operation_count, 2);
         assert_eq!(result.makespan, TimePoint::new(10));
@@ -1953,46 +1695,32 @@ mod tests {
         let resource = ResourceId::from(1u64);
 
         let operations = vec![
-            ResourceConstrainedOperation::new(
-                OperationId::from(1u64),
-                Duration::new(10),
-            )
-            .with_resources(vec![
-                ResourceRequirement::new(resource, 1),
-            ]),
-            ResourceConstrainedOperation::new(
-                OperationId::from(2u64),
-                Duration::new(10),
-            )
-            .with_predecessor(OperationId::from(1u64))
-            .with_resources(vec![
-                ResourceRequirement::new(resource, 1),
-            ]),
+            ResourceConstrainedOperation::new(OperationId::from(1u64), Duration::new(10))
+                .with_resources(vec![ResourceRequirement::new(resource, 1)]),
+            ResourceConstrainedOperation::new(OperationId::from(2u64), Duration::new(10))
+                .with_predecessor(OperationId::from(1u64))
+                .with_resources(vec![ResourceRequirement::new(resource, 1)]),
         ];
 
-        let resources =
-            TestResources::default().with(resource, 1);
+        let resources = TestResources::default().with(resource, 1);
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            ResourceConstrainedPlanner::new()
-                .schedule(&problem)
-                .expect("schedule must succeed");
+        let result = ResourceConstrainedPlanner::new()
+            .schedule(&problem)
+            .expect("schedule must succeed");
 
         assert_eq!(
-            result.operation(1u64.into())
+            result
+                .operation(1u64.into())
                 .expect("operation 1 exists")
                 .finish,
             TimePoint::new(10)
         );
 
         assert_eq!(
-            result.operation(2u64.into())
+            result
+                .operation(2u64.into())
                 .expect("operation 2 exists")
                 .start,
             TimePoint::new(10)
@@ -2002,103 +1730,62 @@ mod tests {
     #[test]
     fn cycle_is_rejected() {
         let operations = vec![
-            ResourceConstrainedOperation::new(
-                OperationId::from(1u64),
-                Duration::new(1),
-            )
-            .with_predecessor(OperationId::from(2u64)),
-            ResourceConstrainedOperation::new(
-                OperationId::from(2u64),
-                Duration::new(1),
-            )
-            .with_predecessor(OperationId::from(1u64)),
+            ResourceConstrainedOperation::new(OperationId::from(1u64), Duration::new(1))
+                .with_predecessor(OperationId::from(2u64)),
+            ResourceConstrainedOperation::new(OperationId::from(2u64), Duration::new(1))
+                .with_predecessor(OperationId::from(1u64)),
         ];
 
         let resources = TestResources::default();
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            ResourceConstrainedPlanner::new()
-                .schedule(&problem);
+        let result = ResourceConstrainedPlanner::new().schedule(&problem);
 
         assert!(matches!(
             result,
-            Err(
-                ResourceConstrainedSchedulingError::CycleDetected {
-                    ..
-                }
-            )
+            Err(ResourceConstrainedSchedulingError::CycleDetected { .. })
         ));
     }
 
     #[test]
     fn deadline_is_enforced() {
         let operation =
-            ResourceConstrainedOperation::new(
-                OperationId::from(1u64),
-                Duration::new(10),
-            )
-            .with_timing(TimingBounds {
-                earliest_start: None,
-                latest_start: None,
-                deadline: Some(TimePoint::new(5)),
-            });
+            ResourceConstrainedOperation::new(OperationId::from(1u64), Duration::new(10))
+                .with_timing(TimingBounds {
+                    earliest_start: None,
+                    latest_start: None,
+                    deadline: Some(TimePoint::new(5)),
+                });
 
         let operations = vec![operation];
 
         let resources = TestResources::default();
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            ResourceConstrainedPlanner::new()
-                .schedule(&problem);
+        let result = ResourceConstrainedPlanner::new().schedule(&problem);
 
         assert!(matches!(
             result,
-            Err(
-                ResourceConstrainedSchedulingError::DeadlineExceeded {
-                    ..
-                }
-            )
+            Err(ResourceConstrainedSchedulingError::DeadlineExceeded { .. })
         ));
     }
 
     #[test]
     fn zero_duration_is_supported() {
-        let operation =
-            ResourceConstrainedOperation::new(
-                OperationId::from(1u64),
-                Duration::ZERO,
-            );
+        let operation = ResourceConstrainedOperation::new(OperationId::from(1u64), Duration::ZERO);
 
         let operations = vec![operation];
 
         let resources = TestResources::default();
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            ResourceConstrainedPlanner::new()
-                .schedule(&problem)
-                .expect("zero-duration operation is valid");
+        let result = ResourceConstrainedPlanner::new()
+            .schedule(&problem)
+            .expect("zero-duration operation is valid");
 
-        assert_eq!(
-            result.makespan,
-            TimePoint::ZERO
-        );
+        assert_eq!(result.makespan, TimePoint::ZERO);
     }
 }

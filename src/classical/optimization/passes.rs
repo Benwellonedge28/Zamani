@@ -282,10 +282,7 @@ impl OptimizationBudget {
 
     /// Constructs a budget with explicit invocation and change limits.
     #[must_use]
-    pub fn new(
-        max_pass_invocations: Option<u64>,
-        max_changes: Option<u64>,
-    ) -> Self {
+    pub fn new(max_pass_invocations: Option<u64>, max_changes: Option<u64>) -> Self {
         Self {
             max_pass_invocations,
             max_changes,
@@ -437,7 +434,10 @@ impl fmt::Display for OptimizationError {
                 write!(f, "invalid optimization option key: {key:?}")
             }
             Self::InitialVerificationFailed { reason } => {
-                write!(f, "optimization target failed initial verification: {reason}")
+                write!(
+                    f,
+                    "optimization target failed initial verification: {reason}"
+                )
             }
             Self::PassFailed { pass_id, reason } => {
                 write!(f, "optimization pass {pass_id} failed: {reason}")
@@ -522,10 +522,7 @@ impl PassManager {
     ///
     /// Duplicate identifiers are rejected to avoid ambiguous reports,
     /// diagnostics, and configuration.
-    pub fn register(
-        &mut self,
-        pass: Box<dyn OptimizationPass>,
-    ) -> OptimizationResult<()> {
+    pub fn register(&mut self, pass: Box<dyn OptimizationPass>) -> OptimizationResult<()> {
         let id = pass.id().clone();
 
         if !self.registered_ids.insert(id.clone()) {
@@ -574,19 +571,18 @@ impl PassManager {
                 }
             }
 
-            let outcome = pass.run(target, context).map_err(|error| {
-                OptimizationError::PassFailed {
+            let outcome =
+                pass.run(target, context)
+                    .map_err(|error| OptimizationError::PassFailed {
+                        pass_id: pass_id.clone(),
+                        reason: error.to_string(),
+                    })?;
+
+            let next_invocations = report.pass_invocations.checked_add(1).ok_or_else(|| {
+                OptimizationError::AccountingOverflow {
                     pass_id: pass_id.clone(),
-                    reason: error.to_string(),
                 }
             })?;
-
-            let next_invocations = report
-                .pass_invocations
-                .checked_add(1)
-                .ok_or_else(|| OptimizationError::AccountingOverflow {
-                    pass_id: pass_id.clone(),
-                })?;
 
             let next_changes = report
                 .total_changes
@@ -597,20 +593,17 @@ impl PassManager {
 
             if let Some(limit) = self.config.budget.max_changes {
                 if next_changes > limit {
-                    return Err(OptimizationError::ChangeBudgetExceeded {
-                        pass_id,
-                        limit,
-                    });
+                    return Err(OptimizationError::ChangeBudgetExceeded { pass_id, limit });
                 }
             }
 
             if self.config.verification == VerificationPolicy::EveryPass {
-                target.verify().map_err(|reason| {
-                    OptimizationError::VerificationFailed {
+                target
+                    .verify()
+                    .map_err(|reason| OptimizationError::VerificationFailed {
                         pass_id: pass_id.clone(),
                         reason,
-                    }
-                })?;
+                    })?;
             }
 
             report.pass_invocations = next_invocations;

@@ -198,15 +198,8 @@ use std::fmt;
 //
 // as the authoritative qubit identity types.
 
-use crate::quantum::ir::core::identity::{
-    IrVersion,
-    OperationId,
-    ResourceId,
-};
-use crate::quantum::ir::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
+use crate::quantum::ir::core::identity::{IrVersion, OperationId, ResourceId};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 // Scheduler-foundational values are owned by scheduling::types.
 //
@@ -217,14 +210,8 @@ use crate::quantum::ir::qubit::{
 // these imports are resolved from the sibling `types` module.
 
 use super::types::{
-    DependencyId,
-    Duration,
-    EpochId,
-    ReservationId,
-    ScheduleId,
-    SchedulerSessionId,
-    SchedulingPriority,
-    TimePoint,
+    DependencyId, Duration, EpochId, ReservationId, ScheduleId, SchedulerSessionId,
+    SchedulingPriority, TimePoint,
 };
 
 // =============================================================================
@@ -330,10 +317,7 @@ pub enum SchedulingResultError {
 }
 
 impl fmt::Display for SchedulingResultError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateOperation { operation } => {
                 write!(
@@ -409,16 +393,10 @@ impl fmt::Display for SchedulingResultError {
             }
 
             Self::InconsistentResult { message } => {
-                write!(
-                    formatter,
-                    "scheduling result is inconsistent: {message}"
-                )
+                write!(formatter, "scheduling result is inconsistent: {message}")
             }
 
-            Self::InvalidStatusTransition {
-                current,
-                requested,
-            } => {
+            Self::InvalidStatusTransition { current, requested } => {
                 write!(
                     formatter,
                     "invalid scheduling result status transition from `{current}` to `{requested}`"
@@ -464,30 +442,21 @@ impl ResultStatus {
     pub const fn has_schedule(self) -> bool {
         matches!(
             self,
-            Self::Planned
-                | Self::Verified
-                | Self::VerifiedWithWarnings
-                | Self::AnalysisOnly
+            Self::Planned | Self::Verified | Self::VerifiedWithWarnings | Self::AnalysisOnly
         )
     }
 
     /// Returns whether the schedule passed verification.
     #[must_use]
     pub const fn is_verified(self) -> bool {
-        matches!(
-            self,
-            Self::Verified | Self::VerifiedWithWarnings
-        )
+        matches!(self, Self::Verified | Self::VerifiedWithWarnings)
     }
 
     /// Returns whether the result may be treated as verified for downstream
     /// compilation.
     #[must_use]
     pub const fn is_usable(self) -> bool {
-        matches!(
-            self,
-            Self::Verified | Self::VerifiedWithWarnings
-        )
+        matches!(self, Self::Verified | Self::VerifiedWithWarnings)
     }
 
     /// Returns whether this result contains a fatal failure.
@@ -498,10 +467,7 @@ impl ResultStatus {
 }
 
 impl fmt::Display for ResultStatus {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let value = match self {
             Self::Building => "building",
             Self::Planned => "planned",
@@ -537,18 +503,13 @@ pub struct ScheduledInterval {
 
 impl ScheduledInterval {
     /// Creates a validated interval.
-    pub fn new(
-        start: TimePoint,
-        end: TimePoint,
-    ) -> ResultArtifact<Self> {
+    pub fn new(start: TimePoint, end: TimePoint) -> ResultArtifact<Self> {
         if end < start {
-            return Err(
-                SchedulingResultError::InvalidInterval {
-                    operation: OperationId::new(0),
-                    start,
-                    end,
-                },
-            );
+            return Err(SchedulingResultError::InvalidInterval {
+                operation: OperationId::new(0),
+                start,
+                end,
+            });
         }
 
         Ok(Self { start, end })
@@ -561,13 +522,11 @@ impl ScheduledInterval {
         end: TimePoint,
     ) -> ResultArtifact<Self> {
         if end < start {
-            return Err(
-                SchedulingResultError::InvalidInterval {
-                    operation,
-                    start,
-                    end,
-                },
-            );
+            return Err(SchedulingResultError::InvalidInterval {
+                operation,
+                start,
+                end,
+            });
         }
 
         Ok(Self { start, end })
@@ -638,12 +597,7 @@ impl ResultReservation {
         start: TimePoint,
         end: TimePoint,
     ) -> ResultArtifact<Self> {
-        let interval =
-            ScheduledInterval::for_operation(
-                operation_id,
-                start,
-                end,
-            )?;
+        let interval = ScheduledInterval::for_operation(operation_id, start, end)?;
 
         Ok(Self {
             reservation_id,
@@ -706,12 +660,7 @@ impl ScheduledOperation {
         start: TimePoint,
         end: TimePoint,
     ) -> ResultArtifact<Self> {
-        let interval =
-            ScheduledInterval::for_operation(
-                operation_id,
-                start,
-                end,
-            )?;
+        let interval = ScheduledInterval::for_operation(operation_id, start, end)?;
 
         Ok(Self {
             operation_id,
@@ -791,10 +740,7 @@ impl ScheduledOperation {
     }
 
     /// Adds a dependency.
-    pub fn add_predecessor(
-        &mut self,
-        predecessor: OperationId,
-    ) {
+    pub fn add_predecessor(&mut self, predecessor: OperationId) {
         if predecessor != self.operation_id {
             self.predecessors.insert(predecessor);
         }
@@ -803,10 +749,7 @@ impl ScheduledOperation {
     /// Adds a reservation identity.
     ///
     /// Duplicate reservation identities are ignored.
-    pub fn add_reservation(
-        &mut self,
-        reservation: ReservationId,
-    ) {
+    pub fn add_reservation(&mut self, reservation: ReservationId) {
         if !self.reservations.contains(&reservation) {
             self.reservations.push(reservation);
             self.reservations.sort();
@@ -816,10 +759,7 @@ impl ScheduledOperation {
     /// Adds a canonical logical qubit.
     ///
     /// Duplicate qubit identities are ignored.
-    pub fn add_logical_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) {
+    pub fn add_logical_qubit(&mut self, qubit: QubitId) {
         if !self.logical_qubits.contains(&qubit) {
             self.logical_qubits.push(qubit);
             self.logical_qubits.sort();
@@ -829,10 +769,7 @@ impl ScheduledOperation {
     /// Adds a canonical physical qubit.
     ///
     /// Duplicate qubit identities are ignored.
-    pub fn add_physical_qubit(
-        &mut self,
-        qubit: PhysicalQubitId,
-    ) {
+    pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) {
         if !self.physical_qubits.contains(&qubit) {
             self.physical_qubits.push(qubit);
             self.physical_qubits.sort();
@@ -840,10 +777,7 @@ impl ScheduledOperation {
     }
 
     /// Sets the scheduling priority.
-    pub fn set_priority(
-        &mut self,
-        priority: SchedulingPriority,
-    ) {
+    pub fn set_priority(&mut self, priority: SchedulingPriority) {
         self.priority = priority;
     }
 }
@@ -914,30 +848,21 @@ impl ResourceUsage {
     }
 
     /// Records one reservation.
-    pub fn record(
-        &mut self,
-        reservation: ResultReservation,
-    ) -> ResultArtifact<()> {
+    pub fn record(&mut self, reservation: ResultReservation) -> ResultArtifact<()> {
         if reservation.resource_id() != self.resource_id {
-            return Err(
-                SchedulingResultError::InconsistentResult {
-                    message:
-                        "reservation resource does not match resource usage"
-                            .to_owned(),
-                },
-            );
+            return Err(SchedulingResultError::InconsistentResult {
+                message: "reservation resource does not match resource usage".to_owned(),
+            });
         }
 
-        let reservation_id =
-            reservation.reservation_id();
+        let reservation_id = reservation.reservation_id();
 
         if !self.reservations.contains(&reservation_id) {
             self.reservations.push(reservation_id);
             self.reservations.sort();
         }
 
-        self.operations
-            .insert(reservation.operation_id());
+        self.operations.insert(reservation.operation_id());
 
         let interval = reservation.interval();
 
@@ -951,20 +876,17 @@ impl ResourceUsage {
             None => Some(interval.end()),
         };
 
-        let duration = interval.duration().ok_or(
+        let duration = interval
+            .duration()
+            .ok_or(SchedulingResultError::TimeOverflow {
+                operation: reservation.operation_id(),
+            })?;
+
+        self.busy_duration = self.busy_duration.checked_add(duration).ok_or(
             SchedulingResultError::TimeOverflow {
                 operation: reservation.operation_id(),
             },
         )?;
-
-        self.busy_duration = self
-            .busy_duration
-            .checked_add(duration)
-            .ok_or(
-                SchedulingResultError::TimeOverflow {
-                    operation: reservation.operation_id(),
-                },
-            )?;
 
         Ok(())
     }
@@ -984,10 +906,7 @@ pub struct CriticalPathMetrics {
 impl CriticalPathMetrics {
     /// Creates critical-path metrics.
     #[must_use]
-    pub const fn new(
-        critical_path_duration: Duration,
-        operation_count: u128,
-    ) -> Self {
+    pub const fn new(critical_path_duration: Duration, operation_count: u128) -> Self {
         Self {
             critical_path_duration,
             operation_count,
@@ -996,9 +915,7 @@ impl CriticalPathMetrics {
 
     /// Returns the critical-path duration.
     #[must_use]
-    pub const fn critical_path_duration(
-        self,
-    ) -> Duration {
+    pub const fn critical_path_duration(self) -> Duration {
         self.critical_path_duration
     }
 
@@ -1099,9 +1016,7 @@ impl ScheduleMetrics {
 
     /// Returns critical-path metrics.
     #[must_use]
-    pub const fn critical_path(
-        &self,
-    ) -> Option<CriticalPathMetrics> {
+    pub const fn critical_path(&self) -> Option<CriticalPathMetrics> {
         self.critical_path
     }
 
@@ -1136,34 +1051,22 @@ impl ScheduleMetrics {
     }
 
     /// Sets critical-path metrics.
-    pub fn set_critical_path(
-        &mut self,
-        metrics: CriticalPathMetrics,
-    ) {
+    pub fn set_critical_path(&mut self, metrics: CriticalPathMetrics) {
         self.critical_path = Some(metrics);
     }
 
     /// Sets total busy time.
-    pub fn set_total_busy_time(
-        &mut self,
-        value: Duration,
-    ) {
+    pub fn set_total_busy_time(&mut self, value: Duration) {
         self.total_busy_time = value;
     }
 
     /// Sets total idle time.
-    pub fn set_total_idle_time(
-        &mut self,
-        value: Duration,
-    ) {
+    pub fn set_total_idle_time(&mut self, value: Duration) {
         self.total_idle_time = value;
     }
 
     /// Sets maximum parallelism.
-    pub fn set_maximum_parallelism(
-        &mut self,
-        value: u128,
-    ) {
+    pub fn set_maximum_parallelism(&mut self, value: u128) {
         self.maximum_parallelism = value;
     }
 
@@ -1174,13 +1077,9 @@ impl ScheduleMetrics {
         denominator: u128,
     ) -> ResultArtifact<()> {
         if denominator == 0 {
-            return Err(
-                SchedulingResultError::InconsistentResult {
-                    message:
-                        "average parallelism denominator cannot be zero"
-                            .to_owned(),
-                },
-            );
+            return Err(SchedulingResultError::InconsistentResult {
+                message: "average parallelism denominator cannot be zero".to_owned(),
+            });
         }
 
         self.average_parallelism_numerator = numerator;
@@ -1286,50 +1185,32 @@ impl VerificationSummary {
     }
 
     /// Sets structural status.
-    pub fn set_structural(
-        &mut self,
-        status: VerificationStatus,
-    ) {
+    pub fn set_structural(&mut self, status: VerificationStatus) {
         self.structural = status;
     }
 
     /// Sets dependency status.
-    pub fn set_dependencies(
-        &mut self,
-        status: VerificationStatus,
-    ) {
+    pub fn set_dependencies(&mut self, status: VerificationStatus) {
         self.dependencies = status;
     }
 
     /// Sets resource status.
-    pub fn set_resources(
-        &mut self,
-        status: VerificationStatus,
-    ) {
+    pub fn set_resources(&mut self, status: VerificationStatus) {
         self.resources = status;
     }
 
     /// Sets timing status.
-    pub fn set_timing(
-        &mut self,
-        status: VerificationStatus,
-    ) {
+    pub fn set_timing(&mut self, status: VerificationStatus) {
         self.timing = status;
     }
 
     /// Sets semantic status.
-    pub fn set_semantics(
-        &mut self,
-        status: VerificationStatus,
-    ) {
+    pub fn set_semantics(&mut self, status: VerificationStatus) {
         self.semantics = status;
     }
 
     /// Sets completeness status.
-    pub fn set_completeness(
-        &mut self,
-        status: VerificationStatus,
-    ) {
+    pub fn set_completeness(&mut self, status: VerificationStatus) {
         self.completeness = status;
     }
 
@@ -1358,25 +1239,12 @@ impl VerificationSummary {
     /// Returns whether at least one warning exists.
     #[must_use]
     pub const fn has_warning(self) -> bool {
-        matches!(
-            self.structural,
-            VerificationStatus::Warning
-        ) || matches!(
-            self.dependencies,
-            VerificationStatus::Warning
-        ) || matches!(
-            self.resources,
-            VerificationStatus::Warning
-        ) || matches!(
-            self.timing,
-            VerificationStatus::Warning
-        ) || matches!(
-            self.semantics,
-            VerificationStatus::Warning
-        ) || matches!(
-            self.completeness,
-            VerificationStatus::Warning
-        )
+        matches!(self.structural, VerificationStatus::Warning)
+            || matches!(self.dependencies, VerificationStatus::Warning)
+            || matches!(self.resources, VerificationStatus::Warning)
+            || matches!(self.timing, VerificationStatus::Warning)
+            || matches!(self.semantics, VerificationStatus::Warning)
+            || matches!(self.completeness, VerificationStatus::Warning)
     }
 }
 
@@ -1398,10 +1266,7 @@ pub enum DiagnosticSeverity {
 }
 
 impl fmt::Display for DiagnosticSeverity {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let value = match self {
             Self::Info => "info",
             Self::Warning => "warning",
@@ -1480,28 +1345,19 @@ impl SchedulingDiagnostic {
     }
 
     /// Associates an operation.
-    pub fn with_operation(
-        mut self,
-        operation: OperationId,
-    ) -> Self {
+    pub fn with_operation(mut self, operation: OperationId) -> Self {
         self.operation = Some(operation);
         self
     }
 
     /// Associates a resource.
-    pub fn with_resource(
-        mut self,
-        resource: ResourceId,
-    ) -> Self {
+    pub fn with_resource(mut self, resource: ResourceId) -> Self {
         self.resource = Some(resource);
         self
     }
 
     /// Associates a dependency.
-    pub fn with_dependency(
-        mut self,
-        dependency: DependencyId,
-    ) -> Self {
+    pub fn with_dependency(mut self, dependency: DependencyId) -> Self {
         self.dependency = Some(dependency);
         self
     }
@@ -1646,9 +1502,7 @@ impl SchedulingResult {
         mut diagnostics: Vec<SchedulingDiagnostic>,
     ) -> ResultArtifact<Self> {
         operations.sort_by_key(ScheduledOperation::operation_id);
-        reservations.sort_by_key(
-            ResultReservation::reservation_id,
-        );
+        reservations.sort_by_key(ResultReservation::reservation_id);
         diagnostics.sort_by(|left, right| {
             left.severity()
                 .cmp(&right.severity())
@@ -1656,26 +1510,21 @@ impl SchedulingResult {
                 .then_with(|| left.message().cmp(right.message()))
         });
 
-        let mut seen_operations =
-            BTreeSet::<OperationId>::new();
+        let mut seen_operations = BTreeSet::<OperationId>::new();
 
         for operation in &operations {
             if !seen_operations.insert(operation.operation_id()) {
-                return Err(
-                    SchedulingResultError::DuplicateOperation {
-                        operation: operation.operation_id(),
-                    },
-                );
+                return Err(SchedulingResultError::DuplicateOperation {
+                    operation: operation.operation_id(),
+                });
             }
 
             if operation.end() < operation.start() {
-                return Err(
-                    SchedulingResultError::InvalidInterval {
-                        operation: operation.operation_id(),
-                        start: operation.start(),
-                        end: operation.end(),
-                    },
-                );
+                return Err(SchedulingResultError::InvalidInterval {
+                    operation: operation.operation_id(),
+                    start: operation.start(),
+                    end: operation.end(),
+                });
             }
         }
 
@@ -1684,12 +1533,10 @@ impl SchedulingResult {
         for operation in &operations {
             for dependency in operation.predecessors() {
                 if !operation_ids.contains(dependency) {
-                    return Err(
-                        SchedulingResultError::MissingDependency {
-                            operation: operation.operation_id(),
-                            dependency: *dependency,
-                        },
-                    );
+                    return Err(SchedulingResultError::MissingDependency {
+                        operation: operation.operation_id(),
+                        dependency: *dependency,
+                    });
                 }
             }
         }
@@ -1697,11 +1544,7 @@ impl SchedulingResult {
         for reservation in &reservations {
             resource_usage
                 .entry(reservation.resource_id())
-                .or_insert_with(|| {
-                    ResourceUsage::new(
-                        reservation.resource_id(),
-                    )
-                })
+                .or_insert_with(|| ResourceUsage::new(reservation.resource_id()))
                 .record(*reservation)?;
         }
 
@@ -1747,9 +1590,7 @@ impl SchedulingResult {
 
     /// Returns all resource-usage summaries.
     #[must_use]
-    pub fn resource_usage(
-        &self,
-    ) -> &BTreeMap<ResourceId, ResourceUsage> {
+    pub fn resource_usage(&self) -> &BTreeMap<ResourceId, ResourceUsage> {
         &self.resource_usage
     }
 
@@ -1761,9 +1602,7 @@ impl SchedulingResult {
 
     /// Returns verification summary.
     #[must_use]
-    pub const fn verification(
-        &self,
-    ) -> VerificationSummary {
+    pub const fn verification(&self) -> VerificationSummary {
         self.verification
     }
 
@@ -1775,30 +1614,19 @@ impl SchedulingResult {
 
     /// Returns an operation by canonical identity.
     #[must_use]
-    pub fn operation(
-        &self,
-        operation_id: OperationId,
-    ) -> Option<&ScheduledOperation> {
+    pub fn operation(&self, operation_id: OperationId) -> Option<&ScheduledOperation> {
         self.operations
-            .binary_search_by_key(
-                &operation_id,
-                ScheduledOperation::operation_id,
-            )
+            .binary_search_by_key(&operation_id, ScheduledOperation::operation_id)
             .ok()
             .map(|index| &self.operations[index])
     }
 
     /// Returns all operations touching a logical qubit.
     #[must_use]
-    pub fn operations_for_logical_qubit(
-        &self,
-        qubit: QubitId,
-    ) -> Vec<&ScheduledOperation> {
+    pub fn operations_for_logical_qubit(&self, qubit: QubitId) -> Vec<&ScheduledOperation> {
         self.operations
             .iter()
-            .filter(|operation| {
-                operation.logical_qubits().contains(&qubit)
-            })
+            .filter(|operation| operation.logical_qubits().contains(&qubit))
             .collect()
     }
 
@@ -1810,11 +1638,7 @@ impl SchedulingResult {
     ) -> Vec<&ScheduledOperation> {
         self.operations
             .iter()
-            .filter(|operation| {
-                operation
-                    .physical_qubits()
-                    .contains(&qubit)
-            })
+            .filter(|operation| operation.physical_qubits().contains(&qubit))
             .collect()
     }
 
@@ -1838,10 +1662,7 @@ impl SchedulingResult {
             || self
                 .diagnostics
                 .iter()
-                .any(|diagnostic| {
-                    diagnostic.severity()
-                        == DiagnosticSeverity::Error
-                })
+                .any(|diagnostic| diagnostic.severity() == DiagnosticSeverity::Error)
     }
 
     /// Returns whether warnings are present.
@@ -1851,10 +1672,7 @@ impl SchedulingResult {
             || self
                 .diagnostics
                 .iter()
-                .any(|diagnostic| {
-                    diagnostic.severity()
-                        == DiagnosticSeverity::Warning
-                })
+                .any(|diagnostic| diagnostic.severity() == DiagnosticSeverity::Warning)
     }
 
     /// Returns the schedule's final time coordinate.
@@ -1928,28 +1746,18 @@ impl SchedulingResultBuilder {
 
     /// Sets provenance.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        provenance: ResultProvenance,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: ResultProvenance) -> Self {
         self.provenance = Some(provenance);
         self
     }
 
     /// Sets the result status.
-    pub fn set_status(
-        &mut self,
-        status: ResultStatus,
-    ) -> ResultArtifact<()> {
-        if self.status == ResultStatus::Failed
-            && status != ResultStatus::Failed
-        {
-            return Err(
-                SchedulingResultError::InvalidStatusTransition {
-                    current: self.status,
-                    requested: status,
-                },
-            );
+    pub fn set_status(&mut self, status: ResultStatus) -> ResultArtifact<()> {
+        if self.status == ResultStatus::Failed && status != ResultStatus::Failed {
+            return Err(SchedulingResultError::InvalidStatusTransition {
+                current: self.status,
+                requested: status,
+            });
         }
 
         self.status = status;
@@ -1957,123 +1765,80 @@ impl SchedulingResultBuilder {
     }
 
     /// Adds a scheduled operation.
-    pub fn add_operation(
-        &mut self,
-        operation: ScheduledOperation,
-    ) -> ResultArtifact<()> {
+    pub fn add_operation(&mut self, operation: ScheduledOperation) -> ResultArtifact<()> {
         let operation_id = operation.operation_id();
 
-        if self
-            .operations
-            .insert(operation_id, operation)
-            .is_some()
-        {
-            return Err(
-                SchedulingResultError::DuplicateOperation {
-                    operation: operation_id,
-                },
-            );
+        if self.operations.insert(operation_id, operation).is_some() {
+            return Err(SchedulingResultError::DuplicateOperation {
+                operation: operation_id,
+            });
         }
 
         Ok(())
     }
 
     /// Adds a resource reservation.
-    pub fn add_reservation(
-        &mut self,
-        reservation: ResultReservation,
-    ) -> ResultArtifact<()> {
-        let reservation_id =
-            reservation.reservation_id();
+    pub fn add_reservation(&mut self, reservation: ResultReservation) -> ResultArtifact<()> {
+        let reservation_id = reservation.reservation_id();
 
         if self
             .reservations
             .insert(reservation_id, reservation)
             .is_some()
         {
-            return Err(
-                SchedulingResultError::InconsistentResult {
-                    message: format!(
-                        "duplicate reservation `{reservation_id}`"
-                    ),
-                },
-            );
+            return Err(SchedulingResultError::InconsistentResult {
+                message: format!("duplicate reservation `{reservation_id}`"),
+            });
         }
 
         Ok(())
     }
 
     /// Adds a diagnostic.
-    pub fn add_diagnostic(
-        &mut self,
-        diagnostic: SchedulingDiagnostic,
-    ) {
+    pub fn add_diagnostic(&mut self, diagnostic: SchedulingDiagnostic) {
         self.diagnostics.push(diagnostic);
     }
 
     /// Sets verification summary.
-    pub fn set_verification(
-        &mut self,
-        verification: VerificationSummary,
-    ) {
+    pub fn set_verification(&mut self, verification: VerificationSummary) {
         self.verification = verification;
     }
 
     /// Sets aggregate metrics.
-    pub fn set_metrics(
-        &mut self,
-        metrics: ScheduleMetrics,
-    ) {
+    pub fn set_metrics(&mut self, metrics: ScheduleMetrics) {
         self.metrics = metrics;
     }
 
     /// Marks the result as planned.
-    pub fn mark_planned(
-        &mut self,
-    ) -> ResultArtifact<()> {
+    pub fn mark_planned(&mut self) -> ResultArtifact<()> {
         self.set_status(ResultStatus::Planned)
     }
 
     /// Marks the result as verified.
-    pub fn mark_verified(
-        &mut self,
-    ) -> ResultArtifact<()> {
+    pub fn mark_verified(&mut self) -> ResultArtifact<()> {
         if !self.verification.is_fully_verified() {
-            return Err(
-                SchedulingResultError::InconsistentResult {
-                    message:
-                        "cannot mark a result verified before all verification dimensions pass"
-                            .to_owned(),
-                },
-            );
+            return Err(SchedulingResultError::InconsistentResult {
+                message: "cannot mark a result verified before all verification dimensions pass"
+                    .to_owned(),
+            });
         }
 
         self.set_status(ResultStatus::Verified)
     }
 
     /// Marks the result as verified with warnings.
-    pub fn mark_verified_with_warnings(
-        &mut self,
-    ) -> ResultArtifact<()> {
+    pub fn mark_verified_with_warnings(&mut self) -> ResultArtifact<()> {
         if self.verification.has_failure() {
-            return Err(
-                SchedulingResultError::InconsistentResult {
-                    message:
-                        "cannot mark a failed result verified with warnings"
-                            .to_owned(),
-                },
-            );
+            return Err(SchedulingResultError::InconsistentResult {
+                message: "cannot mark a failed result verified with warnings".to_owned(),
+            });
         }
 
-        self.set_status(
-            ResultStatus::VerifiedWithWarnings,
-        )
+        self.set_status(ResultStatus::VerifiedWithWarnings)
     }
 
     /// Marks the result as analysis-only.
-    pub fn mark_analysis_only(
-        &mut self,
-    ) -> ResultArtifact<()> {
+    pub fn mark_analysis_only(&mut self) -> ResultArtifact<()> {
         self.set_status(ResultStatus::AnalysisOnly)
     }
 
@@ -2084,27 +1849,19 @@ impl SchedulingResultBuilder {
 
     /// Finalizes the immutable result.
     pub fn build(self) -> ResultArtifact<SchedulingResult> {
-        let provenance =
-            self.provenance.ok_or(
-                SchedulingResultError::MissingRequiredField {
-                    field: "provenance",
-                },
-            )?;
+        let provenance = self
+            .provenance
+            .ok_or(SchedulingResultError::MissingRequiredField {
+                field: "provenance",
+            })?;
 
-        let operations =
-            self.operations.into_values().collect::<Vec<_>>();
+        let operations = self.operations.into_values().collect::<Vec<_>>();
 
-        let reservations =
-            self.reservations.into_values().collect::<Vec<_>>();
+        let reservations = self.reservations.into_values().collect::<Vec<_>>();
 
-        let resource_usage =
-            build_resource_usage(&reservations)?;
+        let resource_usage = build_resource_usage(&reservations)?;
 
-        let metrics = finalize_metrics(
-            self.metrics,
-            &operations,
-            &reservations,
-        )?;
+        let metrics = finalize_metrics(self.metrics, &operations, &reservations)?;
 
         let mut result = SchedulingResult::from_parts(
             self.status,
@@ -2117,11 +1874,8 @@ impl SchedulingResultBuilder {
             self.diagnostics,
         )?;
 
-        if result.status == ResultStatus::Verified
-            && !result.verification.is_fully_verified()
-        {
-            result.status =
-                ResultStatus::Planned;
+        if result.status == ResultStatus::Verified && !result.verification.is_fully_verified() {
+            result.status = ResultStatus::Planned;
         }
 
         Ok(result)
@@ -2135,11 +1889,9 @@ impl SchedulingResultBuilder {
 fn build_resource_usage(
     reservations: &[ResultReservation],
 ) -> ResultArtifact<BTreeMap<ResourceId, ResourceUsage>> {
-    let mut usage =
-        BTreeMap::<ResourceId, ResourceUsage>::new();
+    let mut usage = BTreeMap::<ResourceId, ResourceUsage>::new();
 
-    let mut reservations_by_resource =
-        BTreeMap::<ResourceId, Vec<ResultReservation>>::new();
+    let mut reservations_by_resource = BTreeMap::<ResourceId, Vec<ResultReservation>>::new();
 
     for reservation in reservations {
         reservations_by_resource
@@ -2148,29 +1900,18 @@ fn build_resource_usage(
             .push(*reservation);
     }
 
-    for (resource_id, mut resource_reservations) in
-        reservations_by_resource
-    {
+    for (resource_id, mut resource_reservations) in reservations_by_resource {
         resource_reservations.sort_by(|left, right| {
             left.interval()
                 .start()
                 .cmp(&right.interval().start())
-                .then_with(|| {
-                    left.interval()
-                        .end()
-                        .cmp(&right.interval().end())
-                })
-                .then_with(|| {
-                    left.operation_id()
-                        .cmp(&right.operation_id())
-                })
+                .then_with(|| left.interval().end().cmp(&right.interval().end()))
+                .then_with(|| left.operation_id().cmp(&right.operation_id()))
         });
 
-        let mut resource_usage =
-            ResourceUsage::new(resource_id);
+        let mut resource_usage = ResourceUsage::new(resource_id);
 
-        let mut previous: Option<ResultReservation> =
-            None;
+        let mut previous: Option<ResultReservation> = None;
 
         for reservation in resource_reservations {
             if let Some(previous_reservation) = previous {
@@ -2178,17 +1919,11 @@ fn build_resource_usage(
                     .interval()
                     .overlaps(reservation.interval())
                 {
-                    return Err(
-                        SchedulingResultError::ResourceConflict {
-                            resource: resource_id,
-                            first_operation:
-                                previous_reservation
-                                    .operation_id(),
-                            second_operation:
-                                reservation
-                                    .operation_id(),
-                        },
-                    );
+                    return Err(SchedulingResultError::ResourceConflict {
+                        resource: resource_id,
+                        first_operation: previous_reservation.operation_id(),
+                        second_operation: reservation.operation_id(),
+                    });
                 }
             }
 
@@ -2207,68 +1942,47 @@ fn finalize_metrics(
     operations: &[ScheduledOperation],
     reservations: &[ResultReservation],
 ) -> ResultArtifact<ScheduleMetrics> {
-    let operation_count =
-        operations.len() as u128;
+    let operation_count = operations.len() as u128;
 
-    let dependency_count =
-        operations
-            .iter()
-            .map(|operation| {
-                operation.predecessors().len() as u128
-            })
-            .try_fold(0_u128, |accumulator, value| {
-                accumulator.checked_add(value)
-            })
-            .ok_or(
-                SchedulingResultError::InconsistentResult {
-                    message:
-                        "dependency count overflowed"
-                            .to_owned(),
-                },
-            )?;
+    let dependency_count = operations
+        .iter()
+        .map(|operation| operation.predecessors().len() as u128)
+        .try_fold(0_u128, |accumulator, value| accumulator.checked_add(value))
+        .ok_or(SchedulingResultError::InconsistentResult {
+            message: "dependency count overflowed".to_owned(),
+        })?;
 
-    let resource_count =
-        reservations
-            .iter()
-            .map(ResultReservation::resource_id)
-            .collect::<BTreeSet<_>>()
-            .len() as u128;
+    let resource_count = reservations
+        .iter()
+        .map(ResultReservation::resource_id)
+        .collect::<BTreeSet<_>>()
+        .len() as u128;
 
-    let reservation_count =
-        reservations.len() as u128;
+    let reservation_count = reservations.len() as u128;
 
-    let makespan =
-        operations
-            .iter()
-            .map(ScheduledOperation::end)
-            .max()
-            .unwrap_or(TimePoint::ZERO)
-            .checked_duration_until(TimePoint::ZERO)
-            .map_or(Duration::ZERO, |duration| {
-                duration
-            });
+    let makespan = operations
+        .iter()
+        .map(ScheduledOperation::end)
+        .max()
+        .unwrap_or(TimePoint::ZERO)
+        .checked_duration_until(TimePoint::ZERO)
+        .map_or(Duration::ZERO, |duration| duration);
 
     //
     // `TimePoint::checked_duration_until` is directional, so compute makespan
     // directly from the origin to the final time.
     //
-    let final_time =
-        operations
-            .iter()
-            .map(ScheduledOperation::end)
-            .max()
-            .unwrap_or(TimePoint::ZERO);
+    let final_time = operations
+        .iter()
+        .map(ScheduledOperation::end)
+        .max()
+        .unwrap_or(TimePoint::ZERO);
 
-    let actual_makespan =
-        TimePoint::ZERO
-            .checked_duration_until(final_time)
-            .ok_or(
-                SchedulingResultError::InconsistentResult {
-                    message:
-                        "schedule makespan could not be calculated"
-                            .to_owned(),
-                },
-            )?;
+    let actual_makespan = TimePoint::ZERO.checked_duration_until(final_time).ok_or(
+        SchedulingResultError::InconsistentResult {
+            message: "schedule makespan could not be calculated".to_owned(),
+        },
+    )?;
 
     let _ = makespan;
 
@@ -2321,53 +2035,28 @@ mod tests {
 
     #[test]
     fn interval_accepts_half_open_range() {
-        let interval = ScheduledInterval::new(
-            TimePoint::new(10),
-            TimePoint::new(20),
-        )
-        .expect("valid interval");
+        let interval =
+            ScheduledInterval::new(TimePoint::new(10), TimePoint::new(20)).expect("valid interval");
 
-        assert_eq!(
-            interval.start(),
-            TimePoint::new(10)
-        );
+        assert_eq!(interval.start(), TimePoint::new(10));
 
-        assert_eq!(
-            interval.end(),
-            TimePoint::new(20)
-        );
+        assert_eq!(interval.end(), TimePoint::new(20));
 
-        assert_eq!(
-            interval.duration(),
-            Some(Duration::new(10))
-        );
+        assert_eq!(interval.duration(), Some(Duration::new(10)));
     }
 
     #[test]
     fn interval_rejects_reverse_range() {
-        let result = ScheduledInterval::new(
-            TimePoint::new(20),
-            TimePoint::new(10),
-        );
+        let result = ScheduledInterval::new(TimePoint::new(20), TimePoint::new(10));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn touching_intervals_do_not_overlap() {
-        let left =
-            ScheduledInterval::new(
-                TimePoint::new(0),
-                TimePoint::new(10),
-            )
-            .expect("valid");
+        let left = ScheduledInterval::new(TimePoint::new(0), TimePoint::new(10)).expect("valid");
 
-        let right =
-            ScheduledInterval::new(
-                TimePoint::new(10),
-                TimePoint::new(20),
-            )
-            .expect("valid");
+        let right = ScheduledInterval::new(TimePoint::new(10), TimePoint::new(20)).expect("valid");
 
         assert!(!left.overlaps(right));
         assert!(left.touches(right));
@@ -2375,102 +2064,52 @@ mod tests {
 
     #[test]
     fn overlapping_intervals_are_detected() {
-        let left =
-            ScheduledInterval::new(
-                TimePoint::new(0),
-                TimePoint::new(10),
-            )
-            .expect("valid");
+        let left = ScheduledInterval::new(TimePoint::new(0), TimePoint::new(10)).expect("valid");
 
-        let right =
-            ScheduledInterval::new(
-                TimePoint::new(9),
-                TimePoint::new(20),
-            )
-            .expect("valid");
+        let right = ScheduledInterval::new(TimePoint::new(9), TimePoint::new(20)).expect("valid");
 
         assert!(left.overlaps(right));
     }
 
     #[test]
     fn duplicate_operations_are_rejected() {
-        let mut builder =
-            SchedulingResultBuilder::new()
-                .with_provenance(provenance());
+        let mut builder = SchedulingResultBuilder::new().with_provenance(provenance());
 
-        let first =
-            ScheduledOperation::new(
-                operation(1),
-                TimePoint::ZERO,
-                TimePoint::new(10),
-            )
+        let first = ScheduledOperation::new(operation(1), TimePoint::ZERO, TimePoint::new(10))
             .expect("valid");
 
-        let second =
-            ScheduledOperation::new(
-                operation(1),
-                TimePoint::new(10),
-                TimePoint::new(20),
-            )
+        let second = ScheduledOperation::new(operation(1), TimePoint::new(10), TimePoint::new(20))
             .expect("valid");
 
-        builder
-            .add_operation(first)
-            .expect("first insertion");
+        builder.add_operation(first).expect("first insertion");
 
-        assert!(
-            builder.add_operation(second).is_err()
-        );
+        assert!(builder.add_operation(second).is_err());
     }
 
     #[test]
     fn dependency_is_preserved() {
         let mut scheduled =
-            ScheduledOperation::new(
-                operation(2),
-                TimePoint::new(10),
-                TimePoint::new(20),
-            )
-            .expect("valid");
+            ScheduledOperation::new(operation(2), TimePoint::new(10), TimePoint::new(20))
+                .expect("valid");
 
         scheduled.add_predecessor(operation(1));
 
-        assert!(
-            scheduled
-                .predecessors()
-                .contains(&operation(1))
-        );
+        assert!(scheduled.predecessors().contains(&operation(1)));
     }
 
     #[test]
     fn resource_conflict_is_rejected() {
-        let mut builder =
-            SchedulingResultBuilder::new()
-                .with_provenance(provenance());
+        let mut builder = SchedulingResultBuilder::new().with_provenance(provenance());
 
-        let first =
-            ScheduledOperation::new(
-                operation(1),
-                TimePoint::ZERO,
-                TimePoint::new(10),
-            )
+        let first = ScheduledOperation::new(operation(1), TimePoint::ZERO, TimePoint::new(10))
             .expect("valid");
 
-        let second =
-            ScheduledOperation::new(
-                operation(2),
-                TimePoint::new(5),
-                TimePoint::new(15),
-            )
+        let second = ScheduledOperation::new(operation(2), TimePoint::new(5), TimePoint::new(15))
             .expect("valid");
 
-        builder
-            .add_operation(first)
-            .expect("first");
+        builder.add_operation(first).expect("first");
 
-        builder
-            .add_operation(second)
-            .expect("second");
+        builder.add_operation(second).expect("second");
 
         builder
             .add_reservation(
@@ -2503,18 +2142,12 @@ mod tests {
 
     #[test]
     fn resource_usage_is_aggregated() {
-        let mut builder =
-            SchedulingResultBuilder::new()
-                .with_provenance(provenance());
+        let mut builder = SchedulingResultBuilder::new().with_provenance(provenance());
 
         builder
             .add_operation(
-                ScheduledOperation::new(
-                    operation(1),
-                    TimePoint::ZERO,
-                    TimePoint::new(10),
-                )
-                .expect("operation"),
+                ScheduledOperation::new(operation(1), TimePoint::ZERO, TimePoint::new(10))
+                    .expect("operation"),
             )
             .expect("operation");
 
@@ -2531,89 +2164,56 @@ mod tests {
             )
             .expect("reservation");
 
-        let result =
-            builder.build().expect("result");
+        let result = builder.build().expect("result");
 
-        let usage =
-            result
-                .resource_usage()
-                .get(&resource(1))
-                .expect("resource usage");
+        let usage = result
+            .resource_usage()
+            .get(&resource(1))
+            .expect("resource usage");
 
-        assert_eq!(
-            usage.operations().len(),
-            1
-        );
+        assert_eq!(usage.operations().len(), 1);
 
-        assert_eq!(
-            usage.busy_duration(),
-            Duration::new(10)
-        );
+        assert_eq!(usage.busy_duration(), Duration::new(10));
     }
 
     #[test]
     fn logical_qubit_identity_is_canonical() {
         let mut scheduled =
-            ScheduledOperation::new(
-                operation(1),
-                TimePoint::ZERO,
-                TimePoint::new(10),
-            )
-            .expect("operation");
+            ScheduledOperation::new(operation(1), TimePoint::ZERO, TimePoint::new(10))
+                .expect("operation");
 
         let qubit = QubitId::new(7);
 
         scheduled.add_logical_qubit(qubit);
 
-        assert_eq!(
-            scheduled.logical_qubits(),
-            &[qubit]
-        );
+        assert_eq!(scheduled.logical_qubits(), &[qubit]);
     }
 
     #[test]
     fn result_can_be_marked_verified() {
-        let mut builder =
-            SchedulingResultBuilder::new()
-                .with_provenance(provenance());
+        let mut builder = SchedulingResultBuilder::new().with_provenance(provenance());
 
-        let mut verification =
-            VerificationSummary::default();
+        let mut verification = VerificationSummary::default();
 
-        verification.set_structural(
-            VerificationStatus::Passed,
-        );
+        verification.set_structural(VerificationStatus::Passed);
 
-        verification.set_dependencies(
-            VerificationStatus::Passed,
-        );
+        verification.set_dependencies(VerificationStatus::Passed);
 
-        verification.set_resources(
-            VerificationStatus::Passed,
-        );
+        verification.set_resources(VerificationStatus::Passed);
 
-        verification.set_timing(
-            VerificationStatus::Passed,
-        );
+        verification.set_timing(VerificationStatus::Passed);
 
-        verification.set_semantics(
-            VerificationStatus::Passed,
-        );
+        verification.set_semantics(VerificationStatus::Passed);
 
-        verification.set_completeness(
-            VerificationStatus::Passed,
-        );
+        verification.set_completeness(VerificationStatus::Passed);
 
-        builder.set_verification(
-            verification,
-        );
+        builder.set_verification(verification);
 
         builder
             .mark_verified()
             .expect("verification should succeed");
 
-        let result =
-            builder.build().expect("result");
+        let result = builder.build().expect("result");
 
         assert!(result.is_verified());
         assert!(result.is_usable());
@@ -2621,9 +2221,7 @@ mod tests {
 
     #[test]
     fn diagnostics_are_retained() {
-        let mut builder =
-            SchedulingResultBuilder::new()
-                .with_provenance(provenance());
+        let mut builder = SchedulingResultBuilder::new().with_provenance(provenance());
 
         builder.add_diagnostic(
             SchedulingDiagnostic::new(
@@ -2634,21 +2232,16 @@ mod tests {
             .with_operation(operation(1)),
         );
 
-        let result =
-            builder.build().expect("result");
+        let result = builder.build().expect("result");
 
-        assert_eq!(
-            result.diagnostics().len(),
-            1
-        );
+        assert_eq!(result.diagnostics().len(), 1);
 
         assert!(result.has_warnings());
     }
 
     #[test]
     fn status_reports_verified_with_warnings() {
-        let status =
-            ResultStatus::VerifiedWithWarnings;
+        let status = ResultStatus::VerifiedWithWarnings;
 
         assert!(status.has_schedule());
         assert!(status.is_verified());
@@ -2661,16 +2254,9 @@ mod tests {
         let dependency_id = dependency(42);
 
         let diagnostic =
-            SchedulingDiagnostic::new(
-                DiagnosticSeverity::Info,
-                "SCHED002",
-                "dependency observed",
-            )
-            .with_dependency(dependency_id);
+            SchedulingDiagnostic::new(DiagnosticSeverity::Info, "SCHED002", "dependency observed")
+                .with_dependency(dependency_id);
 
-        assert_eq!(
-            diagnostic.dependency(),
-            Some(dependency_id)
-        );
+        assert_eq!(diagnostic.dependency(), Some(dependency_id));
     }
 }

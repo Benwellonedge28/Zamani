@@ -141,10 +141,7 @@ impl OperatorDefinition {
         validate_spelling(&spelling)?;
 
         if !kind.is_operator() {
-            return Err(OperatorRegistryError::NonOperatorTokenKind {
-                spelling,
-                kind,
-            });
+            return Err(OperatorRegistryError::NonOperatorTokenKind { spelling, kind });
         }
 
         Ok(Self {
@@ -328,8 +325,7 @@ impl OperatorRegistry {
         // Insert into the trie only after all fallible validation is done.
         // The definition store remains the canonical source of metadata.
         self.trie.insert(definition.spelling());
-        self.entries
-            .insert(definition.spelling.clone(), definition);
+        self.entries.insert(definition.spelling.clone(), definition);
 
         Ok(())
     }
@@ -341,10 +337,7 @@ impl OperatorRegistry {
     ///
     /// The order of definitions in a successful batch does not affect
     /// longest-match results.
-    pub fn register_batch<I>(
-        &mut self,
-        definitions: I,
-    ) -> Result<(), OperatorRegistryError>
+    pub fn register_batch<I>(&mut self, definitions: I) -> Result<(), OperatorRegistryError>
     where
         I: IntoIterator<Item = OperatorDefinition>,
     {
@@ -567,8 +560,7 @@ mod tests {
     use super::*;
 
     fn definition(spelling: &str, kind: TokenKind) -> OperatorDefinition {
-        OperatorDefinition::new(spelling, kind)
-            .expect("test operator definition should be valid")
+        OperatorDefinition::new(spelling, kind).expect("test operator definition should be valid")
     }
 
     fn basic_registry() -> OperatorRegistry {
@@ -595,9 +587,7 @@ mod tests {
     fn matches_exact_operator() {
         let registry = basic_registry();
 
-        let matched = registry
-            .match_prefix("+")
-            .expect("plus should match");
+        let matched = registry.match_prefix("+").expect("plus should match");
 
         assert_eq!(matched.kind(), TokenKind::Plus);
         assert_eq!(matched.spelling(), "+");
@@ -739,8 +729,7 @@ mod tests {
     #[test]
     fn iterates_in_deterministic_spelling_order() {
         let registry = basic_registry();
-        let spellings: Vec<&str> =
-            registry.iter().map(OperatorDefinition::spelling).collect();
+        let spellings: Vec<&str> = registry.iter().map(OperatorDefinition::spelling).collect();
 
         let mut sorted = spellings.clone();
         sorted.sort_unstable();

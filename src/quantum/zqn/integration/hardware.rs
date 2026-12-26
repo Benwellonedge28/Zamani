@@ -500,8 +500,7 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 // =============================================================================
 
 /// Stable semantic schema identifier for the ZQN hardware integration boundary.
-pub const ZQN_HARDWARE_INTEGRATION_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.integration.hardware";
+pub const ZQN_HARDWARE_INTEGRATION_SCHEMA_ID: &str = "zamani.quantum.zqn.integration.hardware";
 
 /// Semantic version of this integration contract.
 pub const ZQN_HARDWARE_INTEGRATION_SCHEMA_VERSION: u16 = 1;
@@ -609,7 +608,10 @@ impl fmt::Display for HardwareIntegrationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
-                write!(formatter, "hardware integration identifier '{field}' is empty")
+                write!(
+                    formatter,
+                    "hardware integration identifier '{field}' is empty"
+                )
             }
 
             Self::IdentifierTooLarge { field, maximum } => {
@@ -668,20 +670,17 @@ impl fmt::Display for HardwareIntegrationError {
                 )
             }
 
-            Self::NegativeErrorBound => {
-                formatter.write_str("error bound cannot be negative")
-            }
+            Self::NegativeErrorBound => formatter.write_str("error bound cannot be negative"),
 
-            Self::DurationOverflow => {
-                formatter.write_str("duration conversion overflow")
-            }
+            Self::DurationOverflow => formatter.write_str("duration conversion overflow"),
 
-            Self::InvalidExactness => {
-                formatter.write_str("invalid observation exactness metadata")
-            }
+            Self::InvalidExactness => formatter.write_str("invalid observation exactness metadata"),
 
             Self::ObservationUnavailable { field } => {
-                write!(formatter, "required hardware observation '{field}' is unavailable")
+                write!(
+                    formatter,
+                    "required hardware observation '{field}' is unavailable"
+                )
             }
 
             Self::InvalidSnapshot { reason } => {
@@ -803,9 +802,7 @@ impl HardwareResource {
         let value = value.into();
 
         if value.trim().is_empty() {
-            return Err(HardwareIntegrationError::EmptyIdentifier {
-                field: "resource",
-            });
+            return Err(HardwareIntegrationError::EmptyIdentifier { field: "resource" });
         }
 
         Ok(Self::Opaque(value))
@@ -856,9 +853,7 @@ impl HardwareResource {
 
             Self::Opaque(value) => {
                 if value.trim().is_empty() {
-                    return Err(HardwareIntegrationError::EmptyIdentifier {
-                        field: "resource",
-                    });
+                    return Err(HardwareIntegrationError::EmptyIdentifier { field: "resource" });
                 }
             }
         }
@@ -883,10 +878,7 @@ pub struct QubitAssociation {
 
 impl QubitAssociation {
     /// Creates a validated logical-to-physical association.
-    pub fn new(
-        logical: QubitId,
-        physical: PhysicalQubitId,
-    ) -> HardwareIntegrationResult<Self> {
+    pub fn new(logical: QubitId, physical: PhysicalQubitId) -> HardwareIntegrationResult<Self> {
         if !logical.is_valid() {
             return Err(HardwareIntegrationError::InvalidLogicalResource {
                 index: logical.index(),
@@ -948,10 +940,7 @@ impl QubitAssociations {
     ///
     /// This is intentionally a mapping invariant rather than a machine-size
     /// limit.
-    pub fn insert(
-        &mut self,
-        association: QubitAssociation,
-    ) -> HardwareIntegrationResult<bool> {
+    pub fn insert(&mut self, association: QubitAssociation) -> HardwareIntegrationResult<bool> {
         let logical = association.logical();
         let physical = association.physical();
 
@@ -969,13 +958,11 @@ impl QubitAssociations {
 
         if let Some(existing) = self.physical_to_logical.get(&physical) {
             if *existing != logical {
-                return Err(
-                    HardwareIntegrationError::PhysicalResourceAlreadyAssigned {
-                        physical,
-                        existing: *existing,
-                        requested: logical,
-                    },
-                );
+                return Err(HardwareIntegrationError::PhysicalResourceAlreadyAssigned {
+                    physical,
+                    existing: *existing,
+                    requested: logical,
+                });
             }
         }
 
@@ -987,26 +974,18 @@ impl QubitAssociations {
 
     /// Returns the physical resource associated with a logical qubit.
     #[must_use]
-    pub fn physical_for(
-        &self,
-        logical: QubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn physical_for(&self, logical: QubitId) -> Option<PhysicalQubitId> {
         self.logical_to_physical.get(&logical).copied()
     }
 
     /// Returns the logical resource associated with a physical qubit.
     #[must_use]
-    pub fn logical_for(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Option<QubitId> {
+    pub fn logical_for(&self, physical: PhysicalQubitId) -> Option<QubitId> {
         self.physical_to_logical.get(&physical).copied()
     }
 
     /// Iterates associations in deterministic logical-ID order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = QubitAssociation> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = QubitAssociation> + '_ {
         self.logical_to_physical
             .iter()
             .map(|(logical, physical)| QubitAssociation {
@@ -1016,16 +995,12 @@ impl QubitAssociations {
     }
 
     /// Returns all logical qubits in deterministic order.
-    pub fn logical_qubits(
-        &self,
-    ) -> impl Iterator<Item = QubitId> + '_ {
+    pub fn logical_qubits(&self) -> impl Iterator<Item = QubitId> + '_ {
         self.logical_to_physical.keys().copied()
     }
 
     /// Returns all physical qubits in deterministic order.
-    pub fn physical_qubits(
-        &self,
-    ) -> impl Iterator<Item = PhysicalQubitId> + '_ {
+    pub fn physical_qubits(&self) -> impl Iterator<Item = PhysicalQubitId> + '_ {
         self.physical_to_logical.keys().copied()
     }
 
@@ -1077,9 +1052,7 @@ pub struct HardwareCalibrationReference {
 
 impl HardwareCalibrationReference {
     /// Creates a calibration reference.
-    pub fn new(
-        snapshot_id: impl Into<String>,
-    ) -> HardwareIntegrationResult<Self> {
+    pub fn new(snapshot_id: impl Into<String>) -> HardwareIntegrationResult<Self> {
         let snapshot_id = snapshot_id.into();
 
         validate_required_identifier("snapshot_id", &snapshot_id)?;
@@ -1137,10 +1110,7 @@ pub struct HardwareTimingObservation {
 impl HardwareTimingObservation {
     /// Creates a timing observation.
     #[must_use]
-    pub const fn new(
-        duration: Duration,
-        quality: ObservationQuality,
-    ) -> Self {
+    pub const fn new(duration: Duration, quality: ObservationQuality) -> Self {
         Self { duration, quality }
     }
 
@@ -1192,10 +1162,7 @@ impl HardwareNoiseObservation {
     /// Creates a validated noise observation.
     ///
     /// The value must be finite and within `[0, 1]`.
-    pub fn probability(
-        value: f64,
-        quality: ObservationQuality,
-    ) -> HardwareIntegrationResult<Self> {
+    pub fn probability(value: f64, quality: ObservationQuality) -> HardwareIntegrationResult<Self> {
         validate_probability("noise_observation", value)?;
 
         if matches!(quality, ObservationQuality::Unavailable) {
@@ -1210,10 +1177,7 @@ impl HardwareNoiseObservation {
     }
 
     /// Adds an explicit non-negative absolute uncertainty.
-    pub fn with_absolute_error(
-        mut self,
-        error: f64,
-    ) -> HardwareIntegrationResult<Self> {
+    pub fn with_absolute_error(mut self, error: f64) -> HardwareIntegrationResult<Self> {
         validate_finite("absolute_error", error)?;
 
         if error < 0.0 {
@@ -1263,9 +1227,7 @@ pub struct ResourceNoiseObservation {
 
 impl ResourceNoiseObservation {
     /// Creates an observation for a resource.
-    pub fn new(
-        resource: HardwareResource,
-    ) -> HardwareIntegrationResult<Self> {
+    pub fn new(resource: HardwareResource) -> HardwareIntegrationResult<Self> {
         resource.validate()?;
 
         Ok(Self {
@@ -1289,80 +1251,56 @@ impl ResourceNoiseObservation {
 
     /// Sets gate error.
     #[must_use]
-    pub fn with_gate_error(
-        mut self,
-        observation: HardwareNoiseObservation,
-    ) -> Self {
+    pub fn with_gate_error(mut self, observation: HardwareNoiseObservation) -> Self {
         self.gate_error = Some(observation);
         self
     }
 
     /// Sets preparation error.
     #[must_use]
-    pub fn with_preparation_error(
-        mut self,
-        observation: HardwareNoiseObservation,
-    ) -> Self {
+    pub fn with_preparation_error(mut self, observation: HardwareNoiseObservation) -> Self {
         self.preparation_error = Some(observation);
         self
     }
 
     /// Sets measurement error.
     #[must_use]
-    pub fn with_measurement_error(
-        mut self,
-        observation: HardwareNoiseObservation,
-    ) -> Self {
+    pub fn with_measurement_error(mut self, observation: HardwareNoiseObservation) -> Self {
         self.measurement_error = Some(observation);
         self
     }
 
     /// Sets reset error.
     #[must_use]
-    pub fn with_reset_error(
-        mut self,
-        observation: HardwareNoiseObservation,
-    ) -> Self {
+    pub fn with_reset_error(mut self, observation: HardwareNoiseObservation) -> Self {
         self.reset_error = Some(observation);
         self
     }
 
     /// Sets idle error.
     #[must_use]
-    pub fn with_idle_error(
-        mut self,
-        observation: HardwareNoiseObservation,
-    ) -> Self {
+    pub fn with_idle_error(mut self, observation: HardwareNoiseObservation) -> Self {
         self.idle_error = Some(observation);
         self
     }
 
     /// Sets leakage probability.
     #[must_use]
-    pub fn with_leakage(
-        mut self,
-        observation: HardwareNoiseObservation,
-    ) -> Self {
+    pub fn with_leakage(mut self, observation: HardwareNoiseObservation) -> Self {
         self.leakage = Some(observation);
         self
     }
 
     /// Sets loss probability.
     #[must_use]
-    pub fn with_loss(
-        mut self,
-        observation: HardwareNoiseObservation,
-    ) -> Self {
+    pub fn with_loss(mut self, observation: HardwareNoiseObservation) -> Self {
         self.loss = Some(observation);
         self
     }
 
     /// Sets timing information.
     #[must_use]
-    pub fn with_timing(
-        mut self,
-        observation: HardwareTimingObservation,
-    ) -> Self {
+    pub fn with_timing(mut self, observation: HardwareTimingObservation) -> Self {
         self.timing = Some(observation);
         self
     }
@@ -1375,17 +1313,13 @@ impl ResourceNoiseObservation {
 
     /// Returns preparation-error observation.
     #[must_use]
-    pub const fn preparation_error(
-        &self,
-    ) -> Option<HardwareNoiseObservation> {
+    pub const fn preparation_error(&self) -> Option<HardwareNoiseObservation> {
         self.preparation_error
     }
 
     /// Returns measurement-error observation.
     #[must_use]
-    pub const fn measurement_error(
-        &self,
-    ) -> Option<HardwareNoiseObservation> {
+    pub const fn measurement_error(&self) -> Option<HardwareNoiseObservation> {
         self.measurement_error
     }
 
@@ -1439,9 +1373,7 @@ pub struct HardwareOperationObservation {
 
 impl HardwareOperationObservation {
     /// Creates an operation observation.
-    pub fn new(
-        operation_id: impl Into<String>,
-    ) -> HardwareIntegrationResult<Self> {
+    pub fn new(operation_id: impl Into<String>) -> HardwareIntegrationResult<Self> {
         let operation_id = operation_id.into();
 
         validate_required_identifier("operation_id", &operation_id)?;
@@ -1456,10 +1388,7 @@ impl HardwareOperationObservation {
     }
 
     /// Adds a resource used by the operation.
-    pub fn add_resource(
-        &mut self,
-        resource: HardwareResource,
-    ) -> HardwareIntegrationResult<bool> {
+    pub fn add_resource(&mut self, resource: HardwareResource) -> HardwareIntegrationResult<bool> {
         resource.validate()?;
         Ok(self.resources.insert(resource))
     }
@@ -1468,10 +1397,7 @@ impl HardwareOperationObservation {
     ///
     /// The iterator is consumed incrementally; this method does not impose a
     /// semantic maximum on operation arity.
-    pub fn add_resources<I>(
-        &mut self,
-        resources: I,
-    ) -> HardwareIntegrationResult<usize>
+    pub fn add_resources<I>(&mut self, resources: I) -> HardwareIntegrationResult<usize>
     where
         I: IntoIterator<Item = HardwareResource>,
     {
@@ -1479,11 +1405,12 @@ impl HardwareOperationObservation {
 
         for resource in resources {
             if self.add_resource(resource)? {
-                inserted = inserted
-                    .checked_add(1)
-                    .ok_or(HardwareIntegrationError::InvalidSnapshot {
-                        reason: "resource count overflow",
-                    })?;
+                inserted =
+                    inserted
+                        .checked_add(1)
+                        .ok_or(HardwareIntegrationError::InvalidSnapshot {
+                            reason: "resource count overflow",
+                        })?;
             }
         }
 
@@ -1492,30 +1419,21 @@ impl HardwareOperationObservation {
 
     /// Sets duration.
     #[must_use]
-    pub fn with_duration(
-        mut self,
-        duration: HardwareTimingObservation,
-    ) -> Self {
+    pub fn with_duration(mut self, duration: HardwareTimingObservation) -> Self {
         self.duration = Some(duration);
         self
     }
 
     /// Sets operation error.
     #[must_use]
-    pub fn with_error(
-        mut self,
-        error: HardwareNoiseObservation,
-    ) -> Self {
+    pub fn with_error(mut self, error: HardwareNoiseObservation) -> Self {
         self.error = Some(error);
         self
     }
 
     /// Associates calibration.
     #[must_use]
-    pub fn with_calibration(
-        mut self,
-        calibration: HardwareCalibrationReference,
-    ) -> Self {
+    pub fn with_calibration(mut self, calibration: HardwareCalibrationReference) -> Self {
         self.calibration = Some(calibration);
         self
     }
@@ -1527,33 +1445,25 @@ impl HardwareOperationObservation {
     }
 
     /// Returns resources in deterministic order.
-    pub fn resources(
-        &self,
-    ) -> impl Iterator<Item = &HardwareResource> {
+    pub fn resources(&self) -> impl Iterator<Item = &HardwareResource> {
         self.resources.iter()
     }
 
     /// Returns operation duration.
     #[must_use]
-    pub const fn duration(
-        &self,
-    ) -> Option<HardwareTimingObservation> {
+    pub const fn duration(&self) -> Option<HardwareTimingObservation> {
         self.duration
     }
 
     /// Returns operation error.
     #[must_use]
-    pub const fn error(
-        &self,
-    ) -> Option<HardwareNoiseObservation> {
+    pub const fn error(&self) -> Option<HardwareNoiseObservation> {
         self.error
     }
 
     /// Returns calibration reference.
     #[must_use]
-    pub fn calibration(
-        &self,
-    ) -> Option<&HardwareCalibrationReference> {
+    pub fn calibration(&self) -> Option<&HardwareCalibrationReference> {
         self.calibration.as_ref()
     }
 
@@ -1596,9 +1506,7 @@ pub struct HardwareTargetIdentity {
 
 impl HardwareTargetIdentity {
     /// Creates a target identity.
-    pub fn new(
-        target_id: impl Into<String>,
-    ) -> HardwareIntegrationResult<Self> {
+    pub fn new(target_id: impl Into<String>) -> HardwareIntegrationResult<Self> {
         let target_id = target_id.into();
 
         validate_required_identifier("target_id", &target_id)?;
@@ -1611,10 +1519,7 @@ impl HardwareTargetIdentity {
 
     /// Adds an optional revision.
     #[must_use]
-    pub fn with_revision(
-        mut self,
-        revision: impl Into<String>,
-    ) -> Self {
+    pub fn with_revision(mut self, revision: impl Into<String>) -> Self {
         let revision = revision.into();
 
         if !revision.trim().is_empty() {
@@ -1658,9 +1563,7 @@ pub struct HardwareSnapshot {
 
 impl HardwareSnapshot {
     /// Creates an empty hardware snapshot.
-    pub fn new(
-        target: HardwareTargetIdentity,
-    ) -> Self {
+    pub fn new(target: HardwareTargetIdentity) -> Self {
         Self {
             target,
             associations: QubitAssociations::new(),
@@ -1678,19 +1581,13 @@ impl HardwareSnapshot {
     }
 
     /// Adds a hardware resource.
-    pub fn add_resource(
-        &mut self,
-        resource: HardwareResource,
-    ) -> HardwareIntegrationResult<bool> {
+    pub fn add_resource(&mut self, resource: HardwareResource) -> HardwareIntegrationResult<bool> {
         resource.validate()?;
         Ok(self.resources.insert(resource))
     }
 
     /// Adds many resources incrementally.
-    pub fn add_resources<I>(
-        &mut self,
-        resources: I,
-    ) -> HardwareIntegrationResult<usize>
+    pub fn add_resources<I>(&mut self, resources: I) -> HardwareIntegrationResult<usize>
     where
         I: IntoIterator<Item = HardwareResource>,
     {
@@ -1698,11 +1595,12 @@ impl HardwareSnapshot {
 
         for resource in resources {
             if self.add_resource(resource)? {
-                inserted = inserted
-                    .checked_add(1)
-                    .ok_or(HardwareIntegrationError::InvalidSnapshot {
-                        reason: "resource count overflow",
-                    })?;
+                inserted =
+                    inserted
+                        .checked_add(1)
+                        .ok_or(HardwareIntegrationError::InvalidSnapshot {
+                            reason: "resource count overflow",
+                        })?;
             }
         }
 
@@ -1757,20 +1655,14 @@ impl HardwareSnapshot {
     ) -> HardwareIntegrationResult<bool> {
         observation.resource().validate()?;
 
-        if self
-            .resource_noise
-            .contains_key(observation.resource())
-        {
+        if self.resource_noise.contains_key(observation.resource()) {
             return Ok(false);
         }
 
-        self.resources
-            .insert(observation.resource().clone());
+        self.resources.insert(observation.resource().clone());
 
-        self.resource_noise.insert(
-            observation.resource().clone(),
-            observation,
-        );
+        self.resource_noise
+            .insert(observation.resource().clone(), observation);
 
         Ok(true)
     }
@@ -1780,10 +1672,7 @@ impl HardwareSnapshot {
         &mut self,
         calibration: HardwareCalibrationReference,
     ) -> HardwareIntegrationResult<bool> {
-        validate_required_identifier(
-            "snapshot_id",
-            calibration.snapshot_id(),
-        )?;
+        validate_required_identifier("snapshot_id", calibration.snapshot_id())?;
 
         Ok(self.calibrations.insert(calibration))
     }
@@ -1795,9 +1684,7 @@ impl HardwareSnapshot {
     }
 
     /// Returns all resources in deterministic order.
-    pub fn resources(
-        &self,
-    ) -> impl Iterator<Item = &HardwareResource> {
+    pub fn resources(&self) -> impl Iterator<Item = &HardwareResource> {
         self.resources.iter()
     }
 
@@ -1809,40 +1696,28 @@ impl HardwareSnapshot {
 
     /// Returns an operation observation.
     #[must_use]
-    pub fn operation(
-        &self,
-        operation_id: &str,
-    ) -> Option<&HardwareOperationObservation> {
+    pub fn operation(&self, operation_id: &str) -> Option<&HardwareOperationObservation> {
         self.operations.get(operation_id)
     }
 
     /// Iterates operation observations deterministically.
-    pub fn operations(
-        &self,
-    ) -> impl Iterator<Item = &HardwareOperationObservation> {
+    pub fn operations(&self) -> impl Iterator<Item = &HardwareOperationObservation> {
         self.operations.values()
     }
 
     /// Returns resource-level noise observations.
     #[must_use]
-    pub fn resource_noise(
-        &self,
-        resource: &HardwareResource,
-    ) -> Option<&ResourceNoiseObservation> {
+    pub fn resource_noise(&self, resource: &HardwareResource) -> Option<&ResourceNoiseObservation> {
         self.resource_noise.get(resource)
     }
 
     /// Iterates resource-level observations deterministically.
-    pub fn resource_noise_observations(
-        &self,
-    ) -> impl Iterator<Item = &ResourceNoiseObservation> {
+    pub fn resource_noise_observations(&self) -> impl Iterator<Item = &ResourceNoiseObservation> {
         self.resource_noise.values()
     }
 
     /// Iterates calibration references deterministically.
-    pub fn calibrations(
-        &self,
-    ) -> impl Iterator<Item = &HardwareCalibrationReference> {
+    pub fn calibrations(&self) -> impl Iterator<Item = &HardwareCalibrationReference> {
         self.calibrations.iter()
     }
 
@@ -1861,41 +1736,17 @@ impl HardwareSnapshot {
         for observation in self.resource_noise.values() {
             observation.resource().validate()?;
 
-            validate_optional_noise(
-                observation.gate_error(),
-                "gate_error",
-            )?;
-            validate_optional_noise(
-                observation.preparation_error(),
-                "preparation_error",
-            )?;
-            validate_optional_noise(
-                observation.measurement_error(),
-                "measurement_error",
-            )?;
-            validate_optional_noise(
-                observation.reset_error(),
-                "reset_error",
-            )?;
-            validate_optional_noise(
-                observation.idle_error(),
-                "idle_error",
-            )?;
-            validate_optional_noise(
-                observation.leakage(),
-                "leakage",
-            )?;
-            validate_optional_noise(
-                observation.loss(),
-                "loss",
-            )?;
+            validate_optional_noise(observation.gate_error(), "gate_error")?;
+            validate_optional_noise(observation.preparation_error(), "preparation_error")?;
+            validate_optional_noise(observation.measurement_error(), "measurement_error")?;
+            validate_optional_noise(observation.reset_error(), "reset_error")?;
+            validate_optional_noise(observation.idle_error(), "idle_error")?;
+            validate_optional_noise(observation.leakage(), "leakage")?;
+            validate_optional_noise(observation.loss(), "loss")?;
         }
 
         for calibration in &self.calibrations {
-            validate_required_identifier(
-                "snapshot_id",
-                calibration.snapshot_id(),
-            )?;
+            validate_required_identifier("snapshot_id", calibration.snapshot_id())?;
         }
 
         Ok(())
@@ -1951,9 +1802,7 @@ pub struct StaticHardwareObservationSource {
 
 impl StaticHardwareObservationSource {
     /// Creates a source from a validated snapshot.
-    pub fn new(
-        snapshot: HardwareSnapshot,
-    ) -> HardwareIntegrationResult<Self> {
+    pub fn new(snapshot: HardwareSnapshot) -> HardwareIntegrationResult<Self> {
         snapshot.validate()?;
 
         Ok(Self { snapshot })
@@ -1967,15 +1816,11 @@ impl StaticHardwareObservationSource {
 }
 
 impl HardwareObservationSource for StaticHardwareObservationSource {
-    fn target_identity(
-        &self,
-    ) -> HardwareIntegrationResult<HardwareTargetIdentity> {
+    fn target_identity(&self) -> HardwareIntegrationResult<HardwareTargetIdentity> {
         Ok(self.snapshot.target().clone())
     }
 
-    fn snapshot(
-        &self,
-    ) -> HardwareIntegrationResult<HardwareSnapshot> {
+    fn snapshot(&self) -> HardwareIntegrationResult<HardwareSnapshot> {
         Ok(self.snapshot.clone())
     }
 }
@@ -2014,17 +1859,13 @@ impl Default for HardwareObservationPolicy {
 impl HardwareObservationPolicy {
     /// Returns whether the policy accepts a particular quality.
     #[must_use]
-    pub const fn accepts(
-        self,
-        quality: ObservationQuality,
-    ) -> bool {
+    pub const fn accepts(self, quality: ObservationQuality) -> bool {
         match self {
             Self::ExactOnly => matches!(quality, ObservationQuality::Exact),
 
             Self::ExactOrMeasured => matches!(
                 quality,
-                ObservationQuality::Exact
-                    | ObservationQuality::Measured
+                ObservationQuality::Exact | ObservationQuality::Measured
             ),
 
             Self::AllowEstimated => matches!(
@@ -2089,10 +1930,7 @@ impl HardwareIntegrationView {
 
     /// Returns whether an observation quality is accepted.
     #[must_use]
-    pub const fn accepts_quality(
-        &self,
-        quality: ObservationQuality,
-    ) -> bool {
+    pub const fn accepts_quality(&self, quality: ObservationQuality) -> bool {
         self.policy.accepts(quality)
     }
 
@@ -2106,17 +1944,13 @@ impl HardwareIntegrationView {
         if let Some(observation) = observation {
             if let Some(error) = observation.error() {
                 if !self.accepts_quality(error.quality()) {
-                    return Err(
-                        HardwareIntegrationError::InvalidExactness,
-                    );
+                    return Err(HardwareIntegrationError::InvalidExactness);
                 }
             }
 
             if let Some(duration) = observation.duration() {
                 if !self.accepts_quality(duration.quality()) {
-                    return Err(
-                        HardwareIntegrationError::InvalidExactness,
-                    );
+                    return Err(HardwareIntegrationError::InvalidExactness);
                 }
             }
         }
@@ -2128,9 +1962,7 @@ impl HardwareIntegrationView {
     pub fn resource_noise(
         &self,
         resource: &HardwareResource,
-    ) -> HardwareIntegrationResult<
-        Option<&ResourceNoiseObservation>,
-    > {
+    ) -> HardwareIntegrationResult<Option<&ResourceNoiseObservation>> {
         let observation = self.snapshot.resource_noise(resource);
 
         if let Some(observation) = observation {
@@ -2146,17 +1978,13 @@ impl HardwareIntegrationView {
 
             for value in observations.into_iter().flatten() {
                 if !self.accepts_quality(value.quality()) {
-                    return Err(
-                        HardwareIntegrationError::InvalidExactness,
-                    );
+                    return Err(HardwareIntegrationError::InvalidExactness);
                 }
             }
 
             if let Some(timing) = observation.timing() {
                 if !self.accepts_quality(timing.quality()) {
-                    return Err(
-                        HardwareIntegrationError::InvalidExactness,
-                    );
+                    return Err(HardwareIntegrationError::InvalidExactness);
                 }
             }
         }
@@ -2203,10 +2031,7 @@ pub fn import_hardware_view(
 // Numeric validation helpers
 // =============================================================================
 
-fn validate_required_identifier(
-    field: &'static str,
-    value: &str,
-) -> HardwareIntegrationResult<()> {
+fn validate_required_identifier(field: &'static str, value: &str) -> HardwareIntegrationResult<()> {
     if value.trim().is_empty() {
         return Err(HardwareIntegrationError::EmptyIdentifier { field });
     }
@@ -2214,29 +2039,19 @@ fn validate_required_identifier(
     Ok(())
 }
 
-fn validate_finite(
-    field: &'static str,
-    value: f64,
-) -> HardwareIntegrationResult<()> {
+fn validate_finite(field: &'static str, value: f64) -> HardwareIntegrationResult<()> {
     if !value.is_finite() {
-        return Err(HardwareIntegrationError::InvalidNumericValue {
-            field,
-        });
+        return Err(HardwareIntegrationError::InvalidNumericValue { field });
     }
 
     Ok(())
 }
 
-fn validate_probability(
-    field: &'static str,
-    value: f64,
-) -> HardwareIntegrationResult<()> {
+fn validate_probability(field: &'static str, value: f64) -> HardwareIntegrationResult<()> {
     validate_finite(field, value)?;
 
     if !(0.0..=1.0).contains(&value) {
-        return Err(HardwareIntegrationError::InvalidProbability {
-            field,
-        });
+        return Err(HardwareIntegrationError::InvalidProbability { field });
     }
 
     Ok(())
@@ -2278,9 +2093,7 @@ mod tests {
         let logical = QubitId::new(0);
         let physical = PhysicalQubitId::new(7);
 
-        let association =
-            QubitAssociation::new(logical, physical)
-                .expect("valid canonical IDs");
+        let association = QubitAssociation::new(logical, physical).expect("valid canonical IDs");
 
         assert_eq!(association.logical(), logical);
         assert_eq!(association.physical(), physical);
@@ -2290,17 +2103,11 @@ mod tests {
     fn associations_are_deterministic_and_bijective() {
         let mut associations = QubitAssociations::new();
 
-        let first = QubitAssociation::new(
-            QubitId::new(0),
-            PhysicalQubitId::new(3),
-        )
-        .expect("valid association");
+        let first = QubitAssociation::new(QubitId::new(0), PhysicalQubitId::new(3))
+            .expect("valid association");
 
-        let second = QubitAssociation::new(
-            QubitId::new(1),
-            PhysicalQubitId::new(7),
-        )
-        .expect("valid association");
+        let second = QubitAssociation::new(QubitId::new(1), PhysicalQubitId::new(7))
+            .expect("valid association");
 
         assert!(associations.insert(first).expect("insert"));
         assert!(associations.insert(second).expect("insert"));
@@ -2322,17 +2129,11 @@ mod tests {
     fn conflicting_logical_mapping_is_rejected() {
         let mut associations = QubitAssociations::new();
 
-        let first = QubitAssociation::new(
-            QubitId::new(0),
-            PhysicalQubitId::new(3),
-        )
-        .expect("valid association");
+        let first = QubitAssociation::new(QubitId::new(0), PhysicalQubitId::new(3))
+            .expect("valid association");
 
-        let second = QubitAssociation::new(
-            QubitId::new(0),
-            PhysicalQubitId::new(4),
-        )
-        .expect("valid association");
+        let second = QubitAssociation::new(QubitId::new(0), PhysicalQubitId::new(4))
+            .expect("valid association");
 
         associations.insert(first).expect("first insert");
 
@@ -2340,9 +2141,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                HardwareIntegrationError::ConflictingAssociation { .. }
-            )
+            Err(HardwareIntegrationError::ConflictingAssociation { .. })
         ));
     }
 
@@ -2350,17 +2149,11 @@ mod tests {
     fn physical_resource_cannot_be_assigned_twice() {
         let mut associations = QubitAssociations::new();
 
-        let first = QubitAssociation::new(
-            QubitId::new(0),
-            PhysicalQubitId::new(3),
-        )
-        .expect("valid association");
+        let first = QubitAssociation::new(QubitId::new(0), PhysicalQubitId::new(3))
+            .expect("valid association");
 
-        let second = QubitAssociation::new(
-            QubitId::new(1),
-            PhysicalQubitId::new(3),
-        )
-        .expect("valid association");
+        let second = QubitAssociation::new(QubitId::new(1), PhysicalQubitId::new(3))
+            .expect("valid association");
 
         associations.insert(first).expect("first insert");
 
@@ -2368,48 +2161,31 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                HardwareIntegrationError::PhysicalResourceAlreadyAssigned {
-                    ..
-                }
-            )
+            Err(HardwareIntegrationError::PhysicalResourceAlreadyAssigned { .. })
         ));
     }
 
     #[test]
     fn invalid_probability_is_rejected() {
         assert!(matches!(
-            HardwareNoiseObservation::probability(
-                1.1,
-                ObservationQuality::Measured
-            ),
+            HardwareNoiseObservation::probability(1.1, ObservationQuality::Measured),
             Err(HardwareIntegrationError::InvalidProbability { .. })
         ));
 
         assert!(matches!(
-            HardwareNoiseObservation::probability(
-                f64::NAN,
-                ObservationQuality::Measured
-            ),
+            HardwareNoiseObservation::probability(f64::NAN, ObservationQuality::Measured),
             Err(HardwareIntegrationError::InvalidNumericValue { .. })
         ));
 
         assert!(matches!(
-            HardwareNoiseObservation::probability(
-                f64::INFINITY,
-                ObservationQuality::Measured
-            ),
+            HardwareNoiseObservation::probability(f64::INFINITY, ObservationQuality::Measured),
             Err(HardwareIntegrationError::InvalidNumericValue { .. })
         ));
     }
 
     #[test]
     fn negative_uncertainty_is_rejected() {
-        let observation =
-            HardwareNoiseObservation::probability(
-                0.01,
-                ObservationQuality::Measured,
-            )
+        let observation = HardwareNoiseObservation::probability(0.01, ObservationQuality::Measured)
             .expect("valid observation");
 
         assert!(matches!(
@@ -2420,11 +2196,7 @@ mod tests {
 
     #[test]
     fn unavailable_quality_is_not_accepted_as_probability() {
-        let result =
-            HardwareNoiseObservation::probability(
-                0.1,
-                ObservationQuality::Unavailable,
-            );
+        let result = HardwareNoiseObservation::probability(0.1, ObservationQuality::Unavailable);
 
         assert!(matches!(
             result,
@@ -2434,9 +2206,7 @@ mod tests {
 
     #[test]
     fn opaque_resources_support_non_qubit_architectures() {
-        let mode =
-            HardwareResource::opaque("bosonic-mode:0")
-                .expect("valid resource");
+        let mode = HardwareResource::opaque("bosonic-mode:0").expect("valid resource");
 
         assert!(mode.is_opaque());
         assert!(mode.validate().is_ok());
@@ -2454,71 +2224,42 @@ mod tests {
 
     #[test]
     fn observation_policy_preserves_exactness() {
-        assert!(
-            HardwareObservationPolicy::ExactOnly
-                .accepts(ObservationQuality::Exact)
-        );
+        assert!(HardwareObservationPolicy::ExactOnly.accepts(ObservationQuality::Exact));
+
+        assert!(!HardwareObservationPolicy::ExactOnly.accepts(ObservationQuality::Measured));
+
+        assert!(HardwareObservationPolicy::ExactOrMeasured.accepts(ObservationQuality::Measured));
+
+        assert!(!HardwareObservationPolicy::ExactOrMeasured.accepts(ObservationQuality::Estimated));
+
+        assert!(HardwareObservationPolicy::AllowEstimated.accepts(ObservationQuality::Estimated));
 
         assert!(
-            !HardwareObservationPolicy::ExactOnly
-                .accepts(ObservationQuality::Measured)
-        );
-
-        assert!(
-            HardwareObservationPolicy::ExactOrMeasured
-                .accepts(ObservationQuality::Measured)
-        );
-
-        assert!(
-            !HardwareObservationPolicy::ExactOrMeasured
-                .accepts(ObservationQuality::Estimated)
-        );
-
-        assert!(
-            HardwareObservationPolicy::AllowEstimated
-                .accepts(ObservationQuality::Estimated)
-        );
-
-        assert!(
-            HardwareObservationPolicy::AllowApproximate
-                .accepts(ObservationQuality::Approximate)
+            HardwareObservationPolicy::AllowApproximate.accepts(ObservationQuality::Approximate)
         );
     }
 
     #[test]
     fn snapshot_is_deterministic() {
-        let target =
-            HardwareTargetIdentity::new("test-target")
-                .expect("valid target");
+        let target = HardwareTargetIdentity::new("test-target").expect("valid target");
 
         let mut snapshot = HardwareSnapshot::new(target);
 
         snapshot
-            .add_resource(HardwareResource::PhysicalQubit(
-                PhysicalQubitId::new(8),
-            ))
+            .add_resource(HardwareResource::PhysicalQubit(PhysicalQubitId::new(8)))
             .expect("resource");
 
         snapshot
-            .add_resource(HardwareResource::PhysicalQubit(
-                PhysicalQubitId::new(2),
-            ))
+            .add_resource(HardwareResource::PhysicalQubit(PhysicalQubitId::new(2)))
             .expect("resource");
 
-        let resources = snapshot
-            .resources()
-            .cloned()
-            .collect::<Vec<_>>();
+        let resources = snapshot.resources().cloned().collect::<Vec<_>>();
 
         assert_eq!(
             resources,
             vec![
-                HardwareResource::PhysicalQubit(
-                    PhysicalQubitId::new(2)
-                ),
-                HardwareResource::PhysicalQubit(
-                    PhysicalQubitId::new(8)
-                ),
+                HardwareResource::PhysicalQubit(PhysicalQubitId::new(2)),
+                HardwareResource::PhysicalQubit(PhysicalQubitId::new(8)),
             ]
         );
     }
@@ -2526,34 +2267,24 @@ mod tests {
     #[test]
     fn operation_observation_is_provider_neutral() {
         let mut operation =
-            HardwareOperationObservation::new("native_operation")
-                .expect("valid operation");
+            HardwareOperationObservation::new("native_operation").expect("valid operation");
 
         operation
-            .add_resource(HardwareResource::PhysicalQubit(
-                PhysicalQubitId::new(0),
-            ))
+            .add_resource(HardwareResource::PhysicalQubit(PhysicalQubitId::new(0)))
             .expect("resource");
 
         operation
-            .add_resource(HardwareResource::PhysicalQubit(
-                PhysicalQubitId::new(1),
-            ))
+            .add_resource(HardwareResource::PhysicalQubit(PhysicalQubitId::new(1)))
             .expect("resource");
 
-        operation.duration = Some(
-            HardwareTimingObservation::new(
-                Duration::from_nanos(10),
-                ObservationQuality::Measured,
-            ),
-        );
+        operation.duration = Some(HardwareTimingObservation::new(
+            Duration::from_nanos(10),
+            ObservationQuality::Measured,
+        ));
 
         operation.error = Some(
-            HardwareNoiseObservation::probability(
-                0.001,
-                ObservationQuality::Measured,
-            )
-            .expect("valid error"),
+            HardwareNoiseObservation::probability(0.001, ObservationQuality::Measured)
+                .expect("valid error"),
         );
 
         assert!(operation.validate().is_ok());
@@ -2561,67 +2292,41 @@ mod tests {
 
     #[test]
     fn static_source_round_trips_snapshot() {
-        let target =
-            HardwareTargetIdentity::new("simulator")
-                .expect("valid target");
+        let target = HardwareTargetIdentity::new("simulator").expect("valid target");
 
         let snapshot = HardwareSnapshot::new(target);
 
-        let source =
-            StaticHardwareObservationSource::new(snapshot.clone())
-                .expect("valid source");
+        let source = StaticHardwareObservationSource::new(snapshot.clone()).expect("valid source");
 
-        let imported =
-            import_hardware_source(&source)
-                .expect("source import");
+        let imported = import_hardware_source(&source).expect("source import");
 
         assert_eq!(imported, snapshot);
     }
 
     #[test]
     fn source_view_enforces_quality_policy() {
-        let target =
-            HardwareTargetIdentity::new("test")
-                .expect("valid target");
+        let target = HardwareTargetIdentity::new("test").expect("valid target");
 
-        let mut snapshot =
-            HardwareSnapshot::new(target);
+        let mut snapshot = HardwareSnapshot::new(target);
 
         let observation =
-            ResourceNoiseObservation::new(
-                HardwareResource::PhysicalQubit(
-                    PhysicalQubitId::new(0),
-                ),
-            )
-            .expect("valid resource")
-            .with_gate_error(
-                HardwareNoiseObservation::probability(
-                    0.01,
-                    ObservationQuality::Estimated,
-                )
-                .expect("valid observation"),
-            );
+            ResourceNoiseObservation::new(HardwareResource::PhysicalQubit(PhysicalQubitId::new(0)))
+                .expect("valid resource")
+                .with_gate_error(
+                    HardwareNoiseObservation::probability(0.01, ObservationQuality::Estimated)
+                        .expect("valid observation"),
+                );
 
         snapshot
             .add_resource_noise(observation)
             .expect("add observation");
 
-        let source =
-            StaticHardwareObservationSource::new(snapshot)
-                .expect("source");
+        let source = StaticHardwareObservationSource::new(snapshot).expect("source");
 
-        let view =
-            import_hardware_view(
-                &source,
-                HardwareObservationPolicy::ExactOrMeasured,
-            )
+        let view = import_hardware_view(&source, HardwareObservationPolicy::ExactOrMeasured)
             .expect("view");
 
-        let result = view.resource_noise(
-            &HardwareResource::PhysicalQubit(
-                PhysicalQubitId::new(0),
-            ),
-        );
+        let result = view.resource_noise(&HardwareResource::PhysicalQubit(PhysicalQubitId::new(0)));
 
         assert!(matches!(
             result,
@@ -2631,48 +2336,28 @@ mod tests {
 
     #[test]
     fn source_view_accepts_explicit_estimates_when_policy_allows() {
-        let target =
-            HardwareTargetIdentity::new("test")
-                .expect("valid target");
+        let target = HardwareTargetIdentity::new("test").expect("valid target");
 
-        let mut snapshot =
-            HardwareSnapshot::new(target);
+        let mut snapshot = HardwareSnapshot::new(target);
 
         let observation =
-            ResourceNoiseObservation::new(
-                HardwareResource::PhysicalQubit(
-                    PhysicalQubitId::new(0),
-                ),
-            )
-            .expect("valid resource")
-            .with_gate_error(
-                HardwareNoiseObservation::probability(
-                    0.01,
-                    ObservationQuality::Estimated,
-                )
-                .expect("valid observation"),
-            );
+            ResourceNoiseObservation::new(HardwareResource::PhysicalQubit(PhysicalQubitId::new(0)))
+                .expect("valid resource")
+                .with_gate_error(
+                    HardwareNoiseObservation::probability(0.01, ObservationQuality::Estimated)
+                        .expect("valid observation"),
+                );
 
         snapshot
             .add_resource_noise(observation)
             .expect("add observation");
 
-        let source =
-            StaticHardwareObservationSource::new(snapshot)
-                .expect("source");
+        let source = StaticHardwareObservationSource::new(snapshot).expect("source");
 
         let view =
-            import_hardware_view(
-                &source,
-                HardwareObservationPolicy::AllowEstimated,
-            )
-            .expect("view");
+            import_hardware_view(&source, HardwareObservationPolicy::AllowEstimated).expect("view");
 
-        let result = view.resource_noise(
-            &HardwareResource::PhysicalQubit(
-                PhysicalQubitId::new(0),
-            ),
-        );
+        let result = view.resource_noise(&HardwareResource::PhysicalQubit(PhysicalQubitId::new(0)));
 
         assert!(result.is_ok());
         assert!(result.expect("result").is_some());
@@ -2680,20 +2365,13 @@ mod tests {
 
     #[test]
     fn large_resource_counts_have_no_semantic_ceiling() {
-        let target =
-            HardwareTargetIdentity::new("scalable")
-                .expect("valid target");
+        let target = HardwareTargetIdentity::new("scalable").expect("valid target");
 
-        let mut snapshot =
-            HardwareSnapshot::new(target);
+        let mut snapshot = HardwareSnapshot::new(target);
 
         for index in 0_u64..4096 {
             snapshot
-                .add_resource(
-                    HardwareResource::PhysicalQubit(
-                        PhysicalQubitId::new(index),
-                    ),
-                )
+                .add_resource(HardwareResource::PhysicalQubit(PhysicalQubitId::new(index)))
                 .expect("resource");
 
             // The test intentionally generates resources rather than relying

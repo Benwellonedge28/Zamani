@@ -571,9 +571,8 @@ impl FromStr for Confidence {
             .parse::<f64>()
             .map_err(|_| "confidence must be a valid finite number")?;
 
-        Self::new(parsed).ok_or(
-            "confidence must be finite and within the inclusive range 0.0..=1.0",
-        )
+        Self::new(parsed)
+            .ok_or("confidence must be finite and within the inclusive range 0.0..=1.0")
     }
 }
 
@@ -639,10 +638,7 @@ impl ConfidenceRequirement {
     /// Creates an explicit observation-versus-requirement pair.
     #[must_use]
     pub const fn new(observed: Confidence, required: Confidence) -> Self {
-        Self {
-            observed,
-            required,
-        }
+        Self { observed, required }
     }
 
     /// Returns the observed confidence.
@@ -809,9 +805,7 @@ mod tests {
 
     #[test]
     fn parses_valid_confidence() {
-        let confidence = "0.625"
-            .parse::<Confidence>()
-            .expect("valid confidence");
+        let confidence = "0.625".parse::<Confidence>().expect("valid confidence");
 
         assert_eq!(confidence.value(), 0.625);
     }
@@ -844,10 +838,7 @@ mod tests {
 
         assert!(!requirement.is_satisfied());
         assert_eq!(
-            requirement
-                .deficit()
-                .expect("deficit should exist")
-                .value(),
+            requirement.deficit().expect("deficit should exist").value(),
             0.2
         );
     }

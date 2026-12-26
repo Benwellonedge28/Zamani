@@ -139,9 +139,7 @@ pub const DEFAULT_BUFFER_CAPACITY: usize = 4096;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MemoryError {
     /// The memory policy itself is invalid.
-    InvalidBudget {
-        reason: &'static str,
-    },
+    InvalidBudget { reason: &'static str },
 
     /// The global memory budget would be exceeded.
     BudgetExceeded {
@@ -165,17 +163,13 @@ pub enum MemoryError {
     CapacityOverflow,
 
     /// The bounded buffer has reached its admitted capacity.
-    BufferFull {
-        capacity: usize,
-    },
+    BufferFull { capacity: usize },
 
     /// The bounded buffer contains no elements.
     BufferEmpty,
 
     /// An operation violates the memory API contract.
-    InvalidOperation {
-        reason: &'static str,
-    },
+    InvalidOperation { reason: &'static str },
 
     /// The associated cancellation token requested termination.
     Cancelled,
@@ -187,10 +181,7 @@ pub enum MemoryError {
     AllocationFailed,
 
     /// An eviction request could not be satisfied.
-    EvictionInsufficient {
-        requested: u64,
-        reclaimed: u64,
-    },
+    EvictionInsufficient { requested: u64, reclaimed: u64 },
 }
 
 impl fmt::Display for MemoryError {
@@ -221,33 +212,23 @@ impl fmt::Display for MemoryError {
                  reserved={reserved}, quota={quota}"
             ),
 
-            Self::ArithmeticOverflow => {
-                f.write_str("memory accounting arithmetic overflow")
-            }
+            Self::ArithmeticOverflow => f.write_str("memory accounting arithmetic overflow"),
 
-            Self::CapacityOverflow => {
-                f.write_str("requested collection capacity overflow")
-            }
+            Self::CapacityOverflow => f.write_str("requested collection capacity overflow"),
 
             Self::BufferFull { capacity } => {
                 write!(f, "bounded buffer is full: capacity={capacity}")
             }
 
-            Self::BufferEmpty => {
-                f.write_str("bounded buffer is empty")
-            }
+            Self::BufferEmpty => f.write_str("bounded buffer is empty"),
 
             Self::InvalidOperation { reason } => {
                 write!(f, "invalid memory operation: {reason}")
             }
 
-            Self::Cancelled => {
-                f.write_str("memory operation cancelled")
-            }
+            Self::Cancelled => f.write_str("memory operation cancelled"),
 
-            Self::ReleaseOverflow => {
-                f.write_str("memory release accounting underflow")
-            }
+            Self::ReleaseOverflow => f.write_str("memory release accounting underflow"),
 
             Self::AllocationFailed => {
                 f.write_str("underlying allocation failed after policy admission")
@@ -274,11 +255,9 @@ impl std::error::Error for MemoryError {}
 impl From<MemoryError> for QecError {
     fn from(error: MemoryError) -> Self {
         match error {
-            MemoryError::InvalidBudget { reason } => {
-                QecError::InvalidInput {
-                    message: format!("invalid memory budget: {reason}"),
-                }
-            }
+            MemoryError::InvalidBudget { reason } => QecError::InvalidInput {
+                message: format!("invalid memory budget: {reason}"),
+            },
 
             MemoryError::BudgetExceeded {
                 requested,
@@ -303,54 +282,44 @@ impl From<MemoryError> for QecError {
                 message: "memory operation quota exceeded".to_owned(),
             },
 
-            MemoryError::ArithmeticOverflow
-            | MemoryError::CapacityOverflow => QecError::NumericalFailure {
-                operation:
-                    super::errors::NumericalOperation::MemorySizeCalculation,
-                message: error.to_string(),
-            },
-
-            MemoryError::BufferFull { capacity } => {
-                QecError::ResourceLimitExceeded {
-                    resource: ResourceKind::StreamBuffer,
-                    requested: capacity as u128 + 1,
-                    current: capacity as u128,
-                    limit: capacity as u128,
-                    message: "bounded memory buffer is full".to_owned(),
+            MemoryError::ArithmeticOverflow | MemoryError::CapacityOverflow => {
+                QecError::NumericalFailure {
+                    operation: super::errors::NumericalOperation::MemorySizeCalculation,
+                    message: error.to_string(),
                 }
             }
+
+            MemoryError::BufferFull { capacity } => QecError::ResourceLimitExceeded {
+                resource: ResourceKind::StreamBuffer,
+                requested: capacity as u128 + 1,
+                current: capacity as u128,
+                limit: capacity as u128,
+                message: "bounded memory buffer is full".to_owned(),
+            },
 
             MemoryError::BufferEmpty => QecError::InvalidInput {
                 message: "bounded buffer is empty".to_owned(),
             },
 
-            MemoryError::InvalidOperation { reason } => {
-                QecError::InvalidInput {
-                    message: reason.to_owned(),
-                }
-            }
+            MemoryError::InvalidOperation { reason } => QecError::InvalidInput {
+                message: reason.to_owned(),
+            },
 
             MemoryError::Cancelled => QecError::CancellationRequested {
                 message: "memory operation cancelled".to_owned(),
             },
 
-            MemoryError::ReleaseOverflow => {
-                QecError::InternalInvariantViolation {
-                    invariant: "memory release cannot exceed reservation".to_owned(),
-                    message: "memory accounting state is inconsistent".to_owned(),
-                }
-            }
+            MemoryError::ReleaseOverflow => QecError::InternalInvariantViolation {
+                invariant: "memory release cannot exceed reservation".to_owned(),
+                message: "memory accounting state is inconsistent".to_owned(),
+            },
 
-            MemoryError::AllocationFailed => {
-                QecError::MemoryLimitExceeded {
-                    requested_bytes: 0,
-                    current_bytes: 0,
-                    limit_bytes: 0,
-                    message:
-                        "underlying allocator rejected a fallible allocation"
-                            .to_owned(),
-                }
-            }
+            MemoryError::AllocationFailed => QecError::MemoryLimitExceeded {
+                requested_bytes: 0,
+                current_bytes: 0,
+                limit_bytes: 0,
+                message: "underlying allocator rejected a fallible allocation".to_owned(),
+            },
 
             MemoryError::EvictionInsufficient {
                 requested,
@@ -460,8 +429,7 @@ impl MemoryBudget {
             .is_some_and(|value| value > self.max_bytes)
         {
             return Err(MemoryError::InvalidBudget {
-                reason:
-                    "operation memory limit cannot exceed global memory limit",
+                reason: "operation memory limit cannot exceed global memory limit",
             });
         }
 
@@ -470,8 +438,7 @@ impl MemoryBudget {
             .is_some_and(|value| value > self.max_bytes)
         {
             return Err(MemoryError::InvalidBudget {
-                reason:
-                    "arena memory limit cannot exceed global memory limit",
+                reason: "arena memory limit cannot exceed global memory limit",
             });
         }
 
@@ -566,14 +533,10 @@ impl MemoryManager {
     }
 
     /// Creates a manager from canonical QEC limits.
-    pub fn from_qec_limits(
-        limits: &QecLimits,
-    ) -> Result<Self, MemoryError> {
-        limits
-            .validate()
-            .map_err(|_| MemoryError::InvalidBudget {
-                reason: "invalid canonical QEC resource policy",
-            })?;
+    pub fn from_qec_limits(limits: &QecLimits) -> Result<Self, MemoryError> {
+        limits.validate().map_err(|_| MemoryError::InvalidBudget {
+            reason: "invalid canonical QEC resource policy",
+        })?;
 
         Self::new(MemoryBudget::from_qec_limits(limits))
     }
@@ -599,16 +562,11 @@ impl MemoryManager {
         limits: &QecLimits,
         cancellation: CancellationToken,
     ) -> Result<Self, MemoryError> {
-        limits
-            .validate()
-            .map_err(|_| MemoryError::InvalidBudget {
-                reason: "invalid canonical QEC resource policy",
-            })?;
+        limits.validate().map_err(|_| MemoryError::InvalidBudget {
+            reason: "invalid canonical QEC resource policy",
+        })?;
 
-        Self::with_cancellation(
-            MemoryBudget::from_qec_limits(limits),
-            cancellation,
-        )
+        Self::with_cancellation(MemoryBudget::from_qec_limits(limits), cancellation)
     }
 
     /// Returns the memory policy.
@@ -651,31 +609,18 @@ impl MemoryManager {
             allocation_count: counters.allocations.load(Ordering::Acquire),
             release_count: counters.releases.load(Ordering::Acquire),
             failed_allocations: counters.failures.load(Ordering::Acquire),
-            cumulative_allocated_bytes: counters
-                .cumulative_allocated
-                .load(Ordering::Acquire),
-            cumulative_released_bytes: counters
-                .cumulative_released
-                .load(Ordering::Acquire),
-            eviction_requests: counters
-                .eviction_requests
-                .load(Ordering::Acquire),
+            cumulative_allocated_bytes: counters.cumulative_allocated.load(Ordering::Acquire),
+            cumulative_released_bytes: counters.cumulative_released.load(Ordering::Acquire),
+            eviction_requests: counters.eviction_requests.load(Ordering::Acquire),
             evicted_bytes: counters.evicted.load(Ordering::Acquire),
         }
     }
 
     /// Returns currently available global memory.
     pub fn available_bytes(&self) -> u64 {
-        let allocated = self
-            .state
-            .counters
-            .allocated
-            .load(Ordering::Acquire);
+        let allocated = self.state.counters.allocated.load(Ordering::Acquire);
 
-        self.state
-            .budget
-            .max_bytes
-            .saturating_sub(allocated)
+        self.state.budget.max_bytes.saturating_sub(allocated)
     }
 
     /// Checks whether a reservation can currently be admitted.
@@ -684,14 +629,8 @@ impl MemoryManager {
     }
 
     /// Reserves memory using the configured operation quota.
-    pub fn reserve(
-        &self,
-        bytes: u64,
-    ) -> Result<MemoryReservation, MemoryError> {
-        self.reserve_with_quota(
-            bytes,
-            self.budget().max_operation_bytes,
-        )
+    pub fn reserve(&self, bytes: u64) -> Result<MemoryReservation, MemoryError> {
+        self.reserve_with_quota(bytes, self.budget().max_operation_bytes)
     }
 
     /// Reserves memory with an explicit operation quota.
@@ -704,22 +643,16 @@ impl MemoryManager {
     }
 
     /// Creates a stricter per-operation memory scope.
-    pub fn scope(
-        &self,
-        quota: u64,
-    ) -> Result<MemoryScope, MemoryError> {
+    pub fn scope(&self, quota: u64) -> Result<MemoryScope, MemoryError> {
         if quota == 0 {
             return Err(MemoryError::InvalidBudget {
                 reason: "scope quota must be greater than zero",
             });
         }
 
-        if !self.budget().is_unlimited()
-            && quota > self.budget().max_bytes
-        {
+        if !self.budget().is_unlimited() && quota > self.budget().max_bytes {
             return Err(MemoryError::InvalidBudget {
-                reason:
-                    "scope quota cannot exceed global memory limit",
+                reason: "scope quota cannot exceed global memory limit",
             });
         }
 
@@ -742,8 +675,7 @@ impl MemoryManager {
 
         if bytes == 0 {
             return Err(MemoryError::InvalidOperation {
-                reason:
-                    "zero-byte reservations are not permitted",
+                reason: "zero-byte reservations are not permitted",
             });
         }
 
@@ -779,26 +711,19 @@ impl MemoryManager {
         })
     }
 
-    fn try_global_reserve(
-        &self,
-        bytes: u64,
-    ) -> Result<(), MemoryError> {
+    fn try_global_reserve(&self, bytes: u64) -> Result<(), MemoryError> {
         let current = &self.state.counters.allocated;
         let maximum = self.state.budget.max_bytes;
 
-        let result = current.fetch_update(
-            Ordering::AcqRel,
-            Ordering::Acquire,
-            |old| {
-                let new = old.checked_add(bytes)?;
+        let result = current.fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+            let new = old.checked_add(bytes)?;
 
-                if maximum != UNLIMITED_MEMORY && new > maximum {
-                    return None;
-                }
+            if maximum != UNLIMITED_MEMORY && new > maximum {
+                return None;
+            }
 
-                Some(new)
-            },
-        );
+            Some(new)
+        });
 
         match result {
             Ok(old) => {
@@ -806,20 +731,11 @@ impl MemoryManager {
                     .checked_add(bytes)
                     .ok_or(MemoryError::ArithmeticOverflow)?;
 
-                update_peak(
-                    &self.state.counters.peak,
-                    new,
-                );
+                update_peak(&self.state.counters.peak, new);
 
-                checked_fetch_add(
-                    &self.state.counters.allocations,
-                    1,
-                )?;
+                checked_fetch_add(&self.state.counters.allocations, 1)?;
 
-                checked_fetch_add(
-                    &self.state.counters.cumulative_allocated,
-                    bytes,
-                )?;
+                checked_fetch_add(&self.state.counters.cumulative_allocated, bytes)?;
 
                 Ok(())
             }
@@ -827,15 +743,11 @@ impl MemoryManager {
             Err(_) => {
                 self.record_failure();
 
-                let allocated =
-                    current.load(Ordering::Acquire);
+                let allocated = current.load(Ordering::Acquire);
 
-                let available =
-                    maximum.saturating_sub(allocated);
+                let available = maximum.saturating_sub(allocated);
 
-                if maximum != UNLIMITED_MEMORY
-                    && bytes > available
-                {
+                if maximum != UNLIMITED_MEMORY && bytes > available {
                     Err(MemoryError::BudgetExceeded {
                         requested: bytes,
                         allocated,
@@ -857,29 +769,18 @@ impl MemoryManager {
         );
     }
 
-    fn release_bytes(
-        &self,
-        bytes: u64,
-    ) -> Result<(), MemoryError> {
+    fn release_bytes(&self, bytes: u64) -> Result<(), MemoryError> {
         let current = &self.state.counters.allocated;
 
         current
-            .fetch_update(
-                Ordering::AcqRel,
-                Ordering::Acquire,
-                |old| old.checked_sub(bytes),
-            )
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+                old.checked_sub(bytes)
+            })
             .map_err(|_| MemoryError::ReleaseOverflow)?;
 
-        checked_fetch_add(
-            &self.state.counters.releases,
-            1,
-        )?;
+        checked_fetch_add(&self.state.counters.releases, 1)?;
 
-        checked_fetch_add(
-            &self.state.counters.cumulative_released,
-            bytes,
-        )?;
+        checked_fetch_add(&self.state.counters.cumulative_released, bytes)?;
 
         Ok(())
     }
@@ -888,11 +789,7 @@ impl MemoryManager {
     ///
     /// This does not directly modify `allocated_bytes`.
     /// Reservations must still be released by their owners.
-    pub fn report_eviction(
-        &self,
-        requested: u64,
-        reclaimed: u64,
-    ) -> Result<(), MemoryError> {
+    pub fn report_eviction(&self, requested: u64, reclaimed: u64) -> Result<(), MemoryError> {
         self.check()?;
 
         if !self.budget().eviction_enabled {
@@ -908,15 +805,9 @@ impl MemoryManager {
             });
         }
 
-        checked_fetch_add(
-            &self.state.counters.eviction_requests,
-            1,
-        )?;
+        checked_fetch_add(&self.state.counters.eviction_requests, 1)?;
 
-        checked_fetch_add(
-            &self.state.counters.evicted,
-            reclaimed,
-        )?;
+        checked_fetch_add(&self.state.counters.evicted, reclaimed)?;
 
         Ok(())
     }
@@ -954,21 +845,13 @@ impl MemoryScope {
 
     /// Returns currently available scope memory.
     pub fn available_bytes(&self) -> u64 {
-        self.state
-            .quota
-            .saturating_sub(self.reserved_bytes())
+        self.state.quota.saturating_sub(self.reserved_bytes())
     }
 
     /// Reserves memory inside this scope.
-    pub fn reserve(
-        &self,
-        bytes: u64,
-    ) -> Result<MemoryReservation, MemoryError> {
-        self.manager.reserve_inner(
-            bytes,
-            Some(self.state.quota),
-            Some(Arc::clone(&self.state)),
-        )
+    pub fn reserve(&self, bytes: u64) -> Result<MemoryReservation, MemoryError> {
+        self.manager
+            .reserve_inner(bytes, Some(self.state.quota), Some(Arc::clone(&self.state)))
     }
 
     /// Returns a shared manager handle.
@@ -977,25 +860,18 @@ impl MemoryScope {
     }
 }
 
-fn reserve_scope(
-    scope: &ScopeState,
-    bytes: u64,
-) -> Result<(), MemoryError> {
+fn reserve_scope(scope: &ScopeState, bytes: u64) -> Result<(), MemoryError> {
     scope
         .reserved
-        .fetch_update(
-            Ordering::AcqRel,
-            Ordering::Acquire,
-            |old| {
-                let new = old.checked_add(bytes)?;
+        .fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+            let new = old.checked_add(bytes)?;
 
-                if new > scope.quota {
-                    return None;
-                }
+            if new > scope.quota {
+                return None;
+            }
 
-                Some(new)
-            },
-        )
+            Some(new)
+        })
         .map(|_| ())
         .map_err(|_| MemoryError::QuotaExceeded {
             requested: bytes,
@@ -1004,17 +880,12 @@ fn reserve_scope(
         })
 }
 
-fn release_scope(
-    scope: &ScopeState,
-    bytes: u64,
-) -> Result<(), MemoryError> {
+fn release_scope(scope: &ScopeState, bytes: u64) -> Result<(), MemoryError> {
     scope
         .reserved
-        .fetch_update(
-            Ordering::AcqRel,
-            Ordering::Acquire,
-            |old| old.checked_sub(bytes),
-        )
+        .fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+            old.checked_sub(bytes)
+        })
         .map(|_| ())
         .map_err(|_| MemoryError::ReleaseOverflow)
 }
@@ -1036,10 +907,7 @@ pub struct MemoryReservation {
 }
 
 impl fmt::Debug for MemoryReservation {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MemoryReservation")
             .field("bytes", &self.bytes)
             .field("released", &self.released)
@@ -1059,15 +927,11 @@ impl MemoryReservation {
     }
 
     /// Explicitly releases this reservation.
-    pub fn release(
-        mut self,
-    ) -> Result<(), MemoryError> {
+    pub fn release(mut self) -> Result<(), MemoryError> {
         self.release_inner()
     }
 
-    fn release_inner(
-        &mut self,
-    ) -> Result<(), MemoryError> {
+    fn release_inner(&mut self) -> Result<(), MemoryError> {
         if self.released {
             return Ok(());
         }
@@ -1104,9 +968,7 @@ impl Drop for MemoryReservation {
 // Checked allocation helpers
 // ============================================================================
 
-fn checked_layout_bytes<T>(
-    elements: usize,
-) -> Result<u64, MemoryError> {
+fn checked_layout_bytes<T>(elements: usize) -> Result<u64, MemoryError> {
     let element_size = size_of::<T>() as u64;
 
     if element_size == 0 {
@@ -1118,33 +980,21 @@ fn checked_layout_bytes<T>(
         .ok_or(MemoryError::CapacityOverflow)
 }
 
-fn checked_fetch_add(
-    cell: &AtomicU64,
-    amount: u64,
-) -> Result<u64, MemoryError> {
-    cell.fetch_update(
-        Ordering::AcqRel,
-        Ordering::Acquire,
-        |value| value.checked_add(amount),
-    )
+fn checked_fetch_add(cell: &AtomicU64, amount: u64) -> Result<u64, MemoryError> {
+    cell.fetch_update(Ordering::AcqRel, Ordering::Acquire, |value| {
+        value.checked_add(amount)
+    })
     .map_err(|_| MemoryError::ArithmeticOverflow)
 }
 
-fn update_peak(
-    peak: &AtomicU64,
-    value: u64,
-) {
-    let _ = peak.fetch_update(
-        Ordering::AcqRel,
-        Ordering::Acquire,
-        |old| {
-            if value > old {
-                Some(value)
-            } else {
-                None
-            }
-        },
-    );
+fn update_peak(peak: &AtomicU64, value: u64) {
+    let _ = peak.fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+        if value > old {
+            Some(value)
+        } else {
+            None
+        }
+    });
 }
 
 // ============================================================================
@@ -1162,10 +1012,7 @@ pub struct AccountedVec<T> {
 
 impl<T> AccountedVec<T> {
     /// Creates an accounted vector using the manager's operation policy.
-    pub fn with_capacity(
-        manager: &MemoryManager,
-        capacity: usize,
-    ) -> Result<Self, MemoryError> {
+    pub fn with_capacity(manager: &MemoryManager, capacity: usize) -> Result<Self, MemoryError> {
         let bytes = checked_layout_bytes::<T>(capacity)?;
 
         let reservation = if bytes == 0 {
@@ -1179,17 +1026,11 @@ impl<T> AccountedVec<T> {
         data.try_reserve_exact(capacity)
             .map_err(|_| MemoryError::AllocationFailed)?;
 
-        Ok(Self {
-            data,
-            reservation,
-        })
+        Ok(Self { data, reservation })
     }
 
     /// Creates an accounted vector inside a memory scope.
-    pub fn with_capacity_in(
-        scope: &MemoryScope,
-        capacity: usize,
-    ) -> Result<Self, MemoryError> {
+    pub fn with_capacity_in(scope: &MemoryScope, capacity: usize) -> Result<Self, MemoryError> {
         let bytes = checked_layout_bytes::<T>(capacity)?;
 
         let reservation = if bytes == 0 {
@@ -1203,17 +1044,11 @@ impl<T> AccountedVec<T> {
         data.try_reserve_exact(capacity)
             .map_err(|_| MemoryError::AllocationFailed)?;
 
-        Ok(Self {
-            data,
-            reservation,
-        })
+        Ok(Self { data, reservation })
     }
 
     /// Pushes an element without allowing unaccounted capacity growth.
-    pub fn push(
-        &mut self,
-        value: T,
-    ) -> Result<(), MemoryError> {
+    pub fn push(&mut self, value: T) -> Result<(), MemoryError> {
         if self.data.len() == self.data.capacity() {
             return Err(MemoryError::CapacityOverflow);
         }
@@ -1293,14 +1128,10 @@ impl<T> BoundedBuffer<T> {
     /// Creates a bounded buffer.
     ///
     /// The complete requested element capacity is reserved before allocation.
-    pub fn new(
-        manager: &MemoryManager,
-        capacity: usize,
-    ) -> Result<Self, MemoryError> {
+    pub fn new(manager: &MemoryManager, capacity: usize) -> Result<Self, MemoryError> {
         if capacity == 0 {
             return Err(MemoryError::InvalidBudget {
-                reason:
-                    "buffer capacity must be greater than zero",
+                reason: "buffer capacity must be greater than zero",
             });
         }
 
@@ -1308,10 +1139,8 @@ impl<T> BoundedBuffer<T> {
             return Err(MemoryError::BudgetExceeded {
                 requested: capacity as u64,
                 allocated: 0,
-                available:
-                    manager.budget().max_buffer_elements as u64,
-                limit:
-                    manager.budget().max_buffer_elements as u64,
+                available: manager.budget().max_buffer_elements as u64,
+                limit: manager.budget().max_buffer_elements as u64,
             });
         }
 
@@ -1343,10 +1172,7 @@ impl<T> BoundedBuffer<T> {
     }
 
     /// Pushes one element.
-    pub fn push(
-        &mut self,
-        value: T,
-    ) -> Result<(), MemoryError> {
+    pub fn push(&mut self, value: T) -> Result<(), MemoryError> {
         self.manager.check()?;
 
         if self.queue.len() >= self.capacity {
@@ -1362,9 +1188,7 @@ impl<T> BoundedBuffer<T> {
 
     /// Removes the oldest element.
     pub fn pop(&mut self) -> Result<T, MemoryError> {
-        self.queue
-            .pop_front()
-            .ok_or(MemoryError::BufferEmpty)
+        self.queue.pop_front().ok_or(MemoryError::BufferEmpty)
     }
 
     /// Non-erroring pop.
@@ -1421,14 +1245,8 @@ pub struct MemoryArena {
 
 impl MemoryArena {
     /// Creates an arena with an optional initial capacity.
-    pub fn new(
-        manager: &MemoryManager,
-        initial_capacity: usize,
-    ) -> Result<Self, MemoryError> {
-        let max_bytes = manager
-            .budget()
-            .max_arena_bytes
-            .unwrap_or(UNLIMITED_MEMORY);
+    pub fn new(manager: &MemoryManager, initial_capacity: usize) -> Result<Self, MemoryError> {
+        let max_bytes = manager.budget().max_arena_bytes.unwrap_or(UNLIMITED_MEMORY);
 
         let requested = initial_capacity as u64;
 
@@ -1456,10 +1274,7 @@ impl MemoryArena {
     }
 
     /// Admits and allocates at least the requested capacity.
-    pub fn reserve_capacity(
-        &mut self,
-        requested_capacity: usize,
-    ) -> Result<(), MemoryError> {
+    pub fn reserve_capacity(&mut self, requested_capacity: usize) -> Result<(), MemoryError> {
         if requested_capacity <= self.bytes.capacity() {
             return Ok(());
         }
@@ -1470,9 +1285,7 @@ impl MemoryArena {
             return Err(MemoryError::BudgetExceeded {
                 requested,
                 allocated: self.bytes.capacity() as u64,
-                available: self
-                    .max_bytes
-                    .saturating_sub(self.bytes.capacity() as u64),
+                available: self.max_bytes.saturating_sub(self.bytes.capacity() as u64),
                 limit: self.max_bytes,
             });
         }
@@ -1486,9 +1299,7 @@ impl MemoryArena {
         let reservation = self.manager.reserve(delta)?;
 
         self.bytes
-            .try_reserve_exact(
-                requested_capacity - self.bytes.capacity(),
-            )
+            .try_reserve_exact(requested_capacity - self.bytes.capacity())
             .map_err(|_| MemoryError::AllocationFailed)?;
 
         self.reservations.push(reservation);
@@ -1497,10 +1308,7 @@ impl MemoryArena {
     }
 
     /// Appends bytes, growing the arena through the admission boundary.
-    pub fn append(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), MemoryError> {
+    pub fn append(&mut self, bytes: &[u8]) -> Result<(), MemoryError> {
         self.manager.check()?;
 
         let required = self
@@ -1531,11 +1339,9 @@ impl MemoryArena {
     }
 
     pub fn reserved_bytes(&self) -> u64 {
-        self.reservations
-            .iter()
-            .fold(0u64, |total, reservation| {
-                total.saturating_add(reservation.bytes())
-            })
+        self.reservations.iter().fold(0u64, |total, reservation| {
+            total.saturating_add(reservation.bytes())
+        })
     }
 }
 
@@ -1560,127 +1366,82 @@ mod tests {
 
     #[test]
     fn reservation_is_released_by_drop() {
-        let manager =
-            MemoryManager::new(test_budget()).expect("valid budget");
+        let manager = MemoryManager::new(test_budget()).expect("valid budget");
 
-        let reservation =
-            manager.reserve(512).expect("reservation succeeds");
+        let reservation = manager.reserve(512).expect("reservation succeeds");
 
-        assert_eq!(
-            manager.snapshot().allocated_bytes,
-            512
-        );
+        assert_eq!(manager.snapshot().allocated_bytes, 512);
 
         drop(reservation);
 
-        assert_eq!(
-            manager.snapshot().allocated_bytes,
-            0
-        );
+        assert_eq!(manager.snapshot().allocated_bytes, 0);
     }
 
     #[test]
     fn cloned_managers_share_accounting() {
-        let manager =
-            MemoryManager::new(test_budget()).expect("valid budget");
+        let manager = MemoryManager::new(test_budget()).expect("valid budget");
 
         let clone = manager.clone();
 
-        let _reservation =
-            clone.reserve(128).expect("reservation succeeds");
+        let _reservation = clone.reserve(128).expect("reservation succeeds");
 
-        assert_eq!(
-            manager.snapshot().allocated_bytes,
-            128
-        );
+        assert_eq!(manager.snapshot().allocated_bytes, 128);
     }
 
     #[test]
     fn global_budget_is_enforced_atomically() {
-        let manager =
-            MemoryManager::new(test_budget()).expect("valid budget");
+        let manager = MemoryManager::new(test_budget()).expect("valid budget");
 
-        let _first =
-            manager.reserve(768).expect("first reservation");
+        let _first = manager.reserve(768).expect("first reservation");
 
         let result = manager.reserve(512);
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::BudgetExceeded { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::BudgetExceeded { .. })));
 
-        assert_eq!(
-            manager.snapshot().allocated_bytes,
-            768
-        );
+        assert_eq!(manager.snapshot().allocated_bytes, 768);
     }
 
     #[test]
     fn operation_scope_is_stricter_than_global_policy() {
-        let manager =
-            MemoryManager::new(test_budget()).expect("valid budget");
+        let manager = MemoryManager::new(test_budget()).expect("valid budget");
 
-        let scope =
-            manager.scope(256).expect("valid scope");
+        let scope = manager.scope(256).expect("valid scope");
 
         let result = scope.reserve(257);
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::QuotaExceeded { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::QuotaExceeded { .. })));
     }
 
     #[test]
     fn scope_accounting_is_released_with_reservation() {
-        let manager =
-            MemoryManager::new(test_budget()).expect("valid budget");
+        let manager = MemoryManager::new(test_budget()).expect("valid budget");
 
-        let scope =
-            manager.scope(256).expect("valid scope");
+        let scope = manager.scope(256).expect("valid scope");
 
         {
-            let _reservation =
-                scope.reserve(128).expect("reservation");
+            let _reservation = scope.reserve(128).expect("reservation");
             assert_eq!(scope.reserved_bytes(), 128);
         }
 
         assert_eq!(scope.reserved_bytes(), 0);
-        assert_eq!(
-            manager.snapshot().allocated_bytes,
-            0
-        );
+        assert_eq!(manager.snapshot().allocated_bytes, 0);
     }
 
     #[test]
     fn cancellation_is_honoured() {
-        let token =
-            CancellationToken::with_timeout(
-                std::time::Duration::ZERO,
-            );
+        let token = CancellationToken::with_timeout(std::time::Duration::ZERO);
 
         let manager =
-            MemoryManager::with_cancellation(
-                test_budget(),
-                token,
-            )
-            .expect("valid manager");
+            MemoryManager::with_cancellation(test_budget(), token).expect("valid manager");
 
-        assert!(matches!(
-            manager.reserve(1),
-            Err(MemoryError::Cancelled)
-        ));
+        assert!(matches!(manager.reserve(1), Err(MemoryError::Cancelled)));
     }
 
     #[test]
     fn bounded_buffer_never_exceeds_capacity() {
-        let manager =
-            MemoryManager::new(test_budget()).expect("valid");
+        let manager = MemoryManager::new(test_budget()).expect("valid");
 
-        let mut buffer =
-            BoundedBuffer::<u64>::new(&manager, 2)
-                .expect("buffer");
+        let mut buffer = BoundedBuffer::<u64>::new(&manager, 2).expect("buffer");
 
         buffer.push(1).expect("push");
         buffer.push(2).expect("push");
@@ -1693,15 +1454,9 @@ mod tests {
 
     #[test]
     fn accounted_vector_does_not_allow_unaccounted_growth() {
-        let manager =
-            MemoryManager::new(test_budget()).expect("valid");
+        let manager = MemoryManager::new(test_budget()).expect("valid");
 
-        let mut vector =
-            AccountedVec::<u64>::with_capacity(
-                &manager,
-                2,
-            )
-            .expect("vector");
+        let mut vector = AccountedVec::<u64>::with_capacity(&manager, 2).expect("vector");
 
         vector.push(1).expect("push");
         vector.push(2).expect("push");
@@ -1711,15 +1466,11 @@ mod tests {
 
     #[test]
     fn arena_growth_is_accounted() {
-        let manager =
-            MemoryManager::new(test_budget()).expect("valid");
+        let manager = MemoryManager::new(test_budget()).expect("valid");
 
-        let mut arena =
-            MemoryArena::new(&manager, 8)
-                .expect("arena");
+        let mut arena = MemoryArena::new(&manager, 8).expect("arena");
 
-        arena.append(&[1, 2, 3, 4])
-            .expect("append");
+        arena.append(&[1, 2, 3, 4]).expect("append");
 
         assert_eq!(arena.len(), 4);
         assert!(arena.reserved_bytes() >= 8);
@@ -1731,47 +1482,28 @@ mod tests {
         limits.max_memory_bytes = 4096;
         limits.max_stream_buffer_events = 32;
 
-        let budget =
-            MemoryBudget::from_qec_limits(&limits);
+        let budget = MemoryBudget::from_qec_limits(&limits);
 
         assert_eq!(budget.max_bytes, 4096);
-        assert_eq!(
-            budget.max_buffer_elements,
-            32
-        );
+        assert_eq!(budget.max_buffer_elements, 32);
     }
 
     #[test]
     fn snapshot_tracks_peak_memory() {
-        let manager =
-            MemoryManager::new(test_budget()).expect("valid");
+        let manager = MemoryManager::new(test_budget()).expect("valid");
 
         {
-            let _a =
-                manager.reserve(200).expect("reservation");
+            let _a = manager.reserve(200).expect("reservation");
 
-            let _b =
-                manager.reserve(300).expect("reservation");
+            let _b = manager.reserve(300).expect("reservation");
 
-            assert_eq!(
-                manager.snapshot().allocated_bytes,
-                500
-            );
+            assert_eq!(manager.snapshot().allocated_bytes, 500);
 
-            assert_eq!(
-                manager.snapshot().peak_bytes,
-                500
-            );
+            assert_eq!(manager.snapshot().peak_bytes, 500);
         }
 
-        assert_eq!(
-            manager.snapshot().allocated_bytes,
-            0
-        );
+        assert_eq!(manager.snapshot().allocated_bytes, 0);
 
-        assert_eq!(
-            manager.snapshot().peak_bytes,
-            500
-        );
+        assert_eq!(manager.snapshot().peak_bytes, 500);
     }
 }

@@ -1,4 +1,3 @@
-
 #![cfg(test)]
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -137,8 +136,8 @@ mod serialization;
 // Generated, adversarial, and scalability coverage
 // -----------------------------------------------------------------------------
 
-mod property;
 mod fuzz;
+mod property;
 mod stress;
 
 // -----------------------------------------------------------------------------

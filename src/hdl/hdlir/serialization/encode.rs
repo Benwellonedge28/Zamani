@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -273,11 +272,12 @@ impl fmt::Display for EncodeError {
                  required {actual} bytes, limit is {limit} bytes"
             ),
             Self::LengthNotRepresentable { resource } => {
-                write!(formatter, "{resource} length cannot be represented on this platform")
+                write!(
+                    formatter,
+                    "{resource} length cannot be represented on this platform"
+                )
             }
-            Self::SizeOverflow => {
-                formatter.write_str("HDLIR artifact size arithmetic overflowed")
-            }
+            Self::SizeOverflow => formatter.write_str("HDLIR artifact size arithmetic overflowed"),
             Self::AllocationFailed { requested } => write!(
                 formatter,
                 "could not allocate {requested} bytes while encoding HDLIR"
@@ -440,11 +440,7 @@ fn prepare_artifact(
 ) -> Result<PreparedArtifact, EncodeError> {
     format.validate().map_err(EncodeError::InvalidFormat)?;
 
-    enforce_limit(
-        "payload",
-        options.max_payload_bytes,
-        payload.len(),
-    )?;
+    enforce_limit("payload", options.max_payload_bytes, payload.len())?;
 
     let payload_len =
         u64::try_from(payload.len()).map_err(|_| EncodeError::LengthNotRepresentable {
@@ -453,15 +449,13 @@ fn prepare_artifact(
 
     let mut output_format = format.clone();
 
-    let integrity_required =
-        options.include_payload_integrity || format.integrity().is_some();
+    let integrity_required = options.include_payload_integrity || format.integrity().is_some();
 
     if integrity_required {
         let digest = Sha256::digest(payload);
         let digest_hex = hex::encode(digest);
-        let integrity =
-            PayloadIntegrity::new(IntegrityAlgorithm::Sha256, digest_hex)
-                .map_err(EncodeError::InvalidFormat)?;
+        let integrity = PayloadIntegrity::new(IntegrityAlgorithm::Sha256, digest_hex)
+            .map_err(EncodeError::InvalidFormat)?;
 
         output_format.set_integrity(Some(integrity));
     } else {
@@ -507,11 +501,7 @@ fn prepare_artifact(
         .and_then(|size| size.checked_add(payload.len()))
         .ok_or(EncodeError::SizeOverflow)?;
 
-    enforce_limit(
-        "complete artifact",
-        options.max_artifact_bytes,
-        total_len,
-    )?;
+    enforce_limit("complete artifact", options.max_artifact_bytes, total_len)?;
 
     Ok(PreparedArtifact {
         header,
@@ -556,8 +546,7 @@ fn write_prepared<W: Write>(
     sink.write_all(&prepared.header)
         .map_err(EncodeError::WriteFailed)?;
 
-    sink.write_all(payload)
-        .map_err(EncodeError::WriteFailed)?;
+    sink.write_all(payload).map_err(EncodeError::WriteFailed)?;
 
     Ok(())
 }
@@ -578,8 +567,8 @@ mod tests {
         assert!(bytes.len() >= FRAME_PREFIX_LEN);
         assert_eq!(&bytes[..8], HDLIR_ARTIFACT_MAGIC);
 
-        let header_len = usize::try_from(read_u64_be(&bytes[8..16]))
-            .expect("test header length must fit usize");
+        let header_len =
+            usize::try_from(read_u64_be(&bytes[8..16])).expect("test header length must fit usize");
         let payload_len = usize::try_from(read_u64_be(&bytes[16..24]))
             .expect("test payload length must fit usize");
 
@@ -593,7 +582,10 @@ mod tests {
 
         assert_eq!(end, bytes.len());
 
-        (&bytes[header_start..payload_start], &bytes[payload_start..end])
+        (
+            &bytes[header_start..payload_start],
+            &bytes[payload_start..end],
+        )
     }
 
     #[test]
@@ -658,11 +650,8 @@ mod tests {
         let original_payload = b"original";
         let original_digest = hex::encode(Sha256::digest(original_payload));
 
-        let integrity = PayloadIntegrity::new(
-            IntegrityAlgorithm::Sha256,
-            original_digest,
-        )
-        .expect("SHA-256 digest should be valid");
+        let integrity = PayloadIntegrity::new(IntegrityAlgorithm::Sha256, original_digest)
+            .expect("SHA-256 digest should be valid");
 
         format.set_integrity(Some(integrity));
 
@@ -733,9 +722,8 @@ mod tests {
         let format = ArtifactFormat::new();
         let payload = b"x";
 
-        let unlimited =
-            encode_artifact(&format, payload, EncodeOptions::default())
-                .expect("unlimited encoding should succeed");
+        let unlimited = encode_artifact(&format, payload, EncodeOptions::default())
+            .expect("unlimited encoding should succeed");
 
         let limit = unlimited.len() - 1;
         let result = encode_artifact(
@@ -759,8 +747,7 @@ mod tests {
         let payload = b"streamed payload";
         let options = EncodeOptions::default();
 
-        let expected =
-            encode_artifact(&format, payload, options).expect("encoding should succeed");
+        let expected = encode_artifact(&format, payload, options).expect("encoding should succeed");
 
         let mut sink = Vec::new();
         encode_artifact_to(&mut sink, &format, payload, options)

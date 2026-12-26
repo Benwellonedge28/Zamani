@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -185,15 +184,10 @@ use std::error::Error;
 use std::fmt;
 
 use crate::ai::model::operations::{
-    ModelOperationPort,
-    ModelOperationPortDirection,
-    ModelOperationSignature,
+    ModelOperationPort, ModelOperationPortDirection, ModelOperationSignature,
 };
 
-use crate::frontend::semantic::types::ty::{
-    SemanticName,
-    SemanticType,
-};
+use crate::frontend::semantic::types::ty::{SemanticName, SemanticType};
 
 // ============================================================================
 // COMPATIBILITY RESULT
@@ -247,11 +241,7 @@ pub trait SemanticTypeCompatibility {
     /// - constraints;
     /// - variance rules;
     /// - domain-specific type rules.
-    fn is_compatible(
-        &self,
-        produced: &SemanticType,
-        accepted: &SemanticType,
-    ) -> TypeCompatibility;
+    fn is_compatible(&self, produced: &SemanticType, accepted: &SemanticType) -> TypeCompatibility;
 }
 
 // ============================================================================
@@ -264,30 +254,20 @@ pub trait SemanticTypeCompatibility {
 pub enum SignatureCompatibilityIssue {
     /// An output produced by one model has no matching input in the
     /// receiving model.
-    MissingAcceptedInput {
-        name: SemanticName,
-    },
+    MissingAcceptedInput { name: SemanticName },
 
     /// A receiving model requires an input that the producing model
     /// cannot guarantee to supply.
-    MissingRequiredInput {
-        name: SemanticName,
-    },
+    MissingRequiredInput { name: SemanticName },
 
     /// The semantic types are incompatible.
-    IncompatibleType {
-        name: SemanticName,
-    },
+    IncompatibleType { name: SemanticName },
 
     /// Type compatibility could not be established.
-    UndeterminedType {
-        name: SemanticName,
-    },
+    UndeterminedType { name: SemanticName },
 
     /// The output cardinality cannot satisfy the receiving input.
-    IncompatibleCardinality {
-        name: SemanticName,
-    },
+    IncompatibleCardinality { name: SemanticName },
 }
 
 /// Result of a model signature compatibility operation.
@@ -328,12 +308,10 @@ impl SignatureCompatibilityReport {
     #[must_use]
     pub fn is_undetermined(&self) -> bool {
         !self.complete
-            || self.issues.iter().any(|issue| {
-                matches!(
-                    issue,
-                    SignatureCompatibilityIssue::UndeterminedType { .. }
-                )
-            })
+            || self
+                .issues
+                .iter()
+                .any(|issue| matches!(issue, SignatureCompatibilityIssue::UndeterminedType { .. }))
     }
 }
 
@@ -370,31 +348,21 @@ impl ModelSignatureMetadata {
 
     /// Sets documentation.
     #[must_use]
-    pub fn with_documentation(
-        mut self,
-        documentation: impl Into<String>,
-    ) -> Self {
+    pub fn with_documentation(mut self, documentation: impl Into<String>) -> Self {
         self.documentation = Some(documentation.into());
         self
     }
 
     /// Sets a schema identity.
     #[must_use]
-    pub fn with_schema_identity(
-        mut self,
-        identity: impl Into<String>,
-    ) -> Self {
+    pub fn with_schema_identity(mut self, identity: impl Into<String>) -> Self {
         self.schema_identity = Some(identity.into());
         self
     }
 
     /// Adds extension metadata.
     #[must_use]
-    pub fn with_extension(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_extension(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.extensions.push((key.into(), value.into()));
         self
     }
@@ -402,15 +370,13 @@ impl ModelSignatureMetadata {
     /// Validates metadata structure.
     pub fn validate(&self) -> Result<(), ModelSignatureError> {
         if let Some(identity) = &self.schema_identity {
-            validate_text(identity)
-                .map_err(|_| ModelSignatureError::InvalidSchemaIdentity)?;
+            validate_text(identity).map_err(|_| ModelSignatureError::InvalidSchemaIdentity)?;
         }
 
         let mut keys = BTreeSet::new();
 
         for (key, _) in &self.extensions {
-            validate_text(key)
-                .map_err(|_| ModelSignatureError::InvalidMetadataKey)?;
+            validate_text(key).map_err(|_| ModelSignatureError::InvalidMetadataKey)?;
 
             if !keys.insert(key) {
                 return Err(ModelSignatureError::DuplicateMetadataKey);
@@ -461,10 +427,7 @@ impl ModelSignature {
     ///
     /// Port order is preserved.
     #[must_use]
-    pub fn new(
-        inputs: Vec<ModelOperationPort>,
-        outputs: Vec<ModelOperationPort>,
-    ) -> Self {
+    pub fn new(inputs: Vec<ModelOperationPort>, outputs: Vec<ModelOperationPort>) -> Self {
         Self {
             ports: ModelOperationSignature::new(inputs, outputs),
             metadata: ModelSignatureMetadata::default(),
@@ -474,9 +437,7 @@ impl ModelSignature {
     /// Creates a model signature from the existing canonical operation
     /// signature.
     #[must_use]
-    pub fn from_operation_signature(
-        ports: ModelOperationSignature,
-    ) -> Self {
+    pub fn from_operation_signature(ports: ModelOperationSignature) -> Self {
         Self {
             ports,
             metadata: ModelSignatureMetadata::default(),
@@ -485,10 +446,7 @@ impl ModelSignature {
 
     /// Sets signature metadata.
     #[must_use]
-    pub fn with_metadata(
-        mut self,
-        metadata: ModelSignatureMetadata,
-    ) -> Self {
+    pub fn with_metadata(mut self, metadata: ModelSignatureMetadata) -> Self {
         self.metadata = metadata;
         self
     }
@@ -507,19 +465,13 @@ impl ModelSignature {
 
     /// Finds an input by semantic name.
     #[must_use]
-    pub fn input(
-        &self,
-        name: &SemanticName,
-    ) -> Option<&ModelOperationPort> {
+    pub fn input(&self, name: &SemanticName) -> Option<&ModelOperationPort> {
         self.ports.inputs.iter().find(|port| &port.name == name)
     }
 
     /// Finds an output by semantic name.
     #[must_use]
-    pub fn output(
-        &self,
-        name: &SemanticName,
-    ) -> Option<&ModelOperationPort> {
+    pub fn output(&self, name: &SemanticName) -> Option<&ModelOperationPort> {
         self.ports.outputs.iter().find(|port| &port.name == name)
     }
 
@@ -582,47 +534,44 @@ impl ModelSignature {
 
             let Some(produced) = produced else {
                 if accepted.required {
-                    report.issues.push(
-                        SignatureCompatibilityIssue::MissingRequiredInput {
+                    report
+                        .issues
+                        .push(SignatureCompatibilityIssue::MissingRequiredInput {
                             name: accepted.name.clone(),
-                        },
-                    );
+                        });
                 }
 
                 continue;
             };
 
-            match compatibility.is_compatible(
-                &produced.ty,
-                &accepted.ty,
-            ) {
+            match compatibility.is_compatible(&produced.ty, &accepted.ty) {
                 TypeCompatibility::Compatible => {}
 
                 TypeCompatibility::Incompatible => {
-                    report.issues.push(
-                        SignatureCompatibilityIssue::IncompatibleType {
+                    report
+                        .issues
+                        .push(SignatureCompatibilityIssue::IncompatibleType {
                             name: accepted.name.clone(),
-                        },
-                    );
+                        });
                 }
 
                 TypeCompatibility::Undetermined => {
                     report.complete = false;
 
-                    report.issues.push(
-                        SignatureCompatibilityIssue::UndeterminedType {
+                    report
+                        .issues
+                        .push(SignatureCompatibilityIssue::UndeterminedType {
                             name: accepted.name.clone(),
-                        },
-                    );
+                        });
                 }
             }
 
             if !cardinality_can_feed(produced, accepted) {
-                report.issues.push(
-                    SignatureCompatibilityIssue::IncompatibleCardinality {
+                report
+                    .issues
+                    .push(SignatureCompatibilityIssue::IncompatibleCardinality {
                         name: accepted.name.clone(),
-                    },
-                );
+                    });
             }
         }
 
@@ -653,46 +602,30 @@ impl ModelSignature {
 ///
 /// This check concerns value cardinality, not tensor dimensions or
 /// physical execution capacity.
-fn cardinality_can_feed(
-    produced: &ModelOperationPort,
-    accepted: &ModelOperationPort,
-) -> bool {
+fn cardinality_can_feed(produced: &ModelOperationPort, accepted: &ModelOperationPort) -> bool {
     use crate::ai::model::operations::ModelOperationPortCardinality;
 
     match (&produced.cardinality, &accepted.cardinality) {
-        (
-            ModelOperationPortCardinality::One,
-            ModelOperationPortCardinality::One,
-        ) => true,
+        (ModelOperationPortCardinality::One, ModelOperationPortCardinality::One) => true,
 
-        (
-            ModelOperationPortCardinality::One,
-            ModelOperationPortCardinality::Optional,
-        ) => true,
+        (ModelOperationPortCardinality::One, ModelOperationPortCardinality::Optional) => true,
 
-        (
-            ModelOperationPortCardinality::Optional,
-            ModelOperationPortCardinality::Optional,
-        ) => true,
+        (ModelOperationPortCardinality::Optional, ModelOperationPortCardinality::Optional) => true,
 
-        (
-            ModelOperationPortCardinality::Optional,
-            ModelOperationPortCardinality::One,
-        ) => false,
+        (ModelOperationPortCardinality::Optional, ModelOperationPortCardinality::One) => false,
 
         (
             ModelOperationPortCardinality::Many { .. },
             ModelOperationPortCardinality::Many { .. },
         ) => true,
 
-        (
-            ModelOperationPortCardinality::Many { .. },
-            _,
-        ) => false,
+        (ModelOperationPortCardinality::Many { .. }, _) => false,
 
         (
             ModelOperationPortCardinality::Custom { identity: left, .. },
-            ModelOperationPortCardinality::Custom { identity: right, .. },
+            ModelOperationPortCardinality::Custom {
+                identity: right, ..
+            },
         ) => left == right,
 
         _ => false,
@@ -708,9 +641,7 @@ fn cardinality_can_feed(
 #[non_exhaustive]
 pub enum ModelSignatureError {
     /// The underlying canonical port signature is invalid.
-    InvalidPorts(
-        crate::ai::model::operations::ModelOperationError,
-    ),
+    InvalidPorts(crate::ai::model::operations::ModelOperationError),
 
     /// Invalid schema identity.
     InvalidSchemaIdentity,
@@ -729,17 +660,11 @@ impl fmt::Display for ModelSignatureError {
                 write!(f, "invalid model signature ports: {error}")
             }
 
-            Self::InvalidSchemaIdentity => {
-                f.write_str("invalid model signature schema identity")
-            }
+            Self::InvalidSchemaIdentity => f.write_str("invalid model signature schema identity"),
 
-            Self::InvalidMetadataKey => {
-                f.write_str("invalid model signature metadata key")
-            }
+            Self::InvalidMetadataKey => f.write_str("invalid model signature metadata key"),
 
-            Self::DuplicateMetadataKey => {
-                f.write_str("duplicate model signature metadata key")
-            }
+            Self::DuplicateMetadataKey => f.write_str("duplicate model signature metadata key"),
         }
     }
 }
@@ -758,9 +683,7 @@ impl Error for ModelSignatureError {
 // ============================================================================
 
 fn validate_text(value: &str) -> Result<(), ()> {
-    if value.trim().is_empty()
-        || value.chars().any(char::is_control)
-    {
+    if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(());
     }
 
@@ -776,16 +699,11 @@ mod tests {
     use super::*;
 
     use crate::ai::model::operations::{
-        ModelOperationPort,
-        ModelOperationPortCardinality,
-        ModelOperationPortDirection,
+        ModelOperationPort, ModelOperationPortCardinality, ModelOperationPortDirection,
         ModelOperationPortId,
     };
 
-    use crate::frontend::semantic::types::ty::{
-        PrimitiveType,
-        SemanticName,
-    };
+    use crate::frontend::semantic::types::ty::{PrimitiveType, SemanticName};
 
     fn name(value: &str) -> SemanticName {
         SemanticName::new(value)
@@ -798,8 +716,7 @@ mod tests {
         ty: SemanticType,
     ) -> ModelOperationPort {
         ModelOperationPort::new(
-            ModelOperationPortId::new(id)
-                .expect("valid port identity"),
+            ModelOperationPortId::new(id).expect("valid port identity"),
             name(port_name),
             direction,
             ty,
@@ -807,9 +724,7 @@ mod tests {
     }
 
     fn float_type() -> SemanticType {
-        SemanticType::Primitive(PrimitiveType::Float {
-            width: None,
-        })
+        SemanticType::Primitive(PrimitiveType::Float { width: None })
     }
 
     struct ExactCompatibility;
@@ -831,11 +746,7 @@ mod tests {
     struct UnknownCompatibility;
 
     impl SemanticTypeCompatibility for UnknownCompatibility {
-        fn is_compatible(
-            &self,
-            _: &SemanticType,
-            _: &SemanticType,
-        ) -> TypeCompatibility {
+        fn is_compatible(&self, _: &SemanticType, _: &SemanticType) -> TypeCompatibility {
             TypeCompatibility::Undetermined
         }
     }
@@ -873,14 +784,12 @@ mod tests {
                     float_type(),
                 ),
             ],
-            vec![
-                port(
-                    "output-a",
-                    "result",
-                    ModelOperationPortDirection::Output,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "output-a",
+                "result",
+                ModelOperationPortDirection::Output,
+                float_type(),
+            )],
         );
 
         assert_eq!(signature.inputs()[0].name, name("first"));
@@ -891,22 +800,18 @@ mod tests {
     #[test]
     fn finds_ports_by_name() {
         let signature = signature(
-            vec![
-                port(
-                    "input",
-                    "features",
-                    ModelOperationPortDirection::Input,
-                    float_type(),
-                ),
-            ],
-            vec![
-                port(
-                    "output",
-                    "result",
-                    ModelOperationPortDirection::Output,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "input",
+                "features",
+                ModelOperationPortDirection::Input,
+                float_type(),
+            )],
+            vec![port(
+                "output",
+                "result",
+                ModelOperationPortDirection::Output,
+                float_type(),
+            )],
         );
 
         assert!(signature.input(&name("features")).is_some());
@@ -919,22 +824,18 @@ mod tests {
     #[test]
     fn rejects_duplicate_port_names() {
         let signature = signature(
-            vec![
-                port(
-                    "input-a",
-                    "value",
-                    ModelOperationPortDirection::Input,
-                    float_type(),
-                ),
-            ],
-            vec![
-                port(
-                    "output-a",
-                    "value",
-                    ModelOperationPortDirection::Output,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "input-a",
+                "value",
+                ModelOperationPortDirection::Input,
+                float_type(),
+            )],
+            vec![port(
+                "output-a",
+                "value",
+                ModelOperationPortDirection::Output,
+                float_type(),
+            )],
         );
 
         assert!(signature.validate().is_err());
@@ -943,14 +844,12 @@ mod tests {
     #[test]
     fn rejects_incorrect_port_direction() {
         let signature = signature(
-            vec![
-                port(
-                    "input",
-                    "features",
-                    ModelOperationPortDirection::Output,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "input",
+                "features",
+                ModelOperationPortDirection::Output,
+                float_type(),
+            )],
             Vec::new(),
         );
 
@@ -959,20 +858,15 @@ mod tests {
 
     #[test]
     fn accepts_structured_canonical_types() {
-        let structured = SemanticType::Tuple(vec![
-            float_type(),
-            float_type(),
-        ]);
+        let structured = SemanticType::Tuple(vec![float_type(), float_type()]);
 
         let signature = signature(
-            vec![
-                port(
-                    "input",
-                    "features",
-                    ModelOperationPortDirection::Input,
-                    structured,
-                ),
-            ],
+            vec![port(
+                "input",
+                "features",
+                ModelOperationPortDirection::Input,
+                structured,
+            )],
             Vec::new(),
         );
 
@@ -999,32 +893,25 @@ mod tests {
     fn accepts_matching_producer_and_receiver() {
         let producer = signature(
             Vec::new(),
-            vec![
-                port(
-                    "output",
-                    "features",
-                    ModelOperationPortDirection::Output,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "output",
+                "features",
+                ModelOperationPortDirection::Output,
+                float_type(),
+            )],
         );
 
         let receiver = signature(
-            vec![
-                port(
-                    "input",
-                    "features",
-                    ModelOperationPortDirection::Input,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "input",
+                "features",
+                ModelOperationPortDirection::Input,
+                float_type(),
+            )],
             Vec::new(),
         );
 
-        let report = producer.can_feed_into(
-            &receiver,
-            &ExactCompatibility,
-        );
+        let report = producer.can_feed_into(&receiver, &ExactCompatibility);
 
         assert!(report.is_compatible());
     }
@@ -1034,21 +921,16 @@ mod tests {
         let producer = signature(Vec::new(), Vec::new());
 
         let receiver = signature(
-            vec![
-                port(
-                    "input",
-                    "features",
-                    ModelOperationPortDirection::Input,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "input",
+                "features",
+                ModelOperationPortDirection::Input,
+                float_type(),
+            )],
             Vec::new(),
         );
 
-        let report = producer.can_feed_into(
-            &receiver,
-            &ExactCompatibility,
-        );
+        let report = producer.can_feed_into(&receiver, &ExactCompatibility);
 
         assert!(!report.is_compatible());
         assert!(report.has_incompatibilities());
@@ -1059,25 +941,18 @@ mod tests {
         let producer = signature(Vec::new(), Vec::new());
 
         let receiver = signature(
-            vec![
-                port(
-                    "input",
-                    "context",
-                    ModelOperationPortDirection::Input,
-                    float_type(),
-                )
-                .with_required(false)
-                .with_cardinality(
-                    ModelOperationPortCardinality::Optional,
-                ),
-            ],
+            vec![port(
+                "input",
+                "context",
+                ModelOperationPortDirection::Input,
+                float_type(),
+            )
+            .with_required(false)
+            .with_cardinality(ModelOperationPortCardinality::Optional)],
             Vec::new(),
         );
 
-        let report = producer.can_feed_into(
-            &receiver,
-            &ExactCompatibility,
-        );
+        let report = producer.can_feed_into(&receiver, &ExactCompatibility);
 
         assert!(report.is_compatible());
     }
@@ -1086,32 +961,25 @@ mod tests {
     fn does_not_treat_unknown_type_compatibility_as_success() {
         let producer = signature(
             Vec::new(),
-            vec![
-                port(
-                    "output",
-                    "features",
-                    ModelOperationPortDirection::Output,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "output",
+                "features",
+                ModelOperationPortDirection::Output,
+                float_type(),
+            )],
         );
 
         let receiver = signature(
-            vec![
-                port(
-                    "input",
-                    "features",
-                    ModelOperationPortDirection::Input,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "input",
+                "features",
+                ModelOperationPortDirection::Input,
+                float_type(),
+            )],
             Vec::new(),
         );
 
-        let report = producer.can_feed_into(
-            &receiver,
-            &UnknownCompatibility,
-        );
+        let report = producer.can_feed_into(&receiver, &UnknownCompatibility);
 
         assert!(!report.is_compatible());
         assert!(report.is_undetermined());
@@ -1122,35 +990,26 @@ mod tests {
     fn rejects_optional_output_for_required_input() {
         let producer = signature(
             Vec::new(),
-            vec![
-                port(
-                    "output",
-                    "features",
-                    ModelOperationPortDirection::Output,
-                    float_type(),
-                )
-                .with_cardinality(
-                    ModelOperationPortCardinality::Optional,
-                ),
-            ],
+            vec![port(
+                "output",
+                "features",
+                ModelOperationPortDirection::Output,
+                float_type(),
+            )
+            .with_cardinality(ModelOperationPortCardinality::Optional)],
         );
 
         let receiver = signature(
-            vec![
-                port(
-                    "input",
-                    "features",
-                    ModelOperationPortDirection::Input,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "input",
+                "features",
+                ModelOperationPortDirection::Input,
+                float_type(),
+            )],
             Vec::new(),
         );
 
-        let report = producer.can_feed_into(
-            &receiver,
-            &ExactCompatibility,
-        );
+        let report = producer.can_feed_into(&receiver, &ExactCompatibility);
 
         assert!(report.has_incompatibilities());
     }
@@ -1180,14 +1039,12 @@ mod tests {
     #[test]
     fn supports_signature_conversion_from_operation_signature() {
         let ports = ModelOperationSignature::new(
-            vec![
-                port(
-                    "input",
-                    "features",
-                    ModelOperationPortDirection::Input,
-                    float_type(),
-                ),
-            ],
+            vec![port(
+                "input",
+                "features",
+                ModelOperationPortDirection::Input,
+                float_type(),
+            )],
             Vec::new(),
         );
 

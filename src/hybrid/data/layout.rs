@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -73,35 +72,28 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::data::values::{CanonicalEntityRef, CanonicalTypeRef};
+use crate::hybrid::errors::{HybridError, HybridErrorCode};
 
 const COMPONENT: &str = "hybrid data layout";
 
 /// Construct a structured layout validation error.
 fn invalid_layout(message: impl Into<String>) -> HybridError {
-    HybridError::new(HybridErrorCode::InvalidRepresentation, message)
-        .in_component(COMPONENT)
+    HybridError::new(HybridErrorCode::InvalidRepresentation, message).in_component(COMPONENT)
 }
 
 /// Construct a structured reference validation error.
 fn invalid_reference(message: impl Into<String>) -> HybridError {
-    HybridError::new(HybridErrorCode::InvalidReference, message)
-        .in_component(COMPONENT)
+    HybridError::new(HybridErrorCode::InvalidReference, message).in_component(COMPONENT)
 }
 
 /// Validate a namespaced metadata identifier.
 ///
 /// Identifiers must be non-empty and must not contain control characters.
 /// No fixed length limit is imposed.
-fn validate_identifier(
-    description: &str,
-    value: &str,
-) -> Result<(), HybridError> {
+fn validate_identifier(description: &str, value: &str) -> Result<(), HybridError> {
     if value.trim().is_empty() {
-        return Err(invalid_layout(format!(
-            "{description} must not be empty"
-        )));
+        return Err(invalid_layout(format!("{description} must not be empty")));
     }
 
     if value.chars().any(char::is_control) {
@@ -133,10 +125,7 @@ struct NamespacedKeyWire {
 
 impl NamespacedKey {
     /// Construct a validated metadata key.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> Result<Self, HybridError> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> Result<Self, HybridError> {
         let key = Self {
             namespace: namespace.into(),
             name: name.into(),
@@ -205,10 +194,7 @@ pub enum DimensionInstruction {
     Constant(u128),
 
     /// Push a symbolic dimension supplied by a canonical authority.
-    Symbol {
-        namespace: String,
-        name: String,
-    },
+    Symbol { namespace: String, name: String },
 
     /// Push a runtime dimension obtained from a canonical entity.
     RuntimeValue(CanonicalEntityRef),
@@ -238,9 +224,7 @@ pub enum DimensionInstruction {
 
 impl DimensionExpr {
     /// Construct and validate a symbolic dimension expression.
-    pub fn new(
-        instructions: Vec<DimensionInstruction>,
-    ) -> Result<Self, HybridError> {
+    pub fn new(instructions: Vec<DimensionInstruction>) -> Result<Self, HybridError> {
         let expression = Self { instructions };
         expression.validate()?;
         Ok(expression)
@@ -284,9 +268,9 @@ impl DimensionExpr {
                 }
 
                 DimensionInstruction::RuntimeValue(reference) => {
-                    reference.validate().map_err(|error| {
-                        error.in_component(COMPONENT)
-                    })?;
+                    reference
+                        .validate()
+                        .map_err(|error| error.in_component(COMPONENT))?;
 
                     depth = depth.checked_add(1).ok_or_else(|| {
                         invalid_layout("dimension expression stack count overflow")
@@ -363,17 +347,13 @@ impl Dimension {
     }
 
     /// Create a symbolic dimension from a validated expression.
-    pub fn symbolic(
-        expression: DimensionExpr,
-    ) -> Result<Self, HybridError> {
+    pub fn symbolic(expression: DimensionExpr) -> Result<Self, HybridError> {
         expression.validate()?;
         Ok(Self::Symbolic(expression))
     }
 
     /// Create a dimension represented by a canonical entity reference.
-    pub fn runtime(
-        reference: CanonicalEntityRef,
-    ) -> Result<Self, HybridError> {
+    pub fn runtime(reference: CanonicalEntityRef) -> Result<Self, HybridError> {
         reference.validate()?;
         Ok(Self::Runtime(reference))
     }
@@ -383,9 +363,9 @@ impl Dimension {
         match self {
             Self::Known(_) => Ok(()),
             Self::Symbolic(expression) => expression.validate(),
-            Self::Runtime(reference) => reference.validate().map_err(|error| {
-                error.in_component(COMPONENT)
-            }),
+            Self::Runtime(reference) => reference
+                .validate()
+                .map_err(|error| error.in_component(COMPONENT)),
         }
     }
 }
@@ -517,15 +497,10 @@ impl DimensionOrder {
     /// Validate this ordering independently of a rank.
     pub fn validate(&self) -> Result<(), HybridError> {
         match self {
-            Self::DomainDefined(reference) => {
-                reference.validate().map_err(|error| {
-                    error.in_component(COMPONENT)
-                })
-            }
-            Self::RowMajor
-            | Self::ColumnMajor
-            | Self::Explicit(_)
-            | Self::Unspecified => Ok(()),
+            Self::DomainDefined(reference) => reference
+                .validate()
+                .map_err(|error| error.in_component(COMPONENT)),
+            Self::RowMajor | Self::ColumnMajor | Self::Explicit(_) | Self::Unspecified => Ok(()),
         }
     }
 
@@ -576,9 +551,7 @@ impl TryFrom<DimensionOrderWire> for DimensionOrder {
             DimensionOrderWire::RowMajor => Self::RowMajor,
             DimensionOrderWire::ColumnMajor => Self::ColumnMajor,
             DimensionOrderWire::Explicit(indices) => Self::Explicit(indices),
-            DimensionOrderWire::DomainDefined(reference) => {
-                Self::DomainDefined(reference)
-            }
+            DimensionOrderWire::DomainDefined(reference) => Self::DomainDefined(reference),
             DimensionOrderWire::Unspecified => Self::Unspecified,
         };
 
@@ -594,18 +567,14 @@ impl TryFrom<DimensionOrderWire> for DimensionOrder {
 #[serde(try_from = "LayoutMappingWire")]
 pub enum LayoutMapping {
     /// A dense representation using the declared dimension order.
-    Dense {
-        order: DimensionOrder,
-    },
+    Dense { order: DimensionOrder },
 
     /// A strided representation.
     ///
     /// Each stride is a symbolic element-step expression. The vector length
     /// must match a statically known rank. Stride units are logical element
     /// steps, not byte addresses.
-    Strided {
-        strides: Vec<DimensionExpr>,
-    },
+    Strided { strides: Vec<DimensionExpr> },
 
     /// A mapping whose meaning is defined by a canonical layout entity.
     Opaque(CanonicalEntityRef),
@@ -616,12 +585,8 @@ pub enum LayoutMapping {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 enum LayoutMappingWire {
-    Dense {
-        order: DimensionOrder,
-    },
-    Strided {
-        strides: Vec<DimensionExpr>,
-    },
+    Dense { order: DimensionOrder },
+    Strided { strides: Vec<DimensionExpr> },
     Opaque(CanonicalEntityRef),
     Unspecified,
 }
@@ -637,9 +602,9 @@ impl LayoutMapping {
                 }
                 Ok(())
             }
-            Self::Opaque(reference) => reference.validate().map_err(|error| {
-                error.in_component(COMPONENT)
-            }),
+            Self::Opaque(reference) => reference
+                .validate()
+                .map_err(|error| error.in_component(COMPONENT)),
             Self::Unspecified => Ok(()),
         }
     }
@@ -721,10 +686,7 @@ impl AlignmentConstraint {
     /// `minimum_bytes` must be non-zero. If `multiple_bytes` is supplied,
     /// it must also be non-zero. The multiple is an additional abstract
     /// constraint; this constructor does not claim a target can satisfy it.
-    pub fn new(
-        minimum_bytes: u128,
-        multiple_bytes: Option<u128>,
-    ) -> Result<Self, HybridError> {
+    pub fn new(minimum_bytes: u128, multiple_bytes: Option<u128>) -> Result<Self, HybridError> {
         let alignment = Self {
             minimum_bytes,
             multiple_bytes,
@@ -900,9 +862,7 @@ impl DataLayout {
     /// The map is ordered to provide deterministic iteration and serialization
     /// when the selected serializer preserves map iteration order.
     #[must_use]
-    pub fn metadata(
-        &self,
-    ) -> &std::collections::BTreeMap<NamespacedKey, String> {
+    pub fn metadata(&self) -> &std::collections::BTreeMap<NamespacedKey, String> {
         &self.metadata
     }
 
@@ -1001,18 +961,12 @@ impl fmt::Display for NamespacedKey {
 mod tests {
     use super::*;
 
-    fn entity(
-        namespace: &str,
-        kind: &str,
-        identifier: &str,
-    ) -> CanonicalEntityRef {
-        CanonicalEntityRef::new(namespace, kind, identifier)
-            .expect("valid test entity reference")
+    fn entity(namespace: &str, kind: &str, identifier: &str) -> CanonicalEntityRef {
+        CanonicalEntityRef::new(namespace, kind, identifier).expect("valid test entity reference")
     }
 
     fn semantic_type() -> CanonicalTypeRef {
-        CanonicalTypeRef::new("semantic", "tensor")
-            .expect("valid test type reference")
+        CanonicalTypeRef::new("semantic", "tensor").expect("valid test type reference")
     }
 
     fn layout_ref() -> CanonicalEntityRef {
@@ -1021,11 +975,8 @@ mod tests {
 
     #[test]
     fn accepts_known_rank_with_dense_mapping() {
-        let rank = RankSpec::known(vec![
-            Dimension::known(4),
-            Dimension::known(8),
-        ])
-        .expect("valid rank");
+        let rank =
+            RankSpec::known(vec![Dimension::known(4), Dimension::known(8)]).expect("valid rank");
 
         let layout = DataLayout::new(
             layout_ref(),
@@ -1035,10 +986,7 @@ mod tests {
             LayoutMapping::Dense {
                 order: DimensionOrder::RowMajor,
             },
-            Some(
-                AlignmentConstraint::new(16, Some(16))
-                    .expect("valid alignment"),
-            ),
+            Some(AlignmentConstraint::new(16, Some(16)).expect("valid alignment")),
             Some(ByteOrder::LittleEndian),
             std::collections::BTreeMap::new(),
         )
@@ -1060,7 +1008,7 @@ mod tests {
         .expect("valid expression");
 
         let rank = RankSpec::known(vec![
-            Dimension::symbolic(expression).expect("valid symbolic dimension"),
+            Dimension::symbolic(expression).expect("valid symbolic dimension")
         ])
         .expect("valid rank");
 
@@ -1113,11 +1061,8 @@ mod tests {
 
     #[test]
     fn rejects_strides_that_do_not_match_known_rank() {
-        let rank = RankSpec::known(vec![
-            Dimension::known(3),
-            Dimension::known(5),
-        ])
-        .expect("valid rank");
+        let rank =
+            RankSpec::known(vec![Dimension::known(3), Dimension::known(5)]).expect("valid rank");
 
         let layout = DataLayout::new(
             layout_ref(),
@@ -1125,12 +1070,8 @@ mod tests {
             None,
             rank,
             LayoutMapping::Strided {
-                strides: vec![
-                    DimensionExpr::new(vec![
-                        DimensionInstruction::Constant(1),
-                    ])
-                    .expect("valid stride"),
-                ],
+                strides: vec![DimensionExpr::new(vec![DimensionInstruction::Constant(1)])
+                    .expect("valid stride")],
             },
             None,
             None,
@@ -1142,10 +1083,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_explicit_dimension_order() {
-        let dimensions = vec![
-            Dimension::known(2),
-            Dimension::known(3),
-        ];
+        let dimensions = vec![Dimension::known(2), Dimension::known(3)];
 
         let order = DimensionOrder::Explicit(vec![0, 0]);
         assert!(order.validate_for_rank(&dimensions).is_err());
@@ -1161,12 +1099,10 @@ mod tests {
 
     #[test]
     fn rejects_explicit_order_with_symbolic_rank() {
-        let expression = DimensionExpr::new(vec![
-            DimensionInstruction::Symbol {
-                namespace: "semantic".to_owned(),
-                name: "rank".to_owned(),
-            },
-        ])
+        let expression = DimensionExpr::new(vec![DimensionInstruction::Symbol {
+            namespace: "semantic".to_owned(),
+            name: "rank".to_owned(),
+        }])
         .expect("valid rank expression");
 
         let layout = DataLayout::new(
@@ -1189,8 +1125,7 @@ mod tests {
     fn rejects_control_characters_in_metadata_values() {
         let mut metadata = std::collections::BTreeMap::new();
         metadata.insert(
-            NamespacedKey::new("domain.example", "format")
-                .expect("valid metadata key"),
+            NamespacedKey::new("domain.example", "format").expect("valid metadata key"),
             "bad\nvalue".to_owned(),
         );
 
@@ -1212,8 +1147,7 @@ mod tests {
     fn accepts_extensible_namespaced_metadata() {
         let mut metadata = std::collections::BTreeMap::new();
         metadata.insert(
-            NamespacedKey::new("future.domain", "layout-policy")
-                .expect("valid metadata key"),
+            NamespacedKey::new("future.domain", "layout-policy").expect("valid metadata key"),
             "symbolic".to_owned(),
         );
 
@@ -1246,8 +1180,7 @@ mod tests {
         )
         .expect("valid layout");
 
-        let other_type = CanonicalTypeRef::new("semantic", "scalar")
-            .expect("valid type reference");
+        let other_type = CanonicalTypeRef::new("semantic", "scalar").expect("valid type reference");
 
         assert!(layout.validate_type_reference(&other_type).is_err());
     }

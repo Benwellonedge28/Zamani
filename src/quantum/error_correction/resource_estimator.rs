@@ -252,9 +252,7 @@ pub enum EstimateError {
     },
 
     /// An estimate cannot be represented by the public estimate type.
-    RepresentationOverflow {
-        field: &'static str,
-    },
+    RepresentationOverflow { field: &'static str },
 
     /// A workload parameter is mathematically invalid.
     InvalidParameter {
@@ -328,16 +326,13 @@ impl From<EstimateError> for QecError {
                 ),
             },
 
-            EstimateError::RepresentationOverflow { field } => {
-                QecError::NumericalFailure {
-                    operation:
-                        super::errors::NumericalOperation::Overflow,
-                    message: format!(
-                        "resource-estimate representation overflow \
+            EstimateError::RepresentationOverflow { field } => QecError::NumericalFailure {
+                operation: super::errors::NumericalOperation::Overflow,
+                message: format!(
+                    "resource-estimate representation overflow \
                          for {field}"
-                    ),
-                }
-            }
+                ),
+            },
 
             EstimateError::InvalidParameter {
                 parameter,
@@ -359,9 +354,7 @@ impl From<EstimateError> for QecError {
                 requested,
                 current: 0,
                 limit: maximum,
-                message: format!(
-                    "resource estimate exceeds {resource} policy"
-                ),
+                message: format!("resource estimate exceeds {resource} policy"),
             },
         }
     }
@@ -380,21 +373,16 @@ impl From<LimitError> for EstimateError {
                 maximum,
             },
 
-            LimitError::ArithmeticOverflow { resource } => {
-                Self::ArithmeticOverflow {
-                    resource,
-                    operation: "canonical limit calculation",
-                }
-            }
+            LimitError::ArithmeticOverflow { resource } => Self::ArithmeticOverflow {
+                resource,
+                operation: "canonical limit calculation",
+            },
 
-            LimitError::InvalidLimit { resource, value } => {
-                Self::InvalidParameter {
-                    parameter: resource.as_str(),
-                    value,
-                    message: "configured limit must be greater than zero"
-                        .to_owned(),
-                }
-            }
+            LimitError::InvalidLimit { resource, value } => Self::InvalidParameter {
+                parameter: resource.as_str(),
+                value,
+                message: "configured limit must be greater than zero".to_owned(),
+            },
 
             LimitError::InconsistentLimits {
                 resource,
@@ -403,20 +391,14 @@ impl From<LimitError> for EstimateError {
             } => Self::InvalidParameter {
                 parameter: resource.as_str(),
                 value: 0,
-                message: format!(
-                    "inconsistent with {related_resource}: {reason}"
-                ),
+                message: format!("inconsistent with {related_resource}: {reason}"),
             },
 
-            LimitError::UnsupportedSchema { found, expected } => {
-                Self::InvalidParameter {
-                    parameter: "limits_schema_version",
-                    value: found as u128,
-                    message: format!(
-                        "unsupported schema; expected {expected}"
-                    ),
-                }
-            }
+            LimitError::UnsupportedSchema { found, expected } => Self::InvalidParameter {
+                parameter: "limits_schema_version",
+                value: found as u128,
+                message: format!("unsupported schema; expected {expected}"),
+            },
         }
     }
 }
@@ -427,38 +409,22 @@ fn resource_kind_from_limit(resource: LimitKind) -> ResourceKind {
         LimitKind::Qubits => ResourceKind::Qubits,
         LimitKind::Stabilizers => ResourceKind::Stabilizers,
         LimitKind::SyndromeEvents => ResourceKind::SyndromeEvents,
-        LimitKind::MeasurementRounds => {
-            ResourceKind::MeasurementRounds
-        }
+        LimitKind::MeasurementRounds => ResourceKind::MeasurementRounds,
         LimitKind::GraphNodes => ResourceKind::GraphNodes,
         LimitKind::GraphEdges => ResourceKind::GraphEdges,
         LimitKind::MemoryBytes => ResourceKind::MemoryBytes,
         LimitKind::DecoderTimeNs => ResourceKind::DecoderTimeNs,
         LimitKind::Parallelism => ResourceKind::Parallelism,
-        LimitKind::CheckpointSizeBytes => {
-            ResourceKind::CheckpointSizeBytes
-        }
+        LimitKind::CheckpointSizeBytes => ResourceKind::CheckpointSizeBytes,
         LimitKind::Partitions => ResourceKind::Partitions,
-        LimitKind::StreamBufferEvents => {
-            ResourceKind::StreamBufferEvents
-        }
-        LimitKind::DecoderIterations => {
-            ResourceKind::DecoderIterations
-        }
-        LimitKind::StabilizerWeight => {
-            ResourceKind::StabilizerWeight
-        }
-        LimitKind::LogicalOperatorWeight => {
-            ResourceKind::LogicalOperatorWeight
-        }
-        LimitKind::QubitsPerPartition => {
-            ResourceKind::QubitsPerPartition
-        }
+        LimitKind::StreamBufferEvents => ResourceKind::StreamBufferEvents,
+        LimitKind::DecoderIterations => ResourceKind::DecoderIterations,
+        LimitKind::StabilizerWeight => ResourceKind::StabilizerWeight,
+        LimitKind::LogicalOperatorWeight => ResourceKind::LogicalOperatorWeight,
+        LimitKind::QubitsPerPartition => ResourceKind::QubitsPerPartition,
         LimitKind::QpuShots => ResourceKind::QpuShots,
         LimitKind::QpuCircuits => ResourceKind::QpuCircuits,
-        LimitKind::VerificationOperations => {
-            ResourceKind::VerificationOperations
-        }
+        LimitKind::VerificationOperations => ResourceKind::VerificationOperations,
     }
 }
 
@@ -466,61 +432,35 @@ fn resource_kind_from_limit(resource: LimitKind) -> ResourceKind {
 /* Safe arithmetic                                                            */
 /* ========================================================================== */
 
-fn checked_add(
-    resource: LimitKind,
-    left: u64,
-    right: u64,
-) -> Result<u64, EstimateError> {
-    left.checked_add(right).ok_or(
-        EstimateError::ArithmeticOverflow {
+fn checked_add(resource: LimitKind, left: u64, right: u64) -> Result<u64, EstimateError> {
+    left.checked_add(right)
+        .ok_or(EstimateError::ArithmeticOverflow {
             resource,
             operation: "addition",
-        },
-    )
+        })
 }
 
-fn checked_mul(
-    resource: LimitKind,
-    left: u64,
-    right: u64,
-) -> Result<u64, EstimateError> {
-    left.checked_mul(right).ok_or(
-        EstimateError::ArithmeticOverflow {
+fn checked_mul(resource: LimitKind, left: u64, right: u64) -> Result<u64, EstimateError> {
+    left.checked_mul(right)
+        .ok_or(EstimateError::ArithmeticOverflow {
             resource,
             operation: "multiplication",
-        },
-    )
+        })
 }
 
-fn checked_square(
-    resource: LimitKind,
-    value: u64,
-) -> Result<u64, EstimateError> {
+fn checked_square(resource: LimitKind, value: u64) -> Result<u64, EstimateError> {
     checked_mul(resource, value, value)
 }
 
-fn checked_usize(
-    field: &'static str,
-    value: u64,
-) -> Result<usize, EstimateError> {
-    usize::try_from(value).map_err(|_| {
-        EstimateError::RepresentationOverflow { field }
-    })
+fn checked_usize(field: &'static str, value: u64) -> Result<usize, EstimateError> {
+    usize::try_from(value).map_err(|_| EstimateError::RepresentationOverflow { field })
 }
 
-fn checked_u64(
-    field: &'static str,
-    value: usize,
-) -> Result<u64, EstimateError> {
-    u64::try_from(value).map_err(|_| {
-        EstimateError::RepresentationOverflow { field }
-    })
+fn checked_u64(field: &'static str, value: usize) -> Result<u64, EstimateError> {
+    u64::try_from(value).map_err(|_| EstimateError::RepresentationOverflow { field })
 }
 
-fn require_positive(
-    parameter: &'static str,
-    value: u128,
-) -> Result<(), EstimateError> {
+fn require_positive(parameter: &'static str, value: u128) -> Result<(), EstimateError> {
     if value == 0 {
         return Err(EstimateError::InvalidParameter {
             parameter,
@@ -580,11 +520,7 @@ pub struct WorkloadDimensions {
 
 impl WorkloadDimensions {
     /// Creates an empty workload with explicit code dimensions.
-    pub fn new(
-        distance: usize,
-        qubits: usize,
-        stabilizers: usize,
-    ) -> Result<Self, EstimateError> {
+    pub fn new(distance: usize, qubits: usize, stabilizers: usize) -> Result<Self, EstimateError> {
         require_positive("distance", distance as u128)?;
         require_positive("qubits", qubits as u128)?;
         require_positive("stabilizers", stabilizers as u128)?;
@@ -607,71 +543,49 @@ impl WorkloadDimensions {
 
     /// Sets measurement rounds.
     #[must_use]
-    pub const fn with_rounds(
-        mut self,
-        rounds: usize,
-    ) -> Self {
+    pub const fn with_rounds(mut self, rounds: usize) -> Self {
         self.rounds = rounds;
         self
     }
 
     /// Sets syndrome-event count.
     #[must_use]
-    pub const fn with_syndrome_events(
-        mut self,
-        events: usize,
-    ) -> Self {
+    pub const fn with_syndrome_events(mut self, events: usize) -> Self {
         self.syndrome_events = events;
         self
     }
 
     /// Sets an explicit decoder-iteration budget.
     #[must_use]
-    pub const fn with_decoder_iterations(
-        mut self,
-        iterations: usize,
-    ) -> Self {
+    pub const fn with_decoder_iterations(mut self, iterations: usize) -> Self {
         self.decoder_iterations = Some(iterations);
         self
     }
 
     /// Sets worker count.
     #[must_use]
-    pub const fn with_workers(
-        mut self,
-        workers: usize,
-    ) -> Self {
+    pub const fn with_workers(mut self, workers: usize) -> Self {
         self.workers = workers;
         self
     }
 
     /// Sets stream-buffer capacity.
     #[must_use]
-    pub const fn with_stream_buffer_events(
-        mut self,
-        events: usize,
-    ) -> Self {
+    pub const fn with_stream_buffer_events(mut self, events: usize) -> Self {
         self.stream_buffer_events = events;
         self
     }
 
     /// Sets partition count.
     #[must_use]
-    pub const fn with_partitions(
-        mut self,
-        partitions: usize,
-    ) -> Self {
+    pub const fn with_partitions(mut self, partitions: usize) -> Self {
         self.partitions = partitions;
         self
     }
 
     /// Sets QPU shot/circuit counts.
     #[must_use]
-    pub const fn with_qpu(
-        mut self,
-        shots: u64,
-        circuits: u64,
-    ) -> Self {
+    pub const fn with_qpu(mut self, shots: u64, circuits: u64) -> Self {
         self.qpu_shots = shots;
         self.qpu_circuits = circuits;
         self
@@ -679,10 +593,7 @@ impl WorkloadDimensions {
 
     /// Sets verification workload.
     #[must_use]
-    pub const fn with_verification_operations(
-        mut self,
-        operations: u64,
-    ) -> Self {
+    pub const fn with_verification_operations(mut self, operations: u64) -> Self {
         self.verification_operations = operations;
         self
     }
@@ -770,54 +681,24 @@ impl ResourceEstimate {
     #[must_use]
     pub fn dominant_resource(&self) -> Option<LimitKind> {
         let dimensions = [
-            (
-                LimitKind::Qubits,
-                self.qubits as u128,
-            ),
-            (
-                LimitKind::Stabilizers,
-                self.stabilizers as u128,
-            ),
-            (
-                LimitKind::SyndromeEvents,
-                self.syndrome_events as u128,
-            ),
-            (
-                LimitKind::GraphNodes,
-                self.graph_nodes as u128,
-            ),
-            (
-                LimitKind::GraphEdges,
-                self.graph_edges as u128,
-            ),
-            (
-                LimitKind::MemoryBytes,
-                self.peak_memory_bytes as u128,
-            ),
+            (LimitKind::Qubits, self.qubits as u128),
+            (LimitKind::Stabilizers, self.stabilizers as u128),
+            (LimitKind::SyndromeEvents, self.syndrome_events as u128),
+            (LimitKind::GraphNodes, self.graph_nodes as u128),
+            (LimitKind::GraphEdges, self.graph_edges as u128),
+            (LimitKind::MemoryBytes, self.peak_memory_bytes as u128),
             (
                 LimitKind::DecoderIterations,
                 self.decoder_iterations as u128,
             ),
-            (
-                LimitKind::Parallelism,
-                self.workers as u128,
-            ),
+            (LimitKind::Parallelism, self.workers as u128),
             (
                 LimitKind::StreamBufferEvents,
                 self.stream_buffer_events as u128,
             ),
-            (
-                LimitKind::Partitions,
-                self.partitions as u128,
-            ),
-            (
-                LimitKind::QpuShots,
-                self.qpu_shots as u128,
-            ),
-            (
-                LimitKind::QpuCircuits,
-                self.qpu_circuits as u128,
-            ),
+            (LimitKind::Partitions, self.partitions as u128),
+            (LimitKind::QpuShots, self.qpu_shots as u128),
+            (LimitKind::QpuCircuits, self.qpu_circuits as u128),
             (
                 LimitKind::VerificationOperations,
                 self.verification_operations as u128,
@@ -828,13 +709,15 @@ impl ResourceEstimate {
             .iter()
             .copied()
             .max_by_key(|(_, value)| *value)
-            .and_then(|(resource, value)| {
-                if value == 0 {
-                    None
-                } else {
-                    Some(resource)
-                }
-            })
+            .and_then(
+                |(resource, value)| {
+                    if value == 0 {
+                        None
+                    } else {
+                        Some(resource)
+                    }
+                },
+            )
     }
 
     /// Returns whether this estimate contains no requested workload.
@@ -867,10 +750,7 @@ impl ResourceEstimate {
     /// Performs complete admission against canonical QEC limits.
     ///
     /// Every relevant dimension is checked independently.
-    pub fn admit(
-        &self,
-        limits: &QecLimits,
-    ) -> Result<(), EstimateError> {
+    pub fn admit(&self, limits: &QecLimits) -> Result<(), EstimateError> {
         limits.validate()?;
 
         limits.validate_code_size(
@@ -880,14 +760,8 @@ impl ResourceEstimate {
         )?;
 
         limits.validate_syndrome(
-            checked_usize(
-                "syndrome_events",
-                self.syndrome_events,
-            )?,
-            checked_usize(
-                "measurement_rounds",
-                self.measurement_rounds,
-            )?,
+            checked_usize("syndrome_events", self.syndrome_events)?,
+            checked_usize("measurement_rounds", self.measurement_rounds)?,
         )?;
 
         limits.validate_graph(
@@ -898,46 +772,31 @@ impl ResourceEstimate {
         limits.validate_memory(self.peak_memory_bytes)?;
 
         limits.validate_decoder_work(
-            checked_usize(
-                "decoder_iterations",
-                self.decoder_iterations,
-            )?,
+            checked_usize("decoder_iterations", self.decoder_iterations)?,
             0,
         )?;
 
-        limits.validate_parallelism(
-            checked_usize("workers", self.workers)?,
-        )?;
+        limits.validate_parallelism(checked_usize("workers", self.workers)?)?;
 
-        limits.validate_stream(
-            checked_usize(
-                "stream_buffer_events",
-                self.stream_buffer_events,
-            )?,
-        )?;
+        limits.validate_stream(checked_usize(
+            "stream_buffer_events",
+            self.stream_buffer_events,
+        )?)?;
 
         limits.validate_partition(
             checked_usize("partitions", self.partitions)?,
             checked_usize("qubits", self.qubits)?,
         )?;
 
-        limits.validate_qpu(
-            self.qpu_shots,
-            self.qpu_circuits,
-        )?;
+        limits.validate_qpu(self.qpu_shots, self.qpu_circuits)?;
 
-        limits.validate_verification(
-            self.verification_operations,
-        )?;
+        limits.validate_verification(self.verification_operations)?;
 
         Ok(())
     }
 
     /// Performs admission and converts the result to canonical `QecError`.
-    pub fn require_admitted(
-        &self,
-        limits: &QecLimits,
-    ) -> QecResult<()> {
+    pub fn require_admitted(&self, limits: &QecLimits) -> QecResult<()> {
         self.admit(limits).map_err(QecError::from)
     }
 }
@@ -1006,33 +865,20 @@ impl Default for ResourceEstimateModel {
         Self {
             bytes_per_qubit: DEFAULT_BYTES_PER_QUBIT,
             bytes_per_stabilizer: DEFAULT_BYTES_PER_STABILIZER,
-            bytes_per_syndrome_event:
-                DEFAULT_BYTES_PER_SYNDROME_EVENT,
-            bytes_per_graph_node:
-                DEFAULT_BYTES_PER_GRAPH_NODE,
-            bytes_per_graph_edge:
-                DEFAULT_BYTES_PER_GRAPH_EDGE,
+            bytes_per_syndrome_event: DEFAULT_BYTES_PER_SYNDROME_EVENT,
+            bytes_per_graph_node: DEFAULT_BYTES_PER_GRAPH_NODE,
+            bytes_per_graph_edge: DEFAULT_BYTES_PER_GRAPH_EDGE,
             bytes_per_worker: DEFAULT_BYTES_PER_WORKER,
-            bytes_per_decoder_event:
-                DEFAULT_BYTES_PER_DECODER_EVENT,
-            bytes_per_stream_event:
-                DEFAULT_BYTES_PER_STREAM_EVENT,
-            bytes_per_partition:
-                DEFAULT_BYTES_PER_PARTITION,
-            bytes_per_distributed_job:
-                DEFAULT_BYTES_PER_DISTRIBUTED_JOB,
-            bytes_per_qpu_shot:
-                DEFAULT_BYTES_PER_QPU_SHOT,
-            bytes_per_verification_operation:
-                DEFAULT_BYTES_PER_VERIFICATION_OPERATION,
-            graph_nodes_per_event:
-                DEFAULT_GRAPH_NODES_PER_DETECTION_EVENT,
-            graph_edges_per_node:
-                DEFAULT_GRAPH_EDGES_PER_NODE,
-            iterations_per_syndrome_event:
-                DEFAULT_ITERATIONS_PER_SYNDROME_EVENT,
-            jobs_per_partition:
-                DEFAULT_JOBS_PER_PARTITION,
+            bytes_per_decoder_event: DEFAULT_BYTES_PER_DECODER_EVENT,
+            bytes_per_stream_event: DEFAULT_BYTES_PER_STREAM_EVENT,
+            bytes_per_partition: DEFAULT_BYTES_PER_PARTITION,
+            bytes_per_distributed_job: DEFAULT_BYTES_PER_DISTRIBUTED_JOB,
+            bytes_per_qpu_shot: DEFAULT_BYTES_PER_QPU_SHOT,
+            bytes_per_verification_operation: DEFAULT_BYTES_PER_VERIFICATION_OPERATION,
+            graph_nodes_per_event: DEFAULT_GRAPH_NODES_PER_DETECTION_EVENT,
+            graph_edges_per_node: DEFAULT_GRAPH_EDGES_PER_NODE,
+            iterations_per_syndrome_event: DEFAULT_ITERATIONS_PER_SYNDROME_EVENT,
+            jobs_per_partition: DEFAULT_JOBS_PER_PARTITION,
         }
     }
 }
@@ -1058,45 +904,31 @@ pub enum SurfaceCodeModel {
     RotatedPlanar,
 
     /// Caller supplies explicit qubit/stabilizer counts.
-    Custom {
-        qubits: usize,
-        stabilizers: usize,
-    },
+    Custom { qubits: usize, stabilizers: usize },
 }
 
 impl SurfaceCodeModel {
     /// Estimates physical qubits and stabilizers.
-    pub fn estimate(
-        self,
-        distance: usize,
-    ) -> Result<(usize, usize), EstimateError> {
+    pub fn estimate(self, distance: usize) -> Result<(usize, usize), EstimateError> {
         require_positive("distance", distance as u128)?;
 
         match self {
             Self::RotatedPlanar => {
-                let d = checked_u64(
-                    "distance",
-                    distance,
-                )?;
+                let d = checked_u64("distance", distance)?;
 
-                let qubits = checked_square(
-                    LimitKind::Qubits,
-                    d,
-                )?;
+                let qubits = checked_square(LimitKind::Qubits, d)?;
 
-                let stabilizers = qubits.checked_sub(1).ok_or(
-                    EstimateError::ArithmeticOverflow {
-                        resource: LimitKind::Stabilizers,
-                        operation: "rotated-planar stabilizer count",
-                    },
-                )?;
+                let stabilizers =
+                    qubits
+                        .checked_sub(1)
+                        .ok_or(EstimateError::ArithmeticOverflow {
+                            resource: LimitKind::Stabilizers,
+                            operation: "rotated-planar stabilizer count",
+                        })?;
 
                 Ok((
                     checked_usize("qubits", qubits)?,
-                    checked_usize(
-                        "stabilizers",
-                        stabilizers,
-                    )?,
+                    checked_usize("stabilizers", stabilizers)?,
                 ))
             }
 
@@ -1104,15 +936,9 @@ impl SurfaceCodeModel {
                 qubits,
                 stabilizers,
             } => {
-                require_positive(
-                    "custom.qubits",
-                    qubits as u128,
-                )?;
+                require_positive("custom.qubits", qubits as u128)?;
 
-                require_positive(
-                    "custom.stabilizers",
-                    stabilizers as u128,
-                )?;
+                require_positive("custom.stabilizers", stabilizers as u128)?;
 
                 Ok((qubits, stabilizers))
             }
@@ -1146,45 +972,28 @@ impl ResourceEstimator {
         Self {
             model: ResourceEstimateModel {
                 bytes_per_qubit: DEFAULT_BYTES_PER_QUBIT,
-                bytes_per_stabilizer:
-                    DEFAULT_BYTES_PER_STABILIZER,
-                bytes_per_syndrome_event:
-                    DEFAULT_BYTES_PER_SYNDROME_EVENT,
-                bytes_per_graph_node:
-                    DEFAULT_BYTES_PER_GRAPH_NODE,
-                bytes_per_graph_edge:
-                    DEFAULT_BYTES_PER_GRAPH_EDGE,
-                bytes_per_worker:
-                    DEFAULT_BYTES_PER_WORKER,
-                bytes_per_decoder_event:
-                    DEFAULT_BYTES_PER_DECODER_EVENT,
-                bytes_per_stream_event:
-                    DEFAULT_BYTES_PER_STREAM_EVENT,
-                bytes_per_partition:
-                    DEFAULT_BYTES_PER_PARTITION,
-                bytes_per_distributed_job:
-                    DEFAULT_BYTES_PER_DISTRIBUTED_JOB,
-                bytes_per_qpu_shot:
-                    DEFAULT_BYTES_PER_QPU_SHOT,
-                bytes_per_verification_operation:
-                    DEFAULT_BYTES_PER_VERIFICATION_OPERATION,
-                graph_nodes_per_event:
-                    DEFAULT_GRAPH_NODES_PER_DETECTION_EVENT,
-                graph_edges_per_node:
-                    DEFAULT_GRAPH_EDGES_PER_NODE,
-                iterations_per_syndrome_event:
-                    DEFAULT_ITERATIONS_PER_SYNDROME_EVENT,
-                jobs_per_partition:
-                    DEFAULT_JOBS_PER_PARTITION,
+                bytes_per_stabilizer: DEFAULT_BYTES_PER_STABILIZER,
+                bytes_per_syndrome_event: DEFAULT_BYTES_PER_SYNDROME_EVENT,
+                bytes_per_graph_node: DEFAULT_BYTES_PER_GRAPH_NODE,
+                bytes_per_graph_edge: DEFAULT_BYTES_PER_GRAPH_EDGE,
+                bytes_per_worker: DEFAULT_BYTES_PER_WORKER,
+                bytes_per_decoder_event: DEFAULT_BYTES_PER_DECODER_EVENT,
+                bytes_per_stream_event: DEFAULT_BYTES_PER_STREAM_EVENT,
+                bytes_per_partition: DEFAULT_BYTES_PER_PARTITION,
+                bytes_per_distributed_job: DEFAULT_BYTES_PER_DISTRIBUTED_JOB,
+                bytes_per_qpu_shot: DEFAULT_BYTES_PER_QPU_SHOT,
+                bytes_per_verification_operation: DEFAULT_BYTES_PER_VERIFICATION_OPERATION,
+                graph_nodes_per_event: DEFAULT_GRAPH_NODES_PER_DETECTION_EVENT,
+                graph_edges_per_node: DEFAULT_GRAPH_EDGES_PER_NODE,
+                iterations_per_syndrome_event: DEFAULT_ITERATIONS_PER_SYNDROME_EVENT,
+                jobs_per_partition: DEFAULT_JOBS_PER_PARTITION,
             },
         }
     }
 
     /// Creates an estimator with explicit coefficients.
     #[must_use]
-    pub const fn with_model(
-        model: ResourceEstimateModel,
-    ) -> Self {
+    pub const fn with_model(model: ResourceEstimateModel) -> Self {
         Self { model }
     }
 
@@ -1199,75 +1008,36 @@ impl ResourceEstimator {
         &self,
         workload: WorkloadDimensions,
     ) -> Result<ResourceEstimate, EstimateError> {
-        require_positive(
-            "distance",
-            workload.distance as u128,
-        )?;
+        require_positive("distance", workload.distance as u128)?;
 
-        require_positive(
-            "qubits",
-            workload.qubits as u128,
-        )?;
+        require_positive("qubits", workload.qubits as u128)?;
 
-        require_positive(
-            "stabilizers",
-            workload.stabilizers as u128,
-        )?;
+        require_positive("stabilizers", workload.stabilizers as u128)?;
 
-        require_positive(
-            "rounds",
-            workload.rounds as u128,
-        )?;
+        require_positive("rounds", workload.rounds as u128)?;
 
-        require_positive(
-            "workers",
-            workload.workers as u128,
-        )?;
+        require_positive("workers", workload.workers as u128)?;
 
         require_positive(
             "stream_buffer_events",
             workload.stream_buffer_events as u128,
         )?;
 
-        require_positive(
-            "partitions",
-            workload.partitions as u128,
-        )?;
+        require_positive("partitions", workload.partitions as u128)?;
 
-        let qubits = checked_u64(
-            "qubits",
-            workload.qubits,
-        )?;
+        let qubits = checked_u64("qubits", workload.qubits)?;
 
-        let stabilizers = checked_u64(
-            "stabilizers",
-            workload.stabilizers,
-        )?;
+        let stabilizers = checked_u64("stabilizers", workload.stabilizers)?;
 
-        let rounds = checked_u64(
-            "measurement_rounds",
-            workload.rounds,
-        )?;
+        let rounds = checked_u64("measurement_rounds", workload.rounds)?;
 
-        let events = checked_u64(
-            "syndrome_events",
-            workload.syndrome_events,
-        )?;
+        let events = checked_u64("syndrome_events", workload.syndrome_events)?;
 
-        let workers = checked_u64(
-            "workers",
-            workload.workers,
-        )?;
+        let workers = checked_u64("workers", workload.workers)?;
 
-        let stream_buffer = checked_u64(
-            "stream_buffer_events",
-            workload.stream_buffer_events,
-        )?;
+        let stream_buffer = checked_u64("stream_buffer_events", workload.stream_buffer_events)?;
 
-        let partitions = checked_u64(
-            "partitions",
-            workload.partitions,
-        )?;
+        let partitions = checked_u64("partitions", workload.partitions)?;
 
         let graph_nodes = checked_mul(
             LimitKind::GraphNodes,
@@ -1288,12 +1058,7 @@ impl ResourceEstimator {
         )?;
 
         let decoder_iterations = match workload.decoder_iterations {
-            Some(iterations) => {
-                checked_u64(
-                    "decoder_iterations",
-                    iterations,
-                )?
-            }
+            Some(iterations) => checked_u64("decoder_iterations", iterations)?,
             None => derived_iterations,
         };
 
@@ -1311,8 +1076,7 @@ impl ResourceEstimator {
         )?;
 
         Ok(ResourceEstimate {
-            schema_version:
-                RESOURCE_ESTIMATE_SCHEMA_VERSION,
+            schema_version: RESOURCE_ESTIMATE_SCHEMA_VERSION,
             qubits,
             stabilizers,
             syndrome_events: events,
@@ -1326,8 +1090,7 @@ impl ResourceEstimator {
             partitions,
             qpu_shots: workload.qpu_shots,
             qpu_circuits: workload.qpu_circuits,
-            verification_operations:
-                workload.verification_operations,
+            verification_operations: workload.verification_operations,
         })
     }
 
@@ -1339,22 +1102,13 @@ impl ResourceEstimator {
         rounds: usize,
         syndrome_events: usize,
     ) -> Result<ResourceEstimate, EstimateError> {
-        let (qubits, stabilizers) =
-            model.estimate(distance)?;
+        let (qubits, stabilizers) = model.estimate(distance)?;
 
-        WorkloadDimensions::new(
-            distance,
-            qubits,
-            stabilizers,
-        )?
-        .with_rounds(rounds)
-        .with_syndrome_events(syndrome_events)
-        .with_decoder_iterations(
-            self.estimate_decoder_iterations(
-                syndrome_events,
-            )?,
-        )
-        .pipe(|workload| self.estimate(workload))
+        WorkloadDimensions::new(distance, qubits, stabilizers)?
+            .with_rounds(rounds)
+            .with_syndrome_events(syndrome_events)
+            .with_decoder_iterations(self.estimate_decoder_iterations(syndrome_events)?)
+            .pipe(|workload| self.estimate(workload))
     }
 
     /// Estimates decoder-only workload.
@@ -1365,20 +1119,11 @@ impl ResourceEstimator {
         &self,
         syndrome_events: usize,
     ) -> Result<ResourceEstimate, EstimateError> {
-        require_positive(
-            "syndrome_events",
-            syndrome_events as u128,
-        )?;
+        require_positive("syndrome_events", syndrome_events as u128)?;
 
-        let events = checked_u64(
-            "syndrome_events",
-            syndrome_events,
-        )?;
+        let events = checked_u64("syndrome_events", syndrome_events)?;
 
-        let iterations =
-            self.estimate_decoder_iterations(
-                syndrome_events,
-            )?;
+        let iterations = self.estimate_decoder_iterations(syndrome_events)?;
 
         let graph_nodes = checked_mul(
             LimitKind::GraphNodes,
@@ -1392,22 +1137,11 @@ impl ResourceEstimator {
             self.model.graph_edges_per_node,
         )?;
 
-        let memory = self.estimate_memory_bytes(
-            0,
-            0,
-            events,
-            graph_nodes,
-            graph_edges,
-            1,
-            events,
-            1,
-            0,
-            0,
-        )?;
+        let memory =
+            self.estimate_memory_bytes(0, 0, events, graph_nodes, graph_edges, 1, events, 1, 0, 0)?;
 
         Ok(ResourceEstimate {
-            schema_version:
-                RESOURCE_ESTIMATE_SCHEMA_VERSION,
+            schema_version: RESOURCE_ESTIMATE_SCHEMA_VERSION,
             qubits: 0,
             stabilizers: 0,
             syndrome_events: events,
@@ -1432,41 +1166,28 @@ impl ResourceEstimator {
         buffer_events: usize,
         workers: usize,
     ) -> Result<ResourceEstimate, EstimateError> {
-        let mut estimate =
-            self.estimate_decoder(syndrome_events)?;
+        let mut estimate = self.estimate_decoder(syndrome_events)?;
 
-        require_positive(
-            "buffer_events",
-            buffer_events as u128,
+        require_positive("buffer_events", buffer_events as u128)?;
+
+        require_positive("workers", workers as u128)?;
+
+        estimate.stream_buffer_events = checked_u64("stream_buffer_events", buffer_events)?;
+
+        estimate.workers = checked_u64("workers", workers)?;
+
+        estimate.peak_memory_bytes = self.estimate_memory_bytes(
+            estimate.qubits,
+            estimate.stabilizers,
+            estimate.syndrome_events,
+            estimate.graph_nodes,
+            estimate.graph_edges,
+            estimate.workers,
+            estimate.stream_buffer_events,
+            estimate.partitions,
+            estimate.qpu_shots,
+            estimate.verification_operations,
         )?;
-
-        require_positive(
-            "workers",
-            workers as u128,
-        )?;
-
-        estimate.stream_buffer_events =
-            checked_u64(
-                "stream_buffer_events",
-                buffer_events,
-            )?;
-
-        estimate.workers =
-            checked_u64("workers", workers)?;
-
-        estimate.peak_memory_bytes =
-            self.estimate_memory_bytes(
-                estimate.qubits,
-                estimate.stabilizers,
-                estimate.syndrome_events,
-                estimate.graph_nodes,
-                estimate.graph_edges,
-                estimate.workers,
-                estimate.stream_buffer_events,
-                estimate.partitions,
-                estimate.qpu_shots,
-                estimate.verification_operations,
-            )?;
 
         Ok(estimate)
     }
@@ -1477,14 +1198,9 @@ impl ResourceEstimator {
         base: WorkloadDimensions,
         partitions: usize,
     ) -> Result<ResourceEstimate, EstimateError> {
-        require_positive(
-            "partitions",
-            partitions as u128,
-        )?;
+        require_positive("partitions", partitions as u128)?;
 
-        let estimate = self.estimate(
-            base.with_partitions(partitions),
-        )?;
+        let estimate = self.estimate(base.with_partitions(partitions))?;
 
         Ok(estimate)
     }
@@ -1496,44 +1212,29 @@ impl ResourceEstimator {
         partitions: usize,
         workers: usize,
     ) -> Result<ResourceEstimate, EstimateError> {
-        require_positive(
-            "partitions",
-            partitions as u128,
-        )?;
+        require_positive("partitions", partitions as u128)?;
 
-        require_positive(
-            "workers",
-            workers as u128,
-        )?;
+        require_positive("workers", workers as u128)?;
 
-        let mut estimate = self.estimate(
-            base
-                .with_partitions(partitions)
-                .with_workers(workers),
-        )?;
+        let mut estimate = self.estimate(base.with_partitions(partitions).with_workers(workers))?;
 
         let jobs = checked_mul(
             LimitKind::Partitions,
-            checked_u64(
-                "partitions",
-                partitions,
-            )?,
+            checked_u64("partitions", partitions)?,
             self.model.jobs_per_partition,
         )?;
 
-        let distributed_memory =
-            checked_mul(
-                LimitKind::MemoryBytes,
-                jobs,
-                self.model.bytes_per_distributed_job,
-            )?;
+        let distributed_memory = checked_mul(
+            LimitKind::MemoryBytes,
+            jobs,
+            self.model.bytes_per_distributed_job,
+        )?;
 
-        estimate.peak_memory_bytes =
-            checked_add(
-                LimitKind::MemoryBytes,
-                estimate.peak_memory_bytes,
-                distributed_memory,
-            )?;
+        estimate.peak_memory_bytes = checked_add(
+            LimitKind::MemoryBytes,
+            estimate.peak_memory_bytes,
+            distributed_memory,
+        )?;
 
         Ok(estimate)
     }
@@ -1547,32 +1248,19 @@ impl ResourceEstimator {
         shots: u64,
         circuits: u64,
     ) -> Result<ResourceEstimate, EstimateError> {
-        require_positive(
-            "shots",
-            shots as u128,
+        require_positive("shots", shots as u128)?;
+
+        require_positive("circuits", circuits as u128)?;
+
+        let mut estimate = self.estimate(base.with_qpu(shots, circuits))?;
+
+        let qpu_memory = checked_mul(LimitKind::MemoryBytes, shots, self.model.bytes_per_qpu_shot)?;
+
+        estimate.peak_memory_bytes = checked_add(
+            LimitKind::MemoryBytes,
+            estimate.peak_memory_bytes,
+            qpu_memory,
         )?;
-
-        require_positive(
-            "circuits",
-            circuits as u128,
-        )?;
-
-        let mut estimate =
-            self.estimate(base.with_qpu(shots, circuits))?;
-
-        let qpu_memory =
-            checked_mul(
-                LimitKind::MemoryBytes,
-                shots,
-                self.model.bytes_per_qpu_shot,
-            )?;
-
-        estimate.peak_memory_bytes =
-            checked_add(
-                LimitKind::MemoryBytes,
-                estimate.peak_memory_bytes,
-                qpu_memory,
-            )?;
 
         Ok(estimate)
     }
@@ -1583,30 +1271,21 @@ impl ResourceEstimator {
         base: WorkloadDimensions,
         operations: u64,
     ) -> Result<ResourceEstimate, EstimateError> {
-        require_positive(
-            "verification_operations",
-            operations as u128,
+        require_positive("verification_operations", operations as u128)?;
+
+        let mut estimate = self.estimate(base.with_verification_operations(operations))?;
+
+        let verification_memory = checked_mul(
+            LimitKind::MemoryBytes,
+            operations,
+            self.model.bytes_per_verification_operation,
         )?;
 
-        let mut estimate = self.estimate(
-            base.with_verification_operations(
-                operations,
-            ),
+        estimate.peak_memory_bytes = checked_add(
+            LimitKind::MemoryBytes,
+            estimate.peak_memory_bytes,
+            verification_memory,
         )?;
-
-        let verification_memory =
-            checked_mul(
-                LimitKind::MemoryBytes,
-                operations,
-                self.model.bytes_per_verification_operation,
-            )?;
-
-        estimate.peak_memory_bytes =
-            checked_add(
-                LimitKind::MemoryBytes,
-                estimate.peak_memory_bytes,
-                verification_memory,
-            )?;
 
         Ok(estimate)
     }
@@ -1616,15 +1295,9 @@ impl ResourceEstimator {
         &self,
         syndrome_events: usize,
     ) -> Result<u64, EstimateError> {
-        require_positive(
-            "syndrome_events",
-            syndrome_events as u128,
-        )?;
+        require_positive("syndrome_events", syndrome_events as u128)?;
 
-        let events = checked_u64(
-            "syndrome_events",
-            syndrome_events,
-        )?;
+        let events = checked_u64("syndrome_events", syndrome_events)?;
 
         checked_mul(
             LimitKind::DecoderIterations,
@@ -1652,11 +1325,7 @@ impl ResourceEstimator {
         total = checked_add(
             LimitKind::MemoryBytes,
             total,
-            checked_mul(
-                LimitKind::MemoryBytes,
-                qubits,
-                self.model.bytes_per_qubit,
-            )?,
+            checked_mul(LimitKind::MemoryBytes, qubits, self.model.bytes_per_qubit)?,
         )?;
 
         total = checked_add(
@@ -1702,11 +1371,7 @@ impl ResourceEstimator {
         total = checked_add(
             LimitKind::MemoryBytes,
             total,
-            checked_mul(
-                LimitKind::MemoryBytes,
-                workers,
-                self.model.bytes_per_worker,
-            )?,
+            checked_mul(LimitKind::MemoryBytes, workers, self.model.bytes_per_worker)?,
         )?;
 
         total = checked_add(
@@ -1775,11 +1440,8 @@ pub fn estimate_surface_code(
 }
 
 /// Estimates decoder resources from syndrome-event count.
-pub fn estimate_decoder(
-    syndrome_events: usize,
-) -> Result<ResourceEstimate, EstimateError> {
-    ResourceEstimator::new()
-        .estimate_decoder(syndrome_events)
+pub fn estimate_decoder(syndrome_events: usize) -> Result<ResourceEstimate, EstimateError> {
+    ResourceEstimator::new().estimate_decoder(syndrome_events)
 }
 
 /// Estimates a workload and immediately checks canonical limits.
@@ -1787,10 +1449,9 @@ pub fn estimate_and_admit(
     workload: WorkloadDimensions,
     limits: &QecLimits,
 ) -> QecResult<ResourceEstimate> {
-    let estimate =
-        ResourceEstimator::new()
-            .estimate(workload)
-            .map_err(QecError::from)?;
+    let estimate = ResourceEstimator::new()
+        .estimate(workload)
+        .map_err(QecError::from)?;
 
     estimate.require_admitted(limits)?;
 
@@ -1804,15 +1465,14 @@ pub fn estimate_surface_code_and_admit(
     syndrome_events: usize,
     limits: &QecLimits,
 ) -> QecResult<ResourceEstimate> {
-    let estimate =
-        ResourceEstimator::new()
-            .estimate_surface_code(
-                SurfaceCodeModel::RotatedPlanar,
-                distance,
-                rounds,
-                syndrome_events,
-            )
-            .map_err(QecError::from)?;
+    let estimate = ResourceEstimator::new()
+        .estimate_surface_code(
+            SurfaceCodeModel::RotatedPlanar,
+            distance,
+            rounds,
+            syndrome_events,
+        )
+        .map_err(QecError::from)?;
 
     estimate.require_admitted(limits)?;
 
@@ -1856,10 +1516,9 @@ mod tests {
 
     #[test]
     fn rotated_surface_code_uses_checked_geometry() {
-        let (qubits, stabilizers) =
-            SurfaceCodeModel::RotatedPlanar
-                .estimate(3)
-                .expect("distance 3 must estimate");
+        let (qubits, stabilizers) = SurfaceCodeModel::RotatedPlanar
+            .estimate(3)
+            .expect("distance 3 must estimate");
 
         assert_eq!(qubits, 9);
         assert_eq!(stabilizers, 8);
@@ -1867,9 +1526,7 @@ mod tests {
 
     #[test]
     fn zero_distance_is_rejected() {
-        let result =
-            SurfaceCodeModel::RotatedPlanar
-                .estimate(0);
+        let result = SurfaceCodeModel::RotatedPlanar.estimate(0);
 
         assert!(matches!(
             result,
@@ -1911,10 +1568,7 @@ mod tests {
             .estimate_decoder(25)
             .expect("estimate must succeed");
 
-        assert_eq!(
-            estimate.decoder_iterations,
-            25
-        );
+        assert_eq!(estimate.decoder_iterations, 25);
     }
 
     #[test]
@@ -1928,78 +1582,54 @@ mod tests {
 
     #[test]
     fn explicit_decoder_iterations_override_default() {
-        let workload =
-            WorkloadDimensions::new(3, 9, 8)
-                .expect("valid workload")
-                .with_rounds(3)
-                .with_syndrome_events(20)
-                .with_decoder_iterations(100);
+        let workload = WorkloadDimensions::new(3, 9, 8)
+            .expect("valid workload")
+            .with_rounds(3)
+            .with_syndrome_events(20)
+            .with_decoder_iterations(100);
 
-        let estimate =
-            ResourceEstimator::new()
-                .estimate(workload)
-                .expect("estimate must succeed");
+        let estimate = ResourceEstimator::new()
+            .estimate(workload)
+            .expect("estimate must succeed");
 
-        assert_eq!(
-            estimate.decoder_iterations,
-            100
-        );
+        assert_eq!(estimate.decoder_iterations, 100);
     }
 
     #[test]
     fn stream_estimate_tracks_buffer() {
-        let estimate =
-            ResourceEstimator::new()
-                .estimate_streaming(
-                    100,
-                    25,
-                    4,
-                )
-                .expect("estimate must succeed");
+        let estimate = ResourceEstimator::new()
+            .estimate_streaming(100, 25, 4)
+            .expect("estimate must succeed");
 
-        assert_eq!(
-            estimate.stream_buffer_events,
-            25
-        );
+        assert_eq!(estimate.stream_buffer_events, 25);
 
         assert_eq!(estimate.workers, 4);
     }
 
     #[test]
     fn partition_estimate_tracks_partitions() {
-        let workload =
-            WorkloadDimensions::new(5, 25, 24)
-                .expect("valid workload")
-                .with_rounds(5)
-                .with_syndrome_events(100);
+        let workload = WorkloadDimensions::new(5, 25, 24)
+            .expect("valid workload")
+            .with_rounds(5)
+            .with_syndrome_events(100);
 
-        let estimate =
-            ResourceEstimator::new()
-                .estimate_partitioned(
-                    workload,
-                    10,
-                )
-                .expect("estimate must succeed");
+        let estimate = ResourceEstimator::new()
+            .estimate_partitioned(workload, 10)
+            .expect("estimate must succeed");
 
         assert_eq!(estimate.partitions, 10);
     }
 
     #[test]
     fn qpu_estimate_tracks_shots_and_circuits() {
-        let workload =
-            WorkloadDimensions::new(3, 9, 8)
-                .expect("valid workload")
-                .with_rounds(3)
-                .with_syndrome_events(20);
+        let workload = WorkloadDimensions::new(3, 9, 8)
+            .expect("valid workload")
+            .with_rounds(3)
+            .with_syndrome_events(20);
 
-        let estimate =
-            ResourceEstimator::new()
-                .estimate_qpu(
-                    workload,
-                    1000,
-                    5,
-                )
-                .expect("estimate must succeed");
+        let estimate = ResourceEstimator::new()
+            .estimate_qpu(workload, 1000, 5)
+            .expect("estimate must succeed");
 
         assert_eq!(estimate.qpu_shots, 1000);
         assert_eq!(estimate.qpu_circuits, 5);
@@ -2007,44 +1637,30 @@ mod tests {
 
     #[test]
     fn verification_estimate_tracks_operations() {
-        let workload =
-            WorkloadDimensions::new(3, 9, 8)
-                .expect("valid workload")
-                .with_rounds(3)
-                .with_syndrome_events(20);
+        let workload = WorkloadDimensions::new(3, 9, 8)
+            .expect("valid workload")
+            .with_rounds(3)
+            .with_syndrome_events(20);
 
-        let estimate =
-            ResourceEstimator::new()
-                .estimate_verification(
-                    workload,
-                    500,
-                )
-                .expect("estimate must succeed");
+        let estimate = ResourceEstimator::new()
+            .estimate_verification(workload, 500)
+            .expect("estimate must succeed");
 
-        assert_eq!(
-            estimate.verification_operations,
-            500
-        );
+        assert_eq!(estimate.verification_operations, 500);
     }
 
     #[test]
     fn admission_uses_canonical_limits() {
         let limits = QecLimits::new();
 
-        let workload =
-            WorkloadDimensions::new(
-                3,
-                9,
-                8,
-            )
+        let workload = WorkloadDimensions::new(3, 9, 8)
             .expect("valid workload")
             .with_rounds(3)
             .with_syndrome_events(20);
 
-        let estimate =
-            ResourceEstimator::new()
-                .estimate(workload)
-                .expect("estimate must succeed");
+        let estimate = ResourceEstimator::new()
+            .estimate(workload)
+            .expect("estimate must succeed");
 
         assert!(estimate.admit(&limits).is_ok());
     }
@@ -2054,18 +1670,11 @@ mod tests {
         let mut limits = QecLimits::new();
         limits.max_qubits = 10;
 
-        let workload =
-            WorkloadDimensions::new(
-                5,
-                25,
-                24,
-            )
-            .expect("valid workload");
+        let workload = WorkloadDimensions::new(5, 25, 24).expect("valid workload");
 
-        let estimate =
-            ResourceEstimator::new()
-                .estimate(workload)
-                .expect("estimate must succeed");
+        let estimate = ResourceEstimator::new()
+            .estimate(workload)
+            .expect("estimate must succeed");
 
         assert!(estimate.admit(&limits).is_err());
     }
@@ -2075,10 +1684,9 @@ mod tests {
         let mut limits = QecLimits::new();
         limits.max_graph_nodes = 10;
 
-        let estimate =
-            ResourceEstimator::new()
-                .estimate_decoder(100)
-                .expect("estimate must succeed");
+        let estimate = ResourceEstimator::new()
+            .estimate_decoder(100)
+            .expect("estimate must succeed");
 
         assert!(estimate.admit(&limits).is_err());
     }
@@ -2088,10 +1696,9 @@ mod tests {
         let mut limits = QecLimits::new();
         limits.max_memory_bytes = 1;
 
-        let estimate =
-            ResourceEstimator::new()
-                .estimate_decoder(100)
-                .expect("estimate must succeed");
+        let estimate = ResourceEstimator::new()
+            .estimate_decoder(100)
+            .expect("estimate must succeed");
 
         assert!(matches!(
             estimate.admit(&limits),
@@ -2109,19 +1716,11 @@ mod tests {
             ..ResourceEstimateModel::default()
         };
 
-        let estimator =
-            ResourceEstimator::with_model(model);
+        let estimator = ResourceEstimator::with_model(model);
 
-        let workload =
-            WorkloadDimensions::new(
-                2,
-                2,
-                1,
-            )
-            .expect("valid workload");
+        let workload = WorkloadDimensions::new(2, 2, 1).expect("valid workload");
 
-        let result =
-            estimator.estimate(workload);
+        let result = estimator.estimate(workload);
 
         assert!(matches!(
             result,
@@ -2134,16 +1733,13 @@ mod tests {
 
     #[test]
     fn empty_estimate_is_empty() {
-        assert!(
-            ResourceEstimate::empty().is_empty()
-        );
+        assert!(ResourceEstimate::empty().is_empty());
     }
 
     #[test]
     fn dominant_resource_is_deterministic() {
         let estimate = ResourceEstimate {
-            schema_version:
-                RESOURCE_ESTIMATE_SCHEMA_VERSION,
+            schema_version: RESOURCE_ESTIMATE_SCHEMA_VERSION,
             qubits: 10,
             stabilizers: 5,
             syndrome_events: 20,
@@ -2160,9 +1756,6 @@ mod tests {
             verification_operations: 0,
         };
 
-        assert_eq!(
-            estimate.dominant_resource(),
-            Some(LimitKind::MemoryBytes)
-        );
+        assert_eq!(estimate.dominant_resource(), Some(LimitKind::MemoryBytes));
     }
 }

@@ -777,10 +777,7 @@ impl MonteCarloConfig {
 
 impl Default for MonteCarloConfig {
     fn default() -> Self {
-        Self::new(
-            ExecutionId::from_u128(0),
-            MonteCarloSeed::new(0),
-        )
+        Self::new(ExecutionId::from_u128(0), MonteCarloSeed::new(0))
     }
 }
 
@@ -795,50 +792,33 @@ pub enum MonteCarloError<E> {
     ZeroSamplesRequested,
 
     /// The requested sample count violates the explicit attempt limit.
-    AttemptLimitExceeded {
-        requested: u128,
-        limit: u128,
-    },
+    AttemptLimitExceeded { requested: u128, limit: u128 },
 
     /// The requested successful-sample count violates the explicit success
     /// limit.
-    SuccessLimitExceeded {
-        requested: u128,
-        limit: u128,
-    },
+    SuccessLimitExceeded { requested: u128, limit: u128 },
 
     /// Execution was cancelled.
     Cancelled,
 
     /// The trial evaluator failed.
-    Trial {
-        sample: SampleIndex,
-        error: E,
-    },
+    Trial { sample: SampleIndex, error: E },
 
     /// The trial evaluator returned NaN or infinity.
-    NonFiniteObservation {
-        sample: SampleIndex,
-        value: f64,
-    },
+    NonFiniteObservation { sample: SampleIndex, value: f64 },
 
     /// The internal sample counter would overflow.
     CounterOverflow,
 
     /// The confidence critical value is invalid.
-    InvalidCriticalValue {
-        value: f64,
-    },
+    InvalidCriticalValue { value: f64 },
 
     /// A confidence interval could not be computed because there are not enough
     /// observations.
     InsufficientSamplesForInterval,
 
     /// The configured failure limit was exceeded.
-    FailureLimitExceeded {
-        failures: u128,
-        limit: u128,
-    },
+    FailureLimitExceeded { failures: u128, limit: u128 },
 }
 
 impl<E: fmt::Display> fmt::Display for MonteCarloError<E> {
@@ -862,12 +842,9 @@ impl<E: fmt::Display> fmt::Display for MonteCarloError<E> {
 
             Self::Cancelled => write!(f, "Monte Carlo execution was cancelled"),
 
-            Self::Trial { sample, error } => write!(
-                f,
-                "Monte Carlo trial {} failed: {}",
-                sample.get(),
-                error
-            ),
+            Self::Trial { sample, error } => {
+                write!(f, "Monte Carlo trial {} failed: {}", sample.get(), error)
+            }
 
             Self::NonFiniteObservation { sample, value } => write!(
                 f,
@@ -880,21 +857,21 @@ impl<E: fmt::Display> fmt::Display for MonteCarloError<E> {
                 write!(f, "Monte Carlo execution counter overflowed")
             }
 
-            Self::InvalidCriticalValue { value } => write!(
-                f,
-                "invalid confidence-interval critical value: {}",
-                value
-            ),
+            Self::InvalidCriticalValue { value } => {
+                write!(f, "invalid confidence-interval critical value: {}", value)
+            }
 
             Self::InsufficientSamplesForInterval => {
-                write!(f, "at least two observations are required for the requested interval")
+                write!(
+                    f,
+                    "at least two observations are required for the requested interval"
+                )
             }
 
             Self::FailureLimitExceeded { failures, limit } => write!(
                 f,
                 "Monte Carlo failure count {} exceeded the configured limit {}",
-                failures,
-                limit
+                failures, limit
             ),
         }
     }
@@ -1063,9 +1040,7 @@ impl OnlineStatistics {
             });
         }
 
-        let mean = self
-            .mean()
-            .ok_or(StatisticsError::InsufficientSamples)?;
+        let mean = self.mean().ok_or(StatisticsError::InsufficientSamples)?;
 
         let standard_error = self
             .standard_error()
@@ -1115,8 +1090,7 @@ impl OnlineStatistics {
 
         self.mean += delta * (right_count / total_count);
 
-        self.m2 += other.m2
-            + delta * delta * (left_count * right_count / total_count);
+        self.m2 += other.m2 + delta * delta * (left_count * right_count / total_count);
 
         self.count = combined_count;
 
@@ -1173,7 +1147,10 @@ impl fmt::Display for StatisticsError {
             }
 
             Self::NumericalFailure => {
-                write!(f, "online statistical accumulation became numerically invalid")
+                write!(
+                    f,
+                    "online statistical accumulation became numerically invalid"
+                )
             }
 
             Self::InsufficientSamples => {
@@ -1261,11 +1238,7 @@ impl MonteCarloResult {
 ///
 /// `splitmix64` is used only as a deterministic seed-mixing function. It is not
 /// used as a cryptographic primitive.
-fn rng_for_sample(
-    seed: MonteCarloSeed,
-    execution_id: ExecutionId,
-    sample: SampleIndex,
-) -> StdRng {
+fn rng_for_sample(seed: MonteCarloSeed, execution_id: ExecutionId, sample: SampleIndex) -> StdRng {
     let mut x = seed.get();
 
     x ^= fold_u128(execution_id.as_u128());
@@ -1332,11 +1305,7 @@ pub trait TrialEvaluator {
     type Error;
 
     /// Executes one logical Monte Carlo trial.
-    fn evaluate(
-        &mut self,
-        sample: SampleIndex,
-        rng: &mut StdRng,
-    ) -> Result<f64, Self::Error>;
+    fn evaluate(&mut self, sample: SampleIndex, rng: &mut StdRng) -> Result<f64, Self::Error>;
 }
 
 /// Blanket implementation for closures.
@@ -1348,11 +1317,7 @@ where
 {
     type Error = E;
 
-    fn evaluate(
-        &mut self,
-        sample: SampleIndex,
-        rng: &mut StdRng,
-    ) -> Result<f64, Self::Error> {
+    fn evaluate(&mut self, sample: SampleIndex, rng: &mut StdRng) -> Result<f64, Self::Error> {
         self(sample, rng)
     }
 }
@@ -1469,28 +1434,18 @@ impl MonteCarloEngine {
                 .checked_add(1)
                 .ok_or(MonteCarloError::CounterOverflow)?;
 
-            let mut rng = rng_for_sample(
-                self.config.seed,
-                self.config.execution_id,
-                sample,
-            );
+            let mut rng = rng_for_sample(self.config.seed, self.config.execution_id, sample);
 
             match evaluator.evaluate(sample, &mut rng) {
                 Ok(value) => {
                     if !value.is_finite() {
-                        return Err(MonteCarloError::NonFiniteObservation {
-                            sample,
-                            value,
-                        });
+                        return Err(MonteCarloError::NonFiniteObservation { sample, value });
                     }
 
                     result
                         .statistics
                         .observe(value)
-                        .map_err(|_| MonteCarloError::NonFiniteObservation {
-                            sample,
-                            value,
-                        })?;
+                        .map_err(|_| MonteCarloError::NonFiniteObservation { sample, value })?;
 
                     result.successes = result
                         .successes
@@ -1512,21 +1467,16 @@ impl MonteCarloEngine {
 
                     match self.config.failure_policy {
                         FailurePolicy::FailFast => {
-                            return Err(MonteCarloError::Trial {
-                                sample,
-                                error,
-                            });
+                            return Err(MonteCarloError::Trial { sample, error });
                         }
 
                         FailurePolicy::Continue => {
                             if let Some(limit) = self.config.limits.max_failures {
                                 if result.failures > limit {
-                                    return Err(
-                                        MonteCarloError::FailureLimitExceeded {
-                                            failures: result.failures,
-                                            limit,
-                                        },
-                                    );
+                                    return Err(MonteCarloError::FailureLimitExceeded {
+                                        failures: result.failures,
+                                        limit,
+                                    });
                                 }
                             }
                         }
@@ -1622,28 +1572,18 @@ impl MonteCarloEngine {
                 .checked_add(1)
                 .ok_or(MonteCarloError::CounterOverflow)?;
 
-            let mut rng = rng_for_sample(
-                self.config.seed,
-                self.config.execution_id,
-                sample,
-            );
+            let mut rng = rng_for_sample(self.config.seed, self.config.execution_id, sample);
 
             match evaluator.evaluate(sample, &mut rng) {
                 Ok(value) => {
                     if !value.is_finite() {
-                        return Err(MonteCarloError::NonFiniteObservation {
-                            sample,
-                            value,
-                        });
+                        return Err(MonteCarloError::NonFiniteObservation { sample, value });
                     }
 
                     result
                         .statistics
                         .observe(value)
-                        .map_err(|_| MonteCarloError::NonFiniteObservation {
-                            sample,
-                            value,
-                        })?;
+                        .map_err(|_| MonteCarloError::NonFiniteObservation { sample, value })?;
 
                     result.successes = result
                         .successes
@@ -1661,21 +1601,16 @@ impl MonteCarloEngine {
 
                     match self.config.failure_policy {
                         FailurePolicy::FailFast => {
-                            return Err(MonteCarloError::Trial {
-                                sample,
-                                error,
-                            });
+                            return Err(MonteCarloError::Trial { sample, error });
                         }
 
                         FailurePolicy::Continue => {
                             if let Some(limit) = self.config.limits.max_failures {
                                 if result.failures > limit {
-                                    return Err(
-                                        MonteCarloError::FailureLimitExceeded {
-                                            failures: result.failures,
-                                            limit,
-                                        },
-                                    );
+                                    return Err(MonteCarloError::FailureLimitExceeded {
+                                        failures: result.failures,
+                                        limit,
+                                    });
                                 }
                             }
                         }
@@ -1799,32 +1734,23 @@ mod tests {
 
     #[test]
     fn deterministic_monte_carlo_execution() {
-        let config = MonteCarloConfig::new(
-            ExecutionId::from_u128(1),
-            MonteCarloSeed::new(1234),
-        );
+        let config = MonteCarloConfig::new(ExecutionId::from_u128(1), MonteCarloSeed::new(1234));
 
         let engine = MonteCarloEngine::new(config);
 
-        let mut evaluator_a =
-            |_sample: SampleIndex, rng: &mut StdRng| -> Result<f64, ()> {
-                use rand::Rng;
-                Ok(rng.gen::<f64>())
-            };
+        let mut evaluator_a = |_sample: SampleIndex, rng: &mut StdRng| -> Result<f64, ()> {
+            use rand::Rng;
+            Ok(rng.gen::<f64>())
+        };
 
-        let mut evaluator_b =
-            |_sample: SampleIndex, rng: &mut StdRng| -> Result<f64, ()> {
-                use rand::Rng;
-                Ok(rng.gen::<f64>())
-            };
+        let mut evaluator_b = |_sample: SampleIndex, rng: &mut StdRng| -> Result<f64, ()> {
+            use rand::Rng;
+            Ok(rng.gen::<f64>())
+        };
 
-        let a = engine
-            .run(1000, &mut evaluator_a, &NeverCancel)
-            .unwrap();
+        let a = engine.run(1000, &mut evaluator_a, &NeverCancel).unwrap();
 
-        let b = engine
-            .run(1000, &mut evaluator_b, &NeverCancel)
-            .unwrap();
+        let b = engine.run(1000, &mut evaluator_b, &NeverCancel).unwrap();
 
         assert_eq!(a.attempts, b.attempts);
         assert_eq!(a.successes, b.successes);
@@ -1834,21 +1760,14 @@ mod tests {
 
     #[test]
     fn execution_can_run_without_materializing_observations() {
-        let config = MonteCarloConfig::new(
-            ExecutionId::from_u128(10),
-            MonteCarloSeed::new(99),
-        );
+        let config = MonteCarloConfig::new(ExecutionId::from_u128(10), MonteCarloSeed::new(99));
 
         let engine = MonteCarloEngine::new(config);
 
         let mut evaluator =
-            |_sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> {
-                Ok(1.0)
-            };
+            |_sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> { Ok(1.0) };
 
-        let result = engine
-            .run(100_000, &mut evaluator, &NeverCancel)
-            .unwrap();
+        let result = engine.run(100_000, &mut evaluator, &NeverCancel).unwrap();
 
         assert_eq!(result.successes, 100_000);
         assert_eq!(result.statistics.mean(), Some(1.0));
@@ -1869,26 +1788,19 @@ mod tests {
             }
         }
 
-        let config = MonteCarloConfig::new(
-            ExecutionId::from_u128(1),
-            MonteCarloSeed::new(1),
-        );
+        let config = MonteCarloConfig::new(ExecutionId::from_u128(1), MonteCarloSeed::new(1));
 
         let engine = MonteCarloEngine::new(config);
 
         let mut evaluator =
-            |_sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> {
-                Ok(1.0)
-            };
+            |_sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> { Ok(1.0) };
 
         let cancellation = CancelAfter {
             calls: std::cell::Cell::new(0),
             limit: 10,
         };
 
-        let result = engine
-            .run(1000, &mut evaluator, &cancellation)
-            .unwrap();
+        let result = engine.run(1000, &mut evaluator, &cancellation).unwrap();
 
         assert!(result.cancelled);
         assert!(result.successes <= 10);
@@ -1896,26 +1808,20 @@ mod tests {
 
     #[test]
     fn failure_policy_can_continue() {
-        let config = MonteCarloConfig::new(
-            ExecutionId::from_u128(1),
-            MonteCarloSeed::new(1),
-        )
-        .with_failure_policy(FailurePolicy::Continue);
+        let config = MonteCarloConfig::new(ExecutionId::from_u128(1), MonteCarloSeed::new(1))
+            .with_failure_policy(FailurePolicy::Continue);
 
         let engine = MonteCarloEngine::new(config);
 
-        let mut evaluator =
-            |sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, &'static str> {
-                if sample.get() % 2 == 0 {
-                    Err("intentional test failure")
-                } else {
-                    Ok(1.0)
-                }
-            };
+        let mut evaluator = |sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, &'static str> {
+            if sample.get() % 2 == 0 {
+                Err("intentional test failure")
+            } else {
+                Ok(1.0)
+            }
+        };
 
-        let result = engine
-            .run(10, &mut evaluator, &NeverCancel)
-            .unwrap();
+        let result = engine.run(10, &mut evaluator, &NeverCancel).unwrap();
 
         assert_eq!(result.attempts, 10);
         assert_eq!(result.failures, 5);
@@ -1925,10 +1831,7 @@ mod tests {
 
     #[test]
     fn failure_policy_can_fail_fast() {
-        let config = MonteCarloConfig::new(
-            ExecutionId::from_u128(1),
-            MonteCarloSeed::new(1),
-        );
+        let config = MonteCarloConfig::new(ExecutionId::from_u128(1), MonteCarloSeed::new(1));
 
         let engine = MonteCarloEngine::new(config);
 
@@ -1939,30 +1842,22 @@ mod tests {
 
         let result = engine.run(10, &mut evaluator, &NeverCancel);
 
-        assert!(matches!(
-            result,
-            Err(MonteCarloError::Trial { .. })
-        ));
+        assert!(matches!(result, Err(MonteCarloError::Trial { .. })));
     }
 
     #[test]
     fn explicit_success_limit_is_enforced() {
-        let config = MonteCarloConfig::new(
-            ExecutionId::from_u128(1),
-            MonteCarloSeed::new(1),
-        )
-        .with_limits(MonteCarloLimits {
-            max_attempts: None,
-            max_successes: Some(10),
-            max_failures: None,
-        });
+        let config = MonteCarloConfig::new(ExecutionId::from_u128(1), MonteCarloSeed::new(1))
+            .with_limits(MonteCarloLimits {
+                max_attempts: None,
+                max_successes: Some(10),
+                max_failures: None,
+            });
 
         let engine = MonteCarloEngine::new(config);
 
         let mut evaluator =
-            |_sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> {
-                Ok(1.0)
-            };
+            |_sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> { Ok(1.0) };
 
         let result = engine.run(11, &mut evaluator, &NeverCancel);
 
@@ -1974,22 +1869,17 @@ mod tests {
 
     #[test]
     fn explicit_attempt_limit_is_enforced() {
-        let config = MonteCarloConfig::new(
-            ExecutionId::from_u128(1),
-            MonteCarloSeed::new(1),
-        )
-        .with_limits(MonteCarloLimits {
-            max_attempts: Some(10),
-            max_successes: None,
-            max_failures: None,
-        });
+        let config = MonteCarloConfig::new(ExecutionId::from_u128(1), MonteCarloSeed::new(1))
+            .with_limits(MonteCarloLimits {
+                max_attempts: Some(10),
+                max_successes: None,
+                max_failures: None,
+            });
 
         let engine = MonteCarloEngine::new(config);
 
         let mut evaluator =
-            |_sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> {
-                Ok(1.0)
-            };
+            |_sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> { Ok(1.0) };
 
         let result = engine.run(11, &mut evaluator, &NeverCancel);
 
@@ -2001,29 +1891,19 @@ mod tests {
 
     #[test]
     fn streaming_callback_receives_successful_observations() {
-        let config = MonteCarloConfig::new(
-            ExecutionId::from_u128(1),
-            MonteCarloSeed::new(1),
-        );
+        let config = MonteCarloConfig::new(ExecutionId::from_u128(1), MonteCarloSeed::new(1));
 
         let engine = MonteCarloEngine::new(config);
 
         let mut evaluator =
-            |sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> {
-                Ok(sample.get() as f64)
-            };
+            |sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> { Ok(sample.get() as f64) };
 
         let mut received = Vec::new();
 
         let result = engine
-            .run_stream(
-                5,
-                &mut evaluator,
-                &NeverCancel,
-                |sample, value| {
-                    received.push((sample.get(), value));
-                },
-            )
+            .run_stream(5, &mut evaluator, &NeverCancel, |sample, value| {
+                received.push((sample.get(), value));
+            })
             .unwrap();
 
         assert_eq!(result.successes, 5);
@@ -2057,10 +1937,7 @@ mod tests {
         assert_eq!(first.count(), all.count());
         assert!((first.mean().unwrap() - all.mean().unwrap()).abs() < 1.0e-12);
         assert!(
-            (first.sample_variance().unwrap()
-                - all.sample_variance().unwrap())
-                .abs()
-                < 1.0e-10
+            (first.sample_variance().unwrap() - all.sample_variance().unwrap()).abs() < 1.0e-10
         );
     }
 
@@ -2074,17 +1951,12 @@ mod tests {
             }
         }
 
-        let config = MonteCarloConfig::new(
-            ExecutionId::from_u128(1),
-            MonteCarloSeed::new(1),
-        );
+        let config = MonteCarloConfig::new(ExecutionId::from_u128(1), MonteCarloSeed::new(1));
 
         let engine = MonteCarloEngine::new(config);
 
         let mut evaluator =
-            |_sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> {
-                Ok(1.0)
-            };
+            |_sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, ()> { Ok(1.0) };
 
         let result = engine
             .run_until_cancelled(&mut evaluator, &ImmediateCancel)

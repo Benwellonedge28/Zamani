@@ -200,20 +200,16 @@ where
 
         let category = classify_item(token);
 
-        let is_package = category.is_none()
-            && grammar.is_package_item_start(token);
+        let is_package = category.is_none() && grammar.is_package_item_start(token);
 
-        let is_extension = category.is_none()
-            && !is_package
-            && grammar.can_parse_extension_item(token);
+        let is_extension =
+            category.is_none() && !is_package && grammar.can_parse_extension_item(token);
 
         (category, is_package, is_extension)
     };
 
     let item = match category {
-        Some(ItemCategory::Documentation) => {
-            grammar.parse_documentation(cursor)?
-        }
+        Some(ItemCategory::Documentation) => grammar.parse_documentation(cursor)?,
         Some(ItemCategory::Attribute) => grammar.parse_attribute(cursor)?,
         Some(ItemCategory::Pragma) => grammar.parse_pragma(cursor)?,
         Some(ItemCategory::Module) => grammar.parse_module(cursor)?,
@@ -242,9 +238,7 @@ where
     if after <= before {
         return Err(ParserError::new(
             ParserErrorKind::NoProgress,
-            cursor
-                .current_span()
-                .unwrap_or_else(|_| empty_span()),
+            cursor.current_span().unwrap_or_else(|_| empty_span()),
             format!(
                 "item grammar returned success without consuming input \
                  (token position {before})"
@@ -267,15 +261,13 @@ fn classify_item(token: &Token<'_>) -> Option<ItemCategory> {
 
     match token.kind() {
         // Annotations are identified by the canonical lexer.
-        TokenKind::Annotation
-        | TokenKind::NanoAnnotation
-        | TokenKind::At => Some(ItemCategory::Attribute),
+        TokenKind::Annotation | TokenKind::NanoAnnotation | TokenKind::At => {
+            Some(ItemCategory::Attribute)
+        }
 
         // Module composition.
         TokenKind::KeywordModule => Some(ItemCategory::Module),
-        TokenKind::KeywordImport | TokenKind::KeywordUse => {
-            Some(ItemCategory::Import)
-        }
+        TokenKind::KeywordImport | TokenKind::KeywordUse => Some(ItemCategory::Import),
         TokenKind::KeywordExport => Some(ItemCategory::Export),
 
         // Shared declaration families.
@@ -366,9 +358,7 @@ fn classify_item(token: &Token<'_>) -> Option<ItemCategory> {
 }
 
 /// Return an unexpected-item diagnostic using the current canonical token.
-fn unexpected_item(
-    cursor: &TokenCursor<'_, '_>,
-) -> ParserError {
+fn unexpected_item(cursor: &TokenCursor<'_, '_>) -> ParserError {
     match cursor.current() {
         Some(token) => ParserError::at_token(
             ParserErrorKind::UnexpectedToken,
@@ -393,9 +383,7 @@ fn unexpected_item(
 /// Documentation is preserved even when the lexer has a dedicated
 /// documentation channel. The lexer remains the sole authority for token
 /// construction and token-channel assignment.
-fn skip_trivia<'tokens, 'src>(
-    cursor: &mut TokenCursor<'tokens, 'src>,
-) -> Result<(), ParserError> {
+fn skip_trivia<'tokens, 'src>(cursor: &mut TokenCursor<'tokens, 'src>) -> Result<(), ParserError> {
     loop {
         let Some(token) = cursor.current() else {
             return Err(ParserError::new(
@@ -405,9 +393,7 @@ fn skip_trivia<'tokens, 'src>(
             ));
         };
 
-        if token.kind() == TokenKind::Eof
-            || token.channel() == TokenChannel::Documentation
-        {
+        if token.kind() == TokenKind::Eof || token.channel() == TokenChannel::Documentation {
             return Ok(());
         }
 

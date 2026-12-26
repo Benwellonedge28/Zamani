@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -42,9 +41,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::frontend::ast::node::expressions::expression::{
-    Expression,
-    ExpressionKind,
-    OperatorRef,
+    Expression, ExpressionKind, OperatorRef,
 };
 use crate::frontend::ast::node::expressions::literal::Literal;
 use crate::frontend::ast::node::node_id::NodeId;
@@ -245,10 +242,7 @@ impl FoldBudget {
     }
 
     /// Check whether another work unit may be consumed.
-    pub fn consume(
-        self,
-        consumed: &mut u64,
-    ) -> Result<(), FoldError> {
+    pub fn consume(self, consumed: &mut u64) -> Result<(), FoldError> {
         if let Some(budget) = self.max_work_units {
             if *consumed >= budget {
                 return Err(FoldError::WorkBudgetExceeded {
@@ -393,28 +387,18 @@ where
             // Therefore this generic entry point cannot decode a literal
             // without the canonical node resolver. It reports deferral rather
             // than guessing a representation or looking up an alternate AST.
-            Ok(FoldOutcome::Deferred(
-                DeferredReason::RequiresDependency,
-            ))
+            Ok(FoldOutcome::Deferred(DeferredReason::RequiresDependency))
         }
 
         ExpressionKind::Unary { operator, operand } => {
             let Some(value) = known_values.get(operand) else {
-                return Ok(FoldOutcome::Deferred(
-                    DeferredReason::RequiresDependency,
-                ));
+                return Ok(FoldOutcome::Deferred(DeferredReason::RequiresDependency));
             };
 
             match value {
-                FoldOutcome::Constant(value) => {
-                    semantics.fold_unary(site, operator, value)
-                }
-                FoldOutcome::NotConstant(reason) => {
-                    Ok(FoldOutcome::NotConstant(reason.clone()))
-                }
-                FoldOutcome::Deferred(reason) => {
-                    Ok(FoldOutcome::Deferred(reason.clone()))
-                }
+                FoldOutcome::Constant(value) => semantics.fold_unary(site, operator, value),
+                FoldOutcome::NotConstant(reason) => Ok(FoldOutcome::NotConstant(reason.clone())),
+                FoldOutcome::Deferred(reason) => Ok(FoldOutcome::Deferred(reason.clone())),
             }
         }
 
@@ -424,15 +408,11 @@ where
             right,
         } => {
             let Some(left_result) = known_values.get(left) else {
-                return Ok(FoldOutcome::Deferred(
-                    DeferredReason::RequiresDependency,
-                ));
+                return Ok(FoldOutcome::Deferred(DeferredReason::RequiresDependency));
             };
 
             let Some(right_result) = known_values.get(right) else {
-                return Ok(FoldOutcome::Deferred(
-                    DeferredReason::RequiresDependency,
-                ));
+                return Ok(FoldOutcome::Deferred(DeferredReason::RequiresDependency));
             };
 
             let left_value = match left_result {

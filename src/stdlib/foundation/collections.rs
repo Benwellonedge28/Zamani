@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -115,14 +114,7 @@ use std::collections::TryReserveError;
 ///
 /// These are Rust standard-library types, not competing Zamani
 /// collection authorities.
-pub use std::collections::{
-    BTreeMap,
-    BTreeSet,
-    BinaryHeap,
-    HashSet,
-    LinkedList,
-    VecDeque,
-};
+pub use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashSet, LinkedList, VecDeque};
 
 // =============================================================================
 // Error model
@@ -190,8 +182,9 @@ impl CollectionError {
     #[must_use]
     pub const fn collection(&self) -> CollectionKind {
         match self {
-            Self::AllocationFailed { collection, .. }
-            | Self::InvalidIndex { collection, .. } => *collection,
+            Self::AllocationFailed { collection, .. } | Self::InvalidIndex { collection, .. } => {
+                *collection
+            }
         }
     }
 
@@ -216,8 +209,7 @@ impl CollectionError {
     pub const fn items_processed(&self) -> Option<usize> {
         match self {
             Self::AllocationFailed {
-                items_processed,
-                ..
+                items_processed, ..
             } => Some(*items_processed),
             Self::InvalidIndex { .. } => None,
         }
@@ -339,18 +331,12 @@ impl<T> List<T> {
     /// Creates an empty list and fallibly reserves capacity.
     ///
     /// Capacity is an allocation request, not a maximum length.
-    pub fn try_with_capacity(
-        capacity: usize,
-    ) -> Result<Self, CollectionError> {
+    pub fn try_with_capacity(capacity: usize) -> Result<Self, CollectionError> {
         let mut elements = Vec::new();
 
-        elements.try_reserve_exact(capacity).map_err(|_| {
-            CollectionError::allocation_failed(
-                CollectionKind::List,
-                capacity,
-                0,
-            )
-        })?;
+        elements
+            .try_reserve_exact(capacity)
+            .map_err(|_| CollectionError::allocation_failed(CollectionKind::List, capacity, 0))?;
 
         Ok(Self { elements })
     }
@@ -365,9 +351,7 @@ impl<T> List<T> {
     ///
     /// If allocation fails, the partially constructed list is dropped.
     /// The error reports how many elements were successfully appended.
-    pub fn try_from_iter<I>(
-        iterator: I,
-    ) -> Result<Self, CollectionError>
+    pub fn try_from_iter<I>(iterator: I) -> Result<Self, CollectionError>
     where
         I: IntoIterator<Item = T>,
     {
@@ -435,34 +419,18 @@ impl<T> List<T> {
     /// Fallibly reserves capacity for at least `additional` elements.
     ///
     /// Existing contents remain unchanged if reservation fails.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), CollectionError> {
-        self.elements.try_reserve(additional).map_err(|_| {
-            CollectionError::allocation_failed(
-                CollectionKind::List,
-                additional,
-                0,
-            )
-        })
+    pub fn try_reserve(&mut self, additional: usize) -> Result<(), CollectionError> {
+        self.elements
+            .try_reserve(additional)
+            .map_err(|_| CollectionError::allocation_failed(CollectionKind::List, additional, 0))
     }
 
     /// Fallibly reserves capacity for at least `additional` elements,
     /// requesting an exact reservation where supported.
-    pub fn try_reserve_exact(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), CollectionError> {
+    pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), CollectionError> {
         self.elements
             .try_reserve_exact(additional)
-            .map_err(|_| {
-                CollectionError::allocation_failed(
-                    CollectionKind::List,
-                    additional,
-                    0,
-                )
-            })
+            .map_err(|_| CollectionError::allocation_failed(CollectionKind::List, additional, 0))
     }
 
     // -------------------------------------------------------------------------
@@ -530,17 +498,10 @@ impl<T> List<T> {
     ///
     /// If additional capacity cannot be reserved, existing contents
     /// remain unchanged. The supplied value is dropped on failure.
-    pub fn try_push(
-        &mut self,
-        value: T,
-    ) -> Result<(), CollectionError> {
-        self.elements.try_reserve(1).map_err(|_| {
-            CollectionError::allocation_failed(
-                CollectionKind::List,
-                1,
-                0,
-            )
-        })?;
+    pub fn try_push(&mut self, value: T) -> Result<(), CollectionError> {
+        self.elements
+            .try_reserve(1)
+            .map_err(|_| CollectionError::allocation_failed(CollectionKind::List, 1, 0))?;
 
         self.elements.push(value);
         Ok(())
@@ -550,11 +511,7 @@ impl<T> List<T> {
     ///
     /// Panics if `index > len()`, following `Vec::insert` semantics.
     /// Use `try_insert` when invalid positions must be reported as errors.
-    pub fn insert(
-        &mut self,
-        index: usize,
-        value: T,
-    ) {
+    pub fn insert(&mut self, index: usize, value: T) {
         self.elements.insert(index, value);
     }
 
@@ -564,11 +521,7 @@ impl<T> List<T> {
     ///
     /// Invalid positions return `CollectionError::InvalidIndex`.
     /// Allocation failure leaves existing contents unchanged.
-    pub fn try_insert(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> Result<(), CollectionError> {
+    pub fn try_insert(&mut self, index: usize, value: T) -> Result<(), CollectionError> {
         let len = self.elements.len();
 
         if index > len {
@@ -580,13 +533,9 @@ impl<T> List<T> {
             ));
         }
 
-        self.elements.try_reserve(1).map_err(|_| {
-            CollectionError::allocation_failed(
-                CollectionKind::List,
-                1,
-                0,
-            )
-        })?;
+        self.elements
+            .try_reserve(1)
+            .map_err(|_| CollectionError::allocation_failed(CollectionKind::List, 1, 0))?;
 
         self.elements.insert(index, value);
         Ok(())
@@ -610,35 +559,22 @@ impl<T> List<T> {
     ///
     /// The returned error reports the number of successfully appended
     /// elements from this operation.
-    pub fn try_extend<I>(
-        &mut self,
-        iterator: I,
-    ) -> Result<(), CollectionError>
+    pub fn try_extend<I>(&mut self, iterator: I) -> Result<(), CollectionError>
     where
         I: IntoIterator<Item = T>,
     {
         let mut iterator = iterator.into_iter();
         let (lower_bound, _) = iterator.size_hint();
 
-        self.elements
-            .try_reserve(lower_bound)
-            .map_err(|_| {
-                CollectionError::allocation_failed(
-                    CollectionKind::List,
-                    lower_bound,
-                    0,
-                )
-            })?;
+        self.elements.try_reserve(lower_bound).map_err(|_| {
+            CollectionError::allocation_failed(CollectionKind::List, lower_bound, 0)
+        })?;
 
         let mut processed = 0usize;
 
         for item in iterator {
             self.elements.try_reserve(1).map_err(|_| {
-                CollectionError::allocation_failed(
-                    CollectionKind::List,
-                    1,
-                    processed,
-                )
+                CollectionError::allocation_failed(CollectionKind::List, 1, processed)
             })?;
 
             self.elements.push(item);
@@ -831,18 +767,12 @@ impl<K, V> Map<K, V> {
     /// Creates an empty map and fallibly reserves capacity.
     ///
     /// Capacity is an allocation request, not a semantic maximum.
-    pub fn try_with_capacity(
-        capacity: usize,
-    ) -> Result<Self, CollectionError> {
+    pub fn try_with_capacity(capacity: usize) -> Result<Self, CollectionError> {
         let mut entries = HashMap::new();
 
-        entries.try_reserve(capacity).map_err(|_| {
-            CollectionError::allocation_failed(
-                CollectionKind::Map,
-                capacity,
-                0,
-            )
-        })?;
+        entries
+            .try_reserve(capacity)
+            .map_err(|_| CollectionError::allocation_failed(CollectionKind::Map, capacity, 0))?;
 
         Ok(Self { entries })
     }
@@ -851,9 +781,7 @@ impl<K, V> Map<K, V> {
     ///
     /// Duplicate keys replace earlier values.
     /// If allocation fails, the partially constructed map is dropped.
-    pub fn try_from_iter<I>(
-        iterator: I,
-    ) -> Result<Self, CollectionError>
+    pub fn try_from_iter<I>(iterator: I) -> Result<Self, CollectionError>
     where
         K: Eq + Hash,
         I: IntoIterator<Item = (K, V)>,
@@ -907,25 +835,15 @@ impl<K, V> Map<K, V> {
     // -------------------------------------------------------------------------
 
     /// Fallibly reserves capacity for at least `additional` entries.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), CollectionError> {
-        self.entries.try_reserve(additional).map_err(|_| {
-            CollectionError::allocation_failed(
-                CollectionKind::Map,
-                additional,
-                0,
-            )
-        })
+    pub fn try_reserve(&mut self, additional: usize) -> Result<(), CollectionError> {
+        self.entries
+            .try_reserve(additional)
+            .map_err(|_| CollectionError::allocation_failed(CollectionKind::Map, additional, 0))
     }
 
     /// Fallibly reserves capacity for at least `additional` entries,
     /// requesting an exact reservation where supported.
-    pub fn try_reserve_exact(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), CollectionError> {
+    pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), CollectionError> {
         // HashMap exposes try_reserve rather than a separate exact-reserve
         // operation. This method preserves a consistent collection API;
         // the implementation uses the allocator strategy provided by
@@ -978,11 +896,7 @@ impl<K, V> Map<K, V> {
     /// Returns the previous value if the key already existed.
     ///
     /// Use `try_insert` when allocation failure must be reported.
-    pub fn insert(
-        &mut self,
-        key: K,
-        value: V,
-    ) -> Option<V>
+    pub fn insert(&mut self, key: K, value: V) -> Option<V>
     where
         K: Eq + Hash,
     {
@@ -995,11 +909,7 @@ impl<K, V> Map<K, V> {
     /// A new key is inserted only after capacity has been reserved.
     ///
     /// Existing entries remain unchanged if reservation fails.
-    pub fn try_insert(
-        &mut self,
-        key: K,
-        value: V,
-    ) -> Result<Option<V>, CollectionError>
+    pub fn try_insert(&mut self, key: K, value: V) -> Result<Option<V>, CollectionError>
     where
         K: Eq + Hash,
     {
@@ -1007,13 +917,9 @@ impl<K, V> Map<K, V> {
             return Ok(Some(core::mem::replace(existing, value)));
         }
 
-        self.entries.try_reserve(1).map_err(|_| {
-            CollectionError::allocation_failed(
-                CollectionKind::Map,
-                1,
-                0,
-            )
-        })?;
+        self.entries
+            .try_reserve(1)
+            .map_err(|_| CollectionError::allocation_failed(CollectionKind::Map, 1, 0))?;
 
         Ok(self.entries.insert(key, value))
     }
@@ -1021,11 +927,7 @@ impl<K, V> Map<K, V> {
     /// Builder-style insertion.
     ///
     /// Returns the map so insertions can be chained.
-    pub fn with(
-        mut self,
-        key: K,
-        value: V,
-    ) -> Self
+    pub fn with(mut self, key: K, value: V) -> Self
     where
         K: Eq + Hash,
     {
@@ -1034,11 +936,7 @@ impl<K, V> Map<K, V> {
     }
 
     /// Fallible builder-style insertion.
-    pub fn try_with(
-        mut self,
-        key: K,
-        value: V,
-    ) -> Result<Self, CollectionError>
+    pub fn try_with(mut self, key: K, value: V) -> Result<Self, CollectionError>
     where
         K: Eq + Hash,
     {
@@ -1064,10 +962,7 @@ impl<K, V> Map<K, V> {
     ///
     /// `items_processed` counts successful input entries, including
     /// replacements of existing keys.
-    pub fn try_extend<I>(
-        &mut self,
-        iterator: I,
-    ) -> Result<(), CollectionError>
+    pub fn try_extend<I>(&mut self, iterator: I) -> Result<(), CollectionError>
     where
         K: Eq + Hash,
         I: IntoIterator<Item = (K, V)>,
@@ -1110,10 +1005,7 @@ impl<K, V> Map<K, V> {
     }
 
     /// Removes an entry and returns its stored key and value.
-    pub fn remove_entry<Q>(
-        &mut self,
-        key: &Q,
-    ) -> Option<(K, V)>
+    pub fn remove_entry<Q>(&mut self, key: &Q) -> Option<(K, V)>
     where
         K: Eq + Hash + Borrow<Q>,
         Q: Eq + Hash + ?Sized,
@@ -1232,12 +1124,7 @@ impl<'a, K, V> IntoIterator for &'a mut Map<K, V> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        CollectionError,
-        CollectionKind,
-        List,
-        Map,
-    };
+    use super::{CollectionError, CollectionKind, List, Map};
 
     use std::collections::HashMap;
 
@@ -1404,11 +1291,7 @@ mod tests {
 
         let mut list = List::new();
 
-        list.try_extend(UnknownUpper {
-            next: 0,
-            end: 100,
-        })
-        .unwrap();
+        list.try_extend(UnknownUpper { next: 0, end: 100 }).unwrap();
 
         assert_eq!(list.len(), 100);
         assert_eq!(list.first(), Some(&0));
@@ -1515,12 +1398,8 @@ mod tests {
     fn map_try_extend_replaces_duplicate_keys() {
         let mut map = Map::new();
 
-        map.try_extend([
-            ("one", 1),
-            ("two", 2),
-            ("one", 3),
-        ])
-        .unwrap();
+        map.try_extend([("one", 1), ("two", 2), ("one", 3)])
+            .unwrap();
 
         assert_eq!(map.len(), 2);
         assert_eq!(map.get("one"), Some(&3));
@@ -1528,11 +1407,7 @@ mod tests {
 
     #[test]
     fn map_try_from_iter_works() {
-        let map = Map::try_from_iter([
-            ("one", 1),
-            ("two", 2),
-        ])
-        .unwrap();
+        let map = Map::try_from_iter([("one", 1), ("two", 2)]).unwrap();
 
         assert_eq!(map.get("one"), Some(&1));
         assert_eq!(map.get("two"), Some(&2));
@@ -1540,9 +1415,7 @@ mod tests {
 
     #[test]
     fn map_supports_builder_insertion() {
-        let map = Map::new()
-            .with("one", 1)
-            .with("two", 2);
+        let map = Map::new().with("one", 1).with("two", 2);
 
         assert_eq!(map.get("one"), Some(&1));
         assert_eq!(map.get("two"), Some(&2));
@@ -1604,10 +1477,7 @@ mod tests {
 
         map.insert(String::from("key"), 7);
 
-        assert_eq!(
-            map.remove_entry("key"),
-            Some((String::from("key"), 7))
-        );
+        assert_eq!(map.remove_entry("key"), Some((String::from("key"), 7)));
     }
 
     #[test]
@@ -1641,23 +1511,13 @@ mod tests {
 
     #[test]
     fn map_iteration_does_not_assume_order() {
-        let map = Map::from_iter([
-            ("c", 3),
-            ("a", 1),
-            ("b", 2),
-        ]);
+        let map = Map::from_iter([("c", 3), ("a", 1), ("b", 2)]);
 
-        let mut pairs: Vec<_> = map
-            .iter()
-            .map(|(key, value)| (*key, *value))
-            .collect();
+        let mut pairs: Vec<_> = map.iter().map(|(key, value)| (*key, *value)).collect();
 
         pairs.sort_unstable();
 
-        assert_eq!(
-            pairs,
-            vec![("a", 1), ("b", 2), ("c", 3)]
-        );
+        assert_eq!(pairs, vec![("a", 1), ("b", 2), ("c", 3)]);
     }
 
     // -------------------------------------------------------------------------
@@ -1666,11 +1526,7 @@ mod tests {
 
     #[test]
     fn allocation_error_exposes_machine_readable_information() {
-        let error = CollectionError::allocation_failed(
-            CollectionKind::Map,
-            8,
-            3,
-        );
+        let error = CollectionError::allocation_failed(CollectionKind::Map, 8, 3);
 
         assert_eq!(error.collection(), CollectionKind::Map);
         assert_eq!(error.requested_additional(), Some(8));
@@ -1682,12 +1538,7 @@ mod tests {
 
     #[test]
     fn invalid_index_is_structured() {
-        let error = CollectionError::invalid_index(
-            CollectionKind::List,
-            7,
-            3,
-            false,
-        );
+        let error = CollectionError::invalid_index(CollectionKind::List, 7, 3, false);
 
         assert_eq!(error.collection(), CollectionKind::List);
         assert_eq!(error.requested_additional(), None);
@@ -1699,11 +1550,7 @@ mod tests {
     fn collection_errors_implement_standard_error() {
         fn accepts_error(_: &dyn std::error::Error) {}
 
-        let error = CollectionError::allocation_failed(
-            CollectionKind::List,
-            1,
-            0,
-        );
+        let error = CollectionError::allocation_failed(CollectionKind::List, 1, 0);
 
         accepts_error(&error);
     }

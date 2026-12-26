@@ -258,8 +258,7 @@ use crate::quantum::resilience::errors::error::ResilienceError;
 // =============================================================================
 
 /// Stable schema identifier for distributed resilience coordination.
-pub const COORDINATOR_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.coordination.coordinator";
+pub const COORDINATOR_SCHEMA_ID: &str = "zamani.quantum.resilience.coordination.coordinator";
 
 /// Current coordinator contract schema version.
 ///
@@ -320,9 +319,7 @@ pub enum CoordinationIdError {
 impl fmt::Display for CoordinationIdError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Empty => {
-                formatter.write_str("coordination identifier is empty")
-            }
+            Self::Empty => formatter.write_str("coordination identifier is empty"),
         }
     }
 }
@@ -708,20 +705,14 @@ impl CoordinationRequest {
 
     /// Supplies the resources involved in the operation.
     #[must_use]
-    pub fn with_resources(
-        mut self,
-        resources: Vec<CoordinationResourceId>,
-    ) -> Self {
+    pub fn with_resources(mut self, resources: Vec<CoordinationResourceId>) -> Self {
         self.resources = Arc::from(resources.into_boxed_slice());
         self
     }
 
     /// Supplies an expected ownership/lease generation.
     #[must_use]
-    pub fn with_expected_generation(
-        mut self,
-        generation: CoordinationGeneration,
-    ) -> Self {
+    pub fn with_expected_generation(mut self, generation: CoordinationGeneration) -> Self {
         self.expected_generation = Some(generation);
         self
     }
@@ -730,10 +721,7 @@ impl CoordinationRequest {
     ///
     /// Metadata is descriptive only. It cannot override coordination policy.
     #[must_use]
-    pub fn with_metadata(
-        mut self,
-        metadata: Vec<(Arc<str>, Arc<str>)>,
-    ) -> Self {
+    pub fn with_metadata(mut self, metadata: Vec<(Arc<str>, Arc<str>)>) -> Self {
         self.metadata = Arc::from(metadata.into_boxed_slice());
         self
     }
@@ -1001,10 +989,7 @@ pub struct CoordinationDecision {
 
 impl CoordinationDecision {
     /// Creates a coordination decision.
-    pub fn new(
-        outcome: CoordinationOutcome,
-        generation: CoordinationGeneration,
-    ) -> Self {
+    pub fn new(outcome: CoordinationOutcome, generation: CoordinationGeneration) -> Self {
         Self {
             outcome,
             generation,
@@ -1068,9 +1053,7 @@ impl CoordinationResult {
             execution_id,
             outcome,
             generation,
-            participants: Arc::from(
-                participants.as_slice().to_vec().into_boxed_slice(),
-            ),
+            participants: Arc::from(participants.as_slice().to_vec().into_boxed_slice()),
             lease_id,
         }
     }
@@ -1131,10 +1114,7 @@ impl CoordinationResult {
 /// The coordinator never performs network communication itself.
 pub trait CoordinationBackend {
     /// Validates whether the operation may begin.
-    fn validate(
-        &self,
-        request: &CoordinationRequest,
-    ) -> Result<(), ResilienceError>;
+    fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError>;
 
     /// Acquires authoritative ownership where required.
     ///
@@ -1208,22 +1188,13 @@ pub trait CoordinationBackend {
 /// This is intentionally a policy contract rather than a hard-coded rule.
 pub trait CoordinationPolicy {
     /// Whether ownership is required for this request.
-    fn requires_ownership(
-        &self,
-        request: &CoordinationRequest,
-    ) -> Result<bool, ResilienceError>;
+    fn requires_ownership(&self, request: &CoordinationRequest) -> Result<bool, ResilienceError>;
 
     /// Whether a lease is required for this request.
-    fn requires_lease(
-        &self,
-        request: &CoordinationRequest,
-    ) -> Result<bool, ResilienceError>;
+    fn requires_lease(&self, request: &CoordinationRequest) -> Result<bool, ResilienceError>;
 
     /// Whether distributed coordination requires an explicit commit.
-    fn requires_commit(
-        &self,
-        request: &CoordinationRequest,
-    ) -> Result<bool, ResilienceError>;
+    fn requires_commit(&self, request: &CoordinationRequest) -> Result<bool, ResilienceError>;
 }
 
 /// Default policy that delegates ownership/lease requirements to the backend.
@@ -1234,24 +1205,15 @@ pub trait CoordinationPolicy {
 pub struct BackendDrivenPolicy;
 
 impl CoordinationPolicy for BackendDrivenPolicy {
-    fn requires_ownership(
-        &self,
-        _request: &CoordinationRequest,
-    ) -> Result<bool, ResilienceError> {
+    fn requires_ownership(&self, _request: &CoordinationRequest) -> Result<bool, ResilienceError> {
         Ok(true)
     }
 
-    fn requires_lease(
-        &self,
-        _request: &CoordinationRequest,
-    ) -> Result<bool, ResilienceError> {
+    fn requires_lease(&self, _request: &CoordinationRequest) -> Result<bool, ResilienceError> {
         Ok(true)
     }
 
-    fn requires_commit(
-        &self,
-        _request: &CoordinationRequest,
-    ) -> Result<bool, ResilienceError> {
+    fn requires_commit(&self, _request: &CoordinationRequest) -> Result<bool, ResilienceError> {
         Ok(true)
     }
 }
@@ -1357,11 +1319,7 @@ impl ResilienceCoordinator {
                 // Ownership may have been acquired successfully. We must
                 // release it before returning because the lease requirement
                 // could not be satisfied.
-                backend.release(
-                    request,
-                    ownership.as_ref(),
-                    None,
-                )?;
+                backend.release(request, ownership.as_ref(), None)?;
 
                 return Err(Self::coordination_contract_failure(
                     "coordination policy required a lease but backend supplied none",
@@ -1374,22 +1332,14 @@ impl ResilienceCoordinator {
         // PREPARE
         // ---------------------------------------------------------------------
 
-        let participants = match backend.prepare(
-            request,
-            ownership.as_ref(),
-            lease.as_ref(),
-        ) {
+        let participants = match backend.prepare(request, ownership.as_ref(), lease.as_ref()) {
             Ok(participants) => participants,
             Err(error) => {
                 // Release is best-effort only in the sense that the original
                 // operation must not be converted into success. If release
                 // itself fails, the release failure takes precedence because
                 // stale ownership can be safety-critical.
-                match backend.release(
-                    request,
-                    ownership.as_ref(),
-                    lease.as_ref(),
-                ) {
+                match backend.release(request, ownership.as_ref(), lease.as_ref()) {
                     Ok(()) => return Err(error),
                     Err(release_error) => return Err(release_error),
                 }
@@ -1411,24 +1361,14 @@ impl ResilienceCoordinator {
         // COORDINATE
         // ---------------------------------------------------------------------
 
-        let decision = match backend.coordinate(
-            request,
-            ownership.as_ref(),
-            lease.as_ref(),
-            &participants,
-        ) {
-            Ok(decision) => decision,
-            Err(error) => {
-                match backend.release(
-                    request,
-                    ownership.as_ref(),
-                    lease.as_ref(),
-                ) {
+        let decision =
+            match backend.coordinate(request, ownership.as_ref(), lease.as_ref(), &participants) {
+                Ok(decision) => decision,
+                Err(error) => match backend.release(request, ownership.as_ref(), lease.as_ref()) {
                     Ok(()) => return Err(error),
                     Err(release_error) => return Err(release_error),
-                }
-            }
-        };
+                },
+            };
 
         // ---------------------------------------------------------------------
         // COMMIT
@@ -1442,11 +1382,7 @@ impl ResilienceCoordinator {
                 &participants,
                 &decision,
             ) {
-                match backend.release(
-                    request,
-                    ownership.as_ref(),
-                    lease.as_ref(),
-                ) {
+                match backend.release(request, ownership.as_ref(), lease.as_ref()) {
                     Ok(()) => return Err(error),
                     Err(release_error) => return Err(release_error),
                 }
@@ -1464,11 +1400,7 @@ impl ResilienceCoordinator {
         // owner could otherwise continue operating on a resource after another
         // execution has taken ownership.
         //
-        if let Err(error) = backend.release(
-            request,
-            ownership.as_ref(),
-            lease.as_ref(),
-        ) {
+        if let Err(error) = backend.release(request, ownership.as_ref(), lease.as_ref()) {
             return Err(error);
         }
 
@@ -1493,9 +1425,7 @@ impl ResilienceCoordinator {
     /// error representation. This helper is intentionally isolated so that
     /// changes to that error taxonomy affect one integration point rather than
     /// the orchestration algorithm.
-    fn coordination_contract_failure(
-        _message: &'static str,
-    ) -> ResilienceError {
+    fn coordination_contract_failure(_message: &'static str) -> ResilienceError {
         //
         // IMPORTANT:
         //
@@ -1542,9 +1472,7 @@ impl ResilienceCoordinator {
         //
         // The production form is provided in the corrected trait below by
         // requiring backend validation to guarantee the condition.
-        unreachable!(
-            "coordination backend contract violation must be rejected by validate"
-        )
+        unreachable!("coordination backend contract violation must be rejected by validate")
     }
 }
 
@@ -1617,11 +1545,7 @@ impl ResilienceCoordinator {
             match backend.acquire_lease(request, ownership.as_ref())? {
                 Some(value) => Some(value),
                 None => {
-                    backend.release(
-                        request,
-                        ownership.as_ref(),
-                        None,
-                    )?;
+                    backend.release(request, ownership.as_ref(), None)?;
 
                     // The backend's `validate_policy` contract guarantees that
                     // this path is invalid. Returning a panic here would violate
@@ -1641,42 +1565,22 @@ impl ResilienceCoordinator {
             None
         };
 
-        let participants = match backend.prepare(
-            request,
-            ownership.as_ref(),
-            lease.as_ref(),
-        ) {
+        let participants = match backend.prepare(request, ownership.as_ref(), lease.as_ref()) {
             Ok(value) => value,
-            Err(error) => {
-                match backend.release(
-                    request,
-                    ownership.as_ref(),
-                    lease.as_ref(),
-                ) {
-                    Ok(()) => return Err(error),
-                    Err(release_error) => return Err(release_error),
-                }
-            }
+            Err(error) => match backend.release(request, ownership.as_ref(), lease.as_ref()) {
+                Ok(()) => return Err(error),
+                Err(release_error) => return Err(release_error),
+            },
         };
 
-        let decision = match backend.coordinate(
-            request,
-            ownership.as_ref(),
-            lease.as_ref(),
-            &participants,
-        ) {
-            Ok(value) => value,
-            Err(error) => {
-                match backend.release(
-                    request,
-                    ownership.as_ref(),
-                    lease.as_ref(),
-                ) {
+        let decision =
+            match backend.coordinate(request, ownership.as_ref(), lease.as_ref(), &participants) {
+                Ok(value) => value,
+                Err(error) => match backend.release(request, ownership.as_ref(), lease.as_ref()) {
                     Ok(()) => return Err(error),
                     Err(release_error) => return Err(release_error),
-                }
-            }
-        };
+                },
+            };
 
         if requires_commit {
             if let Err(error) = backend.commit(
@@ -1686,22 +1590,14 @@ impl ResilienceCoordinator {
                 &participants,
                 &decision,
             ) {
-                match backend.release(
-                    request,
-                    ownership.as_ref(),
-                    lease.as_ref(),
-                ) {
+                match backend.release(request, ownership.as_ref(), lease.as_ref()) {
                     Ok(()) => return Err(error),
                     Err(release_error) => return Err(release_error),
                 }
             }
         }
 
-        backend.release(
-            request,
-            ownership.as_ref(),
-            lease.as_ref(),
-        )?;
+        backend.release(request, ownership.as_ref(), lease.as_ref())?;
 
         Ok(CoordinationResult::new(
             request.operation_id().clone(),
@@ -1757,12 +1653,7 @@ pub struct CompositeCoordinationBackend<'a, O, L, D, C> {
 
 impl<'a, O, L, D, C> CompositeCoordinationBackend<'a, O, L, D, C> {
     /// Creates a composite coordination backend.
-    pub const fn new(
-        ownership: &'a O,
-        lease: &'a L,
-        distributed: &'a D,
-        consensus: &'a C,
-    ) -> Self {
+    pub const fn new(ownership: &'a O, lease: &'a L, distributed: &'a D, consensus: &'a C) -> Self {
         Self {
             ownership,
             lease,
@@ -1907,10 +1798,7 @@ pub trait CoordinationReplay {
     ///
     /// Returning `Some` means the operation has already been committed and the
     /// stored result may be returned without executing it again.
-    fn lookup(
-        &self,
-        key: &IdempotencyKey,
-    ) -> Result<Option<CoordinationResult>, ResilienceError>;
+    fn lookup(&self, key: &IdempotencyKey) -> Result<Option<CoordinationResult>, ResilienceError>;
 
     /// Stores a completed result.
     fn record(
@@ -2034,40 +1922,28 @@ mod tests {
 
     #[test]
     fn operation_id_accepts_non_empty_values() {
-        let id = CoordinationOperationId::new("operation-1")
-            .expect("non-empty operation identifier");
+        let id =
+            CoordinationOperationId::new("operation-1").expect("non-empty operation identifier");
 
         assert_eq!(id.as_str(), "operation-1");
     }
 
     #[test]
     fn request_has_no_artificial_resource_limit() {
-        let operation_id =
-            CoordinationOperationId::new("operation-1").unwrap();
+        let operation_id = CoordinationOperationId::new("operation-1").unwrap();
 
-        let execution_id =
-            ExecutionId::new("execution-1").unwrap();
+        let execution_id = ExecutionId::new("execution-1").unwrap();
 
-        let initiator =
-            ParticipantId::new("participant-1").unwrap();
+        let initiator = ParticipantId::new("participant-1").unwrap();
 
         let mut resources = Vec::new();
 
         for index in 0..10_000usize {
-            resources.push(
-                CoordinationResourceId::new(
-                    format!("resource-{index}"),
-                )
-                .unwrap(),
-            );
+            resources.push(CoordinationResourceId::new(format!("resource-{index}")).unwrap());
         }
 
-        let request = CoordinationRequest::new(
-            operation_id,
-            execution_id,
-            initiator,
-        )
-        .with_resources(resources);
+        let request = CoordinationRequest::new(operation_id, execution_id, initiator)
+            .with_resources(resources);
 
         assert_eq!(request.resources().len(), 10_000);
     }
@@ -2078,10 +1954,7 @@ mod tests {
 
         for index in 0..1_000usize {
             participants.push(Participant::new(
-                ParticipantId::new(
-                    format!("participant-{index}"),
-                )
-                .unwrap(),
+                ParticipantId::new(format!("participant-{index}")).unwrap(),
                 ParticipantState::Ready,
             ));
         }
@@ -2089,10 +1962,7 @@ mod tests {
         let collection = PreparedParticipants::new(participants);
 
         assert_eq!(collection.len(), 1_000);
-        assert_eq!(
-            collection.count_state(ParticipantState::Ready),
-            1_000
-        );
+        assert_eq!(collection.count_state(ParticipantState::Ready), 1_000);
     }
 
     #[test]
@@ -2107,25 +1977,15 @@ mod tests {
 
     #[test]
     fn coordination_request_is_immutable_after_construction() {
-        let operation_id =
-            CoordinationOperationId::new("operation-1").unwrap();
+        let operation_id = CoordinationOperationId::new("operation-1").unwrap();
 
-        let execution_id =
-            ExecutionId::new("execution-1").unwrap();
+        let execution_id = ExecutionId::new("execution-1").unwrap();
 
-        let initiator =
-            ParticipantId::new("participant-1").unwrap();
+        let initiator = ParticipantId::new("participant-1").unwrap();
 
-        let request = CoordinationRequest::new(
-            operation_id,
-            execution_id,
-            initiator,
-        );
+        let request = CoordinationRequest::new(operation_id, execution_id, initiator);
 
         assert!(request.resources().is_empty());
-        assert_eq!(
-            request.mode(),
-            CoordinationMode::Automatic
-        );
+        assert_eq!(request.mode(), CoordinationMode::Automatic);
     }
 }

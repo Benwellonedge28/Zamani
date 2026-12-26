@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -237,12 +236,12 @@ impl LabelInsertError {
 impl fmt::Display for LabelInsertError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.rejected.role() {
-            LabelRole::Primary => formatter.write_str(
-                "cannot insert a second primary diagnostic label",
-            ),
-            LabelRole::Secondary => formatter.write_str(
-                "secondary diagnostic label insertion failed",
-            ),
+            LabelRole::Primary => {
+                formatter.write_str("cannot insert a second primary diagnostic label")
+            }
+            LabelRole::Secondary => {
+                formatter.write_str("secondary diagnostic label insertion failed")
+            }
         }
     }
 }
@@ -279,10 +278,7 @@ impl DiagnosticLabels {
 
     /// Creates a label collection with one primary label.
     #[must_use]
-    pub fn with_primary(
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn with_primary(span: Span, message: impl Into<String>) -> Self {
         Self {
             primary: Some(DiagnosticLabel::primary(span, message)),
             secondary: Vec::new(),
@@ -299,10 +295,7 @@ impl DiagnosticLabels {
     /// Returns [`LabelInsertError`] when inserting a primary label would
     /// violate the single-primary invariant. The rejected label is preserved
     /// in the returned error.
-    pub fn insert(
-        &mut self,
-        label: DiagnosticLabel,
-    ) -> Result<(), LabelInsertError> {
+    pub fn insert(&mut self, label: DiagnosticLabel) -> Result<(), LabelInsertError> {
         match label.role() {
             LabelRole::Primary => {
                 if self.primary.is_some() {
@@ -336,11 +329,7 @@ impl DiagnosticLabels {
     ///
     /// There is no fixed secondary-label count. Any operational retention
     /// budget must be enforced by the diagnostic collection layer.
-    pub fn add_secondary(
-        &mut self,
-        span: Span,
-        message: impl Into<String>,
-    ) {
+    pub fn add_secondary(&mut self, span: Span, message: impl Into<String>) {
         self.secondary
             .push(DiagnosticLabel::secondary(span, message));
     }
@@ -461,10 +450,7 @@ impl Iterator for DiagnosticLabelsIntoIter {
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        let remaining = self
-            .primary
-            .len()
-            .saturating_add(self.secondary.len());
+        let remaining = self.primary.len().saturating_add(self.secondary.len());
 
         (remaining, Some(remaining))
     }
@@ -489,9 +475,7 @@ impl<'a> IntoIterator for &'a DiagnosticLabels {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::ast::node::source::{
-        SourceId, SourceOffset, Span,
-    };
+    use crate::frontend::ast::node::source::{SourceId, SourceOffset, Span};
 
     fn span(source: u64, start: u64, end: u64) -> Span {
         Span::new(
@@ -571,28 +555,21 @@ mod tests {
 
     #[test]
     fn iterator_yields_primary_then_secondary_labels() {
-        let mut labels =
-            DiagnosticLabels::with_primary(span(1, 5, 8), "primary");
+        let mut labels = DiagnosticLabels::with_primary(span(1, 5, 8), "primary");
 
         labels.add_secondary(span(1, 0, 2), "secondary one");
         labels.add_secondary(span(2, 1, 3), "secondary two");
 
-        let messages: Vec<&str> =
-            labels.iter().map(DiagnosticLabel::message).collect();
+        let messages: Vec<&str> = labels.iter().map(DiagnosticLabel::message).collect();
 
-        assert_eq!(
-            messages,
-            ["primary", "secondary one", "secondary two"]
-        );
+        assert_eq!(messages, ["primary", "secondary one", "secondary two"]);
     }
 
     #[test]
     fn inserting_a_second_primary_returns_the_rejected_label() {
-        let mut labels =
-            DiagnosticLabels::with_primary(span(1, 0, 1), "original");
+        let mut labels = DiagnosticLabels::with_primary(span(1, 0, 1), "original");
 
-        let rejected =
-            DiagnosticLabel::primary(span(1, 2, 3), "attempted replacement");
+        let rejected = DiagnosticLabel::primary(span(1, 2, 3), "attempted replacement");
 
         let error = labels
             .insert(rejected.clone())
@@ -608,25 +585,17 @@ mod tests {
 
     #[test]
     fn explicit_replacement_returns_previous_primary() {
-        let mut labels =
-            DiagnosticLabels::with_primary(span(1, 0, 1), "old");
+        let mut labels = DiagnosticLabels::with_primary(span(1, 0, 1), "old");
 
         let previous = labels.replace_primary(span(1, 2, 4), "new");
 
-        assert_eq!(
-            previous.as_ref().map(DiagnosticLabel::message),
-            Some("old")
-        );
-        assert_eq!(
-            labels.primary().map(DiagnosticLabel::message),
-            Some("new")
-        );
+        assert_eq!(previous.as_ref().map(DiagnosticLabel::message), Some("old"));
+        assert_eq!(labels.primary().map(DiagnosticLabel::message), Some("new"));
     }
 
     #[test]
     fn cross_source_labels_are_supported() {
-        let mut labels =
-            DiagnosticLabels::with_primary(span(10, 1, 4), "use site");
+        let mut labels = DiagnosticLabels::with_primary(span(10, 1, 4), "use site");
 
         labels.add_secondary(span(20, 8, 12), "declaration site");
 
@@ -635,17 +604,17 @@ mod tests {
             Some(SourceId::from_raw(10))
         );
         assert_eq!(
-            labels.secondary().first().map(|label| label.span().source()),
+            labels
+                .secondary()
+                .first()
+                .map(|label| label.span().source()),
             Some(SourceId::from_raw(20))
         );
     }
 
     #[test]
     fn zero_width_spans_are_supported() {
-        let point = Span::point(
-            SourceId::from_raw(1),
-            SourceOffset::from_raw(12),
-        );
+        let point = Span::point(SourceId::from_raw(1), SourceOffset::from_raw(12));
 
         let label = DiagnosticLabel::primary(point, "insert here");
 
@@ -663,8 +632,7 @@ mod tests {
 
     #[test]
     fn owned_iteration_matches_borrowed_iteration() {
-        let mut labels =
-            DiagnosticLabels::with_primary(span(1, 0, 1), "p");
+        let mut labels = DiagnosticLabels::with_primary(span(1, 0, 1), "p");
 
         labels.add_secondary(span(1, 1, 2), "s1");
         labels.add_secondary(span(2, 3, 5), "s2");
@@ -686,8 +654,7 @@ mod tests {
 
     #[test]
     fn take_and_clear_operations_keep_collection_consistent() {
-        let mut labels =
-            DiagnosticLabels::with_primary(span(1, 0, 1), "primary");
+        let mut labels = DiagnosticLabels::with_primary(span(1, 0, 1), "primary");
 
         labels.add_secondary(span(1, 1, 2), "secondary");
 
@@ -715,8 +682,7 @@ mod tests {
 
     #[test]
     fn insertion_error_preserves_rejected_label_and_has_message() {
-        let rejected =
-            DiagnosticLabel::primary(span(1, 3, 4), "second primary");
+        let rejected = DiagnosticLabel::primary(span(1, 3, 4), "second primary");
 
         let error = LabelInsertError {
             rejected: rejected.clone(),
@@ -724,15 +690,10 @@ mod tests {
 
         assert_eq!(error.rejected(), &rejected);
         assert_eq!(error.into_rejected(), rejected);
-        assert!(
-            LabelInsertError {
-                rejected: DiagnosticLabel::primary(
-                    span(1, 0, 1),
-                    "duplicate",
-                ),
-            }
-            .to_string()
-            .contains("second primary")
-        );
+        assert!(LabelInsertError {
+            rejected: DiagnosticLabel::primary(span(1, 0, 1), "duplicate",),
+        }
+        .to_string()
+        .contains("second primary"));
     }
 }

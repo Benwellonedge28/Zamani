@@ -481,8 +481,7 @@ use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 /// Stable schema identifier for this integration contract.
-pub const RUNTIME_INTEGRATION_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.integration.runtime";
+pub const RUNTIME_INTEGRATION_SCHEMA_ID: &str = "zamani.quantum.zqn.integration.runtime";
 
 /// Semantic version of the runtime integration contract.
 pub const RUNTIME_INTEGRATION_SCHEMA_VERSION: u16 = 1;
@@ -764,26 +763,14 @@ impl RuntimeLimits {
     /// Validates the limit configuration.
     pub fn validate(&self) -> RuntimeResult<()> {
         let fields = [
-            (
-                self.max_logical_qubits,
-                "max_logical_qubits",
-            ),
-            (
-                self.max_physical_qubits,
-                "max_physical_qubits",
-            ),
-            (
-                self.max_operations,
-                "max_operations",
-            ),
+            (self.max_logical_qubits, "max_logical_qubits"),
+            (self.max_physical_qubits, "max_physical_qubits"),
+            (self.max_operations, "max_operations"),
             (self.max_shots, "max_shots"),
             (self.max_nodes, "max_nodes"),
             (self.max_memory_bytes, "max_memory_bytes"),
             (self.max_work_units, "max_work_units"),
-            (
-                self.max_identifier_bytes,
-                "max_identifier_bytes",
-            ),
+            (self.max_identifier_bytes, "max_identifier_bytes"),
         ];
 
         // Options can only contain non-negative u128 values, so the purpose
@@ -800,11 +787,7 @@ impl RuntimeLimits {
     }
 
     /// Validates one requested amount against a configured limit.
-    pub fn check(
-        &self,
-        resource: RuntimeResourceKind,
-        requested: u128,
-    ) -> RuntimeResult<()> {
+    pub fn check(&self, resource: RuntimeResourceKind, requested: u128) -> RuntimeResult<()> {
         let maximum = match resource {
             RuntimeResourceKind::LogicalQubits => self.max_logical_qubits,
             RuntimeResourceKind::PhysicalQubits => self.max_physical_qubits,
@@ -829,11 +812,7 @@ impl RuntimeLimits {
     }
 
     /// Validates a textual identifier according to this policy.
-    pub fn check_identifier(
-        &self,
-        field: &'static str,
-        value: &str,
-    ) -> RuntimeResult<()> {
+    pub fn check_identifier(&self, field: &'static str, value: &str) -> RuntimeResult<()> {
         if value.is_empty() {
             return Err(RuntimeIntegrationError::EmptyIdentifier { field });
         }
@@ -972,10 +951,7 @@ impl ExecutionMode {
     /// Returns whether approximation is permitted.
     #[must_use]
     pub const fn allows_approximation(self) -> bool {
-        matches!(
-            self,
-            Self::Approximate | Self::Bounded | Self::Statistical
-        )
+        matches!(self, Self::Approximate | Self::Bounded | Self::Statistical)
     }
 }
 
@@ -1010,9 +986,7 @@ impl PrecisionContract {
         match self {
             Self::Exact => Ok(()),
 
-            Self::Approximate { tolerance } => {
-                validate_non_negative_finite(tolerance, "tolerance")
-            }
+            Self::Approximate { tolerance } => validate_non_negative_finite(tolerance, "tolerance"),
 
             Self::Bounded { error_bound } => {
                 validate_non_negative_finite(error_bound, "error_bound")
@@ -1057,20 +1031,11 @@ impl RuntimeResourceBinding {
         physical_qubits: Vec<PhysicalQubitId>,
         operations: Vec<OperationId>,
     ) -> RuntimeResult<Self> {
-        reject_duplicates(
-            &logical_qubits,
-            RuntimeResource::LogicalQubit,
-        )?;
+        reject_duplicates(&logical_qubits, RuntimeResource::LogicalQubit)?;
 
-        reject_duplicates(
-            &physical_qubits,
-            RuntimeResource::PhysicalQubit,
-        )?;
+        reject_duplicates(&physical_qubits, RuntimeResource::PhysicalQubit)?;
 
-        reject_duplicates(
-            &operations,
-            RuntimeResource::Operation,
-        )?;
+        reject_duplicates(&operations, RuntimeResource::Operation)?;
 
         Ok(Self {
             logical_qubits,
@@ -1127,10 +1092,7 @@ impl RuntimeResourceBinding {
             self.physical_qubit_count(),
         )?;
 
-        limits.check(
-            RuntimeResourceKind::Operations,
-            self.operation_count(),
-        )?;
+        limits.check(RuntimeResourceKind::Operations, self.operation_count())?;
 
         Ok(())
     }
@@ -1176,8 +1138,7 @@ impl<'a> RuntimeExecutionContext<'a> {
             });
         }
 
-        if !self.mode.allows_approximation()
-            && !matches!(self.precision, PrecisionContract::Exact)
+        if !self.mode.allows_approximation() && !matches!(self.precision, PrecisionContract::Exact)
         {
             return Err(RuntimeIntegrationError::InvalidContext {
                 reason: "execution mode does not permit the requested precision policy",
@@ -1279,19 +1240,12 @@ impl RuntimeExecutionRequest {
 
         limits.check(RuntimeResourceKind::Shots, self.shots)?;
         limits.check(RuntimeResourceKind::Nodes, self.nodes)?;
-        limits.check(
-            RuntimeResourceKind::WorkUnits,
-            self.work_units,
-        )?;
-        limits.check(
-            RuntimeResourceKind::MemoryBytes,
-            self.memory_bytes,
-        )?;
+        limits.check(RuntimeResourceKind::WorkUnits, self.work_units)?;
+        limits.check(RuntimeResourceKind::MemoryBytes, self.memory_bytes)?;
 
         self.precision.validate()?;
 
-        if self.mode == ExecutionMode::Exact
-            && !matches!(self.precision, PrecisionContract::Exact)
+        if self.mode == ExecutionMode::Exact && !matches!(self.precision, PrecisionContract::Exact)
         {
             return Err(RuntimeIntegrationError::InvalidContext {
                 reason: "exact execution requires PrecisionContract::Exact",
@@ -1328,10 +1282,7 @@ impl RuntimeLifecycle {
     /// Returns whether this is a terminal state.
     #[must_use]
     pub const fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Completed | Self::Cancelled | Self::Failed
-        )
+        matches!(self, Self::Completed | Self::Cancelled | Self::Failed)
     }
 
     /// Returns whether a transition is valid.
@@ -1375,17 +1326,12 @@ impl RuntimeLifecycleTracker {
     }
 
     /// Attempts a lifecycle transition.
-    pub fn transition(
-        &mut self,
-        next: RuntimeLifecycle,
-    ) -> RuntimeResult<()> {
+    pub fn transition(&mut self, next: RuntimeLifecycle) -> RuntimeResult<()> {
         if !self.state.can_transition_to(next) {
-            return Err(
-                RuntimeIntegrationError::InvalidStateTransition {
-                    from: self.state,
-                    to: next,
-                },
-            );
+            return Err(RuntimeIntegrationError::InvalidStateTransition {
+                from: self.state,
+                to: next,
+            });
         }
 
         self.state = next;
@@ -1417,79 +1363,67 @@ pub struct RuntimeAccounting {
 impl RuntimeAccounting {
     /// Adds operation count using checked arithmetic.
     pub fn add_operations(&mut self, value: u128) -> RuntimeResult<()> {
-        self.operations = self
-            .operations
-            .checked_add(value)
-            .ok_or(RuntimeIntegrationError::ArithmeticOverflow {
+        self.operations = self.operations.checked_add(value).ok_or(
+            RuntimeIntegrationError::ArithmeticOverflow {
                 operation: "operation accounting",
-            })?;
+            },
+        )?;
 
         Ok(())
     }
 
     /// Adds shot count using checked arithmetic.
     pub fn add_shots(&mut self, value: u128) -> RuntimeResult<()> {
-        self.shots = self
-            .shots
-            .checked_add(value)
-            .ok_or(RuntimeIntegrationError::ArithmeticOverflow {
-                operation: "shot accounting",
-            })?;
+        self.shots =
+            self.shots
+                .checked_add(value)
+                .ok_or(RuntimeIntegrationError::ArithmeticOverflow {
+                    operation: "shot accounting",
+                })?;
 
         Ok(())
     }
 
     /// Adds work units using checked arithmetic.
     pub fn add_work_units(&mut self, value: u128) -> RuntimeResult<()> {
-        self.work_units = self
-            .work_units
-            .checked_add(value)
-            .ok_or(RuntimeIntegrationError::ArithmeticOverflow {
+        self.work_units = self.work_units.checked_add(value).ok_or(
+            RuntimeIntegrationError::ArithmeticOverflow {
                 operation: "work accounting",
-            })?;
+            },
+        )?;
 
         Ok(())
     }
 
     /// Adds memory usage using checked arithmetic.
     pub fn add_memory_bytes(&mut self, value: u128) -> RuntimeResult<()> {
-        self.memory_bytes = self
-            .memory_bytes
-            .checked_add(value)
-            .ok_or(RuntimeIntegrationError::ArithmeticOverflow {
+        self.memory_bytes = self.memory_bytes.checked_add(value).ok_or(
+            RuntimeIntegrationError::ArithmeticOverflow {
                 operation: "memory accounting",
-            })?;
+            },
+        )?;
 
         Ok(())
     }
 
     /// Adds node usage using checked arithmetic.
     pub fn add_nodes(&mut self, value: u128) -> RuntimeResult<()> {
-        self.nodes = self
-            .nodes
-            .checked_add(value)
-            .ok_or(RuntimeIntegrationError::ArithmeticOverflow {
-                operation: "node accounting",
-            })?;
+        self.nodes =
+            self.nodes
+                .checked_add(value)
+                .ok_or(RuntimeIntegrationError::ArithmeticOverflow {
+                    operation: "node accounting",
+                })?;
 
         Ok(())
     }
 
     /// Validates the accounting against runtime limits.
     pub fn validate(&self, limits: &RuntimeLimits) -> RuntimeResult<()> {
-        limits.check(
-            RuntimeResourceKind::Operations,
-            self.operations,
-        )?;
+        limits.check(RuntimeResourceKind::Operations, self.operations)?;
         limits.check(RuntimeResourceKind::Shots, self.shots)?;
-        limits.check(
-            RuntimeResourceKind::WorkUnits,
-            self.work_units,
-        )?;
-        limits.check(
-            RuntimeResourceKind::MemoryBytes,
-            self.memory_bytes,
-        )?;
+        limits.check(RuntimeResourceKind::WorkUnits, self.work_units)?;
+        limits.check(RuntimeResourceKind::MemoryBytes, self.memory_bytes)?;
         limits.check(RuntimeResourceKind::Nodes, self.nodes)?;
 
         Ok(())
@@ -1537,10 +1471,7 @@ pub struct RuntimeExecutionOutcome {
 
 impl RuntimeExecutionOutcome {
     /// Constructs a successful outcome.
-    pub fn completed(
-        identity: ExecutionIdentity,
-        accounting: RuntimeAccounting,
-    ) -> Self {
+    pub fn completed(identity: ExecutionIdentity, accounting: RuntimeAccounting) -> Self {
         let execution_fingerprint = identity.fingerprint();
 
         Self {
@@ -1554,10 +1485,7 @@ impl RuntimeExecutionOutcome {
     }
 
     /// Constructs a cancelled outcome.
-    pub fn cancelled(
-        identity: ExecutionIdentity,
-        accounting: RuntimeAccounting,
-    ) -> Self {
+    pub fn cancelled(identity: ExecutionIdentity, accounting: RuntimeAccounting) -> Self {
         let execution_fingerprint = identity.fingerprint();
 
         Self {
@@ -1571,10 +1499,7 @@ impl RuntimeExecutionOutcome {
     }
 
     /// Constructs a failed outcome.
-    pub fn failed(
-        identity: ExecutionIdentity,
-        accounting: RuntimeAccounting,
-    ) -> Self {
+    pub fn failed(identity: ExecutionIdentity, accounting: RuntimeAccounting) -> Self {
         let execution_fingerprint = identity.fingerprint();
 
         Self {
@@ -1606,10 +1531,7 @@ impl RuntimeExecutionOutcome {
         observation_id: String,
         limits: &RuntimeLimits,
     ) -> RuntimeResult<()> {
-        limits.check_identifier(
-            "observation_id",
-            &observation_id,
-        )?;
+        limits.check_identifier("observation_id", &observation_id)?;
         self.observation_id = Some(observation_id);
         Ok(())
     }
@@ -1676,21 +1598,14 @@ impl RuntimeCapabilities {
     }
 
     /// Validates a request against the declared capabilities.
-    pub fn validate_request(
-        &self,
-        request: &RuntimeExecutionRequest,
-    ) -> RuntimeResult<()> {
-        if !self.logical_resources
-            && !request.resources.logical_qubits().is_empty()
-        {
+    pub fn validate_request(&self, request: &RuntimeExecutionRequest) -> RuntimeResult<()> {
+        if !self.logical_resources && !request.resources.logical_qubits().is_empty() {
             return Err(RuntimeIntegrationError::Unsupported {
                 reason: "runtime does not support logical quantum resources",
             });
         }
 
-        if !self.physical_resources
-            && !request.resources.physical_qubits().is_empty()
-        {
+        if !self.physical_resources && !request.resources.physical_qubits().is_empty() {
             return Err(RuntimeIntegrationError::Unsupported {
                 reason: "runtime does not support physical quantum resources",
             });
@@ -1702,9 +1617,7 @@ impl RuntimeCapabilities {
             });
         }
 
-        if request.mode == ExecutionMode::Exact
-            && !self.exact_execution
-        {
+        if request.mode == ExecutionMode::Exact && !self.exact_execution {
             return Err(RuntimeIntegrationError::Unsupported {
                 reason: "runtime does not support exact execution",
             });
@@ -1763,10 +1676,7 @@ pub struct RuntimeDescriptor {
 
 impl RuntimeDescriptor {
     /// Validates descriptor identifiers.
-    pub fn validate(
-        &self,
-        limits: &RuntimeLimits,
-    ) -> RuntimeResult<()> {
+    pub fn validate(&self, limits: &RuntimeLimits) -> RuntimeResult<()> {
         limits.check_identifier("runtime_id", &self.runtime_id)?;
         limits.check_identifier("runtime_version", &self.version)?;
 
@@ -1796,9 +1706,7 @@ pub trait RuntimeAdapter: Send + Sync {
         let descriptor = self.descriptor()?;
 
         descriptor.validate(&context.limits)?;
-        descriptor
-            .capabilities
-            .validate_request(request)?;
+        descriptor.capabilities.validate_request(request)?;
 
         Ok(())
     }
@@ -1884,11 +1792,9 @@ struct StableHasher128 {
 }
 
 impl StableHasher128 {
-    const OFFSET: u128 =
-        0x6c62272e07bb014262b821756295c58d;
+    const OFFSET: u128 = 0x6c62272e07bb014262b821756295c58d;
 
-    const PRIME: u128 =
-        0x0000000001000000000000000000013b;
+    const PRIME: u128 = 0x0000000001000000000000000000013b;
 
     #[must_use]
     const fn new() -> Self {
@@ -1922,10 +1828,7 @@ impl StableHasher128 {
     }
 }
 
-fn validate_non_negative_finite(
-    value: f64,
-    field: &'static str,
-) -> RuntimeResult<()> {
+fn validate_non_negative_finite(value: f64, field: &'static str) -> RuntimeResult<()> {
     if !value.is_finite() || value < 0.0 {
         return Err(RuntimeIntegrationError::InvalidContext {
             reason: if field == "tolerance" {
@@ -1939,10 +1842,7 @@ fn validate_non_negative_finite(
     Ok(())
 }
 
-fn reject_duplicates<T, F>(
-    values: &[T],
-    to_resource: F,
-) -> RuntimeResult<()>
+fn reject_duplicates<T, F>(values: &[T], to_resource: F) -> RuntimeResult<()>
 where
     T: PartialEq + Copy,
     F: Fn(T) -> RuntimeResource,
@@ -1951,11 +1851,9 @@ where
         let current = values[index];
 
         if values[..index].contains(&current) {
-            return Err(
-                RuntimeIntegrationError::DuplicateResource {
-                    resource: to_resource(current),
-                },
-            );
+            return Err(RuntimeIntegrationError::DuplicateResource {
+                resource: to_resource(current),
+            });
         }
     }
 
@@ -1997,9 +1895,7 @@ mod tests {
 
             let mut accounting = RuntimeAccounting::default();
 
-            accounting.add_operations(
-                request.resources.operation_count(),
-            )?;
+            accounting.add_operations(request.resources.operation_count())?;
 
             accounting.add_shots(request.shots)?;
             accounting.add_nodes(request.nodes)?;
@@ -2030,33 +1926,18 @@ mod tests {
     fn canonical_logical_and_physical_qubits_are_preserved() {
         let binding = RuntimeResourceBinding::new(
             vec![QubitId::new(0), QubitId::new(100)],
-            vec![
-                PhysicalQubitId::new(4),
-                PhysicalQubitId::new(999),
-            ],
+            vec![PhysicalQubitId::new(4), PhysicalQubitId::new(999)],
             Vec::new(),
         )
         .expect("valid binding");
 
-        assert_eq!(
-            binding.logical_qubits()[0],
-            QubitId::new(0)
-        );
+        assert_eq!(binding.logical_qubits()[0], QubitId::new(0));
 
-        assert_eq!(
-            binding.logical_qubits()[1],
-            QubitId::new(100)
-        );
+        assert_eq!(binding.logical_qubits()[1], QubitId::new(100));
 
-        assert_eq!(
-            binding.physical_qubits()[0],
-            PhysicalQubitId::new(4)
-        );
+        assert_eq!(binding.physical_qubits()[0], PhysicalQubitId::new(4));
 
-        assert_eq!(
-            binding.physical_qubits()[1],
-            PhysicalQubitId::new(999)
-        );
+        assert_eq!(binding.physical_qubits()[1], PhysicalQubitId::new(999));
     }
 
     #[test]
@@ -2079,10 +1960,7 @@ mod tests {
     fn duplicate_physical_qubits_are_rejected() {
         let result = RuntimeResourceBinding::new(
             Vec::new(),
-            vec![
-                PhysicalQubitId::new(1),
-                PhysicalQubitId::new(1),
-            ],
+            vec![PhysicalQubitId::new(1), PhysicalQubitId::new(1)],
             Vec::new(),
         );
 
@@ -2098,11 +1976,8 @@ mod tests {
     fn duplicate_operations_are_rejected() {
         let operation = OperationId::new(17);
 
-        let result = RuntimeResourceBinding::new(
-            Vec::new(),
-            Vec::new(),
-            vec![operation, operation],
-        );
+        let result =
+            RuntimeResourceBinding::new(Vec::new(), Vec::new(), vec![operation, operation]);
 
         assert!(matches!(
             result,
@@ -2146,11 +2021,7 @@ mod tests {
         };
 
         let binding = RuntimeResourceBinding::new(
-            vec![
-                QubitId::new(0),
-                QubitId::new(1),
-                QubitId::new(2),
-            ],
+            vec![QubitId::new(0), QubitId::new(1), QubitId::new(2)],
             Vec::new(),
             Vec::new(),
         )
@@ -2177,19 +2048,9 @@ mod tests {
 
         assert_eq!(first, second);
 
-        let seed_a = derive_seed(
-            identity.master_seed,
-            first,
-            "operation",
-            10,
-        );
+        let seed_a = derive_seed(identity.master_seed, first, "operation", 10);
 
-        let seed_b = derive_seed(
-            identity.master_seed,
-            first,
-            "operation",
-            10,
-        );
+        let seed_b = derive_seed(identity.master_seed, first, "operation", 10);
 
         assert_eq!(seed_a, seed_b);
     }
@@ -2199,11 +2060,9 @@ mod tests {
         let identity = identity();
         let fingerprint = identity.fingerprint();
 
-        let first =
-            derive_seed(identity.master_seed, fingerprint, "operation", 1);
+        let first = derive_seed(identity.master_seed, fingerprint, "operation", 1);
 
-        let second =
-            derive_seed(identity.master_seed, fingerprint, "operation", 2);
+        let second = derive_seed(identity.master_seed, fingerprint, "operation", 2);
 
         assert_ne!(first, second);
     }
@@ -2213,11 +2072,9 @@ mod tests {
         let identity = identity();
         let fingerprint = identity.fingerprint();
 
-        let first =
-            derive_seed(identity.master_seed, fingerprint, "gate", 1);
+        let first = derive_seed(identity.master_seed, fingerprint, "gate", 1);
 
-        let second =
-            derive_seed(identity.master_seed, fingerprint, "measurement", 1);
+        let second = derive_seed(identity.master_seed, fingerprint, "measurement", 1);
 
         assert_ne!(first, second);
     }
@@ -2226,10 +2083,7 @@ mod tests {
     fn lifecycle_follows_valid_execution_path() {
         let mut tracker = RuntimeLifecycleTracker::default();
 
-        assert_eq!(
-            tracker.state(),
-            RuntimeLifecycle::Created
-        );
+        assert_eq!(tracker.state(), RuntimeLifecycle::Created);
 
         tracker
             .transition(RuntimeLifecycle::Validated)
@@ -2250,25 +2104,20 @@ mod tests {
     fn invalid_lifecycle_transition_is_rejected() {
         let mut tracker = RuntimeLifecycleTracker::default();
 
-        let result =
-            tracker.transition(RuntimeLifecycle::Completed);
+        let result = tracker.transition(RuntimeLifecycle::Completed);
 
         assert!(matches!(
             result,
-            Err(
-                RuntimeIntegrationError::InvalidStateTransition {
-                    from: RuntimeLifecycle::Created,
-                    to: RuntimeLifecycle::Completed,
-                }
-            )
+            Err(RuntimeIntegrationError::InvalidStateTransition {
+                from: RuntimeLifecycle::Created,
+                to: RuntimeLifecycle::Completed,
+            })
         ));
     }
 
     #[test]
     fn cancellation_is_observed() {
-        let cancellation = TestCancellation {
-            cancelled: true,
-        };
+        let cancellation = TestCancellation { cancelled: true };
 
         let context = RuntimeExecutionContext {
             identity: identity(),
@@ -2302,9 +2151,7 @@ mod tests {
             work_units: 1,
             memory_bytes: 0,
             mode: ExecutionMode::Exact,
-            precision: PrecisionContract::Approximate {
-                tolerance: 0.01,
-            },
+            precision: PrecisionContract::Approximate { tolerance: 0.01 },
         };
 
         let result = request.validate(&RuntimeLimits::default());
@@ -2317,62 +2164,44 @@ mod tests {
 
     #[test]
     fn approximate_precision_rejects_nan() {
-        let result =
-            PrecisionContract::Approximate {
-                tolerance: f64::NAN,
-            }
-            .validate();
+        let result = PrecisionContract::Approximate {
+            tolerance: f64::NAN,
+        }
+        .validate();
 
         assert!(result.is_err());
     }
 
     #[test]
     fn approximate_precision_rejects_negative_values() {
-        let result =
-            PrecisionContract::Approximate {
-                tolerance: -1.0,
-            }
-            .validate();
+        let result = PrecisionContract::Approximate { tolerance: -1.0 }.validate();
 
         assert!(result.is_err());
     }
 
     #[test]
     fn bounded_precision_rejects_infinity() {
-        let result =
-            PrecisionContract::Bounded {
-                error_bound: f64::INFINITY,
-            }
-            .validate();
+        let result = PrecisionContract::Bounded {
+            error_bound: f64::INFINITY,
+        }
+        .validate();
 
         assert!(result.is_err());
     }
 
     #[test]
     fn statistical_confidence_is_checked() {
-        assert!(
-            PrecisionContract::Statistical {
-                confidence: 0.95
-            }
+        assert!(PrecisionContract::Statistical { confidence: 0.95 }
             .validate()
-            .is_ok()
-        );
+            .is_ok());
 
-        assert!(
-            PrecisionContract::Statistical {
-                confidence: 0.0
-            }
+        assert!(PrecisionContract::Statistical { confidence: 0.0 }
             .validate()
-            .is_err()
-        );
+            .is_err());
 
-        assert!(
-            PrecisionContract::Statistical {
-                confidence: 1.1
-            }
+        assert!(PrecisionContract::Statistical { confidence: 1.1 }
             .validate()
-            .is_err()
-        );
+            .is_err());
     }
 
     #[test]
@@ -2421,10 +2250,7 @@ mod tests {
             .execute(&request, &context)
             .expect("adapter execution");
 
-        assert_eq!(
-            outcome.status,
-            RuntimeOutcomeStatus::Completed
-        );
+        assert_eq!(outcome.status, RuntimeOutcomeStatus::Completed);
 
         assert_eq!(outcome.accounting.shots, 1);
     }
@@ -2432,30 +2258,18 @@ mod tests {
     #[test]
     fn result_identifier_obeys_limits() {
         let mut outcome =
-            RuntimeExecutionOutcome::completed(
-                identity(),
-                RuntimeAccounting::default(),
-            );
+            RuntimeExecutionOutcome::completed(identity(), RuntimeAccounting::default());
 
         let limits = RuntimeLimits {
             max_identifier_bytes: Some(4),
             ..RuntimeLimits::default()
         };
 
-        assert!(
-            outcome
-                .set_result_id(String::from("ok"), &limits)
-                .is_ok()
-        );
+        assert!(outcome.set_result_id(String::from("ok"), &limits).is_ok());
 
-        assert!(
-            outcome
-                .set_result_id(
-                    String::from("too-large"),
-                    &limits
-                )
-                .is_err()
-        );
+        assert!(outcome
+            .set_result_id(String::from("too-large"), &limits)
+            .is_err());
     }
 
     #[test]
@@ -2463,15 +2277,10 @@ mod tests {
         let descriptor = RuntimeDescriptor {
             runtime_id: String::from("runtime"),
             version: String::from("1"),
-            capabilities:
-                RuntimeCapabilities::deterministic_local(),
+            capabilities: RuntimeCapabilities::deterministic_local(),
         };
 
-        assert!(
-            descriptor
-                .validate(&RuntimeLimits::default())
-                .is_ok()
-        );
+        assert!(descriptor.validate(&RuntimeLimits::default()).is_ok());
     }
 
     #[test]
@@ -2498,9 +2307,7 @@ mod tests {
             limits: RuntimeLimits::default(),
             resources: RuntimeResourceBinding::empty(),
             mode: ExecutionMode::Exact,
-            precision: PrecisionContract::Approximate {
-                tolerance: 0.001,
-            },
+            precision: PrecisionContract::Approximate { tolerance: 0.001 },
             cancellation: None,
         };
 
@@ -2514,9 +2321,7 @@ mod tests {
             limits: RuntimeLimits::default(),
             resources: RuntimeResourceBinding::empty(),
             mode: ExecutionMode::Approximate,
-            precision: PrecisionContract::Approximate {
-                tolerance: 0.001,
-            },
+            precision: PrecisionContract::Approximate { tolerance: 0.001 },
             cancellation: None,
         };
 
@@ -2527,15 +2332,10 @@ mod tests {
     fn runtime_outcome_preserves_identity() {
         let identity = identity();
 
-        let outcome = RuntimeExecutionOutcome::completed(
-            identity.clone(),
-            RuntimeAccounting::default(),
-        );
+        let outcome =
+            RuntimeExecutionOutcome::completed(identity.clone(), RuntimeAccounting::default());
 
         assert_eq!(outcome.identity, identity);
-        assert_eq!(
-            outcome.execution_fingerprint,
-            identity.fingerprint()
-        );
+        assert_eq!(outcome.execution_fingerprint, identity.fingerprint());
     }
 }

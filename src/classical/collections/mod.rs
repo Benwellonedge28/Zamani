@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -138,10 +137,7 @@ pub mod iterator;
 // =============================================================================
 
 pub use array::{
-    ClassicalArray,
-    ClassicalArrayError,
-    ClassicalArrayShape,
-    ClassicalArrayStorage,
+    ClassicalArray, ClassicalArrayError, ClassicalArrayShape, ClassicalArrayStorage,
     ClassicalArrayStorageKind,
 };
 
@@ -149,79 +145,48 @@ pub use array::{
 // Vector exports
 // =============================================================================
 
-pub use vector::{
-    ClassicalVector,
-    ClassicalVectorError,
-    ClassicalVectorIter,
-};
+pub use vector::{ClassicalVector, ClassicalVectorError, ClassicalVectorIter};
 
 // =============================================================================
 // Matrix and tensor exports
 // =============================================================================
 
-pub use matrix::{
-    ClassicalMatrix,
-    ClassicalMatrixError,
-};
+pub use matrix::{ClassicalMatrix, ClassicalMatrixError};
 
-pub use tensor::{
-    ClassicalTensor,
-    ClassicalTensorError,
-};
+pub use tensor::{ClassicalTensor, ClassicalTensorError};
 
 // =============================================================================
 // Sequence exports
 // =============================================================================
 
-pub use sequence::{
-    ClassicalSequence,
-    ClassicalSequenceError,
-    ClassicalSequenceInvariantError,
-};
+pub use sequence::{ClassicalSequence, ClassicalSequenceError, ClassicalSequenceInvariantError};
 
 // =============================================================================
 // Map exports
 // =============================================================================
 
-pub use map::{
-    ClassicalMap,
-    ClassicalMapError,
-};
+pub use map::{ClassicalMap, ClassicalMapError};
 
 // =============================================================================
 // Set exports
 // =============================================================================
 
-pub use set::{
-    ClassicalSet,
-    ClassicalSetError,
-    ClassicalSetInvariantError,
-};
+pub use set::{ClassicalSet, ClassicalSetError, ClassicalSetInvariantError};
 
 // =============================================================================
 // Borrowed slice exports
 // =============================================================================
 
-pub use slice::{
-    ClassicalSlice,
-    ClassicalSliceError,
-    ClassicalSliceMut,
-};
+pub use slice::{ClassicalSlice, ClassicalSliceError, ClassicalSliceMut};
 
 // =============================================================================
 // Sparse collection exports
 // =============================================================================
 
-pub use sparse::{
-    ClassicalSparse,
-    ClassicalSparseError,
-};
+pub use sparse::{ClassicalSparse, ClassicalSparseError};
 
 // =============================================================================
 // Iterator utility exports
 // =============================================================================
 
-pub use iterator::{
-    ClassicalIteratorError,
-    ClassicalIteratorExt,
-};
+pub use iterator::{ClassicalIteratorError, ClassicalIteratorExt};

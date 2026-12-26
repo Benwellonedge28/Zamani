@@ -254,10 +254,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode};
 use crate::quantum::resilience::model::resource::ResourceIdentity;
 
 // =============================================================================
@@ -587,9 +584,7 @@ pub enum LeaseScope {
 
 impl LeaseScope {
     /// Creates a logical-domain scope.
-    pub fn logical_domain(
-        value: impl Into<String>,
-    ) -> Result<Self, ResilienceError> {
+    pub fn logical_domain(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -600,9 +595,7 @@ impl LeaseScope {
     }
 
     /// Creates a physical-domain scope.
-    pub fn physical_domain(
-        value: impl Into<String>,
-    ) -> Result<Self, ResilienceError> {
+    pub fn physical_domain(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -613,9 +606,7 @@ impl LeaseScope {
     }
 
     /// Creates a distributed-domain scope.
-    pub fn distributed_domain(
-        value: impl Into<String>,
-    ) -> Result<Self, ResilienceError> {
+    pub fn distributed_domain(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -735,10 +726,7 @@ impl LeaseState {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Expired
-                | Self::Released
-                | Self::Revoked
-                | Self::Superseded
+            Self::Expired | Self::Released | Self::Revoked | Self::Superseded
         )
     }
 }
@@ -1120,10 +1108,7 @@ pub struct LeaseReleaseRequest {
 
 impl LeaseReleaseRequest {
     /// Creates a release request.
-    pub fn new(
-        lease_id: LeaseId,
-        proof: LeaseProof,
-    ) -> Result<Self, ResilienceError> {
+    pub fn new(lease_id: LeaseId, proof: LeaseProof) -> Result<Self, ResilienceError> {
         if lease_id != *proof.lease_id() {
             return Err(invalid_argument());
         }
@@ -1236,11 +1221,7 @@ pub struct LeaseValidation {
 impl LeaseValidation {
     /// Creates a successful validation result.
     #[must_use]
-    pub fn valid(
-        fencing_token: FencingToken,
-        epoch: LeaseEpoch,
-        state: LeaseState,
-    ) -> Self {
+    pub fn valid(fencing_token: FencingToken, epoch: LeaseEpoch, state: LeaseState) -> Self {
         Self {
             valid: true,
             current_fencing_token: Some(fencing_token),
@@ -1317,28 +1298,19 @@ pub trait LeaseService: Send + Sync {
     ///
     /// A successful result MUST contain a fencing token that is newer than
     /// any token previously accepted for the same coordination authority.
-    fn acquire(
-        &self,
-        request: &LeaseAcquireRequest,
-    ) -> Result<LeaseGrant, ResilienceError>;
+    fn acquire(&self, request: &LeaseAcquireRequest) -> Result<LeaseGrant, ResilienceError>;
 
     /// Renews a lease.
     ///
     /// Renewal MUST reject stale owner/epoch/token combinations.
-    fn renew(
-        &self,
-        request: &LeaseRenewRequest,
-    ) -> Result<LeaseGrant, ResilienceError>;
+    fn renew(&self, request: &LeaseRenewRequest) -> Result<LeaseGrant, ResilienceError>;
 
     /// Releases a lease.
     ///
     /// Release must be idempotent when the request refers to the same
     /// already-released lease and valid proof, unless policy explicitly
     /// requires another behavior.
-    fn release(
-        &self,
-        request: &LeaseReleaseRequest,
-    ) -> Result<(), ResilienceError>;
+    fn release(&self, request: &LeaseReleaseRequest) -> Result<(), ResilienceError>;
 
     /// Validates a proof before a mutating operation.
     ///
@@ -1350,10 +1322,7 @@ pub trait LeaseService: Send + Sync {
     ) -> Result<LeaseValidation, ResilienceError>;
 
     /// Returns the current lease state when known.
-    fn state(
-        &self,
-        lease_id: &LeaseId,
-    ) -> Result<Option<LeaseState>, ResilienceError>;
+    fn state(&self, lease_id: &LeaseId) -> Result<Option<LeaseState>, ResilienceError>;
 }
 
 // =============================================================================
@@ -1396,28 +1365,16 @@ pub trait FencedOperation {
 /// - workload requirements.
 pub trait LeasePolicy: Send + Sync {
     /// Returns the requested lease duration.
-    fn duration(
-        &self,
-        scope: &LeaseScope,
-    ) -> Result<LeaseDuration, ResilienceError>;
+    fn duration(&self, scope: &LeaseScope) -> Result<LeaseDuration, ResilienceError>;
 
     /// Returns whether a lease may be transferred.
-    fn allow_transfer(
-        &self,
-        scope: &LeaseScope,
-    ) -> Result<bool, ResilienceError>;
+    fn allow_transfer(&self, scope: &LeaseScope) -> Result<bool, ResilienceError>;
 
     /// Returns whether an expired lease may be reacquired.
-    fn allow_reacquisition(
-        &self,
-        scope: &LeaseScope,
-    ) -> Result<bool, ResilienceError>;
+    fn allow_reacquisition(&self, scope: &LeaseScope) -> Result<bool, ResilienceError>;
 
     /// Returns whether a renewal should be attempted.
-    fn should_renew(
-        &self,
-        lease: &LeaseGrant,
-    ) -> Result<bool, ResilienceError>;
+    fn should_renew(&self, lease: &LeaseGrant) -> Result<bool, ResilienceError>;
 }
 
 // =============================================================================
@@ -1450,10 +1407,7 @@ pub trait LeaseAuthority: Send + Sync {
     ) -> Result<FencingToken, ResilienceError>;
 
     /// Validates that an epoch remains authoritative.
-    fn validate_epoch(
-        &self,
-        epoch: LeaseEpoch,
-    ) -> Result<(), ResilienceError>;
+    fn validate_epoch(&self, epoch: LeaseEpoch) -> Result<(), ResilienceError>;
 
     /// Validates a fencing token against the current authority.
     fn validate_fencing_token(
@@ -1499,31 +1453,18 @@ pub enum LeaseTransition {
 impl LeaseTransition {
     /// Validates whether a transition is legal.
     #[must_use]
-    pub const fn is_valid(
-        self,
-        from: LeaseState,
-        to: LeaseState,
-    ) -> bool {
+    pub const fn is_valid(self, from: LeaseState, to: LeaseState) -> bool {
         match self {
             Self::Acquire => {
-                matches!(
-                    (from, to),
-                    (LeaseState::Pending, LeaseState::Active)
-                )
+                matches!((from, to), (LeaseState::Pending, LeaseState::Active))
             }
 
             Self::BeginRenewal => {
-                matches!(
-                    (from, to),
-                    (LeaseState::Active, LeaseState::Renewing)
-                )
+                matches!((from, to), (LeaseState::Active, LeaseState::Renewing))
             }
 
             Self::CompleteRenewal => {
-                matches!(
-                    (from, to),
-                    (LeaseState::Renewing, LeaseState::Active)
-                )
+                matches!((from, to), (LeaseState::Renewing, LeaseState::Active))
             }
 
             Self::Release => {
@@ -1561,11 +1502,7 @@ impl LeaseTransition {
     }
 
     /// Validates a transition and returns a resilience error when invalid.
-    pub fn validate(
-        self,
-        from: LeaseState,
-        to: LeaseState,
-    ) -> Result<(), ResilienceError> {
+    pub fn validate(self, from: LeaseState, to: LeaseState) -> Result<(), ResilienceError> {
         if Self::is_valid(self, from, to) {
             Ok(())
         } else {
@@ -1747,30 +1684,21 @@ where
     }
 
     /// Acquires a lease through the authoritative service.
-    pub fn acquire(
-        &self,
-        request: &LeaseAcquireRequest,
-    ) -> Result<LeaseGrant, ResilienceError> {
+    pub fn acquire(&self, request: &LeaseAcquireRequest) -> Result<LeaseGrant, ResilienceError> {
         validate_acquire_request(request)?;
 
         self.service.acquire(request)
     }
 
     /// Renews a lease.
-    pub fn renew(
-        &self,
-        request: &LeaseRenewRequest,
-    ) -> Result<LeaseGrant, ResilienceError> {
+    pub fn renew(&self, request: &LeaseRenewRequest) -> Result<LeaseGrant, ResilienceError> {
         validate_renew_request(request)?;
 
         self.service.renew(request)
     }
 
     /// Releases a lease.
-    pub fn release(
-        &self,
-        request: &LeaseReleaseRequest,
-    ) -> Result<(), ResilienceError> {
+    pub fn release(&self, request: &LeaseReleaseRequest) -> Result<(), ResilienceError> {
         validate_release_request(request)?;
 
         self.service.release(request)
@@ -1796,19 +1724,14 @@ where
         let validation = self.validate(request)?;
 
         if !validation.is_valid() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::LeaseExpired,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::LeaseExpired));
         }
 
         Ok(validation)
     }
 
     /// Reads current lease state.
-    pub fn state(
-        &self,
-        lease_id: &LeaseId,
-    ) -> Result<Option<LeaseState>, ResilienceError> {
+    pub fn state(&self, lease_id: &LeaseId) -> Result<Option<LeaseState>, ResilienceError> {
         self.service.state(lease_id)
     }
 }
@@ -1818,9 +1741,7 @@ where
 // =============================================================================
 
 /// Validates a lease acquisition request.
-pub fn validate_acquire_request(
-    request: &LeaseAcquireRequest,
-) -> Result<(), ResilienceError> {
+pub fn validate_acquire_request(request: &LeaseAcquireRequest) -> Result<(), ResilienceError> {
     if request.lease_id().as_str().trim().is_empty() {
         return Err(invalid_identifier());
     }
@@ -1841,9 +1762,7 @@ pub fn validate_acquire_request(
 }
 
 /// Validates a renewal request.
-pub fn validate_renew_request(
-    request: &LeaseRenewRequest,
-) -> Result<(), ResilienceError> {
+pub fn validate_renew_request(request: &LeaseRenewRequest) -> Result<(), ResilienceError> {
     if request.lease_id().as_str().trim().is_empty() {
         return Err(invalid_identifier());
     }
@@ -1860,9 +1779,7 @@ pub fn validate_renew_request(
 }
 
 /// Validates a release request.
-pub fn validate_release_request(
-    request: &LeaseReleaseRequest,
-) -> Result<(), ResilienceError> {
+pub fn validate_release_request(request: &LeaseReleaseRequest) -> Result<(), ResilienceError> {
     if request.lease_id().as_str().trim().is_empty() {
         return Err(invalid_identifier());
     }
@@ -1934,8 +1851,8 @@ mod tests {
 
     #[test]
     fn lease_duration_accepts_positive_duration() {
-        let duration = LeaseDuration::new(Duration::from_secs(1))
-            .expect("positive duration must be accepted");
+        let duration =
+            LeaseDuration::new(Duration::from_secs(1)).expect("positive duration must be accepted");
 
         assert_eq!(duration.get(), Duration::from_secs(1));
     }
@@ -1959,9 +1876,7 @@ mod tests {
     fn sequence_advances_monotonically() {
         let first = LeaseSequence::initial();
 
-        let second = first
-            .next()
-            .expect("sequence should advance");
+        let second = first.next().expect("sequence should advance");
 
         assert!(second > first);
         assert_eq!(second.get(), first.get() + 1);
@@ -1969,12 +1884,9 @@ mod tests {
 
     #[test]
     fn epoch_advances_monotonically() {
-        let epoch = LeaseEpoch::try_from_u64(1)
-            .expect("epoch 1 must be valid");
+        let epoch = LeaseEpoch::try_from_u64(1).expect("epoch 1 must be valid");
 
-        let next = epoch
-            .next()
-            .expect("epoch should advance");
+        let next = epoch.next().expect("epoch should advance");
 
         assert!(next > epoch);
         assert_eq!(next.get(), 2);
@@ -1982,12 +1894,9 @@ mod tests {
 
     #[test]
     fn fencing_token_advances_monotonically() {
-        let token = FencingToken::try_from_u64(41)
-            .expect("token must be valid");
+        let token = FencingToken::try_from_u64(41).expect("token must be valid");
 
-        let next = token
-            .next()
-            .expect("token should advance");
+        let next = token.next().expect("token should advance");
 
         assert!(next > token);
         assert_eq!(next.get(), 42);
@@ -2014,33 +1923,22 @@ mod tests {
 
     #[test]
     fn lease_scope_kind_is_correct() {
-        let logical = LeaseScope::logical_domain("logical-domain")
-            .expect("scope should be valid");
+        let logical = LeaseScope::logical_domain("logical-domain").expect("scope should be valid");
 
-        assert_eq!(
-            logical.kind(),
-            LeaseScopeKind::LogicalDomain
-        );
+        assert_eq!(logical.kind(), LeaseScopeKind::LogicalDomain);
     }
 
     #[test]
     fn acquisition_request_is_validated() {
-        let lease_id =
-            LeaseId::new("lease-1").expect("lease ID must be valid");
+        let lease_id = LeaseId::new("lease-1").expect("lease ID must be valid");
 
-        let owner =
-            LeaseOwnerId::new("owner-1").expect("owner must be valid");
+        let owner = LeaseOwnerId::new("owner-1").expect("owner must be valid");
 
-        let epoch =
-            LeaseEpoch::try_from_u64(1).expect("epoch must be valid");
+        let epoch = LeaseEpoch::try_from_u64(1).expect("epoch must be valid");
 
-        let duration =
-            LeaseDuration::new(Duration::from_secs(10))
-                .expect("duration must be valid");
+        let duration = LeaseDuration::new(Duration::from_secs(10)).expect("duration must be valid");
 
-        let scope =
-            LeaseScope::logical_domain("domain")
-                .expect("scope must be valid");
+        let scope = LeaseScope::logical_domain("domain").expect("scope must be valid");
 
         let request = LeaseAcquireRequest::new(
             lease_id,
@@ -2057,68 +1955,42 @@ mod tests {
 
     #[test]
     fn renewal_rejects_mismatched_lease_id() {
-        let lease_id =
-            LeaseId::new("lease-1").expect("lease ID must be valid");
+        let lease_id = LeaseId::new("lease-1").expect("lease ID must be valid");
 
-        let other_id =
-            LeaseId::new("lease-2").expect("lease ID must be valid");
+        let other_id = LeaseId::new("lease-2").expect("lease ID must be valid");
 
-        let owner =
-            LeaseOwnerId::new("owner-1").expect("owner must be valid");
+        let owner = LeaseOwnerId::new("owner-1").expect("owner must be valid");
 
-        let epoch =
-            LeaseEpoch::try_from_u64(1).expect("epoch must be valid");
+        let epoch = LeaseEpoch::try_from_u64(1).expect("epoch must be valid");
 
-        let token =
-            FencingToken::try_from_u64(1).expect("token must be valid");
+        let token = FencingToken::try_from_u64(1).expect("token must be valid");
 
         let sequence = LeaseSequence::initial();
 
-        let proof = LeaseProof::new(
-            other_id,
-            owner,
-            epoch,
-            token,
-            sequence,
-        );
+        let proof = LeaseProof::new(other_id, owner, epoch, token, sequence);
 
-        let duration =
-            LeaseDuration::new(Duration::from_secs(10))
-                .expect("duration must be valid");
+        let duration = LeaseDuration::new(Duration::from_secs(10)).expect("duration must be valid");
 
-        let request =
-            LeaseRenewRequest::new(lease_id, proof, duration);
+        let request = LeaseRenewRequest::new(lease_id, proof, duration);
 
         assert!(request.is_err());
     }
 
     #[test]
     fn release_rejects_mismatched_lease_id() {
-        let lease_id =
-            LeaseId::new("lease-1").expect("lease ID must be valid");
+        let lease_id = LeaseId::new("lease-1").expect("lease ID must be valid");
 
-        let other_id =
-            LeaseId::new("lease-2").expect("lease ID must be valid");
+        let other_id = LeaseId::new("lease-2").expect("lease ID must be valid");
 
-        let owner =
-            LeaseOwnerId::new("owner-1").expect("owner must be valid");
+        let owner = LeaseOwnerId::new("owner-1").expect("owner must be valid");
 
-        let epoch =
-            LeaseEpoch::try_from_u64(1).expect("epoch must be valid");
+        let epoch = LeaseEpoch::try_from_u64(1).expect("epoch must be valid");
 
-        let token =
-            FencingToken::try_from_u64(1).expect("token must be valid");
+        let token = FencingToken::try_from_u64(1).expect("token must be valid");
 
-        let proof = LeaseProof::new(
-            other_id,
-            owner,
-            epoch,
-            token,
-            LeaseSequence::initial(),
-        );
+        let proof = LeaseProof::new(other_id, owner, epoch, token, LeaseSequence::initial());
 
-        let request =
-            LeaseReleaseRequest::new(lease_id, proof);
+        let request = LeaseReleaseRequest::new(lease_id, proof);
 
         assert!(request.is_err());
     }
@@ -2152,20 +2024,15 @@ mod tests {
 
     #[test]
     fn validation_request_rejects_stale_epoch() {
-        let lease_id =
-            LeaseId::new("lease-1").expect("lease ID must be valid");
+        let lease_id = LeaseId::new("lease-1").expect("lease ID must be valid");
 
-        let owner =
-            LeaseOwnerId::new("owner-1").expect("owner must be valid");
+        let owner = LeaseOwnerId::new("owner-1").expect("owner must be valid");
 
-        let proof_epoch =
-            LeaseEpoch::try_from_u64(1).expect("epoch must be valid");
+        let proof_epoch = LeaseEpoch::try_from_u64(1).expect("epoch must be valid");
 
-        let requested_epoch =
-            LeaseEpoch::try_from_u64(2).expect("epoch must be valid");
+        let requested_epoch = LeaseEpoch::try_from_u64(2).expect("epoch must be valid");
 
-        let token =
-            FencingToken::try_from_u64(1).expect("token must be valid");
+        let token = FencingToken::try_from_u64(1).expect("token must be valid");
 
         let proof = LeaseProof::new(
             lease_id.clone(),
@@ -2175,45 +2042,26 @@ mod tests {
             LeaseSequence::initial(),
         );
 
-        let scope =
-            LeaseScope::logical_domain("domain")
-                .expect("scope must be valid");
+        let scope = LeaseScope::logical_domain("domain").expect("scope must be valid");
 
-        let result = LeaseValidationRequest::new(
-            lease_id,
-            proof,
-            scope,
-            requested_epoch,
-        );
+        let result = LeaseValidationRequest::new(lease_id, proof, scope, requested_epoch);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn proof_preserves_fencing_information() {
-        let lease_id =
-            LeaseId::new("lease-1").expect("lease ID must be valid");
+        let lease_id = LeaseId::new("lease-1").expect("lease ID must be valid");
 
-        let owner =
-            LeaseOwnerId::new("owner-1").expect("owner must be valid");
+        let owner = LeaseOwnerId::new("owner-1").expect("owner must be valid");
 
-        let epoch =
-            LeaseEpoch::try_from_u64(7).expect("epoch must be valid");
+        let epoch = LeaseEpoch::try_from_u64(7).expect("epoch must be valid");
 
-        let token =
-            FencingToken::try_from_u64(41).expect("token must be valid");
+        let token = FencingToken::try_from_u64(41).expect("token must be valid");
 
-        let sequence =
-            LeaseSequence::try_from_u64(3)
-                .expect("sequence must be valid");
+        let sequence = LeaseSequence::try_from_u64(3).expect("sequence must be valid");
 
-        let proof = LeaseProof::new(
-            lease_id.clone(),
-            owner.clone(),
-            epoch,
-            token,
-            sequence,
-        );
+        let proof = LeaseProof::new(lease_id.clone(), owner.clone(), epoch, token, sequence);
 
         assert_eq!(proof.lease_id(), &lease_id);
         assert_eq!(proof.owner(), &owner);

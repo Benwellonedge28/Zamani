@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -163,17 +162,9 @@ use std::sync::Arc;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::stdlib::io::console::{
-    Console,
-    ConsoleBackend,
-    HostConsoleBackend,
-};
+use crate::stdlib::io::console::{Console, ConsoleBackend, HostConsoleBackend};
 
-use crate::stdlib::io::filesystem::{
-    Filesystem,
-    FilesystemProvider,
-    HostFilesystemProvider,
-};
+use crate::stdlib::io::filesystem::{Filesystem, FilesystemProvider, HostFilesystemProvider};
 
 // =============================================================================
 // COMPONENT IDENTIFICATION
@@ -274,9 +265,7 @@ impl HostIo {
     ///
     /// No independent cancellation mechanism is introduced.
     #[must_use]
-    pub fn with_context(
-        context: OperationContext,
-    ) -> Self {
+    pub fn with_context(context: OperationContext) -> Self {
         Self::with_shared_providers(
             Arc::new(HostConsoleBackend::new()),
             Arc::new(HostFilesystemProvider::new()),
@@ -339,15 +328,9 @@ impl HostIo {
         filesystem_provider: Arc<dyn FilesystemProvider>,
         context: OperationContext,
     ) -> Self {
-        let console = Console::with_shared_backend(
-            console_backend,
-            context.clone(),
-        );
+        let console = Console::with_shared_backend(console_backend, context.clone());
 
-        let filesystem = Filesystem::with_shared_provider(
-            filesystem_provider,
-            context.clone(),
-        );
+        let filesystem = Filesystem::with_shared_provider(filesystem_provider, context.clone());
 
         Self {
             console,
@@ -404,10 +387,7 @@ impl HostIo {
 // =============================================================================
 
 impl fmt::Debug for HostIo {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("HostIo")
             .field("component", &COMPONENT)
@@ -451,51 +431,32 @@ mod tests {
     fn creates_host_io_service() {
         let host_io = HostIo::new();
 
-        assert_eq!(
-            host_io.context().component(),
-            Some(COMPONENT),
-        );
+        assert_eq!(host_io.context().component(), Some(COMPONENT),);
     }
 
     #[test]
     fn creates_default_host_io_service() {
         let host_io = HostIo::default();
 
-        assert_eq!(
-            host_io.context().component(),
-            Some(COMPONENT),
-        );
+        assert_eq!(host_io.context().component(), Some(COMPONENT),);
     }
 
     #[test]
     fn preserves_supplied_operation_context() {
         let context = test_context();
 
-        let host_io = HostIo::with_context(
-            context,
-        );
+        let host_io = HostIo::with_context(context);
 
-        assert_eq!(
-            host_io.context().component(),
-            Some(COMPONENT),
-        );
+        assert_eq!(host_io.context().component(), Some(COMPONENT),);
 
-        assert_eq!(
-            host_io.context().operation(),
-            Some("io.host.test"),
-        );
+        assert_eq!(host_io.context().operation(), Some("io.host.test"),);
     }
 
     #[test]
     fn console_uses_shared_operation_context() {
-        let host_io = HostIo::with_context(
-            test_context(),
-        );
+        let host_io = HostIo::with_context(test_context());
 
-        assert_eq!(
-            host_io.console().context().component(),
-            Some(COMPONENT),
-        );
+        assert_eq!(host_io.console().context().component(), Some(COMPONENT),);
 
         assert_eq!(
             host_io.console().context().operation(),
@@ -505,14 +466,9 @@ mod tests {
 
     #[test]
     fn filesystem_uses_shared_operation_context() {
-        let host_io = HostIo::with_context(
-            test_context(),
-        );
+        let host_io = HostIo::with_context(test_context());
 
-        assert_eq!(
-            host_io.filesystem().context().component(),
-            Some(COMPONENT),
-        );
+        assert_eq!(host_io.filesystem().context().component(), Some(COMPONENT),);
 
         assert_eq!(
             host_io.filesystem().context().operation(),
@@ -522,21 +478,13 @@ mod tests {
 
     #[test]
     fn cloned_host_io_preserves_service_context() {
-        let original = HostIo::with_context(
-            test_context(),
-        );
+        let original = HostIo::with_context(test_context());
 
         let cloned = original.clone();
 
-        assert_eq!(
-            cloned.context().component(),
-            original.context().component(),
-        );
+        assert_eq!(cloned.context().component(), original.context().component(),);
 
-        assert_eq!(
-            cloned.context().operation(),
-            original.context().operation(),
-        );
+        assert_eq!(cloned.context().operation(), original.context().operation(),);
     }
 
     #[test]
@@ -552,21 +500,14 @@ mod tests {
 
         let representation = format!("{host_io}");
 
-        assert!(
-            representation.contains(COMPONENT)
-        );
+        assert!(representation.contains(COMPONENT));
 
-        assert!(
-            representation.contains(API_VERSION)
-        );
+        assert!(representation.contains(API_VERSION));
     }
 
     #[test]
     fn host_io_component_is_stable() {
-        assert_eq!(
-            COMPONENT,
-            "zur.io.host",
-        );
+        assert_eq!(COMPONENT, "zur.io.host",);
     }
 
     #[test]

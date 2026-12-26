@@ -346,18 +346,10 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use super::super::expressions::expression::{
-    Expression,
-    ExpressionError,
-    ExpressionKind,
-    ExpressionResult,
-    OperatorRef,
+    Expression, ExpressionError, ExpressionKind, ExpressionResult, OperatorRef,
 };
 use super::super::metadata::NodeMetadata;
-use super::super::node_id::{
-    NodeId,
-    NodeIdAllocationError,
-    NodeIdAllocator,
-};
+use super::super::node_id::{NodeId, NodeIdAllocationError, NodeIdAllocator};
 use super::super::source::Span;
 
 /// Errors produced while constructing a native Zamani expression.
@@ -437,11 +429,7 @@ impl<'a> ExpressionBuilder<'a> {
     /// Source identity is deliberately explicit. The builder never invents
     /// source locations or node identities.
     #[must_use]
-    pub fn new(
-        allocator: &'a mut NodeIdAllocator,
-        span: Span,
-        metadata: NodeMetadata,
-    ) -> Self {
+    pub fn new(allocator: &'a mut NodeIdAllocator, span: Span, metadata: NodeMetadata) -> Self {
         Self {
             allocator,
             span,
@@ -453,15 +441,8 @@ impl<'a> ExpressionBuilder<'a> {
     ///
     /// The caller still supplies the source span explicitly.
     #[must_use]
-    pub fn without_metadata(
-        allocator: &'a mut NodeIdAllocator,
-        span: Span,
-    ) -> Self {
-        Self::new(
-            allocator,
-            span,
-            NodeMetadata::default(),
-        )
+    pub fn without_metadata(allocator: &'a mut NodeIdAllocator, span: Span) -> Self {
+        Self::new(allocator, span, NodeMetadata::default())
     }
 
     /// Returns the source span currently attached to constructed expressions.
@@ -518,18 +499,10 @@ impl<'a> ExpressionBuilder<'a> {
     /// The generic method is deliberately exposed so that the builder does not
     /// need to be modified merely because a new canonical expression variant
     /// is introduced.
-    pub fn build(
-        &mut self,
-        kind: ExpressionKind,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn build(&mut self, kind: ExpressionKind) -> ExpressionBuilderResult<Expression> {
         let id = self.allocator.allocate()?;
 
-        let expression = Expression::new(
-            id,
-            kind,
-            self.span.clone(),
-            self.metadata.clone(),
-        );
+        let expression = Expression::new(id, kind, self.span.clone(), self.metadata.clone());
 
         expression.validate_structure()?;
 
@@ -550,12 +523,7 @@ impl<'a> ExpressionBuilder<'a> {
         id: NodeId,
         kind: ExpressionKind,
     ) -> ExpressionBuilderResult<Expression> {
-        let expression = Expression::new(
-            id,
-            kind,
-            self.span.clone(),
-            self.metadata.clone(),
-        );
+        let expression = Expression::new(id, kind, self.span.clone(), self.metadata.clone());
 
         expression.validate_structure()?;
 
@@ -567,18 +535,12 @@ impl<'a> ExpressionBuilder<'a> {
     // =========================================================================
 
     /// Constructs an identifier expression.
-    pub fn identifier(
-        &mut self,
-        identifier: NodeId,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn identifier(&mut self, identifier: NodeId) -> ExpressionBuilderResult<Expression> {
         self.build(ExpressionKind::Identifier { identifier })
     }
 
     /// Constructs a literal expression.
-    pub fn literal(
-        &mut self,
-        literal: NodeId,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn literal(&mut self, literal: NodeId) -> ExpressionBuilderResult<Expression> {
         self.build(ExpressionKind::Literal { literal })
     }
 
@@ -592,10 +554,7 @@ impl<'a> ExpressionBuilder<'a> {
         operator: OperatorRef,
         operand: NodeId,
     ) -> ExpressionBuilderResult<Expression> {
-        self.build(ExpressionKind::Unary {
-            operator,
-            operand,
-        })
+        self.build(ExpressionKind::Unary { operator, operand })
     }
 
     /// Constructs a binary expression.
@@ -618,10 +577,7 @@ impl<'a> ExpressionBuilder<'a> {
         target: NodeId,
         value: NodeId,
     ) -> ExpressionBuilderResult<Expression> {
-        self.build(ExpressionKind::Assignment {
-            target,
-            value,
-        })
+        self.build(ExpressionKind::Assignment { target, value })
     }
 
     /// Constructs a compound-assignment expression.
@@ -659,10 +615,7 @@ impl<'a> ExpressionBuilder<'a> {
     /// Constructs a block expression.
     ///
     /// `statements` are retained exactly in caller-provided source order.
-    pub fn block(
-        &mut self,
-        statements: Vec<NodeId>,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn block(&mut self, statements: Vec<NodeId>) -> ExpressionBuilderResult<Expression> {
         self.build(ExpressionKind::Block { statements })
     }
 
@@ -674,17 +627,11 @@ impl<'a> ExpressionBuilder<'a> {
         scrutinee: NodeId,
         arms: Vec<NodeId>,
     ) -> ExpressionBuilderResult<Expression> {
-        self.build(ExpressionKind::Match {
-            scrutinee,
-            arms,
-        })
+        self.build(ExpressionKind::Match { scrutinee, arms })
     }
 
     /// Constructs a loop expression.
-    pub fn loop_expression(
-        &mut self,
-        body: NodeId,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn loop_expression(&mut self, body: NodeId) -> ExpressionBuilderResult<Expression> {
         self.build(ExpressionKind::Loop { body })
     }
 
@@ -700,10 +647,7 @@ impl<'a> ExpressionBuilder<'a> {
         parameters: Vec<NodeId>,
         body: NodeId,
     ) -> ExpressionBuilderResult<Expression> {
-        self.build(ExpressionKind::Lambda {
-            parameters,
-            body,
-        })
+        self.build(ExpressionKind::Lambda { parameters, body })
     }
 
     /// Constructs a general callable expression.
@@ -715,10 +659,7 @@ impl<'a> ExpressionBuilder<'a> {
         callee: NodeId,
         arguments: Vec<NodeId>,
     ) -> ExpressionBuilderResult<Expression> {
-        self.build(ExpressionKind::Call {
-            callee,
-            arguments,
-        })
+        self.build(ExpressionKind::Call { callee, arguments })
     }
 
     // =========================================================================
@@ -731,22 +672,12 @@ impl<'a> ExpressionBuilder<'a> {
         object: NodeId,
         member: NodeId,
     ) -> ExpressionBuilderResult<Expression> {
-        self.build(ExpressionKind::MemberAccess {
-            object,
-            member,
-        })
+        self.build(ExpressionKind::MemberAccess { object, member })
     }
 
     /// Constructs indexing.
-    pub fn index(
-        &mut self,
-        object: NodeId,
-        index: NodeId,
-    ) -> ExpressionBuilderResult<Expression> {
-        self.build(ExpressionKind::Index {
-            object,
-            index,
-        })
+    pub fn index(&mut self, object: NodeId, index: NodeId) -> ExpressionBuilderResult<Expression> {
+        self.build(ExpressionKind::Index { object, index })
     }
 
     /// Constructs a range expression.
@@ -770,20 +701,14 @@ impl<'a> ExpressionBuilder<'a> {
     /// Constructs an array/list expression.
     ///
     /// Elements are retained exactly in source order.
-    pub fn array(
-        &mut self,
-        elements: Vec<NodeId>,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn array(&mut self, elements: Vec<NodeId>) -> ExpressionBuilderResult<Expression> {
         self.build(ExpressionKind::Array { elements })
     }
 
     /// Constructs a tuple expression.
     ///
     /// Elements are retained exactly in source order.
-    pub fn tuple(
-        &mut self,
-        elements: Vec<NodeId>,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn tuple(&mut self, elements: Vec<NodeId>) -> ExpressionBuilderResult<Expression> {
         self.build(ExpressionKind::Tuple { elements })
     }
 
@@ -795,10 +720,7 @@ impl<'a> ExpressionBuilder<'a> {
         type_name: NodeId,
         fields: Vec<NodeId>,
     ) -> ExpressionBuilderResult<Expression> {
-        self.build(ExpressionKind::Struct {
-            type_name,
-            fields,
-        })
+        self.build(ExpressionKind::Struct { type_name, fields })
     }
 
     /// Constructs an object/constructor expression.
@@ -848,34 +770,22 @@ impl<'a> ExpressionBuilder<'a> {
     // =========================================================================
 
     /// Constructs a try/error-propagation expression.
-    pub fn try_expression(
-        &mut self,
-        expression: NodeId,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn try_expression(&mut self, expression: NodeId) -> ExpressionBuilderResult<Expression> {
         self.build(ExpressionKind::Try { expression })
     }
 
     /// Constructs an await expression.
-    pub fn await_expression(
-        &mut self,
-        expression: NodeId,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn await_expression(&mut self, expression: NodeId) -> ExpressionBuilderResult<Expression> {
         self.build(ExpressionKind::Await { expression })
     }
 
     /// Constructs an async expression.
-    pub fn async_expression(
-        &mut self,
-        body: NodeId,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn async_expression(&mut self, body: NodeId) -> ExpressionBuilderResult<Expression> {
         self.build(ExpressionKind::Async { body })
     }
 
     /// Constructs a spawn/concurrency expression.
-    pub fn spawn(
-        &mut self,
-        expression: NodeId,
-    ) -> ExpressionBuilderResult<Expression> {
+    pub fn spawn(&mut self, expression: NodeId) -> ExpressionBuilderResult<Expression> {
         self.build(ExpressionKind::Spawn { expression })
     }
 
@@ -915,8 +825,7 @@ mod tests {
     fn allocates_deterministic_expression_ids() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder =
-            ExpressionBuilder::new(&mut allocator, span(), metadata());
+        let mut builder = ExpressionBuilder::new(&mut allocator, span(), metadata());
 
         let first = builder
             .identifier(NodeId::new(100).expect("non-zero"))
@@ -939,11 +848,7 @@ mod tests {
         let source_metadata = NodeMetadata::default();
 
         let mut builder =
-            ExpressionBuilder::new(
-                &mut allocator,
-                source_span.clone(),
-                source_metadata.clone(),
-            );
+            ExpressionBuilder::new(&mut allocator, source_span.clone(), source_metadata.clone());
 
         let expression = builder
             .identifier(NodeId::new(10).expect("non-zero"))
@@ -959,15 +864,9 @@ mod tests {
 
         let left = NodeId::new(10).expect("non-zero");
         let right = NodeId::new(20).expect("non-zero");
-        let operator =
-            OperatorRef::native("add").expect("valid operator");
+        let operator = OperatorRef::native("add").expect("valid operator");
 
-        let mut builder =
-            ExpressionBuilder::new(
-                &mut allocator,
-                span(),
-                metadata(),
-            );
+        let mut builder = ExpressionBuilder::new(&mut allocator, span(), metadata());
 
         let expression = builder
             .binary(left, operator.clone(), right)
@@ -994,12 +893,7 @@ mod tests {
     fn supports_empty_dynamic_collections() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder =
-            ExpressionBuilder::new(
-                &mut allocator,
-                span(),
-                metadata(),
-            );
+        let mut builder = ExpressionBuilder::new(&mut allocator, span(), metadata());
 
         let array = builder
             .array(Vec::new())
@@ -1024,38 +918,27 @@ mod tests {
     fn generic_build_supports_the_canonical_kind_surface() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder =
-            ExpressionBuilder::new(
-                &mut allocator,
-                span(),
-                metadata(),
-            );
+        let mut builder = ExpressionBuilder::new(&mut allocator, span(), metadata());
 
-        let identifier =
-            NodeId::new(42).expect("non-zero");
+        let identifier = NodeId::new(42).expect("non-zero");
 
         let expression = builder
             .build(ExpressionKind::Identifier { identifier })
             .expect("valid expression");
 
-        assert_eq!(expression.kind(), &ExpressionKind::Identifier {
-            identifier,
-        });
+        assert_eq!(
+            expression.kind(),
+            &ExpressionKind::Identifier { identifier }
+        );
     }
 
     #[test]
     fn explicit_id_construction_does_not_consume_allocator_state() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder =
-            ExpressionBuilder::new(
-                &mut allocator,
-                span(),
-                metadata(),
-            );
+        let mut builder = ExpressionBuilder::new(&mut allocator, span(), metadata());
 
-        let explicit_id =
-            NodeId::new(900).expect("non-zero");
+        let explicit_id = NodeId::new(900).expect("non-zero");
 
         let expression = builder
             .build_with_id(
@@ -1068,7 +951,10 @@ mod tests {
 
         assert_eq!(expression.id(), explicit_id);
         assert_eq!(
-            builder.peek_next_id().expect("allocator not exhausted").get(),
+            builder
+                .peek_next_id()
+                .expect("allocator not exhausted")
+                .get(),
             1
         );
     }
@@ -1077,42 +963,22 @@ mod tests {
     fn invalid_operator_is_returned_without_panic() {
         let mut allocator = NodeIdAllocator::new();
 
-        let invalid_operator =
-            OperatorRef::new("", "").expect_err("empty operator must fail");
+        let invalid_operator = OperatorRef::new("", "").expect_err("empty operator must fail");
 
-        assert_eq!(
-            invalid_operator,
-            ExpressionError::EmptyOperatorName
-        );
+        assert_eq!(invalid_operator, ExpressionError::EmptyOperatorName);
 
-        let mut builder =
-            ExpressionBuilder::new(
-                &mut allocator,
-                span(),
-                metadata(),
-            );
+        let mut builder = ExpressionBuilder::new(&mut allocator, span(), metadata());
 
-        let result = builder.unary(
-            invalid_operator.into(),
-            NodeId::new(2).expect("non-zero"),
-        );
+        let result = builder.unary(invalid_operator.into(), NodeId::new(2).expect("non-zero"));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn allocation_is_checked() {
-        let mut allocator =
-            NodeIdAllocator::starting_at(
-                NodeId::new(u64::MAX).expect("non-zero"),
-            );
+        let mut allocator = NodeIdAllocator::starting_at(NodeId::new(u64::MAX).expect("non-zero"));
 
-        let mut builder =
-            ExpressionBuilder::new(
-                &mut allocator,
-                span(),
-                metadata(),
-            );
+        let mut builder = ExpressionBuilder::new(&mut allocator, span(), metadata());
 
         let first = builder
             .identifier(NodeId::new(2).expect("non-zero"))
@@ -1120,9 +986,7 @@ mod tests {
 
         assert_eq!(first.id().get(), u64::MAX);
 
-        let second = builder.identifier(
-            NodeId::new(3).expect("non-zero"),
-        );
+        let second = builder.identifier(NodeId::new(3).expect("non-zero"));
 
         assert!(matches!(
             second,

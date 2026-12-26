@@ -280,11 +280,7 @@ impl MemoryPort {
     /// does not claim that a port is compatible with a particular memory
     /// protocol or target; those checks belong to semantic validation.
     #[must_use]
-    pub fn new(
-        id: MemoryPortId,
-        access: MemoryPortAccess,
-        direction: MemoryPortDirection,
-    ) -> Self {
+    pub fn new(id: MemoryPortId, access: MemoryPortAccess, direction: MemoryPortDirection) -> Self {
         Self {
             id,
             access,
@@ -555,11 +551,12 @@ impl HdlMemory {
     ///
     /// Returns [`MemoryModelError::DuplicateMetadataCategory`] if metadata
     /// of the same category is already present.
-    pub fn with_metadata(
-        mut self,
-        metadata: MemoryMetadata,
-    ) -> Result<Self, MemoryModelError> {
-        if self.metadata.iter().any(|existing| existing.kind == metadata.kind) {
+    pub fn with_metadata(mut self, metadata: MemoryMetadata) -> Result<Self, MemoryModelError> {
+        if self
+            .metadata
+            .iter()
+            .any(|existing| existing.kind == metadata.kind)
+        {
             return Err(MemoryModelError::DuplicateMetadataCategory {
                 kind: metadata.kind,
             });
@@ -646,9 +643,7 @@ impl HdlMemory {
         let mut categories = Vec::with_capacity(self.metadata.len());
         for entry in &self.metadata {
             if categories.contains(&entry.kind) {
-                return Err(MemoryModelError::DuplicateMetadataCategory {
-                    kind: entry.kind,
-                });
+                return Err(MemoryModelError::DuplicateMetadataCategory { kind: entry.kind });
             }
             categories.push(entry.kind);
 

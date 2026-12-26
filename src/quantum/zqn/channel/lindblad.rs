@@ -478,11 +478,7 @@ pub struct ComplexMatrix {
 
 impl ComplexMatrix {
     /// Creates a matrix after validating dimensions and element count.
-    pub fn new(
-        rows: usize,
-        columns: usize,
-        data: Vec<Complex64>,
-    ) -> LindbladResult<Self> {
+    pub fn new(rows: usize, columns: usize, data: Vec<Complex64>) -> LindbladResult<Self> {
         if rows == 0 || columns == 0 {
             return Err(LindbladError::InvalidDimension {
                 dimension: rows.min(columns),
@@ -579,12 +575,7 @@ impl ComplexMatrix {
     }
 
     /// Sets an element.
-    pub fn set(
-        &mut self,
-        row: usize,
-        column: usize,
-        value: Complex64,
-    ) -> LindbladResult<()> {
+    pub fn set(&mut self, row: usize, column: usize, value: Complex64) -> LindbladResult<()> {
         if row >= self.rows || column >= self.columns {
             return Err(LindbladError::DimensionMismatch {
                 expected_rows: self.rows,
@@ -723,10 +714,7 @@ impl ComplexMatrix {
     /// Returns the maximum absolute element magnitude.
     #[must_use]
     pub fn max_abs(&self) -> f64 {
-        self.data
-            .iter()
-            .map(complex_abs)
-            .fold(0.0_f64, f64::max)
+        self.data.iter().map(complex_abs).fold(0.0_f64, f64::max)
     }
 
     /// Returns the maximum absolute difference from another matrix.
@@ -796,9 +784,7 @@ impl LindbladResourceBinding {
     /// Creates an unbound resource set.
     #[must_use]
     pub const fn unbound() -> Self {
-        Self {
-            qubits: Vec::new(),
-        }
+        Self { qubits: Vec::new() }
     }
 
     /// Creates a resource binding.
@@ -902,11 +888,7 @@ pub struct LindbladResourceLimits {
 
 impl LindbladResourceLimits {
     /// Validates an element count against an optional limit.
-    fn check(
-        limit: Option<u128>,
-        resource: &'static str,
-        requested: u128,
-    ) -> LindbladResult<()> {
+    fn check(limit: Option<u128>, resource: &'static str, requested: u128) -> LindbladResult<()> {
         if let Some(limit) = limit {
             if requested > limit {
                 return Err(LindbladError::ResourceLimitExceeded {
@@ -950,10 +932,7 @@ impl LindbladValidationTolerance {
         validate_tolerance(absolute)?;
         validate_tolerance(relative)?;
 
-        Ok(Self {
-            absolute,
-            relative,
-        })
+        Ok(Self { absolute, relative })
     }
 }
 
@@ -1043,9 +1022,7 @@ impl LindbladGenerator {
         }
 
         for (index, jump) in jumps.iter().enumerate() {
-            if jump.operator.rows() != dimension
-                || jump.operator.columns() != dimension
-            {
+            if jump.operator.rows() != dimension || jump.operator.columns() != dimension {
                 return Err(LindbladError::InvalidJumpOperator { index });
             }
 
@@ -1124,18 +1101,14 @@ impl LindbladGenerator {
     }
 
     /// Validates the generator against a new tolerance.
-    pub fn validate(
-        &self,
-        tolerance: LindbladValidationTolerance,
-    ) -> LindbladResult<()> {
+    pub fn validate(&self, tolerance: LindbladValidationTolerance) -> LindbladResult<()> {
         if self.dimension == 0 {
             return Err(LindbladError::InvalidDimension {
                 dimension: self.dimension,
             });
         }
 
-        if self.hamiltonian.rows() != self.dimension
-            || self.hamiltonian.columns() != self.dimension
+        if self.hamiltonian.rows() != self.dimension || self.hamiltonian.columns() != self.dimension
         {
             return Err(LindbladError::InvalidDensityMatrix);
         }
@@ -1162,9 +1135,7 @@ impl LindbladGenerator {
                 });
             }
 
-            if jump.operator.rows() != self.dimension
-                || jump.operator.columns() != self.dimension
-            {
+            if jump.operator.rows() != self.dimension || jump.operator.columns() != self.dimension {
                 return Err(LindbladError::InvalidJumpOperator { index });
             }
         }
@@ -1219,23 +1190,17 @@ impl LindbladGenerator {
 
             let adjoint_operator = operator_adjoint.multiply(&jump.operator)?;
 
-            let left_anticommutator =
-                adjoint_operator.multiply(density_matrix)?;
+            let left_anticommutator = adjoint_operator.multiply(density_matrix)?;
 
-            let right_anticommutator =
-                density_matrix.multiply(&adjoint_operator)?;
+            let right_anticommutator = density_matrix.multiply(&adjoint_operator)?;
 
-            let anticommutator =
-                left_anticommutator.add(&right_anticommutator)?;
+            let anticommutator = left_anticommutator.add(&right_anticommutator)?;
 
             let half = Complex64::new(-0.5 * jump.rate, 0.0);
 
-            let dissipator =
-                jump_term.add(&anticommutator.scale(half)?)?;
+            let dissipator = jump_term.add(&anticommutator.scale(half)?)?;
 
-            result = result.add(&dissipator.scale(
-                Complex64::new(jump.rate, 0.0),
-            )?)?;
+            result = result.add(&dissipator.scale(Complex64::new(jump.rate, 0.0))?)?;
         }
 
         Ok(result)
@@ -1251,9 +1216,7 @@ impl LindbladGenerator {
         let h_rho = self.hamiltonian.multiply(density_matrix)?;
         let rho_h = density_matrix.multiply(&self.hamiltonian)?;
 
-        h_rho
-            .sub(&rho_h)?
-            .scale(Complex64::new(0.0, -1.0))
+        h_rho.sub(&rho_h)?.scale(Complex64::new(0.0, -1.0))
     }
 
     /// Applies only the dissipative component.
@@ -1277,10 +1240,7 @@ impl LindbladGenerator {
         for jump in &self.jumps {
             let adjoint = jump.operator.adjoint()?;
 
-            let jump_term = jump
-                .operator
-                .multiply(density_matrix)?
-                .multiply(&adjoint)?;
+            let jump_term = jump.operator.multiply(density_matrix)?.multiply(&adjoint)?;
 
             let product = adjoint.multiply(&jump.operator)?;
 
@@ -1289,13 +1249,9 @@ impl LindbladGenerator {
 
             let anticommutator = left.add(&right)?;
 
-            let dissipator = jump_term.sub(
-                &anticommutator.scale(Complex64::new(0.5, 0.0))?,
-            )?;
+            let dissipator = jump_term.sub(&anticommutator.scale(Complex64::new(0.5, 0.0))?)?;
 
-            result = result.add(
-                &dissipator.scale(Complex64::new(jump.rate, 0.0))?,
-            )?;
+            result = result.add(&dissipator.scale(Complex64::new(jump.rate, 0.0))?)?;
         }
 
         Ok(result)
@@ -1367,10 +1323,7 @@ impl LindbladGenerator {
     /// + Σ γ_k (L_k† A L_k
     ///          - 1/2 {L_k†L_k,A})
     /// ```
-    pub fn adjoint_apply(
-        &self,
-        observable: &ComplexMatrix,
-    ) -> LindbladResult<ComplexMatrix> {
+    pub fn adjoint_apply(&self, observable: &ComplexMatrix) -> LindbladResult<ComplexMatrix> {
         let dimension = observable.dimension()?;
 
         if dimension != self.dimension {
@@ -1391,9 +1344,7 @@ impl LindbladGenerator {
         for jump in &self.jumps {
             let adjoint = jump.operator.adjoint()?;
 
-            let first = adjoint
-                .multiply(observable)?
-                .multiply(&jump.operator)?;
+            let first = adjoint.multiply(observable)?.multiply(&jump.operator)?;
 
             let product = adjoint.multiply(&jump.operator)?;
 
@@ -1402,13 +1353,9 @@ impl LindbladGenerator {
 
             let anti = left.add(&right)?;
 
-            let dissipator = first.sub(
-                &anti.scale(Complex64::new(0.5, 0.0))?,
-            )?;
+            let dissipator = first.sub(&anti.scale(Complex64::new(0.5, 0.0))?)?;
 
-            result = result.add(
-                &dissipator.scale(Complex64::new(jump.rate, 0.0))?,
-            )?;
+            result = result.add(&dissipator.scale(Complex64::new(jump.rate, 0.0))?)?;
         }
 
         Ok(result)
@@ -1432,9 +1379,7 @@ impl LindbladGenerator {
 
         let derivative = self.apply(density_matrix, limits)?;
 
-        density_matrix.add(
-            &derivative.scale(Complex64::new(delta_t, 0.0))?,
-        )
+        density_matrix.add(&derivative.scale(Complex64::new(delta_t, 0.0))?)
     }
 
     /// Creates the tensor-product generator for independent systems.
@@ -1457,10 +1402,7 @@ impl LindbladGenerator {
     ///
     /// Correlated cross-system noise is intentionally not introduced here.
     /// Such correlations belong to the explicit correlation/noise layer.
-    pub fn tensor_product(
-        &self,
-        other: &Self,
-    ) -> LindbladResult<Self> {
+    pub fn tensor_product(&self, other: &Self) -> LindbladResult<Self> {
         let dimension = self
             .dimension
             .checked_mul(other.dimension)
@@ -1469,19 +1411,16 @@ impl LindbladGenerator {
         let identity_self = ComplexMatrix::identity(self.dimension)?;
         let identity_other = ComplexMatrix::identity(other.dimension)?;
 
-        let h_left =
-            tensor_product_matrix(&self.hamiltonian, &identity_other)?;
+        let h_left = tensor_product_matrix(&self.hamiltonian, &identity_other)?;
 
-        let h_right =
-            tensor_product_matrix(&identity_self, &other.hamiltonian)?;
+        let h_right = tensor_product_matrix(&identity_self, &other.hamiltonian)?;
 
         let hamiltonian = h_left.add(&h_right)?;
 
         let mut jumps = Vec::new();
 
         for jump in &self.jumps {
-            let lifted =
-                tensor_product_matrix(&jump.operator, &identity_other)?;
+            let lifted = tensor_product_matrix(&jump.operator, &identity_other)?;
 
             jumps.push(LindbladJump {
                 rate: jump.rate,
@@ -1490,8 +1429,7 @@ impl LindbladGenerator {
         }
 
         for jump in &other.jumps {
-            let lifted =
-                tensor_product_matrix(&identity_self, &jump.operator)?;
+            let lifted = tensor_product_matrix(&identity_self, &jump.operator)?;
 
             jumps.push(LindbladJump {
                 rate: jump.rate,
@@ -1504,12 +1442,7 @@ impl LindbladGenerator {
 
         let resources = LindbladResourceBinding::new(resources)?;
 
-        Self::with_defaults(
-            dimension,
-            hamiltonian,
-            jumps,
-            resources,
-        )
+        Self::with_defaults(dimension, hamiltonian, jumps, resources)
     }
 }
 
@@ -1578,11 +1511,7 @@ fn tensor_product_matrix(
                         .and_then(|x| x.checked_add(right_column))
                         .ok_or(LindbladError::DimensionOverflow)?;
 
-                    result.set(
-                        row,
-                        column,
-                        complex_mul(left_value, right_value),
-                    )?;
+                    result.set(row, column, complex_mul(left_value, right_value))?;
                 }
             }
         }
@@ -1660,34 +1589,18 @@ fn complex_abs(value: Complex64) -> f64 {
 mod tests {
     use super::*;
 
-    fn matrix(
-        dimension: usize,
-        values: &[Complex64],
-    ) -> ComplexMatrix {
-        ComplexMatrix::new(
-            dimension,
-            dimension,
-            values.to_vec(),
-        )
-        .expect("test matrix must be valid")
+    fn matrix(dimension: usize, values: &[Complex64]) -> ComplexMatrix {
+        ComplexMatrix::new(dimension, dimension, values.to_vec())
+            .expect("test matrix must be valid")
     }
 
     #[test]
     fn identity_matrix_is_identity() {
         let identity = ComplexMatrix::identity(2).unwrap();
 
-        assert_eq!(
-            identity.get(0, 0),
-            Some(Complex64::ONE)
-        );
-        assert_eq!(
-            identity.get(1, 1),
-            Some(Complex64::ONE)
-        );
-        assert_eq!(
-            identity.get(0, 1),
-            Some(Complex64::ZERO)
-        );
+        assert_eq!(identity.get(0, 0), Some(Complex64::ONE));
+        assert_eq!(identity.get(1, 1), Some(Complex64::ONE));
+        assert_eq!(identity.get(0, 1), Some(Complex64::ZERO));
     }
 
     #[test]
@@ -1703,12 +1616,7 @@ mod tests {
         );
 
         let generator =
-            LindbladGenerator::with_defaults(
-                2,
-                h,
-                Vec::new(),
-                LindbladResourceBinding::unbound(),
-            );
+            LindbladGenerator::with_defaults(2, h, Vec::new(), LindbladResourceBinding::unbound());
 
         assert!(generator.is_ok());
     }
@@ -1726,49 +1634,32 @@ mod tests {
         );
 
         let result =
-            LindbladGenerator::with_defaults(
-                2,
-                h,
-                Vec::new(),
-                LindbladResourceBinding::unbound(),
-            );
+            LindbladGenerator::with_defaults(2, h, Vec::new(), LindbladResourceBinding::unbound());
 
         assert!(result.is_err());
     }
 
     #[test]
     fn negative_rate_is_rejected() {
-        let operator =
-            ComplexMatrix::identity(2).unwrap();
+        let operator = ComplexMatrix::identity(2).unwrap();
 
-        let result =
-            LindbladJump::new(-1.0, operator);
+        let result = LindbladJump::new(-1.0, operator);
 
-        assert!(matches!(
-            result,
-            Err(LindbladError::NegativeRate { .. })
-        ));
+        assert!(matches!(result, Err(LindbladError::NegativeRate { .. })));
     }
 
     #[test]
     fn non_finite_rate_is_rejected() {
-        let operator =
-            ComplexMatrix::identity(2).unwrap();
+        let operator = ComplexMatrix::identity(2).unwrap();
 
-        let result =
-            LindbladJump::new(f64::NAN, operator);
+        let result = LindbladJump::new(f64::NAN, operator);
 
-        assert!(matches!(
-            result,
-            Err(LindbladError::NonFiniteRate { .. })
-        ));
+        assert!(matches!(result, Err(LindbladError::NonFiniteRate { .. })));
     }
 
     #[test]
     fn canonical_qubit_binding_is_preserved() {
-        let binding =
-            LindbladResourceBinding::new(Vec::new())
-                .unwrap();
+        let binding = LindbladResourceBinding::new(Vec::new()).unwrap();
 
         assert!(binding.is_empty());
     }
@@ -1785,16 +1676,14 @@ mod tests {
 
     #[test]
     fn zero_dimension_is_rejected() {
-        let result =
-            ComplexMatrix::zeros(0, 0);
+        let result = ComplexMatrix::zeros(0, 0);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn matrix_multiplication_has_expected_identity_behavior() {
-        let identity =
-            ComplexMatrix::identity(2).unwrap();
+        let identity = ComplexMatrix::identity(2).unwrap();
 
         let value = matrix(
             2,
@@ -1806,8 +1695,7 @@ mod tests {
             ],
         );
 
-        let result =
-            identity.multiply(&value).unwrap();
+        let result = identity.multiply(&value).unwrap();
 
         assert_eq!(result, value);
     }
@@ -1825,13 +1713,8 @@ mod tests {
         );
 
         let generator =
-            LindbladGenerator::with_defaults(
-                2,
-                h,
-                Vec::new(),
-                LindbladResourceBinding::unbound(),
-            )
-            .unwrap();
+            LindbladGenerator::with_defaults(2, h, Vec::new(), LindbladResourceBinding::unbound())
+                .unwrap();
 
         let rho = matrix(
             2,
@@ -1843,8 +1726,7 @@ mod tests {
             ],
         );
 
-        let derivative =
-            generator.hamiltonian_part(&rho).unwrap();
+        let derivative = generator.hamiltonian_part(&rho).unwrap();
 
         let trace = derivative.trace().unwrap();
 
@@ -1865,18 +1747,11 @@ mod tests {
             ],
         );
 
-        let jump =
-            LindbladJump::new(0.25, lowering)
-                .unwrap();
+        let jump = LindbladJump::new(0.25, lowering).unwrap();
 
         let generator =
-            LindbladGenerator::with_defaults(
-                2,
-                h,
-                vec![jump],
-                LindbladResourceBinding::unbound(),
-            )
-            .unwrap();
+            LindbladGenerator::with_defaults(2, h, vec![jump], LindbladResourceBinding::unbound())
+                .unwrap();
 
         let rho = matrix(
             2,
@@ -1888,8 +1763,7 @@ mod tests {
             ],
         );
 
-        let derivative =
-            generator.dissipative_part(&rho).unwrap();
+        let derivative = generator.dissipative_part(&rho).unwrap();
 
         let trace = derivative.trace().unwrap();
 
@@ -1900,26 +1774,23 @@ mod tests {
     fn tensor_product_generator_has_product_dimension() {
         let h = ComplexMatrix::zeros(2, 2).unwrap();
 
-        let left =
-            LindbladGenerator::with_defaults(
-                2,
-                h.clone(),
-                Vec::new(),
-                LindbladResourceBinding::unbound(),
-            )
-            .unwrap();
+        let left = LindbladGenerator::with_defaults(
+            2,
+            h.clone(),
+            Vec::new(),
+            LindbladResourceBinding::unbound(),
+        )
+        .unwrap();
 
-        let right =
-            LindbladGenerator::with_defaults(
-                3,
-                ComplexMatrix::zeros(3, 3).unwrap(),
-                Vec::new(),
-                LindbladResourceBinding::unbound(),
-            )
-            .unwrap();
+        let right = LindbladGenerator::with_defaults(
+            3,
+            ComplexMatrix::zeros(3, 3).unwrap(),
+            Vec::new(),
+            LindbladResourceBinding::unbound(),
+        )
+        .unwrap();
 
-        let composite =
-            left.tensor_product(&right).unwrap();
+        let composite = left.tensor_product(&right).unwrap();
 
         assert_eq!(composite.dimension(), 6);
     }
@@ -1929,13 +1800,8 @@ mod tests {
         let h = ComplexMatrix::zeros(2, 2).unwrap();
 
         let generator =
-            LindbladGenerator::with_defaults(
-                2,
-                h,
-                Vec::new(),
-                LindbladResourceBinding::unbound(),
-            )
-            .unwrap();
+            LindbladGenerator::with_defaults(2, h, Vec::new(), LindbladResourceBinding::unbound())
+                .unwrap();
 
         let rho = matrix(
             2,
@@ -1947,39 +1813,25 @@ mod tests {
             ],
         );
 
-        let result =
-            generator
-                .euler_step(
-                    &rho,
-                    0.0,
-                    LindbladResourceLimits::default(),
-                )
-                .unwrap();
+        let result = generator
+            .euler_step(&rho, 0.0, LindbladResourceLimits::default())
+            .unwrap();
 
         assert_eq!(result, rho);
     }
 
     #[test]
     fn descriptor_is_deterministic() {
-        let h =
-            ComplexMatrix::zeros(2, 2).unwrap();
+        let h = ComplexMatrix::zeros(2, 2).unwrap();
 
         let generator =
-            LindbladGenerator::with_defaults(
-                2,
-                h,
-                Vec::new(),
-                LindbladResourceBinding::unbound(),
-            )
-            .unwrap();
+            LindbladGenerator::with_defaults(2, h, Vec::new(), LindbladResourceBinding::unbound())
+                .unwrap();
 
         let first = generator.descriptor();
         let second = generator.descriptor();
 
         assert_eq!(first, second);
-        assert_eq!(
-            first.schema_id,
-            LINDBLAD_SCHEMA_ID
-        );
+        assert_eq!(first.schema_id, LINDBLAD_SCHEMA_ID);
     }
 }

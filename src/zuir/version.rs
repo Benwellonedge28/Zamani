@@ -297,22 +297,19 @@ define_version_type!(
 ///
 /// Increment this when the logical schema or its normative interpretation
 /// changes according to the repository's compatibility policy.
-pub const CURRENT_ZUIR_SCHEMA_VERSION: ZuirSchemaVersion =
-    ZuirSchemaVersion::new(1, 0, 0);
+pub const CURRENT_ZUIR_SCHEMA_VERSION: ZuirSchemaVersion = ZuirSchemaVersion::new(1, 0, 0);
 
 /// Initial ZUIR serialization protocol.
 ///
 /// Change this independently of the schema version when the encoding
 /// contract changes without an equivalent schema change.
-pub const CURRENT_ZUIR_FORMAT_VERSION: ZuirFormatVersion =
-    ZuirFormatVersion::new(1, 0, 0);
+pub const CURRENT_ZUIR_FORMAT_VERSION: ZuirFormatVersion = ZuirFormatVersion::new(1, 0, 0);
 
 /// Initial declared dialect contract version.
 ///
 /// Individual dialects retain ownership of their actual versions. This
 /// constant is a baseline, not a forced version for every dialect.
-pub const INITIAL_DIALECT_VERSION: DialectVersion =
-    DialectVersion::new(1, 0, 0);
+pub const INITIAL_DIALECT_VERSION: DialectVersion = DialectVersion::new(1, 0, 0);
 
 /// Describes the compatibility result of comparing two versions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -441,8 +438,7 @@ impl CompatibilityPolicy {
         allow_same_major_older_versions_without_migration: bool,
     ) -> Option<Self> {
         if minimum_supported.major > current.major
-            || (minimum_supported.major == current.major
-                && minimum_supported.minor > current.minor)
+            || (minimum_supported.major == current.major && minimum_supported.minor > current.minor)
             || (minimum_supported.major == current.major
                 && minimum_supported.minor == current.minor
                 && minimum_supported.patch > current.patch)
@@ -576,10 +572,7 @@ pub const fn check_format_compatibility(
 /// validate the dialect's declared operations, types, dependencies, and
 /// semantic contracts.
 #[must_use]
-pub const fn same_dialect_major(
-    supplied: DialectVersion,
-    expected: DialectVersion,
-) -> bool {
+pub const fn same_dialect_major(supplied: DialectVersion, expected: DialectVersion) -> bool {
     supplied.major() == expected.major()
 }
 
@@ -588,10 +581,7 @@ pub const fn same_dialect_major(
 /// The caller remains responsible for ensuring both values represent the
 /// same version category before using the result for policy decisions.
 #[must_use]
-pub fn compare_versions<A: VersionIdentity, B: VersionIdentity>(
-    left: A,
-    right: B,
-) -> Ordering {
+pub fn compare_versions<A: VersionIdentity, B: VersionIdentity>(left: A, right: B) -> Ordering {
     left.components().cmp(&right.components())
 }
 
@@ -658,15 +648,11 @@ mod tests {
             Compatibility::Compatible
         );
         assert_eq!(
-            policy
-                .check(VersionTriple::new(1, 0, 1))
-                .compatibility(),
+            policy.check(VersionTriple::new(1, 0, 1)).compatibility(),
             Compatibility::Incompatible
         );
         assert_eq!(
-            policy
-                .check(VersionTriple::new(1, 0, 0))
-                .reason(),
+            policy.check(VersionTriple::new(1, 0, 0)).reason(),
             CompatibilityReason::ExactMatch
         );
     }
@@ -676,19 +662,13 @@ mod tests {
         let current = VersionTriple::new(2, 1, 0);
         let minimum = VersionTriple::new(2, 0, 0);
 
-        let policy = CompatibilityPolicy::new(current, minimum, false)
-            .expect("valid compatibility range");
+        let policy =
+            CompatibilityPolicy::new(current, minimum, false).expect("valid compatibility range");
 
         let decision = policy.check(VersionTriple::new(2, 0, 3));
 
-        assert_eq!(
-            decision.compatibility(),
-            Compatibility::RequiresMigration
-        );
-        assert_eq!(
-            decision.reason(),
-            CompatibilityReason::MigrationRequired
-        );
+        assert_eq!(decision.compatibility(), Compatibility::RequiresMigration);
+        assert_eq!(decision.reason(), CompatibilityReason::MigrationRequired);
         assert!(decision.must_reject_without_migration());
     }
 
@@ -697,8 +677,8 @@ mod tests {
         let current = VersionTriple::new(3, 2, 0);
         let minimum = VersionTriple::new(3, 0, 0);
 
-        let policy = CompatibilityPolicy::new(current, minimum, true)
-            .expect("valid compatibility range");
+        let policy =
+            CompatibilityPolicy::new(current, minimum, true).expect("valid compatibility range");
 
         let decision = policy.check(VersionTriple::new(3, 1, 7));
 
@@ -715,15 +695,11 @@ mod tests {
         let policy = CompatibilityPolicy::exact(current);
 
         assert_eq!(
-            policy
-                .check(VersionTriple::new(1, 3, 0))
-                .reason(),
+            policy.check(VersionTriple::new(1, 3, 0)).reason(),
             CompatibilityReason::FutureVersion
         );
         assert_eq!(
-            policy
-                .check(VersionTriple::new(2, 0, 0))
-                .reason(),
+            policy.check(VersionTriple::new(2, 0, 0)).reason(),
             CompatibilityReason::MajorVersionMismatch
         );
     }
@@ -733,8 +709,8 @@ mod tests {
         let current = VersionTriple::new(2, 0, 0);
         let minimum = VersionTriple::new(1, 8, 0);
 
-        let policy = CompatibilityPolicy::new(current, minimum, false)
-            .expect("valid compatibility range");
+        let policy =
+            CompatibilityPolicy::new(current, minimum, false).expect("valid compatibility range");
 
         let decision = policy.check(VersionTriple::new(1, 7, 9));
 
@@ -747,14 +723,12 @@ mod tests {
 
     #[test]
     fn invalid_compatibility_ranges_are_rejected() {
-        assert!(
-            CompatibilityPolicy::new(
-                VersionTriple::new(1, 0, 0),
-                VersionTriple::new(1, 1, 0),
-                false,
-            )
-            .is_none()
-        );
+        assert!(CompatibilityPolicy::new(
+            VersionTriple::new(1, 0, 0),
+            VersionTriple::new(1, 1, 0),
+            false,
+        )
+        .is_none());
     }
 
     #[test]
@@ -762,20 +736,12 @@ mod tests {
         let policy = CompatibilityPolicy::exact(VersionTriple::new(1, 0, 0));
 
         assert_eq!(
-            check_schema_compatibility(
-                CURRENT_ZUIR_SCHEMA_VERSION,
-                policy
-            )
-            .compatibility(),
+            check_schema_compatibility(CURRENT_ZUIR_SCHEMA_VERSION, policy).compatibility(),
             Compatibility::Compatible
         );
 
         assert_eq!(
-            check_format_compatibility(
-                CURRENT_ZUIR_FORMAT_VERSION,
-                policy
-            )
-            .compatibility(),
+            check_format_compatibility(CURRENT_ZUIR_FORMAT_VERSION, policy).compatibility(),
             Compatibility::Compatible
         );
     }
@@ -796,10 +762,10 @@ mod tests {
     #[test]
     fn version_serialization_round_trips() {
         let version = ZuirSchemaVersion::new(1, 4, 2);
-        let encoded = serde_json::to_string(&version)
-            .expect("version serialization should succeed");
-        let decoded: ZuirSchemaVersion = serde_json::from_str(&encoded)
-            .expect("version deserialization should succeed");
+        let encoded =
+            serde_json::to_string(&version).expect("version serialization should succeed");
+        let decoded: ZuirSchemaVersion =
+            serde_json::from_str(&encoded).expect("version deserialization should succeed");
 
         assert_eq!(decoded, version);
     }

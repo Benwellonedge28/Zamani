@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -133,9 +132,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use crate::ai::learning::algorithms::{
-    LearningAlgorithmError,
-    LearningAlgorithmId,
-    LearningAlgorithmRegistry,
+    LearningAlgorithmError, LearningAlgorithmId, LearningAlgorithmRegistry,
     LearningAlgorithmVersion,
 };
 
@@ -143,15 +140,11 @@ use crate::ai::requirements::AiRequirements;
 
 use crate::frontend::semantic::domains::ai::QualifiedName;
 
-
 // ============================================================================
 // VALIDATION
 // ============================================================================
 
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), OptimizationError> {
+fn validate_text(field: &'static str, value: &str) -> Result<(), OptimizationError> {
     if value.trim().is_empty() {
         return Err(OptimizationError::InvalidText { field });
     }
@@ -163,10 +156,7 @@ fn validate_text(
     Ok(())
 }
 
-fn validate_name(
-    field: &'static str,
-    name: &QualifiedName,
-) -> Result<(), OptimizationError> {
+fn validate_name(field: &'static str, name: &QualifiedName) -> Result<(), OptimizationError> {
     validate_text(field, &name.namespace)?;
     validate_text(field, &name.name)?;
     Ok(())
@@ -175,7 +165,6 @@ fn validate_name(
 fn qualified_name_string(name: &QualifiedName) -> String {
     format!("{}.{}", name.namespace, name.name)
 }
-
 
 // ============================================================================
 // OPTIMIZER IDENTITY
@@ -195,18 +184,8 @@ pub struct OptimizerVersion(LearningAlgorithmVersion);
 impl OptimizerVersion {
     /// Creates an optimizer version.
     #[must_use]
-    pub const fn new(
-        major: u32,
-        minor: u32,
-        patch: u32,
-    ) -> Self {
-        Self(
-            LearningAlgorithmVersion::new(
-                major,
-                minor,
-                patch,
-            ),
-        )
+    pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
+        Self(LearningAlgorithmVersion::new(major, minor, patch))
     }
 
     /// Returns the major version.
@@ -229,10 +208,7 @@ impl OptimizerVersion {
 }
 
 impl fmt::Display for OptimizerVersion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "{}.{}.{}",
@@ -242,7 +218,6 @@ impl fmt::Display for OptimizerVersion {
         )
     }
 }
-
 
 // ============================================================================
 // LEARNING ALGORITHM REFERENCE
@@ -265,10 +240,7 @@ impl OptimizerAlgorithmReference {
     ) -> Result<Self, OptimizationError> {
         validate_name("algorithm identity", &identity)?;
 
-        Ok(Self {
-            identity,
-            version,
-        })
+        Ok(Self { identity, version })
     }
 
     /// Returns the algorithm identity.
@@ -295,7 +267,6 @@ impl OptimizerAlgorithmReference {
     }
 }
 
-
 // ============================================================================
 // OPEN-WORLD SEMANTIC REFERENCES
 // ============================================================================
@@ -310,9 +281,7 @@ pub struct SemanticReference {
 
 impl SemanticReference {
     /// Constructs a semantic reference.
-    pub fn new(
-        identity: QualifiedName,
-    ) -> Result<Self, OptimizationError> {
+    pub fn new(identity: QualifiedName) -> Result<Self, OptimizationError> {
         validate_name("semantic reference", &identity)?;
 
         Ok(Self { identity })
@@ -324,7 +293,6 @@ impl SemanticReference {
         &self.identity
     }
 }
-
 
 // ============================================================================
 // NUMERICAL POLICY
@@ -413,15 +381,11 @@ impl NumericalPolicy {
         validate_name("accumulation policy", &self.accumulation)?;
         validate_name("overflow policy", &self.overflow)?;
         validate_name("reduction policy", &self.reduction)?;
-        validate_name(
-            "reproducibility policy",
-            &self.reproducibility,
-        )?;
+        validate_name("reproducibility policy", &self.reproducibility)?;
 
         Ok(())
     }
 }
-
 
 // ============================================================================
 // OPTIMIZER STATE
@@ -524,15 +488,14 @@ impl OptimizerStateSchema {
     /// Adds a state slot.
     ///
     /// Duplicate identities are rejected.
-    pub fn add_slot(
-        &mut self,
-        slot: OptimizerStateSlot,
-    ) -> Result<(), OptimizationError> {
+    pub fn add_slot(&mut self, slot: OptimizerStateSlot) -> Result<(), OptimizationError> {
         slot.validate()?;
 
-        if self.slots.iter().any(
-            |existing| existing.identity() == slot.identity()
-        ) {
+        if self
+            .slots
+            .iter()
+            .any(|existing| existing.identity() == slot.identity())
+        {
             return Err(OptimizationError::DuplicateStateSlot {
                 identity: qualified_name_string(slot.identity()),
             });
@@ -566,7 +529,6 @@ impl OptimizerStateSchema {
         Ok(())
     }
 }
-
 
 // ============================================================================
 // UPDATE RULES
@@ -666,16 +628,15 @@ impl OptimizerUpdateRule {
     }
 
     /// Validates all referenced state slots.
-    pub fn validate_against(
-        &self,
-        schema: &OptimizerStateSchema,
-    ) -> Result<(), OptimizationError> {
+    pub fn validate_against(&self, schema: &OptimizerStateSchema) -> Result<(), OptimizationError> {
         self.validate()?;
 
         for identity in self.reads.iter().chain(self.writes.iter()) {
-            if !schema.slots().iter().any(
-                |slot| slot.identity() == identity
-            ) {
+            if !schema
+                .slots()
+                .iter()
+                .any(|slot| slot.identity() == identity)
+            {
                 return Err(OptimizationError::UnknownStateSlot {
                     identity: qualified_name_string(identity),
                 });
@@ -685,7 +646,6 @@ impl OptimizerUpdateRule {
         Ok(())
     }
 }
-
 
 // ============================================================================
 // PARAMETER GROUPS
@@ -714,15 +674,10 @@ impl ParameterSelector {
         match self {
             Self::All => Ok(()),
 
-            Self::Named(identity) => {
-                validate_name("parameter selector", identity)
-            }
+            Self::Named(identity) => validate_name("parameter selector", identity),
 
             Self::Predicate(reference) => {
-                validate_name(
-                    "parameter predicate",
-                    reference.identity(),
-                )
+                validate_name("parameter predicate", reference.identity())
             }
         }
     }
@@ -745,10 +700,7 @@ impl OptimizerHyperparameter {
     ) -> Result<Self, OptimizationError> {
         validate_name("hyperparameter identity", &identity)?;
 
-        Ok(Self {
-            identity,
-            value,
-        })
+        Ok(Self { identity, value })
     }
 
     /// Returns the hyperparameter identity.
@@ -798,10 +750,7 @@ impl OptimizerParameterGroup {
     /// Priority is only metadata for a downstream group-resolution
     /// policy. It does not silently resolve overlapping selectors.
     #[must_use]
-    pub fn with_priority(
-        mut self,
-        priority: i64,
-    ) -> Self {
+    pub fn with_priority(mut self, priority: i64) -> Self {
         self.priority = Some(priority);
         self
     }
@@ -811,13 +760,13 @@ impl OptimizerParameterGroup {
         &mut self,
         hyperparameter: OptimizerHyperparameter,
     ) -> Result<(), OptimizationError> {
-        if self.hyperparameters.iter().any(
-            |existing| existing.identity() == hyperparameter.identity()
-        ) {
+        if self
+            .hyperparameters
+            .iter()
+            .any(|existing| existing.identity() == hyperparameter.identity())
+        {
             return Err(OptimizationError::DuplicateHyperparameter {
-                identity: qualified_name_string(
-                    hyperparameter.identity()
-                ),
+                identity: qualified_name_string(hyperparameter.identity()),
             });
         }
 
@@ -858,21 +807,13 @@ impl OptimizerParameterGroup {
         let mut identities = BTreeSet::new();
 
         for hyperparameter in &self.hyperparameters {
-            validate_name(
-                "hyperparameter identity",
-                hyperparameter.identity(),
-            )?;
+            validate_name("hyperparameter identity", hyperparameter.identity())?;
 
-            validate_name(
-                "hyperparameter value",
-                hyperparameter.value().identity(),
-            )?;
+            validate_name("hyperparameter value", hyperparameter.value().identity())?;
 
             if !identities.insert(hyperparameter.identity().clone()) {
                 return Err(OptimizationError::DuplicateHyperparameter {
-                    identity: qualified_name_string(
-                        hyperparameter.identity()
-                    ),
+                    identity: qualified_name_string(hyperparameter.identity()),
                 });
             }
         }
@@ -880,7 +821,6 @@ impl OptimizerParameterGroup {
         Ok(())
     }
 }
-
 
 // ============================================================================
 // OPTIMIZER DESCRIPTOR
@@ -928,10 +868,7 @@ impl OptimizerDescriptor {
 
     /// Replaces the optimizer's AI requirements.
     #[must_use]
-    pub fn with_requirements(
-        mut self,
-        requirements: AiRequirements,
-    ) -> Self {
+    pub fn with_requirements(mut self, requirements: AiRequirements) -> Self {
         self.requirements = requirements;
         self
     }
@@ -940,10 +877,7 @@ impl OptimizerDescriptor {
     ///
     /// Schedule definitions and execution belong to their owning
     /// training/scheduling subsystem.
-    pub fn with_schedule(
-        mut self,
-        schedule: SemanticReference,
-    ) -> Self {
+    pub fn with_schedule(mut self, schedule: SemanticReference) -> Self {
         self.schedule = Some(schedule);
         self
     }
@@ -962,10 +896,7 @@ impl OptimizerDescriptor {
     }
 
     /// Adds a logical state slot.
-    pub fn add_state_slot(
-        &mut self,
-        slot: OptimizerStateSlot,
-    ) -> Result<(), OptimizationError> {
+    pub fn add_state_slot(&mut self, slot: OptimizerStateSlot) -> Result<(), OptimizationError> {
         self.state.add_slot(slot)
     }
 
@@ -976,9 +907,11 @@ impl OptimizerDescriptor {
     ) -> Result<(), OptimizationError> {
         group.validate()?;
 
-        if self.parameter_groups.iter().any(
-            |existing| existing.identity() == group.identity()
-        ) {
+        if self
+            .parameter_groups
+            .iter()
+            .any(|existing| existing.identity() == group.identity())
+        {
             return Err(OptimizationError::DuplicateParameterGroup {
                 identity: qualified_name_string(group.identity()),
             });
@@ -990,15 +923,14 @@ impl OptimizerDescriptor {
     }
 
     /// Adds an update rule.
-    pub fn add_update_rule(
-        &mut self,
-        rule: OptimizerUpdateRule,
-    ) -> Result<(), OptimizationError> {
+    pub fn add_update_rule(&mut self, rule: OptimizerUpdateRule) -> Result<(), OptimizationError> {
         rule.validate()?;
 
-        if self.update_rules.iter().any(
-            |existing| existing.identity() == rule.identity()
-        ) {
+        if self
+            .update_rules
+            .iter()
+            .any(|existing| existing.identity() == rule.identity())
+        {
             return Err(OptimizationError::DuplicateUpdateRule {
                 identity: qualified_name_string(rule.identity()),
             });
@@ -1111,10 +1043,7 @@ impl OptimizerDescriptor {
         }
 
         if let Some(schedule) = &self.schedule {
-            validate_name(
-                "optimizer schedule",
-                schedule.identity(),
-            )?;
+            validate_name("optimizer schedule", schedule.identity())?;
         }
 
         if let Some(description) = &self.description {
@@ -1139,7 +1068,6 @@ impl OptimizerDescriptor {
     }
 }
 
-
 // ============================================================================
 // REGISTRY IDENTITY
 // ============================================================================
@@ -1151,16 +1079,13 @@ struct OptimizerKey {
 }
 
 impl OptimizerKey {
-    fn from_descriptor(
-        descriptor: &OptimizerDescriptor,
-    ) -> Self {
+    fn from_descriptor(descriptor: &OptimizerDescriptor) -> Self {
         Self {
             identity: descriptor.identity.clone(),
             version: descriptor.version,
         }
     }
 }
-
 
 // ============================================================================
 // OPTIMIZER REGISTRY
@@ -1173,10 +1098,7 @@ impl OptimizerKey {
 /// Registration requires a corresponding registered learning algorithm.
 #[derive(Clone, Debug, Default)]
 pub struct OptimizerRegistry {
-    optimizers: BTreeMap<
-        OptimizerKey,
-        Arc<OptimizerDescriptor>,
-    >,
+    optimizers: BTreeMap<OptimizerKey, Arc<OptimizerDescriptor>>,
 }
 
 impl OptimizerRegistry {
@@ -1220,10 +1142,7 @@ impl OptimizerRegistry {
 
         let descriptor = Arc::new(descriptor);
 
-        self.optimizers.insert(
-            key,
-            Arc::clone(&descriptor),
-        );
+        self.optimizers.insert(key, Arc::clone(&descriptor));
 
         Ok(descriptor)
     }
@@ -1254,10 +1173,7 @@ impl OptimizerRegistry {
                 });
             }
 
-            staged.insert(
-                key,
-                Arc::new(descriptor),
-            );
+            staged.insert(key, Arc::new(descriptor));
         }
 
         self.optimizers = staged;
@@ -1296,11 +1212,7 @@ impl OptimizerRegistry {
 
     /// Checks whether an exact optimizer registration exists.
     #[must_use]
-    pub fn contains(
-        &self,
-        identity: &OptimizerId,
-        version: OptimizerVersion,
-    ) -> bool {
+    pub fn contains(&self, identity: &OptimizerId, version: OptimizerVersion) -> bool {
         self.get(identity, version).is_some()
     }
 
@@ -1316,13 +1228,10 @@ impl OptimizerRegistry {
     }
 
     /// Iterates over immutable registered optimizer descriptors.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &Arc<OptimizerDescriptor>> {
+    pub fn iter(&self) -> impl Iterator<Item = &Arc<OptimizerDescriptor>> {
         self.optimizers.values()
     }
 }
-
 
 // ============================================================================
 // ERRORS
@@ -1406,10 +1315,7 @@ pub enum OptimizationError {
 }
 
 impl fmt::Display for OptimizationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidText { field } => {
                 write!(formatter, "invalid optimizer {field}")
@@ -1443,9 +1349,7 @@ impl fmt::Display for OptimizationError {
                 write!(formatter, "duplicate optimizer update rule {identity}")
             }
 
-            Self::MissingUpdateRules => {
-                formatter.write_str("optimizer has no update rules")
-            }
+            Self::MissingUpdateRules => formatter.write_str("optimizer has no update rules"),
 
             Self::IncompleteRequirements => {
                 formatter.write_str("optimizer requirements analysis is incomplete")
@@ -1474,7 +1378,6 @@ impl fmt::Display for OptimizationError {
 
 impl Error for OptimizationError {}
 
-
 // ============================================================================
 // TESTS
 // ============================================================================
@@ -1483,22 +1386,12 @@ impl Error for OptimizationError {}
 mod tests {
     use super::*;
 
-    fn name(
-        namespace: &str,
-        identity: &str,
-    ) -> QualifiedName {
-        QualifiedName::new(namespace, identity)
-            .expect("valid qualified name")
+    fn name(namespace: &str, identity: &str) -> QualifiedName {
+        QualifiedName::new(namespace, identity).expect("valid qualified name")
     }
 
-    fn reference(
-        namespace: &str,
-        identity: &str,
-    ) -> SemanticReference {
-        SemanticReference::new(
-            name(namespace, identity)
-        )
-        .expect("valid semantic reference")
+    fn reference(namespace: &str, identity: &str) -> SemanticReference {
+        SemanticReference::new(name(namespace, identity)).expect("valid semantic reference")
     }
 
     fn numerical_policy() -> NumericalPolicy {
@@ -1549,7 +1442,8 @@ mod tests {
         )
         .expect("valid state slot");
 
-        schema.add_slot(slot.clone())
+        schema
+            .add_slot(slot.clone())
             .expect("first insertion succeeds");
 
         assert!(matches!(
@@ -1567,32 +1461,32 @@ mod tests {
             vec![],
         );
 
-        assert!(matches!(
-            rule,
-            Err(OptimizationError::UpdateWithoutWrites)
-        ));
+        assert!(matches!(rule, Err(OptimizationError::UpdateWithoutWrites)));
     }
 
     #[test]
     fn update_rule_rejects_unknown_state() {
         let mut schema = OptimizerStateSchema::new();
 
-        schema.add_slot(
-            OptimizerStateSlot::new(
-                name("optimizer.state", "moment"),
-                name("tensor", "value"),
-                OptimizerStateLifetime::TrainingRun,
-                reference("optimizer.initializer", "zero"),
+        schema
+            .add_slot(
+                OptimizerStateSlot::new(
+                    name("optimizer.state", "moment"),
+                    name("tensor", "value"),
+                    OptimizerStateLifetime::TrainingRun,
+                    reference("optimizer.initializer", "zero"),
+                )
+                .expect("valid slot"),
             )
-            .expect("valid slot")
-        ).expect("slot insertion");
+            .expect("slot insertion");
 
         let rule = OptimizerUpdateRule::new(
             name("optimizer.rule", "update"),
             reference("optimizer.operation", "update"),
             vec![],
             vec![name("optimizer.state", "unknown")],
-        ).expect("valid rule structure");
+        )
+        .expect("valid rule structure");
 
         assert!(matches!(
             rule.validate_against(&schema),
@@ -1605,14 +1499,17 @@ mod tests {
         let mut group = OptimizerParameterGroup::new(
             name("optimizer.group", "default"),
             ParameterSelector::All,
-        ).expect("valid group");
+        )
+        .expect("valid group");
 
         let parameter = OptimizerHyperparameter::new(
             name("optimizer.parameter", "rate"),
             reference("training.expression", "rate"),
-        ).expect("valid parameter");
+        )
+        .expect("valid parameter");
 
-        group.add_hyperparameter(parameter.clone())
+        group
+            .add_hyperparameter(parameter.clone())
             .expect("first insertion succeeds");
 
         assert!(matches!(
@@ -1626,14 +1523,16 @@ mod tests {
         let algorithm = OptimizerAlgorithmReference::new(
             name("learning.algorithm", "example"),
             LearningAlgorithmVersion::new(1, 0, 0),
-        ).expect("valid algorithm reference");
+        )
+        .expect("valid algorithm reference");
 
         let optimizer = OptimizerDescriptor::new(
             name("optimizer", "example"),
             OptimizerVersion::new(1, 0, 0),
             algorithm,
             numerical_policy(),
-        ).expect("valid optimizer");
+        )
+        .expect("valid optimizer");
 
         assert!(matches!(
             optimizer.validate(),

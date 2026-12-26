@@ -306,28 +306,14 @@
 use std::f64::consts::PI;
 
 use crate::quantum::ir::gate::{Gate, GateKind};
-use crate::quantum::ir::parameter::{
-    Parameter,
-    ParameterExpression,
-};
+use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
 use crate::quantum::ir::QuantumCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    OptimizationResult,
-};
+use super::super::errors::{OptimizationError, OptimizationResult};
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassChange,
-    PassComplexity,
-    PassDeterminism,
-    PassExecutionPolicy,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassChange, PassComplexity, PassDeterminism,
+    PassExecutionPolicy, PassKind, PassMetadata, PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -450,33 +436,23 @@ impl RotationFusion {
         circuit: &mut QuantumCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
-        circuit
-            .validate()
-            .map_err(|error| {
-                optimization_error(
-                    PASS_ID,
-                    "input circuit validation failed",
-                    error.to_string(),
-                )
-            })?;
+        circuit.validate().map_err(|error| {
+            optimization_error(
+                PASS_ID,
+                "input circuit validation failed",
+                error.to_string(),
+            )
+        })?;
 
         let operations_before = checked_u64(circuit.len())?;
 
         if circuit.len() < 2 {
-            return Ok(
-                PassOutcome::unchanged(
-                    operations_before,
-                    operations_before,
-                )
+            return Ok(PassOutcome::unchanged(operations_before, operations_before)
                 .with_iterations(1)
-                .with_message(
-                    "rotation fusion requires at least two operations",
-                ),
-            );
+                .with_message("rotation fusion requires at least two operations"));
         }
 
-        let mut statistics =
-            RotationFusionStatistics::default();
+        let mut statistics = RotationFusionStatistics::default();
 
         // ---------------------------------------------------------------------
         // Important implementation detail
@@ -510,88 +486,64 @@ impl RotationFusion {
             // overhead low on very large circuits while still cooperating with
             // optimizer-level cancellation/deadline policies.
             if index & 0x3ff == 0 {
-                context
-                    .check_limits()
-                    .map_err(|error| {
-                        optimization_error(
-                            PASS_ID,
-                            "optimizer resource check failed",
-                            error.to_string(),
-                        )
-                    })?;
+                context.check_limits().map_err(|error| {
+                    optimization_error(
+                        PASS_ID,
+                        "optimizer resource check failed",
+                        error.to_string(),
+                    )
+                })?;
             }
 
-            let first = circuit
-                .get(index)
-                .ok_or_else(|| {
-                    optimization_error(
-                        PASS_ID,
-                        "operation disappeared during rotation scan",
-                        format!(
-                            "operation index {index} is no longer valid"
-                        ),
-                    )
-                })?;
+            let first = circuit.get(index).ok_or_else(|| {
+                optimization_error(
+                    PASS_ID,
+                    "operation disappeared during rotation scan",
+                    format!("operation index {index} is no longer valid"),
+                )
+            })?;
 
-            let second = circuit
-                .get(index + 1)
-                .ok_or_else(|| {
-                    optimization_error(
-                        PASS_ID,
-                        "operation disappeared during rotation scan",
-                        format!(
-                            "operation index {} is no longer valid",
-                            index + 1
-                        ),
-                    )
-                })?;
+            let second = circuit.get(index + 1).ok_or_else(|| {
+                optimization_error(
+                    PASS_ID,
+                    "operation disappeared during rotation scan",
+                    format!("operation index {} is no longer valid", index + 1),
+                )
+            })?;
 
-            let Some(combined) =
-                combine_adjacent_rotations(first, second)?
-            else {
+            let Some(combined) = combine_adjacent_rotations(first, second)? else {
                 index += 1;
                 continue;
             };
 
             statistics.candidate_pairs =
-                checked_increment(
-                    statistics.candidate_pairs,
-                    "rotation candidate pairs",
-                )?;
+                checked_increment(statistics.candidate_pairs, "rotation candidate pairs")?;
 
             match combined {
                 CombinedRotation::Replace(gate) => {
-                    circuit
-                        .replace(index, gate)
-                        .map_err(|error| {
-                            optimization_error(
-                                PASS_ID,
-                                "failed to replace fused rotation",
-                                error.to_string(),
-                            )
-                        })?;
+                    circuit.replace(index, gate).map_err(|error| {
+                        optimization_error(
+                            PASS_ID,
+                            "failed to replace fused rotation",
+                            error.to_string(),
+                        )
+                    })?;
 
-                    circuit
-                        .remove(index + 1)
-                        .map_err(|error| {
-                            optimization_error(
-                                PASS_ID,
-                                "failed to remove fused rotation",
-                                error.to_string(),
-                            )
-                        })?;
+                    circuit.remove(index + 1).map_err(|error| {
+                        optimization_error(
+                            PASS_ID,
+                            "failed to remove fused rotation",
+                            error.to_string(),
+                        )
+                    })?;
 
                     statistics.fused_rotations =
-                        checked_increment(
-                            statistics.fused_rotations,
-                            "fused rotations",
-                        )?;
+                        checked_increment(statistics.fused_rotations, "fused rotations")?;
 
-                    statistics.operations_replaced =
-                        checked_increment(
-                            statistics.operations_replaced,
-                            "replacement operations",
-                        )?;
+                    statistics.operations_replaced = checked_increment(
+                        statistics.operations_replaced,
+                        "replacement operations",
+                    )?;
 
                     index = index.saturating_sub(1);
                 }
@@ -599,49 +551,40 @@ impl RotationFusion {
                 CombinedRotation::Remove => {
                     // Remove both operations. The resulting operation is
                     // exactly the identity.
-                    circuit
-                        .remove(index + 1)
-                        .map_err(|error| {
-                            optimization_error(
-                                PASS_ID,
-                                "failed to remove second zero rotation",
-                                error.to_string(),
-                            )
-                        })?;
+                    circuit.remove(index + 1).map_err(|error| {
+                        optimization_error(
+                            PASS_ID,
+                            "failed to remove second zero rotation",
+                            error.to_string(),
+                        )
+                    })?;
 
-                    circuit
-                        .remove(index)
-                        .map_err(|error| {
-                            optimization_error(
-                                PASS_ID,
-                                "failed to remove first zero rotation",
-                                error.to_string(),
-                            )
-                        })?;
+                    circuit.remove(index).map_err(|error| {
+                        optimization_error(
+                            PASS_ID,
+                            "failed to remove first zero rotation",
+                            error.to_string(),
+                        )
+                    })?;
 
                     statistics.fused_rotations =
-                        checked_increment(
-                            statistics.fused_rotations,
-                            "fused rotations",
-                        )?;
+                        checked_increment(statistics.fused_rotations, "fused rotations")?;
 
-                    statistics.zero_rotations_removed =
-                        checked_increment(
-                            statistics.zero_rotations_removed,
-                            "zero rotations removed",
-                        )?;
+                    statistics.zero_rotations_removed = checked_increment(
+                        statistics.zero_rotations_removed,
+                        "zero rotations removed",
+                    )?;
 
-                    statistics.operations_removed =
-                        statistics
-                            .operations_removed
-                            .checked_add(2)
-                            .ok_or_else(|| {
-                                optimization_error(
-                                    PASS_ID,
-                                    "rotation removal counter overflow",
-                                    "u64 counter overflow".to_string(),
-                                )
-                            })?;
+                    statistics.operations_removed = statistics
+                        .operations_removed
+                        .checked_add(2)
+                        .ok_or_else(|| {
+                            optimization_error(
+                                PASS_ID,
+                                "rotation removal counter overflow",
+                                "u64 counter overflow".to_string(),
+                            )
+                        })?;
 
                     index = index.saturating_sub(1);
                 }
@@ -650,18 +593,15 @@ impl RotationFusion {
 
         // The canonical circuit mutation APIs already validate each mutation,
         // but whole-circuit validation remains mandatory at a pass boundary.
-        circuit
-            .validate()
-            .map_err(|error| {
-                optimization_error(
-                    PASS_ID,
-                    "optimized circuit validation failed",
-                    error.to_string(),
-                )
-            })?;
+        circuit.validate().map_err(|error| {
+            optimization_error(
+                PASS_ID,
+                "optimized circuit validation failed",
+                error.to_string(),
+            )
+        })?;
 
-        let operations_after =
-            checked_u64(circuit.len())?;
+        let operations_after = checked_u64(circuit.len())?;
 
         let change = if statistics.changed() {
             PassChange::Changed
@@ -672,31 +612,19 @@ impl RotationFusion {
         let message = if statistics.changed() {
             format!(
                 "fused {} rotation pair(s), removed {} operation(s)",
-                statistics.fused_rotations,
-                statistics.operations_removed,
+                statistics.fused_rotations, statistics.operations_removed,
             )
         } else {
             "no adjacent compatible rotations found".to_string()
         };
 
-        Ok(
-            PassOutcome::changed(
-                operations_before,
-                operations_after,
-            )
+        Ok(PassOutcome::changed(operations_before, operations_after)
             .with_change(change)
-            .with_operations_removed(
-                statistics.operations_removed,
-            )
-            .with_operations_replaced(
-                statistics.operations_replaced,
-            )
-            .with_rewrites(
-                statistics.fused_rotations,
-            )
+            .with_operations_removed(statistics.operations_removed)
+            .with_operations_replaced(statistics.operations_replaced)
+            .with_rewrites(statistics.fused_rotations)
             .with_iterations(1)
-            .with_message(message),
-        )
+            .with_message(message))
     }
 }
 
@@ -726,8 +654,7 @@ fn build_metadata() -> Result<PassMetadata, OptimizationError> {
     let metadata = PassMetadata::new(
         PASS_ID,
         PASS_NAME,
-        "Combines adjacent compatible parameterized rotations using exact "
-            .to_string()
+        "Combines adjacent compatible parameterized rotations using exact ".to_string()
             + "canonical parameter arithmetic.",
         PassKind::LocalRewrite,
         PassScope::LocalWindow,
@@ -797,21 +724,16 @@ fn combine_adjacent_rotations(
         return Ok(None);
     }
 
-    if first.measurement().is_some()
-        || second.measurement().is_some()
-    {
+    if first.measurement().is_some() || second.measurement().is_some() {
         return Ok(None);
     }
 
-    if first.parameters().len() != 1
-        || second.parameters().len() != 1
-    {
+    if first.parameters().len() != 1 || second.parameters().len() != 1 {
         return Err(optimization_error(
             PASS_ID,
             "rotation gate has invalid parameter arity",
             format!(
-                "gate kind {:?} requires exactly one parameter for "
-                    + "rotation fusion",
+                "gate kind {:?} requires exactly one parameter for " + "rotation fusion",
                 first.kind(),
             ),
         ));
@@ -820,13 +742,10 @@ fn combine_adjacent_rotations(
     let left = &first.parameters()[0];
     let right = &second.parameters()[0];
 
-    let combined =
-        combine_parameters(left, right)?;
+    let combined = combine_parameters(left, right)?;
 
     match combined {
-        CombinedParameter::Zero => {
-            Ok(Some(CombinedRotation::Remove))
-        }
+        CombinedParameter::Zero => Ok(Some(CombinedRotation::Remove)),
 
         CombinedParameter::Parameter(parameter) => {
             let gate = Gate::new(
@@ -870,22 +789,14 @@ fn combine_parameters(
     right: &Parameter,
 ) -> Result<CombinedParameter, OptimizationError> {
     match (left, right) {
-        (
-            Parameter::Constant(left_value),
-            Parameter::Constant(right_value),
-        ) => {
-            let sum =
-                left_value
-                    .checked_add(*right_value)
-                    .ok_or_else(|| {
-                        optimization_error(
-                            PASS_ID,
-                            "rotation parameter arithmetic overflow",
-                            "finite floating-point addition produced "
-                                .to_string()
-                                + "a non-finite value",
-                        )
-                    })?;
+        (Parameter::Constant(left_value), Parameter::Constant(right_value)) => {
+            let sum = left_value.checked_add(*right_value).ok_or_else(|| {
+                optimization_error(
+                    PASS_ID,
+                    "rotation parameter arithmetic overflow",
+                    "finite floating-point addition produced ".to_string() + "a non-finite value",
+                )
+            })?;
 
             if !sum.is_finite() {
                 return Err(optimization_error(
@@ -895,22 +806,19 @@ fn combine_parameters(
                 ));
             }
 
-            let normalized =
-                normalize_constant_angle(sum);
+            let normalized = normalize_constant_angle(sum);
 
             if is_effectively_zero(normalized) {
                 return Ok(CombinedParameter::Zero);
             }
 
-            let parameter =
-                Parameter::constant(normalized)
-                    .map_err(|error| {
-                        optimization_error(
-                            PASS_ID,
-                            "failed to construct normalized rotation parameter",
-                            error.to_string(),
-                        )
-                    })?;
+            let parameter = Parameter::constant(normalized).map_err(|error| {
+                optimization_error(
+                    PASS_ID,
+                    "failed to construct normalized rotation parameter",
+                    error.to_string(),
+                )
+            })?;
 
             Ok(CombinedParameter::Parameter(parameter))
         }
@@ -922,20 +830,15 @@ fn combine_parameters(
             // symbols, the expression remains symbolic until a later explicit
             // parameter-binding stage.
             let expression =
-                ParameterExpression::Add(
-                    Box::new(left.clone()),
-                    Box::new(right.clone()),
-                );
+                ParameterExpression::Add(Box::new(left.clone()), Box::new(right.clone()));
 
-            let parameter =
-                Parameter::expression(expression)
-                    .map_err(|error| {
-                        optimization_error(
-                            PASS_ID,
-                            "failed to construct symbolic rotation expression",
-                            error.to_string(),
-                        )
-                    })?;
+            let parameter = Parameter::expression(expression).map_err(|error| {
+                optimization_error(
+                    PASS_ID,
+                    "failed to construct symbolic rotation expression",
+                    error.to_string(),
+                )
+            })?;
 
             Ok(CombinedParameter::Parameter(parameter))
         }
@@ -951,9 +854,7 @@ fn combine_parameters(
 ///
 /// The explicit match is intentional. Unknown future gate kinds must not be
 /// silently optimized.
-const fn is_supported_rotation_kind(
-    kind: GateKind,
-) -> bool {
+const fn is_supported_rotation_kind(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::RX
@@ -976,15 +877,12 @@ const fn is_supported_rotation_kind(
 /// The operation is deterministic and does not allocate.
 ///
 /// This is applied only to concrete constants.
-fn normalize_constant_angle(
-    angle: f64,
-) -> f64 {
+fn normalize_constant_angle(angle: f64) -> f64 {
     if !angle.is_finite() {
         return angle;
     }
 
-    let mut normalized =
-        angle % TWO_PI;
+    let mut normalized = angle % TWO_PI;
 
     if normalized > PI {
         normalized -= TWO_PI;
@@ -994,9 +892,7 @@ fn normalize_constant_angle(
 
     // Collapse numerical noise around zero. This is intentionally much smaller
     // than the tolerance normally used by approximate numerical algorithms.
-    if normalized.abs()
-        <= CONSTANT_ZERO_TOLERANCE
-    {
+    if normalized.abs() <= CONSTANT_ZERO_TOLERANCE {
         0.0
     } else {
         normalized
@@ -1004,9 +900,7 @@ fn normalize_constant_angle(
 }
 
 /// Returns whether a finite constant is treated as zero by this pass.
-const fn is_effectively_zero(
-    value: f64,
-) -> bool {
+const fn is_effectively_zero(value: f64) -> bool {
     value.abs() <= CONSTANT_ZERO_TOLERANCE
 }
 
@@ -1014,20 +908,11 @@ const fn is_effectively_zero(
 // Error helpers
 // =============================================================================
 
-fn optimization_error(
-    pass_id: &str,
-    operation: &str,
-    detail: String,
-) -> OptimizationError {
-    OptimizationError::pass_failure(
-        pass_id,
-        format!("{operation}: {detail}"),
-    )
+fn optimization_error(pass_id: &str, operation: &str, detail: String) -> OptimizationError {
+    OptimizationError::pass_failure(pass_id, format!("{operation}: {detail}"))
 }
 
-fn checked_u64(
-    value: usize,
-) -> Result<u64, OptimizationError> {
+fn checked_u64(value: usize) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         optimization_error(
             PASS_ID,
@@ -1037,16 +922,9 @@ fn checked_u64(
     })
 }
 
-fn checked_increment(
-    value: u64,
-    resource: &'static str,
-) -> Result<u64, OptimizationError> {
+fn checked_increment(value: u64, resource: &'static str) -> Result<u64, OptimizationError> {
     value.checked_add(1).ok_or_else(|| {
-        optimization_error(
-            PASS_ID,
-            "statistics counter overflow",
-            resource.to_string(),
-        )
+        optimization_error(PASS_ID, "statistics counter overflow", resource.to_string())
     })
 }
 
@@ -1064,84 +942,51 @@ mod tests {
         QubitId::new(index)
     }
 
-    fn circuit(
-        operations: Vec<Gate>,
-    ) -> QuantumCircuit {
-        QuantumCircuit::from_operations(
-            4,
-            0,
-            operations,
-        )
-        .expect("test circuit must be valid")
+    fn circuit(operations: Vec<Gate>) -> QuantumCircuit {
+        QuantumCircuit::from_operations(4, 0, operations).expect("test circuit must be valid")
     }
 
-    fn context()
-        -> OptimizationContext
-    {
-        OptimizationContext::default_for_testing()
-            .expect("test optimization context must be valid")
+    fn context() -> OptimizationContext {
+        OptimizationContext::default_for_testing().expect("test optimization context must be valid")
     }
 
     #[test]
     fn fuses_rx_constants() {
         let mut circuit = circuit(vec![
-            Gate::rx(q(0), 0.25)
-                .expect("rx must be valid"),
-            Gate::rx(q(0), 0.5)
-                .expect("rx must be valid"),
+            Gate::rx(q(0), 0.25).expect("rx must be valid"),
+            Gate::rx(q(0), 0.5).expect("rx must be valid"),
         ]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        let outcome =
-            pass.optimize(
-                &mut circuit,
-                &mut context(),
-            )
+        let outcome = pass
+            .optimize(&mut circuit, &mut context())
             .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 1);
         assert!(outcome.changed());
 
-        let gate = circuit
-            .get(0)
-            .expect("fused gate must exist");
+        let gate = circuit.get(0).expect("fused gate must exist");
 
         assert_eq!(gate.kind(), GateKind::RX);
-        assert_eq!(
-            gate.parameters()[0].as_constant(),
-            Some(0.75),
-        );
+        assert_eq!(gate.parameters()[0].as_constant(), Some(0.75),);
     }
 
     #[test]
     fn fuses_ry_constants() {
         let mut circuit = circuit(vec![
-            Gate::ry(q(0), 0.25)
-                .expect("ry must be valid"),
-            Gate::ry(q(0), 0.75)
-                .expect("ry must be valid"),
+            Gate::ry(q(0), 0.25).expect("ry must be valid"),
+            Gate::ry(q(0), 0.75).expect("ry must be valid"),
         ]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        pass.optimize(
-            &mut circuit,
-            &mut context(),
-        )
-        .expect("optimization must succeed");
+        pass.optimize(&mut circuit, &mut context())
+            .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 1);
         assert_eq!(
-            circuit
-                .get(0)
-                .expect("gate")
-                .parameters()[0]
-                .as_constant(),
+            circuit.get(0).expect("gate").parameters()[0].as_constant(),
             Some(1.0),
         );
     }
@@ -1149,21 +994,14 @@ mod tests {
     #[test]
     fn fuses_rz_constants_across_period() {
         let mut circuit = circuit(vec![
-            Gate::rz(q(0), PI)
-                .expect("rz must be valid"),
-            Gate::rz(q(0), PI)
-                .expect("rz must be valid"),
+            Gate::rz(q(0), PI).expect("rz must be valid"),
+            Gate::rz(q(0), PI).expect("rz must be valid"),
         ]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        pass.optimize(
-            &mut circuit,
-            &mut context(),
-        )
-        .expect("optimization must succeed");
+        pass.optimize(&mut circuit, &mut context())
+            .expect("optimization must succeed");
 
         assert!(circuit.is_empty());
     }
@@ -1171,21 +1009,14 @@ mod tests {
     #[test]
     fn removes_zero_rotation() {
         let mut circuit = circuit(vec![
-            Gate::rz(q(0), 1.25)
-                .expect("rz must be valid"),
-            Gate::rz(q(0), -1.25)
-                .expect("rz must be valid"),
+            Gate::rz(q(0), 1.25).expect("rz must be valid"),
+            Gate::rz(q(0), -1.25).expect("rz must be valid"),
         ]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        pass.optimize(
-            &mut circuit,
-            &mut context(),
-        )
-        .expect("optimization must succeed");
+        pass.optimize(&mut circuit, &mut context())
+            .expect("optimization must succeed");
 
         assert!(circuit.is_empty());
     }
@@ -1193,89 +1024,54 @@ mod tests {
     #[test]
     fn fuses_phase_gates() {
         let mut circuit = circuit(vec![
-            Gate::phase(q(0), 0.2)
-                .expect("phase must be valid"),
-            Gate::phase(q(0), 0.3)
-                .expect("phase must be valid"),
+            Gate::phase(q(0), 0.2).expect("phase must be valid"),
+            Gate::phase(q(0), 0.3).expect("phase must be valid"),
         ]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        pass.optimize(
-            &mut circuit,
-            &mut context(),
-        )
-        .expect("optimization must succeed");
+        pass.optimize(&mut circuit, &mut context())
+            .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 1);
         assert_eq!(
-            circuit
-                .get(0)
-                .expect("gate")
-                .parameters()[0]
-                .as_constant(),
+            circuit.get(0).expect("gate").parameters()[0].as_constant(),
             Some(0.5),
         );
     }
 
     #[test]
     fn fuses_controlled_rotations_only_when_operand_order_matches() {
-        let first =
-            Gate::crz(q(0), q(1), 0.2)
-                .expect("crz must be valid");
+        let first = Gate::crz(q(0), q(1), 0.2).expect("crz must be valid");
 
-        let second =
-            Gate::crz(q(0), q(1), 0.3)
-                .expect("crz must be valid");
+        let second = Gate::crz(q(0), q(1), 0.3).expect("crz must be valid");
 
-        let mut circuit =
-            circuit(vec![first, second]);
+        let mut circuit = circuit(vec![first, second]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        pass.optimize(
-            &mut circuit,
-            &mut context(),
-        )
-        .expect("optimization must succeed");
+        pass.optimize(&mut circuit, &mut context())
+            .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 1);
         assert_eq!(
-            circuit
-                .get(0)
-                .expect("gate")
-                .parameters()[0]
-                .as_constant(),
+            circuit.get(0).expect("gate").parameters()[0].as_constant(),
             Some(0.5),
         );
     }
 
     #[test]
     fn does_not_fuse_controlled_rotations_with_reversed_operands() {
-        let first =
-            Gate::crz(q(0), q(1), 0.2)
-                .expect("crz must be valid");
+        let first = Gate::crz(q(0), q(1), 0.2).expect("crz must be valid");
 
-        let second =
-            Gate::crz(q(1), q(0), 0.3)
-                .expect("crz must be valid");
+        let second = Gate::crz(q(1), q(0), 0.3).expect("crz must be valid");
 
-        let mut circuit =
-            circuit(vec![first, second]);
+        let mut circuit = circuit(vec![first, second]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        pass.optimize(
-            &mut circuit,
-            &mut context(),
-        )
-        .expect("optimization must succeed");
+        pass.optimize(&mut circuit, &mut context())
+            .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 2);
     }
@@ -1283,23 +1079,15 @@ mod tests {
     #[test]
     fn does_not_cross_non_rotation_operation() {
         let mut circuit = circuit(vec![
-            Gate::rx(q(0), 0.2)
-                .expect("rx must be valid"),
-            Gate::x(q(0))
-                .expect("x must be valid"),
-            Gate::rx(q(0), 0.3)
-                .expect("rx must be valid"),
+            Gate::rx(q(0), 0.2).expect("rx must be valid"),
+            Gate::x(q(0)).expect("x must be valid"),
+            Gate::rx(q(0), 0.3).expect("rx must be valid"),
         ]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        pass.optimize(
-            &mut circuit,
-            &mut context(),
-        )
-        .expect("optimization must succeed");
+        pass.optimize(&mut circuit, &mut context())
+            .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 3);
     }
@@ -1307,96 +1095,52 @@ mod tests {
     #[test]
     fn does_not_fuse_different_rotation_families() {
         let mut circuit = circuit(vec![
-            Gate::rx(q(0), 0.2)
-                .expect("rx must be valid"),
-            Gate::ry(q(0), 0.3)
-                .expect("ry must be valid"),
+            Gate::rx(q(0), 0.2).expect("rx must be valid"),
+            Gate::ry(q(0), 0.3).expect("ry must be valid"),
         ]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        pass.optimize(
-            &mut circuit,
-            &mut context(),
-        )
-        .expect("optimization must succeed");
+        pass.optimize(&mut circuit, &mut context())
+            .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 2);
     }
 
     #[test]
     fn preserves_symbolic_parameters() {
-        let theta =
-            Parameter::symbol("theta")
-                .expect("symbol must be valid");
+        let theta = Parameter::symbol("theta").expect("symbol must be valid");
 
-        let phi =
-            Parameter::symbol("phi")
-                .expect("symbol must be valid");
+        let phi = Parameter::symbol("phi").expect("symbol must be valid");
 
-        let first =
-            Gate::new(
-                GateKind::RX,
-                vec![q(0)],
-                vec![theta.clone()],
-                None,
-                None,
-            )
+        let first = Gate::new(GateKind::RX, vec![q(0)], vec![theta.clone()], None, None)
             .expect("symbolic rx must be valid");
 
-        let second =
-            Gate::new(
-                GateKind::RX,
-                vec![q(0)],
-                vec![phi.clone()],
-                None,
-                None,
-            )
+        let second = Gate::new(GateKind::RX, vec![q(0)], vec![phi.clone()], None, None)
             .expect("symbolic rx must be valid");
 
-        let mut circuit =
-            circuit(vec![first, second]);
+        let mut circuit = circuit(vec![first, second]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        pass.optimize(
-            &mut circuit,
-            &mut context(),
-        )
-        .expect("optimization must succeed");
+        pass.optimize(&mut circuit, &mut context())
+            .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 1);
-        assert!(
-            matches!(
-                circuit
-                    .get(0)
-                    .expect("fused gate")
-                    .parameters()[0],
-                Parameter::Expression(_)
-            )
-        );
+        assert!(matches!(
+            circuit.get(0).expect("fused gate").parameters()[0],
+            Parameter::Expression(_)
+        ));
     }
 
     #[test]
     fn preserves_single_operation_circuit() {
-        let mut circuit = circuit(vec![
-            Gate::rx(q(0), 0.2)
-                .expect("rx must be valid"),
-        ]);
+        let mut circuit = circuit(vec![Gate::rx(q(0), 0.2).expect("rx must be valid")]);
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        let outcome =
-            pass.optimize(
-                &mut circuit,
-                &mut context(),
-            )
+        let outcome = pass
+            .optimize(&mut circuit, &mut context())
             .expect("optimization must succeed");
 
         assert!(!outcome.changed());
@@ -1405,18 +1149,12 @@ mod tests {
 
     #[test]
     fn preserves_empty_circuit() {
-        let mut circuit =
-            circuit(Vec::new());
+        let mut circuit = circuit(Vec::new());
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        let outcome =
-            pass.optimize(
-                &mut circuit,
-                &mut context(),
-            )
+        let outcome = pass
+            .optimize(&mut circuit, &mut context())
             .expect("optimization must succeed");
 
         assert!(!outcome.changed());
@@ -1425,72 +1163,41 @@ mod tests {
 
     #[test]
     fn normalization_is_periodic() {
-        let normalized =
-            normalize_constant_angle(
-                TWO_PI + 0.25,
-            );
+        let normalized = normalize_constant_angle(TWO_PI + 0.25);
 
-        assert!(
-            (normalized - 0.25).abs()
-                <= CONSTANT_ZERO_TOLERANCE,
-        );
+        assert!((normalized - 0.25).abs() <= CONSTANT_ZERO_TOLERANCE,);
     }
 
     #[test]
     fn symbolic_expression_is_not_eagerly_evaluated() {
-        let theta =
-            Parameter::symbol("theta")
-                .expect("symbol must be valid");
+        let theta = Parameter::symbol("theta").expect("symbol must be valid");
 
-        let phi =
-            Parameter::symbol("phi")
-                .expect("symbol must be valid");
+        let phi = Parameter::symbol("phi").expect("symbol must be valid");
 
-        let result =
-            combine_parameters(
-                &theta,
-                &phi,
-            )
-            .expect("symbolic composition must succeed");
+        let result = combine_parameters(&theta, &phi).expect("symbolic composition must succeed");
 
-        assert!(
-            matches!(
-                result,
-                CombinedParameter::Parameter(
-                    Parameter::Expression(_)
-                )
-            )
-        );
+        assert!(matches!(
+            result,
+            CombinedParameter::Parameter(Parameter::Expression(_))
+        ));
     }
 
     #[test]
     fn pass_is_deterministic() {
-        let mut first =
-            circuit(vec![
-                Gate::rx(q(0), 0.2)
-                    .expect("rx must be valid"),
-                Gate::rx(q(0), 0.3)
-                    .expect("rx must be valid"),
-            ]);
+        let mut first = circuit(vec![
+            Gate::rx(q(0), 0.2).expect("rx must be valid"),
+            Gate::rx(q(0), 0.3).expect("rx must be valid"),
+        ]);
 
-        let mut second =
-            first.clone();
+        let mut second = first.clone();
 
-        let pass =
-            RotationFusion::new()
-                .expect("metadata must be valid");
+        let pass = RotationFusion::new().expect("metadata must be valid");
 
-        pass.optimize(
-            &mut first,
-            &mut context(),
-        )
-        .expect("first optimization must succeed");
+        pass.optimize(&mut first, &mut context())
+            .expect("first optimization must succeed");
 
-        pass.optimize(
-            &mut second,
-            &mut context(),
-        )
-        .expect("second optimization must succeed");
+        pass.optimize(&mut second, &mut context())
+            .expect("second optimization must succeed");
 
         assert_eq!(first, second);
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -197,10 +196,7 @@ fn is_valid_qualified_identifier(value: &str) -> bool {
 
         (first.is_ascii_alphanumeric() || first == b'_')
             && bytes.all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || byte == b'_'
-                    || byte == b'-'
-                    || byte == b'.'
+                byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-' || byte == b'.'
             })
     })
 }
@@ -350,10 +346,7 @@ pub struct DiscoveryError {
 impl DiscoveryError {
     /// Creates a discovery error.
     #[must_use]
-    pub fn new(
-        kind: DiscoveryErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: DiscoveryErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -409,8 +402,7 @@ impl fmt::Display for DiscoveryError {
         write!(
             formatter,
             "network service-discovery error [{}]: {}",
-            self.kind,
-            self.message
+            self.kind, self.message
         )
     }
 }
@@ -532,10 +524,7 @@ pub struct DiscoveryProperty {
 
 impl DiscoveryProperty {
     /// Creates a discovery property.
-    pub fn new(
-        name: DiscoveryId,
-        value: DiscoveryExpression,
-    ) -> Self {
+    pub fn new(name: DiscoveryId, value: DiscoveryExpression) -> Self {
         Self { name, value }
     }
 
@@ -565,10 +554,7 @@ pub struct DiscoveryAttribute {
 impl DiscoveryAttribute {
     /// Creates a discovery attribute.
     #[must_use]
-    pub fn new(
-        name: DiscoveryId,
-        value: Option<DiscoveryExpression>,
-    ) -> Self {
+    pub fn new(name: DiscoveryId, value: Option<DiscoveryExpression>) -> Self {
         Self { name, value }
     }
 
@@ -635,10 +621,7 @@ impl DiscoveryMemberNode {
 
     /// Creates a nested discovery property.
     #[must_use]
-    pub fn nested_property(
-        parent: usize,
-        property: DiscoveryProperty,
-    ) -> Self {
+    pub fn nested_property(parent: usize, property: DiscoveryProperty) -> Self {
         Self {
             parent: Some(parent),
             attributes: Vec::new(),
@@ -658,10 +641,7 @@ impl DiscoveryMemberNode {
 
     /// Creates a nested block under an earlier block node.
     #[must_use]
-    pub fn nested_block(
-        parent: usize,
-        name: DiscoveryId,
-    ) -> Self {
+    pub fn nested_block(parent: usize, name: DiscoveryId) -> Self {
         Self {
             parent: Some(parent),
             attributes: Vec::new(),
@@ -784,10 +764,7 @@ pub struct DiscoveryReference {
 impl DiscoveryReference {
     /// Creates a typed logical reference.
     #[must_use]
-    pub fn new(
-        kind: DiscoveryReferenceKind,
-        target: DiscoveryId,
-    ) -> Self {
+    pub fn new(kind: DiscoveryReferenceKind, target: DiscoveryId) -> Self {
         Self { kind, target }
     }
 
@@ -949,9 +926,7 @@ impl DiscoveryDeclaration {
 ///
 /// It does not perform semantic name resolution, policy evaluation,
 /// capability checking, expression evaluation or network access.
-pub fn validate_declaration(
-    declaration: &DiscoveryDeclaration,
-) -> DiscoveryResult<()> {
+pub fn validate_declaration(declaration: &DiscoveryDeclaration) -> DiscoveryResult<()> {
     if !is_valid_qualified_identifier(declaration.name.as_str()) {
         return Err(DiscoveryError::new(
             DiscoveryErrorKind::InvalidDeclaration,
@@ -1403,10 +1378,7 @@ impl DiscoveryProviderInfo {
     ///
     /// Provider versions are opaque identifiers. This module does not
     /// assume semantic versioning or impose a version compatibility policy.
-    pub fn new(
-        identity: DiscoveryId,
-        version: impl Into<String>,
-    ) -> DiscoveryResult<Self> {
+    pub fn new(identity: DiscoveryId, version: impl Into<String>) -> DiscoveryResult<Self> {
         let version = version.into();
 
         if version.trim().is_empty() || version.chars().any(char::is_control) {
@@ -1500,10 +1472,7 @@ pub trait ServiceDiscoveryProvider: Send + Sync {
     /// A provider must not convert authorization failure, timeout,
     /// cancellation, provider failure or unsupported functionality into
     /// a successful empty result.
-    fn discover(
-        &self,
-        request: &DiscoveryRequest,
-    ) -> DiscoveryResult<DiscoveryOutcome>;
+    fn discover(&self, request: &DiscoveryRequest) -> DiscoveryResult<DiscoveryOutcome>;
 }
 
 // ============================================================================
@@ -1593,10 +1562,7 @@ mod tests {
                 1,
                 property("capability", "compute::general"),
             ))
-            .with_member(DiscoveryMemberNode::nested_block(
-                1,
-                id("locality"),
-            ))
+            .with_member(DiscoveryMemberNode::nested_block(1, id("locality")))
             .with_member(DiscoveryMemberNode::nested_property(
                 3,
                 property("preference", "locality::near"),
@@ -1623,13 +1589,9 @@ mod tests {
             ))
             .with_member(DiscoveryMemberNode::block(id("selector")));
 
-        let error = validate_declaration(&declaration)
-            .expect_err("parent must precede child");
+        let error = validate_declaration(&declaration).expect_err("parent must precede child");
 
-        assert_eq!(
-            error.kind(),
-            DiscoveryErrorKind::InvalidMemberHierarchy
-        );
+        assert_eq!(error.kind(), DiscoveryErrorKind::InvalidMemberHierarchy);
     }
 
     #[test]
@@ -1644,13 +1606,9 @@ mod tests {
                 property("capability", "compute::general"),
             ));
 
-        let error = validate_declaration(&declaration)
-            .expect_err("parent must be a block");
+        let error = validate_declaration(&declaration).expect_err("parent must be a block");
 
-        assert_eq!(
-            error.kind(),
-            DiscoveryErrorKind::InvalidMemberHierarchy
-        );
+        assert_eq!(error.kind(), DiscoveryErrorKind::InvalidMemberHierarchy);
     }
 
     #[test]
@@ -1689,9 +1647,7 @@ mod tests {
 
         let request = DiscoveryRequest::new(declaration)
             .expect("valid request")
-            .with_preferred_page_size(
-                NonZeroUsize::new(32).expect("non-zero page size"),
-            );
+            .with_preferred_page_size(NonZeroUsize::new(32).expect("non-zero page size"));
 
         assert_eq!(
             request.preferred_page_size().map(NonZeroUsize::get),
@@ -1702,8 +1658,7 @@ mod tests {
 
     #[test]
     fn cursor_is_opaque_and_validated() {
-        let cursor = DiscoveryCursor::new("provider-specific-token")
-            .expect("valid cursor");
+        let cursor = DiscoveryCursor::new("provider-specific-token").expect("valid cursor");
 
         assert_eq!(cursor.as_str(), "provider-specific-token");
         assert!(DiscoveryCursor::new("").is_err());
@@ -1719,11 +1674,9 @@ mod tests {
             ))
             .with_property(property("status", "\"ready\""));
 
-        let cursor = DiscoveryCursor::new("next-page")
-            .expect("valid cursor");
+        let cursor = DiscoveryCursor::new("next-page").expect("valid cursor");
 
-        let page = DiscoveryPage::new(vec![record], Some(cursor))
-            .expect("valid page");
+        let page = DiscoveryPage::new(vec![record], Some(cursor)).expect("valid page");
 
         assert_eq!(page.len(), 1);
         assert!(!page.is_empty());
@@ -1735,8 +1688,7 @@ mod tests {
 
     #[test]
     fn empty_successful_page_is_not_not_found() {
-        let page = DiscoveryPage::new(Vec::new(), None)
-            .expect("valid empty page");
+        let page = DiscoveryPage::new(Vec::new(), None).expect("valid empty page");
 
         let outcome = DiscoveryOutcome::Found(page);
 
@@ -1747,13 +1699,10 @@ mod tests {
 
     #[test]
     fn provider_metadata_is_open_world() {
-        let info = DiscoveryProviderInfo::new(
-            id("vendor::future_registry"),
-            "revision-alpha",
-        )
-        .expect("valid provider")
-        .with_capability(id("discovery::distributed"))
-        .with_capability(id("discovery::incremental"));
+        let info = DiscoveryProviderInfo::new(id("vendor::future_registry"), "revision-alpha")
+            .expect("valid provider")
+            .with_capability(id("discovery::distributed"))
+            .with_capability(id("discovery::incremental"));
 
         assert_eq!(info.identity().as_str(), "vendor::future_registry");
         assert!(info.supports_capability(&id("discovery::distributed")));
@@ -1762,17 +1711,13 @@ mod tests {
 
     #[test]
     fn validates_provider_outcomes() {
-        let record = DiscoveryRecord::new(id("services::quantum_backend"))
-            .with_reference(DiscoveryReference::new(
-                DiscoveryReferenceKind::Service,
-                id("quantum::backend"),
-            ));
+        let record = DiscoveryRecord::new(id("services::quantum_backend")).with_reference(
+            DiscoveryReference::new(DiscoveryReferenceKind::Service, id("quantum::backend")),
+        );
 
-        let page = DiscoveryPage::new(vec![record], None)
-            .expect("valid page");
+        let page = DiscoveryPage::new(vec![record], None).expect("valid page");
 
-        validate_outcome(&DiscoveryOutcome::Found(page))
-            .expect("valid outcome");
+        validate_outcome(&DiscoveryOutcome::Found(page)).expect("valid outcome");
     }
 
     #[test]

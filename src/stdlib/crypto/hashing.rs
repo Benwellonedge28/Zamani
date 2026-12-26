@@ -1,7 +1,7 @@
 #![allow(unused_imports, dead_code, unused_variables)]
 //! Zamani — hashing module implementation
 
-use sha2::{Sha256, Sha512, Digest};
+use sha2::{Digest, Sha256, Sha512};
 use sha3::{Sha3_256, Sha3_512};
 
 pub fn init_hashing() {

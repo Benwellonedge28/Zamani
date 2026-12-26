@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -153,10 +152,7 @@ use core::pin::Pin;
 
 use std::sync::Arc;
 
-use crate::hybrid::graph::{
-    HybridEdgeSet,
-    HybridGraph,
-};
+use crate::hybrid::graph::{HybridEdgeSet, HybridGraph};
 
 use crate::hybrid::ids::HybridGraphId;
 
@@ -164,15 +160,9 @@ use crate::hybrid::planning::HybridPlan;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::zur::contracts::execution::{
-    ExecutionObservation,
-    ExecutionStatus,
-};
+use crate::zur::contracts::execution::{ExecutionObservation, ExecutionStatus};
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // ============================================================================
 // ASYNCHRONOUS EXECUTION CONTRACT
@@ -189,13 +179,7 @@ use crate::zur::error::{
 /// Implementations that require a different execution model must
 /// provide an appropriate compatible adapter.
 pub type HybridExecutionFuture<'a> =
-    Pin<
-        Box<
-            dyn Future<Output = ZurResult<ExecutionObservation>>
-                + Send
-                + 'a
-        >
-    >;
+    Pin<Box<dyn Future<Output = ZurResult<ExecutionObservation>> + Send + 'a>>;
 
 // ============================================================================
 // HYBRID EXECUTION REQUEST
@@ -251,22 +235,17 @@ impl<'a> HybridExecutionRequest<'a> {
         context: &'a OperationContext,
     ) -> ZurResult<Self> {
         if context.is_cancelled() {
-            return Err(
-                ZurError::cancelled(
-                    "hybrid execution request was cancelled before validation",
-                )
-            );
+            return Err(ZurError::cancelled(
+                "hybrid execution request was cancelled before validation",
+            ));
         }
 
-        plan.validate_against(graph, edges)
-            .map_err(|error| {
-                ZurError::invalid_data(
-                    format!(
-                        "hybrid graph, edge set and realization plan \
+        plan.validate_against(graph, edges).map_err(|error| {
+            ZurError::invalid_data(format!(
+                "hybrid graph, edge set and realization plan \
                          are inconsistent: {error}"
-                    ),
-                )
-            })?;
+            ))
+        })?;
 
         Ok(Self {
             graph,
@@ -335,30 +314,23 @@ impl<'a> HybridExecutionRequest<'a> {
     /// It does not perform hardware discovery or target selection.
     pub fn validate(&self) -> ZurResult<()> {
         if self.context.is_cancelled() {
-            return Err(
-                ZurError::cancelled(
-                    "hybrid execution was cancelled before authority invocation",
-                )
-            );
+            return Err(ZurError::cancelled(
+                "hybrid execution was cancelled before authority invocation",
+            ));
         }
 
         self.plan
             .validate_against(self.graph, self.edges)
             .map_err(|error| {
-                ZurError::invalid_data(
-                    format!(
-                        "hybrid execution request failed revalidation: {error}"
-                    ),
-                )
+                ZurError::invalid_data(format!(
+                    "hybrid execution request failed revalidation: {error}"
+                ))
             })
     }
 }
 
 impl fmt::Debug for HybridExecutionRequest<'_> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("HybridExecutionRequest")
             .field("graph_id", &self.graph.id())
@@ -429,10 +401,7 @@ pub trait HybridExecutionAuthority: Send + Sync {
     /// Nonterminal observations are rejected by the coordinator.
     ///
     /// Partial completion remains distinguishable from full completion.
-    fn execute<'a>(
-        &'a self,
-        request: HybridExecutionRequest<'a>,
-    ) -> HybridExecutionFuture<'a>;
+    fn execute<'a>(&'a self, request: HybridExecutionRequest<'a>) -> HybridExecutionFuture<'a>;
 }
 
 // ============================================================================
@@ -467,20 +436,13 @@ impl HybridExecutionReceipt {
     /// # Errors
     ///
     /// Returns an error if the observation is not terminal.
-    fn new(
-        graph_id: HybridGraphId,
-        observation: ExecutionObservation,
-    ) -> ZurResult<Self> {
+    fn new(graph_id: HybridGraphId, observation: ExecutionObservation) -> ZurResult<Self> {
         if !observation.state().is_terminal() {
-            return Err(
-                ZurError::invalid_data(
-                    format!(
-                        "hybrid execution authority returned a nonterminal \
+            return Err(ZurError::invalid_data(format!(
+                "hybrid execution authority returned a nonterminal \
                          observation: {:?}",
-                        observation.state().status()
-                    ),
-                )
-            );
+                observation.state().status()
+            )));
         }
 
         Ok(Self {
@@ -521,31 +483,20 @@ impl HybridExecutionReceipt {
     /// Partial completion is not silently promoted to full success.
     #[must_use]
     pub const fn is_partially_completed(&self) -> bool {
-        matches!(
-            self.status(),
-            ExecutionStatus::PartiallyCompleted
-        )
+        matches!(self.status(), ExecutionStatus::PartiallyCompleted)
     }
 
     /// Returns the authoritative result reference, if available.
     ///
     /// Result ownership remains with the execution authority.
     #[must_use]
-    pub fn result(
-        &self,
-    ) -> Option<
-        &crate::zur::contracts::execution::ExecutionReference
-    > {
+    pub fn result(&self) -> Option<&crate::zur::contracts::execution::ExecutionReference> {
         self.observation.result()
     }
 
     /// Returns the authoritative failure reference, if available.
     #[must_use]
-    pub fn failure(
-        &self,
-    ) -> Option<
-        &crate::zur::contracts::execution::ExecutionReference
-    > {
+    pub fn failure(&self) -> Option<&crate::zur::contracts::execution::ExecutionReference> {
         self.observation.failure()
     }
 }
@@ -575,12 +526,8 @@ impl HybridExecutionCoordinator {
     ///
     /// No providers are discovered and no services are initialized.
     #[must_use]
-    pub fn new(
-        authority: Arc<dyn HybridExecutionAuthority>,
-    ) -> Self {
-        Self {
-            authority,
-        }
+    pub fn new(authority: Arc<dyn HybridExecutionAuthority>) -> Self {
+        Self { authority }
     }
 
     /// Executes a validated hybrid computation.
@@ -611,24 +558,16 @@ impl HybridExecutionCoordinator {
         request.validate()?;
 
         if request.context().is_cancelled() {
-            return Err(
-                ZurError::cancelled(
-                    "hybrid execution was cancelled before delegation",
-                )
-            );
+            return Err(ZurError::cancelled(
+                "hybrid execution was cancelled before delegation",
+            ));
         }
 
         let graph_id = request.graph_id();
 
-        let observation = self
-            .authority
-            .execute(request)
-            .await?;
+        let observation = self.authority.execute(request).await?;
 
-        HybridExecutionReceipt::new(
-            graph_id,
-            observation,
-        )
+        HybridExecutionReceipt::new(graph_id, observation)
     }
 
     /// Returns whether the coordinator has an execution authority.
@@ -643,10 +582,7 @@ impl HybridExecutionCoordinator {
 }
 
 impl fmt::Debug for HybridExecutionCoordinator {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("HybridExecutionCoordinator")
             .field("authority_injected", &true)

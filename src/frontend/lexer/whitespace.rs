@@ -274,8 +274,7 @@ mod tests {
             source.push('x');
 
             let mut cursor = Cursor::new(&source);
-            let result =
-                scan_whitespace(&mut cursor).expect("line separator expected");
+            let result = scan_whitespace(&mut cursor).expect("line separator expected");
 
             assert_eq!(result.scalar_count, 1);
             assert_eq!(cursor.remaining(), "x");

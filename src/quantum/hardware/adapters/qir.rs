@@ -302,12 +302,7 @@ use std::collections::BTreeSet;
 use std::fmt::{self, Write as _};
 
 use crate::quantum::ir::{
-    Gate,
-    GateKind,
-    MeasurementBasis,
-    MeasurementMode,
-    Parameter,
-    QuantumCircuit,
+    Gate, GateKind, MeasurementBasis, MeasurementMode, Parameter, QuantumCircuit,
 };
 
 // =============================================================================
@@ -460,8 +455,7 @@ impl Default for QirOptions {
             version: QirVersion::production(),
             profile: QirProfile::Base,
             entry_point: DEFAULT_ENTRY_POINT.to_owned(),
-            output_labeling_schema:
-                DEFAULT_OUTPUT_LABELING_SCHEMA.to_owned(),
+            output_labeling_schema: DEFAULT_OUTPUT_LABELING_SCHEMA.to_owned(),
             max_output_bytes: DEFAULT_MAX_OUTPUT_BYTES,
             emit_output_recording: true,
         }
@@ -491,11 +485,7 @@ impl QirOptions {
             });
         }
 
-        validate_llvm_identifier(
-            &self.entry_point,
-            MAX_ENTRY_POINT_LENGTH,
-            "entry_point",
-        )?;
+        validate_llvm_identifier(&self.entry_point, MAX_ENTRY_POINT_LENGTH, "entry_point")?;
 
         validate_ascii_identifier(
             &self.output_labeling_schema,
@@ -603,14 +593,10 @@ impl QirArtifact {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QirError {
     /// QIR version is not supported by this adapter.
-    UnsupportedVersion {
-        requested: QirVersion,
-    },
+    UnsupportedVersion { requested: QirVersion },
 
     /// QIR profile is not supported by this adapter.
-    UnsupportedProfile {
-        profile: QirProfile,
-    },
+    UnsupportedProfile { profile: QirProfile },
 
     /// Adapter configuration is invalid.
     InvalidConfiguration {
@@ -619,14 +605,10 @@ pub enum QirError {
     },
 
     /// The circuit itself is not valid for QIR export.
-    InvalidCircuit {
-        reason: String,
-    },
+    InvalidCircuit { reason: String },
 
     /// A Zamani operation has no supported direct QIR mapping.
-    UnsupportedGate {
-        gate: GateKind,
-    },
+    UnsupportedGate { gate: GateKind },
 
     /// A gate has an invalid parameter representation for QIR.
     UnsupportedParameter {
@@ -636,37 +618,22 @@ pub enum QirError {
     },
 
     /// A measurement cannot be represented by the Base Profile.
-    UnsupportedMeasurement {
-        reason: &'static str,
-    },
+    UnsupportedMeasurement { reason: &'static str },
 
     /// A gate appears after the terminal measurement region began.
-    OperationAfterMeasurement {
-        gate: GateKind,
-    },
+    OperationAfterMeasurement { gate: GateKind },
 
     /// The same classical destination is measured more than once.
-    DuplicateClassicalDestination {
-        bit: usize,
-    },
+    DuplicateClassicalDestination { bit: usize },
 
     /// A logical qubit is outside the circuit namespace.
-    InvalidQubit {
-        qubit: usize,
-        count: usize,
-    },
+    InvalidQubit { qubit: usize, count: usize },
 
     /// A classical bit is outside the circuit namespace.
-    InvalidClassicalBit {
-        bit: usize,
-        count: usize,
-    },
+    InvalidClassicalBit { bit: usize, count: usize },
 
     /// Generated output exceeded the configured limit.
-    OutputLimitExceeded {
-        attempted: usize,
-        maximum: usize,
-    },
+    OutputLimitExceeded { attempted: usize, maximum: usize },
 
     /// An internal formatting operation failed.
     Formatting,
@@ -689,18 +656,11 @@ impl fmt::Display for QirError {
             }
 
             Self::UnsupportedProfile { profile } => {
-                write!(
-                    formatter,
-                    "unsupported QIR profile {}",
-                    profile.as_str()
-                )
+                write!(formatter, "unsupported QIR profile {}", profile.as_str())
             }
 
             Self::InvalidConfiguration { field, reason } => {
-                write!(
-                    formatter,
-                    "invalid QIR configuration `{field}`: {reason}"
-                )
+                write!(formatter, "invalid QIR configuration `{field}`: {reason}")
             }
 
             Self::InvalidCircuit { reason } => {
@@ -760,25 +720,17 @@ impl fmt::Display for QirError {
                 )
             }
 
-            Self::OutputLimitExceeded {
-                attempted,
-                maximum,
-            } => {
+            Self::OutputLimitExceeded { attempted, maximum } => {
                 write!(
                     formatter,
                     "QIR artifact exceeds output limit: attempted {attempted} bytes, maximum {maximum}"
                 )
             }
 
-            Self::Formatting => {
-                formatter.write_str("failed to construct QIR text")
-            }
+            Self::Formatting => formatter.write_str("failed to construct QIR text"),
 
             Self::InvalidIdentifier { field, reason } => {
-                write!(
-                    formatter,
-                    "invalid QIR identifier `{field}`: {reason}"
-                )
+                write!(formatter, "invalid QIR identifier `{field}`: {reason}")
             }
         }
     }
@@ -819,10 +771,7 @@ impl QirExporter {
     }
 
     /// Exports a canonical Zamani circuit to QIR.
-    pub fn export(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Result<QirArtifact, QirError> {
+    pub fn export(&self, circuit: &QuantumCircuit) -> Result<QirArtifact, QirError> {
         self.validate_circuit(circuit)?;
 
         let declarations = collect_declarations(circuit)?;
@@ -833,32 +782,17 @@ impl QirExporter {
             .filter(|gate| gate.kind() == GateKind::Measure)
             .count();
 
-        let mut output =
-            BoundedOutput::new(self.options.max_output_bytes);
+        let mut output = BoundedOutput::new(self.options.max_output_bytes);
 
-        self.write_module_header(
-            &mut output,
-            circuit,
-        )?;
+        self.write_module_header(&mut output, circuit)?;
 
-        self.write_declarations(
-            &mut output,
-            &declarations,
-        )?;
+        self.write_declarations(&mut output, &declarations)?;
 
-        self.write_entry_point(
-            &mut output,
-            circuit,
-        )?;
+        self.write_entry_point(&mut output, circuit)?;
 
-        self.write_attributes(
-            &mut output,
-            circuit,
-        )?;
+        self.write_attributes(&mut output, circuit)?;
 
-        self.write_module_flags(
-            &mut output,
-        )?;
+        self.write_module_flags(&mut output)?;
 
         /*
          * `measurement_count` is intentionally calculated before construction
@@ -881,10 +815,7 @@ impl QirExporter {
 
     /// Validates the complete QIR representability contract before emitting
     /// output.
-    fn validate_circuit(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Result<(), QirError> {
+    fn validate_circuit(&self, circuit: &QuantumCircuit) -> Result<(), QirError> {
         /*
          * QuantumCircuit exposes its canonical validation boundary. The QIR
          * adapter performs an additional format-specific validation pass after
@@ -940,11 +871,9 @@ impl QirExporter {
 
                 *measurement_started = true;
 
-                let measurement = gate
-                    .measurement()
-                    .ok_or(QirError::UnsupportedMeasurement {
-                        reason: "measurement payload is missing",
-                    })?;
+                let measurement = gate.measurement().ok_or(QirError::UnsupportedMeasurement {
+                    reason: "measurement payload is missing",
+                })?;
 
                 if measurement.basis() != MeasurementBasis::Z {
                     return Err(QirError::UnsupportedMeasurement {
@@ -958,8 +887,7 @@ impl QirExporter {
                     });
                 }
 
-                let classical =
-                    measurement.classical_bit().index();
+                let classical = measurement.classical_bit().index();
 
                 if classical >= circuit.num_classical_bits() {
                     return Err(QirError::InvalidClassicalBit {
@@ -969,11 +897,7 @@ impl QirExporter {
                 }
 
                 if !classical_destinations.insert(classical) {
-                    return Err(
-                        QirError::DuplicateClassicalDestination {
-                            bit: classical,
-                        },
-                    );
+                    return Err(QirError::DuplicateClassicalDestination { bit: classical });
                 }
 
                 if measurement.requests_reset_after() {
@@ -984,11 +908,7 @@ impl QirExporter {
             }
 
             _ if *measurement_started => {
-                return Err(
-                    QirError::OperationAfterMeasurement {
-                        gate: gate.kind(),
-                    },
-                );
+                return Err(QirError::OperationAfterMeasurement { gate: gate.kind() });
             }
 
             GateKind::I
@@ -1007,9 +927,7 @@ impl QirExporter {
             | GateKind::CSWAP
             | GateKind::Barrier
             | GateKind::Reset => {
-                return Err(QirError::UnsupportedGate {
-                    gate: gate.kind(),
-                });
+                return Err(QirError::UnsupportedGate { gate: gate.kind() });
             }
 
             GateKind::X
@@ -1083,10 +1001,7 @@ impl QirExporter {
          * QIR v2 uses opaque pointers. There is intentionally no `%Qubit =
          * type opaque` or `%Result = type opaque` declaration.
          */
-        output.line(&format!(
-            "; required_num_qubits = {}",
-            circuit.num_qubits()
-        ))?;
+        output.line(&format!("; required_num_qubits = {}", circuit.num_qubits()))?;
 
         output.line(&format!(
             "; required_num_results = {}",
@@ -1124,17 +1039,11 @@ impl QirExporter {
          * recording boundary.
          */
         if self.options.emit_output_recording {
-            output.line(
-                "declare void @__quantum__rt__initialize(ptr)"
-            )?;
+            output.line("declare void @__quantum__rt__initialize(ptr)")?;
 
-            output.line(
-                "declare void @__quantum__rt__tuple_record_output(i64, ptr)"
-            )?;
+            output.line("declare void @__quantum__rt__tuple_record_output(i64, ptr)")?;
 
-            output.line(
-                "declare void @__quantum__rt__result_record_output(ptr, ptr)"
-            )?;
+            output.line("declare void @__quantum__rt__result_record_output(ptr, ptr)")?;
 
             output.line("")?;
         }
@@ -1147,16 +1056,11 @@ impl QirExporter {
         output: &mut BoundedOutput,
         circuit: &QuantumCircuit,
     ) -> Result<(), QirError> {
-        output.line(&format!(
-            "define i64 @{}() #0 {{",
-            self.options.entry_point
-        ))?;
+        output.line(&format!("define i64 @{}() #0 {{", self.options.entry_point))?;
 
         output.line("entry:")?;
 
-        output.line(
-            "  call void @__quantum__rt__initialize(ptr null)"
-        )?;
+        output.line("  call void @__quantum__rt__initialize(ptr null)")?;
 
         output.line("  br label %body")?;
         output.line("")?;
@@ -1174,10 +1078,7 @@ impl QirExporter {
                 break;
             }
 
-            self.write_gate_call(
-                output,
-                gate,
-            )?;
+            self.write_gate_call(output, gate)?;
         }
 
         output.line("  br label %measurements")?;
@@ -1190,17 +1091,14 @@ impl QirExporter {
                 continue;
             }
 
-            self.write_measurement_call(
-                output,
-                gate,
-                measurement_index,
-            )?;
+            self.write_measurement_call(output, gate, measurement_index)?;
 
-            measurement_index = measurement_index
-                .checked_add(1)
-                .ok_or(QirError::InvalidCircuit {
-                    reason: "measurement index overflow".to_owned(),
-                })?;
+            measurement_index =
+                measurement_index
+                    .checked_add(1)
+                    .ok_or(QirError::InvalidCircuit {
+                        reason: "measurement index overflow".to_owned(),
+                    })?;
         }
 
         output.line("  br label %output")?;
@@ -1216,17 +1114,14 @@ impl QirExporter {
                     continue;
                 }
 
-                self.write_result_output(
-                    output,
-                    gate,
-                    measurement_index,
-                )?;
+                self.write_result_output(output, gate, measurement_index)?;
 
-                measurement_index = measurement_index
-                    .checked_add(1)
-                    .ok_or(QirError::InvalidCircuit {
-                        reason: "measurement index overflow".to_owned(),
-                    })?;
+                measurement_index =
+                    measurement_index
+                        .checked_add(1)
+                        .ok_or(QirError::InvalidCircuit {
+                            reason: "measurement index overflow".to_owned(),
+                        })?;
             }
         }
 
@@ -1260,19 +1155,14 @@ impl QirExporter {
             measurement_count,
         ))?;
 
-        output.line(
-            "#1 = { \"irreversible\" }"
-        )?;
+        output.line("#1 = { \"irreversible\" }")?;
 
         output.line("")?;
 
         Ok(())
     }
 
-    fn write_module_flags(
-        &self,
-        output: &mut BoundedOutput,
-    ) -> Result<(), QirError> {
+    fn write_module_flags(&self, output: &mut BoundedOutput) -> Result<(), QirError> {
         /*
          * QIR v2 module flags.
          *
@@ -1280,25 +1170,15 @@ impl QirExporter {
          * circuit supplied to this adapter has a statically known logical
          * namespace.
          */
-        output.line(
-            "!llvm.module.flags = !{!0, !1, !2, !3}"
-        )?;
+        output.line("!llvm.module.flags = !{!0, !1, !2, !3}")?;
 
-        output.line(
-            "!0 = !{i32 1, !\"qir_major_version\", i32 2}"
-        )?;
+        output.line("!0 = !{i32 1, !\"qir_major_version\", i32 2}")?;
 
-        output.line(
-            "!1 = !{i32 7, !\"qir_minor_version\", i32 0}"
-        )?;
+        output.line("!1 = !{i32 7, !\"qir_minor_version\", i32 0}")?;
 
-        output.line(
-            "!2 = !{i32 1, !\"dynamic_qubit_management\", i1 false}"
-        )?;
+        output.line("!2 = !{i32 1, !\"dynamic_qubit_management\", i1 false}")?;
 
-        output.line(
-            "!3 = !{i32 1, !\"dynamic_result_management\", i1 false}"
-        )?;
+        output.line("!3 = !{i32 1, !\"dynamic_result_management\", i1 false}")?;
 
         Ok(())
     }
@@ -1307,11 +1187,7 @@ impl QirExporter {
     // Gate emission
     // -------------------------------------------------------------------------
 
-    fn write_gate_call(
-        &self,
-        output: &mut BoundedOutput,
-        gate: &Gate,
-    ) -> Result<(), QirError> {
+    fn write_gate_call(&self, output: &mut BoundedOutput, gate: &Gate) -> Result<(), QirError> {
         let q = gate.qubits();
 
         match gate.kind() {
@@ -1371,14 +1247,8 @@ impl QirExporter {
                 ))?;
             }
 
-            GateKind::RX
-            | GateKind::RY
-            | GateKind::RZ => {
-                let parameter = constant_parameter(
-                    gate.kind(),
-                    0,
-                    gate.parameters(),
-                )?;
+            GateKind::RX | GateKind::RY | GateKind::RZ => {
+                let parameter = constant_parameter(gate.kind(), 0, gate.parameters())?;
 
                 let function = match gate.kind() {
                     GateKind::RX => "__quantum__qis__rx__body",
@@ -1442,16 +1312,12 @@ impl QirExporter {
              */
             GateKind::Measure => {
                 return Err(QirError::InvalidCircuit {
-                    reason:
-                        "measurement reached the unitary gate emission path"
-                            .to_owned(),
+                    reason: "measurement reached the unitary gate emission path".to_owned(),
                 });
             }
 
             _ => {
-                return Err(QirError::UnsupportedGate {
-                    gate: gate.kind(),
-                });
+                return Err(QirError::UnsupportedGate { gate: gate.kind() });
             }
         }
 
@@ -1464,12 +1330,9 @@ impl QirExporter {
         gate: &Gate,
         measurement_index: usize,
     ) -> Result<(), QirError> {
-        let measurement =
-            gate.measurement().ok_or(
-                QirError::UnsupportedMeasurement {
-                    reason: "measurement payload is missing",
-                },
-            )?;
+        let measurement = gate.measurement().ok_or(QirError::UnsupportedMeasurement {
+            reason: "measurement payload is missing",
+        })?;
 
         output.line(&format!(
             "  call void @__quantum__qis__mz__body(ptr {}, ptr {}) #1",
@@ -1486,20 +1349,16 @@ impl QirExporter {
         gate: &Gate,
         measurement_index: usize,
     ) -> Result<(), QirError> {
-        let measurement =
-            gate.measurement().ok_or(
-                QirError::UnsupportedMeasurement {
-                    reason: "measurement payload is missing",
-                },
-            )?;
+        let measurement = gate.measurement().ok_or(QirError::UnsupportedMeasurement {
+            reason: "measurement payload is missing",
+        })?;
 
         /*
          * The label is generated entirely from the validated logical classical
          * bit index. No user-controlled string enters the LLVM global name or
          * contents.
          */
-        let classical =
-            measurement.classical_bit().index();
+        let classical = measurement.classical_bit().index();
 
         output.line(&format!(
             "  call void @__quantum__rt__result_record_output(ptr {}, ptr @zamani_c{})",
@@ -1521,56 +1380,33 @@ struct DeclarationSet {
     qis: BTreeSet<String>,
 }
 
-fn collect_declarations(
-    circuit: &QuantumCircuit,
-) -> Result<DeclarationSet, QirError> {
-    let mut declarations =
-        DeclarationSet::default();
+fn collect_declarations(circuit: &QuantumCircuit) -> Result<DeclarationSet, QirError> {
+    let mut declarations = DeclarationSet::default();
 
     for gate in circuit.operations() {
-        let declaration =
-            match gate.kind() {
-                GateKind::X =>
-                    "declare void @__quantum__qis__x__body(ptr)",
-                GateKind::Y =>
-                    "declare void @__quantum__qis__y__body(ptr)",
-                GateKind::Z =>
-                    "declare void @__quantum__qis__z__body(ptr)",
-                GateKind::H =>
-                    "declare void @__quantum__qis__h__body(ptr)",
-                GateKind::S =>
-                    "declare void @__quantum__qis__s__body(ptr)",
-                GateKind::Sdg =>
-                    "declare void @__quantum__qis__s__adj(ptr)",
-                GateKind::T =>
-                    "declare void @__quantum__qis__t__body(ptr)",
-                GateKind::Tdg =>
-                    "declare void @__quantum__qis__t__adj(ptr)",
-                GateKind::RX =>
-                    "declare void @__quantum__qis__rx__body(double, ptr)",
-                GateKind::RY =>
-                    "declare void @__quantum__qis__ry__body(double, ptr)",
-                GateKind::RZ =>
-                    "declare void @__quantum__qis__rz__body(double, ptr)",
-                GateKind::CX =>
-                    "declare void @__quantum__qis__cx__body(ptr, ptr)",
-                GateKind::CY =>
-                    "declare void @__quantum__qis__cy__body(ptr, ptr)",
-                GateKind::CZ =>
-                    "declare void @__quantum__qis__cz__body(ptr, ptr)",
-                GateKind::SWAP =>
-                    "declare void @__quantum__qis__swap__body(ptr, ptr)",
-                GateKind::CCX =>
-                    "declare void @__quantum__qis__ccx__body(ptr, ptr, ptr)",
-                GateKind::Measure =>
-                    "declare void @__quantum__qis__mz__body(ptr, ptr writeonly) #1",
+        let declaration = match gate.kind() {
+            GateKind::X => "declare void @__quantum__qis__x__body(ptr)",
+            GateKind::Y => "declare void @__quantum__qis__y__body(ptr)",
+            GateKind::Z => "declare void @__quantum__qis__z__body(ptr)",
+            GateKind::H => "declare void @__quantum__qis__h__body(ptr)",
+            GateKind::S => "declare void @__quantum__qis__s__body(ptr)",
+            GateKind::Sdg => "declare void @__quantum__qis__s__adj(ptr)",
+            GateKind::T => "declare void @__quantum__qis__t__body(ptr)",
+            GateKind::Tdg => "declare void @__quantum__qis__t__adj(ptr)",
+            GateKind::RX => "declare void @__quantum__qis__rx__body(double, ptr)",
+            GateKind::RY => "declare void @__quantum__qis__ry__body(double, ptr)",
+            GateKind::RZ => "declare void @__quantum__qis__rz__body(double, ptr)",
+            GateKind::CX => "declare void @__quantum__qis__cx__body(ptr, ptr)",
+            GateKind::CY => "declare void @__quantum__qis__cy__body(ptr, ptr)",
+            GateKind::CZ => "declare void @__quantum__qis__cz__body(ptr, ptr)",
+            GateKind::SWAP => "declare void @__quantum__qis__swap__body(ptr, ptr)",
+            GateKind::CCX => "declare void @__quantum__qis__ccx__body(ptr, ptr, ptr)",
+            GateKind::Measure => "declare void @__quantum__qis__mz__body(ptr, ptr writeonly) #1",
 
-                _ => continue,
-            };
+            _ => continue,
+        };
 
-        declarations.qis.insert(
-            declaration.to_owned()
-        );
+        declarations.qis.insert(declaration.to_owned());
     }
 
     Ok(declarations)
@@ -1585,62 +1421,45 @@ fn constant_parameter<'a>(
     index: usize,
     parameters: &'a [Parameter],
 ) -> Result<f64, QirError> {
-    let parameter =
-        parameters.get(index).ok_or(
-            QirError::UnsupportedParameter {
-                gate,
-                index,
-                reason: "parameter is missing",
-            },
-        )?;
+    let parameter = parameters
+        .get(index)
+        .ok_or(QirError::UnsupportedParameter {
+            gate,
+            index,
+            reason: "parameter is missing",
+        })?;
 
     match parameter {
-        Parameter::Constant(value)
-            if value.is_finite() =>
-        {
-            Ok(*value)
-        }
+        Parameter::Constant(value) if value.is_finite() => Ok(*value),
 
-        Parameter::Constant(_) => {
-            Err(QirError::UnsupportedParameter {
-                gate,
-                index,
-                reason: "parameter is not finite",
-            })
-        }
+        Parameter::Constant(_) => Err(QirError::UnsupportedParameter {
+            gate,
+            index,
+            reason: "parameter is not finite",
+        }),
 
-        Parameter::Symbol(_) => {
-            Err(QirError::UnsupportedParameter {
-                gate,
-                index,
-                reason: "symbolic parameter is not bound",
-            })
-        }
+        Parameter::Symbol(_) => Err(QirError::UnsupportedParameter {
+            gate,
+            index,
+            reason: "symbolic parameter is not bound",
+        }),
 
-        Parameter::Expression(_) => {
-            Err(QirError::UnsupportedParameter {
-                gate,
-                index,
-                reason: "parameter expression is not lowered",
-            })
-        }
+        Parameter::Expression(_) => Err(QirError::UnsupportedParameter {
+            gate,
+            index,
+            reason: "parameter expression is not lowered",
+        }),
     }
 }
 
 /// Formats a QIR opaque pointer representing a statically identified qubit.
 fn qir_qubit(index: usize) -> String {
-    format!(
-        "inttoptr (i64 {} to ptr)",
-        index
-    )
+    format!("inttoptr (i64 {} to ptr)", index)
 }
 
 /// Formats a QIR opaque pointer representing a statically identified result.
 fn qir_result(index: usize) -> String {
-    format!(
-        "inttoptr (i64 {} to ptr)",
-        index
-    )
+    format!("inttoptr (i64 {} to ptr)", index)
 }
 
 /// Formats a finite Rust `f64` as a deterministic LLVM floating-point literal.
@@ -1679,20 +1498,14 @@ fn validate_llvm_identifier(
         });
     }
 
-    let mut characters =
-        value.chars();
+    let mut characters = value.chars();
 
-    let first =
-        characters.next().ok_or(
-            QirError::InvalidIdentifier {
-                field,
-                reason: "identifier must not be empty",
-            },
-        )?;
+    let first = characters.next().ok_or(QirError::InvalidIdentifier {
+        field,
+        reason: "identifier must not be empty",
+    })?;
 
-    if !(first == '_'
-        || first.is_ascii_alphabetic())
-    {
+    if !(first == '_' || first.is_ascii_alphabetic()) {
         return Err(QirError::InvalidIdentifier {
             field,
             reason: "identifier must start with an ASCII letter or underscore",
@@ -1737,12 +1550,7 @@ fn validate_ascii_identifier(
 
     if !value
         .bytes()
-        .all(|byte| {
-            byte == b'_'
-                || byte == b'.'
-                || byte == b'-'
-                || byte.is_ascii_alphanumeric()
-        })
+        .all(|byte| byte == b'_' || byte == b'.' || byte == b'-' || byte.is_ascii_alphanumeric())
     {
         return Err(QirError::InvalidIdentifier {
             field,
@@ -1776,13 +1584,13 @@ impl BoundedOutput {
     }
 
     fn line(&mut self, line: &str) -> Result<(), QirError> {
-        let additional =
-            line.len()
-                .checked_add(1)
-                .ok_or(QirError::OutputLimitExceeded {
-                    attempted: usize::MAX,
-                    maximum: self.maximum,
-                })?;
+        let additional = line
+            .len()
+            .checked_add(1)
+            .ok_or(QirError::OutputLimitExceeded {
+                attempted: usize::MAX,
+                maximum: self.maximum,
+            })?;
 
         let attempted =
             self.buffer
@@ -1827,8 +1635,7 @@ mod tests {
 
     #[test]
     fn production_version_is_qir_2_0() {
-        let version =
-            QirVersion::production();
+        let version = QirVersion::production();
 
         assert_eq!(version.major(), 2);
         assert_eq!(version.minor(), 0);
@@ -1837,159 +1644,89 @@ mod tests {
 
     #[test]
     fn production_options_are_valid() {
-        let options =
-            QirOptions::production()
-                .expect("production options must be valid");
+        let options = QirOptions::production().expect("production options must be valid");
 
-        assert_eq!(
-            options.version,
-            QirVersion::new(2, 0)
-        );
+        assert_eq!(options.version, QirVersion::new(2, 0));
 
-        assert_eq!(
-            options.profile,
-            QirProfile::Base
-        );
+        assert_eq!(options.profile, QirProfile::Base);
     }
 
     #[test]
     fn empty_circuit_is_exportable() {
-        let circuit =
-            QuantumCircuit::new(0, 0)
-                .expect("zero-resource circuit must be valid");
+        let circuit = QuantumCircuit::new(0, 0).expect("zero-resource circuit must be valid");
 
-        let exporter =
-            QirExporter::production()
-                .expect("production exporter");
+        let exporter = QirExporter::production().expect("production exporter");
 
-        let artifact =
-            exporter
-                .export(&circuit)
-                .expect("empty circuit should export");
+        let artifact = exporter
+            .export(&circuit)
+            .expect("empty circuit should export");
 
-        assert!(
-            artifact
-                .text()
-                .contains("qir_major_version")
-        );
+        assert!(artifact.text().contains("qir_major_version"));
 
-        assert!(
-            artifact
-                .text()
-                .contains("dynamic_qubit_management")
-        );
+        assert!(artifact.text().contains("dynamic_qubit_management"));
 
-        assert!(
-            artifact
-                .text()
-                .contains("@__zamani_entry")
-        );
+        assert!(artifact.text().contains("@__zamani_entry"));
     }
 
     #[test]
     fn qir_pointer_format_is_deterministic() {
-        assert_eq!(
-            qir_qubit(7),
-            "inttoptr (i64 7 to ptr)"
-        );
+        assert_eq!(qir_qubit(7), "inttoptr (i64 7 to ptr)");
 
-        assert_eq!(
-            qir_result(3),
-            "inttoptr (i64 3 to ptr)"
-        );
+        assert_eq!(qir_result(3), "inttoptr (i64 3 to ptr)");
     }
 
     #[test]
     fn floating_point_format_is_deterministic() {
-        let value =
-            llvm_double(1.25);
+        let value = llvm_double(1.25);
 
-        assert_eq!(
-            value,
-            "1.25000000000000000e0"
-        );
+        assert_eq!(value, "1.25000000000000000e0");
     }
 
     #[test]
     fn output_limit_is_enforced_before_append() {
-        let mut output =
-            BoundedOutput::new(4);
+        let mut output = BoundedOutput::new(4);
 
-        assert!(
-            output.line("123").is_ok()
-        );
+        assert!(output.line("123").is_ok());
 
-        assert!(
-            matches!(
-                output.line("x"),
-                Err(
-                    QirError::OutputLimitExceeded {
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            output.line("x"),
+            Err(QirError::OutputLimitExceeded { .. })
+        ));
     }
 
     #[test]
     fn invalid_entry_point_is_rejected() {
-        let mut options =
-            QirOptions::default();
+        let mut options = QirOptions::default();
 
-        options.entry_point =
-            "123-invalid".to_owned();
+        options.entry_point = "123-invalid".to_owned();
 
-        assert!(
-            matches!(
-                QirExporter::new(options),
-                Err(
-                    QirError::InvalidIdentifier {
-                        field: "entry_point",
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            QirExporter::new(options),
+            Err(QirError::InvalidIdentifier {
+                field: "entry_point",
+                ..
+            })
+        ));
     }
 
     #[test]
     fn symbolic_parameter_is_rejected() {
-        let result =
-            constant_parameter(
-                GateKind::RX,
-                0,
-                &[
-                    Parameter::Symbol(
-                        "theta".to_owned()
-                    )
-                ],
-            );
+        let result = constant_parameter(GateKind::RX, 0, &[Parameter::Symbol("theta".to_owned())]);
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    QirError::UnsupportedParameter {
-                        gate: GateKind::RX,
-                        index: 0,
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            result,
+            Err(QirError::UnsupportedParameter {
+                gate: GateKind::RX,
+                index: 0,
+                ..
+            })
+        ));
     }
 
     #[test]
     fn unsupported_gate_is_explicit() {
-        let error =
-            QirError::UnsupportedGate {
-                gate: GateKind::U3,
-            };
+        let error = QirError::UnsupportedGate { gate: GateKind::U3 };
 
-        assert!(
-            error
-                .to_string()
-                .contains("U3")
-        );
+        assert!(error.to_string().contains("U3"));
     }
 }

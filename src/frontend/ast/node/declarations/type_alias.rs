@@ -287,17 +287,12 @@ pub enum TypeAliasValidationError {
 impl std::fmt::Display for TypeAliasValidationError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::EmptyName { .. } => {
-                formatter.write_str("type alias name must not be empty")
-            }
+            Self::EmptyName { .. } => formatter.write_str("type alias name must not be empty"),
             Self::EmptyDeclarationSpan { .. } => {
                 formatter.write_str("type alias declaration span must not be empty")
             }
-            Self::NameOutsideDeclaration { .. } => {
-                formatter.write_str(
-                    "type alias identifier span must be contained by declaration span",
-                )
-            }
+            Self::NameOutsideDeclaration { .. } => formatter
+                .write_str("type alias identifier span must be contained by declaration span"),
         }
     }
 }
@@ -333,13 +328,7 @@ mod tests {
     use crate::source_map::{BytePos, FileId, Span};
 
     fn span(start: u32, end: u32) -> Span {
-        Span::new(
-            FileId::new(1),
-            BytePos::new(start),
-            BytePos::new(end),
-            1,
-            1,
-        )
+        Span::new(FileId::new(1), BytePos::new(start), BytePos::new(end), 1, 1)
     }
 
     fn identifier(name: &str, start: u32, end: u32) -> Identifier {
@@ -383,12 +372,7 @@ mod tests {
             TypeExpr::Identifier(identifier("T", 19, 20)),
         ]);
 
-        let alias = TypeAlias::new(
-            declaration_span,
-            name,
-            vec![parameter],
-            target,
-        );
+        let alias = TypeAlias::new(declaration_span, name, vec![parameter], target);
 
         assert!(alias.is_generic());
         assert_eq!(alias.parameter_count(), 1);
@@ -427,12 +411,7 @@ mod tests {
         let name = identifier("UserId", 5, 11);
         let target = TypeExpr::Identifier(identifier("String", 14, 20));
 
-        let alias = TypeAlias::new(
-            declaration_span,
-            name,
-            Vec::new(),
-            target,
-        );
+        let alias = TypeAlias::new(declaration_span, name, Vec::new(), target);
 
         assert!(alias.validate_structure().is_ok());
     }
@@ -443,12 +422,7 @@ mod tests {
         let name = identifier("", 5, 5);
         let target = TypeExpr::Unit;
 
-        let alias = TypeAlias::new(
-            declaration_span,
-            name,
-            Vec::new(),
-            target,
-        );
+        let alias = TypeAlias::new(declaration_span, name, Vec::new(), target);
 
         assert!(matches!(
             alias.validate_structure(),
@@ -462,12 +436,7 @@ mod tests {
         let name = identifier("T", 0, 1);
         let target = TypeExpr::Unit;
 
-        let alias = TypeAlias::new(
-            declaration_span,
-            name,
-            Vec::new(),
-            target,
-        );
+        let alias = TypeAlias::new(declaration_span, name, Vec::new(), target);
 
         assert!(matches!(
             alias.validate_structure(),
@@ -481,12 +450,7 @@ mod tests {
         let name = identifier("T", 10, 11);
         let target = TypeExpr::Unit;
 
-        let alias = TypeAlias::new(
-            declaration_span,
-            name,
-            Vec::new(),
-            target,
-        );
+        let alias = TypeAlias::new(declaration_span, name, Vec::new(), target);
 
         assert!(matches!(
             alias.validate_structure(),
@@ -507,8 +471,7 @@ mod tests {
             target.clone(),
         );
 
-        let (actual_span, actual_name, actual_parameters, actual_target) =
-            alias.into_parts();
+        let (actual_span, actual_name, actual_parameters, actual_target) = alias.into_parts();
 
         assert_eq!(actual_span, declaration_span);
         assert_eq!(actual_name, name);
@@ -524,12 +487,7 @@ mod tests {
         let inner = TypeExpr::Identifier(identifier("State", 21, 26));
         let target = TypeExpr::Quantum(Box::new(inner));
 
-        let alias = TypeAlias::new(
-            declaration_span,
-            name,
-            Vec::new(),
-            target,
-        );
+        let alias = TypeAlias::new(declaration_span, name, Vec::new(), target);
 
         assert_eq!(alias.target().name(), "Quantum<State>");
         assert!(alias.validate_structure().is_ok());
@@ -550,12 +508,7 @@ mod tests {
             vec![TypeExpr::Identifier(identifier("T", 20, 21))],
         );
 
-        let alias = TypeAlias::new(
-            declaration_span,
-            name,
-            vec![parameter],
-            target,
-        );
+        let alias = TypeAlias::new(declaration_span, name, vec![parameter], target);
 
         assert_eq!(alias.parameters().len(), 1);
         assert_eq!(alias.target().name(), "Vec<T>");

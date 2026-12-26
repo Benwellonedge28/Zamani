@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani expression syntax parser.
@@ -222,11 +221,7 @@ pub struct ExpressionParseError {
 
 impl fmt::Display for ExpressionParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{} at token {}",
-            self.message, self.token_index
-        )
+        write!(f, "{} at token {}", self.message, self.token_index)
     }
 }
 
@@ -341,9 +336,7 @@ pub fn parse_expression_prefix<'src>(
     Ok((expression, parser.position))
 }
 
-fn validate_config(
-    config: ExpressionParserConfig,
-) -> Result<(), ExpressionParseError> {
+fn validate_config(config: ExpressionParserConfig) -> Result<(), ExpressionParseError> {
     if config.max_nesting == 0 {
         return Err(ExpressionParseError {
             kind: ExpressionParseErrorKind::InvalidConfiguration,
@@ -390,9 +383,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
                 continue;
             }
 
-            let Some((left_bp, right_bp, operation)) =
-                self.infix_binding_power()
-            else {
+            let Some((left_bp, right_bp, operation)) = self.infix_binding_power() else {
                 break;
             };
 
@@ -408,10 +399,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
                 InfixOperation::Conditional => {
                     let then_value = self.parse_bp(0)?;
                     self.skip_trivia();
-                    self.expect(
-                        TokenKind::Colon,
-                        "expected ':' in conditional expression",
-                    )?;
+                    self.expect(TokenKind::Colon, "expected ':' in conditional expression")?;
                     let else_value = self.parse_bp(right_bp)?;
 
                     let start = left.tokens.start;
@@ -470,9 +458,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
         Ok(left)
     }
 
-    fn parse_prefix_or_primary(
-        &mut self,
-    ) -> Result<ExpressionSyntax, ExpressionParseError> {
+    fn parse_prefix_or_primary(&mut self) -> Result<ExpressionSyntax, ExpressionParseError> {
         self.skip_trivia();
 
         let start = self.position;
@@ -516,9 +502,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
         if kind.is_literal()
             || matches!(
                 kind,
-                TokenKind::KeywordTrue
-                    | TokenKind::KeywordFalse
-                    | TokenKind::KeywordNil
+                TokenKind::KeywordTrue | TokenKind::KeywordFalse | TokenKind::KeywordNil
             )
         {
             let raw = self.current_lexeme().to_owned();
@@ -539,14 +523,9 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
         ))
     }
 
-    fn parse_parenthesized(
-        &mut self,
-    ) -> Result<ExpressionSyntax, ExpressionParseError> {
+    fn parse_parenthesized(&mut self) -> Result<ExpressionSyntax, ExpressionParseError> {
         let start = self.position;
-        self.expect(
-            TokenKind::LeftParen,
-            "expected '('",
-        )?;
+        self.expect(TokenKind::LeftParen, "expected '('")?;
 
         self.skip_trivia();
 
@@ -592,10 +571,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
                 break;
             }
 
-            self.expect(
-                TokenKind::Comma,
-                "expected ',' or ')' in tuple expression",
-            )?;
+            self.expect(TokenKind::Comma, "expected ',' or ')' in tuple expression")?;
         }
 
         Ok(ExpressionSyntax {
@@ -604,9 +580,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
         })
     }
 
-    fn parse_array(
-        &mut self,
-    ) -> Result<ExpressionSyntax, ExpressionParseError> {
+    fn parse_array(&mut self) -> Result<ExpressionSyntax, ExpressionParseError> {
         let start = self.position;
         self.expect(TokenKind::LeftBracket, "expected '['")?;
 
@@ -628,10 +602,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
                 break;
             }
 
-            self.expect(
-                TokenKind::Comma,
-                "expected ',' or ']' in array expression",
-            )?;
+            self.expect(TokenKind::Comma, "expected ',' or ']' in array expression")?;
 
             self.skip_trivia();
 
@@ -669,10 +640,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
                             break;
                         }
 
-                        self.expect(
-                            TokenKind::Comma,
-                            "expected ',' or ')' in argument list",
-                        )?;
+                        self.expect(TokenKind::Comma, "expected ',' or ')' in argument list")?;
 
                         self.skip_trivia();
 
@@ -740,9 +708,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
         }
     }
 
-    fn infix_binding_power(
-        &self,
-    ) -> Option<(u8, u8, InfixOperation)> {
+    fn infix_binding_power(&self) -> Option<(u8, u8, InfixOperation)> {
         use TokenKind as K;
 
         let kind = self.current_kind();
@@ -771,25 +737,20 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
 
             K::Equals | K::NotEquals => (80, 81, InfixOperation::Binary),
 
-            K::LessThan
-            | K::LessThanOrEqual
-            | K::GreaterThan
-            | K::GreaterThanOrEqual => (90, 91, InfixOperation::Binary),
+            K::LessThan | K::LessThanOrEqual | K::GreaterThan | K::GreaterThanOrEqual => {
+                (90, 91, InfixOperation::Binary)
+            }
 
             K::LeftShift | K::RightShift => (100, 101, InfixOperation::Binary),
 
             K::Plus | K::Minus => (110, 111, InfixOperation::Binary),
 
-            K::Star | K::Slash | K::Modulo => {
-                (120, 121, InfixOperation::Binary)
-            }
+            K::Star | K::Slash | K::Modulo => (120, 121, InfixOperation::Binary),
 
             // Ranges use their own canonical grammar in the full parser.
             // They are represented here as binary syntax until that grammar
             // is connected through the shared precedence service.
-            K::Range | K::RangeInclusive => {
-                (25, 26, InfixOperation::Binary)
-            }
+            K::Range | K::RangeInclusive => (25, 26, InfixOperation::Binary),
 
             _ => return None,
         };
@@ -797,10 +758,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
         Some((left, right, operation))
     }
 
-    fn prefix_operator(
-        &self,
-        kind: TokenKind,
-    ) -> Option<&'static str> {
+    fn prefix_operator(&self, kind: TokenKind) -> Option<&'static str> {
         use TokenKind as K;
 
         match kind {
@@ -840,9 +798,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
     }
 
     fn current_lexeme(&self) -> &str {
-        self.current_token()
-            .map(Token::lexeme)
-            .unwrap_or("")
+        self.current_token().map(Token::lexeme).unwrap_or("")
     }
 
     fn current_token(&self) -> Option<&Token<'src>> {
@@ -850,8 +806,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
     }
 
     fn at_eof(&self) -> bool {
-        self.position >= self.tokens.len()
-            || self.current_kind() == TokenKind::Eof
+        self.position >= self.tokens.len() || self.current_kind() == TokenKind::Eof
     }
 
     fn advance(&mut self) {
@@ -882,17 +837,12 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
             self.advance();
             Ok(())
         } else {
-            Err(self.error(
-                ExpressionParseErrorKind::ExpectedDelimiter,
-                message,
-            ))
+            Err(self.error(ExpressionParseErrorKind::ExpectedDelimiter, message))
         }
     }
 
     fn skip_trivia(&mut self) {
-        while self.position < self.tokens.len()
-            && self.tokens[self.position].kind().is_trivia()
-        {
+        while self.position < self.tokens.len() && self.tokens[self.position].kind().is_trivia() {
             self.position += 1;
         }
     }

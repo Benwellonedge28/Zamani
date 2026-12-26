@@ -448,9 +448,7 @@ impl fmt::Display for ExprError {
                 operand.index(),
                 node_count
             ),
-            Self::EmptySymbol => {
-                formatter.write_str("expression symbol must not be empty")
-            }
+            Self::EmptySymbol => formatter.write_str("expression symbol must not be empty"),
             Self::InvalidExtensionName { field } => {
                 write!(formatter, "expression extension {field} must not be empty")
             }
@@ -549,10 +547,7 @@ impl ExprGraph {
     ///
     /// Returns an error if the configured node budget is exhausted or
     /// storage cannot be reserved.
-    pub fn constant(
-        &mut self,
-        value: ConstantValue,
-    ) -> Result<ExprId, ExprError> {
+    pub fn constant(&mut self, value: ConstantValue) -> Result<ExprId, ExprError> {
         self.insert(ExprKind::Constant(value))
     }
 
@@ -565,10 +560,7 @@ impl ExprGraph {
     ///
     /// Returns an error for an empty name, budget exhaustion, or allocation
     /// failure.
-    pub fn symbol(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<ExprId, ExprError> {
+    pub fn symbol(&mut self, name: impl Into<String>) -> Result<ExprId, ExprError> {
         let name = name.into();
 
         if name.trim().is_empty() {
@@ -648,21 +640,22 @@ impl ExprGraph {
                 });
             }
 
-            self.validate_kind(&node.kind).map_err(|error| match error {
-                ExprError::InvalidOperand { .. } => ExprError::InvalidGraph {
-                    node: Some(node.id),
-                    reason: "node contains an invalid or forward operand reference",
-                },
-                ExprError::EmptySymbol => ExprError::InvalidGraph {
-                    node: Some(node.id),
-                    reason: "node contains an empty symbolic name",
-                },
-                ExprError::InvalidExtensionName { .. } => ExprError::InvalidGraph {
-                    node: Some(node.id),
-                    reason: "node contains an invalid extension name",
-                },
-                other => other,
-            })?;
+            self.validate_kind(&node.kind)
+                .map_err(|error| match error {
+                    ExprError::InvalidOperand { .. } => ExprError::InvalidGraph {
+                        node: Some(node.id),
+                        reason: "node contains an invalid or forward operand reference",
+                    },
+                    ExprError::EmptySymbol => ExprError::InvalidGraph {
+                        node: Some(node.id),
+                        reason: "node contains an empty symbolic name",
+                    },
+                    ExprError::InvalidExtensionName { .. } => ExprError::InvalidGraph {
+                        node: Some(node.id),
+                        reason: "node contains an invalid extension name",
+                    },
+                    other => other,
+                })?;
         }
 
         Ok(())
@@ -794,11 +787,7 @@ impl ExprGraph {
                 Ok(())
             }
 
-            ExprKind::Extract {
-                value,
-                offset,
-                ..
-            } => {
+            ExprKind::Extract { value, offset, .. } => {
                 check_operand(*value)?;
                 check_operand(*offset)
             }
@@ -812,15 +801,11 @@ impl ExprGraph {
                 attributes,
             } => {
                 if dialect.trim().is_empty() {
-                    return Err(ExprError::InvalidExtensionName {
-                        field: "dialect",
-                    });
+                    return Err(ExprError::InvalidExtensionName { field: "dialect" });
                 }
 
                 if operation.trim().is_empty() {
-                    return Err(ExprError::InvalidExtensionName {
-                        field: "operation",
-                    });
+                    return Err(ExprError::InvalidExtensionName { field: "operation" });
                 }
 
                 for operand in operands {
@@ -876,18 +861,13 @@ fn operands_of(kind: &ExprKind) -> Vec<ExprId> {
 mod tests {
     use super::*;
     use crate::hdl::hdlir::types::bit_width::BitWidth;
-    use crate::hdl::hdlir::types::logic::{
-        LogicSignedness,
-        LogicStateModel,
-        LogicType,
-    };
-    use crate::hdl::values::four_state::LogicState;
+    use crate::hdl::hdlir::types::logic::{LogicSignedness, LogicStateModel, LogicType};
     use crate::hdl::hdlir::values::constants::LogicConstant;
+    use crate::hdl::values::four_state::LogicState;
 
     fn one_bit(value: char) -> ConstantValue {
         let logic_type = LogicType::bit();
-        let state = LogicState::from_char(value)
-            .expect("test logic character should be valid");
+        let state = LogicState::from_char(value).expect("test logic character should be valid");
 
         ConstantValue::logic(
             LogicConstant::new(logic_type, vec![state])
@@ -945,10 +925,7 @@ mod tests {
             operand: ExprId(0),
         });
 
-        assert!(matches!(
-            result,
-            Err(ExprError::InvalidOperand { .. })
-        ));
+        assert!(matches!(result, Err(ExprError::InvalidOperand { .. })));
         assert!(graph.is_empty());
     }
 
@@ -976,9 +953,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(ExprError::InvalidExtensionName {
-                field: "dialect"
-            })
+            Err(ExprError::InvalidExtensionName { field: "dialect" })
         ));
     }
 
@@ -1008,8 +983,7 @@ mod tests {
         let source = graph
             .symbol("data")
             .expect("symbol insertion should succeed");
-        let width = BitWidth::symbol("DATA_WIDTH")
-            .expect("symbolic width should be valid");
+        let width = BitWidth::symbol("DATA_WIDTH").expect("symbolic width should be valid");
 
         let cast = graph
             .insert(ExprKind::Cast {

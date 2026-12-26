@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -184,10 +183,7 @@ fn is_valid_qualified_identifier(value: &str) -> bool {
 
         (first.is_ascii_alphanumeric() || first == b'_')
             && bytes.all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || byte == b'_'
-                    || byte == b'-'
-                    || byte == b'.'
+                byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-' || byte == b'.'
             })
     })
 }
@@ -331,10 +327,7 @@ pub struct ProtocolError {
 impl ProtocolError {
     /// Creates a protocol error.
     #[must_use]
-    pub fn new(
-        kind: ProtocolErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: ProtocolErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -363,10 +356,7 @@ impl ProtocolError {
 
     /// Adds a related diagnostic detail.
     #[must_use]
-    pub fn with_related(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_related(mut self, value: impl Into<String>) -> Self {
         self.related.push(value.into());
         self
     }
@@ -393,8 +383,7 @@ impl fmt::Display for ProtocolError {
         write!(
             formatter,
             "networking protocol error [{}]: {}",
-            self.kind,
-            self.message
+            self.kind, self.message
         )
     }
 }
@@ -608,10 +597,7 @@ pub struct ProtocolTypeParameter {
 
 impl ProtocolTypeParameter {
     /// Creates a generic parameter.
-    pub fn new(
-        name: impl Into<String>,
-        bound: Option<ProtocolExpression>,
-    ) -> ProtocolResult<Self> {
+    pub fn new(name: impl Into<String>, bound: Option<ProtocolExpression>) -> ProtocolResult<Self> {
         let name = name.into();
 
         if !is_valid_identifier(&name) {
@@ -792,30 +778,21 @@ impl ProtocolOperation {
 
     /// Adds a generic parameter.
     #[must_use]
-    pub fn with_type_parameter(
-        mut self,
-        parameter: ProtocolTypeParameter,
-    ) -> Self {
+    pub fn with_type_parameter(mut self, parameter: ProtocolTypeParameter) -> Self {
         self.type_parameters.push(parameter);
         self
     }
 
     /// Adds an operation parameter.
     #[must_use]
-    pub fn with_parameter(
-        mut self,
-        parameter: ProtocolParameter,
-    ) -> Self {
+    pub fn with_parameter(mut self, parameter: ProtocolParameter) -> Self {
         self.parameters.push(parameter);
         self
     }
 
     /// Sets the optional return type.
     #[must_use]
-    pub fn with_return_type(
-        mut self,
-        return_type: ProtocolExpression,
-    ) -> Self {
+    pub fn with_return_type(mut self, return_type: ProtocolExpression) -> Self {
         self.return_type = Some(return_type);
         self
     }
@@ -895,10 +872,7 @@ pub struct ProtocolClause {
 impl ProtocolClause {
     /// Creates a contract clause.
     #[must_use]
-    pub fn new(
-        kind: ProtocolClauseKind,
-        expression: ProtocolExpression,
-    ) -> Self {
+    pub fn new(kind: ProtocolClauseKind, expression: ProtocolExpression) -> Self {
         Self { kind, expression }
     }
 
@@ -1053,10 +1027,7 @@ impl ProtocolTransition {
 
     /// Adds a transition condition.
     #[must_use]
-    pub fn with_condition(
-        mut self,
-        condition: ProtocolExpression,
-    ) -> Self {
+    pub fn with_condition(mut self, condition: ProtocolExpression) -> Self {
         self.conditions.push(condition);
         self
     }
@@ -1100,10 +1071,7 @@ pub struct FlowContract {
 impl FlowContract {
     /// Creates a flow contract.
     #[must_use]
-    pub fn new(
-        kind: ProtocolClauseKind,
-        expression: ProtocolExpression,
-    ) -> Self {
+    pub fn new(kind: ProtocolClauseKind, expression: ProtocolExpression) -> Self {
         Self { kind, expression }
     }
 
@@ -1304,10 +1272,7 @@ impl ProtocolDefinition {
 
     /// Adds a generic parameter.
     #[must_use]
-    pub fn with_type_parameter(
-        mut self,
-        parameter: ProtocolTypeParameter,
-    ) -> Self {
+    pub fn with_type_parameter(mut self, parameter: ProtocolTypeParameter) -> Self {
         self.type_parameters.push(parameter);
         self
     }
@@ -1559,31 +1524,23 @@ impl ProtocolDefinition {
             "protocol state",
         )?;
 
-        let state_ids: BTreeSet<&str> = self
-            .states
-            .iter()
-            .map(|state| state.id.as_str())
-            .collect();
+        let state_ids: BTreeSet<&str> = self.states.iter().map(|state| state.id.as_str()).collect();
 
         for transition in &self.transitions {
             if !state_ids.contains(transition.from.as_str()) {
-                return Err(
-                    ProtocolError::new(
-                        ProtocolErrorKind::UnknownState,
-                        "transition references an unknown source state",
-                    )
-                    .with_related(transition.from.to_string()),
-                );
+                return Err(ProtocolError::new(
+                    ProtocolErrorKind::UnknownState,
+                    "transition references an unknown source state",
+                )
+                .with_related(transition.from.to_string()));
             }
 
             if !state_ids.contains(transition.to.as_str()) {
-                return Err(
-                    ProtocolError::new(
-                        ProtocolErrorKind::UnknownState,
-                        "transition references an unknown destination state",
-                    )
-                    .with_related(transition.to.to_string()),
-                );
+                return Err(ProtocolError::new(
+                    ProtocolErrorKind::UnknownState,
+                    "transition references an unknown destination state",
+                )
+                .with_related(transition.to.to_string()));
             }
         }
 
@@ -1606,10 +1563,7 @@ impl ProtocolDefinition {
             )?;
 
             validate_unique(
-                operation
-                    .parameters
-                    .iter()
-                    .map(|item| item.name.as_str()),
+                operation.parameters.iter().map(|item| item.name.as_str()),
                 "operation parameter",
             )?;
         }
@@ -1630,13 +1584,11 @@ fn validate_unique<'a>(
 
     for value in values {
         if !seen.insert(value) {
-            return Err(
-                ProtocolError::new(
-                    ProtocolErrorKind::DuplicateDeclaration,
-                    format!("duplicate {description} declaration"),
-                )
-                .with_related(value.to_owned()),
-            );
+            return Err(ProtocolError::new(
+                ProtocolErrorKind::DuplicateDeclaration,
+                format!("duplicate {description} declaration"),
+            )
+            .with_related(value.to_owned()));
         }
     }
 
@@ -1647,9 +1599,7 @@ fn validate_unique<'a>(
 ///
 /// An explicit work stack avoids adding a language-defined flow-depth
 /// limit or relying on recursive validation of arbitrarily nested flows.
-fn validate_flow_steps(
-    steps: &[ProtocolFlowStep],
-) -> ProtocolResult<()> {
+fn validate_flow_steps(steps: &[ProtocolFlowStep]) -> ProtocolResult<()> {
     let mut pending: Vec<&[ProtocolFlowStep]> = vec![steps];
 
     while let Some(current) = pending.pop() {
@@ -1758,27 +1708,13 @@ impl ProtocolOffer {
     }
 
     /// Adds a required capability.
-    pub fn require_capability(
-        &mut self,
-        id: CapabilityId,
-    ) -> ProtocolResult<()> {
-        insert_unique(
-            &mut self.required_capabilities,
-            id,
-            "required capability",
-        )
+    pub fn require_capability(&mut self, id: CapabilityId) -> ProtocolResult<()> {
+        insert_unique(&mut self.required_capabilities, id, "required capability")
     }
 
     /// Adds a provided capability.
-    pub fn provide_capability(
-        &mut self,
-        id: CapabilityId,
-    ) -> ProtocolResult<()> {
-        insert_unique(
-            &mut self.provided_capabilities,
-            id,
-            "provided capability",
-        )
+    pub fn provide_capability(&mut self, id: CapabilityId) -> ProtocolResult<()> {
+        insert_unique(&mut self.provided_capabilities, id, "provided capability")
     }
 
     /// Returns the protocol identity.
@@ -1824,22 +1760,16 @@ impl ProtocolOffer {
     }
 }
 
-fn insert_unique<T>(
-    values: &mut Vec<T>,
-    value: T,
-    description: &str,
-) -> ProtocolResult<()>
+fn insert_unique<T>(values: &mut Vec<T>, value: T, description: &str) -> ProtocolResult<()>
 where
     T: PartialEq + fmt::Display,
 {
     if values.contains(&value) {
-        return Err(
-            ProtocolError::new(
-                ProtocolErrorKind::DuplicateDeclaration,
-                format!("duplicate {description} in protocol offer"),
-            )
-            .with_related(value.to_string()),
-        );
+        return Err(ProtocolError::new(
+            ProtocolErrorKind::DuplicateDeclaration,
+            format!("duplicate {description} in protocol offer"),
+        )
+        .with_related(value.to_string()));
     }
 
     values.push(value);
@@ -1953,40 +1883,33 @@ pub fn negotiate(
     revision_policy: &dyn RevisionCompatibility,
 ) -> ProtocolResult<NegotiatedProtocol> {
     if local.protocol != remote.protocol {
-        return Err(
-            ProtocolError::new(
-                ProtocolErrorKind::ProtocolMismatch,
-                "protocol identities do not match",
-            )
-            .with_related(local.protocol.to_string())
-            .with_related(remote.protocol.to_string()),
-        );
+        return Err(ProtocolError::new(
+            ProtocolErrorKind::ProtocolMismatch,
+            "protocol identities do not match",
+        )
+        .with_related(local.protocol.to_string())
+        .with_related(remote.protocol.to_string()));
     }
 
-    if !revision_policy.is_compatible(
-        local.revision.as_ref(),
-        remote.revision.as_ref(),
-    ) {
-        return Err(
-            ProtocolError::new(
-                ProtocolErrorKind::IncompatibleRevision,
-                "protocol revisions are not compatible",
-            )
-            .with_related(
-                local
-                    .revision
-                    .as_ref()
-                    .map(ToString::to_string)
-                    .unwrap_or_else(|| "<unspecified>".to_owned()),
-            )
-            .with_related(
-                remote
-                    .revision
-                    .as_ref()
-                    .map(ToString::to_string)
-                    .unwrap_or_else(|| "<unspecified>".to_owned()),
-            ),
-        );
+    if !revision_policy.is_compatible(local.revision.as_ref(), remote.revision.as_ref()) {
+        return Err(ProtocolError::new(
+            ProtocolErrorKind::IncompatibleRevision,
+            "protocol revisions are not compatible",
+        )
+        .with_related(
+            local
+                .revision
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_else(|| "<unspecified>".to_owned()),
+        )
+        .with_related(
+            remote
+                .revision
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_else(|| "<unspecified>".to_owned()),
+        ));
     }
 
     let remote_provides: BTreeSet<&str> = remote
@@ -2032,23 +1955,12 @@ pub fn negotiate(
         return Err(error);
     }
 
-    let remote_roles: BTreeSet<&str> = remote
-        .roles
-        .iter()
-        .map(RoleId::as_str)
-        .collect();
+    let remote_roles: BTreeSet<&str> = remote.roles.iter().map(RoleId::as_str).collect();
 
-    let remote_messages: BTreeSet<&str> = remote
-        .messages
-        .iter()
-        .map(MessageId::as_str)
-        .collect();
+    let remote_messages: BTreeSet<&str> = remote.messages.iter().map(MessageId::as_str).collect();
 
-    let remote_operations: BTreeSet<&str> = remote
-        .operations
-        .iter()
-        .map(OperationId::as_str)
-        .collect();
+    let remote_operations: BTreeSet<&str> =
+        remote.operations.iter().map(OperationId::as_str).collect();
 
     let remote_capabilities: BTreeSet<&str> = remote
         .provided_capabilities
@@ -2134,9 +2046,7 @@ mod tests {
     #[test]
     fn rejects_invalid_protocol_identifiers() {
         assert_eq!(
-            ProtocolId::new("network::::tcp")
-                .unwrap_err()
-                .kind(),
+            ProtocolId::new("network::::tcp").unwrap_err().kind(),
             ProtocolErrorKind::InvalidProtocolId
         );
 
@@ -2146,8 +2056,8 @@ mod tests {
 
     #[test]
     fn supports_opaque_protocol_revisions() {
-        let revision = ProtocolRevision::new("vendor-revision/2035")
-            .expect("valid opaque revision");
+        let revision =
+            ProtocolRevision::new("vendor-revision/2035").expect("valid opaque revision");
 
         assert_eq!(revision.as_str(), "vendor-revision/2035");
     }
@@ -2212,8 +2122,7 @@ mod tests {
             .unwrap()
             .with_step(ProtocolFlowStep::Choice(vec![Vec::new()]));
 
-        let definition = ProtocolDefinition::new(protocol_id("network::flow"))
-            .with_flow(flow);
+        let definition = ProtocolDefinition::new(protocol_id("network::flow")).with_flow(flow);
 
         assert_eq!(
             definition.validate_structure().unwrap_err().kind(),
@@ -2226,21 +2135,14 @@ mod tests {
         let flow = ProtocolFlow::new(Some("exchange".to_owned()))
             .unwrap()
             .with_step(ProtocolFlowStep::Sequence(vec![
-                ProtocolFlowStep::Send(
-                    ProtocolExpression::new("request").unwrap(),
-                ),
-                ProtocolFlowStep::Receive(
-                    ProtocolExpression::new("response").unwrap(),
-                ),
+                ProtocolFlowStep::Send(ProtocolExpression::new("request").unwrap()),
+                ProtocolFlowStep::Receive(ProtocolExpression::new("response").unwrap()),
             ]))
-            .with_step(ProtocolFlowStep::Optional(vec![
-                ProtocolFlowStep::Emit(
-                    ProtocolExpression::new("telemetry").unwrap(),
-                ),
-            ]));
+            .with_step(ProtocolFlowStep::Optional(vec![ProtocolFlowStep::Emit(
+                ProtocolExpression::new("telemetry").unwrap(),
+            )]));
 
-        let definition = ProtocolDefinition::new(protocol_id("network::flow"))
-            .with_flow(flow);
+        let definition = ProtocolDefinition::new(protocol_id("network::flow")).with_flow(flow);
 
         assert!(definition.validate_structure().is_ok());
     }
@@ -2251,20 +2153,20 @@ mod tests {
         local.add_role(role("client")).unwrap();
         local.add_message(message("messages::request")).unwrap();
         local.add_operation(operation("send")).unwrap();
-        local.provide_capability(capability("network::reliable")).unwrap();
+        local
+            .provide_capability(capability("network::reliable"))
+            .unwrap();
 
         let mut remote = ProtocolOffer::new(protocol_id("network::request"));
         remote.add_role(role("client")).unwrap();
         remote.add_message(message("messages::request")).unwrap();
         remote.add_operation(operation("send")).unwrap();
-        remote.provide_capability(capability("network::reliable")).unwrap();
+        remote
+            .provide_capability(capability("network::reliable"))
+            .unwrap();
 
-        let result = negotiate(
-            &local,
-            &remote,
-            &ExactRevisionCompatibility,
-        )
-        .expect("offers are compatible");
+        let result =
+            negotiate(&local, &remote, &ExactRevisionCompatibility).expect("offers are compatible");
 
         assert_eq!(result.roles().len(), 1);
         assert_eq!(result.messages().len(), 1);
@@ -2278,13 +2180,9 @@ mod tests {
         let remote = ProtocolOffer::new(protocol_id("network::two"));
 
         assert_eq!(
-            negotiate(
-                &local,
-                &remote,
-                &ExactRevisionCompatibility,
-            )
-            .unwrap_err()
-            .kind(),
+            negotiate(&local, &remote, &ExactRevisionCompatibility,)
+                .unwrap_err()
+                .kind(),
             ProtocolErrorKind::ProtocolMismatch
         );
     }
@@ -2298,13 +2196,9 @@ mod tests {
             .with_revision(ProtocolRevision::new("revision-b").unwrap());
 
         assert_eq!(
-            negotiate(
-                &local,
-                &remote,
-                &ExactRevisionCompatibility,
-            )
-            .unwrap_err()
-            .kind(),
+            negotiate(&local, &remote, &ExactRevisionCompatibility,)
+                .unwrap_err()
+                .kind(),
             ProtocolErrorKind::IncompatibleRevision
         );
     }
@@ -2312,21 +2206,15 @@ mod tests {
     #[test]
     fn rejects_missing_required_capabilities() {
         let mut local = ProtocolOffer::new(protocol_id("network::secure"));
-        local.require_capability(capability("network::integrity")).unwrap();
+        local
+            .require_capability(capability("network::integrity"))
+            .unwrap();
 
         let remote = ProtocolOffer::new(protocol_id("network::secure"));
 
-        let error = negotiate(
-            &local,
-            &remote,
-            &ExactRevisionCompatibility,
-        )
-        .unwrap_err();
+        let error = negotiate(&local, &remote, &ExactRevisionCompatibility).unwrap_err();
 
-        assert_eq!(
-            error.kind(),
-            ProtocolErrorKind::MissingCapability
-        );
+        assert_eq!(error.kind(), ProtocolErrorKind::MissingCapability);
 
         assert_eq!(error.related().len(), 1);
     }
@@ -2334,21 +2222,22 @@ mod tests {
     #[test]
     fn checks_capabilities_in_both_directions() {
         let mut local = ProtocolOffer::new(protocol_id("network::mutual"));
-        local.require_capability(capability("network::remote")).unwrap();
-        local.provide_capability(capability("network::local")).unwrap();
+        local
+            .require_capability(capability("network::remote"))
+            .unwrap();
+        local
+            .provide_capability(capability("network::local"))
+            .unwrap();
 
         let mut remote = ProtocolOffer::new(protocol_id("network::mutual"));
-        remote.require_capability(capability("network::local")).unwrap();
-        remote.provide_capability(capability("network::remote")).unwrap();
+        remote
+            .require_capability(capability("network::local"))
+            .unwrap();
+        remote
+            .provide_capability(capability("network::remote"))
+            .unwrap();
 
-        assert!(
-            negotiate(
-                &local,
-                &remote,
-                &ExactRevisionCompatibility,
-            )
-            .is_ok()
-        );
+        assert!(negotiate(&local, &remote, &ExactRevisionCompatibility,).is_ok());
     }
 
     #[test]
@@ -2386,9 +2275,7 @@ mod tests {
         let remote = ProtocolOffer::new(protocol_id("network::custom"))
             .with_revision(ProtocolRevision::new("v2").unwrap());
 
-        assert!(
-            negotiate(&local, &remote, &CompatibleRevisions).is_ok()
-        );
+        assert!(negotiate(&local, &remote, &CompatibleRevisions).is_ok());
     }
 
     #[test]
@@ -2399,14 +2286,8 @@ mod tests {
         )
         .with_related("network::integrity");
 
-        assert_eq!(
-            error.kind(),
-            ProtocolErrorKind::MissingCapability
-        );
-        assert_eq!(
-            error.related(),
-            &["network::integrity".to_owned()]
-        );
+        assert_eq!(error.kind(), ProtocolErrorKind::MissingCapability);
+        assert_eq!(error.related(), &["network::integrity".to_owned()]);
     }
 
     #[test]

@@ -426,17 +426,11 @@ impl NoiseFactor {
     /// Creates a validated noise factor.
     pub fn new(value: f64) -> ZeroNoiseResult<Self> {
         if !value.is_finite() {
-            return Err(ZeroNoiseError::NonFiniteNoiseFactor {
-                index: 0,
-                value,
-            });
+            return Err(ZeroNoiseError::NonFiniteNoiseFactor { index: 0, value });
         }
 
         if value < 1.0 {
-            return Err(ZeroNoiseError::NoiseFactorBelowOne {
-                index: 0,
-                value,
-            });
+            return Err(ZeroNoiseError::NoiseFactorBelowOne { index: 0, value });
         }
 
         Ok(Self(value))
@@ -549,7 +543,9 @@ impl NoiseFactors {
     /// Returns whether the factor set contains the baseline factor exactly.
     #[must_use]
     pub fn contains_baseline(&self) -> bool {
-        self.values.first().is_some_and(|factor| factor.value() == 1.0)
+        self.values
+            .first()
+            .is_some_and(|factor| factor.value() == 1.0)
     }
 }
 
@@ -698,10 +694,7 @@ impl NoiseScaledObservation {
     /// Creates an observation without uncertainty metadata.
     pub fn new(noise_factor: NoiseFactor, value: f64) -> ZeroNoiseResult<Self> {
         if !value.is_finite() {
-            return Err(ZeroNoiseError::NonFiniteObservation {
-                index: 0,
-                value,
-            });
+            return Err(ZeroNoiseError::NonFiniteObservation { index: 0, value });
         }
 
         Ok(Self {
@@ -712,10 +705,7 @@ impl NoiseScaledObservation {
     }
 
     /// Adds a standard-error estimate.
-    pub fn with_standard_error(
-        mut self,
-        standard_error: f64,
-    ) -> ZeroNoiseResult<Self> {
+    pub fn with_standard_error(mut self, standard_error: f64) -> ZeroNoiseResult<Self> {
         if !standard_error.is_finite() || standard_error < 0.0 {
             return Err(ZeroNoiseError::InvalidUncertainty {
                 index: 0,
@@ -830,7 +820,10 @@ impl ZeroNoiseExecutionPlan {
         }
 
         if deterministic
-            && matches!(amplifier, NoiseAmplifier::BackendDefined | NoiseAmplifier::Custom)
+            && matches!(
+                amplifier,
+                NoiseAmplifier::BackendDefined | NoiseAmplifier::Custom
+            )
         {
             return Err(ZeroNoiseError::InvalidConfiguration(
                 "deterministic ZNE cannot be promised for an unspecified/custom amplifier",
@@ -920,8 +913,7 @@ impl ZeroNoiseExtrapolator for LinearExtrapolator {
             return Err(ZeroNoiseError::SingularSystem);
         }
 
-        let value =
-            (first.value * x2 - second.value * x1) / denominator;
+        let value = (first.value * x2 - second.value * x1) / denominator;
 
         ZeroNoiseEstimate::new(
             value,
@@ -994,12 +986,7 @@ impl ZeroNoiseExtrapolator for RichardsonExtrapolator {
             }
         }
 
-        ZeroNoiseEstimate::new(
-            result,
-            self.id().to_owned(),
-            observations,
-            None,
-        )
+        ZeroNoiseEstimate::new(result, self.id().to_owned(), observations, None)
     }
 }
 
@@ -1103,12 +1090,8 @@ impl ZeroNoiseExtrapolation {
         extrapolator: Extrapolator,
         deterministic: bool,
     ) -> ZeroNoiseResult<Self> {
-        let plan = ZeroNoiseExecutionPlan::new(
-            amplifier,
-            noise_factors,
-            extrapolator,
-            deterministic,
-        )?;
+        let plan =
+            ZeroNoiseExecutionPlan::new(amplifier, noise_factors, extrapolator, deterministic)?;
 
         let descriptor = Self::build_descriptor(&plan)?;
 
@@ -1165,12 +1148,8 @@ impl ZeroNoiseExtrapolation {
         observations: &[NoiseScaledObservation],
     ) -> ZeroNoiseResult<ZeroNoiseEstimate> {
         match self.plan.extrapolator {
-            Extrapolator::Linear => {
-                LinearExtrapolator.extrapolate(observations)
-            }
-            Extrapolator::Richardson => {
-                RichardsonExtrapolator.extrapolate(observations)
-            }
+            Extrapolator::Linear => LinearExtrapolator.extrapolate(observations),
+            Extrapolator::Richardson => RichardsonExtrapolator.extrapolate(observations),
             Extrapolator::Polynomial { degree } => {
                 PolynomialExtrapolator::new(degree)?.extrapolate(observations)
             }
@@ -1189,9 +1168,7 @@ impl ZeroNoiseExtrapolation {
         self.plan.amplifier
     }
 
-    fn build_descriptor(
-        plan: &ZeroNoiseExecutionPlan,
-    ) -> ZeroNoiseResult<StrategyDescriptor> {
+    fn build_descriptor(plan: &ZeroNoiseExecutionPlan) -> ZeroNoiseResult<StrategyDescriptor> {
         let id = StrategyId::new(ZERO_NOISE_STRATEGY_ID)
             .map_err(|_| ZeroNoiseError::InvalidStrategyIdentity)?;
 
@@ -1313,17 +1290,11 @@ impl MitigationStrategy for ZeroNoiseExtrapolation {
 // checks and does not access hardware.
 
 trait StrategyDescriptorEvaluation {
-    fn evaluate(
-        descriptor: &StrategyDescriptor,
-        context: &StrategyContext,
-    ) -> StrategyEvaluation;
+    fn evaluate(descriptor: &StrategyDescriptor, context: &StrategyContext) -> StrategyEvaluation;
 }
 
 impl StrategyDescriptorEvaluation for StrategyDescriptor {
-    fn evaluate(
-        descriptor: &StrategyDescriptor,
-        context: &StrategyContext,
-    ) -> StrategyEvaluation {
+    fn evaluate(descriptor: &StrategyDescriptor, context: &StrategyContext) -> StrategyEvaluation {
         // The canonical strategy.rs implementation is authoritative for
         // capability/policy evaluation. This adapter intentionally delegates
         // through the public trait semantics exposed by the descriptor.
@@ -1377,9 +1348,7 @@ fn validate_observations(
             }
         }
 
-        if observation.noise_factor.value() < 1.0
-            || !observation.noise_factor.value().is_finite()
-        {
+        if observation.noise_factor.value() < 1.0 || !observation.noise_factor.value().is_finite() {
             return Err(ZeroNoiseError::NonFiniteNoiseFactor {
                 index,
                 value: observation.noise_factor.value(),
@@ -1429,9 +1398,8 @@ fn propagate_linear_uncertainty(
     let coefficient_1 = x2 / denominator;
     let coefficient_2 = -x1 / denominator;
 
-    let variance =
-        coefficient_1 * coefficient_1 * sigma_1 * sigma_1
-            + coefficient_2 * coefficient_2 * sigma_2 * sigma_2;
+    let variance = coefficient_1 * coefficient_1 * sigma_1 * sigma_1
+        + coefficient_2 * coefficient_2 * sigma_2 * sigma_2;
 
     if !variance.is_finite() || variance < 0.0 {
         return None;
@@ -1556,8 +1524,7 @@ mod tests {
                 let x = factor.value();
                 let value = 5.0 + 2.0 * x + 4.0 * x * x;
 
-                NoiseScaledObservation::new(*factor, value)
-                    .expect("valid observation")
+                NoiseScaledObservation::new(*factor, value).expect("valid observation")
             })
             .collect::<Vec<_>>();
 
@@ -1588,25 +1555,12 @@ mod tests {
 
     #[test]
     fn polynomial_degree_requires_degree_plus_one_observations() {
-        let extrapolator =
-            PolynomialExtrapolator::new(3).expect("valid polynomial degree");
+        let extrapolator = PolynomialExtrapolator::new(3).expect("valid polynomial degree");
 
         let result = extrapolator.extrapolate(&[
-            NoiseScaledObservation::new(
-                NoiseFactor::new(1.0).expect("valid"),
-                1.0,
-            )
-            .expect("valid"),
-            NoiseScaledObservation::new(
-                NoiseFactor::new(2.0).expect("valid"),
-                1.0,
-            )
-            .expect("valid"),
-            NoiseScaledObservation::new(
-                NoiseFactor::new(3.0).expect("valid"),
-                1.0,
-            )
-            .expect("valid"),
+            NoiseScaledObservation::new(NoiseFactor::new(1.0).expect("valid"), 1.0).expect("valid"),
+            NoiseScaledObservation::new(NoiseFactor::new(2.0).expect("valid"), 1.0).expect("valid"),
+            NoiseScaledObservation::new(NoiseFactor::new(3.0).expect("valid"), 1.0).expect("valid"),
         ]);
 
         assert!(matches!(
@@ -1617,17 +1571,12 @@ mod tests {
 
     #[test]
     fn zne_plan_has_no_fixed_scale_count() {
-        let factors = NoiseFactors::new([
-            1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0,
-        ])
-        .expect("valid factors");
+        let factors =
+            NoiseFactors::new([1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0]).expect("valid factors");
 
-        let strategy = ZeroNoiseExtrapolation::richardson(
-            NoiseAmplifier::GateFolding,
-            factors,
-            true,
-        )
-        .expect("valid strategy");
+        let strategy =
+            ZeroNoiseExtrapolation::richardson(NoiseAmplifier::GateFolding, factors, true)
+                .expect("valid strategy");
 
         assert_eq!(strategy.plan().noise_factors.len(), 7);
         assert!(strategy.plan().deterministic);
@@ -1635,15 +1584,10 @@ mod tests {
 
     #[test]
     fn zne_descriptor_has_expected_family() {
-        let factors =
-            NoiseFactors::new([1.0, 2.0]).expect("valid factors");
+        let factors = NoiseFactors::new([1.0, 2.0]).expect("valid factors");
 
-        let strategy = ZeroNoiseExtrapolation::linear(
-            NoiseAmplifier::GateFolding,
-            factors,
-            true,
-        )
-        .expect("valid strategy");
+        let strategy = ZeroNoiseExtrapolation::linear(NoiseAmplifier::GateFolding, factors, true)
+            .expect("valid strategy");
 
         assert_eq!(
             strategy.descriptor().family,

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -175,11 +174,7 @@ where
 /// assert_eq!(linear_search_by_key(&records, &10, |record| record.1), Some(0));
 /// ```
 #[must_use]
-pub fn linear_search_by_key<T, K, F>(
-    values: &[T],
-    target: &K,
-    mut key: F,
-) -> Option<usize>
+pub fn linear_search_by_key<T, K, F>(values: &[T], target: &K, mut key: F) -> Option<usize>
 where
     K: PartialEq,
     F: FnMut(&T) -> K,
@@ -264,10 +259,7 @@ pub fn binary_search<T: Ord>(values: &[T], target: &T) -> Result<usize, usize> {
 /// );
 /// ```
 #[must_use]
-pub fn binary_search_by<T, F>(
-    values: &[T],
-    compare: F,
-) -> Result<usize, usize>
+pub fn binary_search_by<T, F>(values: &[T], compare: F) -> Result<usize, usize>
 where
     F: FnMut(&T) -> Ordering,
 {
@@ -290,11 +282,7 @@ where
 /// assert_eq!(binary_search_by_key(&records, &4, |record| record.1), Err(2));
 /// ```
 #[must_use]
-pub fn binary_search_by_key<T, K, F>(
-    values: &[T],
-    target: &K,
-    mut key: F,
-) -> Result<usize, usize>
+pub fn binary_search_by_key<T, K, F>(values: &[T], target: &K, mut key: F) -> Result<usize, usize>
 where
     K: Ord,
     F: FnMut(&T) -> K,
@@ -376,9 +364,9 @@ where
 #[cfg(test)]
 mod tests {
     use super::{
-        binary_search, binary_search_by, binary_search_by_key, find_iter,
-        linear_search, linear_search_by, linear_search_by_key, lower_bound,
-        lower_bound_by, upper_bound, upper_bound_by,
+        binary_search, binary_search_by, binary_search_by_key, find_iter, linear_search,
+        linear_search_by, linear_search_by_key, lower_bound, lower_bound_by, upper_bound,
+        upper_bound_by,
     };
     use core::cmp::Ordering;
 
@@ -405,7 +393,10 @@ mod tests {
     #[test]
     fn linear_search_by_key_finds_first_matching_key() {
         let records = [("a", 4), ("b", 7), ("c", 4)];
-        assert_eq!(linear_search_by_key(&records, &4, |record| record.1), Some(0));
+        assert_eq!(
+            linear_search_by_key(&records, &4, |record| record.1),
+            Some(0)
+        );
         assert_eq!(linear_search_by_key(&records, &8, |record| record.1), None);
     }
 
@@ -450,7 +441,10 @@ mod tests {
         let records = [("a", 1), ("b", 4), ("c", 9)];
 
         assert_eq!(binary_search_by_key(&records, &4, |record| record.1), Ok(1));
-        assert_eq!(binary_search_by_key(&records, &5, |record| record.1), Err(2));
+        assert_eq!(
+            binary_search_by_key(&records, &5, |record| record.1),
+            Err(2)
+        );
     }
 
     #[test]
@@ -477,18 +471,9 @@ mod tests {
     fn comparator_bounds_respect_ordering_direction() {
         let values = [1, 2, 2, 2, 7];
 
-        assert_eq!(
-            lower_bound_by(&values, |value| value.cmp(&2)),
-            1
-        );
-        assert_eq!(
-            upper_bound_by(&values, |value| value.cmp(&2)),
-            4
-        );
-        assert_eq!(
-            lower_bound_by(&values, |value| value.cmp(&6)),
-            4
-        );
+        assert_eq!(lower_bound_by(&values, |value| value.cmp(&2)), 1);
+        assert_eq!(upper_bound_by(&values, |value| value.cmp(&2)), 4);
+        assert_eq!(lower_bound_by(&values, |value| value.cmp(&6)), 4);
 
         // Comparator semantics are element-to-target, not target-to-element.
         assert_eq!(Ordering::Less, 1.cmp(&2));

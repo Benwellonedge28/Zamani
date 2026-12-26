@@ -234,17 +234,7 @@
 
 use core::fmt;
 use core::iter::{Product, Sum};
-use core::ops::{
-    Add,
-    AddAssign,
-    Div,
-    DivAssign,
-    Mul,
-    MulAssign,
-    Neg,
-    Sub,
-    SubAssign,
-};
+use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
 /// Machine-readable identifier for this numerical contract.
 pub const COMPLEX_SCHEMA_ID: &str = "zamani.quantum.memory.complex";
@@ -298,9 +288,7 @@ pub enum ComplexError {
 impl fmt::Display for ComplexError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NonFinite => {
-                formatter.write_str("complex value contains a non-finite component")
-            }
+            Self::NonFinite => formatter.write_str("complex value contains a non-finite component"),
             Self::DivisionByZero => {
                 formatter.write_str("division by a zero-magnitude complex value")
             }
@@ -310,14 +298,9 @@ impl fmt::Display for ComplexError {
             Self::ConversionOverflow => {
                 formatter.write_str("complex conversion overflowed the destination precision")
             }
-            Self::ConversionNonFinite => {
-                formatter.write_str(
-                    "complex conversion produced a non-finite destination component",
-                )
-            }
-            Self::NegativeRadius => {
-                formatter.write_str("polar radius cannot be negative")
-            }
+            Self::ConversionNonFinite => formatter
+                .write_str("complex conversion produced a non-finite destination component"),
+            Self::NegativeRadius => formatter.write_str("polar radius cannot be negative"),
             Self::NonFinitePolarCoordinate => {
                 formatter.write_str("polar radius and angle must be finite")
             }
@@ -363,12 +346,7 @@ pub trait ComplexScalar:
     + DivAssign
 {
     /// Underlying real component type.
-    type Real: Copy
-        + Clone
-        + PartialEq
-        + PartialOrd
-        + fmt::Debug
-        + fmt::Display;
+    type Real: Copy + Clone + PartialEq + PartialOrd + fmt::Debug + fmt::Display;
 
     /// Number of bytes occupied by one complex scalar.
     const BYTE_SIZE: usize;
@@ -386,8 +364,7 @@ pub trait ComplexScalar:
     fn i() -> Self;
 
     /// Constructs a complex value after validating finiteness.
-    fn try_new(real: Self::Real, imaginary: Self::Real)
-        -> Result<Self, ComplexError>;
+    fn try_new(real: Self::Real, imaginary: Self::Real) -> Result<Self, ComplexError>;
 
     /// Constructs a complex value without a runtime fallibility boundary.
     ///
@@ -437,18 +414,10 @@ pub trait ComplexScalar:
 
     /// Returns true when two values are approximately equal under the supplied
     /// absolute and relative tolerances.
-    fn approx_eq(
-        self,
-        other: Self,
-        abs_tolerance: Self::Real,
-        rel_tolerance: Self::Real,
-    ) -> bool;
+    fn approx_eq(self, other: Self, abs_tolerance: Self::Real, rel_tolerance: Self::Real) -> bool;
 
     /// Creates a complex number from polar coordinates.
-    fn try_from_polar(
-        radius: Self::Real,
-        angle: Self::Real,
-    ) -> Result<Self, ComplexError>;
+    fn try_from_polar(radius: Self::Real, angle: Self::Real) -> Result<Self, ComplexError>;
 
     /// Returns the real scalar corresponding to the supplied value.
     fn from_real(value: Self::Real) -> Result<Self, ComplexError>;
@@ -529,7 +498,8 @@ impl Complex32 {
 
     /// Returns squared magnitude.
     pub fn norm_squared(self) -> f32 {
-        self.real.mul_add(self.real, self.imaginary * self.imaginary)
+        self.real
+            .mul_add(self.real, self.imaginary * self.imaginary)
     }
 
     /// Returns magnitude.
@@ -573,25 +543,12 @@ impl Complex32 {
     }
 
     /// Approximate equality.
-    pub fn approx_eq(
-        self,
-        other: Self,
-        abs_tolerance: f32,
-        rel_tolerance: f32,
-    ) -> bool {
-        <Self as ComplexScalar>::approx_eq(
-            self,
-            other,
-            abs_tolerance,
-            rel_tolerance,
-        )
+    pub fn approx_eq(self, other: Self, abs_tolerance: f32, rel_tolerance: f32) -> bool {
+        <Self as ComplexScalar>::approx_eq(self, other, abs_tolerance, rel_tolerance)
     }
 
     /// Constructs a value from polar coordinates.
-    pub fn try_from_polar(
-        radius: f32,
-        angle: f32,
-    ) -> Result<Self, ComplexError> {
+    pub fn try_from_polar(radius: f32, angle: f32) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::try_from_polar(radius, angle)
     }
 
@@ -608,12 +565,7 @@ impl Complex32 {
 impl fmt::Display for Complex32 {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.imaginary.is_sign_negative() {
-            write!(
-                formatter,
-                "{} - {}i",
-                self.real,
-                self.imaginary.abs()
-            )
+            write!(formatter, "{} - {}i", self.real, self.imaginary.abs())
         } else {
             write!(formatter, "{} + {}i", self.real, self.imaginary)
         }
@@ -686,7 +638,8 @@ impl Complex64 {
 
     /// Returns squared magnitude.
     pub fn norm_squared(self) -> f64 {
-        self.real.mul_add(self.real, self.imaginary * self.imaginary)
+        self.real
+            .mul_add(self.real, self.imaginary * self.imaginary)
     }
 
     /// Returns magnitude.
@@ -730,25 +683,12 @@ impl Complex64 {
     }
 
     /// Approximate equality.
-    pub fn approx_eq(
-        self,
-        other: Self,
-        abs_tolerance: f64,
-        rel_tolerance: f64,
-    ) -> bool {
-        <Self as ComplexScalar>::approx_eq(
-            self,
-            other,
-            abs_tolerance,
-            rel_tolerance,
-        )
+    pub fn approx_eq(self, other: Self, abs_tolerance: f64, rel_tolerance: f64) -> bool {
+        <Self as ComplexScalar>::approx_eq(self, other, abs_tolerance, rel_tolerance)
     }
 
     /// Constructs a value from polar coordinates.
-    pub fn try_from_polar(
-        radius: f64,
-        angle: f64,
-    ) -> Result<Self, ComplexError> {
+    pub fn try_from_polar(radius: f64, angle: f64) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::try_from_polar(radius, angle)
     }
 
@@ -772,12 +712,7 @@ impl Complex64 {
 impl fmt::Display for Complex64 {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.imaginary.is_sign_negative() {
-            write!(
-                formatter,
-                "{} - {}i",
-                self.real,
-                self.imaginary.abs()
-            )
+            write!(formatter, "{} - {}i", self.real, self.imaginary.abs())
         } else {
             write!(formatter, "{} + {}i", self.real, self.imaginary)
         }
@@ -788,12 +723,7 @@ impl fmt::Display for Complex64 {
 // Shared implementation helpers
 // =============================================================================
 
-fn approx_scalar_f32(
-    lhs: f32,
-    rhs: f32,
-    abs_tolerance: f32,
-    rel_tolerance: f32,
-) -> bool {
+fn approx_scalar_f32(lhs: f32, rhs: f32, abs_tolerance: f32, rel_tolerance: f32) -> bool {
     if !abs_tolerance.is_finite()
         || !rel_tolerance.is_finite()
         || abs_tolerance < 0.0
@@ -817,12 +747,7 @@ fn approx_scalar_f32(
     difference <= rel_tolerance * scale
 }
 
-fn approx_scalar_f64(
-    lhs: f64,
-    rhs: f64,
-    abs_tolerance: f64,
-    rel_tolerance: f64,
-) -> bool {
+fn approx_scalar_f64(lhs: f64, rhs: f64, abs_tolerance: f64, rel_tolerance: f64) -> bool {
     if !abs_tolerance.is_finite()
         || !rel_tolerance.is_finite()
         || abs_tolerance < 0.0
@@ -868,10 +793,7 @@ impl ComplexScalar for Complex32 {
         Self::I
     }
 
-    fn try_new(
-        real: Self::Real,
-        imaginary: Self::Real,
-    ) -> Result<Self, ComplexError> {
+    fn try_new(real: Self::Real, imaginary: Self::Real) -> Result<Self, ComplexError> {
         if !real.is_finite() || !imaginary.is_finite() {
             return Err(ComplexError::NonFinite);
         }
@@ -956,11 +878,9 @@ impl ComplexScalar for Complex32 {
             return Err(ComplexError::DivisionByZero);
         }
 
-        let numerator_real =
-            self.real * rhs.real + self.imaginary * rhs.imaginary;
+        let numerator_real = self.real * rhs.real + self.imaginary * rhs.imaginary;
 
-        let numerator_imaginary =
-            self.imaginary * rhs.real - self.real * rhs.imaginary;
+        let numerator_imaginary = self.imaginary * rhs.real - self.real * rhs.imaginary;
 
         let result = Self {
             real: numerator_real / denominator,
@@ -997,29 +917,17 @@ impl ComplexScalar for Complex32 {
         Ok(result)
     }
 
-    fn approx_eq(
-        self,
-        other: Self,
-        abs_tolerance: Self::Real,
-        rel_tolerance: Self::Real,
-    ) -> bool {
-        approx_scalar_f32(
-            self.real,
-            other.real,
-            abs_tolerance,
-            rel_tolerance,
-        ) && approx_scalar_f32(
-            self.imaginary,
-            other.imaginary,
-            abs_tolerance,
-            rel_tolerance,
-        )
+    fn approx_eq(self, other: Self, abs_tolerance: Self::Real, rel_tolerance: Self::Real) -> bool {
+        approx_scalar_f32(self.real, other.real, abs_tolerance, rel_tolerance)
+            && approx_scalar_f32(
+                self.imaginary,
+                other.imaginary,
+                abs_tolerance,
+                rel_tolerance,
+            )
     }
 
-    fn try_from_polar(
-        radius: Self::Real,
-        angle: Self::Real,
-    ) -> Result<Self, ComplexError> {
+    fn try_from_polar(radius: Self::Real, angle: Self::Real) -> Result<Self, ComplexError> {
         if !radius.is_finite() || !angle.is_finite() {
             return Err(ComplexError::NonFinitePolarCoordinate);
         }
@@ -1067,10 +975,7 @@ impl ComplexScalar for Complex64 {
         Self::I
     }
 
-    fn try_new(
-        real: Self::Real,
-        imaginary: Self::Real,
-    ) -> Result<Self, ComplexError> {
+    fn try_new(real: Self::Real, imaginary: Self::Real) -> Result<Self, ComplexError> {
         if !real.is_finite() || !imaginary.is_finite() {
             return Err(ComplexError::NonFinite);
         }
@@ -1155,11 +1060,9 @@ impl ComplexScalar for Complex64 {
             return Err(ComplexError::DivisionByZero);
         }
 
-        let numerator_real =
-            self.real * rhs.real + self.imaginary * rhs.imaginary;
+        let numerator_real = self.real * rhs.real + self.imaginary * rhs.imaginary;
 
-        let numerator_imaginary =
-            self.imaginary * rhs.real - self.real * rhs.imaginary;
+        let numerator_imaginary = self.imaginary * rhs.real - self.real * rhs.imaginary;
 
         let result = Self {
             real: numerator_real / denominator,
@@ -1196,29 +1099,17 @@ impl ComplexScalar for Complex64 {
         Ok(result)
     }
 
-    fn approx_eq(
-        self,
-        other: Self,
-        abs_tolerance: Self::Real,
-        rel_tolerance: Self::Real,
-    ) -> bool {
-        approx_scalar_f64(
-            self.real,
-            other.real,
-            abs_tolerance,
-            rel_tolerance,
-        ) && approx_scalar_f64(
-            self.imaginary,
-            other.imaginary,
-            abs_tolerance,
-            rel_tolerance,
-        )
+    fn approx_eq(self, other: Self, abs_tolerance: Self::Real, rel_tolerance: Self::Real) -> bool {
+        approx_scalar_f64(self.real, other.real, abs_tolerance, rel_tolerance)
+            && approx_scalar_f64(
+                self.imaginary,
+                other.imaginary,
+                abs_tolerance,
+                rel_tolerance,
+            )
     }
 
-    fn try_from_polar(
-        radius: Self::Real,
-        angle: Self::Real,
-    ) -> Result<Self, ComplexError> {
+    fn try_from_polar(radius: Self::Real, angle: Self::Real) -> Result<Self, ComplexError> {
         if !radius.is_finite() || !angle.is_finite() {
             return Err(ComplexError::NonFinitePolarCoordinate);
         }
@@ -1289,10 +1180,8 @@ impl Mul for Complex32 {
 
     fn mul(self, rhs: Self) -> Self::Output {
         Self {
-            real: self.real * rhs.real
-                - self.imaginary * rhs.imaginary,
-            imaginary: self.real * rhs.imaginary
-                + self.imaginary * rhs.real,
+            real: self.real * rhs.real - self.imaginary * rhs.imaginary,
+            imaginary: self.real * rhs.imaginary + self.imaginary * rhs.real,
         }
     }
 }
@@ -1310,12 +1199,8 @@ impl Div for Complex32 {
         let denominator = rhs.norm_squared();
 
         Self {
-            real: (self.real * rhs.real
-                + self.imaginary * rhs.imaginary)
-                / denominator,
-            imaginary: (self.imaginary * rhs.real
-                - self.real * rhs.imaginary)
-                / denominator,
+            real: (self.real * rhs.real + self.imaginary * rhs.imaginary) / denominator,
+            imaginary: (self.imaginary * rhs.real - self.real * rhs.imaginary) / denominator,
         }
     }
 }
@@ -1378,10 +1263,8 @@ impl Mul for Complex64 {
 
     fn mul(self, rhs: Self) -> Self::Output {
         Self {
-            real: self.real * rhs.real
-                - self.imaginary * rhs.imaginary,
-            imaginary: self.real * rhs.imaginary
-                + self.imaginary * rhs.real,
+            real: self.real * rhs.real - self.imaginary * rhs.imaginary,
+            imaginary: self.real * rhs.imaginary + self.imaginary * rhs.real,
         }
     }
 }
@@ -1399,12 +1282,8 @@ impl Div for Complex64 {
         let denominator = rhs.norm_squared();
 
         Self {
-            real: (self.real * rhs.real
-                + self.imaginary * rhs.imaginary)
-                / denominator,
-            imaginary: (self.imaginary * rhs.real
-                - self.real * rhs.imaginary)
-                / denominator,
+            real: (self.real * rhs.real + self.imaginary * rhs.imaginary) / denominator,
+            imaginary: (self.imaginary * rhs.real - self.real * rhs.imaginary) / denominator,
         }
     }
 }
@@ -1665,10 +1544,7 @@ mod tests {
 
         assert_eq!(a + b, Complex32::new(4.0, 6.0));
         assert_eq!(b - a, Complex32::new(2.0, 2.0));
-        assert_eq!(
-            a * b,
-            Complex32::new(-5.0, 10.0)
-        );
+        assert_eq!(a * b, Complex32::new(-5.0, 10.0));
     }
 
     #[test]
@@ -1678,20 +1554,14 @@ mod tests {
 
         assert_eq!(a + b, Complex64::new(4.0, 6.0));
         assert_eq!(b - a, Complex64::new(2.0, 2.0));
-        assert_eq!(
-            a * b,
-            Complex64::new(-5.0, 10.0)
-        );
+        assert_eq!(a * b, Complex64::new(-5.0, 10.0));
     }
 
     #[test]
     fn conjugation_is_correct() {
         let value = Complex64::new(3.0, -4.0);
 
-        assert_eq!(
-            value.conjugate(),
-            Complex64::new(3.0, 4.0)
-        );
+        assert_eq!(value.conjugate(), Complex64::new(3.0, 4.0));
     }
 
     #[test]
@@ -1706,22 +1576,15 @@ mod tests {
     fn normalization_is_correct() {
         let value = Complex64::new(3.0, 4.0);
 
-        let normalized = value
-            .checked_normalize()
-            .expect("3 + 4i must normalize");
+        let normalized = value.checked_normalize().expect("3 + 4i must normalize");
 
-        assert!(
-            normalized.approx_eq(
-                Complex64::new(0.6, 0.8),
-                DEFAULT_F64_ABS_TOLERANCE,
-                DEFAULT_F64_REL_TOLERANCE,
-            )
-        );
+        assert!(normalized.approx_eq(
+            Complex64::new(0.6, 0.8),
+            DEFAULT_F64_ABS_TOLERANCE,
+            DEFAULT_F64_REL_TOLERANCE,
+        ));
 
-        assert!(
-            (normalized.magnitude() - 1.0).abs()
-                <= DEFAULT_F64_ABS_TOLERANCE
-        );
+        assert!((normalized.magnitude() - 1.0).abs() <= DEFAULT_F64_ABS_TOLERANCE);
     }
 
     #[test]
@@ -1740,13 +1603,11 @@ mod tests {
             .checked_recip()
             .expect("non-zero complex value must have reciprocal");
 
-        assert!(
-            reciprocal.approx_eq(
-                Complex64::new(0.12, -0.16),
-                DEFAULT_F64_ABS_TOLERANCE,
-                DEFAULT_F64_REL_TOLERANCE,
-            )
-        );
+        assert!(reciprocal.approx_eq(
+            Complex64::new(0.12, -0.16),
+            DEFAULT_F64_ABS_TOLERANCE,
+            DEFAULT_F64_REL_TOLERANCE,
+        ));
     }
 
     #[test]
@@ -1758,13 +1619,11 @@ mod tests {
             .checked_div(denominator)
             .expect("non-zero denominator must divide");
 
-        assert!(
-            result.approx_eq(
-                Complex64::new(0.44, 0.08),
-                DEFAULT_F64_ABS_TOLERANCE,
-                DEFAULT_F64_REL_TOLERANCE,
-            )
-        );
+        assert!(result.approx_eq(
+            Complex64::new(0.44, 0.08),
+            DEFAULT_F64_ABS_TOLERANCE,
+            DEFAULT_F64_REL_TOLERANCE,
+        ));
     }
 
     #[test]
@@ -1785,19 +1644,10 @@ mod tests {
 
     #[test]
     fn polar_conversion_is_correct() {
-        let value = Complex64::try_from_polar(
-            1.0,
-            core::f64::consts::FRAC_PI_2,
-        )
-        .expect("unit polar coordinate must be valid");
+        let value = Complex64::try_from_polar(1.0, core::f64::consts::FRAC_PI_2)
+            .expect("unit polar coordinate must be valid");
 
-        assert!(
-            value.approx_eq(
-                Complex64::I,
-                1.0e-12,
-                1.0e-10,
-            )
-        );
+        assert!(value.approx_eq(Complex64::I, 1.0e-12, 1.0e-10,));
     }
 
     #[test]
@@ -1824,10 +1674,7 @@ mod tests {
     #[test]
     fn approximate_equality_works() {
         let a = Complex64::new(1.0, 2.0);
-        let b = Complex64::new(
-            1.0 + 1.0e-13,
-            2.0 - 1.0e-13,
-        );
+        let b = Complex64::new(1.0 + 1.0e-13, 2.0 - 1.0e-13);
 
         assert!(a.approx_eq(b, 1.0e-12, 1.0e-10));
         assert!(!a.approx_eq(b, 1.0e-15, 1.0e-15));
@@ -1866,8 +1713,7 @@ mod tests {
 
         assert_eq!(array, [2.0, -3.0]);
 
-        let restored =
-            Complex64::try_from(array).expect("finite array must convert");
+        let restored = Complex64::try_from(array).expect("finite array must convert");
 
         assert_eq!(restored, value);
     }
@@ -1887,104 +1733,56 @@ mod tests {
 
     #[test]
     fn iterator_product_is_correct() {
-        let values = [
-            Complex64::new(1.0, 2.0),
-            Complex64::new(3.0, 4.0),
-        ];
+        let values = [Complex64::new(1.0, 2.0), Complex64::new(3.0, 4.0)];
 
         let product: Complex64 = values.into_iter().product();
 
-        assert_eq!(
-            product,
-            Complex64::new(-5.0, 10.0)
-        );
+        assert_eq!(product, Complex64::new(-5.0, 10.0));
     }
 
     #[test]
     fn scalar_multiplication_is_correct() {
         let value = Complex64::new(2.0, -3.0);
 
-        assert_eq!(
-            value * 2.0,
-            Complex64::new(4.0, -6.0)
-        );
+        assert_eq!(value * 2.0, Complex64::new(4.0, -6.0));
 
-        assert_eq!(
-            value / 2.0,
-            Complex64::new(1.0, -1.5)
-        );
+        assert_eq!(value / 2.0, Complex64::new(1.0, -1.5));
     }
 
     #[test]
     fn display_is_stable() {
-        assert_eq!(
-            Complex64::new(2.0, 3.0).to_string(),
-            "2 + 3i"
-        );
+        assert_eq!(Complex64::new(2.0, 3.0).to_string(), "2 + 3i");
 
-        assert_eq!(
-            Complex64::new(2.0, -3.0).to_string(),
-            "2 - 3i"
-        );
+        assert_eq!(Complex64::new(2.0, -3.0).to_string(), "2 - 3i");
     }
 
     #[test]
     fn trait_constants_match_concrete_constants() {
-        assert_eq!(
-            <Complex32 as ComplexScalar>::zero(),
-            Complex32::ZERO
-        );
+        assert_eq!(<Complex32 as ComplexScalar>::zero(), Complex32::ZERO);
 
-        assert_eq!(
-            <Complex32 as ComplexScalar>::one(),
-            Complex32::ONE
-        );
+        assert_eq!(<Complex32 as ComplexScalar>::one(), Complex32::ONE);
 
-        assert_eq!(
-            <Complex32 as ComplexScalar>::i(),
-            Complex32::I
-        );
+        assert_eq!(<Complex32 as ComplexScalar>::i(), Complex32::I);
 
-        assert_eq!(
-            <Complex64 as ComplexScalar>::zero(),
-            Complex64::ZERO
-        );
+        assert_eq!(<Complex64 as ComplexScalar>::zero(), Complex64::ZERO);
 
-        assert_eq!(
-            <Complex64 as ComplexScalar>::one(),
-            Complex64::ONE
-        );
+        assert_eq!(<Complex64 as ComplexScalar>::one(), Complex64::ONE);
 
-        assert_eq!(
-            <Complex64 as ComplexScalar>::i(),
-            Complex64::I
-        );
+        assert_eq!(<Complex64 as ComplexScalar>::i(), Complex64::I);
     }
 
     #[test]
     fn byte_sizes_are_correct() {
-        assert_eq!(
-            <Complex32 as ComplexScalar>::BYTE_SIZE,
-            8
-        );
+        assert_eq!(<Complex32 as ComplexScalar>::BYTE_SIZE, 8);
 
-        assert_eq!(
-            <Complex64 as ComplexScalar>::BYTE_SIZE,
-            16
-        );
+        assert_eq!(<Complex64 as ComplexScalar>::BYTE_SIZE, 16);
     }
 
     #[test]
     fn precision_metadata_is_correct() {
-        assert_eq!(
-            <Complex32 as ComplexScalar>::REAL_BITS,
-            32
-        );
+        assert_eq!(<Complex32 as ComplexScalar>::REAL_BITS, 32);
 
-        assert_eq!(
-            <Complex64 as ComplexScalar>::REAL_BITS,
-            64
-        );
+        assert_eq!(<Complex64 as ComplexScalar>::REAL_BITS, 64);
     }
 
     #[test]
@@ -2008,12 +1806,10 @@ mod tests {
     fn nan_detection_is_correct() {
         assert!(!Complex64::new(1.0, 2.0).is_nan());
 
-        assert!(
-            Complex64 {
-                real: f64::NAN,
-                imaginary: 0.0,
-            }
-            .is_nan()
-        );
+        assert!(Complex64 {
+            real: f64::NAN,
+            imaginary: 0.0,
+        }
+        .is_nan());
     }
 }

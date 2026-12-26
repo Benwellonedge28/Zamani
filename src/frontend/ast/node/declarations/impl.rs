@@ -570,8 +570,7 @@ impl fmt::Display for ImplementationDeclarationError {
                 formatter,
                 "implementation declaration {} cannot use itself ({}) as \
                  its self type",
-                declaration,
-                referenced
+                declaration, referenced
             ),
 
             Self::TraitTargetSelfReference {
@@ -581,8 +580,7 @@ impl fmt::Display for ImplementationDeclarationError {
                 formatter,
                 "implementation declaration {} cannot use itself ({}) as \
                  its trait target",
-                declaration,
-                referenced
+                declaration, referenced
             ),
 
             Self::GenericParameterSelfReference {
@@ -592,8 +590,7 @@ impl fmt::Display for ImplementationDeclarationError {
                 formatter,
                 "implementation declaration {} cannot use itself ({}) as a \
                  generic parameter",
-                declaration,
-                referenced
+                declaration, referenced
             ),
 
             Self::ConstraintSelfReference {
@@ -603,8 +600,7 @@ impl fmt::Display for ImplementationDeclarationError {
                 formatter,
                 "implementation declaration {} cannot use itself ({}) as a \
                  constraint",
-                declaration,
-                referenced
+                declaration, referenced
             ),
 
             Self::MemberSelfReference {
@@ -614,8 +610,7 @@ impl fmt::Display for ImplementationDeclarationError {
                 formatter,
                 "implementation declaration {} cannot use itself ({}) as a \
                  member",
-                declaration,
-                referenced
+                declaration, referenced
             ),
         }
     }
@@ -778,14 +773,8 @@ impl ImplementationDeclaration {
     /// Replaces the generic-parameter references.
     ///
     /// Returns the previous collection.
-    pub fn replace_generic_parameters(
-        &mut self,
-        generic_parameters: Vec<NodeId>,
-    ) -> Vec<NodeId> {
-        core::mem::replace(
-            &mut self.generic_parameters,
-            generic_parameters,
-        )
+    pub fn replace_generic_parameters(&mut self, generic_parameters: Vec<NodeId>) -> Vec<NodeId> {
+        core::mem::replace(&mut self.generic_parameters, generic_parameters)
     }
 
     /// Returns the number of generic parameters.
@@ -826,19 +815,14 @@ impl ImplementationDeclaration {
     ) -> Result<Option<NodeId>, ImplementationDeclarationError> {
         if let Some(target) = trait_target {
             if target == self.id() {
-                return Err(
-                    ImplementationDeclarationError::TraitTargetSelfReference {
-                        declaration: self.id(),
-                        referenced: target,
-                    },
-                );
+                return Err(ImplementationDeclarationError::TraitTargetSelfReference {
+                    declaration: self.id(),
+                    referenced: target,
+                });
             }
         }
 
-        Ok(core::mem::replace(
-            &mut self.trait_target,
-            trait_target,
-        ))
+        Ok(core::mem::replace(&mut self.trait_target, trait_target))
     }
 
     /// Returns `true` when this is an inherent implementation.
@@ -873,12 +857,10 @@ impl ImplementationDeclaration {
         self_type: NodeId,
     ) -> Result<NodeId, ImplementationDeclarationError> {
         if self_type == self.id() {
-            return Err(
-                ImplementationDeclarationError::SelfTypeSelfReference {
-                    declaration: self.id(),
-                    referenced: self_type,
-                },
-            );
+            return Err(ImplementationDeclarationError::SelfTypeSelfReference {
+                declaration: self.id(),
+                referenced: self_type,
+            });
         }
 
         Ok(core::mem::replace(&mut self.self_type, self_type))
@@ -903,10 +885,7 @@ impl ImplementationDeclaration {
     /// Replaces the constraint references.
     ///
     /// Returns the previous collection.
-    pub fn replace_constraints(
-        &mut self,
-        constraints: Vec<NodeId>,
-    ) -> Vec<NodeId> {
+    pub fn replace_constraints(&mut self, constraints: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.constraints, constraints)
     }
 
@@ -983,33 +962,27 @@ impl ImplementationDeclaration {
     /// That responsibility belongs to AST graph validation.
     pub fn validate_local(&self) -> Result<(), ImplementationDeclarationError> {
         if self.node.kind().as_core() != Some(CoreNodeKind::Implementation) {
-            return Err(
-                ImplementationDeclarationError::InvalidNodeKind {
-                    expected: CoreNodeKind::Implementation,
-                    actual: self.node.kind().clone(),
-                },
-            );
+            return Err(ImplementationDeclarationError::InvalidNodeKind {
+                expected: CoreNodeKind::Implementation,
+                actual: self.node.kind().clone(),
+            });
         }
 
         let declaration_id = self.id();
 
         if self.self_type == declaration_id {
-            return Err(
-                ImplementationDeclarationError::SelfTypeSelfReference {
-                    declaration: declaration_id,
-                    referenced: self.self_type,
-                },
-            );
+            return Err(ImplementationDeclarationError::SelfTypeSelfReference {
+                declaration: declaration_id,
+                referenced: self.self_type,
+            });
         }
 
         if let Some(trait_target) = self.trait_target {
             if trait_target == declaration_id {
-                return Err(
-                    ImplementationDeclarationError::TraitTargetSelfReference {
-                        declaration: declaration_id,
-                        referenced: trait_target,
-                    },
-                );
+                return Err(ImplementationDeclarationError::TraitTargetSelfReference {
+                    declaration: declaration_id,
+                    referenced: trait_target,
+                });
             }
         }
 
@@ -1026,23 +999,19 @@ impl ImplementationDeclaration {
 
         for &constraint in &self.constraints {
             if constraint == declaration_id {
-                return Err(
-                    ImplementationDeclarationError::ConstraintSelfReference {
-                        declaration: declaration_id,
-                        referenced: constraint,
-                    },
-                );
+                return Err(ImplementationDeclarationError::ConstraintSelfReference {
+                    declaration: declaration_id,
+                    referenced: constraint,
+                });
             }
         }
 
         for &member in &self.members {
             if member == declaration_id {
-                return Err(
-                    ImplementationDeclarationError::MemberSelfReference {
-                        declaration: declaration_id,
-                        referenced: member,
-                    },
-                );
+                return Err(ImplementationDeclarationError::MemberSelfReference {
+                    declaration: declaration_id,
+                    referenced: member,
+                });
             }
         }
 
@@ -1204,8 +1173,7 @@ impl fmt::Display for ImplementationDiagnosticSummary {
                 "implementation {}: trait target {}, self type {}, \
                  {} generic parameters, {} constraints, {} members at {}",
                 self.id,
-                self.trait_target
-                    .expect("trait target checked above"),
+                self.trait_target.expect("trait target checked above"),
                 self.self_type,
                 self.generic_parameter_count,
                 self.constraint_count,
@@ -1427,16 +1395,7 @@ mod tests {
 
         assert_eq!(
             implementation.referenced_nodes(),
-            vec![
-                id(2),
-                id(3),
-                id(4),
-                id(5),
-                id(6),
-                id(7),
-                id(8),
-                id(9),
-            ]
+            vec![id(2), id(3), id(4), id(5), id(6), id(7), id(8), id(9),]
         );
     }
 
@@ -1483,13 +1442,9 @@ mod tests {
 
     #[test]
     fn supports_large_reference_collections_without_language_level_limit() {
-        let generic_parameters: Vec<NodeId> = (2..=128)
-            .map(id)
-            .collect();
+        let generic_parameters: Vec<NodeId> = (2..=128).map(id).collect();
 
-        let members: Vec<NodeId> = (129..=256)
-            .map(id)
-            .collect();
+        let members: Vec<NodeId> = (129..=256).map(id).collect();
 
         let implementation = ImplementationDeclaration::new(
             id(1),

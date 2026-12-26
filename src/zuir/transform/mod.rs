@@ -242,10 +242,7 @@ mod tests {
 
         for id in ids {
             assert!(!id.trim().is_empty(), "pass ID must not be empty");
-            assert!(
-                id.contains('.'),
-                "pass ID must be namespaced: {id}"
-            );
+            assert!(id.contains('.'), "pass ID must be namespaced: {id}");
             assert!(
                 !id.chars().any(char::is_whitespace),
                 "pass ID must not contain whitespace: {id}"

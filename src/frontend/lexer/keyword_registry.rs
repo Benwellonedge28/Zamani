@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Data-driven keyword registry for the Zamani lexer.
@@ -226,10 +225,7 @@ impl KeywordRegistry {
     ///
     /// Alias definitions must point to a canonical definition already present
     /// in this registry. A failed registration leaves the registry unchanged.
-    pub fn register(
-        &mut self,
-        definition: KeywordDefinition,
-    ) -> Result<(), KeywordRegistryError> {
+    pub fn register(&mut self, definition: KeywordDefinition) -> Result<(), KeywordRegistryError> {
         validate_spelling(definition.spelling())?;
         validate_spelling(definition.canonical_spelling())?;
 
@@ -263,8 +259,7 @@ impl KeywordRegistry {
             });
         }
 
-        self.entries
-            .insert(definition.spelling.clone(), definition);
+        self.entries.insert(definition.spelling.clone(), definition);
 
         Ok(())
     }
@@ -273,10 +268,7 @@ impl KeywordRegistry {
     ///
     /// If any definition is invalid, the original registry is unchanged.
     /// Register canonical definitions before their aliases within the batch.
-    pub fn register_batch<I>(
-        &mut self,
-        definitions: I,
-    ) -> Result<(), KeywordRegistryError>
+    pub fn register_batch<I>(&mut self, definitions: I) -> Result<(), KeywordRegistryError>
     where
         I: IntoIterator<Item = KeywordDefinition>,
     {
@@ -291,11 +283,7 @@ impl KeywordRegistry {
     }
 
     /// Looks up a reserved keyword or an explicitly enabled contextual keyword.
-    pub fn lookup(
-        &self,
-        spelling: &str,
-        options: KeywordLookup,
-    ) -> Option<&KeywordDefinition> {
+    pub fn lookup(&self, spelling: &str, options: KeywordLookup) -> Option<&KeywordDefinition> {
         let definition = self.entries.get(spelling)?;
 
         match definition.class() {
@@ -475,18 +463,12 @@ impl Error for KeywordRegistryError {}
 mod tests {
     use super::*;
 
-    fn reserved(
-        spelling: &str,
-        kind: TokenKind,
-    ) -> KeywordDefinition {
+    fn reserved(spelling: &str, kind: TokenKind) -> KeywordDefinition {
         KeywordDefinition::new(spelling, kind, KeywordClass::Reserved)
             .expect("test spelling should be valid")
     }
 
-    fn contextual(
-        spelling: &str,
-        kind: TokenKind,
-    ) -> KeywordDefinition {
+    fn contextual(spelling: &str, kind: TokenKind) -> KeywordDefinition {
         KeywordDefinition::new(spelling, kind, KeywordClass::Contextual)
             .expect("test spelling should be valid")
     }
@@ -625,13 +607,8 @@ mod tests {
             .expect("canonical registration should succeed");
 
         let result = registry.register(
-            KeywordDefinition::alias(
-                "pub",
-                "public",
-                TokenKind::Eof,
-                KeywordClass::Reserved,
-            )
-            .expect("alias construction should succeed"),
+            KeywordDefinition::alias("pub", "public", TokenKind::Eof, KeywordClass::Reserved)
+                .expect("alias construction should succeed"),
         );
 
         assert!(matches!(
@@ -652,10 +629,7 @@ mod tests {
             .register(reserved("alpha", TokenKind::Eof))
             .expect("registration should succeed");
 
-        let names: Vec<_> = registry
-            .iter()
-            .map(KeywordDefinition::spelling)
-            .collect();
+        let names: Vec<_> = registry.iter().map(KeywordDefinition::spelling).collect();
 
         assert_eq!(names, vec!["alpha", "zeta"]);
     }
@@ -668,11 +642,7 @@ mod tests {
         ));
 
         assert!(matches!(
-            KeywordDefinition::new(
-                " example ",
-                TokenKind::Identifier,
-                KeywordClass::Reserved
-            ),
+            KeywordDefinition::new(" example ", TokenKind::Identifier, KeywordClass::Reserved),
             Err(KeywordRegistryError::WhitespaceAroundSpelling { .. })
         ));
     }

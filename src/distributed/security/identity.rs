@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -107,32 +106,15 @@
 use core::fmt;
 use core::str::FromStr;
 
-use ed25519_dalek::{
-    Signature,
-    Signer,
-    SigningKey,
-    Verifier,
-    VerifyingKey,
-};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 
 use rand::RngCore;
 
-use serde::{
-    Deserialize,
-    Deserializer,
-    Serialize,
-    Serializer,
-};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use sha2::{
-    Digest,
-    Sha256,
-};
+use sha2::{Digest, Sha256};
 
-use crate::distributed::error::{
-    DistributedError,
-    DistributedResult,
-};
+use crate::distributed::error::{DistributedError, DistributedResult};
 
 // ============================================================================
 // Cryptographic domain separation
@@ -140,12 +122,10 @@ use crate::distributed::error::{
 
 /// Domain separation prevents identity proofs from being confused with
 /// signatures generated for unrelated application protocols.
-const IDENTITY_PROOF_DOMAIN: &[u8] =
-    b"zamani.distributed.identity-proof.v1";
+const IDENTITY_PROOF_DOMAIN: &[u8] = b"zamani.distributed.identity-proof.v1";
 
 /// Fingerprint domain separation.
-const IDENTITY_FINGERPRINT_DOMAIN: &[u8] =
-    b"zamani.distributed.identity-fingerprint.v1";
+const IDENTITY_FINGERPRINT_DOMAIN: &[u8] = b"zamani.distributed.identity-fingerprint.v1";
 
 // ============================================================================
 // Principal identity
@@ -174,15 +154,11 @@ impl PrincipalId {
     /// - contain no NUL characters.
     ///
     /// This constructor does not impose an arbitrary maximum identity length.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> DistributedResult<Self> {
+    pub fn new(value: impl Into<String>) -> DistributedResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(invalid_input(
-                "principal identity cannot be empty",
-            ));
+            return Err(invalid_input("principal identity cannot be empty"));
         }
 
         if value.trim() != value {
@@ -222,10 +198,7 @@ impl PrincipalId {
 }
 
 impl fmt::Display for PrincipalId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -233,18 +206,13 @@ impl fmt::Display for PrincipalId {
 impl FromStr for PrincipalId {
     type Err = DistributedError;
 
-    fn from_str(
-        value: &str,
-    ) -> Result<Self, Self::Err> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         Self::new(value)
     }
 }
 
 impl Serialize for PrincipalId {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -253,9 +221,7 @@ impl Serialize for PrincipalId {
 }
 
 impl<'de> Deserialize<'de> for PrincipalId {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -274,24 +240,13 @@ impl<'de> Deserialize<'de> for PrincipalId {
 /// This is a public identifier, not a secret and not an authentication token.
 ///
 /// Fingerprints are calculated using SHA-256 with explicit domain separation.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PublicKeyFingerprint([u8; 32]);
 
 impl PublicKeyFingerprint {
     /// Derive a fingerprint from an Ed25519 public key.
     #[must_use]
-    pub fn from_public_key(
-        public_key: &[u8; 32],
-    ) -> Self {
+    pub fn from_public_key(public_key: &[u8; 32]) -> Self {
         let mut hasher = Sha256::new();
 
         hasher.update(IDENTITY_FINGERPRINT_DOMAIN);
@@ -320,10 +275,7 @@ impl PublicKeyFingerprint {
 }
 
 impl fmt::Display for PublicKeyFingerprint {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&hex::encode(self.0))
     }
 }
@@ -347,18 +299,12 @@ pub struct PeerIdentity {
 
 impl PeerIdentity {
     /// Construct an identity from a principal and an Ed25519 public key.
-    pub fn new(
-        principal: PrincipalId,
-        public_key: [u8; 32],
-    ) -> DistributedResult<Self> {
-        VerifyingKey::from_bytes(&public_key)
-            .map_err(|_| authentication_error(
-                Some(principal.as_str()),
-                "invalid Ed25519 public key",
-            ))?;
+    pub fn new(principal: PrincipalId, public_key: [u8; 32]) -> DistributedResult<Self> {
+        VerifyingKey::from_bytes(&public_key).map_err(|_| {
+            authentication_error(Some(principal.as_str()), "invalid Ed25519 public key")
+        })?;
 
-        let fingerprint =
-            PublicKeyFingerprint::from_public_key(&public_key);
+        let fingerprint = PublicKeyFingerprint::from_public_key(&public_key);
 
         Ok(Self {
             principal,
@@ -387,16 +333,11 @@ impl PeerIdentity {
 
     /// Verify that the public identity remains internally consistent.
     pub fn validate(&self) -> DistributedResult<()> {
-        VerifyingKey::from_bytes(&self.public_key)
-            .map_err(|_| authentication_error(
-                Some(self.principal.as_str()),
-                "invalid Ed25519 public key",
-            ))?;
+        VerifyingKey::from_bytes(&self.public_key).map_err(|_| {
+            authentication_error(Some(self.principal.as_str()), "invalid Ed25519 public key")
+        })?;
 
-        let expected =
-            PublicKeyFingerprint::from_public_key(
-                &self.public_key,
-            );
+        let expected = PublicKeyFingerprint::from_public_key(&self.public_key);
 
         if expected != self.fingerprint {
             return Err(authentication_error(
@@ -409,11 +350,7 @@ impl PeerIdentity {
     }
 
     /// Verify a challenge-response proof against this identity.
-    pub fn verify(
-        &self,
-        challenge: &[u8],
-        proof: &IdentityProof,
-    ) -> DistributedResult<()> {
+    pub fn verify(&self, challenge: &[u8], proof: &IdentityProof) -> DistributedResult<()> {
         self.validate()?;
 
         proof.verify(self, challenge)
@@ -432,29 +369,20 @@ impl PeerIdentity {
     }
 
     /// Reconstruct and validate a public identity document.
-    pub fn from_document(
-        document: PeerIdentityDocument,
-    ) -> DistributedResult<Self> {
-        let principal =
-            PrincipalId::new(document.principal)?;
+    pub fn from_document(document: PeerIdentityDocument) -> DistributedResult<Self> {
+        let principal = PrincipalId::new(document.principal)?;
 
-        let public_key: [u8; 32] = document.public_key
+        let public_key: [u8; 32] = document
+            .public_key
             .try_into()
-            .map_err(|_| invalid_input(
-                "Ed25519 public key must contain exactly 32 bytes",
-            ))?;
+            .map_err(|_| invalid_input("Ed25519 public key must contain exactly 32 bytes"))?;
 
-        let supplied_fingerprint: [u8; 32] =
-            document.fingerprint
-                .try_into()
-                .map_err(|_| invalid_input(
-                    "public-key fingerprint must contain exactly 32 bytes",
-                ))?;
+        let supplied_fingerprint: [u8; 32] = document
+            .fingerprint
+            .try_into()
+            .map_err(|_| invalid_input("public-key fingerprint must contain exactly 32 bytes"))?;
 
-        let identity = Self::new(
-            principal,
-            public_key,
-        )?;
+        let identity = Self::new(principal, public_key)?;
 
         if identity.fingerprint.0 != supplied_fingerprint {
             return Err(authentication_error(
@@ -535,11 +463,7 @@ impl IdentityProof {
     }
 
     /// Verify this proof against a public identity and challenge.
-    pub fn verify(
-        &self,
-        identity: &PeerIdentity,
-        challenge: &[u8],
-    ) -> DistributedResult<()> {
+    pub fn verify(&self, identity: &PeerIdentity, challenge: &[u8]) -> DistributedResult<()> {
         identity.validate()?;
 
         if self.principal != identity.principal {
@@ -549,9 +473,7 @@ impl IdentityProof {
             ));
         }
 
-        if self.fingerprint.as_slice()
-            != identity.fingerprint.as_bytes()
-        {
+        if self.fingerprint.as_slice() != identity.fingerprint.as_bytes() {
             return Err(authentication_error(
                 Some(identity.principal.as_str()),
                 "identity proof uses a different public key",
@@ -560,46 +482,37 @@ impl IdentityProof {
 
         let expected_digest = challenge_digest(challenge);
 
-        if self.challenge_digest.as_slice()
-            != expected_digest.as_slice()
-        {
+        if self.challenge_digest.as_slice() != expected_digest.as_slice() {
             return Err(authentication_error(
                 Some(identity.principal.as_str()),
                 "identity proof challenge mismatch",
             ));
         }
 
-        let signature_bytes: [u8; 64] =
-            self.signature.as_slice()
-                .try_into()
-                .map_err(|_| authentication_error(
-                    Some(identity.principal.as_str()),
-                    "invalid Ed25519 signature length",
-                ))?;
+        let signature_bytes: [u8; 64] = self.signature.as_slice().try_into().map_err(|_| {
+            authentication_error(
+                Some(identity.principal.as_str()),
+                "invalid Ed25519 signature length",
+            )
+        })?;
 
-        let signature =
-            Signature::from_bytes(&signature_bytes);
+        let signature = Signature::from_bytes(&signature_bytes);
 
-        let verifying_key =
-            VerifyingKey::from_bytes(&identity.public_key)
-                .map_err(|_| authentication_error(
-                    Some(identity.principal.as_str()),
-                    "invalid Ed25519 verification key",
-                ))?;
+        let verifying_key = VerifyingKey::from_bytes(&identity.public_key).map_err(|_| {
+            authentication_error(
+                Some(identity.principal.as_str()),
+                "invalid Ed25519 verification key",
+            )
+        })?;
 
-        let payload = signing_digest(
-            &self.principal,
-            &identity.fingerprint,
-            &expected_digest,
-        )?;
+        let payload = signing_digest(&self.principal, &identity.fingerprint, &expected_digest)?;
 
-        verifying_key.verify(
-            &payload,
-            &signature,
-        ).map_err(|_| authentication_error(
-            Some(identity.principal.as_str()),
-            "Ed25519 identity signature verification failed",
-        ))?;
+        verifying_key.verify(&payload, &signature).map_err(|_| {
+            authentication_error(
+                Some(identity.principal.as_str()),
+                "Ed25519 identity signature verification failed",
+            )
+        })?;
 
         Ok(())
     }
@@ -630,10 +543,7 @@ pub struct IdentityKeyPair {
 }
 
 impl fmt::Debug for IdentityKeyPair {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("IdentityKeyPair")
             .field("principal", &self.principal)
@@ -649,21 +559,12 @@ impl IdentityKeyPair {
     /// Secret material must come from an approved key-management facility.
     ///
     /// This method does not persist or distribute the private key.
-    pub fn from_secret_bytes(
-        principal: PrincipalId,
-        secret: &[u8; 32],
-    ) -> DistributedResult<Self> {
-        let signing_key =
-            SigningKey::from_bytes(secret);
+    pub fn from_secret_bytes(principal: PrincipalId, secret: &[u8; 32]) -> DistributedResult<Self> {
+        let signing_key = SigningKey::from_bytes(secret);
 
-        let public_key =
-            signing_key.verifying_key().to_bytes();
+        let public_key = signing_key.verifying_key().to_bytes();
 
-        let peer_identity =
-            PeerIdentity::new(
-                principal.clone(),
-                public_key,
-            )?;
+        let peer_identity = PeerIdentity::new(principal.clone(), public_key)?;
 
         Ok(Self {
             principal,
@@ -679,23 +580,19 @@ impl IdentityKeyPair {
     ///
     /// Production deployments should also support externally managed keys
     /// through from_secret_bytes or a future key-provider abstraction.
-    pub fn generate(
-        principal: PrincipalId,
-    ) -> DistributedResult<Self> {
+    pub fn generate(principal: PrincipalId) -> DistributedResult<Self> {
         let mut secret = [0_u8; 32];
 
         rand::thread_rng()
             .try_fill_bytes(&mut secret)
-            .map_err(|_| authentication_error(
-                Some(principal.as_str()),
-                "cryptographically secure random key generation failed",
-            ))?;
+            .map_err(|_| {
+                authentication_error(
+                    Some(principal.as_str()),
+                    "cryptographically secure random key generation failed",
+                )
+            })?;
 
-        let result =
-            Self::from_secret_bytes(
-                principal,
-                &secret,
-            );
+        let result = Self::from_secret_bytes(principal, &secret);
 
         // Clear the temporary stack copy.
         secret.fill(0);
@@ -719,20 +616,12 @@ impl IdentityKeyPair {
     ///
     /// Challenge freshness, uniqueness and expiration are the verifier's
     /// responsibility.
-    pub fn prove_challenge(
-        &self,
-        challenge: &[u8],
-    ) -> DistributedResult<IdentityProof> {
+    pub fn prove_challenge(&self, challenge: &[u8]) -> DistributedResult<IdentityProof> {
         let digest = challenge_digest(challenge);
 
-        let payload = signing_digest(
-            &self.principal,
-            &self.peer_identity.fingerprint,
-            &digest,
-        )?;
+        let payload = signing_digest(&self.principal, &self.peer_identity.fingerprint, &digest)?;
 
-        let signature =
-            self.signing_key.sign(&payload);
+        let signature = self.signing_key.sign(&payload);
 
         Ok(IdentityProof {
             principal: self.principal.clone(),
@@ -746,16 +635,10 @@ impl IdentityKeyPair {
     ///
     /// This is useful for local cryptographic self-tests. It is not a
     /// replacement for remote authentication.
-    pub fn self_verify(
-        &self,
-        challenge: &[u8],
-    ) -> DistributedResult<()> {
+    pub fn self_verify(&self, challenge: &[u8]) -> DistributedResult<()> {
         let proof = self.prove_challenge(challenge)?;
 
-        self.peer_identity.verify(
-            challenge,
-            &proof,
-        )
+        self.peer_identity.verify(challenge, &proof)
     }
 }
 
@@ -767,9 +650,7 @@ impl IdentityKeyPair {
 ///
 /// Hashing is performed incrementally; challenge size is not restricted by
 /// an arbitrary protocol constant in this identity layer.
-fn challenge_digest(
-    challenge: &[u8],
-) -> [u8; 32] {
+fn challenge_digest(challenge: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
 
     hasher.update(IDENTITY_PROOF_DOMAIN);
@@ -792,11 +673,8 @@ fn signing_digest(
     fingerprint: &PublicKeyFingerprint,
     challenge: &[u8; 32],
 ) -> DistributedResult<[u8; 32]> {
-    let principal_length =
-        u64::try_from(principal.as_str().len())
-            .map_err(|_| invalid_input(
-                "principal identity length cannot be represented",
-            ))?;
+    let principal_length = u64::try_from(principal.as_str().len())
+        .map_err(|_| invalid_input("principal identity length cannot be represented"))?;
 
     let mut hasher = Sha256::new();
 
@@ -819,18 +697,13 @@ fn signing_digest(
 // Error integration
 // ============================================================================
 
-fn invalid_input(
-    message: impl Into<String>,
-) -> DistributedError {
+fn invalid_input(message: impl Into<String>) -> DistributedError {
     DistributedError::InvalidInput {
         message: message.into(),
     }
 }
 
-fn authentication_error(
-    principal: Option<&str>,
-    message: impl Into<String>,
-) -> DistributedError {
+fn authentication_error(principal: Option<&str>, message: impl Into<String>) -> DistributedError {
     DistributedError::AuthenticationFailed {
         peer: principal.map(str::to_owned),
         message: message.into(),
@@ -846,8 +719,7 @@ mod tests {
     use super::*;
 
     fn principal(value: &str) -> PrincipalId {
-        PrincipalId::new(value)
-            .expect("valid principal")
+        PrincipalId::new(value).expect("valid principal")
     }
 
     fn key_pair(value: &str, seed: u8) -> IdentityKeyPair {
@@ -855,10 +727,8 @@ mod tests {
 
         secret.fill(seed);
 
-        IdentityKeyPair::from_secret_bytes(
-            principal(value),
-            &secret,
-        ).expect("valid identity key pair")
+        IdentityKeyPair::from_secret_bytes(principal(value), &secret)
+            .expect("valid identity key pair")
     }
 
     #[test]
@@ -876,10 +746,7 @@ mod tests {
 
     #[test]
     fn principal_identity_is_open_ended() {
-        let value = format!(
-            "future::{}",
-            "worker".repeat(2_000)
-        );
+        let value = format!("future::{}", "worker".repeat(2_000));
 
         assert!(PrincipalId::new(value).is_ok());
     }
@@ -888,11 +755,9 @@ mod tests {
     fn principal_identity_serialization_round_trip() {
         let original = principal("application::worker");
 
-        let encoded =
-            serde_json::to_string(&original).unwrap();
+        let encoded = serde_json::to_string(&original).unwrap();
 
-        let decoded: PrincipalId =
-            serde_json::from_str(&encoded).unwrap();
+        let decoded: PrincipalId = serde_json::from_str(&encoded).unwrap();
 
         assert_eq!(original, decoded);
     }
@@ -921,41 +786,29 @@ mod tests {
 
     #[test]
     fn generated_identity_can_prove_key_possession() {
-        let identity =
-            key_pair("application::worker", 7);
+        let identity = key_pair("application::worker", 7);
 
-        let challenge =
-            b"fresh-authentication-challenge";
+        let challenge = b"fresh-authentication-challenge";
 
-        let proof =
-            identity.prove_challenge(challenge).unwrap();
+        let proof = identity.prove_challenge(challenge).unwrap();
 
-        identity.peer_identity()
-            .verify(challenge, &proof)
-            .unwrap();
+        identity.peer_identity().verify(challenge, &proof).unwrap();
     }
 
     #[test]
     fn self_verification_succeeds() {
         let identity = key_pair("worker", 3);
 
-        identity.self_verify(
-            b"self-verification",
-        ).unwrap();
+        identity.self_verify(b"self-verification").unwrap();
     }
 
     #[test]
     fn incorrect_challenge_is_rejected() {
         let identity = key_pair("worker", 4);
 
-        let proof = identity.prove_challenge(
-            b"challenge-one",
-        ).unwrap();
+        let proof = identity.prove_challenge(b"challenge-one").unwrap();
 
-        let result = identity.peer_identity().verify(
-            b"challenge-two",
-            &proof,
-        );
+        let result = identity.peer_identity().verify(b"challenge-two", &proof);
 
         assert!(result.is_err());
     }
@@ -967,61 +820,45 @@ mod tests {
 
         let challenge = b"authentication";
 
-        let proof = first.prove_challenge(
-            challenge,
-        ).unwrap();
+        let proof = first.prove_challenge(challenge).unwrap();
 
-        assert!(second.peer_identity().verify(
-            challenge,
-            &proof,
-        ).is_err());
+        assert!(second.peer_identity().verify(challenge, &proof,).is_err());
     }
 
     #[test]
     fn modified_signature_is_rejected() {
         let identity = key_pair("worker", 8);
 
-        let mut proof = identity.prove_challenge(
-            b"challenge",
-        ).unwrap();
+        let mut proof = identity.prove_challenge(b"challenge").unwrap();
 
         proof.signature[0] ^= 0x01;
 
-        assert!(identity.peer_identity().verify(
-            b"challenge",
-            &proof,
-        ).is_err());
+        assert!(identity
+            .peer_identity()
+            .verify(b"challenge", &proof,)
+            .is_err());
     }
 
     #[test]
     fn public_identity_document_round_trip() {
         let identity = key_pair("worker", 9);
 
-        let document =
-            identity.peer_identity().to_document();
+        let document = identity.peer_identity().to_document();
 
-        let restored =
-            PeerIdentity::from_document(document)
-                .unwrap();
+        let restored = PeerIdentity::from_document(document).unwrap();
 
-        assert_eq!(
-            restored,
-            *identity.peer_identity(),
-        );
+        assert_eq!(restored, *identity.peer_identity(),);
     }
 
     #[test]
     fn modified_public_key_document_is_rejected() {
         let identity = key_pair("worker", 10);
 
-        let mut document =
-            identity.peer_identity().to_document();
+        let mut document = identity.peer_identity().to_document();
 
         document.public_key[0] ^= 0x01;
 
-        assert!(
-            PeerIdentity::from_document(document).is_err()
-        );
+        assert!(PeerIdentity::from_document(document).is_err());
     }
 
     #[test]
@@ -1032,23 +869,18 @@ mod tests {
             fingerprint: vec![0; 32],
         };
 
-        assert!(
-            PeerIdentity::from_document(document).is_err()
-        );
+        assert!(PeerIdentity::from_document(document).is_err());
     }
 
     #[test]
     fn modified_fingerprint_is_rejected() {
         let identity = key_pair("worker", 11);
 
-        let mut document =
-            identity.peer_identity().to_document();
+        let mut document = identity.peer_identity().to_document();
 
         document.fingerprint[0] ^= 0x01;
 
-        assert!(
-            PeerIdentity::from_document(document).is_err()
-        );
+        assert!(PeerIdentity::from_document(document).is_err());
     }
 
     #[test]
@@ -1057,17 +889,14 @@ mod tests {
 
         let challenge = b"serialization-challenge";
 
-        let proof = identity.prove_challenge(
-            challenge,
-        ).unwrap();
+        let proof = identity.prove_challenge(challenge).unwrap();
 
-        let encoded =
-            serde_json::to_string(&proof).unwrap();
+        let encoded = serde_json::to_string(&proof).unwrap();
 
-        let decoded: IdentityProof =
-            serde_json::from_str(&encoded).unwrap();
+        let decoded: IdentityProof = serde_json::from_str(&encoded).unwrap();
 
-        identity.peer_identity()
+        identity
+            .peer_identity()
             .verify(challenge, &decoded)
             .unwrap();
     }
@@ -1080,9 +909,7 @@ mod tests {
 
         assert!(output.contains("REDACTED"));
 
-        assert!(!output.contains(
-            "13131313131313131313131313131313"
-        ));
+        assert!(!output.contains("13131313131313131313131313131313"));
     }
 
     #[test]
@@ -1090,18 +917,14 @@ mod tests {
         let first = key_pair("service::worker", 14);
         let second = key_pair("service::worker", 14);
 
-        assert_eq!(
-            first.peer_identity(),
-            second.peer_identity(),
-        );
+        assert_eq!(first.peer_identity(), second.peer_identity(),);
     }
 
     #[test]
     fn invalid_serialized_principal_is_rejected() {
         let encoded = "\"worker\\u0000\"";
 
-        let decoded =
-            serde_json::from_str::<PrincipalId>(encoded);
+        let decoded = serde_json::from_str::<PrincipalId>(encoded);
 
         assert!(decoded.is_err());
     }

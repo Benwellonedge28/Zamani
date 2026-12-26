@@ -176,17 +176,7 @@ use super::span::{SourceId, SourceOffset};
 ///
 /// There is no language-level maximum number of lines.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 #[repr(transparent)]
 pub struct LineIndex(u64);
@@ -256,17 +246,7 @@ impl fmt::Display for LineIndex {
 /// UTF-16 code-unit column. Those coordinate systems belong to consumers such
 /// as editors and LSP implementations.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 #[repr(transparent)]
 pub struct ByteColumn(u64);
@@ -465,18 +445,7 @@ impl std::error::Error for LocationError {}
 /// The representation is intentionally fixed-width and contains no references
 /// to source strings. This allows locations to remain cheap to clone and safe
 /// to store in AST nodes, diagnostics, side tables, and serialized artifacts.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct SourceLocation {
     source: SourceId,
     offset: SourceOffset,
@@ -564,8 +533,8 @@ impl SourceLocation {
         text: &str,
     ) -> Result<Self, LocationError> {
         let raw_offset = offset.as_raw();
-        let source_length = u64::try_from(text.len())
-            .map_err(|_| LocationError::CoordinateOverflow)?;
+        let source_length =
+            u64::try_from(text.len()).map_err(|_| LocationError::CoordinateOverflow)?;
 
         if raw_offset > source_length {
             return Err(LocationError::OffsetOutOfBounds {
@@ -692,10 +661,7 @@ impl SourceLocation {
     ///
     /// For arbitrary source movement use a source-map operation instead.
     #[must_use]
-    pub fn checked_advance_column(
-        self,
-        amount: u64,
-    ) -> Result<Self, LocationError> {
+    pub fn checked_advance_column(self, amount: u64) -> Result<Self, LocationError> {
         let offset = self
             .offset
             .checked_add(amount)
@@ -717,11 +683,7 @@ impl SourceLocation {
     ///
     /// The method does not inspect source text.
     #[must_use]
-    pub const fn with_coordinates(
-        self,
-        line: LineIndex,
-        column: ByteColumn,
-    ) -> Self {
+    pub const fn with_coordinates(self, line: LineIndex, column: ByteColumn) -> Self {
         Self::new(self.source, self.offset, line, column)
     }
 
@@ -733,10 +695,7 @@ impl SourceLocation {
     /// - source-map loading;
     /// - compiler-server requests;
     /// - plugin-provided source locations.
-    pub fn validate_against(
-        self,
-        text: &str,
-    ) -> Result<(), LocationError> {
+    pub fn validate_against(self, text: &str) -> Result<(), LocationError> {
         let expected = Self::from_source(self.source, self.offset, text)?;
 
         if expected.line != self.line || expected.column != self.column {
@@ -754,10 +713,7 @@ impl SourceLocation {
     ///
     /// The method exists primarily for source-map and diagnostic infrastructure
     /// and intentionally performs boundary validation.
-    pub fn suffix<'source>(
-        self,
-        source: &'source str,
-    ) -> Result<&'source str, LocationError> {
+    pub fn suffix<'source>(self, source: &'source str) -> Result<&'source str, LocationError> {
         let offset = self
             .offset
             .try_as_usize()
@@ -786,10 +742,7 @@ impl SourceLocation {
     ///
     /// Returns [`LocationError::DifferentSources`] when the locations refer to
     /// different source units.
-    pub fn checked_distance_to(
-        self,
-        other: Self,
-    ) -> Result<Option<u64>, LocationError> {
+    pub fn checked_distance_to(self, other: Self) -> Result<Option<u64>, LocationError> {
         if self.source != other.source {
             return Err(LocationError::DifferentSources {
                 left: self.source,
@@ -854,13 +807,7 @@ impl fmt::Display for SourceLocation {
         let line = self.display_line().unwrap_or(u64::MAX);
         let column = self.display_column().unwrap_or(u64::MAX);
 
-        write!(
-            formatter,
-            "{}:{}:{}",
-            self.source,
-            line,
-            column
-        )
+        write!(formatter, "{}:{}:{}", self.source, line, column)
     }
 }
 
@@ -873,16 +820,7 @@ impl fmt::Display for SourceLocation {
 /// tooling when line/column information for both endpoints is already known.
 ///
 /// It must never become a second competing source-range abstraction.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub struct SourceLocationRange {
     start: SourceLocation,
     end: SourceLocation,
@@ -893,10 +831,7 @@ impl SourceLocationRange {
     ///
     /// Both locations must belong to the same source and `start` must not
     /// follow `end`.
-    pub fn new(
-        start: SourceLocation,
-        end: SourceLocation,
-    ) -> Result<Self, LocationError> {
+    pub fn new(start: SourceLocation, end: SourceLocation) -> Result<Self, LocationError> {
         if start.source != end.source {
             return Err(LocationError::DifferentSources {
                 left: start.source,
@@ -959,8 +894,7 @@ impl SourceLocationRange {
     /// ```
     #[must_use]
     pub const fn contains_offset(self, offset: SourceOffset) -> bool {
-        self.start.offset_raw() <= offset.as_raw()
-            && offset.as_raw() < self.end.offset_raw()
+        self.start.offset_raw() <= offset.as_raw() && offset.as_raw() < self.end.offset_raw()
     }
 
     /// Returns whether this range completely contains another range.
@@ -1039,9 +973,8 @@ mod tests {
     fn first_line_ascii_coordinates_are_correct() {
         let text = "abc";
 
-        let location =
-            SourceLocation::from_source(source(), SourceOffset::from_raw(2), text)
-                .expect("valid source location");
+        let location = SourceLocation::from_source(source(), SourceOffset::from_raw(2), text)
+            .expect("valid source location");
 
         assert_eq!(location.offset_raw(), 2);
         assert_eq!(location.line_raw(), 0);
@@ -1054,9 +987,8 @@ mod tests {
     fn newline_resets_column() {
         let text = "abc\ndef";
 
-        let location =
-            SourceLocation::from_source(source(), SourceOffset::from_raw(4), text)
-                .expect("valid source location");
+        let location = SourceLocation::from_source(source(), SourceOffset::from_raw(4), text)
+            .expect("valid source location");
 
         assert_eq!(location.line_raw(), 1);
         assert_eq!(location.column_raw(), 0);
@@ -1068,9 +1000,8 @@ mod tests {
     fn newline_coordinates_continue_correctly() {
         let text = "abc\ndef";
 
-        let location =
-            SourceLocation::from_source(source(), SourceOffset::from_raw(6), text)
-                .expect("valid source location");
+        let location = SourceLocation::from_source(source(), SourceOffset::from_raw(6), text)
+            .expect("valid source location");
 
         assert_eq!(location.line_raw(), 1);
         assert_eq!(location.column_raw(), 2);
@@ -1081,8 +1012,7 @@ mod tests {
         let text = "abc\ndef";
 
         let location =
-            SourceLocation::end_of_source(source(), text)
-                .expect("EOF must be representable");
+            SourceLocation::end_of_source(source(), text).expect("EOF must be representable");
 
         assert_eq!(location.offset_raw(), 7);
         assert_eq!(location.line_raw(), 1);
@@ -1093,9 +1023,8 @@ mod tests {
     fn empty_source_has_valid_eof() {
         let text = "";
 
-        let location =
-            SourceLocation::end_of_source(source(), text)
-                .expect("empty source must have an EOF location");
+        let location = SourceLocation::end_of_source(source(), text)
+            .expect("empty source must have an EOF location");
 
         assert_eq!(location.offset_raw(), 0);
         assert_eq!(location.line_raw(), 0);
@@ -1109,9 +1038,8 @@ mod tests {
         // `a` = 1 byte.
         // `é` = 2 bytes.
         // Therefore the byte offset immediately before `z` is 3.
-        let location =
-            SourceLocation::from_source(source(), SourceOffset::from_raw(3), text)
-                .expect("valid UTF-8 boundary");
+        let location = SourceLocation::from_source(source(), SourceOffset::from_raw(3), text)
+            .expect("valid UTF-8 boundary");
 
         assert_eq!(location.line_raw(), 0);
         assert_eq!(location.column_raw(), 3);
@@ -1122,8 +1050,7 @@ mod tests {
         let text = "aéz";
 
         // Offset 2 is in the middle of the two-byte UTF-8 encoding of `é`.
-        let result =
-            SourceLocation::from_source(source(), SourceOffset::from_raw(2), text);
+        let result = SourceLocation::from_source(source(), SourceOffset::from_raw(2), text);
 
         assert!(matches!(
             result,
@@ -1135,8 +1062,7 @@ mod tests {
     fn out_of_bounds_is_rejected() {
         let text = "abc";
 
-        let result =
-            SourceLocation::from_source(source(), SourceOffset::from_raw(4), text);
+        let result = SourceLocation::from_source(source(), SourceOffset::from_raw(4), text);
 
         assert!(matches!(
             result,
@@ -1148,9 +1074,8 @@ mod tests {
     fn validation_accepts_consistent_location() {
         let text = "one\ntwo";
 
-        let location =
-            SourceLocation::from_source(source(), SourceOffset::from_raw(5), text)
-                .expect("valid source location");
+        let location = SourceLocation::from_source(source(), SourceOffset::from_raw(5), text)
+            .expect("valid source location");
 
         assert!(location.validate_against(text).is_ok());
     }
@@ -1176,9 +1101,8 @@ mod tests {
     fn suffix_is_non_allocating_and_correct() {
         let text = "abc\ndef";
 
-        let location =
-            SourceLocation::from_source(source(), SourceOffset::from_raw(4), text)
-                .expect("valid source location");
+        let location = SourceLocation::from_source(source(), SourceOffset::from_raw(4), text)
+            .expect("valid source location");
 
         let suffix = location.suffix(text).expect("valid suffix");
 
@@ -1187,33 +1111,27 @@ mod tests {
 
     #[test]
     fn same_source_distance_is_checked() {
-        let first =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(2),
-                LineIndex::from_raw(0),
-                ByteColumn::from_raw(2),
-            );
+        let first = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(2),
+            LineIndex::from_raw(0),
+            ByteColumn::from_raw(2),
+        );
 
-        let second =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(8),
-                LineIndex::from_raw(1),
-                ByteColumn::from_raw(4),
-            );
+        let second = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(8),
+            LineIndex::from_raw(1),
+            ByteColumn::from_raw(4),
+        );
 
         assert_eq!(
-            first
-                .checked_distance_to(second)
-                .expect("same source"),
+            first.checked_distance_to(second).expect("same source"),
             Some(6)
         );
 
         assert_eq!(
-            second
-                .checked_distance_to(first)
-                .expect("same source"),
+            second.checked_distance_to(first).expect("same source"),
             None
         );
     }
@@ -1231,25 +1149,21 @@ mod tests {
 
     #[test]
     fn range_is_half_open() {
-        let start =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(2),
-                LineIndex::from_raw(0),
-                ByteColumn::from_raw(2),
-            );
+        let start = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(2),
+            LineIndex::from_raw(0),
+            ByteColumn::from_raw(2),
+        );
 
-        let end =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(5),
-                LineIndex::from_raw(0),
-                ByteColumn::from_raw(5),
-            );
+        let end = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(5),
+            LineIndex::from_raw(0),
+            ByteColumn::from_raw(5),
+        );
 
-        let range =
-            SourceLocationRange::new(start, end)
-                .expect("valid range");
+        let range = SourceLocationRange::new(start, end).expect("valid range");
 
         assert!(range.contains_offset(SourceOffset::from_raw(2)));
         assert!(range.contains_offset(SourceOffset::from_raw(4)));
@@ -1263,62 +1177,51 @@ mod tests {
 
         let empty = SourceLocationRange::point(point);
 
-        let end =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(3),
-                LineIndex::from_raw(0),
-                ByteColumn::from_raw(3),
-            );
+        let end = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(3),
+            LineIndex::from_raw(0),
+            ByteColumn::from_raw(3),
+        );
 
-        let range =
-            SourceLocationRange::new(point, end)
-                .expect("valid range");
+        let range = SourceLocationRange::new(point, end).expect("valid range");
 
         assert!(!empty.overlaps(range));
     }
 
     #[test]
     fn ranges_can_be_unioned() {
-        let a_start =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(2),
-                LineIndex::from_raw(0),
-                ByteColumn::from_raw(2),
-            );
+        let a_start = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(2),
+            LineIndex::from_raw(0),
+            ByteColumn::from_raw(2),
+        );
 
-        let a_end =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(5),
-                LineIndex::from_raw(0),
-                ByteColumn::from_raw(5),
-            );
+        let a_end = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(5),
+            LineIndex::from_raw(0),
+            ByteColumn::from_raw(5),
+        );
 
-        let b_start =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(8),
-                LineIndex::from_raw(1),
-                ByteColumn::from_raw(1),
-            );
+        let b_start = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(8),
+            LineIndex::from_raw(1),
+            ByteColumn::from_raw(1),
+        );
 
-        let b_end =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(12),
-                LineIndex::from_raw(1),
-                ByteColumn::from_raw(5),
-            );
+        let b_end = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(12),
+            LineIndex::from_raw(1),
+            ByteColumn::from_raw(5),
+        );
 
-        let a =
-            SourceLocationRange::new(a_start, a_end)
-                .expect("valid range");
+        let a = SourceLocationRange::new(a_start, a_end).expect("valid range");
 
-        let b =
-            SourceLocationRange::new(b_start, b_end)
-                .expect("valid range");
+        let b = SourceLocationRange::new(b_start, b_end).expect("valid range");
 
         let union = a.union(b).expect("same source");
 
@@ -1328,34 +1231,29 @@ mod tests {
 
     #[test]
     fn serialization_round_trip_preserves_location() {
-        let location =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(17),
-                LineIndex::from_raw(3),
-                ByteColumn::from_raw(4),
-            );
+        let location = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(17),
+            LineIndex::from_raw(3),
+            ByteColumn::from_raw(4),
+        );
 
-        let encoded =
-            serde_json::to_string(&location)
-                .expect("serialization must succeed");
+        let encoded = serde_json::to_string(&location).expect("serialization must succeed");
 
         let decoded: SourceLocation =
-            serde_json::from_str(&encoded)
-                .expect("deserialization must succeed");
+            serde_json::from_str(&encoded).expect("deserialization must succeed");
 
         assert_eq!(decoded, location);
     }
 
     #[test]
     fn deterministic_display() {
-        let location =
-            SourceLocation::new(
-                source(),
-                SourceOffset::from_raw(17),
-                LineIndex::from_raw(3),
-                ByteColumn::from_raw(4),
-            );
+        let location = SourceLocation::new(
+            source(),
+            SourceOffset::from_raw(17),
+            LineIndex::from_raw(3),
+            ByteColumn::from_raw(4),
+        );
 
         assert_eq!(location.to_string(), "source#7:4:5");
     }

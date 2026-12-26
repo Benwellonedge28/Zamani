@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -155,15 +154,8 @@ pub use identity::{DomainId, DomainIdError, DomainIdentity, DomainIdentityError}
 
 /// Interface-level declarations for domain participation.
 pub use interface::{
-    CapabilityRequirement,
-    CapabilityStrength,
-    CompletionBehavior,
-    DomainInterface,
-    EffectRef,
-    FailureBehavior,
-    PortabilityDeclaration,
-    PortabilityLevel,
-    VersionCompatibilityPolicy,
+    CapabilityRequirement, CapabilityStrength, CompletionBehavior, DomainInterface, EffectRef,
+    FailureBehavior, PortabilityDeclaration, PortabilityLevel, VersionCompatibilityPolicy,
 };
 
 /// Registry for canonical domain interface contracts.

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -49,28 +48,13 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::zuir::dialect::operation::{
-    OperationDefinition,
-    OperationSchemaError,
-};
-use crate::zuir::ids::{
-    OperationId,
-    RegionId,
-    TypeId,
-    ValueId,
-};
+use crate::zuir::dialect::operation::{OperationDefinition, OperationSchemaError};
+use crate::zuir::ids::{OperationId, RegionId, TypeId, ValueId};
 use crate::zuir::ir::operand::OperationOperand;
-use crate::zuir::ir::operation::{
-    OperationError,
-    ZuirOperation,
-};
+use crate::zuir::ir::operation::{OperationError, ZuirOperation};
 use crate::zuir::ir::region::ZuirRegion;
 use crate::zuir::ir::result::OperationValueResult;
-use crate::zuir::schema::attributes::{
-    AttributeKey,
-    AttributeSet,
-    AttributeValue,
-};
+use crate::zuir::schema::attributes::{AttributeKey, AttributeSet, AttributeValue};
 use crate::zuir::schema::types::QualifiedName;
 
 // =============================================================================
@@ -132,35 +116,27 @@ pub enum OperationBuildError {
 impl fmt::Display for OperationBuildError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidSchema(message) =>
-                write!(f, "invalid operation schema: {message}"),
+            Self::InvalidSchema(message) => write!(f, "invalid operation schema: {message}"),
 
-            Self::InvalidOperationName { expected, actual } =>
-                write!(
-                    f,
-                    "operation name mismatch: expected `{expected}`, got `{actual}`"
-                ),
+            Self::InvalidOperationName { expected, actual } => write!(
+                f,
+                "operation name mismatch: expected `{expected}`, got `{actual}`"
+            ),
 
-            Self::InvalidOperand(message) =>
-                write!(f, "invalid operation operands: {message}"),
+            Self::InvalidOperand(message) => write!(f, "invalid operation operands: {message}"),
 
-            Self::InvalidResult(message) =>
-                write!(f, "invalid operation results: {message}"),
+            Self::InvalidResult(message) => write!(f, "invalid operation results: {message}"),
 
-            Self::InvalidRegion(message) =>
-                write!(f, "invalid operation regions: {message}"),
+            Self::InvalidRegion(message) => write!(f, "invalid operation regions: {message}"),
 
-            Self::InvalidAttribute(message) =>
-                write!(f, "invalid operation attributes: {message}"),
+            Self::InvalidAttribute(message) => write!(f, "invalid operation attributes: {message}"),
 
-            Self::InvalidEffect(message) =>
-                write!(f, "invalid operation effects: {message}"),
+            Self::InvalidEffect(message) => write!(f, "invalid operation effects: {message}"),
 
-            Self::UnknownEffectContract =>
-                f.write_str(
-                    "operation has unknown effects; an explicit trusted \
-                     effect contract is required before construction"
-                ),
+            Self::UnknownEffectContract => f.write_str(
+                "operation has unknown effects; an explicit trusted \
+                     effect contract is required before construction",
+            ),
 
             Self::Cardinality {
                 group,
@@ -185,17 +161,17 @@ impl fmt::Display for OperationBuildError {
                 "region {region} has kind `{actual}`, expected `{expected}`"
             ),
 
-            Self::MissingRegion { region } =>
-                write!(f, "region {region} is not available"),
+            Self::MissingRegion { region } => write!(f, "region {region} is not available"),
 
-            Self::DuplicateRegion(region) =>
-                write!(f, "region {region} is attached more than once"),
+            Self::DuplicateRegion(region) => {
+                write!(f, "region {region} is attached more than once")
+            }
 
-            Self::AllocationFailure { collection } =>
-                write!(f, "unable to reserve builder storage for {collection}"),
+            Self::AllocationFailure { collection } => {
+                write!(f, "unable to reserve builder storage for {collection}")
+            }
 
-            Self::Operation(message) =>
-                write!(f, "operation construction failed: {message}"),
+            Self::Operation(message) => write!(f, "operation construction failed: {message}"),
         }
     }
 }
@@ -294,10 +270,7 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Reserve operand capacity before a large append batch.
-    pub fn try_reserve_operands(
-        &mut self,
-        additional: usize,
-    ) -> OperationBuildResult<()> {
+    pub fn try_reserve_operands(&mut self, additional: usize) -> OperationBuildResult<()> {
         self.operands
             .try_reserve(additional)
             .map_err(|_| OperationBuildError::AllocationFailure {
@@ -309,10 +282,7 @@ impl<'schema> OperationBuilder<'schema> {
     ///
     /// This validates local operand metadata. Value existence, visibility,
     /// type compatibility, and dominance belong to the whole-IR verifier.
-    pub fn add_operand(
-        &mut self,
-        operand: OperationOperand,
-    ) -> OperationBuildResult<&mut Self> {
+    pub fn add_operand(&mut self, operand: OperationOperand) -> OperationBuildResult<&mut Self> {
         operand
             .validate()
             .map_err(|e| OperationBuildError::InvalidOperand(e.to_string()))?;
@@ -322,10 +292,7 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Append multiple operands without imposing an artificial arity limit.
-    pub fn extend_operands<I>(
-        &mut self,
-        operands: I,
-    ) -> OperationBuildResult<&mut Self>
+    pub fn extend_operands<I>(&mut self, operands: I) -> OperationBuildResult<&mut Self>
     where
         I: IntoIterator<Item = OperationOperand>,
     {
@@ -342,10 +309,7 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Reserve result capacity.
-    pub fn try_reserve_results(
-        &mut self,
-        additional: usize,
-    ) -> OperationBuildResult<()> {
+    pub fn try_reserve_results(&mut self, additional: usize) -> OperationBuildResult<()> {
         self.results
             .try_reserve(additional)
             .map_err(|_| OperationBuildError::AllocationFailure {
@@ -357,10 +321,7 @@ impl<'schema> OperationBuilder<'schema> {
     ///
     /// The result's TypeId is retained exactly. It is not converted into
     /// a host integer width, register type, physical qubit, or signal width.
-    pub fn add_result(
-        &mut self,
-        result: OperationValueResult,
-    ) -> OperationBuildResult<&mut Self> {
+    pub fn add_result(&mut self, result: OperationValueResult) -> OperationBuildResult<&mut Self> {
         if self
             .results
             .iter()
@@ -377,10 +338,7 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Append multiple typed results.
-    pub fn extend_results<I>(
-        &mut self,
-        results: I,
-    ) -> OperationBuildResult<&mut Self>
+    pub fn extend_results<I>(&mut self, results: I) -> OperationBuildResult<&mut Self>
     where
         I: IntoIterator<Item = OperationValueResult>,
     {
@@ -417,10 +375,7 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Reserve nested-region reference capacity.
-    pub fn try_reserve_regions(
-        &mut self,
-        additional: usize,
-    ) -> OperationBuildResult<()> {
+    pub fn try_reserve_regions(&mut self, additional: usize) -> OperationBuildResult<()> {
         self.regions
             .try_reserve(additional)
             .map_err(|_| OperationBuildError::AllocationFailure {
@@ -496,11 +451,7 @@ impl<'schema> OperationBuilder<'schema> {
             self.schema.name()
         ))
         .map_err(|e| OperationBuildError::InvalidOperationName {
-            expected: format!(
-                "{}::{}",
-                self.schema.dialect(),
-                self.schema.name()
-            ),
+            expected: format!("{}::{}", self.schema.dialect(), self.schema.name()),
             actual: e.to_string(),
         })?;
 
@@ -508,25 +459,28 @@ impl<'schema> OperationBuilder<'schema> {
         // materializing the canonical IR node.
         validate_group_counts(
             "operand",
-            self.schema.operands().iter().map(|g| {
-                (g.name().canonical_string(), g.cardinality())
-            }),
+            self.schema
+                .operands()
+                .iter()
+                .map(|g| (g.name().canonical_string(), g.cardinality())),
             self.operands.len(),
         )?;
 
         validate_group_counts(
             "result",
-            self.schema.results().iter().map(|g| {
-                (g.name().canonical_string(), g.cardinality())
-            }),
+            self.schema
+                .results()
+                .iter()
+                .map(|g| (g.name().canonical_string(), g.cardinality())),
             self.results.len(),
         )?;
 
         validate_group_counts(
             "region",
-            self.schema.regions().iter().map(|g| {
-                (g.name().canonical_string(), g.cardinality())
-            }),
+            self.schema
+                .regions()
+                .iter()
+                .map(|g| (g.name().canonical_string(), g.cardinality())),
             self.regions.len(),
         )?;
 
@@ -595,24 +549,18 @@ where
     let mut names = Vec::new();
 
     for (name, cardinality) in groups {
-        cardinality
-            .validate()
-            .map_err(OperationBuildError::from)?;
+        cardinality.validate().map_err(OperationBuildError::from)?;
 
-        minimum = minimum
-            .checked_add(cardinality.minimum())
-            .ok_or_else(|| OperationBuildError::InvalidSchema(
-                format!("{category} minimum cardinality overflow")
-            ))?;
+        minimum = minimum.checked_add(cardinality.minimum()).ok_or_else(|| {
+            OperationBuildError::InvalidSchema(format!("{category} minimum cardinality overflow"))
+        })?;
 
         maximum = match (maximum, cardinality.maximum()) {
-            (Some(current), Some(next)) => Some(
-                current.checked_add(next).ok_or_else(|| {
-                    OperationBuildError::InvalidSchema(format!(
-                        "{category} maximum cardinality overflow"
-                    ))
-                })?
-            ),
+            (Some(current), Some(next)) => Some(current.checked_add(next).ok_or_else(|| {
+                OperationBuildError::InvalidSchema(format!(
+                    "{category} maximum cardinality overflow"
+                ))
+            })?),
             _ => None,
         };
 
@@ -673,9 +621,7 @@ fn validate_region_kinds(
     for binding in regions {
         let actual = binding.region().kind().qualified_name();
 
-        if !schema.regions().iter().any(|group| {
-            group.kind() == actual
-        }) {
+        if !schema.regions().iter().any(|group| group.kind() == actual) {
             return Err(OperationBuildError::InvalidRegionKind {
                 region: binding.id(),
                 expected: schema

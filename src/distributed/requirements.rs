@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -84,10 +83,7 @@ use std::error::Error;
 
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::semantic::capabilities::model::CapabilityRequirement;
-use crate::frontend::semantic::resources::model::{
-    ResourceConstraint,
-    ResourceRequirement,
-};
+use crate::frontend::semantic::resources::model::{ResourceConstraint, ResourceRequirement};
 
 /// Version of the distributed requirement aggregation API.
 ///
@@ -242,10 +238,7 @@ impl DirectiveKey {
         let name = name.into();
 
         if !is_valid_component(&namespace) || !is_valid_component(&name) {
-            return Err(RequirementError::InvalidDirectiveKey {
-                namespace,
-                name,
-            });
+            return Err(RequirementError::InvalidDirectiveKey { namespace, name });
         }
 
         Ok(Self { namespace, name })
@@ -679,10 +672,7 @@ mod tests {
             .into_complete()
             .expect_err("incomplete analysis must be rejected");
 
-        assert!(matches!(
-            error,
-            RequirementError::IncompleteAnalysis { .. }
-        ));
+        assert!(matches!(error, RequirementError::IncompleteAnalysis { .. }));
     }
 
     #[test]
@@ -710,10 +700,7 @@ mod tests {
 
         assert_eq!(key.namespace(), "future.distributed");
         assert_eq!(key.name(), "locality-policy");
-        assert_eq!(
-            key.qualified_name(),
-            "future.distributed:locality-policy"
-        );
+        assert_eq!(key.qualified_name(), "future.distributed:locality-policy");
     }
 
     #[test]

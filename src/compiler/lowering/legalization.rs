@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -298,11 +297,7 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::compiler::ir::lowering::{
-    lower_verified_with,
-    IrLoweringError,
-    IrLoweringOutcome,
-};
+use crate::compiler::ir::lowering::{lower_verified_with, IrLoweringError, IrLoweringOutcome};
 
 use crate::compiler::ir::input::VerifiedIrInput;
 
@@ -312,11 +307,7 @@ use crate::zuir::lowering::api::LoweringBackend;
 
 use crate::zuir::lowering::context::LoweringContext;
 
-use crate::zuir::lowering::legality::{
-    LegalityCandidate,
-    LegalityReport,
-    LegalityStatus,
-};
+use crate::zuir::lowering::legality::{LegalityCandidate, LegalityReport, LegalityStatus};
 
 // ============================================================================
 // API VERSION
@@ -326,8 +317,7 @@ use crate::zuir::lowering::legality::{
 pub const LEGALIZATION_API_VERSION: u16 = 1;
 
 /// Stable identity of this module.
-pub const LEGALIZATION_MODULE_NAME: &str =
-    "zamani.compiler.lowering.legalization";
+pub const LEGALIZATION_MODULE_NAME: &str = "zamani.compiler.lowering.legalization";
 
 /// Return the legalization API version.
 #[must_use]
@@ -501,10 +491,7 @@ where
             }
 
             Self::DestinationVerification(error) => {
-                write!(
-                    formatter,
-                    "destination verification failed: {error}"
-                )
+                write!(formatter, "destination verification failed: {error}")
             }
 
             Self::InvalidVerifierIdentity => {
@@ -631,8 +618,7 @@ impl<T> LegalizationOutcome<T> {
 // ============================================================================
 
 /// Result type for verified legalization.
-pub type LegalizationResult<T, B, V> =
-    Result<LegalizationOutcome<T>, LegalizationError<B, V>>;
+pub type LegalizationResult<T, B, V> = Result<LegalizationOutcome<T>, LegalizationError<B, V>>;
 
 // ============================================================================
 // LEGALIZATION ENTRY POINT
@@ -709,24 +695,16 @@ where
     B: LoweringBackend,
     F: FnOnce(&B::Artifact) -> Result<DestinationVerification, V>,
 {
-    let lowering = lower_verified_with(
-        verified_input,
-        descriptor,
-        context,
-        candidate,
-        backend,
-    )
-    .map_err(|error| match error {
-        IrLoweringError::InvalidVerifiedInput => {
-            LegalizationError::InvalidVerifiedInput
-        }
+    let lowering = lower_verified_with(verified_input, descriptor, context, candidate, backend)
+        .map_err(|error| match error {
+            IrLoweringError::InvalidVerifiedInput => LegalizationError::InvalidVerifiedInput,
 
-        IrLoweringError::SourceVerificationNotEstablished => {
-            LegalizationError::SourceVerificationNotEstablished
-        }
+            IrLoweringError::SourceVerificationNotEstablished => {
+                LegalizationError::SourceVerificationNotEstablished
+            }
 
-        other => LegalizationError::Lowering(other),
-    })?;
+            other => LegalizationError::Lowering(other),
+        })?;
 
     if !lowering.is_lowered() {
         return Ok(LegalizationOutcome::new(
@@ -736,12 +714,12 @@ where
         ));
     }
 
-    let artifact = lowering.artifact().ok_or(
-        LegalizationError::MissingArtifactForVerifiedDestination,
-    )?;
+    let artifact = lowering
+        .artifact()
+        .ok_or(LegalizationError::MissingArtifactForVerifiedDestination)?;
 
-    let verification = verify_destination(artifact)
-        .map_err(LegalizationError::DestinationVerification)?;
+    let verification =
+        verify_destination(artifact).map_err(LegalizationError::DestinationVerification)?;
 
     if !verification.is_verified() {
         return Ok(LegalizationOutcome::new(
@@ -778,10 +756,7 @@ pub fn permits_legalization(report: &LegalityReport) -> bool {
 /// Return the stable legalization module identity and API version.
 #[must_use]
 pub const fn api_information() -> (&'static str, u16) {
-    (
-        LEGALIZATION_MODULE_NAME,
-        LEGALIZATION_API_VERSION,
-    )
+    (LEGALIZATION_MODULE_NAME, LEGALIZATION_API_VERSION)
 }
 
 // ============================================================================
@@ -794,23 +769,14 @@ mod tests {
 
     #[test]
     fn legalization_module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.lowering.legalization"
-        );
+        assert_eq!(module_name(), "zamani.compiler.lowering.legalization");
     }
 
     #[test]
     fn legalization_api_version_is_available() {
-        assert_eq!(
-            api_version(),
-            LEGALIZATION_API_VERSION
-        );
+        assert_eq!(api_version(), LEGALIZATION_API_VERSION);
 
-        assert_eq!(
-            LEGALIZATION_API_VERSION,
-            1
-        );
+        assert_eq!(LEGALIZATION_API_VERSION, 1);
     }
 
     #[test]
@@ -825,18 +791,12 @@ mod tests {
 
     #[test]
     fn unverified_destination_is_not_successful() {
-        assert!(
-            LegalizationStatus::UnverifiedDestination
-                .requires_further_work()
-        );
+        assert!(LegalizationStatus::UnverifiedDestination.requires_further_work());
     }
 
     #[test]
     fn empty_verifier_identity_is_rejected() {
-        let result = DestinationVerification::verified(
-            "",
-            "1",
-        );
+        let result = DestinationVerification::verified("", "1");
 
         assert!(matches!(
             result,
@@ -846,10 +806,7 @@ mod tests {
 
     #[test]
     fn empty_verifier_version_is_rejected() {
-        let result = DestinationVerification::verified(
-            "canonical-verifier",
-            "",
-        );
+        let result = DestinationVerification::verified("canonical-verifier", "");
 
         assert!(matches!(
             result,
@@ -859,47 +816,30 @@ mod tests {
 
     #[test]
     fn valid_verification_evidence_is_preserved() {
-        let verification = DestinationVerification::verified(
-            "canonical-zcir-verifier",
-            "1",
-        )
-        .expect("valid verification evidence");
+        let verification = DestinationVerification::verified("canonical-zcir-verifier", "1")
+            .expect("valid verification evidence");
 
         assert!(verification.is_verified());
 
-        assert_eq!(
-            verification.verifier(),
-            "canonical-zcir-verifier"
-        );
+        assert_eq!(verification.verifier(), "canonical-zcir-verifier");
 
-        assert_eq!(
-            verification.verifier_version(),
-            "1"
-        );
+        assert_eq!(verification.verifier_version(), "1");
     }
 
     #[test]
     fn legalization_error_display_is_structured() {
-        let error: LegalizationError<
-            std::io::Error,
-            std::io::Error,
-        > = LegalizationError::InvalidVerifiedInput;
+        let error: LegalizationError<std::io::Error, std::io::Error> =
+            LegalizationError::InvalidVerifiedInput;
 
-        assert!(
-            error.to_string().contains("invalid verified input")
-        );
+        assert!(error.to_string().contains("invalid verified input"));
     }
 
     #[test]
     fn missing_artifact_error_is_distinct() {
-        let error: LegalizationError<
-            std::io::Error,
-            std::io::Error,
-        > = LegalizationError::MissingArtifactForVerifiedDestination;
+        let error: LegalizationError<std::io::Error, std::io::Error> =
+            LegalizationError::MissingArtifactForVerifiedDestination;
 
-        assert!(
-            error.to_string().contains("missing artifact")
-        );
+        assert!(error.to_string().contains("missing artifact"));
     }
 
     #[test]

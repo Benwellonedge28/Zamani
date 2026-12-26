@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -173,10 +172,7 @@ fn is_valid_qualified_identifier(value: &str) -> bool {
 
         (first.is_ascii_alphanumeric() || first == b'_')
             && bytes.all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || byte == b'_'
-                    || byte == b'-'
-                    || byte == b'.'
+                byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-' || byte == b'.'
             })
     })
 }
@@ -324,10 +320,7 @@ pub struct SecurityError {
 impl SecurityError {
     /// Creates a structured security error.
     #[must_use]
-    pub fn new(
-        kind: SecurityErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: SecurityErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -377,8 +370,7 @@ impl fmt::Display for SecurityError {
         write!(
             formatter,
             "networking security error [{}]: {}",
-            self.kind,
-            self.message
+            self.kind, self.message
         )
     }
 }
@@ -394,10 +386,7 @@ impl StdError for SecurityError {
 /// Result type for networking-security operations.
 pub type SecurityResult<T> = Result<T, SecurityError>;
 
-fn security_error(
-    kind: SecurityErrorKind,
-    message: impl Into<String>,
-) -> SecurityError {
+fn security_error(kind: SecurityErrorKind, message: impl Into<String>) -> SecurityError {
     SecurityError::new(kind, message)
 }
 
@@ -594,10 +583,7 @@ impl RequiredSecurityProperty {
     }
 
     /// Adds an opaque, non-secret qualifier.
-    pub fn with_qualifier(
-        mut self,
-        qualifier: impl Into<String>,
-    ) -> SecurityResult<Self> {
+    pub fn with_qualifier(mut self, qualifier: impl Into<String>) -> SecurityResult<Self> {
         let qualifier = qualifier.into();
 
         if !is_valid_reference(&qualifier) {
@@ -683,20 +669,14 @@ impl AuthenticationRequest {
 
     /// Sets the identity expected from the peer.
     #[must_use]
-    pub fn expecting_identity(
-        mut self,
-        identity: IdentityReference,
-    ) -> Self {
+    pub fn expecting_identity(mut self, identity: IdentityReference) -> Self {
         self.expected_identity = Some(identity);
         self
     }
 
     /// Sets an opaque local credential reference.
     #[must_use]
-    pub fn using_credential(
-        mut self,
-        credential: CredentialReference,
-    ) -> Self {
+    pub fn using_credential(mut self, credential: CredentialReference) -> Self {
         self.credential = Some(credential);
         self
     }
@@ -847,10 +827,7 @@ pub trait AuthenticationProvider: Send + Sync {
     /// Returns an explicit error for invalid evidence, failed trust
     /// verification, expiry, replay, cancellation, timeout or provider
     /// failure.
-    fn authenticate(
-        &self,
-        request: &AuthenticationRequest,
-    ) -> SecurityResult<AuthenticatedPeer>;
+    fn authenticate(&self, request: &AuthenticationRequest) -> SecurityResult<AuthenticatedPeer>;
 }
 
 // ============================================================================
@@ -882,11 +859,12 @@ impl SecureChannelRequirements {
     }
 
     /// Adds a mandatory security property.
-    pub fn require(
-        &mut self,
-        property: RequiredSecurityProperty,
-    ) -> SecurityResult<()> {
-        if self.required.iter().any(|existing| existing.id == property.id) {
+    pub fn require(&mut self, property: RequiredSecurityProperty) -> SecurityResult<()> {
+        if self
+            .required
+            .iter()
+            .any(|existing| existing.id == property.id)
+        {
             return Err(security_error(
                 SecurityErrorKind::InvalidRequest,
                 "duplicate required security property",
@@ -894,7 +872,11 @@ impl SecureChannelRequirements {
             .with_related(property.id.to_string()));
         }
 
-        if self.forbidden.iter().any(|existing| existing.id == property.id) {
+        if self
+            .forbidden
+            .iter()
+            .any(|existing| existing.id == property.id)
+        {
             return Err(security_error(
                 SecurityErrorKind::InvalidRequest,
                 "a security property cannot be both required and forbidden",
@@ -907,11 +889,12 @@ impl SecureChannelRequirements {
     }
 
     /// Adds a property that must not be present.
-    pub fn forbid(
-        &mut self,
-        property: ForbiddenSecurityProperty,
-    ) -> SecurityResult<()> {
-        if self.forbidden.iter().any(|existing| existing.id == property.id) {
+    pub fn forbid(&mut self, property: ForbiddenSecurityProperty) -> SecurityResult<()> {
+        if self
+            .forbidden
+            .iter()
+            .any(|existing| existing.id == property.id)
+        {
             return Err(security_error(
                 SecurityErrorKind::InvalidRequest,
                 "duplicate forbidden security property",
@@ -919,7 +902,11 @@ impl SecureChannelRequirements {
             .with_related(property.id.to_string()));
         }
 
-        if self.required.iter().any(|existing| existing.id == property.id) {
+        if self
+            .required
+            .iter()
+            .any(|existing| existing.id == property.id)
+        {
             return Err(security_error(
                 SecurityErrorKind::InvalidRequest,
                 "a security property cannot be both required and forbidden",
@@ -932,10 +919,7 @@ impl SecureChannelRequirements {
     }
 
     /// Adds an acceptable authentication mechanism.
-    pub fn allow_mechanism(
-        &mut self,
-        mechanism: AuthenticationMechanismId,
-    ) -> SecurityResult<()> {
+    pub fn allow_mechanism(&mut self, mechanism: AuthenticationMechanismId) -> SecurityResult<()> {
         if self.mechanisms.contains(&mechanism) {
             return Err(security_error(
                 SecurityErrorKind::InvalidRequest,
@@ -950,10 +934,7 @@ impl SecureChannelRequirements {
 
     /// Sets the expected peer identity.
     #[must_use]
-    pub fn expecting_peer(
-        mut self,
-        identity: IdentityReference,
-    ) -> Self {
+    pub fn expecting_peer(mut self, identity: IdentityReference) -> Self {
         self.expected_peer = Some(identity);
         self
     }
@@ -961,10 +942,7 @@ impl SecureChannelRequirements {
     /// Adds a reference to a canonical security policy.
     ///
     /// This module does not evaluate the policy.
-    pub fn reference_policy(
-        &mut self,
-        reference: impl Into<String>,
-    ) -> SecurityResult<()> {
+    pub fn reference_policy(&mut self, reference: impl Into<String>) -> SecurityResult<()> {
         let reference = reference.into();
 
         if !is_valid_reference(&reference) {
@@ -1077,10 +1055,7 @@ impl SecurityCapability {
     }
 
     /// Adds an opaque capability qualifier.
-    pub fn with_qualifier(
-        mut self,
-        qualifier: impl Into<String>,
-    ) -> SecurityResult<Self> {
+    pub fn with_qualifier(mut self, qualifier: impl Into<String>) -> SecurityResult<Self> {
         let qualifier = qualifier.into();
 
         if !is_valid_reference(&qualifier) {
@@ -1122,10 +1097,7 @@ impl SecurityProviderCapabilities {
     }
 
     /// Adds a security capability.
-    pub fn add_property(
-        &mut self,
-        capability: SecurityCapability,
-    ) -> SecurityResult<()> {
+    pub fn add_property(&mut self, capability: SecurityCapability) -> SecurityResult<()> {
         if self.properties.contains(&capability) {
             return Err(security_error(
                 SecurityErrorKind::InvalidCapability,
@@ -1139,10 +1111,7 @@ impl SecurityProviderCapabilities {
     }
 
     /// Adds a supported authentication mechanism.
-    pub fn add_mechanism(
-        &mut self,
-        mechanism: AuthenticationMechanismId,
-    ) -> SecurityResult<()> {
+    pub fn add_mechanism(&mut self, mechanism: AuthenticationMechanismId) -> SecurityResult<()> {
         if self.mechanisms.contains(&mechanism) {
             return Err(security_error(
                 SecurityErrorKind::InvalidCapability,
@@ -1180,8 +1149,7 @@ pub fn validate_declared_capabilities(
 
     for required in &requirements.required {
         let matched = capabilities.properties.iter().any(|capability| {
-            capability.property == required.id
-                && capability.qualifier == required.qualifier
+            capability.property == required.id && capability.qualifier == required.qualifier
         });
 
         if !matched {
@@ -1239,10 +1207,7 @@ impl SecureChannelRequest {
 
     /// Attaches an authentication request.
     #[must_use]
-    pub fn with_authentication(
-        mut self,
-        authentication: AuthenticationRequest,
-    ) -> Self {
+    pub fn with_authentication(mut self, authentication: AuthenticationRequest) -> Self {
         self.authentication = Some(authentication);
         self
     }
@@ -1291,9 +1256,7 @@ impl SecureChannelRequest {
             self.requirements.expected_peer(),
             self.authentication.as_ref(),
         ) {
-            if let Some(authentication_expected) =
-                authentication.expected_identity()
-            {
+            if let Some(authentication_expected) = authentication.expected_identity() {
                 if expected != authentication_expected {
                     return Err(security_error(
                         SecurityErrorKind::IdentityMismatch,
@@ -1398,10 +1361,7 @@ impl EstablishedSecurity {
         let mut seen = BTreeSet::new();
 
         for property in &properties {
-            let key = (
-                property.property.as_str(),
-                property.qualifier.as_deref(),
-            );
+            let key = (property.property.as_str(), property.qualifier.as_deref());
 
             if !seen.insert(key) {
                 return Err(security_error(
@@ -1492,10 +1452,7 @@ pub trait SecureChannelProvider: Send + Sync {
     /// Returns an explicit error if requirements cannot be satisfied,
     /// authentication fails, policy denies establishment, the provider
     /// fails, or the operation is cancelled or times out.
-    fn establish(
-        &self,
-        request: &SecureChannelRequest,
-    ) -> SecurityResult<Box<dyn SecureChannel>>;
+    fn establish(&self, request: &SecureChannelRequest) -> SecurityResult<Box<dyn SecureChannel>>;
 }
 
 // ============================================================================
@@ -1514,10 +1471,10 @@ pub fn validate_established_security(
     request.validate()?;
 
     for required in request.requirements.required_properties() {
-        let found = established.properties.iter().any(|actual| {
-            actual.property == required.id
-                && actual.qualifier == required.qualifier
-        });
+        let found = established
+            .properties
+            .iter()
+            .any(|actual| actual.property == required.id && actual.qualifier == required.qualifier);
 
         if !found {
             return Err(security_error(
@@ -1599,10 +1556,7 @@ pub struct SecurityProviderDescriptor {
 impl SecurityProviderDescriptor {
     /// Creates a provider descriptor.
     #[must_use]
-    pub fn new(
-        id: SecurityProviderId,
-        capabilities: SecurityProviderCapabilities,
-    ) -> Self {
+    pub fn new(id: SecurityProviderId, capabilities: SecurityProviderCapabilities) -> Self {
         Self { id, capabilities }
     }
 
@@ -1619,14 +1573,8 @@ impl SecurityProviderDescriptor {
     }
 
     /// Checks whether the descriptor declares the required properties.
-    pub fn check(
-        &self,
-        requirements: &SecureChannelRequirements,
-    ) -> SecurityResult<()> {
-        validate_declared_capabilities(
-            requirements,
-            &self.capabilities,
-        )
+    pub fn check(&self, requirements: &SecureChannelRequirements) -> SecurityResult<()> {
+        validate_declared_capabilities(requirements, &self.capabilities)
     }
 }
 
@@ -1658,10 +1606,7 @@ mod tests {
     fn accepts_open_world_security_properties() {
         let value = property("future::quantum::integrity");
 
-        assert_eq!(
-            value.as_str(),
-            "future::quantum::integrity"
-        );
+        assert_eq!(value.as_str(), "future::quantum::integrity");
     }
 
     #[test]
@@ -1675,33 +1620,25 @@ mod tests {
     fn accepts_open_world_authentication_mechanisms() {
         let value = mechanism("vendor::future_authentication");
 
-        assert_eq!(
-            value.as_str(),
-            "vendor::future_authentication"
-        );
+        assert_eq!(value.as_str(), "vendor::future_authentication");
     }
 
     #[test]
     fn credential_debug_output_is_redacted() {
-        let credential = CredentialReference::new("secret-store::credential-1")
-            .expect("valid reference");
+        let credential =
+            CredentialReference::new("secret-store::credential-1").expect("valid reference");
 
-        assert_eq!(
-            format!("{credential:?}"),
-            "CredentialReference([REDACTED])"
-        );
+        assert_eq!(format!("{credential:?}"), "CredentialReference([REDACTED])");
     }
 
     #[test]
     fn creates_authentication_requests_without_secret_material() {
-        let request = AuthenticationRequest::new(
-            mechanism("security::mutual_authentication"),
-        )
-        .expecting_identity(identity("principals::service"))
-        .using_credential(
-            CredentialReference::new("credential-store::service")
-                .expect("valid credential reference"),
-        );
+        let request = AuthenticationRequest::new(mechanism("security::mutual_authentication"))
+            .expecting_identity(identity("principals::service"))
+            .using_credential(
+                CredentialReference::new("credential-store::service")
+                    .expect("valid credential reference"),
+            );
 
         assert_eq!(
             request.expected_identity().unwrap().as_str(),
@@ -1716,10 +1653,8 @@ mod tests {
 
     #[test]
     fn rejects_invalid_challenge_references() {
-        let result = AuthenticationRequest::new(
-            mechanism("security::challenge"),
-        )
-        .with_challenge_reference("invalid\nchallenge");
+        let result = AuthenticationRequest::new(mechanism("security::challenge"))
+            .with_challenge_reference("invalid\nchallenge");
 
         assert_eq!(
             result.unwrap_err().kind(),
@@ -1732,21 +1667,18 @@ mod tests {
         let mut requirements = SecureChannelRequirements::new();
 
         requirements
-            .require(RequiredSecurityProperty::new(
-                property("security::integrity"),
-            ))
+            .require(RequiredSecurityProperty::new(property(
+                "security::integrity",
+            )))
             .unwrap();
 
         let error = requirements
-            .forbid(ForbiddenSecurityProperty::new(
-                property("security::integrity"),
-            ))
+            .forbid(ForbiddenSecurityProperty::new(property(
+                "security::integrity",
+            )))
             .unwrap_err();
 
-        assert_eq!(
-            error.kind(),
-            SecurityErrorKind::InvalidRequest
-        );
+        assert_eq!(error.kind(), SecurityErrorKind::InvalidRequest);
     }
 
     #[test]
@@ -1754,15 +1686,15 @@ mod tests {
         let mut requirements = SecureChannelRequirements::new();
 
         requirements
-            .require(RequiredSecurityProperty::new(
-                property("security::confidentiality"),
-            ))
+            .require(RequiredSecurityProperty::new(property(
+                "security::confidentiality",
+            )))
             .unwrap();
 
         requirements
-            .require(RequiredSecurityProperty::new(
-                property("security::integrity"),
-            ))
+            .require(RequiredSecurityProperty::new(property(
+                "security::integrity",
+            )))
             .unwrap();
 
         requirements
@@ -1776,9 +1708,7 @@ mod tests {
     fn rejects_duplicate_required_properties() {
         let mut requirements = SecureChannelRequirements::new();
 
-        let required = RequiredSecurityProperty::new(
-            property("security::integrity"),
-        );
+        let required = RequiredSecurityProperty::new(property("security::integrity"));
 
         requirements.require(required.clone()).unwrap();
 
@@ -1793,26 +1723,18 @@ mod tests {
         let mut requirements = SecureChannelRequirements::new();
 
         requirements
-            .require(RequiredSecurityProperty::new(
-                property("security::integrity"),
-            ))
+            .require(RequiredSecurityProperty::new(property(
+                "security::integrity",
+            )))
             .unwrap();
 
         let mut capabilities = SecurityProviderCapabilities::new();
 
         capabilities
-            .add_property(SecurityCapability::new(
-                property("security::integrity"),
-            ))
+            .add_property(SecurityCapability::new(property("security::integrity")))
             .unwrap();
 
-        assert!(
-            validate_declared_capabilities(
-                &requirements,
-                &capabilities,
-            )
-            .is_ok()
-        );
+        assert!(validate_declared_capabilities(&requirements, &capabilities,).is_ok());
     }
 
     #[test]
@@ -1820,20 +1742,17 @@ mod tests {
         let mut requirements = SecureChannelRequirements::new();
 
         requirements
-            .require(RequiredSecurityProperty::new(
-                property("security::confidentiality"),
-            ))
+            .require(RequiredSecurityProperty::new(property(
+                "security::confidentiality",
+            )))
             .unwrap();
 
         let capabilities = SecurityProviderCapabilities::new();
 
         assert_eq!(
-            validate_declared_capabilities(
-                &requirements,
-                &capabilities,
-            )
-            .unwrap_err()
-            .kind(),
+            validate_declared_capabilities(&requirements, &capabilities,)
+                .unwrap_err()
+                .kind(),
             SecurityErrorKind::UnsupportedRequirement
         );
     }
@@ -1849,12 +1768,9 @@ mod tests {
         let capabilities = SecurityProviderCapabilities::new();
 
         assert_eq!(
-            validate_declared_capabilities(
-                &requirements,
-                &capabilities,
-            )
-            .unwrap_err()
-            .kind(),
+            validate_declared_capabilities(&requirements, &capabilities,)
+                .unwrap_err()
+                .kind(),
             SecurityErrorKind::UnsupportedRequirement
         );
     }
@@ -1863,32 +1779,27 @@ mod tests {
     fn validates_channel_request_identity_consistency() {
         let expected = identity("principals::server");
 
-        let requirements = SecureChannelRequirements::new()
-            .expecting_peer(expected.clone());
+        let requirements = SecureChannelRequirements::new().expecting_peer(expected.clone());
 
-        let authentication = AuthenticationRequest::new(
-            mechanism("security::mutual_authentication"),
-        )
-        .expecting_identity(expected);
+        let authentication =
+            AuthenticationRequest::new(mechanism("security::mutual_authentication"))
+                .expecting_identity(expected);
 
-        let request = SecureChannelRequest::new(requirements)
-            .with_authentication(authentication);
+        let request = SecureChannelRequest::new(requirements).with_authentication(authentication);
 
         assert!(request.validate().is_ok());
     }
 
     #[test]
     fn rejects_conflicting_channel_and_authentication_identities() {
-        let requirements = SecureChannelRequirements::new()
-            .expecting_peer(identity("principals::server"));
+        let requirements =
+            SecureChannelRequirements::new().expecting_peer(identity("principals::server"));
 
-        let authentication = AuthenticationRequest::new(
-            mechanism("security::mutual_authentication"),
-        )
-        .expecting_identity(identity("principals::different_server"));
+        let authentication =
+            AuthenticationRequest::new(mechanism("security::mutual_authentication"))
+                .expecting_identity(identity("principals::different_server"));
 
-        let request = SecureChannelRequest::new(requirements)
-            .with_authentication(authentication);
+        let request = SecureChannelRequest::new(requirements).with_authentication(authentication);
 
         assert_eq!(
             request.validate().unwrap_err().kind(),
@@ -1906,15 +1817,9 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            peer.identity().as_str(),
-            "principals::remote"
-        );
+        assert_eq!(peer.identity().as_str(), "principals::remote");
 
-        assert_eq!(
-            peer.mechanism().as_str(),
-            "security::mutual_authentication"
-        );
+        assert_eq!(peer.mechanism().as_str(), "security::mutual_authentication");
     }
 
     #[test]
@@ -1939,34 +1844,26 @@ mod tests {
         let mut requirements = requirements;
 
         requirements
-            .require(RequiredSecurityProperty::new(
-                property("security::integrity"),
-            ))
+            .require(RequiredSecurityProperty::new(property(
+                "security::integrity",
+            )))
             .unwrap();
 
         let request = SecureChannelRequest::new(requirements);
 
         let established = EstablishedSecurity::new(
             provider("provider::test"),
-            vec![
-                EstablishedSecurityProperty::new(
-                    property("security::integrity"),
-                    None,
-                    Some("evidence::integrity".to_owned()),
-                )
-                .unwrap(),
-            ],
+            vec![EstablishedSecurityProperty::new(
+                property("security::integrity"),
+                None,
+                Some("evidence::integrity".to_owned()),
+            )
+            .unwrap()],
             None,
         )
         .unwrap();
 
-        assert!(
-            validate_established_security(
-                &request,
-                &established,
-            )
-            .is_ok()
-        );
+        assert!(validate_established_security(&request, &established,).is_ok());
     }
 
     #[test]
@@ -1974,27 +1871,20 @@ mod tests {
         let mut requirements = SecureChannelRequirements::new();
 
         requirements
-            .require(RequiredSecurityProperty::new(
-                property("security::confidentiality"),
-            ))
+            .require(RequiredSecurityProperty::new(property(
+                "security::confidentiality",
+            )))
             .unwrap();
 
         let request = SecureChannelRequest::new(requirements);
 
-        let established = EstablishedSecurity::new(
-            provider("provider::test"),
-            Vec::new(),
-            None,
-        )
-        .unwrap();
+        let established =
+            EstablishedSecurity::new(provider("provider::test"), Vec::new(), None).unwrap();
 
         assert_eq!(
-            validate_established_security(
-                &request,
-                &established,
-            )
-            .unwrap_err()
-            .kind(),
+            validate_established_security(&request, &established,)
+                .unwrap_err()
+                .kind(),
             SecurityErrorKind::MissingRequiredProperty
         );
     }
@@ -2004,9 +1894,9 @@ mod tests {
         let mut requirements = SecureChannelRequirements::new();
 
         requirements
-            .forbid(ForbiddenSecurityProperty::new(
-                property("security::legacy_mode"),
-            ))
+            .forbid(ForbiddenSecurityProperty::new(property(
+                "security::legacy_mode",
+            )))
             .unwrap();
 
         let request = SecureChannelRequest::new(requirements);
@@ -2014,57 +1904,43 @@ mod tests {
         let established = EstablishedSecurity::new(
             provider("provider::test"),
             vec![
-                EstablishedSecurityProperty::new(
-                    property("security::legacy_mode"),
-                    None,
-                    None,
-                )
-                .unwrap(),
+                EstablishedSecurityProperty::new(property("security::legacy_mode"), None, None)
+                    .unwrap(),
             ],
             None,
         )
         .unwrap();
 
         assert_eq!(
-            validate_established_security(
-                &request,
-                &established,
-            )
-            .unwrap_err()
-            .kind(),
+            validate_established_security(&request, &established,)
+                .unwrap_err()
+                .kind(),
             SecurityErrorKind::ForbiddenProperty
         );
     }
 
     #[test]
     fn rejects_missing_peer_authentication() {
-        let requirements = SecureChannelRequirements::new()
-            .expecting_peer(identity("principals::server"));
+        let requirements =
+            SecureChannelRequirements::new().expecting_peer(identity("principals::server"));
 
         let request = SecureChannelRequest::new(requirements);
 
-        let established = EstablishedSecurity::new(
-            provider("provider::test"),
-            Vec::new(),
-            None,
-        )
-        .unwrap();
+        let established =
+            EstablishedSecurity::new(provider("provider::test"), Vec::new(), None).unwrap();
 
         assert_eq!(
-            validate_established_security(
-                &request,
-                &established,
-            )
-            .unwrap_err()
-            .kind(),
+            validate_established_security(&request, &established,)
+                .unwrap_err()
+                .kind(),
             SecurityErrorKind::AuthenticationFailed
         );
     }
 
     #[test]
     fn rejects_authenticated_peer_identity_mismatch() {
-        let requirements = SecureChannelRequirements::new()
-            .expecting_peer(identity("principals::expected"));
+        let requirements =
+            SecureChannelRequirements::new().expecting_peer(identity("principals::expected"));
 
         let request = SecureChannelRequest::new(requirements);
 
@@ -2076,20 +1952,13 @@ mod tests {
         )
         .unwrap();
 
-        let established = EstablishedSecurity::new(
-            provider("provider::test"),
-            Vec::new(),
-            Some(peer),
-        )
-        .unwrap();
+        let established =
+            EstablishedSecurity::new(provider("provider::test"), Vec::new(), Some(peer)).unwrap();
 
         assert_eq!(
-            validate_established_security(
-                &request,
-                &established,
-            )
-            .unwrap_err()
-            .kind(),
+            validate_established_security(&request, &established,)
+                .unwrap_err()
+                .kind(),
             SecurityErrorKind::IdentityMismatch
         );
     }
@@ -2098,28 +1967,14 @@ mod tests {
     fn rejects_duplicate_established_properties() {
         let property_id = property("security::integrity");
 
-        let first = EstablishedSecurityProperty::new(
-            property_id.clone(),
-            None,
-            None,
-        )
-        .unwrap();
+        let first = EstablishedSecurityProperty::new(property_id.clone(), None, None).unwrap();
 
-        let second = EstablishedSecurityProperty::new(
-            property_id,
-            None,
-            None,
-        )
-        .unwrap();
+        let second = EstablishedSecurityProperty::new(property_id, None, None).unwrap();
 
         assert_eq!(
-            EstablishedSecurity::new(
-                provider("provider::test"),
-                vec![first, second],
-                None,
-            )
-            .unwrap_err()
-            .kind(),
+            EstablishedSecurity::new(provider("provider::test"), vec![first, second], None,)
+                .unwrap_err()
+                .kind(),
             SecurityErrorKind::InvalidProviderResult
         );
     }

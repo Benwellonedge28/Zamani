@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -106,27 +105,18 @@ use std::error::Error;
 use crate::compiler::configuration::target::TargetId;
 
 use crate::compiler::planning::partitioning::{
-    PartitionBoundary,
-    PartitionSegment,
-    PartitionSegmentId,
-    PartitioningReport,
+    PartitionBoundary, PartitionSegment, PartitionSegmentId, PartitioningReport,
 };
 
 use crate::distributed::planning::routing::{
-    find_route,
-    BaseCostEvaluator,
-    RouteEdgeEvaluator,
-    RoutePlan,
-    RoutingError,
-    RoutingGraph,
+    find_route, BaseCostEvaluator, RouteEdgeEvaluator, RoutePlan, RoutingError, RoutingGraph,
     RoutingPolicy,
 };
 
 use crate::zuir::ids::OperationId;
 
 /// Stable architectural identity of this module.
-pub const COMPILER_ROUTING_MODULE_NAME: &str =
-    "zamani.compiler.planning.routing";
+pub const COMPILER_ROUTING_MODULE_NAME: &str = "zamani.compiler.planning.routing";
 
 /// Public API version of this module.
 pub const COMPILER_ROUTING_API_VERSION: u16 = 2;
@@ -160,10 +150,7 @@ impl CompilerRoutingBudget {
 
     /// Sets an optional maximum number of boundary routes.
     #[must_use]
-    pub const fn with_max_boundary_routes(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_boundary_routes(mut self, maximum: Option<usize>) -> Self {
         self.max_boundary_routes = maximum;
         self
     }
@@ -185,10 +172,7 @@ pub struct CompilerRoutingOptions {
 impl CompilerRoutingOptions {
     /// Creates compiler routing options.
     #[must_use]
-    pub const fn new(
-        path_policy: RoutingPolicy,
-        budget: CompilerRoutingBudget,
-    ) -> Self {
+    pub const fn new(path_policy: RoutingPolicy, budget: CompilerRoutingBudget) -> Self {
         Self {
             path_policy,
             budget,
@@ -206,20 +190,14 @@ impl CompilerRoutingOptions {
 
     /// Replaces the distributed path-search policy.
     #[must_use]
-    pub const fn with_path_policy(
-        mut self,
-        policy: RoutingPolicy,
-    ) -> Self {
+    pub const fn with_path_policy(mut self, policy: RoutingPolicy) -> Self {
         self.path_policy = policy;
         self
     }
 
     /// Replaces the compiler routing budget.
     #[must_use]
-    pub const fn with_budget(
-        mut self,
-        budget: CompilerRoutingBudget,
-    ) -> Self {
+    pub const fn with_budget(mut self, budget: CompilerRoutingBudget) -> Self {
         self.budget = budget;
         self
     }
@@ -251,8 +229,7 @@ impl Default for CompilerRoutingOptions {
 ///
 /// The mapping must originate from the authoritative placement subsystem.
 /// This module does not choose targets.
-pub type PlacementAssignments =
-    BTreeMap<PartitionSegmentId, TargetId>;
+pub type PlacementAssignments = BTreeMap<PartitionSegmentId, TargetId>;
 
 // ============================================================================
 // ROUTED BOUNDARY
@@ -385,10 +362,9 @@ impl CompilerRoutingReport {
                 .checked_add(route.hop_count())
                 .ok_or(CompilerRoutingError::ArithmeticOverflow)?;
 
-            total_communication_work_estimate =
-                total_communication_work_estimate
-                    .checked_add(route.communication_work_estimate())
-                    .ok_or(CompilerRoutingError::ArithmeticOverflow)?;
+            total_communication_work_estimate = total_communication_work_estimate
+                .checked_add(route.communication_work_estimate())
+                .ok_or(CompilerRoutingError::ArithmeticOverflow)?;
         }
 
         Ok(Self {
@@ -533,22 +509,14 @@ pub enum CompilerRoutingError {
 }
 
 impl fmt::Display for CompilerRoutingError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::IncompletePartitioning => {
-                formatter.write_str(
-                    "compiler routing requires complete partitioning evidence",
-                )
+                formatter.write_str("compiler routing requires complete partitioning evidence")
             }
 
             Self::DuplicatePartitionSegment { segment } => {
-                write!(
-                    formatter,
-                    "duplicate partition segment identity: {segment}"
-                )
+                write!(formatter, "duplicate partition segment identity: {segment}")
             }
 
             Self::DuplicateOperationAssignment { operation } => {
@@ -559,16 +527,10 @@ impl fmt::Display for CompilerRoutingError {
             }
 
             Self::MissingPartitionSegment { segment } => {
-                write!(
-                    formatter,
-                    "partition segment {segment} does not exist"
-                )
+                write!(formatter, "partition segment {segment} does not exist")
             }
 
-            Self::BoundaryOperationNotInSegment {
-                operation,
-                segment,
-            } => {
+            Self::BoundaryOperationNotInSegment { operation, segment } => {
                 write!(
                     formatter,
                     "operation {operation} does not belong to partition segment {segment}"
@@ -591,10 +553,7 @@ impl fmt::Display for CompilerRoutingError {
                 )
             }
 
-            Self::BoundaryBudgetExceeded {
-                required,
-                maximum,
-            } => {
+            Self::BoundaryBudgetExceeded { required, maximum } => {
                 write!(
                     formatter,
                     "routing requires {required} boundary routes, exceeding the configured maximum of {maximum}"
@@ -616,16 +575,11 @@ impl fmt::Display for CompilerRoutingError {
             }
 
             Self::AllocationFailed { collection } => {
-                write!(
-                    formatter,
-                    "unable to reserve memory for {collection}"
-                )
+                write!(formatter, "unable to reserve memory for {collection}")
             }
 
             Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "compiler routing report arithmetic overflowed",
-                )
+                formatter.write_str("compiler routing report arithmetic overflowed")
             }
         }
     }
@@ -661,12 +615,11 @@ fn resolve_placement(
             segment: segment_id,
         })?;
 
-    let segment = segments
-        .get(&segment_id)
-        .copied()
-        .ok_or(CompilerRoutingError::MissingPartitionSegment {
+    let segment = segments.get(&segment_id).copied().ok_or(
+        CompilerRoutingError::MissingPartitionSegment {
             segment: segment_id,
-        })?;
+        },
+    )?;
 
     if !segment.candidate_targets().contains(target) {
         return Err(CompilerRoutingError::IncompatiblePlacement {
@@ -696,11 +649,9 @@ fn validate_partitioning(
 
     for segment in partitioning.segments() {
         if segments.insert(segment.id(), segment).is_some() {
-            return Err(
-                CompilerRoutingError::DuplicatePartitionSegment {
-                    segment: segment.id(),
-                },
-            );
+            return Err(CompilerRoutingError::DuplicatePartitionSegment {
+                segment: segment.id(),
+            });
         }
 
         for operation in segment.work_items() {
@@ -708,11 +659,9 @@ fn validate_partitioning(
                 .insert(*operation, segment.id())
                 .is_some()
             {
-                return Err(
-                    CompilerRoutingError::DuplicateOperationAssignment {
-                        operation: *operation,
-                    },
-                );
+                return Err(CompilerRoutingError::DuplicateOperationAssignment {
+                    operation: *operation,
+                });
             }
         }
     }
@@ -730,59 +679,45 @@ fn validate_boundaries(
 
     let mut validated = Vec::new();
 
-    validated
-        .try_reserve(boundaries.len())
-        .map_err(|_| CompilerRoutingError::AllocationFailed {
+    validated.try_reserve(boundaries.len()).map_err(|_| {
+        CompilerRoutingError::AllocationFailed {
             collection: "validated partition boundaries",
-        })?;
+        }
+    })?;
 
     for boundary in boundaries {
         let source_segment = boundary.source_segment();
         let destination_segment = boundary.destination_segment();
 
         if !segments.contains_key(&source_segment) {
-            return Err(
-                CompilerRoutingError::MissingPartitionSegment {
-                    segment: source_segment,
-                },
-            );
+            return Err(CompilerRoutingError::MissingPartitionSegment {
+                segment: source_segment,
+            });
         }
 
         if !segments.contains_key(&destination_segment) {
-            return Err(
-                CompilerRoutingError::MissingPartitionSegment {
-                    segment: destination_segment,
-                },
-            );
+            return Err(CompilerRoutingError::MissingPartitionSegment {
+                segment: destination_segment,
+            });
         }
 
-        if operation_segments.get(&boundary.source())
-            != Some(&source_segment)
-        {
-            return Err(
-                CompilerRoutingError::BoundaryOperationNotInSegment {
-                    operation: boundary.source(),
-                    segment: source_segment,
-                },
-            );
+        if operation_segments.get(&boundary.source()) != Some(&source_segment) {
+            return Err(CompilerRoutingError::BoundaryOperationNotInSegment {
+                operation: boundary.source(),
+                segment: source_segment,
+            });
         }
 
-        if operation_segments.get(&boundary.destination())
-            != Some(&destination_segment)
-        {
-            return Err(
-                CompilerRoutingError::BoundaryOperationNotInSegment {
-                    operation: boundary.destination(),
-                    segment: destination_segment,
-                },
-            );
+        if operation_segments.get(&boundary.destination()) != Some(&destination_segment) {
+            return Err(CompilerRoutingError::BoundaryOperationNotInSegment {
+                operation: boundary.destination(),
+                segment: destination_segment,
+            });
         }
 
-        let source_target =
-            resolve_placement(source_segment, placements, segments)?;
+        let source_target = resolve_placement(source_segment, placements, segments)?;
 
-        let destination_target =
-            resolve_placement(destination_segment, placements, segments)?;
+        let destination_target = resolve_placement(destination_segment, placements, segments)?;
 
         validated.push(ValidatedBoundary {
             boundary: boundary.clone(),
@@ -862,51 +797,38 @@ impl CompilerRouter {
     where
         Evaluator: RouteEdgeEvaluator<TargetId>,
     {
-        let (segments, operation_segments) =
-            validate_partitioning(partitioning)?;
+        let (segments, operation_segments) = validate_partitioning(partitioning)?;
 
         let boundaries = partitioning.boundaries();
 
-        if let Some(maximum) =
-            options.budget().max_boundary_routes()
-        {
+        if let Some(maximum) = options.budget().max_boundary_routes() {
             if boundaries.len() > maximum {
-                return Err(
-                    CompilerRoutingError::BoundaryBudgetExceeded {
-                        required: boundaries.len(),
-                        maximum,
-                    },
-                );
+                return Err(CompilerRoutingError::BoundaryBudgetExceeded {
+                    required: boundaries.len(),
+                    maximum,
+                });
             }
         }
 
         // Validate every boundary and placement before performing any
         // potentially expensive route search.
-        let validated = validate_boundaries(
-            partitioning,
-            placements,
-            &segments,
-            &operation_segments,
-        )?;
+        let validated =
+            validate_boundaries(partitioning, placements, &segments, &operation_segments)?;
 
         let mut routes = Vec::new();
 
-        routes
-            .try_reserve(validated.len())
-            .map_err(|_| CompilerRoutingError::AllocationFailed {
+        routes.try_reserve(validated.len()).map_err(|_| {
+            CompilerRoutingError::AllocationFailed {
                 collection: "compiler boundary routes",
-            })?;
+            }
+        })?;
 
         // Cache by ordered directed endpoints. Reverse paths are not
         // interchangeable because routing graphs are directed.
-        let mut route_cache =
-            BTreeMap::<(TargetId, TargetId), RoutePlan<TargetId>>::new();
+        let mut route_cache = BTreeMap::<(TargetId, TargetId), RoutePlan<TargetId>>::new();
 
         for item in validated {
-            let key = (
-                item.source_target.clone(),
-                item.destination_target.clone(),
-            );
+            let key = (item.source_target.clone(), item.destination_target.clone());
 
             let route = if let Some(cached) = route_cache.get(&key) {
                 cached.clone()
@@ -918,23 +840,19 @@ impl CompilerRouter {
                     options.path_policy(),
                     evaluator,
                 )
-                .map_err(|cause| {
+                .map_err(|cause| CompilerRoutingError::PathRoutingFailed {
+                    source: item.source_target.clone(),
+                    destination: item.destination_target.clone(),
+                    cause,
+                })?;
+
+                computed.validate_structure().map_err(|cause| {
                     CompilerRoutingError::PathRoutingFailed {
                         source: item.source_target.clone(),
                         destination: item.destination_target.clone(),
                         cause,
                     }
                 })?;
-
-                computed
-                    .validate_structure()
-                    .map_err(|cause| {
-                        CompilerRoutingError::PathRoutingFailed {
-                            source: item.source_target.clone(),
-                            destination: item.destination_target.clone(),
-                            cause,
-                        }
-                    })?;
 
                 route_cache.insert(key, computed.clone());
                 computed
@@ -952,15 +870,11 @@ impl CompilerRouter {
 
                 route,
 
-                communication_work_estimate:
-                    item.boundary.communication_cost(),
+                communication_work_estimate: item.boundary.communication_cost(),
             });
         }
 
-        CompilerRoutingReport::new(
-            routes,
-            boundaries.len(),
-        )
+        CompilerRoutingReport::new(routes, boundaries.len())
     }
 
     /// Routes one selected source target to one selected destination target.
@@ -982,13 +896,7 @@ impl CompilerRouter {
     where
         Evaluator: RouteEdgeEvaluator<TargetId>,
     {
-        let route = find_route(
-            graph,
-            source,
-            destination,
-            policy,
-            evaluator,
-        )?;
+        let route = find_route(graph, source, destination, policy, evaluator)?;
 
         route.validate_structure()?;
 
@@ -1031,11 +939,7 @@ pub fn route_partition_boundaries(
 mod tests {
     use super::*;
 
-    use crate::distributed::planning::routing::{
-        BaseCostEvaluator,
-        RoutingGraph,
-        RoutingPolicy,
-    };
+    use crate::distributed::planning::routing::{BaseCostEvaluator, RoutingGraph, RoutingPolicy};
 
     fn target(value: &str) -> TargetId {
         TargetId::new(value).expect("valid target identifier")
@@ -1043,15 +947,9 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            CompilerRouter::module_name(),
-            COMPILER_ROUTING_MODULE_NAME,
-        );
+        assert_eq!(CompilerRouter::module_name(), COMPILER_ROUTING_MODULE_NAME,);
 
-        assert_eq!(
-            CompilerRouter::api_version(),
-            COMPILER_ROUTING_API_VERSION,
-        );
+        assert_eq!(CompilerRouter::api_version(), COMPILER_ROUTING_API_VERSION,);
     }
 
     #[test]
@@ -1066,8 +964,7 @@ mod tests {
 
     #[test]
     fn boundary_budget_accepts_optional_limits() {
-        let budget = CompilerRoutingBudget::unlimited()
-            .with_max_boundary_routes(Some(12));
+        let budget = CompilerRoutingBudget::unlimited().with_max_boundary_routes(Some(12));
 
         assert_eq!(budget.max_boundary_routes(), Some(12));
     }
@@ -1100,10 +997,7 @@ mod tests {
         assert_eq!(result.total_cost(), 10);
         assert_eq!(result.hops(), 2);
 
-        assert_eq!(
-            result.nodes(),
-            &[source, relay, destination],
-        );
+        assert_eq!(result.nodes(), &[source, relay, destination],);
     }
 
     #[test]
@@ -1140,10 +1034,7 @@ mod tests {
             .expect("route should exist");
 
         assert_eq!(result.total_cost(), 5);
-        assert_eq!(
-            result.nodes(),
-            &[source, fast, destination],
-        );
+        assert_eq!(result.nodes(), &[source, fast, destination],);
     }
 
     #[test]
@@ -1175,19 +1066,15 @@ mod tests {
         let mut graph = RoutingGraph::new();
         graph.add_node(source.clone());
 
-        let result = CompilerRouter::new()
-            .route_targets(
-                &graph,
-                &source,
-                &destination,
-                RoutingPolicy::new(),
-                &BaseCostEvaluator,
-            );
-
-        assert_eq!(
-            result.unwrap_err(),
-            RoutingError::UnknownDestination,
+        let result = CompilerRouter::new().route_targets(
+            &graph,
+            &source,
+            &destination,
+            RoutingPolicy::new(),
+            &BaseCostEvaluator,
         );
+
+        assert_eq!(result.unwrap_err(), RoutingError::UnknownDestination,);
     }
 
     #[test]
@@ -1244,8 +1131,7 @@ mod tests {
 
     #[test]
     fn boundary_budget_is_an_operational_policy() {
-        let budget = CompilerRoutingBudget::unlimited()
-            .with_max_boundary_routes(None);
+        let budget = CompilerRoutingBudget::unlimited().with_max_boundary_routes(None);
 
         assert_eq!(budget.max_boundary_routes(), None);
     }

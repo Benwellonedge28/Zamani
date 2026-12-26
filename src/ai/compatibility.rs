@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -132,15 +131,8 @@ use serde::{Deserialize, Serialize};
 use crate::zuir::version::Compatibility;
 
 use crate::ai::version::{
-    AiApiVersion,
-    AiArtifactFormatVersion,
-    AiModelSchemaVersion,
-    AiOperationSetVersion,
-    AiSemanticVersion,
-    AiVersionDecision,
-    AiVersionPolicy,
-    VersionIdentity,
-    VersionPolicyError,
+    AiApiVersion, AiArtifactFormatVersion, AiModelSchemaVersion, AiOperationSetVersion,
+    AiSemanticVersion, AiVersionDecision, AiVersionPolicy, VersionIdentity, VersionPolicyError,
 };
 
 // ============================================================================
@@ -164,17 +156,7 @@ use crate::ai::version::{
 ///
 /// Feature identity does not prove that a particular implementation
 /// can execute the feature on a particular target.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AiFeatureId {
     namespace: String,
     name: String,
@@ -192,10 +174,7 @@ impl AiFeatureId {
         validate_identifier(&namespace, "feature namespace")?;
         validate_identifier(&name, "feature name")?;
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Return the namespace.
@@ -218,16 +197,8 @@ impl AiFeatureId {
 }
 
 impl fmt::Display for AiFeatureId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}",
-            self.namespace,
-            self.name
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}", self.namespace, self.name)
     }
 }
 
@@ -235,19 +206,9 @@ impl fmt::Display for AiFeatureId {
 // IDENTIFIER VALIDATION
 // ============================================================================
 
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> Result<(), AiCompatibilityError> {
-    if value.is_empty()
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
-        return Err(
-            AiCompatibilityError::InvalidIdentifier {
-                field,
-            }
-        );
+fn validate_identifier(value: &str, field: &'static str) -> Result<(), AiCompatibilityError> {
+    if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
+        return Err(AiCompatibilityError::InvalidIdentifier { field });
     }
 
     Ok(())
@@ -263,14 +224,7 @@ fn validate_identifier(
 ///
 /// It does not contain physical device requirements or resource
 /// allocation decisions.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AiCompatibilityDescriptor {
     /// AI public API contract version.
@@ -315,10 +269,7 @@ impl AiCompatibilityDescriptor {
 
     /// Add a required feature.
     #[must_use]
-    pub fn with_required_feature(
-        mut self,
-        feature: AiFeatureId,
-    ) -> Self {
+    pub fn with_required_feature(mut self, feature: AiFeatureId) -> Self {
         self.required_features.insert(feature);
         self
     }
@@ -338,15 +289,9 @@ impl AiCompatibilityDescriptor {
     /// Deserialization must not be treated as validation.
     pub fn validate(&self) -> Result<(), AiCompatibilityError> {
         for feature in &self.required_features {
-            validate_identifier(
-                &feature.namespace,
-                "feature namespace",
-            )?;
+            validate_identifier(&feature.namespace, "feature namespace")?;
 
-            validate_identifier(
-                &feature.name,
-                "feature name",
-            )?;
+            validate_identifier(&feature.name, "feature name")?;
         }
 
         Ok(())
@@ -363,14 +308,7 @@ impl AiCompatibilityDescriptor {
 ///
 /// Consequently, an API version cannot accidentally be supplied
 /// where an artifact-format version is required.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AiCompatibilityPolicies {
     /// Public API compatibility.
@@ -410,29 +348,27 @@ impl AiCompatibilityPolicies {
 
     /// Validate every policy, including deserialized policies.
     pub fn validate(&self) -> Result<(), AiCompatibilityError> {
-        self.api.validate().map_err(|_| {
-            AiCompatibilityError::InvalidVersionPolicy {
-                domain: "AI API",
-            }
-        })?;
+        self.api
+            .validate()
+            .map_err(|_| AiCompatibilityError::InvalidVersionPolicy { domain: "AI API" })?;
 
-        self.semantics.validate().map_err(|_| {
-            AiCompatibilityError::InvalidVersionPolicy {
+        self.semantics
+            .validate()
+            .map_err(|_| AiCompatibilityError::InvalidVersionPolicy {
                 domain: "AI semantics",
-            }
-        })?;
+            })?;
 
-        self.model_schema.validate().map_err(|_| {
-            AiCompatibilityError::InvalidVersionPolicy {
+        self.model_schema
+            .validate()
+            .map_err(|_| AiCompatibilityError::InvalidVersionPolicy {
                 domain: "AI model schema",
-            }
-        })?;
+            })?;
 
-        self.operations.validate().map_err(|_| {
-            AiCompatibilityError::InvalidVersionPolicy {
+        self.operations
+            .validate()
+            .map_err(|_| AiCompatibilityError::InvalidVersionPolicy {
                 domain: "AI operation set",
-            }
-        })?;
+            })?;
 
         self.artifact_format.validate().map_err(|_| {
             AiCompatibilityError::InvalidVersionPolicy {
@@ -453,18 +389,12 @@ impl AiCompatibilityPolicies {
     ) -> AiVersionCompatibilityReport {
         AiVersionCompatibilityReport {
             api: self.api.check(descriptor.api_version),
-            semantics: self.semantics.check(
-                descriptor.semantic_version
-            ),
-            model_schema: self.model_schema.check(
-                descriptor.model_schema_version
-            ),
-            operations: self.operations.check(
-                descriptor.operation_set_version
-            ),
-            artifact_format: self.artifact_format.check(
-                descriptor.artifact_format_version
-            ),
+            semantics: self.semantics.check(descriptor.semantic_version),
+            model_schema: self.model_schema.check(descriptor.model_schema_version),
+            operations: self.operations.check(descriptor.operation_set_version),
+            artifact_format: self
+                .artifact_format
+                .check(descriptor.artifact_format_version),
         }
     }
 }
@@ -481,14 +411,7 @@ impl AiCompatibilityPolicies {
 ///
 /// The profile does not assert that the consumer has sufficient
 /// physical resources to execute a model.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AiCompatibilityProfile {
     /// Identity of the consumer's compatibility policy.
@@ -509,10 +432,7 @@ impl AiCompatibilityProfile {
     ) -> Result<Self, AiCompatibilityError> {
         let identity = identity.into();
 
-        validate_identifier(
-            &identity,
-            "consumer identity",
-        )?;
+        validate_identifier(&identity, "consumer identity")?;
 
         policies.validate()?;
 
@@ -525,10 +445,7 @@ impl AiCompatibilityProfile {
 
     /// Add a supported feature.
     #[must_use]
-    pub fn with_supported_feature(
-        mut self,
-        feature: AiFeatureId,
-    ) -> Self {
+    pub fn with_supported_feature(mut self, feature: AiFeatureId) -> Self {
         self.supported_features.insert(feature);
         self
     }
@@ -547,23 +464,14 @@ impl AiCompatibilityProfile {
     ///
     /// This method must be called after deserialization.
     pub fn validate(&self) -> Result<(), AiCompatibilityError> {
-        validate_identifier(
-            &self.identity,
-            "consumer identity",
-        )?;
+        validate_identifier(&self.identity, "consumer identity")?;
 
         self.policies.validate()?;
 
         for feature in &self.supported_features {
-            validate_identifier(
-                &feature.namespace,
-                "feature namespace",
-            )?;
+            validate_identifier(&feature.namespace, "feature namespace")?;
 
-            validate_identifier(
-                &feature.name,
-                "feature name",
-            )?;
+            validate_identifier(&feature.name, "feature name")?;
         }
 
         Ok(())
@@ -575,15 +483,7 @@ impl AiCompatibilityProfile {
 // ============================================================================
 
 /// Compatibility results for all independent AI version domains.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AiVersionCompatibilityReport {
     pub api: AiVersionDecision<AiApiVersion>,
@@ -645,14 +545,7 @@ impl AiVersionCompatibilityReport {
 // ============================================================================
 
 /// Features required by an artifact but unavailable in a consumer.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AiFeatureCompatibilityReport {
     /// Required features supported by the consumer.
@@ -678,14 +571,7 @@ impl AiFeatureCompatibilityReport {
 ///
 /// Version compatibility and feature compatibility remain visible
 /// independently, so callers can distinguish their failure causes.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AiCompatibilityReport {
     /// Consumer identity.
@@ -704,9 +590,7 @@ impl AiCompatibilityReport {
     /// An unsupported required feature is incompatible.
     #[must_use]
     pub const fn classification(&self) -> Compatibility {
-        if self.versions.is_incompatible()
-            || !self.features.unsupported.is_empty()
-        {
+        if self.versions.is_incompatible() || !self.features.unsupported.is_empty() {
             Compatibility::Incompatible
         } else if self.versions.requires_migration() {
             Compatibility::RequiresMigration
@@ -718,28 +602,19 @@ impl AiCompatibilityReport {
     /// Whether the artifact can be consumed without migration.
     #[must_use]
     pub const fn is_compatible_without_migration(&self) -> bool {
-        matches!(
-            self.classification(),
-            Compatibility::Compatible
-        )
+        matches!(self.classification(), Compatibility::Compatible)
     }
 
     /// Whether explicit migration is required.
     #[must_use]
     pub const fn requires_migration(&self) -> bool {
-        matches!(
-            self.classification(),
-            Compatibility::RequiresMigration
-        )
+        matches!(self.classification(), Compatibility::RequiresMigration)
     }
 
     /// Whether the artifact must be rejected.
     #[must_use]
     pub const fn must_reject(&self) -> bool {
-        matches!(
-            self.classification(),
-            Compatibility::Incompatible
-        )
+        matches!(self.classification(), Compatibility::Incompatible)
     }
 }
 
@@ -765,9 +640,7 @@ pub fn evaluate_compatibility(
     descriptor.validate()?;
     consumer.validate()?;
 
-    let versions = consumer
-        .policies
-        .evaluate_versions(descriptor);
+    let versions = consumer.policies.evaluate_versions(descriptor);
 
     let supported: BTreeSet<_> = descriptor
         .required_features
@@ -809,25 +682,15 @@ impl From<VersionPolicyError> for AiCompatibilityError {
 
 /// Errors encountered while constructing or evaluating AI
 /// compatibility contracts.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    thiserror::Error,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AiCompatibilityError {
     /// Invalid identity.
     #[error("invalid {field}")]
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// Invalid version policy.
     #[error("invalid compatibility policy for {domain}")]
-    InvalidVersionPolicy {
-        domain: &'static str,
-    },
+    InvalidVersionPolicy { domain: &'static str },
 }
 
 // ============================================================================
@@ -838,10 +701,7 @@ pub enum AiCompatibilityError {
 mod tests {
     use super::*;
 
-    use crate::ai::version::{
-        exact_ai_policy,
-        VersionRange,
-    };
+    use crate::ai::version::{exact_ai_policy, VersionRange};
 
     fn policies() -> AiCompatibilityPolicies {
         AiCompatibilityPolicies::new(
@@ -864,124 +724,64 @@ mod tests {
     }
 
     fn consumer() -> AiCompatibilityProfile {
-        AiCompatibilityProfile::new(
-            "zamani-ai-consumer",
-            policies(),
-        )
-        .expect("valid consumer")
+        AiCompatibilityProfile::new("zamani-ai-consumer", policies()).expect("valid consumer")
     }
 
     #[test]
     fn feature_identity_is_namespaced() {
-        let feature = AiFeatureId::new(
-            "ai.tensor",
-            "sparse",
-        )
-        .expect("valid feature");
+        let feature = AiFeatureId::new("ai.tensor", "sparse").expect("valid feature");
 
-        assert_eq!(
-            feature.qualified_name(),
-            "ai.tensor.sparse"
-        );
+        assert_eq!(feature.qualified_name(), "ai.tensor.sparse");
     }
 
     #[test]
     fn empty_feature_identity_is_rejected() {
-        assert!(
-            AiFeatureId::new("", "sparse").is_err()
-        );
+        assert!(AiFeatureId::new("", "sparse").is_err());
 
-        assert!(
-            AiFeatureId::new("ai.tensor", "").is_err()
-        );
+        assert!(AiFeatureId::new("ai.tensor", "").is_err());
     }
 
     #[test]
     fn whitespace_and_control_characters_are_rejected() {
-        assert!(
-            AiFeatureId::new(
-                " ai.tensor",
-                "sparse"
-            ).is_err()
-        );
+        assert!(AiFeatureId::new(" ai.tensor", "sparse").is_err());
 
-        assert!(
-            AiFeatureId::new(
-                "ai.tensor",
-                "sparse\n"
-            ).is_err()
-        );
+        assert!(AiFeatureId::new("ai.tensor", "sparse\n").is_err());
     }
 
     #[test]
     fn exact_versions_are_compatible() {
-        let report = evaluate_compatibility(
-            &descriptor(),
-            &consumer(),
-        )
-        .expect("evaluation succeeds");
+        let report =
+            evaluate_compatibility(&descriptor(), &consumer()).expect("evaluation succeeds");
 
-        assert_eq!(
-            report.classification(),
-            Compatibility::Compatible
-        );
+        assert_eq!(report.classification(), Compatibility::Compatible);
 
-        assert!(
-            report.is_compatible_without_migration()
-        );
+        assert!(report.is_compatible_without_migration());
     }
 
     #[test]
     fn unsupported_required_features_are_rejected() {
-        let feature = AiFeatureId::new(
-            "ai.learning",
-            "federated",
-        )
-        .expect("valid feature");
+        let feature = AiFeatureId::new("ai.learning", "federated").expect("valid feature");
 
-        let descriptor = descriptor()
-            .with_required_feature(feature.clone());
+        let descriptor = descriptor().with_required_feature(feature.clone());
 
-        let report = evaluate_compatibility(
-            &descriptor,
-            &consumer(),
-        )
-        .expect("evaluation succeeds");
+        let report = evaluate_compatibility(&descriptor, &consumer()).expect("evaluation succeeds");
 
-        assert_eq!(
-            report.classification(),
-            Compatibility::Incompatible
-        );
+        assert_eq!(report.classification(), Compatibility::Incompatible);
 
-        assert!(
-            report.features.unsupported.contains(&feature)
-        );
+        assert!(report.features.unsupported.contains(&feature));
     }
 
     #[test]
     fn supported_required_features_are_accepted() {
-        let feature = AiFeatureId::new(
-            "ai.reasoning",
-            "probabilistic",
-        )
-        .expect("valid feature");
+        let feature = AiFeatureId::new("ai.reasoning", "probabilistic").expect("valid feature");
 
-        let descriptor = descriptor()
-            .with_required_feature(feature.clone());
+        let descriptor = descriptor().with_required_feature(feature.clone());
 
-        let consumer = consumer()
-            .with_supported_feature(feature);
+        let consumer = consumer().with_supported_feature(feature);
 
-        let report = evaluate_compatibility(
-            &descriptor,
-            &consumer,
-        )
-        .expect("evaluation succeeds");
+        let report = evaluate_compatibility(&descriptor, &consumer).expect("evaluation succeeds");
 
-        assert_eq!(
-            report.classification(),
-            Compatibility::Compatible
-        );
+        assert_eq!(report.classification(), Compatibility::Compatible);
 
         assert!(report.features.is_compatible());
     }
@@ -990,158 +790,91 @@ mod tests {
     fn future_artifact_format_is_rejected() {
         let mut descriptor = descriptor();
 
-        descriptor.artifact_format_version =
-            AiArtifactFormatVersion::new(2, 0, 0);
+        descriptor.artifact_format_version = AiArtifactFormatVersion::new(2, 0, 0);
 
-        let report = evaluate_compatibility(
-            &descriptor,
-            &consumer(),
-        )
-        .expect("evaluation succeeds");
+        let report = evaluate_compatibility(&descriptor, &consumer()).expect("evaluation succeeds");
 
-        assert_eq!(
-            report.classification(),
-            Compatibility::Incompatible
-        );
+        assert_eq!(report.classification(), Compatibility::Incompatible);
     }
 
     #[test]
     fn historical_versions_can_require_migration() {
         let current = AiModelSchemaVersion::new(2, 0, 0);
 
-        let range = VersionRange::new(
-            AiModelSchemaVersion::new(1, 0, 0),
-            current,
-        )
-        .expect("valid range");
+        let range =
+            VersionRange::new(AiModelSchemaVersion::new(1, 0, 0), current).expect("valid range");
 
-        let model_policy = AiVersionPolicy::new(
-            current,
-            range,
-            false,
-        )
-        .expect("valid policy");
+        let model_policy = AiVersionPolicy::new(current, range, false).expect("valid policy");
 
         let mut policies = policies();
         policies.model_schema = model_policy;
 
         let mut descriptor = descriptor();
 
-        descriptor.model_schema_version =
-            AiModelSchemaVersion::new(1, 5, 0);
+        descriptor.model_schema_version = AiModelSchemaVersion::new(1, 5, 0);
 
-        let consumer = AiCompatibilityProfile::new(
-            "historical-reader",
-            policies,
-        )
-        .expect("valid consumer");
+        let consumer =
+            AiCompatibilityProfile::new("historical-reader", policies).expect("valid consumer");
 
-        let report = evaluate_compatibility(
-            &descriptor,
-            &consumer,
-        )
-        .expect("evaluation succeeds");
+        let report = evaluate_compatibility(&descriptor, &consumer).expect("evaluation succeeds");
 
-        assert_eq!(
-            report.classification(),
-            Compatibility::RequiresMigration
-        );
+        assert_eq!(report.classification(), Compatibility::RequiresMigration);
     }
 
     #[test]
     fn incompatible_version_takes_precedence_over_migration() {
         let current = AiModelSchemaVersion::new(2, 0, 0);
 
-        let range = VersionRange::new(
-            AiModelSchemaVersion::new(1, 0, 0),
-            current,
-        )
-        .expect("valid range");
+        let range =
+            VersionRange::new(AiModelSchemaVersion::new(1, 0, 0), current).expect("valid range");
 
-        let model_policy = AiVersionPolicy::new(
-            current,
-            range,
-            false,
-        )
-        .expect("valid policy");
+        let model_policy = AiVersionPolicy::new(current, range, false).expect("valid policy");
 
         let mut policies = policies();
         policies.model_schema = model_policy;
 
         let mut descriptor = descriptor();
 
-        descriptor.model_schema_version =
-            AiModelSchemaVersion::new(1, 5, 0);
+        descriptor.model_schema_version = AiModelSchemaVersion::new(1, 5, 0);
 
-        descriptor.artifact_format_version =
-            AiArtifactFormatVersion::new(2, 0, 0);
+        descriptor.artifact_format_version = AiArtifactFormatVersion::new(2, 0, 0);
 
-        let consumer = AiCompatibilityProfile::new(
-            "mixed-version-reader",
-            policies,
-        )
-        .expect("valid consumer");
+        let consumer =
+            AiCompatibilityProfile::new("mixed-version-reader", policies).expect("valid consumer");
 
-        let report = evaluate_compatibility(
-            &descriptor,
-            &consumer,
-        )
-        .expect("evaluation succeeds");
+        let report = evaluate_compatibility(&descriptor, &consumer).expect("evaluation succeeds");
 
-        assert_eq!(
-            report.classification(),
-            Compatibility::Incompatible
-        );
+        assert_eq!(report.classification(), Compatibility::Incompatible);
     }
 
     #[test]
     fn reports_are_deterministic() {
-        let feature_a = AiFeatureId::new(
-            "ai.tensor",
-            "sparse",
-        ).expect("valid feature");
+        let feature_a = AiFeatureId::new("ai.tensor", "sparse").expect("valid feature");
 
-        let feature_b = AiFeatureId::new(
-            "ai.reasoning",
-            "probabilistic",
-        ).expect("valid feature");
+        let feature_b = AiFeatureId::new("ai.reasoning", "probabilistic").expect("valid feature");
 
-        let descriptor = descriptor()
-            .with_required_features([
-                feature_a.clone(),
-                feature_b.clone(),
-            ]);
+        let descriptor =
+            descriptor().with_required_features([feature_a.clone(), feature_b.clone()]);
 
-        let consumer = consumer()
-            .with_supported_feature(feature_b);
+        let consumer = consumer().with_supported_feature(feature_b);
 
-        let first = evaluate_compatibility(
-            &descriptor,
-            &consumer,
-        ).expect("evaluation succeeds");
+        let first = evaluate_compatibility(&descriptor, &consumer).expect("evaluation succeeds");
 
-        let second = evaluate_compatibility(
-            &descriptor,
-            &consumer,
-        ).expect("evaluation succeeds");
+        let second = evaluate_compatibility(&descriptor, &consumer).expect("evaluation succeeds");
 
         assert_eq!(first, second);
 
-        assert!(
-            first.features.unsupported.contains(&feature_a)
-        );
+        assert!(first.features.unsupported.contains(&feature_a));
     }
 
     #[test]
     fn descriptor_serialization_round_trip() {
         let original = descriptor();
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialization succeeds");
+        let encoded = serde_json::to_string(&original).expect("serialization succeeds");
 
         let decoded: AiCompatibilityDescriptor =
-            serde_json::from_str(&encoded)
-                .expect("deserialization succeeds");
+            serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert_eq!(original, decoded);
 
@@ -1152,12 +885,10 @@ mod tests {
     fn consumer_profile_serialization_round_trip() {
         let original = consumer();
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialization succeeds");
+        let encoded = serde_json::to_string(&original).expect("serialization succeeds");
 
         let decoded: AiCompatibilityProfile =
-            serde_json::from_str(&encoded)
-                .expect("deserialization succeeds");
+            serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert_eq!(original, decoded);
 
@@ -1166,11 +897,8 @@ mod tests {
 
     #[test]
     fn empty_required_feature_set_is_valid() {
-        let report = evaluate_compatibility(
-            &descriptor(),
-            &consumer(),
-        )
-        .expect("evaluation succeeds");
+        let report =
+            evaluate_compatibility(&descriptor(), &consumer()).expect("evaluation succeeds");
 
         assert!(report.features.is_compatible());
     }

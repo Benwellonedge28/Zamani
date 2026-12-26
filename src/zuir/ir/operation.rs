@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -110,15 +109,10 @@ pub struct OpaqueOperationPayload {
 
 impl OpaqueOperationPayload {
     /// Construct a payload using a validated qualified encoding name.
-    pub fn new(
-        encoding: QualifiedName,
-        bytes: Vec<u8>,
-    ) -> OperationResultType<Self> {
+    pub fn new(encoding: QualifiedName, bytes: Vec<u8>) -> OperationResultType<Self> {
         encoding
             .validate()
-            .map_err(|error| {
-                OperationError::InvalidPayloadEncoding(error.to_string())
-            })?;
+            .map_err(|error| OperationError::InvalidPayloadEncoding(error.to_string()))?;
 
         Ok(Self { encoding, bytes })
     }
@@ -145,9 +139,7 @@ impl OpaqueOperationPayload {
     pub fn validate(&self) -> OperationResultType<()> {
         self.encoding
             .validate()
-            .map_err(|error| {
-                OperationError::InvalidPayloadEncoding(error.to_string())
-            })
+            .map_err(|error| OperationError::InvalidPayloadEncoding(error.to_string()))
     }
 }
 
@@ -181,18 +173,13 @@ pub enum OperationError {
     InvalidAttributeKey(String),
 
     /// An attribute value is structurally invalid.
-    InvalidAttributeValue {
-        key: String,
-        reason: String,
-    },
+    InvalidAttributeValue { key: String, reason: String },
 
     /// An opaque payload encoding name is malformed.
     InvalidPayloadEncoding(String),
 
     /// Reservation for a dynamic collection failed.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 }
 
 impl fmt::Display for OperationError {
@@ -223,10 +210,7 @@ impl fmt::Display for OperationError {
                 write!(f, "invalid opaque payload encoding: {reason}")
             }
             Self::AllocationFailure { collection } => {
-                write!(
-                    f,
-                    "unable to reserve memory for operation {collection}"
-                )
+                write!(f, "unable to reserve memory for operation {collection}")
             }
         }
     }
@@ -315,13 +299,9 @@ impl ZuirOperation {
     ///
     /// Whether an empty signature is legal for a particular operation is
     /// decided by its registered dialect schema, not by this constructor.
-    pub fn new(
-        id: OperationId,
-        name: QualifiedName,
-    ) -> OperationResultType<Self> {
-        name.validate().map_err(|error| {
-            OperationError::InvalidOperationName(error.to_string())
-        })?;
+    pub fn new(id: OperationId, name: QualifiedName) -> OperationResultType<Self> {
+        name.validate()
+            .map_err(|error| OperationError::InvalidOperationName(error.to_string()))?;
 
         Ok(Self {
             id,
@@ -366,13 +346,9 @@ impl ZuirOperation {
     /// Replace the operation name after validating its syntax.
     ///
     /// This does not check dialect registration or the new operation's schema.
-    pub fn set_name(
-        &mut self,
-        name: QualifiedName,
-    ) -> OperationResultType<()> {
-        name.validate().map_err(|error| {
-            OperationError::InvalidOperationName(error.to_string())
-        })?;
+    pub fn set_name(&mut self, name: QualifiedName) -> OperationResultType<()> {
+        name.validate()
+            .map_err(|error| OperationError::InvalidOperationName(error.to_string()))?;
 
         self.name = name;
         Ok(())
@@ -398,10 +374,7 @@ impl ZuirOperation {
     ///
     /// Call this before a large batch append when allocation failure must be
     /// reported as an ordinary error.
-    pub fn try_reserve_operands(
-        &mut self,
-        additional: usize,
-    ) -> OperationResultType<()> {
+    pub fn try_reserve_operands(&mut self, additional: usize) -> OperationResultType<()> {
         self.operands
             .try_reserve(additional)
             .map_err(|_| OperationError::AllocationFailure {
@@ -410,13 +383,10 @@ impl ZuirOperation {
     }
 
     /// Append a validated operand.
-    pub fn add_operand(
-        &mut self,
-        operand: OperationOperand,
-    ) -> OperationResultType<()> {
-        operand.validate().map_err(|error| {
-            OperationError::InvalidOperandRole(error.to_string())
-        })?;
+    pub fn add_operand(&mut self, operand: OperationOperand) -> OperationResultType<()> {
+        operand
+            .validate()
+            .map_err(|error| OperationError::InvalidOperandRole(error.to_string()))?;
 
         self.operands.push(operand);
         Ok(())
@@ -425,14 +395,11 @@ impl ZuirOperation {
     /// Replace all operands after validating every operand.
     ///
     /// The current collection remains unchanged if validation fails.
-    pub fn set_operands(
-        &mut self,
-        operands: Vec<OperationOperand>,
-    ) -> OperationResultType<()> {
+    pub fn set_operands(&mut self, operands: Vec<OperationOperand>) -> OperationResultType<()> {
         for operand in &operands {
-            operand.validate().map_err(|error| {
-                OperationError::InvalidOperandRole(error.to_string())
-            })?;
+            operand
+                .validate()
+                .map_err(|error| OperationError::InvalidOperandRole(error.to_string()))?;
         }
 
         self.operands = operands;
@@ -442,10 +409,7 @@ impl ZuirOperation {
     /// Remove an operand by index.
     ///
     /// Returns `None` when the index is out of range.
-    pub fn remove_operand(
-        &mut self,
-        index: usize,
-    ) -> Option<OperationOperand> {
+    pub fn remove_operand(&mut self, index: usize) -> Option<OperationOperand> {
         if index < self.operands.len() {
             Some(self.operands.remove(index))
         } else {
@@ -470,10 +434,7 @@ impl ZuirOperation {
     }
 
     /// Reserve additional result capacity without changing the result list.
-    pub fn try_reserve_results(
-        &mut self,
-        additional: usize,
-    ) -> OperationResultType<()> {
+    pub fn try_reserve_results(&mut self, additional: usize) -> OperationResultType<()> {
         self.results
             .try_reserve(additional)
             .map_err(|_| OperationError::AllocationFailure {
@@ -482,10 +443,7 @@ impl ZuirOperation {
     }
 
     /// Append a result if its value identity is unique within this operation.
-    pub fn add_result(
-        &mut self,
-        result: OperationValueResult,
-    ) -> OperationResultType<()> {
+    pub fn add_result(&mut self, result: OperationValueResult) -> OperationResultType<()> {
         if self
             .results
             .iter()
@@ -501,10 +459,7 @@ impl ZuirOperation {
     /// Replace all results after checking local value-identity uniqueness.
     ///
     /// The current collection remains unchanged if validation fails.
-    pub fn set_results(
-        &mut self,
-        results: Vec<OperationValueResult>,
-    ) -> OperationResultType<()> {
+    pub fn set_results(&mut self, results: Vec<OperationValueResult>) -> OperationResultType<()> {
         let mut seen = BTreeSet::new();
 
         for result in &results {
@@ -521,10 +476,7 @@ impl ZuirOperation {
     ///
     /// Removing a result may invalidate external uses. The caller must update
     /// affected IR and rerun the appropriate verifier.
-    pub fn remove_result(
-        &mut self,
-        index: usize,
-    ) -> Option<OperationValueResult> {
+    pub fn remove_result(&mut self, index: usize) -> Option<OperationValueResult> {
         if index < self.results.len() {
             Some(self.results.remove(index))
         } else {
@@ -544,10 +496,7 @@ impl ZuirOperation {
 
     /// Look up an attribute by its complete qualified key.
     #[must_use]
-    pub fn attribute(
-        &self,
-        key: &AttributeKey,
-    ) -> Option<&AttributeValue> {
+    pub fn attribute(&self, key: &AttributeKey) -> Option<&AttributeValue> {
         self.attributes.get(key)
     }
 
@@ -561,25 +510,21 @@ impl ZuirOperation {
         key: AttributeKey,
         value: AttributeValue,
     ) -> OperationResultType<Option<AttributeValue>> {
-        key.validate().map_err(|error| {
-            OperationError::InvalidAttributeKey(error.to_string())
-        })?;
+        key.validate()
+            .map_err(|error| OperationError::InvalidAttributeKey(error.to_string()))?;
 
-        value.validate().map_err(|error| {
-            OperationError::InvalidAttributeValue {
+        value
+            .validate()
+            .map_err(|error| OperationError::InvalidAttributeValue {
                 key: key.to_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         Ok(self.attributes.insert(key, value))
     }
 
     /// Remove an attribute by its complete qualified key.
-    pub fn remove_attribute(
-        &mut self,
-        key: &AttributeKey,
-    ) -> Option<AttributeValue> {
+    pub fn remove_attribute(&mut self, key: &AttributeKey) -> Option<AttributeValue> {
         self.attributes.remove(key)
     }
 
@@ -600,10 +545,7 @@ impl ZuirOperation {
     }
 
     /// Reserve additional nested-region capacity.
-    pub fn try_reserve_regions(
-        &mut self,
-        additional: usize,
-    ) -> OperationResultType<()> {
+    pub fn try_reserve_regions(&mut self, additional: usize) -> OperationResultType<()> {
         self.regions
             .try_reserve(additional)
             .map_err(|_| OperationError::AllocationFailure {
@@ -614,10 +556,7 @@ impl ZuirOperation {
     /// Add a region reference if it is not already present.
     ///
     /// This does not create the region or establish its ownership.
-    pub fn add_region(
-        &mut self,
-        region: RegionId,
-    ) -> OperationResultType<()> {
+    pub fn add_region(&mut self, region: RegionId) -> OperationResultType<()> {
         if self.regions.contains(&region) {
             return Err(OperationError::DuplicateRegion(region));
         }
@@ -630,10 +569,7 @@ impl ZuirOperation {
     ///
     /// The input order is preserved. The current list is unchanged if
     /// duplicate references are found.
-    pub fn set_regions(
-        &mut self,
-        regions: Vec<RegionId>,
-    ) -> OperationResultType<()> {
+    pub fn set_regions(&mut self, regions: Vec<RegionId>) -> OperationResultType<()> {
         let mut seen = BTreeSet::new();
 
         for region in &regions {
@@ -647,10 +583,7 @@ impl ZuirOperation {
     }
 
     /// Remove a region reference without deleting the region itself.
-    pub fn remove_region(
-        &mut self,
-        region: RegionId,
-    ) -> bool {
+    pub fn remove_region(&mut self, region: RegionId) -> bool {
         if let Some(index) = self
             .regions
             .iter()
@@ -676,13 +609,10 @@ impl ZuirOperation {
     /// Add a declared effect after validating its qualified name.
     ///
     /// Returns `true` if inserted, or `false` if it was already declared.
-    pub fn add_effect(
-        &mut self,
-        effect: QualifiedName,
-    ) -> OperationResultType<bool> {
-        effect.validate().map_err(|error| {
-            OperationError::InvalidEffectName(error.to_string())
-        })?;
+    pub fn add_effect(&mut self, effect: QualifiedName) -> OperationResultType<bool> {
+        effect
+            .validate()
+            .map_err(|error| OperationError::InvalidEffectName(error.to_string()))?;
 
         Ok(self.effects.insert(effect))
     }
@@ -690,14 +620,11 @@ impl ZuirOperation {
     /// Replace the effect set after validating every name.
     ///
     /// The existing set is unchanged if validation fails.
-    pub fn set_effects(
-        &mut self,
-        effects: BTreeSet<QualifiedName>,
-    ) -> OperationResultType<()> {
+    pub fn set_effects(&mut self, effects: BTreeSet<QualifiedName>) -> OperationResultType<()> {
         for effect in &effects {
-            effect.validate().map_err(|error| {
-                OperationError::InvalidEffectName(error.to_string())
-            })?;
+            effect
+                .validate()
+                .map_err(|error| OperationError::InvalidEffectName(error.to_string()))?;
         }
 
         self.effects = effects;
@@ -705,10 +632,7 @@ impl ZuirOperation {
     }
 
     /// Remove a declared effect.
-    pub fn remove_effect(
-        &mut self,
-        effect: &QualifiedName,
-    ) -> bool {
+    pub fn remove_effect(&mut self, effect: &QualifiedName) -> bool {
         self.effects.remove(effect)
     }
 
@@ -742,14 +666,14 @@ impl ZuirOperation {
     /// Validate every invariant that can be checked from this operation
     /// alone, without consulting the dialect registry or enclosing program.
     pub fn validate(&self) -> OperationResultType<()> {
-        self.name.validate().map_err(|error| {
-            OperationError::InvalidOperationName(error.to_string())
-        })?;
+        self.name
+            .validate()
+            .map_err(|error| OperationError::InvalidOperationName(error.to_string()))?;
 
         for operand in &self.operands {
-            operand.validate().map_err(|error| {
-                OperationError::InvalidOperandRole(error.to_string())
-            })?;
+            operand
+                .validate()
+                .map_err(|error| OperationError::InvalidOperandRole(error.to_string()))?;
         }
 
         let mut result_ids = BTreeSet::new();
@@ -769,22 +693,21 @@ impl ZuirOperation {
         }
 
         for (key, value) in &self.attributes {
-            key.validate().map_err(|error| {
-                OperationError::InvalidAttributeKey(error.to_string())
-            })?;
+            key.validate()
+                .map_err(|error| OperationError::InvalidAttributeKey(error.to_string()))?;
 
-            value.validate().map_err(|error| {
-                OperationError::InvalidAttributeValue {
+            value
+                .validate()
+                .map_err(|error| OperationError::InvalidAttributeValue {
                     key: key.to_string(),
                     reason: error.to_string(),
-                }
-            })?;
+                })?;
         }
 
         for effect in &self.effects {
-            effect.validate().map_err(|error| {
-                OperationError::InvalidEffectName(error.to_string())
-            })?;
+            effect
+                .validate()
+                .map_err(|error| OperationError::InvalidEffectName(error.to_string()))?;
         }
 
         if let Some(payload) = &self.opaque_payload {

@@ -131,11 +131,7 @@ impl StateMachineReset {
     /// Declaration resolution and compatibility with the enclosing clock
     /// domain must be checked by the semantic integration layer.
     #[must_use]
-    pub fn new(
-        signal: HdlId,
-        initial_state: HdlId,
-        mode: ResetMode,
-    ) -> Self {
+    pub fn new(signal: HdlId, initial_state: HdlId, mode: ResetMode) -> Self {
         Self {
             signal,
             initial_state,
@@ -599,9 +595,10 @@ impl StateMachineValidation {
     #[must_use]
     pub fn is_conclusive(&self) -> bool {
         self.errors.is_empty()
-            && !self.findings.iter().any(|finding| {
-                matches!(finding, StateMachineFinding::Inconclusive { .. })
-            })
+            && !self
+                .findings
+                .iter()
+                .any(|finding| matches!(finding, StateMachineFinding::Inconclusive { .. }))
     }
 
     /// Return whether any structural errors were detected.
@@ -621,9 +618,7 @@ impl StateMachineValidation {
 /// Callers must not treat a structurally clean result as proof of full HDL
 /// semantic validity.
 #[must_use]
-pub fn validate_state_machine(
-    machine: &StateMachine,
-) -> StateMachineValidation {
+pub fn validate_state_machine(machine: &StateMachine) -> StateMachineValidation {
     let mut result = StateMachineValidation::default();
 
     // The first declaration of an identity is canonical for this validation
@@ -639,20 +634,18 @@ pub fn validate_state_machine(
     }
 
     if !state_indices.contains_key(&machine.initial_state) {
-        result.errors.push(
-            StateMachineError::UndeclaredInitialState {
+        result
+            .errors
+            .push(StateMachineError::UndeclaredInitialState {
                 state: machine.initial_state.clone(),
-            },
-        );
+            });
     }
 
     if let Some(reset) = &machine.reset {
         if !state_indices.contains_key(&reset.initial_state) {
-            result.errors.push(
-                StateMachineError::UndeclaredResetState {
-                    state: reset.initial_state.clone(),
-                },
-            );
+            result.errors.push(StateMachineError::UndeclaredResetState {
+                state: reset.initial_state.clone(),
+            });
         }
     }
 
@@ -661,10 +654,8 @@ pub fn validate_state_machine(
     // Track exact structural keys without depending on NodeId ordering.
     // The key represents the declared endpoints, event label, and default
     // status. Guard expression identity is not used to prove exclusivity.
-    let mut transition_keys: BTreeMap<
-        (HdlId, HdlId, Option<String>, bool),
-        usize,
-    > = BTreeMap::new();
+    let mut transition_keys: BTreeMap<(HdlId, HdlId, Option<String>, bool), usize> =
+        BTreeMap::new();
 
     let mut defaults: BTreeMap<HdlId, usize> = BTreeMap::new();
 
@@ -673,50 +664,48 @@ pub fn validate_state_machine(
         let target_declared = state_indices.contains_key(&transition.target);
 
         if !source_declared {
-            result.errors.push(
-                StateMachineError::UndeclaredTransitionSource {
+            result
+                .errors
+                .push(StateMachineError::UndeclaredTransitionSource {
                     transition_index: index,
                     state: transition.source.clone(),
-                },
-            );
+                });
         }
 
         if !target_declared {
-            result.errors.push(
-                StateMachineError::UndeclaredTransitionTarget {
+            result
+                .errors
+                .push(StateMachineError::UndeclaredTransitionTarget {
                     transition_index: index,
                     state: transition.target.clone(),
-                },
-            );
+                });
         }
 
         if transition.is_default {
             if transition.event.is_some() {
-                result.errors.push(
-                    StateMachineError::DefaultTransitionHasEvent {
+                result
+                    .errors
+                    .push(StateMachineError::DefaultTransitionHasEvent {
                         transition_index: index,
-                    },
-                );
+                    });
             }
 
             if transition.guard.is_some() {
-                result.errors.push(
-                    StateMachineError::GuardedDefaultTransition {
+                result
+                    .errors
+                    .push(StateMachineError::GuardedDefaultTransition {
                         transition_index: index,
-                    },
-                );
+                    });
             }
 
-            if let Some(first_index) =
-                defaults.insert(transition.source.clone(), index)
-            {
-                result.errors.push(
-                    StateMachineError::MultipleDefaultTransitions {
+            if let Some(first_index) = defaults.insert(transition.source.clone(), index) {
+                result
+                    .errors
+                    .push(StateMachineError::MultipleDefaultTransitions {
                         state: transition.source.clone(),
                         first_index,
                         duplicate_index: index,
-                    },
-                );
+                    });
             }
         }
 
@@ -728,12 +717,10 @@ pub fn validate_state_machine(
         );
 
         if let Some(first_index) = transition_keys.get(&key).copied() {
-            result.errors.push(
-                StateMachineError::DuplicateTransition {
-                    first_index,
-                    duplicate_index: index,
-                },
-            );
+            result.errors.push(StateMachineError::DuplicateTransition {
+                first_index,
+                duplicate_index: index,
+            });
         } else {
             transition_keys.insert(key, index);
         }
@@ -745,26 +732,21 @@ pub fn validate_state_machine(
                 .push(transition.target.clone());
         }
 
-        if let Some(source_index) =
-            state_indices.get(&transition.source).copied()
-        {
+        if let Some(source_index) = state_indices.get(&transition.source).copied() {
             if machine.states[source_index].kind == StateKind::Terminal {
-                result.errors.push(
-                    StateMachineError::TerminalStateHasOutgoingTransition {
+                result
+                    .errors
+                    .push(StateMachineError::TerminalStateHasOutgoingTransition {
                         state: transition.source.clone(),
                         transition_index: index,
-                    },
-                );
+                    });
             }
         }
     }
 
     // Detect transitions whose guards cannot be proven mutually exclusive.
     // The analysis does not attempt to prove arbitrary expressions.
-    let mut by_source_event: BTreeMap<
-        (HdlId, Option<String>, bool),
-        Vec<usize>,
-    > = BTreeMap::new();
+    let mut by_source_event: BTreeMap<(HdlId, Option<String>, bool), Vec<usize>> = BTreeMap::new();
 
     for (index, transition) in machine.transitions.iter().enumerate() {
         by_source_event
@@ -793,20 +775,16 @@ pub fn validate_state_machine(
                 // are definitely ambiguous. Guarded alternatives remain
                 // potentially overlapping unless a semantic prover proves
                 // otherwise. This module deliberately does not do that.
-                let both_unguarded =
-                    left.guard.is_none() && right.guard.is_none();
+                let both_unguarded = left.guard.is_none() && right.guard.is_none();
 
-                if both_unguarded
-                    || left.guard.is_some()
-                    || right.guard.is_some()
-                {
-                    result.findings.push(
-                        StateMachineFinding::PotentiallyOverlappingTransitions {
+                if both_unguarded || left.guard.is_some() || right.guard.is_some() {
+                    result
+                        .findings
+                        .push(StateMachineFinding::PotentiallyOverlappingTransitions {
                             state: source.clone(),
                             first_index: left_index,
                             second_index: right_index,
-                        },
-                    );
+                        });
                 }
             }
         }
@@ -833,11 +811,9 @@ pub fn validate_state_machine(
 
         for state in &machine.states {
             if !visited.contains(&state.id) {
-                result.findings.push(
-                    StateMachineFinding::UnreachableState {
-                        state: state.id.clone(),
-                    },
-                );
+                result.findings.push(StateMachineFinding::UnreachableState {
+                    state: state.id.clone(),
+                });
             }
         }
     }
@@ -862,14 +838,7 @@ mod tests {
     }
 
     fn transition(source: &str, target: &str) -> StateTransition {
-        StateTransition::new(
-            id(source),
-            id(target),
-            None,
-            None,
-            Vec::new(),
-            false,
-        )
+        StateTransition::new(id(source), id(target), None, None, Vec::new(), false)
     }
 
     fn machine(
@@ -889,11 +858,7 @@ mod tests {
 
     #[test]
     fn accepts_a_minimal_machine() {
-        let value = machine(
-            "idle",
-            vec![state("idle", StateKind::Normal)],
-            Vec::new(),
-        );
+        let value = machine("idle", vec![state("idle", StateKind::Normal)], Vec::new());
 
         let result = validate_state_machine(&value);
 
@@ -911,10 +876,10 @@ mod tests {
 
         let result = validate_state_machine(&value);
 
-        assert!(result.errors().iter().any(|error| matches!(
-            error,
-            StateMachineError::UndeclaredInitialState { .. }
-        )));
+        assert!(result
+            .errors()
+            .iter()
+            .any(|error| matches!(error, StateMachineError::UndeclaredInitialState { .. })));
     }
 
     #[test]
@@ -930,10 +895,10 @@ mod tests {
 
         let result = validate_state_machine(&value);
 
-        assert!(result.errors().iter().any(|error| matches!(
-            error,
-            StateMachineError::DuplicateState { .. }
-        )));
+        assert!(result
+            .errors()
+            .iter()
+            .any(|error| matches!(error, StateMachineError::DuplicateState { .. })));
     }
 
     #[test]
@@ -946,14 +911,14 @@ mod tests {
 
         let result = validate_state_machine(&value);
 
-        assert!(result.errors().iter().any(|error| matches!(
-            error,
-            StateMachineError::UndeclaredTransitionSource { .. }
-        )));
-        assert!(result.errors().iter().any(|error| matches!(
-            error,
-            StateMachineError::UndeclaredTransitionTarget { .. }
-        )));
+        assert!(result
+            .errors()
+            .iter()
+            .any(|error| matches!(error, StateMachineError::UndeclaredTransitionSource { .. })));
+        assert!(result
+            .errors()
+            .iter()
+            .any(|error| matches!(error, StateMachineError::UndeclaredTransitionTarget { .. })));
     }
 
     #[test]
@@ -996,10 +961,10 @@ mod tests {
         let result = validate_state_machine(&value);
 
         assert!(result.has_no_structural_errors());
-        assert!(!result.findings().iter().any(|finding| matches!(
-            finding,
-            StateMachineFinding::UnreachableState { .. }
-        )));
+        assert!(!result
+            .findings()
+            .iter()
+            .any(|finding| matches!(finding, StateMachineFinding::UnreachableState { .. })));
     }
 
     #[test]
@@ -1029,18 +994,15 @@ mod tests {
                 state("idle", StateKind::Normal),
                 state("active", StateKind::Normal),
             ],
-            vec![
-                transition("idle", "active"),
-                transition("idle", "active"),
-            ],
+            vec![transition("idle", "active"), transition("idle", "active")],
         );
 
         let result = validate_state_machine(&value);
 
-        assert!(result.errors().iter().any(|error| matches!(
-            error,
-            StateMachineError::DuplicateTransition { .. }
-        )));
+        assert!(result
+            .errors()
+            .iter()
+            .any(|error| matches!(error, StateMachineError::DuplicateTransition { .. })));
     }
 
     #[test]
@@ -1053,31 +1015,17 @@ mod tests {
                 state("b", StateKind::Normal),
             ],
             vec![
-                StateTransition::new(
-                    id("idle"),
-                    id("a"),
-                    None,
-                    None,
-                    Vec::new(),
-                    true,
-                ),
-                StateTransition::new(
-                    id("idle"),
-                    id("b"),
-                    None,
-                    None,
-                    Vec::new(),
-                    true,
-                ),
+                StateTransition::new(id("idle"), id("a"), None, None, Vec::new(), true),
+                StateTransition::new(id("idle"), id("b"), None, None, Vec::new(), true),
             ],
         );
 
         let result = validate_state_machine(&value);
 
-        assert!(result.errors().iter().any(|error| matches!(
-            error,
-            StateMachineError::MultipleDefaultTransitions { .. }
-        )));
+        assert!(result
+            .errors()
+            .iter()
+            .any(|error| matches!(error, StateMachineError::MultipleDefaultTransitions { .. })));
     }
 
     #[test]
@@ -1115,9 +1063,9 @@ mod tests {
 
         let result = validate_state_machine(&value);
 
-        assert!(result.errors().iter().any(|error| matches!(
-            error,
-            StateMachineError::UndeclaredResetState { .. }
-        )));
+        assert!(result
+            .errors()
+            .iter()
+            .any(|error| matches!(error, StateMachineError::UndeclaredResetState { .. })));
     }
 }

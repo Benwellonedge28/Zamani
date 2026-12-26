@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -503,10 +502,7 @@ impl DependencyGraph {
     /// An unknown node is an error, rather than an empty dependency list,
     /// because confusing a missing artifact with a dependency-free artifact
     /// can produce incorrect incremental reuse.
-    pub fn prerequisites_of(
-        &self,
-        key: &DependencyKey,
-    ) -> DependencyResult<Vec<DependencyEdge>> {
+    pub fn prerequisites_of(&self, key: &DependencyKey) -> DependencyResult<Vec<DependencyEdge>> {
         let node = self
             .nodes
             .get(key)
@@ -530,10 +526,7 @@ impl DependencyGraph {
     /// Return direct dependents of a prerequisite, in deterministic order.
     ///
     /// These are the artifacts that may need invalidation if `key` changes.
-    pub fn dependents_of(
-        &self,
-        key: &DependencyKey,
-    ) -> DependencyResult<Vec<DependencyEdge>> {
+    pub fn dependents_of(&self, key: &DependencyKey) -> DependencyResult<Vec<DependencyEdge>> {
         let node = self
             .nodes
             .get(key)
@@ -558,10 +551,7 @@ impl DependencyGraph {
     ///
     /// The root is excluded from the result, even when a cycle leads back to
     /// it. Traversal order is deterministic and each node appears once.
-    pub fn dependency_closure(
-        &self,
-        root: &DependencyKey,
-    ) -> DependencyResult<Vec<DependencyKey>> {
+    pub fn dependency_closure(&self, root: &DependencyKey) -> DependencyResult<Vec<DependencyKey>> {
         self.require_node(root)?;
 
         let mut visited = BTreeSet::new();
@@ -648,14 +638,13 @@ impl DependencyGraph {
                     });
                 }
 
-                let reverse = self
-                    .nodes
-                    .get(prerequisite)
-                    .ok_or_else(|| DependencyError::InvariantViolation {
+                let reverse = self.nodes.get(prerequisite).ok_or_else(|| {
+                    DependencyError::InvariantViolation {
                         reason: format!(
                             "missing prerequisite node {prerequisite} referenced by {dependent}"
                         ),
-                    })?;
+                    }
+                })?;
 
                 match reverse.dependents.get(dependent) {
                     Some(reverse_kinds) if reverse_kinds == kinds => {}
@@ -678,14 +667,13 @@ impl DependencyGraph {
                     });
                 }
 
-                let forward = self
-                    .nodes
-                    .get(other_dependent)
-                    .ok_or_else(|| DependencyError::InvariantViolation {
+                let forward = self.nodes.get(other_dependent).ok_or_else(|| {
+                    DependencyError::InvariantViolation {
                         reason: format!(
                             "missing dependent node {other_dependent} references {dependent}"
                         ),
-                    })?;
+                    }
+                })?;
 
                 match forward.prerequisites.get(dependent) {
                     Some(forward_kinds) if forward_kinds == kinds => {}
@@ -787,19 +775,11 @@ mod tests {
         let semantic = key("semantic:main");
 
         assert!(graph
-            .add_dependency(
-                semantic.clone(),
-                source.clone(),
-                DependencyKind::Source
-            )
+            .add_dependency(semantic.clone(), source.clone(), DependencyKind::Source)
             .unwrap());
 
         assert!(!graph
-            .add_dependency(
-                semantic.clone(),
-                source.clone(),
-                DependencyKind::Source
-            )
+            .add_dependency(semantic.clone(), source.clone(), DependencyKind::Source)
             .unwrap());
 
         assert_eq!(graph.edge_count(), 1);
@@ -839,11 +819,7 @@ mod tests {
         assert_eq!(graph.edge_count(), 2);
 
         graph
-            .remove_dependency(
-                &dependent,
-                &prerequisite,
-                DependencyKind::Type,
-            )
+            .remove_dependency(&dependent, &prerequisite, DependencyKind::Type)
             .unwrap();
 
         assert_eq!(graph.edge_count(), 1);
@@ -864,11 +840,7 @@ mod tests {
         let optimized = key("optimized:a");
 
         graph
-            .add_dependency(
-                semantic.clone(),
-                source.clone(),
-                DependencyKind::Source,
-            )
+            .add_dependency(semantic.clone(), source.clone(), DependencyKind::Source)
             .unwrap();
         graph
             .add_dependency(ir.clone(), semantic.clone(), DependencyKind::Ir)
@@ -908,7 +880,10 @@ mod tests {
             .add_dependency(c.clone(), a.clone(), DependencyKind::SymbolResolution)
             .unwrap();
 
-        assert_eq!(graph.invalidation_closure(&a).unwrap(), vec![b.clone(), c.clone()]);
+        assert_eq!(
+            graph.invalidation_closure(&a).unwrap(),
+            vec![b.clone(), c.clone()]
+        );
         assert_eq!(graph.dependency_closure(&a).unwrap(), vec![b, c]);
         graph.validate().unwrap();
     }
@@ -989,9 +964,7 @@ mod tests {
             graph
                 .add_dependency(c.clone(), b.clone(), DependencyKind::Ir)
                 .unwrap();
-            graph
-                .add_dependency(b, a, DependencyKind::Source)
-                .unwrap();
+            graph.add_dependency(b, a, DependencyKind::Source).unwrap();
 
             graph
         }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -192,14 +191,12 @@ mod tests {
     #[test]
     fn unchanged_pass_does_not_invalidate_analyses() {
         let mut pass = descriptor();
-        pass.invalidated_analyses
-            .insert("core.cfg".to_owned());
+        pass.invalidated_analyses.insert("core.cfg".to_owned());
 
         let state = available(&["core.cfg", "core.dominance"]);
         let outcome = PassOutcome::unchanged();
 
-        let result =
-            compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
+        let result = compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
 
         assert!(result.is_empty());
         assert_eq!(state, available(&["core.cfg", "core.dominance"]));
@@ -208,39 +205,23 @@ mod tests {
     #[test]
     fn changed_pass_invalidates_unpreserved_available_analyses() {
         let pass = descriptor();
-        let state = available(&[
-            "core.cfg",
-            "core.dominance",
-            "core.liveness",
-        ]);
-        let outcome = PassOutcome::preserving(
-            true,
-            ["core.cfg".to_owned()],
-        );
+        let state = available(&["core.cfg", "core.dominance", "core.liveness"]);
+        let outcome = PassOutcome::preserving(true, ["core.cfg".to_owned()]);
 
-        let result =
-            compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
+        let result = compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
 
-        assert_eq!(
-            result,
-            available(&["core.dominance", "core.liveness"])
-        );
+        assert_eq!(result, available(&["core.dominance", "core.liveness"]));
     }
 
     #[test]
     fn explicit_invalidation_applies_even_if_other_analyses_are_preserved() {
         let mut pass = descriptor();
-        pass.invalidated_analyses
-            .insert("core.cfg".to_owned());
+        pass.invalidated_analyses.insert("core.cfg".to_owned());
 
         let state = available(&["core.cfg", "core.dominance"]);
-        let outcome = PassOutcome::preserving(
-            true,
-            ["core.dominance".to_owned()],
-        );
+        let outcome = PassOutcome::preserving(true, ["core.dominance".to_owned()]);
 
-        let result =
-            compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
+        let result = compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
 
         assert_eq!(result, available(&["core.cfg"]));
     }
@@ -253,8 +234,7 @@ mod tests {
         let state = available(&["core.cfg", "core.dominance"]);
         let outcome = PassOutcome::changed();
 
-        let result =
-            compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
+        let result = compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
 
         assert!(result.is_empty());
     }
@@ -262,18 +242,13 @@ mod tests {
     #[test]
     fn contradictory_descriptor_and_outcome_are_rejected() {
         let mut pass = descriptor();
-        pass.invalidated_analyses
-            .insert("core.cfg".to_owned());
+        pass.invalidated_analyses.insert("core.cfg".to_owned());
 
         let state = available(&["core.cfg", "core.dominance"]);
-        let outcome = PassOutcome::preserving(
-            true,
-            ["core.cfg".to_owned()],
-        );
+        let outcome = PassOutcome::preserving(true, ["core.cfg".to_owned()]);
 
-        let error =
-            compute_invalidated_analyses(&state, &pass, &outcome)
-                .expect_err("contradictory declarations must fail");
+        let error = compute_invalidated_analyses(&state, &pass, &outcome)
+            .expect_err("contradictory declarations must fail");
 
         assert_eq!(error.kind, PassErrorKind::InvalidConfiguration);
         assert_eq!(error.pass.as_ref(), Some(&pass.id));
@@ -286,15 +261,11 @@ mod tests {
     fn invalid_descriptor_is_rejected() {
         let mut pass = descriptor();
         pass.preserves_all_analyses = true;
-        pass.invalidated_analyses
-            .insert("core.cfg".to_owned());
+        pass.invalidated_analyses.insert("core.cfg".to_owned());
 
-        let error = compute_invalidated_analyses(
-            &available(&["core.cfg"]),
-            &pass,
-            &PassOutcome::changed(),
-        )
-        .expect_err("invalid descriptor must fail");
+        let error =
+            compute_invalidated_analyses(&available(&["core.cfg"]), &pass, &PassOutcome::changed())
+                .expect_err("invalid descriptor must fail");
 
         assert_eq!(error.kind, PassErrorKind::InvalidConfiguration);
     }
@@ -306,13 +277,9 @@ mod tests {
             .insert("core.not_computed".to_owned());
 
         let state = available(&["core.cfg"]);
-        let outcome = PassOutcome::preserving(
-            true,
-            ["core.cfg".to_owned()],
-        );
+        let outcome = PassOutcome::preserving(true, ["core.cfg".to_owned()]);
 
-        let result =
-            compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
+        let result = compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
 
         assert!(result.is_empty());
     }
@@ -323,8 +290,7 @@ mod tests {
         let state = BTreeSet::new();
         let outcome = PassOutcome::changed();
 
-        let result =
-            compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
+        let result = compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
 
         assert!(result.is_empty());
     }
@@ -340,11 +306,9 @@ mod tests {
         ]);
         let outcome = PassOutcome::changed();
 
-        let result =
-            compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
+        let result = compute_invalidated_analyses(&state, &pass, &outcome).unwrap();
 
-        let ordered: Vec<&str> =
-            result.iter().map(String::as_str).collect();
+        let ordered: Vec<&str> = result.iter().map(String::as_str).collect();
 
         assert_eq!(
             ordered,

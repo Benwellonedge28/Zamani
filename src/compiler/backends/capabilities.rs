@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -84,34 +83,21 @@ use std::error::Error;
 use std::fmt;
 
 pub use crate::backend::capabilities::{
-    CapabilityCheckResult,
-    CapabilityDescriptor,
-    CapabilityEvidence,
-    CapabilityEvidenceKind,
-    CapabilityId,
-    CapabilityOutcome,
-    CapabilityPolicy,
-    CapabilityProfile,
-    CapabilityRequirement,
-    CapabilityRequirementResult,
-    CapabilitySet,
-    CapabilityStatus,
+    CapabilityCheckResult, CapabilityDescriptor, CapabilityEvidence, CapabilityEvidenceKind,
+    CapabilityId, CapabilityOutcome, CapabilityPolicy, CapabilityProfile, CapabilityRequirement,
+    CapabilityRequirementResult, CapabilitySet, CapabilityStatus,
 };
 
 use crate::backend::registry::BackendDescriptor;
 
-use crate::compiler::backends::selection::{
-    BackendEligibility,
-    BackendEligibilityEvaluator,
-};
+use crate::compiler::backends::selection::{BackendEligibility, BackendEligibilityEvaluator};
 
 // ============================================================================
 // MODULE IDENTITY
 // ============================================================================
 
 /// Stable identity of this compiler integration module.
-pub const BACKEND_CAPABILITIES_MODULE_NAME: &str =
-    "zamani.compiler.backends.capabilities";
+pub const BACKEND_CAPABILITIES_MODULE_NAME: &str = "zamani.compiler.backends.capabilities";
 
 /// Version of the compiler-facing capability integration contract.
 pub const BACKEND_CAPABILITIES_API_VERSION: u16 = 1;
@@ -146,12 +132,12 @@ impl BackendCapabilityProfile {
 
         validate_backend_id(&backend_id)?;
 
-        profile.validate().map_err(|error| {
-            BackendCapabilityError::InvalidProfile {
+        profile
+            .validate()
+            .map_err(|error| BackendCapabilityError::InvalidProfile {
                 backend_id: backend_id.clone(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         Ok(Self {
             backend_id,
@@ -176,25 +162,20 @@ impl BackendCapabilityProfile {
     /// # Errors
     ///
     /// Returns an error when the identities differ or the profile is invalid.
-    pub fn validate_for(
-        &self,
-        backend: &BackendDescriptor,
-    ) -> Result<(), BackendCapabilityError> {
+    pub fn validate_for(&self, backend: &BackendDescriptor) -> Result<(), BackendCapabilityError> {
         if self.backend_id != backend.id {
-            return Err(
-                BackendCapabilityError::BackendIdentityMismatch {
-                    expected: backend.id.clone(),
-                    actual: self.backend_id.clone(),
-                },
-            );
+            return Err(BackendCapabilityError::BackendIdentityMismatch {
+                expected: backend.id.clone(),
+                actual: self.backend_id.clone(),
+            });
         }
 
-        self.profile.validate().map_err(|error| {
-            BackendCapabilityError::InvalidProfile {
+        self.profile
+            .validate()
+            .map_err(|error| BackendCapabilityError::InvalidProfile {
                 backend_id: self.backend_id.clone(),
                 reason: error.to_string(),
-            }
-        })
+            })
     }
 }
 
@@ -202,9 +183,7 @@ impl BackendCapabilityProfile {
 // IDENTIFIER VALIDATION
 // ============================================================================
 
-fn validate_backend_id(
-    backend_id: &str,
-) -> Result<(), BackendCapabilityError> {
+fn validate_backend_id(backend_id: &str) -> Result<(), BackendCapabilityError> {
     if backend_id.trim().is_empty() {
         return Err(BackendCapabilityError::EmptyBackendId);
     }
@@ -252,11 +231,7 @@ pub trait BackendCapabilityProfileProvider: Send + Sync {
 
 impl<F> BackendCapabilityProfileProvider for F
 where
-    F: Fn(
-            &BackendDescriptor,
-        ) -> Result<Option<BackendCapabilityProfile>, String>
-        + Send
-        + Sync,
+    F: Fn(&BackendDescriptor) -> Result<Option<BackendCapabilityProfile>, String> + Send + Sync,
 {
     fn profile_for(
         &self,
@@ -287,10 +262,7 @@ pub struct BackendCapabilityRequest {
 impl BackendCapabilityRequest {
     /// Creates a capability evaluation request.
     #[must_use]
-    pub fn new(
-        requirements: Vec<CapabilityRequirement>,
-        policy: CapabilityPolicy,
-    ) -> Self {
+    pub fn new(requirements: Vec<CapabilityRequirement>, policy: CapabilityPolicy) -> Self {
         Self {
             requirements,
             policy,
@@ -362,31 +334,20 @@ pub enum BackendCapabilityError {
 }
 
 impl fmt::Display for BackendCapabilityError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyBackendId => {
-                formatter.write_str(
-                    "backend capability profile requires a backend identifier",
-                )
+                formatter.write_str("backend capability profile requires a backend identifier")
             }
 
-            Self::InvalidBackendId {
-                backend_id,
-                reason,
-            } => {
+            Self::InvalidBackendId { backend_id, reason } => {
                 write!(
                     formatter,
                     "invalid backend identifier `{backend_id}`: {reason}"
                 )
             }
 
-            Self::BackendIdentityMismatch {
-                expected,
-                actual,
-            } => {
+            Self::BackendIdentityMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "backend identity mismatch: expected `{expected}`, \
@@ -394,10 +355,7 @@ impl fmt::Display for BackendCapabilityError {
                 )
             }
 
-            Self::InvalidProfile {
-                backend_id,
-                reason,
-            } => {
+            Self::InvalidProfile { backend_id, reason } => {
                 write!(
                     formatter,
                     "invalid capability profile for `{backend_id}`: {reason}"
@@ -433,10 +391,7 @@ impl<'a> BackendCapabilityEvaluator<'a> {
         provider: &'a dyn BackendCapabilityProfileProvider,
         request: BackendCapabilityRequest,
     ) -> Self {
-        Self {
-            provider,
-            request,
-        }
+        Self { provider, request }
     }
 
     /// Returns the immutable capability request.
@@ -462,21 +417,16 @@ impl<'a> BackendCapabilityEvaluator<'a> {
     ) -> Result<BackendEligibility, String> {
         if self.request.is_empty() {
             return Ok(BackendEligibility::Unknown {
-                reason:
-                    "no mandatory capability requirements were supplied"
-                        .to_owned(),
+                reason: "no mandatory capability requirements were supplied".to_owned(),
             });
         }
 
-        let association = self
-            .provider
-            .profile_for(backend)
-            .map_err(|reason| {
-                format!(
-                    "capability provider failed for backend `{}`: {reason}",
-                    backend.id
-                )
-            })?;
+        let association = self.provider.profile_for(backend).map_err(|reason| {
+            format!(
+                "capability provider failed for backend `{}`: {reason}",
+                backend.id
+            )
+        })?;
 
         let Some(association) = association else {
             return Ok(BackendEligibility::Unknown {
@@ -491,10 +441,9 @@ impl<'a> BackendCapabilityEvaluator<'a> {
             .validate_for(backend)
             .map_err(|error| error.to_string())?;
 
-        let result = association.profile().check(
-            self.request.requirements(),
-            self.request.policy(),
-        );
+        let result = association
+            .profile()
+            .check(self.request.requirements(), self.request.policy());
 
         classify_result(&result)
     }
@@ -562,27 +511,17 @@ impl<'a> CompleteBackendEligibilityEvaluator<'a> {
         &self,
         backend: &BackendDescriptor,
     ) -> Result<BackendEligibility, String> {
-        let capability_result =
-            self.capabilities.evaluate_capabilities(backend)?;
+        let capability_result = self.capabilities.evaluate_capabilities(backend)?;
 
-        let feasibility_result =
-            self.feasibility.evaluate_feasibility(backend)?;
+        let feasibility_result = self.feasibility.evaluate_feasibility(backend)?;
 
-        combine_eligibility(
-            capability_result,
-            feasibility_result,
-        )
+        combine_eligibility(capability_result, feasibility_result)
     }
 }
 
-impl BackendEligibilityEvaluator
-    for CompleteBackendEligibilityEvaluator<'_>
-{
+impl BackendEligibilityEvaluator for CompleteBackendEligibilityEvaluator<'_> {
     /// Evaluates complete backend eligibility.
-    fn evaluate(
-        &self,
-        backend: &BackendDescriptor,
-    ) -> Result<BackendEligibility, String> {
+    fn evaluate(&self, backend: &BackendDescriptor) -> Result<BackendEligibility, String> {
         self.evaluate_complete(backend)
     }
 }
@@ -594,22 +533,18 @@ impl BackendEligibilityEvaluator
 /// Converts the canonical capability-check result into compiler eligibility.
 ///
 /// This function does not reimplement capability matching.
-fn classify_result(
-    result: &CapabilityCheckResult,
-) -> Result<BackendEligibility, String> {
+fn classify_result(result: &CapabilityCheckResult) -> Result<BackendEligibility, String> {
     if result.is_empty() {
         return Ok(BackendEligibility::Unknown {
-            reason: "capability checker returned no evaluated requirements"
-                .to_owned(),
+            reason: "capability checker returned no evaluated requirements".to_owned(),
         });
     }
 
     if result.is_compatible() {
         return Ok(BackendEligibility::Compatible {
             rank: 0,
-            explanation:
-                "all mandatory capability requirements satisfy the active policy"
-                    .to_owned(),
+            explanation: "all mandatory capability requirements satisfy the active policy"
+                .to_owned(),
         });
     }
 
@@ -617,29 +552,21 @@ fn classify_result(
     let mut unresolved = Vec::new();
 
     for failure in result.failures() {
-        let explanation = format!(
-            "capability `{}`: {:?}",
-            failure.id(),
-            failure.outcome()
-        );
+        let explanation = format!("capability `{}`: {:?}", failure.id(), failure.outcome());
 
         match failure.outcome() {
-            CapabilityOutcome::Unavailable
-            | CapabilityOutcome::DisallowedStatus(_) => {
+            CapabilityOutcome::Unavailable | CapabilityOutcome::DisallowedStatus(_) => {
                 incompatible.push(explanation);
             }
 
-            CapabilityOutcome::Missing
-            | CapabilityOutcome::InsufficientEvidence => {
+            CapabilityOutcome::Missing | CapabilityOutcome::InsufficientEvidence => {
                 unresolved.push(explanation);
             }
 
             // Canonical outcome types are non-exhaustive.
             // Unknown future outcomes must not become Compatible.
             _ => {
-                unresolved.push(format!(
-                    "{explanation}; explicit interpretation required"
-                ));
+                unresolved.push(format!("{explanation}; explicit interpretation required"));
             }
         }
     }
@@ -657,8 +584,7 @@ fn classify_result(
     }
 
     Ok(BackendEligibility::Unknown {
-        reason: "capability compatibility could not be established"
-            .to_owned(),
+        reason: "capability compatibility could not be established".to_owned(),
     })
 }
 
@@ -674,20 +600,12 @@ fn combine_eligibility(
         (
             BackendEligibility::Incompatible { reason: left },
             BackendEligibility::Incompatible { reason: right },
-        ) => {
-            Ok(BackendEligibility::Incompatible {
-                reason: format!("{left}; {right}"),
-            })
-        }
+        ) => Ok(BackendEligibility::Incompatible {
+            reason: format!("{left}; {right}"),
+        }),
 
-        (
-            BackendEligibility::Incompatible { reason },
-            _,
-        )
-        | (
-            _,
-            BackendEligibility::Incompatible { reason },
-        ) => {
+        (BackendEligibility::Incompatible { reason }, _)
+        | (_, BackendEligibility::Incompatible { reason }) => {
             Ok(BackendEligibility::Incompatible {
                 reason: reason.clone(),
             })
@@ -696,33 +614,21 @@ fn combine_eligibility(
         (
             BackendEligibility::Unknown { reason: left },
             BackendEligibility::Unknown { reason: right },
-        ) => {
-            Ok(BackendEligibility::Unknown {
-                reason: format!("{left}; {right}"),
-            })
-        }
+        ) => Ok(BackendEligibility::Unknown {
+            reason: format!("{left}; {right}"),
+        }),
 
-        (
-            BackendEligibility::Unknown { reason },
-            _
-        )
-        | (
-            _,
-            BackendEligibility::Unknown { reason },
-        ) => {
-            Ok(BackendEligibility::Unknown {
-                reason: reason.clone(),
-            })
-        }
+        (BackendEligibility::Unknown { reason }, _)
+        | (_, BackendEligibility::Unknown { reason }) => Ok(BackendEligibility::Unknown {
+            reason: reason.clone(),
+        }),
 
         (
             BackendEligibility::Compatible {
-                explanation: left,
-                ..
+                explanation: left, ..
             },
             BackendEligibility::Compatible {
-                explanation: right,
-                ..
+                explanation: right, ..
             },
         ) => {
             Ok(BackendEligibility::Compatible {
@@ -767,12 +673,7 @@ mod tests {
 
     fn request() -> BackendCapabilityRequest {
         BackendCapabilityRequest::new(
-            vec![
-                CapabilityRequirement::from_name(
-                    "classical.integer",
-                )
-                .expect("valid requirement"),
-            ],
+            vec![CapabilityRequirement::from_name("classical.integer").expect("valid requirement")],
             CapabilityPolicy::default(),
         )
     }
@@ -785,7 +686,7 @@ mod tests {
                     &'static dyn BackendCapabilityProfileProvider,
                     BackendCapabilityRequest,
                 ) -> BackendCapabilityEvaluator<'static>,
-                BackendCapabilityEvaluator::new,
+            BackendCapabilityEvaluator::new,
         );
 
         assert_ne!(BACKEND_CAPABILITIES_API_VERSION, 0);
@@ -794,29 +695,18 @@ mod tests {
 
     #[test]
     fn rejects_empty_backend_identity() {
-        assert!(BackendCapabilityProfile::new(
-            " ",
-            profile(),
-        )
-        .is_err());
+        assert!(BackendCapabilityProfile::new(" ", profile(),).is_err());
     }
 
     #[test]
     fn rejects_control_characters_in_backend_identity() {
-        assert!(BackendCapabilityProfile::new(
-            "backend\ninvalid",
-            profile(),
-        )
-        .is_err());
+        assert!(BackendCapabilityProfile::new("backend\ninvalid", profile(),).is_err());
     }
 
     #[test]
     fn rejects_backend_identity_mismatch() {
-        let association = BackendCapabilityProfile::new(
-            "another.backend",
-            profile(),
-        )
-        .expect("association construction succeeds");
+        let association = BackendCapabilityProfile::new("another.backend", profile())
+            .expect("association construction succeeds");
 
         assert!(matches!(
             association.validate_for(&backend()),
@@ -826,25 +716,17 @@ mod tests {
 
     #[test]
     fn accepts_matching_backend_identity() {
-        let association = BackendCapabilityProfile::new(
-            "test.backend",
-            profile(),
-        )
-        .expect("association construction succeeds");
+        let association = BackendCapabilityProfile::new("test.backend", profile())
+            .expect("association construction succeeds");
 
         assert!(association.validate_for(&backend()).is_ok());
     }
 
     #[test]
     fn missing_profile_is_unknown() {
-        let provider = |_backend: &BackendDescriptor| {
-            Ok::<_, String>(None)
-        };
+        let provider = |_backend: &BackendDescriptor| Ok::<_, String>(None);
 
-        let evaluator = BackendCapabilityEvaluator::new(
-            &provider,
-            request(),
-        );
+        let evaluator = BackendCapabilityEvaluator::new(&provider, request());
 
         assert!(matches!(
             evaluator.evaluate_capabilities(&backend()),
@@ -856,18 +738,12 @@ mod tests {
     fn matching_capability_is_compatible_at_capability_level() {
         let provider = |_backend: &BackendDescriptor| {
             Ok::<_, String>(Some(
-                BackendCapabilityProfile::new(
-                    "test.backend",
-                    profile(),
-                )
-                .expect("valid association"),
+                BackendCapabilityProfile::new("test.backend", profile())
+                    .expect("valid association"),
             ))
         };
 
-        let evaluator = BackendCapabilityEvaluator::new(
-            &provider,
-            request(),
-        );
+        let evaluator = BackendCapabilityEvaluator::new(&provider, request());
 
         assert!(matches!(
             evaluator.evaluate_capabilities(&backend()),
@@ -879,20 +755,14 @@ mod tests {
     fn empty_requirement_is_unknown() {
         let provider = |_backend: &BackendDescriptor| {
             Ok::<_, String>(Some(
-                BackendCapabilityProfile::new(
-                    "test.backend",
-                    profile(),
-                )
-                .expect("valid association"),
+                BackendCapabilityProfile::new("test.backend", profile())
+                    .expect("valid association"),
             ))
         };
 
         let evaluator = BackendCapabilityEvaluator::new(
             &provider,
-            BackendCapabilityRequest::new(
-                Vec::new(),
-                CapabilityPolicy::default(),
-            ),
+            BackendCapabilityRequest::new(Vec::new(), CapabilityPolicy::default()),
         );
 
         assert!(matches!(
@@ -904,39 +774,24 @@ mod tests {
     #[test]
     fn provider_failure_is_propagated() {
         let provider = |_backend: &BackendDescriptor| {
-            Err::<Option<BackendCapabilityProfile>, _>(
-                "inventory unavailable",
-            )
+            Err::<Option<BackendCapabilityProfile>, _>("inventory unavailable")
         };
 
-        let evaluator = BackendCapabilityEvaluator::new(
-            &provider,
-            request(),
-        );
+        let evaluator = BackendCapabilityEvaluator::new(&provider, request());
 
-        assert!(
-            evaluator
-                .evaluate_capabilities(&backend())
-                .is_err()
-        );
+        assert!(evaluator.evaluate_capabilities(&backend()).is_err());
     }
 
     #[test]
     fn missing_required_capability_is_unknown() {
         let provider = |_backend: &BackendDescriptor| {
             Ok::<_, String>(Some(
-                BackendCapabilityProfile::new(
-                    "test.backend",
-                    CapabilityProfile::new("empty"),
-                )
-                .expect("valid association"),
+                BackendCapabilityProfile::new("test.backend", CapabilityProfile::new("empty"))
+                    .expect("valid association"),
             ))
         };
 
-        let evaluator = BackendCapabilityEvaluator::new(
-            &provider,
-            request(),
-        );
+        let evaluator = BackendCapabilityEvaluator::new(&provider, request());
 
         assert!(matches!(
             evaluator.evaluate_capabilities(&backend()),
@@ -962,18 +817,12 @@ mod tests {
 
         let provider = move |_backend: &BackendDescriptor| {
             Ok::<_, String>(Some(
-                BackendCapabilityProfile::new(
-                    "test.backend",
-                    unavailable.clone(),
-                )
-                .expect("valid association"),
+                BackendCapabilityProfile::new("test.backend", unavailable.clone())
+                    .expect("valid association"),
             ))
         };
 
-        let evaluator = BackendCapabilityEvaluator::new(
-            &provider,
-            request(),
-        );
+        let evaluator = BackendCapabilityEvaluator::new(&provider, request());
 
         assert!(matches!(
             evaluator.evaluate_capabilities(&backend()),
@@ -1012,25 +861,16 @@ mod tests {
     fn complete_evaluator_requires_feasibility() {
         let provider = |_backend: &BackendDescriptor| {
             Ok::<_, String>(Some(
-                BackendCapabilityProfile::new(
-                    "test.backend",
-                    profile(),
-                )
-                .expect("valid association"),
+                BackendCapabilityProfile::new("test.backend", profile())
+                    .expect("valid association"),
             ))
         };
 
-        let capabilities = BackendCapabilityEvaluator::new(
-            &provider,
-            request(),
-        );
+        let capabilities = BackendCapabilityEvaluator::new(&provider, request());
 
         let feasibility = UnknownFeasibility;
 
-        let complete = CompleteBackendEligibilityEvaluator::new(
-            &capabilities,
-            &feasibility,
-        );
+        let complete = CompleteBackendEligibilityEvaluator::new(&capabilities, &feasibility);
 
         assert!(matches!(
             complete.evaluate_complete(&backend()),
@@ -1042,25 +882,16 @@ mod tests {
     fn complete_evaluator_accepts_both_positive_results() {
         let provider = |_backend: &BackendDescriptor| {
             Ok::<_, String>(Some(
-                BackendCapabilityProfile::new(
-                    "test.backend",
-                    profile(),
-                )
-                .expect("valid association"),
+                BackendCapabilityProfile::new("test.backend", profile())
+                    .expect("valid association"),
             ))
         };
 
-        let capabilities = BackendCapabilityEvaluator::new(
-            &provider,
-            request(),
-        );
+        let capabilities = BackendCapabilityEvaluator::new(&provider, request());
 
         let feasibility = Feasible;
 
-        let complete = CompleteBackendEligibilityEvaluator::new(
-            &capabilities,
-            &feasibility,
-        );
+        let complete = CompleteBackendEligibilityEvaluator::new(&capabilities, &feasibility);
 
         assert!(matches!(
             complete.evaluate_complete(&backend()),
@@ -1081,9 +912,6 @@ mod tests {
         )
         .expect("composition succeeds");
 
-        assert!(matches!(
-            result,
-            BackendEligibility::Incompatible { .. }
-        ));
+        assert!(matches!(result, BackendEligibility::Incompatible { .. }));
     }
 }

@@ -319,10 +319,7 @@ impl fmt::Display for QubitUseError {
                 )
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                qubit_count,
-            } => {
+            Self::QubitOutOfRange { qubit, qubit_count } => {
                 write!(
                     formatter,
                     "logical qubit {qubit} is outside circuit namespace \
@@ -358,11 +355,7 @@ pub struct QubitUsage {
 }
 
 impl QubitUsage {
-    fn new(
-        qubit: QubitId,
-        operation: OperationIndex,
-        gate: &Gate,
-    ) -> Result<Self, QubitUseError> {
+    fn new(qubit: QubitId, operation: OperationIndex, gate: &Gate) -> Result<Self, QubitUseError> {
         let mut usage = Self {
             qubit,
             first_use: operation,
@@ -380,11 +373,7 @@ impl QubitUsage {
         Ok(usage)
     }
 
-    fn record(
-        &mut self,
-        operation: OperationIndex,
-        gate: &Gate,
-    ) -> Result<(), QubitUseError> {
+    fn record(&mut self, operation: OperationIndex, gate: &Gate) -> Result<(), QubitUseError> {
         if operation < self.first_use {
             self.first_use = operation;
         }
@@ -393,56 +382,54 @@ impl QubitUsage {
             self.last_use = operation;
         }
 
-        self.use_count = self
-            .use_count
-            .checked_add(1)
-            .ok_or(QubitUseError::ArithmeticOverflow {
-                calculation: "per-qubit use count",
-            })?;
-
-        if gate.is_unitary() {
-            self.unitary_use_count = self
-                .unitary_use_count
+        self.use_count =
+            self.use_count
                 .checked_add(1)
                 .ok_or(QubitUseError::ArithmeticOverflow {
-                    calculation: "per-qubit unitary-use count",
+                    calculation: "per-qubit use count",
                 })?;
+
+        if gate.is_unitary() {
+            self.unitary_use_count =
+                self.unitary_use_count
+                    .checked_add(1)
+                    .ok_or(QubitUseError::ArithmeticOverflow {
+                        calculation: "per-qubit unitary-use count",
+                    })?;
         }
 
         if gate.is_measurement() {
-            self.measurement_use_count = self
-                .measurement_use_count
-                .checked_add(1)
-                .ok_or(QubitUseError::ArithmeticOverflow {
+            self.measurement_use_count = self.measurement_use_count.checked_add(1).ok_or(
+                QubitUseError::ArithmeticOverflow {
                     calculation: "per-qubit measurement-use count",
-                })?;
+                },
+            )?;
         }
 
         if gate.is_reset() {
-            self.reset_use_count = self
-                .reset_use_count
-                .checked_add(1)
-                .ok_or(QubitUseError::ArithmeticOverflow {
-                    calculation: "per-qubit reset-use count",
-                })?;
+            self.reset_use_count =
+                self.reset_use_count
+                    .checked_add(1)
+                    .ok_or(QubitUseError::ArithmeticOverflow {
+                        calculation: "per-qubit reset-use count",
+                    })?;
         }
 
         if gate.is_barrier() {
-            self.barrier_use_count = self
-                .barrier_use_count
-                .checked_add(1)
-                .ok_or(QubitUseError::ArithmeticOverflow {
-                    calculation: "per-qubit barrier-use count",
-                })?;
+            self.barrier_use_count =
+                self.barrier_use_count
+                    .checked_add(1)
+                    .ok_or(QubitUseError::ArithmeticOverflow {
+                        calculation: "per-qubit barrier-use count",
+                    })?;
         }
 
         if gate.qubits().len() > 1 {
-            self.multi_qubit_use_count = self
-                .multi_qubit_use_count
-                .checked_add(1)
-                .ok_or(QubitUseError::ArithmeticOverflow {
+            self.multi_qubit_use_count = self.multi_qubit_use_count.checked_add(1).ok_or(
+                QubitUseError::ArithmeticOverflow {
                     calculation: "per-qubit multi-qubit-use count",
-                })?;
+                },
+            )?;
         }
 
         Ok(())
@@ -577,21 +564,13 @@ struct MutableQubitUsage {
 }
 
 impl MutableQubitUsage {
-    fn new(
-        qubit: QubitId,
-        operation: OperationIndex,
-        gate: &Gate,
-    ) -> Result<Self, QubitUseError> {
+    fn new(qubit: QubitId, operation: OperationIndex, gate: &Gate) -> Result<Self, QubitUseError> {
         Ok(Self {
             usage: QubitUsage::new(qubit, operation, gate)?,
         })
     }
 
-    fn record(
-        &mut self,
-        operation: OperationIndex,
-        gate: &Gate,
-    ) -> Result<(), QubitUseError> {
+    fn record(&mut self, operation: OperationIndex, gate: &Gate) -> Result<(), QubitUseError> {
         self.usage.record(operation, gate)
     }
 
@@ -637,9 +616,7 @@ impl QubitUseAnalysis {
     /// - `N` = number of operations;
     /// - `A` = total qubit operands;
     /// - `K` = distinct qubits used.
-    pub fn analyze(
-        circuit: &QuantumCircuit,
-    ) -> Result<Self, QubitUseError> {
+    pub fn analyze(circuit: &QuantumCircuit) -> Result<Self, QubitUseError> {
         circuit
             .validate()
             .map_err(|error| QubitUseError::InvalidCircuit {
@@ -659,15 +636,12 @@ impl QubitUseAnalysis {
     /// This method is safe Rust and does not bypass memory safety. It merely
     /// avoids duplicate semantic validation work.
     #[must_use = "analysis results should not be silently discarded"]
-    pub fn analyze_validated(
-        circuit: &QuantumCircuit,
-    ) -> Result<Self, QubitUseError> {
+    pub fn analyze_validated(circuit: &QuantumCircuit) -> Result<Self, QubitUseError> {
         let declared_qubits = circuit.num_qubits();
         let operations = circuit.operations();
         let operation_count = operations.len();
 
-        let mut records: HashMap<QubitId, MutableQubitUsage> =
-            HashMap::new();
+        let mut records: HashMap<QubitId, MutableQubitUsage> = HashMap::new();
 
         let mut total_operand_uses = 0usize;
         let mut total_unitary_operand_uses = 0usize;
@@ -679,11 +653,11 @@ impl QubitUseAnalysis {
         for (operation_index, gate) in operations.iter().enumerate() {
             let operand_count = gate.qubits().len();
 
-            total_operand_uses = total_operand_uses
-                .checked_add(operand_count)
-                .ok_or(QubitUseError::ArithmeticOverflow {
+            total_operand_uses = total_operand_uses.checked_add(operand_count).ok_or(
+                QubitUseError::ArithmeticOverflow {
                     calculation: "total qubit operand uses",
-                })?;
+                },
+            )?;
 
             if gate.is_unitary() {
                 total_unitary_operand_uses = total_unitary_operand_uses
@@ -694,12 +668,11 @@ impl QubitUseAnalysis {
             }
 
             if gate.is_measurement() {
-                total_measurement_operand_uses =
-                    total_measurement_operand_uses
-                        .checked_add(operand_count)
-                        .ok_or(QubitUseError::ArithmeticOverflow {
-                            calculation: "total measurement operand uses",
-                        })?;
+                total_measurement_operand_uses = total_measurement_operand_uses
+                    .checked_add(operand_count)
+                    .ok_or(QubitUseError::ArithmeticOverflow {
+                        calculation: "total measurement operand uses",
+                    })?;
             }
 
             if gate.is_reset() {
@@ -719,12 +692,11 @@ impl QubitUseAnalysis {
             }
 
             if operand_count > 1 {
-                total_multi_qubit_operand_uses =
-                    total_multi_qubit_operand_uses
-                        .checked_add(operand_count)
-                        .ok_or(QubitUseError::ArithmeticOverflow {
-                            calculation: "total multi-qubit operand uses",
-                        })?;
+                total_multi_qubit_operand_uses = total_multi_qubit_operand_uses
+                    .checked_add(operand_count)
+                    .ok_or(QubitUseError::ArithmeticOverflow {
+                        calculation: "total multi-qubit operand uses",
+                    })?;
             }
 
             for &qubit in gate.qubits() {
@@ -741,14 +713,8 @@ impl QubitUseAnalysis {
                     }
 
                     None => {
-                        records.insert(
-                            qubit,
-                            MutableQubitUsage::new(
-                                qubit,
-                                operation_index,
-                                gate,
-                            )?,
-                        );
+                        records
+                            .insert(qubit, MutableQubitUsage::new(qubit, operation_index, gate)?);
                     }
                 }
             }
@@ -799,8 +765,7 @@ impl QubitUseAnalysis {
     /// therefore O(1) after analysis.
     #[must_use]
     pub fn unused_qubit_count(&self) -> usize {
-        self.declared_qubits
-            .saturating_sub(self.used_qubits.len())
+        self.declared_qubits.saturating_sub(self.used_qubits.len())
     }
 
     /// Returns the total number of logical-qubit operand occurrences.
@@ -879,38 +844,27 @@ impl QubitUseAnalysis {
 
     /// Returns the first operation using a logical qubit.
     #[must_use]
-    pub fn first_use(
-        &self,
-        qubit: QubitId,
-    ) -> Option<OperationIndex> {
+    pub fn first_use(&self, qubit: QubitId) -> Option<OperationIndex> {
         self.usage(qubit).map(QubitUsage::first_use)
     }
 
     /// Returns the last operation using a logical qubit.
     #[must_use]
-    pub fn last_use(
-        &self,
-        qubit: QubitId,
-    ) -> Option<OperationIndex> {
+    pub fn last_use(&self, qubit: QubitId) -> Option<OperationIndex> {
         self.usage(qubit).map(QubitUsage::last_use)
     }
 
     /// Returns the number of uses of a logical qubit.
     #[must_use]
     pub fn use_count(&self, qubit: QubitId) -> usize {
-        self.usage(qubit)
-            .map(QubitUsage::use_count)
-            .unwrap_or(0)
+        self.usage(qubit).map(QubitUsage::use_count).unwrap_or(0)
     }
 
     /// Returns the inclusive logical-use interval of a qubit.
     ///
     /// Returns `None` when the qubit is unused.
     #[must_use]
-    pub fn interval(
-        &self,
-        qubit: QubitId,
-    ) -> Option<std::ops::RangeInclusive<OperationIndex>> {
+    pub fn interval(&self, qubit: QubitId) -> Option<std::ops::RangeInclusive<OperationIndex>> {
         self.usage(qubit).map(QubitUsage::interval)
     }
 
@@ -920,9 +874,7 @@ impl QubitUseAnalysis {
     pub fn multi_qubit_participant_count(&self) -> usize {
         self.used_qubits
             .iter()
-            .filter(|usage| {
-                usage.participates_in_multi_qubit_operation()
-            })
+            .filter(|usage| usage.participates_in_multi_qubit_operation())
             .count()
     }
 
@@ -971,19 +923,14 @@ impl QubitUseAnalysis {
     /// Ties are resolved deterministically in ascending `QubitId` order.
     #[must_use]
     pub fn most_used_qubit(&self) -> Option<QubitUsage> {
-        self.used_qubits
-            .iter()
-            .copied()
-            .max_by(|left, right| {
-                left.use_count()
-                    .cmp(&right.use_count())
-                    .then_with(|| {
-                        // Reverse the identifier comparison because `max_by`
-                        // is being used while we want the smallest identifier
-                        // to win a tie.
-                        right.qubit().cmp(&left.qubit())
-                    })
+        self.used_qubits.iter().copied().max_by(|left, right| {
+            left.use_count().cmp(&right.use_count()).then_with(|| {
+                // Reverse the identifier comparison because `max_by`
+                // is being used while we want the smallest identifier
+                // to win a tie.
+                right.qubit().cmp(&left.qubit())
             })
+        })
     }
 
     /// Returns the number of unused logical qubits without allocating them.
@@ -1122,9 +1069,7 @@ impl QubitUseSummary {
 /// This is the preferred simple API for callers that do not need to construct
 /// the analysis type explicitly.
 #[must_use = "qubit-use analysis results should not be silently discarded"]
-pub fn analyze_qubit_use(
-    circuit: &QuantumCircuit,
-) -> Result<QubitUseAnalysis, QubitUseError> {
+pub fn analyze_qubit_use(circuit: &QuantumCircuit) -> Result<QubitUseAnalysis, QubitUseError> {
     QubitUseAnalysis::analyze(circuit)
 }
 
@@ -1139,32 +1084,19 @@ mod tests {
     use crate::quantum::ir::gate::GateKind;
     use crate::quantum::ir::parameter::Parameter;
 
-    fn circuit_with_qubits(
-        qubits: usize,
-    ) -> QuantumCircuit {
+    fn circuit_with_qubits(qubits: usize) -> QuantumCircuit {
         QuantumCircuit::new(qubits, 0).expect("valid test circuit")
     }
 
-    fn append_gate(
-        circuit: &mut QuantumCircuit,
-        kind: GateKind,
-        qubits: &[usize],
-    ) {
-        let operands = qubits
-            .iter()
-            .copied()
-            .map(QubitId::new)
-            .collect::<Vec<_>>();
+    fn append_gate(circuit: &mut QuantumCircuit, kind: GateKind, qubits: &[usize]) {
+        let operands = qubits.iter().copied().map(QubitId::new).collect::<Vec<_>>();
 
         let parameters = match kind.parameter_count() {
             0 => Vec::new(),
 
             1 => vec![Parameter::Constant(0.0)],
 
-            2 => vec![
-                Parameter::Constant(0.0),
-                Parameter::Constant(0.0),
-            ],
+            2 => vec![Parameter::Constant(0.0), Parameter::Constant(0.0)],
 
             3 => vec![
                 Parameter::Constant(0.0),
@@ -1172,40 +1104,28 @@ mod tests {
                 Parameter::Constant(0.0),
             ],
 
-            count => panic!(
-                "test helper does not support {count} parameters"
-            ),
+            count => panic!("test helper does not support {count} parameters"),
         };
 
-        let classical_target =
-            if kind.requires_classical_target() {
-                Some(0)
-            } else {
-                None
-            };
+        let classical_target = if kind.requires_classical_target() {
+            Some(0)
+        } else {
+            None
+        };
 
         let measurement = None;
 
-        let gate = Gate::new(
-            kind,
-            operands,
-            parameters,
-            classical_target,
-            measurement,
-        )
-        .expect("valid test gate");
+        let gate = Gate::new(kind, operands, parameters, classical_target, measurement)
+            .expect("valid test gate");
 
-        circuit
-            .push_gate(gate)
-            .expect("valid gate insertion");
+        circuit.push_gate(gate).expect("valid gate insertion");
     }
 
     #[test]
     fn empty_circuit_has_no_qubit_uses() {
         let circuit = circuit_with_qubits(8);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
         assert_eq!(analysis.declared_qubits(), 8);
         assert_eq!(analysis.operation_count(), 0);
@@ -1222,12 +1142,9 @@ mod tests {
 
         append_gate(&mut circuit, GateKind::H, &[2]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
-        let usage = analysis
-            .usage(QubitId::new(2))
-            .expect("qubit must be used");
+        let usage = analysis.usage(QubitId::new(2)).expect("qubit must be used");
 
         assert_eq!(usage.first_use(), 0);
         assert_eq!(usage.last_use(), 0);
@@ -1249,12 +1166,9 @@ mod tests {
         append_gate(&mut circuit, GateKind::Z, &[0]);
         append_gate(&mut circuit, GateKind::H, &[0]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
-        let usage = analysis
-            .usage(QubitId::new(0))
-            .expect("qubit must be used");
+        let usage = analysis.usage(QubitId::new(0)).expect("qubit must be used");
 
         assert_eq!(usage.first_use(), 0);
         assert_eq!(usage.last_use(), 3);
@@ -1269,19 +1183,14 @@ mod tests {
 
         append_gate(&mut circuit, GateKind::CX, &[0, 2]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
         assert_eq!(analysis.total_operand_uses(), 2);
         assert_eq!(analysis.total_multi_qubit_operand_uses(), 2);
 
-        let first = analysis
-            .usage(QubitId::new(0))
-            .expect("q0 used");
+        let first = analysis.usage(QubitId::new(0)).expect("q0 used");
 
-        let second = analysis
-            .usage(QubitId::new(2))
-            .expect("q2 used");
+        let second = analysis.usage(QubitId::new(2)).expect("q2 used");
 
         assert_eq!(first.use_count(), 1);
         assert_eq!(second.use_count(), 1);
@@ -1295,12 +1204,9 @@ mod tests {
 
         append_gate(&mut circuit, GateKind::Measure, &[0]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
-        let usage = analysis
-            .usage(QubitId::new(0))
-            .expect("q0 used");
+        let usage = analysis.usage(QubitId::new(0)).expect("q0 used");
 
         assert_eq!(usage.use_count(), 1);
         assert_eq!(usage.measurement_use_count(), 1);
@@ -1314,12 +1220,9 @@ mod tests {
 
         append_gate(&mut circuit, GateKind::Reset, &[0]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
-        let usage = analysis
-            .usage(QubitId::new(0))
-            .expect("q0 used");
+        let usage = analysis.usage(QubitId::new(0)).expect("q0 used");
 
         assert_eq!(usage.use_count(), 1);
         assert_eq!(usage.reset_use_count(), 1);
@@ -1331,14 +1234,9 @@ mod tests {
     fn barrier_uses_all_its_operands() {
         let mut circuit = circuit_with_qubits(4);
 
-        append_gate(
-            &mut circuit,
-            GateKind::Barrier,
-            &[0, 1, 3],
-        );
+        append_gate(&mut circuit, GateKind::Barrier, &[0, 1, 3]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
         assert_eq!(analysis.total_operand_uses(), 3);
         assert_eq!(analysis.total_barrier_operand_uses(), 3);
@@ -1377,8 +1275,7 @@ mod tests {
         append_gate(&mut circuit, GateKind::X, &[5]);
         append_gate(&mut circuit, GateKind::X, &[0]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
         let ids = analysis
             .used_qubits()
@@ -1403,16 +1300,12 @@ mod tests {
 
         append_gate(&mut circuit, GateKind::H, &[999_999]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
         assert_eq!(analysis.declared_qubits(), 1_000_000);
         assert_eq!(analysis.used_qubit_count(), 1);
         assert_eq!(analysis.unused_qubit_count(), 999_999);
-        assert_eq!(
-            analysis.first_used_qubit(),
-            Some(QubitId::new(999_999))
-        );
+        assert_eq!(analysis.first_used_qubit(), Some(QubitId::new(999_999)));
     }
 
     #[test]
@@ -1422,8 +1315,7 @@ mod tests {
         append_gate(&mut circuit, GateKind::X, &[0]);
         append_gate(&mut circuit, GateKind::X, &[2]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
         assert_eq!(analysis.used_qubit_count(), 2);
         assert_eq!(analysis.unused_qubit_count(), 2);
@@ -1454,8 +1346,7 @@ mod tests {
 
         append_gate(&mut circuit, GateKind::CX, &[0, 1]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
         let summary = analysis.summary();
 
@@ -1474,18 +1365,11 @@ mod tests {
         append_gate(&mut circuit, GateKind::X, &[3]);
         append_gate(&mut circuit, GateKind::X, &[1]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
-        assert_eq!(
-            analysis.first_used_qubit(),
-            Some(QubitId::new(1))
-        );
+        assert_eq!(analysis.first_used_qubit(), Some(QubitId::new(1)));
 
-        assert_eq!(
-            analysis.last_used_qubit(),
-            Some(QubitId::new(3))
-        );
+        assert_eq!(analysis.last_used_qubit(), Some(QubitId::new(3)));
     }
 
     #[test]
@@ -1497,12 +1381,9 @@ mod tests {
         append_gate(&mut circuit, GateKind::H, &[2]);
         append_gate(&mut circuit, GateKind::H, &[1]);
 
-        let analysis =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let analysis = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
-        let most_used = analysis
-            .most_used_qubit()
-            .expect("at least one used qubit");
+        let most_used = analysis.most_used_qubit().expect("at least one used qubit");
 
         assert_eq!(most_used.qubit(), QubitId::new(1));
         assert_eq!(most_used.use_count(), 2);
@@ -1515,12 +1396,9 @@ mod tests {
         append_gate(&mut circuit, GateKind::H, &[0]);
         append_gate(&mut circuit, GateKind::CX, &[0, 1]);
 
-        let normal =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let normal = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
-        let validated =
-            QubitUseAnalysis::analyze_validated(&circuit)
-                .expect("analysis");
+        let validated = QubitUseAnalysis::analyze_validated(&circuit).expect("analysis");
 
         assert_eq!(normal, validated);
     }
@@ -1531,11 +1409,9 @@ mod tests {
 
         append_gate(&mut circuit, GateKind::X, &[1]);
 
-        let direct =
-            QubitUseAnalysis::analyze(&circuit).expect("analysis");
+        let direct = QubitUseAnalysis::analyze(&circuit).expect("analysis");
 
-        let convenience =
-            analyze_qubit_use(&circuit).expect("analysis");
+        let convenience = analyze_qubit_use(&circuit).expect("analysis");
 
         assert_eq!(direct, convenience);
     }

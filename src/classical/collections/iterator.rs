@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -192,12 +191,12 @@ pub trait ClassicalIteratorExt: Iterator {
 
         let mut collected = Vec::new();
 
-        collected
-            .try_reserve(lower_bound)
-            .map_err(|_| ClassicalIteratorError::AllocationFailed {
+        collected.try_reserve(lower_bound).map_err(|_| {
+            ClassicalIteratorError::AllocationFailed {
                 requested_additional: lower_bound,
                 items_collected: 0,
-            })?;
+            }
+        })?;
 
         for item in iterator.by_ref() {
             collected
@@ -224,9 +223,7 @@ impl<I> ClassicalIteratorExt for I where I: Iterator {}
 /// surrounding scope is undesirable.
 ///
 /// See [`ClassicalIteratorExt::try_collect_vec`] for full failure semantics.
-pub fn try_collect_vec<I>(
-    iterator: I,
-) -> Result<Vec<I::Item>, ClassicalIteratorError>
+pub fn try_collect_vec<I>(iterator: I) -> Result<Vec<I::Item>, ClassicalIteratorError>
 where
     I: IntoIterator,
 {
@@ -290,8 +287,7 @@ mod tests {
 
     #[test]
     fn free_function_uses_the_same_contract() {
-        let result = try_collect_vec(["a", "b", "c"])
-            .expect("collection should succeed");
+        let result = try_collect_vec(["a", "b", "c"]).expect("collection should succeed");
 
         assert_eq!(result, vec!["a", "b", "c"]);
     }

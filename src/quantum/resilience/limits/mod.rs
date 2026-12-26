@@ -463,12 +463,7 @@ pub mod validation;
 // Avoiding `pub use limits::*` is deliberate: future additions to child
 // modules must not accidentally become part of the root resilience-limits API.
 
-pub use limits::{
-    Limit,
-    LimitSet,
-    LimitViolation,
-    ResourceKind,
-};
+pub use limits::{Limit, LimitSet, LimitViolation, ResourceKind};
 
 // ============================================================================
 // Prelude
@@ -488,12 +483,7 @@ pub use limits::{
 
 /// Minimal stable import surface for common resilience-limit operations.
 pub mod prelude {
-    pub use super::{
-        Limit,
-        LimitSet,
-        LimitViolation,
-        ResourceKind,
-    };
+    pub use super::{Limit, LimitSet, LimitViolation, ResourceKind};
 }
 
 // ============================================================================

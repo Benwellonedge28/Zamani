@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -54,13 +53,8 @@
 //! compatibility implementation and all assertions pass.
 
 use crate::classical::compatibility::{
-    assess_compatibility,
-    CompatibilityDescriptor,
-    CompatibilityDescriptorError,
-    CompatibilityIssueCode,
-    CompatibilityProfile,
-    CompatibilityStatus,
-    CompatibilityVersion,
+    assess_compatibility, CompatibilityDescriptor, CompatibilityDescriptorError,
+    CompatibilityIssueCode, CompatibilityProfile, CompatibilityStatus, CompatibilityVersion,
 };
 
 fn version(major: u64, minor: u64, patch: u64) -> CompatibilityVersion {
@@ -126,20 +120,9 @@ fn equal_contracts_and_supported_features_are_compatible() {
 
 #[test]
 fn older_minor_versions_are_supported_by_newer_minor_versions() {
-    let artifact = descriptor(
-        "classical.ir",
-        version(2, 3, 9),
-        version(4, 1, 7),
-        &[],
-        &[],
-    );
+    let artifact = descriptor("classical.ir", version(2, 3, 9), version(4, 1, 7), &[], &[]);
 
-    let consumer = profile(
-        "classical.ir",
-        version(2, 5, 0),
-        version(4, 2, 0),
-        &[],
-    );
+    let consumer = profile("classical.ir", version(2, 5, 0), version(4, 2, 0), &[]);
 
     assert!(assess_compatibility(&artifact, &consumer).is_compatible());
 }
@@ -154,51 +137,30 @@ fn patch_versions_do_not_change_compatibility_under_the_declared_policy() {
         &[],
     );
 
-    let consumer = profile(
-        "classical.ir",
-        version(1, 3, 0),
-        version(2, 4, 0),
-        &[],
-    );
+    let consumer = profile("classical.ir", version(1, 3, 0), version(2, 4, 0), &[]);
 
     assert!(assess_compatibility(&artifact, &consumer).is_compatible());
 }
 
 #[test]
 fn contract_major_mismatch_is_blocking() {
-    let artifact = descriptor(
-        "classical.ir",
-        version(1, 0, 0),
-        version(1, 0, 0),
-        &[],
-        &[],
-    );
+    let artifact = descriptor("classical.ir", version(1, 0, 0), version(1, 0, 0), &[], &[]);
 
-    let consumer = profile(
-        "classical.ir",
-        version(2, 0, 0),
-        version(1, 0, 0),
-        &[],
-    );
+    let consumer = profile("classical.ir", version(2, 0, 0), version(1, 0, 0), &[]);
 
     let report = assess_compatibility(&artifact, &consumer);
 
     assert_eq!(report.status(), CompatibilityStatus::Incompatible);
     assert!(report.has_blocking_issues());
-    assert!(report.issues().iter().any(|issue| {
-        issue.code() == CompatibilityIssueCode::ContractMajorMismatch
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .any(|issue| { issue.code() == CompatibilityIssueCode::ContractMajorMismatch }));
 }
 
 #[test]
 fn newer_contract_minor_version_is_rejected() {
-    let artifact = descriptor(
-        "classical.ir",
-        version(1, 8, 0),
-        version(1, 0, 0),
-        &[],
-        &[],
-    );
+    let artifact = descriptor("classical.ir", version(1, 8, 0), version(1, 0, 0), &[], &[]);
 
     let consumer = profile(
         "classical.ir",
@@ -210,84 +172,55 @@ fn newer_contract_minor_version_is_rejected() {
     let report = assess_compatibility(&artifact, &consumer);
 
     assert!(!report.is_compatible());
-    assert!(report.issues().iter().any(|issue| {
-        issue.code() == CompatibilityIssueCode::ContractVersionTooNew
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .any(|issue| { issue.code() == CompatibilityIssueCode::ContractVersionTooNew }));
 }
 
 #[test]
 fn semantic_major_mismatch_is_blocking() {
-    let artifact = descriptor(
-        "classical.ir",
-        version(1, 0, 0),
-        version(2, 0, 0),
-        &[],
-        &[],
-    );
+    let artifact = descriptor("classical.ir", version(1, 0, 0), version(2, 0, 0), &[], &[]);
 
-    let consumer = profile(
-        "classical.ir",
-        version(1, 0, 0),
-        version(3, 0, 0),
-        &[],
-    );
+    let consumer = profile("classical.ir", version(1, 0, 0), version(3, 0, 0), &[]);
 
     let report = assess_compatibility(&artifact, &consumer);
 
     assert_eq!(report.status(), CompatibilityStatus::Incompatible);
-    assert!(report.issues().iter().any(|issue| {
-        issue.code() == CompatibilityIssueCode::SemanticMajorMismatch
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .any(|issue| { issue.code() == CompatibilityIssueCode::SemanticMajorMismatch }));
 }
 
 #[test]
 fn newer_semantic_minor_version_is_rejected() {
-    let artifact = descriptor(
-        "classical.ir",
-        version(1, 0, 0),
-        version(1, 9, 0),
-        &[],
-        &[],
-    );
+    let artifact = descriptor("classical.ir", version(1, 0, 0), version(1, 9, 0), &[], &[]);
 
-    let consumer = profile(
-        "classical.ir",
-        version(1, 0, 0),
-        version(1, 8, 0),
-        &[],
-    );
+    let consumer = profile("classical.ir", version(1, 0, 0), version(1, 8, 0), &[]);
 
     let report = assess_compatibility(&artifact, &consumer);
 
     assert!(!report.is_compatible());
-    assert!(report.issues().iter().any(|issue| {
-        issue.code() == CompatibilityIssueCode::SemanticVersionTooNew
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .any(|issue| { issue.code() == CompatibilityIssueCode::SemanticVersionTooNew }));
 }
 
 #[test]
 fn different_domains_are_incompatible() {
-    let artifact = descriptor(
-        "classical.ir",
-        version(1, 0, 0),
-        version(1, 0, 0),
-        &[],
-        &[],
-    );
+    let artifact = descriptor("classical.ir", version(1, 0, 0), version(1, 0, 0), &[], &[]);
 
-    let consumer = profile(
-        "classical.runtime",
-        version(1, 0, 0),
-        version(1, 0, 0),
-        &[],
-    );
+    let consumer = profile("classical.runtime", version(1, 0, 0), version(1, 0, 0), &[]);
 
     let report = assess_compatibility(&artifact, &consumer);
 
     assert_eq!(report.status(), CompatibilityStatus::Incompatible);
-    assert!(report.issues().iter().any(|issue| {
-        issue.code() == CompatibilityIssueCode::DomainMismatch
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .any(|issue| { issue.code() == CompatibilityIssueCode::DomainMismatch }));
 }
 
 #[test]
@@ -300,12 +233,7 @@ fn missing_required_feature_is_never_silently_accepted() {
         &[],
     );
 
-    let consumer = profile(
-        "classical.ir",
-        version(1, 0, 0),
-        version(1, 0, 0),
-        &[],
-    );
+    let consumer = profile("classical.ir", version(1, 0, 0), version(1, 0, 0), &[]);
 
     let report = assess_compatibility(&artifact, &consumer);
 
@@ -316,19 +244,14 @@ fn missing_required_feature_is_never_silently_accepted() {
     let issue = report
         .issues()
         .iter()
-        .find(|issue| {
-            issue.code() == CompatibilityIssueCode::MissingRequiredFeature
-        })
+        .find(|issue| issue.code() == CompatibilityIssueCode::MissingRequiredFeature)
         .expect("missing required feature must be reported");
 
     assert_eq!(
         issue.code().as_str(),
         "classical.compatibility.missing_required_feature"
     );
-    assert_eq!(
-        issue.subject(),
-        "classical.numeric.arbitrary_precision"
-    );
+    assert_eq!(issue.subject(), "classical.numeric.arbitrary_precision");
 }
 
 #[test]
@@ -341,19 +264,11 @@ fn missing_optional_feature_produces_a_warning() {
         &["classical.numeric.fast-math"],
     );
 
-    let consumer = profile(
-        "classical.ir",
-        version(1, 0, 0),
-        version(1, 0, 0),
-        &[],
-    );
+    let consumer = profile("classical.ir", version(1, 0, 0), version(1, 0, 0), &[]);
 
     let report = assess_compatibility(&artifact, &consumer);
 
-    assert_eq!(
-        report.status(),
-        CompatibilityStatus::CompatibleWithWarnings
-    );
+    assert_eq!(report.status(), CompatibilityStatus::CompatibleWithWarnings);
     assert!(report.is_compatible());
     assert!(!report.has_blocking_issues());
     assert_eq!(report.issues().len(), 1);
@@ -373,25 +288,22 @@ fn missing_required_and_optional_features_have_distinct_outcomes() {
         &["classical.numeric.vectorized"],
     );
 
-    let consumer = profile(
-        "classical.ir",
-        version(1, 0, 0),
-        version(1, 0, 0),
-        &[],
-    );
+    let consumer = profile("classical.ir", version(1, 0, 0), version(1, 0, 0), &[]);
 
     let report = assess_compatibility(&artifact, &consumer);
 
     assert_eq!(report.status(), CompatibilityStatus::Incompatible);
     assert!(report.has_blocking_issues());
 
-    assert!(report.issues().iter().any(|issue| {
-        issue.code() == CompatibilityIssueCode::MissingRequiredFeature
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .any(|issue| { issue.code() == CompatibilityIssueCode::MissingRequiredFeature }));
 
-    assert!(report.issues().iter().any(|issue| {
-        issue.code() == CompatibilityIssueCode::MissingOptionalFeature
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .any(|issue| { issue.code() == CompatibilityIssueCode::MissingOptionalFeature }));
 }
 
 #[test]
@@ -512,11 +424,7 @@ fn feature_input_order_does_not_change_the_compatibility_report() {
         "classical.ir",
         version(1, 0, 0),
         version(1, 0, 0),
-        &[
-            "classical.zeta",
-            "classical.alpha",
-            "classical.beta",
-        ],
+        &["classical.zeta", "classical.alpha", "classical.beta"],
         &["classical.optional.zeta", "classical.optional.alpha"],
     );
 
@@ -524,20 +432,11 @@ fn feature_input_order_does_not_change_the_compatibility_report() {
         "classical.ir",
         version(1, 0, 0),
         version(1, 0, 0),
-        &[
-            "classical.beta",
-            "classical.zeta",
-            "classical.alpha",
-        ],
+        &["classical.beta", "classical.zeta", "classical.alpha"],
         &["classical.optional.alpha", "classical.optional.zeta"],
     );
 
-    let consumer = profile(
-        "classical.ir",
-        version(1, 0, 0),
-        version(1, 0, 0),
-        &[],
-    );
+    let consumer = profile("classical.ir", version(1, 0, 0), version(1, 0, 0), &[]);
 
     let report_a = assess_compatibility(&artifact_a, &consumer);
     let report_b = assess_compatibility(&artifact_b, &consumer);
@@ -606,20 +505,15 @@ fn compatibility_version_ordering_is_numeric_and_transitive() {
 
 #[test]
 fn version_support_policy_does_not_overflow_at_numeric_boundaries() {
-    assert!(
-        version(u64::MAX, u64::MAX, u64::MAX)
-            .is_supported_by(version(u64::MAX, u64::MAX, 0))
-    );
+    assert!(version(u64::MAX, u64::MAX, u64::MAX).is_supported_by(version(u64::MAX, u64::MAX, 0)));
 
-    assert!(
-        !version(u64::MAX, u64::MAX, 0)
-            .is_supported_by(version(u64::MAX - 1, u64::MAX, u64::MAX))
-    );
+    assert!(!version(u64::MAX, u64::MAX, 0).is_supported_by(version(
+        u64::MAX - 1,
+        u64::MAX,
+        u64::MAX
+    )));
 
-    assert!(
-        !version(1, u64::MAX, 0)
-            .is_supported_by(version(1, u64::MAX - 1, u64::MAX))
-    );
+    assert!(!version(1, u64::MAX, 0).is_supported_by(version(1, u64::MAX - 1, u64::MAX)));
 }
 
 #[test]
@@ -632,12 +526,7 @@ fn compatibility_assessment_is_repeatable() {
         &["classical.numeric.optional"],
     );
 
-    let consumer = profile(
-        "classical.ir",
-        version(1, 2, 0),
-        version(2, 1, 0),
-        &[],
-    );
+    let consumer = profile("classical.ir", version(1, 2, 0), version(2, 1, 0), &[]);
 
     let first = assess_compatibility(&artifact, &consumer);
     let second = assess_compatibility(&artifact, &consumer);

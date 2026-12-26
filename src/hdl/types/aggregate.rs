@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -159,8 +158,7 @@ impl AggregateTypeDescriptor {
     /// Returns [`AggregateTypeError::InvalidCanonicalType`] if the canonical
     /// validator rejects the type or any nested inline type.
     pub fn new(kind: TypeKind) -> Result<Self, AggregateTypeError> {
-        let aggregate_kind =
-            Self::classify(&kind).ok_or(AggregateTypeError::NotAggregate)?;
+        let aggregate_kind = Self::classify(&kind).ok_or(AggregateTypeError::NotAggregate)?;
 
         validate_canonical_type(&kind)?;
 
@@ -285,8 +283,7 @@ impl AggregateTypeDescriptor {
     ///
     /// Returns an error if canonical validation rejects the aggregate.
     pub fn validate(&self) -> Result<(), AggregateTypeError> {
-        let actual_kind =
-            Self::classify(&self.kind).ok_or(AggregateTypeError::NotAggregate)?;
+        let actual_kind = Self::classify(&self.kind).ok_or(AggregateTypeError::NotAggregate)?;
 
         // This mismatch should be impossible through the public API because
         // both fields are private and initialized together in `new()`.
@@ -347,9 +344,7 @@ impl TryFrom<&TypeKind> for AggregateTypeDescriptor {
 /// for a named definition. It is never exposed as the aggregate's identity.
 fn validate_canonical_type(kind: &TypeKind) -> Result<(), AggregateTypeError> {
     let validation_name = QualifiedName::parse("hdl::AggregateValidationProbe")
-        .map_err(|error| {
-            AggregateTypeError::InvalidValidationName(error.to_string())
-        })?;
+        .map_err(|error| AggregateTypeError::InvalidValidationName(error.to_string()))?;
 
     TypeDef::new(validation_name, kind.clone())
         .map(|_| ())
@@ -388,9 +383,7 @@ pub enum AggregateTypeError {
 impl fmt::Display for AggregateTypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotAggregate => {
-                f.write_str("canonical type is not an aggregate type")
-            }
+            Self::NotAggregate => f.write_str("canonical type is not an aggregate type"),
             Self::InvalidValidationName(message) => {
                 write!(f, "cannot construct aggregate validation name: {message}")
             }
@@ -423,8 +416,8 @@ impl std::error::Error for AggregateTypeError {
 mod tests {
     use super::*;
     use crate::zuir::types::{
-        FieldDef, IntegerSignedness, IntegerWidth, SymbolicExpression, TypeKind,
-        TypeRef, VariantDef,
+        FieldDef, IntegerSignedness, IntegerWidth, SymbolicExpression, TypeKind, TypeRef,
+        VariantDef,
     };
     use std::collections::BTreeMap;
 
@@ -487,8 +480,7 @@ mod tests {
         for (kind, expected) in cases {
             assert_eq!(AggregateTypeDescriptor::classify(&kind), Some(expected));
 
-            let descriptor =
-                AggregateTypeDescriptor::new(kind).expect("valid aggregate");
+            let descriptor = AggregateTypeDescriptor::new(kind).expect("valid aggregate");
             assert_eq!(descriptor.aggregate_kind(), expected);
             descriptor.validate().expect("descriptor should validate");
         }
@@ -535,10 +527,7 @@ mod tests {
             })
             .expect("array dimension should be preserved");
 
-            assert_eq!(
-                descriptor.array_dimension(),
-                Some(&dimension),
-            );
+            assert_eq!(descriptor.array_dimension(), Some(&dimension),);
         }
     }
 
@@ -620,12 +609,10 @@ mod tests {
 
         assert!(matches!(
             error,
-            AggregateTypeError::InvalidCanonicalType(
-                TypeDefError::DuplicateName {
-                    category: "record field",
-                    ..
-                }
-            )
+            AggregateTypeError::InvalidCanonicalType(TypeDefError::DuplicateName {
+                category: "record field",
+                ..
+            })
         ));
     }
 
@@ -654,9 +641,7 @@ mod tests {
 
         assert!(matches!(
             error,
-            AggregateTypeError::InvalidCanonicalType(
-                TypeDefError::EmptySymbolicExpression
-            )
+            AggregateTypeError::InvalidCanonicalType(TypeDefError::EmptySymbolicExpression)
         ));
     }
 
@@ -687,8 +672,7 @@ mod tests {
             }),
         };
 
-        let descriptor =
-            AggregateTypeDescriptor::try_from_kind(&kind).expect("valid array");
+        let descriptor = AggregateTypeDescriptor::try_from_kind(&kind).expect("valid array");
 
         assert_eq!(descriptor.to_type_kind(), kind);
         assert_eq!(descriptor.clone().into_type_kind(), kind);
@@ -696,10 +680,8 @@ mod tests {
 
     #[test]
     fn accessors_return_none_for_other_aggregate_categories() {
-        let descriptor = AggregateTypeDescriptor::new(TypeKind::Tuple {
-            elements: vec![],
-        })
-        .expect("empty tuple should be accepted by canonical validation");
+        let descriptor = AggregateTypeDescriptor::new(TypeKind::Tuple { elements: vec![] })
+            .expect("empty tuple should be accepted by canonical validation");
 
         assert!(descriptor.array_parts().is_none());
         assert!(descriptor.array_element().is_none());

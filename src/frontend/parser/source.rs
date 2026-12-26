@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Parser-facing source context and source-span adapter.
@@ -81,11 +80,7 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use super::super::ast::node::source::{
-    SourceId,
-    Span as AstSpan,
-    SpanError as AstSpanError,
-};
+use super::super::ast::node::source::{SourceId, Span as AstSpan, SpanError as AstSpanError};
 use super::super::lexer::span::Span as LexerSpan;
 
 /// Canonical source span type used by parser-facing APIs.
@@ -129,11 +124,7 @@ impl SourceContext {
     /// Names are presentation metadata, not source identity. Two sources may
     /// have the same name while retaining different `SourceId` values.
     #[must_use]
-    pub fn named(
-        id: SourceId,
-        name: impl Into<Arc<str>>,
-        text: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn named(id: SourceId, name: impl Into<Arc<str>>, text: impl Into<Arc<str>>) -> Self {
         Self {
             id,
             name: Some(name.into()),
@@ -195,11 +186,7 @@ impl SourceContext {
     /// - either endpoint lies beyond the source;
     /// - either endpoint is not a UTF-8 character boundary;
     /// - an offset cannot be represented by the canonical AST coordinate type.
-    pub fn span_from_offsets(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> Result<SourceSpan, SourceError> {
+    pub fn span_from_offsets(&self, start: usize, end: usize) -> Result<SourceSpan, SourceError> {
         self.validate_range(start, end)?;
 
         AstSpan::from_usize(self.id, start, end).map_err(SourceError::CanonicalSpan)
@@ -229,10 +216,7 @@ impl SourceContext {
     /// This method verifies that the lexer range belongs to a valid range in
     /// this source text. Since a lexer span does not carry a source identity,
     /// the caller must ensure it originated from this context's source.
-    pub fn from_lexer_span(
-        &self,
-        span: &LexerSpan,
-    ) -> Result<SourceSpan, SourceError> {
+    pub fn from_lexer_span(&self, span: &LexerSpan) -> Result<SourceSpan, SourceError> {
         self.span_from_offsets(span.start_byte(), span.end_byte())
     }
 
@@ -240,18 +224,15 @@ impl SourceContext {
     ///
     /// Rejects spans belonging to another source, spans outside this source,
     /// and ranges that do not end on UTF-8 boundaries.
-    pub fn byte_range(
-        &self,
-        span: SourceSpan,
-    ) -> Result<Range<usize>, SourceError> {
+    pub fn byte_range(&self, span: SourceSpan) -> Result<Range<usize>, SourceError> {
         self.ensure_source(span)?;
 
-        let start = usize::try_from(span.start_raw())
-            .map_err(|_| SourceError::OffsetNotRepresentable {
+        let start =
+            usize::try_from(span.start_raw()).map_err(|_| SourceError::OffsetNotRepresentable {
                 offset: span.start_raw(),
             })?;
-        let end = usize::try_from(span.end_raw())
-            .map_err(|_| SourceError::OffsetNotRepresentable {
+        let end =
+            usize::try_from(span.end_raw()).map_err(|_| SourceError::OffsetNotRepresentable {
                 offset: span.end_raw(),
             })?;
 
@@ -268,20 +249,14 @@ impl SourceContext {
 
         // `byte_range` has checked bounds and UTF-8 boundaries, so slicing
         // cannot panic for a valid `SourceContext` and span.
-        self.text
-            .get(range)
-            .ok_or(SourceError::InvalidUtf8Boundary)
+        self.text.get(range).ok_or(SourceError::InvalidUtf8Boundary)
     }
 
     /// Validate and return a byte range without constructing an AST span.
     ///
     /// This is useful for parser diagnostics and internal source operations
     /// that need to validate offsets before creating a node.
-    pub fn checked_range(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> Result<Range<usize>, SourceError> {
+    pub fn checked_range(&self, start: usize, end: usize) -> Result<Range<usize>, SourceError> {
         self.validate_range(start, end)?;
         Ok(start..end)
     }
@@ -419,9 +394,9 @@ impl From<AstSpanError> for SourceError {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::lexer::cursor::CursorPosition;
     use super::super::lexer::span::Span as LexerSpan;
+    use super::*;
 
     fn context(text: &str) -> SourceContext {
         SourceContext::new(SourceId::from_raw(7), Arc::<str>::from(text))
@@ -458,8 +433,14 @@ mod tests {
             .span_from_offsets(0, 9)
             .expect("range should be valid");
 
-        assert_eq!(source.slice(span).expect("slice should be valid"), "classical");
-        assert_eq!(source.byte_range(span).expect("range should be valid"), 0..9);
+        assert_eq!(
+            source.slice(span).expect("slice should be valid"),
+            "classical"
+        );
+        assert_eq!(
+            source.byte_range(span).expect("range should be valid"),
+            0..9
+        );
     }
 
     #[test]
@@ -551,11 +532,8 @@ mod tests {
 
     #[test]
     fn cloned_context_shares_source_text_and_identity() {
-        let original = SourceContext::named(
-            SourceId::from_raw(42),
-            "quantum.zm",
-            "quantum circuit",
-        );
+        let original =
+            SourceContext::named(SourceId::from_raw(42), "quantum.zm", "quantum circuit");
         let cloned = original.clone();
 
         assert_eq!(cloned.id(), original.id());

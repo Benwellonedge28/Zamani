@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Structured parser errors for the Zamani frontend.
@@ -75,8 +74,8 @@
 use core::fmt;
 use std::error::Error;
 
-use super::limits::ParserLimitViolation;
 use super::super::lexer::span::Span;
+use super::limits::ParserLimitViolation;
 
 /// Machine-readable category of a parser error.
 ///
@@ -263,10 +262,7 @@ impl fmt::Display for ParseErrorKind {
             }
 
             Self::FeatureDisabled { feature_id } => {
-                write!(
-                    formatter,
-                    "language feature '{feature_id}' is disabled"
-                )
+                write!(formatter, "language feature '{feature_id}' is disabled")
             }
 
             Self::ConfigurationFailure { message } => {
@@ -281,10 +277,7 @@ impl fmt::Display for ParseErrorKind {
 }
 
 /// Append a deterministic expected-symbol description.
-fn write_expected(
-    formatter: &mut fmt::Formatter<'_>,
-    expected: &[String],
-) -> fmt::Result {
+fn write_expected(formatter: &mut fmt::Formatter<'_>, expected: &[String]) -> fmt::Result {
     match expected {
         [] => Ok(()),
         [only] => write!(formatter, "; expected {only}"),
@@ -423,10 +416,7 @@ impl ParseError {
 
     /// Construct a parser error from a resource-budget violation.
     #[must_use]
-    pub fn resource_limit(
-        violation: ParserLimitViolation,
-        span: Option<Span>,
-    ) -> Self {
+    pub fn resource_limit(violation: ParserLimitViolation, span: Option<Span>) -> Self {
         Self {
             kind: ParseErrorKind::ResourceLimit(violation),
             span,
@@ -455,10 +445,7 @@ impl ParseError {
 
     /// Construct an internal parser invariant error.
     #[must_use]
-    pub fn internal_invariant(
-        message: impl Into<String>,
-        span: Option<Span>,
-    ) -> Self {
+    pub fn internal_invariant(message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
             kind: ParseErrorKind::InternalInvariant {
                 message: message.into(),
@@ -574,9 +561,7 @@ impl fmt::Display for ParseError {
 impl Error for ParseError {}
 
 /// Normalize expected grammar symbols for deterministic error output.
-fn normalize_expected(
-    expected: impl IntoIterator<Item = impl Into<String>>,
-) -> Vec<String> {
+fn normalize_expected(expected: impl IntoIterator<Item = impl Into<String>>) -> Vec<String> {
     let mut normalized: Vec<String> = expected.into_iter().map(Into::into).collect();
     normalized.sort_unstable();
     normalized.dedup();
@@ -659,8 +644,7 @@ mod tests {
 
     #[test]
     fn internal_failure_is_not_misclassified_as_syntax_recovery() {
-        let error =
-            ParseError::internal_invariant("cursor moved outside token stream", None);
+        let error = ParseError::internal_invariant("cursor moved outside token stream", None);
 
         assert!(error.is_internal());
         assert!(!error.is_recoverable());
@@ -669,8 +653,7 @@ mod tests {
 
     #[test]
     fn trailing_input_has_a_distinct_error_code() {
-        let error =
-            ParseError::trailing_input(test_span(), Some("extra".to_owned()));
+        let error = ParseError::trailing_input(test_span(), Some("extra".to_owned()));
 
         assert_eq!(error.stable_code(), "parser.trailing_input");
         assert!(error.is_recoverable());

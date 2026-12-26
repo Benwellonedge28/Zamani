@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -186,19 +185,10 @@ use crate::frontend::ast::node::node_id::NodeId;
 pub use self::dependencies::{DependencyGraph, DependencyGraphError};
 
 /// Cache state, cache errors, and cache invalidation reports.
-pub use self::cache::{
-    CacheError,
-    CacheState,
-    InvalidationReport,
-    SemanticCache,
-};
+pub use self::cache::{CacheError, CacheState, InvalidationReport, SemanticCache};
 
 /// Complete invalidation plans and planning errors.
-pub use self::invalidation::{
-    plan_invalidation,
-    InvalidationError,
-    InvalidationPlan,
-};
+pub use self::invalidation::{plan_invalidation, InvalidationError, InvalidationPlan};
 
 /// Unified errors from incremental orchestration operations.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -215,7 +205,10 @@ impl fmt::Display for IncrementalError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Invalidation(error) => {
-                write!(formatter, "incremental invalidation planning failed: {error}")
+                write!(
+                    formatter,
+                    "incremental invalidation planning failed: {error}"
+                )
             }
             Self::Cache(error) => {
                 write!(formatter, "incremental cache invalidation failed: {error}")
@@ -364,14 +357,10 @@ mod tests {
             .insert_valid(node(3), String::from("third"))
             .expect("seed must succeed");
 
-        let (plan, report) =
-            invalidate_changed(&graph, &mut cache, [node(1)])
-                .expect("complete invalidation must succeed");
+        let (plan, report) = invalidate_changed(&graph, &mut cache, [node(1)])
+            .expect("complete invalidation must succeed");
 
-        assert_eq!(
-            plan.recompute_order(),
-            &[node(1), node(2), node(3)]
-        );
+        assert_eq!(plan.recompute_order(), &[node(1), node(2), node(3)]);
         assert_eq!(report.affected_entries, 3);
         assert_eq!(report.retained_values, 3);
 
@@ -388,8 +377,7 @@ mod tests {
 
         let mut cache = SemanticCache::<String>::new();
 
-        invalidate_changed(&graph, &mut cache, [node(1)])
-            .expect("invalidation must succeed");
+        invalidate_changed(&graph, &mut cache, [node(1)]).expect("invalidation must succeed");
 
         assert_eq!(graph, before);
     }
@@ -399,12 +387,7 @@ mod tests {
         let graph = graph_with_chain();
         let mut cache = SemanticCache::<String>::new();
 
-        let (plan, report) =
-            invalidate_changed(
-                &graph,
-                &mut cache,
-                [node(1), node(1), node(2)],
-            )
+        let (plan, report) = invalidate_changed(&graph, &mut cache, [node(1), node(1), node(2)])
             .expect("duplicate changes must be accepted");
 
         assert_eq!(plan.changed_count(), 2);
@@ -424,17 +407,13 @@ mod tests {
         let revision_before = cache.revision();
 
         let (plan, report) =
-            invalidate_changed(&graph, &mut cache, [])
-                .expect("empty change set must succeed");
+            invalidate_changed(&graph, &mut cache, []).expect("empty change set must succeed");
 
         assert!(plan.is_empty());
         assert_eq!(report.affected_entries, 0);
         assert_eq!(report.retained_values, 0);
         assert_eq!(cache.revision(), revision_before);
-        assert_eq!(
-            cache.get(node(1)).map(String::as_str),
-            Some("current")
-        );
+        assert_eq!(cache.get(node(1)).map(String::as_str), Some("current"));
     }
 
     #[test]
@@ -442,16 +421,12 @@ mod tests {
         let graph = DependencyGraph::new();
         let mut cache = SemanticCache::<String>::new();
 
-        let (plan, report) =
-            invalidate_changed(&graph, &mut cache, [node(500)])
-                .expect("untracked changed nodes must be supported");
+        let (plan, report) = invalidate_changed(&graph, &mut cache, [node(500)])
+            .expect("untracked changed nodes must be supported");
 
         assert_eq!(plan.recompute_order(), &[node(500)]);
         assert_eq!(report.affected_entries, 1);
-        assert_eq!(
-            cache.state(node(500)),
-            Some(CacheState::Invalidated)
-        );
+        assert_eq!(cache.state(node(500)), Some(CacheState::Invalidated));
         assert_eq!(cache.get(node(500)), None);
     }
 
@@ -464,8 +439,7 @@ mod tests {
             .insert_valid(node(1), String::from("old result"))
             .expect("seed must succeed");
 
-        invalidate_changed(&graph, &mut cache, [node(1)])
-            .expect("invalidation must succeed");
+        invalidate_changed(&graph, &mut cache, [node(1)]).expect("invalidation must succeed");
 
         assert_eq!(cache.get(node(1)), None);
         assert_eq!(
@@ -481,9 +455,6 @@ mod tests {
             .publish(node(1), String::from("new result"))
             .expect("successful result must publish");
 
-        assert_eq!(
-            cache.get(node(1)).map(String::as_str),
-            Some("new result")
-        );
+        assert_eq!(cache.get(node(1)).map(String::as_str), Some("new result"));
     }
 }

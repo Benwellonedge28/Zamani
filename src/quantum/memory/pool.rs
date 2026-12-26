@@ -536,7 +536,9 @@ pub enum PoolConfigError {
 impl fmt::Display for PoolConfigError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Invalid(reason) => write!(formatter, "invalid memory-pool configuration: {reason}"),
+            Self::Invalid(reason) => {
+                write!(formatter, "invalid memory-pool configuration: {reason}")
+            }
         }
     }
 }
@@ -749,9 +751,7 @@ impl PoolInner {
 
     fn bucket_has_capacity(&self, key: &PoolKey) -> bool {
         match self.buckets.get(key) {
-            Some(bucket) => {
-                (bucket.len() as u64) < self.config.max_allocations_per_bucket
-            }
+            Some(bucket) => (bucket.len() as u64) < self.config.max_allocations_per_bucket,
             None => true,
         }
     }
@@ -785,21 +785,21 @@ impl PoolInner {
     }
 
     fn account_cached_remove(&mut self, bytes: u64) -> Result<(), MemoryError> {
-        self.stats.cached_allocations = self
-            .stats
-            .cached_allocations
-            .checked_sub(1)
-            .ok_or_else(|| MemoryError::PoolError {
-                reason: "cached allocation counter underflow".to_owned(),
-            })?;
+        self.stats.cached_allocations =
+            self.stats
+                .cached_allocations
+                .checked_sub(1)
+                .ok_or_else(|| MemoryError::PoolError {
+                    reason: "cached allocation counter underflow".to_owned(),
+                })?;
 
-        self.stats.cached_bytes = self
-            .stats
-            .cached_bytes
-            .checked_sub(bytes)
-            .ok_or_else(|| MemoryError::PoolError {
-                reason: "cached byte counter underflow".to_owned(),
-            })?;
+        self.stats.cached_bytes =
+            self.stats
+                .cached_bytes
+                .checked_sub(bytes)
+                .ok_or_else(|| MemoryError::PoolError {
+                    reason: "cached byte counter underflow".to_owned(),
+                })?;
 
         Ok(())
     }
@@ -844,10 +844,7 @@ impl PoolInner {
 
         let bucket = self.buckets.entry(key.clone()).or_default();
 
-        if bucket
-            .iter()
-            .any(|existing| existing.id() == allocation_id)
-        {
+        if bucket.iter().any(|existing| existing.id() == allocation_id) {
             return Err(MemoryError::PoolError {
                 reason: "duplicate allocation identity detected in pool".to_owned(),
             });
@@ -857,10 +854,8 @@ impl PoolInner {
 
         self.account_cached_add(bytes)?;
 
-        self.eviction_queue.push_back(EvictionToken {
-            allocation_id,
-            key,
-        });
+        self.eviction_queue
+            .push_back(EvictionToken { allocation_id, key });
 
         Ok(())
     }
@@ -940,13 +935,13 @@ impl PoolInner {
     ) -> Result<(), MemoryError> {
         self.account_cached_remove(allocation.byte_len())?;
 
-        self.stats.evictions = self
-            .stats
-            .evictions
-            .checked_add(1)
-            .ok_or_else(|| MemoryError::PoolError {
-                reason: "pool eviction counter overflow".to_owned(),
-            })?;
+        self.stats.evictions =
+            self.stats
+                .evictions
+                .checked_add(1)
+                .ok_or_else(|| MemoryError::PoolError {
+                    reason: "pool eviction counter overflow".to_owned(),
+                })?;
 
         Ok(())
     }
@@ -1010,9 +1005,11 @@ impl PoolInner {
 
             self.account_cached_remove(bytes)?;
 
-            released = released.checked_add(1).ok_or_else(|| MemoryError::PoolError {
-                reason: "pool trim allocation counter overflow".to_owned(),
-            })?;
+            released = released
+                .checked_add(1)
+                .ok_or_else(|| MemoryError::PoolError {
+                    reason: "pool trim allocation counter overflow".to_owned(),
+                })?;
 
             drop(allocation);
         }
@@ -1037,11 +1034,11 @@ impl PoolInner {
 
                     self.account_cached_remove(bytes)?;
 
-                    released = released.checked_add(1).ok_or_else(|| {
-                        MemoryError::PoolError {
+                    released = released
+                        .checked_add(1)
+                        .ok_or_else(|| MemoryError::PoolError {
                             reason: "pool trim allocation counter overflow".to_owned(),
-                        }
-                    })?;
+                        })?;
 
                     drop(allocation);
                 }
@@ -1086,10 +1083,7 @@ impl fmt::Debug for MemoryPool {
 
 impl MemoryPool {
     /// Creates a pool from an existing allocator.
-    pub fn new(
-        allocator: MemoryAllocator,
-        config: MemoryPoolConfig,
-    ) -> Result<Self, MemoryError> {
+    pub fn new(allocator: MemoryAllocator, config: MemoryPoolConfig) -> Result<Self, MemoryError> {
         config.validate().map_err(|error| MemoryError::PoolError {
             reason: error.to_string(),
         })?;
@@ -1160,10 +1154,7 @@ impl MemoryPool {
     /// allocation exists, it delegates to `MemoryAllocator`.
     ///
     /// The pool never bypasses allocator limits.
-    pub fn acquire(
-        &self,
-        request: AllocationRequest,
-    ) -> Result<MemoryAllocation, MemoryError> {
+    pub fn acquire(&self, request: AllocationRequest) -> Result<MemoryAllocation, MemoryError> {
         validate_pool_request(&request)?;
 
         let key = PoolKey::from_request(&request);
@@ -1195,24 +1186,26 @@ impl MemoryPool {
                     });
                 }
 
-                inner.stats.hits = inner
-                    .stats
-                    .hits
-                    .checked_add(1)
-                    .ok_or_else(|| MemoryError::PoolError {
-                        reason: "pool hit counter overflow".to_owned(),
-                    })?;
+                inner.stats.hits =
+                    inner
+                        .stats
+                        .hits
+                        .checked_add(1)
+                        .ok_or_else(|| MemoryError::PoolError {
+                            reason: "pool hit counter overflow".to_owned(),
+                        })?;
 
                 return Ok(allocation);
             }
 
-            inner.stats.misses = inner
-                .stats
-                .misses
-                .checked_add(1)
-                .ok_or_else(|| MemoryError::PoolError {
-                    reason: "pool miss counter overflow".to_owned(),
-                })?;
+            inner.stats.misses =
+                inner
+                    .stats
+                    .misses
+                    .checked_add(1)
+                    .ok_or_else(|| MemoryError::PoolError {
+                        reason: "pool miss counter overflow".to_owned(),
+                    })?;
         }
 
         let allocator = {
@@ -1252,8 +1245,7 @@ impl MemoryPool {
         };
 
         if allocation.memory_id() != inner.allocator.memory_id() {
-            inner.stats.foreign_allocations =
-                inner.stats.foreign_allocations.saturating_add(1);
+            inner.stats.foreign_allocations = inner.stats.foreign_allocations.saturating_add(1);
 
             drop(allocation);
             return RecycleOutcome::DroppedForeignAllocator;
@@ -1371,11 +1363,11 @@ impl MemoryPool {
             if let Some(mut bucket) = inner.buckets.remove(&key) {
                 while let Some(allocation) = bucket.pop_front() {
                     inner.account_cached_remove(allocation.byte_len())?;
-                    released = released.checked_add(1).ok_or_else(|| {
-                        MemoryError::PoolError {
+                    released = released
+                        .checked_add(1)
+                        .ok_or_else(|| MemoryError::PoolError {
                             reason: "location trim allocation counter overflow".to_owned(),
-                        }
-                    })?;
+                        })?;
                     drop(allocation);
                 }
             }
@@ -1384,8 +1376,7 @@ impl MemoryPool {
         // Stale eviction tokens are harmless, but clearing them here keeps
         // maintenance deterministic and bounded.
         inner.eviction_queue.retain(|token| {
-            inner.buckets.contains_key(&token.key)
-                && token.key.location != *location
+            inner.buckets.contains_key(&token.key) && token.key.location != *location
         });
 
         Ok(released)
@@ -1419,30 +1410,25 @@ impl MemoryPool {
             if let Some(mut bucket) = inner.buckets.remove(&key) {
                 while let Some(allocation) = bucket.pop_front() {
                     inner.account_cached_remove(allocation.byte_len())?;
-                    released = released.checked_add(1).ok_or_else(|| {
-                        MemoryError::PoolError {
-                            reason: "location-kind trim allocation counter overflow"
-                                .to_owned(),
-                        }
-                    })?;
+                    released = released
+                        .checked_add(1)
+                        .ok_or_else(|| MemoryError::PoolError {
+                            reason: "location-kind trim allocation counter overflow".to_owned(),
+                        })?;
                     drop(allocation);
                 }
             }
         }
 
         inner.eviction_queue.retain(|token| {
-            inner.buckets.contains_key(&token.key)
-                && token.key.location.kind() != location_kind
+            inner.buckets.contains_key(&token.key) && token.key.location.kind() != location_kind
         });
 
         Ok(released)
     }
 
     /// Returns whether the pool currently has an exact cached match.
-    pub fn contains(
-        &self,
-        request: &AllocationRequest,
-    ) -> Result<bool, MemoryError> {
+    pub fn contains(&self, request: &AllocationRequest) -> Result<bool, MemoryError> {
         validate_pool_request(request)?;
 
         let key = PoolKey::from_request(request);
@@ -1456,10 +1442,7 @@ impl MemoryPool {
     }
 
     /// Returns the number of cached allocations for an exact request.
-    pub fn cached_count(
-        &self,
-        request: &AllocationRequest,
-    ) -> Result<u64, MemoryError> {
+    pub fn cached_count(&self, request: &AllocationRequest) -> Result<u64, MemoryError> {
         validate_pool_request(request)?;
 
         let key = PoolKey::from_request(request);
@@ -1668,8 +1651,8 @@ mod tests {
 
     #[test]
     fn pool_miss_allocates_from_allocator() {
-        let pool = MemoryPool::new(allocator(), MemoryPoolConfig::testing())
-            .expect("pool creation");
+        let pool =
+            MemoryPool::new(allocator(), MemoryPoolConfig::testing()).expect("pool creation");
 
         let allocation = pool.acquire(request(128)).expect("allocation");
 
@@ -1684,8 +1667,8 @@ mod tests {
 
     #[test]
     fn recycled_allocation_is_reused() {
-        let pool = MemoryPool::new(allocator(), MemoryPoolConfig::testing())
-            .expect("pool creation");
+        let pool =
+            MemoryPool::new(allocator(), MemoryPoolConfig::testing()).expect("pool creation");
 
         let first = pool.acquire(request(128)).expect("first allocation");
         let first_id = first.id();
@@ -1708,8 +1691,8 @@ mod tests {
 
     #[test]
     fn different_labels_do_not_alias() {
-        let pool = MemoryPool::new(allocator(), MemoryPoolConfig::testing())
-            .expect("pool creation");
+        let pool =
+            MemoryPool::new(allocator(), MemoryPoolConfig::testing()).expect("pool creation");
 
         let first_request = request(128).with_label("first");
         let second_request = request(128).with_label("second");
@@ -1726,8 +1709,8 @@ mod tests {
 
     #[test]
     fn clear_releases_cached_allocations() {
-        let pool = MemoryPool::new(allocator(), MemoryPoolConfig::testing())
-            .expect("pool creation");
+        let pool =
+            MemoryPool::new(allocator(), MemoryPoolConfig::testing()).expect("pool creation");
 
         let allocation = pool.acquire(request(256)).expect("allocation");
 
@@ -1748,18 +1731,15 @@ mod tests {
 
         let allocation = pool.acquire(request(128)).expect("allocation");
 
-        assert_eq!(
-            pool.recycle(allocation),
-            RecycleOutcome::DroppedDisabled
-        );
+        assert_eq!(pool.recycle(allocation), RecycleOutcome::DroppedDisabled);
 
         assert_eq!(pool.cached_allocations().expect("cached count"), 0);
     }
 
     #[test]
     fn raii_wrapper_recycles_on_drop() {
-        let pool = MemoryPool::new(allocator(), MemoryPoolConfig::testing())
-            .expect("pool creation");
+        let pool =
+            MemoryPool::new(allocator(), MemoryPoolConfig::testing()).expect("pool creation");
 
         {
             let allocation = pool
@@ -1776,8 +1756,8 @@ mod tests {
 
     #[test]
     fn explicit_release_does_not_cache() {
-        let pool = MemoryPool::new(allocator(), MemoryPoolConfig::testing())
-            .expect("pool creation");
+        let pool =
+            MemoryPool::new(allocator(), MemoryPoolConfig::testing()).expect("pool creation");
 
         let allocation = pool
             .acquire_pooled(request(128))
@@ -1817,8 +1797,8 @@ mod tests {
 
     #[test]
     fn cache_statistics_are_consistent() {
-        let pool = MemoryPool::new(allocator(), MemoryPoolConfig::testing())
-            .expect("pool creation");
+        let pool =
+            MemoryPool::new(allocator(), MemoryPoolConfig::testing()).expect("pool creation");
 
         let allocation = pool.acquire(request(64)).expect("allocation");
 

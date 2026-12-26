@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -145,8 +144,7 @@ use std::collections::BTreeMap;
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
 use crate::hdl::hdlir::ids::{
-    HdlirBlockId, HdlirOperationId, HdlirPortId, HdlirSignalId, HdlirTypeId,
-    HdlirValueId,
+    HdlirBlockId, HdlirOperationId, HdlirPortId, HdlirSignalId, HdlirTypeId, HdlirValueId,
 };
 use crate::hdl::hdlir::ir::operations::HdlirOperation;
 
@@ -319,10 +317,7 @@ impl ValueDefinition {
     /// # Errors
     ///
     /// Returns an error if `name` is empty or contains only whitespace.
-    pub fn extension(
-        name: impl Into<String>,
-        payload: Vec<u8>,
-    ) -> HdlirResult<Self> {
+    pub fn extension(name: impl Into<String>, payload: Vec<u8>) -> HdlirResult<Self> {
         let name = name.into();
 
         if name.trim().is_empty() {
@@ -563,8 +558,7 @@ impl ValueTable {
     ) -> HdlirResult<()> {
         self.validate_structure()?;
 
-        let mut seen_results: BTreeMap<HdlirValueId, HdlirOperationId> =
-            BTreeMap::new();
+        let mut seen_results: BTreeMap<HdlirValueId, HdlirOperationId> = BTreeMap::new();
 
         for operation in operations {
             operation.validate_structure()?;
@@ -580,9 +574,7 @@ impl ValueTable {
             }
 
             for result in operation.results() {
-                if let Some(previous_operation) =
-                    seen_results.insert(result.id(), operation.id())
-                {
+                if let Some(previous_operation) = seen_results.insert(result.id(), operation.id()) {
                     return Err(HdlirError::DuplicateEntity {
                         entity_kind: "HDLIR operation result definition",
                         identity: result.id().to_string(),
@@ -593,13 +585,13 @@ impl ValueTable {
                     });
                 }
 
-                let record = self.get(result.id()).ok_or_else(|| {
-                    HdlirError::MissingEntity {
+                let record = self
+                    .get(result.id())
+                    .ok_or_else(|| HdlirError::MissingEntity {
                         entity_kind: "HDLIR operation result record",
                         identity: result.id().to_string(),
                         scope: Some(operation.id().to_string()),
-                    }
-                })?;
+                    })?;
 
                 if record.type_id() != result.type_id() {
                     return Err(HdlirError::invalid_invariant(
@@ -697,9 +689,7 @@ impl ValueUseIndex {
     /// referenced values exist. Call `ValueTable::validate_operations` for
     /// that cross-check.
     #[must_use]
-    pub fn from_operations<'a>(
-        operations: impl IntoIterator<Item = &'a HdlirOperation>,
-    ) -> Self {
+    pub fn from_operations<'a>(operations: impl IntoIterator<Item = &'a HdlirOperation>) -> Self {
         let mut index = Self::new();
 
         for operation in operations {
@@ -739,15 +729,13 @@ impl ValueUseIndex {
     /// `usize`; it is not silently wrapped.
     #[must_use]
     pub fn total_use_count(&self) -> Option<usize> {
-        self.uses.values().try_fold(0_usize, |total, uses| {
-            total.checked_add(uses.len())
-        })
+        self.uses
+            .values()
+            .try_fold(0_usize, |total, uses| total.checked_add(uses.len()))
     }
 
     /// Iterate over indexed value IDs and their ordered use records.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&HdlirValueId, &[ValueUse])> {
+    pub fn iter(&self) -> impl Iterator<Item = (&HdlirValueId, &[ValueUse])> {
         self.uses
             .iter()
             .map(|(value, uses)| (value, uses.as_slice()))
@@ -757,12 +745,9 @@ impl ValueUseIndex {
 #[cfg(test)]
 mod tests {
     use super::{
-        ValueDefinition, ValueRecord, ValueSemantics, ValueTable, ValueUse,
-        ValueUseIndex,
+        ValueDefinition, ValueRecord, ValueSemantics, ValueTable, ValueUse, ValueUseIndex,
     };
-    use crate::hdl::hdlir::ids::{
-        HdlirBlockId, HdlirOperationId, HdlirTypeId, HdlirValueId,
-    };
+    use crate::hdl::hdlir::ids::{HdlirBlockId, HdlirOperationId, HdlirTypeId, HdlirValueId};
 
     fn value_id(raw: u128) -> HdlirValueId {
         HdlirValueId::new(raw).expect("test IDs must be non-zero")
@@ -783,9 +768,7 @@ mod tests {
             ValueSemantics::Combinational,
             ValueDefinition::BlockArgument {
                 block: HdlirBlockId::new(1).expect("non-zero block ID"),
-                position: raw
-                    .try_into()
-                    .expect("test value ID fits a u64 position"),
+                position: raw.try_into().expect("test value ID fits a u64 position"),
             },
         )
         .expect("valid test value record")
@@ -814,10 +797,7 @@ mod tests {
         table.insert(record(9)).unwrap();
         table.insert(record(2)).unwrap();
 
-        let ids: Vec<u128> = table
-            .iter()
-            .map(|(id, _)| id.get())
-            .collect();
+        let ids: Vec<u128> = table.iter().map(|(id, _)| id.get()).collect();
 
         assert_eq!(ids, vec![2, 9]);
         assert_eq!(table.len(), 2);
@@ -858,8 +838,7 @@ mod tests {
 
     #[test]
     fn extension_payload_is_preserved_without_interpretation() {
-        let definition =
-            ValueDefinition::extension("vendor.signal", vec![1, 2, 3]).unwrap();
+        let definition = ValueDefinition::extension("vendor.signal", vec![1, 2, 3]).unwrap();
 
         assert_eq!(
             definition,

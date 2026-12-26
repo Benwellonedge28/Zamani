@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -184,9 +183,7 @@ pub enum OperatorRegistryError {
 impl fmt::Display for OperatorRegistryError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptySpelling => {
-                formatter.write_str("operator spelling cannot be empty")
-            }
+            Self::EmptySpelling => formatter.write_str("operator spelling cannot be empty"),
             Self::InvalidSpelling => {
                 formatter.write_str("operator spelling contains a NUL character")
             }
@@ -305,11 +302,7 @@ impl OperatorRegistry {
     ///
     /// Returns `None` when the spelling and fixity are not registered.
     #[must_use]
-    pub fn resolve(
-        &self,
-        fixity: OperatorFixity,
-        spelling: &str,
-    ) -> Option<&OperatorRef> {
+    pub fn resolve(&self, fixity: OperatorFixity, spelling: &str) -> Option<&OperatorRef> {
         let key = OperatorKey::new("", fixity, spelling).ok()?;
         self.entries.get(&key)
     }
@@ -326,8 +319,7 @@ impl OperatorRegistry {
         fixity: OperatorFixity,
         spelling: &str,
     ) -> Option<&OperatorRef> {
-        let exact_key =
-            OperatorKey::new(dialect, fixity, spelling).ok()?;
+        let exact_key = OperatorKey::new(dialect, fixity, spelling).ok()?;
 
         if let Some(operator) = self.entries.get(&exact_key) {
             return Some(operator);
@@ -337,8 +329,7 @@ impl OperatorRegistry {
             return None;
         }
 
-        let fallback_key =
-            OperatorKey::new("", fixity, spelling).ok()?;
+        let fallback_key = OperatorKey::new("", fixity, spelling).ok()?;
 
         self.entries.get(&fallback_key)
     }
@@ -383,11 +374,7 @@ impl OperatorRegistry {
 
     /// Returns whether the registry contains an exact default-vocabulary key.
     #[must_use]
-    pub fn contains(
-        &self,
-        fixity: OperatorFixity,
-        spelling: &str,
-    ) -> bool {
+    pub fn contains(&self, fixity: OperatorFixity, spelling: &str) -> bool {
         self.resolve(fixity, spelling).is_some()
     }
 
@@ -408,11 +395,7 @@ impl OperatorRegistry {
     /// Removes an exact default-vocabulary registration.
     ///
     /// Returns the removed canonical identity, if present.
-    pub fn remove(
-        &mut self,
-        fixity: OperatorFixity,
-        spelling: &str,
-    ) -> Option<OperatorRef> {
+    pub fn remove(&mut self, fixity: OperatorFixity, spelling: &str) -> Option<OperatorRef> {
         let key = OperatorKey::new("", fixity, spelling).ok()?;
         self.entries.remove(&key)
     }
@@ -433,9 +416,7 @@ impl OperatorRegistry {
     /// Iterates over registrations in deterministic key order.
     ///
     /// Each item contains `(dialect, fixity, spelling, operator_identity)`.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&str, OperatorFixity, &str, &OperatorRef)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&str, OperatorFixity, &str, &OperatorRef)> {
         self.entries.iter().map(|(key, operator)| {
             (
                 key.dialect.as_str(),
@@ -452,8 +433,7 @@ mod tests {
     use super::*;
 
     fn operator(name: &str) -> OperatorRef {
-        OperatorRef::new("zamani.operator", name)
-            .expect("test operator identity should be valid")
+        OperatorRef::new("zamani.operator", name).expect("test operator identity should be valid")
     }
 
     #[test]
@@ -493,8 +473,7 @@ mod tests {
             .register(OperatorFixity::Infix, "+", operator("add"))
             .expect("initial registration should succeed");
 
-        let result =
-            registry.register(OperatorFixity::Infix, "+", operator("custom"));
+        let result = registry.register(OperatorFixity::Infix, "+", operator("custom"));
 
         assert!(matches!(
             result,
@@ -548,20 +527,12 @@ mod tests {
             .expect("dialect registration should succeed");
 
         assert_eq!(
-            registry.resolve_in_dialect(
-                "example.dialect",
-                OperatorFixity::Infix,
-                "+"
-            ),
+            registry.resolve_in_dialect("example.dialect", OperatorFixity::Infix, "+"),
             Some(&operator("combine"))
         );
 
         assert_eq!(
-            registry.resolve_in_dialect(
-                "other.dialect",
-                OperatorFixity::Infix,
-                "+"
-            ),
+            registry.resolve_in_dialect("other.dialect", OperatorFixity::Infix, "+"),
             Some(&operator("add"))
         );
     }
@@ -581,20 +552,12 @@ mod tests {
         let mut registry = OperatorRegistry::new();
 
         assert_eq!(
-            registry.register(
-                OperatorFixity::Infix,
-                "",
-                operator("empty")
-            ),
+            registry.register(OperatorFixity::Infix, "", operator("empty")),
             Err(OperatorRegistryError::EmptySpelling)
         );
 
         assert_eq!(
-            registry.register(
-                OperatorFixity::Infix,
-                "bad\0spelling",
-                operator("invalid")
-            ),
+            registry.register(OperatorFixity::Infix, "bad\0spelling", operator("invalid")),
             Err(OperatorRegistryError::InvalidSpelling)
         );
     }
@@ -622,11 +585,7 @@ mod tests {
             entries,
             vec![
                 (OperatorFixity::Infix, "+".to_owned(), "add".to_owned()),
-                (
-                    OperatorFixity::Infix,
-                    "-".to_owned(),
-                    "subtract".to_owned()
-                ),
+                (OperatorFixity::Infix, "-".to_owned(), "subtract".to_owned()),
             ]
         );
     }
@@ -649,11 +608,7 @@ mod tests {
             .expect("dialect registration should succeed");
 
         assert_eq!(
-            registry.remove_from_dialect(
-                "example.dialect",
-                OperatorFixity::Infix,
-                "+"
-            ),
+            registry.remove_from_dialect("example.dialect", OperatorFixity::Infix, "+"),
             Some(operator("combine"))
         );
 

@@ -589,9 +589,7 @@ impl fmt::Display for SchedulingLimitError {
             ),
 
             Self::TimeArithmeticOverflow => {
-                formatter.write_str(
-                    "arithmetic overflow while accounting for schedule time",
-                )
+                formatter.write_str("arithmetic overflow while accounting for schedule time")
             }
 
             Self::InvalidConfiguration { field } => write!(
@@ -942,10 +940,7 @@ impl SchedulingLimits {
 
     /// Sets the resource-requirement limit.
     #[must_use]
-    pub const fn with_resource_requirements(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_resource_requirements(mut self, limit: Option<u64>) -> Self {
         self.resource_requirements = Limit(limit);
         self
     }
@@ -966,10 +961,7 @@ impl SchedulingLimits {
 
     /// Sets the ready-operation limit.
     #[must_use]
-    pub const fn with_ready_operations(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_ready_operations(mut self, limit: Option<u64>) -> Self {
         self.ready_operations = Limit(limit);
         self
     }
@@ -997,20 +989,14 @@ impl SchedulingLimits {
 
     /// Sets the optimization-pass limit.
     #[must_use]
-    pub const fn with_optimization_passes(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_optimization_passes(mut self, limit: Option<u64>) -> Self {
         self.optimization_passes = Limit(limit);
         self
     }
 
     /// Sets the verification-check limit.
     #[must_use]
-    pub const fn with_verification_checks(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_verification_checks(mut self, limit: Option<u64>) -> Self {
         self.verification_checks = Limit(limit);
         self
     }
@@ -1024,60 +1010,42 @@ impl SchedulingLimits {
 
     /// Sets the distributed-node limit.
     #[must_use]
-    pub const fn with_distributed_nodes(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_distributed_nodes(mut self, limit: Option<u64>) -> Self {
         self.distributed_nodes = Limit(limit);
         self
     }
 
     /// Sets the distributed-link limit.
     #[must_use]
-    pub const fn with_distributed_links(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_distributed_links(mut self, limit: Option<u64>) -> Self {
         self.distributed_links = Limit(limit);
         self
     }
 
     /// Sets the classical-dependency limit.
     #[must_use]
-    pub const fn with_classical_dependencies(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_classical_dependencies(mut self, limit: Option<u64>) -> Self {
         self.classical_dependencies = Limit(limit);
         self
     }
 
     /// Sets the QEC-constraint limit.
     #[must_use]
-    pub const fn with_qec_constraints(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_qec_constraints(mut self, limit: Option<u64>) -> Self {
         self.qec_constraints = Limit(limit);
         self
     }
 
     /// Sets the transformation limit.
     #[must_use]
-    pub const fn with_transformations(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_transformations(mut self, limit: Option<u64>) -> Self {
         self.transformations = Limit(limit);
         self
     }
 
     /// Sets the schedule-depth limit.
     #[must_use]
-    pub const fn with_schedule_depth(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_schedule_depth(mut self, limit: Option<u64>) -> Self {
         self.schedule_depth = Limit(limit);
         self
     }
@@ -1087,10 +1055,7 @@ impl SchedulingLimits {
     /// The unit is intentionally abstract and must be interpreted by the
     /// scheduling timing subsystem.
     #[must_use]
-    pub const fn with_schedule_time(
-        mut self,
-        limit: Option<u128>,
-    ) -> Self {
+    pub const fn with_schedule_time(mut self, limit: Option<u128>) -> Self {
         self.schedule_time = Limit(limit);
         self
     }
@@ -1104,50 +1069,35 @@ impl SchedulingLimits {
 
     /// Sets the candidate-schedule limit.
     #[must_use]
-    pub const fn with_candidate_schedules(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_candidate_schedules(mut self, limit: Option<u64>) -> Self {
         self.candidate_schedules = Limit(limit);
         self
     }
 
     /// Sets the plugin-invocation limit.
     #[must_use]
-    pub const fn with_plugin_invocations(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_plugin_invocations(mut self, limit: Option<u64>) -> Self {
         self.plugin_invocations = Limit(limit);
         self
     }
 
     /// Sets the metadata-byte limit.
     #[must_use]
-    pub const fn with_metadata_bytes(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_metadata_bytes(mut self, limit: Option<u64>) -> Self {
         self.metadata_bytes = Limit(limit);
         self
     }
 
     /// Sets the diagnostic-byte limit.
     #[must_use]
-    pub const fn with_diagnostic_bytes(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_diagnostic_bytes(mut self, limit: Option<u64>) -> Self {
         self.diagnostic_bytes = Limit(limit);
         self
     }
 
     /// Sets the serialized-byte limit.
     #[must_use]
-    pub const fn with_serialized_bytes(
-        mut self,
-        limit: Option<u64>,
-    ) -> Self {
+    pub const fn with_serialized_bytes(mut self, limit: Option<u64>) -> Self {
         self.serialized_bytes = Limit(limit);
         self
     }
@@ -1157,11 +1107,7 @@ impl SchedulingLimits {
     // -------------------------------------------------------------------------
 
     /// Checks a count-like value against the corresponding policy.
-    pub fn check_count(
-        &self,
-        kind: SchedulingLimitKind,
-        value: u64,
-    ) -> SchedulingLimitResult<()> {
+    pub fn check_count(&self, kind: SchedulingLimitKind, value: u64) -> SchedulingLimitResult<()> {
         let limit = self.count_limit(kind);
 
         if let Some(maximum) = limit.get() {
@@ -1178,10 +1124,7 @@ impl SchedulingLimits {
     }
 
     /// Checks schedule time against the configured policy.
-    pub fn check_schedule_time(
-        &self,
-        value: u128,
-    ) -> SchedulingLimitResult<()> {
+    pub fn check_schedule_time(&self, value: u128) -> SchedulingLimitResult<()> {
         if let Some(maximum) = self.schedule_time.get() {
             if value > maximum {
                 return Err(SchedulingLimitError::TimeExceeded {
@@ -1198,44 +1141,29 @@ impl SchedulingLimits {
     ///
     /// `ScheduleTime` is intentionally excluded because it uses `u128`.
     #[must_use]
-    pub const fn count_limit(
-        &self,
-        kind: SchedulingLimitKind,
-    ) -> Limit<u64> {
+    pub const fn count_limit(&self, kind: SchedulingLimitKind) -> Limit<u64> {
         match kind {
             SchedulingLimitKind::Operations => self.operations,
             SchedulingLimitKind::Dependencies => self.dependencies,
-            SchedulingLimitKind::ResourceRequirements => {
-                self.resource_requirements
-            }
+            SchedulingLimitKind::ResourceRequirements => self.resource_requirements,
             SchedulingLimitKind::Reservations => self.reservations,
             SchedulingLimitKind::Intervals => self.intervals,
             SchedulingLimitKind::ReadyOperations => self.ready_operations,
             SchedulingLimitKind::Events => self.events,
             SchedulingLimitKind::Iterations => self.iterations,
             SchedulingLimitKind::PlannerPasses => self.planner_passes,
-            SchedulingLimitKind::OptimizationPasses => {
-                self.optimization_passes
-            }
-            SchedulingLimitKind::VerificationChecks => {
-                self.verification_checks
-            }
+            SchedulingLimitKind::OptimizationPasses => self.optimization_passes,
+            SchedulingLimitKind::VerificationChecks => self.verification_checks,
             SchedulingLimitKind::Diagnostics => self.diagnostics,
             SchedulingLimitKind::DistributedNodes => self.distributed_nodes,
             SchedulingLimitKind::DistributedLinks => self.distributed_links,
-            SchedulingLimitKind::ClassicalDependencies => {
-                self.classical_dependencies
-            }
+            SchedulingLimitKind::ClassicalDependencies => self.classical_dependencies,
             SchedulingLimitKind::QecConstraints => self.qec_constraints,
             SchedulingLimitKind::Transformations => self.transformations,
             SchedulingLimitKind::ScheduleDepth => self.schedule_depth,
             SchedulingLimitKind::Schedules => self.schedules,
-            SchedulingLimitKind::CandidateSchedules => {
-                self.candidate_schedules
-            }
-            SchedulingLimitKind::PluginInvocations => {
-                self.plugin_invocations
-            }
+            SchedulingLimitKind::CandidateSchedules => self.candidate_schedules,
+            SchedulingLimitKind::PluginInvocations => self.plugin_invocations,
             SchedulingLimitKind::MetadataBytes => self.metadata_bytes,
             SchedulingLimitKind::DiagnosticBytes => self.diagnostic_bytes,
             SchedulingLimitKind::SerializedBytes => self.serialized_bytes,
@@ -1258,18 +1186,13 @@ impl SchedulingLimits {
     ) -> SchedulingLimitResult<u64> {
         match current.checked_add(additional) {
             Some(value) => Ok(value),
-            None => Err(SchedulingLimitError::ArithmeticOverflow {
-                kind,
-            }),
+            None => Err(SchedulingLimitError::ArithmeticOverflow { kind }),
         }
     }
 
     /// Adds two schedule-time quantities without permitting integer
     /// wraparound.
-    pub const fn checked_add_time(
-        current: u128,
-        additional: u128,
-    ) -> SchedulingLimitResult<u128> {
+    pub const fn checked_add_time(current: u128, additional: u128) -> SchedulingLimitResult<u128> {
         match current.checked_add(additional) {
             Some(value) => Ok(value),
             None => Err(SchedulingLimitError::TimeArithmeticOverflow),
@@ -1284,18 +1207,13 @@ impl SchedulingLimits {
     ) -> SchedulingLimitResult<u64> {
         match left.checked_mul(right) {
             Some(value) => Ok(value),
-            None => Err(SchedulingLimitError::ArithmeticOverflow {
-                kind,
-            }),
+            None => Err(SchedulingLimitError::ArithmeticOverflow { kind }),
         }
     }
 
     /// Multiplies two schedule-time quantities without permitting integer
     /// wraparound.
-    pub const fn checked_mul_time(
-        left: u128,
-        right: u128,
-    ) -> SchedulingLimitResult<u128> {
+    pub const fn checked_mul_time(left: u128, right: u128) -> SchedulingLimitResult<u128> {
         match left.checked_mul(right) {
             Some(value) => Ok(value),
             None => Err(SchedulingLimitError::TimeArithmeticOverflow),
@@ -1310,11 +1228,7 @@ impl SchedulingLimits {
         current: u64,
         additional: u64,
     ) -> SchedulingLimitResult<u64> {
-        let next = Self::checked_add_count(
-            kind,
-            current,
-            additional,
-        )?;
+        let next = Self::checked_add_count(kind, current, additional)?;
 
         self.check_count(kind, next)?;
 
@@ -1323,15 +1237,8 @@ impl SchedulingLimits {
 
     /// Adds schedule time to an existing accounting value and immediately
     /// checks the resulting value against the policy.
-    pub fn account_time(
-        &self,
-        current: u128,
-        additional: u128,
-    ) -> SchedulingLimitResult<u128> {
-        let next = Self::checked_add_time(
-            current,
-            additional,
-        )?;
+    pub fn account_time(&self, current: u128, additional: u128) -> SchedulingLimitResult<u128> {
+        let next = Self::checked_add_time(current, additional)?;
 
         self.check_schedule_time(next)?;
 
@@ -1457,18 +1364,13 @@ mod tests {
 
     #[test]
     fn operation_limit_is_enforced() {
-        let limits = SchedulingLimits::unbounded()
-            .with_operations(Some(100));
+        let limits = SchedulingLimits::unbounded().with_operations(Some(100));
 
-        assert!(limits.check_count(
-            SchedulingLimitKind::Operations,
-            100
-        ).is_ok());
+        assert!(limits
+            .check_count(SchedulingLimitKind::Operations, 100)
+            .is_ok());
 
-        let error = limits.check_count(
-            SchedulingLimitKind::Operations,
-            101,
-        );
+        let error = limits.check_count(SchedulingLimitKind::Operations, 101);
 
         assert!(matches!(
             error,
@@ -1482,8 +1384,7 @@ mod tests {
 
     #[test]
     fn schedule_time_limit_is_enforced() {
-        let limits = SchedulingLimits::unbounded()
-            .with_schedule_time(Some(1_000));
+        let limits = SchedulingLimits::unbounded().with_schedule_time(Some(1_000));
 
         assert!(limits.check_schedule_time(1_000).is_ok());
 
@@ -1500,11 +1401,8 @@ mod tests {
 
     #[test]
     fn checked_count_addition_detects_overflow() {
-        let result = SchedulingLimits::checked_add_count(
-            SchedulingLimitKind::Operations,
-            u64::MAX,
-            1,
-        );
+        let result =
+            SchedulingLimits::checked_add_count(SchedulingLimitKind::Operations, u64::MAX, 1);
 
         assert!(matches!(
             result,
@@ -1516,11 +1414,8 @@ mod tests {
 
     #[test]
     fn checked_count_multiplication_detects_overflow() {
-        let result = SchedulingLimits::checked_mul_count(
-            SchedulingLimitKind::Operations,
-            u64::MAX,
-            2,
-        );
+        let result =
+            SchedulingLimits::checked_mul_count(SchedulingLimitKind::Operations, u64::MAX, 2);
 
         assert!(matches!(
             result,
@@ -1532,10 +1427,7 @@ mod tests {
 
     #[test]
     fn checked_time_addition_detects_overflow() {
-        let result = SchedulingLimits::checked_add_time(
-            u128::MAX,
-            1,
-        );
+        let result = SchedulingLimits::checked_add_time(u128::MAX, 1);
 
         assert!(matches!(
             result,
@@ -1545,10 +1437,7 @@ mod tests {
 
     #[test]
     fn checked_time_multiplication_detects_overflow() {
-        let result = SchedulingLimits::checked_mul_time(
-            u128::MAX,
-            2,
-        );
+        let result = SchedulingLimits::checked_mul_time(u128::MAX, 2);
 
         assert!(matches!(
             result,
@@ -1558,24 +1447,15 @@ mod tests {
 
     #[test]
     fn account_count_checks_result_after_addition() {
-        let limits = SchedulingLimits::unbounded()
-            .with_operations(Some(10));
+        let limits = SchedulingLimits::unbounded().with_operations(Some(10));
 
         assert_eq!(
-            limits.account_count(
-                SchedulingLimitKind::Operations,
-                5,
-                5,
-            ),
+            limits.account_count(SchedulingLimitKind::Operations, 5, 5,),
             Ok(10)
         );
 
         assert!(matches!(
-            limits.account_count(
-                SchedulingLimitKind::Operations,
-                5,
-                6,
-            ),
+            limits.account_count(SchedulingLimitKind::Operations, 5, 6,),
             Err(SchedulingLimitError::CountExceeded {
                 kind: SchedulingLimitKind::Operations,
                 observed: 11,
@@ -1586,13 +1466,9 @@ mod tests {
 
     #[test]
     fn account_time_checks_result_after_addition() {
-        let limits = SchedulingLimits::unbounded()
-            .with_schedule_time(Some(100));
+        let limits = SchedulingLimits::unbounded().with_schedule_time(Some(100));
 
-        assert_eq!(
-            limits.account_time(40, 60),
-            Ok(100)
-        );
+        assert_eq!(limits.account_time(40, 60), Ok(100));
 
         assert!(matches!(
             limits.account_time(40, 61),
@@ -1612,50 +1488,36 @@ mod tests {
             .with_schedule_depth(Some(4));
 
         assert_eq!(
-            limits.count_limit(
-                SchedulingLimitKind::Operations
-            ).get(),
+            limits.count_limit(SchedulingLimitKind::Operations).get(),
             Some(1)
         );
 
         assert_eq!(
-            limits.count_limit(
-                SchedulingLimitKind::Dependencies
-            ).get(),
+            limits.count_limit(SchedulingLimitKind::Dependencies).get(),
             Some(2)
         );
 
         assert_eq!(
-            limits.count_limit(
-                SchedulingLimitKind::Reservations
-            ).get(),
+            limits.count_limit(SchedulingLimitKind::Reservations).get(),
             Some(3)
         );
 
         assert_eq!(
-            limits.count_limit(
-                SchedulingLimitKind::ScheduleDepth
-            ).get(),
+            limits.count_limit(SchedulingLimitKind::ScheduleDepth).get(),
             Some(4)
         );
 
         // Schedule time is checked through its u128-specific API.
-        assert!(limits.count_limit(
-            SchedulingLimitKind::ScheduleTime
-        ).is_unbounded());
+        assert!(limits
+            .count_limit(SchedulingLimitKind::ScheduleTime)
+            .is_unbounded());
     }
 
     #[test]
     fn resource_kind_names_are_stable() {
-        assert_eq!(
-            SchedulingLimitKind::Operations.as_str(),
-            "operations"
-        );
+        assert_eq!(SchedulingLimitKind::Operations.as_str(), "operations");
 
-        assert_eq!(
-            SchedulingLimitKind::ScheduleTime.as_str(),
-            "schedule time"
-        );
+        assert_eq!(SchedulingLimitKind::ScheduleTime.as_str(), "schedule time");
 
         assert_eq!(
             SchedulingLimitKind::QecConstraints.as_str(),
@@ -1672,14 +1534,8 @@ mod tests {
         let copy = limits;
 
         assert_eq!(limits, copy);
-        assert_eq!(
-            limits.operations().get(),
-            copy.operations().get()
-        );
-        assert_eq!(
-            limits.schedule_time().get(),
-            copy.schedule_time().get()
-        );
+        assert_eq!(limits.operations().get(), copy.operations().get());
+        assert_eq!(limits.schedule_time().get(), copy.schedule_time().get());
     }
 
     #[test]

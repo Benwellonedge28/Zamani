@@ -59,16 +59,8 @@
 //! - no external runtime requirements.
 
 use crate::quantum::optimization::config::{
-    Determinism,
-    FixedPointPolicy,
-    OptimizationConfig,
-    OptimizationLevel,
-    OptimizationObjective,
-    OptimizationProfile,
-    Parallelism,
-    RewritePolicy,
-    TargetSelection,
-    VerificationConfig,
+    Determinism, FixedPointPolicy, OptimizationConfig, OptimizationLevel, OptimizationObjective,
+    OptimizationProfile, Parallelism, RewritePolicy, TargetSelection, VerificationConfig,
     VerificationMode,
 };
 
@@ -156,8 +148,7 @@ pub const PASS_OPTIMIZE_GATE_COUNT: &str = "passes.optimize_gate_count";
 pub const PASS_OPTIMIZE_TWO_QUBIT: &str = "passes.optimize_two_qubit";
 
 /// Stable identifier for fault-tolerant optimization.
-pub const PASS_OPTIMIZE_FAULT_TOLERANCE: &str =
-    "passes.optimize_fault_tolerance";
+pub const PASS_OPTIMIZE_FAULT_TOLERANCE: &str = "passes.optimize_fault_tolerance";
 
 // =============================================================================
 // Profile policy classifications
@@ -289,11 +280,7 @@ impl ProfileSpec {
 
     /// Returns true when the profile can perform exploratory global search.
     pub const fn is_search_intensive(self) -> bool {
-        self.allow_egraph
-            || matches!(
-                self.effort,
-                ProfileEffort::High | ProfileEffort::VeryHigh
-            )
+        self.allow_egraph || matches!(self.effort, ProfileEffort::High | ProfileEffort::VeryHigh)
     }
 
     /// Applies the profile's policy to an existing configuration.
@@ -512,8 +499,7 @@ const GENERIC_SPEC: ProfileSpec = ProfileSpec {
 
 const FAST_COMPILE_SPEC: ProfileSpec = ProfileSpec {
     id: "fast_compile",
-    description:
-        "Low-latency optimization using cheap, deterministic local simplification.",
+    description: "Low-latency optimization using cheap, deterministic local simplification.",
     level: OptimizationLevel::O1,
     objective: OptimizationObjective::PreserveCost,
     rewrite_policy: RewritePolicy::Conservative,
@@ -531,8 +517,7 @@ const FAST_COMPILE_SPEC: ProfileSpec = ProfileSpec {
 
 const BALANCED_SPEC: ProfileSpec = ProfileSpec {
     id: "balanced",
-    description:
-        "Default production profile balancing compiler cost and circuit quality.",
+    description: "Default production profile balancing compiler cost and circuit quality.",
     level: OptimizationLevel::O2,
     objective: OptimizationObjective::Balanced,
     rewrite_policy: RewritePolicy::Balanced,
@@ -550,8 +535,7 @@ const BALANCED_SPEC: ProfileSpec = ProfileSpec {
 
 const AGGRESSIVE_SPEC: ProfileSpec = ProfileSpec {
     id: "aggressive",
-    description:
-        "High-effort bounded logical optimization for maximum circuit improvement.",
+    description: "High-effort bounded logical optimization for maximum circuit improvement.",
     level: OptimizationLevel::O3,
     objective: OptimizationObjective::Lexicographic,
     rewrite_policy: RewritePolicy::Aggressive,
@@ -588,8 +572,7 @@ const MINIMUM_DEPTH_SPEC: ProfileSpec = ProfileSpec {
 
 const MINIMUM_GATE_COUNT_SPEC: ProfileSpec = ProfileSpec {
     id: "minimum_gate_count",
-    description:
-        "Prioritizes reduction of total logical operation count.",
+    description: "Prioritizes reduction of total logical operation count.",
     level: OptimizationLevel::Os,
     objective: OptimizationObjective::MinimizeGateCount,
     rewrite_policy: RewritePolicy::Balanced,
@@ -818,9 +801,7 @@ pub fn spec_for_name(value: &str) -> Option<&'static ProfileSpec> {
 /// This deliberately performs only profile-level policy validation. Target
 /// names, pass availability, IR validity, and concrete hardware capabilities
 /// remain the responsibility of their owning modules.
-pub fn validate_profile_compatibility(
-    config: &OptimizationConfig,
-) -> Result<(), &'static str> {
+pub fn validate_profile_compatibility(config: &OptimizationConfig) -> Result<(), &'static str> {
     let spec = config.profile.spec();
 
     if config.level != spec.level {
@@ -841,19 +822,13 @@ pub fn validate_profile_compatibility(
         return Err("selected profile does not permit ancilla introduction");
     }
 
-    if !spec.allow_randomized
-        && !matches!(config.determinism, Determinism::Deterministic)
-    {
+    if !spec.allow_randomized && !matches!(config.determinism, Determinism::Deterministic) {
         return Err("selected profile requires deterministic optimization");
     }
 
-    if matches!(
-        spec.verification_mode,
-        VerificationMode::EveryRewrite
-    ) && !matches!(
-        config.verification.mode,
-        VerificationMode::EveryRewrite
-    ) {
+    if matches!(spec.verification_mode, VerificationMode::EveryRewrite)
+        && !matches!(config.verification.mode, VerificationMode::EveryRewrite)
+    {
         return Err("selected profile requires every-rewrite verification");
     }
 
@@ -873,10 +848,7 @@ pub fn verification_for_profile(
 
 /// Returns true when a pass identifier is part of a profile's recommended
 /// policy.
-pub fn recommends_pass(
-    profile: OptimizationProfile,
-    pass_id: &str,
-) -> bool {
+pub fn recommends_pass(profile: OptimizationProfile, pass_id: &str) -> bool {
     profile
         .recommended_passes()
         .iter()
@@ -885,9 +857,7 @@ pub fn recommends_pass(
 
 /// Returns true for profiles whose primary objective is explicitly
 /// objective-specific rather than balanced.
-pub const fn is_objective_specific(
-    profile: OptimizationProfile,
-) -> bool {
+pub const fn is_objective_specific(profile: OptimizationProfile) -> bool {
     matches!(
         profile,
         OptimizationProfile::MinimumDepth
@@ -947,26 +917,15 @@ mod tests {
     fn balanced_profile_is_deterministic_and_exact_by_default() {
         let config = OptimizationProfile::Balanced.to_config();
 
-        assert_eq!(
-            config.profile,
-            OptimizationProfile::Balanced
-        );
+        assert_eq!(config.profile, OptimizationProfile::Balanced);
         assert_eq!(config.level, OptimizationLevel::O2);
-        assert_eq!(
-            config.objective,
-            OptimizationObjective::Balanced
-        );
-        assert!(matches!(
-            config.determinism,
-            Determinism::Deterministic
-        ));
+        assert_eq!(config.objective, OptimizationObjective::Balanced);
+        assert!(matches!(config.determinism, Determinism::Deterministic));
         assert!(matches!(
             config.verification.mode,
             VerificationMode::ExactWhenFeasible
         ));
-        assert!(
-            validate_profile_compatibility(&config).is_ok()
-        );
+        assert!(validate_profile_compatibility(&config).is_ok());
     }
 
     #[test]
@@ -974,14 +933,8 @@ mod tests {
         let config = OptimizationProfile::FastCompile.to_config();
 
         assert_eq!(config.level, OptimizationLevel::O1);
-        assert!(matches!(
-            config.rewrite_policy,
-            RewritePolicy::Conservative
-        ));
-        assert_eq!(
-            config.verification.mode,
-            VerificationMode::Structural
-        );
+        assert!(matches!(config.rewrite_policy, RewritePolicy::Conservative));
+        assert_eq!(config.verification.mode, VerificationMode::Structural);
         assert_eq!(
             OptimizationProfile::FastCompile.recommended_passes(),
             FAST_COMPILE_PASSES
@@ -1000,18 +953,11 @@ mod tests {
 
     #[test]
     fn fault_tolerant_profile_selects_t_count() {
-        let config =
-            OptimizationProfile::FaultTolerant.to_config();
+        let config = OptimizationProfile::FaultTolerant.to_config();
 
         assert_eq!(config.level, OptimizationLevel::Of);
-        assert_eq!(
-            config.objective,
-            OptimizationObjective::MinimizeTCount
-        );
-        assert!(matches!(
-            config.rewrite_policy,
-            RewritePolicy::Verified
-        ));
+        assert_eq!(config.objective, OptimizationObjective::MinimizeTCount);
+        assert!(matches!(config.rewrite_policy, RewritePolicy::Verified));
         assert!(recommends_pass(
             OptimizationProfile::FaultTolerant,
             PASS_T_GATE_REDUCTION
@@ -1026,17 +972,9 @@ mod tests {
     fn verified_profile_requires_every_rewrite_verification() {
         let config = OptimizationProfile::Verified.to_config();
 
-        assert_eq!(
-            config.verification.mode,
-            VerificationMode::EveryRewrite
-        );
-        assert_eq!(
-            config.rewrite_policy,
-            RewritePolicy::Verified
-        );
-        assert!(
-            validate_profile_compatibility(&config).is_ok()
-        );
+        assert_eq!(config.verification.mode, VerificationMode::EveryRewrite);
+        assert_eq!(config.rewrite_policy, RewritePolicy::Verified);
+        assert!(validate_profile_compatibility(&config).is_ok());
     }
 
     #[test]
@@ -1044,35 +982,22 @@ mod tests {
         let mut config = OptimizationProfile::Balanced.to_config();
         config.allow_approximation = true;
 
-        assert!(
-            validate_profile_compatibility(&config).is_err()
-        );
+        assert!(validate_profile_compatibility(&config).is_err());
     }
 
     #[test]
     fn caller_limits_and_pass_overrides_survive_profile_application() {
         let mut config = OptimizationConfig::balanced();
 
-        config.enabled_passes =
-            vec!["custom.pass".to_string()];
+        config.enabled_passes = vec!["custom.pass".to_string()];
         config.limits.max_passes = 7;
 
-        let applied =
-            OptimizationProfile::MinimumDepth.apply_to(config);
+        let applied = OptimizationProfile::MinimumDepth.apply_to(config);
 
-        assert_eq!(
-            applied.enabled_passes,
-            vec!["custom.pass"]
-        );
+        assert_eq!(applied.enabled_passes, vec!["custom.pass"]);
         assert_eq!(applied.limits.max_passes, 7);
-        assert_eq!(
-            applied.profile,
-            OptimizationProfile::MinimumDepth
-        );
-        assert_eq!(
-            applied.objective,
-            OptimizationObjective::MinimizeDepth
-        );
+        assert_eq!(applied.profile, OptimizationProfile::MinimumDepth);
+        assert_eq!(applied.objective, OptimizationObjective::MinimizeDepth);
     }
 
     #[test]
@@ -1082,17 +1007,11 @@ mod tests {
         base.max_qubits = 9;
         base.randomized_trials = 77;
 
-        let result = verification_for_profile(
-            OptimizationProfile::Verified,
-            &base,
-        );
+        let result = verification_for_profile(OptimizationProfile::Verified, &base);
 
         assert_eq!(result.max_qubits, 9);
         assert_eq!(result.randomized_trials, 77);
-        assert_eq!(
-            result.mode,
-            VerificationMode::EveryRewrite
-        );
+        assert_eq!(result.mode, VerificationMode::EveryRewrite);
     }
 
     #[test]

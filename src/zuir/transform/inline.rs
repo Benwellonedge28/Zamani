@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -81,8 +80,7 @@ use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
 use crate::zuir::pass::manager::{
-    Pass, PassContext, PassDescriptor, PassError, PassErrorKind, PassId,
-    PassOutcome, PassVersion,
+    Pass, PassContext, PassDescriptor, PassError, PassErrorKind, PassId, PassOutcome, PassVersion,
 };
 
 /// Stable, namespaced identity of this pass.
@@ -167,10 +165,7 @@ pub enum InlineError {
 
     /// The configured work budget was exhausted before reaching a fixed
     /// point. Earlier committed rewrites may remain in the IR.
-    RewriteBudgetExceeded {
-        attempts: usize,
-        rewrites: usize,
-    },
+    RewriteBudgetExceeded { attempts: usize, rewrites: usize },
 
     /// A counter exceeded the representable range.
     CounterOverflow,
@@ -194,17 +189,13 @@ pub enum InlineError {
 impl fmt::Display for InlineError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnverifiedInput => {
-                f.write_str("inlining requires verified input")
-            }
+            Self::UnverifiedInput => f.write_str("inlining requires verified input"),
             Self::RewriteBudgetExceeded { attempts, rewrites } => write!(
                 f,
                 "inlining budget exhausted after {attempts} attempts and \
                  {rewrites} committed rewrites; fixed point not established"
             ),
-            Self::CounterOverflow => {
-                f.write_str("inlining counter overflow")
-            }
+            Self::CounterOverflow => f.write_str("inlining counter overflow"),
             Self::VerificationFailed(message) => {
                 write!(f, "inlining verification failed: {message}")
             }
@@ -212,10 +203,7 @@ impl fmt::Display for InlineError {
                 write!(f, "invalid inlining rewrite: {message}")
             }
             Self::SemanticContractUnavailable(message) => {
-                write!(
-                    f,
-                    "inlining semantic contract unavailable: {message}"
-                )
+                write!(f, "inlining semantic contract unavailable: {message}")
             }
             Self::PassContextFailure(message) => {
                 write!(f, "inlining pass context failed: {message}")
@@ -330,10 +318,7 @@ impl Inliner {
 
             if let Some(limit) = self.config.max_rewrite_attempts {
                 if attempts >= limit.get() {
-                    return Err(InlineError::RewriteBudgetExceeded {
-                        attempts,
-                        rewrites,
-                    });
+                    return Err(InlineError::RewriteBudgetExceeded { attempts, rewrites });
                 }
             }
 
@@ -398,8 +383,7 @@ where
     A: InliningAdapter + Send,
 {
     fn descriptor(&self) -> PassDescriptor {
-        let id = PassId::new(INLINE_PASS_ID)
-            .expect("the built-in inlining pass ID is valid");
+        let id = PassId::new(INLINE_PASS_ID).expect("the built-in inlining pass ID is valid");
 
         let mut descriptor = PassDescriptor::new(
             id,
@@ -407,8 +391,7 @@ where
             "Inline eligible calls under verified ZUIR semantic contracts",
         );
 
-        descriptor.requires_verified_input =
-            self.inliner.config.require_verified_input;
+        descriptor.requires_verified_input = self.inliner.config.require_verified_input;
 
         // A successful run always verifies its final output.
         descriptor.verifies_output = true;
@@ -422,20 +405,13 @@ where
         descriptor
     }
 
-    fn run(
-        &mut self,
-        ir: &mut A,
-        context: &mut PassContext,
-    ) -> Result<PassOutcome, PassError> {
+    fn run(&mut self, ir: &mut A, context: &mut PassContext) -> Result<PassOutcome, PassError> {
         let report = self.inliner.run(ir, context).map_err(|error| {
             let kind = match error {
-                InlineError::UnverifiedInput
-                | InlineError::VerificationFailed(_) => {
+                InlineError::UnverifiedInput | InlineError::VerificationFailed(_) => {
                     PassErrorKind::VerificationFailed
                 }
-                InlineError::PassContextFailure(_) => {
-                    PassErrorKind::Cancelled
-                }
+                InlineError::PassContextFailure(_) => PassErrorKind::Cancelled,
                 _ => PassErrorKind::PassFailed,
             };
 
@@ -496,9 +472,7 @@ mod tests {
     // Construct a context through the canonical pass manager's public API.
     // This test intentionally avoids inventing a second test-only context type.
     fn context() -> PassContext {
-        use crate::zuir::pass::manager::{
-            CancellationToken, PassManagerConfig,
-        };
+        use crate::zuir::pass::manager::{CancellationToken, PassManagerConfig};
 
         let _ = CancellationToken::new();
         let manager = crate::zuir::pass::manager::PassManager::<FakeAdapter>::new(

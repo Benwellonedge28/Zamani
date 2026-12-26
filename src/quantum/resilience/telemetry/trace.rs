@@ -264,8 +264,7 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use super::event::{EventId, EventTimestamp};
 
 /// Stable semantic schema identifier for resilience traces.
-pub const TELEMETRY_TRACE_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.telemetry.trace";
+pub const TELEMETRY_TRACE_SCHEMA_ID: &str = "zamani.quantum.resilience.telemetry.trace";
 
 /// Current semantic schema version.
 ///
@@ -721,9 +720,7 @@ pub enum TraceResourceError {
 impl fmt::Display for TraceResourceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyResource => {
-                formatter.write_str("trace resource identifier is empty")
-            }
+            Self::EmptyResource => formatter.write_str("trace resource identifier is empty"),
         }
     }
 }
@@ -753,11 +750,7 @@ pub struct SpanLink {
 impl SpanLink {
     /// Creates a span link.
     #[must_use]
-    pub fn new(
-        trace_id: TraceId,
-        span_id: SpanId,
-        relationship: SpanLinkRelationship,
-    ) -> Self {
+    pub fn new(trace_id: TraceId, span_id: SpanId, relationship: SpanLinkRelationship) -> Self {
         Self {
             trace_id,
             span_id,
@@ -1051,18 +1044,13 @@ impl SpanBuilder {
     /// Adds a physical qubit resource.
     #[must_use]
     pub fn physical_qubit(mut self, qubit: PhysicalQubitId) -> Self {
-        self.resources
-            .push(TraceResource::PhysicalQubit(qubit));
+        self.resources.push(TraceResource::PhysicalQubit(qubit));
         self
     }
 
     /// Adds a generic resource.
-    pub fn resource(
-        mut self,
-        resource: impl Into<Arc<str>>,
-    ) -> Result<Self, TraceResourceError> {
-        self.resources
-            .push(TraceResource::resource(resource)?);
+    pub fn resource(mut self, resource: impl Into<Arc<str>>) -> Result<Self, TraceResourceError> {
+        self.resources.push(TraceResource::resource(resource)?);
         Ok(self)
     }
 
@@ -1290,11 +1278,7 @@ pub struct TraceBuilder {
 impl TraceBuilder {
     /// Creates a trace builder.
     #[must_use]
-    pub fn new(
-        trace_id: TraceId,
-        name: impl Into<Arc<str>>,
-        started_at: EventTimestamp,
-    ) -> Self {
+    pub fn new(trace_id: TraceId, name: impl Into<Arc<str>>, started_at: EventTimestamp) -> Self {
         Self {
             trace_id,
             root_span_id: None,
@@ -1383,10 +1367,7 @@ impl TraceBuilder {
         }
 
         if let Some(root) = &self.root_span_id {
-            let root_span = self
-                .spans
-                .iter()
-                .find(|span| span.span_id() == root);
+            let root_span = self.spans.iter().find(|span| span.span_id() == root);
 
             let Some(root_span) = root_span else {
                 return Err(TraceError::RootSpanNotPresent);
@@ -1513,9 +1494,7 @@ impl fmt::Display for SpanError {
             Self::EndBeforeStart => {
                 formatter.write_str("span end timestamp precedes start timestamp")
             }
-            Self::SelfParent => {
-                formatter.write_str("span cannot be its own parent")
-            }
+            Self::SelfParent => formatter.write_str("span cannot be its own parent"),
         }
     }
 }
@@ -1575,12 +1554,8 @@ impl fmt::Display for TraceError {
             Self::RootSpanNotPresent => {
                 formatter.write_str("declared root span is not present in trace")
             }
-            Self::RootSpanHasParent => {
-                formatter.write_str("root span cannot have a parent")
-            }
-            Self::SpanSelfParent => {
-                formatter.write_str("span cannot be its own parent")
-            }
+            Self::RootSpanHasParent => formatter.write_str("root span cannot have a parent"),
+            Self::SpanSelfParent => formatter.write_str("span cannot be its own parent"),
         }
     }
 }
@@ -1630,9 +1605,7 @@ fn validate_span_name(name: &str) -> Result<(), SpanError> {
     Ok(())
 }
 
-fn validate_attribute_key(
-    key: String,
-) -> Result<String, TraceAttributeError> {
+fn validate_attribute_key(key: String) -> Result<String, TraceAttributeError> {
     if key.trim().is_empty() {
         return Err(TraceAttributeError::EmptyKey);
     }
@@ -1644,10 +1617,7 @@ fn validate_attribute_key(
     Ok(key)
 }
 
-fn compare_timestamps(
-    left: EventTimestamp,
-    right: EventTimestamp,
-) -> std::cmp::Ordering {
+fn compare_timestamps(left: EventTimestamp, right: EventTimestamp) -> std::cmp::Ordering {
     left.cmp(&right)
 }
 
@@ -1692,23 +1662,14 @@ mod tests {
 
     #[test]
     fn trace_id_rejects_empty_values() {
-        assert_eq!(
-            TraceId::new(""),
-            Err(TraceIdError::Empty)
-        );
+        assert_eq!(TraceId::new(""), Err(TraceIdError::Empty));
 
-        assert_eq!(
-            TraceId::new("   "),
-            Err(TraceIdError::Empty)
-        );
+        assert_eq!(TraceId::new("   "), Err(TraceIdError::Empty));
     }
 
     #[test]
     fn span_id_rejects_empty_values() {
-        assert_eq!(
-            SpanId::new(""),
-            Err(SpanIdError::Empty)
-        );
+        assert_eq!(SpanId::new(""), Err(SpanIdError::Empty));
     }
 
     #[test]
@@ -1740,10 +1701,7 @@ mod tests {
         .status(SpanStatus::Ok)
         .build();
 
-        assert_eq!(
-            result,
-            Err(SpanError::CompletedSpanMissingEndTimestamp)
-        );
+        assert_eq!(result, Err(SpanError::CompletedSpanMissingEndTimestamp));
     }
 
     #[test]
@@ -1798,24 +1756,16 @@ mod tests {
 
     #[test]
     fn trace_requires_completed_end_timestamp() {
-        let result = Trace::builder(
-            trace_id(),
-            "program",
-            timestamp(100, 0),
-        )
-        .status(TraceStatus::Ok)
-        .build();
+        let result = Trace::builder(trace_id(), "program", timestamp(100, 0))
+            .status(TraceStatus::Ok)
+            .build();
 
-        assert_eq!(
-            result,
-            Err(TraceError::CompletedTraceMissingEndTimestamp)
-        );
+        assert_eq!(result, Err(TraceError::CompletedTraceMissingEndTimestamp));
     }
 
     #[test]
     fn trace_rejects_span_from_another_trace() {
-        let foreign_trace =
-            TraceId::new("foreign").expect("valid trace ID");
+        let foreign_trace = TraceId::new("foreign").expect("valid trace ID");
 
         let span = Span::builder(
             foreign_trace,
@@ -1827,17 +1777,9 @@ mod tests {
         .build()
         .expect("valid span");
 
-        let result = Trace::builder(
-            trace_id(),
-            "program",
-            timestamp(100, 0),
-        )
-        .span(span);
+        let result = Trace::builder(trace_id(), "program", timestamp(100, 0)).span(span);
 
-        assert_eq!(
-            result,
-            Err(TraceError::SpanBelongsToDifferentTrace)
-        );
+        assert_eq!(result, Err(TraceError::SpanBelongsToDifferentTrace));
     }
 
     #[test]
@@ -1856,18 +1798,14 @@ mod tests {
         .build()
         .expect("valid span");
 
-        let trace = Trace::builder(
-            id,
-            "program",
-            timestamp(100, 0),
-        )
-        .root_span(span.span_id().clone())
-        .status(TraceStatus::Ok)
-        .ended_at(timestamp(101, 0))
-        .span(span)
-        .expect("span belongs to trace")
-        .build()
-        .expect("valid trace");
+        let trace = Trace::builder(id, "program", timestamp(100, 0))
+            .root_span(span.span_id().clone())
+            .status(TraceStatus::Ok)
+            .ended_at(timestamp(101, 0))
+            .span(span)
+            .expect("span belongs to trace")
+            .build()
+            .expect("valid trace");
 
         assert_eq!(trace.spans().len(), 1);
         assert!(trace.root_span_id().is_some());
@@ -1890,17 +1828,13 @@ mod tests {
         .build()
         .expect("span itself is structurally valid");
 
-        let result = Trace::builder(
-            id,
-            "program",
-            timestamp(100, 0),
-        )
-        .root_span(span.span_id().clone())
-        .status(TraceStatus::Ok)
-        .ended_at(timestamp(101, 0))
-        .span(span)
-        .expect("span belongs to trace")
-        .build();
+        let result = Trace::builder(id, "program", timestamp(100, 0))
+            .root_span(span.span_id().clone())
+            .status(TraceStatus::Ok)
+            .ended_at(timestamp(101, 0))
+            .span(span)
+            .expect("span belongs to trace")
+            .build();
 
         assert_eq!(result, Err(TraceError::RootSpanHasParent));
     }
@@ -1919,17 +1853,13 @@ mod tests {
         .build()
         .expect("valid span");
 
-        let trace = Trace::builder(
-            id,
-            "program",
-            timestamp(100, 0),
-        )
-        .span(span.clone())
-        .expect("first span")
-        .span(span)
-        .expect("identical duplicate")
-        .build()
-        .expect("valid trace");
+        let trace = Trace::builder(id, "program", timestamp(100, 0))
+            .span(span.clone())
+            .expect("first span")
+            .span(span)
+            .expect("identical duplicate")
+            .build()
+            .expect("valid trace");
 
         assert_eq!(trace.spans().len(), 1);
     }
@@ -1958,14 +1888,10 @@ mod tests {
         .build()
         .expect("valid span");
 
-        let result = Trace::builder(
-            id,
-            "program",
-            timestamp(100, 0),
-        )
-        .span(first)
-        .expect("first span")
-        .span(second);
+        let result = Trace::builder(id, "program", timestamp(100, 0))
+            .span(first)
+            .expect("first span")
+            .span(second);
 
         assert_eq!(result, Err(TraceError::DuplicateSpanId));
     }
@@ -2002,10 +1928,7 @@ mod tests {
         )
         .attribute("bad\nkey", true);
 
-        assert_eq!(
-            result,
-            Err(TraceAttributeError::ControlCharacter)
-        );
+        assert_eq!(result, Err(TraceAttributeError::ControlCharacter));
     }
 
     #[test]
@@ -2049,19 +1972,14 @@ mod tests {
         )
         .resource("");
 
-        assert_eq!(
-            result,
-            Err(TraceResourceError::EmptyResource)
-        );
+        assert_eq!(result, Err(TraceResourceError::EmptyResource));
     }
 
     #[test]
     fn linked_span_can_reference_another_trace() {
-        let source_trace =
-            TraceId::new("source").expect("valid trace ID");
+        let source_trace = TraceId::new("source").expect("valid trace ID");
 
-        let source_span =
-            SpanId::new("source-span").expect("valid span ID");
+        let source_span = SpanId::new("source-span").expect("valid span ID");
 
         let link = SpanLink::new(
             source_trace.clone(),
@@ -2071,16 +1989,12 @@ mod tests {
 
         assert_eq!(link.trace_id(), &source_trace);
         assert_eq!(link.span_id(), &source_span);
-        assert_eq!(
-            link.relationship(),
-            SpanLinkRelationship::FollowsFrom
-        );
+        assert_eq!(link.relationship(), SpanLinkRelationship::FollowsFrom);
     }
 
     #[test]
     fn event_identity_is_separate_from_span_identity() {
-        let event =
-            EventId::new("event-1").expect("valid event ID");
+        let event = EventId::new("event-1").expect("valid event ID");
 
         let span = Span::builder(
             trace_id(),
@@ -2094,31 +2008,21 @@ mod tests {
         .expect("valid span");
 
         assert_eq!(span.event_ids(), &[event]);
-        assert_ne!(
-            span.span_id().as_str(),
-            span.event_ids()[0].as_str()
-        );
+        assert_ne!(span.span_id().as_str(), span.event_ids()[0].as_str());
     }
 
     #[test]
     fn schema_metadata_is_stable() {
-        assert_eq!(
-            schema_id(),
-            "zamani.quantum.resilience.telemetry.trace"
-        );
+        assert_eq!(schema_id(), "zamani.quantum.resilience.telemetry.trace");
 
         assert_eq!(schema_version(), 1);
     }
 
     #[test]
     fn running_trace_does_not_have_end_timestamp() {
-        let trace = Trace::builder(
-            trace_id(),
-            "program",
-            timestamp(100, 0),
-        )
-        .build()
-        .expect("valid running trace");
+        let trace = Trace::builder(trace_id(), "program", timestamp(100, 0))
+            .build()
+            .expect("valid running trace");
 
         assert!(trace.is_ended() == false);
         assert!(trace.ended_at().is_none());
@@ -2126,15 +2030,11 @@ mod tests {
 
     #[test]
     fn completed_trace_has_duration() {
-        let trace = Trace::builder(
-            trace_id(),
-            "program",
-            timestamp(100, 0),
-        )
-        .status(TraceStatus::Ok)
-        .ended_at(timestamp(105, 0))
-        .build()
-        .expect("valid trace");
+        let trace = Trace::builder(trace_id(), "program", timestamp(100, 0))
+            .status(TraceStatus::Ok)
+            .ended_at(timestamp(105, 0))
+            .build()
+            .expect("valid trace");
 
         assert_eq!(trace.duration_nanos(), Some(5_000_000_000));
     }

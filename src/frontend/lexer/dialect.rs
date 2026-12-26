@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Versioned, data-driven lexical dialect management for Zamani.
@@ -45,9 +44,7 @@ use std::fmt;
 use super::keyword_registry::{
     KeywordDefinition, KeywordOrigin, KeywordRegistry, KeywordRegistryError,
 };
-use super::operator_registry::{
-    OperatorDefinition, OperatorRegistry, OperatorRegistryError,
-};
+use super::operator_registry::{OperatorDefinition, OperatorRegistry, OperatorRegistryError};
 use super::token_metadata::{TokenOrigin, TokenStability};
 
 /// A validated, case-sensitive dialect identifier.
@@ -438,10 +435,7 @@ impl DialectRegistry {
     /// Registers a dialect without activating it.
     ///
     /// Existing registrations are never silently replaced.
-    pub fn register(
-        &mut self,
-        definition: DialectDefinition,
-    ) -> Result<(), DialectError> {
+    pub fn register(&mut self, definition: DialectDefinition) -> Result<(), DialectError> {
         definition.validate()?;
 
         if self.entries.contains_key(definition.id()) {
@@ -661,15 +655,17 @@ impl DialectRegistry {
                 }
             }
 
-            let dialect_keywords = definition.keywords().cloned().map(|keyword| {
-                keyword.with_origin(KeywordOrigin::Dialect(dialect_name.clone()))
-            });
+            let dialect_keywords = definition
+                .keywords()
+                .cloned()
+                .map(|keyword| keyword.with_origin(KeywordOrigin::Dialect(dialect_name.clone())));
 
             keywords.register_batch(dialect_keywords)?;
 
-            let dialect_operators = definition.operators().cloned().map(|operator| {
-                operator.with_origin(TokenOrigin::Dialect(dialect_name.clone()))
-            });
+            let dialect_operators = definition
+                .operators()
+                .cloned()
+                .map(|operator| operator.with_origin(TokenOrigin::Dialect(dialect_name.clone())));
 
             operators.register_batch(dialect_operators)?;
 
@@ -761,15 +757,11 @@ pub enum DialectError {
 impl fmt::Display for DialectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyIdentifier => {
-                f.write_str("dialect identifier must not be empty")
-            }
+            Self::EmptyIdentifier => f.write_str("dialect identifier must not be empty"),
             Self::InvalidIdentifier { value, reason } => {
                 write!(f, "invalid dialect identifier `{value}`: {reason}")
             }
-            Self::EmptyVersion => {
-                f.write_str("dialect version must not be empty")
-            }
+            Self::EmptyVersion => f.write_str("dialect version must not be empty"),
             Self::InvalidVersion { value } => {
                 write!(f, "invalid dialect version `{value}`")
             }
@@ -792,7 +784,10 @@ impl fmt::Display for DialectError {
                 write!(f, "dialect `{dialect}` conflicts with keyword `{spelling}`")
             }
             Self::OperatorConflict { dialect, spelling } => {
-                write!(f, "dialect `{dialect}` conflicts with operator `{spelling}`")
+                write!(
+                    f,
+                    "dialect `{dialect}` conflicts with operator `{spelling}`"
+                )
             }
             Self::CrossCategoryConflict { dialect, spelling } => {
                 write!(
@@ -872,8 +867,8 @@ impl From<OperatorRegistryError> for DialectError {
 #[cfg(test)]
 mod tests {
     use super::{
-        DialectDefinition, DialectDependency, DialectError, DialectId,
-        DialectRegistry, DialectStability, DialectState, DialectVersion,
+        DialectDefinition, DialectDependency, DialectError, DialectId, DialectRegistry,
+        DialectStability, DialectState, DialectVersion,
     };
 
     fn id(value: &str) -> DialectId {
@@ -885,8 +880,7 @@ mod tests {
     }
 
     fn definition(name: &str) -> DialectDefinition {
-        DialectDefinition::new(id(name), version("1.0.0"))
-            .with_stability(DialectStability::Stable)
+        DialectDefinition::new(id(name), version("1.0.0")).with_stability(DialectStability::Stable)
     }
 
     #[test]
@@ -947,15 +941,9 @@ mod tests {
         let mut registry = DialectRegistry::new();
         registry.register(definition("existing")).unwrap();
 
-        let result = registry.register_batch([
-            definition("new"),
-            definition("existing"),
-        ]);
+        let result = registry.register_batch([definition("new"), definition("existing")]);
 
-        assert!(matches!(
-            result,
-            Err(DialectError::DuplicateDialect { .. })
-        ));
+        assert!(matches!(result, Err(DialectError::DuplicateDialect { .. })));
 
         assert_eq!(registry.len(), 1);
         assert!(registry.get(&id("new")).is_none());
@@ -963,8 +951,8 @@ mod tests {
 
     #[test]
     fn dependencies_must_exist_and_be_active() {
-        let dependent = definition("dependent")
-            .with_dependency(DialectDependency::any_version(id("base")));
+        let dependent =
+            definition("dependent").with_dependency(DialectDependency::any_version(id("base")));
 
         let mut registry = DialectRegistry::new();
         registry.register(dependent).unwrap();
@@ -992,9 +980,8 @@ mod tests {
 
     #[test]
     fn exact_dependency_version_is_enforced() {
-        let dependent = definition("dependent").with_dependency(
-            DialectDependency::exact(id("base"), version("2.0.0")),
-        );
+        let dependent = definition("dependent")
+            .with_dependency(DialectDependency::exact(id("base"), version("2.0.0")));
 
         let mut registry = DialectRegistry::new();
         registry.register(definition("base")).unwrap();
@@ -1014,8 +1001,7 @@ mod tests {
         registry.register(definition("base")).unwrap();
         registry
             .register(
-                definition("dependent")
-                    .with_dependency(DialectDependency::any_version(id("base"))),
+                definition("dependent").with_dependency(DialectDependency::any_version(id("base"))),
             )
             .unwrap();
 

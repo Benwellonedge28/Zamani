@@ -133,11 +133,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::quantum::ir::{
-    GateParameter,
-    Parameter,
-    ParameterExpression,
-};
+use crate::quantum::ir::{GateParameter, Parameter, ParameterExpression};
 
 /// Maximum number of nodes processed by the default parameter optimizer.
 ///
@@ -167,8 +163,7 @@ pub const DEFAULT_RELATIVE_TOLERANCE: f64 = 1.0e-12;
 // =============================================================================
 
 /// Result type for parameter optimization.
-pub type ParameterOptimizationResult<T> =
-    Result<T, ParameterOptimizationError>;
+pub type ParameterOptimizationResult<T> = Result<T, ParameterOptimizationError>;
 
 /// Structured failures produced by this module.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -214,16 +209,10 @@ pub enum ParameterOptimizationError {
 }
 
 impl fmt::Display for ParameterOptimizationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFiniteValue { context } => {
-                write!(
-                    formatter,
-                    "non-finite parameter value in {context}"
-                )
+                write!(formatter, "non-finite parameter value in {context}")
             }
 
             Self::ArithmeticOverflow { operation } => {
@@ -234,9 +223,7 @@ impl fmt::Display for ParameterOptimizationError {
             }
 
             Self::DivisionByZero => {
-                formatter.write_str(
-                    "parameter expression contains division by zero",
-                )
+                formatter.write_str("parameter expression contains division by zero")
             }
 
             Self::DepthLimitExceeded { limit } => {
@@ -401,43 +388,25 @@ impl ParameterOptimizationConfig {
     }
 
     /// Validates this configuration.
-    pub fn validate(
-        &self,
-    ) -> ParameterOptimizationResult<()> {
+    pub fn validate(&self) -> ParameterOptimizationResult<()> {
         if self.max_depth == 0 {
-            return Err(
-                ParameterOptimizationError::InvalidConfiguration {
-                    field: "max_depth",
-                },
-            );
+            return Err(ParameterOptimizationError::InvalidConfiguration { field: "max_depth" });
         }
 
         if self.max_nodes == 0 {
-            return Err(
-                ParameterOptimizationError::InvalidConfiguration {
-                    field: "max_nodes",
-                },
-            );
+            return Err(ParameterOptimizationError::InvalidConfiguration { field: "max_nodes" });
         }
 
-        if !self.absolute_tolerance.is_finite()
-            || self.absolute_tolerance < 0.0
-        {
-            return Err(
-                ParameterOptimizationError::InvalidConfiguration {
-                    field: "absolute_tolerance",
-                },
-            );
+        if !self.absolute_tolerance.is_finite() || self.absolute_tolerance < 0.0 {
+            return Err(ParameterOptimizationError::InvalidConfiguration {
+                field: "absolute_tolerance",
+            });
         }
 
-        if !self.relative_tolerance.is_finite()
-            || self.relative_tolerance < 0.0
-        {
-            return Err(
-                ParameterOptimizationError::InvalidConfiguration {
-                    field: "relative_tolerance",
-                },
-            );
+        if !self.relative_tolerance.is_finite() || self.relative_tolerance < 0.0 {
+            return Err(ParameterOptimizationError::InvalidConfiguration {
+                field: "relative_tolerance",
+            });
         }
 
         Ok(())
@@ -537,46 +506,38 @@ impl ParameterOptimizationResultValue {
 ///
 /// This is the main entry point future optimization passes should normally
 /// use.
-pub fn optimize_parameter(
-    parameter: &Parameter,
-) -> ParameterOptimizationResultValue {
-    optimize_parameter_with_config(
-        parameter,
-        &ParameterOptimizationConfig::production(),
-    )
-    .unwrap_or_else(|error| {
-        // The canonical IR should already guarantee the basic validity
-        // conditions. A failure here therefore indicates that a caller has
-        // supplied an invalid configuration or that a transformation violated
-        // an IR invariant.
-        //
-        // Do not panic. Return the original parameter through a conservative
-        // fallback result.
-        //
-        // The public fallible API below should be used by compiler code that
-        // needs to distinguish these cases.
-        ParameterOptimizationResultValue {
-            parameter: parameter.clone(),
-            statistics: ParameterOptimizationStatistics {
-                budget_reached: matches!(
-                    error,
-                    ParameterOptimizationError::DepthLimitExceeded { .. }
-                        | ParameterOptimizationError::NodeLimitExceeded { .. }
-                ),
-                ..ParameterOptimizationStatistics::unchanged()
-            },
-        }
-    })
+pub fn optimize_parameter(parameter: &Parameter) -> ParameterOptimizationResultValue {
+    optimize_parameter_with_config(parameter, &ParameterOptimizationConfig::production())
+        .unwrap_or_else(|error| {
+            // The canonical IR should already guarantee the basic validity
+            // conditions. A failure here therefore indicates that a caller has
+            // supplied an invalid configuration or that a transformation violated
+            // an IR invariant.
+            //
+            // Do not panic. Return the original parameter through a conservative
+            // fallback result.
+            //
+            // The public fallible API below should be used by compiler code that
+            // needs to distinguish these cases.
+            ParameterOptimizationResultValue {
+                parameter: parameter.clone(),
+                statistics: ParameterOptimizationStatistics {
+                    budget_reached: matches!(
+                        error,
+                        ParameterOptimizationError::DepthLimitExceeded { .. }
+                            | ParameterOptimizationError::NodeLimitExceeded { .. }
+                    ),
+                    ..ParameterOptimizationStatistics::unchanged()
+                },
+            }
+        })
 }
 
 /// Fallible production entry point.
 pub fn optimize_parameter_checked(
     parameter: &Parameter,
 ) -> ParameterOptimizationResult<ParameterOptimizationResultValue> {
-    optimize_parameter_with_config(
-        parameter,
-        &ParameterOptimizationConfig::production(),
-    )
+    optimize_parameter_with_config(parameter, &ParameterOptimizationConfig::production())
 }
 
 /// Optimizes a parameter with explicit configuration.
@@ -585,17 +546,13 @@ pub fn optimize_parameter_with_config(
     config: &ParameterOptimizationConfig,
 ) -> ParameterOptimizationResult<ParameterOptimizationResultValue> {
     config.validate()?;
-    parameter.validate().map_err(|error| {
-        ParameterOptimizationError::InvalidIrParameter {
+    parameter
+        .validate()
+        .map_err(|error| ParameterOptimizationError::InvalidIrParameter {
             message: error.to_string(),
-        }
-    })?;
+        })?;
 
-    let input_nodes = parameter_node_count_bounded(
-        parameter,
-        config.max_nodes,
-        config.max_depth,
-    )?;
+    let input_nodes = parameter_node_count_bounded(parameter, config.max_nodes, config.max_depth)?;
 
     let mut state = OptimizerState {
         config,
@@ -606,24 +563,19 @@ pub fn optimize_parameter_with_config(
         nodes_seen: 0,
     };
 
-    let optimized =
-        simplify_parameter_internal(parameter, 0, &mut state)?;
+    let optimized = simplify_parameter_internal(parameter, 0, &mut state)?;
 
-    optimized.validate().map_err(|error| {
-        ParameterOptimizationError::InvalidIrParameter {
+    optimized
+        .validate()
+        .map_err(|error| ParameterOptimizationError::InvalidIrParameter {
             message: error.to_string(),
-        }
-    })?;
+        })?;
 
-    let output_nodes = parameter_node_count_bounded(
-        &optimized,
-        config.max_nodes,
-        config.max_depth,
-    )?;
+    let output_nodes =
+        parameter_node_count_bounded(&optimized, config.max_nodes, config.max_depth)?;
 
     state.statistics.output_nodes = output_nodes;
-    state.statistics.changed =
-        !structurally_equal(parameter, &optimized);
+    state.statistics.changed = !structurally_equal(parameter, &optimized);
 
     Ok(ParameterOptimizationResultValue {
         parameter: optimized,
@@ -635,35 +587,22 @@ pub fn optimize_parameter_with_config(
 ///
 /// This function is convenient for local optimization passes that only need
 /// the transformed parameter.
-pub fn simplify_parameter(
-    parameter: &Parameter,
-) -> ParameterOptimizationResult<Parameter> {
-    Ok(
-        optimize_parameter_checked(parameter)?
-            .into_parameter(),
-    )
+pub fn simplify_parameter(parameter: &Parameter) -> ParameterOptimizationResult<Parameter> {
+    Ok(optimize_parameter_checked(parameter)?.into_parameter())
 }
 
 /// Normalizes a parameter without enabling aggressive term collection.
 ///
 /// This is useful for compiler canonicalization passes where deterministic
 /// structure matters but transformation strength should remain conservative.
-pub fn normalize_parameter(
-    parameter: &Parameter,
-) -> ParameterOptimizationResult<Parameter> {
+pub fn normalize_parameter(parameter: &Parameter) -> ParameterOptimizationResult<Parameter> {
     let mut config = ParameterOptimizationConfig::fast();
 
     config.associative_normalization = true;
     config.canonical_ordering = true;
     config.combine_like_terms = false;
 
-    Ok(
-        optimize_parameter_with_config(
-            parameter,
-            &config,
-        )?
-        .into_parameter(),
-    )
+    Ok(optimize_parameter_with_config(parameter, &config)?.into_parameter())
 }
 
 /// Optimizes all parameters in a canonical [`GateParameter`].
@@ -672,10 +611,7 @@ pub fn simplify_gate_parameter(
 ) -> ParameterOptimizationResult<GateParameter> {
     let config = ParameterOptimizationConfig::production();
 
-    simplify_gate_parameter_with_config(
-        parameters,
-        &config,
-    )
+    simplify_gate_parameter_with_config(parameters, &config)
 }
 
 /// Optimizes all parameters in a canonical [`GateParameter`] using explicit
@@ -685,88 +621,43 @@ pub fn simplify_gate_parameter_with_config(
     config: &ParameterOptimizationConfig,
 ) -> ParameterOptimizationResult<GateParameter> {
     config.validate()?;
-    parameters.validate().map_err(|error| {
-        ParameterOptimizationError::InvalidIrParameter {
+    parameters
+        .validate()
+        .map_err(|error| ParameterOptimizationError::InvalidIrParameter {
             message: error.to_string(),
-        }
-    })?;
+        })?;
 
     match parameters {
         GateParameter::Angle(value) => {
-            let optimized =
-                optimize_parameter_with_config(
-                    value,
-                    config,
-                )?;
+            let optimized = optimize_parameter_with_config(value, config)?;
 
-            GateParameter::angle(
-                optimized.parameter,
-            )
-            .map_err(|error| {
+            GateParameter::angle(optimized.parameter).map_err(|error| {
                 ParameterOptimizationError::InvalidIrParameter {
                     message: error.to_string(),
                 }
             })
         }
 
-        GateParameter::TwoAngles {
-            theta,
-            phi,
-        } => {
-            let theta =
-                optimize_parameter_with_config(
-                    theta,
-                    config,
-                )?
-                .into_parameter();
+        GateParameter::TwoAngles { theta, phi } => {
+            let theta = optimize_parameter_with_config(theta, config)?.into_parameter();
 
-            let phi =
-                optimize_parameter_with_config(
-                    phi,
-                    config,
-                )?
-                .into_parameter();
+            let phi = optimize_parameter_with_config(phi, config)?.into_parameter();
 
-            GateParameter::two_angles(theta, phi)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                })
+            GateParameter::two_angles(theta, phi).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            })
         }
 
-        GateParameter::ThreeAngles {
-            theta,
-            phi,
-            lambda,
-        } => {
-            let theta =
-                optimize_parameter_with_config(
-                    theta,
-                    config,
-                )?
-                .into_parameter();
+        GateParameter::ThreeAngles { theta, phi, lambda } => {
+            let theta = optimize_parameter_with_config(theta, config)?.into_parameter();
 
-            let phi =
-                optimize_parameter_with_config(
-                    phi,
-                    config,
-                )?
-                .into_parameter();
+            let phi = optimize_parameter_with_config(phi, config)?.into_parameter();
 
-            let lambda =
-                optimize_parameter_with_config(
-                    lambda,
-                    config,
-                )?
-                .into_parameter();
+            let lambda = optimize_parameter_with_config(lambda, config)?.into_parameter();
 
-            GateParameter::three_angles(
-                theta,
-                phi,
-                lambda,
-            )
-            .map_err(|error| {
+            GateParameter::three_angles(theta, phi, lambda).map_err(|error| {
                 ParameterOptimizationError::InvalidIrParameter {
                     message: error.to_string(),
                 }
@@ -786,24 +677,17 @@ struct OptimizerState<'a> {
 }
 
 impl OptimizerState<'_> {
-    fn visit(
-        &mut self,
-    ) -> ParameterOptimizationResult<()> {
-        self.nodes_seen = self
-            .nodes_seen
-            .checked_add(1)
-            .ok_or(
-                ParameterOptimizationError::NodeLimitExceeded {
-                    limit: self.config.max_nodes,
-                },
-            )?;
+    fn visit(&mut self) -> ParameterOptimizationResult<()> {
+        self.nodes_seen = self.nodes_seen.checked_add(1).ok_or(
+            ParameterOptimizationError::NodeLimitExceeded {
+                limit: self.config.max_nodes,
+            },
+        )?;
 
         if self.nodes_seen > self.config.max_nodes {
-            return Err(
-                ParameterOptimizationError::NodeLimitExceeded {
-                    limit: self.config.max_nodes,
-                },
-            );
+            return Err(ParameterOptimizationError::NodeLimitExceeded {
+                limit: self.config.max_nodes,
+            });
         }
 
         Ok(())
@@ -820,36 +704,23 @@ fn simplify_parameter_internal(
     state: &mut OptimizerState<'_>,
 ) -> ParameterOptimizationResult<Parameter> {
     if depth > state.config.max_depth {
-        return Err(
-            ParameterOptimizationError::DepthLimitExceeded {
-                limit: state.config.max_depth,
-            },
-        );
+        return Err(ParameterOptimizationError::DepthLimitExceeded {
+            limit: state.config.max_depth,
+        });
     }
 
     state.visit()?;
 
     match parameter {
         Parameter::Constant(value) => {
-            ensure_finite(
-                *value,
-                "constant",
-            )?;
+            ensure_finite(*value, "constant")?;
 
             Ok(parameter.clone())
         }
 
-        Parameter::Symbol(_) => {
-            Ok(parameter.clone())
-        }
+        Parameter::Symbol(_) => Ok(parameter.clone()),
 
-        Parameter::Expression(expression) => {
-            simplify_expression(
-                expression,
-                depth,
-                state,
-            )
-        }
+        Parameter::Expression(expression) => simplify_expression(expression, depth, state),
     }
 }
 
@@ -859,123 +730,56 @@ fn simplify_expression(
     state: &mut OptimizerState<'_>,
 ) -> ParameterOptimizationResult<Parameter> {
     if depth >= state.config.max_depth {
-        return Err(
-            ParameterOptimizationError::DepthLimitExceeded {
-                limit: state.config.max_depth,
-            },
-        );
+        return Err(ParameterOptimizationError::DepthLimitExceeded {
+            limit: state.config.max_depth,
+        });
     }
 
-    let simplified =
-        match expression {
-            ParameterExpression::Add(left, right) => {
-                let left =
-                    simplify_parameter_internal(
-                        left,
-                        depth + 1,
-                        state,
-                    )?;
+    let simplified = match expression {
+        ParameterExpression::Add(left, right) => {
+            let left = simplify_parameter_internal(left, depth + 1, state)?;
 
-                let right =
-                    simplify_parameter_internal(
-                        right,
-                        depth + 1,
-                        state,
-                    )?;
+            let right = simplify_parameter_internal(right, depth + 1, state)?;
 
-                simplify_add(
-                    left,
-                    right,
-                    state,
-                )?
-            }
-
-            ParameterExpression::Subtract(left, right) => {
-                let left =
-                    simplify_parameter_internal(
-                        left,
-                        depth + 1,
-                        state,
-                    )?;
-
-                let right =
-                    simplify_parameter_internal(
-                        right,
-                        depth + 1,
-                        state,
-                    )?;
-
-                simplify_subtract(
-                    left,
-                    right,
-                    state,
-                )?
-            }
-
-            ParameterExpression::Multiply(left, right) => {
-                let left =
-                    simplify_parameter_internal(
-                        left,
-                        depth + 1,
-                        state,
-                    )?;
-
-                let right =
-                    simplify_parameter_internal(
-                        right,
-                        depth + 1,
-                        state,
-                    )?;
-
-                simplify_multiply(
-                    left,
-                    right,
-                    state,
-                )?
-            }
-
-            ParameterExpression::Divide(left, right) => {
-                let left =
-                    simplify_parameter_internal(
-                        left,
-                        depth + 1,
-                        state,
-                    )?;
-
-                let right =
-                    simplify_parameter_internal(
-                        right,
-                        depth + 1,
-                        state,
-                    )?;
-
-                simplify_divide(
-                    left,
-                    right,
-                    state,
-                )?
-            }
-
-            ParameterExpression::Negate(value) => {
-                let value =
-                    simplify_parameter_internal(
-                        value,
-                        depth + 1,
-                        state,
-                    )?;
-
-                simplify_negate(
-                    value,
-                    state,
-                )?
-            }
-        };
-
-    simplified.validate().map_err(|error| {
-        ParameterOptimizationError::InvalidIrParameter {
-            message: error.to_string(),
+            simplify_add(left, right, state)?
         }
-    })?;
+
+        ParameterExpression::Subtract(left, right) => {
+            let left = simplify_parameter_internal(left, depth + 1, state)?;
+
+            let right = simplify_parameter_internal(right, depth + 1, state)?;
+
+            simplify_subtract(left, right, state)?
+        }
+
+        ParameterExpression::Multiply(left, right) => {
+            let left = simplify_parameter_internal(left, depth + 1, state)?;
+
+            let right = simplify_parameter_internal(right, depth + 1, state)?;
+
+            simplify_multiply(left, right, state)?
+        }
+
+        ParameterExpression::Divide(left, right) => {
+            let left = simplify_parameter_internal(left, depth + 1, state)?;
+
+            let right = simplify_parameter_internal(right, depth + 1, state)?;
+
+            simplify_divide(left, right, state)?
+        }
+
+        ParameterExpression::Negate(value) => {
+            let value = simplify_parameter_internal(value, depth + 1, state)?;
+
+            simplify_negate(value, state)?
+        }
+    };
+
+    simplified
+        .validate()
+        .map_err(|error| ParameterOptimizationError::InvalidIrParameter {
+            message: error.to_string(),
+        })?;
 
     Ok(simplified)
 }
@@ -990,21 +794,16 @@ fn simplify_add(
     state: &mut OptimizerState<'_>,
 ) -> ParameterOptimizationResult<Parameter> {
     if state.config.constant_folding {
-        if let (
-            Parameter::Constant(a),
-            Parameter::Constant(b),
-        ) = (&left, &right)
-        {
+        if let (Parameter::Constant(a), Parameter::Constant(b)) = (&left, &right) {
             let value = checked_add(*a, *b)?;
 
             state.statistics.constants_folded += 1;
 
-            return Parameter::constant(value)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                });
+            return Parameter::constant(value).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            });
         }
     }
 
@@ -1019,49 +818,34 @@ fn simplify_add(
             return Ok(left);
         }
 
-        if structurally_equal(&left, &right)
-            && state.config.combine_like_terms
-        {
-            let coefficient =
-                Parameter::constant(2.0)
-                    .map_err(|error| {
-                        ParameterOptimizationError::InvalidIrParameter {
-                            message: error.to_string(),
-                        }
-                    })?;
+        if structurally_equal(&left, &right) && state.config.combine_like_terms {
+            let coefficient = Parameter::constant(2.0).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            })?;
 
             state.statistics.like_terms_combined += 1;
 
-            return make_expression(
-                ParameterExpression::Multiply(
-                    Box::new(coefficient),
-                    Box::new(left),
-                ),
-            );
+            return make_expression(ParameterExpression::Multiply(
+                Box::new(coefficient),
+                Box::new(left),
+            ));
         }
     }
 
     let mut terms = Vec::new();
 
     if state.config.associative_normalization {
-        flatten_add(
-            left,
-            &mut terms,
-        );
-        flatten_add(
-            right,
-            &mut terms,
-        );
+        flatten_add(left, &mut terms);
+        flatten_add(right, &mut terms);
     } else {
         terms.push(left);
         terms.push(right);
     }
 
     if state.config.combine_like_terms {
-        combine_add_terms(
-            &mut terms,
-            state,
-        );
+        combine_add_terms(&mut terms, state);
     }
 
     if state.config.canonical_ordering {
@@ -1082,22 +866,16 @@ fn simplify_subtract(
     state: &mut OptimizerState<'_>,
 ) -> ParameterOptimizationResult<Parameter> {
     if state.config.constant_folding {
-        if let (
-            Parameter::Constant(a),
-            Parameter::Constant(b),
-        ) = (&left, &right)
-        {
-            let value =
-                checked_sub(*a, *b)?;
+        if let (Parameter::Constant(a), Parameter::Constant(b)) = (&left, &right) {
+            let value = checked_sub(*a, *b)?;
 
             state.statistics.constants_folded += 1;
 
-            return Parameter::constant(value)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                });
+            return Parameter::constant(value).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            });
         }
     }
 
@@ -1110,26 +888,17 @@ fn simplify_subtract(
         if structurally_equal(&left, &right) {
             state.statistics.identities_removed += 1;
 
-            return Parameter::constant(0.0)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                });
+            return Parameter::constant(0.0).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            });
         }
     }
 
-    let negated =
-        simplify_negate(
-            right,
-            state,
-        )?;
+    let negated = simplify_negate(right, state)?;
 
-    simplify_add(
-        left,
-        negated,
-        state,
-    )
+    simplify_add(left, negated, state)
 }
 
 // =============================================================================
@@ -1142,37 +911,28 @@ fn simplify_multiply(
     state: &mut OptimizerState<'_>,
 ) -> ParameterOptimizationResult<Parameter> {
     if state.config.constant_folding {
-        if let (
-            Parameter::Constant(a),
-            Parameter::Constant(b),
-        ) = (&left, &right)
-        {
-            let value =
-                checked_mul(*a, *b)?;
+        if let (Parameter::Constant(a), Parameter::Constant(b)) = (&left, &right) {
+            let value = checked_mul(*a, *b)?;
 
             state.statistics.constants_folded += 1;
 
-            return Parameter::constant(value)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                });
+            return Parameter::constant(value).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            });
         }
     }
 
     if state.config.algebraic_simplification {
-        if is_zero(&left)
-            || is_zero(&right)
-        {
+        if is_zero(&left) || is_zero(&right) {
             state.statistics.identities_removed += 1;
 
-            return Parameter::constant(0.0)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                });
+            return Parameter::constant(0.0).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            });
         }
 
         if is_one(&left) {
@@ -1186,31 +946,19 @@ fn simplify_multiply(
         }
 
         if is_negative_one(&left) {
-            return simplify_negate(
-                right,
-                state,
-            );
+            return simplify_negate(right, state);
         }
 
         if is_negative_one(&right) {
-            return simplify_negate(
-                left,
-                state,
-            );
+            return simplify_negate(left, state);
         }
     }
 
     let mut factors = Vec::new();
 
     if state.config.associative_normalization {
-        flatten_multiply(
-            left,
-            &mut factors,
-        );
-        flatten_multiply(
-            right,
-            &mut factors,
-        );
+        flatten_multiply(left, &mut factors);
+        flatten_multiply(right, &mut factors);
     } else {
         factors.push(left);
         factors.push(right);
@@ -1234,28 +982,20 @@ fn simplify_divide(
     state: &mut OptimizerState<'_>,
 ) -> ParameterOptimizationResult<Parameter> {
     if is_zero(&right) {
-        return Err(
-            ParameterOptimizationError::DivisionByZero,
-        );
+        return Err(ParameterOptimizationError::DivisionByZero);
     }
 
     if state.config.constant_folding {
-        if let (
-            Parameter::Constant(a),
-            Parameter::Constant(b),
-        ) = (&left, &right)
-        {
-            let value =
-                checked_div(*a, *b)?;
+        if let (Parameter::Constant(a), Parameter::Constant(b)) = (&left, &right) {
+            let value = checked_div(*a, *b)?;
 
             state.statistics.constants_folded += 1;
 
-            return Parameter::constant(value)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                });
+            return Parameter::constant(value).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            });
         }
     }
 
@@ -1263,12 +1003,11 @@ fn simplify_divide(
         if is_zero(&left) {
             state.statistics.identities_removed += 1;
 
-            return Parameter::constant(0.0)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                });
+            return Parameter::constant(0.0).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            });
         }
 
         if is_one(&right) {
@@ -1279,64 +1018,41 @@ fn simplify_divide(
         if structurally_equal(&left, &right) {
             state.statistics.identities_removed += 1;
 
-            return Parameter::constant(1.0)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                });
+            return Parameter::constant(1.0).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            });
         }
     }
 
     if state.config.constant_division {
         if let Parameter::Constant(denominator) = right {
             if let Parameter::Constant(numerator) = left {
-                let value =
-                    checked_div(
-                        numerator,
-                        denominator,
-                    )?;
+                let value = checked_div(numerator, denominator)?;
 
-                return Parameter::constant(value)
-                    .map_err(|error| {
-                        ParameterOptimizationError::InvalidIrParameter {
-                            message: error.to_string(),
-                        }
-                    });
+                return Parameter::constant(value).map_err(|error| {
+                    ParameterOptimizationError::InvalidIrParameter {
+                        message: error.to_string(),
+                    }
+                });
             }
 
-            if denominator.is_finite()
-                && denominator != 0.0
-            {
-                let reciprocal =
-                    checked_div(
-                        1.0,
-                        denominator,
-                    )?;
+            if denominator.is_finite() && denominator != 0.0 {
+                let reciprocal = checked_div(1.0, denominator)?;
 
-                let coefficient =
-                    Parameter::constant(reciprocal)
-                        .map_err(|error| {
-                            ParameterOptimizationError::InvalidIrParameter {
-                                message: error.to_string(),
-                            }
-                        })?;
+                let coefficient = Parameter::constant(reciprocal).map_err(|error| {
+                    ParameterOptimizationError::InvalidIrParameter {
+                        message: error.to_string(),
+                    }
+                })?;
 
-                return simplify_multiply(
-                    left,
-                    coefficient,
-                    state,
-                );
+                return simplify_multiply(left, coefficient, state);
             }
         }
     }
 
-    make_expression(
-        ParameterExpression::Divide(
-            Box::new(left),
-            Box::new(right),
-        ),
-    )
+    make_expression(ParameterExpression::Divide(Box::new(left), Box::new(right)))
 }
 
 // =============================================================================
@@ -1349,17 +1065,15 @@ fn simplify_negate(
 ) -> ParameterOptimizationResult<Parameter> {
     if state.config.constant_folding {
         if let Parameter::Constant(number) = value {
-            let result =
-                checked_neg(number)?;
+            let result = checked_neg(number)?;
 
             state.statistics.constants_folded += 1;
 
-            return Parameter::constant(result)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                });
+            return Parameter::constant(result).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            });
         }
     }
 
@@ -1372,128 +1086,73 @@ fn simplify_negate(
 
     if state.config.normalize_negation {
         if let Parameter::Expression(expression) = &value {
-            if let ParameterExpression::Negate(inner) =
-                expression.as_ref()
-            {
+            if let ParameterExpression::Negate(inner) = expression.as_ref() {
                 state.statistics.negations_normalized += 1;
                 return Ok((**inner).clone());
             }
         }
     }
 
-    make_expression(
-        ParameterExpression::Negate(
-            Box::new(value),
-        ),
-    )
+    make_expression(ParameterExpression::Negate(Box::new(value)))
 }
 
 // =============================================================================
 // Addition term normalization
 // =============================================================================
 
-fn flatten_add(
-    parameter: Parameter,
-    terms: &mut Vec<Parameter>,
-) {
+fn flatten_add(parameter: Parameter, terms: &mut Vec<Parameter>) {
     match parameter {
-        Parameter::Expression(expression) => {
-            match *expression {
-                ParameterExpression::Add(
-                    left,
-                    right,
-                ) => {
-                    flatten_add(
-                        *left,
-                        terms,
-                    );
-                    flatten_add(
-                        *right,
-                        terms,
-                    );
-                }
-
-                other => {
-                    terms.push(
-                        Parameter::Expression(
-                            Box::new(other),
-                        ),
-                    );
-                }
+        Parameter::Expression(expression) => match *expression {
+            ParameterExpression::Add(left, right) => {
+                flatten_add(*left, terms);
+                flatten_add(*right, terms);
             }
-        }
+
+            other => {
+                terms.push(Parameter::Expression(Box::new(other)));
+            }
+        },
 
         other => terms.push(other),
     }
 }
 
-fn flatten_multiply(
-    parameter: Parameter,
-    factors: &mut Vec<Parameter>,
-) {
+fn flatten_multiply(parameter: Parameter, factors: &mut Vec<Parameter>) {
     match parameter {
-        Parameter::Expression(expression) => {
-            match *expression {
-                ParameterExpression::Multiply(
-                    left,
-                    right,
-                ) => {
-                    flatten_multiply(
-                        *left,
-                        factors,
-                    );
-                    flatten_multiply(
-                        *right,
-                        factors,
-                    );
-                }
-
-                other => {
-                    factors.push(
-                        Parameter::Expression(
-                            Box::new(other),
-                        ),
-                    );
-                }
+        Parameter::Expression(expression) => match *expression {
+            ParameterExpression::Multiply(left, right) => {
+                flatten_multiply(*left, factors);
+                flatten_multiply(*right, factors);
             }
-        }
+
+            other => {
+                factors.push(Parameter::Expression(Box::new(other)));
+            }
+        },
 
         other => factors.push(other),
     }
 }
 
-fn combine_add_terms(
-    terms: &mut Vec<Parameter>,
-    state: &mut OptimizerState<'_>,
-) {
+fn combine_add_terms(terms: &mut Vec<Parameter>, state: &mut OptimizerState<'_>) {
     if terms.len() < 2 {
         return;
     }
 
-    let mut output = Vec::with_capacity(
-        terms.len(),
-    );
+    let mut output = Vec::with_capacity(terms.len());
 
     for term in terms.drain(..) {
         let mut combined = false;
 
         for existing in &mut output {
-            if structurally_equal(
-                existing,
-                &term,
-            ) {
-                let coefficient =
-                    Parameter::constant(2.0);
+            if structurally_equal(existing, &term) {
+                let coefficient = Parameter::constant(2.0);
 
                 if let Ok(coefficient) = coefficient {
-                    if let Ok(combined_term) =
-                        make_expression(
-                            ParameterExpression::Multiply(
-                                Box::new(coefficient),
-                                Box::new(term.clone()),
-                            ),
-                        )
-                    {
+                    if let Ok(combined_term) = make_expression(ParameterExpression::Multiply(
+                        Box::new(coefficient),
+                        Box::new(term.clone()),
+                    )) {
                         *existing = combined_term;
                         state.statistics.like_terms_combined += 1;
                         combined = true;
@@ -1515,39 +1174,28 @@ fn combine_add_terms(
 // Expression construction
 // =============================================================================
 
-fn build_add_expression(
-    mut terms: Vec<Parameter>,
-) -> ParameterOptimizationResult<Parameter> {
+fn build_add_expression(mut terms: Vec<Parameter>) -> ParameterOptimizationResult<Parameter> {
     terms.retain(|term| !is_zero(term));
 
     if terms.is_empty() {
-        return Parameter::constant(0.0)
-            .map_err(|error| {
-                ParameterOptimizationError::InvalidIrParameter {
-                    message: error.to_string(),
-                }
-            });
+        return Parameter::constant(0.0).map_err(|error| {
+            ParameterOptimizationError::InvalidIrParameter {
+                message: error.to_string(),
+            }
+        });
     }
 
     if terms.len() == 1 {
-        return Ok(terms
-            .pop()
-            .expect("length checked"));
+        return Ok(terms.pop().expect("length checked"));
     }
 
-    let mut expression =
-        terms
-            .pop()
-            .expect("length checked");
+    let mut expression = terms.pop().expect("length checked");
 
     while let Some(term) = terms.pop() {
-        expression =
-            make_expression(
-                ParameterExpression::Add(
-                    Box::new(term),
-                    Box::new(expression),
-                ),
-            )?;
+        expression = make_expression(ParameterExpression::Add(
+            Box::new(term),
+            Box::new(expression),
+        ))?;
     }
 
     Ok(expression)
@@ -1557,69 +1205,52 @@ fn build_multiply_expression(
     mut factors: Vec<Parameter>,
 ) -> ParameterOptimizationResult<Parameter> {
     if factors.iter().any(is_zero) {
-        return Parameter::constant(0.0)
-            .map_err(|error| {
-                ParameterOptimizationError::InvalidIrParameter {
-                    message: error.to_string(),
-                }
-            });
+        return Parameter::constant(0.0).map_err(|error| {
+            ParameterOptimizationError::InvalidIrParameter {
+                message: error.to_string(),
+            }
+        });
     }
 
     factors.retain(|factor| !is_one(factor));
 
     if factors.is_empty() {
-        return Parameter::constant(1.0)
-            .map_err(|error| {
-                ParameterOptimizationError::InvalidIrParameter {
-                    message: error.to_string(),
-                }
-            });
+        return Parameter::constant(1.0).map_err(|error| {
+            ParameterOptimizationError::InvalidIrParameter {
+                message: error.to_string(),
+            }
+        });
     }
 
     if factors.len() == 1 {
-        return Ok(factors
-            .pop()
-            .expect("length checked"));
+        return Ok(factors.pop().expect("length checked"));
     }
 
-    let mut expression =
-        factors
-            .pop()
-            .expect("length checked");
+    let mut expression = factors.pop().expect("length checked");
 
-    while let Some(factor) =
-        factors.pop()
-    {
-        expression =
-            make_expression(
-                ParameterExpression::Multiply(
-                    Box::new(factor),
-                    Box::new(expression),
-                ),
-            )?;
+    while let Some(factor) = factors.pop() {
+        expression = make_expression(ParameterExpression::Multiply(
+            Box::new(factor),
+            Box::new(expression),
+        ))?;
     }
 
     Ok(expression)
 }
 
-fn make_expression(
-    expression: ParameterExpression,
-) -> ParameterOptimizationResult<Parameter> {
-    Parameter::expression(expression)
-        .map_err(|error| {
-            ParameterOptimizationError::InvalidIrParameter {
-                message: error.to_string(),
-            }
-        })
+fn make_expression(expression: ParameterExpression) -> ParameterOptimizationResult<Parameter> {
+    Parameter::expression(expression).map_err(|error| {
+        ParameterOptimizationError::InvalidIrParameter {
+            message: error.to_string(),
+        }
+    })
 }
 
 // =============================================================================
 // Predicates
 // =============================================================================
 
-fn is_zero(
-    parameter: &Parameter,
-) -> bool {
+fn is_zero(parameter: &Parameter) -> bool {
     matches!(
         parameter,
         Parameter::Constant(value)
@@ -1627,9 +1258,7 @@ fn is_zero(
     )
 }
 
-fn is_one(
-    parameter: &Parameter,
-) -> bool {
+fn is_one(parameter: &Parameter) -> bool {
     matches!(
         parameter,
         Parameter::Constant(value)
@@ -1637,9 +1266,7 @@ fn is_one(
     )
 }
 
-fn is_negative_one(
-    parameter: &Parameter,
-) -> bool {
+fn is_negative_one(parameter: &Parameter) -> bool {
     matches!(
         parameter,
         Parameter::Constant(value)
@@ -1655,21 +1282,13 @@ fn is_negative_one(
 ///
 /// The ordering is intentionally independent of memory addresses and hash
 /// randomization. This is required for reproducible compiler output.
-fn parameter_order(
-    left: &Parameter,
-    right: &Parameter,
-) -> std::cmp::Ordering {
+fn parameter_order(left: &Parameter, right: &Parameter) -> std::cmp::Ordering {
     parameter_rank(left)
         .cmp(&parameter_rank(right))
-        .then_with(|| {
-            parameter_string_key(left)
-                .cmp(&parameter_string_key(right))
-        })
+        .then_with(|| parameter_string_key(left).cmp(&parameter_string_key(right)))
 }
 
-fn parameter_rank(
-    parameter: &Parameter,
-) -> u8 {
+fn parameter_rank(parameter: &Parameter) -> u8 {
     match parameter {
         Parameter::Constant(_) => 0,
         Parameter::Symbol(_) => 1,
@@ -1677,9 +1296,7 @@ fn parameter_rank(
     }
 }
 
-fn parameter_string_key(
-    parameter: &Parameter,
-) -> String {
+fn parameter_string_key(parameter: &Parameter) -> String {
     parameter.to_string()
 }
 
@@ -1691,10 +1308,7 @@ fn parameter_string_key(
 ///
 /// This does NOT perform floating-point tolerance comparison.
 #[must_use]
-pub fn structurally_equal(
-    left: &Parameter,
-    right: &Parameter,
-) -> bool {
+pub fn structurally_equal(left: &Parameter, right: &Parameter) -> bool {
     left == right
 }
 
@@ -1728,18 +1342,15 @@ pub fn numerically_equal(
         return true;
     }
 
-    let difference =
-        (left - right).abs();
+    let difference = (left - right).abs();
 
     if difference <= absolute_tolerance {
         return true;
     }
 
-    let scale =
-        left.abs().max(right.abs());
+    let scale = left.abs().max(right.abs());
 
-    difference
-        <= relative_tolerance * scale
+    difference <= relative_tolerance * scale
 }
 
 /// Tests equivalence of two concrete parameters using explicit numerical
@@ -1754,31 +1365,14 @@ pub fn equivalent_with_tolerance(
     relative_tolerance: f64,
 ) -> bool {
     match (left, right) {
-        (
-            Parameter::Constant(a),
-            Parameter::Constant(b),
-        ) => numerically_equal(
-            *a,
-            *b,
-            absolute_tolerance,
-            relative_tolerance,
-        ),
+        (Parameter::Constant(a), Parameter::Constant(b)) => {
+            numerically_equal(*a, *b, absolute_tolerance, relative_tolerance)
+        }
 
-        (
-            Parameter::Symbol(a),
-            Parameter::Symbol(b),
-        ) => a == b,
+        (Parameter::Symbol(a), Parameter::Symbol(b)) => a == b,
 
-        (
-            Parameter::Expression(a),
-            Parameter::Expression(b),
-        ) => {
-            equivalent_expression_with_tolerance(
-                a,
-                b,
-                absolute_tolerance,
-                relative_tolerance,
-            )
+        (Parameter::Expression(a), Parameter::Expression(b)) => {
+            equivalent_expression_with_tolerance(a, b, absolute_tolerance, relative_tolerance)
         }
 
         _ => false,
@@ -1792,70 +1386,30 @@ fn equivalent_expression_with_tolerance(
     relative_tolerance: f64,
 ) -> bool {
     match (left, right) {
-        (
-            ParameterExpression::Add(
-                a_left,
-                a_right,
-            ),
-            ParameterExpression::Add(
-                b_left,
-                b_right,
-            ),
+        (ParameterExpression::Add(a_left, a_right), ParameterExpression::Add(b_left, b_right))
+        | (
+            ParameterExpression::Multiply(a_left, a_right),
+            ParameterExpression::Multiply(b_left, b_right),
         )
         | (
-            ParameterExpression::Multiply(
-                a_left,
-                a_right,
-            ),
-            ParameterExpression::Multiply(
-                b_left,
-                b_right,
-            ),
+            ParameterExpression::Subtract(a_left, a_right),
+            ParameterExpression::Subtract(b_left, b_right),
         )
         | (
-            ParameterExpression::Subtract(
-                a_left,
-                a_right,
-            ),
-            ParameterExpression::Subtract(
-                b_left,
-                b_right,
-            ),
-        )
-        | (
-            ParameterExpression::Divide(
-                a_left,
-                a_right,
-            ),
-            ParameterExpression::Divide(
-                b_left,
-                b_right,
-            ),
+            ParameterExpression::Divide(a_left, a_right),
+            ParameterExpression::Divide(b_left, b_right),
         ) => {
-            equivalent_with_tolerance(
-                a_left,
-                b_left,
-                absolute_tolerance,
-                relative_tolerance,
-            )
-            && equivalent_with_tolerance(
-                a_right,
-                b_right,
-                absolute_tolerance,
-                relative_tolerance,
-            )
+            equivalent_with_tolerance(a_left, b_left, absolute_tolerance, relative_tolerance)
+                && equivalent_with_tolerance(
+                    a_right,
+                    b_right,
+                    absolute_tolerance,
+                    relative_tolerance,
+                )
         }
 
-        (
-            ParameterExpression::Negate(a),
-            ParameterExpression::Negate(b),
-        ) => {
-            equivalent_with_tolerance(
-                a,
-                b,
-                absolute_tolerance,
-                relative_tolerance,
-            )
+        (ParameterExpression::Negate(a), ParameterExpression::Negate(b)) => {
+            equivalent_with_tolerance(a, b, absolute_tolerance, relative_tolerance)
         }
 
         _ => false,
@@ -1868,24 +1422,15 @@ fn equivalent_expression_with_tolerance(
 
 /// Collects every symbol used by a parameter in deterministic lexical order.
 #[must_use]
-pub fn collect_symbols(
-    parameter: &Parameter,
-) -> BTreeSet<String> {
-    let mut symbols =
-        BTreeSet::new();
+pub fn collect_symbols(parameter: &Parameter) -> BTreeSet<String> {
+    let mut symbols = BTreeSet::new();
 
-    collect_symbols_into(
-        parameter,
-        &mut symbols,
-    );
+    collect_symbols_into(parameter, &mut symbols);
 
     symbols
 }
 
-fn collect_symbols_into(
-    parameter: &Parameter,
-    symbols: &mut BTreeSet<String>,
-) {
+fn collect_symbols_into(parameter: &Parameter, symbols: &mut BTreeSet<String>) {
     match parameter {
         Parameter::Constant(_) => {}
 
@@ -1893,58 +1438,31 @@ fn collect_symbols_into(
             symbols.insert(name.clone());
         }
 
-        Parameter::Expression(expression) => {
-            match expression.as_ref() {
-                ParameterExpression::Add(
-                    left,
-                    right,
-                )
-                | ParameterExpression::Subtract(
-                    left,
-                    right,
-                )
-                | ParameterExpression::Multiply(
-                    left,
-                    right,
-                )
-                | ParameterExpression::Divide(
-                    left,
-                    right,
-                ) => {
-                    collect_symbols_into(
-                        left,
-                        symbols,
-                    );
-                    collect_symbols_into(
-                        right,
-                        symbols,
-                    );
-                }
-
-                ParameterExpression::Negate(value) => {
-                    collect_symbols_into(
-                        value,
-                        symbols,
-                    );
-                }
+        Parameter::Expression(expression) => match expression.as_ref() {
+            ParameterExpression::Add(left, right)
+            | ParameterExpression::Subtract(left, right)
+            | ParameterExpression::Multiply(left, right)
+            | ParameterExpression::Divide(left, right) => {
+                collect_symbols_into(left, symbols);
+                collect_symbols_into(right, symbols);
             }
-        }
+
+            ParameterExpression::Negate(value) => {
+                collect_symbols_into(value, symbols);
+            }
+        },
     }
 }
 
 /// Returns the number of distinct symbols used by a parameter.
 #[must_use]
-pub fn symbol_count(
-    parameter: &Parameter,
-) -> usize {
+pub fn symbol_count(parameter: &Parameter) -> usize {
     collect_symbols(parameter).len()
 }
 
 /// Returns whether the parameter depends on any symbolic input.
 #[must_use]
-pub fn is_symbolic(
-    parameter: &Parameter,
-) -> bool {
+pub fn is_symbolic(parameter: &Parameter) -> bool {
     parameter.is_symbolic()
 }
 
@@ -1993,31 +1511,16 @@ pub fn parameter_complexity(
     max_depth: usize,
 ) -> ParameterOptimizationResult<ParameterComplexity> {
     if max_nodes == 0 {
-        return Err(
-            ParameterOptimizationError::InvalidConfiguration {
-                field: "max_nodes",
-            },
-        );
+        return Err(ParameterOptimizationError::InvalidConfiguration { field: "max_nodes" });
     }
 
     if max_depth == 0 {
-        return Err(
-            ParameterOptimizationError::InvalidConfiguration {
-                field: "max_depth",
-            },
-        );
+        return Err(ParameterOptimizationError::InvalidConfiguration { field: "max_depth" });
     }
 
-    let mut complexity =
-        ParameterComplexity::default();
+    let mut complexity = ParameterComplexity::default();
 
-    analyze_complexity(
-        parameter,
-        0,
-        max_nodes,
-        max_depth,
-        &mut complexity,
-    )?;
+    analyze_complexity(parameter, 0, max_nodes, max_depth, &mut complexity)?;
 
     Ok(complexity)
 }
@@ -2030,40 +1533,23 @@ fn analyze_complexity(
     complexity: &mut ParameterComplexity,
 ) -> ParameterOptimizationResult<()> {
     if depth > max_depth {
-        return Err(
-            ParameterOptimizationError::DepthLimitExceeded {
-                limit: max_depth,
-            },
-        );
+        return Err(ParameterOptimizationError::DepthLimitExceeded { limit: max_depth });
     }
 
-    complexity.nodes =
-        complexity
-            .nodes
-            .checked_add(1)
-            .ok_or(
-                ParameterOptimizationError::NodeLimitExceeded {
-                    limit: max_nodes,
-                },
-            )?;
+    complexity.nodes = complexity
+        .nodes
+        .checked_add(1)
+        .ok_or(ParameterOptimizationError::NodeLimitExceeded { limit: max_nodes })?;
 
     if complexity.nodes > max_nodes {
-        return Err(
-            ParameterOptimizationError::NodeLimitExceeded {
-                limit: max_nodes,
-            },
-        );
+        return Err(ParameterOptimizationError::NodeLimitExceeded { limit: max_nodes });
     }
 
-    complexity.depth =
-        complexity.depth.max(depth);
+    complexity.depth = complexity.depth.max(depth);
 
     match parameter {
         Parameter::Constant(value) => {
-            ensure_finite(
-                *value,
-                "complexity analysis",
-            )?;
+            ensure_finite(*value, "complexity analysis")?;
 
             complexity.constants += 1;
         }
@@ -2076,108 +1562,42 @@ fn analyze_complexity(
             complexity.expressions += 1;
 
             match expression.as_ref() {
-                ParameterExpression::Add(
-                    left,
-                    right,
-                ) => {
+                ParameterExpression::Add(left, right) => {
                     complexity.additions += 1;
 
-                    analyze_complexity(
-                        left,
-                        depth + 1,
-                        max_nodes,
-                        max_depth,
-                        complexity,
-                    )?;
+                    analyze_complexity(left, depth + 1, max_nodes, max_depth, complexity)?;
 
-                    analyze_complexity(
-                        right,
-                        depth + 1,
-                        max_nodes,
-                        max_depth,
-                        complexity,
-                    )?;
+                    analyze_complexity(right, depth + 1, max_nodes, max_depth, complexity)?;
                 }
 
-                ParameterExpression::Subtract(
-                    left,
-                    right,
-                ) => {
+                ParameterExpression::Subtract(left, right) => {
                     complexity.subtractions += 1;
 
-                    analyze_complexity(
-                        left,
-                        depth + 1,
-                        max_nodes,
-                        max_depth,
-                        complexity,
-                    )?;
+                    analyze_complexity(left, depth + 1, max_nodes, max_depth, complexity)?;
 
-                    analyze_complexity(
-                        right,
-                        depth + 1,
-                        max_nodes,
-                        max_depth,
-                        complexity,
-                    )?;
+                    analyze_complexity(right, depth + 1, max_nodes, max_depth, complexity)?;
                 }
 
-                ParameterExpression::Multiply(
-                    left,
-                    right,
-                ) => {
+                ParameterExpression::Multiply(left, right) => {
                     complexity.multiplications += 1;
 
-                    analyze_complexity(
-                        left,
-                        depth + 1,
-                        max_nodes,
-                        max_depth,
-                        complexity,
-                    )?;
+                    analyze_complexity(left, depth + 1, max_nodes, max_depth, complexity)?;
 
-                    analyze_complexity(
-                        right,
-                        depth + 1,
-                        max_nodes,
-                        max_depth,
-                        complexity,
-                    )?;
+                    analyze_complexity(right, depth + 1, max_nodes, max_depth, complexity)?;
                 }
 
-                ParameterExpression::Divide(
-                    left,
-                    right,
-                ) => {
+                ParameterExpression::Divide(left, right) => {
                     complexity.divisions += 1;
 
-                    analyze_complexity(
-                        left,
-                        depth + 1,
-                        max_nodes,
-                        max_depth,
-                        complexity,
-                    )?;
+                    analyze_complexity(left, depth + 1, max_nodes, max_depth, complexity)?;
 
-                    analyze_complexity(
-                        right,
-                        depth + 1,
-                        max_nodes,
-                        max_depth,
-                        complexity,
-                    )?;
+                    analyze_complexity(right, depth + 1, max_nodes, max_depth, complexity)?;
                 }
 
                 ParameterExpression::Negate(value) => {
                     complexity.negations += 1;
 
-                    analyze_complexity(
-                        value,
-                        depth + 1,
-                        max_nodes,
-                        max_depth,
-                        complexity,
-                    )?;
+                    analyze_complexity(value, depth + 1, max_nodes, max_depth, complexity)?;
                 }
             }
         }
@@ -2196,25 +1616,14 @@ pub fn parameter_node_count_bounded(
     max_nodes: usize,
     max_depth: usize,
 ) -> ParameterOptimizationResult<usize> {
-    let complexity =
-        parameter_complexity(
-            parameter,
-            max_nodes,
-            max_depth,
-        )?;
+    let complexity = parameter_complexity(parameter, max_nodes, max_depth)?;
 
     Ok(complexity.nodes)
 }
 
 /// Counts parameter nodes using the production default limits.
-pub fn parameter_node_count(
-    parameter: &Parameter,
-) -> ParameterOptimizationResult<usize> {
-    parameter_node_count_bounded(
-        parameter,
-        DEFAULT_MAX_NODES,
-        DEFAULT_MAX_DEPTH,
-    )
+pub fn parameter_node_count(parameter: &Parameter) -> ParameterOptimizationResult<usize> {
+    parameter_node_count_bounded(parameter, DEFAULT_MAX_NODES, DEFAULT_MAX_DEPTH)
 }
 
 // =============================================================================
@@ -2233,15 +1642,9 @@ pub fn bind_and_simplify<F>(
 where
     F: Fn(&str) -> Option<f64>,
 {
-    let bound =
-        bind_parameter(
-            parameter,
-            resolver,
-        )?;
+    let bound = bind_parameter(parameter, resolver)?;
 
-    simplify_parameter(
-        &bound,
-    )
+    simplify_parameter(&bound)
 }
 
 /// Binds a parameter without applying optimization afterwards.
@@ -2254,18 +1657,15 @@ where
 {
     parameter
         .bind(resolver)
-        .map_err(|error| {
-            ParameterOptimizationError::InvalidIrParameter {
-                message: error.to_string(),
-            }
+        .map_err(|error| ParameterOptimizationError::InvalidIrParameter {
+            message: error.to_string(),
         })
         .and_then(|value| {
-            Parameter::constant(value)
-                .map_err(|error| {
-                    ParameterOptimizationError::InvalidIrParameter {
-                        message: error.to_string(),
-                    }
-                })
+            Parameter::constant(value).map_err(|error| {
+                ParameterOptimizationError::InvalidIrParameter {
+                    message: error.to_string(),
+                }
+            })
         })
 }
 
@@ -2277,31 +1677,20 @@ where
 /// `[-π, π)`.
 ///
 /// This is a numerical helper only. It does not modify a symbolic parameter.
-pub fn normalize_angle(
-    angle: f64,
-) -> ParameterOptimizationResult<f64> {
-    ensure_finite(
-        angle,
-        "angle normalization",
-    )?;
+pub fn normalize_angle(angle: f64) -> ParameterOptimizationResult<f64> {
+    ensure_finite(angle, "angle normalization")?;
 
-    let two_pi =
-        std::f64::consts::TAU;
+    let two_pi = std::f64::consts::TAU;
 
-    let pi =
-        std::f64::consts::PI;
+    let pi = std::f64::consts::PI;
 
-    let mut normalized =
-        angle.rem_euclid(two_pi);
+    let mut normalized = angle.rem_euclid(two_pi);
 
     if normalized >= pi {
         normalized -= two_pi;
     }
 
-    ensure_finite(
-        normalized,
-        "normalized angle",
-    )?;
+    ensure_finite(normalized, "normalized angle")?;
 
     Ok(normalized)
 }
@@ -2310,35 +1699,24 @@ pub fn normalize_angle(
 ///
 /// Symbolic values are returned unchanged because their periodicity cannot be
 /// assumed by the generic parameter layer.
-pub fn normalize_parameter_angle(
-    parameter: &Parameter,
-) -> ParameterOptimizationResult<Parameter> {
+pub fn normalize_parameter_angle(parameter: &Parameter) -> ParameterOptimizationResult<Parameter> {
     match parameter {
         Parameter::Constant(value) => {
-            Parameter::constant(
-                normalize_angle(*value)?,
-            )
-            .map_err(|error| {
+            Parameter::constant(normalize_angle(*value)?).map_err(|error| {
                 ParameterOptimizationError::InvalidIrParameter {
                     message: error.to_string(),
                 }
             })
         }
 
-        Parameter::Symbol(_) => {
-            Ok(parameter.clone())
-        }
+        Parameter::Symbol(_) => Ok(parameter.clone()),
 
         Parameter::Expression(_) => {
-            let optimized =
-                simplify_parameter(parameter)?;
+            let optimized = simplify_parameter(parameter)?;
 
             match optimized {
                 Parameter::Constant(value) => {
-                    Parameter::constant(
-                        normalize_angle(value)?,
-                    )
-                    .map_err(|error| {
+                    Parameter::constant(normalize_angle(value)?).map_err(|error| {
                         ParameterOptimizationError::InvalidIrParameter {
                             message: error.to_string(),
                         }
@@ -2355,158 +1733,93 @@ pub fn normalize_parameter_angle(
 // Safe arithmetic
 // =============================================================================
 
-fn ensure_finite(
-    value: f64,
-    context: &'static str,
-) -> ParameterOptimizationResult<()> {
+fn ensure_finite(value: f64, context: &'static str) -> ParameterOptimizationResult<()> {
     if value.is_finite() {
         Ok(())
     } else {
-        Err(
-            ParameterOptimizationError::NonFiniteValue {
-                context,
-            },
-        )
+        Err(ParameterOptimizationError::NonFiniteValue { context })
     }
 }
 
-fn checked_add(
-    left: f64,
-    right: f64,
-) -> ParameterOptimizationResult<f64> {
-    ensure_finite(
-        left,
-        "addition operand",
-    )?;
+fn checked_add(left: f64, right: f64) -> ParameterOptimizationResult<f64> {
+    ensure_finite(left, "addition operand")?;
 
-    ensure_finite(
-        right,
-        "addition operand",
-    )?;
+    ensure_finite(right, "addition operand")?;
 
-    let result =
-        left + right;
+    let result = left + right;
 
     if result.is_finite() {
         Ok(result)
     } else {
-        Err(
-            ParameterOptimizationError::ArithmeticOverflow {
-                operation: "addition",
-            },
-        )
+        Err(ParameterOptimizationError::ArithmeticOverflow {
+            operation: "addition",
+        })
     }
 }
 
-fn checked_sub(
-    left: f64,
-    right: f64,
-) -> ParameterOptimizationResult<f64> {
-    ensure_finite(
-        left,
-        "subtraction operand",
-    )?;
+fn checked_sub(left: f64, right: f64) -> ParameterOptimizationResult<f64> {
+    ensure_finite(left, "subtraction operand")?;
 
-    ensure_finite(
-        right,
-        "subtraction operand",
-    )?;
+    ensure_finite(right, "subtraction operand")?;
 
-    let result =
-        left - right;
+    let result = left - right;
 
     if result.is_finite() {
         Ok(result)
     } else {
-        Err(
-            ParameterOptimizationError::ArithmeticOverflow {
-                operation: "subtraction",
-            },
-        )
+        Err(ParameterOptimizationError::ArithmeticOverflow {
+            operation: "subtraction",
+        })
     }
 }
 
-fn checked_mul(
-    left: f64,
-    right: f64,
-) -> ParameterOptimizationResult<f64> {
-    ensure_finite(
-        left,
-        "multiplication operand",
-    )?;
+fn checked_mul(left: f64, right: f64) -> ParameterOptimizationResult<f64> {
+    ensure_finite(left, "multiplication operand")?;
 
-    ensure_finite(
-        right,
-        "multiplication operand",
-    )?;
+    ensure_finite(right, "multiplication operand")?;
 
-    let result =
-        left * right;
+    let result = left * right;
 
     if result.is_finite() {
         Ok(result)
     } else {
-        Err(
-            ParameterOptimizationError::ArithmeticOverflow {
-                operation: "multiplication",
-            },
-        )
+        Err(ParameterOptimizationError::ArithmeticOverflow {
+            operation: "multiplication",
+        })
     }
 }
 
-fn checked_div(
-    numerator: f64,
-    denominator: f64,
-) -> ParameterOptimizationResult<f64> {
-    ensure_finite(
-        numerator,
-        "division numerator",
-    )?;
+fn checked_div(numerator: f64, denominator: f64) -> ParameterOptimizationResult<f64> {
+    ensure_finite(numerator, "division numerator")?;
 
-    ensure_finite(
-        denominator,
-        "division denominator",
-    )?;
+    ensure_finite(denominator, "division denominator")?;
 
     if denominator == 0.0 {
-        return Err(
-            ParameterOptimizationError::DivisionByZero,
-        );
+        return Err(ParameterOptimizationError::DivisionByZero);
     }
 
-    let result =
-        numerator / denominator;
+    let result = numerator / denominator;
 
     if result.is_finite() {
         Ok(result)
     } else {
-        Err(
-            ParameterOptimizationError::ArithmeticOverflow {
-                operation: "division",
-            },
-        )
+        Err(ParameterOptimizationError::ArithmeticOverflow {
+            operation: "division",
+        })
     }
 }
 
-fn checked_neg(
-    value: f64,
-) -> ParameterOptimizationResult<f64> {
-    ensure_finite(
-        value,
-        "negation operand",
-    )?;
+fn checked_neg(value: f64) -> ParameterOptimizationResult<f64> {
+    ensure_finite(value, "negation operand")?;
 
-    let result =
-        -value;
+    let result = -value;
 
     if result.is_finite() {
         Ok(result)
     } else {
-        Err(
-            ParameterOptimizationError::ArithmeticOverflow {
-                operation: "negation",
-            },
-        )
+        Err(ParameterOptimizationError::ArithmeticOverflow {
+            operation: "negation",
+        })
     }
 }
 
@@ -2518,436 +1831,257 @@ fn checked_neg(
 mod tests {
     use super::*;
 
-    fn constant(
-        value: f64,
-    ) -> Parameter {
-        Parameter::constant(value)
-            .expect("test constant must be finite")
+    fn constant(value: f64) -> Parameter {
+        Parameter::constant(value).expect("test constant must be finite")
     }
 
-    fn symbol(
-        name: &str,
-    ) -> Parameter {
-        Parameter::symbol(name)
-            .expect("test symbol must be valid")
+    fn symbol(name: &str) -> Parameter {
+        Parameter::symbol(name).expect("test symbol must be valid")
     }
 
-    fn expression(
-        expression: ParameterExpression,
-    ) -> Parameter {
-        Parameter::expression(expression)
-            .expect("test expression must be valid")
+    fn expression(expression: ParameterExpression) -> Parameter {
+        Parameter::expression(expression).expect("test expression must be valid")
     }
 
     #[test]
     fn folds_constant_addition() {
-        let parameter =
-            expression(
-                ParameterExpression::Add(
-                    Box::new(constant(2.0)),
-                    Box::new(constant(3.0)),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Add(
+            Box::new(constant(2.0)),
+            Box::new(constant(3.0)),
+        ));
 
-        let optimized =
-            simplify_parameter(&parameter)
-                .expect("optimization should succeed");
+        let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
 
-        assert_eq!(
-            optimized,
-            constant(5.0)
-        );
+        assert_eq!(optimized, constant(5.0));
     }
 
     #[test]
     fn folds_constant_multiplication() {
-        let parameter =
-            expression(
-                ParameterExpression::Multiply(
-                    Box::new(constant(4.0)),
-                    Box::new(constant(5.0)),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Multiply(
+            Box::new(constant(4.0)),
+            Box::new(constant(5.0)),
+        ));
 
-        let optimized =
-            simplify_parameter(&parameter)
-                .expect("optimization should succeed");
+        let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
 
-        assert_eq!(
-            optimized,
-            constant(20.0)
-        );
+        assert_eq!(optimized, constant(20.0));
     }
 
     #[test]
     fn removes_additive_zero() {
-        let parameter =
-            expression(
-                ParameterExpression::Add(
-                    Box::new(symbol("theta")),
-                    Box::new(constant(0.0)),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Add(
+            Box::new(symbol("theta")),
+            Box::new(constant(0.0)),
+        ));
 
-        let optimized =
-            simplify_parameter(&parameter)
-                .expect("optimization should succeed");
+        let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
 
-        assert_eq!(
-            optimized,
-            symbol("theta")
-        );
+        assert_eq!(optimized, symbol("theta"));
     }
 
     #[test]
     fn removes_multiplicative_one() {
-        let parameter =
-            expression(
-                ParameterExpression::Multiply(
-                    Box::new(symbol("theta")),
-                    Box::new(constant(1.0)),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Multiply(
+            Box::new(symbol("theta")),
+            Box::new(constant(1.0)),
+        ));
 
-        let optimized =
-            simplify_parameter(&parameter)
-                .expect("optimization should succeed");
+        let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
 
-        assert_eq!(
-            optimized,
-            symbol("theta")
-        );
+        assert_eq!(optimized, symbol("theta"));
     }
 
     #[test]
     fn removes_multiplicative_zero() {
-        let parameter =
-            expression(
-                ParameterExpression::Multiply(
-                    Box::new(symbol("theta")),
-                    Box::new(constant(0.0)),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Multiply(
+            Box::new(symbol("theta")),
+            Box::new(constant(0.0)),
+        ));
 
-        let optimized =
-            simplify_parameter(&parameter)
-                .expect("optimization should succeed");
+        let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
 
-        assert_eq!(
-            optimized,
-            constant(0.0)
-        );
+        assert_eq!(optimized, constant(0.0));
     }
 
     #[test]
     fn removes_subtraction_of_identical_parameters() {
-        let theta =
-            symbol("theta");
+        let theta = symbol("theta");
 
-        let parameter =
-            expression(
-                ParameterExpression::Subtract(
-                    Box::new(theta.clone()),
-                    Box::new(theta),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Subtract(
+            Box::new(theta.clone()),
+            Box::new(theta),
+        ));
 
-        let optimized =
-            simplify_parameter(&parameter)
-                .expect("optimization should succeed");
+        let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
 
-        assert_eq!(
-            optimized,
-            constant(0.0)
-        );
+        assert_eq!(optimized, constant(0.0));
     }
 
     #[test]
     fn removes_division_by_one() {
-        let parameter =
-            expression(
-                ParameterExpression::Divide(
-                    Box::new(symbol("theta")),
-                    Box::new(constant(1.0)),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Divide(
+            Box::new(symbol("theta")),
+            Box::new(constant(1.0)),
+        ));
 
-        let optimized =
-            simplify_parameter(&parameter)
-                .expect("optimization should succeed");
+        let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
 
-        assert_eq!(
-            optimized,
-            symbol("theta")
-        );
+        assert_eq!(optimized, symbol("theta"));
     }
 
     #[test]
     fn detects_division_by_zero() {
-        let parameter =
-            expression(
-                ParameterExpression::Divide(
-                    Box::new(symbol("theta")),
-                    Box::new(constant(0.0)),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Divide(
+            Box::new(symbol("theta")),
+            Box::new(constant(0.0)),
+        ));
 
-        let result =
-            simplify_parameter(&parameter);
+        let result = simplify_parameter(&parameter);
 
         assert!(matches!(
             result,
-            Err(
-                ParameterOptimizationError::DivisionByZero
-            )
+            Err(ParameterOptimizationError::DivisionByZero)
         ));
     }
 
     #[test]
     fn normalizes_double_negation() {
-        let theta =
-            symbol("theta");
+        let theta = symbol("theta");
 
-        let parameter =
-            expression(
-                ParameterExpression::Negate(
-                    Box::new(
-                        expression(
-                            ParameterExpression::Negate(
-                                Box::new(theta.clone()),
-                            ),
-                        ),
-                    ),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Negate(Box::new(expression(
+            ParameterExpression::Negate(Box::new(theta.clone())),
+        ))));
 
-        let optimized =
-            simplify_parameter(&parameter)
-                .expect("optimization should succeed");
+        let optimized = simplify_parameter(&parameter).expect("optimization should succeed");
 
-        assert_eq!(
-            optimized,
-            theta
-        );
+        assert_eq!(optimized, theta);
     }
 
     #[test]
     fn binds_symbol() {
-        let theta =
-            symbol("theta");
+        let theta = symbol("theta");
 
-        let optimized =
-            bind_and_simplify(
-                &theta,
-                &|name| {
-                    if name == "theta" {
-                        Some(1.25)
-                    } else {
-                        None
-                    }
-                },
-            )
-            .expect("binding should succeed");
+        let optimized = bind_and_simplify(&theta, &|name| {
+            if name == "theta" {
+                Some(1.25)
+            } else {
+                None
+            }
+        })
+        .expect("binding should succeed");
 
-        assert_eq!(
-            optimized,
-            constant(1.25)
-        );
+        assert_eq!(optimized, constant(1.25));
     }
 
     #[test]
     fn collects_symbols_deterministically() {
-        let parameter =
-            expression(
-                ParameterExpression::Add(
-                    Box::new(symbol("beta")),
-                    Box::new(
-                        expression(
-                            ParameterExpression::Multiply(
-                                Box::new(
-                                    symbol("alpha"),
-                                ),
-                                Box::new(
-                                    symbol("gamma"),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Add(
+            Box::new(symbol("beta")),
+            Box::new(expression(ParameterExpression::Multiply(
+                Box::new(symbol("alpha")),
+                Box::new(symbol("gamma")),
+            ))),
+        ));
 
-        let symbols =
-            collect_symbols(&parameter);
+        let symbols = collect_symbols(&parameter);
 
-        let expected =
-            ["alpha", "beta", "gamma"]
-                .into_iter()
-                .map(str::to_string)
-                .collect::<BTreeSet<_>>();
+        let expected = ["alpha", "beta", "gamma"]
+            .into_iter()
+            .map(str::to_string)
+            .collect::<BTreeSet<_>>();
 
-        assert_eq!(
-            symbols,
-            expected
-        );
+        assert_eq!(symbols, expected);
     }
 
     #[test]
     fn complexity_counts_nodes() {
-        let parameter =
-            expression(
-                ParameterExpression::Add(
-                    Box::new(symbol("theta")),
-                    Box::new(constant(1.0)),
-                ),
-            );
+        let parameter = expression(ParameterExpression::Add(
+            Box::new(symbol("theta")),
+            Box::new(constant(1.0)),
+        ));
 
         let complexity =
-            parameter_complexity(
-                &parameter,
-                100,
-                64,
-            )
-            .expect("complexity should succeed");
+            parameter_complexity(&parameter, 100, 64).expect("complexity should succeed");
 
-        assert_eq!(
-            complexity.nodes,
-            3
-        );
+        assert_eq!(complexity.nodes, 3);
 
-        assert_eq!(
-            complexity.additions,
-            1
-        );
+        assert_eq!(complexity.additions, 1);
 
-        assert_eq!(
-            complexity.symbols,
-            1
-        );
+        assert_eq!(complexity.symbols, 1);
 
-        assert_eq!(
-            complexity.constants,
-            1
-        );
+        assert_eq!(complexity.constants, 1);
     }
 
     #[test]
     fn numerical_comparison_is_explicit() {
-        assert!(
-            numerically_equal(
-                1.0,
-                1.0 + 1.0e-13,
-                1.0e-12,
-                1.0e-12,
-            )
-        );
+        assert!(numerically_equal(1.0, 1.0 + 1.0e-13, 1.0e-12, 1.0e-12,));
     }
 
     #[test]
     fn numerical_comparison_rejects_non_finite() {
-        assert!(
-            !numerically_equal(
-                f64::NAN,
-                1.0,
-                1.0e-12,
-                1.0e-12,
-            )
-        );
+        assert!(!numerically_equal(f64::NAN, 1.0, 1.0e-12, 1.0e-12,));
     }
 
     #[test]
     fn angle_normalization_is_deterministic() {
         let normalized =
-            normalize_angle(
-                3.0 * std::f64::consts::PI,
-            )
-            .expect("angle should normalize");
+            normalize_angle(3.0 * std::f64::consts::PI).expect("angle should normalize");
 
-        assert!(
-            numerically_equal(
-                normalized,
-                -std::f64::consts::PI,
-                1.0e-12,
-                1.0e-12,
-            )
-        );
+        assert!(numerically_equal(
+            normalized,
+            -std::f64::consts::PI,
+            1.0e-12,
+            1.0e-12,
+        ));
     }
 
     #[test]
     fn gate_parameter_optimization_preserves_arity() {
-        let parameters =
-            GateParameter::three_angles(
-                expression(
-                    ParameterExpression::Add(
-                        Box::new(constant(1.0)),
-                        Box::new(constant(2.0)),
-                    ),
-                ),
-                symbol("phi"),
-                constant(0.5),
-            )
-            .expect("gate parameters should be valid");
+        let parameters = GateParameter::three_angles(
+            expression(ParameterExpression::Add(
+                Box::new(constant(1.0)),
+                Box::new(constant(2.0)),
+            )),
+            symbol("phi"),
+            constant(0.5),
+        )
+        .expect("gate parameters should be valid");
 
-        let optimized =
-            simplify_gate_parameter(
-                &parameters,
-            )
-            .expect("optimization should succeed");
+        let optimized = simplify_gate_parameter(&parameters).expect("optimization should succeed");
 
-        assert_eq!(
-            optimized.arity(),
-            3
-        );
+        assert_eq!(optimized.arity(), 3);
     }
 
     #[test]
     fn structural_equality_is_exact() {
-        let left =
-            constant(1.0);
+        let left = constant(1.0);
 
-        let right =
-            constant(1.0 + 1.0e-14);
+        let right = constant(1.0 + 1.0e-14);
 
-        assert!(
-            !structurally_equal(
-                &left,
-                &right,
-            )
-        );
+        assert!(!structurally_equal(&left, &right,));
     }
 
     #[test]
     fn fast_configuration_is_conservative() {
-        let config =
-            ParameterOptimizationConfig::fast();
+        let config = ParameterOptimizationConfig::fast();
 
-        assert!(
-            config.constant_folding
-        );
+        assert!(config.constant_folding);
 
-        assert!(
-            config.algebraic_simplification
-        );
+        assert!(config.algebraic_simplification);
 
-        assert!(
-            !config.combine_like_terms
-        );
+        assert!(!config.combine_like_terms);
     }
 
     #[test]
     fn configuration_rejects_zero_node_limit() {
-        let config =
-            ParameterOptimizationConfig {
-                max_nodes: 0,
-                ..ParameterOptimizationConfig::production()
-            };
+        let config = ParameterOptimizationConfig {
+            max_nodes: 0,
+            ..ParameterOptimizationConfig::production()
+        };
 
         assert!(matches!(
             config.validate(),
-            Err(
-                ParameterOptimizationError::InvalidConfiguration {
-                    field: "max_nodes"
-                }
-            )
+            Err(ParameterOptimizationError::InvalidConfiguration { field: "max_nodes" })
         ));
     }
 }

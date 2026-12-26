@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -210,23 +209,15 @@ impl ProfilingError {
     /// Construct a profiling error.
     #[must_use]
     pub const fn new(kind: ProfilingErrorKind) -> Self {
-        Self {
-            kind,
-            code: None,
-        }
+        Self { kind, code: None }
     }
 
     /// Construct an error with a stable provider error code.
-    pub fn with_code(
-        kind: ProfilingErrorKind,
-        code: impl Into<String>,
-    ) -> ProfilingResult<Self> {
+    pub fn with_code(kind: ProfilingErrorKind, code: impl Into<String>) -> ProfilingResult<Self> {
         let code = code.into();
 
         if !valid_identifier(&code) {
-            return Err(Self::new(
-                ProfilingErrorKind::InvalidName,
-            ));
+            return Err(Self::new(ProfilingErrorKind::InvalidName));
         }
 
         Ok(Self {
@@ -249,10 +240,7 @@ impl ProfilingError {
 }
 
 impl fmt::Display for ProfilingError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.kind.as_str())?;
 
         if let Some(code) = &self.code {
@@ -282,26 +270,20 @@ impl std::error::Error for ProfilingError {}
 ///
 /// The runtime does not maintain a closed list of computational domains.
 fn valid_identifier(value: &str) -> bool {
-    !value.is_empty()
-        && value.trim() == value
-        && !value.chars().any(char::is_control)
+    !value.is_empty() && value.trim() == value && !value.chars().any(char::is_control)
 }
 
 /// Validates a profiling name.
 fn validate_name(value: &str) -> ProfilingResult<()> {
     if !valid_identifier(value) {
-        return Err(ProfilingError::new(
-            ProfilingErrorKind::InvalidName,
-        ));
+        return Err(ProfilingError::new(ProfilingErrorKind::InvalidName));
     }
 
     Ok(())
 }
 
 /// Validates an attribute name and rejects obviously sensitive names.
-fn validate_attribute_name(
-    value: &str,
-) -> ProfilingResult<()> {
+fn validate_attribute_name(value: &str) -> ProfilingResult<()> {
     validate_name(value)?;
 
     let normalized = value.to_ascii_lowercase();
@@ -325,9 +307,7 @@ fn validate_attribute_name(
         .iter()
         .any(|fragment| normalized.contains(fragment))
     {
-        return Err(ProfilingError::new(
-            ProfilingErrorKind::SensitiveAttribute,
-        ));
+        return Err(ProfilingError::new(ProfilingErrorKind::SensitiveAttribute));
     }
 
     Ok(())
@@ -402,16 +382,12 @@ impl ProfilingValue {
     pub fn validate(&self) -> ProfilingResult<()> {
         match self {
             Self::Float(value) if !value.is_finite() => {
-                Err(ProfilingError::new(
-                    ProfilingErrorKind::InvalidMeasurement,
-                ))
+                Err(ProfilingError::new(ProfilingErrorKind::InvalidMeasurement))
             }
 
             Self::Text(value) => {
                 if value.chars().any(char::is_control) {
-                    return Err(ProfilingError::new(
-                        ProfilingErrorKind::InvalidMeasurement,
-                    ));
+                    return Err(ProfilingError::new(ProfilingErrorKind::InvalidMeasurement));
                 }
 
                 Ok(())
@@ -459,16 +435,11 @@ impl ProfilingSampling {
     ///
     /// `ordinal` is the one-based observation number.
     #[must_use]
-    pub const fn should_sample(
-        self,
-        ordinal: u128,
-    ) -> bool {
+    pub const fn should_sample(self, ordinal: u128) -> bool {
         match self {
             Self::Always => true,
             Self::Never => false,
-            Self::EveryNth(interval) => {
-                ordinal % interval.get() as u128 == 0
-            }
+            Self::EveryNth(interval) => ordinal % interval.get() as u128 == 0,
         }
     }
 }
@@ -494,9 +465,7 @@ impl ProfilingBudget {
 
     /// Create a budget with an explicit maximum number of fields.
     #[must_use]
-    pub const fn with_max_fields_per_scope(
-        maximum: NonZeroUsize,
-    ) -> Self {
+    pub const fn with_max_fields_per_scope(maximum: NonZeroUsize) -> Self {
         Self {
             max_fields_per_scope: Some(maximum),
         }
@@ -504,9 +473,7 @@ impl ProfilingBudget {
 
     /// Return the configured field-count budget.
     #[must_use]
-    pub const fn max_fields_per_scope(
-        self,
-    ) -> Option<NonZeroUsize> {
+    pub const fn max_fields_per_scope(self) -> Option<NonZeroUsize> {
         self.max_fields_per_scope
     }
 }
@@ -536,11 +503,7 @@ impl Default for ProfilingConfig {
 impl ProfilingConfig {
     /// Construct a profiling configuration.
     #[must_use]
-    pub const fn new(
-        enabled: bool,
-        sampling: ProfilingSampling,
-        budget: ProfilingBudget,
-    ) -> Self {
+    pub const fn new(enabled: bool, sampling: ProfilingSampling, budget: ProfilingBudget) -> Self {
         Self {
             enabled,
             sampling,
@@ -606,9 +569,7 @@ impl ProfilingRecord {
         validate_name(&name)?;
 
         if parent_operation_id.as_ref() == Some(&operation_id) {
-            return Err(ProfilingError::new(
-                ProfilingErrorKind::InvalidIdentity,
-            ));
+            return Err(ProfilingError::new(ProfilingErrorKind::InvalidIdentity));
         }
 
         for (key, value) in &attributes {
@@ -641,9 +602,7 @@ impl ProfilingRecord {
 
     /// Return the parent operation identity.
     #[must_use]
-    pub fn parent_operation_id(
-        &self,
-    ) -> Option<&RuntimeOperationId> {
+    pub fn parent_operation_id(&self) -> Option<&RuntimeOperationId> {
         self.parent_operation_id.as_ref()
     }
 
@@ -702,15 +661,11 @@ pub struct ProfilingSinkError {
 
 impl ProfilingSinkError {
     /// Construct a profiling sink error.
-    pub fn new(
-        code: impl Into<String>,
-    ) -> ProfilingResult<Self> {
+    pub fn new(code: impl Into<String>) -> ProfilingResult<Self> {
         let code = code.into();
 
         if !valid_identifier(&code) {
-            return Err(ProfilingError::new(
-                ProfilingErrorKind::InvalidName,
-            ));
+            return Err(ProfilingError::new(ProfilingErrorKind::InvalidName));
         }
 
         Ok(Self { code })
@@ -743,10 +698,7 @@ pub type ProfilingSinkResult = Result<(), ProfilingSinkError>;
 /// A sink must not silently claim durable delivery.
 pub trait ProfilingSink: Send + Sync + fmt::Debug {
     /// Submit a completed profiling record.
-    fn record(
-        &self,
-        record: ProfilingRecord,
-    ) -> ProfilingSinkResult;
+    fn record(&self, record: ProfilingRecord) -> ProfilingSinkResult;
 }
 
 // ============================================================================
@@ -766,10 +718,7 @@ struct ProfilerInner {
 }
 
 impl fmt::Debug for ProfilerInner {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ProfilerInner")
             .field("config", &self.config)
@@ -793,10 +742,7 @@ pub struct Profiler {
 }
 
 impl fmt::Debug for Profiler {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("Profiler")
             .field("active", &self.is_active())
@@ -821,13 +767,8 @@ impl Profiler {
     ///
     /// The supplied sink is shared by all profiler clones.
     #[must_use]
-    pub fn new(
-        config: ProfilingConfig,
-        sink: Arc<dyn ProfilingSink>,
-    ) -> Self {
-        if !config.enabled
-            || matches!(config.sampling, ProfilingSampling::Never)
-        {
+    pub fn new(config: ProfilingConfig, sink: Arc<dyn ProfilingSink>) -> Self {
+        if !config.enabled || matches!(config.sampling, ProfilingSampling::Never) {
             return Self::disabled();
         }
 
@@ -878,49 +819,29 @@ impl Profiler {
         validate_name(&name)?;
 
         if parent.as_ref() == Some(&operation_id) {
-            return Err(ProfilingError::new(
-                ProfilingErrorKind::InvalidIdentity,
-            ));
+            return Err(ProfilingError::new(ProfilingErrorKind::InvalidIdentity));
         }
 
         let Some(inner) = &self.inner else {
-            return Ok(ProfilingScope::disabled(
-                operation_id,
-                parent,
-                domain,
-                name,
-            ));
+            return Ok(ProfilingScope::disabled(operation_id, parent, domain, name));
         };
 
         let ordinal = {
             let mut state = inner
                 .state
                 .lock()
-                .map_err(|_| {
-                    ProfilingError::new(
-                        ProfilingErrorKind::SynchronizationFailure,
-                    )
-                })?;
+                .map_err(|_| ProfilingError::new(ProfilingErrorKind::SynchronizationFailure))?;
 
             state.observations_started = state
                 .observations_started
                 .checked_add(1)
-                .ok_or_else(|| {
-                    ProfilingError::new(
-                        ProfilingErrorKind::CounterOverflow,
-                    )
-                })?;
+                .ok_or_else(|| ProfilingError::new(ProfilingErrorKind::CounterOverflow))?;
 
             state.observations_started
         };
 
         if !inner.config.sampling.should_sample(ordinal) {
-            return Ok(ProfilingScope::disabled(
-                operation_id,
-                parent,
-                domain,
-                name,
-            ));
+            return Ok(ProfilingScope::disabled(operation_id, parent, domain, name));
         }
 
         Ok(ProfilingScope {
@@ -939,19 +860,14 @@ impl Profiler {
     /// Submit an already completed profiling record.
     ///
     /// This method does not execute or alter the observed operation.
-    pub fn emit(
-        &self,
-        record: ProfilingRecord,
-    ) -> ProfilingResult<()> {
+    pub fn emit(&self, record: ProfilingRecord) -> ProfilingResult<()> {
         let Some(inner) = &self.inner else {
             return Ok(());
         };
 
-        inner.sink.record(record).map_err(|error| {
-            ProfilingError {
-                kind: ProfilingErrorKind::SinkFailure,
-                code: Some(error.code),
-            }
+        inner.sink.record(record).map_err(|error| ProfilingError {
+            kind: ProfilingErrorKind::SinkFailure,
+            code: Some(error.code),
         })
     }
 }
@@ -980,10 +896,7 @@ pub struct ProfilingScope {
 }
 
 impl fmt::Debug for ProfilingScope {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ProfilingScope")
             .field("operation_id", &self.operation_id)
@@ -1050,9 +963,7 @@ impl ProfilingScope {
         validate_attribute_name(&key)?;
         value.validate()?;
 
-        self.check_field_budget(
-            self.attributes.contains_key(&key),
-        )?;
+        self.check_field_budget(self.attributes.contains_key(&key))?;
 
         self.attributes.insert(key, value);
 
@@ -1077,19 +988,14 @@ impl ProfilingScope {
         validate_name(&name)?;
         value.validate()?;
 
-        self.check_field_budget(
-            self.measurements.contains_key(&name),
-        )?;
+        self.check_field_budget(self.measurements.contains_key(&name))?;
 
         self.measurements.insert(name, value);
 
         Ok(())
     }
 
-    fn check_field_budget(
-        &self,
-        replacing_existing: bool,
-    ) -> ProfilingResult<()> {
+    fn check_field_budget(&self, replacing_existing: bool) -> ProfilingResult<()> {
         let Some(profiler) = &self.profiler else {
             return Ok(());
         };
@@ -1102,28 +1008,22 @@ impl ProfilingScope {
             return Ok(());
         };
 
-        let current = self.attributes.len()
+        let current = self
+            .attributes
+            .len()
             .checked_add(self.measurements.len())
-            .ok_or_else(|| {
-                ProfilingError::new(
-                    ProfilingErrorKind::CounterOverflow,
-                )
-            })?;
+            .ok_or_else(|| ProfilingError::new(ProfilingErrorKind::CounterOverflow))?;
 
         let next = if replacing_existing {
             current
         } else {
-            current.checked_add(1).ok_or_else(|| {
-                ProfilingError::new(
-                    ProfilingErrorKind::CounterOverflow,
-                )
-            })?
+            current
+                .checked_add(1)
+                .ok_or_else(|| ProfilingError::new(ProfilingErrorKind::CounterOverflow))?
         };
 
         if next > maximum.get() {
-            return Err(ProfilingError::new(
-                ProfilingErrorKind::BudgetExceeded,
-            ));
+            return Err(ProfilingError::new(ProfilingErrorKind::BudgetExceeded));
         }
 
         Ok(())
@@ -1138,19 +1038,15 @@ impl ProfilingScope {
     ///
     /// Sink failures are returned separately from the computation
     /// being observed.
-    pub fn finish(
-        mut self,
-        outcome: ProfilingOutcome,
-    ) -> ProfilingResult<Option<ProfilingRecord>> {
+    pub fn finish(mut self, outcome: ProfilingOutcome) -> ProfilingResult<Option<ProfilingRecord>> {
         if self.completed {
             return Ok(None);
         }
 
-        let started_at = self.started_at.take().ok_or_else(|| {
-            ProfilingError::new(
-                ProfilingErrorKind::InvalidScope,
-            )
-        })?;
+        let started_at = self
+            .started_at
+            .take()
+            .ok_or_else(|| ProfilingError::new(ProfilingErrorKind::InvalidScope))?;
 
         let duration = started_at.elapsed();
 
@@ -1185,10 +1081,7 @@ mod tests {
 
     use std::sync::Mutex;
 
-    use crate::zur::ids::{
-        IdAllocator,
-        IdNamespace,
-    };
+    use crate::zur::ids::{IdAllocator, IdNamespace};
 
     #[derive(Debug, Default)]
     struct TestSink {
@@ -1196,16 +1089,11 @@ mod tests {
     }
 
     impl ProfilingSink for TestSink {
-        fn record(
-            &self,
-            record: ProfilingRecord,
-        ) -> ProfilingSinkResult {
+        fn record(&self, record: ProfilingRecord) -> ProfilingSinkResult {
             self.records
                 .lock()
-                .map_err(|_| {
-                    ProfilingSinkError {
-                        code: "test.sink_lock_failed".to_owned(),
-                    }
+                .map_err(|_| ProfilingSinkError {
+                    code: "test.sink_lock_failed".to_owned(),
                 })?
                 .push(record);
 
@@ -1214,19 +1102,14 @@ mod tests {
     }
 
     fn test_id() -> RuntimeOperationId {
-        let namespace = IdNamespace::new(
-            "zamani.runtime.operation.test",
-        )
-        .expect("valid namespace");
+        let namespace = IdNamespace::new("zamani.runtime.operation.test").expect("valid namespace");
 
         IdAllocator::<RuntimeOperationId>::new(namespace)
             .try_next()
             .expect("valid operation identity")
     }
 
-    fn test_profiler(
-        sink: Arc<TestSink>,
-    ) -> Profiler {
+    fn test_profiler(sink: Arc<TestSink>) -> Profiler {
         let config = ProfilingConfig::new(
             true,
             ProfilingSampling::Always,
@@ -1243,21 +1126,15 @@ mod tests {
         assert!(!profiler.is_active());
 
         let scope = profiler
-            .start(
-                test_id(),
-                None,
-                "classical.execution",
-                "program.run",
-            )
+            .start(test_id(), None, "classical.execution", "program.run")
             .expect("scope creation");
 
         assert!(!scope.is_recording());
 
-        assert!(
-            scope.finish(ProfilingOutcome::Success)
-                .expect("disabled profiling")
-                .is_none()
-        );
+        assert!(scope
+            .finish(ProfilingOutcome::Success)
+            .expect("disabled profiling")
+            .is_none());
     }
 
     #[test]
@@ -1267,31 +1144,17 @@ mod tests {
         let profiler = test_profiler(sink.clone());
 
         let record = profiler
-            .start(
-                test_id(),
-                None,
-                "classical.execution",
-                "program.run",
-            )
+            .start(test_id(), None, "classical.execution", "program.run")
             .expect("scope creation")
             .finish(ProfilingOutcome::Success)
             .expect("scope completion")
             .expect("record exists");
 
-        assert_eq!(
-            record.outcome(),
-            ProfilingOutcome::Success
-        );
+        assert_eq!(record.outcome(), ProfilingOutcome::Success);
 
-        assert_eq!(
-            record.domain(),
-            "classical.execution"
-        );
+        assert_eq!(record.domain(), "classical.execution");
 
-        assert_eq!(
-            sink.records.lock().expect("sink lock").len(),
-            1
-        );
+        assert_eq!(sink.records.lock().expect("sink lock").len(), 1);
     }
 
     #[test]
@@ -1301,21 +1164,13 @@ mod tests {
         let profiler = test_profiler(sink.clone());
 
         let record = profiler
-            .start(
-                test_id(),
-                None,
-                "quantum.execution",
-                "quantum.submit",
-            )
+            .start(test_id(), None, "quantum.execution", "quantum.submit")
             .expect("scope creation")
             .finish(ProfilingOutcome::Failure)
             .expect("profiling completion")
             .expect("record exists");
 
-        assert_eq!(
-            record.outcome(),
-            ProfilingOutcome::Failure
-        );
+        assert_eq!(record.outcome(), ProfilingOutcome::Failure);
     }
 
     #[test]
@@ -1325,21 +1180,13 @@ mod tests {
         let profiler = test_profiler(sink.clone());
 
         let record = profiler
-            .start(
-                test_id(),
-                None,
-                "distributed.execution",
-                "distributed.task",
-            )
+            .start(test_id(), None, "distributed.execution", "distributed.task")
             .expect("scope creation")
             .finish(ProfilingOutcome::Cancelled)
             .expect("profiling completion")
             .expect("record exists");
 
-        assert_eq!(
-            record.outcome(),
-            ProfilingOutcome::Cancelled
-        );
+        assert_eq!(record.outcome(), ProfilingOutcome::Cancelled);
     }
 
     #[test]
@@ -1349,19 +1196,11 @@ mod tests {
         let profiler = test_profiler(sink);
 
         let mut scope = profiler
-            .start(
-                test_id(),
-                None,
-                "ai.inference",
-                "model.execute",
-            )
+            .start(test_id(), None, "ai.inference", "model.execute")
             .expect("scope creation");
 
         scope
-            .with_measurement(
-                "ai.tensor_operations",
-                ProfilingValue::Unsigned(100),
-            )
+            .with_measurement("ai.tensor_operations", ProfilingValue::Unsigned(100))
             .expect("measurement");
 
         let record = scope
@@ -1382,12 +1221,7 @@ mod tests {
         let profiler = test_profiler(sink);
 
         let mut scope = profiler
-            .start(
-                test_id(),
-                None,
-                "hardware.execution",
-                "device.operation",
-            )
+            .start(test_id(), None, "hardware.execution", "device.operation")
             .expect("scope creation");
 
         scope
@@ -1402,55 +1236,30 @@ mod tests {
             .expect("completion")
             .expect("record");
 
-        assert!(
-            record.attributes().contains_key("hardware.provider")
-        );
+        assert!(record.attributes().contains_key("hardware.provider"));
     }
 
     #[test]
     fn sensitive_attributes_are_rejected() {
-        assert!(
-            validate_attribute_name("runtime.execution.duration")
-                .is_ok()
-        );
+        assert!(validate_attribute_name("runtime.execution.duration").is_ok());
 
-        assert!(
-            validate_attribute_name("runtime.password.value")
-                .is_err()
-        );
+        assert!(validate_attribute_name("runtime.password.value").is_err());
 
-        assert!(
-            validate_attribute_name("runtime.access_token")
-                .is_err()
-        );
+        assert!(validate_attribute_name("runtime.access_token").is_err());
     }
 
     #[test]
     fn non_finite_measurements_are_rejected() {
-        assert!(
-            ProfilingValue::Float(f64::NAN)
-                .validate()
-                .is_err()
-        );
+        assert!(ProfilingValue::Float(f64::NAN).validate().is_err());
 
-        assert!(
-            ProfilingValue::Float(f64::INFINITY)
-                .validate()
-                .is_err()
-        );
+        assert!(ProfilingValue::Float(f64::INFINITY).validate().is_err());
 
-        assert!(
-            ProfilingValue::Float(1.25)
-                .validate()
-                .is_ok()
-        );
+        assert!(ProfilingValue::Float(1.25).validate().is_ok());
     }
 
     #[test]
     fn sampling_policy_is_deterministic() {
-        let policy = ProfilingSampling::EveryNth(
-            NonZeroU64::new(3).expect("nonzero"),
-        );
+        let policy = ProfilingSampling::EveryNth(NonZeroU64::new(3).expect("nonzero"));
 
         assert!(!policy.should_sample(1));
         assert!(!policy.should_sample(2));
@@ -1466,20 +1275,13 @@ mod tests {
         let config = ProfilingConfig::new(
             true,
             ProfilingSampling::Always,
-            ProfilingBudget::with_max_fields_per_scope(
-                NonZeroUsize::new(1).expect("nonzero"),
-            ),
+            ProfilingBudget::with_max_fields_per_scope(NonZeroUsize::new(1).expect("nonzero")),
         );
 
         let profiler = Profiler::new(config, sink);
 
         let mut scope = profiler
-            .start(
-                test_id(),
-                None,
-                "classical.execution",
-                "program.run",
-            )
+            .start(test_id(), None, "classical.execution", "program.run")
             .expect("scope creation");
 
         scope
@@ -1489,14 +1291,9 @@ mod tests {
             )
             .expect("first field");
 
-        assert!(
-            scope
-                .with_measurement(
-                    "runtime.operations",
-                    ProfilingValue::Unsigned(10),
-                )
-                .is_err()
-        );
+        assert!(scope
+            .with_measurement("runtime.operations", ProfilingValue::Unsigned(10),)
+            .is_err());
     }
 
     #[test]
@@ -1517,10 +1314,7 @@ mod tests {
             .expect("completion")
             .expect("record");
 
-        assert_eq!(
-            record.domain(),
-            "org.example.future_domain"
-        );
+        assert_eq!(record.domain(), "org.example.future_domain");
     }
 
     #[test]
@@ -1543,10 +1337,7 @@ mod tests {
             .expect("completion")
             .expect("record");
 
-        assert_eq!(
-            child.parent_operation_id(),
-            Some(&parent)
-        );
+        assert_eq!(child.parent_operation_id(), Some(&parent));
     }
 
     #[test]
@@ -1556,19 +1347,12 @@ mod tests {
         let profiler = test_profiler(sink);
 
         let record = profiler
-            .start(
-                test_id(),
-                None,
-                "classical.execution",
-                "program.run",
-            )
+            .start(test_id(), None, "classical.execution", "program.run")
             .expect("scope")
             .finish(ProfilingOutcome::Success)
             .expect("completion")
             .expect("record");
 
-        assert!(
-            record.duration() <= Duration::from_secs(60)
-        );
+        assert!(record.duration() <= Duration::from_secs(60));
     }
 }

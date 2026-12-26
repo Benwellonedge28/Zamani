@@ -240,7 +240,7 @@
 //!
 //! The canonical IR guarantees validated gate structure and provides atomic
 //! `push`, `clear`, `remove`, `replace`, and circuit validation APIs.
-//! 
+//!
 //!
 //! ## `optimization::pass`
 //!
@@ -293,7 +293,7 @@
 //! implementations redundantly in the same stage.
 //!
 //! The cancellation pass already operates on the canonical IR and uses a
-//! linear replacement-vector strategy. 
+//! linear replacement-vector strategy.
 //!
 //! ## `optimization::parameter`
 //!
@@ -441,14 +441,8 @@ use crate::quantum::ir::QuantumCircuit;
 use super::super::context::OptimizationContext;
 use super::super::errors::{OptimizationError, OptimizationStage};
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassComplexity,
-    PassExecutionResult,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassExecutionResult, PassKind, PassMetadata,
+    PassOutcome, PassScope,
 };
 
 use crate::quantum::optimization::errors::PassIdentifier;
@@ -489,19 +483,15 @@ impl IdentityPass {
     /// impossible construction failure.
     #[must_use]
     pub fn new() -> Self {
-        let identifier = PassIdentifier::new(PASS_ID)
-            .expect("local.identity has a valid static identifier");
+        let identifier =
+            PassIdentifier::new(PASS_ID).expect("local.identity has a valid static identifier");
 
-        let metadata = PassMetadata::new(
-            identifier,
-            PASS_NAME,
-            PassKind::LocalRewrite,
-        )
-        .expect("identity pass metadata must be valid")
-        .with_scope(PassScope::Operation)
-        .with_complexity(PassComplexity::Linear)
-        .with_capability(PassCapability::RemovesOperations)
-        .with_capability(PassCapability::ChangesGateCount);
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::LocalRewrite)
+            .expect("identity pass metadata must be valid")
+            .with_scope(PassScope::Operation)
+            .with_complexity(PassComplexity::Linear)
+            .with_capability(PassCapability::RemovesOperations)
+            .with_capability(PassCapability::ChangesGateCount);
 
         Self { metadata }
     }
@@ -564,28 +554,20 @@ impl IdentityPass {
         let mut output = Vec::with_capacity(output_capacity);
 
         for gate in operations {
-            context
-                .check_cancelled()
-                .map_err(|error| {
-                    OptimizationError::internal(
-                        OptimizationStage::LocalOptimization,
-                        format!(
-                            "identity elimination was cancelled: {error}"
-                        ),
-                    )
-                })?;
+            context.check_cancelled().map_err(|error| {
+                OptimizationError::internal(
+                    OptimizationStage::LocalOptimization,
+                    format!("identity elimination was cancelled: {error}"),
+                )
+            })?;
 
             if Self::is_identity(gate) {
-                context
-                    .record_rewrite()
-                    .map_err(|error| {
-                        OptimizationError::internal(
-                            OptimizationStage::LocalOptimization,
-                            format!(
-                                "failed to record identity elimination: {error}"
-                            ),
-                        )
-                    })?;
+                context.record_rewrite().map_err(|error| {
+                    OptimizationError::internal(
+                        OptimizationStage::LocalOptimization,
+                        format!("failed to record identity elimination: {error}"),
+                    )
+                })?;
 
                 continue;
             }
@@ -593,10 +575,7 @@ impl IdentityPass {
             output.push(gate.clone());
         }
 
-        debug_assert_eq!(
-            output.len(),
-            operations.len() - identity_count
-        );
+        debug_assert_eq!(output.len(), operations.len() - identity_count);
 
         Ok(output)
     }
@@ -618,16 +597,12 @@ impl OptimizationPass for IdentityPass {
         circuit: &mut QuantumCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult {
-        context
-            .check_cancelled()
-            .map_err(|error| {
-                OptimizationError::internal(
-                    OptimizationStage::LocalOptimization,
-                    format!(
-                        "identity elimination cannot start: {error}"
-                    ),
-                )
-            })?;
+        context.check_cancelled().map_err(|error| {
+            OptimizationError::internal(
+                OptimizationStage::LocalOptimization,
+                format!("identity elimination cannot start: {error}"),
+            )
+        })?;
 
         let operations_before = circuit.len();
 
@@ -642,9 +617,7 @@ impl OptimizationPass for IdentityPass {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
-                format!(
-                    "identity elimination received invalid Quantum IR: {error}"
-                ),
+                format!("identity elimination received invalid Quantum IR: {error}"),
             )
         })?;
 
@@ -669,29 +642,20 @@ impl OptimizationPass for IdentityPass {
         //
         // `transform()` performs cancellation/deadline checks while building the
         // candidate. Any error therefore leaves the original circuit unchanged.
-        let optimized = self.transform(
-            circuit.operations(),
-            context,
-        )?;
+        let optimized = self.transform(circuit.operations(), context)?;
 
         let operations_after = optimized.len();
 
-        debug_assert!(
-            operations_after < operations_before
-        );
+        debug_assert!(operations_after < operations_before);
 
         // A second cancellation/deadline boundary is intentionally checked
         // immediately before the commit.
-        context
-            .check_cancelled()
-            .map_err(|error| {
-                OptimizationError::internal(
-                    OptimizationStage::LocalOptimization,
-                    format!(
-                        "identity elimination was cancelled before commit: {error}"
-                    ),
-                )
-            })?;
+        context.check_cancelled().map_err(|error| {
+            OptimizationError::internal(
+                OptimizationStage::LocalOptimization,
+                format!("identity elimination was cancelled before commit: {error}"),
+            )
+        })?;
 
         // Build an independent candidate QuantumCircuit.
         //
@@ -716,9 +680,7 @@ impl OptimizationPass for IdentityPass {
             candidate.push(gate).map_err(|error| {
                 OptimizationError::internal(
                     OptimizationStage::LocalOptimization,
-                    format!(
-                        "failed to construct identity-elimination candidate: {error}"
-                    ),
+                    format!("failed to construct identity-elimination candidate: {error}"),
                 )
             })?;
         }
@@ -728,9 +690,7 @@ impl OptimizationPass for IdentityPass {
         candidate.validate().map_err(|error| {
             OptimizationError::internal(
                 OptimizationStage::LocalOptimization,
-                format!(
-                    "identity elimination produced invalid Quantum IR: {error}"
-                ),
+                format!("identity elimination produced invalid Quantum IR: {error}"),
             )
         })?;
 
@@ -748,18 +708,8 @@ impl OptimizationPass for IdentityPass {
                 "operation count after identity elimination",
             )?,
         )
-        .with_operations_removed(
-            usize_to_u64(
-                identity_count,
-                "identity operation count",
-            )?,
-        )
-        .with_rewrites(
-            usize_to_u64(
-                identity_count,
-                "identity rewrite count",
-            )?,
-        ))
+        .with_operations_removed(usize_to_u64(identity_count, "identity operation count")?)
+        .with_rewrites(usize_to_u64(identity_count, "identity rewrite count")?))
     }
 }
 
@@ -811,9 +761,7 @@ fn is_exact_identity_gate(gate: &Gate) -> bool {
             gate.parameters().len() == 1
                 && gate.classical_target().is_none()
                 && gate.measurement().is_none()
-                && is_exact_zero_parameter(
-                    &gate.parameters()[0],
-                )
+                && is_exact_zero_parameter(&gate.parameters()[0])
         }
 
         _ => false,
@@ -835,9 +783,7 @@ fn is_exact_identity_gate(gate: &Gate) -> bool {
 #[must_use]
 fn is_exact_zero_parameter(parameter: &Parameter) -> bool {
     match parameter {
-        Parameter::Constant(value) => {
-            value.is_finite() && *value == 0.0
-        }
+        Parameter::Constant(value) => value.is_finite() && *value == 0.0,
 
         Parameter::Symbol(_) | Parameter::Expression(_) => false,
     }
@@ -851,16 +797,11 @@ fn is_exact_zero_parameter(parameter: &Parameter) -> bool {
 /// accounting representation.
 ///
 /// The conversion is checked so statistics never silently wrap or truncate.
-fn usize_to_u64(
-    value: usize,
-    what: &'static str,
-) -> Result<u64, OptimizationError> {
+fn usize_to_u64(value: usize, what: &'static str) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         OptimizationError::internal(
             OptimizationStage::LocalOptimization,
-            format!(
-                "{what} cannot be represented by the optimizer's u64 counter"
-            ),
+            format!("{what} cannot be represented by the optimizer's u64 counter"),
         )
     })
 }
@@ -882,39 +823,22 @@ mod tests {
     use crate::quantum::optimization::limits::OptimizationLimits;
 
     fn qubit(index: usize) -> QubitId {
-        QubitId::new(index)
-            .expect("test qubit ID must be valid")
+        QubitId::new(index).expect("test qubit ID must be valid")
     }
 
     fn parameter(value: f64) -> Parameter {
         Parameter::Constant(value)
     }
 
-    fn gate(
-        kind: GateKind,
-        qubits: Vec<QubitId>,
-        parameters: Vec<Parameter>,
-    ) -> Gate {
-        Gate::new(
-            kind,
-            qubits,
-            parameters,
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+    fn gate(kind: GateKind, qubits: Vec<QubitId>, parameters: Vec<Parameter>) -> Gate {
+        Gate::new(kind, qubits, parameters, None, None).expect("test gate must be valid")
     }
 
-    fn circuit_with(
-        gates: Vec<Gate>,
-    ) -> QuantumCircuit {
-        let mut circuit = QuantumCircuit::new(4, 4)
-            .expect("test circuit must construct");
+    fn circuit_with(gates: Vec<Gate>) -> QuantumCircuit {
+        let mut circuit = QuantumCircuit::new(4, 4).expect("test circuit must construct");
 
         for gate in gates {
-            circuit
-                .push(gate)
-                .expect("test gate must be accepted");
+            circuit.push(gate).expect("test gate must be accepted");
         }
 
         circuit
@@ -936,47 +860,25 @@ mod tests {
     fn metadata_is_stable() {
         let pass = IdentityPass::new();
 
-        assert_eq!(
-            pass.metadata().id_str(),
-            PASS_ID
-        );
+        assert_eq!(pass.metadata().id_str(), PASS_ID);
 
-        assert_eq!(
-            pass.metadata().name(),
-            PASS_NAME
-        );
+        assert_eq!(pass.metadata().name(), PASS_NAME);
 
-        assert_eq!(
-            pass.metadata().kind(),
-            PassKind::LocalRewrite
-        );
+        assert_eq!(pass.metadata().kind(), PassKind::LocalRewrite);
 
-        assert_eq!(
-            pass.metadata().scope(),
-            PassScope::Operation
-        );
+        assert_eq!(pass.metadata().scope(), PassScope::Operation);
 
-        assert_eq!(
-            pass.metadata().complexity(),
-            PassComplexity::Linear
-        );
+        assert_eq!(pass.metadata().complexity(), PassComplexity::Linear);
 
-        assert!(
-            pass.metadata()
-                .has_capability(
-                    PassCapability::RemovesOperations
-                )
-        );
+        assert!(pass
+            .metadata()
+            .has_capability(PassCapability::RemovesOperations));
 
-        assert!(
-            pass.metadata()
-                .has_capability(
-                    PassCapability::ChangesGateCount
-                )
-        );
+        assert!(pass
+            .metadata()
+            .has_capability(PassCapability::ChangesGateCount));
 
-        pass.validate()
-            .expect("identity metadata must be valid");
+        pass.validate().expect("identity metadata must be valid");
     }
 
     // -------------------------------------------------------------------------
@@ -985,13 +887,7 @@ mod tests {
 
     #[test]
     fn removes_explicit_identity() {
-        let circuit = circuit_with(vec![
-            gate(
-                GateKind::I,
-                vec![qubit(0)],
-                Vec::new(),
-            ),
-        ]);
+        let circuit = circuit_with(vec![gate(GateKind::I, vec![qubit(0)], Vec::new())]);
 
         let mut circuit = circuit;
         let pass = IdentityPass::new();
@@ -1014,13 +910,11 @@ mod tests {
 
     #[test]
     fn removes_zero_rx() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::RX,
-                vec![qubit(0)],
-                vec![parameter(0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::RX,
+            vec![qubit(0)],
+            vec![parameter(0.0)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1031,13 +925,11 @@ mod tests {
 
     #[test]
     fn removes_zero_ry() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::RY,
-                vec![qubit(0)],
-                vec![parameter(0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::RY,
+            vec![qubit(0)],
+            vec![parameter(0.0)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1048,13 +940,11 @@ mod tests {
 
     #[test]
     fn removes_zero_rz() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::RZ,
-                vec![qubit(0)],
-                vec![parameter(0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::RZ,
+            vec![qubit(0)],
+            vec![parameter(0.0)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1065,13 +955,11 @@ mod tests {
 
     #[test]
     fn removes_zero_phase() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::Phase,
-                vec![qubit(0)],
-                vec![parameter(0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::Phase,
+            vec![qubit(0)],
+            vec![parameter(0.0)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1082,13 +970,11 @@ mod tests {
 
     #[test]
     fn removes_zero_u1() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::U1,
-                vec![qubit(0)],
-                vec![parameter(0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::U1,
+            vec![qubit(0)],
+            vec![parameter(0.0)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1099,13 +985,11 @@ mod tests {
 
     #[test]
     fn removes_zero_crx() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::CRX,
-                vec![qubit(0), qubit(1)],
-                vec![parameter(0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::CRX,
+            vec![qubit(0), qubit(1)],
+            vec![parameter(0.0)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1116,13 +1000,11 @@ mod tests {
 
     #[test]
     fn removes_zero_cry() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::CRY,
-                vec![qubit(0), qubit(1)],
-                vec![parameter(0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::CRY,
+            vec![qubit(0), qubit(1)],
+            vec![parameter(0.0)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1133,13 +1015,11 @@ mod tests {
 
     #[test]
     fn removes_zero_crz() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::CRZ,
-                vec![qubit(0), qubit(1)],
-                vec![parameter(0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::CRZ,
+            vec![qubit(0), qubit(1)],
+            vec![parameter(0.0)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1154,13 +1034,11 @@ mod tests {
 
     #[test]
     fn does_not_remove_nonzero_rotation() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::RZ,
-                vec![qubit(0)],
-                vec![parameter(1.0e-30)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::RZ,
+            vec![qubit(0)],
+            vec![parameter(1.0e-30)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1171,13 +1049,11 @@ mod tests {
 
     #[test]
     fn does_not_remove_negative_nonzero_rotation() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::RX,
-                vec![qubit(0)],
-                vec![parameter(-1.0e-30)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::RX,
+            vec![qubit(0)],
+            vec![parameter(-1.0e-30)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1188,13 +1064,11 @@ mod tests {
 
     #[test]
     fn removes_negative_zero() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::RZ,
-                vec![qubit(0)],
-                vec![parameter(-0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::RZ,
+            vec![qubit(0)],
+            vec![parameter(-0.0)],
+        )]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1205,17 +1079,9 @@ mod tests {
 
     #[test]
     fn does_not_remove_symbolic_zero_like_expression() {
-        let symbolic = Parameter::Symbol(
-            "theta".to_string(),
-        );
+        let symbolic = Parameter::Symbol("theta".to_string());
 
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::RZ,
-                vec![qubit(0)],
-                vec![symbolic],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(GateKind::RZ, vec![qubit(0)], vec![symbolic])]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1230,14 +1096,9 @@ mod tests {
 
     #[test]
     fn does_not_remove_measurement() {
-        let measurement = Gate::measure(
-            qubit(0),
-            0,
-        )
-        .expect("measurement must be valid");
+        let measurement = Gate::measure(qubit(0), 0).expect("measurement must be valid");
 
-        let mut circuit =
-            circuit_with(vec![measurement]);
+        let mut circuit = circuit_with(vec![measurement]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1249,11 +1110,9 @@ mod tests {
 
     #[test]
     fn does_not_remove_reset() {
-        let reset = Gate::reset(qubit(0))
-            .expect("reset must be valid");
+        let reset = Gate::reset(qubit(0)).expect("reset must be valid");
 
-        let mut circuit =
-            circuit_with(vec![reset]);
+        let mut circuit = circuit_with(vec![reset]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1265,13 +1124,9 @@ mod tests {
 
     #[test]
     fn does_not_remove_barrier() {
-        let barrier = Gate::barrier(
-            vec![qubit(0)],
-        )
-        .expect("barrier must be valid");
+        let barrier = Gate::barrier(vec![qubit(0)]).expect("barrier must be valid");
 
-        let mut circuit =
-            circuit_with(vec![barrier]);
+        let mut circuit = circuit_with(vec![barrier]);
 
         IdentityPass::new()
             .run(&mut circuit, &mut context())
@@ -1288,49 +1143,21 @@ mod tests {
     #[test]
     fn removes_only_intrinsic_identities() {
         let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::I,
-                vec![qubit(0)],
-                Vec::new(),
-            ),
-            gate(
-                GateKind::H,
-                vec![qubit(0)],
-                Vec::new(),
-            ),
-            gate(
-                GateKind::RZ,
-                vec![qubit(0)],
-                vec![parameter(0.0)],
-            ),
-            gate(
-                GateKind::X,
-                vec![qubit(1)],
-                Vec::new(),
-            ),
+            gate(GateKind::I, vec![qubit(0)], Vec::new()),
+            gate(GateKind::H, vec![qubit(0)], Vec::new()),
+            gate(GateKind::RZ, vec![qubit(0)], vec![parameter(0.0)]),
+            gate(GateKind::X, vec![qubit(1)], Vec::new()),
         ]);
 
         let outcome = IdentityPass::new()
-            .run(
-                &mut circuit,
-                &mut context(),
-            )
+            .run(&mut circuit, &mut context())
             .expect("identity elimination must succeed");
 
         assert_eq!(circuit.len(), 2);
-        assert_eq!(
-            circuit.get(0).unwrap().kind(),
-            GateKind::H
-        );
-        assert_eq!(
-            circuit.get(1).unwrap().kind(),
-            GateKind::X
-        );
+        assert_eq!(circuit.get(0).unwrap().kind(), GateKind::H);
+        assert_eq!(circuit.get(1).unwrap().kind(), GateKind::X);
 
-        assert_eq!(
-            outcome.operations_removed(),
-            2
-        );
+        assert_eq!(outcome.operations_removed(), 2);
     }
 
     // -------------------------------------------------------------------------
@@ -1340,36 +1167,18 @@ mod tests {
     #[test]
     fn second_run_is_unchanged() {
         let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::I,
-                vec![qubit(0)],
-                Vec::new(),
-            ),
-            gate(
-                GateKind::RZ,
-                vec![qubit(0)],
-                vec![parameter(0.0)],
-            ),
-            gate(
-                GateKind::H,
-                vec![qubit(0)],
-                Vec::new(),
-            ),
+            gate(GateKind::I, vec![qubit(0)], Vec::new()),
+            gate(GateKind::RZ, vec![qubit(0)], vec![parameter(0.0)]),
+            gate(GateKind::H, vec![qubit(0)], Vec::new()),
         ]);
 
         let pass = IdentityPass::new();
 
-        pass.run(
-            &mut circuit,
-            &mut context(),
-        )
-        .expect("first run must succeed");
+        pass.run(&mut circuit, &mut context())
+            .expect("first run must succeed");
 
         let second = pass
-            .run(
-                &mut circuit,
-                &mut context(),
-            )
+            .run(&mut circuit, &mut context())
             .expect("second run must succeed");
 
         assert_eq!(
@@ -1377,10 +1186,7 @@ mod tests {
             super::super::super::pass::PassChange::Unchanged
         );
 
-        assert_eq!(
-            circuit.len(),
-            1
-        );
+        assert_eq!(circuit.len(), 1);
     }
 
     // -------------------------------------------------------------------------
@@ -1389,86 +1195,33 @@ mod tests {
 
     #[test]
     fn identity_predicate_is_exact() {
-        let identity = gate(
-            GateKind::I,
-            vec![qubit(0)],
-            Vec::new(),
-        );
+        let identity = gate(GateKind::I, vec![qubit(0)], Vec::new());
 
-        let non_identity = gate(
-            GateKind::X,
-            vec![qubit(0)],
-            Vec::new(),
-        );
+        let non_identity = gate(GateKind::X, vec![qubit(0)], Vec::new());
 
-        let zero_rotation = gate(
-            GateKind::RZ,
-            vec![qubit(0)],
-            vec![parameter(0.0)],
-        );
+        let zero_rotation = gate(GateKind::RZ, vec![qubit(0)], vec![parameter(0.0)]);
 
-        let nonzero_rotation = gate(
-            GateKind::RZ,
-            vec![qubit(0)],
-            vec![parameter(0.1)],
-        );
+        let nonzero_rotation = gate(GateKind::RZ, vec![qubit(0)], vec![parameter(0.1)]);
 
-        assert!(
-            IdentityPass::is_identity(
-                &identity
-            )
-        );
+        assert!(IdentityPass::is_identity(&identity));
 
-        assert!(
-            !IdentityPass::is_identity(
-                &non_identity
-            )
-        );
+        assert!(!IdentityPass::is_identity(&non_identity));
 
-        assert!(
-            IdentityPass::is_identity(
-                &zero_rotation
-            )
-        );
+        assert!(IdentityPass::is_identity(&zero_rotation));
 
-        assert!(
-            !IdentityPass::is_identity(
-                &nonzero_rotation
-            )
-        );
+        assert!(!IdentityPass::is_identity(&nonzero_rotation));
     }
 
     #[test]
     fn count_identities_is_linear_and_exact() {
         let operations = vec![
-            gate(
-                GateKind::I,
-                vec![qubit(0)],
-                Vec::new(),
-            ),
-            gate(
-                GateKind::X,
-                vec![qubit(0)],
-                Vec::new(),
-            ),
-            gate(
-                GateKind::RZ,
-                vec![qubit(0)],
-                vec![parameter(0.0)],
-            ),
-            gate(
-                GateKind::H,
-                vec![qubit(0)],
-                Vec::new(),
-            ),
+            gate(GateKind::I, vec![qubit(0)], Vec::new()),
+            gate(GateKind::X, vec![qubit(0)], Vec::new()),
+            gate(GateKind::RZ, vec![qubit(0)], vec![parameter(0.0)]),
+            gate(GateKind::H, vec![qubit(0)], Vec::new()),
         ];
 
-        assert_eq!(
-            IdentityPass::count_identities(
-                &operations
-            ),
-            2
-        );
+        assert_eq!(IdentityPass::count_identities(&operations), 2);
     }
 
     // -------------------------------------------------------------------------
@@ -1477,13 +1230,7 @@ mod tests {
 
     #[test]
     fn preserves_circuit_identity_metadata_and_limits() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::I,
-                vec![qubit(0)],
-                Vec::new(),
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(GateKind::I, vec![qubit(0)], Vec::new())]);
 
         let original_id = circuit.id();
         let original_version = circuit.version();
@@ -1491,31 +1238,16 @@ mod tests {
         let original_metadata = circuit.metadata().clone();
 
         IdentityPass::new()
-            .run(
-                &mut circuit,
-                &mut context(),
-            )
+            .run(&mut circuit, &mut context())
             .expect("identity elimination must succeed");
 
-        assert_eq!(
-            circuit.id(),
-            original_id
-        );
+        assert_eq!(circuit.id(), original_id);
 
-        assert_eq!(
-            circuit.version(),
-            original_version
-        );
+        assert_eq!(circuit.version(), original_version);
 
-        assert_eq!(
-            circuit.limits(),
-            &original_limits
-        );
+        assert_eq!(circuit.limits(), &original_limits);
 
-        assert_eq!(
-            circuit.metadata(),
-            &original_metadata
-        );
+        assert_eq!(circuit.metadata(), &original_metadata);
     }
 
     // -------------------------------------------------------------------------
@@ -1528,52 +1260,24 @@ mod tests {
 
         for index in 0..10_000usize {
             if index % 2 == 0 {
-                operations.push(
-                    gate(
-                        GateKind::I,
-                        vec![qubit(0)],
-                        Vec::new(),
-                    ),
-                );
+                operations.push(gate(GateKind::I, vec![qubit(0)], Vec::new()));
             } else {
-                operations.push(
-                    gate(
-                        GateKind::X,
-                        vec![qubit(0)],
-                        Vec::new(),
-                    ),
-                );
+                operations.push(gate(GateKind::X, vec![qubit(0)], Vec::new()));
             }
         }
 
-        let mut circuit =
-            circuit_with(operations);
+        let mut circuit = circuit_with(operations);
 
         let outcome = IdentityPass::new()
-            .run(
-                &mut circuit,
-                &mut context(),
-            )
+            .run(&mut circuit, &mut context())
             .expect("large identity workload must succeed");
 
-        assert_eq!(
-            circuit.len(),
-            5_000
-        );
+        assert_eq!(circuit.len(), 5_000);
 
-        assert_eq!(
-            outcome.operations_removed(),
-            5_000
-        );
+        assert_eq!(outcome.operations_removed(), 5_000);
 
-        assert_eq!(
-            outcome.operations_before(),
-            10_000
-        );
+        assert_eq!(outcome.operations_before(), 10_000);
 
-        assert_eq!(
-            outcome.operations_after(),
-            5_000
-        );
+        assert_eq!(outcome.operations_after(), 5_000);
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -379,14 +378,7 @@ mod tests {
         // Compile-time references ensure that every authoritative model
         // subsystem module is publicly accessible.
         use crate::ai::model::{
-            composition,
-            definition,
-            graph,
-            layers,
-            operations,
-            parameters,
-            signatures,
-            state,
+            composition, definition, graph, layers, operations, parameters, signatures, state,
             validation,
         };
 

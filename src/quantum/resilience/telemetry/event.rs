@@ -264,8 +264,7 @@ use std::sync::Arc;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 /// Stable semantic schema identifier for resilience telemetry events.
-pub const TELEMETRY_EVENT_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.telemetry.event";
+pub const TELEMETRY_EVENT_SCHEMA_ID: &str = "zamani.quantum.resilience.telemetry.event";
 
 /// Current semantic schema version.
 ///
@@ -564,12 +563,7 @@ impl EventTimestamp {
 
 impl fmt::Display for EventTimestamp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{:09}",
-            self.unix_seconds,
-            self.nanos
-        )
+        write!(formatter, "{}.{:09}", self.unix_seconds, self.nanos)
     }
 }
 
@@ -882,21 +876,15 @@ impl ResourceScope {
     /// Qubit collections are sorted and deduplicated so deterministic
     /// comparisons do not depend on producer iteration order.
     #[must_use]
-    pub fn new<L, P, R>(
-        logical_qubits: L,
-        physical_qubits: P,
-        resources: R,
-    ) -> Self
+    pub fn new<L, P, R>(logical_qubits: L, physical_qubits: P, resources: R) -> Self
     where
         L: IntoIterator<Item = QubitId>,
         P: IntoIterator<Item = PhysicalQubitId>,
         R: IntoIterator<Item = ResourceReference>,
     {
         let mut logical: Vec<QubitId> = logical_qubits.into_iter().collect();
-        let mut physical: Vec<PhysicalQubitId> =
-            physical_qubits.into_iter().collect();
-        let mut resources: Vec<ResourceReference> =
-            resources.into_iter().collect();
+        let mut physical: Vec<PhysicalQubitId> = physical_qubits.into_iter().collect();
+        let mut resources: Vec<ResourceReference> = resources.into_iter().collect();
 
         logical.sort_unstable();
         logical.dedup();
@@ -2067,8 +2055,7 @@ mod tests {
     }
 
     fn timestamp(seconds: i64, nanos: u32) -> EventTimestamp {
-        EventTimestamp::new(seconds, nanos)
-            .expect("test timestamp must be valid")
+        EventTimestamp::new(seconds, nanos).expect("test timestamp must be valid")
     }
 
     #[test]
@@ -2081,39 +2068,24 @@ mod tests {
 
     #[test]
     fn event_id_rejects_empty_values() {
-        assert_eq!(
-            EventId::new(""),
-            Err(EventIdError::Empty)
-        );
+        assert_eq!(EventId::new(""), Err(EventIdError::Empty));
 
-        assert_eq!(
-            EventId::new("   "),
-            Err(EventIdError::Empty)
-        );
+        assert_eq!(EventId::new("   "), Err(EventIdError::Empty));
     }
 
     #[test]
     fn source_id_rejects_empty_values() {
-        assert_eq!(
-            SourceId::new(""),
-            Err(SourceIdError::Empty)
-        );
+        assert_eq!(SourceId::new(""), Err(SourceIdError::Empty));
     }
 
     #[test]
     fn correlation_id_rejects_empty_values() {
-        assert_eq!(
-            CorrelationId::new(""),
-            Err(CorrelationIdError::Empty)
-        );
+        assert_eq!(CorrelationId::new(""), Err(CorrelationIdError::Empty));
     }
 
     #[test]
     fn trace_id_rejects_empty_values() {
-        assert_eq!(
-            TraceId::new(""),
-            Err(TraceIdError::Empty)
-        );
+        assert_eq!(TraceId::new(""), Err(TraceIdError::Empty));
     }
 
     #[test]
@@ -2134,18 +2106,12 @@ mod tests {
 
         assert_eq!(
             scope.logical_qubits(),
-            &[
-                QubitId::from(1usize),
-                QubitId::from(4usize)
-            ]
+            &[QubitId::from(1usize), QubitId::from(4usize)]
         );
 
         assert_eq!(
             scope.physical_qubits(),
-            &[
-                PhysicalQubitId::from(2usize),
-                PhysicalQubitId::from(8usize)
-            ]
+            &[PhysicalQubitId::from(2usize), PhysicalQubitId::from(8usize)]
         );
     }
 
@@ -2183,15 +2149,9 @@ mod tests {
             EventPayload::Execution(ExecutionEvent::Started),
         );
 
-        assert_eq!(
-            event.schema_id(),
-            TELEMETRY_EVENT_SCHEMA_ID
-        );
+        assert_eq!(event.schema_id(), TELEMETRY_EVENT_SCHEMA_ID);
 
-        assert_eq!(
-            event.schema_version(),
-            TELEMETRY_EVENT_SCHEMA_VERSION
-        );
+        assert_eq!(event.schema_version(), TELEMETRY_EVENT_SCHEMA_VERSION);
 
         assert_eq!(event.kind(), EventKind::Execution);
         assert_eq!(event.severity(), EventSeverity::Warning);
@@ -2213,10 +2173,7 @@ mod tests {
         .severity(EventSeverity::Error)
         .sequence(EventSequence::new(17))
         .trace_id(TraceId::new("trace-1").expect("valid trace"))
-        .correlation_id(
-            CorrelationId::new("incident-1")
-                .expect("valid correlation"),
-        )
+        .correlation_id(CorrelationId::new("incident-1").expect("valid correlation"))
         .parent_event_id(event_id("event-1"))
         .resources(ResourceScope::new(
             [QubitId::from(3usize)],
@@ -2226,10 +2183,7 @@ mod tests {
         .build();
 
         assert_eq!(event.sequence(), Some(EventSequence::new(17)));
-        assert_eq!(
-            event.trace_id().map(TraceId::as_str),
-            Some("trace-1")
-        );
+        assert_eq!(event.trace_id().map(TraceId::as_str), Some("trace-1"));
         assert_eq!(
             event.correlation_id().map(CorrelationId::as_str),
             Some("incident-1")
@@ -2279,10 +2233,7 @@ mod tests {
             "zamani.quantum.resilience.telemetry.event"
         );
 
-        assert_eq!(
-            TELEMETRY_EVENT_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(TELEMETRY_EVENT_SCHEMA_VERSION, 1);
     }
 
     #[test]

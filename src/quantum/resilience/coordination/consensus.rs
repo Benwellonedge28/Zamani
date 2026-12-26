@@ -298,19 +298,14 @@ use std::fmt;
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 // =============================================================================
 // Schema
 // =============================================================================
 
 /// Stable schema identifier for the consensus contract.
-pub const CONSENSUS_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.coordination.consensus";
+pub const CONSENSUS_SCHEMA_ID: &str = "zamani.quantum.resilience.coordination.consensus";
 
 /// Semantic contract version.
 ///
@@ -327,10 +322,7 @@ type SharedString = Arc<str>;
 // Identifier validation
 // =============================================================================
 
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> ResilienceResult<()> {
+fn validate_identifier(value: &str, field: &'static str) -> ResilienceResult<()> {
     if value.trim().is_empty() {
         return Err(ResilienceError::new(
             ResilienceErrorCode::InvalidIdentifier,
@@ -507,14 +499,12 @@ impl ConsensusEpoch {
 
     /// Creates an epoch from a raw integer.
     pub fn try_from_u64(value: u64) -> ResilienceResult<Self> {
-        NonZeroU64::new(value)
-            .map(Self)
-            .ok_or_else(|| {
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidArgument,
-                    "consensus epoch must be non-zero",
-                )
-            })
+        NonZeroU64::new(value).map(Self).ok_or_else(|| {
+            ResilienceError::new(
+                ResilienceErrorCode::InvalidArgument,
+                "consensus epoch must be non-zero",
+            )
+        })
     }
 
     /// Returns the numeric value.
@@ -560,14 +550,12 @@ impl ConsensusSequence {
 
     /// Creates a sequence from a positive integer.
     pub fn try_from_u64(value: u64) -> ResilienceResult<Self> {
-        NonZeroU64::new(value)
-            .map(Self)
-            .ok_or_else(|| {
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidArgument,
-                    "consensus sequence must be non-zero",
-                )
-            })
+        NonZeroU64::new(value).map(Self).ok_or_else(|| {
+            ResilienceError::new(
+                ResilienceErrorCode::InvalidArgument,
+                "consensus sequence must be non-zero",
+            )
+        })
     }
 
     /// Returns the sequence value.
@@ -820,10 +808,7 @@ impl ConsensusProposal {
         }
 
         for participant in &self.participants {
-            validate_identifier(
-                participant.as_str(),
-                "participant identifier",
-            )?;
+            validate_identifier(participant.as_str(), "participant identifier")?;
         }
 
         for index in 0..self.participants.len() {
@@ -891,7 +876,9 @@ impl ConsensusProposal {
     /// Returns whether the participant is part of the proposal.
     #[must_use]
     pub fn contains_participant(&self, participant: &ParticipantId) -> bool {
-        self.participants.iter().any(|candidate| candidate == participant)
+        self.participants
+            .iter()
+            .any(|candidate| candidate == participant)
     }
 }
 
@@ -937,10 +924,7 @@ impl ParticipantVote {
     }
 
     /// Validates this vote against a proposal.
-    pub fn validate_against(
-        &self,
-        proposal: &ConsensusProposal,
-    ) -> ResilienceResult<()> {
+    pub fn validate_against(&self, proposal: &ConsensusProposal) -> ResilienceResult<()> {
         if self.consensus_id != *proposal.consensus_id() {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::ConcurrencyConflict,
@@ -1174,9 +1158,7 @@ impl ConsensusDecision {
         status: ConsensusStatus,
         evidence: DecisionEvidence,
     ) -> ResilienceResult<Self> {
-        if status == ConsensusStatus::Committed
-            && evidence.accepts() == 0
-        {
+        if status == ConsensusStatus::Committed && evidence.accepts() == 0 {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::InvariantViolation,
                 "committed consensus decision requires affirmative evidence",
@@ -1292,10 +1274,7 @@ pub struct ConsensusRequest {
 
 impl ConsensusRequest {
     /// Creates a consensus request.
-    pub fn new(
-        proposal: ConsensusProposal,
-        votes: Vec<ParticipantVote>,
-    ) -> ResilienceResult<Self> {
+    pub fn new(proposal: ConsensusProposal, votes: Vec<ParticipantVote>) -> ResilienceResult<Self> {
         let request = Self { proposal, votes };
 
         request.validate()?;
@@ -1313,9 +1292,7 @@ impl ConsensusRequest {
 
         for index in 0..self.votes.len() {
             for other in (index + 1)..self.votes.len() {
-                if self.votes[index].participant()
-                    == self.votes[other].participant()
-                {
+                if self.votes[index].participant() == self.votes[other].participant() {
                     return Err(ResilienceError::new(
                         ResilienceErrorCode::ConcurrencyConflict,
                         "multiple conflicting votes supplied for one participant",
@@ -1364,10 +1341,7 @@ impl ConsensusRequest {
 /// requirements have been satisfied.
 pub trait ConsensusDecisionPolicy: Send + Sync {
     /// Evaluates the supplied proposal and votes.
-    fn decide(
-        &self,
-        request: &ConsensusRequest,
-    ) -> ResilienceResult<ConsensusDecision>;
+    fn decide(&self, request: &ConsensusRequest) -> ResilienceResult<ConsensusDecision>;
 }
 
 // =============================================================================
@@ -1397,19 +1371,13 @@ pub trait ConsensusProtocol: Send + Sync {
     ///
     /// This operation must be idempotent with respect to `consensus_id` and
     /// `proposal_id`, according to the implementation's documented semantics.
-    fn propose(
-        &self,
-        proposal: &ConsensusProposal,
-    ) -> ResilienceResult<()>;
+    fn propose(&self, proposal: &ConsensusProposal) -> ResilienceResult<()>;
 
     /// Records a participant vote.
     ///
     /// Implementations MUST reject stale epochs and votes from participants
     /// that are not authorized for the proposal.
-    fn record_vote(
-        &self,
-        vote: &ParticipantVote,
-    ) -> ResilienceResult<()>;
+    fn record_vote(&self, vote: &ParticipantVote) -> ResilienceResult<()>;
 
     /// Obtains the current decision.
     ///
@@ -1467,10 +1435,7 @@ where
     }
 
     /// Validates and submits a proposal.
-    pub fn propose(
-        &self,
-        proposal: &ConsensusProposal,
-    ) -> ResilienceResult<()> {
+    pub fn propose(&self, proposal: &ConsensusProposal) -> ResilienceResult<()> {
         proposal.validate()?;
 
         self.protocol.propose(proposal)
@@ -1494,8 +1459,7 @@ where
         proposal_id: &ProposalId,
         epoch: ConsensusEpoch,
     ) -> ResilienceResult<ConsensusDecision> {
-        self.protocol
-            .decide(consensus_id, proposal_id, epoch)
+        self.protocol.decide(consensus_id, proposal_id, epoch)
     }
 
     /// Cancels an undecided proposal.
@@ -1505,8 +1469,7 @@ where
         proposal_id: &ProposalId,
         epoch: ConsensusEpoch,
     ) -> ResilienceResult<()> {
-        self.protocol
-            .cancel(consensus_id, proposal_id, epoch)
+        self.protocol.cancel(consensus_id, proposal_id, epoch)
     }
 }
 
@@ -1529,9 +1492,7 @@ where
 ///
 /// A separate `ConsensusDecisionPolicy` must decide whether those votes are
 /// sufficient for commitment.
-pub fn aggregate_vote_evidence(
-    request: &ConsensusRequest,
-) -> ResilienceResult<DecisionEvidence> {
+pub fn aggregate_vote_evidence(request: &ConsensusRequest) -> ResilienceResult<DecisionEvidence> {
     request.validate()?;
 
     let mut accepts = 0usize;
@@ -1678,10 +1639,7 @@ pub fn validate_committed_decision(
 // =============================================================================
 
 /// Rejects an operation using an older consensus epoch.
-pub fn validate_epoch(
-    expected: ConsensusEpoch,
-    actual: ConsensusEpoch,
-) -> ResilienceResult<()> {
+pub fn validate_epoch(expected: ConsensusEpoch, actual: ConsensusEpoch) -> ResilienceResult<()> {
     if actual < expected {
         return Err(ResilienceError::new(
             ResilienceErrorCode::ConcurrencyConflict,
@@ -1722,7 +1680,10 @@ pub fn validate_participant_set(
     }
 
     for participant in proposal.participants() {
-        if !participants.iter().any(|candidate| candidate == participant) {
+        if !participants
+            .iter()
+            .any(|candidate| candidate == participant)
+        {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::ConcurrencyConflict,
                 "participant set is missing a proposal participant",
@@ -1781,67 +1742,50 @@ pub struct ConsensusRequirements {
 
 impl ConsensusRequirements {
     /// Validates protocol capabilities against these requirements.
-    pub fn validate(
-        self,
-        capabilities: ConsensusCapabilities,
-    ) -> ResilienceResult<()> {
-        if self.require_epoch_fencing
-            && !capabilities.epoch_fencing
-        {
+    pub fn validate(self, capabilities: ConsensusCapabilities) -> ResilienceResult<()> {
+        if self.require_epoch_fencing && !capabilities.epoch_fencing {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::CapabilityUnavailable,
                 "consensus protocol does not support epoch fencing",
             ));
         }
 
-        if self.require_proposal_integrity
-            && !capabilities.proposal_integrity
-        {
+        if self.require_proposal_integrity && !capabilities.proposal_integrity {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::CapabilityUnavailable,
                 "consensus protocol does not support proposal integrity",
             ));
         }
 
-        if self.require_stale_rejection
-            && !capabilities.stale_proposal_rejection
-        {
+        if self.require_stale_rejection && !capabilities.stale_proposal_rejection {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::CapabilityUnavailable,
                 "consensus protocol does not reject stale proposals",
             ));
         }
 
-        if self.require_determinism
-            && !capabilities.deterministic_decision
-        {
+        if self.require_determinism && !capabilities.deterministic_decision {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::CapabilityUnavailable,
                 "consensus protocol does not provide deterministic decisions",
             ));
         }
 
-        if self.require_idempotent_replay
-            && !capabilities.idempotent_replay
-        {
+        if self.require_idempotent_replay && !capabilities.idempotent_replay {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::CapabilityUnavailable,
                 "consensus protocol does not support idempotent replay",
             ));
         }
 
-        if self.require_fault_tolerance
-            && !capabilities.fault_tolerant_participants
-        {
+        if self.require_fault_tolerance && !capabilities.fault_tolerant_participants {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::CapabilityUnavailable,
                 "consensus protocol does not provide required participant fault tolerance",
             ));
         }
 
-        if self.require_cancellation
-            && !capabilities.cancellation
-        {
+        if self.require_cancellation && !capabilities.cancellation {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::CapabilityUnavailable,
                 "consensus protocol does not support cancellation",
@@ -1916,10 +1860,7 @@ impl ConsensusLifecycle {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Committed
-                | Self::Rejected
-                | Self::Cancelled
-                | Self::Stale
+            Self::Committed | Self::Rejected | Self::Cancelled | Self::Stale
         )
     }
 }
@@ -1974,9 +1915,7 @@ pub fn validate_lifecycle_transition(
     } else {
         Err(ResilienceError::new(
             ResilienceErrorCode::InvalidState,
-            format!(
-                "invalid consensus lifecycle transition: {from:?} -> {to:?}"
-            ),
+            format!("invalid consensus lifecycle transition: {from:?} -> {to:?}"),
         ))
     }
 }
@@ -2021,10 +1960,7 @@ mod tests {
             epoch(),
             ConsensusMode::Cooperative,
             digest(),
-            vec![
-                participant("participant-a"),
-                participant("participant-b"),
-            ],
+            vec![participant("participant-a"), participant("participant-b")],
             None,
         )
         .expect("valid proposal")
@@ -2126,10 +2062,7 @@ mod tests {
         )
         .expect("valid vote");
 
-        let request = ConsensusRequest::new(
-            proposal,
-            vec![first, second],
-        );
+        let request = ConsensusRequest::new(proposal, vec![first, second]);
 
         assert!(request.is_err());
     }
@@ -2162,12 +2095,9 @@ mod tests {
         )
         .expect("valid vote");
 
-        let request =
-            ConsensusRequest::new(proposal, vec![first, second])
-                .expect("valid request");
+        let request = ConsensusRequest::new(proposal, vec![first, second]).expect("valid request");
 
-        let evidence =
-            aggregate_vote_evidence(&request).expect("valid evidence");
+        let evidence = aggregate_vote_evidence(&request).expect("valid evidence");
 
         assert_eq!(evidence.participants_considered(), 2);
         assert_eq!(evidence.accepts(), 1);
@@ -2179,22 +2109,10 @@ mod tests {
     fn committed_decision_must_have_affirmative_evidence() {
         let proposal = proposal();
 
-        let evidence =
-            DecisionEvidence::new(
-                2,
-                0,
-                2,
-                0,
-                ConsensusSequence::initial(),
-            )
+        let evidence = DecisionEvidence::new(2, 0, 2, 0, ConsensusSequence::initial())
             .expect("valid evidence");
 
-        let result =
-            ConsensusDecision::new(
-                &proposal,
-                ConsensusStatus::Committed,
-                evidence,
-            );
+        let result = ConsensusDecision::new(&proposal, ConsensusStatus::Committed, evidence);
 
         assert!(result.is_err());
     }
@@ -2203,36 +2121,20 @@ mod tests {
     fn decision_must_match_proposal() {
         let proposal = proposal();
 
-        let evidence =
-            DecisionEvidence::new(
-                2,
-                2,
-                0,
-                0,
-                ConsensusSequence::initial(),
-            )
+        let evidence = DecisionEvidence::new(2, 2, 0, 0, ConsensusSequence::initial())
             .expect("valid evidence");
 
-        let decision =
-            ConsensusDecision::new(
-                &proposal,
-                ConsensusStatus::Committed,
-                evidence,
-            )
+        let decision = ConsensusDecision::new(&proposal, ConsensusStatus::Committed, evidence)
             .expect("valid decision");
 
-        assert!(
-            validate_decision_for_proposal(&decision, &proposal).is_ok()
-        );
+        assert!(validate_decision_for_proposal(&decision, &proposal).is_ok());
     }
 
     #[test]
     fn stale_epoch_is_rejected() {
-        let expected =
-            ConsensusEpoch::try_from_u64(2).expect("valid epoch");
+        let expected = ConsensusEpoch::try_from_u64(2).expect("valid epoch");
 
-        let actual =
-            ConsensusEpoch::try_from_u64(1).expect("valid epoch");
+        let actual = ConsensusEpoch::try_from_u64(1).expect("valid epoch");
 
         assert!(validate_epoch(expected, actual).is_err());
     }
@@ -2253,42 +2155,29 @@ mod tests {
 
     #[test]
     fn lifecycle_rejects_commit_without_decision() {
-        assert!(
-            validate_lifecycle_transition(
-                ConsensusLifecycle::Voting,
-                ConsensusLifecycle::Committed
-            )
-            .is_err()
-        );
+        assert!(validate_lifecycle_transition(
+            ConsensusLifecycle::Voting,
+            ConsensusLifecycle::Committed
+        )
+        .is_err());
     }
 
     #[test]
     fn lifecycle_allows_decision_to_commit() {
-        assert!(
-            validate_lifecycle_transition(
-                ConsensusLifecycle::Decided,
-                ConsensusLifecycle::Committed
-            )
-            .is_ok()
-        );
+        assert!(validate_lifecycle_transition(
+            ConsensusLifecycle::Decided,
+            ConsensusLifecycle::Committed
+        )
+        .is_ok());
     }
 
     #[test]
     fn participant_set_validation_is_order_independent() {
         let proposal = proposal();
 
-        let participants = vec![
-            participant("participant-b"),
-            participant("participant-a"),
-        ];
+        let participants = vec![participant("participant-b"), participant("participant-a")];
 
-        assert!(
-            validate_participant_set(
-                &proposal,
-                &participants
-            )
-            .is_ok()
-        );
+        assert!(validate_participant_set(&proposal, &participants).is_ok());
     }
 
     #[test]
@@ -2297,13 +2186,7 @@ mod tests {
 
         let participants = vec![participant("participant-a")];
 
-        assert!(
-            validate_participant_set(
-                &proposal,
-                &participants
-            )
-            .is_err()
-        );
+        assert!(validate_participant_set(&proposal, &participants).is_err());
     }
 
     #[test]

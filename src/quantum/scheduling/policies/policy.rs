@@ -308,9 +308,7 @@ impl SchedulingPolicyKind {
     pub const fn requires_backward_analysis(self) -> bool {
         matches!(
             self,
-            Self::AsLateAsPossible
-                | Self::CriticalPath
-                | Self::CriticalPathResourceAware
+            Self::AsLateAsPossible | Self::CriticalPath | Self::CriticalPathResourceAware
         )
     }
 
@@ -318,9 +316,7 @@ impl SchedulingPolicyKind {
     pub const fn requires_resource_analysis(self) -> bool {
         matches!(
             self,
-            Self::ResourceAware
-                | Self::CriticalPathResourceAware
-                | Self::Adaptive
+            Self::ResourceAware | Self::CriticalPathResourceAware | Self::Adaptive
         )
     }
 
@@ -819,9 +815,7 @@ impl SchedulingPolicy {
     /// file does not own hardware/resource descriptions.
     pub fn validate(&self) -> Result<(), PolicyError> {
         match (self.kind, self.custom_id.is_some()) {
-            (SchedulingPolicyKind::Custom, false) => {
-                Err(PolicyError::CustomPolicyIdRequired)
-            }
+            (SchedulingPolicyKind::Custom, false) => Err(PolicyError::CustomPolicyIdRequired),
             (SchedulingPolicyKind::Custom, true) => Ok(()),
             (_, true) => Err(PolicyError::UnexpectedCustomPolicyId),
             (_, false) => Ok(()),
@@ -938,10 +932,7 @@ impl SchedulingPolicyBuilder {
     ///
     /// This does not load or execute a plugin. Registry resolution belongs to
     /// the plugin layer.
-    pub fn custom_id(
-        mut self,
-        custom_id: impl Into<String>,
-    ) -> Result<Self, PolicyError> {
+    pub fn custom_id(mut self, custom_id: impl Into<String>) -> Result<Self, PolicyError> {
         self.custom_id = Some(CustomPolicyId::new(custom_id)?);
         Ok(self)
     }
@@ -1094,12 +1085,7 @@ pub struct PolicyScore {
 
 impl PolicyScore {
     /// Creates a score from normalized components.
-    pub const fn new(
-        priority: i128,
-        criticality: i128,
-        resource: i128,
-        fidelity: i128,
-    ) -> Self {
+    pub const fn new(priority: i128, criticality: i128, resource: i128, fidelity: i128) -> Self {
         Self {
             priority,
             criticality,
@@ -1203,11 +1189,9 @@ impl fmt::Display for PolicyError {
                 formatter.write_str("custom scheduling policy requires a custom policy identifier")
             }
 
-            Self::UnexpectedCustomPolicyId => {
-                formatter.write_str(
-                    "a custom scheduling policy identifier was supplied for a built-in policy",
-                )
-            }
+            Self::UnexpectedCustomPolicyId => formatter.write_str(
+                "a custom scheduling policy identifier was supplied for a built-in policy",
+            ),
 
             Self::EmptyCustomPolicyId => {
                 formatter.write_str("custom scheduling policy identifier must not be empty")
@@ -1221,11 +1205,9 @@ impl fmt::Display for PolicyError {
                 )
             }
 
-            Self::CustomPolicyIdNotAscii => {
-                formatter.write_str(
-                    "custom scheduling policy identifier must contain only ASCII characters",
-                )
-            }
+            Self::CustomPolicyIdNotAscii => formatter.write_str(
+                "custom scheduling policy identifier must contain only ASCII characters",
+            ),
 
             Self::ScoreOverflow => {
                 formatter.write_str("scheduling policy score arithmetic overflowed")
@@ -1382,10 +1364,8 @@ impl PolicyCompatibility {
             backward_timing: requirements.contains(PolicyRequirement::BackwardTiming),
             resources: requirements.contains(PolicyRequirement::Resources),
             target_metrics: requirements.contains(PolicyRequirement::TargetMetrics),
-            dynamic_execution: requirements
-                .contains(PolicyRequirement::DynamicExecution),
-            distributed_resources: requirements
-                .contains(PolicyRequirement::DistributedResources),
+            dynamic_execution: requirements.contains(PolicyRequirement::DynamicExecution),
+            distributed_resources: requirements.contains(PolicyRequirement::DistributedResources),
         }
     }
 }
@@ -1457,14 +1437,8 @@ mod tests {
     fn default_policy_is_asap() {
         let policy = SchedulingPolicy::default();
 
-        assert_eq!(
-            policy.kind(),
-            SchedulingPolicyKind::AsSoonAsPossible
-        );
-        assert_eq!(
-            policy.objective(),
-            SchedulingObjective::MinimizeMakespan
-        );
+        assert_eq!(policy.kind(), SchedulingPolicyKind::AsSoonAsPossible);
+        assert_eq!(policy.objective(), SchedulingObjective::MinimizeMakespan);
         assert!(policy.deterministic());
     }
 
@@ -1482,14 +1456,8 @@ mod tests {
             .build()
             .expect("policy must be valid");
 
-        assert_eq!(
-            policy.kind(),
-            SchedulingPolicyKind::ResourceAware
-        );
-        assert_eq!(
-            policy.objective(),
-            SchedulingObjective::MinimizeIdleTime
-        );
+        assert_eq!(policy.kind(), SchedulingPolicyKind::ResourceAware);
+        assert_eq!(policy.objective(), SchedulingObjective::MinimizeIdleTime);
         assert_eq!(policy.priority_weight(), 2);
         assert_eq!(policy.criticality_weight(), 4);
         assert_eq!(policy.resource_weight(), 8);
@@ -1502,10 +1470,7 @@ mod tests {
             .kind(SchedulingPolicyKind::Custom)
             .build();
 
-        assert_eq!(
-            policy,
-            Err(PolicyError::CustomPolicyIdRequired)
-        );
+        assert_eq!(policy, Err(PolicyError::CustomPolicyIdRequired));
     }
 
     #[test]
@@ -1519,10 +1484,7 @@ mod tests {
 
         assert!(policy.is_custom());
         assert_eq!(
-            policy
-                .custom_id()
-                .expect("custom id must exist")
-                .as_str(),
+            policy.custom_id().expect("custom id must exist").as_str(),
             "zamani.experimental.scheduler"
         );
     }
@@ -1535,10 +1497,7 @@ mod tests {
             .expect("identifier itself is valid")
             .build();
 
-        assert_eq!(
-            policy,
-            Err(PolicyError::UnexpectedCustomPolicyId)
-        );
+        assert_eq!(policy, Err(PolicyError::UnexpectedCustomPolicyId));
     }
 
     #[test]
@@ -1557,9 +1516,7 @@ mod tests {
 
     #[test]
     fn requirements_for_asap_are_minimal() {
-        let policy = SchedulingPolicy::new(
-            SchedulingPolicyKind::AsSoonAsPossible,
-        );
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::AsSoonAsPossible);
 
         let requirements = policy.requirements();
 
@@ -1570,8 +1527,7 @@ mod tests {
 
     #[test]
     fn requirements_for_alap_include_backward_timing() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::AsLateAsPossible);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::AsLateAsPossible);
 
         let requirements = policy.requirements();
 
@@ -1580,8 +1536,7 @@ mod tests {
 
     #[test]
     fn resource_policy_requires_resources() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::ResourceAware);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::ResourceAware);
 
         let requirements = policy.requirements();
 
@@ -1590,8 +1545,7 @@ mod tests {
 
     #[test]
     fn critical_path_policy_requires_critical_path() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::CriticalPath);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::CriticalPath);
 
         let requirements = policy.requirements();
 
@@ -1601,8 +1555,7 @@ mod tests {
 
     #[test]
     fn requirements_have_no_heap_dependency() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::Adaptive);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::Adaptive);
 
         let requirements = policy.requirements();
 
@@ -1622,14 +1575,9 @@ mod tests {
 
         let score = PolicyScore::new(10, 20, 30, 40);
 
-        let weighted = score
-            .weighted(&policy)
-            .expect("score must fit");
+        let weighted = score.weighted(&policy).expect("score must fit");
 
-        assert_eq!(
-            weighted,
-            (10 * 2) + (20 * 3) + (30 * 4) + (40 * 5)
-        );
+        assert_eq!(weighted, (10 * 2) + (20 * 3) + (30 * 4) + (40 * 5));
     }
 
     #[test]
@@ -1641,23 +1589,16 @@ mod tests {
 
         let score = PolicyScore::new(i128::MAX, 0, 0, 0);
 
-        assert_eq!(
-            score.weighted(&policy),
-            Err(PolicyError::ScoreOverflow)
-        );
+        assert_eq!(score.weighted(&policy), Err(PolicyError::ScoreOverflow));
     }
 
     #[test]
     fn identity_is_stable() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::ResourceAware);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::ResourceAware);
 
         let identity = PolicyIdentity::from_policy(&policy);
 
-        assert_eq!(
-            identity.kind(),
-            SchedulingPolicyKind::ResourceAware
-        );
+        assert_eq!(identity.kind(), SchedulingPolicyKind::ResourceAware);
         assert_eq!(identity.to_string(), "resource_aware");
     }
 
@@ -1672,34 +1613,22 @@ mod tests {
 
         let identity = PolicyIdentity::from_policy(&policy);
 
-        assert_eq!(
-            identity.to_string(),
-            "custom:research.scheduler.v1"
-        );
+        assert_eq!(identity.to_string(), "custom:research.scheduler.v1");
     }
 
     #[test]
     fn default_policy_is_const_constructible() {
         const POLICY: SchedulingPolicy = default_policy();
 
-        assert_eq!(
-            POLICY.kind(),
-            SchedulingPolicyKind::AsSoonAsPossible
-        );
+        assert_eq!(POLICY.kind(), SchedulingPolicyKind::AsSoonAsPossible);
     }
 
     #[test]
     fn critical_path_preset_is_deterministic() {
         let policy = critical_path_policy();
 
-        assert_eq!(
-            policy.kind(),
-            SchedulingPolicyKind::CriticalPath
-        );
-        assert_eq!(
-            policy.tie_break(),
-            TieBreakRule::Criticality
-        );
+        assert_eq!(policy.kind(), SchedulingPolicyKind::CriticalPath);
+        assert_eq!(policy.tie_break(), TieBreakRule::Criticality);
         assert!(policy.deterministic());
     }
 
@@ -1707,20 +1636,13 @@ mod tests {
     fn resource_aware_preset_is_resource_oriented() {
         let policy = resource_aware_policy();
 
-        assert_eq!(
-            policy.kind(),
-            SchedulingPolicyKind::ResourceAware
-        );
-        assert_eq!(
-            policy.tie_break(),
-            TieBreakRule::ResourceFootprint
-        );
+        assert_eq!(policy.kind(), SchedulingPolicyKind::ResourceAware);
+        assert_eq!(policy.tie_break(), TieBreakRule::ResourceFootprint);
     }
 
     #[test]
     fn compatibility_is_derived_from_policy() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::AsLateAsPossible);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::AsLateAsPossible);
 
         let compatibility = PolicyCompatibility::from_policy(&policy);
 
@@ -1736,10 +1658,7 @@ mod tests {
 
         let contract: &dyn SchedulingPolicyContract = &policy;
 
-        assert_eq!(
-            contract.kind(),
-            SchedulingPolicyKind::AsSoonAsPossible
-        );
+        assert_eq!(contract.kind(), SchedulingPolicyKind::AsSoonAsPossible);
         assert!(contract.validate().is_ok());
     }
 

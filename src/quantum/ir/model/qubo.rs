@@ -264,18 +264,7 @@ pub const DEFAULT_ENERGY_TOLERANCE: f64 = 1.0e-10;
 ///
 /// A QUBO variable represents a mathematical decision variable, not a quantum
 /// resource.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct QuboVariableId(pub u64);
 
@@ -318,18 +307,7 @@ impl fmt::Display for QuboVariableId {
 /// ```
 ///
 /// This guarantees that a QUBO interaction has exactly one representation.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct QuboInteraction {
     /// First variable.
     pub first: QuboVariableId,
@@ -342,14 +320,9 @@ impl QuboInteraction {
     /// Creates a canonical interaction from two distinct variables.
     ///
     /// The arguments may be supplied in either order.
-    pub fn new(
-        first: QuboVariableId,
-        second: QuboVariableId,
-    ) -> Result<Self, QuboError> {
+    pub fn new(first: QuboVariableId, second: QuboVariableId) -> Result<Self, QuboError> {
         if first == second {
-            return Err(QuboError::SelfInteraction {
-                variable: first,
-            });
+            return Err(QuboError::SelfInteraction { variable: first });
         }
 
         let (first, second) = if first < second {
@@ -407,10 +380,7 @@ pub enum QuboTerm {
 
 impl QuboTerm {
     /// Creates a linear term.
-    pub fn linear(
-        variable: QuboVariableId,
-        coefficient: f64,
-    ) -> Result<Self, QuboError> {
+    pub fn linear(variable: QuboVariableId, coefficient: f64) -> Result<Self, QuboError> {
         validate_finite(coefficient, "linear coefficient")?;
 
         Ok(Self::Linear {
@@ -439,8 +409,7 @@ impl QuboTerm {
     #[must_use]
     pub fn coefficient(&self) -> f64 {
         match self {
-            Self::Linear { coefficient, .. }
-            | Self::Quadratic { coefficient, .. } => *coefficient,
+            Self::Linear { coefficient, .. } | Self::Quadratic { coefficient, .. } => *coefficient,
         }
     }
 
@@ -573,18 +542,12 @@ impl QuboProblem {
     }
 
     /// Sets a problem identifier.
-    pub fn set_problem_id(
-        &mut self,
-        problem_id: impl Into<String>,
-    ) {
+    pub fn set_problem_id(&mut self, problem_id: impl Into<String>) {
         self.problem_id = Some(problem_id.into());
     }
 
     /// Builder-style problem identifier setter.
-    pub fn with_problem_id(
-        mut self,
-        problem_id: impl Into<String>,
-    ) -> Self {
+    pub fn with_problem_id(mut self, problem_id: impl Into<String>) -> Self {
         self.set_problem_id(problem_id);
         self
     }
@@ -659,11 +622,7 @@ impl QuboProblem {
             QuboTerm::Quadratic {
                 interaction,
                 coefficient,
-            } => self.add_quadratic(
-                interaction.first,
-                interaction.second,
-                coefficient,
-            ),
+            } => self.add_quadratic(interaction.first, interaction.second, coefficient),
         }
     }
 
@@ -690,10 +649,7 @@ impl QuboProblem {
     ///
     /// This API is useful for very large sparse QUBOs because it does not
     /// require allocating a dense vector of the entire variable space.
-    pub fn evaluate_sparse<I>(
-        &self,
-        assignment: I,
-    ) -> Result<f64, QuboEvaluationError>
+    pub fn evaluate_sparse<I>(&self, assignment: I) -> Result<f64, QuboEvaluationError>
     where
         I: IntoIterator<Item = (QuboVariableId, bool)>,
     {
@@ -717,15 +673,9 @@ impl QuboProblem {
         }
 
         for (interaction, coefficient) in &self.quadratic {
-            let first = values
-                .get(&interaction.first)
-                .copied()
-                .unwrap_or(false);
+            let first = values.get(&interaction.first).copied().unwrap_or(false);
 
-            let second = values
-                .get(&interaction.second)
-                .copied()
-                .unwrap_or(false);
+            let second = values.get(&interaction.second).copied().unwrap_or(false);
 
             if first && second {
                 energy += *coefficient;
@@ -749,10 +699,7 @@ impl QuboProblem {
     /// ```
     ///
     /// No `usize`-based semantic dimension is required.
-    pub fn evaluate_dense<I>(
-        &self,
-        assignment: I,
-    ) -> Result<f64, QuboEvaluationError>
+    pub fn evaluate_dense<I>(&self, assignment: I) -> Result<f64, QuboEvaluationError>
     where
         I: IntoIterator<Item = bool>,
     {
@@ -934,8 +881,7 @@ impl QuboProblem {
     ///
     /// under `x_i = (s_i + 1) / 2`.
     pub fn to_ising(&self) -> Result<IsingModel, QuboConversionError> {
-        self.validate()
-            .map_err(QuboConversionError::InvalidQubo)?;
+        self.validate().map_err(QuboConversionError::InvalidQubo)?;
 
         let mut linear = BTreeMap::<QuboVariableId, f64>::new();
         let mut quadratic = BTreeMap::<QuboInteraction, f64>::new();
@@ -945,12 +891,7 @@ impl QuboProblem {
         for (variable, coefficient) in &self.linear {
             let half = *coefficient / 2.0;
 
-            add_finite(
-                &mut linear,
-                *variable,
-                half,
-                "Ising linear coefficient",
-            )?;
+            add_finite(&mut linear, *variable, half, "Ising linear coefficient")?;
 
             offset += half;
         }
@@ -982,8 +923,7 @@ impl QuboProblem {
             offset += quarter;
         }
 
-        validate_finite(offset, "Ising offset")
-            .map_err(QuboConversionError::InvalidCoefficient)?;
+        validate_finite(offset, "Ising offset").map_err(QuboConversionError::InvalidCoefficient)?;
 
         Ok(IsingModel {
             variable_count: self.variable_count,
@@ -998,10 +938,7 @@ impl QuboProblem {
     /// Creates a canonical QUBO from a collection of terms.
     ///
     /// Duplicate linear or quadratic terms are accumulated.
-    pub fn from_terms<I>(
-        variable_count: u64,
-        terms: I,
-    ) -> Result<Self, QuboValidationErrors>
+    pub fn from_terms<I>(variable_count: u64, terms: I) -> Result<Self, QuboValidationErrors>
     where
         I: IntoIterator<Item = QuboTerm>,
     {
@@ -1025,10 +962,7 @@ impl QuboProblem {
         }
     }
 
-    fn validate_variable(
-        &self,
-        variable: QuboVariableId,
-    ) -> Result<(), QuboError> {
+    fn validate_variable(&self, variable: QuboVariableId) -> Result<(), QuboError> {
         if variable.value() >= self.variable_count {
             return Err(QuboError::VariableOutOfRange {
                 variable,
@@ -1108,10 +1042,7 @@ impl IsingModel {
     /// Evaluates a sparse spin assignment.
     ///
     /// Variables absent from the assignment are interpreted as `+1`.
-    pub fn evaluate_sparse<I>(
-        &self,
-        assignment: I,
-    ) -> Result<f64, IsingEvaluationError>
+    pub fn evaluate_sparse<I>(&self, assignment: I) -> Result<f64, IsingEvaluationError>
     where
         I: IntoIterator<Item = (QuboVariableId, i8)>,
     {
@@ -1126,10 +1057,7 @@ impl IsingModel {
             }
 
             if value != -1 && value != 1 {
-                return Err(IsingEvaluationError::InvalidSpin {
-                    variable,
-                    value,
-                });
+                return Err(IsingEvaluationError::InvalidSpin { variable, value });
             }
 
             if values.insert(variable, value).is_some() {
@@ -1145,15 +1073,9 @@ impl IsingModel {
         }
 
         for (interaction, coefficient) in &self.quadratic {
-            let first = values
-                .get(&interaction.first)
-                .copied()
-                .unwrap_or(1);
+            let first = values.get(&interaction.first).copied().unwrap_or(1);
 
-            let second = values
-                .get(&interaction.second)
-                .copied()
-                .unwrap_or(1);
+            let second = values.get(&interaction.second).copied().unwrap_or(1);
 
             energy += *coefficient * f64::from(first * second);
         }
@@ -1235,11 +1157,7 @@ impl QuboProblem {
     /// Inserts deterministic metadata.
     ///
     /// Metadata is semantic-neutral and must never contain secrets.
-    pub fn insert_metadata(
-        &mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) {
+    pub fn insert_metadata(&mut self, key: impl Into<String>, value: impl Into<String>) {
         self.metadata.insert(key.into(), value.into());
     }
 
@@ -1324,7 +1242,10 @@ impl fmt::Display for QuboError {
             ),
 
             Self::SelfInteraction { variable } => {
-                write!(formatter, "QUBO variable {variable} cannot interact with itself")
+                write!(
+                    formatter,
+                    "QUBO variable {variable} cannot interact with itself"
+                )
             }
 
             Self::NonCanonicalInteraction { first, second } => write!(
@@ -1343,7 +1264,10 @@ impl fmt::Display for QuboError {
             ),
 
             Self::ArithmeticOverflow { field } => {
-                write!(formatter, "non-finite arithmetic result while accumulating {field}")
+                write!(
+                    formatter,
+                    "non-finite arithmetic result while accumulating {field}"
+                )
             }
         }
     }
@@ -1464,7 +1388,10 @@ impl fmt::Display for QuboEvaluationError {
             }
 
             Self::AssignmentTooLarge { expected } => {
-                write!(formatter, "assignment contains more than {expected} variables")
+                write!(
+                    formatter,
+                    "assignment contains more than {expected} variables"
+                )
             }
 
             Self::AssignmentSizeMismatch { expected, actual } => write!(
@@ -1571,10 +1498,7 @@ impl Error for IsingEvaluationError {}
 // Numeric helpers
 // =============================================================================
 
-fn validate_finite(
-    value: f64,
-    field: &'static str,
-) -> Result<(), QuboError> {
+fn validate_finite(value: f64, field: &'static str) -> Result<(), QuboError> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1646,13 +1570,11 @@ mod tests {
 
     #[test]
     fn interactions_are_canonicalized() {
-        let forward =
-            QuboInteraction::new(QuboVariableId::new(2), QuboVariableId::new(5))
-                .expect("valid interaction");
+        let forward = QuboInteraction::new(QuboVariableId::new(2), QuboVariableId::new(5))
+            .expect("valid interaction");
 
-        let reverse =
-            QuboInteraction::new(QuboVariableId::new(5), QuboVariableId::new(2))
-                .expect("valid interaction");
+        let reverse = QuboInteraction::new(QuboVariableId::new(5), QuboVariableId::new(2))
+            .expect("valid interaction");
 
         assert_eq!(forward, reverse);
         assert_eq!(
@@ -1663,13 +1585,9 @@ mod tests {
 
     #[test]
     fn self_interaction_is_rejected() {
-        let result =
-            QuboInteraction::new(QuboVariableId::new(4), QuboVariableId::new(4));
+        let result = QuboInteraction::new(QuboVariableId::new(4), QuboVariableId::new(4));
 
-        assert!(matches!(
-            result,
-            Err(QuboError::SelfInteraction { .. })
-        ));
+        assert!(matches!(result, Err(QuboError::SelfInteraction { .. })));
     }
 
     #[test]
@@ -1682,10 +1600,7 @@ mod tests {
         qubo.add_linear(QuboVariableId::new(0), 3.0)
             .expect("valid coefficient");
 
-        assert_eq!(
-            qubo.linear_coefficient(QuboVariableId::new(0)),
-            5.0
-        );
+        assert_eq!(qubo.linear_coefficient(QuboVariableId::new(0)), 5.0);
     }
 
     #[test]
@@ -1713,12 +1628,8 @@ mod tests {
         qubo.add_linear(QuboVariableId::new(1), 3.0)
             .expect("valid coefficient");
 
-        qubo.add_quadratic(
-            QuboVariableId::new(0),
-            QuboVariableId::new(1),
-            4.0,
-        )
-        .expect("valid interaction");
+        qubo.add_quadratic(QuboVariableId::new(0), QuboVariableId::new(1), 4.0)
+            .expect("valid interaction");
 
         let energy = qubo
             .evaluate_sparse([
@@ -1739,12 +1650,8 @@ mod tests {
         qubo.add_linear(QuboVariableId::new(0), 2.0)
             .expect("valid coefficient");
 
-        qubo.add_quadratic(
-            QuboVariableId::new(0),
-            QuboVariableId::new(2),
-            5.0,
-        )
-        .expect("valid interaction");
+        qubo.add_quadratic(QuboVariableId::new(0), QuboVariableId::new(2), 5.0)
+            .expect("valid interaction");
 
         let energy = qubo
             .evaluate_dense([true, false, true])
@@ -1757,9 +1664,7 @@ mod tests {
     fn non_finite_coefficients_are_rejected() {
         let mut qubo = QuboProblem::new(2).expect("valid QUBO");
 
-        assert!(qubo
-            .add_linear(QuboVariableId::new(0), f64::NAN)
-            .is_err());
+        assert!(qubo.add_linear(QuboVariableId::new(0), f64::NAN).is_err());
 
         assert!(qubo
             .add_linear(QuboVariableId::new(0), f64::INFINITY)
@@ -1792,12 +1697,8 @@ mod tests {
         qubo.add_linear(QuboVariableId::new(1), -3.0)
             .expect("valid coefficient");
 
-        qubo.add_quadratic(
-            QuboVariableId::new(0),
-            QuboVariableId::new(1),
-            4.0,
-        )
-        .expect("valid interaction");
+        qubo.add_quadratic(QuboVariableId::new(0), QuboVariableId::new(1), 4.0)
+            .expect("valid interaction");
 
         let ising = qubo.to_ising().expect("valid conversion");
 
@@ -1809,41 +1710,25 @@ mod tests {
             .expect("valid QUBO assignment");
 
         let ising_energy = ising
-            .evaluate_sparse([
-                (QuboVariableId::new(0), 1),
-                (QuboVariableId::new(1), -1),
-            ])
+            .evaluate_sparse([(QuboVariableId::new(0), 1), (QuboVariableId::new(1), -1)])
             .expect("valid Ising assignment");
 
-        assert!(
-            (qubo_energy - ising_energy).abs() < DEFAULT_ENERGY_TOLERANCE
-        );
+        assert!((qubo_energy - ising_energy).abs() < DEFAULT_ENERGY_TOLERANCE);
     }
 
     #[test]
     fn reverse_quadratic_input_is_accumulated() {
         let mut qubo = QuboProblem::new(4).expect("valid QUBO");
 
-        qubo.add_quadratic(
-            QuboVariableId::new(3),
-            QuboVariableId::new(1),
-            2.0,
-        )
-        .expect("valid interaction");
+        qubo.add_quadratic(QuboVariableId::new(3), QuboVariableId::new(1), 2.0)
+            .expect("valid interaction");
 
-        qubo.add_quadratic(
-            QuboVariableId::new(1),
-            QuboVariableId::new(3),
-            3.0,
-        )
-        .expect("valid interaction");
+        qubo.add_quadratic(QuboVariableId::new(1), QuboVariableId::new(3), 3.0)
+            .expect("valid interaction");
 
         assert_eq!(
-            qubo.quadratic_coefficient(
-                QuboVariableId::new(1),
-                QuboVariableId::new(3)
-            )
-            .expect("valid interaction"),
+            qubo.quadratic_coefficient(QuboVariableId::new(1), QuboVariableId::new(3))
+                .expect("valid interaction"),
             5.0
         );
 
@@ -1857,12 +1742,8 @@ mod tests {
         qubo.add_linear(QuboVariableId::new(0), 0.0)
             .expect("zero is valid");
 
-        qubo.add_quadratic(
-            QuboVariableId::new(0),
-            QuboVariableId::new(1),
-            0.0,
-        )
-        .expect("zero is valid");
+        qubo.add_quadratic(QuboVariableId::new(0), QuboVariableId::new(1), 0.0)
+            .expect("zero is valid");
 
         assert!(qubo.is_empty());
     }
@@ -1874,12 +1755,8 @@ mod tests {
         qubo.add_linear(QuboVariableId::new(0), 1.0)
             .expect("valid coefficient");
 
-        qubo.add_quadratic(
-            QuboVariableId::new(0),
-            QuboVariableId::new(1),
-            2.0,
-        )
-        .expect("valid interaction");
+        qubo.add_quadratic(QuboVariableId::new(0), QuboVariableId::new(1), 2.0)
+            .expect("valid interaction");
 
         assert!(qubo.validate().is_ok());
     }

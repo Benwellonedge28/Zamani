@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -187,11 +186,7 @@ where
 ///     42
 /// );
 /// ```
-pub fn reduce_with_identity<I, A, F>(
-    iterable: I,
-    identity: A,
-    mut combine: F,
-) -> A
+pub fn reduce_with_identity<I, A, F>(iterable: I, identity: A, mut combine: F) -> A
 where
     I: IntoIterator,
     F: FnMut(A, I::Item) -> A,
@@ -225,10 +220,7 @@ where
 ///
 /// assert_eq!(result, Ok(Some(6)));
 /// ```
-pub fn try_reduce<I, F, E>(
-    iterable: I,
-    mut combine: F,
-) -> Result<Option<I::Item>, E>
+pub fn try_reduce<I, F, E>(iterable: I, mut combine: F) -> Result<Option<I::Item>, E>
 where
     I: IntoIterator,
     F: FnMut(I::Item, I::Item) -> Result<I::Item, E>,
@@ -296,11 +288,7 @@ where
 /// Performs a fallible fold.
 ///
 /// This is an alias for [`try_reduce_with_identity`].
-pub fn try_fold<I, A, F, E>(
-    iterable: I,
-    initial: A,
-    combine: F,
-) -> Result<A, E>
+pub fn try_fold<I, A, F, E>(iterable: I, initial: A, combine: F) -> Result<A, E>
 where
     I: IntoIterator,
     F: FnMut(A, I::Item) -> Result<A, E>,
@@ -318,10 +306,7 @@ mod tests {
     #[test]
     fn empty_reduction_has_no_implicit_identity() {
         assert_eq!(reduce(std::iter::empty::<i64>()), None);
-        assert_eq!(
-            reduce_with(std::iter::empty::<i64>(), |a, b| a + b),
-            None
-        );
+        assert_eq!(reduce_with(std::iter::empty::<i64>(), |a, b| a + b), None);
     }
 
     #[test]
@@ -361,9 +346,7 @@ mod tests {
 
     #[test]
     fn fallible_reduction_propagates_errors() {
-        let result = try_reduce([i32::MAX, 1, 2], |a, b| {
-            a.checked_add(b).ok_or("overflow")
-        });
+        let result = try_reduce([i32::MAX, 1, 2], |a, b| a.checked_add(b).ok_or("overflow"));
 
         assert_eq!(result, Err("overflow"));
     }
@@ -379,19 +362,17 @@ mod tests {
 
     #[test]
     fn fallible_identity_fold_propagates_errors() {
-        let result = try_reduce_with_identity([i32::MAX, 1], 0, |a, b| {
-            a.checked_add(b).ok_or("overflow")
-        });
+        let result =
+            try_reduce_with_identity([i32::MAX, 1], 0, |a, b| a.checked_add(b).ok_or("overflow"));
 
         assert_eq!(result, Err("overflow"));
     }
 
     #[test]
     fn fallible_fold_returns_identity_for_empty_input() {
-        let result: Result<i64, &'static str> =
-            try_fold(std::iter::empty::<i64>(), 17, |a, b| {
-                a.checked_add(b).ok_or("overflow")
-            });
+        let result: Result<i64, &'static str> = try_fold(std::iter::empty::<i64>(), 17, |a, b| {
+            a.checked_add(b).ok_or("overflow")
+        });
 
         assert_eq!(result, Ok(17));
     }

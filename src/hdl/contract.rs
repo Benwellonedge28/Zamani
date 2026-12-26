@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -106,8 +105,8 @@
 
 use core::fmt;
 
-use crate::frontend::ast::node::NodeId;
 use crate::frontend::ast::node::source::Span;
+use crate::frontend::ast::node::NodeId;
 use crate::frontend::semantic::model::ContractId;
 
 /// The semantic kind of an HDL behavioral contract.
@@ -520,10 +519,7 @@ mod tests {
 
     #[test]
     fn only_satisfied_outcome_reports_satisfaction() {
-        assert_eq!(
-            HdlContractOutcome::Satisfied,
-            HdlContractOutcome::Satisfied
-        );
+        assert_eq!(HdlContractOutcome::Satisfied, HdlContractOutcome::Satisfied);
 
         assert_ne!(
             HdlContractOutcome::Incomplete,

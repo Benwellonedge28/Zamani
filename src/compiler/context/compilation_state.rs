@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -123,11 +122,7 @@
 
 use std::error::Error;
 use std::fmt;
-use std::sync::{
-    Arc,
-    Mutex,
-    MutexGuard,
-};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use super::compilation_context::CancellationToken;
 
@@ -159,7 +154,6 @@ pub const COMPILATION_STATE_API_VERSION: u16 = 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CompilationLifecycle {
-
     /// Compilation state has been created.
     Created,
 
@@ -182,36 +176,22 @@ pub enum CompilationLifecycle {
 }
 
 impl CompilationLifecycle {
-
     /// Returns whether this state is terminal.
     #[must_use]
     pub const fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Completed
-                | Self::Failed
-                | Self::Cancelled
-        )
+        matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
     }
 
     /// Returns whether compilation has started and remains active.
     #[must_use]
     pub const fn is_active(self) -> bool {
-        matches!(
-            self,
-            Self::Running
-                | Self::CancellationRequested
-        )
+        matches!(self, Self::Running | Self::CancellationRequested)
     }
 
     /// Returns whether cancellation was requested or completed.
     #[must_use]
     pub const fn cancellation_requested(self) -> bool {
-        matches!(
-            self,
-            Self::CancellationRequested
-                | Self::Cancelled
-        )
+        matches!(self, Self::CancellationRequested | Self::Cancelled)
     }
 
     /// Returns whether compilation completed successfully.
@@ -250,7 +230,6 @@ impl CompilationLifecycle {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CompilationPhase {
-
     /// Compiler initialization.
     Initialization,
 
@@ -304,7 +283,6 @@ pub enum CompilationPhase {
 }
 
 impl CompilationPhase {
-
     /// Returns the stable machine-readable identifier.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -331,11 +309,7 @@ impl CompilationPhase {
 }
 
 impl fmt::Display for CompilationPhase {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -352,7 +326,6 @@ impl fmt::Display for CompilationPhase {
 /// cancellation to support diagnostics and profiling.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompilationStateSnapshot {
-
     /// Current lifecycle.
     pub lifecycle: CompilationLifecycle,
 
@@ -376,7 +349,6 @@ pub struct CompilationStateSnapshot {
 }
 
 impl CompilationStateSnapshot {
-
     /// Returns whether compilation is terminal.
     #[must_use]
     pub const fn is_terminal(&self) -> bool {
@@ -416,7 +388,6 @@ impl CompilationStateSnapshot {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CompilationStateError {
-
     /// An invalid lifecycle transition was requested.
     InvalidTransition {
         from: CompilationLifecycle,
@@ -424,9 +395,7 @@ pub enum CompilationStateError {
     },
 
     /// An operation was attempted on a terminal state.
-    TerminalState {
-        state: CompilationLifecycle,
-    },
+    TerminalState { state: CompilationLifecycle },
 
     /// Cancellation has been requested.
     CancellationRequested,
@@ -450,14 +419,8 @@ pub enum CompilationStateError {
 }
 
 impl fmt::Display for CompilationStateError {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-
             Self::InvalidTransition { from, to } => {
                 write!(
                     formatter,
@@ -466,46 +429,27 @@ impl fmt::Display for CompilationStateError {
             }
 
             Self::TerminalState { state } => {
-                write!(
-                    formatter,
-                    "compilation lifecycle is terminal: {state:?}"
-                )
+                write!(formatter, "compilation lifecycle is terminal: {state:?}")
             }
 
             Self::CancellationRequested => {
-                formatter.write_str(
-                    "compilation cancellation has been requested"
-                )
+                formatter.write_str("compilation cancellation has been requested")
             }
 
-            Self::EmptyStageName => {
-                formatter.write_str(
-                    "compilation stage name cannot be empty"
-                )
-            }
+            Self::EmptyStageName => formatter.write_str("compilation stage name cannot be empty"),
 
             Self::InvalidStageName => {
-                formatter.write_str(
-                    "compilation stage name contains control characters"
-                )
+                formatter.write_str("compilation stage name contains control characters")
             }
 
             Self::EmptyFailureDescription => {
-                formatter.write_str(
-                    "compilation failure description cannot be empty"
-                )
+                formatter.write_str("compilation failure description cannot be empty")
             }
 
-            Self::RevisionExhausted => {
-                formatter.write_str(
-                    "compilation state revision exhausted"
-                )
-            }
+            Self::RevisionExhausted => formatter.write_str("compilation state revision exhausted"),
 
             Self::SynchronizationPoisoned => {
-                formatter.write_str(
-                    "compilation state synchronization is poisoned"
-                )
+                formatter.write_str("compilation state synchronization is poisoned")
             }
         }
     }
@@ -522,7 +466,6 @@ impl Error for CompilationStateError {}
 /// Access is exclusively protected by the owning mutex.
 #[derive(Debug)]
 struct CompilationStateInner {
-
     lifecycle: CompilationLifecycle,
 
     phase: Option<CompilationPhase>,
@@ -535,7 +478,6 @@ struct CompilationStateInner {
 }
 
 impl CompilationStateInner {
-
     /// Creates a fresh lifecycle.
     fn new() -> Self {
         Self {
@@ -566,16 +508,11 @@ impl CompilationStateInner {
     }
 
     /// Ensures that the lifecycle is not terminal.
-    fn ensure_non_terminal(
-        &self,
-    ) -> Result<(), CompilationStateError> {
-
+    fn ensure_non_terminal(&self) -> Result<(), CompilationStateError> {
         if self.lifecycle.is_terminal() {
-            return Err(
-                CompilationStateError::TerminalState {
-                    state: self.lifecycle,
-                }
-            );
+            return Err(CompilationStateError::TerminalState {
+                state: self.lifecycle,
+            });
         }
 
         Ok(())
@@ -598,21 +535,18 @@ impl CompilationStateInner {
 /// The tracker does not create a second compilation operation when cloned.
 #[derive(Debug, Clone)]
 pub struct CompilationStateTracker {
-
     inner: Arc<Mutex<CompilationStateInner>>,
 
     cancellation: CancellationToken,
 }
 
 impl Default for CompilationStateTracker {
-
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl CompilationStateTracker {
-
     /// Creates a fresh compilation lifecycle.
     #[must_use]
     pub fn new() -> Self {
@@ -623,16 +557,9 @@ impl CompilationStateTracker {
     ///
     /// This is the integration point for CompilationContext.
     #[must_use]
-    pub fn with_cancellation(
-        cancellation: CancellationToken,
-    ) -> Self {
-
+    pub fn with_cancellation(cancellation: CancellationToken) -> Self {
         Self {
-            inner: Arc::new(
-                Mutex::new(
-                    CompilationStateInner::new()
-                )
-            ),
+            inner: Arc::new(Mutex::new(CompilationStateInner::new())),
             cancellation,
         }
     }
@@ -672,13 +599,11 @@ impl CompilationStateTracker {
         &self,
         state: &mut CompilationStateInner,
     ) -> Result<(), CompilationStateError> {
-
         if !self.cancellation.is_cancelled() {
             return Ok(());
         }
 
         match state.lifecycle {
-
             CompilationLifecycle::Created => {
                 let revision = state.next_revision()?;
 
@@ -690,8 +615,7 @@ impl CompilationStateTracker {
             CompilationLifecycle::Running => {
                 let revision = state.next_revision()?;
 
-                state.lifecycle =
-                    CompilationLifecycle::CancellationRequested;
+                state.lifecycle = CompilationLifecycle::CancellationRequested;
 
                 state.commit_revision(revision);
             }
@@ -712,10 +636,7 @@ impl CompilationStateTracker {
     /// Returns an immutable lifecycle snapshot.
     ///
     /// External cancellation is synchronized before observation.
-    pub fn snapshot(
-        &self,
-    ) -> Result<CompilationStateSnapshot, CompilationStateError> {
-
+    pub fn snapshot(&self) -> Result<CompilationStateSnapshot, CompilationStateError> {
         let mut state = self.lock_state()?;
 
         self.synchronize_cancellation(&mut state)?;
@@ -724,10 +645,7 @@ impl CompilationStateTracker {
     }
 
     /// Returns the current lifecycle.
-    pub fn lifecycle(
-        &self,
-    ) -> Result<CompilationLifecycle, CompilationStateError> {
-
+    pub fn lifecycle(&self) -> Result<CompilationLifecycle, CompilationStateError> {
         Ok(self.snapshot()?.lifecycle)
     }
 
@@ -740,29 +658,22 @@ impl CompilationStateTracker {
     /// Only Created may transition to Running.
     ///
     /// The initial phase is Initialization.
-    pub fn start(
-        &self,
-    ) -> Result<(), CompilationStateError> {
-
+    pub fn start(&self) -> Result<(), CompilationStateError> {
         let mut state = self.lock_state()?;
 
         self.synchronize_cancellation(&mut state)?;
 
         if state.lifecycle == CompilationLifecycle::Cancelled {
-            return Err(
-                CompilationStateError::CancellationRequested
-            );
+            return Err(CompilationStateError::CancellationRequested);
         }
 
         state.ensure_non_terminal()?;
 
         if state.lifecycle != CompilationLifecycle::Created {
-            return Err(
-                CompilationStateError::InvalidTransition {
-                    from: state.lifecycle,
-                    to: CompilationLifecycle::Running,
-                }
-            );
+            return Err(CompilationStateError::InvalidTransition {
+                from: state.lifecycle,
+                to: CompilationLifecycle::Running,
+            });
         }
 
         let revision = state.next_revision()?;
@@ -771,9 +682,7 @@ impl CompilationStateTracker {
 
         state.phase = Some(CompilationPhase::Initialization);
 
-        state.stage_name = Some(
-            Arc::from("initialization")
-        );
+        state.stage_name = Some(Arc::from("initialization"));
 
         state.failure = None;
 
@@ -796,7 +705,6 @@ impl CompilationStateTracker {
         phase: CompilationPhase,
         stage_name: impl Into<Arc<str>>,
     ) -> Result<(), CompilationStateError> {
-
         let stage_name = validate_stage_name(stage_name)?;
 
         let mut state = self.lock_state()?;
@@ -821,11 +729,7 @@ impl CompilationStateTracker {
     /// Changes the active stage without changing the phase.
     ///
     /// Supports dynamically registered compiler extensions.
-    pub fn set_stage(
-        &self,
-        stage_name: impl Into<Arc<str>>,
-    ) -> Result<(), CompilationStateError> {
-
+    pub fn set_stage(&self, stage_name: impl Into<Arc<str>>) -> Result<(), CompilationStateError> {
         let stage_name = validate_stage_name(stage_name)?;
 
         let mut state = self.lock_state()?;
@@ -856,22 +760,16 @@ impl CompilationStateTracker {
     /// Running becomes CancellationRequested.
     ///
     /// Repeated cancellation requests are idempotent.
-    pub fn request_cancel(
-        &self,
-    ) -> Result<(), CompilationStateError> {
-
+    pub fn request_cancel(&self) -> Result<(), CompilationStateError> {
         let mut state = self.lock_state()?;
 
         if state.lifecycle.is_terminal() {
-            return Err(
-                CompilationStateError::TerminalState {
-                    state: state.lifecycle,
-                }
-            );
+            return Err(CompilationStateError::TerminalState {
+                state: state.lifecycle,
+            });
         }
 
         match state.lifecycle {
-
             CompilationLifecycle::Created => {
                 let revision = state.next_revision()?;
 
@@ -887,8 +785,7 @@ impl CompilationStateTracker {
 
                 self.cancellation.cancel();
 
-                state.lifecycle =
-                    CompilationLifecycle::CancellationRequested;
+                state.lifecycle = CompilationLifecycle::CancellationRequested;
 
                 state.commit_revision(revision);
             }
@@ -900,11 +797,9 @@ impl CompilationStateTracker {
             CompilationLifecycle::Completed
             | CompilationLifecycle::Failed
             | CompilationLifecycle::Cancelled => {
-                return Err(
-                    CompilationStateError::TerminalState {
-                        state: state.lifecycle,
-                    }
-                );
+                return Err(CompilationStateError::TerminalState {
+                    state: state.lifecycle,
+                });
             }
         }
 
@@ -916,10 +811,7 @@ impl CompilationStateTracker {
     /// Running work must first have cancellation requested.
     ///
     /// A Created operation may be cancelled before execution.
-    pub fn mark_cancelled(
-        &self,
-    ) -> Result<(), CompilationStateError> {
-
+    pub fn mark_cancelled(&self) -> Result<(), CompilationStateError> {
         let mut state = self.lock_state()?;
 
         self.synchronize_cancellation(&mut state)?;
@@ -927,7 +819,6 @@ impl CompilationStateTracker {
         state.ensure_non_terminal()?;
 
         match state.lifecycle {
-
             CompilationLifecycle::Created => {
                 let revision = state.next_revision()?;
 
@@ -948,12 +839,10 @@ impl CompilationStateTracker {
 
             CompilationLifecycle::Running => {
                 if !self.cancellation.is_cancelled() {
-                    return Err(
-                        CompilationStateError::InvalidTransition {
-                            from: state.lifecycle,
-                            to: CompilationLifecycle::Cancelled,
-                        }
-                    );
+                    return Err(CompilationStateError::InvalidTransition {
+                        from: state.lifecycle,
+                        to: CompilationLifecycle::Cancelled,
+                    });
                 }
 
                 let revision = state.next_revision()?;
@@ -966,11 +855,9 @@ impl CompilationStateTracker {
             CompilationLifecycle::Completed
             | CompilationLifecycle::Failed
             | CompilationLifecycle::Cancelled => {
-                return Err(
-                    CompilationStateError::TerminalState {
-                        state: state.lifecycle,
-                    }
-                );
+                return Err(CompilationStateError::TerminalState {
+                    state: state.lifecycle,
+                });
             }
         }
 
@@ -986,10 +873,7 @@ impl CompilationStateTracker {
     /// Only Running may transition to Completed.
     ///
     /// Cancellation prevents successful completion.
-    pub fn complete(
-        &self,
-    ) -> Result<(), CompilationStateError> {
-
+    pub fn complete(&self) -> Result<(), CompilationStateError> {
         let mut state = self.lock_state()?;
 
         self.synchronize_cancellation(&mut state)?;
@@ -1004,9 +888,7 @@ impl CompilationStateTracker {
 
         state.phase = Some(CompilationPhase::Finalization);
 
-        state.stage_name = Some(
-            Arc::from("completed")
-        );
+        state.stage_name = Some(Arc::from("completed"));
 
         state.commit_revision(revision);
 
@@ -1025,17 +907,11 @@ impl CompilationStateTracker {
     ///
     /// Structured diagnostics remain authoritative for detailed
     /// error information.
-    pub fn fail(
-        &self,
-        description: impl Into<Arc<str>>,
-    ) -> Result<(), CompilationStateError> {
-
+    pub fn fail(&self, description: impl Into<Arc<str>>) -> Result<(), CompilationStateError> {
         let description = description.into();
 
         if description.trim().is_empty() {
-            return Err(
-                CompilationStateError::EmptyFailureDescription
-            );
+            return Err(CompilationStateError::EmptyFailureDescription);
         }
 
         let mut state = self.lock_state()?;
@@ -1044,12 +920,8 @@ impl CompilationStateTracker {
 
         state.ensure_non_terminal()?;
 
-        if state.lifecycle ==
-            CompilationLifecycle::CancellationRequested
-        {
-            return Err(
-                CompilationStateError::CancellationRequested
-            );
+        if state.lifecycle == CompilationLifecycle::CancellationRequested {
+            return Err(CompilationStateError::CancellationRequested);
         }
 
         let revision = state.next_revision()?;
@@ -1070,10 +942,7 @@ impl CompilationStateTracker {
     /// Checks whether compilation may continue.
     ///
     /// Synchronizes external cancellation before returning.
-    pub fn check_active(
-        &self,
-    ) -> Result<(), CompilationStateError> {
-
+    pub fn check_active(&self) -> Result<(), CompilationStateError> {
         let mut state = self.lock_state()?;
 
         self.synchronize_cancellation(&mut state)?;
@@ -1103,18 +972,10 @@ impl CompilationStateTracker {
     // ------------------------------------------------------------------------
 
     /// Acquires the lifecycle lock.
-    fn lock_state(
-        &self,
-    ) -> Result<
-        MutexGuard<'_, CompilationStateInner>,
-        CompilationStateError,
-    > {
-
+    fn lock_state(&self) -> Result<MutexGuard<'_, CompilationStateInner>, CompilationStateError> {
         self.inner
             .lock()
-            .map_err(|_| {
-                CompilationStateError::SynchronizationPoisoned
-            })
+            .map_err(|_| CompilationStateError::SynchronizationPoisoned)
     }
 }
 
@@ -1123,22 +984,15 @@ impl CompilationStateTracker {
 // ============================================================================
 
 /// Validates a dynamic compilation-stage identifier.
-fn validate_stage_name(
-    stage_name: impl Into<Arc<str>>,
-) -> Result<Arc<str>, CompilationStateError> {
-
+fn validate_stage_name(stage_name: impl Into<Arc<str>>) -> Result<Arc<str>, CompilationStateError> {
     let stage_name = stage_name.into();
 
     if stage_name.trim().is_empty() {
-        return Err(
-            CompilationStateError::EmptyStageName
-        );
+        return Err(CompilationStateError::EmptyStageName);
     }
 
     if stage_name.chars().any(char::is_control) {
-        return Err(
-            CompilationStateError::InvalidStageName
-        );
+        return Err(CompilationStateError::InvalidStageName);
     }
 
     Ok(stage_name)
@@ -1147,25 +1001,16 @@ fn validate_stage_name(
 /// Ensures that lifecycle is Running and cancellation is absent.
 ///
 /// Called while the lifecycle mutex is held.
-fn ensure_running(
-    state: &CompilationStateInner,
-) -> Result<(), CompilationStateError> {
-
-    if state.lifecycle ==
-        CompilationLifecycle::CancellationRequested
-    {
-        return Err(
-            CompilationStateError::CancellationRequested
-        );
+fn ensure_running(state: &CompilationStateInner) -> Result<(), CompilationStateError> {
+    if state.lifecycle == CompilationLifecycle::CancellationRequested {
+        return Err(CompilationStateError::CancellationRequested);
     }
 
     if state.lifecycle != CompilationLifecycle::Running {
-        return Err(
-            CompilationStateError::InvalidTransition {
-                from: state.lifecycle,
-                to: CompilationLifecycle::Running,
-            }
-        );
+        return Err(CompilationStateError::InvalidTransition {
+            from: state.lifecycle,
+            to: CompilationLifecycle::Running,
+        });
     }
 
     Ok(())
@@ -1190,10 +1035,7 @@ mod tests {
 
         let snapshot = tracker.snapshot().unwrap();
 
-        assert_eq!(
-            snapshot.lifecycle,
-            CompilationLifecycle::Created
-        );
+        assert_eq!(snapshot.lifecycle, CompilationLifecycle::Created);
 
         assert_eq!(snapshot.phase, None);
 
@@ -1208,10 +1050,7 @@ mod tests {
     fn default_tracker_is_created() {
         let tracker = CompilationStateTracker::default();
 
-        assert_eq!(
-            tracker.lifecycle().unwrap(),
-            CompilationLifecycle::Created
-        );
+        assert_eq!(tracker.lifecycle().unwrap(), CompilationLifecycle::Created);
     }
 
     // ------------------------------------------------------------------------
@@ -1224,10 +1063,7 @@ mod tests {
 
         tracker.start().unwrap();
 
-        assert_eq!(
-            tracker.lifecycle().unwrap(),
-            CompilationLifecycle::Running
-        );
+        assert_eq!(tracker.lifecycle().unwrap(), CompilationLifecycle::Running);
     }
 
     #[test]
@@ -1238,15 +1074,9 @@ mod tests {
 
         let snapshot = tracker.snapshot().unwrap();
 
-        assert_eq!(
-            snapshot.phase,
-            Some(CompilationPhase::Initialization)
-        );
+        assert_eq!(snapshot.phase, Some(CompilationPhase::Initialization));
 
-        assert_eq!(
-            snapshot.stage_name.as_deref(),
-            Some("initialization")
-        );
+        assert_eq!(snapshot.stage_name.as_deref(), Some("initialization"));
     }
 
     #[test]
@@ -1255,22 +1085,15 @@ mod tests {
 
         tracker.start().unwrap();
 
-        tracker.advance(
-            CompilationPhase::SemanticAnalysis,
-            "semantic_validation",
-        ).unwrap();
+        tracker
+            .advance(CompilationPhase::SemanticAnalysis, "semantic_validation")
+            .unwrap();
 
         let snapshot = tracker.snapshot().unwrap();
 
-        assert_eq!(
-            snapshot.phase,
-            Some(CompilationPhase::SemanticAnalysis)
-        );
+        assert_eq!(snapshot.phase, Some(CompilationPhase::SemanticAnalysis));
 
-        assert_eq!(
-            snapshot.stage_name.as_deref(),
-            Some("semantic_validation")
-        );
+        assert_eq!(snapshot.stage_name.as_deref(), Some("semantic_validation"));
     }
 
     #[test]
@@ -1279,9 +1102,7 @@ mod tests {
 
         tracker.start().unwrap();
 
-        tracker.set_stage(
-            "future_neuromorphic_lowering"
-        ).unwrap();
+        tracker.set_stage("future_neuromorphic_lowering").unwrap();
 
         assert_eq!(
             tracker.snapshot().unwrap().stage_name.as_deref(),
@@ -1378,10 +1199,7 @@ mod tests {
 
         let snapshot = tracker.snapshot().unwrap();
 
-        assert_eq!(
-            snapshot.lifecycle,
-            CompilationLifecycle::Failed
-        );
+        assert_eq!(snapshot.lifecycle, CompilationLifecycle::Failed);
 
         assert_eq!(
             snapshot.failure.as_deref(),
@@ -1395,29 +1213,19 @@ mod tests {
 
         tracker.start().unwrap();
 
-        tracker.advance(
-            CompilationPhase::IrVerification,
-            "verify_quantum_ir",
-        ).unwrap();
+        tracker
+            .advance(CompilationPhase::IrVerification, "verify_quantum_ir")
+            .unwrap();
 
         tracker.fail("verification failed").unwrap();
 
         let snapshot = tracker.snapshot().unwrap();
 
-        assert_eq!(
-            snapshot.lifecycle,
-            CompilationLifecycle::Failed
-        );
+        assert_eq!(snapshot.lifecycle, CompilationLifecycle::Failed);
 
-        assert_eq!(
-            snapshot.phase,
-            Some(CompilationPhase::IrVerification)
-        );
+        assert_eq!(snapshot.phase, Some(CompilationPhase::IrVerification));
 
-        assert_eq!(
-            snapshot.stage_name.as_deref(),
-            Some("verify_quantum_ir")
-        );
+        assert_eq!(snapshot.stage_name.as_deref(), Some("verify_quantum_ir"));
     }
 
     #[test]
@@ -1519,8 +1327,7 @@ mod tests {
     fn external_cancellation_is_synchronized() {
         let token = CancellationToken::new();
 
-        let tracker =
-            CompilationStateTracker::with_cancellation(token.clone());
+        let tracker = CompilationStateTracker::with_cancellation(token.clone());
 
         tracker.start().unwrap();
 
@@ -1536,8 +1343,7 @@ mod tests {
     fn external_cancellation_before_start_is_observed() {
         let token = CancellationToken::new();
 
-        let tracker =
-            CompilationStateTracker::with_cancellation(token.clone());
+        let tracker = CompilationStateTracker::with_cancellation(token.clone());
 
         token.cancel();
 
@@ -1551,8 +1357,7 @@ mod tests {
     fn external_cancellation_prevents_completion() {
         let token = CancellationToken::new();
 
-        let tracker =
-            CompilationStateTracker::with_cancellation(token.clone());
+        let tracker = CompilationStateTracker::with_cancellation(token.clone());
 
         tracker.start().unwrap();
 
@@ -1594,10 +1399,7 @@ mod tests {
 
         tracker.request_cancel().unwrap();
 
-        assert_eq!(
-            tracker.snapshot().unwrap().revision,
-            revision
-        );
+        assert_eq!(tracker.snapshot().unwrap().revision, revision);
     }
 
     // ------------------------------------------------------------------------
@@ -1638,10 +1440,9 @@ mod tests {
 
         let started = tracker.snapshot().unwrap();
 
-        tracker.advance(
-            CompilationPhase::Parsing,
-            "parser",
-        ).unwrap();
+        tracker
+            .advance(CompilationPhase::Parsing, "parser")
+            .unwrap();
 
         let advanced = tracker.snapshot().unwrap();
 
@@ -1670,24 +1471,17 @@ mod tests {
 
         let previous = tracker.snapshot().unwrap();
 
-        tracker.advance(
-            CompilationPhase::Parsing,
-            "parser",
-        ).unwrap();
+        tracker
+            .advance(CompilationPhase::Parsing, "parser")
+            .unwrap();
 
         let current = tracker.snapshot().unwrap();
 
         assert_ne!(previous, current);
 
-        assert_eq!(
-            previous.phase,
-            Some(CompilationPhase::Initialization)
-        );
+        assert_eq!(previous.phase, Some(CompilationPhase::Initialization));
 
-        assert_eq!(
-            current.phase,
-            Some(CompilationPhase::Parsing)
-        );
+        assert_eq!(current.phase, Some(CompilationPhase::Parsing));
     }
 
     #[test]
@@ -1728,10 +1522,7 @@ mod tests {
 
         tracker.start().unwrap();
 
-        assert_eq!(
-            clone.lifecycle().unwrap(),
-            CompilationLifecycle::Running
-        );
+        assert_eq!(clone.lifecycle().unwrap(), CompilationLifecycle::Running);
     }
 
     #[test]
@@ -1758,10 +1549,7 @@ mod tests {
             "semantic_analysis"
         );
 
-        assert_eq!(
-            CompilationPhase::CodeGeneration.as_str(),
-            "code_generation"
-        );
+        assert_eq!(CompilationPhase::CodeGeneration.as_str(), "code_generation");
 
         assert_eq!(
             CompilationPhase::ArtifactValidation.as_str(),

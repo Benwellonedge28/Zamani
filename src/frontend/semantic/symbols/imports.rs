@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -155,8 +154,7 @@ impl ModulePath {
     /// Return whether this path is a strict prefix of `other`.
     #[must_use]
     pub fn is_ancestor_of(&self, other: &Self) -> bool {
-        self.0.len() < other.0.len()
-            && other.0.starts_with(&self.0)
+        self.0.len() < other.0.len() && other.0.starts_with(&self.0)
     }
 }
 
@@ -392,10 +390,7 @@ impl<Id> ImportResolver<Id> {
     ///
     /// Parent-module existence is checked during final validation so modules
     /// may be collected in any source or traversal order.
-    pub fn register_module(
-        &mut self,
-        record: ModuleRecord,
-    ) -> Result<(), ImportError> {
+    pub fn register_module(&mut self, record: ModuleRecord) -> Result<(), ImportError> {
         if self.modules.contains_key(&record.path) {
             return Err(ImportError::DuplicateModule {
                 module: record.path,
@@ -466,10 +461,7 @@ impl<Id> ImportResolver<Id> {
     /// choosing an import based on insertion order. Language-specific rules
     /// for legal alias shadowing against local declarations remain the
     /// responsibility of declaration collection and name resolution.
-    pub fn add_import(
-        &mut self,
-        binding: ImportBinding,
-    ) -> Result<(), ImportError> {
+    pub fn add_import(&mut self, binding: ImportBinding) -> Result<(), ImportError> {
         if !self.modules.contains_key(&binding.source) {
             return Err(ImportError::UnknownModule {
                 module: binding.source,
@@ -523,10 +515,7 @@ impl<Id> ImportResolver<Id> {
     where
         Id: Clone,
     {
-        let Some(binding) = self
-            .imports
-            .get(&(module.clone(), local_name.to_owned()))
-        else {
+        let Some(binding) = self.imports.get(&(module.clone(), local_name.to_owned())) else {
             return ImportLookup::NotFound;
         };
 
@@ -537,12 +526,8 @@ impl<Id> ImportResolver<Id> {
                 name,
                 namespace: target_namespace,
             } if target_namespace == namespace => {
-                match self.find_export(
-                    target_module,
-                    name,
-                    target_namespace,
-                    &mut BTreeSet::new(),
-                ) {
+                match self.find_export(target_module, name, target_namespace, &mut BTreeSet::new())
+                {
                     ExportSearch::Found(id) => ImportLookup::Resolved(id),
                     ExportSearch::Missing => ImportLookup::NotFound,
                     ExportSearch::Ambiguous => ImportLookup::Ambiguous,
@@ -584,18 +569,19 @@ impl<Id> ImportResolver<Id> {
         }
 
         for export in self.exports.values() {
-            let symbol = symbols
-                .get(&export.symbol_id)
-                .ok_or_else(|| ImportError::UnknownExportedSymbol {
+            let symbol = symbols.get(&export.symbol_id).ok_or_else(|| {
+                ImportError::UnknownExportedSymbol {
                     module: export.module.clone(),
                     name: export.name.clone(),
-                })?;
-
-            let module = self.modules.get(&export.module).ok_or_else(|| {
-                ImportError::UnknownModule {
-                    module: export.module.clone(),
                 }
             })?;
+
+            let module =
+                self.modules
+                    .get(&export.module)
+                    .ok_or_else(|| ImportError::UnknownModule {
+                        module: export.module.clone(),
+                    })?;
 
             if symbol.scope() != &module.scope
                 || symbol.name() != export.name
@@ -622,12 +608,7 @@ impl<Id> ImportResolver<Id> {
                     module,
                     name,
                     namespace,
-                } => match self.find_export(
-                    module,
-                    name,
-                    namespace,
-                    &mut BTreeSet::new(),
-                ) {
+                } => match self.find_export(module, name, namespace, &mut BTreeSet::new()) {
                     ExportSearch::Found(_) => {}
                     ExportSearch::Missing => {
                         return Err(ImportError::UnknownImportedSymbol {
@@ -651,7 +632,9 @@ impl<Id> ImportResolver<Id> {
     }
 
     fn module_for_scope_chain(&self, chain: &[ScopeId]) -> Option<&ModulePath> {
-        chain.iter().find_map(|scope| self.scope_to_module.get(scope))
+        chain
+            .iter()
+            .find_map(|scope| self.scope_to_module.get(scope))
     }
 
     fn find_export(
@@ -691,12 +674,9 @@ impl<Id> ImportResolver<Id> {
                 module: target_module,
                 name: target_name,
                 namespace: target_namespace,
-            } if target_namespace == namespace => self.find_export(
-                target_module,
-                target_name,
-                target_namespace,
-                visited,
-            ),
+            } if target_namespace == namespace => {
+                self.find_export(target_module, target_name, target_namespace, visited)
+            }
             ImportTarget::Symbol { .. } => ExportSearch::Missing,
         }
     }
@@ -724,12 +704,7 @@ impl<Id> ImportResolver<Id> {
             current = next;
         }
 
-        match self.find_export(
-            &current,
-            final_name,
-            namespace,
-            &mut BTreeSet::new(),
-        ) {
+        match self.find_export(&current, final_name, namespace, &mut BTreeSet::new()) {
             ExportSearch::Found(id) => QualifiedLookup::Resolved(id),
             ExportSearch::Missing => QualifiedLookup::NotFound,
             ExportSearch::Ambiguous => QualifiedLookup::Ambiguous,
@@ -770,10 +745,7 @@ where
         // Import aliases take precedence for qualified lookup. This method
         // handles only paths with at least two segments; unqualified imports
         // are queried through `resolve_unqualified`.
-        if let Some(binding) = self
-            .imports
-            .get(&(current_module.clone(), first.clone()))
-        {
+        if let Some(binding) = self.imports.get(&(current_module.clone(), first.clone())) {
             if let ImportTarget::Module(target_module) = &binding.target {
                 return self.resolve_from_module(
                     target_module,
@@ -863,7 +835,10 @@ pub enum ImportError {
     /// A registered module refers to a scope absent from the scope tree.
     UnknownScope { module: ModulePath, scope: ScopeId },
     /// An import refers to a module that was never registered.
-    UnknownImportTarget { source: ModulePath, target: ModulePath },
+    UnknownImportTarget {
+        source: ModulePath,
+        target: ModulePath,
+    },
     /// An import refers to a symbol that is not exported.
     UnknownImportedSymbol {
         source: ModulePath,
@@ -902,12 +877,22 @@ impl fmt::Display for ImportError {
                 write!(f, "module `{module}` is not registered")
             }
             Self::MissingParentModule { module, parent } => {
-                write!(f, "parent module `{parent}` of `{module}` is not registered")
+                write!(
+                    f,
+                    "parent module `{parent}` of `{module}` is not registered"
+                )
             }
             Self::DuplicateImportAlias { module, alias } => {
-                write!(f, "import alias `{alias}` is duplicated in module `{module}`")
+                write!(
+                    f,
+                    "import alias `{alias}` is duplicated in module `{module}`"
+                )
             }
-            Self::DuplicateExport { module, namespace, name } => {
+            Self::DuplicateExport {
+                module,
+                namespace,
+                name,
+            } => {
                 write!(
                     f,
                     "export `{name}` in namespace `{namespace}` is duplicated in `{module}`"
@@ -919,17 +904,37 @@ impl fmt::Display for ImportError {
             Self::UnknownImportTarget { source, target } => {
                 write!(f, "module `{source}` imports unknown module `{target}`")
             }
-            Self::UnknownImportedSymbol { source, module, name } => {
-                write!(f, "module `{source}` imports `{name}` which is not exported by `{module}`")
+            Self::UnknownImportedSymbol {
+                source,
+                module,
+                name,
+            } => {
+                write!(
+                    f,
+                    "module `{source}` imports `{name}` which is not exported by `{module}`"
+                )
             }
-            Self::AmbiguousImportedSymbol { source, module, name } => {
-                write!(f, "import `{name}` in `{source}` is ambiguous in `{module}`")
+            Self::AmbiguousImportedSymbol {
+                source,
+                module,
+                name,
+            } => {
+                write!(
+                    f,
+                    "import `{name}` in `{source}` is ambiguous in `{module}`"
+                )
             }
             Self::UnknownExportedSymbol { module, name } => {
-                write!(f, "export `{name}` in `{module}` refers to an unknown symbol")
+                write!(
+                    f,
+                    "export `{name}` in `{module}` refers to an unknown symbol"
+                )
             }
             Self::ExportDoesNotMatchSymbol { module, name } => {
-                write!(f, "export metadata for `{name}` in `{module}` does not match its symbol")
+                write!(
+                    f,
+                    "export metadata for `{name}` in `{module}` does not match its symbol"
+                )
             }
         }
     }
@@ -947,10 +952,7 @@ mod tests {
 
         assert_eq!(path.to_string(), "math::linear");
         assert_eq!(path.name(), "linear");
-        assert_eq!(
-            path.parent().expect("parent exists").to_string(),
-            "math"
-        );
+        assert_eq!(path.parent().expect("parent exists").to_string(), "math");
     }
 
     #[test]

@@ -91,8 +91,8 @@
 
 use std::collections::HashSet;
 
-use super::visitor::{AstVisitor, VisitControl};
 use super::super::{Node, NodeId};
+use super::visitor::{AstVisitor, VisitControl};
 
 /// Determines whether traversal may be cancelled.
 ///
@@ -271,10 +271,7 @@ pub trait AstNodeProvider {
     fn node<'a>(&'a self, node_id: NodeId) -> Result<&'a Node, Self::Error>;
 
     /// Returns the node's children in canonical traversal order.
-    fn children<'a>(
-        &'a self,
-        node_id: NodeId,
-    ) -> Result<Self::Children<'a>, Self::Error>;
+    fn children<'a>(&'a self, node_id: NodeId) -> Result<Self::Children<'a>, Self::Error>;
 }
 
 /// A generic fold over the canonical Zamani AST.
@@ -339,10 +336,7 @@ where
 
                 if let Some(limit) = options.max_depth {
                     if depth > limit {
-                        return Err(FoldError::DepthLimitExceeded {
-                            depth,
-                            limit,
-                        });
+                        return Err(FoldError::DepthLimitExceeded { depth, limit });
                     }
                 }
 
@@ -356,23 +350,16 @@ where
                     return Err(FoldError::CycleDetected { node_id });
                 }
 
-                let node = provider
-                    .node(node_id)
-                    .map_err(FoldError::Provider)?;
+                let node = provider.node(node_id).map_err(FoldError::Provider)?;
 
                 report.visited_nodes = report
                     .visited_nodes
                     .checked_add(1)
-                    .ok_or(FoldError::NodeLimitExceeded {
-                        limit: usize::MAX,
-                    })?;
+                    .ok_or(FoldError::NodeLimitExceeded { limit: usize::MAX })?;
 
                 report.maximum_depth = report.maximum_depth.max(depth);
 
-                match folder
-                    .enter(node)
-                    .map_err(FoldError::Visitor)?
-                {
+                match folder.enter(node).map_err(FoldError::Visitor)? {
                     VisitControl::Continue => {
                         // Leave is deliberately scheduled before Children so
                         // the stack executes:
@@ -386,14 +373,9 @@ where
                         //
                         // This provides deterministic balanced traversal for
                         // nodes whose child traversal completes normally.
-                        stack.push(Frame::Leave {
-                            node_id,
-                            node,
-                        });
+                        stack.push(Frame::Leave { node_id, node });
 
-                        let children = provider
-                            .children(node_id)
-                            .map_err(FoldError::Provider)?;
+                        let children = provider.children(node_id).map_err(FoldError::Provider)?;
 
                         stack.push(Frame::Children {
                             node_id,
@@ -406,9 +388,7 @@ where
                         // A skipped node has still been entered, therefore its
                         // leave callback is invoked immediately to preserve
                         // enter/leave pairing.
-                        folder
-                            .leave(node)
-                            .map_err(FoldError::Visitor)?;
+                        folder.leave(node).map_err(FoldError::Visitor)?;
 
                         active_path.remove(&node_id);
                     }
@@ -417,9 +397,7 @@ where
                         // Stop is treated as a completed visit of the current
                         // node. This preserves the visitor's enter/leave
                         // contract without descending further.
-                        folder
-                            .leave(node)
-                            .map_err(FoldError::Visitor)?;
+                        folder.leave(node).map_err(FoldError::Visitor)?;
 
                         active_path.remove(&node_id);
                         report.stopped_early = true;
@@ -450,16 +428,13 @@ where
                             children,
                         });
 
-                        let child_depth = depth
-                            .checked_add(1)
-                            .ok_or_else(|| {
-                                FoldError::DepthLimitExceeded {
+                        let child_depth =
+                            depth
+                                .checked_add(1)
+                                .ok_or_else(|| FoldError::DepthLimitExceeded {
                                     depth: usize::MAX,
-                                    limit: options
-                                        .max_depth
-                                        .unwrap_or(usize::MAX),
-                                }
-                            })?;
+                                    limit: options.max_depth.unwrap_or(usize::MAX),
+                                })?;
 
                         stack.push(Frame::Enter {
                             node_id: child_id,
@@ -475,9 +450,7 @@ where
             }
 
             Frame::Leave { node_id, node } => {
-                folder
-                    .leave(node)
-                    .map_err(FoldError::Visitor)?;
+                folder.leave(node).map_err(FoldError::Visitor)?;
 
                 active_path.remove(&node_id);
             }

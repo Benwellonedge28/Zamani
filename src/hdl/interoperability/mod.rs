@@ -186,70 +186,34 @@ pub mod vhdl;
 
 /// Export source or invoke an explicitly selected translation backend.
 pub use export::{
-    export_source,
-    export_with_backend,
-    ExportConfig,
-    ExportError,
-    ExportReport,
-    HdlExportBackend,
+    export_source, export_with_backend, ExportConfig, ExportError, ExportReport, HdlExportBackend,
     HdlSourceFormat,
 };
 
 /// Import and structurally inspect Verilog or SystemVerilog source.
 pub use import::{
-    scan_imported_source,
-    HdlImportReport,
-    ImportConfig,
-    ImportDiagnostic,
-    ImportDiagnosticCode,
-    ImportDialect,
-    ImportError,
-    ImportSeverity,
-    ImportedDesignUnit,
+    scan_imported_source, HdlImportReport, ImportConfig, ImportDiagnostic, ImportDiagnosticCode,
+    ImportDialect, ImportError, ImportSeverity, ImportSourceRange, ImportedDesignUnit,
     ImportedUnitKind,
-    ImportSourceRange,
 };
 
 /// Scan Verilog source for structural module boundaries.
 pub use verilog::{
-    scan_verilog,
-    VerilogDiagnostic,
-    VerilogDiagnosticCode,
-    VerilogDialect,
-    VerilogDocument,
-    VerilogError,
-    VerilogModuleBoundary,
-    VerilogScanConfig,
-    VerilogSeverity,
-    VerilogSourceRange,
+    scan_verilog, VerilogDiagnostic, VerilogDiagnosticCode, VerilogDialect, VerilogDocument,
+    VerilogError, VerilogModuleBoundary, VerilogScanConfig, VerilogSeverity, VerilogSourceRange,
 };
 
 /// Scan SystemVerilog source for structural design-unit boundaries.
 pub use system_verilog::{
-    scan_system_verilog,
-    SystemVerilogDiagnostic,
-    SystemVerilogDiagnosticCode,
-    SystemVerilogDocument,
-    SystemVerilogError,
-    SystemVerilogScanConfig,
-    SystemVerilogSeverity,
-    SystemVerilogSourceRange,
-    SystemVerilogUnitBoundary,
-    SystemVerilogUnitKind,
+    scan_system_verilog, SystemVerilogDiagnostic, SystemVerilogDiagnosticCode,
+    SystemVerilogDocument, SystemVerilogError, SystemVerilogScanConfig, SystemVerilogSeverity,
+    SystemVerilogSourceRange, SystemVerilogUnitBoundary, SystemVerilogUnitKind,
 };
 
 /// Scan VHDL source for structural design-unit boundaries.
 pub use vhdl::{
-    scan_vhdl,
-    VhdlDiagnostic,
-    VhdlDiagnosticCode,
-    VhdlDesignUnit,
-    VhdlDocument,
-    VhdlError,
-    VhdlScanConfig,
-    VhdlSeverity,
-    VhdlSourceRange,
-    VhdlUnitKind,
+    scan_vhdl, VhdlDesignUnit, VhdlDiagnostic, VhdlDiagnosticCode, VhdlDocument, VhdlError,
+    VhdlScanConfig, VhdlSeverity, VhdlSourceRange, VhdlUnitKind,
 };
 
 // -----------------------------------------------------------------------------
@@ -257,8 +221,7 @@ pub use vhdl::{
 // -----------------------------------------------------------------------------
 
 /// Stable architectural name of the HDL interoperability API.
-pub const HDL_INTEROPERABILITY_MODULE_NAME: &str =
-    "zamani.hdl.interoperability";
+pub const HDL_INTEROPERABILITY_MODULE_NAME: &str = "zamani.hdl.interoperability";
 
 /// Schema version of this public aggregation contract.
 ///
@@ -288,21 +251,14 @@ mod tests {
 
     #[test]
     fn module_identity_and_schema_are_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.hdl.interoperability"
-        );
-        assert_eq!(
-            schema_version(),
-            HDL_INTEROPERABILITY_SCHEMA_VERSION
-        );
+        assert_eq!(module_name(), "zamani.hdl.interoperability");
+        assert_eq!(schema_version(), HDL_INTEROPERABILITY_SCHEMA_VERSION);
         assert!(schema_version() > 0);
     }
 
     #[test]
     fn same_format_export_preserves_source_exactly() {
-        let source =
-            "module top;\r\n  // retain formatting\r\nendmodule\r\n";
+        let source = "module top;\r\n  // retain formatting\r\nendmodule\r\n";
         let mut output = Vec::new();
 
         let report = export_source(
@@ -324,11 +280,8 @@ mod tests {
     fn verilog_scanner_is_available_through_the_facade() {
         let source = "module top; endmodule";
 
-        let document = scan_verilog(
-            source,
-            &VerilogScanConfig::default(),
-        )
-        .expect("the structural scan should complete");
+        let document = scan_verilog(source, &VerilogScanConfig::default())
+            .expect("the structural scan should complete");
 
         assert!(!document.has_structural_errors());
     }
@@ -337,11 +290,8 @@ mod tests {
     fn system_verilog_scanner_is_available_through_the_facade() {
         let source = "module top; endmodule";
 
-        let document = scan_system_verilog(
-            source,
-            &SystemVerilogScanConfig::unbounded(),
-        )
-        .expect("the structural scan should complete");
+        let document = scan_system_verilog(source, &SystemVerilogScanConfig::unbounded())
+            .expect("the structural scan should complete");
 
         assert!(!document.has_structural_errors());
     }
@@ -350,11 +300,8 @@ mod tests {
     fn vhdl_scanner_is_available_through_the_facade() {
         let source = "entity top is end entity top;";
 
-        let document = scan_vhdl(
-            source,
-            &VhdlScanConfig::default(),
-        )
-        .expect("the structural scan should complete");
+        let document = scan_vhdl(source, &VhdlScanConfig::default())
+            .expect("the structural scan should complete");
 
         assert!(!document.has_structural_errors());
     }
@@ -362,16 +309,10 @@ mod tests {
     #[test]
     fn import_facade_preserves_explicit_dialect_selection() {
         let source = "module top; endmodule";
-        let config = ImportConfig::unbounded(
-            ImportDialect::Verilog,
-        );
+        let config = ImportConfig::unbounded(ImportDialect::Verilog);
 
-        let report = scan_imported_source(
-            "top.v",
-            source,
-            &config,
-        )
-        .expect("the import scan should complete");
+        let report = scan_imported_source("top.v", source, &config)
+            .expect("the import scan should complete");
 
         assert!(!report.has_errors());
         assert!(report.all_discovered_units_are_closed());

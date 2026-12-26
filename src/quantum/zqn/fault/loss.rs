@@ -457,22 +457,11 @@
 
 use core::fmt;
 
-use crate::quantum::ir::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnResult,
-};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnResult};
 use crate::quantum::zqn::core::ids::FaultId;
 use crate::quantum::zqn::fault::fault::{
-    Fault,
-    FaultClassification,
-    FaultEffect,
-    FaultLocation,
-    FaultOperationId,
-    FaultTiming,
+    Fault, FaultClassification, FaultEffect, FaultLocation, FaultOperationId, FaultTiming,
 };
 
 // ============================================================================
@@ -515,16 +504,8 @@ impl LossFault {
     /// The supplied [`FaultId`] is caller-owned identity.
     ///
     /// This function does not allocate or register the ID globally.
-    pub fn new(
-        id: FaultId,
-        location: FaultLocation,
-    ) -> ZqnResult<Self> {
-        let fault = Fault::new(
-            id,
-            FaultClassification::Loss,
-            location,
-            FaultEffect::Loss,
-        )?;
+    pub fn new(id: FaultId, location: FaultLocation) -> ZqnResult<Self> {
+        let fault = Fault::new(id, FaultClassification::Loss, location, FaultEffect::Loss)?;
 
         Self::from_fault(fault)
     }
@@ -673,9 +654,7 @@ impl LossFault {
 
     /// Returns the optional annotation.
     #[must_use]
-    pub fn annotation(
-        &self,
-    ) -> Option<&crate::quantum::zqn::fault::fault::FaultAnnotation> {
+    pub fn annotation(&self) -> Option<&crate::quantum::zqn::fault::fault::FaultAnnotation> {
         self.fault.annotation()
     }
 
@@ -784,10 +763,7 @@ impl LossFault {
     /// Returns whether this loss is associated with an external resource.
     #[must_use]
     pub fn is_external_resource_loss(&self) -> bool {
-        matches!(
-            self.location(),
-            FaultLocation::ExternalResource(_)
-        )
+        matches!(self.location(), FaultLocation::ExternalResource(_))
     }
 }
 
@@ -808,16 +784,8 @@ impl From<LossFault> for Fault {
 }
 
 impl fmt::Display for LossFault {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "loss-fault:{}@{}",
-            self.id(),
-            self.location()
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "loss-fault:{}@{}", self.id(), self.location())
     }
 }
 
@@ -829,38 +797,23 @@ impl fmt::Display for LossFault {
 ///
 /// This helper exists only as ergonomic integration glue. It does not define
 /// another qubit identity type.
-pub fn logical_qubit_loss(
-    id: FaultId,
-    qubit: QubitId,
-) -> ZqnResult<LossFault> {
-    LossFault::new(
-        id,
-        FaultLocation::logical_qubit(qubit),
-    )
+pub fn logical_qubit_loss(id: FaultId, qubit: QubitId) -> ZqnResult<LossFault> {
+    LossFault::new(id, FaultLocation::logical_qubit(qubit))
 }
 
 /// Creates a physical-qubit loss using the canonical Quantum IR identity.
 ///
 /// The physical identifier is the canonical
 /// `crate::quantum::ir::qubit::PhysicalQubitId`.
-pub fn physical_qubit_loss(
-    id: FaultId,
-    qubit: PhysicalQubitId,
-) -> ZqnResult<LossFault> {
-    LossFault::new(
-        id,
-        FaultLocation::physical_qubit(qubit),
-    )
+pub fn physical_qubit_loss(id: FaultId, qubit: PhysicalQubitId) -> ZqnResult<LossFault> {
+    LossFault::new(id, FaultLocation::physical_qubit(qubit))
 }
 
 /// Creates a loss for an arbitrary canonical ZQN fault location.
 ///
 /// This is the preferred generic constructor when the resource is not
 /// necessarily a qubit.
-pub fn resource_loss(
-    id: FaultId,
-    location: FaultLocation,
-) -> ZqnResult<LossFault> {
+pub fn resource_loss(id: FaultId, location: FaultLocation) -> ZqnResult<LossFault> {
     LossFault::new(id, location)
 }
 
@@ -876,29 +829,22 @@ pub fn resource_loss(
 /// cross a specialized integration boundary unnoticed.
 #[must_use]
 pub fn is_loss_fault(fault: &Fault) -> bool {
-    fault.classification() == &FaultClassification::Loss
-        && fault.effect() == &FaultEffect::Loss
+    fault.classification() == &FaultClassification::Loss && fault.effect() == &FaultEffect::Loss
 }
 
 /// Validates that a canonical fault can be viewed as a `LossFault`.
 ///
 /// Unlike `is_loss_fault`, this function returns an explicit error describing
 /// the failed semantic boundary.
-pub fn validate_loss_fault(
-    fault: &Fault,
-) -> ZqnResult<()> {
+pub fn validate_loss_fault(fault: &Fault) -> ZqnResult<()> {
     fault.validate()?;
 
     if fault.classification() != &FaultClassification::Loss {
-        return Err(ZqnError::invalid_fault(
-            "fault classification is not loss",
-        ));
+        return Err(ZqnError::invalid_fault("fault classification is not loss"));
     }
 
     if fault.effect() != &FaultEffect::Loss {
-        return Err(ZqnError::invalid_fault(
-            "fault effect is not loss",
-        ));
+        return Err(ZqnError::invalid_fault("fault effect is not loss"));
     }
 
     Ok(())
@@ -918,24 +864,12 @@ mod tests {
 
     #[test]
     fn creates_logical_qubit_loss() {
-        let fault = logical_qubit_loss(
-            fault_id(1),
-            QubitId::new(7),
-        )
-        .expect("logical loss should be valid");
+        let fault =
+            logical_qubit_loss(fault_id(1), QubitId::new(7)).expect("logical loss should be valid");
 
-        assert_eq!(
-            fault.classification(),
-            FaultClassification::Loss
-        );
-        assert_eq!(
-            fault.effect(),
-            FaultEffect::Loss
-        );
-        assert_eq!(
-            fault.logical_qubit(),
-            Some(QubitId::new(7))
-        );
+        assert_eq!(fault.classification(), FaultClassification::Loss);
+        assert_eq!(fault.effect(), FaultEffect::Loss);
+        assert_eq!(fault.logical_qubit(), Some(QubitId::new(7)));
         assert!(fault.is_logical_qubit_loss());
         assert!(!fault.is_physical_qubit_loss());
         assert!(fault.validate().is_ok());
@@ -943,24 +877,12 @@ mod tests {
 
     #[test]
     fn creates_physical_qubit_loss() {
-        let fault = physical_qubit_loss(
-            fault_id(2),
-            PhysicalQubitId::new(13),
-        )
-        .expect("physical loss should be valid");
+        let fault = physical_qubit_loss(fault_id(2), PhysicalQubitId::new(13))
+            .expect("physical loss should be valid");
 
-        assert_eq!(
-            fault.classification(),
-            FaultClassification::Loss
-        );
-        assert_eq!(
-            fault.effect(),
-            FaultEffect::Loss
-        );
-        assert_eq!(
-            fault.physical_qubit(),
-            Some(PhysicalQubitId::new(13))
-        );
+        assert_eq!(fault.classification(), FaultClassification::Loss);
+        assert_eq!(fault.effect(), FaultEffect::Loss);
+        assert_eq!(fault.physical_qubit(), Some(PhysicalQubitId::new(13)));
         assert!(fault.is_physical_qubit_loss());
         assert!(!fault.is_logical_qubit_loss());
         assert!(fault.validate().is_ok());
@@ -968,11 +890,8 @@ mod tests {
 
     #[test]
     fn creates_generic_resource_loss() {
-        let fault = resource_loss(
-            fault_id(3),
-            FaultLocation::zqn_resource(42),
-        )
-        .expect("ZQN resource loss should be valid");
+        let fault = resource_loss(fault_id(3), FaultLocation::zqn_resource(42))
+            .expect("ZQN resource loss should be valid");
 
         assert!(fault.is_zqn_resource_loss());
         assert!(!fault.is_direct_qubit_loss());
@@ -981,11 +900,8 @@ mod tests {
 
     #[test]
     fn creates_external_resource_loss() {
-        let fault = resource_loss(
-            fault_id(4),
-            FaultLocation::external_resource(99),
-        )
-        .expect("external resource loss should be valid");
+        let fault = resource_loss(fault_id(4), FaultLocation::external_resource(99))
+            .expect("external resource loss should be valid");
 
         assert!(fault.is_external_resource_loss());
         assert!(fault.validate().is_ok());
@@ -994,22 +910,12 @@ mod tests {
     #[test]
     fn creates_composite_loss_without_fixed_arity() {
         let location = FaultLocation::Composite(vec![
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(7),
-            ),
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(31),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(7)),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(31)),
         ]);
 
-        let fault = LossFault::new(
-            fault_id(5),
-            location,
-        )
-        .expect("composite loss should be valid");
+        let fault = LossFault::new(fault_id(5), location).expect("composite loss should be valid");
 
         assert!(fault.is_composite_loss());
         assert!(fault.validate().is_ok());
@@ -1020,9 +926,7 @@ mod tests {
         let fault = Fault::new(
             fault_id(6),
             FaultClassification::Gate,
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
             FaultEffect::Loss,
         )
         .expect("canonical fault should be structurally valid");
@@ -1036,9 +940,7 @@ mod tests {
         let fault = Fault::new(
             fault_id(7),
             FaultClassification::Loss,
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
             FaultEffect::Erasure,
         )
         .expect("canonical fault should be structurally valid");
@@ -1052,9 +954,7 @@ mod tests {
         let fault = Fault::new(
             fault_id(8),
             FaultClassification::Gate,
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
             FaultEffect::Erasure,
         )
         .expect("canonical fault should be structurally valid");
@@ -1065,14 +965,11 @@ mod tests {
 
     #[test]
     fn preserves_timing() {
-        let timing = FaultTiming::interval(100, 250)
-            .expect("valid interval");
+        let timing = FaultTiming::interval(100, 250).expect("valid interval");
 
         let fault = LossFault::with_timing(
             fault_id(9),
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(4),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(4)),
             timing,
         )
         .expect("timed loss should be valid");
@@ -1088,17 +985,12 @@ mod tests {
 
         let fault = LossFault::with_operation(
             fault_id(10),
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(4),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(4)),
             operation,
         )
         .expect("operation-associated loss should be valid");
 
-        assert_eq!(
-            fault.operation(),
-            Some(operation)
-        );
+        assert_eq!(fault.operation(), Some(operation));
         assert!(fault.is_operation_associated());
         assert!(fault.validate().is_ok());
     }
@@ -1107,9 +999,7 @@ mod tests {
     fn round_trip_to_canonical_fault_preserves_semantics() {
         let original = LossFault::new(
             fault_id(11),
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(8),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(8)),
         )
         .expect("loss should be valid");
 
@@ -1117,32 +1007,20 @@ mod tests {
 
         assert!(is_loss_fault(&canonical));
 
-        let restored = LossFault::from_fault(canonical)
-            .expect("canonical loss should restore");
+        let restored = LossFault::from_fault(canonical).expect("canonical loss should restore");
 
         assert_eq!(original, restored);
     }
 
     #[test]
     fn as_ref_exposes_canonical_fault() {
-        let loss = LossFault::new(
-            fault_id(12),
-            FaultLocation::logical_qubit(
-                QubitId::new(2),
-            ),
-        )
-        .expect("loss should be valid");
+        let loss = LossFault::new(fault_id(12), FaultLocation::logical_qubit(QubitId::new(2)))
+            .expect("loss should be valid");
 
         let fault: &Fault = loss.as_ref();
 
-        assert_eq!(
-            fault.classification(),
-            &FaultClassification::Loss
-        );
-        assert_eq!(
-            fault.effect(),
-            &FaultEffect::Loss
-        );
+        assert_eq!(fault.classification(), &FaultClassification::Loss);
+        assert_eq!(fault.effect(), &FaultEffect::Loss);
     }
 
     #[test]
@@ -1150,9 +1028,7 @@ mod tests {
         let classification_only = Fault::new(
             fault_id(13),
             FaultClassification::Loss,
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
             FaultEffect::Erasure,
         )
         .expect("canonical fault should be structurally valid");
@@ -1160,9 +1036,7 @@ mod tests {
         let effect_only = Fault::new(
             fault_id(14),
             FaultClassification::Gate,
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
             FaultEffect::Loss,
         )
         .expect("canonical fault should be structurally valid");
@@ -1177,16 +1051,11 @@ mod tests {
         // The loss abstraction does not impose a machine-size limit.
         let logical = LossFault::new(
             fault_id(u64::MAX),
-            FaultLocation::logical_qubit(
-                QubitId::new(usize::MAX),
-            ),
+            FaultLocation::logical_qubit(QubitId::new(usize::MAX)),
         )
         .expect("identifier value itself is not a semantic machine-size limit");
 
-        assert_eq!(
-            logical.logical_qubit(),
-            Some(QubitId::new(usize::MAX))
-        );
+        assert_eq!(logical.logical_qubit(), Some(QubitId::new(usize::MAX)));
         assert!(logical.validate().is_ok());
     }
 
@@ -1194,43 +1063,27 @@ mod tests {
     fn display_is_deterministic() {
         let loss = LossFault::new(
             fault_id(15),
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(21),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(21)),
         )
         .expect("loss should be valid");
 
-        assert_eq!(
-            loss.to_string(),
-            "loss-fault:fault:15@p21"
-        );
+        assert_eq!(loss.to_string(), "loss-fault:fault:15@p21");
     }
 
     #[test]
     fn category_is_stable() {
-        assert_eq!(
-            LossFault::category(),
-            "loss"
-        );
+        assert_eq!(LossFault::category(), "loss");
     }
 
     #[test]
     fn loss_is_not_erasure() {
         let loss = LossFault::new(
             fault_id(16),
-            FaultLocation::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(1)),
         )
         .expect("loss should be valid");
 
-        assert_eq!(
-            loss.effect(),
-            FaultEffect::Loss
-        );
-        assert_ne!(
-            loss.effect(),
-            FaultEffect::Erasure
-        );
+        assert_eq!(loss.effect(), FaultEffect::Loss);
+        assert_ne!(loss.effect(), FaultEffect::Erasure);
     }
 }

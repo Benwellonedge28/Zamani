@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Structured semantic diagnostics for the native Zamani frontend.
@@ -486,11 +485,7 @@ pub struct FixIt {
 impl FixIt {
     /// Construct a fix-it from an ordered set of edits.
     #[must_use]
-    pub fn new(
-        title: impl Into<String>,
-        edits: Vec<FixItEdit>,
-        is_safe: bool,
-    ) -> Self {
+    pub fn new(title: impl Into<String>, edits: Vec<FixItEdit>, is_safe: bool) -> Self {
         Self {
             title: title.into(),
             edits,
@@ -681,11 +676,7 @@ impl Diagnostic {
 
     /// Attach a secondary source label.
     #[must_use]
-    pub fn with_label(
-        mut self,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn with_label(mut self, span: Span, message: impl Into<String>) -> Self {
         self.labels.push(DiagnosticLabel::new(span, message));
         self
     }
@@ -713,10 +704,7 @@ impl Diagnostic {
 
     /// Set the producer's recovery assessment.
     #[must_use]
-    pub const fn with_recovery(
-        mut self,
-        recovery: RecoveryClassification,
-    ) -> Self {
+    pub const fn with_recovery(mut self, recovery: RecoveryClassification) -> Self {
         self.recovery = recovery;
         self
     }
@@ -737,11 +725,7 @@ impl Diagnostic {
 
     /// Insert an already structured metadata value.
     #[must_use]
-    pub fn with_metadata_value(
-        mut self,
-        key: impl Into<String>,
-        value: DiagnosticValue,
-    ) -> Self {
+    pub fn with_metadata_value(mut self, key: impl Into<String>, value: DiagnosticValue) -> Self {
         self.metadata.insert(key.into(), value);
         self
     }
@@ -784,13 +768,9 @@ fn diagnostic_ordering_key(
     &DiagnosticCategory,
     &str,
 ) {
-    let source_location = diagnostic.primary_span.map(|span| {
-        (
-            span.source().as_raw(),
-            span.start_raw(),
-            span.end_raw(),
-        )
-    });
+    let source_location = diagnostic
+        .primary_span
+        .map(|span| (span.source().as_raw(), span.start_raw(), span.end_raw()));
 
     (
         source_location,
@@ -837,13 +817,7 @@ pub fn deduplicate_diagnostics(diagnostics: &mut Vec<Diagnostic>) {
 
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}[{}]: {}",
-            self.severity,
-            self.code,
-            self.message
-        )?;
+        write!(f, "{}[{}]: {}", self.severity, self.code, self.message)?;
 
         if let Some(help) = &self.help {
             write!(f, "\n  help: {help}")?;
@@ -870,8 +844,8 @@ mod tests {
     use super::*;
 
     fn span(start: u64, end: u64) -> Span {
-        use crate::frontend::ast::node::source::span::SourceOffset;
         use crate::frontend::ast::node::source::source_id::SourceId;
+        use crate::frontend::ast::node::source::span::SourceOffset;
 
         Span::new(
             SourceId::from_raw(1),
@@ -880,11 +854,7 @@ mod tests {
         )
     }
 
-    fn diagnostic(
-        code: &str,
-        severity: DiagnosticSeverity,
-        location: Option<Span>,
-    ) -> Diagnostic {
+    fn diagnostic(code: &str, severity: DiagnosticSeverity, location: Option<Span>) -> Diagnostic {
         Diagnostic::new(
             code,
             DiagnosticPhase::TypeAnalysis,

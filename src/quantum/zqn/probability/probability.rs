@@ -505,9 +505,7 @@ impl Probability {
         let product = self.0 * other.0;
 
         debug_assert!(
-            product.is_finite()
-                && product >= MIN_PROBABILITY
-                && product <= MAX_PROBABILITY
+            product.is_finite() && product >= MIN_PROBABILITY && product <= MAX_PROBABILITY
         );
 
         Self(product)
@@ -598,10 +596,7 @@ impl Probability {
     /// denominator must be non-zero.
     ///
     /// The resulting ratio must be in `[0, 1]`.
-    pub fn from_ratio(
-        numerator: u64,
-        denominator: u64,
-    ) -> Result<Self, ProbabilityError> {
+    pub fn from_ratio(numerator: u64, denominator: u64) -> Result<Self, ProbabilityError> {
         if denominator == 0 {
             return Err(ProbabilityError::ZeroDenominator);
         }
@@ -624,10 +619,7 @@ impl Probability {
     /// Attempts to create a probability from a signed integer ratio.
     ///
     /// Negative values are rejected rather than interpreted as magnitudes.
-    pub fn from_signed_ratio(
-        numerator: i128,
-        denominator: i128,
-    ) -> Result<Self, ProbabilityError> {
+    pub fn from_signed_ratio(numerator: i128, denominator: i128) -> Result<Self, ProbabilityError> {
         if denominator == 0 {
             return Err(ProbabilityError::ZeroDenominator);
         }
@@ -668,11 +660,7 @@ impl Probability {
     ///
     /// This method is intended for numerical comparisons, not semantic
     /// equality. `PartialEq` remains exact equality.
-    pub fn approx_eq(
-        self,
-        other: Self,
-        tolerance: f64,
-    ) -> Result<bool, ProbabilityError> {
+    pub fn approx_eq(self, other: Self, tolerance: f64) -> Result<bool, ProbabilityError> {
         validate_tolerance(tolerance)?;
 
         Ok((self.0 - other.0).abs() <= tolerance)
@@ -849,10 +837,7 @@ impl fmt::Display for ProbabilityError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFinite { value } => {
-                write!(
-                    formatter,
-                    "probability must be finite; received {value:?}"
-                )
+                write!(formatter, "probability must be finite; received {value:?}")
             }
 
             Self::OutOfRange { value } => {
@@ -998,9 +983,7 @@ mod tests {
     fn nan_is_rejected() {
         assert_eq!(
             Probability::new(f64::NAN),
-            Err(ProbabilityError::NonFinite {
-                value: f64::NAN
-            })
+            Err(ProbabilityError::NonFinite { value: f64::NAN })
         );
     }
 
@@ -1154,10 +1137,7 @@ mod tests {
         let numerator = Probability::new(0.25).unwrap();
         let denominator = Probability::new(0.50).unwrap();
 
-        assert_eq!(
-            numerator.checked_div(denominator).unwrap().value(),
-            0.5
-        );
+        assert_eq!(numerator.checked_div(denominator).unwrap().value(), 0.5);
     }
 
     #[test]
@@ -1208,20 +1188,11 @@ mod tests {
 
     #[test]
     fn from_ratio_accepts_valid_ratio() {
-        assert_eq!(
-            Probability::from_ratio(1, 4).unwrap().value(),
-            0.25
-        );
+        assert_eq!(Probability::from_ratio(1, 4).unwrap().value(), 0.25);
 
-        assert_eq!(
-            Probability::from_ratio(3, 4).unwrap().value(),
-            0.75
-        );
+        assert_eq!(Probability::from_ratio(3, 4).unwrap().value(), 0.75);
 
-        assert_eq!(
-            Probability::from_ratio(1, 1).unwrap(),
-            Probability::ONE
-        );
+        assert_eq!(Probability::from_ratio(1, 1).unwrap(), Probability::ONE);
     }
 
     #[test]
@@ -1261,10 +1232,7 @@ mod tests {
 
     #[test]
     fn signed_ratio_accepts_valid_ratio() {
-        assert_eq!(
-            Probability::from_signed_ratio(1, 4).unwrap().value(),
-            0.25
-        );
+        assert_eq!(Probability::from_signed_ratio(1, 4).unwrap().value(), 0.25);
     }
 
     #[test]
@@ -1312,26 +1280,17 @@ mod tests {
         let probability = Probability::new(0.5).unwrap();
 
         assert!(matches!(
-            probability.approx_eq(
-                Probability::new(0.5).unwrap(),
-                f64::NAN
-            ),
+            probability.approx_eq(Probability::new(0.5).unwrap(), f64::NAN),
             Err(ProbabilityError::InvalidTolerance { .. })
         ));
 
         assert!(matches!(
-            probability.approx_eq(
-                Probability::new(0.5).unwrap(),
-                -1.0
-            ),
+            probability.approx_eq(Probability::new(0.5).unwrap(), -1.0),
             Err(ProbabilityError::InvalidTolerance { .. })
         ));
 
         assert!(matches!(
-            probability.approx_eq(
-                Probability::new(0.5).unwrap(),
-                f64::INFINITY
-            ),
+            probability.approx_eq(Probability::new(0.5).unwrap(), f64::INFINITY),
             Err(ProbabilityError::InvalidTolerance { .. })
         ));
     }
@@ -1361,20 +1320,14 @@ mod tests {
     fn parsing_nan_is_rejected() {
         let result = "NaN".parse::<Probability>();
 
-        assert!(matches!(
-            result,
-            Err(ProbabilityError::NonFinite { .. })
-        ));
+        assert!(matches!(result, Err(ProbabilityError::NonFinite { .. })));
     }
 
     #[test]
     fn parsing_infinity_is_rejected() {
         let result = "inf".parse::<Probability>();
 
-        assert!(matches!(
-            result,
-            Err(ProbabilityError::NonFinite { .. })
-        ));
+        assert!(matches!(result, Err(ProbabilityError::NonFinite { .. })));
     }
 
     #[test]
@@ -1475,9 +1428,7 @@ mod tests {
             ));
 
             for exponent in 0..=32 {
-                assert!(Probability::is_valid(
-                    probability.powi(exponent).value()
-                ));
+                assert!(Probability::is_valid(probability.powi(exponent).value()));
             }
         }
     }

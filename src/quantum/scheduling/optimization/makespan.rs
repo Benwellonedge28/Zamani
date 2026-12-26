@@ -385,9 +385,7 @@ impl fmt::Display for MakespanError {
                 )
             }
 
-            Self::DurationOverflow => {
-                formatter.write_str("makespan duration overflow")
-            }
+            Self::DurationOverflow => formatter.write_str("makespan duration overflow"),
 
             Self::InvalidLowerBound {
                 makespan,
@@ -449,10 +447,7 @@ impl Makespan {
     /// ```
     ///
     /// The result is valid when `end >= origin`.
-    pub fn between(
-        origin: TimePoint,
-        end: TimePoint,
-    ) -> Result<Self, MakespanError> {
+    pub fn between(origin: TimePoint, end: TimePoint) -> Result<Self, MakespanError> {
         origin
             .checked_duration_until(end)
             .map(Self::new)
@@ -462,10 +457,7 @@ impl Makespan {
     /// Calculates completion time from an origin and makespan.
     ///
     /// This operation is checked and therefore cannot silently wrap.
-    pub fn completion(
-        origin: TimePoint,
-        makespan: Self,
-    ) -> Result<TimePoint, MakespanError> {
+    pub fn completion(origin: TimePoint, makespan: Self) -> Result<TimePoint, MakespanError> {
         origin
             .checked_add(makespan.duration())
             .ok_or(MakespanError::TimeOverflow {
@@ -560,10 +552,7 @@ pub struct ScheduleHorizon {
 
 impl ScheduleHorizon {
     /// Creates a validated schedule horizon.
-    pub fn new(
-        origin: TimePoint,
-        end: TimePoint,
-    ) -> Result<Self, MakespanError> {
+    pub fn new(origin: TimePoint, end: TimePoint) -> Result<Self, MakespanError> {
         if end < origin {
             return Err(MakespanError::EndBeforeOrigin { origin, end });
         }
@@ -639,10 +628,7 @@ impl MakespanLowerBound {
     }
 
     /// Validates this lower bound against an actual makespan.
-    pub fn validate_against(
-        self,
-        makespan: Makespan,
-    ) -> Result<(), MakespanError> {
+    pub fn validate_against(self, makespan: Makespan) -> Result<(), MakespanError> {
         if self.duration() > makespan.duration() {
             return Err(MakespanError::InvalidLowerBound {
                 makespan: makespan.duration(),
@@ -727,11 +713,7 @@ impl MakespanEvaluation {
     #[must_use]
     pub fn optimality_gap(self) -> Option<Duration> {
         self.lower_bound
-            .and_then(|lower_bound| {
-                self.makespan
-                    .duration()
-                    .checked_sub(lower_bound.duration())
-            })
+            .and_then(|lower_bound| self.makespan.duration().checked_sub(lower_bound.duration()))
     }
 
     /// Returns whether the supplied lower bound is exactly attained.
@@ -837,11 +819,7 @@ impl MakespanObjective {
 
     /// Compares two candidates under minimization semantics.
     #[must_use]
-    pub const fn compare(
-        self,
-        candidate: Makespan,
-        incumbent: Makespan,
-    ) -> Ordering {
+    pub const fn compare(self, candidate: Makespan, incumbent: Makespan) -> Ordering {
         if candidate.duration().value() < incumbent.duration().value() {
             Ordering::Less
         } else if candidate.duration().value() > incumbent.duration().value() {
@@ -856,11 +834,7 @@ impl MakespanObjective {
     /// Equal candidates resolve to the incumbent. This is intentional:
     /// makespan alone does not define a secondary tie-break.
     #[must_use]
-    pub const fn better(
-        self,
-        candidate: Makespan,
-        incumbent: Makespan,
-    ) -> Makespan {
+    pub const fn better(self, candidate: Makespan, incumbent: Makespan) -> Makespan {
         if candidate.duration().value() < incumbent.duration().value() {
             candidate
         } else {
@@ -870,11 +844,7 @@ impl MakespanObjective {
 
     /// Returns whether a candidate improves the incumbent.
     #[must_use]
-    pub const fn improves(
-        self,
-        candidate: Makespan,
-        incumbent: Makespan,
-    ) -> bool {
+    pub const fn improves(self, candidate: Makespan, incumbent: Makespan) -> bool {
         candidate.duration().value() < incumbent.duration().value()
     }
 }
@@ -888,20 +858,14 @@ impl MakespanObjective {
 ///
 /// This is the preferred helper when the caller already has a verified
 /// schedule horizon.
-pub fn calculate(
-    origin: TimePoint,
-    end: TimePoint,
-) -> Result<Makespan, MakespanError> {
+pub fn calculate(origin: TimePoint, end: TimePoint) -> Result<Makespan, MakespanError> {
     Makespan::between(origin, end)
 }
 
 /// Computes a completion time from an origin and duration.
 ///
 /// This is useful to planners when extending a schedule horizon.
-pub fn completion_time(
-    origin: TimePoint,
-    duration: Duration,
-) -> Result<TimePoint, MakespanError> {
+pub fn completion_time(origin: TimePoint, duration: Duration) -> Result<TimePoint, MakespanError> {
     origin
         .checked_add(duration)
         .ok_or(MakespanError::TimeOverflow {
@@ -954,8 +918,7 @@ mod tests {
 
     #[test]
     fn zero_horizon_has_zero_makespan() {
-        let result = calculate(time(0), time(0))
-            .expect("equal origin and end must be valid");
+        let result = calculate(time(0), time(0)).expect("equal origin and end must be valid");
 
         assert!(result.is_zero());
         assert_eq!(result.duration(), duration(0));
@@ -963,8 +926,7 @@ mod tests {
 
     #[test]
     fn makespan_is_end_minus_origin() {
-        let result = calculate(time(25), time(100))
-            .expect("end after origin must be valid");
+        let result = calculate(time(25), time(100)).expect("end after origin must be valid");
 
         assert_eq!(result.duration(), duration(75));
     }
@@ -984,8 +946,8 @@ mod tests {
 
     #[test]
     fn completion_time_is_checked() {
-        let completion = completion_time(time(10), duration(20))
-            .expect("normal addition must succeed");
+        let completion =
+            completion_time(time(10), duration(20)).expect("normal addition must succeed");
 
         assert_eq!(completion, time(30));
     }
@@ -1006,10 +968,7 @@ mod tests {
         let incumbent = Makespan::new(duration(20));
 
         assert!(objective.improves(candidate, incumbent));
-        assert_eq!(
-            objective.better(candidate, incumbent),
-            candidate
-        );
+        assert_eq!(objective.better(candidate, incumbent), candidate);
     }
 
     #[test]
@@ -1020,10 +979,7 @@ mod tests {
         let incumbent = Makespan::new(duration(20));
 
         assert!(!objective.improves(candidate, incumbent));
-        assert_eq!(
-            objective.better(candidate, incumbent),
-            incumbent
-        );
+        assert_eq!(objective.better(candidate, incumbent), incumbent);
     }
 
     #[test]
@@ -1034,10 +990,7 @@ mod tests {
         let incumbent = Makespan::new(duration(20));
 
         assert!(!objective.improves(candidate, incumbent));
-        assert_eq!(
-            objective.better(candidate, incumbent),
-            incumbent
-        );
+        assert_eq!(objective.better(candidate, incumbent), incumbent);
     }
 
     #[test]
@@ -1045,10 +998,7 @@ mod tests {
         let candidate = Makespan::new(duration(75));
         let baseline = Makespan::new(duration(100));
 
-        assert_eq!(
-            candidate.improvement_over(baseline),
-            Some(duration(25))
-        );
+        assert_eq!(candidate.improvement_over(baseline), Some(duration(25)));
     }
 
     #[test]
@@ -1056,10 +1006,7 @@ mod tests {
         let candidate = Makespan::new(duration(100));
         let baseline = Makespan::new(duration(100));
 
-        assert_eq!(
-            candidate.improvement_over(baseline),
-            Some(duration(0))
-        );
+        assert_eq!(candidate.improvement_over(baseline), Some(duration(0)));
     }
 
     #[test]
@@ -1067,14 +1014,10 @@ mod tests {
         let makespan = Makespan::new(duration(100));
         let lower_bound = MakespanLowerBound::new(duration(75));
 
-        let evaluation =
-            MakespanEvaluation::with_lower_bound(makespan, lower_bound)
-                .expect("valid lower bound must be accepted");
+        let evaluation = MakespanEvaluation::with_lower_bound(makespan, lower_bound)
+            .expect("valid lower bound must be accepted");
 
-        assert_eq!(
-            evaluation.optimality_gap(),
-            Some(duration(25))
-        );
+        assert_eq!(evaluation.optimality_gap(), Some(duration(25)));
     }
 
     #[test]
@@ -1083,10 +1026,7 @@ mod tests {
         let lower_bound = MakespanLowerBound::new(duration(125));
 
         assert!(matches!(
-            MakespanEvaluation::with_lower_bound(
-                makespan,
-                lower_bound
-            ),
+            MakespanEvaluation::with_lower_bound(makespan, lower_bound),
             Err(MakespanError::InvalidLowerBound { .. })
         ));
     }
@@ -1096,14 +1036,10 @@ mod tests {
         let makespan = Makespan::new(duration(100));
         let lower_bound = MakespanLowerBound::new(duration(100));
 
-        let evaluation =
-            MakespanEvaluation::with_lower_bound(makespan, lower_bound)
-                .expect("equal lower bound must be valid");
+        let evaluation = MakespanEvaluation::with_lower_bound(makespan, lower_bound)
+            .expect("equal lower bound must be valid");
 
-        assert_eq!(
-            evaluation.optimality_gap(),
-            Some(duration(0))
-        );
+        assert_eq!(evaluation.optimality_gap(), Some(duration(0)));
         assert!(evaluation.reaches_lower_bound());
     }
 
@@ -1122,16 +1058,13 @@ mod tests {
         let candidate = MakespanScore::new(duration(40));
         let baseline = MakespanScore::new(duration(100));
 
-        assert_eq!(
-            candidate.improvement_over(baseline),
-            Some(duration(60))
-        );
+        assert_eq!(candidate.improvement_over(baseline), Some(duration(60)));
     }
 
     #[test]
     fn schedule_horizon_is_validated_once() {
-        let horizon = ScheduleHorizon::new(time(100), time(150))
-            .expect("valid horizon must be accepted");
+        let horizon =
+            ScheduleHorizon::new(time(100), time(150)).expect("valid horizon must be accepted");
 
         assert_eq!(horizon.origin(), time(100));
         assert_eq!(horizon.end(), time(150));

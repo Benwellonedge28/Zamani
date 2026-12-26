@@ -438,7 +438,7 @@ pub use quantum::waveform;
 /// Compatibility path for the canonical gate-oriented circuit model.
 ///
 /// The implementation is owned by `model::circuit`.
-pub use model::circuit as circuit;
+pub use model::circuit;
 
 // -----------------------------------------------------------------------------
 // Hashing compatibility alias
@@ -466,47 +466,23 @@ pub use hashing as hash;
 // -----------------------------------------------------------------------------
 
 pub use quantum::qubit::{
-    validate_qubits,
-    validate_unique_qubits,
-    PhysicalQubitId,
-    Qubit,
-    QubitError,
-    QubitId,
-    QubitRange,
-    QubitRangeError,
-    QubitRef,
-    QubitRegister,
-    QubitState,
+    validate_qubits, validate_unique_qubits, PhysicalQubitId, Qubit, QubitError, QubitId,
+    QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState,
 };
 
 // -----------------------------------------------------------------------------
 // Gate semantics
 // -----------------------------------------------------------------------------
 
-pub use quantum::gate::{
-    Gate,
-    GateError,
-    GateKind,
-    GateParameter,
-    GateResult,
-    OperandCount,
-};
+pub use quantum::gate::{Gate, GateError, GateKind, GateParameter, GateResult, OperandCount};
 
 // -----------------------------------------------------------------------------
 // Measurement semantics
 // -----------------------------------------------------------------------------
 
 pub use quantum::measurement::{
-    measure,
-    measure_x,
-    measure_y,
-    ClassicalBitId,
-    ClassicalRegister,
-    Measurement,
-    MeasurementBasis,
-    MeasurementError,
-    MeasurementGroup,
-    MeasurementMode,
+    measure, measure_x, measure_y, ClassicalBitId, ClassicalRegister, Measurement,
+    MeasurementBasis, MeasurementError, MeasurementGroup, MeasurementMode,
 };
 
 // -----------------------------------------------------------------------------
@@ -514,18 +490,8 @@ pub use quantum::measurement::{
 // -----------------------------------------------------------------------------
 
 pub use core::identity::{
-    BlockId,
-    CircuitId,
-    IrVersion,
-    ModuleId,
-    NamespaceId,
-    OperationId,
-    ParameterId,
-    ProgramId,
-    RegionId,
-    ResourceId,
-    SymbolId,
-    ValueId,
+    BlockId, CircuitId, IrVersion, ModuleId, NamespaceId, OperationId, ParameterId, ProgramId,
+    RegionId, ResourceId, SymbolId, ValueId,
 };
 
 // -----------------------------------------------------------------------------
@@ -538,10 +504,7 @@ pub use core::parameter::Parameter;
 // Core limits
 // -----------------------------------------------------------------------------
 
-pub use core::limits::{
-    LimitsError,
-    QuantumIrLimits,
-};
+pub use core::limits::{LimitsError, QuantumIrLimits};
 
 // -----------------------------------------------------------------------------
 // Canonical IR errors
@@ -550,20 +513,13 @@ pub use core::limits::{
 // The error module is owned by core. Root-level aliases are kept narrow and
 // intentionally avoid importing every internal diagnostic type.
 
-pub use core::errors::{
-    IrError,
-    IrResult,
-};
+pub use core::errors::{IrError, IrResult};
 
 // -----------------------------------------------------------------------------
 // Canonical circuit model
 // -----------------------------------------------------------------------------
 
-pub use model::circuit::{
-    CircuitError,
-    CircuitMetadata,
-    QuantumCircuit,
-};
+pub use model::circuit::{CircuitError, CircuitMetadata, QuantumCircuit};
 
 // -----------------------------------------------------------------------------
 // Universal program model
@@ -585,12 +541,8 @@ pub use model::ModelKind;
 // subsystem. Specialized analysis remains under `quantum::ir::analysis`.
 
 pub use analysis::{
-    analyze,
-    analyze_with_limits,
-    basic_statistics,
-    basic_statistics_with_limits,
-    BasicCircuitStatistics,
-    CircuitStatistics,
+    analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
+    BasicCircuitStatistics, CircuitStatistics,
 };
 
 // =============================================================================
@@ -612,51 +564,14 @@ pub use analysis::{
 /// hierarchy.
 pub mod prelude {
     pub use super::{
-        analyze,
-        analyze_with_limits,
-        basic_statistics,
-        basic_statistics_with_limits,
-        BasicCircuitStatistics,
-        CircuitError,
-        CircuitId,
-        CircuitMetadata,
-        CircuitStatistics,
-        ClassicalBitId,
-        ClassicalRegister,
-        Gate,
-        GateError,
-        GateKind,
-        GateParameter,
-        GateResult,
-        IrError,
-        IrResult,
-        IrVersion,
-        LimitsError,
-        Measurement,
-        MeasurementBasis,
-        MeasurementError,
-        MeasurementGroup,
-        MeasurementMode,
-        ModelKind,
-        OperandCount,
-        OperationId,
-        Parameter,
-        ParameterId,
-        PhysicalQubitId,
-        Qubit,
-        QubitError,
-        QubitId,
-        QubitRange,
-        QubitRangeError,
-        QubitRef,
-        QubitRegister,
-        QubitState,
-        QuantumCircuit,
-        QuantumIrLimits,
-        QuantumProgram,
-        RegionId,
-        SymbolId,
-        ValueId,
+        analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
+        BasicCircuitStatistics, CircuitError, CircuitId, CircuitMetadata, CircuitStatistics,
+        ClassicalBitId, ClassicalRegister, Gate, GateError, GateKind, GateParameter, GateResult,
+        IrError, IrResult, IrVersion, LimitsError, Measurement, MeasurementBasis, MeasurementError,
+        MeasurementGroup, MeasurementMode, ModelKind, OperandCount, OperationId, Parameter,
+        ParameterId, PhysicalQubitId, QuantumCircuit, QuantumIrLimits, QuantumProgram, Qubit,
+        QubitError, QubitId, QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState,
+        RegionId, SymbolId, ValueId,
     };
 }
 
@@ -728,23 +643,16 @@ mod tests {
 
     #[test]
     fn canonical_circuit_identity_is_preserved() {
-        fn accepts_canonical_circuit(
-            _: &crate::quantum::ir::model::circuit::QuantumCircuit,
-        ) {
-        }
+        fn accepts_canonical_circuit(_: &crate::quantum::ir::model::circuit::QuantumCircuit) {}
 
         let _ = accepts_canonical_circuit;
     }
 
     #[test]
     fn compatibility_circuit_path_is_the_same_type() {
-        fn accepts_canonical_circuit(
-            _: &crate::quantum::ir::model::circuit::QuantumCircuit,
-        ) {
-        }
+        fn accepts_canonical_circuit(_: &crate::quantum::ir::model::circuit::QuantumCircuit) {}
 
-        let _: fn(&crate::quantum::ir::circuit::QuantumCircuit) =
-            accepts_canonical_circuit;
+        let _: fn(&crate::quantum::ir::circuit::QuantumCircuit) = accepts_canonical_circuit;
     }
 
     #[test]
@@ -758,20 +666,14 @@ mod tests {
 
     #[test]
     fn root_parameter_is_the_canonical_parameter_type() {
-        fn accepts_canonical_parameter(
-            _: &crate::quantum::ir::core::parameter::Parameter,
-        ) {
-        }
+        fn accepts_canonical_parameter(_: &crate::quantum::ir::core::parameter::Parameter) {}
 
         let _ = accepts_canonical_parameter;
     }
 
     #[test]
     fn root_operation_identity_is_the_canonical_identity_type() {
-        fn accepts_canonical_operation_id(
-            _: crate::quantum::ir::core::identity::OperationId,
-        ) {
-        }
+        fn accepts_canonical_operation_id(_: crate::quantum::ir::core::identity::OperationId) {}
 
         let _ = accepts_canonical_operation_id;
     }

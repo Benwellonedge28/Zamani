@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -93,9 +92,7 @@ use crate::zuir::diagnostics::{
 use crate::zuir::errors::ZuirError;
 use crate::zuir::source_map::SourceSpan;
 
-use super::context::{
-    EntityKey, EntityKind, LoweringContext, LoweringNote,
-};
+use super::context::{EntityKey, EntityKind, LoweringContext, LoweringNote};
 
 /// Canonical fallback code used for lowering-context notes.
 ///
@@ -289,18 +286,14 @@ fn entity_kind_metadata(kind: &EntityKind) -> (&'static str, Option<&str>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::errors::{ZuirErrorKind};
+    use crate::zuir::errors::ZuirErrorKind;
     use crate::zuir::lowering::context::{
         EntityKey, EntityKind, LoweringContext, LoweringNote, LoweringPolicy,
     };
 
     fn sample_note() -> LoweringNote {
-        let entity = EntityKey::new(
-            EntityKind::Operation,
-            "test.source",
-            "operation-17",
-        )
-        .expect("valid entity key");
+        let entity = EntityKey::new(EntityKind::Operation, "test.source", "operation-17")
+            .expect("valid entity key");
 
         LoweringNote::new(
             "LOWERING-UNSUPPORTED-SEMANTICS",
@@ -312,8 +305,7 @@ mod tests {
 
     #[test]
     fn converts_note_using_canonical_diagnostic_type() {
-        let diagnostic =
-            lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
+        let diagnostic = lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
 
         assert_eq!(diagnostic.code().as_str(), LOWERING_NOTE_DIAGNOSTIC_CODE);
         assert_eq!(diagnostic.severity(), DiagnosticSeverity::Note);
@@ -323,15 +315,17 @@ mod tests {
             "The destination cannot preserve this operation's semantics."
         );
         assert_eq!(
-            diagnostic.data().get(DATA_LOWERING_CODE).map(String::as_str),
+            diagnostic
+                .data()
+                .get(DATA_LOWERING_CODE)
+                .map(String::as_str),
             Some("LOWERING-UNSUPPORTED-SEMANTICS")
         );
     }
 
     #[test]
     fn preserves_entity_identity_as_structured_metadata() {
-        let diagnostic =
-            lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
+        let diagnostic = lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
 
         assert_eq!(
             diagnostic.data().get(DATA_ENTITY_KIND).map(String::as_str),
@@ -355,8 +349,7 @@ mod tests {
 
     #[test]
     fn does_not_invent_a_source_span() {
-        let diagnostic =
-            lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
+        let diagnostic = lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
 
         assert!(diagnostic.primary_span().is_none());
     }
@@ -379,8 +372,7 @@ mod tests {
     fn converts_an_empty_context_to_an_empty_collection() {
         let context = LoweringContext::new(LoweringPolicy::default());
 
-        let diagnostics =
-            lowering_context_diagnostics(&context).expect("conversion succeeds");
+        let diagnostics = lowering_context_diagnostics(&context).expect("conversion succeeds");
 
         assert!(diagnostics.is_empty());
     }
@@ -391,12 +383,8 @@ mod tests {
 
         let first = sample_note();
 
-        let second_entity = EntityKey::new(
-            EntityKind::Value,
-            "test.source",
-            "value-9",
-        )
-        .expect("valid entity key");
+        let second_entity =
+            EntityKey::new(EntityKind::Value, "test.source", "value-9").expect("valid entity key");
 
         let second = LoweringNote::new(
             "LOWERING-CONDITIONAL",
@@ -430,14 +418,10 @@ mod tests {
         )
         .expect("valid lowering note");
 
-        let diagnostic =
-            lowering_note_to_diagnostic(&note).expect("conversion succeeds");
+        let diagnostic = lowering_note_to_diagnostic(&note).expect("conversion succeeds");
 
         assert_eq!(
-            diagnostic
-                .data()
-                .get(DATA_ENTITY_KIND)
-                .map(String::as_str),
+            diagnostic.data().get(DATA_ENTITY_KIND).map(String::as_str),
             Some("extension")
         );
         assert_eq!(

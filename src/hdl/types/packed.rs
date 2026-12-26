@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -191,10 +190,7 @@ impl PackedExtent {
         }
     }
 
-    fn from_width<E>(
-        width: HdlWidth,
-        field: &str,
-    ) -> Result<Self, PackedLayoutError<E>> {
+    fn from_width<E>(width: HdlWidth, field: &str) -> Result<Self, PackedLayoutError<E>> {
         validate_width::<E>(&width, field)?;
         let known = evaluate_concrete_width::<E>(&width, field)?;
 
@@ -213,12 +209,11 @@ impl PackedExtent {
         let width_known = evaluate_concrete_width::<E>(width, field)?;
 
         let known = match (self.known, width_known) {
-            (Some(left), Some(right)) => Some(
-                left.checked_add(right)
-                    .ok_or_else(|| PackedLayoutError::ArithmeticOverflow {
-                        field: field.to_owned(),
-                    })?,
-            ),
+            (Some(left), Some(right)) => Some(left.checked_add(right).ok_or_else(|| {
+                PackedLayoutError::ArithmeticOverflow {
+                    field: field.to_owned(),
+                }
+            })?),
             _ => None,
         };
 
@@ -226,9 +221,7 @@ impl PackedExtent {
             (PackedExtentExpr::Zero, HdlWidth::Known(value)) => {
                 PackedExtentExpr::Width(HdlWidth::Known(*value))
             }
-            (PackedExtentExpr::Zero, other) => {
-                PackedExtentExpr::Width(other.clone())
-            }
+            (PackedExtentExpr::Zero, other) => PackedExtentExpr::Width(other.clone()),
             (current, HdlWidth::Known(0)) => current.clone(),
             (current, other) => PackedExtentExpr::Add(
                 Box::new(current.clone()),
@@ -377,12 +370,11 @@ impl PackedLayout {
         let mut specifications = Vec::with_capacity(fields.len());
 
         for field in fields {
-            let width = width_of(&field.ty).map_err(|source| {
-                PackedLayoutError::TypeResolution {
+            let width =
+                width_of(&field.ty).map_err(|source| PackedLayoutError::TypeResolution {
                     field: field.name.clone(),
                     source,
-                }
-            })?;
+                })?;
 
             specifications.push(PackedFieldSpec::new(field.name.clone(), width));
         }
@@ -414,8 +406,7 @@ impl PackedLayout {
         let mut total_width = PackedExtent::zero();
 
         for field in &specifications {
-            total_width =
-                total_width.checked_add_width::<E>(&field.width, &field.name)?;
+            total_width = total_width.checked_add_width::<E>(&field.width, &field.name)?;
         }
 
         match order {
@@ -424,8 +415,7 @@ impl PackedLayout {
 
                 for (index, field) in specifications.iter().enumerate() {
                     offsets[index] = cursor.clone();
-                    cursor =
-                        cursor.checked_add_width::<E>(&field.width, &field.name)?;
+                    cursor = cursor.checked_add_width::<E>(&field.width, &field.name)?;
                 }
             }
             PackedOrder::MostSignificantFirst => {
@@ -433,8 +423,7 @@ impl PackedLayout {
 
                 for (index, field) in specifications.iter().enumerate().rev() {
                     offsets[index] = cursor.clone();
-                    cursor =
-                        cursor.checked_add_width::<E>(&field.width, &field.name)?;
+                    cursor = cursor.checked_add_width::<E>(&field.width, &field.name)?;
                 }
             }
         }
@@ -442,8 +431,7 @@ impl PackedLayout {
         let mut layouts = Vec::with_capacity(specifications.len());
 
         for (field, offset) in specifications.into_iter().zip(offsets) {
-            let end_offset =
-                offset.checked_add_width::<E>(&field.width, &field.name)?;
+            let end_offset = offset.checked_add_width::<E>(&field.width, &field.name)?;
 
             layouts.push(PackedFieldLayout {
                 name: field.name,
@@ -528,9 +516,7 @@ pub enum PackedLayoutError<E = Infallible> {
 impl<E: fmt::Display> fmt::Display for PackedLayoutError<E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyFieldName => {
-                f.write_str("packed field name cannot be empty")
-            }
+            Self::EmptyFieldName => f.write_str("packed field name cannot be empty"),
             Self::DuplicateFieldName { name } => {
                 write!(f, "duplicate packed field name `{name}`")
             }
@@ -566,10 +552,7 @@ impl<E: Error + 'static> Error for PackedLayoutError<E> {
 ///
 /// Concrete subexpressions are checked for arithmetic overflow. Symbolic
 /// subexpressions are retained as unresolved expressions.
-fn validate_width<E>(
-    width: &HdlWidth,
-    field: &str,
-) -> Result<(), PackedLayoutError<E>> {
+fn validate_width<E>(width: &HdlWidth, field: &str) -> Result<(), PackedLayoutError<E>> {
     let _ = evaluate_concrete_width::<E>(width, field)?;
     Ok(())
 }
@@ -619,32 +602,32 @@ fn evaluate_concrete_width<E>(
                 }
             },
             Frame::Add | Frame::Multiply => {
-                let right = values.pop().ok_or_else(|| {
-                    PackedLayoutError::InvalidWidth {
+                let right = values
+                    .pop()
+                    .ok_or_else(|| PackedLayoutError::InvalidWidth {
                         field: field.to_owned(),
-                    }
-                })?;
-                let left = values.pop().ok_or_else(|| {
-                    PackedLayoutError::InvalidWidth {
+                    })?;
+                let left = values
+                    .pop()
+                    .ok_or_else(|| PackedLayoutError::InvalidWidth {
                         field: field.to_owned(),
-                    }
-                })?;
+                    })?;
 
                 let result = match (left, right, frame) {
-                    (Some(left), Some(right), Frame::Add) => Some(
-                        left.checked_add(right).ok_or_else(|| {
+                    (Some(left), Some(right), Frame::Add) => {
+                        Some(left.checked_add(right).ok_or_else(|| {
                             PackedLayoutError::ArithmeticOverflow {
                                 field: field.to_owned(),
                             }
-                        })?,
-                    ),
-                    (Some(left), Some(right), Frame::Multiply) => Some(
-                        left.checked_mul(right).ok_or_else(|| {
+                        })?)
+                    }
+                    (Some(left), Some(right), Frame::Multiply) => {
+                        Some(left.checked_mul(right).ok_or_else(|| {
                             PackedLayoutError::ArithmeticOverflow {
                                 field: field.to_owned(),
                             }
-                        })?,
-                    ),
+                        })?)
+                    }
                     (_, _, _) => None,
                 };
 
@@ -680,9 +663,7 @@ mod tests {
     }
 
     fn symbol(name: &str) -> HdlWidth {
-        HdlWidth::Symbol(
-            HdlId::new(name).expect("test symbol should be valid"),
-        )
+        HdlWidth::Symbol(HdlId::new(name).expect("test symbol should be valid"))
     }
 
     fn field(name: &str, width: HdlWidth) -> PackedFieldSpec {
@@ -761,11 +742,8 @@ mod tests {
 
     #[test]
     fn empty_layout_has_zero_width() {
-        let layout = PackedLayout::new(
-            std::iter::empty(),
-            PackedOrder::LeastSignificantFirst,
-        )
-        .expect("empty layout is representable");
+        let layout = PackedLayout::new(std::iter::empty(), PackedOrder::LeastSignificantFirst)
+            .expect("empty layout is representable");
 
         assert!(layout.fields().is_empty());
         assert_eq!(layout.total_width().as_known(), Some(0));
@@ -804,10 +782,7 @@ mod tests {
     #[test]
     fn concrete_total_width_overflow_is_rejected() {
         let result = PackedLayout::new(
-            [
-                field("large", known(u128::MAX)),
-                field("extra", known(1)),
-            ],
+            [field("large", known(u128::MAX)), field("extra", known(1))],
             PackedOrder::LeastSignificantFirst,
         );
 
@@ -821,10 +796,7 @@ mod tests {
 
     #[test]
     fn nested_concrete_width_overflow_is_rejected() {
-        let width = HdlWidth::Add(
-            Box::new(known(u128::MAX)),
-            Box::new(known(1)),
-        );
+        let width = HdlWidth::Add(Box::new(known(u128::MAX)), Box::new(known(1)));
 
         let result = PackedLayout::new(
             [field("overflow", width)],
@@ -841,10 +813,7 @@ mod tests {
 
     #[test]
     fn symbolic_width_expression_is_preserved() {
-        let width = HdlWidth::Add(
-            Box::new(symbol("LANES")),
-            Box::new(known(2)),
-        );
+        let width = HdlWidth::Add(Box::new(symbol("LANES")), Box::new(known(2)));
 
         let layout = PackedLayout::new(
             [field("data", width.clone())],

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -90,9 +89,7 @@ const FIRST_SEMANTIC_ID: u64 = 1;
 /// Implementations should normally be the built-in ID newtypes declared in
 /// this module. External implementations must preserve the invariant that an
 /// ID contains a non-zero integer and that `get()` returns that integer.
-pub trait SemanticIdValue:
-    Copy + Eq + Ord + core::hash::Hash + fmt::Debug + fmt::Display
-{
+pub trait SemanticIdValue: Copy + Eq + Ord + core::hash::Hash + fmt::Debug + fmt::Display {
     /// Construct an ID from an already validated non-zero integer.
     #[doc(hidden)]
     fn from_nonzero(value: NonZeroU64) -> Self;
@@ -225,20 +222,14 @@ define_semantic_id!(
     "Identity of a semantic symbol or declaration record."
 );
 
-define_semantic_id!(
-    ScopeId,
-    "Identity of a semantic scope."
-);
+define_semantic_id!(ScopeId, "Identity of a semantic scope.");
 
 define_semantic_id!(
     TypeId,
     "Identity of an interned or otherwise explicitly identified semantic type."
 );
 
-define_semantic_id!(
-    ModuleId,
-    "Identity of a module in the semantic model."
-);
+define_semantic_id!(ModuleId, "Identity of a module in the semantic model.");
 
 define_semantic_id!(
     FactId,
@@ -384,9 +375,7 @@ impl<I: SemanticIdValue> SemanticIdAllocator<I> {
     /// has already been issued, this returns `Exhausted` without changing the
     /// allocator.
     pub fn allocate(&mut self) -> Result<I, SemanticIdAllocationError> {
-        let current = self
-            .next
-            .ok_or(SemanticIdAllocationError::Exhausted)?;
+        let current = self.next.ok_or(SemanticIdAllocationError::Exhausted)?;
 
         // Calculate all fallible bookkeeping before changing allocator state.
         let new_count = self
@@ -394,10 +383,7 @@ impl<I: SemanticIdValue> SemanticIdAllocator<I> {
             .checked_add(1)
             .ok_or(SemanticIdAllocationError::AllocationCountExhausted)?;
 
-        let successor = current
-            .get()
-            .checked_add(1)
-            .and_then(NonZeroU64::new);
+        let successor = current.get().checked_add(1).and_then(NonZeroU64::new);
 
         let id = I::from_nonzero(current);
         self.next = successor;
@@ -512,8 +498,7 @@ mod tests {
     fn raw_starting_value_is_checked() {
         assert!(SemanticIdAllocator::<ScopeId>::try_starting_at(0).is_err());
 
-        let allocator =
-            SemanticIdAllocator::<ScopeId>::try_starting_at(42).expect("valid start");
+        let allocator = SemanticIdAllocator::<ScopeId>::try_starting_at(42).expect("valid start");
 
         assert_eq!(allocator.peek().map(ScopeId::get), Some(42));
     }
@@ -562,10 +547,7 @@ mod tests {
 
     #[test]
     fn parsing_rejects_zero_and_invalid_text() {
-        assert_eq!(
-            "0".parse::<SemanticId>(),
-            Err(SemanticIdParseError::Zero)
-        );
+        assert_eq!("0".parse::<SemanticId>(), Err(SemanticIdParseError::Zero));
         assert!("not-an-id".parse::<SemanticId>().is_err());
         assert!(u64::MAX.to_string().parse::<SemanticId>().is_ok());
     }

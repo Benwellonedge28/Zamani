@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Resource budgets and checked accounting for the Zamani parser.
@@ -308,9 +307,7 @@ impl ParserLimits {
         if limit.permits(observed) {
             Ok(())
         } else {
-            Err(ParserLimitViolation::exceeded(
-                resource, limit, observed,
-            ))
+            Err(ParserLimitViolation::exceeded(resource, limit, observed))
         }
     }
 }
@@ -333,9 +330,7 @@ impl fmt::Display for ParserLimitFailure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Exceeded => formatter.write_str("parser resource budget exceeded"),
-            Self::CounterOverflow => {
-                formatter.write_str("parser resource counter overflow")
-            }
+            Self::CounterOverflow => formatter.write_str("parser resource counter overflow"),
             Self::InvalidAccountingOperation => {
                 formatter.write_str("invalid parser resource accounting operation")
             }
@@ -356,11 +351,7 @@ pub struct ParserLimitViolation {
 }
 
 impl ParserLimitViolation {
-    const fn exceeded(
-        resource: ParserLimitKind,
-        limit: ResourceLimit,
-        observed: usize,
-    ) -> Self {
+    const fn exceeded(resource: ParserLimitKind, limit: ResourceLimit, observed: usize) -> Self {
         Self {
             resource,
             limit,
@@ -369,10 +360,7 @@ impl ParserLimitViolation {
         }
     }
 
-    const fn overflow(
-        resource: ParserLimitKind,
-        limit: ResourceLimit,
-    ) -> Self {
+    const fn overflow(resource: ParserLimitKind, limit: ResourceLimit) -> Self {
         Self {
             resource,
             limit,
@@ -381,10 +369,7 @@ impl ParserLimitViolation {
         }
     }
 
-    const fn invalid_operation(
-        resource: ParserLimitKind,
-        limit: ResourceLimit,
-    ) -> Self {
+    const fn invalid_operation(resource: ParserLimitKind, limit: ResourceLimit) -> Self {
         Self {
             resource,
             limit,
@@ -577,10 +562,7 @@ impl ParserBudget {
     ///
     /// This is a setter, not an additive operation. Call it once per parse
     /// before any token consumption or AST construction.
-    pub fn set_source_bytes(
-        &mut self,
-        bytes: usize,
-    ) -> Result<(), ParserLimitViolation> {
+    pub fn set_source_bytes(&mut self, bytes: usize) -> Result<(), ParserLimitViolation> {
         let kind = ParserLimitKind::SourceBytes;
         self.check(kind, bytes)?;
         self.usage.source_bytes = bytes;
@@ -773,13 +755,21 @@ mod tests {
     fn observed_depth_tracks_the_high_water_mark() {
         let mut budget = ParserBudget::new(limits_with(ParserLimitKind::NestingDepth, 4));
 
-        budget.observe_max(ParserLimitKind::NestingDepth, 2).unwrap();
-        budget.observe_max(ParserLimitKind::NestingDepth, 4).unwrap();
-        budget.observe_max(ParserLimitKind::NestingDepth, 1).unwrap();
+        budget
+            .observe_max(ParserLimitKind::NestingDepth, 2)
+            .unwrap();
+        budget
+            .observe_max(ParserLimitKind::NestingDepth, 4)
+            .unwrap();
+        budget
+            .observe_max(ParserLimitKind::NestingDepth, 1)
+            .unwrap();
 
         assert_eq!(budget.usage().get(ParserLimitKind::NestingDepth), 4);
 
-        assert!(budget.observe_max(ParserLimitKind::NestingDepth, 5).is_err());
+        assert!(budget
+            .observe_max(ParserLimitKind::NestingDepth, 5)
+            .is_err());
         assert_eq!(budget.usage().get(ParserLimitKind::NestingDepth), 4);
     }
 
@@ -787,11 +777,17 @@ mod tests {
     fn individual_item_dimensions_use_maximum_observation() {
         let mut budget = ParserBudget::new(limits_with(ParserLimitKind::IdentifierBytes, 12));
 
-        budget.observe_max(ParserLimitKind::IdentifierBytes, 7).unwrap();
-        budget.observe_max(ParserLimitKind::IdentifierBytes, 12).unwrap();
+        budget
+            .observe_max(ParserLimitKind::IdentifierBytes, 7)
+            .unwrap();
+        budget
+            .observe_max(ParserLimitKind::IdentifierBytes, 12)
+            .unwrap();
 
         assert_eq!(budget.usage().get(ParserLimitKind::IdentifierBytes), 12);
-        assert!(budget.observe_max(ParserLimitKind::IdentifierBytes, 13).is_err());
+        assert!(budget
+            .observe_max(ParserLimitKind::IdentifierBytes, 13)
+            .is_err());
     }
 
     #[test]
@@ -802,7 +798,10 @@ mod tests {
             .observe_max(ParserLimitKind::Tokens, 1)
             .expect_err("tokens are cumulative");
 
-        assert_eq!(error.failure(), ParserLimitFailure::InvalidAccountingOperation);
+        assert_eq!(
+            error.failure(),
+            ParserLimitFailure::InvalidAccountingOperation
+        );
     }
 
     #[test]
@@ -813,7 +812,10 @@ mod tests {
             .charge(ParserLimitKind::NestingDepth, 1)
             .expect_err("nesting depth is a maximum");
 
-        assert_eq!(error.failure(), ParserLimitFailure::InvalidAccountingOperation);
+        assert_eq!(
+            error.failure(),
+            ParserLimitFailure::InvalidAccountingOperation
+        );
     }
 
     #[test]
@@ -835,8 +837,7 @@ mod tests {
 
     #[test]
     fn diagnostics_are_accounted_as_cumulative_work() {
-        let mut budget =
-            ParserBudget::new(limits_with(ParserLimitKind::Diagnostics, 1));
+        let mut budget = ParserBudget::new(limits_with(ParserLimitKind::Diagnostics, 1));
 
         budget.charge(ParserLimitKind::Diagnostics, 1).unwrap();
 
@@ -886,9 +887,7 @@ mod tests {
 
     #[test]
     fn resource_limit_reuses_the_lexer_canonical_type() {
-        let limit = ResourceLimit::AtMost(
-            NonZeroUsize::new(5).expect("non-zero test budget"),
-        );
+        let limit = ResourceLimit::AtMost(NonZeroUsize::new(5).expect("non-zero test budget"));
 
         let limits = ParserLimits {
             tokens: limit,

@@ -327,11 +327,7 @@ use core::fmt;
 use std::collections::BTreeMap;
 
 use crate::quantum::zqn::fault::fault::{
-    Fault,
-    FaultClassification,
-    FaultEffect,
-    FaultLocation,
-    FaultResourceDomain,
+    Fault, FaultClassification, FaultEffect, FaultLocation, FaultResourceDomain,
 };
 
 // ============================================================================
@@ -403,22 +399,14 @@ impl FaultClassificationExt for FaultClassification {
     fn is_operation_related(&self) -> bool {
         matches!(
             self,
-            Self::Gate
-                | Self::Reset
-                | Self::Preparation
-                | Self::Coherent
-                | Self::Crosstalk
+            Self::Gate | Self::Reset | Self::Preparation | Self::Coherent | Self::Crosstalk
         )
     }
 
     fn is_lifecycle_related(&self) -> bool {
         matches!(
             self,
-            Self::Preparation
-                | Self::Reset
-                | Self::Leakage
-                | Self::Erasure
-                | Self::Loss
+            Self::Preparation | Self::Reset | Self::Leakage | Self::Erasure | Self::Loss
         )
     }
 
@@ -427,10 +415,7 @@ impl FaultClassificationExt for FaultClassification {
     }
 
     fn is_time_related(&self) -> bool {
-        matches!(
-            self,
-            Self::Idle | Self::Timing | Self::Calibration
-        )
+        matches!(self, Self::Idle | Self::Timing | Self::Calibration)
     }
 
     fn is_transport_related(&self) -> bool {
@@ -566,10 +551,7 @@ impl FaultEffectKind {
 }
 
 impl fmt::Display for FaultEffectKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -630,10 +612,7 @@ impl FaultScope {
 }
 
 impl fmt::Display for FaultScope {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -728,10 +707,7 @@ impl ClassifiedResourceDomain {
 }
 
 impl fmt::Display for ClassifiedResourceDomain {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -867,9 +843,7 @@ impl FaultClassificationReport {
 
     /// Returns the classified resource domain.
     #[must_use]
-    pub const fn resource_domain(
-        &self,
-    ) -> ClassifiedResourceDomain {
+    pub const fn resource_domain(&self) -> ClassifiedResourceDomain {
         self.resource_domain
     }
 
@@ -905,17 +879,13 @@ impl FaultClassificationReport {
 
     /// Returns whether an operation association exists.
     #[must_use]
-    pub const fn has_operation_association(
-        &self,
-    ) -> bool {
+    pub const fn has_operation_association(&self) -> bool {
         self.operation_associated
     }
 
     /// Returns whether explicit timing exists.
     #[must_use]
-    pub const fn has_explicit_timing(
-        &self,
-    ) -> bool {
+    pub const fn has_explicit_timing(&self) -> bool {
         self.timed
     }
 
@@ -939,9 +909,7 @@ impl FaultClassificationReport {
 
     /// Returns the stable resource-domain name.
     #[must_use]
-    pub const fn resource_domain_name(
-        &self,
-    ) -> &'static str {
+    pub const fn resource_domain_name(&self) -> &'static str {
         self.resource_domain.as_str()
     }
 }
@@ -972,48 +940,32 @@ impl FaultClassifier {
 
     /// Classifies one fault.
     #[must_use]
-    pub fn classify(
-        &self,
-        fault: &Fault,
-    ) -> FaultClassificationReport {
+    pub fn classify(&self, fault: &Fault) -> FaultClassificationReport {
         FaultClassificationReport::from_fault(fault)
     }
 
     /// Returns the canonical classification directly.
     #[must_use]
-    pub fn classification<'a>(
-        &self,
-        fault: &'a Fault,
-    ) -> &'a FaultClassification {
+    pub fn classification<'a>(&self, fault: &'a Fault) -> &'a FaultClassification {
         fault.classification()
     }
 
     /// Returns the effect mechanism directly.
     #[must_use]
-    pub fn effect(
-        &self,
-        fault: &Fault,
-    ) -> FaultEffectKind {
+    pub fn effect(&self, fault: &Fault) -> FaultEffectKind {
         FaultEffectKind::from(fault.effect())
     }
 
     /// Returns the scope directly.
     #[must_use]
-    pub fn scope(
-        &self,
-        fault: &Fault,
-    ) -> FaultScope {
+    pub fn scope(&self, fault: &Fault) -> FaultScope {
         FaultScope::from(fault.location())
     }
 
     /// Returns the classified resource domain.
     #[must_use]
-    pub fn resource_domain(
-        &self,
-        fault: &Fault,
-    ) -> ClassifiedResourceDomain {
-        FaultClassificationReport::from_fault(fault)
-            .resource_domain()
+    pub fn resource_domain(&self, fault: &Fault) -> ClassifiedResourceDomain {
+        FaultClassificationReport::from_fault(fault).resource_domain()
     }
 }
 
@@ -1025,16 +977,11 @@ impl FaultClassifier {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClassificationAggregationError {
     /// The counter would exceed its representable range.
-    CountOverflow {
-        classification: FaultClassification,
-    },
+    CountOverflow { classification: FaultClassification },
 }
 
 impl fmt::Display for ClassificationAggregationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CountOverflow { classification } => {
                 write!(
@@ -1095,43 +1042,32 @@ impl ClassificationHistogram {
         &mut self,
         classification: &FaultClassification,
     ) -> Result<(), ClassificationAggregationError> {
-        let entry = self
-            .counts
-            .entry(classification.clone())
-            .or_insert(0);
+        let entry = self.counts.entry(classification.clone()).or_insert(0);
 
-        *entry = entry.checked_add(1).ok_or_else(|| {
+        *entry =
+            entry
+                .checked_add(1)
+                .ok_or_else(|| ClassificationAggregationError::CountOverflow {
+                    classification: classification.clone(),
+                })?;
+
+        self.total = self.total.checked_add(1).ok_or_else(|| {
             ClassificationAggregationError::CountOverflow {
                 classification: classification.clone(),
             }
         })?;
 
-        self.total = self
-            .total
-            .checked_add(1)
-            .ok_or_else(|| {
-                ClassificationAggregationError::CountOverflow {
-                    classification: classification.clone(),
-                }
-            })?;
-
         Ok(())
     }
 
     /// Observes one fault.
-    pub fn observe_fault(
-        &mut self,
-        fault: &Fault,
-    ) -> Result<(), ClassificationAggregationError> {
+    pub fn observe_fault(&mut self, fault: &Fault) -> Result<(), ClassificationAggregationError> {
         self.observe(fault.classification())
     }
 
     /// Observes an iterator of faults without requiring the entire iterator to
     /// be materialized.
-    pub fn observe_faults<I>(
-        &mut self,
-        faults: I,
-    ) -> Result<(), ClassificationAggregationError>
+    pub fn observe_faults<I>(&mut self, faults: I) -> Result<(), ClassificationAggregationError>
     where
         I: IntoIterator,
         I::Item: std::borrow::Borrow<Fault>,
@@ -1146,15 +1082,9 @@ impl ClassificationHistogram {
     /// Merges another histogram into this histogram.
     ///
     /// The merge is deterministic and does not depend on thread scheduling.
-    pub fn merge(
-        &mut self,
-        other: &Self,
-    ) -> Result<(), ClassificationAggregationError> {
+    pub fn merge(&mut self, other: &Self) -> Result<(), ClassificationAggregationError> {
         for (classification, count) in &other.counts {
-            let entry = self
-                .counts
-                .entry(classification.clone())
-                .or_insert(0);
+            let entry = self.counts.entry(classification.clone()).or_insert(0);
 
             *entry = entry.checked_add(*count).ok_or_else(|| {
                 ClassificationAggregationError::CountOverflow {
@@ -1163,16 +1093,11 @@ impl ClassificationHistogram {
             })?;
         }
 
-        self.total = self
-            .total
-            .checked_add(other.total)
-            .ok_or_else(|| {
-                ClassificationAggregationError::CountOverflow {
-                    classification: FaultClassification::Custom(
-                        "__histogram_total__".to_owned(),
-                    ),
-                }
-            })?;
+        self.total = self.total.checked_add(other.total).ok_or_else(|| {
+            ClassificationAggregationError::CountOverflow {
+                classification: FaultClassification::Custom("__histogram_total__".to_owned()),
+            }
+        })?;
 
         Ok(())
     }
@@ -1191,22 +1116,13 @@ impl ClassificationHistogram {
 
     /// Returns the count for one classification.
     #[must_use]
-    pub fn count(
-        &self,
-        classification: &FaultClassification,
-    ) -> u64 {
-        self.counts
-            .get(classification)
-            .copied()
-            .unwrap_or(0)
+    pub fn count(&self, classification: &FaultClassification) -> u64 {
+        self.counts.get(classification).copied().unwrap_or(0)
     }
 
     /// Returns whether the classification has been observed.
     #[must_use]
-    pub fn contains(
-        &self,
-        classification: &FaultClassification,
-    ) -> bool {
+    pub fn contains(&self, classification: &FaultClassification) -> bool {
         self.counts.contains_key(classification)
     }
 
@@ -1214,11 +1130,7 @@ impl ClassificationHistogram {
     ///
     /// The returned iterator borrows the histogram and therefore does not
     /// allocate.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<
-        Item = (&FaultClassification, &u64),
-    > {
+    pub fn iter(&self) -> impl Iterator<Item = (&FaultClassification, &u64)> {
         self.counts.iter()
     }
 
@@ -1245,9 +1157,7 @@ impl ClassificationHistogram {
 ///
 /// This is useful for very large workloads where classification analysis must
 /// remain streaming.
-pub fn classify_iter<'a, I>(
-    faults: I,
-) -> impl Iterator<Item = FaultClassificationReport> + 'a
+pub fn classify_iter<'a, I>(faults: I) -> impl Iterator<Item = FaultClassificationReport> + 'a
 where
     I: IntoIterator<Item = &'a Fault>,
     I::IntoIter: 'a,
@@ -1260,9 +1170,7 @@ where
 /// Returns a deterministic histogram for a borrowed fault iterator.
 ///
 /// The caller controls the lifetime and storage of the input iterator.
-pub fn histogram<I>(
-    faults: I,
-) -> Result<ClassificationHistogram, ClassificationAggregationError>
+pub fn histogram<I>(faults: I) -> Result<ClassificationHistogram, ClassificationAggregationError>
 where
     I: IntoIterator,
     I::Item: std::borrow::Borrow<Fault>,
@@ -1278,131 +1186,91 @@ where
 
 /// Returns whether a fault belongs to the specified canonical classification.
 #[must_use]
-pub fn is_classification(
-    fault: &Fault,
-    classification: &FaultClassification,
-) -> bool {
+pub fn is_classification(fault: &Fault, classification: &FaultClassification) -> bool {
     fault.classification() == classification
 }
 
 /// Returns whether a fault is operation/gate related.
 #[must_use]
-pub fn is_operation_related(
-    fault: &Fault,
-) -> bool {
+pub fn is_operation_related(fault: &Fault) -> bool {
     fault.classification().is_operation_related()
 }
 
 /// Returns whether a fault is measurement related.
 #[must_use]
-pub fn is_measurement_related(
-    fault: &Fault,
-) -> bool {
-    fault
-        .classification()
-        .is_measurement_related()
+pub fn is_measurement_related(fault: &Fault) -> bool {
+    fault.classification().is_measurement_related()
 }
 
 /// Returns whether a fault is lifecycle related.
 #[must_use]
-pub fn is_lifecycle_related(
-    fault: &Fault,
-) -> bool {
-    fault
-        .classification()
-        .is_lifecycle_related()
+pub fn is_lifecycle_related(fault: &Fault) -> bool {
+    fault.classification().is_lifecycle_related()
 }
 
 /// Returns whether a fault is time related.
 #[must_use]
-pub fn is_time_related(
-    fault: &Fault,
-) -> bool {
-    fault.classification().is_time_related()
-        || fault.has_timing()
+pub fn is_time_related(fault: &Fault) -> bool {
+    fault.classification().is_time_related() || fault.has_timing()
 }
 
 /// Returns whether a fault is transport related.
 #[must_use]
-pub fn is_transport_related(
-    fault: &Fault,
-) -> bool {
-    fault
-        .classification()
-        .is_transport_related()
+pub fn is_transport_related(fault: &Fault) -> bool {
+    fault.classification().is_transport_related()
 }
 
 /// Returns whether a fault is calibration related.
 #[must_use]
-pub fn is_calibration_related(
-    fault: &Fault,
-) -> bool {
-    fault
-        .classification()
-        .is_calibration_related()
+pub fn is_calibration_related(fault: &Fault) -> bool {
+    fault.classification().is_calibration_related()
 }
 
 /// Returns whether a fault is correlated.
 #[must_use]
-pub fn is_correlated(
-    fault: &Fault,
-) -> bool {
+pub fn is_correlated(fault: &Fault) -> bool {
     fault.is_correlated()
 }
 
 /// Returns whether a fault is leakage-related.
 #[must_use]
-pub fn is_leakage(
-    fault: &Fault,
-) -> bool {
+pub fn is_leakage(fault: &Fault) -> bool {
     fault.is_leakage()
 }
 
 /// Returns whether a fault is loss/erasure-related.
 #[must_use]
-pub fn is_loss_like(
-    fault: &Fault,
-) -> bool {
+pub fn is_loss_like(fault: &Fault) -> bool {
     fault.is_loss_like()
 }
 
 /// Returns whether a fault has explicit timing.
 #[must_use]
-pub fn has_explicit_timing(
-    fault: &Fault,
-) -> bool {
+pub fn has_explicit_timing(fault: &Fault) -> bool {
     fault.has_timing()
 }
 
 /// Returns whether a fault has an operation association.
 #[must_use]
-pub fn has_operation_association(
-    fault: &Fault,
-) -> bool {
+pub fn has_operation_association(fault: &Fault) -> bool {
     fault.operation().is_some()
 }
 
 /// Returns whether the fault is directly logical.
 #[must_use]
-pub fn is_logical(
-    fault: &Fault,
-) -> bool {
+pub fn is_logical(fault: &Fault) -> bool {
     fault.is_logical()
 }
 
 /// Returns whether the fault is directly physical.
 #[must_use]
-pub fn is_physical(
-    fault: &Fault,
-) -> bool {
+pub fn is_physical(fault: &Fault) -> bool {
     fault.is_physical()
 }
 
 /// Returns whether the fault is explicitly composite.
 #[must_use]
-pub fn is_composite(
-    fault: &Fault,
-) -> bool {
+pub fn is_composite(fault: &Fault) -> bool {
     fault.is_composite()
 }
 
@@ -1419,25 +1287,19 @@ pub fn is_composite(
 /// The result is therefore only an analysis helper and not a second semantic
 /// validator.
 #[must_use]
-pub fn classification_effect_kind(
-    fault: &Fault,
-) -> FaultEffectKind {
+pub fn classification_effect_kind(fault: &Fault) -> FaultEffectKind {
     FaultEffectKind::from(fault.effect())
 }
 
 /// Returns whether a fault represents a standard built-in classification.
 #[must_use]
-pub fn is_standard(
-    fault: &Fault,
-) -> bool {
+pub fn is_standard(fault: &Fault) -> bool {
     fault.classification().is_standard()
 }
 
 /// Returns whether a fault is user/technology-defined.
 #[must_use]
-pub fn is_custom(
-    fault: &Fault,
-) -> bool {
+pub fn is_custom(fault: &Fault) -> bool {
     fault.classification().is_custom_classification()
 }
 
@@ -1448,10 +1310,7 @@ pub fn is_custom(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quantum::ir::qubit::{
-        PhysicalQubitId,
-        QubitId,
-    };
+    use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
     use crate::quantum::zqn::core::ids::FaultId;
 
     fn fault_id(value: u64) -> FaultId {
@@ -1471,27 +1330,18 @@ mod tests {
 
     #[test]
     fn custom_classification_is_not_standard() {
-        let classification =
-            FaultClassification::Custom("future_modality".to_owned());
+        let classification = FaultClassification::Custom("future_modality".to_owned());
 
         assert!(!classification.is_standard_classification());
         assert!(classification.is_custom_classification());
-        assert_eq!(
-            classification.semantic_name(),
-            "future_modality"
-        );
+        assert_eq!(classification.semantic_name(), "future_modality");
     }
 
     #[test]
     fn effect_classification_is_independent_from_fault_classification() {
-        let effect = FaultEffect::Coherent(
-            crate::quantum::zqn::core::ids::ZqnIdValue::new(7),
-        );
+        let effect = FaultEffect::Coherent(crate::quantum::zqn::core::ids::ZqnIdValue::new(7));
 
-        assert_eq!(
-            FaultEffectKind::from(&effect),
-            FaultEffectKind::Coherent
-        );
+        assert_eq!(FaultEffectKind::from(&effect), FaultEffectKind::Coherent);
     }
 
     #[test]
@@ -1500,18 +1350,13 @@ mod tests {
             fault_id(1),
             FaultClassification::Logical,
             FaultLocation::LogicalQubit(QubitId::new(0)),
-            FaultEffect::Pauli(
-                crate::quantum::zqn::fault::fault::PauliEffect::X,
-            ),
+            FaultEffect::Pauli(crate::quantum::zqn::fault::fault::PauliEffect::X),
         )
         .expect("logical fault should be valid");
 
         let report = FaultClassificationReport::from_fault(&fault);
 
-        assert_eq!(
-            report.resource_domain(),
-            ClassifiedResourceDomain::Logical
-        );
+        assert_eq!(report.resource_domain(), ClassifiedResourceDomain::Logical);
         assert!(report.resource_domain().includes_logical());
         assert!(!report.resource_domain().includes_physical());
     }
@@ -1522,32 +1367,21 @@ mod tests {
             fault_id(2),
             FaultClassification::Gate,
             FaultLocation::PhysicalQubit(PhysicalQubitId::new(0)),
-            FaultEffect::Pauli(
-                crate::quantum::zqn::fault::fault::PauliEffect::X,
-            ),
+            FaultEffect::Pauli(crate::quantum::zqn::fault::fault::PauliEffect::X),
         )
         .expect("physical fault should be valid");
 
         let report = FaultClassificationReport::from_fault(&fault);
 
-        assert_eq!(
-            report.resource_domain(),
-            ClassifiedResourceDomain::Physical
-        );
+        assert_eq!(report.resource_domain(), ClassifiedResourceDomain::Physical);
     }
 
     #[test]
     fn composite_location_is_classified_without_correlation_limit() {
         let location = FaultLocation::composite(vec![
-            FaultLocation::PhysicalQubit(
-                PhysicalQubitId::new(0),
-            ),
-            FaultLocation::PhysicalQubit(
-                PhysicalQubitId::new(1),
-            ),
-            FaultLocation::PhysicalQubit(
-                PhysicalQubitId::new(2),
-            ),
+            FaultLocation::PhysicalQubit(PhysicalQubitId::new(0)),
+            FaultLocation::PhysicalQubit(PhysicalQubitId::new(1)),
+            FaultLocation::PhysicalQubit(PhysicalQubitId::new(2)),
         ])
         .expect("composite location should be valid");
 
@@ -1555,9 +1389,7 @@ mod tests {
             fault_id(3),
             FaultClassification::Correlated,
             location,
-            FaultEffect::Pauli(
-                crate::quantum::zqn::fault::fault::PauliEffect::X,
-            ),
+            FaultEffect::Pauli(crate::quantum::zqn::fault::fault::PauliEffect::X),
         )
         .expect("correlated fault should be valid");
 
@@ -1565,10 +1397,7 @@ mod tests {
 
         assert_eq!(report.scope(), FaultScope::Composite);
         assert!(report.is_correlated());
-        assert_eq!(
-            report.resource_domain(),
-            ClassifiedResourceDomain::Physical
-        );
+        assert_eq!(report.resource_domain(), ClassifiedResourceDomain::Physical);
     }
 
     #[test]
@@ -1577,20 +1406,16 @@ mod tests {
             fault_id(10),
             FaultClassification::Logical,
             FaultLocation::LogicalQubit(QubitId::new(0)),
-            FaultEffect::Pauli(
-                crate::quantum::zqn::fault::fault::PauliEffect::X,
-            ),
+            FaultEffect::Pauli(crate::quantum::zqn::fault::fault::PauliEffect::X),
         )
         .expect("valid logical fault");
 
         let measurement = Fault::new(
             fault_id(11),
             FaultClassification::Measurement,
-            FaultLocation::Measurement(
-                crate::quantum::zqn::fault::fault::FaultOperationId::new(
-                    crate::quantum::zqn::core::ids::ZqnIdValue::new(1),
-                ),
-            ),
+            FaultLocation::Measurement(crate::quantum::zqn::fault::fault::FaultOperationId::new(
+                crate::quantum::zqn::core::ids::ZqnIdValue::new(1),
+            )),
             FaultEffect::Readout {
                 assigned_value: true,
             },
@@ -1603,24 +1428,14 @@ mod tests {
             .observe_fault(&measurement)
             .expect("observe measurement");
 
-        histogram
-            .observe_fault(&logical)
-            .expect("observe logical");
+        histogram.observe_fault(&logical).expect("observe logical");
 
-        histogram
-            .observe_fault(&logical)
-            .expect("observe logical");
+        histogram.observe_fault(&logical).expect("observe logical");
 
         assert_eq!(histogram.total(), 3);
         assert_eq!(histogram.distinct_classifications(), 2);
-        assert_eq!(
-            histogram.count(&FaultClassification::Logical),
-            2
-        );
-        assert_eq!(
-            histogram.count(&FaultClassification::Measurement),
-            1
-        );
+        assert_eq!(histogram.count(&FaultClassification::Logical), 2);
+        assert_eq!(histogram.count(&FaultClassification::Measurement), 1);
 
         let ordered: Vec<&FaultClassification> = histogram
             .iter()
@@ -1641,8 +1456,7 @@ mod tests {
         let mut left = ClassificationHistogram::new();
         let mut right = ClassificationHistogram::new();
 
-        left.observe(&FaultClassification::Gate)
-            .expect("gate");
+        left.observe(&FaultClassification::Gate).expect("gate");
 
         right
             .observe(&FaultClassification::Measurement)
@@ -1652,18 +1466,11 @@ mod tests {
             .observe(&FaultClassification::Measurement)
             .expect("measurement");
 
-        left.merge(&right)
-            .expect("histogram merge");
+        left.merge(&right).expect("histogram merge");
 
         assert_eq!(left.total(), 3);
-        assert_eq!(
-            left.count(&FaultClassification::Gate),
-            1
-        );
-        assert_eq!(
-            left.count(&FaultClassification::Measurement),
-            2
-        );
+        assert_eq!(left.count(&FaultClassification::Gate), 1);
+        assert_eq!(left.count(&FaultClassification::Measurement), 2);
     }
 
     #[test]
@@ -1679,12 +1486,8 @@ mod tests {
         let fault = Fault::new(
             fault_id(20),
             FaultClassification::Gate,
-            FaultLocation::PhysicalQubit(
-                PhysicalQubitId::new(0),
-            ),
-            FaultEffect::Pauli(
-                crate::quantum::zqn::fault::fault::PauliEffect::Z,
-            ),
+            FaultLocation::PhysicalQubit(PhysicalQubitId::new(0)),
+            FaultEffect::Pauli(crate::quantum::zqn::fault::fault::PauliEffect::Z),
         )
         .expect("valid fault");
 
@@ -1692,14 +1495,8 @@ mod tests {
             classify_iter(std::iter::once(&fault)).collect();
 
         assert_eq!(reports.len(), 1);
-        assert_eq!(
-            reports[0].classification(),
-            &FaultClassification::Gate
-        );
-        assert_eq!(
-            reports[0].effect(),
-            FaultEffectKind::Pauli
-        );
+        assert_eq!(reports[0].classification(), &FaultClassification::Gate);
+        assert_eq!(reports[0].effect(), FaultEffectKind::Pauli);
     }
 
     #[test]
@@ -1709,9 +1506,6 @@ mod tests {
         //
         // The test verifies that classification does not require a count
         // parameter or a machine-size configuration.
-        assert_eq!(
-            FaultScope::Composite.as_str(),
-            "composite"
-        );
+        assert_eq!(FaultScope::Composite.as_str(), "composite");
     }
 }

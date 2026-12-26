@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -363,10 +362,7 @@ pub struct HdlErrorContext {
 impl HdlErrorContext {
     /// Construct a context entry.
     #[must_use]
-    pub fn new(
-        operation: impl Into<String>,
-        description: Option<String>,
-    ) -> Self {
+    pub fn new(operation: impl Into<String>, description: Option<String>) -> Self {
         Self {
             operation: operation.into(),
             description,
@@ -411,10 +407,7 @@ impl HdlError {
 
     /// Construct an invalid-input error.
     #[must_use]
-    pub fn invalid_input(
-        name: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_input(name: impl Into<String>, reason: impl Into<String>) -> Self {
         let name = name.into();
         let reason = reason.into();
 
@@ -429,10 +422,7 @@ impl HdlError {
 
     /// Construct a configuration error.
     #[must_use]
-    pub fn invalid_configuration(
-        setting: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_configuration(setting: impl Into<String>, reason: impl Into<String>) -> Self {
         let setting = setting.into();
         let reason = reason.into();
 
@@ -447,10 +437,7 @@ impl HdlError {
 
     /// Construct an unresolved-prerequisite error.
     #[must_use]
-    pub fn unresolved_prerequisite(
-        name: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn unresolved_prerequisite(name: impl Into<String>, reason: impl Into<String>) -> Self {
         let name = name.into();
         let reason = reason.into();
 
@@ -465,10 +452,7 @@ impl HdlError {
 
     /// Construct an unsupported-operation error.
     #[must_use]
-    pub fn unsupported_operation(
-        operation: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn unsupported_operation(operation: impl Into<String>, reason: impl Into<String>) -> Self {
         let operation = operation.into();
         let reason = reason.into();
 
@@ -543,16 +527,11 @@ impl HdlError {
 
     /// Construct a provider-failure error.
     #[must_use]
-    pub fn provider_failure(
-        provider: Option<String>,
-        operation: impl Into<String>,
-    ) -> Self {
+    pub fn provider_failure(provider: Option<String>, operation: impl Into<String>) -> Self {
         let operation = operation.into();
 
         let message = match provider.as_deref() {
-            Some(provider) => format!(
-                "HDL provider `{provider}` failed during `{operation}`"
-            ),
+            Some(provider) => format!("HDL provider `{provider}` failed during `{operation}`"),
             None => format!("HDL provider failed during `{operation}`"),
         };
 
@@ -573,18 +552,13 @@ impl HdlError {
     /// Use this when a subsystem contract is violated, not for ordinary
     /// malformed user source or a target that lacks a capability.
     #[must_use]
-    pub fn contract_violation(
-        contract: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn contract_violation(contract: impl Into<String>, reason: impl Into<String>) -> Self {
         let contract = contract.into();
         let reason = reason.into();
 
         Self {
             kind: HdlErrorKind::InternalContractViolation,
-            message: format!(
-                "HDL contract `{contract}` violated: {reason}"
-            ),
+            message: format!("HDL contract `{contract}` violated: {reason}"),
             detail: Some(HdlErrorDetail::Contract { contract, reason }),
             context: Vec::new(),
             source: None,
@@ -631,7 +605,8 @@ impl HdlError {
         operation: impl Into<String>,
         description: Option<String>,
     ) -> Self {
-        self.context.push(HdlErrorContext::new(operation, description));
+        self.context
+            .push(HdlErrorContext::new(operation, description));
         self
     }
 
@@ -709,10 +684,7 @@ mod tests {
 
     #[test]
     fn invalid_input_preserves_structured_details() {
-        let error = HdlError::invalid_input(
-            "signal_width",
-            "the expression is malformed",
-        );
+        let error = HdlError::invalid_input("signal_width", "the expression is malformed");
 
         assert_eq!(error.kind(), HdlErrorKind::InvalidInput);
 
@@ -732,10 +704,7 @@ mod tests {
             "the configured value is inconsistent",
         );
 
-        assert_eq!(
-            error.kind(),
-            HdlErrorKind::InvalidConfiguration
-        );
+        assert_eq!(error.kind(), HdlErrorKind::InvalidConfiguration);
         assert_ne!(
             error.stable_code(),
             HdlErrorKind::InvalidInput.stable_code()
@@ -744,20 +713,12 @@ mod tests {
 
     #[test]
     fn budget_exhaustion_retains_accounting_information() {
-        let details = HdlBudgetExhaustion::new(
-            "dependency_analysis",
-            "work_units",
-            "operations",
-            120,
-            100,
-        );
+        let details =
+            HdlBudgetExhaustion::new("dependency_analysis", "work_units", "operations", 120, 100);
 
         let error = HdlError::budget_exhausted(details);
 
-        assert_eq!(
-            error.kind(),
-            HdlErrorKind::ResourceBudgetExhausted
-        );
+        assert_eq!(error.kind(), HdlErrorKind::ResourceBudgetExhausted);
 
         match error.detail() {
             Some(HdlErrorDetail::Budget(details)) => {
@@ -789,10 +750,7 @@ mod tests {
             "clock_domain",
             "the clock declaration has not been resolved",
         )
-        .with_context(
-            "validate_process",
-            Some("process `controller`".to_owned()),
-        )
+        .with_context("validate_process", Some("process `controller`".to_owned()))
         .with_context("validate_design", None);
 
         assert_eq!(error.context().len(), 2);
@@ -809,11 +767,8 @@ mod tests {
 
     #[test]
     fn underlying_error_is_available_through_standard_error_chain() {
-        let error = HdlError::provider_failure(
-            Some("test-provider".to_owned()),
-            "initialize",
-        )
-        .with_source(std::io::Error::other("provider initialization failed"));
+        let error = HdlError::provider_failure(Some("test-provider".to_owned()), "initialize")
+            .with_source(std::io::Error::other("provider initialization failed"));
 
         assert_eq!(error.kind(), HdlErrorKind::ProviderFailure);
         assert!(error.source().is_some());
@@ -854,18 +809,12 @@ mod tests {
             "the provider returned an inconsistent result",
         );
 
-        assert_eq!(
-            error.kind(),
-            HdlErrorKind::InternalContractViolation
-        );
+        assert_eq!(error.kind(), HdlErrorKind::InternalContractViolation);
 
         match error.detail() {
             Some(HdlErrorDetail::Contract { contract, reason }) => {
                 assert_eq!(contract, "provider_response");
-                assert_eq!(
-                    reason,
-                    "the provider returned an inconsistent result"
-                );
+                assert_eq!(reason, "the provider returned an inconsistent result");
             }
             other => panic!("unexpected error detail: {other:?}"),
         }

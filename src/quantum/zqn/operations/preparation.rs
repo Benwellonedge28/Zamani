@@ -99,7 +99,7 @@
 //! This is required because the repository explicitly establishes
 //! `quantum::ir::qubit` as the canonical quantum-resource identity boundary.
 //! ZQN-specific IDs are reserved for ZQN-domain objects such as models,
-//! channels, faults, applications and calibrations. 
+//! channels, faults, applications and calibrations.
 //!
 //! # Preparation is not reset
 //!
@@ -151,7 +151,7 @@
 //! ```
 //!
 //! The canonical ZQN fault system remains responsible for realized faults.
-//! Existing ZQN fault modules explicitly maintain this separation. 
+//! Existing ZQN fault modules explicitly maintain this separation.
 //!
 //! # Write once, scale everywhere
 //!
@@ -421,11 +421,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::zqn::core::ids::{
-    CalibrationId,
-    ChannelId,
-    NoiseModelId,
-};
+use crate::quantum::zqn::core::ids::{CalibrationId, ChannelId, NoiseModelId};
 
 /// Identifies the resources to which preparation noise applies.
 ///
@@ -896,10 +892,7 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            result,
-            Err(PreparationNoiseError::MissingNoiseSource)
-        );
+        assert_eq!(result, Err(PreparationNoiseError::MissingNoiseSource));
     }
 
     #[test]
@@ -912,10 +905,7 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            result,
-            Err(PreparationNoiseError::ScopeMismatch)
-        );
+        assert_eq!(result, Err(PreparationNoiseError::ScopeMismatch));
     }
 
     #[test]
@@ -983,9 +973,7 @@ mod tests {
         .expect("valid preparation noise");
 
         assert!(preparation.applies_to(target));
-        assert!(!preparation.applies_to(
-            PreparationTarget::LogicalQubit(QubitId::new(8))
-        ));
+        assert!(!preparation.applies_to(PreparationTarget::LogicalQubit(QubitId::new(8))));
     }
 
     #[test]

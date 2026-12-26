@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -77,8 +76,7 @@
 use crate::hdl::hdlir::config::ExtensionPolicy;
 use crate::hdl::hdlir::errors::HdlirResult;
 use crate::hdl::hdlir::schema::registry::{
-    DefinitionStability, DialectDefinition, QualifiedName, RegistryBatch,
-    SchemaRegistry,
+    DefinitionStability, DialectDefinition, QualifiedName, RegistryBatch, SchemaRegistry,
 };
 use crate::hdl::hdlir::version::HdlirVersion;
 
@@ -91,8 +89,7 @@ pub const PHYSICAL_INTENT_DIALECT_NAME: &str = "zamani.physical_intent";
 ///
 /// This is independent of the language version, crate version, and HDLIR
 /// serialization format version.
-pub const PHYSICAL_INTENT_DIALECT_VERSION: HdlirVersion =
-    HdlirVersion::new(1, 0, 0);
+pub const PHYSICAL_INTENT_DIALECT_VERSION: HdlirVersion = HdlirVersion::new(1, 0, 0);
 
 /// Classification of a hardware intent declaration.
 ///
@@ -257,9 +254,7 @@ impl PhysicalIntentDialect {
         compatible_target_established: bool,
     ) -> HdlirResult<()> {
         match policy {
-            TargetBindingPolicy::RequireCompatibleTarget
-                if !compatible_target_established =>
-            {
+            TargetBindingPolicy::RequireCompatibleTarget if !compatible_target_established => {
                 Err(crate::hdl::hdlir::errors::HdlirError::invalid_input(
                     "physical_intent.target",
                     "target-specific intent requires an established compatible target",
@@ -287,10 +282,7 @@ impl PhysicalIntentDialect {
     ///
     /// Returns a structured error when portable-only mode rejects a
     /// target-specific commitment.
-    pub fn validate_portability(
-        kind: PhysicalIntentKind,
-        portable_only: bool,
-    ) -> HdlirResult<()> {
+    pub fn validate_portability(kind: PhysicalIntentKind, portable_only: bool) -> HdlirResult<()> {
         if portable_only && !Self::is_portable_classification(kind) {
             return Err(crate::hdl::hdlir::errors::HdlirError::invalid_input(
                 "physical_intent.kind",
@@ -308,8 +300,7 @@ mod tests {
 
     #[test]
     fn dialect_identity_is_stable() {
-        let name = PhysicalIntentDialect::name()
-            .expect("built-in dialect name must be valid");
+        let name = PhysicalIntentDialect::name().expect("built-in dialect name must be valid");
 
         assert_eq!(name.as_str(), PHYSICAL_INTENT_DIALECT_NAME);
         assert_eq!(PHYSICAL_INTENT_DIALECT_VERSION.major(), 1);
@@ -321,16 +312,13 @@ mod tests {
     fn registration_uses_the_shared_registry() {
         let mut registry = SchemaRegistry::new();
 
-        let generation = PhysicalIntentDialect::register(
-            &mut registry,
-            ExtensionPolicy::StableOnly,
-        )
-        .expect("physical-intent dialect registration should succeed");
+        let generation =
+            PhysicalIntentDialect::register(&mut registry, ExtensionPolicy::StableOnly)
+                .expect("physical-intent dialect registration should succeed");
 
         assert_eq!(generation, 1);
 
-        let name = PhysicalIntentDialect::name()
-            .expect("built-in dialect name must be valid");
+        let name = PhysicalIntentDialect::name().expect("built-in dialect name must be valid");
 
         assert!(registry.dialect(&name).is_some());
     }
@@ -339,20 +327,13 @@ mod tests {
     fn duplicate_registration_is_rejected_atomically() {
         let mut registry = SchemaRegistry::new();
 
-        PhysicalIntentDialect::register(
-            &mut registry,
-            ExtensionPolicy::StableOnly,
-        )
-        .expect("first registration should succeed");
+        PhysicalIntentDialect::register(&mut registry, ExtensionPolicy::StableOnly)
+            .expect("first registration should succeed");
 
         let generation_before = registry.generation();
 
         assert!(
-            PhysicalIntentDialect::register(
-                &mut registry,
-                ExtensionPolicy::StableOnly,
-            )
-            .is_err()
+            PhysicalIntentDialect::register(&mut registry, ExtensionPolicy::StableOnly,).is_err()
         );
 
         assert_eq!(registry.generation(), generation_before);
@@ -383,62 +364,47 @@ mod tests {
     #[test]
     fn portable_only_mode_rejects_target_commitments() {
         assert!(
-            PhysicalIntentDialect::validate_portability(
-                PhysicalIntentKind::Requirement,
-                true,
-            )
-            .is_ok()
+            PhysicalIntentDialect::validate_portability(PhysicalIntentKind::Requirement, true,)
+                .is_ok()
         );
 
-        assert!(
-            PhysicalIntentDialect::validate_portability(
-                PhysicalIntentKind::TargetCommitment,
-                true,
-            )
-            .is_err()
-        );
+        assert!(PhysicalIntentDialect::validate_portability(
+            PhysicalIntentKind::TargetCommitment,
+            true,
+        )
+        .is_err());
 
-        assert!(
-            PhysicalIntentDialect::validate_portability(
-                PhysicalIntentKind::TargetCommitment,
-                false,
-            )
-            .is_ok()
-        );
+        assert!(PhysicalIntentDialect::validate_portability(
+            PhysicalIntentKind::TargetCommitment,
+            false,
+        )
+        .is_ok());
     }
 
     #[test]
     fn target_binding_policy_is_explicit() {
-        assert!(
-            PhysicalIntentDialect::validate_target_commitment(
-                TargetBindingPolicy::RequireCompatibleTarget,
-                false,
-            )
-            .is_err()
-        );
+        assert!(PhysicalIntentDialect::validate_target_commitment(
+            TargetBindingPolicy::RequireCompatibleTarget,
+            false,
+        )
+        .is_err());
 
-        assert!(
-            PhysicalIntentDialect::validate_target_commitment(
-                TargetBindingPolicy::RequireCompatibleTarget,
-                true,
-            )
-            .is_ok()
-        );
+        assert!(PhysicalIntentDialect::validate_target_commitment(
+            TargetBindingPolicy::RequireCompatibleTarget,
+            true,
+        )
+        .is_ok());
 
-        assert!(
-            PhysicalIntentDialect::validate_target_commitment(
-                TargetBindingPolicy::PreserveUnresolved,
-                false,
-            )
-            .is_ok()
-        );
+        assert!(PhysicalIntentDialect::validate_target_commitment(
+            TargetBindingPolicy::PreserveUnresolved,
+            false,
+        )
+        .is_ok());
 
-        assert!(
-            PhysicalIntentDialect::validate_target_commitment(
-                TargetBindingPolicy::RejectTargetSpecific,
-                true,
-            )
-            .is_err()
-        );
+        assert!(PhysicalIntentDialect::validate_target_commitment(
+            TargetBindingPolicy::RejectTargetSpecific,
+            true,
+        )
+        .is_err());
     }
 }

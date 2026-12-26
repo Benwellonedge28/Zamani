@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -715,59 +714,43 @@ mod tests {
     /// Planning remains a dedicated subsystem.
     #[test]
     fn planning_subsystem_is_composed() {
-        assert_ne!(
-            planning::DISTRIBUTED_PLANNING_API_VERSION,
-            0
-        );
+        assert_ne!(planning::DISTRIBUTED_PLANNING_API_VERSION, 0);
     }
 
     /// Execution remains a dedicated subsystem.
     #[test]
     fn execution_subsystem_is_composed() {
-        assert_ne!(
-            execution::DISTRIBUTED_EXECUTOR_API_VERSION,
-            0
-        );
+        assert_ne!(execution::DISTRIBUTED_EXECUTOR_API_VERSION, 0);
     }
 
     /// Transport remains independent of the execution implementation.
     #[test]
     fn transport_subsystem_is_composed() {
-        let _ = core::any::type_name::<
-            transport::ProtocolVersion
-        >();
+        let _ = core::any::type_name::<transport::ProtocolVersion>();
     }
 
     /// Security remains an independent authority.
     #[test]
     fn security_subsystem_is_composed() {
-        let _ = core::any::type_name::<
-            security::PrincipalId
-        >();
+        let _ = core::any::type_name::<security::PrincipalId>();
     }
 
     /// Membership remains independent of security.
     #[test]
     fn membership_subsystem_is_composed() {
-        let _ = core::any::type_name::<
-            membership::MembershipRegistry
-        >();
+        let _ = core::any::type_name::<membership::MembershipRegistry>();
     }
 
     /// Resilience remains an independent authority.
     #[test]
     fn resilience_subsystem_is_composed() {
-        let _ = core::any::type_name::<
-            resilience::RetryCoordinator
-        >();
+        let _ = core::any::type_name::<resilience::RetryCoordinator>();
     }
 
     /// Observability remains an independent authority.
     #[test]
     fn observability_subsystem_is_composed() {
-        let _ = core::any::type_name::<
-            observability::DistributedEvent
-        >();
+        let _ = core::any::type_name::<observability::DistributedEvent>();
     }
 }
 pub mod omni_exec;

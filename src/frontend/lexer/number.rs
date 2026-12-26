@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Numeric literal recognition for the Zamani frontend.
@@ -271,8 +270,7 @@ impl NumberError {
     pub const fn is_resource_exhaustion(&self) -> bool {
         matches!(
             self.kind,
-            NumberErrorKind::DigitBudgetExceeded
-                | NumberErrorKind::CounterOverflow
+            NumberErrorKind::DigitBudgetExceeded | NumberErrorKind::CounterOverflow
         )
     }
 }
@@ -284,14 +282,10 @@ impl fmt::Display for NumberError {
                 formatter.write_str("numeric radix prefix requires at least one digit")
             }
             NumberErrorKind::InvalidDigitSeparator => {
-                formatter.write_str(
-                    "numeric separator must occur between valid digits",
-                )
+                formatter.write_str("numeric separator must occur between valid digits")
             }
             NumberErrorKind::InvalidExponent => {
-                formatter.write_str(
-                    "floating-point exponent requires decimal digits",
-                )
+                formatter.write_str("floating-point exponent requires decimal digits")
             }
             NumberErrorKind::DigitBudgetExceeded => {
                 write!(
@@ -301,12 +295,10 @@ impl fmt::Display for NumberError {
                     self.observed_digits
                 )
             }
-            NumberErrorKind::CounterOverflow => {
-                formatter.write_str(
-                    "numeric scanning counter exceeded the implementation's \
+            NumberErrorKind::CounterOverflow => formatter.write_str(
+                "numeric scanning counter exceeded the implementation's \
                      representable range",
-                )
-            }
+            ),
         }
     }
 }
@@ -346,9 +338,7 @@ impl std::error::Error for NumberError {}
 /// This recognizer recognizes valid prefixes. The scanner must diagnose
 /// malformed numeric constructs using the lexical specification and
 /// structured diagnostic/recovery policies.
-pub fn scan_number<'src>(
-    cursor: &mut Cursor<'src>,
-) -> Option<NumberLiteral<'src>> {
+pub fn scan_number<'src>(cursor: &mut Cursor<'src>) -> Option<NumberLiteral<'src>> {
     scan_number_with_limit(cursor, ResourceLimit::Unlimited)
         .ok()
         .flatten()
@@ -525,9 +515,7 @@ fn scan_inner<'src>(
 
         // Do not consume the first period in a range operator. This makes
         // 1..10 and 1..=10 tokenize as integer, range operator, integer.
-        if cursor.peek() == Some('.')
-            && cursor.peek_n(1) != Some('.')
-        {
+        if cursor.peek() == Some('.') && cursor.peek_n(1) != Some('.') {
             cursor.consume();
             kind = NumberKind::Float;
             radix = None;
@@ -588,7 +576,10 @@ fn consume_required_radix_digits(
     start: CursorPosition,
     start_offset: usize,
 ) -> Result<(), NumberError> {
-    if !cursor.peek().is_some_and(|ch| digit_value(ch).is_some_and(|d| d < radix)) {
+    if !cursor
+        .peek()
+        .is_some_and(|ch| digit_value(ch).is_some_and(|d| d < radix))
+    {
         return Err(error_at(
             cursor,
             NumberErrorKind::MissingRadixDigits,
@@ -844,14 +835,7 @@ mod tests {
     #[test]
     fn exponent_forms_are_recognized() {
         for source in [
-            "1e0",
-            "1E10",
-            "1e+10",
-            "1e-10",
-            "1.5e10",
-            ".5e2",
-            "1.e2",
-            "1e1_000",
+            "1e0", "1E10", "1e+10", "1e-10", "1.5e10", ".5e2", "1.e2", "1e1_000",
         ] {
             let number = scan(source).expect("expected exponent float");
             assert_eq!(number.spelling(), source);
@@ -893,11 +877,8 @@ mod tests {
     fn radix_prefix_requires_digits_and_restores_cursor() {
         for source in ["0x", "0b", "0o"] {
             let mut cursor = Cursor::new(source);
-            let error = scan_number_with_limit(
-                &mut cursor,
-                ResourceLimit::Unlimited,
-            )
-            .expect_err("malformed prefix");
+            let error = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited)
+                .expect_err("malformed prefix");
 
             assert_eq!(error.kind(), NumberErrorKind::MissingRadixDigits);
             assert_eq!(cursor.byte_offset(), 0);
@@ -908,11 +889,8 @@ mod tests {
     fn malformed_exponents_are_reported() {
         for source in ["1e", "1e+", "1e-"] {
             let mut cursor = Cursor::new(source);
-            let error = scan_number_with_limit(
-                &mut cursor,
-                ResourceLimit::Unlimited,
-            )
-            .expect_err("malformed exponent");
+            let error = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited)
+                .expect_err("malformed exponent");
 
             assert_eq!(error.kind(), NumberErrorKind::InvalidExponent);
             assert_eq!(cursor.byte_offset(), 0);
@@ -923,16 +901,10 @@ mod tests {
     fn separator_errors_are_reported() {
         for source in ["1_", "1__0", "0x_FF", "0b_10", "0o_7", "1._0"] {
             let mut cursor = Cursor::new(source);
-            let error = scan_number_with_limit(
-                &mut cursor,
-                ResourceLimit::Unlimited,
-            )
-            .expect_err("invalid separator");
+            let error = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited)
+                .expect_err("invalid separator");
 
-            assert_eq!(
-                error.kind(),
-                NumberErrorKind::InvalidDigitSeparator
-            );
+            assert_eq!(error.kind(), NumberErrorKind::InvalidDigitSeparator);
             assert_eq!(cursor.byte_offset(), 0);
         }
     }
@@ -942,8 +914,8 @@ mod tests {
         let mut cursor = Cursor::new("12345");
         let limit = ResourceLimit::at_most(3).expect("nonzero budget");
 
-        let error = scan_number_with_limit(&mut cursor, limit)
-            .expect_err("digit budget must be enforced");
+        let error =
+            scan_number_with_limit(&mut cursor, limit).expect_err("digit budget must be enforced");
 
         assert_eq!(error.kind(), NumberErrorKind::DigitBudgetExceeded);
         assert!(error.is_resource_exhaustion());

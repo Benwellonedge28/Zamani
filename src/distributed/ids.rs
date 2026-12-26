@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -116,15 +115,9 @@ impl fmt::Display for IdError {
             Self::AllocatorPoisoned => {
                 f.write_str("distributed ID allocator synchronization was poisoned")
             }
-            Self::InvalidFormat => {
-                f.write_str("invalid distributed ID format")
-            }
-            Self::InvalidComponent => {
-                f.write_str("invalid distributed ID numeric component")
-            }
-            Self::WrongKind => {
-                f.write_str("distributed ID has the wrong entity kind")
-            }
+            Self::InvalidFormat => f.write_str("invalid distributed ID format"),
+            Self::InvalidComponent => f.write_str("invalid distributed ID numeric component"),
+            Self::WrongKind => f.write_str("distributed ID has the wrong entity kind"),
         }
     }
 }
@@ -151,10 +144,8 @@ pub struct DistributedId {
 impl DistributedId {
     /// Construct an ID from its namespace and sequence.
     pub fn new(namespace: u128, sequence: u128) -> Result<Self, IdError> {
-        let namespace =
-            NonZeroU128::new(namespace).ok_or(IdError::ZeroNamespace)?;
-        let sequence =
-            NonZeroU128::new(sequence).ok_or(IdError::ZeroSequence)?;
+        let namespace = NonZeroU128::new(namespace).ok_or(IdError::ZeroNamespace)?;
+        let sequence = NonZeroU128::new(sequence).ok_or(IdError::ZeroSequence)?;
 
         Ok(Self {
             namespace,
@@ -183,8 +174,7 @@ impl DistributedId {
     fn parse_components(namespace: &str, sequence: &str) -> Result<Self, IdError> {
         let namespace =
             u128::from_str_radix(namespace, 16).map_err(|_| IdError::InvalidComponent)?;
-        let sequence =
-            u128::from_str_radix(sequence, 16).map_err(|_| IdError::InvalidComponent)?;
+        let sequence = u128::from_str_radix(sequence, 16).map_err(|_| IdError::InvalidComponent)?;
 
         Self::new(namespace, sequence)
     }
@@ -227,8 +217,7 @@ impl IdAllocator {
     /// The caller is responsible for ensuring that the namespace is unique
     /// wherever globally unique IDs are required.
     pub fn with_namespace(namespace: u128) -> Result<Self, IdError> {
-        let namespace =
-            NonZeroU128::new(namespace).ok_or(IdError::ZeroNamespace)?;
+        let namespace = NonZeroU128::new(namespace).ok_or(IdError::ZeroNamespace)?;
 
         Ok(Self {
             namespace,
@@ -405,7 +394,10 @@ mod tests {
     fn rejects_zero_components() {
         assert_eq!(DistributedId::new(0, 1), Err(IdError::ZeroNamespace));
         assert_eq!(DistributedId::new(1, 0), Err(IdError::ZeroSequence));
-        assert_eq!(IdAllocator::with_namespace(0).err(), Some(IdError::ZeroNamespace));
+        assert_eq!(
+            IdAllocator::with_namespace(0).err(),
+            Some(IdError::ZeroNamespace)
+        );
     }
 
     #[test]
@@ -437,7 +429,10 @@ mod tests {
         let id = TaskId::new(0xabc, 0x123).unwrap();
         let encoded = id.to_string();
 
-        assert_eq!(encoded, "task:00000000000000000000000000000abc:00000000000000000000000000000123");
+        assert_eq!(
+            encoded,
+            "task:00000000000000000000000000000abc:00000000000000000000000000000123"
+        );
         assert_eq!(encoded.parse::<TaskId>().unwrap(), id);
     }
 
@@ -449,9 +444,15 @@ mod tests {
             Err(IdError::WrongKind)
         );
 
-        assert_eq!("task:xyz:1".parse::<TaskId>(), Err(IdError::InvalidComponent));
+        assert_eq!(
+            "task:xyz:1".parse::<TaskId>(),
+            Err(IdError::InvalidComponent)
+        );
         assert_eq!("task:1:0".parse::<TaskId>(), Err(IdError::ZeroSequence));
-        assert_eq!("task:1:1:extra".parse::<TaskId>(), Err(IdError::InvalidFormat));
+        assert_eq!(
+            "task:1:1:extra".parse::<TaskId>(),
+            Err(IdError::InvalidFormat)
+        );
     }
 
     #[test]

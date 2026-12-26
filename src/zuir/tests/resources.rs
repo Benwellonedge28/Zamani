@@ -72,9 +72,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use crate::zuir::ir::resources::{
-    CapabilityIntent, DecimalMagnitude, ResourceAssertion, ResourceIntent,
-    ResourceIntentKind, ResourceKey, ResourceQuantity, ResourceRelation,
-    TopologyIntent, TopologyRelation,
+    CapabilityIntent, DecimalMagnitude, ResourceAssertion, ResourceIntent, ResourceIntentKind,
+    ResourceKey, ResourceQuantity, ResourceRelation, TopologyIntent, TopologyRelation,
 };
 
 fn key(value: &str) -> ResourceKey {
@@ -82,8 +81,7 @@ fn key(value: &str) -> ResourceKey {
 }
 
 fn quantity(magnitude: &str, unit: &str) -> ResourceQuantity {
-    ResourceQuantity::parse(magnitude, unit)
-        .expect("test resource quantity should be valid")
+    ResourceQuantity::parse(magnitude, unit).expect("test resource quantity should be valid")
 }
 
 fn assertion(
@@ -93,13 +91,8 @@ fn assertion(
     unit: &str,
     kind: ResourceIntentKind,
 ) -> ResourceAssertion {
-    ResourceAssertion::new(
-        key(dimension),
-        relation,
-        quantity(magnitude, unit),
-        kind,
-    )
-    .expect("test resource assertion should be valid")
+    ResourceAssertion::new(key(dimension), relation, quantity(magnitude, unit), kind)
+        .expect("test resource assertion should be valid")
 }
 
 #[test]
@@ -174,18 +167,7 @@ fn decimal_magnitudes_are_normalized() {
 #[test]
 fn decimal_magnitudes_reject_invalid_numeric_forms() {
     for invalid in [
-        "",
-        "-1",
-        "+1",
-        ".5",
-        "1.",
-        "1.2.3",
-        "1e9",
-        "NaN",
-        "inf",
-        "Infinity",
-        "1_000",
-        "1 000",
+        "", "-1", "+1", ".5", "1.", "1.2.3", "1e9", "NaN", "inf", "Infinity", "1_000", "1 000",
     ] {
         assert!(
             DecimalMagnitude::parse(invalid).is_err(),
@@ -201,52 +183,31 @@ fn decimal_zero_is_canonical() {
     assert_eq!(zero.as_str(), "0");
     assert!(zero.is_zero());
     assert_eq!(
-        DecimalMagnitude::parse("000.000")
-            .expect("zero")
-            .as_str(),
+        DecimalMagnitude::parse("000.000").expect("zero").as_str(),
         zero.as_str()
     );
 }
 
 #[test]
 fn decimal_comparison_is_exact_beyond_machine_integer_widths() {
-    let smaller = DecimalMagnitude::parse(
-        "99999999999999999999999999999999999999999999999999",
-    )
-    .expect("large decimal");
+    let smaller = DecimalMagnitude::parse("99999999999999999999999999999999999999999999999999")
+        .expect("large decimal");
 
-    let larger = DecimalMagnitude::parse(
-        "100000000000000000000000000000000000000000000000000",
-    )
-    .expect("larger decimal");
+    let larger = DecimalMagnitude::parse("100000000000000000000000000000000000000000000000000")
+        .expect("larger decimal");
 
-    assert_eq!(
-        smaller.compare(&larger),
-        std::cmp::Ordering::Less
-    );
-    assert_eq!(
-        larger.compare(&smaller),
-        std::cmp::Ordering::Greater
-    );
+    assert_eq!(smaller.compare(&larger), std::cmp::Ordering::Less);
+    assert_eq!(larger.compare(&smaller), std::cmp::Ordering::Greater);
 }
 
 #[test]
 fn decimal_comparison_preserves_fractional_precision() {
     let tenth = DecimalMagnitude::parse("0.1").expect("decimal");
-    let slightly_larger =
-        DecimalMagnitude::parse("0.1000000000000000000001")
-            .expect("decimal");
-    let equal_normalized =
-        DecimalMagnitude::parse("000.1000").expect("decimal");
+    let slightly_larger = DecimalMagnitude::parse("0.1000000000000000000001").expect("decimal");
+    let equal_normalized = DecimalMagnitude::parse("000.1000").expect("decimal");
 
-    assert_eq!(
-        slightly_larger.compare(&tenth),
-        std::cmp::Ordering::Greater
-    );
-    assert_eq!(
-        tenth.compare(&equal_normalized),
-        std::cmp::Ordering::Equal
-    );
+    assert_eq!(slightly_larger.compare(&tenth), std::cmp::Ordering::Greater);
+    assert_eq!(tenth.compare(&equal_normalized), std::cmp::Ordering::Equal);
 }
 
 #[test]
@@ -268,11 +229,9 @@ fn quantities_do_not_silently_convert_units() {
         ResourceIntentKind::Requirement,
     );
 
-    assert!(
-        required
-            .evaluate_same_unit(&quantity("2048", "byte"))
-            .expect("same-unit comparison")
-    );
+    assert!(required
+        .evaluate_same_unit(&quantity("2048", "byte"))
+        .expect("same-unit comparison"));
 
     assert!(
         required
@@ -325,10 +284,7 @@ fn resource_relations_evaluate_exactly() {
         );
     }
 
-    assert_eq!(
-        requirement.relation(),
-        ResourceRelation::Exactly
-    );
+    assert_eq!(requirement.relation(), ResourceRelation::Exactly);
 }
 
 #[test]
@@ -399,11 +355,9 @@ fn preferences_and_hints_do_not_become_mandatory_assertions() {
 #[test]
 fn capability_intent_supports_future_namespaces() {
     let capability_name = key("future_domain.specialized_execution");
-    let capability = CapabilityIntent::new(
-        capability_name.clone(),
-        ResourceIntentKind::Requirement,
-    )
-    .expect("valid capability");
+    let capability =
+        CapabilityIntent::new(capability_name.clone(), ResourceIntentKind::Requirement)
+            .expect("valid capability");
 
     assert_eq!(capability.name(), &capability_name);
     assert_eq!(capability.kind(), ResourceIntentKind::Requirement);
@@ -412,10 +366,7 @@ fn capability_intent_supports_future_namespaces() {
 
 #[test]
 fn capability_budget_category_is_rejected() {
-    let result = CapabilityIntent::new(
-        key("quantum.measurement"),
-        ResourceIntentKind::Budget,
-    );
+    let result = CapabilityIntent::new(key("quantum.measurement"), ResourceIntentKind::Budget);
 
     assert!(result.is_err());
 }
@@ -425,28 +376,16 @@ fn required_capabilities_include_requirements_and_constraints() {
     let mut intent = ResourceIntent::new();
 
     for (name, kind) in [
-        (
-            "quantum.measurement",
-            ResourceIntentKind::Requirement,
-        ),
+        ("quantum.measurement", ResourceIntentKind::Requirement),
         (
             "classical.parallel_execution",
             ResourceIntentKind::Constraint,
         ),
-        (
-            "tensor.acceleration",
-            ResourceIntentKind::Preference,
-        ),
-        (
-            "future.optional_feature",
-            ResourceIntentKind::Hint,
-        ),
+        ("tensor.acceleration", ResourceIntentKind::Preference),
+        ("future.optional_feature", ResourceIntentKind::Hint),
     ] {
         intent
-            .add_capability(
-                CapabilityIntent::new(key(name), kind)
-                    .expect("valid capability"),
-            )
+            .add_capability(CapabilityIntent::new(key(name), kind).expect("valid capability"))
             .expect("capability should be added");
     }
 
@@ -457,10 +396,7 @@ fn required_capabilities_include_requirements_and_constraints() {
 
     assert_eq!(
         required,
-        vec![
-            "quantum.measurement",
-            "classical.parallel_execution"
-        ]
+        vec!["quantum.measurement", "classical.parallel_execution"]
     );
 }
 
@@ -483,15 +419,13 @@ fn topology_intent_uses_logical_names() {
 
 #[test]
 fn topology_rejects_separating_a_group_from_itself() {
-    assert!(
-        TopologyIntent::new(
-            TopologyRelation::Separate,
-            key("logical.worker_group"),
-            key("logical.worker_group"),
-            ResourceIntentKind::Constraint,
-        )
-        .is_err()
-    );
+    assert!(TopologyIntent::new(
+        TopologyRelation::Separate,
+        key("logical.worker_group"),
+        key("logical.worker_group"),
+        ResourceIntentKind::Constraint,
+    )
+    .is_err());
 }
 
 #[test]
@@ -506,14 +440,8 @@ fn topology_extensions_require_a_named_relation() {
     )
     .expect("valid extension relation");
 
-    assert_eq!(
-        topology.relation(),
-        TopologyRelation::Extension
-    );
-    assert_eq!(
-        topology.extension_relation(),
-        Some(&relation)
-    );
+    assert_eq!(topology.relation(), TopologyRelation::Extension);
+    assert_eq!(topology.extension_relation(), Some(&relation));
     assert!(topology.validate().is_ok());
 }
 
@@ -546,11 +474,8 @@ fn aggregate_intent_validates_all_local_components() {
 
     intent
         .add_capability(
-            CapabilityIntent::new(
-                key("quantum.measurement"),
-                ResourceIntentKind::Requirement,
-            )
-            .expect("capability"),
+            CapabilityIntent::new(key("quantum.measurement"), ResourceIntentKind::Requirement)
+                .expect("capability"),
         )
         .expect("add capability");
 
@@ -567,10 +492,7 @@ fn aggregate_intent_validates_all_local_components() {
         .expect("add topology");
 
     intent
-        .insert_metadata(
-            key("provenance.origin"),
-            "resource-conformance-test",
-        )
+        .insert_metadata(key("provenance.origin"), "resource-conformance-test")
         .expect("insert metadata");
 
     assert!(!intent.is_empty());
@@ -651,10 +573,7 @@ fn assertions_for_a_dimension_preserve_declaration_order() {
 
     assert_eq!(
         memory_assertions,
-        vec![
-            &ResourceRelation::AtLeast,
-            &ResourceRelation::AtMost
-        ]
+        vec![&ResourceRelation::AtLeast, &ResourceRelation::AtMost]
     );
 }
 
@@ -787,10 +706,7 @@ fn dynamically_grows_across_many_distinct_resource_dimensions() {
     }
 
     assert_eq!(intent.assertions().len(), TEST_DIMENSION_COUNT);
-    assert_eq!(
-        intent.mandatory_assertions().count(),
-        TEST_DIMENSION_COUNT
-    );
+    assert_eq!(intent.mandatory_assertions().count(), TEST_DIMENSION_COUNT);
     assert!(intent.validate().is_ok());
 }
 
@@ -828,10 +744,7 @@ fn dynamically_grows_across_many_capabilities_and_topology_edges() {
 
     assert_eq!(intent.capabilities().len(), TEST_ENTRY_COUNT);
     assert_eq!(intent.topology().len(), TEST_ENTRY_COUNT);
-    assert_eq!(
-        intent.required_capabilities().count(),
-        TEST_ENTRY_COUNT
-    );
+    assert_eq!(intent.required_capabilities().count(), TEST_ENTRY_COUNT);
     assert!(intent.validate().is_ok());
 }
 

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -290,8 +289,7 @@ where
 pub fn try_convert<Target, Source>(source: Source) -> Result<Target>
 where
     Target: TryFrom<Source>,
-    <Target as TryFrom<Source>>::Error:
-        std::error::Error + Send + Sync + 'static,
+    <Target as TryFrom<Source>>::Error: std::error::Error + Send + Sync + 'static,
 {
     Target::try_from(source).map_err(|error| {
         conversion_error(
@@ -329,14 +327,11 @@ where
 ///
 /// assert_eq!(converted, "Zamani");
 /// ```
-pub fn try_convert_ref<'a, Target, Source>(
-    source: &'a Source,
-) -> Result<Target>
+pub fn try_convert_ref<'a, Target, Source>(source: &'a Source) -> Result<Target>
 where
     Source: ?Sized,
     Target: TryFrom<&'a Source>,
-    <Target as TryFrom<&'a Source>>::Error:
-        std::error::Error + Send + Sync + 'static,
+    <Target as TryFrom<&'a Source>>::Error: std::error::Error + Send + Sync + 'static,
 {
     Target::try_from(source).map_err(|error| {
         conversion_error(
@@ -391,8 +386,7 @@ where
 pub fn parse<Target>(source: &str) -> Result<Target>
 where
     Target: FromStr,
-    <Target as FromStr>::Err:
-        std::error::Error + Send + Sync + 'static,
+    <Target as FromStr>::Err: std::error::Error + Send + Sync + 'static,
 {
     Target::from_str(source).map_err(|error| {
         conversion_error(
@@ -489,8 +483,7 @@ mod tests {
 
     #[test]
     fn converts_values_fallibly_when_representable() {
-        let value: i8 = try_convert(120_i16)
-            .expect("120 is representable");
+        let value: i8 = try_convert(120_i16).expect("120 is representable");
 
         assert_eq!(value, 120);
     }
@@ -502,14 +495,8 @@ mod tests {
         let error = result.expect_err("128 is outside i8");
 
         assert_eq!(error.kind(), ErrorKind::InvalidInput);
-        assert_eq!(
-            error.component(),
-            Some("foundation.conversion")
-        );
-        assert_eq!(
-            error.operation(),
-            Some("try_convert")
-        );
+        assert_eq!(error.component(), Some("foundation.conversion"));
+        assert_eq!(error.operation(), Some("try_convert"));
         assert!(error.has_source());
     }
 
@@ -524,8 +511,7 @@ mod tests {
     fn supports_borrowed_fallible_conversions() {
         let source = "Zamani";
 
-        let converted: String = try_convert_ref(source)
-            .expect("str can be converted to String");
+        let converted: String = try_convert_ref(source).expect("str can be converted to String");
 
         assert_eq!(converted, "Zamani");
         assert_eq!(source, "Zamani");
@@ -533,8 +519,7 @@ mod tests {
 
     #[test]
     fn parses_valid_text() {
-        let value: u64 = parse("1842")
-            .expect("valid integer");
+        let value: u64 = parse("1842").expect("valid integer");
 
         assert_eq!(value, 1842);
     }
@@ -559,18 +544,14 @@ mod tests {
 
     #[test]
     fn supports_caller_defined_conversions() {
-        let result: Result<u64> =
-            try_convert_with("42", |text| text.parse::<u64>());
+        let result: Result<u64> = try_convert_with("42", |text| text.parse::<u64>());
 
         assert_eq!(result.expect("valid value"), 42);
     }
 
     #[test]
     fn caller_defined_conversion_errors_are_preserved() {
-        let result: Result<u64> =
-            try_convert_with("invalid", |text| {
-                text.parse::<u64>()
-            });
+        let result: Result<u64> = try_convert_with("invalid", |text| text.parse::<u64>());
 
         let error = result.expect_err("invalid text");
 
@@ -580,11 +561,9 @@ mod tests {
 
     #[test]
     fn zero_and_boundary_values_are_handled_by_target_types() {
-        let zero: u8 = try_convert(0_i16)
-            .expect("zero is representable");
+        let zero: u8 = try_convert(0_i16).expect("zero is representable");
 
-        let maximum: u8 = try_convert(i16::from(u8::MAX))
-            .expect("u8 maximum is representable");
+        let maximum: u8 = try_convert(i16::from(u8::MAX)).expect("u8 maximum is representable");
 
         assert_eq!(zero, 0);
         assert_eq!(maximum, u8::MAX);
@@ -601,12 +580,8 @@ mod tests {
     fn infallible_standard_conversion_remains_available() {
         let source = String::from("Zamani");
 
-        let result: std::result::Result<String, Infallible> =
-            Ok(convert(source));
+        let result: std::result::Result<String, Infallible> = Ok(convert(source));
 
-        assert_eq!(
-            result.expect("infallible conversion"),
-            "Zamani"
-        );
+        assert_eq!(result.expect("infallible conversion"), "Zamani");
     }
 }

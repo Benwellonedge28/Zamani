@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -151,9 +150,7 @@ impl HdlirErrorCode {
             Self::UnsupportedFeature => "hdlir.unsupported_feature",
             Self::UnknownSchema => "hdlir.unknown_schema",
             Self::SchemaVersionMismatch => "hdlir.schema_version_mismatch",
-            Self::IncompatibleArtifactVersion => {
-                "hdlir.incompatible_artifact_version"
-            }
+            Self::IncompatibleArtifactVersion => "hdlir.incompatible_artifact_version",
             Self::ArithmeticOverflow => "hdlir.arithmetic_overflow",
             Self::ConversionOutOfRange => "hdlir.conversion_out_of_range",
             Self::BudgetExceeded => "hdlir.budget_exceeded",
@@ -163,9 +160,7 @@ impl HdlirErrorCode {
             Self::DeserializationFailed => "hdlir.deserialization_failed",
             Self::TransformationFailed => "hdlir.transformation_failed",
             Self::IncompleteProcessing => "hdlir.incomplete_processing",
-            Self::OperationContractViolation => {
-                "hdlir.operation_contract_violation"
-            }
+            Self::OperationContractViolation => "hdlir.operation_contract_violation",
         }
     }
 }
@@ -424,43 +419,24 @@ impl HdlirError {
             Self::MissingEntity { .. } => HdlirErrorCode::MissingEntity,
             Self::UnsupportedFeature { .. } => HdlirErrorCode::UnsupportedFeature,
             Self::UnknownSchema { .. } => HdlirErrorCode::UnknownSchema,
-            Self::SchemaVersionMismatch { .. } => {
-                HdlirErrorCode::SchemaVersionMismatch
-            }
-            Self::IncompatibleArtifactVersion { .. } => {
-                HdlirErrorCode::IncompatibleArtifactVersion
-            }
+            Self::SchemaVersionMismatch { .. } => HdlirErrorCode::SchemaVersionMismatch,
+            Self::IncompatibleArtifactVersion { .. } => HdlirErrorCode::IncompatibleArtifactVersion,
             Self::ArithmeticOverflow { .. } => HdlirErrorCode::ArithmeticOverflow,
-            Self::ConversionOutOfRange { .. } => {
-                HdlirErrorCode::ConversionOutOfRange
-            }
+            Self::ConversionOutOfRange { .. } => HdlirErrorCode::ConversionOutOfRange,
             Self::BudgetExceeded { .. } => HdlirErrorCode::BudgetExceeded,
             Self::MalformedArtifact { .. } => HdlirErrorCode::MalformedArtifact,
             Self::ArtifactIo { .. } => HdlirErrorCode::ArtifactIo,
-            Self::SerializationFailed { .. } => {
-                HdlirErrorCode::SerializationFailed
-            }
-            Self::DeserializationFailed { .. } => {
-                HdlirErrorCode::DeserializationFailed
-            }
-            Self::TransformationFailed { .. } => {
-                HdlirErrorCode::TransformationFailed
-            }
-            Self::IncompleteProcessing { .. } => {
-                HdlirErrorCode::IncompleteProcessing
-            }
-            Self::OperationContractViolation { .. } => {
-                HdlirErrorCode::OperationContractViolation
-            }
+            Self::SerializationFailed { .. } => HdlirErrorCode::SerializationFailed,
+            Self::DeserializationFailed { .. } => HdlirErrorCode::DeserializationFailed,
+            Self::TransformationFailed { .. } => HdlirErrorCode::TransformationFailed,
+            Self::IncompleteProcessing { .. } => HdlirErrorCode::IncompleteProcessing,
+            Self::OperationContractViolation { .. } => HdlirErrorCode::OperationContractViolation,
         }
     }
 
     /// Construct an invalid-input error.
     #[must_use]
-    pub fn invalid_input(
-        field: &'static str,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_input(field: &'static str, reason: impl Into<String>) -> Self {
         Self::InvalidInput {
             field,
             reason: reason.into(),
@@ -469,10 +445,7 @@ impl HdlirError {
 
     /// Construct an invariant-violation error.
     #[must_use]
-    pub fn invalid_invariant(
-        invariant: &'static str,
-        detail: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_invariant(invariant: &'static str, detail: impl Into<String>) -> Self {
         Self::InvalidInvariant {
             invariant,
             detail: detail.into(),
@@ -497,10 +470,7 @@ impl HdlirError {
 
     /// Construct an incomplete-processing error.
     #[must_use]
-    pub fn incomplete(
-        stage: &'static str,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn incomplete(stage: &'static str, reason: impl Into<String>) -> Self {
         Self::IncompleteProcessing {
             stage,
             reason: reason.into(),
@@ -602,10 +572,7 @@ impl fmt::Display for HdlirError {
                 observed,
                 operation,
             } => {
-                write!(
-                    formatter,
-                    "{budget} budget exhausted during `{operation}`"
-                )?;
+                write!(formatter, "{budget} budget exhausted during `{operation}`")?;
                 if let Some(limit) = limit {
                     write!(formatter, " (limit: {limit}")?;
                     if let Some(observed) = observed {
@@ -618,7 +585,10 @@ impl fmt::Display for HdlirError {
                 Ok(())
             }
             Self::MalformedArtifact { section, detail } => {
-                write!(formatter, "malformed artifact section `{section}`: {detail}")
+                write!(
+                    formatter,
+                    "malformed artifact section `{section}`: {detail}"
+                )
             }
             Self::ArtifactIo {
                 operation,
@@ -664,10 +634,7 @@ mod tests {
 
     #[test]
     fn error_codes_are_stable_machine_readable_identifiers() {
-        assert_eq!(
-            HdlirErrorCode::InvalidInput.as_str(),
-            "hdlir.invalid_input"
-        );
+        assert_eq!(HdlirErrorCode::InvalidInput.as_str(), "hdlir.invalid_input");
         assert_eq!(
             HdlirErrorCode::BudgetExceeded.as_str(),
             "hdlir.budget_exceeded"
@@ -717,10 +684,8 @@ mod tests {
 
     #[test]
     fn incomplete_processing_is_explicit() {
-        let error = HdlirError::incomplete(
-            "type verification",
-            "the caller cancelled the operation",
-        );
+        let error =
+            HdlirError::incomplete("type verification", "the caller cancelled the operation");
 
         assert_eq!(error.code(), HdlirErrorCode::IncompleteProcessing);
         assert!(error.to_string().contains("type verification"));
@@ -758,10 +723,7 @@ mod tests {
             detail: "operand types are incompatible".to_owned(),
         };
 
-        assert_eq!(
-            error.code(),
-            HdlirErrorCode::OperationContractViolation
-        );
+        assert_eq!(error.code(), HdlirErrorCode::OperationContractViolation);
         assert!(error.to_string().contains("zamani.structural"));
         assert!(error.to_string().contains("connect"));
     }

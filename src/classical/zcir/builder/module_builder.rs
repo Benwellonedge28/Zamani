@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -77,19 +76,9 @@
 
 use core::fmt;
 
-use crate::classical::zcir::ir::function::{
-    ZcirFunction,
-    ZcirFunctionError,
-};
-use crate::classical::zcir::ir::module::{
-    ZcirModule,
-    ZcirModuleError,
-};
-use crate::zuir::ids::{
-    FunctionId,
-    ModuleId,
-    SymbolId,
-};
+use crate::classical::zcir::ir::function::{ZcirFunction, ZcirFunctionError};
+use crate::classical::zcir::ir::module::{ZcirModule, ZcirModuleError};
+use crate::zuir::ids::{FunctionId, ModuleId, SymbolId};
 
 /// The canonical module type constructed by this builder.
 pub type BuiltZcirModule = ZcirModule<ZcirFunction>;
@@ -124,7 +113,10 @@ impl fmt::Display for ModuleBuilderError {
                  function identity {actual}"
             ),
             Self::InvalidFunction(error) => {
-                write!(f, "invalid function supplied to ZCIR module builder: {error}")
+                write!(
+                    f,
+                    "invalid function supplied to ZCIR module builder: {error}"
+                )
             }
             Self::Module(error) => {
                 write!(f, "ZCIR module construction failed: {error}")
@@ -167,12 +159,8 @@ impl ModuleBuilder {
     ///
     /// The caller is responsible for ensuring that `id` is unique in the
     /// enclosing program's identity scope.
-    pub fn new(
-        id: ModuleId,
-        name: impl Into<String>,
-    ) -> Result<Self, ModuleBuilderError> {
-        let module = BuiltZcirModule::named(id, name)
-            .map_err(ModuleBuilderError::Module)?;
+    pub fn new(id: ModuleId, name: impl Into<String>) -> Result<Self, ModuleBuilderError> {
+        let module = BuiltZcirModule::named(id, name).map_err(ModuleBuilderError::Module)?;
 
         Ok(Self { module })
     }
@@ -216,17 +204,12 @@ impl ModuleBuilder {
         let id = function.id();
 
         if let Err(error) = function.validate() {
-            return Err((
-                ModuleBuilderError::InvalidFunction(error),
-                function,
-            ));
+            return Err((ModuleBuilderError::InvalidFunction(error), function));
         }
 
         match self.module.insert_function(id, function) {
             Ok(()) => Ok(()),
-            Err((error, function)) => {
-                Err((ModuleBuilderError::Module(error), function))
-            }
+            Err((error, function)) => Err((ModuleBuilderError::Module(error), function)),
         }
     }
 
@@ -250,17 +233,12 @@ impl ModuleBuilder {
         }
 
         if let Err(error) = function.validate() {
-            return Err((
-                ModuleBuilderError::InvalidFunction(error),
-                function,
-            ));
+            return Err((ModuleBuilderError::InvalidFunction(error), function));
         }
 
         match self.module.insert_function(expected, function) {
             Ok(()) => Ok(()),
-            Err((error, function)) => {
-                Err((ModuleBuilderError::Module(error), function))
-            }
+            Err((error, function)) => Err((ModuleBuilderError::Module(error), function)),
         }
     }
 
@@ -323,9 +301,7 @@ impl ModuleBuilder {
     /// verification of referenced regions, values, types, symbols, effects,
     /// or cross-module relationships.
     pub fn finish(self) -> Result<BuiltZcirModule, ModuleBuilderError> {
-        self.module
-            .validate()
-            .map_err(ModuleBuilderError::Module)?;
+        self.module.validate().map_err(ModuleBuilderError::Module)?;
 
         // Function-local validation and identity/key consistency are
         // enforced at insertion time. Recheck them at this boundary as
@@ -374,8 +350,7 @@ mod tests {
     }
 
     fn builder() -> ModuleBuilder {
-        ModuleBuilder::new(module_id(1), "classical.main")
-            .expect("valid test module")
+        ModuleBuilder::new(module_id(1), "classical.main").expect("valid test module")
     }
 
     #[test]
@@ -441,9 +416,7 @@ mod tests {
 
         assert_eq!(
             error,
-            ModuleBuilderError::Module(
-                ZcirModuleError::DuplicateFunction(function_id(10))
-            )
+            ModuleBuilderError::Module(ZcirModuleError::DuplicateFunction(function_id(10)))
         );
         assert_eq!(returned.id(), function_id(10));
         assert_eq!(builder.function_count(), 1);
@@ -511,19 +484,18 @@ mod tests {
     fn function_iteration_remains_deterministic() {
         let mut builder = builder();
 
-        builder.insert_function(declaration(30, 130)).expect("insert");
-        builder.insert_function(declaration(10, 110)).expect("insert");
-        builder.insert_function(declaration(20, 120)).expect("insert");
+        builder
+            .insert_function(declaration(30, 130))
+            .expect("insert");
+        builder
+            .insert_function(declaration(10, 110))
+            .expect("insert");
+        builder
+            .insert_function(declaration(20, 120))
+            .expect("insert");
 
-        let ids: Vec<_> = builder
-            .as_module()
-            .functions()
-            .map(|(id, _)| id)
-            .collect();
+        let ids: Vec<_> = builder.as_module().functions().map(|(id, _)| id).collect();
 
-        assert_eq!(
-            ids,
-            vec![function_id(10), function_id(20), function_id(30)]
-        );
+        assert_eq!(ids, vec![function_id(10), function_id(20), function_id(30)]);
     }
 }

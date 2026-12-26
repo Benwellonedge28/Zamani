@@ -174,27 +174,14 @@
 #![deny(unused_must_use)]
 
 use crate::quantum::routing::config::VerificationLevel;
-use crate::quantum::routing::errors::{
-    RoutingError,
-    RoutingErrorKind,
-};
+use crate::quantum::routing::errors::{RoutingError, RoutingErrorKind};
 use crate::quantum::routing::mapping::QubitMapping;
-use crate::quantum::routing::topology::{
-    PhysicalTopology,
-    TopologyBuilder,
-};
+use crate::quantum::routing::topology::{PhysicalTopology, TopologyBuilder};
 use crate::quantum::routing::types::{
-    GateIdentity,
-    LogicalQubitId,
-    PhysicalQubitId,
-    QubitInteraction,
-    RoutingMove,
-    RoutingOperation,
+    GateIdentity, LogicalQubitId, PhysicalQubitId, QubitInteraction, RoutingMove, RoutingOperation,
 };
 use crate::quantum::routing::verification::{
-    RoutingVerificationInput,
-    RoutingVerifier,
-    VERIFIER_VERSION,
+    RoutingVerificationInput, RoutingVerifier, VERIFIER_VERSION,
 };
 
 // =============================================================================
@@ -210,8 +197,7 @@ fn p(index: usize) -> PhysicalQubitId {
 }
 
 fn line_topology(count: usize) -> PhysicalTopology {
-    PhysicalTopology::line(count)
-        .expect("test line topology must be valid")
+    PhysicalTopology::line(count).expect("test line topology must be valid")
 }
 
 fn bidirectional_pair() -> PhysicalTopology {
@@ -241,9 +227,7 @@ fn bidirectional_chain(count: usize) -> PhysicalTopology {
             .expect("test chain edge must succeed");
     }
 
-    builder
-        .build()
-        .expect("bidirectional chain must build")
+    builder.build().expect("bidirectional chain must build")
 }
 
 fn directed_pair() -> PhysicalTopology {
@@ -273,33 +257,26 @@ fn directed_pair_with_cx() -> PhysicalTopology {
 }
 
 fn mapping_01() -> QubitMapping {
-    QubitMapping::from_assignments([
-        (l(0), p(0)),
-        (l(1), p(1)),
-    ])
-    .expect("test mapping must be valid")
+    QubitMapping::from_assignments([(l(0), p(0)), (l(1), p(1))])
+        .expect("test mapping must be valid")
 }
 
 fn mapping_012() -> QubitMapping {
-    QubitMapping::from_assignments([
-        (l(0), p(0)),
-        (l(1), p(1)),
-        (l(2), p(2)),
-    ])
-    .expect("test mapping must be valid")
+    QubitMapping::from_assignments([(l(0), p(0)), (l(1), p(1)), (l(2), p(2))])
+        .expect("test mapping must be valid")
 }
 
 fn mapping_0123() -> QubitMapping {
-    QubitMapping::from_assignments([
-        (l(0), p(0)),
-        (l(1), p(1)),
-        (l(2), p(2)),
-        (l(3), p(3)),
-    ])
-    .expect("test mapping must be valid")
+    QubitMapping::from_assignments([(l(0), p(0)), (l(1), p(1)), (l(2), p(2)), (l(3), p(3))])
+        .expect("test mapping must be valid")
 }
 
-fn cx(logical_a: usize, logical_b: usize, physical_a: usize, physical_b: usize) -> RoutingOperation {
+fn cx(
+    logical_a: usize,
+    logical_b: usize,
+    physical_a: usize,
+    physical_b: usize,
+) -> RoutingOperation {
     RoutingOperation::Gate {
         gate: GateIdentity::Cx,
         operands: vec![p(physical_a), p(physical_b)],
@@ -346,18 +323,10 @@ fn barrier(operands: &[usize]) -> RoutingOperation {
 }
 
 fn swap(a: usize, b: usize) -> RoutingOperation {
-    RoutingOperation::Move(RoutingMove::Swap {
-        a: p(a),
-        b: p(b),
-    })
+    RoutingOperation::Move(RoutingMove::Swap { a: p(a), b: p(b) })
 }
 
-fn bridge(
-    a: usize,
-    middle: usize,
-    b: usize,
-    gate: GateIdentity,
-) -> RoutingOperation {
+fn bridge(a: usize, middle: usize, b: usize, gate: GateIdentity) -> RoutingOperation {
     RoutingOperation::Move(RoutingMove::Bridge {
         a: p(a),
         bridge: p(middle),
@@ -400,15 +369,12 @@ fn verify(
 }
 
 fn assert_verification_error(
-    result: Result<
-        crate::quantum::routing::verification::VerificationReport,
-        RoutingError,
-    >,
+    result: Result<crate::quantum::routing::verification::VerificationReport, RoutingError>,
 ) -> RoutingError {
     match result {
-        Ok(report) => panic!(
-            "expected verification failure, but verification succeeded: {report:?}"
-        ),
+        Ok(report) => {
+            panic!("expected verification failure, but verification succeeded: {report:?}")
+        }
         Err(error) => error,
     }
 }
@@ -417,14 +383,8 @@ fn error_kind(error: &RoutingError) -> &RoutingErrorKind {
     &error.kind
 }
 
-fn interaction(
-    gate: GateIdentity,
-    operands: &[usize],
-) -> QubitInteraction {
-    QubitInteraction::new(
-        operands.iter().copied().map(l).collect(),
-        gate,
-    )
+fn interaction(gate: GateIdentity, operands: &[usize]) -> QubitInteraction {
+    QubitInteraction::new(operands.iter().copied().map(l).collect(), gate)
 }
 
 fn basic_original_cx() -> Vec<QubitInteraction> {
@@ -668,14 +628,8 @@ fn valid_swap_replay_matches_final_mapping() {
     .expect("valid SWAP replay must verify");
 
     assert!(report.final_mapping_matches);
-    assert_eq!(
-        expected.physical_of(l(0)),
-        Some(p(1))
-    );
-    assert_eq!(
-        expected.physical_of(l(1)),
-        Some(p(0))
-    );
+    assert_eq!(expected.physical_of(l(0)), Some(p(1)));
+    assert_eq!(expected.physical_of(l(1)), Some(p(0)));
 }
 
 #[test]
@@ -702,18 +656,9 @@ fn multiple_swaps_are_replayed_in_order() {
     .expect("multiple SWAP replay must verify");
 
     assert!(report.final_mapping_matches);
-    assert_eq!(
-        expected.physical_of(l(0)),
-        Some(p(1))
-    );
-    assert_eq!(
-        expected.physical_of(l(1)),
-        Some(p(2))
-    );
-    assert_eq!(
-        expected.physical_of(l(2)),
-        Some(p(0))
-    );
+    assert_eq!(expected.physical_of(l(0)), Some(p(1)));
+    assert_eq!(expected.physical_of(l(1)), Some(p(2)));
+    assert_eq!(expected.physical_of(l(2)), Some(p(0)));
 }
 
 #[test]
@@ -726,10 +671,7 @@ fn gate_after_swap_must_use_updated_mapping() {
         .swap_physical(p(0), p(1))
         .expect("SWAP must succeed");
 
-    let operations = vec![
-        swap(0, 1),
-        x(0, 1),
-    ];
+    let operations = vec![swap(0, 1), x(0, 1)];
 
     verify(
         &topology,
@@ -757,10 +699,7 @@ fn gate_using_pre_swap_location_is_rejected() {
         &initial,
         &expected,
         &[interaction(GateIdentity::X, &[0])],
-        &[
-            swap(0, 1),
-            x(0, 0),
-        ],
+        &[swap(0, 1), x(0, 0)],
         VerificationLevel::Standard,
     ));
 
@@ -1000,11 +939,8 @@ fn unavailable_physical_resources_must_be_rejected() {
         .build()
         .expect("test topology must build");
 
-    let mapping = QubitMapping::from_assignments([
-        (l(0), p(0)),
-        (l(1), p(1)),
-    ])
-    .expect("mapping construction must succeed");
+    let mapping = QubitMapping::from_assignments([(l(0), p(0)), (l(1), p(1))])
+        .expect("mapping construction must succeed");
 
     let error = assert_verification_error(verify(
         &topology,
@@ -1318,12 +1254,8 @@ fn valid_permutation_replays_to_declared_mapping() {
     let topology = bidirectional_chain(3);
     let initial = mapping_012();
 
-    let final_mapping = QubitMapping::from_assignments([
-        (l(0), p(2)),
-        (l(1), p(0)),
-        (l(2), p(1)),
-    ])
-    .expect("permutation target mapping must be valid");
+    let final_mapping = QubitMapping::from_assignments([(l(0), p(2)), (l(1), p(0)), (l(2), p(1))])
+        .expect("permutation target mapping must be valid");
 
     let report = verify(
         &topology,
@@ -1530,11 +1462,8 @@ fn declared_final_mapping_with_unknown_physical_qubit_is_rejected() {
     let topology = bidirectional_pair();
     let initial = mapping_01();
 
-    let declared_final = QubitMapping::from_assignments([
-        (l(0), p(0)),
-        (l(1), p(99)),
-    ])
-    .expect("mapping itself can represent physical identity independently");
+    let declared_final = QubitMapping::from_assignments([(l(0), p(0)), (l(1), p(99))])
+        .expect("mapping itself can represent physical identity independently");
 
     let error = assert_verification_error(verify(
         &topology,
@@ -1583,9 +1512,7 @@ fn original_interaction_with_zero_arity_is_rejected() {
     let topology = bidirectional_pair();
     let mapping = mapping_01();
 
-    let original = [
-        interaction(GateIdentity::X, &[]),
-    ];
+    let original = [interaction(GateIdentity::X, &[])];
 
     let error = assert_verification_error(verify(
         &topology,
@@ -1607,9 +1534,7 @@ fn original_interaction_with_duplicate_logical_operand_is_rejected() {
     let topology = bidirectional_pair();
     let mapping = mapping_01();
 
-    let original = [
-        interaction(GateIdentity::Cx, &[0, 0]),
-    ];
+    let original = [interaction(GateIdentity::Cx, &[0, 0])];
 
     let error = assert_verification_error(verify(
         &topology,
@@ -1631,9 +1556,7 @@ fn original_interaction_requires_initial_mapping() {
     let topology = bidirectional_pair();
     let mapping = mapping_01();
 
-    let original = [
-        interaction(GateIdentity::X, &[7]),
-    ];
+    let original = [interaction(GateIdentity::X, &[7])];
 
     let error = assert_verification_error(verify(
         &topology,
@@ -1688,9 +1611,7 @@ fn zero_operation_limit_rejects_nonempty_operation_stream() {
     )
     .with_max_operations(0);
 
-    let error = assert_verification_error(
-        RoutingVerifier::new().verify(&input)
-    );
+    let error = assert_verification_error(RoutingVerifier::new().verify(&input));
 
     assert!(matches!(
         error_kind(&error),
@@ -1706,11 +1627,7 @@ fn operation_limit_is_enforced() {
     let initial_snapshot = mapping.snapshot();
     let final_snapshot = mapping.snapshot();
 
-    let operations = vec![
-        x(0, 0),
-        x(0, 0),
-        x(0, 0),
-    ];
+    let operations = vec![x(0, 0), x(0, 0), x(0, 0)];
 
     let input = RoutingVerificationInput::new(
         &topology,
@@ -1722,9 +1639,7 @@ fn operation_limit_is_enforced() {
     )
     .with_max_operations(2);
 
-    let error = assert_verification_error(
-        RoutingVerifier::new().verify(&input)
-    );
+    let error = assert_verification_error(RoutingVerifier::new().verify(&input));
 
     assert!(matches!(
         error_kind(&error),
@@ -1750,9 +1665,7 @@ fn zero_arity_limit_rejects_nonempty_stream() {
     )
     .with_max_arity(0);
 
-    let error = assert_verification_error(
-        RoutingVerifier::new().verify(&input)
-    );
+    let error = assert_verification_error(RoutingVerifier::new().verify(&input));
 
     assert!(matches!(
         error_kind(&error),
@@ -1833,13 +1746,7 @@ fn complex_route_replay_preserves_logical_identity() {
         .swap_physical(p(2), p(3))
         .expect("second SWAP must succeed");
 
-    let operations = vec![
-        h(0, 0),
-        swap(1, 2),
-        x(1, 2),
-        swap(2, 3),
-        x(1, 3),
-    ];
+    let operations = vec![h(0, 0), swap(1, 2), x(1, 2), swap(2, 3), x(1, 3)];
 
     let original = vec![
         interaction(GateIdentity::H, &[0]),
@@ -1873,19 +1780,14 @@ fn measurement_after_mapping_change_must_follow_logical_qubit() {
         .swap_physical(p(0), p(1))
         .expect("SWAP must succeed");
 
-    let original = vec![
-        interaction(GateIdentity::Measure, &[0]),
-    ];
+    let original = vec![interaction(GateIdentity::Measure, &[0])];
 
     verify(
         &topology,
         &initial,
         &expected,
         &original,
-        &[
-            swap(0, 1),
-            measure(0, 1),
-        ],
+        &[swap(0, 1), measure(0, 1)],
         VerificationLevel::Strict,
     )
     .expect("measurement must follow logical qubit after SWAP");
@@ -1906,10 +1808,7 @@ fn measurement_on_wrong_post_swap_location_is_rejected() {
         &initial,
         &expected,
         &[interaction(GateIdentity::Measure, &[0])],
-        &[
-            swap(0, 1),
-            measure(0, 0),
-        ],
+        &[swap(0, 1), measure(0, 0)],
         VerificationLevel::Strict,
     ));
 
@@ -2047,10 +1946,7 @@ fn identical_valid_inputs_produce_identical_reports() {
         interaction(GateIdentity::Cx, &[0, 1]),
     ];
 
-    let operations = vec![
-        x(0, 0),
-        cx(0, 1, 0, 1),
-    ];
+    let operations = vec![x(0, 0), cx(0, 1, 0, 1)];
 
     let first = verify(
         &topology,
@@ -2174,10 +2070,7 @@ fn verifier_must_not_accept_correct_final_mapping_when_intermediate_gate_is_wron
         &initial,
         &expected,
         &[interaction(GateIdentity::X, &[0])],
-        &[
-            swap(0, 1),
-            x(0, 0),
-        ],
+        &[swap(0, 1), x(0, 0)],
         VerificationLevel::Strict,
     ));
 
@@ -2275,13 +2168,9 @@ fn verifier_handles_a_reasonable_large_operation_stream() {
     let topology = bidirectional_pair();
     let mapping = mapping_01();
 
-    let operations: Vec<_> = (0..10_000)
-        .map(|_| x(0, 0))
-        .collect();
+    let operations: Vec<_> = (0..10_000).map(|_| x(0, 0)).collect();
 
-    let original = vec![
-        interaction(GateIdentity::X, &[0]),
-    ];
+    let original = vec![interaction(GateIdentity::X, &[0])];
 
     let initial_snapshot = mapping.snapshot();
     let final_snapshot = mapping.snapshot();
@@ -2399,11 +2288,11 @@ fn verification_report_summary_is_successful_for_valid_route() {
 
     let summary = report.summary();
 
-    assert_eq!(summary.status, crate::quantum::routing::result::VerificationStatus::Passed);
+    assert_eq!(
+        summary.status,
+        crate::quantum::routing::result::VerificationStatus::Passed
+    );
     assert_eq!(summary.level, VerificationLevel::Standard);
     assert!(summary.all_checks_passed());
-    assert_eq!(
-        summary.verifier_version.as_deref(),
-        Some(VERIFIER_VERSION)
-    );
+    assert_eq!(summary.verifier_version.as_deref(), Some(VERIFIER_VERSION));
 }

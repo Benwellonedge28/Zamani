@@ -536,10 +536,7 @@ impl NeverType {
     /// validation/resource policy.
     ///
     /// No language-level limit is introduced by this type.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -607,7 +604,8 @@ impl NeverType {
     ) -> Result<Self, NeverTypeError> {
         let never = Self::try_from_type_expr(value)?;
 
-        never.validate_with_policy(policy)
+        never
+            .validate_with_policy(policy)
             .map_err(NeverTypeError::InvalidType)?;
 
         Ok(never)
@@ -625,9 +623,7 @@ impl NeverType {
     }
 
     /// Creates a validated `NeverType` using an explicit validation policy.
-    pub fn try_new_with_policy(
-        policy: &TypeValidationPolicy,
-    ) -> Result<Self, TypeExprError> {
+    pub fn try_new_with_policy(policy: &TypeValidationPolicy) -> Result<Self, TypeExprError> {
         let never = Self::new();
         never.validate_with_policy(policy)?;
         Ok(never)
@@ -800,15 +796,12 @@ mod tests {
     fn validation_with_policy_delegates_to_canonical_type_expr() {
         let policy = TypeValidationPolicy::default();
 
-        assert!(NeverType::new()
-            .validate_with_policy(&policy)
-            .is_ok());
+        assert!(NeverType::new().validate_with_policy(&policy).is_ok());
     }
 
     #[test]
     fn validated_constructor_succeeds() {
-        let never = NeverType::try_new()
-            .expect("canonical TypeExpr::Never should validate");
+        let never = NeverType::try_new().expect("canonical TypeExpr::Never should validate");
 
         assert_eq!(never.as_type_expr(), &TypeExpr::Never);
     }
@@ -870,8 +863,7 @@ mod tests {
     fn serde_round_trip_preserves_canonical_value() {
         let never = NeverType::new();
 
-        let encoded =
-            serde_json::to_value(&never).expect("NeverType must serialize");
+        let encoded = serde_json::to_value(&never).expect("NeverType must serialize");
 
         let decoded: NeverType =
             serde_json::from_value(encoded).expect("NeverType must deserialize");
@@ -884,8 +876,7 @@ mod tests {
     fn serde_rejects_non_never_type() {
         let expression = TypeExpr::Unit;
 
-        let encoded =
-            serde_json::to_value(expression).expect("TypeExpr must serialize");
+        let encoded = serde_json::to_value(expression).expect("TypeExpr must serialize");
 
         let result = serde_json::from_value::<NeverType>(encoded);
 

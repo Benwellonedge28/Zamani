@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -207,9 +206,7 @@ pub enum InferenceErrorKind {
     EmptyMemberName,
     EmptyExtensionName,
     RecursiveExpressionDependency,
-    DepthBudgetExceeded {
-        maximum: usize,
-    },
+    DepthBudgetExceeded { maximum: usize },
     ConflictingExpectedTypes,
     MissingExpectedType,
     AdapterContractViolation,
@@ -274,10 +271,7 @@ pub trait InferenceHost {
     type Error;
 
     /// Fetch an expression view from the canonical AST graph.
-    fn expression(
-        &self,
-        id: Self::ExprId,
-    ) -> Result<ExpressionView<Self::ExprId>, Self::Error>;
+    fn expression(&self, id: Self::ExprId) -> Result<ExpressionView<Self::ExprId>, Self::Error>;
 
     /// Resolve a source-level name/path and return its semantic type.
     fn resolve_name(
@@ -462,10 +456,7 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
         self.cache
     }
 
-    fn host_error(
-        expression: H::ExprId,
-        source: H::Error,
-    ) -> InferenceError<H::ExprId, H::Error> {
+    fn host_error(expression: H::ExprId, source: H::Error) -> InferenceError<H::ExprId, H::Error> {
         InferenceError::from_host(Some(expression), source)
     }
 
@@ -583,12 +574,7 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
                 let left_type = self.infer_child(left, None, child_depth)?;
                 let right_type = self.infer_child(right, None, child_depth)?;
                 self.host
-                    .operator_type(
-                        expression,
-                        &operator,
-                        &[left_type, right_type],
-                        expected,
-                    )
+                    .operator_type(expression, &operator, &[left_type, right_type], expected)
                     .map_err(|error| Self::host_error(expression, error))?
             }
 
@@ -671,8 +657,7 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
                     .host
                     .resolve_type_expression(type_node)
                     .map_err(|error| Self::host_error(expression, error))?;
-                let inner_type =
-                    self.infer_child(inner, Some(&declared_type), child_depth)?;
+                let inner_type = self.infer_child(inner, Some(&declared_type), child_depth)?;
                 self.host
                     .unify(expression, inner_type, &declared_type)
                     .map_err(|error| Self::host_error(expression, error))?
@@ -695,13 +680,7 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
                     operand_types.push(self.infer_child(operand, None, child_depth)?);
                 }
                 self.host
-                    .extension_type(
-                        expression,
-                        &namespace,
-                        &name,
-                        &operand_types,
-                        expected,
-                    )
+                    .extension_type(expression, &namespace, &name, &operand_types, expected)
                     .map_err(|error| Self::host_error(expression, error))?
             }
         };
@@ -718,9 +697,7 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
 
 /// Validate that an ordered list of dependency identities contains no
 /// duplicates. Useful for AST adapters before exposing child dependencies.
-pub fn validate_unique_dependencies<Id: Ord + Copy>(
-    dependencies: &[Id],
-) -> Result<(), Id> {
+pub fn validate_unique_dependencies<Id: Ord + Copy>(dependencies: &[Id]) -> Result<(), Id> {
     let mut seen = BTreeSet::new();
     for dependency in dependencies {
         if !seen.insert(*dependency) {

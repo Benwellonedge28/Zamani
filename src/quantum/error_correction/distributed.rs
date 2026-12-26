@@ -205,10 +205,7 @@ impl DistributedCapabilitySet {
         }
     }
 
-    pub fn attenuate(
-        &self,
-        requested: impl IntoIterator<Item = DistributedCapability>,
-    ) -> Self {
+    pub fn attenuate(&self, requested: impl IntoIterator<Item = DistributedCapability>) -> Self {
         let mut result = Self::new();
 
         for capability in requested {
@@ -278,11 +275,7 @@ impl StaticWorkerAuthenticator {
         Self::default()
     }
 
-    pub fn register(
-        &mut self,
-        worker_id: WorkerId,
-        capabilities: DistributedCapabilitySet,
-    ) {
+    pub fn register(&mut self, worker_id: WorkerId, capabilities: DistributedCapabilitySet) {
         self.workers.insert(worker_id, capabilities);
     }
 }
@@ -293,13 +286,13 @@ impl WorkerAuthenticator for StaticWorkerAuthenticator {
         worker_id: WorkerId,
         _credential: &WorkerCredential,
     ) -> QecResult<AuthenticatedWorker> {
-        let capabilities = self
-            .workers
-            .get(&worker_id)
-            .cloned()
-            .ok_or_else(|| QecError::CapabilityDenied {
-                capability: format!("unregistered worker {worker_id:?}"),
-            })?;
+        let capabilities =
+            self.workers
+                .get(&worker_id)
+                .cloned()
+                .ok_or_else(|| QecError::CapabilityDenied {
+                    capability: format!("unregistered worker {worker_id:?}"),
+                })?;
 
         Ok(AuthenticatedWorker {
             worker_id,
@@ -373,10 +366,7 @@ pub enum DistributedJobState {
 
 impl DistributedJobState {
     pub fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Completed | Self::Failed | Self::Cancelled
-        )
+        matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
     }
 }
 
@@ -460,11 +450,7 @@ pub struct PartitionCorrection {
 }
 
 impl PartitionCorrection {
-    pub fn new(
-        fingerprint: impl Into<String>,
-        logical_parity: u8,
-        payload: Vec<u8>,
-    ) -> Self {
+    pub fn new(fingerprint: impl Into<String>, logical_parity: u8, payload: Vec<u8>) -> Self {
         Self {
             fingerprint: fingerprint.into(),
             logical_parity,
@@ -529,11 +515,7 @@ impl ResultAuthenticator for NoopResultAuthenticator {
 /// Networking, serialization, encryption, retry at the transport layer, and
 /// connection management remain outside this module.
 pub trait DistributedTransport: Send + Sync {
-    fn submit(
-        &self,
-        worker: &AuthenticatedWorker,
-        work: PartitionWork,
-    ) -> QecResult<()>;
+    fn submit(&self, worker: &AuthenticatedWorker, work: PartitionWork) -> QecResult<()>;
 }
 
 /// In-process transport useful for integration tests.
@@ -561,11 +543,7 @@ impl RecordingTransport {
 }
 
 impl DistributedTransport for RecordingTransport {
-    fn submit(
-        &self,
-        worker: &AuthenticatedWorker,
-        work: PartitionWork,
-    ) -> QecResult<()> {
+    fn submit(&self, worker: &AuthenticatedWorker, work: PartitionWork) -> QecResult<()> {
         self.submissions
             .lock()
             .map_err(|_| QecError::InternalInvariantViolation {
@@ -649,21 +627,23 @@ impl DistributedMetrics {
         self.tasks_failed = self.tasks_failed.saturating_add(other.tasks_failed);
         self.retries = self.retries.saturating_add(other.retries);
 
-        self.duplicate_results =
-            self.duplicate_results.saturating_add(other.duplicate_results);
+        self.duplicate_results = self
+            .duplicate_results
+            .saturating_add(other.duplicate_results);
         self.stale_results = self.stale_results.saturating_add(other.stale_results);
-        self.conflicting_results =
-            self.conflicting_results.saturating_add(other.conflicting_results);
+        self.conflicting_results = self
+            .conflicting_results
+            .saturating_add(other.conflicting_results);
 
         self.authentication_failures = self
             .authentication_failures
             .saturating_add(other.authentication_failures);
 
-        self.capability_denials =
-            self.capability_denials.saturating_add(other.capability_denials);
+        self.capability_denials = self
+            .capability_denials
+            .saturating_add(other.capability_denials);
 
-        self.worker_failures =
-            self.worker_failures.saturating_add(other.worker_failures);
+        self.worker_failures = self.worker_failures.saturating_add(other.worker_failures);
 
         self.reconciliation_attempts = self
             .reconciliation_attempts
@@ -820,8 +800,10 @@ impl DistributedCoordinator {
         let identity = match self.authenticator.authenticate(worker_id, credential) {
             Ok(identity) => identity,
             Err(error) => {
-                self.lock_metrics()?.authentication_failures =
-                    self.lock_metrics()?.authentication_failures.saturating_add(1);
+                self.lock_metrics()?.authentication_failures = self
+                    .lock_metrics()?
+                    .authentication_failures
+                    .saturating_add(1);
 
                 return Err(error);
             }
@@ -920,10 +902,7 @@ impl DistributedCoordinator {
         let mut workers = self.lock_workers()?;
 
         for worker in workers.values_mut() {
-            if matches!(
-                worker.state,
-                WorkerState::Removed | WorkerState::Failed
-            ) {
+            if matches!(worker.state, WorkerState::Removed | WorkerState::Failed) {
                 continue;
             }
 
@@ -935,9 +914,7 @@ impl DistributedCoordinator {
 
         if !failed.is_empty() {
             let mut metrics = self.lock_metrics()?;
-            metrics.worker_failures = metrics
-                .worker_failures
-                .saturating_add(failed.len() as u64);
+            metrics.worker_failures = metrics.worker_failures.saturating_add(failed.len() as u64);
         }
 
         Ok(failed)
@@ -951,10 +928,7 @@ impl DistributedCoordinator {
     // Admission
     // -------------------------------------------------------------------------
 
-    pub fn admit_partition_plan(
-        &self,
-        plan: &PartitionPlan,
-    ) -> QecResult<()> {
+    pub fn admit_partition_plan(&self, plan: &PartitionPlan) -> QecResult<()> {
         self.cancellation.check()?;
 
         let partition_count = plan.partitions().len();
@@ -1062,12 +1036,13 @@ impl DistributedCoordinator {
 
         {
             let mut tasks = self.lock_tasks()?;
-            let runtime = tasks
-                .get_mut(&task)
-                .ok_or_else(|| QecError::InternalInvariantViolation {
-                    invariant: "scheduled task must exist".into(),
-                    message: format!("task {task:?} disappeared after admission"),
-                })?;
+            let runtime =
+                tasks
+                    .get_mut(&task)
+                    .ok_or_else(|| QecError::InternalInvariantViolation {
+                        invariant: "scheduled task must exist".into(),
+                        message: format!("task {task:?} disappeared after admission"),
+                    })?;
 
             runtime.state = TaskState::Running;
         }
@@ -1197,11 +1172,9 @@ impl DistributedCoordinator {
 
         let mut tasks = self.lock_tasks()?;
 
-        let runtime = tasks
-            .get_mut(&task)
-            .ok_or_else(|| QecError::InvalidInput {
-                message: format!("unknown task {task:?}"),
-            })?;
+        let runtime = tasks.get_mut(&task).ok_or_else(|| QecError::InvalidInput {
+            message: format!("unknown task {task:?}"),
+        })?;
 
         if result.result.worker_id != runtime.worker_id {
             return Err(QecError::CapabilityDenied {
@@ -1237,8 +1210,7 @@ impl DistributedCoordinator {
             if existing.result_fingerprint == fingerprint {
                 if self.config.accept_idempotent_duplicates {
                     let mut metrics = self.lock_metrics()?;
-                    metrics.duplicate_results =
-                        metrics.duplicate_results.saturating_add(1);
+                    metrics.duplicate_results = metrics.duplicate_results.saturating_add(1);
 
                     return Ok(ResultAcceptance::DuplicateIdempotent);
                 }
@@ -1250,8 +1222,7 @@ impl DistributedCoordinator {
             }
 
             let mut metrics = self.lock_metrics()?;
-            metrics.conflicting_results =
-                metrics.conflicting_results.saturating_add(1);
+            metrics.conflicting_results = metrics.conflicting_results.saturating_add(1);
 
             return Err(QecError::InternalInvariantViolation {
                 invariant: "conflicting duplicate result rejection".into(),
@@ -1286,25 +1257,18 @@ impl DistributedCoordinator {
     // Reconciliation
     // -------------------------------------------------------------------------
 
-    pub fn reconcile(
-        &self,
-        plan: &PartitionPlan,
-    ) -> QecResult<DistributedReconciliationResult> {
+    pub fn reconcile(&self, plan: &PartitionPlan) -> QecResult<DistributedReconciliationResult> {
         self.cancellation.check()?;
 
         {
             let mut metrics = self.lock_metrics()?;
-            metrics.reconciliation_attempts =
-                metrics.reconciliation_attempts.saturating_add(1);
+            metrics.reconciliation_attempts = metrics.reconciliation_attempts.saturating_add(1);
         }
 
         let mut results = BTreeMap::new();
 
         for partition in plan.partitions() {
-            let task = TaskKey::new(
-                DistributedJobId::generate(),
-                partition.id(),
-            );
+            let task = TaskKey::new(DistributedJobId::generate(), partition.id());
 
             let accepted = self
                 .lock_results()?
@@ -1352,29 +1316,23 @@ impl DistributedCoordinator {
                 .get(&left.id())
                 .ok_or_else(|| QecError::DecoderFailure {
                     decoder: "distributed".into(),
-                    message: format!(
-                        "missing result for left partition {:?}",
-                        left.id()
-                    ),
+                    message: format!("missing result for left partition {:?}", left.id()),
                 })?;
 
-            let right_result = results
-                .get(&right.id())
-                .ok_or_else(|| QecError::DecoderFailure {
-                    decoder: "distributed".into(),
-                    message: format!(
-                        "missing result for right partition {:?}",
-                        right.id()
-                    ),
-                })?;
+            let right_result =
+                results
+                    .get(&right.id())
+                    .ok_or_else(|| QecError::DecoderFailure {
+                        decoder: "distributed".into(),
+                        message: format!("missing result for right partition {:?}", right.id()),
+                    })?;
 
-            let reconciliation =
-                reconcile_partition_boundary(
-                    left.boundary(),
-                    right.boundary(),
-                    left_result,
-                    right_result,
-                )?;
+            let reconciliation = reconcile_partition_boundary(
+                left.boundary(),
+                right.boundary(),
+                left_result,
+                right_result,
+            )?;
 
             reconciliations.push(reconciliation);
         }
@@ -1386,10 +1344,7 @@ impl DistributedCoordinator {
     // Job result
     // -------------------------------------------------------------------------
 
-    pub fn collect_results(
-        &self,
-        job_id: DistributedJobId,
-    ) -> QecResult<Vec<PartitionWorkResult>> {
+    pub fn collect_results(&self, job_id: DistributedJobId) -> QecResult<Vec<PartitionWorkResult>> {
         let mut results = Vec::new();
 
         for accepted in self.lock_results()?.values() {
@@ -1419,16 +1374,11 @@ impl DistributedCoordinator {
     pub fn cancel_task(&self, task: TaskKey) -> QecResult<()> {
         let mut tasks = self.lock_tasks()?;
 
-        let runtime = tasks
-            .get_mut(&task)
-            .ok_or_else(|| QecError::InvalidInput {
-                message: format!("unknown task {task:?}"),
-            })?;
+        let runtime = tasks.get_mut(&task).ok_or_else(|| QecError::InvalidInput {
+            message: format!("unknown task {task:?}"),
+        })?;
 
-        if matches!(
-            runtime.state,
-            TaskState::Completed | TaskState::Cancelled
-        ) {
+        if matches!(runtime.state, TaskState::Completed | TaskState::Cancelled) {
             return Ok(());
         }
 
@@ -1449,11 +1399,9 @@ impl DistributedCoordinator {
         let worker_id = {
             let mut tasks = self.lock_tasks()?;
 
-            let runtime = tasks
-                .get_mut(&task)
-                .ok_or_else(|| QecError::InvalidInput {
-                    message: format!("unknown task {task:?}"),
-                })?;
+            let runtime = tasks.get_mut(&task).ok_or_else(|| QecError::InvalidInput {
+                message: format!("unknown task {task:?}"),
+            })?;
 
             if runtime.state == TaskState::Completed {
                 return Ok(());
@@ -1486,9 +1434,9 @@ impl DistributedCoordinator {
     pub fn task_state(&self, task: TaskKey) -> QecResult<Option<String>> {
         let tasks = self.lock_tasks()?;
 
-        Ok(tasks.get(&task).map(|runtime| {
-            format!("{:?}", runtime.state)
-        }))
+        Ok(tasks
+            .get(&task)
+            .map(|runtime| format!("{:?}", runtime.state)))
     }
 
     // -------------------------------------------------------------------------
@@ -1576,8 +1524,7 @@ impl DistributedCoordinator {
             .sum::<usize>();
 
         let mut metrics = self.lock_metrics()?;
-        metrics.peak_active_tasks =
-            metrics.peak_active_tasks.max(active_tasks);
+        metrics.peak_active_tasks = metrics.peak_active_tasks.max(active_tasks);
 
         Ok(())
     }
@@ -1593,9 +1540,7 @@ impl DistributedCoordinator {
 
         worker.active_tasks = worker.active_tasks.saturating_sub(1);
 
-        if worker.active_tasks == 0
-            && worker.state == WorkerState::Busy
-        {
+        if worker.active_tasks == 0 && worker.state == WorkerState::Busy {
             worker.state = WorkerState::Ready;
         }
 
@@ -1612,8 +1557,7 @@ impl DistributedCoordinator {
 
     fn record_capability_denial(&self) {
         if let Ok(mut metrics) = self.metrics.lock() {
-            metrics.capability_denials =
-                metrics.capability_denials.saturating_add(1);
+            metrics.capability_denials = metrics.capability_denials.saturating_add(1);
         }
     }
 
@@ -1628,9 +1572,7 @@ impl DistributedCoordinator {
             })
     }
 
-    fn lock_tasks(
-        &self,
-    ) -> QecResult<std::sync::MutexGuard<'_, BTreeMap<TaskKey, TaskRuntime>>> {
+    fn lock_tasks(&self) -> QecResult<std::sync::MutexGuard<'_, BTreeMap<TaskKey, TaskRuntime>>> {
         self.tasks
             .lock()
             .map_err(|_| QecError::InternalInvariantViolation {
@@ -1650,9 +1592,7 @@ impl DistributedCoordinator {
             })
     }
 
-    fn lock_metrics(
-        &self,
-    ) -> QecResult<std::sync::MutexGuard<'_, DistributedMetrics>> {
+    fn lock_metrics(&self) -> QecResult<std::sync::MutexGuard<'_, DistributedMetrics>> {
         self.metrics
             .lock()
             .map_err(|_| QecError::InternalInvariantViolation {
@@ -1925,10 +1865,7 @@ mod tests {
     fn unregistered_worker_is_rejected() {
         let authenticator = StaticWorkerAuthenticator::new();
 
-        let result = authenticator.authenticate(
-            WorkerId(42),
-            &WorkerCredential::new(vec![]),
-        );
+        let result = authenticator.authenticate(WorkerId(42), &WorkerCredential::new(vec![]));
 
         assert!(result.is_err());
     }

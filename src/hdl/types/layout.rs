@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -235,9 +234,7 @@ impl LayoutExtent {
     ///
     /// This is not a successful resolution result. Callers must not treat it
     /// as zero, unlimited, or feasible for a target.
-    pub fn unresolved(
-        reason: impl Into<String>,
-    ) -> Result<Self, HdlLayoutError> {
+    pub fn unresolved(reason: impl Into<String>) -> Result<Self, HdlLayoutError> {
         let reason = reason.into();
         if reason.trim().is_empty() {
             return Err(HdlLayoutError::EmptyReason);
@@ -439,9 +436,7 @@ impl HdlTypeLayout {
     /// # Errors
     ///
     /// Returns an error if `reason` is empty or whitespace-only.
-    pub fn unresolved(
-        reason: impl Into<String>,
-    ) -> Result<Self, HdlLayoutError> {
+    pub fn unresolved(reason: impl Into<String>) -> Result<Self, HdlLayoutError> {
         Ok(Self {
             kind: HdlLayoutKind::Unresolved,
             bit_extent: Some(LayoutExtent::unresolved(reason)?),
@@ -572,8 +567,7 @@ mod tests {
 
     #[test]
     fn concrete_width_is_preserved() {
-        let layout = HdlTypeLayout::bit_vector(HdlWidth::Known(17))
-            .expect("valid width");
+        let layout = HdlTypeLayout::bit_vector(HdlWidth::Known(17)).expect("valid width");
 
         assert_eq!(
             layout.bit_extent().and_then(LayoutExtent::known_value),
@@ -584,8 +578,8 @@ mod tests {
     #[test]
     fn symbolic_width_remains_symbolic() {
         let id = HdlId::new("WIDTH").expect("valid identifier");
-        let layout = HdlTypeLayout::bit_vector(HdlWidth::Symbol(id))
-            .expect("symbolic width is valid");
+        let layout =
+            HdlTypeLayout::bit_vector(HdlWidth::Symbol(id)).expect("symbolic width is valid");
 
         assert_eq!(layout.kind(), HdlLayoutKind::BitVector);
         assert_eq!(
@@ -604,10 +598,8 @@ mod tests {
 
     #[test]
     fn concrete_addition_checks_overflow() {
-        let left = LayoutExtent::from_width(HdlWidth::Known(u128::MAX))
-            .expect("valid width");
-        let right = LayoutExtent::from_width(HdlWidth::Known(1))
-            .expect("valid width");
+        let left = LayoutExtent::from_width(HdlWidth::Known(u128::MAX)).expect("valid width");
+        let right = LayoutExtent::from_width(HdlWidth::Known(1)).expect("valid width");
 
         assert_eq!(
             left.checked_add(&right),
@@ -617,8 +609,7 @@ mod tests {
 
     #[test]
     fn concrete_multiplication_checks_overflow() {
-        let left = LayoutExtent::from_width(HdlWidth::Known(u128::MAX))
-            .expect("valid width");
+        let left = LayoutExtent::from_width(HdlWidth::Known(u128::MAX)).expect("valid width");
         let right = LayoutExtent::from_dimension(Dimension::Known(2));
 
         assert_eq!(
@@ -629,10 +620,8 @@ mod tests {
 
     #[test]
     fn zero_length_array_has_zero_extent() {
-        let element =
-            LayoutExtent::from_width(HdlWidth::Known(32)).expect("valid width");
-        let layout =
-            HdlTypeLayout::array(element, Dimension::Known(0)).expect("valid array");
+        let element = LayoutExtent::from_width(HdlWidth::Known(32)).expect("valid width");
+        let layout = HdlTypeLayout::array(element, Dimension::Known(0)).expect("valid array");
 
         assert_eq!(
             layout.bit_extent().and_then(LayoutExtent::known_value),
@@ -642,10 +631,8 @@ mod tests {
 
     #[test]
     fn dynamic_array_dimension_stays_dynamic() {
-        let element =
-            LayoutExtent::from_width(HdlWidth::Known(8)).expect("valid width");
-        let layout =
-            HdlTypeLayout::array(element, Dimension::Dynamic).expect("valid array");
+        let element = LayoutExtent::from_width(HdlWidth::Known(8)).expect("valid width");
+        let layout = HdlTypeLayout::array(element, Dimension::Dynamic).expect("valid array");
 
         assert_eq!(
             layout.bit_extent().and_then(LayoutExtent::known_value),
@@ -688,8 +675,6 @@ mod tests {
             Err(HdlLayoutError::EmptyReason)
         );
 
-        assert!(
-            HdlTypeLayout::unresolved("type parameter is not resolved").is_ok()
-        );
+        assert!(HdlTypeLayout::unresolved("type parameter is not resolved").is_ok());
     }
 }

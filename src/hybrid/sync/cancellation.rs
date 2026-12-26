@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -182,22 +181,13 @@ impl CancellationStatus {
         match self {
             Self::Pending => matches!(
                 next,
-                Self::Issued
-                    | Self::Rejected
-                    | Self::TooLate
-                    | Self::Failed
+                Self::Issued | Self::Rejected | Self::TooLate | Self::Failed
             ),
             Self::Issued => matches!(
                 next,
-                Self::Confirmed
-                    | Self::Rejected
-                    | Self::TooLate
-                    | Self::Failed
+                Self::Confirmed | Self::Rejected | Self::TooLate | Self::Failed
             ),
-            Self::Confirmed
-            | Self::Rejected
-            | Self::TooLate
-            | Self::Failed => false,
+            Self::Confirmed | Self::Rejected | Self::TooLate | Self::Failed => false,
         }
     }
 }
@@ -218,10 +208,7 @@ impl CancellationFailure {
     ///
     /// There is no arbitrary fixed string-length limit. Deployments may
     /// enforce explicit metadata budgets at their input boundary.
-    pub fn new(
-        code: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Result<Self, HybridError> {
+    pub fn new(code: impl Into<String>, message: impl Into<String>) -> Result<Self, HybridError> {
         let value = Self {
             code: code.into(),
             message: message.into(),
@@ -335,10 +322,7 @@ impl CancellationRequest {
     /// runtime, or has not already completed. Those facts belong to the
     /// canonical graph and execution authorities.
     pub fn validate(&self) -> Result<(), HybridError> {
-        if matches!(
-            self.requirement,
-            CancellationRequirement::NotApplicable
-        ) {
+        if matches!(self.requirement, CancellationRequirement::NotApplicable) {
             return Err(HybridError::new(
                 HybridErrorCode::CancellationFailure,
                 "cannot request cancellation when the contract declares it not applicable",
@@ -519,9 +503,7 @@ impl CancellationTracker {
     /// Returns records in deterministic event-identity order.
     ///
     /// Iteration order is not execution order.
-    pub fn records(
-        &self,
-    ) -> impl Iterator<Item = &CancellationRecord> {
+    pub fn records(&self) -> impl Iterator<Item = &CancellationRecord> {
         self.records.values()
     }
 
@@ -555,9 +537,7 @@ impl CancellationTracker {
         if self.records.contains_key(&event_id) {
             return Err(HybridError::new(
                 HybridErrorCode::DuplicateIdentity,
-                format!(
-                    "a cancellation request is already registered for event {event_id}"
-                ),
+                format!("a cancellation request is already registered for event {event_id}"),
             ));
         }
 
@@ -574,10 +554,7 @@ impl CancellationTracker {
     }
 
     /// Records that the responsible integration issued the cancellation.
-    pub fn mark_issued(
-        &mut self,
-        event_id: SynchronizationEventId,
-    ) -> Result<(), HybridError> {
+    pub fn mark_issued(&mut self, event_id: SynchronizationEventId) -> Result<(), HybridError> {
         self.transition(event_id, CancellationStatus::Issued, None)
     }
 
@@ -593,19 +570,13 @@ impl CancellationTracker {
     }
 
     /// Records an explicit rejection by the execution owner.
-    pub fn reject(
-        &mut self,
-        event_id: SynchronizationEventId,
-    ) -> Result<(), HybridError> {
+    pub fn reject(&mut self, event_id: SynchronizationEventId) -> Result<(), HybridError> {
         self.transition(event_id, CancellationStatus::Rejected, None)
     }
 
     /// Records that cancellation could not take effect because it was too
     /// late, for example because execution had already completed.
-    pub fn mark_too_late(
-        &mut self,
-        event_id: SynchronizationEventId,
-    ) -> Result<(), HybridError> {
+    pub fn mark_too_late(&mut self, event_id: SynchronizationEventId) -> Result<(), HybridError> {
         self.transition(event_id, CancellationStatus::TooLate, None)
     }
 
@@ -615,11 +586,7 @@ impl CancellationTracker {
         event_id: SynchronizationEventId,
         failure: CancellationFailure,
     ) -> Result<(), HybridError> {
-        self.transition(
-            event_id,
-            CancellationStatus::Failed,
-            Some(failure),
-        )
+        self.transition(event_id, CancellationStatus::Failed, Some(failure))
     }
 
     /// Returns whether a cancellation outcome has been confirmed.
@@ -666,19 +633,14 @@ impl CancellationTracker {
         let record = self.records.get_mut(&event_id).ok_or_else(|| {
             HybridError::new(
                 HybridErrorCode::InvalidReference,
-                format!(
-                    "no cancellation request is registered for event {event_id}"
-                ),
+                format!("no cancellation request is registered for event {event_id}"),
             )
         })?;
 
         record.transition(next, failure)
     }
 
-    fn validate_event_graph(
-        &self,
-        event_id: SynchronizationEventId,
-    ) -> Result<(), HybridError> {
+    fn validate_event_graph(&self, event_id: SynchronizationEventId) -> Result<(), HybridError> {
         if event_id.graph() != self.graph_id {
             return Err(HybridError::new(
                 HybridErrorCode::InvalidReference,
@@ -703,11 +665,7 @@ mod tests {
     use super::*;
     use crate::hybrid::ids::IdAllocator;
 
-    fn setup() -> (
-        IdAllocator,
-        HybridGraphId,
-        SynchronizationEventId,
-    ) {
+    fn setup() -> (IdAllocator, HybridGraphId, SynchronizationEventId) {
         let allocator = IdAllocator::new();
         let graph_id = allocator.allocate_graph_id().unwrap();
         let event_id = allocator
@@ -717,9 +675,7 @@ mod tests {
         (allocator, graph_id, event_id)
     }
 
-    fn request(
-        event_id: SynchronizationEventId,
-    ) -> CancellationRequest {
+    fn request(event_id: SynchronizationEventId) -> CancellationRequest {
         CancellationRequest::new(
             event_id,
             CancellationRequirement::BestEffort,
@@ -903,8 +859,7 @@ mod tests {
         tracker.mark_issued(event_id).unwrap();
 
         let encoded = serde_json::to_string(&tracker).unwrap();
-        let decoded: CancellationTracker =
-            serde_json::from_str(&encoded).unwrap();
+        let decoded: CancellationTracker = serde_json::from_str(&encoded).unwrap();
 
         assert_eq!(decoded, tracker);
         assert!(decoded.validate().is_ok());

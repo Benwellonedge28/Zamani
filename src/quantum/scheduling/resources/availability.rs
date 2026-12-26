@@ -81,7 +81,7 @@
 //!
 //! ```text
 //! "May this resource be used?"
- //! ```
+//! ```
 //!
 //! `calendar.rs` answers:
 //!
@@ -690,18 +690,13 @@ impl ResourceAvailability {
 
     /// Returns an iterator over explicit windows in deterministic chronological
     /// order.
-    pub fn windows(
-        &self,
-    ) -> impl Iterator<Item = &AvailabilityWindow> {
+    pub fn windows(&self) -> impl Iterator<Item = &AvailabilityWindow> {
         self.windows.values()
     }
 
     /// Returns the explicit window beginning at `start`, if present.
     #[must_use]
-    pub fn window_at_start(
-        &self,
-        start: TimePoint,
-    ) -> Option<&AvailabilityWindow> {
+    pub fn window_at_start(&self, start: TimePoint) -> Option<&AvailabilityWindow> {
         self.windows.get(&start)
     }
 
@@ -713,10 +708,7 @@ impl ResourceAvailability {
     ///
     /// Zero-duration windows are accepted as values but have no effect on
     /// point/interval availability because scheduling intervals are half-open.
-    pub fn insert_window(
-        &mut self,
-        window: AvailabilityWindow,
-    ) -> SchedulingResult<()> {
+    pub fn insert_window(&mut self, window: AvailabilityWindow) -> SchedulingResult<()> {
         let interval = window.interval();
 
         if let Some(existing) = self.find_overlapping_window(interval) {
@@ -748,10 +740,7 @@ impl ResourceAvailability {
     /// Removes the explicit window beginning at `start`.
     ///
     /// Returns the removed window when present.
-    pub fn remove_window(
-        &mut self,
-        start: TimePoint,
-    ) -> Option<AvailabilityWindow> {
+    pub fn remove_window(&mut self, start: TimePoint) -> Option<AvailabilityWindow> {
         self.windows.remove(&start)
     }
 
@@ -761,10 +750,7 @@ impl ResourceAvailability {
     ///
     /// This operation is useful when replacing a target availability snapshot
     /// for a bounded region.
-    pub fn remove_overlapping(
-        &mut self,
-        interval: TimeInterval,
-    ) -> Vec<AvailabilityWindow> {
+    pub fn remove_overlapping(&mut self, interval: TimeInterval) -> Vec<AvailabilityWindow> {
         let starts: Vec<TimePoint> = self
             .windows
             .iter()
@@ -799,10 +785,7 @@ impl ResourceAvailability {
 
     /// Returns the explicit window containing a point, if any.
     #[must_use]
-    pub fn explicit_window_at(
-        &self,
-        point: TimePoint,
-    ) -> Option<&AvailabilityWindow> {
+    pub fn explicit_window_at(&self, point: TimePoint) -> Option<&AvailabilityWindow> {
         self.windows
             .range(..=point)
             .next_back()
@@ -845,11 +828,7 @@ impl ResourceAvailability {
     /// For an empty interval `[t, t)`, this returns true because no positive
     /// duration is occupied.
     #[must_use]
-    pub fn is_usable_for(
-        &self,
-        interval: TimeInterval,
-        allow_degraded: bool,
-    ) -> bool {
+    pub fn is_usable_for(&self, interval: TimeInterval, allow_degraded: bool) -> bool {
         if interval.is_empty() {
             return true;
         }
@@ -861,8 +840,7 @@ impl ResourceAvailability {
         self.windows
             .range(interval.start()..interval.end())
             .all(|(_, window)| {
-                !window.overlaps(interval)
-                    || window.state().is_usable(allow_degraded)
+                !window.overlaps(interval) || window.state().is_usable(allow_degraded)
             })
     }
 
@@ -896,20 +874,14 @@ impl ResourceAvailability {
         self.windows
             .range(interval.start()..interval.end())
             .map(|(_, window)| window)
-            .find(|window| {
-                window.overlaps(interval)
-                    && !window.state().is_usable(allow_degraded)
-            })
+            .find(|window| window.overlaps(interval) && !window.state().is_usable(allow_degraded))
     }
 
     /// Returns all explicit windows overlapping an interval.
     ///
     /// Results are chronological and deterministic.
     #[must_use]
-    pub fn overlapping_windows(
-        &self,
-        interval: TimeInterval,
-    ) -> Vec<&AvailabilityWindow> {
+    pub fn overlapping_windows(&self, interval: TimeInterval) -> Vec<&AvailabilityWindow> {
         self.windows
             .range(..interval.end())
             .filter_map(|(_, window)| {
@@ -929,10 +901,7 @@ impl ResourceAvailability {
     ///
     /// It examines actual availability transitions only.
     #[must_use]
-    pub fn next_state_change_at_or_after(
-        &self,
-        start: TimePoint,
-    ) -> Option<TimePoint> {
+    pub fn next_state_change_at_or_after(&self, start: TimePoint) -> Option<TimePoint> {
         if let Some(window) = self.explicit_window_at(start) {
             return Some(window.end());
         }
@@ -948,10 +917,7 @@ impl ResourceAvailability {
     ///
     /// This is useful to event-driven schedulers.
     #[must_use]
-    pub fn transition_points(
-        &self,
-        interval: TimeInterval,
-    ) -> Vec<TimePoint> {
+    pub fn transition_points(&self, interval: TimeInterval) -> Vec<TimePoint> {
         if interval.is_empty() {
             return Vec::new();
         }
@@ -997,10 +963,7 @@ impl ResourceAvailability {
     }
 
     /// Finds an explicit window overlapping `interval`.
-    fn find_overlapping_window(
-        &self,
-        interval: TimeInterval,
-    ) -> Option<&AvailabilityWindow> {
+    fn find_overlapping_window(&self, interval: TimeInterval) -> Option<&AvailabilityWindow> {
         if interval.is_empty() {
             return None;
         }
@@ -1115,9 +1078,7 @@ impl AvailabilityRegistry {
     ) -> SchedulingResult<Option<ResourceAvailability>> {
         availability.validate()?;
 
-        Ok(self
-            .resources
-            .insert(availability.resource(), availability))
+        Ok(self.resources.insert(availability.resource(), availability))
     }
 
     /// Creates and inserts an availability model using the supplied baseline.
@@ -1135,26 +1096,17 @@ impl AvailabilityRegistry {
 
     /// Returns availability information for a resource.
     #[must_use]
-    pub fn get(
-        &self,
-        resource: ResourceId,
-    ) -> Option<&ResourceAvailability> {
+    pub fn get(&self, resource: ResourceId) -> Option<&ResourceAvailability> {
         self.resources.get(&resource)
     }
 
     /// Returns mutable availability information for a resource.
-    pub fn get_mut(
-        &mut self,
-        resource: ResourceId,
-    ) -> Option<&mut ResourceAvailability> {
+    pub fn get_mut(&mut self, resource: ResourceId) -> Option<&mut ResourceAvailability> {
         self.resources.get_mut(&resource)
     }
 
     /// Removes a resource's availability model.
-    pub fn remove(
-        &mut self,
-        resource: ResourceId,
-    ) -> Option<ResourceAvailability> {
+    pub fn remove(&mut self, resource: ResourceId) -> Option<ResourceAvailability> {
         self.resources.remove(&resource)
     }
 
@@ -1170,9 +1122,7 @@ impl AvailabilityRegistry {
     }
 
     /// Returns deterministic availability models.
-    pub fn resources(
-        &self,
-    ) -> impl Iterator<Item = &ResourceAvailability> {
+    pub fn resources(&self) -> impl Iterator<Item = &ResourceAvailability> {
         self.resources.values()
     }
 
@@ -1183,11 +1133,7 @@ impl AvailabilityRegistry {
     /// This conservative default prevents an absent availability description
     /// from accidentally being interpreted as permission to schedule.
     #[must_use]
-    pub fn state_at(
-        &self,
-        resource: ResourceId,
-        point: TimePoint,
-    ) -> AvailabilityState {
+    pub fn state_at(&self, resource: ResourceId, point: TimePoint) -> AvailabilityState {
         self.resources
             .get(&resource)
             .map_or(AvailabilityState::Unknown, |availability| {
@@ -1199,11 +1145,7 @@ impl AvailabilityRegistry {
     ///
     /// An absent resource model returns false.
     #[must_use]
-    pub fn is_available_at(
-        &self,
-        resource: ResourceId,
-        point: TimePoint,
-    ) -> bool {
+    pub fn is_available_at(&self, resource: ResourceId, point: TimePoint) -> bool {
         self.state_at(resource, point).is_strictly_usable()
     }
 
@@ -1219,19 +1161,13 @@ impl AvailabilityRegistry {
     ) -> bool {
         self.resources
             .get(&resource)
-            .is_some_and(|availability| {
-                availability.is_usable_for(interval, allow_degraded)
-            })
+            .is_some_and(|availability| availability.is_usable_for(interval, allow_degraded))
     }
 
     /// Returns whether a resource is strictly available for a complete
     /// interval.
     #[must_use]
-    pub fn is_available_for(
-        &self,
-        resource: ResourceId,
-        interval: TimeInterval,
-    ) -> bool {
+    pub fn is_available_for(&self, resource: ResourceId, interval: TimeInterval) -> bool {
         self.is_usable_for(resource, interval, false)
     }
 
@@ -1269,8 +1205,7 @@ mod tests {
     }
 
     fn interval(start: u128, end: u128) -> TimeInterval {
-        TimeInterval::new(point(start), point(end))
-            .expect("test interval must be valid")
+        TimeInterval::new(point(start), point(end)).expect("test interval must be valid")
     }
 
     #[test]
@@ -1288,17 +1223,13 @@ mod tests {
     fn baseline_unknown_resource_is_not_available() {
         let availability = ResourceAvailability::unknown(resource(1));
 
-        assert_eq!(
-            availability.state_at(point(0)),
-            AvailabilityState::Unknown
-        );
+        assert_eq!(availability.state_at(point(0)), AvailabilityState::Unknown);
         assert!(!availability.is_available_at(point(0)));
     }
 
     #[test]
     fn explicit_window_overrides_baseline() {
-        let mut availability =
-            ResourceAvailability::available(resource(1));
+        let mut availability = ResourceAvailability::available(resource(1));
 
         availability
             .insert_window(AvailabilityWindow::new(
@@ -1327,8 +1258,7 @@ mod tests {
 
     #[test]
     fn touching_windows_do_not_overlap() {
-        let mut availability =
-            ResourceAvailability::available(resource(1));
+        let mut availability = ResourceAvailability::available(resource(1));
 
         availability
             .insert_window(AvailabilityWindow::new(
@@ -1347,8 +1277,7 @@ mod tests {
 
     #[test]
     fn overlapping_windows_are_rejected() {
-        let mut availability =
-            ResourceAvailability::available(resource(1));
+        let mut availability = ResourceAvailability::available(resource(1));
 
         availability
             .insert_window(AvailabilityWindow::new(
@@ -1357,20 +1286,17 @@ mod tests {
             ))
             .expect("first window should be accepted");
 
-        assert!(
-            availability
-                .insert_window(AvailabilityWindow::new(
-                    interval(15, 25),
-                    AvailabilityState::Degraded,
-                ))
-                .is_err()
-        );
+        assert!(availability
+            .insert_window(AvailabilityWindow::new(
+                interval(15, 25),
+                AvailabilityState::Degraded,
+            ))
+            .is_err());
     }
 
     #[test]
     fn strict_policy_rejects_degraded_state() {
-        let mut availability =
-            ResourceAvailability::available(resource(1));
+        let mut availability = ResourceAvailability::available(resource(1));
 
         availability
             .insert_window(AvailabilityWindow::new(
@@ -1385,8 +1311,7 @@ mod tests {
 
     #[test]
     fn interval_availability_checks_state_transitions() {
-        let mut availability =
-            ResourceAvailability::available(resource(1));
+        let mut availability = ResourceAvailability::available(resource(1));
 
         availability
             .insert_window(AvailabilityWindow::new(
@@ -1403,8 +1328,7 @@ mod tests {
 
     #[test]
     fn empty_interval_is_usable() {
-        let mut availability =
-            ResourceAvailability::available(resource(1));
+        let mut availability = ResourceAvailability::available(resource(1));
 
         availability
             .insert_window(AvailabilityWindow::new(
@@ -1418,8 +1342,7 @@ mod tests {
 
     #[test]
     fn overlapping_window_query_is_deterministic() {
-        let mut availability =
-            ResourceAvailability::available(resource(1));
+        let mut availability = ResourceAvailability::available(resource(1));
 
         availability
             .insert_window(AvailabilityWindow::new(
@@ -1444,8 +1367,7 @@ mod tests {
 
     #[test]
     fn remove_window_removes_exact_start() {
-        let mut availability =
-            ResourceAvailability::available(resource(1));
+        let mut availability = ResourceAvailability::available(resource(1));
 
         availability
             .insert_window(AvailabilityWindow::new(
@@ -1490,8 +1412,7 @@ mod tests {
             .insert(ResourceAvailability::available(resource(7)))
             .expect("initial availability should be accepted");
 
-        let mut replacement =
-            ResourceAvailability::unknown(resource(7));
+        let mut replacement = ResourceAvailability::unknown(resource(7));
 
         replacement
             .insert_window(AvailabilityWindow::new(
@@ -1517,8 +1438,7 @@ mod tests {
 
     #[test]
     fn validation_succeeds_for_ordered_non_overlapping_windows() {
-        let mut availability =
-            ResourceAvailability::available(resource(1));
+        let mut availability = ResourceAvailability::available(resource(1));
 
         availability
             .insert_window(AvailabilityWindow::new(

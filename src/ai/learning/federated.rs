@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -158,80 +157,47 @@
 use core::fmt;
 use std::collections::BTreeSet;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
-use crate::ai::ids::{
-    AiDatasetId,
-    AiModelId,
-};
+use crate::ai::ids::{AiDatasetId, AiModelId};
 
 use crate::ai::requirements::AiRequirements;
 
-use crate::ai::learning::training::{
-    TrainingReproducibilityContract,
-    TrainingValueRef,
-};
+use crate::ai::learning::training::{TrainingReproducibilityContract, TrainingValueRef};
 
 // ============================================================================
 // VALIDATION HELPERS
 // ============================================================================
 
-fn validate_text(
-    description: &str,
-    value: &str,
-) -> AiResult<()> {
+fn validate_text(description: &str, value: &str) -> AiResult<()> {
     if value.trim().is_empty() {
-        return Err(
-            AiError::new(
-                AiErrorKind::InvalidInput,
-                format!("{description} cannot be empty"),
-            )
-            .with_phase(AiErrorPhase::Validation),
-        );
+        return Err(AiError::new(
+            AiErrorKind::InvalidInput,
+            format!("{description} cannot be empty"),
+        )
+        .with_phase(AiErrorPhase::Validation));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            AiError::new(
-                AiErrorKind::InvalidInput,
-                format!("{description} contains control characters"),
-            )
-            .with_phase(AiErrorPhase::Validation),
-        );
+        return Err(AiError::new(
+            AiErrorKind::InvalidInput,
+            format!("{description} contains control characters"),
+        )
+        .with_phase(AiErrorPhase::Validation));
     }
 
     Ok(())
 }
 
-fn invalid_federated(
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(
-        AiErrorKind::InvalidInput,
-        message,
-    )
-    .with_phase(AiErrorPhase::Validation)
+fn invalid_federated(message: impl Into<String>) -> AiError {
+    AiError::new(AiErrorKind::InvalidInput, message).with_phase(AiErrorPhase::Validation)
 }
 
-fn validate_reference(
-    description: &str,
-    reference: &TrainingValueRef,
-) -> AiResult<()> {
-    validate_text(
-        description,
-        reference.as_str(),
-    )
+fn validate_reference(description: &str, reference: &TrainingValueRef) -> AiResult<()> {
+    validate_text(description, reference.as_str())
 }
 
-fn validate_unique<T>(
-    values: &[T],
-    description: &str,
-) -> AiResult<()>
+fn validate_unique<T>(values: &[T], description: &str) -> AiResult<()>
 where
     T: Ord + fmt::Display,
 {
@@ -256,28 +222,15 @@ where
 ///
 /// This is a semantic identity, not a physical federation address,
 /// network endpoint, distributed namespace, or execution identifier.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct FederatedLearningId(String);
 
 impl FederatedLearningId {
     /// Creates a validated federation identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
-        validate_text(
-            "federated-learning identity",
-            &value,
-        )?;
+        validate_text("federated-learning identity", &value)?;
 
         Ok(Self(value))
     }
@@ -290,10 +243,7 @@ impl FederatedLearningId {
 }
 
 impl fmt::Display for FederatedLearningId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -312,28 +262,15 @@ impl fmt::Display for FederatedLearningId {
 /// in a particular distributed execution or membership context.
 ///
 /// Conversion between them belongs to an explicit integration adapter.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct FederatedParticipantRef(String);
 
 impl FederatedParticipantRef {
     /// Creates a validated logical participant reference.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
-        validate_text(
-            "federated participant reference",
-            &value,
-        )?;
+        validate_text("federated participant reference", &value)?;
 
         Ok(Self(value))
     }
@@ -346,10 +283,7 @@ impl FederatedParticipantRef {
 }
 
 impl fmt::Display for FederatedParticipantRef {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -365,28 +299,15 @@ impl fmt::Display for FederatedParticipantRef {
 ///
 /// These are descriptive roles, not a closed list of supported
 /// participant types.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct FederatedParticipantRole(String);
 
 impl FederatedParticipantRole {
     /// Creates a validated participant role.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
-        validate_text(
-            "federated participant role",
-            &value,
-        )?;
+        validate_text("federated participant role", &value)?;
 
         Ok(Self(value))
     }
@@ -399,10 +320,7 @@ impl FederatedParticipantRole {
 }
 
 impl fmt::Display for FederatedParticipantRole {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -452,33 +370,21 @@ impl FederatedParticipant {
 
     /// Associates the canonical AI model identity.
     #[must_use]
-    pub fn with_model(
-        mut self,
-        model: AiModelId,
-    ) -> Self {
+    pub fn with_model(mut self, model: AiModelId) -> Self {
         self.model = Some(model);
         self
     }
 
     /// Associates the canonical AI dataset identity.
     #[must_use]
-    pub fn with_dataset(
-        mut self,
-        dataset: AiDatasetId,
-    ) -> Self {
+    pub fn with_dataset(mut self, dataset: AiDatasetId) -> Self {
         self.dataset = Some(dataset);
         self
     }
 
     /// Associates a consent or participation-policy reference.
-    pub fn with_consent_policy(
-        mut self,
-        policy: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "participant consent policy",
-            &policy,
-        )?;
+    pub fn with_consent_policy(mut self, policy: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("participant consent policy", &policy)?;
 
         self.consent_policy = Some(policy);
         Ok(self)
@@ -486,10 +392,7 @@ impl FederatedParticipant {
 
     /// Replaces the participant's AI requirements.
     #[must_use]
-    pub fn with_requirements(
-        mut self,
-        requirements: AiRequirements,
-    ) -> Self {
+    pub fn with_requirements(mut self, requirements: AiRequirements) -> Self {
         self.requirements = requirements;
         self
     }
@@ -538,26 +441,14 @@ impl FederatedParticipant {
 
     /// Validates the participant's local declaration.
     pub fn validate(&self) -> AiResult<()> {
-        validate_text(
-            "participant identity",
-            self.identity.as_str(),
-        )?;
+        validate_text("participant identity", self.identity.as_str())?;
 
-        validate_text(
-            "participant role",
-            self.role.as_str(),
-        )?;
+        validate_text("participant role", self.role.as_str())?;
 
-        validate_reference(
-            "participant local training",
-            &self.local_training,
-        )?;
+        validate_reference("participant local training", &self.local_training)?;
 
         if let Some(policy) = &self.consent_policy {
-            validate_reference(
-                "participant consent policy",
-                policy,
-            )?;
+            validate_reference("participant consent policy", policy)?;
         }
 
         Ok(())
@@ -572,13 +463,7 @@ impl FederatedParticipant {
 ///
 /// This describes which logical participant contributions are eligible.
 /// It does not implement participant selection or aggregation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum AggregationParticipation {
     /// Aggregation requires every participant declared for the round.
@@ -633,14 +518,8 @@ impl FederatedAggregationContract {
     }
 
     /// Associates an aggregation policy reference.
-    pub fn with_policy(
-        mut self,
-        policy: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "aggregation policy",
-            &policy,
-        )?;
+    pub fn with_policy(mut self, policy: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("aggregation policy", &policy)?;
 
         self.policy = Some(policy);
         Ok(self)
@@ -678,26 +557,14 @@ impl FederatedAggregationContract {
 
     /// Validates the aggregation contract.
     pub fn validate(&self) -> AiResult<()> {
-        validate_reference(
-            "aggregation algorithm",
-            &self.algorithm,
-        )?;
+        validate_reference("aggregation algorithm", &self.algorithm)?;
 
-        validate_reference(
-            "aggregation input",
-            &self.input,
-        )?;
+        validate_reference("aggregation input", &self.input)?;
 
-        validate_reference(
-            "aggregation output",
-            &self.output,
-        )?;
+        validate_reference("aggregation output", &self.output)?;
 
         if let Some(policy) = &self.policy {
-            validate_reference(
-                "aggregation policy",
-                policy,
-            )?;
+            validate_reference("aggregation policy", policy)?;
         }
 
         Ok(())
@@ -723,10 +590,7 @@ pub struct FederatedCommunicationContract {
 
 impl FederatedCommunicationContract {
     /// Creates a communication contract.
-    pub fn new(
-        channel: TrainingValueRef,
-        protocol: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn new(channel: TrainingValueRef, protocol: TrainingValueRef) -> AiResult<Self> {
         let contract = Self {
             channel,
             protocol,
@@ -741,42 +605,24 @@ impl FederatedCommunicationContract {
     }
 
     /// Associates a confidentiality policy.
-    pub fn with_confidentiality_policy(
-        mut self,
-        policy: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "communication confidentiality policy",
-            &policy,
-        )?;
+    pub fn with_confidentiality_policy(mut self, policy: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("communication confidentiality policy", &policy)?;
 
         self.confidentiality_policy = Some(policy);
         Ok(self)
     }
 
     /// Associates an integrity policy.
-    pub fn with_integrity_policy(
-        mut self,
-        policy: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "communication integrity policy",
-            &policy,
-        )?;
+    pub fn with_integrity_policy(mut self, policy: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("communication integrity policy", &policy)?;
 
         self.integrity_policy = Some(policy);
         Ok(self)
     }
 
     /// Associates a data-locality policy.
-    pub fn with_data_locality_policy(
-        mut self,
-        policy: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "data-locality policy",
-            &policy,
-        )?;
+    pub fn with_data_locality_policy(mut self, policy: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("data-locality policy", &policy)?;
 
         self.data_locality_policy = Some(policy);
         Ok(self)
@@ -814,15 +660,9 @@ impl FederatedCommunicationContract {
 
     /// Validates the communication contract.
     pub fn validate(&self) -> AiResult<()> {
-        validate_reference(
-            "communication channel",
-            &self.channel,
-        )?;
+        validate_reference("communication channel", &self.channel)?;
 
-        validate_reference(
-            "communication protocol",
-            &self.protocol,
-        )?;
+        validate_reference("communication protocol", &self.protocol)?;
 
         for policy in [
             self.confidentiality_policy.as_ref(),
@@ -832,10 +672,7 @@ impl FederatedCommunicationContract {
         .into_iter()
         .flatten()
         {
-            validate_reference(
-                "communication policy",
-                policy,
-            )?;
+            validate_reference("communication policy", policy)?;
         }
 
         Ok(())
@@ -864,10 +701,7 @@ pub struct FederatedPrivacyContract {
 
 impl FederatedPrivacyContract {
     /// Creates a privacy contract.
-    pub fn new(
-        policy: TrainingValueRef,
-        mechanism: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn new(policy: TrainingValueRef, mechanism: TrainingValueRef) -> AiResult<Self> {
         let contract = Self {
             policy,
             mechanism,
@@ -885,42 +719,24 @@ impl FederatedPrivacyContract {
     ///
     /// The referenced value may represent a scalar, vector, structured
     /// budget, or an extension-defined privacy accounting model.
-    pub fn with_privacy_budget(
-        mut self,
-        budget: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "privacy budget",
-            &budget,
-        )?;
+    pub fn with_privacy_budget(mut self, budget: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("privacy budget", &budget)?;
 
         self.privacy_budget = Some(budget);
         Ok(self)
     }
 
     /// Associates a disclosure policy.
-    pub fn with_disclosure_policy(
-        mut self,
-        policy: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "disclosure policy",
-            &policy,
-        )?;
+    pub fn with_disclosure_policy(mut self, policy: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("disclosure policy", &policy)?;
 
         self.disclosure_policy = Some(policy);
         Ok(self)
     }
 
     /// Associates a data-retention policy.
-    pub fn with_data_retention_policy(
-        mut self,
-        policy: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "data-retention policy",
-            &policy,
-        )?;
+    pub fn with_data_retention_policy(mut self, policy: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("data-retention policy", &policy)?;
 
         self.data_retention_policy = Some(policy);
         Ok(self)
@@ -958,15 +774,9 @@ impl FederatedPrivacyContract {
 
     /// Validates the privacy declaration's references.
     pub fn validate(&self) -> AiResult<()> {
-        validate_reference(
-            "privacy policy",
-            &self.policy,
-        )?;
+        validate_reference("privacy policy", &self.policy)?;
 
-        validate_reference(
-            "privacy mechanism",
-            &self.mechanism,
-        )?;
+        validate_reference("privacy mechanism", &self.mechanism)?;
 
         for reference in [
             self.privacy_budget.as_ref(),
@@ -976,10 +786,7 @@ impl FederatedPrivacyContract {
         .into_iter()
         .flatten()
         {
-            validate_reference(
-                "privacy policy reference",
-                reference,
-            )?;
+            validate_reference("privacy policy reference", reference)?;
         }
 
         Ok(())
@@ -993,13 +800,7 @@ impl FederatedPrivacyContract {
 /// Declarative semantics for handling participant failures.
 ///
 /// This does not implement retries, recovery, or distributed consensus.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum ParticipantFailureSemantics {
     /// The round requires all declared participants to complete.
@@ -1033,10 +834,7 @@ impl FederatedRecoveryContract {
         strategy: TrainingValueRef,
         failure_semantics: ParticipantFailureSemantics,
     ) -> AiResult<Self> {
-        validate_reference(
-            "federated recovery strategy",
-            &strategy,
-        )?;
+        validate_reference("federated recovery strategy", &strategy)?;
 
         Ok(Self {
             strategy,
@@ -1046,14 +844,8 @@ impl FederatedRecoveryContract {
     }
 
     /// Associates a checkpoint policy.
-    pub fn with_checkpoint_policy(
-        mut self,
-        policy: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "federated checkpoint policy",
-            &policy,
-        )?;
+    pub fn with_checkpoint_policy(mut self, policy: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("federated checkpoint policy", &policy)?;
 
         self.checkpoint_policy = Some(policy);
         Ok(self)
@@ -1073,24 +865,16 @@ impl FederatedRecoveryContract {
 
     /// Returns participant-failure semantics.
     #[must_use]
-    pub const fn failure_semantics(
-        &self,
-    ) -> ParticipantFailureSemantics {
+    pub const fn failure_semantics(&self) -> ParticipantFailureSemantics {
         self.failure_semantics
     }
 
     /// Validates the recovery contract.
     pub fn validate(&self) -> AiResult<()> {
-        validate_reference(
-            "federated recovery strategy",
-            &self.strategy,
-        )?;
+        validate_reference("federated recovery strategy", &self.strategy)?;
 
         if let Some(policy) = &self.checkpoint_policy {
-            validate_reference(
-                "federated checkpoint policy",
-                policy,
-            )?;
+            validate_reference("federated checkpoint policy", policy)?;
         }
 
         Ok(())
@@ -1102,28 +886,15 @@ impl FederatedRecoveryContract {
 // ============================================================================
 
 /// Identity of a phase within a federated-learning round.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct FederatedPhaseId(String);
 
 impl FederatedPhaseId {
     /// Creates a validated phase identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
-        validate_text(
-            "federated phase identity",
-            &value,
-        )?;
+        validate_text("federated phase identity", &value)?;
 
         Ok(Self(value))
     }
@@ -1136,10 +907,7 @@ impl FederatedPhaseId {
 }
 
 impl fmt::Display for FederatedPhaseId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -1160,10 +928,7 @@ pub struct FederatedPhase {
 
 impl FederatedPhase {
     /// Creates a phase declaration.
-    pub fn new(
-        identity: FederatedPhaseId,
-        operation: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn new(identity: FederatedPhaseId, operation: TrainingValueRef) -> AiResult<Self> {
         let phase = Self {
             identity,
             operation,
@@ -1177,10 +942,7 @@ impl FederatedPhase {
 
     /// Adds a participant that is eligible for this phase.
     #[must_use]
-    pub fn with_participant(
-        mut self,
-        participant: FederatedParticipantRef,
-    ) -> Self {
+    pub fn with_participant(mut self, participant: FederatedParticipantRef) -> Self {
         self.participants.push(participant);
         self
     }
@@ -1205,20 +967,11 @@ impl FederatedPhase {
 
     /// Validates local phase invariants.
     pub fn validate(&self) -> AiResult<()> {
-        validate_text(
-            "federated phase identity",
-            self.identity.as_str(),
-        )?;
+        validate_text("federated phase identity", self.identity.as_str())?;
 
-        validate_reference(
-            "federated phase operation",
-            &self.operation,
-        )?;
+        validate_reference("federated phase operation", &self.operation)?;
 
-        validate_unique(
-            &self.participants,
-            "phase participant",
-        )?;
+        validate_unique(&self.participants, "phase participant")?;
 
         Ok(())
     }
@@ -1229,28 +982,15 @@ impl FederatedPhase {
 // ============================================================================
 
 /// Identity of a federated-learning round.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct FederatedRoundId(String);
 
 impl FederatedRoundId {
     /// Creates a validated round identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
-        validate_text(
-            "federated round identity",
-            &value,
-        )?;
+        validate_text("federated round identity", &value)?;
 
         Ok(Self(value))
     }
@@ -1263,10 +1003,7 @@ impl FederatedRoundId {
 }
 
 impl fmt::Display for FederatedRoundId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -1287,10 +1024,7 @@ pub struct FederatedRound {
 
 impl FederatedRound {
     /// Creates a round declaration.
-    pub fn new(
-        identity: FederatedRoundId,
-        local_training: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn new(identity: FederatedRoundId, local_training: TrainingValueRef) -> AiResult<Self> {
         let round = Self {
             identity,
             participants: Vec::new(),
@@ -1307,52 +1041,36 @@ impl FederatedRound {
 
     /// Adds an eligible participant to the round.
     #[must_use]
-    pub fn with_participant(
-        mut self,
-        participant: FederatedParticipantRef,
-    ) -> Self {
+    pub fn with_participant(mut self, participant: FederatedParticipantRef) -> Self {
         self.participants.push(participant);
         self
     }
 
     /// Associates a round-specific aggregation operation.
-    pub fn with_aggregation(
-        mut self,
-        aggregation: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "round aggregation",
-            &aggregation,
-        )?;
+    pub fn with_aggregation(mut self, aggregation: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("round aggregation", &aggregation)?;
 
         self.aggregation = Some(aggregation);
         Ok(self)
     }
 
     /// Associates an evaluation operation.
-    pub fn with_evaluation(
-        mut self,
-        evaluation: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "round evaluation",
-            &evaluation,
-        )?;
+    pub fn with_evaluation(mut self, evaluation: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("round evaluation", &evaluation)?;
 
         self.evaluation = Some(evaluation);
         Ok(self)
     }
 
     /// Adds a phase while preserving declaration order.
-    pub fn with_phase(
-        mut self,
-        phase: FederatedPhase,
-    ) -> AiResult<Self> {
+    pub fn with_phase(mut self, phase: FederatedPhase) -> AiResult<Self> {
         phase.validate()?;
 
-        if self.phases.iter().any(
-            |existing| existing.identity() == phase.identity()
-        ) {
+        if self
+            .phases
+            .iter()
+            .any(|existing| existing.identity() == phase.identity())
+        {
             return Err(invalid_federated(format!(
                 "duplicate phase identity: {}",
                 phase.identity()
@@ -1401,33 +1119,18 @@ impl FederatedRound {
 
     /// Validates local round invariants.
     pub fn validate(&self) -> AiResult<()> {
-        validate_text(
-            "federated round identity",
-            self.identity.as_str(),
-        )?;
+        validate_text("federated round identity", self.identity.as_str())?;
 
-        validate_reference(
-            "round local training",
-            &self.local_training,
-        )?;
+        validate_reference("round local training", &self.local_training)?;
 
-        validate_unique(
-            &self.participants,
-            "round participant",
-        )?;
+        validate_unique(&self.participants, "round participant")?;
 
         if let Some(aggregation) = &self.aggregation {
-            validate_reference(
-                "round aggregation",
-                aggregation,
-            )?;
+            validate_reference("round aggregation", aggregation)?;
         }
 
         if let Some(evaluation) = &self.evaluation {
-            validate_reference(
-                "round evaluation",
-                evaluation,
-            )?;
+            validate_reference("round evaluation", evaluation)?;
         }
 
         let mut phase_ids = BTreeSet::new();
@@ -1501,24 +1204,20 @@ impl FederatedLearningProblem {
 
     /// Associates the canonical AI model identity.
     #[must_use]
-    pub fn with_model(
-        mut self,
-        model: AiModelId,
-    ) -> Self {
+    pub fn with_model(mut self, model: AiModelId) -> Self {
         self.model = Some(model);
         self
     }
 
     /// Adds a logical federation participant.
-    pub fn with_participant(
-        mut self,
-        participant: FederatedParticipant,
-    ) -> AiResult<Self> {
+    pub fn with_participant(mut self, participant: FederatedParticipant) -> AiResult<Self> {
         participant.validate()?;
 
-        if self.participants.iter().any(
-            |existing| existing.identity() == participant.identity()
-        ) {
+        if self
+            .participants
+            .iter()
+            .any(|existing| existing.identity() == participant.identity())
+        {
             return Err(invalid_federated(format!(
                 "duplicate federation participant: {}",
                 participant.identity()
@@ -1530,10 +1229,7 @@ impl FederatedLearningProblem {
     }
 
     /// Associates a privacy contract.
-    pub fn with_privacy(
-        mut self,
-        privacy: FederatedPrivacyContract,
-    ) -> AiResult<Self> {
+    pub fn with_privacy(mut self, privacy: FederatedPrivacyContract) -> AiResult<Self> {
         privacy.validate()?;
 
         self.privacy = Some(privacy);
@@ -1541,10 +1237,7 @@ impl FederatedLearningProblem {
     }
 
     /// Associates a recovery contract.
-    pub fn with_recovery(
-        mut self,
-        recovery: FederatedRecoveryContract,
-    ) -> AiResult<Self> {
+    pub fn with_recovery(mut self, recovery: FederatedRecoveryContract) -> AiResult<Self> {
         recovery.validate()?;
 
         self.recovery = Some(recovery);
@@ -1552,15 +1245,14 @@ impl FederatedLearningProblem {
     }
 
     /// Adds a federated round while preserving declaration order.
-    pub fn with_round(
-        mut self,
-        round: FederatedRound,
-    ) -> AiResult<Self> {
+    pub fn with_round(mut self, round: FederatedRound) -> AiResult<Self> {
         round.validate()?;
 
-        if self.rounds.iter().any(
-            |existing| existing.identity() == round.identity()
-        ) {
+        if self
+            .rounds
+            .iter()
+            .any(|existing| existing.identity() == round.identity())
+        {
             return Err(invalid_federated(format!(
                 "duplicate federated round: {}",
                 round.identity()
@@ -1573,10 +1265,7 @@ impl FederatedLearningProblem {
 
     /// Replaces the federation's AI requirements.
     #[must_use]
-    pub fn with_requirements(
-        mut self,
-        requirements: AiRequirements,
-    ) -> Self {
+    pub fn with_requirements(mut self, requirements: AiRequirements) -> Self {
         self.requirements = requirements;
         self
     }
@@ -1592,14 +1281,8 @@ impl FederatedLearningProblem {
     }
 
     /// Associates a provenance reference.
-    pub fn with_provenance(
-        mut self,
-        provenance: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "federated-learning provenance",
-            &provenance,
-        )?;
+    pub fn with_provenance(mut self, provenance: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("federated-learning provenance", &provenance)?;
 
         self.provenance = Some(provenance);
         Ok(self)
@@ -1661,9 +1344,7 @@ impl FederatedLearningProblem {
 
     /// Returns the optional reproducibility contract.
     #[must_use]
-    pub fn reproducibility(
-        &self,
-    ) -> Option<&TrainingReproducibilityContract> {
+    pub fn reproducibility(&self) -> Option<&TrainingReproducibilityContract> {
         self.reproducibility.as_ref()
     }
 
@@ -1679,10 +1360,7 @@ impl FederatedLearningProblem {
     /// references, prove privacy guarantees, authenticate participants,
     /// or establish execution feasibility.
     pub fn validate(&self) -> AiResult<()> {
-        validate_text(
-            "federated-learning identity",
-            self.identity.as_str(),
-        )?;
+        validate_text("federated-learning identity", self.identity.as_str())?;
 
         self.aggregation.validate()?;
         self.communication.validate()?;
@@ -1696,29 +1374,23 @@ impl FederatedLearningProblem {
         }
 
         if let Some(provenance) = &self.provenance {
-            validate_reference(
-                "federated-learning provenance",
-                provenance,
-            )?;
+            validate_reference("federated-learning provenance", provenance)?;
         }
 
         // Participant identities must be unique.
-        let participant_ids: Vec<&FederatedParticipantRef> =
-            self.participants
-                .iter()
-                .map(FederatedParticipant::identity)
-                .collect();
+        let participant_ids: Vec<&FederatedParticipantRef> = self
+            .participants
+            .iter()
+            .map(FederatedParticipant::identity)
+            .collect();
 
-        validate_unique(
-            &participant_ids,
-            "federation participant",
-        )?;
+        validate_unique(&participant_ids, "federation participant")?;
 
-        let declared_participants: BTreeSet<&FederatedParticipantRef> =
-            self.participants
-                .iter()
-                .map(FederatedParticipant::identity)
-                .collect();
+        let declared_participants: BTreeSet<&FederatedParticipantRef> = self
+            .participants
+            .iter()
+            .map(FederatedParticipant::identity)
+            .collect();
 
         for participant in &self.participants {
             participant.validate()?;
@@ -1726,15 +1398,9 @@ impl FederatedLearningProblem {
 
         // Round identities must be unique.
         let round_ids: Vec<&FederatedRoundId> =
-            self.rounds
-                .iter()
-                .map(FederatedRound::identity)
-                .collect();
+            self.rounds.iter().map(FederatedRound::identity).collect();
 
-        validate_unique(
-            &round_ids,
-            "federated round",
-        )?;
+        validate_unique(&round_ids, "federated round")?;
 
         for round in &self.rounds {
             round.validate()?;
@@ -1754,9 +1420,7 @@ impl FederatedLearningProblem {
             // A phase may only reference participants included in
             // its containing round.
             let round_participants: BTreeSet<&FederatedParticipantRef> =
-                round.participants()
-                    .iter()
-                    .collect();
+                round.participants().iter().collect();
 
             for phase in round.phases() {
                 for participant in phase.participants() {
@@ -1791,13 +1455,7 @@ impl FederatedLearningProblem {
 // ============================================================================
 
 /// Scope of a federated-learning validation result.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum FederatedValidationLevel {
     /// Only local structure and internal references were checked.
@@ -1827,9 +1485,7 @@ pub struct FederatedValidationReport {
 impl FederatedValidationReport {
     /// Creates a structural validation report from a problem.
     #[must_use]
-    pub fn structural(
-        problem: &FederatedLearningProblem,
-    ) -> Self {
+    pub fn structural(problem: &FederatedLearningProblem) -> Self {
         Self {
             level: FederatedValidationLevel::Structural,
             valid: problem.validate().is_ok(),
@@ -1857,21 +1513,14 @@ impl FederatedValidationReport {
 mod tests {
     use super::*;
 
-    fn value(
-        identity: &str,
-    ) -> TrainingValueRef {
-        TrainingValueRef::new(identity)
-            .expect("test reference must be valid")
+    fn value(identity: &str) -> TrainingValueRef {
+        TrainingValueRef::new(identity).expect("test reference must be valid")
     }
 
-    fn participant(
-        identity: &str,
-    ) -> FederatedParticipant {
+    fn participant(identity: &str) -> FederatedParticipant {
         FederatedParticipant::new(
-            FederatedParticipantRef::new(identity)
-                .expect("participant identity"),
-            FederatedParticipantRole::new("contributor")
-                .expect("participant role"),
+            FederatedParticipantRef::new(identity).expect("participant identity"),
+            FederatedParticipantRole::new("contributor").expect("participant role"),
             value("training.local"),
         )
         .expect("participant")
@@ -1897,8 +1546,7 @@ mod tests {
 
     fn problem() -> FederatedLearningProblem {
         FederatedLearningProblem::new(
-            FederatedLearningId::new("federation.example")
-                .expect("federation identity"),
+            FederatedLearningId::new("federation.example").expect("federation identity"),
             aggregation(),
             communication(),
         )
@@ -1907,8 +1555,7 @@ mod tests {
 
     fn round() -> FederatedRound {
         FederatedRound::new(
-            FederatedRoundId::new("round.initial")
-                .expect("round identity"),
+            FederatedRoundId::new("round.initial").expect("round identity"),
             value("training.local"),
         )
         .expect("round")
@@ -1916,38 +1563,27 @@ mod tests {
 
     #[test]
     fn federation_identity_rejects_empty_values() {
-        assert!(
-            FederatedLearningId::new(" ").is_err()
-        );
+        assert!(FederatedLearningId::new(" ").is_err());
     }
 
     #[test]
     fn participant_reference_rejects_empty_values() {
-        assert!(
-            FederatedParticipantRef::new("").is_err()
-        );
+        assert!(FederatedParticipantRef::new("").is_err());
     }
 
     #[test]
     fn participant_role_is_open_world() {
-        let role = FederatedParticipantRole::new(
-            "future.application.role",
-        )
-        .expect("open-world role");
+        let role =
+            FederatedParticipantRole::new("future.application.role").expect("open-world role");
 
-        assert_eq!(
-            role.as_str(),
-            "future.application.role",
-        );
+        assert_eq!(role.as_str(), "future.application.role",);
     }
 
     #[test]
     fn participant_requires_local_training_reference() {
         let result = FederatedParticipant::new(
-            FederatedParticipantRef::new("participant.one")
-                .expect("identity"),
-            FederatedParticipantRole::new("contributor")
-                .expect("role"),
+            FederatedParticipantRef::new("participant.one").expect("identity"),
+            FederatedParticipantRole::new("contributor").expect("role"),
             value("training.local"),
         );
 
@@ -1956,11 +1592,9 @@ mod tests {
 
     #[test]
     fn participant_can_reuse_canonical_model_and_dataset_ids() {
-        let model = AiModelId::new(17)
-            .expect("model identity");
+        let model = AiModelId::new(17).expect("model identity");
 
-        let dataset = AiDatasetId::new(23)
-            .expect("dataset identity");
+        let dataset = AiDatasetId::new(23).expect("dataset identity");
 
         let participant = participant("participant.one")
             .with_model(model)
@@ -1989,47 +1623,30 @@ mod tests {
     #[test]
     fn communication_policies_are_optional_and_extensible() {
         let communication = communication()
-            .with_confidentiality_policy(
-                value("security.confidentiality"),
-            )
+            .with_confidentiality_policy(value("security.confidentiality"))
             .expect("confidentiality")
-            .with_integrity_policy(
-                value("security.integrity"),
-            )
+            .with_integrity_policy(value("security.integrity"))
             .expect("integrity")
-            .with_data_locality_policy(
-                value("data.locality"),
-            )
+            .with_data_locality_policy(value("data.locality"))
             .expect("locality");
 
-        assert!(
-            communication.confidentiality_policy().is_some()
-        );
+        assert!(communication.confidentiality_policy().is_some());
 
-        assert!(
-            communication.integrity_policy().is_some()
-        );
+        assert!(communication.integrity_policy().is_some());
 
-        assert!(
-            communication.data_locality_policy().is_some()
-        );
+        assert!(communication.data_locality_policy().is_some());
     }
 
     #[test]
     fn privacy_contract_preserves_symbolic_budget() {
-        let privacy = FederatedPrivacyContract::new(
-            value("privacy.policy"),
-            value("privacy.mechanism"),
-        )
-        .expect("privacy")
-        .with_privacy_budget(
-            value("privacy.dynamic_budget"),
-        )
-        .expect("budget");
+        let privacy =
+            FederatedPrivacyContract::new(value("privacy.policy"), value("privacy.mechanism"))
+                .expect("privacy")
+                .with_privacy_budget(value("privacy.dynamic_budget"))
+                .expect("budget");
 
         assert_eq!(
-            privacy.privacy_budget()
-                .map(TrainingValueRef::as_str),
+            privacy.privacy_budget().map(TrainingValueRef::as_str),
             Some("privacy.dynamic_budget"),
         );
     }
@@ -2041,9 +1658,7 @@ mod tests {
             ParticipantFailureSemantics::PolicyDefined,
         )
         .expect("recovery")
-        .with_checkpoint_policy(
-            value("checkpoint.policy"),
-        )
+        .with_checkpoint_policy(value("checkpoint.policy"))
         .expect("checkpoint");
 
         assert_eq!(
@@ -2056,14 +1671,10 @@ mod tests {
 
     #[test]
     fn phase_rejects_duplicate_participants() {
-        let participant_ref = FederatedParticipantRef::new(
-            "participant.one",
-        )
-        .expect("participant");
+        let participant_ref = FederatedParticipantRef::new("participant.one").expect("participant");
 
         let phase = FederatedPhase::new(
-            FederatedPhaseId::new("phase.local")
-                .expect("phase"),
+            FederatedPhaseId::new("phase.local").expect("phase"),
             value("operation.local"),
         )
         .expect("phase")
@@ -2075,10 +1686,7 @@ mod tests {
 
     #[test]
     fn round_rejects_duplicate_participants() {
-        let participant_ref = FederatedParticipantRef::new(
-            "participant.one",
-        )
-        .expect("participant");
+        let participant_ref = FederatedParticipantRef::new("participant.one").expect("participant");
 
         let round = round()
             .with_participant(participant_ref.clone())
@@ -2090,15 +1698,13 @@ mod tests {
     #[test]
     fn round_preserves_phase_order() {
         let first = FederatedPhase::new(
-            FederatedPhaseId::new("phase.local")
-                .expect("phase"),
+            FederatedPhaseId::new("phase.local").expect("phase"),
             value("operation.local"),
         )
         .expect("phase");
 
         let second = FederatedPhase::new(
-            FederatedPhaseId::new("phase.aggregate")
-                .expect("phase"),
+            FederatedPhaseId::new("phase.aggregate").expect("phase"),
             value("operation.aggregate"),
         )
         .expect("phase");
@@ -2109,39 +1715,23 @@ mod tests {
             .with_phase(second)
             .expect("second phase");
 
-        assert_eq!(
-            round.phases()[0].identity().as_str(),
-            "phase.local",
-        );
+        assert_eq!(round.phases()[0].identity().as_str(), "phase.local",);
 
-        assert_eq!(
-            round.phases()[1].identity().as_str(),
-            "phase.aggregate",
-        );
+        assert_eq!(round.phases()[1].identity().as_str(), "phase.aggregate",);
     }
 
     #[test]
     fn federation_accepts_declared_participants_and_rounds() {
-        let first = FederatedParticipantRef::new(
-            "participant.one",
-        )
-        .expect("participant");
+        let first = FederatedParticipantRef::new("participant.one").expect("participant");
 
-        let second = FederatedParticipantRef::new(
-            "participant.two",
-        )
-        .expect("participant");
+        let second = FederatedParticipantRef::new("participant.two").expect("participant");
 
         let federation = problem()
             .with_participant(participant("participant.one"))
             .expect("first participant")
             .with_participant(participant("participant.two"))
             .expect("second participant")
-            .with_round(
-                round()
-                    .with_participant(first)
-                    .with_participant(second),
-            )
+            .with_round(round().with_participant(first).with_participant(second))
             .expect("round");
 
         assert!(federation.validate().is_ok());
@@ -2153,9 +1743,7 @@ mod tests {
             .with_participant(participant("participant.one"))
             .expect("first participant");
 
-        let result = federation.with_participant(
-            participant("participant.one"),
-        );
+        let result = federation.with_participant(participant("participant.one"));
 
         assert!(result.is_err());
     }
@@ -2165,14 +1753,9 @@ mod tests {
         let federation = problem()
             .with_participant(participant("participant.one"))
             .expect("participant")
-            .with_round(
-                round().with_participant(
-                    FederatedParticipantRef::new(
-                        "participant.unknown",
-                    )
-                    .expect("reference"),
-                ),
-            )
+            .with_round(round().with_participant(
+                FederatedParticipantRef::new("participant.unknown").expect("reference"),
+            ))
             .expect("round");
 
         assert!(federation.validate().is_err());
@@ -2180,19 +1763,12 @@ mod tests {
 
     #[test]
     fn phase_cannot_reference_participant_outside_its_round() {
-        let declared = FederatedParticipantRef::new(
-            "participant.one",
-        )
-        .expect("participant");
+        let declared = FederatedParticipantRef::new("participant.one").expect("participant");
 
-        let unknown = FederatedParticipantRef::new(
-            "participant.two",
-        )
-        .expect("participant");
+        let unknown = FederatedParticipantRef::new("participant.two").expect("participant");
 
         let phase = FederatedPhase::new(
-            FederatedPhaseId::new("phase.local")
-                .expect("phase"),
+            FederatedPhaseId::new("phase.local").expect("phase"),
             value("operation.local"),
         )
         .expect("phase")
@@ -2214,9 +1790,7 @@ mod tests {
 
     #[test]
     fn duplicate_round_identity_is_rejected() {
-        let federation = problem()
-            .with_round(round())
-            .expect("first round");
+        let federation = problem().with_round(round()).expect("first round");
 
         let result = federation.with_round(round());
 
@@ -2227,58 +1801,40 @@ mod tests {
     fn requirements_are_preserved() {
         let requirements = AiRequirements::new();
 
-        let federation = problem()
-            .with_requirements(requirements.clone());
+        let federation = problem().with_requirements(requirements.clone());
 
-        assert_eq!(
-            federation.requirements(),
-            &requirements,
-        );
+        assert_eq!(federation.requirements(), &requirements,);
     }
 
     #[test]
     fn reproducibility_reuses_generic_training_contract() {
         use crate::ai::learning::training::{
-            TrainingReproducibility,
-            TrainingReproducibilityContract,
+            TrainingReproducibility, TrainingReproducibilityContract,
         };
 
         let reproducibility =
-            TrainingReproducibilityContract::new(
-                TrainingReproducibility::Reproducible,
-            );
+            TrainingReproducibilityContract::new(TrainingReproducibility::Reproducible);
 
-        let federation = problem()
-            .with_reproducibility(reproducibility);
+        let federation = problem().with_reproducibility(reproducibility);
 
-        assert!(
-            federation.reproducibility().is_some()
-        );
+        assert!(federation.reproducibility().is_some());
     }
 
     #[test]
     fn structural_validation_does_not_claim_feasibility() {
-        let report =
-            FederatedValidationReport::structural(&problem());
+        let report = FederatedValidationReport::structural(&problem());
 
-        assert_eq!(
-            report.level(),
-            FederatedValidationLevel::Structural,
-        );
+        assert_eq!(report.level(), FederatedValidationLevel::Structural,);
 
         assert!(report.is_valid());
     }
 
     #[test]
     fn large_identity_values_are_not_artificially_limited() {
-        let identity = FederatedParticipantRef::new(
-            format!("participant.{}", u128::MAX),
-        )
-        .expect("large symbolic identity");
+        let identity = FederatedParticipantRef::new(format!("participant.{}", u128::MAX))
+            .expect("large symbolic identity");
 
-        assert!(
-            identity.as_str().ends_with(&u128::MAX.to_string())
-        );
+        assert!(identity.as_str().ends_with(&u128::MAX.to_string()));
     }
 
     #[test]
@@ -2287,16 +1843,11 @@ mod tests {
 
         for index in 0..512 {
             federation = federation
-                .with_participant(
-                    participant(&format!("participant.{index}")),
-                )
+                .with_participant(participant(&format!("participant.{index}")))
                 .expect("participant identity must be unique");
         }
 
-        assert_eq!(
-            federation.participants().len(),
-            512,
-        );
+        assert_eq!(federation.participants().len(), 512,);
 
         assert!(federation.validate().is_ok());
     }

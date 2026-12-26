@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -112,23 +111,13 @@ use std::time::{Duration, Instant};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 
-use crate::distributed::error::{
-    DistributedError,
-    DistributedResult,
-};
+use crate::distributed::error::{DistributedError, DistributedResult};
 
 use crate::distributed::security::identity::{
-    IdentityKeyPair,
-    IdentityProof,
-    PeerIdentity,
-    PeerIdentityDocument,
-    PrincipalId,
+    IdentityKeyPair, IdentityProof, PeerIdentity, PeerIdentityDocument, PrincipalId,
 };
 
-use crate::distributed::security::policy::{
-    AuthenticatedSubject,
-    PolicyIdentifier,
-};
+use crate::distributed::security::policy::{AuthenticatedSubject, PolicyIdentifier};
 
 // ============================================================================
 // Configuration
@@ -294,10 +283,7 @@ impl AuthenticationResponse {
 /// trusted. It does not grant authorization for any particular operation.
 pub trait PeerTrustStore: Send + Sync {
     /// Verify that this principal and public key are trusted.
-    fn verify_peer(
-        &self,
-        identity: &PeerIdentity,
-    ) -> DistributedResult<()>;
+    fn verify_peer(&self, identity: &PeerIdentity) -> DistributedResult<()>;
 }
 
 // ============================================================================
@@ -330,10 +316,7 @@ impl InMemoryPeerTrustStore {
     ///
     /// Registering a new key does not remove older keys. Use revoke_key or
     /// revoke_principal to remove trust.
-    pub fn trust_peer(
-        &self,
-        identity: &PeerIdentity,
-    ) -> DistributedResult<()> {
+    pub fn trust_peer(&self, identity: &PeerIdentity) -> DistributedResult<()> {
         identity.validate()?;
 
         let mut trusted = self.trusted.write().map_err(|_| {
@@ -378,10 +361,7 @@ impl InMemoryPeerTrustStore {
     }
 
     /// Revoke all registered keys for one principal.
-    pub fn revoke_principal(
-        &self,
-        principal: &PrincipalId,
-    ) -> DistributedResult<bool> {
+    pub fn revoke_principal(&self, principal: &PrincipalId) -> DistributedResult<bool> {
         let mut trusted = self.trusted.write().map_err(|_| {
             authentication_error(
                 Some(principal.as_str()),
@@ -394,10 +374,7 @@ impl InMemoryPeerTrustStore {
 }
 
 impl PeerTrustStore for InMemoryPeerTrustStore {
-    fn verify_peer(
-        &self,
-        identity: &PeerIdentity,
-    ) -> DistributedResult<()> {
+    fn verify_peer(&self, identity: &PeerIdentity) -> DistributedResult<()> {
         identity.validate()?;
 
         let trusted = self.trusted.read().map_err(|_| {
@@ -455,10 +432,7 @@ pub trait ExternalAuthenticationProvider: Send + Sync {
     fn method(&self) -> &PolicyIdentifier;
 
     /// Validate provider-specific evidence and return the verified identity.
-    fn authenticate(
-        &self,
-        evidence: &[u8],
-    ) -> DistributedResult<PeerIdentity>;
+    fn authenticate(&self, evidence: &[u8]) -> DistributedResult<PeerIdentity>;
 }
 
 // ============================================================================
@@ -580,18 +554,12 @@ pub trait AuthenticationSessionStore: Send + Sync {
     /// Return the subject for an active session.
     ///
     /// Expired or revoked sessions must return `Ok(None)`.
-    fn get(
-        &self,
-        id: &SessionId,
-    ) -> DistributedResult<Option<AuthenticatedSubject>>;
+    fn get(&self, id: &SessionId) -> DistributedResult<Option<AuthenticatedSubject>>;
 
     /// Revoke a session.
     ///
     /// Returns true when an active session was removed.
-    fn revoke(
-        &self,
-        id: &SessionId,
-    ) -> DistributedResult<bool>;
+    fn revoke(&self, id: &SessionId) -> DistributedResult<bool>;
 }
 
 // ============================================================================
@@ -622,9 +590,7 @@ impl InMemorySessionStore {
         }
     }
 
-    fn prune_expired(
-        records: &mut HashMap<SessionId, InMemorySessionRecord>,
-    ) {
+    fn prune_expired(records: &mut HashMap<SessionId, InMemorySessionRecord>) {
         let now = Instant::now();
         records.retain(|_, record| record.expires_at > now);
     }
@@ -643,14 +609,12 @@ impl AuthenticationSessionStore for InMemorySessionStore {
         subject: AuthenticatedSubject,
         lifetime: Duration,
     ) -> DistributedResult<()> {
-        let expires_at = Instant::now()
-            .checked_add(lifetime)
-            .ok_or_else(|| {
-                DistributedError::invalid_configuration(
-                    "authentication.session_lifetime",
-                    "session expiry cannot be represented by the runtime clock",
-                )
-            })?;
+        let expires_at = Instant::now().checked_add(lifetime).ok_or_else(|| {
+            DistributedError::invalid_configuration(
+                "authentication.session_lifetime",
+                "session expiry cannot be represented by the runtime clock",
+            )
+        })?;
 
         let mut records = self.records.lock().map_err(|_| {
             authentication_error(
@@ -691,16 +655,11 @@ impl AuthenticationSessionStore for InMemorySessionStore {
         Ok(())
     }
 
-    fn get(
-        &self,
-        id: &SessionId,
-    ) -> DistributedResult<Option<AuthenticatedSubject>> {
-        let mut records = self.records.lock().map_err(|_| {
-            authentication_error(
-                None,
-                "session store synchronization failure",
-            )
-        })?;
+    fn get(&self, id: &SessionId) -> DistributedResult<Option<AuthenticatedSubject>> {
+        let mut records = self
+            .records
+            .lock()
+            .map_err(|_| authentication_error(None, "session store synchronization failure"))?;
 
         let now = Instant::now();
 
@@ -715,16 +674,11 @@ impl AuthenticationSessionStore for InMemorySessionStore {
         Ok(records.get(id).map(|record| record.subject.clone()))
     }
 
-    fn revoke(
-        &self,
-        id: &SessionId,
-    ) -> DistributedResult<bool> {
-        let mut records = self.records.lock().map_err(|_| {
-            authentication_error(
-                None,
-                "session store synchronization failure",
-            )
-        })?;
+    fn revoke(&self, id: &SessionId) -> DistributedResult<bool> {
+        let mut records = self
+            .records
+            .lock()
+            .map_err(|_| authentication_error(None, "session store synchronization failure"))?;
 
         Ok(records.remove(id).is_some())
     }
@@ -772,15 +726,9 @@ impl AuthenticationService {
     ) -> DistributedResult<Self> {
         config.validate()?;
 
-        let session_store = Arc::new(InMemorySessionStore::new(
-            config.max_sessions,
-        ));
+        let session_store = Arc::new(InMemorySessionStore::new(config.max_sessions));
 
-        Self::with_session_store(
-            config,
-            trust_store,
-            session_store,
-        )
+        Self::with_session_store(config, trust_store, session_store)
     }
 
     /// Construct an authentication service with an injected session store.
@@ -820,21 +768,14 @@ impl AuthenticationService {
 
         let mut nonce = [0_u8; 32];
 
-        rand::thread_rng()
-            .try_fill_bytes(&mut nonce)
-            .map_err(|_| {
-                authentication_error(
-                    None,
-                    "cryptographically secure challenge generation failed",
-                )
-            })?;
-
-        let mut pending = self.pending_challenges.lock().map_err(|_| {
-            authentication_error(
-                None,
-                "challenge store synchronization failure",
-            )
+        rand::thread_rng().try_fill_bytes(&mut nonce).map_err(|_| {
+            authentication_error(None, "cryptographically secure challenge generation failed")
         })?;
+
+        let mut pending = self
+            .pending_challenges
+            .lock()
+            .map_err(|_| authentication_error(None, "challenge store synchronization failure"))?;
 
         let now = Instant::now();
         pending.retain(|_, record| record.expires_at > now);
@@ -883,23 +824,16 @@ impl AuthenticationService {
         &self,
         response: AuthenticationResponse,
     ) -> DistributedResult<AuthenticatedSession> {
-        let nonce: [u8; 32] = response
-            .nonce
-            .as_slice()
-            .try_into()
-            .map_err(|_| {
-                authentication_error(
-                    None,
-                    "authentication response contains an invalid challenge nonce",
-                )
-            })?;
+        let nonce: [u8; 32] = response.nonce.as_slice().try_into().map_err(|_| {
+            authentication_error(
+                None,
+                "authentication response contains an invalid challenge nonce",
+            )
+        })?;
 
         let pending = {
             let mut challenges = self.pending_challenges.lock().map_err(|_| {
-                authentication_error(
-                    None,
-                    "challenge store synchronization failure",
-                )
+                authentication_error(None, "challenge store synchronization failure")
             })?;
 
             challenges.remove(&nonce)
@@ -926,8 +860,7 @@ impl AuthenticationService {
             ));
         }
 
-        let identity =
-            PeerIdentity::from_document(response.identity)?;
+        let identity = PeerIdentity::from_document(response.identity)?;
 
         if response.proof.principal() != identity.principal() {
             return Err(authentication_error(
@@ -940,10 +873,7 @@ impl AuthenticationService {
 
         self.trust_store.verify_peer(&identity)?;
 
-        self.establish_session(
-            identity,
-            pending.method,
-        )
+        self.establish_session(identity, pending.method)
     }
 
     /// Authenticate using an external provider adapter.
@@ -965,34 +895,20 @@ impl AuthenticationService {
 
         self.trust_store.verify_peer(&identity)?;
 
-        self.establish_session(
-            identity,
-            provider.method().clone(),
-        )
+        self.establish_session(identity, provider.method().clone())
     }
 
     /// Resolve an active session into its authenticated subject.
     ///
     /// A missing, expired or revoked session is rejected.
-    pub fn authenticate_session(
-        &self,
-        id: &SessionId,
-    ) -> DistributedResult<AuthenticatedSubject> {
+    pub fn authenticate_session(&self, id: &SessionId) -> DistributedResult<AuthenticatedSubject> {
         self.session_store
             .get(id)?
-            .ok_or_else(|| {
-                authentication_error(
-                    None,
-                    "session is unknown, expired, or revoked",
-                )
-            })
+            .ok_or_else(|| authentication_error(None, "session is unknown, expired, or revoked"))
     }
 
     /// Revoke a session.
-    pub fn revoke_session(
-        &self,
-        id: &SessionId,
-    ) -> DistributedResult<bool> {
+    pub fn revoke_session(&self, id: &SessionId) -> DistributedResult<bool> {
         self.session_store.revoke(id)
     }
 
@@ -1013,11 +929,7 @@ impl AuthenticationService {
         identity: PeerIdentity,
         method: PolicyIdentifier,
     ) -> DistributedResult<AuthenticatedSession> {
-        let subject =
-            AuthenticatedSubject::from_verified_identity(
-                &identity,
-                method,
-            )?;
+        let subject = AuthenticatedSubject::from_verified_identity(&identity, method)?;
 
         let expires_at = Instant::now()
             .checked_add(self.config.session_lifetime)
@@ -1041,11 +953,8 @@ impl AuthenticationService {
 
         let session_id = SessionId::from_bytes(session_bytes);
 
-        self.session_store.insert(
-            session_id,
-            subject.clone(),
-            self.config.session_lifetime,
-        )?;
+        self.session_store
+            .insert(session_id, subject.clone(), self.config.session_lifetime)?;
 
         Ok(AuthenticatedSession {
             id: session_id,
@@ -1059,10 +968,7 @@ impl AuthenticationService {
 // Error integration
 // ============================================================================
 
-fn authentication_error(
-    peer: Option<&str>,
-    message: impl Into<String>,
-) -> DistributedError {
+fn authentication_error(peer: Option<&str>, message: impl Into<String>) -> DistributedError {
     DistributedError::AuthenticationFailed {
         peer: peer.map(str::to_owned),
         message: message.into(),
@@ -1078,8 +984,7 @@ mod tests {
     use super::*;
 
     fn method() -> PolicyIdentifier {
-        PolicyIdentifier::new("distributed.ed25519.challenge")
-            .expect("valid method")
+        PolicyIdentifier::new("distributed.ed25519.challenge").expect("valid method")
     }
 
     fn principal(value: &str) -> PrincipalId {
@@ -1090,30 +995,18 @@ mod tests {
         let mut secret = [0_u8; 32];
         secret.fill(seed);
 
-        IdentityKeyPair::from_secret_bytes(
-            principal(name),
-            &secret,
-        )
-        .expect("valid key pair")
+        IdentityKeyPair::from_secret_bytes(principal(name), &secret).expect("valid key pair")
     }
 
-    fn service(
-        key_pair: &IdentityKeyPair,
-    ) -> (
-        AuthenticationService,
-        Arc<InMemoryPeerTrustStore>,
-    ) {
+    fn service(key_pair: &IdentityKeyPair) -> (AuthenticationService, Arc<InMemoryPeerTrustStore>) {
         let trust = Arc::new(InMemoryPeerTrustStore::new());
 
         trust
             .trust_peer(key_pair.peer_identity())
             .expect("trust peer");
 
-        let service = AuthenticationService::new(
-            AuthenticationConfig::default(),
-            trust.clone(),
-        )
-        .expect("authentication service");
+        let service = AuthenticationService::new(AuthenticationConfig::default(), trust.clone())
+            .expect("authentication service");
 
         (service, trust)
     }
@@ -1123,15 +1016,9 @@ mod tests {
         let key = key_pair("service::worker", 7);
         let (service, _) = service(&key);
 
-        let challenge = service
-            .issue_challenge(method())
-            .expect("issue challenge");
+        let challenge = service.issue_challenge(method()).expect("issue challenge");
 
-        let response = AuthenticationResponse::create(
-            &key,
-            &challenge,
-        )
-        .expect("create response");
+        let response = AuthenticationResponse::create(&key, &challenge).expect("create response");
 
         let session = service
             .complete_authentication(response)
@@ -1155,15 +1042,9 @@ mod tests {
         let key = key_pair("service::worker", 8);
         let (service, _) = service(&key);
 
-        let challenge = service
-            .issue_challenge(method())
-            .expect("issue challenge");
+        let challenge = service.issue_challenge(method()).expect("issue challenge");
 
-        let response = AuthenticationResponse::create(
-            &key,
-            &challenge,
-        )
-        .expect("create response");
+        let response = AuthenticationResponse::create(&key, &challenge).expect("create response");
 
         let session = service
             .complete_authentication(response)
@@ -1173,10 +1054,7 @@ mod tests {
             .authenticate_session(session.id())
             .expect("resolve session");
 
-        assert_eq!(
-            subject.principal(),
-            key.peer_identity().principal(),
-        );
+        assert_eq!(subject.principal(), key.peer_identity().principal(),);
     }
 
     #[test]
@@ -1184,15 +1062,9 @@ mod tests {
         let key = key_pair("service::worker", 9);
         let (service, _) = service(&key);
 
-        let challenge = service
-            .issue_challenge(method())
-            .expect("issue challenge");
+        let challenge = service.issue_challenge(method()).expect("issue challenge");
 
-        let response = AuthenticationResponse::create(
-            &key,
-            &challenge,
-        )
-        .expect("create response");
+        let response = AuthenticationResponse::create(&key, &challenge).expect("create response");
 
         let replay = response.clone();
 
@@ -1212,21 +1084,12 @@ mod tests {
 
         let trust = Arc::new(InMemoryPeerTrustStore::new());
 
-        let service = AuthenticationService::new(
-            AuthenticationConfig::default(),
-            trust,
-        )
-        .expect("authentication service");
+        let service = AuthenticationService::new(AuthenticationConfig::default(), trust)
+            .expect("authentication service");
 
-        let challenge = service
-            .issue_challenge(method())
-            .expect("issue challenge");
+        let challenge = service.issue_challenge(method()).expect("issue challenge");
 
-        let response = AuthenticationResponse::create(
-            &key,
-            &challenge,
-        )
-        .expect("create response");
+        let response = AuthenticationResponse::create(&key, &challenge).expect("create response");
 
         assert!(
             service.complete_authentication(response).is_err(),
@@ -1239,21 +1102,14 @@ mod tests {
         let key = key_pair("service::worker", 11);
         let (service, _) = service(&key);
 
-        let challenge = service
-            .issue_challenge(method())
-            .expect("issue challenge");
+        let challenge = service.issue_challenge(method()).expect("issue challenge");
 
-        let mut response = AuthenticationResponse::create(
-            &key,
-            &challenge,
-        )
-        .expect("create response");
+        let mut response =
+            AuthenticationResponse::create(&key, &challenge).expect("create response");
 
         response.nonce[0] ^= 0x01;
 
-        assert!(
-            service.complete_authentication(response).is_err(),
-        );
+        assert!(service.complete_authentication(response).is_err(),);
     }
 
     #[test]
@@ -1261,29 +1117,19 @@ mod tests {
         let key = key_pair("service::worker", 12);
         let (service, _) = service(&key);
 
-        let challenge = service
-            .issue_challenge(method())
-            .expect("issue challenge");
+        let challenge = service.issue_challenge(method()).expect("issue challenge");
 
-        let response = AuthenticationResponse::create(
-            &key,
-            &challenge,
-        )
-        .expect("create response");
+        let response = AuthenticationResponse::create(&key, &challenge).expect("create response");
 
         let session = service
             .complete_authentication(response)
             .expect("authenticate peer");
 
-        assert!(
-            service
-                .revoke_session(session.id())
-                .expect("revoke session"),
-        );
+        assert!(service
+            .revoke_session(session.id())
+            .expect("revoke session"),);
 
-        assert!(
-            service.authenticate_session(session.id()).is_err(),
-        );
+        assert!(service.authenticate_session(session.id()).is_err(),);
     }
 
     #[test]
@@ -1293,24 +1139,13 @@ mod tests {
 
         let fingerprint = key.peer_identity().fingerprint().to_hex();
 
-        assert!(
-            trust
-                .revoke_key(
-                    key.peer_identity().principal(),
-                    &fingerprint,
-                )
-                .expect("revoke key"),
-        );
+        assert!(trust
+            .revoke_key(key.peer_identity().principal(), &fingerprint,)
+            .expect("revoke key"),);
 
-        let challenge = service
-            .issue_challenge(method())
-            .expect("issue challenge");
+        let challenge = service.issue_challenge(method()).expect("issue challenge");
 
-        let response = AuthenticationResponse::create(
-            &key,
-            &challenge,
-        )
-        .expect("create response");
+        let response = AuthenticationResponse::create(&key, &challenge).expect("create response");
 
         assert!(service.complete_authentication(response).is_err());
     }
@@ -1343,16 +1178,12 @@ mod tests {
         let key = key_pair("service::worker", 14);
         let (service, _) = service(&key);
 
-        let challenge = service
-            .issue_challenge(method())
-            .expect("issue challenge");
+        let challenge = service.issue_challenge(method()).expect("issue challenge");
 
-        let encoded = serde_json::to_vec(&challenge)
-            .expect("serialize challenge");
+        let encoded = serde_json::to_vec(&challenge).expect("serialize challenge");
 
         let decoded: AuthenticationChallenge =
-            serde_json::from_slice(&encoded)
-                .expect("deserialize challenge");
+            serde_json::from_slice(&encoded).expect("deserialize challenge");
 
         assert_eq!(challenge, decoded);
     }
@@ -1362,22 +1193,14 @@ mod tests {
         let key = key_pair("service::worker", 15);
         let (service, _) = service(&key);
 
-        let challenge = service
-            .issue_challenge(method())
-            .expect("issue challenge");
+        let challenge = service.issue_challenge(method()).expect("issue challenge");
 
-        let response = AuthenticationResponse::create(
-            &key,
-            &challenge,
-        )
-        .expect("create response");
+        let response = AuthenticationResponse::create(&key, &challenge).expect("create response");
 
-        let encoded = serde_json::to_vec(&response)
-            .expect("serialize response");
+        let encoded = serde_json::to_vec(&response).expect("serialize response");
 
         let decoded: AuthenticationResponse =
-            serde_json::from_slice(&encoded)
-                .expect("deserialize response");
+            serde_json::from_slice(&encoded).expect("deserialize response");
 
         service
             .complete_authentication(decoded)

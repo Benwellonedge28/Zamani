@@ -348,12 +348,7 @@ use super::super::node_id::NodeId;
 use super::super::node_kind::{CoreNodeKind, NodeKind};
 use super::super::source::Span;
 use super::super::traversal::walk::{
-    walk_with_config,
-    AstWalkProvider,
-    WalkConfig,
-    WalkError,
-    WalkResult,
-    WalkStatistics,
+    walk_with_config, AstWalkProvider, WalkConfig, WalkError, WalkResult, WalkStatistics,
 };
 use super::super::visitors::visitor::{AstVisitor, VisitControl};
 
@@ -467,10 +462,7 @@ impl StructuralValidationConfig {
 
     /// Configures parent/child span validation.
     #[must_use]
-    pub const fn with_span_policy(
-        mut self,
-        policy: SpanValidationPolicy,
-    ) -> Self {
+    pub const fn with_span_policy(mut self, policy: SpanValidationPolicy) -> Self {
         self.span_policy = policy;
         self
     }
@@ -544,9 +536,7 @@ impl StructuralValidationStatistics {
 
     /// Creates validation statistics from canonical traversal statistics.
     #[must_use]
-    pub const fn from_walk(
-        statistics: WalkStatistics,
-    ) -> Self {
+    pub const fn from_walk(statistics: WalkStatistics) -> Self {
         Self {
             nodes_validated: statistics.visited_nodes,
             edges_validated: statistics.visited_edges,
@@ -638,10 +628,7 @@ pub enum StructuralValidationError<PE> {
 }
 
 impl<PE: fmt::Display> fmt::Display for StructuralValidationError<PE> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingRoot { id } => {
                 write!(formatter, "AST validation root {id:?} does not exist")
@@ -677,10 +664,7 @@ impl<PE: fmt::Display> fmt::Display for StructuralValidationError<PE> {
             }
 
             Self::SelfReference { id } => {
-                write!(
-                    formatter,
-                    "AST node {id:?} directly references itself"
-                )
+                write!(formatter, "AST node {id:?} directly references itself")
             }
 
             Self::Provider(error) => {
@@ -691,20 +675,13 @@ impl<PE: fmt::Display> fmt::Display for StructuralValidationError<PE> {
             }
 
             Self::Walk(error) => {
-                write!(
-                    formatter,
-                    "AST structural traversal failed: {error}"
-                )
+                write!(formatter, "AST structural traversal failed: {error}")
             }
         }
     }
 }
 
-impl<PE> std::error::Error for StructuralValidationError<PE>
-where
-    PE: std::error::Error + 'static,
-{
-}
+impl<PE> std::error::Error for StructuralValidationError<PE> where PE: std::error::Error + 'static {}
 
 // ============================================================================
 // Visitor error
@@ -747,10 +724,7 @@ pub enum StructuralValidationVisitorError {
 }
 
 impl fmt::Display for StructuralValidationVisitorError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidNodeId { id } => {
                 write!(formatter, "invalid AST node identity {id:?}")
@@ -769,10 +743,7 @@ impl fmt::Display for StructuralValidationVisitorError {
             }
 
             Self::SelfReference { id } => {
-                write!(
-                    formatter,
-                    "AST node {id:?} directly references itself"
-                )
+                write!(formatter, "AST node {id:?} directly references itself")
             }
         }
     }
@@ -806,19 +777,12 @@ impl StructuralValidationVisitor {
     }
 
     /// Validates one node's local invariants.
-    fn validate_node(
-        &self,
-        node: &Node,
-    ) -> Result<(), StructuralValidationVisitorError> {
+    fn validate_node(&self, node: &Node) -> Result<(), StructuralValidationVisitorError> {
         // `NodeId` is opaque and guaranteed non-zero by its foundational type.
         // The explicit check remains useful as a defense against future
         // representation changes.
         if node.id().get() == 0 {
-            return Err(
-                StructuralValidationVisitorError::InvalidNodeId {
-                    id: node.id(),
-                },
-            );
+            return Err(StructuralValidationVisitorError::InvalidNodeId { id: node.id() });
         }
 
         // `Span::new` guarantees start <= end. We intentionally do not
@@ -845,26 +809,18 @@ impl StructuralValidationVisitor {
         child: &Node,
     ) -> Result<(), StructuralValidationVisitorError> {
         if child.id() == parent_id {
-            return Err(
-                StructuralValidationVisitorError::SelfReference {
-                    id: parent_id,
-                },
-            );
+            return Err(StructuralValidationVisitorError::SelfReference { id: parent_id });
         }
 
-        if matches!(
-            self.span_policy,
-            SpanValidationPolicy::SameSourceContained
-        ) && !parent_span.contains(child.span_owned())
+        if matches!(self.span_policy, SpanValidationPolicy::SameSourceContained)
+            && !parent_span.contains(child.span_owned())
         {
-            return Err(
-                StructuralValidationVisitorError::InvalidChildSpan {
-                    parent: parent_id,
-                    parent_span,
-                    child: child.id(),
-                    child_span: child.span_owned(),
-                },
-            );
+            return Err(StructuralValidationVisitorError::InvalidChildSpan {
+                parent: parent_id,
+                parent_span,
+                child: child.id(),
+                child_span: child.span_owned(),
+            });
         }
 
         Ok(())
@@ -880,19 +836,11 @@ impl StructuralValidationVisitor {
 impl AstVisitor for StructuralValidationVisitor {
     type Error = StructuralValidationVisitorError;
 
-    fn enter(
-        &mut self,
-        node: &Node,
-        _depth: usize,
-    ) -> Result<VisitControl, Self::Error> {
+    fn enter(&mut self, node: &Node, _depth: usize) -> Result<VisitControl, Self::Error> {
         self.validate_node(node)?;
 
         if let Some((parent_id, parent_span)) = self.parent() {
-            self.validate_child_relationship(
-                parent_id,
-                parent_span,
-                node,
-            )?;
+            self.validate_child_relationship(parent_id, parent_span, node)?;
         }
 
         self.active.push((node.id(), node.span_owned()));
@@ -900,27 +848,15 @@ impl AstVisitor for StructuralValidationVisitor {
         Ok(VisitControl::Continue)
     }
 
-    fn exit(
-        &mut self,
-        node: &Node,
-        _depth: usize,
-    ) -> Result<(), Self::Error> {
+    fn exit(&mut self, node: &Node, _depth: usize) -> Result<(), Self::Error> {
         let active = self.active.pop();
 
         match active {
             Some((id, _)) if id == node.id() => Ok(()),
 
-            Some((id, _)) => Err(
-                StructuralValidationVisitorError::InvalidNodeId {
-                    id,
-                },
-            ),
+            Some((id, _)) => Err(StructuralValidationVisitorError::InvalidNodeId { id }),
 
-            None => Err(
-                StructuralValidationVisitorError::InvalidNodeId {
-                    id: node.id(),
-                },
-            ),
+            None => Err(StructuralValidationVisitorError::InvalidNodeId { id: node.id() }),
         }
     }
 }
@@ -990,11 +926,7 @@ impl StructuralValidator {
         P: AstWalkProvider,
         P::Error: fmt::Display,
     {
-        self.validate_with_config(
-            provider,
-            root,
-            StructuralValidationConfig::default(),
-        )
+        self.validate_with_config(provider, root, StructuralValidationConfig::default())
     }
 
     /// Validates an AST root with an explicit structural policy.
@@ -1016,104 +948,67 @@ impl StructuralValidator {
     {
         let root_node = provider
             .node(root)
-            .ok_or(StructuralValidationError::MissingRoot {
-                id: root,
-            })?;
+            .ok_or(StructuralValidationError::MissingRoot { id: root })?;
 
         if root_node.id() != root {
-            return Err(
-                StructuralValidationError::InvalidNodeId {
-                    requested: root,
-                    returned: root_node.id(),
-                },
-            );
+            return Err(StructuralValidationError::InvalidNodeId {
+                requested: root,
+                returned: root_node.id(),
+            });
         }
 
-        if config.require_program_root
-            && root_node.kind().as_core()
-                != Some(CoreNodeKind::Program)
+        if config.require_program_root && root_node.kind().as_core() != Some(CoreNodeKind::Program)
         {
-            return Err(
-                StructuralValidationError::InvalidRootKind {
-                    id: root,
-                    actual: root_node.kind().clone(),
-                },
-            );
+            return Err(StructuralValidationError::InvalidRootKind {
+                id: root,
+                actual: root_node.kind().clone(),
+            });
         }
 
-        let mut visitor =
-            StructuralValidationVisitor::new(config.span_policy);
+        let mut visitor = StructuralValidationVisitor::new(config.span_policy);
 
-        let result: WalkResult<
-            WalkStatistics,
-            P::Error,
-            StructuralValidationVisitorError,
-        > = walk_with_config(
-            provider,
-            root,
-            &mut visitor,
-            config.traversal,
-        );
+        let result: WalkResult<WalkStatistics, P::Error, StructuralValidationVisitorError> =
+            walk_with_config(provider, root, &mut visitor, config.traversal);
 
         match result {
             Ok(statistics) => {
                 if !visitor.active.is_empty() {
-                    return Err(
-                        StructuralValidationError::Walk(
-                            WalkError::Visitor(
-                                StructuralValidationVisitorError::InvalidNodeId {
-                                    id: visitor.active[0].0,
-                                },
-                            ),
-                        ),
-                    );
+                    return Err(StructuralValidationError::Walk(WalkError::Visitor(
+                        StructuralValidationVisitorError::InvalidNodeId {
+                            id: visitor.active[0].0,
+                        },
+                    )));
                 }
 
-                Ok(
-                    StructuralValidationStatistics::from_walk(
-                        statistics,
-                    ),
-                )
+                Ok(StructuralValidationStatistics::from_walk(statistics))
             }
 
-            Err(WalkError::Provider(error)) => {
-                Err(StructuralValidationError::Provider(error))
-            }
+            Err(WalkError::Provider(error)) => Err(StructuralValidationError::Provider(error)),
 
-            Err(WalkError::Visitor(error)) => {
-                match error {
-                    StructuralValidationVisitorError::InvalidNodeId {
-                        id,
-                    } => Err(
-                        StructuralValidationError::InvalidNodeId {
-                            requested: id,
-                            returned: id,
-                        },
-                    ),
-
-                    StructuralValidationVisitorError::InvalidChildSpan {
-                        parent,
-                        parent_span,
-                        child,
-                        child_span,
-                    } => Err(
-                        StructuralValidationError::InvalidChildSpan {
-                            parent,
-                            parent_span,
-                            child,
-                            child_span,
-                        },
-                    ),
-
-                    StructuralValidationVisitorError::SelfReference {
-                        id,
-                    } => Err(
-                        StructuralValidationError::SelfReference {
-                            id,
-                        },
-                    ),
+            Err(WalkError::Visitor(error)) => match error {
+                StructuralValidationVisitorError::InvalidNodeId { id } => {
+                    Err(StructuralValidationError::InvalidNodeId {
+                        requested: id,
+                        returned: id,
+                    })
                 }
-            }
+
+                StructuralValidationVisitorError::InvalidChildSpan {
+                    parent,
+                    parent_span,
+                    child,
+                    child_span,
+                } => Err(StructuralValidationError::InvalidChildSpan {
+                    parent,
+                    parent_span,
+                    child,
+                    child_span,
+                }),
+
+                StructuralValidationVisitorError::SelfReference { id } => {
+                    Err(StructuralValidationError::SelfReference { id })
+                }
+            },
 
             Err(error) => Err(StructuralValidationError::Walk(error)),
         }
@@ -1136,8 +1031,7 @@ impl StructuralValidator {
         self.validate_with_config(
             provider,
             root,
-            StructuralValidationConfig::default()
-                .requiring_program_root(true),
+            StructuralValidationConfig::default().requiring_program_root(true),
         )
     }
 
@@ -1187,11 +1081,7 @@ where
     P: AstWalkProvider,
     P::Error: fmt::Display,
 {
-    StructuralValidator::new().validate_with_config(
-        provider,
-        root,
-        config,
-    )
+    StructuralValidator::new().validate_with_config(provider, root, config)
 }
 
 /// Validates that a root is a complete native Zamani `Program` and that its
@@ -1223,10 +1113,7 @@ mod tests {
         assert_eq!(config.traversal.max_edges, None);
         assert_eq!(config.traversal.max_depth, None);
         assert!(config.traversal.reject_revisits);
-        assert_eq!(
-            config.span_policy,
-            SpanValidationPolicy::Permissive
-        );
+        assert_eq!(config.span_policy, SpanValidationPolicy::Permissive);
         assert!(!config.require_program_root);
     }
 
@@ -1241,11 +1128,8 @@ mod tests {
 
     #[test]
     fn strict_span_policy_is_explicit() {
-        let config =
-            StructuralValidationConfig::default()
-                .with_span_policy(
-                    SpanValidationPolicy::SameSourceContained,
-                );
+        let config = StructuralValidationConfig::default()
+            .with_span_policy(SpanValidationPolicy::SameSourceContained);
 
         assert_eq!(
             config.span_policy,
@@ -1255,11 +1139,10 @@ mod tests {
 
     #[test]
     fn operational_limits_are_optional() {
-        let config =
-            StructuralValidationConfig::default()
-                .with_max_nodes(1024)
-                .with_max_edges(4096)
-                .with_max_depth(256);
+        let config = StructuralValidationConfig::default()
+            .with_max_nodes(1024)
+            .with_max_edges(4096)
+            .with_max_depth(256);
 
         assert_eq!(config.traversal.max_nodes, Some(1024));
         assert_eq!(config.traversal.max_edges, Some(4096));
@@ -1268,9 +1151,7 @@ mod tests {
 
     #[test]
     fn program_root_requirement_is_explicit() {
-        let config =
-            StructuralValidationConfig::default()
-                .requiring_program_root(true);
+        let config = StructuralValidationConfig::default().requiring_program_root(true);
 
         assert!(config.require_program_root);
     }
@@ -1282,24 +1163,17 @@ mod tests {
             SpanValidationPolicy::Permissive
         );
 
-        assert!(
-            !SpanValidationPolicy::default()
-                .validates_relationships()
-        );
+        assert!(!SpanValidationPolicy::default().validates_relationships());
     }
 
     #[test]
     fn span_policy_strict_mode_validates_relationships() {
-        assert!(
-            SpanValidationPolicy::SameSourceContained
-                .validates_relationships()
-        );
+        assert!(SpanValidationPolicy::SameSourceContained.validates_relationships());
     }
 
     #[test]
     fn statistics_empty_is_zeroed() {
-        let statistics =
-            StructuralValidationStatistics::empty();
+        let statistics = StructuralValidationStatistics::empty();
 
         assert_eq!(statistics.nodes_validated, 0);
         assert_eq!(statistics.edges_validated, 0);
@@ -1308,10 +1182,7 @@ mod tests {
 
     #[test]
     fn visitor_starts_without_active_nodes() {
-        let visitor =
-            StructuralValidationVisitor::new(
-                SpanValidationPolicy::Permissive,
-            );
+        let visitor = StructuralValidationVisitor::new(SpanValidationPolicy::Permissive);
 
         assert!(visitor.active.is_empty());
         assert!(visitor.parent().is_none());
@@ -1319,25 +1190,17 @@ mod tests {
 
     #[test]
     fn self_reference_is_structurally_rejected() {
-        let visitor =
-            StructuralValidationVisitor::new(
-                SpanValidationPolicy::Permissive,
-            );
+        let visitor = StructuralValidationVisitor::new(SpanValidationPolicy::Permissive);
 
         let id = NodeId::first();
 
         let span = Span::default();
 
-        let result =
-            visitor.validate_child_relationship(
-                id,
-                span,
-                &Node::without_metadata(
-                    id,
-                    NodeKind::core(CoreNodeKind::Program),
-                    span,
-                ),
-            );
+        let result = visitor.validate_child_relationship(
+            id,
+            span,
+            &Node::without_metadata(id, NodeKind::core(CoreNodeKind::Program), span),
+        );
 
         assert!(matches!(
             result,

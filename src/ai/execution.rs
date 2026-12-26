@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -190,12 +189,7 @@ use std::time::{Duration, Instant};
 use crate::ai::context::AiContext;
 
 use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-    OperationOutcome,
-    RetryDisposition,
+    AiError, AiErrorKind, AiErrorPhase, AiResult, OperationOutcome, RetryDisposition,
 };
 
 use crate::ai::registry::AiOperationDescriptor;
@@ -240,21 +234,14 @@ impl AiExecutionId {
     ///
     /// Returns an error when the identifier is empty or contains
     /// control characters.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
-        if value.trim().is_empty()
-            || value.chars().any(char::is_control)
-        {
+        if value.trim().is_empty() || value.chars().any(char::is_control) {
             return Err(
-                AiError::new(
-                    AiErrorKind::InvalidInput,
-                    "invalid AI execution identifier",
-                )
-                .with_phase(AiErrorPhase::Construction)
-                .with_outcome(OperationOutcome::NotStarted),
+                AiError::new(AiErrorKind::InvalidInput, "invalid AI execution identifier")
+                    .with_phase(AiErrorPhase::Construction)
+                    .with_outcome(OperationOutcome::NotStarted),
             );
         }
 
@@ -269,10 +256,7 @@ impl AiExecutionId {
 }
 
 impl fmt::Display for AiExecutionId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -302,7 +286,6 @@ impl fmt::Display for AiExecutionId {
 /// The workload is borrowed by the execution interface. Its storage
 /// and lifetime remain under the ownership of its caller.
 pub trait AiExecutable: Send + Sync {
-
     /// Return the canonical registered AI operation name.
     fn operation_name(&self) -> &QualifiedName;
 
@@ -349,19 +332,12 @@ pub struct AiExecutionRequest<'work, W: AiExecutable> {
 }
 
 impl<'work, W: AiExecutable> AiExecutionRequest<'work, W> {
-
     /// Construct an AI execution request.
     ///
     /// The request is not considered executable until the engine
     /// validates its workload and requirements.
-    pub fn new(
-        id: AiExecutionId,
-        workload: &'work W,
-    ) -> Self {
-        Self {
-            id,
-            workload,
-        }
+    pub fn new(id: AiExecutionId, workload: &'work W) -> Self {
+        Self { id, workload }
     }
 
     /// Return the request identity.
@@ -401,7 +377,6 @@ impl<'work, W: AiExecutable> AiExecutionRequest<'work, W> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AiExecutionAssessment {
-
     /// The execution infrastructure has established eligibility.
     Eligible {
         /// Explanation of the assessment.
@@ -422,12 +397,9 @@ pub enum AiExecutionAssessment {
 }
 
 impl AiExecutionAssessment {
-
     /// Construct an eligible assessment.
     #[must_use]
-    pub fn eligible(
-        explanation: impl Into<String>,
-    ) -> Self {
+    pub fn eligible(explanation: impl Into<String>) -> Self {
         Self::Eligible {
             explanation: explanation.into(),
         }
@@ -435,9 +407,7 @@ impl AiExecutionAssessment {
 
     /// Construct an ineligible assessment.
     #[must_use]
-    pub fn ineligible(
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn ineligible(reason: impl Into<String>) -> Self {
         Self::Ineligible {
             reason: reason.into(),
         }
@@ -445,9 +415,7 @@ impl AiExecutionAssessment {
 
     /// Construct an indeterminate assessment.
     #[must_use]
-    pub fn indeterminate(
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn indeterminate(reason: impl Into<String>) -> Self {
         Self::Indeterminate {
             reason: reason.into(),
         }
@@ -470,7 +438,6 @@ impl AiExecutionAssessment {
 /// These references do not replace the canonical provenance graph.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AiExecutionProvenance {
-
     /// Reference to the originating canonical computation.
     pub computation_reference: Option<String>,
 
@@ -485,7 +452,6 @@ pub struct AiExecutionProvenance {
 }
 
 impl AiExecutionProvenance {
-
     /// Return whether an authoritative execution provenance reference
     /// is available.
     #[must_use]
@@ -506,7 +472,6 @@ impl AiExecutionProvenance {
 /// semantic correctness beyond the guarantees established by the
 /// authoritative verifier and provider.
 pub struct AiExecutionReceipt<O> {
-
     /// Actual output returned by the execution provider.
     pub output: O,
 
@@ -523,13 +488,9 @@ pub struct AiExecutionReceipt<O> {
 }
 
 impl<O> AiExecutionReceipt<O> {
-
     /// Construct an execution receipt.
     #[must_use]
-    pub fn new(
-        output: O,
-        provenance: AiExecutionProvenance,
-    ) -> Self {
+    pub fn new(output: O, provenance: AiExecutionProvenance) -> Self {
         Self {
             output,
             provenance,
@@ -539,10 +500,7 @@ impl<O> AiExecutionReceipt<O> {
 
     /// Attach an opaque realization reference.
     #[must_use]
-    pub fn with_realization_reference(
-        mut self,
-        reference: impl Into<String>,
-    ) -> Self {
+    pub fn with_realization_reference(mut self, reference: impl Into<String>) -> Self {
         self.realization_reference = Some(reference.into());
         self
     }
@@ -558,7 +516,6 @@ impl<O> AiExecutionReceipt<O> {
 ///
 /// It does not claim that every possible target can execute the workload.
 pub struct AiExecutionResult<O> {
-
     id: AiExecutionId,
 
     operation: String,
@@ -575,7 +532,6 @@ pub struct AiExecutionResult<O> {
 }
 
 impl<O> AiExecutionResult<O> {
-
     /// Return the execution identity.
     #[must_use]
     pub fn id(&self) -> &AiExecutionId {
@@ -677,7 +633,6 @@ impl<O> AiExecutionResult<O> {
 /// Retry decisions remain governed by idempotency, effects,
 /// execution outcome and the existing resilience infrastructure.
 pub trait AiExecutionDispatcher<W: AiExecutable>: Send + Sync {
-
     /// Concrete output type produced by the authoritative execution path.
     type Output: Send + Sync;
 
@@ -718,7 +673,6 @@ pub trait AiExecutionDispatcher<W: AiExecutable>: Send + Sync {
 pub struct AiExecutionEngine;
 
 impl AiExecutionEngine {
-
     /// Execute a validated AI workload.
     ///
     /// The method performs:
@@ -767,14 +721,12 @@ impl AiExecutionEngine {
         request.workload.validate()?;
 
         if !request.workload.requirements().is_complete() {
-            return Err(
-                AiError::new(
-                    AiErrorKind::RequirementUnsatisfied,
-                    "AI execution requires complete computational requirements",
-                )
-                .with_phase(AiErrorPhase::Validation)
-                .with_outcome(OperationOutcome::NotStarted),
-            );
+            return Err(AiError::new(
+                AiErrorKind::RequirementUnsatisfied,
+                "AI execution requires complete computational requirements",
+            )
+            .with_phase(AiErrorPhase::Validation)
+            .with_outcome(OperationOutcome::NotStarted));
         }
 
         // Resolve the exact registered operation version.
@@ -783,10 +735,7 @@ impl AiExecutionEngine {
         // establish that a physical implementation exists.
         let operation = context
             .registry()
-            .resolve(
-                request.operation_name(),
-                request.operation_version(),
-            )
+            .resolve(request.operation_name(), request.operation_version())
             .map_err(|error| {
                 AiError::from_source(
                     AiErrorKind::UnsupportedOperation,
@@ -794,13 +743,11 @@ impl AiExecutionEngine {
                     error,
                 )
                 .with_phase(AiErrorPhase::Validation)
-                .with_operation(
-                    format!(
-                        "{}:{}",
-                        request.operation_name().namespace,
-                        request.operation_name().name,
-                    ),
-                )
+                .with_operation(format!(
+                    "{}:{}",
+                    request.operation_name().namespace,
+                    request.operation_name().name,
+                ))
                 .with_outcome(OperationOutcome::NotStarted)
             })?;
 
@@ -818,46 +765,33 @@ impl AiExecutionEngine {
 
         // Provider and execution infrastructure must establish
         // actual feasibility and authorization.
-        let assessment = dispatcher.assess(
-            request.workload,
-            &operation,
-        )?;
+        let assessment = dispatcher.assess(request.workload, &operation)?;
 
         match assessment {
             AiExecutionAssessment::Eligible { .. } => {}
 
             AiExecutionAssessment::Ineligible { reason } => {
-                return Err(
-                    AiError::new(
-                        AiErrorKind::ResourceInfeasible,
-                        format!(
-                            "AI execution requirements cannot be satisfied: {reason}"
-                        ),
-                    )
-                    .with_phase(AiErrorPhase::ResourceAnalysis)
-                    .with_outcome(OperationOutcome::NotStarted)
-                    .with_operation(
-                        format!(
-                            "{}:{}",
-                            operation.name().namespace,
-                            operation.name().name,
-                        ),
-                    ),
-                );
+                return Err(AiError::new(
+                    AiErrorKind::ResourceInfeasible,
+                    format!("AI execution requirements cannot be satisfied: {reason}"),
+                )
+                .with_phase(AiErrorPhase::ResourceAnalysis)
+                .with_outcome(OperationOutcome::NotStarted)
+                .with_operation(format!(
+                    "{}:{}",
+                    operation.name().namespace,
+                    operation.name().name,
+                )));
             }
 
             AiExecutionAssessment::Indeterminate { reason } => {
-                return Err(
-                    AiError::new(
-                        AiErrorKind::CapabilityUnavailable,
-                        format!(
-                            "AI execution eligibility could not be established: {reason}"
-                        ),
-                    )
-                    .with_phase(AiErrorPhase::CapabilityNegotiation)
-                    .with_retry(RetryDisposition::AfterConditionChange)
-                    .with_outcome(OperationOutcome::NotStarted),
-                );
+                return Err(AiError::new(
+                    AiErrorKind::CapabilityUnavailable,
+                    format!("AI execution eligibility could not be established: {reason}"),
+                )
+                .with_phase(AiErrorPhase::CapabilityNegotiation)
+                .with_retry(RetryDisposition::AfterConditionChange)
+                .with_outcome(OperationOutcome::NotStarted));
             }
         }
 
@@ -874,11 +808,7 @@ impl AiExecutionEngine {
 
         // The dispatcher performs actual execution through the
         // authoritative backend, hybrid or distributed infrastructure.
-        let receipt = dispatcher.execute(
-            request.workload,
-            &operation,
-            control,
-        )?;
+        let receipt = dispatcher.execute(request.workload, &operation, control)?;
 
         // A provider must not return an invalid success after cancellation
         // has already been observed.
@@ -900,24 +830,18 @@ impl AiExecutionEngine {
         //
         // Provenance collection and persistence remain the responsibility
         // of the authoritative provenance and execution services.
-        if context.provenance_required()
-            && !receipt.provenance.is_recorded()
-        {
-            return Err(
-                AiError::new(
-                    AiErrorKind::IntegrityFailure,
-                    "AI execution completed without the required execution provenance reference",
-                )
-                .with_phase(AiErrorPhase::Execution)
-                .with_outcome(OperationOutcome::Completed)
-                .with_operation(
-                    format!(
-                        "{}:{}",
-                        operation.name().namespace,
-                        operation.name().name,
-                    ),
-                ),
-            );
+        if context.provenance_required() && !receipt.provenance.is_recorded() {
+            return Err(AiError::new(
+                AiErrorKind::IntegrityFailure,
+                "AI execution completed without the required execution provenance reference",
+            )
+            .with_phase(AiErrorPhase::Execution)
+            .with_outcome(OperationOutcome::Completed)
+            .with_operation(format!(
+                "{}:{}",
+                operation.name().namespace,
+                operation.name().name,
+            )));
         }
 
         let elapsed = started.elapsed();
@@ -925,11 +849,7 @@ impl AiExecutionEngine {
         Ok(AiExecutionResult {
             id: request.id.clone(),
 
-            operation: format!(
-                "{}:{}",
-                operation.name().namespace,
-                operation.name().name,
-            ),
+            operation: format!("{}:{}", operation.name().namespace, operation.name().name,),
 
             operation_version: operation.version(),
 
@@ -965,18 +885,16 @@ mod tests {
 
     #[test]
     fn execution_identifier_preserves_valid_identity() {
-        let id = AiExecutionId::new("training/run/001")
-            .expect("valid identifier");
+        let id = AiExecutionId::new("training/run/001").expect("valid identifier");
 
         assert_eq!(id.as_str(), "training/run/001");
     }
 
     #[test]
     fn eligible_assessment_is_explicit() {
-        let assessment =
-            AiExecutionAssessment::eligible(
-                "all mandatory execution requirements were established",
-            );
+        let assessment = AiExecutionAssessment::eligible(
+            "all mandatory execution requirements were established",
+        );
 
         assert!(assessment.is_eligible());
     }
@@ -984,19 +902,14 @@ mod tests {
     #[test]
     fn ineligible_assessment_is_not_eligible() {
         let assessment =
-            AiExecutionAssessment::ineligible(
-                "required numerical capability is unavailable",
-            );
+            AiExecutionAssessment::ineligible("required numerical capability is unavailable");
 
         assert!(!assessment.is_eligible());
     }
 
     #[test]
     fn indeterminate_assessment_is_not_eligible() {
-        let assessment =
-            AiExecutionAssessment::indeterminate(
-                "capability evidence is incomplete",
-            );
+        let assessment = AiExecutionAssessment::indeterminate("capability evidence is incomplete");
 
         assert!(!assessment.is_eligible());
     }
@@ -1008,9 +921,7 @@ mod tests {
         assert!(!empty.is_recorded());
 
         let recorded = AiExecutionProvenance {
-            execution_reference: Some(
-                "execution/record/001".to_owned(),
-            ),
+            execution_reference: Some("execution/record/001".to_owned()),
             ..Default::default()
         };
 
@@ -1019,11 +930,8 @@ mod tests {
 
     #[test]
     fn receipt_preserves_realization_reference() {
-        let receipt = AiExecutionReceipt::new(
-            42_u64,
-            AiExecutionProvenance::default(),
-        )
-        .with_realization_reference("realization/001");
+        let receipt = AiExecutionReceipt::new(42_u64, AiExecutionProvenance::default())
+            .with_realization_reference("realization/001");
 
         assert_eq!(
             receipt.realization_reference.as_deref(),

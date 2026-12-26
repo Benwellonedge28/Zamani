@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -121,11 +120,7 @@ use core::fmt;
 use std::error::Error;
 
 use crate::hdl::requirements::HdlPropertyRequirement;
-use crate::hdl::targets::model::{
-    HdlTargetDescription,
-    HdlTargetModelError,
-    TargetId,
-};
+use crate::hdl::targets::model::{HdlTargetDescription, HdlTargetModelError, TargetId};
 
 /// Schema version of the in-memory target-constraints contract.
 ///
@@ -134,8 +129,7 @@ use crate::hdl::targets::model::{
 pub const HDL_TARGET_CONSTRAINTS_SCHEMA_VERSION: u16 = 1;
 
 /// Stable architectural name of this module.
-pub const HDL_TARGET_CONSTRAINTS_MODULE_NAME: &str =
-    "zamani.hdl.targets.constraints";
+pub const HDL_TARGET_CONSTRAINTS_MODULE_NAME: &str = "zamani.hdl.targets.constraints";
 
 /// One property condition associated with a target-constraint collection.
 ///
@@ -331,10 +325,7 @@ impl fmt::Display for HdlTargetConstraintsError {
                 write!(formatter, "{field} must not be empty")
             }
             Self::ControlCharacter { field } => {
-                write!(
-                    formatter,
-                    "{field} must not contain control characters"
-                )
+                write!(formatter, "{field} must not contain control characters")
             }
             Self::InvalidTarget(error) => {
                 write!(formatter, "invalid target description: {error}")
@@ -366,10 +357,7 @@ impl Error for HdlTargetConstraintsError {
 /// Exact strings are preserved to avoid silently changing provider-defined
 /// identities or provenance. This is representation validation, not a
 /// security or authentication check.
-fn validate_text(
-    value: &str,
-    field: &'static str,
-) -> Result<(), HdlTargetConstraintsError> {
+fn validate_text(value: &str, field: &'static str) -> Result<(), HdlTargetConstraintsError> {
     if value.trim().is_empty() {
         return Err(HdlTargetConstraintsError::EmptyField { field });
     }
@@ -385,10 +373,7 @@ fn validate_text(
 mod tests {
     use super::*;
     use crate::hdl::requirements::{
-        HdlPropertyIntent,
-        HdlPropertyRelation,
-        HdlPropertyRequirement,
-        HdlPropertyValue,
+        HdlPropertyIntent, HdlPropertyRelation, HdlPropertyRequirement, HdlPropertyValue,
     };
 
     fn target(id: &str) -> HdlTargetDescription {
@@ -400,11 +385,7 @@ mod tests {
         .expect("test target description should be valid")
     }
 
-    fn property(
-        key: &str,
-        value: &str,
-        intent: HdlPropertyIntent,
-    ) -> HdlPropertyRequirement {
+    fn property(key: &str, value: &str, intent: HdlPropertyIntent) -> HdlPropertyRequirement {
         HdlPropertyRequirement::new(
             key,
             HdlPropertyRelation::Equal,
@@ -418,9 +399,8 @@ mod tests {
     #[test]
     fn empty_collection_matches_only_its_target_identity() {
         let description = target("test.target");
-        let constraints = HdlTargetConstraints::new(
-            TargetId::new("test.target").expect("valid target ID"),
-        );
+        let constraints =
+            HdlTargetConstraints::new(TargetId::new("test.target").expect("valid target ID"));
 
         assert!(constraints.is_empty());
         assert_eq!(constraints.len(), 0);
@@ -430,9 +410,8 @@ mod tests {
 
     #[test]
     fn rejects_validation_against_a_different_target() {
-        let constraints = HdlTargetConstraints::new(
-            TargetId::new("target.alpha").expect("valid target ID"),
-        );
+        let constraints =
+            HdlTargetConstraints::new(TargetId::new("target.alpha").expect("valid target ID"));
 
         let error = constraints
             .validate_for(&target("target.beta"))
@@ -449,9 +428,8 @@ mod tests {
 
     #[test]
     fn preserves_constraints_in_insertion_order() {
-        let mut constraints = HdlTargetConstraints::new(
-            TargetId::new("target.alpha").expect("valid target ID"),
-        );
+        let mut constraints =
+            HdlTargetConstraints::new(TargetId::new("target.alpha").expect("valid target ID"));
 
         constraints.push(
             HdlTargetConstraint::new(
@@ -488,9 +466,8 @@ mod tests {
 
     #[test]
     fn preserves_repeated_properties_instead_of_silently_merging_them() {
-        let mut constraints = HdlTargetConstraints::new(
-            TargetId::new("target.alpha").expect("valid target ID"),
-        );
+        let mut constraints =
+            HdlTargetConstraints::new(TargetId::new("target.alpha").expect("valid target ID"));
 
         for origin in ["profile-a", "profile-b"] {
             constraints.push(
@@ -525,18 +502,12 @@ mod tests {
         );
 
         assert!(matches!(
-            HdlTargetConstraint::new(
-                valid_property.clone(),
-                Some(" \t ".to_owned()),
-            ),
+            HdlTargetConstraint::new(valid_property.clone(), Some(" \t ".to_owned()),),
             Err(HdlTargetConstraintsError::EmptyField { .. })
         ));
 
         assert!(matches!(
-            HdlTargetConstraint::new(
-                valid_property,
-                Some("profile\ninjected".to_owned()),
-            ),
+            HdlTargetConstraint::new(valid_property, Some("profile\ninjected".to_owned()),),
             Err(HdlTargetConstraintsError::ControlCharacter { .. })
         ));
     }
@@ -560,9 +531,8 @@ mod tests {
     #[test]
     fn target_scope_validation_does_not_claim_feasibility() {
         let description = target("target.alpha");
-        let mut constraints = HdlTargetConstraints::new(
-            TargetId::new("target.alpha").expect("valid target ID"),
-        );
+        let mut constraints =
+            HdlTargetConstraints::new(TargetId::new("target.alpha").expect("valid target ID"));
 
         constraints.push(
             HdlTargetConstraint::new(

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -90,8 +89,8 @@ use std::error::Error;
 use std::num::NonZeroUsize;
 
 use super::legality::{
-    assess_legality, LegalityError, LegalityEvidence, LegalityProperty,
-    LegalityReport, LegalityStatus, ProofEvidence, TransformationContract,
+    assess_legality, LegalityError, LegalityEvidence, LegalityProperty, LegalityReport,
+    LegalityStatus, ProofEvidence, TransformationContract,
 };
 use super::passes::PassId;
 
@@ -194,9 +193,7 @@ impl TripCountKnowledge {
 
     /// Creates a description from proven exact-multiple lane counts.
     #[must_use]
-    pub fn exact_multiples(
-        widths: impl IntoIterator<Item = NonZeroUsize>,
-    ) -> Self {
+    pub fn exact_multiples(widths: impl IntoIterator<Item = NonZeroUsize>) -> Self {
         Self::ExactMultiples(widths.into_iter().collect())
     }
 
@@ -333,18 +330,12 @@ impl VectorizationPolicy {
     ///
     /// Duplicate entries are harmless but unnecessary. An empty preference
     /// list means that no mode is selected.
-    pub fn set_mode_preference(
-        &mut self,
-        preference: impl IntoIterator<Item = VectorizationMode>,
-    ) {
+    pub fn set_mode_preference(&mut self, preference: impl IntoIterator<Item = VectorizationMode>) {
         self.mode_preference = preference.into_iter().collect();
     }
 
     /// Replaces the tail-strategy preference order.
-    pub fn set_tail_preference(
-        &mut self,
-        preference: impl IntoIterator<Item = TailStrategy>,
-    ) {
+    pub fn set_tail_preference(&mut self, preference: impl IntoIterator<Item = TailStrategy>) {
         self.tail_preference = preference.into_iter().collect();
     }
 
@@ -352,10 +343,7 @@ impl VectorizationPolicy {
     ///
     /// A request is not a capability. Planning fails to produce a fixed-width
     /// plan if the target profile does not support the requested width.
-    pub fn set_requested_fixed_width(
-        &mut self,
-        width: Option<NonZeroUsize>,
-    ) {
+    pub fn set_requested_fixed_width(&mut self, width: Option<NonZeroUsize>) {
         self.requested_fixed_width = width;
     }
 
@@ -495,11 +483,7 @@ impl VectorizationCandidate {
     /// This method does not prove the property itself. The caller is
     /// responsible for supplying evidence that applies to this candidate,
     /// input IR revision, and configuration.
-    pub fn record_evidence(
-        &mut self,
-        property: LegalityProperty,
-        evidence: ProofEvidence,
-    ) {
+    pub fn record_evidence(&mut self, property: LegalityProperty, evidence: ProofEvidence) {
         self.evidence.record(property, evidence);
     }
 
@@ -612,9 +596,7 @@ pub fn plan_vectorization(
 
     for mode in &policy.mode_preference {
         if target.supports_mode(*mode) {
-            if *mode == VectorizationMode::FixedWidth
-                && target.fixed_widths().is_empty()
-            {
+            if *mode == VectorizationMode::FixedWidth && target.fixed_widths().is_empty() {
                 continue;
             }
 
@@ -859,14 +841,12 @@ mod tests {
     use super::*;
 
     fn pass_id() -> PassId {
-        PassId::new("classical.vectorization")
-            .expect("test pass identifier must be valid")
+        PassId::new("classical.vectorization").expect("test pass identifier must be valid")
     }
 
     fn legal_candidate(kind: VectorizationKind) -> VectorizationCandidate {
-        let mut candidate =
-            VectorizationCandidate::new("candidate-1", kind, pass_id())
-                .expect("test candidate must be valid");
+        let mut candidate = VectorizationCandidate::new("candidate-1", kind, pass_id())
+            .expect("test candidate must be valid");
 
         for property in candidate.contract().obligations() {
             candidate.record_evidence(
@@ -894,28 +874,19 @@ mod tests {
             VectorizationCandidate::new("candidate-1", VectorizationKind::Loop, pass_id())
                 .expect("valid candidate");
 
-        let decision = plan_vectorization(
-            &candidate,
-            &fixed_target(4),
-            &VectorizationPolicy::new(),
-        )
-        .expect("assessment itself should succeed");
+        let decision =
+            plan_vectorization(&candidate, &fixed_target(4), &VectorizationPolicy::new())
+                .expect("assessment itself should succeed");
 
-        assert!(matches!(
-            decision,
-            VectorizationDecision::NotLegal(_)
-        ));
+        assert!(matches!(decision, VectorizationDecision::NotLegal(_)));
     }
 
     #[test]
     fn proven_candidate_can_produce_a_fixed_width_plan() {
         let candidate = legal_candidate(VectorizationKind::ElementWise);
-        let decision = plan_vectorization(
-            &candidate,
-            &fixed_target(4),
-            &VectorizationPolicy::new(),
-        )
-        .expect("planning should succeed");
+        let decision =
+            plan_vectorization(&candidate, &fixed_target(4), &VectorizationPolicy::new())
+                .expect("planning should succeed");
 
         let VectorizationDecision::Planned(plan) = decision else {
             panic!("expected a plan");
@@ -933,12 +904,8 @@ mod tests {
         policy.set_requested_fixed_width(NonZeroUsize::new(8));
         policy.set_mode_preference([VectorizationMode::FixedWidth]);
 
-        let decision = plan_vectorization(
-            &candidate,
-            &fixed_target(4),
-            &policy,
-        )
-        .expect("planning should succeed");
+        let decision = plan_vectorization(&candidate, &fixed_target(4), &policy)
+            .expect("planning should succeed");
 
         assert_eq!(decision, VectorizationDecision::PolicyNotSatisfied);
     }
@@ -955,8 +922,8 @@ mod tests {
         policy.set_mode_preference([VectorizationMode::FixedWidth]);
         policy.set_tail_preference([TailStrategy::ExactMultipleOnly]);
 
-        let decision = plan_vectorization(&candidate, &target, &policy)
-            .expect("planning should succeed");
+        let decision =
+            plan_vectorization(&candidate, &target, &policy).expect("planning should succeed");
 
         assert_eq!(decision, VectorizationDecision::UnsupportedTarget);
     }
@@ -974,13 +941,10 @@ mod tests {
         policy.set_mode_preference([VectorizationMode::FixedWidth]);
         policy.set_tail_preference([TailStrategy::ExactMultipleOnly]);
 
-        let decision = plan_vectorization(&candidate, &target, &policy)
-            .expect("planning should succeed");
+        let decision =
+            plan_vectorization(&candidate, &target, &policy).expect("planning should succeed");
 
-        assert!(matches!(
-            decision,
-            VectorizationDecision::Planned(_)
-        ));
+        assert!(matches!(decision, VectorizationDecision::Planned(_)));
     }
 
     #[test]
@@ -992,8 +956,8 @@ mod tests {
         let mut policy = VectorizationPolicy::new();
         policy.set_mode_preference([VectorizationMode::Scalable]);
 
-        let decision = plan_vectorization(&candidate, &target, &policy)
-            .expect("planning should succeed");
+        let decision =
+            plan_vectorization(&candidate, &target, &policy).expect("planning should succeed");
 
         let VectorizationDecision::Planned(plan) = decision else {
             panic!("expected scalable plan");
@@ -1029,12 +993,8 @@ mod tests {
         let candidate = legal_candidate(VectorizationKind::Loop);
         let target = VectorizationTargetProfile::new();
 
-        let decision = plan_vectorization(
-            &candidate,
-            &target,
-            &VectorizationPolicy::new(),
-        )
-        .expect("planning should succeed");
+        let decision = plan_vectorization(&candidate, &target, &VectorizationPolicy::new())
+            .expect("planning should succeed");
 
         assert_eq!(decision, VectorizationDecision::UnsupportedTarget);
     }

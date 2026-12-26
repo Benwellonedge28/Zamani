@@ -413,9 +413,7 @@ impl QuboTerm {
         validate_finite(coefficient, "qubo quadratic coefficient")?;
 
         if i == j {
-            return Err(AnnealingValidationError::DiagonalInteraction {
-                index: i,
-            });
+            return Err(AnnealingValidationError::DiagonalInteraction { index: i });
         }
 
         let (first, second) = if i < j { (i, j) } else { (j, i) };
@@ -459,10 +457,7 @@ impl QuboTerm {
             }
 
             if self.i >= j {
-                return Err(AnnealingValidationError::NonCanonicalInteraction {
-                    i: self.i,
-                    j,
-                });
+                return Err(AnnealingValidationError::NonCanonicalInteraction { i: self.i, j });
             }
         }
 
@@ -551,8 +546,7 @@ impl QuboProblem {
             }
 
             if let Some(j) = term.j {
-                *problem.quadratic.entry((term.i, j)).or_insert(0.0) +=
-                    term.coefficient;
+                *problem.quadratic.entry((term.i, j)).or_insert(0.0) += term.coefficient;
             } else {
                 *problem.linear.entry(term.i).or_insert(0.0) += term.coefficient;
             }
@@ -659,10 +653,7 @@ impl QuboProblem {
     }
 
     /// Evaluates the QUBO objective for a binary assignment.
-    pub fn evaluate(
-        &self,
-        assignment: &[u8],
-    ) -> Result<f64, AnnealingValidationError> {
+    pub fn evaluate(&self, assignment: &[u8]) -> Result<f64, AnnealingValidationError> {
         self.validate()?;
 
         if assignment.len() != self.variable_count {
@@ -674,10 +665,7 @@ impl QuboProblem {
 
         for (index, value) in assignment.iter().copied().enumerate() {
             if value > 1 {
-                return Err(AnnealingValidationError::InvalidBinaryValue {
-                    index,
-                    value,
-                });
+                return Err(AnnealingValidationError::InvalidBinaryValue { index, value });
             }
         }
 
@@ -688,9 +676,7 @@ impl QuboProblem {
         }
 
         for (&(i, j), &coefficient) in &self.quadratic {
-            energy += coefficient
-                * f64::from(assignment[i])
-                * f64::from(assignment[j]);
+            energy += coefficient * f64::from(assignment[i]) * f64::from(assignment[j]);
         }
 
         validate_finite(energy, "qubo evaluated energy")?;
@@ -787,10 +773,7 @@ impl QuboProblem {
             }
 
             if i >= j {
-                return Err(AnnealingValidationError::NonCanonicalInteraction {
-                    i,
-                    j,
-                });
+                return Err(AnnealingValidationError::NonCanonicalInteraction { i, j });
             }
 
             validate_finite(coefficient, "qubo quadratic coefficient")?;
@@ -848,17 +831,11 @@ pub struct IsingTerm {
 
 impl IsingTerm {
     /// Creates an Ising coupling and canonicalizes its indices.
-    pub fn new(
-        i: usize,
-        j: usize,
-        coefficient: f64,
-    ) -> Result<Self, AnnealingValidationError> {
+    pub fn new(i: usize, j: usize, coefficient: f64) -> Result<Self, AnnealingValidationError> {
         validate_finite(coefficient, "ising coupling coefficient")?;
 
         if i == j {
-            return Err(AnnealingValidationError::DiagonalInteraction {
-                index: i,
-            });
+            return Err(AnnealingValidationError::DiagonalInteraction { index: i });
         }
 
         let (first, second) = if i < j { (i, j) } else { (j, i) };
@@ -1022,9 +999,7 @@ impl IsingModel {
         }
 
         if i == j {
-            return Err(AnnealingValidationError::DiagonalInteraction {
-                index: i,
-            });
+            return Err(AnnealingValidationError::DiagonalInteraction { index: i });
         }
 
         validate_finite(coefficient, "ising quadratic coefficient")?;
@@ -1042,10 +1017,7 @@ impl IsingModel {
     }
 
     /// Evaluates the Ising energy for a spin assignment.
-    pub fn evaluate(
-        &self,
-        assignment: &[i8],
-    ) -> Result<f64, AnnealingValidationError> {
+    pub fn evaluate(&self, assignment: &[i8]) -> Result<f64, AnnealingValidationError> {
         self.validate()?;
 
         if assignment.len() != self.variable_count {
@@ -1057,10 +1029,7 @@ impl IsingModel {
 
         for (index, value) in assignment.iter().copied().enumerate() {
             if value != -1 && value != 1 {
-                return Err(AnnealingValidationError::InvalidSpinValue {
-                    index,
-                    value,
-                });
+                return Err(AnnealingValidationError::InvalidSpinValue { index, value });
             }
         }
 
@@ -1071,9 +1040,7 @@ impl IsingModel {
         }
 
         for (&(i, j), &coefficient) in &self.quadratic {
-            energy += coefficient
-                * f64::from(assignment[i])
-                * f64::from(assignment[j]);
+            energy += coefficient * f64::from(assignment[i]) * f64::from(assignment[j]);
         }
 
         validate_finite(energy, "ising evaluated energy")?;
@@ -1156,10 +1123,7 @@ impl IsingModel {
             }
 
             if i >= j {
-                return Err(AnnealingValidationError::NonCanonicalInteraction {
-                    i,
-                    j,
-                });
+                return Err(AnnealingValidationError::NonCanonicalInteraction { i, j });
             }
 
             validate_finite(coefficient, "ising quadratic coefficient")?;
@@ -1212,10 +1176,7 @@ pub struct AnnealingSchedulePoint {
 
 impl AnnealingSchedulePoint {
     /// Creates a schedule point.
-    pub fn new(
-        time: f64,
-        value: f64,
-    ) -> Result<Self, AnnealingValidationError> {
+    pub fn new(time: f64, value: f64) -> Result<Self, AnnealingValidationError> {
         validate_finite(time, "schedule time")?;
         validate_finite(value, "schedule value")?;
 
@@ -1242,9 +1203,7 @@ pub struct AnnealingSchedule {
 
 impl AnnealingSchedule {
     /// Creates a schedule from validated points.
-    pub fn new(
-        points: Vec<AnnealingSchedulePoint>,
-    ) -> Result<Self, AnnealingValidationErrors> {
+    pub fn new(points: Vec<AnnealingSchedulePoint>) -> Result<Self, AnnealingValidationErrors> {
         let schedule = Self {
             points,
             linear_interpolation: true,
@@ -1331,14 +1290,12 @@ impl AnnealingSchedule {
 
             if let Some(previous) = previous_time {
                 if point.time <= previous {
-                    errors.push(
-                        AnnealingValidationError::NonMonotonicSchedule {
-                            previous_index: index.saturating_sub(1),
-                            current_index: index,
-                            previous_time: previous,
-                            current_time: point.time,
-                        },
-                    );
+                    errors.push(AnnealingValidationError::NonMonotonicSchedule {
+                        previous_index: index.saturating_sub(1),
+                        current_index: index,
+                        previous_time: previous,
+                        current_time: point.time,
+                    });
                 }
             }
 
@@ -1347,9 +1304,7 @@ impl AnnealingSchedule {
 
         if let Some(first) = self.points.first() {
             if first.time != 0.0 {
-                errors.push(AnnealingValidationError::InvalidScheduleStart {
-                    time: first.time,
-                });
+                errors.push(AnnealingValidationError::InvalidScheduleStart { time: first.time });
             }
         }
 
@@ -1401,8 +1356,7 @@ impl Default for AnnealingControls {
     fn default() -> Self {
         Self {
             reads: 1,
-            schedule: AnnealingSchedule::linear(1.0)
-                .expect("canonical linear schedule is valid"),
+            schedule: AnnealingSchedule::linear(1.0).expect("canonical linear schedule is valid"),
             thermalization_time: None,
             readout_delay: None,
             spin_reversal_transforms: 0,
@@ -1426,17 +1380,13 @@ impl AnnealingControls {
         }
 
         if let Some(value) = self.thermalization_time {
-            if let Err(error) =
-                validate_non_negative_finite(value, "thermalization_time")
-            {
+            if let Err(error) = validate_non_negative_finite(value, "thermalization_time") {
                 errors.push(error);
             }
         }
 
         if let Some(value) = self.readout_delay {
-            if let Err(error) =
-                validate_non_negative_finite(value, "readout_delay")
-            {
+            if let Err(error) = validate_non_negative_finite(value, "readout_delay") {
                 errors.push(error);
             }
         }
@@ -1670,8 +1620,7 @@ impl AnnealingRequirements {
             require_annealing: true,
             require_custom_schedule: workload.controls.schedule.points.len() > 2,
             require_deterministic_seed: workload.controls.seed.is_some(),
-            require_spin_reversal_transforms:
-                workload.controls.spin_reversal_transforms > 0,
+            require_spin_reversal_transforms: workload.controls.spin_reversal_transforms > 0,
             require_embedding: workload.controls.chain_strength.is_some(),
             require_qubo: matches!(workload.problem, AnnealingProblem::Qubo(_)),
             require_ising: matches!(workload.problem, AnnealingProblem::Ising(_)),
@@ -1731,10 +1680,7 @@ impl AnnealingSample {
     }
 
     /// Adds optional timing information.
-    pub fn with_timing(
-        mut self,
-        timing: f64,
-    ) -> Result<Self, AnnealingValidationError> {
+    pub fn with_timing(mut self, timing: f64) -> Result<Self, AnnealingValidationError> {
         validate_non_negative_finite(timing, "sample timing")?;
         self.timing = Some(timing);
         Ok(self)
@@ -1771,10 +1717,7 @@ impl AnnealingSample {
                 }
                 VariableDomain::Spin => {
                     if value != -1 && value != 1 {
-                        return Err(AnnealingValidationError::InvalidSpinValue {
-                            index,
-                            value,
-                        });
+                        return Err(AnnealingValidationError::InvalidSpinValue { index, value });
                     }
                 }
             }
@@ -1853,10 +1796,7 @@ impl AnnealingResult {
     }
 
     /// Adds a sample.
-    pub fn push_sample(
-        &mut self,
-        sample: AnnealingSample,
-    ) -> Result<(), AnnealingValidationError> {
+    pub fn push_sample(&mut self, sample: AnnealingSample) -> Result<(), AnnealingValidationError> {
         if self.samples.len() >= MAX_RESULT_SAMPLES {
             return Err(AnnealingValidationError::TooManySamples {
                 count: self.samples.len() + 1,
@@ -1908,10 +1848,7 @@ impl AnnealingResult {
     }
 
     /// Sets queue time.
-    pub fn with_queue_time(
-        mut self,
-        queue_time: f64,
-    ) -> Result<Self, AnnealingValidationError> {
+    pub fn with_queue_time(mut self, queue_time: f64) -> Result<Self, AnnealingValidationError> {
         validate_non_negative_finite(queue_time, "queue_time")?;
         self.queue_time = Some(queue_time);
         Ok(self)
@@ -1928,13 +1865,11 @@ impl AnnealingResult {
 
     /// Returns the sample with minimum energy.
     pub fn best_sample(&self) -> Option<&AnnealingSample> {
-        self.samples
-            .iter()
-            .min_by(|left, right| {
-                left.energy
-                    .partial_cmp(&right.energy)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
+        self.samples.iter().min_by(|left, right| {
+            left.energy
+                .partial_cmp(&right.energy)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
     }
 
     /// Returns the minimum observed energy.
@@ -1944,10 +1879,7 @@ impl AnnealingResult {
 
     /// Returns total reported occurrences.
     pub fn total_occurrences(&self) -> u64 {
-        self.samples
-            .iter()
-            .map(|sample| sample.occurrences)
-            .sum()
+        self.samples.iter().map(|sample| sample.occurrences).sum()
     }
 
     /// Validates the complete result.
@@ -1979,25 +1911,19 @@ impl AnnealingResult {
         }
 
         for sample in &self.samples {
-            if let Err(error) =
-                sample.validate(self.variable_count, self.domain)
-            {
+            if let Err(error) = sample.validate(self.variable_count, self.domain) {
                 errors.push(error);
             }
         }
 
         if let Some(value) = self.execution_time {
-            if let Err(error) =
-                validate_non_negative_finite(value, "execution_time")
-            {
+            if let Err(error) = validate_non_negative_finite(value, "execution_time") {
                 errors.push(error);
             }
         }
 
         if let Some(value) = self.queue_time {
-            if let Err(error) =
-                validate_non_negative_finite(value, "queue_time")
-            {
+            if let Err(error) = validate_non_negative_finite(value, "queue_time") {
                 errors.push(error);
             }
         }
@@ -2009,9 +1935,7 @@ impl AnnealingResult {
         }
 
         if let Some(backend_id) = &self.backend_id {
-            if let Err(error) =
-                validate_text_identifier(backend_id, "backend_id", 512)
-            {
+            if let Err(error) = validate_text_identifier(backend_id, "backend_id", 512) {
                 errors.push(error);
             }
         }
@@ -2059,9 +1983,7 @@ impl AnnealingResult {
 
                 qubo.evaluate(&assignment)?
             }
-            AnnealingProblem::Ising(ising) => {
-                ising.evaluate(&sample.assignment)?
-            }
+            AnnealingProblem::Ising(ising) => ising.evaluate(&sample.assignment)?,
         };
 
         Ok((calculated - sample.energy).abs() <= tolerance)
@@ -2309,7 +2231,10 @@ impl fmt::Display for AnnealingValidationError {
             }
 
             Self::NonPositiveValue { field, value } => {
-                write!(formatter, "{field} must be greater than zero; received {value}")
+                write!(
+                    formatter,
+                    "{field} must be greater than zero; received {value}"
+                )
             }
 
             Self::InvalidMetadata { reason } => {
@@ -2399,10 +2324,7 @@ impl fmt::Display for AnnealingValidationError {
             }
 
             Self::UnsupportedSchemaVersion { version } => {
-                write!(
-                    formatter,
-                    "unsupported annealing schema version {version}"
-                )
+                write!(formatter, "unsupported annealing schema version {version}")
             }
 
             Self::InvalidWorkload { reason } => {
@@ -2424,9 +2346,7 @@ pub struct AnnealingValidationErrors {
 impl AnnealingValidationErrors {
     /// Creates an empty collection.
     pub const fn new() -> Self {
-        Self {
-            errors: Vec::new(),
-        }
+        Self { errors: Vec::new() }
     }
 
     /// Creates a collection containing one error.
@@ -2483,9 +2403,7 @@ impl Error for AnnealingValidationErrors {}
 // Internal validation helpers
 // =============================================================================
 
-fn validate_variable_count(
-    count: usize,
-) -> Result<(), AnnealingValidationError> {
+fn validate_variable_count(count: usize) -> Result<(), AnnealingValidationError> {
     if count == 0 {
         return Err(AnnealingValidationError::InvalidVariableCount {
             count,
@@ -2503,10 +2421,7 @@ fn validate_variable_count(
     Ok(())
 }
 
-fn validate_finite(
-    value: f64,
-    field: &str,
-) -> Result<(), AnnealingValidationError> {
+fn validate_finite(value: f64, field: &str) -> Result<(), AnnealingValidationError> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -2517,10 +2432,7 @@ fn validate_finite(
     }
 }
 
-fn validate_non_negative_finite(
-    value: f64,
-    field: &str,
-) -> Result<(), AnnealingValidationError> {
+fn validate_non_negative_finite(value: f64, field: &str) -> Result<(), AnnealingValidationError> {
     validate_finite(value, field)?;
 
     if value < 0.0 {
@@ -2574,25 +2486,19 @@ fn add_metadata(
 ) -> Result<(), AnnealingValidationError> {
     if metadata.len() >= MAX_METADATA_ENTRIES && !metadata.contains_key(&key) {
         return Err(AnnealingValidationError::InvalidMetadata {
-            reason: format!(
-                "metadata entry limit of {MAX_METADATA_ENTRIES} exceeded"
-            ),
+            reason: format!("metadata entry limit of {MAX_METADATA_ENTRIES} exceeded"),
         });
     }
 
     if key.is_empty() || key.len() > MAX_METADATA_KEY_LENGTH {
         return Err(AnnealingValidationError::InvalidMetadata {
-            reason: format!(
-                "metadata key must contain 1..={MAX_METADATA_KEY_LENGTH} bytes"
-            ),
+            reason: format!("metadata key must contain 1..={MAX_METADATA_KEY_LENGTH} bytes"),
         });
     }
 
     if value.len() > MAX_METADATA_VALUE_LENGTH {
         return Err(AnnealingValidationError::InvalidMetadata {
-            reason: format!(
-                "metadata value exceeds {MAX_METADATA_VALUE_LENGTH} bytes"
-            ),
+            reason: format!("metadata value exceeds {MAX_METADATA_VALUE_LENGTH} bytes"),
         });
     }
 
@@ -2613,9 +2519,7 @@ fn add_metadata(
     Ok(())
 }
 
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> Result<(), AnnealingValidationError> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> Result<(), AnnealingValidationError> {
     if metadata.len() > MAX_METADATA_ENTRIES {
         return Err(AnnealingValidationError::InvalidMetadata {
             reason: format!(
@@ -2685,8 +2589,7 @@ mod tests {
 
         qubo.add_linear(0, 1.0).expect("valid coefficient");
         qubo.add_linear(1, 2.0).expect("valid coefficient");
-        qubo.add_quadratic(0, 1, 3.0)
-            .expect("valid coefficient");
+        qubo.add_quadratic(0, 1, 3.0).expect("valid coefficient");
 
         let energy = qubo.evaluate(&[1, 1]).expect("valid assignment");
 
@@ -2695,8 +2598,7 @@ mod tests {
 
     #[test]
     fn quadratic_indices_are_canonicalized() {
-        let term =
-            QuboTerm::quadratic(5, 2, 3.0).expect("valid quadratic term");
+        let term = QuboTerm::quadratic(5, 2, 3.0).expect("valid quadratic term");
 
         assert_eq!(term.i, 2);
         assert_eq!(term.j, Some(5));
@@ -2709,10 +2611,8 @@ mod tests {
         qubo.offset = 1.25;
         qubo.add_linear(0, 2.0).expect("valid coefficient");
         qubo.add_linear(1, -3.0).expect("valid coefficient");
-        qubo.add_quadratic(0, 1, 4.0)
-            .expect("valid coefficient");
-        qubo.add_quadratic(1, 2, -2.0)
-            .expect("valid coefficient");
+        qubo.add_quadratic(0, 1, 4.0).expect("valid coefficient");
+        qubo.add_quadratic(1, 2, -2.0).expect("valid coefficient");
 
         let ising = qubo.to_ising().expect("conversion succeeds");
 
@@ -2727,10 +2627,7 @@ mod tests {
         let qubo_energy = qubo.evaluate(&binary).expect("valid QUBO energy");
         let ising_energy = ising.evaluate(&spin).expect("valid Ising energy");
 
-        assert!(
-            (qubo_energy - ising_energy).abs()
-                < DEFAULT_ENERGY_TOLERANCE
-        );
+        assert!((qubo_energy - ising_energy).abs() < DEFAULT_ENERGY_TOLERANCE);
     }
 
     #[test]
@@ -2740,10 +2637,8 @@ mod tests {
         ising.offset = 0.75;
         ising.add_linear(0, 1.5).expect("valid coefficient");
         ising.add_linear(1, -2.0).expect("valid coefficient");
-        ising.add_quadratic(0, 1, 0.5)
-            .expect("valid coefficient");
-        ising.add_quadratic(1, 2, -1.25)
-            .expect("valid coefficient");
+        ising.add_quadratic(0, 1, 0.5).expect("valid coefficient");
+        ising.add_quadratic(1, 2, -1.25).expect("valid coefficient");
 
         let qubo = ising.to_qubo().expect("conversion succeeds");
 
@@ -2758,16 +2653,12 @@ mod tests {
         let ising_energy = ising.evaluate(&spin).expect("valid Ising energy");
         let qubo_energy = qubo.evaluate(&binary).expect("valid QUBO energy");
 
-        assert!(
-            (ising_energy - qubo_energy).abs()
-                < DEFAULT_ENERGY_TOLERANCE
-        );
+        assert!((ising_energy - qubo_energy).abs() < DEFAULT_ENERGY_TOLERANCE);
     }
 
     #[test]
     fn linear_schedule_is_valid() {
-        let schedule =
-            AnnealingSchedule::linear(10.0).expect("valid schedule");
+        let schedule = AnnealingSchedule::linear(10.0).expect("valid schedule");
 
         schedule.validate().expect("schedule validates");
 
@@ -2824,29 +2715,22 @@ mod tests {
     #[test]
     fn invalid_binary_sample_is_rejected() {
         let sample =
-            AnnealingSample::new(vec![0, 2], 1.0, 1)
-                .expect("construction itself is valid");
+            AnnealingSample::new(vec![0, 2], 1.0, 1).expect("construction itself is valid");
 
-        assert!(sample
-            .validate(2, VariableDomain::Binary)
-            .is_err());
+        assert!(sample.validate(2, VariableDomain::Binary).is_err());
     }
 
     #[test]
     fn invalid_spin_sample_is_rejected() {
         let sample =
-            AnnealingSample::new(vec![1, 0], 1.0, 1)
-                .expect("construction itself is valid");
+            AnnealingSample::new(vec![1, 0], 1.0, 1).expect("construction itself is valid");
 
-        assert!(sample
-            .validate(2, VariableDomain::Spin)
-            .is_err());
+        assert!(sample.validate(2, VariableDomain::Spin).is_err());
     }
 
     #[test]
     fn best_sample_is_deterministic() {
-        let problem =
-            QuboProblem::new(2).expect("valid problem");
+        let problem = QuboProblem::new(2).expect("valid problem");
 
         let workload = AnnealingWorkload::new(
             AnnealingProblem::Qubo(problem),
@@ -2854,60 +2738,39 @@ mod tests {
         )
         .expect("valid workload");
 
-        let mut result =
-            AnnealingResult::new(&workload).expect("valid result");
+        let mut result = AnnealingResult::new(&workload).expect("valid result");
 
         result
-            .push_sample(
-                AnnealingSample::new(vec![0, 0], 2.0, 1)
-                    .expect("valid sample"),
-            )
+            .push_sample(AnnealingSample::new(vec![0, 0], 2.0, 1).expect("valid sample"))
             .expect("sample accepted");
 
         result
-            .push_sample(
-                AnnealingSample::new(vec![1, 1], -3.0, 2)
-                    .expect("valid sample"),
-            )
+            .push_sample(AnnealingSample::new(vec![1, 1], -3.0, 2).expect("valid sample"))
             .expect("sample accepted");
 
-        assert_eq!(
-            result.best_sample().expect("best sample").energy,
-            -3.0
-        );
+        assert_eq!(result.best_sample().expect("best sample").energy, -3.0);
     }
 
     #[test]
     fn result_energy_verification_works() {
-        let mut qubo =
-            QuboProblem::new(2).expect("valid problem");
+        let mut qubo = QuboProblem::new(2).expect("valid problem");
 
         qubo.add_linear(0, 1.0).expect("valid coefficient");
         qubo.add_linear(1, 2.0).expect("valid coefficient");
-        qubo.add_quadratic(0, 1, -4.0)
-            .expect("valid coefficient");
+        qubo.add_quadratic(0, 1, -4.0).expect("valid coefficient");
 
         let problem = AnnealingProblem::Qubo(qubo.clone());
 
         let controls = AnnealingControls::default();
 
-        let workload =
-            AnnealingWorkload::new(problem.clone(), controls)
-                .expect("valid workload");
+        let workload = AnnealingWorkload::new(problem.clone(), controls).expect("valid workload");
 
-        let result =
-            AnnealingResult::new(&workload).expect("valid result");
+        let result = AnnealingResult::new(&workload).expect("valid result");
 
-        let sample =
-            AnnealingSample::new(vec![1, 1], -1.0, 1)
-                .expect("valid sample");
+        let sample = AnnealingSample::new(vec![1, 1], -1.0, 1).expect("valid sample");
 
         let verified = result
-            .verify_sample_energy(
-                &sample,
-                &problem,
-                DEFAULT_ENERGY_TOLERANCE,
-            )
+            .verify_sample_energy(&sample, &problem, DEFAULT_ENERGY_TOLERANCE)
             .expect("verification succeeds");
 
         assert!(verified);
@@ -2915,8 +2778,7 @@ mod tests {
 
     #[test]
     fn metadata_is_deterministically_ordered() {
-        let mut problem =
-            QuboProblem::new(2).expect("valid problem");
+        let mut problem = QuboProblem::new(2).expect("valid problem");
 
         problem
             .add_metadata("z", "last")
@@ -2933,20 +2795,15 @@ mod tests {
 
     #[test]
     fn workload_requirements_follow_workload() {
-        let problem =
-            QuboProblem::new(5).expect("valid problem");
+        let problem = QuboProblem::new(5).expect("valid problem");
 
         let mut controls = AnnealingControls::default();
         controls.seed = Some(42);
 
-        let workload = AnnealingWorkload::new(
-            AnnealingProblem::Qubo(problem),
-            controls,
-        )
-        .expect("valid workload");
+        let workload = AnnealingWorkload::new(AnnealingProblem::Qubo(problem), controls)
+            .expect("valid workload");
 
-        let requirements =
-            AnnealingRequirements::from_workload(&workload);
+        let requirements = AnnealingRequirements::from_workload(&workload);
 
         assert_eq!(requirements.minimum_variables, 5);
         assert!(requirements.require_annealing);
@@ -2957,10 +2814,7 @@ mod tests {
 
     #[test]
     fn schema_constants_are_stable() {
-        assert_eq!(
-            ANNEALING_SCHEMA_ID,
-            "zamani.quantum.hardware.annealing"
-        );
+        assert_eq!(ANNEALING_SCHEMA_ID, "zamani.quantum.hardware.annealing");
 
         assert_eq!(ANNEALING_SCHEMA_VERSION, 1);
     }

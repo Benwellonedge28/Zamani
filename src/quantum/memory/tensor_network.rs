@@ -214,28 +214,16 @@ use core::ops::{Add, Div, Mul, Sub};
 use super::complex::ComplexScalar;
 use super::errors::MemoryError;
 use super::state::{
-    ComplexAmplitude,
-    QuantumState,
-    StateCapabilities,
-    StateConsistency,
-    StateExecutionDomain,
-    StateLifecycle,
-    StateMetadata,
-    StateOperation,
-    StateOperationKind,
-    StateOperationResult,
-    StateOperationSemantics,
-    StateRequirements,
-    StateResult,
+    ComplexAmplitude, QuantumState, StateCapabilities, StateConsistency, StateExecutionDomain,
+    StateLifecycle, StateMetadata, StateOperation, StateOperationKind, StateOperationResult,
+    StateOperationSemantics, StateRepresentationName, StateRequirements, StateResult,
     StateStorageLocation,
-    StateRepresentationName,
 };
 use super::state_vector::StateVector;
 use super::types::{ByteCount, QubitCount};
 
 /// Stable schema identifier for the MPS representation.
-pub const TENSOR_NETWORK_SCHEMA_ID: &str =
-    "zamani.quantum.memory.tensor_network.mps";
+pub const TENSOR_NETWORK_SCHEMA_ID: &str = "zamani.quantum.memory.tensor_network.mps";
 
 /// Semantic version of the MPS contract.
 pub const TENSOR_NETWORK_SCHEMA_VERSION: u16 = 1;
@@ -416,14 +404,9 @@ impl<S: ComplexScalar> fmt::Debug for MpsTensor<S> {
 
 impl<S: ComplexScalar> MpsTensor<S> {
     /// Creates a tensor with validated dimensions and zero-initialized data.
-    pub fn zeros(
-        left_dimension: usize,
-        right_dimension: usize,
-    ) -> Result<Self, MemoryError> {
+    pub fn zeros(left_dimension: usize, right_dimension: usize) -> Result<Self, MemoryError> {
         if left_dimension == 0 || right_dimension == 0 {
-            return Err(invalid_argument(
-                "MPS bond dimensions must be non-zero",
-            ));
+            return Err(invalid_argument("MPS bond dimensions must be non-zero"));
         }
 
         let elements = checked_tensor_elements(left_dimension, right_dimension)?;
@@ -448,9 +431,7 @@ impl<S: ComplexScalar> MpsTensor<S> {
         values: Vec<S>,
     ) -> Result<Self, MemoryError> {
         if left_dimension == 0 || right_dimension == 0 {
-            return Err(invalid_argument(
-                "MPS bond dimensions must be non-zero",
-            ));
+            return Err(invalid_argument("MPS bond dimensions must be non-zero"));
         }
 
         let expected = checked_tensor_elements(left_dimension, right_dimension)?;
@@ -488,12 +469,7 @@ impl<S: ComplexScalar> MpsTensor<S> {
     }
 
     /// Returns the tensor element at `(left, physical, right)`.
-    pub fn get(
-        &self,
-        left: usize,
-        physical: usize,
-        right: usize,
-    ) -> Result<S, MemoryError> {
+    pub fn get(&self, left: usize, physical: usize, right: usize) -> Result<S, MemoryError> {
         let index = self.index(left, physical, right)?;
         Ok(self.values[index])
     }
@@ -521,18 +497,9 @@ impl<S: ComplexScalar> MpsTensor<S> {
         &mut self.values
     }
 
-    fn index(
-        &self,
-        left: usize,
-        physical: usize,
-        right: usize,
-    ) -> Result<usize, MemoryError> {
+    fn index(&self, left: usize, physical: usize, right: usize) -> Result<usize, MemoryError> {
         if left >= self.left_dimension {
-            return Err(out_of_bounds(
-                left,
-                self.left_dimension,
-                "MPS left bond",
-            ));
+            return Err(out_of_bounds(left, self.left_dimension, "MPS left bond"));
         }
 
         if physical >= QUBIT_PHYSICAL_DIMENSION {
@@ -544,11 +511,7 @@ impl<S: ComplexScalar> MpsTensor<S> {
         }
 
         if right >= self.right_dimension {
-            return Err(out_of_bounds(
-                right,
-                self.right_dimension,
-                "MPS right bond",
-            ));
+            return Err(out_of_bounds(right, self.right_dimension, "MPS right bond"));
         }
 
         let physical_offset = left
@@ -581,7 +544,10 @@ impl<S: ComplexScalar> fmt::Debug for TensorNetworkState<S> {
             .field("qubits", &self.qubits)
             .field("site_count", &self.sites.len())
             .field("bond_dimensions", &self.bond_dimensions())
-            .field("accumulated_discarded_weight", &self.accumulated_discarded_weight)
+            .field(
+                "accumulated_discarded_weight",
+                &self.accumulated_discarded_weight,
+            )
             .finish()
     }
 }
@@ -741,9 +707,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
                 .checked_sub(site + 1)
                 .ok_or_else(|| invariant_error("MPS conversion site underflow"))?;
 
-            let right_dimension = checked_basis_dimension(
-                QubitCount::new(remaining_qubits),
-            )?;
+            let right_dimension = checked_basis_dimension(QubitCount::new(remaining_qubits))?;
 
             let rows = left_dimension
                 .checked_mul(QUBIT_PHYSICAL_DIMENSION)
@@ -767,15 +731,9 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
                 DEFAULT_SVD_TOLERANCE,
             )?;
 
-            let target_rank = choose_rank(
-                &svd.singular_values,
-                &truncation_policy,
-            )?;
+            let target_rank = choose_rank(&svd.singular_values, &truncation_policy)?;
 
-            let report = truncation_report(
-                &svd.singular_values,
-                target_rank,
-            );
+            let report = truncation_report(&svd.singular_values, target_rank);
 
             if report.truncated {
                 if !truncation_policy.allow_truncation {
@@ -784,9 +742,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
                     ));
                 }
 
-                if report.discarded_weight
-                    > truncation_policy.maximum_discarded_weight
-                {
+                if report.discarded_weight > truncation_policy.maximum_discarded_weight {
                     return Err(invariant_error(
                         "MPS conversion discarded more Schmidt weight than permitted",
                     ));
@@ -795,21 +751,12 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
 
             accumulated_error += report.discarded_weight;
 
-            let tensor = left_u_to_mps_tensor(
-                &svd.u,
-                &svd.singular_values,
-                rows,
-                target_rank,
-            )?;
+            let tensor = left_u_to_mps_tensor(&svd.u, &svd.singular_values, rows, target_rank)?;
 
             sites.push(tensor);
 
-            let next = multiply_vh_by_singular_values(
-                &svd.vh,
-                &svd.singular_values,
-                cols,
-                target_rank,
-            )?;
+            let next =
+                multiply_vh_by_singular_values(&svd.vh, &svd.singular_values, cols, target_rank)?;
 
             current = next;
 
@@ -901,10 +848,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
 
     /// Returns the maximum bond dimension currently used.
     pub fn max_bond_dimension(&self) -> usize {
-        self.bond_dimensions()
-            .into_iter()
-            .max()
-            .unwrap_or(0)
+        self.bond_dimensions().into_iter().max().unwrap_or(0)
     }
 
     /// Returns the configured truncation policy.
@@ -913,10 +857,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
     }
 
     /// Replaces the truncation policy.
-    pub fn set_truncation_policy(
-        &mut self,
-        policy: TruncationPolicy,
-    ) -> Result<(), MemoryError> {
+    pub fn set_truncation_policy(&mut self, policy: TruncationPolicy) -> Result<(), MemoryError> {
         policy.validate()?;
         self.truncation_policy = policy;
         Ok(())
@@ -955,29 +896,22 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
     /// Validates all MPS structural and numerical invariants.
     pub fn validate(&self) -> Result<(), MemoryError> {
         if self.sites.len() != self.qubits.get() {
-            return Err(invariant_error(
-                "MPS site count does not match qubit count",
-            ));
+            return Err(invariant_error("MPS site count does not match qubit count"));
         }
 
         if self.qubits.is_zero() {
-            return Err(invalid_argument(
-                "MPS must contain at least one qubit",
-            ));
+            return Err(invalid_argument("MPS must contain at least one qubit"));
         }
 
         self.truncation_policy.validate()?;
 
         for (index, site) in self.sites.iter().enumerate() {
             if site.left_dimension() == 0 || site.right_dimension() == 0 {
-                return Err(invariant_error(
-                    "MPS tensor contains a zero bond dimension",
-                ));
+                return Err(invariant_error("MPS tensor contains a zero bond dimension"));
             }
 
             if site.left_dimension() > self.truncation_policy.max_bond_dimension
-                || site.right_dimension()
-                    > self.truncation_policy.max_bond_dimension
+                || site.right_dimension() > self.truncation_policy.max_bond_dimension
             {
                 return Err(invariant_error(
                     "MPS tensor exceeds configured maximum bond dimension",
@@ -994,9 +928,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
                 ));
             }
 
-            if index + 1 == self.sites.len()
-                && site.right_dimension() != 1
-            {
+            if index + 1 == self.sites.len() && site.right_dimension() != 1 {
                 return Err(invariant_error(
                     "last MPS tensor must have right bond dimension one",
                 ));
@@ -1013,8 +945,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
             }
         }
 
-        if !self.accumulated_discarded_weight.is_finite()
-            || self.accumulated_discarded_weight < 0.0
+        if !self.accumulated_discarded_weight.is_finite() || self.accumulated_discarded_weight < 0.0
         {
             return Err(invariant_error(
                 "MPS accumulated discarded weight is invalid",
@@ -1206,15 +1137,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
     pub fn qubit_one_probability(&self, qubit: usize) -> Result<f64, MemoryError> {
         self.validate_qubit_index(qubit)?;
 
-        self.single_site_expectation_real(
-            qubit,
-            [
-                S::zero(),
-                S::zero(),
-                S::zero(),
-                S::one(),
-            ],
-        )
+        self.single_site_expectation_real(qubit, [S::zero(), S::zero(), S::zero(), S::one()])
     }
 
     /// Returns the probability that a selected qubit is `0`.
@@ -1231,11 +1154,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
     /// [m00 m01]
     /// [m10 m11]
     /// ```
-    pub fn expectation_one_qubit(
-        &self,
-        qubit: usize,
-        operator: [S; 4],
-    ) -> Result<S, MemoryError> {
+    pub fn expectation_one_qubit(&self, qubit: usize, operator: [S; 4]) -> Result<S, MemoryError> {
         self.validate_qubit_index(qubit)?;
         self.expectation_operator(qubit, operator)
     }
@@ -1297,10 +1216,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
 
     /// Applies Pauli-X.
     pub fn apply_x(&mut self, qubit: usize) -> Result<(), MemoryError> {
-        self.apply_single_qubit_matrix(
-            qubit,
-            [S::zero(), S::one(), S::one(), S::zero()],
-        )
+        self.apply_single_qubit_matrix(qubit, [S::zero(), S::one(), S::one(), S::zero()])
     }
 
     /// Applies Pauli-Y.
@@ -1308,18 +1224,12 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         let i = S::i();
         let minus_i = -i;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [S::zero(), minus_i, i, S::zero()],
-        )
+        self.apply_single_qubit_matrix(qubit, [S::zero(), minus_i, i, S::zero()])
     }
 
     /// Applies Pauli-Z.
     pub fn apply_z(&mut self, qubit: usize) -> Result<(), MemoryError> {
-        self.apply_single_qubit_matrix(
-            qubit,
-            [S::one(), S::zero(), S::zero(), -S::one()],
-        )
+        self.apply_single_qubit_matrix(qubit, [S::one(), S::zero(), S::zero(), -S::one()])
     }
 
     /// Applies Hadamard.
@@ -1332,27 +1242,13 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         )
         .map_err(|_| invalid_argument("Hadamard scalar is invalid"))?;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [
-                scalar,
-                scalar,
-                scalar,
-                -scalar,
-            ],
-        )
+        self.apply_single_qubit_matrix(qubit, [scalar, scalar, scalar, -scalar])
     }
 
     /// Applies a phase gate `diag(1, e^(i angle))`.
-    pub fn apply_phase(
-        &mut self,
-        qubit: usize,
-        angle: f64,
-    ) -> Result<(), MemoryError> {
+    pub fn apply_phase(&mut self, qubit: usize, angle: f64) -> Result<(), MemoryError> {
         if !angle.is_finite() {
-            return Err(invalid_argument(
-                "phase angle must be finite",
-            ));
+            return Err(invalid_argument("phase angle must be finite"));
         }
 
         let phase = S::try_from_polar(
@@ -1363,18 +1259,11 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         )
         .map_err(|_| invalid_argument("phase angle produced an invalid phase"))?;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [S::one(), S::zero(), S::zero(), phase],
-        )
+        self.apply_single_qubit_matrix(qubit, [S::one(), S::zero(), S::zero(), phase])
     }
 
     /// Applies an RX rotation.
-    pub fn apply_rx(
-        &mut self,
-        qubit: usize,
-        angle: f64,
-    ) -> Result<(), MemoryError> {
+    pub fn apply_rx(&mut self, qubit: usize, angle: f64) -> Result<(), MemoryError> {
         if !angle.is_finite() {
             return Err(invalid_argument("RX angle must be finite"));
         }
@@ -1388,18 +1277,11 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         let minus_i_s = scalar_from_f64::<S>(-s)?;
         let i_s = scalar_from_f64::<S>(s)?;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [cs, minus_i_s, minus_i_s, cs],
-        )
+        self.apply_single_qubit_matrix(qubit, [cs, minus_i_s, minus_i_s, cs])
     }
 
     /// Applies an RY rotation.
-    pub fn apply_ry(
-        &mut self,
-        qubit: usize,
-        angle: f64,
-    ) -> Result<(), MemoryError> {
+    pub fn apply_ry(&mut self, qubit: usize, angle: f64) -> Result<(), MemoryError> {
         if !angle.is_finite() {
             return Err(invalid_argument("RY angle must be finite"));
         }
@@ -1409,18 +1291,11 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         let c = scalar_from_f64::<S>(half.cos())?;
         let s = scalar_from_f64::<S>(half.sin())?;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [c, -s, s, c],
-        )
+        self.apply_single_qubit_matrix(qubit, [c, -s, s, c])
     }
 
     /// Applies an RZ rotation.
-    pub fn apply_rz(
-        &mut self,
-        qubit: usize,
-        angle: f64,
-    ) -> Result<(), MemoryError> {
+    pub fn apply_rz(&mut self, qubit: usize, angle: f64) -> Result<(), MemoryError> {
         if !angle.is_finite() {
             return Err(invalid_argument("RZ angle must be finite"));
         }
@@ -1439,10 +1314,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         )
         .map_err(|_| invalid_argument("RZ phase is invalid"))?;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [positive, S::zero(), S::zero(), negative],
-        )
+        self.apply_single_qubit_matrix(qubit, [positive, S::zero(), S::zero(), negative])
     }
 
     // =========================================================================
@@ -1548,10 +1420,8 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         let one = S::one();
 
         let matrix = [
-            one, zero, zero, zero,
-            zero, one, zero, zero,
-            zero, zero, zero, one,
-            zero, zero, one, zero,
+            one, zero, zero, zero, zero, one, zero, zero, zero, zero, zero, one, zero, zero, one,
+            zero,
         ];
 
         self.apply_two_qubit_matrix(control, target, matrix)
@@ -1568,10 +1438,8 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         let minus_one = -one;
 
         let matrix = [
-            one, zero, zero, zero,
-            zero, one, zero, zero,
-            zero, zero, one, zero,
-            zero, zero, zero, minus_one,
+            one, zero, zero, zero, zero, one, zero, zero, zero, zero, one, zero, zero, zero, zero,
+            minus_one,
         ];
 
         self.apply_two_qubit_matrix(control, target, matrix)
@@ -1586,10 +1454,8 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         let one = S::one();
 
         let matrix = [
-            one, zero, zero, zero,
-            zero, zero, one, zero,
-            zero, one, zero, zero,
-            zero, zero, zero, one,
+            one, zero, zero, zero, zero, zero, one, zero, zero, one, zero, zero, zero, zero, zero,
+            one,
         ];
 
         self.apply_two_site_operator(left_qubit, matrix)
@@ -1618,11 +1484,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         let p1 = self.qubit_one_probability(qubit)?;
         let outcome = if sample < p1 { 1 } else { 0 };
 
-        let probability = if outcome == 1 {
-            p1
-        } else {
-            1.0 - p1
-        };
+        let probability = if outcome == 1 { p1 } else { 1.0 - p1 };
 
         self.project_qubit(qubit, outcome)?;
         self.normalize()?;
@@ -1634,17 +1496,11 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
     }
 
     /// Projects a qubit onto a computational-basis outcome without sampling.
-    pub fn project_qubit(
-        &mut self,
-        qubit: usize,
-        outcome: u8,
-    ) -> Result<(), MemoryError> {
+    pub fn project_qubit(&mut self, qubit: usize, outcome: u8) -> Result<(), MemoryError> {
         self.validate_qubit_index(qubit)?;
 
         if outcome > 1 {
-            return Err(invalid_argument(
-                "qubit projection outcome must be 0 or 1",
-            ));
+            return Err(invalid_argument("qubit projection outcome must be 0 or 1"));
         }
 
         let site = self
@@ -1694,10 +1550,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
     // =========================================================================
 
     /// Computes the inner product `<self|other>`.
-    pub fn inner_product(
-        &self,
-        other: &Self,
-    ) -> Result<S, MemoryError> {
+    pub fn inner_product(&self, other: &Self) -> Result<S, MemoryError> {
         self.validate_structure_only()?;
         other.validate_structure_only()?;
 
@@ -1760,10 +1613,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
     }
 
     /// Computes fidelity between two normalized pure MPS states.
-    pub fn fidelity(
-        &self,
-        other: &Self,
-    ) -> Result<f64, MemoryError> {
+    pub fn fidelity(&self, other: &Self) -> Result<f64, MemoryError> {
         let overlap = self.inner_product(other)?;
 
         let value = overlap.norm_squared().to_f64();
@@ -1786,11 +1636,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
     /// The operation is mathematically equivalent to changing tensor-site
     /// ordering and preserves the represented quantum state under the
     /// corresponding logical permutation.
-    pub fn move_qubit(
-        &mut self,
-        from: usize,
-        to: usize,
-    ) -> Result<(), MemoryError> {
+    pub fn move_qubit(&mut self, from: usize, to: usize) -> Result<(), MemoryError> {
         self.validate_qubit_index(from)?;
         self.validate_qubit_index(to)?;
 
@@ -1865,8 +1711,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
 
                         for middle in 0..dm {
                             value +=
-                                left_tensor.get(l, p, middle)?
-                                    * right_tensor.get(middle, q, r)?;
+                                left_tensor.get(l, p, middle)? * right_tensor.get(middle, q, r)?;
                         }
 
                         let row = l * 2 + p;
@@ -1894,10 +1739,8 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
                                 let input_row = l * 2 + input_p;
                                 let input_col = input_q * dr + r;
 
-                                let gate_row =
-                                    output_p * 2 + output_q;
-                                let gate_col =
-                                    input_p * 2 + input_q;
+                                let gate_row = output_p * 2 + output_q;
+                                let gate_col = input_p * 2 + input_q;
 
                                 value += matrix[gate_row * 4 + gate_col]
                                     * combined[input_row * cols + input_col];
@@ -1920,15 +1763,9 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
 
         let original_rank = svd.singular_values.len();
 
-        let target_rank = choose_rank(
-            &svd.singular_values,
-            &self.truncation_policy,
-        )?;
+        let target_rank = choose_rank(&svd.singular_values, &self.truncation_policy)?;
 
-        let report = truncation_report(
-            &svd.singular_values,
-            target_rank,
-        );
+        let report = truncation_report(&svd.singular_values, target_rank);
 
         if report.truncated {
             if !self.truncation_policy.allow_truncation {
@@ -1937,34 +1774,19 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
                 ));
             }
 
-            if report.discarded_weight
-                > self.truncation_policy.maximum_discarded_weight
-            {
+            if report.discarded_weight > self.truncation_policy.maximum_discarded_weight {
                 return Err(invariant_error(
                     "two-site operation exceeds maximum permitted discarded weight",
                 ));
             }
         }
 
-        let left_new = left_u_to_mps_tensor(
-            &svd.u,
-            &svd.singular_values,
-            rows,
-            target_rank,
-        )?;
+        let left_new = left_u_to_mps_tensor(&svd.u, &svd.singular_values, rows, target_rank)?;
 
-        let right_matrix = multiply_vh_by_singular_values(
-            &svd.vh,
-            &svd.singular_values,
-            cols,
-            target_rank,
-        )?;
+        let right_matrix =
+            multiply_vh_by_singular_values(&svd.vh, &svd.singular_values, cols, target_rank)?;
 
-        let right_new = matrix_to_right_mps_tensor(
-            &right_matrix,
-            target_rank,
-            dr,
-        )?;
+        let right_new = matrix_to_right_mps_tensor(&right_matrix, target_rank, dr)?;
 
         self.sites[left_qubit] = left_new;
         self.sites[right_qubit] = right_new;
@@ -1982,45 +1804,30 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
 
     fn validate_structure_only(&self) -> Result<(), MemoryError> {
         if self.sites.len() != self.qubits.get() {
-            return Err(invariant_error(
-                "MPS site count does not match qubit count",
-            ));
+            return Err(invariant_error("MPS site count does not match qubit count"));
         }
 
         if self.qubits.is_zero() {
-            return Err(invalid_argument(
-                "MPS requires at least one qubit",
-            ));
+            return Err(invalid_argument("MPS requires at least one qubit"));
         }
 
         for (index, site) in self.sites.iter().enumerate() {
             if site.left_dimension() == 0 || site.right_dimension() == 0 {
-                return Err(invariant_error(
-                    "MPS contains a zero bond dimension",
-                ));
+                return Err(invariant_error("MPS contains a zero bond dimension"));
             }
 
             if index == 0 && site.left_dimension() != 1 {
-                return Err(invariant_error(
-                    "MPS first tensor must have left bond one",
-                ));
+                return Err(invariant_error("MPS first tensor must have left bond one"));
             }
 
-            if index + 1 == self.sites.len()
-                && site.right_dimension() != 1
-            {
-                return Err(invariant_error(
-                    "MPS final tensor must have right bond one",
-                ));
+            if index + 1 == self.sites.len() && site.right_dimension() != 1 {
+                return Err(invariant_error("MPS final tensor must have right bond one"));
             }
 
             if index + 1 < self.sites.len()
-                && site.right_dimension()
-                    != self.sites[index + 1].left_dimension()
+                && site.right_dimension() != self.sites[index + 1].left_dimension()
             {
-                return Err(invariant_error(
-                    "MPS adjacent bond dimensions do not match",
-                ));
+                return Err(invariant_error("MPS adjacent bond dimensions do not match"));
             }
 
             if site.values().iter().any(|value| !value.is_finite()) {
@@ -2043,11 +1850,7 @@ impl<S: ComplexScalar> TensorNetworkState<S> {
         Ok(())
     }
 
-    fn expectation_operator(
-        &self,
-        qubit: usize,
-        operator: [S; 4],
-    ) -> Result<S, MemoryError> {
+    fn expectation_operator(&self, qubit: usize, operator: [S; 4]) -> Result<S, MemoryError> {
         self.validate_structure_only()?;
 
         let mut left_environment = vec![S::one()];
@@ -2253,12 +2056,7 @@ impl<S: ComplexScalar> TensorNetworkQuantumState<S> {
     ) -> Result<Self, MemoryError> {
         let state = TensorNetworkState::zero(qubits, truncation_policy)?;
 
-        let metadata = state.metadata(
-            state_id,
-            memory_id,
-            provider_name,
-            device_name,
-        )?;
+        let metadata = state.metadata(state_id, memory_id, provider_name, device_name)?;
 
         Ok(Self {
             state,
@@ -2278,12 +2076,7 @@ impl<S: ComplexScalar> TensorNetworkQuantumState<S> {
     ) -> Result<Self, MemoryError> {
         state.validate()?;
 
-        let metadata = state.metadata(
-            state_id,
-            memory_id,
-            provider_name,
-            device_name,
-        )?;
+        let metadata = state.metadata(state_id, memory_id, provider_name, device_name)?;
 
         Ok(Self {
             state,
@@ -2300,8 +2093,10 @@ impl<S: ComplexScalar> TensorNetworkQuantumState<S> {
 
     /// Returns mutable access to the underlying state.
     pub fn state_mut(&mut self) -> &mut TensorNetworkState<S> {
-        self.metadata.memory_bytes =
-            self.state.memory_bytes_estimate().unwrap_or(self.metadata.memory_bytes);
+        self.metadata.memory_bytes = self
+            .state
+            .memory_bytes_estimate()
+            .unwrap_or(self.metadata.memory_bytes);
 
         &mut self.state
     }
@@ -2399,10 +2194,7 @@ impl<S: ComplexScalar> QuantumState for TensorNetworkQuantumState<S> {
         Ok(())
     }
 
-    fn amplitude(
-        &self,
-        basis_index: usize,
-    ) -> StateResult<Option<ComplexAmplitude>> {
+    fn amplitude(&self, basis_index: usize) -> StateResult<Option<ComplexAmplitude>> {
         let value = self.state.amplitude(basis_index)?;
 
         Ok(Some(ComplexAmplitude::new(
@@ -2417,9 +2209,7 @@ impl<S: ComplexScalar> QuantumState for TensorNetworkQuantumState<S> {
     ) -> StateResult<Option<super::state::StateProbability>> {
         let probability = self.state.probability(basis_index)?;
 
-        Ok(Some(super::state::StateProbability::new(
-            probability,
-        )?))
+        Ok(Some(super::state::StateProbability::new(probability)?))
     }
 
     fn fork(&self) -> StateResult<Box<dyn QuantumState>> {
@@ -2432,9 +2222,7 @@ impl<S: ComplexScalar> QuantumState for TensorNetworkQuantumState<S> {
         let norm = self.state.norm_squared()?;
 
         if (norm - 1.0).abs() > DEFAULT_VALIDATION_TOLERANCE {
-            return Err(invariant_error(
-                "tensor-network state is not normalized",
-            ));
+            return Err(invariant_error("tensor-network state is not normalized"));
         }
 
         Ok(())
@@ -2442,10 +2230,7 @@ impl<S: ComplexScalar> QuantumState for TensorNetworkQuantumState<S> {
 }
 
 impl<S: ComplexScalar> TensorNetworkQuantumState<S> {
-    fn apply_named_unitary(
-        &mut self,
-        operation: &dyn StateOperation,
-    ) -> Result<(), MemoryError> {
+    fn apply_named_unitary(&mut self, operation: &dyn StateOperation) -> Result<(), MemoryError> {
         let name = operation.name().to_ascii_lowercase();
         let qubits = operation.logical_qubits();
         let parameters = operation.parameters();
@@ -2456,93 +2241,69 @@ impl<S: ComplexScalar> TensorNetworkQuantumState<S> {
             "z" => require_one_qubit(qubits, |q| self.state.apply_z(q))?,
             "h" => require_one_qubit(qubits, |q| self.state.apply_h(q))?,
 
-            "s" => {
-                require_one_qubit(qubits, |q| {
-                    self.state.apply_phase(q, core::f64::consts::FRAC_PI_2)
-                })?
-            }
+            "s" => require_one_qubit(qubits, |q| {
+                self.state.apply_phase(q, core::f64::consts::FRAC_PI_2)
+            })?,
 
-            "t" => {
-                require_one_qubit(qubits, |q| {
-                    self.state.apply_phase(q, core::f64::consts::FRAC_PI_4)
-                })?
-            }
+            "t" => require_one_qubit(qubits, |q| {
+                self.state.apply_phase(q, core::f64::consts::FRAC_PI_4)
+            })?,
 
-            "phase" | "p" => {
-                require_one_qubit(qubits, |q| {
-                    let angle = parameters
-                        .first()
-                        .copied()
-                        .ok_or_else(|| invalid_argument("phase gate requires one parameter"))?;
+            "phase" | "p" => require_one_qubit(qubits, |q| {
+                let angle = parameters
+                    .first()
+                    .copied()
+                    .ok_or_else(|| invalid_argument("phase gate requires one parameter"))?;
 
-                    self.state.apply_phase(q, angle)
-                })?
-            }
+                self.state.apply_phase(q, angle)
+            })?,
 
-            "rx" => {
-                require_one_qubit(qubits, |q| {
-                    let angle = parameters
-                        .first()
-                        .copied()
-                        .ok_or_else(|| invalid_argument("RX requires one parameter"))?;
+            "rx" => require_one_qubit(qubits, |q| {
+                let angle = parameters
+                    .first()
+                    .copied()
+                    .ok_or_else(|| invalid_argument("RX requires one parameter"))?;
 
-                    self.state.apply_rx(q, angle)
-                })?
-            }
+                self.state.apply_rx(q, angle)
+            })?,
 
-            "ry" => {
-                require_one_qubit(qubits, |q| {
-                    let angle = parameters
-                        .first()
-                        .copied()
-                        .ok_or_else(|| invalid_argument("RY requires one parameter"))?;
+            "ry" => require_one_qubit(qubits, |q| {
+                let angle = parameters
+                    .first()
+                    .copied()
+                    .ok_or_else(|| invalid_argument("RY requires one parameter"))?;
 
-                    self.state.apply_ry(q, angle)
-                })?
-            }
+                self.state.apply_ry(q, angle)
+            })?,
 
-            "rz" => {
-                require_one_qubit(qubits, |q| {
-                    let angle = parameters
-                        .first()
-                        .copied()
-                        .ok_or_else(|| invalid_argument("RZ requires one parameter"))?;
+            "rz" => require_one_qubit(qubits, |q| {
+                let angle = parameters
+                    .first()
+                    .copied()
+                    .ok_or_else(|| invalid_argument("RZ requires one parameter"))?;
 
-                    self.state.apply_rz(q, angle)
-                })?
-            }
+                self.state.apply_rz(q, angle)
+            })?,
 
             "cx" | "cnot" => {
                 if qubits.len() != 2 {
-                    return Err(invalid_argument(
-                        "CX requires exactly two logical qubits",
-                    ));
+                    return Err(invalid_argument("CX requires exactly two logical qubits"));
                 }
 
-                self.state.apply_cx(
-                    qubits[0].index(),
-                    qubits[1].index(),
-                )?;
+                self.state.apply_cx(qubits[0].index(), qubits[1].index())?;
             }
 
             "cz" => {
                 if qubits.len() != 2 {
-                    return Err(invalid_argument(
-                        "CZ requires exactly two logical qubits",
-                    ));
+                    return Err(invalid_argument("CZ requires exactly two logical qubits"));
                 }
 
-                self.state.apply_cz(
-                    qubits[0].index(),
-                    qubits[1].index(),
-                )?;
+                self.state.apply_cz(qubits[0].index(), qubits[1].index())?;
             }
 
             "swap" => {
                 if qubits.len() != 2 {
-                    return Err(invalid_argument(
-                        "SWAP requires exactly two logical qubits",
-                    ));
+                    return Err(invalid_argument("SWAP requires exactly two logical qubits"));
                 }
 
                 self.state.apply_two_qubit_matrix(
@@ -2626,9 +2387,7 @@ fn jacobi_svd<S: ComplexScalar>(
     tolerance: f64,
 ) -> Result<SvdResult<S>, MemoryError> {
     if rows == 0 || cols == 0 {
-        return Err(invalid_argument(
-            "SVD requires non-zero matrix dimensions",
-        ));
+        return Err(invalid_argument("SVD requires non-zero matrix dimensions"));
     }
 
     if matrix.len() != rows.saturating_mul(cols) {
@@ -2688,15 +2447,16 @@ fn jacobi_svd<S: ComplexScalar>(
 
                 changed = true;
 
-                let phase = if gamma_abs > 0.0 {
-                    gamma / S::from_real(
-                        S::Real::from_f64(gamma_abs)
-                            .ok_or_else(|| invalid_argument("SVD phase is not representable"))?,
-                    )
-                    .map_err(|_| invalid_argument("SVD phase scalar is invalid"))?
-                } else {
-                    S::one()
-                };
+                let phase =
+                    if gamma_abs > 0.0 {
+                        gamma
+                            / S::from_real(S::Real::from_f64(gamma_abs).ok_or_else(|| {
+                                invalid_argument("SVD phase is not representable")
+                            })?)
+                            .map_err(|_| invalid_argument("SVD phase scalar is invalid"))?
+                    } else {
+                        S::one()
+                    };
 
                 let tau = (beta - alpha) / (2.0 * gamma_abs);
 
@@ -2781,14 +2541,12 @@ fn jacobi_svd<S: ComplexScalar>(
             let inverse_sigma = scalar_from_f64::<S>(1.0 / sigma)?;
 
             for row in 0..m {
-                sorted_u[row * rank + new_column] =
-                    a[row * n + old_column] * inverse_sigma;
+                sorted_u[row * rank + new_column] = a[row * n + old_column] * inverse_sigma;
             }
         }
 
         for row in 0..n {
-            sorted_v[row * rank + new_column] =
-                v[row * n + old_column];
+            sorted_v[row * rank + new_column] = v[row * n + old_column];
         }
     }
 
@@ -2826,9 +2584,7 @@ fn left_u_to_mps_tensor<S: ComplexScalar>(
     let left_dimension = rows / 2;
 
     if rank == 0 || rank > singular_values.len() {
-        return Err(invariant_error(
-            "left MPS conversion rank is invalid",
-        ));
+        return Err(invariant_error("left MPS conversion rank is invalid"));
     }
 
     let mut values = vec![S::zero(); left_dimension * 2 * rank];
@@ -2845,8 +2601,7 @@ fn left_u_to_mps_tensor<S: ComplexScalar>(
 
                 let sigma = scalar_from_f64::<S>(singular_values[bond])?;
 
-                values[(left * 2 + physical) * rank + bond] =
-                    value * sigma;
+                values[(left * 2 + physical) * rank + bond] = value * sigma;
             }
         }
     }
@@ -2861,9 +2616,7 @@ fn multiply_vh_by_singular_values<S: ComplexScalar>(
     rank: usize,
 ) -> Result<Vec<S>, MemoryError> {
     if vh.len() != singular_values.len().saturating_mul(cols) {
-        return Err(invariant_error(
-            "SVD V† dimensions are invalid",
-        ));
+        return Err(invariant_error("SVD V† dimensions are invalid"));
     }
 
     let mut result = vec![S::zero(); rank * cols];
@@ -2885,9 +2638,7 @@ fn matrix_to_right_mps_tensor<S: ComplexScalar>(
     right_dimension: usize,
 ) -> Result<MpsTensor<S>, MemoryError> {
     if matrix.len() != rank.saturating_mul(right_dimension) {
-        return Err(invariant_error(
-            "right MPS tensor dimensions are invalid",
-        ));
+        return Err(invariant_error("right MPS tensor dimensions are invalid"));
     }
 
     let mut values = vec![S::zero(); rank * 2 * right_dimension];
@@ -2909,25 +2660,15 @@ fn matrix_to_right_mps_tensor<S: ComplexScalar>(
     MpsTensor::from_values(rank, right_dimension, values)
 }
 
-fn product_site<S: ComplexScalar>(
-    zero: S,
-    one: S,
-) -> Result<MpsTensor<S>, MemoryError> {
-    MpsTensor::from_values(
-        1,
-        1,
-        vec![zero, one],
-    )
+fn product_site<S: ComplexScalar>(zero: S, one: S) -> Result<MpsTensor<S>, MemoryError> {
+    MpsTensor::from_values(1, 1, vec![zero, one])
 }
 
 // =============================================================================
 // Rank/truncation helpers
 // =============================================================================
 
-fn choose_rank(
-    singular_values: &[f64],
-    policy: &TruncationPolicy,
-) -> Result<usize, MemoryError> {
+fn choose_rank(singular_values: &[f64], policy: &TruncationPolicy) -> Result<usize, MemoryError> {
     if singular_values.is_empty() {
         return Err(invariant_error(
             "cannot choose MPS rank from an empty singular-value set",
@@ -2940,9 +2681,7 @@ fn choose_rank(
         return Err(non_finite_error());
     }
 
-    let threshold = policy
-        .absolute_cutoff
-        .max(policy.relative_cutoff * largest);
+    let threshold = policy.absolute_cutoff.max(policy.relative_cutoff * largest);
 
     let mut retained = singular_values
         .iter()
@@ -2954,9 +2693,7 @@ fn choose_rank(
         retained = 1;
     }
 
-    let max_allowed = singular_values
-        .len()
-        .min(policy.max_bond_dimension);
+    let max_allowed = singular_values.len().min(policy.max_bond_dimension);
 
     retained = retained.min(max_allowed);
 
@@ -2966,9 +2703,7 @@ fn choose_rank(
         discarded_weight += value * value;
     }
 
-    if discarded_weight > policy.maximum_discarded_weight
-        && retained < singular_values.len()
-    {
+    if discarded_weight > policy.maximum_discarded_weight && retained < singular_values.len() {
         if !policy.allow_truncation {
             return Err(invariant_error(
                 "MPS rank reduction requested while truncation is disabled",
@@ -2979,10 +2714,7 @@ fn choose_rank(
     Ok(retained)
 }
 
-fn truncation_report(
-    singular_values: &[f64],
-    retained: usize,
-) -> TruncationReport {
+fn truncation_report(singular_values: &[f64], retained: usize) -> TruncationReport {
     let original_rank = singular_values.len();
     let discarded_count = original_rank.saturating_sub(retained);
 
@@ -3008,9 +2740,7 @@ fn truncation_report(
 // Matrix helpers
 // =============================================================================
 
-fn complex_matrix_2x2<S: ComplexScalar>(
-    parameters: &[f64],
-) -> Result<[S; 4], MemoryError> {
+fn complex_matrix_2x2<S: ComplexScalar>(parameters: &[f64]) -> Result<[S; 4], MemoryError> {
     if parameters.len() != 8 {
         return Err(invalid_argument(
             "2x2 complex matrix requires eight real parameters",
@@ -3025,9 +2755,7 @@ fn complex_matrix_2x2<S: ComplexScalar>(
     ])
 }
 
-fn complex_matrix_4x4<S: ComplexScalar>(
-    parameters: &[f64],
-) -> Result<[S; 16], MemoryError> {
+fn complex_matrix_4x4<S: ComplexScalar>(parameters: &[f64]) -> Result<[S; 16], MemoryError> {
     if parameters.len() != 32 {
         return Err(invalid_argument(
             "4x4 complex matrix requires thirty-two real parameters",
@@ -3073,16 +2801,11 @@ fn swap_matrix<S: ComplexScalar>() -> [S; 16] {
     let one = S::one();
 
     [
-        one, zero, zero, zero,
-        zero, zero, one, zero,
-        zero, one, zero, zero,
-        zero, zero, zero, one,
+        one, zero, zero, zero, zero, zero, one, zero, zero, one, zero, zero, zero, zero, zero, one,
     ]
 }
 
-fn reverse_two_qubit_basis_matrix<S: ComplexScalar>(
-    matrix: [S; 16],
-) -> [S; 16] {
+fn reverse_two_qubit_basis_matrix<S: ComplexScalar>(matrix: [S; 16]) -> [S; 16] {
     let mut result = [S::zero(); 16];
 
     for output_p in 0..2 {
@@ -3095,8 +2818,7 @@ fn reverse_two_qubit_basis_matrix<S: ComplexScalar>(
                     let new_row = output_p * 2 + output_q;
                     let new_col = input_p * 2 + input_q;
 
-                    result[new_row * 4 + new_col] =
-                        matrix[original_row * 4 + original_col];
+                    result[new_row * 4 + new_col] = matrix[original_row * 4 + original_col];
                 }
             }
         }
@@ -3109,9 +2831,7 @@ fn reverse_two_qubit_basis_matrix<S: ComplexScalar>(
 // Validation/math helpers
 // =============================================================================
 
-fn checked_basis_dimension(
-    qubits: QubitCount,
-) -> Result<usize, MemoryError> {
+fn checked_basis_dimension(qubits: QubitCount) -> Result<usize, MemoryError> {
     let count = qubits.get();
 
     if count >= usize::BITS as usize {
@@ -3125,18 +2845,13 @@ fn checked_basis_dimension(
         .ok_or_else(|| invalid_argument("quantum basis dimension overflow"))
 }
 
-fn checked_tensor_elements(
-    left: usize,
-    right: usize,
-) -> Result<usize, MemoryError> {
+fn checked_tensor_elements(left: usize, right: usize) -> Result<usize, MemoryError> {
     left.checked_mul(QUBIT_PHYSICAL_DIMENSION)
         .and_then(|value| value.checked_mul(right))
         .ok_or_else(|| invariant_error("MPS tensor element count overflow"))
 }
 
-fn scalar_from_f64<S: ComplexScalar>(
-    value: f64,
-) -> Result<S, MemoryError> {
+fn scalar_from_f64<S: ComplexScalar>(value: f64) -> Result<S, MemoryError> {
     if !value.is_finite() {
         return Err(non_finite_error());
     }
@@ -3144,8 +2859,7 @@ fn scalar_from_f64<S: ComplexScalar>(
     let real = S::Real::from_f64(value)
         .ok_or_else(|| invalid_argument("floating-point value is not representable"))?;
 
-    S::from_real(real)
-        .map_err(|_| invalid_argument("floating-point scalar is invalid"))
+    S::from_real(real).map_err(|_| invalid_argument("floating-point scalar is invalid"))
 }
 
 fn require_one_qubit<S, F>(
@@ -3185,18 +2899,12 @@ fn invariant_error(message: &str) -> MemoryError {
     MemoryError::invariant_violation(message)
 }
 
-fn out_of_bounds(
-    index: usize,
-    length: usize,
-    context: &str,
-) -> MemoryError {
+fn out_of_bounds(index: usize, length: usize, context: &str) -> MemoryError {
     MemoryError::out_of_bounds(index, length, context)
 }
 
 fn non_finite_error() -> MemoryError {
-    MemoryError::invalid_argument(
-        "tensor-network state contains a non-finite numerical value",
-    )
+    MemoryError::invalid_argument("tensor-network state contains a non-finite numerical value")
 }
 
 fn allocation_error(bytes: usize) -> MemoryError {

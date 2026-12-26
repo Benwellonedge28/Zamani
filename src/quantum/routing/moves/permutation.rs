@@ -278,10 +278,7 @@ impl PermutationEntry {
     /// entry is mathematically valid. `PhysicalPermutation::new()` removes
     /// identity entries from its canonical representation.
     #[must_use]
-    pub const fn new(
-        source: PhysicalQubitId,
-        destination: PhysicalQubitId,
-    ) -> Self {
+    pub const fn new(source: PhysicalQubitId, destination: PhysicalQubitId) -> Self {
         Self {
             source,
             destination,
@@ -318,12 +315,7 @@ impl PermutationEntry {
 
 impl fmt::Display for PermutationEntry {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} -> {}",
-            self.source,
-            self.destination
-        )
+        write!(formatter, "{} -> {}", self.source, self.destination)
     }
 }
 
@@ -339,14 +331,10 @@ impl fmt::Display for PermutationEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PermutationError {
     /// The same physical source appears more than once.
-    DuplicateSource {
-        source: PhysicalQubitId,
-    },
+    DuplicateSource { source: PhysicalQubitId },
 
     /// Multiple sources target the same physical destination.
-    DuplicateDestination {
-        destination: PhysicalQubitId,
-    },
+    DuplicateDestination { destination: PhysicalQubitId },
 
     /// The explicit source and destination domains are different.
     ///
@@ -364,20 +352,13 @@ pub enum PermutationError {
     },
 
     /// Composition failed because an entry could not be resolved.
-    CompositionFailed {
-        physical: PhysicalQubitId,
-    },
+    CompositionFailed { physical: PhysicalQubitId },
 
     /// A requested operation exceeded a caller-supplied bound.
-    OperationLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    OperationLimitExceeded { requested: usize, maximum: usize },
 
     /// The permutation cannot be applied to the supplied mapping.
-    MappingApplicationFailed {
-        detail: String,
-    },
+    MappingApplicationFailed { detail: String },
 }
 
 impl fmt::Display for PermutationError {
@@ -415,10 +396,7 @@ impl fmt::Display for PermutationError {
                 "failed to compose physical permutation at {physical}"
             ),
 
-            Self::OperationLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::OperationLimitExceeded { requested, maximum } => write!(
                 formatter,
                 "physical permutation contains {requested} operations, \
                  exceeding maximum {maximum}"
@@ -553,9 +531,7 @@ impl PhysicalPermutation {
             .filter(|entry| !entry.is_identity())
             .collect();
 
-        normalized.sort_unstable_by_key(|entry| {
-            (entry.source(), entry.destination())
-        });
+        normalized.sort_unstable_by_key(|entry| (entry.source(), entry.destination()));
 
         for pair in normalized.windows(2) {
             if let [previous, current] = pair {
@@ -604,18 +580,14 @@ impl PhysicalPermutation {
     }
 
     /// Creates a permutation from `(source, destination)` pairs.
-    pub fn from_pairs<I>(
-        pairs: I,
-    ) -> Result<Self, PermutationError>
+    pub fn from_pairs<I>(pairs: I) -> Result<Self, PermutationError>
     where
         I: IntoIterator<Item = (PhysicalQubitId, PhysicalQubitId)>,
     {
         Self::new(
             pairs
                 .into_iter()
-                .map(|(source, destination)| {
-                    PermutationEntry::new(source, destination)
-                }),
+                .map(|(source, destination)| PermutationEntry::new(source, destination)),
         )
     }
 
@@ -626,9 +598,7 @@ impl PhysicalPermutation {
     /// ```text
     /// source_index -> destination_index
     /// ```
-    pub fn from_indices<I>(
-        pairs: I,
-    ) -> Result<Self, PermutationError>
+    pub fn from_indices<I>(pairs: I) -> Result<Self, PermutationError>
     where
         I: IntoIterator<Item = (usize, usize)>,
     {
@@ -651,9 +621,7 @@ impl PhysicalPermutation {
     /// The vector represents all positions from `0..image.len()`.
     ///
     /// The image must itself be a bijection over that range.
-    pub fn from_image(
-        image: &[usize],
-    ) -> Result<Self, PermutationError> {
+    pub fn from_image(image: &[usize]) -> Result<Self, PermutationError> {
         let mut entries = Vec::with_capacity(image.len());
 
         for (source, &destination) in image.iter().enumerate() {
@@ -676,18 +644,12 @@ impl PhysicalPermutation {
     /// Creates the transposition exchanging two physical locations.
     ///
     /// This is the mathematical permutation represented by one physical SWAP.
-    pub fn transposition(
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Result<Self, PermutationError> {
+    pub fn transposition(a: PhysicalQubitId, b: PhysicalQubitId) -> Result<Self, PermutationError> {
         if a == b {
             return Ok(Self::identity());
         }
 
-        Self::new([
-            PermutationEntry::new(a, b),
-            PermutationEntry::new(b, a),
-        ])
+        Self::new([PermutationEntry::new(a, b), PermutationEntry::new(b, a)])
     }
 
     /// Creates a permutation from a cycle.
@@ -707,9 +669,7 @@ impl PhysicalPermutation {
     /// ```
     ///
     /// A cycle with fewer than two elements is the identity.
-    pub fn from_cycle(
-        cycle: &[PhysicalQubitId],
-    ) -> Result<Self, PermutationError> {
+    pub fn from_cycle(cycle: &[PhysicalQubitId]) -> Result<Self, PermutationError> {
         if cycle.len() < 2 {
             return Ok(Self::identity());
         }
@@ -721,10 +681,7 @@ impl PhysicalPermutation {
 
             let destination = cycle[(index + 1) % cycle.len()];
 
-            entries.push(PermutationEntry::new(
-                source,
-                destination,
-            ));
+            entries.push(PermutationEntry::new(source, destination));
         }
 
         Self::new(entries)
@@ -755,10 +712,7 @@ impl PhysicalPermutation {
     /// Returns all affected physical locations in deterministic order.
     #[must_use]
     pub fn affected_qubits(&self) -> Vec<PhysicalQubitId> {
-        self.entries
-            .iter()
-            .map(|entry| entry.source())
-            .collect()
+        self.entries.iter().map(|entry| entry.source()).collect()
     }
 
     /// Returns whether a physical location is affected by this permutation.
@@ -773,10 +727,7 @@ impl PhysicalPermutation {
     ///
     /// Locations not explicitly affected are fixed points.
     #[must_use]
-    pub fn apply_to_physical(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> PhysicalQubitId {
+    pub fn apply_to_physical(&self, physical: PhysicalQubitId) -> PhysicalQubitId {
         match self
             .entries
             .binary_search_by_key(&physical, |entry| entry.source())
@@ -797,10 +748,7 @@ impl PhysicalPermutation {
     ///
     /// Because the permutation is bijective, this is the inverse mapping.
     #[must_use]
-    pub fn source_for_destination(
-        &self,
-        destination: PhysicalQubitId,
-    ) -> PhysicalQubitId {
+    pub fn source_for_destination(&self, destination: PhysicalQubitId) -> PhysicalQubitId {
         for entry in &self.entries {
             if entry.destination() == destination {
                 return entry.source();
@@ -891,15 +839,9 @@ impl PhysicalPermutation {
     /// ```
     #[must_use]
     pub fn inverse(&self) -> Self {
-        let mut entries: Vec<_> = self
-            .entries
-            .iter()
-            .map(|entry| entry.inverse())
-            .collect();
+        let mut entries: Vec<_> = self.entries.iter().map(|entry| entry.inverse()).collect();
 
-        entries.sort_unstable_by_key(|entry| {
-            (entry.source(), entry.destination())
-        });
+        entries.sort_unstable_by_key(|entry| (entry.source(), entry.destination()));
 
         Self { entries }
     }
@@ -947,10 +889,7 @@ impl PhysicalPermutation {
     /// p2 -> p1
     /// p1 -> p0
     /// ```
-    pub fn compose(
-        &self,
-        other: &Self,
-    ) -> Result<Self, PermutationError> {
+    pub fn compose(&self, other: &Self) -> Result<Self, PermutationError> {
         self.validate()?;
         other.validate()?;
 
@@ -965,16 +904,12 @@ impl PhysicalPermutation {
             .copied()
             .filter_map(|physical| {
                 let after_self = self.apply_to_physical(physical);
-                let after_other =
-                    other.apply_to_physical(after_self);
+                let after_other = other.apply_to_physical(after_self);
 
                 if after_other == physical {
                     None
                 } else {
-                    Some(PermutationEntry::new(
-                        physical,
-                        after_other,
-                    ))
+                    Some(PermutationEntry::new(physical, after_other))
                 }
             })
             .collect::<Vec<_>>();
@@ -985,10 +920,7 @@ impl PhysicalPermutation {
     /// Returns whether this permutation commutes with another permutation.
     ///
     /// This is useful for independent routing-region transformations.
-    pub fn commutes_with(
-        &self,
-        other: &Self,
-    ) -> Result<bool, PermutationError> {
+    pub fn commutes_with(&self, other: &Self) -> Result<bool, PermutationError> {
         let lhs = self.compose(other)?;
         let rhs = other.compose(self)?;
 
@@ -1105,9 +1037,7 @@ impl PhysicalPermutation {
     /// pair is physically adjacent. `swap.rs`/the routing algorithm must
     /// validate or realize those exchanges on the target topology.
     #[must_use]
-    pub fn to_swaps(
-        &self,
-    ) -> Vec<(PhysicalQubitId, PhysicalQubitId)> {
+    pub fn to_swaps(&self) -> Vec<(PhysicalQubitId, PhysicalQubitId)> {
         let mut swaps = Vec::new();
 
         for cycle in self.cycles() {
@@ -1163,17 +1093,12 @@ impl PhysicalPermutation {
     ///
     /// This is intentional: the permutation is a mathematical state movement
     /// and may later be lowered into topology-aware movement operations.
-    pub fn apply_to_mapping(
-        &self,
-        mapping: &mut QubitMapping,
-    ) -> Result<(), PermutationError> {
+    pub fn apply_to_mapping(&self, mapping: &mut QubitMapping) -> Result<(), PermutationError> {
         self.validate()?;
 
         let swaps = self.to_swaps();
 
-        mapping
-            .apply_swaps(swaps)
-            .map_err(PermutationError::from)?;
+        mapping.apply_swaps(swaps).map_err(PermutationError::from)?;
 
         debug_assert!(
             mapping.validate().is_ok(),
@@ -1253,10 +1178,7 @@ impl PhysicalPermutation {
     /// p0 -> p1
     /// p1 -> p0
     /// ```
-    pub fn between(
-        from: &QubitMapping,
-        to: &QubitMapping,
-    ) -> Result<Self, PermutationError> {
+    pub fn between(from: &QubitMapping, to: &QubitMapping) -> Result<Self, PermutationError> {
         let from_entries = from.logical_to_physical();
         let to_entries = to.logical_to_physical();
 
@@ -1273,22 +1195,17 @@ impl PhysicalPermutation {
         let mut entries = Vec::new();
 
         for (logical, source) in from_entries {
-            let destination = to
-                .physical_of(logical)
-                .ok_or_else(|| {
-                    PermutationError::MappingApplicationFailed {
-                        detail: format!(
-                            "logical qubit {logical} exists in the source \
+            let destination = to.physical_of(logical).ok_or_else(|| {
+                PermutationError::MappingApplicationFailed {
+                    detail: format!(
+                        "logical qubit {logical} exists in the source \
                              mapping but not in the destination mapping"
-                        ),
-                    }
-                })?;
+                    ),
+                }
+            })?;
 
             if source != destination {
-                entries.push(PermutationEntry::new(
-                    source,
-                    destination,
-                ));
+                entries.push(PermutationEntry::new(source, destination));
             }
         }
 
@@ -1365,14 +1282,10 @@ impl IntoIterator for PhysicalPermutation {
 // From conversions
 // =============================================================================
 
-impl TryFrom<Vec<(PhysicalQubitId, PhysicalQubitId)>>
-    for PhysicalPermutation
-{
+impl TryFrom<Vec<(PhysicalQubitId, PhysicalQubitId)>> for PhysicalPermutation {
     type Error = PermutationError;
 
-    fn try_from(
-        pairs: Vec<(PhysicalQubitId, PhysicalQubitId)>,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(pairs: Vec<(PhysicalQubitId, PhysicalQubitId)>) -> Result<Self, Self::Error> {
         Self::from_pairs(pairs)
     }
 }
@@ -1380,9 +1293,7 @@ impl TryFrom<Vec<(PhysicalQubitId, PhysicalQubitId)>>
 impl TryFrom<Vec<(usize, usize)>> for PhysicalPermutation {
     type Error = PermutationError;
 
-    fn try_from(
-        pairs: Vec<(usize, usize)>,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(pairs: Vec<(usize, usize)>) -> Result<Self, Self::Error> {
         Self::from_indices(pairs)
     }
 }
@@ -1469,9 +1380,7 @@ mod tests {
 
     #[test]
     fn rejects_domain_mismatch() {
-        let result = PhysicalPermutation::new([
-            PermutationEntry::new(p(0), p(1)),
-        ]);
+        let result = PhysicalPermutation::new([PermutationEntry::new(p(0), p(1))]);
 
         assert!(matches!(
             result,
@@ -1482,20 +1391,15 @@ mod tests {
     #[test]
     fn transposition_is_self_inverse() {
         let permutation =
-            PhysicalPermutation::transposition(p(0), p(1))
-                .expect("transposition must be valid");
+            PhysicalPermutation::transposition(p(0), p(1)).expect("transposition must be valid");
 
-        assert_eq!(
-            permutation.inverse(),
-            permutation
-        );
+        assert_eq!(permutation.inverse(), permutation);
     }
 
     #[test]
     fn cycle_maps_in_forward_direction() {
         let permutation =
-            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)])
-                .expect("cycle must be valid");
+            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)]).expect("cycle must be valid");
 
         assert_eq!(permutation.apply_to_physical(p(0)), p(1));
         assert_eq!(permutation.apply_to_physical(p(1)), p(2));
@@ -1505,8 +1409,7 @@ mod tests {
     #[test]
     fn inverse_reverses_cycle() {
         let permutation =
-            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)])
-                .expect("cycle must be valid");
+            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)]).expect("cycle must be valid");
 
         let inverse = permutation.inverse();
 
@@ -1517,39 +1420,25 @@ mod tests {
 
     #[test]
     fn composition_follows_execution_order() {
-        let first =
-            PhysicalPermutation::transposition(p(0), p(1))
-                .expect("first permutation must be valid");
+        let first = PhysicalPermutation::transposition(p(0), p(1))
+            .expect("first permutation must be valid");
 
-        let second =
-            PhysicalPermutation::transposition(p(1), p(2))
-                .expect("second permutation must be valid");
+        let second = PhysicalPermutation::transposition(p(1), p(2))
+            .expect("second permutation must be valid");
 
-        let composed = first
-            .compose(&second)
-            .expect("composition must succeed");
+        let composed = first.compose(&second).expect("composition must succeed");
 
-        assert_eq!(
-            composed.apply_to_physical(p(0)),
-            p(2)
-        );
+        assert_eq!(composed.apply_to_physical(p(0)), p(2));
 
-        assert_eq!(
-            composed.apply_to_physical(p(2)),
-            p(1)
-        );
+        assert_eq!(composed.apply_to_physical(p(2)), p(1));
 
-        assert_eq!(
-            composed.apply_to_physical(p(1)),
-            p(0)
-        );
+        assert_eq!(composed.apply_to_physical(p(1)), p(0));
     }
 
     #[test]
     fn composition_with_inverse_is_identity() {
         let permutation =
-            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)])
-                .expect("cycle must be valid");
+            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)]).expect("cycle must be valid");
 
         let inverse = permutation.inverse();
 
@@ -1563,8 +1452,7 @@ mod tests {
     #[test]
     fn inverse_composed_with_permutation_is_identity() {
         let permutation =
-            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)])
-                .expect("cycle must be valid");
+            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)]).expect("cycle must be valid");
 
         let inverse = permutation.inverse();
 
@@ -1578,49 +1466,29 @@ mod tests {
     #[test]
     fn cycles_are_deterministic() {
         let permutation =
-            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)])
-                .expect("cycle must be valid");
+            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)]).expect("cycle must be valid");
 
-        assert_eq!(
-            permutation.cycles(),
-            vec![vec![p(0), p(1), p(2)]]
-        );
+        assert_eq!(permutation.cycles(), vec![vec![p(0), p(1), p(2)]]);
     }
 
     #[test]
     fn decomposes_three_cycle_into_two_swaps() {
         let permutation =
-            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)])
-                .expect("cycle must be valid");
+            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)]).expect("cycle must be valid");
 
         let swaps = permutation.to_swaps();
 
-        assert_eq!(
-            swaps,
-            vec![(p(0), p(2)), (p(0), p(1))]
-        );
+        assert_eq!(swaps, vec![(p(0), p(2)), (p(0), p(1))]);
     }
 
     #[test]
     fn decomposed_swaps_have_minimum_count() {
-        let permutation =
-            PhysicalPermutation::from_cycle(&[
-                p(0),
-                p(1),
-                p(2),
-                p(3),
-            ])
+        let permutation = PhysicalPermutation::from_cycle(&[p(0), p(1), p(2), p(3)])
             .expect("cycle must be valid");
 
-        assert_eq!(
-            permutation.to_swaps().len(),
-            3
-        );
+        assert_eq!(permutation.to_swaps().len(), 3);
 
-        assert_eq!(
-            permutation.minimum_transposition_count(),
-            3
-        );
+        assert_eq!(permutation.minimum_transposition_count(), 3);
     }
 
     #[test]
@@ -1628,31 +1496,24 @@ mod tests {
         let mut mapping = mapping_3();
 
         let permutation =
-            PhysicalPermutation::transposition(p(0), p(1))
-                .expect("transposition must be valid");
+            PhysicalPermutation::transposition(p(0), p(1)).expect("transposition must be valid");
 
         permutation
             .apply_to_mapping(&mut mapping)
             .expect("mapping application must succeed");
 
         assert_eq!(
-            mapping.physical_of(
-                crate::quantum::routing::types::LogicalQubitId::new(0)
-            ),
+            mapping.physical_of(crate::quantum::routing::types::LogicalQubitId::new(0)),
             Some(p(1))
         );
 
         assert_eq!(
-            mapping.physical_of(
-                crate::quantum::routing::types::LogicalQubitId::new(1)
-            ),
+            mapping.physical_of(crate::quantum::routing::types::LogicalQubitId::new(1)),
             Some(p(0))
         );
 
         assert_eq!(
-            mapping.physical_of(
-                crate::quantum::routing::types::LogicalQubitId::new(2)
-            ),
+            mapping.physical_of(crate::quantum::routing::types::LogicalQubitId::new(2)),
             Some(p(2))
         );
     }
@@ -1662,31 +1523,24 @@ mod tests {
         let mut mapping = mapping_3();
 
         let permutation =
-            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)])
-                .expect("cycle must be valid");
+            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)]).expect("cycle must be valid");
 
         permutation
             .apply_to_mapping(&mut mapping)
             .expect("mapping application must succeed");
 
         assert_eq!(
-            mapping.physical_of(
-                crate::quantum::routing::types::LogicalQubitId::new(0)
-            ),
+            mapping.physical_of(crate::quantum::routing::types::LogicalQubitId::new(0)),
             Some(p(1))
         );
 
         assert_eq!(
-            mapping.physical_of(
-                crate::quantum::routing::types::LogicalQubitId::new(1)
-            ),
+            mapping.physical_of(crate::quantum::routing::types::LogicalQubitId::new(1)),
             Some(p(2))
         );
 
         assert_eq!(
-            mapping.physical_of(
-                crate::quantum::routing::types::LogicalQubitId::new(2)
-            ),
+            mapping.physical_of(crate::quantum::routing::types::LogicalQubitId::new(2)),
             Some(p(0))
         );
     }
@@ -1696,8 +1550,7 @@ mod tests {
         let mapping = mapping_3();
 
         let permutation =
-            PhysicalPermutation::transposition(p(0), p(1))
-                .expect("transposition must be valid");
+            PhysicalPermutation::transposition(p(0), p(1)).expect("transposition must be valid");
 
         let preview = permutation
             .preview_mapping(&mapping)
@@ -1706,9 +1559,7 @@ mod tests {
         assert_ne!(preview, mapping);
 
         assert_eq!(
-            mapping.physical_of(
-                crate::quantum::routing::types::LogicalQubitId::new(0)
-            ),
+            mapping.physical_of(crate::quantum::routing::types::LogicalQubitId::new(0)),
             Some(p(0))
         );
     }
@@ -1722,19 +1573,12 @@ mod tests {
         to.swap_physical(p(0), p(1))
             .expect("mapping swap must succeed");
 
-        let permutation =
-            PhysicalPermutation::between(&from, &to)
-                .expect("mapping difference must be representable");
+        let permutation = PhysicalPermutation::between(&from, &to)
+            .expect("mapping difference must be representable");
 
-        assert_eq!(
-            permutation.apply_to_physical(p(0)),
-            p(1)
-        );
+        assert_eq!(permutation.apply_to_physical(p(0)), p(1));
 
-        assert_eq!(
-            permutation.apply_to_physical(p(1)),
-            p(0)
-        );
+        assert_eq!(permutation.apply_to_physical(p(1)), p(0));
     }
 
     #[test]
@@ -1746,22 +1590,18 @@ mod tests {
         to.swap_physical(p(0), p(1))
             .expect("mapping swap must succeed");
 
-        let permutation =
-            PhysicalPermutation::between(&from, &to)
-                .expect("permutation construction must succeed");
+        let permutation = PhysicalPermutation::between(&from, &to)
+            .expect("permutation construction must succeed");
 
-        assert!(
-            permutation
-                .transforms(&from, &to)
-                .expect("transformation check must succeed")
-        );
+        assert!(permutation
+            .transforms(&from, &to)
+            .expect("transformation check must succeed"));
     }
 
     #[test]
     fn parity_of_transposition_is_odd() {
         let permutation =
-            PhysicalPermutation::transposition(p(0), p(1))
-                .expect("transposition must be valid");
+            PhysicalPermutation::transposition(p(0), p(1)).expect("transposition must be valid");
 
         assert!(permutation.is_odd());
     }
@@ -1769,8 +1609,7 @@ mod tests {
     #[test]
     fn parity_of_three_cycle_is_even() {
         let permutation =
-            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)])
-                .expect("cycle must be valid");
+            PhysicalPermutation::from_cycle(&[p(0), p(1), p(2)]).expect("cycle must be valid");
 
         assert!(!permutation.is_odd());
     }
@@ -1778,59 +1617,39 @@ mod tests {
     #[test]
     fn unrelated_physical_location_is_fixed() {
         let permutation =
-            PhysicalPermutation::transposition(p(0), p(1))
-                .expect("transposition must be valid");
+            PhysicalPermutation::transposition(p(0), p(1)).expect("transposition must be valid");
 
-        assert_eq!(
-            permutation.apply_to_physical(p(99)),
-            p(99)
-        );
+        assert_eq!(permutation.apply_to_physical(p(99)), p(99));
     }
 
     #[test]
     fn conversion_from_indices_is_supported() {
-        let permutation =
-            PhysicalPermutation::from_indices([
-                (0, 1),
-                (1, 0),
-            ])
+        let permutation = PhysicalPermutation::from_indices([(0, 1), (1, 0)])
             .expect("index permutation must be valid");
 
-        assert_eq!(
-            permutation.apply_to_index(0),
-            1
-        );
+        assert_eq!(permutation.apply_to_index(0), 1);
 
-        assert_eq!(
-            permutation.apply_to_index(1),
-            0
-        );
+        assert_eq!(permutation.apply_to_index(1), 0);
     }
 
     #[test]
     fn full_image_identity_is_identity() {
         let permutation =
-            PhysicalPermutation::from_image(&[0, 1, 2])
-                .expect("identity image must be valid");
+            PhysicalPermutation::from_image(&[0, 1, 2]).expect("identity image must be valid");
 
         assert!(permutation.is_identity());
     }
 
     #[test]
     fn rejects_out_of_range_image() {
-        let result =
-            PhysicalPermutation::from_image(&[1, 0, 4]);
+        let result = PhysicalPermutation::from_image(&[1, 0, 4]);
 
-        assert!(matches!(
-            result,
-            Err(PermutationError::InvalidEntry { .. })
-        ));
+        assert!(matches!(result, Err(PermutationError::InvalidEntry { .. })));
     }
 
     #[test]
     fn empty_cycle_is_identity() {
-        let permutation =
-            PhysicalPermutation::from_cycle(&[]).expect("empty cycle is valid");
+        let permutation = PhysicalPermutation::from_cycle(&[]).expect("empty cycle is valid");
 
         assert!(permutation.is_identity());
     }
@@ -1838,8 +1657,7 @@ mod tests {
     #[test]
     fn one_element_cycle_is_identity() {
         let permutation =
-            PhysicalPermutation::from_cycle(&[p(0)])
-                .expect("single-element cycle is valid");
+            PhysicalPermutation::from_cycle(&[p(0)]).expect("single-element cycle is valid");
 
         assert!(permutation.is_identity());
     }
@@ -1847,49 +1665,31 @@ mod tests {
     #[test]
     fn display_is_deterministic() {
         let permutation =
-            PhysicalPermutation::transposition(p(0), p(1))
-                .expect("transposition must be valid");
+            PhysicalPermutation::transposition(p(0), p(1)).expect("transposition must be valid");
 
-        assert_eq!(
-            permutation.to_string(),
-            "p0 -> p1, p1 -> p0"
-        );
+        assert_eq!(permutation.to_string(), "p0 -> p1, p1 -> p0");
     }
 
     #[test]
     fn canonical_order_is_stable() {
-        let permutation =
-            PhysicalPermutation::from_pairs([
-                (p(2), p(0)),
-                (p(0), p(2)),
-            ])
+        let permutation = PhysicalPermutation::from_pairs([(p(2), p(0)), (p(0), p(2))])
             .expect("permutation must be valid");
 
-        assert_eq!(
-            permutation.entries()[0].source(),
-            p(0)
-        );
+        assert_eq!(permutation.entries()[0].source(), p(0));
 
-        assert_eq!(
-            permutation.entries()[1].source(),
-            p(2)
-        );
+        assert_eq!(permutation.entries()[1].source(), p(2));
     }
 
     #[test]
     fn commutation_detects_disjoint_swaps() {
         let first =
-            PhysicalPermutation::transposition(p(0), p(1))
-                .expect("first swap must be valid");
+            PhysicalPermutation::transposition(p(0), p(1)).expect("first swap must be valid");
 
         let second =
-            PhysicalPermutation::transposition(p(2), p(3))
-                .expect("second swap must be valid");
+            PhysicalPermutation::transposition(p(2), p(3)).expect("second swap must be valid");
 
-        assert!(
-            first
-                .commutes_with(&second)
-                .expect("commutation check must succeed")
-        );
+        assert!(first
+            .commutes_with(&second)
+            .expect("commutation check must succeed"));
     }
 }

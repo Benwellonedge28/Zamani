@@ -26,18 +26,10 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::quantum::error_correction::{
-    Pauli,
-    PauliString,
-    QubitIndex,
-    SurfaceCode,
-    SurfaceCodeError,
+    Pauli, PauliString, QubitIndex, SurfaceCode, SurfaceCodeError,
 };
 
-use crate::quantum::error_correction::surface_code::{
-    Boundary,
-    Coordinate,
-    StabilizerKind,
-};
+use crate::quantum::error_correction::surface_code::{Boundary, Coordinate, StabilizerKind};
 
 // ============================================================================
 // Test helpers
@@ -45,14 +37,12 @@ use crate::quantum::error_correction::surface_code::{
 
 /// Construct the smallest supported surface code.
 fn code_d3() -> SurfaceCode {
-    SurfaceCode::new(3)
-        .expect("distance-3 surface code must be constructible")
+    SurfaceCode::new(3).expect("distance-3 surface code must be constructible")
 }
 
 /// Construct a distance-5 surface code.
 fn code_d5() -> SurfaceCode {
-    SurfaceCode::new(5)
-        .expect("distance-5 surface code must be constructible")
+    SurfaceCode::new(5).expect("distance-5 surface code must be constructible")
 }
 
 /// Assert that a public operation never panics.
@@ -65,8 +55,7 @@ fn assert_no_panic<T, F>(operation: F) -> T
 where
     F: FnOnce() -> T,
 {
-    catch_unwind(AssertUnwindSafe(operation))
-        .expect("surface-code API must not panic")
+    catch_unwind(AssertUnwindSafe(operation)).expect("surface-code API must not panic")
 }
 
 // ============================================================================
@@ -87,10 +76,7 @@ fn distance_three_constructs() {
 fn distance_five_constructs() {
     let code = SurfaceCode::new(5);
 
-    assert!(
-        code.is_ok(),
-        "distance 5 must be supported"
-    );
+    assert!(code.is_ok(), "distance 5 must be supported");
 }
 
 #[test]
@@ -110,10 +96,7 @@ fn distance_below_three_is_rejected() {
     for distance in [0usize, 1, 2] {
         let result = assert_no_panic(|| SurfaceCode::new(distance));
 
-        assert!(
-            result.is_err(),
-            "distance {distance} must be rejected"
-        );
+        assert!(result.is_err(), "distance {distance} must be rejected");
     }
 }
 
@@ -122,10 +105,7 @@ fn even_distance_is_rejected() {
     for distance in [4usize, 6, 8, 10] {
         let result = assert_no_panic(|| SurfaceCode::new(distance));
 
-        assert!(
-            result.is_err(),
-            "even distance {distance} must be rejected"
-        );
+        assert!(result.is_err(), "even distance {distance} must be rejected");
     }
 }
 
@@ -142,26 +122,15 @@ fn extreme_distance_is_rejected_or_handled_without_panic() {
 #[test]
 fn from_distance_matches_new() {
     for distance in [3usize, 5, 7] {
-        let first = SurfaceCode::new(distance)
-            .expect("new must succeed");
+        let first = SurfaceCode::new(distance).expect("new must succeed");
 
-        let second = SurfaceCode::from_distance(distance)
-            .expect("from_distance must succeed");
+        let second = SurfaceCode::from_distance(distance).expect("from_distance must succeed");
 
-        assert_eq!(
-            first.distance(),
-            second.distance()
-        );
+        assert_eq!(first.distance(), second.distance());
 
-        assert_eq!(
-            first.num_data_qubits(),
-            second.num_data_qubits()
-        );
+        assert_eq!(first.num_data_qubits(), second.num_data_qubits());
 
-        assert_eq!(
-            first.num_stabilizers(),
-            second.num_stabilizers()
-        );
+        assert_eq!(first.num_stabilizers(), second.num_stabilizers());
     }
 }
 
@@ -173,33 +142,25 @@ fn from_distance_matches_new() {
 fn distance_three_has_nine_data_qubits() {
     let code = code_d3();
 
-    assert_eq!(
-        code.num_data_qubits(),
-        9
-    );
+    assert_eq!(code.num_data_qubits(), 9);
 }
 
 #[test]
 fn distance_five_has_twenty_five_data_qubits() {
     let code = code_d5();
 
-    assert_eq!(
-        code.num_data_qubits(),
-        25
-    );
+    assert_eq!(code.num_data_qubits(), 25);
 }
 
 #[test]
 fn stabilizer_count_is_d_squared_minus_one() {
     for distance in [3usize, 5, 7] {
-        let code = SurfaceCode::new(distance)
-            .expect("valid code must construct");
+        let code = SurfaceCode::new(distance).expect("valid code must construct");
 
-        let expected =
-            distance
-                .checked_mul(distance)
-                .and_then(|n| n.checked_sub(1))
-                .expect("test distance must fit usize");
+        let expected = distance
+            .checked_mul(distance)
+            .and_then(|n| n.checked_sub(1))
+            .expect("test distance must fit usize");
 
         assert_eq!(
             code.num_stabilizers(),
@@ -212,13 +173,9 @@ fn stabilizer_count_is_d_squared_minus_one() {
 #[test]
 fn one_logical_qubit_is_encoded() {
     for distance in [3usize, 5, 7] {
-        let code = SurfaceCode::new(distance)
-            .expect("valid code must construct");
+        let code = SurfaceCode::new(distance).expect("valid code must construct");
 
-        assert_eq!(
-            code.num_logical_qubits(),
-            1
-        );
+        assert_eq!(code.num_logical_qubits(), 1);
     }
 }
 
@@ -230,9 +187,7 @@ fn one_logical_qubit_is_encoded() {
 fn data_qubit_indices_are_contiguous() {
     let code = code_d5();
 
-    for (expected, qubit) in
-        code.data_qubits().iter().enumerate()
-    {
+    for (expected, qubit) in code.data_qubits().iter().enumerate() {
         assert_eq!(
             qubit.index(),
             QubitIndex::new(expected),
@@ -261,22 +216,15 @@ fn every_coordinate_maps_to_exactly_one_qubit() {
 
     for row in 0..5 {
         for column in 0..5 {
-            let coordinate =
-                Coordinate::new(row, column);
+            let coordinate = Coordinate::new(row, column);
 
             let qubit = code
                 .qubit_at(coordinate)
                 .expect("valid coordinate must map to a qubit");
 
-            assert_eq!(
-                qubit.coordinate(),
-                coordinate
-            );
+            assert_eq!(qubit.coordinate(), coordinate);
 
-            assert_eq!(
-                qubit.index().index(),
-                row * 5 + column
-            );
+            assert_eq!(qubit.index().index(), row * 5 + column);
         }
     }
 }
@@ -286,14 +234,11 @@ fn qubit_coordinate_mapping_is_reversible() {
     let code = code_d5();
 
     for qubit in code.data_qubits() {
-        let coordinate =
-            code.coordinate_of(qubit.index())
-                .expect("valid qubit must have a coordinate");
+        let coordinate = code
+            .coordinate_of(qubit.index())
+            .expect("valid qubit must have a coordinate");
 
-        assert_eq!(
-            coordinate,
-            qubit.coordinate()
-        );
+        assert_eq!(coordinate, qubit.coordinate());
     }
 }
 
@@ -305,19 +250,13 @@ fn first_and_last_coordinates_are_correct() {
         .qubit_at(Coordinate::new(0, 0))
         .expect("origin must exist");
 
-    assert_eq!(
-        first.index(),
-        QubitIndex::new(0)
-    );
+    assert_eq!(first.index(), QubitIndex::new(0));
 
     let last = code
         .qubit_at(Coordinate::new(4, 4))
         .expect("last coordinate must exist");
 
-    assert_eq!(
-        last.index(),
-        QubitIndex::new(24)
-    );
+    assert_eq!(last.index(), QubitIndex::new(24));
 }
 
 #[test]
@@ -331,13 +270,9 @@ fn out_of_range_coordinate_is_rejected() {
         Coordinate::new(usize::MAX, 0),
         Coordinate::new(0, usize::MAX),
     ] {
-        let result =
-            assert_no_panic(|| code.qubit_at(coordinate));
+        let result = assert_no_panic(|| code.qubit_at(coordinate));
 
-        assert!(
-            result.is_err(),
-            "out-of-range coordinate must be rejected"
-        );
+        assert!(result.is_err(), "out-of-range coordinate must be rejected");
     }
 }
 
@@ -345,15 +280,9 @@ fn out_of_range_coordinate_is_rejected() {
 fn nonexistent_qubit_is_rejected() {
     let code = code_d5();
 
-    let result =
-        assert_no_panic(|| {
-            code.coordinate_of(QubitIndex::new(25))
-        });
+    let result = assert_no_panic(|| code.coordinate_of(QubitIndex::new(25)));
 
-    assert!(
-        result.is_err(),
-        "qubit outside the code must be rejected"
-    );
+    assert!(result.is_err(), "qubit outside the code must be rejected");
 }
 
 // ============================================================================
@@ -370,8 +299,7 @@ fn distance_three_faces_have_four_data_qubits() {
                 .face_qubits(row, column)
                 .expect("valid face must have four qubits");
 
-            let unique: std::collections::BTreeSet<_> =
-                face.into_iter().collect();
+            let unique: std::collections::BTreeSet<_> = face.into_iter().collect();
 
             assert_eq!(
                 unique.len(),
@@ -386,33 +314,20 @@ fn distance_three_faces_have_four_data_qubits() {
 fn face_coordinates_are_geometrically_adjacent() {
     let code = code_d5();
 
-    let face = code
-        .face_qubits(1, 2)
-        .expect("valid face must construct");
+    let face = code.face_qubits(1, 2).expect("valid face must construct");
 
     let coordinates: Vec<_> = face
         .iter()
-        .map(|qubit| {
-            code.coordinate_of(*qubit)
-                .expect("face qubit must exist")
-        })
+        .map(|qubit| code.coordinate_of(*qubit).expect("face qubit must exist"))
         .collect();
 
-    assert!(
-        coordinates.contains(&Coordinate::new(1, 2))
-    );
+    assert!(coordinates.contains(&Coordinate::new(1, 2)));
 
-    assert!(
-        coordinates.contains(&Coordinate::new(1, 3))
-    );
+    assert!(coordinates.contains(&Coordinate::new(1, 3)));
 
-    assert!(
-        coordinates.contains(&Coordinate::new(2, 2))
-    );
+    assert!(coordinates.contains(&Coordinate::new(2, 2)));
 
-    assert!(
-        coordinates.contains(&Coordinate::new(2, 3))
-    );
+    assert!(coordinates.contains(&Coordinate::new(2, 3)));
 }
 
 #[test]
@@ -426,8 +341,7 @@ fn out_of_range_face_is_rejected() {
         (usize::MAX, 0),
         (0, usize::MAX),
     ] {
-        let result =
-            assert_no_panic(|| code.face_qubits(row, column));
+        let result = assert_no_panic(|| code.face_qubits(row, column));
 
         assert!(
             result.is_err(),
@@ -447,17 +361,11 @@ fn stabilizer_ids_are_contiguous() {
     let mut ids = std::collections::BTreeSet::new();
 
     for stabilizer in code.stabilizers() {
-        assert!(
-            ids.insert(stabilizer.id()),
-            "stabilizer IDs must be unique"
-        );
+        assert!(ids.insert(stabilizer.id()), "stabilizer IDs must be unique");
     }
 
     for id in 0..code.num_stabilizers() {
-        assert!(
-            ids.contains(&id),
-            "missing stabilizer ID {id}"
-        );
+        assert!(ids.contains(&id), "missing stabilizer ID {id}");
     }
 }
 
@@ -466,8 +374,7 @@ fn stabilizer_supports_contain_no_duplicate_qubits() {
     let code = code_d5();
 
     for stabilizer in code.stabilizers() {
-        let unique: std::collections::BTreeSet<_> =
-            stabilizer.support().iter().copied().collect();
+        let unique: std::collections::BTreeSet<_> = stabilizer.support().iter().copied().collect();
 
         assert_eq!(
             unique.len(),
@@ -532,10 +439,7 @@ fn stabilizers_are_x_or_z_type() {
 
     for stabilizer in code.stabilizers() {
         assert!(
-            matches!(
-                stabilizer.kind(),
-                StabilizerKind::X | StabilizerKind::Z
-            ),
+            matches!(stabilizer.kind(), StabilizerKind::X | StabilizerKind::Z),
             "stabilizer must have a valid X/Z type"
         );
     }
@@ -547,15 +451,10 @@ fn boundary_classification_is_explicit() {
 
     for stabilizer in code.stabilizers() {
         if let Some(boundary) = stabilizer.boundary() {
-            assert!(
-                matches!(
-                    boundary,
-                    Boundary::Top
-                        | Boundary::Bottom
-                        | Boundary::Left
-                        | Boundary::Right
-                )
-            );
+            assert!(matches!(
+                boundary,
+                Boundary::Top | Boundary::Bottom | Boundary::Left | Boundary::Right
+            ));
         }
     }
 }
@@ -568,8 +467,7 @@ fn boundary_classification_is_explicit() {
 fn distance_three_passes_full_validation() {
     let code = code_d3();
 
-    let result =
-        assert_no_panic(|| code.validate());
+    let result = assert_no_panic(|| code.validate());
 
     assert!(
         result.is_ok(),
@@ -581,8 +479,7 @@ fn distance_three_passes_full_validation() {
 fn distance_five_passes_full_validation() {
     let code = code_d5();
 
-    let result =
-        assert_no_panic(|| code.validate());
+    let result = assert_no_panic(|| code.validate());
 
     assert!(
         result.is_ok(),
@@ -617,8 +514,7 @@ fn logical_operators_pass_validation() {
 #[test]
 fn logical_x_has_expected_weight() {
     for distance in [3usize, 5, 7] {
-        let code = SurfaceCode::new(distance)
-            .expect("valid code must construct");
+        let code = SurfaceCode::new(distance).expect("valid code must construct");
 
         assert_eq!(
             code.logical_x().weight(),
@@ -631,8 +527,7 @@ fn logical_x_has_expected_weight() {
 #[test]
 fn logical_z_has_expected_weight() {
     for distance in [3usize, 5, 7] {
-        let code = SurfaceCode::new(distance)
-            .expect("valid code must construct");
+        let code = SurfaceCode::new(distance).expect("valid code must construct");
 
         assert_eq!(
             code.logical_z().weight(),
@@ -665,8 +560,7 @@ fn logical_x_and_z_are_non_identity() {
 fn identity_error_has_trivial_syndrome() {
     let code = code_d3();
 
-    let identity =
-        PauliString::identity(code.num_data_qubits());
+    let identity = PauliString::identity(code.num_data_qubits());
 
     let syndrome = code
         .syndrome(&identity)
@@ -682,16 +576,13 @@ fn identity_error_has_trivial_syndrome() {
 fn single_qubit_x_error_is_representable() {
     let code = code_d3();
 
-    let mut paulis =
-        vec![Pauli::I; code.num_data_qubits()];
+    let mut paulis = vec![Pauli::I; code.num_data_qubits()];
 
     paulis[0] = Pauli::X;
 
-    let error =
-        PauliString::from_paulis(&paulis);
+    let error = PauliString::from_paulis(&paulis);
 
-    let result =
-        assert_no_panic(|| code.syndrome(&error));
+    let result = assert_no_panic(|| code.syndrome(&error));
 
     assert!(
         result.is_ok(),
@@ -703,16 +594,13 @@ fn single_qubit_x_error_is_representable() {
 fn single_qubit_z_error_is_representable() {
     let code = code_d3();
 
-    let mut paulis =
-        vec![Pauli::I; code.num_data_qubits()];
+    let mut paulis = vec![Pauli::I; code.num_data_qubits()];
 
     paulis[0] = Pauli::Z;
 
-    let error =
-        PauliString::from_paulis(&paulis);
+    let error = PauliString::from_paulis(&paulis);
 
-    let result =
-        assert_no_panic(|| code.syndrome(&error));
+    let result = assert_no_panic(|| code.syndrome(&error));
 
     assert!(
         result.is_ok(),
@@ -724,16 +612,13 @@ fn single_qubit_z_error_is_representable() {
 fn single_qubit_y_error_is_representable() {
     let code = code_d3();
 
-    let mut paulis =
-        vec![Pauli::I; code.num_data_qubits()];
+    let mut paulis = vec![Pauli::I; code.num_data_qubits()];
 
     paulis[4] = Pauli::Y;
 
-    let error =
-        PauliString::from_paulis(&paulis);
+    let error = PauliString::from_paulis(&paulis);
 
-    let result =
-        assert_no_panic(|| code.syndrome(&error));
+    let result = assert_no_panic(|| code.syndrome(&error));
 
     assert!(
         result.is_ok(),
@@ -750,13 +635,9 @@ fn distance_three_is_exactly_three() {
     let code = code_d3();
 
     let distance =
-        assert_no_panic(|| code.verify_distance())
-            .expect("distance verification must succeed");
+        assert_no_panic(|| code.verify_distance()).expect("distance verification must succeed");
 
-    assert_eq!(
-        distance,
-        3
-    );
+    assert_eq!(distance, 3);
 }
 
 #[test]
@@ -764,13 +645,9 @@ fn distance_five_is_exactly_five() {
     let code = code_d5();
 
     let distance =
-        assert_no_panic(|| code.verify_distance())
-            .expect("distance verification must succeed");
+        assert_no_panic(|| code.verify_distance()).expect("distance verification must succeed");
 
-    assert_eq!(
-        distance,
-        5
-    );
+    assert_eq!(distance, 5);
 }
 
 // ============================================================================
@@ -782,30 +659,15 @@ fn repeated_construction_is_deterministic() {
     let first = code_d5();
     let second = code_d5();
 
-    assert_eq!(
-        first.distance(),
-        second.distance()
-    );
+    assert_eq!(first.distance(), second.distance());
 
-    assert_eq!(
-        first.data_qubits(),
-        second.data_qubits()
-    );
+    assert_eq!(first.data_qubits(), second.data_qubits());
 
-    assert_eq!(
-        first.stabilizers(),
-        second.stabilizers()
-    );
+    assert_eq!(first.stabilizers(), second.stabilizers());
 
-    assert_eq!(
-        first.logical_x(),
-        second.logical_x()
-    );
+    assert_eq!(first.logical_x(), second.logical_x());
 
-    assert_eq!(
-        first.logical_z(),
-        second.logical_z()
-    );
+    assert_eq!(first.logical_z(), second.logical_z());
 }
 
 #[test]
@@ -826,17 +688,8 @@ fn repeated_validation_is_deterministic() {
 
 #[test]
 fn public_constructors_do_not_panic_on_malformed_distances() {
-    for distance in [
-        0usize,
-        1,
-        2,
-        4,
-        6,
-        100,
-        usize::MAX,
-    ] {
-        let result =
-            assert_no_panic(|| SurfaceCode::new(distance));
+    for distance in [0usize, 1, 2, 4, 6, 100, usize::MAX] {
+        let result = assert_no_panic(|| SurfaceCode::new(distance));
 
         assert!(
             result.is_ok() || result.is_err(),
@@ -856,13 +709,9 @@ fn topology_queries_do_not_panic_on_malformed_coordinates() {
     ];
 
     for coordinate in coordinates {
-        let result =
-            assert_no_panic(|| code.qubit_at(coordinate));
+        let result = assert_no_panic(|| code.qubit_at(coordinate));
 
-        assert!(
-            result.is_err(),
-            "malformed coordinate must be rejected"
-        );
+        assert!(result.is_err(), "malformed coordinate must be rejected");
     }
 }
 
@@ -870,17 +719,8 @@ fn topology_queries_do_not_panic_on_malformed_coordinates() {
 fn topology_queries_do_not_panic_on_invalid_qubit_indices() {
     let code = code_d3();
 
-    for index in [
-        9usize,
-        10,
-        usize::MAX,
-    ] {
-        let result =
-            assert_no_panic(|| {
-                code.coordinate_of(
-                    QubitIndex::new(index)
-                )
-            });
+    for index in [9usize, 10, usize::MAX] {
+        let result = assert_no_panic(|| code.coordinate_of(QubitIndex::new(index)));
 
         assert!(
             result.is_err(),
@@ -895,40 +735,22 @@ fn topology_queries_do_not_panic_on_invalid_qubit_indices() {
 
 #[test]
 fn distance_three_remains_the_minimum_supported_code() {
-    assert!(
-        SurfaceCode::new(3).is_ok()
-    );
+    assert!(SurfaceCode::new(3).is_ok());
 
-    assert!(
-        SurfaceCode::new(1).is_err()
-    );
+    assert!(SurfaceCode::new(1).is_err());
 
-    assert!(
-        SurfaceCode::new(2).is_err()
-    );
+    assert!(SurfaceCode::new(2).is_err());
 }
 
 #[test]
 fn canonical_code_dimensions_remain_stable() {
     let code = code_d3();
 
-    assert_eq!(
-        code.num_data_qubits(),
-        9
-    );
+    assert_eq!(code.num_data_qubits(), 9);
 
-    assert_eq!(
-        code.num_stabilizers(),
-        8
-    );
+    assert_eq!(code.num_stabilizers(), 8);
 
-    assert_eq!(
-        code.num_logical_qubits(),
-        1
-    );
+    assert_eq!(code.num_logical_qubits(), 1);
 
-    assert_eq!(
-        code.distance(),
-        3
-    );
+    assert_eq!(code.distance(), 3);
 }

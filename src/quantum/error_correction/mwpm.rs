@@ -160,19 +160,8 @@ use std::time::Instant;
 use super::cancellation::CancellationToken;
 use super::capabilities::Capability;
 use super::decoder::DecodeContext;
-use super::decoding_graph::{
-    BoundaryId,
-    DecodingGraph,
-    GraphEdge,
-    GraphEndpoint,
-    NodeId,
-};
-use super::errors::{
-    DecoderKind,
-    QecError,
-    QecResult,
-    ResourceKind,
-};
+use super::decoding_graph::{BoundaryId, DecodingGraph, GraphEdge, GraphEndpoint, NodeId};
+use super::errors::{DecoderKind, QecError, QecResult, ResourceKind};
 use super::limits::QecLimits;
 
 /* ========================================================================== */
@@ -180,16 +169,7 @@ use super::limits::QecLimits;
 /* ========================================================================== */
 
 /// Endpoint participating in an MWPM decision.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MatchingEndpoint {
     /// Physical detection event.
     Detection(MatchingEvent),
@@ -235,16 +215,7 @@ impl MatchingEndpoint {
 /* ========================================================================== */
 
 /// Stable active detection event.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MatchingEvent {
     node: NodeId,
 }
@@ -264,10 +235,7 @@ impl MatchingEvent {
 }
 
 impl fmt::Display for MatchingEvent {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "event({})", self.node)
     }
 }
@@ -277,13 +245,7 @@ impl fmt::Display for MatchingEvent {
 /* ========================================================================== */
 
 /// One detection-event ↔ detection-event matching.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MatchingPair {
     first: MatchingEvent,
     second: MatchingEvent,
@@ -298,15 +260,11 @@ impl MatchingPair {
         weight: u64,
     ) -> Result<Self, MwpmError> {
         if first == second {
-            return Err(MwpmError::SelfMatch {
-                event: first,
-            });
+            return Err(MwpmError::SelfMatch { event: first });
         }
 
         if first > second {
-            return Err(
-                MwpmError::NonCanonicalPair,
-            );
+            return Err(MwpmError::NonCanonicalPair);
         }
 
         Ok(Self {
@@ -340,13 +298,7 @@ impl MatchingPair {
 /* ========================================================================== */
 
 /// One detection-event ↔ boundary matching.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BoundaryMatching {
     event: MatchingEvent,
     boundary: BoundaryId,
@@ -356,11 +308,7 @@ pub struct BoundaryMatching {
 impl BoundaryMatching {
     /// Creates a boundary matching.
     #[must_use]
-    pub const fn new(
-        event: MatchingEvent,
-        boundary: BoundaryId,
-        weight: u64,
-    ) -> Self {
+    pub const fn new(event: MatchingEvent, boundary: BoundaryId, weight: u64) -> Self {
         Self {
             event,
             boundary,
@@ -392,13 +340,7 @@ impl BoundaryMatching {
 /* ========================================================================== */
 
 /// One complete MWPM matching decision.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Matching {
     /// Detection event paired with another detection event.
     EventPair(MatchingPair),
@@ -429,12 +371,7 @@ impl Matching {
 /* ========================================================================== */
 
 /// Physical decoding-graph path implementing one matching decision.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorrectionPath {
     matching: Matching,
     edges: Vec<GraphEdge>,
@@ -447,18 +384,13 @@ impl CorrectionPath {
         maximum_edges: usize,
     ) -> Result<Self, MwpmError> {
         if edges.len() > maximum_edges {
-            return Err(
-                MwpmError::CorrectionPathTooLong {
-                    requested: edges.len(),
-                    limit: maximum_edges,
-                },
-            );
+            return Err(MwpmError::CorrectionPathTooLong {
+                requested: edges.len(),
+                limit: maximum_edges,
+            });
         }
 
-        Ok(Self {
-            matching,
-            edges,
-        })
+        Ok(Self { matching, edges })
     }
 
     /// Returns the matching represented by this path.
@@ -491,13 +423,7 @@ impl CorrectionPath {
 /* ========================================================================== */
 
 /// MWPM-specific termination state.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MwpmTermination {
     /// The exact solver completed successfully.
     Completed,
@@ -515,12 +441,7 @@ pub enum MwpmTermination {
 /// This remains MWPM-specific. The future `decoder_result.rs` may wrap this
 /// with canonical decoder metrics, resource snapshots, logical classification
 /// and witnesses without changing the matching algorithm.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MwpmResult {
     matchings: Vec<Matching>,
     paths: Vec<CorrectionPath>,
@@ -540,9 +461,7 @@ impl MwpmResult {
         shortest_path_relaxations: u64,
     ) -> Result<Self, MwpmError> {
         if matchings.len() != paths.len() {
-            return Err(
-                MwpmError::InternalResultMismatch,
-            );
+            return Err(MwpmError::InternalResultMismatch);
         }
 
         Ok(Self {
@@ -568,13 +487,9 @@ impl MwpmResult {
     pub fn pairs(&self) -> Vec<MatchingPair> {
         self.matchings
             .iter()
-            .filter_map(|matching| {
-                match matching {
-                    Matching::EventPair(pair) => {
-                        Some(*pair)
-                    }
-                    Matching::BoundaryPair(_) => None,
-                }
+            .filter_map(|matching| match matching {
+                Matching::EventPair(pair) => Some(*pair),
+                Matching::BoundaryPair(_) => None,
             })
             .collect()
     }
@@ -587,18 +502,12 @@ impl MwpmResult {
 
     /// Returns all event/boundary matches.
     #[must_use]
-    pub fn boundary_matches(
-        &self,
-    ) -> Vec<BoundaryMatching> {
+    pub fn boundary_matches(&self) -> Vec<BoundaryMatching> {
         self.matchings
             .iter()
-            .filter_map(|matching| {
-                match matching {
-                    Matching::EventPair(_) => None,
-                    Matching::BoundaryPair(pair) => {
-                        Some(*pair)
-                    }
-                }
+            .filter_map(|matching| match matching {
+                Matching::EventPair(_) => None,
+                Matching::BoundaryPair(pair) => Some(*pair),
             })
             .collect()
     }
@@ -626,9 +535,7 @@ impl MwpmResult {
     pub fn boundary_pair_count(&self) -> usize {
         self.matchings
             .iter()
-            .filter(|matching| {
-                matching.touches_boundary()
-            })
+            .filter(|matching| matching.touches_boundary())
             .count()
     }
 
@@ -640,9 +547,7 @@ impl MwpmResult {
 
     /// Returns the MWPM termination state.
     #[must_use]
-    pub const fn termination(
-        &self,
-    ) -> MwpmTermination {
+    pub const fn termination(&self) -> MwpmTermination {
         self.termination
     }
 
@@ -654,9 +559,7 @@ impl MwpmResult {
 
     /// Returns shortest-path relaxation count.
     #[must_use]
-    pub const fn shortest_path_relaxations(
-        &self,
-    ) -> u64 {
+    pub const fn shortest_path_relaxations(&self) -> u64 {
         self.shortest_path_relaxations
     }
 }
@@ -675,13 +578,7 @@ impl MwpmResult {
 /// The production configuration defaults to `usize::MAX`, meaning that no
 /// independent hidden ceiling is introduced. Actual admission is determined
 /// by the active `QecLimits`.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MwpmConfig {
     max_events: usize,
     max_graph_nodes: usize,
@@ -722,9 +619,7 @@ impl MwpmConfig {
             || max_relaxations == 0
             || max_path_edges == 0
         {
-            return Err(
-                MwpmError::InvalidConfiguration,
-            );
+            return Err(MwpmError::InvalidConfiguration);
         }
 
         Ok(Self {
@@ -778,10 +673,7 @@ impl Default for MwpmConfig {
 /* ========================================================================== */
 
 /// Deterministic exact MWPM decoder.
-#[derive(
-    Debug,
-    Clone,
-)]
+#[derive(Debug, Clone)]
 pub struct MwpmDecoder {
     config: MwpmConfig,
 }
@@ -797,9 +689,7 @@ impl MwpmDecoder {
 
     /// Creates MWPM with explicit algorithm preferences.
     #[must_use]
-    pub const fn with_config(
-        config: MwpmConfig,
-    ) -> Self {
+    pub const fn with_config(config: MwpmConfig) -> Self {
         Self { config }
     }
 
@@ -810,19 +700,11 @@ impl MwpmDecoder {
     }
 
     /// Decodes using the graph's resource policy.
-    pub fn decode_graph(
-        &self,
-        graph: &DecodingGraph,
-    ) -> Result<MwpmResult, MwpmError> {
+    pub fn decode_graph(&self, graph: &DecodingGraph) -> Result<MwpmResult, MwpmError> {
         let limits = graph.limits();
-        let cancellation =
-            CancellationToken::new();
+        let cancellation = CancellationToken::new();
 
-        self.decode_graph_with_context(
-            graph,
-            &limits,
-            &cancellation,
-        )
+        self.decode_graph_with_context(graph, &limits, &cancellation)
     }
 
     /// Decodes with explicit resource policy and cancellation.
@@ -834,47 +716,21 @@ impl MwpmDecoder {
         limits: &QecLimits,
         cancellation: &CancellationToken,
     ) -> Result<MwpmResult, MwpmError> {
-        limits
-            .validate()
-            .map_err(MwpmError::Limit)?;
+        limits.validate().map_err(MwpmError::Limit)?;
 
-        cancellation
-            .check()
-            .map_err(MwpmError::Cancellation)?;
+        cancellation.check().map_err(MwpmError::Cancellation)?;
 
-        graph
-            .validate()
-            .map_err(MwpmError::Graph)?;
+        graph.validate().map_err(MwpmError::Graph)?;
 
-        let effective = EffectiveLimits::new(
-            graph.limits(),
-            *limits,
-            self.config,
-        );
+        let effective = EffectiveLimits::new(graph.limits(), *limits, self.config);
 
-        preflight_graph(
-            graph,
-            effective,
-        )?;
+        preflight_graph(graph, effective)?;
 
-        let deadline =
-            Deadline::new(
-                effective.max_decoder_time_ns,
-            );
+        let deadline = Deadline::new(effective.max_decoder_time_ns);
 
-        let mut budget =
-            WorkBudget::new(
-                effective.max_decoder_iterations,
-                deadline,
-                cancellation,
-            );
+        let mut budget = WorkBudget::new(effective.max_decoder_iterations, deadline, cancellation);
 
-        let events =
-            collect_detection_events(
-                graph,
-                effective,
-                &mut budget,
-            )?;
+        let events = collect_detection_events(graph, effective, &mut budget)?;
 
         if events.is_empty() {
             return MwpmResult::new(
@@ -887,28 +743,11 @@ impl MwpmDecoder {
             );
         }
 
-        let metric =
-            ShortestPathMetric::build(
-                graph,
-                &events,
-                effective,
-                &mut budget,
-            )?;
+        let metric = ShortestPathMetric::build(graph, &events, effective, &mut budget)?;
 
-        let matching =
-            solve_exact_mwpm(
-                &metric,
-                effective,
-                &mut budget,
-            )?;
+        let matching = solve_exact_mwpm(&metric, effective, &mut budget)?;
 
-        materialize_result(
-            graph,
-            &metric,
-            matching,
-            effective,
-            &mut budget,
-        )
+        materialize_result(graph, &metric, matching, effective, &mut budget)
     }
 
     /// Graph-native production integration with the common decoder execution
@@ -922,38 +761,20 @@ impl MwpmDecoder {
         graph: &DecodingGraph,
         context: &DecodeContext<'_>,
     ) -> QecResult<MwpmResult> {
-        if !context
-            .capabilities()
-            .contains(Capability::Decode)
-        {
-            return Err(
-                QecError::CapabilityDenied {
-                    capability:
-                        Capability::Decode
-                            .name()
-                            .to_owned(),
-                    operation:
-                        "mwpm_decode".to_owned(),
-                    message:
-                        "MWPM requires the decode capability"
-                            .to_owned(),
-                },
-            );
+        if !context.capabilities().contains(Capability::Decode) {
+            return Err(QecError::CapabilityDenied {
+                capability: Capability::Decode.name().to_owned(),
+                operation: "mwpm_decode".to_owned(),
+                message: "MWPM requires the decode capability".to_owned(),
+            });
         }
 
-        context
-            .cancellation()
-            .check()?;
+        context.cancellation().check()?;
 
-        let limits =
-            context.config().limits;
+        let limits = context.config().limits;
 
-        self.decode_graph_with_context(
-            graph,
-            &limits,
-            context.cancellation(),
-        )
-        .map_err(MwpmError::into_qec_error)
+        self.decode_graph_with_context(graph, &limits, context.cancellation())
+            .map_err(MwpmError::into_qec_error)
     }
 }
 
@@ -969,11 +790,7 @@ impl Default for MwpmDecoder {
 
 /// Immutable intersection between the graph policy, caller policy and
 /// algorithm preferences.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-)]
+#[derive(Debug, Clone, Copy)]
 struct EffectiveLimits {
     max_syndrome_events: usize,
     max_graph_nodes: usize,
@@ -985,71 +802,38 @@ struct EffectiveLimits {
 }
 
 impl EffectiveLimits {
-    fn new(
-        graph: QecLimits,
-        requested: QecLimits,
-        config: MwpmConfig,
-    ) -> Self {
+    fn new(graph: QecLimits, requested: QecLimits, config: MwpmConfig) -> Self {
         Self {
             max_syndrome_events: graph
                 .max_syndrome_events
-                .min(
-                    requested
-                        .max_syndrome_events,
-                )
+                .min(requested.max_syndrome_events)
                 .min(config.max_events),
 
             max_graph_nodes: graph
                 .max_graph_nodes
-                .min(
-                    requested
-                        .max_graph_nodes,
-                )
+                .min(requested.max_graph_nodes)
                 .min(config.max_graph_nodes),
 
             max_graph_edges: graph
                 .max_graph_edges
-                .min(
-                    requested
-                        .max_graph_edges,
-                )
+                .min(requested.max_graph_edges)
                 .min(config.max_graph_edges),
 
-            max_memory_bytes: graph
-                .max_memory_bytes
-                .min(
-                    requested
-                        .max_memory_bytes,
-                ),
+            max_memory_bytes: graph.max_memory_bytes.min(requested.max_memory_bytes),
 
-            max_decoder_time_ns: graph
-                .max_decoder_time_ns
-                .min(
-                    requested
-                        .max_decoder_time_ns,
-                ),
+            max_decoder_time_ns: graph.max_decoder_time_ns.min(requested.max_decoder_time_ns),
 
-            max_decoder_iterations:
-                u64::try_from(
-                    graph
-                        .max_decoder_iterations
-                        .min(
-                            requested
-                                .max_decoder_iterations,
-                        )
-                        .min(
-                            config
-                                .max_relaxations,
-                        ),
-                )
-                .unwrap_or(u64::MAX),
+            max_decoder_iterations: u64::try_from(
+                graph
+                    .max_decoder_iterations
+                    .min(requested.max_decoder_iterations)
+                    .min(config.max_relaxations),
+            )
+            .unwrap_or(u64::MAX),
 
             max_path_edges: graph
                 .max_graph_edges
-                .min(
-                    requested
-                        .max_graph_edges,
-                )
+                .min(requested.max_graph_edges)
                 .min(config.max_path_edges),
         }
     }
@@ -1074,24 +858,14 @@ impl Deadline {
     }
 
     fn check(&self) -> Result<(), MwpmError> {
-        let elapsed =
-            self.started.elapsed();
+        let elapsed = self.started.elapsed();
 
-        let elapsed_ns =
-            elapsed
-                .as_nanos();
+        let elapsed_ns = elapsed.as_nanos();
 
-        if elapsed_ns
-            > u128::from(
-                self.maximum_ns,
-            )
-        {
-            return Err(
-                MwpmError::TimeLimitExceeded {
-                    limit_ns:
-                        self.maximum_ns,
-                },
-            );
+        if elapsed_ns > u128::from(self.maximum_ns) {
+            return Err(MwpmError::TimeLimitExceeded {
+                limit_ns: self.maximum_ns,
+            });
         }
 
         Ok(())
@@ -1107,11 +881,7 @@ struct WorkBudget<'a> {
 }
 
 impl<'a> WorkBudget<'a> {
-    fn new(
-        maximum: u64,
-        deadline: Deadline,
-        cancellation: &'a CancellationToken,
-    ) -> Self {
+    fn new(maximum: u64, deadline: Deadline, cancellation: &'a CancellationToken) -> Self {
         Self {
             maximum,
             work: 0,
@@ -1122,51 +892,36 @@ impl<'a> WorkBudget<'a> {
     }
 
     fn poll(&mut self) -> Result<(), MwpmError> {
-        self.cancellation
-            .poll()
-            .map_err(MwpmError::Cancellation)?;
+        self.cancellation.poll().map_err(MwpmError::Cancellation)?;
 
         self.deadline.check()
     }
 
-    fn charge(
-        &mut self,
-        units: u64,
-    ) -> Result<(), MwpmError> {
+    fn charge(&mut self, units: u64) -> Result<(), MwpmError> {
         self.poll()?;
 
-        self.work =
-            self.work
-                .checked_add(units)
-                .ok_or(
-                    MwpmError::ArithmeticOverflow,
-                )?;
+        self.work = self
+            .work
+            .checked_add(units)
+            .ok_or(MwpmError::ArithmeticOverflow)?;
 
         if self.work > self.maximum {
-            return Err(
-                MwpmError::WorkLimitExceeded {
-                    requested:
-                        self.work,
-                    limit:
-                        self.maximum,
-                },
-            );
+            return Err(MwpmError::WorkLimitExceeded {
+                requested: self.work,
+                limit: self.maximum,
+            });
         }
 
         Ok(())
     }
 
-    fn relaxation(
-        &mut self,
-    ) -> Result<(), MwpmError> {
+    fn relaxation(&mut self) -> Result<(), MwpmError> {
         self.charge(1)?;
 
-        self.relaxations =
-            self.relaxations
-                .checked_add(1)
-                .ok_or(
-                    MwpmError::ArithmeticOverflow,
-                )?;
+        self.relaxations = self
+            .relaxations
+            .checked_add(1)
+            .ok_or(MwpmError::ArithmeticOverflow)?;
 
         Ok(())
     }
@@ -1184,62 +939,35 @@ impl<'a> WorkBudget<'a> {
 /* Graph preflight                                                            */
 /* ========================================================================== */
 
-fn preflight_graph(
-    graph: &DecodingGraph,
-    limits: EffectiveLimits,
-) -> Result<(), MwpmError> {
-    let node_count =
-        graph.total_node_count();
+fn preflight_graph(graph: &DecodingGraph, limits: EffectiveLimits) -> Result<(), MwpmError> {
+    let node_count = graph.total_node_count();
 
-    let edge_count =
-        graph.edge_count();
+    let edge_count = graph.edge_count();
 
-    if node_count
-        > limits.max_graph_nodes
-    {
-        return Err(
-            MwpmError::ResourceLimit {
-                kind:
-                    ResourceKind::GraphNodes,
-                requested:
-                    node_count,
-                limit:
-                    limits.max_graph_nodes,
-            },
-        );
+    if node_count > limits.max_graph_nodes {
+        return Err(MwpmError::ResourceLimit {
+            kind: ResourceKind::GraphNodes,
+            requested: node_count,
+            limit: limits.max_graph_nodes,
+        });
     }
 
-    if edge_count
-        > limits.max_graph_edges
-    {
-        return Err(
-            MwpmError::ResourceLimit {
-                kind:
-                    ResourceKind::GraphEdges,
-                requested:
-                    edge_count,
-                limit:
-                    limits.max_graph_edges,
-            },
-        );
+    if edge_count > limits.max_graph_edges {
+        return Err(MwpmError::ResourceLimit {
+            kind: ResourceKind::GraphEdges,
+            requested: edge_count,
+            limit: limits.max_graph_edges,
+        });
     }
 
-    let detection_count =
-        graph.node_count();
+    let detection_count = graph.node_count();
 
-    if detection_count
-        > limits.max_syndrome_events
-    {
-        return Err(
-            MwpmError::ResourceLimit {
-                kind:
-                    ResourceKind::SyndromeEvents,
-                requested:
-                    detection_count,
-                limit:
-                    limits.max_syndrome_events,
-            },
-        );
+    if detection_count > limits.max_syndrome_events {
+        return Err(MwpmError::ResourceLimit {
+            kind: ResourceKind::SyndromeEvents,
+            requested: detection_count,
+            limit: limits.max_syndrome_events,
+        });
     }
 
     /*
@@ -1249,39 +977,23 @@ fn preflight_graph(
      * QEC policy. A larger workload must be routed to another MWPM backend.
      */
     if detection_count > 63 {
-        return Err(
-            MwpmError::ExactRepresentationLimit {
-                events:
-                    detection_count,
-                maximum:
-                    63,
-            },
-        );
+        return Err(MwpmError::ExactRepresentationLimit {
+            events: detection_count,
+            maximum: 63,
+        });
     }
 
     /*
      * Metric closure requires O(n²) distance storage.
      */
-    let metric_cells =
-        detection_count
-            .checked_mul(
-                detection_count,
-            )
-            .ok_or(
-                MwpmError::ArithmeticOverflow,
-            )?;
+    let metric_cells = detection_count
+        .checked_mul(detection_count)
+        .ok_or(MwpmError::ArithmeticOverflow)?;
 
-    let metric_bytes =
-        u64::try_from(
-            metric_cells,
-        )
+    let metric_bytes = u64::try_from(metric_cells)
         .ok()
-        .and_then(|cells| {
-            cells.checked_mul(8)
-        })
-        .ok_or(
-            MwpmError::MemoryEstimateOverflow,
-        )?;
+        .and_then(|cells| cells.checked_mul(8))
+        .ok_or(MwpmError::MemoryEstimateOverflow)?;
 
     /*
      * Exact DP needs O(2^n) states.
@@ -1293,38 +1005,21 @@ fn preflight_graph(
      * - metric closure;
      * - a conservative factor for ordered-map overhead.
      */
-    let state_count =
-        exact_state_count(
-            detection_count,
-        )?;
+    let state_count = exact_state_count(detection_count)?;
 
-    let state_bytes =
-        state_count
-            .checked_mul(48)
-            .ok_or(
-                MwpmError::MemoryEstimateOverflow,
-            )?;
+    let state_bytes = state_count
+        .checked_mul(48)
+        .ok_or(MwpmError::MemoryEstimateOverflow)?;
 
-    let estimated_memory =
-        metric_bytes
-            .checked_add(
-                state_bytes,
-            )
-            .ok_or(
-                MwpmError::MemoryEstimateOverflow,
-            )?;
+    let estimated_memory = metric_bytes
+        .checked_add(state_bytes)
+        .ok_or(MwpmError::MemoryEstimateOverflow)?;
 
-    if estimated_memory
-        > limits.max_memory_bytes
-    {
-        return Err(
-            MwpmError::MemoryLimit {
-                requested:
-                    estimated_memory,
-                limit:
-                    limits.max_memory_bytes,
-            },
-        );
+    if estimated_memory > limits.max_memory_bytes {
+        return Err(MwpmError::MemoryLimit {
+            requested: estimated_memory,
+            limit: limits.max_memory_bytes,
+        });
     }
 
     /*
@@ -1335,75 +1030,40 @@ fn preflight_graph(
      * This is deliberately conservative. Rejecting before execution is
      * preferable to starting an exact search that cannot satisfy policy.
      */
-    let boundary_count =
-        graph
-            .boundaries()
-            .count();
+    let boundary_count = graph.boundaries().count();
 
-    let transition_factor =
-        detection_count
-            .checked_add(
-                boundary_count,
-            )
-            .ok_or(
-                MwpmError::ArithmeticOverflow,
-            )?;
+    let transition_factor = detection_count
+        .checked_add(boundary_count)
+        .ok_or(MwpmError::ArithmeticOverflow)?;
 
-    let estimated_work =
-        state_count
-            .checked_mul(
-                transition_factor,
-            )
-            .ok_or(
-                MwpmError::ArithmeticOverflow,
-            )?;
+    let estimated_work = state_count
+        .checked_mul(transition_factor)
+        .ok_or(MwpmError::ArithmeticOverflow)?;
 
     let estimated_work_u64 =
-        u64::try_from(
-            estimated_work,
-        )
-        .map_err(|_| {
-            MwpmError::ArithmeticOverflow
-        })?;
+        u64::try_from(estimated_work).map_err(|_| MwpmError::ArithmeticOverflow)?;
 
-    if estimated_work_u64
-        > limits.max_decoder_iterations
-    {
-        return Err(
-            MwpmError::WorkLimitExceeded {
-                requested:
-                    estimated_work_u64,
-                limit:
-                    limits.max_decoder_iterations,
-            },
-        );
+    if estimated_work_u64 > limits.max_decoder_iterations {
+        return Err(MwpmError::WorkLimitExceeded {
+            requested: estimated_work_u64,
+            limit: limits.max_decoder_iterations,
+        });
     }
 
     Ok(())
 }
 
-fn exact_state_count(
-    events: usize,
-) -> Result<usize, MwpmError> {
+fn exact_state_count(events: usize) -> Result<usize, MwpmError> {
     if events > 63 {
-        return Err(
-            MwpmError::ExactRepresentationLimit {
-                events,
-                maximum: 63,
-            },
-        );
+        return Err(MwpmError::ExactRepresentationLimit {
+            events,
+            maximum: 63,
+        });
     }
 
     1usize
-        .checked_shl(
-            u32::try_from(events)
-                .map_err(|_| {
-                    MwpmError::ArithmeticOverflow
-                })?,
-        )
-        .ok_or(
-            MwpmError::ArithmeticOverflow,
-        )
+        .checked_shl(u32::try_from(events).map_err(|_| MwpmError::ArithmeticOverflow)?)
+        .ok_or(MwpmError::ArithmeticOverflow)
 }
 
 /* ========================================================================== */
@@ -1415,36 +1075,20 @@ fn collect_detection_events(
     limits: EffectiveLimits,
     budget: &mut WorkBudget<'_>,
 ) -> Result<Vec<MatchingEvent>, MwpmError> {
-    let mut events =
-        Vec::with_capacity(
-            graph.node_count(),
-        );
+    let mut events = Vec::with_capacity(graph.node_count());
 
     for node in graph.nodes() {
         budget.charge(1)?;
 
-        if events.len()
-            >= limits.max_syndrome_events
-        {
-            return Err(
-                MwpmError::ResourceLimit {
-                    kind:
-                        ResourceKind::SyndromeEvents,
-                    requested:
-                        events.len()
-                            .saturating_add(1),
-                    limit:
-                        limits
-                            .max_syndrome_events,
-                },
-            );
+        if events.len() >= limits.max_syndrome_events {
+            return Err(MwpmError::ResourceLimit {
+                kind: ResourceKind::SyndromeEvents,
+                requested: events.len().saturating_add(1),
+                limit: limits.max_syndrome_events,
+            });
         }
 
-        events.push(
-            MatchingEvent::new(
-                node.id(),
-            ),
-        );
+        events.push(MatchingEvent::new(node.id()));
     }
 
     Ok(events)
@@ -1454,26 +1098,14 @@ fn collect_detection_events(
 /* Shortest-path metric                                                       */
 /* ========================================================================== */
 
-#[derive(
-    Debug,
-    Clone,
-)]
+#[derive(Debug, Clone)]
 struct ShortestPathMetric {
     events: Vec<MatchingEvent>,
     boundaries: Vec<BoundaryId>,
     distances: Vec<Vec<u64>>,
-    boundary_distances:
-        Vec<BTreeMap<BoundaryId, u64>>,
-    paths:
-        BTreeMap<
-            (NodeId, NodeId),
-            Vec<GraphEdge>,
-        >,
-    boundary_paths:
-        BTreeMap<
-            (NodeId, BoundaryId),
-            Vec<GraphEdge>,
-        >,
+    boundary_distances: Vec<BTreeMap<BoundaryId, u64>>,
+    paths: BTreeMap<(NodeId, NodeId), Vec<GraphEdge>>,
+    boundary_paths: BTreeMap<(NodeId, BoundaryId), Vec<GraphEdge>>,
     relaxations: u64,
 }
 
@@ -1484,203 +1116,111 @@ impl ShortestPathMetric {
         limits: EffectiveLimits,
         budget: &mut WorkBudget<'_>,
     ) -> Result<Self, MwpmError> {
-        let count =
-            events.len();
+        let count = events.len();
 
-        let boundaries =
-            graph
-                .boundaries()
-                .map(|boundary| {
-                    boundary.id()
-                })
-                .collect::<Vec<_>>();
+        let boundaries = graph
+            .boundaries()
+            .map(|boundary| boundary.id())
+            .collect::<Vec<_>>();
 
-        let mut distances =
-            vec![vec![INF; count]; count];
+        let mut distances = vec![vec![INF; count]; count];
 
         for index in 0..count {
-            let cell =
-                distances
-                    .get_mut(index)
-                    .and_then(|row| {
-                        row.get_mut(index)
-                    })
-                    .ok_or(
-                        MwpmError::
-                            MatchingIndexOutOfRange,
-                    )?;
+            let cell = distances
+                .get_mut(index)
+                .and_then(|row| row.get_mut(index))
+                .ok_or(MwpmError::MatchingIndexOutOfRange)?;
 
             *cell = 0;
         }
 
-        let mut boundary_distances =
-            vec![
-                BTreeMap::new();
-                count
-            ];
+        let mut boundary_distances = vec![BTreeMap::new(); count];
 
-        let mut paths =
-            BTreeMap::new();
+        let mut paths = BTreeMap::new();
 
-        let mut boundary_paths =
-            BTreeMap::new();
+        let mut boundary_paths = BTreeMap::new();
 
-        let start_relaxations =
-            budget.relaxations();
+        let start_relaxations = budget.relaxations();
 
-        for (
-            source_index,
-            source_event,
-        ) in events.iter().enumerate()
-        {
+        for (source_index, source_event) in events.iter().enumerate() {
             budget.poll()?;
 
-            let shortest =
-                dijkstra_from_event(
-                    graph,
-                    *source_event,
-                    limits,
-                    budget,
-                )?;
+            let shortest = dijkstra_from_event(graph, *source_event, limits, budget)?;
 
-            for target_index
-                in (source_index + 1)..count
-            {
+            for target_index in (source_index + 1)..count {
                 budget.charge(1)?;
 
-                let target_event =
-                    *events
-                        .get(target_index)
-                        .ok_or(
-                            MwpmError::
-                                MatchingIndexOutOfRange,
-                        )?;
+                let target_event = *events
+                    .get(target_index)
+                    .ok_or(MwpmError::MatchingIndexOutOfRange)?;
 
-                let distance =
-                    shortest
-                        .distances
-                        .get(
-                            &GraphEndpoint::
-                                Detection(
-                                    target_event
-                                        .node(),
-                                ),
-                        )
-                        .copied()
-                        .unwrap_or(INF);
+                let distance = shortest
+                    .distances
+                    .get(&GraphEndpoint::Detection(target_event.node()))
+                    .copied()
+                    .unwrap_or(INF);
 
                 distances
                     .get_mut(source_index)
-                    .and_then(|row| {
-                        row.get_mut(
-                            target_index,
-                        )
-                    })
-                    .ok_or(
-                        MwpmError::
-                            MatchingIndexOutOfRange,
-                    )
+                    .and_then(|row| row.get_mut(target_index))
+                    .ok_or(MwpmError::MatchingIndexOutOfRange)
                     .map(|cell| {
                         *cell = distance;
                     })?;
 
                 distances
                     .get_mut(target_index)
-                    .and_then(|row| {
-                        row.get_mut(
-                            source_index,
-                        )
-                    })
-                    .ok_or(
-                        MwpmError::
-                            MatchingIndexOutOfRange,
-                    )
+                    .and_then(|row| row.get_mut(source_index))
+                    .ok_or(MwpmError::MatchingIndexOutOfRange)
                     .map(|cell| {
                         *cell = distance;
                     })?;
 
                 if distance != INF {
-                    let path =
-                        reconstruct_path(
-                            graph,
-                            source_event.node(),
-                            target_event.node(),
-                            &shortest
-                                .predecessors,
-                            budget,
-                        )?;
+                    let path = reconstruct_path(
+                        graph,
+                        source_event.node(),
+                        target_event.node(),
+                        &shortest.predecessors,
+                        budget,
+                    )?;
 
                     paths.insert(
-                        canonical_node_pair(
-                            source_event
-                                .node(),
-                            target_event
-                                .node(),
-                        ),
+                        canonical_node_pair(source_event.node(), target_event.node()),
                         path,
                     );
                 }
             }
 
-            let boundary_map =
-                boundary_distances
-                    .get_mut(source_index)
-                    .ok_or(
-                        MwpmError::
-                            MatchingIndexOutOfRange,
-                    )?;
+            let boundary_map = boundary_distances
+                .get_mut(source_index)
+                .ok_or(MwpmError::MatchingIndexOutOfRange)?;
 
             for boundary in &boundaries {
                 budget.charge(1)?;
 
-                let endpoint =
-                    GraphEndpoint::
-                        Boundary(
-                            *boundary,
-                        );
+                let endpoint = GraphEndpoint::Boundary(*boundary);
 
-                if let Some(&distance) =
-                    shortest
-                        .distances
-                        .get(&endpoint)
-                {
-                    boundary_map.insert(
+                if let Some(&distance) = shortest.distances.get(&endpoint) {
+                    boundary_map.insert(*boundary, distance);
+
+                    let path = reconstruct_boundary_path(
+                        graph,
+                        source_event.node(),
                         *boundary,
-                        distance,
-                    );
+                        &shortest.predecessors,
+                        budget,
+                    )?;
 
-                    let path =
-                        reconstruct_boundary_path(
-                            graph,
-                            source_event.node(),
-                            *boundary,
-                            &shortest
-                                .predecessors,
-                            budget,
-                        )?;
-
-                    boundary_paths.insert(
-                        (
-                            source_event
-                                .node(),
-                            *boundary,
-                        ),
-                        path,
-                    );
+                    boundary_paths.insert((source_event.node(), *boundary), path);
                 }
             }
         }
 
-        let relaxations =
-            budget
-                .relaxations()
-                .saturating_sub(
-                    start_relaxations,
-                );
+        let relaxations = budget.relaxations().saturating_sub(start_relaxations);
 
         Ok(Self {
-            events:
-                events.to_vec(),
+            events: events.to_vec(),
             boundaries,
             distances,
             boundary_distances,
@@ -1694,21 +1234,12 @@ impl ShortestPathMetric {
         self.events.len()
     }
 
-    fn distance(
-        &self,
-        first: usize,
-        second: usize,
-    ) -> Result<u64, MwpmError> {
+    fn distance(&self, first: usize, second: usize) -> Result<u64, MwpmError> {
         self.distances
             .get(first)
-            .and_then(|row| {
-                row.get(second)
-            })
+            .and_then(|row| row.get(second))
             .copied()
-            .ok_or(
-                MwpmError::
-                    MatchingIndexOutOfRange,
-            )
+            .ok_or(MwpmError::MatchingIndexOutOfRange)
     }
 
     fn boundary_distance(
@@ -1716,51 +1247,29 @@ impl ShortestPathMetric {
         event_index: usize,
         boundary_index: usize,
     ) -> Result<u64, MwpmError> {
-        let boundary =
-            self.boundaries
-                .get(boundary_index)
-                .copied()
-                .ok_or(
-                    MwpmError::
-                        MatchingIndexOutOfRange,
-                )?;
+        let boundary = self
+            .boundaries
+            .get(boundary_index)
+            .copied()
+            .ok_or(MwpmError::MatchingIndexOutOfRange)?;
 
-        Ok(
-            self.boundary_distances
-                .get(event_index)
-                .and_then(|map| {
-                    map.get(&boundary)
-                })
-                .copied()
-                .unwrap_or(INF),
-        )
+        Ok(self
+            .boundary_distances
+            .get(event_index)
+            .and_then(|map| map.get(&boundary))
+            .copied()
+            .unwrap_or(INF))
     }
 
-    fn path(
-        &self,
-        first: MatchingEvent,
-        second: MatchingEvent,
-    ) -> Option<&[GraphEdge]> {
+    fn path(&self, first: MatchingEvent, second: MatchingEvent) -> Option<&[GraphEdge]> {
         self.paths
-            .get(
-                &canonical_node_pair(
-                    first.node(),
-                    second.node(),
-                ),
-            )
+            .get(&canonical_node_pair(first.node(), second.node()))
             .map(Vec::as_slice)
     }
 
-    fn boundary_path(
-        &self,
-        event: MatchingEvent,
-        boundary: BoundaryId,
-    ) -> Option<&[GraphEdge]> {
+    fn boundary_path(&self, event: MatchingEvent, boundary: BoundaryId) -> Option<&[GraphEdge]> {
         self.boundary_paths
-            .get(&(
-                event.node(),
-                boundary,
-            ))
+            .get(&(event.node(), boundary))
             .map(Vec::as_slice)
     }
 }
@@ -1769,61 +1278,30 @@ impl ShortestPathMetric {
 /* Dijkstra                                                                    */
 /* ========================================================================== */
 
-#[derive(
-    Debug,
-    Clone,
-)]
+#[derive(Debug, Clone)]
 struct ShortestPathState {
-    distances:
-        BTreeMap<
-            GraphEndpoint,
-            u64,
-        >,
+    distances: BTreeMap<GraphEndpoint, u64>,
 
-    predecessors:
-        BTreeMap<
-            GraphEndpoint,
-            GraphEndpoint,
-        >,
+    predecessors: BTreeMap<GraphEndpoint, GraphEndpoint>,
 }
 
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct QueueEntry {
     distance: u64,
     endpoint: GraphEndpoint,
 }
 
 impl Ord for QueueEntry {
-    fn cmp(
-        &self,
-        other: &Self,
-    ) -> Ordering {
+    fn cmp(&self, other: &Self) -> Ordering {
         other
             .distance
-            .cmp(
-                &self.distance,
-            )
-            .then_with(|| {
-                other
-                    .endpoint
-                    .cmp(
-                        &self.endpoint,
-                    )
-            })
+            .cmp(&self.distance)
+            .then_with(|| other.endpoint.cmp(&self.endpoint))
     }
 }
 
 impl PartialOrd for QueueEntry {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -1834,149 +1312,84 @@ fn dijkstra_from_event(
     _limits: EffectiveLimits,
     budget: &mut WorkBudget<'_>,
 ) -> Result<ShortestPathState, MwpmError> {
-    let source_endpoint =
-        GraphEndpoint::Detection(
-            source.node(),
-        );
+    let source_endpoint = GraphEndpoint::Detection(source.node());
 
-    let mut distances =
-        BTreeMap::new();
+    let mut distances = BTreeMap::new();
 
-    let mut predecessors =
-        BTreeMap::new();
+    let mut predecessors = BTreeMap::new();
 
-    let mut queue =
-        BinaryHeap::new();
+    let mut queue = BinaryHeap::new();
 
-    distances.insert(
-        source_endpoint,
-        0,
-    );
+    distances.insert(source_endpoint, 0);
 
-    queue.push(
-        QueueEntry {
-            distance: 0,
-            endpoint:
-                source_endpoint,
-        },
-    );
+    queue.push(QueueEntry {
+        distance: 0,
+        endpoint: source_endpoint,
+    });
 
-    while let Some(entry) =
-        queue.pop()
-    {
+    while let Some(entry) = queue.pop() {
         budget.poll()?;
 
-        let known =
-            distances
-                .get(
-                    &entry.endpoint,
-                )
-                .copied()
-                .ok_or(
-                    MwpmError::
-                        InternalDistanceState,
-                )?;
+        let known = distances
+            .get(&entry.endpoint)
+            .copied()
+            .ok_or(MwpmError::InternalDistanceState)?;
 
         if entry.distance != known {
             continue;
         }
 
-        for edge in graph
-            .incident_edges(
-                entry.endpoint,
-            )
-        {
+        for edge in graph.incident_edges(entry.endpoint) {
             budget.relaxation()?;
 
-            let neighbour =
-                edge.other(
-                    entry.endpoint,
-                )
-                .ok_or(
-                    MwpmError::
-                        InvalidGraphEndpoint,
-                )?;
+            let neighbour = edge
+                .other(entry.endpoint)
+                .ok_or(MwpmError::InvalidGraphEndpoint)?;
 
-            let candidate =
-                entry
-                    .distance
-                    .checked_add(
-                        edge.weight()
-                            .value(),
-                    )
-                    .ok_or(
-                        MwpmError::
-                            ArithmeticOverflow,
-                    )?;
+            let candidate = entry
+                .distance
+                .checked_add(edge.weight().value())
+                .ok_or(MwpmError::ArithmeticOverflow)?;
 
-            let update =
-                match distances
-                    .get(&neighbour)
-                {
-                    None => true,
+            let update = match distances.get(&neighbour) {
+                None => true,
 
-                    Some(&current) => {
-                        if candidate
-                            < current
-                        {
-                            true
-                        } else if candidate
-                            > current
-                        {
-                            false
-                        } else {
-                            /*
-                             * Equal distance:
-                             * choose the smaller predecessor
-                             * deterministically.
-                             */
-                            match predecessors
-                                .get(
-                                    &neighbour,
-                                )
-                            {
-                                None => true,
-                                Some(
-                                    &existing,
-                                ) => {
-                                    entry
-                                        .endpoint
-                                        < existing
-                                }
-                            }
+                Some(&current) => {
+                    if candidate < current {
+                        true
+                    } else if candidate > current {
+                        false
+                    } else {
+                        /*
+                         * Equal distance:
+                         * choose the smaller predecessor
+                         * deterministically.
+                         */
+                        match predecessors.get(&neighbour) {
+                            None => true,
+                            Some(&existing) => entry.endpoint < existing,
                         }
                     }
-                };
+                }
+            };
 
             if update {
-                distances.insert(
-                    neighbour,
-                    candidate,
-                );
+                distances.insert(neighbour, candidate);
 
-                predecessors.insert(
-                    neighbour,
-                    entry.endpoint,
-                );
+                predecessors.insert(neighbour, entry.endpoint);
 
-                queue.push(
-                    QueueEntry {
-                        distance:
-                            candidate,
-                        endpoint:
-                            neighbour,
-                    },
-                );
+                queue.push(QueueEntry {
+                    distance: candidate,
+                    endpoint: neighbour,
+                });
             }
         }
     }
 
-    Ok(
-        ShortestPathState {
-            distances,
-            predecessors,
-        },
-    )
+    Ok(ShortestPathState {
+        distances,
+        predecessors,
+    })
 }
 
 /* ========================================================================== */
@@ -1987,20 +1400,13 @@ fn reconstruct_path(
     graph: &DecodingGraph,
     source: NodeId,
     target: NodeId,
-    predecessors: &BTreeMap<
-        GraphEndpoint,
-        GraphEndpoint,
-    >,
+    predecessors: &BTreeMap<GraphEndpoint, GraphEndpoint>,
     budget: &mut WorkBudget<'_>,
 ) -> Result<Vec<GraphEdge>, MwpmError> {
     reconstruct_endpoint_path(
         graph,
-        GraphEndpoint::Detection(
-            source,
-        ),
-        GraphEndpoint::Detection(
-            target,
-        ),
+        GraphEndpoint::Detection(source),
+        GraphEndpoint::Detection(target),
         predecessors,
         budget,
     )
@@ -2010,20 +1416,13 @@ fn reconstruct_boundary_path(
     graph: &DecodingGraph,
     source: NodeId,
     boundary: BoundaryId,
-    predecessors: &BTreeMap<
-        GraphEndpoint,
-        GraphEndpoint,
-    >,
+    predecessors: &BTreeMap<GraphEndpoint, GraphEndpoint>,
     budget: &mut WorkBudget<'_>,
 ) -> Result<Vec<GraphEdge>, MwpmError> {
     reconstruct_endpoint_path(
         graph,
-        GraphEndpoint::Detection(
-            source,
-        ),
-        GraphEndpoint::Boundary(
-            boundary,
-        ),
+        GraphEndpoint::Detection(source),
+        GraphEndpoint::Boundary(boundary),
         predecessors,
         budget,
     )
@@ -2033,68 +1432,41 @@ fn reconstruct_endpoint_path(
     graph: &DecodingGraph,
     source: GraphEndpoint,
     target: GraphEndpoint,
-    predecessors: &BTreeMap<
-        GraphEndpoint,
-        GraphEndpoint,
-    >,
+    predecessors: &BTreeMap<GraphEndpoint, GraphEndpoint>,
     budget: &mut WorkBudget<'_>,
 ) -> Result<Vec<GraphEdge>, MwpmError> {
     if source == target {
         return Ok(Vec::new());
     }
 
-    let mut current =
-        target;
+    let mut current = target;
 
-    let mut reversed =
-        Vec::new();
+    let mut reversed = Vec::new();
 
-    let mut visited =
-        BTreeSet::new();
+    let mut visited = BTreeSet::new();
 
     while current != source {
         budget.charge(1)?;
 
-        if !visited.insert(
-            current,
-        ) {
-            return Err(
-                MwpmError::PathCycle,
-            );
+        if !visited.insert(current) {
+            return Err(MwpmError::PathCycle);
         }
 
-        let predecessor =
-            predecessors
-                .get(&current)
-                .copied()
-                .ok_or(
-                    MwpmError::
-                        UnreachableEndpoint {
-                            source,
-                            target,
-                        },
-                )?;
+        let predecessor = predecessors
+            .get(&current)
+            .copied()
+            .ok_or(MwpmError::UnreachableEndpoint { source, target })?;
 
-        let edge =
-            graph
-                .edge(
-                    predecessor,
-                    current,
-                )
-                .cloned()
-                .ok_or(
-                    MwpmError::
-                        PathEdgeMissing {
-                            first:
-                                predecessor,
-                            second:
-                                current,
-                        },
-                )?;
+        let edge = graph
+            .edge(predecessor, current)
+            .cloned()
+            .ok_or(MwpmError::PathEdgeMissing {
+                first: predecessor,
+                second: current,
+            })?;
 
         reversed.push(edge);
-        current =
-            predecessor;
+        current = predecessor;
     }
 
     reversed.reverse();
@@ -2106,34 +1478,18 @@ fn reconstruct_endpoint_path(
 /* Exact MWPM                                                                 */
 /* ========================================================================== */
 
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct MatchChoice {
     kind: MatchChoiceKind,
 }
 
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MatchChoiceKind {
     /// Match the first event with another event.
-    Event {
-        second: usize,
-    },
+    Event { second: usize },
 
     /// Match the first event directly to a boundary.
-    Boundary {
-        boundary: usize,
-    },
+    Boundary { boundary: usize },
 }
 
 /// Solves the exact MWPM problem.
@@ -2147,197 +1503,109 @@ fn solve_exact_mwpm(
     limits: EffectiveLimits,
     budget: &mut WorkBudget<'_>,
 ) -> Result<Vec<Matching>, MwpmError> {
-    let count =
-        metric.event_count();
+    let count = metric.event_count();
 
     if count == 0 {
         return Ok(Vec::new());
     }
 
     if count > limits.max_syndrome_events {
-        return Err(
-            MwpmError::ResourceLimit {
-                kind:
-                    ResourceKind::SyndromeEvents,
-                requested:
-                    count,
-                limit:
-                    limits.max_syndrome_events,
-            },
-        );
+        return Err(MwpmError::ResourceLimit {
+            kind: ResourceKind::SyndromeEvents,
+            requested: count,
+            limit: limits.max_syndrome_events,
+        });
     }
 
     if count > 63 {
-        return Err(
-            MwpmError::ExactRepresentationLimit {
-                events:
-                    count,
-                maximum:
-                    63,
-            },
-        );
+        return Err(MwpmError::ExactRepresentationLimit {
+            events: count,
+            maximum: 63,
+        });
     }
 
-    let full_mask =
-        (1u64 << count) - 1;
+    let full_mask = (1u64 << count) - 1;
 
-    let mut memo =
-        BTreeMap::<u64, u64>::new();
+    let mut memo = BTreeMap::<u64, u64>::new();
 
-    let mut choices =
-        BTreeMap::<
-            u64,
-            MatchChoice,
-        >::new();
+    let mut choices = BTreeMap::<u64, MatchChoice>::new();
 
-    let total =
-        solve_mask(
-            metric,
-            full_mask,
-            &mut memo,
-            &mut choices,
-            budget,
-        )?;
+    let total = solve_mask(metric, full_mask, &mut memo, &mut choices, budget)?;
 
     if total == INF {
-        return Err(
-            MwpmError::NoPerfectMatching,
-        );
+        return Err(MwpmError::NoPerfectMatching);
     }
 
-    let mut mask =
-        full_mask;
+    let mut mask = full_mask;
 
-    let mut result =
-        Vec::with_capacity(
-            count,
-        );
+    let mut result = Vec::with_capacity(count);
 
     while mask != 0 {
         budget.poll()?;
 
-        let first =
-            first_set_bit(
-                mask,
-            )
-            .ok_or(
-                MwpmError::
-                    InternalMatchingState,
-            )?;
+        let first = first_set_bit(mask).ok_or(MwpmError::InternalMatchingState)?;
 
-        let choice =
-            choices
-                .get(&mask)
-                .copied()
-                .ok_or(
-                    MwpmError::
-                        InternalMatchingState,
-                )?;
+        let choice = choices
+            .get(&mask)
+            .copied()
+            .ok_or(MwpmError::InternalMatchingState)?;
 
         match choice.kind {
-            MatchChoiceKind::Event {
-                second,
-            } => {
-                let first_event =
-                    *metric.events
-                        .get(first)
-                        .ok_or(
-                            MwpmError::
-                                MatchingIndexOutOfRange,
-                        )?;
+            MatchChoiceKind::Event { second } => {
+                let first_event = *metric
+                    .events
+                    .get(first)
+                    .ok_or(MwpmError::MatchingIndexOutOfRange)?;
 
-                let second_event =
-                    *metric.events
-                        .get(second)
-                        .ok_or(
-                            MwpmError::
-                                MatchingIndexOutOfRange,
-                        )?;
+                let second_event = *metric
+                    .events
+                    .get(second)
+                    .ok_or(MwpmError::MatchingIndexOutOfRange)?;
 
-                let weight =
-                    metric.distance(
-                        first,
-                        second,
-                    )?;
+                let weight = metric.distance(first, second)?;
 
                 if weight == INF {
-                    return Err(
-                        MwpmError::
-                            NoPerfectMatching,
-                    );
+                    return Err(MwpmError::NoPerfectMatching);
                 }
 
-                let pair =
-                    MatchingPair::new(
-                        first_event,
-                        second_event,
-                        weight,
-                    )?;
+                let pair = MatchingPair::new(first_event, second_event, weight)?;
 
-                result.push(
-                    Matching::EventPair(
-                        pair,
-                    ),
-                );
+                result.push(Matching::EventPair(pair));
 
-                mask &=
-                    !(1u64 << first);
+                mask &= !(1u64 << first);
 
-                mask &=
-                    !(1u64 << second);
+                mask &= !(1u64 << second);
             }
 
-            MatchChoiceKind::Boundary {
-                boundary,
-            } => {
-                let event =
-                    *metric.events
-                        .get(first)
-                        .ok_or(
-                            MwpmError::
-                                MatchingIndexOutOfRange,
-                        )?;
+            MatchChoiceKind::Boundary { boundary } => {
+                let event = *metric
+                    .events
+                    .get(first)
+                    .ok_or(MwpmError::MatchingIndexOutOfRange)?;
 
-                let boundary_id =
-                    *metric.boundaries
-                        .get(boundary)
-                        .ok_or(
-                            MwpmError::
-                                MatchingIndexOutOfRange,
-                        )?;
+                let boundary_id = *metric
+                    .boundaries
+                    .get(boundary)
+                    .ok_or(MwpmError::MatchingIndexOutOfRange)?;
 
-                let weight =
-                    metric.boundary_distance(
-                        first,
-                        boundary,
-                    )?;
+                let weight = metric.boundary_distance(first, boundary)?;
 
                 if weight == INF {
-                    return Err(
-                        MwpmError::
-                            NoPerfectMatching,
-                    );
+                    return Err(MwpmError::NoPerfectMatching);
                 }
 
-                result.push(
-                    Matching::BoundaryPair(
-                        BoundaryMatching::new(
-                            event,
-                            boundary_id,
-                            weight,
-                        ),
-                    ),
-                );
+                result.push(Matching::BoundaryPair(BoundaryMatching::new(
+                    event,
+                    boundary_id,
+                    weight,
+                )));
 
-                mask &=
-                    !(1u64 << first);
+                mask &= !(1u64 << first);
             }
         }
     }
 
-    result.sort_by(
-        matching_cmp,
-    );
+    result.sort_by(matching_cmp);
 
     Ok(result)
 }
@@ -2345,14 +1613,8 @@ fn solve_exact_mwpm(
 fn solve_mask(
     metric: &ShortestPathMetric,
     mask: u64,
-    memo: &mut BTreeMap<
-        u64,
-        u64,
-    >,
-    choices: &mut BTreeMap<
-        u64,
-        MatchChoice,
-    >,
+    memo: &mut BTreeMap<u64, u64>,
+    choices: &mut BTreeMap<u64, MatchChoice>,
     budget: &mut WorkBudget<'_>,
 ) -> Result<u64, MwpmError> {
     budget.poll()?;
@@ -2361,100 +1623,57 @@ fn solve_mask(
         return Ok(0);
     }
 
-    if let Some(&value) =
-        memo.get(&mask)
-    {
+    if let Some(&value) = memo.get(&mask) {
         return Ok(value);
     }
 
-    let first =
-        first_set_bit(mask)
-            .ok_or(
-                MwpmError::
-                    InternalMatchingState,
-            )?;
+    let first = first_set_bit(mask).ok_or(MwpmError::InternalMatchingState)?;
 
-    let without_first =
-        mask & !(1u64 << first);
+    let without_first = mask & !(1u64 << first);
 
-    let mut best =
-        INF;
+    let mut best = INF;
 
-    let mut best_choice =
-        None;
+    let mut best_choice = None;
 
     /*
      * Event/event choices.
      */
-    let mut remaining =
-        without_first;
+    let mut remaining = without_first;
 
     while remaining != 0 {
         budget.charge(1)?;
 
-        let second =
-            first_set_bit(
-                remaining,
-            )
-            .ok_or(
-                MwpmError::
-                    InternalMatchingState,
-            )?;
+        let second = first_set_bit(remaining).ok_or(MwpmError::InternalMatchingState)?;
 
-        let weight =
-            metric.distance(
-                first,
-                second,
-            )?;
+        let weight = metric.distance(first, second)?;
 
         if weight != INF {
-            let remainder =
-                solve_mask(
-                    metric,
-                    without_first
-                        & !(1u64 << second),
-                    memo,
-                    choices,
-                    budget,
-                )?;
+            let remainder = solve_mask(
+                metric,
+                without_first & !(1u64 << second),
+                memo,
+                choices,
+                budget,
+            )?;
 
             if remainder != INF {
-                let total =
-                    weight
-                        .checked_add(
-                            remainder,
-                        )
-                        .ok_or(
-                            MwpmError::
-                                ArithmeticOverflow,
-                        )?;
+                let total = weight
+                    .checked_add(remainder)
+                    .ok_or(MwpmError::ArithmeticOverflow)?;
 
-                let candidate =
-                    MatchChoice {
-                        kind:
-                            MatchChoiceKind::
-                                Event {
-                                    second,
-                                },
-                    };
+                let candidate = MatchChoice {
+                    kind: MatchChoiceKind::Event { second },
+                };
 
-                if is_better_choice(
-                    total,
-                    candidate,
-                    best,
-                    best_choice,
-                ) {
-                    best =
-                        total;
+                if is_better_choice(total, candidate, best, best_choice) {
+                    best = total;
 
-                    best_choice =
-                        Some(candidate);
+                    best_choice = Some(candidate);
                 }
             }
         }
 
-        remaining &=
-            !(1u64 << second);
+        remaining &= !(1u64 << second);
     }
 
     /*
@@ -2462,81 +1681,43 @@ fn solve_mask(
      *
      * The same boundary can legally be selected by multiple events.
      */
-    for boundary_index
-        in 0..metric.boundaries.len()
-    {
+    for boundary_index in 0..metric.boundaries.len() {
         budget.charge(1)?;
 
-        let weight =
-            metric.boundary_distance(
-                first,
-                boundary_index,
-            )?;
+        let weight = metric.boundary_distance(first, boundary_index)?;
 
         if weight == INF {
             continue;
         }
 
-        let remainder =
-            solve_mask(
-                metric,
-                without_first,
-                memo,
-                choices,
-                budget,
-            )?;
+        let remainder = solve_mask(metric, without_first, memo, choices, budget)?;
 
         if remainder == INF {
             continue;
         }
 
-        let total =
-            weight
-                .checked_add(
-                    remainder,
-                )
-                .ok_or(
-                    MwpmError::
-                        ArithmeticOverflow,
-                )?;
+        let total = weight
+            .checked_add(remainder)
+            .ok_or(MwpmError::ArithmeticOverflow)?;
 
-        let candidate =
-            MatchChoice {
-                kind:
-                    MatchChoiceKind::
-                        Boundary {
-                            boundary:
-                                boundary_index,
-                        },
-            };
+        let candidate = MatchChoice {
+            kind: MatchChoiceKind::Boundary {
+                boundary: boundary_index,
+            },
+        };
 
-        if is_better_choice(
-            total,
-            candidate,
-            best,
-            best_choice,
-        ) {
-            best =
-                total;
+        if is_better_choice(total, candidate, best, best_choice) {
+            best = total;
 
-            best_choice =
-                Some(candidate);
+            best_choice = Some(candidate);
         }
     }
 
-    if let Some(choice) =
-        best_choice
-    {
-        choices.insert(
-            mask,
-            choice,
-        );
+    if let Some(choice) = best_choice {
+        choices.insert(mask, choice);
     }
 
-    memo.insert(
-        mask,
-        best,
-    );
+    memo.insert(mask, best);
 
     Ok(best)
 }
@@ -2555,47 +1736,30 @@ fn is_better_choice(
         return false;
     }
 
-    match (
-        candidate.kind,
-        current_choice,
-    ) {
+    match (candidate.kind, current_choice) {
         (
             MatchChoiceKind::Event {
-                second:
-                    candidate_second,
+                second: candidate_second,
             },
-            Some(
-                MatchChoice {
-                    kind:
-                        MatchChoiceKind::Event {
-                            second:
-                                current_second,
-                        },
-                },
-            ),
-        ) => {
-            candidate_second
-                < current_second
-        }
+            Some(MatchChoice {
+                kind:
+                    MatchChoiceKind::Event {
+                        second: current_second,
+                    },
+            }),
+        ) => candidate_second < current_second,
 
         (
             MatchChoiceKind::Boundary {
-                boundary:
-                    candidate_boundary,
+                boundary: candidate_boundary,
             },
-            Some(
-                MatchChoice {
-                    kind:
-                        MatchChoiceKind::Boundary {
-                            boundary:
-                                current_boundary,
-                        },
-                },
-            ),
-        ) => {
-            candidate_boundary
-                < current_boundary
-        }
+            Some(MatchChoice {
+                kind:
+                    MatchChoiceKind::Boundary {
+                        boundary: current_boundary,
+                    },
+            }),
+        ) => candidate_boundary < current_boundary,
 
         /*
          * Prefer event/event on an equal metric cost.
@@ -2605,14 +1769,9 @@ fn is_better_choice(
          */
         (
             MatchChoiceKind::Event { .. },
-            Some(
-                MatchChoice {
-                    kind:
-                        MatchChoiceKind::Boundary {
-                            ..
-                        },
-                },
-            ),
+            Some(MatchChoice {
+                kind: MatchChoiceKind::Boundary { .. },
+            }),
         ) => true,
 
         /*
@@ -2624,51 +1783,23 @@ fn is_better_choice(
     }
 }
 
-fn matching_cmp(
-    first: &Matching,
-    second: &Matching,
-) -> Ordering {
-    matching_sort_key(first)
-        .cmp(
-            &matching_sort_key(second),
-        )
+fn matching_cmp(first: &Matching, second: &Matching) -> Ordering {
+    matching_sort_key(first).cmp(&matching_sort_key(second))
 }
 
-fn matching_sort_key(
-    matching: &Matching,
-) -> (u8, usize, usize) {
+fn matching_sort_key(matching: &Matching) -> (u8, usize, usize) {
     match matching {
-        Matching::EventPair(pair) => (
-            0,
-            pair.first()
-                .node()
-                .index(),
-            pair.second()
-                .node()
-                .index(),
-        ),
+        Matching::EventPair(pair) => (0, pair.first().node().index(), pair.second().node().index()),
 
-        Matching::BoundaryPair(pair) => (
-            1,
-            pair.event()
-                .node()
-                .index(),
-            pair.boundary()
-                .index(),
-        ),
+        Matching::BoundaryPair(pair) => (1, pair.event().node().index(), pair.boundary().index()),
     }
 }
 
-fn first_set_bit(
-    mask: u64,
-) -> Option<usize> {
+fn first_set_bit(mask: u64) -> Option<usize> {
     if mask == 0 {
         None
     } else {
-        Some(
-            mask.trailing_zeros()
-                as usize,
-        )
+        Some(mask.trailing_zeros() as usize)
     }
 }
 
@@ -2683,120 +1814,58 @@ fn materialize_result(
     limits: EffectiveLimits,
     budget: &mut WorkBudget<'_>,
 ) -> Result<MwpmResult, MwpmError> {
-    let mut total_weight =
-        0u64;
+    let mut total_weight = 0u64;
 
-    let mut total_path_edges =
-        0usize;
+    let mut total_path_edges = 0usize;
 
-    let mut paths =
-        Vec::with_capacity(
-            matchings.len(),
-        );
+    let mut paths = Vec::with_capacity(matchings.len());
 
     for matching in &matchings {
         budget.poll()?;
 
-        total_weight =
-            total_weight
-                .checked_add(
-                    matching.weight(),
-                )
-                .ok_or(
-                    MwpmError::
-                        ArithmeticOverflow,
-                )?;
+        total_weight = total_weight
+            .checked_add(matching.weight())
+            .ok_or(MwpmError::ArithmeticOverflow)?;
 
-        let edges =
-            match matching {
-                Matching::EventPair(
-                    pair,
-                ) => {
-                    metric
-                        .path(
-                            pair.first(),
-                            pair.second(),
-                        )
-                        .ok_or(
-                            MwpmError::
-                                UnreachablePair {
-                                    first:
-                                        pair.first()
-                                            .node(),
-                                    second:
-                                        pair.second()
-                                            .node(),
-                                },
-                        )?
-                }
+        let edges = match matching {
+            Matching::EventPair(pair) => {
+                metric
+                    .path(pair.first(), pair.second())
+                    .ok_or(MwpmError::UnreachablePair {
+                        first: pair.first().node(),
+                        second: pair.second().node(),
+                    })?
+            }
 
-                Matching::BoundaryPair(
-                    pair,
-                ) => {
-                    metric
-                        .boundary_path(
-                            pair.event(),
-                            pair.boundary(),
-                        )
-                        .ok_or(
-                            MwpmError::
-                                UnreachableBoundary {
-                                    event:
-                                        pair.event()
-                                            .node(),
-                                    boundary:
-                                        pair.boundary(),
-                                },
-                        )?
-                }
-            };
+            Matching::BoundaryPair(pair) => metric
+                .boundary_path(pair.event(), pair.boundary())
+                .ok_or(MwpmError::UnreachableBoundary {
+                    event: pair.event().node(),
+                    boundary: pair.boundary(),
+                })?,
+        };
 
-        total_path_edges =
-            total_path_edges
-                .checked_add(
-                    edges.len(),
-                )
-                .ok_or(
-                    MwpmError::
-                        ArithmeticOverflow,
-                )?;
+        total_path_edges = total_path_edges
+            .checked_add(edges.len())
+            .ok_or(MwpmError::ArithmeticOverflow)?;
 
-        if total_path_edges
-            > limits.max_path_edges
-        {
-            return Err(
-                MwpmError::
-                    CorrectionPathTooLong {
-                        requested:
-                            total_path_edges,
-                        limit:
-                            limits.max_path_edges,
-                    },
-            );
+        if total_path_edges > limits.max_path_edges {
+            return Err(MwpmError::CorrectionPathTooLong {
+                requested: total_path_edges,
+                limit: limits.max_path_edges,
+            });
         }
 
-        paths.push(
-            CorrectionPath::new(
-                *matching,
-                edges.to_vec(),
-                limits.max_path_edges,
-            )?,
-        );
+        paths.push(CorrectionPath::new(
+            *matching,
+            edges.to_vec(),
+            limits.max_path_edges,
+        )?);
 
-        budget.charge(
-            u64::try_from(
-                edges.len(),
-            )
-            .map_err(|_| {
-                MwpmError::
-                    ArithmeticOverflow
-            })?,
-        )?;
+        budget.charge(u64::try_from(edges.len()).map_err(|_| MwpmError::ArithmeticOverflow)?)?;
     }
 
-    graph
-        .validate()
-        .map_err(MwpmError::Graph)?;
+    graph.validate().map_err(MwpmError::Graph)?;
 
     MwpmResult::new(
         matchings,
@@ -2812,10 +1881,7 @@ fn materialize_result(
 /* Helpers                                                                    */
 /* ========================================================================== */
 
-fn canonical_node_pair(
-    first: NodeId,
-    second: NodeId,
-) -> (NodeId, NodeId) {
+fn canonical_node_pair(first: NodeId, second: NodeId) -> (NodeId, NodeId) {
     if first <= second {
         (first, second)
     } else {
@@ -2828,22 +1894,13 @@ fn canonical_node_pair(
 /* ========================================================================== */
 
 /// Errors produced by exact MWPM.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MwpmError {
     /// Decoding graph validation failed.
-    Graph(
-        super::decoding_graph::DecodingGraphError,
-    ),
+    Graph(super::decoding_graph::DecodingGraphError),
 
     /// Canonical QEC limit policy rejected the operation.
-    Limit(
-        super::limits::LimitError,
-    ),
+    Limit(super::limits::LimitError),
 
     /// Cooperative cancellation.
     Cancellation(QecError),
@@ -2856,27 +1913,16 @@ pub enum MwpmError {
     },
 
     /// Estimated exact-solver memory exceeds policy.
-    MemoryLimit {
-        requested: usize,
-        limit: u64,
-    },
+    MemoryLimit { requested: usize, limit: u64 },
 
     /// Exact-solver work exceeds policy.
-    WorkLimitExceeded {
-        requested: u64,
-        limit: u64,
-    },
+    WorkLimitExceeded { requested: u64, limit: u64 },
 
     /// Decoder execution exceeded its configured time budget.
-    TimeLimitExceeded {
-        limit_ns: u64,
-    },
+    TimeLimitExceeded { limit_ns: u64 },
 
     /// Exact MWPM's event-mask representation cannot represent the request.
-    ExactRepresentationLimit {
-        events: usize,
-        maximum: usize,
-    },
+    ExactRepresentationLimit { events: usize, maximum: usize },
 
     /// Integer arithmetic overflowed.
     ArithmeticOverflow,
@@ -2900,16 +1946,10 @@ pub enum MwpmError {
     PathCycle,
 
     /// A required pair was unreachable.
-    UnreachablePair {
-        first: NodeId,
-        second: NodeId,
-    },
+    UnreachablePair { first: NodeId, second: NodeId },
 
     /// A required boundary was unreachable.
-    UnreachableBoundary {
-        event: NodeId,
-        boundary: BoundaryId,
-    },
+    UnreachableBoundary { event: NodeId, boundary: BoundaryId },
 
     /// A required graph endpoint was unreachable.
     UnreachableEndpoint {
@@ -2924,9 +1964,7 @@ pub enum MwpmError {
     },
 
     /// A pair attempted to match an event to itself.
-    SelfMatch {
-        event: MatchingEvent,
-    },
+    SelfMatch { event: MatchingEvent },
 
     /// A matching pair was not canonical.
     NonCanonicalPair,
@@ -2938,10 +1976,7 @@ pub enum MwpmError {
     NoPerfectMatching,
 
     /// Materialized correction path exceeds policy.
-    CorrectionPathTooLong {
-        requested: usize,
-        limit: usize,
-    },
+    CorrectionPathTooLong { requested: usize, limit: usize },
 
     /// Invalid algorithm preference.
     InvalidConfiguration,
@@ -2950,313 +1985,195 @@ pub enum MwpmError {
 impl MwpmError {
     /// Converts the local error to the canonical QEC error boundary.
     #[must_use]
-    pub fn into_qec_error(
-        self,
-    ) -> QecError {
+    pub fn into_qec_error(self) -> QecError {
         match self {
-            Self::Graph(error) => {
-                QecError::invalid_graph(
-                    error.to_string(),
-                )
-            }
+            Self::Graph(error) => QecError::invalid_graph(error.to_string()),
 
             Self::Limit(error) => {
-                QecError::resource_limit(
-                    ResourceKind::Custom,
-                    0,
-                    0,
-                    error.to_string(),
-                )
+                QecError::resource_limit(ResourceKind::Custom, 0, 0, error.to_string())
             }
 
-            Self::Cancellation(error) => {
-                error
-            }
+            Self::Cancellation(error) => error,
 
             Self::ResourceLimit {
                 kind,
                 requested,
                 limit,
-            } => {
-                QecError::resource_limit(
-                    kind,
-                    requested as u128,
-                    limit as u128,
-                    format!(
-                        "MWPM resource limit exceeded: \
+            } => QecError::resource_limit(
+                kind,
+                requested as u128,
+                limit as u128,
+                format!(
+                    "MWPM resource limit exceeded: \
                          requested {requested}, limit {limit}"
-                    ),
-                )
-            }
+                ),
+            ),
 
-            Self::MemoryLimit {
-                requested,
+            Self::MemoryLimit { requested, limit } => QecError::memory_limit(
+                u64::try_from(requested).unwrap_or(u64::MAX),
                 limit,
-            } => {
-                QecError::memory_limit(
-                    u64::try_from(
-                        requested,
-                    )
-                    .unwrap_or(
-                        u64::MAX,
-                    ),
-                    limit,
-                    format!(
-                        "MWPM exact-solver memory \
+                format!(
+                    "MWPM exact-solver memory \
                          estimate {requested} bytes \
                          exceeds limit {limit} bytes"
-                    ),
-                )
-            }
+                ),
+            ),
 
-            Self::WorkLimitExceeded {
-                requested,
-                limit,
-            } => {
-                QecError::resource_limit(
-                    ResourceKind::
-                        DecoderIterations,
-                    u128::from(
-                        requested,
-                    ),
-                    u128::from(
-                        limit,
-                    ),
-                    format!(
-                        "MWPM exact-solver work \
+            Self::WorkLimitExceeded { requested, limit } => QecError::resource_limit(
+                ResourceKind::DecoderIterations,
+                u128::from(requested),
+                u128::from(limit),
+                format!(
+                    "MWPM exact-solver work \
                          estimate {requested} exceeds \
                          decoder-iteration budget {limit}"
-                    ),
-                )
-            }
+                ),
+            ),
 
-            Self::TimeLimitExceeded {
-                limit_ns,
-            } => {
-                QecError::resource_limit(
-                    ResourceKind::
-                        DecoderTimeNs,
-                    u128::from(
-                        limit_ns,
-                    )
-                    .saturating_add(1),
-                    u128::from(
-                        limit_ns,
-                    ),
-                    format!(
-                        "MWPM exceeded decoder time \
+            Self::TimeLimitExceeded { limit_ns } => QecError::resource_limit(
+                ResourceKind::DecoderTimeNs,
+                u128::from(limit_ns).saturating_add(1),
+                u128::from(limit_ns),
+                format!(
+                    "MWPM exceeded decoder time \
                          limit of {limit_ns} ns"
-                    ),
-                )
-            }
+                ),
+            ),
 
-            Self::ExactRepresentationLimit {
-                events,
-                maximum,
-            } => {
-                QecError::unsupported(
-                    "mwpm_exact_representation",
-                    format!(
-                        "exact MWPM represents at most \
+            Self::ExactRepresentationLimit { events, maximum } => QecError::unsupported(
+                "mwpm_exact_representation",
+                format!(
+                    "exact MWPM represents at most \
                          {maximum} active events; \
                          requested {events}; use a \
                          scalable MWPM implementation"
-                    ),
-                )
-            }
+                ),
+            ),
 
-            Self::ArithmeticOverflow => {
-                QecError::numerical_failure(
-                    super::errors::
-                        NumericalOperation::
-                            Accumulation,
-                    "MWPM checked arithmetic overflow",
-                )
-            }
+            Self::ArithmeticOverflow => QecError::numerical_failure(
+                super::errors::NumericalOperation::Accumulation,
+                "MWPM checked arithmetic overflow",
+            ),
 
-            Self::MemoryEstimateOverflow => {
-                QecError::numerical_failure(
-                    super::errors::
-                        NumericalOperation::
-                            IntegerConversion,
-                    "MWPM memory estimation overflow",
-                )
-            }
+            Self::MemoryEstimateOverflow => QecError::numerical_failure(
+                super::errors::NumericalOperation::IntegerConversion,
+                "MWPM memory estimation overflow",
+            ),
 
-            Self::InvalidGraphEndpoint => {
-                QecError::invalid_graph(
-                    "MWPM encountered an invalid \
+            Self::InvalidGraphEndpoint => QecError::invalid_graph(
+                "MWPM encountered an invalid \
                      graph endpoint",
-                )
-            }
+            ),
 
-            Self::InternalDistanceState => {
-                QecError::invariant(
-                    "mwpm_distance_state",
-                    "MWPM shortest-path state \
+            Self::InternalDistanceState => QecError::invariant(
+                "mwpm_distance_state",
+                "MWPM shortest-path state \
                      became inconsistent",
-                )
-            }
+            ),
 
-            Self::InternalMatchingState => {
-                QecError::invariant(
-                    "mwpm_matching_state",
-                    "MWPM dynamic-programming \
+            Self::InternalMatchingState => QecError::invariant(
+                "mwpm_matching_state",
+                "MWPM dynamic-programming \
                      state became inconsistent",
-                )
-            }
+            ),
 
-            Self::InternalResultMismatch => {
-                QecError::invariant(
-                    "mwpm_result",
-                    "MWPM produced different \
+            Self::InternalResultMismatch => QecError::invariant(
+                "mwpm_result",
+                "MWPM produced different \
                      numbers of matches and paths",
-                )
-            }
+            ),
 
-            Self::PathCycle => {
-                QecError::invariant(
-                    "mwpm_path",
-                    "MWPM path reconstruction \
+            Self::PathCycle => QecError::invariant(
+                "mwpm_path",
+                "MWPM path reconstruction \
                      encountered a cycle",
-                )
-            }
+            ),
 
-            Self::UnreachablePair {
-                first,
-                second,
-            } => {
-                QecError::decoder_failure(
-                    DecoderKind::Mwpm,
-                    format!(
-                        "no correction path exists \
+            Self::UnreachablePair { first, second } => QecError::decoder_failure(
+                DecoderKind::Mwpm,
+                format!(
+                    "no correction path exists \
                          between {first} and {second}"
-                    ),
-                )
-            }
+                ),
+            ),
 
-            Self::UnreachableBoundary {
-                event,
-                boundary,
-            } => {
-                QecError::decoder_failure(
-                    DecoderKind::Mwpm,
-                    format!(
-                        "no correction path exists \
+            Self::UnreachableBoundary { event, boundary } => QecError::decoder_failure(
+                DecoderKind::Mwpm,
+                format!(
+                    "no correction path exists \
                          from {event} to boundary \
                          {boundary}"
-                    ),
-                )
-            }
+                ),
+            ),
 
-            Self::UnreachableEndpoint {
-                source,
-                target,
-            } => {
-                QecError::decoder_failure(
-                    DecoderKind::Mwpm,
-                    format!(
-                        "no path exists from \
+            Self::UnreachableEndpoint { source, target } => QecError::decoder_failure(
+                DecoderKind::Mwpm,
+                format!(
+                    "no path exists from \
                          {source:?} to {target:?}"
-                    ),
-                )
-            }
+                ),
+            ),
 
-            Self::PathEdgeMissing {
-                first,
-                second,
-            } => {
-                QecError::invariant(
-                    "mwpm_predecessor_edge",
-                    format!(
-                        "predecessor edge missing \
+            Self::PathEdgeMissing { first, second } => QecError::invariant(
+                "mwpm_predecessor_edge",
+                format!(
+                    "predecessor edge missing \
                          between {first:?} and \
                          {second:?}"
-                    ),
-                )
-            }
+                ),
+            ),
 
-            Self::SelfMatch { event } => {
-                QecError::invalid_graph(
-                    format!(
-                        "MWPM attempted to self-match \
+            Self::SelfMatch { event } => QecError::invalid_graph(format!(
+                "MWPM attempted to self-match \
                          {event}"
-                    ),
-                )
-            }
+            )),
 
             Self::NonCanonicalPair => {
-                QecError::invalid_input(
-                    "MWPM pair is not canonically ordered",
-                )
+                QecError::invalid_input("MWPM pair is not canonically ordered")
             }
 
-            Self::MatchingIndexOutOfRange => {
-                QecError::invariant(
-                    "mwpm_matching_index",
-                    "MWPM referenced an event \
+            Self::MatchingIndexOutOfRange => QecError::invariant(
+                "mwpm_matching_index",
+                "MWPM referenced an event \
                      outside its metric closure",
-                )
-            }
+            ),
 
-            Self::NoPerfectMatching => {
-                QecError::decoder_failure(
-                    DecoderKind::Mwpm,
-                    "no valid MWPM solution exists \
+            Self::NoPerfectMatching => QecError::decoder_failure(
+                DecoderKind::Mwpm,
+                "no valid MWPM solution exists \
                      for the supplied graph",
-                )
-            }
+            ),
 
-            Self::CorrectionPathTooLong {
-                requested,
-                limit,
-            } => {
-                QecError::resource_limit(
-                    ResourceKind::GraphEdges,
-                    requested as u128,
-                    limit as u128,
-                    format!(
-                        "MWPM correction path contains \
+            Self::CorrectionPathTooLong { requested, limit } => QecError::resource_limit(
+                ResourceKind::GraphEdges,
+                requested as u128,
+                limit as u128,
+                format!(
+                    "MWPM correction path contains \
                          {requested} edges, limit {limit}"
-                    ),
-                )
-            }
+                ),
+            ),
 
             Self::InvalidConfiguration => {
-                QecError::unsupported(
-                    "mwpm_configuration",
-                    "invalid MWPM algorithm configuration",
-                )
+                QecError::unsupported("mwpm_configuration", "invalid MWPM algorithm configuration")
             }
         }
     }
 }
 
 impl fmt::Display for MwpmError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Graph(error) => {
-                write!(
-                    formatter,
-                    "decoding graph validation failed: {error}"
-                )
+                write!(formatter, "decoding graph validation failed: {error}")
             }
 
             Self::Limit(error) => {
-                write!(
-                    formatter,
-                    "QEC resource policy rejected MWPM: {error}"
-                )
+                write!(formatter, "QEC resource policy rejected MWPM: {error}")
             }
 
             Self::Cancellation(error) => {
-                write!(
-                    formatter,
-                    "MWPM cancelled: {error}"
-                )
+                write!(formatter, "MWPM cancelled: {error}")
             }
 
             Self::ResourceLimit {
@@ -3271,10 +2188,7 @@ impl fmt::Display for MwpmError {
                 )
             }
 
-            Self::MemoryLimit {
-                requested,
-                limit,
-            } => {
+            Self::MemoryLimit { requested, limit } => {
                 write!(
                     formatter,
                     "MWPM memory limit exceeded: \
@@ -3282,10 +2196,7 @@ impl fmt::Display for MwpmError {
                 )
             }
 
-            Self::WorkLimitExceeded {
-                requested,
-                limit,
-            } => {
+            Self::WorkLimitExceeded { requested, limit } => {
                 write!(
                     formatter,
                     "MWPM work estimate exceeded: \
@@ -3293,9 +2204,7 @@ impl fmt::Display for MwpmError {
                 )
             }
 
-            Self::TimeLimitExceeded {
-                limit_ns,
-            } => {
+            Self::TimeLimitExceeded { limit_ns } => {
                 write!(
                     formatter,
                     "MWPM decoder time limit \
@@ -3303,10 +2212,7 @@ impl fmt::Display for MwpmError {
                 )
             }
 
-            Self::ExactRepresentationLimit {
-                events,
-                maximum,
-            } => {
+            Self::ExactRepresentationLimit { events, maximum } => {
                 write!(
                     formatter,
                     "exact MWPM supports at most \
@@ -3316,57 +2222,36 @@ impl fmt::Display for MwpmError {
                 )
             }
 
-            Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "MWPM arithmetic overflow",
-                )
-            }
+            Self::ArithmeticOverflow => formatter.write_str("MWPM arithmetic overflow"),
 
-            Self::MemoryEstimateOverflow => {
-                formatter.write_str(
-                    "MWPM memory-estimation overflow",
-                )
-            }
+            Self::MemoryEstimateOverflow => formatter.write_str("MWPM memory-estimation overflow"),
 
-            Self::InvalidGraphEndpoint => {
-                formatter.write_str(
-                    "MWPM encountered an invalid \
+            Self::InvalidGraphEndpoint => formatter.write_str(
+                "MWPM encountered an invalid \
                      graph endpoint",
-                )
-            }
+            ),
 
-            Self::InternalDistanceState => {
-                formatter.write_str(
-                    "MWPM shortest-path state \
+            Self::InternalDistanceState => formatter.write_str(
+                "MWPM shortest-path state \
                      became inconsistent",
-                )
-            }
+            ),
 
-            Self::InternalMatchingState => {
-                formatter.write_str(
-                    "MWPM matching state \
+            Self::InternalMatchingState => formatter.write_str(
+                "MWPM matching state \
                      became inconsistent",
-                )
-            }
+            ),
 
-            Self::InternalResultMismatch => {
-                formatter.write_str(
-                    "MWPM result contains inconsistent \
+            Self::InternalResultMismatch => formatter.write_str(
+                "MWPM result contains inconsistent \
                      match/path counts",
-                )
-            }
+            ),
 
-            Self::PathCycle => {
-                formatter.write_str(
-                    "MWPM path reconstruction \
+            Self::PathCycle => formatter.write_str(
+                "MWPM path reconstruction \
                      encountered a cycle",
-                )
-            }
+            ),
 
-            Self::UnreachablePair {
-                first,
-                second,
-            } => {
+            Self::UnreachablePair { first, second } => {
                 write!(
                     formatter,
                     "no path exists between \
@@ -3374,10 +2259,7 @@ impl fmt::Display for MwpmError {
                 )
             }
 
-            Self::UnreachableBoundary {
-                event,
-                boundary,
-            } => {
+            Self::UnreachableBoundary { event, boundary } => {
                 write!(
                     formatter,
                     "no path exists from {event} \
@@ -3385,10 +2267,7 @@ impl fmt::Display for MwpmError {
                 )
             }
 
-            Self::UnreachableEndpoint {
-                source,
-                target,
-            } => {
+            Self::UnreachableEndpoint { source, target } => {
                 write!(
                     formatter,
                     "no path exists from \
@@ -3396,10 +2275,7 @@ impl fmt::Display for MwpmError {
                 )
             }
 
-            Self::PathEdgeMissing {
-                first,
-                second,
-            } => {
+            Self::PathEdgeMissing { first, second } => {
                 write!(
                     formatter,
                     "predecessor edge missing \
@@ -3408,35 +2284,19 @@ impl fmt::Display for MwpmError {
             }
 
             Self::SelfMatch { event } => {
-                write!(
-                    formatter,
-                    "MWPM cannot self-match {event}"
-                )
+                write!(formatter, "MWPM cannot self-match {event}")
             }
 
-            Self::NonCanonicalPair => {
-                formatter.write_str(
-                    "MWPM pair is not in canonical order",
-                )
-            }
+            Self::NonCanonicalPair => formatter.write_str("MWPM pair is not in canonical order"),
 
-            Self::MatchingIndexOutOfRange => {
-                formatter.write_str(
-                    "MWPM matching index is outside \
+            Self::MatchingIndexOutOfRange => formatter.write_str(
+                "MWPM matching index is outside \
                      the active metric closure",
-                )
-            }
+            ),
 
-            Self::NoPerfectMatching => {
-                formatter.write_str(
-                    "no valid MWPM solution exists",
-                )
-            }
+            Self::NoPerfectMatching => formatter.write_str("no valid MWPM solution exists"),
 
-            Self::CorrectionPathTooLong {
-                requested,
-                limit,
-            } => {
+            Self::CorrectionPathTooLong { requested, limit } => {
                 write!(
                     formatter,
                     "correction path has {requested} \
@@ -3444,11 +2304,7 @@ impl fmt::Display for MwpmError {
                 )
             }
 
-            Self::InvalidConfiguration => {
-                formatter.write_str(
-                    "invalid MWPM configuration",
-                )
-            }
+            Self::InvalidConfiguration => formatter.write_str("invalid MWPM configuration"),
         }
     }
 }
@@ -3456,9 +2312,7 @@ impl fmt::Display for MwpmError {
 impl std::error::Error for MwpmError {}
 
 impl From<MwpmError> for QecError {
-    fn from(
-        error: MwpmError,
-    ) -> Self {
+    fn from(error: MwpmError) -> Self {
         error.into_qec_error()
     }
 }
@@ -3468,14 +2322,10 @@ impl From<MwpmError> for QecError {
 /* ========================================================================== */
 
 /// Decodes a graph with the production exact MWPM decoder.
-pub fn decode(
-    graph: &DecodingGraph,
-) -> QecResult<MwpmResult> {
+pub fn decode(graph: &DecodingGraph) -> QecResult<MwpmResult> {
     MwpmDecoder::new()
         .decode_graph(graph)
-        .map_err(
-            MwpmError::into_qec_error,
-        )
+        .map_err(MwpmError::into_qec_error)
 }
 
 /// Decodes a graph with explicit limits and cancellation.
@@ -3485,14 +2335,8 @@ pub fn decode_with_context(
     cancellation: &CancellationToken,
 ) -> QecResult<MwpmResult> {
     MwpmDecoder::new()
-        .decode_graph_with_context(
-            graph,
-            limits,
-            cancellation,
-        )
-        .map_err(
-            MwpmError::into_qec_error,
-        )
+        .decode_graph_with_context(graph, limits, cancellation)
+        .map_err(MwpmError::into_qec_error)
 }
 
 /* ========================================================================== */
@@ -3504,95 +2348,45 @@ mod tests {
     use super::*;
 
     use super::super::decoding_graph::{
-        EdgeKind,
-        EdgeWeight,
-        SpatialCoordinate,
-        SpaceTimeCoordinate,
+        EdgeKind, EdgeWeight, SpaceTimeCoordinate, SpatialCoordinate,
     };
 
-    use super::super::syndrome::{
-        MeasurementConfidence,
-        MeasurementRound,
-        StabilizerId,
-    };
+    use super::super::syndrome::{MeasurementConfidence, MeasurementRound, StabilizerId};
 
-    fn coordinate(
-        x: i64,
-    ) -> SpaceTimeCoordinate {
+    fn coordinate(x: i64) -> SpaceTimeCoordinate {
         SpaceTimeCoordinate::new(
-            SpatialCoordinate::xy(
-                x,
-                0,
-            )
-            .expect(
-                "valid test coordinate",
-            ),
-            MeasurementRound::new(
-                0,
-            )
-            .expect(
-                "valid test round",
-            ),
+            SpatialCoordinate::xy(x, 0).expect("valid test coordinate"),
+            MeasurementRound::new(0).expect("valid test round"),
         )
-        .expect(
-            "valid space-time coordinate",
-        )
+        .expect("valid space-time coordinate")
     }
 
-    fn graph_with_line(
-        count: usize,
-    ) -> DecodingGraph {
-        let mut graph =
-            DecodingGraph::new();
+    fn graph_with_line(count: usize) -> DecodingGraph {
+        let mut graph = DecodingGraph::new();
 
-        let mut nodes =
-            Vec::with_capacity(
-                count,
-            );
+        let mut nodes = Vec::with_capacity(count);
 
         for index in 0..count {
-            let node =
-                graph
-                    .add_detection_node(
-                        coordinate(
-                            index as i64,
-                        ),
-                        StabilizerId::new(
-                            index,
-                        ),
-                        MeasurementConfidence::certain(),
-                    )
-                    .expect(
-                        "valid test node",
-                    );
+            let node = graph
+                .add_detection_node(
+                    coordinate(index as i64),
+                    StabilizerId::new(index),
+                    MeasurementConfidence::certain(),
+                )
+                .expect("valid test node");
 
             nodes.push(node);
         }
 
-        for index in
-            0..count.saturating_sub(1)
-        {
+        for index in 0..count.saturating_sub(1) {
             graph
                 .add_edge(
-                    GraphEndpoint::
-                        Detection(
-                            nodes[index],
-                        ),
-                    GraphEndpoint::
-                        Detection(
-                            nodes[index + 1],
-                        ),
-                    EdgeWeight::new(
-                        1,
-                    )
-                    .expect(
-                        "valid weight",
-                    ),
+                    GraphEndpoint::Detection(nodes[index]),
+                    GraphEndpoint::Detection(nodes[index + 1]),
+                    EdgeWeight::new(1).expect("valid weight"),
                     EdgeKind::Spatial,
                 )
-                .expect(
-                    "valid edge",
-                );
+                .expect("valid edge");
         }
 
         graph
@@ -3600,289 +2394,146 @@ mod tests {
 
     #[test]
     fn empty_graph_is_trivial() {
-        let graph =
-            DecodingGraph::new();
+        let graph = DecodingGraph::new();
 
-        let result =
-            MwpmDecoder::new()
-                .decode_graph(
-                    &graph,
-                )
-                .expect(
-                    "empty graph",
-                );
+        let result = MwpmDecoder::new()
+            .decode_graph(&graph)
+            .expect("empty graph");
 
-        assert!(
-            result.is_trivial()
-        );
+        assert!(result.is_trivial());
 
-        assert_eq!(
-            result.pair_count(),
-            0
-        );
+        assert_eq!(result.pair_count(), 0);
 
-        assert_eq!(
-            result.total_weight(),
-            0
-        );
+        assert_eq!(result.total_weight(), 0);
 
-        assert_eq!(
-            result.termination(),
-            MwpmTermination::EmptyInput
-        );
+        assert_eq!(result.termination(), MwpmTermination::EmptyInput);
     }
 
     #[test]
     fn two_events_are_matched() {
-        let graph =
-            graph_with_line(
-                2,
-            );
+        let graph = graph_with_line(2);
 
-        let result =
-            MwpmDecoder::new()
-                .decode_graph(
-                    &graph,
-                )
-                .expect(
-                    "two-event graph",
-                );
+        let result = MwpmDecoder::new()
+            .decode_graph(&graph)
+            .expect("two-event graph");
 
-        assert_eq!(
-            result.pair_count(),
-            1
-        );
+        assert_eq!(result.pair_count(), 1);
 
-        assert_eq!(
-            result.total_weight(),
-            1
-        );
+        assert_eq!(result.total_weight(), 1);
 
-        let pair =
-            result
-                .pairs()
-                .first()
-                .copied()
-                .expect(
-                    "one event pair",
-                );
+        let pair = result.pairs().first().copied().expect("one event pair");
 
-        assert_eq!(
-            pair.first()
-                .node(),
-            NodeId::new(0)
-        );
+        assert_eq!(pair.first().node(), NodeId::new(0));
 
-        assert_eq!(
-            pair.second()
-                .node(),
-            NodeId::new(1)
-        );
+        assert_eq!(pair.second().node(), NodeId::new(1));
     }
 
     #[test]
     fn shortest_path_is_used() {
-        let mut graph =
-            DecodingGraph::new();
+        let mut graph = DecodingGraph::new();
 
-        let a =
-            graph
-                .add_detection_node(
-                    coordinate(0),
-                    StabilizerId::new(0),
-                    MeasurementConfidence::certain(),
-                )
-                .expect(
-                    "node a",
-                );
+        let a = graph
+            .add_detection_node(
+                coordinate(0),
+                StabilizerId::new(0),
+                MeasurementConfidence::certain(),
+            )
+            .expect("node a");
 
-        let b =
-            graph
-                .add_detection_node(
-                    coordinate(1),
-                    StabilizerId::new(1),
-                    MeasurementConfidence::certain(),
-                )
-                .expect(
-                    "node b",
-                );
+        let b = graph
+            .add_detection_node(
+                coordinate(1),
+                StabilizerId::new(1),
+                MeasurementConfidence::certain(),
+            )
+            .expect("node b");
 
-        let c =
-            graph
-                .add_detection_node(
-                    coordinate(2),
-                    StabilizerId::new(2),
-                    MeasurementConfidence::certain(),
-                )
-                .expect(
-                    "node c",
-                );
+        let c = graph
+            .add_detection_node(
+                coordinate(2),
+                StabilizerId::new(2),
+                MeasurementConfidence::certain(),
+            )
+            .expect("node c");
 
         graph
             .add_edge(
                 GraphEndpoint::Detection(a),
                 GraphEndpoint::Detection(b),
-                EdgeWeight::new(10)
-                    .expect(
-                        "weight",
-                    ),
+                EdgeWeight::new(10).expect("weight"),
                 EdgeKind::Spatial,
             )
-            .expect(
-                "edge",
-            );
+            .expect("edge");
 
         graph
             .add_edge(
                 GraphEndpoint::Detection(b),
                 GraphEndpoint::Detection(c),
-                EdgeWeight::new(1)
-                    .expect(
-                        "weight",
-                    ),
+                EdgeWeight::new(1).expect("weight"),
                 EdgeKind::Spatial,
             )
-            .expect(
-                "edge",
-            );
+            .expect("edge");
 
         graph
             .add_edge(
                 GraphEndpoint::Detection(a),
                 GraphEndpoint::Detection(c),
-                EdgeWeight::new(20)
-                    .expect(
-                        "weight",
-                    ),
+                EdgeWeight::new(20).expect("weight"),
                 EdgeKind::Spatial,
             )
-            .expect(
-                "edge",
-            );
+            .expect("edge");
 
         /*
          * Three events with no boundary cannot form a perfect matching.
          * This verifies fail-closed behavior rather than silently dropping
          * an event.
          */
-        let result =
-            MwpmDecoder::new()
-                .decode_graph(
-                    &graph,
-                );
+        let result = MwpmDecoder::new().decode_graph(&graph);
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    MwpmError::
-                        NoPerfectMatching
-                )
-            )
-        );
+        assert!(matches!(result, Err(MwpmError::NoPerfectMatching)));
     }
 
     #[test]
     fn odd_event_count_fails_without_boundary() {
-        let graph =
-            graph_with_line(
-                3,
-            );
+        let graph = graph_with_line(3);
 
-        let result =
-            MwpmDecoder::new()
-                .decode_graph(
-                    &graph,
-                );
+        let result = MwpmDecoder::new().decode_graph(&graph);
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    MwpmError::
-                        NoPerfectMatching
-                )
-            )
-        );
+        assert!(matches!(result, Err(MwpmError::NoPerfectMatching)));
     }
 
     #[test]
     fn configuration_never_allows_zero() {
-        assert!(
-            MwpmConfig::new(
-                0,
-                1,
-                1,
-                1,
-                1,
-            )
-            .is_err()
-        );
+        assert!(MwpmConfig::new(0, 1, 1, 1, 1,).is_err());
     }
 
     #[test]
     fn deterministic_result_order() {
-        let graph =
-            graph_with_line(
-                4,
-            );
+        let graph = graph_with_line(4);
 
-        let first =
-            MwpmDecoder::new()
-                .decode_graph(
-                    &graph,
-                )
-                .expect(
-                    "first decode",
-                );
+        let first = MwpmDecoder::new()
+            .decode_graph(&graph)
+            .expect("first decode");
 
-        let second =
-            MwpmDecoder::new()
-                .decode_graph(
-                    &graph,
-                )
-                .expect(
-                    "second decode",
-                );
+        let second = MwpmDecoder::new()
+            .decode_graph(&graph)
+            .expect("second decode");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn cancellation_is_checked_before_work() {
-        let graph =
-            graph_with_line(
-                2,
-            );
+        let graph = graph_with_line(2);
 
-        let cancellation =
-            CancellationToken::new();
+        let cancellation = CancellationToken::new();
 
-        cancellation
-            .cancel();
+        cancellation.cancel();
 
-        let limits =
-            graph.limits();
+        let limits = graph.limits();
 
-        let result =
-            MwpmDecoder::new()
-                .decode_graph_with_context(
-                    &graph,
-                    &limits,
-                    &cancellation,
-                );
+        let result = MwpmDecoder::new().decode_graph_with_context(&graph, &limits, &cancellation);
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    MwpmError::
-                        Cancellation(_)
-                )
-            )
-        );
+        assert!(matches!(result, Err(MwpmError::Cancellation(_))));
     }
 }

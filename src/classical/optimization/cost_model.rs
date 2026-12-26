@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -105,10 +104,7 @@ pub struct CostDimension {
 
 impl CostDimension {
     /// Creates a cost dimension with an explicit name and unit.
-    pub fn new(
-        name: impl Into<String>,
-        unit: impl Into<String>,
-    ) -> CostModelResult<Self> {
+    pub fn new(name: impl Into<String>, unit: impl Into<String>) -> CostModelResult<Self> {
         let name = name.into();
         let unit = unit.into();
 
@@ -190,11 +186,7 @@ impl CostEstimate {
     /// Creates a bounded estimate.
     ///
     /// The values must satisfy `lower <= expected <= upper`.
-    pub fn range(
-        lower: u128,
-        expected: u128,
-        upper: u128,
-    ) -> CostModelResult<Self> {
+    pub fn range(lower: u128, expected: u128, upper: u128) -> CostModelResult<Self> {
         if lower > expected || expected > upper {
             return Err(CostModelError::InvalidEstimateRange {
                 lower,
@@ -395,11 +387,7 @@ impl OptimizationCandidate {
     }
 
     /// Adds or replaces the estimate for a dimension.
-    pub fn set_estimate(
-        &mut self,
-        dimension: CostDimension,
-        estimate: CostEstimate,
-    ) {
+    pub fn set_estimate(&mut self, dimension: CostDimension, estimate: CostEstimate) {
         self.estimates.insert(dimension, estimate);
     }
 
@@ -479,21 +467,13 @@ impl CostModelPolicy {
     ///
     /// For example, a caller may set a latency budget or a memory budget.
     /// These values are operational policy, not language-level limits.
-    pub fn set_budget(
-        &mut self,
-        dimension: CostDimension,
-        maximum: u128,
-    ) {
+    pub fn set_budget(&mut self, dimension: CostDimension, maximum: u128) {
         self.budgets.insert(dimension, maximum);
     }
 
     /// Builder-style form of [`Self::set_budget`].
     #[must_use]
-    pub fn with_budget(
-        mut self,
-        dimension: CostDimension,
-        maximum: u128,
-    ) -> Self {
+    pub fn with_budget(mut self, dimension: CostDimension, maximum: u128) -> Self {
         self.set_budget(dimension, maximum);
         self
     }
@@ -723,11 +703,9 @@ pub fn select_best(
 
             match upper_bound {
                 None => {
-                    budget_rejection = Some(
-                        RejectionReason::BudgetCannotBeVerified {
-                            dimension: dimension.clone(),
-                        },
-                    );
+                    budget_rejection = Some(RejectionReason::BudgetCannotBeVerified {
+                        dimension: dimension.clone(),
+                    });
                     break;
                 }
                 Some(upper_bound) if upper_bound > *maximum => {
@@ -757,9 +735,7 @@ pub fn select_best(
             let value = candidate
                 .estimates
                 .get(dimension)
-                .and_then(|estimate| {
-                    estimate.comparison_value(policy.comparison_basis)
-                });
+                .and_then(|estimate| estimate.comparison_value(policy.comparison_basis));
 
             match value {
                 Some(value) => objective_values.push(value),
@@ -773,9 +749,7 @@ pub fn select_best(
         if let Some(dimension) = missing_objective {
             rejected.push(RejectedCandidate {
                 candidate_id: candidate.id.clone(),
-                reason: RejectionReason::MissingComparableEstimate {
-                    dimension,
-                },
+                reason: RejectionReason::MissingComparableEstimate { dimension },
             });
             continue;
         }
@@ -814,31 +788,19 @@ mod tests {
         CostDimension::new(name, unit).expect("valid dimension")
     }
 
-    fn candidate(
-        id: &str,
-        latency: u128,
-    ) -> OptimizationCandidate {
-        let mut candidate = OptimizationCandidate::new(
-            id,
-            LegalityStatus::Legal,
-            CandidateFeasibility::Feasible,
-        )
-        .expect("valid candidate");
+    fn candidate(id: &str, latency: u128) -> OptimizationCandidate {
+        let mut candidate =
+            OptimizationCandidate::new(id, LegalityStatus::Legal, CandidateFeasibility::Feasible)
+                .expect("valid candidate");
 
-        candidate.set_estimate(
-            dimension("latency", "ns"),
-            CostEstimate::exact(latency),
-        );
+        candidate.set_estimate(dimension("latency", "ns"), CostEstimate::exact(latency));
 
         candidate
     }
 
     fn latency_policy() -> CostModelPolicy {
-        CostModelPolicy::new(
-            [dimension("latency", "ns")],
-            ComparisonBasis::Expected,
-        )
-        .expect("valid policy")
+        CostModelPolicy::new([dimension("latency", "ns")], ComparisonBasis::Expected)
+            .expect("valid policy")
     }
 
     #[test]
@@ -873,11 +835,8 @@ mod tests {
         )
         .expect("valid candidate");
 
-        let report = select_best(
-            [illegal, candidate("legal", 10)],
-            &latency_policy(),
-        )
-        .expect("selection succeeds");
+        let report = select_best([illegal, candidate("legal", 10)], &latency_policy())
+            .expect("selection succeeds");
 
         assert_eq!(report.selected.as_ref().map(|c| c.id()), Some("legal"));
         assert_eq!(report.rejected.len(), 1);
@@ -892,8 +851,8 @@ mod tests {
         )
         .expect("valid candidate");
 
-        let report = select_best([unproven], &latency_policy())
-            .expect("selection report is produced");
+        let report =
+            select_best([unproven], &latency_policy()).expect("selection report is produced");
 
         assert!(report.selected.is_none());
         assert_eq!(report.rejected.len(), 1);
@@ -908,8 +867,8 @@ mod tests {
         )
         .expect("valid candidate");
 
-        let report = select_best([unknown], &latency_policy())
-            .expect("selection report is produced");
+        let report =
+            select_best([unknown], &latency_policy()).expect("selection report is produced");
 
         assert!(report.selected.is_none());
     }
@@ -928,8 +887,8 @@ mod tests {
             CostEstimate::symbolic("measured_latency").expect("valid expression"),
         );
 
-        let report = select_best([symbolic], &latency_policy())
-            .expect("selection report is produced");
+        let report =
+            select_best([symbolic], &latency_policy()).expect("selection report is produced");
 
         assert!(report.selected.is_none());
         assert!(matches!(
@@ -955,8 +914,7 @@ mod tests {
             CostEstimate::range(2, 5, 12).expect("valid range"),
         );
 
-        let report = select_best([candidate], &policy)
-            .expect("selection report is produced");
+        let report = select_best([candidate], &policy).expect("selection report is produced");
 
         assert!(report.selected.is_none());
         assert!(matches!(
@@ -971,8 +929,7 @@ mod tests {
 
     #[test]
     fn unknown_budget_bound_is_not_assumed_to_fit() {
-        let policy = latency_policy()
-            .with_budget(dimension("latency", "ns"), 100);
+        let policy = latency_policy().with_budget(dimension("latency", "ns"), 100);
 
         let mut candidate = OptimizationCandidate::new(
             "unknown-cost",
@@ -981,13 +938,9 @@ mod tests {
         )
         .expect("valid candidate");
 
-        candidate.set_estimate(
-            dimension("latency", "ns"),
-            CostEstimate::unknown(),
-        );
+        candidate.set_estimate(dimension("latency", "ns"), CostEstimate::unknown());
 
-        let report = select_best([candidate], &policy)
-            .expect("selection report is produced");
+        let report = select_best([candidate], &policy).expect("selection report is produced");
 
         assert!(report.selected.is_none());
         assert!(matches!(
@@ -1019,14 +972,10 @@ mod tests {
         second.set_estimate(latency.clone(), CostEstimate::exact(5));
         second.set_estimate(memory.clone(), CostEstimate::exact(50));
 
-        let policy = CostModelPolicy::new(
-            [latency, memory],
-            ComparisonBasis::Expected,
-        )
-        .expect("valid policy");
+        let policy = CostModelPolicy::new([latency, memory], ComparisonBasis::Expected)
+            .expect("valid policy");
 
-        let report = select_best([first, second], &policy)
-            .expect("selection succeeds");
+        let report = select_best([first, second], &policy).expect("selection succeeds");
 
         assert_eq!(report.selected.as_ref().map(|c| c.id()), Some("second"));
     }
@@ -1043,8 +992,8 @@ mod tests {
             Some(value)
         );
 
-        let report = select_best([candidate.clone()], &latency_policy())
-            .expect("selection succeeds");
+        let report =
+            select_best([candidate.clone()], &latency_policy()).expect("selection succeeds");
 
         assert_eq!(report.selected, Some(candidate));
     }
@@ -1078,10 +1027,7 @@ mod tests {
     #[test]
     fn empty_objectives_are_rejected() {
         assert!(matches!(
-            CostModelPolicy::new(
-                std::iter::empty(),
-                ComparisonBasis::Expected
-            ),
+            CostModelPolicy::new(std::iter::empty(), ComparisonBasis::Expected),
             Err(CostModelError::EmptyObjectives)
         ));
     }
@@ -1095,8 +1041,8 @@ mod tests {
         )
         .expect("valid candidate");
 
-        let report = select_best([illegal], &latency_policy())
-            .expect("selection report is produced");
+        let report =
+            select_best([illegal], &latency_policy()).expect("selection report is produced");
 
         assert!(report.selected.is_none());
         assert_eq!(report.ranking.len(), 0);

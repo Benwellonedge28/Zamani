@@ -362,20 +362,12 @@
 use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::memory::complex::Complex64;
 use crate::quantum::zqn::channel::kraus::{
-    channel_for_qubits,
-    KrausChannel,
-    KrausError,
-    KrausOperator,
-    KrausResult,
+    channel_for_qubits, KrausChannel, KrausError, KrausOperator, KrausResult,
 };
-use crate::quantum::zqn::probability::probability::{
-    Probability,
-    ProbabilityError,
-};
+use crate::quantum::zqn::probability::probability::{Probability, ProbabilityError};
 
 /// Stable semantic identifier for the amplitude-damping channel family.
-pub const AMPLITUDE_DAMPING_KIND: &str =
-    "zamani.quantum.zqn.channel.amplitude_damping";
+pub const AMPLITUDE_DAMPING_KIND: &str = "zamani.quantum.zqn.channel.amplitude_damping";
 
 /// Mathematical dimension of the qubit subsystem on which this channel acts.
 ///
@@ -419,16 +411,10 @@ impl std::fmt::Display for AmplitudeDampingError {
                 write!(f, "a canonical QubitId is required to bind this channel")
             }
             Self::NonFiniteCoefficient => {
-                write!(
-                    f,
-                    "amplitude-damping Kraus coefficient is not finite"
-                )
+                write!(f, "amplitude-damping Kraus coefficient is not finite")
             }
             Self::InvalidCoefficient => {
-                write!(
-                    f,
-                    "amplitude-damping Kraus coefficient is outside [0, 1]"
-                )
+                write!(f, "amplitude-damping Kraus coefficient is outside [0, 1]")
             }
             Self::PhysicalInvariantViolation => {
                 write!(
@@ -504,10 +490,7 @@ impl AmplitudeDamping {
     /// canonical logical qubit.
     ///
     /// No alternate ZQN qubit identity is introduced.
-    pub fn with_qubit(
-        qubit: QubitId,
-        probability: f64,
-    ) -> AmplitudeDampingResult<Self> {
+    pub fn with_qubit(qubit: QubitId, probability: f64) -> AmplitudeDampingResult<Self> {
         Ok(Self {
             probability: Probability::new(probability)?,
             qubit: Some(qubit),
@@ -530,10 +513,7 @@ impl AmplitudeDamping {
     /// Creates an amplitude-damping channel from an already validated
     /// probability and binds it to a canonical logical qubit.
     #[must_use]
-    pub const fn from_probability_on_qubit(
-        qubit: QubitId,
-        probability: Probability,
-    ) -> Self {
+    pub const fn from_probability_on_qubit(qubit: QubitId, probability: Probability) -> Self {
         Self {
             probability,
             qubit: Some(qubit),
@@ -612,9 +592,7 @@ impl AmplitudeDamping {
     ///
     /// The returned operators are suitable for consumption by the generic ZQN
     /// Kraus representation.
-    pub fn kraus_operators(
-        &self,
-    ) -> AmplitudeDampingResult<Vec<KrausOperator>> {
+    pub fn kraus_operators(&self) -> AmplitudeDampingResult<Vec<KrausOperator>> {
         let survival = self.survival_amplitude()?;
         let relaxation = self.relaxation_amplitude()?;
 
@@ -655,10 +633,7 @@ impl AmplitudeDamping {
     /// This method deliberately constructs a one-qubit Kraus channel. Scaling
     /// the same noise model across many resources belongs to the generic ZQN
     /// composition/noise-application layer.
-    pub fn kraus_channel(
-        &self,
-        qubit: Option<QubitId>,
-    ) -> AmplitudeDampingResult<KrausChannel> {
+    pub fn kraus_channel(&self, qubit: Option<QubitId>) -> AmplitudeDampingResult<KrausChannel> {
         let selected_qubit = match (self.qubit, qubit) {
             (Some(bound), Some(requested)) if bound != requested => {
                 return Err(AmplitudeDampingError::Kraus(
@@ -672,19 +647,14 @@ impl AmplitudeDamping {
 
         let operators = self.kraus_operators()?;
 
-        Ok(channel_for_qubits(
-            &[selected_qubit],
-            operators,
-        )?)
+        Ok(channel_for_qubits(&[selected_qubit], operators)?)
     }
 
     /// Lowers this channel using the qubit it was originally bound to.
     ///
     /// This is a convenience API for callers that already have a bound
     /// amplitude-damping channel.
-    pub fn bound_kraus_channel(
-        &self,
-    ) -> AmplitudeDampingResult<KrausChannel> {
+    pub fn bound_kraus_channel(&self) -> AmplitudeDampingResult<KrausChannel> {
         self.kraus_channel(None)
     }
 
@@ -770,9 +740,7 @@ mod tests {
         assert!(channel.is_identity());
         assert!(!channel.is_complete_relaxation());
 
-        let operators = channel
-            .kraus_operators()
-            .expect("identity Kraus operators");
+        let operators = channel.kraus_operators().expect("identity Kraus operators");
 
         assert_eq!(operators.len(), 2);
     }
@@ -784,10 +752,7 @@ mod tests {
         assert!(!channel.is_identity());
         assert!(channel.is_complete_relaxation());
 
-        assert_eq!(
-            channel.relaxation_probability(),
-            Probability::ONE
-        );
+        assert_eq!(channel.relaxation_probability(), Probability::ONE);
 
         assert_eq!(
             channel.excited_state_survival_probability(),
@@ -806,8 +771,7 @@ mod tests {
 
     #[test]
     fn survival_and_relaxation_amplitudes_are_correct() {
-        let channel =
-            AmplitudeDamping::new(0.25).expect("valid probability");
+        let channel = AmplitudeDamping::new(0.25).expect("valid probability");
 
         assert_close(
             channel.survival_amplitude().unwrap(),
@@ -824,8 +788,7 @@ mod tests {
 
     #[test]
     fn generated_kraus_representation_has_two_operators() {
-        let channel =
-            AmplitudeDamping::new(0.30).expect("valid probability");
+        let channel = AmplitudeDamping::new(0.30).expect("valid probability");
 
         let operators = channel
             .kraus_operators()
@@ -836,21 +799,18 @@ mod tests {
 
     #[test]
     fn gamma_zero_has_identity_first_operator() {
-        let channel =
-            AmplitudeDamping::new(0.0).expect("valid probability");
+        let channel = AmplitudeDamping::new(0.0).expect("valid probability");
 
         let operators = channel.kraus_operators().unwrap();
 
-        let identity = KrausOperator::identity(QUBIT_DIMENSION)
-            .expect("identity operator");
+        let identity = KrausOperator::identity(QUBIT_DIMENSION).expect("identity operator");
 
         assert_eq!(operators[0], identity);
     }
 
     #[test]
     fn gamma_one_has_complete_relaxation_structure() {
-        let channel =
-            AmplitudeDamping::new(1.0).expect("valid probability");
+        let channel = AmplitudeDamping::new(1.0).expect("valid probability");
 
         let operators = channel.kraus_operators().unwrap();
 
@@ -861,9 +821,7 @@ mod tests {
     fn channel_is_bound_to_canonical_qubit_id() {
         let qubit = QubitId::new(37);
 
-        let channel =
-            AmplitudeDamping::with_qubit(qubit, 0.125)
-                .expect("valid channel");
+        let channel = AmplitudeDamping::with_qubit(qubit, 0.125).expect("valid channel");
 
         assert_eq!(channel.qubit(), Some(qubit));
     }
@@ -872,9 +830,7 @@ mod tests {
     fn unbound_channel_can_be_bound_later() {
         let qubit = QubitId::new(123_456);
 
-        let channel =
-            AmplitudeDamping::new(0.125)
-                .expect("valid channel");
+        let channel = AmplitudeDamping::new(0.125).expect("valid channel");
 
         let kraus = channel
             .kraus_channel(Some(qubit))
@@ -887,13 +843,9 @@ mod tests {
     fn bound_channel_uses_its_canonical_qubit() {
         let qubit = QubitId::new(9);
 
-        let channel =
-            AmplitudeDamping::with_qubit(qubit, 0.2)
-                .expect("valid channel");
+        let channel = AmplitudeDamping::with_qubit(qubit, 0.2).expect("valid channel");
 
-        let kraus = channel
-            .bound_kraus_channel()
-            .expect("bound channel");
+        let kraus = channel.bound_kraus_channel().expect("bound channel");
 
         assert_eq!(kraus.resources().logical_qubits(), &[qubit]);
     }
@@ -903,18 +855,14 @@ mod tests {
         let bound = QubitId::new(1);
         let requested = QubitId::new(2);
 
-        let channel =
-            AmplitudeDamping::with_qubit(bound, 0.2)
-                .expect("valid channel");
+        let channel = AmplitudeDamping::with_qubit(bound, 0.2).expect("valid channel");
 
         assert!(channel.kraus_channel(Some(requested)).is_err());
     }
 
     #[test]
     fn unbound_channel_requires_a_qubit_for_kraus_lowering() {
-        let channel =
-            AmplitudeDamping::new(0.2)
-                .expect("valid channel");
+        let channel = AmplitudeDamping::new(0.2).expect("valid channel");
 
         assert!(matches!(
             channel.kraus_channel(None),
@@ -924,9 +872,7 @@ mod tests {
 
     #[test]
     fn excited_state_probabilities_are_complementary() {
-        let channel =
-            AmplitudeDamping::new(0.37)
-                .expect("valid channel");
+        let channel = AmplitudeDamping::new(0.37).expect("valid channel");
 
         assert_close(
             channel.relaxation_probability().value()
@@ -938,44 +884,24 @@ mod tests {
 
     #[test]
     fn probability_endpoints_are_exact() {
-        let zero =
-            AmplitudeDamping::new(0.0)
-                .expect("valid channel");
+        let zero = AmplitudeDamping::new(0.0).expect("valid channel");
 
-        let one =
-            AmplitudeDamping::new(1.0)
-                .expect("valid channel");
+        let one = AmplitudeDamping::new(1.0).expect("valid channel");
 
-        assert_eq!(
-            zero.relaxation_probability(),
-            Probability::ZERO
-        );
+        assert_eq!(zero.relaxation_probability(), Probability::ZERO);
 
-        assert_eq!(
-            zero.excited_state_survival_probability(),
-            Probability::ONE
-        );
+        assert_eq!(zero.excited_state_survival_probability(), Probability::ONE);
 
-        assert_eq!(
-            one.relaxation_probability(),
-            Probability::ONE
-        );
+        assert_eq!(one.relaxation_probability(), Probability::ONE);
 
-        assert_eq!(
-            one.excited_state_survival_probability(),
-            Probability::ZERO
-        );
+        assert_eq!(one.excited_state_survival_probability(), Probability::ZERO);
     }
 
     #[test]
     fn construction_is_deterministic() {
-        let first =
-            AmplitudeDamping::new(0.413)
-                .expect("valid channel");
+        let first = AmplitudeDamping::new(0.413).expect("valid channel");
 
-        let second =
-            AmplitudeDamping::new(0.413)
-                .expect("valid channel");
+        let second = AmplitudeDamping::new(0.413).expect("valid channel");
 
         assert_eq!(first, second);
 
@@ -987,25 +913,18 @@ mod tests {
 
     #[test]
     fn many_resource_ids_can_use_the_same_semantic_model() {
-        let channel =
-            AmplitudeDamping::new(0.05)
-                .expect("valid channel");
+        let channel = AmplitudeDamping::new(0.05).expect("valid channel");
 
         let resource_count = 1_024usize;
 
-        let resources: Vec<QubitId> = (0..resource_count)
-            .map(QubitId::new)
-            .collect();
+        let resources: Vec<QubitId> = (0..resource_count).map(QubitId::new).collect();
 
         for qubit in resources {
             let lowered = channel
                 .kraus_channel(Some(qubit))
                 .expect("every resource can use the same model");
 
-            assert_eq!(
-                lowered.resources().logical_qubits(),
-                &[qubit]
-            );
+            assert_eq!(lowered.resources().logical_qubits(), &[qubit]);
         }
     }
 }

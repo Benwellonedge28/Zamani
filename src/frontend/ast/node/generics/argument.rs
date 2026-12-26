@@ -505,10 +505,7 @@ impl GenericArgument {
     /// Performs structural validation using an explicit compiler policy.
     ///
     /// No language-level machine/resource limit is introduced here.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -688,10 +685,7 @@ pub fn validate_all(
     for (index, argument) in arguments.iter().enumerate() {
         argument
             .validate_with_policy(policy)
-            .map_err(|source| GenericArgumentValidationError::InvalidArgument {
-                index,
-                source,
-            })?;
+            .map_err(|source| GenericArgumentValidationError::InvalidArgument { index, source })?;
     }
 
     Ok(())
@@ -774,18 +768,12 @@ mod tests {
 
     #[test]
     fn generic_argument_can_itself_be_generic() {
-        let nested = TypeExpr::generic(
-            type_name("Container"),
-            vec![type_name("Element")],
-        );
+        let nested = TypeExpr::generic(type_name("Container"), vec![type_name("Element")]);
 
         let argument = GenericArgument::new(nested);
 
         assert!(argument.is_generic());
-        assert_eq!(
-            argument.generic_base(),
-            Some(&type_name("Container"))
-        );
+        assert_eq!(argument.generic_base(), Some(&type_name("Container")));
 
         let arguments = argument
             .generic_arguments()
@@ -797,10 +785,8 @@ mod tests {
 
     #[test]
     fn nested_generic_argument_order_is_preserved() {
-        let nested = TypeExpr::generic(
-            type_name("Map"),
-            vec![type_name("Key"), type_name("Value")],
-        );
+        let nested =
+            TypeExpr::generic(type_name("Map"), vec![type_name("Key"), type_name("Value")]);
 
         let argument = GenericArgument::new(nested);
 
@@ -808,21 +794,14 @@ mod tests {
             .generic_arguments()
             .expect("generic argument should expose nested arguments");
 
-        assert_eq!(
-            arguments,
-            &[type_name("Key"), type_name("Value")]
-        );
+        assert_eq!(arguments, &[type_name("Key"), type_name("Value")]);
     }
 
     #[test]
     fn generic_argument_count_is_source_order_count() {
         let nested = TypeExpr::generic(
             type_name("Map"),
-            vec![
-                type_name("Key"),
-                type_name("Value"),
-                type_name("Metadata"),
-            ],
+            vec![type_name("Key"), type_name("Value"), type_name("Metadata")],
         );
 
         let argument = GenericArgument::new(nested);
@@ -842,23 +821,17 @@ mod tests {
 
     #[test]
     fn inference_status_delegates_to_type_expr() {
-        let argument = GenericArgument::new(
-            TypeExpr::generic(
-                type_name("Container"),
-                vec![TypeExpr::generic_parameter("T")],
-            ),
-        );
+        let argument = GenericArgument::new(TypeExpr::generic(
+            type_name("Container"),
+            vec![TypeExpr::generic_parameter("T")],
+        ));
 
         assert!(argument.requires_inference());
     }
 
     #[test]
     fn collection_conversion_preserves_order() {
-        let arguments = from_type_exprs(vec![
-            type_name("A"),
-            type_name("B"),
-            type_name("C"),
-        ]);
+        let arguments = from_type_exprs(vec![type_name("A"), type_name("B"), type_name("C")]);
 
         assert_eq!(arguments.len(), 3);
         assert_eq!(arguments[0].to_source_string(), "A");
@@ -869,11 +842,7 @@ mod tests {
 
         assert_eq!(
             expressions,
-            vec![
-                type_name("A"),
-                type_name("B"),
-                type_name("C"),
-            ]
+            vec![type_name("A"), type_name("B"), type_name("C"),]
         );
     }
 
@@ -897,18 +866,12 @@ mod tests {
 
     #[test]
     fn transparent_serde_round_trip_preserves_argument() {
-        let argument = GenericArgument::new(
-            TypeExpr::generic(
-                type_name("Container"),
-                vec![
-                    type_name("Element"),
-                    TypeExpr::generic_parameter("T"),
-                ],
-            ),
-        );
+        let argument = GenericArgument::new(TypeExpr::generic(
+            type_name("Container"),
+            vec![type_name("Element"), TypeExpr::generic_parameter("T")],
+        ));
 
-        let serialized =
-            serde_json::to_string(&argument).expect("serialization must succeed");
+        let serialized = serde_json::to_string(&argument).expect("serialization must succeed");
 
         let restored: GenericArgument =
             serde_json::from_str(&serialized).expect("deserialization must succeed");
@@ -918,12 +881,10 @@ mod tests {
 
     #[test]
     fn no_machine_size_is_encoded_in_generic_argument() {
-        let argument = GenericArgument::new(
-            TypeExpr::generic(
-                type_name("Register"),
-                vec![TypeExpr::generic_parameter("N")],
-            ),
-        );
+        let argument = GenericArgument::new(TypeExpr::generic(
+            type_name("Register"),
+            vec![TypeExpr::generic_parameter("N")],
+        ));
 
         assert_eq!(argument.to_source_string(), "Register<N>");
         assert!(argument.requires_inference());
@@ -934,10 +895,7 @@ mod tests {
         let mut expression = type_name("Leaf");
 
         for _ in 0..64 {
-            expression = TypeExpr::generic(
-                type_name("Container"),
-                vec![expression],
-            );
+            expression = TypeExpr::generic(type_name("Container"), vec![expression]);
         }
 
         let argument = GenericArgument::new(expression);

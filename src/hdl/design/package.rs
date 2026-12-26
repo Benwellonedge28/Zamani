@@ -226,9 +226,7 @@ pub enum PackageNameError {
 impl fmt::Display for PackageNameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                f.write_str("HDL package name must contain at least one segment")
-            }
+            Self::EmptyName => f.write_str("HDL package name must contain at least one segment"),
             Self::EmptySegment { index } => {
                 write!(f, "HDL package name segment {index} is empty")
             }
@@ -399,9 +397,7 @@ pub enum PackageBodyError {
 impl fmt::Display for PackageBodyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyMetadataKey => {
-                f.write_str("HDL package metadata key cannot be empty")
-            }
+            Self::EmptyMetadataKey => f.write_str("HDL package metadata key cannot be empty"),
             Self::FieldAndValueShareNode { node } => {
                 write!(
                     f,
@@ -528,9 +524,7 @@ impl HdlPackage {
 
     /// Iterate over metadata fields in their original relative order.
     #[must_use]
-    pub fn metadata_fields(
-        &self,
-    ) -> impl Iterator<Item = &PackageMetadataField> + '_ {
+    pub fn metadata_fields(&self) -> impl Iterator<Item = &PackageMetadataField> + '_ {
         self.body_items.iter().filter_map(|item| match item {
             PackageBodyItem::Metadata(field) => Some(field),
             PackageBodyItem::Attribute { .. } => None,
@@ -556,9 +550,7 @@ impl HdlPackage {
     ///
     /// Returns the first local invariant violation in deterministic body order.
     pub fn validate(&self) -> Result<(), HdlPackageError> {
-        self.name
-            .validate()
-            .map_err(HdlPackageError::InvalidName)?;
+        self.name.validate().map_err(HdlPackageError::InvalidName)?;
 
         let mut seen = BTreeSet::new();
 
@@ -660,10 +652,7 @@ mod tests {
 
         assert_eq!(name.segment_count(), 3);
         assert_eq!(name.leaf(), "hardware");
-        assert_eq!(
-            name.as_qualified_string(),
-            "org::zamani::hardware"
-        );
+        assert_eq!(name.as_qualified_string(), "org::zamani::hardware");
         assert_eq!(name.to_string(), "org::zamani::hardware");
     }
 
@@ -739,12 +728,8 @@ mod tests {
         let value_node = NodeId::new(3).unwrap();
         let attribute_node = NodeId::new(4).unwrap();
 
-        let metadata = PackageMetadataField::new(
-            field_node,
-            "version",
-            value_node,
-        )
-        .expect("metadata field should be valid");
+        let metadata = PackageMetadataField::new(field_node, "version", value_node)
+            .expect("metadata field should be valid");
 
         let items = [
             PackageBodyItem::Metadata(metadata),

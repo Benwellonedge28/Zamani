@@ -501,9 +501,7 @@ pub enum WeightPolicy {
 
 impl Default for WeightPolicy {
     fn default() -> Self {
-        Self::RequireNormalized {
-            tolerance: 1.0e-12,
-        }
+        Self::RequireNormalized { tolerance: 1.0e-12 }
     }
 }
 
@@ -643,9 +641,7 @@ pub struct TrajectoryTransition<S, E> {
 
 impl<S, E> TrajectoryTransition<S, E> {
     /// Creates a transition from candidate branches.
-    pub fn new(
-        branches: Vec<TrajectoryBranch<S, E>>,
-    ) -> Result<Self, TrajectoryError> {
+    pub fn new(branches: Vec<TrajectoryBranch<S, E>>) -> Result<Self, TrajectoryError> {
         if branches.is_empty() {
             return Err(TrajectoryError::EmptyTransition);
         }
@@ -659,12 +655,7 @@ impl<S, E> TrajectoryTransition<S, E> {
         duration: f64,
         event: Option<E>,
     ) -> Result<Self, TrajectoryError> {
-        Self::new(vec![TrajectoryBranch::new(
-            state,
-            1.0,
-            duration,
-            event,
-        )])
+        Self::new(vec![TrajectoryBranch::new(state, 1.0, duration, event)])
     }
 
     /// Returns the number of candidate branches.
@@ -922,7 +913,10 @@ impl fmt::Display for TrajectoryError {
                 write!(f, "trajectory transition contains no branches")
             }
             Self::NonFiniteWeight { index, weight } => {
-                write!(f, "trajectory branch {index} has non-finite weight {weight}")
+                write!(
+                    f,
+                    "trajectory branch {index} has non-finite weight {weight}"
+                )
             }
             Self::NegativeWeight { index, weight } => {
                 write!(f, "trajectory branch {index} has negative weight {weight}")
@@ -1084,29 +1078,20 @@ impl TrajectoryRunner {
             }
 
             let step = TrajectoryStep::new(completed_steps);
-            let coordinate = TrajectoryCoordinate::new(
-                self.config.trajectory_id,
-                step,
-            );
+            let coordinate = TrajectoryCoordinate::new(self.config.trajectory_id, step);
 
             let transition = model.advance(state, coordinate)?;
 
             self.validate_transition(&transition)?;
 
-            let selected = self.select_branch(
-                selector,
-                &transition,
-                coordinate,
-            )?;
+            let selected = self.select_branch(selector, &transition, coordinate)?;
 
-            let branch = transition
-                .into_branches()
-                .into_iter()
-                .nth(selected)
-                .ok_or(TrajectoryError::InvalidSelectedBranch {
+            let branch = transition.into_branches().into_iter().nth(selected).ok_or(
+                TrajectoryError::InvalidSelectedBranch {
                     index: selected,
                     branch_count: transition.len(),
-                })?;
+                },
+            )?;
 
             time = time
                 .checked_add(branch.duration)
@@ -1377,20 +1362,12 @@ mod tests {
             _coordinate: TrajectoryCoordinate,
         ) -> Result<TrajectoryTransition<u64, &'static str>, TrajectoryError> {
             if self.remaining == 0 {
-                return TrajectoryTransition::deterministic(
-                    state,
-                    0.0,
-                    None,
-                );
+                return TrajectoryTransition::deterministic(state, 0.0, None);
             }
 
             self.remaining -= 1;
 
-            TrajectoryTransition::deterministic(
-                state + 1,
-                1.0,
-                Some("step"),
-            )
+            TrajectoryTransition::deterministic(state + 1, 1.0, Some("step"))
         }
     }
 
@@ -1408,18 +1385,8 @@ mod tests {
             _coordinate: TrajectoryCoordinate,
         ) -> Result<TrajectoryTransition<u64, &'static str>, TrajectoryError> {
             TrajectoryTransition::new(vec![
-                TrajectoryBranch::new(
-                    state + 1,
-                    0.25,
-                    1.0,
-                    Some("first"),
-                ),
-                TrajectoryBranch::new(
-                    state + 2,
-                    0.75,
-                    2.0,
-                    Some("second"),
-                ),
+                TrajectoryBranch::new(state + 1, 0.25, 1.0, Some("first")),
+                TrajectoryBranch::new(state + 2, 0.75, 2.0, Some("second")),
             ])
         }
     }
@@ -1457,11 +1424,7 @@ mod tests {
         let mut selector = FirstBranchSelector;
 
         let result = runner
-            .run::<u64, &'static str, _, _>(
-                &mut model,
-                &mut selector,
-                None,
-            )
+            .run::<u64, &'static str, _, _>(&mut model, &mut selector, None)
             .expect("trajectory should execute");
 
         assert_eq!(result.state, 3);
@@ -1486,11 +1449,7 @@ mod tests {
         let mut selector = FirstBranchSelector;
 
         let result = runner
-            .run::<u64, &'static str, _, _>(
-                &mut model,
-                &mut selector,
-                None,
-            )
+            .run::<u64, &'static str, _, _>(&mut model, &mut selector, None)
             .expect("trajectory should execute");
 
         assert_eq!(result.state, 11);
@@ -1513,11 +1472,7 @@ mod tests {
         let mut selector = LastBranchSelector;
 
         let result = runner
-            .run::<u64, &'static str, _, _>(
-                &mut model,
-                &mut selector,
-                None,
-            )
+            .run::<u64, &'static str, _, _>(&mut model, &mut selector, None)
             .expect("trajectory should execute");
 
         assert_eq!(result.state, 12);
@@ -1526,13 +1481,12 @@ mod tests {
 
     #[test]
     fn invalid_negative_weight_is_rejected() {
-        let transition = TrajectoryTransition::new(vec![
-            TrajectoryBranch::new((), -0.1, 0.0, None),
-        ])
-        .expect("branch container itself is structurally valid");
+        let transition =
+            TrajectoryTransition::new(vec![TrajectoryBranch::new((), -0.1, 0.0, None)])
+                .expect("branch container itself is structurally valid");
 
-        let runner = TrajectoryRunner::new(TrajectoryConfig::default())
-            .expect("valid configuration");
+        let runner =
+            TrajectoryRunner::new(TrajectoryConfig::default()).expect("valid configuration");
 
         let error = runner
             .validate_transition(&transition)
@@ -1552,8 +1506,8 @@ mod tests {
         ])
         .expect("branch container itself is structurally valid");
 
-        let runner = TrajectoryRunner::new(TrajectoryConfig::default())
-            .expect("valid configuration");
+        let runner =
+            TrajectoryRunner::new(TrajectoryConfig::default()).expect("valid configuration");
 
         let error = runner
             .validate_transition(&transition)
@@ -1571,9 +1525,7 @@ mod tests {
         .expect("branch container itself is structurally valid");
 
         let runner = TrajectoryRunner::new(TrajectoryConfig {
-            weight_policy: WeightPolicy::RequireNormalized {
-                tolerance: 1.0e-12,
-            },
+            weight_policy: WeightPolicy::RequireNormalized { tolerance: 1.0e-12 },
             ..TrajectoryConfig::default()
         })
         .expect("valid configuration");
@@ -1582,10 +1534,7 @@ mod tests {
             .validate_transition(&transition)
             .expect_err("unnormalized weights must fail");
 
-        assert!(matches!(
-            error,
-            TrajectoryError::NotNormalized { .. }
-        ));
+        assert!(matches!(error, TrajectoryError::NotNormalized { .. }));
     }
 
     #[test]
@@ -1640,19 +1589,14 @@ mod tests {
     #[test]
     fn cancellation_is_checked_before_model_execution() {
         let config = TrajectoryConfig::default();
-        let runner = TrajectoryRunner::new(config)
-            .expect("valid configuration");
+        let runner = TrajectoryRunner::new(config).expect("valid configuration");
 
         let mut model = DeterministicModel { remaining: 1 };
         let mut selector = FirstBranchSelector;
         let cancellation = AlwaysCancelled;
 
         let error = runner
-            .run::<u64, &'static str, _, _>(
-                &mut model,
-                &mut selector,
-                Some(&cancellation),
-            )
+            .run::<u64, &'static str, _, _>(&mut model, &mut selector, Some(&cancellation))
             .expect_err("cancelled execution must fail");
 
         assert_eq!(error, TrajectoryError::Cancelled);
@@ -1670,8 +1614,7 @@ mod tests {
             ..TrajectoryConfig::default()
         };
 
-        let runner = TrajectoryRunner::new(config)
-            .expect("valid configuration");
+        let runner = TrajectoryRunner::new(config).expect("valid configuration");
 
         let mut model = DeterministicModel { remaining: 3 };
         let mut selector = FirstBranchSelector;
@@ -1692,10 +1635,7 @@ mod tests {
 
     #[test]
     fn trajectory_coordinate_is_stable() {
-        let coordinate = TrajectoryCoordinate::new(
-            TrajectoryId::new(42),
-            TrajectoryStep::new(17),
-        );
+        let coordinate = TrajectoryCoordinate::new(TrajectoryId::new(42), TrajectoryStep::new(17));
 
         assert_eq!(coordinate.trajectory().get(), 42);
         assert_eq!(coordinate.step().get(), 17);
@@ -1713,12 +1653,8 @@ mod tests {
 
     #[test]
     fn deterministic_transition_has_probability_one() {
-        let transition = TrajectoryTransition::deterministic(
-            123_u64,
-            1.5,
-            Some("event"),
-        )
-        .expect("deterministic transition should be valid");
+        let transition = TrajectoryTransition::deterministic(123_u64, 1.5, Some("event"))
+            .expect("deterministic transition should be valid");
 
         assert_eq!(transition.len(), 1);
         assert_eq!(transition.branches()[0].weight, 1.0);

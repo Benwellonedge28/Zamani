@@ -536,9 +536,9 @@ impl MemoryErrorCode {
             | Self::SynchronizationTimeout
             | Self::ConcurrencyConflict => MemoryErrorCategory::Concurrency,
 
-            Self::MigrationError
-            | Self::MigrationResourceExceeded
-            | Self::CompactionError => MemoryErrorCategory::Lifecycle,
+            Self::MigrationError | Self::MigrationResourceExceeded | Self::CompactionError => {
+                MemoryErrorCategory::Lifecycle
+            }
 
             Self::HostMemoryError
             | Self::DeviceMemoryError
@@ -547,9 +547,7 @@ impl MemoryErrorCode {
             | Self::BackendRejected
             | Self::BackendCapabilityUnavailable => MemoryErrorCategory::Backend,
 
-            Self::InvariantViolation | Self::InternalError => {
-                MemoryErrorCategory::Internal
-            }
+            Self::InvariantViolation | Self::InternalError => MemoryErrorCategory::Internal,
         }
     }
 
@@ -680,57 +678,39 @@ impl ErrorContext {
     }
 
     /// Sets the logical operation name.
-    pub fn with_operation(
-        mut self,
-        operation: impl Into<String>,
-    ) -> Result<Self, MemoryError> {
+    pub fn with_operation(mut self, operation: impl Into<String>) -> Result<Self, MemoryError> {
         self.set_operation(operation)?;
         Ok(self)
     }
 
     /// Sets the logical resource name.
-    pub fn with_resource(
-        mut self,
-        resource: impl Into<String>,
-    ) -> Result<Self, MemoryError> {
+    pub fn with_resource(mut self, resource: impl Into<String>) -> Result<Self, MemoryError> {
         self.set_resource(resource)?;
         Ok(self)
     }
 
     /// Sets additional safe diagnostic detail.
-    pub fn with_detail(
-        mut self,
-        detail: impl Into<String>,
-    ) -> Result<Self, MemoryError> {
+    pub fn with_detail(mut self, detail: impl Into<String>) -> Result<Self, MemoryError> {
         self.set_detail(detail)?;
         Ok(self)
     }
 
     /// Sets the operation name in-place.
-    pub fn set_operation(
-        &mut self,
-        operation: impl Into<String>,
-    ) -> Result<(), MemoryError> {
+    pub fn set_operation(&mut self, operation: impl Into<String>) -> Result<(), MemoryError> {
         let value = validate_context("operation", operation.into(), MAX_OPERATION_NAME_LENGTH)?;
         self.operation = Some(value);
         Ok(())
     }
 
     /// Sets the resource name in-place.
-    pub fn set_resource(
-        &mut self,
-        resource: impl Into<String>,
-    ) -> Result<(), MemoryError> {
+    pub fn set_resource(&mut self, resource: impl Into<String>) -> Result<(), MemoryError> {
         let value = validate_context("resource", resource.into(), MAX_CONTEXT_LENGTH)?;
         self.resource = Some(value);
         Ok(())
     }
 
     /// Sets diagnostic detail in-place.
-    pub fn set_detail(
-        &mut self,
-        detail: impl Into<String>,
-    ) -> Result<(), MemoryError> {
+    pub fn set_detail(&mut self, detail: impl Into<String>) -> Result<(), MemoryError> {
         let value = validate_context("detail", detail.into(), MAX_CONTEXT_LENGTH)?;
         self.detail = Some(value);
         Ok(())
@@ -753,9 +733,7 @@ impl ErrorContext {
 
     /// Returns whether the context contains no fields.
     pub const fn is_empty(&self) -> bool {
-        self.operation.is_none()
-            && self.resource.is_none()
-            && self.detail.is_none()
+        self.operation.is_none() && self.resource.is_none() && self.detail.is_none()
     }
 }
 
@@ -774,7 +752,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Validation
     // -------------------------------------------------------------------------
-
     /// Invalid argument supplied to a memory operation.
     #[error(
         "{code}: invalid argument `{argument}`{context}",
@@ -832,7 +809,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Allocation / resource limits
     // -------------------------------------------------------------------------
-
     /// An allocation request could not be satisfied.
     #[error(
         "{code}: allocation of {requested_bytes} bytes failed; available capacity: {available_bytes} bytes",
@@ -927,7 +903,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Layout / indexing
     // -------------------------------------------------------------------------
-
     /// Memory layout is invalid.
     #[error(
         "{code}: invalid memory layout: {reason}",
@@ -1007,7 +982,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Ownership / lifetime
     // -------------------------------------------------------------------------
-
     /// Aliasing rules were violated.
     #[error(
         "{code}: aliasing violation: {reason}",
@@ -1071,7 +1045,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Quantum state
     // -------------------------------------------------------------------------
-
     /// State dimensions do not match the requested operation.
     #[error(
         "{code}: state dimension mismatch: expected {expected}, actual {actual}",
@@ -1170,7 +1143,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Capability
     // -------------------------------------------------------------------------
-
     /// Requested representation is unavailable.
     #[error(
         "{code}: unsupported quantum-state representation `{representation}`",
@@ -1227,7 +1199,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Measurement / reset
     // -------------------------------------------------------------------------
-
     /// Measurement request failed validation or execution.
     #[error(
         "{code}: measurement error: {reason}",
@@ -1271,7 +1242,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Persistence
     // -------------------------------------------------------------------------
-
     /// Serialization failed.
     #[error(
         "{code}: serialization failed for format `{format}`: {reason}",
@@ -1354,7 +1324,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Coherence / synchronization
     // -------------------------------------------------------------------------
-
     /// Memory coherence state is invalid.
     #[error(
         "{code}: memory coherence error: {reason}",
@@ -1398,7 +1367,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Migration / lifecycle
     // -------------------------------------------------------------------------
-
     /// State migration failed.
     #[error(
         "{code}: memory migration failed from `{source}` to `{destination}`: {reason}",
@@ -1441,7 +1409,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Backend / hardware
     // -------------------------------------------------------------------------
-
     /// Host-memory provider failed.
     #[error(
         "{code}: host-memory provider failed: {reason}",
@@ -1514,7 +1481,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Internal
     // -------------------------------------------------------------------------
-
     /// A required memory invariant was violated.
     ///
     /// This represents a programming/implementation failure rather than
@@ -1541,7 +1507,6 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Wrapped standard-library source errors
     // -------------------------------------------------------------------------
-
     /// Standard-library I/O operation failed.
     #[error("{code}: I/O error: {source}", code = .code(), source)]
     Io {
@@ -1575,9 +1540,7 @@ impl MemoryError {
             Self::AllocationFailed { .. } => MemoryErrorCode::AllocationFailed,
             Self::BudgetExceeded { .. } => MemoryErrorCode::BudgetExceeded,
             Self::MemoryLimitExceeded { .. } => MemoryErrorCode::MemoryLimitExceeded,
-            Self::AllocationCountExceeded { .. } => {
-                MemoryErrorCode::AllocationCountExceeded
-            }
+            Self::AllocationCountExceeded { .. } => MemoryErrorCode::AllocationCountExceeded,
             Self::ReservationFailed { .. } => MemoryErrorCode::ReservationFailed,
             Self::PoolError { .. } => MemoryErrorCode::PoolError,
             Self::InvalidAddress { .. } => MemoryErrorCode::InvalidAddress,
@@ -1595,32 +1558,22 @@ impl MemoryError {
             Self::UseAfterRelease { .. } => MemoryErrorCode::UseAfterRelease,
             Self::OwnershipViolation { .. } => MemoryErrorCode::OwnershipViolation,
             Self::LogicalMemoryError { .. } => MemoryErrorCode::LogicalMemoryError,
-            Self::ClassicalMemoryError { .. } => {
-                MemoryErrorCode::ClassicalMemoryError
-            }
+            Self::ClassicalMemoryError { .. } => MemoryErrorCode::ClassicalMemoryError,
 
-            Self::StateDimensionMismatch { .. } => {
-                MemoryErrorCode::StateDimensionMismatch
-            }
+            Self::StateDimensionMismatch { .. } => MemoryErrorCode::StateDimensionMismatch,
             Self::InvalidState { .. } => MemoryErrorCode::InvalidState,
             Self::NonFiniteValue { .. } => MemoryErrorCode::NonFiniteValue,
             Self::NotNormalized { .. } => MemoryErrorCode::NotNormalized,
             Self::NotHermitian { .. } => MemoryErrorCode::NotHermitian,
             Self::InvalidTrace { .. } => MemoryErrorCode::InvalidTrace,
             Self::InvalidProbability { .. } => MemoryErrorCode::InvalidProbability,
-            Self::StateInvariantViolation { .. } => {
-                MemoryErrorCode::StateInvariantViolation
-            }
+            Self::StateInvariantViolation { .. } => MemoryErrorCode::StateInvariantViolation,
 
-            Self::UnsupportedRepresentation { .. } => {
-                MemoryErrorCode::UnsupportedRepresentation
-            }
+            Self::UnsupportedRepresentation { .. } => MemoryErrorCode::UnsupportedRepresentation,
             Self::UnsupportedConversion { .. } => MemoryErrorCode::UnsupportedConversion,
             Self::UnsupportedOperation { .. } => MemoryErrorCode::UnsupportedOperation,
             Self::UnsupportedPrecision { .. } => MemoryErrorCode::UnsupportedPrecision,
-            Self::UnsupportedStorageLocation { .. } => {
-                MemoryErrorCode::UnsupportedStorageLocation
-            }
+            Self::UnsupportedStorageLocation { .. } => MemoryErrorCode::UnsupportedStorageLocation,
 
             Self::MeasurementError { .. } => MemoryErrorCode::MeasurementError,
             Self::MeasurementProbabilityError { .. } => {
@@ -1633,34 +1586,22 @@ impl MemoryError {
             Self::DeserializationError { .. } => MemoryErrorCode::DeserializationError,
             Self::InvalidSnapshot { .. } => MemoryErrorCode::InvalidSnapshot,
             Self::InvalidCheckpoint { .. } => MemoryErrorCode::InvalidCheckpoint,
-            Self::UnsupportedSchemaVersion { .. } => {
-                MemoryErrorCode::UnsupportedSchemaVersion
-            }
+            Self::UnsupportedSchemaVersion { .. } => MemoryErrorCode::UnsupportedSchemaVersion,
             Self::CorruptData { .. } => MemoryErrorCode::CorruptData,
             Self::IntegrityError { .. } => MemoryErrorCode::IntegrityError,
 
             Self::CoherenceError { .. } => MemoryErrorCode::CoherenceError,
-            Self::SynchronizationError { .. } => {
-                MemoryErrorCode::SynchronizationError
-            }
-            Self::SynchronizationTimeout { .. } => {
-                MemoryErrorCode::SynchronizationTimeout
-            }
-            Self::ConcurrencyConflict { .. } => {
-                MemoryErrorCode::ConcurrencyConflict
-            }
+            Self::SynchronizationError { .. } => MemoryErrorCode::SynchronizationError,
+            Self::SynchronizationTimeout { .. } => MemoryErrorCode::SynchronizationTimeout,
+            Self::ConcurrencyConflict { .. } => MemoryErrorCode::ConcurrencyConflict,
 
             Self::MigrationError { .. } => MemoryErrorCode::MigrationError,
-            Self::MigrationResourceExceeded { .. } => {
-                MemoryErrorCode::MigrationResourceExceeded
-            }
+            Self::MigrationResourceExceeded { .. } => MemoryErrorCode::MigrationResourceExceeded,
             Self::CompactionError { .. } => MemoryErrorCode::CompactionError,
 
             Self::HostMemoryError { .. } => MemoryErrorCode::HostMemoryError,
             Self::DeviceMemoryError { .. } => MemoryErrorCode::DeviceMemoryError,
-            Self::DistributedMemoryError { .. } => {
-                MemoryErrorCode::DistributedMemoryError
-            }
+            Self::DistributedMemoryError { .. } => MemoryErrorCode::DistributedMemoryError,
             Self::BackendMemoryError { .. } => MemoryErrorCode::BackendMemoryError,
             Self::BackendRejected { .. } => MemoryErrorCode::BackendRejected,
             Self::BackendCapabilityUnavailable { .. } => {
@@ -1718,12 +1659,10 @@ impl MemoryError {
                 context: Some(context),
             },
 
-            Self::InvalidIdentifier { identifier, .. } => {
-                Self::InvalidIdentifier {
-                    identifier,
-                    context: Some(context),
-                }
-            }
+            Self::InvalidIdentifier { identifier, .. } => Self::InvalidIdentifier {
+                identifier,
+                context: Some(context),
+            },
 
             other => other,
         }
@@ -1963,71 +1902,44 @@ mod tests {
     fn invalid_argument_has_stable_code() {
         let error = MemoryError::invalid_argument("qubit_count");
 
-        assert_eq!(
-            error.code(),
-            MemoryErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), MemoryErrorCode::InvalidArgument);
 
-        assert_eq!(
-            error.category(),
-            MemoryErrorCategory::Validation
-        );
+        assert_eq!(error.category(), MemoryErrorCategory::Validation);
     }
 
     #[test]
     fn identifier_validation_rejects_empty_values() {
-        let result = validate_identifier(
-            "",
-            "qubit_id",
-            128,
-        );
+        let result = validate_identifier("", "qubit_id", 128);
 
         assert!(result.is_err());
 
         let error = result.expect_err("empty identifiers must be rejected");
 
-        assert_eq!(
-            error.code(),
-            MemoryErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), MemoryErrorCode::InvalidArgument);
     }
 
     #[test]
     fn identifier_validation_rejects_nul() {
-        let result = validate_identifier(
-            "q\0bit",
-            "qubit_id",
-            128,
-        );
+        let result = validate_identifier("q\0bit", "qubit_id", 128);
 
         assert!(result.is_err());
 
         let error = result.expect_err("NUL-containing identifiers must be rejected");
 
-        assert_eq!(
-            error.code(),
-            MemoryErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), MemoryErrorCode::InvalidArgument);
     }
 
     #[test]
     fn identifier_validation_rejects_oversized_values() {
         let value = "x".repeat(129);
 
-        let result = validate_identifier(
-            value,
-            "qubit_id",
-            128,
-        );
+        let result = validate_identifier(value, "qubit_id", 128);
 
         assert!(result.is_err());
 
         let error = result.expect_err("oversized identifiers must be rejected");
 
-        assert_eq!(
-            error.code(),
-            MemoryErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), MemoryErrorCode::InvalidArgument);
     }
 
     #[test]
@@ -2038,8 +1950,7 @@ mod tests {
             .with_resource("state_vector")
             .expect("valid resource");
 
-        let error = MemoryError::invalid_argument("qubit_count")
-            .with_context(context);
+        let error = MemoryError::invalid_argument("qubit_count").with_context(context);
 
         let rendered = error.to_string();
 
@@ -2050,16 +1961,14 @@ mod tests {
 
     #[test]
     fn context_rejects_empty_operation() {
-        let result = ErrorContext::new()
-            .with_operation("");
+        let result = ErrorContext::new().with_operation("");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn context_rejects_nul() {
-        let result = ErrorContext::new()
-            .with_detail("bad\0value");
+        let result = ErrorContext::new().with_detail("bad\0value");
 
         assert!(result.is_err());
     }
@@ -2068,8 +1977,7 @@ mod tests {
     fn context_rejects_excessive_detail() {
         let detail = "x".repeat(MAX_CONTEXT_LENGTH + 1);
 
-        let result = ErrorContext::new()
-            .with_detail(detail);
+        let result = ErrorContext::new().with_detail(detail);
 
         assert!(result.is_err());
     }
@@ -2092,22 +2000,13 @@ mod tests {
 
     #[test]
     fn retryability_is_conservative() {
-        assert!(
-            MemoryErrorCode::AllocationFailed.is_potentially_retryable()
-        );
+        assert!(MemoryErrorCode::AllocationFailed.is_potentially_retryable());
 
-        assert!(
-            MemoryErrorCode::SynchronizationTimeout
-                .is_potentially_retryable()
-        );
+        assert!(MemoryErrorCode::SynchronizationTimeout.is_potentially_retryable());
 
-        assert!(
-            !MemoryErrorCode::InvalidState.is_potentially_retryable()
-        );
+        assert!(!MemoryErrorCode::InvalidState.is_potentially_retryable());
 
-        assert!(
-            !MemoryErrorCode::InvalidLayout.is_potentially_retryable()
-        );
+        assert!(!MemoryErrorCode::InvalidLayout.is_potentially_retryable());
     }
 
     #[test]
@@ -2115,38 +2014,25 @@ mod tests {
         let io_error = std::io::Error::other("test failure");
         let memory_error = MemoryError::from(io_error);
 
-        assert_eq!(
-            memory_error.code(),
-            MemoryErrorCode::SerializationError
-        );
+        assert_eq!(memory_error.code(), MemoryErrorCode::SerializationError);
 
         assert!(memory_error.source().is_some());
     }
 
     #[test]
     fn integer_conversion_is_mapped() {
-        let conversion = u8::try_from(1_000_u16)
-            .expect_err("conversion should fail");
+        let conversion = u8::try_from(1_000_u16).expect_err("conversion should fail");
 
         let memory_error = MemoryError::from(conversion);
 
-        assert_eq!(
-            memory_error.code(),
-            MemoryErrorCode::ArithmeticOverflow
-        );
+        assert_eq!(memory_error.code(), MemoryErrorCode::ArithmeticOverflow);
     }
 
     #[test]
     fn schema_identity_is_stable() {
-        assert_eq!(
-            MemoryError::schema_id(),
-            "zamani.quantum.memory.error"
-        );
+        assert_eq!(MemoryError::schema_id(), "zamani.quantum.memory.error");
 
-        assert_eq!(
-            MemoryError::schema_version(),
-            1
-        );
+        assert_eq!(MemoryError::schema_version(), 1);
     }
 
     #[test]
@@ -2172,10 +2058,7 @@ mod tests {
 
         let updated = error.with_context(context);
 
-        assert_eq!(
-            updated.code(),
-            MemoryErrorCode::InvalidState
-        );
+        assert_eq!(updated.code(), MemoryErrorCode::InvalidState);
     }
 
     #[test]

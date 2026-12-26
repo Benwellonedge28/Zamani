@@ -136,7 +136,7 @@
 //!
 //! This follows the repository-wide canonical identity boundary. The IR
 //! explicitly requires new code to use those canonical types rather than
-//! introducing a second identity system. 
+//! introducing a second identity system.
 //!
 //! # Approximation rule
 //!
@@ -392,22 +392,13 @@ impl ApproximationContract {
 
         validate_non_empty_text(&strategy, "approximation strategy")?;
 
-        validate_optional_non_negative(
-            absolute_error,
-            "absolute approximation error",
-        )?;
+        validate_optional_non_negative(absolute_error, "absolute approximation error")?;
 
-        validate_optional_non_negative(
-            relative_error,
-            "relative approximation error",
-        )?;
+        validate_optional_non_negative(relative_error, "relative approximation error")?;
 
         validate_optional_probability(confidence, "approximation confidence")?;
 
-        if absolute_error.is_none()
-            && relative_error.is_none()
-            && confidence.is_none()
-        {
+        if absolute_error.is_none() && relative_error.is_none() && confidence.is_none() {
             return Err(LoweringError::MissingApproximationGuarantee);
         }
 
@@ -585,10 +576,7 @@ impl LoweringPolicy {
 
     /// Enables or disables rejection of semantic information loss.
     #[must_use]
-    pub const fn with_reject_information_loss(
-        mut self,
-        reject: bool,
-    ) -> Self {
+    pub const fn with_reject_information_loss(mut self, reject: bool) -> Self {
         self.reject_information_loss = reject;
         self
     }
@@ -625,13 +613,9 @@ impl LoweringPolicy {
     pub fn validate(&self) -> Result<(), LoweringError> {
         match self.mode {
             LoweringMode::Exact => {
-                if self.allow_approximation
-                    || self.allow_bounded
-                    || self.allow_statistical
-                {
+                if self.allow_approximation || self.allow_bounded || self.allow_statistical {
                     return Err(LoweringError::InvalidPolicy(
-                        "exact mode cannot enable non-exact realization"
-                            .to_owned(),
+                        "exact mode cannot enable non-exact realization".to_owned(),
                     ));
                 }
             }
@@ -639,8 +623,7 @@ impl LoweringPolicy {
             LoweringMode::Approximate => {
                 if !self.allow_approximation {
                     return Err(LoweringError::InvalidPolicy(
-                        "approximate mode requires approximation support"
-                            .to_owned(),
+                        "approximate mode requires approximation support".to_owned(),
                     ));
                 }
             }
@@ -648,8 +631,7 @@ impl LoweringPolicy {
             LoweringMode::Bounded => {
                 if !self.allow_bounded {
                     return Err(LoweringError::InvalidPolicy(
-                        "bounded mode requires bounded realization support"
-                            .to_owned(),
+                        "bounded mode requires bounded realization support".to_owned(),
                     ));
                 }
             }
@@ -657,8 +639,7 @@ impl LoweringPolicy {
             LoweringMode::Statistical => {
                 if !self.allow_statistical {
                     return Err(LoweringError::InvalidPolicy(
-                        "statistical mode requires statistical realization support"
-                            .to_owned(),
+                        "statistical mode requires statistical realization support".to_owned(),
                     ));
                 }
             }
@@ -789,9 +770,9 @@ impl LoweringRealization {
     pub const fn contract(&self) -> Option<&ApproximationContract> {
         match self {
             Self::Exact => None,
-            Self::Approximate(contract)
-            | Self::Bounded(contract)
-            | Self::Statistical(contract) => Some(contract),
+            Self::Approximate(contract) | Self::Bounded(contract) | Self::Statistical(contract) => {
+                Some(contract)
+            }
         }
     }
 }
@@ -896,10 +877,7 @@ pub struct LoweringResult<T> {
 impl<T> LoweringResult<T> {
     /// Creates an exact lowering result.
     #[must_use]
-    pub fn exact(
-        realization: T,
-        provenance: Option<LoweringProvenance>,
-    ) -> Self {
+    pub fn exact(realization: T, provenance: Option<LoweringProvenance>) -> Self {
         Self {
             realization,
             classification: LoweringRealization::Exact,
@@ -993,9 +971,7 @@ impl<T> LoweringResult<T> {
 
     /// Returns the result components without cloning.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (T, LoweringRealization, Option<LoweringProvenance>) {
+    pub fn into_parts(self) -> (T, LoweringRealization, Option<LoweringProvenance>) {
         (self.realization, self.classification, self.provenance)
     }
 }
@@ -1070,10 +1046,7 @@ impl LoweringDiagnostic {
     /// Returns whether this diagnostic is an error.
     #[must_use]
     pub const fn is_error(&self) -> bool {
-        matches!(
-            self.severity,
-            LoweringDiagnosticSeverity::Error
-        )
+        matches!(self.severity, LoweringDiagnosticSeverity::Error)
     }
 }
 
@@ -1116,10 +1089,7 @@ impl LoweringPlan {
     }
 
     /// Adds a diagnostic.
-    pub fn push_diagnostic(
-        &mut self,
-        diagnostic: LoweringDiagnostic,
-    ) {
+    pub fn push_diagnostic(&mut self, diagnostic: LoweringDiagnostic) {
         self.diagnostics.push(diagnostic);
     }
 
@@ -1132,9 +1102,7 @@ impl LoweringPlan {
     /// Returns whether the plan contains an error diagnostic.
     #[must_use]
     pub fn has_errors(&self) -> bool {
-        self.diagnostics
-            .iter()
-            .any(LoweringDiagnostic::is_error)
+        self.diagnostics.iter().any(LoweringDiagnostic::is_error)
     }
 
     /// Validates the plan before realization.
@@ -1246,9 +1214,7 @@ pub trait TargetLowering {
 
         validate_result_against_policy(&result, request.policy())?;
 
-        if request.policy().preserves_provenance()
-            && result.provenance().is_none()
-        {
+        if request.policy().preserves_provenance() && result.provenance().is_none() {
             return Err(LoweringError::MissingProvenance);
         }
 
@@ -1277,10 +1243,7 @@ pub trait LoweringTarget {
 
     /// Validates that the target can realize the supplied requirements under
     /// the selected lowering policy.
-    fn authorize_lowering<S>(
-        &self,
-        request: &LoweringRequest<S>,
-    ) -> Result<(), LoweringError>;
+    fn authorize_lowering<S>(&self, request: &LoweringRequest<S>) -> Result<(), LoweringError>;
 }
 
 // =============================================================================
@@ -1432,10 +1395,7 @@ pub enum LoweringError {
 }
 
 impl fmt::Display for LoweringError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::IncompatibleTarget => {
                 formatter.write_str("target is incompatible with lowering requirements")
@@ -1458,28 +1418,23 @@ impl fmt::Display for LoweringError {
             }
 
             Self::InformationLoss(message) => {
-                write!(formatter, "lowering would lose required information: {message}")
-            }
-
-            Self::MissingApproximationGuarantee => {
-                formatter.write_str(
-                    "non-exact lowering requires an explicit approximation guarantee",
+                write!(
+                    formatter,
+                    "lowering would lose required information: {message}"
                 )
             }
+
+            Self::MissingApproximationGuarantee => formatter
+                .write_str("non-exact lowering requires an explicit approximation guarantee"),
 
             Self::PolicyViolation(message) => {
                 write!(formatter, "lowering policy violation: {message}")
             }
 
-            Self::MissingProvenance => {
-                formatter.write_str(
-                    "lowering policy requires provenance but the lowerer supplied none",
-                )
-            }
+            Self::MissingProvenance => formatter
+                .write_str("lowering policy requires provenance but the lowerer supplied none"),
 
-            Self::PlanRejected => {
-                formatter.write_str("lowering plan was rejected")
-            }
+            Self::PlanRejected => formatter.write_str("lowering plan was rejected"),
 
             Self::TargetMismatch { expected, actual } => {
                 write!(
@@ -1496,10 +1451,7 @@ impl fmt::Display for LoweringError {
             }
 
             Self::InvalidNumericRange { field, value } => {
-                write!(
-                    formatter,
-                    "invalid numerical range for `{field}`: {value}"
-                )
+                write!(formatter, "invalid numerical range for `{field}`: {value}")
             }
 
             Self::InvalidText { field } => {
@@ -1515,10 +1467,7 @@ impl std::error::Error for LoweringError {}
 // Validation helpers
 // =============================================================================
 
-fn validate_non_empty_text(
-    value: &str,
-    field: &str,
-) -> Result<(), LoweringError> {
+fn validate_non_empty_text(value: &str, field: &str) -> Result<(), LoweringError> {
     if value.trim().is_empty() {
         return Err(LoweringError::InvalidText {
             field: field.to_owned(),
@@ -1534,10 +1483,7 @@ fn validate_non_empty_text(
     Ok(())
 }
 
-fn validate_text_collection(
-    values: &[String],
-    field: &str,
-) -> Result<(), LoweringError> {
+fn validate_text_collection(values: &[String], field: &str) -> Result<(), LoweringError> {
     for value in values {
         validate_non_empty_text(value, field)?;
     }
@@ -1545,10 +1491,7 @@ fn validate_text_collection(
     Ok(())
 }
 
-fn validate_optional_non_negative(
-    value: Option<f64>,
-    field: &str,
-) -> Result<(), LoweringError> {
+fn validate_optional_non_negative(value: Option<f64>, field: &str) -> Result<(), LoweringError> {
     if let Some(value) = value {
         if !value.is_finite() {
             return Err(LoweringError::NonFiniteValue {
@@ -1568,10 +1511,7 @@ fn validate_optional_non_negative(
     Ok(())
 }
 
-fn validate_optional_probability(
-    value: Option<f64>,
-    field: &str,
-) -> Result<(), LoweringError> {
+fn validate_optional_probability(value: Option<f64>, field: &str) -> Result<(), LoweringError> {
     if let Some(value) = value {
         if !value.is_finite() {
             return Err(LoweringError::NonFiniteValue {
@@ -1603,9 +1543,7 @@ fn validate_result_against_policy<T>(
         LoweringRealization::Exact => Ok(()),
 
         LoweringRealization::Approximate(_) => {
-            if policy.mode() == LoweringMode::Exact
-                || !policy.allows_approximation()
-            {
+            if policy.mode() == LoweringMode::Exact || !policy.allows_approximation() {
                 return Err(LoweringError::PolicyViolation(
                     "approximate realization is not permitted".to_owned(),
                 ));
@@ -1615,9 +1553,7 @@ fn validate_result_against_policy<T>(
         }
 
         LoweringRealization::Bounded(_) => {
-            if policy.mode() == LoweringMode::Exact
-                || !policy.allows_bounded()
-            {
+            if policy.mode() == LoweringMode::Exact || !policy.allows_bounded() {
                 return Err(LoweringError::PolicyViolation(
                     "bounded realization is not permitted".to_owned(),
                 ));
@@ -1627,9 +1563,7 @@ fn validate_result_against_policy<T>(
         }
 
         LoweringRealization::Statistical(_) => {
-            if policy.mode() == LoweringMode::Exact
-                || !policy.allows_statistical()
-            {
+            if policy.mode() == LoweringMode::Exact || !policy.allows_statistical() {
                 return Err(LoweringError::PolicyViolation(
                     "statistical realization is not permitted".to_owned(),
                 ));
@@ -1678,13 +1612,7 @@ mod tests {
 
     #[test]
     fn approximation_requires_guarantee() {
-        let result = ApproximationContract::new(
-            "test",
-            None,
-            None,
-            None,
-            Vec::new(),
-        );
+        let result = ApproximationContract::new("test", None, None, None, Vec::new());
 
         assert!(matches!(
             result,
@@ -1694,29 +1622,14 @@ mod tests {
 
     #[test]
     fn approximation_rejects_nan() {
-        let result = ApproximationContract::new(
-            "test",
-            Some(f64::NAN),
-            None,
-            None,
-            Vec::new(),
-        );
+        let result = ApproximationContract::new("test", Some(f64::NAN), None, None, Vec::new());
 
-        assert!(matches!(
-            result,
-            Err(LoweringError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(LoweringError::NonFiniteValue { .. })));
     }
 
     #[test]
     fn approximation_rejects_negative_error() {
-        let result = ApproximationContract::new(
-            "test",
-            Some(-1.0),
-            None,
-            None,
-            Vec::new(),
-        );
+        let result = ApproximationContract::new("test", Some(-1.0), None, None, Vec::new());
 
         assert!(matches!(
             result,
@@ -1726,13 +1639,7 @@ mod tests {
 
     #[test]
     fn confidence_must_be_a_probability() {
-        let result = ApproximationContract::new(
-            "test",
-            None,
-            None,
-            Some(1.1),
-            Vec::new(),
-        );
+        let result = ApproximationContract::new("test", None, None, Some(1.1), Vec::new());
 
         assert!(matches!(
             result,
@@ -1742,12 +1649,7 @@ mod tests {
 
     #[test]
     fn provenance_rejects_empty_values() {
-        let result = LoweringProvenance::new(
-            "",
-            "target",
-            "lowerer",
-            None,
-        );
+        let result = LoweringProvenance::new("", "target", "lowerer", None);
 
         assert!(result.is_err());
     }
@@ -1757,13 +1659,8 @@ mod tests {
         let result = LoweringResult::exact(
             42_u32,
             Some(
-                LoweringProvenance::new(
-                    "zqn",
-                    "test",
-                    "test-lowerer",
-                    Some("1".to_owned()),
-                )
-                .expect("valid provenance"),
+                LoweringProvenance::new("zqn", "test", "test-lowerer", Some("1".to_owned()))
+                    .expect("valid provenance"),
             ),
         );
 
@@ -1774,50 +1671,22 @@ mod tests {
 
     #[test]
     fn approximate_result_requires_approximate_policy() {
-        let contract = ApproximationContract::new(
-            "test",
-            Some(0.01),
-            None,
-            None,
-            Vec::new(),
-        )
-        .expect("valid contract");
+        let contract = ApproximationContract::new("test", Some(0.01), None, None, Vec::new())
+            .expect("valid contract");
 
-        let provenance = LoweringProvenance::new(
-            "zqn",
-            "test",
-            "test-lowerer",
-            None,
-        )
-        .expect("valid provenance");
+        let provenance =
+            LoweringProvenance::new("zqn", "test", "test-lowerer", None).expect("valid provenance");
 
-        let result = LoweringResult::approximate(
-            42_u32,
-            contract,
-            Some(provenance),
-        );
+        let result = LoweringResult::approximate(42_u32, contract, Some(provenance));
 
-        assert!(
-            validate_result_against_policy(
-                &result,
-                &LoweringPolicy::exact(),
-            )
-            .is_err()
-        );
+        assert!(validate_result_against_policy(&result, &LoweringPolicy::exact(),).is_err());
 
-        assert!(
-            validate_result_against_policy(
-                &result,
-                &LoweringPolicy::approximate(),
-            )
-            .is_ok()
-        );
+        assert!(validate_result_against_policy(&result, &LoweringPolicy::approximate(),).is_ok());
     }
 
     #[test]
     fn plan_rejects_error_diagnostics() {
-        let mut plan =
-            LoweringPlan::new(&LoweringPolicy::exact());
+        let mut plan = LoweringPlan::new(&LoweringPolicy::exact());
 
         let diagnostic = LoweringDiagnostic::new(
             LoweringDiagnosticSeverity::Error,
@@ -1834,8 +1703,7 @@ mod tests {
 
     #[test]
     fn plan_accepts_information_diagnostic() {
-        let mut plan =
-            LoweringPlan::new(&LoweringPolicy::exact());
+        let mut plan = LoweringPlan::new(&LoweringPolicy::exact());
 
         let diagnostic = LoweringDiagnostic::new(
             LoweringDiagnosticSeverity::Info,

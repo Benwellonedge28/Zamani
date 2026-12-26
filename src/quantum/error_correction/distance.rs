@@ -96,9 +96,7 @@ impl DistanceStatus {
     pub const fn is_verified(self) -> bool {
         matches!(
             self,
-            Self::VerifiedExact
-                | Self::VerifiedLowerBound
-                | Self::VerifiedUpperBound
+            Self::VerifiedExact | Self::VerifiedLowerBound | Self::VerifiedUpperBound
         )
     }
 }
@@ -155,11 +153,7 @@ impl DistanceOptions {
     #[must_use]
     pub fn from_limits(limits: &QecLimits) -> Self {
         Self {
-            max_weight: Some(
-                limits
-                    .max_logical_operator_weight
-                    .min(limits.max_qubits),
-            ),
+            max_weight: Some(limits.max_logical_operator_weight.min(limits.max_qubits)),
             max_operations: Some(limits.max_verification_operations),
             max_memory_bytes: Some(limits.max_memory_bytes),
             max_time: None,
@@ -171,17 +165,10 @@ impl DistanceOptions {
     /// Intersects local options with the canonical QEC policy.
     ///
     /// This operation can only make the requested workload more restrictive.
-    pub fn constrain_by_limits(
-        &mut self,
-        limits: &QecLimits,
-    ) -> Result<(), DistanceError> {
-        limits
-            .validate()
-            .map_err(DistanceError::LimitPolicy)?;
+    pub fn constrain_by_limits(&mut self, limits: &QecLimits) -> Result<(), DistanceError> {
+        limits.validate().map_err(DistanceError::LimitPolicy)?;
 
-        let policy_weight = limits
-            .max_logical_operator_weight
-            .min(limits.max_qubits);
+        let policy_weight = limits.max_logical_operator_weight.min(limits.max_qubits);
 
         self.max_weight = Some(
             self.max_weight
@@ -190,18 +177,16 @@ impl DistanceOptions {
 
         self.max_operations = Some(
             self.max_operations
-                .map_or(
-                    limits.max_verification_operations,
-                    |value| value.min(limits.max_verification_operations),
-                ),
+                .map_or(limits.max_verification_operations, |value| {
+                    value.min(limits.max_verification_operations)
+                }),
         );
 
         self.max_memory_bytes = Some(
             self.max_memory_bytes
-                .map_or(
-                    limits.max_memory_bytes,
-                    |value| value.min(limits.max_memory_bytes),
-                ),
+                .map_or(limits.max_memory_bytes, |value| {
+                    value.min(limits.max_memory_bytes)
+                }),
         );
 
         self.validate()
@@ -229,10 +214,7 @@ impl DistanceOptions {
             });
         }
 
-        if self
-            .max_time
-            .is_some_and(|duration| duration.is_zero())
-        {
+        if self.max_time.is_some_and(|duration| duration.is_zero()) {
             return Err(DistanceError::InvalidOption {
                 field: "max_time",
                 value: 0,
@@ -259,10 +241,7 @@ pub struct CodeDistance {
 
 impl CodeDistance {
     /// Creates an exact result from a validated witness.
-    pub fn new(
-        distance: usize,
-        logical_operator: PauliString,
-    ) -> Result<Self, DistanceError> {
+    pub fn new(distance: usize, logical_operator: PauliString) -> Result<Self, DistanceError> {
         if distance == 0 {
             return Err(DistanceError::InvalidDistance { distance });
         }
@@ -274,10 +253,7 @@ impl CodeDistance {
         let weight = logical_operator.weight();
 
         if weight != distance {
-            return Err(DistanceError::DistanceWeightMismatch {
-                distance,
-                weight,
-            });
+            return Err(DistanceError::DistanceWeightMismatch { distance, weight });
         }
 
         Ok(Self {
@@ -340,26 +316,18 @@ pub enum DistanceError {
     LimitPolicy(LimitError),
 
     /// Invalid local search option.
-    InvalidOption {
-        field: &'static str,
-        value: u64,
-    },
+    InvalidOption { field: &'static str, value: u64 },
 
     /// Invalid stabilizer representation or stabilizer operation failure.
     Stabilizer(StabilizerError),
 
     /// The stabilizer group encodes zero logical qubits.
-    NoLogicalQubits {
-        num_qubits: usize,
-        rank: usize,
-    },
+    NoLogicalQubits { num_qubits: usize, rank: usize },
 
     /// No non-trivial logical operator was found across the complete physical
     /// support. For a valid k > 0 stabilizer code this indicates an
     /// inconsistent representation.
-    NoLogicalOperatorFound {
-        num_qubits: usize,
-    },
+    NoLogicalOperatorFound { num_qubits: usize },
 
     /// The configured maximum weight ended before exact verification.
     SearchIncomplete {
@@ -368,10 +336,7 @@ pub enum DistanceError {
     },
 
     /// Candidate-operation budget was exhausted.
-    OperationLimitExceeded {
-        operations: u64,
-        maximum: u64,
-    },
+    OperationLimitExceeded { operations: u64, maximum: u64 },
 
     /// Explicit wall-clock budget was exhausted.
     TimeLimitExceeded {
@@ -380,40 +345,25 @@ pub enum DistanceError {
     },
 
     /// Working-state memory preflight failed.
-    MemoryLimitExceeded {
-        estimated: u64,
-        maximum: u64,
-    },
+    MemoryLimitExceeded { estimated: u64, maximum: u64 },
 
     /// Cooperative cancellation stopped verification.
-    Cancelled {
-        reason: String,
-    },
+    Cancelled { reason: String },
 
     /// A checked search counter overflowed.
-    ArithmeticOverflow {
-        operation: &'static str,
-    },
+    ArithmeticOverflow { operation: &'static str },
 
     /// Invalid distance value.
-    InvalidDistance {
-        distance: usize,
-    },
+    InvalidDistance { distance: usize },
 
     /// Identity cannot be a logical operator.
     IdentityLogicalOperator,
 
     /// Witness weight does not match the claimed distance.
-    DistanceWeightMismatch {
-        distance: usize,
-        weight: usize,
-    },
+    DistanceWeightMismatch { distance: usize, weight: usize },
 
     /// Candidate dimension does not match the stabilizer code.
-    CandidateDimensionMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    CandidateDimensionMismatch { expected: usize, actual: usize },
 }
 
 impl From<StabilizerError> for DistanceError {
@@ -437,10 +387,7 @@ impl fmt::Display for DistanceError {
                 write!(f, "stabilizer validation failed: {error}")
             }
 
-            Self::NoLogicalQubits {
-                num_qubits,
-                rank,
-            } => {
+            Self::NoLogicalQubits { num_qubits, rank } => {
                 write!(
                     f,
                     "stabilizer rank {rank} equals qubit count {num_qubits}; \
@@ -486,10 +433,7 @@ impl fmt::Display for DistanceError {
                 )
             }
 
-            Self::MemoryLimitExceeded {
-                estimated,
-                maximum,
-            } => {
+            Self::MemoryLimitExceeded { estimated, maximum } => {
                 write!(
                     f,
                     "distance memory preflight exceeded: \
@@ -498,17 +442,11 @@ impl fmt::Display for DistanceError {
             }
 
             Self::Cancelled { reason } => {
-                write!(
-                    f,
-                    "distance verification cancelled: {reason}"
-                )
+                write!(f, "distance verification cancelled: {reason}")
             }
 
             Self::ArithmeticOverflow { operation } => {
-                write!(
-                    f,
-                    "distance arithmetic overflow in {operation}"
-                )
+                write!(f, "distance arithmetic overflow in {operation}")
             }
 
             Self::InvalidDistance { distance } => {
@@ -516,16 +454,10 @@ impl fmt::Display for DistanceError {
             }
 
             Self::IdentityLogicalOperator => {
-                write!(
-                    f,
-                    "identity cannot be a logical operator"
-                )
+                write!(f, "identity cannot be a logical operator")
             }
 
-            Self::DistanceWeightMismatch {
-                distance,
-                weight,
-            } => {
+            Self::DistanceWeightMismatch { distance, weight } => {
                 write!(
                     f,
                     "distance {distance} does not match \
@@ -533,10 +465,7 @@ impl fmt::Display for DistanceError {
                 )
             }
 
-            Self::CandidateDimensionMismatch {
-                expected,
-                actual,
-            } => {
+            Self::CandidateDimensionMismatch { expected, actual } => {
                 write!(
                     f,
                     "candidate dimension mismatch: \
@@ -575,10 +504,7 @@ pub struct SearchBudget {
 
 impl SearchBudget {
     #[must_use]
-    pub fn new(
-        options: &DistanceOptions,
-        started: Instant,
-    ) -> Self {
+    pub fn new(options: &DistanceOptions, started: Instant) -> Self {
         Self {
             operations: 0,
             started,
@@ -595,12 +521,10 @@ impl SearchBudget {
     fn check(&self) -> Result<(), DistanceError> {
         if let Some(maximum) = self.max_operations {
             if self.operations >= maximum {
-                return Err(
-                    DistanceError::OperationLimitExceeded {
-                        operations: self.operations,
-                        maximum,
-                    },
-                );
+                return Err(DistanceError::OperationLimitExceeded {
+                    operations: self.operations,
+                    maximum,
+                });
             }
         }
 
@@ -608,12 +532,7 @@ impl SearchBudget {
             let elapsed = self.started.elapsed();
 
             if elapsed >= maximum {
-                return Err(
-                    DistanceError::TimeLimitExceeded {
-                        elapsed,
-                        maximum,
-                    },
-                );
+                return Err(DistanceError::TimeLimitExceeded { elapsed, maximum });
             }
         }
 
@@ -623,15 +542,12 @@ impl SearchBudget {
     fn next(&mut self) -> Result<(), DistanceError> {
         self.check()?;
 
-        self.operations = self
-            .operations
-            .checked_add(1)
-            .ok_or(
-                DistanceError::ArithmeticOverflow {
-                    operation:
-                        "candidate-operation counter",
-                },
-            )?;
+        self.operations =
+            self.operations
+                .checked_add(1)
+                .ok_or(DistanceError::ArithmeticOverflow {
+                    operation: "candidate-operation counter",
+                })?;
 
         Ok(())
     }
@@ -642,15 +558,10 @@ impl SearchBudget {
 // ============================================================================
 
 /// Computes exact distance using the canonical default QEC policy.
-pub fn compute_distance(
-    stabilizers: &StabilizerGroup,
-) -> Result<CodeDistance, DistanceError> {
+pub fn compute_distance(stabilizers: &StabilizerGroup) -> Result<CodeDistance, DistanceError> {
     let limits = QecLimits::default();
 
-    compute_distance_with_limits(
-        stabilizers,
-        &limits,
-    )
+    compute_distance_with_limits(stabilizers, &limits)
 }
 
 /// Computes exact distance under explicit QEC limits.
@@ -658,14 +569,9 @@ pub fn compute_distance_with_limits(
     stabilizers: &StabilizerGroup,
     limits: &QecLimits,
 ) -> Result<CodeDistance, DistanceError> {
-    let mut options =
-        DistanceOptions::from_limits(limits);
+    let mut options = DistanceOptions::from_limits(limits);
 
-    compute_distance_with_options(
-        stabilizers,
-        limits,
-        &mut options,
-    )
+    compute_distance_with_options(stabilizers, limits, &mut options)
 }
 
 /// Computes exact distance with explicit execution controls.
@@ -677,55 +583,31 @@ pub fn compute_distance_with_options(
     limits: &QecLimits,
     options: &mut DistanceOptions,
 ) -> Result<CodeDistance, DistanceError> {
-    limits
-        .validate()
-        .map_err(DistanceError::LimitPolicy)?;
+    limits.validate().map_err(DistanceError::LimitPolicy)?;
 
     options.constrain_by_limits(limits)?;
     options.validate()?;
 
-    stabilizers
-        .validate_with_limits(limits)?;
+    stabilizers.validate_with_limits(limits)?;
 
-    let num_qubits =
-        stabilizers.num_qubits();
+    let num_qubits = stabilizers.num_qubits();
 
-    let rank =
-        stabilizers
-            .rank_with_limits(limits)?;
+    let rank = stabilizers.rank_with_limits(limits)?;
 
     if rank >= num_qubits {
-        return Err(
-            DistanceError::NoLogicalQubits {
-                num_qubits,
-                rank,
-            },
-        );
+        return Err(DistanceError::NoLogicalQubits { num_qubits, rank });
     }
 
-    let max_weight = options
-        .max_weight
-        .unwrap_or(num_qubits)
-        .min(num_qubits);
+    let max_weight = options.max_weight.unwrap_or(num_qubits).min(num_qubits);
 
     if max_weight == 0 {
-        return Err(
-            DistanceError::InvalidDistance {
-                distance: 0,
-            },
-        );
+        return Err(DistanceError::InvalidDistance { distance: 0 });
     }
 
-    let mut budget =
-        SearchBudget::new(
-            options,
-            Instant::now(),
-        );
+    let mut budget = SearchBudget::new(options, Instant::now());
 
     for weight in 1..=max_weight {
-        check_cancellation(
-            options.cancellation.as_ref(),
-        )?;
+        check_cancellation(options.cancellation.as_ref())?;
 
         budget.check()?;
 
@@ -737,12 +619,7 @@ pub fn compute_distance_with_options(
             &mut budget,
         )? {
             SearchOutcome::Found(operator) => {
-                return CodeDistance::exact(
-                    weight,
-                    operator,
-                    budget.operations(),
-                    weight,
-                );
+                return CodeDistance::exact(weight, operator, budget.operations(), weight);
             }
 
             SearchOutcome::NotFound => {}
@@ -750,26 +627,17 @@ pub fn compute_distance_with_options(
     }
 
     if max_weight == num_qubits {
-        return Err(
-            DistanceError::NoLogicalOperatorFound {
-                num_qubits,
-            },
-        );
+        return Err(DistanceError::NoLogicalOperatorFound { num_qubits });
     }
 
-    Err(
-        DistanceError::SearchIncomplete {
-            searched_through_weight:
-                max_weight,
-            next_weight:
-                max_weight.checked_add(1).ok_or(
-                    DistanceError::ArithmeticOverflow {
-                        operation:
-                            "next search weight",
-                    },
-                )?,
-        },
-    )
+    Err(DistanceError::SearchIncomplete {
+        searched_through_weight: max_weight,
+        next_weight: max_weight
+            .checked_add(1)
+            .ok_or(DistanceError::ArithmeticOverflow {
+                operation: "next search weight",
+            })?,
+    })
 }
 
 // ============================================================================
@@ -783,14 +651,9 @@ pub fn find_logical_operator_of_weight(
 ) -> Result<Option<PauliString>, DistanceError> {
     let limits = QecLimits::default();
 
-    let mut options =
-        DistanceOptions::from_limits(&limits);
+    let mut options = DistanceOptions::from_limits(&limits);
 
-    let mut budget =
-        SearchBudget::new(
-            &options,
-            Instant::now(),
-        );
+    let mut budget = SearchBudget::new(&options, Instant::now());
 
     find_logical_operator_of_weight_with_budget(
         stabilizers,
@@ -800,11 +663,9 @@ pub fn find_logical_operator_of_weight(
         &mut budget,
     )
     .map(|outcome| match outcome {
-        SearchOutcome::Found(operator) =>
-            Some(operator),
+        SearchOutcome::Found(operator) => Some(operator),
 
-        SearchOutcome::NotFound =>
-            None,
+        SearchOutcome::NotFound => None,
     })
 }
 
@@ -816,13 +677,7 @@ pub fn find_logical_operator_of_weight_with_options(
     options: &mut DistanceOptions,
     budget: &mut SearchBudget,
 ) -> Result<SearchOutcome, DistanceError> {
-    find_logical_operator_of_weight_with_budget(
-        stabilizers,
-        weight,
-        limits,
-        options,
-        budget,
-    )
+    find_logical_operator_of_weight_with_budget(stabilizers, weight, limits, options, budget)
 }
 
 fn find_logical_operator_of_weight_with_budget(
@@ -832,59 +687,37 @@ fn find_logical_operator_of_weight_with_budget(
     options: &mut DistanceOptions,
     budget: &mut SearchBudget,
 ) -> Result<SearchOutcome, DistanceError> {
-    limits
-        .validate()
-        .map_err(DistanceError::LimitPolicy)?;
+    limits.validate().map_err(DistanceError::LimitPolicy)?;
 
     options.constrain_by_limits(limits)?;
     options.validate()?;
 
-    stabilizers
-        .validate_with_limits(limits)?;
+    stabilizers.validate_with_limits(limits)?;
 
-    let num_qubits =
-        stabilizers.num_qubits();
+    let num_qubits = stabilizers.num_qubits();
 
     if weight == 0 || weight > num_qubits {
         return Ok(SearchOutcome::NotFound);
     }
 
-    let maximum_weight = limits
-        .max_logical_operator_weight
-        .min(limits.max_qubits);
+    let maximum_weight = limits.max_logical_operator_weight.min(limits.max_qubits);
 
     if weight > maximum_weight {
-        return Err(
-            DistanceError::LimitPolicy(
-                LimitError::Exceeded {
-                    resource:
-                        LimitKind::LogicalOperatorWeight,
-                    requested:
-                        weight as u128,
-                    maximum:
-                        maximum_weight as u128,
-                },
-            ),
-        );
+        return Err(DistanceError::LimitPolicy(LimitError::Exceeded {
+            resource: LimitKind::LogicalOperatorWeight,
+            requested: weight as u128,
+            maximum: maximum_weight as u128,
+        }));
     }
 
-    let estimated_working_memory =
-        estimate_working_memory(
-            num_qubits,
-            weight,
-        )?;
+    let estimated_working_memory = estimate_working_memory(num_qubits, weight)?;
 
-    if let Some(maximum) =
-        options.max_memory_bytes
-    {
+    if let Some(maximum) = options.max_memory_bytes {
         if estimated_working_memory > maximum {
-            return Err(
-                DistanceError::MemoryLimitExceeded {
-                    estimated:
-                        estimated_working_memory,
-                    maximum,
-                },
-            );
+            return Err(DistanceError::MemoryLimitExceeded {
+                estimated: estimated_working_memory,
+                maximum,
+            });
         }
     }
 
@@ -904,64 +737,44 @@ fn find_logical_operator_of_weight_with_budget(
      * and requires O(n + weight) working memory.
      */
 
-    let mut candidate =
-        vec![Pauli::I; num_qubits];
+    let mut candidate = vec![Pauli::I; num_qubits];
 
-    let mut support: Vec<usize> =
-        (0..weight).collect();
+    let mut support: Vec<usize> = (0..weight).collect();
 
-    let mut pauli_digits =
-        vec![0_u8; weight];
+    let mut pauli_digits = vec![0_u8; weight];
 
     loop {
-        check_cancellation(
-            options.cancellation.as_ref(),
-        )?;
+        check_cancellation(options.cancellation.as_ref())?;
 
         budget.check()?;
 
-        for value in
-            candidate.iter_mut()
-        {
+        for value in candidate.iter_mut() {
             *value = Pauli::I;
         }
 
-        for (slot, &qubit) in
-            support.iter().enumerate()
-        {
-            candidate[qubit] =
-                match pauli_digits[slot] {
-                    0 => Pauli::X,
-                    1 => Pauli::Y,
-                    2 => Pauli::Z,
+        for (slot, &qubit) in support.iter().enumerate() {
+            candidate[qubit] = match pauli_digits[slot] {
+                0 => Pauli::X,
+                1 => Pauli::Y,
+                2 => Pauli::Z,
 
-                    _ => {
-                        return Err(
-                            DistanceError::ArithmeticOverflow {
-                                operation:
-                                    "Pauli digit state",
-                            },
-                        );
-                    }
-                };
+                _ => {
+                    return Err(DistanceError::ArithmeticOverflow {
+                        operation: "Pauli digit state",
+                    });
+                }
+            };
         }
 
         budget.next()?;
 
-        let operator =
-            PauliString::from_paulis(
-                &candidate,
-            );
+        let operator = PauliString::from_paulis(&candidate);
 
-        if operator.weight()
-            != weight
-        {
-            return Err(
-                DistanceError::DistanceWeightMismatch {
-                    distance: weight,
-                    weight: operator.weight(),
-                },
-            );
+        if operator.weight() != weight {
+            return Err(DistanceError::DistanceWeightMismatch {
+                distance: weight,
+                weight: operator.weight(),
+            });
         }
 
         /*
@@ -979,19 +792,10 @@ fn find_logical_operator_of_weight_with_budget(
          * which is precisely the mathematical definition of a non-trivial
          * logical Pauli.
          */
-        if stabilizers
-            .is_in_normalizer(&operator)?
-            && !stabilizers
-                .contains_with_limits(
-                    &operator,
-                    limits,
-                )?
+        if stabilizers.is_in_normalizer(&operator)?
+            && !stabilizers.contains_with_limits(&operator, limits)?
         {
-            return Ok(
-                SearchOutcome::Found(
-                    operator,
-                ),
-            );
+            return Ok(SearchOutcome::Found(operator));
         }
 
         // Advance ternary Pauli assignment.
@@ -1021,35 +825,21 @@ fn find_logical_operator_of_weight_with_budget(
         while position > 0 {
             position -= 1;
 
-            let maximum =
-                position
-                    .checked_add(
-                        num_qubits - weight,
-                    )
-                    .ok_or(
-                        DistanceError::ArithmeticOverflow {
-                            operation:
-                                "support-combination bound",
-                        },
-                    )?;
+            let maximum = position.checked_add(num_qubits - weight).ok_or(
+                DistanceError::ArithmeticOverflow {
+                    operation: "support-combination bound",
+                },
+            )?;
 
-            if support[position]
-                < maximum
-            {
+            if support[position] < maximum {
                 support[position] += 1;
 
-                for index in
-                    (position + 1)..weight
-                {
-                    support[index] =
-                        support[index - 1]
-                            .checked_add(1)
-                            .ok_or(
-                                DistanceError::ArithmeticOverflow {
-                                    operation:
-                                        "support-combination index",
-                                },
-                            )?;
+                for index in (position + 1)..weight {
+                    support[index] = support[index - 1].checked_add(1).ok_or(
+                        DistanceError::ArithmeticOverflow {
+                            operation: "support-combination index",
+                        },
+                    )?;
                 }
 
                 pauli_digits.fill(0);
@@ -1060,9 +850,7 @@ fn find_logical_operator_of_weight_with_budget(
         }
 
         if !advanced {
-            return Ok(
-                SearchOutcome::NotFound,
-            );
+            return Ok(SearchOutcome::NotFound);
         }
     }
 }
@@ -1076,80 +864,47 @@ fn find_logical_operator_of_weight_with_budget(
 /// The stabilizer group's already-existing memory is not double-counted here;
 /// its own construction/validation is governed by `stabilizer.rs` and
 /// `QecLimits`.
-fn estimate_working_memory(
-    num_qubits: usize,
-    weight: usize,
-) -> Result<u64, DistanceError> {
-    let pauli_bytes =
-        (num_qubits as u64)
-            .checked_mul(
-                std::mem::size_of::<Pauli>()
-                    as u64,
-            )
-            .ok_or(
-                DistanceError::ArithmeticOverflow {
-                    operation:
-                        "candidate Pauli buffer size",
-                },
-            )?;
+fn estimate_working_memory(num_qubits: usize, weight: usize) -> Result<u64, DistanceError> {
+    let pauli_bytes = (num_qubits as u64)
+        .checked_mul(std::mem::size_of::<Pauli>() as u64)
+        .ok_or(DistanceError::ArithmeticOverflow {
+            operation: "candidate Pauli buffer size",
+        })?;
 
     let symplectic_bytes =
         (num_qubits as u64)
             .checked_mul(2)
-            .ok_or(
-                DistanceError::ArithmeticOverflow {
-                    operation:
-                        "candidate symplectic size",
-                },
-            )?;
+            .ok_or(DistanceError::ArithmeticOverflow {
+                operation: "candidate symplectic size",
+            })?;
 
-    let support_bytes =
-        (weight as u64)
-            .checked_mul(
-                std::mem::size_of::<usize>()
-                    as u64,
-            )
-            .ok_or(
-                DistanceError::ArithmeticOverflow {
-                    operation:
-                        "candidate support size",
-                },
-            )?;
+    let support_bytes = (weight as u64)
+        .checked_mul(std::mem::size_of::<usize>() as u64)
+        .ok_or(DistanceError::ArithmeticOverflow {
+            operation: "candidate support size",
+        })?;
 
     pauli_bytes
         .checked_add(symplectic_bytes)
-        .and_then(|value| {
-            value.checked_add(support_bytes)
+        .and_then(|value| value.checked_add(support_bytes))
+        .ok_or(DistanceError::ArithmeticOverflow {
+            operation: "distance working-set size",
         })
-        .ok_or(
-            DistanceError::ArithmeticOverflow {
-                operation:
-                    "distance working-set size",
-            },
-        )
 }
 
 // ============================================================================
 // Cancellation
 // ============================================================================
 
-fn check_cancellation(
-    token: Option<&CancellationToken>,
-) -> Result<(), DistanceError> {
+fn check_cancellation(token: Option<&CancellationToken>) -> Result<(), DistanceError> {
     if let Some(token) = token {
         if token.is_cancelled() {
             let reason = token
                 .reason()
                 .map(|reason| reason.to_string())
-                .unwrap_or_else(
-                    || "requested".to_string(),
-                );
+                .unwrap_or_else(|| "requested".to_string());
 
-            return Err(
-                DistanceError::Cancelled {
-                    reason,
-                },
-            );
+            return Err(DistanceError::Cancelled { reason });
         }
     }
 
@@ -1164,28 +919,16 @@ fn check_cancellation(
 mod tests {
     use super::*;
 
-    use crate::quantum::error_correction::stabilizer::{
-        StabilizerGenerator,
-    };
+    use crate::quantum::error_correction::stabilizer::StabilizerGenerator;
 
-    fn repetition_group()
-        -> StabilizerGroup
-    {
-        let mut group =
-            StabilizerGroup::new(3)
-                .expect("group");
+    fn repetition_group() -> StabilizerGroup {
+        let mut group = StabilizerGroup::new(3).expect("group");
 
         group
             .add_generator(
                 StabilizerGenerator::new(
                     0,
-                    PauliString::from_paulis(
-                        &[
-                            Pauli::Z,
-                            Pauli::Z,
-                            Pauli::I,
-                        ],
-                    ),
+                    PauliString::from_paulis(&[Pauli::Z, Pauli::Z, Pauli::I]),
                 )
                 .expect("generator"),
             )
@@ -1195,13 +938,7 @@ mod tests {
             .add_generator(
                 StabilizerGenerator::new(
                     1,
-                    PauliString::from_paulis(
-                        &[
-                            Pauli::I,
-                            Pauli::Z,
-                            Pauli::Z,
-                        ],
-                    ),
+                    PauliString::from_paulis(&[Pauli::I, Pauli::Z, Pauli::Z]),
                 )
                 .expect("generator"),
             )
@@ -1211,70 +948,38 @@ mod tests {
     }
 
     #[test]
-    fn finds_exact_repetition_code_distance()
-    {
-        let group =
-            repetition_group();
+    fn finds_exact_repetition_code_distance() {
+        let group = repetition_group();
 
-        let mut limits =
-            QecLimits::default();
+        let mut limits = QecLimits::default();
 
-        limits.max_verification_operations =
-            1_000;
+        limits.max_verification_operations = 1_000;
 
-        let result =
-            compute_distance_with_limits(
-                &group,
-                &limits,
-            )
-            .expect("distance");
+        let result = compute_distance_with_limits(&group, &limits).expect("distance");
 
-        assert_eq!(
-            result.distance(),
-            1
-        );
+        assert_eq!(result.distance(), 1);
 
-        assert!(
-            result.status().is_exact()
-        );
+        assert!(result.status().is_exact());
 
-        assert_eq!(
-            result
-                .logical_operator()
-                .weight(),
-            1
-        );
+        assert_eq!(result.logical_operator().weight(), 1);
     }
 
     #[test]
-    fn rejects_zero_weight_option()
-    {
-        let group =
-            repetition_group();
+    fn rejects_zero_weight_option() {
+        let group = repetition_group();
 
-        let limits =
-            QecLimits::default();
+        let limits = QecLimits::default();
 
-        let mut options =
-            DistanceOptions::from_limits(
-                &limits,
-            );
+        let mut options = DistanceOptions::from_limits(&limits);
 
-        options.max_weight =
-            Some(0);
+        options.max_weight = Some(0);
 
         assert!(matches!(
-            compute_distance_with_options(
-                &group,
-                &limits,
-                &mut options,
-            ),
-            Err(
-                DistanceError::InvalidOption {
-                    field: "max_weight",
-                    ..
-                }
-            )
+            compute_distance_with_options(&group, &limits, &mut options,),
+            Err(DistanceError::InvalidOption {
+                field: "max_weight",
+                ..
+            })
         ));
     }
 }

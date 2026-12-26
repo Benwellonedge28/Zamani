@@ -107,10 +107,7 @@ pub struct Span {
 #[non_exhaustive]
 pub enum SpanError {
     /// The end byte offset precedes the start byte offset.
-    ReversedByteRange {
-        start: usize,
-        end: usize,
-    },
+    ReversedByteRange { start: usize, end: usize },
 
     /// The end source position precedes the start source position.
     ReversedPositionRange,
@@ -136,9 +133,7 @@ impl fmt::Display for SpanError {
                     "span end byte offset {end} precedes start byte offset {start}"
                 )
             }
-            Self::ReversedPositionRange => {
-                f.write_str("span end position precedes start position")
-            }
+            Self::ReversedPositionRange => f.write_str("span end position precedes start position"),
             Self::OutsideParent {
                 parent_start,
                 parent_end,
@@ -183,10 +178,7 @@ impl Span {
     /// This validates ordering only. It cannot verify source-file identity,
     /// UTF-8 character boundaries, or whether line and column values match
     /// the source text because the source text is not stored in a span.
-    pub fn try_new(
-        start: CursorPosition,
-        end: CursorPosition,
-    ) -> Result<Self, SpanError> {
+    pub fn try_new(start: CursorPosition, end: CursorPosition) -> Result<Self, SpanError> {
         if end.byte_offset() < start.byte_offset() {
             return Err(SpanError::ReversedByteRange {
                 start: start.byte_offset(),
@@ -302,8 +294,7 @@ impl Span {
     /// both spans belong to the same source.
     #[must_use]
     pub const fn contains_span(&self, other: &Self) -> bool {
-        self.start_byte() <= other.start_byte()
-            && other.end_byte() <= self.end_byte()
+        self.start_byte() <= other.start_byte() && other.end_byte() <= self.end_byte()
     }
 
     /// Return whether the byte ranges overlap.
@@ -311,15 +302,13 @@ impl Span {
     /// Adjacent ranges do not overlap. Empty spans do not overlap any range.
     #[must_use]
     pub const fn overlaps(&self, other: &Self) -> bool {
-        self.start_byte() < other.end_byte()
-            && other.start_byte() < self.end_byte()
+        self.start_byte() < other.end_byte() && other.start_byte() < self.end_byte()
     }
 
     /// Return whether this span ends exactly where another span begins.
     #[must_use]
     pub const fn is_adjacent_to(&self, other: &Self) -> bool {
-        self.end_byte() == other.start_byte()
-            || other.end_byte() == self.start_byte()
+        self.end_byte() == other.start_byte() || other.end_byte() == self.start_byte()
     }
 
     /// Create a subspan using absolute source positions.
@@ -327,11 +316,7 @@ impl Span {
     /// Both endpoints must lie within this span. This method checks byte
     /// range containment and position ordering; it cannot verify UTF-8
     /// boundaries without access to the source.
-    pub fn subspan(
-        &self,
-        start: CursorPosition,
-        end: CursorPosition,
-    ) -> Result<Self, SpanError> {
+    pub fn subspan(&self, start: CursorPosition, end: CursorPosition) -> Result<Self, SpanError> {
         let child = Self::try_new(start, end)?;
 
         if !self.contains_span(&child) {
@@ -452,10 +437,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(SpanError::ReversedByteRange {
-                start: 5,
-                end: 4
-            })
+            Err(SpanError::ReversedByteRange { start: 5, end: 4 })
         ));
     }
 
@@ -463,10 +445,7 @@ mod tests {
     fn rejects_reversed_positions() {
         let result = Span::try_new(position(3, 2, 1), position(4, 1, 2));
 
-        assert!(matches!(
-            result,
-            Err(SpanError::ReversedPositionRange)
-        ));
+        assert!(matches!(result, Err(SpanError::ReversedPositionRange)));
     }
 
     #[test]

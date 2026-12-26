@@ -712,14 +712,9 @@ impl ResetBatch {
     }
 
     /// Creates a batch from a vector after validating uniqueness and size.
-    pub fn from_operations(
-        operations: Vec<ResetOperation>,
-    ) -> ResetResult<Self> {
+    pub fn from_operations(operations: Vec<ResetOperation>) -> ResetResult<Self> {
         if operations.len() > MAX_RESET_BATCH_SIZE {
-            return Err(batch_limit_error(
-                operations.len(),
-                MAX_RESET_BATCH_SIZE,
-            ));
+            return Err(batch_limit_error(operations.len(), MAX_RESET_BATCH_SIZE));
         }
 
         let mut batch = Self::new();
@@ -913,10 +908,7 @@ impl ResetCapabilities {
     pub const fn supports_method(self, method: ResetMethod) -> bool {
         match method {
             ResetMethod::Automatic => {
-                self.native
-                    || self.measurement_conditional
-                    || self.state_preparation
-                    || self.zero
+                self.native || self.measurement_conditional || self.state_preparation || self.zero
             }
             ResetMethod::Native => self.native,
             ResetMethod::MeasurementConditional => self.measurement_conditional,
@@ -926,8 +918,7 @@ impl ResetCapabilities {
 
     /// Checks whether one operation is supported.
     pub fn supports(self, operation: ResetOperation) -> bool {
-        self.supports_state(operation.state())
-            && self.supports_method(operation.policy().method)
+        self.supports_state(operation.state()) && self.supports_method(operation.policy().method)
     }
 }
 
@@ -1108,10 +1099,7 @@ impl ResetBatchResult {
     /// Creates a result with prevalidated records.
     pub fn from_results(results: Vec<ResetResultInfo>) -> ResetResult<Self> {
         if results.len() > MAX_RESET_BATCH_SIZE {
-            return Err(batch_limit_error(
-                results.len(),
-                MAX_RESET_BATCH_SIZE,
-            ));
+            return Err(batch_limit_error(results.len(), MAX_RESET_BATCH_SIZE));
         }
 
         let mut result = Self::new();
@@ -1283,10 +1271,7 @@ pub struct ResetPlan {
 
 impl ResetPlan {
     /// Builds a validated plan.
-    pub fn new(
-        batch: ResetBatch,
-        qubit_count: usize,
-    ) -> ResetResult<Self> {
+    pub fn new(batch: ResetBatch, qubit_count: usize) -> ResetResult<Self> {
         batch.validate(qubit_count)?;
 
         Ok(Self { batch })
@@ -1326,18 +1311,12 @@ impl ResetPlan {
 // =============================================================================
 
 /// Validates one reset operation against a logical qubit count.
-pub fn validate_reset(
-    operation: ResetOperation,
-    qubit_count: usize,
-) -> ResetResult<()> {
+pub fn validate_reset(operation: ResetOperation, qubit_count: usize) -> ResetResult<()> {
     operation.validate(qubit_count)
 }
 
 /// Validates a reset batch against a logical qubit count.
-pub fn validate_reset_batch(
-    batch: &ResetBatch,
-    qubit_count: usize,
-) -> ResetResult<()> {
+pub fn validate_reset_batch(batch: &ResetBatch, qubit_count: usize) -> ResetResult<()> {
     batch.validate(qubit_count)
 }
 
@@ -1386,10 +1365,7 @@ pub fn validate_reset_batch_capability(
 // The constructors below intentionally use the stable generic error boundary
 // exposed by `MemoryError`. They do not expose implementation details.
 
-fn invalid_qubit_error(
-    qubit: QubitId,
-    qubit_count: usize,
-) -> MemoryError {
+fn invalid_qubit_error(qubit: QubitId, qubit_count: usize) -> MemoryError {
     MemoryError::invalid_argument(format!(
         "reset target qubit {} is outside logical register of {} qubits",
         qubit.index(),
@@ -1408,14 +1384,10 @@ fn duplicate_qubit_error(qubit: QubitId) -> MemoryError {
     ))
 }
 
-fn batch_limit_error(
-    requested: usize,
-    maximum: usize,
-) -> MemoryError {
+fn batch_limit_error(requested: usize, maximum: usize) -> MemoryError {
     MemoryError::invalid_argument(format!(
         "reset batch size {} exceeds reset contract maximum {}",
-        requested,
-        maximum
+        requested, maximum
     ))
 }
 
@@ -1423,9 +1395,7 @@ fn unsupported_reset_error(message: &'static str) -> MemoryError {
     MemoryError::invalid_argument(message)
 }
 
-fn unsupported_operation_for_reset(
-    operation: ResetOperation,
-) -> MemoryError {
+fn unsupported_operation_for_reset(operation: ResetOperation) -> MemoryError {
     MemoryError::invalid_argument(format!(
         "reset operation for qubit {} to state {} with method {} is not supported by the provider",
         operation.qubit().index(),
@@ -1452,26 +1422,17 @@ pub const fn reset(qubit: QubitId) -> ResetOperation {
 }
 
 /// Creates a reset operation targeting a specific state.
-pub const fn reset_to_state(
-    qubit: QubitId,
-    state: ResetState,
-) -> ResetOperation {
+pub const fn reset_to_state(qubit: QubitId, state: ResetState) -> ResetOperation {
     ResetOperation::to_state(qubit, state)
 }
 
 /// Creates a reset operation targeting a specific basis state.
-pub const fn reset_in_basis(
-    qubit: QubitId,
-    basis: ResetBasis,
-) -> ResetOperation {
+pub const fn reset_in_basis(qubit: QubitId, basis: ResetBasis) -> ResetOperation {
     ResetOperation::in_basis(qubit, basis)
 }
 
 /// Creates a single-operation reset plan.
-pub fn plan_reset(
-    qubit: QubitId,
-    qubit_count: usize,
-) -> ResetResult<ResetPlan> {
+pub fn plan_reset(qubit: QubitId, qubit_count: usize) -> ResetResult<ResetPlan> {
     ResetPlan::single(qubit, qubit_count)
 }
 
@@ -1501,18 +1462,12 @@ mod tests {
 
     #[test]
     fn x_basis_maps_to_plus() {
-        assert_eq!(
-            ResetState::for_basis(ResetBasis::X),
-            ResetState::Plus
-        );
+        assert_eq!(ResetState::for_basis(ResetBasis::X), ResetState::Plus);
     }
 
     #[test]
     fn y_basis_maps_to_plus_i() {
-        assert_eq!(
-            ResetState::for_basis(ResetBasis::Y),
-            ResetState::PlusI
-        );
+        assert_eq!(ResetState::for_basis(ResetBasis::Y), ResetState::PlusI);
     }
 
     // -------------------------------------------------------------------------
@@ -1625,26 +1580,18 @@ mod tests {
     fn zero_only_capability_rejects_plus_reset() {
         let capabilities = ResetCapabilities::zero_only();
 
-        assert!(!capabilities.supports(
-            ResetOperation::to_state(q(0), ResetState::Plus)
-        ));
+        assert!(!capabilities.supports(ResetOperation::to_state(q(0), ResetState::Plus)));
     }
 
     #[test]
     fn full_capabilities_support_all_states() {
         let capabilities = ResetCapabilities::full();
 
-        assert!(capabilities.supports(
-            ResetOperation::to_state(q(0), ResetState::Zero)
-        ));
+        assert!(capabilities.supports(ResetOperation::to_state(q(0), ResetState::Zero)));
 
-        assert!(capabilities.supports(
-            ResetOperation::to_state(q(0), ResetState::Plus)
-        ));
+        assert!(capabilities.supports(ResetOperation::to_state(q(0), ResetState::Plus)));
 
-        assert!(capabilities.supports(
-            ResetOperation::to_state(q(0), ResetState::PlusI)
-        ));
+        assert!(capabilities.supports(ResetOperation::to_state(q(0), ResetState::PlusI)));
     }
 
     // -------------------------------------------------------------------------
@@ -1691,8 +1638,7 @@ mod tests {
 
     #[test]
     fn executor_applies_supported_reset() {
-        let mut provider =
-            MockResetProvider::new(ResetCapabilities::full());
+        let mut provider = MockResetProvider::new(ResetCapabilities::full());
 
         let operation = ResetOperation::new(q(0));
 
@@ -1709,34 +1655,29 @@ mod tests {
 
     #[test]
     fn executor_rejects_unsupported_reset() {
-        let mut provider =
-            MockResetProvider::new(ResetCapabilities::zero_only());
+        let mut provider = MockResetProvider::new(ResetCapabilities::zero_only());
 
-        let operation =
-            ResetOperation::to_state(q(0), ResetState::Plus);
+        let operation = ResetOperation::to_state(q(0), ResetState::Plus);
 
-        assert!(
-            provider
-                .reset(operation, ResetExecutionContext::new(1))
-                .is_err()
-        );
+        assert!(provider
+            .reset(operation, ResetExecutionContext::new(1))
+            .is_err());
 
         assert_eq!(provider.calls, 0);
     }
 
     #[test]
     fn batch_execution_is_deterministic() {
-        let mut provider =
-            MockResetProvider::new(ResetCapabilities {
-                zero: true,
-                plus: false,
-                plus_i: false,
-                native: true,
-                measurement_conditional: false,
-                state_preparation: false,
-                batch: true,
-                transactional_batch: false,
-            });
+        let mut provider = MockResetProvider::new(ResetCapabilities {
+            zero: true,
+            plus: false,
+            plus_i: false,
+            native: true,
+            measurement_conditional: false,
+            state_preparation: false,
+            batch: true,
+            transactional_batch: false,
+        });
 
         let mut batch = ResetBatch::new();
 
@@ -1745,10 +1686,7 @@ mod tests {
         batch.push(ResetOperation::new(q(1))).unwrap();
 
         let result = provider
-            .reset_batch(
-                &batch,
-                ResetExecutionContext::with_sequence(3, 7),
-            )
+            .reset_batch(&batch, ResetExecutionContext::with_sequence(3, 7))
             .unwrap();
 
         assert_eq!(result.len(), 3);

@@ -325,16 +325,11 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::quantum::ir::parameter::{
-    Parameter,
-    ParameterExpression,
-};
+use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
 
 use crate::quantum::ir::QuantumCircuit;
 
-use crate::quantum::optimization::circuit::{
-    CircuitView,
-};
+use crate::quantum::optimization::circuit::CircuitView;
 
 // =============================================================================
 // Public scalar types
@@ -423,10 +418,7 @@ pub enum ParameterUsageError {
 }
 
 impl fmt::Display for ParameterUsageError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidCircuit { message } => {
                 write!(
@@ -578,32 +570,22 @@ impl ParameterUsage {
         }
     }
 
-    fn record(
-        &mut self,
-        occurrence: ParameterOccurrence,
-    ) -> Result<(), ParameterUsageError> {
+    fn record(&mut self, occurrence: ParameterOccurrence) -> Result<(), ParameterUsageError> {
         match occurrence.kind {
             ParameterOccurrenceKind::DirectSymbol => {
-                self.direct_occurrences = self
-                    .direct_occurrences
-                    .checked_add(1)
-                    .ok_or(
-                        ParameterUsageError::ArithmeticOverflow {
-                            calculation: "direct symbolic occurrence count",
-                        },
-                    )?;
+                self.direct_occurrences = self.direct_occurrences.checked_add(1).ok_or(
+                    ParameterUsageError::ArithmeticOverflow {
+                        calculation: "direct symbolic occurrence count",
+                    },
+                )?;
             }
 
             ParameterOccurrenceKind::Expression => {
-                self.expression_occurrences = self
-                    .expression_occurrences
-                    .checked_add(1)
-                    .ok_or(
-                        ParameterUsageError::ArithmeticOverflow {
-                            calculation:
-                                "expression symbolic occurrence count",
-                        },
-                    )?;
+                self.expression_occurrences = self.expression_occurrences.checked_add(1).ok_or(
+                    ParameterUsageError::ArithmeticOverflow {
+                        calculation: "expression symbolic occurrence count",
+                    },
+                )?;
             }
         }
 
@@ -622,39 +604,27 @@ impl ParameterUsage {
         });
 
         let mut previous_operation: Option<OperationIndex> = None;
-        let mut previous_slot: Option<(OperationIndex, ParameterIndex)> =
-            None;
+        let mut previous_slot: Option<(OperationIndex, ParameterIndex)> = None;
 
         for occurrence in &self.occurrences {
             if previous_operation != Some(occurrence.operation()) {
-                self.operation_count = self
-                    .operation_count
-                    .checked_add(1)
-                    .ok_or(
-                        ParameterUsageError::ArithmeticOverflow {
-                            calculation:
-                                "distinct symbolic operation count",
-                        },
-                    )?;
+                self.operation_count = self.operation_count.checked_add(1).ok_or(
+                    ParameterUsageError::ArithmeticOverflow {
+                        calculation: "distinct symbolic operation count",
+                    },
+                )?;
 
                 previous_operation = Some(occurrence.operation());
             }
 
-            let slot = (
-                occurrence.operation(),
-                occurrence.parameter(),
-            );
+            let slot = (occurrence.operation(), occurrence.parameter());
 
             if previous_slot != Some(slot) {
-                self.parameter_slot_count = self
-                    .parameter_slot_count
-                    .checked_add(1)
-                    .ok_or(
-                        ParameterUsageError::ArithmeticOverflow {
-                            calculation:
-                                "distinct symbolic parameter-slot count",
-                        },
-                    )?;
+                self.parameter_slot_count = self.parameter_slot_count.checked_add(1).ok_or(
+                    ParameterUsageError::ArithmeticOverflow {
+                        calculation: "distinct symbolic parameter-slot count",
+                    },
+                )?;
 
                 previous_slot = Some(slot);
             }
@@ -903,10 +873,7 @@ impl ParameterUsageAnalysis {
             return None;
         }
 
-        Some(
-            self.symbolic_reference_count as f64
-                / self.unique_symbol_count as f64,
-        )
+        Some(self.symbolic_reference_count as f64 / self.unique_symbol_count as f64)
     }
 
     /// Returns the maximum number of references made to any single symbol.
@@ -954,38 +921,28 @@ struct AnalysisBuilder {
 }
 
 impl AnalysisBuilder {
-    fn record_operation(
-        &mut self,
-        parameter_count: usize,
-    ) -> Result<(), ParameterUsageError> {
-        self.operation_count = self
-            .operation_count
-            .checked_add(1)
-            .ok_or(
-                ParameterUsageError::ArithmeticOverflow {
+    fn record_operation(&mut self, parameter_count: usize) -> Result<(), ParameterUsageError> {
+        self.operation_count =
+            self.operation_count
+                .checked_add(1)
+                .ok_or(ParameterUsageError::ArithmeticOverflow {
                     calculation: "operation count",
-                },
-            )?;
+                })?;
 
         if parameter_count != 0 {
             self.parameterized_operation_count = self
                 .parameterized_operation_count
                 .checked_add(1)
-                .ok_or(
-                    ParameterUsageError::ArithmeticOverflow {
-                        calculation: "parameterized operation count",
-                    },
-                )?;
+                .ok_or(ParameterUsageError::ArithmeticOverflow {
+                    calculation: "parameterized operation count",
+                })?;
         }
 
-        self.parameter_count = self
-            .parameter_count
-            .checked_add(parameter_count)
-            .ok_or(
-                ParameterUsageError::ArithmeticOverflow {
-                    calculation: "parameter count",
-                },
-            )?;
+        self.parameter_count = self.parameter_count.checked_add(parameter_count).ok_or(
+            ParameterUsageError::ArithmeticOverflow {
+                calculation: "parameter count",
+            },
+        )?;
 
         Ok(())
     }
@@ -1001,12 +958,9 @@ impl AnalysisBuilder {
                 self.constant_parameter_count = self
                     .constant_parameter_count
                     .checked_add(1)
-                    .ok_or(
-                        ParameterUsageError::ArithmeticOverflow {
-                            calculation:
-                                "constant parameter count",
-                        },
-                    )?;
+                    .ok_or(ParameterUsageError::ArithmeticOverflow {
+                        calculation: "constant parameter count",
+                    })?;
 
                 Ok(false)
             }
@@ -1015,39 +969,28 @@ impl AnalysisBuilder {
                 self.symbolic_parameter_count = self
                     .symbolic_parameter_count
                     .checked_add(1)
-                    .ok_or(
-                        ParameterUsageError::ArithmeticOverflow {
-                            calculation:
-                                "symbolic parameter count",
-                        },
-                    )?;
+                    .ok_or(ParameterUsageError::ArithmeticOverflow {
+                        calculation: "symbolic parameter count",
+                    })?;
 
                 self.symbolic_reference_count = self
                     .symbolic_reference_count
                     .checked_add(1)
-                    .ok_or(
-                        ParameterUsageError::ArithmeticOverflow {
-                            calculation:
-                                "symbolic reference count",
-                        },
-                    )?;
+                    .ok_or(ParameterUsageError::ArithmeticOverflow {
+                        calculation: "symbolic reference count",
+                    })?;
 
                 self.direct_symbol_reference_count = self
                     .direct_symbol_reference_count
                     .checked_add(1)
-                    .ok_or(
-                        ParameterUsageError::ArithmeticOverflow {
-                            calculation:
-                                "direct symbol reference count",
-                        },
-                    )?;
+                    .ok_or(ParameterUsageError::ArithmeticOverflow {
+                        calculation: "direct symbol reference count",
+                    })?;
 
                 let usage = self
                     .symbols
                     .entry(name.clone())
-                    .or_insert_with(|| {
-                        ParameterUsage::new(name.clone())
-                    });
+                    .or_insert_with(|| ParameterUsage::new(name.clone()));
 
                 usage.record(ParameterOccurrence::new(
                     operation,
@@ -1061,104 +1004,74 @@ impl AnalysisBuilder {
             Parameter::Expression(expression) => {
                 self.symbolic_parameter_count = self
                     .symbolic_parameter_count
-                    .checked_add(
-                        usize::from(expression.is_symbolic()),
-                    )
-                    .ok_or(
-                        ParameterUsageError::ArithmeticOverflow {
-                            calculation:
-                                "symbolic parameter count",
-                        },
-                    )?;
+                    .checked_add(usize::from(expression.is_symbolic()))
+                    .ok_or(ParameterUsageError::ArithmeticOverflow {
+                        calculation: "symbolic parameter count",
+                    })?;
 
                 self.expression_parameter_count = self
                     .expression_parameter_count
                     .checked_add(1)
-                    .ok_or(
-                        ParameterUsageError::ArithmeticOverflow {
-                            calculation:
-                                "expression parameter count",
-                        },
-                    )?;
+                    .ok_or(ParameterUsageError::ArithmeticOverflow {
+                        calculation: "expression parameter count",
+                    })?;
 
                 let mut collector = ExpressionCollector::new();
 
                 collector.collect(expression)?;
 
-                if collector.maximum_depth
-                    > self.maximum_expression_depth
-                {
-                    self.maximum_expression_depth =
-                        collector.maximum_depth;
+                if collector.maximum_depth > self.maximum_expression_depth {
+                    self.maximum_expression_depth = collector.maximum_depth;
                 }
 
-                let contains_symbol =
-                    collector.symbols.len() != 0;
+                let contains_symbol = collector.symbols.len() != 0;
 
                 if contains_symbol {
                     self.symbolic_operation_count = self
                         .symbolic_operation_count
                         .checked_add(1)
-                        .ok_or(
-                            ParameterUsageError::ArithmeticOverflow {
-                                calculation:
-                                    "symbolic operation count",
-                            },
-                        )?;
+                        .ok_or(ParameterUsageError::ArithmeticOverflow {
+                            calculation: "symbolic operation count",
+                        })?;
 
                     for reference in collector.references {
-                        self.symbolic_reference_count =
-                            self.symbolic_reference_count
-                                .checked_add(1)
-                                .ok_or(
-                                    ParameterUsageError::ArithmeticOverflow {
-                                        calculation:
-                                            "symbolic reference count",
-                                    },
-                                )?;
+                        self.symbolic_reference_count = self
+                            .symbolic_reference_count
+                            .checked_add(1)
+                            .ok_or(ParameterUsageError::ArithmeticOverflow {
+                                calculation: "symbolic reference count",
+                            })?;
 
                         match reference.kind {
                             ParameterOccurrenceKind::DirectSymbol => {
-                                self.direct_symbol_reference_count =
-                                    self.direct_symbol_reference_count
-                                        .checked_add(1)
-                                        .ok_or(
-                                            ParameterUsageError::ArithmeticOverflow {
-                                                calculation:
-                                                    "direct symbol reference count",
-                                            },
-                                        )?;
+                                self.direct_symbol_reference_count = self
+                                    .direct_symbol_reference_count
+                                    .checked_add(1)
+                                    .ok_or(ParameterUsageError::ArithmeticOverflow {
+                                        calculation: "direct symbol reference count",
+                                    })?;
                             }
 
                             ParameterOccurrenceKind::Expression => {
-                                self.expression_symbol_reference_count =
-                                    self.expression_symbol_reference_count
-                                        .checked_add(1)
-                                        .ok_or(
-                                            ParameterUsageError::ArithmeticOverflow {
-                                                calculation:
-                                                    "expression symbol reference count",
-                                            },
-                                        )?;
+                                self.expression_symbol_reference_count = self
+                                    .expression_symbol_reference_count
+                                    .checked_add(1)
+                                    .ok_or(ParameterUsageError::ArithmeticOverflow {
+                                        calculation: "expression symbol reference count",
+                                    })?;
                             }
                         }
 
                         let usage = self
                             .symbols
                             .entry(reference.name.clone())
-                            .or_insert_with(|| {
-                                ParameterUsage::new(
-                                    reference.name.clone(),
-                                )
-                            });
+                            .or_insert_with(|| ParameterUsage::new(reference.name.clone()));
 
-                        usage.record(
-                            ParameterOccurrence::new(
-                                operation,
-                                parameter_index,
-                                reference.kind,
-                            ),
-                        )?;
+                        usage.record(ParameterOccurrence::new(
+                            operation,
+                            parameter_index,
+                            reference.kind,
+                        ))?;
                     }
                 }
 
@@ -1167,9 +1080,7 @@ impl AnalysisBuilder {
         }
     }
 
-    fn finalize(
-        mut self,
-    ) -> Result<ParameterUsageAnalysis, ParameterUsageError> {
+    fn finalize(mut self) -> Result<ParameterUsageAnalysis, ParameterUsageError> {
         for usage in self.symbols.values_mut() {
             usage.finalize()?;
         }
@@ -1183,24 +1094,17 @@ impl AnalysisBuilder {
                 .filter(|usage| usage.occurrence_count() != 0)
                 .count()
         {
-            return Err(
-                ParameterUsageError::InvariantViolation {
-                    message:
-                        "symbol table contains an empty symbol usage",
-                },
-            );
+            return Err(ParameterUsageError::InvariantViolation {
+                message: "symbol table contains an empty symbol usage",
+            });
         }
 
         if self.symbolic_reference_count
-            != self.direct_symbol_reference_count
-                + self.expression_symbol_reference_count
+            != self.direct_symbol_reference_count + self.expression_symbol_reference_count
         {
-            return Err(
-                ParameterUsageError::InvariantViolation {
-                    message:
-                        "symbolic reference totals do not reconcile",
-                },
-            );
+            return Err(ParameterUsageError::InvariantViolation {
+                message: "symbolic reference totals do not reconcile",
+            });
         }
 
         Ok(ParameterUsageAnalysis {
@@ -1208,21 +1112,14 @@ impl AnalysisBuilder {
             parameter_count: self.parameter_count,
             constant_parameter_count: self.constant_parameter_count,
             symbolic_parameter_count: self.symbolic_parameter_count,
-            parameterized_operation_count:
-                self.parameterized_operation_count,
-            symbolic_operation_count:
-                self.symbolic_operation_count,
-            symbolic_reference_count:
-                self.symbolic_reference_count,
-            direct_symbol_reference_count:
-                self.direct_symbol_reference_count,
-            expression_symbol_reference_count:
-                self.expression_symbol_reference_count,
+            parameterized_operation_count: self.parameterized_operation_count,
+            symbolic_operation_count: self.symbolic_operation_count,
+            symbolic_reference_count: self.symbolic_reference_count,
+            direct_symbol_reference_count: self.direct_symbol_reference_count,
+            expression_symbol_reference_count: self.expression_symbol_reference_count,
             unique_symbol_count,
-            maximum_expression_depth:
-                self.maximum_expression_depth,
-            expression_parameter_count:
-                self.expression_parameter_count,
+            maximum_expression_depth: self.maximum_expression_depth,
+            expression_parameter_count: self.expression_parameter_count,
             symbols: self.symbols,
         })
     }
@@ -1273,10 +1170,7 @@ impl ExpressionCollector {
         Self::default()
     }
 
-    fn collect(
-        &mut self,
-        expression: &ParameterExpression,
-    ) -> Result<(), ParameterUsageError> {
+    fn collect(&mut self, expression: &ParameterExpression) -> Result<(), ParameterUsageError> {
         let mut work = Vec::new();
 
         work.push(ExpressionWork::Expression {
@@ -1286,74 +1180,47 @@ impl ExpressionCollector {
 
         while let Some(item) = work.pop() {
             match item {
-                ExpressionWork::Expression {
-                    expression,
-                    depth,
-                } => {
+                ExpressionWork::Expression { expression, depth } => {
                     if depth > self.maximum_depth {
                         self.maximum_depth = depth;
                     }
 
                     match expression {
                         ParameterExpression::Add(left, right)
-                        | ParameterExpression::Subtract(
-                            left,
-                            right,
-                        )
-                        | ParameterExpression::Multiply(
-                            left,
-                            right,
-                        )
-                        | ParameterExpression::Divide(
-                            left,
-                            right,
-                        ) => {
-                            let child_depth = depth
-                                .checked_add(1)
-                                .ok_or(
-                                    ParameterUsageError::ArithmeticOverflow {
-                                        calculation:
-                                            "parameter expression depth",
-                                    },
-                                )?;
-
-                            work.push(
-                                ExpressionWork::Parameter {
-                                    parameter: right,
-                                    depth: child_depth,
-                                    kind:
-                                        ParameterOccurrenceKind::Expression,
+                        | ParameterExpression::Subtract(left, right)
+                        | ParameterExpression::Multiply(left, right)
+                        | ParameterExpression::Divide(left, right) => {
+                            let child_depth = depth.checked_add(1).ok_or(
+                                ParameterUsageError::ArithmeticOverflow {
+                                    calculation: "parameter expression depth",
                                 },
-                            );
+                            )?;
 
-                            work.push(
-                                ExpressionWork::Parameter {
-                                    parameter: left,
-                                    depth: child_depth,
-                                    kind:
-                                        ParameterOccurrenceKind::Expression,
-                                },
-                            );
+                            work.push(ExpressionWork::Parameter {
+                                parameter: right,
+                                depth: child_depth,
+                                kind: ParameterOccurrenceKind::Expression,
+                            });
+
+                            work.push(ExpressionWork::Parameter {
+                                parameter: left,
+                                depth: child_depth,
+                                kind: ParameterOccurrenceKind::Expression,
+                            });
                         }
 
                         ParameterExpression::Negate(value) => {
-                            let child_depth = depth
-                                .checked_add(1)
-                                .ok_or(
-                                    ParameterUsageError::ArithmeticOverflow {
-                                        calculation:
-                                            "parameter expression depth",
-                                    },
-                                )?;
-
-                            work.push(
-                                ExpressionWork::Parameter {
-                                    parameter: value,
-                                    depth: child_depth,
-                                    kind:
-                                        ParameterOccurrenceKind::Expression,
+                            let child_depth = depth.checked_add(1).ok_or(
+                                ParameterUsageError::ArithmeticOverflow {
+                                    calculation: "parameter expression depth",
                                 },
-                            );
+                            )?;
+
+                            work.push(ExpressionWork::Parameter {
+                                parameter: value,
+                                depth: child_depth,
+                                kind: ParameterOccurrenceKind::Expression,
+                            });
                         }
                     }
                 }
@@ -1371,33 +1238,25 @@ impl ExpressionCollector {
                         Parameter::Constant(_) => {}
 
                         Parameter::Symbol(name) => {
-                            let entry = self
-                                .symbols
-                                .entry(name.clone())
-                                .or_insert(0);
+                            let entry = self.symbols.entry(name.clone()).or_insert(0);
 
                             *entry = entry.checked_add(1).ok_or(
                                 ParameterUsageError::ArithmeticOverflow {
-                                    calculation:
-                                        "symbol expression occurrence count",
+                                    calculation: "symbol expression occurrence count",
                                 },
                             )?;
 
-                            self.references.push(
-                                CollectedReference {
-                                    name: name.clone(),
-                                    kind,
-                                },
-                            );
+                            self.references.push(CollectedReference {
+                                name: name.clone(),
+                                kind,
+                            });
                         }
 
                         Parameter::Expression(nested) => {
-                            work.push(
-                                ExpressionWork::Expression {
-                                    expression: nested,
-                                    depth,
-                                },
-                            );
+                            work.push(ExpressionWork::Expression {
+                                expression: nested,
+                                depth,
+                            });
                         }
                     }
                 }
@@ -1436,10 +1295,8 @@ impl ExpressionCollector {
 pub fn analyze_parameter_usage(
     circuit: &QuantumCircuit,
 ) -> Result<ParameterUsageAnalysis, ParameterUsageError> {
-    let view = CircuitView::new(circuit).map_err(|error| {
-        ParameterUsageError::InvalidCircuit {
-            message: error.to_string(),
-        }
+    let view = CircuitView::new(circuit).map_err(|error| ParameterUsageError::InvalidCircuit {
+        message: error.to_string(),
     })?;
 
     analyze_parameter_usage_view(&view)
@@ -1467,14 +1324,9 @@ pub fn analyze_parameter_usage_view(
 
         let mut operation_is_symbolic = false;
 
-        for (parameter_index, parameter) in
-            parameters.iter().enumerate()
-        {
-            let contains_symbol = builder.record_parameter(
-                parameter,
-                operation.index(),
-                parameter_index,
-            )?;
+        for (parameter_index, parameter) in parameters.iter().enumerate() {
+            let contains_symbol =
+                builder.record_parameter(parameter, operation.index(), parameter_index)?;
 
             if contains_symbol {
                 operation_is_symbolic = true;
@@ -1507,41 +1359,24 @@ pub fn analyze_parameter_usage_view(
         }
     }
 
-    result.symbolic_operation_count =
-        symbolic_operations.len();
+    result.symbolic_operation_count = symbolic_operations.len();
 
-    if result.symbolic_parameter_count
-        > result.parameter_count
-    {
-        return Err(
-            ParameterUsageError::InvariantViolation {
-                message:
-                    "symbolic parameter count exceeds total parameter count",
-            },
-        );
+    if result.symbolic_parameter_count > result.parameter_count {
+        return Err(ParameterUsageError::InvariantViolation {
+            message: "symbolic parameter count exceeds total parameter count",
+        });
     }
 
-    if result.constant_parameter_count
-        + result.symbolic_parameter_count
-        > result.parameter_count
-    {
-        return Err(
-            ParameterUsageError::InvariantViolation {
-                message:
-                    "constant and symbolic parameter counts exceed total parameter count",
-            },
-        );
+    if result.constant_parameter_count + result.symbolic_parameter_count > result.parameter_count {
+        return Err(ParameterUsageError::InvariantViolation {
+            message: "constant and symbolic parameter counts exceed total parameter count",
+        });
     }
 
-    if result.expression_parameter_count
-        > result.parameter_count
-    {
-        return Err(
-            ParameterUsageError::InvariantViolation {
-                message:
-                    "expression parameter count exceeds total parameter count",
-            },
-        );
+    if result.expression_parameter_count > result.parameter_count {
+        return Err(ParameterUsageError::InvariantViolation {
+            message: "expression parameter count exceeds total parameter count",
+        });
     }
 
     Ok(result)
@@ -1560,35 +1395,21 @@ mod tests {
     // -------------------------------------------------------------------------
 
     fn symbol(name: &str) -> Parameter {
-        Parameter::symbol(name)
-            .expect("test symbol must be valid")
+        Parameter::symbol(name).expect("test symbol must be valid")
     }
 
     fn constant(value: f64) -> Parameter {
-        Parameter::constant(value)
-            .expect("test constant must be finite")
+        Parameter::constant(value).expect("test constant must be finite")
     }
 
-    fn add(
-        left: Parameter,
-        right: Parameter,
-    ) -> Parameter {
-        Parameter::expression(
-            ParameterExpression::Add(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )
-        .expect("test expression must be valid")
+    fn add(left: Parameter, right: Parameter) -> Parameter {
+        Parameter::expression(ParameterExpression::Add(Box::new(left), Box::new(right)))
+            .expect("test expression must be valid")
     }
 
     fn negate(value: Parameter) -> Parameter {
-        Parameter::expression(
-            ParameterExpression::Negate(
-                Box::new(value),
-            ),
-        )
-        .expect("test expression must be valid")
+        Parameter::expression(ParameterExpression::Negate(Box::new(value)))
+            .expect("test expression must be valid")
     }
 
     // -------------------------------------------------------------------------
@@ -1597,27 +1418,18 @@ mod tests {
 
     #[test]
     fn direct_expression_symbol_is_collected() {
-        let expression = ParameterExpression::Add(
-            Box::new(symbol("theta")),
-            Box::new(constant(1.0)),
-        );
+        let expression =
+            ParameterExpression::Add(Box::new(symbol("theta")), Box::new(constant(1.0)));
 
-        let mut collector =
-            ExpressionCollector::new();
+        let mut collector = ExpressionCollector::new();
 
         collector
             .collect(&expression)
             .expect("collection must succeed");
 
-        assert_eq!(
-            collector.references.len(),
-            1
-        );
+        assert_eq!(collector.references.len(), 1);
 
-        assert_eq!(
-            collector.references[0].name,
-            "theta"
-        );
+        assert_eq!(collector.references[0].name, "theta");
 
         assert_eq!(
             collector.references[0].kind,
@@ -1627,56 +1439,36 @@ mod tests {
 
     #[test]
     fn repeated_symbol_is_counted_repeatedly() {
-        let expression = ParameterExpression::Add(
-            Box::new(symbol("theta")),
-            Box::new(symbol("theta")),
-        );
+        let expression =
+            ParameterExpression::Add(Box::new(symbol("theta")), Box::new(symbol("theta")));
 
-        let mut collector =
-            ExpressionCollector::new();
+        let mut collector = ExpressionCollector::new();
 
         collector
             .collect(&expression)
             .expect("collection must succeed");
 
-        assert_eq!(
-            collector.references.len(),
-            2
-        );
+        assert_eq!(collector.references.len(), 2);
 
-        assert_eq!(
-            collector.symbols.get("theta"),
-            Some(&2)
-        );
+        assert_eq!(collector.symbols.get("theta"), Some(&2));
     }
 
     #[test]
     fn nested_expression_is_collected_iteratively() {
-        let expression =
-            add(
-                add(
-                    symbol("a"),
-                    symbol("b"),
-                ),
-                negate(symbol("c")),
-            );
+        let expression = add(add(symbol("a"), symbol("b")), negate(symbol("c")));
 
         let expression = match expression {
             Parameter::Expression(value) => value,
             _ => panic!("expected expression"),
         };
 
-        let mut collector =
-            ExpressionCollector::new();
+        let mut collector = ExpressionCollector::new();
 
         collector
             .collect(&expression)
             .expect("collection must succeed");
 
-        assert_eq!(
-            collector.references.len(),
-            3
-        );
+        assert_eq!(collector.references.len(), 3);
 
         assert!(collector.symbols.contains_key("a"));
         assert!(collector.symbols.contains_key("b"));
@@ -1689,19 +1481,9 @@ mod tests {
 
     #[test]
     fn occurrence_kind_is_precise() {
-        let direct =
-            ParameterOccurrence::new(
-                0,
-                0,
-                ParameterOccurrenceKind::DirectSymbol,
-            );
+        let direct = ParameterOccurrence::new(0, 0, ParameterOccurrenceKind::DirectSymbol);
 
-        let expression =
-            ParameterOccurrence::new(
-                1,
-                0,
-                ParameterOccurrenceKind::Expression,
-            );
+        let expression = ParameterOccurrence::new(1, 0, ParameterOccurrenceKind::Expression);
 
         assert!(direct.is_direct());
         assert!(!direct.is_expression());
@@ -1716,114 +1498,58 @@ mod tests {
 
     #[test]
     fn constant_parameter_is_not_symbolic() {
-        let mut builder =
-            AnalysisBuilder::default();
+        let mut builder = AnalysisBuilder::default();
 
-        builder
-            .record_operation(1)
-            .expect("operation");
+        builder.record_operation(1).expect("operation");
 
         let symbolic = builder
-            .record_parameter(
-                &constant(1.0),
-                0,
-                0,
-            )
+            .record_parameter(&constant(1.0), 0, 0)
             .expect("parameter");
 
         assert!(!symbolic);
 
-        let result = builder
-            .finalize()
-            .expect("analysis");
+        let result = builder.finalize().expect("analysis");
 
-        assert_eq!(
-            result.parameter_count(),
-            1
-        );
+        assert_eq!(result.parameter_count(), 1);
 
-        assert_eq!(
-            result.constant_parameter_count(),
-            1
-        );
+        assert_eq!(result.constant_parameter_count(), 1);
 
-        assert_eq!(
-            result.symbolic_parameter_count(),
-            0
-        );
+        assert_eq!(result.symbolic_parameter_count(), 0);
 
         assert!(result.is_fully_bound());
     }
 
     #[test]
     fn direct_symbol_is_counted() {
-        let mut builder =
-            AnalysisBuilder::default();
+        let mut builder = AnalysisBuilder::default();
+
+        builder.record_operation(1).expect("operation");
 
         builder
-            .record_operation(1)
-            .expect("operation");
-
-        builder
-            .record_parameter(
-                &symbol("theta"),
-                0,
-                0,
-            )
+            .record_parameter(&symbol("theta"), 0, 0)
             .expect("parameter");
 
-        let result = builder
-            .finalize()
-            .expect("analysis");
+        let result = builder.finalize().expect("analysis");
 
-        assert_eq!(
-            result.parameter_count(),
-            1
-        );
+        assert_eq!(result.parameter_count(), 1);
 
-        assert_eq!(
-            result.symbolic_parameter_count(),
-            1
-        );
+        assert_eq!(result.symbolic_parameter_count(), 1);
 
-        assert_eq!(
-            result.symbolic_reference_count(),
-            1
-        );
+        assert_eq!(result.symbolic_reference_count(), 1);
 
-        assert_eq!(
-            result.direct_symbol_reference_count(),
-            1
-        );
+        assert_eq!(result.direct_symbol_reference_count(), 1);
 
-        assert_eq!(
-            result.expression_symbol_reference_count(),
-            0
-        );
+        assert_eq!(result.expression_symbol_reference_count(), 0);
 
-        assert_eq!(
-            result.unique_symbol_count(),
-            1
-        );
+        assert_eq!(result.unique_symbol_count(), 1);
 
-        let usage = result
-            .get("theta")
-            .expect("theta must exist");
+        let usage = result.get("theta").expect("theta must exist");
 
-        assert_eq!(
-            usage.occurrence_count(),
-            1
-        );
+        assert_eq!(usage.occurrence_count(), 1);
 
-        assert_eq!(
-            usage.operation_count(),
-            1
-        );
+        assert_eq!(usage.operation_count(), 1);
 
-        assert_eq!(
-            usage.parameter_slot_count(),
-            1
-        );
+        assert_eq!(usage.parameter_slot_count(), 1);
 
         assert!(usage.has_direct_occurrence());
         assert!(!usage.has_expression_occurrence());
@@ -1831,64 +1557,31 @@ mod tests {
 
     #[test]
     fn expression_symbol_is_counted() {
-        let mut builder =
-            AnalysisBuilder::default();
+        let mut builder = AnalysisBuilder::default();
+
+        builder.record_operation(1).expect("operation");
+
+        let expression = add(symbol("theta"), constant(1.0));
 
         builder
-            .record_operation(1)
-            .expect("operation");
-
-        let expression =
-            add(
-                symbol("theta"),
-                constant(1.0),
-            );
-
-        builder
-            .record_parameter(
-                &expression,
-                0,
-                0,
-            )
+            .record_parameter(&expression, 0, 0)
             .expect("parameter");
 
-        let result = builder
-            .finalize()
-            .expect("analysis");
+        let result = builder.finalize().expect("analysis");
 
-        assert_eq!(
-            result.symbolic_parameter_count(),
-            1
-        );
+        assert_eq!(result.symbolic_parameter_count(), 1);
 
-        assert_eq!(
-            result.expression_parameter_count(),
-            1
-        );
+        assert_eq!(result.expression_parameter_count(), 1);
 
-        assert_eq!(
-            result.symbolic_reference_count(),
-            1
-        );
+        assert_eq!(result.symbolic_reference_count(), 1);
 
-        assert_eq!(
-            result.direct_symbol_reference_count(),
-            0
-        );
+        assert_eq!(result.direct_symbol_reference_count(), 0);
 
-        assert_eq!(
-            result.expression_symbol_reference_count(),
-            1
-        );
+        assert_eq!(result.expression_symbol_reference_count(), 1);
 
-        let usage = result
-            .get("theta")
-            .expect("theta must exist");
+        let usage = result.get("theta").expect("theta must exist");
 
-        assert_eq!(
-            usage.expression_occurrence_count(),
-            1
-        );
+        assert_eq!(usage.expression_occurrence_count(), 1);
 
         assert!(!usage.has_direct_occurrence());
         assert!(usage.has_expression_occurrence());
@@ -1896,49 +1589,25 @@ mod tests {
 
     #[test]
     fn repeated_symbol_in_one_expression_is_not_deduplicated() {
-        let mut builder =
-            AnalysisBuilder::default();
+        let mut builder = AnalysisBuilder::default();
+
+        builder.record_operation(1).expect("operation");
+
+        let expression = add(symbol("theta"), symbol("theta"));
 
         builder
-            .record_operation(1)
-            .expect("operation");
-
-        let expression =
-            add(
-                symbol("theta"),
-                symbol("theta"),
-            );
-
-        builder
-            .record_parameter(
-                &expression,
-                0,
-                0,
-            )
+            .record_parameter(&expression, 0, 0)
             .expect("parameter");
 
-        let result = builder
-            .finalize()
-            .expect("analysis");
+        let result = builder.finalize().expect("analysis");
 
-        let usage = result
-            .get("theta")
-            .expect("theta");
+        let usage = result.get("theta").expect("theta");
 
-        assert_eq!(
-            usage.occurrence_count(),
-            2
-        );
+        assert_eq!(usage.occurrence_count(), 2);
 
-        assert_eq!(
-            usage.operation_count(),
-            1
-        );
+        assert_eq!(usage.operation_count(), 1);
 
-        assert_eq!(
-            usage.parameter_slot_count(),
-            1
-        );
+        assert_eq!(usage.parameter_slot_count(), 1);
     }
 
     // -------------------------------------------------------------------------
@@ -1947,32 +1616,19 @@ mod tests {
 
     #[test]
     fn fully_bound_result_is_detected() {
-        let mut builder =
-            AnalysisBuilder::default();
+        let mut builder = AnalysisBuilder::default();
+
+        builder.record_operation(2).expect("operation");
 
         builder
-            .record_operation(2)
-            .expect("operation");
-
-        builder
-            .record_parameter(
-                &constant(1.0),
-                0,
-                0,
-            )
+            .record_parameter(&constant(1.0), 0, 0)
             .expect("parameter");
 
         builder
-            .record_parameter(
-                &constant(2.0),
-                0,
-                1,
-            )
+            .record_parameter(&constant(2.0), 0, 1)
             .expect("parameter");
 
-        let result = builder
-            .finalize()
-            .expect("analysis");
+        let result = builder.finalize().expect("analysis");
 
         assert!(result.is_fully_bound());
         assert!(!result.is_symbolic());
@@ -1981,122 +1637,67 @@ mod tests {
 
     #[test]
     fn most_used_symbol_is_deterministic() {
-        let mut builder =
-            AnalysisBuilder::default();
+        let mut builder = AnalysisBuilder::default();
 
         for operation in 0..3 {
-            builder
-                .record_operation(1)
-                .expect("operation");
+            builder.record_operation(1).expect("operation");
 
             builder
                 .record_parameter(
-                    &symbol(if operation == 0 {
-                        "b"
-                    } else {
-                        "a"
-                    }),
+                    &symbol(if operation == 0 { "b" } else { "a" }),
                     operation,
                     0,
                 )
                 .expect("parameter");
         }
 
-        let result = builder
-            .finalize()
-            .expect("analysis");
+        let result = builder.finalize().expect("analysis");
 
-        let most =
-            result
-                .most_used_symbol()
-                .expect("symbol");
+        let most = result.most_used_symbol().expect("symbol");
 
-        assert_eq!(
-            most.name(),
-            "a"
-        );
+        assert_eq!(most.name(), "a");
     }
 
     #[test]
     fn symbol_names_are_sorted() {
-        let mut builder =
-            AnalysisBuilder::default();
+        let mut builder = AnalysisBuilder::default();
 
-        for (operation, name) in
-            ["z", "a", "m"].iter().enumerate()
-        {
-            builder
-                .record_operation(1)
-                .expect("operation");
+        for (operation, name) in ["z", "a", "m"].iter().enumerate() {
+            builder.record_operation(1).expect("operation");
 
             builder
-                .record_parameter(
-                    &symbol(name),
-                    operation,
-                    0,
-                )
+                .record_parameter(&symbol(name), operation, 0)
                 .expect("parameter");
         }
 
-        let result = builder
-            .finalize()
-            .expect("analysis");
+        let result = builder.finalize().expect("analysis");
 
-        let names: Vec<&str> =
-            result.symbol_names().collect();
+        let names: Vec<&str> = result.symbol_names().collect();
 
-        assert_eq!(
-            names,
-            vec!["a", "m", "z"]
-        );
+        assert_eq!(names, vec!["a", "m", "z"]);
     }
 
     #[test]
     fn empty_analysis_has_zero_metrics() {
-        let result = AnalysisBuilder::default()
-            .finalize()
-            .expect("analysis");
+        let result = AnalysisBuilder::default().finalize().expect("analysis");
 
-        assert_eq!(
-            result.operation_count(),
-            0
-        );
+        assert_eq!(result.operation_count(), 0);
 
-        assert_eq!(
-            result.parameter_count(),
-            0
-        );
+        assert_eq!(result.parameter_count(), 0);
 
-        assert_eq!(
-            result.constant_parameter_count(),
-            0
-        );
+        assert_eq!(result.constant_parameter_count(), 0);
 
-        assert_eq!(
-            result.symbolic_parameter_count(),
-            0
-        );
+        assert_eq!(result.symbolic_parameter_count(), 0);
 
-        assert_eq!(
-            result.unique_symbol_count(),
-            0
-        );
+        assert_eq!(result.unique_symbol_count(), 0);
 
-        assert_eq!(
-            result.symbolic_reference_count(),
-            0
-        );
+        assert_eq!(result.symbolic_reference_count(), 0);
 
         assert!(result.is_fully_bound());
         assert!(result.has_no_parameters());
-        assert_eq!(
-            result.maximum_symbol_references(),
-            0
-        );
+        assert_eq!(result.maximum_symbol_references(), 0);
 
-        assert!(
-            result.most_used_symbol().is_none()
-        );
+        assert!(result.most_used_symbol().is_none());
     }
 
     // -------------------------------------------------------------------------
@@ -2105,73 +1706,43 @@ mod tests {
 
     #[test]
     fn reference_totals_reconcile() {
-        let mut builder =
-            AnalysisBuilder::default();
+        let mut builder = AnalysisBuilder::default();
+
+        builder.record_operation(2).expect("operation");
 
         builder
-            .record_operation(2)
-            .expect("operation");
-
-        builder
-            .record_parameter(
-                &symbol("a"),
-                0,
-                0,
-            )
+            .record_parameter(&symbol("a"), 0, 0)
             .expect("parameter");
 
         builder
-            .record_parameter(
-                &add(
-                    symbol("b"),
-                    symbol("b"),
-                ),
-                0,
-                1,
-            )
+            .record_parameter(&add(symbol("b"), symbol("b")), 0, 1)
             .expect("parameter");
 
-        let result = builder
-            .finalize()
-            .expect("analysis");
+        let result = builder.finalize().expect("analysis");
 
         assert_eq!(
             result.symbolic_reference_count(),
-            result.direct_symbol_reference_count()
-                + result.expression_symbol_reference_count()
+            result.direct_symbol_reference_count() + result.expression_symbol_reference_count()
         );
     }
 
     #[test]
     fn repeated_analysis_is_deterministic() {
-        let mut builder1 =
-            AnalysisBuilder::default();
+        let mut builder1 = AnalysisBuilder::default();
 
-        let mut builder2 =
-            AnalysisBuilder::default();
+        let mut builder2 = AnalysisBuilder::default();
 
         for builder in [&mut builder1, &mut builder2] {
-            builder
-                .record_operation(1)
-                .expect("operation");
+            builder.record_operation(1).expect("operation");
 
             builder
-                .record_parameter(
-                    &add(
-                        symbol("theta"),
-                        symbol("phi"),
-                    ),
-                    0,
-                    0,
-                )
+                .record_parameter(&add(symbol("theta"), symbol("phi")), 0, 0)
                 .expect("parameter");
         }
 
-        let first =
-            builder1.finalize().expect("analysis");
+        let first = builder1.finalize().expect("analysis");
 
-        let second =
-            builder2.finalize().expect("analysis");
+        let second = builder2.finalize().expect("analysis");
 
         assert_eq!(first, second);
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -105,13 +104,7 @@ use std::sync::{Arc, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::distributed::ids::{
-    CorrelationId,
-    ExecutionContextId,
-    MessageId,
-    OperationId,
-    ParticipantId,
-    PlanId,
-    TaskId,
+    CorrelationId, ExecutionContextId, MessageId, OperationId, ParticipantId, PlanId, TaskId,
 };
 
 /// Result returned by event construction and event publication.
@@ -246,9 +239,7 @@ impl EventName {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(EventError::InvalidName(
-                "event name cannot be empty".into(),
-            ));
+            return Err(EventError::InvalidName("event name cannot be empty".into()));
         }
 
         if value.trim() != value {
@@ -257,9 +248,7 @@ impl EventName {
             ));
         }
 
-        if value.chars().any(|c| {
-            c.is_whitespace() || c.is_control()
-        }) {
+        if value.chars().any(|c| c.is_whitespace() || c.is_control()) {
             return Err(EventError::InvalidName(
                 "event name cannot contain whitespace or control characters".into(),
             ));
@@ -274,9 +263,7 @@ impl EventName {
         if value.split('.').any(|part| {
             part.is_empty()
                 || !part.chars().enumerate().all(|(index, c)| {
-                    c.is_ascii_alphanumeric()
-                        || c == '_'
-                        || (index > 0 && c == '-')
+                    c.is_ascii_alphanumeric() || c == '_' || (index > 0 && c == '-')
                 })
         }) {
             return Err(EventError::InvalidName(
@@ -358,10 +345,7 @@ pub struct EventTimestamp {
 
 impl EventTimestamp {
     /// Construct a timestamp from Unix seconds and nanoseconds.
-    pub fn new(
-        unix_seconds: u64,
-        nanoseconds: u32,
-    ) -> EventResult<Self> {
+    pub fn new(unix_seconds: u64, nanoseconds: u32) -> EventResult<Self> {
         if nanoseconds >= 1_000_000_000 {
             return Err(EventError::InvalidTimestamp);
         }
@@ -381,8 +365,8 @@ impl EventTimestamp {
             .duration_since(UNIX_EPOCH)
             .map_err(|_| EventError::ClockUnavailable)?;
 
-        let unix_seconds = u64::try_from(duration.as_secs())
-            .map_err(|_| EventError::TimestampOutOfRange)?;
+        let unix_seconds =
+            u64::try_from(duration.as_secs()).map_err(|_| EventError::TimestampOutOfRange)?;
 
         Ok(Self {
             unix_seconds,
@@ -515,20 +499,14 @@ impl EventContext {
 
     /// Associate a correlation identity.
     #[must_use]
-    pub fn with_correlation(
-        mut self,
-        correlation_id: CorrelationId,
-    ) -> Self {
+    pub fn with_correlation(mut self, correlation_id: CorrelationId) -> Self {
         self.correlation_id = Some(correlation_id);
         self
     }
 
     /// Associate the message that directly caused the observation.
     #[must_use]
-    pub fn with_causation(
-        mut self,
-        message_id: MessageId,
-    ) -> Self {
+    pub fn with_causation(mut self, message_id: MessageId) -> Self {
         self.causation_message_id = Some(message_id);
         self
     }
@@ -626,9 +604,7 @@ impl DistributedEvent {
         if key.is_empty()
             || key.trim() != key
             || !key.contains('.')
-            || key.chars().any(|c| {
-                c.is_whitespace() || c.is_control()
-            })
+            || key.chars().any(|c| c.is_whitespace() || c.is_control())
         {
             return Err(EventError::InvalidAttributeKey);
         }
@@ -722,18 +698,10 @@ impl fmt::Display for EventError {
             Self::InvalidName(message) => {
                 write!(f, "invalid observability event name: {message}")
             }
-            Self::InvalidTimestamp => {
-                f.write_str("invalid observability event timestamp")
-            }
-            Self::ClockUnavailable => {
-                f.write_str("system clock is unavailable")
-            }
-            Self::TimestampOutOfRange => {
-                f.write_str("event timestamp exceeds supported range")
-            }
-            Self::InvalidAttributeKey => {
-                f.write_str("invalid observability attribute key")
-            }
+            Self::InvalidTimestamp => f.write_str("invalid observability event timestamp"),
+            Self::ClockUnavailable => f.write_str("system clock is unavailable"),
+            Self::TimestampOutOfRange => f.write_str("event timestamp exceeds supported range"),
+            Self::InvalidAttributeKey => f.write_str("invalid observability attribute key"),
             Self::SinkFailure(message) => {
                 write!(f, "observability event sink failed: {message}")
             }
@@ -744,10 +712,7 @@ impl fmt::Display for EventError {
                 failures,
                 descriptions,
             } => {
-                write!(
-                    f,
-                    "{failures} observability observer(s) failed"
-                )?;
+                write!(f, "{failures} observability observer(s) failed")?;
 
                 for description in descriptions {
                     write!(f, "; {description}")?;
@@ -813,10 +778,7 @@ impl CompositeEventSink {
     /// Register an additional observer.
     ///
     /// The caller controls observer lifecycle through its Arc ownership.
-    pub fn register(
-        &self,
-        observer: Arc<dyn EventSink>,
-    ) -> EventResult<()> {
+    pub fn register(&self, observer: Arc<dyn EventSink>) -> EventResult<()> {
         let mut observers = self
             .observers
             .write()
@@ -843,10 +805,7 @@ impl CompositeEventSink {
     /// receiving the same event.
     ///
     /// The result reports all observer failures encountered.
-    pub fn emit_all(
-        &self,
-        event: &DistributedEvent,
-    ) -> EventResult<()> {
+    pub fn emit_all(&self, event: &DistributedEvent) -> EventResult<()> {
         let observers = self
             .observers
             .read()
@@ -911,15 +870,12 @@ mod tests {
 
     impl EventSink for FailingSink {
         fn emit(&self, _event: &DistributedEvent) -> EventResult<()> {
-            Err(EventError::SinkFailure(
-                "test observer failure".into(),
-            ))
+            Err(EventError::SinkFailure("test observer failure".into()))
         }
     }
 
     fn sample_event() -> DistributedEvent {
-        let name = EventName::new("execution.task_started")
-            .expect("valid event name");
+        let name = EventName::new("execution.task_started").expect("valid event name");
 
         let subject = EventSubject::Runtime;
 
@@ -934,14 +890,9 @@ mod tests {
 
     #[test]
     fn event_name_accepts_open_world_identifiers() {
-        assert!(
-            EventName::new("execution.task_started").is_ok()
-        );
+        assert!(EventName::new("execution.task_started").is_ok());
 
-        assert!(
-            EventName::new("vendor.future_domain.operation")
-                .is_ok()
-        );
+        assert!(EventName::new("vendor.future_domain.operation").is_ok());
     }
 
     #[test]
@@ -961,19 +912,12 @@ mod tests {
     #[test]
     fn event_attributes_are_deterministically_ordered() {
         let event = sample_event()
-            .with_attribute(
-                "execution.worker_count",
-                EventValue::Unsigned(8),
-            )
+            .with_attribute("execution.worker_count", EventValue::Unsigned(8))
             .unwrap()
-            .with_attribute(
-                "execution.parallel",
-                EventValue::Boolean(true),
-            )
+            .with_attribute("execution.parallel", EventValue::Boolean(true))
             .unwrap();
 
-        let keys: Vec<&String> =
-            event.attributes().keys().collect();
+        let keys: Vec<&String> = event.attributes().keys().collect();
 
         assert_eq!(
             keys,
@@ -988,8 +932,7 @@ mod tests {
     fn event_context_preserves_correlation() {
         let correlation = CorrelationId::new(1, 1).unwrap();
 
-        let context = EventContext::new()
-            .with_correlation(correlation);
+        let context = EventContext::new().with_correlation(correlation);
 
         assert!(context.correlation_id().is_some());
     }

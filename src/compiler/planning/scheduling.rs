@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -106,18 +105,14 @@ use std::error::Error;
 use std::num::NonZeroUsize;
 
 use crate::compiler::planning::partitioning::{
-    PartitioningDisposition,
-    PartitioningReport,
-    PartitionSegmentId,
-    PartitioningWorkload,
+    PartitionSegmentId, PartitioningDisposition, PartitioningReport, PartitioningWorkload,
 };
 
 use crate::distributed::planning::partition::Dependency;
 use crate::zuir::ids::OperationId;
 
 /// Stable architectural identity of this module.
-pub const SCHEDULING_MODULE_NAME: &str =
-    "zamani.compiler.planning.scheduling";
+pub const SCHEDULING_MODULE_NAME: &str = "zamani.compiler.planning.scheduling";
 
 /// Public API version of this module.
 pub const SCHEDULING_API_VERSION: u16 = 2;
@@ -149,30 +144,21 @@ impl SchedulingBudget {
 
     /// Sets an optional maximum operation count.
     #[must_use]
-    pub const fn with_max_operations(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_operations(mut self, maximum: Option<usize>) -> Self {
         self.max_operations = maximum;
         self
     }
 
     /// Sets an optional maximum dependency count.
     #[must_use]
-    pub const fn with_max_dependencies(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_dependencies(mut self, maximum: Option<usize>) -> Self {
         self.max_dependencies = maximum;
         self
     }
 
     /// Sets an optional maximum schedule-step count.
     #[must_use]
-    pub const fn with_max_steps(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_steps(mut self, maximum: Option<usize>) -> Self {
         self.max_steps = maximum;
         self
     }
@@ -215,10 +201,7 @@ pub struct SchedulingOptions {
 impl SchedulingOptions {
     /// Creates scheduling options.
     #[must_use]
-    pub const fn new(
-        max_parallelism: Option<NonZeroUsize>,
-        budget: SchedulingBudget,
-    ) -> Self {
+    pub const fn new(max_parallelism: Option<NonZeroUsize>, budget: SchedulingBudget) -> Self {
         Self {
             max_parallelism,
             budget,
@@ -236,20 +219,14 @@ impl SchedulingOptions {
 
     /// Sets the maximum number of operations per schedule step.
     #[must_use]
-    pub const fn with_max_parallelism(
-        mut self,
-        maximum: Option<NonZeroUsize>,
-    ) -> Self {
+    pub const fn with_max_parallelism(mut self, maximum: Option<NonZeroUsize>) -> Self {
         self.max_parallelism = maximum;
         self
     }
 
     /// Sets the operational budget.
     #[must_use]
-    pub const fn with_budget(
-        mut self,
-        budget: SchedulingBudget,
-    ) -> Self {
+    pub const fn with_budget(mut self, budget: SchedulingBudget) -> Self {
         self.budget = budget;
         self
     }
@@ -284,10 +261,7 @@ pub struct ScheduledOperation {
 }
 
 impl ScheduledOperation {
-    fn new(
-        operation: OperationId,
-        partition: PartitionSegmentId,
-    ) -> Self {
+    fn new(operation: OperationId, partition: PartitionSegmentId) -> Self {
         Self {
             operation,
             partition,
@@ -318,14 +292,8 @@ pub struct ScheduleStep {
 }
 
 impl ScheduleStep {
-    fn new(
-        index: usize,
-        operations: Vec<ScheduledOperation>,
-    ) -> Self {
-        Self {
-            index,
-            operations,
-        }
+    fn new(index: usize, operations: Vec<ScheduledOperation>) -> Self {
+        Self { index, operations }
     }
 
     /// Returns the zero-based schedule-step index.
@@ -433,10 +401,11 @@ impl ScheduleReport {
     /// This is a structural completeness check, not proof of feasibility.
     #[must_use]
     pub fn is_complete(&self) -> bool {
-        let Some(count) = self.steps.iter().try_fold(
-            0_usize,
-            |total, step| total.checked_add(step.len()),
-        ) else {
+        let Some(count) = self
+            .steps
+            .iter()
+            .try_fold(0_usize, |total, step| total.checked_add(step.len()))
+        else {
             return false;
         };
 
@@ -526,22 +495,15 @@ impl ScheduleReport {
             for scheduled in step.operations() {
                 let operation = scheduled.operation();
 
-                let Some(expected_partition) =
-                    validated.partitions.get(&operation)
-                else {
-                    return Err(
-                        SchedulingError::MissingPartitionAssignment(operation),
-                    );
+                let Some(expected_partition) = validated.partitions.get(&operation) else {
+                    return Err(SchedulingError::MissingPartitionAssignment(operation));
                 };
 
                 if scheduled.partition() != *expected_partition {
                     return Err(SchedulingError::ScheduleValidationFailed);
                 }
 
-                if operation_step
-                    .insert(operation, expected_index)
-                    .is_some()
-                {
+                if operation_step.insert(operation, expected_index).is_some() {
                     return Err(SchedulingError::DuplicateOperation(operation));
                 }
 
@@ -662,9 +624,7 @@ impl fmt::Display for SchedulingError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::IncompletePartitioning => {
-                formatter.write_str(
-                    "scheduling requires complete, resolved partitioning evidence",
-                )
+                formatter.write_str("scheduling requires complete, resolved partitioning evidence")
             }
 
             Self::PartitioningWorkloadMismatch {
@@ -738,15 +698,11 @@ impl fmt::Display for SchedulingError {
             }
 
             Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "scheduling arithmetic overflowed its supported representation",
-                )
+                formatter.write_str("scheduling arithmetic overflowed its supported representation")
             }
 
             Self::ScheduleValidationFailed => {
-                formatter.write_str(
-                    "schedule failed structural validation against its inputs",
-                )
+                formatter.write_str("schedule failed structural validation against its inputs")
             }
         }
     }
@@ -838,10 +794,7 @@ fn validate_inputs(
     for item in operations {
         let operation = item.operation();
 
-        if estimates
-            .insert(operation, item.estimated_work())
-            .is_some()
-        {
+        if estimates.insert(operation, item.estimated_work()).is_some() {
             return Err(SchedulingError::DuplicateOperation(operation));
         }
 
@@ -854,11 +807,9 @@ fn validate_inputs(
 
     for segment in partitioning.segments() {
         if segment.work_items().is_empty() {
-            return Err(
-                SchedulingError::InvalidPartitioningReport(
-                    "a partition segment contains no operations",
-                ),
-            );
+            return Err(SchedulingError::InvalidPartitioningReport(
+                "a partition segment contains no operations",
+            ));
         }
 
         if !segment.has_candidate_target() {
@@ -867,18 +818,11 @@ fn validate_inputs(
 
         for operation in segment.work_items() {
             if !estimates.contains_key(operation) {
-                return Err(
-                    SchedulingError::MissingPartitionAssignment(*operation),
-                );
+                return Err(SchedulingError::MissingPartitionAssignment(*operation));
             }
 
-            if partitions
-                .insert(*operation, segment.id())
-                .is_some()
-            {
-                return Err(
-                    SchedulingError::DuplicatePartitionAssignment(*operation),
-                );
+            if partitions.insert(*operation, segment.id()).is_some() {
+                return Err(SchedulingError::DuplicatePartitionAssignment(*operation));
             }
         }
     }
@@ -886,17 +830,13 @@ fn validate_inputs(
     if partitions.len() != estimates.len() {
         for operation in estimates.keys() {
             if !partitions.contains_key(operation) {
-                return Err(
-                    SchedulingError::MissingPartitionAssignment(*operation),
-                );
+                return Err(SchedulingError::MissingPartitionAssignment(*operation));
             }
         }
 
-        return Err(
-            SchedulingError::InvalidPartitioningReport(
-                "partition assignment count does not match workload",
-            ),
-        );
+        return Err(SchedulingError::InvalidPartitioningReport(
+            "partition assignment count does not match workload",
+        ));
     }
 
     // Validate every dependency endpoint before using it.
@@ -904,9 +844,7 @@ fn validate_inputs(
         let source = *dependency.source();
         let destination = *dependency.destination();
 
-        if !estimates.contains_key(&source)
-            || !estimates.contains_key(&destination)
-        {
+        if !estimates.contains_key(&source) || !estimates.contains_key(&destination) {
             return Err(SchedulingError::UnknownDependencyEndpoint {
                 source,
                 destination,
@@ -962,11 +900,9 @@ fn validate_inputs(
     actual_boundaries.sort_unstable();
 
     if expected_boundaries != actual_boundaries {
-        return Err(
-            SchedulingError::InvalidPartitioningReport(
-                "cross-partition boundaries do not match workload dependencies",
-            ),
-        );
+        return Err(SchedulingError::InvalidPartitioningReport(
+            "cross-partition boundaries do not match workload dependencies",
+        ));
     }
 
     Ok(ValidatedInputs {
@@ -1031,26 +967,19 @@ fn build_schedule(
                 .partitions
                 .get(&operation)
                 .copied()
-                .ok_or(
-                    SchedulingError::MissingPartitionAssignment(operation),
-                )?;
+                .ok_or(SchedulingError::MissingPartitionAssignment(operation))?;
 
-            scheduled_operations.push(ScheduledOperation::new(
-                operation,
-                partition,
-            ));
+            scheduled_operations.push(ScheduledOperation::new(operation, partition));
         }
 
-        scheduled_steps.push(ScheduleStep::new(
-            index,
-            scheduled_operations,
-        ));
+        scheduled_steps.push(ScheduleStep::new(index, scheduled_operations));
     }
 
-    let total_estimated_work = validated.estimates.values().try_fold(
-        0_u128,
-        |total, estimate| total.checked_add(*estimate),
-    ).ok_or(SchedulingError::ArithmeticOverflow)?;
+    let total_estimated_work = validated
+        .estimates
+        .values()
+        .try_fold(0_u128, |total, estimate| total.checked_add(*estimate))
+        .ok_or(SchedulingError::ArithmeticOverflow)?;
 
     let report = ScheduleReport::new(
         scheduled_steps,
@@ -1092,9 +1021,7 @@ fn build_steps(
         let source = *dependency.source();
         let destination = *dependency.destination();
 
-        if !indegree.contains_key(&source)
-            || !indegree.contains_key(&destination)
-        {
+        if !indegree.contains_key(&source) || !indegree.contains_key(&destination) {
             return Err(SchedulingError::UnknownDependencyEndpoint {
                 source,
                 destination,
@@ -1119,9 +1046,7 @@ fn build_steps(
 
     let mut ready = indegree
         .iter()
-        .filter_map(|(operation, degree)| {
-            (*degree == 0).then_some(*operation)
-        })
+        .filter_map(|(operation, degree)| (*degree == 0).then_some(*operation))
         .collect::<BTreeSet<_>>();
 
     let mut steps = Vec::new();
@@ -1154,11 +1079,7 @@ fn build_steps(
             .checked_add(1)
             .ok_or(SchedulingError::ArithmeticOverflow)?;
 
-        check_budget(
-            "schedule steps",
-            next_step_count,
-            max_steps,
-        )?;
+        check_budget("schedule steps", next_step_count, max_steps)?;
 
         maximum_parallelism = maximum_parallelism.max(selected.len());
 
@@ -1187,17 +1108,15 @@ fn build_steps(
         steps.push(selected);
     }
 
-    let scheduled_count = steps.iter().try_fold(
-        0_usize,
-        |total, step| total.checked_add(step.len()),
-    ).ok_or(SchedulingError::ArithmeticOverflow)?;
+    let scheduled_count = steps
+        .iter()
+        .try_fold(0_usize, |total, step| total.checked_add(step.len()))
+        .ok_or(SchedulingError::ArithmeticOverflow)?;
 
     if scheduled_count != estimates.len() {
         let blocked = indegree
             .iter()
-            .filter_map(|(operation, degree)| {
-                (*degree > 0).then_some(*operation)
-            })
+            .filter_map(|(operation, degree)| (*degree > 0).then_some(*operation))
             .collect();
 
         return Err(SchedulingError::DependencyCycle {
@@ -1213,26 +1132,15 @@ mod tests {
     use super::*;
 
     fn operation(value: u128) -> OperationId {
-        OperationId::new(value)
-            .expect("test operation identity must be nonzero")
+        OperationId::new(value).expect("test operation identity must be nonzero")
     }
 
-    fn dependency(
-        source: u128,
-        destination: u128,
-    ) -> Dependency<OperationId> {
-        Dependency::new(
-            operation(source),
-            operation(destination),
-            0,
-        )
+    fn dependency(source: u128, destination: u128) -> Dependency<OperationId> {
+        Dependency::new(operation(source), operation(destination), 0)
     }
 
     fn estimates(values: &[u128]) -> BTreeMap<OperationId, u128> {
-        values
-            .iter()
-            .map(|value| (operation(*value), 1))
-            .collect()
+        values.iter().map(|value| (operation(*value), 1)).collect()
     }
 
     fn schedule_graph(
@@ -1244,85 +1152,55 @@ mod tests {
 
         let dependencies = edges
             .iter()
-            .map(|(source, destination)| {
-                dependency(*source, *destination)
-            })
+            .map(|(source, destination)| dependency(*source, *destination))
             .collect::<Vec<_>>();
 
-        let limit = parallelism.map(|value| {
-            NonZeroUsize::new(value)
-                .expect("test parallelism must be nonzero")
-        });
+        let limit = parallelism
+            .map(|value| NonZeroUsize::new(value).expect("test parallelism must be nonzero"));
 
-        build_steps(&graph, &dependencies, limit, None)
-            .map(|(steps, _)| steps)
+        build_steps(&graph, &dependencies, limit, None).map(|(steps, _)| steps)
     }
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            Scheduler::module_name(),
-            SCHEDULING_MODULE_NAME,
-        );
+        assert_eq!(Scheduler::module_name(), SCHEDULING_MODULE_NAME,);
 
-        assert_eq!(
-            Scheduler::api_version(),
-            SCHEDULING_API_VERSION,
-        );
+        assert_eq!(Scheduler::api_version(), SCHEDULING_API_VERSION,);
     }
 
     #[test]
     fn empty_workload_produces_empty_schedule() {
-        let result = schedule_graph(&[], &[], None)
-            .expect("empty workload is valid");
+        let result = schedule_graph(&[], &[], None).expect("empty workload is valid");
 
         assert!(result.is_empty());
     }
 
     #[test]
     fn independent_operations_share_a_step() {
-        let result = schedule_graph(
-            &[4, 2, 1, 3],
-            &[],
-            None,
-        ).expect("independent operations are schedulable");
+        let result = schedule_graph(&[4, 2, 1, 3], &[], None)
+            .expect("independent operations are schedulable");
 
         assert_eq!(
             result,
-            vec![vec![
-                operation(1),
-                operation(2),
-                operation(3),
-                operation(4),
-            ]],
+            vec![vec![operation(1), operation(2), operation(3), operation(4),]],
         );
     }
 
     #[test]
     fn dependencies_are_respected() {
-        let result = schedule_graph(
-            &[1, 2, 3],
-            &[(1, 2), (2, 3)],
-            None,
-        ).expect("acyclic graph is schedulable");
+        let result = schedule_graph(&[1, 2, 3], &[(1, 2), (2, 3)], None)
+            .expect("acyclic graph is schedulable");
 
         assert_eq!(
             result,
-            vec![
-                vec![operation(1)],
-                vec![operation(2)],
-                vec![operation(3)],
-            ],
+            vec![vec![operation(1)], vec![operation(2)], vec![operation(3)],],
         );
     }
 
     #[test]
     fn independent_branches_can_share_a_step() {
-        let result = schedule_graph(
-            &[1, 2, 3, 4],
-            &[(1, 3), (1, 4)],
-            None,
-        ).expect("acyclic graph is schedulable");
+        let result = schedule_graph(&[1, 2, 3, 4], &[(1, 3), (1, 4)], None)
+            .expect("acyclic graph is schedulable");
 
         assert_eq!(
             result,
@@ -1335,11 +1213,7 @@ mod tests {
 
     #[test]
     fn configured_parallelism_is_respected() {
-        let result = schedule_graph(
-            &[1, 2, 3, 4, 5],
-            &[],
-            Some(2),
-        ).expect("graph is schedulable");
+        let result = schedule_graph(&[1, 2, 3, 4, 5], &[], Some(2)).expect("graph is schedulable");
 
         assert_eq!(
             result,
@@ -1353,11 +1227,8 @@ mod tests {
 
     #[test]
     fn newly_ready_work_is_available_for_the_next_step() {
-        let result = schedule_graph(
-            &[1, 2, 3, 4, 5],
-            &[(1, 5)],
-            Some(2),
-        ).expect("graph is schedulable");
+        let result =
+            schedule_graph(&[1, 2, 3, 4, 5], &[(1, 5)], Some(2)).expect("graph is schedulable");
 
         assert_eq!(
             result,
@@ -1371,11 +1242,7 @@ mod tests {
 
     #[test]
     fn cycles_are_rejected() {
-        let result = schedule_graph(
-            &[1, 2, 3],
-            &[(1, 2), (2, 3), (3, 1)],
-            None,
-        );
+        let result = schedule_graph(&[1, 2, 3], &[(1, 2), (2, 3), (3, 1)], None);
 
         assert!(matches!(
             result,
@@ -1385,11 +1252,7 @@ mod tests {
 
     #[test]
     fn self_dependency_is_rejected() {
-        let result = schedule_graph(
-            &[1],
-            &[(1, 1)],
-            None,
-        );
+        let result = schedule_graph(&[1], &[(1, 1)], None);
 
         assert!(matches!(
             result,
@@ -1399,17 +1262,10 @@ mod tests {
 
     #[test]
     fn duplicate_dependency_records_do_not_change_precedence() {
-        let single = schedule_graph(
-            &[1, 2],
-            &[(1, 2)],
-            None,
-        ).expect("single edge");
+        let single = schedule_graph(&[1, 2], &[(1, 2)], None).expect("single edge");
 
-        let duplicate = schedule_graph(
-            &[1, 2],
-            &[(1, 2), (1, 2), (1, 2)],
-            None,
-        ).expect("duplicate records");
+        let duplicate =
+            schedule_graph(&[1, 2], &[(1, 2), (1, 2), (1, 2)], None).expect("duplicate records");
 
         assert_eq!(single, duplicate);
     }
@@ -1419,12 +1275,7 @@ mod tests {
         let graph = estimates(&[1]);
         let dependencies = vec![dependency(1, 2)];
 
-        let result = build_steps(
-            &graph,
-            &dependencies,
-            None,
-            None,
-        );
+        let result = build_steps(&graph, &dependencies, None, None);
 
         assert!(matches!(
             result,
@@ -1452,25 +1303,14 @@ mod tests {
 
     #[test]
     fn no_universal_parallelism_limit_is_imposed() {
-        assert_eq!(
-            SchedulingOptions::unlimited().max_parallelism(),
-            None,
-        );
+        assert_eq!(SchedulingOptions::unlimited().max_parallelism(), None,);
     }
 
     #[test]
     fn deterministic_order_is_independent_of_input_order() {
-        let first = schedule_graph(
-            &[3, 1, 2],
-            &[(1, 3), (2, 3)],
-            None,
-        ).expect("first graph");
+        let first = schedule_graph(&[3, 1, 2], &[(1, 3), (2, 3)], None).expect("first graph");
 
-        let second = schedule_graph(
-            &[2, 3, 1],
-            &[(2, 3), (1, 3)],
-            None,
-        ).expect("second graph");
+        let second = schedule_graph(&[2, 3, 1], &[(2, 3), (1, 3)], None).expect("second graph");
 
         assert_eq!(first, second);
     }

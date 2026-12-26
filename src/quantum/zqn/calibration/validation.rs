@@ -200,22 +200,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::quantum::zqn::calibration::parameter::CalibrationParameter;
 use crate::quantum::zqn::calibration::snapshot::{
-    CalibrationLineage,
-    CalibrationResource,
-    CalibrationSnapshot,
-    CalibrationSnapshotStatus,
+    CalibrationLineage, CalibrationResource, CalibrationSnapshot, CalibrationSnapshotStatus,
     SnapshotValidationLimits,
 };
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
-use crate::quantum::zqn::core::ids::{
-    CalibrationId,
-    ZqnObjectId,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
+use crate::quantum::zqn::core::ids::{CalibrationId, ZqnObjectId};
 
 // ============================================================================
 // Schema
@@ -434,24 +423,16 @@ impl CalibrationValidator {
 
     /// Validates one snapshot without requiring it to resolve lineage against
     /// an external collection.
-    pub fn validate_snapshot(
-        &self,
-        snapshot: &CalibrationSnapshot,
-    ) -> ZqnResult<()> {
+    pub fn validate_snapshot(&self, snapshot: &CalibrationSnapshot) -> ZqnResult<()> {
         snapshot
             .validate(self.policy.snapshot_limits)
             .map_err(snapshot_error)?;
 
         validate_snapshot_ordering(snapshot)?;
 
-        validate_object_references(
-            snapshot,
-            self.policy.reject_duplicate_object_references,
-        )?;
+        validate_object_references(snapshot, self.policy.reject_duplicate_object_references)?;
 
-        if self.policy.require_usable_status
-            && !snapshot.status().is_usable()
-        {
+        if self.policy.require_usable_status && !snapshot.status().is_usable() {
             return Err(invalid_calibration(format!(
                 "calibration snapshot {:?} has status {:?}; \
                  a usable snapshot is required",
@@ -485,9 +466,7 @@ impl CalibrationValidator {
             )));
         }
 
-        if self.policy.require_usable_status
-            && !snapshot.is_usable_at(time)
-        {
+        if self.policy.require_usable_status && !snapshot.is_usable_at(time) {
             return Err(invalid_calibration(format!(
                 "calibration snapshot {:?} is not usable at explicit time {}",
                 snapshot.id(),
@@ -516,15 +495,12 @@ impl CalibrationValidator {
 
         let mut ids = BTreeSet::new();
 
-        let mut lineage =
-            BTreeMap::<CalibrationId, CalibrationId>::new();
+        let mut lineage = BTreeMap::<CalibrationId, CalibrationId>::new();
 
         for snapshot in snapshots {
             self.validate_snapshot(snapshot)?;
 
-            if self.policy.reject_duplicate_snapshot_ids
-                && !ids.insert(snapshot.id())
-            {
+            if self.policy.reject_duplicate_snapshot_ids && !ids.insert(snapshot.id()) {
                 return Err(ZqnError::new(
                     ZqnErrorKind::Calibration,
                     ZqnErrorCode::DuplicateIdentifier,
@@ -535,11 +511,7 @@ impl CalibrationValidator {
                 ));
             }
 
-            report.snapshots = checked_add(
-                report.snapshots,
-                1,
-                "validated snapshot count",
-            )?;
+            report.snapshots = checked_add(report.snapshots, 1, "validated snapshot count")?;
 
             report.resources = checked_add(
                 report.resources,
@@ -617,10 +589,7 @@ impl CalibrationValidator {
                 return Err(ZqnError::new(
                     ZqnErrorKind::Calibration,
                     ZqnErrorCode::DuplicateIdentifier,
-                    format!(
-                        "duplicate calibration artifact identity: {:?}",
-                        id
-                    ),
+                    format!("duplicate calibration artifact identity: {:?}", id),
                 ));
             }
         }
@@ -661,15 +630,11 @@ impl Default for CalibrationValidator {
 // Local validation helpers
 // ============================================================================
 
-fn snapshot_error(
-    error: impl std::fmt::Display,
-) -> ZqnError {
+fn snapshot_error(error: impl std::fmt::Display) -> ZqnError {
     invalid_calibration(error.to_string())
 }
 
-fn invalid_calibration(
-    message: impl Into<String>,
-) -> ZqnError {
+fn invalid_calibration(message: impl Into<String>) -> ZqnError {
     ZqnError::new(
         ZqnErrorKind::Calibration,
         ZqnErrorCode::InvalidCalibration,
@@ -677,9 +642,7 @@ fn invalid_calibration(
     )
 }
 
-fn validate_snapshot_ordering(
-    snapshot: &CalibrationSnapshot,
-) -> ZqnResult<()> {
+fn validate_snapshot_ordering(snapshot: &CalibrationSnapshot) -> ZqnResult<()> {
     if snapshot
         .resources()
         .windows(2)
@@ -733,9 +696,7 @@ fn validate_object_references(
     Ok(())
 }
 
-fn lineage_parent(
-    lineage: CalibrationLineage,
-) -> Option<CalibrationId> {
+fn lineage_parent(lineage: CalibrationLineage) -> Option<CalibrationId> {
     Some(match lineage {
         CalibrationLineage::Supersedes(id)
         | CalibrationLineage::DerivedFrom(id)
@@ -755,8 +716,7 @@ fn validate_lineage_resolution(
                 format!(
                     "calibration snapshot {:?} has unresolved \
                      lineage parent {:?}",
-                    child,
-                    parent,
+                    child, parent,
                 ),
             ));
         }
@@ -786,15 +746,12 @@ fn validate_lineage_resolution(
     Ok(())
 }
 
-fn validate_equivalent_active_overlap(
-    snapshots: &[CalibrationSnapshot],
-) -> ZqnResult<()> {
+fn validate_equivalent_active_overlap(snapshots: &[CalibrationSnapshot]) -> ZqnResult<()> {
     // Sort indices rather than the caller's data.
     //
     // This makes the operation deterministic without mutating the caller's
     // collection and avoids an O(n²) all-pairs comparison.
-    let mut indices: Vec<usize> =
-        (0..snapshots.len()).collect();
+    let mut indices: Vec<usize> = (0..snapshots.len()).collect();
 
     indices.sort_unstable_by(|&left, &right| {
         let a = &snapshots[left];
@@ -802,18 +759,9 @@ fn validate_equivalent_active_overlap(
 
         a.target_id()
             .cmp(b.target_id())
-            .then_with(|| {
-                a.calibration_schema()
-                    .cmp(b.calibration_schema())
-            })
-            .then_with(|| {
-                a.resources().cmp(b.resources())
-            })
-            .then_with(|| {
-                a.validity()
-                    .valid_from()
-                    .cmp(&b.validity().valid_from())
-            })
+            .then_with(|| a.calibration_schema().cmp(b.calibration_schema()))
+            .then_with(|| a.resources().cmp(b.resources()))
+            .then_with(|| a.validity().valid_from().cmp(&b.validity().valid_from()))
             .then_with(|| a.id().cmp(&b.id()))
     });
 
@@ -828,8 +776,7 @@ fn validate_equivalent_active_overlap(
         }
 
         if first.target_id() != second.target_id()
-            || first.calibration_schema()
-                != second.calibration_schema()
+            || first.calibration_schema() != second.calibration_schema()
             || first.resources() != second.resources()
         {
             continue;
@@ -852,11 +799,7 @@ fn validate_equivalent_active_overlap(
     Ok(())
 }
 
-fn checked_add(
-    current: u64,
-    increment: u64,
-    label: &'static str,
-) -> ZqnResult<u64> {
+fn checked_add(current: u64, increment: u64, label: &'static str) -> ZqnResult<u64> {
     current.checked_add(increment).ok_or_else(|| {
         ZqnError::new(
             ZqnErrorKind::Limits,
@@ -875,33 +818,21 @@ mod tests {
     use super::*;
 
     use crate::quantum::zqn::calibration::snapshot::{
-        CalibrationSnapshot,
-        CalibrationSnapshotStatus,
-        CalibrationTime,
-        CalibrationValidity,
+        CalibrationSnapshot, CalibrationSnapshotStatus, CalibrationTime, CalibrationValidity,
     };
 
     fn calibration_id(value: u128) -> CalibrationId {
         ZqnObjectId::new("calibration", value)
     }
 
-    fn snapshot(
-        id: u128,
-        from: i64,
-        until: Option<i64>,
-    ) -> CalibrationSnapshot {
+    fn snapshot(id: u128, from: i64, until: Option<i64>) -> CalibrationSnapshot {
         let start = CalibrationTime::from_seconds(from);
 
         let validity = match until {
-            Some(end) => CalibrationValidity::finite(
-                start,
-                CalibrationTime::from_seconds(end),
-            )
-            .expect("test interval must be valid"),
+            Some(end) => CalibrationValidity::finite(start, CalibrationTime::from_seconds(end))
+                .expect("test interval must be valid"),
 
-            None => {
-                CalibrationValidity::open_ended(start)
-            }
+            None => CalibrationValidity::open_ended(start),
         };
 
         CalibrationSnapshot::new(
@@ -920,41 +851,28 @@ mod tests {
 
     #[test]
     fn unlimited_policy_has_no_aggregate_limits() {
-        let policy =
-            CalibrationValidationPolicy::unlimited();
+        let policy = CalibrationValidationPolicy::unlimited();
 
         assert!(policy.max_snapshots.is_none());
         assert!(policy.max_total_resources.is_none());
-        assert!(
-            policy.max_total_calibration_objects.is_none()
-        );
-        assert!(
-            policy.max_total_lineage_references.is_none()
-        );
+        assert!(policy.max_total_calibration_objects.is_none());
+        assert!(policy.max_total_lineage_references.is_none());
     }
 
     #[test]
     fn one_snapshot_validates() {
-        let validator =
-            CalibrationValidator::unlimited();
+        let validator = CalibrationValidator::unlimited();
 
-        let value =
-            snapshot(1, 0, Some(10));
+        let value = snapshot(1, 0, Some(10));
 
-        assert!(
-            validator.validate_snapshot(&value).is_ok()
-        );
+        assert!(validator.validate_snapshot(&value).is_ok());
     }
 
     #[test]
     fn collection_validation_counts_snapshots() {
-        let validator =
-            CalibrationValidator::unlimited();
+        let validator = CalibrationValidator::unlimited();
 
-        let values = vec![
-            snapshot(1, 0, Some(10)),
-            snapshot(2, 10, Some(20)),
-        ];
+        let values = vec![snapshot(1, 0, Some(10)), snapshot(2, 10, Some(20))];
 
         let report = validator
             .validate_snapshots(&values)
@@ -968,64 +886,38 @@ mod tests {
 
     #[test]
     fn duplicate_snapshot_ids_are_rejected() {
-        let validator =
-            CalibrationValidator::unlimited();
+        let validator = CalibrationValidator::unlimited();
 
-        let values = vec![
-            snapshot(1, 0, Some(10)),
-            snapshot(1, 10, Some(20)),
-        ];
+        let values = vec![snapshot(1, 0, Some(10)), snapshot(1, 10, Some(20))];
 
-        assert!(
-            validator.validate_snapshots(&values).is_err()
-        );
+        assert!(validator.validate_snapshots(&values).is_err());
     }
 
     #[test]
     fn explicit_time_validation_is_deterministic() {
-        let validator =
-            CalibrationValidator::unlimited();
+        let validator = CalibrationValidator::unlimited();
 
-        let value =
-            snapshot(1, 0, Some(10));
+        let value = snapshot(1, 0, Some(10));
 
-        assert!(
-            validator
-                .validate_at(
-                    &value,
-                    CalibrationTime::from_seconds(0),
-                )
-                .is_ok()
-        );
+        assert!(validator
+            .validate_at(&value, CalibrationTime::from_seconds(0),)
+            .is_ok());
 
-        assert!(
-            validator
-                .validate_at(
-                    &value,
-                    CalibrationTime::from_seconds(10),
-                )
-                .is_err()
-        );
+        assert!(validator
+            .validate_at(&value, CalibrationTime::from_seconds(10),)
+            .is_err());
     }
 
     #[test]
     fn equivalent_active_overlap_can_be_rejected_by_policy() {
-        let mut policy =
-            CalibrationValidationPolicy::unlimited();
+        let mut policy = CalibrationValidationPolicy::unlimited();
 
-        policy.temporal_overlap =
-            TemporalOverlapPolicy::RejectEquivalentActiveOverlap;
+        policy.temporal_overlap = TemporalOverlapPolicy::RejectEquivalentActiveOverlap;
 
-        let validator =
-            CalibrationValidator::new(policy);
+        let validator = CalibrationValidator::new(policy);
 
-        let values = vec![
-            snapshot(1, 0, Some(10)),
-            snapshot(2, 5, Some(15)),
-        ];
+        let values = vec![snapshot(1, 0, Some(10)), snapshot(2, 5, Some(15))];
 
-        assert!(
-            validator.validate_snapshots(&values).is_err()
-        );
+        assert!(validator.validate_snapshots(&values).is_err());
     }
 }

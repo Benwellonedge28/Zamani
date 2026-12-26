@@ -641,12 +641,7 @@ impl Resource {
         capacity: ResourceQuantity,
         available: ResourceQuantity,
     ) -> Result<Self, ResourceError> {
-        Self::new(
-            ResourceIdentity::Ir(id),
-            kind,
-            capacity,
-            available,
-        )
+        Self::new(ResourceIdentity::Ir(id), kind, capacity, available)
     }
 
     /// Creates a logical-qubit resource observation.
@@ -764,13 +759,14 @@ impl Resource {
         available: ResourceQuantity,
     ) -> Result<(), ResourceError> {
         match (capacity, available) {
-            (
-                ResourceQuantity::Finite(capacity),
-                ResourceQuantity::Finite(available),
-            ) if available > capacity => Err(ResourceError::AvailableExceedsCapacity {
-                capacity,
-                available,
-            }),
+            (ResourceQuantity::Finite(capacity), ResourceQuantity::Finite(available))
+                if available > capacity =>
+            {
+                Err(ResourceError::AvailableExceedsCapacity {
+                    capacity,
+                    available,
+                })
+            }
 
             (ResourceQuantity::Finite(_), ResourceQuantity::Unbounded) => {
                 Err(ResourceError::UnboundedAvailabilityWithFiniteCapacity)
@@ -949,9 +945,7 @@ pub enum ResourceError {
 impl fmt::Display for ResourceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyKind => {
-                formatter.write_str("resource kind must not be empty")
-            }
+            Self::EmptyKind => formatter.write_str("resource kind must not be empty"),
 
             Self::AvailableExceedsCapacity {
                 capacity,
@@ -963,11 +957,8 @@ impl fmt::Display for ResourceError {
                 )
             }
 
-            Self::UnboundedAvailabilityWithFiniteCapacity => {
-                formatter.write_str(
-                    "unbounded availability cannot be combined with finite capacity",
-                )
-            }
+            Self::UnboundedAvailabilityWithFiniteCapacity => formatter
+                .write_str("unbounded availability cannot be combined with finite capacity"),
         }
     }
 }
@@ -988,15 +979,9 @@ mod tests {
 
     #[test]
     fn resource_kind_rejects_empty_values() {
-        assert_eq!(
-            ResourceKind::new(""),
-            Err(ResourceError::EmptyKind)
-        );
+        assert_eq!(ResourceKind::new(""), Err(ResourceError::EmptyKind));
 
-        assert_eq!(
-            ResourceKind::new("   "),
-            Err(ResourceError::EmptyKind)
-        );
+        assert_eq!(ResourceKind::new("   "), Err(ResourceError::EmptyKind));
     }
 
     #[test]
@@ -1024,10 +1009,7 @@ mod tests {
         let logical = ResourceIdentity::logical_qubit(QubitId::new(1));
         let physical = ResourceIdentity::physical_qubit(PhysicalQubitId::new(1));
 
-        assert_eq!(
-            ResourceScope::for_identity(logical),
-            ResourceScope::Logical
-        );
+        assert_eq!(ResourceScope::for_identity(logical), ResourceScope::Logical);
 
         assert_eq!(
             ResourceScope::for_identity(physical),
@@ -1037,10 +1019,7 @@ mod tests {
 
     #[test]
     fn finite_quantities_are_supported_without_machine_constants() {
-        assert_eq!(
-            ResourceQuantity::finite(1),
-            ResourceQuantity::Finite(1)
-        );
+        assert_eq!(ResourceQuantity::finite(1), ResourceQuantity::Finite(1));
 
         assert_eq!(
             ResourceQuantity::finite(u128::MAX),
@@ -1157,10 +1136,7 @@ mod tests {
         let id = QubitId::new(11);
         let reference = ResourceRef::logical_qubit(id);
 
-        assert_eq!(
-            reference.identity(),
-            ResourceIdentity::LogicalQubit(id)
-        );
+        assert_eq!(reference.identity(), ResourceIdentity::LogicalQubit(id));
     }
 
     #[test]

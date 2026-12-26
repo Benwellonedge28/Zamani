@@ -54,22 +54,11 @@
 use std::collections::BTreeMap;
 
 use crate::hdl::hdlir::fingerprint::{
-    FingerprintBuilder,
-    HdlirFingerprint,
-    HDLIR_FINGERPRINT_ALGORITHM,
+    FingerprintBuilder, HdlirFingerprint, HDLIR_FINGERPRINT_ALGORITHM,
 };
-use crate::hdl::hdlir::serialization::decode::{
-    decode_artifact,
-    DecodeOptions,
-};
-use crate::hdl::hdlir::serialization::encode::{
-    encode_artifact,
-    EncodeOptions,
-};
-use crate::hdl::hdlir::serialization::format::{
-    ArtifactFormat,
-    DefinitionRequirement,
-};
+use crate::hdl::hdlir::serialization::decode::{decode_artifact, DecodeOptions};
+use crate::hdl::hdlir::serialization::encode::{encode_artifact, EncodeOptions};
+use crate::hdl::hdlir::serialization::format::{ArtifactFormat, DefinitionRequirement};
 use crate::hdl::hdlir::version::HdlirVersion;
 
 /// Build a fingerprint from explicitly canonicalized manifest fields.
@@ -80,12 +69,8 @@ use crate::hdl::hdlir::version::HdlirVersion;
 ///
 /// This helper tests the existing fingerprint protocol. It is not a substitute
 /// for the future canonical HDLIR graph fingerprint implementation.
-fn fingerprint_manifest(
-    domain: &str,
-    fields: &BTreeMap<&str, String>,
-) -> HdlirFingerprint {
-    let mut builder =
-        FingerprintBuilder::new(domain).expect("test fingerprint domain is valid");
+fn fingerprint_manifest(domain: &str, fields: &BTreeMap<&str, String>) -> HdlirFingerprint {
+    let mut builder = FingerprintBuilder::new(domain).expect("test fingerprint domain is valid");
 
     builder
         .write_str("algorithm", HDLIR_FINGERPRINT_ALGORITHM)
@@ -260,19 +245,11 @@ fn fingerprint_changes_when_pass_version_changes() {
 fn equivalent_metadata_insertion_orders_produce_identical_artifacts() {
     let payload = b"canonical HDLIR test payload";
 
-    let first = encode_artifact(
-        &artifact_format(false),
-        payload,
-        EncodeOptions::default(),
-    )
-    .expect("first artifact should encode");
+    let first = encode_artifact(&artifact_format(false), payload, EncodeOptions::default())
+        .expect("first artifact should encode");
 
-    let second = encode_artifact(
-        &artifact_format(true),
-        payload,
-        EncodeOptions::default(),
-    )
-    .expect("second artifact should encode");
+    let second = encode_artifact(&artifact_format(true), payload, EncodeOptions::default())
+        .expect("second artifact should encode");
 
     assert_eq!(
         first, second,
@@ -285,19 +262,11 @@ fn repeated_artifact_encoding_is_byte_for_byte_deterministic() {
     let format = artifact_format(false);
     let payload = b"stable payload bytes";
 
-    let first = encode_artifact(
-        &format,
-        payload,
-        EncodeOptions::default(),
-    )
-    .expect("first encoding should succeed");
+    let first = encode_artifact(&format, payload, EncodeOptions::default())
+        .expect("first encoding should succeed");
 
-    let second = encode_artifact(
-        &format,
-        payload,
-        EncodeOptions::default(),
-    )
-    .expect("second encoding should succeed");
+    let second = encode_artifact(&format, payload, EncodeOptions::default())
+        .expect("second encoding should succeed");
 
     assert_eq!(first, second);
 }
@@ -305,16 +274,10 @@ fn repeated_artifact_encoding_is_byte_for_byte_deterministic() {
 #[test]
 fn artifact_round_trip_preserves_payload_and_canonical_encoding() {
     let format = artifact_format(false);
-    let payload = [
-        0_u8, 1, 2, 3, 0, 127, 128, 254, 255,
-    ];
+    let payload = [0_u8, 1, 2, 3, 0, 127, 128, 254, 255];
 
-    let original = encode_artifact(
-        &format,
-        &payload,
-        EncodeOptions::default(),
-    )
-    .expect("original artifact should encode");
+    let original = encode_artifact(&format, &payload, EncodeOptions::default())
+        .expect("original artifact should encode");
 
     let decoded = decode_artifact(&original, &DecodeOptions::default())
         .expect("encoded artifact should decode");
@@ -339,19 +302,11 @@ fn artifact_round_trip_preserves_payload_and_canonical_encoding() {
 fn artifact_bytes_change_when_payload_changes() {
     let format = ArtifactFormat::new();
 
-    let first = encode_artifact(
-        &format,
-        b"payload A",
-        EncodeOptions::default(),
-    )
-    .expect("first artifact should encode");
+    let first = encode_artifact(&format, b"payload A", EncodeOptions::default())
+        .expect("first artifact should encode");
 
-    let second = encode_artifact(
-        &format,
-        b"payload B",
-        EncodeOptions::default(),
-    )
-    .expect("second artifact should encode");
+    let second = encode_artifact(&format, b"payload B", EncodeOptions::default())
+        .expect("second artifact should encode");
 
     assert_ne!(
         first, second,
@@ -364,42 +319,26 @@ fn artifact_bytes_change_when_required_schema_version_changes() {
     let mut first_format = ArtifactFormat::new();
     first_format
         .add_schema(
-            DefinitionRequirement::new(
-                "hardware.module",
-                HdlirVersion::new(1, 0, 0),
-                true,
-            )
-            .expect("first schema requirement is valid"),
+            DefinitionRequirement::new("hardware.module", HdlirVersion::new(1, 0, 0), true)
+                .expect("first schema requirement is valid"),
         )
         .expect("first schema requirement should be added");
 
     let mut second_format = ArtifactFormat::new();
     second_format
         .add_schema(
-            DefinitionRequirement::new(
-                "hardware.module",
-                HdlirVersion::new(2, 0, 0),
-                true,
-            )
-            .expect("second schema requirement is valid"),
+            DefinitionRequirement::new("hardware.module", HdlirVersion::new(2, 0, 0), true)
+                .expect("second schema requirement is valid"),
         )
         .expect("second schema requirement should be added");
 
     let payload = b"same payload";
 
-    let first = encode_artifact(
-        &first_format,
-        payload,
-        EncodeOptions::default(),
-    )
-    .expect("first artifact should encode");
+    let first = encode_artifact(&first_format, payload, EncodeOptions::default())
+        .expect("first artifact should encode");
 
-    let second = encode_artifact(
-        &second_format,
-        payload,
-        EncodeOptions::default(),
-    )
-    .expect("second artifact should encode");
+    let second = encode_artifact(&second_format, payload, EncodeOptions::default())
+        .expect("second artifact should encode");
 
     assert_ne!(
         first, second,
@@ -428,7 +367,8 @@ fn deterministic_fingerprint_has_stable_text_representation() {
     assert_eq!(fingerprint.to_hex(), text);
     assert_eq!(text.len(), 64);
     assert!(
-        text.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)),
+        text.bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)),
         "fingerprint text must use lowercase hexadecimal"
     );
 }

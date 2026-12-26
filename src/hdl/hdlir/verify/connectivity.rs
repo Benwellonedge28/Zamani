@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -60,17 +59,10 @@
 
 use std::collections::BTreeMap;
 
-use crate::hdl::hdlir::errors::{
-    HdlirBudgetKind,
-    HdlirError,
-    HdlirResult,
-};
+use crate::hdl::hdlir::errors::{HdlirBudgetKind, HdlirError, HdlirResult};
 use crate::hdl::hdlir::ids::HdlirNetId;
 use crate::hdl::hdlir::ir::connectivity::{
-    HdlirConnection,
-    HdlirConnectivity,
-    HdlirDriverPolicy,
-    HdlirEndpoint,
+    HdlirConnection, HdlirConnectivity, HdlirDriverPolicy, HdlirEndpoint,
 };
 
 /// Result of checking whether a source endpoint's type can connect to a
@@ -336,9 +328,7 @@ pub fn verify_connectivity<C: ConnectivityContext>(
                 ));
             }
 
-            if let Some(previous_connection) =
-                sink_owner.insert(endpoint, connection.id())
-            {
+            if let Some(previous_connection) = sink_owner.insert(endpoint, connection.id()) {
                 return Err(HdlirError::DuplicateEntity {
                     entity_kind: "HDLIR sink connection",
                     identity: format!("{endpoint:?}"),
@@ -370,10 +360,7 @@ pub fn verify_connectivity<C: ConnectivityContext>(
             for sink in &sinks {
                 verifier.consume_work("checking driver/sink type compatibility")?;
 
-                let compatibility = context.type_compatibility(
-                    &driver.type_key,
-                    &sink.type_key,
-                )?;
+                let compatibility = context.type_compatibility(&driver.type_key, &sink.type_key)?;
 
                 verifier.report.type_pairs_checked = verifier
                     .report
@@ -454,25 +441,16 @@ impl<C: ConnectivityContext> ConnectivityVerifier<'_, C> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        ConnectivityVerificationBudget,
-        ConnectivityVerificationReport,
-    };
+    use super::{ConnectivityVerificationBudget, ConnectivityVerificationReport};
 
     #[test]
     fn unbounded_budget_does_not_set_a_semantic_ceiling() {
-        assert_eq!(
-            ConnectivityVerificationBudget::unbounded().max_items,
-            None
-        );
+        assert_eq!(ConnectivityVerificationBudget::unbounded().max_items, None);
     }
 
     #[test]
     fn explicit_budget_is_operational_configuration() {
-        assert_eq!(
-            ConnectivityVerificationBudget::new(17).max_items,
-            Some(17)
-        );
+        assert_eq!(ConnectivityVerificationBudget::new(17).max_items, Some(17));
     }
 
     #[test]

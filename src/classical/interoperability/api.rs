@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -78,17 +77,13 @@
 use crate::classical::error::{ClassicalError, ClassicalResult};
 use crate::classical::interoperability::abi::AbiContract;
 use crate::classical::interoperability::compatibility::{
-    CompatibilityChecker,
-    CompatibilityPolicy,
-    CompatibilityReport,
+    CompatibilityChecker, CompatibilityPolicy, CompatibilityReport,
 };
 use crate::classical::interoperability::data_exchange::{
-    DataExchangeContract,
-    DataExchangeEndpoint,
+    DataExchangeContract, DataExchangeEndpoint,
 };
 use crate::classical::interoperability::foreign_calls::{
-    ForeignCallError,
-    ForeignFunctionDeclaration,
+    ForeignCallError, ForeignFunctionDeclaration,
 };
 
 /// Stateless entry point for classical interoperability operations.
@@ -115,10 +110,7 @@ impl InteroperabilityApi {
     /// This validates the declaration only. It does not prove that a target
     /// supports the calling convention, that a library is installed, or that
     /// a symbol can be resolved.
-    pub fn validate_abi_contract(
-        &self,
-        contract: &AbiContract,
-    ) -> ClassicalResult<()> {
+    pub fn validate_abi_contract(&self, contract: &AbiContract) -> ClassicalResult<()> {
         contract.validate_classical()
     }
 
@@ -229,8 +221,7 @@ impl InteroperabilityApi {
 mod tests {
     use super::*;
     use crate::classical::interoperability::compatibility::{
-        CompatibilityFact,
-        CompatibilityStatus,
+        CompatibilityFact, CompatibilityStatus,
     };
     use crate::classical::interoperability::data_exchange::DataExchangeEndpoint;
 
@@ -258,11 +249,7 @@ mod tests {
         let source = endpoint(Some("v1"));
         let destination = endpoint(Some("v1"));
 
-        let report = api.assess_endpoints(
-            &source,
-            &destination,
-            CompatibilityPolicy::Exact,
-        );
+        let report = api.assess_endpoints(&source, &destination, CompatibilityPolicy::Exact);
 
         assert_eq!(report.status(), CompatibilityStatus::Compatible);
         assert!(report.is_exactly_equivalent());
@@ -274,11 +261,7 @@ mod tests {
         let source = endpoint(Some("v1"));
         let destination = endpoint(None);
 
-        let report = api.assess_endpoints(
-            &source,
-            &destination,
-            CompatibilityPolicy::Exact,
-        );
+        let report = api.assess_endpoints(&source, &destination, CompatibilityPolicy::Exact);
 
         assert_eq!(report.status(), CompatibilityStatus::Indeterminate);
         assert_eq!(report.version().fact(), CompatibilityFact::Unknown);
@@ -290,17 +273,11 @@ mod tests {
         let source = endpoint(Some("v1"));
         let destination = endpoint(None);
 
-        let contract = DataExchangeContract::new(
-            "test.exchange",
-            source,
-            destination,
-        )
-        .expect("test exchange contract should be valid");
+        let contract = DataExchangeContract::new("test.exchange", source, destination)
+            .expect("test exchange contract should be valid");
 
-        let result = api.require_compatible_without_migration(
-            &contract,
-            CompatibilityPolicy::Exact,
-        );
+        let result =
+            api.require_compatible_without_migration(&contract, CompatibilityPolicy::Exact);
 
         assert!(result.is_err());
     }
@@ -311,18 +288,11 @@ mod tests {
         let source = endpoint(Some("v1"));
         let destination = endpoint(Some("v1"));
 
-        let contract = DataExchangeContract::new(
-            "test.exchange",
-            source,
-            destination,
-        )
-        .expect("test exchange contract should be valid");
+        let contract = DataExchangeContract::new("test.exchange", source, destination)
+            .expect("test exchange contract should be valid");
 
         let report = api
-            .require_compatible_without_migration(
-                &contract,
-                CompatibilityPolicy::Exact,
-            )
+            .require_compatible_without_migration(&contract, CompatibilityPolicy::Exact)
             .expect("identical endpoint identities should pass");
 
         assert_eq!(report.status(), CompatibilityStatus::Compatible);

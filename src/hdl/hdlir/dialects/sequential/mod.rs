@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -88,12 +87,8 @@
 use std::collections::BTreeMap;
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
-use crate::hdl::hdlir::ids::{
-    HdlirClockDomainId, HdlirProcessId, HdlirSignalId, HdlirValueId,
-};
-use crate::hdl::hdlir::ir::processes::{
-    HdlirProcess, HdlirProcessKind, HdlirProcessTable,
-};
+use crate::hdl::hdlir::ids::{HdlirClockDomainId, HdlirProcessId, HdlirSignalId, HdlirValueId};
+use crate::hdl::hdlir::ir::processes::{HdlirProcess, HdlirProcessKind, HdlirProcessTable};
 
 /// The source-level assignment behavior preserved by a sequential update.
 ///
@@ -299,13 +294,13 @@ impl HdlirSequentialProcessContract {
     {
         self.validate_structure()?;
 
-        let process = processes.get(self.process_id).ok_or_else(|| {
-            HdlirError::MissingEntity {
+        let process = processes
+            .get(self.process_id)
+            .ok_or_else(|| HdlirError::MissingEntity {
                 entity_kind: "HDLIR process",
                 identity: self.process_id.to_string(),
                 scope: None,
-            }
-        })?;
+            })?;
 
         validate_sequential_process(process)?;
 
@@ -378,10 +373,7 @@ impl HdlirSequentialProcessTable {
     /// Insert a contract, rejecting duplicate process registrations.
     ///
     /// The table remains unchanged when a duplicate is rejected.
-    pub fn insert(
-        &mut self,
-        contract: HdlirSequentialProcessContract,
-    ) -> HdlirResult<()> {
+    pub fn insert(&mut self, contract: HdlirSequentialProcessContract) -> HdlirResult<()> {
         contract.validate_structure()?;
 
         let id = contract.process_id();
@@ -400,26 +392,18 @@ impl HdlirSequentialProcessTable {
 
     /// Return the contract for a process, if registered.
     #[must_use]
-    pub fn get(
-        &self,
-        process_id: HdlirProcessId,
-    ) -> Option<&HdlirSequentialProcessContract> {
+    pub fn get(&self, process_id: HdlirProcessId) -> Option<&HdlirSequentialProcessContract> {
         self.contracts.get(&process_id)
     }
 
     /// Remove and return a contract, if present.
     #[must_use]
-    pub fn remove(
-        &mut self,
-        process_id: HdlirProcessId,
-    ) -> Option<HdlirSequentialProcessContract> {
+    pub fn remove(&mut self, process_id: HdlirProcessId) -> Option<HdlirSequentialProcessContract> {
         self.contracts.remove(&process_id)
     }
 
     /// Iterate over contracts in deterministic process-ID order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &HdlirSequentialProcessContract> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &HdlirSequentialProcessContract> {
         self.contracts.values()
     }
 
@@ -470,12 +454,9 @@ mod tests {
     use std::collections::BTreeMap;
 
     use crate::hdl::hdlir::ids::{
-        HdlirClockDomainId, HdlirProcessId, HdlirRegionId, HdlirSignalId,
-        HdlirValueId,
+        HdlirClockDomainId, HdlirProcessId, HdlirRegionId, HdlirSignalId, HdlirValueId,
     };
-    use crate::hdl::hdlir::ir::processes::{
-        HdlirProcess, HdlirProcessKind, HdlirProcessTable,
-    };
+    use crate::hdl::hdlir::ir::processes::{HdlirProcess, HdlirProcessKind, HdlirProcessTable};
 
     fn process_id(raw: u128) -> HdlirProcessId {
         HdlirProcessId::new(raw).expect("test ID must be non-zero")
@@ -528,10 +509,8 @@ mod tests {
         let id = process_id(1);
         let mut table = HdlirSequentialProcessTable::new();
 
-        let first =
-            HdlirSequentialProcessContract::new(id, Vec::new()).unwrap();
-        let second =
-            HdlirSequentialProcessContract::new(id, Vec::new()).unwrap();
+        let first = HdlirSequentialProcessContract::new(id, Vec::new()).unwrap();
+        let second = HdlirSequentialProcessContract::new(id, Vec::new()).unwrap();
 
         assert!(table.insert(first).is_ok());
         assert!(table.insert(second).is_err());
@@ -581,12 +560,7 @@ mod tests {
         )
         .unwrap();
 
-        let result = contract.validate_references(
-            &processes,
-            |_| false,
-            |_| true,
-            |_| true,
-        );
+        let result = contract.validate_references(&processes, |_| false, |_| true, |_| true);
 
         assert!(result.is_err());
     }
@@ -608,15 +582,9 @@ mod tests {
         let mut processes = HdlirProcessTable::new();
         processes.insert(process).unwrap();
 
-        let contract =
-            HdlirSequentialProcessContract::new(id, Vec::new()).unwrap();
+        let contract = HdlirSequentialProcessContract::new(id, Vec::new()).unwrap();
 
-        let result = contract.validate_references(
-            &processes,
-            |_| true,
-            |_| true,
-            |_| true,
-        );
+        let result = contract.validate_references(&processes, |_| true, |_| true, |_| true);
 
         assert!(result.is_err());
     }

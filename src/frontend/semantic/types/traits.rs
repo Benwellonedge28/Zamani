@@ -1,4 +1,3 @@
-
 //! Trait declarations, implementation coherence, obligation solving, and
 //! associated-type validation for Zamani.
 //!
@@ -99,16 +98,12 @@ pub struct TraitImplementation {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TraitCheck {
     /// A unique implementation satisfies the obligation.
-    Satisfied {
-        implementation_index: usize,
-    },
+    Satisfied { implementation_index: usize },
 
     /// The available semantic information is insufficient to decide.
     ///
     /// A caller must not treat this result as proof that the obligation holds.
-    Deferred {
-        reason: String,
-    },
+    Deferred { reason: String },
 }
 
 /// Errors produced by registry operations or obligation solving.
@@ -265,10 +260,7 @@ impl TraitRegistry {
     ///
     /// AST-level checks—duplicate members, malformed generic declarations,
     /// and syntax-specific diagnostics—should happen before this operation.
-    pub fn register_trait<E>(
-        &mut self,
-        definition: TraitDefinition,
-    ) -> Result<(), TraitError<E>> {
+    pub fn register_trait<E>(&mut self, definition: TraitDefinition) -> Result<(), TraitError<E>> {
         if self.definitions.contains_key(&definition.name) {
             return Err(TraitError::DuplicateTrait {
                 name: definition.name,
@@ -327,8 +319,7 @@ impl TraitRegistry {
             }
         }
 
-        self.definitions
-            .insert(definition.name.clone(), definition);
+        self.definitions.insert(definition.name.clone(), definition);
 
         Ok(())
     }
@@ -371,8 +362,7 @@ impl TraitRegistry {
                 .collect::<Vec<_>>(),
         ) {
             return Err(TraitError::InvalidDeclaration {
-                message: "implementation contains duplicate associated-type definitions"
-                    .to_owned(),
+                message: "implementation contains duplicate associated-type definitions".to_owned(),
             });
         }
 
@@ -396,9 +386,7 @@ impl TraitRegistry {
             }
 
             if existing == &implementation {
-                return Err(TraitError::DuplicateImplementation {
-                    trait_name,
-                });
+                return Err(TraitError::DuplicateImplementation { trait_name });
             }
 
             let target_overlap = types
@@ -427,9 +415,7 @@ impl TraitRegistry {
             }
 
             if trait_arguments_overlap {
-                return Err(TraitError::OverlappingImplementations {
-                    trait_name,
-                });
+                return Err(TraitError::OverlappingImplementations { trait_name });
             }
         }
 
@@ -521,11 +507,7 @@ impl TraitRegistry {
             let mut bindings = TypeBindings::new();
 
             let target_matches = types
-                .match_type_pattern(
-                    &implementation.target_type,
-                    self_type,
-                    &mut bindings,
-                )
+                .match_type_pattern(&implementation.target_type, self_type, &mut bindings)
                 .map_err(TraitError::TypeSystem)?;
 
             if !target_matches {
@@ -567,9 +549,8 @@ impl TraitRegistry {
             });
         }
 
-        let (implementation_index, implementation_bindings) = candidates
-            .pop()
-            .expect("candidate count was checked above");
+        let (implementation_index, implementation_bindings) =
+            candidates.pop().expect("candidate count was checked above");
 
         let implementation = &self.implementations[implementation_index];
 
@@ -578,22 +559,14 @@ impl TraitRegistry {
         // bindings. These are two different parameter scopes.
         let mut trait_bindings = TypeBindings::new();
 
-        for (parameter, argument) in definition
-            .type_parameters
-            .iter()
-            .zip(&trait_ref.arguments)
-        {
+        for (parameter, argument) in definition.type_parameters.iter().zip(&trait_ref.arguments) {
             trait_bindings.insert(parameter.clone(), argument.clone());
         }
 
         // An implementation's where-bounds are expressed in the scope of
         // that implementation, so they use implementation_bindings.
         for bound in &implementation.where_bounds {
-            let instantiated = substitute_trait_pattern(
-                bound,
-                &implementation_bindings,
-                types,
-            )?;
+            let instantiated = substitute_trait_pattern(bound, &implementation_bindings, types)?;
 
             let bound_self_type = self_type.clone();
 
@@ -617,8 +590,7 @@ impl TraitRegistry {
         // obligation. Supertrait arguments are substituted in the trait's
         // own parameter scope.
         for supertrait in &definition.supertraits {
-            let instantiated =
-                substitute_trait_pattern(supertrait, &trait_bindings, types)?;
+            let instantiated = substitute_trait_pattern(supertrait, &trait_bindings, types)?;
 
             match self.solve_inner(
                 self_type,
@@ -677,14 +649,10 @@ impl TraitRegistry {
                 .substitute_type(&provided.signature, implementation_bindings)
                 .map_err(TraitError::TypeSystem)?;
 
-            if types.is_incomplete(&required_signature)
-                || types.is_incomplete(&provided_signature)
+            if types.is_incomplete(&required_signature) || types.is_incomplete(&provided_signature)
             {
                 return Err(TraitError::IncompleteType {
-                    context: format!(
-                        "method signature in trait {}",
-                        definition.name
-                    ),
+                    context: format!("method signature in trait {}", definition.name),
                 });
             }
 

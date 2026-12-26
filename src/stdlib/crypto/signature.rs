@@ -1,7 +1,7 @@
 #![allow(unused_imports, dead_code, unused_variables)]
 //! Zamani — digital signature module implementation
 
-use ed25519_dalek::{SigningKey, VerifyingKey, Signature as EdSignature, Signer, Verifier};
+use ed25519_dalek::{Signature as EdSignature, Signer, SigningKey, Verifier, VerifyingKey};
 use rand::RngCore;
 
 pub fn init_signature() {
@@ -23,6 +23,10 @@ pub fn sign_ed25519(signing_key: &SigningKey, message: &[u8]) -> EdSignature {
     signing_key.sign(message)
 }
 
-pub fn verify_ed25519(verifying_key: &VerifyingKey, message: &[u8], signature: &EdSignature) -> bool {
+pub fn verify_ed25519(
+    verifying_key: &VerifyingKey,
+    message: &[u8],
+    signature: &EdSignature,
+) -> bool {
     verifying_key.verify(message, signature).is_ok()
 }

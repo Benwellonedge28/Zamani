@@ -104,8 +104,7 @@ where
     for repetition in 1..=3 {
         let actual = run();
         assert_eq!(
-            first,
-            actual,
+            first, actual,
             "semantic result changed on repetition {repetition}"
         );
         assert_eq!(
@@ -189,8 +188,8 @@ mod tests {
     }
 
     fn append_length_prefixed(output: &mut Vec<u8>, value: &[u8]) {
-        let length = u64::try_from(value.len())
-            .expect("a test string length must fit the encoding");
+        let length =
+            u64::try_from(value.len()).expect("a test string length must fit the encoding");
 
         output.extend_from_slice(&length.to_be_bytes());
         output.extend_from_slice(value);
@@ -199,10 +198,7 @@ mod tests {
     #[test]
     fn repeated_equivalent_results_are_identical() {
         assert_repeatedly_deterministic(|| Snapshot {
-            facts: vec![
-                "declaration:alpha".into(),
-                "type:alpha=integer".into(),
-            ],
+            facts: vec!["declaration:alpha".into(), "type:alpha=integer".into()],
             diagnostics: Vec::new(),
             complete: true,
         });
@@ -382,9 +378,7 @@ mod tests {
 
         let permuted = vec![2_u32, 1, 3];
 
-        let is_canonical = permuted
-            .windows(2)
-            .all(|pair| pair[0] <= pair[1]);
+        let is_canonical = permuted.windows(2).all(|pair| pair[0] <= pair[1]);
 
         assert!(
             !is_canonical,
@@ -406,10 +400,7 @@ mod tests {
         };
 
         let concrete = Snapshot {
-            facts: vec![
-                "resource:qubits=0".into(),
-                "resource:memory=0".into(),
-            ],
+            facts: vec!["resource:qubits=0".into(), "resource:memory=0".into()],
             diagnostics: Vec::new(),
             complete: true,
         };
@@ -445,19 +436,13 @@ mod tests {
     #[test]
     fn semantically_ordered_facts_must_not_be_sorted_away() {
         let first = Snapshot {
-            facts: vec![
-                "effect:write(x)".into(),
-                "effect:read(x)".into(),
-            ],
+            facts: vec!["effect:write(x)".into(), "effect:read(x)".into()],
             diagnostics: Vec::new(),
             complete: true,
         };
 
         let second = Snapshot {
-            facts: vec![
-                "effect:read(x)".into(),
-                "effect:write(x)".into(),
-            ],
+            facts: vec!["effect:read(x)".into(), "effect:write(x)".into()],
             diagnostics: Vec::new(),
             complete: true,
         };

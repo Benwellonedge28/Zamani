@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -183,8 +182,7 @@ use std::fmt;
 // ============================================================================
 
 /// Stable identity of the compiler provider subsystem.
-pub const PROVIDER_MODULE_NAME: &str =
-    "zamani.compiler.extensions.provider";
+pub const PROVIDER_MODULE_NAME: &str = "zamani.compiler.extensions.provider";
 
 /// Version of the common compiler provider API.
 ///
@@ -242,9 +240,7 @@ impl ProviderId {
     /// # Errors
     ///
     /// Returns `ProviderError` for invalid identifiers.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, ProviderError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, ProviderError> {
         let value = value.into();
 
         if value.is_empty() {
@@ -263,11 +259,9 @@ impl ProviderId {
 
         let valid = value.split('.').all(|segment| {
             !segment.is_empty()
-                && segment.bytes().all(|byte| {
-                    byte.is_ascii_alphanumeric()
-                        || byte == b'_'
-                        || byte == b'-'
-                })
+                && segment
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
         });
 
         if !valid {
@@ -288,10 +282,7 @@ impl ProviderId {
 }
 
 impl fmt::Display for ProviderId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -304,16 +295,7 @@ impl fmt::Display for ProviderId {
 ///
 /// Version numbers are metadata belonging to the provider
 /// implementation, not the compiler API.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ProviderVersion {
     major: u64,
     minor: u64,
@@ -323,11 +305,7 @@ pub struct ProviderVersion {
 impl ProviderVersion {
     /// Constructs a provider version.
     #[must_use]
-    pub const fn new(
-        major: u64,
-        minor: u64,
-        patch: u64,
-    ) -> Self {
+    pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
         Self {
             major,
             minor,
@@ -355,17 +333,8 @@ impl ProviderVersion {
 }
 
 impl fmt::Display for ProviderVersion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -403,9 +372,7 @@ impl ProviderApiCompatibility {
         minimum_minor: u64,
         maximum_minor: Option<u64>,
     ) -> Result<Self, ProviderError> {
-        if maximum_minor.is_some_and(
-            |maximum| maximum < minimum_minor,
-        ) {
+        if maximum_minor.is_some_and(|maximum| maximum < minimum_minor) {
             return Err(ProviderError::new(
                 ProviderErrorKind::InvalidCompatibilityRange,
                 "maximum supported minor version is below the minimum",
@@ -421,11 +388,7 @@ impl ProviderApiCompatibility {
 
     /// Tests whether this declaration supports a host API version.
     #[must_use]
-    pub const fn supports(
-        self,
-        major: u64,
-        minor: u64,
-    ) -> bool {
+    pub const fn supports(self, major: u64, minor: u64) -> bool {
         if major != self.major || minor < self.minimum_minor {
             return false;
         }
@@ -483,9 +446,7 @@ impl ProviderVersionRequirement {
         minimum_inclusive: ProviderVersion,
         maximum_exclusive: Option<ProviderVersion>,
     ) -> Result<Self, ProviderError> {
-        if maximum_exclusive.is_some_and(
-            |maximum| maximum <= minimum_inclusive,
-        ) {
+        if maximum_exclusive.is_some_and(|maximum| maximum <= minimum_inclusive) {
             return Err(ProviderError::new(
                 ProviderErrorKind::InvalidDependencyVersionRange,
                 "maximum exclusive provider version must exceed the minimum",
@@ -500,9 +461,7 @@ impl ProviderVersionRequirement {
 
     /// Creates a requirement accepting one exact version.
     #[must_use]
-    pub const fn exact(
-        version: ProviderVersion,
-    ) -> Self {
+    pub const fn exact(version: ProviderVersion) -> Self {
         Self {
             minimum_inclusive: version,
             maximum_exclusive: None,
@@ -511,34 +470,26 @@ impl ProviderVersionRequirement {
 
     /// Tests whether a provider version satisfies this requirement.
     #[must_use]
-    pub const fn accepts(
-        self,
-        version: ProviderVersion,
-    ) -> bool {
+    pub const fn accepts(self, version: ProviderVersion) -> bool {
         if version < self.minimum_inclusive {
             return false;
         }
 
         match self.maximum_exclusive {
             Some(maximum) => version < maximum,
-            None => version == self.minimum_inclusive
-                || version > self.minimum_inclusive,
+            None => version == self.minimum_inclusive || version > self.minimum_inclusive,
         }
     }
 
     /// Returns the inclusive minimum version.
     #[must_use]
-    pub const fn minimum_inclusive(
-        self,
-    ) -> ProviderVersion {
+    pub const fn minimum_inclusive(self) -> ProviderVersion {
         self.minimum_inclusive
     }
 
     /// Returns the optional exclusive maximum version.
     #[must_use]
-    pub const fn maximum_exclusive(
-        self,
-    ) -> Option<ProviderVersion> {
+    pub const fn maximum_exclusive(self) -> Option<ProviderVersion> {
         self.maximum_exclusive
     }
 }
@@ -556,10 +507,7 @@ pub struct ProviderDependency {
 impl ProviderDependency {
     /// Constructs a provider dependency.
     #[must_use]
-    pub fn new(
-        provider_id: ProviderId,
-        version_requirement: ProviderVersionRequirement,
-    ) -> Self {
+    pub fn new(provider_id: ProviderId, version_requirement: ProviderVersionRequirement) -> Self {
         Self {
             provider_id,
             version_requirement,
@@ -574,9 +522,7 @@ impl ProviderDependency {
 
     /// Returns the required version interval.
     #[must_use]
-    pub const fn version_requirement(
-        &self,
-    ) -> ProviderVersionRequirement {
+    pub const fn version_requirement(&self) -> ProviderVersionRequirement {
         self.version_requirement
     }
 }
@@ -615,9 +561,7 @@ impl ContributionKind {
     /// # Errors
     ///
     /// Returns an error for invalid identifiers.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, ProviderError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, ProviderError> {
         let value = value.into();
 
         if value.is_empty() || value.trim() != value {
@@ -629,11 +573,9 @@ impl ContributionKind {
 
         let valid = value.split('.').all(|segment| {
             !segment.is_empty()
-                && segment.bytes().all(|byte| {
-                    byte.is_ascii_alphanumeric()
-                        || byte == b'_'
-                        || byte == b'-'
-                })
+                && segment
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
         });
 
         if !valid {
@@ -654,10 +596,7 @@ impl ContributionKind {
 }
 
 impl fmt::Display for ContributionKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -681,9 +620,7 @@ impl ExtensionPointId {
     /// # Errors
     ///
     /// Returns an error when the identifier is invalid.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, ProviderError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, ProviderError> {
         let value = value.into();
 
         if value.is_empty() || value.trim() != value {
@@ -696,10 +633,7 @@ impl ExtensionPointId {
         let valid = value.split("::").all(|segment| {
             !segment.is_empty()
                 && segment.bytes().all(|byte| {
-                    byte.is_ascii_alphanumeric()
-                        || byte == b'_'
-                        || byte == b'-'
-                        || byte == b'.'
+                    byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-' || byte == b'.'
                 })
         });
 
@@ -721,10 +655,7 @@ impl ExtensionPointId {
 }
 
 impl fmt::Display for ExtensionPointId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -779,9 +710,7 @@ impl ProviderDescriptor {
             .with_provider(id.clone()));
         }
 
-        if name.chars().any(char::is_control)
-            || description.chars().any(char::is_control)
-        {
+        if name.chars().any(char::is_control) || description.chars().any(char::is_control) {
             return Err(ProviderError::new(
                 ProviderErrorKind::InvalidDescriptor,
                 "provider display metadata contains control characters",
@@ -789,8 +718,7 @@ impl ProviderDescriptor {
             .with_provider(id.clone()));
         }
 
-        let contribution_kinds: BTreeSet<_> =
-            contribution_kinds.into_iter().collect();
+        let contribution_kinds: BTreeSet<_> = contribution_kinds.into_iter().collect();
 
         if contribution_kinds.is_empty() {
             return Err(ProviderError::new(
@@ -817,10 +745,7 @@ impl ProviderDescriptor {
     /// Duplicate declarations are harmless and normalized
     /// by the ordered set.
     #[must_use]
-    pub fn with_extension_point(
-        mut self,
-        extension_point: ExtensionPointId,
-    ) -> Self {
+    pub fn with_extension_point(mut self, extension_point: ExtensionPointId) -> Self {
         self.extension_points.insert(extension_point);
         self
     }
@@ -844,10 +769,7 @@ impl ProviderDescriptor {
     /// # Errors
     ///
     /// Returns an error for self-dependencies or duplicate dependencies.
-    pub fn requiring(
-        mut self,
-        dependency: ProviderDependency,
-    ) -> Result<Self, ProviderError> {
+    pub fn requiring(mut self, dependency: ProviderDependency) -> Result<Self, ProviderError> {
         if dependency.provider_id == self.id {
             return Err(ProviderError::new(
                 ProviderErrorKind::SelfDependency,
@@ -861,17 +783,13 @@ impl ProviderDescriptor {
         if self.dependencies.contains_key(&dependency_id) {
             return Err(ProviderError::new(
                 ProviderErrorKind::DuplicateDependency,
-                format!(
-                    "provider dependency `{dependency_id}` is already declared"
-                ),
+                format!("provider dependency `{dependency_id}` is already declared"),
             )
             .with_provider(self.id.clone()));
         }
 
-        self.dependencies.insert(
-            dependency_id,
-            dependency.version_requirement,
-        );
+        self.dependencies
+            .insert(dependency_id, dependency.version_requirement);
 
         Ok(self)
     }
@@ -890,9 +808,7 @@ impl ProviderDescriptor {
 
     /// Returns the provider API compatibility declaration.
     #[must_use]
-    pub const fn api_compatibility(
-        &self,
-    ) -> ProviderApiCompatibility {
+    pub const fn api_compatibility(&self) -> ProviderApiCompatibility {
         self.api_compatibility
     }
 
@@ -910,53 +826,37 @@ impl ProviderDescriptor {
 
     /// Returns the declared contribution categories.
     #[must_use]
-    pub fn contribution_kinds(
-        &self,
-    ) -> &BTreeSet<ContributionKind> {
+    pub fn contribution_kinds(&self) -> &BTreeSet<ContributionKind> {
         &self.contribution_kinds
     }
 
     /// Returns declared compiler extension points.
     #[must_use]
-    pub fn extension_points(
-        &self,
-    ) -> &BTreeSet<ExtensionPointId> {
+    pub fn extension_points(&self) -> &BTreeSet<ExtensionPointId> {
         &self.extension_points
     }
 
     /// Returns declared provider dependencies.
     #[must_use]
-    pub fn dependencies(
-        &self,
-    ) -> &BTreeMap<ProviderId, ProviderVersionRequirement> {
+    pub fn dependencies(&self) -> &BTreeMap<ProviderId, ProviderVersionRequirement> {
         &self.dependencies
     }
 
     /// Checks compatibility with a compiler provider API version.
     #[must_use]
-    pub const fn supports_api(
-        &self,
-        major: u64,
-        minor: u64,
-    ) -> bool {
+    pub const fn supports_api(&self, major: u64, minor: u64) -> bool {
         self.api_compatibility.supports(major, minor)
     }
 
     /// Checks whether this provider declares a contribution category.
     #[must_use]
-    pub fn supports_contribution(
-        &self,
-        contribution: &ContributionKind,
-    ) -> bool {
+    pub fn supports_contribution(&self, contribution: &ContributionKind) -> bool {
         self.contribution_kinds.contains(contribution)
     }
 
     /// Checks whether this provider declares an extension point.
     #[must_use]
-    pub fn supports_extension_point(
-        &self,
-        extension_point: &ExtensionPointId,
-    ) -> bool {
+    pub fn supports_extension_point(&self, extension_point: &ExtensionPointId) -> bool {
         self.extension_points.contains(extension_point)
     }
 }
@@ -986,11 +886,7 @@ impl ProviderContext {
     /// The lifecycle manager supplies the identity of the provider
     /// being initialized and the actual host API version.
     #[must_use]
-    pub const fn new(
-        provider_id: ProviderId,
-        host_api_major: u64,
-        host_api_minor: u64,
-    ) -> Self {
+    pub const fn new(provider_id: ProviderId, host_api_major: u64, host_api_minor: u64) -> Self {
         Self {
             provider_id,
             host_api_major,
@@ -1085,10 +981,7 @@ pub struct ProviderError {
 impl ProviderError {
     /// Creates a structured provider error.
     #[must_use]
-    pub fn new(
-        kind: ProviderErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: ProviderErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -1098,10 +991,7 @@ impl ProviderError {
 
     /// Associates an error with its provider.
     #[must_use]
-    pub fn with_provider(
-        mut self,
-        provider_id: ProviderId,
-    ) -> Self {
+    pub fn with_provider(mut self, provider_id: ProviderId) -> Self {
         self.provider_id = Some(provider_id);
         self
     }
@@ -1126,22 +1016,11 @@ impl ProviderError {
 }
 
 impl fmt::Display for ProviderError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{:?}: {}",
-            self.kind,
-            self.message
-        )?;
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{:?}: {}", self.kind, self.message)?;
 
         if let Some(provider_id) = &self.provider_id {
-            write!(
-                formatter,
-                " [provider: {provider_id}]"
-            )?;
+            write!(formatter, " [provider: {provider_id}]")?;
         }
 
         Ok(())
@@ -1216,10 +1095,7 @@ pub trait ExtensionProvider: Send + Sync {
     /// # Errors
     ///
     /// Returns a structured error if initialization fails.
-    fn initialize(
-        &self,
-        context: &ProviderContext,
-    ) -> Result<(), ProviderError>;
+    fn initialize(&self, context: &ProviderContext) -> Result<(), ProviderError>;
 
     /// Shuts down an initialized provider.
     ///
@@ -1232,10 +1108,7 @@ pub trait ExtensionProvider: Send + Sync {
     /// # Errors
     ///
     /// Returns a structured error if shutdown fails.
-    fn shutdown(
-        &self,
-        context: &ProviderContext,
-    ) -> Result<(), ProviderError>;
+    fn shutdown(&self, context: &ProviderContext) -> Result<(), ProviderError>;
 }
 
 // ============================================================================
@@ -1257,22 +1130,17 @@ pub fn validate_provider_compatibility(
     host_api_major: u64,
     host_api_minor: u64,
 ) -> Result<(), ProviderError> {
-    if !descriptor.supports_api(
-        host_api_major,
-        host_api_minor,
-    ) {
-        return Err(
-            ProviderError::new(
-                ProviderErrorKind::IncompatibleHostApi,
-                format!(
-                    "provider supports API {:?}, but host requires {}.{}",
-                    descriptor.api_compatibility(),
-                    host_api_major,
-                    host_api_minor
-                ),
-            )
-            .with_provider(descriptor.id().clone()),
-        );
+    if !descriptor.supports_api(host_api_major, host_api_minor) {
+        return Err(ProviderError::new(
+            ProviderErrorKind::IncompatibleHostApi,
+            format!(
+                "provider supports API {:?}, but host requires {}.{}",
+                descriptor.api_compatibility(),
+                host_api_major,
+                host_api_minor
+            ),
+        )
+        .with_provider(descriptor.id().clone()));
     }
 
     Ok(())
@@ -1289,13 +1157,11 @@ pub fn validate_provider_context(
     context: &ProviderContext,
 ) -> Result<(), ProviderError> {
     if descriptor.id() != context.provider_id() {
-        return Err(
-            ProviderError::new(
-                ProviderErrorKind::ContextMismatch,
-                "provider context identity does not match provider descriptor",
-            )
-            .with_provider(descriptor.id().clone()),
-        );
+        return Err(ProviderError::new(
+            ProviderErrorKind::ContextMismatch,
+            "provider context identity does not match provider descriptor",
+        )
+        .with_provider(descriptor.id().clone()));
     }
 
     validate_provider_compatibility(
@@ -1336,22 +1202,15 @@ mod tests {
     use super::*;
 
     fn provider_id(value: &str) -> ProviderId {
-        ProviderId::new(value)
-            .expect("valid provider identity")
+        ProviderId::new(value).expect("valid provider identity")
     }
 
     fn contribution(value: &str) -> ContributionKind {
-        ContributionKind::new(value)
-            .expect("valid contribution category")
+        ContributionKind::new(value).expect("valid contribution category")
     }
 
     fn compatibility() -> ProviderApiCompatibility {
-        ProviderApiCompatibility::new(
-            PROVIDER_API_MAJOR,
-            0,
-            None,
-        )
-        .expect("valid API compatibility")
+        ProviderApiCompatibility::new(PROVIDER_API_MAJOR, 0, None).expect("valid API compatibility")
     }
 
     fn descriptor() -> ProviderDescriptor {
@@ -1368,10 +1227,7 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.extensions.provider"
-        );
+        assert_eq!(module_name(), "zamani.compiler.extensions.provider");
     }
 
     #[test]
@@ -1407,20 +1263,12 @@ mod tests {
 
     #[test]
     fn provider_versions_have_numeric_ordering() {
-        assert!(
-            ProviderVersion::new(1, 10, 0)
-                > ProviderVersion::new(1, 9, 9)
-        );
+        assert!(ProviderVersion::new(1, 10, 0) > ProviderVersion::new(1, 9, 9));
     }
 
     #[test]
     fn provider_api_compatibility_checks_major_and_minor() {
-        let api = ProviderApiCompatibility::new(
-            1,
-            2,
-            Some(5),
-        )
-        .expect("valid compatibility");
+        let api = ProviderApiCompatibility::new(1, 2, Some(5)).expect("valid compatibility");
 
         assert!(api.supports(1, 2));
         assert!(api.supports(1, 5));
@@ -1431,14 +1279,7 @@ mod tests {
 
     #[test]
     fn rejects_reversed_api_compatibility() {
-        assert!(
-            ProviderApiCompatibility::new(
-                1,
-                5,
-                Some(3)
-            )
-            .is_err()
-        );
+        assert!(ProviderApiCompatibility::new(1, 5, Some(3)).is_err());
     }
 
     #[test]
@@ -1448,17 +1289,9 @@ mod tests {
 
         assert!(requirement.accepts(version));
 
-        assert!(
-            !requirement.accepts(
-                ProviderVersion::new(1, 2, 4)
-            )
-        );
+        assert!(!requirement.accepts(ProviderVersion::new(1, 2, 4)));
 
-        assert!(
-            !requirement.accepts(
-                ProviderVersion::new(1, 2, 2)
-            )
-        );
+        assert!(!requirement.accepts(ProviderVersion::new(1, 2, 2)));
     }
 
     #[test]
@@ -1469,28 +1302,18 @@ mod tests {
         )
         .expect("valid version interval");
 
-        assert!(
-            requirement.accepts(
-                ProviderVersion::new(1, 5, 0)
-            )
-        );
+        assert!(requirement.accepts(ProviderVersion::new(1, 5, 0)));
 
-        assert!(
-            !requirement.accepts(
-                ProviderVersion::new(2, 0, 0)
-            )
-        );
+        assert!(!requirement.accepts(ProviderVersion::new(2, 0, 0)));
     }
 
     #[test]
     fn rejects_empty_provider_version_ranges() {
-        assert!(
-            ProviderVersionRequirement::new(
-                ProviderVersion::new(2, 0, 0),
-                Some(ProviderVersion::new(2, 0, 0)),
-            )
-            .is_err()
-        );
+        assert!(ProviderVersionRequirement::new(
+            ProviderVersion::new(2, 0, 0),
+            Some(ProviderVersion::new(2, 0, 0)),
+        )
+        .is_err());
     }
 
     #[test]
@@ -1504,24 +1327,14 @@ mod tests {
         ];
 
         for category in categories {
-            assert!(
-                ContributionKind::new(category).is_ok()
-            );
+            assert!(ContributionKind::new(category).is_ok());
         }
     }
 
     #[test]
     fn rejects_invalid_contribution_categories() {
-        for category in [
-            "",
-            ".backend",
-            "backend.",
-            "backend..pass",
-            "backend pass",
-        ] {
-            assert!(
-                ContributionKind::new(category).is_err()
-            );
+        for category in ["", ".backend", "backend.", "backend..pass", "backend pass"] {
+            assert!(ContributionKind::new(category).is_err());
         }
     }
 
@@ -1534,9 +1347,7 @@ mod tests {
             "distributed::transport",
             "future::computing::facility",
         ] {
-            assert!(
-                ExtensionPointId::new(value).is_ok()
-            );
+            assert!(ExtensionPointId::new(value).is_ok());
         }
     }
 
@@ -1544,20 +1355,11 @@ mod tests {
     fn descriptor_preserves_provider_identity_and_version() {
         let descriptor = descriptor();
 
-        assert_eq!(
-            descriptor.id().as_str(),
-            "example.compiler"
-        );
+        assert_eq!(descriptor.id().as_str(), "example.compiler");
 
-        assert_eq!(
-            descriptor.version(),
-            ProviderVersion::new(1, 0, 0)
-        );
+        assert_eq!(descriptor.version(), ProviderVersion::new(1, 0, 0));
 
-        assert_eq!(
-            descriptor.name(),
-            "Example Provider"
-        );
+        assert_eq!(descriptor.name(), "Example Provider");
     }
 
     #[test]
@@ -1582,112 +1384,68 @@ mod tests {
 
     #[test]
     fn descriptor_supports_multiple_extension_points() {
-        let first = ExtensionPointId::new(
-            "quantum::operation"
-        )
-        .expect("valid extension point");
+        let first = ExtensionPointId::new("quantum::operation").expect("valid extension point");
 
-        let second = ExtensionPointId::new(
-            "quantum::measurement"
-        )
-        .expect("valid extension point");
+        let second = ExtensionPointId::new("quantum::measurement").expect("valid extension point");
 
-        let descriptor = descriptor()
-            .with_extension_points([
-                first.clone(),
-                second.clone(),
-            ]);
+        let descriptor = descriptor().with_extension_points([first.clone(), second.clone()]);
 
-        assert!(
-            descriptor.supports_extension_point(&first)
-        );
+        assert!(descriptor.supports_extension_point(&first));
 
-        assert!(
-            descriptor.supports_extension_point(&second)
-        );
+        assert!(descriptor.supports_extension_point(&second));
     }
 
     #[test]
     fn descriptor_rejects_self_dependency() {
         let dependency = ProviderDependency::new(
             provider_id("example.compiler"),
-            ProviderVersionRequirement::exact(
-                ProviderVersion::new(1, 0, 0),
-            ),
+            ProviderVersionRequirement::exact(ProviderVersion::new(1, 0, 0)),
         );
 
-        assert!(
-            descriptor().requiring(dependency).is_err()
-        );
+        assert!(descriptor().requiring(dependency).is_err());
     }
 
     #[test]
     fn descriptor_rejects_duplicate_dependencies() {
         let dependency_id = provider_id("example.foundation");
 
-        let requirement = ProviderVersionRequirement::exact(
-            ProviderVersion::new(1, 0, 0),
-        );
+        let requirement = ProviderVersionRequirement::exact(ProviderVersion::new(1, 0, 0));
 
         let descriptor = descriptor()
-            .requiring(
-                ProviderDependency::new(
-                    dependency_id.clone(),
-                    requirement,
-                )
-            )
+            .requiring(ProviderDependency::new(dependency_id.clone(), requirement))
             .expect("first dependency");
 
-        assert!(
-            descriptor.requiring(
-                ProviderDependency::new(
-                    dependency_id,
-                    requirement,
-                )
-            ).is_err()
-        );
+        assert!(descriptor
+            .requiring(ProviderDependency::new(dependency_id, requirement,))
+            .is_err());
     }
 
     #[test]
     fn descriptor_supports_declared_contribution_categories() {
         let descriptor = descriptor();
 
-        assert!(
-            descriptor.supports_contribution(
-                &contribution("compiler.pass")
-            )
-        );
+        assert!(descriptor.supports_contribution(&contribution("compiler.pass")));
 
-        assert!(
-            !descriptor.supports_contribution(
-                &contribution("backend")
-            )
-        );
+        assert!(!descriptor.supports_contribution(&contribution("backend")));
     }
 
     #[test]
     fn validates_compatible_provider() {
         let descriptor = descriptor();
 
-        assert!(
-            validate_provider_compatibility(
-                &descriptor,
-                PROVIDER_API_MAJOR,
-                PROVIDER_API_MINOR,
-            )
-            .is_ok()
-        );
+        assert!(validate_provider_compatibility(
+            &descriptor,
+            PROVIDER_API_MAJOR,
+            PROVIDER_API_MINOR,
+        )
+        .is_ok());
     }
 
     #[test]
     fn rejects_incompatible_provider() {
         let descriptor = descriptor();
 
-        let result = validate_provider_compatibility(
-            &descriptor,
-            PROVIDER_API_MAJOR + 1,
-            0,
-        );
+        let result = validate_provider_compatibility(&descriptor, PROVIDER_API_MAJOR + 1, 0);
 
         assert!(matches!(
             result,
@@ -1708,13 +1466,7 @@ mod tests {
             PROVIDER_API_MINOR,
         );
 
-        assert!(
-            validate_provider_context(
-                &descriptor,
-                &context,
-            )
-            .is_ok()
-        );
+        assert!(validate_provider_context(&descriptor, &context,).is_ok());
     }
 
     #[test]
@@ -1728,10 +1480,7 @@ mod tests {
         );
 
         assert!(matches!(
-            validate_provider_context(
-                &descriptor,
-                &context,
-            ),
+            validate_provider_context(&descriptor, &context,),
             Err(ProviderError {
                 kind: ProviderErrorKind::ContextMismatch,
                 ..
@@ -1747,18 +1496,10 @@ mod tests {
         )
         .with_provider(provider_id("example.compiler"));
 
-        assert_eq!(
-            error.kind(),
-            ProviderErrorKind::InitializationFailed
-        );
+        assert_eq!(error.kind(), ProviderErrorKind::InitializationFailed);
 
-        assert_eq!(
-            error.provider_id().unwrap().as_str(),
-            "example.compiler"
-        );
+        assert_eq!(error.provider_id().unwrap().as_str(), "example.compiler");
 
-        assert!(
-            error.to_string().contains("initialization failed")
-        );
+        assert!(error.to_string().contains("initialization failed"));
     }
 }

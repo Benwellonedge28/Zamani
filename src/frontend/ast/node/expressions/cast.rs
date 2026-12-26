@@ -608,21 +608,15 @@ impl fmt::Display for CastValidationError {
             }
 
             Self::SelfReferentialExpression => {
-                formatter.write_str(
-                    "cast expression cannot use itself as its source expression",
-                )
+                formatter.write_str("cast expression cannot use itself as its source expression")
             }
 
             Self::SelfReferentialTargetType => {
-                formatter.write_str(
-                    "cast expression cannot use itself as its target type",
-                )
+                formatter.write_str("cast expression cannot use itself as its target type")
             }
 
             Self::ExpressionAndTargetTypeAlias => {
-                formatter.write_str(
-                    "cast expression source and target type must not alias",
-                )
+                formatter.write_str("cast expression source and target type must not alias")
             }
         }
     }
@@ -637,11 +631,7 @@ impl CastExpression {
     ///
     /// Use [`Self::new`] when constructing a canonical cast node from scratch.
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        expression: NodeId,
-        target_type: NodeId,
-    ) -> Self {
+    pub fn from_node(node: Node, expression: NodeId, target_type: NodeId) -> Self {
         Self {
             node,
             expression,
@@ -686,13 +676,7 @@ impl CastExpression {
         expression: NodeId,
         target_type: NodeId,
     ) -> Self {
-        Self::new(
-            id,
-            span,
-            NodeMetadata::default(),
-            expression,
-            target_type,
-        )
+        Self::new(id, span, NodeMetadata::default(), expression, target_type)
     }
 
     /// Returns the embedded common AST node.
@@ -794,9 +778,7 @@ impl CastExpression {
     /// graph.
     ///
     /// Graph-level child existence checks belong to the AST validation layer.
-    pub fn validate_structure(
-        &self,
-    ) -> Result<(), CastValidationError> {
+    pub fn validate_structure(&self) -> Result<(), CastValidationError> {
         match self.node.kind() {
             NodeKind::Core(CoreNodeKind::CastExpression) => {}
             actual => {
@@ -817,9 +799,7 @@ impl CastExpression {
         }
 
         if self.expression == self.target_type {
-            return Err(
-                CastValidationError::ExpressionAndTargetTypeAlias,
-            );
+            return Err(CastValidationError::ExpressionAndTargetTypeAlias);
         }
 
         Ok(())
@@ -900,27 +880,14 @@ mod tests {
 
     #[test]
     fn new_creates_canonical_cast_kind() {
-        let cast = CastExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(3),
-        );
+        let cast = CastExpression::without_metadata(node_id(1), span(), node_id(2), node_id(3));
 
-        assert_eq!(
-            cast.kind(),
-            &NodeKind::core(CoreNodeKind::CastExpression)
-        );
+        assert_eq!(cast.kind(), &NodeKind::core(CoreNodeKind::CastExpression));
     }
 
     #[test]
     fn stores_source_expression_and_target_type() {
-        let cast = CastExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(3),
-        );
+        let cast = CastExpression::without_metadata(node_id(1), span(), node_id(2), node_id(3));
 
         assert_eq!(cast.expression(), node_id(2));
         assert_eq!(cast.target_type(), node_id(3));
@@ -928,39 +895,21 @@ mod tests {
 
     #[test]
     fn child_order_is_deterministic() {
-        let cast = CastExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(3),
-        );
+        let cast = CastExpression::without_metadata(node_id(1), span(), node_id(2), node_id(3));
 
-        assert_eq!(
-            cast.child_node_ids(),
-            [node_id(2), node_id(3)]
-        );
+        assert_eq!(cast.child_node_ids(), [node_id(2), node_id(3)]);
     }
 
     #[test]
     fn valid_cast_passes_structural_validation() {
-        let cast = CastExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(3),
-        );
+        let cast = CastExpression::without_metadata(node_id(1), span(), node_id(2), node_id(3));
 
         assert!(cast.validate_structure().is_ok());
     }
 
     #[test]
     fn self_referential_expression_is_rejected() {
-        let cast = CastExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(1),
-            node_id(3),
-        );
+        let cast = CastExpression::without_metadata(node_id(1), span(), node_id(1), node_id(3));
 
         assert_eq!(
             cast.validate_structure(),
@@ -970,12 +919,7 @@ mod tests {
 
     #[test]
     fn self_referential_target_type_is_rejected() {
-        let cast = CastExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(1),
-        );
+        let cast = CastExpression::without_metadata(node_id(1), span(), node_id(2), node_id(1));
 
         assert_eq!(
             cast.validate_structure(),
@@ -985,12 +929,7 @@ mod tests {
 
     #[test]
     fn aliased_children_are_rejected() {
-        let cast = CastExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(2),
-        );
+        let cast = CastExpression::without_metadata(node_id(1), span(), node_id(2), node_id(2));
 
         assert_eq!(
             cast.validate_structure(),
@@ -1007,11 +946,7 @@ mod tests {
             NodeMetadata::default(),
         );
 
-        let cast = CastExpression::from_node(
-            node,
-            node_id(2),
-            node_id(3),
-        );
+        let cast = CastExpression::from_node(node, node_id(2), node_id(3));
 
         assert!(matches!(
             cast.validate_structure(),
@@ -1023,22 +958,11 @@ mod tests {
 
     #[test]
     fn replacement_methods_return_previous_values() {
-        let mut cast = CastExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(3),
-        );
+        let mut cast = CastExpression::without_metadata(node_id(1), span(), node_id(2), node_id(3));
 
-        assert_eq!(
-            cast.replace_expression(node_id(4)),
-            node_id(2)
-        );
+        assert_eq!(cast.replace_expression(node_id(4)), node_id(2));
 
-        assert_eq!(
-            cast.replace_target_type(node_id(5)),
-            node_id(3)
-        );
+        assert_eq!(cast.replace_target_type(node_id(5)), node_id(3));
 
         assert_eq!(cast.expression(), node_id(4));
         assert_eq!(cast.target_type(), node_id(5));
@@ -1051,20 +975,12 @@ mod tests {
             CAST_EXPRESSION_SCHEMA_VERSION
         );
 
-        assert_eq!(
-            CastExpression::kind_name(),
-            CAST_EXPRESSION_KIND_NAME
-        );
+        assert_eq!(CastExpression::kind_name(), CAST_EXPRESSION_KIND_NAME);
     }
 
     #[test]
     fn clone_preserves_node_identity() {
-        let cast = CastExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(3),
-        );
+        let cast = CastExpression::without_metadata(node_id(1), span(), node_id(2), node_id(3));
 
         let cloned = cast.clone();
 

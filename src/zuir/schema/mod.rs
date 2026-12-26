@@ -175,10 +175,4 @@ pub mod types;
 ///
 /// The definitions remain owned by `types`; this module introduces no
 /// alternate type identities or validation implementations.
-pub use types::{
-    IntegerSignedness,
-    IntegerWidth,
-    QualifiedName,
-    SchemaType,
-    SchemaTypeError,
-};
+pub use types::{IntegerSignedness, IntegerWidth, QualifiedName, SchemaType, SchemaTypeError};

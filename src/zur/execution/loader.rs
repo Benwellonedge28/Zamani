@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -129,75 +128,42 @@
 
 use std::any::Any;
 
-use crate::compiler::artifacts::{
-    Artifact,
-    ArtifactFormatId,
-    ArtifactId,
-    ArtifactManifest,
-};
+use crate::compiler::artifacts::{Artifact, ArtifactFormatId, ArtifactId, ArtifactManifest};
 
 use crate::stdlib::context::OperationContext;
 
-use crate::zur::contracts::abi::{
-    AbiSymbol,
-    EntryPointDescriptor,
-    RuntimeAbi,
-};
+use crate::zur::contracts::abi::{AbiSymbol, EntryPointDescriptor, RuntimeAbi};
 
-use crate::zur::core::service_manager::{
-    ManagedServiceState,
-    ServiceLease,
-    ServiceManager,
-};
+use crate::zur::core::service_manager::{ManagedServiceState, ServiceLease, ServiceManager};
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::execution::artifact::{
-    validate_executable_artifact,
-    ArtifactLoadPolicy,
-    ArtifactPayloadResolver,
-    ArtifactValidationReport,
-    RuntimeServiceResolver,
+    validate_executable_artifact, ArtifactLoadPolicy, ArtifactPayloadResolver,
+    ArtifactValidationReport, RuntimeServiceResolver,
 };
 
 use crate::zur::version::ServiceContractVersion;
-
 
 // ============================================================================
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn loader_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::invalid_data(message)
-        .with_component("zur.execution.loader")
+fn loader_error(message: impl Into<String>) -> ZurError {
+    ZurError::invalid_data(message).with_component("zur.execution.loader")
 }
 
-fn compatibility_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::compatibility(message)
-        .with_component("zur.execution.loader")
+fn compatibility_error(message: impl Into<String>) -> ZurError {
+    ZurError::compatibility(message).with_component("zur.execution.loader")
 }
 
-fn unavailable_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::service_unavailable(message)
-        .with_component("zur.execution.loader")
+fn unavailable_error(message: impl Into<String>) -> ZurError {
+    ZurError::service_unavailable(message).with_component("zur.execution.loader")
 }
 
-fn unsupported_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::unsupported(message)
-        .with_component("zur.execution.loader")
+fn unsupported_error(message: impl Into<String>) -> ZurError {
+    ZurError::unsupported(message).with_component("zur.execution.loader")
 }
-
 
 // ============================================================================
 // LOADED ARTIFACT HANDLE
@@ -219,7 +185,6 @@ fn unsupported_error(
 /// The executor may downcast the handle through `as_any()` when it
 /// already knows the concrete adapter contract.
 pub trait LoadedArtifactHandle: Any + Send + Sync {
-
     /// Returns the canonical artifact identity represented by this handle.
     fn artifact_id(&self) -> &ArtifactId;
 
@@ -229,7 +194,6 @@ pub trait LoadedArtifactHandle: Any + Send + Sync {
     /// Provides type-safe access to the concrete adapter-owned handle.
     fn as_any(&self) -> &dyn Any;
 }
-
 
 // ============================================================================
 // ARTIFACT FORMAT ADAPTER
@@ -267,7 +231,6 @@ pub trait LoadedArtifactHandle: Any + Send + Sync {
 /// Platform-specific loading is an implementation responsibility
 /// of the supplied adapter.
 pub trait ArtifactFormatAdapter: Send + Sync {
-
     /// Returns the exact artifact format implemented by this adapter.
     fn format(&self) -> &ArtifactFormatId;
 
@@ -303,7 +266,6 @@ pub trait ArtifactFormatAdapter: Send + Sync {
     ) -> ZurResult<Box<dyn LoadedArtifactHandle>>;
 }
 
-
 // ============================================================================
 // SERVICE LEASE VALIDATION
 // ============================================================================
@@ -329,90 +291,63 @@ struct LeaseBackedServiceResolver<'a> {
 }
 
 impl<'a> LeaseBackedServiceResolver<'a> {
-
     /// Creates a resolver backed by the supplied service manager
     /// and execution-owned leases.
-    fn new(
-        manager: &'a ServiceManager,
-        leases: &'a [ServiceLease],
-    ) -> Self {
-        Self {
-            manager,
-            leases,
-        }
+    fn new(manager: &'a ServiceManager, leases: &'a [ServiceLease]) -> Self {
+        Self { manager, leases }
     }
 
     /// Determines whether the supplied lease set retains a service
     /// instance.
-    fn contains_instance(
-        &self,
-        instance_id: &crate::zur::ids::ServiceInstanceId,
-    ) -> bool {
-        self.leases.iter().any(|lease| {
-            lease.services().contains(instance_id)
-        })
+    fn contains_instance(&self, instance_id: &crate::zur::ids::ServiceInstanceId) -> bool {
+        self.leases
+            .iter()
+            .any(|lease| lease.services().contains(instance_id))
     }
 }
 
 impl RuntimeServiceResolver for LeaseBackedServiceResolver<'_> {
-
     /// Requires a registered, ready and leased service instance.
     fn require_available(
         &self,
         service: &crate::zur::config::ServiceKey,
         version: &ServiceContractVersion,
     ) -> ZurResult<()> {
-
-        let registered = self.manager
+        let registered = self
+            .manager
             .registry()
             .get(service, version)?
             .ok_or_else(|| {
-                unavailable_error(
-                    format!(
-                        "required runtime service `{service}` \
+                unavailable_error(format!(
+                    "required runtime service `{service}` \
                          at contract version `{version}` is not registered"
-                    )
-                )
+                ))
             })?;
 
         let instance_id = registered.instance_id();
 
         if !self.contains_instance(instance_id) {
-            return Err(
-                unavailable_error(
-                    format!(
-                        "required runtime service `{service}` \
+            return Err(unavailable_error(format!(
+                "required runtime service `{service}` \
                          is not retained by an execution service lease"
-                    )
-                )
-            );
+            )));
         }
 
         match self.manager.state(instance_id)? {
-
             Some(ManagedServiceState::Ready) => Ok(()),
 
-            Some(state) => Err(
-                unavailable_error(
-                    format!(
-                        "required runtime service `{service}` \
+            Some(state) => Err(unavailable_error(format!(
+                "required runtime service `{service}` \
                          is not ready; observed state: {state:?}"
-                    )
-                )
-            ),
+            ))),
 
-            None => Err(
-                unavailable_error(
-                    format!(
-                        "required runtime service `{service}` \
+            None => Err(unavailable_error(format!(
+                "required runtime service `{service}` \
                          has no operational state"
-                    )
-                )
-            ),
+            ))),
         }
     }
 }
-
 
 // ============================================================================
 // LOAD REQUEST
@@ -439,7 +374,6 @@ impl RuntimeServiceResolver for LeaseBackedServiceResolver<'_> {
 /// This request does not permit the loader to infer an ABI from
 /// unrelated metadata or guess an entry point.
 pub struct ArtifactLoadRequest<'a> {
-
     manifest: &'a ArtifactManifest,
 
     executable_id: &'a ArtifactId,
@@ -462,7 +396,6 @@ pub struct ArtifactLoadRequest<'a> {
 }
 
 impl<'a> ArtifactLoadRequest<'a> {
-
     /// Constructs an explicit artifact loading request.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -492,7 +425,6 @@ impl<'a> ArtifactLoadRequest<'a> {
     }
 }
 
-
 // ============================================================================
 // LOADED ARTIFACT
 // ============================================================================
@@ -513,7 +445,6 @@ impl<'a> ArtifactLoadRequest<'a> {
 /// Dropping a lease does not itself perform asynchronous service
 /// shutdown. The service manager remains responsible for that lifecycle.
 pub struct LoadedArtifact {
-
     handle: Box<dyn LoadedArtifactHandle>,
 
     validation: ArtifactValidationReport,
@@ -526,7 +457,6 @@ pub struct LoadedArtifact {
 }
 
 impl LoadedArtifact {
-
     /// Returns the platform-owned loaded artifact handle.
     #[must_use]
     pub fn handle(&self) -> &dyn LoadedArtifactHandle {
@@ -592,7 +522,6 @@ impl LoadedArtifact {
     }
 }
 
-
 // ============================================================================
 // ARTIFACT LOADER
 // ============================================================================
@@ -614,7 +543,6 @@ impl LoadedArtifact {
 pub struct ArtifactLoader;
 
 impl ArtifactLoader {
-
     /// Creates a stateless artifact loader.
     #[must_use]
     pub const fn new() -> Self {
@@ -658,27 +586,22 @@ impl ArtifactLoader {
     /// - Failed artifact loading.
     /// - A platform adapter returning an incorrect artifact identity.
     /// - A platform adapter returning an incorrect format identity.
-    pub fn load(
-        &self,
-        request: ArtifactLoadRequest<'_>,
-    ) -> ZurResult<LoadedArtifact> {
-
+    pub fn load(&self, request: ArtifactLoadRequest<'_>) -> ZurResult<LoadedArtifact> {
         request.context.check_cancelled()?;
 
         // --------------------------------------------------------------------
         // 1. Resolve the exact canonical artifact.
         // --------------------------------------------------------------------
 
-        let artifact = request.manifest
+        let artifact = request
+            .manifest
             .artifact(request.executable_id)
             .ok_or_else(|| {
-                loader_error(
-                    format!(
-                        "executable artifact `{}` does not exist \
+                loader_error(format!(
+                    "executable artifact `{}` does not exist \
                          in the supplied canonical manifest",
-                        request.executable_id
-                    )
-                )
+                    request.executable_id
+                ))
             })?;
 
         // --------------------------------------------------------------------
@@ -686,32 +609,27 @@ impl ArtifactLoader {
         // --------------------------------------------------------------------
 
         if artifact.format() != request.format_adapter.format() {
-            return Err(
-                unsupported_error(
-                    format!(
-                        "no supplied artifact-format adapter matches \
+            return Err(unsupported_error(format!(
+                "no supplied artifact-format adapter matches \
                          artifact format `{:?}`; supplied adapter supports `{:?}`",
-                        artifact.format(),
-                        request.format_adapter.format()
-                    )
-                )
-            );
+                artifact.format(),
+                request.format_adapter.format()
+            )));
         }
 
         // --------------------------------------------------------------------
         // 3. Resolve the exact requested ABI entry point.
         // --------------------------------------------------------------------
 
-        let entry_point = request.abi
+        let entry_point = request
+            .abi
             .entry_point(request.entry_point)
             .ok_or_else(|| {
-                loader_error(
-                    format!(
-                        "requested ABI entry point `{}` \
+                loader_error(format!(
+                    "requested ABI entry point `{}` \
                          is not declared by the artifact RuntimeAbi",
-                        request.entry_point
-                    )
-                )
+                    request.entry_point
+                ))
             })?
             .clone();
 
@@ -720,11 +638,8 @@ impl ArtifactLoader {
         // --------------------------------------------------------------------
 
         let validation = {
-
-            let service_resolver = LeaseBackedServiceResolver::new(
-                request.service_manager,
-                &request.service_leases,
-            );
+            let service_resolver =
+                LeaseBackedServiceResolver::new(request.service_manager, &request.service_leases);
 
             validate_executable_artifact(
                 request.manifest,
@@ -742,15 +657,11 @@ impl ArtifactLoader {
         // 5. Verify validation evidence belongs to this exact artifact.
         // --------------------------------------------------------------------
 
-        if validation.verified_artifact().artifact_id()
-            != request.executable_id
-        {
-            return Err(
-                compatibility_error(
-                    "artifact validation evidence does not identify \
-                     the requested executable artifact"
-                )
-            );
+        if validation.verified_artifact().artifact_id() != request.executable_id {
+            return Err(compatibility_error(
+                "artifact validation evidence does not identify \
+                     the requested executable artifact",
+            ));
         }
 
         // --------------------------------------------------------------------
@@ -771,21 +682,17 @@ impl ArtifactLoader {
         // --------------------------------------------------------------------
 
         if loaded_handle.artifact_id() != request.executable_id {
-            return Err(
-                compatibility_error(
-                    "platform adapter returned a loaded handle \
-                     for a different artifact identity"
-                )
-            );
+            return Err(compatibility_error(
+                "platform adapter returned a loaded handle \
+                     for a different artifact identity",
+            ));
         }
 
         if loaded_handle.format() != artifact.format() {
-            return Err(
-                compatibility_error(
-                    "platform adapter returned a loaded handle \
-                     with a different artifact format"
-                )
-            );
+            return Err(compatibility_error(
+                "platform adapter returned a loaded handle \
+                     with a different artifact format",
+            ));
         }
 
         request.context.check_cancelled()?;
@@ -803,7 +710,6 @@ impl ArtifactLoader {
         })
     }
 }
-
 
 // ============================================================================
 // TESTING CONTRACT

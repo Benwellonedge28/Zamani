@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -222,9 +221,7 @@ impl IntegerWidth {
     /// Validate the width descriptor, including after deserialization.
     pub fn validate(&self) -> Result<(), SchemaTypeError> {
         match self {
-            Self::Fixed(width) if width.get() == 0 => {
-                Err(SchemaTypeError::ZeroIntegerWidth)
-            }
+            Self::Fixed(width) if width.get() == 0 => Err(SchemaTypeError::ZeroIntegerWidth),
             Self::Fixed(_) => Ok(()),
             Self::Symbolic(expression) => validate_identifier(expression),
         }
@@ -272,14 +269,10 @@ pub enum SchemaType {
     Bytes,
 
     /// A sequence whose elements conform to `element`.
-    Array {
-        element: Box<SchemaType>,
-    },
+    Array { element: Box<SchemaType> },
 
     /// A mapping with string keys and values conforming to `value`.
-    Map {
-        value: Box<SchemaType>,
-    },
+    Map { value: Box<SchemaType> },
 
     /// An object with explicitly declared fields.
     ///
@@ -294,22 +287,16 @@ pub enum SchemaType {
     ///
     /// Empty unions are invalid. This vocabulary does not itself guarantee
     /// that alternatives are disjoint.
-    Union {
-        variants: Vec<SchemaType>,
-    },
+    Union { variants: Vec<SchemaType> },
 
     /// A value that may be absent or conform to the wrapped schema.
-    Optional {
-        value: Box<SchemaType>,
-    },
+    Optional { value: Box<SchemaType> },
 
     /// A reference to a named schema or dialect-defined type descriptor.
     ///
     /// Resolution is performed by the registry/semantic layer, not by this
     /// module. Unknown references must not silently gain executable meaning.
-    Reference {
-        name: QualifiedName,
-    },
+    Reference { name: QualifiedName },
 }
 
 impl SchemaType {
@@ -387,10 +374,7 @@ impl SchemaType {
     ///
     /// Field names must be valid identifiers. The resulting map is ordered
     /// deterministically by field name.
-    pub fn object<I, K>(
-        fields: I,
-        allow_additional_fields: bool,
-    ) -> Result<Self, SchemaTypeError>
+    pub fn object<I, K>(fields: I, allow_additional_fields: bool) -> Result<Self, SchemaTypeError>
     where
         I: IntoIterator<Item = (K, SchemaType)>,
         K: Into<String>,
@@ -485,9 +469,7 @@ impl SchemaType {
         let mut count = 0usize;
 
         while let Some(schema_type) = pending.pop() {
-            count = count
-                .checked_add(1)
-                .ok_or(SchemaTypeError::CountOverflow)?;
+            count = count.checked_add(1).ok_or(SchemaTypeError::CountOverflow)?;
 
             match schema_type {
                 Self::Array { element } => pending.push(element),
@@ -546,15 +528,11 @@ impl fmt::Display for SchemaTypeError {
             Self::InvalidIdentifier(value) => {
                 write!(f, "invalid schema identifier: {value:?}")
             }
-            Self::ZeroIntegerWidth => {
-                f.write_str("integer schema width must be greater than zero")
-            }
+            Self::ZeroIntegerWidth => f.write_str("integer schema width must be greater than zero"),
             Self::DuplicateObjectField(name) => {
                 write!(f, "duplicate object schema field: {name}")
             }
-            Self::EmptyUnion => {
-                f.write_str("union schema must contain at least one alternative")
-            }
+            Self::EmptyUnion => f.write_str("union schema must contain at least one alternative"),
             Self::CountOverflow => {
                 f.write_str("schema node count exceeds the representable usize range")
             }
@@ -592,8 +570,7 @@ mod tests {
 
     #[test]
     fn qualified_names_have_a_canonical_representation() {
-        let name = QualifiedName::parse("quantum::State")
-            .expect("qualified name should be valid");
+        let name = QualifiedName::parse("quantum::State").expect("qualified name should be valid");
 
         assert_eq!(name.segments(), &["quantum", "State"]);
         assert_eq!(name.local_name(), "State");
@@ -620,11 +597,7 @@ mod tests {
             Err(SchemaTypeError::ZeroIntegerWidth)
         ));
 
-        assert!(SchemaType::integer_with_width(
-            IntegerSignedness::Unsigned,
-            0
-        )
-        .is_err());
+        assert!(SchemaType::integer_with_width(IntegerSignedness::Unsigned, 0).is_err());
     }
 
     #[test]
@@ -650,10 +623,7 @@ mod tests {
     #[test]
     fn objects_are_ordered_and_reject_duplicate_fields() {
         let schema = SchemaType::object(
-            vec![
-                ("zeta", SchemaType::String),
-                ("alpha", SchemaType::Boolean),
-            ],
+            vec![("zeta", SchemaType::String), ("alpha", SchemaType::Boolean)],
             false,
         )
         .expect("object schema should be valid");
@@ -691,14 +661,8 @@ mod tests {
     fn nested_schemas_validate_and_report_node_count() {
         let schema = SchemaType::object(
             vec![
-                (
-                    "items",
-                    SchemaType::array(SchemaType::integer()),
-                ),
-                (
-                    "label",
-                    SchemaType::optional(SchemaType::String),
-                ),
+                ("items", SchemaType::array(SchemaType::integer())),
+                ("label", SchemaType::optional(SchemaType::String)),
             ],
             false,
         )
@@ -712,11 +676,9 @@ mod tests {
 
     #[test]
     fn references_are_validated_but_not_resolved_here() {
-        let name = QualifiedName::parse("future_domain::CustomType")
-            .expect("name should be valid");
+        let name = QualifiedName::parse("future_domain::CustomType").expect("name should be valid");
 
-        let schema =
-            SchemaType::reference(name).expect("reference descriptor should be valid");
+        let schema = SchemaType::reference(name).expect("reference descriptor should be valid");
 
         assert!(schema.validate().is_ok());
     }
@@ -749,10 +711,8 @@ mod tests {
 
     #[test]
     fn deserialized_invalid_schema_is_detected() {
-        let malformed: SchemaType = serde_json::from_str(
-            r#"{"kind":"union","variants":[]}"#,
-        )
-        .expect("the wire representation can be decoded");
+        let malformed: SchemaType = serde_json::from_str(r#"{"kind":"union","variants":[]}"#)
+            .expect("the wire representation can be decoded");
 
         assert!(matches!(
             malformed.validate(),
@@ -764,9 +724,8 @@ mod tests {
     fn large_explicit_integer_width_is_not_truncated() {
         let width = u128::MAX;
 
-        let schema =
-            SchemaType::integer_with_width(IntegerSignedness::Unsigned, width)
-                .expect("positive width should be accepted");
+        let schema = SchemaType::integer_with_width(IntegerSignedness::Unsigned, width)
+            .expect("positive width should be accepted");
 
         let SchemaType::Integer {
             width: Some(IntegerWidth::Fixed(actual)),

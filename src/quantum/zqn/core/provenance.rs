@@ -308,17 +308,10 @@ use std::fmt;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::quantum::ir::core::identity::{
-    CalibrationId,
-    IrVersion,
-    OperationId,
-    ProgramId,
-    ProvenanceId,
+    CalibrationId, IrVersion, OperationId, ProgramId, ProvenanceId,
 };
 
-use crate::quantum::ir::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Schema
@@ -458,16 +451,10 @@ impl fmt::Display for ProvenanceError {
             }
 
             Self::InvalidRelationship { message } => {
-                write!(
-                    formatter,
-                    "invalid ZQN provenance relationship: {message}"
-                )
+                write!(formatter, "invalid ZQN provenance relationship: {message}")
             }
 
-            Self::UnsupportedSchemaVersion {
-                found,
-                supported,
-            } => {
+            Self::UnsupportedSchemaVersion { found, supported } => {
                 write!(
                     formatter,
                     "unsupported ZQN provenance schema version {found}; \
@@ -486,9 +473,7 @@ impl fmt::Display for ProvenanceError {
             }
 
             Self::ClockBeforeUnixEpoch => {
-                formatter.write_str(
-                    "system clock is before the Unix epoch",
-                )
+                formatter.write_str("system clock is before the Unix epoch")
             }
         }
     }
@@ -549,17 +534,15 @@ impl ProvenanceDigest {
         let mut index = 0usize;
 
         while index < DIGEST_BYTES {
-            let high = hex_value(bytes[index * 2]).ok_or(
-                ProvenanceError::InvalidDigestCharacter {
+            let high =
+                hex_value(bytes[index * 2]).ok_or(ProvenanceError::InvalidDigestCharacter {
                     position: index * 2,
-                },
-            )?;
+                })?;
 
-            let low = hex_value(bytes[index * 2 + 1]).ok_or(
-                ProvenanceError::InvalidDigestCharacter {
+            let low =
+                hex_value(bytes[index * 2 + 1]).ok_or(ProvenanceError::InvalidDigestCharacter {
                     position: index * 2 + 1,
-                },
-            )?;
+                })?;
 
             output[index] = (high << 4) | low;
 
@@ -593,10 +576,7 @@ impl fmt::Debug for ProvenanceDigest {
 }
 
 impl fmt::Display for ProvenanceDigest {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.to_hex())
     }
 }
@@ -663,10 +643,7 @@ impl DigestAlgorithm {
 }
 
 impl fmt::Display for DigestAlgorithm {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.name())
     }
 }
@@ -687,55 +664,32 @@ pub struct ContentReference {
 impl ContentReference {
     /// Creates a content reference.
     #[must_use]
-    pub const fn new(
-        algorithm: DigestAlgorithm,
-        digest: ProvenanceDigest,
-    ) -> Self {
-        Self {
-            algorithm,
-            digest,
-        }
+    pub const fn new(algorithm: DigestAlgorithm, digest: ProvenanceDigest) -> Self {
+        Self { algorithm, digest }
     }
 
     /// Creates a SHA-256 content reference.
     #[must_use]
-    pub const fn sha256(
-        digest: ProvenanceDigest,
-    ) -> Self {
-        Self::new(
-            DigestAlgorithm::Sha256,
-            digest,
-        )
+    pub const fn sha256(digest: ProvenanceDigest) -> Self {
+        Self::new(DigestAlgorithm::Sha256, digest)
     }
 
     /// Returns the digest algorithm.
     #[must_use]
-    pub const fn algorithm(
-        &self,
-    ) -> DigestAlgorithm {
+    pub const fn algorithm(&self) -> DigestAlgorithm {
         self.algorithm
     }
 
     /// Returns the digest.
     #[must_use]
-    pub const fn digest(
-        &self,
-    ) -> ProvenanceDigest {
+    pub const fn digest(&self) -> ProvenanceDigest {
         self.digest
     }
 }
 
 impl fmt::Display for ContentReference {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}:{}",
-            self.algorithm,
-            self.digest
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}:{}", self.algorithm, self.digest)
     }
 }
 
@@ -812,16 +766,10 @@ pub struct ArtifactReference {
 
 impl ArtifactReference {
     /// Creates an artifact reference without a content digest.
-    pub fn new(
-        kind: ArtifactKind,
-        name: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(kind: ArtifactKind, name: impl Into<String>) -> Result<Self, ProvenanceError> {
         let name = name.into();
 
-        validate_non_empty(
-            "artifact.name",
-            &name,
-        )?;
+        validate_non_empty("artifact.name", &name)?;
 
         Ok(Self {
             kind,
@@ -836,8 +784,7 @@ impl ArtifactReference {
         name: impl Into<String>,
         content: ContentReference,
     ) -> Result<Self, ProvenanceError> {
-        let mut reference =
-            Self::new(kind, name)?;
+        let mut reference = Self::new(kind, name)?;
 
         reference.content = Some(content);
 
@@ -846,33 +793,24 @@ impl ArtifactReference {
 
     /// Returns artifact kind.
     #[must_use]
-    pub const fn kind(
-        &self,
-    ) -> ArtifactKind {
+    pub const fn kind(&self) -> ArtifactKind {
         self.kind
     }
 
     /// Returns artifact name.
     #[must_use]
-    pub fn name(
-        &self,
-    ) -> &str {
+    pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Returns content identity.
     #[must_use]
-    pub const fn content(
-        &self,
-    ) -> Option<&ContentReference> {
+    pub const fn content(&self) -> Option<&ContentReference> {
         self.content.as_ref()
     }
 
     /// Adds or replaces content identity.
-    pub fn set_content(
-        &mut self,
-        content: ContentReference,
-    ) {
+    pub fn set_content(&mut self, content: ContentReference) {
         self.content = Some(content);
     }
 }
@@ -897,15 +835,10 @@ pub struct SourceReference {
 
 impl SourceReference {
     /// Creates a source reference.
-    pub fn new(
-        name: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(name: impl Into<String>) -> Result<Self, ProvenanceError> {
         let name = name.into();
 
-        validate_non_empty(
-            "source.name",
-            &name,
-        )?;
+        validate_non_empty("source.name", &name)?;
 
         Ok(Self {
             name,
@@ -919,25 +852,16 @@ impl SourceReference {
 
     /// Associates source content identity.
     #[must_use]
-    pub fn with_content(
-        mut self,
-        content: ContentReference,
-    ) -> Self {
+    pub fn with_content(mut self, content: ContentReference) -> Self {
         self.content = Some(content);
         self
     }
 
     /// Sets source language.
-    pub fn set_language(
-        &mut self,
-        language: impl Into<String>,
-    ) -> Result<(), ProvenanceError> {
+    pub fn set_language(&mut self, language: impl Into<String>) -> Result<(), ProvenanceError> {
         let language = language.into();
 
-        validate_non_empty(
-            "source.language",
-            &language,
-        )?;
+        validate_non_empty("source.language", &language)?;
 
         self.language = Some(language);
 
@@ -951,10 +875,7 @@ impl SourceReference {
     ) -> Result<(), ProvenanceError> {
         let version = version.into();
 
-        validate_non_empty(
-            "source.language_version",
-            &version,
-        )?;
+        validate_non_empty("source.language_version", &version)?;
 
         self.language_version = Some(version);
 
@@ -962,16 +883,10 @@ impl SourceReference {
     }
 
     /// Sets source revision.
-    pub fn set_revision(
-        &mut self,
-        revision: impl Into<String>,
-    ) -> Result<(), ProvenanceError> {
+    pub fn set_revision(&mut self, revision: impl Into<String>) -> Result<(), ProvenanceError> {
         let revision = revision.into();
 
-        validate_non_empty(
-            "source.revision",
-            &revision,
-        )?;
+        validate_non_empty("source.revision", &revision)?;
 
         self.revision = Some(revision);
 
@@ -982,16 +897,10 @@ impl SourceReference {
     ///
     /// This is descriptive metadata only.
     #[must_use]
-    pub fn with_location(
-        mut self,
-        location: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn with_location(mut self, location: impl Into<String>) -> Result<Self, ProvenanceError> {
         let location = location.into();
 
-        validate_non_empty(
-            "source.location",
-            &location,
-        )?;
+        validate_non_empty("source.location", &location)?;
 
         self.location = Some(location);
 
@@ -1000,49 +909,37 @@ impl SourceReference {
 
     /// Returns source name.
     #[must_use]
-    pub fn name(
-        &self,
-    ) -> &str {
+    pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Returns source content identity.
     #[must_use]
-    pub const fn content(
-        &self,
-    ) -> Option<&ContentReference> {
+    pub const fn content(&self) -> Option<&ContentReference> {
         self.content.as_ref()
     }
 
     /// Returns source language.
     #[must_use]
-    pub fn language(
-        &self,
-    ) -> Option<&str> {
+    pub fn language(&self) -> Option<&str> {
         self.language.as_deref()
     }
 
     /// Returns source-language version.
     #[must_use]
-    pub fn language_version(
-        &self,
-    ) -> Option<&str> {
+    pub fn language_version(&self) -> Option<&str> {
         self.language_version.as_deref()
     }
 
     /// Returns source revision.
     #[must_use]
-    pub fn revision(
-        &self,
-    ) -> Option<&str> {
+    pub fn revision(&self) -> Option<&str> {
         self.revision.as_deref()
     }
 
     /// Returns source location.
     #[must_use]
-    pub fn location(
-        &self,
-    ) -> Option<&str> {
+    pub fn location(&self) -> Option<&str> {
         self.location.as_deref()
     }
 }
@@ -1072,15 +969,9 @@ impl ToolIdentity {
         let name = name.into();
         let version = version.into();
 
-        validate_non_empty(
-            "tool.name",
-            &name,
-        )?;
+        validate_non_empty("tool.name", &name)?;
 
-        validate_non_empty(
-            "tool.version",
-            &version,
-        )?;
+        validate_non_empty("tool.version", &version)?;
 
         Ok(Self {
             name,
@@ -1091,16 +982,10 @@ impl ToolIdentity {
     }
 
     /// Sets build identity.
-    pub fn set_build(
-        &mut self,
-        build: impl Into<String>,
-    ) -> Result<(), ProvenanceError> {
+    pub fn set_build(&mut self, build: impl Into<String>) -> Result<(), ProvenanceError> {
         let build = build.into();
 
-        validate_non_empty(
-            "tool.build",
-            &build,
-        )?;
+        validate_non_empty("tool.build", &build)?;
 
         self.build = Some(build);
 
@@ -1114,10 +999,7 @@ impl ToolIdentity {
     ) -> Result<(), ProvenanceError> {
         let revision = revision.into();
 
-        validate_non_empty(
-            "tool.source_revision",
-            &revision,
-        )?;
+        validate_non_empty("tool.source_revision", &revision)?;
 
         self.source_revision = Some(revision);
 
@@ -1126,33 +1008,25 @@ impl ToolIdentity {
 
     /// Returns tool name.
     #[must_use]
-    pub fn name(
-        &self,
-    ) -> &str {
+    pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Returns tool version.
     #[must_use]
-    pub fn version(
-        &self,
-    ) -> &str {
+    pub fn version(&self) -> &str {
         &self.version
     }
 
     /// Returns build identity.
     #[must_use]
-    pub fn build(
-        &self,
-    ) -> Option<&str> {
+    pub fn build(&self) -> Option<&str> {
         self.build.as_deref()
     }
 
     /// Returns source revision.
     #[must_use]
-    pub fn source_revision(
-        &self,
-    ) -> Option<&str> {
+    pub fn source_revision(&self) -> Option<&str> {
         self.source_revision.as_deref()
     }
 }
@@ -1173,15 +1047,10 @@ pub struct NoiseModelReference {
 
 impl NoiseModelReference {
     /// Creates a noise-model reference.
-    pub fn new(
-        name: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(name: impl Into<String>) -> Result<Self, ProvenanceError> {
         let name = name.into();
 
-        validate_non_empty(
-            "noise_model.name",
-            &name,
-        )?;
+        validate_non_empty("noise_model.name", &name)?;
 
         Ok(Self {
             name,
@@ -1191,16 +1060,10 @@ impl NoiseModelReference {
     }
 
     /// Sets model version.
-    pub fn set_version(
-        &mut self,
-        version: impl Into<String>,
-    ) -> Result<(), ProvenanceError> {
+    pub fn set_version(&mut self, version: impl Into<String>) -> Result<(), ProvenanceError> {
         let version = version.into();
 
-        validate_non_empty(
-            "noise_model.version",
-            &version,
-        )?;
+        validate_non_empty("noise_model.version", &version)?;
 
         self.version = Some(version);
 
@@ -1208,23 +1071,16 @@ impl NoiseModelReference {
     }
 
     /// Associates a model artifact.
-    pub fn set_artifact(
-        &mut self,
-        artifact: ArtifactReference,
-    ) -> Result<(), ProvenanceError> {
-        if artifact.kind()
-            != ArtifactKind::NoiseModel
-            && artifact.kind()
-                != ArtifactKind::NoiseSpecification
+    pub fn set_artifact(&mut self, artifact: ArtifactReference) -> Result<(), ProvenanceError> {
+        if artifact.kind() != ArtifactKind::NoiseModel
+            && artifact.kind() != ArtifactKind::NoiseSpecification
         {
-            return Err(
-                ProvenanceError::InvalidRelationship {
-                    message: String::from(
-                        "noise model reference must point to a \
+            return Err(ProvenanceError::InvalidRelationship {
+                message: String::from(
+                    "noise model reference must point to a \
                          noise model or noise specification artifact",
-                    ),
-                },
-            );
+                ),
+            });
         }
 
         self.artifact = Some(artifact);
@@ -1234,25 +1090,19 @@ impl NoiseModelReference {
 
     /// Returns model name.
     #[must_use]
-    pub fn name(
-        &self,
-    ) -> &str {
+    pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Returns model version.
     #[must_use]
-    pub fn version(
-        &self,
-    ) -> Option<&str> {
+    pub fn version(&self) -> Option<&str> {
         self.version.as_deref()
     }
 
     /// Returns model artifact.
     #[must_use]
-    pub fn artifact(
-        &self,
-    ) -> Option<&ArtifactReference> {
+    pub fn artifact(&self) -> Option<&ArtifactReference> {
         self.artifact.as_ref()
     }
 }
@@ -1274,15 +1124,10 @@ pub struct TargetReference {
 
 impl TargetReference {
     /// Creates a target reference.
-    pub fn new(
-        name: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(name: impl Into<String>) -> Result<Self, ProvenanceError> {
         let name = name.into();
 
-        validate_non_empty(
-            "target.name",
-            &name,
-        )?;
+        validate_non_empty("target.name", &name)?;
 
         Ok(Self {
             name,
@@ -1292,16 +1137,10 @@ impl TargetReference {
     }
 
     /// Sets target version.
-    pub fn set_version(
-        &mut self,
-        version: impl Into<String>,
-    ) -> Result<(), ProvenanceError> {
+    pub fn set_version(&mut self, version: impl Into<String>) -> Result<(), ProvenanceError> {
         let version = version.into();
 
-        validate_non_empty(
-            "target.version",
-            &version,
-        )?;
+        validate_non_empty("target.version", &version)?;
 
         self.version = Some(version);
 
@@ -1310,35 +1149,26 @@ impl TargetReference {
 
     /// Associates target descriptor content identity.
     #[must_use]
-    pub fn with_descriptor(
-        mut self,
-        descriptor: ContentReference,
-    ) -> Self {
+    pub fn with_descriptor(mut self, descriptor: ContentReference) -> Self {
         self.descriptor = Some(descriptor);
         self
     }
 
     /// Returns target name.
     #[must_use]
-    pub fn name(
-        &self,
-    ) -> &str {
+    pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Returns target version.
     #[must_use]
-    pub fn version(
-        &self,
-    ) -> Option<&str> {
+    pub fn version(&self) -> Option<&str> {
         self.version.as_deref()
     }
 
     /// Returns target descriptor.
     #[must_use]
-    pub const fn descriptor(
-        &self,
-    ) -> Option<&ContentReference> {
+    pub const fn descriptor(&self) -> Option<&ContentReference> {
         self.descriptor.as_ref()
     }
 }
@@ -1360,9 +1190,7 @@ pub struct CalibrationReference {
 impl CalibrationReference {
     /// Creates a calibration reference using the canonical IR calibration ID.
     #[must_use]
-    pub const fn new(
-        id: CalibrationId,
-    ) -> Self {
+    pub const fn new(id: CalibrationId) -> Self {
         Self {
             id,
             name: None,
@@ -1371,16 +1199,10 @@ impl CalibrationReference {
     }
 
     /// Sets a descriptive calibration name.
-    pub fn set_name(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<(), ProvenanceError> {
+    pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), ProvenanceError> {
         let name = name.into();
 
-        validate_non_empty(
-            "calibration.name",
-            &name,
-        )?;
+        validate_non_empty("calibration.name", &name)?;
 
         self.name = Some(name);
 
@@ -1389,35 +1211,26 @@ impl CalibrationReference {
 
     /// Associates calibration content identity.
     #[must_use]
-    pub fn with_content(
-        mut self,
-        content: ContentReference,
-    ) -> Self {
+    pub fn with_content(mut self, content: ContentReference) -> Self {
         self.content = Some(content);
         self
     }
 
     /// Returns calibration identity.
     #[must_use]
-    pub const fn id(
-        &self,
-    ) -> CalibrationId {
+    pub const fn id(&self) -> CalibrationId {
         self.id
     }
 
     /// Returns calibration name.
     #[must_use]
-    pub fn name(
-        &self,
-    ) -> Option<&str> {
+    pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
     }
 
     /// Returns calibration content identity.
     #[must_use]
-    pub const fn content(
-        &self,
-    ) -> Option<&ContentReference> {
+    pub const fn content(&self) -> Option<&ContentReference> {
         self.content.as_ref()
     }
 }
@@ -1436,15 +1249,10 @@ pub struct CharacterizationReference {
 
 impl CharacterizationReference {
     /// Creates a characterization reference.
-    pub fn new(
-        name: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    pub fn new(name: impl Into<String>) -> Result<Self, ProvenanceError> {
         let name = name.into();
 
-        validate_non_empty(
-            "characterization.name",
-            &name,
-        )?;
+        validate_non_empty("characterization.name", &name)?;
 
         Ok(Self {
             name,
@@ -1454,16 +1262,10 @@ impl CharacterizationReference {
     }
 
     /// Sets characterization protocol.
-    pub fn set_protocol(
-        &mut self,
-        protocol: impl Into<String>,
-    ) -> Result<(), ProvenanceError> {
+    pub fn set_protocol(&mut self, protocol: impl Into<String>) -> Result<(), ProvenanceError> {
         let protocol = protocol.into();
 
-        validate_non_empty(
-            "characterization.protocol",
-            &protocol,
-        )?;
+        validate_non_empty("characterization.protocol", &protocol)?;
 
         self.protocol = Some(protocol);
 
@@ -1471,24 +1273,19 @@ impl CharacterizationReference {
     }
 
     /// Associates a characterization artifact.
-    pub fn set_artifact(
-        &mut self,
-        artifact: ArtifactReference,
-    ) -> Result<(), ProvenanceError> {
+    pub fn set_artifact(&mut self, artifact: ArtifactReference) -> Result<(), ProvenanceError> {
         match artifact.kind() {
             ArtifactKind::CharacterizationExperiment
             | ArtifactKind::CharacterizationResult
             | ArtifactKind::Observation => {}
 
             _ => {
-                return Err(
-                    ProvenanceError::InvalidRelationship {
-                        message: String::from(
-                            "characterization reference must point to \
+                return Err(ProvenanceError::InvalidRelationship {
+                    message: String::from(
+                        "characterization reference must point to \
                              an experiment, result, or observation artifact",
-                        ),
-                    },
-                );
+                    ),
+                });
             }
         }
 
@@ -1499,25 +1296,19 @@ impl CharacterizationReference {
 
     /// Returns characterization name.
     #[must_use]
-    pub fn name(
-        &self,
-    ) -> &str {
+    pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Returns protocol.
     #[must_use]
-    pub fn protocol(
-        &self,
-    ) -> Option<&str> {
+    pub fn protocol(&self) -> Option<&str> {
         self.protocol.as_deref()
     }
 
     /// Returns artifact.
     #[must_use]
-    pub fn artifact(
-        &self,
-    ) -> Option<&ArtifactReference> {
+    pub fn artifact(&self) -> Option<&ArtifactReference> {
         self.artifact.as_ref()
     }
 }
@@ -1537,17 +1328,13 @@ pub struct OperationReference {
 impl OperationReference {
     /// Creates an operation reference.
     #[must_use]
-    pub const fn new(
-        operation: OperationId,
-    ) -> Self {
+    pub const fn new(operation: OperationId) -> Self {
         Self { operation }
     }
 
     /// Returns the canonical operation identity.
     #[must_use]
-    pub const fn operation(
-        &self,
-    ) -> OperationId {
+    pub const fn operation(&self) -> OperationId {
         self.operation
     }
 }
@@ -1569,29 +1356,19 @@ pub struct QubitMappingRecord {
 impl QubitMappingRecord {
     /// Creates a mapping using canonical IR qubit identities.
     #[must_use]
-    pub const fn new(
-        logical: QubitId,
-        physical: PhysicalQubitId,
-    ) -> Self {
-        Self {
-            logical,
-            physical,
-        }
+    pub const fn new(logical: QubitId, physical: PhysicalQubitId) -> Self {
+        Self { logical, physical }
     }
 
     /// Returns logical qubit.
     #[must_use]
-    pub const fn logical(
-        &self,
-    ) -> QubitId {
+    pub const fn logical(&self) -> QubitId {
         self.logical
     }
 
     /// Returns physical qubit.
     #[must_use]
-    pub const fn physical(
-        &self,
-    ) -> PhysicalQubitId {
+    pub const fn physical(&self) -> PhysicalQubitId {
         self.physical
     }
 }
@@ -1618,9 +1395,7 @@ pub struct DeterministicContext {
 impl DeterministicContext {
     /// Creates a deterministic context from a caller-owned master seed.
     #[must_use]
-    pub const fn new(
-        master_seed: u64,
-    ) -> Self {
+    pub const fn new(master_seed: u64) -> Self {
         Self {
             master_seed,
             shot_index: None,
@@ -1632,30 +1407,21 @@ impl DeterministicContext {
 
     /// Sets the execution shot/index.
     #[must_use]
-    pub fn with_shot_index(
-        mut self,
-        shot_index: u64,
-    ) -> Self {
+    pub fn with_shot_index(mut self, shot_index: u64) -> Self {
         self.shot_index = Some(shot_index);
         self
     }
 
     /// Associates the canonical program identity.
     #[must_use]
-    pub fn with_program_id(
-        mut self,
-        program_id: ProgramId,
-    ) -> Self {
+    pub fn with_program_id(mut self, program_id: ProgramId) -> Self {
         self.program_id = Some(program_id);
         self
     }
 
     /// Associates the noise model.
     #[must_use]
-    pub fn with_model(
-        mut self,
-        model: NoiseModelReference,
-    ) -> Self {
+    pub fn with_model(mut self, model: NoiseModelReference) -> Self {
         self.model = Some(model);
         self
     }
@@ -1664,59 +1430,43 @@ impl DeterministicContext {
     ///
     /// Duplicate identities are ignored and the collection remains
     /// deterministically sorted.
-    pub fn add_calibration(
-        &mut self,
-        calibration: CalibrationId,
-    ) {
-        match self.calibration_ids.binary_search(
-            &calibration,
-        ) {
+    pub fn add_calibration(&mut self, calibration: CalibrationId) {
+        match self.calibration_ids.binary_search(&calibration) {
             Ok(_) => {}
 
             Err(index) => {
-                self.calibration_ids
-                    .insert(index, calibration);
+                self.calibration_ids.insert(index, calibration);
             }
         }
     }
 
     /// Returns master seed.
     #[must_use]
-    pub const fn master_seed(
-        &self,
-    ) -> u64 {
+    pub const fn master_seed(&self) -> u64 {
         self.master_seed
     }
 
     /// Returns shot index.
     #[must_use]
-    pub const fn shot_index(
-        &self,
-    ) -> Option<u64> {
+    pub const fn shot_index(&self) -> Option<u64> {
         self.shot_index
     }
 
     /// Returns program identity.
     #[must_use]
-    pub const fn program_id(
-        &self,
-    ) -> Option<ProgramId> {
+    pub const fn program_id(&self) -> Option<ProgramId> {
         self.program_id
     }
 
     /// Returns noise model reference.
     #[must_use]
-    pub const fn model(
-        &self,
-    ) -> Option<&NoiseModelReference> {
+    pub const fn model(&self) -> Option<&NoiseModelReference> {
         self.model.as_ref()
     }
 
     /// Returns calibration identities.
     #[must_use]
-    pub fn calibration_ids(
-        &self,
-    ) -> &[CalibrationId] {
+    pub fn calibration_ids(&self) -> &[CalibrationId] {
         &self.calibration_ids
     }
 }
@@ -1748,16 +1498,10 @@ impl ExecutionReference {
     }
 
     /// Sets an external job identifier.
-    pub fn set_job_id(
-        &mut self,
-        job_id: impl Into<String>,
-    ) -> Result<(), ProvenanceError> {
+    pub fn set_job_id(&mut self, job_id: impl Into<String>) -> Result<(), ProvenanceError> {
         let job_id = job_id.into();
 
-        validate_non_empty(
-            "execution.job_id",
-            &job_id,
-        )?;
+        validate_non_empty("execution.job_id", &job_id)?;
 
         self.job_id = Some(job_id);
 
@@ -1766,45 +1510,33 @@ impl ExecutionReference {
 
     /// Sets an execution attempt number.
     #[must_use]
-    pub fn with_attempt(
-        mut self,
-        attempt: u64,
-    ) -> Self {
+    pub fn with_attempt(mut self, attempt: u64) -> Self {
         self.attempt = Some(attempt);
         self
     }
 
     /// Associates the execution result.
     #[must_use]
-    pub fn with_result(
-        mut self,
-        result: ContentReference,
-    ) -> Self {
+    pub fn with_result(mut self, result: ContentReference) -> Self {
         self.result = Some(result);
         self
     }
 
     /// Returns job identifier.
     #[must_use]
-    pub fn job_id(
-        &self,
-    ) -> Option<&str> {
+    pub fn job_id(&self) -> Option<&str> {
         self.job_id.as_deref()
     }
 
     /// Returns attempt number.
     #[must_use]
-    pub const fn attempt(
-        &self,
-    ) -> Option<u64> {
+    pub const fn attempt(&self) -> Option<u64> {
         self.attempt
     }
 
     /// Returns result identity.
     #[must_use]
-    pub const fn result(
-        &self,
-    ) -> Option<&ContentReference> {
+    pub const fn result(&self) -> Option<&ContentReference> {
         self.result.as_ref()
     }
 }
@@ -1836,12 +1568,10 @@ impl ProvenanceTimestamp {
         nanoseconds: u32,
     ) -> Result<Self, ProvenanceError> {
         if nanoseconds >= 1_000_000_000 {
-            return Err(
-                ProvenanceError::InvalidTimestamp {
-                    seconds: seconds_since_unix_epoch,
-                    nanoseconds,
-                },
-            );
+            return Err(ProvenanceError::InvalidTimestamp {
+                seconds: seconds_since_unix_epoch,
+                nanoseconds,
+            });
         }
 
         Ok(Self {
@@ -1856,43 +1586,30 @@ impl ProvenanceTimestamp {
     pub fn now() -> Result<Self, ProvenanceError> {
         let duration = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map_err(|_| {
-                ProvenanceError::ClockBeforeUnixEpoch
-            })?;
+            .map_err(|_| ProvenanceError::ClockBeforeUnixEpoch)?;
 
-        Self::new(
-            duration.as_secs(),
-            duration.subsec_nanos(),
-        )
+        Self::new(duration.as_secs(), duration.subsec_nanos())
     }
 
     /// Returns seconds since Unix epoch.
     #[must_use]
-    pub const fn seconds(
-        &self,
-    ) -> u64 {
+    pub const fn seconds(&self) -> u64 {
         self.seconds_since_unix_epoch
     }
 
     /// Returns nanoseconds.
     #[must_use]
-    pub const fn nanoseconds(
-        &self,
-    ) -> u32 {
+    pub const fn nanoseconds(&self) -> u32 {
         self.nanoseconds
     }
 }
 
 impl fmt::Display for ProvenanceTimestamp {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "{}.{:09}Z",
-            self.seconds_since_unix_epoch,
-            self.nanoseconds
+            self.seconds_since_unix_epoch, self.nanoseconds
         )
     }
 }
@@ -1970,10 +1687,7 @@ impl TransformationRecord {
     ) -> Result<Self, ProvenanceError> {
         let name = name.into();
 
-        validate_non_empty(
-            "transformation.name",
-            &name,
-        )?;
+        validate_non_empty("transformation.name", &name)?;
 
         Ok(Self {
             sequence,
@@ -1989,16 +1703,10 @@ impl TransformationRecord {
     }
 
     /// Sets transformation version.
-    pub fn set_version(
-        &mut self,
-        version: impl Into<String>,
-    ) -> Result<(), ProvenanceError> {
+    pub fn set_version(&mut self, version: impl Into<String>) -> Result<(), ProvenanceError> {
         let version = version.into();
 
-        validate_non_empty(
-            "transformation.version",
-            &version,
-        )?;
+        validate_non_empty("transformation.version", &version)?;
 
         self.version = Some(version);
 
@@ -2007,123 +1715,90 @@ impl TransformationRecord {
 
     /// Associates the implementation/tool.
     #[must_use]
-    pub fn with_implementation(
-        mut self,
-        implementation: ToolIdentity,
-    ) -> Self {
+    pub fn with_implementation(mut self, implementation: ToolIdentity) -> Self {
         self.implementation = Some(implementation);
         self
     }
 
     /// Associates input content.
     #[must_use]
-    pub fn with_input(
-        mut self,
-        input: ContentReference,
-    ) -> Self {
+    pub fn with_input(mut self, input: ContentReference) -> Self {
         self.input = Some(input);
         self
     }
 
     /// Associates output content.
     #[must_use]
-    pub fn with_output(
-        mut self,
-        output: ContentReference,
-    ) -> Self {
+    pub fn with_output(mut self, output: ContentReference) -> Self {
         self.output = Some(output);
         self
     }
 
     /// Associates an IR operation.
     #[must_use]
-    pub fn with_operation(
-        mut self,
-        operation: OperationId,
-    ) -> Self {
+    pub fn with_operation(mut self, operation: OperationId) -> Self {
         self.operation = Some(operation);
         self
     }
 
     /// Associates deterministic execution context.
     #[must_use]
-    pub fn with_deterministic_context(
-        mut self,
-        context: DeterministicContext,
-    ) -> Self {
+    pub fn with_deterministic_context(mut self, context: DeterministicContext) -> Self {
         self.deterministic_context = Some(context);
         self
     }
 
     /// Returns sequence number.
     #[must_use]
-    pub const fn sequence(
-        &self,
-    ) -> u64 {
+    pub const fn sequence(&self) -> u64 {
         self.sequence
     }
 
     /// Returns transformation kind.
     #[must_use]
-    pub const fn kind(
-        &self,
-    ) -> TransformationKind {
+    pub const fn kind(&self) -> TransformationKind {
         self.kind
     }
 
     /// Returns transformation name.
     #[must_use]
-    pub fn name(
-        &self,
-    ) -> &str {
+    pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Returns transformation version.
     #[must_use]
-    pub fn version(
-        &self,
-    ) -> Option<&str> {
+    pub fn version(&self) -> Option<&str> {
         self.version.as_deref()
     }
 
     /// Returns implementation identity.
     #[must_use]
-    pub const fn implementation(
-        &self,
-    ) -> Option<&ToolIdentity> {
+    pub const fn implementation(&self) -> Option<&ToolIdentity> {
         self.implementation.as_ref()
     }
 
     /// Returns input content.
     #[must_use]
-    pub const fn input(
-        &self,
-    ) -> Option<&ContentReference> {
+    pub const fn input(&self) -> Option<&ContentReference> {
         self.input.as_ref()
     }
 
     /// Returns output content.
     #[must_use]
-    pub const fn output(
-        &self,
-    ) -> Option<&ContentReference> {
+    pub const fn output(&self) -> Option<&ContentReference> {
         self.output.as_ref()
     }
 
     /// Returns associated operation.
     #[must_use]
-    pub const fn operation(
-        &self,
-    ) -> Option<OperationId> {
+    pub const fn operation(&self) -> Option<OperationId> {
         self.operation
     }
 
     /// Returns deterministic context.
     #[must_use]
-    pub const fn deterministic_context(
-        &self,
-    ) -> Option<&DeterministicContext> {
+    pub const fn deterministic_context(&self) -> Option<&DeterministicContext> {
         self.deterministic_context.as_ref()
     }
 }
@@ -2160,66 +1835,41 @@ impl ProvenanceMetadata {
     ) -> Result<(), ProvenanceError> {
         let key = key.into();
 
-        validate_non_empty(
-            "metadata.key",
-            &key,
-        )?;
+        validate_non_empty("metadata.key", &key)?;
 
-        self.entries.insert(
-            key,
-            value.into(),
-        );
+        self.entries.insert(key, value.into());
 
         Ok(())
     }
 
     /// Removes a metadata value.
-    pub fn remove(
-        &mut self,
-        key: &str,
-    ) -> Option<String> {
+    pub fn remove(&mut self, key: &str) -> Option<String> {
         self.entries.remove(key)
     }
 
     /// Returns a metadata value.
     #[must_use]
-    pub fn get(
-        &self,
-        key: &str,
-    ) -> Option<&str> {
-        self.entries
-            .get(key)
-            .map(String::as_str)
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.entries.get(key).map(String::as_str)
     }
 
     /// Returns number of entries.
     #[must_use]
-    pub fn len(
-        &self,
-    ) -> usize {
+    pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns whether there are no entries.
     #[must_use]
-    pub fn is_empty(
-        &self,
-    ) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
     /// Returns deterministic key/value iteration.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&str, &str)> {
-        self.entries.iter().map(
-            |(key, value)| {
-                (
-                    key.as_str(),
-                    value.as_str(),
-                )
-            },
-        )
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.entries
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
     }
 }
 
@@ -2280,13 +1930,9 @@ pub struct Provenance {
 impl Provenance {
     /// Creates current-schema ZQN provenance.
     #[must_use]
-    pub const fn new(
-        id: ProvenanceId,
-        ir_version: IrVersion,
-    ) -> Self {
+    pub const fn new(id: ProvenanceId, ir_version: IrVersion) -> Self {
         Self {
-            schema_version:
-                ZQN_PROVENANCE_SCHEMA_VERSION,
+            schema_version: ZQN_PROVENANCE_SCHEMA_VERSION,
             id,
             ir_version,
             program_id: None,
@@ -2316,134 +1962,93 @@ impl Provenance {
         program_id: ProgramId,
         ir_version: IrVersion,
     ) -> Self {
-        let mut provenance =
-            Self::new(
-                id,
-                ir_version,
-            );
+        let mut provenance = Self::new(id, ir_version);
 
-        provenance.program_id =
-            Some(program_id);
+        provenance.program_id = Some(program_id);
 
         provenance
     }
 
     /// Returns schema version.
     #[must_use]
-    pub const fn schema_version(
-        &self,
-    ) -> u16 {
+    pub const fn schema_version(&self) -> u16 {
         self.schema_version
     }
 
     /// Returns provenance identity.
     #[must_use]
-    pub const fn id(
-        &self,
-    ) -> ProvenanceId {
+    pub const fn id(&self) -> ProvenanceId {
         self.id
     }
 
     /// Returns IR version.
     #[must_use]
-    pub const fn ir_version(
-        &self,
-    ) -> IrVersion {
+    pub const fn ir_version(&self) -> IrVersion {
         self.ir_version
     }
 
     /// Returns associated program identity.
     #[must_use]
-    pub const fn program_id(
-        &self,
-    ) -> Option<ProgramId> {
+    pub const fn program_id(&self) -> Option<ProgramId> {
         self.program_id
     }
 
     /// Sets canonical program identity.
     #[must_use]
-    pub fn with_program_id(
-        mut self,
-        program_id: ProgramId,
-    ) -> Self {
-        self.program_id =
-            Some(program_id);
+    pub fn with_program_id(mut self, program_id: ProgramId) -> Self {
+        self.program_id = Some(program_id);
 
         self
     }
 
     /// Sets source reference.
     #[must_use]
-    pub fn with_source(
-        mut self,
-        source: SourceReference,
-    ) -> Self {
+    pub fn with_source(mut self, source: SourceReference) -> Self {
         self.source = Some(source);
         self
     }
 
     /// Sets primary tool identity.
     #[must_use]
-    pub fn with_tool(
-        mut self,
-        tool: ToolIdentity,
-    ) -> Self {
+    pub fn with_tool(mut self, tool: ToolIdentity) -> Self {
         self.tool = Some(tool);
         self
     }
 
     /// Sets noise model reference.
     #[must_use]
-    pub fn with_model(
-        mut self,
-        model: NoiseModelReference,
-    ) -> Self {
+    pub fn with_model(mut self, model: NoiseModelReference) -> Self {
         self.model = Some(model);
         self
     }
 
     /// Sets input content identity.
     #[must_use]
-    pub fn with_input_artifact(
-        mut self,
-        artifact: ContentReference,
-    ) -> Self {
-        self.input_artifact =
-            Some(artifact);
+    pub fn with_input_artifact(mut self, artifact: ContentReference) -> Self {
+        self.input_artifact = Some(artifact);
 
         self
     }
 
     /// Sets output content identity.
     #[must_use]
-    pub fn with_output_artifact(
-        mut self,
-        artifact: ContentReference,
-    ) -> Self {
-        self.output_artifact =
-            Some(artifact);
+    pub fn with_output_artifact(mut self, artifact: ContentReference) -> Self {
+        self.output_artifact = Some(artifact);
 
         self
     }
 
     /// Sets target reference.
     #[must_use]
-    pub fn with_target(
-        mut self,
-        target: TargetReference,
-    ) -> Self {
+    pub fn with_target(mut self, target: TargetReference) -> Self {
         self.target = Some(target);
         self
     }
 
     /// Sets deterministic context.
     #[must_use]
-    pub fn with_deterministic_context(
-        mut self,
-        context: DeterministicContext,
-    ) -> Self {
-        self.deterministic_context =
-            Some(context);
+    pub fn with_deterministic_context(mut self, context: DeterministicContext) -> Self {
+        self.deterministic_context = Some(context);
 
         self
     }
@@ -2453,22 +2058,16 @@ impl Provenance {
         &mut self,
         record: TransformationRecord,
     ) -> Result<(), ProvenanceError> {
-        if let Some(previous) =
-            self.transformations.last()
-        {
-            if record.sequence()
-                <= previous.sequence()
-            {
-                return Err(
-                    ProvenanceError::InvalidRelationship {
-                        message: format!(
-                            "transformation sequence {} \
+        if let Some(previous) = self.transformations.last() {
+            if record.sequence() <= previous.sequence() {
+                return Err(ProvenanceError::InvalidRelationship {
+                    message: format!(
+                        "transformation sequence {} \
                              is not greater than {}",
-                            record.sequence(),
-                            previous.sequence()
-                        ),
-                    },
-                );
+                        record.sequence(),
+                        previous.sequence()
+                    ),
+                });
             }
         }
 
@@ -2480,50 +2079,24 @@ impl Provenance {
     /// Adds a calibration reference.
     ///
     /// Exact duplicates are ignored.
-    pub fn add_calibration(
-        &mut self,
-        calibration: CalibrationReference,
-    ) {
-        if !self.calibrations.contains(
-            &calibration,
-        ) {
-            self.calibrations.push(
-                calibration,
-            );
+    pub fn add_calibration(&mut self, calibration: CalibrationReference) {
+        if !self.calibrations.contains(&calibration) {
+            self.calibrations.push(calibration);
 
             self.calibrations
-                .sort_by_key(|entry| {
-                    (
-                        entry.id(),
-                        entry.name()
-                            .unwrap_or(""),
-                    )
-                });
+                .sort_by_key(|entry| (entry.id(), entry.name().unwrap_or("")));
         }
     }
 
     /// Adds a characterization reference.
     ///
     /// Exact duplicates are ignored.
-    pub fn add_characterization(
-        &mut self,
-        characterization: CharacterizationReference,
-    ) {
-        if !self.characterizations
-            .contains(&characterization)
-        {
-            self.characterizations.push(
-                characterization,
-            );
+    pub fn add_characterization(&mut self, characterization: CharacterizationReference) {
+        if !self.characterizations.contains(&characterization) {
+            self.characterizations.push(characterization);
 
             self.characterizations
-                .sort_by_key(|entry| {
-                    (
-                        entry.name(),
-                        entry.protocol()
-                            .unwrap_or(""),
-                    )
-                });
+                .sort_by_key(|entry| (entry.name(), entry.protocol().unwrap_or("")));
         }
     }
 
@@ -2532,59 +2105,40 @@ impl Provenance {
     /// A provenance snapshot represents a mapping relation, not a routing
     /// history. Therefore each logical and physical resource can occur at most
     /// once in the snapshot.
-    pub fn add_mapping(
-        &mut self,
-        mapping: QubitMappingRecord,
-    ) -> Result<(), ProvenanceError> {
-        match self.mappings
-            .binary_search_by_key(
-                &mapping.logical(),
-                |entry| entry.logical(),
-            )
+    pub fn add_mapping(&mut self, mapping: QubitMappingRecord) -> Result<(), ProvenanceError> {
+        match self
+            .mappings
+            .binary_search_by_key(&mapping.logical(), |entry| entry.logical())
         {
             Ok(index) => {
-                let existing =
-                    self.mappings[index];
+                let existing = self.mappings[index];
 
-                if existing.physical()
-                    == mapping.physical()
-                {
+                if existing.physical() == mapping.physical() {
                     return Ok(());
                 }
 
-                Err(
-                    ProvenanceError::InvalidRelationship {
-                        message: format!(
-                            "logical qubit {} is already mapped \
+                Err(ProvenanceError::InvalidRelationship {
+                    message: format!(
+                        "logical qubit {} is already mapped \
                              to physical qubit {}",
-                            existing.logical(),
-                            existing.physical()
-                        ),
-                    },
-                )
+                        existing.logical(),
+                        existing.physical()
+                    ),
+                })
             }
 
             Err(index) => {
-                if self.mappings.iter().any(
-                    |entry| {
-                        entry.physical()
-                            == mapping.physical()
-                    },
-                ) {
-                    return Err(
-                        ProvenanceError::InvalidRelationship {
-                            message: format!(
-                                "physical qubit {} is already mapped",
-                                mapping.physical()
-                            ),
-                        },
-                    );
+                if self
+                    .mappings
+                    .iter()
+                    .any(|entry| entry.physical() == mapping.physical())
+                {
+                    return Err(ProvenanceError::InvalidRelationship {
+                        message: format!("physical qubit {} is already mapped", mapping.physical()),
+                    });
                 }
 
-                self.mappings.insert(
-                    index,
-                    mapping,
-                );
+                self.mappings.insert(index, mapping);
 
                 Ok(())
             }
@@ -2594,18 +2148,12 @@ impl Provenance {
     /// Records a canonical IR operation identity.
     ///
     /// Duplicate identities are ignored.
-    pub fn add_operation(
-        &mut self,
-        operation: OperationId,
-    ) {
-        match self.operations
-            .binary_search(&operation)
-        {
+    pub fn add_operation(&mut self, operation: OperationId) {
+        match self.operations.binary_search(&operation) {
             Ok(_) => {}
 
             Err(index) => {
-                self.operations
-                    .insert(index, operation);
+                self.operations.insert(index, operation);
             }
         }
     }
@@ -2616,185 +2164,133 @@ impl Provenance {
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<(), ProvenanceError> {
-        self.metadata.insert(
-            key,
-            value,
-        )
+        self.metadata.insert(key, value)
     }
 
     /// Sets execution observation.
     #[must_use]
-    pub fn with_execution(
-        mut self,
-        execution: ExecutionReference,
-    ) -> Self {
-        self.execution =
-            Some(execution);
+    pub fn with_execution(mut self, execution: ExecutionReference) -> Self {
+        self.execution = Some(execution);
 
         self
     }
 
     /// Sets observational creation timestamp.
     #[must_use]
-    pub fn with_created_at(
-        mut self,
-        timestamp: ProvenanceTimestamp,
-    ) -> Self {
-        self.created_at =
-            Some(timestamp);
+    pub fn with_created_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
+        self.created_at = Some(timestamp);
 
         self
     }
 
     /// Sets observational completion timestamp.
     #[must_use]
-    pub fn with_completed_at(
-        mut self,
-        timestamp: ProvenanceTimestamp,
-    ) -> Self {
-        self.completed_at =
-            Some(timestamp);
+    pub fn with_completed_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
+        self.completed_at = Some(timestamp);
 
         self
     }
 
     /// Returns source reference.
     #[must_use]
-    pub const fn source(
-        &self,
-    ) -> Option<&SourceReference> {
+    pub const fn source(&self) -> Option<&SourceReference> {
         self.source.as_ref()
     }
 
     /// Returns primary tool identity.
     #[must_use]
-    pub const fn tool(
-        &self,
-    ) -> Option<&ToolIdentity> {
+    pub const fn tool(&self) -> Option<&ToolIdentity> {
         self.tool.as_ref()
     }
 
     /// Returns noise model reference.
     #[must_use]
-    pub const fn model(
-        &self,
-    ) -> Option<&NoiseModelReference> {
+    pub const fn model(&self) -> Option<&NoiseModelReference> {
         self.model.as_ref()
     }
 
     /// Returns input artifact identity.
     #[must_use]
-    pub const fn input_artifact(
-        &self,
-    ) -> Option<&ContentReference> {
+    pub const fn input_artifact(&self) -> Option<&ContentReference> {
         self.input_artifact.as_ref()
     }
 
     /// Returns output artifact identity.
     #[must_use]
-    pub const fn output_artifact(
-        &self,
-    ) -> Option<&ContentReference> {
+    pub const fn output_artifact(&self) -> Option<&ContentReference> {
         self.output_artifact.as_ref()
     }
 
     /// Returns transformations in execution/derivation order.
     #[must_use]
-    pub fn transformations(
-        &self,
-    ) -> &[TransformationRecord] {
+    pub fn transformations(&self) -> &[TransformationRecord] {
         &self.transformations
     }
 
     /// Returns target reference.
     #[must_use]
-    pub const fn target(
-        &self,
-    ) -> Option<&TargetReference> {
+    pub const fn target(&self) -> Option<&TargetReference> {
         self.target.as_ref()
     }
 
     /// Returns calibration references.
     #[must_use]
-    pub fn calibrations(
-        &self,
-    ) -> &[CalibrationReference] {
+    pub fn calibrations(&self) -> &[CalibrationReference] {
         &self.calibrations
     }
 
     /// Returns characterization references.
     #[must_use]
-    pub fn characterizations(
-        &self,
-    ) -> &[CharacterizationReference] {
+    pub fn characterizations(&self) -> &[CharacterizationReference] {
         &self.characterizations
     }
 
     /// Returns qubit mappings.
     #[must_use]
-    pub fn mappings(
-        &self,
-    ) -> &[QubitMappingRecord] {
+    pub fn mappings(&self) -> &[QubitMappingRecord] {
         &self.mappings
     }
 
     /// Returns operation identities.
     #[must_use]
-    pub fn operations(
-        &self,
-    ) -> &[OperationId] {
+    pub fn operations(&self) -> &[OperationId] {
         &self.operations
     }
 
     /// Returns deterministic context.
     #[must_use]
-    pub const fn deterministic_context(
-        &self,
-    ) -> Option<&DeterministicContext> {
-        self.deterministic_context
-            .as_ref()
+    pub const fn deterministic_context(&self) -> Option<&DeterministicContext> {
+        self.deterministic_context.as_ref()
     }
 
     /// Returns execution observation.
     #[must_use]
-    pub const fn execution(
-        &self,
-    ) -> Option<&ExecutionReference> {
+    pub const fn execution(&self) -> Option<&ExecutionReference> {
         self.execution.as_ref()
     }
 
     /// Returns creation timestamp.
     #[must_use]
-    pub const fn created_at(
-        &self,
-    ) -> Option<ProvenanceTimestamp> {
+    pub const fn created_at(&self) -> Option<ProvenanceTimestamp> {
         self.created_at
     }
 
     /// Returns completion timestamp.
     #[must_use]
-    pub const fn completed_at(
-        &self,
-    ) -> Option<ProvenanceTimestamp> {
+    pub const fn completed_at(&self) -> Option<ProvenanceTimestamp> {
         self.completed_at
     }
 
     /// Returns deterministic metadata.
     #[must_use]
-    pub const fn metadata(
-        &self,
-    ) -> &ProvenanceMetadata {
+    pub const fn metadata(&self) -> &ProvenanceMetadata {
         &self.metadata
     }
 
     /// Returns whether observational information is present.
     #[must_use]
-    pub const fn contains_observational_data(
-        &self,
-    ) -> bool {
-        self.execution.is_some()
-            || self.created_at.is_some()
-            || self.completed_at.is_some()
+    pub const fn contains_observational_data(&self) -> bool {
+        self.execution.is_some() || self.created_at.is_some() || self.completed_at.is_some()
     }
 
     /// Returns whether the provenance object itself contains no observational
@@ -2802,255 +2298,139 @@ impl Provenance {
     ///
     /// This does not claim that referenced artifacts are deterministic.
     #[must_use]
-    pub const fn is_deterministic(
-        &self,
-    ) -> bool {
+    pub const fn is_deterministic(&self) -> bool {
         !self.contains_observational_data()
     }
 
     /// Returns whether deterministic execution context is present.
     #[must_use]
-    pub const fn has_deterministic_context(
-        &self,
-    ) -> bool {
-        self.deterministic_context
-            .is_some()
+    pub const fn has_deterministic_context(&self) -> bool {
+        self.deterministic_context.is_some()
     }
 
     /// Validates the complete provenance object.
-    pub fn validate(
-        &self,
-    ) -> Result<(), ProvenanceError> {
-        if self.schema_version
-            > ZQN_PROVENANCE_SCHEMA_VERSION
-        {
-            return Err(
-                ProvenanceError::UnsupportedSchemaVersion {
-                    found: self.schema_version,
-                    supported:
-                        ZQN_PROVENANCE_SCHEMA_VERSION,
-                },
-            );
+    pub fn validate(&self) -> Result<(), ProvenanceError> {
+        if self.schema_version > ZQN_PROVENANCE_SCHEMA_VERSION {
+            return Err(ProvenanceError::UnsupportedSchemaVersion {
+                found: self.schema_version,
+                supported: ZQN_PROVENANCE_SCHEMA_VERSION,
+            });
         }
 
-        if let Some(source) =
-            &self.source
-        {
-            validate_non_empty(
-                "source.name",
-                source.name(),
-            )?;
+        if let Some(source) = &self.source {
+            validate_non_empty("source.name", source.name())?;
         }
 
-        if let Some(tool) =
-            &self.tool
-        {
-            validate_non_empty(
-                "tool.name",
-                tool.name(),
-            )?;
+        if let Some(tool) = &self.tool {
+            validate_non_empty("tool.name", tool.name())?;
 
-            validate_non_empty(
-                "tool.version",
-                tool.version(),
-            )?;
+            validate_non_empty("tool.version", tool.version())?;
         }
 
-        if let Some(model) =
-            &self.model
-        {
-            validate_non_empty(
-                "noise_model.name",
-                model.name(),
-            )?;
+        if let Some(model) = &self.model {
+            validate_non_empty("noise_model.name", model.name())?;
         }
 
-        if let Some(target) =
-            &self.target
-        {
-            validate_non_empty(
-                "target.name",
-                target.name(),
-            )?;
+        if let Some(target) = &self.target {
+            validate_non_empty("target.name", target.name())?;
         }
 
-        if let (
-            Some(created),
-            Some(completed),
-        ) = (
-            self.created_at,
-            self.completed_at,
-        ) {
+        if let (Some(created), Some(completed)) = (self.created_at, self.completed_at) {
             if completed < created {
-                return Err(
-                    ProvenanceError::InvalidRelationship {
-                        message: String::from(
-                            "completed_at precedes created_at",
-                        ),
-                    },
-                );
+                return Err(ProvenanceError::InvalidRelationship {
+                    message: String::from("completed_at precedes created_at"),
+                });
             }
         }
 
-        if let Some(context) =
-            &self.deterministic_context
-        {
-            let mut previous =
-                None;
+        if let Some(context) = &self.deterministic_context {
+            let mut previous = None;
 
-            for calibration
-                in context.calibration_ids()
-            {
-                if let Some(previous_id) =
-                    previous
-                {
-                    if *calibration
-                        <= previous_id
-                    {
-                        return Err(
-                            ProvenanceError::InvalidRelationship {
-                                message: String::from(
-                                    "deterministic calibration identities \
+            for calibration in context.calibration_ids() {
+                if let Some(previous_id) = previous {
+                    if *calibration <= previous_id {
+                        return Err(ProvenanceError::InvalidRelationship {
+                            message: String::from(
+                                "deterministic calibration identities \
                                      are not strictly ordered",
-                                ),
-                            },
-                        );
+                            ),
+                        });
                     }
                 }
 
-                previous =
-                    Some(*calibration);
+                previous = Some(*calibration);
             }
         }
 
-        let mut previous_sequence =
-            None;
+        let mut previous_sequence = None;
 
-        for transformation
-            in &self.transformations
-        {
-            if let Some(previous) =
-                previous_sequence
-            {
-                if transformation.sequence()
-                    <= previous
-                {
-                    return Err(
-                        ProvenanceError::InvalidRelationship {
-                            message: String::from(
-                                "transformation sequence is not strictly increasing",
-                            ),
-                        },
-                    );
+        for transformation in &self.transformations {
+            if let Some(previous) = previous_sequence {
+                if transformation.sequence() <= previous {
+                    return Err(ProvenanceError::InvalidRelationship {
+                        message: String::from("transformation sequence is not strictly increasing"),
+                    });
                 }
             }
 
-            validate_non_empty(
-                "transformation.name",
-                transformation.name(),
-            )?;
+            validate_non_empty("transformation.name", transformation.name())?;
 
-            previous_sequence =
-                Some(transformation.sequence());
+            previous_sequence = Some(transformation.sequence());
         }
 
-        let mut previous_operation =
-            None;
+        let mut previous_operation = None;
 
-        for operation
-            in &self.operations
-        {
-            if let Some(previous) =
-                previous_operation
-            {
+        for operation in &self.operations {
+            if let Some(previous) = previous_operation {
                 if *operation <= previous {
-                    return Err(
-                        ProvenanceError::InvalidRelationship {
-                            message: String::from(
-                                "operation identities are not strictly ordered",
-                            ),
-                        },
-                    );
+                    return Err(ProvenanceError::InvalidRelationship {
+                        message: String::from("operation identities are not strictly ordered"),
+                    });
                 }
             }
 
-            previous_operation =
-                Some(*operation);
+            previous_operation = Some(*operation);
         }
 
-        let mut previous_logical =
-            None;
+        let mut previous_logical = None;
 
-        for mapping
-            in &self.mappings
-        {
-            if let Some(previous) =
-                previous_logical
-            {
-                if mapping.logical()
-                    <= previous
-                {
-                    return Err(
-                        ProvenanceError::InvalidRelationship {
-                            message: String::from(
-                                "logical qubit mappings are not strictly ordered",
-                            ),
-                        },
-                    );
+        for mapping in &self.mappings {
+            if let Some(previous) = previous_logical {
+                if mapping.logical() <= previous {
+                    return Err(ProvenanceError::InvalidRelationship {
+                        message: String::from("logical qubit mappings are not strictly ordered"),
+                    });
                 }
             }
 
-            previous_logical =
-                Some(mapping.logical());
+            previous_logical = Some(mapping.logical());
         }
 
-        let mut previous_physical =
-            None;
+        let mut previous_physical = None;
 
-        for mapping
-            in &self.mappings
-        {
-            if let Some(previous) =
-                previous_physical
-            {
-                if mapping.physical()
-                    == previous
-                {
-                    return Err(
-                        ProvenanceError::InvalidRelationship {
-                            message: format!(
-                                "physical qubit {} is mapped more than once",
-                                mapping.physical()
-                            ),
-                        },
-                    );
+        for mapping in &self.mappings {
+            if let Some(previous) = previous_physical {
+                if mapping.physical() == previous {
+                    return Err(ProvenanceError::InvalidRelationship {
+                        message: format!(
+                            "physical qubit {} is mapped more than once",
+                            mapping.physical()
+                        ),
+                    });
                 }
             }
 
-            previous_physical =
-                Some(mapping.physical());
+            previous_physical = Some(mapping.physical());
         }
 
-        for calibration
-            in &self.calibrations
-        {
-            if let Some(name) =
-                calibration.name()
-            {
-                validate_non_empty(
-                    "calibration.name",
-                    name,
-                )?;
+        for calibration in &self.calibrations {
+            if let Some(name) = calibration.name() {
+                validate_non_empty("calibration.name", name)?;
             }
         }
 
-        for characterization
-            in &self.characterizations
-        {
-            validate_non_empty(
-                "characterization.name",
-                characterization.name(),
-            )?;
+        for characterization in &self.characterizations {
+            validate_non_empty("characterization.name", characterization.name())?;
         }
 
         Ok(())
@@ -3058,92 +2438,56 @@ impl Provenance {
 
     /// Returns the number of transformations.
     #[must_use]
-    pub fn transformation_count(
-        &self,
-    ) -> usize {
+    pub fn transformation_count(&self) -> usize {
         self.transformations.len()
     }
 
     /// Returns number of calibration references.
     #[must_use]
-    pub fn calibration_count(
-        &self,
-    ) -> usize {
+    pub fn calibration_count(&self) -> usize {
         self.calibrations.len()
     }
 
     /// Returns number of characterization references.
     #[must_use]
-    pub fn characterization_count(
-        &self,
-    ) -> usize {
+    pub fn characterization_count(&self) -> usize {
         self.characterizations.len()
     }
 
     /// Returns number of mappings.
     #[must_use]
-    pub fn mapping_count(
-        &self,
-    ) -> usize {
+    pub fn mapping_count(&self) -> usize {
         self.mappings.len()
     }
 
     /// Returns number of associated operations.
     #[must_use]
-    pub fn operation_count(
-        &self,
-    ) -> usize {
+    pub fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether an operation is associated.
     #[must_use]
-    pub fn contains_operation(
-        &self,
-        operation: OperationId,
-    ) -> bool {
-        self.operations
-            .binary_search(&operation)
-            .is_ok()
+    pub fn contains_operation(&self, operation: OperationId) -> bool {
+        self.operations.binary_search(&operation).is_ok()
     }
 
     /// Returns the physical qubit associated with a logical qubit.
     #[must_use]
-    pub fn physical_for_logical(
-        &self,
-        logical: QubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn physical_for_logical(&self, logical: QubitId) -> Option<PhysicalQubitId> {
         self.mappings
-            .binary_search_by_key(
-                &logical,
-                |entry| entry.logical(),
-            )
+            .binary_search_by_key(&logical, |entry| entry.logical())
             .ok()
-            .map(
-                |index| {
-                    self.mappings[index]
-                        .physical()
-                },
-            )
+            .map(|index| self.mappings[index].physical())
     }
 
     /// Returns the logical qubit associated with a physical qubit.
     #[must_use]
-    pub fn logical_for_physical(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Option<QubitId> {
+    pub fn logical_for_physical(&self, physical: PhysicalQubitId) -> Option<QubitId> {
         self.mappings
             .iter()
-            .find(
-                |entry| {
-                    entry.physical()
-                        == physical
-                },
-            )
-            .map(
-                QubitMappingRecord::logical,
-            )
+            .find(|entry| entry.physical() == physical)
+            .map(QubitMappingRecord::logical)
     }
 }
 
@@ -3164,16 +2508,9 @@ pub struct ProvenanceBuilder {
 impl ProvenanceBuilder {
     /// Creates a provenance builder.
     #[must_use]
-    pub const fn new(
-        id: ProvenanceId,
-        ir_version: IrVersion,
-    ) -> Self {
+    pub const fn new(id: ProvenanceId, ir_version: IrVersion) -> Self {
         Self {
-            provenance:
-                Provenance::new(
-                    id,
-                    ir_version,
-                ),
+            provenance: Provenance::new(id, ir_version),
         }
     }
 
@@ -3185,83 +2522,54 @@ impl ProvenanceBuilder {
         ir_version: IrVersion,
     ) -> Self {
         Self {
-            provenance:
-                Provenance::for_program(
-                    id,
-                    program_id,
-                    ir_version,
-                ),
+            provenance: Provenance::for_program(id, program_id, ir_version),
         }
     }
 
     /// Sets source.
     #[must_use]
-    pub fn source(
-        mut self,
-        source: SourceReference,
-    ) -> Self {
-        self.provenance.source =
-            Some(source);
+    pub fn source(mut self, source: SourceReference) -> Self {
+        self.provenance.source = Some(source);
 
         self
     }
 
     /// Sets primary tool.
     #[must_use]
-    pub fn tool(
-        mut self,
-        tool: ToolIdentity,
-    ) -> Self {
-        self.provenance.tool =
-            Some(tool);
+    pub fn tool(mut self, tool: ToolIdentity) -> Self {
+        self.provenance.tool = Some(tool);
 
         self
     }
 
     /// Sets noise model.
     #[must_use]
-    pub fn model(
-        mut self,
-        model: NoiseModelReference,
-    ) -> Self {
-        self.provenance.model =
-            Some(model);
+    pub fn model(mut self, model: NoiseModelReference) -> Self {
+        self.provenance.model = Some(model);
 
         self
     }
 
     /// Sets input artifact.
     #[must_use]
-    pub fn input_artifact(
-        mut self,
-        artifact: ContentReference,
-    ) -> Self {
-        self.provenance.input_artifact =
-            Some(artifact);
+    pub fn input_artifact(mut self, artifact: ContentReference) -> Self {
+        self.provenance.input_artifact = Some(artifact);
 
         self
     }
 
     /// Sets output artifact.
     #[must_use]
-    pub fn output_artifact(
-        mut self,
-        artifact: ContentReference,
-    ) -> Self {
-        self.provenance.output_artifact =
-            Some(artifact);
+    pub fn output_artifact(mut self, artifact: ContentReference) -> Self {
+        self.provenance.output_artifact = Some(artifact);
 
         self
     }
 
     /// Sets target.
     #[must_use]
-    pub fn target(
-        mut self,
-        target: TargetReference,
-    ) -> Self {
-        self.provenance.target =
-            Some(target);
+    pub fn target(mut self, target: TargetReference) -> Self {
+        self.provenance.target = Some(target);
 
         self
     }
@@ -3271,110 +2579,70 @@ impl ProvenanceBuilder {
         mut self,
         transformation: TransformationRecord,
     ) -> Result<Self, ProvenanceError> {
-        self.provenance
-            .add_transformation(
-                transformation,
-            )?;
+        self.provenance.add_transformation(transformation)?;
 
         Ok(self)
     }
 
     /// Adds calibration.
     #[must_use]
-    pub fn calibration(
-        mut self,
-        calibration: CalibrationReference,
-    ) -> Self {
-        self.provenance
-            .add_calibration(
-                calibration,
-            );
+    pub fn calibration(mut self, calibration: CalibrationReference) -> Self {
+        self.provenance.add_calibration(calibration);
 
         self
     }
 
     /// Adds characterization.
     #[must_use]
-    pub fn characterization(
-        mut self,
-        characterization: CharacterizationReference,
-    ) -> Self {
-        self.provenance
-            .add_characterization(
-                characterization,
-            );
+    pub fn characterization(mut self, characterization: CharacterizationReference) -> Self {
+        self.provenance.add_characterization(characterization);
 
         self
     }
 
     /// Adds qubit mapping.
-    pub fn mapping(
-        mut self,
-        mapping: QubitMappingRecord,
-    ) -> Result<Self, ProvenanceError> {
-        self.provenance
-            .add_mapping(mapping)?;
+    pub fn mapping(mut self, mapping: QubitMappingRecord) -> Result<Self, ProvenanceError> {
+        self.provenance.add_mapping(mapping)?;
 
         Ok(self)
     }
 
     /// Adds an IR operation identity.
     #[must_use]
-    pub fn operation(
-        mut self,
-        operation: OperationId,
-    ) -> Self {
-        self.provenance
-            .add_operation(operation);
+    pub fn operation(mut self, operation: OperationId) -> Self {
+        self.provenance.add_operation(operation);
 
         self
     }
 
     /// Sets deterministic context.
     #[must_use]
-    pub fn deterministic_context(
-        mut self,
-        context: DeterministicContext,
-    ) -> Self {
-        self.provenance
-            .deterministic_context =
-            Some(context);
+    pub fn deterministic_context(mut self, context: DeterministicContext) -> Self {
+        self.provenance.deterministic_context = Some(context);
 
         self
     }
 
     /// Sets observational execution reference.
     #[must_use]
-    pub fn execution(
-        mut self,
-        execution: ExecutionReference,
-    ) -> Self {
-        self.provenance.execution =
-            Some(execution);
+    pub fn execution(mut self, execution: ExecutionReference) -> Self {
+        self.provenance.execution = Some(execution);
 
         self
     }
 
     /// Sets creation timestamp.
     #[must_use]
-    pub fn created_at(
-        mut self,
-        timestamp: ProvenanceTimestamp,
-    ) -> Self {
-        self.provenance.created_at =
-            Some(timestamp);
+    pub fn created_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
+        self.provenance.created_at = Some(timestamp);
 
         self
     }
 
     /// Sets completion timestamp.
     #[must_use]
-    pub fn completed_at(
-        mut self,
-        timestamp: ProvenanceTimestamp,
-    ) -> Self {
-        self.provenance.completed_at =
-            Some(timestamp);
+    pub fn completed_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
+        self.provenance.completed_at = Some(timestamp);
 
         self
     }
@@ -3385,19 +2653,13 @@ impl ProvenanceBuilder {
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, ProvenanceError> {
-        self.provenance
-            .add_metadata(
-                key,
-                value,
-            )?;
+        self.provenance.add_metadata(key, value)?;
 
         Ok(self)
     }
 
     /// Builds and fully validates provenance.
-    pub fn build(
-        self,
-    ) -> Result<Provenance, ProvenanceError> {
+    pub fn build(self) -> Result<Provenance, ProvenanceError> {
         self.provenance.validate()?;
 
         Ok(self.provenance)
@@ -3413,16 +2675,9 @@ impl ProvenanceBuilder {
 /// This intentionally does not trim whitespace: normalization belongs to the
 /// owning schema/serialization layer and silently changing user-provided data
 /// here would make provenance lossy.
-fn validate_non_empty(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ProvenanceError> {
+fn validate_non_empty(field: &'static str, value: &str) -> Result<(), ProvenanceError> {
     if value.is_empty() {
-        return Err(
-            ProvenanceError::EmptyField {
-                field,
-            },
-        );
+        return Err(ProvenanceError::EmptyField { field });
     }
 
     Ok(())
@@ -3437,13 +2692,11 @@ pub fn validate_field_size(
     maximum_bytes: usize,
 ) -> Result<(), ProvenanceError> {
     if value.len() > maximum_bytes {
-        return Err(
-            ProvenanceError::FieldTooLarge {
-                field,
-                actual_bytes: value.len(),
-                maximum_bytes,
-            },
-        );
+        return Err(ProvenanceError::FieldTooLarge {
+            field,
+            actual_bytes: value.len(),
+            maximum_bytes,
+        });
     }
 
     Ok(())
@@ -3457,769 +2710,394 @@ pub fn validate_field_size(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::qubit::{
-        PhysicalQubitId,
-        QubitId,
-    };
+    use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
     fn provenance() -> Provenance {
-        Provenance::new(
-            ProvenanceId::new(1),
-            IrVersion::CURRENT,
-        )
+        Provenance::new(ProvenanceId::new(1), IrVersion::CURRENT)
     }
 
     #[test]
     fn digest_binary_hex_round_trip() {
-        let mut bytes =
-            [0u8; DIGEST_BYTES];
+        let mut bytes = [0u8; DIGEST_BYTES];
 
-        for (index, byte)
-            in bytes.iter_mut().enumerate()
-        {
+        for (index, byte) in bytes.iter_mut().enumerate() {
             *byte = index as u8;
         }
 
-        let digest =
-            ProvenanceDigest::from_bytes(
-                bytes,
-            );
+        let digest = ProvenanceDigest::from_bytes(bytes);
 
-        let encoded =
-            digest.to_hex();
+        let encoded = digest.to_hex();
 
-        let decoded =
-            ProvenanceDigest::from_hex(
-                &encoded,
-            )
-            .expect(
-                "valid digest must decode",
-            );
+        let decoded = ProvenanceDigest::from_hex(&encoded).expect("valid digest must decode");
 
-        assert_eq!(
-            digest,
-            decoded
-        );
+        assert_eq!(digest, decoded);
     }
 
     #[test]
     fn digest_accepts_uppercase_hex() {
-        let digest =
-            ProvenanceDigest::from_hex(
-                &"AB".repeat(DIGEST_BYTES),
-            )
-            .expect(
-                "uppercase hexadecimal is valid",
-            );
+        let digest = ProvenanceDigest::from_hex(&"AB".repeat(DIGEST_BYTES))
+            .expect("uppercase hexadecimal is valid");
 
-        assert_eq!(
-            digest.as_bytes()[0],
-            0xab
-        );
+        assert_eq!(digest.as_bytes()[0], 0xab);
     }
 
     #[test]
     fn digest_rejects_wrong_length() {
-        let result =
-            ProvenanceDigest::from_hex(
-                "00",
-            );
+        let result = ProvenanceDigest::from_hex("00");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn digest_rejects_non_hexadecimal_input() {
-        let mut value =
-            "00".repeat(DIGEST_BYTES);
+        let mut value = "00".repeat(DIGEST_BYTES);
 
-        value.replace_range(
-            0..1,
-            "g",
-        );
+        value.replace_range(0..1, "g");
 
-        assert!(
-            matches!(
-                ProvenanceDigest::from_hex(
-                    &value
-                ),
-                Err(
-                    ProvenanceError::InvalidDigestCharacter {
-                        position: 0
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            ProvenanceDigest::from_hex(&value),
+            Err(ProvenanceError::InvalidDigestCharacter { position: 0 })
+        ));
     }
 
     #[test]
     fn artifact_requires_name() {
-        assert!(
-            ArtifactReference::new(
-                ArtifactKind::NoiseModel,
-                "",
-            )
-            .is_err()
-        );
+        assert!(ArtifactReference::new(ArtifactKind::NoiseModel, "",).is_err());
     }
 
     #[test]
     fn source_requires_name() {
-        assert!(
-            SourceReference::new("")
-                .is_err()
-        );
+        assert!(SourceReference::new("").is_err());
     }
 
     #[test]
     fn tool_requires_name_and_version() {
-        assert!(
-            ToolIdentity::new(
-                "",
-                "1.0.0",
-            )
-            .is_err()
-        );
+        assert!(ToolIdentity::new("", "1.0.0",).is_err());
 
-        assert!(
-            ToolIdentity::new(
-                "zamani",
-                "",
-            )
-            .is_err()
-        );
+        assert!(ToolIdentity::new("zamani", "",).is_err());
     }
 
     #[test]
     fn noise_model_requires_name() {
-        assert!(
-            NoiseModelReference::new(
-                "",
-            )
-            .is_err()
-        );
+        assert!(NoiseModelReference::new("",).is_err());
     }
 
     #[test]
     fn target_requires_name() {
-        assert!(
-            TargetReference::new("")
-                .is_err()
-        );
+        assert!(TargetReference::new("").is_err());
     }
 
     #[test]
     fn characterization_requires_name() {
-        assert!(
-            CharacterizationReference::new(
-                "",
-            )
-            .is_err()
-        );
+        assert!(CharacterizationReference::new("",).is_err());
     }
 
     #[test]
     fn transformations_are_strictly_ordered() {
-        let mut record =
-            provenance();
+        let mut record = provenance();
 
         record
             .add_transformation(
-                TransformationRecord::new(
-                    1,
-                    TransformationKind::Construction,
-                    "construct",
-                )
-                .expect(
-                    "valid transformation",
-                ),
+                TransformationRecord::new(1, TransformationKind::Construction, "construct")
+                    .expect("valid transformation"),
             )
-            .expect(
-                "first transformation",
-            );
+            .expect("first transformation");
 
         record
             .add_transformation(
-                TransformationRecord::new(
-                    2,
-                    TransformationKind::CalibrationUpdate,
-                    "calibrate",
-                )
-                .expect(
-                    "valid transformation",
-                ),
+                TransformationRecord::new(2, TransformationKind::CalibrationUpdate, "calibrate")
+                    .expect("valid transformation"),
             )
-            .expect(
-                "second transformation",
-            );
+            .expect("second transformation");
 
-        assert_eq!(
-            record.transformation_count(),
-            2
-        );
+        assert_eq!(record.transformation_count(), 2);
 
-        assert!(
-            record.validate().is_ok()
-        );
+        assert!(record.validate().is_ok());
     }
 
     #[test]
     fn duplicate_transformation_sequence_is_rejected() {
-        let mut record =
-            provenance();
+        let mut record = provenance();
 
         record
             .add_transformation(
-                TransformationRecord::new(
-                    1,
-                    TransformationKind::Construction,
-                    "construct",
-                )
-                .expect(
-                    "valid transformation",
-                ),
+                TransformationRecord::new(1, TransformationKind::Construction, "construct")
+                    .expect("valid transformation"),
             )
-            .expect(
-                "first transformation",
-            );
+            .expect("first transformation");
 
-        assert!(
-            record
-                .add_transformation(
-                    TransformationRecord::new(
-                        1,
-                        TransformationKind::Sampling,
-                        "sample",
-                    )
-                    .expect(
-                        "valid transformation",
-                    ),
-                )
-                .is_err()
-        );
+        assert!(record
+            .add_transformation(
+                TransformationRecord::new(1, TransformationKind::Sampling, "sample",)
+                    .expect("valid transformation",),
+            )
+            .is_err());
     }
 
     #[test]
     fn canonical_qubit_types_are_used() {
-        let mapping =
-            QubitMappingRecord::new(
-                QubitId::new(4),
-                PhysicalQubitId::new(17),
-            );
+        let mapping = QubitMappingRecord::new(QubitId::new(4), PhysicalQubitId::new(17));
 
-        assert_eq!(
-            mapping.logical().index(),
-            4
-        );
+        assert_eq!(mapping.logical().index(), 4);
 
-        assert_eq!(
-            mapping.physical().index(),
-            17
-        );
+        assert_eq!(mapping.physical().index(), 17);
     }
 
     #[test]
     fn mappings_are_unique() {
-        let mut record =
-            provenance();
+        let mut record = provenance();
 
         record
-            .add_mapping(
-                QubitMappingRecord::new(
-                    QubitId::new(0),
-                    PhysicalQubitId::new(1),
-                ),
-            )
+            .add_mapping(QubitMappingRecord::new(
+                QubitId::new(0),
+                PhysicalQubitId::new(1),
+            ))
             .expect("first mapping");
 
-        assert!(
-            record
-                .add_mapping(
-                    QubitMappingRecord::new(
-                        QubitId::new(0),
-                        PhysicalQubitId::new(2),
-                    ),
-                )
-                .is_err()
-        );
+        assert!(record
+            .add_mapping(QubitMappingRecord::new(
+                QubitId::new(0),
+                PhysicalQubitId::new(2),
+            ),)
+            .is_err());
 
-        assert!(
-            record
-                .add_mapping(
-                    QubitMappingRecord::new(
-                        QubitId::new(1),
-                        PhysicalQubitId::new(1),
-                    ),
-                )
-                .is_err()
-        );
+        assert!(record
+            .add_mapping(QubitMappingRecord::new(
+                QubitId::new(1),
+                PhysicalQubitId::new(1),
+            ),)
+            .is_err());
     }
 
     #[test]
     fn identical_mapping_is_idempotent() {
-        let mut record =
-            provenance();
+        let mut record = provenance();
 
-        let mapping =
-            QubitMappingRecord::new(
-                QubitId::new(0),
-                PhysicalQubitId::new(1),
-            );
+        let mapping = QubitMappingRecord::new(QubitId::new(0), PhysicalQubitId::new(1));
+
+        record.add_mapping(mapping).expect("first mapping");
 
         record
             .add_mapping(mapping)
-            .expect("first mapping");
+            .expect("identical mapping is harmless");
 
-        record
-            .add_mapping(mapping)
-            .expect(
-                "identical mapping is harmless",
-            );
-
-        assert_eq!(
-            record.mapping_count(),
-            1
-        );
+        assert_eq!(record.mapping_count(), 1);
     }
 
     #[test]
     fn operation_ids_are_sorted_and_unique() {
-        let mut record =
-            provenance();
+        let mut record = provenance();
 
-        record.add_operation(
-            OperationId::new(9),
-        );
+        record.add_operation(OperationId::new(9));
 
-        record.add_operation(
-            OperationId::new(2),
-        );
+        record.add_operation(OperationId::new(2));
 
-        record.add_operation(
-            OperationId::new(9),
-        );
+        record.add_operation(OperationId::new(9));
 
         assert_eq!(
             record.operations(),
-            &[
-                OperationId::new(2),
-                OperationId::new(9),
-            ]
+            &[OperationId::new(2), OperationId::new(9),]
         );
     }
 
     #[test]
     fn deterministic_context_sorts_calibrations() {
-        let mut context =
-            DeterministicContext::new(
-                1234,
-            );
+        let mut context = DeterministicContext::new(1234);
 
-        context.add_calibration(
-            CalibrationId::new(9),
-        );
+        context.add_calibration(CalibrationId::new(9));
 
-        context.add_calibration(
-            CalibrationId::new(2),
-        );
+        context.add_calibration(CalibrationId::new(2));
 
-        context.add_calibration(
-            CalibrationId::new(9),
-        );
+        context.add_calibration(CalibrationId::new(9));
 
         assert_eq!(
             context.calibration_ids(),
-            &[
-                CalibrationId::new(2),
-                CalibrationId::new(9),
-            ]
+            &[CalibrationId::new(2), CalibrationId::new(9),]
         );
     }
 
     #[test]
     fn metadata_is_deterministically_ordered() {
-        let mut metadata =
-            ProvenanceMetadata::new();
+        let mut metadata = ProvenanceMetadata::new();
 
-        metadata
-            .insert("z", "last")
-            .expect("metadata");
+        metadata.insert("z", "last").expect("metadata");
 
-        metadata
-            .insert("a", "first")
-            .expect("metadata");
+        metadata.insert("a", "first").expect("metadata");
 
-        let values: Vec<_> =
-            metadata.iter().collect();
+        let values: Vec<_> = metadata.iter().collect();
 
-        assert_eq!(
-            values,
-            vec![
-                ("a", "first"),
-                ("z", "last"),
-            ]
-        );
+        assert_eq!(values, vec![("a", "first"), ("z", "last"),]);
     }
 
     #[test]
     fn metadata_replaces_existing_key() {
-        let mut metadata =
-            ProvenanceMetadata::new();
+        let mut metadata = ProvenanceMetadata::new();
 
-        metadata
-            .insert("key", "old")
-            .expect("metadata");
+        metadata.insert("key", "old").expect("metadata");
 
-        metadata
-            .insert("key", "new")
-            .expect("metadata");
+        metadata.insert("key", "new").expect("metadata");
 
-        assert_eq!(
-            metadata.get("key"),
-            Some("new"),
-        );
+        assert_eq!(metadata.get("key"), Some("new"),);
 
-        assert_eq!(
-            metadata.len(),
-            1,
-        );
+        assert_eq!(metadata.len(), 1,);
     }
 
     #[test]
     fn deterministic_provenance_contains_no_observations() {
-        let record =
-            provenance();
+        let record = provenance();
 
-        assert!(
-            record.is_deterministic()
-        );
+        assert!(record.is_deterministic());
 
-        assert!(
-            !record
-                .contains_observational_data()
-        );
+        assert!(!record.contains_observational_data());
     }
 
     #[test]
     fn deterministic_context_is_not_observational() {
-        let record =
-            provenance()
-                .with_deterministic_context(
-                    DeterministicContext::new(
-                        42,
-                    ),
-                );
+        let record = provenance().with_deterministic_context(DeterministicContext::new(42));
 
-        assert!(
-            record.is_deterministic()
-        );
+        assert!(record.is_deterministic());
 
-        assert!(
-            record
-                .has_deterministic_context()
-        );
+        assert!(record.has_deterministic_context());
     }
 
     #[test]
     fn timestamps_make_provenance_observational() {
-        let timestamp =
-            ProvenanceTimestamp::new(
-                100,
-                0,
-            )
-            .expect(
-                "valid timestamp",
-            );
+        let timestamp = ProvenanceTimestamp::new(100, 0).expect("valid timestamp");
 
-        let record =
-            provenance()
-                .with_created_at(
-                    timestamp,
-                );
+        let record = provenance().with_created_at(timestamp);
 
-        assert!(
-            !record.is_deterministic()
-        );
+        assert!(!record.is_deterministic());
 
-        assert!(
-            record
-                .contains_observational_data()
-        );
+        assert!(record.contains_observational_data());
     }
 
     #[test]
     fn timestamp_order_is_validated() {
-        let created =
-            ProvenanceTimestamp::new(
-                20,
-                0,
-            )
-            .expect(
-                "timestamp",
-            );
+        let created = ProvenanceTimestamp::new(20, 0).expect("timestamp");
 
-        let completed =
-            ProvenanceTimestamp::new(
-                10,
-                0,
-            )
-            .expect(
-                "timestamp",
-            );
+        let completed = ProvenanceTimestamp::new(10, 0).expect("timestamp");
 
-        let record =
-            provenance()
-                .with_created_at(
-                    created,
-                )
-                .with_completed_at(
-                    completed,
-                );
+        let record = provenance()
+            .with_created_at(created)
+            .with_completed_at(completed);
 
-        assert!(
-            record.validate().is_err()
-        );
+        assert!(record.validate().is_err());
     }
 
     #[test]
     fn invalid_nanoseconds_are_rejected() {
-        assert!(
-            ProvenanceTimestamp::new(
-                0,
-                1_000_000_000,
-            )
-            .is_err()
-        );
+        assert!(ProvenanceTimestamp::new(0, 1_000_000_000,).is_err());
     }
 
     #[test]
     fn mapping_lookup_is_available() {
-        let mut record =
-            provenance();
+        let mut record = provenance();
 
         record
-            .add_mapping(
-                QubitMappingRecord::new(
-                    QubitId::new(7),
-                    PhysicalQubitId::new(21),
-                ),
-            )
+            .add_mapping(QubitMappingRecord::new(
+                QubitId::new(7),
+                PhysicalQubitId::new(21),
+            ))
             .expect("mapping");
 
         assert_eq!(
-            record.physical_for_logical(
-                QubitId::new(7),
-            ),
-            Some(
-                PhysicalQubitId::new(21)
-            )
+            record.physical_for_logical(QubitId::new(7),),
+            Some(PhysicalQubitId::new(21))
         );
 
         assert_eq!(
-            record.logical_for_physical(
-                PhysicalQubitId::new(21),
-            ),
+            record.logical_for_physical(PhysicalQubitId::new(21),),
             Some(QubitId::new(7))
         );
     }
 
     #[test]
     fn operation_lookup_is_available() {
-        let mut record =
-            provenance();
+        let mut record = provenance();
 
-        record.add_operation(
-            OperationId::new(42),
-        );
+        record.add_operation(OperationId::new(42));
 
-        assert!(
-            record.contains_operation(
-                OperationId::new(42)
-            )
-        );
+        assert!(record.contains_operation(OperationId::new(42)));
 
-        assert!(
-            !record.contains_operation(
-                OperationId::new(43)
-            )
-        );
+        assert!(!record.contains_operation(OperationId::new(43)));
     }
 
     #[test]
     fn field_size_is_explicit_policy() {
-        assert!(
-            validate_field_size(
-                "test",
-                "abcd",
-                4,
-            )
-            .is_ok()
-        );
+        assert!(validate_field_size("test", "abcd", 4,).is_ok());
 
-        assert!(
-            validate_field_size(
-                "test",
-                "abcde",
-                4,
-            )
-            .is_err()
-        );
+        assert!(validate_field_size("test", "abcde", 4,).is_err());
     }
 
     #[test]
     fn invalid_characterization_artifact_kind_is_rejected() {
-        let mut reference =
-            CharacterizationReference::new(
-                "rb",
-            )
-            .expect(
-                "characterization",
-            );
+        let mut reference = CharacterizationReference::new("rb").expect("characterization");
 
         let artifact =
-            ArtifactReference::new(
-                ArtifactKind::NoiseModel,
-                "wrong-kind",
-            )
-            .expect("artifact");
+            ArtifactReference::new(ArtifactKind::NoiseModel, "wrong-kind").expect("artifact");
 
-        assert!(
-            reference
-                .set_artifact(artifact)
-                .is_err()
-        );
+        assert!(reference.set_artifact(artifact).is_err());
     }
 
     #[test]
     fn invalid_noise_model_artifact_kind_is_rejected() {
-        let mut reference =
-            NoiseModelReference::new(
-                "model",
-            )
-            .expect("model");
+        let mut reference = NoiseModelReference::new("model").expect("model");
 
         let artifact =
-            ArtifactReference::new(
-                ArtifactKind::Calibration,
-                "wrong-kind",
-            )
-            .expect("artifact");
+            ArtifactReference::new(ArtifactKind::Calibration, "wrong-kind").expect("artifact");
 
-        assert!(
-            reference
-                .set_artifact(artifact)
-                .is_err()
-        );
+        assert!(reference.set_artifact(artifact).is_err());
     }
 
     #[test]
     fn builder_produces_valid_provenance() {
-        let tool =
-            ToolIdentity::new(
-                "zamani-zqn",
-                "1.0.0",
-            )
-            .expect("tool");
+        let tool = ToolIdentity::new("zamani-zqn", "1.0.0").expect("tool");
 
-        let source =
-            SourceReference::new(
-                "program.zm",
-            )
-            .expect("source");
+        let source = SourceReference::new("program.zm").expect("source");
 
-        let model =
-            NoiseModelReference::new(
-                "example-noise-model",
-            )
-            .expect("model");
+        let model = NoiseModelReference::new("example-noise-model").expect("model");
 
-        let target =
-            TargetReference::new(
-                "abstract-target",
-            )
-            .expect("target");
+        let target = TargetReference::new("abstract-target").expect("target");
 
-        let result =
-            ProvenanceBuilder::for_program(
-                ProvenanceId::new(10),
-                ProgramId::new(20),
-                IrVersion::CURRENT,
-            )
-            .source(source)
-            .tool(tool)
-            .model(model)
-            .target(target)
-            .operation(
-                OperationId::new(1),
-            )
-            .deterministic_context(
-                DeterministicContext::new(
-                    123,
-                ),
-            )
-            .metadata(
-                "purpose",
-                "production",
-            )
-            .expect("metadata")
-            .build()
-            .expect(
-                "valid provenance",
-            );
+        let result = ProvenanceBuilder::for_program(
+            ProvenanceId::new(10),
+            ProgramId::new(20),
+            IrVersion::CURRENT,
+        )
+        .source(source)
+        .tool(tool)
+        .model(model)
+        .target(target)
+        .operation(OperationId::new(1))
+        .deterministic_context(DeterministicContext::new(123))
+        .metadata("purpose", "production")
+        .expect("metadata")
+        .build()
+        .expect("valid provenance");
 
-        assert_eq!(
-            result.program_id(),
-            Some(
-                ProgramId::new(20)
-            )
-        );
+        assert_eq!(result.program_id(), Some(ProgramId::new(20)));
 
-        assert_eq!(
-            result.operation_count(),
-            1
-        );
+        assert_eq!(result.operation_count(), 1);
 
-        assert_eq!(
-            result.metadata().get(
-                "purpose",
-            ),
-            Some("production")
-        );
+        assert_eq!(result.metadata().get("purpose",), Some("production"));
 
-        assert!(
-            result.is_deterministic()
-        );
+        assert!(result.is_deterministic());
     }
 
     #[test]
     fn program_identity_uses_canonical_ir_identity() {
         let result =
-            Provenance::for_program(
-                ProvenanceId::new(1),
-                ProgramId::new(2),
-                IrVersion::CURRENT,
-            );
+            Provenance::for_program(ProvenanceId::new(1), ProgramId::new(2), IrVersion::CURRENT);
 
-        assert_eq!(
-            result.program_id(),
-            Some(
-                ProgramId::new(2)
-            )
-        );
+        assert_eq!(result.program_id(), Some(ProgramId::new(2)));
     }
 
     #[test]
     fn current_schema_is_supported() {
-        let record =
-            provenance();
+        let record = provenance();
 
-        assert_eq!(
-            record.schema_version(),
-            ZQN_PROVENANCE_SCHEMA_VERSION
-        );
+        assert_eq!(record.schema_version(), ZQN_PROVENANCE_SCHEMA_VERSION);
 
-        assert!(
-            record.validate().is_ok()
-        );
+        assert!(record.validate().is_ok());
     }
 }

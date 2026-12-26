@@ -508,10 +508,7 @@ pub enum ReturnStatementValidationError {
 }
 
 impl fmt::Display for ReturnStatementValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidNodeKind { actual } => {
                 write!(
@@ -521,9 +518,7 @@ impl fmt::Display for ReturnStatementValidationError {
             }
 
             Self::SelfReference => {
-                formatter.write_str(
-                    "return statement value references the return statement itself",
-                )
+                formatter.write_str("return statement value references the return statement itself")
             }
         }
     }
@@ -539,10 +534,7 @@ impl ReturnStatement {
     /// The caller is responsible for ensuring that `node` is intended to
     /// represent `CoreNodeKind::ReturnStatement`.
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        value: Option<NodeId>,
-    ) -> Self {
+    pub fn from_node(node: Node, value: Option<NodeId>) -> Self {
         Self { node, value }
     }
 
@@ -551,12 +543,7 @@ impl ReturnStatement {
     /// The supplied `id` is used unchanged. ID allocation belongs to the
     /// enclosing parser/builder/AST graph.
     #[must_use]
-    pub fn new(
-        id: NodeId,
-        span: Span,
-        metadata: NodeMetadata,
-        value: Option<NodeId>,
-    ) -> Self {
+    pub fn new(id: NodeId, span: Span, metadata: NodeMetadata, value: Option<NodeId>) -> Self {
         let node = Node::new(
             id,
             NodeKind::core(CoreNodeKind::ReturnStatement),
@@ -569,17 +556,8 @@ impl ReturnStatement {
 
     /// Constructs a return statement with default source metadata.
     #[must_use]
-    pub fn without_metadata(
-        id: NodeId,
-        span: Span,
-        value: Option<NodeId>,
-    ) -> Self {
-        Self::new(
-            id,
-            span,
-            NodeMetadata::default(),
-            value,
-        )
+    pub fn without_metadata(id: NodeId, span: Span, value: Option<NodeId>) -> Self {
+        Self::new(id, span, NodeMetadata::default(), value)
     }
 
     /// Returns the optional returned expression.
@@ -591,10 +569,7 @@ impl ReturnStatement {
     /// Replaces the optional returned expression.
     ///
     /// Passing `None` represents a bare `return;`.
-    pub fn set_value(
-        &mut self,
-        value: Option<NodeId>,
-    ) {
+    pub fn set_value(&mut self, value: Option<NodeId>) {
         self.value = value;
     }
 
@@ -661,24 +636,17 @@ impl ReturnStatement {
     /// This function deliberately does not inspect the owning AST graph.
     /// Graph existence and node-category checks belong to the AST validation
     /// subsystem.
-    pub fn validate_structure(
-        &self,
-    ) -> Result<(), ReturnStatementValidationError> {
-        let expected =
-            NodeKind::core(CoreNodeKind::ReturnStatement);
+    pub fn validate_structure(&self) -> Result<(), ReturnStatementValidationError> {
+        let expected = NodeKind::core(CoreNodeKind::ReturnStatement);
 
         if self.node.kind() != &expected {
-            return Err(
-                ReturnStatementValidationError::InvalidNodeKind {
-                    actual: self.node.kind_owned(),
-                },
-            );
+            return Err(ReturnStatementValidationError::InvalidNodeKind {
+                actual: self.node.kind_owned(),
+            });
         }
 
         if self.value == Some(self.node.id()) {
-            return Err(
-                ReturnStatementValidationError::SelfReference,
-            );
+            return Err(ReturnStatementValidationError::SelfReference);
         }
 
         Ok(())
@@ -723,11 +691,7 @@ mod tests {
 
     #[test]
     fn constructs_bare_return() {
-        let statement = ReturnStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            None,
-        );
+        let statement = ReturnStatement::without_metadata(node_id(1), Span::default(), None);
 
         assert_eq!(statement.value(), None);
         assert!(statement.is_bare());
@@ -738,11 +702,8 @@ mod tests {
 
     #[test]
     fn constructs_return_with_value() {
-        let statement = ReturnStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            Some(node_id(2)),
-        );
+        let statement =
+            ReturnStatement::without_metadata(node_id(1), Span::default(), Some(node_id(2)));
 
         assert_eq!(statement.value(), Some(node_id(2)));
         assert!(!statement.is_bare());
@@ -753,11 +714,7 @@ mod tests {
 
     #[test]
     fn uses_return_statement_node_kind() {
-        let statement = ReturnStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            None,
-        );
+        let statement = ReturnStatement::without_metadata(node_id(1), Span::default(), None);
 
         assert_eq!(
             statement.kind(),
@@ -767,22 +724,15 @@ mod tests {
 
     #[test]
     fn preserves_node_identity() {
-        let statement = ReturnStatement::without_metadata(
-            node_id(42),
-            Span::default(),
-            None,
-        );
+        let statement = ReturnStatement::without_metadata(node_id(42), Span::default(), None);
 
         assert_eq!(statement.id(), node_id(42));
     }
 
     #[test]
     fn setter_supports_bare_return() {
-        let mut statement = ReturnStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            Some(node_id(2)),
-        );
+        let mut statement =
+            ReturnStatement::without_metadata(node_id(1), Span::default(), Some(node_id(2)));
 
         statement.set_value(None);
 
@@ -792,11 +742,7 @@ mod tests {
 
     #[test]
     fn setter_supports_return_value() {
-        let mut statement = ReturnStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            None,
-        );
+        let mut statement = ReturnStatement::without_metadata(node_id(1), Span::default(), None);
 
         statement.set_value(Some(node_id(9)));
 
@@ -806,11 +752,8 @@ mod tests {
 
     #[test]
     fn rejects_self_reference() {
-        let statement = ReturnStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            Some(node_id(1)),
-        );
+        let statement =
+            ReturnStatement::without_metadata(node_id(1), Span::default(), Some(node_id(1)));
 
         assert_eq!(
             statement.validate_structure(),
@@ -820,11 +763,7 @@ mod tests {
 
     #[test]
     fn validates_correct_node_kind() {
-        let statement = ReturnStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            None,
-        );
+        let statement = ReturnStatement::without_metadata(node_id(1), Span::default(), None);
 
         assert_eq!(statement.validate_structure(), Ok(()));
     }
@@ -836,27 +775,18 @@ mod tests {
             RETURN_STATEMENT_SCHEMA_VERSION
         );
 
-        assert_eq!(
-            ReturnStatement::kind_name(),
-            "zamani:return-statement"
-        );
+        assert_eq!(ReturnStatement::kind_name(), "zamani:return-statement");
     }
 
     #[test]
     fn serialization_round_trip_preserves_structure() {
-        let statement = ReturnStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            Some(node_id(2)),
-        );
+        let statement =
+            ReturnStatement::without_metadata(node_id(1), Span::default(), Some(node_id(2)));
 
-        let encoded =
-            serde_json::to_string(&statement)
-                .expect("return statement should serialize");
+        let encoded = serde_json::to_string(&statement).expect("return statement should serialize");
 
         let decoded: ReturnStatement =
-            serde_json::from_str(&encoded)
-                .expect("return statement should deserialize");
+            serde_json::from_str(&encoded).expect("return statement should deserialize");
 
         assert_eq!(decoded, statement);
         assert_eq!(decoded.child_node_ids(), vec![node_id(2)]);

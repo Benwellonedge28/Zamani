@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -116,13 +115,9 @@ use core::str::FromStr;
 
 pub use crate::frontend::ast::node::node_id::NodeId as HdlAstNodeId;
 pub use crate::frontend::semantic::model::ids::{
-    ModuleId as HdlModuleId,
-    SemanticId as HdlDesignId,
-    SemanticIdAllocationError as HdlIdAllocationError,
-    SemanticIdAllocator,
-    SemanticIdParseError as HdlIdParseError,
-    SemanticIdValue,
-    SymbolId as HdlDeclarationId,
+    ModuleId as HdlModuleId, SemanticId as HdlDesignId,
+    SemanticIdAllocationError as HdlIdAllocationError, SemanticIdAllocator,
+    SemanticIdParseError as HdlIdParseError, SemanticIdValue, SymbolId as HdlDeclarationId,
 };
 
 /// The first valid numeric identity in the HDL-owned identity namespaces.
@@ -233,10 +228,7 @@ define_hdl_id!(
     "Identity of one instance of an HDL module or component."
 );
 
-define_hdl_id!(
-    HdlClockDomainId,
-    "Identity of a logical HDL clock domain."
-);
+define_hdl_id!(HdlClockDomainId, "Identity of a logical HDL clock domain.");
 
 define_hdl_id!(
     HdlLibraryId,
@@ -365,10 +357,19 @@ mod tests {
         let mut first = instance_id_allocator();
         let mut second = instance_id_allocator();
 
-        assert_eq!(first.allocate().expect("first ID"), HdlInstanceId::new(1).unwrap());
-        assert_eq!(first.allocate().expect("second ID"), HdlInstanceId::new(2).unwrap());
+        assert_eq!(
+            first.allocate().expect("first ID"),
+            HdlInstanceId::new(1).unwrap()
+        );
+        assert_eq!(
+            first.allocate().expect("second ID"),
+            HdlInstanceId::new(2).unwrap()
+        );
 
-        assert_eq!(second.allocate().expect("same allocation order"), HdlInstanceId::new(1).unwrap());
+        assert_eq!(
+            second.allocate().expect("same allocation order"),
+            HdlInstanceId::new(1).unwrap()
+        );
         assert_eq!(first.allocated_count(), 2);
         assert_eq!(second.allocated_count(), 1);
     }

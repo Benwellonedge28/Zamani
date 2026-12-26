@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Parser-side operator classification for Zamani.
@@ -62,8 +61,7 @@
 
 use crate::frontend::lexer::token_kind::TokenKind;
 use crate::frontend::parser::precedence::{
-    Associativity, BindingPower, OperatorFixity, OperatorSpec, PrecedenceLevel,
-    PrecedenceTable,
+    Associativity, BindingPower, OperatorFixity, OperatorSpec, PrecedenceLevel, PrecedenceTable,
 };
 
 /// The syntactic roles that a token can occupy.
@@ -86,11 +84,7 @@ impl<'a> OperatorCandidates<'a> {
     /// Exact spelling-specific definitions take precedence over fallback
     /// definitions according to `PrecedenceTable::lookup`.
     #[must_use]
-    pub fn new(
-        kind: TokenKind,
-        spelling: &str,
-        table: &'a PrecedenceTable,
-    ) -> Self {
+    pub fn new(kind: TokenKind, spelling: &str, table: &'a PrecedenceTable) -> Self {
         Self {
             prefix: table.lookup(kind, OperatorFixity::Prefix, spelling),
             infix: table.lookup(kind, OperatorFixity::Infix, spelling),
@@ -219,8 +213,7 @@ pub fn postfix_binding_power(spec: &OperatorSpec) -> Option<u16> {
 /// second hard-coded list of assignment token kinds.
 #[must_use]
 pub fn is_assignment(spec: &OperatorSpec) -> bool {
-    spec.fixity() == OperatorFixity::Infix
-        && spec.precedence() == PrecedenceLevel::Assignment
+    spec.fixity() == OperatorFixity::Infix && spec.precedence() == PrecedenceLevel::Assignment
 }
 
 /// Returns whether a registered infix definition forbids unparenthesized
@@ -230,8 +223,7 @@ pub fn is_assignment(spec: &OperatorSpec) -> bool {
 /// parsing a complete expression.
 #[must_use]
 pub fn is_non_associative(spec: &OperatorSpec) -> bool {
-    spec.fixity() == OperatorFixity::Infix
-        && spec.associativity() == Associativity::NonAssociative
+    spec.fixity() == OperatorFixity::Infix && spec.associativity() == Associativity::NonAssociative
 }
 
 /// Returns the active standard operator-precedence table.
@@ -260,10 +252,7 @@ mod tests {
 
         let prefix = roles.prefix().expect("prefix plus must be registered");
         assert_eq!(prefix.precedence(), PrecedenceLevel::Prefix);
-        assert_eq!(
-            prefix.associativity(),
-            Associativity::Right
-        );
+        assert_eq!(prefix.associativity(), Associativity::Right);
 
         let infix = roles.infix().expect("infix plus must be registered");
         assert_eq!(infix.precedence(), PrecedenceLevel::Additive);
@@ -273,19 +262,14 @@ mod tests {
     #[test]
     fn assignment_is_right_associative() {
         let table = PrecedenceTable::standard();
-        let spec = lookup_operator(
-            TokenKind::Assign,
-            "=",
-            OperatorFixity::Infix,
-            &table,
-        )
-        .expect("assignment must be registered");
+        let spec = lookup_operator(TokenKind::Assign, "=", OperatorFixity::Infix, &table)
+            .expect("assignment must be registered");
 
         assert!(is_assignment(spec));
         assert_eq!(spec.associativity(), Associativity::Right);
 
-        let powers = operator_binding_power(spec)
-            .expect("infix assignment must have binding powers");
+        let powers =
+            operator_binding_power(spec).expect("infix assignment must have binding powers");
         assert_eq!(powers.left(), powers.right());
     }
 
@@ -293,24 +277,13 @@ mod tests {
     fn arithmetic_binding_powers_follow_precedence_order() {
         let table = PrecedenceTable::standard();
 
-        let additive = lookup_operator(
-            TokenKind::Plus,
-            "+",
-            OperatorFixity::Infix,
-            &table,
-        )
-        .expect("addition must be registered");
+        let additive = lookup_operator(TokenKind::Plus, "+", OperatorFixity::Infix, &table)
+            .expect("addition must be registered");
 
-        let multiplicative = lookup_operator(
-            TokenKind::Star,
-            "*",
-            OperatorFixity::Infix,
-            &table,
-        )
-        .expect("multiplication must be registered");
+        let multiplicative = lookup_operator(TokenKind::Star, "*", OperatorFixity::Infix, &table)
+            .expect("multiplication must be registered");
 
-        let additive_power =
-            operator_binding_power(additive).expect("infix binding power");
+        let additive_power = operator_binding_power(additive).expect("infix binding power");
         let multiplicative_power =
             operator_binding_power(multiplicative).expect("infix binding power");
 
@@ -330,13 +303,8 @@ mod tests {
             (TokenKind::GreaterThan, ">"),
             (TokenKind::GreaterThanOrEqual, ">="),
         ] {
-            let spec = lookup_operator(
-                kind,
-                spelling,
-                OperatorFixity::Infix,
-                &table,
-            )
-            .expect("comparison must be registered");
+            let spec = lookup_operator(kind, spelling, OperatorFixity::Infix, &table)
+                .expect("comparison must be registered");
 
             assert!(is_non_associative(spec), "{spelling}");
         }
@@ -346,17 +314,9 @@ mod tests {
     fn ranges_are_non_associative() {
         let table = PrecedenceTable::standard();
 
-        for (kind, spelling) in [
-            (TokenKind::Range, ".."),
-            (TokenKind::RangeInclusive, "..="),
-        ] {
-            let spec = lookup_operator(
-                kind,
-                spelling,
-                OperatorFixity::Infix,
-                &table,
-            )
-            .expect("range operator must be registered");
+        for (kind, spelling) in [(TokenKind::Range, ".."), (TokenKind::RangeInclusive, "..=")] {
+            let spec = lookup_operator(kind, spelling, OperatorFixity::Infix, &table)
+                .expect("range operator must be registered");
 
             assert!(is_non_associative(spec));
             assert_eq!(spec.precedence(), PrecedenceLevel::Range);
@@ -380,8 +340,7 @@ mod tests {
     fn unknown_role_is_not_guessed_from_spelling() {
         let table = PrecedenceTable::standard();
 
-        let roles =
-            OperatorCandidates::new(TokenKind::Identifier, "custom_op", &table);
+        let roles = OperatorCandidates::new(TokenKind::Identifier, "custom_op", &table);
 
         assert!(!roles.has_any_role());
     }
@@ -392,12 +351,7 @@ mod tests {
         // reject tokens based on their lexical category.
         let table = PrecedenceTable::standard();
 
-        let spec = lookup_operator(
-            TokenKind::Question,
-            "?",
-            OperatorFixity::Ternary,
-            &table,
-        );
+        let spec = lookup_operator(TokenKind::Question, "?", OperatorFixity::Ternary, &table);
 
         assert!(spec.is_some());
     }

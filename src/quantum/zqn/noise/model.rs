@@ -410,20 +410,11 @@ use core::fmt;
 
 use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
-use crate::quantum::zqn::core::ids::{
-    ChannelId,
-    FaultId,
-    NoiseModelId,
-    NoiseParameterId,
-    ZqnObjectId,
-};
 use crate::quantum::zqn::core::context::ZqnContext;
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
+use crate::quantum::zqn::core::ids::{
+    ChannelId, FaultId, NoiseModelId, NoiseParameterId, ZqnObjectId,
+};
 
 // ============================================================================
 // Model revision
@@ -482,11 +473,7 @@ impl Default for NoiseModelRevision {
 
 impl fmt::Display for NoiseModelRevision {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -855,11 +842,7 @@ impl NoiseModelDescriptor {
     }
 
     fn invalid(code: ZqnErrorCode, message: &'static str) -> ZqnError {
-        ZqnError::new(
-            ZqnErrorKind::Noise,
-            code,
-            message,
-        )
+        ZqnError::new(ZqnErrorKind::Noise, code, message)
     }
 }
 
@@ -1089,9 +1072,7 @@ impl NoiseSelection {
         match self {
             Self::None => true,
             Self::Single(effect) => effect.is_none(),
-            Self::Composite(effects) => {
-                effects.iter().all(|effect| effect.is_none())
-            }
+            Self::Composite(effects) => effects.iter().all(|effect| effect.is_none()),
         }
     }
 
@@ -1179,10 +1160,7 @@ pub trait NoiseModel {
     /// This is different from an error: malformed model state should return an
     /// error from `validate`, while a valid model that simply does not apply
     /// to one request may return `false`.
-    fn applies_to(
-        &self,
-        request: &NoiseApplicationRequest,
-    ) -> ZqnResult<bool>;
+    fn applies_to(&self, request: &NoiseApplicationRequest) -> ZqnResult<bool>;
 
     /// Selects abstract noise effects for the requested scope.
     ///
@@ -1267,9 +1245,7 @@ pub fn validate_selection(selection: &NoiseSelection) -> ZqnResult<()> {
     match selection {
         NoiseSelection::None => Ok(()),
 
-        NoiseSelection::Single(effect) => {
-            validate_effect(*effect)
-        }
+        NoiseSelection::Single(effect) => validate_effect(*effect),
 
         NoiseSelection::Composite(effects) => {
             for effect in effects {
@@ -1331,10 +1307,7 @@ impl NoiseModel for NoNoiseModel {
         Ok(())
     }
 
-    fn applies_to(
-        &self,
-        _request: &NoiseApplicationRequest,
-    ) -> ZqnResult<bool> {
+    fn applies_to(&self, _request: &NoiseApplicationRequest) -> ZqnResult<bool> {
         Ok(true)
     }
 
@@ -1406,10 +1379,7 @@ mod tests {
         .expect("descriptor should be valid");
 
         assert_eq!(descriptor.id(), NoiseModelId::new(42));
-        assert_eq!(
-            descriptor.revision(),
-            NoiseModelRevision::new(1, 2, 3)
-        );
+        assert_eq!(descriptor.revision(), NoiseModelRevision::new(1, 2, 3));
         assert_eq!(descriptor.name(), "example");
         assert_eq!(descriptor.scope(), NoiseModelScope::Operation);
     }
@@ -1417,79 +1387,53 @@ mod tests {
     #[test]
     fn canonical_resource_types_are_used() {
         let logical = NoiseTarget::logical_qubit(QubitId::new(7));
-        let physical =
-            NoiseTarget::physical_qubit(PhysicalQubitId::new(7));
-        let operation =
-            NoiseTarget::operation(OperationId::new(7));
+        let physical = NoiseTarget::physical_qubit(PhysicalQubitId::new(7));
+        let operation = NoiseTarget::operation(OperationId::new(7));
 
-        assert_eq!(
-            logical,
-            NoiseTarget::LogicalQubit(QubitId::new(7))
-        );
+        assert_eq!(logical, NoiseTarget::LogicalQubit(QubitId::new(7)));
 
         assert_eq!(
             physical,
             NoiseTarget::PhysicalQubit(PhysicalQubitId::new(7))
         );
 
-        assert_eq!(
-            operation,
-            NoiseTarget::Operation(OperationId::new(7))
-        );
+        assert_eq!(operation, NoiseTarget::Operation(OperationId::new(7)));
     }
 
     #[test]
     fn request_is_immutable_value_data() {
         let request = NoiseApplicationRequest::new()
             .with_operation(OperationId::new(10))
-            .with_target(
-                NoiseTarget::logical_qubit(QubitId::new(3)),
-            )
-            .with_target(
-                NoiseTarget::physical_qubit(
-                    PhysicalQubitId::new(8),
-                ),
-            )
+            .with_target(NoiseTarget::logical_qubit(QubitId::new(3)))
+            .with_target(NoiseTarget::physical_qubit(PhysicalQubitId::new(8)))
             .with_parameter(NoiseParameterId::new(99));
 
-        assert_eq!(
-            request.operation(),
-            Some(OperationId::new(10))
-        );
+        assert_eq!(request.operation(), Some(OperationId::new(10)));
         assert_eq!(request.targets().len(), 2);
         assert_eq!(request.parameters().len(), 1);
     }
 
     #[test]
     fn selection_normalizes_empty_composite() {
-        assert_eq!(
-            NoiseSelection::composite(Vec::new()),
-            NoiseSelection::None
-        );
+        assert_eq!(NoiseSelection::composite(Vec::new()), NoiseSelection::None);
     }
 
     #[test]
     fn selection_normalizes_single_composite() {
-        let selection =
-            NoiseSelection::composite(vec![
-                NoiseEffect::Channel(ChannelId::new(1)),
-            ]);
+        let selection = NoiseSelection::composite(vec![NoiseEffect::Channel(ChannelId::new(1))]);
 
         assert_eq!(
             selection,
-            NoiseSelection::Single(
-                NoiseEffect::Channel(ChannelId::new(1))
-            )
+            NoiseSelection::Single(NoiseEffect::Channel(ChannelId::new(1)))
         );
     }
 
     #[test]
     fn selection_preserves_multiple_effects() {
-        let selection =
-            NoiseSelection::composite(vec![
-                NoiseEffect::Channel(ChannelId::new(1)),
-                NoiseEffect::Fault(FaultId::new(2)),
-            ]);
+        let selection = NoiseSelection::composite(vec![
+            NoiseEffect::Channel(ChannelId::new(1)),
+            NoiseEffect::Fault(FaultId::new(2)),
+        ]);
 
         assert_eq!(selection.len(), 2);
         assert!(!selection.is_empty());
@@ -1498,14 +1442,11 @@ mod tests {
 
     #[test]
     fn no_noise_model_is_an_explicit_identity_model() {
-        let model = NoNoiseModel::new(NoiseModelId::new(1))
-            .expect("no-noise model should be valid");
+        let model =
+            NoNoiseModel::new(NoiseModelId::new(1)).expect("no-noise model should be valid");
 
         assert_eq!(model.id(), NoiseModelId::new(1));
-        assert_eq!(
-            model.descriptor().scope(),
-            NoiseModelScope::Global
-        );
+        assert_eq!(model.descriptor().scope(), NoiseModelScope::Global);
 
         let request = NoiseApplicationRequest::new();
 

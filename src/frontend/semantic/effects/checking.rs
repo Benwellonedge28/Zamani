@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -181,11 +180,7 @@ impl EffectCheckingPolicy {
 /// or authorize execution.
 pub trait EffectRelation {
     /// Returns whether a declared effect entry covers an inferred effect.
-    fn covers(
-        &self,
-        actual: &EffectInstance,
-        permitted: &EffectInstance,
-    ) -> bool;
+    fn covers(&self, actual: &EffectInstance, permitted: &EffectInstance) -> bool;
 }
 
 /// Exact structural effect matching.
@@ -196,11 +191,7 @@ pub trait EffectRelation {
 pub struct ExactEffectRelation;
 
 impl EffectRelation for ExactEffectRelation {
-    fn covers(
-        &self,
-        actual: &EffectInstance,
-        permitted: &EffectInstance,
-    ) -> bool {
+    fn covers(&self, actual: &EffectInstance, permitted: &EffectInstance) -> bool {
         actual == permitted
     }
 }
@@ -233,7 +224,10 @@ impl fmt::Display for EffectCheckIssue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UndeclaredEffect { actual } => {
-                write!(f, "inferred effect `{actual}` is not covered by the declared effect contract")
+                write!(
+                    f,
+                    "inferred effect `{actual}` is not covered by the declared effect contract"
+                )
             }
             Self::UndeclaredEffectVariable { actual } => {
                 write!(f, "inferred effect variable `{actual}` is not present in the declared effect contract")
@@ -343,9 +337,7 @@ impl fmt::Display for EffectCheckingError {
 impl Error for EffectCheckingError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::InvalidActualRow(error) | Self::InvalidDeclaredRow(error) => {
-                Some(error)
-            }
+            Self::InvalidActualRow(error) | Self::InvalidDeclaredRow(error) => Some(error),
         }
     }
 }
@@ -412,8 +404,7 @@ where
     let mut report = EffectCheckReport::default();
     let declared_is_open = !declared.is_closed();
     let may_widen = declared_is_open
-        && policy.widening_policy()
-            == EffectWideningPolicy::AllowWhenDeclaredRowIsOpen;
+        && policy.widening_policy() == EffectWideningPolicy::AllowWhenDeclaredRowIsOpen;
 
     // Concrete effects are covered by exact identity unless the caller
     // supplies a validated, explicit effect-relation provider.
@@ -428,10 +419,7 @@ where
         }
 
         if may_widen {
-            report
-                .widening
-                .effects
-                .push(actual_effect.clone());
+            report.widening.effects.push(actual_effect.clone());
         } else {
             report.issues.push(EffectCheckIssue::UndeclaredEffect {
                 actual: actual_effect.clone(),
@@ -448,11 +436,11 @@ where
             .any(|permitted| permitted == actual_variable);
 
         if !declared_contains_variable {
-            report.issues.push(
-                EffectCheckIssue::UndeclaredEffectVariable {
+            report
+                .issues
+                .push(EffectCheckIssue::UndeclaredEffectVariable {
                     actual: actual_variable.clone(),
-                },
-            );
+                });
         }
     }
 
@@ -460,9 +448,9 @@ where
     // and variables are already visited deterministically. Keep explicit
     // sorting here so the public report remains deterministic if the
     // collection implementation changes in the future.
-    report.issues.sort_by(|left, right| {
-        issue_sort_key(left).cmp(&issue_sort_key(right))
-    });
+    report
+        .issues
+        .sort_by(|left, right| issue_sort_key(left).cmp(&issue_sort_key(right)));
     report.widening.effects.sort();
 
     Ok(report)
@@ -470,12 +458,8 @@ where
 
 fn issue_sort_key(issue: &EffectCheckIssue) -> (u8, String) {
     match issue {
-        EffectCheckIssue::UndeclaredEffect { actual } => {
-            (0, actual.to_string())
-        }
-        EffectCheckIssue::UndeclaredEffectVariable { actual } => {
-            (1, actual.to_string())
-        }
+        EffectCheckIssue::UndeclaredEffect { actual } => (0, actual.to_string()),
+        EffectCheckIssue::UndeclaredEffectVariable { actual } => (1, actual.to_string()),
     }
 }
 
@@ -484,9 +468,7 @@ fn issue_sort_key(issue: &EffectCheckIssue) -> (u8, String) {
 /// This is useful when a row was deserialized or constructed by an external
 /// integration. It does not prove that the row is declared, authorized, or
 /// compatible with a function contract.
-pub fn validate_effect_row(
-    row: &EffectRow,
-) -> Result<(), EffectModelError> {
+pub fn validate_effect_row(row: &EffectRow) -> Result<(), EffectModelError> {
     row.validate()
 }
 
@@ -505,8 +487,7 @@ mod tests {
     use crate::frontend::semantic::effects::model::EffectRow;
 
     fn effect(namespace: &str, name: &str) -> EffectInstance {
-        let kind = EffectKind::new(namespace, name)
-            .expect("test effect kind must be valid");
+        let kind = EffectKind::new(namespace, name).expect("test effect kind must be valid");
         EffectInstance::simple(kind)
     }
 
@@ -518,21 +499,14 @@ mod tests {
         EffectVariable::new(name).expect("test variable must be valid")
     }
 
-    fn open_row(
-        effects: Vec<EffectInstance>,
-        variables: Vec<EffectVariable>,
-    ) -> EffectRow {
-        EffectRow::new(effects, variables)
-            .expect("test open effect row must be valid")
+    fn open_row(effects: Vec<EffectInstance>, variables: Vec<EffectVariable>) -> EffectRow {
+        EffectRow::new(effects, variables).expect("test open effect row must be valid")
     }
 
     #[test]
     fn empty_actual_row_is_compatible_with_empty_declaration() {
-        let report = check_effect_compatibility(
-            &EffectRow::empty(),
-            &EffectRow::empty(),
-        )
-        .expect("valid rows must be checked");
+        let report = check_effect_compatibility(&EffectRow::empty(), &EffectRow::empty())
+            .expect("valid rows must be checked");
 
         assert!(report.is_compatible());
         assert!(!report.widened());
@@ -541,11 +515,8 @@ mod tests {
     #[test]
     fn matching_effect_is_compatible() {
         let io = effect("example", "io");
-        let report = check_effect_compatibility(
-            &row(vec![io.clone()]),
-            &row(vec![io]),
-        )
-        .expect("valid rows must be checked");
+        let report = check_effect_compatibility(&row(vec![io.clone()]), &row(vec![io]))
+            .expect("valid rows must be checked");
 
         assert!(report.is_compatible());
     }
@@ -580,14 +551,11 @@ mod tests {
 
     #[test]
     fn declaration_may_allow_narrower_implementation() {
-        let declared = row(vec![
-            effect("example", "read"),
-            effect("example", "write"),
-        ]);
+        let declared = row(vec![effect("example", "read"), effect("example", "write")]);
         let actual = row(vec![effect("example", "read")]);
 
-        let report = check_effect_compatibility(&actual, &declared)
-            .expect("valid rows must be checked");
+        let report =
+            check_effect_compatibility(&actual, &declared).expect("valid rows must be checked");
 
         assert!(report.is_compatible());
     }
@@ -597,8 +565,8 @@ mod tests {
         let actual = row(vec![effect("example", "network")]);
         let declared = open_row(Vec::new(), vec![variable("e")]);
 
-        let report = check_effect_compatibility(&actual, &declared)
-            .expect("valid rows must be checked");
+        let report =
+            check_effect_compatibility(&actual, &declared).expect("valid rows must be checked");
 
         assert!(!report.is_compatible());
         assert!(!report.widened());
@@ -645,8 +613,8 @@ mod tests {
         let actual = open_row(Vec::new(), vec![variable("actual")]);
         let declared = open_row(Vec::new(), vec![variable("declared")]);
 
-        let report = check_effect_compatibility(&actual, &declared)
-            .expect("valid rows must be checked");
+        let report =
+            check_effect_compatibility(&actual, &declared).expect("valid rows must be checked");
 
         assert!(!report.is_compatible());
         assert!(matches!(
@@ -660,8 +628,8 @@ mod tests {
         let actual = open_row(Vec::new(), vec![variable("e")]);
         let declared = open_row(Vec::new(), vec![variable("e")]);
 
-        let report = check_effect_compatibility(&actual, &declared)
-            .expect("valid rows must be checked");
+        let report =
+            check_effect_compatibility(&actual, &declared).expect("valid rows must be checked");
 
         assert!(report.is_compatible());
     }
@@ -687,21 +655,16 @@ mod tests {
         let actual = effect("network", "read");
         let declared = effect("network", "all");
 
-        let report = check_effect_compatibility(
-            &row(vec![actual]),
-            &row(vec![declared]),
-        )
-        .expect("valid rows must be checked");
+        let report = check_effect_compatibility(&row(vec![actual]), &row(vec![declared]))
+            .expect("valid rows must be checked");
 
         assert!(!report.is_compatible());
     }
 
     #[test]
     fn effect_kinds_are_compared_exactly() {
-        let left = EffectKind::new("example", "read")
-            .expect("valid effect kind");
-        let right = EffectKind::new("example", "write")
-            .expect("valid effect kind");
+        let left = EffectKind::new("example", "read").expect("valid effect kind");
+        let right = EffectKind::new("example", "write").expect("valid effect kind");
 
         assert!(!same_effect_kind(&left, &right));
         assert!(same_effect_kind(&left, &left));
@@ -715,10 +678,10 @@ mod tests {
         ]);
         let declared = EffectRow::empty();
 
-        let first = check_effect_compatibility(&actual, &declared)
-            .expect("valid rows must be checked");
-        let second = check_effect_compatibility(&actual, &declared)
-            .expect("valid rows must be checked");
+        let first =
+            check_effect_compatibility(&actual, &declared).expect("valid rows must be checked");
+        let second =
+            check_effect_compatibility(&actual, &declared).expect("valid rows must be checked");
 
         assert_eq!(first, second);
     }

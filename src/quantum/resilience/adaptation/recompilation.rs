@@ -419,39 +419,26 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::quantum::resilience::adaptation::adapter::{
-    ActionKind,
-    AdaptationAdapter,
-    AdaptationCandidate,
-    AdaptationPhase,
-    AdaptationRequest,
-    AdaptationResult,
-    AdapterCapabilities,
-    AdapterId,
-    AdapterOperation,
-    AdapterVersion,
+    ActionKind, AdaptationAdapter, AdaptationCandidate, AdaptationPhase, AdaptationRequest,
+    AdaptationResult, AdapterCapabilities, AdapterId, AdapterOperation, AdapterVersion,
 };
 
 use crate::quantum::resilience::errors::ResilienceResult;
 
-use crate::quantum::resilience::planning::action::{
-    ActionPayload,
-    ActionScope,
-};
+use crate::quantum::resilience::planning::action::{ActionPayload, ActionScope};
 
 // ============================================================================
 // Stable schema
 // ============================================================================
 
 /// Stable schema identifier for the recompilation adaptation boundary.
-pub const RECOMPILATION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.adaptation.recompilation";
+pub const RECOMPILATION_SCHEMA_ID: &str = "zamani.quantum.resilience.adaptation.recompilation";
 
 /// Semantic version of the recompilation adaptation contract.
 pub const RECOMPILATION_SCHEMA_VERSION: u16 = 1;
 
 /// Stable adapter identifier.
-pub const RECOMPILATION_ADAPTER_ID: &str =
-    "zamani.quantum.resilience.adaptation.recompilation";
+pub const RECOMPILATION_ADAPTER_ID: &str = "zamani.quantum.resilience.adaptation.recompilation";
 
 // ============================================================================
 // Recompilation scope
@@ -506,9 +493,7 @@ impl RecompilationScope {
     pub const fn is_scoped(&self) -> bool {
         matches!(
             self,
-            Self::Region(_)
-                | Self::AffectedResources
-                | Self::ExecutionResources
+            Self::Region(_) | Self::AffectedResources | Self::ExecutionResources
         )
     }
 }
@@ -558,11 +543,9 @@ impl RecompilationRequest {
         let semantic_revision = semantic_revision.into();
 
         if generation.is_empty() || semantic_revision.is_empty() {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::InvalidIdentifier,
-                ),
-            );
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self {
@@ -661,15 +644,10 @@ impl RecompilationCandidate {
         let generation = generation.into();
         let semantic_revision = semantic_revision.into();
 
-        if identity.is_empty()
-            || generation.is_empty()
-            || semantic_revision.is_empty()
-        {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::InvalidIdentifier,
-                ),
-            );
+        if identity.is_empty() || generation.is_empty() || semantic_revision.is_empty() {
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self {
@@ -744,28 +722,19 @@ impl RecompilationCandidate {
 /// runtime.
 pub trait RecompilationEngine: Send + Sync + fmt::Debug {
     /// Performs side-effect-free validation of a recompilation request.
-    fn preflight(
-        &self,
-        request: &RecompilationRequest,
-    ) -> ResilienceResult<()>;
+    fn preflight(&self, request: &RecompilationRequest) -> ResilienceResult<()>;
 
     /// Builds a new executable candidate.
     ///
     /// The returned artifact remains non-authoritative until `commit` is called
     /// by the surrounding adaptation system.
-    fn prepare(
-        &self,
-        request: &RecompilationRequest,
-    ) -> ResilienceResult<RecompilationCandidate>;
+    fn prepare(&self, request: &RecompilationRequest) -> ResilienceResult<RecompilationCandidate>;
 
     /// Commits a previously prepared candidate.
     ///
     /// Implementations MUST reject candidates whose generation or semantic
     /// revision no longer matches the active execution.
-    fn commit(
-        &self,
-        candidate: &RecompilationCandidate,
-    ) -> ResilienceResult<()>;
+    fn commit(&self, candidate: &RecompilationCandidate) -> ResilienceResult<()>;
 
     /// Verifies the committed candidate against the requested adaptation.
     ///
@@ -820,9 +789,7 @@ impl RecompilationAdapter {
     ///
     /// The compiler engine is injected so that this module remains independent
     /// of the concrete compiler implementation.
-    pub fn new(
-        engine: Arc<dyn RecompilationEngine>,
-    ) -> ResilienceResult<Self> {
+    pub fn new(engine: Arc<dyn RecompilationEngine>) -> ResilienceResult<Self> {
         let id = AdapterId::new(RECOMPILATION_ADAPTER_ID)?;
 
         let capabilities = AdapterCapabilities::new(
@@ -859,11 +826,9 @@ impl RecompilationAdapter {
         request: &AdaptationRequest,
     ) -> ResilienceResult<RecompilationRequest> {
         if request.action().kind() != ActionKind::Recompile {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
-                ),
-            );
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
+            ));
         }
 
         let scope = RecompilationScope::from_action_scope(request.scope());
@@ -882,55 +847,42 @@ impl RecompilationAdapter {
         request: &RecompilationRequest,
     ) -> ResilienceResult<()> {
         if candidate.generation() != request.generation() {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::StaleExecutionState,
-                ),
-            );
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::StaleExecutionState,
+            ));
         }
 
         if candidate.semantic_revision() != request.semantic_revision() {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::SemanticMismatch,
-                ),
-            );
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::SemanticMismatch,
+            ));
         }
 
         if candidate.identity().is_empty() {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::InvalidIdentifier,
-                ),
-            );
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(())
     }
 
     /// Validates the action payload without executing compilation.
-    fn validate_payload(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()> {
+    fn validate_payload(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         match request.action().payload() {
             ActionPayload::Recompile { scope } => {
                 if scope != request.scope() {
-                    return Err(
-                        crate::quantum::resilience::errors::ResilienceError::new(
-                            crate::quantum::resilience::errors::ResilienceErrorCode::InvalidAction,
-                        ),
-                    );
+                    return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                        crate::quantum::resilience::errors::ResilienceErrorCode::InvalidAction,
+                    ));
                 }
 
                 Ok(())
             }
 
-            _ => Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
-                ),
-            ),
+            _ => Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
+            )),
         }
     }
 }
@@ -956,14 +908,10 @@ impl AdaptationAdapter for RecompilationAdapter {
         &self.supported_actions
     }
 
-    fn preflight(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<AdaptationResult> {
+    fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<AdaptationResult> {
         self.validate_payload(request)?;
 
-        let recompilation_request =
-            self.request_from_adaptation(request)?;
+        let recompilation_request = self.request_from_adaptation(request)?;
 
         self.engine.preflight(&recompilation_request)?;
 
@@ -976,47 +924,33 @@ impl AdaptationAdapter for RecompilationAdapter {
         ))
     }
 
-    fn prepare(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<AdaptationResult> {
+    fn prepare(&self, request: &AdaptationRequest) -> ResilienceResult<AdaptationResult> {
         self.validate_payload(request)?;
 
-        let recompilation_request =
-            self.request_from_adaptation(request)?;
+        let recompilation_request = self.request_from_adaptation(request)?;
 
-        if recompilation_request.requires_determinism()
-            && !self.engine.deterministic()
-        {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::DeterminismViolation,
-                ),
-            );
+        if recompilation_request.requires_determinism() && !self.engine.deterministic() {
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::DeterminismViolation,
+            ));
         }
 
-        if recompilation_request.scope().is_scoped()
-            && !self.engine.supports_scoped_recompilation()
+        if recompilation_request.scope().is_scoped() && !self.engine.supports_scoped_recompilation()
         {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedScope,
-                ),
-            );
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedScope,
+            ));
         }
 
         if recompilation_request.should_preserve_unaffected()
             && !self.engine.supports_partial_preservation()
         {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedScope,
-                ),
-            );
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedScope,
+            ));
         }
 
-        let candidate =
-            self.engine.prepare(&recompilation_request)?;
+        let candidate = self.engine.prepare(&recompilation_request)?;
 
         self.validate_candidate(&candidate, &recompilation_request)?;
 
@@ -1029,16 +963,11 @@ impl AdaptationAdapter for RecompilationAdapter {
         ))
     }
 
-    fn commit(
-        &self,
-        candidate: AdaptationCandidate,
-    ) -> ResilienceResult<AdaptationResult> {
+    fn commit(&self, candidate: AdaptationCandidate) -> ResilienceResult<AdaptationResult> {
         if candidate.action() != ActionKind::Recompile {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
-                ),
-            );
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
+            ));
         }
 
         /*
@@ -1068,16 +997,11 @@ impl AdaptationAdapter for RecompilationAdapter {
         ))
     }
 
-    fn verify(
-        &self,
-        candidate: AdaptationCandidate,
-    ) -> ResilienceResult<AdaptationResult> {
+    fn verify(&self, candidate: AdaptationCandidate) -> ResilienceResult<AdaptationResult> {
         if candidate.action() != ActionKind::Recompile {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
-                ),
-            );
+            return Err(crate::quantum::resilience::errors::ResilienceError::new(
+                crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
+            ));
         }
 
         /*
@@ -1104,21 +1028,13 @@ impl AdaptationAdapter for RecompilationAdapter {
         request: &AdaptationRequest,
     ) -> ResilienceResult<AdaptationResult> {
         match operation {
-            AdapterOperation::Preflight { .. } => {
-                self.preflight(request)
-            }
+            AdapterOperation::Preflight { .. } => self.preflight(request),
 
-            AdapterOperation::Prepare { .. } => {
-                self.prepare(request)
-            }
+            AdapterOperation::Prepare { .. } => self.prepare(request),
 
-            AdapterOperation::Commit { candidate } => {
-                self.commit(candidate.clone())
-            }
+            AdapterOperation::Commit { candidate } => self.commit(candidate.clone()),
 
-            AdapterOperation::Verify { candidate } => {
-                self.verify(candidate.clone())
-            }
+            AdapterOperation::Verify { candidate } => self.verify(candidate.clone()),
         }
     }
 }
@@ -1135,10 +1051,7 @@ mod tests {
     struct TestEngine;
 
     impl RecompilationEngine for TestEngine {
-        fn preflight(
-            &self,
-            _request: &RecompilationRequest,
-        ) -> ResilienceResult<()> {
+        fn preflight(&self, _request: &RecompilationRequest) -> ResilienceResult<()> {
             Ok(())
         }
 
@@ -1154,10 +1067,7 @@ mod tests {
             )
         }
 
-        fn commit(
-            &self,
-            _candidate: &RecompilationCandidate,
-        ) -> ResilienceResult<()> {
+        fn commit(&self, _candidate: &RecompilationCandidate) -> ResilienceResult<()> {
             Ok(())
         }
 
@@ -1172,22 +1082,14 @@ mod tests {
 
     #[test]
     fn recompilation_request_rejects_empty_generation() {
-        let result = RecompilationRequest::new(
-            "",
-            "semantic",
-            RecompilationScope::Computation,
-        );
+        let result = RecompilationRequest::new("", "semantic", RecompilationScope::Computation);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn recompilation_request_rejects_empty_semantic_revision() {
-        let result = RecompilationRequest::new(
-            "generation",
-            "",
-            RecompilationScope::Computation,
-        );
+        let result = RecompilationRequest::new("generation", "", RecompilationScope::Computation);
 
         assert!(result.is_err());
     }
@@ -1206,9 +1108,7 @@ mod tests {
 
     #[test]
     fn scope_from_action_scope_preserves_computation() {
-        let scope = RecompilationScope::from_action_scope(
-            &ActionScope::Computation,
-        );
+        let scope = RecompilationScope::from_action_scope(&ActionScope::Computation);
 
         assert_eq!(scope, RecompilationScope::Computation);
         assert!(scope.is_global());
@@ -1217,8 +1117,7 @@ mod tests {
 
     #[test]
     fn scope_from_action_scope_preserves_execution() {
-        let scope =
-            RecompilationScope::from_action_scope(&ActionScope::Execution);
+        let scope = RecompilationScope::from_action_scope(&ActionScope::Execution);
 
         assert_eq!(scope, RecompilationScope::Execution);
         assert!(scope.is_global());
@@ -1235,9 +1134,7 @@ mod tests {
         )
         .expect("valid request");
 
-        let candidate = engine
-            .prepare(&request)
-            .expect("candidate should prepare");
+        let candidate = engine.prepare(&request).expect("candidate should prepare");
 
         assert_eq!(candidate.identity(), "test-candidate");
         assert_eq!(candidate.generation(), "generation-1");
@@ -1247,14 +1144,10 @@ mod tests {
     #[test]
     fn adapter_can_be_constructed() {
         let adapter =
-            RecompilationAdapter::new(Arc::new(TestEngine))
-                .expect("adapter should construct");
+            RecompilationAdapter::new(Arc::new(TestEngine)).expect("adapter should construct");
 
         assert_eq!(adapter.id().as_str(), RECOMPILATION_ADAPTER_ID);
-        assert_eq!(
-            adapter.supported_actions(),
-            &[ActionKind::Recompile]
-        );
+        assert_eq!(adapter.supported_actions(), &[ActionKind::Recompile]);
         assert!(adapter.capabilities().supports_preflight());
         assert!(adapter.capabilities().supports_prepare());
         assert!(adapter.capabilities().supports_commit());

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -135,10 +134,7 @@ use std::sync::Arc;
 use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::jit::engine::{
-    CompiledJitArtifact,
-    JitArtifactVerifier,
-    JitCompilationRequest,
-    JitCacheKey,
+    CompiledJitArtifact, JitArtifactVerifier, JitCacheKey, JitCompilationRequest,
 };
 
 // ============================================================================
@@ -151,25 +147,19 @@ const COMPONENT: &str = "zur.jit.verification";
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn verification_error(
-    message: impl Into<String>,
-) -> ZurError {
+fn verification_error(message: impl Into<String>) -> ZurError {
     ZurError::invalid_data(message)
         .with_component(COMPONENT)
         .with_operation("verify_artifact")
 }
 
-fn authority_error(
-    message: impl Into<String>,
-) -> ZurError {
+fn authority_error(message: impl Into<String>) -> ZurError {
     ZurError::configuration(message)
         .with_component(COMPONENT)
         .with_operation("configure_verification_authority")
 }
 
-fn compatibility_error(
-    message: impl Into<String>,
-) -> ZurError {
+fn compatibility_error(message: impl Into<String>) -> ZurError {
     ZurError::compatibility(message)
         .with_component(COMPONENT)
         .with_operation("verify_artifact")
@@ -185,30 +175,23 @@ fn compatibility_error(
 /// namespace-depth limit is imposed.
 ///
 /// Surrounding whitespace is rejected rather than silently normalized.
-fn validate_identifier(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_identifier(value: &str, description: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(verification_error(
-            format!("{description} must not be empty"),
-        ));
+        return Err(verification_error(format!(
+            "{description} must not be empty"
+        )));
     }
 
     if value.trim() != value {
-        return Err(verification_error(
-            format!(
-                "{description} contains surrounding whitespace"
-            ),
-        ));
+        return Err(verification_error(format!(
+            "{description} contains surrounding whitespace"
+        )));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(verification_error(
-            format!(
-                "{description} contains control characters"
-            ),
-        ));
+        return Err(verification_error(format!(
+            "{description} contains control characters"
+        )));
     }
 
     Ok(())
@@ -238,10 +221,7 @@ impl<'a> VerificationSubject<'a> {
     ) -> ZurResult<Self> {
         validate_artifact_identity(request, artifact)?;
 
-        Ok(Self {
-            request,
-            artifact,
-        })
+        Ok(Self { request, artifact })
     }
 
     /// Returns the original JIT compilation request.
@@ -288,10 +268,7 @@ impl<'a> VerificationSubject<'a> {
 }
 
 impl fmt::Debug for VerificationSubject<'_> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("VerificationSubject")
             .field("cache_key", &self.cache_key())
@@ -325,20 +302,11 @@ pub fn validate_artifact_identity(
         ));
     }
 
-    validate_identifier(
-        artifact.domain_identity(),
-        "artifact domain identity",
-    )?;
+    validate_identifier(artifact.domain_identity(), "artifact domain identity")?;
 
-    validate_identifier(
-        artifact.provider_identity(),
-        "artifact provider identity",
-    )?;
+    validate_identifier(artifact.provider_identity(), "artifact provider identity")?;
 
-    validate_identifier(
-        artifact.format_identity(),
-        "artifact format identity",
-    )?;
+    validate_identifier(artifact.format_identity(), "artifact format identity")?;
 
     validate_identifier(
         artifact.compiler_contract_version(),
@@ -351,9 +319,7 @@ pub fn validate_artifact_identity(
         ));
     }
 
-    if artifact.compiler_contract_version()
-        != request.unit().compiler_contract_version()
-    {
+    if artifact.compiler_contract_version() != request.unit().compiler_contract_version() {
         return Err(compatibility_error(
             "artifact compiler contract version does not match the compilation unit",
         ));
@@ -415,29 +381,18 @@ impl VerificationEvidence {
         let policy_identity = policy_identity.into();
         let evidence_fingerprint = evidence_fingerprint.into();
 
-        validate_identifier(
-            &authority_identity,
-            "verification authority identity",
-        )?;
+        validate_identifier(&authority_identity, "verification authority identity")?;
 
-        validate_identifier(
-            &policy_identity,
-            "verification policy identity",
-        )?;
+        validate_identifier(&policy_identity, "verification policy identity")?;
 
-        validate_identifier(
-            &evidence_fingerprint,
-            "verification evidence fingerprint",
-        )?;
+        validate_identifier(&evidence_fingerprint, "verification evidence fingerprint")?;
 
         Ok(Self {
             cache_key: subject.cache_key().clone(),
             domain_identity: subject.domain_identity().to_owned(),
             provider_identity: subject.provider_identity().to_owned(),
             format_identity: subject.format_identity().to_owned(),
-            compiler_contract_version: subject
-                .compiler_contract_version()
-                .to_owned(),
+            compiler_contract_version: subject.compiler_contract_version().to_owned(),
             authority_identity,
             policy_identity,
             evidence_fingerprint,
@@ -493,10 +448,7 @@ impl VerificationEvidence {
     }
 
     /// Checks whether this evidence is bound to the supplied subject.
-    pub fn validate_binding(
-        &self,
-        subject: &VerificationSubject<'_>,
-    ) -> ZurResult<()> {
+    pub fn validate_binding(&self, subject: &VerificationSubject<'_>) -> ZurResult<()> {
         if self.cache_key != *subject.cache_key() {
             return Err(verification_error(
                 "verification evidence belongs to another cache identity",
@@ -521,9 +473,7 @@ impl VerificationEvidence {
             ));
         }
 
-        if self.compiler_contract_version
-            != subject.compiler_contract_version()
-        {
+        if self.compiler_contract_version != subject.compiler_contract_version() {
             return Err(verification_error(
                 "verification evidence belongs to another compiler contract version",
             ));
@@ -571,10 +521,7 @@ pub trait JitArtifactVerificationAuthority: Send + Sync {
     /// Errors must be propagated. An unavailable verification service,
     /// unsupported artifact format, missing provenance, failed integrity
     /// check or rejected security policy must not be reported as success.
-    fn verify(
-        &self,
-        subject: &VerificationSubject<'_>,
-    ) -> ZurResult<VerificationEvidence>;
+    fn verify(&self, subject: &VerificationSubject<'_>) -> ZurResult<VerificationEvidence>;
 }
 
 // ============================================================================
@@ -594,9 +541,7 @@ pub struct VerificationReceipt {
 
 impl VerificationReceipt {
     /// Creates a receipt from validated evidence.
-    fn from_evidence(
-        evidence: VerificationEvidence,
-    ) -> Self {
+    fn from_evidence(evidence: VerificationEvidence) -> Self {
         Self { evidence }
     }
 
@@ -650,10 +595,7 @@ pub struct JitVerifier {
 }
 
 impl fmt::Debug for JitVerifier {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("JitVerifier")
             .finish_non_exhaustive()
@@ -664,9 +606,7 @@ impl JitVerifier {
     /// Constructs a verifier with an explicit verification authority.
     ///
     /// No default or permissive verification authority is installed.
-    pub fn new(
-        authority: Arc<dyn JitArtifactVerificationAuthority>,
-    ) -> Self {
+    pub fn new(authority: Arc<dyn JitArtifactVerificationAuthority>) -> Self {
         Self { authority }
     }
 
@@ -683,10 +623,7 @@ impl JitVerifier {
         request: &JitCompilationRequest,
         artifact: &dyn CompiledJitArtifact,
     ) -> ZurResult<VerificationReceipt> {
-        let subject = VerificationSubject::new(
-            request,
-            artifact,
-        )?;
+        let subject = VerificationSubject::new(request, artifact)?;
 
         let evidence = self.authority.verify(&subject)?;
 
@@ -703,8 +640,7 @@ impl JitArtifactVerifier for JitVerifier {
         request: &JitCompilationRequest,
         artifact: &dyn CompiledJitArtifact,
     ) -> ZurResult<()> {
-        self.verify_with_receipt(request, artifact)
-            .map(|_| ())
+        self.verify_with_receipt(request, artifact).map(|_| ())
     }
 }
 
@@ -716,16 +652,9 @@ impl JitArtifactVerifier for JitVerifier {
 mod tests {
     use super::*;
 
-    use std::sync::atomic::{
-        AtomicBool,
-        AtomicUsize,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-    use crate::zur::jit::engine::{
-        JitCompilationReason,
-        JitCompilationUnit,
-    };
+    use crate::zur::jit::engine::{JitCompilationReason, JitCompilationUnit};
 
     #[derive(Debug)]
     struct TestCompilationUnit {
@@ -788,8 +717,7 @@ mod tests {
 
         JitCompilationRequest::new(
             unit,
-            JitCacheKey::new("test.cache.key")
-                .expect("valid cache key"),
+            JitCacheKey::new("test.cache.key").expect("valid cache key"),
             JitCompilationReason::Baseline,
         )
         .expect("valid compilation request")
@@ -797,8 +725,7 @@ mod tests {
 
     fn artifact() -> TestArtifact {
         TestArtifact {
-            key: JitCacheKey::new("test.cache.key")
-                .expect("valid cache key"),
+            key: JitCacheKey::new("test.cache.key").expect("valid cache key"),
             domain: "zamani.classical".to_owned(),
             provider: "zamani.test-provider".to_owned(),
             format: "zamani.test-format".to_owned(),
@@ -811,10 +738,7 @@ mod tests {
     }
 
     impl JitArtifactVerificationAuthority for AcceptingAuthority {
-        fn verify(
-            &self,
-            subject: &VerificationSubject<'_>,
-        ) -> ZurResult<VerificationEvidence> {
+        fn verify(&self, subject: &VerificationSubject<'_>) -> ZurResult<VerificationEvidence> {
             self.called.fetch_add(1, Ordering::SeqCst);
 
             VerificationEvidence::new(
@@ -829,10 +753,7 @@ mod tests {
     struct RejectingAuthority;
 
     impl JitArtifactVerificationAuthority for RejectingAuthority {
-        fn verify(
-            &self,
-            _subject: &VerificationSubject<'_>,
-        ) -> ZurResult<VerificationEvidence> {
+        fn verify(&self, _subject: &VerificationSubject<'_>) -> ZurResult<VerificationEvidence> {
             Err(ZurError::invalid_data(
                 "test artifact integrity verification failed",
             ))
@@ -842,10 +763,7 @@ mod tests {
     struct MismatchedEvidenceAuthority;
 
     impl JitArtifactVerificationAuthority for MismatchedEvidenceAuthority {
-        fn verify(
-            &self,
-            subject: &VerificationSubject<'_>,
-        ) -> ZurResult<VerificationEvidence> {
+        fn verify(&self, subject: &VerificationSubject<'_>) -> ZurResult<VerificationEvidence> {
             let mut evidence = VerificationEvidence::new(
                 subject,
                 "zamani.test-verifier",
@@ -853,8 +771,7 @@ mod tests {
                 "test-evidence-fingerprint",
             )?;
 
-            evidence.domain_identity =
-                "zamani.quantum".to_owned();
+            evidence.domain_identity = "zamani.quantum".to_owned();
 
             Ok(evidence)
         }
@@ -865,10 +782,7 @@ mod tests {
     }
 
     impl JitArtifactVerificationAuthority for CountingAuthority {
-        fn verify(
-            &self,
-            subject: &VerificationSubject<'_>,
-        ) -> ZurResult<VerificationEvidence> {
+        fn verify(&self, subject: &VerificationSubject<'_>) -> ZurResult<VerificationEvidence> {
             self.called.store(true, Ordering::SeqCst);
 
             VerificationEvidence::new(
@@ -885,10 +799,7 @@ mod tests {
         let request = request();
         let artifact = artifact();
 
-        assert!(
-            validate_artifact_identity(&request, &artifact)
-                .is_ok()
-        );
+        assert!(validate_artifact_identity(&request, &artifact).is_ok());
     }
 
     #[test]
@@ -896,15 +807,9 @@ mod tests {
         let request = request();
         let mut artifact = artifact();
 
-        artifact.key = JitCacheKey::new(
-            "another.cache.key",
-        )
-        .expect("valid cache key");
+        artifact.key = JitCacheKey::new("another.cache.key").expect("valid cache key");
 
-        assert!(
-            validate_artifact_identity(&request, &artifact)
-                .is_err()
-        );
+        assert!(validate_artifact_identity(&request, &artifact).is_err());
     }
 
     #[test]
@@ -914,10 +819,7 @@ mod tests {
 
         artifact.domain = "zamani.quantum".to_owned();
 
-        assert!(
-            validate_artifact_identity(&request, &artifact)
-                .is_err()
-        );
+        assert!(validate_artifact_identity(&request, &artifact).is_err());
     }
 
     #[test]
@@ -927,10 +829,7 @@ mod tests {
 
         artifact.compiler_version = "2.0".to_owned();
 
-        assert!(
-            validate_artifact_identity(&request, &artifact)
-                .is_err()
-        );
+        assert!(validate_artifact_identity(&request, &artifact).is_err());
     }
 
     #[test]
@@ -940,10 +839,7 @@ mod tests {
 
         artifact.provider.clear();
 
-        assert!(
-            validate_artifact_identity(&request, &artifact)
-                .is_err()
-        );
+        assert!(validate_artifact_identity(&request, &artifact).is_err());
     }
 
     #[test]
@@ -953,10 +849,7 @@ mod tests {
 
         artifact.format.clear();
 
-        assert!(
-            validate_artifact_identity(&request, &artifact)
-                .is_err()
-        );
+        assert!(validate_artifact_identity(&request, &artifact).is_err());
     }
 
     #[test]
@@ -970,23 +863,16 @@ mod tests {
         let request = request();
         let artifact = artifact();
 
-        assert!(
-            verifier.verify(&request, &artifact).is_ok()
-        );
+        assert!(verifier.verify(&request, &artifact).is_ok());
 
-        assert_eq!(
-            authority.called.load(Ordering::SeqCst),
-            1
-        );
+        assert_eq!(authority.called.load(Ordering::SeqCst), 1);
     }
 
     #[test]
     fn verifier_returns_bound_receipt() {
-        let verifier = JitVerifier::new(
-            Arc::new(AcceptingAuthority {
-                called: AtomicUsize::new(0),
-            }),
-        );
+        let verifier = JitVerifier::new(Arc::new(AcceptingAuthority {
+            called: AtomicUsize::new(0),
+        }));
 
         let request = request();
         let artifact = artifact();
@@ -995,53 +881,33 @@ mod tests {
             .verify_with_receipt(&request, &artifact)
             .expect("verification should succeed");
 
-        assert_eq!(
-            receipt.cache_key(),
-            request.cache_key()
-        );
+        assert_eq!(receipt.cache_key(), request.cache_key());
 
-        assert_eq!(
-            receipt.authority_identity(),
-            "zamani.test-verifier"
-        );
+        assert_eq!(receipt.authority_identity(), "zamani.test-verifier");
 
-        assert_eq!(
-            receipt.policy_identity(),
-            "zamani.test-policy"
-        );
+        assert_eq!(receipt.policy_identity(), "zamani.test-policy");
 
-        assert_eq!(
-            receipt.evidence_fingerprint(),
-            "test-evidence-fingerprint"
-        );
+        assert_eq!(receipt.evidence_fingerprint(), "test-evidence-fingerprint");
     }
 
     #[test]
     fn verifier_propagates_authority_failure() {
-        let verifier = JitVerifier::new(
-            Arc::new(RejectingAuthority),
-        );
+        let verifier = JitVerifier::new(Arc::new(RejectingAuthority));
 
         let request = request();
         let artifact = artifact();
 
-        assert!(
-            verifier.verify(&request, &artifact).is_err()
-        );
+        assert!(verifier.verify(&request, &artifact).is_err());
     }
 
     #[test]
     fn verifier_rejects_mismatched_authority_evidence() {
-        let verifier = JitVerifier::new(
-            Arc::new(MismatchedEvidenceAuthority),
-        );
+        let verifier = JitVerifier::new(Arc::new(MismatchedEvidenceAuthority));
 
         let request = request();
         let artifact = artifact();
 
-        assert!(
-            verifier.verify(&request, &artifact).is_err()
-        );
+        assert!(verifier.verify(&request, &artifact).is_err());
     }
 
     #[test]
@@ -1055,18 +921,11 @@ mod tests {
         let request = request();
         let mut artifact = artifact();
 
-        artifact.key = JitCacheKey::new(
-            "different.cache.key",
-        )
-        .expect("valid cache key");
+        artifact.key = JitCacheKey::new("different.cache.key").expect("valid cache key");
 
-        assert!(
-            verifier.verify(&request, &artifact).is_err()
-        );
+        assert!(verifier.verify(&request, &artifact).is_err());
 
-        assert!(
-            !authority.called.load(Ordering::SeqCst)
-        );
+        assert!(!authority.called.load(Ordering::SeqCst));
     }
 
     #[test]
@@ -1074,11 +933,7 @@ mod tests {
         let request = request();
         let artifact = artifact();
 
-        let subject = VerificationSubject::new(
-            &request,
-            &artifact,
-        )
-        .expect("valid subject");
+        let subject = VerificationSubject::new(&request, &artifact).expect("valid subject");
 
         let evidence = VerificationEvidence::new(
             &subject,
@@ -1096,27 +951,20 @@ mod tests {
 
         let other_request = JitCompilationRequest::new(
             other_unit,
-            JitCacheKey::new("other.cache.key")
-                .expect("valid cache key"),
+            JitCacheKey::new("other.cache.key").expect("valid cache key"),
             JitCompilationReason::Baseline,
         )
         .expect("valid request");
 
         let other_artifact = TestArtifact {
-            key: JitCacheKey::new("other.cache.key")
-                .expect("valid cache key"),
+            key: JitCacheKey::new("other.cache.key").expect("valid cache key"),
             ..artifact
         };
 
-        let other_subject = VerificationSubject::new(
-            &other_request,
-            &other_artifact,
-        )
-        .expect("valid other subject");
+        let other_subject =
+            VerificationSubject::new(&other_request, &other_artifact).expect("valid other subject");
 
-        assert!(
-            evidence.validate_binding(&other_subject).is_err()
-        );
+        assert!(evidence.validate_binding(&other_subject).is_err());
     }
 
     #[test]
@@ -1129,24 +977,19 @@ mod tests {
 
         let request = JitCompilationRequest::new(
             unit,
-            JitCacheKey::new("photonics.cache.key")
-                .expect("valid cache key"),
+            JitCacheKey::new("photonics.cache.key").expect("valid cache key"),
             JitCompilationReason::Baseline,
         )
         .expect("valid request");
 
         let artifact = TestArtifact {
-            key: JitCacheKey::new("photonics.cache.key")
-                .expect("valid cache key"),
+            key: JitCacheKey::new("photonics.cache.key").expect("valid cache key"),
             domain: "zamani.photonics".to_owned(),
             provider: "zamani.photonics-provider".to_owned(),
             format: "zamani.photonics-format".to_owned(),
             compiler_version: "1.0".to_owned(),
         };
 
-        assert!(
-            validate_artifact_identity(&request, &artifact)
-                .is_ok()
-        );
+        assert!(validate_artifact_identity(&request, &artifact).is_ok());
     }
 }

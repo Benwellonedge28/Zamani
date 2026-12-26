@@ -318,7 +318,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Limits
     // ------------------------------------------------------------------------
-
     /// Configured limit was exceeded.
     LimitExceeded,
 
@@ -334,7 +333,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Identity
     // ------------------------------------------------------------------------
-
     /// Identifier is invalid.
     InvalidIdentifier,
 
@@ -350,7 +348,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Structure
     // ------------------------------------------------------------------------
-
     /// Required data is missing.
     MissingData,
 
@@ -372,7 +369,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Type and values
     // ------------------------------------------------------------------------
-
     /// Value has the wrong type.
     TypeMismatch,
 
@@ -391,7 +387,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Quantum/classical domains
     // ------------------------------------------------------------------------
-
     /// Quantum-bit identity/reference is invalid.
     InvalidQubit,
 
@@ -437,7 +432,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Validation
     // ------------------------------------------------------------------------
-
     /// Semantic validation failed.
     SemanticValidationFailed,
 
@@ -459,7 +453,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Versioning
     // ------------------------------------------------------------------------
-
     /// IR version is unsupported.
     UnsupportedVersion,
 
@@ -475,7 +468,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Serialization
     // ------------------------------------------------------------------------
-
     /// Serialization failed.
     SerializationFailed,
 
@@ -494,7 +486,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Extensions
     // ------------------------------------------------------------------------
-
     /// Extension is invalid.
     InvalidExtension,
 
@@ -507,7 +498,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Support
     // ------------------------------------------------------------------------
-
     /// Feature is not supported by the current semantic layer.
     UnsupportedFeature,
 
@@ -517,7 +507,6 @@ pub enum IrErrorCode {
     // ------------------------------------------------------------------------
     // Internal
     // ------------------------------------------------------------------------
-
     /// Internal invariant failed.
     InternalInvariant,
 
@@ -781,11 +770,7 @@ pub struct IrLimitError {
 
 impl IrLimitError {
     /// Creates a limit violation.
-    pub fn new<S: Into<String>>(
-        limit: S,
-        actual: u64,
-        maximum: u64,
-    ) -> Self {
+    pub fn new<S: Into<String>>(limit: S, actual: u64, maximum: u64) -> Self {
         Self {
             limit: limit.into(),
             actual,
@@ -799,9 +784,7 @@ impl fmt::Display for IrLimitError {
         write!(
             f,
             "IR limit `{}` exceeded: requested={}, maximum={}",
-            self.limit,
-            self.actual,
-            self.maximum
+            self.limit, self.actual, self.maximum
         )
     }
 }
@@ -914,10 +897,7 @@ pub struct IrSemanticError {
 
 impl IrSemanticError {
     /// Creates a semantic error.
-    pub fn new<S: Into<String>>(
-        domain: &'static str,
-        reason: S,
-    ) -> Self {
+    pub fn new<S: Into<String>>(domain: &'static str, reason: S) -> Self {
         Self {
             domain,
             reason: reason.into(),
@@ -927,12 +907,7 @@ impl IrSemanticError {
 
 impl fmt::Display for IrSemanticError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "invalid {} semantics: {}",
-            self.domain,
-            self.reason
-        )
+        write!(f, "invalid {} semantics: {}", self.domain, self.reason)
     }
 }
 
@@ -946,31 +921,16 @@ impl Error for IrSemanticError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IrVersionError {
     /// Version is unsupported.
-    Unsupported {
-        major: u16,
-        minor: u16,
-        patch: u16,
-    },
+    Unsupported { major: u16, minor: u16, patch: u16 },
 
     /// A newer/future version was encountered.
-    Future {
-        major: u16,
-        minor: u16,
-        patch: u16,
-    },
+    Future { major: u16, minor: u16, patch: u16 },
 
     /// Version data is invalid.
-    Invalid {
-        major: u16,
-        minor: u16,
-        patch: u16,
-    },
+    Invalid { major: u16, minor: u16, patch: u16 },
 
     /// Required compatibility conversion is unavailable.
-    ConversionUnavailable {
-        from: String,
-        to: String,
-    },
+    ConversionUnavailable { from: String, to: String },
 }
 
 impl fmt::Display for IrVersionError {
@@ -980,10 +940,7 @@ impl fmt::Display for IrVersionError {
                 major,
                 minor,
                 patch,
-            } => write!(
-                f,
-                "unsupported IR version {major}.{minor}.{patch}"
-            ),
+            } => write!(f, "unsupported IR version {major}.{minor}.{patch}"),
 
             Self::Future {
                 major,
@@ -998,10 +955,7 @@ impl fmt::Display for IrVersionError {
                 major,
                 minor,
                 patch,
-            } => write!(
-                f,
-                "invalid IR version {major}.{minor}.{patch}"
-            ),
+            } => write!(f, "invalid IR version {major}.{minor}.{patch}"),
 
             Self::ConversionUnavailable { from, to } => write!(
                 f,
@@ -1021,28 +975,19 @@ impl Error for IrVersionError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IrSerializationError {
     /// Serialization failed.
-    Failed {
-        reason: String,
-    },
+    Failed { reason: String },
 
     /// Serialized input cannot be interpreted as an IR value.
-    InvalidData {
-        reason: String,
-    },
+    InvalidData { reason: String },
 
     /// Input ended before the complete representation was read.
     Truncated,
 
     /// Input is syntactically/structurally malformed.
-    Malformed {
-        reason: String,
-    },
+    Malformed { reason: String },
 
     /// Input/output exceeded an explicit policy.
-    SizeExceeded {
-        actual: u64,
-        maximum: u64,
-    },
+    SizeExceeded { actual: u64, maximum: u64 },
 }
 
 impl fmt::Display for IrSerializationError {
@@ -1056,18 +1001,15 @@ impl fmt::Display for IrSerializationError {
                 write!(f, "invalid IR serialized data: {reason}")
             }
 
-            Self::Truncated => {
-                f.write_str("IR serialized data is truncated")
-            }
+            Self::Truncated => f.write_str("IR serialized data is truncated"),
 
             Self::Malformed { reason } => {
                 write!(f, "malformed IR serialized data: {reason}")
             }
 
-            Self::SizeExceeded { actual, maximum } => write!(
-                f,
-                "serialized IR size {actual} exceeds maximum {maximum}"
-            ),
+            Self::SizeExceeded { actual, maximum } => {
+                write!(f, "serialized IR size {actual} exceeds maximum {maximum}")
+            }
         }
     }
 }
@@ -1082,21 +1024,13 @@ impl Error for IrSerializationError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IrExtensionError {
     /// Extension is malformed.
-    Invalid {
-        name: String,
-        reason: String,
-    },
+    Invalid { name: String, reason: String },
 
     /// Extension is not supported by the current implementation.
-    Unsupported {
-        name: String,
-    },
+    Unsupported { name: String },
 
     /// Extension violates a semantic invariant.
-    InvariantViolation {
-        name: String,
-        reason: String,
-    },
+    InvariantViolation { name: String, reason: String },
 }
 
 impl fmt::Display for IrExtensionError {
@@ -1110,10 +1044,9 @@ impl fmt::Display for IrExtensionError {
                 write!(f, "unsupported IR extension `{name}`")
             }
 
-            Self::InvariantViolation { name, reason } => write!(
-                f,
-                "IR extension `{name}` violates an invariant: {reason}"
-            ),
+            Self::InvariantViolation { name, reason } => {
+                write!(f, "IR extension `{name}` violates an invariant: {reason}")
+            }
         }
     }
 }
@@ -1152,11 +1085,7 @@ pub struct IrError {
 
 impl IrError {
     /// Creates an error-level diagnostic.
-    pub fn new<S: Into<String>>(
-        kind: IrErrorKind,
-        code: IrErrorCode,
-        message: S,
-    ) -> Self {
+    pub fn new<S: Into<String>>(kind: IrErrorKind, code: IrErrorCode, message: S) -> Self {
         Self {
             kind,
             code,
@@ -1168,11 +1097,7 @@ impl IrError {
     }
 
     /// Creates a warning diagnostic.
-    pub fn warning<S: Into<String>>(
-        kind: IrErrorKind,
-        code: IrErrorCode,
-        message: S,
-    ) -> Self {
+    pub fn warning<S: Into<String>>(kind: IrErrorKind, code: IrErrorCode, message: S) -> Self {
         Self {
             kind,
             code,
@@ -1184,11 +1109,7 @@ impl IrError {
     }
 
     /// Creates an informational diagnostic.
-    pub fn info<S: Into<String>>(
-        kind: IrErrorKind,
-        code: IrErrorCode,
-        message: S,
-    ) -> Self {
+    pub fn info<S: Into<String>>(kind: IrErrorKind, code: IrErrorCode, message: S) -> Self {
         Self {
             kind,
             code,
@@ -1268,119 +1189,70 @@ impl IrError {
     /// Creates an identifier error.
     pub fn identifier(error: IrIdentifierError) -> Self {
         let code = match &error {
-            IrIdentifierError::OutOfRange { .. } => {
-                IrErrorCode::IdentifierOutOfRange
-            }
+            IrIdentifierError::OutOfRange { .. } => IrErrorCode::IdentifierOutOfRange,
 
-            IrIdentifierError::Duplicate { .. } => {
-                IrErrorCode::DuplicateIdentifier
-            }
+            IrIdentifierError::Duplicate { .. } => IrErrorCode::DuplicateIdentifier,
 
-            IrIdentifierError::DomainMismatch { .. } => {
-                IrErrorCode::IdentityDomainMismatch
-            }
+            IrIdentifierError::DomainMismatch { .. } => IrErrorCode::IdentityDomainMismatch,
 
-            IrIdentifierError::InvalidNamespace { .. }
-            | IrIdentifierError::Invalid { .. } => {
+            IrIdentifierError::InvalidNamespace { .. } | IrIdentifierError::Invalid { .. } => {
                 IrErrorCode::InvalidIdentifier
             }
         };
 
-        Self::new(
-            IrErrorKind::Identifier,
-            code,
-            error.to_string(),
-        )
+        Self::new(IrErrorKind::Identifier, code, error.to_string())
     }
 
     /// Creates a semantic-domain error.
-    pub fn semantic(
-        kind: IrErrorKind,
-        code: IrErrorCode,
-        error: IrSemanticError,
-    ) -> Self {
+    pub fn semantic(kind: IrErrorKind, code: IrErrorCode, error: IrSemanticError) -> Self {
         Self::new(kind, code, error.to_string())
     }
 
     /// Creates a version error.
     pub fn version(error: IrVersionError) -> Self {
         let code = match &error {
-            IrVersionError::Unsupported { .. } => {
-                IrErrorCode::UnsupportedVersion
-            }
+            IrVersionError::Unsupported { .. } => IrErrorCode::UnsupportedVersion,
 
-            IrVersionError::Future { .. } => {
-                IrErrorCode::FutureVersion
-            }
+            IrVersionError::Future { .. } => IrErrorCode::FutureVersion,
 
-            IrVersionError::Invalid { .. } => {
-                IrErrorCode::InvalidVersion
-            }
+            IrVersionError::Invalid { .. } => IrErrorCode::InvalidVersion,
 
             IrVersionError::ConversionUnavailable { .. } => {
                 IrErrorCode::CompatibilityConversionUnavailable
             }
         };
 
-        Self::new(
-            IrErrorKind::Version,
-            code,
-            error.to_string(),
-        )
+        Self::new(IrErrorKind::Version, code, error.to_string())
     }
 
     /// Creates a serialization error.
     pub fn serialization(error: IrSerializationError) -> Self {
         let code = match &error {
-            IrSerializationError::Failed { .. } => {
-                IrErrorCode::SerializationFailed
-            }
+            IrSerializationError::Failed { .. } => IrErrorCode::SerializationFailed,
 
-            IrSerializationError::InvalidData { .. } => {
-                IrErrorCode::DeserializationFailed
-            }
+            IrSerializationError::InvalidData { .. } => IrErrorCode::DeserializationFailed,
 
-            IrSerializationError::Truncated => {
-                IrErrorCode::TruncatedData
-            }
+            IrSerializationError::Truncated => IrErrorCode::TruncatedData,
 
-            IrSerializationError::Malformed { .. } => {
-                IrErrorCode::MalformedData
-            }
+            IrSerializationError::Malformed { .. } => IrErrorCode::MalformedData,
 
-            IrSerializationError::SizeExceeded { .. } => {
-                IrErrorCode::SerializedSizeExceeded
-            }
+            IrSerializationError::SizeExceeded { .. } => IrErrorCode::SerializedSizeExceeded,
         };
 
-        Self::new(
-            IrErrorKind::Serialization,
-            code,
-            error.to_string(),
-        )
+        Self::new(IrErrorKind::Serialization, code, error.to_string())
     }
 
     /// Creates an extension error.
     pub fn extension(error: IrExtensionError) -> Self {
         let code = match &error {
-            IrExtensionError::Invalid { .. } => {
-                IrErrorCode::InvalidExtension
-            }
+            IrExtensionError::Invalid { .. } => IrErrorCode::InvalidExtension,
 
-            IrExtensionError::Unsupported { .. } => {
-                IrErrorCode::UnsupportedExtension
-            }
+            IrExtensionError::Unsupported { .. } => IrErrorCode::UnsupportedExtension,
 
-            IrExtensionError::InvariantViolation { .. } => {
-                IrErrorCode::ExtensionInvariantViolation
-            }
+            IrExtensionError::InvariantViolation { .. } => IrErrorCode::ExtensionInvariantViolation,
         };
 
-        Self::new(
-            IrErrorKind::Extension,
-            code,
-            error.to_string(),
-        )
+        Self::new(IrErrorKind::Extension, code, error.to_string())
     }
 
     /// Creates an unsupported-feature error.
@@ -1403,11 +1275,7 @@ impl IrError {
 
     /// Creates an internal implementation error.
     pub fn internal<S: Into<String>>(message: S) -> Self {
-        Self::new(
-            IrErrorKind::Internal,
-            IrErrorCode::InternalFailure,
-            message,
-        )
+        Self::new(IrErrorKind::Internal, IrErrorCode::InternalFailure, message)
     }
 
     /// Creates a missing-data error.
@@ -1475,11 +1343,7 @@ impl IrError {
 
     /// Creates a non-finite numeric-value error.
     pub fn non_finite_value<S: Into<String>>(message: S) -> Self {
-        Self::new(
-            IrErrorKind::Parameter,
-            IrErrorCode::NonFiniteValue,
-            message,
-        )
+        Self::new(IrErrorKind::Parameter, IrErrorCode::NonFiniteValue, message)
     }
 
     /// Returns a stable diagnostic string.
@@ -1490,13 +1354,7 @@ impl IrError {
 
 impl fmt::Display for IrError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "[{} {}] {}",
-            self.severity,
-            self.code,
-            self.message
-        )?;
+        write!(f, "[{} {}] {}", self.severity, self.code, self.message)?;
 
         if let Some(location) = &self.location {
             write!(f, " @ {location}")?;
@@ -1561,11 +1419,7 @@ impl From<IrSemanticError> for IrError {
 // ============================================================================
 
 /// Constructs a canonical error for a semantic module.
-pub fn module_error<S: Into<String>>(
-    kind: IrErrorKind,
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn module_error<S: Into<String>>(kind: IrErrorKind, code: IrErrorCode, message: S) -> IrError {
     IrError::new(kind, code, message)
 }
 
@@ -1578,194 +1432,122 @@ pub fn module_error<S: Into<String>>(
 /// This function deliberately does not import `quantum::ir::qubit`.
 /// `qubit.rs` owns the actual `QubitId` type and can use this constructor
 /// without creating a foundational dependency cycle.
-pub fn qubit_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn qubit_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Qubit, code, message)
 }
 
 /// Creates a classical-domain error.
-pub fn classical_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn classical_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Classical, code, message)
 }
 
 /// Creates a parameter-domain error.
-pub fn parameter_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn parameter_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Parameter, code, message)
 }
 
 /// Creates a gate-domain error.
-pub fn gate_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn gate_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Gate, code, message)
 }
 
 /// Creates a measurement-domain error.
-pub fn measurement_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn measurement_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Measurement, code, message)
 }
 
 /// Creates a control-flow error.
-pub fn control_flow_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn control_flow_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::ControlFlow, code, message)
 }
 
 /// Creates a timing-domain error.
-pub fn timing_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn timing_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Timing, code, message)
 }
 
 /// Creates a pulse-domain error.
-pub fn pulse_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn pulse_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Pulse, code, message)
 }
 
 /// Creates a waveform-domain error.
-pub fn waveform_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn waveform_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Waveform, code, message)
 }
 
 /// Creates a channel-domain error.
-pub fn channel_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn channel_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Channel, code, message)
 }
 
 /// Creates a frame-domain error.
-pub fn frame_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn frame_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Frame, code, message)
 }
 
 /// Creates a schedule-domain error.
-pub fn schedule_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn schedule_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Schedule, code, message)
 }
 
 /// Creates a resource-domain error.
-pub fn resource_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn resource_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Resource, code, message)
 }
 
 /// Creates a capability-domain error.
-pub fn capability_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn capability_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Capability, code, message)
 }
 
 /// Creates a mapping-domain error.
-pub fn mapping_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn mapping_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Mapping, code, message)
 }
 
 /// Creates a program-domain error.
-pub fn program_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn program_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Program, code, message)
 }
 
 /// Creates a region-domain error.
-pub fn region_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn region_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Region, code, message)
 }
 
 /// Creates a circuit-domain error.
-pub fn circuit_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn circuit_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Circuit, code, message)
 }
 
 /// Creates an operation-domain error.
-pub fn operation_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn operation_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Operation, code, message)
 }
 
 /// Creates a validation-domain error.
-pub fn validation_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn validation_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Validation, code, message)
 }
 
 /// Creates an analysis-domain error.
-pub fn analysis_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn analysis_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Analysis, code, message)
 }
 
 /// Creates a serialization-domain error directly.
-pub fn serialization_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn serialization_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Serialization, code, message)
 }
 
 /// Creates a version-domain error directly.
-pub fn version_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn version_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Version, code, message)
 }
 
 /// Creates an extension-domain error directly.
-pub fn extension_error<S: Into<String>>(
-    code: IrErrorCode,
-    message: S,
-) -> IrError {
+pub fn extension_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrError {
     IrError::new(IrErrorKind::Extension, code, message)
 }
 
@@ -1792,37 +1574,19 @@ mod tests {
     #[test]
     fn structural_kind_exists() {
         let error = IrError::invalid_structure("invalid block");
-        assert_eq!(
-            error.kind(),
-            IrErrorKind::InvalidStructure
-        );
-        assert_eq!(
-            error.code(),
-            IrErrorCode::InvalidStructure
-        );
+        assert_eq!(error.kind(), IrErrorKind::InvalidStructure);
+        assert_eq!(error.code(), IrErrorCode::InvalidStructure);
     }
 
     #[test]
     fn stable_error_codes_are_deterministic() {
-        assert_eq!(
-            IrErrorCode::LimitExceeded.to_string(),
-            "IR-LIMIT-001"
-        );
+        assert_eq!(IrErrorCode::LimitExceeded.to_string(), "IR-LIMIT-001");
 
-        assert_eq!(
-            IrErrorCode::InvalidQubit.to_string(),
-            "IR-QUBIT-001"
-        );
+        assert_eq!(IrErrorCode::InvalidQubit.to_string(), "IR-QUBIT-001");
 
-        assert_eq!(
-            IrErrorCode::InvalidPulse.to_string(),
-            "IR-PULSE-001"
-        );
+        assert_eq!(IrErrorCode::InvalidPulse.to_string(), "IR-PULSE-001");
 
-        assert_eq!(
-            IrErrorCode::InvalidStructure.to_string(),
-            "IR-STRUCT-003"
-        );
+        assert_eq!(IrErrorCode::InvalidStructure.to_string(), "IR-STRUCT-003");
     }
 
     #[test]
@@ -1832,10 +1596,7 @@ mod tests {
             .with_line(10)
             .with_column(5);
 
-        assert_eq!(
-            location.to_string(),
-            "example.zm:10:5"
-        );
+        assert_eq!(location.to_string(), "example.zm:10:5");
     }
 
     #[test]
@@ -1852,11 +1613,7 @@ mod tests {
 
     #[test]
     fn limit_error_is_structured() {
-        let error = IrLimitError::new(
-            "logical_qubits",
-            100,
-            10,
-        );
+        let error = IrLimitError::new("logical_qubits", 100, 10);
 
         assert_eq!(error.limit, "logical_qubits");
         assert_eq!(error.actual, 100);
@@ -1865,171 +1622,99 @@ mod tests {
 
     #[test]
     fn limit_error_converts_to_canonical_error() {
-        let error = IrError::from(
-            IrLimitError::new(
-                "operations",
-                101,
-                100,
-            )
-        );
+        let error = IrError::from(IrLimitError::new("operations", 101, 100));
 
         assert_eq!(error.kind(), IrErrorKind::Limits);
-        assert_eq!(
-            error.code(),
-            IrErrorCode::LimitExceeded
-        );
+        assert_eq!(error.code(), IrErrorCode::LimitExceeded);
         assert!(error.is_error());
     }
 
     #[test]
     fn identifier_conversion_is_structured() {
-        let error = IrError::from(
-            IrIdentifierError::Duplicate {
-                domain: "logical_qubit",
-                value: 7,
-            }
-        );
+        let error = IrError::from(IrIdentifierError::Duplicate {
+            domain: "logical_qubit",
+            value: 7,
+        });
 
-        assert_eq!(
-            error.kind(),
-            IrErrorKind::Identifier
-        );
+        assert_eq!(error.kind(), IrErrorKind::Identifier);
 
-        assert_eq!(
-            error.code(),
-            IrErrorCode::DuplicateIdentifier
-        );
+        assert_eq!(error.code(), IrErrorCode::DuplicateIdentifier);
     }
 
     #[test]
     fn identifier_domain_mismatch_is_distinct() {
-        let error = IrError::from(
-            IrIdentifierError::DomainMismatch {
-                expected: "logical_qubit",
-                actual: "physical_qubit",
-            }
-        );
+        let error = IrError::from(IrIdentifierError::DomainMismatch {
+            expected: "logical_qubit",
+            actual: "physical_qubit",
+        });
 
-        assert_eq!(
-            error.code(),
-            IrErrorCode::IdentityDomainMismatch
-        );
+        assert_eq!(error.code(), IrErrorCode::IdentityDomainMismatch);
     }
 
     #[test]
     fn semantic_error_conversion_is_structured() {
-        let error = IrError::from(
-            IrSemanticError::new(
-                "pulse",
-                "duration must be non-negative",
-            )
-        );
+        let error = IrError::from(IrSemanticError::new(
+            "pulse",
+            "duration must be non-negative",
+        ));
 
-        assert_eq!(
-            error.kind(),
-            IrErrorKind::Validation
-        );
+        assert_eq!(error.kind(), IrErrorKind::Validation);
 
-        assert_eq!(
-            error.code(),
-            IrErrorCode::SemanticValidationFailed
-        );
+        assert_eq!(error.code(), IrErrorCode::SemanticValidationFailed);
     }
 
     #[test]
     fn version_conversion_is_structured() {
-        let error = IrError::from(
-            IrVersionError::Future {
-                major: 2,
-                minor: 0,
-                patch: 0,
-            }
-        );
+        let error = IrError::from(IrVersionError::Future {
+            major: 2,
+            minor: 0,
+            patch: 0,
+        });
 
-        assert_eq!(
-            error.kind(),
-            IrErrorKind::Version
-        );
+        assert_eq!(error.kind(), IrErrorKind::Version);
 
-        assert_eq!(
-            error.code(),
-            IrErrorCode::FutureVersion
-        );
+        assert_eq!(error.code(), IrErrorCode::FutureVersion);
     }
 
     #[test]
     fn serialization_conversion_is_structured() {
-        let error = IrError::from(
-            IrSerializationError::Truncated
-        );
+        let error = IrError::from(IrSerializationError::Truncated);
 
-        assert_eq!(
-            error.kind(),
-            IrErrorKind::Serialization
-        );
+        assert_eq!(error.kind(), IrErrorKind::Serialization);
 
-        assert_eq!(
-            error.code(),
-            IrErrorCode::TruncatedData
-        );
+        assert_eq!(error.code(), IrErrorCode::TruncatedData);
     }
 
     #[test]
     fn extension_conversion_is_structured() {
-        let error = IrError::from(
-            IrExtensionError::Unsupported {
-                name: "vendor.example.operation".to_string(),
-            }
-        );
+        let error = IrError::from(IrExtensionError::Unsupported {
+            name: "vendor.example.operation".to_string(),
+        });
 
-        assert_eq!(
-            error.kind(),
-            IrErrorKind::Extension
-        );
+        assert_eq!(error.kind(), IrErrorKind::Extension);
 
-        assert_eq!(
-            error.code(),
-            IrErrorCode::UnsupportedExtension
-        );
+        assert_eq!(error.code(), IrErrorCode::UnsupportedExtension);
     }
 
     #[test]
     fn qubit_constructor_is_hardware_independent() {
-        let error = qubit_error(
-            IrErrorCode::InvalidQubit,
-            "invalid logical qubit reference",
-        );
+        let error = qubit_error(IrErrorCode::InvalidQubit, "invalid logical qubit reference");
 
-        assert_eq!(
-            error.kind(),
-            IrErrorKind::Qubit
-        );
+        assert_eq!(error.kind(), IrErrorKind::Qubit);
     }
 
     #[test]
     fn pulse_constructor_is_independent() {
-        let error = pulse_error(
-            IrErrorCode::InvalidPulse,
-            "pulse duration is invalid",
-        );
+        let error = pulse_error(IrErrorCode::InvalidPulse, "pulse duration is invalid");
 
-        assert_eq!(
-            error.kind(),
-            IrErrorKind::Pulse
-        );
+        assert_eq!(error.kind(), IrErrorKind::Pulse);
     }
 
     #[test]
     fn operation_constructor_is_independent() {
-        let error = operation_error(
-            IrErrorCode::InvalidOperand,
-            "operation operand is invalid",
-        );
+        let error = operation_error(IrErrorCode::InvalidOperand, "operation operand is invalid");
 
-        assert_eq!(
-            error.kind(),
-            IrErrorKind::Operation
-        );
+        assert_eq!(error.kind(), IrErrorKind::Operation);
     }
 
     #[test]
@@ -2039,10 +1724,7 @@ mod tests {
             "operation references an undeclared value",
         );
 
-        assert_eq!(
-            error.kind(),
-            IrErrorKind::Validation
-        );
+        assert_eq!(error.kind(), IrErrorKind::Validation);
     }
 
     #[test]
@@ -2092,21 +1774,12 @@ mod tests {
 
     #[test]
     fn cause_can_be_attached() {
-        let error = IrError::internal(
-            "serialization subsystem failed",
-        )
-        .with_cause("unexpected end of input");
+        let error = IrError::internal("serialization subsystem failed")
+            .with_cause("unexpected end of input");
 
-        assert_eq!(
-            error.cause_message(),
-            Some("unexpected end of input")
-        );
+        assert_eq!(error.cause_message(), Some("unexpected end of input"));
 
-        assert!(
-            error
-                .to_string()
-                .contains("unexpected end of input")
-        );
+        assert!(error.to_string().contains("unexpected end of input"));
     }
 
     #[test]
@@ -2125,105 +1798,56 @@ mod tests {
 
     #[test]
     fn large_resource_values_are_supported() {
-        let error = IrLimitError::new(
-            "logical_qubits",
-            u64::MAX,
-            u64::MAX - 1,
-        );
+        let error = IrLimitError::new("logical_qubits", u64::MAX, u64::MAX - 1);
 
-        assert_eq!(
-            error.actual,
-            u64::MAX
-        );
+        assert_eq!(error.actual, u64::MAX);
     }
 
     #[test]
     fn no_machine_size_constant_exists() {
-        let error = IrLimitError::new(
-            "logical_qubits",
-            1_000_000,
-            2_000_000,
-        );
+        let error = IrLimitError::new("logical_qubits", 1_000_000, 2_000_000);
 
-        assert_eq!(
-            error.limit,
-            "logical_qubits"
-        );
+        assert_eq!(error.limit, "logical_qubits");
     }
 
     #[test]
     fn formatting_is_deterministic() {
-        let first = IrError::new(
-            IrErrorKind::Gate,
-            IrErrorCode::InvalidGate,
-            "invalid gate",
-        );
+        let first = IrError::new(IrErrorKind::Gate, IrErrorCode::InvalidGate, "invalid gate");
 
-        let second = IrError::new(
-            IrErrorKind::Gate,
-            IrErrorCode::InvalidGate,
-            "invalid gate",
-        );
+        let second = IrError::new(IrErrorKind::Gate, IrErrorCode::InvalidGate, "invalid gate");
 
-        assert_eq!(
-            first.to_string(),
-            second.to_string()
-        );
+        assert_eq!(first.to_string(), second.to_string());
     }
 
     #[test]
     fn all_domain_constructors_preserve_domain() {
         assert_eq!(
-            classical_error(
-                IrErrorCode::InvalidClassicalResource,
-                "invalid bit",
-            )
-            .kind(),
+            classical_error(IrErrorCode::InvalidClassicalResource, "invalid bit",).kind(),
             IrErrorKind::Classical
         );
 
         assert_eq!(
-            parameter_error(
-                IrErrorCode::InvalidExpression,
-                "invalid expression",
-            )
-            .kind(),
+            parameter_error(IrErrorCode::InvalidExpression, "invalid expression",).kind(),
             IrErrorKind::Parameter
         );
 
         assert_eq!(
-            gate_error(
-                IrErrorCode::InvalidGate,
-                "invalid gate",
-            )
-            .kind(),
+            gate_error(IrErrorCode::InvalidGate, "invalid gate",).kind(),
             IrErrorKind::Gate
         );
 
         assert_eq!(
-            measurement_error(
-                IrErrorCode::InvalidMeasurement,
-                "invalid measurement",
-            )
-            .kind(),
+            measurement_error(IrErrorCode::InvalidMeasurement, "invalid measurement",).kind(),
             IrErrorKind::Measurement
         );
 
         assert_eq!(
-            control_flow_error(
-                IrErrorCode::InvalidControlFlow,
-                "invalid branch",
-            )
-            .kind(),
+            control_flow_error(IrErrorCode::InvalidControlFlow, "invalid branch",).kind(),
             IrErrorKind::ControlFlow
         );
 
         assert_eq!(
-            timing_error(
-                IrErrorCode::InvalidTiming,
-                "invalid timing",
-            )
-            .kind(),
+            timing_error(IrErrorCode::InvalidTiming, "invalid timing",).kind(),
             IrErrorKind::Timing
         );
     }

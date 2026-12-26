@@ -261,15 +261,9 @@ use std::collections::HashMap;
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use crate::quantum::optimization::config::{
-    Determinism,
-    OptimizationConfig,
-};
+use crate::quantum::optimization::config::{Determinism, OptimizationConfig};
 use crate::quantum::optimization::limits::{
-    LimitPolicy,
-    OptimizationLimits,
-    OptimizationLimitsError,
-    OptimizationResource,
+    LimitPolicy, OptimizationLimits, OptimizationLimitsError, OptimizationResource,
 };
 
 // =============================================================================
@@ -425,15 +419,10 @@ impl fmt::Display for OptimizationContextError {
             }
 
             Self::PassAlreadyActive { pass_id } => {
-                write!(
-                    formatter,
-                    "optimization pass `{pass_id}` is already active"
-                )
+                write!(formatter, "optimization pass `{pass_id}` is already active")
             }
 
-            Self::NoActivePass => {
-                formatter.write_str("no optimization pass is currently active")
-            }
+            Self::NoActivePass => formatter.write_str("no optimization pass is currently active"),
 
             Self::EmptyPassId => {
                 formatter.write_str("optimization pass identifier must not be empty")
@@ -474,24 +463,15 @@ impl fmt::Display for OptimizationContextError {
             }
 
             Self::InvalidConfiguration { message } => {
-                write!(
-                    formatter,
-                    "invalid optimization configuration: {message}"
-                )
+                write!(formatter, "invalid optimization configuration: {message}")
             }
 
             Self::InvalidLimits { message } => {
-                write!(
-                    formatter,
-                    "invalid optimization limits: {message}"
-                )
+                write!(formatter, "invalid optimization limits: {message}")
             }
 
             Self::DeterminismViolation { message } => {
-                write!(
-                    formatter,
-                    "optimization determinism violation: {message}"
-                )
+                write!(formatter, "optimization determinism violation: {message}")
             }
 
             Self::NoActivePassForOperation { operation } => {
@@ -508,15 +488,10 @@ impl fmt::Display for OptimizationContextError {
                 )
             }
 
-            Self::Cancelled => {
-                formatter.write_str("optimization was cancelled")
-            }
+            Self::Cancelled => formatter.write_str("optimization was cancelled"),
 
             Self::InvalidState { message } => {
-                write!(
-                    formatter,
-                    "invalid optimization context state: {message}"
-                )
+                write!(formatter, "invalid optimization context state: {message}")
             }
         }
     }
@@ -527,13 +502,8 @@ impl std::error::Error for OptimizationContextError {}
 impl From<OptimizationLimitsError> for OptimizationContextError {
     fn from(error: OptimizationLimitsError) -> Self {
         match error {
-            OptimizationLimitsError::InvalidConfiguration {
-                field,
-                value,
-            } => Self::InvalidLimits {
-                message: format!(
-                    "field `{field}` has invalid value {value}"
-                ),
+            OptimizationLimitsError::InvalidConfiguration { field, value } => Self::InvalidLimits {
+                message: format!("field `{field}` has invalid value {value}"),
             },
 
             OptimizationLimitsError::ResourceExceeded {
@@ -546,13 +516,13 @@ impl From<OptimizationLimitsError> for OptimizationContextError {
                 maximum,
             },
 
-            OptimizationLimitsError::ArithmeticOverflow {
-                resource,
-            } => Self::CounterOverflow { resource },
+            OptimizationLimitsError::ArithmeticOverflow { resource } => {
+                Self::CounterOverflow { resource }
+            }
 
-            OptimizationLimitsError::ArithmeticMultiplicationOverflow {
-                resource,
-            } => Self::CounterOverflow { resource },
+            OptimizationLimitsError::ArithmeticMultiplicationOverflow { resource } => {
+                Self::CounterOverflow { resource }
+            }
         }
     }
 }
@@ -878,11 +848,8 @@ struct AnalysisStore {
 }
 
 impl AnalysisStore {
-    fn insert<T>(
-        &mut self,
-        generation: AnalysisGeneration,
-        value: T,
-    ) where
+    fn insert<T>(&mut self, generation: AnalysisGeneration, value: T)
+    where
         T: Any + Send + Sync,
     {
         self.values.insert(
@@ -898,28 +865,24 @@ impl AnalysisStore {
     where
         T: Any + Send + Sync,
     {
-        self.values
-            .get(&TypeId::of::<T>())
-            .and_then(|entry| {
-                entry
-                    .value
-                    .downcast_ref::<T>()
-                    .map(|value| (value, entry.generation))
-            })
+        self.values.get(&TypeId::of::<T>()).and_then(|entry| {
+            entry
+                .value
+                .downcast_ref::<T>()
+                .map(|value| (value, entry.generation))
+        })
     }
 
     fn get_mut<T>(&mut self) -> Option<(&mut T, AnalysisGeneration)>
     where
         T: Any + Send + Sync,
     {
-        self.values
-            .get_mut(&TypeId::of::<T>())
-            .and_then(|entry| {
-                entry
-                    .value
-                    .downcast_mut::<T>()
-                    .map(|value| (value, entry.generation))
-            })
+        self.values.get_mut(&TypeId::of::<T>()).and_then(|entry| {
+            entry
+                .value
+                .downcast_mut::<T>()
+                .map(|value| (value, entry.generation))
+        })
     }
 
     fn remove<T>(&mut self) -> Option<T>
@@ -1097,9 +1060,7 @@ impl OptimizationContext {
 
     /// Creates a production context using the configuration supplied by the
     /// caller and production optimizer limits.
-    pub fn production(
-        config: OptimizationConfig,
-    ) -> OptimizationContextResult<Self> {
+    pub fn production(config: OptimizationConfig) -> OptimizationContextResult<Self> {
         Self::new(config, OptimizationLimits::production())
     }
 
@@ -1236,19 +1197,13 @@ impl OptimizationContext {
 
         self.charge(OptimizationResource::Passes, 1)?;
 
-        self.pass_invocation_counter = self
-            .pass_invocation_counter
-            .checked_add(1)
-            .ok_or(
-                OptimizationContextError::CounterOverflow {
-                    resource: "pass_invocation_counter",
-                },
-            )?;
+        self.pass_invocation_counter = self.pass_invocation_counter.checked_add(1).ok_or(
+            OptimizationContextError::CounterOverflow {
+                resource: "pass_invocation_counter",
+            },
+        )?;
 
-        let active = ActivePass::new(
-            pass_id,
-            self.pass_invocation_counter,
-        );
+        let active = ActivePass::new(pass_id, self.pass_invocation_counter);
 
         self.active_pass = Some(active.clone());
 
@@ -1294,19 +1249,14 @@ impl OptimizationContext {
             return Err(OptimizationContextError::EmptyStageId);
         }
 
-        self.stage_counter = self
-            .stage_counter
-            .checked_add(1)
-            .ok_or(
-                OptimizationContextError::CounterOverflow {
+        self.stage_counter =
+            self.stage_counter
+                .checked_add(1)
+                .ok_or(OptimizationContextError::CounterOverflow {
                     resource: "stage_counter",
-                },
-            )?;
+                })?;
 
-        let stage = PipelineStage::new(
-            stage_id,
-            self.stage_counter,
-        );
+        let stage = PipelineStage::new(stage_id, self.stage_counter);
 
         self.active_stage = Some(stage.clone());
 
@@ -1334,10 +1284,7 @@ impl OptimizationContext {
     // =========================================================================
 
     /// Charges one unit of optimizer work.
-    pub fn charge_one(
-        &mut self,
-        resource: OptimizationResource,
-    ) -> OptimizationContextResult<()> {
+    pub fn charge_one(&mut self, resource: OptimizationResource) -> OptimizationContextResult<()> {
         self.charge(resource, 1)
     }
 
@@ -1357,13 +1304,12 @@ impl OptimizationContext {
 
         let current = self.counters.get(resource);
 
-        let requested = current
-            .checked_add(amount)
-            .ok_or(
-                OptimizationContextError::CounterOverflow {
+        let requested =
+            current
+                .checked_add(amount)
+                .ok_or(OptimizationContextError::CounterOverflow {
                     resource: resource.as_str(),
-                },
-            )?;
+                })?;
 
         // The authoritative maximum remains in OptimizationLimits. The
         // limits module exposes the final enforcement API to pipeline-level
@@ -1460,12 +1406,9 @@ impl OptimizationContext {
             }
 
             OptimizationResource::WallClockMilliseconds => {
-                return Err(
-                    OptimizationContextError::InvalidState {
-                        message:
-                            "wall-clock milliseconds are measured, not manually charged",
-                    },
-                );
+                return Err(OptimizationContextError::InvalidState {
+                    message: "wall-clock milliseconds are measured, not manually charged",
+                });
             }
         }
 
@@ -1483,100 +1426,72 @@ impl OptimizationContext {
     }
 
     /// Records analysis work.
-    pub fn record_analysis_step(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_analysis_step(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::AnalysisSteps)
     }
 
     /// Records dependency-edge materialization.
-    pub fn record_dependency_edge(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_dependency_edge(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::DependencyEdges)
     }
 
     /// Records an e-graph node.
-    pub fn record_egraph_node(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_egraph_node(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::EGraphNodes)
     }
 
     /// Records an e-graph class.
-    pub fn record_egraph_class(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_egraph_class(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::EGraphClasses)
     }
 
     /// Records synthesis work.
-    pub fn record_synthesis_step(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_synthesis_step(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::SynthesisSteps)
     }
 
     /// Records one synthesis search state.
-    pub fn record_synthesis_state(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_synthesis_state(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::SynthesisStates)
     }
 
     /// Records one synthesis output operation.
-    pub fn record_synthesis_operation(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_synthesis_operation(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::SynthesisOperations)
     }
 
     /// Records verification work.
-    pub fn record_verification_operation(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_verification_operation(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::VerificationOperations)
     }
 
     /// Records verification qubit usage.
-    pub fn record_verification_qubit(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_verification_qubit(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::VerificationQubits)
     }
 
     /// Records one exhaustive-verification state.
-    pub fn record_verification_state(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_verification_state(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::VerificationStates)
     }
 
     /// Records one randomized verification sample.
-    pub fn record_verification_sample(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_verification_sample(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::VerificationSamples)
     }
 
     /// Records one rewrite candidate.
-    pub fn record_rewrite_candidate(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_rewrite_candidate(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::RewriteCandidates)
     }
 
     /// Records one pattern-match candidate.
-    pub fn record_match_candidate(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_match_candidate(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::MatchCandidates)
     }
 
     /// Records one provenance entry.
-    pub fn record_provenance_entry(
-        &mut self,
-    ) -> OptimizationContextResult<()> {
+    pub fn record_provenance_entry(&mut self) -> OptimizationContextResult<()> {
         self.charge_one(OptimizationResource::ProvenanceEntries)
     }
 
@@ -1584,25 +1499,13 @@ impl OptimizationContext {
     ///
     /// This does not inspect a circuit. The caller supplies the already
     /// validated count from `quantum::ir`.
-    pub fn record_circuit_operations(
-        &mut self,
-        operations: u64,
-    ) -> OptimizationContextResult<()> {
-        self.set_counter(
-            OptimizationResource::CircuitOperations,
-            operations,
-        )
+    pub fn record_circuit_operations(&mut self, operations: u64) -> OptimizationContextResult<()> {
+        self.set_counter(OptimizationResource::CircuitOperations, operations)
     }
 
     /// Records the current circuit qubit count as optimizer accounting.
-    pub fn record_circuit_qubits(
-        &mut self,
-        qubits: u64,
-    ) -> OptimizationContextResult<()> {
-        self.set_counter(
-            OptimizationResource::CircuitQubits,
-            qubits,
-        )
+    pub fn record_circuit_qubits(&mut self, qubits: u64) -> OptimizationContextResult<()> {
+        self.set_counter(OptimizationResource::CircuitQubits, qubits)
     }
 
     /// Returns a snapshot of all work counters.
@@ -1611,10 +1514,7 @@ impl OptimizationContext {
     }
 
     /// Returns the current count for one resource.
-    pub const fn count(
-        &self,
-        resource: OptimizationResource,
-    ) -> u64 {
+    pub const fn count(&self, resource: OptimizationResource) -> u64 {
         self.counters.get(resource)
     }
 
@@ -1631,21 +1531,14 @@ impl OptimizationContext {
     ///
     /// This does not automatically delete analyses. Passes should explicitly
     /// invalidate analyses they know are affected.
-    pub fn advance_analysis_generation(
-        &mut self,
-    ) -> OptimizationContextResult<AnalysisGeneration> {
-        self.analysis_generation = self
-            .analysis_generation
-            .checked_add(1)
-            .ok_or(
-                OptimizationContextError::CounterOverflow {
-                    resource: "analysis_generation",
-                },
-            )?;
+    pub fn advance_analysis_generation(&mut self) -> OptimizationContextResult<AnalysisGeneration> {
+        self.analysis_generation = self.analysis_generation.checked_add(1).ok_or(
+            OptimizationContextError::CounterOverflow {
+                resource: "analysis_generation",
+            },
+        )?;
 
-        Ok(AnalysisGeneration::new(
-            self.analysis_generation,
-        ))
+        Ok(AnalysisGeneration::new(self.analysis_generation))
     }
 
     /// Inserts/replaces an analysis in the cache.
@@ -1658,9 +1551,7 @@ impl OptimizationContext {
     where
         T: Any + Send + Sync,
     {
-        let generation = AnalysisGeneration::new(
-            self.analysis_generation,
-        );
+        let generation = AnalysisGeneration::new(self.analysis_generation);
 
         self.analyses.insert(generation, analysis);
 
@@ -1672,15 +1563,11 @@ impl OptimizationContext {
     where
         T: Any + Send + Sync,
     {
-        self.analyses
-            .get::<T>()
-            .map(|(value, _)| value)
+        self.analyses.get::<T>().map(|(value, _)| value)
     }
 
     /// Returns an analysis together with its generation.
-    pub fn analysis_with_generation<T>(
-        &self,
-    ) -> Option<(&T, AnalysisGeneration)>
+    pub fn analysis_with_generation<T>(&self) -> Option<(&T, AnalysisGeneration)>
     where
         T: Any + Send + Sync,
     {
@@ -1692,9 +1579,7 @@ impl OptimizationContext {
     where
         T: Any + Send + Sync,
     {
-        self.analyses
-            .get_mut::<T>()
-            .map(|(value, _)| value)
+        self.analyses.get_mut::<T>().map(|(value, _)| value)
     }
 
     /// Returns true if the requested analysis is cached.
@@ -1725,9 +1610,7 @@ impl OptimizationContext {
     ///
     /// This is appropriate after a transformation whose semantic effect is
     /// broader than the analysis dependency graph can express.
-    pub fn invalidate_all_analyses(
-        &mut self,
-    ) {
+    pub fn invalidate_all_analyses(&mut self) {
         self.analyses.clear();
     }
 
@@ -1750,24 +1633,19 @@ impl OptimizationContext {
     /// - statistics adapters;
     /// - planner state;
     /// - verification services.
-    pub fn insert_service<T>(
-        &mut self,
-        service: T,
-    ) -> OptimizationContextResult<()>
+    pub fn insert_service<T>(&mut self, service: T) -> OptimizationContextResult<()>
     where
         T: Any + Send + Sync,
     {
-        self.services.insert(service).map_err(|error| {
-            match error {
+        self.services.insert(service).map_err(|error| match error {
+            OptimizationContextError::DuplicateTypedValue { .. } => {
                 OptimizationContextError::DuplicateTypedValue {
-                    ..
-                } => OptimizationContextError::DuplicateTypedValue {
                     category: "service",
                     type_name: std::any::type_name::<T>(),
-                },
-
-                other => other,
+                }
             }
+
+            other => other,
         })
     }
 
@@ -1824,10 +1702,7 @@ impl OptimizationContext {
     ///
     /// Scratch state is automatically cleared by `end_pass()` and
     /// `end_stage()`.
-    pub fn insert_scratch<T>(
-        &mut self,
-        value: T,
-    ) -> OptimizationContextResult<()>
+    pub fn insert_scratch<T>(&mut self, value: T) -> OptimizationContextResult<()>
     where
         T: Any + Send + Sync,
     {
@@ -1882,18 +1757,12 @@ impl OptimizationContext {
 
     /// Returns whether the current context is strictly deterministic.
     pub fn is_deterministic(&self) -> bool {
-        matches!(
-            self.determinism(),
-            Determinism::Deterministic
-        )
+        matches!(self.determinism(), Determinism::Deterministic)
     }
 
     /// Returns whether randomized optimization is explicitly permitted.
     pub fn randomized_allowed(&self) -> bool {
-        !matches!(
-            self.determinism(),
-            Determinism::Deterministic
-        )
+        !matches!(self.determinism(), Determinism::Deterministic)
     }
 
     /// Returns a stable invocation-local seed.
@@ -1907,23 +1776,18 @@ impl OptimizationContext {
     /// In nondeterministic mode this function still returns a deterministic
     /// value for the current context; the caller is responsible for explicitly
     /// obtaining external entropy if nondeterminism is desired.
-    pub fn next_seed(
-        &mut self,
-    ) -> OptimizationContextResult<u64> {
+    pub fn next_seed(&mut self) -> OptimizationContextResult<u64> {
         let pass_hash = self
             .active_pass
             .as_ref()
             .map(|pass| stable_hash(pass.id.as_bytes()))
             .unwrap_or(0);
 
-        self.random_counter = self
-            .random_counter
-            .checked_add(1)
-            .ok_or(
-                OptimizationContextError::CounterOverflow {
-                    resource: "random_counter",
-                },
-            )?;
+        self.random_counter = self.random_counter.checked_add(1).ok_or(
+            OptimizationContextError::CounterOverflow {
+                resource: "random_counter",
+            },
+        )?;
 
         let base = match self.determinism() {
             Determinism::Deterministic => 0x5A4D_414E_495F_5155u64,
@@ -1938,10 +1802,7 @@ impl OptimizationContext {
         };
 
         Ok(splitmix64(
-            base
-                ^ pass_hash
-                ^ self.random_counter
-                ^ self.pass_invocation_counter,
+            base ^ pass_hash ^ self.random_counter ^ self.pass_invocation_counter,
         ))
     }
 
@@ -1954,9 +1815,7 @@ impl OptimizationContext {
     ///
     /// This is useful for explicitly reusing a context for another independent
     /// optimization invocation.
-    pub fn reset_runtime_state(
-        &mut self,
-    ) {
+    pub fn reset_runtime_state(&mut self) {
         self.counters = WorkCounters::default();
         self.analysis_generation = 0;
         self.analyses.clear();
@@ -1980,16 +1839,9 @@ impl OptimizationContext {
     }
 
     /// Requires an active pass for a pass-local operation.
-    pub fn require_active_pass(
-        &self,
-        operation: &'static str,
-    ) -> OptimizationContextResult<()> {
+    pub fn require_active_pass(&self, operation: &'static str) -> OptimizationContextResult<()> {
         if self.active_pass.is_none() {
-            return Err(
-                OptimizationContextError::NoActivePassForOperation {
-                    operation,
-                },
-            );
+            return Err(OptimizationContextError::NoActivePassForOperation { operation });
         }
 
         Ok(())
@@ -2087,11 +1939,9 @@ fn splitmix64(mut value: u64) -> u64 {
 
     let mut z = value;
 
-    z = (z ^ (z >> 30))
-        .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    z = (z ^ (z >> 27))
-        .wrapping_mul(0x94D0_49BB_1331_11EB);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     z ^ (z >> 31)
 }
@@ -2115,11 +1965,8 @@ mod tests {
     }
 
     fn test_context() -> OptimizationContext {
-        OptimizationContext::new(
-            test_config(),
-            OptimizationLimits::production(),
-        )
-        .expect("production optimization context should construct")
+        OptimizationContext::new(test_config(), OptimizationLimits::production())
+            .expect("production optimization context should construct")
     }
 
     // -------------------------------------------------------------------------
@@ -2145,19 +1992,12 @@ mod tests {
     fn pass_lifecycle_is_explicit() {
         let mut context = test_context();
 
-        let pass = context
-            .begin_pass("test.pass")
-            .expect("pass should begin");
+        let pass = context.begin_pass("test.pass").expect("pass should begin");
 
         assert_eq!(pass.id(), "test.pass");
-        assert_eq!(
-            context.active_pass_id(),
-            Some("test.pass")
-        );
+        assert_eq!(context.active_pass_id(), Some("test.pass"));
 
-        context
-            .end_pass()
-            .expect("pass should end");
+        context.end_pass().expect("pass should end");
 
         assert!(!context.has_active_pass());
     }
@@ -2179,9 +2019,7 @@ mod tests {
             OptimizationContextError::PassAlreadyActive { .. }
         ));
 
-        context
-            .end_pass()
-            .expect("outer pass should end");
+        context.end_pass().expect("outer pass should end");
     }
 
     #[test]
@@ -2192,10 +2030,7 @@ mod tests {
             .begin_pass("")
             .expect_err("empty pass identifier must fail");
 
-        assert_eq!(
-            error,
-            OptimizationContextError::EmptyPassId
-        );
+        assert_eq!(error, OptimizationContextError::EmptyPassId);
     }
 
     // -------------------------------------------------------------------------
@@ -2206,15 +2041,10 @@ mod tests {
     fn stage_lifecycle_is_explicit() {
         let mut context = test_context();
 
-        let stage = context
-            .begin_stage("simplify")
-            .expect("stage should begin");
+        let stage = context.begin_stage("simplify").expect("stage should begin");
 
         assert_eq!(stage.id(), "simplify");
-        assert_eq!(
-            context.active_stage_id(),
-            Some("simplify")
-        );
+        assert_eq!(context.active_stage_id(), Some("simplify"));
 
         context.end_stage();
 
@@ -2229,32 +2059,19 @@ mod tests {
     fn work_counters_are_checked_and_visible() {
         let mut context = test_context();
 
-        context
-            .record_iteration()
-            .expect("iteration should record");
+        context.record_iteration().expect("iteration should record");
 
-        context
-            .record_rewrite()
-            .expect("rewrite should record");
+        context.record_rewrite().expect("rewrite should record");
 
         context
             .record_analysis_step()
             .expect("analysis step should record");
 
-        assert_eq!(
-            context.count(OptimizationResource::Iterations),
-            1
-        );
+        assert_eq!(context.count(OptimizationResource::Iterations), 1);
 
-        assert_eq!(
-            context.count(OptimizationResource::Rewrites),
-            1
-        );
+        assert_eq!(context.count(OptimizationResource::Rewrites), 1);
 
-        assert_eq!(
-            context.count(OptimizationResource::AnalysisSteps),
-            1
-        );
+        assert_eq!(context.count(OptimizationResource::AnalysisSteps), 1);
     }
 
     #[test]
@@ -2265,10 +2082,7 @@ mod tests {
             .charge(OptimizationResource::Rewrites, 0)
             .expect("zero charge should succeed");
 
-        assert_eq!(
-            context.count(OptimizationResource::Rewrites),
-            0
-        );
+        assert_eq!(context.count(OptimizationResource::Rewrites), 0);
     }
 
     // -------------------------------------------------------------------------
@@ -2295,9 +2109,7 @@ mod tests {
 
         context.invalidate_analysis::<TestAnalysis>();
 
-        assert!(
-            context.analysis::<TestAnalysis>().is_none()
-        );
+        assert!(context.analysis::<TestAnalysis>().is_none());
     }
 
     #[test]
@@ -2312,9 +2124,7 @@ mod tests {
             .advance_analysis_generation()
             .expect("generation should advance");
 
-        assert!(
-            second.generation() > first.generation()
-        );
+        assert!(second.generation() > first.generation());
     }
 
     // -------------------------------------------------------------------------
@@ -2381,25 +2191,17 @@ mod tests {
     fn scratch_is_cleared_when_pass_ends() {
         let mut context = test_context();
 
-        context
-            .begin_pass("test.pass")
-            .expect("pass should begin");
+        context.begin_pass("test.pass").expect("pass should begin");
 
         context
             .insert_scratch(TestScratch { value: 7 })
             .expect("scratch should insert");
 
-        assert!(
-            context.scratch::<TestScratch>().is_some()
-        );
+        assert!(context.scratch::<TestScratch>().is_some());
 
-        context
-            .end_pass()
-            .expect("pass should end");
+        context.end_pass().expect("pass should end");
 
-        assert!(
-            context.scratch::<TestScratch>().is_none()
-        );
+        assert!(context.scratch::<TestScratch>().is_none());
     }
 
     // -------------------------------------------------------------------------
@@ -2420,10 +2222,7 @@ mod tests {
             .check_cancelled()
             .expect_err("cancelled context must fail checks");
 
-        assert_eq!(
-            error,
-            OptimizationContextError::Cancelled
-        );
+        assert_eq!(error, OptimizationContextError::Cancelled);
 
         context.clear_cancellation();
 
@@ -2447,13 +2246,9 @@ mod tests {
             .begin_pass("test.pass")
             .expect("second pass should begin");
 
-        let first_seed = first
-            .next_seed()
-            .expect("first seed should generate");
+        let first_seed = first.next_seed().expect("first seed should generate");
 
-        let second_seed = second
-            .next_seed()
-            .expect("second seed should generate");
+        let second_seed = second.next_seed().expect("second seed should generate");
 
         assert_eq!(first_seed, second_seed);
     }
@@ -2464,15 +2259,9 @@ mod tests {
 
     #[test]
     fn stable_hash_is_stable() {
-        assert_eq!(
-            stable_hash(b"zamani"),
-            stable_hash(b"zamani")
-        );
+        assert_eq!(stable_hash(b"zamani"), stable_hash(b"zamani"));
 
-        assert_ne!(
-            stable_hash(b"zamani"),
-            stable_hash(b"other")
-        );
+        assert_ne!(stable_hash(b"zamani"), stable_hash(b"other"));
     }
 
     // -------------------------------------------------------------------------
@@ -2483,26 +2272,17 @@ mod tests {
     fn runtime_reset_preserves_configuration_but_clears_state() {
         let mut context = test_context();
 
-        context
-            .begin_stage("test")
-            .expect("stage should begin");
+        context.begin_stage("test").expect("stage should begin");
 
-        context
-            .begin_pass("test.pass")
-            .expect("pass should begin");
+        context.begin_pass("test.pass").expect("pass should begin");
 
-        context
-            .record_rewrite()
-            .expect("rewrite should record");
+        context.record_rewrite().expect("rewrite should record");
 
         context.cancel();
 
         context.reset_runtime_state();
 
-        assert_eq!(
-            context.count(OptimizationResource::Rewrites),
-            0
-        );
+        assert_eq!(context.count(OptimizationResource::Rewrites), 0);
 
         assert!(context.active_pass().is_none());
         assert!(context.active_stage().is_none());
@@ -2518,22 +2298,12 @@ mod tests {
     fn snapshot_is_immutable_and_complete() {
         let mut context = test_context();
 
-        context
-            .record_rewrite()
-            .expect("rewrite should record");
+        context.record_rewrite().expect("rewrite should record");
 
         let snapshot = context.snapshot();
 
-        assert_eq!(
-            snapshot.counters.get(
-                OptimizationResource::Rewrites
-            ),
-            1
-        );
+        assert_eq!(snapshot.counters.get(OptimizationResource::Rewrites), 1);
 
-        assert_eq!(
-            snapshot.analysis_count,
-            0
-        );
+        assert_eq!(snapshot.analysis_count, 0);
     }
 }

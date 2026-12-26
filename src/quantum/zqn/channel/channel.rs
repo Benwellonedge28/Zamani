@@ -399,7 +399,10 @@ impl fmt::Display for ChannelError {
             }
 
             Self::IncompatibleComposition => {
-                write!(f, "channels cannot be composed under the requested semantics")
+                write!(
+                    f,
+                    "channels cannot be composed under the requested semantics"
+                )
             }
 
             Self::InvalidIdentity => {
@@ -407,7 +410,11 @@ impl fmt::Display for ChannelError {
             }
 
             Self::MissingCapability(capability) => {
-                write!(f, "required channel capability is unavailable: {}", capability)
+                write!(
+                    f,
+                    "required channel capability is unavailable: {}",
+                    capability
+                )
             }
 
             Self::ResourceRequirementUnavailable => {
@@ -602,10 +609,7 @@ impl ChannelSupport {
     ///
     /// Duplicate subsystem identities are rejected because a single subsystem
     /// cannot occupy the same tensor-product slot twice.
-    pub fn new(
-        input: Vec<ChannelSubsystem>,
-        output: Vec<ChannelSubsystem>,
-    ) -> ChannelResult<Self> {
+    pub fn new(input: Vec<ChannelSubsystem>, output: Vec<ChannelSubsystem>) -> ChannelResult<Self> {
         if input.is_empty() || output.is_empty() {
             return Err(ChannelError::EmptySupport);
         }
@@ -1193,9 +1197,9 @@ pub trait QuantumChannel: fmt::Debug + Send + Sync {
 
             ChannelPhysicality::Unvalidated => Err(ChannelError::NotValidated),
 
-            ChannelPhysicality::NonPhysical => {
-                Err(ChannelError::NotPhysical("implementation marked channel non-physical"))
-            }
+            ChannelPhysicality::NonPhysical => Err(ChannelError::NotPhysical(
+                "implementation marked channel non-physical",
+            )),
 
             ChannelPhysicality::Conditional => Err(ChannelError::NotValidated),
         }
@@ -1332,20 +1336,9 @@ fn validate_unique_support(support: &[ChannelSubsystem]) -> ChannelResult<()> {
 }
 
 /// Validates that two supports do not overlap.
-fn validate_disjoint_support(
-    first: &ChannelSupport,
-    second: &ChannelSupport,
-) -> ChannelResult<()> {
-    for left in first
-        .input()
-        .iter()
-        .chain(first.output().iter())
-    {
-        for right in second
-            .input()
-            .iter()
-            .chain(second.output().iter())
-        {
+fn validate_disjoint_support(first: &ChannelSupport, second: &ChannelSupport) -> ChannelResult<()> {
+    for left in first.input().iter().chain(first.output().iter()) {
+        for right in second.input().iter().chain(second.output().iter()) {
             if left.id() == right.id() {
                 if let Some(qubit) = left.qubit() {
                     return Err(ChannelError::DuplicateQubit(qubit));
@@ -1373,10 +1366,7 @@ fn checked_dimension_product(subsystems: &[ChannelSubsystem]) -> Option<usize> {
 }
 
 /// Validates a non-negative finite floating-point value.
-fn validate_finite_non_negative(
-    value: f64,
-    error: ChannelError,
-) -> ChannelResult<()> {
+fn validate_finite_non_negative(value: f64, error: ChannelError) -> ChannelResult<()> {
     if !value.is_finite() {
         return Err(ChannelError::NonFiniteParameter);
     }
@@ -1411,17 +1401,12 @@ pub fn qubit_subsystem(id: QubitId) -> ChannelSubsystem {
 ///
 /// This is useful for qudits, modes, bosonic truncations and future quantum
 /// technologies whose subsystem dimension is not two.
-pub fn subsystem(
-    id: ChannelSubsystemId,
-    dimension: usize,
-) -> ChannelResult<ChannelSubsystem> {
+pub fn subsystem(id: ChannelSubsystemId, dimension: usize) -> ChannelResult<ChannelSubsystem> {
     ChannelSubsystem::new(id, dimension)
 }
 
 /// Creates a square channel support over the supplied subsystems.
-pub fn square_support(
-    subsystems: Vec<ChannelSubsystem>,
-) -> ChannelResult<ChannelSupport> {
+pub fn square_support(subsystems: Vec<ChannelSubsystem>) -> ChannelResult<ChannelSupport> {
     ChannelSupport::square(subsystems)
 }
 
@@ -1545,10 +1530,7 @@ mod tests {
     fn duplicate_qubits_are_rejected() {
         let qubit = QubitId::new(3);
 
-        let result = ChannelSupport::square(vec![
-            qubit_subsystem(qubit),
-            qubit_subsystem(qubit),
-        ]);
+        let result = ChannelSupport::square(vec![qubit_subsystem(qubit), qubit_subsystem(qubit)]);
 
         assert!(matches!(
             result,
@@ -1587,8 +1569,7 @@ mod tests {
     fn overflowing_dimension_product_is_not_wrapped() {
         let first = subsystem(ChannelSubsystemId::opaque(1), usize::MAX)
             .expect("large semantic dimension is valid");
-        let second =
-            subsystem(ChannelSubsystemId::opaque(2), 2).expect("valid subsystem");
+        let second = subsystem(ChannelSubsystemId::opaque(2), 2).expect("valid subsystem");
 
         let support =
             ChannelSupport::square(vec![first, second]).expect("support is structurally valid");
@@ -1643,11 +1624,11 @@ mod tests {
 
     #[test]
     fn sequential_composition_requires_matching_dimensions() {
-        let first_support = ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))])
-            .expect("valid support");
+        let first_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
-        let second_support = ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))])
-            .expect("valid support");
+        let second_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
         let first = TestChannel::new(
             ChannelId::from_u128(1),
@@ -1666,15 +1647,17 @@ mod tests {
 
     #[test]
     fn sequential_composition_rejects_different_dimensions() {
-        let first_support = ChannelSupport::square(vec![
-            subsystem(ChannelSubsystemId::opaque(1), 2).expect("valid subsystem"),
-        ])
-        .expect("valid support");
+        let first_support =
+            ChannelSupport::square(vec![
+                subsystem(ChannelSubsystemId::opaque(1), 2).expect("valid subsystem")
+            ])
+            .expect("valid support");
 
-        let second_support = ChannelSupport::square(vec![
-            subsystem(ChannelSubsystemId::opaque(2), 3).expect("valid subsystem"),
-        ])
-        .expect("valid support");
+        let second_support =
+            ChannelSupport::square(vec![
+                subsystem(ChannelSubsystemId::opaque(2), 3).expect("valid subsystem")
+            ])
+            .expect("valid support");
 
         let first = TestChannel::new(
             ChannelId::from_u128(1),
@@ -1696,15 +1679,11 @@ mod tests {
 
     #[test]
     fn tensor_product_requires_disjoint_support() {
-        let first_support = ChannelSupport::square(vec![
-            qubit_subsystem(QubitId::new(0)),
-        ])
-        .expect("valid support");
+        let first_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
-        let second_support = ChannelSupport::square(vec![
-            qubit_subsystem(QubitId::new(1)),
-        ])
-        .expect("valid support");
+        let second_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(1))]).expect("valid support");
 
         let first = TestChannel::new(
             ChannelId::from_u128(1),
@@ -1723,15 +1702,11 @@ mod tests {
 
     #[test]
     fn tensor_product_rejects_overlapping_support() {
-        let first_support = ChannelSupport::square(vec![
-            qubit_subsystem(QubitId::new(0)),
-        ])
-        .expect("valid support");
+        let first_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
-        let second_support = ChannelSupport::square(vec![
-            qubit_subsystem(QubitId::new(0)),
-        ])
-        .expect("valid support");
+        let second_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
         let first = TestChannel::new(
             ChannelId::from_u128(1),
@@ -1755,8 +1730,7 @@ mod tests {
     #[test]
     fn unvalidated_channel_does_not_claim_physicality() {
         let support =
-            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))])
-                .expect("valid support");
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
         let descriptor = ChannelDescriptor::new(
             ChannelId::from_u128(7),
@@ -1784,8 +1758,7 @@ mod tests {
     #[test]
     fn physical_channel_can_validate() {
         let support =
-            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))])
-                .expect("valid support");
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
         let channel = TestChannel::new(
             ChannelId::from_u128(8),
@@ -1827,8 +1800,7 @@ mod tests {
     #[test]
     fn descriptor_rejects_empty_name() {
         let support =
-            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))])
-                .expect("valid support");
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
         let result = ChannelDescriptor::new(
             ChannelId::from_u128(1),

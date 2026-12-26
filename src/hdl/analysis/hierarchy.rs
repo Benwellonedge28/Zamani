@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -381,9 +380,8 @@ pub fn analyze_hierarchy(
     // more than once. Keep the first record deterministically.
     for module in modules {
         if work_budget_reached(config.max_work, result.work_units) {
-            result.status = HierarchyAnalysisStatus::Incomplete(
-                HierarchyIncompleteReason::WorkBudgetExceeded,
-            );
+            result.status =
+                HierarchyAnalysisStatus::Incomplete(HierarchyIncompleteReason::WorkBudgetExceeded);
             return finish_result(result);
         }
         result.work_units = result.work_units.saturating_add(1);
@@ -420,12 +418,10 @@ pub fn analyze_hierarchy(
 
     for (name, declarations) in &ids_by_name {
         if declarations.len() > 1 {
-            result
-                .issues
-                .push(HierarchyIssue::DuplicateModuleName {
-                    name: name.clone(),
-                    declarations: declarations.clone(),
-                });
+            result.issues.push(HierarchyIssue::DuplicateModuleName {
+                name: name.clone(),
+                declarations: declarations.clone(),
+            });
         }
     }
 
@@ -434,9 +430,7 @@ pub fn analyze_hierarchy(
         if !modules_by_id.contains_key(owner) {
             result
                 .issues
-                .push(HierarchyIssue::UnknownInstanceListOwner {
-                    module_id: *owner,
-                });
+                .push(HierarchyIssue::UnknownInstanceListOwner { module_id: *owner });
         }
     }
 
@@ -470,19 +464,18 @@ pub fn analyze_hierarchy(
                 );
                 return finish_result(result);
             }
-            result.instances_examined =
-                result.instances_examined.saturating_add(1);
+            result.instances_examined = result.instances_examined.saturating_add(1);
 
             let referenced_name = instance.module_reference();
             match ids_by_name.get(referenced_name) {
                 None => {
-                    result.issues.push(
-                        HierarchyIssue::UnresolvedModuleReference {
+                    result
+                        .issues
+                        .push(HierarchyIssue::UnresolvedModuleReference {
                             parent_module: *parent_id,
                             instance_id: instance.declaration_id(),
                             referenced_name: referenced_name.clone(),
-                        },
-                    );
+                        });
                 }
                 Some(candidates) if candidates.len() == 1 => {
                     let child_id = candidates[0];
@@ -498,14 +491,14 @@ pub fn analyze_hierarchy(
                 }
                 Some(candidates) => {
                     possible_incoming.extend(candidates.iter().copied());
-                    result.issues.push(
-                        HierarchyIssue::AmbiguousModuleReference {
+                    result
+                        .issues
+                        .push(HierarchyIssue::AmbiguousModuleReference {
                             parent_module: *parent_id,
                             instance_id: instance.declaration_id(),
                             referenced_name: referenced_name.clone(),
                             candidates: candidates.clone(),
-                        },
-                    );
+                        });
                 }
             }
         }
@@ -542,12 +535,10 @@ pub fn analyze_hierarchy(
                     roots.insert(candidates[0]);
                 }
                 Some(candidates) => {
-                    result
-                        .issues
-                        .push(HierarchyIssue::AmbiguousExplicitRoot {
-                            name,
-                            candidates: candidates.clone(),
-                        });
+                    result.issues.push(HierarchyIssue::AmbiguousExplicitRoot {
+                        name,
+                        candidates: candidates.clone(),
+                    });
                 }
             }
         }
@@ -567,9 +558,8 @@ pub fn analyze_hierarchy(
         }
 
         if work_budget_reached(config.max_work, result.work_units) {
-            result.status = HierarchyAnalysisStatus::Incomplete(
-                HierarchyIncompleteReason::WorkBudgetExceeded,
-            );
+            result.status =
+                HierarchyAnalysisStatus::Incomplete(HierarchyIncompleteReason::WorkBudgetExceeded);
             result.reachable_modules = reachable.into_iter().collect();
             return finish_result(result);
         }
@@ -727,8 +717,7 @@ fn find_hierarchy_cycles(
                 }
                 None => {
                     colors.insert(edge.child_module, Color::Gray);
-                    active_positions
-                        .insert(edge.child_module, active_modules.len());
+                    active_positions.insert(edge.child_module, active_modules.len());
                     active_modules.push(edge.child_module);
                     active_edges.push(edge);
 
@@ -747,8 +736,8 @@ fn find_hierarchy_cycles(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::ast::node::source::{SourceId, Span};
     use crate::frontend::ast::node::node_id::NodeId;
+    use crate::frontend::ast::node::source::{SourceId, Span};
     use crate::hdl::design::instance::{HdlInstanceList, HdlModuleInstance};
     use crate::hdl::design::module::{HdlModule, ModuleName};
 
@@ -757,8 +746,7 @@ mod tests {
     }
 
     fn span() -> Span {
-        Span::point_usize(SourceId::from_raw(1), 0)
-            .expect("test span should be valid")
+        Span::point_usize(SourceId::from_raw(1), 0).expect("test span should be valid")
     }
 
     fn name(value: &str) -> ModuleName {
@@ -783,8 +771,7 @@ mod tests {
     }
 
     fn instance_list(values: Vec<HdlModuleInstance>) -> HdlInstanceList {
-        HdlInstanceList::from_instances(values)
-            .expect("test instance list should be valid")
+        HdlInstanceList::from_instances(values).expect("test instance list should be valid")
     }
 
     fn lists(
@@ -798,11 +785,7 @@ mod tests {
 
     #[test]
     fn empty_input_is_complete() {
-        let result = analyze_hierarchy(
-            &[],
-            &BTreeMap::new(),
-            &HierarchyAnalysisConfig::default(),
-        );
+        let result = analyze_hierarchy(&[], &BTreeMap::new(), &HierarchyAnalysisConfig::default());
 
         assert_eq!(result.status, HierarchyAnalysisStatus::Complete);
         assert!(result.roots.is_empty());
@@ -815,11 +798,7 @@ mod tests {
         let modules = vec![module(1, "Top"), module(2, "Child")];
         let instances = lists([(1, vec![instance(10, "child0", "Child")])]);
 
-        let result = analyze_hierarchy(
-            &modules,
-            &instances,
-            &HierarchyAnalysisConfig::default(),
-        );
+        let result = analyze_hierarchy(&modules, &instances, &HierarchyAnalysisConfig::default());
 
         assert_eq!(result.roots, vec![node(1)]);
         assert_eq!(result.reachable_modules, vec![node(1), node(2)]);
@@ -834,11 +813,7 @@ mod tests {
         let modules = vec![module(1, "Top")];
         let instances = lists([(1, vec![instance(10, "missing", "NotThere")])]);
 
-        let result = analyze_hierarchy(
-            &modules,
-            &instances,
-            &HierarchyAnalysisConfig::default(),
-        );
+        let result = analyze_hierarchy(&modules, &instances, &HierarchyAnalysisConfig::default());
 
         assert!(result.issues.iter().any(|issue| matches!(
             issue,
@@ -853,23 +828,19 @@ mod tests {
 
     #[test]
     fn detects_recursive_instantiation_without_recursion() {
-        let modules = vec![
-            module(1, "A"),
-            module(2, "B"),
-        ];
+        let modules = vec![module(1, "A"), module(2, "B")];
         let instances = lists([
             (1, vec![instance(11, "b", "B")]),
             (2, vec![instance(12, "a", "A")]),
         ]);
 
-        let result = analyze_hierarchy(
-            &modules,
-            &instances,
-            &HierarchyAnalysisConfig::default(),
-        );
+        let result = analyze_hierarchy(&modules, &instances, &HierarchyAnalysisConfig::default());
 
         assert_eq!(result.cycles.len(), 1);
-        assert_eq!(result.cycles[0].modules.first(), result.cycles[0].modules.last());
+        assert_eq!(
+            result.cycles[0].modules.first(),
+            result.cycles[0].modules.last()
+        );
         assert_eq!(
             result.cycles[0].instances.len() + 1,
             result.cycles[0].modules.len()
@@ -887,11 +858,7 @@ mod tests {
             ],
         )]);
 
-        let result = analyze_hierarchy(
-            &modules,
-            &instances,
-            &HierarchyAnalysisConfig::default(),
-        );
+        let result = analyze_hierarchy(&modules, &instances, &HierarchyAnalysisConfig::default());
 
         assert!(result.cycles.is_empty());
         assert_eq!(result.edges.len(), 2);
@@ -899,28 +866,20 @@ mod tests {
 
     #[test]
     fn duplicate_module_names_are_ambiguous_not_guessed() {
-        let modules = vec![
-            module(1, "Top"),
-            module(2, "Child"),
-            module(3, "Child"),
-        ];
+        let modules = vec![module(1, "Top"), module(2, "Child"), module(3, "Child")];
         let instances = lists([(1, vec![instance(10, "child", "Child")])]);
 
-        let result = analyze_hierarchy(
-            &modules,
-            &instances,
-            &HierarchyAnalysisConfig::default(),
-        );
+        let result = analyze_hierarchy(&modules, &instances, &HierarchyAnalysisConfig::default());
 
         assert!(result.issues.iter().any(|issue| matches!(
             issue,
             HierarchyIssue::AmbiguousModuleReference { candidates, .. }
                 if candidates == &vec![node(2), node(3)]
         )));
-        assert!(result.issues.iter().any(|issue| matches!(
-            issue,
-            HierarchyIssue::DuplicateModuleName { .. }
-        )));
+        assert!(result
+            .issues
+            .iter()
+            .any(|issue| matches!(issue, HierarchyIssue::DuplicateModuleName { .. })));
     }
 
     #[test]
@@ -931,8 +890,7 @@ mod tests {
             ..HierarchyAnalysisConfig::default()
         };
 
-        let result =
-            analyze_hierarchy(&modules, &BTreeMap::new(), &config);
+        let result = analyze_hierarchy(&modules, &BTreeMap::new(), &config);
 
         assert_eq!(result.roots, vec![node(2)]);
         assert_eq!(result.reachable_modules, vec![node(2)]);
@@ -947,43 +905,22 @@ mod tests {
             ..HierarchyAnalysisConfig::default()
         };
 
-        let result =
-            analyze_hierarchy(&modules, &BTreeMap::new(), &config);
+        let result = analyze_hierarchy(&modules, &BTreeMap::new(), &config);
 
         assert_eq!(
             result.status,
-            HierarchyAnalysisStatus::Incomplete(
-                HierarchyIncompleteReason::WorkBudgetExceeded
-            )
+            HierarchyAnalysisStatus::Incomplete(HierarchyIncompleteReason::WorkBudgetExceeded)
         );
         assert!(!result.is_cycle_free_and_complete());
     }
 
     #[test]
     fn output_is_deterministic() {
-        let modules = vec![
-            module(1, "Top"),
-            module(2, "B"),
-            module(3, "A"),
-        ];
-        let instances = lists([(
-            1,
-            vec![
-                instance(11, "b", "B"),
-                instance(10, "a", "A"),
-            ],
-        )]);
+        let modules = vec![module(1, "Top"), module(2, "B"), module(3, "A")];
+        let instances = lists([(1, vec![instance(11, "b", "B"), instance(10, "a", "A")])]);
 
-        let first = analyze_hierarchy(
-            &modules,
-            &instances,
-            &HierarchyAnalysisConfig::default(),
-        );
-        let second = analyze_hierarchy(
-            &modules,
-            &instances,
-            &HierarchyAnalysisConfig::default(),
-        );
+        let first = analyze_hierarchy(&modules, &instances, &HierarchyAnalysisConfig::default());
+        let second = analyze_hierarchy(&modules, &instances, &HierarchyAnalysisConfig::default());
 
         assert_eq!(first, second);
     }

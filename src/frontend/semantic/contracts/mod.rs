@@ -127,8 +127,7 @@
 pub const CONTRACTS_MODULE_SCHEMA_VERSION: u16 = 1;
 
 /// Stable architectural name of this module.
-pub const CONTRACTS_MODULE_NAME: &str =
-    "zamani.frontend.semantic.contracts";
+pub const CONTRACTS_MODULE_NAME: &str = "zamani.frontend.semantic.contracts";
 
 /// Return the schema version of the public contract-module boundary.
 #[must_use]
@@ -167,20 +166,9 @@ pub mod invariants;
 // Wildcard re-exports are intentionally avoided.
 
 pub use model::{
-    Contract,
-    ContractClause,
-    ContractExpression,
-    ContractKind,
-    ContractKindId,
-    ContractMessage,
-    ContractModelError,
-    ContractObligation,
-    ObligationId,
-    ObligationIdAllocator,
-    ObligationOrigin,
-    VerificationOutcome,
-    CONTRACT_MODEL_NAME,
-    CONTRACT_MODEL_SCHEMA_VERSION,
+    Contract, ContractClause, ContractExpression, ContractKind, ContractKindId, ContractMessage,
+    ContractModelError, ContractObligation, ObligationId, ObligationIdAllocator, ObligationOrigin,
+    VerificationOutcome, CONTRACT_MODEL_NAME, CONTRACT_MODEL_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -188,19 +176,9 @@ pub use model::{
 // =============================================================================
 
 pub use preconditions::{
-    analyze_preconditions,
-    PredicateAnalysis,
-    PredicateEffects,
-    PredicateTruth,
-    PredicateType,
-    PreconditionAnalysis,
-    PreconditionAnalysisError,
-    PreconditionCompletion,
-    PreconditionIssue,
-    PreconditionOptions,
-    PreconditionReport,
-    PreconditionSemantics,
-    PreconditionStatus,
+    analyze_preconditions, PreconditionAnalysis, PreconditionAnalysisError, PreconditionCompletion,
+    PreconditionIssue, PreconditionOptions, PreconditionReport, PreconditionSemantics,
+    PreconditionStatus, PredicateAnalysis, PredicateEffects, PredicateTruth, PredicateType,
 };
 
 // =============================================================================
@@ -208,10 +186,7 @@ pub use preconditions::{
 // =============================================================================
 
 pub use postconditions::{
-    collect_postconditions,
-    postcondition_count,
-    PostconditionError,
-    PostconditionObligations,
+    collect_postconditions, postcondition_count, PostconditionError, PostconditionObligations,
 };
 
 // =============================================================================
@@ -219,15 +194,8 @@ pub use postconditions::{
 // =============================================================================
 
 pub use invariants::{
-    collect_all_invariants,
-    collect_invariants,
-    invariant_count,
-    is_invariant_kind,
-    InvariantAnalysis,
-    InvariantCompletion,
-    InvariantError,
-    InvariantKind,
-    InvariantOptions,
+    collect_all_invariants, collect_invariants, invariant_count, is_invariant_kind,
+    InvariantAnalysis, InvariantCompletion, InvariantError, InvariantKind, InvariantOptions,
     InvariantReport,
 };
 
@@ -241,10 +209,7 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.frontend.semantic.contracts"
-        );
+        assert_eq!(module_name(), "zamani.frontend.semantic.contracts");
         assert_eq!(schema_version(), 1);
     }
 
@@ -266,15 +231,17 @@ mod tests {
 
     #[test]
     fn analysis_options_default_to_no_local_count_budget() {
-        assert_eq!(PreconditionOptions::unrestricted().max_preconditions(), None);
+        assert_eq!(
+            PreconditionOptions::unrestricted().max_preconditions(),
+            None
+        );
         assert_eq!(InvariantOptions::unrestricted().max_invariants(), None);
     }
 
     #[test]
     fn explicit_budgets_are_operational_not_language_limits() {
         assert_eq!(
-            PreconditionOptions::with_max_preconditions(0)
-                .max_preconditions(),
+            PreconditionOptions::with_max_preconditions(0).max_preconditions(),
             Some(0)
         );
         assert_eq!(

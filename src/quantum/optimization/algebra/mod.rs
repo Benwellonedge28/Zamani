@@ -503,12 +503,7 @@ pub mod phase_polynomial;
 /// let _ = prelude::phase_polynomial;
 /// ```
 pub mod prelude {
-    pub use super::{
-        clifford,
-        diagonal,
-        pauli,
-        phase_polynomial,
-    };
+    pub use super::{clifford, diagonal, pauli, phase_polynomial};
 }
 
 // =============================================================================

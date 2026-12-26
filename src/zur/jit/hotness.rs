@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -168,15 +167,9 @@ use std::sync::Mutex;
 
 use crate::zur::error::{ZurError, ZurResult};
 
-use crate::zur::jit::engine::{
-    JitCacheKey,
-    JitCompilationReason,
-};
+use crate::zur::jit::engine::{JitCacheKey, JitCompilationReason};
 
-use crate::zur::jit::profiling::{
-    JitProfileEntrySnapshot,
-    JitProfileSnapshot,
-};
+use crate::zur::jit::profiling::{JitProfileEntrySnapshot, JitProfileSnapshot};
 
 // =============================================================================
 // API VERSION
@@ -245,9 +238,7 @@ impl HotnessPolicy {
     /// The threshold applies to an observation interval, not the
     /// compilation unit's entire lifetime.
     #[must_use]
-    pub const fn new(
-        minimum_successful_invocations: NonZeroU128,
-    ) -> Self {
+    pub const fn new(minimum_successful_invocations: NonZeroU128) -> Self {
         Self {
             minimum_successful_invocations,
             minimum_total_elapsed_ns: None,
@@ -265,10 +256,7 @@ impl HotnessPolicy {
     /// When this criterion is enabled, at least one timing sample
     /// is required unless a larger minimum is explicitly configured.
     #[must_use]
-    pub const fn with_minimum_total_elapsed_ns(
-        mut self,
-        minimum: NonZeroU128,
-    ) -> Self {
+    pub const fn with_minimum_total_elapsed_ns(mut self, minimum: NonZeroU128) -> Self {
         self.minimum_total_elapsed_ns = Some(minimum);
         self
     }
@@ -278,67 +266,49 @@ impl HotnessPolicy {
     ///
     /// This setting requires an elapsed-time criterion.
     #[must_use]
-    pub const fn with_minimum_timing_samples(
-        mut self,
-        minimum: NonZeroU128,
-    ) -> Self {
+    pub const fn with_minimum_timing_samples(mut self, minimum: NonZeroU128) -> Self {
         self.minimum_timing_samples = Some(minimum);
         self
     }
 
     /// Configures how multiple criteria are combined.
     #[must_use]
-    pub const fn with_match_mode(
-        mut self,
-        mode: HotnessMatchMode,
-    ) -> Self {
+    pub const fn with_match_mode(mut self, mode: HotnessMatchMode) -> Self {
         self.match_mode = mode;
         self
     }
 
     /// Returns the successful-invocation threshold.
     #[must_use]
-    pub const fn minimum_successful_invocations(
-        &self,
-    ) -> NonZeroU128 {
+    pub const fn minimum_successful_invocations(&self) -> NonZeroU128 {
         self.minimum_successful_invocations
     }
 
     /// Returns the optional elapsed-time threshold.
     #[must_use]
-    pub const fn minimum_total_elapsed_ns(
-        &self,
-    ) -> Option<NonZeroU128> {
+    pub const fn minimum_total_elapsed_ns(&self) -> Option<NonZeroU128> {
         self.minimum_total_elapsed_ns
     }
 
     /// Returns the optional minimum timing-sample requirement.
     #[must_use]
-    pub const fn minimum_timing_samples(
-        &self,
-    ) -> Option<NonZeroU128> {
+    pub const fn minimum_timing_samples(&self) -> Option<NonZeroU128> {
         self.minimum_timing_samples
     }
 
     /// Returns the criterion matching mode.
     #[must_use]
-    pub const fn match_mode(
-        &self,
-    ) -> HotnessMatchMode {
+    pub const fn match_mode(&self) -> HotnessMatchMode {
         self.match_mode
     }
 
     /// Validates the complete policy.
     pub fn validate(&self) -> ZurResult<()> {
-        if self.minimum_timing_samples.is_some()
-            && self.minimum_total_elapsed_ns.is_none()
-        {
-            return Err(
-                ZurError::configuration(
-                    "minimum timing samples require an elapsed-time criterion",
-                )
-                .with_component(COMPONENT),
-            );
+        if self.minimum_timing_samples.is_some() && self.minimum_total_elapsed_ns.is_none() {
+            return Err(ZurError::configuration(
+                "minimum timing samples require an elapsed-time criterion",
+            )
+            .with_component(COMPONENT));
         }
 
         Ok(())
@@ -527,9 +497,7 @@ impl HotnessDecision {
     ///
     /// No compilation is initiated by this method.
     #[must_use]
-    pub const fn compilation_reason(
-        &self,
-    ) -> Option<JitCompilationReason> {
+    pub const fn compilation_reason(&self) -> Option<JitCompilationReason> {
         if self.recommends_jit() {
             Some(JitCompilationReason::HotPath)
         } else {
@@ -554,9 +522,7 @@ struct ProfileBaseline {
 
 impl ProfileBaseline {
     /// Creates a baseline from a canonical profiler snapshot.
-    fn from_profile(
-        profile: &JitProfileEntrySnapshot,
-    ) -> Self {
+    fn from_profile(profile: &JitProfileEntrySnapshot) -> Self {
         Self {
             successful_invocations: profile.succeeded(),
             timing_samples: profile.timing_samples(),
@@ -565,29 +531,23 @@ impl ProfileBaseline {
     }
 
     /// Returns whether all cumulative counters are monotonic.
-    fn is_monotonic_from(
-        &self,
-        previous: &Self,
-    ) -> bool {
-        self.successful_invocations
-            >= previous.successful_invocations
+    fn is_monotonic_from(&self, previous: &Self) -> bool {
+        self.successful_invocations >= previous.successful_invocations
             && self.timing_samples >= previous.timing_samples
             && self.total_elapsed_ns >= previous.total_elapsed_ns
     }
 
     /// Calculates the observation interval.
-    fn difference(
-        &self,
-        previous: &Self,
-    ) -> Option<HotnessWindowMetrics> {
+    fn difference(&self, previous: &Self) -> Option<HotnessWindowMetrics> {
         Some(HotnessWindowMetrics {
-            successful_invocations: self.successful_invocations
+            successful_invocations: self
+                .successful_invocations
                 .checked_sub(previous.successful_invocations)?,
 
-            completed_timing_samples: self.timing_samples
-                .checked_sub(previous.timing_samples)?,
+            completed_timing_samples: self.timing_samples.checked_sub(previous.timing_samples)?,
 
-            total_elapsed_ns: self.total_elapsed_ns
+            total_elapsed_ns: self
+                .total_elapsed_ns
                 .checked_sub(previous.total_elapsed_ns)?,
         })
     }
@@ -614,10 +574,7 @@ pub struct HotnessTracker {
 }
 
 impl fmt::Debug for HotnessTracker {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("HotnessTracker")
             .field("policy", &self.policy)
@@ -627,9 +584,7 @@ impl fmt::Debug for HotnessTracker {
 
 impl HotnessTracker {
     /// Creates a tracker using an explicitly configured policy.
-    pub fn new(
-        policy: HotnessPolicy,
-    ) -> ZurResult<Self> {
+    pub fn new(policy: HotnessPolicy) -> ZurResult<Self> {
         policy.validate()?;
 
         Ok(Self {
@@ -660,23 +615,16 @@ impl HotnessTracker {
     ///
     /// The returned decisions follow the deterministic ordering
     /// supplied by the canonical profile snapshot.
-    pub fn observe(
-        &self,
-        snapshot: &JitProfileSnapshot,
-    ) -> ZurResult<Vec<HotnessDecision>> {
+    pub fn observe(&self, snapshot: &JitProfileSnapshot) -> ZurResult<Vec<HotnessDecision>> {
         let mut baselines = self.baselines.lock().map_err(|_| {
-            ZurError::internal(
-                "JIT hotness baseline synchronization was poisoned",
-            )
-            .with_component(COMPONENT)
-            .with_operation("observe")
+            ZurError::internal("JIT hotness baseline synchronization was poisoned")
+                .with_component(COMPONENT)
+                .with_operation("observe")
         })?;
 
         let mut observed_keys = BTreeSet::new();
 
-        let mut decisions = Vec::with_capacity(
-            snapshot.profiles().len(),
-        );
+        let mut decisions = Vec::with_capacity(snapshot.profiles().len());
 
         for profile in snapshot.profiles() {
             let key = profile.key();
@@ -719,26 +667,17 @@ impl HotnessTracker {
                 }
 
                 Some(previous) => {
-                    let metrics = current.difference(&previous)
-                        .ok_or_else(|| {
-                            ZurError::internal(
-                                "JIT hotness counter difference failed",
-                            )
+                    let metrics = current.difference(&previous).ok_or_else(|| {
+                        ZurError::internal("JIT hotness counter difference failed")
                             .with_component(COMPONENT)
                             .with_operation("calculate_window")
-                        })?;
+                    })?;
 
                     baselines.insert(key.clone(), current);
 
-                    let (status, reason) =
-                        self.evaluate_metrics(metrics);
+                    let (status, reason) = self.evaluate_metrics(metrics);
 
-                    self.decision(
-                        profile,
-                        status,
-                        reason,
-                        metrics,
-                    )
+                    self.decision(profile, status, reason, metrics)
                 }
             };
 
@@ -761,16 +700,11 @@ impl HotnessTracker {
     /// needs to invalidate its corresponding hotness history.
     ///
     /// Returns true when a baseline existed.
-    pub fn forget(
-        &self,
-        key: &JitCacheKey,
-    ) -> ZurResult<bool> {
+    pub fn forget(&self, key: &JitCacheKey) -> ZurResult<bool> {
         let mut baselines = self.baselines.lock().map_err(|_| {
-            ZurError::internal(
-                "JIT hotness baseline synchronization was poisoned",
-            )
-            .with_component(COMPONENT)
-            .with_operation("forget")
+            ZurError::internal("JIT hotness baseline synchronization was poisoned")
+                .with_component(COMPONENT)
+                .with_operation("forget")
         })?;
 
         Ok(baselines.remove(key).is_some())
@@ -781,11 +715,9 @@ impl HotnessTracker {
     /// This does not modify the canonical profiler or its observations.
     pub fn reset(&self) -> ZurResult<()> {
         let mut baselines = self.baselines.lock().map_err(|_| {
-            ZurError::internal(
-                "JIT hotness baseline synchronization was poisoned",
-            )
-            .with_component(COMPONENT)
-            .with_operation("reset")
+            ZurError::internal("JIT hotness baseline synchronization was poisoned")
+                .with_component(COMPONENT)
+                .with_operation("reset")
         })?;
 
         baselines.clear();
@@ -796,31 +728,25 @@ impl HotnessTracker {
     /// Returns the number of currently retained baselines.
     pub fn tracked_units(&self) -> ZurResult<usize> {
         let baselines = self.baselines.lock().map_err(|_| {
-            ZurError::internal(
-                "JIT hotness baseline synchronization was poisoned",
-            )
-            .with_component(COMPONENT)
-            .with_operation("tracked_units")
+            ZurError::internal("JIT hotness baseline synchronization was poisoned")
+                .with_component(COMPONENT)
+                .with_operation("tracked_units")
         })?;
 
         Ok(baselines.len())
     }
 
     /// Evaluates an observation interval against the policy.
-    fn evaluate_metrics(
-        &self,
-        metrics: HotnessWindowMetrics,
-    ) -> (HotnessStatus, HotnessReason) {
+    fn evaluate_metrics(&self, metrics: HotnessWindowMetrics) -> (HotnessStatus, HotnessReason) {
         let invocation_satisfied =
-            metrics.successful_invocations
-                >= self.policy.minimum_successful_invocations.get();
+            metrics.successful_invocations >= self.policy.minimum_successful_invocations.get();
 
-        let elapsed_requirement =
-            self.policy.minimum_total_elapsed_ns;
+        let elapsed_requirement = self.policy.minimum_total_elapsed_ns;
 
         let elapsed_satisfied = match elapsed_requirement {
             Some(threshold) => {
-                let minimum_samples = self.policy
+                let minimum_samples = self
+                    .policy
                     .minimum_timing_samples
                     .map_or(1, NonZeroU128::get);
 
@@ -839,20 +765,12 @@ impl HotnessTracker {
 
         match self.policy.match_mode {
             HotnessMatchMode::All => {
-                if !invocation_satisfied
-                    || elapsed_satisfied == Some(false)
-                {
-                    return (
-                        HotnessStatus::Cold,
-                        HotnessReason::BelowThreshold,
-                    );
+                if !invocation_satisfied || elapsed_satisfied == Some(false) {
+                    return (HotnessStatus::Cold, HotnessReason::BelowThreshold);
                 }
 
                 if elapsed_satisfied == Some(true) {
-                    (
-                        HotnessStatus::Hot,
-                        HotnessReason::AllCriteriaSatisfied,
-                    )
+                    (HotnessStatus::Hot, HotnessReason::AllCriteriaSatisfied)
                 } else {
                     (
                         HotnessStatus::Hot,
@@ -877,16 +795,10 @@ impl HotnessTracker {
                 }
 
                 if elapsed_satisfied.is_none() {
-                    return (
-                        HotnessStatus::Cold,
-                        HotnessReason::BelowThreshold,
-                    );
+                    return (HotnessStatus::Cold, HotnessReason::BelowThreshold);
                 }
 
-                (
-                    HotnessStatus::Cold,
-                    HotnessReason::BelowThreshold,
-                )
+                (HotnessStatus::Cold, HotnessReason::BelowThreshold)
             }
         }
     }
@@ -920,10 +832,7 @@ mod tests {
     use std::num::NonZeroU64;
 
     use crate::zur::jit::profiling::{
-        JitInvocationOutcome,
-        JitProfileCollector,
-        JitProfileConfig,
-        JitSamplingPolicy,
+        JitInvocationOutcome, JitProfileCollector, JitProfileConfig, JitSamplingPolicy,
     };
 
     fn nonzero(value: u128) -> NonZeroU128 {
@@ -931,25 +840,16 @@ mod tests {
     }
 
     fn key() -> JitCacheKey {
-        JitCacheKey::new("compiler.test.function")
-            .expect("test cache key must be valid")
+        JitCacheKey::new("compiler.test.function").expect("test cache key must be valid")
     }
 
     fn collector() -> JitProfileCollector {
-        JitProfileCollector::new(
-            JitProfileConfig::new()
-                .with_sampling(
-                    JitSamplingPolicy::EveryNth(
-                        NonZeroU64::new(1).expect("nonzero"),
-                    ),
-                ),
-        )
+        JitProfileCollector::new(JitProfileConfig::new().with_sampling(
+            JitSamplingPolicy::EveryNth(NonZeroU64::new(1).expect("nonzero")),
+        ))
     }
 
-    fn record_success(
-        collector: &JitProfileCollector,
-        cache_key: &JitCacheKey,
-    ) {
+    fn record_success(collector: &JitProfileCollector, cache_key: &JitCacheKey) {
         let token = collector
             .begin(cache_key, "classical.cpu")
             .expect("begin profiling");
@@ -968,18 +868,14 @@ mod tests {
     fn policy_requires_an_explicit_threshold() {
         let policy = HotnessPolicy::new(nonzero(10));
 
-        assert_eq!(
-            policy.minimum_successful_invocations().get(),
-            10
-        );
+        assert_eq!(policy.minimum_successful_invocations().get(), 10);
 
         assert!(policy.validate().is_ok());
     }
 
     #[test]
     fn timing_samples_require_an_elapsed_time_criterion() {
-        let policy = HotnessPolicy::new(nonzero(10))
-            .with_minimum_timing_samples(nonzero(5));
+        let policy = HotnessPolicy::new(nonzero(10)).with_minimum_timing_samples(nonzero(5));
 
         assert!(policy.validate().is_err());
     }
@@ -991,28 +887,17 @@ mod tests {
 
         record_success(&collector, &cache_key);
 
-        let tracker = HotnessTracker::new(
-            HotnessPolicy::new(nonzero(1)),
-        )
-        .expect("valid tracker");
+        let tracker = HotnessTracker::new(HotnessPolicy::new(nonzero(1))).expect("valid tracker");
 
-        let snapshot = collector.snapshot()
-            .expect("snapshot");
+        let snapshot = collector.snapshot().expect("snapshot");
 
-        let decisions = tracker.observe(&snapshot)
-            .expect("observe");
+        let decisions = tracker.observe(&snapshot).expect("observe");
 
         assert_eq!(decisions.len(), 1);
 
-        assert_eq!(
-            decisions[0].status(),
-            HotnessStatus::InsufficientEvidence
-        );
+        assert_eq!(decisions[0].status(), HotnessStatus::InsufficientEvidence);
 
-        assert_eq!(
-            decisions[0].reason(),
-            HotnessReason::InitialObservation
-        );
+        assert_eq!(decisions[0].reason(), HotnessReason::InitialObservation);
     }
 
     #[test]
@@ -1020,31 +905,21 @@ mod tests {
         let collector = collector();
         let cache_key = key();
 
-        let tracker = HotnessTracker::new(
-            HotnessPolicy::new(nonzero(3)),
-        )
-        .expect("valid tracker");
+        let tracker = HotnessTracker::new(HotnessPolicy::new(nonzero(3))).expect("valid tracker");
 
-        let first = collector.snapshot()
-            .expect("first snapshot");
+        let first = collector.snapshot().expect("first snapshot");
 
-        tracker.observe(&first)
-            .expect("establish baseline");
+        tracker.observe(&first).expect("establish baseline");
 
         record_success(&collector, &cache_key);
         record_success(&collector, &cache_key);
         record_success(&collector, &cache_key);
 
-        let second = collector.snapshot()
-            .expect("second snapshot");
+        let second = collector.snapshot().expect("second snapshot");
 
-        let decisions = tracker.observe(&second)
-            .expect("evaluate hotness");
+        let decisions = tracker.observe(&second).expect("evaluate hotness");
 
-        assert_eq!(
-            decisions[0].status(),
-            HotnessStatus::Hot
-        );
+        assert_eq!(decisions[0].status(), HotnessStatus::Hot);
 
         assert!(decisions[0].recommends_jit());
 
@@ -1053,10 +928,7 @@ mod tests {
             Some(JitCompilationReason::HotPath)
         );
 
-        assert_eq!(
-            decisions[0].metrics().successful_invocations(),
-            3
-        );
+        assert_eq!(decisions[0].metrics().successful_invocations(), 3);
     }
 
     #[test]
@@ -1064,27 +936,19 @@ mod tests {
         let collector = collector();
         let cache_key = key();
 
-        let tracker = HotnessTracker::new(
-            HotnessPolicy::new(nonzero(5)),
-        )
-        .expect("valid tracker");
+        let tracker = HotnessTracker::new(HotnessPolicy::new(nonzero(5))).expect("valid tracker");
 
-        tracker.observe(
-            &collector.snapshot().expect("baseline"),
-        )
-        .expect("establish baseline");
+        tracker
+            .observe(&collector.snapshot().expect("baseline"))
+            .expect("establish baseline");
 
         record_success(&collector, &cache_key);
 
-        let decisions = tracker.observe(
-            &collector.snapshot().expect("snapshot"),
-        )
-        .expect("evaluate");
+        let decisions = tracker
+            .observe(&collector.snapshot().expect("snapshot"))
+            .expect("evaluate");
 
-        assert_eq!(
-            decisions[0].status(),
-            HotnessStatus::Cold
-        );
+        assert_eq!(decisions[0].status(), HotnessStatus::Cold);
 
         assert!(!decisions[0].recommends_jit());
     }
@@ -1094,38 +958,25 @@ mod tests {
         let collector = collector();
         let cache_key = key();
 
-        let tracker = HotnessTracker::new(
-            HotnessPolicy::new(nonzero(2)),
-        )
-        .expect("valid tracker");
+        let tracker = HotnessTracker::new(HotnessPolicy::new(nonzero(2))).expect("valid tracker");
 
-        tracker.observe(
-            &collector.snapshot().expect("baseline"),
-        )
-        .expect("baseline established");
+        tracker
+            .observe(&collector.snapshot().expect("baseline"))
+            .expect("baseline established");
 
-        let token = collector
-            .begin(&cache_key, "classical.cpu")
-            .expect("begin");
+        let token = collector.begin(&cache_key, "classical.cpu").expect("begin");
 
         collector
             .finish(token, JitInvocationOutcome::Failed)
             .expect("finish");
 
-        let decisions = tracker.observe(
-            &collector.snapshot().expect("snapshot"),
-        )
-        .expect("evaluate");
+        let decisions = tracker
+            .observe(&collector.snapshot().expect("snapshot"))
+            .expect("evaluate");
 
-        assert_eq!(
-            decisions[0].metrics().successful_invocations(),
-            0
-        );
+        assert_eq!(decisions[0].metrics().successful_invocations(), 0);
 
-        assert_eq!(
-            decisions[0].status(),
-            HotnessStatus::Cold
-        );
+        assert_eq!(decisions[0].status(), HotnessStatus::Cold);
     }
 
     #[test]
@@ -1140,22 +991,17 @@ mod tests {
         )
         .expect("valid tracker");
 
-        tracker.observe(
-            &collector.snapshot().expect("baseline"),
-        )
-        .expect("baseline");
+        tracker
+            .observe(&collector.snapshot().expect("baseline"))
+            .expect("baseline");
 
         record_success(&collector, &cache_key);
 
-        let decisions = tracker.observe(
-            &collector.snapshot().expect("snapshot"),
-        )
-        .expect("evaluate");
+        let decisions = tracker
+            .observe(&collector.snapshot().expect("snapshot"))
+            .expect("evaluate");
 
-        assert_eq!(
-            decisions[0].status(),
-            HotnessStatus::InsufficientEvidence
-        );
+        assert_eq!(decisions[0].status(), HotnessStatus::InsufficientEvidence);
 
         assert_eq!(
             decisions[0].reason(),
@@ -1168,37 +1014,25 @@ mod tests {
         let collector = collector();
         let cache_key = key();
 
-        let tracker = HotnessTracker::new(
-            HotnessPolicy::new(nonzero(1)),
-        )
-        .expect("valid tracker");
+        let tracker = HotnessTracker::new(HotnessPolicy::new(nonzero(1))).expect("valid tracker");
 
         record_success(&collector, &cache_key);
 
-        tracker.observe(
-            &collector.snapshot().expect("initial"),
-        )
-        .expect("baseline");
+        tracker
+            .observe(&collector.snapshot().expect("initial"))
+            .expect("baseline");
 
-        collector.remove(&cache_key)
-            .expect("remove profile");
+        collector.remove(&cache_key).expect("remove profile");
 
         record_success(&collector, &cache_key);
 
-        let decisions = tracker.observe(
-            &collector.snapshot().expect("replacement"),
-        )
-        .expect("observe replacement");
+        let decisions = tracker
+            .observe(&collector.snapshot().expect("replacement"))
+            .expect("observe replacement");
 
-        assert_eq!(
-            decisions[0].status(),
-            HotnessStatus::InsufficientEvidence
-        );
+        assert_eq!(decisions[0].status(), HotnessStatus::InsufficientEvidence);
 
-        assert_eq!(
-            decisions[0].reason(),
-            HotnessReason::ProfileReset
-        );
+        assert_eq!(decisions[0].reason(), HotnessReason::ProfileReset);
     }
 
     #[test]
@@ -1206,39 +1040,25 @@ mod tests {
         let collector = collector();
         let cache_key = key();
 
-        let tracker = HotnessTracker::new(
-            HotnessPolicy::new(nonzero(10)),
-        )
-        .expect("valid tracker");
+        let tracker = HotnessTracker::new(HotnessPolicy::new(nonzero(10))).expect("valid tracker");
 
-        tracker.observe(
-            &collector.snapshot().expect("baseline"),
-        )
-        .expect("observe");
+        tracker
+            .observe(&collector.snapshot().expect("baseline"))
+            .expect("observe");
 
-        assert_eq!(
-            tracker.tracked_units().expect("count"),
-            0
-        );
+        assert_eq!(tracker.tracked_units().expect("count"), 0);
 
         record_success(&collector, &cache_key);
 
-        tracker.observe(
-            &collector.snapshot().expect("snapshot"),
-        )
-        .expect("observe");
+        tracker
+            .observe(&collector.snapshot().expect("snapshot"))
+            .expect("observe");
 
-        assert_eq!(
-            tracker.tracked_units().expect("count"),
-            1
-        );
+        assert_eq!(tracker.tracked_units().expect("count"), 1);
 
         assert!(tracker.forget(&cache_key).expect("forget"));
 
-        assert_eq!(
-            tracker.tracked_units().expect("count"),
-            0
-        );
+        assert_eq!(tracker.tracked_units().expect("count"), 0);
     }
 
     #[test]
@@ -1246,24 +1066,17 @@ mod tests {
         let collector = collector();
         let cache_key = key();
 
-        let tracker = HotnessTracker::new(
-            HotnessPolicy::new(nonzero(10)),
-        )
-        .expect("valid tracker");
+        let tracker = HotnessTracker::new(HotnessPolicy::new(nonzero(10))).expect("valid tracker");
 
         record_success(&collector, &cache_key);
 
-        tracker.observe(
-            &collector.snapshot().expect("snapshot"),
-        )
-        .expect("observe");
+        tracker
+            .observe(&collector.snapshot().expect("snapshot"))
+            .expect("observe");
 
         tracker.reset().expect("reset");
 
-        assert_eq!(
-            tracker.tracked_units().expect("count"),
-            0
-        );
+        assert_eq!(tracker.tracked_units().expect("count"), 0);
     }
 
     #[test]
@@ -1280,43 +1093,31 @@ mod tests {
             "photonic.processor",
         ];
 
-        let tracker = HotnessTracker::new(
-            HotnessPolicy::new(nonzero(2)),
-        )
-        .expect("valid tracker");
+        let tracker = HotnessTracker::new(HotnessPolicy::new(nonzero(2))).expect("valid tracker");
 
-        let baseline = collector.snapshot()
-            .expect("baseline");
+        let baseline = collector.snapshot().expect("baseline");
 
-        tracker.observe(&baseline)
-            .expect("establish baseline");
+        tracker.observe(&baseline).expect("establish baseline");
 
         for (index, domain) in domains.iter().enumerate() {
-            let cache_key = JitCacheKey::new(
-                format!("extension.test.unit.{index}"),
-            )
-            .expect("valid key");
+            let cache_key =
+                JitCacheKey::new(format!("extension.test.unit.{index}")).expect("valid key");
 
-            let token = collector.begin(&cache_key, domain)
-                .expect("begin");
+            let token = collector.begin(&cache_key, domain).expect("begin");
 
-            collector.finish(
-                token,
-                JitInvocationOutcome::Succeeded,
-            )
-            .expect("finish");
+            collector
+                .finish(token, JitInvocationOutcome::Succeeded)
+                .expect("finish");
         }
 
-        let snapshot = collector.snapshot()
-            .expect("snapshot");
+        let snapshot = collector.snapshot().expect("snapshot");
 
-        let decisions = tracker.observe(&snapshot)
-            .expect("evaluate");
+        let decisions = tracker.observe(&snapshot).expect("evaluate");
 
         assert_eq!(decisions.len(), domains.len());
 
-        assert!(decisions.iter().all(|decision| {
-            decision.status() == HotnessStatus::Cold
-        }));
+        assert!(decisions
+            .iter()
+            .all(|decision| { decision.status() == HotnessStatus::Cold }));
     }
 }

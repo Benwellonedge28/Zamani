@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -380,10 +379,7 @@ pub mod composition;
 
 /// Domain descriptor and externally owned execution-model references.
 pub use descriptor::{
-    DomainDescriptor,
-    ExecutionModelId,
-    ExecutionModelRef,
-    InteroperabilityContractRef,
+    DomainDescriptor, ExecutionModelId, ExecutionModelRef, InteroperabilityContractRef,
     InteroperabilityDeclaration,
 };
 
@@ -391,49 +387,30 @@ pub use descriptor::{
 pub use provider::DomainProvider;
 
 /// Provider registration receipt and registry.
-pub use registry::{
-    DomainProviderRegistry,
-    ProviderRegistration,
-};
+pub use registry::{DomainProviderRegistry, ProviderRegistration};
 
 /// Provider discovery interfaces and result types.
 pub use discovery::{
-    DiscoveredProvider,
-    DiscoveryEngine,
-    DiscoveryIssue,
-    DiscoveryQuery,
-    DiscoveryReport,
+    DiscoveredProvider, DiscoveryEngine, DiscoveryIssue, DiscoveryQuery, DiscoveryReport,
     DiscoverySource,
 };
 
 /// Domain validation reports and evidence-resolution interfaces.
 pub use validation::{
-    CapabilityEvidenceObservation,
-    CapabilityEvidenceResolver,
-    DomainValidationReport,
+    CapabilityEvidenceObservation, CapabilityEvidenceResolver, DomainValidationReport,
     ValidatedDomain,
 };
 
 /// Domain/provider compatibility reports and classifications.
 pub use compatibility::{
-    DomainCompatibilityReport,
-    DomainCompatibilityStatus,
-    InterfaceCompatibility,
+    DomainCompatibilityReport, DomainCompatibilityStatus, InterfaceCompatibility,
     InterfaceCompatibilityStatus,
 };
 
 /// Hybrid composition adaptation and explicit provider assignment types.
 pub use composition::{
-    DomainIdentityMap,
-    HybridCompositionAdapter,
-    HybridCompositionResolution,
-    HybridDomainIdentityResolver,
-    HybridInstanceResolution,
-    HybridProviderCandidate,
-    ProviderAssignment,
-    ProviderBinding,
-    ProviderComposition,
-    ProviderCompositionBuilder,
-    QualifiedDomainIdentityResolver,
-    ResolvedDomainInterface,
+    DomainIdentityMap, HybridCompositionAdapter, HybridCompositionResolution,
+    HybridDomainIdentityResolver, HybridInstanceResolution, HybridProviderCandidate,
+    ProviderAssignment, ProviderBinding, ProviderComposition, ProviderCompositionBuilder,
+    QualifiedDomainIdentityResolver, ResolvedDomainInterface,
 };

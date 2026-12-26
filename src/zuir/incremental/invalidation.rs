@@ -192,9 +192,7 @@ impl InvalidationPlan {
     /// Check whether a particular artifact is in the plan.
     #[must_use]
     pub fn contains(&self, key: &DependencyKey) -> bool {
-        self.invalidated
-            .binary_search(key)
-            .is_ok()
+        self.invalidated.binary_search(key).is_ok()
     }
 
     /// Number of distinct affected artifacts.
@@ -411,9 +409,7 @@ impl InvalidationPlanner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::incremental::dependencies::{
-        DependencyGraph, DependencyKey, DependencyKind,
-    };
+    use crate::zuir::incremental::dependencies::{DependencyGraph, DependencyKey, DependencyKind};
 
     fn key(value: &str) -> DependencyKey {
         DependencyKey::new(value).expect("test key must be valid")
@@ -435,7 +431,12 @@ mod tests {
         let mut graph = DependencyGraph::new();
         edge(&mut graph, "semantic", "source", DependencyKind::Source);
         edge(&mut graph, "zuir", "semantic", DependencyKind::Semantic);
-        edge(&mut graph, "optimized", "zuir", DependencyKind::Transformation);
+        edge(
+            &mut graph,
+            "optimized",
+            "zuir",
+            DependencyKind::Transformation,
+        );
 
         let plan = InvalidationPlanner::new()
             .plan(&graph, &key("source"))
@@ -443,7 +444,12 @@ mod tests {
 
         assert_eq!(
             plan.invalidated(),
-            &[key("optimized"), key("semantic"), key("source"), key("zuir")]
+            &[
+                key("optimized"),
+                key("semantic"),
+                key("source"),
+                key("zuir")
+            ]
         );
         assert!(plan.contains(&key("source")));
         assert!(plan.contains(&key("optimized")));
@@ -454,7 +460,12 @@ mod tests {
         let mut graph = DependencyGraph::new();
         edge(&mut graph, "middle", "source_a", DependencyKind::Source);
         edge(&mut graph, "middle", "source_b", DependencyKind::Source);
-        edge(&mut graph, "output", "middle", DependencyKind::Transformation);
+        edge(
+            &mut graph,
+            "output",
+            "middle",
+            DependencyKind::Transformation,
+        );
 
         let planner = InvalidationPlanner::new();
         let plan = planner
@@ -464,7 +475,12 @@ mod tests {
         assert_eq!(plan.changed_roots(), &[key("source_a"), key("source_b")]);
         assert_eq!(
             plan.invalidated(),
-            &[key("middle"), key("output"), key("source_a"), key("source_b")]
+            &[
+                key("middle"),
+                key("output"),
+                key("source_a"),
+                key("source_b")
+            ]
         );
     }
 
@@ -569,12 +585,8 @@ mod tests {
         edge(&mut graph, "m", "z", DependencyKind::Analysis);
 
         let planner = InvalidationPlanner::new();
-        let first = planner
-            .plan(&graph, &key("source"))
-            .expect("first plan");
-        let second = planner
-            .plan(&graph, &key("source"))
-            .expect("second plan");
+        let first = planner.plan(&graph, &key("source")).expect("first plan");
+        let second = planner.plan(&graph, &key("source")).expect("second plan");
 
         assert_eq!(first, second);
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -242,11 +241,7 @@ impl SymbolicResourceExpr {
     /// This constructor is intentionally lossless. It does not reorder
     /// operands, erase operations, or infer dimensional compatibility.
     #[must_use]
-    pub fn binary(
-        operator: SymbolicOperator,
-        left: Self,
-        right: Self,
-    ) -> Self {
+    pub fn binary(operator: SymbolicOperator, left: Self, right: Self) -> Self {
         Self::Binary {
             operator,
             left: Box::new(left),
@@ -372,15 +367,9 @@ impl SymbolicResourceExpr {
     /// materialize or otherwise represent it using its canonical interface.
     pub fn to_resource_quantity(&self) -> Result<ResourceQuantity, SymbolicError> {
         match self {
-            Self::Constant(value) => {
-                Ok(ResourceQuantity::Known(value.clone()))
-            }
-            Self::AstExpression(node) => {
-                Ok(ResourceQuantity::Symbolic(*node))
-            }
-            Self::Binary { .. } => {
-                Err(SymbolicError::CompoundExpressionNeedsCanonicalIdentity)
-            }
+            Self::Constant(value) => Ok(ResourceQuantity::Known(value.clone())),
+            Self::AstExpression(node) => Ok(ResourceQuantity::Symbolic(*node)),
+            Self::Binary { .. } => Err(SymbolicError::CompoundExpressionNeedsCanonicalIdentity),
         }
     }
 }
@@ -500,8 +489,7 @@ pub fn normalize(
                 }
 
                 match expression {
-                    SymbolicResourceExpr::Constant(_)
-                    | SymbolicResourceExpr::AstExpression(_) => {
+                    SymbolicResourceExpr::Constant(_) | SymbolicResourceExpr::AstExpression(_) => {
                         results.push(expression);
                     }
                     SymbolicResourceExpr::Binary {
@@ -516,12 +504,8 @@ pub fn normalize(
                 }
             }
             Work::Build(operator) => {
-                let right = results
-                    .pop()
-                    .ok_or(SymbolicError::InvalidExpressionStack)?;
-                let left = results
-                    .pop()
-                    .ok_or(SymbolicError::InvalidExpressionStack)?;
+                let right = results.pop().ok_or(SymbolicError::InvalidExpressionStack)?;
+                let left = results.pop().ok_or(SymbolicError::InvalidExpressionStack)?;
 
                 results.push(normalize_binary(operator, left, right)?);
             }
@@ -532,9 +516,7 @@ pub fn normalize(
         return Err(SymbolicError::InvalidExpressionStack);
     }
 
-    let expression = results
-        .pop()
-        .ok_or(SymbolicError::InvalidExpressionStack)?;
+    let expression = results.pop().ok_or(SymbolicError::InvalidExpressionStack)?;
 
     Ok(NormalizationResult {
         expression,
@@ -550,8 +532,7 @@ fn normalize_binary(
     // Canonicalize commutative operations by their stable structural keys.
     // This is structural normalization only. It does not authorize reordering
     // of source evaluation with effects; the caller must validate that first.
-    let (left, right) = if operator.is_commutative()
-        && right.canonical_key() < left.canonical_key()
+    let (left, right) = if operator.is_commutative() && right.canonical_key() < left.canonical_key()
     {
         (right, left)
     } else {
@@ -570,9 +551,7 @@ fn normalize_binary(
         }
     }
 
-    if let (Some(a), Some(b)) =
-        (left.constant_value(), right.constant_value())
-    {
+    if let (Some(a), Some(b)) = (left.constant_value(), right.constant_value()) {
         if let Some(folded) = fold_constants(operator, a, b)? {
             return Ok(SymbolicResourceExpr::Constant(folded));
         }
@@ -594,9 +573,7 @@ fn normalize_binary(
             }
         }
         SymbolicOperator::Multiply => {
-            if is_integer_constant(&left, "0")
-                || is_integer_constant(&right, "0")
-            {
+            if is_integer_constant(&left, "0") || is_integer_constant(&right, "0") {
                 return SymbolicResourceExpr::constant("0");
             }
             if is_integer_constant(&left, "1") {
@@ -620,17 +597,12 @@ fn normalize_binary(
     Ok(SymbolicResourceExpr::binary(operator, left, right))
 }
 
-fn is_integer_constant(
-    expression: &SymbolicResourceExpr,
-    expected: &str,
-) -> bool {
+fn is_integer_constant(expression: &SymbolicResourceExpr, expected: &str) -> bool {
     match expression {
         SymbolicResourceExpr::Constant(value) => {
-            !value.as_str().contains('.')
-                && value.as_str() == expected
+            !value.as_str().contains('.') && value.as_str() == expected
         }
-        SymbolicResourceExpr::AstExpression(_)
-        | SymbolicResourceExpr::Binary { .. } => false,
+        SymbolicResourceExpr::AstExpression(_) | SymbolicResourceExpr::Binary { .. } => false,
     }
 }
 
@@ -650,15 +622,13 @@ fn fold_constants(
 
     let result = match operator {
         SymbolicOperator::Add => decimal_add(a, b),
-        SymbolicOperator::Subtract => {
-            match decimal_cmp(a, b) {
-                Ordering::Less => {
-                    return Err(SymbolicError::NegativeResourceQuantity);
-                }
-                Ordering::Equal => "0".to_owned(),
-                Ordering::Greater => decimal_subtract(a, b),
+        SymbolicOperator::Subtract => match decimal_cmp(a, b) {
+            Ordering::Less => {
+                return Err(SymbolicError::NegativeResourceQuantity);
             }
-        }
+            Ordering::Equal => "0".to_owned(),
+            Ordering::Greater => decimal_subtract(a, b),
+        },
         SymbolicOperator::Multiply => decimal_multiply(a, b),
         SymbolicOperator::Divide => {
             if b == "0" {
@@ -695,9 +665,7 @@ fn fold_constants(
 
 /// Compares canonical non-negative integer decimal strings.
 fn decimal_cmp(left: &str, right: &str) -> Ordering {
-    left.len()
-        .cmp(&right.len())
-        .then_with(|| left.cmp(right))
+    left.len().cmp(&right.len()).then_with(|| left.cmp(right))
 }
 
 /// Adds arbitrary-length non-negative integer decimal strings.
@@ -812,10 +780,7 @@ fn decimal_multiply(left: &str, right: &str) -> String {
 /// Divides arbitrary-length non-negative integers using decimal long division.
 ///
 /// Returns `(quotient, remainder)`. Division by zero is an error.
-fn decimal_div_rem(
-    dividend: &str,
-    divisor: &str,
-) -> Result<(String, String), SymbolicError> {
+fn decimal_div_rem(dividend: &str, divisor: &str) -> Result<(String, String), SymbolicError> {
     if divisor == "0" {
         return Err(SymbolicError::DivisionByZero);
     }
@@ -894,11 +859,9 @@ impl fmt::Display for SymbolicError {
             Self::DivisionByZero => {
                 formatter.write_str("symbolic resource expression divides by zero")
             }
-            Self::CompoundExpressionNeedsCanonicalIdentity => {
-                formatter.write_str(
-                    "compound symbolic expression requires a canonical semantic-expression identity",
-                )
-            }
+            Self::CompoundExpressionNeedsCanonicalIdentity => formatter.write_str(
+                "compound symbolic expression requires a canonical semantic-expression identity",
+            ),
             Self::WorkCounterOverflow => {
                 formatter.write_str("symbolic normalization work counter overflowed")
             }
@@ -927,10 +890,7 @@ mod tests {
 
     #[test]
     fn folds_arbitrary_length_integer_addition() {
-        let left = SymbolicResourceExpr::constant(
-            "999999999999999999999999999999999999",
-        )
-        .unwrap();
+        let left = SymbolicResourceExpr::constant("999999999999999999999999999999999999").unwrap();
         let right = SymbolicResourceExpr::constant("1").unwrap();
 
         let result = normalize(
@@ -973,10 +933,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            result.expression().constant_value().unwrap().as_str(),
-            "25"
-        );
+        assert_eq!(result.expression().constant_value().unwrap().as_str(), "25");
     }
 
     #[test]
@@ -1150,10 +1107,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            minimum.expression().constant_value().unwrap().as_str(),
-            "3"
-        );
+        assert_eq!(minimum.expression().constant_value().unwrap().as_str(), "3");
 
         let maximum = normalize(
             SymbolicResourceExpr::maximum(

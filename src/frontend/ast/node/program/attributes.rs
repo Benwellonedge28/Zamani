@@ -622,8 +622,7 @@ impl Attribute {
     #[inline]
     #[must_use]
     pub fn is_zamani(&self) -> bool {
-        self.namespace == ZAMANI_ATTRIBUTE_NAMESPACE
-            || self.namespace.starts_with("zamani.")
+        self.namespace == ZAMANI_ATTRIBUTE_NAMESPACE || self.namespace.starts_with("zamani.")
     }
 
     /// Returns whether this attribute belongs to the compiler namespace.
@@ -1055,25 +1054,17 @@ impl AttributeSet {
     pub fn find(&self, namespace: &str, name: &str) -> Option<&Attribute> {
         self.attributes
             .iter()
-            .find(|attribute| {
-                attribute.namespace() == namespace && attribute.name() == name
-            })
+            .find(|attribute| attribute.namespace() == namespace && attribute.name() == name)
     }
 
     /// Returns all attributes with the supplied namespace and name.
     ///
     /// The returned references preserve source order.
     #[must_use]
-    pub fn find_all(
-        &self,
-        namespace: &str,
-        name: &str,
-    ) -> Vec<&Attribute> {
+    pub fn find_all(&self, namespace: &str, name: &str) -> Vec<&Attribute> {
         self.attributes
             .iter()
-            .filter(|attribute| {
-                attribute.namespace() == namespace && attribute.name() == name
-            })
+            .filter(|attribute| attribute.namespace() == namespace && attribute.name() == name)
             .collect()
     }
 
@@ -1198,13 +1189,9 @@ pub enum AttributeError {
 impl fmt::Display for AttributeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyNamespace => {
-                formatter.write_str("attribute namespace must not be empty")
-            }
+            Self::EmptyNamespace => formatter.write_str("attribute namespace must not be empty"),
 
-            Self::EmptyName => {
-                formatter.write_str("attribute name must not be empty")
-            }
+            Self::EmptyName => formatter.write_str("attribute name must not be empty"),
 
             Self::InvalidCharacter {
                 component,
@@ -1309,8 +1296,7 @@ mod tests {
 
     #[test]
     fn creates_argument_free_attribute() {
-        let attribute =
-            Attribute::new("zamani", "entry", span()).expect("valid attribute");
+        let attribute = Attribute::new("zamani", "entry", span()).expect("valid attribute");
 
         assert_eq!(attribute.namespace(), "zamani");
         assert_eq!(attribute.name(), "entry");
@@ -1328,13 +1314,9 @@ mod tests {
             AttributeValue::String("example".to_owned()),
         );
 
-        let attribute = Attribute::with_named_arguments(
-            "zamani.compiler",
-            "mode",
-            arguments,
-            span(),
-        )
-        .expect("valid attribute");
+        let attribute =
+            Attribute::with_named_arguments("zamani.compiler", "mode", arguments, span())
+                .expect("valid attribute");
 
         assert_eq!(attribute.argument_count(), 1);
         assert!(attribute.is_compiler_attribute());
@@ -1342,11 +1324,9 @@ mod tests {
 
     #[test]
     fn preserves_duplicate_attributes() {
-        let first =
-            Attribute::new("example", "flag", span()).expect("valid attribute");
+        let first = Attribute::new("example", "flag", span()).expect("valid attribute");
 
-        let second =
-            Attribute::new("example", "flag", span()).expect("valid attribute");
+        let second = Attribute::new("example", "flag", span()).expect("valid attribute");
 
         let mut attributes = AttributeSet::new();
 
@@ -1359,14 +1339,11 @@ mod tests {
 
     #[test]
     fn preserves_source_order() {
-        let first =
-            Attribute::new("example", "first", span()).expect("valid attribute");
+        let first = Attribute::new("example", "first", span()).expect("valid attribute");
 
-        let second =
-            Attribute::new("example", "second", span()).expect("valid attribute");
+        let second = Attribute::new("example", "second", span()).expect("valid attribute");
 
-        let third =
-            Attribute::new("example", "third", span()).expect("valid attribute");
+        let third = Attribute::new("example", "third", span()).expect("valid attribute");
 
         let mut attributes = AttributeSet::new();
 
@@ -1374,8 +1351,7 @@ mod tests {
         attributes.push(second);
         attributes.push(third);
 
-        let names: Vec<&str> =
-            attributes.iter().map(Attribute::name).collect();
+        let names: Vec<&str> = attributes.iter().map(Attribute::name).collect();
 
         assert_eq!(names, vec!["first", "second", "third"]);
     }

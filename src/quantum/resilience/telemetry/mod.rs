@@ -625,8 +625,7 @@ pub mod trace;
 /// This alias intentionally does not duplicate or flatten child-module APIs.
 /// It exists only as a compile-time-visible marker for documentation and
 /// downstream tooling that needs to reason about the telemetry boundary.
-pub const TELEMETRY_MODULE_PATH: &str =
-    "crate::quantum::resilience::telemetry";
+pub const TELEMETRY_MODULE_PATH: &str = "crate::quantum::resilience::telemetry";
 
 /// Current telemetry module contract version.
 ///

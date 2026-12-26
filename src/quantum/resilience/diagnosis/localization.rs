@@ -345,9 +345,7 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::resilience::detection::detector::{
     DetectionSequence, ObservationId, ObservationTrust, SignalId,
 };
-use crate::quantum::resilience::errors::{
-    ResilienceError, ResilienceErrorCode, ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 use crate::quantum::resilience::model::resource::{ResourceIdentity, ResourceKind};
 
 // ============================================================================
@@ -355,8 +353,7 @@ use crate::quantum::resilience::model::resource::{ResourceIdentity, ResourceKind
 // ============================================================================
 
 /// Stable schema identifier for the localization contract.
-pub const LOCALIZATION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.diagnosis.localization";
+pub const LOCALIZATION_SCHEMA_ID: &str = "zamani.quantum.resilience.diagnosis.localization";
 
 /// Semantic version of the localization contract.
 pub const LOCALIZATION_SCHEMA_VERSION: u16 = 1;
@@ -379,9 +376,7 @@ impl LocalizationConfidence {
     /// Creates a validated localization confidence.
     pub fn new(value: f64) -> ResilienceResult<Self> {
         if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
         Ok(Self(value))
@@ -863,11 +858,7 @@ impl LocalizationCandidate {
         }
     }
 
-    fn add_evidence(
-        &mut self,
-        evidence: &LocalizationEvidence,
-        aggregation: EvidenceAggregation,
-    ) {
+    fn add_evidence(&mut self, evidence: &LocalizationEvidence, aggregation: EvidenceAggregation) {
         self.signal_ids.insert(evidence.signal_id());
 
         if let Some(id) = evidence.observation_id() {
@@ -1072,10 +1063,7 @@ impl Localizer {
     /// The iterator may be backed by any collection or stream.
     ///
     /// The method performs no hardware I/O and no hidden discovery.
-    pub fn localize<I>(
-        &self,
-        evidence: I,
-    ) -> ResilienceResult<LocalizationResult>
+    pub fn localize<I>(&self, evidence: I) -> ResilienceResult<LocalizationResult>
     where
         I: IntoIterator<Item = LocalizationEvidence>,
     {
@@ -1147,9 +1135,7 @@ impl Localizer {
     ///
     /// Ordering is deterministic and duplicates are removed.
     #[must_use]
-    pub fn physical_qubits(
-        result: &LocalizationResult,
-    ) -> BTreeSet<PhysicalQubitId> {
+    pub fn physical_qubits(result: &LocalizationResult) -> BTreeSet<PhysicalQubitId> {
         result
             .candidates()
             .iter()
@@ -1205,11 +1191,9 @@ fn aggregate_confidence(
             }
 
             let previous_count = count - 1.0;
-            let value =
-                ((current.value() * previous_count) + incoming.value()) / count;
+            let value = ((current.value() * previous_count) + incoming.value()) / count;
 
-            LocalizationConfidence::new(value)
-                .unwrap_or_else(|_| LocalizationConfidence::zero())
+            LocalizationConfidence::new(value).unwrap_or_else(|_| LocalizationConfidence::zero())
         }
 
         EvidenceAggregation::Latest => {
@@ -1249,23 +1233,19 @@ mod tests {
 
     fn signal(value: u64) -> SignalId {
         SignalId::from_u64(value).unwrap_or_else(|| {
-            SignalId::from_u64(1).unwrap_or_else(|| {
-                panic!("test signal ID construction failed")
-            })
+            SignalId::from_u64(1).unwrap_or_else(|| panic!("test signal ID construction failed"))
         })
     }
 
     fn confidence(value: f64) -> LocalizationConfidence {
-        LocalizationConfidence::new(value).unwrap_or_else(|_| {
-            panic!("test confidence construction failed")
-        })
+        LocalizationConfidence::new(value)
+            .unwrap_or_else(|_| panic!("test confidence construction failed"))
     }
 
     fn observation(value: u64) -> ObservationId {
         ObservationId::new(
-            NonZeroU64::new(value).unwrap_or_else(|| {
-                panic!("test observation ID must be non-zero")
-            }),
+            NonZeroU64::new(value)
+                .unwrap_or_else(|| panic!("test observation ID must be non-zero")),
         )
     }
 
@@ -1363,9 +1343,7 @@ mod tests {
             confidence(0.9),
         );
 
-        let localizer = Localizer::new(
-            LocalizationConfig::new(EvidenceAggregation::Maximum),
-        );
+        let localizer = Localizer::new(LocalizationConfig::new(EvidenceAggregation::Maximum));
 
         let result = localizer
             .localize([first, second])
@@ -1390,9 +1368,7 @@ mod tests {
             confidence(0.9),
         );
 
-        let localizer = Localizer::new(
-            LocalizationConfig::new(EvidenceAggregation::Minimum),
-        );
+        let localizer = Localizer::new(LocalizationConfig::new(EvidenceAggregation::Minimum));
 
         let result = localizer
             .localize([first, second])
@@ -1417,9 +1393,7 @@ mod tests {
             confidence(0.8),
         );
 
-        let localizer = Localizer::new(
-            LocalizationConfig::new(EvidenceAggregation::Mean),
-        );
+        let localizer = Localizer::new(LocalizationConfig::new(EvidenceAggregation::Mean));
 
         let result = localizer
             .localize([first, second])
@@ -1484,19 +1458,13 @@ mod tests {
         )
         .with_observation_id(observation(17))
         .with_sequence(
-            DetectionSequence::from_u64(23)
-                .unwrap_or_else(|| panic!("sequence must be non-zero")),
+            DetectionSequence::from_u64(23).unwrap_or_else(|| panic!("sequence must be non-zero")),
         )
         .with_trust(ObservationTrust::Trusted)
         .with_provenance("hardware.telemetry");
 
         assert_eq!(evidence.observation_id(), Some(observation(17)));
-        assert_eq!(
-            evidence
-                .sequence()
-                .map(DetectionSequence::value),
-            Some(23)
-        );
+        assert_eq!(evidence.sequence().map(DetectionSequence::value), Some(23));
         assert_eq!(evidence.trust(), ObservationTrust::Trusted);
         assert_eq!(evidence.provenance(), Some("hardware.telemetry"));
     }
@@ -1562,10 +1530,7 @@ mod tests {
 
         let collected: Vec<_> = resources.into_iter().collect();
 
-        assert_eq!(
-            collected,
-            vec![QubitId::new(2), QubitId::new(8)]
-        );
+        assert_eq!(collected, vec![QubitId::new(2), QubitId::new(8)]);
     }
 
     #[test]

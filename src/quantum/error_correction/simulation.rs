@@ -176,10 +176,7 @@ pub enum SimulationError {
     InvalidStatistics(String),
 
     /// Requested shots exceed the API safety boundary.
-    ShotLimitExceeded {
-        requested: u64,
-        limit: u64,
-    },
+    ShotLimitExceeded { requested: u64, limit: u64 },
 
     /// Retention would exceed the explicitly permitted memory budget.
     RetentionMemoryExceeded {
@@ -207,23 +204,14 @@ impl fmt::Display for SimulationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration(message) => {
-                write!(
-                    formatter,
-                    "invalid simulation configuration: {message}"
-                )
+                write!(formatter, "invalid simulation configuration: {message}")
             }
 
             Self::InvalidStatistics(message) => {
-                write!(
-                    formatter,
-                    "invalid simulation statistics: {message}"
-                )
+                write!(formatter, "invalid simulation statistics: {message}")
             }
 
-            Self::ShotLimitExceeded {
-                requested,
-                limit,
-            } => {
+            Self::ShotLimitExceeded { requested, limit } => {
                 write!(
                     formatter,
                     "simulation requested {requested} shots; limit is {limit}"
@@ -242,10 +230,7 @@ impl fmt::Display for SimulationError {
             }
 
             Self::InvalidOutcome(message) => {
-                write!(
-                    formatter,
-                    "invalid simulation outcome: {message}"
-                )
+                write!(formatter, "invalid simulation outcome: {message}")
             }
 
             Self::Cancelled => {
@@ -253,24 +238,15 @@ impl fmt::Display for SimulationError {
             }
 
             Self::TimeLimitExceeded => {
-                write!(
-                    formatter,
-                    "simulation execution time limit exceeded"
-                )
+                write!(formatter, "simulation execution time limit exceeded")
             }
 
             Self::ArithmeticOverflow => {
-                write!(
-                    formatter,
-                    "simulation arithmetic overflow"
-                )
+                write!(formatter, "simulation arithmetic overflow")
             }
 
             Self::InvalidStatisticalSample => {
-                write!(
-                    formatter,
-                    "invalid statistical sample"
-                )
+                write!(formatter, "invalid statistical sample")
             }
         }
     }
@@ -281,18 +257,11 @@ impl std::error::Error for SimulationError {}
 impl From<SimulationError> for QecError {
     fn from(error: SimulationError) -> Self {
         match error {
-            SimulationError::InvalidConfiguration(message) => {
-                QecError::invalid_input(message)
-            }
+            SimulationError::InvalidConfiguration(message) => QecError::invalid_input(message),
 
-            SimulationError::InvalidStatistics(message) => {
-                QecError::invalid_input(message)
-            }
+            SimulationError::InvalidStatistics(message) => QecError::invalid_input(message),
 
-            SimulationError::ShotLimitExceeded {
-                requested,
-                limit,
-            } => QecError::resource_limit(
+            SimulationError::ShotLimitExceeded { requested, limit } => QecError::resource_limit(
                 ResourceKind::AllocationCount,
                 u128::from(requested),
                 u128::from(limit),
@@ -309,50 +278,28 @@ impl From<SimulationError> for QecError {
                 "simulation retention exceeds memory budget",
             ),
 
-            SimulationError::InvalidOutcome(message) => {
-                QecError::invalid_input(message)
-            }
+            SimulationError::InvalidOutcome(message) => QecError::invalid_input(message),
 
-            SimulationError::Cancelled => {
-                QecError::cancelled(
-                    "simulation cancellation requested",
-                )
-            }
+            SimulationError::Cancelled => QecError::cancelled("simulation cancellation requested"),
 
             SimulationError::TimeLimitExceeded => {
-                QecError::time_limit(
-                    0,
-                    0,
-                    "simulation execution time limit exceeded",
-                )
+                QecError::time_limit(0, 0, "simulation execution time limit exceeded")
             }
 
-            SimulationError::ArithmeticOverflow => {
-                QecError::numerical_failure(
-                    super::errors::NumericalOperation::Accumulation,
-                    "simulation arithmetic overflow",
-                )
-            }
+            SimulationError::ArithmeticOverflow => QecError::numerical_failure(
+                super::errors::NumericalOperation::Accumulation,
+                "simulation arithmetic overflow",
+            ),
 
             SimulationError::InvalidStatisticalSample => {
-                QecError::invalid_input(
-                    "invalid statistical simulation sample",
-                )
+                QecError::invalid_input("invalid statistical simulation sample")
             }
         }
     }
 }
 
 /// Classification of one completed QEC shot.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum ShotClassification {
     /// QEC completed without a logical failure.
     Success,
@@ -401,15 +348,7 @@ impl ShotClassification {
 ///     ↓
 /// ShotOutcome
 /// ```
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ShotOutcome {
     /// Final logical classification.
     pub classification: ShotClassification,
@@ -488,11 +427,7 @@ pub trait ShotRunner {
     ///
     /// `seed` is the deterministic per-shot seed generated by the simulation
     /// engine.
-    fn run_shot(
-        &mut self,
-        shot_index: u64,
-        seed: u64,
-    ) -> QecResult<ShotOutcome>;
+    fn run_shot(&mut self, shot_index: u64, seed: u64) -> QecResult<ShotOutcome>;
 }
 
 /// Simulation execution options.
@@ -555,106 +490,77 @@ impl SimulationOptions {
     /// Validates the request independently of `QecConfig`.
     pub fn validate(&self) -> SimulationResult<()> {
         if self.shots == 0 {
-            return Err(
-                SimulationError::InvalidConfiguration(
-                    "shots must be greater than zero".to_owned(),
-                ),
-            );
+            return Err(SimulationError::InvalidConfiguration(
+                "shots must be greater than zero".to_owned(),
+            ));
         }
 
         if self.shots > MAX_SIMULATION_SHOTS {
-            return Err(
-                SimulationError::ShotLimitExceeded {
-                    requested: self.shots,
-                    limit: MAX_SIMULATION_SHOTS,
-                },
-            );
+            return Err(SimulationError::ShotLimitExceeded {
+                requested: self.shots,
+                limit: MAX_SIMULATION_SHOTS,
+            });
         }
 
         if self.minimum_shots == 0 {
-            return Err(
-                SimulationError::InvalidStatistics(
-                    "minimum_shots must be greater than zero"
-                        .to_owned(),
-                ),
-            );
+            return Err(SimulationError::InvalidStatistics(
+                "minimum_shots must be greater than zero".to_owned(),
+            ));
         }
 
         if self.minimum_shots > self.shots {
-            return Err(
-                SimulationError::InvalidStatistics(
-                    "minimum_shots cannot exceed shots"
-                        .to_owned(),
-                ),
-            );
+            return Err(SimulationError::InvalidStatistics(
+                "minimum_shots cannot exceed shots".to_owned(),
+            ));
         }
 
         if !self.confidence_level.is_finite()
             || self.confidence_level <= 0.0
             || self.confidence_level >= 1.0
         {
-            return Err(
-                SimulationError::InvalidStatistics(
-                    "confidence_level must be finite and in (0, 1)"
-                        .to_owned(),
-                ),
-            );
+            return Err(SimulationError::InvalidStatistics(
+                "confidence_level must be finite and in (0, 1)".to_owned(),
+            ));
         }
 
         if let Some(target) = self.target_failures {
             if target == 0 {
-                return Err(
-                    SimulationError::InvalidStatistics(
-                        "target_failures must be greater than zero"
-                            .to_owned(),
-                    ),
-                );
+                return Err(SimulationError::InvalidStatistics(
+                    "target_failures must be greater than zero".to_owned(),
+                ));
             }
         }
 
         if let Some(timeout) = self.max_duration_ms {
             if timeout == 0 {
-                return Err(
-                    SimulationError::InvalidConfiguration(
-                        "max_duration_ms must be greater than zero"
-                            .to_owned(),
-                    ),
-                );
+                return Err(SimulationError::InvalidConfiguration(
+                    "max_duration_ms must be greater than zero".to_owned(),
+                ));
             }
         }
 
-        if self.retain_outcomes
-            && self.max_retained_outcomes == 0
-        {
-            return Err(
-                SimulationError::InvalidConfiguration(
-                    "retain_outcomes requires a positive \
+        if self.retain_outcomes && self.max_retained_outcomes == 0 {
+            return Err(SimulationError::InvalidConfiguration(
+                "retain_outcomes requires a positive \
                      max_retained_outcomes"
-                        .to_owned(),
-                ),
-            );
+                    .to_owned(),
+            ));
         }
 
         if self.max_retained_outcomes > MAX_RETAINED_OUTCOMES {
-            return Err(
-                SimulationError::InvalidConfiguration(
-                    "max_retained_outcomes exceeds the \
+            return Err(SimulationError::InvalidConfiguration(
+                "max_retained_outcomes exceeds the \
                      simulation safety ceiling"
-                        .to_owned(),
-                ),
-            );
+                    .to_owned(),
+            ));
         }
 
-        if !self.retain_outcomes
-            && self.max_retained_outcomes != 0
-        {
-            return Err(
-                SimulationError::InvalidConfiguration(
-                    "max_retained_outcomes must be zero when \
+        if !self.retain_outcomes && self.max_retained_outcomes != 0 {
+            return Err(SimulationError::InvalidConfiguration(
+                "max_retained_outcomes must be zero when \
                      retain_outcomes is disabled"
-                        .to_owned(),
-                ),
-            );
+                    .to_owned(),
+            ));
         }
 
         Ok(())
@@ -671,25 +577,14 @@ impl SimulationOptions {
     /// separation of simulation trials.
     pub fn shot_seed(&self, shot_index: u64) -> u64 {
         splitmix64(
-            self.seed.wrapping_add(
-                shot_index.wrapping_mul(
-                    0x9E37_79B9_7F4A_7C15,
-                ),
-            ),
+            self.seed
+                .wrapping_add(shot_index.wrapping_mul(0x9E37_79B9_7F4A_7C15)),
         )
     }
 }
 
 /// Streaming counters for a simulation.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct SimulationCounts {
     /// Requested number of shots.
     pub requested_shots: u64,
@@ -718,72 +613,49 @@ pub struct SimulationCounts {
 
 impl SimulationCounts {
     /// Records one completed shot using checked arithmetic.
-    pub fn record(
-        &mut self,
-        outcome: ShotOutcome,
-    ) -> SimulationResult<()> {
+    pub fn record(&mut self, outcome: ShotOutcome) -> SimulationResult<()> {
         outcome.validate()?;
 
         self.completed_shots = self
             .completed_shots
             .checked_add(1)
-            .ok_or(
-                SimulationError::ArithmeticOverflow,
-            )?;
+            .ok_or(SimulationError::ArithmeticOverflow)?;
 
         self.physical_faults = self
             .physical_faults
-            .checked_add(
-                outcome.physical_fault_count,
-            )
-            .ok_or(
-                SimulationError::ArithmeticOverflow,
-            )?;
+            .checked_add(outcome.physical_fault_count)
+            .ok_or(SimulationError::ArithmeticOverflow)?;
 
         self.detection_events = self
             .detection_events
-            .checked_add(
-                outcome.detection_event_count,
-            )
-            .ok_or(
-                SimulationError::ArithmeticOverflow,
-            )?;
+            .checked_add(outcome.detection_event_count)
+            .ok_or(SimulationError::ArithmeticOverflow)?;
 
         self.corrections = self
             .corrections
-            .checked_add(
-                outcome.correction_count,
-            )
-            .ok_or(
-                SimulationError::ArithmeticOverflow,
-            )?;
+            .checked_add(outcome.correction_count)
+            .ok_or(SimulationError::ArithmeticOverflow)?;
 
         match outcome.classification {
             ShotClassification::Success => {
                 self.successful_shots = self
                     .successful_shots
                     .checked_add(1)
-                    .ok_or(
-                        SimulationError::ArithmeticOverflow,
-                    )?;
+                    .ok_or(SimulationError::ArithmeticOverflow)?;
             }
 
             ShotClassification::LogicalFailure => {
                 self.logical_failures = self
                     .logical_failures
                     .checked_add(1)
-                    .ok_or(
-                        SimulationError::ArithmeticOverflow,
-                    )?;
+                    .ok_or(SimulationError::ArithmeticOverflow)?;
             }
 
             ShotClassification::Unknown => {
                 self.unknown_shots = self
                     .unknown_shots
                     .checked_add(1)
-                    .ok_or(
-                        SimulationError::ArithmeticOverflow,
-                    )?;
+                    .ok_or(SimulationError::ArithmeticOverflow)?;
             }
         }
 
@@ -792,8 +664,7 @@ impl SimulationCounts {
 
     /// Number of shots with a valid logical classification.
     pub fn classified_shots(&self) -> u64 {
-        self.successful_shots
-            .saturating_add(self.logical_failures)
+        self.successful_shots.saturating_add(self.logical_failures)
     }
 
     /// Logical error rate over classified shots.
@@ -804,10 +675,7 @@ impl SimulationCounts {
             return None;
         }
 
-        Some(
-            self.logical_failures as f64
-                / denominator as f64,
-        )
+        Some(self.logical_failures as f64 / denominator as f64)
     }
 
     /// Physical-fault count per completed shot.
@@ -816,10 +684,7 @@ impl SimulationCounts {
             return None;
         }
 
-        Some(
-            self.physical_faults as f64
-                / self.completed_shots as f64,
-        )
+        Some(self.physical_faults as f64 / self.completed_shots as f64)
     }
 }
 
@@ -828,14 +693,7 @@ impl SimulationCounts {
 /// This is deliberately a small report-level primitive. Advanced statistical
 /// analysis belongs to `statistical.rs`, which can consume this representation
 /// without requiring changes to the simulation execution API.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ConfidenceInterval {
     /// Confidence level.
     pub confidence_level: f64,
@@ -852,54 +710,29 @@ pub struct ConfidenceInterval {
 
 impl ConfidenceInterval {
     /// Computes a Wilson interval for `successes / trials`.
-    pub fn wilson(
-        successes: u64,
-        trials: u64,
-        confidence_level: f64,
-    ) -> SimulationResult<Self> {
+    pub fn wilson(successes: u64, trials: u64, confidence_level: f64) -> SimulationResult<Self> {
         if trials == 0 || successes > trials {
-            return Err(
-                SimulationError::InvalidStatisticalSample,
-            );
+            return Err(SimulationError::InvalidStatisticalSample);
         }
 
-        if !confidence_level.is_finite()
-            || confidence_level <= 0.0
-            || confidence_level >= 1.0
-        {
-            return Err(
-                SimulationError::InvalidStatistics(
-                    "confidence level must be in (0, 1)"
-                        .to_owned(),
-                ),
-            );
+        if !confidence_level.is_finite() || confidence_level <= 0.0 || confidence_level >= 1.0 {
+            return Err(SimulationError::InvalidStatistics(
+                "confidence level must be in (0, 1)".to_owned(),
+            ));
         }
 
-        let p =
-            successes as f64 / trials as f64;
+        let p = successes as f64 / trials as f64;
 
-        let z = normal_quantile(
-            0.5 + confidence_level / 2.0,
-        );
+        let z = normal_quantile(0.5 + confidence_level / 2.0);
 
         let n = trials as f64;
         let z2 = z * z;
 
-        let denominator =
-            1.0 + z2 / n;
+        let denominator = 1.0 + z2 / n;
 
-        let center =
-            (p + z2 / (2.0 * n))
-                / denominator;
+        let center = (p + z2 / (2.0 * n)) / denominator;
 
-        let half_width =
-            z
-                * (
-                    (p * (1.0 - p) / n)
-                        + z2 / (4.0 * n * n)
-                )
-                .sqrt()
-                / denominator;
+        let half_width = z * ((p * (1.0 - p) / n) + z2 / (4.0 * n * n)).sqrt() / denominator;
 
         Ok(Self {
             confidence_level,
@@ -911,16 +744,7 @@ impl ConfidenceInterval {
 }
 
 /// Measured resource usage of one simulation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct SimulationResourceUsage {
     /// Number of runner invocations.
     pub shot_executions: u64,
@@ -959,15 +783,7 @@ impl SimulationResourceUsage {
 }
 
 /// Why a simulation stopped.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum TerminationReason {
     /// All requested shots completed.
     Completed,
@@ -983,13 +799,7 @@ pub enum TerminationReason {
 }
 
 /// Complete simulation report.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SimulationReport {
     /// Simulation schema version.
     pub schema_version: u32,
@@ -1042,9 +852,7 @@ impl SimulationReport {
     /// Returns whether the report is safe to use as a complete statistical
     /// experiment under its configured minimum-shot policy.
     pub fn is_statistically_complete(&self) -> bool {
-        self.complete
-            && self.statistically_meaningful
-            && self.counts.unknown_shots == 0
+        self.complete && self.statistically_meaningful && self.counts.unknown_shots == 0
     }
 }
 
@@ -1062,38 +870,20 @@ pub struct SimulationEngine<'a> {
 
 impl<'a> SimulationEngine<'a> {
     /// Creates a validated simulation engine.
-    pub fn new(
-        config: &'a QecConfig,
-        options: SimulationOptions,
-    ) -> QecResult<Self> {
+    pub fn new(config: &'a QecConfig, options: SimulationOptions) -> QecResult<Self> {
         config
             .validate()
-            .map_err(|error| {
-                QecError::invalid_input(
-                    error.to_string(),
-                )
-            })?;
+            .map_err(|error| QecError::invalid_input(error.to_string()))?;
 
-        options
-            .validate()
-            .map_err(QecError::from)?;
+        options.validate().map_err(QecError::from)?;
 
-        Self::preflight(
-            config,
-            &options,
-        )?;
+        Self::preflight(config, &options)?;
 
-        Ok(Self {
-            config,
-            options,
-        })
+        Ok(Self { config, options })
     }
 
     /// Performs all simulation preflight before executing a shot.
-    fn preflight(
-        config: &QecConfig,
-        options: &SimulationOptions,
-    ) -> QecResult<()> {
+    fn preflight(config: &QecConfig, options: &SimulationOptions) -> QecResult<()> {
         if config.limits.max_parallelism == 0 {
             return Err(QecError::resource_limit(
                 ResourceKind::Parallelism,
@@ -1103,9 +893,7 @@ impl<'a> SimulationEngine<'a> {
             ));
         }
 
-        if config.requires_determinism()
-            && !options.deterministic
-        {
+        if config.requires_determinism() && !options.deterministic {
             return Err(QecError::invalid_input(
                 "QecConfig requires deterministic execution \
                  but SimulationOptions disabled it",
@@ -1116,55 +904,34 @@ impl<'a> SimulationEngine<'a> {
         // backend is QPU. Classical simulation requests use the explicit
         // simulation API safety ceiling above; this avoids incorrectly
         // treating a QPU-specific policy field as the simulation policy.
-        if config.requires_qpu()
-            && options.shots
-                > config.limits.max_qpu_shots
-        {
+        if config.requires_qpu() && options.shots > config.limits.max_qpu_shots {
             return Err(QecError::resource_limit(
                 ResourceKind::QpuShots,
                 u128::from(options.shots),
-                u128::from(
-                    config.limits.max_qpu_shots,
-                ),
+                u128::from(config.limits.max_qpu_shots),
                 "simulation QPU-shot request exceeds QEC limits",
             ));
         }
 
         if options.retain_outcomes {
-            let retained =
-                options
-                    .max_retained_outcomes
-                    .min(options.shots);
+            let retained = options.max_retained_outcomes.min(options.shots);
 
             let bytes_per_outcome =
-                u64::try_from(
-                    size_of::<ShotClassification>(),
+                u64::try_from(size_of::<ShotClassification>()).unwrap_or(u64::MAX);
+
+            let requested_bytes = retained.checked_mul(bytes_per_outcome).ok_or_else(|| {
+                QecError::numerical_failure(
+                    super::errors::NumericalOperation::MemorySize,
+                    "simulation retention-size calculation overflow",
                 )
-                .unwrap_or(u64::MAX);
+            })?;
 
-            let requested_bytes =
-                retained
-                    .checked_mul(bytes_per_outcome)
-                    .ok_or_else(|| {
-                        QecError::numerical_failure(
-                            super::errors::NumericalOperation::MemorySize,
-                            "simulation retention-size calculation overflow",
-                        )
-                    })?;
-
-            if requested_bytes
-                > config.limits.max_memory_bytes
-            {
-                return Err(
-                    SimulationError::RetentionMemoryExceeded {
-                        requested_bytes,
-                        maximum_bytes:
-                            config
-                                .limits
-                                .max_memory_bytes,
-                    }
-                    .into(),
-                );
+            if requested_bytes > config.limits.max_memory_bytes {
+                return Err(SimulationError::RetentionMemoryExceeded {
+                    requested_bytes,
+                    maximum_bytes: config.limits.max_memory_bytes,
+                }
+                .into());
             }
         }
 
@@ -1172,20 +939,13 @@ impl<'a> SimulationEngine<'a> {
     }
 
     /// Executes the simulation without external cancellation.
-    pub fn run<R>(
-        &self,
-        runner: &mut R,
-    ) -> QecResult<SimulationReport>
+    pub fn run<R>(&self, runner: &mut R) -> QecResult<SimulationReport>
     where
         R: ShotRunner,
     {
-        let token =
-            CancellationToken::new();
+        let token = CancellationToken::new();
 
-        self.run_with_token(
-            runner,
-            &token,
-        )
+        self.run_with_token(runner, &token)
     }
 
     /// Executes the simulation with the canonical QEC cancellation token.
@@ -1197,243 +957,142 @@ impl<'a> SimulationEngine<'a> {
     where
         R: ShotRunner,
     {
-        let started =
-            Instant::now();
+        let started = Instant::now();
 
-        let configured_timeout =
-            self.options.timeout();
+        let configured_timeout = self.options.timeout();
 
-        let global_timeout =
-            if self.config.limits.max_decoder_time_ns > 0
-            {
-                Some(Duration::from_nanos(
-                    self.config
-                        .limits
-                        .max_decoder_time_ns,
-                ))
-            } else {
-                None
-            };
+        let global_timeout = if self.config.limits.max_decoder_time_ns > 0 {
+            Some(Duration::from_nanos(self.config.limits.max_decoder_time_ns))
+        } else {
+            None
+        };
 
-        let effective_timeout =
-            match (
-                configured_timeout,
-                global_timeout,
-            ) {
-                (Some(local), Some(global)) => {
-                    Some(local.min(global))
-                }
+        let effective_timeout = match (configured_timeout, global_timeout) {
+            (Some(local), Some(global)) => Some(local.min(global)),
 
-                (Some(local), None) => {
-                    Some(local)
-                }
+            (Some(local), None) => Some(local),
 
-                (None, Some(global)) => {
-                    Some(global)
-                }
+            (None, Some(global)) => Some(global),
 
-                (None, None) => None,
-            };
+            (None, None) => None,
+        };
 
-        let mut counts =
-            SimulationCounts {
-                requested_shots:
-                    self.options.shots,
-                ..SimulationCounts::default()
-            };
+        let mut counts = SimulationCounts {
+            requested_shots: self.options.shots,
+            ..SimulationCounts::default()
+        };
 
-        let mut retained =
-            Vec::<ShotClassification>::new();
+        let mut retained = Vec::<ShotClassification>::new();
 
-        let retention_capacity =
-            if self.options.retain_outcomes {
-                self.options
-                    .max_retained_outcomes
-                    .min(self.options.shots)
-            } else {
-                0
-            };
+        let retention_capacity = if self.options.retain_outcomes {
+            self.options.max_retained_outcomes.min(self.options.shots)
+        } else {
+            0
+        };
 
         if retention_capacity > 0 {
             retained
-                .try_reserve_exact(
-                    usize::try_from(
-                        retention_capacity,
-                    )
-                    .unwrap_or(usize::MAX),
-                )
-                .map_err(|_| {
-                    SimulationError::RetentionMemoryExceeded {
-                        requested_bytes:
-                            retention_capacity
-                                .saturating_mul(
-                                    u64::try_from(
-                                        size_of::<
-                                            ShotClassification
-                                        >(),
-                                    )
-                                    .unwrap_or(u64::MAX),
-                                ),
-                        maximum_bytes:
-                            self.config
-                                .limits
-                                .max_memory_bytes,
-                    }
+                .try_reserve_exact(usize::try_from(retention_capacity).unwrap_or(usize::MAX))
+                .map_err(|_| SimulationError::RetentionMemoryExceeded {
+                    requested_bytes: retention_capacity.saturating_mul(
+                        u64::try_from(size_of::<ShotClassification>()).unwrap_or(u64::MAX),
+                    ),
+                    maximum_bytes: self.config.limits.max_memory_bytes,
                 })?;
         }
 
-        let mut termination =
-            TerminationReason::Completed;
+        let mut termination = TerminationReason::Completed;
 
         for shot_index in 0..self.options.shots {
             cancellation
                 .check()
                 .map_err(|_| {
-                    termination =
-                        TerminationReason::Cancelled;
+                    termination = TerminationReason::Cancelled;
 
                     SimulationError::Cancelled
                 })
                 .ok();
 
             if cancellation.is_cancelled() {
-                termination =
-                    TerminationReason::Cancelled;
+                termination = TerminationReason::Cancelled;
                 break;
             }
 
-            if let Some(timeout) =
-                effective_timeout
-            {
+            if let Some(timeout) = effective_timeout {
                 if started.elapsed() >= timeout {
-                    termination =
-                        TerminationReason::TimeLimitExceeded;
+                    termination = TerminationReason::TimeLimitExceeded;
                     break;
                 }
             }
 
-            let seed =
-                self.options
-                    .shot_seed(shot_index);
+            let seed = self.options.shot_seed(shot_index);
 
-            let outcome =
-                runner.run_shot(
-                    shot_index,
-                    seed,
-                )?;
+            let outcome = runner.run_shot(shot_index, seed)?;
 
-            outcome
-                .validate()
-                .map_err(QecError::from)?;
+            outcome.validate().map_err(QecError::from)?;
 
-            counts
-                .record(outcome)
-                .map_err(QecError::from)?;
+            counts.record(outcome).map_err(QecError::from)?;
 
-            if retained.len()
-                < retention_capacity
-                    as usize
-            {
-                retained.push(
-                    outcome.classification,
-                );
+            if retained.len() < retention_capacity as usize {
+                retained.push(outcome.classification);
             }
 
-            if let Some(target) =
-                self.options.target_failures
-            {
-                if counts.logical_failures
-                    >= target
-                {
-                    termination =
-                        TerminationReason::TargetFailuresReached;
+            if let Some(target) = self.options.target_failures {
+                if counts.logical_failures >= target {
+                    termination = TerminationReason::TargetFailuresReached;
                     break;
                 }
             }
         }
 
-        let elapsed_nanos =
-            u64::try_from(
-                started
-                    .elapsed()
-                    .as_nanos(),
-            )
-            .unwrap_or(u64::MAX);
+        let elapsed_nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
 
-        let complete =
-            matches!(
-                termination,
-                TerminationReason::Completed
-            )
-            && counts.completed_shots
-                == counts.requested_shots;
+        let complete = matches!(termination, TerminationReason::Completed)
+            && counts.completed_shots == counts.requested_shots;
 
-        let statistically_meaningful =
-            counts.completed_shots
-                >= self.options.minimum_shots
-                && counts.classified_shots() > 0
-                && counts.unknown_shots == 0;
+        let statistically_meaningful = counts.completed_shots >= self.options.minimum_shots
+            && counts.classified_shots() > 0
+            && counts.unknown_shots == 0;
 
-        let logical_error_interval =
-            if counts.classified_shots() > 0 {
-                Some(
-                    ConfidenceInterval::wilson(
-                        counts.logical_failures,
-                        counts.classified_shots(),
-                        self.options
-                            .confidence_level,
-                    )
-                    .map_err(QecError::from)?,
+        let logical_error_interval = if counts.classified_shots() > 0 {
+            Some(
+                ConfidenceInterval::wilson(
+                    counts.logical_failures,
+                    counts.classified_shots(),
+                    self.options.confidence_level,
                 )
-            } else {
-                None
-            };
+                .map_err(QecError::from)?,
+            )
+        } else {
+            None
+        };
 
         let resource_usage =
-            SimulationResourceUsage::from_counts(
-                &counts,
-                retained.len() as u64,
-                elapsed_nanos,
-            );
+            SimulationResourceUsage::from_counts(&counts, retained.len() as u64, elapsed_nanos);
 
         Ok(SimulationReport {
-            schema_version:
-                SIMULATION_SCHEMA_VERSION,
+            schema_version: SIMULATION_SCHEMA_VERSION,
 
-            configuration_schema_version:
-                self.config.schema_version(),
+            configuration_schema_version: self.config.schema_version(),
 
-            seed:
-                self.options.seed,
+            seed: self.options.seed,
 
-            deterministic:
-                self.options.deterministic,
+            deterministic: self.options.deterministic,
 
             counts,
 
             logical_error_interval,
 
-            physical_fault_rate:
-                resource_usage
-                    .shot_executions
-                    .checked_sub(0)
-                    .and_then(|_| {
-                        if resource_usage
-                            .shot_executions
-                            == 0
-                        {
-                            None
-                        } else {
-                            Some(
-                                resource_usage
-                                    .physical_faults
-                                    as f64
-                                    / resource_usage
-                                        .shot_executions
-                                        as f64,
-                            )
-                        }
-                    }),
+            physical_fault_rate: resource_usage.shot_executions.checked_sub(0).and_then(|_| {
+                if resource_usage.shot_executions == 0 {
+                    None
+                } else {
+                    Some(
+                        resource_usage.physical_faults as f64
+                            / resource_usage.shot_executions as f64,
+                    )
+                }
+            }),
 
             resource_usage,
 
@@ -1443,8 +1102,7 @@ impl<'a> SimulationEngine<'a> {
 
             statistically_meaningful,
 
-            retained_outcomes:
-                retained,
+            retained_outcomes: retained,
         })
     }
 
@@ -1462,54 +1120,35 @@ impl<'a> SimulationEngine<'a> {
     {
         if cancellation() {
             return Ok(SimulationReport {
-                schema_version:
-                    SIMULATION_SCHEMA_VERSION,
-                configuration_schema_version:
-                    self.config.schema_version(),
-                seed:
-                    self.options.seed,
-                deterministic:
-                    self.options.deterministic,
-                counts:
-                    SimulationCounts {
-                        requested_shots:
-                            self.options.shots,
-                        ..SimulationCounts::default()
-                    },
-                logical_error_interval:
-                    None,
-                physical_fault_rate:
-                    None,
-                resource_usage:
-                    SimulationResourceUsage::default(),
-                termination:
-                    TerminationReason::Cancelled,
-                complete:
-                    false,
-                statistically_meaningful:
-                    false,
-                retained_outcomes:
-                    Vec::new(),
+                schema_version: SIMULATION_SCHEMA_VERSION,
+                configuration_schema_version: self.config.schema_version(),
+                seed: self.options.seed,
+                deterministic: self.options.deterministic,
+                counts: SimulationCounts {
+                    requested_shots: self.options.shots,
+                    ..SimulationCounts::default()
+                },
+                logical_error_interval: None,
+                physical_fault_rate: None,
+                resource_usage: SimulationResourceUsage::default(),
+                termination: TerminationReason::Cancelled,
+                complete: false,
+                statistically_meaningful: false,
+                retained_outcomes: Vec::new(),
             });
         }
 
-        let source =
-            super::cancellation::CancellationSource::new();
+        let source = super::cancellation::CancellationSource::new();
 
-        let token =
-            source.token();
+        let token = source.token();
 
-        let cancelled =
-            cancellation();
+        let cancelled = cancellation();
 
         if cancelled {
             source.cancel();
         }
 
-        self.run_with_token(
-            runner,
-            &token,
-        )
+        self.run_with_token(runner, &token)
     }
 }
 
@@ -1522,11 +1161,7 @@ pub fn simulate<R>(
 where
     R: ShotRunner,
 {
-    SimulationEngine::new(
-        config,
-        options,
-    )?
-    .run(runner)
+    SimulationEngine::new(config, options)?.run(runner)
 }
 
 /// Convenience simulation function with canonical cancellation.
@@ -1539,14 +1174,7 @@ pub fn simulate_with_token<R>(
 where
     R: ShotRunner,
 {
-    SimulationEngine::new(
-        config,
-        options,
-    )?
-    .run_with_token(
-        runner,
-        cancellation,
-    )
+    SimulationEngine::new(config, options)?.run_with_token(runner, cancellation)
 }
 
 /// Convenience simulation function retaining the callback API.
@@ -1560,35 +1188,18 @@ where
     R: ShotRunner,
     C: Fn() -> bool,
 {
-    SimulationEngine::new(
-        config,
-        options,
-    )?
-    .run_with_cancellation(
-        runner,
-        cancellation,
-    )
+    SimulationEngine::new(config, options)?.run_with_cancellation(runner, cancellation)
 }
 
 /// Stable deterministic 64-bit mixer.
-fn splitmix64(
-    mut value: u64,
-) -> u64 {
-    value = value.wrapping_add(
-        0x9E37_79B9_7F4A_7C15,
-    );
+fn splitmix64(mut value: u64) -> u64 {
+    value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut z = value;
 
-    z = (z ^ (z >> 30))
-        .wrapping_mul(
-            0xBF58_476D_1CE4_E5B9,
-        );
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    z = (z ^ (z >> 27))
-        .wrapping_mul(
-            0x94D0_49BB_1331_11EB,
-        );
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     z ^ (z >> 31)
 }
@@ -1598,9 +1209,7 @@ fn splitmix64(
 /// Domain:
 ///
 /// `0 < p < 1`
-fn normal_quantile(
-    p: f64,
-) -> f64 {
+fn normal_quantile(p: f64) -> f64 {
     const A: [f64; 6] = [
         -3.969683028665376e1,
         2.209460984245205e2,
@@ -1638,62 +1247,25 @@ fn normal_quantile(
     const HIGH: f64 = 1.0 - LOW;
 
     if p < LOW {
-        let q =
-            (-2.0 * p.ln()).sqrt();
+        let q = (-2.0 * p.ln()).sqrt();
 
-        return (((((C[0] * q + C[1]) * q + C[2])
-            * q
-            + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2])
-                * q
-                + D[3])
-                * q
-                + 1.0);
+        return (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     }
 
     if p > HIGH {
-        let q =
-            (-2.0 * (1.0 - p).ln()).sqrt();
+        let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        return -(((((C[0] * q + C[1]) * q + C[2])
-            * q
-            + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2])
-                * q
-                + D[3])
-                * q
-                + 1.0);
+        return -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     }
 
-    let q =
-        p - 0.5;
+    let q = p - 0.5;
 
-    let r =
-        q * q;
+    let r = q * q;
 
-    (((((A[0] * r + A[1]) * r + A[2])
-        * r
-        + A[3])
-        * r
-        + A[4])
-        * r
-        + A[5])
-        * q
-        / (((((B[0] * r + B[1]) * r + B[2])
-            * r
-            + B[3])
-            * r
-            + B[4])
-            * r
-            + 1.0)
+    (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
+        / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0)
 }
 
 #[cfg(test)]
@@ -1705,242 +1277,130 @@ mod tests {
     }
 
     impl ShotRunner for FixedRunner {
-        fn run_shot(
-            &mut self,
-            shot_index: u64,
-            _seed: u64,
-        ) -> QecResult<ShotOutcome> {
+        fn run_shot(&mut self, shot_index: u64, _seed: u64) -> QecResult<ShotOutcome> {
             if shot_index < self.failures {
-                Ok(
-                    ShotOutcome::logical_failure(),
-                )
+                Ok(ShotOutcome::logical_failure())
             } else {
-                Ok(
-                    ShotOutcome::success(),
-                )
+                Ok(ShotOutcome::success())
             }
         }
     }
 
     #[test]
     fn deterministic_seeds_are_stable() {
-        let options =
-            SimulationOptions::default();
+        let options = SimulationOptions::default();
 
-        assert_eq!(
-            options.shot_seed(0),
-            options.shot_seed(0)
-        );
+        assert_eq!(options.shot_seed(0), options.shot_seed(0));
 
-        assert_ne!(
-            options.shot_seed(0),
-            options.shot_seed(1)
-        );
+        assert_ne!(options.shot_seed(0), options.shot_seed(1));
     }
 
     #[test]
     fn counts_are_checked_and_correct() {
-        let mut counts =
-            SimulationCounts {
-                requested_shots: 10,
-                ..SimulationCounts::default()
-            };
+        let mut counts = SimulationCounts {
+            requested_shots: 10,
+            ..SimulationCounts::default()
+        };
 
-        counts
-            .record(
-                ShotOutcome::logical_failure(),
-            )
-            .unwrap();
+        counts.record(ShotOutcome::logical_failure()).unwrap();
 
-        counts
-            .record(
-                ShotOutcome::success(),
-            )
-            .unwrap();
+        counts.record(ShotOutcome::success()).unwrap();
 
-        assert_eq!(
-            counts.completed_shots,
-            2
-        );
+        assert_eq!(counts.completed_shots, 2);
 
-        assert_eq!(
-            counts.logical_failures,
-            1
-        );
+        assert_eq!(counts.logical_failures, 1);
 
-        assert_eq!(
-            counts.successful_shots,
-            1
-        );
+        assert_eq!(counts.successful_shots, 1);
     }
 
     #[test]
     fn wilson_interval_is_bounded() {
-        let interval =
-            ConfidenceInterval::wilson(
-                10,
-                100,
-                0.95,
-            )
-            .unwrap();
+        let interval = ConfidenceInterval::wilson(10, 100, 0.95).unwrap();
 
-        assert!(
-            interval.lower >= 0.0
-        );
+        assert!(interval.lower >= 0.0);
 
-        assert!(
-            interval.upper <= 1.0
-        );
+        assert!(interval.upper <= 1.0);
 
-        assert!(
-            interval.lower
-                <= interval.estimate
-        );
+        assert!(interval.lower <= interval.estimate);
 
-        assert!(
-            interval.estimate
-                <= interval.upper
-        );
+        assert!(interval.estimate <= interval.upper);
     }
 
     #[test]
     fn engine_completes_requested_shots() {
-        let config =
-            QecConfig::deterministic_test();
+        let config = QecConfig::deterministic_test();
 
-        let options =
-            SimulationOptions {
-                shots: 100,
-                minimum_shots: 100,
-                ..SimulationOptions::default()
-            };
+        let options = SimulationOptions {
+            shots: 100,
+            minimum_shots: 100,
+            ..SimulationOptions::default()
+        };
 
-        let mut runner =
-            FixedRunner {
-                failures: 5,
-            };
+        let mut runner = FixedRunner { failures: 5 };
 
-        let report =
-            simulate(
-                &config,
-                options,
-                &mut runner,
-            )
-            .unwrap();
+        let report = simulate(&config, options, &mut runner).unwrap();
 
-        assert_eq!(
-            report.counts.completed_shots,
-            100
-        );
+        assert_eq!(report.counts.completed_shots, 100);
 
-        assert_eq!(
-            report.counts.logical_failures,
-            5
-        );
+        assert_eq!(report.counts.logical_failures, 5);
 
-        assert!(
-            report.complete
-        );
+        assert!(report.complete);
 
-        assert!(
-            report.is_statistically_complete()
-        );
+        assert!(report.is_statistically_complete());
     }
 
     #[test]
     fn target_failure_stop_is_not_complete() {
-        let config =
-            QecConfig::deterministic_test();
+        let config = QecConfig::deterministic_test();
 
-        let options =
-            SimulationOptions {
-                shots: 1_000,
-                minimum_shots: 1,
-                target_failures: Some(3),
-                ..SimulationOptions::default()
-            };
+        let options = SimulationOptions {
+            shots: 1_000,
+            minimum_shots: 1,
+            target_failures: Some(3),
+            ..SimulationOptions::default()
+        };
 
-        let mut runner =
-            FixedRunner {
-                failures: 3,
-            };
+        let mut runner = FixedRunner { failures: 3 };
 
-        let report =
-            simulate(
-                &config,
-                options,
-                &mut runner,
-            )
-            .unwrap();
+        let report = simulate(&config, options, &mut runner).unwrap();
 
-        assert_eq!(
-            report.termination,
-            TerminationReason::TargetFailuresReached
-        );
+        assert_eq!(report.termination, TerminationReason::TargetFailuresReached);
 
-        assert_eq!(
-            report.counts.logical_failures,
-            3
-        );
+        assert_eq!(report.counts.logical_failures, 3);
 
-        assert!(
-            !report.complete
-        );
+        assert!(!report.complete);
 
-        assert!(
-            !report.is_statistically_complete()
-        );
+        assert!(!report.is_statistically_complete());
     }
 
     #[test]
     fn retention_is_bounded() {
-        let config =
-            QecConfig::deterministic_test();
+        let config = QecConfig::deterministic_test();
 
-        let options =
-            SimulationOptions {
-                shots: 20,
-                minimum_shots: 1,
-                retain_outcomes: true,
-                max_retained_outcomes: 5,
-                ..SimulationOptions::default()
-            };
+        let options = SimulationOptions {
+            shots: 20,
+            minimum_shots: 1,
+            retain_outcomes: true,
+            max_retained_outcomes: 5,
+            ..SimulationOptions::default()
+        };
 
-        let mut runner =
-            FixedRunner {
-                failures: 0,
-            };
+        let mut runner = FixedRunner { failures: 0 };
 
-        let report =
-            simulate(
-                &config,
-                options,
-                &mut runner,
-            )
-            .unwrap();
+        let report = simulate(&config, options, &mut runner).unwrap();
 
-        assert_eq!(
-            report.retained_outcomes.len(),
-            5
-        );
+        assert_eq!(report.retained_outcomes.len(), 5);
 
-        assert_eq!(
-            report.resource_usage
-                .peak_retained_outcomes,
-            5
-        );
+        assert_eq!(report.resource_usage.peak_retained_outcomes, 5);
     }
 
     #[test]
     fn zero_confidence_is_rejected() {
-        let options =
-            SimulationOptions {
-                confidence_level: 0.0,
-                ..SimulationOptions::default()
-            };
+        let options = SimulationOptions {
+            confidence_level: 0.0,
+            ..SimulationOptions::default()
+        };
 
-        assert!(
-            options.validate().is_err()
-        );
+        assert!(options.validate().is_err());
     }
 }

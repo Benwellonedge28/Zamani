@@ -88,13 +88,10 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::frontend::ast::node::{
-    metadata::NodeMetadata,
-    node::Node,
-    node_id::NodeId,
-    node_kind::NodeKind,
-};
 use crate::frontend::ast::node::source::Span;
+use crate::frontend::ast::node::{
+    metadata::NodeMetadata, node::Node, node_id::NodeId, node_kind::NodeKind,
+};
 
 use super::expression::Expression;
 
@@ -365,13 +362,9 @@ mod tests {
 
     #[test]
     fn constructs_valid_unary_expression() {
-        let expression = UnaryExpression::try_new(
-            NodeId::new(1),
-            test_span(),
-            "-",
-            identifier_expression(),
-        )
-        .expect("valid unary expression");
+        let expression =
+            UnaryExpression::try_new(NodeId::new(1), test_span(), "-", identifier_expression())
+                .expect("valid unary expression");
 
         assert_eq!(expression.operator(), "-");
         assert_eq!(expression.child_count(), 1);
@@ -382,28 +375,17 @@ mod tests {
 
     #[test]
     fn rejects_empty_operator() {
-        let result = UnaryExpression::try_new(
-            NodeId::new(1),
-            test_span(),
-            "",
-            identifier_expression(),
-        );
+        let result =
+            UnaryExpression::try_new(NodeId::new(1), test_span(), "", identifier_expression());
 
-        assert_eq!(
-            result,
-            Err(UnaryExpressionError::EmptyOperator)
-        );
+        assert_eq!(result, Err(UnaryExpressionError::EmptyOperator));
     }
 
     #[test]
     fn preserves_node_identity() {
-        let expression = UnaryExpression::try_new(
-            NodeId::new(42),
-            test_span(),
-            "!",
-            identifier_expression(),
-        )
-        .expect("valid unary expression");
+        let expression =
+            UnaryExpression::try_new(NodeId::new(42), test_span(), "!", identifier_expression())
+                .expect("valid unary expression");
 
         assert_eq!(expression.id(), NodeId::new(42));
     }
@@ -412,13 +394,9 @@ mod tests {
     fn preserves_source_span() {
         let span = Span::new(SourceId::new(7), 10, 13);
 
-        let expression = UnaryExpression::try_new(
-            NodeId::new(1),
-            span,
-            "-",
-            identifier_expression(),
-        )
-        .expect("valid unary expression");
+        let expression =
+            UnaryExpression::try_new(NodeId::new(1), span, "-", identifier_expression())
+                .expect("valid unary expression");
 
         assert_eq!(expression.span(), span);
     }
@@ -438,13 +416,9 @@ mod tests {
 
     #[test]
     fn supports_unicode_operator_spelling() {
-        let expression = UnaryExpression::try_new(
-            NodeId::new(1),
-            test_span(),
-            "⊕",
-            identifier_expression(),
-        )
-        .expect("valid unary expression");
+        let expression =
+            UnaryExpression::try_new(NodeId::new(1), test_span(), "⊕", identifier_expression())
+                .expect("valid unary expression");
 
         assert_eq!(expression.operator(), "⊕");
     }
@@ -471,42 +445,29 @@ mod tests {
 
     #[test]
     fn operand_can_be_retrieved() {
-        let expression = UnaryExpression::try_new(
-            NodeId::new(1),
-            test_span(),
-            "-",
-            identifier_expression(),
-        )
-        .expect("valid unary expression");
+        let expression =
+            UnaryExpression::try_new(NodeId::new(1), test_span(), "-", identifier_expression())
+                .expect("valid unary expression");
 
         assert!(matches!(expression.operand(), Expression::Identifier(_)));
     }
 
     #[test]
     fn validation_succeeds_for_valid_node() {
-        let expression = UnaryExpression::try_new(
-            NodeId::new(1),
-            test_span(),
-            "-",
-            identifier_expression(),
-        )
-        .expect("valid unary expression");
+        let expression =
+            UnaryExpression::try_new(NodeId::new(1), test_span(), "-", identifier_expression())
+                .expect("valid unary expression");
 
         assert_eq!(expression.validate(), Ok(()));
     }
 
     #[test]
     fn serde_round_trip_preserves_node() {
-        let expression = UnaryExpression::try_new(
-            NodeId::new(1),
-            test_span(),
-            "-",
-            identifier_expression(),
-        )
-        .expect("valid unary expression");
+        let expression =
+            UnaryExpression::try_new(NodeId::new(1), test_span(), "-", identifier_expression())
+                .expect("valid unary expression");
 
-        let encoded =
-            serde_json::to_string(&expression).expect("serialize unary expression");
+        let encoded = serde_json::to_string(&expression).expect("serialize unary expression");
 
         let decoded: UnaryExpression =
             serde_json::from_str(&encoded).expect("deserialize unary expression");

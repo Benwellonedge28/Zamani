@@ -417,8 +417,7 @@ use core::fmt;
 // =============================================================================
 
 /// Stable semantic schema identifier for characterization uncertainty.
-pub const UNCERTAINTY_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.characterization.uncertainty";
+pub const UNCERTAINTY_SCHEMA_ID: &str = "zamani.quantum.zqn.characterization.uncertainty";
 
 /// Semantic version of this uncertainty contract.
 ///
@@ -703,10 +702,7 @@ impl fmt::Display for UncertaintyError {
             }
 
             Self::InvalidBound { lower, upper } => {
-                write!(
-                    formatter,
-                    "invalid bound [{lower}, {upper}]"
-                )
+                write!(formatter, "invalid bound [{lower}, {upper}]")
             }
 
             Self::UnsupportedSchemaVersion { found, supported } => {
@@ -736,10 +732,7 @@ fn require_finite(field: &'static str, value: f64) -> UncertaintyResult<f64> {
     Ok(value)
 }
 
-fn require_probability(
-    field: &'static str,
-    value: f64,
-) -> UncertaintyResult<f64> {
+fn require_probability(field: &'static str, value: f64) -> UncertaintyResult<f64> {
     require_finite(field, value)?;
 
     if !(0.0..=1.0).contains(&value) {
@@ -749,11 +742,7 @@ fn require_probability(
     Ok(value)
 }
 
-fn checked_add_u64(
-    left: u64,
-    right: u64,
-    operation: &'static str,
-) -> UncertaintyResult<u64> {
+fn checked_add_u64(left: u64, right: u64, operation: &'static str) -> UncertaintyResult<u64> {
     left.checked_add(right)
         .ok_or(UncertaintyError::IntegerOverflow { operation })
 }
@@ -916,9 +905,7 @@ impl UncertaintyMethod {
             | Self::BetaPosterior
             | Self::HoeffdingBoundedMean => false,
 
-            Self::NormalMean
-            | Self::WilsonProportion
-            | Self::NormalPoissonRate => true,
+            Self::NormalMean | Self::WilsonProportion | Self::NormalPoissonRate => true,
         }
     }
 }
@@ -1013,14 +1000,9 @@ impl UncertaintyInput {
     /// Validates the sufficient-statistics contract.
     pub fn validate(&self) -> UncertaintyResult<()> {
         match *self {
-            Self::Bernoulli {
-                successes,
-                trials,
-            } => {
+            Self::Bernoulli { successes, trials } => {
                 if trials == 0 {
-                    return Err(UncertaintyError::ZeroDenominator {
-                        field: "trials",
-                    });
+                    return Err(UncertaintyError::ZeroDenominator { field: "trials" });
                 }
 
                 if successes > trials {
@@ -1063,10 +1045,7 @@ impl UncertaintyInput {
                 require_finite("mean", mean)?;
                 require_finite("variance", variance)?;
                 require_finite("sum_weights", sum_weights)?;
-                require_finite(
-                    "sum_squared_weights",
-                    sum_squared_weights,
-                )?;
+                require_finite("sum_squared_weights", sum_squared_weights)?;
 
                 if variance < 0.0 {
                     return Err(UncertaintyError::InvalidVariance {
@@ -1076,9 +1055,7 @@ impl UncertaintyInput {
                 }
 
                 if sum_weights <= 0.0 {
-                    return Err(UncertaintyError::InvalidWeight {
-                        value: sum_weights,
-                    });
+                    return Err(UncertaintyError::InvalidWeight { value: sum_weights });
                 }
 
                 if sum_squared_weights <= 0.0 {
@@ -1087,8 +1064,7 @@ impl UncertaintyInput {
                     });
                 }
 
-                if sum_squared_weights
-                    > sum_weights * sum_weights
+                if sum_squared_weights > sum_weights * sum_weights
                     && (sum_weights * sum_weights).is_finite()
                 {
                     return Err(UncertaintyError::IncompatibleInput {
@@ -1098,16 +1074,11 @@ impl UncertaintyInput {
                 }
             }
 
-            Self::PoissonRate {
-                events,
-                exposure,
-            } => {
+            Self::PoissonRate { events, exposure } => {
                 require_finite("exposure", exposure)?;
 
                 if exposure <= 0.0 {
-                    return Err(UncertaintyError::InvalidWeight {
-                        value: exposure,
-                    });
+                    return Err(UncertaintyError::InvalidWeight { value: exposure });
                 }
 
                 let _ = events;
@@ -1135,10 +1106,7 @@ impl UncertaintyInput {
                 }
 
                 if mean < lower || mean > upper {
-                    return Err(UncertaintyError::InvalidBound {
-                        lower,
-                        upper,
-                    });
+                    return Err(UncertaintyError::InvalidBound { lower, upper });
                 }
             }
         }
@@ -1200,9 +1168,7 @@ impl Interval {
         match kind {
             IntervalKind::Confidence | IntervalKind::Credible => {
                 if level.is_none() {
-                    return Err(UncertaintyError::InvalidConfidenceLevel {
-                        value: 0.0,
-                    });
+                    return Err(UncertaintyError::InvalidConfidenceLevel { value: 0.0 });
                 }
             }
 
@@ -1291,10 +1257,7 @@ impl UncertaintyResultValue {
         }
 
         if let Some(effective_sample_size) = self.effective_sample_size {
-            require_finite(
-                "effective_sample_size",
-                effective_sample_size,
-            )?;
+            require_finite("effective_sample_size", effective_sample_size)?;
 
             if effective_sample_size <= 0.0 {
                 return Err(UncertaintyError::InvalidWeight {
@@ -1358,42 +1321,28 @@ impl UncertaintyEngine {
         self.policy.validate()?;
         input.validate()?;
 
-        if method.is_approximate()
-            && self.policy.approximation == ApproximationPolicy::ExactOnly
-        {
+        if method.is_approximate() && self.policy.approximation == ApproximationPolicy::ExactOnly {
             return Err(UncertaintyError::ApproximationNotAllowed {
                 method: method.as_str(),
             });
         }
 
         match method {
-            UncertaintyMethod::StandardErrorMean => {
-                self.standard_error_mean(input, confidence)
-            }
+            UncertaintyMethod::StandardErrorMean => self.standard_error_mean(input, confidence),
 
-            UncertaintyMethod::NormalMean => {
-                self.normal_mean(input, confidence)
-            }
+            UncertaintyMethod::NormalMean => self.normal_mean(input, confidence),
 
-            UncertaintyMethod::WilsonProportion => {
-                self.wilson_proportion(input, confidence)
-            }
+            UncertaintyMethod::WilsonProportion => self.wilson_proportion(input, confidence),
 
-            UncertaintyMethod::ClopperPearsonBinomial => {
-                self.clopper_pearson(input, confidence)
-            }
+            UncertaintyMethod::ClopperPearsonBinomial => self.clopper_pearson(input, confidence),
 
-            UncertaintyMethod::BetaPosterior => {
-                self.beta_posterior(input, confidence)
-            }
+            UncertaintyMethod::BetaPosterior => self.beta_posterior(input, confidence),
 
             UncertaintyMethod::HoeffdingBoundedMean => {
                 self.hoeffding_bounded_mean(input, confidence)
             }
 
-            UncertaintyMethod::NormalPoissonRate => {
-                self.normal_poisson_rate(input, confidence)
-            }
+            UncertaintyMethod::NormalPoissonRate => self.normal_poisson_rate(input, confidence),
         }
     }
 
@@ -1419,10 +1368,7 @@ impl UncertaintyEngine {
         };
 
         let denominator = samples as f64;
-        let standard_error = safe_sqrt(
-            variance / denominator,
-            "standard-error-mean",
-        )?;
+        let standard_error = safe_sqrt(variance / denominator, "standard-error-mean")?;
 
         let result = UncertaintyResultValue {
             estimate: mean,
@@ -1461,21 +1407,13 @@ impl UncertaintyEngine {
                 sum_weights,
                 sum_squared_weights,
             } => {
-                let effective =
-                    effective_sample_size(sum_weights, sum_squared_weights)?;
+                let effective = effective_sample_size(sum_weights, sum_squared_weights)?;
 
-                let standard_error =
-                    safe_sqrt(variance / effective, "weighted-normal-se")?;
+                let standard_error = safe_sqrt(variance / effective, "weighted-normal-se")?;
 
-                let z = standard_normal_quantile(
-                    0.5 + confidence.value() * 0.5,
-                )?;
+                let z = standard_normal_quantile(0.5 + confidence.value() * 0.5)?;
 
-                let half_width = safe_mul(
-                    z,
-                    standard_error,
-                    "weighted-normal-half-width",
-                )?;
+                let half_width = safe_mul(z, standard_error, "weighted-normal-half-width")?;
 
                 let interval = Interval::new(
                     mean - half_width,
@@ -1507,17 +1445,11 @@ impl UncertaintyEngine {
             }
         };
 
-        let standard_error = safe_sqrt(
-            variance / samples as f64,
-            "normal-mean-standard-error",
-        )?;
+        let standard_error = safe_sqrt(variance / samples as f64, "normal-mean-standard-error")?;
 
-        let z = standard_normal_quantile(
-            0.5 + confidence.value() * 0.5,
-        )?;
+        let z = standard_normal_quantile(0.5 + confidence.value() * 0.5)?;
 
-        let half_width =
-            safe_mul(z, standard_error, "normal-mean-half-width")?;
+        let half_width = safe_mul(z, standard_error, "normal-mean-half-width")?;
 
         let interval = Interval::new(
             mean - half_width,
@@ -1552,10 +1484,7 @@ impl UncertaintyEngine {
         confidence: ConfidenceLevel,
     ) -> UncertaintyResult<UncertaintyResultValue> {
         let (successes, trials) = match input {
-            UncertaintyInput::Bernoulli {
-                successes,
-                trials,
-            } => (successes, trials),
+            UncertaintyInput::Bernoulli { successes, trials } => (successes, trials),
 
             _ => {
                 return Err(UncertaintyError::IncompatibleInput {
@@ -1568,9 +1497,7 @@ impl UncertaintyEngine {
         let n = trials as f64;
         let p = successes as f64 / n;
 
-        let z = standard_normal_quantile(
-            0.5 + confidence.value() * 0.5,
-        )?;
+        let z = standard_normal_quantile(0.5 + confidence.value() * 0.5)?;
 
         let z_squared = safe_mul(z, z, "wilson-z-squared")?;
         let denominator = 1.0 + z_squared / n;
@@ -1590,15 +1517,9 @@ impl UncertaintyEngine {
         let lower = (center - radius).max(0.0);
         let upper = (center + radius).min(1.0);
 
-        let interval = Interval::new(
-            lower,
-            upper,
-            IntervalKind::Confidence,
-            Some(confidence),
-        )?;
+        let interval = Interval::new(lower, upper, IntervalKind::Confidence, Some(confidence))?;
 
-        let standard_error =
-            safe_sqrt(p * (1.0 - p) / n, "wilson-standard-error")?;
+        let standard_error = safe_sqrt(p * (1.0 - p) / n, "wilson-standard-error")?;
 
         let result = UncertaintyResultValue {
             estimate: p,
@@ -1625,10 +1546,7 @@ impl UncertaintyEngine {
         confidence: ConfidenceLevel,
     ) -> UncertaintyResult<UncertaintyResultValue> {
         let (successes, trials) = match input {
-            UncertaintyInput::Bernoulli {
-                successes,
-                trials,
-            } => (successes, trials),
+            UncertaintyInput::Bernoulli { successes, trials } => (successes, trials),
 
             _ => {
                 return Err(UncertaintyError::IncompatibleInput {
@@ -1665,12 +1583,7 @@ impl UncertaintyEngine {
 
         let p = successes as f64 / trials as f64;
 
-        let interval = Interval::new(
-            lower,
-            upper,
-            IntervalKind::Confidence,
-            Some(confidence),
-        )?;
+        let interval = Interval::new(lower, upper, IntervalKind::Confidence, Some(confidence))?;
 
         let result = UncertaintyResultValue {
             estimate: p,
@@ -1699,10 +1612,7 @@ impl UncertaintyEngine {
         confidence: ConfidenceLevel,
     ) -> UncertaintyResult<UncertaintyResultValue> {
         let (successes, trials) = match input {
-            UncertaintyInput::Bernoulli {
-                successes,
-                trials,
-            } => (successes, trials),
+            UncertaintyInput::Bernoulli { successes, trials } => (successes, trials),
 
             _ => {
                 return Err(UncertaintyError::IncompatibleInput {
@@ -1714,12 +1624,7 @@ impl UncertaintyEngine {
 
         let prior = BetaPrior::jeffreys()?;
 
-        self.beta_posterior_with_prior(
-            successes,
-            trials,
-            prior,
-            confidence,
-        )
+        self.beta_posterior_with_prior(successes, trials, prior, confidence)
     }
 
     /// Bayesian Beta posterior with an explicit prior.
@@ -1731,9 +1636,7 @@ impl UncertaintyEngine {
         confidence: ConfidenceLevel,
     ) -> UncertaintyResult<UncertaintyResultValue> {
         if trials == 0 {
-            return Err(UncertaintyError::ZeroDenominator {
-                field: "trials",
-            });
+            return Err(UncertaintyError::ZeroDenominator { field: "trials" });
         }
 
         if successes > trials {
@@ -1747,10 +1650,8 @@ impl UncertaintyEngine {
 
         let failures = trials - successes;
 
-        let posterior_alpha =
-            prior.alpha + successes as f64;
-        let posterior_beta =
-            prior.beta + failures as f64;
+        let posterior_alpha = prior.alpha + successes as f64;
+        let posterior_beta = prior.beta + failures as f64;
 
         require_finite("posterior_alpha", posterior_alpha)?;
         require_finite("posterior_beta", posterior_beta)?;
@@ -1771,15 +1672,9 @@ impl UncertaintyEngine {
             self.policy.max_iterations,
         )?;
 
-        let posterior_mean =
-            posterior_alpha / (posterior_alpha + posterior_beta);
+        let posterior_mean = posterior_alpha / (posterior_alpha + posterior_beta);
 
-        let interval = Interval::new(
-            lower,
-            upper,
-            IntervalKind::Credible,
-            Some(confidence),
-        )?;
+        let interval = Interval::new(lower, upper, IntervalKind::Credible, Some(confidence))?;
 
         let result = UncertaintyResultValue {
             estimate: posterior_mean,
@@ -1831,12 +1726,7 @@ impl UncertaintyEngine {
         let width = upper_bound - lower_bound;
 
         if width == 0.0 {
-            let interval = Interval::new(
-                mean,
-                mean,
-                IntervalKind::Deterministic,
-                None,
-            )?;
+            let interval = Interval::new(mean, mean, IntervalKind::Deterministic, None)?;
 
             let result = UncertaintyResultValue {
                 estimate: mean,
@@ -1855,17 +1745,13 @@ impl UncertaintyEngine {
 
         let delta = 1.0 - confidence.value();
 
-        let logarithm =
-            (2.0 / delta).ln();
+        let logarithm = (2.0 / delta).ln();
 
         let denominator = 2.0 * samples as f64;
 
         let radius = safe_mul(
             width,
-            safe_sqrt(
-                logarithm / denominator,
-                "hoeffding-radius-inner",
-            )?,
+            safe_sqrt(logarithm / denominator, "hoeffding-radius-inner")?,
             "hoeffding-radius",
         )?;
 
@@ -1903,9 +1789,7 @@ impl UncertaintyEngine {
         confidence: ConfidenceLevel,
     ) -> UncertaintyResult<UncertaintyResultValue> {
         let (events, exposure) = match input {
-            UncertaintyInput::PoissonRate { events, exposure } => {
-                (events, exposure)
-            }
+            UncertaintyInput::PoissonRate { events, exposure } => (events, exposure),
 
             _ => {
                 return Err(UncertaintyError::IncompatibleInput {
@@ -1917,18 +1801,11 @@ impl UncertaintyEngine {
 
         let rate = events as f64 / exposure;
 
-        let standard_error =
-            safe_sqrt(rate / exposure, "poisson-rate-standard-error")?;
+        let standard_error = safe_sqrt(rate / exposure, "poisson-rate-standard-error")?;
 
-        let z = standard_normal_quantile(
-            0.5 + confidence.value() * 0.5,
-        )?;
+        let z = standard_normal_quantile(0.5 + confidence.value() * 0.5)?;
 
-        let radius = safe_mul(
-            z,
-            standard_error,
-            "poisson-rate-radius",
-        )?;
+        let radius = safe_mul(z, standard_error, "poisson-rate-radius")?;
 
         let interval = Interval::new(
             (rate - radius).max(0.0),
@@ -2004,17 +1881,12 @@ impl BetaPrior {
 /// ```text
 /// n_eff = (Σw)^2 / Σ(w²)
 /// ```
-pub fn effective_sample_size(
-    sum_weights: f64,
-    sum_squared_weights: f64,
-) -> UncertaintyResult<f64> {
+pub fn effective_sample_size(sum_weights: f64, sum_squared_weights: f64) -> UncertaintyResult<f64> {
     require_finite("sum_weights", sum_weights)?;
     require_finite("sum_squared_weights", sum_squared_weights)?;
 
     if sum_weights <= 0.0 {
-        return Err(UncertaintyError::InvalidWeight {
-            value: sum_weights,
-        });
+        return Err(UncertaintyError::InvalidWeight { value: sum_weights });
     }
 
     if sum_squared_weights <= 0.0 {
@@ -2023,11 +1895,7 @@ pub fn effective_sample_size(
         });
     }
 
-    let numerator = safe_mul(
-        sum_weights,
-        sum_weights,
-        "effective-sample-size-numerator",
-    )?;
+    let numerator = safe_mul(sum_weights, sum_weights, "effective-sample-size-numerator")?;
 
     let result = numerator / sum_squared_weights;
 
@@ -2046,11 +1914,7 @@ pub fn effective_sample_size(
 // Numerical helpers
 // =============================================================================
 
-fn safe_mul(
-    left: f64,
-    right: f64,
-    operation: &'static str,
-) -> UncertaintyResult<f64> {
+fn safe_mul(left: f64, right: f64, operation: &'static str) -> UncertaintyResult<f64> {
     let result = left * right;
 
     if !result.is_finite() {
@@ -2060,10 +1924,7 @@ fn safe_mul(
     Ok(result)
 }
 
-fn safe_sqrt(
-    value: f64,
-    operation: &'static str,
-) -> UncertaintyResult<f64> {
+fn safe_sqrt(value: f64, operation: &'static str) -> UncertaintyResult<f64> {
     if !value.is_finite() || value < 0.0 {
         return Err(UncertaintyError::NumericalFailure { operation });
     }
@@ -2126,14 +1987,9 @@ fn standard_normal_quantile(p: f64) -> UncertaintyResult<f64> {
     if p < LOW {
         let q = (-2.0 * p.ln()).sqrt();
 
-        let numerator =
-            ((((C1 * q + C2) * q + C3) * q + C4) * q + C5)
-                * q
-                + C6;
+        let numerator = ((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q + C6;
 
-        let denominator =
-            (((D1 * q + D2) * q + D3) * q + D4) * q
-                + 1.0;
+        let denominator = (((D1 * q + D2) * q + D3) * q + D4) * q + 1.0;
 
         let result = numerator / denominator;
 
@@ -2142,16 +1998,9 @@ fn standard_normal_quantile(p: f64) -> UncertaintyResult<f64> {
         let q = p - 0.5;
         let r = q * q;
 
-        let numerator =
-            (((((A1 * r + A2) * r + A3) * r + A4) * r + A5)
-                * r
-                + A6)
-                * q;
+        let numerator = (((((A1 * r + A2) * r + A3) * r + A4) * r + A5) * r + A6) * q;
 
-        let denominator =
-            ((((B1 * r + B2) * r + B3) * r + B4) * r + B5)
-                * r
-                + 1.0;
+        let denominator = ((((B1 * r + B2) * r + B3) * r + B4) * r + B5) * r + 1.0;
 
         let result = numerator / denominator;
 
@@ -2159,14 +2008,9 @@ fn standard_normal_quantile(p: f64) -> UncertaintyResult<f64> {
     } else {
         let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        let numerator =
-            ((((C1 * q + C2) * q + C3) * q + C4) * q + C5)
-                * q
-                + C6;
+        let numerator = ((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q + C6;
 
-        let denominator =
-            (((D1 * q + D2) * q + D3) * q + D4) * q
-                + 1.0;
+        let denominator = (((D1 * q + D2) * q + D3) * q + D4) * q + 1.0;
 
         let result = -(numerator / denominator);
 
@@ -2202,12 +2046,9 @@ fn ln_gamma(x: f64) -> UncertaintyResult<f64> {
     ];
 
     if x < 0.5 {
-        let reflected =
-            core::f64::consts::PI
-                / ((core::f64::consts::PI * x).sin());
+        let reflected = core::f64::consts::PI / ((core::f64::consts::PI * x).sin());
 
-        let result =
-            reflected.ln() - ln_gamma(1.0 - x)?;
+        let result = reflected.ln() - ln_gamma(1.0 - x)?;
 
         return require_finite("ln-gamma", result);
     }
@@ -2222,11 +2063,7 @@ fn ln_gamma(x: f64) -> UncertaintyResult<f64> {
 
     let t = z + 7.5;
 
-    let result =
-        0.5 * (2.0 * core::f64::consts::PI).ln()
-            + (z + 0.5) * t.ln()
-            - t
-            + sum.ln();
+    let result = 0.5 * (2.0 * core::f64::consts::PI).ln() + (z + 0.5) * t.ln() - t + sum.ln();
 
     require_finite("ln-gamma", result)
 }
@@ -2260,9 +2097,7 @@ fn beta_continued_fraction(
         let m = iteration as f64;
         let m2 = 2.0 * m;
 
-        let numerator_a =
-            m * (b - m) * x
-                / ((qam + m2) * (a + m2));
+        let numerator_a = m * (b - m) * x / ((qam + m2) * (a + m2));
 
         d = 1.0 + numerator_a * d;
 
@@ -2279,11 +2114,7 @@ fn beta_continued_fraction(
         d = 1.0 / d;
         h *= d * c;
 
-        let numerator_b =
-            -(a + m)
-                * (qab + m)
-                * x
-                / ((a + m2) * (qap + m2));
+        let numerator_b = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
 
         d = 1.0 + numerator_b * d;
 
@@ -2304,10 +2135,7 @@ fn beta_continued_fraction(
         h *= delta;
 
         if (delta - 1.0).abs() <= tolerance {
-            return require_finite(
-                "beta-continued-fraction",
-                h,
-            );
+            return require_finite("beta-continued-fraction", h);
         }
 
         iteration += 1;
@@ -2354,11 +2182,7 @@ fn regularized_beta(
     }
 
     let log_front =
-        a * x.ln()
-            + b * (1.0 - x).ln()
-            - ln_gamma(a)?
-            - ln_gamma(b)?
-            + ln_gamma(a + b)?;
+        a * x.ln() + b * (1.0 - x).ln() - ln_gamma(a)? - ln_gamma(b)? + ln_gamma(a + b)?;
 
     let front = log_front.exp();
 
@@ -2369,26 +2193,10 @@ fn regularized_beta(
     }
 
     let result = if x < (a + 1.0) / (a + b + 2.0) {
-        front
-            * beta_continued_fraction(
-                a,
-                b,
-                x,
-                tolerance,
-                max_iterations,
-            )?
-            / a
+        front * beta_continued_fraction(a, b, x, tolerance, max_iterations)? / a
     } else {
         let complement =
-            front
-                * beta_continued_fraction(
-                    b,
-                    a,
-                    1.0 - x,
-                    tolerance,
-                    max_iterations,
-                )?
-                / b;
+            front * beta_continued_fraction(b, a, 1.0 - x, tolerance, max_iterations)? / b;
 
         1.0 - complement
     };
@@ -2447,9 +2255,7 @@ fn inverse_regularized_beta(
     }
 
     if !tolerance.is_finite() || tolerance <= 0.0 {
-        return Err(UncertaintyError::InvalidTolerance {
-            value: tolerance,
-        });
+        return Err(UncertaintyError::InvalidTolerance { value: tolerance });
     }
 
     if max_iterations == 0 {
@@ -2474,19 +2280,11 @@ fn inverse_regularized_beta(
     while iteration < max_iterations {
         let midpoint = lower + (upper - lower) * 0.5;
 
-        let value = regularized_beta(
-            midpoint,
-            a,
-            b,
-            tolerance * 0.25,
-            max_iterations,
-        )?;
+        let value = regularized_beta(midpoint, a, b, tolerance * 0.25, max_iterations)?;
 
         let error = value - target;
 
-        if error.abs() <= tolerance
-            || (upper - lower).abs() <= tolerance
-        {
+        if error.abs() <= tolerance || (upper - lower).abs() <= tolerance {
             return Ok(midpoint);
         }
 
@@ -2565,8 +2363,7 @@ mod tests {
 
     #[test]
     fn effective_sample_size_uniform_weights() {
-        let result =
-            effective_sample_size(10.0, 10.0).expect("valid");
+        let result = effective_sample_size(10.0, 10.0).expect("valid");
 
         assert!((result - 10.0).abs() < 1.0e-12);
     }
@@ -2575,8 +2372,7 @@ mod tests {
     fn standard_error_is_positive_for_positive_variance() {
         let engine = UncertaintyEngine::default();
 
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
         let input = UncertaintyInput::Mean {
             samples: 100,
@@ -2595,17 +2391,14 @@ mod tests {
     fn wilson_interval_is_inside_probability_domain() {
         let engine = UncertaintyEngine::default();
 
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
         let input = UncertaintyInput::Bernoulli {
             successes: 5,
             trials: 10,
         };
 
-        let result = engine
-            .wilson_proportion(input, confidence)
-            .expect("valid");
+        let result = engine.wilson_proportion(input, confidence).expect("valid");
 
         let interval = result.interval.expect("interval");
 
@@ -2619,17 +2412,14 @@ mod tests {
     fn clopper_pearson_extreme_zero_successes() {
         let engine = UncertaintyEngine::default();
 
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
         let input = UncertaintyInput::Bernoulli {
             successes: 0,
             trials: 10,
         };
 
-        let result = engine
-            .clopper_pearson(input, confidence)
-            .expect("valid");
+        let result = engine.clopper_pearson(input, confidence).expect("valid");
 
         let interval = result.interval.expect("interval");
 
@@ -2642,17 +2432,14 @@ mod tests {
     fn clopper_pearson_extreme_all_successes() {
         let engine = UncertaintyEngine::default();
 
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
         let input = UncertaintyInput::Bernoulli {
             successes: 10,
             trials: 10,
         };
 
-        let result = engine
-            .clopper_pearson(input, confidence)
-            .expect("valid");
+        let result = engine.clopper_pearson(input, confidence).expect("valid");
 
         let interval = result.interval.expect("interval");
 
@@ -2672,17 +2459,14 @@ mod tests {
     fn beta_posterior_returns_credible_interval() {
         let engine = UncertaintyEngine::default();
 
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
         let input = UncertaintyInput::Bernoulli {
             successes: 50,
             trials: 100,
         };
 
-        let result = engine
-            .beta_posterior(input, confidence)
-            .expect("valid");
+        let result = engine.beta_posterior(input, confidence).expect("valid");
 
         let interval = result.interval.expect("interval");
 
@@ -2697,8 +2481,7 @@ mod tests {
     fn hoeffding_interval_respects_known_bounds() {
         let engine = UncertaintyEngine::default();
 
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
         let input = UncertaintyInput::BoundedMean {
             samples: 1000,
@@ -2721,8 +2504,7 @@ mod tests {
     fn zero_width_bound_is_exact() {
         let engine = UncertaintyEngine::default();
 
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
         let input = UncertaintyInput::BoundedMean {
             samples: 100,
@@ -2746,8 +2528,7 @@ mod tests {
     fn normal_poisson_rate_is_non_negative() {
         let engine = UncertaintyEngine::default();
 
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
         let input = UncertaintyInput::PoissonRate {
             events: 100,
@@ -2771,22 +2552,16 @@ mod tests {
             ..UncertaintyPolicy::default()
         };
 
-        let engine =
-            UncertaintyEngine::new(policy).expect("valid");
+        let engine = UncertaintyEngine::new(policy).expect("valid");
 
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
         let input = UncertaintyInput::Bernoulli {
             successes: 50,
             trials: 100,
         };
 
-        let result = engine.calculate(
-            UncertaintyMethod::WilsonProportion,
-            input,
-            confidence,
-        );
+        let result = engine.calculate(UncertaintyMethod::WilsonProportion, input, confidence);
 
         assert!(matches!(
             result,
@@ -2802,11 +2577,9 @@ mod tests {
 
     #[test]
     fn standard_normal_quantile_is_symmetric() {
-        let lower =
-            standard_normal_quantile(0.025).expect("valid");
+        let lower = standard_normal_quantile(0.025).expect("valid");
 
-        let upper =
-            standard_normal_quantile(0.975).expect("valid");
+        let upper = standard_normal_quantile(0.975).expect("valid");
 
         assert!((lower + upper).abs() < 1.0e-10);
     }
@@ -2818,58 +2591,28 @@ mod tests {
         let b = 4.0;
 
         let probability =
-            regularized_beta(
-                x,
-                a,
-                b,
-                DEFAULT_NUMERICAL_TOLERANCE,
-                DEFAULT_MAX_ITERATIONS,
-            )
-            .expect("valid");
+            regularized_beta(x, a, b, DEFAULT_NUMERICAL_TOLERANCE, DEFAULT_MAX_ITERATIONS)
+                .expect("valid");
 
         let reconstructed =
-            inverse_regularized_beta(
-                probability,
-                a,
-                b,
-                1.0e-10,
-                DEFAULT_MAX_ITERATIONS,
-            )
-            .expect("valid");
+            inverse_regularized_beta(probability, a, b, 1.0e-10, DEFAULT_MAX_ITERATIONS)
+                .expect("valid");
 
         assert!((reconstructed - x).abs() < 1.0e-8);
     }
 
     #[test]
     fn interval_rejects_reversed_bounds() {
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
-        assert!(
-            Interval::new(
-                1.0,
-                0.0,
-                IntervalKind::Confidence,
-                Some(confidence),
-            )
-            .is_err()
-        );
+        assert!(Interval::new(1.0, 0.0, IntervalKind::Confidence, Some(confidence),).is_err());
     }
 
     #[test]
     fn deterministic_interval_does_not_accept_confidence() {
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
-        assert!(
-            Interval::new(
-                0.0,
-                1.0,
-                IntervalKind::Deterministic,
-                Some(confidence),
-            )
-            .is_err()
-        );
+        assert!(Interval::new(0.0, 1.0, IntervalKind::Deterministic, Some(confidence),).is_err());
     }
 
     #[test]
@@ -2893,12 +2636,9 @@ mod tests {
 
         let engine = UncertaintyEngine::default();
 
-        let confidence =
-            ConfidenceLevel::new(0.95).expect("valid");
+        let confidence = ConfidenceLevel::new(0.95).expect("valid");
 
-        let result = engine
-            .wilson_proportion(input, confidence)
-            .expect("valid");
+        let result = engine.wilson_proportion(input, confidence).expect("valid");
 
         assert!(result.estimate > 0.0);
         assert!(result.estimate <= 1.0);
@@ -2928,16 +2668,14 @@ mod tests {
 
     #[test]
     fn weighted_effective_sample_size_is_bounded_for_uniform_weights() {
-        let result =
-            effective_sample_size(4.0, 4.0).expect("valid");
+        let result = effective_sample_size(4.0, 4.0).expect("valid");
 
         assert_eq!(result, 4.0);
     }
 
     #[test]
     fn beta_prior_uniform_is_valid() {
-        let prior =
-            BetaPrior::uniform().expect("valid");
+        let prior = BetaPrior::uniform().expect("valid");
 
         assert_eq!(prior.alpha, 1.0);
         assert_eq!(prior.beta, 1.0);

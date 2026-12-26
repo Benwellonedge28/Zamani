@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -354,22 +353,16 @@ impl HdlirConnection {
             self.id,
         )?;
 
-        Self::validate_unique_endpoints(
-            &self.sinks,
-            "HDLIR connection sink endpoint",
-            self.id,
-        )?;
+        Self::validate_unique_endpoints(&self.sinks, "HDLIR connection sink endpoint", self.id)?;
 
         match (&self.kind, &self.driver_policy) {
             (
-                HdlirConnectionKind::ContinuousAssignment
-                | HdlirConnectionKind::StructuralBinding,
+                HdlirConnectionKind::ContinuousAssignment | HdlirConnectionKind::StructuralBinding,
                 HdlirDriverPolicy::SingleDriver,
             ) if self.drivers.len() == 1 => {}
 
             (
-                HdlirConnectionKind::ContinuousAssignment
-                | HdlirConnectionKind::StructuralBinding,
+                HdlirConnectionKind::ContinuousAssignment | HdlirConnectionKind::StructuralBinding,
                 HdlirDriverPolicy::SingleDriver,
             ) => {
                 return Err(HdlirError::invalid_input(
@@ -383,19 +376,13 @@ impl HdlirConnection {
                 ));
             }
 
-            (
-                HdlirConnectionKind::ResolvedNet,
-                HdlirDriverPolicy::Resolved { .. },
-            ) => {
+            (HdlirConnectionKind::ResolvedNet, HdlirDriverPolicy::Resolved { .. }) => {
                 // A resolved connection may currently have one driver.
                 // Its resolution policy remains explicit, so adding another
                 // driver does not silently change the connection's meaning.
             }
 
-            (
-                HdlirConnectionKind::ResolvedNet,
-                HdlirDriverPolicy::SingleDriver,
-            ) => {
+            (HdlirConnectionKind::ResolvedNet, HdlirDriverPolicy::SingleDriver) => {
                 return Err(HdlirError::invalid_input(
                     "connection.driver_policy",
                     "a resolved net must name an explicit resolution contract",
@@ -403,8 +390,7 @@ impl HdlirConnection {
             }
 
             (
-                HdlirConnectionKind::ContinuousAssignment
-                | HdlirConnectionKind::StructuralBinding,
+                HdlirConnectionKind::ContinuousAssignment | HdlirConnectionKind::StructuralBinding,
                 HdlirDriverPolicy::Resolved { .. },
             ) => {
                 return Err(HdlirError::invalid_input(
@@ -656,8 +642,7 @@ impl HdlirConnectivity {
 #[cfg(test)]
 mod tests {
     use super::{
-        HdlirConnection, HdlirConnectionKind, HdlirConnectivity, HdlirDriverPolicy,
-        HdlirEndpoint,
+        HdlirConnection, HdlirConnectionKind, HdlirConnectivity, HdlirDriverPolicy, HdlirEndpoint,
     };
     use crate::hdl::hdlir::errors::HdlirError;
     use crate::hdl::hdlir::ids::{
@@ -670,21 +655,15 @@ mod tests {
     }
 
     fn signal(raw: u128) -> HdlirEndpoint {
-        HdlirEndpoint::Signal(
-            HdlirSignalId::new(raw).expect("test IDs must be non-zero"),
-        )
+        HdlirEndpoint::Signal(HdlirSignalId::new(raw).expect("test IDs must be non-zero"))
     }
 
     fn port(raw: u128) -> HdlirEndpoint {
-        HdlirEndpoint::Port(
-            HdlirPortId::new(raw).expect("test IDs must be non-zero"),
-        )
+        HdlirEndpoint::Port(HdlirPortId::new(raw).expect("test IDs must be non-zero"))
     }
 
     fn value(raw: u128) -> HdlirEndpoint {
-        HdlirEndpoint::Value(
-            HdlirValueId::new(raw).expect("test IDs must be non-zero"),
-        )
+        HdlirEndpoint::Value(HdlirValueId::new(raw).expect("test IDs must be non-zero"))
     }
 
     fn connection(
@@ -703,8 +682,7 @@ mod tests {
     }
 
     fn resolver() -> QualifiedName {
-        QualifiedName::parse("structural.resolve_logic")
-            .expect("valid qualified resolver name")
+        QualifiedName::parse("structural.resolve_logic").expect("valid qualified resolver name")
     }
 
     #[test]
@@ -722,7 +700,9 @@ mod tests {
         let resolved = HdlirConnection::new(
             net_id(2),
             HdlirConnectionKind::ResolvedNet,
-            HdlirDriverPolicy::Resolved { resolver: resolver() },
+            HdlirDriverPolicy::Resolved {
+                resolver: resolver(),
+            },
             vec![first, second],
             vec![sink],
         )
@@ -821,7 +801,9 @@ mod tests {
         let result = HdlirConnection::new(
             net_id(1),
             HdlirConnectionKind::ContinuousAssignment,
-            HdlirDriverPolicy::Resolved { resolver: resolver() },
+            HdlirDriverPolicy::Resolved {
+                resolver: resolver(),
+            },
             vec![signal(1)],
             vec![port(1)],
         );
@@ -851,9 +833,8 @@ mod tests {
             })
             .is_ok());
 
-        let result = connection.validate_endpoint_references(|endpoint| {
-            !matches!(endpoint, HdlirEndpoint::Port(_))
-        });
+        let result = connection
+            .validate_endpoint_references(|endpoint| !matches!(endpoint, HdlirEndpoint::Port(_)));
 
         assert!(matches!(result, Err(HdlirError::MissingEntity { .. })));
     }
@@ -868,7 +849,10 @@ mod tests {
         connectivity.insert(second).unwrap();
 
         assert_eq!(connectivity.len(), 2);
-        assert_eq!(connectivity.ids().collect::<Vec<_>>(), vec![net_id(9), net_id(2)]);
+        assert_eq!(
+            connectivity.ids().collect::<Vec<_>>(),
+            vec![net_id(9), net_id(2)]
+        );
         assert!(connectivity.validate_structure().is_ok());
     }
 
@@ -920,7 +904,9 @@ mod tests {
         let connection = HdlirConnection::new(
             net_id(1),
             HdlirConnectionKind::ResolvedNet,
-            HdlirDriverPolicy::Resolved { resolver: resolver() },
+            HdlirDriverPolicy::Resolved {
+                resolver: resolver(),
+            },
             vec![signal(1)],
             vec![port(1)],
         )

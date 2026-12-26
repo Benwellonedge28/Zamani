@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -308,10 +307,7 @@ pub struct SystemVerilogDocument<'source> {
 impl<'source> SystemVerilogDocument<'source> {
     /// Return the original source for a complete unit.
     #[must_use]
-    pub fn unit_source(
-        &self,
-        unit: &SystemVerilogUnitBoundary,
-    ) -> Option<&'source str> {
+    pub fn unit_source(&self, unit: &SystemVerilogUnitBoundary) -> Option<&'source str> {
         unit.source(self.source)
     }
 
@@ -377,7 +373,10 @@ impl fmt::Display for SystemVerilogError {
                 write!(f, "invalid SystemVerilog source range {start}..{end}")
             }
             Self::UnterminatedBlockComment { offset } => {
-                write!(f, "unterminated SystemVerilog block comment at byte {offset}")
+                write!(
+                    f,
+                    "unterminated SystemVerilog block comment at byte {offset}"
+                )
             }
             Self::UnterminatedString { offset } => {
                 write!(f, "unterminated SystemVerilog string at byte {offset}")
@@ -445,9 +444,7 @@ pub fn scan_system_verilog<'source>(
     for (index, token) in tokens.iter().enumerate() {
         match token.kind {
             TokenKind::Identifier => {
-                if let Some(kind) =
-                    SystemVerilogUnitKind::from_opening_keyword(&token.spelling)
-                {
+                if let Some(kind) = SystemVerilogUnitKind::from_opening_keyword(&token.spelling) {
                     // `extern module ...;` and `extern interface ...;` are
                     // declarations rather than complete unit bodies.
                     // They must not be pushed onto the open-unit stack.
@@ -595,11 +592,7 @@ fn is_extern_declaration(tokens: &[Token], index: usize) -> bool {
         .is_some_and(|token| token.kind == TokenKind::Identifier && token.spelling == "extern")
 }
 
-fn next_unit_name(
-    tokens: &[Token],
-    start: usize,
-    kind: SystemVerilogUnitKind,
-) -> Option<usize> {
+fn next_unit_name(tokens: &[Token], start: usize, kind: SystemVerilogUnitKind) -> Option<usize> {
     let mut index = start;
 
     // Modules, interfaces and programs may have an optional lifetime.
@@ -616,14 +609,12 @@ fn next_unit_name(
         index += 1;
     }
 
-    tokens.get(index).and_then(|token| {
-        (token.kind == TokenKind::Identifier).then_some(index)
-    })
+    tokens
+        .get(index)
+        .and_then(|token| (token.kind == TokenKind::Identifier).then_some(index))
 }
 
-fn lex(
-    source: &str,
-) -> Result<(Vec<Token>, bool), SystemVerilogError> {
+fn lex(source: &str) -> Result<(Vec<Token>, bool), SystemVerilogError> {
     let bytes = source.as_bytes();
     let mut tokens = Vec::new();
     let mut index = 0usize;
@@ -640,10 +631,7 @@ fn lex(
         // Line comments.
         if byte == b'/' && bytes.get(index + 1) == Some(&b'/') {
             index += 2;
-            while index < bytes.len()
-                && bytes[index] != b'\n'
-                && bytes[index] != b'\r'
-            {
+            while index < bytes.len() && bytes[index] != b'\n' && bytes[index] != b'\r' {
                 index += 1;
             }
             continue;
@@ -665,9 +653,7 @@ fn lex(
             }
 
             if !closed {
-                return Err(SystemVerilogError::UnterminatedBlockComment {
-                    offset: start,
-                });
+                return Err(SystemVerilogError::UnterminatedBlockComment { offset: start });
             }
             continue;
         }
@@ -693,9 +679,7 @@ fn lex(
             }
 
             if !closed {
-                return Err(SystemVerilogError::UnterminatedString {
-                    offset: start,
-                });
+                return Err(SystemVerilogError::UnterminatedString { offset: start });
             }
             continue;
         }
@@ -809,7 +793,10 @@ mod tests {
 
         let document = scan(source);
         assert_eq!(document.units.len(), 4);
-        assert!(document.units.iter().all(SystemVerilogUnitBoundary::is_closed));
+        assert!(document
+            .units
+            .iter()
+            .all(SystemVerilogUnitBoundary::is_closed));
         assert!(!document.has_structural_errors());
     }
 
@@ -849,9 +836,10 @@ mod tests {
     #[test]
     fn reports_unclosed_units() {
         let document = scan("package unfinished;");
-        assert!(document.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == SystemVerilogDiagnosticCode::UnclosedUnit
-        }));
+        assert!(document
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == SystemVerilogDiagnosticCode::UnclosedUnit }));
     }
 
     #[test]
@@ -877,8 +865,7 @@ mod tests {
 
         assert!(document.requires_preprocessing());
         assert!(document.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code
-                == SystemVerilogDiagnosticCode::PreprocessorDirectivePresent
+            diagnostic.code == SystemVerilogDiagnosticCode::PreprocessorDirectivePresent
         }));
     }
 
@@ -917,8 +904,8 @@ mod tests {
             report_unmatched_end_keywords: true,
         };
 
-        let error = scan_system_verilog("module", &config)
-            .expect_err("configured budget must be enforced");
+        let error =
+            scan_system_verilog("module", &config).expect_err("configured budget must be enforced");
 
         assert!(matches!(
             error,
@@ -947,8 +934,7 @@ mod tests {
     fn reports_that_full_validation_is_not_performed() {
         let document = scan("module top; endmodule");
         assert!(document.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code
-                == SystemVerilogDiagnosticCode::StructuralValidationIncomplete
+            diagnostic.code == SystemVerilogDiagnosticCode::StructuralValidationIncomplete
         }));
     }
 }

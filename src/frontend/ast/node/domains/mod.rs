@@ -239,7 +239,7 @@
 //!
 //! The existing AST resource boundary follows this same separation: source
 //! resources remain abstract while allocation and physical realization happen
-//! downstream. 
+//! downstream.
 //!
 //! ## Relationship to capabilities
 //!
@@ -270,7 +270,7 @@
 //! Capability availability is determined downstream.
 //!
 //! This preserves the same source-vs-target separation already established by
-//! the AST capability architecture. 
+//! the AST capability architecture.
 //!
 //! ## Relationship to quantum computation
 //!

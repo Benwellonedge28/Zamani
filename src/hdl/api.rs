@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -112,13 +111,8 @@ pub const HDL_API_SCHEMA_VERSION: u16 = 1;
 ///
 /// These types are re-exported without replacement implementations.
 pub use crate::frontend::parser::domains::hdl::{
-    HdlConstruct,
-    HdlConstructKind,
-    HdlDomainParser,
-    HdlParseError,
-    HdlParseErrorKind,
-    HdlParserLimits,
-    HdlSyntaxToken,
+    HdlConstruct, HdlConstructKind, HdlDomainParser, HdlParseError, HdlParseErrorKind,
+    HdlParserLimits, HdlSyntaxToken,
 };
 
 // -----------------------------------------------------------------------------
@@ -130,28 +124,10 @@ pub use crate::frontend::parser::domains::hdl::{
 /// The public facade forwards these types and functions without defining
 /// a second semantic representation or diagnostic system.
 pub use crate::frontend::semantic::domains::hdl::{
-    validate_hdl,
-    HdlAssignment,
-    HdlClock,
-    HdlDiagnostic,
-    HdlDiagnosticCode,
-    HdlDirection,
-    HdlId,
-    HdlInputError,
-    HdlProcess,
-    HdlProcessKind,
-    HdlProgram,
-    HdlReset,
-    HdlResetBehavior,
-    HdlResetPolarity,
-    HdlSeverity,
-    HdlSignal,
-    HdlSignedness,
-    HdlSourceLocation,
-    HdlValidationResult,
-    HdlValidationStatus,
-    HdlValueType,
-    HdlWidth,
+    validate_hdl, HdlAssignment, HdlClock, HdlDiagnostic, HdlDiagnosticCode, HdlDirection, HdlId,
+    HdlInputError, HdlProcess, HdlProcessKind, HdlProgram, HdlReset, HdlResetBehavior,
+    HdlResetPolarity, HdlSeverity, HdlSignal, HdlSignedness, HdlSourceLocation,
+    HdlValidationResult, HdlValidationStatus, HdlValueType, HdlWidth,
 };
 
 // -----------------------------------------------------------------------------
@@ -208,9 +184,7 @@ impl HdlApi {
     /// invalid.
     pub fn parse_session<'tokens, 'src>(
         &self,
-        tokens: &'tokens [
-            crate::frontend::lexer::token::Token<'src>
-        ],
+        tokens: &'tokens [crate::frontend::lexer::token::Token<'src>],
         limits: HdlParserLimits,
     ) -> Result<HdlDomainParser<'tokens, 'src>, HdlParseError> {
         HdlDomainParser::new(tokens, limits)
@@ -334,10 +308,7 @@ mod tests {
     fn empty_semantic_input_matches_the_canonical_validator() {
         let program = HdlProgram::default();
 
-        assert_eq!(
-            HdlApi::new().validate(&program),
-            validate_hdl(&program)
-        );
+        assert_eq!(HdlApi::new().validate(&program), validate_hdl(&program));
     }
 
     #[test]
@@ -361,8 +332,7 @@ mod tests {
 
     #[test]
     fn validation_preserves_invalid_input_results() {
-        let id = HdlId::new("signal_a")
-            .expect("a non-empty HDL identity should be accepted");
+        let id = HdlId::new("signal_a").expect("a non-empty HDL identity should be accepted");
 
         let program = HdlProgram {
             signals: vec![
@@ -390,8 +360,9 @@ mod tests {
         assert_eq!(actual, expected);
         assert_eq!(actual.status, HdlValidationStatus::Invalid);
         assert!(actual.complete);
-        assert!(actual.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == HdlDiagnosticCode::DuplicateIdentity
-        }));
+        assert!(actual
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == HdlDiagnosticCode::DuplicateIdentity }));
     }
 }

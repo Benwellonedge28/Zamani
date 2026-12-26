@@ -343,57 +343,37 @@ impl fmt::Display for CircuitError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnsupportedVersion { version } => {
-                write!(
-                    formatter,
-                    "unsupported Zamani Quantum IR version {version}"
-                )
+                write!(formatter, "unsupported Zamani Quantum IR version {version}")
             }
 
             Self::InvalidLimits { field, value } => {
-                write!(
-                    formatter,
-                    "invalid quantum IR limit `{field}`: {value}"
-                )
+                write!(formatter, "invalid quantum IR limit `{field}`: {value}")
             }
 
-            Self::QubitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::QubitLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "logical qubit limit exceeded: requested {requested}, maximum {maximum}"
                 )
             }
 
-            Self::ClassicalBitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ClassicalBitLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "classical-bit limit exceeded: requested {requested}, maximum {maximum}"
                 )
             }
 
-            Self::OperationLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::OperationLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "operation limit exceeded: requested {requested}, maximum {maximum}"
                 )
             }
 
-            Self::OperationCountOverflow => {
-                formatter.write_str("operation count overflow")
-            }
+            Self::OperationCountOverflow => formatter.write_str("operation count overflow"),
 
-            Self::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            } => {
+            Self::QubitOutOfRange { qubit, num_qubits } => {
                 write!(
                     formatter,
                     "logical qubit {qubit} is outside circuit namespace 0..{num_qubits}"
@@ -422,10 +402,7 @@ impl fmt::Display for CircuitError {
                 write!(formatter, "invalid circuit: {message}")
             }
 
-            Self::MetadataLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::MetadataLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "circuit metadata limit exceeded: requested {requested} bytes, maximum {maximum}"
@@ -433,10 +410,7 @@ impl fmt::Display for CircuitError {
             }
 
             Self::InvalidMetadata { message } => {
-                write!(
-                    formatter,
-                    "invalid circuit metadata: {message}"
-                )
+                write!(formatter, "invalid circuit metadata: {message}")
             }
 
             Self::ArithmeticOverflow { calculation } => {
@@ -447,10 +421,7 @@ impl fmt::Display for CircuitError {
             }
 
             Self::Validation(message) => {
-                write!(
-                    formatter,
-                    "quantum circuit validation failed: {message}"
-                )
+                write!(formatter, "quantum circuit validation failed: {message}")
             }
         }
     }
@@ -475,52 +446,27 @@ impl From<LimitsError> for CircuitError {
                 resource,
                 requested,
                 maximum,
-            } => {
-                match resource.as_str() {
-                    "logical qubits" => {
-                        Self::QubitLimitExceeded {
-                            requested,
-                            maximum,
-                        }
-                    }
+            } => match resource.as_str() {
+                "logical qubits" => Self::QubitLimitExceeded { requested, maximum },
 
-                    "classical bits" => {
-                        Self::ClassicalBitLimitExceeded {
-                            requested,
-                            maximum,
-                        }
-                    }
+                "classical bits" => Self::ClassicalBitLimitExceeded { requested, maximum },
 
-                    "operations" => {
-                        Self::OperationLimitExceeded {
-                            requested,
-                            maximum,
-                        }
-                    }
+                "operations" => Self::OperationLimitExceeded { requested, maximum },
 
-                    _ => {
-                        Self::InvalidCircuit {
-                            message:
-                                "circuit resource policy rejected the requested resource",
-                        }
-                    }
-                }
-            }
+                _ => Self::InvalidCircuit {
+                    message: "circuit resource policy rejected the requested resource",
+                },
+            },
 
             LimitsError::ArithmeticOverflow { .. }
             | LimitsError::ArithmeticMultiplicationOverflow { .. }
-            | LimitsError::TimeArithmeticOverflow => {
-                Self::ArithmeticOverflow {
-                    calculation: "quantum IR resource accounting",
-                }
-            }
+            | LimitsError::TimeArithmeticOverflow => Self::ArithmeticOverflow {
+                calculation: "quantum IR resource accounting",
+            },
 
-            LimitsError::ScheduleTimeExceeded { .. } => {
-                Self::InvalidCircuit {
-                    message:
-                        "schedule-time limits belong to scheduling, not circuit construction",
-                }
-            }
+            LimitsError::ScheduleTimeExceeded { .. } => Self::InvalidCircuit {
+                message: "schedule-time limits belong to scheduling, not circuit construction",
+            },
         }
     }
 }
@@ -592,18 +538,12 @@ impl CircuitMetadata {
     }
 
     /// Sets the compiler version.
-    pub fn set_compiler_version(
-        &mut self,
-        compiler_version: Option<String>,
-    ) {
+    pub fn set_compiler_version(&mut self, compiler_version: Option<String>) {
         self.compiler_version = compiler_version;
     }
 
     /// Marks or unmarks the circuit as fault tolerant.
-    pub const fn set_fault_tolerant(
-        &mut self,
-        fault_tolerant: bool,
-    ) {
+    pub const fn set_fault_tolerant(&mut self, fault_tolerant: bool) {
         self.fault_tolerant = fault_tolerant;
     }
 
@@ -632,21 +572,13 @@ impl CircuitMetadata {
 
     /// Validates metadata-local invariants.
     pub fn validate(&self) -> CircuitResult<()> {
-        if self
-            .name
-            .as_deref()
-            .is_some_and(|value| value.is_empty())
-        {
+        if self.name.as_deref().is_some_and(|value| value.is_empty()) {
             return Err(CircuitError::InvalidMetadata {
                 message: "circuit name cannot be an empty string",
             });
         }
 
-        if self
-            .source
-            .as_deref()
-            .is_some_and(|value| value.is_empty())
-        {
+        if self.source.as_deref().is_some_and(|value| value.is_empty()) {
             return Err(CircuitError::InvalidMetadata {
                 message: "source identifier cannot be an empty string",
             });
@@ -740,11 +672,7 @@ impl QuantumCircuit {
     ///
     /// For externally supplied or untrusted counts, prefer
     /// [`Self::try_new_with_limits`].
-    pub fn new(
-        id: CircuitId,
-        num_qubits: usize,
-        num_classical_bits: usize,
-    ) -> CircuitResult<Self> {
+    pub fn new(id: CircuitId, num_qubits: usize, num_classical_bits: usize) -> CircuitResult<Self> {
         Self::try_new_with_limits(
             id,
             num_qubits,
@@ -865,19 +793,13 @@ impl QuantumCircuit {
 
     /// Returns whether a logical qubit belongs to this circuit namespace.
     #[must_use]
-    pub const fn contains_qubit(
-        &self,
-        qubit: QubitId,
-    ) -> bool {
+    pub const fn contains_qubit(&self, qubit: QubitId) -> bool {
         qubit.index() < self.num_qubits
     }
 
     /// Returns whether a classical-bit index belongs to this circuit namespace.
     #[must_use]
-    pub const fn contains_classical_bit(
-        &self,
-        bit: usize,
-    ) -> bool {
+    pub const fn contains_classical_bit(&self, bit: usize) -> bool {
         bit < self.num_classical_bits
     }
 
@@ -905,10 +827,7 @@ impl QuantumCircuit {
     ///
     /// The candidate metadata is validated and checked against the explicit
     /// metadata policy before being committed.
-    pub fn set_metadata(
-        &mut self,
-        metadata: CircuitMetadata,
-    ) -> CircuitResult<()> {
+    pub fn set_metadata(&mut self, metadata: CircuitMetadata) -> CircuitResult<()> {
         metadata.validate()?;
 
         let bytes = metadata.byte_len();
@@ -923,10 +842,7 @@ impl QuantumCircuit {
     }
 
     /// Updates the circuit name atomically.
-    pub fn set_name(
-        &mut self,
-        name: Option<String>,
-    ) -> CircuitResult<()> {
+    pub fn set_name(&mut self, name: Option<String>) -> CircuitResult<()> {
         let mut candidate = self.metadata.clone();
 
         candidate.set_name(name);
@@ -935,10 +851,7 @@ impl QuantumCircuit {
     }
 
     /// Updates the source identifier atomically.
-    pub fn set_source(
-        &mut self,
-        source: Option<String>,
-    ) -> CircuitResult<()> {
+    pub fn set_source(&mut self, source: Option<String>) -> CircuitResult<()> {
         let mut candidate = self.metadata.clone();
 
         candidate.set_source(source);
@@ -947,10 +860,7 @@ impl QuantumCircuit {
     }
 
     /// Updates the compiler version atomically.
-    pub fn set_compiler_version(
-        &mut self,
-        compiler_version: Option<String>,
-    ) -> CircuitResult<()> {
+    pub fn set_compiler_version(&mut self, compiler_version: Option<String>) -> CircuitResult<()> {
         let mut candidate = self.metadata.clone();
 
         candidate.set_compiler_version(compiler_version);
@@ -959,10 +869,7 @@ impl QuantumCircuit {
     }
 
     /// Marks this circuit as fault tolerant.
-    pub fn set_fault_tolerant(
-        &mut self,
-        value: bool,
-    ) -> CircuitResult<()> {
+    pub fn set_fault_tolerant(&mut self, value: bool) -> CircuitResult<()> {
         let mut candidate = self.metadata.clone();
 
         candidate.set_fault_tolerant(value);
@@ -988,10 +895,7 @@ impl QuantumCircuit {
 
     /// Returns an operation by sequence position.
     #[must_use]
-    pub fn operation(
-        &self,
-        index: usize,
-    ) -> Option<&Operation> {
+    pub fn operation(&self, index: usize) -> Option<&Operation> {
         self.operations.get(index)
     }
 
@@ -999,9 +903,7 @@ impl QuantumCircuit {
     ///
     /// The iterator does not expose mutable access, preserving circuit
     /// invariants.
-    pub fn operations(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &Operation> + DoubleEndedIterator {
+    pub fn operations(&self) -> impl ExactSizeIterator<Item = &Operation> + DoubleEndedIterator {
         self.operations.iter()
     }
 
@@ -1022,10 +924,7 @@ impl QuantumCircuit {
     /// This is the primary circuit mutation API.
     ///
     /// The candidate is fully checked before the sequence is changed.
-    pub fn append_operation(
-        &mut self,
-        operation: Operation,
-    ) -> CircuitResult<()> {
+    pub fn append_operation(&mut self, operation: Operation) -> CircuitResult<()> {
         self.validate_operation_for_circuit(&operation)?;
 
         self.operations
@@ -1042,9 +941,7 @@ impl QuantumCircuit {
     ///
     /// The identity is stable for the returned operation and independent of
     /// sequence position.
-    pub fn allocate_operation_id(
-        &mut self,
-    ) -> CircuitResult<OperationId> {
+    pub fn allocate_operation_id(&mut self) -> CircuitResult<OperationId> {
         let value = self.next_operation_id;
 
         let next = value
@@ -1089,26 +986,20 @@ impl QuantumCircuit {
         self.limits.validate()?;
 
         self.limits.check_qubits(self.num_qubits)?;
-        self.limits
-            .check_classical_bits(self.num_classical_bits)?;
-        self.limits
-            .check_operations(self.operations.len())?;
+        self.limits.check_classical_bits(self.num_classical_bits)?;
+        self.limits.check_operations(self.operations.len())?;
 
         self.metadata.validate()?;
 
         self.check_metadata_bytes(self.metadata.byte_len())?;
 
-        self.operations
-            .validate()
-            .map_err(CircuitError::from)?;
+        self.operations.validate().map_err(CircuitError::from)?;
 
         let mut operation_ids = BTreeSet::new();
 
         for operation in self.operations.iter() {
             if !operation_ids.insert(operation.id()) {
-                return Err(CircuitError::DuplicateOperationId {
-                    id: operation.id(),
-                });
+                return Err(CircuitError::DuplicateOperationId { id: operation.id() });
             }
 
             self.validate_operation_for_namespace(operation)?;
@@ -1120,10 +1011,7 @@ impl QuantumCircuit {
     }
 
     /// Validates the candidate operation without modifying the circuit.
-    fn validate_operation_for_circuit(
-        &self,
-        operation: &Operation,
-    ) -> CircuitResult<()> {
+    fn validate_operation_for_circuit(&self, operation: &Operation) -> CircuitResult<()> {
         operation.validate()?;
 
         let requested = self
@@ -1140,19 +1028,14 @@ impl QuantumCircuit {
             .iter()
             .any(|existing| existing.id() == operation.id())
         {
-            return Err(CircuitError::DuplicateOperationId {
-                id: operation.id(),
-            });
+            return Err(CircuitError::DuplicateOperationId { id: operation.id() });
         }
 
         Ok(())
     }
 
     /// Validates all logical qubit operands of one operation.
-    fn validate_operation_for_namespace(
-        &self,
-        operation: &Operation,
-    ) -> CircuitResult<()> {
+    fn validate_operation_for_namespace(&self, operation: &Operation) -> CircuitResult<()> {
         for qubit in operation.qubits() {
             if !self.contains_qubit(qubit) {
                 return Err(CircuitError::QubitOutOfRange {
@@ -1189,39 +1072,21 @@ impl QuantumCircuit {
     ///
     /// `QuantumIrLimits` owns the actual metadata policy. This helper keeps
     /// the translation boundary in one place.
-    fn check_metadata_bytes(
-        &self,
-        bytes: usize,
-    ) -> CircuitResult<()> {
+    fn check_metadata_bytes(&self, bytes: usize) -> CircuitResult<()> {
         match self.limits.check_metadata_bytes(bytes) {
             Ok(()) => Ok(()),
 
             Err(LimitsError::ResourceExceeded {
-                requested,
-                maximum,
-                ..
-            }) => {
-                Err(CircuitError::MetadataLimitExceeded {
-                    requested,
-                    maximum,
-                })
+                requested, maximum, ..
+            }) => Err(CircuitError::MetadataLimitExceeded { requested, maximum }),
+
+            Err(LimitsError::InvalidConfiguration { field, value }) => {
+                Err(CircuitError::InvalidLimits { field, value })
             }
 
-            Err(LimitsError::InvalidConfiguration {
-                field,
-                value,
-            }) => {
-                Err(CircuitError::InvalidLimits {
-                    field,
-                    value,
-                })
-            }
-
-            Err(_) => {
-                Err(CircuitError::ArithmeticOverflow {
-                    calculation: "circuit metadata size",
-                })
-            }
+            Err(_) => Err(CircuitError::ArithmeticOverflow {
+                calculation: "circuit metadata size",
+            }),
         }
     }
 
@@ -1244,11 +1109,7 @@ impl QuantumCircuit {
         let referenced_qubit_span = referenced
             .iter()
             .next_back()
-            .and_then(|qubit| {
-                qubit
-                    .index()
-                    .checked_add(1)
-            });
+            .and_then(|qubit| qubit.index().checked_add(1));
 
         if referenced_qubit_span.is_none() && !referenced.is_empty() {
             return Err(CircuitError::ArithmeticOverflow {
@@ -1268,9 +1129,7 @@ impl QuantumCircuit {
     /// Returns the set of logical qubits referenced by the circuit.
     ///
     /// The returned set is deterministic and sorted by `QubitId`.
-    pub fn referenced_qubits(
-        &self,
-    ) -> CircuitResult<BTreeSet<QubitId>> {
+    pub fn referenced_qubits(&self) -> CircuitResult<BTreeSet<QubitId>> {
         let mut result = BTreeSet::new();
 
         for operation in self.operations.iter() {
@@ -1298,16 +1157,13 @@ impl QuantumCircuit {
     /// Existing operations remain unchanged.
     ///
     /// This operation never allocates one object per new qubit.
-    pub fn extend_qubits(
-        &mut self,
-        additional: usize,
-    ) -> CircuitResult<()> {
-        let new_count = self
-            .num_qubits
-            .checked_add(additional)
-            .ok_or(CircuitError::ArithmeticOverflow {
-                calculation: "logical-qubit namespace growth",
-            })?;
+    pub fn extend_qubits(&mut self, additional: usize) -> CircuitResult<()> {
+        let new_count =
+            self.num_qubits
+                .checked_add(additional)
+                .ok_or(CircuitError::ArithmeticOverflow {
+                    calculation: "logical-qubit namespace growth",
+                })?;
 
         self.limits.check_qubits(new_count)?;
 
@@ -1321,19 +1177,14 @@ impl QuantumCircuit {
     /// Expands the classical-bit namespace.
     ///
     /// Existing operations remain unchanged.
-    pub fn extend_classical_bits(
-        &mut self,
-        additional: usize,
-    ) -> CircuitResult<()> {
-        let new_count = self
-            .num_classical_bits
-            .checked_add(additional)
-            .ok_or(CircuitError::ArithmeticOverflow {
+    pub fn extend_classical_bits(&mut self, additional: usize) -> CircuitResult<()> {
+        let new_count = self.num_classical_bits.checked_add(additional).ok_or(
+            CircuitError::ArithmeticOverflow {
                 calculation: "classical-bit namespace growth",
-            })?;
+            },
+        )?;
 
-        self.limits
-            .check_classical_bits(new_count)?;
+        self.limits.check_classical_bits(new_count)?;
 
         self.num_classical_bits = new_count;
 
@@ -1351,11 +1202,7 @@ impl QuantumCircuit {
     /// The replacement must preserve all circuit-local invariants.
     ///
     /// This method deliberately does not expose a mutable operation reference.
-    pub fn replace_operation(
-        &mut self,
-        index: usize,
-        replacement: Operation,
-    ) -> CircuitResult<()> {
+    pub fn replace_operation(&mut self, index: usize, replacement: Operation) -> CircuitResult<()> {
         let existing = self
             .operation(index)
             .ok_or(CircuitError::OperationOutOfRange {
@@ -1409,14 +1256,12 @@ impl QuantumCircuit {
     /// namespace.
     #[must_use]
     pub fn has_valid_qubit_namespace(&self) -> bool {
-        self.operations
-            .iter()
-            .all(|operation| {
-                operation
-                    .qubits()
-                    .into_iter()
-                    .all(|qubit| self.contains_qubit(qubit))
-            })
+        self.operations.iter().all(|operation| {
+            operation
+                .qubits()
+                .into_iter()
+                .all(|qubit| self.contains_qubit(qubit))
+        })
     }
 
     /// Returns whether operation identities are unique.
@@ -1454,13 +1299,8 @@ mod tests {
 
     #[test]
     fn empty_circuit_is_valid() {
-        let circuit = QuantumCircuit::try_new_with_limits(
-            CircuitId::new(1),
-            1,
-            1,
-            limits(),
-        )
-        .expect("circuit construction must succeed");
+        let circuit = QuantumCircuit::try_new_with_limits(CircuitId::new(1), 1, 1, limits())
+            .expect("circuit construction must succeed");
 
         assert!(circuit.is_valid());
         assert_eq!(circuit.operation_count(), 0);
@@ -1484,13 +1324,8 @@ mod tests {
 
     #[test]
     fn qubit_namespace_is_logical() {
-        let circuit = QuantumCircuit::try_new_with_limits(
-            CircuitId::new(3),
-            64,
-            0,
-            limits(),
-        )
-        .expect("construction must succeed");
+        let circuit = QuantumCircuit::try_new_with_limits(CircuitId::new(3), 64, 0, limits())
+            .expect("construction must succeed");
 
         assert!(circuit.contains_qubit(QubitId::new(0)));
         assert!(circuit.contains_qubit(QubitId::new(63)));
@@ -1499,13 +1334,7 @@ mod tests {
 
     #[test]
     fn namespace_growth_is_policy_checked() {
-        let mut circuit =
-            QuantumCircuit::try_new_with_limits(
-                CircuitId::new(4),
-                2,
-                0,
-                limits(),
-            )
+        let mut circuit = QuantumCircuit::try_new_with_limits(CircuitId::new(4), 2, 0, limits())
             .expect("construction must succeed");
 
         circuit
@@ -1514,66 +1343,38 @@ mod tests {
 
         assert_eq!(circuit.num_qubits(), 128);
 
-        assert!(
-            circuit.extend_qubits(1).is_err()
-        );
+        assert!(circuit.extend_qubits(1).is_err());
     }
 
     #[test]
     fn metadata_is_atomic() {
-        let mut circuit =
-            QuantumCircuit::try_new_with_limits(
-                CircuitId::new(5),
-                1,
-                0,
-                limits(),
-            )
+        let mut circuit = QuantumCircuit::try_new_with_limits(CircuitId::new(5), 1, 0, limits())
             .expect("construction must succeed");
 
         circuit
             .set_name(Some("bell".to_owned()))
             .expect("valid metadata must succeed");
 
-        assert_eq!(
-            circuit.metadata().name(),
-            Some("bell")
-        );
+        assert_eq!(circuit.metadata().name(), Some("bell"));
     }
 
     #[test]
     fn statistics_are_deterministic() {
-        let circuit =
-            QuantumCircuit::try_new_with_limits(
-                CircuitId::new(6),
-                8,
-                8,
-                limits(),
-            )
+        let circuit = QuantumCircuit::try_new_with_limits(CircuitId::new(6), 8, 8, limits())
             .expect("construction must succeed");
 
-        let statistics = circuit
-            .statistics()
-            .expect("statistics must succeed");
+        let statistics = circuit.statistics().expect("statistics must succeed");
 
         assert_eq!(statistics.logical_qubits, 8);
         assert_eq!(statistics.classical_bits, 8);
         assert_eq!(statistics.operations, 0);
         assert_eq!(statistics.referenced_qubits, 0);
-        assert_eq!(
-            statistics.referenced_qubit_span,
-            None
-        );
+        assert_eq!(statistics.referenced_qubit_span, None);
     }
 
     #[test]
     fn no_mutable_operation_escape_hatch_exists() {
-        let circuit =
-            QuantumCircuit::try_new_with_limits(
-                CircuitId::new(7),
-                4,
-                4,
-                limits(),
-            )
+        let circuit = QuantumCircuit::try_new_with_limits(CircuitId::new(7), 4, 4, limits())
             .expect("construction must succeed");
 
         let _operations = circuit.operations();
@@ -1584,18 +1385,14 @@ mod tests {
 
     #[test]
     fn large_namespace_is_not_a_hardware_limit() {
-        let circuit =
-            QuantumCircuit::try_new_with_limits(
-                CircuitId::new(8),
-                1_000_000,
-                1_000_000,
-                QuantumIrLimits::unbounded(),
-            )
-            .expect("large finite namespace must be accepted");
+        let circuit = QuantumCircuit::try_new_with_limits(
+            CircuitId::new(8),
+            1_000_000,
+            1_000_000,
+            QuantumIrLimits::unbounded(),
+        )
+        .expect("large finite namespace must be accepted");
 
-        assert_eq!(
-            circuit.num_qubits(),
-            1_000_000
-        );
+        assert_eq!(circuit.num_qubits(), 1_000_000);
     }
 }

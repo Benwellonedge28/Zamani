@@ -103,11 +103,7 @@ use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::resources::resource::Resource as AstResource;
 use crate::frontend::ast::node::resources::resource_kind::ResourceKind;
 
-use super::model::{
-    ResourceIntent,
-    ResourceRequirement,
-    ResourceUnit,
-};
+use super::model::{ResourceIntent, ResourceRequirement, ResourceUnit};
 
 /// Resolves the semantic information required to interpret an AST resource.
 ///
@@ -124,10 +120,7 @@ pub trait ResourceRequirementResolver {
     ///
     /// An unresolved name must produce an error; it must not be replaced with
     /// a guessed kind or an implicitly valid default.
-    fn resolve_kind(
-        &self,
-        resource: &AstResource,
-    ) -> Result<ResourceKind, String>;
+    fn resolve_kind(&self, resource: &AstResource) -> Result<ResourceKind, String>;
 
     /// Resolves an explicitly declared unit, if present.
     ///
@@ -136,20 +129,14 @@ pub trait ResourceRequirementResolver {
     ///
     /// Implementations must distinguish an absent unit from a present but
     /// invalid or unresolved unit and return an error for the latter.
-    fn resolve_unit(
-        &self,
-        resource: &AstResource,
-    ) -> Result<Option<ResourceUnit>, String>;
+    fn resolve_unit(&self, resource: &AstResource) -> Result<Option<ResourceUnit>, String>;
 
     /// Resolves the declaration's semantic intent.
     ///
     /// The implementation must inspect the actual AST representation and
     /// relevant validated annotations. It must not infer intent from the
     /// resource's name or from target availability.
-    fn resolve_intent(
-        &self,
-        resource: &AstResource,
-    ) -> Result<ResourceIntent, String>;
+    fn resolve_intent(&self, resource: &AstResource) -> Result<ResourceIntent, String>;
 }
 
 /// The stage at which resource requirement extraction failed.
@@ -409,10 +396,7 @@ where
 /// The caller must ensure that the supplied collection contains the complete
 /// set of resource declarations intended for this pass. This function does
 /// not traverse the AST or discover declarations by itself.
-pub fn extract_requirements<'a, R, I>(
-    resources: I,
-    resolver: &R,
-) -> RequirementExtractionReport
+pub fn extract_requirements<'a, R, I>(resources: I, resolver: &R) -> RequirementExtractionReport
 where
     R: ResourceRequirementResolver + ?Sized,
     I: IntoIterator<Item = &'a AstResource>,

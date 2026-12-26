@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -127,10 +126,7 @@ use core::fmt;
 
 use std::sync::Arc;
 
-use crate::hybrid::graph::{
-    HybridEdgeSet,
-    HybridGraph,
-};
+use crate::hybrid::graph::{HybridEdgeSet, HybridGraph};
 
 use crate::hybrid::ids::HybridGraphId;
 
@@ -141,9 +137,7 @@ use crate::stdlib::context::OperationContext;
 use crate::zur::error::ZurResult;
 
 use crate::zur::hybrid::{
-    HybridExecutionAuthority,
-    HybridExecutionCoordinator,
-    HybridExecutionReceipt,
+    HybridExecutionAuthority, HybridExecutionCoordinator, HybridExecutionReceipt,
     HybridExecutionRequest,
 };
 
@@ -213,9 +207,7 @@ impl HybridExecutionAdapter {
     ///
     /// A configured hybrid execution adapter.
     #[must_use]
-    pub fn new(
-        authority: Arc<dyn HybridExecutionAuthority>,
-    ) -> Self {
+    pub fn new(authority: Arc<dyn HybridExecutionAuthority>) -> Self {
         Self {
             coordinator: HybridExecutionCoordinator::new(authority),
         }
@@ -232,12 +224,8 @@ impl HybridExecutionAdapter {
     ///
     /// * `coordinator` - Existing canonical ZUR coordinator.
     #[must_use]
-    pub fn from_coordinator(
-        coordinator: HybridExecutionCoordinator,
-    ) -> Self {
-        Self {
-            coordinator,
-        }
+    pub fn from_coordinator(coordinator: HybridExecutionCoordinator) -> Self {
+        Self { coordinator }
     }
 
     /// Returns a reference to the underlying coordinator.
@@ -245,9 +233,7 @@ impl HybridExecutionAdapter {
     /// This allows advanced ZUR integrations to reuse the existing
     /// coordinator without constructing a competing execution engine.
     #[must_use]
-    pub const fn coordinator(
-        &self,
-    ) -> &HybridExecutionCoordinator {
+    pub const fn coordinator(&self) -> &HybridExecutionCoordinator {
         &self.coordinator
     }
 
@@ -304,12 +290,7 @@ impl HybridExecutionAdapter {
         plan: &'a HybridPlan,
         context: &'a OperationContext,
     ) -> ZurResult<HybridExecutionRequest<'a>> {
-        HybridExecutionRequest::new(
-            graph,
-            edges,
-            plan,
-            context,
-        )
+        HybridExecutionRequest::new(graph, edges, plan, context)
     }
 
     /// Revalidates an existing immutable hybrid execution request.
@@ -323,9 +304,7 @@ impl HybridExecutionAdapter {
     ///
     /// Returns a structured error if the request is cancelled or
     /// its canonical representations are inconsistent.
-    pub fn revalidate(
-        request: &HybridExecutionRequest<'_>,
-    ) -> ZurResult<()> {
+    pub fn revalidate(request: &HybridExecutionRequest<'_>) -> ZurResult<()> {
         request.validate()
     }
 }
@@ -418,12 +397,7 @@ impl HybridExecutionAdapter {
         plan: &'a HybridPlan,
         context: &'a OperationContext,
     ) -> ZurResult<HybridExecutionReceipt> {
-        let request = Self::validate_request(
-            graph,
-            edges,
-            plan,
-            context,
-        )?;
+        let request = Self::validate_request(graph, edges, plan, context)?;
 
         self.execute_request(request).await
     }
@@ -452,9 +426,7 @@ impl HybridExecutionAdapter {
     /// This is an identity query only. It does not establish that the
     /// graph is executable or that its resources are available.
     #[must_use]
-    pub fn graph_identity(
-        request: &HybridExecutionRequest<'_>,
-    ) -> HybridGraphId {
+    pub fn graph_identity(request: &HybridExecutionRequest<'_>) -> HybridGraphId {
         request.graph_id()
     }
 }
@@ -464,16 +436,10 @@ impl HybridExecutionAdapter {
 // ============================================================================
 
 impl fmt::Debug for HybridExecutionAdapter {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("HybridExecutionAdapter")
-            .field(
-                "authority_injected",
-                &self.has_authority(),
-            )
+            .field("authority_injected", &self.has_authority())
             .finish()
     }
 }
@@ -487,9 +453,7 @@ mod tests {
     use super::*;
 
     use crate::zur::error::ZurError;
-    use crate::zur::hybrid::{
-        HybridExecutionFuture,
-    };
+    use crate::zur::hybrid::HybridExecutionFuture;
 
     /// Test authority that refuses execution explicitly.
     ///
@@ -503,11 +467,9 @@ mod tests {
             _request: HybridExecutionRequest<'a>,
         ) -> HybridExecutionFuture<'a> {
             Box::pin(async {
-                Err(
-                    ZurError::unsupported(
-                        "test authority does not provide hybrid execution",
-                    )
-                )
+                Err(ZurError::unsupported(
+                    "test authority does not provide hybrid execution",
+                ))
             })
         }
     }

@@ -782,10 +782,7 @@ impl Path {
     /// values. It performs no semantic resolution.
     #[must_use]
     pub fn to_strings(&self) -> Vec<String> {
-        self.segments
-            .iter()
-            .map(PathSegment::into_string)
-            .collect()
+        self.segments.iter().map(PathSegment::into_string).collect()
     }
 }
 
@@ -847,11 +844,12 @@ pub enum PathStructureError {
 impl fmt::Display for PathStructureError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyPath => {
-                formatter.write_str("source path must contain at least one segment")
-            }
+            Self::EmptyPath => formatter.write_str("source path must contain at least one segment"),
             Self::EmptySegment { index } => {
-                write!(formatter, "source path contains an empty segment at index {index}")
+                write!(
+                    formatter,
+                    "source path contains an empty segment at index {index}"
+                )
             }
         }
     }
@@ -1017,16 +1015,12 @@ mod tests {
         let path = Path::from_segments(["a", "b", "c"]);
 
         assert_eq!(
-            path.to_prefix(2)
-                .expect("prefix")
-                .to_source_string(),
+            path.to_prefix(2).expect("prefix").to_source_string(),
             "a::b"
         );
 
         assert_eq!(
-            path.to_suffix(2)
-                .expect("suffix")
-                .to_source_string(),
+            path.to_suffix(2).expect("suffix").to_source_string(),
             "b::c"
         );
     }
@@ -1115,11 +1109,7 @@ mod tests {
 
     #[test]
     fn serialization_round_trip_preserves_path() {
-        let path = Path::from_segments([
-            "quantum",
-            "algorithm",
-            "phase_estimation",
-        ]);
+        let path = Path::from_segments(["quantum", "algorithm", "phase_estimation"]);
 
         let encoded = serde_json::to_string(&path).expect("serialize");
         let decoded: Path = serde_json::from_str(&encoded).expect("deserialize");
@@ -1146,11 +1136,7 @@ mod tests {
 
         assert_eq!(
             path.to_strings(),
-            vec![
-                "a".to_owned(),
-                "b".to_owned(),
-                "c".to_owned()
-            ]
+            vec!["a".to_owned(), "b".to_owned(), "c".to_owned()]
         );
     }
 

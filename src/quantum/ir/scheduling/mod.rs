@@ -283,12 +283,7 @@ use super::identity::{IrVersion, OperationId, ScheduleId};
 use super::limits::{LimitsError, QuantumIrLimits};
 use super::qubit::QubitId;
 use super::schedule::{
-    Schedule,
-    ScheduleDuration,
-    ScheduleError,
-    ScheduleResource,
-    ScheduleTime,
-    ScheduledOperation,
+    Schedule, ScheduleDuration, ScheduleError, ScheduleResource, ScheduleTime, ScheduledOperation,
 };
 
 // =============================================================================
@@ -376,10 +371,7 @@ pub enum SchedulingError {
 }
 
 impl fmt::Display for SchedulingError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateOperation { operation } => {
                 write!(
@@ -389,10 +381,7 @@ impl fmt::Display for SchedulingError {
             }
 
             Self::SelfDependency { operation } => {
-                write!(
-                    formatter,
-                    "operation `{operation}` cannot depend on itself"
-                )
+                write!(formatter, "operation `{operation}` cannot depend on itself")
             }
 
             Self::UnknownDependency {
@@ -406,15 +395,11 @@ impl fmt::Display for SchedulingError {
             }
 
             Self::DependencyCycle => {
-                formatter.write_str(
-                    "scheduling dependency graph contains a cycle",
-                )
+                formatter.write_str("scheduling dependency graph contains a cycle")
             }
 
             Self::InvalidOperationId => {
-                formatter.write_str(
-                    "scheduling task contains an invalid operation identity",
-                )
+                formatter.write_str("scheduling task contains an invalid operation identity")
             }
 
             Self::TimeOverflow { operation } => {
@@ -425,24 +410,15 @@ impl fmt::Display for SchedulingError {
             }
 
             Self::ScheduleLimit(error) => {
-                write!(
-                    formatter,
-                    "scheduling resource limit exceeded: {error}"
-                )
+                write!(formatter, "scheduling resource limit exceeded: {error}")
             }
 
             Self::ScheduleValidation(error) => {
-                write!(
-                    formatter,
-                    "generated schedule failed validation: {error}"
-                )
+                write!(formatter, "generated schedule failed validation: {error}")
             }
 
             Self::StrategyFailure { message } => {
-                write!(
-                    formatter,
-                    "scheduling strategy failed: {message}"
-                )
+                write!(formatter, "scheduling strategy failed: {message}")
             }
 
             Self::MissingSchedulingInformation { message } => {
@@ -453,17 +429,11 @@ impl fmt::Display for SchedulingError {
             }
 
             Self::UnsupportedStrategy { strategy } => {
-                write!(
-                    formatter,
-                    "unsupported scheduling strategy `{strategy}`"
-                )
+                write!(formatter, "unsupported scheduling strategy `{strategy}`")
             }
 
             Self::UnsupportedIrVersion { version } => {
-                write!(
-                    formatter,
-                    "unsupported Quantum IR version `{version}`"
-                )
+                write!(formatter, "unsupported Quantum IR version `{version}`")
             }
         }
     }
@@ -553,10 +523,7 @@ pub struct SchedulingTask {
 impl SchedulingTask {
     /// Creates a task with no resource or dependency requirements.
     #[must_use]
-    pub fn new(
-        operation: OperationId,
-        duration: ScheduleDuration,
-    ) -> Self {
+    pub fn new(operation: OperationId, duration: ScheduleDuration) -> Self {
         Self {
             operation,
             duration,
@@ -598,10 +565,7 @@ impl SchedulingTask {
 
     /// Sets the scheduling priority.
     #[must_use]
-    pub fn with_priority(
-        mut self,
-        priority: SchedulingPriority,
-    ) -> Self {
+    pub fn with_priority(mut self, priority: SchedulingPriority) -> Self {
         self.priority = priority;
         self
     }
@@ -610,10 +574,7 @@ impl SchedulingTask {
     ///
     /// Duplicate resource references are ignored.
     #[must_use]
-    pub fn with_resource(
-        mut self,
-        resource: ScheduleResource,
-    ) -> Self {
+    pub fn with_resource(mut self, resource: ScheduleResource) -> Self {
         self.add_resource(resource);
         self
     }
@@ -622,13 +583,8 @@ impl SchedulingTask {
     ///
     /// Uses the canonical `quantum::ir::qubit::QubitId`.
     #[must_use]
-    pub fn with_logical_qubit(
-        mut self,
-        qubit: QubitId,
-    ) -> Self {
-        self.add_resource(
-            ScheduleResource::LogicalQubit(qubit),
-        );
+    pub fn with_logical_qubit(mut self, qubit: QubitId) -> Self {
+        self.add_resource(ScheduleResource::LogicalQubit(qubit));
         self
     }
 
@@ -637,19 +593,13 @@ impl SchedulingTask {
     /// Self-dependencies are rejected later by `validate_input()` so that
     /// task construction remains cheap and composable.
     #[must_use]
-    pub fn depends_on(
-        mut self,
-        predecessor: OperationId,
-    ) -> Self {
+    pub fn depends_on(mut self, predecessor: OperationId) -> Self {
         self.predecessors.insert(predecessor);
         self
     }
 
     /// Adds a resource without creating duplicates.
-    pub fn add_resource(
-        &mut self,
-        resource: ScheduleResource,
-    ) {
+    pub fn add_resource(&mut self, resource: ScheduleResource) {
         if !self.resources.contains(&resource) {
             self.resources.push(resource);
             self.resources.sort();
@@ -658,10 +608,7 @@ impl SchedulingTask {
 
     /// Returns whether the task uses the supplied resource.
     #[must_use]
-    pub fn uses_resource(
-        &self,
-        resource: ScheduleResource,
-    ) -> bool {
+    pub fn uses_resource(&self, resource: ScheduleResource) -> bool {
         self.resources.contains(&resource)
     }
 }
@@ -695,9 +642,7 @@ impl SchedulingInput {
 
     /// Creates an empty input for an explicit IR version.
     #[must_use]
-    pub fn with_version(
-        ir_version: IrVersion,
-    ) -> Self {
+    pub fn with_version(ir_version: IrVersion) -> Self {
         Self {
             tasks: BTreeMap::new(),
             ir_version,
@@ -724,27 +669,19 @@ impl SchedulingInput {
 
     /// Returns a task by operation identity.
     #[must_use]
-    pub fn get(
-        &self,
-        operation: OperationId,
-    ) -> Option<&SchedulingTask> {
+    pub fn get(&self, operation: OperationId) -> Option<&SchedulingTask> {
         self.tasks.get(&operation)
     }
 
     /// Returns tasks in deterministic operation-identity order.
-    pub fn tasks(
-        &self,
-    ) -> impl Iterator<Item = &SchedulingTask> {
+    pub fn tasks(&self) -> impl Iterator<Item = &SchedulingTask> {
         self.tasks.values()
     }
 
     /// Inserts a task.
     ///
     /// Duplicate identities are rejected.
-    pub fn insert(
-        &mut self,
-        task: SchedulingTask,
-    ) -> SchedulingResult<()> {
+    pub fn insert(&mut self, task: SchedulingTask) -> SchedulingResult<()> {
         let operation = task.operation();
 
         if operation.value() == 0 {
@@ -752,11 +689,7 @@ impl SchedulingInput {
         }
 
         if self.tasks.contains_key(&operation) {
-            return Err(
-                SchedulingError::DuplicateOperation {
-                    operation,
-                },
-            );
+            return Err(SchedulingError::DuplicateOperation { operation });
         }
 
         self.tasks.insert(operation, task);
@@ -767,15 +700,11 @@ impl SchedulingInput {
     /// Inserts multiple tasks deterministically.
     ///
     /// If any task is invalid, the input remains unchanged.
-    pub fn extend<I>(
-        &mut self,
-        tasks: I,
-    ) -> SchedulingResult<()>
+    pub fn extend<I>(&mut self, tasks: I) -> SchedulingResult<()>
     where
         I: IntoIterator<Item = SchedulingTask>,
     {
-        let collected: Vec<SchedulingTask> =
-            tasks.into_iter().collect();
+        let collected: Vec<SchedulingTask> = tasks.into_iter().collect();
 
         let mut seen = BTreeSet::new();
 
@@ -783,61 +712,42 @@ impl SchedulingInput {
             let operation = task.operation();
 
             if operation.value() == 0 {
-                return Err(
-                    SchedulingError::InvalidOperationId,
-                );
+                return Err(SchedulingError::InvalidOperationId);
             }
 
-            if !seen.insert(operation)
-                || self.tasks.contains_key(&operation)
-            {
-                return Err(
-                    SchedulingError::DuplicateOperation {
-                        operation,
-                    },
-                );
+            if !seen.insert(operation) || self.tasks.contains_key(&operation) {
+                return Err(SchedulingError::DuplicateOperation { operation });
             }
         }
 
         for task in collected {
-            self.tasks.insert(
-                task.operation(),
-                task,
-            );
+            self.tasks.insert(task.operation(), task);
         }
 
         Ok(())
     }
 
     /// Validates dependencies before scheduling.
-    pub fn validate(
-        &self,
-    ) -> SchedulingResult<()> {
+    pub fn validate(&self) -> SchedulingResult<()> {
         if !self.ir_version.is_supported_by_current() {
-            return Err(
-                SchedulingError::UnsupportedIrVersion {
-                    version: self.ir_version,
-                },
-            );
+            return Err(SchedulingError::UnsupportedIrVersion {
+                version: self.ir_version,
+            });
         }
 
         for task in self.tasks.values() {
             for &dependency in task.predecessors() {
                 if dependency == task.operation() {
-                    return Err(
-                        SchedulingError::SelfDependency {
-                            operation: task.operation(),
-                        },
-                    );
+                    return Err(SchedulingError::SelfDependency {
+                        operation: task.operation(),
+                    });
                 }
 
                 if !self.tasks.contains_key(&dependency) {
-                    return Err(
-                        SchedulingError::UnknownDependency {
-                            operation: task.operation(),
-                            dependency,
-                        },
-                    );
+                    return Err(SchedulingError::UnknownDependency {
+                        operation: task.operation(),
+                        dependency,
+                    });
                 }
             }
         }
@@ -849,50 +759,33 @@ impl SchedulingInput {
     ///
     /// Iterative traversal is intentional: a program can contain a dependency
     /// graph deeper than the host call stack can safely support.
-    fn detect_cycle(
-        &self,
-    ) -> SchedulingResult<()> {
+    fn detect_cycle(&self) -> SchedulingResult<()> {
         #[derive(Clone, Copy, PartialEq, Eq)]
         enum VisitState {
             Visiting,
             Visited,
         }
 
-        let mut states: BTreeMap<
-            OperationId,
-            VisitState,
-        > = BTreeMap::new();
+        let mut states: BTreeMap<OperationId, VisitState> = BTreeMap::new();
 
         for &root in self.tasks.keys() {
             if states.contains_key(&root) {
                 continue;
             }
 
-            let mut stack: Vec<(
-                OperationId,
-                bool,
-            )> = Vec::new();
+            let mut stack: Vec<(OperationId, bool)> = Vec::new();
 
             stack.push((root, false));
 
-            while let Some((
-                operation,
-                exiting,
-            )) = stack.pop()
-            {
+            while let Some((operation, exiting)) = stack.pop() {
                 if exiting {
-                    states.insert(
-                        operation,
-                        VisitState::Visited,
-                    );
+                    states.insert(operation, VisitState::Visited);
                     continue;
                 }
 
                 match states.get(&operation) {
                     Some(VisitState::Visiting) => {
-                        return Err(
-                            SchedulingError::DependencyCycle,
-                        );
+                        return Err(SchedulingError::DependencyCycle);
                     }
 
                     Some(VisitState::Visited) => {
@@ -902,33 +795,21 @@ impl SchedulingInput {
                     None => {}
                 }
 
-                states.insert(
-                    operation,
-                    VisitState::Visiting,
-                );
+                states.insert(operation, VisitState::Visiting);
 
                 stack.push((operation, true));
 
-                if let Some(task) =
-                    self.tasks.get(&operation)
-                {
-                    for &dependency in
-                        task.predecessors().iter().rev()
-                    {
+                if let Some(task) = self.tasks.get(&operation) {
+                    for &dependency in task.predecessors().iter().rev() {
                         match states.get(&dependency) {
                             Some(VisitState::Visiting) => {
-                                return Err(
-                                    SchedulingError::DependencyCycle,
-                                );
+                                return Err(SchedulingError::DependencyCycle);
                             }
 
                             Some(VisitState::Visited) => {}
 
                             None => {
-                                stack.push((
-                                    dependency,
-                                    false,
-                                ));
+                                stack.push((dependency, false));
                             }
                         }
                     }
@@ -1014,29 +895,22 @@ impl AsSoonAsPossible {
         ready: &BTreeSet<OperationId>,
         input: &SchedulingInput,
     ) -> Option<OperationId> {
-        ready
-            .iter()
-            .copied()
-            .max_by(|left, right| {
-                let left_priority = input
-                    .get(*left)
-                    .map(|task| task.priority())
-                    .unwrap_or(
-                        SchedulingPriority::DEFAULT,
-                    );
+        ready.iter().copied().max_by(|left, right| {
+            let left_priority = input
+                .get(*left)
+                .map(|task| task.priority())
+                .unwrap_or(SchedulingPriority::DEFAULT);
 
-                let right_priority = input
-                    .get(*right)
-                    .map(|task| task.priority())
-                    .unwrap_or(
-                        SchedulingPriority::DEFAULT,
-                    );
+            let right_priority = input
+                .get(*right)
+                .map(|task| task.priority())
+                .unwrap_or(SchedulingPriority::DEFAULT);
 
-                left_priority
-                    .cmp(&right_priority)
-                    // Lower OperationId wins the final deterministic tie.
-                    .then_with(|| right.cmp(left))
-            })
+            left_priority
+                .cmp(&right_priority)
+                // Lower OperationId wins the final deterministic tie.
+                .then_with(|| right.cmp(left))
+        })
     }
 }
 
@@ -1053,38 +927,25 @@ impl SchedulingStrategy for AsSoonAsPossible {
     ) -> SchedulingResult<Schedule> {
         input.validate()?;
 
-        let mut schedule_builder =
-            super::schedule::ScheduleBuilder::with_version_and_limits(
-                schedule_id,
-                input.ir_version(),
-                limits.clone(),
-            );
+        let mut schedule_builder = super::schedule::ScheduleBuilder::with_version_and_limits(
+            schedule_id,
+            input.ir_version(),
+            limits.clone(),
+        );
 
         if input.is_empty() {
-            return schedule_builder
-                .finish()
-                .map_err(SchedulingError::from);
+            return schedule_builder.finish().map_err(SchedulingError::from);
         }
 
-        let mut successors: BTreeMap<
-            OperationId,
-            BTreeSet<OperationId>,
-        > = BTreeMap::new();
+        let mut successors: BTreeMap<OperationId, BTreeSet<OperationId>> = BTreeMap::new();
 
-        let mut remaining_predecessors: BTreeMap<
-            OperationId,
-            BTreeSet<OperationId>,
-        > = BTreeMap::new();
+        let mut remaining_predecessors: BTreeMap<OperationId, BTreeSet<OperationId>> =
+            BTreeMap::new();
 
         for task in input.tasks() {
-            remaining_predecessors.insert(
-                task.operation(),
-                task.predecessors().clone(),
-            );
+            remaining_predecessors.insert(task.operation(), task.predecessors().clone());
 
-            successors
-                .entry(task.operation())
-                .or_default();
+            successors.entry(task.operation()).or_default();
 
             for &dependency in task.predecessors() {
                 successors
@@ -1102,54 +963,38 @@ impl SchedulingStrategy for AsSoonAsPossible {
             }
         }
 
-        let mut scheduled_ends: BTreeMap<
-            OperationId,
-            ScheduleTime,
-        > = BTreeMap::new();
+        let mut scheduled_ends: BTreeMap<OperationId, ScheduleTime> = BTreeMap::new();
 
-        let mut resource_available_at: BTreeMap<
-            ScheduleResource,
-            ScheduleTime,
-        > = BTreeMap::new();
+        let mut resource_available_at: BTreeMap<ScheduleResource, ScheduleTime> = BTreeMap::new();
 
         let mut scheduled_count: usize = 0;
 
         while !ready.is_empty() {
-            let operation = self
-                .choose_ready_task(&ready, input)
-                .ok_or(
-                    SchedulingError::StrategyFailure {
-                        message:
-                            "ready-set selection unexpectedly failed"
-                                .to_owned(),
-                    },
-                )?;
+            let operation =
+                self.choose_ready_task(&ready, input)
+                    .ok_or(SchedulingError::StrategyFailure {
+                        message: "ready-set selection unexpectedly failed".to_owned(),
+                    })?;
 
             ready.remove(&operation);
 
-            let task = input.get(operation).ok_or(
-                SchedulingError::MissingSchedulingInformation {
-                    message: format!(
-                        "task `{operation}` disappeared from scheduling input"
-                    ),
-                },
-            )?;
+            let task =
+                input
+                    .get(operation)
+                    .ok_or(SchedulingError::MissingSchedulingInformation {
+                        message: format!("task `{operation}` disappeared from scheduling input"),
+                    })?;
 
-            let mut earliest_start =
-                ScheduleTime::ZERO;
+            let mut earliest_start = ScheduleTime::ZERO;
 
             for &dependency in task.predecessors() {
-                let dependency_end =
-                    scheduled_ends
-                        .get(&dependency)
-                        .copied()
-                        .ok_or(
-                            SchedulingError::StrategyFailure {
-                                message: format!(
-                                    "dependency `{dependency}` was not scheduled before `{operation}`"
-                                ),
-                            },
-                        )?;
+                let dependency_end = scheduled_ends.get(&dependency).copied().ok_or(
+                    SchedulingError::StrategyFailure {
+                        message: format!(
+                            "dependency `{dependency}` was not scheduled before `{operation}`"
+                        ),
+                    },
+                )?;
 
                 if dependency_end > earliest_start {
                     earliest_start = dependency_end;
@@ -1157,9 +1002,7 @@ impl SchedulingStrategy for AsSoonAsPossible {
             }
 
             for &resource in task.resources() {
-                if let Some(available) =
-                    resource_available_at.get(&resource)
-                {
+                if let Some(available) = resource_available_at.get(&resource) {
                     if *available > earliest_start {
                         earliest_start = *available;
                     }
@@ -1167,34 +1010,20 @@ impl SchedulingStrategy for AsSoonAsPossible {
             }
 
             let end = earliest_start
-                .checked_add(
-                    ScheduleTime::from_attoseconds(
-                        task.duration().attoseconds(),
-                    ),
-                )
-                .ok_or(
-                    SchedulingError::TimeOverflow {
-                        operation,
-                    },
-                )?;
+                .checked_add(ScheduleTime::from_attoseconds(
+                    task.duration().attoseconds(),
+                ))
+                .ok_or(SchedulingError::TimeOverflow { operation })?;
 
-            let scheduled =
-                ScheduledOperation::new(
-                    operation,
-                    earliest_start,
-                    task.duration(),
-                );
+            let scheduled = ScheduledOperation::new(operation, earliest_start, task.duration());
 
-            let scheduled =
-                task.resources()
-                    .iter()
-                    .copied()
-                    .fold(
-                        scheduled,
-                        |operation, resource| {
-                            operation.with_resource(resource)
-                        },
-                    );
+            let scheduled = task
+                .resources()
+                .iter()
+                .copied()
+                .fold(scheduled, |operation, resource| {
+                    operation.with_resource(resource)
+                });
 
             schedule_builder
                 .push(scheduled)
@@ -1202,53 +1031,32 @@ impl SchedulingStrategy for AsSoonAsPossible {
 
             for &dependency in task.predecessors() {
                 schedule_builder
-                    .add_dependency(
-                        operation,
-                        dependency,
-                    )
+                    .add_dependency(operation, dependency)
                     .map_err(SchedulingError::from)?;
             }
 
-            scheduled_ends.insert(
-                operation,
-                end,
-            );
+            scheduled_ends.insert(operation, end);
 
             for &resource in task.resources() {
-                resource_available_at.insert(
-                    resource,
-                    end,
-                );
+                resource_available_at.insert(resource, end);
             }
 
             scheduled_count =
                 scheduled_count
                     .checked_add(1)
-                    .ok_or(
-                        SchedulingError::ScheduleLimit(
-                            LimitsError::ArithmeticOverflow {
-                                resource:
-                                    super::limits::ResourceKind::ScheduledOperations,
-                            },
-                        ),
-                    )?;
+                    .ok_or(SchedulingError::ScheduleLimit(
+                        LimitsError::ArithmeticOverflow {
+                            resource: super::limits::ResourceKind::ScheduledOperations,
+                        },
+                    ))?;
 
-            if let Some(dependent_operations) =
-                successors.get(&operation)
-            {
-                for &dependent in
-                    dependent_operations
-                {
-                    let predecessors =
-                        remaining_predecessors
-                            .get_mut(&dependent)
-                            .ok_or(
-                                SchedulingError::StrategyFailure {
-                                    message: format!(
-                                        "missing dependency state for `{dependent}`"
-                                    ),
-                                },
-                            )?;
+            if let Some(dependent_operations) = successors.get(&operation) {
+                for &dependent in dependent_operations {
+                    let predecessors = remaining_predecessors.get_mut(&dependent).ok_or(
+                        SchedulingError::StrategyFailure {
+                            message: format!("missing dependency state for `{dependent}`"),
+                        },
+                    )?;
 
                     predecessors.remove(&operation);
 
@@ -1260,19 +1068,15 @@ impl SchedulingStrategy for AsSoonAsPossible {
         }
 
         if scheduled_count != input.len() {
-            return Err(
-                SchedulingError::StrategyFailure {
-                    message: format!(
-                        "scheduler terminated after {scheduled_count} of {} operations",
-                        input.len()
-                    ),
-                },
-            );
+            return Err(SchedulingError::StrategyFailure {
+                message: format!(
+                    "scheduler terminated after {scheduled_count} of {} operations",
+                    input.len()
+                ),
+            });
         }
 
-        schedule_builder
-            .finish()
-            .map_err(SchedulingError::from)
+        schedule_builder.finish().map_err(SchedulingError::from)
     }
 }
 
@@ -1317,14 +1121,8 @@ where
 {
     /// Creates an engine with a custom strategy and policy.
     #[must_use]
-    pub fn new(
-        strategy: S,
-        limits: QuantumIrLimits,
-    ) -> Self {
-        Self {
-            strategy,
-            limits,
-        }
+    pub fn new(strategy: S, limits: QuantumIrLimits) -> Self {
+        Self { strategy, limits }
     }
 
     /// Returns the selected strategy.
@@ -1347,12 +1145,7 @@ where
     ) -> SchedulingResult<Schedule> {
         input.validate()?;
 
-        let schedule =
-            self.strategy.schedule(
-                input,
-                &self.limits,
-                schedule_id,
-            )?;
+        let schedule = self.strategy.schedule(input, &self.limits, schedule_id)?;
 
         schedule
             .validate(&self.limits)
@@ -1403,29 +1196,20 @@ impl SchedulingInputBuilder {
 
     /// Creates a builder for an explicit IR version.
     #[must_use]
-    pub fn with_version(
-        version: IrVersion,
-    ) -> Self {
+    pub fn with_version(version: IrVersion) -> Self {
         Self {
-            input: SchedulingInput::with_version(
-                version,
-            ),
+            input: SchedulingInput::with_version(version),
         }
     }
 
     /// Adds a scheduling task.
-    pub fn push(
-        &mut self,
-        task: SchedulingTask,
-    ) -> SchedulingResult<&mut Self> {
+    pub fn push(&mut self, task: SchedulingTask) -> SchedulingResult<&mut Self> {
         self.input.insert(task)?;
         Ok(self)
     }
 
     /// Consumes the builder and returns the scheduling input.
-    pub fn build(
-        self,
-    ) -> SchedulingResult<SchedulingInput> {
+    pub fn build(self) -> SchedulingResult<SchedulingInput> {
         self.input.validate()?;
         Ok(self.input)
     }
@@ -1439,12 +1223,8 @@ impl SchedulingInputBuilder {
 /// production resource policy.
 ///
 /// This is the simplest stable integration API.
-pub fn schedule(
-    input: &SchedulingInput,
-    schedule_id: ScheduleId,
-) -> SchedulingResult<Schedule> {
-    SchedulingEngine::default()
-        .schedule(input, schedule_id)
+pub fn schedule(input: &SchedulingInput, schedule_id: ScheduleId) -> SchedulingResult<Schedule> {
+    SchedulingEngine::default().schedule(input, schedule_id)
 }
 
 /// Schedules an input with an explicitly supplied policy.
@@ -1453,11 +1233,7 @@ pub fn schedule_with_limits(
     schedule_id: ScheduleId,
     limits: QuantumIrLimits,
 ) -> SchedulingResult<Schedule> {
-    SchedulingEngine::new(
-        AsSoonAsPossible::new(),
-        limits,
-    )
-    .schedule(input, schedule_id)
+    SchedulingEngine::new(AsSoonAsPossible::new(), limits).schedule(input, schedule_id)
 }
 
 // =============================================================================
@@ -1477,32 +1253,23 @@ mod tests {
     fn empty_input_produces_empty_schedule() {
         let input = SchedulingInput::new();
 
-        let schedule =
-            schedule(
-                &input,
-                ScheduleId::new(1),
-            )
-            .expect("empty input must schedule");
+        let schedule = schedule(&input, ScheduleId::new(1)).expect("empty input must schedule");
 
         assert!(schedule.is_empty());
     }
 
     #[test]
     fn independent_operations_can_run_in_parallel() {
-        let q0 =
-            QubitId::new(1);
-        let q1 =
-            QubitId::new(2);
+        let q0 = QubitId::new(1);
+        let q1 = QubitId::new(2);
 
-        let mut builder =
-            SchedulingInputBuilder::new();
+        let mut builder = SchedulingInputBuilder::new();
 
         builder
             .push(
                 SchedulingTask::new(
                     operation(1),
-                    ScheduleDuration::from_nanoseconds(10)
-                        .expect("10ns is representable"),
+                    ScheduleDuration::from_nanoseconds(10).expect("10ns is representable"),
                 )
                 .with_logical_qubit(q0),
             )
@@ -1512,321 +1279,182 @@ mod tests {
             .push(
                 SchedulingTask::new(
                     operation(2),
-                    ScheduleDuration::from_nanoseconds(20)
-                        .expect("20ns is representable"),
+                    ScheduleDuration::from_nanoseconds(20).expect("20ns is representable"),
                 )
                 .with_logical_qubit(q1),
             )
             .expect("second task");
 
-        let input =
-            builder
-                .build()
-                .expect("input must validate");
+        let input = builder.build().expect("input must validate");
 
         let result =
-            schedule(
-                &input,
-                ScheduleId::new(1),
-            )
-            .expect("independent operations must schedule");
+            schedule(&input, ScheduleId::new(1)).expect("independent operations must schedule");
 
-        assert_eq!(
-            result.operation_count(),
-            2
-        );
+        assert_eq!(result.operation_count(), 2);
 
-        assert_eq!(
-            result
-                .operations()[0]
-                .start(),
-            ScheduleTime::ZERO
-        );
+        assert_eq!(result.operations()[0].start(), ScheduleTime::ZERO);
 
-        assert_eq!(
-            result
-                .operations()[1]
-                .start(),
-            ScheduleTime::ZERO
-        );
+        assert_eq!(result.operations()[1].start(), ScheduleTime::ZERO);
     }
 
     #[test]
     fn shared_resource_serializes_operations() {
-        let q0 =
-            QubitId::new(1);
+        let q0 = QubitId::new(1);
 
-        let first =
-            SchedulingTask::new(
-                operation(1),
-                ScheduleDuration::from_nanoseconds(10)
-                    .expect("10ns"),
-            )
-            .with_logical_qubit(q0);
+        let first = SchedulingTask::new(
+            operation(1),
+            ScheduleDuration::from_nanoseconds(10).expect("10ns"),
+        )
+        .with_logical_qubit(q0);
 
-        let second =
-            SchedulingTask::new(
-                operation(2),
-                ScheduleDuration::from_nanoseconds(20)
-                    .expect("20ns"),
-            )
-            .with_logical_qubit(q0);
+        let second = SchedulingTask::new(
+            operation(2),
+            ScheduleDuration::from_nanoseconds(20).expect("20ns"),
+        )
+        .with_logical_qubit(q0);
 
-        let mut builder =
-            SchedulingInputBuilder::new();
+        let mut builder = SchedulingInputBuilder::new();
 
-        builder
-            .push(first)
-            .expect("first task");
+        builder.push(first).expect("first task");
 
-        builder
-            .push(second)
-            .expect("second task");
+        builder.push(second).expect("second task");
 
-        let input =
-            builder
-                .build()
-                .expect("input must validate");
+        let input = builder.build().expect("input must validate");
 
-        let result =
-            schedule(
-                &input,
-                ScheduleId::new(2),
-            )
-            .expect("shared resource must serialize");
+        let result = schedule(&input, ScheduleId::new(2)).expect("shared resource must serialize");
 
-        let first_end =
-            result
-                .operations()
-                .iter()
-                .find(|operation| {
-                    operation.operation_id()
-                        == operation(1)
-                })
-                .expect("first operation")
-                .end()
-                .expect("valid end");
+        let first_end = result
+            .operations()
+            .iter()
+            .find(|operation| operation.operation_id() == operation(1))
+            .expect("first operation")
+            .end()
+            .expect("valid end");
 
-        let second_start =
-            result
-                .operations()
-                .iter()
-                .find(|operation| {
-                    operation.operation_id()
-                        == operation(2)
-                })
-                .expect("second operation")
-                .start();
+        let second_start = result
+            .operations()
+            .iter()
+            .find(|operation| operation.operation_id() == operation(2))
+            .expect("second operation")
+            .start();
 
-        assert!(
-            second_start >= first_end
-        );
+        assert!(second_start >= first_end);
     }
 
     #[test]
     fn dependency_serializes_even_without_shared_resource() {
-        let q0 =
-            QubitId::new(1);
-        let q1 =
-            QubitId::new(2);
+        let q0 = QubitId::new(1);
+        let q1 = QubitId::new(2);
 
-        let first =
-            SchedulingTask::new(
-                operation(1),
-                ScheduleDuration::from_nanoseconds(10)
-                    .expect("10ns"),
-            )
-            .with_logical_qubit(q0);
+        let first = SchedulingTask::new(
+            operation(1),
+            ScheduleDuration::from_nanoseconds(10).expect("10ns"),
+        )
+        .with_logical_qubit(q0);
 
-        let second =
-            SchedulingTask::new(
-                operation(2),
-                ScheduleDuration::from_nanoseconds(10)
-                    .expect("10ns"),
-            )
-            .with_logical_qubit(q1)
-            .depends_on(operation(1));
+        let second = SchedulingTask::new(
+            operation(2),
+            ScheduleDuration::from_nanoseconds(10).expect("10ns"),
+        )
+        .with_logical_qubit(q1)
+        .depends_on(operation(1));
 
-        let mut builder =
-            SchedulingInputBuilder::new();
+        let mut builder = SchedulingInputBuilder::new();
 
-        builder
-            .push(first)
-            .expect("first");
+        builder.push(first).expect("first");
 
-        builder
-            .push(second)
-            .expect("second");
+        builder.push(second).expect("second");
 
-        let input =
-            builder
-                .build()
-                .expect("valid input");
+        let input = builder.build().expect("valid input");
 
-        let result =
-            schedule(
-                &input,
-                ScheduleId::new(3),
-            )
-            .expect("dependency must schedule");
+        let result = schedule(&input, ScheduleId::new(3)).expect("dependency must schedule");
 
-        let first_end =
-            result
-                .operations()
-                .iter()
-                .find(|operation| {
-                    operation.operation_id()
-                        == operation(1)
-                })
-                .expect("first operation")
-                .end()
-                .expect("valid end");
+        let first_end = result
+            .operations()
+            .iter()
+            .find(|operation| operation.operation_id() == operation(1))
+            .expect("first operation")
+            .end()
+            .expect("valid end");
 
-        let second_start =
-            result
-                .operations()
-                .iter()
-                .find(|operation| {
-                    operation.operation_id()
-                        == operation(2)
-                })
-                .expect("second operation")
-                .start();
+        let second_start = result
+            .operations()
+            .iter()
+            .find(|operation| operation.operation_id() == operation(2))
+            .expect("second operation")
+            .start();
 
-        assert!(
-            second_start >= first_end
-        );
+        assert!(second_start >= first_end);
     }
 
     #[test]
     fn cycles_are_rejected_without_recursive_stack_use() {
         let first =
-            SchedulingTask::new(
-                operation(1),
-                ScheduleDuration::ZERO,
-            )
-            .depends_on(operation(2));
+            SchedulingTask::new(operation(1), ScheduleDuration::ZERO).depends_on(operation(2));
 
         let second =
-            SchedulingTask::new(
-                operation(2),
-                ScheduleDuration::ZERO,
-            )
-            .depends_on(operation(1));
+            SchedulingTask::new(operation(2), ScheduleDuration::ZERO).depends_on(operation(1));
 
-        let mut builder =
-            SchedulingInputBuilder::new();
+        let mut builder = SchedulingInputBuilder::new();
 
-        builder
-            .push(first)
-            .expect("first");
+        builder.push(first).expect("first");
 
-        builder
-            .push(second)
-            .expect("second");
+        builder.push(second).expect("second");
 
-        let input =
-            builder.build();
+        let input = builder.build();
 
-        assert!(
-            matches!(
-                input,
-                Err(
-                    SchedulingError::DependencyCycle
-                )
-            )
-        );
+        assert!(matches!(input, Err(SchedulingError::DependencyCycle)));
     }
 
     #[test]
     fn duplicate_resources_are_deduplicated() {
-        let q0 =
-            QubitId::new(1);
+        let q0 = QubitId::new(1);
 
-        let task =
-            SchedulingTask::new(
-                operation(1),
-                ScheduleDuration::ZERO,
-            )
+        let task = SchedulingTask::new(operation(1), ScheduleDuration::ZERO)
             .with_logical_qubit(q0)
             .with_logical_qubit(q0);
 
-        assert_eq!(
-            task.resources().len(),
-            1
-        );
+        assert_eq!(task.resources().len(), 1);
     }
 
     #[test]
     fn scheduling_is_deterministic() {
-        let q0 =
-            QubitId::new(1);
-        let q1 =
-            QubitId::new(2);
+        let q0 = QubitId::new(1);
+        let q1 = QubitId::new(2);
 
-        let task1 =
-            SchedulingTask::new(
-                operation(10),
-                ScheduleDuration::from_nanoseconds(5)
-                    .expect("5ns"),
-            )
-            .with_logical_qubit(q0);
+        let task1 = SchedulingTask::new(
+            operation(10),
+            ScheduleDuration::from_nanoseconds(5).expect("5ns"),
+        )
+        .with_logical_qubit(q0);
 
-        let task2 =
-            SchedulingTask::new(
-                operation(20),
-                ScheduleDuration::from_nanoseconds(5)
-                    .expect("5ns"),
-            )
-            .with_logical_qubit(q1);
+        let task2 = SchedulingTask::new(
+            operation(20),
+            ScheduleDuration::from_nanoseconds(5).expect("5ns"),
+        )
+        .with_logical_qubit(q1);
 
-        let mut first =
-            SchedulingInputBuilder::new();
+        let mut first = SchedulingInputBuilder::new();
 
-        first
-            .push(task1.clone())
-            .expect("task1");
+        first.push(task1.clone()).expect("task1");
 
-        first
-            .push(task2.clone())
-            .expect("task2");
+        first.push(task2.clone()).expect("task2");
 
-        let mut second =
-            SchedulingInputBuilder::new();
+        let mut second = SchedulingInputBuilder::new();
 
-        second
-            .push(task2)
-            .expect("task2");
+        second.push(task2).expect("task2");
 
-        second
-            .push(task1)
-            .expect("task1");
+        second.push(task1).expect("task1");
 
-        let first_input =
-            first.build()
-                .expect("first input");
+        let first_input = first.build().expect("first input");
 
-        let second_input =
-            second.build()
-                .expect("second input");
+        let second_input = second.build().expect("second input");
 
-        let first_schedule =
-            schedule(
-                &first_input,
-                ScheduleId::new(10),
-            )
-            .expect("first schedule");
+        let first_schedule = schedule(&first_input, ScheduleId::new(10)).expect("first schedule");
 
         let second_schedule =
-            schedule(
-                &second_input,
-                ScheduleId::new(10),
-            )
-            .expect("second schedule");
+            schedule(&second_input, ScheduleId::new(10)).expect("second schedule");
 
-        assert_eq!(
-            first_schedule,
-            second_schedule
-        );
+        assert_eq!(first_schedule, second_schedule);
     }
 }

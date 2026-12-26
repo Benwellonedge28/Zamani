@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -253,10 +252,7 @@ pub struct IntegerSemantics {
 
 impl IntegerSemantics {
     /// Creates integer semantics.
-    pub fn new(
-        signedness: IntegerSignedness,
-        value_bits: u128,
-    ) -> Result<Self, DTypeError> {
+    pub fn new(signedness: IntegerSignedness, value_bits: u128) -> Result<Self, DTypeError> {
         if value_bits == 0 {
             return Err(DTypeError::ZeroBitWidth);
         }
@@ -666,10 +662,7 @@ pub fn unsigned_integer(bits: u128) -> Result<DType, DTypeError> {
 }
 
 /// Creates a binary floating-point type.
-pub fn binary_float(
-    exponent_bits: u128,
-    fraction_bits: u128,
-) -> Result<DType, DTypeError> {
+pub fn binary_float(exponent_bits: u128, fraction_bits: u128) -> Result<DType, DTypeError> {
     Ok(DType::Float(FloatSemantics::new(
         FloatEncoding::Binary,
         exponent_bits,
@@ -681,10 +674,7 @@ pub fn binary_float(
 }
 
 /// Creates a brain floating-point type.
-pub fn brain_float(
-    exponent_bits: u128,
-    fraction_bits: u128,
-) -> Result<DType, DTypeError> {
+pub fn brain_float(exponent_bits: u128, fraction_bits: u128) -> Result<DType, DTypeError> {
     Ok(DType::Float(FloatSemantics::new(
         FloatEncoding::BrainFloatingPoint,
         exponent_bits,
@@ -696,9 +686,7 @@ pub fn brain_float(
 }
 
 /// Creates a complex floating-point type.
-pub fn complex_float(
-    component: FloatSemantics,
-) -> DType {
+pub fn complex_float(component: FloatSemantics) -> DType {
     DType::Complex(ComplexSemantics { component })
 }
 
@@ -735,33 +723,21 @@ pub enum DTypeError {
 impl fmt::Display for DTypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ZeroBitWidth => {
-                f.write_str("data type bit width must be nonzero")
-            }
+            Self::ZeroBitWidth => f.write_str("data type bit width must be nonzero"),
 
-            Self::ZeroAlignment => {
-                f.write_str("data type alignment must be nonzero")
-            }
+            Self::ZeroAlignment => f.write_str("data type alignment must be nonzero"),
 
-            Self::ZeroExponentWidth => {
-                f.write_str("floating-point exponent width must be nonzero")
-            }
+            Self::ZeroExponentWidth => f.write_str("floating-point exponent width must be nonzero"),
 
-            Self::ZeroFractionWidth => {
-                f.write_str("floating-point fraction width must be nonzero")
-            }
+            Self::ZeroFractionWidth => f.write_str("floating-point fraction width must be nonzero"),
 
             Self::EmptyCustomNamespace => {
                 f.write_str("custom data type namespace must not be empty")
             }
 
-            Self::EmptyCustomName => {
-                f.write_str("custom data type name must not be empty")
-            }
+            Self::EmptyCustomName => f.write_str("custom data type name must not be empty"),
 
-            Self::WidthOverflow => {
-                f.write_str("data type representation width overflow")
-            }
+            Self::WidthOverflow => f.write_str("data type representation width overflow"),
         }
     }
 }
@@ -794,22 +770,16 @@ pub enum DTypeCompatibility {
 /// This is deliberately conservative. It does not silently infer a
 /// precision-losing conversion or claim target support.
 #[must_use]
-pub fn compatibility(
-    source: &DType,
-    destination: &DType,
-) -> DTypeCompatibility {
+pub fn compatibility(source: &DType, destination: &DType) -> DTypeCompatibility {
     if source == destination {
         return DTypeCompatibility::Identical;
     }
 
     match (source, destination) {
-        (DType::Custom(_), _) | (_, DType::Custom(_)) => {
-            DTypeCompatibility::RequiresProvider
-        }
+        (DType::Custom(_), _) | (_, DType::Custom(_)) => DTypeCompatibility::RequiresProvider,
 
         (DType::Integer(left), DType::Integer(right))
-            if left.signedness == right.signedness
-                && left.value_bits <= right.value_bits =>
+            if left.signedness == right.signedness && left.value_bits <= right.value_bits =>
         {
             DTypeCompatibility::Convertible
         }
@@ -844,10 +814,7 @@ mod tests {
 
     #[test]
     fn zero_width_is_rejected() {
-        assert_eq!(
-            signed_integer(0),
-            Err(DTypeError::ZeroBitWidth)
-        );
+        assert_eq!(signed_integer(0), Err(DTypeError::ZeroBitWidth));
     }
 
     #[test]
@@ -859,15 +826,8 @@ mod tests {
 
     #[test]
     fn complex_width_is_checked() {
-        let component = FloatSemantics::new(
-            FloatEncoding::Binary,
-            8,
-            23,
-            true,
-            true,
-            true,
-        )
-        .expect("valid component");
+        let component = FloatSemantics::new(FloatEncoding::Binary, 8, 23, true, true, true)
+            .expect("valid component");
 
         let dtype = complex_float(component);
 
@@ -894,10 +854,7 @@ mod tests {
     fn identical_types_are_compatible() {
         let dtype = unsigned_integer(32).expect("valid integer");
 
-        assert_eq!(
-            compatibility(&dtype, &dtype),
-            DTypeCompatibility::Identical
-        );
+        assert_eq!(compatibility(&dtype, &dtype), DTypeCompatibility::Identical);
     }
 
     #[test]
@@ -944,17 +901,10 @@ mod tests {
 
     #[test]
     fn representation_byte_width_is_checked() {
-        let representation = Representation::fixed(
-            12,
-            Some(4),
-            ByteOrder::LittleEndian,
-        )
-        .expect("valid representation");
+        let representation = Representation::fixed(12, Some(4), ByteOrder::LittleEndian)
+            .expect("valid representation");
 
         assert_eq!(representation.byte_width(), None);
-        assert_eq!(
-            representation.minimum_storage_bytes(),
-            Some(2)
-        );
+        assert_eq!(representation.minimum_storage_bytes(), Some(2));
     }
 }

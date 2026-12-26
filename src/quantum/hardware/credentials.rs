@@ -481,10 +481,7 @@ impl CredentialSource {
     /// Returns whether this source is expected to be local to the execution
     /// environment.
     pub const fn is_local(&self) -> bool {
-        matches!(
-            self,
-            Self::Environment { .. } | Self::OsKeychain { .. }
-        )
+        matches!(self, Self::Environment { .. } | Self::OsKeychain { .. })
     }
 
     /// Returns a safe human-readable reference without resolving anything.
@@ -514,9 +511,7 @@ impl CredentialSource {
     /// Validates the credential source.
     pub fn validate(&self) -> Result<(), CredentialError> {
         match self {
-            Self::Environment { variable } => {
-                validate_environment_variable(variable)
-            }
+            Self::Environment { variable } => validate_environment_variable(variable),
 
             Self::OsKeychain { service, account } => {
                 validate_bounded_string(
@@ -635,12 +630,7 @@ impl CredentialScope {
 
     /// Validates the scope.
     pub fn validate(&self) -> Result<(), CredentialError> {
-        validate_bounded_string(
-            "scope",
-            self.value(),
-            MAX_SCOPE_REFERENCE_LENGTH,
-            false,
-        )?;
+        validate_bounded_string("scope", self.value(), MAX_SCOPE_REFERENCE_LENGTH, false)?;
 
         reject_secret_material("scope", self.value())
     }
@@ -727,11 +717,7 @@ impl CredentialId {
     pub fn new(value: impl Into<String>) -> Result<Self, CredentialError> {
         let value = value.into();
 
-        validate_identifier(
-            "credential_id",
-            &value,
-            MAX_CREDENTIAL_ID_LENGTH,
-        )?;
+        validate_identifier("credential_id", &value, MAX_CREDENTIAL_ID_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -786,11 +772,7 @@ impl ProviderReference {
     pub fn new(value: impl Into<String>) -> Result<Self, CredentialError> {
         let value = value.into();
 
-        validate_identifier(
-            "provider",
-            &value,
-            MAX_PROVIDER_ID_LENGTH,
-        )?;
+        validate_identifier("provider", &value, MAX_PROVIDER_ID_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -829,11 +811,7 @@ impl BackendReference {
     pub fn new(value: impl Into<String>) -> Result<Self, CredentialError> {
         let value = value.into();
 
-        validate_identifier(
-            "backend",
-            &value,
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        validate_identifier("backend", &value, MAX_BACKEND_ID_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -939,8 +917,7 @@ impl fmt::Display for CredentialReference {
         write!(
             formatter,
             "credential:{} ({})",
-            self.credential_id,
-            self.kind
+            self.credential_id, self.kind
         )
     }
 }
@@ -972,38 +949,24 @@ impl CredentialReference {
     }
 
     /// Adds a provider restriction.
-    pub fn with_provider(
-        mut self,
-        provider: ProviderReference,
-    ) -> Result<Self, CredentialError> {
+    pub fn with_provider(mut self, provider: ProviderReference) -> Result<Self, CredentialError> {
         self.provider = Some(provider);
         self.validate()?;
         Ok(self)
     }
 
     /// Adds a backend restriction.
-    pub fn with_backend(
-        mut self,
-        backend: BackendReference,
-    ) -> Result<Self, CredentialError> {
+    pub fn with_backend(mut self, backend: BackendReference) -> Result<Self, CredentialError> {
         self.backend = Some(backend);
         self.validate()?;
         Ok(self)
     }
 
     /// Adds an account/project/workspace restriction.
-    pub fn with_account(
-        mut self,
-        account: impl Into<String>,
-    ) -> Result<Self, CredentialError> {
+    pub fn with_account(mut self, account: impl Into<String>) -> Result<Self, CredentialError> {
         let account = account.into();
 
-        validate_bounded_string(
-            "account",
-            &account,
-            MAX_ACCOUNT_REFERENCE_LENGTH,
-            false,
-        )?;
+        validate_bounded_string("account", &account, MAX_ACCOUNT_REFERENCE_LENGTH, false)?;
 
         reject_secret_material("account", &account)?;
 
@@ -1014,10 +977,7 @@ impl CredentialReference {
     }
 
     /// Adds an authentication purpose.
-    pub fn with_purpose(
-        mut self,
-        purpose: AuthenticationPurpose,
-    ) -> Result<Self, CredentialError> {
+    pub fn with_purpose(mut self, purpose: AuthenticationPurpose) -> Result<Self, CredentialError> {
         if !self.purposes.contains(&purpose) {
             if self.purposes.len() >= MAX_CREDENTIAL_PURPOSES {
                 return Err(CredentialError::TooManyEntries {
@@ -1035,10 +995,7 @@ impl CredentialReference {
     }
 
     /// Adds a usage scope.
-    pub fn with_scope(
-        mut self,
-        scope: CredentialScope,
-    ) -> Result<Self, CredentialError> {
+    pub fn with_scope(mut self, scope: CredentialScope) -> Result<Self, CredentialError> {
         scope.validate()?;
 
         if !self.scopes.contains(&scope) {
@@ -1058,18 +1015,10 @@ impl CredentialReference {
     }
 
     /// Adds a non-secret label.
-    pub fn with_label(
-        mut self,
-        label: impl Into<String>,
-    ) -> Result<Self, CredentialError> {
+    pub fn with_label(mut self, label: impl Into<String>) -> Result<Self, CredentialError> {
         let label = label.into();
 
-        validate_bounded_string(
-            "label",
-            &label,
-            MAX_CREDENTIAL_LABEL_LENGTH,
-            true,
-        )?;
+        validate_bounded_string("label", &label, MAX_CREDENTIAL_LABEL_LENGTH, true)?;
 
         reject_secret_material("label", &label)?;
 
@@ -1102,10 +1051,7 @@ impl CredentialReference {
     }
 
     /// Replaces the credential policy.
-    pub fn with_policy(
-        mut self,
-        policy: CredentialPolicy,
-    ) -> Result<Self, CredentialError> {
+    pub fn with_policy(mut self, policy: CredentialPolicy) -> Result<Self, CredentialError> {
         policy.validate()?;
         self.policy = policy;
         self.validate()?;
@@ -1173,28 +1119,15 @@ impl CredentialReference {
         self.policy.validate()?;
 
         if let Some(provider) = &self.provider {
-            validate_identifier(
-                "provider",
-                provider.as_str(),
-                MAX_PROVIDER_ID_LENGTH,
-            )?;
+            validate_identifier("provider", provider.as_str(), MAX_PROVIDER_ID_LENGTH)?;
         }
 
         if let Some(backend) = &self.backend {
-            validate_identifier(
-                "backend",
-                backend.as_str(),
-                MAX_BACKEND_ID_LENGTH,
-            )?;
+            validate_identifier("backend", backend.as_str(), MAX_BACKEND_ID_LENGTH)?;
         }
 
         if let Some(account) = &self.account {
-            validate_bounded_string(
-                "account",
-                account,
-                MAX_ACCOUNT_REFERENCE_LENGTH,
-                false,
-            )?;
+            validate_bounded_string("account", account, MAX_ACCOUNT_REFERENCE_LENGTH, false)?;
 
             reject_secret_material("account", account)?;
         }
@@ -1218,12 +1151,7 @@ impl CredentialReference {
         }
 
         if let Some(label) = &self.label {
-            validate_bounded_string(
-                "label",
-                label,
-                MAX_CREDENTIAL_LABEL_LENGTH,
-                true,
-            )?;
+            validate_bounded_string("label", label, MAX_CREDENTIAL_LABEL_LENGTH, true)?;
 
             reject_secret_material("label", label)?;
         }
@@ -1403,15 +1331,13 @@ impl CredentialPolicy {
 
         if self.rotation_grace_period > self.rotation_interval {
             return Err(CredentialError::InvalidPolicy(
-                "rotation grace period cannot exceed rotation interval"
-                    .to_string(),
+                "rotation grace period cannot exceed rotation interval".to_string(),
             ));
         }
 
         if !self.allow_remote_use && !self.allow_local_use {
             return Err(CredentialError::InvalidPolicy(
-                "credential policy disables both remote and local use"
-                    .to_string(),
+                "credential policy disables both remote and local use".to_string(),
             ));
         }
 
@@ -1447,10 +1373,7 @@ pub struct CredentialRequirement {
 
 impl CredentialRequirement {
     /// Creates a requirement.
-    pub fn new(
-        kind: CredentialKind,
-        purpose: AuthenticationPurpose,
-    ) -> Self {
+    pub fn new(kind: CredentialKind, purpose: AuthenticationPurpose) -> Self {
         Self {
             kind,
             purpose,
@@ -1461,19 +1384,13 @@ impl CredentialRequirement {
     }
 
     /// Restricts the requirement to a provider.
-    pub fn for_provider(
-        mut self,
-        provider: ProviderReference,
-    ) -> Self {
+    pub fn for_provider(mut self, provider: ProviderReference) -> Self {
         self.provider = Some(provider);
         self
     }
 
     /// Restricts the requirement to a backend.
-    pub fn for_backend(
-        mut self,
-        backend: BackendReference,
-    ) -> Self {
+    pub fn for_backend(mut self, backend: BackendReference) -> Self {
         self.backend = Some(backend);
         self
     }
@@ -1696,10 +1613,7 @@ fn looks_like_common_api_key(value: &str) -> bool {
 }
 
 /// Rejects suspected secret material.
-fn reject_secret_material(
-    field: &'static str,
-    value: &str,
-) -> Result<(), CredentialError> {
+fn reject_secret_material(field: &'static str, value: &str) -> Result<(), CredentialError> {
     if contains_secret_material(value) {
         return Err(CredentialError::SecretMaterialDetected { field });
     }
@@ -1772,9 +1686,7 @@ fn validate_bounded_string(
     Ok(())
 }
 
-fn validate_environment_variable(
-    variable: &str,
-) -> Result<(), CredentialError> {
+fn validate_environment_variable(variable: &str) -> Result<(), CredentialError> {
     validate_bounded_string(
         "source.variable",
         variable,
@@ -1796,22 +1708,15 @@ fn validate_environment_variable(
         _ => {
             return Err(CredentialError::InvalidEnvironmentVariable {
                 value: variable.to_string(),
-                reason:
-                    "must begin with an ASCII letter or underscore"
-                        .to_string(),
+                reason: "must begin with an ASCII letter or underscore".to_string(),
             });
         }
     }
 
-    if !characters.all(|character| {
-        character == '_'
-            || character.is_ascii_alphanumeric()
-    }) {
+    if !characters.all(|character| character == '_' || character.is_ascii_alphanumeric()) {
         return Err(CredentialError::InvalidEnvironmentVariable {
             value: variable.to_string(),
-            reason:
-                "may contain only ASCII letters, digits and underscores"
-                    .to_string(),
+            reason: "may contain only ASCII letters, digits and underscores".to_string(),
         });
     }
 
@@ -1968,10 +1873,7 @@ impl fmt::Display for CredentialError {
                 field,
                 value,
                 reason,
-            } => write!(
-                formatter,
-                "invalid {field} `{value}`: {reason}"
-            ),
+            } => write!(formatter, "invalid {field} `{value}`: {reason}"),
 
             Self::InvalidEnvironmentVariable { value, reason } => {
                 write!(
@@ -2005,9 +1907,7 @@ impl fmt::Display for CredentialError {
                 formatter,
                 "{field} duration {:?} is outside allowed range \
                  [{:?}, {:?}]",
-                actual,
-                minimum,
-                maximum
+                actual, minimum, maximum
             ),
 
             Self::RequirementNotSatisfied {
@@ -2071,9 +1971,7 @@ pub fn credential_satisfies(
 /// Returns a safe diagnostic identifier.
 ///
 /// This is preferable to logging provider-specific authentication material.
-pub fn safe_credential_identifier(
-    reference: &CredentialReference,
-) -> &str {
+pub fn safe_credential_identifier(reference: &CredentialReference) -> &str {
     reference.credential_id().as_str()
 }
 
@@ -2102,10 +2000,7 @@ mod tests {
 
         assert_eq!(reference.credential_id().as_str(), "ibm-production");
         assert_eq!(reference.kind(), CredentialKind::ApiKey);
-        assert_eq!(
-            reference.source().kind(),
-            "environment"
-        );
+        assert_eq!(reference.source().kind(), "environment");
     }
 
     #[test]
@@ -2143,24 +2038,16 @@ mod tests {
 
     #[test]
     fn actual_api_key_material_is_rejected() {
-        assert!(contains_secret_material(
-            "Bearer abcdefghijklmnop"
-        ));
+        assert!(contains_secret_material("Bearer abcdefghijklmnop"));
 
-        assert!(contains_secret_material(
-            "api_key=real-secret-value"
-        ));
+        assert!(contains_secret_material("api_key=real-secret-value"));
 
-        assert!(contains_secret_material(
-            "-----BEGIN PRIVATE KEY-----"
-        ));
+        assert!(contains_secret_material("-----BEGIN PRIVATE KEY-----"));
     }
 
     #[test]
     fn ordinary_reference_is_not_detected_as_secret() {
-        assert!(!contains_secret_material(
-            "ZAMANI_IBM_API_KEY"
-        ));
+        assert!(!contains_secret_material("ZAMANI_IBM_API_KEY"));
 
         assert!(!contains_secret_material(
             "projects/prod/secrets/ibm-api-key"
@@ -2180,8 +2067,7 @@ mod tests {
     #[test]
     fn secret_manager_reference_is_validated() {
         let source = CredentialSource::SecretManager {
-            reference:
-                "projects/prod/secrets/ibm-api-key".to_string(),
+            reference: "projects/prod/secrets/ibm-api-key".to_string(),
         };
 
         assert!(source.validate().is_ok());
@@ -2190,14 +2076,8 @@ mod tests {
     #[test]
     fn credential_kind_is_stable() {
         assert_eq!(CredentialKind::ApiKey.as_str(), "api_key");
-        assert_eq!(
-            CredentialKind::AccessToken.as_str(),
-            "access_token"
-        );
-        assert_eq!(
-            CredentialKind::CloudIam.as_str(),
-            "cloud_iam"
-        );
+        assert_eq!(CredentialKind::AccessToken.as_str(), "access_token");
+        assert_eq!(CredentialKind::CloudIam.as_str(), "cloud_iam");
     }
 
     #[test]
@@ -2275,9 +2155,7 @@ mod tests {
     #[test]
     fn provider_scope_matching_works() {
         let reference = environment_reference()
-            .with_provider(
-                ProviderReference::new("ibm").unwrap()
-            )
+            .with_provider(ProviderReference::new("ibm").unwrap())
             .unwrap();
 
         assert!(reference.matches_provider("ibm"));
@@ -2287,9 +2165,7 @@ mod tests {
     #[test]
     fn backend_scope_matching_works() {
         let reference = environment_reference()
-            .with_backend(
-                BackendReference::new("ibm_torino").unwrap()
-            )
+            .with_backend(BackendReference::new("ibm_torino").unwrap())
             .unwrap();
 
         assert!(reference.matches_backend("ibm_torino"));
@@ -2300,18 +2176,14 @@ mod tests {
     fn requirement_can_require_explicit_scope() {
         let unscoped = environment_reference();
 
-        let requirement = CredentialRequirement::new(
-            CredentialKind::ApiKey,
-            AuthenticationPurpose::BackendApi,
-        )
-        .requiring_scope();
+        let requirement =
+            CredentialRequirement::new(CredentialKind::ApiKey, AuthenticationPurpose::BackendApi)
+                .requiring_scope();
 
         assert!(!requirement.matches(&unscoped));
 
         let scoped = unscoped
-            .with_provider(
-                ProviderReference::new("ibm").unwrap()
-            )
+            .with_provider(ProviderReference::new("ibm").unwrap())
             .unwrap();
 
         assert!(requirement.matches(&scoped));
@@ -2325,10 +2197,7 @@ mod tests {
 
         let safe = source.safe_reference();
 
-        assert_eq!(
-            safe,
-            "environment:ZAMANI_IONQ_API_KEY"
-        );
+        assert_eq!(safe, "environment:ZAMANI_IONQ_API_KEY");
         assert!(!contains_secret_material(&safe));
     }
 
@@ -2349,20 +2218,14 @@ mod tests {
 
         let display = reference.to_string();
 
-        assert_eq!(
-            display,
-            "credential:ibm-production (api_key)"
-        );
+        assert_eq!(display, "credential:ibm-production (api_key)");
     }
 
     #[test]
     fn redacted_value_is_stable() {
         assert_eq!(Redacted::VALUE, "<redacted>");
         assert_eq!(Redacted.as_str(), "<redacted>");
-        assert_eq!(
-            format!("{}", Redacted),
-            "<redacted>"
-        );
+        assert_eq!(format!("{}", Redacted), "<redacted>");
     }
 
     #[test]
@@ -2385,27 +2248,17 @@ mod tests {
     #[test]
     fn full_reference_validation_is_deterministic() {
         let reference = environment_reference()
-            .with_provider(
-                ProviderReference::new("ibm").unwrap()
-            )
+            .with_provider(ProviderReference::new("ibm").unwrap())
             .unwrap()
-            .with_backend(
-                BackendReference::new("ibm_torino").unwrap()
-            )
+            .with_backend(BackendReference::new("ibm_torino").unwrap())
             .unwrap()
             .with_account("production")
             .unwrap()
-            .with_purpose(
-                AuthenticationPurpose::JobSubmission
-            )
+            .with_purpose(AuthenticationPurpose::JobSubmission)
             .unwrap()
-            .with_purpose(
-                AuthenticationPurpose::ResultRetrieval
-            )
+            .with_purpose(AuthenticationPurpose::ResultRetrieval)
             .unwrap()
-            .with_scope(
-                CredentialScope::Provider("ibm".to_string())
-            )
+            .with_scope(CredentialScope::Provider("ibm".to_string()))
             .unwrap();
 
         assert!(reference.validate().is_ok());
@@ -2415,22 +2268,16 @@ mod tests {
     fn credential_satisfies_helper_works() {
         let reference = environment_reference();
 
-        let requirement = CredentialRequirement::new(
-            CredentialKind::ApiKey,
-            AuthenticationPurpose::BackendApi,
-        );
+        let requirement =
+            CredentialRequirement::new(CredentialKind::ApiKey, AuthenticationPurpose::BackendApi);
 
-        assert!(credential_satisfies(
-            &reference,
-            &requirement
-        ));
+        assert!(credential_satisfies(&reference, &requirement));
     }
 
     #[test]
     fn invalid_secret_manager_reference_is_rejected() {
         let source = CredentialSource::SecretManager {
-            reference:
-                "api_key=actual-secret".to_string(),
+            reference: "api_key=actual-secret".to_string(),
         };
 
         assert!(matches!(
@@ -2442,9 +2289,7 @@ mod tests {
     #[test]
     fn private_key_material_is_rejected() {
         let source = CredentialSource::External {
-            reference:
-                "-----BEGIN PRIVATE KEY-----secret"
-                    .to_string(),
+            reference: "-----BEGIN PRIVATE KEY-----secret".to_string(),
         };
 
         assert!(matches!(
@@ -2472,25 +2317,17 @@ mod tests {
     #[test]
     fn credential_requirement_matches_provider_and_backend() {
         let reference = environment_reference()
-            .with_provider(
-                ProviderReference::new("ibm").unwrap()
-            )
+            .with_provider(ProviderReference::new("ibm").unwrap())
             .unwrap()
-            .with_backend(
-                BackendReference::new("ibm_torino").unwrap()
-            )
+            .with_backend(BackendReference::new("ibm_torino").unwrap())
             .unwrap();
 
         let requirement = CredentialRequirement::new(
             CredentialKind::ApiKey,
             AuthenticationPurpose::JobSubmission,
         )
-        .for_provider(
-            ProviderReference::new("ibm").unwrap()
-        )
-        .for_backend(
-            BackendReference::new("ibm_torino").unwrap()
-        );
+        .for_provider(ProviderReference::new("ibm").unwrap())
+        .for_backend(BackendReference::new("ibm_torino").unwrap());
 
         assert!(requirement.matches(&reference));
     }
@@ -2498,18 +2335,14 @@ mod tests {
     #[test]
     fn wrong_provider_does_not_match() {
         let reference = environment_reference()
-            .with_provider(
-                ProviderReference::new("ibm").unwrap()
-            )
+            .with_provider(ProviderReference::new("ibm").unwrap())
             .unwrap();
 
         let requirement = CredentialRequirement::new(
             CredentialKind::ApiKey,
             AuthenticationPurpose::JobSubmission,
         )
-        .for_provider(
-            ProviderReference::new("ionq").unwrap()
-        );
+        .for_provider(ProviderReference::new("ionq").unwrap());
 
         assert!(!requirement.matches(&reference));
     }
@@ -2530,16 +2363,10 @@ mod tests {
     fn no_purpose_restriction_allows_any_purpose() {
         let reference = environment_reference();
 
-        assert!(reference.allows_purpose(
-            AuthenticationPurpose::BackendApi
-        ));
+        assert!(reference.allows_purpose(AuthenticationPurpose::BackendApi));
 
-        assert!(reference.allows_purpose(
-            AuthenticationPurpose::JobSubmission
-        ));
+        assert!(reference.allows_purpose(AuthenticationPurpose::JobSubmission));
 
-        assert!(reference.allows_purpose(
-            AuthenticationPurpose::ResultRetrieval
-        ));
+        assert!(reference.allows_purpose(AuthenticationPurpose::ResultRetrieval));
     }
 }

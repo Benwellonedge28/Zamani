@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -140,27 +139,13 @@ impl ClassicalIntegrationErrorKind {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::InvalidRepresentation => {
-                "classical.invalid_representation"
-            }
-            Self::UnresolvedReference => {
-                "classical.unresolved_reference"
-            }
-            Self::MissingDependency => {
-                "classical.missing_dependency"
-            }
-            Self::UnsupportedRequirement => {
-                "classical.unsupported_requirement"
-            }
-            Self::IncompatibleInterface => {
-                "classical.incompatible_interface"
-            }
-            Self::BudgetExhausted => {
-                "classical.budget_exhausted"
-            }
-            Self::IntegrationFailure => {
-                "classical.integration_failure"
-            }
+            Self::InvalidRepresentation => "classical.invalid_representation",
+            Self::UnresolvedReference => "classical.unresolved_reference",
+            Self::MissingDependency => "classical.missing_dependency",
+            Self::UnsupportedRequirement => "classical.unsupported_requirement",
+            Self::IncompatibleInterface => "classical.incompatible_interface",
+            Self::BudgetExhausted => "classical.budget_exhausted",
+            Self::IntegrationFailure => "classical.integration_failure",
         }
     }
 }
@@ -189,10 +174,7 @@ impl ClassicalIntegrationError {
     /// detected the problem. This type does not parse diagnostic strings
     /// or replace the source subsystem's original error.
     #[must_use]
-    pub fn new(
-        kind: ClassicalIntegrationErrorKind,
-        context: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: ClassicalIntegrationErrorKind, context: impl Into<String>) -> Self {
         Self {
             kind,
             context: context.into(),
@@ -257,7 +239,8 @@ pub trait ClassicalIrView {
         &self,
         visitor: &mut dyn FnMut(
             &Self::Operation,
-        ) -> ClassicalIntegrationResult<(), ClassicalIntegrationError>,
+        )
+            -> ClassicalIntegrationResult<(), ClassicalIntegrationError>,
     ) -> ClassicalIntegrationResult<(), Self::Error>;
 
     /// Visit canonical classical values referenced by the fragment.
@@ -268,7 +251,8 @@ pub trait ClassicalIrView {
         &self,
         visitor: &mut dyn FnMut(
             &Self::Value,
-        ) -> ClassicalIntegrationResult<(), ClassicalIntegrationError>,
+        )
+            -> ClassicalIntegrationResult<(), ClassicalIntegrationError>,
     ) -> ClassicalIntegrationResult<(), Self::Error>;
 
     /// Visit dependencies required to preserve the fragment's meaning.
@@ -279,7 +263,8 @@ pub trait ClassicalIrView {
         &self,
         visitor: &mut dyn FnMut(
             &Self::Dependency,
-        ) -> ClassicalIntegrationResult<(), ClassicalIntegrationError>,
+        )
+            -> ClassicalIntegrationResult<(), ClassicalIntegrationError>,
     ) -> ClassicalIntegrationResult<(), Self::Error>;
 
     /// Validate the fragment using the provider's authoritative verifier.
@@ -287,9 +272,7 @@ pub trait ClassicalIrView {
     /// This must include every structural check that the provider claims
     /// is required for safe integration. It must not report success when
     /// validation is incomplete.
-    fn validate(
-        &self,
-    ) -> ClassicalIntegrationResult<(), Self::Error>;
+    fn validate(&self) -> ClassicalIntegrationResult<(), Self::Error>;
 }
 
 /// A sink that consumes canonical classical entities during hybrid
@@ -311,10 +294,7 @@ pub trait ClassicalCompositionSink<V: ClassicalIrView> {
     ) -> ClassicalIntegrationResult<(), Self::Error>;
 
     /// Accept a canonical classical value reference.
-    fn accept_value(
-        &mut self,
-        value: &V::Value,
-    ) -> ClassicalIntegrationResult<(), Self::Error>;
+    fn accept_value(&mut self, value: &V::Value) -> ClassicalIntegrationResult<(), Self::Error>;
 
     /// Accept a canonical dependency.
     fn accept_dependency(
@@ -470,10 +450,7 @@ mod tests {
             error.kind(),
             ClassicalIntegrationErrorKind::UnresolvedReference
         );
-        assert_eq!(
-            error.context(),
-            "value reference could not be resolved"
-        );
+        assert_eq!(error.context(), "value reference could not be resolved");
     }
 
     #[test]

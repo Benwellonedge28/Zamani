@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -131,26 +130,12 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use crate::distributed::observability::metrics::{
-    LabelName,
-    LabelValue,
-    MetricDescriptor,
-    MetricKind,
-    MetricLabels,
-    MetricName,
-    MetricSeriesSnapshot,
-    MetricSnapshot,
-    MetricSnapshotValue,
-    MetricUnit,
-    MetricsConfig,
-    MetricsError,
-    MetricsRegistry,
+    LabelName, LabelValue, MetricDescriptor, MetricKind, MetricLabels, MetricName,
+    MetricSeriesSnapshot, MetricSnapshot, MetricSnapshotValue, MetricUnit, MetricsConfig,
+    MetricsError, MetricsRegistry,
 };
 
-use crate::zur::error::{
-    ErrorKind,
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ErrorKind, ZurError, ZurResult};
 
 // ============================================================================
 // RESULT
@@ -178,28 +163,20 @@ fn metrics_error(error: MetricsError) -> ZurError {
         | MetricsError::InvalidHistogramObservation
         | MetricsError::NonFiniteGauge => ErrorKind::Validation,
 
-        MetricsError::ConflictingDescriptor { .. } => {
-            ErrorKind::ContractViolation
-        }
+        MetricsError::ConflictingDescriptor { .. } => ErrorKind::ContractViolation,
 
         MetricsError::CounterOverflow { .. } => ErrorKind::ResourceUnavailable,
 
-        MetricsError::SeriesBudgetExceeded { .. } => {
-            ErrorKind::BudgetExhausted
-        }
+        MetricsError::SeriesBudgetExceeded { .. } => ErrorKind::BudgetExhausted,
 
         MetricsError::RegistryPoisoned => ErrorKind::Concurrency,
 
         MetricsError::InternalInvariantViolation => ErrorKind::Internal,
     };
 
-    ZurError::with_code(
-        kind,
-        "zur.observability.metrics.failure",
-        error.to_string(),
-    )
-    .expect("static ZUR metrics error code must be valid")
-    .with_component("zur.observability.metrics")
+    ZurError::with_code(kind, "zur.observability.metrics.failure", error.to_string())
+        .expect("static ZUR metrics error code must be valid")
+        .with_component("zur.observability.metrics")
 }
 
 // ============================================================================
@@ -231,19 +208,14 @@ impl ZurMetricName {
     pub fn new(value: impl Into<String>) -> ZurMetricsResult<Self> {
         let value = value.into();
 
-        if !value.starts_with("zur.")
-            || value.len() == "zur.".len()
-        {
-            return Err(
-                ZurError::invalid_input(
-                    "ZUR metric names must begin with the nonempty namespace `zur.`",
-                )
-                .with_component("zur.observability.metrics"),
-            );
+        if !value.starts_with("zur.") || value.len() == "zur.".len() {
+            return Err(ZurError::invalid_input(
+                "ZUR metric names must begin with the nonempty namespace `zur.`",
+            )
+            .with_component("zur.observability.metrics"));
         }
 
-        let name = MetricName::new(value)
-            .map_err(metrics_error)?;
+        let name = MetricName::new(value).map_err(metrics_error)?;
 
         Ok(Self(name))
     }
@@ -283,8 +255,7 @@ pub struct ZurMetricUnit(MetricUnit);
 impl ZurMetricUnit {
     /// Creates a metric unit.
     pub fn new(value: impl Into<String>) -> ZurMetricsResult<Self> {
-        let unit = MetricUnit::new(value)
-            .map_err(metrics_error)?;
+        let unit = MetricUnit::new(value).map_err(metrics_error)?;
 
         Ok(Self(unit))
     }
@@ -355,11 +326,9 @@ impl ZurMetricLabels {
         name: impl Into<String>,
         value: impl Into<String>,
     ) -> ZurMetricsResult<Option<String>> {
-        let name = LabelName::new(name)
-            .map_err(metrics_error)?;
+        let name = LabelName::new(name).map_err(metrics_error)?;
 
-        let value = LabelValue::new(value)
-            .map_err(metrics_error)?;
+        let value = LabelValue::new(value).map_err(metrics_error)?;
 
         let previous = self.labels.insert(name, value);
 
@@ -471,9 +440,7 @@ impl ZurMetricsConfig {
     /// Creates a configuration without an explicit series budget.
     #[must_use]
     pub const fn unlimited() -> Self {
-        Self {
-            max_series: None,
-        }
+        Self { max_series: None }
     }
 
     /// Creates a configuration with an explicit series budget.
@@ -494,9 +461,7 @@ impl ZurMetricsConfig {
 
     fn to_generic(self) -> MetricsConfig {
         match self.max_series {
-            Some(maximum) => {
-                MetricsConfig::with_max_series(maximum)
-            }
+            Some(maximum) => MetricsConfig::with_max_series(maximum),
 
             None => MetricsConfig::unlimited(),
         }
@@ -630,9 +595,7 @@ impl ZurMetricsRegistry {
     #[must_use]
     pub fn new(config: ZurMetricsConfig) -> Self {
         Self {
-            registry: Arc::new(
-                MetricsRegistry::new(config.to_generic()),
-            ),
+            registry: Arc::new(MetricsRegistry::new(config.to_generic())),
         }
     }
 
@@ -641,9 +604,7 @@ impl ZurMetricsRegistry {
     /// This is the preferred integration when the application already
     /// has a canonical metrics registry shared by other subsystems.
     #[must_use]
-    pub fn from_shared(
-        registry: Arc<MetricsRegistry>,
-    ) -> Self {
+    pub fn from_shared(registry: Arc<MetricsRegistry>) -> Self {
         Self { registry }
     }
 
@@ -716,11 +677,7 @@ impl ZurMetricsRegistry {
         let labels = labels.labels;
 
         self.registry
-            .register_histogram(
-                descriptor.to_generic(),
-                labels.clone(),
-                boundaries,
-            )
+            .register_histogram(descriptor.to_generic(), labels.clone(), boundaries)
             .map_err(metrics_error)?;
 
         Ok(ZurHistogram {
@@ -736,16 +693,12 @@ impl ZurMetricsRegistry {
     /// When the registry is shared with other subsystems, their generic
     /// metric series may also appear in this snapshot.
     pub fn snapshot(&self) -> ZurMetricsResult<MetricSnapshot> {
-        self.registry
-            .snapshot()
-            .map_err(metrics_error)
+        self.registry.snapshot().map_err(metrics_error)
     }
 
     /// Returns the number of registered series in the shared registry.
     pub fn series_count(&self) -> ZurMetricsResult<usize> {
-        self.registry
-            .series_count()
-            .map_err(metrics_error)
+        self.registry.series_count().map_err(metrics_error)
     }
 
     /// Returns whether this registry shares the same allocation as
@@ -753,10 +706,7 @@ impl ZurMetricsRegistry {
     ///
     /// This is an identity comparison, not a metric compatibility test.
     #[must_use]
-    pub fn shares_registry_with(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn shares_registry_with(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.registry, &other.registry)
     }
 
@@ -766,20 +716,18 @@ impl ZurMetricsRegistry {
         expected: MetricKind,
     ) -> ZurMetricsResult<()> {
         if descriptor.kind != expected {
-            return Err(
-                ZurError::with_code(
-                    ErrorKind::ContractViolation,
-                    "zur.observability.metrics.kind_mismatch",
-                    format!(
-                        "metric `{}` has kind `{}` but registration requires `{}`",
-                        descriptor.name,
-                        descriptor.kind.as_str(),
-                        expected.as_str(),
-                    ),
-                )
-                .expect("static ZUR error code must be valid")
-                .with_component("zur.observability.metrics"),
-            );
+            return Err(ZurError::with_code(
+                ErrorKind::ContractViolation,
+                "zur.observability.metrics.kind_mismatch",
+                format!(
+                    "metric `{}` has kind `{}` but registration requires `{}`",
+                    descriptor.name,
+                    descriptor.kind.as_str(),
+                    expected.as_str(),
+                ),
+            )
+            .expect("static ZUR error code must be valid")
+            .with_component("zur.observability.metrics"));
         }
 
         Ok(())
@@ -813,11 +761,7 @@ pub type ZurMetricSnapshot = MetricSnapshot;
 mod tests {
     use super::*;
 
-    fn descriptor(
-        name: &str,
-        kind: MetricKind,
-        unit: &str,
-    ) -> ZurMetricDescriptor {
+    fn descriptor(name: &str, kind: MetricKind, unit: &str) -> ZurMetricDescriptor {
         ZurMetricDescriptor::new(
             ZurMetricName::new(name).expect("valid metric name"),
             kind,
@@ -832,44 +776,27 @@ mod tests {
 
     #[test]
     fn metric_names_require_zur_namespace() {
-        assert!(
-            ZurMetricName::new("zur.execution.operations").is_ok()
-        );
+        assert!(ZurMetricName::new("zur.execution.operations").is_ok());
 
-        assert!(
-            ZurMetricName::new("zur.resources.memory.usage").is_ok()
-        );
+        assert!(ZurMetricName::new("zur.resources.memory.usage").is_ok());
 
-        assert!(
-            ZurMetricName::new("execution.operations").is_err()
-        );
+        assert!(ZurMetricName::new("execution.operations").is_err());
 
-        assert!(
-            ZurMetricName::new("zur.").is_err()
-        );
+        assert!(ZurMetricName::new("zur.").is_err());
     }
 
     #[test]
     fn future_metric_names_remain_extensible() {
-        assert!(
-            ZurMetricName::new(
-                "zur.future.photonics.optical.operations"
-            )
-            .is_ok()
-        );
+        assert!(ZurMetricName::new("zur.future.photonics.optical.operations").is_ok());
     }
 
     #[test]
     fn labels_use_canonical_validation() {
         let mut values = labels();
 
-        assert!(
-            values.insert("outcome", "completed").is_ok()
-        );
+        assert!(values.insert("outcome", "completed").is_ok());
 
-        assert!(
-            values.insert("access_token", "secret").is_err()
-        );
+        assert!(values.insert("access_token", "secret").is_err());
 
         assert_eq!(values.len(), 1);
     }
@@ -880,11 +807,7 @@ mod tests {
 
         let counter = registry
             .register_counter(
-                descriptor(
-                    "zur.execution.operations",
-                    MetricKind::Counter,
-                    "count",
-                ),
+                descriptor("zur.execution.operations", MetricKind::Counter, "count"),
                 labels(),
             )
             .expect("counter registration");
@@ -893,10 +816,7 @@ mod tests {
 
         assert_eq!(counter.increment_one().expect("increment"), 4);
 
-        assert_eq!(
-            registry.series_count().expect("series count"),
-            1,
-        );
+        assert_eq!(registry.series_count().expect("series count"), 1,);
     }
 
     #[test]
@@ -905,11 +825,7 @@ mod tests {
 
         let gauge = registry
             .register_gauge(
-                descriptor(
-                    "zur.resources.memory.usage",
-                    MetricKind::Gauge,
-                    "bytes",
-                ),
+                descriptor("zur.resources.memory.usage", MetricKind::Gauge, "bytes"),
                 labels(),
             )
             .expect("gauge registration");
@@ -925,11 +841,7 @@ mod tests {
 
         let histogram = registry
             .register_histogram(
-                descriptor(
-                    "zur.execution.duration",
-                    MetricKind::Histogram,
-                    "seconds",
-                ),
+                descriptor("zur.execution.duration", MetricKind::Histogram, "seconds"),
                 labels(),
                 vec![0.001, 0.01, 0.1, 1.0],
             )
@@ -949,11 +861,7 @@ mod tests {
         let registry = ZurMetricsRegistry::default();
 
         let result = registry.register_counter(
-            descriptor(
-                "zur.execution.operations",
-                MetricKind::Gauge,
-                "count",
-            ),
+            descriptor("zur.execution.operations", MetricKind::Gauge, "count"),
             labels(),
         );
 
@@ -966,11 +874,7 @@ mod tests {
 
         let counter = registry
             .register_counter(
-                descriptor(
-                    "zur.execution.operations",
-                    MetricKind::Counter,
-                    "count",
-                ),
+                descriptor("zur.execution.operations", MetricKind::Counter, "count"),
                 labels(),
             )
             .expect("registration");
@@ -986,9 +890,7 @@ mod tests {
     fn adapters_can_share_one_generic_registry() {
         let generic = Arc::new(MetricsRegistry::default());
 
-        let first = ZurMetricsRegistry::from_shared(
-            Arc::clone(&generic),
-        );
+        let first = ZurMetricsRegistry::from_shared(Arc::clone(&generic));
 
         let second = ZurMetricsRegistry::from_shared(generic);
 
@@ -1001,11 +903,7 @@ mod tests {
 
         registry
             .register_counter(
-                descriptor(
-                    "zur.execution.operations",
-                    MetricKind::Counter,
-                    "count",
-                ),
+                descriptor("zur.execution.operations", MetricKind::Counter, "count"),
                 labels(),
             )
             .expect("registration");
@@ -1017,29 +915,19 @@ mod tests {
 
     #[test]
     fn explicit_series_budget_is_respected() {
-        let registry = ZurMetricsRegistry::new(
-            ZurMetricsConfig::with_max_series(
-                NonZeroUsize::new(1).expect("nonzero"),
-            ),
-        );
+        let registry = ZurMetricsRegistry::new(ZurMetricsConfig::with_max_series(
+            NonZeroUsize::new(1).expect("nonzero"),
+        ));
 
         registry
             .register_counter(
-                descriptor(
-                    "zur.execution.operations",
-                    MetricKind::Counter,
-                    "count",
-                ),
+                descriptor("zur.execution.operations", MetricKind::Counter, "count"),
                 labels(),
             )
             .expect("first series");
 
         let result = registry.register_counter(
-            descriptor(
-                "zur.execution.operations",
-                MetricKind::Counter,
-                "count",
-            ),
+            descriptor("zur.execution.operations", MetricKind::Counter, "count"),
             {
                 let mut values = labels();
                 values.insert("outcome", "failed").expect("label");
@@ -1049,10 +937,7 @@ mod tests {
 
         assert!(result.is_err());
 
-        assert_eq!(
-            registry.series_count().expect("count"),
-            1,
-        );
+        assert_eq!(registry.series_count().expect("count"), 1,);
     }
 
     #[test]
@@ -1061,11 +946,7 @@ mod tests {
 
         let counter = registry
             .register_counter(
-                descriptor(
-                    "zur.execution.operations",
-                    MetricKind::Counter,
-                    "count",
-                ),
+                descriptor("zur.execution.operations", MetricKind::Counter, "count"),
                 labels(),
             )
             .expect("registration");

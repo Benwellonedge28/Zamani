@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -86,14 +85,10 @@ pub type LivenessResult<T> = Result<T, LivenessError>;
 #[non_exhaustive]
 pub enum LivenessError {
     /// A block was registered more than once.
-    DuplicateBlock {
-        block: BlockId,
-    },
+    DuplicateBlock { block: BlockId },
 
     /// A fact was added for a block that has not been registered.
-    UnknownBlock {
-        block: BlockId,
-    },
+    UnknownBlock { block: BlockId },
 
     /// An edge refers to a destination block that was not registered.
     UnknownSuccessor {
@@ -175,11 +170,7 @@ impl LivenessProblem {
     /// If a value is defined earlier in the same block, it should not be
     /// recorded as a block-level upward-exposed use solely because it is
     /// used later in that block.
-    pub fn add_use(
-        &mut self,
-        block: BlockId,
-        value: ValueId,
-    ) -> LivenessResult<()> {
+    pub fn add_use(&mut self, block: BlockId, value: ValueId) -> LivenessResult<()> {
         let facts = self
             .blocks
             .get_mut(&block)
@@ -192,11 +183,7 @@ impl LivenessProblem {
     /// Record a value defined in this block.
     ///
     /// A definition does not automatically imply that the value is live.
-    pub fn add_definition(
-        &mut self,
-        block: BlockId,
-        value: ValueId,
-    ) -> LivenessResult<()> {
+    pub fn add_definition(&mut self, block: BlockId, value: ValueId) -> LivenessResult<()> {
         let facts = self
             .blocks
             .get_mut(&block)
@@ -213,11 +200,7 @@ impl LivenessProblem {
     /// different orders.
     ///
     /// Duplicate edges are idempotent for block-level liveness.
-    pub fn add_successor(
-        &mut self,
-        source: BlockId,
-        destination: BlockId,
-    ) -> LivenessResult<()> {
+    pub fn add_successor(&mut self, source: BlockId, destination: BlockId) -> LivenessResult<()> {
         let facts = self
             .blocks
             .get_mut(&source)
@@ -248,20 +231,18 @@ impl LivenessProblem {
     ///
     /// An empty graph is valid and produces an empty analysis.
     pub fn compute(&self) -> LivenessResult<LivenessAnalysis> {
-        let mut predecessors: BTreeMap<BlockId, BTreeSet<BlockId>> =
-            self.blocks
-                .keys()
-                .copied()
-                .map(|block| (block, BTreeSet::new()))
-                .collect();
+        let mut predecessors: BTreeMap<BlockId, BTreeSet<BlockId>> = self
+            .blocks
+            .keys()
+            .copied()
+            .map(|block| (block, BTreeSet::new()))
+            .collect();
 
         // Validate all CFG endpoints before solving. A malformed edge must
         // never be silently interpreted as a terminal path.
         for (&source, facts) in &self.blocks {
             for &destination in &facts.successors {
-                let Some(destination_predecessors) =
-                    predecessors.get_mut(&destination)
-                else {
+                let Some(destination_predecessors) = predecessors.get_mut(&destination) else {
                     return Err(LivenessError::UnknownSuccessor {
                         source,
                         destination,
@@ -283,11 +264,9 @@ impl LivenessProblem {
 
         // Reverse block order is a deterministic initial ordering. The
         // worklist algorithm remains correct regardless of this ordering.
-        let mut worklist: VecDeque<BlockId> =
-            self.blocks.keys().rev().copied().collect();
+        let mut worklist: VecDeque<BlockId> = self.blocks.keys().rev().copied().collect();
 
-        let mut queued: BTreeSet<BlockId> =
-            self.blocks.keys().copied().collect();
+        let mut queued: BTreeSet<BlockId> = self.blocks.keys().copied().collect();
 
         while let Some(block) = worklist.pop_front() {
             queued.remove(&block);
@@ -363,10 +342,7 @@ impl LivenessAnalysis {
     ///
     /// Returns `None` if the block was not part of the analyzed problem.
     #[must_use]
-    pub fn live_in(
-        &self,
-        block: BlockId,
-    ) -> Option<&BTreeSet<ValueId>> {
+    pub fn live_in(&self, block: BlockId) -> Option<&BTreeSet<ValueId>> {
         self.live_in.get(&block)
     }
 
@@ -374,10 +350,7 @@ impl LivenessAnalysis {
     ///
     /// Returns `None` if the block was not part of the analyzed problem.
     #[must_use]
-    pub fn live_out(
-        &self,
-        block: BlockId,
-    ) -> Option<&BTreeSet<ValueId>> {
+    pub fn live_out(&self, block: BlockId) -> Option<&BTreeSet<ValueId>> {
         self.live_out.get(&block)
     }
 
@@ -385,10 +358,7 @@ impl LivenessAnalysis {
     ///
     /// Returns `None` if the block was not part of the analyzed problem.
     #[must_use]
-    pub fn predecessors(
-        &self,
-        block: BlockId,
-    ) -> Option<&BTreeSet<BlockId>> {
+    pub fn predecessors(&self, block: BlockId) -> Option<&BTreeSet<BlockId>> {
         self.predecessors.get(&block)
     }
 
@@ -396,11 +366,7 @@ impl LivenessAnalysis {
     ///
     /// Returns `None` for an unknown block.
     #[must_use]
-    pub fn is_live_in(
-        &self,
-        block: BlockId,
-        value: ValueId,
-    ) -> Option<bool> {
+    pub fn is_live_in(&self, block: BlockId, value: ValueId) -> Option<bool> {
         self.live_in(block).map(|values| values.contains(&value))
     }
 
@@ -408,11 +374,7 @@ impl LivenessAnalysis {
     ///
     /// Returns `None` for an unknown block.
     #[must_use]
-    pub fn is_live_out(
-        &self,
-        block: BlockId,
-        value: ValueId,
-    ) -> Option<bool> {
+    pub fn is_live_out(&self, block: BlockId, value: ValueId) -> Option<bool> {
         self.live_out(block).map(|values| values.contains(&value))
     }
 
@@ -666,10 +628,7 @@ mod tests {
         let result = problem.compute().unwrap();
 
         assert!(result.is_live_out(first, input).unwrap());
-        assert_eq!(
-            result.predecessors(second),
-            Some(&BTreeSet::from([first]))
-        );
+        assert_eq!(result.predecessors(second), Some(&BTreeSet::from([first])));
     }
 
     #[test]
@@ -685,10 +644,7 @@ mod tests {
 
         let result = problem.compute().unwrap();
 
-        assert_eq!(
-            result.live_in(entry),
-            Some(&BTreeSet::from([used]))
-        );
+        assert_eq!(result.live_in(entry), Some(&BTreeSet::from([used])));
         assert_eq!(result.live_out(entry), Some(&BTreeSet::new()));
     }
 
@@ -722,14 +678,8 @@ mod tests {
         let second_result = second.compute().unwrap();
 
         for block in [a, b, c] {
-            assert_eq!(
-                first_result.live_in(block),
-                second_result.live_in(block)
-            );
-            assert_eq!(
-                first_result.live_out(block),
-                second_result.live_out(block)
-            );
+            assert_eq!(first_result.live_in(block), second_result.live_in(block));
+            assert_eq!(first_result.live_out(block), second_result.live_out(block));
         }
     }
 }

@@ -592,12 +592,7 @@ pub use planner::PLANNER_CONTRACT_VERSION;
 ///
 /// This does not flatten algorithm-specific types into the parent namespace.
 pub mod prelude {
-    pub use super::{
-        PlannerId,
-        PlannerMetadata,
-        SchedulingPlanner,
-        PLANNER_CONTRACT_VERSION,
-    };
+    pub use super::{PlannerId, PlannerMetadata, SchedulingPlanner, PLANNER_CONTRACT_VERSION};
 }
 
 // =============================================================================
@@ -616,8 +611,6 @@ pub mod prelude {
 // =============================================================================
 
 #[allow(dead_code)]
-fn assert_planner_object_safe(
-    planner: &dyn SchedulingPlanner,
-) -> &dyn SchedulingPlanner {
+fn assert_planner_object_safe(planner: &dyn SchedulingPlanner) -> &dyn SchedulingPlanner {
     planner
 }

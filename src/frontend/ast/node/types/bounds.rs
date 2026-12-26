@@ -636,10 +636,7 @@ impl TypeBounds {
     ///
     /// The policy is a compiler input and is not part of Zamani language
     /// semantics.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         for bound in &self.0 {
             bound.validate_with_policy(policy)?;
         }
@@ -769,11 +766,9 @@ mod tests {
     #[test]
     fn supports_arbitrary_generic_bound_arity() {
         let bounds = TypeBounds::from_iter(
-            [
-                "A", "B", "C", "D", "E", "F", "G", "H",
-            ]
-            .into_iter()
-            .map(named),
+            ["A", "B", "C", "D", "E", "F", "G", "H"]
+                .into_iter()
+                .map(named),
         );
 
         assert_eq!(bounds.len(), 8);
@@ -793,8 +788,7 @@ mod tests {
 
     #[test]
     fn pop_and_clear_are_structural_operations() {
-        let mut bounds =
-            TypeBounds::from_vec(vec![named("A"), named("B")]);
+        let mut bounds = TypeBounds::from_vec(vec![named("A"), named("B")]);
 
         assert_eq!(bounds.pop(), Some(named("B")));
         assert_eq!(bounds.to_source_string(), "A");
@@ -806,10 +800,7 @@ mod tests {
 
     #[test]
     fn validates_canonical_type_expressions() {
-        let bounds = TypeBounds::from_vec(vec![
-            named("Numeric"),
-            named("Serializable"),
-        ]);
+        let bounds = TypeBounds::from_vec(vec![named("Numeric"), named("Serializable")]);
 
         assert!(bounds.validate().is_ok());
     }
@@ -834,33 +825,28 @@ mod tests {
 
     #[test]
     fn borrowed_iteration_preserves_order() {
-        let bounds =
-            TypeBounds::from_vec(vec![named("A"), named("B"), named("C")]);
+        let bounds = TypeBounds::from_vec(vec![named("A"), named("B"), named("C")]);
 
-        let names: Vec<String> =
-            bounds.iter().map(TypeExpr::to_source_string).collect();
+        let names: Vec<String> = bounds.iter().map(TypeExpr::to_source_string).collect();
 
         assert_eq!(names, vec!["A", "B", "C"]);
     }
 
     #[test]
     fn display_is_deterministic() {
-        let bounds =
-            TypeBounds::from_vec(vec![named("A"), named("B")]);
+        let bounds = TypeBounds::from_vec(vec![named("A"), named("B")]);
 
         assert_eq!(bounds.to_string(), "A + B");
     }
 
     #[test]
     fn serde_round_trip_preserves_structure() {
-        let bounds =
-            TypeBounds::from_vec(vec![named("A"), named("B")]);
+        let bounds = TypeBounds::from_vec(vec![named("A"), named("B")]);
 
-        let encoded = serde_json::to_string(&bounds)
-            .expect("TypeBounds should serialize");
+        let encoded = serde_json::to_string(&bounds).expect("TypeBounds should serialize");
 
-        let decoded: TypeBounds = serde_json::from_str(&encoded)
-            .expect("TypeBounds should deserialize");
+        let decoded: TypeBounds =
+            serde_json::from_str(&encoded).expect("TypeBounds should deserialize");
 
         assert_eq!(decoded, bounds);
     }

@@ -444,8 +444,7 @@ use core::fmt;
 // ============================================================================
 
 /// Stable semantic schema identifier.
-pub const SENSITIVITY_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.propagation.sensitivity";
+pub const SENSITIVITY_SCHEMA_ID: &str = "zamani.quantum.zqn.propagation.sensitivity";
 
 /// Semantic version of this module's public contract.
 pub const SENSITIVITY_SCHEMA_VERSION: u32 = 1;
@@ -761,17 +760,13 @@ impl SensitivityLimits {
         parameters: usize,
         outputs: usize,
     ) -> Result<(), SensitivityError> {
-        let requested = (parameters as u128)
-            .checked_mul(outputs as u128)
-            .ok_or(SensitivityError::SizeOverflow {
+        let requested = (parameters as u128).checked_mul(outputs as u128).ok_or(
+            SensitivityError::SizeOverflow {
                 context: "parameter_count * output_count",
-            })?;
+            },
+        )?;
 
-        self.check(
-            requested,
-            self.max_jacobian_elements,
-            "jacobian elements",
-        )
+        self.check(requested, self.max_jacobian_elements, "jacobian elements")
     }
 
     fn checked_influence_elements(
@@ -779,17 +774,13 @@ impl SensitivityLimits {
         parameters: usize,
         outputs: usize,
     ) -> Result<(), SensitivityError> {
-        let requested = (parameters as u128)
-            .checked_mul(outputs as u128)
-            .ok_or(SensitivityError::SizeOverflow {
+        let requested = (parameters as u128).checked_mul(outputs as u128).ok_or(
+            SensitivityError::SizeOverflow {
                 context: "parameter_count * output_count",
-            })?;
+            },
+        )?;
 
-        self.check(
-            requested,
-            self.max_influence_elements,
-            "influence elements",
-        )
+        self.check(requested, self.max_influence_elements, "influence elements")
     }
 }
 
@@ -911,27 +902,19 @@ impl ParameterVector {
     }
 
     /// Creates a perturbed copy.
-    pub fn with_perturbation(
-        &self,
-        index: usize,
-        delta: f64,
-    ) -> Result<Self, SensitivityError> {
+    pub fn with_perturbation(&self, index: usize, delta: f64) -> Result<Self, SensitivityError> {
         validate_finite("delta", delta)?;
 
-        let current = self
-            .get(index)
-            .ok_or(SensitivityError::DimensionMismatch {
-                expected: self.len(),
-                actual: index.saturating_add(1),
-                context: "parameter index",
-            })?;
+        let current = self.get(index).ok_or(SensitivityError::DimensionMismatch {
+            expected: self.len(),
+            actual: index.saturating_add(1),
+            context: "parameter index",
+        })?;
 
         let perturbed = current + delta;
 
         if !perturbed.is_finite() {
-            return Err(SensitivityError::InvalidPerturbedParameters {
-                parameter: index,
-            });
+            return Err(SensitivityError::InvalidPerturbedParameters { parameter: index });
         }
 
         let mut values = self.values.clone();
@@ -1054,12 +1037,7 @@ impl SensitivityMatrix {
         parameters: usize,
         values: Vec<f64>,
     ) -> Result<Self, SensitivityError> {
-        Self::new(
-            outputs,
-            parameters,
-            values,
-            SensitivityKind::Exact,
-        )
+        Self::new(outputs, parameters, values, SensitivityKind::Exact)
     }
 
     /// Creates an externally supplied approximate Jacobian.
@@ -1068,12 +1046,7 @@ impl SensitivityMatrix {
         parameters: usize,
         values: Vec<f64>,
     ) -> Result<Self, SensitivityError> {
-        Self::new(
-            outputs,
-            parameters,
-            values,
-            SensitivityKind::Approximate,
-        )
+        Self::new(outputs, parameters, values, SensitivityKind::Approximate)
     }
 
     /// Number of outputs.
@@ -1160,11 +1133,7 @@ pub struct RelativeSensitivity {
 
 impl RelativeSensitivity {
     /// Computes normalized sensitivity.
-    pub fn calculate(
-        derivative: f64,
-        input: f64,
-        output: f64,
-    ) -> Result<Self, SensitivityError> {
+    pub fn calculate(derivative: f64, input: f64, output: f64) -> Result<Self, SensitivityError> {
         validate_finite("derivative", derivative)?;
         validate_finite("input", input)?;
         validate_finite("output", output)?;
@@ -1230,12 +1199,7 @@ impl SensitivityInfluence {
 
         let relative = match (input_value, output_value) {
             (Some(input), Some(output)) if output != 0.0 => {
-                Some(RelativeSensitivity::calculate(
-                    derivative,
-                    input,
-                    output,
-                )?
-                .relative)
+                Some(RelativeSensitivity::calculate(derivative, input, output)?.relative)
             }
             _ => None,
         };
@@ -1253,10 +1217,7 @@ impl SensitivityInfluence {
 
                 let contribution = magnitude * uncertainty;
 
-                validate_finite(
-                    "uncertainty_contribution",
-                    contribution,
-                )?;
+                validate_finite("uncertainty_contribution", contribution)?;
 
                 Some(contribution)
             }
@@ -1358,22 +1319,20 @@ impl SensitivityReport {
 
         for output in 0..jacobian.output_count() {
             for parameter in 0..jacobian.parameter_count() {
-                let derivative = jacobian
-                    .get(output, parameter)
-                    .ok_or(SensitivityError::DimensionMismatch {
-                        expected: jacobian.output_count(),
-                        actual: output,
-                        context: "jacobian output access",
-                    })?;
+                let derivative =
+                    jacobian
+                        .get(output, parameter)
+                        .ok_or(SensitivityError::DimensionMismatch {
+                            expected: jacobian.output_count(),
+                            actual: output,
+                            context: "jacobian output access",
+                        })?;
 
-                let parameter_value =
-                    parameters.as_ref().and_then(|p| p.get(parameter));
+                let parameter_value = parameters.as_ref().and_then(|p| p.get(parameter));
 
-                let output_value =
-                    baseline_outputs.as_ref().and_then(|o| o.get(output));
+                let output_value = baseline_outputs.as_ref().and_then(|o| o.get(output));
 
-                let uncertainty =
-                    standard_uncertainties.and_then(|u| u.get(parameter).copied());
+                let uncertainty = standard_uncertainties.and_then(|u| u.get(parameter).copied());
 
                 influences.push(SensitivityInfluence::from_derivative(
                     output,
@@ -1386,11 +1345,9 @@ impl SensitivityReport {
             }
         }
 
-        let parameter_ranking =
-            rank_parameters(&influences, jacobian.parameter_count())?;
+        let parameter_ranking = rank_parameters(&influences, jacobian.parameter_count())?;
 
-        let output_ranking =
-            rank_outputs(&influences, jacobian.output_count())?;
+        let output_ranking = rank_outputs(&influences, jacobian.output_count())?;
 
         Ok(Self {
             jacobian,
@@ -1486,8 +1443,7 @@ fn rank_parameters(
             .filter(|entry| entry.parameter == parameter)
         {
             absolute_influence += influence.magnitude;
-            maximum_influence =
-                maximum_influence.max(influence.magnitude);
+            maximum_influence = maximum_influence.max(influence.magnitude);
 
             if let Some(value) = influence.uncertainty_contribution {
                 uncertainty_influence += value;
@@ -1499,18 +1455,14 @@ fn rank_parameters(
         validate_finite("parameter maximum influence", maximum_influence)?;
 
         if has_uncertainty {
-            validate_finite(
-                "parameter uncertainty influence",
-                uncertainty_influence,
-            )?;
+            validate_finite("parameter uncertainty influence", uncertainty_influence)?;
         }
 
         result.push(RankedParameter {
             parameter,
             absolute_influence,
             maximum_influence,
-            uncertainty_influence: has_uncertainty
-                .then_some(uncertainty_influence),
+            uncertainty_influence: has_uncertainty.then_some(uncertainty_influence),
         });
     }
 
@@ -1533,8 +1485,7 @@ fn rank_outputs(
 
         for influence in influences.iter().filter(|entry| entry.output == output) {
             absolute_influence += influence.magnitude;
-            maximum_influence =
-                maximum_influence.max(influence.magnitude);
+            maximum_influence = maximum_influence.max(influence.magnitude);
 
             if let Some(value) = influence.uncertainty_contribution {
                 uncertainty_influence += value;
@@ -1546,18 +1497,14 @@ fn rank_outputs(
         validate_finite("output maximum influence", maximum_influence)?;
 
         if has_uncertainty {
-            validate_finite(
-                "output uncertainty influence",
-                uncertainty_influence,
-            )?;
+            validate_finite("output uncertainty influence", uncertainty_influence)?;
         }
 
         result.push(RankedOutput {
             output,
             absolute_influence,
             maximum_influence,
-            uncertainty_influence: has_uncertainty
-                .then_some(uncertainty_influence),
+            uncertainty_influence: has_uncertainty.then_some(uncertainty_influence),
         });
     }
 
@@ -1566,22 +1513,14 @@ fn rank_outputs(
     Ok(result)
 }
 
-fn compare_ranked_parameters(
-    lhs: &RankedParameter,
-    rhs: &RankedParameter,
-) -> Ordering {
+fn compare_ranked_parameters(lhs: &RankedParameter, rhs: &RankedParameter) -> Ordering {
     rhs.absolute_influence
         .partial_cmp(&lhs.absolute_influence)
         .unwrap_or(Ordering::Equal)
-        .then_with(|| {
-            lhs.parameter.cmp(&rhs.parameter)
-        })
+        .then_with(|| lhs.parameter.cmp(&rhs.parameter))
 }
 
-fn compare_ranked_outputs(
-    lhs: &RankedOutput,
-    rhs: &RankedOutput,
-) -> Ordering {
+fn compare_ranked_outputs(lhs: &RankedOutput, rhs: &RankedOutput) -> Ordering {
     rhs.absolute_influence
         .partial_cmp(&lhs.absolute_influence)
         .unwrap_or(Ordering::Equal)
@@ -1612,10 +1551,7 @@ fn compare_ranked_outputs(
 /// model, fidelity metric or any other deterministic function.
 pub trait SensitivityModel {
     /// Evaluates the model.
-    fn evaluate(
-        &self,
-        parameters: &[f64],
-    ) -> Result<Vec<f64>, SensitivityModelError>;
+    fn evaluate(&self, parameters: &[f64]) -> Result<Vec<f64>, SensitivityModelError>;
 }
 
 /// Model-level failure.
@@ -1706,12 +1642,7 @@ impl SensitivityAnalyzer {
             FiniteDifferenceMethod::Forward
             | FiniteDifferenceMethod::Backward
             | FiniteDifferenceMethod::Central => {
-                self.evaluate_checked(
-                    model,
-                    parameters,
-                    0,
-                    EvaluationDirection::Baseline,
-                )?
+                self.evaluate_checked(model, parameters, 0, EvaluationDirection::Baseline)?
             }
         };
 
@@ -1719,20 +1650,15 @@ impl SensitivityAnalyzer {
 
         self.policy
             .limits
-            .checked_jacobian_elements(
-                parameter_count,
-                output_count,
-            )?;
+            .checked_jacobian_elements(parameter_count, output_count)?;
 
         let evaluation_count = match self.policy.method {
-            FiniteDifferenceMethod::Forward
-            | FiniteDifferenceMethod::Backward => {
-                (parameter_count as u128)
-                    .checked_add(1)
-                    .ok_or(SensitivityError::SizeOverflow {
-                        context: "finite-difference evaluation count",
-                    })?
-            }
+            FiniteDifferenceMethod::Forward | FiniteDifferenceMethod::Backward => (parameter_count
+                as u128)
+                .checked_add(1)
+                .ok_or(SensitivityError::SizeOverflow {
+                    context: "finite-difference evaluation count",
+                })?,
             FiniteDifferenceMethod::Central => {
                 (parameter_count as u128)
                     .checked_mul(2)
@@ -1748,41 +1674,38 @@ impl SensitivityAnalyzer {
             "model evaluations",
         )?;
 
-        let matrix_len = output_count
-            .checked_mul(parameter_count)
-            .ok_or(SensitivityError::SizeOverflow {
-                context: "jacobian allocation",
-            })?;
+        let matrix_len =
+            output_count
+                .checked_mul(parameter_count)
+                .ok_or(SensitivityError::SizeOverflow {
+                    context: "jacobian allocation",
+                })?;
 
         let mut jacobian = Vec::with_capacity(matrix_len);
 
         for output in 0..output_count {
             for parameter in 0..parameter_count {
-                let step = self
-                    .policy
-                    .step_for(parameters.get(parameter).ok_or(
-                        SensitivityError::DimensionMismatch {
-                            expected: parameter_count,
-                            actual: parameter,
-                            context: "parameter lookup",
-                        },
-                    )?)?;
+                let step = self.policy.step_for(parameters.get(parameter).ok_or(
+                    SensitivityError::DimensionMismatch {
+                        expected: parameter_count,
+                        actual: parameter,
+                        context: "parameter lookup",
+                    },
+                )?)?;
 
-                let derivative = match self.policy.method {
-                    FiniteDifferenceMethod::Forward => {
-                        let positive =
-                            parameters.with_perturbation(parameter, step)?;
+                let derivative =
+                    match self.policy.method {
+                        FiniteDifferenceMethod::Forward => {
+                            let positive = parameters.with_perturbation(parameter, step)?;
 
-                        let positive_output =
-                            self.evaluate_checked(
+                            let positive_output = self.evaluate_checked(
                                 model,
                                 &positive,
                                 parameter,
                                 EvaluationDirection::Positive,
                             )?;
 
-                        let value_plus =
-                            positive_output.get(output).ok_or(
+                            let value_plus = positive_output.get(output).ok_or(
                                 SensitivityError::DimensionMismatch {
                                     expected: output_count,
                                     actual: positive_output.len(),
@@ -1790,8 +1713,7 @@ impl SensitivityAnalyzer {
                                 },
                             )?;
 
-                        let value_zero =
-                            baseline.get(output).ok_or(
+                            let value_zero = baseline.get(output).ok_or(
                                 SensitivityError::DimensionMismatch {
                                     expected: output_count,
                                     actual: baseline.len(),
@@ -1799,23 +1721,20 @@ impl SensitivityAnalyzer {
                                 },
                             )?;
 
-                        (value_plus - value_zero) / step
-                    }
+                            (value_plus - value_zero) / step
+                        }
 
-                    FiniteDifferenceMethod::Backward => {
-                        let negative =
-                            parameters.with_perturbation(parameter, -step)?;
+                        FiniteDifferenceMethod::Backward => {
+                            let negative = parameters.with_perturbation(parameter, -step)?;
 
-                        let negative_output =
-                            self.evaluate_checked(
+                            let negative_output = self.evaluate_checked(
                                 model,
                                 &negative,
                                 parameter,
                                 EvaluationDirection::Negative,
                             )?;
 
-                        let value_minus =
-                            negative_output.get(output).ok_or(
+                            let value_minus = negative_output.get(output).ok_or(
                                 SensitivityError::DimensionMismatch {
                                     expected: output_count,
                                     actual: negative_output.len(),
@@ -1823,8 +1742,7 @@ impl SensitivityAnalyzer {
                                 },
                             )?;
 
-                        let value_zero =
-                            baseline.get(output).ok_or(
+                            let value_zero = baseline.get(output).ok_or(
                                 SensitivityError::DimensionMismatch {
                                     expected: output_count,
                                     actual: baseline.len(),
@@ -1832,34 +1750,29 @@ impl SensitivityAnalyzer {
                                 },
                             )?;
 
-                        (value_zero - value_minus) / step
-                    }
+                            (value_zero - value_minus) / step
+                        }
 
-                    FiniteDifferenceMethod::Central => {
-                        let positive =
-                            parameters.with_perturbation(parameter, step)?;
+                        FiniteDifferenceMethod::Central => {
+                            let positive = parameters.with_perturbation(parameter, step)?;
 
-                        let negative =
-                            parameters.with_perturbation(parameter, -step)?;
+                            let negative = parameters.with_perturbation(parameter, -step)?;
 
-                        let positive_output =
-                            self.evaluate_checked(
+                            let positive_output = self.evaluate_checked(
                                 model,
                                 &positive,
                                 parameter,
                                 EvaluationDirection::Positive,
                             )?;
 
-                        let negative_output =
-                            self.evaluate_checked(
+                            let negative_output = self.evaluate_checked(
                                 model,
                                 &negative,
                                 parameter,
                                 EvaluationDirection::Negative,
                             )?;
 
-                        let value_plus =
-                            positive_output.get(output).ok_or(
+                            let value_plus = positive_output.get(output).ok_or(
                                 SensitivityError::DimensionMismatch {
                                     expected: output_count,
                                     actual: positive_output.len(),
@@ -1867,8 +1780,7 @@ impl SensitivityAnalyzer {
                                 },
                             )?;
 
-                        let value_minus =
-                            negative_output.get(output).ok_or(
+                            let value_minus = negative_output.get(output).ok_or(
                                 SensitivityError::DimensionMismatch {
                                     expected: output_count,
                                     actual: negative_output.len(),
@@ -1876,9 +1788,9 @@ impl SensitivityAnalyzer {
                                 },
                             )?;
 
-                        (value_plus - value_minus) / (2.0 * step)
-                    }
-                };
+                            (value_plus - value_minus) / (2.0 * step)
+                        }
+                    };
 
                 validate_finite("finite_difference_derivative", derivative)?;
 
@@ -1901,12 +1813,12 @@ impl SensitivityAnalyzer {
         parameter: usize,
         direction: EvaluationDirection,
     ) -> Result<OutputVector, SensitivityError> {
-        let values = model
-            .evaluate(parameters.as_slice())
-            .map_err(|_| SensitivityError::ModelEvaluationFailed {
+        let values = model.evaluate(parameters.as_slice()).map_err(|_| {
+            SensitivityError::ModelEvaluationFailed {
                 parameter,
                 direction,
-            })?;
+            }
+        })?;
 
         OutputVector::new(values)
     }
@@ -1921,10 +1833,7 @@ impl SensitivityAnalyzer {
     ) -> Result<SensitivityReport, SensitivityError> {
         self.policy
             .limits
-            .checked_influence_elements(
-                jacobian.parameter_count(),
-                jacobian.output_count(),
-            )?;
+            .checked_influence_elements(jacobian.parameter_count(), jacobian.output_count())?;
 
         SensitivityReport::from_jacobian(
             jacobian,
@@ -1941,16 +1850,14 @@ impl SensitivityAnalyzer {
         parameters: &ParameterVector,
         standard_uncertainties: Option<&[f64]>,
     ) -> Result<SensitivityReport, SensitivityError> {
-        let jacobian =
-            self.finite_difference(model, parameters)?;
+        let jacobian = self.finite_difference(model, parameters)?;
 
-        let baseline =
-            OutputVector::new(model.evaluate(parameters.as_slice()).map_err(
-                |_| SensitivityError::ModelEvaluationFailed {
-                    parameter: 0,
-                    direction: EvaluationDirection::Baseline,
-                },
-            )?)?;
+        let baseline = OutputVector::new(model.evaluate(parameters.as_slice()).map_err(|_| {
+            SensitivityError::ModelEvaluationFailed {
+                parameter: 0,
+                direction: EvaluationDirection::Baseline,
+            }
+        })?)?;
 
         self.report(
             jacobian,
@@ -1987,9 +1894,7 @@ impl CovarianceMatrix {
         tolerance: f64,
     ) -> Result<Self, SensitivityError> {
         if !tolerance.is_finite() || tolerance < 0.0 {
-            return Err(SensitivityError::InvalidTolerance {
-                value: tolerance,
-            });
+            return Err(SensitivityError::InvalidTolerance { value: tolerance });
         }
 
         let expected = dimension
@@ -2018,11 +1923,7 @@ impl CovarianceMatrix {
                 let value = values[index];
 
                 if !value.is_finite() {
-                    return Err(SensitivityError::InvalidCovariance {
-                        row,
-                        column,
-                        value,
-                    });
+                    return Err(SensitivityError::InvalidCovariance { row, column, value });
                 }
             }
         }
@@ -2057,16 +1958,11 @@ impl CovarianceMatrix {
             }
         }
 
-        Ok(Self {
-            dimension,
-            values,
-        })
+        Ok(Self { dimension, values })
     }
 
     /// Creates a diagonal covariance matrix from standard uncertainties.
-    pub fn diagonal(
-        standard_uncertainties: &[f64],
-    ) -> Result<Self, SensitivityError> {
+    pub fn diagonal(standard_uncertainties: &[f64]) -> Result<Self, SensitivityError> {
         let dimension = standard_uncertainties.len();
 
         let size = dimension
@@ -2099,11 +1995,7 @@ impl CovarianceMatrix {
             values[diagonal_index] = variance;
         }
 
-        Self::new(
-            dimension,
-            values,
-            DEFAULT_TOLERANCE,
-        )
+        Self::new(dimension, values, DEFAULT_TOLERANCE)
     }
 
     /// Dimension of the covariance matrix.
@@ -2117,9 +2009,7 @@ impl CovarianceMatrix {
             return None;
         }
 
-        let index = row
-            .checked_mul(self.dimension)?
-            .checked_add(column)?;
+        let index = row.checked_mul(self.dimension)?.checked_add(column)?;
 
         self.values.get(index).copied()
     }
@@ -2157,21 +2047,17 @@ pub fn propagated_output_variance(
     for i in 0..sensitivity.len() {
         for j in 0..sensitivity.len() {
             let covariance_ij =
-                covariance.get(i, j).ok_or(
-                    SensitivityError::DimensionMismatch {
+                covariance
+                    .get(i, j)
+                    .ok_or(SensitivityError::DimensionMismatch {
                         expected: covariance.dimension(),
                         actual: i,
                         context: "covariance access",
-                    },
-                )?;
+                    })?;
 
-            variance +=
-                sensitivity[i] * covariance_ij * sensitivity[j];
+            variance += sensitivity[i] * covariance_ij * sensitivity[j];
 
-            validate_finite(
-                "propagated variance",
-                variance,
-            )?;
+            validate_finite("propagated variance", variance)?;
         }
     }
 
@@ -2200,15 +2086,11 @@ pub fn propagated_output_standard_uncertainty(
     sensitivity: &[f64],
     covariance: &CovarianceMatrix,
 ) -> Result<f64, SensitivityError> {
-    let variance =
-        propagated_output_variance(sensitivity, covariance)?;
+    let variance = propagated_output_variance(sensitivity, covariance)?;
 
     let standard_uncertainty = variance.sqrt();
 
-    validate_finite(
-        "propagated standard uncertainty",
-        standard_uncertainty,
-    )?;
+    validate_finite("propagated standard uncertainty", standard_uncertainty)?;
 
     Ok(standard_uncertainty)
 }
@@ -2217,28 +2099,17 @@ pub fn propagated_output_standard_uncertainty(
 // Validation helpers
 // ============================================================================
 
-fn validate_finite(
-    field: &'static str,
-    value: f64,
-) -> Result<(), SensitivityError> {
+fn validate_finite(field: &'static str, value: f64) -> Result<(), SensitivityError> {
     if !value.is_finite() {
-        return Err(SensitivityError::NonFinite {
-            field,
-            value,
-        });
+        return Err(SensitivityError::NonFinite { field, value });
     }
 
     Ok(())
 }
 
-fn validate_positive_finite(
-    field: &'static str,
-    value: f64,
-) -> Result<(), SensitivityError> {
+fn validate_positive_finite(field: &'static str, value: f64) -> Result<(), SensitivityError> {
     if !value.is_finite() || value <= 0.0 {
-        return Err(SensitivityError::InvalidStep {
-            value,
-        });
+        return Err(SensitivityError::InvalidStep { value });
     }
 
     // Keep the field argument semantically useful without creating a separate
@@ -2259,21 +2130,14 @@ mod tests {
     struct LinearModel;
 
     impl SensitivityModel for LinearModel {
-        fn evaluate(
-            &self,
-            parameters: &[f64],
-        ) -> Result<Vec<f64>, SensitivityModelError> {
+        fn evaluate(&self, parameters: &[f64]) -> Result<Vec<f64>, SensitivityModelError> {
             if parameters.len() != 2 {
-                return Err(SensitivityModelError::new(
-                    "expected two parameters",
-                ));
+                return Err(SensitivityModelError::new("expected two parameters"));
             }
 
             Ok(vec![
-                2.0 * parameters[0]
-                    + 3.0 * parameters[1],
-                5.0 * parameters[0]
-                    - parameters[1],
+                2.0 * parameters[0] + 3.0 * parameters[1],
+                5.0 * parameters[0] - parameters[1],
             ])
         }
     }
@@ -2281,38 +2145,25 @@ mod tests {
     struct ProductModel;
 
     impl SensitivityModel for ProductModel {
-        fn evaluate(
-            &self,
-            parameters: &[f64],
-        ) -> Result<Vec<f64>, SensitivityModelError> {
+        fn evaluate(&self, parameters: &[f64]) -> Result<Vec<f64>, SensitivityModelError> {
             if parameters.len() != 2 {
-                return Err(SensitivityModelError::new(
-                    "expected two parameters",
-                ));
+                return Err(SensitivityModelError::new("expected two parameters"));
             }
 
-            Ok(vec![
-                parameters[0] * parameters[1],
-            ])
+            Ok(vec![parameters[0] * parameters[1]])
         }
     }
 
     #[test]
     fn parameter_vector_rejects_non_finite_values() {
-        let result =
-            ParameterVector::new(vec![1.0, f64::NAN]);
+        let result = ParameterVector::new(vec![1.0, f64::NAN]);
 
-        assert!(matches!(
-            result,
-            Err(SensitivityError::NonFinite { .. })
-        ));
+        assert!(matches!(result, Err(SensitivityError::NonFinite { .. })));
     }
 
     #[test]
     fn parameter_vector_perturbation_is_deterministic() {
-        let parameters =
-            ParameterVector::new(vec![1.0, 2.0])
-                .expect("valid parameters");
+        let parameters = ParameterVector::new(vec![1.0, 2.0]).expect("valid parameters");
 
         let positive = parameters
             .with_perturbation(0, 0.5)
@@ -2323,31 +2174,21 @@ mod tests {
 
     #[test]
     fn exact_jacobian_has_expected_dimensions() {
-        let jacobian = SensitivityMatrix::exact(
-            2,
-            2,
-            vec![2.0, 3.0, 5.0, -1.0],
-        )
-        .expect("valid jacobian");
+        let jacobian =
+            SensitivityMatrix::exact(2, 2, vec![2.0, 3.0, 5.0, -1.0]).expect("valid jacobian");
 
         assert_eq!(jacobian.output_count(), 2);
         assert_eq!(jacobian.parameter_count(), 2);
         assert_eq!(jacobian.get(0, 0), Some(2.0));
         assert_eq!(jacobian.get(1, 1), Some(-1.0));
-        assert_eq!(
-            jacobian.kind(),
-            SensitivityKind::Exact
-        );
+        assert_eq!(jacobian.kind(), SensitivityKind::Exact);
     }
 
     #[test]
     fn central_difference_matches_linear_model() {
-        let analyzer =
-            SensitivityAnalyzer::standard();
+        let analyzer = SensitivityAnalyzer::standard();
 
-        let parameters =
-            ParameterVector::new(vec![1.0, 2.0])
-                .expect("valid parameters");
+        let parameters = ParameterVector::new(vec![1.0, 2.0]).expect("valid parameters");
 
         let jacobian = analyzer
             .finite_difference(&LinearModel, &parameters)
@@ -2358,27 +2199,18 @@ mod tests {
         assert!((jacobian.get(1, 0).expect("value") - 5.0).abs() < 1e-8);
         assert!((jacobian.get(1, 1).expect("value") + 1.0).abs() < 1e-8);
 
-        assert_eq!(
-            jacobian.kind(),
-            SensitivityKind::FiniteDifference
-        );
+        assert_eq!(jacobian.kind(), SensitivityKind::FiniteDifference);
     }
 
     #[test]
     fn forward_difference_is_supported() {
-        let mut policy =
-            SensitivityPolicy::default();
+        let mut policy = SensitivityPolicy::default();
 
-        policy.method =
-            FiniteDifferenceMethod::Forward;
+        policy.method = FiniteDifferenceMethod::Forward;
 
-        let analyzer =
-            SensitivityAnalyzer::new(policy)
-                .expect("valid policy");
+        let analyzer = SensitivityAnalyzer::new(policy).expect("valid policy");
 
-        let parameters =
-            ParameterVector::new(vec![1.0, 2.0])
-                .expect("valid parameters");
+        let parameters = ParameterVector::new(vec![1.0, 2.0]).expect("valid parameters");
 
         let jacobian = analyzer
             .finite_difference(&LinearModel, &parameters)
@@ -2390,19 +2222,13 @@ mod tests {
 
     #[test]
     fn backward_difference_is_supported() {
-        let mut policy =
-            SensitivityPolicy::default();
+        let mut policy = SensitivityPolicy::default();
 
-        policy.method =
-            FiniteDifferenceMethod::Backward;
+        policy.method = FiniteDifferenceMethod::Backward;
 
-        let analyzer =
-            SensitivityAnalyzer::new(policy)
-                .expect("valid policy");
+        let analyzer = SensitivityAnalyzer::new(policy).expect("valid policy");
 
-        let parameters =
-            ParameterVector::new(vec![1.0, 2.0])
-                .expect("valid parameters");
+        let parameters = ParameterVector::new(vec![1.0, 2.0]).expect("valid parameters");
 
         let jacobian = analyzer
             .finite_difference(&LinearModel, &parameters)
@@ -2414,49 +2240,30 @@ mod tests {
 
     #[test]
     fn nonlinear_central_difference_is_local() {
-        let analyzer =
-            SensitivityAnalyzer::standard();
+        let analyzer = SensitivityAnalyzer::standard();
 
-        let parameters =
-            ParameterVector::new(vec![3.0, 4.0])
-                .expect("valid parameters");
+        let parameters = ParameterVector::new(vec![3.0, 4.0]).expect("valid parameters");
 
         let jacobian = analyzer
             .finite_difference(&ProductModel, &parameters)
             .expect("finite difference should succeed");
 
-        assert!(
-            (jacobian.get(0, 0).expect("value") - 4.0).abs()
-                < 1e-5
-        );
+        assert!((jacobian.get(0, 0).expect("value") - 4.0).abs() < 1e-5);
 
-        assert!(
-            (jacobian.get(0, 1).expect("value") - 3.0).abs()
-                < 1e-5
-        );
+        assert!((jacobian.get(0, 1).expect("value") - 3.0).abs() < 1e-5);
     }
 
     #[test]
     fn relative_sensitivity_is_dimensionless() {
         let result =
-            RelativeSensitivity::calculate(
-                2.0,
-                3.0,
-                6.0,
-            )
-            .expect("valid relative sensitivity");
+            RelativeSensitivity::calculate(2.0, 3.0, 6.0).expect("valid relative sensitivity");
 
         assert_eq!(result.relative, 1.0);
     }
 
     #[test]
     fn relative_sensitivity_rejects_zero_output() {
-        let result =
-            RelativeSensitivity::calculate(
-                2.0,
-                3.0,
-                0.0,
-            );
+        let result = RelativeSensitivity::calculate(2.0, 3.0, 0.0);
 
         assert!(matches!(
             result,
@@ -2466,34 +2273,18 @@ mod tests {
 
     #[test]
     fn covariance_diagonal_is_valid() {
-        let covariance =
-            CovarianceMatrix::diagonal(&[0.1, 0.2])
-                .expect("valid covariance");
+        let covariance = CovarianceMatrix::diagonal(&[0.1, 0.2]).expect("valid covariance");
 
         assert_eq!(covariance.dimension(), 2);
 
-        assert!(
-            (covariance.get(0, 0).expect("value") - 0.01).abs()
-                < 1e-12
-        );
+        assert!((covariance.get(0, 0).expect("value") - 0.01).abs() < 1e-12);
 
-        assert!(
-            (covariance.get(1, 1).expect("value") - 0.04).abs()
-                < 1e-12
-        );
+        assert!((covariance.get(1, 1).expect("value") - 0.04).abs() < 1e-12);
     }
 
     #[test]
     fn covariance_rejects_non_symmetric_input() {
-        let result =
-            CovarianceMatrix::new(
-                2,
-                vec![
-                    1.0, 0.1,
-                    0.2, 1.0,
-                ],
-                1e-12,
-            );
+        let result = CovarianceMatrix::new(2, vec![1.0, 0.1, 0.2, 1.0], 1e-12);
 
         assert!(matches!(
             result,
@@ -2503,17 +2294,11 @@ mod tests {
 
     #[test]
     fn covariance_propagation_matches_diagonal_formula() {
-        let covariance =
-            CovarianceMatrix::diagonal(&[0.1, 0.2])
-                .expect("valid covariance");
+        let covariance = CovarianceMatrix::diagonal(&[0.1, 0.2]).expect("valid covariance");
 
         let sensitivity = [2.0, 3.0];
 
-        let variance =
-            propagated_output_variance(
-                &sensitivity,
-                &covariance,
-            )
+        let variance = propagated_output_variance(&sensitivity, &covariance)
             .expect("valid propagated variance");
 
         // 2²*0.1² + 3²*0.2² = 0.04 + 0.36 = 0.40
@@ -2523,116 +2308,49 @@ mod tests {
     #[test]
     fn report_ranks_dominant_parameter() {
         let jacobian =
-            SensitivityMatrix::exact(
-                2,
-                2,
-                vec![
-                    1.0, 10.0,
-                    2.0, 20.0,
-                ],
-            )
-            .expect("valid jacobian");
+            SensitivityMatrix::exact(2, 2, vec![1.0, 10.0, 2.0, 20.0]).expect("valid jacobian");
 
         let report =
-            SensitivityReport::from_jacobian(
-                jacobian,
-                None,
-                None,
-                None,
-            )
-            .expect("valid report");
+            SensitivityReport::from_jacobian(jacobian, None, None, None).expect("valid report");
 
-        assert_eq!(
-            report
-                .dominant_parameter()
-                .expect("parameter")
-                .parameter,
-            1
-        );
+        assert_eq!(report.dominant_parameter().expect("parameter").parameter, 1);
     }
 
     #[test]
     fn ranking_tie_is_deterministic() {
-        let jacobian =
-            SensitivityMatrix::exact(
-                1,
-                2,
-                vec![5.0, 5.0],
-            )
-            .expect("valid jacobian");
+        let jacobian = SensitivityMatrix::exact(1, 2, vec![5.0, 5.0]).expect("valid jacobian");
 
         let report =
-            SensitivityReport::from_jacobian(
-                jacobian,
-                None,
-                None,
-                None,
-            )
-            .expect("valid report");
+            SensitivityReport::from_jacobian(jacobian, None, None, None).expect("valid report");
 
-        assert_eq!(
-            report.parameter_ranking[0].parameter,
-            0
-        );
+        assert_eq!(report.parameter_ranking[0].parameter, 0);
 
-        assert_eq!(
-            report.parameter_ranking[1].parameter,
-            1
-        );
+        assert_eq!(report.parameter_ranking[1].parameter, 1);
     }
 
     #[test]
     fn uncertainty_contributions_are_recorded() {
-        let jacobian =
-            SensitivityMatrix::exact(
-                1,
-                2,
-                vec![2.0, 3.0],
-            )
-            .expect("valid jacobian");
+        let jacobian = SensitivityMatrix::exact(1, 2, vec![2.0, 3.0]).expect("valid jacobian");
 
-        let report =
-            SensitivityReport::from_jacobian(
-                jacobian,
-                None,
-                None,
-                Some(&[0.1, 0.2]),
-            )
+        let report = SensitivityReport::from_jacobian(jacobian, None, None, Some(&[0.1, 0.2]))
             .expect("valid report");
 
-        assert_eq!(
-            report.influences[0]
-                .uncertainty_contribution,
-            Some(0.2)
-        );
+        assert_eq!(report.influences[0].uncertainty_contribution, Some(0.2));
 
-        assert_eq!(
-            report.influences[1]
-                .uncertainty_contribution,
-            Some(0.6)
-        );
+        assert_eq!(report.influences[1].uncertainty_contribution, Some(0.6));
     }
 
     #[test]
     fn dimension_mismatch_is_rejected() {
         let jacobian =
-            SensitivityMatrix::exact(
-                2,
-                2,
-                vec![1.0, 2.0, 3.0, 4.0],
-            )
-            .expect("valid jacobian");
+            SensitivityMatrix::exact(2, 2, vec![1.0, 2.0, 3.0, 4.0]).expect("valid jacobian");
 
-        let result =
-            SensitivityReport::from_jacobian(
-                jacobian,
-                Some(
-                    ParameterVector::new(vec![1.0])
-                        .expect("valid parameter vector"),
-                ),
-                None,
-                None,
-            );
+        let result = SensitivityReport::from_jacobian(
+            jacobian,
+            Some(ParameterVector::new(vec![1.0]).expect("valid parameter vector")),
+            None,
+            None,
+        );
 
         assert!(matches!(
             result,
@@ -2651,19 +2369,11 @@ mod tests {
             ..SensitivityPolicy::default()
         };
 
-        let analyzer =
-            SensitivityAnalyzer::new(policy)
-                .expect("valid policy");
+        let analyzer = SensitivityAnalyzer::new(policy).expect("valid policy");
 
-        let parameters =
-            ParameterVector::new(vec![1.0, 2.0])
-                .expect("valid parameters");
+        let parameters = ParameterVector::new(vec![1.0, 2.0]).expect("valid parameters");
 
-        let result =
-            analyzer.finite_difference(
-                &LinearModel,
-                &parameters,
-            );
+        let result = analyzer.finite_difference(&LinearModel, &parameters);
 
         assert!(matches!(
             result,
@@ -2676,31 +2386,21 @@ mod tests {
         struct EmptyModel;
 
         impl SensitivityModel for EmptyModel {
-            fn evaluate(
-                &self,
-                parameters: &[f64],
-            ) -> Result<Vec<f64>, SensitivityModelError> {
+            fn evaluate(&self, parameters: &[f64]) -> Result<Vec<f64>, SensitivityModelError> {
                 if !parameters.is_empty() {
-                    return Err(SensitivityModelError::new(
-                        "parameters must be empty",
-                    ));
+                    return Err(SensitivityModelError::new("parameters must be empty"));
                 }
 
                 Ok(vec![42.0])
             }
         }
 
-        let analyzer =
-            SensitivityAnalyzer::standard();
+        let analyzer = SensitivityAnalyzer::standard();
 
-        let parameters =
-            ParameterVector::empty();
+        let parameters = ParameterVector::empty();
 
         let jacobian = analyzer
-            .finite_difference(
-                &EmptyModel,
-                &parameters,
-            )
+            .finite_difference(&EmptyModel, &parameters)
             .expect("empty parameter model should work");
 
         assert_eq!(jacobian.output_count(), 1);

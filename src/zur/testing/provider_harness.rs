@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -194,28 +193,17 @@ use std::collections::BTreeSet;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::stdlib::provider::{
-    ProviderId,
-    ProviderOperationId,
-};
+use crate::stdlib::provider::{ProviderId, ProviderOperationId};
 
 use crate::zur::contracts::provider::{
-    ProviderOperationRequest,
-    ProviderOperationResponse,
-    ProviderPayload,
+    ProviderOperationRequest, ProviderOperationResponse, ProviderPayload,
 };
 
-use crate::zur::domains::conformance::{
-    assess_domain_provider,
-    DomainProviderConformanceReport,
-};
+use crate::zur::domains::conformance::{assess_domain_provider, DomainProviderConformanceReport};
 
 use crate::zur::domains::provider::DomainProvider;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // ============================================================================
 // COMPONENT IDENTITY
@@ -249,50 +237,41 @@ const COMPONENT: &str = "zur.testing.provider_harness";
 pub fn validate_probe_id(value: &str) -> ZurResult<()> {
     if value.is_empty() {
         return Err(
-            ZurError::invalid_input(
-                "provider probe identity cannot be empty",
-            )
-            .with_component(COMPONENT)
-            .with_operation("validate_probe_id"),
+            ZurError::invalid_input("provider probe identity cannot be empty")
+                .with_component(COMPONENT)
+                .with_operation("validate_probe_id"),
         );
     }
 
     if value.trim() != value {
-        return Err(
-            ZurError::invalid_input(
-                "provider probe identity cannot contain \
+        return Err(ZurError::invalid_input(
+            "provider probe identity cannot contain \
                  surrounding whitespace",
-            )
-            .with_component(COMPONENT)
-            .with_operation("validate_probe_id"),
-        );
+        )
+        .with_component(COMPONENT)
+        .with_operation("validate_probe_id"));
     }
 
     for segment in value.split('.') {
         if segment.is_empty() {
-            return Err(
-                ZurError::invalid_input(
-                    "provider probe identity contains \
+            return Err(ZurError::invalid_input(
+                "provider probe identity contains \
                      an empty namespace segment",
-                )
-                .with_component(COMPONENT)
-                .with_operation("validate_probe_id"),
-            );
+            )
+            .with_component(COMPONENT)
+            .with_operation("validate_probe_id"));
         }
 
-        if !segment.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || byte == b'_'
-                || byte == b'-'
-        }) {
-            return Err(
-                ZurError::invalid_input(
-                    "provider probe identity contains \
+        if !segment
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+        {
+            return Err(ZurError::invalid_input(
+                "provider probe identity contains \
                      unsupported characters",
-                )
-                .with_component(COMPONENT)
-                .with_operation("validate_probe_id"),
-            );
+            )
+            .with_component(COMPONENT)
+            .with_operation("validate_probe_id"));
         }
     }
 
@@ -357,10 +336,7 @@ impl ProbeOutcome {
 }
 
 impl fmt::Display for ProbeOutcome {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Passed => "passed",
             Self::Failed => "failed",
@@ -404,7 +380,6 @@ impl fmt::Display for ProbeOutcome {
 ///
 /// They must not claim success without validating the actual response.
 pub trait ProviderProbe: Send + Sync {
-
     /// Returns the stable, namespaced identity of this probe.
     fn id(&self) -> &str;
 
@@ -421,10 +396,7 @@ pub trait ProviderProbe: Send + Sync {
     ///
     /// Returning an error establishes that the response did not
     /// satisfy the probe's requirements.
-    fn validate_response(
-        &self,
-        response: &ProviderOperationResponse,
-    ) -> ZurResult<()>;
+    fn validate_response(&self, response: &ProviderOperationResponse) -> ZurResult<()>;
 }
 
 // ============================================================================
@@ -436,7 +408,6 @@ pub trait ProviderProbe: Send + Sync {
 /// The finding records an observed outcome rather than an assumed result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderProbeFinding {
-
     id: String,
 
     operation: String,
@@ -447,7 +418,6 @@ pub struct ProviderProbeFinding {
 }
 
 impl ProviderProbeFinding {
-
     /// Creates a finding from an actual probe observation.
     ///
     /// The probe identity is validated before construction.
@@ -457,7 +427,6 @@ impl ProviderProbeFinding {
         outcome: ProbeOutcome,
         message: impl Into<String>,
     ) -> ZurResult<Self> {
-
         let id = id.into();
 
         validate_probe_id(&id)?;
@@ -467,22 +436,18 @@ impl ProviderProbeFinding {
 
         if operation.trim().is_empty() {
             return Err(
-                ZurError::invalid_input(
-                    "probe operation identity cannot be empty",
-                )
-                .with_component(COMPONENT)
-                .with_operation("finding.create"),
+                ZurError::invalid_input("probe operation identity cannot be empty")
+                    .with_component(COMPONENT)
+                    .with_operation("finding.create"),
             );
         }
 
         if message.chars().any(char::is_control) {
-            return Err(
-                ZurError::invalid_input(
-                    "probe finding message contains control characters",
-                )
-                .with_component(COMPONENT)
-                .with_operation("finding.create"),
-            );
+            return Err(ZurError::invalid_input(
+                "probe finding message contains control characters",
+            )
+            .with_component(COMPONENT)
+            .with_operation("finding.create"));
         }
 
         Ok(Self {
@@ -531,7 +496,6 @@ impl ProviderProbeFinding {
 /// for proof that the provider can execute operations successfully.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderProbeReport {
-
     provider_id: ProviderId,
 
     structural: DomainProviderConformanceReport,
@@ -540,14 +504,12 @@ pub struct ProviderProbeReport {
 }
 
 impl ProviderProbeReport {
-
     /// Constructs a provider probe report.
     fn new(
         provider_id: ProviderId,
         structural: DomainProviderConformanceReport,
         finding: ProviderProbeFinding,
     ) -> Self {
-
         Self {
             provider_id,
             structural,
@@ -563,9 +525,7 @@ impl ProviderProbeReport {
 
     /// Returns the canonical structural conformance report.
     #[must_use]
-    pub fn structural_report(
-        &self,
-    ) -> &DomainProviderConformanceReport {
+    pub fn structural_report(&self) -> &DomainProviderConformanceReport {
         &self.structural
     }
 
@@ -581,8 +541,7 @@ impl ProviderProbeReport {
     /// This does not prove that untested provider operations conform.
     #[must_use]
     pub fn is_conformant(&self) -> bool {
-        self.structural.is_conformant()
-            && self.finding.outcome().is_passed()
+        self.structural.is_conformant() && self.finding.outcome().is_passed()
     }
 }
 
@@ -605,7 +564,6 @@ impl ProviderProbeReport {
 pub struct ProviderHarness;
 
 impl ProviderHarness {
-
     /// Creates a provider integration harness.
     #[must_use]
     pub const fn new() -> Self {
@@ -634,7 +592,6 @@ impl ProviderHarness {
         &self,
         provider: &dyn DomainProvider,
     ) -> DomainProviderConformanceReport {
-
         assess_domain_provider(provider)
     }
 
@@ -685,7 +642,6 @@ impl ProviderHarness {
         probe: &dyn ProviderProbe,
         context: &OperationContext,
     ) -> ProviderProbeReport {
-
         let provider_id = provider.descriptor().id().clone();
 
         let structural = self.assess_structure(provider);
@@ -699,7 +655,6 @@ impl ProviderHarness {
         // conformance claim.
 
         if !structural.is_conformant() {
-
             return Self::report(
                 provider_id,
                 structural,
@@ -713,15 +668,12 @@ impl ProviderHarness {
         // Validate the probe identity before invoking anything.
 
         if let Err(error) = validate_probe_id(probe.id()) {
-
             return Self::report(
                 provider_id,
                 structural,
                 probe,
                 ProbeOutcome::Failed,
-                &format!(
-                    "invalid provider probe identity: {error}"
-                ),
+                &format!("invalid provider probe identity: {error}"),
             );
         }
 
@@ -730,35 +682,25 @@ impl ProviderHarness {
         //
         // A probe cannot invent a provider operation.
 
-        if provider
-            .descriptor()
-            .operation(probe.operation())
-            .is_none()
-        {
-
+        if provider.descriptor().operation(probe.operation()).is_none() {
             return Self::report(
                 provider_id,
                 structural,
                 probe,
                 ProbeOutcome::Failed,
-                &format!(
-                    "provider does not declare operation {operation}"
-                ),
+                &format!("provider does not declare operation {operation}"),
             );
         }
 
         // Cancellation must be observed before execution.
 
         if let Err(error) = context.check_cancelled() {
-
             return Self::report(
                 provider_id,
                 structural,
                 probe,
                 ProbeOutcome::NotRun,
-                &format!(
-                    "provider probe was cancelled before invocation: {error}"
-                ),
+                &format!("provider probe was cancelled before invocation: {error}"),
             );
         }
 
@@ -766,33 +708,23 @@ impl ProviderHarness {
         //
         // No duplicate operation or payload model is introduced.
 
-        let request = ProviderOperationRequest::new(
-            probe.operation(),
-            probe.payload(),
-        );
+        let request = ProviderOperationRequest::new(probe.operation(), probe.payload());
 
         // Execute the real provider operation.
         //
         // ExecutionProvider owns invocation behavior.
         // The harness only coordinates the test.
 
-        let response = match provider
-            .invoke(request, context)
-            .await
-        {
-
+        let response = match provider.invoke(request, context).await {
             Ok(response) => response,
 
             Err(error) => {
-
                 return Self::report(
                     provider_id,
                     structural,
                     probe,
                     ProbeOutcome::Failed,
-                    &format!(
-                        "provider invocation failed: {error}"
-                    ),
+                    &format!("provider invocation failed: {error}"),
                 );
             }
         };
@@ -803,7 +735,6 @@ impl ProviderHarness {
         // considered a successful conformance result.
 
         if let Err(error) = context.check_cancelled() {
-
             return Self::report(
                 provider_id,
                 structural,
@@ -820,7 +751,6 @@ impl ProviderHarness {
         // domain-specific assertions.
 
         match probe.validate_response(&response) {
-
             Ok(()) => Self::report(
                 provider_id,
                 structural,
@@ -835,9 +765,7 @@ impl ProviderHarness {
                 structural,
                 probe,
                 ProbeOutcome::Failed,
-                &format!(
-                    "provider response validation failed: {error}"
-                ),
+                &format!("provider response validation failed: {error}"),
             ),
         }
     }
@@ -853,7 +781,6 @@ impl ProviderHarness {
         outcome: ProbeOutcome,
         message: &str,
     ) -> ProviderProbeReport {
-
         let operation = probe.operation().to_string();
 
         // If the supplied probe identity is malformed, preserve
@@ -866,40 +793,22 @@ impl ProviderHarness {
             "zur.testing.invalid_probe_identity".to_owned()
         };
 
-        let finding = ProviderProbeFinding::new(
-            id,
-            operation,
-            outcome,
-            message,
-        );
+        let finding = ProviderProbeFinding::new(id, operation, outcome, message);
 
         match finding {
-
-            Ok(finding) => ProviderProbeReport::new(
-                provider_id,
-                structural,
-                finding,
-            ),
+            Ok(finding) => ProviderProbeReport::new(provider_id, structural, finding),
 
             // This is a defensive fallback for a malformed finding.
             // It must never convert an invalid finding into success.
-
             Err(error) => {
-
                 let finding = ProviderProbeFinding {
                     id: "zur.testing.report_construction".to_owned(),
                     operation: "unknown".to_owned(),
                     outcome: ProbeOutcome::Failed,
-                    message: format!(
-                        "provider report construction failed: {error}"
-                    ),
+                    message: format!("provider report construction failed: {error}"),
                 };
 
-                ProviderProbeReport::new(
-                    provider_id,
-                    structural,
-                    finding,
-                )
+                ProviderProbeReport::new(provider_id, structural, finding)
             }
         }
     }
@@ -916,137 +825,74 @@ mod tests {
 
     #[test]
     fn valid_namespaced_probe_identity_is_accepted() {
-
-        assert!(
-            validate_probe_id(
-                "zamani.quantum.integration.measurement"
-            )
-            .is_ok()
-        );
+        assert!(validate_probe_id("zamani.quantum.integration.measurement").is_ok());
     }
 
     #[test]
     fn future_domain_probe_identity_is_accepted() {
-
-        assert!(
-            validate_probe_id(
-                "future.photonics.optical_execution"
-            )
-            .is_ok()
-        );
+        assert!(validate_probe_id("future.photonics.optical_execution").is_ok());
     }
 
     #[test]
     fn deeply_namespaced_probe_identity_is_accepted() {
+        let identity = format!("{}.operation", "future".repeat(100));
 
-        let identity = format!(
-            "{}.operation",
-            "future".repeat(100)
-        );
-
-        assert!(
-            validate_probe_id(&identity).is_ok()
-        );
+        assert!(validate_probe_id(&identity).is_ok());
     }
 
     #[test]
     fn empty_probe_identity_is_rejected() {
-
-        assert!(
-            validate_probe_id("").is_err()
-        );
+        assert!(validate_probe_id("").is_err());
     }
 
     #[test]
     fn whitespace_probe_identity_is_rejected() {
-
-        assert!(
-            validate_probe_id(
-                " zamani.classical.execution"
-            )
-            .is_err()
-        );
+        assert!(validate_probe_id(" zamani.classical.execution").is_err());
     }
 
     #[test]
     fn empty_namespace_segment_is_rejected() {
-
-        assert!(
-            validate_probe_id(
-                "zamani..quantum.execution"
-            )
-            .is_err()
-        );
+        assert!(validate_probe_id("zamani..quantum.execution").is_err());
     }
 
     #[test]
     fn invalid_probe_characters_are_rejected() {
-
-        assert!(
-            validate_probe_id(
-                "zamani.quantum.execution!"
-            )
-            .is_err()
-        );
+        assert!(validate_probe_id("zamani.quantum.execution!").is_err());
     }
 
     #[test]
     fn probe_outcome_only_passes_when_explicitly_passed() {
+        assert!(ProbeOutcome::Passed.is_passed());
 
-        assert!(
-            ProbeOutcome::Passed.is_passed()
-        );
+        assert!(!ProbeOutcome::Failed.is_passed());
 
-        assert!(
-            !ProbeOutcome::Failed.is_passed()
-        );
+        assert!(!ProbeOutcome::Inconclusive.is_passed());
 
-        assert!(
-            !ProbeOutcome::Inconclusive.is_passed()
-        );
-
-        assert!(
-            !ProbeOutcome::NotRun.is_passed()
-        );
+        assert!(!ProbeOutcome::NotRun.is_passed());
     }
 
     #[test]
     fn inconclusive_outcome_prevents_conformance() {
-
-        assert!(
-            ProbeOutcome::Inconclusive
-                .prevents_conformance()
-        );
+        assert!(ProbeOutcome::Inconclusive.prevents_conformance());
     }
 
     #[test]
     fn not_run_outcome_is_not_success() {
+        assert!(ProbeOutcome::NotRun.was_not_run());
 
-        assert!(
-            ProbeOutcome::NotRun.was_not_run()
-        );
-
-        assert!(
-            !ProbeOutcome::NotRun.is_passed()
-        );
+        assert!(!ProbeOutcome::NotRun.is_passed());
     }
 
     #[test]
     fn finding_rejects_empty_operation_identity() {
-
-        let result = ProviderProbeFinding::new(
-            "zamani.classical.test",
-            " ",
-            ProbeOutcome::Passed,
-            "test",
-        );
+        let result =
+            ProviderProbeFinding::new("zamani.classical.test", " ", ProbeOutcome::Passed, "test");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn finding_preserves_failed_outcome() {
-
         let finding = ProviderProbeFinding::new(
             "zamani.classical.execution",
             "zamani.classical.execute",
@@ -1055,19 +901,13 @@ mod tests {
         )
         .expect("finding must be valid");
 
-        assert_eq!(
-            finding.outcome(),
-            ProbeOutcome::Failed
-        );
+        assert_eq!(finding.outcome(), ProbeOutcome::Failed);
 
-        assert!(
-            finding.outcome().prevents_conformance()
-        );
+        assert!(finding.outcome().prevents_conformance());
     }
 
     #[test]
     fn finding_preserves_inconclusive_outcome() {
-
         let finding = ProviderProbeFinding::new(
             "zamani.distributed.execution",
             "zamani.distributed.execute",
@@ -1076,15 +916,11 @@ mod tests {
         )
         .expect("finding must be valid");
 
-        assert_eq!(
-            finding.outcome(),
-            ProbeOutcome::Inconclusive
-        );
+        assert_eq!(finding.outcome(), ProbeOutcome::Inconclusive);
     }
 
     #[test]
     fn finding_rejects_control_characters_in_message() {
-
         let result = ProviderProbeFinding::new(
             "zamani.classical.execution",
             "zamani.classical.execute",
@@ -1097,25 +933,12 @@ mod tests {
 
     #[test]
     fn outcome_display_is_stable() {
+        assert_eq!(ProbeOutcome::Passed.to_string(), "passed");
 
-        assert_eq!(
-            ProbeOutcome::Passed.to_string(),
-            "passed"
-        );
+        assert_eq!(ProbeOutcome::Failed.to_string(), "failed");
 
-        assert_eq!(
-            ProbeOutcome::Failed.to_string(),
-            "failed"
-        );
+        assert_eq!(ProbeOutcome::Inconclusive.to_string(), "inconclusive");
 
-        assert_eq!(
-            ProbeOutcome::Inconclusive.to_string(),
-            "inconclusive"
-        );
-
-        assert_eq!(
-            ProbeOutcome::NotRun.to_string(),
-            "not_run"
-        );
+        assert_eq!(ProbeOutcome::NotRun.to_string(), "not_run");
     }
 }

@@ -498,17 +498,14 @@ fn validate_component(
             });
         }
 
-        let allowed = character.is_alphanumeric()
-            || matches!(character, '_' | '-' | '.' | '/');
+        let allowed = character.is_alphanumeric() || matches!(character, '_' | '-' | '.' | '/');
 
         if !allowed {
             return Err(match component {
-                ResourceKindComponent::Namespace => {
-                    ResourceKindError::InvalidNamespaceCharacter {
-                        position,
-                        character,
-                    }
-                }
+                ResourceKindComponent::Namespace => ResourceKindError::InvalidNamespaceCharacter {
+                    position,
+                    character,
+                },
 
                 ResourceKindComponent::Name => ResourceKindError::InvalidNameCharacter {
                     position,
@@ -598,10 +595,7 @@ mod tests {
     fn supports_nested_namespace_names() {
         let kind = ResourceKind::new("quantum/fault-tolerance", "logical-resource").unwrap();
 
-        assert_eq!(
-            kind.to_string(),
-            "quantum/fault-tolerance:logical-resource"
-        );
+        assert_eq!(kind.to_string(), "quantum/fault-tolerance:logical-resource");
     }
 
     #[test]
@@ -614,27 +608,14 @@ mod tests {
 
         kinds.sort();
 
-        assert_eq!(
-            kinds[0].to_string(),
-            "core:compute"
-        );
-        assert_eq!(
-            kinds[1].to_string(),
-            "core:memory"
-        );
-        assert_eq!(
-            kinds[2].to_string(),
-            "quantum:resource"
-        );
+        assert_eq!(kinds[0].to_string(), "core:compute");
+        assert_eq!(kinds[1].to_string(), "core:memory");
+        assert_eq!(kinds[2].to_string(), "quantum:resource");
     }
 
     #[test]
     fn round_trip_is_stable() {
-        let original = ResourceKind::new(
-            "future/distributed",
-            "quantum-resource",
-        )
-        .unwrap();
+        let original = ResourceKind::new("future/distributed", "quantum-resource").unwrap();
 
         let serialized = original.to_string();
         let restored = ResourceKind::parse(&serialized).unwrap();

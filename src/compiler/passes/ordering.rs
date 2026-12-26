@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -237,10 +236,7 @@ pub struct PassOrderingError<Id> {
 }
 
 impl<Id> PassOrderingError<Id> {
-    fn new(
-        kind: PassOrderingErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    fn new(kind: PassOrderingErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             pass: None,
@@ -250,11 +246,7 @@ impl<Id> PassOrderingError<Id> {
         }
     }
 
-    fn for_pass(
-        kind: PassOrderingErrorKind,
-        pass: Id,
-        message: impl Into<String>,
-    ) -> Self {
+    fn for_pass(kind: PassOrderingErrorKind, pass: Id, message: impl Into<String>) -> Self {
         Self {
             kind,
             pass: Some(pass),
@@ -419,9 +411,7 @@ impl<Id: Ord> PassOrdering<Id> {
     }
 
     /// Iterate over explicit dependencies in deterministic order.
-    pub fn dependencies(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &PassDependency<Id>> {
+    pub fn dependencies(&self) -> impl ExactSizeIterator<Item = &PassDependency<Id>> {
         self.dependencies.iter()
     }
 
@@ -447,20 +437,15 @@ impl<Id: Ord> PassOrdering<Id> {
             ));
         }
 
-        Ok(self.dependencies.insert(PassDependency::new(
-            prerequisite,
-            dependent,
-        )))
+        Ok(self
+            .dependencies
+            .insert(PassDependency::new(prerequisite, dependent)))
     }
 
     /// Remove a dependency declaration.
     ///
     /// Returns whether the edge existed.
-    pub fn remove_dependency(
-        &mut self,
-        prerequisite: &Id,
-        dependent: &Id,
-    ) -> bool
+    pub fn remove_dependency(&mut self, prerequisite: &Id, dependent: &Id) -> bool
     where
         Id: Clone,
     {
@@ -539,14 +524,12 @@ impl<Id: Ord> PassOrdering<Id> {
         // Count outgoing edges first, allowing adjacency vectors to reserve
         // their required capacity before insertion.
         let mut outgoing_counts = Vec::<usize>::new();
-        outgoing_counts
-            .try_reserve(pass_count)
-            .map_err(|error| {
-                PassOrderingError::new(
-                    PassOrderingErrorKind::AllocationReservationFailed,
-                    format!("unable to reserve edge counters: {error}"),
-                )
-            })?;
+        outgoing_counts.try_reserve(pass_count).map_err(|error| {
+            PassOrderingError::new(
+                PassOrderingErrorKind::AllocationReservationFailed,
+                format!("unable to reserve edge counters: {error}"),
+            )
+        })?;
         outgoing_counts.resize(pass_count, 0);
 
         for dependency in &self.dependencies {
@@ -558,9 +541,7 @@ impl<Id: Ord> PassOrdering<Id> {
                 ));
             }
 
-            let Some(&prerequisite_index) =
-                indices.get(&dependency.prerequisite)
-            else {
+            let Some(&prerequisite_index) = indices.get(&dependency.prerequisite) else {
                 return Err(PassOrderingError::for_dependency(
                     PassOrderingErrorKind::MissingPass,
                     dependency.dependent.clone(),
@@ -570,8 +551,7 @@ impl<Id: Ord> PassOrdering<Id> {
                 ));
             };
 
-            let Some(&dependent_index) = indices.get(&dependency.dependent)
-            else {
+            let Some(&dependent_index) = indices.get(&dependency.dependent) else {
                 return Err(PassOrderingError::for_dependency(
                     PassOrderingErrorKind::MissingPass,
                     dependency.dependent.clone(),
@@ -581,8 +561,7 @@ impl<Id: Ord> PassOrdering<Id> {
                 ));
             };
 
-            outgoing_counts[prerequisite_index] = outgoing_counts
-                [prerequisite_index]
+            outgoing_counts[prerequisite_index] = outgoing_counts[prerequisite_index]
                 .checked_add(1)
                 .ok_or_else(|| {
                     PassOrderingError::for_pass(
@@ -593,9 +572,8 @@ impl<Id: Ord> PassOrdering<Id> {
                     )
                 })?;
 
-            indegree[dependent_index] = indegree[dependent_index]
-                .checked_add(1)
-                .ok_or_else(|| {
+            indegree[dependent_index] =
+                indegree[dependent_index].checked_add(1).ok_or_else(|| {
                     PassOrderingError::for_pass(
                         PassOrderingErrorKind::RepresentationLimitExceeded,
                         dependency.dependent.clone(),
@@ -606,18 +584,16 @@ impl<Id: Ord> PassOrdering<Id> {
         }
 
         for (index, count) in outgoing_counts.into_iter().enumerate() {
-            adjacency[index]
-                .try_reserve(count)
-                .map_err(|error| {
-                    PassOrderingError::for_pass(
-                        PassOrderingErrorKind::AllocationReservationFailed,
-                        descriptors[index].ordering_id().clone(),
-                        format!(
-                            "unable to reserve outgoing dependency storage: \
+            adjacency[index].try_reserve(count).map_err(|error| {
+                PassOrderingError::for_pass(
+                    PassOrderingErrorKind::AllocationReservationFailed,
+                    descriptors[index].ordering_id().clone(),
+                    format!(
+                        "unable to reserve outgoing dependency storage: \
                              {error}"
-                        ),
-                    )
-                })?;
+                    ),
+                )
+            })?;
         }
 
         // Populate adjacency lists.
@@ -676,19 +652,15 @@ impl<Id: Ord> PassOrdering<Id> {
             let mut next = BTreeSet::<(usize, usize)>::new();
 
             for (_, node_index) in current {
-                level.push(
-                    descriptors[node_index].ordering_id().clone(),
-                );
+                level.push(descriptors[node_index].ordering_id().clone());
 
                 for &successor in &adjacency[node_index] {
-                    let remaining = indegree[successor]
-                        .checked_sub(1)
-                        .ok_or_else(|| {
-                            PassOrderingError::new(
-                                PassOrderingErrorKind::InvalidGraph,
-                                "dependency counter underflow detected",
-                            )
-                        })?;
+                    let remaining = indegree[successor].checked_sub(1).ok_or_else(|| {
+                        PassOrderingError::new(
+                            PassOrderingErrorKind::InvalidGraph,
+                            "dependency counter underflow detected",
+                        )
+                    })?;
 
                     indegree[successor] = remaining;
 
@@ -710,9 +682,7 @@ impl<Id: Ord> PassOrdering<Id> {
 
             for (index, remaining) in indegree.iter().copied().enumerate() {
                 if remaining != 0 {
-                    blocked_passes.push(
-                        descriptors[index].ordering_id().clone(),
-                    );
+                    blocked_passes.push(descriptors[index].ordering_id().clone());
                 }
             }
 
@@ -750,11 +720,7 @@ impl<Id: Ord> PassOrdering<Id> {
 mod tests {
     use super::*;
 
-    use crate::zuir::pass::contracts::{
-        PassDescriptor,
-        PassId,
-        PassVersion,
-    };
+    use crate::zuir::pass::contracts::{PassDescriptor, PassId, PassVersion};
 
     fn id(value: &str) -> PassId {
         PassId::new(value).expect("valid test pass ID")
@@ -793,11 +759,7 @@ mod tests {
 
         assert_eq!(
             result.ordered_ids(),
-            &[
-                id("core.third"),
-                id("core.first"),
-                id("core.second"),
-            ]
+            &[id("core.third"), id("core.first"), id("core.second"),]
         );
     }
 
@@ -809,17 +771,11 @@ mod tests {
             .add_dependency(id("core.parse"), id("core.lower"))
             .expect("valid dependency");
 
-        let passes = vec![
-            descriptor("core.lower"),
-            descriptor("core.parse"),
-        ];
+        let passes = vec![descriptor("core.lower"), descriptor("core.parse")];
 
         let result = ordering.order(&passes).expect("valid ordering");
 
-        assert_eq!(
-            result.ordered_ids(),
-            &[id("core.parse"), id("core.lower")]
-        );
+        assert_eq!(result.ordered_ids(), &[id("core.parse"), id("core.lower")]);
     }
 
     #[test]
@@ -888,17 +844,11 @@ mod tests {
     fn rejects_duplicate_pass_ids() {
         let ordering = PassOrdering::<PassId>::new();
 
-        let passes = vec![
-            descriptor("core.duplicate"),
-            descriptor("core.duplicate"),
-        ];
+        let passes = vec![descriptor("core.duplicate"), descriptor("core.duplicate")];
 
         let error = ordering.order(&passes).unwrap_err();
 
-        assert_eq!(
-            error.kind,
-            PassOrderingErrorKind::DuplicatePass
-        );
+        assert_eq!(error.kind, PassOrderingErrorKind::DuplicatePass);
     }
 
     #[test]
@@ -940,10 +890,7 @@ mod tests {
             .add_dependency(id("core.parse"), id("core.parse"))
             .unwrap_err();
 
-        assert_eq!(
-            error.kind,
-            PassOrderingErrorKind::SelfDependency
-        );
+        assert_eq!(error.kind, PassOrderingErrorKind::SelfDependency);
     }
 
     #[test]
@@ -970,10 +917,7 @@ mod tests {
 
         let error = ordering.order(&passes).unwrap_err();
 
-        assert_eq!(
-            error.kind,
-            PassOrderingErrorKind::DependencyCycle
-        );
+        assert_eq!(error.kind, PassOrderingErrorKind::DependencyCycle);
 
         assert_eq!(error.blocked_passes.len(), 3);
     }
@@ -982,17 +926,13 @@ mod tests {
     fn duplicate_dependency_is_idempotent() {
         let mut ordering = PassOrdering::<PassId>::new();
 
-        assert!(
-            ordering
-                .add_dependency(id("core.parse"), id("core.lower"))
-                .unwrap()
-        );
+        assert!(ordering
+            .add_dependency(id("core.parse"), id("core.lower"))
+            .unwrap());
 
-        assert!(
-            !ordering
-                .add_dependency(id("core.parse"), id("core.lower"))
-                .unwrap()
-        );
+        assert!(!ordering
+            .add_dependency(id("core.parse"), id("core.lower"))
+            .unwrap());
 
         assert_eq!(ordering.dependency_count(), 1);
     }
@@ -1005,12 +945,7 @@ mod tests {
             .add_dependency(id("core.parse"), id("core.lower"))
             .expect("dependency");
 
-        assert!(
-            ordering.remove_dependency(
-                &id("core.parse"),
-                &id("core.lower")
-            )
-        );
+        assert!(ordering.remove_dependency(&id("core.parse"), &id("core.lower")));
 
         assert!(ordering.is_empty());
     }
@@ -1024,9 +959,6 @@ mod tests {
 
         let error = ordering.order(&[invalid]).unwrap_err();
 
-        assert_eq!(
-            error.kind,
-            PassOrderingErrorKind::InvalidDescriptor
-        );
+        assert_eq!(error.kind, PassOrderingErrorKind::InvalidDescriptor);
     }
 }

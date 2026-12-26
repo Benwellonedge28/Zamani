@@ -374,12 +374,8 @@ pub mod validation;
 // Snapshot API
 
 pub use self::snapshot::{
-    CalibrationResource,
-    CalibrationSnapshot,
-    CalibrationSnapshotStatus,
-    CalibrationTime,
-    CalibrationValidity,
-    SnapshotValidationLimits,
+    CalibrationResource, CalibrationSnapshot, CalibrationSnapshotStatus, CalibrationTime,
+    CalibrationValidity, SnapshotValidationLimits,
 };
 
 // Parameter API
@@ -389,13 +385,8 @@ pub use self::parameter::CalibrationParameter;
 // Validation API
 
 pub use self::validation::{
-    CalibrationValidationLimits,
-    CalibrationValidationPolicy,
-    CalibrationValidationReport,
-    CalibrationValidator,
-    LineagePolicy,
-    OverlapPolicy,
-    SnapshotStatusPolicy,
+    CalibrationValidationLimits, CalibrationValidationPolicy, CalibrationValidationReport,
+    CalibrationValidator, LineagePolicy, OverlapPolicy, SnapshotStatusPolicy,
 };
 
 // -----------------------------------------------------------------------------

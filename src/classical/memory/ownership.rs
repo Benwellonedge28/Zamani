@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -72,15 +71,8 @@
 use crate::zuir::ids::{RegionId, ValueId};
 
 pub use crate::zuir::ir::ownership::{
-    BorrowMutability,
-    OwnershipCapabilities,
-    OwnershipContract,
-    OwnershipError,
-    OwnershipIndex,
-    OwnershipKind,
-    OwnershipResult,
-    OwnershipUse,
-    OwnershipUseKind,
+    BorrowMutability, OwnershipCapabilities, OwnershipContract, OwnershipError, OwnershipIndex,
+    OwnershipKind, OwnershipResult, OwnershipUse, OwnershipUseKind,
 };
 
 /// Constructs a validated ownership contract for an unrestricted value.
@@ -144,10 +136,7 @@ pub fn move_only(
 /// on every successful control-flow path.
 ///
 /// The whole-program verifier must still check every relevant use and path.
-pub fn affine(
-    value: ValueId,
-    declared_in: Option<RegionId>,
-) -> OwnershipResult<OwnershipContract> {
+pub fn affine(value: ValueId, declared_in: Option<RegionId>) -> OwnershipResult<OwnershipContract> {
     OwnershipContract::new(
         value,
         OwnershipKind::Affine,
@@ -161,10 +150,7 @@ pub fn affine(
 /// A linear value must be consumed on every valid execution path and may
 /// not be implicitly dropped. This is a local contract declaration, not
 /// proof that all control-flow paths satisfy the requirement.
-pub fn linear(
-    value: ValueId,
-    declared_in: Option<RegionId>,
-) -> OwnershipResult<OwnershipContract> {
+pub fn linear(value: ValueId, declared_in: Option<RegionId>) -> OwnershipResult<OwnershipContract> {
     OwnershipContract::new(
         value,
         OwnershipKind::Linear,
@@ -246,10 +232,8 @@ mod tests {
 
     #[test]
     fn affine_and_linear_contracts_have_distinct_obligations() {
-        let affine_contract =
-            affine(value_id(3), None).expect("valid affine contract");
-        let linear_contract =
-            linear(value_id(4), None).expect("valid linear contract");
+        let affine_contract = affine(value_id(3), None).expect("valid affine contract");
+        let linear_contract = linear(value_id(4), None).expect("valid linear contract");
 
         assert!(!affine_contract.capabilities.may_copy);
         assert!(!affine_contract.capabilities.must_consume);
@@ -262,10 +246,8 @@ mod tests {
 
     #[test]
     fn borrowed_contracts_preserve_their_access_modes() {
-        let shared =
-            shared_borrow(value_id(5), None).expect("valid shared borrow");
-        let exclusive =
-            exclusive_borrow(value_id(6), None).expect("valid exclusive borrow");
+        let shared = shared_borrow(value_id(5), None).expect("valid shared borrow");
+        let exclusive = exclusive_borrow(value_id(6), None).expect("valid exclusive borrow");
 
         assert_eq!(
             shared.kind,
@@ -287,8 +269,7 @@ mod tests {
     #[test]
     fn declaration_region_is_preserved() {
         let region = region_id(7);
-        let contract =
-            move_only(value_id(8), Some(region)).expect("valid contract");
+        let contract = move_only(value_id(8), Some(region)).expect("valid contract");
 
         assert_eq!(contract.declared_in, Some(region));
     }

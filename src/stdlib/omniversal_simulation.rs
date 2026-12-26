@@ -98,13 +98,19 @@ impl OmniversalSimulationEngine {
     }
 
     pub fn fork_simulation(&mut self, timeline_name: &str) {
-        println!("[Sim] Forking simulation into new timeline: '{}'", timeline_name);
-        self.timeline_mgr.fork_timeline(1, timeline_name.into(), 100).ok();
+        println!(
+            "[Sim] Forking simulation into new timeline: '{}'",
+            timeline_name
+        );
+        self.timeline_mgr
+            .fork_timeline(1, timeline_name.into(), 100)
+            .ok();
     }
 
     pub fn materialize_reality(&mut self) {
         println!("[Sim] Materializing simulated reality substrate...");
-        self.synthesizer.materialize_simulation("Omniversal_Nexus_Alpha");
+        self.synthesizer
+            .materialize_simulation("Omniversal_Nexus_Alpha");
     }
 }
 

@@ -54,8 +54,8 @@
 
 use crate::zuir::ids::{BlockId, OperationId, RegionId, ValueId};
 use crate::zuir::ir::ownership::{
-    BorrowMutability, OwnershipCapabilities, OwnershipContract, OwnershipError,
-    OwnershipIndex, OwnershipKind, OwnershipUse, OwnershipUseKind,
+    BorrowMutability, OwnershipCapabilities, OwnershipContract, OwnershipError, OwnershipIndex,
+    OwnershipKind, OwnershipUse, OwnershipUseKind,
 };
 use crate::zuir::schema::types::QualifiedName;
 
@@ -170,10 +170,7 @@ fn ownership_use(
         .expect("test ownership-use event must be structurally valid")
 }
 
-fn declare(
-    index: &mut OwnershipIndex,
-    contract: OwnershipContract,
-) {
+fn declare(index: &mut OwnershipIndex, contract: OwnershipContract) {
     index
         .declare(contract)
         .expect("test ownership contract declaration must succeed");
@@ -256,12 +253,7 @@ fn linear_ownership_rejects_implicit_drop() {
     let mut capabilities = OwnershipCapabilities::linear();
     capabilities.may_drop = true;
 
-    let result = OwnershipContract::new(
-        value_id(1),
-        OwnershipKind::Linear,
-        capabilities,
-        None,
-    );
+    let result = OwnershipContract::new(value_id(1), OwnershipKind::Linear, capabilities, None);
 
     assert!(matches!(
         result,
@@ -275,12 +267,7 @@ fn linear_ownership_rejects_missing_consumption_requirement() {
     let mut capabilities = OwnershipCapabilities::linear();
     capabilities.must_consume = false;
 
-    let result = OwnershipContract::new(
-        value_id(1),
-        OwnershipKind::Linear,
-        capabilities,
-        None,
-    );
+    let result = OwnershipContract::new(value_id(1), OwnershipKind::Linear, capabilities, None);
 
     assert!(matches!(
         result,
@@ -304,12 +291,7 @@ fn affine_ownership_rejects_required_linear_consumption() {
     capabilities.must_consume = true;
     capabilities.may_drop = false;
 
-    let result = OwnershipContract::new(
-        value_id(1),
-        OwnershipKind::Affine,
-        capabilities,
-        None,
-    );
+    let result = OwnershipContract::new(value_id(1), OwnershipKind::Affine, capabilities, None);
 
     assert!(matches!(
         result,
@@ -490,12 +472,7 @@ fn rejects_use_of_undeclared_value_without_mutating_the_index() {
 #[test]
 fn records_and_retrieves_ownership_use_events() {
     let value = value_id(1);
-    let usage = ownership_use(
-        value,
-        operation_id(2),
-        block_id(3),
-        OwnershipUseKind::Read,
-    );
+    let usage = ownership_use(value, operation_id(2), block_id(3), OwnershipUseKind::Read);
 
     let mut index = OwnershipIndex::new();
     declare(&mut index, unrestricted_contract(value));
@@ -533,9 +510,7 @@ fn preserves_distinct_ownership_event_kinds() {
         OwnershipUseKind::Drop,
         OwnershipUseKind::CaptureShared,
         OwnershipUseKind::CaptureExclusive,
-        OwnershipUseKind::Extension(qualified_name(
-            "future_domain::ownership_event",
-        )),
+        OwnershipUseKind::Extension(qualified_name("future_domain::ownership_event")),
     ];
 
     let mut index = OwnershipIndex::new();
@@ -600,10 +575,7 @@ fn contract_iteration_is_deterministic_by_value_id() {
         declare(&mut index, unrestricted_contract(value_id(raw)));
     }
 
-    let values: Vec<ValueId> = index
-        .contracts()
-        .map(|(value, _)| *value)
-        .collect();
+    let values: Vec<ValueId> = index.contracts().map(|(value, _)| *value).collect();
 
     assert_eq!(
         values,
@@ -634,19 +606,11 @@ fn use_iteration_is_deterministic_by_value_id() {
             .expect("declared value use must be recorded");
     }
 
-    let values: Vec<ValueId> = index
-        .all_uses()
-        .map(|(value, _)| *value)
-        .collect();
+    let values: Vec<ValueId> = index.all_uses().map(|(value, _)| *value).collect();
 
     assert_eq!(
         values,
-        vec![
-            value_id(1),
-            value_id(3),
-            value_id(6),
-            value_id(8),
-        ]
+        vec![value_id(1), value_id(3), value_id(6), value_id(8),]
     );
 }
 
@@ -793,9 +757,8 @@ fn accepts_future_domain_event_names_without_changing_the_core_enum() {
 
     declare(&mut index, unrestricted_contract(value));
 
-    let future_event = OwnershipUseKind::Extension(qualified_name(
-        "future_domain::resource_transfer",
-    ));
+    let future_event =
+        OwnershipUseKind::Extension(qualified_name("future_domain::resource_transfer"));
 
     index
         .record_use(ownership_use(

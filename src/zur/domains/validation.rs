@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -167,30 +166,17 @@ use std::fmt;
 
 use crate::frontend::ast::node::domains::domain::Domain;
 
-use crate::stdlib::capability::{
-    CapabilityId,
-    CapabilityState,
-    CapabilityStatus,
-};
+use crate::stdlib::capability::{CapabilityId, CapabilityState, CapabilityStatus};
 
-use crate::stdlib::provider::{
-    ProviderDescriptor,
-    ProviderId,
-};
+use crate::stdlib::provider::{ProviderDescriptor, ProviderId};
 
 use crate::zur::contracts::provider::{
-    validate_provider_contract,
-    CapabilityEvidenceRef,
-    ProviderContract,
-    ProviderInterfaceId,
+    validate_provider_contract, CapabilityEvidenceRef, ProviderContract, ProviderInterfaceId,
 };
 
 use crate::zur::domains::descriptor::DomainDescriptor;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::version::ServiceContractVersion;
 
@@ -220,7 +206,6 @@ const COMPONENT: &str = "zur.domains.validation";
 /// This trait deliberately accepts an external resolver instead of
 /// introducing another capability registry or evidence database.
 pub trait CapabilityEvidenceResolver: Send + Sync {
-
     /// Resolves a canonical capability-evidence reference.
     ///
     /// Returns:
@@ -236,10 +221,7 @@ pub trait CapabilityEvidenceResolver: Send + Sync {
     /// - Unknown.
     ///
     /// The caller must preserve that distinction.
-    fn resolve<'a>(
-        &'a self,
-        reference: &CapabilityEvidenceRef,
-    ) -> Option<&'a CapabilityState>;
+    fn resolve<'a>(&'a self, reference: &CapabilityEvidenceRef) -> Option<&'a CapabilityState>;
 }
 
 /// Implements evidence resolution for an explicitly supplied evidence map.
@@ -251,14 +233,8 @@ pub trait CapabilityEvidenceResolver: Send + Sync {
 /// Its values are canonical capability states.
 ///
 /// The map does not independently establish evidence authenticity.
-impl CapabilityEvidenceResolver
-    for BTreeMap<CapabilityEvidenceRef, CapabilityState>
-{
-    fn resolve<'a>(
-        &'a self,
-        reference: &CapabilityEvidenceRef,
-    ) -> Option<&'a CapabilityState> {
-
+impl CapabilityEvidenceResolver for BTreeMap<CapabilityEvidenceRef, CapabilityState> {
+    fn resolve<'a>(&'a self, reference: &CapabilityEvidenceRef) -> Option<&'a CapabilityState> {
         self.get(reference)
     }
 }
@@ -276,7 +252,6 @@ impl CapabilityEvidenceResolver
 /// authorized or sufficient to execute a particular computation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CapabilityEvidenceObservation {
-
     reference: CapabilityEvidenceRef,
 
     capability: CapabilityId,
@@ -287,13 +262,8 @@ pub struct CapabilityEvidenceObservation {
 }
 
 impl CapabilityEvidenceObservation {
-
     /// Creates an observation from resolved canonical capability state.
-    fn from_resolved(
-        reference: CapabilityEvidenceRef,
-        state: &CapabilityState,
-    ) -> Self {
-
+    fn from_resolved(reference: CapabilityEvidenceRef, state: &CapabilityState) -> Self {
         Self {
             reference,
             capability: state.id().clone(),
@@ -347,7 +317,6 @@ impl CapabilityEvidenceObservation {
 /// It does not perform version compatibility negotiation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidatedDomain {
-
     domain: Domain,
 
     contract_version: ServiceContractVersion,
@@ -356,7 +325,6 @@ pub struct ValidatedDomain {
 }
 
 impl ValidatedDomain {
-
     /// Returns the canonical domain identity.
     #[must_use]
     pub fn domain(&self) -> &Domain {
@@ -392,7 +360,6 @@ impl ValidatedDomain {
 /// reservation, authorization or successful execution.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DomainValidationReport {
-
     provider_id: ProviderId,
 
     provider_contract_version: ServiceContractVersion,
@@ -403,7 +370,6 @@ pub struct DomainValidationReport {
 }
 
 impl DomainValidationReport {
-
     /// Returns the canonical provider identity.
     #[must_use]
     pub fn provider_id(&self) -> &ProviderId {
@@ -450,10 +416,7 @@ impl DomainValidationReport {
     /// `Some(empty)` means resolution was requested but no references
     /// required resolution.
     #[must_use]
-    pub fn capability_evidence(
-        &self,
-    ) -> Option<&[CapabilityEvidenceObservation]> {
-
+    pub fn capability_evidence(&self) -> Option<&[CapabilityEvidenceObservation]> {
         self.capability_evidence.as_deref()
     }
 
@@ -480,12 +443,8 @@ impl DomainValidationReport {
 ///
 /// Returns the canonical structured validation error if the descriptor
 /// violates its structural invariants.
-pub fn validate_domain_descriptor(
-    descriptor: &DomainDescriptor,
-) -> ZurResult<()> {
-
+pub fn validate_domain_descriptor(descriptor: &DomainDescriptor) -> ZurResult<()> {
     descriptor.validate().map_err(|error| {
-
         error
             .with_component(COMPONENT)
             .with_operation("validate_domain_descriptor")
@@ -518,28 +477,19 @@ pub fn validate_domain_descriptor(
 ///
 /// Returns an error if any descriptor is invalid or a domain identity
 /// occurs more than once.
-pub fn validate_domain_descriptors(
-    descriptors: &[DomainDescriptor],
-) -> ZurResult<()> {
-
+pub fn validate_domain_descriptors(descriptors: &[DomainDescriptor]) -> ZurResult<()> {
     let mut identities = BTreeSet::<&Domain>::new();
 
     for descriptor in descriptors {
-
         validate_domain_descriptor(descriptor)?;
 
         if !identities.insert(descriptor.domain()) {
-
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "computational domain {} is declared more than once",
-                        descriptor.domain().qualified_name(),
-                    ),
-                )
-                .with_component(COMPONENT)
-                .with_operation("validate_domain_descriptors"),
-            );
+            return Err(ZurError::invalid_input(format!(
+                "computational domain {} is declared more than once",
+                descriptor.domain().qualified_name(),
+            ))
+            .with_component(COMPONENT)
+            .with_operation("validate_domain_descriptors"));
         }
     }
 
@@ -569,34 +519,25 @@ pub fn resolve_capability_evidence(
     references: impl IntoIterator<Item = CapabilityEvidenceRef>,
     resolver: &dyn CapabilityEvidenceResolver,
 ) -> ZurResult<Vec<CapabilityEvidenceObservation>> {
-
-    let unique_references: BTreeSet<_> =
-        references.into_iter().collect();
+    let unique_references: BTreeSet<_> = references.into_iter().collect();
 
     let mut observations = Vec::with_capacity(unique_references.len());
 
     for reference in unique_references {
-
         let state = resolver.resolve(&reference).ok_or_else(|| {
-
-            ZurError::invalid_data(
-                format!(
-                    "capability evidence reference {}:{} \
+            ZurError::invalid_data(format!(
+                "capability evidence reference {}:{} \
                      could not be resolved",
-                    reference.authority(),
-                    reference.record(),
-                ),
-            )
+                reference.authority(),
+                reference.record(),
+            ))
             .with_component(COMPONENT)
             .with_operation("resolve_capability_evidence")
         })?;
 
-        observations.push(
-            CapabilityEvidenceObservation::from_resolved(
-                reference,
-                state,
-            ),
-        );
+        observations.push(CapabilityEvidenceObservation::from_resolved(
+            reference, state,
+        ));
     }
 
     Ok(observations)
@@ -669,56 +610,41 @@ pub fn validate_domain_provider(
     domains: &[DomainDescriptor],
     evidence_resolver: Option<&dyn CapabilityEvidenceResolver>,
 ) -> ZurResult<DomainValidationReport> {
-
     // ------------------------------------------------------------------------
     // 1. Provider identity consistency
     // ------------------------------------------------------------------------
 
     if provider_descriptor != provider_contract.descriptor() {
-
-        return Err(
-            ZurError::invalid_data(
-                "standard-library provider descriptor and \
+        return Err(ZurError::invalid_data(
+            "standard-library provider descriptor and \
                  ZUR provider contract descriptor disagree",
-            )
-            .with_component(COMPONENT)
-            .with_operation("validate_domain_provider")
-            .with_provider(
-                provider_descriptor.id().to_string(),
-            ),
-        );
+        )
+        .with_component(COMPONENT)
+        .with_operation("validate_domain_provider")
+        .with_provider(provider_descriptor.id().to_string()));
     }
 
     // ------------------------------------------------------------------------
     // 2. Canonical provider-contract validation
     // ------------------------------------------------------------------------
 
-    validate_provider_contract(provider_contract)
-        .map_err(|error| {
-
-            error
-                .with_component(COMPONENT)
-                .with_operation("validate_domain_provider")
-                .with_provider(
-                    provider_descriptor.id().to_string(),
-                )
-        })?;
+    validate_provider_contract(provider_contract).map_err(|error| {
+        error
+            .with_component(COMPONENT)
+            .with_operation("validate_domain_provider")
+            .with_provider(provider_descriptor.id().to_string())
+    })?;
 
     // ------------------------------------------------------------------------
     // 3. At least one domain is required for a domain provider
     // ------------------------------------------------------------------------
 
     if domains.is_empty() {
-
         return Err(
-            ZurError::invalid_input(
-                "a domain provider must declare at least one domain",
-            )
-            .with_component(COMPONENT)
-            .with_operation("validate_domain_provider")
-            .with_provider(
-                provider_descriptor.id().to_string(),
-            ),
+            ZurError::invalid_input("a domain provider must declare at least one domain")
+                .with_component(COMPONENT)
+                .with_operation("validate_domain_provider")
+                .with_provider(provider_descriptor.id().to_string()),
         );
     }
 
@@ -728,43 +654,29 @@ pub fn validate_domain_provider(
 
     let mut domain_identities = BTreeSet::<&Domain>::new();
 
-    let mut validated_domains =
-        Vec::with_capacity(domains.len());
+    let mut validated_domains = Vec::with_capacity(domains.len());
 
-    let mut evidence_references =
-        BTreeSet::<CapabilityEvidenceRef>::new();
+    let mut evidence_references = BTreeSet::<CapabilityEvidenceRef>::new();
 
     for domain_descriptor in domains {
-
-        validate_domain_descriptor(domain_descriptor)
-            .map_err(|error| {
-
-                error
-                    .with_operation("validate_domain_provider")
-                    .with_provider(
-                        provider_descriptor.id().to_string(),
-                    )
-            })?;
+        validate_domain_descriptor(domain_descriptor).map_err(|error| {
+            error
+                .with_operation("validate_domain_provider")
+                .with_provider(provider_descriptor.id().to_string())
+        })?;
 
         let domain = domain_descriptor.domain();
 
         if !domain_identities.insert(domain) {
-
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "provider {} declares computational domain \
+            return Err(ZurError::invalid_input(format!(
+                "provider {} declares computational domain \
                          {} more than once",
-                        provider_descriptor.id(),
-                        domain.qualified_name(),
-                    ),
-                )
-                .with_component(COMPONENT)
-                .with_operation("validate_domain_provider")
-                .with_provider(
-                    provider_descriptor.id().to_string(),
-                ),
-            );
+                provider_descriptor.id(),
+                domain.qualified_name(),
+            ))
+            .with_component(COMPONENT)
+            .with_operation("validate_domain_provider")
+            .with_provider(provider_descriptor.id().to_string()));
         }
 
         // --------------------------------------------------------------------
@@ -774,33 +686,21 @@ pub fn validate_domain_provider(
         let mut implemented_interfaces = Vec::new();
 
         for declared_interface in domain_descriptor.interfaces() {
-
-            if let Some(implemented) =
-                provider_contract.interface(declared_interface)
-            {
-                implemented_interfaces.push(
-                    implemented.id().clone(),
-                );
+            if let Some(implemented) = provider_contract.interface(declared_interface) {
+                implemented_interfaces.push(implemented.id().clone());
             }
         }
 
         if implemented_interfaces.is_empty() {
-
-            return Err(
-                ZurError::compatibility(
-                    format!(
-                        "provider {} does not implement any interface \
+            return Err(ZurError::compatibility(format!(
+                "provider {} does not implement any interface \
                          declared by domain {}",
-                        provider_descriptor.id(),
-                        domain.qualified_name(),
-                    ),
-                )
-                .with_component(COMPONENT)
-                .with_operation("validate_domain_provider")
-                .with_provider(
-                    provider_descriptor.id().to_string(),
-                ),
-            );
+                provider_descriptor.id(),
+                domain.qualified_name(),
+            ))
+            .with_component(COMPONENT)
+            .with_operation("validate_domain_provider")
+            .with_provider(provider_descriptor.id().to_string()));
         }
 
         // Preserve the canonical domain version.
@@ -808,84 +708,53 @@ pub fn validate_domain_provider(
         // Version compatibility is intentionally not decided here.
         // The compatibility subsystem owns that decision.
 
-        validated_domains.push(
-            ValidatedDomain {
-                domain: domain.clone(),
+        validated_domains.push(ValidatedDomain {
+            domain: domain.clone(),
 
-                contract_version:
-                    domain_descriptor.contract_version().clone(),
+            contract_version: domain_descriptor.contract_version().clone(),
 
-                implemented_interfaces,
-            },
-        );
+            implemented_interfaces,
+        });
 
         // Collect canonical evidence references.
-        evidence_references.extend(
-            domain_descriptor
-                .capability_evidence()
-                .iter()
-                .cloned(),
-        );
+        evidence_references.extend(domain_descriptor.capability_evidence().iter().cloned());
     }
 
     // ------------------------------------------------------------------------
     // 6. Provider-level capability evidence references
     // ------------------------------------------------------------------------
 
-    evidence_references.extend(
-        provider_contract
-            .capability_evidence()
-            .iter()
-            .cloned(),
-    );
+    evidence_references.extend(provider_contract.capability_evidence().iter().cloned());
 
     // ------------------------------------------------------------------------
     // 7. Optional evidence resolution
     // ------------------------------------------------------------------------
 
-    let capability_evidence =
-        match evidence_resolver {
+    let capability_evidence = match evidence_resolver {
+        Some(resolver) => Some(
+            resolve_capability_evidence(evidence_references, resolver).map_err(|error| {
+                error
+                    .with_operation("validate_domain_provider")
+                    .with_provider(provider_descriptor.id().to_string())
+            })?,
+        ),
 
-            Some(resolver) => {
-
-                Some(
-                    resolve_capability_evidence(
-                        evidence_references,
-                        resolver,
-                    )
-                    .map_err(|error| {
-
-                        error
-                            .with_operation("validate_domain_provider")
-                            .with_provider(
-                                provider_descriptor.id().to_string(),
-                            )
-                    })?
-                )
-            }
-
-            None => None,
-        };
+        None => None,
+    };
 
     // ------------------------------------------------------------------------
     // 8. Complete structural report
     // ------------------------------------------------------------------------
 
-    Ok(
-        DomainValidationReport {
+    Ok(DomainValidationReport {
+        provider_id: provider_descriptor.id().clone(),
 
-            provider_id:
-                provider_descriptor.id().clone(),
+        provider_contract_version: provider_contract.contract_version().clone(),
 
-            provider_contract_version:
-                provider_contract.contract_version().clone(),
+        domains: validated_domains,
 
-            domains:
-                validated_domains,
-
-            capability_evidence,
-        },
-    )
+        capability_evidence,
+    })
 }
 
 // ============================================================================
@@ -893,18 +762,8 @@ pub fn validate_domain_provider(
 // ============================================================================
 
 impl fmt::Display for ValidatedDomain {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
-        write!(
-            formatter,
-            "{}@{}",
-            self.domain,
-            self.contract_version,
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}@{}", self.domain, self.contract_version,)
     }
 }
 
@@ -918,59 +777,32 @@ mod tests {
     use super::*;
 
     use crate::stdlib::capability::{
-        Capability,
-        CapabilityEvidence,
-        CapabilityId,
-        CapabilityKind,
-        CapabilityState,
+        Capability, CapabilityEvidence, CapabilityId, CapabilityKind, CapabilityState,
     };
 
-    use crate::zur::contracts::provider::{
-        ProviderInterfaceId,
-    };
+    use crate::zur::contracts::provider::ProviderInterfaceId;
 
-    use crate::zur::version::{
-        ServiceContractVersion,
-        Version,
-    };
+    use crate::zur::version::{ServiceContractVersion, Version};
 
-    fn domain(
-        namespace: &str,
-        name: &str,
-    ) -> Domain {
-
-        Domain::new(namespace, name)
-            .expect("valid test domain")
+    fn domain(namespace: &str, name: &str) -> Domain {
+        Domain::new(namespace, name).expect("valid test domain")
     }
 
-    fn interface(
-        name: &str,
-    ) -> ProviderInterfaceId {
-
-        ProviderInterfaceId::new(name)
-            .expect("valid test interface")
+    fn interface(name: &str) -> ProviderInterfaceId {
+        ProviderInterfaceId::new(name).expect("valid test interface")
     }
 
     fn version() -> ServiceContractVersion {
-
-        ServiceContractVersion::new(
-            Version::new(1, 0, 0),
-        )
+        ServiceContractVersion::new(Version::new(1, 0, 0))
     }
 
-    fn descriptor(
-        namespace: &str,
-        name: &str,
-        interface_name: &str,
-    ) -> DomainDescriptor {
-
-        let mut descriptor =
-            DomainDescriptor::new(
-                domain(namespace, name),
-                version(),
-                format!("{name} test domain"),
-            )
-            .expect("valid descriptor");
+    fn descriptor(namespace: &str, name: &str, interface_name: &str) -> DomainDescriptor {
+        let mut descriptor = DomainDescriptor::new(
+            domain(namespace, name),
+            version(),
+            format!("{name} test domain"),
+        )
+        .expect("valid descriptor");
 
         descriptor
             .insert_interface(interface(interface_name))
@@ -981,79 +813,39 @@ mod tests {
 
     #[test]
     fn validates_individual_domain_descriptors() {
+        let descriptor = descriptor("zamani", "classical", "zamani.classical.execution");
 
-        let descriptor = descriptor(
-            "zamani",
-            "classical",
-            "zamani.classical.execution",
-        );
-
-        assert!(
-            validate_domain_descriptor(&descriptor).is_ok()
-        );
+        assert!(validate_domain_descriptor(&descriptor).is_ok());
     }
 
     #[test]
     fn validates_empty_domain_collections_structurally() {
-
-        assert!(
-            validate_domain_descriptors(&[]).is_ok()
-        );
+        assert!(validate_domain_descriptors(&[]).is_ok());
     }
 
     #[test]
     fn rejects_duplicate_domain_identities() {
-
         let descriptors = vec![
-            descriptor(
-                "zamani",
-                "classical",
-                "zamani.classical.execution",
-            ),
-
-            descriptor(
-                "zamani",
-                "classical",
-                "zamani.classical.other",
-            ),
+            descriptor("zamani", "classical", "zamani.classical.execution"),
+            descriptor("zamani", "classical", "zamani.classical.other"),
         ];
 
-        assert!(
-            validate_domain_descriptors(&descriptors).is_err()
-        );
+        assert!(validate_domain_descriptors(&descriptors).is_err());
     }
 
     #[test]
     fn accepts_multiple_distinct_domains() {
-
         let descriptors = vec![
-            descriptor(
-                "zamani",
-                "classical",
-                "zamani.classical.execution",
-            ),
-
-            descriptor(
-                "zamani",
-                "quantum",
-                "zamani.quantum.execution",
-            ),
-
-            descriptor(
-                "future",
-                "photonics",
-                "future.photonics.execution",
-            ),
+            descriptor("zamani", "classical", "zamani.classical.execution"),
+            descriptor("zamani", "quantum", "zamani.quantum.execution"),
+            descriptor("future", "photonics", "future.photonics.execution"),
         ];
 
-        assert!(
-            validate_domain_descriptors(&descriptors).is_ok()
-        );
+        assert!(validate_domain_descriptors(&descriptors).is_ok());
     }
 
     #[test]
     fn preserves_open_world_domain_identity() {
-
         let descriptor = descriptor(
             "future",
             "new_architecture",
@@ -1068,235 +860,119 @@ mod tests {
 
     #[test]
     fn evidence_resolver_preserves_unknown_availability() {
-
-        let reference = CapabilityEvidenceRef::new(
-            "frontend.semantic.capabilities",
-            "evidence.future",
-        )
-        .expect("valid evidence reference");
+        let reference =
+            CapabilityEvidenceRef::new("frontend.semantic.capabilities", "evidence.future")
+                .expect("valid evidence reference");
 
         let capability = Capability::new(
-            CapabilityId::new(
-                "future.photonic.execution",
-            )
-            .expect("valid capability"),
-            CapabilityKind::new(
-                "computation",
-            )
-            .expect("valid capability kind"),
+            CapabilityId::new("future.photonic.execution").expect("valid capability"),
+            CapabilityKind::new("computation").expect("valid capability kind"),
         );
 
-        let state = CapabilityState::new(
-            capability,
-            CapabilityStatus::Unknown,
-        );
+        let state = CapabilityState::new(capability, CapabilityStatus::Unknown);
 
         let mut evidence = BTreeMap::new();
 
-        evidence.insert(
-            reference.clone(),
-            state,
-        );
+        evidence.insert(reference.clone(), state);
 
         let observations =
-            resolve_capability_evidence(
-                [reference],
-                &evidence,
-            )
-            .expect("evidence resolution");
+            resolve_capability_evidence([reference], &evidence).expect("evidence resolution");
 
-        assert_eq!(
-            observations.len(),
-            1,
-        );
+        assert_eq!(observations.len(), 1,);
 
-        assert_eq!(
-            observations[0].status(),
-            CapabilityStatus::Unknown,
-        );
+        assert_eq!(observations[0].status(), CapabilityStatus::Unknown,);
 
-        assert!(
-            !observations[0].establishes_availability()
-        );
+        assert!(!observations[0].establishes_availability());
     }
 
     #[test]
     fn evidence_resolver_preserves_unavailable_status() {
-
-        let reference = CapabilityEvidenceRef::new(
-            "frontend.semantic.capabilities",
-            "evidence.unavailable",
-        )
-        .unwrap();
+        let reference =
+            CapabilityEvidenceRef::new("frontend.semantic.capabilities", "evidence.unavailable")
+                .unwrap();
 
         let capability = Capability::new(
-            CapabilityId::new(
-                "example.execution",
-            )
-            .unwrap(),
-            CapabilityKind::new(
-                "computation",
-            )
-            .unwrap(),
+            CapabilityId::new("example.execution").unwrap(),
+            CapabilityKind::new("computation").unwrap(),
         );
 
-        let state = CapabilityState::new(
-            capability,
-            CapabilityStatus::Unavailable,
-        );
+        let state = CapabilityState::new(capability, CapabilityStatus::Unavailable);
 
         let mut evidence = BTreeMap::new();
 
-        evidence.insert(
-            reference.clone(),
-            state,
-        );
+        evidence.insert(reference.clone(), state);
 
-        let observations =
-            resolve_capability_evidence(
-                [reference],
-                &evidence,
-            )
-            .unwrap();
+        let observations = resolve_capability_evidence([reference], &evidence).unwrap();
 
-        assert_eq!(
-            observations[0].status(),
-            CapabilityStatus::Unavailable,
-        );
+        assert_eq!(observations[0].status(), CapabilityStatus::Unavailable,);
     }
 
     #[test]
     fn unresolved_evidence_is_not_silently_accepted() {
+        let reference =
+            CapabilityEvidenceRef::new("frontend.semantic.capabilities", "evidence.missing")
+                .unwrap();
 
-        let reference = CapabilityEvidenceRef::new(
-            "frontend.semantic.capabilities",
-            "evidence.missing",
-        )
-        .unwrap();
+        let evidence = BTreeMap::<CapabilityEvidenceRef, CapabilityState>::new();
 
-        let evidence =
-            BTreeMap::<
-                CapabilityEvidenceRef,
-                CapabilityState,
-            >::new();
-
-        assert!(
-            resolve_capability_evidence(
-                [reference],
-                &evidence,
-            )
-            .is_err()
-        );
+        assert!(resolve_capability_evidence([reference], &evidence,).is_err());
     }
 
     #[test]
     fn duplicate_evidence_references_are_resolved_once() {
-
-        let reference = CapabilityEvidenceRef::new(
-            "frontend.semantic.capabilities",
-            "evidence.shared",
-        )
-        .unwrap();
+        let reference =
+            CapabilityEvidenceRef::new("frontend.semantic.capabilities", "evidence.shared")
+                .unwrap();
 
         let capability = Capability::new(
-            CapabilityId::new(
-                "example.execution",
-            )
-            .unwrap(),
-            CapabilityKind::new(
-                "computation",
-            )
-            .unwrap(),
+            CapabilityId::new("example.execution").unwrap(),
+            CapabilityKind::new("computation").unwrap(),
         );
 
-        let state = CapabilityState::new(
-            capability,
-            CapabilityStatus::Conditional,
-        );
+        let state = CapabilityState::new(capability, CapabilityStatus::Conditional);
 
         let mut evidence = BTreeMap::new();
 
-        evidence.insert(
-            reference.clone(),
-            state,
-        );
+        evidence.insert(reference.clone(), state);
 
-        let observations =
-            resolve_capability_evidence(
-                [
-                    reference.clone(),
-                    reference.clone(),
-                    reference,
-                ],
-                &evidence,
-            )
-            .unwrap();
+        let observations = resolve_capability_evidence(
+            [reference.clone(), reference.clone(), reference],
+            &evidence,
+        )
+        .unwrap();
 
-        assert_eq!(
-            observations.len(),
-            1,
-        );
+        assert_eq!(observations.len(), 1,);
 
-        assert_eq!(
-            observations[0].status(),
-            CapabilityStatus::Conditional,
-        );
+        assert_eq!(observations[0].status(), CapabilityStatus::Conditional,);
     }
 
     #[test]
     fn capability_evidence_can_include_descriptive_provenance() {
+        let reference =
+            CapabilityEvidenceRef::new("runtime.capabilities", "evidence.local").unwrap();
 
-        let reference = CapabilityEvidenceRef::new(
-            "runtime.capabilities",
-            "evidence.local",
+        let capability = Capability::new(
+            CapabilityId::new("classical.execution").unwrap(),
+            CapabilityKind::new("computation").unwrap(),
+        );
+
+        let descriptive_evidence = CapabilityEvidence::new(
+            "test-provider",
+            "Capability information supplied by a test authority",
         )
         .unwrap();
 
-        let capability = Capability::new(
-            CapabilityId::new(
-                "classical.execution",
-            )
-            .unwrap(),
-            CapabilityKind::new(
-                "computation",
-            )
-            .unwrap(),
-        );
-
-        let descriptive_evidence =
-            CapabilityEvidence::new(
-                "test-provider",
-                "Capability information supplied by a test authority",
-            )
-            .unwrap();
-
-        let state = CapabilityState::new(
-            capability,
-            CapabilityStatus::Available,
-        )
-        .with_evidence(descriptive_evidence);
+        let state = CapabilityState::new(capability, CapabilityStatus::Available)
+            .with_evidence(descriptive_evidence);
 
         let mut evidence = BTreeMap::new();
 
-        evidence.insert(
-            reference.clone(),
-            state,
-        );
+        evidence.insert(reference.clone(), state);
 
-        let observations =
-            resolve_capability_evidence(
-                [reference],
-                &evidence,
-            )
-            .unwrap();
+        let observations = resolve_capability_evidence([reference], &evidence).unwrap();
 
-        assert_eq!(
-            observations[0].descriptive_evidence_count(),
-            1,
-        );
+        assert_eq!(observations[0].descriptive_evidence_count(), 1,);
 
-        assert!(
-            observations[0].establishes_availability()
-        );
+        assert!(observations[0].establishes_availability());
     }
 }

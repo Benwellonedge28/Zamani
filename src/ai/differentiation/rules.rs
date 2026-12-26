@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -165,9 +164,7 @@ use std::sync::{Arc, RwLock};
 ///
 /// Whitespace inside a nonempty identity is preserved because the
 /// canonical frontend may define qualified-name normalization rules.
-fn validate_identity(
-    value: &str,
-) -> Result<(), DifferentiationRuleError> {
+fn validate_identity(value: &str) -> Result<(), DifferentiationRuleError> {
     if value.trim().is_empty() {
         return Err(DifferentiationRuleError::EmptyIdentity);
     }
@@ -182,9 +179,7 @@ fn validate_identity(
 /// Validates a descriptive metadata string.
 ///
 /// Unlike identities, descriptive strings may be empty.
-fn validate_metadata(
-    value: &str,
-) -> Result<(), DifferentiationRuleError> {
+fn validate_metadata(value: &str) -> Result<(), DifferentiationRuleError> {
     if value.chars().any(char::is_control) {
         return Err(DifferentiationRuleError::InvalidMetadata);
     }
@@ -212,9 +207,7 @@ pub struct DifferentiationRuleId(Arc<str>);
 
 impl DifferentiationRuleId {
     /// Creates a differentiation rule identity.
-    pub fn new(
-        value: impl AsRef<str>,
-    ) -> Result<Self, DifferentiationRuleError> {
+    pub fn new(value: impl AsRef<str>) -> Result<Self, DifferentiationRuleError> {
         let value = value.as_ref();
 
         validate_identity(value)?;
@@ -230,10 +223,7 @@ impl DifferentiationRuleId {
 }
 
 impl fmt::Display for DifferentiationRuleId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -255,9 +245,7 @@ pub struct DifferentiableOperationId(Arc<str>);
 
 impl DifferentiableOperationId {
     /// Creates an operation identity.
-    pub fn new(
-        value: impl AsRef<str>,
-    ) -> Result<Self, DifferentiationRuleError> {
+    pub fn new(value: impl AsRef<str>) -> Result<Self, DifferentiationRuleError> {
         let value = value.as_ref();
 
         validate_identity(value)?;
@@ -273,10 +261,7 @@ impl DifferentiableOperationId {
 }
 
 impl fmt::Display for DifferentiableOperationId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -297,9 +282,7 @@ pub struct DerivativeOperationRef(Arc<str>);
 
 impl DerivativeOperationRef {
     /// Creates a derivative operation reference.
-    pub fn new(
-        value: impl AsRef<str>,
-    ) -> Result<Self, DifferentiationRuleError> {
+    pub fn new(value: impl AsRef<str>) -> Result<Self, DifferentiationRuleError> {
         let value = value.as_ref();
 
         validate_identity(value)?;
@@ -315,10 +298,7 @@ impl DerivativeOperationRef {
 }
 
 impl fmt::Display for DerivativeOperationRef {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -336,16 +316,7 @@ impl fmt::Display for DerivativeOperationRef {
 /// - ZUIR dialect version.
 /// - Backend implementation version.
 /// - Runtime version.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct DifferentiationRuleVersion {
     major: u64,
     minor: u64,
@@ -355,11 +326,7 @@ pub struct DifferentiationRuleVersion {
 impl DifferentiationRuleVersion {
     /// Creates a rule version.
     #[must_use]
-    pub const fn new(
-        major: u64,
-        minor: u64,
-        patch: u64,
-    ) -> Self {
+    pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
         Self {
             major,
             minor,
@@ -387,17 +354,8 @@ impl DifferentiationRuleVersion {
 }
 
 impl fmt::Display for DifferentiationRuleVersion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -413,15 +371,7 @@ impl fmt::Display for DifferentiationRuleVersion {
 /// a permanent modification of this enum.
 ///
 /// A mode is a computational strategy descriptor, not a device choice.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[non_exhaustive]
 pub enum DifferentiationMode {
     /// Automatically select a semantically valid differentiation strategy.
@@ -454,9 +404,7 @@ pub enum DifferentiationMode {
 
 impl DifferentiationMode {
     /// Creates an extension-defined differentiation mode.
-    pub fn custom(
-        identity: impl AsRef<str>,
-    ) -> Result<Self, DifferentiationRuleError> {
+    pub fn custom(identity: impl AsRef<str>) -> Result<Self, DifferentiationRuleError> {
         let identity = identity.as_ref();
 
         validate_identity(identity)?;
@@ -492,15 +440,7 @@ impl DifferentiationMode {
 ///
 /// The actual input-dependent validation is performed by the canonical
 /// semantic and differentiation validation infrastructure.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[non_exhaustive]
 pub enum Differentiability {
     /// Differentiable under the operation's declared mathematical domain.
@@ -524,9 +464,7 @@ pub enum Differentiability {
 
 impl Differentiability {
     /// Creates an extension-defined classification.
-    pub fn custom(
-        identity: impl AsRef<str>,
-    ) -> Result<Self, DifferentiationRuleError> {
+    pub fn custom(identity: impl AsRef<str>) -> Result<Self, DifferentiationRuleError> {
         let identity = identity.as_ref();
 
         validate_identity(identity)?;
@@ -553,15 +491,7 @@ impl Differentiability {
 /// Regularity is separate from the requested derivative order.
 ///
 /// This module does not impose a universal maximum derivative order.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[non_exhaustive]
 pub enum DifferentiationRegularity {
     /// No additional regularity declaration is required by the rule.
@@ -591,9 +521,7 @@ pub enum DifferentiationRegularity {
 
 impl DifferentiationRegularity {
     /// Creates a conditional regularity declaration.
-    pub fn conditional(
-        condition: impl AsRef<str>,
-    ) -> Result<Self, DifferentiationRuleError> {
+    pub fn conditional(condition: impl AsRef<str>) -> Result<Self, DifferentiationRuleError> {
         let condition = condition.as_ref();
 
         validate_identity(condition)?;
@@ -602,9 +530,7 @@ impl DifferentiationRegularity {
     }
 
     /// Creates an extension-defined regularity declaration.
-    pub fn custom(
-        identity: impl AsRef<str>,
-    ) -> Result<Self, DifferentiationRuleError> {
+    pub fn custom(identity: impl AsRef<str>) -> Result<Self, DifferentiationRuleError> {
         let identity = identity.as_ref();
 
         validate_identity(identity)?;
@@ -621,15 +547,7 @@ impl DifferentiationRegularity {
 ///
 /// Domains describe computational semantics rather than physical
 /// execution locations.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[non_exhaustive]
 pub enum DifferentiationDomain {
     Classical,
@@ -643,9 +561,7 @@ pub enum DifferentiationDomain {
 
 impl DifferentiationDomain {
     /// Creates an extension-defined domain.
-    pub fn custom(
-        identity: impl AsRef<str>,
-    ) -> Result<Self, DifferentiationRuleError> {
+    pub fn custom(identity: impl AsRef<str>) -> Result<Self, DifferentiationRuleError> {
         let identity = identity.as_ref();
 
         validate_identity(identity)?;
@@ -717,15 +633,7 @@ impl DifferentiationRuleProvenance {
 /// Verification state of a differentiation rule.
 ///
 /// Registration must not be confused with mathematical verification.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[non_exhaustive]
 pub enum DifferentiationRuleVerification {
     /// The rule has been declared but not independently verified.
@@ -814,20 +722,12 @@ impl DifferentiationRule {
             return Err(DifferentiationRuleError::MissingDomain);
         }
 
-        if modes
-            .iter()
-            .any(|mode| mode.identity().trim().is_empty())
-        {
+        if modes.iter().any(|mode| mode.identity().trim().is_empty()) {
             return Err(DifferentiationRuleError::InvalidMode);
         }
 
-        if matches!(
-            differentiability,
-            Differentiability::NotDifferentiable
-        ) {
-            return Err(
-                DifferentiationRuleError::RuleForNonDifferentiableOperation
-            );
+        if matches!(differentiability, Differentiability::NotDifferentiable) {
+            return Err(DifferentiationRuleError::RuleForNonDifferentiableOperation);
         }
 
         let mut normalized_modes = modes;
@@ -857,10 +757,7 @@ impl DifferentiationRule {
     /// The caller is responsible for supplying evidence through the
     /// repository's verification and provenance infrastructure.
     #[must_use]
-    pub fn with_verification(
-        mut self,
-        verification: DifferentiationRuleVerification,
-    ) -> Self {
+    pub fn with_verification(mut self, verification: DifferentiationRuleVerification) -> Self {
         self.verification = verification;
         self
     }
@@ -927,19 +824,13 @@ impl DifferentiationRule {
 
     /// Returns whether this rule supports the supplied mode.
     #[must_use]
-    pub fn supports_mode(
-        &self,
-        mode: &DifferentiationMode,
-    ) -> bool {
+    pub fn supports_mode(&self, mode: &DifferentiationMode) -> bool {
         self.modes.contains(mode)
     }
 
     /// Returns whether this rule applies to the supplied domain.
     #[must_use]
-    pub fn supports_domain(
-        &self,
-        domain: &DifferentiationDomain,
-    ) -> bool {
+    pub fn supports_domain(&self, domain: &DifferentiationDomain) -> bool {
         self.domains.contains(domain)
     }
 }
@@ -981,10 +872,7 @@ impl DifferentiationRuleRequest {
 
     /// Requires an exact rule version.
     #[must_use]
-    pub fn with_version(
-        mut self,
-        version: DifferentiationRuleVersion,
-    ) -> Self {
+    pub fn with_version(mut self, version: DifferentiationRuleVersion) -> Self {
         self.required_version = Some(version);
         self
     }
@@ -1079,10 +967,7 @@ pub enum DifferentiationRuleError {
 }
 
 impl fmt::Display for DifferentiationRuleError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentity => {
                 write!(formatter, "differentiation identity cannot be empty")
@@ -1176,10 +1061,7 @@ impl DifferentiationRuleRegistry {
     ///
     /// An existing operation/mode/version entry cannot be silently
     /// overwritten.
-    pub fn register(
-        &self,
-        rule: DifferentiationRule,
-    ) -> Result<(), DifferentiationRuleError> {
+    pub fn register(&self, rule: DifferentiationRule) -> Result<(), DifferentiationRuleError> {
         let mut rules = self
             .rules
             .write()
@@ -1258,39 +1140,29 @@ impl DifferentiationRuleRegistry {
 
         if matching.is_empty() {
             let operation_has_rules = rules.values().any(|rule| {
-                rule.operation() == request.operation()
-                    && rule.supports_mode(request.mode())
+                rule.operation() == request.operation() && rule.supports_mode(request.mode())
             });
 
             if request.required_version.is_some() && operation_has_rules {
-                return Ok(
-                    DifferentiationRuleResolution::VersionUnavailable
-                );
+                return Ok(DifferentiationRuleResolution::VersionUnavailable);
             }
 
             return Ok(DifferentiationRuleResolution::NotFound);
         }
 
         if request.require_verified
-            && matching.iter().any(|rule| !rule.verification().is_verified())
+            && matching
+                .iter()
+                .any(|rule| !rule.verification().is_verified())
         {
-            return Ok(
-                DifferentiationRuleResolution::VerificationRequired
-            );
+            return Ok(DifferentiationRuleResolution::VerificationRequired);
         }
 
         if matching.len() == 1 {
-            return Ok(
-                DifferentiationRuleResolution::Resolved(
-                    matching.remove(0)
-                )
-            );
+            return Ok(DifferentiationRuleResolution::Resolved(matching.remove(0)));
         }
 
-        let identities = matching
-            .iter()
-            .map(|rule| rule.id().clone())
-            .collect();
+        let identities = matching.iter().map(|rule| rule.id().clone()).collect();
 
         Ok(DifferentiationRuleResolution::Ambiguous(identities))
     }
@@ -1299,9 +1171,7 @@ impl DifferentiationRuleRegistry {
     /// versions.
     ///
     /// A rule supporting multiple modes is counted once.
-    pub fn len(
-        &self,
-    ) -> Result<usize, DifferentiationRuleError> {
+    pub fn len(&self) -> Result<usize, DifferentiationRuleError> {
         let rules = self
             .rules
             .read()
@@ -1316,18 +1186,14 @@ impl DifferentiationRuleRegistry {
     }
 
     /// Returns whether the registry is empty.
-    pub fn is_empty(
-        &self,
-    ) -> Result<bool, DifferentiationRuleError> {
+    pub fn is_empty(&self) -> Result<bool, DifferentiationRuleError> {
         Ok(self.len()? == 0)
     }
 
     /// Returns registered rules in deterministic order.
     ///
     /// A rule supporting multiple modes is returned once.
-    pub fn rules(
-        &self,
-    ) -> Result<Vec<DifferentiationRule>, DifferentiationRuleError> {
+    pub fn rules(&self) -> Result<Vec<DifferentiationRule>, DifferentiationRuleError> {
         let rules = self
             .rules
             .read()
@@ -1336,10 +1202,7 @@ impl DifferentiationRuleRegistry {
         let mut unique = BTreeMap::new();
 
         for rule in rules.values() {
-            unique.insert(
-                (rule.id().clone(), rule.version()),
-                rule.clone(),
-            );
+            unique.insert((rule.id().clone(), rule.version()), rule.clone());
         }
 
         Ok(unique.into_values().collect())
@@ -1361,9 +1224,7 @@ impl DifferentiationRuleRegistry {
 
         let keys = rules
             .iter()
-            .filter(|(_, rule)| {
-                rule.id() == id && rule.version() == version
-            })
+            .filter(|(_, rule)| rule.id() == id && rule.version() == version)
             .map(|(key, _)| key.clone())
             .collect::<Vec<_>>();
 
@@ -1447,9 +1308,7 @@ fn standard_rule(
     description: &'static str,
 ) -> Result<DifferentiationRule, DifferentiationRuleError> {
     DifferentiationRule::new(
-        DifferentiationRuleId::new(
-            format!("standard::{operation}")
-        )?,
+        DifferentiationRuleId::new(format!("standard::{operation}"))?,
         DifferentiableOperationId::new(operation)?,
         DerivativeOperationRef::new(derivative)?,
         DifferentiationRuleVersion::new(1, 0, 0),
@@ -1472,8 +1331,7 @@ fn standard_rule(
 ///
 /// It does not assert that the corresponding derivative operations
 /// have already been implemented by every backend.
-pub fn standard_rule_registry(
-) -> Result<DifferentiationRuleRegistry, DifferentiationRuleError> {
+pub fn standard_rule_registry() -> Result<DifferentiationRuleRegistry, DifferentiationRuleError> {
     let registry = DifferentiationRuleRegistry::new();
 
     let modes = vec![
@@ -1570,20 +1428,13 @@ mod tests {
         .unwrap()
     }
 
-    fn rule(
-        id: &str,
-        operation: &str,
-        version: DifferentiationRuleVersion,
-    ) -> DifferentiationRule {
+    fn rule(id: &str, operation: &str, version: DifferentiationRuleVersion) -> DifferentiationRule {
         DifferentiationRule::new(
             DifferentiationRuleId::new(id).unwrap(),
             DifferentiableOperationId::new(operation).unwrap(),
             DerivativeOperationRef::new("math::derivative").unwrap(),
             version,
-            vec![
-                DifferentiationMode::Forward,
-                DifferentiationMode::Reverse,
-            ],
+            vec![DifferentiationMode::Forward, DifferentiationMode::Reverse],
             vec![DifferentiationDomain::Classical],
             Differentiability::Differentiable,
             DifferentiationRegularity::Smooth,
@@ -1592,10 +1443,7 @@ mod tests {
         .unwrap()
     }
 
-    fn request(
-        operation: &str,
-        mode: DifferentiationMode,
-    ) -> DifferentiationRuleRequest {
+    fn request(operation: &str, mode: DifferentiationMode) -> DifferentiationRuleRequest {
         DifferentiationRuleRequest::new(
             DifferentiableOperationId::new(operation).unwrap(),
             mode,
@@ -1613,25 +1461,17 @@ mod tests {
 
         assert_eq!(value.id().as_str(), "test::rule");
         assert_eq!(value.operation().as_str(), "math::test");
-        assert_eq!(
-            value.derivative().as_str(),
-            "math::derivative"
-        );
+        assert_eq!(value.derivative().as_str(), "math::derivative");
     }
 
     #[test]
     fn rejects_empty_rule_identity() {
-        assert!(
-            DifferentiationRuleId::new(" ").is_err()
-        );
+        assert!(DifferentiationRuleId::new(" ").is_err());
     }
 
     #[test]
     fn rejects_control_characters() {
-        assert!(
-            DifferentiableOperationId::new("math::add\n")
-                .is_err()
-        );
+        assert!(DifferentiableOperationId::new("math::add\n").is_err());
     }
 
     #[test]
@@ -1648,10 +1488,7 @@ mod tests {
             provenance(),
         );
 
-        assert_eq!(
-            result.unwrap_err(),
-            DifferentiationRuleError::MissingMode
-        );
+        assert_eq!(result.unwrap_err(), DifferentiationRuleError::MissingMode);
     }
 
     #[test]
@@ -1668,10 +1505,7 @@ mod tests {
             provenance(),
         );
 
-        assert_eq!(
-            result.unwrap_err(),
-            DifferentiationRuleError::MissingDomain
-        );
+        assert_eq!(result.unwrap_err(), DifferentiationRuleError::MissingDomain);
     }
 
     #[test]
@@ -1698,52 +1532,40 @@ mod tests {
     fn registry_registers_and_resolves_rule() {
         let registry = DifferentiationRuleRegistry::new();
 
-        registry.register(
-            rule(
+        registry
+            .register(rule(
                 "test::rule",
                 "math::add",
                 DifferentiationRuleVersion::new(1, 0, 0),
-            )
-        ).unwrap();
-
-        let result = registry
-            .resolve(&request(
-                "math::add",
-                DifferentiationMode::Forward,
             ))
             .unwrap();
 
-        assert!(matches!(
-            result,
-            DifferentiationRuleResolution::Resolved(_)
-        ));
+        let result = registry
+            .resolve(&request("math::add", DifferentiationMode::Forward))
+            .unwrap();
+
+        assert!(matches!(result, DifferentiationRuleResolution::Resolved(_)));
     }
 
     #[test]
     fn registry_registers_all_modes_atomically() {
         let registry = DifferentiationRuleRegistry::new();
 
-        registry.register(
-            rule(
+        registry
+            .register(rule(
                 "test::rule",
                 "math::add",
                 DifferentiationRuleVersion::new(1, 0, 0),
-            )
-        ).unwrap();
+            ))
+            .unwrap();
 
         assert_eq!(registry.len().unwrap(), 1);
 
-        let result = registry.resolve(
-            &request(
-                "math::add",
-                DifferentiationMode::Reverse,
-            )
-        ).unwrap();
+        let result = registry
+            .resolve(&request("math::add", DifferentiationMode::Reverse))
+            .unwrap();
 
-        assert!(matches!(
-            result,
-            DifferentiationRuleResolution::Resolved(_)
-        ));
+        assert!(matches!(result, DifferentiationRuleResolution::Resolved(_)));
     }
 
     #[test]
@@ -1770,21 +1592,21 @@ mod tests {
     fn different_rule_versions_can_coexist() {
         let registry = DifferentiationRuleRegistry::new();
 
-        registry.register(
-            rule(
+        registry
+            .register(rule(
                 "test::rule",
                 "math::add",
                 DifferentiationRuleVersion::new(1, 0, 0),
-            )
-        ).unwrap();
+            ))
+            .unwrap();
 
-        registry.register(
-            rule(
+        registry
+            .register(rule(
                 "test::rule",
                 "math::add",
                 DifferentiationRuleVersion::new(2, 0, 0),
-            )
-        ).unwrap();
+            ))
+            .unwrap();
 
         assert_eq!(registry.len().unwrap(), 2);
     }
@@ -1793,27 +1615,24 @@ mod tests {
     fn unversioned_multiple_matches_are_ambiguous() {
         let registry = DifferentiationRuleRegistry::new();
 
-        registry.register(
-            rule(
+        registry
+            .register(rule(
                 "test::rule",
                 "math::add",
                 DifferentiationRuleVersion::new(1, 0, 0),
-            )
-        ).unwrap();
+            ))
+            .unwrap();
 
-        registry.register(
-            rule(
+        registry
+            .register(rule(
                 "test::rule",
                 "math::add",
                 DifferentiationRuleVersion::new(2, 0, 0),
-            )
-        ).unwrap();
+            ))
+            .unwrap();
 
         let result = registry
-            .resolve(&request(
-                "math::add",
-                DifferentiationMode::Forward,
-            ))
+            .resolve(&request("math::add", DifferentiationMode::Forward))
             .unwrap();
 
         assert!(matches!(
@@ -1828,49 +1647,34 @@ mod tests {
 
         let version = DifferentiationRuleVersion::new(2, 0, 0);
 
-        registry.register(
-            rule("test::rule", "math::add", version)
-        ).unwrap();
-
-        let result = registry
-            .resolve(
-                &request(
-                    "math::add",
-                    DifferentiationMode::Forward,
-                )
-                .with_version(version)
-            )
+        registry
+            .register(rule("test::rule", "math::add", version))
             .unwrap();
 
-        assert!(matches!(
-            result,
-            DifferentiationRuleResolution::Resolved(_)
-        ));
+        let result = registry
+            .resolve(&request("math::add", DifferentiationMode::Forward).with_version(version))
+            .unwrap();
+
+        assert!(matches!(result, DifferentiationRuleResolution::Resolved(_)));
     }
 
     #[test]
     fn unsupported_mode_returns_not_found() {
         let registry = DifferentiationRuleRegistry::new();
 
-        registry.register(
-            rule(
+        registry
+            .register(rule(
                 "test::rule",
                 "math::add",
                 DifferentiationRuleVersion::new(1, 0, 0),
-            )
-        ).unwrap();
-
-        let result = registry
-            .resolve(&request(
-                "math::add",
-                DifferentiationMode::Symbolic,
             ))
             .unwrap();
 
-        assert_eq!(
-            result,
-            DifferentiationRuleResolution::NotFound
-        );
+        let result = registry
+            .resolve(&request("math::add", DifferentiationMode::Symbolic))
+            .unwrap();
+
+        assert_eq!(result, DifferentiationRuleResolution::NotFound);
     }
 
     #[test]
@@ -1879,42 +1683,29 @@ mod tests {
 
         let version = DifferentiationRuleVersion::new(1, 0, 0);
 
-        registry.register(
-            rule("test::rule", "math::add", version)
-        ).unwrap();
+        registry
+            .register(rule("test::rule", "math::add", version))
+            .unwrap();
 
-        assert!(
-            registry.unregister(
-                &DifferentiationRuleId::new("test::rule").unwrap(),
-                version,
-            ).unwrap()
-        );
+        assert!(registry
+            .unregister(&DifferentiationRuleId::new("test::rule").unwrap(), version,)
+            .unwrap());
 
         assert!(registry.is_empty().unwrap());
     }
 
     #[test]
     fn custom_modes_are_supported() {
-        let mode = DifferentiationMode::custom(
-            "extension::special_gradient"
-        ).unwrap();
+        let mode = DifferentiationMode::custom("extension::special_gradient").unwrap();
 
-        assert_eq!(
-            mode.identity(),
-            "extension::special_gradient"
-        );
+        assert_eq!(mode.identity(), "extension::special_gradient");
     }
 
     #[test]
     fn custom_differentiability_is_supported() {
-        let classification = Differentiability::custom(
-            "extension::piecewise"
-        ).unwrap();
+        let classification = Differentiability::custom("extension::piecewise").unwrap();
 
-        assert!(matches!(
-            classification,
-            Differentiability::Custom(_)
-        ));
+        assert!(matches!(classification, Differentiability::Custom(_)));
     }
 
     #[test]
@@ -1930,10 +1721,7 @@ mod tests {
             ))
             .unwrap();
 
-        assert!(matches!(
-            result,
-            DifferentiationRuleResolution::Resolved(_)
-        ));
+        assert!(matches!(result, DifferentiationRuleResolution::Resolved(_)));
     }
 
     #[test]
@@ -1942,18 +1730,12 @@ mod tests {
 
         let result = registry
             .resolve(
-                &request(
-                    standard_operations::ADD,
-                    DifferentiationMode::Forward,
-                )
-                .requiring_verified_rule()
+                &request(standard_operations::ADD, DifferentiationMode::Forward)
+                    .requiring_verified_rule(),
             )
             .unwrap();
 
-        assert_eq!(
-            result,
-            DifferentiationRuleResolution::VerificationRequired
-        );
+        assert_eq!(result, DifferentiationRuleResolution::VerificationRequired);
     }
 
     #[test]
@@ -1962,33 +1744,30 @@ mod tests {
 
         let rules = registry.rules().unwrap();
 
-        assert!(
-            rules.iter().all(|rule| {
-                !rule.operation().as_str().contains("gpu")
-                    && !rule.operation().as_str().contains("cpu")
-            })
-        );
+        assert!(rules.iter().all(|rule| {
+            !rule.operation().as_str().contains("gpu") && !rule.operation().as_str().contains("cpu")
+        }));
     }
 
     #[test]
     fn rule_enumeration_is_deterministic() {
         let registry = DifferentiationRuleRegistry::new();
 
-        registry.register(
-            rule(
+        registry
+            .register(rule(
                 "test::z",
                 "math::z",
                 DifferentiationRuleVersion::new(1, 0, 0),
-            )
-        ).unwrap();
+            ))
+            .unwrap();
 
-        registry.register(
-            rule(
+        registry
+            .register(rule(
                 "test::a",
                 "math::a",
                 DifferentiationRuleVersion::new(1, 0, 0),
-            )
-        ).unwrap();
+            ))
+            .unwrap();
 
         let first = registry.rules().unwrap();
         let second = registry.rules().unwrap();

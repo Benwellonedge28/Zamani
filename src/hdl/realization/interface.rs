@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -65,25 +64,15 @@ use std::sync::{
     Arc,
 };
 
-use crate::hdl::realization::plan::{
-    HdlRealizationOperation,
-    HdlRealizationPlan,
-};
+use crate::hdl::realization::plan::{HdlRealizationOperation, HdlRealizationPlan};
 use crate::hdl::realization::reports::{
-    HdlOperationOutcome,
-    HdlOperationResult,
-    HdlRealizationOutcome,
-    HdlRealizationReport,
-    HdlReportError,
-    HdlReportIssue,
-    HdlReportIssueKind,
-    HdlReportSeverity,
+    HdlOperationOutcome, HdlOperationResult, HdlRealizationOutcome, HdlRealizationReport,
+    HdlReportError, HdlReportIssue, HdlReportIssueKind, HdlReportSeverity,
 };
 use crate::hdl::targets::feasibility::FeasibilityStatus;
 
 /// Stable architectural name of this module.
-pub const HDL_REALIZATION_INTERFACE_MODULE_NAME: &str =
-    "zamani.hdl.realization.interface";
+pub const HDL_REALIZATION_INTERFACE_MODULE_NAME: &str = "zamani.hdl.realization.interface";
 
 /// Version of the provider-interface contract.
 ///
@@ -236,9 +225,7 @@ impl HdlRealizationContext {
     ///
     /// Providers should call this at safe checkpoints before starting
     /// additional work and after returning from long-running operations.
-    pub fn check_cancelled(
-        &self,
-    ) -> Result<(), HdlRealizationInterfaceError> {
+    pub fn check_cancelled(&self) -> Result<(), HdlRealizationInterfaceError> {
         if self.is_cancelled() {
             Err(HdlRealizationInterfaceError::Cancelled)
         } else {
@@ -345,9 +332,7 @@ impl fmt::Display for HdlRealizationInterfaceError {
             Self::FeasibilityNotEstablished => {
                 f.write_str("target feasibility has not been established")
             }
-            Self::InfeasibleTarget => {
-                f.write_str("target is infeasible for this realization plan")
-            }
+            Self::InfeasibleTarget => f.write_str("target is infeasible for this realization plan"),
             Self::BlockingDecisions => {
                 f.write_str("blocking realization decisions remain unresolved")
             }
@@ -480,12 +465,10 @@ pub fn realize(
     let descriptor = provider.descriptor();
 
     if descriptor.interface_version() != HDL_REALIZATION_INTERFACE_VERSION {
-        return Err(
-            HdlRealizationInterfaceError::IncompatibleInterfaceVersion {
-                expected: HDL_REALIZATION_INTERFACE_VERSION,
-                actual: descriptor.interface_version(),
-            },
-        );
+        return Err(HdlRealizationInterfaceError::IncompatibleInterfaceVersion {
+            expected: HDL_REALIZATION_INTERFACE_VERSION,
+            actual: descriptor.interface_version(),
+        });
     }
 
     if plan.has_blocking_decisions() {
@@ -499,9 +482,7 @@ pub fn realize(
         Some(FeasibilityStatus::Feasible) => {}
         Some(FeasibilityStatus::Indeterminate) | None => {
             if !policy.allow_unproven_feasibility {
-                return Err(
-                    HdlRealizationInterfaceError::FeasibilityNotEstablished,
-                );
+                return Err(HdlRealizationInterfaceError::FeasibilityNotEstablished);
             }
         }
     }
@@ -514,19 +495,15 @@ pub fn realize(
         }
 
         if operation.is_required() {
-            return Err(
-                HdlRealizationInterfaceError::UnsupportedRequiredOperation {
-                    operation_id: operation.id().to_owned(),
-                },
-            );
+            return Err(HdlRealizationInterfaceError::UnsupportedRequiredOperation {
+                operation_id: operation.id().to_owned(),
+            });
         }
 
         if !policy.allow_unsupported_optional_operations {
-            return Err(
-                HdlRealizationInterfaceError::UnsupportedOptionalOperation {
-                    operation_id: operation.id().to_owned(),
-                },
-            );
+            return Err(HdlRealizationInterfaceError::UnsupportedOptionalOperation {
+                operation_id: operation.id().to_owned(),
+            });
         }
     }
 
@@ -551,20 +528,16 @@ pub fn realize(
         let result = provider.execute_operation(plan, operation, context)?;
 
         if result.operation_id() != operation.id() {
-            return Err(
-                HdlRealizationInterfaceError::OperationMismatch {
-                    expected: operation.id().to_owned(),
-                    actual: result.operation_id().to_owned(),
-                },
-            );
+            return Err(HdlRealizationInterfaceError::OperationMismatch {
+                expected: operation.id().to_owned(),
+                actual: result.operation_id().to_owned(),
+            });
         }
 
         if result.outcome() == HdlOperationOutcome::Pending {
-            return Err(
-                HdlRealizationInterfaceError::PendingOperationResult {
-                    operation_id: operation.id().to_owned(),
-                },
-            );
+            return Err(HdlRealizationInterfaceError::PendingOperationResult {
+                operation_id: operation.id().to_owned(),
+            });
         }
 
         report.record_operation(result)?;
@@ -581,24 +554,20 @@ pub fn realize(
         )
     });
 
-    let has_partial_operation = report.operations().any(|result| {
-        result.outcome() == HdlOperationOutcome::Partial
-    });
+    let has_partial_operation = report
+        .operations()
+        .any(|result| result.outcome() == HdlOperationOutcome::Partial);
 
-    let has_unproven_feasibility = !matches!(
-        plan.feasibility_status(),
-        Some(FeasibilityStatus::Feasible)
-    );
+    let has_unproven_feasibility =
+        !matches!(plan.feasibility_status(), Some(FeasibilityStatus::Feasible));
 
-    let has_unresolved_optional_operation = report.operations().any(|result| {
-        result.outcome() == HdlOperationOutcome::Unsupported
-    });
+    let has_unresolved_optional_operation = report
+        .operations()
+        .any(|result| result.outcome() == HdlOperationOutcome::Unsupported);
 
     let outcome = if has_failed_operation {
         HdlRealizationOutcome::Failed
-    } else if has_partial_operation
-        || has_unproven_feasibility
-        || has_unresolved_optional_operation
+    } else if has_partial_operation || has_unproven_feasibility || has_unresolved_optional_operation
     {
         HdlRealizationOutcome::Partial
     } else {
@@ -611,10 +580,7 @@ pub fn realize(
     Ok(report)
 }
 
-fn validate_text(
-    value: &str,
-    field: &'static str,
-) -> Result<(), HdlRealizationInterfaceError> {
+fn validate_text(value: &str, field: &'static str) -> Result<(), HdlRealizationInterfaceError> {
     if value.trim().is_empty() {
         return Err(HdlRealizationInterfaceError::InvalidInput {
             field,
@@ -655,10 +621,7 @@ mod tests {
         assert!(!descriptor.supports_operation("unadvertised.operation"));
 
         let operations: Vec<_> = descriptor.operations().collect();
-        assert_eq!(
-            operations,
-            vec!["future.operation", "synthesis.prepare"]
-        );
+        assert_eq!(operations, vec!["future.operation", "synthesis.prepare"]);
     }
 
     #[test]
@@ -671,13 +634,10 @@ mod tests {
         )
         .is_err());
 
-        assert!(HdlProviderDescriptor::new(
-            "example.provider",
-            "1.0",
-            0,
-            Vec::<String>::new(),
-        )
-        .is_err());
+        assert!(
+            HdlProviderDescriptor::new("example.provider", "1.0", 0, Vec::<String>::new(),)
+                .is_err()
+        );
 
         assert!(HdlProviderDescriptor::new(
             "example.provider",

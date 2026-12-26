@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! # Incremental Semantic Dependency Graph
@@ -178,9 +177,7 @@ impl DependencyGraph {
         // A new edge dependent -> prerequisite creates a cycle precisely
         // when prerequisite already reaches dependent through prerequisite
         // edges. Check before registering either node, so failure is atomic.
-        if let Some(path) =
-            self.path_through_prerequisites(prerequisite, dependent)
-        {
+        if let Some(path) = self.path_through_prerequisites(prerequisite, dependent) {
             return Err(DependencyGraphError::Cycle {
                 dependent,
                 prerequisite,
@@ -204,8 +201,7 @@ impl DependencyGraph {
     where
         I: IntoIterator<Item = NodeId>,
     {
-        let replacement: BTreeSet<NodeId> =
-            prerequisites.into_iter().collect();
+        let replacement: BTreeSet<NodeId> = prerequisites.into_iter().collect();
 
         let previous = self
             .prerequisites
@@ -219,8 +215,7 @@ impl DependencyGraph {
 
         // Preserve node membership as well as edges. Failed replacement must
         // not leave newly introduced, isolated nodes behind.
-        let original_nodes: BTreeSet<NodeId> =
-            self.prerequisites.keys().copied().collect();
+        let original_nodes: BTreeSet<NodeId> = self.prerequisites.keys().copied().collect();
 
         self.track_node(dependent);
 
@@ -263,11 +258,7 @@ impl DependencyGraph {
     /// Remove an edge, retaining both endpoint nodes.
     ///
     /// Returns `true` if the edge existed.
-    pub fn remove_dependency(
-        &mut self,
-        dependent: NodeId,
-        prerequisite: NodeId,
-    ) -> bool {
+    pub fn remove_dependency(&mut self, dependent: NodeId, prerequisite: NodeId) -> bool {
         self.remove_edge(dependent, prerequisite)
     }
 
@@ -321,9 +312,7 @@ impl DependencyGraph {
     ///
     /// Prerequisites precede their dependents. A cycle is an error; a partial
     /// ordering is never returned as if it were complete.
-    pub fn topological_order(
-        &self,
-    ) -> Result<Vec<NodeId>, DependencyGraphError> {
+    pub fn topological_order(&self) -> Result<Vec<NodeId>, DependencyGraphError> {
         let mut remaining: BTreeMap<NodeId, usize> = self
             .prerequisites
             .iter()
@@ -332,9 +321,7 @@ impl DependencyGraph {
 
         let mut ready: BTreeSet<NodeId> = remaining
             .iter()
-            .filter_map(|(node, count)| {
-                (*count == 0).then_some(*node)
-            })
+            .filter_map(|(node, count)| (*count == 0).then_some(*node))
             .collect();
 
         let mut ordered = Vec::with_capacity(remaining.len());
@@ -362,8 +349,7 @@ impl DependencyGraph {
         }
 
         if ordered.len() != remaining.len() {
-            let emitted: BTreeSet<NodeId> =
-                ordered.iter().copied().collect();
+            let emitted: BTreeSet<NodeId> = ordered.iter().copied().collect();
 
             let nodes = remaining
                 .keys()
@@ -395,11 +381,7 @@ impl DependencyGraph {
                 let count = self
                     .prerequisites
                     .get(node)
-                    .map(|deps| {
-                        deps.iter()
-                            .filter(|dep| subset.contains(dep))
-                            .count()
-                    })
+                    .map(|deps| deps.iter().filter(|dep| subset.contains(dep)).count())
                     .unwrap_or(0);
 
                 (*node, count)
@@ -408,9 +390,7 @@ impl DependencyGraph {
 
         let mut ready: BTreeSet<NodeId> = remaining
             .iter()
-            .filter_map(|(node, count)| {
-                (*count == 0).then_some(*node)
-            })
+            .filter_map(|(node, count)| (*count == 0).then_some(*node))
             .collect();
 
         let mut ordered = Vec::with_capacity(subset.len());
@@ -442,8 +422,7 @@ impl DependencyGraph {
         }
 
         if ordered.len() != subset.len() {
-            let emitted: BTreeSet<NodeId> =
-                ordered.iter().copied().collect();
+            let emitted: BTreeSet<NodeId> = ordered.iter().copied().collect();
 
             let nodes = subset
                 .iter()
@@ -524,11 +503,7 @@ impl DependencyGraph {
             .insert(dependent);
     }
 
-    fn remove_edge(
-        &mut self,
-        dependent: NodeId,
-        prerequisite: NodeId,
-    ) -> bool {
+    fn remove_edge(&mut self, dependent: NodeId, prerequisite: NodeId) -> bool {
         let removed = self
             .prerequisites
             .get_mut(&dependent)
@@ -546,11 +521,7 @@ impl DependencyGraph {
     /// Find a path from `start` to `target` following prerequisite edges.
     ///
     /// Returns a deterministic path including both endpoints.
-    fn path_through_prerequisites(
-        &self,
-        start: NodeId,
-        target: NodeId,
-    ) -> Option<Vec<NodeId>> {
+    fn path_through_prerequisites(&self, start: NodeId, target: NodeId) -> Option<Vec<NodeId>> {
         let mut pending = VecDeque::new();
         let mut visited = BTreeSet::new();
         let mut predecessor: BTreeMap<NodeId, NodeId> = BTreeMap::new();
@@ -630,8 +601,7 @@ mod tests {
         graph.add_dependency(id(4), id(1)).unwrap();
         graph.track_node(id(5));
 
-        let expected: BTreeSet<NodeId> =
-            [id(1), id(2), id(3), id(4)].into_iter().collect();
+        let expected: BTreeSet<NodeId> = [id(1), id(2), id(3), id(4)].into_iter().collect();
 
         assert_eq!(graph.invalidate_from(id(1)), expected);
     }
@@ -726,9 +696,7 @@ mod tests {
         for value in 1..=2_000 {
             graph.track_node(id(value));
             if value > 1 {
-                graph
-                    .add_dependency(id(value), id(value - 1))
-                    .unwrap();
+                graph.add_dependency(id(value), id(value - 1)).unwrap();
             }
         }
 

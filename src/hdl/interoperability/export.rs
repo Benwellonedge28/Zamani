@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -460,8 +459,7 @@ pub fn export_with_backend<B: HdlExportBackend, W: Write>(
         });
     }
 
-    let mut report =
-        backend.export_canonical(canonical_input, config, writer)?;
+    let mut report = backend.export_canonical(canonical_input, config, writer)?;
 
     if let Some(budget) = config.max_output_bytes {
         if report.bytes_written > budget {
@@ -531,10 +529,7 @@ mod tests {
         )
         .expect_err("translation must require an implementation");
 
-        assert!(matches!(
-            error,
-            ExportError::UnsupportedTranslation { .. }
-        ));
+        assert!(matches!(error, ExportError::UnsupportedTranslation { .. }));
         assert!(output.is_empty());
     }
 
@@ -596,8 +591,7 @@ mod tests {
     fn external_format_identifiers_are_validated() {
         assert!(HdlSourceFormat::other(" ").is_err());
 
-        let format =
-            HdlSourceFormat::other("vendor.example.rtl.v2").expect("valid ID");
+        let format = HdlSourceFormat::other("vendor.example.rtl.v2").expect("valid ID");
 
         assert_eq!(format.as_str(), "vendor.example.rtl.v2");
     }

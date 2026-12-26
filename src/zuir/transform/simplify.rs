@@ -145,10 +145,7 @@ pub enum SimplifyError {
     UnverifiedInput,
 
     /// The local rewrite budget was exhausted before a fixed point.
-    RewriteBudgetExceeded {
-        attempts: usize,
-        rewrites: usize,
-    },
+    RewriteBudgetExceeded { attempts: usize, rewrites: usize },
 
     /// The driver or adapter detected counter overflow.
     CounterOverflow,
@@ -169,17 +166,13 @@ pub enum SimplifyError {
 impl fmt::Display for SimplifyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnverifiedInput => {
-                f.write_str("simplification requires verified input")
-            }
+            Self::UnverifiedInput => f.write_str("simplification requires verified input"),
             Self::RewriteBudgetExceeded { attempts, rewrites } => write!(
                 f,
                 "simplification budget exhausted after {attempts} attempts \
                  and {rewrites} committed rewrites; fixed point not established"
             ),
-            Self::CounterOverflow => {
-                f.write_str("simplification counter overflow")
-            }
+            Self::CounterOverflow => f.write_str("simplification counter overflow"),
             Self::VerificationFailed(message) => {
                 write!(f, "simplification verification failed: {message}")
             }
@@ -187,10 +180,7 @@ impl fmt::Display for SimplifyError {
                 write!(f, "invalid simplification rewrite: {message}")
             }
             Self::SemanticContractUnavailable(message) => {
-                write!(
-                    f,
-                    "simplification semantic contract unavailable: {message}"
-                )
+                write!(f, "simplification semantic contract unavailable: {message}")
             }
             Self::TransformationFailed(message) => {
                 write!(f, "simplification failed: {message}")
@@ -273,10 +263,7 @@ impl Simplifier {
         loop {
             if let Some(limit) = self.config.max_rewrite_attempts {
                 if attempts >= limit.get() {
-                    return Err(SimplifyError::RewriteBudgetExceeded {
-                        attempts,
-                        rewrites,
-                    });
+                    return Err(SimplifyError::RewriteBudgetExceeded { attempts, rewrites });
                 }
             }
 
@@ -422,10 +409,7 @@ mod tests {
 
         let result = Simplifier::default().run(&mut adapter);
 
-        assert!(matches!(
-            result,
-            Err(SimplifyError::VerificationFailed(_))
-        ));
+        assert!(matches!(result, Err(SimplifyError::VerificationFailed(_))));
     }
 
     #[test]

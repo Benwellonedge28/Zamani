@@ -205,18 +205,7 @@ pub const MAX_CUSTOM_REPRESENTATION_NAME: usize = 256;
 /// The family is intentionally broader than the concrete representation
 /// enum. This allows implementations to add concrete representations without
 /// changing every consumer's conceptual model.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum RepresentationFamily {
     /// Pure discrete-variable quantum states.
@@ -334,18 +323,7 @@ impl fmt::Display for RepresentationFamily {
 ///
 /// The variants intentionally cover both conventional simulators and quantum
 /// hardware models that cannot expose amplitudes directly.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum StateRepresentation {
     /// Dense pure state:
@@ -421,18 +399,14 @@ impl StateRepresentation {
             Self::DensityMatrix => RepresentationFamily::MixedState,
             Self::Stabilizer => RepresentationFamily::Stabilizer,
             Self::SparseState => RepresentationFamily::Sparse,
-            Self::Mps | Self::Mpo | Self::TensorNetwork => {
-                RepresentationFamily::TensorNetwork
-            }
+            Self::Mps | Self::Mpo | Self::TensorNetwork => RepresentationFamily::TensorNetwork,
             Self::PauliFrame => RepresentationFamily::PauliFrame,
             Self::ClassicalShadow => RepresentationFamily::Hybrid,
             Self::PhotonicFock | Self::PhotonicGaussian => {
                 RepresentationFamily::PhotonicDiscreteVariable
             }
             Self::ContinuousVariable => RepresentationFamily::ContinuousVariable,
-            Self::QuditStateVector | Self::QuditDensityMatrix => {
-                RepresentationFamily::Qudit
-            }
+            Self::QuditStateVector | Self::QuditDensityMatrix => RepresentationFamily::Qudit,
             Self::AnalogHamiltonian => RepresentationFamily::Analog,
             Self::Annealing => RepresentationFamily::Annealing,
             Self::MeasurementBased => RepresentationFamily::MeasurementBased,
@@ -471,18 +445,12 @@ impl StateRepresentation {
     /// Returns whether the representation exposes a conventional pure-state
     /// amplitude vector.
     pub const fn is_state_vector_like(self) -> bool {
-        matches!(
-            self,
-            Self::StateVector | Self::QuditStateVector
-        )
+        matches!(self, Self::StateVector | Self::QuditStateVector)
     }
 
     /// Returns whether the representation is a mixed-state representation.
     pub const fn is_density_matrix_like(self) -> bool {
-        matches!(
-            self,
-            Self::DensityMatrix | Self::QuditDensityMatrix
-        )
+        matches!(self, Self::DensityMatrix | Self::QuditDensityMatrix)
     }
 
     /// Returns whether the representation is stabilizer-oriented.
@@ -492,18 +460,12 @@ impl StateRepresentation {
 
     /// Returns whether the representation is tensor-network-based.
     pub const fn is_tensor_network(self) -> bool {
-        matches!(
-            self,
-            Self::Mps | Self::Mpo | Self::TensorNetwork
-        )
+        matches!(self, Self::Mps | Self::Mpo | Self::TensorNetwork)
     }
 
     /// Returns whether the representation is provider-native/opaque.
     pub const fn is_backend_native(self) -> bool {
-        matches!(
-            self,
-            Self::BackendNative | Self::External
-        )
+        matches!(self, Self::BackendNative | Self::External)
     }
 
     /// Returns whether the representation can naturally model non-qubit
@@ -546,18 +508,7 @@ impl fmt::Display for StateRepresentation {
 /// Numerical precision/scalar model associated with a representation.
 ///
 /// This enum is metadata. It does not itself implement arithmetic.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum Precision {
     /// Boolean/classical-bit precision.
@@ -642,10 +593,7 @@ impl Precision {
             Self::F64 => Some(8),
             Self::ComplexF32 => Some(8),
             Self::ComplexF64 => Some(16),
-            Self::Extended
-            | Self::Arbitrary
-            | Self::FixedPoint
-            | Self::ProviderDefined => None,
+            Self::Extended | Self::Arbitrary | Self::FixedPoint | Self::ProviderDefined => None,
         }
     }
 
@@ -653,12 +601,7 @@ impl Precision {
     pub const fn is_floating_point(self) -> bool {
         matches!(
             self,
-            Self::F16
-                | Self::BF16
-                | Self::F32
-                | Self::F64
-                | Self::Extended
-                | Self::Arbitrary
+            Self::F16 | Self::BF16 | Self::F32 | Self::F64 | Self::Extended | Self::Arbitrary
         )
     }
 
@@ -706,18 +649,7 @@ impl fmt::Display for Precision {
 /// This abstraction deliberately does not expose pointers, file descriptors,
 /// device pointers, CUDA objects, Metal objects, MPI handles, or provider SDK
 /// types.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum StorageLocation {
     /// Ordinary host memory.
@@ -762,10 +694,7 @@ impl StorageLocation {
 
     /// Returns whether ordinary host code may directly read the storage.
     pub const fn is_host_accessible(self) -> bool {
-        matches!(
-            self,
-            Self::Host | Self::PinnedHost | Self::Unified
-        )
+        matches!(self, Self::Host | Self::PinnedHost | Self::Unified)
     }
 
     /// Returns whether the location represents accelerator memory.
@@ -780,10 +709,7 @@ impl StorageLocation {
 
     /// Returns whether ownership is external to the memory core.
     pub const fn is_external(self) -> bool {
-        matches!(
-            self,
-            Self::Remote | Self::External | Self::Opaque
-        )
+        matches!(self, Self::Remote | Self::External | Self::Opaque)
     }
 }
 
@@ -798,18 +724,7 @@ impl fmt::Display for StorageLocation {
 // =============================================================================
 
 /// Execution model associated with a representation.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ExecutionMode {
     /// Exact classical simulation.
@@ -885,18 +800,7 @@ impl fmt::Display for ExecutionMode {
 /// Individual capability provided by a representation.
 ///
 /// These are semantic capabilities, not implementation details.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[repr(u8)]
 #[non_exhaustive]
 pub enum RepresentationCapability {
@@ -1053,17 +957,7 @@ impl fmt::Display for RepresentationCapability {
 /// A manual bit-set is used instead of adding another dependency merely for
 /// flags.
 #[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Default,
-    Serialize,
-    Deserialize,
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
 )]
 #[serde(transparent)]
 pub struct CapabilitySet(u64);
@@ -1146,18 +1040,7 @@ impl CapabilitySet {
 // =============================================================================
 
 /// Qualitative resource-scaling class of a representation.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ScalingClass {
     /// Approximately constant in the number of qubits for the representation
@@ -1213,17 +1096,7 @@ impl fmt::Display for ScalingClass {
 /// Built-in representations use [`StateRepresentation`]. This type exists so
 /// provider-specific or future Zamani representations can be named without
 /// exposing vendor SDK types.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct CustomRepresentationName(String);
 
@@ -1331,9 +1204,7 @@ pub enum RepresentationValidationError {
 impl fmt::Display for RepresentationValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                f.write_str("representation name cannot be empty")
-            }
+            Self::EmptyName => f.write_str("representation name cannot be empty"),
             Self::NameTooLong { length, maximum } => {
                 write!(
                     f,
@@ -1341,9 +1212,7 @@ impl fmt::Display for RepresentationValidationError {
                 )
             }
             Self::WhitespaceInName => {
-                f.write_str(
-                    "representation name cannot contain leading or trailing whitespace",
-                )
+                f.write_str("representation name cannot contain leading or trailing whitespace")
             }
             Self::ControlCharacterInName => {
                 f.write_str("representation name cannot contain control characters")
@@ -1354,21 +1223,13 @@ impl fmt::Display for RepresentationValidationError {
             Self::MissingCapability(capability) => {
                 write!(f, "required capability is missing: {capability}")
             }
-            Self::MissingCustomName => {
-                f.write_str("custom representation requires a custom name")
-            }
+            Self::MissingCustomName => f.write_str("custom representation requires a custom name"),
             Self::UnexpectedCustomName => {
                 f.write_str("built-in representation cannot carry a custom name")
             }
-            Self::InvalidMaximumQubits => {
-                f.write_str("maximum qubit count must be non-zero")
-            }
-            Self::InvalidDimension => {
-                f.write_str("system dimension must be at least two")
-            }
-            Self::NoCandidate => {
-                f.write_str("representation policy has no usable candidate")
-            }
+            Self::InvalidMaximumQubits => f.write_str("maximum qubit count must be non-zero"),
+            Self::InvalidDimension => f.write_str("system dimension must be at least two"),
+            Self::NoCandidate => f.write_str("representation policy has no usable candidate"),
         }
     }
 }
@@ -1626,9 +1487,7 @@ impl RepresentationDescriptor {
 
         if let Some(maximum_qubits) = self.maximum_qubits {
             if maximum_qubits == 0 {
-                return Err(
-                    RepresentationValidationError::InvalidMaximumQubits
-                );
+                return Err(RepresentationValidationError::InvalidMaximumQubits);
             }
         }
 
@@ -1642,70 +1501,55 @@ impl RepresentationDescriptor {
         if self.representation.is_state_vector_like()
             && !self.precision.supports_complex_amplitudes()
         {
-            return Err(
-                RepresentationValidationError::InvalidCombination {
-                    reason:
-                        "state-vector representations require a complex-capable precision",
-                },
-            );
+            return Err(RepresentationValidationError::InvalidCombination {
+                reason: "state-vector representations require a complex-capable precision",
+            });
         }
 
         // Dense density matrices also require complex values.
         if self.representation.is_density_matrix_like()
             && !self.precision.supports_complex_amplitudes()
         {
-            return Err(
-                RepresentationValidationError::InvalidCombination {
-                    reason:
-                        "density-matrix representations require a complex-capable precision",
-                },
-            );
+            return Err(RepresentationValidationError::InvalidCombination {
+                reason: "density-matrix representations require a complex-capable precision",
+            });
         }
 
         // A provider-native representation should not pretend it has direct
         // host amplitude access unless explicitly declared by the provider.
         if self.representation.is_backend_native()
-            && self.capabilities.contains(
-                RepresentationCapability::AmplitudeAccess,
-            )
+            && self
+                .capabilities
+                .contains(RepresentationCapability::AmplitudeAccess)
             && !self.host_inspectable
         {
-            return Err(
-                RepresentationValidationError::InvalidCombination {
-                    reason:
-                        "backend-native amplitude access requires host inspectability",
-                },
-            );
+            return Err(RepresentationValidationError::InvalidCombination {
+                reason: "backend-native amplitude access requires host inspectability",
+            });
         }
 
         // Device storage is meaningful for representations that can execute
         // there. A descriptor may still use provider-managed storage, but
         // generic device storage must expose device execution.
         if self.storage.is_device()
-            && !self.capabilities.contains(
-                RepresentationCapability::DeviceExecution,
-            )
+            && !self
+                .capabilities
+                .contains(RepresentationCapability::DeviceExecution)
         {
-            return Err(
-                RepresentationValidationError::InvalidCombination {
-                    reason:
-                        "device/unified storage requires device-execution capability",
-                },
-            );
+            return Err(RepresentationValidationError::InvalidCombination {
+                reason: "device/unified storage requires device-execution capability",
+            });
         }
 
         // Distributed storage must expose distributed execution.
         if self.storage.is_distributed()
-            && !self.capabilities.contains(
-                RepresentationCapability::DistributedExecution,
-            )
+            && !self
+                .capabilities
+                .contains(RepresentationCapability::DistributedExecution)
         {
-            return Err(
-                RepresentationValidationError::InvalidCombination {
-                    reason:
-                        "distributed storage requires distributed-execution capability",
-                },
-            );
+            return Err(RepresentationValidationError::InvalidCombination {
+                reason: "distributed storage requires distributed-execution capability",
+            });
         }
 
         // QPU execution is provider-managed unless the representation is
@@ -1714,34 +1558,26 @@ impl RepresentationDescriptor {
         if self.execution.is_qpu()
             && !self.representation.is_backend_native()
             && self.storage.is_host_accessible()
-            && self.capabilities.contains(
-                RepresentationCapability::AmplitudeAccess,
-            )
+            && self
+                .capabilities
+                .contains(RepresentationCapability::AmplitudeAccess)
         {
-            return Err(
-                RepresentationValidationError::InvalidCombination {
-                    reason:
-                        "ordinary host amplitude state must not masquerade as a physical QPU resource",
-                },
-            );
+            return Err(RepresentationValidationError::InvalidCombination {
+                reason:
+                    "ordinary host amplitude state must not masquerade as a physical QPU resource",
+            });
         }
 
         Ok(())
     }
 
     /// Returns whether this descriptor satisfies all required capabilities.
-    pub const fn supports_all(
-        &self,
-        required: CapabilitySet,
-    ) -> bool {
+    pub const fn supports_all(&self, required: CapabilitySet) -> bool {
         self.capabilities.contains_all(required)
     }
 
     /// Returns whether the representation supports a capability.
-    pub const fn supports(
-        &self,
-        capability: RepresentationCapability,
-    ) -> bool {
+    pub const fn supports(&self, capability: RepresentationCapability) -> bool {
         self.capabilities.contains(capability)
     }
 
@@ -1840,118 +1676,79 @@ impl RepresentationRequirements {
     }
 
     /// Requires a representation family.
-    pub const fn with_family(
-        mut self,
-        family: RepresentationFamily,
-    ) -> Self {
+    pub const fn with_family(mut self, family: RepresentationFamily) -> Self {
         self.family = Some(family);
         self
     }
 
     /// Requires a concrete representation.
-    pub const fn with_representation(
-        mut self,
-        representation: StateRepresentation,
-    ) -> Self {
+    pub const fn with_representation(mut self, representation: StateRepresentation) -> Self {
         self.representation = Some(representation);
         self
     }
 
     /// Requires a minimum precision.
-    pub const fn with_minimum_precision(
-        mut self,
-        precision: Precision,
-    ) -> Self {
+    pub const fn with_minimum_precision(mut self, precision: Precision) -> Self {
         self.minimum_precision = Some(precision);
         self
     }
 
     /// Requires a storage location.
-    pub const fn with_storage(
-        mut self,
-        storage: StorageLocation,
-    ) -> Self {
+    pub const fn with_storage(mut self, storage: StorageLocation) -> Self {
         self.storage = Some(storage);
         self
     }
 
     /// Requires an execution mode.
-    pub const fn with_execution(
-        mut self,
-        execution: ExecutionMode,
-    ) -> Self {
+    pub const fn with_execution(mut self, execution: ExecutionMode) -> Self {
         self.execution = Some(execution);
         self
     }
 
     /// Requires capabilities.
-    pub const fn with_capabilities(
-        mut self,
-        capabilities: CapabilitySet,
-    ) -> Self {
+    pub const fn with_capabilities(mut self, capabilities: CapabilitySet) -> Self {
         self.capabilities = capabilities;
         self
     }
 
     /// Requires a minimum qubit count.
-    pub const fn with_minimum_qubits(
-        mut self,
-        qubits: u64,
-    ) -> Self {
+    pub const fn with_minimum_qubits(mut self, qubits: u64) -> Self {
         self.minimum_qubits = Some(qubits);
         self
     }
 
     /// Sets the maximum permitted memory footprint.
-    pub const fn with_maximum_bytes(
-        mut self,
-        bytes: u64,
-    ) -> Self {
+    pub const fn with_maximum_bytes(mut self, bytes: u64) -> Self {
         self.maximum_bytes = Some(bytes);
         self
     }
 
     /// Controls whether backend-native representations are allowed.
-    pub const fn with_backend_native(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn with_backend_native(mut self, allowed: bool) -> Self {
         self.allow_backend_native = allowed;
         self
     }
 
     /// Requires host inspection.
-    pub const fn requiring_host_inspection(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_host_inspection(mut self, required: bool) -> Self {
         self.require_host_inspection = required;
         self
     }
 
     /// Requires exact cloning.
-    pub const fn requiring_exact_clone(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_exact_clone(mut self, required: bool) -> Self {
         self.require_exact_clone = required;
         self
     }
 
     /// Requires serialization.
-    pub const fn requiring_serialization(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_serialization(mut self, required: bool) -> Self {
         self.require_serialization = required;
         self
     }
 
     /// Returns whether a descriptor satisfies these requirements.
-    pub fn matches(
-        &self,
-        descriptor: &RepresentationDescriptor,
-    ) -> bool {
+    pub fn matches(&self, descriptor: &RepresentationDescriptor) -> bool {
         if let Some(family) = self.family {
             if descriptor.family() != family {
                 return false;
@@ -1994,29 +1791,19 @@ impl RepresentationRequirements {
             }
         }
 
-        if self.require_host_inspection
-            && !descriptor.host_inspectable()
-        {
+        if self.require_host_inspection && !descriptor.host_inspectable() {
             return false;
         }
 
-        if self.require_exact_clone
-            && !descriptor.supports(
-                RepresentationCapability::ExactClone,
-            )
-        {
+        if self.require_exact_clone && !descriptor.supports(RepresentationCapability::ExactClone) {
             return false;
         }
 
-        if self.require_serialization
-            && !descriptor.directly_serializable()
-        {
+        if self.require_serialization && !descriptor.directly_serializable() {
             return false;
         }
 
-        if !self.allow_backend_native
-            && descriptor.representation().is_backend_native()
-        {
+        if !self.allow_backend_native && descriptor.representation().is_backend_native() {
             return false;
         }
 
@@ -2041,16 +1828,7 @@ impl RepresentationRequirements {
 ///
 /// Memory does not decide which quantum algorithm should run. It only
 /// provides a deterministic representation-selection contract.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum RepresentationPolicy {
     /// Require one exact representation.
@@ -2106,14 +1884,7 @@ impl RepresentationPolicy {
 /// Runtime information used to select a representation.
 ///
 /// This is deliberately independent from any specific backend.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepresentationSelectionContext {
     /// Requested workload requirements.
     requirements: RepresentationRequirements,
@@ -2160,54 +1931,37 @@ impl RepresentationSelectionContext {
     }
 
     /// Sets known host memory.
-    pub const fn with_host_memory(
-        mut self,
-        bytes: Option<u64>,
-    ) -> Self {
+    pub const fn with_host_memory(mut self, bytes: Option<u64>) -> Self {
         self.available_host_bytes = bytes;
         self
     }
 
     /// Sets known device memory.
-    pub const fn with_device_memory(
-        mut self,
-        bytes: Option<u64>,
-    ) -> Self {
+    pub const fn with_device_memory(mut self, bytes: Option<u64>) -> Self {
         self.available_device_bytes = bytes;
         self
     }
 
     /// Sets distributed availability.
-    pub const fn with_distributed(
-        mut self,
-        available: bool,
-    ) -> Self {
+    pub const fn with_distributed(mut self, available: bool) -> Self {
         self.distributed_available = available;
         self
     }
 
     /// Sets device availability.
-    pub const fn with_device(
-        mut self,
-        available: bool,
-    ) -> Self {
+    pub const fn with_device(mut self, available: bool) -> Self {
         self.device_available = available;
         self
     }
 
     /// Sets QPU requirement.
-    pub const fn with_qpu(
-        mut self,
-        requested: bool,
-    ) -> Self {
+    pub const fn with_qpu(mut self, requested: bool) -> Self {
         self.qpu_requested = requested;
         self
     }
 
     /// Returns requirements.
-    pub const fn requirements(
-        &self,
-    ) -> &RepresentationRequirements {
+    pub const fn requirements(&self) -> &RepresentationRequirements {
         &self.requirements
     }
 
@@ -2258,15 +2012,7 @@ impl RepresentationSelectionContext {
 /// The score is intentionally not exposed as an implementation-specific
 /// heuristic. It is stable enough for deterministic selection, while future
 /// versions can evolve the policy without changing representation identity.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RepresentationScore {
     /// Overall score.
     value: i64,
@@ -2277,10 +2023,7 @@ pub struct RepresentationScore {
 
 impl RepresentationScore {
     /// Creates a score.
-    pub const fn new(
-        value: i64,
-        representation_rank: u16,
-    ) -> Self {
+    pub const fn new(value: i64, representation_rank: u16) -> Self {
         Self {
             value,
             representation_rank,
@@ -2311,20 +2054,12 @@ pub struct RepresentationCandidate {
 
 impl RepresentationCandidate {
     /// Creates a candidate.
-    pub fn new(
-        descriptor: RepresentationDescriptor,
-        score: RepresentationScore,
-    ) -> Self {
-        Self {
-            descriptor,
-            score,
-        }
+    pub fn new(descriptor: RepresentationDescriptor, score: RepresentationScore) -> Self {
+        Self { descriptor, score }
     }
 
     /// Returns the descriptor.
-    pub const fn descriptor(
-        &self,
-    ) -> &RepresentationDescriptor {
+    pub const fn descriptor(&self) -> &RepresentationDescriptor {
         &self.descriptor
     }
 
@@ -2347,34 +2082,22 @@ pub struct RepresentationSelection {
 
 impl RepresentationSelection {
     /// Creates a selection result.
-    pub fn new(
-        descriptor: RepresentationDescriptor,
-        score: RepresentationScore,
-    ) -> Self {
-        Self {
-            descriptor,
-            score,
-        }
+    pub fn new(descriptor: RepresentationDescriptor, score: RepresentationScore) -> Self {
+        Self { descriptor, score }
     }
 
     /// Returns the selected descriptor.
-    pub const fn descriptor(
-        &self,
-    ) -> &RepresentationDescriptor {
+    pub const fn descriptor(&self) -> &RepresentationDescriptor {
         &self.descriptor
     }
 
     /// Returns the selected representation.
-    pub const fn representation(
-        &self,
-    ) -> StateRepresentation {
+    pub const fn representation(&self) -> StateRepresentation {
         self.descriptor.representation()
     }
 
     /// Returns the score.
-    pub const fn score(
-        &self,
-    ) -> RepresentationScore {
+    pub const fn score(&self) -> RepresentationScore {
         self.score
     }
 }
@@ -2663,43 +2386,28 @@ pub fn select_representation(
 
         if context.qpu_requested()
             && !descriptor.execution().is_qpu()
-            && descriptor.representation()
-                != StateRepresentation::BackendNative
+            && descriptor.representation() != StateRepresentation::BackendNative
         {
             continue;
         }
 
-        if !context.distributed_available()
-            && descriptor.storage().is_distributed()
-        {
+        if !context.distributed_available() && descriptor.storage().is_distributed() {
             continue;
         }
 
-        if !context.device_available()
-            && descriptor.storage().is_device()
-        {
+        if !context.device_available() && descriptor.storage().is_device() {
             continue;
         }
 
-        if let Some(maximum_bytes) =
-            context.requirements().maximum_bytes()
-        {
-            if let Some(available) =
-                context.available_host_bytes()
-            {
-                if maximum_bytes > available
-                    && descriptor.storage().is_host_accessible()
-                {
+        if let Some(maximum_bytes) = context.requirements().maximum_bytes() {
+            if let Some(available) = context.available_host_bytes() {
+                if maximum_bytes > available && descriptor.storage().is_host_accessible() {
                     continue;
                 }
             }
 
-            if let Some(available) =
-                context.available_device_bytes()
-            {
-                if maximum_bytes > available
-                    && descriptor.storage().is_device()
-                {
+            if let Some(available) = context.available_device_bytes() {
+                if maximum_bytes > available && descriptor.storage().is_device() {
                     continue;
                 }
             }
@@ -2713,8 +2421,7 @@ pub fn select_representation(
 
         let score = score_candidate(context, descriptor);
 
-        let selection =
-            RepresentationSelection::new(descriptor.clone(), score);
+        let selection = RepresentationSelection::new(descriptor.clone(), score);
 
         let replace = match &best {
             None => true,
@@ -2742,50 +2449,38 @@ fn score_candidate(
         }
 
         RepresentationPolicy::BackendNative => {
-            if descriptor.representation()
-                == StateRepresentation::BackendNative
-            {
+            if descriptor.representation() == StateRepresentation::BackendNative {
                 score += 10_000;
             }
         }
 
         RepresentationPolicy::PreferStateVector => {
-            if descriptor.representation()
-                == StateRepresentation::StateVector
-            {
+            if descriptor.representation() == StateRepresentation::StateVector {
                 score += 5_000;
             }
         }
 
         RepresentationPolicy::PreferDensityMatrix => {
-            if descriptor.representation()
-                == StateRepresentation::DensityMatrix
-            {
+            if descriptor.representation() == StateRepresentation::DensityMatrix {
                 score += 5_000;
             }
         }
 
         RepresentationPolicy::PreferStabilizer => {
-            if descriptor.representation()
-                == StateRepresentation::Stabilizer
-            {
+            if descriptor.representation() == StateRepresentation::Stabilizer {
                 score += 5_000;
             }
         }
 
         RepresentationPolicy::PreferSparse => {
-            if descriptor.representation()
-                == StateRepresentation::SparseState
-            {
+            if descriptor.representation() == StateRepresentation::SparseState {
                 score += 5_000;
             }
         }
 
         RepresentationPolicy::PreferTensorNetwork => {
-            if descriptor.representation()
-                == StateRepresentation::TensorNetwork
-                || descriptor.representation()
-                    == StateRepresentation::Mps
+            if descriptor.representation() == StateRepresentation::TensorNetwork
+                || descriptor.representation() == StateRepresentation::Mps
             {
                 score += 5_000;
             }
@@ -2794,21 +2489,15 @@ fn score_candidate(
         RepresentationPolicy::Automatic => {}
     }
 
-    if context.qpu_requested()
-        && descriptor.execution().is_qpu()
-    {
+    if context.qpu_requested() && descriptor.execution().is_qpu() {
         score += 2_000;
     }
 
-    if context.device_available()
-        && descriptor.storage().is_device()
-    {
+    if context.device_available() && descriptor.storage().is_device() {
         score += 500;
     }
 
-    if context.distributed_available()
-        && descriptor.storage().is_distributed()
-    {
+    if context.distributed_available() && descriptor.storage().is_distributed() {
         score += 400;
     }
 
@@ -2822,10 +2511,7 @@ fn score_candidate(
 
     score += i64::from(descriptor.capabilities().count());
 
-    RepresentationScore::new(
-        score,
-        representation_rank(descriptor.representation()),
-    )
+    RepresentationScore::new(score, representation_rank(descriptor.representation()))
 }
 
 /// Stable representation rank used only as a final tie-breaker.
@@ -2833,9 +2519,7 @@ fn score_candidate(
 /// The ordering is intentionally explicit rather than relying on enum
 /// discriminants, so adding a new representation does not accidentally
 /// reorder existing deterministic decisions.
-const fn representation_rank(
-    representation: StateRepresentation,
-) -> u16 {
+const fn representation_rank(representation: StateRepresentation) -> u16 {
     match representation {
         StateRepresentation::StateVector => 10,
         StateRepresentation::DensityMatrix => 20,
@@ -2870,10 +2554,7 @@ mod tests {
 
     #[test]
     fn representation_names_are_stable() {
-        assert_eq!(
-            StateRepresentation::StateVector.as_str(),
-            "state_vector"
-        );
+        assert_eq!(StateRepresentation::StateVector.as_str(), "state_vector");
 
         assert_eq!(
             StateRepresentation::DensityMatrix.as_str(),
@@ -2920,37 +2601,22 @@ mod tests {
             .with(RepresentationCapability::AmplitudeAccess)
             .with(RepresentationCapability::ProbabilityAccess);
 
-        assert!(set.contains(
-            RepresentationCapability::AmplitudeAccess
-        ));
+        assert!(set.contains(RepresentationCapability::AmplitudeAccess));
 
-        assert!(set.contains(
-            RepresentationCapability::ProbabilityAccess
-        ));
+        assert!(set.contains(RepresentationCapability::ProbabilityAccess));
 
-        assert!(!set.contains(
-            RepresentationCapability::QuantumChannels
-        ));
+        assert!(!set.contains(RepresentationCapability::QuantumChannels));
 
         assert_eq!(set.count(), 2);
     }
 
     #[test]
     fn custom_names_are_validated() {
-        assert!(
-            CustomRepresentationName::new("zamani.custom.state")
-                .is_ok()
-        );
+        assert!(CustomRepresentationName::new("zamani.custom.state").is_ok());
 
-        assert!(
-            CustomRepresentationName::new("")
-                .is_err()
-        );
+        assert!(CustomRepresentationName::new("").is_err());
 
-        assert!(
-            CustomRepresentationName::new(" leading")
-                .is_err()
-        );
+        assert!(CustomRepresentationName::new(" leading").is_err());
     }
 
     #[test]
@@ -2967,16 +2633,9 @@ mod tests {
             StateRepresentation::StateVector
         );
 
-        assert_eq!(
-            descriptor.family(),
-            RepresentationFamily::PureState
-        );
+        assert_eq!(descriptor.family(), RepresentationFamily::PureState);
 
-        assert!(
-            descriptor.supports(
-                RepresentationCapability::AmplitudeAccess
-            )
-        );
+        assert!(descriptor.supports(RepresentationCapability::AmplitudeAccess));
     }
 
     #[test]
@@ -2988,37 +2647,22 @@ mod tests {
         )
         .expect("density-matrix descriptor must be valid");
 
-        assert!(
-            descriptor.supports(
-                RepresentationCapability::QuantumChannels
-            )
-        );
+        assert!(descriptor.supports(RepresentationCapability::QuantumChannels));
     }
 
     #[test]
     fn backend_native_does_not_fake_amplitudes() {
-        let descriptor = backend_native_descriptor(
-            StorageLocation::Remote,
-            ExecutionMode::Qpu,
-        )
-        .expect("backend-native descriptor must be valid");
+        let descriptor = backend_native_descriptor(StorageLocation::Remote, ExecutionMode::Qpu)
+            .expect("backend-native descriptor must be valid");
 
         assert_eq!(
             descriptor.representation(),
             StateRepresentation::BackendNative
         );
 
-        assert!(
-            !descriptor.supports(
-                RepresentationCapability::AmplitudeAccess
-            )
-        );
+        assert!(!descriptor.supports(RepresentationCapability::AmplitudeAccess));
 
-        assert!(
-            descriptor.supports(
-                RepresentationCapability::BackendNativeExecution
-            )
-        );
+        assert!(descriptor.supports(RepresentationCapability::BackendNativeExecution));
     }
 
     #[test]
@@ -3066,11 +2710,8 @@ mod tests {
         )
         .expect("valid descriptor");
 
-        let stabilizer = stabilizer_descriptor(
-            StorageLocation::Host,
-            ExecutionMode::Simulation,
-        )
-        .expect("valid descriptor");
+        let stabilizer = stabilizer_descriptor(StorageLocation::Host, ExecutionMode::Simulation)
+            .expect("valid descriptor");
 
         let requirements = RepresentationRequirements::new();
 
@@ -3080,29 +2721,15 @@ mod tests {
             100,
         );
 
-        let candidates = vec![
-            state_vector,
-            stabilizer,
-        ];
+        let candidates = vec![state_vector, stabilizer];
 
-        let first = select_representation(
-            &context,
-            &candidates,
-        )
-        .expect("selection must succeed");
+        let first = select_representation(&context, &candidates).expect("selection must succeed");
 
-        let second = select_representation(
-            &context,
-            &candidates,
-        )
-        .expect("selection must succeed");
+        let second = select_representation(&context, &candidates).expect("selection must succeed");
 
         assert_eq!(first, second);
 
-        assert_eq!(
-            first.representation(),
-            StateRepresentation::Stabilizer
-        );
+        assert_eq!(first.representation(), StateRepresentation::Stabilizer);
     }
 
     #[test]
@@ -3114,35 +2741,21 @@ mod tests {
         )
         .expect("valid descriptor");
 
-        let stabilizer = stabilizer_descriptor(
-            StorageLocation::Host,
-            ExecutionMode::Simulation,
-        )
-        .expect("valid descriptor");
+        let stabilizer = stabilizer_descriptor(StorageLocation::Host, ExecutionMode::Simulation)
+            .expect("valid descriptor");
 
         let context = RepresentationSelectionContext::new(
             RepresentationRequirements::new(),
-            RepresentationPolicy::Forced(
-                StateRepresentation::Stabilizer,
-            ),
+            RepresentationPolicy::Forced(StateRepresentation::Stabilizer),
             10,
         );
 
-        let candidates = vec![
-            state_vector,
-            stabilizer,
-        ];
+        let candidates = vec![state_vector, stabilizer];
 
-        let selection = select_representation(
-            &context,
-            &candidates,
-        )
-        .expect("forced stabilizer selection must succeed");
+        let selection = select_representation(&context, &candidates)
+            .expect("forced stabilizer selection must succeed");
 
-        assert_eq!(
-            selection.representation(),
-            StateRepresentation::Stabilizer
-        );
+        assert_eq!(selection.representation(), StateRepresentation::Stabilizer);
     }
 
     #[test]
@@ -3154,11 +2767,8 @@ mod tests {
         )
         .expect("valid descriptor");
 
-        let qpu = backend_native_descriptor(
-            StorageLocation::Remote,
-            ExecutionMode::Qpu,
-        )
-        .expect("valid descriptor");
+        let qpu = backend_native_descriptor(StorageLocation::Remote, ExecutionMode::Qpu)
+            .expect("valid descriptor");
 
         let context = RepresentationSelectionContext::new(
             RepresentationRequirements::new(),
@@ -3167,16 +2777,10 @@ mod tests {
         )
         .with_qpu(true);
 
-        let candidates = vec![
-            simulator,
-            qpu,
-        ];
+        let candidates = vec![simulator, qpu];
 
-        let selection = select_representation(
-            &context,
-            &candidates,
-        )
-        .expect("QPU selection must succeed");
+        let selection =
+            select_representation(&context, &candidates).expect("QPU selection must succeed");
 
         assert_eq!(
             selection.representation(),
@@ -3186,32 +2790,17 @@ mod tests {
 
     #[test]
     fn precision_ranks_are_stable() {
-        assert!(
-            Precision::ComplexF64.rank()
-                > Precision::ComplexF32.rank()
-        );
+        assert!(Precision::ComplexF64.rank() > Precision::ComplexF32.rank());
 
-        assert!(
-            Precision::Arbitrary.rank()
-                > Precision::F64.rank()
-        );
+        assert!(Precision::Arbitrary.rank() > Precision::F64.rank());
     }
 
     #[test]
     fn non_binary_representations_are_marked_correctly() {
-        assert!(
-            StateRepresentation::QuditStateVector
-                .supports_non_binary_systems()
-        );
+        assert!(StateRepresentation::QuditStateVector.supports_non_binary_systems());
 
-        assert!(
-            StateRepresentation::PhotonicFock
-                .supports_non_binary_systems()
-        );
+        assert!(StateRepresentation::PhotonicFock.supports_non_binary_systems());
 
-        assert!(
-            StateRepresentation::ContinuousVariable
-                .supports_non_binary_systems()
-        );
+        assert!(StateRepresentation::ContinuousVariable.supports_non_binary_systems());
     }
 }

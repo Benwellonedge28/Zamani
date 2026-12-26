@@ -393,25 +393,18 @@ impl PhysicalQubitStatus {
                     | Self::Retired
             ),
 
-            Self::RecoveryRequired => matches!(
-                target,
-                Self::Recovering | Self::Quarantined | Self::Retired
-            ),
+            Self::RecoveryRequired => {
+                matches!(target, Self::Recovering | Self::Quarantined | Self::Retired)
+            }
 
             Self::Recovering => matches!(
                 target,
-                Self::Verifying
-                    | Self::RecoveryRequired
-                    | Self::Quarantined
-                    | Self::Retired
+                Self::Verifying | Self::RecoveryRequired | Self::Quarantined | Self::Retired
             ),
 
             Self::Verifying => matches!(
                 target,
-                Self::Available
-                    | Self::RecoveryRequired
-                    | Self::Quarantined
-                    | Self::Retired
+                Self::Available | Self::RecoveryRequired | Self::Quarantined | Self::Retired
             ),
 
             Self::Quarantined => {
@@ -498,10 +491,7 @@ impl PhysicalQubitState {
         self.status.is_isolated()
     }
 
-    fn transition_to(
-        &mut self,
-        target: PhysicalQubitStatus,
-    ) -> Result<(), PhysicalStateError> {
+    fn transition_to(&mut self, target: PhysicalQubitStatus) -> Result<(), PhysicalStateError> {
         if self.status == target {
             return Ok(());
         }
@@ -513,9 +503,10 @@ impl PhysicalQubitState {
             });
         }
 
-        let next_generation = self.generation.checked_add(1).ok_or(
-            PhysicalStateError::GenerationOverflow,
-        )?;
+        let next_generation = self
+            .generation
+            .checked_add(1)
+            .ok_or(PhysicalStateError::GenerationOverflow)?;
 
         self.status = target;
         self.generation = next_generation;
@@ -626,17 +617,12 @@ impl PhysicalStateSnapshot {
 
     /// Looks up one resource.
     #[must_use]
-    pub fn get(
-        &self,
-        resource: PhysicalQubitId,
-    ) -> Option<PhysicalQubitState> {
+    pub fn get(&self, resource: PhysicalQubitId) -> Option<PhysicalQubitState> {
         self.resources.get(&resource).copied()
     }
 
     /// Iterates deterministically by `PhysicalQubitId`.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (PhysicalQubitId, PhysicalQubitState)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = (PhysicalQubitId, PhysicalQubitState)> + '_ {
         self.resources.iter().map(|(id, state)| (*id, *state))
     }
 }
@@ -720,17 +706,12 @@ impl PhysicalStateStore {
 
     /// Returns the current state of a resource.
     #[must_use]
-    pub fn get(
-        &self,
-        resource: PhysicalQubitId,
-    ) -> Option<PhysicalQubitState> {
+    pub fn get(&self, resource: PhysicalQubitId) -> Option<PhysicalQubitState> {
         self.resources.get(&resource).copied()
     }
 
     /// Returns an immutable deterministic iterator over all tracked resources.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (PhysicalQubitId, PhysicalQubitState)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = (PhysicalQubitId, PhysicalQubitState)> + '_ {
         self.resources.iter().map(|(id, state)| (*id, *state))
     }
 
@@ -741,10 +722,7 @@ impl PhysicalStateStore {
     /// Registration is separate from hardware discovery. The caller should
     /// only register resources that have already been established as valid by
     /// the hardware/discovery layer.
-    pub fn register(
-        &mut self,
-        resource: PhysicalQubitId,
-    ) -> Result<(), PhysicalStateError> {
+    pub fn register(&mut self, resource: PhysicalQubitId) -> Result<(), PhysicalStateError> {
         if self.resources.contains_key(&resource) {
             return Err(PhysicalStateError::AlreadyRegistered { resource });
         }
@@ -760,10 +738,7 @@ impl PhysicalStateStore {
     ///
     /// Duplicate IDs within the input are rejected and the store remains
     /// unchanged if any registration fails.
-    pub fn register_many<I>(
-        &mut self,
-        resources: I,
-    ) -> Result<(), PhysicalStateError>
+    pub fn register_many<I>(&mut self, resources: I) -> Result<(), PhysicalStateError>
     where
         I: IntoIterator<Item = PhysicalQubitId>,
     {
@@ -785,9 +760,8 @@ impl PhysicalStateStore {
         }
 
         if !added.is_empty() {
-            let count = u64::try_from(added.len()).map_err(|_| {
-                PhysicalStateError::RevisionOverflow
-            })?;
+            let count =
+                u64::try_from(added.len()).map_err(|_| PhysicalStateError::RevisionOverflow)?;
 
             self.revision = self
                 .revision
@@ -1001,9 +975,7 @@ impl PhysicalStateStore {
     /// Returns whether at least one resource is currently allocatable.
     #[must_use]
     pub fn has_allocatable_resource(&self) -> bool {
-        self.resources
-            .values()
-            .any(|state| state.is_allocatable())
+        self.resources.values().any(|state| state.is_allocatable())
     }
 
     /// Creates a deterministic snapshot.
@@ -1021,10 +993,7 @@ impl PhysicalStateStore {
     /// construction performed by this module. The operation is still
     /// transactional from the caller's perspective because replacement occurs
     /// only after the snapshot has been moved into the store.
-    pub fn restore(
-        &mut self,
-        snapshot: PhysicalStateSnapshot,
-    ) -> Result<(), PhysicalStateError> {
+    pub fn restore(&mut self, snapshot: PhysicalStateSnapshot) -> Result<(), PhysicalStateError> {
         self.resources = snapshot.resources;
         self.revision = snapshot.revision;
 
@@ -1111,14 +1080,10 @@ impl Default for PhysicalStateStore {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PhysicalStateError {
     /// Resource was registered more than once.
-    AlreadyRegistered {
-        resource: PhysicalQubitId,
-    },
+    AlreadyRegistered { resource: PhysicalQubitId },
 
     /// Operation referenced an unknown resource.
-    NotRegistered {
-        resource: PhysicalQubitId,
-    },
+    NotRegistered { resource: PhysicalQubitId },
 
     /// Requested lifecycle transition is not allowed.
     InvalidTransition {
@@ -1133,10 +1098,7 @@ pub enum PhysicalStateError {
     RevisionOverflow,
 
     /// Optimistic concurrency check failed.
-    RevisionMismatch {
-        expected: u64,
-        actual: u64,
-    },
+    RevisionMismatch { expected: u64, actual: u64 },
 
     /// A resource cannot be removed until it is retired.
     RemovalRequiresRetired {
@@ -1149,7 +1111,10 @@ impl fmt::Display for PhysicalStateError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AlreadyRegistered { resource } => {
-                write!(formatter, "physical resource {resource} is already registered")
+                write!(
+                    formatter,
+                    "physical resource {resource} is already registered"
+                )
             }
 
             Self::NotRegistered { resource } => {
@@ -1359,9 +1324,7 @@ mod tests {
 
         store.register(id).expect("registration must succeed");
 
-        store
-            .quarantine(id)
-            .expect("quarantine must succeed");
+        store.quarantine(id).expect("quarantine must succeed");
 
         let error = store
             .mark_available(id)
@@ -1396,7 +1359,11 @@ mod tests {
         store.register(id).expect("registration must succeed");
         store.retire(id).expect("retirement must succeed");
 
-        assert!(store.get(id).expect("resource must exist").status().is_terminal());
+        assert!(store
+            .get(id)
+            .expect("resource must exist")
+            .status()
+            .is_terminal());
 
         let error = store
             .transition(id, PhysicalQubitStatus::Available)
@@ -1544,7 +1511,9 @@ mod tests {
     fn optimistic_restore_rejects_stale_revision() {
         let mut store = PhysicalStateStore::new();
 
-        store.register(physical(1)).expect("registration must succeed");
+        store
+            .register(physical(1))
+            .expect("registration must succeed");
 
         let snapshot = store.snapshot();
 
@@ -1613,9 +1582,7 @@ mod tests {
         store
             .require_recovery(id)
             .expect("recovery requirement must succeed");
-        store
-            .start_recovery(id)
-            .expect("recovery must start");
+        store.start_recovery(id).expect("recovery must start");
         store
             .begin_verification(id)
             .expect("verification must start");

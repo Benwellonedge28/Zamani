@@ -622,23 +622,13 @@ pub mod quera;
 /// implementation details.
 pub mod prelude {
     pub use super::generic::{
-        AdapterIdentity,
-        AdapterMetadata,
-        GenericAdapterError,
-        ProviderOperation,
-        ProviderTransport,
-        TransportMethod,
+        AdapterIdentity, AdapterMetadata, GenericAdapterError, ProviderOperation,
+        ProviderTransport, TransportMethod,
     };
 
     pub use super::super::backend_trait::{
-        BackendHealth,
-        BackendJob,
-        BackendJobId,
-        BackendJobState,
-        BackendJobStatus,
-        BackendProgram,
-        BackendQueueInfo,
-        QuantumBackendAdapter,
+        BackendHealth, BackendJob, BackendJobId, BackendJobState, BackendJobStatus, BackendProgram,
+        BackendQueueInfo, QuantumBackendAdapter,
     };
 }
 
@@ -712,10 +702,7 @@ mod tests {
 
     #[test]
     fn schema_identity_is_stable() {
-        assert_eq!(
-            subsystem_id(),
-            "zamani.quantum.hardware.adapters"
-        );
+        assert_eq!(subsystem_id(), "zamani.quantum.hardware.adapters");
         assert_eq!(schema_version(), 1);
     }
 

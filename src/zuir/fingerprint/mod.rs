@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -166,16 +165,8 @@ pub mod stable_hash;
 // =============================================================================
 
 pub use self::stable_hash::{
-    encode_sequence,
-    encode_string_map,
-    fingerprint,
-    Fingerprint,
-    FingerprintError,
-    StableEncode,
-    StableHashBuilder,
-    FINGERPRINT_ALGORITHM,
-    FINGERPRINT_BYTES,
-    FINGERPRINT_FORMAT_VERSION,
+    encode_sequence, encode_string_map, fingerprint, Fingerprint, FingerprintError, StableEncode,
+    StableHashBuilder, FINGERPRINT_ALGORITHM, FINGERPRINT_BYTES, FINGERPRINT_FORMAT_VERSION,
 };
 
 // =============================================================================
@@ -204,19 +195,19 @@ mod tests {
     fn facade_preserves_domain_separation() {
         let value = String::from("same-content");
 
-        let first = fingerprint("zuir.module.semantic", &value)
-            .expect("first domain should be valid");
+        let first =
+            fingerprint("zuir.module.semantic", &value).expect("first domain should be valid");
 
-        let second = fingerprint("zuir.operation.semantic", &value)
-            .expect("second domain should be valid");
+        let second =
+            fingerprint("zuir.operation.semantic", &value).expect("second domain should be valid");
 
         assert_ne!(first, second);
     }
 
     #[test]
     fn facade_exposes_incremental_builder() {
-        let mut builder = StableHashBuilder::new("zuir.facade.builder")
-            .expect("domain should be valid");
+        let mut builder =
+            StableHashBuilder::new("zuir.facade.builder").expect("domain should be valid");
 
         builder
             .field_str("operation", "add")
@@ -238,17 +229,15 @@ mod tests {
     fn facade_exposes_deterministic_sequence_encoding() {
         let values = vec![11_u64, 22_u64, 33_u64];
 
-        let mut first = StableHashBuilder::new("zuir.sequence.test")
-            .expect("domain should be valid");
+        let mut first =
+            StableHashBuilder::new("zuir.sequence.test").expect("domain should be valid");
 
-        encode_sequence("operands", &values, &mut first)
-            .expect("sequence should encode");
+        encode_sequence("operands", &values, &mut first).expect("sequence should encode");
 
-        let mut second = StableHashBuilder::new("zuir.sequence.test")
-            .expect("domain should be valid");
+        let mut second =
+            StableHashBuilder::new("zuir.sequence.test").expect("domain should be valid");
 
-        encode_sequence("operands", &values, &mut second)
-            .expect("sequence should encode");
+        encode_sequence("operands", &values, &mut second).expect("sequence should encode");
 
         assert_eq!(first.finish(), second.finish());
     }
@@ -259,21 +248,17 @@ mod tests {
         values.insert(String::from("alpha"), 1_u64);
         values.insert(String::from("beta"), 2_u64);
 
-        let mut first = StableHashBuilder::new("zuir.map.test")
-            .expect("domain should be valid");
+        let mut first = StableHashBuilder::new("zuir.map.test").expect("domain should be valid");
 
-        encode_string_map("attributes", &values, &mut first)
-            .expect("map should encode");
+        encode_string_map("attributes", &values, &mut first).expect("map should encode");
 
         let mut second_values = BTreeMap::new();
         second_values.insert(String::from("beta"), 2_u64);
         second_values.insert(String::from("alpha"), 1_u64);
 
-        let mut second = StableHashBuilder::new("zuir.map.test")
-            .expect("domain should be valid");
+        let mut second = StableHashBuilder::new("zuir.map.test").expect("domain should be valid");
 
-        encode_string_map("attributes", &second_values, &mut second)
-            .expect("map should encode");
+        encode_string_map("attributes", &second_values, &mut second).expect("map should encode");
 
         assert_eq!(first.finish(), second.finish());
     }
@@ -295,11 +280,11 @@ mod tests {
     fn facade_does_not_confuse_digest_identity_with_encoding_identity() {
         let value = String::from("example");
 
-        let first = fingerprint("zuir.semantic.v1", &value)
-            .expect("first fingerprint should succeed");
+        let first =
+            fingerprint("zuir.semantic.v1", &value).expect("first fingerprint should succeed");
 
-        let second = fingerprint("zuir.artifact.v1", &value)
-            .expect("second fingerprint should succeed");
+        let second =
+            fingerprint("zuir.artifact.v1", &value).expect("second fingerprint should succeed");
 
         // A digest is meaningful only within its declared fingerprint domain.
         assert_ne!(first, second);

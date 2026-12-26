@@ -204,10 +204,7 @@ impl OperationClass {
     /// Returns whether this operation may produce classical information.
     #[must_use]
     pub const fn produces_classical_data(self) -> bool {
-        matches!(
-            self,
-            Self::Measurement | Self::Classical | Self::Feedback
-        )
+        matches!(self, Self::Measurement | Self::Classical | Self::Feedback)
     }
 
     /// Returns whether this operation represents quantum execution.
@@ -231,10 +228,7 @@ impl OperationClass {
     pub const fn is_dynamic(self) -> bool {
         matches!(
             self,
-            Self::Classical
-                | Self::Conditional
-                | Self::Feedback
-                | Self::Communication
+            Self::Classical | Self::Conditional | Self::Feedback | Self::Communication
         )
     }
 
@@ -473,8 +467,7 @@ impl OperationProvenance {
         match self {
             Self::CanonicalIr { operation_id } => Some(*operation_id),
 
-            Self::Derived { origin, .. }
-            | Self::Routed { origin, .. } => Some(*origin),
+            Self::Derived { origin, .. } | Self::Routed { origin, .. } => Some(*origin),
 
             Self::ErrorCorrection { origin, .. }
             | Self::SchedulingTransformation { origin, .. } => *origin,
@@ -543,10 +536,7 @@ impl OperationMetadata {
 
     /// Sets a user-defined scheduling class.
     #[must_use]
-    pub fn with_scheduling_class(
-        mut self,
-        scheduling_class: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn with_scheduling_class(mut self, scheduling_class: impl Into<Arc<str>>) -> Self {
         self.scheduling_class = Some(scheduling_class.into());
         self
     }
@@ -604,9 +594,9 @@ pub struct SchedulingOperation {
     id: OperationId,
 
     /// Optional canonical source identity.
-///
-/// For direct canonical operations this normally equals `id`.
-/// Derived scheduling operations may have a different scheduling identity.
+    ///
+    /// For direct canonical operations this normally equals `id`.
+    /// Derived scheduling operations may have a different scheduling identity.
     source_id: Option<OperationId>,
 
     /// Broad scheduler classification.
@@ -702,9 +692,7 @@ impl SchedulingOperation {
             id,
             class,
             operands,
-            OperationProvenance::CanonicalIr {
-                operation_id: id,
-            },
+            OperationProvenance::CanonicalIr { operation_id: id },
         )
     }
 
@@ -854,30 +842,22 @@ pub struct SchedulingOperationBuilder {
 impl SchedulingOperationBuilder {
     /// Replaces classical input dependencies.
     #[must_use]
-    pub fn classical_inputs<I>(
-        mut self,
-        dependencies: I,
-    ) -> Self
+    pub fn classical_inputs<I>(mut self, dependencies: I) -> Self
     where
         I: IntoIterator<Item = ClassicalDependencyId>,
     {
-        self.operation.classical_inputs =
-            dependencies.into_iter().collect::<Vec<_>>().into();
+        self.operation.classical_inputs = dependencies.into_iter().collect::<Vec<_>>().into();
 
         self
     }
 
     /// Replaces classical output dependencies.
     #[must_use]
-    pub fn classical_outputs<I>(
-        mut self,
-        dependencies: I,
-    ) -> Self
+    pub fn classical_outputs<I>(mut self, dependencies: I) -> Self
     where
         I: IntoIterator<Item = ClassicalDependencyId>,
     {
-        self.operation.classical_outputs =
-            dependencies.into_iter().collect::<Vec<_>>().into();
+        self.operation.classical_outputs = dependencies.into_iter().collect::<Vec<_>>().into();
 
         self
     }
@@ -1065,9 +1045,7 @@ impl fmt::Display for OperationValidationError {
             Self::EmptyClassicalDependency => {
                 formatter.write_str("classical dependency identifier is empty")
             }
-            Self::EmptyOpcode => {
-                formatter.write_str("operation opcode is empty")
-            }
+            Self::EmptyOpcode => formatter.write_str("operation opcode is empty"),
             Self::DuplicateQubitOperand => {
                 formatter.write_str("operation contains duplicate qubit operands")
             }
@@ -1089,9 +1067,7 @@ impl SchedulingOperation {
     /// the canonical IR.
     pub fn validate(&self) -> Result<(), OperationValidationError> {
         if let Some(source_id) = self.source_id {
-            if let OperationProvenance::CanonicalIr { operation_id } =
-                self.provenance
-            {
+            if let OperationProvenance::CanonicalIr { operation_id } = self.provenance {
                 if source_id != operation_id {
                     return Err(OperationValidationError::ProvenanceMismatch);
                 }
@@ -1143,9 +1119,7 @@ impl SchedulingOperation {
 
     /// Validates uniqueness when the adapter has established that duplicate
     /// operands are illegal for the operation.
-    pub fn validate_unique_qubits(
-        &self,
-    ) -> Result<(), OperationValidationError> {
+    pub fn validate_unique_qubits(&self) -> Result<(), OperationValidationError> {
         if self.has_unique_qubits() {
             Ok(())
         } else {
@@ -1178,11 +1152,7 @@ mod tests {
         let operation = SchedulingOperation::from_canonical_ir(
             operation_id(),
             OperationClass::Quantum,
-            vec![
-                QubitOperand::new(qubit(0)),
-                QubitOperand::new(qubit(1)),
-            ]
-            .into(),
+            vec![QubitOperand::new(qubit(0)), QubitOperand::new(qubit(1))].into(),
         );
 
         assert_eq!(operation.arity(), 2);
@@ -1198,11 +1168,7 @@ mod tests {
         let operation = SchedulingOperation::from_canonical_ir(
             operation_id(),
             OperationClass::Measurement,
-            vec![QubitOperand::with_role(
-                qubit(0),
-                OperandRole::Measurement,
-            )]
-            .into(),
+            vec![QubitOperand::with_role(qubit(0), OperandRole::Measurement)].into(),
         )
         .builder()
         .opcode("measure")
@@ -1237,11 +1203,7 @@ mod tests {
         let operation = SchedulingOperation::from_canonical_ir(
             operation_id(),
             OperationClass::Custom,
-            vec![
-                QubitOperand::new(qubit(0)),
-                QubitOperand::new(qubit(0)),
-            ]
-            .into(),
+            vec![QubitOperand::new(qubit(0)), QubitOperand::new(qubit(0))].into(),
         );
 
         assert!(!operation.has_unique_qubits());
@@ -1253,8 +1215,7 @@ mod tests {
 
     #[test]
     fn classical_dependencies_are_opaque() {
-        let dependency =
-            ClassicalDependencyId::try_new("measurement_0").expect("valid dependency");
+        let dependency = ClassicalDependencyId::try_new("measurement_0").expect("valid dependency");
 
         let operation = SchedulingOperation::from_canonical_ir(
             operation_id(),

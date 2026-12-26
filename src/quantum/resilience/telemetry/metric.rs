@@ -279,8 +279,7 @@ use std::sync::Arc;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 /// Stable semantic schema identifier for resilience telemetry metrics.
-pub const TELEMETRY_METRIC_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.telemetry.metric";
+pub const TELEMETRY_METRIC_SCHEMA_ID: &str = "zamani.quantum.resilience.telemetry.metric";
 
 /// Current semantic schema version.
 ///
@@ -458,10 +457,7 @@ impl MetricTimestamp {
     pub const NANOS_PER_SECOND: u32 = 1_000_000_000;
 
     /// Creates a timestamp.
-    pub const fn new(
-        unix_seconds: i64,
-        nanos: u32,
-    ) -> Result<Self, MetricTimestampError> {
+    pub const fn new(unix_seconds: i64, nanos: u32) -> Result<Self, MetricTimestampError> {
         if nanos >= Self::NANOS_PER_SECOND {
             return Err(MetricTimestampError::InvalidNanoseconds);
         }
@@ -496,12 +492,7 @@ impl MetricTimestamp {
 
 impl fmt::Display for MetricTimestamp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{:09}",
-            self.unix_seconds,
-            self.nanos
-        )
+        write!(formatter, "{}.{:09}", self.unix_seconds, self.nanos)
     }
 }
 
@@ -515,9 +506,9 @@ pub enum MetricTimestampError {
 impl fmt::Display for MetricTimestampError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidNanoseconds => formatter.write_str(
-                "metric timestamp nanoseconds must be less than 1_000_000_000",
-            ),
+            Self::InvalidNanoseconds => {
+                formatter.write_str("metric timestamp nanoseconds must be less than 1_000_000_000")
+            }
         }
     }
 }
@@ -756,9 +747,7 @@ impl fmt::Display for HistogramError {
             Self::LengthMismatch => {
                 formatter.write_str("histogram bounds and counts have different lengths")
             }
-            Self::NonFiniteBoundary => {
-                formatter.write_str("histogram boundary must be finite")
-            }
+            Self::NonFiniteBoundary => formatter.write_str("histogram boundary must be finite"),
             Self::NonIncreasingBoundaries => {
                 formatter.write_str("histogram boundaries must be strictly increasing")
             }
@@ -768,9 +757,7 @@ impl fmt::Display for HistogramError {
             Self::BucketCountExceedsTotal => {
                 formatter.write_str("histogram bucket count exceeds total count")
             }
-            Self::NonFiniteSum => {
-                formatter.write_str("histogram sum must be finite")
-            }
+            Self::NonFiniteSum => formatter.write_str("histogram sum must be finite"),
         }
     }
 }
@@ -829,9 +816,7 @@ impl fmt::Display for QuantileValueError {
             Self::InvalidQuantile => {
                 formatter.write_str("quantile must be finite and within [0, 1]")
             }
-            Self::NonFiniteValue => {
-                formatter.write_str("quantile value must be finite")
-            }
+            Self::NonFiniteValue => formatter.write_str("quantile value must be finite"),
         }
     }
 }
@@ -915,9 +900,7 @@ impl fmt::Display for SummaryError {
             Self::NonIncreasingQuantiles => {
                 formatter.write_str("summary quantiles must be strictly increasing")
             }
-            Self::NonFiniteSum => {
-                formatter.write_str("summary sum must be finite")
-            }
+            Self::NonFiniteSum => formatter.write_str("summary sum must be finite"),
         }
     }
 }
@@ -1110,8 +1093,7 @@ impl MetricScope {
         P: IntoIterator<Item = PhysicalQubitId>,
     {
         let mut logical: Vec<QubitId> = logical_qubits.into_iter().collect();
-        let mut physical: Vec<PhysicalQubitId> =
-            physical_qubits.into_iter().collect();
+        let mut physical: Vec<PhysicalQubitId> = physical_qubits.into_iter().collect();
 
         logical.sort();
         logical.dedup();
@@ -1465,8 +1447,7 @@ impl Metric {
     #[must_use]
     pub fn is_validated(&self) -> bool {
         match &self.value {
-            MetricValue::Gauge(value)
-            | MetricValue::UpDownCounter(value) => value.is_finite(),
+            MetricValue::Gauge(value) | MetricValue::UpDownCounter(value) => value.is_finite(),
 
             MetricValue::Counter(_) => true,
 
@@ -1512,8 +1493,7 @@ impl Metric {
         }
 
         for (key, value) in &self.labels {
-            validate_identifier(key, "metric label key")
-                .map_err(MetricError::InvalidIdentifier)?;
+            validate_identifier(key, "metric label key").map_err(MetricError::InvalidIdentifier)?;
 
             if value.chars().any(char::is_control) {
                 return Err(MetricError::InvalidLabelValue);
@@ -1694,9 +1674,7 @@ impl MetricBuilder {
         let id = self.id.ok_or(MetricError::MissingId)?;
         let name = self.name.ok_or(MetricError::MissingName)?;
         let kind = self.kind.ok_or(MetricError::MissingKind)?;
-        let temporality = self
-            .temporality
-            .ok_or(MetricError::MissingTemporality)?;
+        let temporality = self.temporality.ok_or(MetricError::MissingTemporality)?;
         let unit = self.unit.ok_or(MetricError::MissingUnit)?;
         let value = self.value.ok_or(MetricError::MissingValue)?;
         let timestamp = self.timestamp.ok_or(MetricError::MissingTimestamp)?;
@@ -1782,35 +1760,25 @@ impl fmt::Display for MetricError {
             Self::MissingId => formatter.write_str("metric ID is required"),
             Self::MissingName => formatter.write_str("metric name is required"),
             Self::MissingKind => formatter.write_str("metric kind is required"),
-            Self::MissingTemporality => {
-                formatter.write_str("metric temporality is required")
-            }
+            Self::MissingTemporality => formatter.write_str("metric temporality is required"),
             Self::MissingUnit => formatter.write_str("metric unit is required"),
             Self::MissingValue => formatter.write_str("metric value is required"),
-            Self::MissingTimestamp => {
-                formatter.write_str("metric timestamp is required")
-            }
+            Self::MissingTimestamp => formatter.write_str("metric timestamp is required"),
             Self::KindValueMismatch => {
                 formatter.write_str("metric kind does not match metric value")
             }
             Self::NonFiniteValue => {
                 formatter.write_str("metric contains a non-finite numeric value")
             }
-            Self::InvalidSchemaId => {
-                formatter.write_str("metric schema ID is invalid")
-            }
-            Self::InvalidSchemaVersion => {
-                formatter.write_str("metric schema version is invalid")
-            }
+            Self::InvalidSchemaId => formatter.write_str("metric schema ID is invalid"),
+            Self::InvalidSchemaVersion => formatter.write_str("metric schema version is invalid"),
             Self::InvalidIdentifier(error) => {
                 write!(formatter, "invalid metric identifier: {error}")
             }
             Self::InvalidLabelValue => {
                 formatter.write_str("metric label value contains a control character")
             }
-            Self::InvalidProvenance => {
-                formatter.write_str("metric provenance is invalid")
-            }
+            Self::InvalidProvenance => formatter.write_str("metric provenance is invalid"),
         }
     }
 }
@@ -1822,10 +1790,7 @@ impl std::error::Error for MetricError {}
 /// The function deliberately does not impose a maximum length or ASCII-only
 /// restriction. Unicode identifiers are valid unless they contain control
 /// characters.
-fn validate_identifier(
-    value: &str,
-    _field: &str,
-) -> Result<(), IdentifierValidationError> {
+fn validate_identifier(value: &str, _field: &str) -> Result<(), IdentifierValidationError> {
     if value.trim().is_empty() {
         return Err(IdentifierValidationError::Empty);
     }
@@ -1877,8 +1842,7 @@ mod tests {
     }
 
     fn test_timestamp() -> MetricTimestamp {
-        MetricTimestamp::new(1_700_000_000, 123_456_789)
-            .expect("valid timestamp")
+        MetricTimestamp::new(1_700_000_000, 123_456_789).expect("valid timestamp")
     }
 
     #[test]
@@ -1983,10 +1947,7 @@ mod tests {
     fn histogram_rejects_non_monotonic_counts() {
         let result = Histogram::new([1.0, 2.0], [3, 2], 3, 3.0);
 
-        assert!(matches!(
-            result,
-            Err(HistogramError::NonMonotonicCounts)
-        ));
+        assert!(matches!(result, Err(HistogramError::NonMonotonicCounts)));
     }
 
     #[test]
@@ -2006,10 +1967,7 @@ mod tests {
 
         let result = Summary::new([q1, q2], 2, 3.0);
 
-        assert!(matches!(
-            result,
-            Err(SummaryError::NonIncreasingQuantiles)
-        ));
+        assert!(matches!(result, Err(SummaryError::NonIncreasingQuantiles)));
     }
 
     #[test]
@@ -2059,22 +2017,15 @@ mod tests {
 
     #[test]
     fn provenance_is_explicit() {
-        let producer =
-            MetricSourceId::new("hardware.telemetry").expect("valid producer");
+        let producer = MetricSourceId::new("hardware.telemetry").expect("valid producer");
 
         let provenance = MetricProvenance::new()
             .with_producer(producer)
             .with_origin_id("execution-1")
             .with_convention("zamani.quantum.fidelity");
 
-        assert_eq!(
-            provenance.origin_id(),
-            Some("execution-1")
-        );
+        assert_eq!(provenance.origin_id(), Some("execution-1"));
 
-        assert_eq!(
-            provenance.convention(),
-            Some("zamani.quantum.fidelity")
-        );
+        assert_eq!(provenance.convention(), Some("zamani.quantum.fidelity"));
     }
 }

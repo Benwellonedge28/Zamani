@@ -297,11 +297,7 @@ impl Default for CalibrationParameterRevision {
 
 impl fmt::Display for CalibrationParameterRevision {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -399,10 +395,7 @@ pub enum CalibrationValue {
     },
 
     /// Finite complex scalar.
-    Complex {
-        real: f64,
-        imaginary: f64,
-    },
+    Complex { real: f64, imaginary: f64 },
 
     /// Finite complex vector stored as interleaved real/imaginary values:
     ///
@@ -413,10 +406,7 @@ pub enum CalibrationValue {
     /// and UTF-8 payload.
     ///
     /// This is intentionally not executable data.
-    Structured {
-        schema: String,
-        payload: String,
-    },
+    Structured { schema: String, payload: String },
 }
 
 impl CalibrationValue {
@@ -461,9 +451,9 @@ impl CalibrationValue {
         columns: usize,
         values: Vec<f64>,
     ) -> Result<Self, CalibrationParameterError> {
-        let expected = rows.checked_mul(columns).ok_or(
-            CalibrationParameterError::DimensionOverflow,
-        )?;
+        let expected = rows
+            .checked_mul(columns)
+            .ok_or(CalibrationParameterError::DimensionOverflow)?;
 
         if expected != values.len() {
             return Err(CalibrationParameterError::MatrixShapeMismatch {
@@ -483,10 +473,7 @@ impl CalibrationValue {
     }
 
     /// Creates a finite complex scalar.
-    pub fn complex(
-        real: f64,
-        imaginary: f64,
-    ) -> Result<Self, CalibrationParameterError> {
+    pub fn complex(real: f64, imaginary: f64) -> Result<Self, CalibrationParameterError> {
         ensure_finite(real, "complex real component")?;
         ensure_finite(imaginary, "complex imaginary component")?;
 
@@ -498,9 +485,7 @@ impl CalibrationValue {
     /// The values are stored as:
     ///
     /// `real0, imaginary0, real1, imaginary1, ...`
-    pub fn complex_vector(
-        values: Vec<f64>,
-    ) -> Result<Self, CalibrationParameterError> {
+    pub fn complex_vector(values: Vec<f64>) -> Result<Self, CalibrationParameterError> {
         if values.len() % 2 != 0 {
             return Err(CalibrationParameterError::ComplexVectorShapeMismatch {
                 values: values.len(),
@@ -539,17 +524,11 @@ impl CalibrationValue {
 
             Self::Vector(values) => values.iter().all(|value| value.is_finite()),
 
-            Self::Matrix { values, .. } => {
-                values.iter().all(|value| value.is_finite())
-            }
+            Self::Matrix { values, .. } => values.iter().all(|value| value.is_finite()),
 
-            Self::Complex { real, imaginary } => {
-                real.is_finite() && imaginary.is_finite()
-            }
+            Self::Complex { real, imaginary } => real.is_finite() && imaginary.is_finite(),
 
-            Self::ComplexVector(values) => {
-                values.iter().all(|value| value.is_finite())
-            }
+            Self::ComplexVector(values) => values.iter().all(|value| value.is_finite()),
 
             Self::Structured { .. } => true,
         }
@@ -588,18 +567,16 @@ impl CalibrationValue {
                 columns,
                 values,
             } => {
-                let expected = rows.checked_mul(*columns).ok_or(
-                    CalibrationParameterError::DimensionOverflow,
-                )?;
+                let expected = rows
+                    .checked_mul(*columns)
+                    .ok_or(CalibrationParameterError::DimensionOverflow)?;
 
                 if expected != values.len() {
-                    return Err(
-                        CalibrationParameterError::MatrixShapeMismatch {
-                            rows: *rows,
-                            columns: *columns,
-                            values: values.len(),
-                        },
-                    );
+                    return Err(CalibrationParameterError::MatrixShapeMismatch {
+                        rows: *rows,
+                        columns: *columns,
+                        values: values.len(),
+                    });
                 }
 
                 validate_finite_slice(values, "matrix")
@@ -612,11 +589,9 @@ impl CalibrationValue {
 
             Self::ComplexVector(values) => {
                 if values.len() % 2 != 0 {
-                    return Err(
-                        CalibrationParameterError::ComplexVectorShapeMismatch {
-                            values: values.len(),
-                        },
-                    );
+                    return Err(CalibrationParameterError::ComplexVectorShapeMismatch {
+                        values: values.len(),
+                    });
                 }
 
                 validate_finite_slice(values, "complex vector")
@@ -624,9 +599,7 @@ impl CalibrationValue {
 
             Self::Structured { schema, .. } => {
                 if schema.trim().is_empty() {
-                    return Err(
-                        CalibrationParameterError::EmptyStructuredSchema,
-                    );
+                    return Err(CalibrationParameterError::EmptyStructuredSchema);
                 }
 
                 Ok(())
@@ -815,10 +788,7 @@ pub enum CalibrationUncertainty {
     Relative(f64),
 
     /// Explicit lower/upper uncertainty bounds.
-    Interval {
-        lower: f64,
-        upper: f64,
-    },
+    Interval { lower: f64, upper: f64 },
 }
 
 impl Default for CalibrationUncertainty {
@@ -853,10 +823,7 @@ impl CalibrationUncertainty {
     }
 
     /// Creates explicit uncertainty bounds.
-    pub fn interval(
-        lower: f64,
-        upper: f64,
-    ) -> Result<Self, CalibrationParameterError> {
+    pub fn interval(lower: f64, upper: f64) -> Result<Self, CalibrationParameterError> {
         ensure_finite(lower, "uncertainty lower bound")?;
         ensure_finite(upper, "uncertainty upper bound")?;
 
@@ -897,9 +864,7 @@ impl CalibrationUncertainty {
                 ensure_finite(*upper, "uncertainty upper bound")?;
 
                 if lower > upper {
-                    return Err(
-                        CalibrationParameterError::InvalidUncertaintyInterval,
-                    );
+                    return Err(CalibrationParameterError::InvalidUncertaintyInterval);
                 }
 
                 Ok(())
@@ -1026,37 +991,31 @@ impl CalibrationScope {
         match self {
             Self::Global => 0,
 
-            Self::LogicalQubit(_) |
-            Self::PhysicalQubit(_) |
-            Self::Operation(_) |
-            Self::Resource(_) => 1,
+            Self::LogicalQubit(_)
+            | Self::PhysicalQubit(_)
+            | Self::Operation(_)
+            | Self::Resource(_) => 1,
 
             Self::LogicalQubits(qubits) => qubits.len(),
 
             Self::PhysicalQubits(qubits) => qubits.len(),
 
-            Self::Composite(scopes) => {
-                scopes.iter().map(Self::resource_count).sum()
-            }
+            Self::Composite(scopes) => scopes.iter().map(Self::resource_count).sum(),
         }
     }
 
     /// Validates the structural scope.
     pub fn validate(&self) -> Result<(), CalibrationParameterError> {
         match self {
-            Self::Global |
-            Self::LogicalQubit(_) |
-            Self::PhysicalQubit(_) |
-            Self::Operation(_) |
-            Self::Resource(_) => Ok(()),
+            Self::Global
+            | Self::LogicalQubit(_)
+            | Self::PhysicalQubit(_)
+            | Self::Operation(_)
+            | Self::Resource(_) => Ok(()),
 
-            Self::LogicalQubits(qubits) => {
-                validate_unique(qubits)
-            }
+            Self::LogicalQubits(qubits) => validate_unique(qubits),
 
-            Self::PhysicalQubits(qubits) => {
-                validate_unique(qubits)
-            }
+            Self::PhysicalQubits(qubits) => validate_unique(qubits),
 
             Self::Composite(scopes) => {
                 for scope in scopes {
@@ -1100,8 +1059,7 @@ impl CalibrationScope {
             }
 
             Self::Composite(scopes) => {
-                let mut result: Vec<Self> =
-                    scopes.iter().map(Self::canonicalized).collect();
+                let mut result: Vec<Self> = scopes.iter().map(Self::canonicalized).collect();
 
                 result.sort();
                 result.dedup();
@@ -1124,9 +1082,7 @@ pub struct CalibrationParameterName(String);
 
 impl CalibrationParameterName {
     /// Creates a parameter name.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, CalibrationParameterError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, CalibrationParameterError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -1270,16 +1226,11 @@ impl CalibrationParameter {
         unit: CalibrationUnit,
         scope: CalibrationScope,
     ) -> ZqnResult<Self> {
-        value
-            .validate()
-            .map_err(|error| error.into_zqn_error())?;
+        value.validate().map_err(|error| error.into_zqn_error())?;
 
-        unit.validate()
-            .map_err(|error| error.into_zqn_error())?;
+        unit.validate().map_err(|error| error.into_zqn_error())?;
 
-        scope
-            .validate()
-            .map_err(|error| error.into_zqn_error())?;
+        scope.validate().map_err(|error| error.into_zqn_error())?;
 
         Ok(Self {
             id,
@@ -1357,10 +1308,7 @@ impl CalibrationParameter {
 
     /// Returns a new parameter with an explicit revision.
     #[must_use]
-    pub fn with_revision(
-        mut self,
-        revision: CalibrationParameterRevision,
-    ) -> Self {
+    pub fn with_revision(mut self, revision: CalibrationParameterRevision) -> Self {
         self.revision = revision;
         self
     }
@@ -1377,10 +1325,7 @@ impl CalibrationParameter {
 
     /// Returns a new parameter with provenance.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        provenance: CalibrationParameterProvenance,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: CalibrationParameterProvenance) -> Self {
         self.provenance = provenance;
         self
     }
@@ -1454,9 +1399,7 @@ impl CalibrationParameter {
             .map_err(|error| error.into_zqn_error())?;
 
         if self.name.as_str().trim().is_empty() {
-            return Err(
-                CalibrationParameterError::EmptyParameterName.into_zqn_error()
-            );
+            return Err(CalibrationParameterError::EmptyParameterName.into_zqn_error());
         }
 
         Ok(())
@@ -1621,17 +1564,11 @@ impl CalibrationParameterError {
 impl fmt::Display for CalibrationParameterError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyParameterName => {
-                formatter.write_str("calibration parameter name is empty")
-            }
+            Self::EmptyParameterName => formatter.write_str("calibration parameter name is empty"),
 
-            Self::EmptyUnitSymbol => {
-                formatter.write_str("calibration unit symbol is empty")
-            }
+            Self::EmptyUnitSymbol => formatter.write_str("calibration unit symbol is empty"),
 
-            Self::ZeroUnitScale => {
-                formatter.write_str("calibration unit scale cannot be zero")
-            }
+            Self::ZeroUnitScale => formatter.write_str("calibration unit scale cannot be zero"),
 
             Self::NonFiniteValue { field } => {
                 write!(
@@ -1645,15 +1582,11 @@ impl fmt::Display for CalibrationParameterError {
             }
 
             Self::InvalidUncertaintyInterval => {
-                formatter.write_str(
-                    "calibration uncertainty interval is invalid",
-                )
+                formatter.write_str("calibration uncertainty interval is invalid")
             }
 
             Self::DimensionOverflow => {
-                formatter.write_str(
-                    "calibration matrix dimension calculation overflowed",
-                )
+                formatter.write_str("calibration matrix dimension calculation overflowed")
             }
 
             Self::MatrixShapeMismatch {
@@ -1675,9 +1608,7 @@ impl fmt::Display for CalibrationParameterError {
                 )
             }
 
-            Self::EmptyTextValue => {
-                formatter.write_str("calibration text value is empty")
-            }
+            Self::EmptyTextValue => formatter.write_str("calibration text value is empty"),
 
             Self::EmptyStructuredSchema => {
                 formatter.write_str("structured calibration schema is empty")
@@ -1692,9 +1623,7 @@ impl fmt::Display for CalibrationParameterError {
             }
 
             Self::DuplicateScopeResource => {
-                formatter.write_str(
-                    "calibration parameter scope contains duplicate resources",
-                )
+                formatter.write_str("calibration parameter scope contains duplicate resources")
             }
         }
     }
@@ -1706,10 +1635,7 @@ impl std::error::Error for CalibrationParameterError {}
 // HELPERS
 // ============================================================================
 
-fn ensure_finite(
-    value: f64,
-    field: &'static str,
-) -> Result<(), CalibrationParameterError> {
+fn ensure_finite(value: f64, field: &'static str) -> Result<(), CalibrationParameterError> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1728,9 +1654,7 @@ fn validate_finite_slice(
     Ok(())
 }
 
-fn validate_unique<T>(
-    values: &[T],
-) -> Result<(), CalibrationParameterError>
+fn validate_unique<T>(values: &[T]) -> Result<(), CalibrationParameterError>
 where
     T: Ord,
 {
@@ -1839,9 +1763,7 @@ impl Ord for CalibrationValue {
         }
 
         match (self, other) {
-            (Self::Scalar(a), Self::Scalar(b)) => {
-                a.to_bits().cmp(&b.to_bits())
-            }
+            (Self::Scalar(a), Self::Scalar(b)) => a.to_bits().cmp(&b.to_bits()),
 
             (Self::Integer(a), Self::Integer(b)) => a.cmp(b),
 
@@ -1881,9 +1803,7 @@ impl Ord for CalibrationValue {
                 .cmp(&b_real.to_bits())
                 .then_with(|| a_imaginary.to_bits().cmp(&b_imaginary.to_bits())),
 
-            (Self::ComplexVector(a), Self::ComplexVector(b)) => {
-                compare_f64_slices(a, b)
-            }
+            (Self::ComplexVector(a), Self::ComplexVector(b)) => compare_f64_slices(a, b),
 
             (
                 Self::Structured {
@@ -1894,7 +1814,9 @@ impl Ord for CalibrationValue {
                     schema: b_schema,
                     payload: b_payload,
                 },
-            ) => a_schema.cmp(b_schema).then_with(|| a_payload.cmp(b_payload)),
+            ) => a_schema
+                .cmp(b_schema)
+                .then_with(|| a_payload.cmp(b_payload)),
 
             _ => Ordering::Equal,
         }
@@ -1908,15 +1830,13 @@ impl PartialOrd for CalibrationValue {
 }
 
 fn compare_f64_slices(left: &[f64], right: &[f64]) -> Ordering {
-    left.len()
-        .cmp(&right.len())
-        .then_with(|| {
-            left.iter()
-                .zip(right.iter())
-                .map(|(a, b)| a.to_bits().cmp(&b.to_bits()))
-                .find(|ordering| *ordering != Ordering::Equal)
-                .unwrap_or(Ordering::Equal)
-        })
+    left.len().cmp(&right.len()).then_with(|| {
+        left.iter()
+            .zip(right.iter())
+            .map(|(a, b)| a.to_bits().cmp(&b.to_bits()))
+            .find(|ordering| *ordering != Ordering::Equal)
+            .unwrap_or(Ordering::Equal)
+    })
 }
 
 // ============================================================================
@@ -1936,60 +1856,40 @@ mod tests {
 
     #[test]
     fn vector_rejects_non_finite_values() {
-        assert!(
-            CalibrationValue::vector(vec![1.0, f64::NAN]).is_err()
-        );
+        assert!(CalibrationValue::vector(vec![1.0, f64::NAN]).is_err());
 
-        assert!(
-            CalibrationValue::vector(vec![1.0, f64::INFINITY]).is_err()
-        );
+        assert!(CalibrationValue::vector(vec![1.0, f64::INFINITY]).is_err());
     }
 
     #[test]
     fn matrix_shape_is_checked_without_overflow() {
-        assert!(
-            CalibrationValue::matrix(2, 3, vec![1.0; 5]).is_err()
-        );
+        assert!(CalibrationValue::matrix(2, 3, vec![1.0; 5]).is_err());
 
-        assert!(
-            CalibrationValue::matrix(2, 3, vec![1.0; 6]).is_ok()
-        );
+        assert!(CalibrationValue::matrix(2, 3, vec![1.0; 6]).is_ok());
     }
 
     #[test]
     fn complex_vector_requires_pairs() {
-        assert!(
-            CalibrationValue::complex_vector(vec![1.0]).is_err()
-        );
+        assert!(CalibrationValue::complex_vector(vec![1.0]).is_err());
 
-        assert!(
-            CalibrationValue::complex_vector(vec![1.0, 2.0]).is_ok()
-        );
+        assert!(CalibrationValue::complex_vector(vec![1.0, 2.0]).is_ok());
     }
 
     #[test]
     fn unit_rejects_zero_scale() {
-        assert!(
-            CalibrationUnit::new("x", None, 0.0, 0.0).is_err()
-        );
+        assert!(CalibrationUnit::new("x", None, 0.0, 0.0).is_err());
     }
 
     #[test]
     fn uncertainty_rejects_negative_absolute_value() {
-        assert!(
-            CalibrationUncertainty::absolute(-1.0).is_err()
-        );
+        assert!(CalibrationUncertainty::absolute(-1.0).is_err());
     }
 
     #[test]
     fn uncertainty_interval_is_ordered() {
-        assert!(
-            CalibrationUncertainty::interval(2.0, 1.0).is_err()
-        );
+        assert!(CalibrationUncertainty::interval(2.0, 1.0).is_err());
 
-        assert!(
-            CalibrationUncertainty::interval(1.0, 2.0).is_ok()
-        );
+        assert!(CalibrationUncertainty::interval(1.0, 2.0).is_ok());
     }
 
     #[test]
@@ -2014,68 +1914,43 @@ mod tests {
 
     #[test]
     fn duplicate_scope_resources_are_rejected() {
-        let scope = CalibrationScope::LogicalQubits(vec![
-            QubitId::new(1),
-            QubitId::new(1),
-        ]);
+        let scope = CalibrationScope::LogicalQubits(vec![QubitId::new(1), QubitId::new(1)]);
 
         assert!(scope.validate().is_err());
     }
 
     #[test]
     fn parameter_is_immutable_by_construction() {
-        let name =
-            CalibrationParameterName::new("frequency").expect("valid name");
+        let name = CalibrationParameterName::new("frequency").expect("valid name");
 
-        let value =
-            CalibrationValue::scalar(5.0e9).expect("finite value");
+        let value = CalibrationValue::scalar(5.0e9).expect("finite value");
 
-        let unit = CalibrationUnit::new(
-            "Hz",
-            Some(String::from("frequency")),
-            1.0,
-            0.0,
-        )
-        .expect("valid unit");
+        let unit = CalibrationUnit::new("Hz", Some(String::from("frequency")), 1.0, 0.0)
+            .expect("valid unit");
 
         let parameter = CalibrationParameter::new(
             NoiseParameterId::new(1),
             name,
             value,
             unit,
-            CalibrationScope::physical_qubit(
-                PhysicalQubitId::new(0),
-            ),
+            CalibrationScope::physical_qubit(PhysicalQubitId::new(0)),
         )
         .expect("valid parameter");
 
-        assert_eq!(
-            parameter.value_kind(),
-            CalibrationValueKind::Scalar
-        );
+        assert_eq!(parameter.value_kind(), CalibrationValueKind::Scalar);
 
         assert_eq!(parameter.element_count(), 1);
-        assert_eq!(
-            parameter.status(),
-            CalibrationParameterStatus::Unvalidated
-        );
+        assert_eq!(parameter.status(), CalibrationParameterStatus::Unvalidated);
     }
 
     #[test]
     fn parameter_validation_is_deterministic() {
-        let name =
-            CalibrationParameterName::new("t1").expect("valid name");
+        let name = CalibrationParameterName::new("t1").expect("valid name");
 
-        let value =
-            CalibrationValue::scalar(100.0).expect("finite value");
+        let value = CalibrationValue::scalar(100.0).expect("finite value");
 
-        let unit = CalibrationUnit::new(
-            "s",
-            Some(String::from("time")),
-            1.0,
-            0.0,
-        )
-        .expect("valid unit");
+        let unit =
+            CalibrationUnit::new("s", Some(String::from("time")), 1.0, 0.0).expect("valid unit");
 
         let parameter = CalibrationParameter::new(
             NoiseParameterId::new(7),
@@ -2092,50 +1967,30 @@ mod tests {
 
     #[test]
     fn provenance_is_explicit() {
-        let provenance =
-            CalibrationParameterProvenance::from_calibration(
-                CalibrationId::new(42),
-            )
+        let provenance = CalibrationParameterProvenance::from_calibration(CalibrationId::new(42))
             .with_source("characterization")
             .expect("valid source")
             .with_observation("experiment-1")
             .expect("valid observation");
 
-        assert_eq!(
-            provenance.calibration_id(),
-            Some(CalibrationId::new(42))
-        );
+        assert_eq!(provenance.calibration_id(), Some(CalibrationId::new(42)));
 
-        assert_eq!(
-            provenance.source(),
-            Some("characterization")
-        );
+        assert_eq!(provenance.source(), Some("characterization"));
 
-        assert_eq!(
-            provenance.observation(),
-            Some("experiment-1")
-        );
+        assert_eq!(provenance.observation(), Some("experiment-1"));
     }
 
     #[test]
     fn structured_values_are_data_not_code() {
-        let value = CalibrationValue::structured(
-            "example.schema",
-            "{\"value\": 1}",
-        )
-        .expect("valid structured value");
+        let value = CalibrationValue::structured("example.schema", "{\"value\": 1}")
+            .expect("valid structured value");
 
-        assert_eq!(
-            value.kind(),
-            CalibrationValueKind::Structured
-        );
+        assert_eq!(value.kind(), CalibrationValueKind::Structured);
     }
 
     #[test]
     fn no_artificial_qubit_limit_is_encoded() {
-        let scope = CalibrationScope::physical_qubit(
-            PhysicalQubitId::new(u64::MAX),
-        );
+        let scope = CalibrationScope::physical_qubit(PhysicalQubitId::new(u64::MAX));
 
         assert!(scope.validate().is_ok());
     }

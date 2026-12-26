@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -571,12 +570,10 @@ pub fn validate_access(
     }
 
     let certainty = match &request.operation {
-        MemoryAccessOperation::Extension(name) => {
-            AccessCertainty::RequiresExtensionSemantics {
-                name: name.clone(),
-                address_reasons: unresolved,
-            }
-        }
+        MemoryAccessOperation::Extension(name) => AccessCertainty::RequiresExtensionSemantics {
+            name: name.clone(),
+            address_reasons: unresolved,
+        },
         _ if unresolved.is_empty() => AccessCertainty::StaticallyInBounds,
         _ => AccessCertainty::RequiresEvaluation {
             reasons: unresolved,
@@ -773,9 +770,7 @@ pub fn analyze_collision(
             }
         }
 
-        return MemoryCollisionAssessment::RequiresExtensionSemantics {
-            operations,
-        };
+        return MemoryCollisionAssessment::RequiresExtensionSemantics { operations };
     }
 
     let has_write_conflict = left_writes == Some(true) || right_writes == Some(true);
@@ -843,10 +838,7 @@ mod tests {
 
     #[test]
     fn dynamic_address_is_not_mistaken_for_a_constant() {
-        assert_eq!(
-            MemoryAddressTerm::dynamic(None).as_constant(),
-            None
-        );
+        assert_eq!(MemoryAddressTerm::dynamic(None).as_constant(), None);
     }
 
     #[test]

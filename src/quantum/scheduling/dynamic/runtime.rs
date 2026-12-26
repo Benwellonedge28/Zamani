@@ -240,14 +240,9 @@ use std::fmt;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
-use super::classical::{
-    ClassicalEventId,
-    ClassicalNodeId,
-    ClassicalSignalId,
-    PredicateId,
-};
-use super::feedback::FeedbackId;
+use super::classical::{ClassicalEventId, ClassicalNodeId, ClassicalSignalId, PredicateId};
 use super::conditional::BranchId;
+use super::feedback::FeedbackId;
 
 use crate::quantum::ir::core::identity::OperationId;
 use crate::quantum::scheduling::types::{Duration, TimePoint};
@@ -426,21 +421,14 @@ impl RuntimeOperationState {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Completed
-                | Self::Cancelled
-                | Self::Failed
-                | Self::Invalidated
-                | Self::Expired
+            Self::Completed | Self::Cancelled | Self::Failed | Self::Invalidated | Self::Expired
         )
     }
 
     /// Returns whether the operation is currently waiting.
     #[must_use]
     pub const fn is_waiting(self) -> bool {
-        matches!(
-            self,
-            Self::Planned | Self::WaitingForDependencies
-        )
+        matches!(self, Self::Planned | Self::WaitingForDependencies)
     }
 }
 
@@ -624,10 +612,7 @@ pub enum RuntimeDependency {
 impl RuntimeDependency {
     /// Returns whether this dependency is satisfied by an event.
     #[must_use]
-    pub fn is_satisfied_by(
-        &self,
-        event: &RuntimeEventKind,
-    ) -> bool {
+    pub fn is_satisfied_by(&self, event: &RuntimeEventKind) -> bool {
         match (self, event) {
             (
                 Self::OperationCompleted(required),
@@ -644,31 +629,25 @@ impl RuntimeDependency {
                 RuntimeEventKind::ClassicalComputationCompleted { node },
             ) => required == node,
 
-            (
-                Self::Predicate(required),
-                RuntimeEventKind::PredicateReady { predicate },
-            ) => required == predicate,
+            (Self::Predicate(required), RuntimeEventKind::PredicateReady { predicate }) => {
+                required == predicate
+            }
 
-            (
-                Self::Feedback(required),
-                RuntimeEventKind::FeedbackReady { feedback },
-            ) => required == feedback,
+            (Self::Feedback(required), RuntimeEventKind::FeedbackReady { feedback }) => {
+                required == feedback
+            }
 
-            (
-                Self::Branch(required),
-                RuntimeEventKind::BranchReady { branch },
-            ) => required == branch,
+            (Self::Branch(required), RuntimeEventKind::BranchReady { branch }) => {
+                required == branch
+            }
 
-            (
-                Self::ClassicalEvent(required),
-                RuntimeEventKind::MeasurementReady { event, .. },
-            ) => required == event,
+            (Self::ClassicalEvent(required), RuntimeEventKind::MeasurementReady { event, .. }) => {
+                required == event
+            }
 
             (
                 Self::Communication(required),
-                RuntimeEventKind::CommunicationCompleted {
-                    communication,
-                },
+                RuntimeEventKind::CommunicationCompleted { communication },
             ) => required == communication,
 
             _ => false,
@@ -718,10 +697,7 @@ impl RuntimeEventState {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Acknowledged
-                | Self::Cancelled
-                | Self::Invalidated
-                | Self::Failed
+            Self::Acknowledged | Self::Cancelled | Self::Invalidated | Self::Failed
         )
     }
 }
@@ -866,14 +842,9 @@ impl RuntimeEvent {
     /// Sets an expiration time.
     ///
     /// Returns an error if the expiration precedes availability.
-    pub fn set_expiration(
-        &mut self,
-        expires_at: TimePoint,
-    ) -> Result<(), RuntimeError> {
+    pub fn set_expiration(&mut self, expires_at: TimePoint) -> Result<(), RuntimeError> {
         if expires_at < self.available_at {
-            return Err(RuntimeError::InvalidEventWindow {
-                event: self.id,
-            });
+            return Err(RuntimeError::InvalidEventWindow { event: self.id });
         }
 
         self.expires_at = Some(expires_at);
@@ -881,10 +852,7 @@ impl RuntimeEvent {
     }
 
     /// Adds a runtime dependency.
-    pub fn add_dependency(
-        &mut self,
-        dependency: RuntimeDependency,
-    ) -> Result<(), RuntimeError> {
+    pub fn add_dependency(&mut self, dependency: RuntimeDependency) -> Result<(), RuntimeError> {
         if self.state != RuntimeEventState::Pending {
             return Err(RuntimeError::ImmutableEventState {
                 event: self.id,
@@ -897,10 +865,7 @@ impl RuntimeEvent {
     }
 
     /// Associates a logical qubit.
-    pub fn add_logical_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> Result<(), RuntimeError> {
+    pub fn add_logical_qubit(&mut self, qubit: QubitId) -> Result<(), RuntimeError> {
         if self.state != RuntimeEventState::Pending {
             return Err(RuntimeError::ImmutableEventState {
                 event: self.id,
@@ -913,10 +878,7 @@ impl RuntimeEvent {
     }
 
     /// Associates a physical qubit.
-    pub fn add_physical_qubit(
-        &mut self,
-        qubit: PhysicalQubitId,
-    ) -> Result<(), RuntimeError> {
+    pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> Result<(), RuntimeError> {
         if self.state != RuntimeEventState::Pending {
             return Err(RuntimeError::ImmutableEventState {
                 event: self.id,
@@ -929,10 +891,7 @@ impl RuntimeEvent {
     }
 
     /// Sets a diagnostic label.
-    pub fn set_label(
-        &mut self,
-        label: impl Into<String>,
-    ) -> Result<(), RuntimeError> {
+    pub fn set_label(&mut self, label: impl Into<String>) -> Result<(), RuntimeError> {
         if self.state != RuntimeEventState::Pending {
             return Err(RuntimeError::ImmutableEventState {
                 event: self.id,
@@ -1043,17 +1002,13 @@ impl RuntimeEvent {
     /// Returns whether the event is available at the supplied runtime time.
     #[must_use]
     pub fn is_available_at(&self, now: TimePoint) -> bool {
-        now >= self.available_at
-            && self
-                .expires_at
-                .is_none_or(|expiration| now <= expiration)
+        now >= self.available_at && self.expires_at.is_none_or(|expiration| now <= expiration)
     }
 
     /// Returns whether the event has expired at the supplied time.
     #[must_use]
     pub fn is_expired_at(&self, now: TimePoint) -> bool {
-        self.expires_at
-            .is_some_and(|expiration| now > expiration)
+        self.expires_at.is_some_and(|expiration| now > expiration)
     }
 
     /// Validates all temporal invariants.
@@ -1067,16 +1022,12 @@ impl RuntimeEvent {
         }
 
         if self.available_at < self.observed_at {
-            return Err(RuntimeError::InvalidEventWindow {
-                event: self.id,
-            });
+            return Err(RuntimeError::InvalidEventWindow { event: self.id });
         }
 
         if let Some(expiration) = self.expires_at {
             if expiration < self.available_at {
-                return Err(RuntimeError::InvalidEventWindow {
-                    event: self.id,
-                });
+                return Err(RuntimeError::InvalidEventWindow { event: self.id });
             }
         }
 
@@ -1125,11 +1076,7 @@ pub struct RuntimeOperation {
 impl RuntimeOperation {
     /// Creates a runtime operation record.
     #[must_use]
-    pub fn new(
-        operation: OperationId,
-        epoch: RuntimeEpochId,
-        earliest_start: TimePoint,
-    ) -> Self {
+    pub fn new(operation: OperationId, epoch: RuntimeEpochId, earliest_start: TimePoint) -> Self {
         Self {
             operation,
             state: RuntimeOperationState::Planned,
@@ -1212,10 +1159,7 @@ impl RuntimeOperation {
     }
 
     /// Sets the latest legal start.
-    pub fn set_latest_start(
-        &mut self,
-        latest: TimePoint,
-    ) -> Result<(), RuntimeError> {
+    pub fn set_latest_start(&mut self, latest: TimePoint) -> Result<(), RuntimeError> {
         if latest < self.earliest_start {
             return Err(RuntimeError::InvalidOperationWindow {
                 operation: self.operation,
@@ -1227,10 +1171,7 @@ impl RuntimeOperation {
     }
 
     /// Adds a dependency.
-    pub fn add_dependency(
-        &mut self,
-        dependency: RuntimeDependency,
-    ) -> Result<(), RuntimeError> {
+    pub fn add_dependency(&mut self, dependency: RuntimeDependency) -> Result<(), RuntimeError> {
         if self.state != RuntimeOperationState::Planned
             && self.state != RuntimeOperationState::WaitingForDependencies
         {
@@ -1245,10 +1186,7 @@ impl RuntimeOperation {
     }
 
     /// Associates a logical qubit.
-    pub fn add_logical_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> Result<(), RuntimeError> {
+    pub fn add_logical_qubit(&mut self, qubit: QubitId) -> Result<(), RuntimeError> {
         if self.state != RuntimeOperationState::Planned
             && self.state != RuntimeOperationState::WaitingForDependencies
         {
@@ -1262,10 +1200,7 @@ impl RuntimeOperation {
     }
 
     /// Associates a physical qubit.
-    pub fn add_physical_qubit(
-        &mut self,
-        qubit: PhysicalQubitId,
-    ) -> Result<(), RuntimeError> {
+    pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> Result<(), RuntimeError> {
         if self.state != RuntimeOperationState::Planned
             && self.state != RuntimeOperationState::WaitingForDependencies
         {
@@ -1279,10 +1214,7 @@ impl RuntimeOperation {
     }
 
     /// Records an event emitted for this operation.
-    pub fn add_event(
-        &mut self,
-        event: RuntimeEventId,
-    ) -> Result<(), RuntimeError> {
+    pub fn add_event(&mut self, event: RuntimeEventId) -> Result<(), RuntimeError> {
         if event.is_zero() {
             return Err(RuntimeError::ZeroEventId);
         }
@@ -1320,8 +1252,7 @@ impl RuntimeOperation {
         if self.dependencies.is_empty()
             && matches!(
                 self.state,
-                RuntimeOperationState::Planned
-                    | RuntimeOperationState::WaitingForDependencies
+                RuntimeOperationState::Planned | RuntimeOperationState::WaitingForDependencies
             )
         {
             self.state = RuntimeOperationState::Eligible;
@@ -1356,10 +1287,7 @@ impl RuntimeOperation {
     }
 
     /// Reports successful completion.
-    pub fn complete(
-        &mut self,
-        completed_at: TimePoint,
-    ) -> Result<(), RuntimeError> {
+    pub fn complete(&mut self, completed_at: TimePoint) -> Result<(), RuntimeError> {
         if self.state != RuntimeOperationState::Executing {
             return Err(RuntimeError::InvalidOperationTransition {
                 operation: self.operation,
@@ -1494,17 +1422,13 @@ impl RuntimeSnapshot {
 
     /// Returns operation states.
     #[must_use]
-    pub fn operations(
-        &self,
-    ) -> &BTreeMap<OperationId, RuntimeOperationState> {
+    pub fn operations(&self) -> &BTreeMap<OperationId, RuntimeOperationState> {
         &self.operations
     }
 
     /// Returns event states.
     #[must_use]
-    pub fn events(
-        &self,
-    ) -> &BTreeMap<RuntimeEventId, RuntimeEventState> {
+    pub fn events(&self) -> &BTreeMap<RuntimeEventId, RuntimeEventState> {
         &self.events
     }
 
@@ -1541,12 +1465,10 @@ pub struct RuntimeState {
     /// Dependency index:
     ///
     /// dependency -> operations waiting for it.
-    dependency_index:
-        BTreeMap<RuntimeDependency, BTreeSet<OperationId>>,
+    dependency_index: BTreeMap<RuntimeDependency, BTreeSet<OperationId>>,
 
     /// Operation -> events emitted by that operation.
-    operation_events:
-        BTreeMap<OperationId, BTreeSet<RuntimeEventId>>,
+    operation_events: BTreeMap<OperationId, BTreeSet<RuntimeEventId>>,
 
     /// Deterministic ready-event queue.
     ready_events: BTreeSet<RuntimeEventId>,
@@ -1638,53 +1560,36 @@ impl RuntimeState {
 
     /// Returns an operation.
     #[must_use]
-    pub fn operation(
-        &self,
-        operation: OperationId,
-    ) -> Option<&RuntimeOperation> {
+    pub fn operation(&self, operation: OperationId) -> Option<&RuntimeOperation> {
         self.operations.get(&operation)
     }
 
     /// Returns a mutable operation.
-    pub fn operation_mut(
-        &mut self,
-        operation: OperationId,
-    ) -> Option<&mut RuntimeOperation> {
+    pub fn operation_mut(&mut self, operation: OperationId) -> Option<&mut RuntimeOperation> {
         self.operations.get_mut(&operation)
     }
 
     /// Returns an event.
     #[must_use]
-    pub fn event(
-        &self,
-        event: RuntimeEventId,
-    ) -> Option<&RuntimeEvent> {
+    pub fn event(&self, event: RuntimeEventId) -> Option<&RuntimeEvent> {
         self.events.get(&event)
     }
 
     /// Returns a mutable event.
-    pub fn event_mut(
-        &mut self,
-        event: RuntimeEventId,
-    ) -> Option<&mut RuntimeEvent> {
+    pub fn event_mut(&mut self, event: RuntimeEventId) -> Option<&mut RuntimeEvent> {
         self.events.get_mut(&event)
     }
 
     /// Registers a runtime operation.
     ///
     /// The operation identity comes from canonical IR.
-    pub fn register_operation(
-        &mut self,
-        operation: RuntimeOperation,
-    ) -> Result<(), RuntimeError> {
+    pub fn register_operation(&mut self, operation: RuntimeOperation) -> Result<(), RuntimeError> {
         operation.validate()?;
 
         let id = operation.operation;
 
         if self.operations.contains_key(&id) {
-            return Err(RuntimeError::DuplicateOperation {
-                operation: id,
-            });
+            return Err(RuntimeError::DuplicateOperation { operation: id });
         }
 
         for dependency in operation.dependencies.iter() {
@@ -1702,10 +1607,7 @@ impl RuntimeState {
     }
 
     /// Registers an externally created runtime event.
-    pub fn register_event(
-        &mut self,
-        event: RuntimeEvent,
-    ) -> Result<(), RuntimeError> {
+    pub fn register_event(&mut self, event: RuntimeEvent) -> Result<(), RuntimeError> {
         event.validate()?;
 
         let id = event.id;
@@ -1738,14 +1640,10 @@ impl RuntimeState {
     /// Allocates a fresh runtime event identity.
     ///
     /// Identity allocation is local to this state instance.
-    pub fn allocate_event_id(
-        &mut self,
-    ) -> Result<RuntimeEventId, RuntimeError> {
+    pub fn allocate_event_id(&mut self) -> Result<RuntimeEventId, RuntimeError> {
         let id = self.next_event_id;
 
-        self.next_event_id = id
-            .checked_next()
-            .ok_or(RuntimeError::EventIdExhausted)?;
+        self.next_event_id = id.checked_next().ok_or(RuntimeError::EventIdExhausted)?;
 
         if id.is_zero() {
             return Err(RuntimeError::EventIdExhausted);
@@ -1767,13 +1665,7 @@ impl RuntimeState {
 
         let id = self.allocate_event_id()?;
 
-        let event = RuntimeEvent::new(
-            id,
-            self.epoch,
-            kind,
-            observed_at,
-            available_at,
-        );
+        let event = RuntimeEvent::new(id, self.epoch, kind, observed_at, available_at);
 
         self.register_event(event)?;
 
@@ -1789,9 +1681,7 @@ impl RuntimeState {
         let record = self
             .operations
             .get_mut(&operation)
-            .ok_or(RuntimeError::UnknownOperation {
-                operation,
-            })?;
+            .ok_or(RuntimeError::UnknownOperation { operation })?;
 
         record.add_dependency(dependency.clone())?;
 
@@ -1816,12 +1706,8 @@ impl RuntimeState {
             .get(&event_id)
             .ok_or(RuntimeError::UnknownEvent { event: event_id })?;
 
-        if !event.state.is_deliverable()
-            && event.state != RuntimeEventState::Acknowledged
-        {
-            return Err(RuntimeError::EventNotReady {
-                event: event_id,
-            });
+        if !event.state.is_deliverable() && event.state != RuntimeEventState::Acknowledged {
+            return Err(RuntimeError::EventNotReady { event: event_id });
         }
 
         let kind = event.kind.clone();
@@ -1851,8 +1737,7 @@ impl RuntimeState {
                     .collect();
 
                 for dependency in matching_dependencies {
-                    let became_ready =
-                        record.satisfy_dependency(dependency)?;
+                    let became_ready = record.satisfy_dependency(dependency)?;
 
                     if became_ready {
                         newly_ready.push(operation);
@@ -1924,9 +1809,7 @@ impl RuntimeState {
             .ok_or(RuntimeError::UnknownEvent { event: event_id })?;
 
         if !event.dependencies.contains(&dependency) {
-            return Err(RuntimeError::UnknownEventDependency {
-                event: event_id,
-            });
+            return Err(RuntimeError::UnknownEventDependency { event: event_id });
         }
 
         /*
@@ -1938,9 +1821,7 @@ impl RuntimeState {
          */
         event.dependencies.remove(&dependency);
 
-        if event.dependencies.is_empty()
-            && event.is_available_at(self.now)
-        {
+        if event.dependencies.is_empty() && event.is_available_at(self.now) {
             event.mark_ready()?;
             self.ready_events.insert(event_id);
             return Ok(true);
@@ -1957,9 +1838,7 @@ impl RuntimeState {
         let record = self
             .operations
             .get_mut(&operation)
-            .ok_or(RuntimeError::UnknownOperation {
-                operation,
-            })?;
+            .ok_or(RuntimeError::UnknownOperation { operation })?;
 
         record.make_eligible_if_unblocked();
 
@@ -1977,10 +1856,7 @@ impl RuntimeState {
     /// Releases an operation to the executor.
     ///
     /// This does not execute the operation.
-    pub fn release_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> Result<(), RuntimeError> {
+    pub fn release_operation(&mut self, operation: OperationId) -> Result<(), RuntimeError> {
         if self.cancelled {
             return Err(RuntimeError::RuntimeCancelled);
         }
@@ -1992,18 +1868,14 @@ impl RuntimeState {
         let record = self
             .operations
             .get_mut(&operation)
-            .ok_or(RuntimeError::UnknownOperation {
-                operation,
-            })?;
+            .ok_or(RuntimeError::UnknownOperation { operation })?;
 
         if let Some(latest) = record.latest_start {
             if self.now > latest {
                 record.expire()?;
                 self.ready_operations.remove(&operation);
 
-                return Err(RuntimeError::OperationExpired {
-                    operation,
-                });
+                return Err(RuntimeError::OperationExpired { operation });
             }
         }
 
@@ -2014,16 +1886,11 @@ impl RuntimeState {
     }
 
     /// Reports execution start.
-    pub fn start_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> Result<(), RuntimeError> {
+    pub fn start_operation(&mut self, operation: OperationId) -> Result<(), RuntimeError> {
         let record = self
             .operations
             .get_mut(&operation)
-            .ok_or(RuntimeError::UnknownOperation {
-                operation,
-            })?;
+            .ok_or(RuntimeError::UnknownOperation { operation })?;
 
         record.start()
     }
@@ -2046,9 +1913,7 @@ impl RuntimeState {
         let record = self
             .operations
             .get_mut(&operation)
-            .ok_or(RuntimeError::UnknownOperation {
-                operation,
-            })?;
+            .ok_or(RuntimeError::UnknownOperation { operation })?;
 
         record.complete(completed_at)?;
 
@@ -2073,9 +1938,7 @@ impl RuntimeState {
         let record = self
             .operations
             .get_mut(&operation)
-            .ok_or(RuntimeError::UnknownOperation {
-                operation,
-            })?;
+            .ok_or(RuntimeError::UnknownOperation { operation })?;
 
         record.fail()?;
 
@@ -2096,10 +1959,7 @@ impl RuntimeState {
     ///
     /// Delivery means that the event is made available to the consuming
     /// scheduler component. It does not mean that a hardware action occurred.
-    pub fn deliver_event(
-        &mut self,
-        event_id: RuntimeEventId,
-    ) -> Result<(), RuntimeError> {
+    pub fn deliver_event(&mut self, event_id: RuntimeEventId) -> Result<(), RuntimeError> {
         let event = self
             .events
             .get_mut(&event_id)
@@ -2112,10 +1972,7 @@ impl RuntimeState {
     }
 
     /// Acknowledges an event.
-    pub fn acknowledge_event(
-        &mut self,
-        event_id: RuntimeEventId,
-    ) -> Result<(), RuntimeError> {
+    pub fn acknowledge_event(&mut self, event_id: RuntimeEventId) -> Result<(), RuntimeError> {
         let event = self
             .events
             .get_mut(&event_id)
@@ -2134,10 +1991,7 @@ impl RuntimeState {
     /// Time is monotonic.
     ///
     /// No wall-clock source is consulted.
-    pub fn advance_to(
-        &mut self,
-        time: TimePoint,
-    ) -> Result<(), RuntimeError> {
+    pub fn advance_to(&mut self, time: TimePoint) -> Result<(), RuntimeError> {
         if time < self.now {
             return Err(RuntimeError::TimeWentBackward {
                 current: self.now,
@@ -2147,31 +2001,23 @@ impl RuntimeState {
 
         self.now = time;
 
-        let event_ids: Vec<RuntimeEventId> =
-            self.events.keys().copied().collect();
+        let event_ids: Vec<RuntimeEventId> = self.events.keys().copied().collect();
 
         for event_id in event_ids {
             let _ = self.refresh_event_readiness(event_id)?;
         }
 
-        let operation_ids: Vec<OperationId> =
-            self.operations.keys().copied().collect();
+        let operation_ids: Vec<OperationId> = self.operations.keys().copied().collect();
 
         for operation in operation_ids {
             let record = self
                 .operations
                 .get(&operation)
-                .ok_or(RuntimeError::UnknownOperation {
-                    operation,
-                })?;
+                .ok_or(RuntimeError::UnknownOperation { operation })?;
 
             if let Some(latest) = record.latest_start {
-                if self.now > latest
-                    && !record.state.is_terminal()
-                {
-                    if let Some(record) =
-                        self.operations.get_mut(&operation)
-                    {
+                if self.now > latest && !record.state.is_terminal() {
+                    if let Some(record) = self.operations.get_mut(&operation) {
                         record.expire()?;
                     }
 
@@ -2184,10 +2030,7 @@ impl RuntimeState {
     }
 
     /// Advances the runtime time by a checked duration.
-    pub fn advance_by(
-        &mut self,
-        duration: Duration,
-    ) -> Result<TimePoint, RuntimeError> {
+    pub fn advance_by(&mut self, duration: Duration) -> Result<TimePoint, RuntimeError> {
         let target = self
             .now
             .checked_add(duration)
@@ -2213,8 +2056,7 @@ impl RuntimeState {
     pub fn cancel(&mut self) {
         self.cancelled = true;
 
-        let operations: Vec<OperationId> =
-            self.operations.keys().copied().collect();
+        let operations: Vec<OperationId> = self.operations.keys().copied().collect();
 
         for operation in operations {
             if let Some(record) = self.operations.get_mut(&operation) {
@@ -2224,8 +2066,7 @@ impl RuntimeState {
             }
         }
 
-        let events: Vec<RuntimeEventId> =
-            self.events.keys().copied().collect();
+        let events: Vec<RuntimeEventId> = self.events.keys().copied().collect();
 
         for event in events {
             if let Some(record) = self.events.get_mut(&event) {
@@ -2247,8 +2088,7 @@ impl RuntimeState {
     pub fn invalidate(&mut self) {
         self.invalidated = true;
 
-        let operations: Vec<OperationId> =
-            self.operations.keys().copied().collect();
+        let operations: Vec<OperationId> = self.operations.keys().copied().collect();
 
         for operation in operations {
             if let Some(record) = self.operations.get_mut(&operation) {
@@ -2258,8 +2098,7 @@ impl RuntimeState {
             }
         }
 
-        let events: Vec<RuntimeEventId> =
-            self.events.keys().copied().collect();
+        let events: Vec<RuntimeEventId> = self.events.keys().copied().collect();
 
         for event in events {
             if let Some(record) = self.events.get_mut(&event) {
@@ -2277,9 +2116,7 @@ impl RuntimeState {
     ///
     /// Existing state remains available for diagnostics/recovery, but new
     /// events must belong to the new epoch.
-    pub fn advance_epoch(
-        &mut self,
-    ) -> Result<RuntimeEpochId, RuntimeError> {
+    pub fn advance_epoch(&mut self) -> Result<RuntimeEpochId, RuntimeError> {
         let next = self
             .next_epoch
             .checked_next()
@@ -2316,16 +2153,8 @@ impl RuntimeState {
                 .iter()
                 .map(|(id, event)| (*id, event.state))
                 .collect(),
-            ready_operations: self
-                .ready_operations
-                .iter()
-                .copied()
-                .collect(),
-            ready_events: self
-                .ready_events
-                .iter()
-                .copied()
-                .collect(),
+            ready_operations: self.ready_operations.iter().copied().collect(),
+            ready_events: self.ready_events.iter().copied().collect(),
         }
     }
 
@@ -2335,18 +2164,14 @@ impl RuntimeState {
     /// That is important for deterministic recovery and auditability.
     ///
     /// Returns the number of removed events.
-    pub fn compact_acknowledged_events(
-        &mut self,
-    ) -> usize {
+    pub fn compact_acknowledged_events(&mut self) -> usize {
         let mut removed = 0usize;
 
         while let Some(event_id) = self.acknowledged_events.pop_front() {
             if self
                 .events
                 .get(&event_id)
-                .is_some_and(|event| {
-                    event.state == RuntimeEventState::Acknowledged
-                })
+                .is_some_and(|event| event.state == RuntimeEventState::Acknowledged)
             {
                 self.events.remove(&event_id);
                 self.ready_events.remove(&event_id);
@@ -2396,11 +2221,12 @@ impl RuntimeState {
         }
 
         for operation in self.ready_operations.iter() {
-            let record = self.operations.get(operation).ok_or(
-                RuntimeError::UnknownOperation {
+            let record = self
+                .operations
+                .get(operation)
+                .ok_or(RuntimeError::UnknownOperation {
                     operation: *operation,
-                },
-            )?;
+                })?;
 
             if record.state != RuntimeOperationState::Eligible {
                 return Err(RuntimeError::ReadySetMismatch {
@@ -2416,9 +2242,7 @@ impl RuntimeState {
                 .ok_or(RuntimeError::UnknownEvent { event: *event })?;
 
             if record.state != RuntimeEventState::Ready {
-                return Err(RuntimeError::ReadyEventSetMismatch {
-                    event: *event,
-                });
+                return Err(RuntimeError::ReadyEventSetMismatch { event: *event });
             }
         }
 
@@ -2485,11 +2309,8 @@ impl RuntimeController {
     }
 
     /// Processes all currently ready events in deterministic order.
-    pub fn process_ready_events(
-        &mut self,
-    ) -> Result<Vec<OperationId>, RuntimeError> {
-        let events: Vec<RuntimeEventId> =
-            self.state.ready_events().collect();
+    pub fn process_ready_events(&mut self) -> Result<Vec<OperationId>, RuntimeError> {
+        let events: Vec<RuntimeEventId> = self.state.ready_events().collect();
 
         let mut operations = Vec::new();
 
@@ -2505,19 +2326,13 @@ impl RuntimeController {
     }
 
     /// Advances runtime time and processes events that became available.
-    pub fn advance_to(
-        &mut self,
-        time: TimePoint,
-    ) -> Result<Vec<OperationId>, RuntimeError> {
+    pub fn advance_to(&mut self, time: TimePoint) -> Result<Vec<OperationId>, RuntimeError> {
         self.state.advance_to(time)?;
         self.process_ready_events()
     }
 
     /// Advances runtime time by a checked duration.
-    pub fn advance_by(
-        &mut self,
-        duration: Duration,
-    ) -> Result<Vec<OperationId>, RuntimeError> {
+    pub fn advance_by(&mut self, duration: Duration) -> Result<Vec<OperationId>, RuntimeError> {
         self.state.advance_by(duration)?;
         self.process_ready_events()
     }
@@ -2533,9 +2348,7 @@ impl RuntimeController {
     }
 
     /// Begins a new runtime epoch.
-    pub fn advance_epoch(
-        &mut self,
-    ) -> Result<RuntimeEpochId, RuntimeError> {
+    pub fn advance_epoch(&mut self) -> Result<RuntimeEpochId, RuntimeError> {
         self.state.advance_epoch()
     }
 }
@@ -2721,10 +2534,7 @@ pub enum RuntimeError {
 }
 
 impl fmt::Display for RuntimeError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroEventId => {
                 write!(formatter, "runtime event identity must not be zero")
@@ -2759,18 +2569,11 @@ impl fmt::Display for RuntimeError {
             }
 
             Self::UnknownOperation { operation } => {
-                write!(
-                    formatter,
-                    "unknown runtime operation: {:?}",
-                    operation
-                )
+                write!(formatter, "unknown runtime operation: {:?}", operation)
             }
 
             Self::UnknownEventDependency { event } => {
-                write!(
-                    formatter,
-                    "unknown dependency for runtime event: {event}"
-                )
+                write!(formatter, "unknown dependency for runtime event: {event}")
             }
 
             Self::UnknownOperationDependency { operation } => {
@@ -2806,10 +2609,7 @@ impl fmt::Display for RuntimeError {
                 )
             }
 
-            Self::OperationNotEligible {
-                operation,
-                state,
-            } => {
+            Self::OperationNotEligible { operation, state } => {
                 write!(
                     formatter,
                     "runtime operation {:?} is not eligible: {state:?}",
@@ -2837,17 +2637,10 @@ impl fmt::Display for RuntimeError {
             }
 
             Self::InvalidOperationWindow { operation } => {
-                write!(
-                    formatter,
-                    "invalid runtime time window for {:?}",
-                    operation
-                )
+                write!(formatter, "invalid runtime time window for {:?}", operation)
             }
 
-            Self::TimeWentBackward {
-                current,
-                requested,
-            } => {
+            Self::TimeWentBackward { current, requested } => {
                 write!(
                     formatter,
                     "runtime time cannot move backwards: \
@@ -2891,10 +2684,7 @@ impl fmt::Display for RuntimeError {
             }
 
             Self::ReadyEventSetMismatch { event } => {
-                write!(
-                    formatter,
-                    "runtime ready-event set mismatch for {event}"
-                )
+                write!(formatter, "runtime ready-event set mismatch for {event}")
             }
 
             Self::EmptyLabel => {
@@ -2956,8 +2746,7 @@ mod tests {
 
         let id = operation(1);
 
-        let record =
-            RuntimeOperation::new(id, state.epoch(), TimePoint::ZERO);
+        let record = RuntimeOperation::new(id, state.epoch(), TimePoint::ZERO);
 
         state
             .register_operation(record)
@@ -2968,10 +2757,7 @@ mod tests {
             Some(RuntimeOperationState::Eligible)
         );
 
-        assert_eq!(
-            state.ready_operations().collect::<Vec<_>>(),
-            vec![id]
-        );
+        assert_eq!(state.ready_operations().collect::<Vec<_>>(), vec![id]);
     }
 
     #[test]
@@ -2980,8 +2766,7 @@ mod tests {
 
         let id = operation(1);
 
-        let mut record =
-            RuntimeOperation::new(id, state.epoch(), TimePoint::ZERO);
+        let mut record = RuntimeOperation::new(id, state.epoch(), TimePoint::ZERO);
 
         let signal = ClassicalSignalId::new(1);
 
@@ -3006,8 +2791,7 @@ mod tests {
             )
             .expect("event");
 
-        let newly_ready =
-            state.apply_event(event).expect("apply event");
+        let newly_ready = state.apply_event(event).expect("apply event");
 
         assert_eq!(newly_ready, vec![id]);
         assert_eq!(
@@ -3023,20 +2807,12 @@ mod tests {
         let id = operation(1);
 
         state
-            .register_operation(RuntimeOperation::new(
-                id,
-                state.epoch(),
-                TimePoint::ZERO,
-            ))
+            .register_operation(RuntimeOperation::new(id, state.epoch(), TimePoint::ZERO))
             .expect("registration");
 
-        state
-            .release_operation(id)
-            .expect("release");
+        state.release_operation(id).expect("release");
 
-        state
-            .start_operation(id)
-            .expect("start");
+        state.start_operation(id).expect("start");
 
         state
             .complete_operation(id, TimePoint::new(10))
@@ -3052,17 +2828,11 @@ mod tests {
     fn time_cannot_move_backwards() {
         let mut state = RuntimeState::new();
 
-        state
-            .advance_to(TimePoint::new(10))
-            .expect("advance");
+        state.advance_to(TimePoint::new(10)).expect("advance");
 
-        let result =
-            state.advance_to(TimePoint::new(9));
+        let result = state.advance_to(TimePoint::new(9));
 
-        assert!(matches!(
-            result,
-            Err(RuntimeError::TimeWentBackward { .. })
-        ));
+        assert!(matches!(result, Err(RuntimeError::TimeWentBackward { .. })));
     }
 
     #[test]
@@ -3082,9 +2852,7 @@ mod tests {
             Some(RuntimeEventState::Pending)
         );
 
-        state
-            .advance_to(TimePoint::new(10))
-            .expect("advance");
+        state.advance_to(TimePoint::new(10)).expect("advance");
 
         assert_eq!(
             state.event(event).map(RuntimeEvent::state),
@@ -3100,11 +2868,7 @@ mod tests {
         let second = operation(1);
 
         state
-            .register_operation(RuntimeOperation::new(
-                first,
-                state.epoch(),
-                TimePoint::ZERO,
-            ))
+            .register_operation(RuntimeOperation::new(first, state.epoch(), TimePoint::ZERO))
             .expect("first");
 
         state
@@ -3117,10 +2881,7 @@ mod tests {
 
         let snapshot = state.snapshot();
 
-        assert_eq!(
-            snapshot.ready_operations(),
-            &[second, first]
-        );
+        assert_eq!(snapshot.ready_operations(), &[second, first]);
     }
 
     #[test]
@@ -3130,17 +2891,10 @@ mod tests {
         let id = operation(1);
 
         state
-            .register_operation(RuntimeOperation::new(
-                id,
-                state.epoch(),
-                TimePoint::ZERO,
-            ))
+            .register_operation(RuntimeOperation::new(id, state.epoch(), TimePoint::ZERO))
             .expect("registration");
 
-        assert_eq!(
-            state.ready_operations().collect::<Vec<_>>(),
-            vec![id]
-        );
+        assert_eq!(state.ready_operations().collect::<Vec<_>>(), vec![id]);
 
         state.cancel();
 
@@ -3163,11 +2917,7 @@ mod tests {
         let id = operation(1);
 
         state
-            .register_operation(RuntimeOperation::new(
-                id,
-                state.epoch(),
-                TimePoint::ZERO,
-            ))
+            .register_operation(RuntimeOperation::new(id, state.epoch(), TimePoint::ZERO))
             .expect("registration");
 
         state.validate().expect("valid runtime state");

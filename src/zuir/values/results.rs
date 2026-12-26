@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! # ZUIR value results
@@ -73,12 +72,7 @@ impl<V, O, T> ResultDefinition<V, O, T> {
     ///
     /// This constructor records the supplied facts. Structural consistency
     /// is enforced when the definition is inserted into a result collection.
-    pub const fn new(
-        value_id: V,
-        defining_operation: O,
-        type_id: T,
-        index: ResultIndex,
-    ) -> Self {
+    pub const fn new(value_id: V, defining_operation: O, type_id: T, index: ResultIndex) -> Self {
         Self {
             value_id,
             defining_operation,
@@ -140,10 +134,7 @@ impl fmt::Display for ResultCollectionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DefiningOperationMismatch => {
-                write!(
-                    f,
-                    "result definition belongs to a different operation"
-                )
+                write!(f, "result definition belongs to a different operation")
             }
             Self::UnexpectedResultIndex { expected, actual } => {
                 write!(
@@ -246,8 +237,7 @@ where
         self.definitions.reserve(1);
 
         // `expected` is the position the definition must occupy.
-        self.by_value
-            .insert(definition.value_id.clone(), expected);
+        self.by_value.insert(definition.value_id.clone(), expected);
         self.definitions.push(definition);
 
         Ok(())
@@ -260,17 +250,12 @@ where
     }
 
     /// Look up a result by its operation-local position.
-    pub fn get_by_index(
-        &self,
-        index: ResultIndex,
-    ) -> Option<&ResultDefinition<V, O, T>> {
+    pub fn get_by_index(&self, index: ResultIndex) -> Option<&ResultDefinition<V, O, T>> {
         self.definitions.get(index)
     }
 
     /// Iterate over results in their canonical operation-local order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &ResultDefinition<V, O, T>> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &ResultDefinition<V, O, T>> {
         self.definitions.iter()
     }
 
@@ -370,11 +355,11 @@ mod tests {
         results.insert(result(11, 7, 101, 1)).unwrap();
 
         assert_eq!(results.len(), 2);
-        assert_eq!(results.get_by_index(1).unwrap().value_id(), &TestValueId(11));
         assert_eq!(
-            results.get_by_value(&TestValueId(10)).unwrap().index(),
-            0
+            results.get_by_index(1).unwrap().value_id(),
+            &TestValueId(11)
         );
+        assert_eq!(results.get_by_value(&TestValueId(10)).unwrap().index(), 0);
         assert!(results.validate().is_ok());
     }
 
@@ -384,10 +369,7 @@ mod tests {
 
         let error = results.insert(result(10, 8, 100, 0)).unwrap_err();
 
-        assert_eq!(
-            error,
-            ResultCollectionError::DefiningOperationMismatch
-        );
+        assert_eq!(error, ResultCollectionError::DefiningOperationMismatch);
         assert!(results.is_empty());
     }
 

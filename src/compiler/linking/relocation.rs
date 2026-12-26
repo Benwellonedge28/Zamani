@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -80,10 +79,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::compiler::linking::symbols::{
-    LinkUnitId,
-    SymbolDefinition,
-    SymbolIndex,
-    SymbolLinkError,
+    LinkUnitId, SymbolDefinition, SymbolIndex, SymbolLinkError,
 };
 
 use crate::zuir::values::symbols::SymbolRef;
@@ -150,9 +146,7 @@ impl RelocationSectionId {
         let value = value.into();
 
         if value.trim().is_empty() {
-            return Err(RelocationError::EmptyIdentifier {
-                field: "section",
-            });
+            return Err(RelocationError::EmptyIdentifier { field: "section" });
         }
 
         Ok(Self(value))
@@ -247,9 +241,7 @@ impl RelocationField {
         overflow: RelocationOverflowPolicy,
     ) -> RelocationResult<Self> {
         if bit_width == 0 || bit_width > 128 {
-            return Err(RelocationError::InvalidFieldWidth {
-                width: bit_width,
-            });
+            return Err(RelocationError::InvalidFieldWidth { width: bit_width });
         }
 
         let end = u16::from(bit_offset)
@@ -275,9 +267,7 @@ impl RelocationField {
 
     /// Number of bytes required to store this field.
     pub fn storage_bytes(self) -> usize {
-        usize::from(
-            (u16::from(self.bit_offset) + u16::from(self.bit_width)).div_ceil(8),
-        )
+        usize::from((u16::from(self.bit_offset) + u16::from(self.bit_width)).div_ceil(8))
     }
 
     /// Return the exclusive ending byte offset.
@@ -421,9 +411,7 @@ impl Relocation {
         }
 
         if self.section.as_str().trim().is_empty() {
-            return Err(RelocationError::EmptyIdentifier {
-                field: "section",
-            });
+            return Err(RelocationError::EmptyIdentifier { field: "section" });
         }
 
         RelocationField::new(
@@ -453,23 +441,13 @@ impl Relocation {
 /// canonical symbol reference.
 pub trait RelocationAddressProvider {
     /// Return the final address of a resolved symbol.
-    fn symbol_address(
-        &self,
-        definition: &SymbolDefinition,
-    ) -> RelocationResult<u128>;
+    fn symbol_address(&self, definition: &SymbolDefinition) -> RelocationResult<u128>;
 
     /// Return the final address of the relocation place.
-    fn place_address(
-        &self,
-        section: &RelocationSectionId,
-        offset: u128,
-    ) -> RelocationResult<u128>;
+    fn place_address(&self, section: &RelocationSectionId, offset: u128) -> RelocationResult<u128>;
 
     /// Return the base address of a section.
-    fn section_base(
-        &self,
-        section: &RelocationSectionId,
-    ) -> RelocationResult<u128>;
+    fn section_base(&self, section: &RelocationSectionId) -> RelocationResult<u128>;
 
     /// Return the linked image base.
     fn image_base(&self) -> RelocationResult<u128>;
@@ -478,30 +456,21 @@ pub trait RelocationAddressProvider {
     ///
     /// The default implementation reports that the provider does not
     /// support this relocation requirement.
-    fn got_entry_address(
-        &self,
-        _definition: &SymbolDefinition,
-    ) -> RelocationResult<u128> {
+    fn got_entry_address(&self, _definition: &SymbolDefinition) -> RelocationResult<u128> {
         Err(RelocationError::AddressServiceUnavailable {
             service: "GOT entry",
         })
     }
 
     /// Return the PLT entry address for a symbol.
-    fn plt_entry_address(
-        &self,
-        _definition: &SymbolDefinition,
-    ) -> RelocationResult<u128> {
+    fn plt_entry_address(&self, _definition: &SymbolDefinition) -> RelocationResult<u128> {
         Err(RelocationError::AddressServiceUnavailable {
             service: "PLT entry",
         })
     }
 
     /// Return the TLS offset for a symbol.
-    fn tls_offset(
-        &self,
-        _definition: &SymbolDefinition,
-    ) -> RelocationResult<u128> {
+    fn tls_offset(&self, _definition: &SymbolDefinition) -> RelocationResult<u128> {
         Err(RelocationError::AddressServiceUnavailable {
             service: "TLS offset",
         })
@@ -528,10 +497,7 @@ impl WideSigned {
         }
     }
 
-    fn add_signed(
-        self,
-        value: i128,
-    ) -> RelocationResult<Self> {
+    fn add_signed(self, value: i128) -> RelocationResult<Self> {
         if value >= 0 {
             self.add_unsigned(value as u128)
         } else {
@@ -539,10 +505,7 @@ impl WideSigned {
         }
     }
 
-    fn add_unsigned(
-        self,
-        value: u128,
-    ) -> RelocationResult<Self> {
+    fn add_unsigned(self, value: u128) -> RelocationResult<Self> {
         if value == 0 {
             return Ok(self);
         }
@@ -570,10 +533,7 @@ impl WideSigned {
         }
     }
 
-    fn subtract_unsigned(
-        self,
-        value: u128,
-    ) -> RelocationResult<Self> {
+    fn subtract_unsigned(self, value: u128) -> RelocationResult<Self> {
         if value == 0 {
             return Ok(self);
         }
@@ -609,37 +569,25 @@ fn calculate(
         RelocationExpression::Absolute
         | RelocationExpression::PcRelative
         | RelocationExpression::SectionRelative
-        | RelocationExpression::ImageRelative => {
-            provider.symbol_address(definition)?
-        }
+        | RelocationExpression::ImageRelative => provider.symbol_address(definition)?,
 
-        RelocationExpression::GotRelative => {
-            provider.got_entry_address(definition)?
-        }
+        RelocationExpression::GotRelative => provider.got_entry_address(definition)?,
 
-        RelocationExpression::PltRelative => {
-            provider.plt_entry_address(definition)?
-        }
+        RelocationExpression::PltRelative => provider.plt_entry_address(definition)?,
 
-        RelocationExpression::TlsRelative => {
-            provider.tls_offset(definition)?
-        }
+        RelocationExpression::TlsRelative => provider.tls_offset(definition)?,
     };
 
-    let mut value = WideSigned::from_unsigned(symbol_address)
-        .add_signed(relocation.addend)?;
+    let mut value = WideSigned::from_unsigned(symbol_address).add_signed(relocation.addend)?;
 
     match relocation.expression {
-        RelocationExpression::Absolute
-        | RelocationExpression::TlsRelative => {}
+        RelocationExpression::Absolute | RelocationExpression::TlsRelative => {}
 
         RelocationExpression::PcRelative
         | RelocationExpression::GotRelative
         | RelocationExpression::PltRelative => {
-            let place = provider.place_address(
-                &relocation.section,
-                relocation.field.byte_offset,
-            )?;
+            let place =
+                provider.place_address(&relocation.section, relocation.field.byte_offset)?;
 
             value = value.subtract_unsigned(place)?;
         }
@@ -670,10 +618,7 @@ fn bit_mask(width: u8) -> u128 {
     }
 }
 
-fn encode_value(
-    value: WideSigned,
-    field: RelocationField,
-) -> RelocationResult<u128> {
+fn encode_value(value: WideSigned, field: RelocationField) -> RelocationResult<u128> {
     let width = field.bit_width;
     let mask = bit_mask(width);
 
@@ -726,10 +671,7 @@ fn encode_value(
     Ok(encoded & mask)
 }
 
-fn read_storage(
-    bytes: &[u8],
-    order: RelocationByteOrder,
-) -> u128 {
+fn read_storage(bytes: &[u8], order: RelocationByteOrder) -> u128 {
     let mut value = 0u128;
 
     match order {
@@ -749,11 +691,7 @@ fn read_storage(
     value
 }
 
-fn write_storage(
-    value: u128,
-    bytes: &mut [u8],
-    order: RelocationByteOrder,
-) {
+fn write_storage(value: u128, bytes: &mut [u8], order: RelocationByteOrder) {
     match order {
         RelocationByteOrder::LittleEndian => {
             for (index, byte) in bytes.iter_mut().enumerate() {
@@ -777,8 +715,8 @@ fn patch_field(
     field: RelocationField,
     encoded_value: u128,
 ) -> RelocationResult<()> {
-    let start = usize::try_from(field.byte_offset)
-        .map_err(|_| RelocationError::OffsetNotRepresentable)?;
+    let start =
+        usize::try_from(field.byte_offset).map_err(|_| RelocationError::OffsetNotRepresentable)?;
 
     let length = field.storage_bytes();
 
@@ -849,12 +787,7 @@ pub fn apply_relocations(
     let mut staged = section_payload.clone();
 
     for relocation in relocations {
-        apply_relocation(
-            relocation,
-            symbols,
-            provider,
-            &mut staged,
-        )?;
+        apply_relocation(relocation, symbols, provider, &mut staged)?;
     }
 
     *section_payload = staged;
@@ -953,9 +886,7 @@ impl fmt::Display for RelocationError {
                 )
             }
 
-            Self::ArithmeticOverflow => {
-                f.write_str("relocation arithmetic overflow")
-            }
+            Self::ArithmeticOverflow => f.write_str("relocation arithmetic overflow"),
 
             Self::ValueOutOfRange {
                 width,
@@ -970,9 +901,7 @@ impl fmt::Display for RelocationError {
             }
 
             Self::OffsetNotRepresentable => {
-                f.write_str(
-                    "relocation offset cannot be represented as a host index",
-                )
+                f.write_str("relocation offset cannot be represented as a host index")
             }
 
             Self::FieldOutsideSection {
@@ -1015,10 +944,7 @@ impl Error for RelocationError {
 mod tests {
     use super::*;
 
-    fn field(
-        width: u8,
-        signedness: RelocationSignedness,
-    ) -> RelocationField {
+    fn field(width: u8, signedness: RelocationSignedness) -> RelocationField {
         RelocationField::new(
             0,
             width,
@@ -1142,10 +1068,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(
-            encode_value(
-                WideSigned::from_unsigned(0x1234),
-                field,
-            ),
+            encode_value(WideSigned::from_unsigned(0x1234), field,),
             Ok(0x34),
         );
     }
@@ -1202,9 +1125,7 @@ mod tests {
 
     #[test]
     fn signed_magnitude_can_represent_negative_pc_relative_values() {
-        let result = WideSigned::from_unsigned(10)
-            .subtract_unsigned(20)
-            .unwrap();
+        let result = WideSigned::from_unsigned(10).subtract_unsigned(20).unwrap();
 
         assert!(result.negative);
         assert_eq!(result.magnitude, 10);
@@ -1212,9 +1133,7 @@ mod tests {
 
     #[test]
     fn add_signed_handles_i128_minimum() {
-        let result = WideSigned::from_unsigned(0)
-            .add_signed(i128::MIN)
-            .unwrap();
+        let result = WideSigned::from_unsigned(0).add_signed(i128::MIN).unwrap();
 
         assert!(result.negative);
         assert_eq!(result.magnitude, i128::MIN.unsigned_abs());
@@ -1275,15 +1194,9 @@ mod tests {
 
     #[test]
     fn validates_open_ended_relocation_kind_ids() {
-        let kind = RelocationKindId::new(
-            "future.vendor.architecture.relocation",
-        )
-        .unwrap();
+        let kind = RelocationKindId::new("future.vendor.architecture.relocation").unwrap();
 
-        assert_eq!(
-            kind.as_str(),
-            "future.vendor.architecture.relocation"
-        );
+        assert_eq!(kind.as_str(), "future.vendor.architecture.relocation");
     }
 
     #[test]
@@ -1299,25 +1212,15 @@ mod tests {
         struct MinimalProvider;
 
         impl RelocationAddressProvider for MinimalProvider {
-            fn symbol_address(
-                &self,
-                _: &SymbolDefinition,
-            ) -> RelocationResult<u128> {
+            fn symbol_address(&self, _: &SymbolDefinition) -> RelocationResult<u128> {
                 Ok(0)
             }
 
-            fn place_address(
-                &self,
-                _: &RelocationSectionId,
-                _: u128,
-            ) -> RelocationResult<u128> {
+            fn place_address(&self, _: &RelocationSectionId, _: u128) -> RelocationResult<u128> {
                 Ok(0)
             }
 
-            fn section_base(
-                &self,
-                _: &RelocationSectionId,
-            ) -> RelocationResult<u128> {
+            fn section_base(&self, _: &RelocationSectionId) -> RelocationResult<u128> {
                 Ok(0)
             }
 

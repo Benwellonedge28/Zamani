@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -282,9 +281,7 @@ impl<V> SemanticCache<V> {
     pub fn contains_valid(&self, node: NodeId) -> bool {
         self.entries
             .get(&node)
-            .is_some_and(|entry| {
-                entry.state == CacheState::Valid && entry.value.is_some()
-            })
+            .is_some_and(|entry| entry.state == CacheState::Valid && entry.value.is_some())
     }
 
     /// Current state of a tracked entry, or `None` if the node is untracked.
@@ -329,11 +326,7 @@ impl<V> SemanticCache<V> {
     ///
     /// Returns the previous retained value, if any. A successful operation
     /// advances the cache revision.
-    pub fn insert_valid(
-        &mut self,
-        node: NodeId,
-        value: V,
-    ) -> Result<Option<V>, CacheError> {
+    pub fn insert_valid(&mut self, node: NodeId, value: V) -> Result<Option<V>, CacheError> {
         let next_revision = self.next_revision()?;
 
         let previous = self.entries.insert(
@@ -386,12 +379,10 @@ impl<V> SemanticCache<V> {
         let mut retained_values = 0usize;
 
         for node in affected {
-            let entry = self.entries.entry(*node).or_insert_with(|| {
-                CacheEntry {
-                    value: None,
-                    state: CacheState::Invalidated,
-                    revision: next_revision,
-                }
+            let entry = self.entries.entry(*node).or_insert_with(|| CacheEntry {
+                value: None,
+                state: CacheState::Invalidated,
+                revision: next_revision,
             });
 
             if entry.value.is_some() {
@@ -422,10 +413,7 @@ impl<V> SemanticCache<V> {
     /// A valid entry must first be invalidated, and a currently computing
     /// entry cannot be started a second time. On success the old value, if
     /// present, remains available only through `get_stale`.
-    pub fn begin_recompute(
-        &mut self,
-        node: NodeId,
-    ) -> Result<(), CacheError> {
+    pub fn begin_recompute(&mut self, node: NodeId) -> Result<(), CacheError> {
         let current = self.state(node);
 
         match current {
@@ -458,11 +446,7 @@ impl<V> SemanticCache<V> {
     ///
     /// The entry must be in `Computing` state. Publication advances the
     /// revision and makes the new value available through `get`.
-    pub fn publish(
-        &mut self,
-        node: NodeId,
-        value: V,
-    ) -> Result<(), CacheError> {
+    pub fn publish(&mut self, node: NodeId, value: V) -> Result<(), CacheError> {
         if self.state(node) != Some(CacheState::Computing) {
             return Err(CacheError::InvalidTransition {
                 node,
@@ -516,10 +500,7 @@ impl<V> SemanticCache<V> {
     /// Removal of a tracked entry advances the revision. The caller is
     /// responsible for ensuring that dependent facts have already been
     /// invalidated or recomputed through the dependency coordinator.
-    pub fn remove(
-        &mut self,
-        node: NodeId,
-    ) -> Result<Option<V>, CacheError> {
+    pub fn remove(&mut self, node: NodeId) -> Result<Option<V>, CacheError> {
         if !self.entries.contains_key(&node) {
             return Ok(None);
         }
@@ -593,9 +574,7 @@ mod tests {
     fn valid_values_can_be_read() {
         let mut cache = SemanticCache::new();
 
-        cache
-            .insert_valid(id(1), String::from("integer"))
-            .unwrap();
+        cache.insert_valid(id(1), String::from("integer")).unwrap();
 
         assert_eq!(cache.get(id(1)).map(String::as_str), Some("integer"));
         assert!(cache.contains_valid(id(1)));
@@ -610,8 +589,12 @@ mod tests {
         graph.add_dependency(id(2), id(1)).unwrap();
 
         let mut cache = SemanticCache::new();
-        cache.insert_valid(id(1), String::from("old prerequisite")).unwrap();
-        cache.insert_valid(id(2), String::from("old dependent")).unwrap();
+        cache
+            .insert_valid(id(1), String::from("old prerequisite"))
+            .unwrap();
+        cache
+            .insert_valid(id(2), String::from("old dependent"))
+            .unwrap();
 
         let plan = plan_for(&graph, [id(1)]);
         let report = cache.apply_invalidation(&plan).unwrap();
@@ -721,10 +704,7 @@ mod tests {
 
         assert_eq!(cache.state(id(1)), Some(CacheState::Failed));
         assert_eq!(cache.get(id(1)), None);
-        assert_eq!(
-            cache.get_stale(id(1)).map(String::as_str),
-            Some("previous")
-        );
+        assert_eq!(cache.get_stale(id(1)).map(String::as_str), Some("previous"));
     }
 
     #[test]
@@ -737,10 +717,7 @@ mod tests {
         cache.begin_recompute(id(1)).unwrap();
         cache.publish(id(1), String::from("recovered")).unwrap();
 
-        assert_eq!(
-            cache.get(id(1)).map(String::as_str),
-            Some("recovered")
-        );
+        assert_eq!(cache.get(id(1)).map(String::as_str), Some("recovered"));
     }
 
     #[test]
@@ -833,9 +810,6 @@ mod tests {
         cache.insert_valid(id(2), String::from("two")).unwrap();
         cache.insert_valid(id(5), String::from("five")).unwrap();
 
-        assert_eq!(
-            cache.nodes().collect::<Vec<_>>(),
-            vec![id(2), id(5), id(9)]
-        );
+        assert_eq!(cache.nodes().collect::<Vec<_>>(), vec![id(2), id(5), id(9)]);
     }
 }

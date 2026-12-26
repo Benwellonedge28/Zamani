@@ -254,7 +254,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // General / validation
     // -------------------------------------------------------------------------
-
     /// Generic invalid argument.
     InvalidArgument = 1,
 
@@ -282,7 +281,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Detection
     // -------------------------------------------------------------------------
-
     /// Fault/anomaly detection failed.
     DetectionFailed = 20,
 
@@ -304,7 +302,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Diagnosis
     // -------------------------------------------------------------------------
-
     /// Diagnosis failed.
     DiagnosisFailed = 30,
 
@@ -320,7 +317,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Policy
     // -------------------------------------------------------------------------
-
     /// Policy rejected the requested operation.
     PolicyRejected = 40,
 
@@ -339,7 +335,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Planning
     // -------------------------------------------------------------------------
-
     /// Recovery planning failed.
     PlanningFailed = 50,
 
@@ -358,7 +353,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Adaptation
     // -------------------------------------------------------------------------
-
     /// Generic adaptation failure.
     AdaptationFailed = 60,
 
@@ -389,7 +383,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Recovery
     // -------------------------------------------------------------------------
-
     /// Generic recovery failure.
     RecoveryFailed = 70,
 
@@ -423,7 +416,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Mitigation
     // -------------------------------------------------------------------------
-
     /// Generic error-mitigation failure.
     MitigationFailed = 80,
 
@@ -442,7 +434,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Verification
     // -------------------------------------------------------------------------
-
     /// Verification failed.
     VerificationFailed = 90,
 
@@ -464,7 +455,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Resource / capability
     // -------------------------------------------------------------------------
-
     /// Required resource is unavailable.
     ResourceUnavailable = 100,
 
@@ -486,7 +476,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Hardware / backend
     // -------------------------------------------------------------------------
-
     /// Hardware reported a failure.
     HardwareFailure = 110,
 
@@ -517,7 +506,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // QEC / quantum fault semantics
     // -------------------------------------------------------------------------
-
     /// QEC integration failed.
     QecFailure = 120,
 
@@ -542,7 +530,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Checkpoint / persistence
     // -------------------------------------------------------------------------
-
     /// Checkpoint operation failed.
     CheckpointFailed = 130,
 
@@ -567,7 +554,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // State / concurrency
     // -------------------------------------------------------------------------
-
     /// Resilience state is inconsistent.
     StateInconsistent = 140,
 
@@ -589,7 +575,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Serialization / compatibility
     // -------------------------------------------------------------------------
-
     /// Serialization failed.
     SerializationFailed = 150,
 
@@ -608,7 +593,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Security / integrity
     // -------------------------------------------------------------------------
-
     /// Authentication failed.
     AuthenticationFailed = 160,
 
@@ -627,7 +611,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Time / execution
     // -------------------------------------------------------------------------
-
     /// Generic timeout.
     Timeout = 170,
 
@@ -643,7 +626,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Extensibility
     // -------------------------------------------------------------------------
-
     /// A registered resilience component failed.
     ComponentFailure = 180,
 
@@ -656,7 +638,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Generic fallback
     // -------------------------------------------------------------------------
-
     /// Internal resilience failure.
     InternalError = 190,
 
@@ -931,14 +912,13 @@ impl ResilienceErrorCode {
             | Self::UntrustedObservation
             | Self::SecurityPolicyRejected => ResilienceErrorCategory::Security,
 
-            Self::Timeout
-            | Self::DeadlineExceeded
-            | Self::Cancelled
-            | Self::Interrupted => ResilienceErrorCategory::Execution,
+            Self::Timeout | Self::DeadlineExceeded | Self::Cancelled | Self::Interrupted => {
+                ResilienceErrorCategory::Execution
+            }
 
-            Self::ComponentFailure
-            | Self::ComponentUnavailable
-            | Self::ComponentIncompatible => ResilienceErrorCategory::Component,
+            Self::ComponentFailure | Self::ComponentUnavailable | Self::ComponentIncompatible => {
+                ResilienceErrorCategory::Component
+            }
 
             Self::InternalError | Self::Unknown => ResilienceErrorCategory::Internal,
         }
@@ -1435,12 +1415,7 @@ impl fmt::Debug for ResilienceError {
 
 impl fmt::Display for ResilienceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "[{}] {}",
-            self.code.as_str(),
-            self.message
-        )?;
+        write!(formatter, "[{}] {}", self.code.as_str(), self.message)?;
 
         if let Some(operation) = &self.operation {
             write!(formatter, " operation={operation}")?;
@@ -1689,10 +1664,7 @@ impl ResilienceError {
     /// Returns whether this error is classified as retryable.
     #[must_use]
     pub const fn is_retryable(&self) -> bool {
-        matches!(
-            self.retryability,
-            Retryability::ConditionallyRetryable
-        )
+        matches!(self.retryability, Retryability::ConditionallyRetryable)
     }
 
     /// Returns whether automatic recovery may be considered.
@@ -1877,10 +1849,7 @@ impl From<Box<dyn StdError + Send + Sync + 'static>> for ResilienceError {
 }
 
 impl ResilienceError {
-    fn with_source_box(
-        mut self,
-        source: Box<dyn StdError + Send + Sync + 'static>,
-    ) -> Self {
+    fn with_source_box(mut self, source: Box<dyn StdError + Send + Sync + 'static>) -> Self {
         self.source = Some(Arc::from(source));
         self
     }
@@ -2182,10 +2151,7 @@ mod tests {
         assert_eq!(logical.physical_qubit(), None);
 
         assert_eq!(physical.logical_qubit(), None);
-        assert_eq!(
-            physical.physical_qubit(),
-            Some(PhysicalQubitId::new(7))
-        );
+        assert_eq!(physical.physical_qubit(), Some(PhysicalQubitId::new(7)));
     }
 
     #[test]
@@ -2205,9 +2171,7 @@ mod tests {
 
         assert_eq!(error.context_value("incident"), Some("incident-001"));
 
-        let values = error
-            .context_values("attempt")
-            .collect::<Vec<_>>();
+        let values = error.context_values("attempt").collect::<Vec<_>>();
 
         assert_eq!(values, vec!["1"]);
     }
@@ -2225,8 +2189,8 @@ mod tests {
 
         impl StdError for SecretError {}
 
-        let error = ResilienceError::backend_failure("backend operation failed")
-            .with_source(SecretError);
+        let error =
+            ResilienceError::backend_failure("backend operation failed").with_source(SecretError);
 
         let rendered = error.to_string();
 
@@ -2242,28 +2206,18 @@ mod tests {
             "the recovered result did not satisfy semantic verification",
         );
 
-        assert_eq!(
-            error.retryability(),
-            Retryability::NotRetryable
-        );
-        assert_eq!(
-            error.recoverability(),
-            Recoverability::NonRecoverable
-        );
+        assert_eq!(error.retryability(), Retryability::NotRetryable);
+        assert_eq!(error.recoverability(), Recoverability::NonRecoverable);
         assert!(error.is_critical());
         assert!(error.blocks_result_acceptance());
     }
 
     #[test]
     fn backend_unavailability_is_conditionally_retryable() {
-        let error = ResilienceError::backend_unavailable(
-            "execution target is temporarily unavailable",
-        );
+        let error =
+            ResilienceError::backend_unavailable("execution target is temporarily unavailable");
 
-        assert_eq!(
-            error.retryability(),
-            Retryability::ConditionallyRetryable
-        );
+        assert_eq!(error.retryability(), Retryability::ConditionallyRetryable);
         assert!(error.is_retryable());
     }
 

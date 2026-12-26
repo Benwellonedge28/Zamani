@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -117,12 +116,12 @@
 //! modules. A concrete adapter is required before this planner can rewrite IR.
 
 use core::fmt;
-use std::error::Error;
 use std::collections::BTreeSet;
+use std::error::Error;
 
 use super::legality::{
-    assess_legality, LegalityError, LegalityEvidence, LegalityProperty,
-    LegalityReport, LegalityStatus, ProofEvidence, TransformationContract,
+    assess_legality, LegalityError, LegalityEvidence, LegalityProperty, LegalityReport,
+    LegalityStatus, ProofEvidence, TransformationContract,
 };
 use super::passes::PassId;
 
@@ -280,10 +279,7 @@ impl ParallelizationTargetProfile {
     ///
     /// A preferred model is selected only when it is supported and appears
     /// in the policy's preference order.
-    pub fn set_preferred_model(
-        &mut self,
-        model: Option<ParallelExecutionModel>,
-    ) {
+    pub fn set_preferred_model(&mut self, model: Option<ParallelExecutionModel>) {
         self.preferred_model = model;
     }
 
@@ -407,11 +403,7 @@ impl ParallelizationCandidate {
     /// This method records a claim; it does not verify the analysis or prove
     /// the property. Evidence producers must bind the evidence to the current
     /// IR revision, candidate, semantic context, and configuration.
-    pub fn record_evidence(
-        &mut self,
-        property: LegalityProperty,
-        evidence: ProofEvidence,
-    ) {
+    pub fn record_evidence(&mut self, property: LegalityProperty, evidence: ProofEvidence) {
         self.evidence.record(property, evidence);
     }
 
@@ -510,10 +502,7 @@ pub fn plan_parallelization(
         .model_preference()
         .iter()
         .copied()
-        .find(|model| {
-            target.supports_model(*model)
-                && Some(*model) == preferred
-        })
+        .find(|model| target.supports_model(*model) && Some(*model) == preferred)
         .or_else(|| {
             policy
                 .model_preference()
@@ -523,14 +512,12 @@ pub fn plan_parallelization(
         });
 
     match selected {
-        Some(model) => Ok(ParallelizationDecision::Planned(
-            ParallelizationPlan {
-                candidate_id: candidate.id.clone(),
-                kind: candidate.kind,
-                model,
-                pass_id: candidate.contract.pass_id().clone(),
-            },
-        )),
+        Some(model) => Ok(ParallelizationDecision::Planned(ParallelizationPlan {
+            candidate_id: candidate.id.clone(),
+            kind: candidate.kind,
+            model,
+            pass_id: candidate.contract.pass_id().clone(),
+        })),
         None if policy.requires_parallelization() => {
             Ok(ParallelizationDecision::PolicyNotSatisfied)
         }
@@ -589,9 +576,7 @@ impl ParallelizationOutcome {
     /// Creates an outcome describing a committed change.
     ///
     /// A committed change must report at least one changed operation.
-    pub fn changed(
-        changed_operations: u64,
-    ) -> ParallelizationResult<Self> {
+    pub fn changed(changed_operations: u64) -> ParallelizationResult<Self> {
         if changed_operations == 0 {
             return Err(ParallelizationError::InconsistentOutcome {
                 changed: true,
@@ -687,8 +672,7 @@ mod tests {
     use super::*;
 
     fn pass_id() -> PassId {
-        PassId::new("classical.parallelization")
-            .expect("test pass identifier must be valid")
+        PassId::new("classical.parallelization").expect("test pass identifier must be valid")
     }
 
     fn candidate(kind: ParallelizationKind) -> ParallelizationCandidate {
@@ -696,17 +680,13 @@ mod tests {
             .expect("test candidate must be valid")
     }
 
-    fn legal_candidate(
-        kind: ParallelizationKind,
-    ) -> ParallelizationCandidate {
+    fn legal_candidate(kind: ParallelizationKind) -> ParallelizationCandidate {
         let mut candidate = candidate(kind);
 
         for property in candidate.contract().obligations() {
             candidate.record_evidence(
                 property.clone(),
-                ProofEvidence::proven(
-                    "established by the test's trusted analysis fixture",
-                ),
+                ProofEvidence::proven("established by the test's trusted analysis fixture"),
             );
         }
 
@@ -730,17 +710,10 @@ mod tests {
         let candidate = candidate(ParallelizationKind::LoopIterations);
         let target = target([ParallelExecutionModel::ParallelLoop]);
 
-        let decision = plan_parallelization(
-            &candidate,
-            &target,
-            &ParallelizationPolicy::new(),
-        )
-        .expect("planning should return a decision");
+        let decision = plan_parallelization(&candidate, &target, &ParallelizationPolicy::new())
+            .expect("planning should return a decision");
 
-        assert!(matches!(
-            decision,
-            ParallelizationDecision::NotLegal(_)
-        ));
+        assert!(matches!(decision, ParallelizationDecision::NotLegal(_)));
     }
 
     #[test]
@@ -748,12 +721,8 @@ mod tests {
         let candidate = legal_candidate(ParallelizationKind::LoopIterations);
         let target = target([ParallelExecutionModel::ParallelLoop]);
 
-        let decision = plan_parallelization(
-            &candidate,
-            &target,
-            &ParallelizationPolicy::new(),
-        )
-        .expect("planning should return a decision");
+        let decision = plan_parallelization(&candidate, &target, &ParallelizationPolicy::new())
+            .expect("planning should return a decision");
 
         match decision {
             ParallelizationDecision::Planned(plan) => {
@@ -769,17 +738,12 @@ mod tests {
         let mut candidate = candidate(ParallelizationKind::DataParallel);
 
         for property in candidate.contract().obligations() {
-            candidate.record_evidence(
-                property.clone(),
-                ProofEvidence::proven("test fixture"),
-            );
+            candidate.record_evidence(property.clone(), ProofEvidence::proven("test fixture"));
         }
 
         candidate.record_evidence(
             LegalityProperty::Concurrency,
-            ProofEvidence::disproven(
-                "the candidate contains a conflicting dependency",
-            ),
+            ProofEvidence::disproven("the candidate contains a conflicting dependency"),
         );
 
         let decision = plan_parallelization(
@@ -800,16 +764,14 @@ mod tests {
     fn reduction_requires_numeric_semantics() {
         let candidate = candidate(ParallelizationKind::Reduction);
 
-        assert!(
-            candidate.contract().obligations().contains(
-                &LegalityProperty::IntegerSemantics
-            )
-        );
-        assert!(
-            candidate.contract().obligations().contains(
-                &LegalityProperty::FloatingPointSemantics
-            )
-        );
+        assert!(candidate
+            .contract()
+            .obligations()
+            .contains(&LegalityProperty::IntegerSemantics));
+        assert!(candidate
+            .contract()
+            .obligations()
+            .contains(&LegalityProperty::FloatingPointSemantics));
     }
 
     #[test]
@@ -832,12 +794,9 @@ mod tests {
         let mut policy = ParallelizationPolicy::new();
         policy.set_require_parallelization(true);
 
-        let decision = plan_parallelization(
-            &candidate,
-            &ParallelizationTargetProfile::new(),
-            &policy,
-        )
-        .expect("planning should return a decision");
+        let decision =
+            plan_parallelization(&candidate, &ParallelizationTargetProfile::new(), &policy)
+                .expect("planning should return a decision");
 
         assert_eq!(decision, ParallelizationDecision::PolicyNotSatisfied);
     }
@@ -876,12 +835,8 @@ mod tests {
         ]);
         target.set_preferred_model(Some(ParallelExecutionModel::ParallelLoop));
 
-        let decision = plan_parallelization(
-            &candidate,
-            &target,
-            &ParallelizationPolicy::new(),
-        )
-        .expect("planning should return a decision");
+        let decision = plan_parallelization(&candidate, &target, &ParallelizationPolicy::new())
+            .expect("planning should return a decision");
 
         match decision {
             ParallelizationDecision::Planned(plan) => {
@@ -894,11 +849,7 @@ mod tests {
     #[test]
     fn invalid_candidate_identifier_is_rejected() {
         assert!(matches!(
-            ParallelizationCandidate::new(
-                " \t ",
-                ParallelizationKind::LoopIterations,
-                pass_id(),
-            ),
+            ParallelizationCandidate::new(" \t ", ParallelizationKind::LoopIterations, pass_id(),),
             Err(ParallelizationError::InvalidCandidateId { .. })
         ));
     }

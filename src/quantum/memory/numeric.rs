@@ -238,13 +238,8 @@
 use core::fmt;
 
 use super::complex::{
-    Complex32,
-    Complex64,
-    ComplexScalar,
-    DEFAULT_F32_ABS_TOLERANCE,
-    DEFAULT_F32_REL_TOLERANCE,
-    DEFAULT_F64_ABS_TOLERANCE,
-    DEFAULT_F64_REL_TOLERANCE,
+    Complex32, Complex64, ComplexScalar, DEFAULT_F32_ABS_TOLERANCE, DEFAULT_F32_REL_TOLERANCE,
+    DEFAULT_F64_ABS_TOLERANCE, DEFAULT_F64_REL_TOLERANCE,
 };
 
 /// Machine-readable identifier for this numerical contract.
@@ -408,42 +403,23 @@ pub enum NumericError {
 impl fmt::Display for NumericError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NonFinite => {
-                formatter.write_str("numerical value contains NaN or infinity")
-            }
-            Self::NegativeProbability => {
-                formatter.write_str("probability cannot be negative")
-            }
+            Self::NonFinite => formatter.write_str("numerical value contains NaN or infinity"),
+            Self::NegativeProbability => formatter.write_str("probability cannot be negative"),
             Self::ProbabilityAboveOne => {
                 formatter.write_str("probability exceeds one beyond the configured tolerance")
             }
-            Self::ProbabilityNormalizationFailed => {
-                formatter.write_str("probabilities do not sum to one within the configured tolerance")
-            }
-            Self::NormalizationFailed => {
-                formatter.write_str("normalization condition failed")
-            }
-            Self::ZeroNorm => {
-                formatter.write_str("normalization denominator is zero")
-            }
-            Self::InvalidTolerance => {
-                formatter.write_str("numerical tolerance is invalid")
-            }
-            Self::InvalidRelativeTolerance => {
-                formatter.write_str("relative tolerance is invalid")
-            }
-            Self::InvalidAbsoluteTolerance => {
-                formatter.write_str("absolute tolerance is invalid")
-            }
-            Self::PrecisionConversionFailed => {
-                formatter.write_str("precision conversion failed")
-            }
+            Self::ProbabilityNormalizationFailed => formatter
+                .write_str("probabilities do not sum to one within the configured tolerance"),
+            Self::NormalizationFailed => formatter.write_str("normalization condition failed"),
+            Self::ZeroNorm => formatter.write_str("normalization denominator is zero"),
+            Self::InvalidTolerance => formatter.write_str("numerical tolerance is invalid"),
+            Self::InvalidRelativeTolerance => formatter.write_str("relative tolerance is invalid"),
+            Self::InvalidAbsoluteTolerance => formatter.write_str("absolute tolerance is invalid"),
+            Self::PrecisionConversionFailed => formatter.write_str("precision conversion failed"),
             Self::PrecisionPolicyViolation => {
                 formatter.write_str("value violates the selected precision policy")
             }
-            Self::MagnitudeOverflow => {
-                formatter.write_str("magnitude calculation overflowed")
-            }
+            Self::MagnitudeOverflow => formatter.write_str("magnitude calculation overflowed"),
             Self::PrecisionMismatch => {
                 formatter.write_str("numerical values use incompatible precision")
             }
@@ -459,12 +435,8 @@ impl fmt::Display for NumericError {
             Self::NotUnitary => {
                 formatter.write_str("matrix is not unitary within the configured tolerance")
             }
-            Self::NegativeValue => {
-                formatter.write_str("value must not be negative")
-            }
-            Self::ClampFailed => {
-                formatter.write_str("value could not be safely clamped")
-            }
+            Self::NegativeValue => formatter.write_str("value must not be negative"),
+            Self::ClampFailed => formatter.write_str("value could not be safely clamped"),
         }
     }
 }
@@ -631,80 +603,56 @@ impl NumericPolicy {
     }
 
     /// Returns a policy with a different absolute tolerance.
-    pub fn with_absolute_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Result<Self, NumericError> {
+    pub fn with_absolute_tolerance(mut self, tolerance: f64) -> Result<Self, NumericError> {
         validate_tolerance(tolerance)?;
         self.absolute_tolerance = tolerance;
         Ok(self)
     }
 
     /// Returns a policy with a different relative tolerance.
-    pub fn with_relative_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Result<Self, NumericError> {
+    pub fn with_relative_tolerance(mut self, tolerance: f64) -> Result<Self, NumericError> {
         validate_tolerance(tolerance)?;
         self.relative_tolerance = tolerance;
         Ok(self)
     }
 
     /// Returns a policy with a different probability tolerance.
-    pub fn with_probability_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Result<Self, NumericError> {
+    pub fn with_probability_tolerance(mut self, tolerance: f64) -> Result<Self, NumericError> {
         validate_tolerance(tolerance)?;
         self.probability_tolerance = tolerance;
         Ok(self)
     }
 
     /// Returns a policy with a different normalization tolerance.
-    pub fn with_normalization_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Result<Self, NumericError> {
+    pub fn with_normalization_tolerance(mut self, tolerance: f64) -> Result<Self, NumericError> {
         validate_tolerance(tolerance)?;
         self.normalization_tolerance = tolerance;
         Ok(self)
     }
 
     /// Returns a policy with a different unitarity tolerance.
-    pub fn with_unitarity_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Result<Self, NumericError> {
+    pub fn with_unitarity_tolerance(mut self, tolerance: f64) -> Result<Self, NumericError> {
         validate_tolerance(tolerance)?;
         self.unitarity_tolerance = tolerance;
         Ok(self)
     }
 
     /// Returns a policy with a different Hermiticity tolerance.
-    pub fn with_hermiticity_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Result<Self, NumericError> {
+    pub fn with_hermiticity_tolerance(mut self, tolerance: f64) -> Result<Self, NumericError> {
         validate_tolerance(tolerance)?;
         self.hermiticity_tolerance = tolerance;
         Ok(self)
     }
 
     /// Returns a policy with a different trace tolerance.
-    pub fn with_trace_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Result<Self, NumericError> {
+    pub fn with_trace_tolerance(mut self, tolerance: f64) -> Result<Self, NumericError> {
         validate_tolerance(tolerance)?;
         self.trace_tolerance = tolerance;
         Ok(self)
     }
 
     /// Returns a policy with a different sparse threshold.
-    pub fn with_sparse_zero_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Result<Self, NumericError> {
+    pub fn with_sparse_zero_tolerance(mut self, tolerance: f64) -> Result<Self, NumericError> {
         validate_tolerance(tolerance)?;
         self.sparse_zero_tolerance = tolerance;
         Ok(self)
@@ -791,11 +739,7 @@ impl NumericPolicy {
         self.validate_complex64(lhs)?;
         self.validate_complex64(rhs)?;
 
-        Ok(lhs.approx_eq(
-            rhs,
-            self.absolute_tolerance,
-            self.relative_tolerance,
-        ))
+        Ok(lhs.approx_eq(rhs, self.absolute_tolerance, self.relative_tolerance))
     }
 
     /// Compares two complex32 values using this policy.
@@ -814,25 +758,13 @@ impl NumericPolicy {
     }
 
     /// Validates a probability without modifying it.
-    pub fn validate_probability_f64(
-        &self,
-        probability: f64,
-    ) -> Result<(), NumericError> {
-        validate_probability(
-            probability,
-            self.probability_tolerance,
-        )
+    pub fn validate_probability_f64(&self, probability: f64) -> Result<(), NumericError> {
+        validate_probability(probability, self.probability_tolerance)
     }
 
     /// Validates an f32 probability.
-    pub fn validate_probability_f32(
-        &self,
-        probability: f32,
-    ) -> Result<(), NumericError> {
-        validate_probability(
-            probability as f64,
-            self.probability_tolerance,
-        )
+    pub fn validate_probability_f32(&self, probability: f32) -> Result<(), NumericError> {
+        validate_probability(probability as f64, self.probability_tolerance)
     }
 
     /// Validates and optionally clamps a probability.
@@ -841,16 +773,11 @@ impl NumericPolicy {
     /// tolerance may be corrected.
     ///
     /// Values such as `-0.1` are never silently converted to zero.
-    pub fn clamp_probability_f64(
-        &self,
-        probability: f64,
-    ) -> Result<f64, NumericError> {
+    pub fn clamp_probability_f64(&self, probability: f64) -> Result<f64, NumericError> {
         validate_finite(probability)?;
 
         if probability < 0.0 {
-            if self.allow_probability_clamping
-                && probability >= -self.probability_tolerance
-            {
+            if self.allow_probability_clamping && probability >= -self.probability_tolerance {
                 return Ok(0.0);
             }
 
@@ -871,20 +798,14 @@ impl NumericPolicy {
     }
 
     /// Validates and optionally clamps an f32 probability.
-    pub fn clamp_probability_f32(
-        &self,
-        probability: f32,
-    ) -> Result<f32, NumericError> {
+    pub fn clamp_probability_f32(&self, probability: f32) -> Result<f32, NumericError> {
         Ok(self.clamp_probability_f64(probability as f64)? as f32)
     }
 
     /// Validates that a sequence of probabilities is valid and normalized.
     ///
     /// The input is consumed only for iteration and is not modified.
-    pub fn validate_probabilities<I>(
-        &self,
-        probabilities: I,
-    ) -> Result<f64, NumericError>
+    pub fn validate_probabilities<I>(&self, probabilities: I) -> Result<f64, NumericError>
     where
         I: IntoIterator<Item = f64>,
     {
@@ -914,10 +835,7 @@ impl NumericPolicy {
 
     /// Validates that a value is normalized to one within the configured
     /// normalization tolerance.
-    pub fn validate_normalized_f64(
-        &self,
-        norm: f64,
-    ) -> Result<(), NumericError> {
+    pub fn validate_normalized_f64(&self, norm: f64) -> Result<(), NumericError> {
         validate_finite(norm)?;
 
         if approx_eq(
@@ -933,18 +851,12 @@ impl NumericPolicy {
     }
 
     /// Validates an f32 normalization value.
-    pub fn validate_normalized_f32(
-        &self,
-        norm: f32,
-    ) -> Result<(), NumericError> {
+    pub fn validate_normalized_f32(&self, norm: f32) -> Result<(), NumericError> {
         self.validate_normalized_f64(norm as f64)
     }
 
     /// Validates that a norm is usable for normalization.
-    pub fn validate_nonzero_norm_f64(
-        &self,
-        norm: f64,
-    ) -> Result<(), NumericError> {
+    pub fn validate_nonzero_norm_f64(&self, norm: f64) -> Result<(), NumericError> {
         validate_finite(norm)?;
 
         if norm <= self.absolute_tolerance {
@@ -958,12 +870,7 @@ impl NumericPolicy {
     pub fn validate_trace(&self, trace: f64) -> Result<(), NumericError> {
         validate_finite(trace)?;
 
-        if approx_eq(
-            trace,
-            1.0,
-            self.trace_tolerance,
-            self.relative_tolerance,
-        ) {
+        if approx_eq(trace, 1.0, self.trace_tolerance, self.relative_tolerance) {
             Ok(())
         } else {
             Err(NumericError::TraceMismatch)
@@ -994,14 +901,7 @@ impl NumericPolicy {
 /// Implementations are provided only for the scalar types currently supported
 /// by Zamani's canonical complex layer.
 pub trait RealScalar:
-    Copy
-    + Clone
-    + Send
-    + Sync
-    + PartialEq
-    + PartialOrd
-    + fmt::Debug
-    + fmt::Display
+    Copy + Clone + Send + Sync + PartialEq + PartialOrd + fmt::Debug + fmt::Display
 {
     /// Numerical precision represented by this scalar.
     const PRECISION: Precision;
@@ -1032,8 +932,7 @@ pub trait RealScalar:
 
     /// Returns true if values are approximately equal under the supplied
     /// tolerances.
-    fn approx_eq(self, other: Self, abs_tolerance: Self, rel_tolerance: Self)
-        -> bool;
+    fn approx_eq(self, other: Self, abs_tolerance: Self, rel_tolerance: Self) -> bool;
 }
 
 impl RealScalar for f32 {
@@ -1077,12 +976,7 @@ impl RealScalar for f32 {
         Ok(converted)
     }
 
-    fn approx_eq(
-        self,
-        other: Self,
-        abs_tolerance: Self,
-        rel_tolerance: Self,
-    ) -> bool {
+    fn approx_eq(self, other: Self, abs_tolerance: Self, rel_tolerance: Self) -> bool {
         approx_eq(
             self as f64,
             other as f64,
@@ -1127,12 +1021,7 @@ impl RealScalar for f64 {
         }
     }
 
-    fn approx_eq(
-        self,
-        other: Self,
-        abs_tolerance: Self,
-        rel_tolerance: Self,
-    ) -> bool {
+    fn approx_eq(self, other: Self, abs_tolerance: Self, rel_tolerance: Self) -> bool {
         approx_eq(self, other, abs_tolerance, rel_tolerance)
     }
 }
@@ -1174,10 +1063,7 @@ pub fn validate_finite_f32(value: f32) -> Result<(), NumericError> {
 ///
 /// Unlike [`NumericPolicy::clamp_probability_f64`], this function never
 /// modifies the supplied value.
-pub fn validate_probability(
-    probability: f64,
-    tolerance: f64,
-) -> Result<(), NumericError> {
+pub fn validate_probability(probability: f64, tolerance: f64) -> Result<(), NumericError> {
     validate_finite(probability)?;
     validate_tolerance(tolerance)?;
 
@@ -1206,12 +1092,7 @@ pub fn validate_probability(
 /// ```
 ///
 /// This is the canonical scalar comparison rule for this module.
-pub fn approx_eq(
-    lhs: f64,
-    rhs: f64,
-    abs_tolerance: f64,
-    rel_tolerance: f64,
-) -> bool {
+pub fn approx_eq(lhs: f64, rhs: f64, abs_tolerance: f64, rel_tolerance: f64) -> bool {
     if !lhs.is_finite()
         || !rhs.is_finite()
         || !abs_tolerance.is_finite()
@@ -1234,10 +1115,7 @@ pub fn approx_eq(
 }
 
 /// Returns whether a finite value is approximately zero.
-pub fn approx_zero(
-    value: f64,
-    tolerance: f64,
-) -> Result<bool, NumericError> {
+pub fn approx_zero(value: f64, tolerance: f64) -> Result<bool, NumericError> {
     validate_finite(value)?;
     validate_tolerance(tolerance)?;
 
@@ -1245,10 +1123,7 @@ pub fn approx_zero(
 }
 
 /// Returns whether a finite value is approximately one.
-pub fn approx_one(
-    value: f64,
-    tolerance: f64,
-) -> Result<bool, NumericError> {
+pub fn approx_one(value: f64, tolerance: f64) -> Result<bool, NumericError> {
     validate_finite(value)?;
     validate_tolerance(tolerance)?;
 
@@ -1315,9 +1190,7 @@ pub fn overlap_fidelity(overlap_magnitude: f64) -> Result<f64, NumericError> {
 }
 
 /// Validates a complex scalar generically.
-pub fn validate_complex<S: ComplexScalar>(
-    value: S,
-) -> Result<(), NumericError> {
+pub fn validate_complex<S: ComplexScalar>(value: S) -> Result<(), NumericError> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1326,9 +1199,7 @@ pub fn validate_complex<S: ComplexScalar>(
 }
 
 /// Returns the squared magnitude of a complex scalar with validation.
-pub fn checked_norm_squared<S: ComplexScalar>(
-    value: S,
-) -> Result<S::Real, NumericError> {
+pub fn checked_norm_squared<S: ComplexScalar>(value: S) -> Result<S::Real, NumericError> {
     validate_complex(value)?;
 
     let result = value.norm_squared();
@@ -1341,9 +1212,7 @@ pub fn checked_norm_squared<S: ComplexScalar>(
 }
 
 /// Returns the magnitude of a complex scalar with validation.
-pub fn checked_magnitude<S: ComplexScalar>(
-    value: S,
-) -> Result<S::Real, NumericError> {
+pub fn checked_magnitude<S: ComplexScalar>(value: S) -> Result<S::Real, NumericError> {
     validate_complex(value)?;
 
     let result = value.magnitude();
@@ -1356,9 +1225,7 @@ pub fn checked_magnitude<S: ComplexScalar>(
 }
 
 /// Validates that a generic complex value has finite magnitude.
-pub fn validate_complex_magnitude<S: ComplexScalar>(
-    value: S,
-) -> Result<(), NumericError> {
+pub fn validate_complex_magnitude<S: ComplexScalar>(value: S) -> Result<(), NumericError> {
     let magnitude = checked_magnitude(value)?;
 
     if magnitude.partial_cmp(&magnitude).is_none() {
@@ -1385,31 +1252,23 @@ pub fn f32_to_f64(value: f32) -> Result<f64, NumericError> {
 ///
 /// This operation explicitly checks the destination components instead of
 /// allowing a finite f64 value to become infinity after conversion.
-pub fn try_complex64_to_complex32(
-    value: Complex64,
-) -> Result<Complex32, NumericError> {
+pub fn try_complex64_to_complex32(value: Complex64) -> Result<Complex32, NumericError> {
     validate_complex(value)?;
 
     let real = try_f64_to_f32(value.real())?;
     let imaginary = try_f64_to_f32(value.imaginary())?;
 
-    Complex32::try_new(real, imaginary)
-        .map_err(|_| NumericError::PrecisionConversionFailed)
+    Complex32::try_new(real, imaginary).map_err(|_| NumericError::PrecisionConversionFailed)
 }
 
 /// Converts Complex32 to Complex64.
 ///
 /// This conversion is lossless for finite IEEE-754 binary32 values.
-pub fn complex32_to_complex64(
-    value: Complex32,
-) -> Result<Complex64, NumericError> {
+pub fn complex32_to_complex64(value: Complex32) -> Result<Complex64, NumericError> {
     validate_complex(value)?;
 
-    Complex64::try_new(
-        value.real() as f64,
-        value.imaginary() as f64,
-    )
-    .map_err(|_| NumericError::PrecisionConversionFailed)
+    Complex64::try_new(value.real() as f64, value.imaginary() as f64)
+        .map_err(|_| NumericError::PrecisionConversionFailed)
 }
 
 /// Validates the normalization of a collection of real amplitudes.
@@ -1490,9 +1349,7 @@ where
 }
 
 /// Converts a supported real scalar into f64.
-pub fn real_to_f64<R: RealScalar>(
-    value: R,
-) -> Result<f64, NumericError> {
+pub fn real_to_f64<R: RealScalar>(value: R) -> Result<f64, NumericError> {
     if !value.is_finite() {
         return Err(NumericError::NonFinite);
     }
@@ -1505,9 +1362,7 @@ pub fn real_to_f64<R: RealScalar>(
 }
 
 /// Checks whether a scalar is non-negative.
-pub fn validate_non_negative(
-    value: f64,
-) -> Result<(), NumericError> {
+pub fn validate_non_negative(value: f64) -> Result<(), NumericError> {
     validate_finite(value)?;
 
     if value < 0.0 {
@@ -1543,10 +1398,7 @@ pub fn validate_non_negative_with_tolerance(
 ///
 /// This function is deliberately explicit; it does not silently modify values
 /// elsewhere in the memory subsystem.
-pub fn zero_if_small(
-    value: f64,
-    tolerance: f64,
-) -> Result<f64, NumericError> {
+pub fn zero_if_small(value: f64, tolerance: f64) -> Result<f64, NumericError> {
     validate_finite(value)?;
     validate_tolerance(tolerance)?;
 
@@ -1561,10 +1413,7 @@ pub fn zero_if_small(
 ///
 /// `error` should be supplied by the caller after calculating its matrix
 /// unitarity residual.
-pub fn validate_unitarity_error(
-    error: f64,
-    policy: &NumericPolicy,
-) -> Result<(), NumericError> {
+pub fn validate_unitarity_error(error: f64, policy: &NumericPolicy) -> Result<(), NumericError> {
     validate_finite(error)?;
 
     if error < 0.0 {
@@ -1579,10 +1428,7 @@ pub fn validate_unitarity_error(
 }
 
 /// Validates a Hermiticity residual.
-pub fn validate_hermiticity_error(
-    error: f64,
-    policy: &NumericPolicy,
-) -> Result<(), NumericError> {
+pub fn validate_hermiticity_error(error: f64, policy: &NumericPolicy) -> Result<(), NumericError> {
     validate_finite(error)?;
 
     if error < 0.0 {
@@ -1597,10 +1443,7 @@ pub fn validate_hermiticity_error(
 }
 
 /// Validates a trace residual.
-pub fn validate_trace_error(
-    error: f64,
-    policy: &NumericPolicy,
-) -> Result<(), NumericError> {
+pub fn validate_trace_error(error: f64, policy: &NumericPolicy) -> Result<(), NumericError> {
     validate_finite(error)?;
 
     if error < 0.0 {
@@ -1619,9 +1462,7 @@ pub fn validate_trace_error(
 /// This is intentionally simple and deterministic with respect to iteration
 /// order. Callers requiring compensated summation should provide a deterministic
 /// ordering and use [`CompensatedSum`].
-pub fn checked_sum<I>(
-    values: I,
-) -> Result<f64, NumericError>
+pub fn checked_sum<I>(values: I) -> Result<f64, NumericError>
 where
     I: IntoIterator<Item = f64>,
 {
@@ -1678,11 +1519,9 @@ impl CompensatedSum {
         }
 
         if self.sum.abs() >= value.abs() {
-            self.compensation +=
-                (self.sum - temporary) + value;
+            self.compensation += (self.sum - temporary) + value;
         } else {
-            self.compensation +=
-                (value - temporary) + self.sum;
+            self.compensation += (value - temporary) + self.sum;
         }
 
         self.sum = temporary;
@@ -1730,9 +1569,7 @@ impl Default for CompensatedSum {
 }
 
 /// Numerically stable sum of finite f64 values.
-pub fn compensated_sum<I>(
-    values: I,
-) -> Result<f64, NumericError>
+pub fn compensated_sum<I>(values: I) -> Result<f64, NumericError>
 where
     I: IntoIterator<Item = f64>,
 {
@@ -1775,9 +1612,7 @@ pub const fn default_policy() -> NumericPolicy {
 }
 
 /// Returns the canonical policy for the requested precision.
-pub const fn policy_for_precision(
-    precision: Precision,
-) -> NumericPolicy {
+pub const fn policy_for_precision(precision: Precision) -> NumericPolicy {
     NumericPolicy::for_precision(precision)
 }
 
@@ -1806,18 +1641,12 @@ mod tests {
 
     #[test]
     fn finite_validation_rejects_nan() {
-        assert_eq!(
-            validate_finite(f64::NAN),
-            Err(NumericError::NonFinite)
-        );
+        assert_eq!(validate_finite(f64::NAN), Err(NumericError::NonFinite));
     }
 
     #[test]
     fn finite_validation_rejects_infinity() {
-        assert_eq!(
-            validate_finite(f64::INFINITY),
-            Err(NumericError::NonFinite)
-        );
+        assert_eq!(validate_finite(f64::INFINITY), Err(NumericError::NonFinite));
     }
 
     #[test]
@@ -1881,10 +1710,7 @@ mod tests {
 
         let result = policy.clamp_probability_f64(-0.1);
 
-        assert_eq!(
-            result,
-            Err(NumericError::NegativeProbability)
-        );
+        assert_eq!(result, Err(NumericError::NegativeProbability));
     }
 
     #[test]
@@ -1900,11 +1726,9 @@ mod tests {
     fn probability_vector_must_normalize() {
         let policy = NumericPolicy::f64_default();
 
-        assert!(
-            policy
-                .validate_probabilities([0.25, 0.25, 0.25, 0.25])
-                .is_ok()
-        );
+        assert!(policy
+            .validate_probabilities([0.25, 0.25, 0.25, 0.25])
+            .is_ok());
     }
 
     #[test]
@@ -1956,10 +1780,7 @@ mod tests {
             imaginary: 0.0,
         };
 
-        assert_eq!(
-            validate_complex(value),
-            Err(NumericError::NonFinite)
-        );
+        assert_eq!(validate_complex(value), Err(NumericError::NonFinite));
     }
 
     #[test]
@@ -2001,15 +1822,9 @@ mod tests {
     fn real_amplitudes_can_be_normalized() {
         let policy = NumericPolicy::f64_default();
 
-        let amplitudes = [
-            1.0 / 2.0_f64.sqrt(),
-            1.0 / 2.0_f64.sqrt(),
-        ];
+        let amplitudes = [1.0 / 2.0_f64.sqrt(), 1.0 / 2.0_f64.sqrt()];
 
-        assert!(
-            validate_real_amplitude_norm(amplitudes, &policy)
-                .is_ok()
-        );
+        assert!(validate_real_amplitude_norm(amplitudes, &policy).is_ok());
     }
 
     #[test]
@@ -2018,36 +1833,19 @@ mod tests {
 
         let value = 1.0 / 2.0_f64.sqrt();
 
-        let amplitudes = [
-            Complex64::new(value, 0.0),
-            Complex64::new(value, 0.0),
-        ];
+        let amplitudes = [Complex64::new(value, 0.0), Complex64::new(value, 0.0)];
 
-        assert!(
-            validate_complex_amplitude_norm::<Complex64, _>(
-                amplitudes,
-                &policy,
-            )
-            .is_ok()
-        );
+        assert!(validate_complex_amplitude_norm::<Complex64, _>(amplitudes, &policy,).is_ok());
     }
 
     #[test]
     fn checked_sum_rejects_non_finite_values() {
-        assert_eq!(
-            checked_sum([1.0, f64::NAN]),
-            Err(NumericError::NonFinite)
-        );
+        assert_eq!(checked_sum([1.0, f64::NAN]), Err(NumericError::NonFinite));
     }
 
     #[test]
     fn compensated_sum_is_stable_for_small_terms() {
-        let result = compensated_sum([
-            1.0,
-            1.0e-16,
-            -1.0,
-        ])
-        .expect("finite values");
+        let result = compensated_sum([1.0, 1.0e-16, -1.0]).expect("finite values");
 
         assert!(result.abs() <= 1.0e-15);
     }
@@ -2063,8 +1861,7 @@ mod tests {
     #[test]
     fn tolerance_cannot_be_negative() {
         assert_eq!(
-            NumericPolicy::f64_default()
-                .with_absolute_tolerance(-1.0),
+            NumericPolicy::f64_default().with_absolute_tolerance(-1.0),
             Err(NumericError::InvalidTolerance)
         );
     }
@@ -2072,8 +1869,7 @@ mod tests {
     #[test]
     fn tolerance_cannot_be_nan() {
         assert_eq!(
-            NumericPolicy::f64_default()
-                .with_absolute_tolerance(f64::NAN),
+            NumericPolicy::f64_default().with_absolute_tolerance(f64::NAN),
             Err(NumericError::InvalidTolerance)
         );
     }
@@ -2082,10 +1878,7 @@ mod tests {
     fn unitary_error_must_be_small() {
         let policy = NumericPolicy::f64_default();
 
-        assert!(
-            validate_unitarity_error(1.0e-12, &policy)
-                .is_ok()
-        );
+        assert!(validate_unitarity_error(1.0e-12, &policy).is_ok());
 
         assert_eq!(
             validate_unitarity_error(1.0, &policy),
@@ -2097,10 +1890,7 @@ mod tests {
     fn hermiticity_error_must_be_small() {
         let policy = NumericPolicy::f64_default();
 
-        assert!(
-            validate_hermiticity_error(1.0e-12, &policy)
-                .is_ok()
-        );
+        assert!(validate_hermiticity_error(1.0e-12, &policy).is_ok());
 
         assert_eq!(
             validate_hermiticity_error(1.0, &policy),
@@ -2113,10 +1903,7 @@ mod tests {
         let policy = NumericPolicy::f64_default();
 
         assert_eq!(
-            zero_if_small(
-                1.0e-15,
-                policy.sparse_zero_tolerance(),
-            ),
+            zero_if_small(1.0e-15, policy.sparse_zero_tolerance(),),
             Ok(0.0)
         );
     }
@@ -2126,27 +1913,20 @@ mod tests {
         let policy = NumericPolicy::f64_default();
 
         assert_eq!(
-            zero_if_small(
-                1.0e-5,
-                policy.sparse_zero_tolerance(),
-            ),
+            zero_if_small(1.0e-5, policy.sparse_zero_tolerance(),),
             Ok(1.0e-5)
         );
     }
 
     #[test]
     fn fidelity_is_square_of_overlap() {
-        let fidelity = overlap_fidelity(0.5)
-            .expect("finite non-negative overlap");
+        let fidelity = overlap_fidelity(0.5).expect("finite non-negative overlap");
 
         assert_eq!(fidelity, 0.25);
     }
 
     #[test]
     fn negative_overlap_is_rejected() {
-        assert_eq!(
-            overlap_fidelity(-0.5),
-            Err(NumericError::NegativeValue)
-        );
+        assert_eq!(overlap_fidelity(-0.5), Err(NumericError::NegativeValue));
     }
 }

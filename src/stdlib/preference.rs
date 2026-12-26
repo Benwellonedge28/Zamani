@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -241,10 +240,7 @@ impl PreferenceKey {
         let name = name.into();
 
         validate_namespace(&namespace)?;
-        validate_component(
-            &name,
-            PreferenceComponent::Name,
-        )?;
+        validate_component(&name, PreferenceComponent::Name)?;
 
         if name.contains("::") {
             return Err(PreferenceError::InvalidName {
@@ -270,20 +266,16 @@ impl PreferenceKey {
     /// # Errors
     ///
     /// Returns [`PreferenceError`] if the name is malformed.
-    pub fn unqualified(
-        name: impl Into<String>,
-    ) -> Result<Self, PreferenceError> {
+    pub fn unqualified(name: impl Into<String>) -> Result<Self, PreferenceError> {
         let name = name.into();
 
-        validate_component(
-            &name,
-            PreferenceComponent::Name,
-        )?;
+        validate_component(&name, PreferenceComponent::Name)?;
 
         if name.contains("::") {
             return Err(PreferenceError::InvalidName {
                 name,
-                reason: "unqualified preference name must not contain a namespace separator".to_owned(),
+                reason: "unqualified preference name must not contain a namespace separator"
+                    .to_owned(),
             });
         }
 
@@ -310,15 +302,11 @@ impl PreferenceKey {
     /// # Errors
     ///
     /// Returns [`PreferenceError`] if the supplied identity is malformed.
-    pub fn from_qualified_name(
-        value: impl AsRef<str>,
-    ) -> Result<Self, PreferenceError> {
+    pub fn from_qualified_name(value: impl AsRef<str>) -> Result<Self, PreferenceError> {
         let value = value.as_ref();
 
         match value.rsplit_once("::") {
-            Some((namespace, name)) => {
-                Self::new(namespace, name)
-            }
+            Some((namespace, name)) => Self::new(namespace, name),
             None => Self::unqualified(value),
         }
     }
@@ -357,20 +345,13 @@ impl PreferenceKey {
 
     /// Checks an identity without allocating a temporary key.
     #[must_use]
-    pub fn matches(
-        &self,
-        namespace: Option<&str>,
-        name: &str,
-    ) -> bool {
+    pub fn matches(&self, namespace: Option<&str>, name: &str) -> bool {
         self.namespace() == namespace && self.name == name
     }
 }
 
 impl fmt::Display for PreferenceKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.namespace {
             Some(namespace) => {
                 write!(formatter, "{namespace}::{}", self.name)
@@ -383,9 +364,7 @@ impl fmt::Display for PreferenceKey {
 impl TryFrom<&str> for PreferenceKey {
     type Error = PreferenceError;
 
-    fn try_from(
-        value: &str,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
         Self::from_qualified_name(value)
     }
 }
@@ -393,9 +372,7 @@ impl TryFrom<&str> for PreferenceKey {
 impl TryFrom<String> for PreferenceKey {
     type Error = PreferenceError;
 
-    fn try_from(
-        value: String,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::from_qualified_name(value)
     }
 }
@@ -436,20 +413,14 @@ impl PreferenceOrigin {
 
     /// Sets an opaque source identifier.
     #[must_use]
-    pub fn with_source_id(
-        mut self,
-        source_id: impl Into<String>,
-    ) -> Self {
+    pub fn with_source_id(mut self, source_id: impl Into<String>) -> Self {
         self.source_id = Some(source_id.into());
         self
     }
 
     /// Sets an opaque AST or semantic node identifier.
     #[must_use]
-    pub fn with_node_id(
-        mut self,
-        node_id: impl Into<String>,
-    ) -> Self {
+    pub fn with_node_id(mut self, node_id: impl Into<String>) -> Self {
         self.node_id = Some(node_id.into());
         self
     }
@@ -458,10 +429,7 @@ impl PreferenceOrigin {
     ///
     /// Examples include `frontend.semantic`, `stdlib`, or a domain adapter.
     #[must_use]
-    pub fn with_producer(
-        mut self,
-        producer: impl Into<String>,
-    ) -> Self {
+    pub fn with_producer(mut self, producer: impl Into<String>) -> Self {
         self.producer = Some(producer.into());
         self
     }
@@ -472,16 +440,9 @@ impl PreferenceOrigin {
     ///
     /// Returns [`PreferenceError::InvalidSourceRange`] if the end precedes
     /// the start.
-    pub fn with_byte_range(
-        mut self,
-        start: u64,
-        end: u64,
-    ) -> Result<Self, PreferenceError> {
+    pub fn with_byte_range(mut self, start: u64, end: u64) -> Result<Self, PreferenceError> {
         if end < start {
-            return Err(PreferenceError::InvalidSourceRange {
-                start,
-                end,
-            });
+            return Err(PreferenceError::InvalidSourceRange { start, end });
         }
 
         self.start_byte = Some(start);
@@ -579,10 +540,7 @@ impl<T> Preference<T> {
     ///
     /// The payload is retained without interpretation or modification.
     #[must_use]
-    pub fn new(
-        key: PreferenceKey,
-        value: T,
-    ) -> Self {
+    pub fn new(key: PreferenceKey, value: T) -> Self {
         Self {
             key,
             value,
@@ -602,12 +560,8 @@ impl<T> Preference<T> {
         value: T,
     ) -> Result<Self, PreferenceError> {
         let key = match namespace {
-            Some(namespace) => {
-                PreferenceKey::new(namespace, name)?
-            }
-            None => {
-                PreferenceKey::unqualified(name)?
-            }
+            Some(namespace) => PreferenceKey::new(namespace, name)?,
+            None => PreferenceKey::unqualified(name)?,
         };
 
         Ok(Self::new(key, value))
@@ -648,10 +602,7 @@ impl<T> Preference<T> {
     ///
     /// Returns [`PreferenceError::EmptyRationale`] for empty or
     /// whitespace-only text.
-    pub fn with_rationale(
-        mut self,
-        rationale: impl Into<String>,
-    ) -> Result<Self, PreferenceError> {
+    pub fn with_rationale(mut self, rationale: impl Into<String>) -> Result<Self, PreferenceError> {
         let rationale = rationale.into();
 
         if rationale.trim().is_empty() {
@@ -665,10 +616,7 @@ impl<T> Preference<T> {
 
     /// Attaches provenance to this preference.
     #[must_use]
-    pub fn with_origin(
-        mut self,
-        origin: PreferenceOrigin,
-    ) -> Self {
+    pub fn with_origin(mut self, origin: PreferenceOrigin) -> Self {
         self.origin = origin;
         self
     }
@@ -680,10 +628,7 @@ impl<T> Preference<T> {
     /// ensuring that the new payload represents the same preference
     /// according to the owning semantic model.
     #[must_use]
-    pub fn map_value<U>(
-        self,
-        map: impl FnOnce(T) -> U,
-    ) -> Preference<U> {
+    pub fn map_value<U>(self, map: impl FnOnce(T) -> U) -> Preference<U> {
         Preference {
             key: self.key,
             value: map(self.value),
@@ -706,10 +651,7 @@ impl<T> Preference<T> {
 }
 
 impl<T: fmt::Display> fmt::Display for Preference<T> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}: {}", self.key, self.value)
     }
 }
@@ -767,47 +709,33 @@ impl<T> PreferenceSet<T> {
     ///
     /// Iterator order and duplicate entries are preserved.
     #[must_use]
-    pub fn from_preferences(
-        preferences: impl IntoIterator<Item = Preference<T>>,
-    ) -> Self {
+    pub fn from_preferences(preferences: impl IntoIterator<Item = Preference<T>>) -> Self {
         Self {
             preferences: preferences.into_iter().collect(),
         }
     }
 
     /// Adds a preference without deduplication or interpretation.
-    pub fn push(
-        &mut self,
-        preference: Preference<T>,
-    ) {
+    pub fn push(&mut self, preference: Preference<T>) {
         self.preferences.push(preference);
     }
 
     /// Adds a preference and returns the updated collection.
     #[must_use]
-    pub fn with(
-        mut self,
-        preference: Preference<T>,
-    ) -> Self {
+    pub fn with(mut self, preference: Preference<T>) -> Self {
         self.push(preference);
         self
     }
 
     /// Appends another collection, preserving order and duplicates.
-    pub fn extend(
-        &mut self,
-        other: Self,
-    ) {
+    pub fn extend(&mut self, other: Self) {
         self.preferences.extend(other.preferences);
     }
 
     /// Appends preferences from an iterator.
     ///
     /// Existing entries are not deduplicated or reordered.
-    pub fn extend_from(
-        &mut self,
-        preferences: impl IntoIterator<Item = Preference<T>>,
-    ) {
+    pub fn extend_from(&mut self, preferences: impl IntoIterator<Item = Preference<T>>) {
         self.preferences.extend(preferences);
     }
 
@@ -824,18 +752,13 @@ impl<T> PreferenceSet<T> {
     }
 
     /// Returns preferences in insertion order.
-    pub fn iter(
-        &self,
-    ) -> core::slice::Iter<'_, Preference<T>> {
+    pub fn iter(&self) -> core::slice::Iter<'_, Preference<T>> {
         self.preferences.iter()
     }
 
     /// Returns a preference by insertion-order index.
     #[must_use]
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> Option<&Preference<T>> {
+    pub fn get(&self, index: usize) -> Option<&Preference<T>> {
         self.preferences.get(index)
     }
 
@@ -848,9 +771,7 @@ impl<T> PreferenceSet<T> {
     ) -> impl Iterator<Item = &'a Preference<T>> + 'a {
         self.preferences
             .iter()
-            .filter(move |preference| {
-                preference.key().namespace() == Some(namespace)
-            })
+            .filter(move |preference| preference.key().namespace() == Some(namespace))
     }
 
     /// Returns preferences with an identical identity.
@@ -870,10 +791,7 @@ impl<T> PreferenceSet<T> {
     /// This checks declaration presence only. It does not establish that
     /// the preference is applicable, achievable, or satisfied.
     #[must_use]
-    pub fn contains(
-        &self,
-        key: &PreferenceKey,
-    ) -> bool {
+    pub fn contains(&self, key: &PreferenceKey) -> bool {
         self.preferences
             .iter()
             .any(|preference| preference.key() == key)
@@ -903,12 +821,9 @@ impl<T> PreferenceSet<T> {
     /// Duplicate declarations are preserved.
     #[must_use]
     pub fn canonicalized(&self) -> Vec<&Preference<T>> {
-        let mut result: Vec<&Preference<T>> =
-            self.preferences.iter().collect();
+        let mut result: Vec<&Preference<T>> = self.preferences.iter().collect();
 
-        result.sort_by(|left, right| {
-            left.key().cmp(right.key())
-        });
+        result.sort_by(|left, right| left.key().cmp(right.key()));
 
         result
     }
@@ -921,17 +836,10 @@ impl<T> PreferenceSet<T> {
     /// redundant, or interchangeable. Those judgments belong to the
     /// appropriate semantic or planning subsystem.
     #[must_use]
-    pub fn duplicate_groups(
-        &self,
-    ) -> Vec<(PreferenceKey, Vec<usize>)> {
-        let mut groups: BTreeMap<
-            PreferenceKey,
-            Vec<usize>,
-        > = BTreeMap::new();
+    pub fn duplicate_groups(&self) -> Vec<(PreferenceKey, Vec<usize>)> {
+        let mut groups: BTreeMap<PreferenceKey, Vec<usize>> = BTreeMap::new();
 
-        for (index, preference) in
-            self.preferences.iter().enumerate()
-        {
+        for (index, preference) in self.preferences.iter().enumerate() {
             groups
                 .entry(preference.key().clone())
                 .or_default()
@@ -968,16 +876,7 @@ impl<'a, T> IntoIterator for &'a PreferenceSet<T> {
 // ============================================================================
 
 /// Identifies the preference identity component that failed validation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum PreferenceComponent {
     /// Namespace component.
     Namespace,
@@ -987,10 +886,7 @@ pub enum PreferenceComponent {
 }
 
 impl fmt::Display for PreferenceComponent {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Namespace => formatter.write_str("namespace"),
             Self::Name => formatter.write_str("name"),
@@ -1016,50 +912,32 @@ impl fmt::Display for PreferenceComponent {
 #[non_exhaustive]
 pub enum PreferenceError {
     /// A required identity component was empty or whitespace-only.
-    EmptyComponent {
-        component: PreferenceComponent,
-    },
+    EmptyComponent { component: PreferenceComponent },
 
     /// An identity component contained leading or trailing whitespace.
-    SurroundingWhitespace {
-        component: PreferenceComponent,
-    },
+    SurroundingWhitespace { component: PreferenceComponent },
 
     /// An identity component contained a control character.
-    ControlCharacter {
-        component: PreferenceComponent,
-    },
+    ControlCharacter { component: PreferenceComponent },
 
     /// A namespace contained an empty namespace segment.
     EmptyNamespaceSegment,
 
     /// A preference name contained an invalid namespace separator.
-    InvalidName {
-        name: String,
-        reason: String,
-    },
+    InvalidName { name: String, reason: String },
 
     /// A preference rationale was empty or whitespace-only.
     EmptyRationale,
 
     /// A source range had an end preceding its start.
-    InvalidSourceRange {
-        start: u64,
-        end: u64,
-    },
+    InvalidSourceRange { start: u64, end: u64 },
 }
 
 impl fmt::Display for PreferenceError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyComponent { component } => {
-                write!(
-                    formatter,
-                    "preference {component} must not be empty"
-                )
+                write!(formatter, "preference {component} must not be empty")
             }
 
             Self::SurroundingWhitespace { component } => {
@@ -1077,23 +955,14 @@ impl fmt::Display for PreferenceError {
             }
 
             Self::EmptyNamespaceSegment => {
-                formatter.write_str(
-                    "preference namespace must not contain empty segments",
-                )
+                formatter.write_str("preference namespace must not contain empty segments")
             }
 
             Self::InvalidName { name, reason } => {
-                write!(
-                    formatter,
-                    "invalid preference name `{name}`: {reason}"
-                )
+                write!(formatter, "invalid preference name `{name}`: {reason}")
             }
 
-            Self::EmptyRationale => {
-                formatter.write_str(
-                    "preference rationale must not be empty",
-                )
-            }
+            Self::EmptyRationale => formatter.write_str("preference rationale must not be empty"),
 
             Self::InvalidSourceRange { start, end } => {
                 write!(
@@ -1111,48 +980,31 @@ impl Error for PreferenceError {}
 // INTERNAL VALIDATION
 // ============================================================================
 
-fn validate_component(
-    value: &str,
-    component: PreferenceComponent,
-) -> Result<(), PreferenceError> {
+fn validate_component(value: &str, component: PreferenceComponent) -> Result<(), PreferenceError> {
     if value.trim().is_empty() {
-        return Err(PreferenceError::EmptyComponent {
-            component,
-        });
+        return Err(PreferenceError::EmptyComponent { component });
     }
 
     if value.trim() != value {
-        return Err(PreferenceError::SurroundingWhitespace {
-            component,
-        });
+        return Err(PreferenceError::SurroundingWhitespace { component });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(PreferenceError::ControlCharacter {
-            component,
-        });
+        return Err(PreferenceError::ControlCharacter { component });
     }
 
     Ok(())
 }
 
-fn validate_namespace(
-    namespace: &str,
-) -> Result<(), PreferenceError> {
-    validate_component(
-        namespace,
-        PreferenceComponent::Namespace,
-    )?;
+fn validate_namespace(namespace: &str) -> Result<(), PreferenceError> {
+    validate_component(namespace, PreferenceComponent::Namespace)?;
 
     for segment in namespace.split("::") {
         if segment.is_empty() {
             return Err(PreferenceError::EmptyNamespaceSegment);
         }
 
-        validate_component(
-            segment,
-            PreferenceComponent::Namespace,
-        )?;
+        validate_component(segment, PreferenceComponent::Namespace)?;
     }
 
     Ok(())
@@ -1167,8 +1019,7 @@ mod tests {
     use super::*;
 
     fn key(value: &str) -> PreferenceKey {
-        PreferenceKey::from_qualified_name(value)
-            .expect("valid preference key")
+        PreferenceKey::from_qualified_name(value).expect("valid preference key")
     }
 
     #[test]
@@ -1182,9 +1033,7 @@ mod tests {
             "portability",
             "reliability",
         ] {
-            let preference_key =
-                PreferenceKey::unqualified(name)
-                    .expect("valid unqualified name");
+            let preference_key = PreferenceKey::unqualified(name).expect("valid unqualified name");
 
             assert_eq!(preference_key.name(), name);
             assert_eq!(preference_key.namespace(), None);
@@ -1206,31 +1055,18 @@ mod tests {
         ] {
             let preference_key = key(value);
 
-            assert_eq!(
-                preference_key.qualified_name(),
-                value
-            );
+            assert_eq!(preference_key.qualified_name(), value);
         }
     }
 
     #[test]
     fn preserves_namespace_and_name() {
-        let preference_key =
-            PreferenceKey::new(
-                "future::architecture",
-                "execution_metric",
-            )
+        let preference_key = PreferenceKey::new("future::architecture", "execution_metric")
             .expect("valid preference key");
 
-        assert_eq!(
-            preference_key.namespace(),
-            Some("future::architecture")
-        );
+        assert_eq!(preference_key.namespace(), Some("future::architecture"));
 
-        assert_eq!(
-            preference_key.name(),
-            "execution_metric"
-        );
+        assert_eq!(preference_key.name(), "execution_metric");
 
         assert_eq!(
             preference_key.to_string(),
@@ -1240,23 +1076,14 @@ mod tests {
 
     #[test]
     fn parses_unqualified_and_qualified_names() {
-        let unqualified =
-            PreferenceKey::from_qualified_name("latency")
-                .unwrap();
+        let unqualified = PreferenceKey::from_qualified_name("latency").unwrap();
 
-        let qualified =
-            PreferenceKey::from_qualified_name(
-                "quantum::fidelity",
-            )
-            .unwrap();
+        let qualified = PreferenceKey::from_qualified_name("quantum::fidelity").unwrap();
 
         assert_eq!(unqualified.namespace(), None);
         assert_eq!(unqualified.name(), "latency");
 
-        assert_eq!(
-            qualified.namespace(),
-            Some("quantum")
-        );
+        assert_eq!(qualified.namespace(), Some("quantum"));
 
         assert_eq!(qualified.name(), "fidelity");
     }
@@ -1282,18 +1109,9 @@ mod tests {
 
     #[test]
     fn rejects_control_characters() {
-        assert!(
-            PreferenceKey::unqualified("latency\n")
-                .is_err()
-        );
+        assert!(PreferenceKey::unqualified("latency\n").is_err());
 
-        assert!(
-            PreferenceKey::new(
-                "quantum",
-                "fidelity\0",
-            )
-            .is_err()
-        );
+        assert!(PreferenceKey::new("quantum", "fidelity\0",).is_err());
     }
 
     #[test]
@@ -1301,13 +1119,9 @@ mod tests {
         let long_name = "a".repeat(4096);
 
         let preference_key =
-            PreferenceKey::unqualified(long_name.clone())
-                .expect("long preference name is valid");
+            PreferenceKey::unqualified(long_name.clone()).expect("long preference name is valid");
 
-        assert_eq!(
-            preference_key.name(),
-            long_name
-        );
+        assert_eq!(preference_key.name(), long_name);
     }
 
     #[test]
@@ -1323,49 +1137,29 @@ mod tests {
             expression_schema: "resource-expression-v1".to_owned(),
         };
 
-        let preference = Preference::new(
-            key("quantum::fidelity"),
-            payload.clone(),
-        );
+        let preference = Preference::new(key("quantum::fidelity"), payload.clone());
 
         assert_eq!(preference.value(), &payload);
     }
 
     #[test]
     fn preference_does_not_require_payload_interpretation() {
-        let preference = Preference::new(
-            key("latency"),
-            vec![1_u8, 2_u8, 3_u8],
-        );
+        let preference = Preference::new(key("latency"), vec![1_u8, 2_u8, 3_u8]);
 
-        assert_eq!(
-            preference.value(),
-            &[1_u8, 2_u8, 3_u8]
-        );
+        assert_eq!(preference.value(), &[1_u8, 2_u8, 3_u8]);
     }
 
     #[test]
     fn rationale_is_optional_and_validated() {
-        let preference = Preference::new(
-            key("energy"),
-            "minimize".to_owned(),
-        )
-        .with_rationale("Reduce energy consumption")
-        .expect("valid rationale");
+        let preference = Preference::new(key("energy"), "minimize".to_owned())
+            .with_rationale("Reduce energy consumption")
+            .expect("valid rationale");
 
-        assert_eq!(
-            preference.rationale(),
-            Some("Reduce energy consumption")
-        );
+        assert_eq!(preference.rationale(), Some("Reduce energy consumption"));
 
-        assert!(
-            Preference::new(
-                key("energy"),
-                "minimize".to_owned(),
-            )
+        assert!(Preference::new(key("energy"), "minimize".to_owned(),)
             .with_rationale("   ")
-            .is_err()
-        );
+            .is_err());
     }
 
     #[test]
@@ -1377,91 +1171,49 @@ mod tests {
             .with_byte_range(10, 35)
             .expect("valid source range");
 
-        let preference = Preference::new(
-            key("classical::locality"),
-            "prefer-local".to_owned(),
-        )
-        .with_origin(origin);
+        let preference = Preference::new(key("classical::locality"), "prefer-local".to_owned())
+            .with_origin(origin);
 
-        assert_eq!(
-            preference.origin().source_id(),
-            Some("module.zm")
-        );
+        assert_eq!(preference.origin().source_id(), Some("module.zm"));
 
-        assert_eq!(
-            preference.origin().node_id(),
-            Some("node-17")
-        );
+        assert_eq!(preference.origin().node_id(), Some("node-17"));
 
-        assert_eq!(
-            preference.origin().producer(),
-            Some("frontend.semantic")
-        );
+        assert_eq!(preference.origin().producer(), Some("frontend.semantic"));
 
-        assert_eq!(
-            preference.origin().byte_range(),
-            Some((10, 35))
-        );
+        assert_eq!(preference.origin().byte_range(), Some((10, 35)));
     }
 
     #[test]
     fn rejects_invalid_source_ranges() {
         assert_eq!(
-            PreferenceOrigin::new()
-                .with_byte_range(20, 10),
-            Err(PreferenceError::InvalidSourceRange {
-                start: 20,
-                end: 10,
-            })
+            PreferenceOrigin::new().with_byte_range(20, 10),
+            Err(PreferenceError::InvalidSourceRange { start: 20, end: 10 })
         );
     }
 
     #[test]
     fn maps_payload_without_losing_metadata() {
-        let preference = Preference::new(
-            key("distributed::locality"),
-            10_u64,
-        )
-        .with_rationale("Keep related data close")
-        .unwrap()
-        .with_origin(
-            PreferenceOrigin::new()
-                .with_producer("frontend.semantic"),
-        );
+        let preference = Preference::new(key("distributed::locality"), 10_u64)
+            .with_rationale("Keep related data close")
+            .unwrap()
+            .with_origin(PreferenceOrigin::new().with_producer("frontend.semantic"));
 
-        let mapped = preference.map_value(
-            |value| value.to_string(),
-        );
+        let mapped = preference.map_value(|value| value.to_string());
 
         assert_eq!(mapped.value(), "10");
 
-        assert_eq!(
-            mapped.rationale(),
-            Some("Keep related data close")
-        );
+        assert_eq!(mapped.rationale(), Some("Keep related data close"));
 
-        assert_eq!(
-            mapped.origin().producer(),
-            Some("frontend.semantic")
-        );
+        assert_eq!(mapped.origin().producer(), Some("frontend.semantic"));
 
-        assert_eq!(
-            mapped.key().to_string(),
-            "distributed::locality"
-        );
+        assert_eq!(mapped.key().to_string(), "distributed::locality");
     }
 
     #[test]
     fn preserves_duplicate_preferences() {
-        let first = Preference::new(
-            key("latency"),
-            "minimize".to_owned(),
-        );
+        let first = Preference::new(key("latency"), "minimize".to_owned());
 
-        let second = Preference::new(
-            key("latency"),
-            "minimize".to_owned(),
-        );
+        let second = Preference::new(key("latency"), "minimize".to_owned());
 
         let mut preferences = PreferenceSet::new();
 
@@ -1474,111 +1226,56 @@ mod tests {
 
     #[test]
     fn preserves_different_values_for_the_same_identity() {
-        let first = Preference::new(
-            key("energy"),
-            "minimize".to_owned(),
-        );
+        let first = Preference::new(key("energy"), "minimize".to_owned());
 
-        let second = Preference::new(
-            key("energy"),
-            "maximize-efficiency".to_owned(),
-        );
+        let second = Preference::new(key("energy"), "maximize-efficiency".to_owned());
 
-        let preferences =
-            PreferenceSet::from_preferences([
-                first,
-                second,
-            ]);
+        let preferences = PreferenceSet::from_preferences([first, second]);
 
         let values: Vec<&str> = preferences
             .for_key(&key("energy"))
             .map(|preference| preference.value().as_str())
             .collect();
 
-        assert_eq!(
-            values,
-            vec![
-                "minimize",
-                "maximize-efficiency",
-            ]
-        );
+        assert_eq!(values, vec!["minimize", "maximize-efficiency",]);
     }
 
     #[test]
     fn preserves_insertion_order() {
-        let preferences =
-            PreferenceSet::from_preferences([
-                Preference::new(
-                    key("quantum::fidelity"),
-                    "high".to_owned(),
-                ),
-                Preference::new(
-                    key("classical::locality"),
-                    "prefer-local".to_owned(),
-                ),
-                Preference::new(
-                    key("distributed::locality"),
-                    "prefer-nearby".to_owned(),
-                ),
-            ]);
+        let preferences = PreferenceSet::from_preferences([
+            Preference::new(key("quantum::fidelity"), "high".to_owned()),
+            Preference::new(key("classical::locality"), "prefer-local".to_owned()),
+            Preference::new(key("distributed::locality"), "prefer-nearby".to_owned()),
+        ]);
 
         assert_eq!(
-            preferences
-                .get(0)
-                .unwrap()
-                .key()
-                .to_string(),
+            preferences.get(0).unwrap().key().to_string(),
             "quantum::fidelity"
         );
 
         assert_eq!(
-            preferences
-                .get(1)
-                .unwrap()
-                .key()
-                .to_string(),
+            preferences.get(1).unwrap().key().to_string(),
             "classical::locality"
         );
     }
 
     #[test]
     fn canonicalized_view_is_deterministic() {
-        let preferences =
-            PreferenceSet::from_preferences([
-                Preference::new(
-                    key("quantum::fidelity"),
-                    "high".to_owned(),
-                ),
-                Preference::new(
-                    key("classical::locality"),
-                    "local".to_owned(),
-                ),
-                Preference::new(
-                    key("energy"),
-                    "minimize".to_owned(),
-                ),
-            ]);
+        let preferences = PreferenceSet::from_preferences([
+            Preference::new(key("quantum::fidelity"), "high".to_owned()),
+            Preference::new(key("classical::locality"), "local".to_owned()),
+            Preference::new(key("energy"), "minimize".to_owned()),
+        ]);
 
-        let original_first =
-            preferences.get(0).unwrap().key().to_string();
+        let original_first = preferences.get(0).unwrap().key().to_string();
 
-        let canonicalized =
-            preferences.canonicalized();
+        let canonicalized = preferences.canonicalized();
 
-        assert_eq!(
-            canonicalized[0].key().to_string(),
-            "classical::locality"
-        );
+        assert_eq!(canonicalized[0].key().to_string(), "classical::locality");
 
-        assert_eq!(
-            canonicalized[1].key().to_string(),
-            "energy"
-        );
+        assert_eq!(canonicalized[1].key().to_string(), "energy");
 
-        assert_eq!(
-            canonicalized[2].key().to_string(),
-            "quantum::fidelity"
-        );
+        assert_eq!(canonicalized[2].key().to_string(), "quantum::fidelity");
 
         assert_eq!(
             preferences.get(0).unwrap().key().to_string(),
@@ -1588,24 +1285,13 @@ mod tests {
 
     #[test]
     fn canonicalization_preserves_relative_order_of_duplicates() {
-        let preferences =
-            PreferenceSet::from_preferences([
-                Preference::new(
-                    key("latency"),
-                    "first".to_owned(),
-                ),
-                Preference::new(
-                    key("energy"),
-                    "second".to_owned(),
-                ),
-                Preference::new(
-                    key("latency"),
-                    "third".to_owned(),
-                ),
-            ]);
+        let preferences = PreferenceSet::from_preferences([
+            Preference::new(key("latency"), "first".to_owned()),
+            Preference::new(key("energy"), "second".to_owned()),
+            Preference::new(key("latency"), "third".to_owned()),
+        ]);
 
-        let canonicalized =
-            preferences.canonicalized();
+        let canonicalized = preferences.canonicalized();
 
         let latency_values: Vec<&str> = canonicalized
             .iter()
@@ -1613,97 +1299,52 @@ mod tests {
             .map(|preference| preference.value().as_str())
             .collect();
 
-        assert_eq!(
-            latency_values,
-            vec!["first", "third"]
-        );
+        assert_eq!(latency_values, vec!["first", "third"]);
     }
 
     #[test]
     fn duplicate_groups_report_original_indices() {
-        let preferences =
-            PreferenceSet::from_preferences([
-                Preference::new(
-                    key("latency"),
-                    "minimize".to_owned(),
-                ),
-                Preference::new(
-                    key("energy"),
-                    "minimize".to_owned(),
-                ),
-                Preference::new(
-                    key("latency"),
-                    "prefer-low".to_owned(),
-                ),
-                Preference::new(
-                    key("latency"),
-                    "prefer-minimum".to_owned(),
-                ),
-            ]);
+        let preferences = PreferenceSet::from_preferences([
+            Preference::new(key("latency"), "minimize".to_owned()),
+            Preference::new(key("energy"), "minimize".to_owned()),
+            Preference::new(key("latency"), "prefer-low".to_owned()),
+            Preference::new(key("latency"), "prefer-minimum".to_owned()),
+        ]);
 
-        let groups =
-            preferences.duplicate_groups();
+        let groups = preferences.duplicate_groups();
 
         assert_eq!(groups.len(), 1);
 
-        assert_eq!(
-            groups[0].0,
-            key("latency")
-        );
+        assert_eq!(groups[0].0, key("latency"));
 
-        assert_eq!(
-            groups[0].1,
-            vec![0, 2, 3]
-        );
+        assert_eq!(groups[0].1, vec![0, 2, 3]);
     }
 
     #[test]
     fn namespace_filter_preserves_order() {
-        let preferences =
-            PreferenceSet::from_preferences([
-                Preference::new(
-                    key("quantum::fidelity"),
-                    "high".to_owned(),
-                ),
-                Preference::new(
-                    key("classical::locality"),
-                    "local".to_owned(),
-                ),
-                Preference::new(
-                    key("quantum::latency"),
-                    "low".to_owned(),
-                ),
-            ]);
+        let preferences = PreferenceSet::from_preferences([
+            Preference::new(key("quantum::fidelity"), "high".to_owned()),
+            Preference::new(key("classical::locality"), "local".to_owned()),
+            Preference::new(key("quantum::latency"), "low".to_owned()),
+        ]);
 
         let quantum_names: Vec<&str> = preferences
             .for_namespace("quantum")
             .map(|preference| preference.key().name())
             .collect();
 
-        assert_eq!(
-            quantum_names,
-            vec!["fidelity", "latency"]
-        );
+        assert_eq!(quantum_names, vec!["fidelity", "latency"]);
     }
 
     #[test]
     fn extend_preserves_entries_and_duplicates() {
         let mut first = PreferenceSet::new();
 
-        first.push(Preference::new(
-            key("latency"),
-            "minimize".to_owned(),
-        ));
+        first.push(Preference::new(key("latency"), "minimize".to_owned()));
 
         let second = PreferenceSet::from_preferences([
-            Preference::new(
-                key("energy"),
-                "minimize".to_owned(),
-            ),
-            Preference::new(
-                key("latency"),
-                "prefer-low".to_owned(),
-            ),
+            Preference::new(key("energy"), "minimize".to_owned()),
+            Preference::new(key("latency"), "prefer-low".to_owned()),
         ]);
 
         first.extend(second);
@@ -1714,13 +1355,10 @@ mod tests {
 
     #[test]
     fn clear_removes_all_local_declarations() {
-        let mut preferences =
-            PreferenceSet::from_preferences([
-                Preference::new(
-                    key("latency"),
-                    "minimize".to_owned(),
-                ),
-            ]);
+        let mut preferences = PreferenceSet::from_preferences([Preference::new(
+            key("latency"),
+            "minimize".to_owned(),
+        )]);
 
         preferences.clear();
 
@@ -1729,30 +1367,17 @@ mod tests {
 
     #[test]
     fn owned_iteration_preserves_insertion_order() {
-        let preferences =
-            PreferenceSet::from_preferences([
-                Preference::new(
-                    key("latency"),
-                    "first".to_owned(),
-                ),
-                Preference::new(
-                    key("energy"),
-                    "second".to_owned(),
-                ),
-            ]);
+        let preferences = PreferenceSet::from_preferences([
+            Preference::new(key("latency"), "first".to_owned()),
+            Preference::new(key("energy"), "second".to_owned()),
+        ]);
 
         let values: Vec<String> = preferences
             .into_iter()
             .map(|preference| preference.value().clone())
             .collect();
 
-        assert_eq!(
-            values,
-            vec![
-                "first".to_owned(),
-                "second".to_owned(),
-            ]
-        );
+        assert_eq!(values, vec!["first".to_owned(), "second".to_owned(),]);
     }
 
     #[test]

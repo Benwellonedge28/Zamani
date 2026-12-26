@@ -434,12 +434,7 @@ impl InterfaceDeclaration {
         validate_name(&name)?;
 
         Ok(Self {
-            node: Node::new(
-                id,
-                NodeKind::core(CoreNodeKind::Interface),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, NodeKind::core(CoreNodeKind::Interface), span, metadata),
             name,
             generic_parameters,
             extends,
@@ -571,14 +566,8 @@ impl InterfaceDeclaration {
     /// Replaces the generic-parameter references.
     ///
     /// Returns the previous collection.
-    pub fn replace_generic_parameters(
-        &mut self,
-        generic_parameters: Vec<NodeId>,
-    ) -> Vec<NodeId> {
-        core::mem::replace(
-            &mut self.generic_parameters,
-            generic_parameters,
-        )
+    pub fn replace_generic_parameters(&mut self, generic_parameters: Vec<NodeId>) -> Vec<NodeId> {
+        core::mem::replace(&mut self.generic_parameters, generic_parameters)
     }
 
     /// Returns the number of generic parameters.
@@ -807,18 +796,10 @@ impl fmt::Display for InterfaceDeclaration {
         }
 
         if !self.extends.is_empty() {
-            write!(
-                formatter,
-                " extends {}",
-                self.extends.len()
-            )?;
+            write!(formatter, " extends {}", self.extends.len())?;
         }
 
-        write!(
-            formatter,
-            " {{ {} member(s) }}",
-            self.members.len()
-        )
+        write!(formatter, " {{ {} member(s) }}", self.members.len())
     }
 }
 
@@ -841,11 +822,7 @@ pub enum InterfaceDeclarationError {
 impl fmt::Display for InterfaceDeclarationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str(
-                    "interface declaration name must not be empty",
-                )
-            }
+            Self::EmptyName => formatter.write_str("interface declaration name must not be empty"),
 
             Self::InvalidNodeKind { expected, actual } => {
                 write!(
@@ -869,9 +846,7 @@ impl std::error::Error for InterfaceDeclarationError {}
 /// Lexical identifier legality belongs to the lexer/parser and language
 /// grammar. Unicode identifier policy, reserved words, normalization, and
 /// namespace resolution must not be duplicated here.
-fn validate_name(
-    name: &str,
-) -> Result<(), InterfaceDeclarationError> {
+fn validate_name(name: &str) -> Result<(), InterfaceDeclarationError> {
     if name.is_empty() {
         return Err(InterfaceDeclarationError::EmptyName);
     }
@@ -887,8 +862,7 @@ mod tests {
     use super::super::super::source::SourceId;
 
     fn node_id(value: u64) -> NodeId {
-        NodeId::new(value)
-            .expect("test node ID must be non-zero")
+        NodeId::new(value).expect("test node ID must be non-zero")
     }
 
     fn span() -> Span {
@@ -908,10 +882,7 @@ mod tests {
         .expect("interface declaration should be valid");
 
         assert_eq!(declaration.name(), "Example");
-        assert_eq!(
-            declaration.kind().as_core(),
-            Some(CoreNodeKind::Interface)
-        );
+        assert_eq!(declaration.kind().as_core(), Some(CoreNodeKind::Interface));
         assert!(declaration.is_locally_valid());
         assert!(declaration.is_generic());
         assert!(declaration.has_extends());
@@ -962,14 +933,7 @@ mod tests {
             visited.push(id);
         });
 
-        assert_eq!(
-            visited,
-            vec![
-                node_id(2),
-                node_id(3),
-                node_id(4),
-            ]
-        );
+        assert_eq!(visited, vec![node_id(2), node_id(3), node_id(4),]);
     }
 
     #[test]
@@ -980,11 +944,7 @@ mod tests {
             "Example",
             vec![node_id(2), node_id(3)],
             vec![node_id(4)],
-            vec![
-                node_id(5),
-                node_id(6),
-                node_id(7),
-            ],
+            vec![node_id(5), node_id(6), node_id(7)],
         )
         .expect("interface declaration should be valid");
 
@@ -1002,10 +962,7 @@ mod tests {
             Vec::new(),
         );
 
-        assert_eq!(
-            result,
-            Err(InterfaceDeclarationError::EmptyName)
-        );
+        assert_eq!(result, Err(InterfaceDeclarationError::EmptyName));
     }
 
     #[test]
@@ -1028,16 +985,15 @@ mod tests {
 
     #[test]
     fn replacing_name_preserves_structure() {
-        let mut declaration =
-            InterfaceDeclaration::without_metadata(
-                node_id(1),
-                span(),
-                "Before",
-                vec![node_id(2)],
-                vec![node_id(3)],
-                vec![node_id(4), node_id(5)],
-            )
-            .expect("interface declaration should be valid");
+        let mut declaration = InterfaceDeclaration::without_metadata(
+            node_id(1),
+            span(),
+            "Before",
+            vec![node_id(2)],
+            vec![node_id(3)],
+            vec![node_id(4), node_id(5)],
+        )
+        .expect("interface declaration should be valid");
 
         let previous = declaration
             .replace_name("After")
@@ -1045,10 +1001,7 @@ mod tests {
 
         assert_eq!(previous, "Before");
         assert_eq!(declaration.name(), "After");
-        assert_eq!(
-            declaration.generic_parameter_count(),
-            1
-        );
+        assert_eq!(declaration.generic_parameter_count(), 1);
         assert_eq!(declaration.extends_count(), 1);
         assert_eq!(declaration.member_count(), 2);
     }
@@ -1103,42 +1056,26 @@ mod tests {
         let ast_node: &dyn AstNode = &declaration;
 
         assert_eq!(ast_node.id(), node_id(1));
-        assert_eq!(
-            ast_node.kind().as_core(),
-            Some(CoreNodeKind::Interface)
-        );
+        assert_eq!(ast_node.kind().as_core(), Some(CoreNodeKind::Interface));
     }
 
     #[test]
     fn replacing_relationships_preserves_source_order() {
-        let mut declaration =
-            InterfaceDeclaration::without_metadata(
-                node_id(1),
-                span(),
-                "Example",
-                vec![node_id(2)],
-                vec![node_id(3)],
-                vec![node_id(4)],
-            )
-            .expect("interface declaration should be valid");
+        let mut declaration = InterfaceDeclaration::without_metadata(
+            node_id(1),
+            span(),
+            "Example",
+            vec![node_id(2)],
+            vec![node_id(3)],
+            vec![node_id(4)],
+        )
+        .expect("interface declaration should be valid");
 
-        let old_generics = declaration
-            .replace_generic_parameters(vec![
-                node_id(10),
-                node_id(11),
-            ]);
+        let old_generics = declaration.replace_generic_parameters(vec![node_id(10), node_id(11)]);
 
-        let old_extends =
-            declaration.replace_extends(vec![
-                node_id(12),
-                node_id(13),
-            ]);
+        let old_extends = declaration.replace_extends(vec![node_id(12), node_id(13)]);
 
-        let old_members =
-            declaration.replace_members(vec![
-                node_id(14),
-                node_id(15),
-            ]);
+        let old_members = declaration.replace_members(vec![node_id(14), node_id(15)]);
 
         assert_eq!(old_generics, vec![node_id(2)]);
         assert_eq!(old_extends, vec![node_id(3)]);
@@ -1176,14 +1113,8 @@ mod tests {
         );
 
         assert!(declaration.has_extends());
-        assert_eq!(
-            declaration.extends_count(),
-            declaration.extends().len()
-        );
+        assert_eq!(declaration.extends_count(), declaration.extends().len());
 
-        assert_eq!(
-            declaration.member_count(),
-            declaration.members().len()
-        );
+        assert_eq!(declaration.member_count(), declaration.members().len());
     }
 }

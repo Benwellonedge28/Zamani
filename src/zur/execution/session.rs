@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -125,33 +124,16 @@ use core::fmt;
 
 use std::any::Any;
 use std::collections::BTreeMap;
-use std::sync::{
-    Arc,
-    Mutex,
-    MutexGuard,
-};
-use std::sync::atomic::{
-    AtomicBool,
-    Ordering,
-};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use crate::stdlib::context::{
-    CancellationSignal,
-    OperationContext,
-};
+use crate::stdlib::context::{CancellationSignal, OperationContext};
 
 use crate::zur::core::context::RuntimeContext;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
-use crate::zur::ids::{
-    ResourceLeaseId,
-    ServiceInstanceId,
-    SessionId,
-};
+use crate::zur::ids::{ResourceLeaseId, ServiceInstanceId, SessionId};
 
 // ============================================================================
 // COMPONENT IDENTITY
@@ -281,10 +263,8 @@ impl SessionDiagnostic {
 
         if self.metadata.contains_key(&key) {
             return Err(
-                ZurError::invalid_input(
-                    "duplicate session diagnostic metadata key",
-                )
-                .with_component(COMPONENT),
+                ZurError::invalid_input("duplicate session diagnostic metadata key")
+                    .with_component(COMPONENT),
             );
         }
 
@@ -340,10 +320,7 @@ impl SessionCancellation {
     /// The first cancellation reason is retained.
     ///
     /// Repeated cancellation requests are idempotent.
-    pub fn cancel(
-        &self,
-        reason: impl Into<String>,
-    ) -> ZurResult<bool> {
+    pub fn cancel(&self, reason: impl Into<String>) -> ZurResult<bool> {
         let reason = reason.into();
 
         validate_label(&reason, "cancellation reason")?;
@@ -376,12 +353,10 @@ impl SessionCancellation {
         Ok(self.lock_reason()?.clone())
     }
 
-    fn lock_reason(
-        &self,
-    ) -> ZurResult<MutexGuard<'_, Option<String>>> {
-        self.reason.lock().map_err(|_| {
-            internal_error("session cancellation lock was poisoned")
-        })
+    fn lock_reason(&self) -> ZurResult<MutexGuard<'_, Option<String>>> {
+        self.reason
+            .lock()
+            .map_err(|_| internal_error("session cancellation lock was poisoned"))
     }
 }
 
@@ -396,10 +371,7 @@ impl CancellationSignal for SessionCancellation {
 }
 
 impl fmt::Debug for SessionCancellation {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("SessionCancellation")
             .field("cancelled", &self.is_requested())
@@ -425,8 +397,7 @@ struct CombinedCancellation {
 
 impl CancellationSignal for CombinedCancellation {
     fn is_cancelled(&self) -> bool {
-        self.parent.is_cancelled()
-            || self.session.is_requested()
+        self.parent.is_cancelled() || self.session.is_requested()
     }
 
     fn cancellation_reason(&self) -> Option<String> {
@@ -461,10 +432,7 @@ pub struct ServiceLeaseReference {
 
 impl ServiceLeaseReference {
     /// Creates a reference to an existing service lease.
-    pub fn new<T>(
-        service_id: ServiceInstanceId,
-        lease: Arc<T>,
-    ) -> Self
+    pub fn new<T>(service_id: ServiceInstanceId, lease: Arc<T>) -> Self
     where
         T: Any + Send + Sync,
     {
@@ -491,10 +459,7 @@ impl ServiceLeaseReference {
 }
 
 impl fmt::Debug for ServiceLeaseReference {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ServiceLeaseReference")
             .field("service_id", &self.service_id)
@@ -521,10 +486,7 @@ pub struct ResourceAccountingReference {
 
 impl ResourceAccountingReference {
     /// Creates a reference to an existing resource-accounting object.
-    pub fn new<T>(
-        lease_id: ResourceLeaseId,
-        accounting: Arc<T>,
-    ) -> Self
+    pub fn new<T>(lease_id: ResourceLeaseId, accounting: Arc<T>) -> Self
     where
         T: Any + Send + Sync,
     {
@@ -551,10 +513,7 @@ impl ResourceAccountingReference {
 }
 
 impl fmt::Debug for ResourceAccountingReference {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ResourceAccountingReference")
             .field("lease_id", &self.lease_id)
@@ -587,10 +546,7 @@ impl SessionInner {
         }
     }
 
-    fn transition(
-        &mut self,
-        next: SessionStatus,
-    ) -> ZurResult<()> {
+    fn transition(&mut self, next: SessionStatus) -> ZurResult<()> {
         let allowed = match self.status {
             SessionStatus::Created => {
                 matches!(
@@ -605,18 +561,12 @@ impl SessionInner {
             SessionStatus::Active => {
                 matches!(
                     next,
-                    SessionStatus::Cancelling
-                        | SessionStatus::Failed
-                        | SessionStatus::Closing
+                    SessionStatus::Cancelling | SessionStatus::Failed | SessionStatus::Closing
                 )
             }
 
             SessionStatus::Cancelling => {
-                matches!(
-                    next,
-                    SessionStatus::Failed
-                        | SessionStatus::Closing
-                )
+                matches!(next, SessionStatus::Failed | SessionStatus::Closing)
             }
 
             SessionStatus::Failed => {
@@ -631,17 +581,12 @@ impl SessionInner {
         };
 
         if !allowed {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "invalid session transition: {:?} -> {:?}",
-                        self.status,
-                        next,
-                    ),
-                )
-                .with_component(COMPONENT)
-                .with_operation("transition"),
-            );
+            return Err(ZurError::invalid_input(format!(
+                "invalid session transition: {:?} -> {:?}",
+                self.status, next,
+            ))
+            .with_component(COMPONENT)
+            .with_operation("transition"));
         }
 
         self.status = next;
@@ -807,21 +752,15 @@ impl ExecutionSession {
     ///
     /// Returns a structured error when the runtime context is invalid
     /// or the operation context cannot be constructed.
-    pub fn new(
-        session_id: SessionId,
-        runtime_context: Arc<RuntimeContext>,
-    ) -> ZurResult<Self> {
+    pub fn new(session_id: SessionId, runtime_context: Arc<RuntimeContext>) -> ZurResult<Self> {
         runtime_context.validate()?;
 
-        let cancellation = Arc::new(
-            SessionCancellation::default(),
-        );
+        let cancellation = Arc::new(SessionCancellation::default());
 
-        let combined: Arc<dyn CancellationSignal> =
-            Arc::new(CombinedCancellation {
-                parent: runtime_context.cancellation_signal(),
-                session: Arc::clone(&cancellation),
-            });
+        let combined: Arc<dyn CancellationSignal> = Arc::new(CombinedCancellation {
+            parent: runtime_context.cancellation_signal(),
+            session: Arc::clone(&cancellation),
+        });
 
         let operation_context = runtime_context
             .operation_context()
@@ -864,9 +803,7 @@ impl ExecutionSession {
 
     /// Returns the parent runtime identity.
     #[must_use]
-    pub fn runtime_id(
-        &self,
-    ) -> &crate::zur::ids::RuntimeInstanceId {
+    pub fn runtime_id(&self) -> &crate::zur::ids::RuntimeInstanceId {
         self.runtime_context.runtime_id()
     }
 
@@ -906,16 +843,12 @@ impl ExecutionSession {
         let reason = self
             .operation_context
             .cancellation_reason()
-            .unwrap_or_else(|| {
-                "execution session was cancelled".to_owned()
-            });
+            .unwrap_or_else(|| "execution session was cancelled".to_owned());
 
-        Err(
-            ZurError::cancelled(reason)
-                .with_component(COMPONENT)
-                .with_operation("check_cancelled")
-                .with_execution(self.session_id.to_string()),
-        )
+        Err(ZurError::cancelled(reason)
+            .with_component(COMPONENT)
+            .with_operation("check_cancelled")
+            .with_execution(self.session_id.to_string()))
     }
 
     // ------------------------------------------------------------------------
@@ -933,8 +866,7 @@ impl ExecutionSession {
     pub fn activate(&self) -> ZurResult<()> {
         self.check_cancelled()?;
 
-        self.lock_inner()?
-            .transition(SessionStatus::Active)
+        self.lock_inner()?.transition(SessionStatus::Active)
     }
 
     /// Requests cooperative cancellation of this session.
@@ -946,10 +878,7 @@ impl ExecutionSession {
     /// or shutting down.
     ///
     /// This operation does not establish that external work stopped.
-    pub fn request_cancellation(
-        &self,
-        reason: impl Into<String>,
-    ) -> ZurResult<bool> {
+    pub fn request_cancellation(&self, reason: impl Into<String>) -> ZurResult<bool> {
         let changed = self.cancellation.cancel(reason)?;
 
         if !changed {
@@ -959,8 +888,7 @@ impl ExecutionSession {
         let mut inner = self.lock_inner()?;
 
         match inner.status {
-            SessionStatus::Created
-            | SessionStatus::Active => {
+            SessionStatus::Created | SessionStatus::Active => {
                 inner.transition(SessionStatus::Cancelling)?;
             }
 
@@ -977,10 +905,7 @@ impl ExecutionSession {
     ///
     /// This records a local session-level failure.
     /// It does not invent a failure result for an individual execution.
-    pub fn fail(
-        &self,
-        reason: impl Into<String>,
-    ) -> ZurResult<()> {
+    pub fn fail(&self, reason: impl Into<String>) -> ZurResult<()> {
         let reason = reason.into();
 
         validate_label(&reason, "failure reason")?;
@@ -988,20 +913,13 @@ impl ExecutionSession {
         let mut inner = self.lock_inner()?;
 
         match inner.status {
-            SessionStatus::Closed
-            | SessionStatus::Closing => {
-                return Err(
-                    invalid_state(
-                        "cannot fail a closing or closed session",
-                    ),
-                );
+            SessionStatus::Closed | SessionStatus::Closing => {
+                return Err(invalid_state("cannot fail a closing or closed session"));
             }
 
             SessionStatus::Failed => return Ok(()),
 
-            SessionStatus::Created
-            | SessionStatus::Active
-            | SessionStatus::Cancelling => {}
+            SessionStatus::Created | SessionStatus::Active | SessionStatus::Cancelling => {}
         }
 
         inner.transition(SessionStatus::Failed)?;
@@ -1032,9 +950,8 @@ impl ExecutionSession {
             | SessionStatus::Failed => {}
         }
 
-        self.cancellation.cancel(
-            "execution session is shutting down",
-        )?;
+        self.cancellation
+            .cancel("execution session is shutting down")?;
 
         inner.transition(SessionStatus::Closing)?;
 
@@ -1062,11 +979,9 @@ impl ExecutionSession {
         inner.transition(SessionStatus::Closed)?;
 
         // Drop externally owned references outside the mutex.
-        let service_leases =
-            core::mem::take(&mut inner.service_leases);
+        let service_leases = core::mem::take(&mut inner.service_leases);
 
-        let resource_references =
-            core::mem::take(&mut inner.resource_references);
+        let resource_references = core::mem::take(&mut inner.resource_references);
 
         drop(inner);
 
@@ -1088,10 +1003,7 @@ impl ExecutionSession {
     ///
     /// The service lease must already have been acquired by its
     /// canonical service-management authority.
-    pub fn attach_service_lease(
-        &self,
-        lease: ServiceLeaseReference,
-    ) -> ZurResult<()> {
+    pub fn attach_service_lease(&self, lease: ServiceLeaseReference) -> ZurResult<()> {
         self.check_cancelled()?;
 
         let mut inner = self.lock_inner()?;
@@ -1101,27 +1013,18 @@ impl ExecutionSession {
         if inner
             .service_leases
             .iter()
-            .any(|existing| {
-                existing.service_id() == lease.service_id()
-            })
+            .any(|existing| existing.service_id() == lease.service_id())
         {
-            return Err(
-                ZurError::invalid_input(
-                    "service lease is already attached to this session",
-                )
-                .with_component(COMPONENT)
-                .with_operation("attach_service_lease"),
-            );
+            return Err(ZurError::invalid_input(
+                "service lease is already attached to this session",
+            )
+            .with_component(COMPONENT)
+            .with_operation("attach_service_lease"));
         }
 
-        inner
-            .service_leases
-            .try_reserve(1)
-            .map_err(|error| {
-                internal_error(format!(
-                    "unable to reserve service lease storage: {error}"
-                ))
-            })?;
+        inner.service_leases.try_reserve(1).map_err(|error| {
+            internal_error(format!("unable to reserve service lease storage: {error}"))
+        })?;
 
         inner.service_leases.push(lease);
 
@@ -1144,13 +1047,9 @@ impl ExecutionSession {
         let position = inner
             .service_leases
             .iter()
-            .position(|lease| {
-                lease.service_id() == service_id
-            });
+            .position(|lease| lease.service_id() == service_id);
 
-        Ok(position.map(|index| {
-            inner.service_leases.remove(index)
-        }))
+        Ok(position.map(|index| inner.service_leases.remove(index)))
     }
 
     // ------------------------------------------------------------------------
@@ -1176,27 +1075,20 @@ impl ExecutionSession {
         if inner
             .resource_references
             .iter()
-            .any(|existing| {
-                existing.lease_id() == reference.lease_id()
-            })
+            .any(|existing| existing.lease_id() == reference.lease_id())
         {
-            return Err(
-                ZurError::invalid_input(
-                    "resource-accounting reference is already attached",
-                )
-                .with_component(COMPONENT)
-                .with_operation("attach_resource_reference"),
-            );
+            return Err(ZurError::invalid_input(
+                "resource-accounting reference is already attached",
+            )
+            .with_component(COMPONENT)
+            .with_operation("attach_resource_reference"));
         }
 
-        inner
-            .resource_references
-            .try_reserve(1)
-            .map_err(|error| {
-                internal_error(format!(
-                    "unable to reserve resource reference storage: {error}"
-                ))
-            })?;
+        inner.resource_references.try_reserve(1).map_err(|error| {
+            internal_error(format!(
+                "unable to reserve resource reference storage: {error}"
+            ))
+        })?;
 
         inner.resource_references.push(reference);
 
@@ -1217,13 +1109,9 @@ impl ExecutionSession {
         let position = inner
             .resource_references
             .iter()
-            .position(|reference| {
-                reference.lease_id() == lease_id
-            });
+            .position(|reference| reference.lease_id() == lease_id);
 
-        Ok(position.map(|index| {
-            inner.resource_references.remove(index)
-        }))
+        Ok(position.map(|index| inner.resource_references.remove(index)))
     }
 
     // ------------------------------------------------------------------------
@@ -1233,22 +1121,14 @@ impl ExecutionSession {
     /// Appends a structured session diagnostic.
     ///
     /// Diagnostics are retained for the lifetime of the open session.
-    pub fn record_diagnostic(
-        &self,
-        diagnostic: SessionDiagnostic,
-    ) -> ZurResult<()> {
+    pub fn record_diagnostic(&self, diagnostic: SessionDiagnostic) -> ZurResult<()> {
         let mut inner = self.lock_inner()?;
 
         self.ensure_not_closed(&inner)?;
 
-        inner
-            .diagnostics
-            .try_reserve(1)
-            .map_err(|error| {
-                internal_error(format!(
-                    "unable to reserve diagnostic storage: {error}"
-                ))
-            })?;
+        inner.diagnostics.try_reserve(1).map_err(|error| {
+            internal_error(format!("unable to reserve diagnostic storage: {error}"))
+        })?;
 
         inner.diagnostics.push(diagnostic);
 
@@ -1256,9 +1136,7 @@ impl ExecutionSession {
     }
 
     /// Returns a consistent snapshot of all diagnostics.
-    pub fn diagnostics(
-        &self,
-    ) -> ZurResult<Vec<SessionDiagnostic>> {
+    pub fn diagnostics(&self) -> ZurResult<Vec<SessionDiagnostic>> {
         Ok(self.lock_inner()?.diagnostics.clone())
     }
 
@@ -1275,10 +1153,7 @@ impl ExecutionSession {
         Ok(SessionSnapshot {
             session_id: self.session_id.clone(),
 
-            runtime_id: self
-                .runtime_context
-                .runtime_id()
-                .to_string(),
+            runtime_id: self.runtime_context.runtime_id().to_string(),
 
             status: inner.status,
 
@@ -1286,8 +1161,7 @@ impl ExecutionSession {
 
             service_lease_count: inner.service_leases.len(),
 
-            resource_reference_count:
-                inner.resource_references.len(),
+            resource_reference_count: inner.resource_references.len(),
 
             diagnostic_count: inner.diagnostics.len(),
         })
@@ -1297,35 +1171,24 @@ impl ExecutionSession {
     // Internal helpers
     // ------------------------------------------------------------------------
 
-    fn lock_inner(
-        &self,
-    ) -> ZurResult<MutexGuard<'_, SessionInner>> {
-        self.shared.inner.lock().map_err(|_| {
-            internal_error("execution session state lock was poisoned")
-        })
+    fn lock_inner(&self) -> ZurResult<MutexGuard<'_, SessionInner>> {
+        self.shared
+            .inner
+            .lock()
+            .map_err(|_| internal_error("execution session state lock was poisoned"))
     }
 
-    fn ensure_active(
-        &self,
-        inner: &SessionInner,
-    ) -> ZurResult<()> {
+    fn ensure_active(&self, inner: &SessionInner) -> ZurResult<()> {
         if !inner.status.accepts_operations() {
-            return Err(invalid_state(
-                "execution session is not active",
-            ));
+            return Err(invalid_state("execution session is not active"));
         }
 
         Ok(())
     }
 
-    fn ensure_not_closed(
-        &self,
-        inner: &SessionInner,
-    ) -> ZurResult<()> {
+    fn ensure_not_closed(&self, inner: &SessionInner) -> ZurResult<()> {
         if inner.status == SessionStatus::Closed {
-            return Err(invalid_state(
-                "execution session is already closed",
-            ));
+            return Err(invalid_state("execution session is already closed"));
         }
 
         Ok(())
@@ -1333,17 +1196,11 @@ impl ExecutionSession {
 }
 
 impl fmt::Debug for ExecutionSession {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ExecutionSession")
             .field("session_id", &self.session_id)
-            .field(
-                "runtime_id",
-                self.runtime_context.runtime_id(),
-            )
+            .field("runtime_id", self.runtime_context.runtime_id())
             .field("status", &self.status().ok())
             .field("cancelled", &self.is_cancelled())
             .finish()
@@ -1354,25 +1211,18 @@ impl fmt::Debug for ExecutionSession {
 // VALIDATION AND ERROR HELPERS
 // ============================================================================
 
-fn validate_label(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_label(value: &str, description: &str) -> ZurResult<()> {
     if value.trim().is_empty() {
         return Err(
-            ZurError::invalid_input(
-                format!("{description} must not be empty"),
-            )
-            .with_component(COMPONENT),
+            ZurError::invalid_input(format!("{description} must not be empty"))
+                .with_component(COMPONENT),
         );
     }
 
     if value.chars().any(char::is_control) {
         return Err(
-            ZurError::invalid_input(
-                format!("{description} contains control characters"),
-            )
-            .with_component(COMPONENT),
+            ZurError::invalid_input(format!("{description} contains control characters"))
+                .with_component(COMPONENT),
         );
     }
 
@@ -1386,8 +1236,7 @@ fn invalid_state(message: impl Into<String>) -> ZurError {
 }
 
 fn internal_error(message: impl Into<String>) -> ZurError {
-    ZurError::internal(message)
-        .with_component(COMPONENT)
+    ZurError::internal(message).with_component(COMPONENT)
 }
 
 // ============================================================================
@@ -1420,17 +1269,13 @@ mod tests {
     fn cancellation_is_idempotent() {
         let cancellation = SessionCancellation::default();
 
-        assert!(
-            cancellation
-                .cancel("requested by caller")
-                .expect("cancellation should succeed")
-        );
+        assert!(cancellation
+            .cancel("requested by caller")
+            .expect("cancellation should succeed"));
 
-        assert!(
-            !cancellation
-                .cancel("second request")
-                .expect("repeated cancellation should succeed")
-        );
+        assert!(!cancellation
+            .cancel("second request")
+            .expect("repeated cancellation should succeed"));
 
         assert!(cancellation.is_requested());
 
@@ -1444,9 +1289,7 @@ mod tests {
     fn cancellation_rejects_empty_reason() {
         let cancellation = SessionCancellation::default();
 
-        assert!(
-            cancellation.cancel("").is_err()
-        );
+        assert!(cancellation.cancel("").is_err());
 
         assert!(!cancellation.is_requested());
     }
@@ -1468,41 +1311,25 @@ mod tests {
 
     #[test]
     fn diagnostics_validate_input() {
-        assert!(
-            SessionDiagnostic::new(
-                DiagnosticLevel::Info,
-                "zur.execution",
-                "execution started",
-            )
-            .is_ok()
-        );
+        assert!(SessionDiagnostic::new(
+            DiagnosticLevel::Info,
+            "zur.execution",
+            "execution started",
+        )
+        .is_ok());
 
-        assert!(
-            SessionDiagnostic::new(
-                DiagnosticLevel::Error,
-                "",
-                "invalid",
-            )
-            .is_err()
-        );
+        assert!(SessionDiagnostic::new(DiagnosticLevel::Error, "", "invalid",).is_err());
     }
 
     #[test]
     fn diagnostic_metadata_rejects_duplicate_keys() {
-        let diagnostic = SessionDiagnostic::new(
-            DiagnosticLevel::Info,
-            "zur.execution",
-            "execution prepared",
-        )
-        .expect("diagnostic should be valid")
-        .with_metadata("stage", "prepare")
-        .expect("metadata should be accepted");
+        let diagnostic =
+            SessionDiagnostic::new(DiagnosticLevel::Info, "zur.execution", "execution prepared")
+                .expect("diagnostic should be valid")
+                .with_metadata("stage", "prepare")
+                .expect("metadata should be accepted");
 
-        assert!(
-            diagnostic
-                .with_metadata("stage", "execute")
-                .is_err()
-        );
+        assert!(diagnostic.with_metadata("stage", "execute").is_err());
     }
 
     #[test]
@@ -1536,29 +1363,17 @@ mod tests {
 
         let cloned = snapshot.clone();
 
-        assert_eq!(
-            cloned.status(),
-            SessionStatus::Active
-        );
+        assert_eq!(cloned.status(), SessionStatus::Active);
 
-        assert_eq!(
-            cloned.service_lease_count(),
-            0
-        );
+        assert_eq!(cloned.service_lease_count(), 0);
     }
 
     fn test_session_id() -> SessionId {
         use crate::zur::ids::RuntimeId;
 
-        let namespace = crate::zur::ids::IdNamespace::new(
-            "zamani.runtime.session",
-        )
-        .expect("valid identity namespace");
+        let namespace = crate::zur::ids::IdNamespace::new("zamani.runtime.session")
+            .expect("valid identity namespace");
 
-        SessionId::new(
-            namespace,
-            vec![1],
-        )
-        .expect("valid session identity")
+        SessionId::new(namespace, vec![1]).expect("valid session identity")
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -223,9 +222,7 @@ impl DataExchangeEndpoint {
             schema: DataExchangeIdentifier::new(schema)?,
             format: DataExchangeIdentifier::new(format)?,
             encoding: DataExchangeIdentifier::new(encoding)?,
-            version: version
-                .map(DataExchangeIdentifier::new)
-                .transpose()?,
+            version: version.map(DataExchangeIdentifier::new).transpose()?,
         })
     }
 
@@ -400,10 +397,7 @@ impl DataExchangeContract {
 
     /// Sets the integrity requirement.
     #[must_use]
-    pub fn with_integrity(
-        mut self,
-        integrity: IntegrityRequirement,
-    ) -> Self {
+    pub fn with_integrity(mut self, integrity: IntegrityRequirement) -> Self {
         self.integrity = integrity;
         self
     }
@@ -536,9 +530,7 @@ fn validate_identifier(
     subject: &str,
     identifier: &DataExchangeIdentifier,
 ) -> DataExchangeResult<()> {
-    if identifier.as_str().trim().is_empty()
-        || identifier.as_str().contains('\0')
-    {
+    if identifier.as_str().trim().is_empty() || identifier.as_str().contains('\0') {
         return Err(DataExchangeError::new(
             DataExchangeErrorKind::InvalidIdentifier,
             subject,
@@ -553,18 +545,9 @@ fn validate_identifier(
 mod tests {
     use super::*;
 
-    fn endpoint(
-        schema: &str,
-        format: &str,
-        encoding: &str,
-    ) -> DataExchangeEndpoint {
-        DataExchangeEndpoint::new(
-            schema,
-            format,
-            encoding,
-            None,
-        )
-        .expect("test endpoint should be valid")
+    fn endpoint(schema: &str, format: &str, encoding: &str) -> DataExchangeEndpoint {
+        DataExchangeEndpoint::new(schema, format, encoding, None)
+            .expect("test endpoint should be valid")
     }
 
     fn contract() -> DataExchangeContract {
@@ -578,13 +561,10 @@ mod tests {
 
     #[test]
     fn rejects_empty_identifiers() {
-        let error = DataExchangeIdentifier::new("  ")
-            .expect_err("blank identifier must be rejected");
+        let error =
+            DataExchangeIdentifier::new("  ").expect_err("blank identifier must be rejected");
 
-        assert_eq!(
-            error.kind(),
-            DataExchangeErrorKind::InvalidIdentifier
-        );
+        assert_eq!(error.kind(), DataExchangeErrorKind::InvalidIdentifier);
     }
 
     #[test]
@@ -597,18 +577,12 @@ mod tests {
         let value = contract();
 
         assert_eq!(value.destination().format().as_str(), "future.format");
-        assert_eq!(
-            value.destination().encoding().as_str(),
-            "future.encoding"
-        );
+        assert_eq!(value.destination().encoding().as_str(), "future.encoding");
     }
 
     #[test]
     fn defaults_to_rejecting_data_loss() {
-        assert_eq!(
-            contract().data_loss_policy(),
-            DataLossPolicy::RejectLoss
-        );
+        assert_eq!(contract().data_loss_policy(), DataLossPolicy::RejectLoss);
     }
 
     #[test]
@@ -618,10 +592,7 @@ mod tests {
             .with_ordering(OrderingGuarantee::PreserveSourceOrder);
 
         assert_eq!(value.transfer_mode(), TransferMode::Streaming);
-        assert_eq!(
-            value.ordering(),
-            OrderingGuarantee::PreserveSourceOrder
-        );
+        assert_eq!(value.ordering(), OrderingGuarantee::PreserveSourceOrder);
     }
 
     #[test]
@@ -650,8 +621,7 @@ mod tests {
         let algorithm = DataExchangeIdentifier::new("future.digest")
             .expect("algorithm identifier should be valid");
 
-        let value = contract()
-            .with_integrity(IntegrityRequirement::Digest(algorithm));
+        let value = contract().with_integrity(IntegrityRequirement::Digest(algorithm));
 
         assert!(value.validate().is_ok());
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -176,20 +175,11 @@ impl RequirementKey {
         let namespace = namespace.into();
         let name = name.into();
 
-        validate_component(
-            &namespace,
-            RequirementComponent::Namespace,
-        )?;
+        validate_component(&namespace, RequirementComponent::Namespace)?;
 
-        validate_component(
-            &name,
-            RequirementComponent::Name,
-        )?;
+        validate_component(&name, RequirementComponent::Name)?;
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Returns the namespace exactly as stored.
@@ -215,26 +205,14 @@ impl RequirementKey {
 
     /// Checks identity without allocating a temporary key.
     #[must_use]
-    pub fn matches(
-        &self,
-        namespace: &str,
-        name: &str,
-    ) -> bool {
+    pub fn matches(&self, namespace: &str, name: &str) -> bool {
         self.namespace == namespace && self.name == name
     }
 }
 
 impl fmt::Display for RequirementKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}::{}",
-            self.namespace,
-            self.name
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}::{}", self.namespace, self.name)
     }
 }
 
@@ -280,10 +258,7 @@ impl Requirement {
         namespace: impl Into<String>,
         name: impl Into<String>,
     ) -> Result<Self, RequirementError> {
-        Ok(Self::new(RequirementKey::new(
-            namespace,
-            name,
-        )?))
+        Ok(Self::new(RequirementKey::new(namespace, name)?))
     }
 
     /// Returns the requirement identity.
@@ -326,10 +301,7 @@ impl Requirement {
 }
 
 impl fmt::Display for Requirement {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.key.fmt(formatter)
     }
 }
@@ -377,47 +349,33 @@ impl RequirementSet {
     ///
     /// The iterator's order and duplicate entries are preserved.
     #[must_use]
-    pub fn from_requirements(
-        requirements: impl IntoIterator<Item = Requirement>,
-    ) -> Self {
+    pub fn from_requirements(requirements: impl IntoIterator<Item = Requirement>) -> Self {
         Self {
             requirements: requirements.into_iter().collect(),
         }
     }
 
     /// Adds one validated requirement.
-    pub fn push(
-        &mut self,
-        requirement: Requirement,
-    ) {
+    pub fn push(&mut self, requirement: Requirement) {
         self.requirements.push(requirement);
     }
 
     /// Adds a requirement and returns the updated collection.
     #[must_use]
-    pub fn with(
-        mut self,
-        requirement: Requirement,
-    ) -> Self {
+    pub fn with(mut self, requirement: Requirement) -> Self {
         self.push(requirement);
         self
     }
 
     /// Appends another collection, preserving its order and duplicates.
-    pub fn extend(
-        &mut self,
-        other: Self,
-    ) {
+    pub fn extend(&mut self, other: Self) {
         self.requirements.extend(other.requirements);
     }
 
     /// Appends requirements from an iterator.
     ///
     /// Existing entries are not deduplicated or reordered.
-    pub fn extend_from(
-        &mut self,
-        requirements: impl IntoIterator<Item = Requirement>,
-    ) {
+    pub fn extend_from(&mut self, requirements: impl IntoIterator<Item = Requirement>) {
         self.requirements.extend(requirements);
     }
 
@@ -434,18 +392,13 @@ impl RequirementSet {
     }
 
     /// Returns requirements in insertion order.
-    pub fn iter(
-        &self,
-    ) -> core::slice::Iter<'_, Requirement> {
+    pub fn iter(&self) -> core::slice::Iter<'_, Requirement> {
         self.requirements.iter()
     }
 
     /// Returns a requirement by insertion-order index.
     #[must_use]
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> Option<&Requirement> {
+    pub fn get(&self, index: usize) -> Option<&Requirement> {
         self.requirements.get(index)
     }
 
@@ -458,9 +411,7 @@ impl RequirementSet {
     ) -> impl Iterator<Item = &'a Requirement> + 'a {
         self.requirements
             .iter()
-            .filter(move |requirement| {
-                requirement.key().namespace() == namespace
-            })
+            .filter(move |requirement| requirement.key().namespace() == namespace)
     }
 
     /// Returns whether a requirement with the given identity is present.
@@ -468,10 +419,7 @@ impl RequirementSet {
     /// This checks declaration presence only. It does not establish that the
     /// requirement is satisfied.
     #[must_use]
-    pub fn contains(
-        &self,
-        key: &RequirementKey,
-    ) -> bool {
+    pub fn contains(&self, key: &RequirementKey) -> bool {
         self.requirements
             .iter()
             .any(|requirement| requirement.key() == key)
@@ -499,15 +447,12 @@ impl RequirementSet {
     /// same identity, their rationale is used as a deterministic tie-breaker.
     #[must_use]
     pub fn canonicalized(&self) -> Vec<&Requirement> {
-        let mut result: Vec<&Requirement> =
-            self.requirements.iter().collect();
+        let mut result: Vec<&Requirement> = self.requirements.iter().collect();
 
         result.sort_by(|left, right| {
             left.key()
                 .cmp(right.key())
-                .then_with(|| {
-                    left.rationale().cmp(&right.rationale())
-                })
+                .then_with(|| left.rationale().cmp(&right.rationale()))
         });
 
         result
@@ -521,17 +466,10 @@ impl RequirementSet {
     /// contradictory or redundant. Those judgments belong to semantic
     /// analysis and feasibility services.
     #[must_use]
-    pub fn duplicate_groups(
-        &self,
-    ) -> Vec<(RequirementKey, Vec<usize>)> {
-        let mut groups: BTreeMap<
-            RequirementKey,
-            Vec<usize>,
-        > = BTreeMap::new();
+    pub fn duplicate_groups(&self) -> Vec<(RequirementKey, Vec<usize>)> {
+        let mut groups: BTreeMap<RequirementKey, Vec<usize>> = BTreeMap::new();
 
-        for (index, requirement) in
-            self.requirements.iter().enumerate()
-        {
+        for (index, requirement) in self.requirements.iter().enumerate() {
             groups
                 .entry(requirement.key().clone())
                 .or_default()
@@ -568,16 +506,7 @@ impl<'a> IntoIterator for &'a RequirementSet {
 // ============================================================================
 
 /// The component of a requirement identity that failed validation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum RequirementComponent {
     /// Requirement namespace.
     Namespace,
@@ -590,10 +519,7 @@ pub enum RequirementComponent {
 }
 
 impl fmt::Display for RequirementComponent {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Namespace => formatter.write_str("namespace"),
             Self::Name => formatter.write_str("name"),
@@ -611,32 +537,20 @@ impl fmt::Display for RequirementComponent {
 #[non_exhaustive]
 pub enum RequirementError {
     /// A required text component was empty or whitespace-only.
-    EmptyComponent {
-        component: RequirementComponent,
-    },
+    EmptyComponent { component: RequirementComponent },
 
     /// A component contained leading or trailing whitespace.
-    SurroundingWhitespace {
-        component: RequirementComponent,
-    },
+    SurroundingWhitespace { component: RequirementComponent },
 
     /// A component contained a control character.
-    ControlCharacter {
-        component: RequirementComponent,
-    },
+    ControlCharacter { component: RequirementComponent },
 }
 
 impl fmt::Display for RequirementError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyComponent { component } => {
-                write!(
-                    formatter,
-                    "requirement {component} must not be empty"
-                )
+                write!(formatter, "requirement {component} must not be empty")
             }
 
             Self::SurroundingWhitespace { component } => {
@@ -669,33 +583,22 @@ fn validate_component(
     component: RequirementComponent,
 ) -> Result<(), RequirementError> {
     if value.trim().is_empty() {
-        return Err(RequirementError::EmptyComponent {
-            component,
-        });
+        return Err(RequirementError::EmptyComponent { component });
     }
 
     if value.trim() != value {
-        return Err(RequirementError::SurroundingWhitespace {
-            component,
-        });
+        return Err(RequirementError::SurroundingWhitespace { component });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(RequirementError::ControlCharacter {
-            component,
-        });
+        return Err(RequirementError::ControlCharacter { component });
     }
 
     Ok(())
 }
 
-fn validate_rationale(
-    value: &str,
-) -> Result<(), RequirementError> {
-    validate_component(
-        value,
-        RequirementComponent::Rationale,
-    )
+fn validate_rationale(value: &str) -> Result<(), RequirementError> {
+    validate_component(value, RequirementComponent::Rationale)
 }
 
 // ============================================================================
@@ -706,18 +609,11 @@ fn validate_rationale(
 mod tests {
     use super::*;
 
-    fn key(
-        namespace: &str,
-        name: &str,
-    ) -> RequirementKey {
-        RequirementKey::new(namespace, name)
-            .expect("test requirement identity must be valid")
+    fn key(namespace: &str, name: &str) -> RequirementKey {
+        RequirementKey::new(namespace, name).expect("test requirement identity must be valid")
     }
 
-    fn requirement(
-        namespace: &str,
-        name: &str,
-    ) -> Requirement {
+    fn requirement(namespace: &str, name: &str) -> Requirement {
         Requirement::new(key(namespace, name))
     }
 
@@ -727,27 +623,15 @@ mod tests {
 
         assert_eq!(value.namespace(), "quantum");
         assert_eq!(value.name(), "dynamic_control");
-        assert_eq!(
-            value.qualified_name(),
-            "quantum::dynamic_control"
-        );
+        assert_eq!(value.qualified_name(), "quantum::dynamic_control");
     }
 
     #[test]
     fn preserves_identity_without_normalization() {
-        let value = key(
-            "Future.Computing",
-            "NewExecutionModel",
-        );
+        let value = key("Future.Computing", "NewExecutionModel");
 
-        assert_eq!(
-            value.namespace(),
-            "Future.Computing"
-        );
-        assert_eq!(
-            value.name(),
-            "NewExecutionModel"
-        );
+        assert_eq!(value.namespace(), "Future.Computing");
+        assert_eq!(value.name(), "NewExecutionModel");
     }
 
     #[test]
@@ -827,48 +711,28 @@ mod tests {
     fn identity_matching_does_not_allocate() {
         let value = key("distributed", "communication");
 
-        assert!(value.matches(
-            "distributed",
-            "communication"
-        ));
+        assert!(value.matches("distributed", "communication"));
 
-        assert!(!value.matches(
-            "distributed",
-            "storage"
-        ));
+        assert!(!value.matches("distributed", "storage"));
     }
 
     #[test]
     fn creates_requirement_with_optional_rationale() {
-        let value = requirement(
-            "execution",
-            "deterministic",
-        )
-        .with_rationale(
-            "The operation requires deterministic behavior",
-        )
-        .expect("valid rationale");
+        let value = requirement("execution", "deterministic")
+            .with_rationale("The operation requires deterministic behavior")
+            .expect("valid rationale");
 
-        assert_eq!(
-            value.key().qualified_name(),
-            "execution::deterministic"
-        );
+        assert_eq!(value.key().qualified_name(), "execution::deterministic");
 
         assert_eq!(
             value.rationale(),
-            Some(
-                "The operation requires deterministic behavior"
-            )
+            Some("The operation requires deterministic behavior")
         );
     }
 
     #[test]
     fn rejects_empty_rationale() {
-        let result = requirement(
-            "execution",
-            "deterministic",
-        )
-        .with_rationale("   ");
+        let result = requirement("execution", "deterministic").with_rationale("   ");
 
         assert!(matches!(
             result,
@@ -880,22 +744,13 @@ mod tests {
 
     #[test]
     fn requirement_identity_excludes_rationale() {
-        let first = requirement(
-            "quantum",
-            "measurement",
-        );
+        let first = requirement("quantum", "measurement");
 
-        let second = requirement(
-            "quantum",
-            "measurement",
-        )
-        .with_rationale("Required by this operation")
-        .expect("valid rationale");
+        let second = requirement("quantum", "measurement")
+            .with_rationale("Required by this operation")
+            .expect("valid rationale");
 
-        assert_eq!(
-            first.canonical_key(),
-            second.canonical_key()
-        );
+        assert_eq!(first.canonical_key(), second.canonical_key());
 
         assert_ne!(first, second);
     }
@@ -904,35 +759,20 @@ mod tests {
     fn requirement_set_preserves_insertion_order() {
         let mut values = RequirementSet::new();
 
-        values.push(requirement(
-            "quantum",
-            "measurement",
-        ));
+        values.push(requirement("quantum", "measurement"));
 
-        values.push(requirement(
-            "classical",
-            "parallel_execution",
-        ));
+        values.push(requirement("classical", "parallel_execution"));
 
         assert_eq!(values.len(), 2);
 
-        assert_eq!(
-            values.get(0).unwrap().key().namespace(),
-            "quantum"
-        );
+        assert_eq!(values.get(0).unwrap().key().namespace(), "quantum");
 
-        assert_eq!(
-            values.get(1).unwrap().key().namespace(),
-            "classical"
-        );
+        assert_eq!(values.get(1).unwrap().key().namespace(), "classical");
     }
 
     #[test]
     fn requirement_set_preserves_duplicates() {
-        let repeated = requirement(
-            "quantum",
-            "measurement",
-        );
+        let repeated = requirement("quantum", "measurement");
 
         let mut values = RequirementSet::new();
 
@@ -940,30 +780,18 @@ mod tests {
         values.push(repeated);
 
         assert_eq!(values.len(), 2);
-        assert_eq!(
-            values.duplicate_groups().len(),
-            1
-        );
+        assert_eq!(values.duplicate_groups().len(), 1);
 
-        assert_eq!(
-            values.duplicate_groups()[0].1,
-            vec![0, 1]
-        );
+        assert_eq!(values.duplicate_groups()[0].1, vec![0, 1]);
     }
 
     #[test]
     fn duplicate_reporting_preserves_distinct_namespaces() {
         let mut values = RequirementSet::new();
 
-        values.push(requirement(
-            "classical",
-            "parallel",
-        ));
+        values.push(requirement("classical", "parallel"));
 
-        values.push(requirement(
-            "quantum",
-            "parallel",
-        ));
+        values.push(requirement("quantum", "parallel"));
 
         assert!(values.duplicate_groups().is_empty());
     }
@@ -972,108 +800,59 @@ mod tests {
     fn canonicalized_view_is_deterministic() {
         let mut values = RequirementSet::new();
 
-        values.push(requirement(
-            "quantum",
-            "measurement",
-        ));
+        values.push(requirement("quantum", "measurement"));
 
-        values.push(requirement(
-            "classical",
-            "parallel",
-        ));
+        values.push(requirement("classical", "parallel"));
 
-        values.push(requirement(
-            "distributed",
-            "communication",
-        ));
+        values.push(requirement("distributed", "communication"));
 
         let canonical = values.canonicalized();
 
-        assert_eq!(
-            canonical[0].key().namespace(),
-            "classical"
-        );
+        assert_eq!(canonical[0].key().namespace(), "classical");
 
-        assert_eq!(
-            canonical[1].key().namespace(),
-            "distributed"
-        );
+        assert_eq!(canonical[1].key().namespace(), "distributed");
 
-        assert_eq!(
-            canonical[2].key().namespace(),
-            "quantum"
-        );
+        assert_eq!(canonical[2].key().namespace(), "quantum");
 
         // Canonicalization must not mutate insertion order.
-        assert_eq!(
-            values.get(0).unwrap().key().namespace(),
-            "quantum"
-        );
+        assert_eq!(values.get(0).unwrap().key().namespace(), "quantum");
     }
 
     #[test]
     fn namespace_filter_preserves_insertion_order() {
         let mut values = RequirementSet::new();
 
-        values.push(requirement(
-            "quantum",
-            "measurement",
-        ));
+        values.push(requirement("quantum", "measurement"));
 
-        values.push(requirement(
-            "classical",
-            "parallel",
-        ));
+        values.push(requirement("classical", "parallel"));
 
-        values.push(requirement(
-            "quantum",
-            "dynamic_control",
-        ));
+        values.push(requirement("quantum", "dynamic_control"));
 
-        let quantum: Vec<&Requirement> =
-            values.for_namespace("quantum").collect();
+        let quantum: Vec<&Requirement> = values.for_namespace("quantum").collect();
 
         assert_eq!(quantum.len(), 2);
 
-        assert_eq!(
-            quantum[0].key().name(),
-            "measurement"
-        );
+        assert_eq!(quantum[0].key().name(), "measurement");
 
-        assert_eq!(
-            quantum[1].key().name(),
-            "dynamic_control"
-        );
+        assert_eq!(quantum[1].key().name(), "dynamic_control");
     }
 
     #[test]
     fn collection_extension_preserves_entries() {
         let mut first = RequirementSet::new();
 
-        first.push(requirement(
-            "classical",
-            "parallel",
-        ));
+        first.push(requirement("classical", "parallel"));
 
         let mut second = RequirementSet::new();
 
-        second.push(requirement(
-            "quantum",
-            "measurement",
-        ));
+        second.push(requirement("quantum", "measurement"));
 
-        second.push(requirement(
-            "quantum",
-            "measurement",
-        ));
+        second.push(requirement("quantum", "measurement"));
 
         first.extend(second);
 
         assert_eq!(first.len(), 3);
-        assert_eq!(
-            first.duplicate_groups().len(),
-            1
-        );
+        assert_eq!(first.duplicate_groups().len(), 1);
     }
 
     #[test]
@@ -1082,10 +861,7 @@ mod tests {
 
         // This is a test workload, not a language or API limit.
         for index in 0..10_000 {
-            values.push(requirement(
-                "generated",
-                &format!("requirement_{index}"),
-            ));
+            values.push(requirement("generated", &format!("requirement_{index}")));
         }
 
         assert_eq!(values.len(), 10_000);
@@ -1096,11 +872,8 @@ mod tests {
     fn identity_has_no_arbitrary_small_length_ceiling() {
         let long_name = "x".repeat(16_384);
 
-        let value = RequirementKey::new(
-            "future",
-            long_name.clone(),
-        )
-        .expect("long identity must remain representable");
+        let value = RequirementKey::new("future", long_name.clone())
+            .expect("long identity must remain representable");
 
         assert_eq!(value.name(), long_name);
     }
@@ -1109,21 +882,13 @@ mod tests {
     fn contains_checks_identity_not_satisfaction() {
         let mut values = RequirementSet::new();
 
-        let expected = key(
-            "security",
-            "trusted_execution",
-        );
+        let expected = key("security", "trusted_execution");
 
-        values.push(Requirement::new(
-            expected.clone(),
-        ));
+        values.push(Requirement::new(expected.clone()));
 
         assert!(values.contains(&expected));
 
-        assert!(!values.contains(&key(
-            "security",
-            "untrusted_execution",
-        )));
+        assert!(!values.contains(&key("security", "untrusted_execution",)));
     }
 
     #[test]
@@ -1151,20 +916,11 @@ mod tests {
 
         assert_eq!(values.len(), 3);
 
-        assert_eq!(
-            values.get(0).unwrap().key().namespace(),
-            "quantum"
-        );
+        assert_eq!(values.get(0).unwrap().key().namespace(), "quantum");
 
-        assert_eq!(
-            values.get(1).unwrap().key().namespace(),
-            "classical"
-        );
+        assert_eq!(values.get(1).unwrap().key().namespace(), "classical");
 
-        assert_eq!(
-            values.duplicate_groups().len(),
-            1
-        );
+        assert_eq!(values.duplicate_groups().len(), 1);
     }
 
     #[test]
@@ -1174,8 +930,7 @@ mod tests {
             requirement("quantum", "measurement"),
         ]);
 
-        let collected: Vec<Requirement> =
-            values.into_iter().collect();
+        let collected: Vec<Requirement> = values.into_iter().collect();
 
         assert_eq!(collected.len(), 2);
     }

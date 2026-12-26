@@ -239,17 +239,7 @@ pub const MAX_INSTRUCTION_ID_LENGTH: usize = 128;
 /// - `analog.evolve`
 /// - `anneal.run`
 /// - `custom:vendor.operation`
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct InstructionId(String);
 
 impl InstructionId {
@@ -403,18 +393,7 @@ fn is_valid_instruction_identifier(value: &str) -> bool {
 // =============================================================================
 
 /// Semantic category of an instruction.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum InstructionKind {
     /// Single-qubit unitary gate.
     SingleQubitGate,
@@ -528,18 +507,7 @@ impl fmt::Display for InstructionKind {
 // =============================================================================
 
 /// Kind of operand accepted by an instruction.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum OperandKind {
     /// Physical or logical qubit.
     Qubit,
@@ -649,14 +617,7 @@ impl fmt::Display for OperandKind {
 /// An operand can be required or optional. Fixed-position operands are
 /// represented explicitly so that provider adapters do not have to infer
 /// semantics from arity alone.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OperandSpec {
     /// Operand position, starting at zero.
     pub position: usize,
@@ -673,10 +634,7 @@ pub struct OperandSpec {
 
 impl OperandSpec {
     /// Creates a required operand.
-    pub fn required(
-        position: usize,
-        kind: OperandKind,
-    ) -> Self {
+    pub fn required(position: usize, kind: OperandKind) -> Self {
         Self {
             position,
             kind,
@@ -686,10 +644,7 @@ impl OperandSpec {
     }
 
     /// Creates an optional operand.
-    pub fn optional(
-        position: usize,
-        kind: OperandKind,
-    ) -> Self {
+    pub fn optional(position: usize, kind: OperandKind) -> Self {
         Self {
             position,
             kind,
@@ -699,10 +654,7 @@ impl OperandSpec {
     }
 
     /// Assigns a semantic role.
-    pub fn with_role(
-        mut self,
-        role: impl Into<String>,
-    ) -> Self {
+    pub fn with_role(mut self, role: impl Into<String>) -> Self {
         self.role = Some(role.into());
         self
     }
@@ -713,18 +665,7 @@ impl OperandSpec {
 // =============================================================================
 
 /// Parameter value type expected by an instruction.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ParameterType {
     /// Real-valued parameter.
     Real,
@@ -786,14 +727,7 @@ impl fmt::Display for ParameterType {
 }
 
 /// Mathematical domain restriction for a parameter.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum ParameterDomain {
     /// Any finite real number.
     AnyFinite,
@@ -861,10 +795,7 @@ pub enum ParameterDomain {
 
 impl ParameterDomain {
     /// Validates a floating-point parameter against the domain.
-    pub fn validate_f64(
-        &self,
-        value: f64,
-    ) -> Result<(), ParameterDomainError> {
+    pub fn validate_f64(&self, value: f64) -> Result<(), ParameterDomainError> {
         if !value.is_finite() {
             return Err(ParameterDomainError::NonFinite { value });
         }
@@ -938,9 +869,7 @@ impl ParameterDomain {
 
             Self::NonNegativeFinite => {
                 if value < 0.0 {
-                    return Err(ParameterDomainError::Negative {
-                        value,
-                    });
+                    return Err(ParameterDomainError::Negative { value });
                 }
 
                 Ok(())
@@ -948,9 +877,7 @@ impl ParameterDomain {
 
             Self::PositiveFinite => {
                 if value <= 0.0 {
-                    return Err(ParameterDomainError::NotPositive {
-                        value,
-                    });
+                    return Err(ParameterDomainError::NotPositive { value });
                 }
 
                 Ok(())
@@ -977,10 +904,7 @@ impl ParameterDomain {
     }
 
     /// Validates an integer parameter against the domain.
-    pub fn validate_i64(
-        &self,
-        value: i64,
-    ) -> Result<(), ParameterDomainError> {
+    pub fn validate_i64(&self, value: i64) -> Result<(), ParameterDomainError> {
         match *self {
             Self::AnyInteger | Self::Unrestricted => Ok(()),
 
@@ -990,11 +914,7 @@ impl ParameterDomain {
                 }
 
                 if value < min || value > max {
-                    return Err(ParameterDomainError::IntegerOutsideRange {
-                        value,
-                        min,
-                        max,
-                    });
+                    return Err(ParameterDomainError::IntegerOutsideRange { value, min, max });
                 }
 
                 Ok(())
@@ -1005,10 +925,7 @@ impl ParameterDomain {
     }
 }
 
-fn validate_real_bounds(
-    min: f64,
-    max: f64,
-) -> Result<(), ParameterDomainError> {
+fn validate_real_bounds(min: f64, max: f64) -> Result<(), ParameterDomainError> {
     if !min.is_finite() || !max.is_finite() || min > max {
         return Err(ParameterDomainError::InvalidBounds);
     }
@@ -1075,24 +992,14 @@ pub enum ParameterDomainError {
 }
 
 impl fmt::Display for ParameterDomainError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFinite { value } => {
-                write!(
-                    formatter,
-                    "parameter value {} is not finite",
-                    value
-                )
+                write!(formatter, "parameter value {} is not finite", value)
             }
 
             Self::InvalidBounds => {
-                write!(
-                    formatter,
-                    "parameter domain bounds are invalid"
-                )
+                write!(formatter, "parameter domain bounds are invalid")
             }
 
             Self::OutsideRange {
@@ -1108,41 +1015,23 @@ impl fmt::Display for ParameterDomainError {
                 write!(
                     formatter,
                     "parameter value {} is outside {}{}, {}{}",
-                    value,
-                    left,
-                    min,
-                    max,
-                    right
+                    value, left, min, max, right
                 )
             }
 
             Self::Negative { value } => {
-                write!(
-                    formatter,
-                    "parameter value {} must be non-negative",
-                    value
-                )
+                write!(formatter, "parameter value {} must be non-negative", value)
             }
 
             Self::NotPositive { value } => {
-                write!(
-                    formatter,
-                    "parameter value {} must be positive",
-                    value
-                )
+                write!(formatter, "parameter value {} must be positive", value)
             }
 
-            Self::IntegerOutsideRange {
-                value,
-                min,
-                max,
-            } => {
+            Self::IntegerOutsideRange { value, min, max } => {
                 write!(
                     formatter,
                     "integer parameter value {} is outside [{}, {}]",
-                    value,
-                    min,
-                    max
+                    value, min, max
                 )
             }
 
@@ -1159,13 +1048,7 @@ impl fmt::Display for ParameterDomainError {
 impl std::error::Error for ParameterDomainError {}
 
 /// Complete specification for one instruction parameter.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ParameterSpec {
     /// Zero-based parameter position.
     pub position: usize,
@@ -1188,10 +1071,7 @@ pub struct ParameterSpec {
 
 impl ParameterSpec {
     /// Creates a required real parameter.
-    pub fn real(
-        position: usize,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn real(position: usize, name: impl Into<String>) -> Self {
         Self {
             position,
             name: name.into(),
@@ -1203,10 +1083,7 @@ impl ParameterSpec {
     }
 
     /// Creates an angle parameter.
-    pub fn angle(
-        position: usize,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn angle(position: usize, name: impl Into<String>) -> Self {
         Self {
             position,
             name: name.into(),
@@ -1218,10 +1095,7 @@ impl ParameterSpec {
     }
 
     /// Creates a probability parameter.
-    pub fn probability(
-        position: usize,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn probability(position: usize, name: impl Into<String>) -> Self {
         Self {
             position,
             name: name.into(),
@@ -1233,10 +1107,7 @@ impl ParameterSpec {
     }
 
     /// Creates an integer parameter.
-    pub fn integer(
-        position: usize,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn integer(position: usize, name: impl Into<String>) -> Self {
         Self {
             position,
             name: name.into(),
@@ -1248,10 +1119,7 @@ impl ParameterSpec {
     }
 
     /// Sets the domain.
-    pub fn with_domain(
-        mut self,
-        domain: ParameterDomain,
-    ) -> Self {
+    pub fn with_domain(mut self, domain: ParameterDomain) -> Self {
         self.domain = domain;
         self
     }
@@ -1263,10 +1131,7 @@ impl ParameterSpec {
     }
 
     /// Adds documentation.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -1281,18 +1146,7 @@ impl ParameterSpec {
 /// These names intentionally mirror the production hardware capability
 /// vocabulary without importing `capabilities.rs`. This keeps this file
 /// independently compilable and prevents a foundational dependency cycle.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum InstructionCapability {
     /// Measurement support.
     Measurement,
@@ -1379,14 +1233,7 @@ impl InstructionCapability {
 ///
 /// These fields allow an instruction to have one canonical Zamani identity
 /// while exposing standardized/provider-specific names.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InteroperabilityNames {
     /// Optional OpenQASM name.
     pub openqasm: Option<String>,
@@ -1419,37 +1266,25 @@ impl InteroperabilityNames {
     }
 
     /// Sets an OpenQASM spelling.
-    pub fn with_openqasm(
-        mut self,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn with_openqasm(mut self, name: impl Into<String>) -> Self {
         self.openqasm = Some(name.into());
         self
     }
 
     /// Sets a QIR-facing name.
-    pub fn with_qir(
-        mut self,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn with_qir(mut self, name: impl Into<String>) -> Self {
         self.qir = Some(name.into());
         self
     }
 
     /// Sets a Quil name.
-    pub fn with_quil(
-        mut self,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn with_quil(mut self, name: impl Into<String>) -> Self {
         self.quil = Some(name.into());
         self
     }
 
     /// Adds a provider alias.
-    pub fn with_provider_alias(
-        mut self,
-        alias: impl Into<String>,
-    ) -> Self {
+    pub fn with_provider_alias(mut self, alias: impl Into<String>) -> Self {
         self.provider_aliases
             .insert(alias.into().to_ascii_lowercase());
         self
@@ -1461,13 +1296,7 @@ impl InteroperabilityNames {
 // =============================================================================
 
 /// Describes the semantic and execution contract of one hardware instruction.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Instruction {
     /// Stable canonical identifier.
     pub id: InstructionId,
@@ -1554,8 +1383,7 @@ impl Instruction {
         id: impl AsRef<str>,
         name: impl Into<String>,
     ) -> Result<Self, InstructionError> {
-        let id = InstructionId::new(id.as_ref())
-            .map_err(InstructionError::InvalidId)?;
+        let id = InstructionId::new(id.as_ref()).map_err(InstructionError::InvalidId)?;
 
         Self::new(
             id,
@@ -1571,42 +1399,31 @@ impl Instruction {
         id: impl AsRef<str>,
         name: impl Into<String>,
     ) -> Result<Self, InstructionError> {
-        let id = InstructionId::new(id.as_ref())
-            .map_err(InstructionError::InvalidId)?;
+        let id = InstructionId::new(id.as_ref()).map_err(InstructionError::InvalidId)?;
 
         Self::new(
             id,
             InstructionKind::MultiQubitGate,
             name,
             vec![
-                OperandSpec::required(0, OperandKind::Qubit)
-                    .with_role("control"),
-                OperandSpec::required(1, OperandKind::Qubit)
-                    .with_role("target"),
+                OperandSpec::required(0, OperandKind::Qubit).with_role("control"),
+                OperandSpec::required(1, OperandKind::Qubit).with_role("target"),
             ],
             Vec::new(),
         )
     }
 
     /// Creates a measurement instruction.
-    pub fn measurement(
-        id: impl AsRef<str>,
-    ) -> Result<Self, InstructionError> {
-        let id = InstructionId::new(id.as_ref())
-            .map_err(InstructionError::InvalidId)?;
+    pub fn measurement(id: impl AsRef<str>) -> Result<Self, InstructionError> {
+        let id = InstructionId::new(id.as_ref()).map_err(InstructionError::InvalidId)?;
 
         let mut instruction = Self::new(
             id,
             InstructionKind::Measurement,
             "Measurement",
             vec![
-                OperandSpec::required(0, OperandKind::Qubit)
-                    .with_role("qubit"),
-                OperandSpec::required(
-                    1,
-                    OperandKind::ClassicalBit,
-                )
-                .with_role("destination"),
+                OperandSpec::required(0, OperandKind::Qubit).with_role("qubit"),
+                OperandSpec::required(1, OperandKind::ClassicalBit).with_role("destination"),
             ],
             Vec::new(),
         )?;
@@ -1619,20 +1436,14 @@ impl Instruction {
     }
 
     /// Creates a reset instruction.
-    pub fn reset(
-        id: impl AsRef<str>,
-    ) -> Result<Self, InstructionError> {
-        let id = InstructionId::new(id.as_ref())
-            .map_err(InstructionError::InvalidId)?;
+    pub fn reset(id: impl AsRef<str>) -> Result<Self, InstructionError> {
+        let id = InstructionId::new(id.as_ref()).map_err(InstructionError::InvalidId)?;
 
         let mut instruction = Self::new(
             id,
             InstructionKind::Reset,
             "Reset",
-            vec![OperandSpec::required(
-                0,
-                OperandKind::Qubit,
-            )],
+            vec![OperandSpec::required(0, OperandKind::Qubit)],
             Vec::new(),
         )?;
 
@@ -1644,24 +1455,17 @@ impl Instruction {
     }
 
     /// Adds a required capability.
-    pub fn requiring(
-        mut self,
-        capability: InstructionCapability,
-    ) -> Self {
+    pub fn requiring(mut self, capability: InstructionCapability) -> Self {
         self.required_capabilities.insert(capability);
         self
     }
 
     /// Adds several required capabilities.
-    pub fn requiring_all<I>(
-        mut self,
-        capabilities: I,
-    ) -> Self
+    pub fn requiring_all<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = InstructionCapability>,
     {
-        self.required_capabilities
-            .extend(capabilities);
+        self.required_capabilities.extend(capabilities);
         self
     }
 
@@ -1704,19 +1508,13 @@ impl Instruction {
     }
 
     /// Adds interoperability metadata.
-    pub fn with_interoperability(
-        mut self,
-        interoperability: InteroperabilityNames,
-    ) -> Self {
+    pub fn with_interoperability(mut self, interoperability: InteroperabilityNames) -> Self {
         self.interoperability = interoperability;
         self
     }
 
     /// Adds documentation.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -1735,19 +1533,12 @@ impl Instruction {
     }
 
     /// Returns whether an operand count is valid.
-    pub fn accepts_operand_count(
-        &self,
-        count: usize,
-    ) -> bool {
-        count >= self.required_operand_count()
-            && count <= self.maximum_operand_count()
+    pub fn accepts_operand_count(&self, count: usize) -> bool {
+        count >= self.required_operand_count() && count <= self.maximum_operand_count()
     }
 
     /// Returns whether the supplied parameter count is valid.
-    pub fn accepts_parameter_count(
-        &self,
-        count: usize,
-    ) -> bool {
+    pub fn accepts_parameter_count(&self, count: usize) -> bool {
         let required = self
             .parameters
             .iter()
@@ -1758,9 +1549,7 @@ impl Instruction {
     }
 
     /// Returns a required capability iterator.
-    pub fn capabilities(
-        &self,
-    ) -> impl Iterator<Item = &InstructionCapability> {
+    pub fn capabilities(&self) -> impl Iterator<Item = &InstructionCapability> {
         self.required_capabilities.iter()
     }
 
@@ -1775,37 +1564,25 @@ impl Instruction {
 
         if self.reversible && !self.unitary {
             return Err(InstructionError::InvalidSemantics {
-                message:
-                    "a reversible instruction must be unitary"
-                        .to_owned(),
+                message: "a reversible instruction must be unitary".to_owned(),
             });
         }
 
         if self.adjoint && !self.unitary {
             return Err(InstructionError::InvalidSemantics {
-                message:
-                    "an instruction with an adjoint must be unitary"
-                        .to_owned(),
+                message: "an instruction with an adjoint must be unitary".to_owned(),
             });
         }
 
-        if self.kind == InstructionKind::Measurement
-            && self.unitary
-        {
+        if self.kind == InstructionKind::Measurement && self.unitary {
             return Err(InstructionError::InvalidSemantics {
-                message:
-                    "measurement instructions cannot be unitary"
-                        .to_owned(),
+                message: "measurement instructions cannot be unitary".to_owned(),
             });
         }
 
-        if self.kind == InstructionKind::Reset
-            && self.unitary
-        {
+        if self.kind == InstructionKind::Reset && self.unitary {
             return Err(InstructionError::InvalidSemantics {
-                message:
-                    "reset instructions cannot be unitary"
-                        .to_owned(),
+                message: "reset instructions cannot be unitary".to_owned(),
             });
         }
 
@@ -1815,8 +1592,7 @@ impl Instruction {
                 .contains(&InstructionCapability::DynamicCircuits)
         {
             return Err(InstructionError::MissingRequiredCapability {
-                capability:
-                    InstructionCapability::DynamicCircuits,
+                capability: InstructionCapability::DynamicCircuits,
             });
         }
 
@@ -1824,9 +1600,7 @@ impl Instruction {
     }
 }
 
-fn validate_operands(
-    operands: &[OperandSpec],
-) -> Result<(), InstructionError> {
+fn validate_operands(operands: &[OperandSpec]) -> Result<(), InstructionError> {
     let mut positions = BTreeSet::new();
 
     for operand in operands {
@@ -1859,62 +1633,46 @@ fn validate_operands(
         if operand.optional {
             optional_seen = true;
         } else if optional_seen {
-            return Err(
-                InstructionError::RequiredOperandAfterOptional,
-            );
+            return Err(InstructionError::RequiredOperandAfterOptional);
         }
     }
 
     Ok(())
 }
 
-fn validate_parameters(
-    parameters: &[ParameterSpec],
-) -> Result<(), InstructionError> {
+fn validate_parameters(parameters: &[ParameterSpec]) -> Result<(), InstructionError> {
     let mut positions = BTreeSet::new();
 
     for parameter in parameters {
         if !positions.insert(parameter.position) {
-            return Err(
-                InstructionError::DuplicateParameterPosition {
-                    position: parameter.position,
-                },
-            );
+            return Err(InstructionError::DuplicateParameterPosition {
+                position: parameter.position,
+            });
         }
 
         if parameter.name.trim().is_empty() {
-            return Err(
-                InstructionError::EmptyParameterName {
-                    position: parameter.position,
-                },
-            );
+            return Err(InstructionError::EmptyParameterName {
+                position: parameter.position,
+            });
         }
 
         match parameter.domain {
             ParameterDomain::InclusiveRange { min, max }
             | ParameterDomain::ExclusiveRange { min, max }
-            | ParameterDomain::InclusiveExclusiveRange {
-                min,
-                max,
-            }
-            | ParameterDomain::ExclusiveInclusiveRange {
-                min,
-                max,
-            } => {
-                validate_real_bounds(min, max).map_err(
-                    |_| InstructionError::InvalidParameterDomain {
+            | ParameterDomain::InclusiveExclusiveRange { min, max }
+            | ParameterDomain::ExclusiveInclusiveRange { min, max } => {
+                validate_real_bounds(min, max).map_err(|_| {
+                    InstructionError::InvalidParameterDomain {
                         position: parameter.position,
-                    },
-                )?;
+                    }
+                })?;
             }
 
             ParameterDomain::IntegerRange { min, max } => {
                 if min > max {
-                    return Err(
-                        InstructionError::InvalidParameterDomain {
-                            position: parameter.position,
-                        },
-                    );
+                    return Err(InstructionError::InvalidParameterDomain {
+                        position: parameter.position,
+                    });
                 }
             }
 
@@ -1923,13 +1681,9 @@ fn validate_parameters(
     }
 
     if !parameters.is_empty() {
-        for (expected, parameter) in
-            parameters.iter().enumerate()
-        {
+        for (expected, parameter) in parameters.iter().enumerate() {
             if parameter.position != expected {
-                return Err(
-                    InstructionError::NonContiguousParameterPositions,
-                );
+                return Err(InstructionError::NonContiguousParameterPositions);
             }
         }
     }
@@ -1940,9 +1694,7 @@ fn validate_parameters(
         if parameter.optional {
             optional_seen = true;
         } else if optional_seen {
-            return Err(
-                InstructionError::RequiredParameterAfterOptional,
-            );
+            return Err(InstructionError::RequiredParameterAfterOptional);
         }
     }
 
@@ -2057,28 +1809,18 @@ pub enum InstructionError {
 }
 
 impl fmt::Display for InstructionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidId(error) => {
                 write!(formatter, "invalid instruction ID: {}", error)
             }
 
             Self::EmptyDisplayName => {
-                write!(
-                    formatter,
-                    "instruction display name cannot be empty"
-                )
+                write!(formatter, "instruction display name cannot be empty")
             }
 
             Self::DuplicateOperandPosition { position } => {
-                write!(
-                    formatter,
-                    "duplicate operand position {}",
-                    position
-                )
+                write!(formatter, "duplicate operand position {}", position)
             }
 
             Self::NonContiguousOperandPositions => {
@@ -2096,19 +1838,11 @@ impl fmt::Display for InstructionError {
             }
 
             Self::EmptyOperandRole { position } => {
-                write!(
-                    formatter,
-                    "operand {} has an empty role",
-                    position
-                )
+                write!(formatter, "operand {} has an empty role", position)
             }
 
             Self::DuplicateParameterPosition { position } => {
-                write!(
-                    formatter,
-                    "duplicate parameter position {}",
-                    position
-                )
+                write!(formatter, "duplicate parameter position {}", position)
             }
 
             Self::NonContiguousParameterPositions => {
@@ -2126,32 +1860,18 @@ impl fmt::Display for InstructionError {
             }
 
             Self::EmptyParameterName { position } => {
-                write!(
-                    formatter,
-                    "parameter {} has an empty name",
-                    position
-                )
+                write!(formatter, "parameter {} has an empty name", position)
             }
 
             Self::InvalidParameterDomain { position } => {
-                write!(
-                    formatter,
-                    "parameter {} has an invalid domain",
-                    position
-                )
+                write!(formatter, "parameter {} has an invalid domain", position)
             }
 
             Self::InvalidSemantics { message } => {
-                write!(
-                    formatter,
-                    "invalid instruction semantics: {}",
-                    message
-                )
+                write!(formatter, "invalid instruction semantics: {}", message)
             }
 
-            Self::MissingRequiredCapability {
-                capability,
-            } => {
+            Self::MissingRequiredCapability { capability } => {
                 write!(
                     formatter,
                     "instruction requires capability '{}' but it was not declared",
@@ -2160,19 +1880,11 @@ impl fmt::Display for InstructionError {
             }
 
             Self::DuplicateInstruction { id } => {
-                write!(
-                    formatter,
-                    "instruction '{}' is already registered",
-                    id
-                )
+                write!(formatter, "instruction '{}' is already registered", id)
             }
 
             Self::InstructionNotFound { id } => {
-                write!(
-                    formatter,
-                    "instruction '{}' was not found",
-                    id
-                )
+                write!(formatter, "instruction '{}' was not found", id)
             }
 
             Self::DuplicateAlias { alias } => {
@@ -2183,15 +1895,11 @@ impl fmt::Display for InstructionError {
                 )
             }
 
-            Self::AliasTargetNotFound {
-                alias,
-                target,
-            } => {
+            Self::AliasTargetNotFound { alias, target } => {
                 write!(
                     formatter,
                     "instruction alias '{}' targets unknown instruction '{}'",
-                    alias,
-                    target
+                    alias, target
                 )
             }
 
@@ -2204,11 +1912,7 @@ impl fmt::Display for InstructionError {
             }
 
             Self::InvalidInstructionSet { message } => {
-                write!(
-                    formatter,
-                    "invalid instruction set: {}",
-                    message
-                )
+                write!(formatter, "invalid instruction set: {}", message)
             }
         }
     }
@@ -2221,14 +1925,7 @@ impl std::error::Error for InstructionError {}
 // =============================================================================
 
 /// Versioned metadata describing an instruction set.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstructionSetMetadata {
     /// Serialization schema version.
     pub schema_version: u16,
@@ -2261,19 +1958,13 @@ impl InstructionSetMetadata {
     }
 
     /// Sets the implementation version.
-    pub fn with_implementation_version(
-        mut self,
-        version: impl Into<String>,
-    ) -> Self {
+    pub fn with_implementation_version(mut self, version: impl Into<String>) -> Self {
         self.implementation_version = Some(version.into());
         self
     }
 
     /// Sets the source.
-    pub fn with_source(
-        mut self,
-        source: impl Into<String>,
-    ) -> Self {
+    pub fn with_source(mut self, source: impl Into<String>) -> Self {
         self.source = Some(source.into());
         self
     }
@@ -2289,13 +1980,7 @@ impl InstructionSetMetadata {
 /// serialization and compatibility checks deterministic.
 ///
 /// Aliases are kept separately so canonical identity remains unambiguous.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InstructionSet {
     /// Versioned instruction-set metadata.
     pub metadata: InstructionSetMetadata,
@@ -2324,9 +2009,7 @@ impl InstructionSet {
     }
 
     /// Creates an instruction set with metadata.
-    pub fn with_metadata(
-        metadata: InstructionSetMetadata,
-    ) -> Self {
+    pub fn with_metadata(metadata: InstructionSetMetadata) -> Self {
         Self {
             metadata,
             instructions: BTreeMap::new(),
@@ -2353,32 +2036,19 @@ impl InstructionSet {
     ///
     /// Registration is atomic from the caller's perspective: the instruction
     /// is validated before the set is modified.
-    pub fn register(
-        &mut self,
-        instruction: Instruction,
-    ) -> Result<(), InstructionError> {
+    pub fn register(&mut self, instruction: Instruction) -> Result<(), InstructionError> {
         instruction.validate()?;
 
-        if self
-            .instructions
-            .contains_key(&instruction.id)
-        {
-            return Err(
-                InstructionError::DuplicateInstruction {
-                    id: instruction.id.clone(),
-                },
-            );
+        if self.instructions.contains_key(&instruction.id) {
+            return Err(InstructionError::DuplicateInstruction {
+                id: instruction.id.clone(),
+            });
         }
 
-        if self
-            .aliases
-            .contains_key(instruction.id.as_str())
-        {
-            return Err(
-                InstructionError::AliasConflictsWithInstruction {
-                    alias: instruction.id.as_str().to_owned(),
-                },
-            );
+        if self.aliases.contains_key(instruction.id.as_str()) {
+            return Err(InstructionError::AliasConflictsWithInstruction {
+                alias: instruction.id.as_str().to_owned(),
+            });
         }
 
         self.instructions
@@ -2390,16 +2060,11 @@ impl InstructionSet {
     /// Removes a canonical instruction.
     ///
     /// All aliases pointing at that instruction are removed as well.
-    pub fn remove(
-        &mut self,
-        id: &InstructionId,
-    ) -> Result<Instruction, InstructionError> {
+    pub fn remove(&mut self, id: &InstructionId) -> Result<Instruction, InstructionError> {
         let instruction = self
             .instructions
             .remove(id)
-            .ok_or_else(|| InstructionError::InstructionNotFound {
-                id: id.clone(),
-            })?;
+            .ok_or_else(|| InstructionError::InstructionNotFound { id: id.clone() })?;
 
         self.aliases.retain(|_, target| target != id);
 
@@ -2415,28 +2080,18 @@ impl InstructionSet {
         let alias = normalize_alias(alias.as_ref())?;
 
         if !self.instructions.contains_key(target) {
-            return Err(
-                InstructionError::AliasTargetNotFound {
-                    alias,
-                    target: target.clone(),
-                },
-            );
+            return Err(InstructionError::AliasTargetNotFound {
+                alias,
+                target: target.clone(),
+            });
         }
 
-        if self.instructions.keys().any(|id| {
-            id.as_str() == alias
-        }) {
-            return Err(
-                InstructionError::AliasConflictsWithInstruction {
-                    alias,
-                },
-            );
+        if self.instructions.keys().any(|id| id.as_str() == alias) {
+            return Err(InstructionError::AliasConflictsWithInstruction { alias });
         }
 
         if self.aliases.contains_key(&alias) {
-            return Err(
-                InstructionError::DuplicateAlias { alias },
-            );
+            return Err(InstructionError::DuplicateAlias { alias });
         }
 
         self.aliases.insert(alias, target.clone());
@@ -2445,57 +2100,42 @@ impl InstructionSet {
     }
 
     /// Resolves either a canonical ID or an alias.
-    pub fn resolve(
-        &self,
-        name: &str,
-    ) -> Result<&Instruction, InstructionError> {
-        let id = InstructionId::new(name)
-            .map_err(InstructionError::InvalidId)?;
+    pub fn resolve(&self, name: &str) -> Result<&Instruction, InstructionError> {
+        let id = InstructionId::new(name).map_err(InstructionError::InvalidId)?;
 
-        if let Some(instruction) =
-            self.instructions.get(&id)
-        {
+        if let Some(instruction) = self.instructions.get(&id) {
             return Ok(instruction);
         }
 
         if let Some(target) = self.aliases.get(id.as_str()) {
-            return self.instructions.get(target).ok_or_else(
-                || InstructionError::AliasTargetNotFound {
+            return self.instructions.get(target).ok_or_else(|| {
+                InstructionError::AliasTargetNotFound {
                     alias: id.as_str().to_owned(),
                     target: target.clone(),
-                },
-            );
+                }
+            });
         }
 
         Err(InstructionError::InstructionNotFound { id })
     }
 
     /// Resolves a canonical ID only.
-    pub fn get(
-        &self,
-        id: &InstructionId,
-    ) -> Option<&Instruction> {
+    pub fn get(&self, id: &InstructionId) -> Option<&Instruction> {
         self.instructions.get(id)
     }
 
     /// Returns all canonical instructions in deterministic order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&InstructionId, &Instruction)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&InstructionId, &Instruction)> {
         self.instructions.iter()
     }
 
     /// Returns all canonical instruction IDs.
-    pub fn ids(
-        &self,
-    ) -> impl Iterator<Item = &InstructionId> {
+    pub fn ids(&self) -> impl Iterator<Item = &InstructionId> {
         self.instructions.keys()
     }
 
     /// Returns all aliases in deterministic order.
-    pub fn aliases(
-        &self,
-    ) -> impl Iterator<Item = (&String, &InstructionId)> {
+    pub fn aliases(&self) -> impl Iterator<Item = (&String, &InstructionId)> {
         self.aliases.iter()
     }
 
@@ -2520,9 +2160,7 @@ impl InstructionSet {
     /// This compatibility constructor creates minimally specified custom
     /// instructions. New code should prefer registering complete
     /// `Instruction` definitions.
-    pub fn from_canonical_names<I, S>(
-        names: I,
-    ) -> Result<Self, InstructionError>
+    pub fn from_canonical_names<I, S>(names: I) -> Result<Self, InstructionError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<str>,
@@ -2530,8 +2168,7 @@ impl InstructionSet {
         let mut set = Self::new();
 
         for name in names {
-            let id = InstructionId::new(name.as_ref())
-                .map_err(InstructionError::InvalidId)?;
+            let id = InstructionId::new(name.as_ref()).map_err(InstructionError::InvalidId)?;
 
             let instruction = Instruction::new(
                 id,
@@ -2550,23 +2187,15 @@ impl InstructionSet {
     /// Validates the entire instruction set.
     pub fn validate(&self) -> Result<(), InstructionError> {
         if self.metadata.schema_version == 0 {
-            return Err(
-                InstructionError::InvalidInstructionSet {
-                    message:
-                        "schema version cannot be zero"
-                            .to_owned(),
-                },
-            );
+            return Err(InstructionError::InvalidInstructionSet {
+                message: "schema version cannot be zero".to_owned(),
+            });
         }
 
         if self.metadata.model_version == 0 {
-            return Err(
-                InstructionError::InvalidInstructionSet {
-                    message:
-                        "model version cannot be zero"
-                            .to_owned(),
-                },
-            );
+            return Err(InstructionError::InvalidInstructionSet {
+                message: "model version cannot be zero".to_owned(),
+            });
         }
 
         for instruction in self.instructions.values() {
@@ -2575,12 +2204,10 @@ impl InstructionSet {
 
         for (alias, target) in &self.aliases {
             if !self.instructions.contains_key(target) {
-                return Err(
-                    InstructionError::AliasTargetNotFound {
-                        alias: alias.clone(),
-                        target: target.clone(),
-                    },
-                );
+                return Err(InstructionError::AliasTargetNotFound {
+                    alias: alias.clone(),
+                    target: target.clone(),
+                });
             }
         }
 
@@ -2588,25 +2215,15 @@ impl InstructionSet {
     }
 
     /// Returns the instructions requiring a specific capability.
-    pub fn requiring_capability(
-        &self,
-        capability: InstructionCapability,
-    ) -> Vec<&Instruction> {
+    pub fn requiring_capability(&self, capability: InstructionCapability) -> Vec<&Instruction> {
         self.instructions
             .values()
-            .filter(|instruction| {
-                instruction
-                    .required_capabilities
-                    .contains(&capability)
-            })
+            .filter(|instruction| instruction.required_capabilities.contains(&capability))
             .collect()
     }
 
     /// Returns all instructions of a particular semantic kind.
-    pub fn of_kind(
-        &self,
-        kind: InstructionKind,
-    ) -> Vec<&Instruction> {
+    pub fn of_kind(&self, kind: InstructionKind) -> Vec<&Instruction> {
         self.instructions
             .values()
             .filter(|instruction| instruction.kind == kind)
@@ -2626,10 +2243,7 @@ impl InstructionSet {
                 .unitary()
                 .reversible()
                 .with_adjoint()
-                .with_interoperability(
-                    InteroperabilityNames::new()
-                        .with_openqasm("x"),
-                ),
+                .with_interoperability(InteroperabilityNames::new().with_openqasm("x")),
         )?;
 
         set.register(
@@ -2637,10 +2251,7 @@ impl InstructionSet {
                 .unitary()
                 .reversible()
                 .with_adjoint()
-                .with_interoperability(
-                    InteroperabilityNames::new()
-                        .with_openqasm("y"),
-                ),
+                .with_interoperability(InteroperabilityNames::new().with_openqasm("y")),
         )?;
 
         set.register(
@@ -2648,79 +2259,52 @@ impl InstructionSet {
                 .unitary()
                 .reversible()
                 .with_adjoint()
-                .with_interoperability(
-                    InteroperabilityNames::new()
-                        .with_openqasm("z"),
-                ),
+                .with_interoperability(InteroperabilityNames::new().with_openqasm("z")),
         )?;
 
-        let h = Instruction::single_qubit_gate(
-            "h",
-            "Hadamard",
-        )?
-        .unitary()
-        .reversible()
-        .with_adjoint()
-        .with_interoperability(
-            InteroperabilityNames::new()
-                .with_openqasm("h"),
-        );
+        let h = Instruction::single_qubit_gate("h", "Hadamard")?
+            .unitary()
+            .reversible()
+            .with_adjoint()
+            .with_interoperability(InteroperabilityNames::new().with_openqasm("h"));
 
         set.register(h)?;
 
-        let mut cx = Instruction::two_qubit_gate(
-            "cx",
-            "Controlled-X",
-        )?
-        .unitary()
-        .reversible()
-        .with_adjoint()
-        .controllable()
-        .with_interoperability(
-            InteroperabilityNames::new()
-                .with_openqasm("cx"),
-        );
+        let mut cx = Instruction::two_qubit_gate("cx", "Controlled-X")?
+            .unitary()
+            .reversible()
+            .with_adjoint()
+            .controllable()
+            .with_interoperability(InteroperabilityNames::new().with_openqasm("cx"));
 
-        cx.description =
-            Some("Controlled-NOT gate.".to_owned());
+        cx.description = Some("Controlled-NOT gate.".to_owned());
 
         set.register(cx)?;
 
-        let rz = Instruction::single_qubit_gate(
-            "rz",
-            "Z rotation",
-        )?
-        .unitary()
-        .reversible()
-        .with_adjoint()
-        .requiring(
-            InstructionCapability::ParameterizedCircuits,
-        );
+        let rz = Instruction::single_qubit_gate("rz", "Z rotation")?
+            .unitary()
+            .reversible()
+            .with_adjoint()
+            .requiring(InstructionCapability::ParameterizedCircuits);
 
         let rz = Instruction {
-            parameters: vec![ParameterSpec::angle(0, "theta")
-                .with_description(
-                    "Rotation angle in radians.",
-                )],
+            parameters: vec![
+                ParameterSpec::angle(0, "theta").with_description("Rotation angle in radians.")
+            ],
             ..rz
         };
 
         set.register(rz)?;
 
-        let mut measure =
-            Instruction::measurement("measure")?;
+        let mut measure = Instruction::measurement("measure")?;
 
-        measure.interoperability =
-            InteroperabilityNames::new()
-                .with_openqasm("measure");
+        measure.interoperability = InteroperabilityNames::new().with_openqasm("measure");
 
         set.register(measure)?;
 
         let mut reset = Instruction::reset("reset")?;
 
-        reset.interoperability =
-            InteroperabilityNames::new()
-                .with_openqasm("reset");
+        reset.interoperability = InteroperabilityNames::new().with_openqasm("reset");
 
         set.register(reset)?;
 
@@ -2732,11 +2316,8 @@ impl InstructionSet {
 // Alias validation helper
 // =============================================================================
 
-fn normalize_alias(
-    alias: &str,
-) -> Result<String, InstructionError> {
-    let id = InstructionId::new(alias)
-        .map_err(InstructionError::InvalidId)?;
+fn normalize_alias(alias: &str) -> Result<String, InstructionError> {
+    let id = InstructionId::new(alias).map_err(InstructionError::InvalidId)?;
 
     Ok(id.into_string())
 }
@@ -2747,105 +2328,71 @@ fn normalize_alias(
 
 /// Returns a standard single-qubit X gate.
 pub fn x_instruction() -> Result<Instruction, InstructionError> {
-    Instruction::single_qubit_gate("x", "Pauli-X")
-        .map(|instruction| {
-            instruction
-                .unitary()
-                .reversible()
-                .with_adjoint()
-                .with_interoperability(
-                    InteroperabilityNames::new()
-                        .with_openqasm("x"),
-                )
-        })
-}
-
-/// Returns a standard single-qubit Y gate.
-pub fn y_instruction() -> Result<Instruction, InstructionError> {
-    Instruction::single_qubit_gate("y", "Pauli-Y")
-        .map(|instruction| {
-            instruction
-                .unitary()
-                .reversible()
-                .with_adjoint()
-                .with_interoperability(
-                    InteroperabilityNames::new()
-                        .with_openqasm("y"),
-                )
-        })
-}
-
-/// Returns a standard single-qubit Z gate.
-pub fn z_instruction() -> Result<Instruction, InstructionError> {
-    Instruction::single_qubit_gate("z", "Pauli-Z")
-        .map(|instruction| {
-            instruction
-                .unitary()
-                .reversible()
-                .with_adjoint()
-                .with_interoperability(
-                    InteroperabilityNames::new()
-                        .with_openqasm("z"),
-                )
-        })
-}
-
-/// Returns a standard Hadamard gate.
-pub fn h_instruction() -> Result<Instruction, InstructionError> {
-    Instruction::single_qubit_gate("h", "Hadamard")
-        .map(|instruction| {
-            instruction
-                .unitary()
-                .reversible()
-                .with_adjoint()
-                .with_interoperability(
-                    InteroperabilityNames::new()
-                        .with_openqasm("h"),
-                )
-        })
-}
-
-/// Returns a standard controlled-X gate.
-pub fn cx_instruction() -> Result<Instruction, InstructionError> {
-    Instruction::two_qubit_gate(
-        "cx",
-        "Controlled-X",
-    )
-    .map(|instruction| {
+    Instruction::single_qubit_gate("x", "Pauli-X").map(|instruction| {
         instruction
             .unitary()
             .reversible()
             .with_adjoint()
-            .with_interoperability(
-                InteroperabilityNames::new()
-                    .with_openqasm("cx"),
-            )
+            .with_interoperability(InteroperabilityNames::new().with_openqasm("x"))
+    })
+}
+
+/// Returns a standard single-qubit Y gate.
+pub fn y_instruction() -> Result<Instruction, InstructionError> {
+    Instruction::single_qubit_gate("y", "Pauli-Y").map(|instruction| {
+        instruction
+            .unitary()
+            .reversible()
+            .with_adjoint()
+            .with_interoperability(InteroperabilityNames::new().with_openqasm("y"))
+    })
+}
+
+/// Returns a standard single-qubit Z gate.
+pub fn z_instruction() -> Result<Instruction, InstructionError> {
+    Instruction::single_qubit_gate("z", "Pauli-Z").map(|instruction| {
+        instruction
+            .unitary()
+            .reversible()
+            .with_adjoint()
+            .with_interoperability(InteroperabilityNames::new().with_openqasm("z"))
+    })
+}
+
+/// Returns a standard Hadamard gate.
+pub fn h_instruction() -> Result<Instruction, InstructionError> {
+    Instruction::single_qubit_gate("h", "Hadamard").map(|instruction| {
+        instruction
+            .unitary()
+            .reversible()
+            .with_adjoint()
+            .with_interoperability(InteroperabilityNames::new().with_openqasm("h"))
+    })
+}
+
+/// Returns a standard controlled-X gate.
+pub fn cx_instruction() -> Result<Instruction, InstructionError> {
+    Instruction::two_qubit_gate("cx", "Controlled-X").map(|instruction| {
+        instruction
+            .unitary()
+            .reversible()
+            .with_adjoint()
+            .with_interoperability(InteroperabilityNames::new().with_openqasm("cx"))
     })
 }
 
 /// Returns a standard parameterized RZ gate.
 pub fn rz_instruction() -> Result<Instruction, InstructionError> {
-    let instruction = Instruction::single_qubit_gate(
-        "rz",
-        "Z rotation",
-    )?
-    .unitary()
-    .reversible()
-    .with_adjoint()
-    .requiring(
-        InstructionCapability::ParameterizedCircuits,
-    )
-    .with_interoperability(
-        InteroperabilityNames::new()
-            .with_openqasm("rz"),
-    );
+    let instruction = Instruction::single_qubit_gate("rz", "Z rotation")?
+        .unitary()
+        .reversible()
+        .with_adjoint()
+        .requiring(InstructionCapability::ParameterizedCircuits)
+        .with_interoperability(InteroperabilityNames::new().with_openqasm("rz"));
 
     Ok(Instruction {
         parameters: vec![
-            ParameterSpec::angle(0, "theta")
-                .with_description(
-                    "Rotation angle in radians.",
-                ),
+            ParameterSpec::angle(0, "theta").with_description("Rotation angle in radians.")
         ],
         ..instruction
     })
@@ -2861,8 +2408,7 @@ mod tests {
 
     #[test]
     fn instruction_ids_are_canonicalized() {
-        let id =
-            InstructionId::new("CX").expect("valid ID");
+        let id = InstructionId::new("CX").expect("valid ID");
 
         assert_eq!(id.as_str(), "cx");
     }
@@ -2877,18 +2423,12 @@ mod tests {
 
     #[test]
     fn instruction_ids_reject_empty_values() {
-        assert_eq!(
-            InstructionId::new(""),
-            Err(InstructionIdError::Empty)
-        );
+        assert_eq!(InstructionId::new(""), Err(InstructionIdError::Empty));
     }
 
     #[test]
     fn instruction_ids_reject_non_ascii() {
-        assert_eq!(
-            InstructionId::new("xé"),
-            Err(InstructionIdError::NonAscii)
-        );
+        assert_eq!(InstructionId::new("xé"), Err(InstructionIdError::NonAscii));
     }
 
     #[test]
@@ -2901,161 +2441,100 @@ mod tests {
 
     #[test]
     fn instruction_ids_accept_provider_namespace() {
-        let id = InstructionId::new("custom:provider/cx")
-            .expect("valid provider identifier");
+        let id = InstructionId::new("custom:provider/cx").expect("valid provider identifier");
 
-        assert_eq!(
-            id.as_str(),
-            "custom:provider/cx"
-        );
+        assert_eq!(id.as_str(), "custom:provider/cx");
     }
 
     #[test]
     fn single_qubit_instruction_has_one_operand() {
-        let instruction =
-            x_instruction().expect("valid instruction");
+        let instruction = x_instruction().expect("valid instruction");
 
-        assert_eq!(
-            instruction.required_operand_count(),
-            1
-        );
+        assert_eq!(instruction.required_operand_count(), 1);
 
-        assert_eq!(
-            instruction.maximum_operand_count(),
-            1
-        );
+        assert_eq!(instruction.maximum_operand_count(), 1);
     }
 
     #[test]
     fn two_qubit_instruction_has_two_operands() {
-        let instruction =
-            cx_instruction().expect("valid instruction");
+        let instruction = cx_instruction().expect("valid instruction");
 
-        assert_eq!(
-            instruction.required_operand_count(),
-            2
-        );
+        assert_eq!(instruction.required_operand_count(), 2);
 
-        assert_eq!(
-            instruction.maximum_operand_count(),
-            2
-        );
+        assert_eq!(instruction.maximum_operand_count(), 2);
 
-        assert_eq!(
-            instruction.operands[0].role.as_deref(),
-            Some("control")
-        );
+        assert_eq!(instruction.operands[0].role.as_deref(), Some("control"));
 
-        assert_eq!(
-            instruction.operands[1].role.as_deref(),
-            Some("target")
-        );
+        assert_eq!(instruction.operands[1].role.as_deref(), Some("target"));
     }
 
     #[test]
     fn parameter_positions_must_be_contiguous() {
-        let id =
-            InstructionId::new("invalid").expect("valid ID");
+        let id = InstructionId::new("invalid").expect("valid ID");
 
         let result = Instruction::new(
             id,
             InstructionKind::SingleQubitGate,
             "Invalid",
-            vec![
-                OperandSpec::required(
-                    0,
-                    OperandKind::Qubit,
-                ),
-            ],
-            vec![
-                ParameterSpec::real(1, "theta"),
-            ],
+            vec![OperandSpec::required(0, OperandKind::Qubit)],
+            vec![ParameterSpec::real(1, "theta")],
         );
 
         assert_eq!(
             result,
-            Err(
-                InstructionError::NonContiguousParameterPositions
-            )
+            Err(InstructionError::NonContiguousParameterPositions)
         );
     }
 
     #[test]
     fn optional_parameters_must_be_last() {
-        let id =
-            InstructionId::new("invalid").expect("valid ID");
+        let id = InstructionId::new("invalid").expect("valid ID");
 
         let result = Instruction::new(
             id,
             InstructionKind::SingleQubitGate,
             "Invalid",
+            vec![OperandSpec::required(0, OperandKind::Qubit)],
             vec![
-                OperandSpec::required(
-                    0,
-                    OperandKind::Qubit,
-                ),
-            ],
-            vec![
-                ParameterSpec::real(0, "theta")
-                    .optional(),
+                ParameterSpec::real(0, "theta").optional(),
                 ParameterSpec::real(1, "phi"),
             ],
         );
 
         assert_eq!(
             result,
-            Err(
-                InstructionError::RequiredParameterAfterOptional
-            )
+            Err(InstructionError::RequiredParameterAfterOptional)
         );
     }
 
     #[test]
     fn optional_operands_must_be_last() {
-        let id =
-            InstructionId::new("invalid").expect("valid ID");
+        let id = InstructionId::new("invalid").expect("valid ID");
 
         let result = Instruction::new(
             id,
             InstructionKind::Custom,
             "Invalid",
             vec![
-                OperandSpec::optional(
-                    0,
-                    OperandKind::Qubit,
-                ),
-                OperandSpec::required(
-                    1,
-                    OperandKind::Qubit,
-                ),
+                OperandSpec::optional(0, OperandKind::Qubit),
+                OperandSpec::required(1, OperandKind::Qubit),
             ],
             Vec::new(),
         );
 
-        assert_eq!(
-            result,
-            Err(
-                InstructionError::RequiredOperandAfterOptional
-            )
-        );
+        assert_eq!(result, Err(InstructionError::RequiredOperandAfterOptional));
     }
 
     #[test]
     fn duplicate_instruction_ids_are_rejected() {
         let mut set = InstructionSet::new();
 
-        set.register(
-            x_instruction().expect("valid X"),
-        )
-        .expect("registration succeeds");
+        set.register(x_instruction().expect("valid X"))
+            .expect("registration succeeds");
 
         assert!(matches!(
-            set.register(
-                x_instruction().expect("valid X")
-            ),
-            Err(
-                InstructionError::DuplicateInstruction { .. }
-            )
+            set.register(x_instruction().expect("valid X")),
+            Err(InstructionError::DuplicateInstruction { .. })
         ));
     }
 
@@ -3063,20 +2542,15 @@ mod tests {
     fn aliases_resolve_to_canonical_instruction() {
         let mut set = InstructionSet::new();
 
-        let instruction =
-            x_instruction().expect("valid X");
+        let instruction = x_instruction().expect("valid X");
 
         let id = instruction.id.clone();
 
-        set.register(instruction)
-            .expect("registration succeeds");
+        set.register(instruction).expect("registration succeeds");
 
-        set.register_alias("pauli_x", &id)
-            .expect("alias succeeds");
+        set.register_alias("pauli_x", &id).expect("alias succeeds");
 
-        let resolved = set
-            .resolve("pauli_x")
-            .expect("alias resolves");
+        let resolved = set.resolve("pauli_x").expect("alias resolves");
 
         assert_eq!(resolved.id, id);
     }
@@ -3085,19 +2559,15 @@ mod tests {
     fn aliases_are_removed_with_instruction() {
         let mut set = InstructionSet::new();
 
-        let instruction =
-            x_instruction().expect("valid X");
+        let instruction = x_instruction().expect("valid X");
 
         let id = instruction.id.clone();
 
-        set.register(instruction)
-            .expect("registration succeeds");
+        set.register(instruction).expect("registration succeeds");
 
-        set.register_alias("pauli_x", &id)
-            .expect("alias succeeds");
+        set.register_alias("pauli_x", &id).expect("alias succeeds");
 
-        set.remove(&id)
-            .expect("removal succeeds");
+        set.remove(&id).expect("removal succeeds");
 
         assert!(!set.contains("pauli_x"));
         assert_eq!(set.alias_count(), 0);
@@ -3107,59 +2577,37 @@ mod tests {
     fn alias_cannot_conflict_with_instruction() {
         let mut set = InstructionSet::new();
 
-        let x =
-            x_instruction().expect("valid X");
+        let x = x_instruction().expect("valid X");
 
-        set.register(x)
-            .expect("registration succeeds");
+        set.register(x).expect("registration succeeds");
 
-        let h =
-            h_instruction().expect("valid H");
+        let h = h_instruction().expect("valid H");
 
         let h_id = h.id.clone();
 
-        set.register(h)
-            .expect("registration succeeds");
+        set.register(h).expect("registration succeeds");
 
         assert!(matches!(
             set.register_alias("x", &h_id),
-            Err(
-                InstructionError::AliasConflictsWithInstruction { .. }
-            )
+            Err(InstructionError::AliasConflictsWithInstruction { .. })
         ));
     }
 
     #[test]
     fn standard_gate_model_is_deterministic() {
-        let set =
-            InstructionSet::standard_gate_model()
-                .expect("standard set");
+        let set = InstructionSet::standard_gate_model().expect("standard set");
 
-        let names: Vec<&str> = set
-            .ids()
-            .map(InstructionId::as_str)
-            .collect();
+        let names: Vec<&str> = set.ids().map(InstructionId::as_str).collect();
 
         assert_eq!(
             names,
-            vec![
-                "cx",
-                "h",
-                "measure",
-                "reset",
-                "rz",
-                "x",
-                "y",
-                "z",
-            ]
+            vec!["cx", "h", "measure", "reset", "rz", "x", "y", "z",]
         );
     }
 
     #[test]
     fn standard_set_contains_measurement_and_reset() {
-        let set =
-            InstructionSet::standard_gate_model()
-                .expect("standard set");
+        let set = InstructionSet::standard_gate_model().expect("standard set");
 
         assert!(set.contains("measure"));
         assert!(set.contains("reset"));
@@ -3167,25 +2615,17 @@ mod tests {
 
     #[test]
     fn standard_set_contains_parameterized_rz() {
-        let set =
-            InstructionSet::standard_gate_model()
-                .expect("standard set");
+        let set = InstructionSet::standard_gate_model().expect("standard set");
 
-        let rz = set.resolve("rz")
-            .expect("RZ exists");
+        let rz = set.resolve("rz").expect("RZ exists");
 
         assert_eq!(rz.parameters.len(), 1);
-        assert_eq!(
-            rz.parameters[0].parameter_type,
-            ParameterType::Angle
-        );
+        assert_eq!(rz.parameters[0].parameter_type, ParameterType::Angle);
     }
 
     #[test]
     fn standard_set_has_openqasm_names() {
-        let set =
-            InstructionSet::standard_gate_model()
-                .expect("standard set");
+        let set = InstructionSet::standard_gate_model().expect("standard set");
 
         assert_eq!(
             set.resolve("cx")
@@ -3199,9 +2639,7 @@ mod tests {
 
     #[test]
     fn canonical_name_projection_is_deterministic() {
-        let set =
-            InstructionSet::standard_gate_model()
-                .expect("standard set");
+        let set = InstructionSet::standard_gate_model().expect("standard set");
 
         let names = set.canonical_names();
 
@@ -3214,12 +2652,9 @@ mod tests {
 
     #[test]
     fn compatibility_constructor_accepts_legacy_names() {
-        let names =
-            vec!["x", "cx", "measure", "reset"];
+        let names = vec!["x", "cx", "measure", "reset"];
 
-        let set =
-            InstructionSet::from_canonical_names(names)
-                .expect("legacy names");
+        let set = InstructionSet::from_canonical_names(names).expect("legacy names");
 
         assert_eq!(set.len(), 4);
         assert!(set.contains("cx"));
@@ -3227,44 +2662,28 @@ mod tests {
 
     #[test]
     fn probability_domain_accepts_zero_and_one() {
-        let domain =
-            ParameterDomain::Probability;
+        let domain = ParameterDomain::Probability;
 
         assert!(domain.validate_f64(0.0).is_ok());
         assert!(domain.validate_f64(1.0).is_ok());
-        assert!(
-            domain.validate_f64(1.1).is_err()
-        );
-        assert!(
-            domain.validate_f64(-0.1).is_err()
-        );
+        assert!(domain.validate_f64(1.1).is_err());
+        assert!(domain.validate_f64(-0.1).is_err());
     }
 
     #[test]
     fn probability_domain_rejects_non_finite_values() {
-        let domain =
-            ParameterDomain::Probability;
+        let domain = ParameterDomain::Probability;
 
-        assert!(
-            domain.validate_f64(f64::NAN).is_err()
-        );
+        assert!(domain.validate_f64(f64::NAN).is_err());
 
-        assert!(
-            domain.validate_f64(f64::INFINITY).is_err()
-        );
+        assert!(domain.validate_f64(f64::INFINITY).is_err());
 
-        assert!(
-            domain.validate_f64(f64::NEG_INFINITY).is_err()
-        );
+        assert!(domain.validate_f64(f64::NEG_INFINITY).is_err());
     }
 
     #[test]
     fn integer_domain_works() {
-        let domain =
-            ParameterDomain::IntegerRange {
-                min: 0,
-                max: 10,
-            };
+        let domain = ParameterDomain::IntegerRange { min: 0, max: 10 };
 
         assert!(domain.validate_i64(0).is_ok());
         assert!(domain.validate_i64(10).is_ok());
@@ -3274,9 +2693,7 @@ mod tests {
 
     #[test]
     fn dynamic_instruction_requires_dynamic_capability() {
-        let id =
-            InstructionId::new("dynamic.test")
-                .expect("valid ID");
+        let id = InstructionId::new("dynamic.test").expect("valid ID");
 
         let mut instruction = Instruction::new(
             id,
@@ -3291,20 +2708,15 @@ mod tests {
 
         assert_eq!(
             instruction.validate(),
-            Err(
-                InstructionError::MissingRequiredCapability {
-                    capability:
-                        InstructionCapability::DynamicCircuits
-                }
-            )
+            Err(InstructionError::MissingRequiredCapability {
+                capability: InstructionCapability::DynamicCircuits
+            })
         );
     }
 
     #[test]
     fn dynamic_builder_adds_capability() {
-        let id =
-            InstructionId::new("dynamic.test")
-                .expect("valid ID");
+        let id = InstructionId::new("dynamic.test").expect("valid ID");
 
         let instruction = Instruction::new(
             id,
@@ -3316,54 +2728,36 @@ mod tests {
         .expect("valid instruction")
         .dynamic();
 
-        assert!(
-            instruction
-                .required_capabilities
-                .contains(
-                    &InstructionCapability::DynamicCircuits
-                )
-        );
+        assert!(instruction
+            .required_capabilities
+            .contains(&InstructionCapability::DynamicCircuits));
 
         assert!(instruction.validate().is_ok());
     }
 
     #[test]
     fn measurement_is_not_unitary() {
-        let measurement =
-            Instruction::measurement("measure")
-                .expect("valid measurement");
+        let measurement = Instruction::measurement("measure").expect("valid measurement");
 
         assert!(!measurement.unitary);
-        assert!(
-            measurement
-                .required_capabilities
-                .contains(
-                    &InstructionCapability::Measurement
-                )
-        );
+        assert!(measurement
+            .required_capabilities
+            .contains(&InstructionCapability::Measurement));
     }
 
     #[test]
     fn reset_is_not_unitary() {
-        let reset =
-            Instruction::reset("reset")
-                .expect("valid reset");
+        let reset = Instruction::reset("reset").expect("valid reset");
 
         assert!(!reset.unitary);
-        assert!(
-            reset
-                .required_capabilities
-                .contains(
-                    &InstructionCapability::Reset
-                )
-        );
+        assert!(reset
+            .required_capabilities
+            .contains(&InstructionCapability::Reset));
     }
 
     #[test]
     fn standard_set_validates() {
-        let set =
-            InstructionSet::standard_gate_model()
-                .expect("standard set");
+        let set = InstructionSet::standard_gate_model().expect("standard set");
 
         assert!(set.validate().is_ok());
     }
@@ -3372,16 +2766,13 @@ mod tests {
     fn aliases_are_normalized() {
         let mut set = InstructionSet::new();
 
-        let instruction =
-            x_instruction().expect("valid X");
+        let instruction = x_instruction().expect("valid X");
 
         let id = instruction.id.clone();
 
-        set.register(instruction)
-            .expect("registration succeeds");
+        set.register(instruction).expect("registration succeeds");
 
-        set.register_alias("PAULI_X", &id)
-            .expect("alias succeeds");
+        set.register_alias("PAULI_X", &id).expect("alias succeeds");
 
         assert!(set.contains("pauli_x"));
         assert!(set.contains("PAULI_X"));
@@ -3394,46 +2785,25 @@ mod tests {
             "single_qubit_gate"
         );
 
-        assert_eq!(
-            InstructionKind::Measurement.as_str(),
-            "measurement"
-        );
+        assert_eq!(InstructionKind::Measurement.as_str(), "measurement");
 
-        assert_eq!(
-            InstructionKind::Pulse.as_str(),
-            "pulse"
-        );
+        assert_eq!(InstructionKind::Pulse.as_str(), "pulse");
 
-        assert_eq!(
-            InstructionKind::Analog.as_str(),
-            "analog"
-        );
+        assert_eq!(InstructionKind::Analog.as_str(), "analog");
     }
 
     #[test]
     fn operand_kind_strings_are_stable() {
-        assert_eq!(
-            OperandKind::Qubit.as_str(),
-            "qubit"
-        );
+        assert_eq!(OperandKind::Qubit.as_str(), "qubit");
 
-        assert_eq!(
-            OperandKind::DriveChannel.as_str(),
-            "drive_channel"
-        );
+        assert_eq!(OperandKind::DriveChannel.as_str(), "drive_channel");
 
-        assert_eq!(
-            OperandKind::LogicalQubit.as_str(),
-            "logical_qubit"
-        );
+        assert_eq!(OperandKind::LogicalQubit.as_str(), "logical_qubit");
     }
 
     #[test]
     fn capability_strings_are_stable() {
-        assert_eq!(
-            InstructionCapability::Measurement.as_str(),
-            "measurement"
-        );
+        assert_eq!(InstructionCapability::Measurement.as_str(), "measurement");
 
         assert_eq!(
             InstructionCapability::DynamicCircuits.as_str(),
@@ -3448,69 +2818,39 @@ mod tests {
 
     #[test]
     fn no_instruction_can_have_required_operand_after_optional() {
-        let id =
-            InstructionId::new("invalid")
-                .expect("valid ID");
+        let id = InstructionId::new("invalid").expect("valid ID");
 
         let result = Instruction::new(
             id,
             InstructionKind::Custom,
             "Invalid",
             vec![
-                OperandSpec::required(
-                    0,
-                    OperandKind::Qubit,
-                ),
-                OperandSpec::optional(
-                    1,
-                    OperandKind::ClassicalBit,
-                ),
-                OperandSpec::required(
-                    2,
-                    OperandKind::Qubit,
-                ),
+                OperandSpec::required(0, OperandKind::Qubit),
+                OperandSpec::optional(1, OperandKind::ClassicalBit),
+                OperandSpec::required(2, OperandKind::Qubit),
             ],
             Vec::new(),
         );
 
-        assert_eq!(
-            result,
-            Err(
-                InstructionError::RequiredOperandAfterOptional
-            )
-        );
+        assert_eq!(result, Err(InstructionError::RequiredOperandAfterOptional));
     }
 
     #[test]
     fn instruction_set_lookup_is_case_insensitive() {
-        let set =
-            InstructionSet::standard_gate_model()
-                .expect("standard set");
+        let set = InstructionSet::standard_gate_model().expect("standard set");
 
-        assert_eq!(
-            set.resolve("CX")
-                .expect("CX resolves")
-                .id
-                .as_str(),
-            "cx"
-        );
+        assert_eq!(set.resolve("CX").expect("CX resolves").id.as_str(), "cx");
     }
 
     #[test]
     fn remove_unknown_instruction_returns_structured_error() {
         let mut set = InstructionSet::new();
 
-        let id =
-            InstructionId::new("does.not.exist")
-                .expect("valid ID");
+        let id = InstructionId::new("does.not.exist").expect("valid ID");
 
         assert_eq!(
             set.remove(&id),
-            Err(
-                InstructionError::InstructionNotFound {
-                    id
-                }
-            )
+            Err(InstructionError::InstructionNotFound { id })
         );
     }
 }

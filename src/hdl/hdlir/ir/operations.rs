@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -123,12 +122,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
-use crate::hdl::hdlir::ids::{
-    HdlirOperationId, HdlirRegionId, HdlirTypeId, HdlirValueId,
-};
-use crate::hdl::hdlir::schema::registry::{
-    OperationDefinition, QualifiedName,
-};
+use crate::hdl::hdlir::ids::{HdlirOperationId, HdlirRegionId, HdlirTypeId, HdlirValueId};
+use crate::hdl::hdlir::schema::registry::{OperationDefinition, QualifiedName};
 use crate::hdl::hdlir::version::HdlirVersion;
 
 /// A value carried by an operation attribute.
@@ -472,10 +467,7 @@ impl HdlirOperation {
     /// Returns an error when the registered name or version differs from the
     /// instance, when operand/result arity is invalid, or when a collection
     /// length cannot be represented by the schema's `u64` arity contract.
-    pub fn validate_against_definition(
-        &self,
-        definition: &OperationDefinition,
-    ) -> HdlirResult<()> {
+    pub fn validate_against_definition(&self, definition: &OperationDefinition) -> HdlirResult<()> {
         self.validate_structure()?;
 
         if self.name != *definition.name() {
@@ -497,19 +489,17 @@ impl HdlirOperation {
             });
         }
 
-        let operand_count = u64::try_from(self.operands.len()).map_err(|_| {
-            HdlirError::ConversionOutOfRange {
+        let operand_count =
+            u64::try_from(self.operands.len()).map_err(|_| HdlirError::ConversionOutOfRange {
                 value: self.operands.len().to_string(),
                 destination: "u64 operand arity",
-            }
-        })?;
+            })?;
 
-        let result_count = u64::try_from(self.results.len()).map_err(|_| {
-            HdlirError::ConversionOutOfRange {
+        let result_count =
+            u64::try_from(self.results.len()).map_err(|_| HdlirError::ConversionOutOfRange {
                 value: self.results.len().to_string(),
                 destination: "u64 result arity",
-            }
-        })?;
+            })?;
 
         let signature = definition.signature();
 
@@ -552,14 +542,9 @@ mod tests {
         QualifiedName::parse(value).expect("valid qualified name")
     }
 
-    fn operation_definition(
-        name: &str,
-        operands: Arity,
-        results: Arity,
-    ) -> OperationDefinition {
+    fn operation_definition(name: &str, operands: Arity, results: Arity) -> OperationDefinition {
         let name = qualified_name(name);
-        let dialect =
-            QualifiedName::parse(name.namespace()).expect("valid dialect name");
+        let dialect = QualifiedName::parse(name.namespace()).expect("valid dialect name");
 
         OperationDefinition::new(
             name,
@@ -688,10 +673,7 @@ mod tests {
     #[test]
     fn rejects_empty_attribute_names() {
         let mut attributes = BTreeMap::new();
-        attributes.insert(
-            "   ".to_owned(),
-            OperationAttributeValue::Boolean(true),
-        );
+        attributes.insert("   ".to_owned(), OperationAttributeValue::Boolean(true));
 
         assert!(matches!(
             HdlirOperation::new(
@@ -713,13 +695,9 @@ mod tests {
     #[test]
     fn attribute_lookup_is_exact() {
         let mut attributes = BTreeMap::new();
-        attributes.insert(
-            "signed".to_owned(),
-            OperationAttributeValue::Boolean(true),
-        );
+        attributes.insert("signed".to_owned(), OperationAttributeValue::Boolean(true));
 
-        let operation =
-            simple_operation(Vec::new(), Vec::new(), attributes, Vec::new());
+        let operation = simple_operation(Vec::new(), Vec::new(), attributes, Vec::new());
 
         assert_eq!(
             operation.attribute("signed"),
@@ -754,12 +732,8 @@ mod tests {
             Arity::new(0, Some(0)).expect("valid arity"),
         );
 
-        let operation = simple_operation(
-            vec![value_id(1)],
-            Vec::new(),
-            BTreeMap::new(),
-            Vec::new(),
-        );
+        let operation =
+            simple_operation(vec![value_id(1)], Vec::new(), BTreeMap::new(), Vec::new());
 
         assert!(matches!(
             operation.validate_against_definition(&definition),
@@ -795,17 +769,10 @@ mod tests {
     #[test]
     fn attributes_have_deterministic_key_order() {
         let mut attributes = BTreeMap::new();
-        attributes.insert(
-            "zeta".to_owned(),
-            OperationAttributeValue::Boolean(false),
-        );
-        attributes.insert(
-            "alpha".to_owned(),
-            OperationAttributeValue::Boolean(true),
-        );
+        attributes.insert("zeta".to_owned(), OperationAttributeValue::Boolean(false));
+        attributes.insert("alpha".to_owned(), OperationAttributeValue::Boolean(true));
 
-        let operation =
-            simple_operation(Vec::new(), Vec::new(), attributes, Vec::new());
+        let operation = simple_operation(Vec::new(), Vec::new(), attributes, Vec::new());
 
         let keys: Vec<_> = operation.attributes().keys().map(String::as_str).collect();
         assert_eq!(keys, vec!["alpha", "zeta"]);
@@ -825,8 +792,7 @@ mod tests {
             OperationAttributeValue::Dictionary(dictionary),
         );
 
-        let operation =
-            simple_operation(Vec::new(), Vec::new(), attributes, Vec::new());
+        let operation = simple_operation(Vec::new(), Vec::new(), attributes, Vec::new());
 
         assert!(matches!(
             operation.attribute("metadata"),

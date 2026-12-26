@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -381,16 +380,13 @@ impl EffectSummary {
         &self.unknown_operations
     }
 
-    fn record(
-        &mut self,
-        observation: EffectObservation,
-    ) -> HdlirResult<()> {
-        self.observations_processed = self
-            .observations_processed
-            .checked_add(1)
-            .ok_or_else(|| HdlirError::ArithmeticOverflow {
-                operation: "counting effect observations",
-                context: Some("EffectSummary.observations_processed".to_owned()),
+    fn record(&mut self, observation: EffectObservation) -> HdlirResult<()> {
+        self.observations_processed =
+            self.observations_processed.checked_add(1).ok_or_else(|| {
+                HdlirError::ArithmeticOverflow {
+                    operation: "counting effect observations",
+                    context: Some("EffectSummary.observations_processed".to_owned()),
+                }
             })?;
 
         match observation.knowledge {
@@ -398,42 +394,32 @@ impl EffectSummary {
                 self.unknown_operations.insert(operation);
                 self.refresh_status(false);
             }
-            EffectKnowledge::Declared(effect) => {
-                match observation.resource {
-                    Some(resource) => match effect {
-                        OperationEffect::Read | OperationEffect::MemoryAccess => {
-                            self.reads.insert(resource.clone());
-                            self.other_effects.insert(ResourceEffect {
-                                resource,
-                                effect,
-                            });
-                        }
-                        OperationEffect::Write => {
-                            self.writes.insert(resource.clone());
-                            self.other_effects.insert(ResourceEffect {
-                                resource,
-                                effect,
-                            });
-                        }
-                        OperationEffect::StateTransition => {
-                            self.state_transitions.insert(resource.clone());
-                            self.other_effects.insert(ResourceEffect {
-                                resource,
-                                effect,
-                            });
-                        }
-                        _ => {
-                            self.other_effects.insert(ResourceEffect {
-                                resource,
-                                effect,
-                            });
-                        }
-                    },
-                    None => {
-                        self.operation_wide_effects.insert(effect);
+            EffectKnowledge::Declared(effect) => match observation.resource {
+                Some(resource) => match effect {
+                    OperationEffect::Read | OperationEffect::MemoryAccess => {
+                        self.reads.insert(resource.clone());
+                        self.other_effects
+                            .insert(ResourceEffect { resource, effect });
                     }
+                    OperationEffect::Write => {
+                        self.writes.insert(resource.clone());
+                        self.other_effects
+                            .insert(ResourceEffect { resource, effect });
+                    }
+                    OperationEffect::StateTransition => {
+                        self.state_transitions.insert(resource.clone());
+                        self.other_effects
+                            .insert(ResourceEffect { resource, effect });
+                    }
+                    _ => {
+                        self.other_effects
+                            .insert(ResourceEffect { resource, effect });
+                    }
+                },
+                None => {
+                    self.operation_wide_effects.insert(effect);
                 }
-            }
+            },
         }
 
         Ok(())
@@ -571,21 +557,16 @@ mod tests {
             ),
         ];
 
-        let summary = analyze_effects(
-            observations,
-            EffectAnalysisConfig::unlimited(),
-        )
-        .expect("analysis must succeed");
+        let summary = analyze_effects(observations, EffectAnalysisConfig::unlimited())
+            .expect("analysis must succeed");
 
         assert!(summary.is_complete());
         assert_eq!(summary.observations_processed(), 3);
         assert!(summary.reads().contains(&resource("signal.data")));
         assert!(summary.writes().contains(&resource("signal.result")));
-        assert!(
-            summary
-                .state_transitions()
-                .contains(&resource("register.state"))
-        );
+        assert!(summary
+            .state_transitions()
+            .contains(&resource("register.state")));
     }
 
     #[test]
@@ -597,22 +578,12 @@ mod tests {
         )
         .expect("unknown observation must be valid");
 
-        let summary = analyze_effects(
-            [unknown],
-            EffectAnalysisConfig::unlimited(),
-        )
-        .expect("analysis should return an incomplete summary");
+        let summary = analyze_effects([unknown], EffectAnalysisConfig::unlimited())
+            .expect("analysis should return an incomplete summary");
 
         assert!(!summary.is_complete());
-        assert_eq!(
-            summary.status(),
-            &EffectAnalysisStatus::UnknownEffects
-        );
-        assert!(
-            summary
-                .unknown_operations()
-                .contains("extension.operation")
-        );
+        assert_eq!(summary.status(), &EffectAnalysisStatus::UnknownEffects);
+        assert!(summary.unknown_operations().contains("extension.operation"));
     }
 
     #[test]
@@ -622,17 +593,11 @@ mod tests {
             declared("op.b", None, OperationEffect::Write),
         ];
 
-        let summary = analyze_effects(
-            observations,
-            EffectAnalysisConfig::with_max_observations(1),
-        )
-        .expect("budget exhaustion is a summary status");
+        let summary = analyze_effects(observations, EffectAnalysisConfig::with_max_observations(1))
+            .expect("budget exhaustion is a summary status");
 
         assert_eq!(summary.observations_processed(), 1);
-        assert_eq!(
-            summary.status(),
-            &EffectAnalysisStatus::BudgetExhausted
-        );
+        assert_eq!(summary.status(), &EffectAnalysisStatus::BudgetExhausted);
         assert!(!summary.is_complete());
     }
 
@@ -643,11 +608,8 @@ mod tests {
             declared("op.b", None, OperationEffect::Write),
         ];
 
-        let summary = analyze_effects(
-            observations,
-            EffectAnalysisConfig::with_max_observations(2),
-        )
-        .expect("exactly fitting input must complete");
+        let summary = analyze_effects(observations, EffectAnalysisConfig::with_max_observations(2))
+            .expect("exactly fitting input must complete");
 
         assert_eq!(summary.observations_processed(), 2);
         assert!(summary.is_complete());
@@ -655,21 +617,13 @@ mod tests {
 
     #[test]
     fn zero_budget_processes_no_observations() {
-        let observations = [
-            declared("op.a", None, OperationEffect::Read),
-        ];
+        let observations = [declared("op.a", None, OperationEffect::Read)];
 
-        let summary = analyze_effects(
-            observations,
-            EffectAnalysisConfig::with_max_observations(0),
-        )
-        .expect("budget exhaustion must be reported in the summary");
+        let summary = analyze_effects(observations, EffectAnalysisConfig::with_max_observations(0))
+            .expect("budget exhaustion must be reported in the summary");
 
         assert_eq!(summary.observations_processed(), 0);
-        assert_eq!(
-            summary.status(),
-            &EffectAnalysisStatus::BudgetExhausted
-        );
+        assert_eq!(summary.status(), &EffectAnalysisStatus::BudgetExhausted);
     }
 
     #[test]
@@ -680,11 +634,9 @@ mod tests {
         )
         .expect("analysis must succeed");
 
-        assert!(
-            summary
-                .operation_wide_effects()
-                .contains(&OperationEffect::ClockOrReset)
-        );
+        assert!(summary
+            .operation_wide_effects()
+            .contains(&OperationEffect::ClockOrReset));
         assert!(summary.is_complete());
     }
 
@@ -704,8 +656,7 @@ mod tests {
 
         assert!(summary.reads().contains(&key));
         assert!(summary.other_effects().iter().any(|effect| {
-            effect.resource() == &key
-                && effect.effect() == OperationEffect::MemoryAccess
+            effect.resource() == &key && effect.effect() == OperationEffect::MemoryAccess
         }));
     }
 
@@ -716,21 +667,12 @@ mod tests {
 
     #[test]
     fn empty_operation_identity_is_rejected() {
-        assert!(
-            EffectObservation::declared(
-                "",
-                None,
-                OperationEffect::Read,
-            )
-            .is_err()
-        );
+        assert!(EffectObservation::declared("", None, OperationEffect::Read,).is_err());
     }
 
     #[test]
     fn empty_unknown_effect_reason_is_rejected() {
-        assert!(
-            EffectObservation::unknown("op.unknown", None, "  ").is_err()
-        );
+        assert!(EffectObservation::unknown("op.unknown", None, "  ").is_err());
     }
 
     #[test]

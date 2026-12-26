@@ -607,21 +607,9 @@ pub mod storage;
 // -----------------------------------------------------------------------------
 
 pub use self::checkpoint::{
-    ArtifactId,
-    Checkpoint,
-    CheckpointBoundary,
-    CheckpointError,
-    CheckpointId,
-    CheckpointPayloadLocation,
-    CheckpointResourceScope,
-    CheckpointStateKind,
-    CheckpointTimestamp,
-    ExecutionId,
-    OperationId,
-    ProgramId,
-    TargetId,
-    CHECKPOINT_SCHEMA_ID,
-    CHECKPOINT_SCHEMA_VERSION,
+    ArtifactId, Checkpoint, CheckpointBoundary, CheckpointError, CheckpointId,
+    CheckpointPayloadLocation, CheckpointResourceScope, CheckpointStateKind, CheckpointTimestamp,
+    ExecutionId, OperationId, ProgramId, TargetId, CHECKPOINT_SCHEMA_ID, CHECKPOINT_SCHEMA_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -629,49 +617,27 @@ pub use self::checkpoint::{
 // -----------------------------------------------------------------------------
 
 pub use self::manifest::{
-    CheckpointManifest,
-    ManifestArtifact,
-    ManifestArtifactRole,
-    ManifestError,
-    ManifestId,
-    ManifestLineage,
-    ManifestMetadata,
-    ManifestSchemaVersion,
-    ManifestState,
-    CHECKPOINT_MANIFEST_SCHEMA_ID,
-    CHECKPOINT_MANIFEST_SCHEMA_MAJOR,
-    CHECKPOINT_MANIFEST_SCHEMA_MINOR,
-    CHECKPOINT_MANIFEST_SCHEMA_PATCH,
+    CheckpointManifest, ManifestArtifact, ManifestArtifactRole, ManifestError, ManifestId,
+    ManifestLineage, ManifestMetadata, ManifestSchemaVersion, ManifestState,
+    CHECKPOINT_MANIFEST_SCHEMA_ID, CHECKPOINT_MANIFEST_SCHEMA_MAJOR,
+    CHECKPOINT_MANIFEST_SCHEMA_MINOR, CHECKPOINT_MANIFEST_SCHEMA_PATCH,
 };
 
 // -----------------------------------------------------------------------------
 // snapshot.rs
 // -----------------------------------------------------------------------------
 
-pub use self::snapshot::{
-    SnapshotError,
-};
+pub use self::snapshot::SnapshotError;
 
 // -----------------------------------------------------------------------------
 // storage.rs
 // -----------------------------------------------------------------------------
 
 pub use self::storage::{
-    StorageBackendIdentity,
-    StorageCapabilities,
-    StorageConsistency,
-    StorageDurability,
-    StorageError,
-    StorageLimits,
-    StorageNamespace,
-    StorageObjectId,
-    StorageObjectMetadata,
-    StorageObjectReference,
-    StorageReadRequest,
-    StorageVersion,
-    WriteCondition,
-    CHECKPOINT_STORAGE_SCHEMA_ID,
-    CHECKPOINT_STORAGE_SCHEMA_VERSION,
+    StorageBackendIdentity, StorageCapabilities, StorageConsistency, StorageDurability,
+    StorageError, StorageLimits, StorageNamespace, StorageObjectId, StorageObjectMetadata,
+    StorageObjectReference, StorageReadRequest, StorageVersion, WriteCondition,
+    CHECKPOINT_STORAGE_SCHEMA_ID, CHECKPOINT_STORAGE_SCHEMA_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -735,9 +701,8 @@ mod tests {
 
     #[test]
     fn canonical_checkpoint_types_are_reexported() {
-        let checkpoint_id =
-            CheckpointId::new("checkpoint-mod-test")
-                .expect("non-empty checkpoint ID must be valid");
+        let checkpoint_id = CheckpointId::new("checkpoint-mod-test")
+            .expect("non-empty checkpoint ID must be valid");
 
         assert_eq!(checkpoint_id.as_str(), "checkpoint-mod-test");
     }
@@ -747,18 +712,14 @@ mod tests {
         // This test intentionally uses the canonical IR type directly.
         //
         // The checkpoint subsystem must never introduce another QubitId.
-        let _qubit: crate::quantum::ir::qubit::QubitId =
-            crate::quantum::ir::qubit::QubitId::new(0);
+        let _qubit: crate::quantum::ir::qubit::QubitId = crate::quantum::ir::qubit::QubitId::new(0);
     }
 
     #[test]
     fn execution_scope_does_not_require_machine_size() {
         let scope = CheckpointResourceScope::execution();
 
-        assert!(matches!(
-            scope,
-            CheckpointResourceScope::Execution
-        ));
+        assert!(matches!(scope, CheckpointResourceScope::Execution));
     }
 
     #[test]

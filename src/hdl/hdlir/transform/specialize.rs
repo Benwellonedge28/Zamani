@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -118,10 +117,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hdl::hdlir::types::bit_width::BitWidth;
 use crate::hdl::hdlir::values::parameters::{
-    ParameterName,
-    ParameterResolution,
-    ParameterSet,
-    ParameterValue,
+    ParameterName, ParameterResolution, ParameterSet, ParameterValue,
 };
 
 /// Optional operational budgets for specialization planning.
@@ -219,9 +215,7 @@ impl fmt::Display for SpecializationError {
                 "specialization dependency budget exceeded: \
                  limit {limit}, requested {requested}"
             ),
-            Self::CountOverflow => {
-                formatter.write_str("specialization planning counter overflow")
-            }
+            Self::CountOverflow => formatter.write_str("specialization planning counter overflow"),
         }
     }
 }
@@ -275,9 +269,7 @@ impl SpecializationPlan {
     ///
     /// Both the map and each dependency set use deterministic name ordering.
     #[must_use]
-    pub const fn dependencies(
-        &self,
-    ) -> &BTreeMap<ParameterName, BTreeSet<ParameterName>> {
+    pub const fn dependencies(&self) -> &BTreeMap<ParameterName, BTreeSet<ParameterName>> {
         &self.dependencies
     }
 
@@ -325,8 +317,7 @@ impl SpecializationPlan {
     /// This does not mean the design is fully specialized or verified.
     #[must_use]
     pub fn has_complete_dependency_order(&self) -> bool {
-        self.blocked_by_cycle.is_empty()
-            && self.dependency_order.len() == self.dependencies.len()
+        self.blocked_by_cycle.is_empty() && self.dependency_order.len() == self.dependencies.len()
     }
 
     /// Return whether the plan has no unresolved parameters, no pending
@@ -360,8 +351,8 @@ pub fn plan_specialization(
     parameters: &ParameterSet,
     config: SpecializationConfig,
 ) -> Result<SpecializationPlan, SpecializationError> {
-    let parameter_count = u64::try_from(parameters.len())
-        .map_err(|_| SpecializationError::CountOverflow)?;
+    let parameter_count =
+        u64::try_from(parameters.len()).map_err(|_| SpecializationError::CountOverflow)?;
 
     if let Some(limit) = config.max_parameters {
         if parameter_count > limit {
@@ -376,8 +367,7 @@ pub fn plan_specialization(
     let declared_names: BTreeSet<ParameterName> =
         parameters.declarations().keys().cloned().collect();
 
-    let mut dependencies =
-        BTreeMap::<ParameterName, BTreeSet<ParameterName>>::new();
+    let mut dependencies = BTreeMap::<ParameterName, BTreeSet<ParameterName>>::new();
     let mut edge_count = 0_u64;
 
     for (name, declaration) in parameters.declarations() {
@@ -394,8 +384,7 @@ pub fn plan_specialization(
         // Constraints contribute dependency edges but are not evaluated here.
         for constraint in declaration.constraints() {
             for symbol in constraint.predicate().referenced_symbols() {
-                if let Some(dependency) = declared_parameter(&declared_names, &symbol)
-                {
+                if let Some(dependency) = declared_parameter(&declared_names, &symbol) {
                     parameter_dependencies.insert(dependency);
                 }
             }
@@ -420,13 +409,12 @@ pub fn plan_specialization(
         dependencies.insert(name.clone(), parameter_dependencies);
     }
 
-    let (dependency_order, blocked_by_cycle) =
-        topological_order(&dependencies)?;
+    let (dependency_order, blocked_by_cycle) = topological_order(&dependencies)?;
 
-    let ordered_count = u64::try_from(dependency_order.len())
-        .map_err(|_| SpecializationError::CountOverflow)?;
-    let blocked_count = u64::try_from(blocked_by_cycle.len())
-        .map_err(|_| SpecializationError::CountOverflow)?;
+    let ordered_count =
+        u64::try_from(dependency_order.len()).map_err(|_| SpecializationError::CountOverflow)?;
+    let blocked_count =
+        u64::try_from(blocked_by_cycle.len()).map_err(|_| SpecializationError::CountOverflow)?;
 
     Ok(SpecializationPlan {
         resolution,
@@ -460,9 +448,7 @@ fn collect_value_dependencies(
 
         ParameterValue::Expression(expression) => {
             for symbol in expression.referenced_symbols() {
-                if let Some(dependency) =
-                    declared_parameter(declared_names, &symbol)
-                {
+                if let Some(dependency) = declared_parameter(declared_names, &symbol) {
                     output.insert(dependency);
                 }
             }
@@ -491,9 +477,7 @@ fn collect_width_dependencies(
             BitWidth::Known(_) => {}
 
             BitWidth::Symbol(symbol) | BitWidth::Unresolved(symbol) => {
-                if let Some(dependency) =
-                    declared_parameter(declared_names, symbol.as_str())
-                {
+                if let Some(dependency) = declared_parameter(declared_names, symbol.as_str()) {
                     output.insert(dependency);
                 }
             }
@@ -528,13 +512,9 @@ fn declared_parameter(
 /// That set can include downstream dependents of cycle members.
 fn topological_order(
     dependencies: &BTreeMap<ParameterName, BTreeSet<ParameterName>>,
-) -> Result<
-    (Vec<ParameterName>, BTreeSet<ParameterName>),
-    SpecializationError,
-> {
+) -> Result<(Vec<ParameterName>, BTreeSet<ParameterName>), SpecializationError> {
     let mut indegree = BTreeMap::<ParameterName, usize>::new();
-    let mut dependents =
-        BTreeMap::<ParameterName, BTreeSet<ParameterName>>::new();
+    let mut dependents = BTreeMap::<ParameterName, BTreeSet<ParameterName>>::new();
 
     for name in dependencies.keys() {
         indegree.insert(name.clone(), 0);
@@ -612,19 +592,15 @@ fn topological_order(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hdl::hdlir::values::parameters::{
-        ParameterDeclaration,
-        ParameterExpression,
-        ParameterKind,
-        ParameterValue,
-    };
     use crate::hdl::hdlir::values::expressions::ExprGraph;
+    use crate::hdl::hdlir::values::parameters::{
+        ParameterDeclaration, ParameterExpression, ParameterKind, ParameterValue,
+    };
 
     fn expression_value(symbol: &str) -> ParameterValue {
         let mut graph = ExprGraph::new();
         let root = graph.symbol(symbol).expect("symbol node");
-        let expression =
-            ParameterExpression::new(graph, root).expect("valid expression");
+        let expression = ParameterExpression::new(graph, root).expect("valid expression");
 
         ParameterValue::Expression(expression)
     }
@@ -634,10 +610,7 @@ mod tests {
         let mut parameters = ParameterSet::new();
 
         parameters
-            .declare(
-                ParameterDeclaration::new("A", ParameterKind::Value)
-                    .expect("A declaration"),
-            )
+            .declare(ParameterDeclaration::new("A", ParameterKind::Value).expect("A declaration"))
             .expect("declare A");
 
         parameters
@@ -649,11 +622,8 @@ mod tests {
             )
             .expect("declare B");
 
-        let plan = plan_specialization(
-            &parameters,
-            SpecializationConfig::unlimited(),
-        )
-        .expect("plan");
+        let plan =
+            plan_specialization(&parameters, SpecializationConfig::unlimited()).expect("plan");
 
         assert_eq!(
             plan.dependency_order()
@@ -690,11 +660,8 @@ mod tests {
             )
             .expect("declare B");
 
-        let plan = plan_specialization(
-            &parameters,
-            SpecializationConfig::unlimited(),
-        )
-        .expect("plan");
+        let plan =
+            plan_specialization(&parameters, SpecializationConfig::unlimited()).expect("plan");
 
         assert!(plan.dependency_order().is_empty());
         assert_eq!(plan.blocked_by_cycle().len(), 2);
@@ -706,10 +673,7 @@ mod tests {
         let mut parameters = ParameterSet::new();
 
         parameters
-            .declare(
-                ParameterDeclaration::new("A", ParameterKind::Value)
-                    .expect("A declaration"),
-            )
+            .declare(ParameterDeclaration::new("A", ParameterKind::Value).expect("A declaration"))
             .expect("declare A");
 
         let error = plan_specialization(
@@ -732,10 +696,7 @@ mod tests {
         let mut parameters = ParameterSet::new();
 
         parameters
-            .declare(
-                ParameterDeclaration::new("A", ParameterKind::Value)
-                    .expect("A declaration"),
-            )
+            .declare(ParameterDeclaration::new("A", ParameterKind::Value).expect("A declaration"))
             .expect("declare A");
 
         parameters
@@ -749,8 +710,7 @@ mod tests {
 
         let error = plan_specialization(
             &parameters,
-            SpecializationConfig::unlimited()
-                .with_max_dependency_edges(0),
+            SpecializationConfig::unlimited().with_max_dependency_edges(0),
         )
         .expect_err("zero edge budget must reject one edge");
 
@@ -770,23 +730,16 @@ mod tests {
         for name in ["Z", "B", "M"] {
             parameters
                 .declare(
-                    ParameterDeclaration::new(name, ParameterKind::Value)
-                        .expect("declaration"),
+                    ParameterDeclaration::new(name, ParameterKind::Value).expect("declaration"),
                 )
                 .expect("declare");
         }
 
-        let first = plan_specialization(
-            &parameters,
-            SpecializationConfig::unlimited(),
-        )
-        .expect("first plan");
+        let first = plan_specialization(&parameters, SpecializationConfig::unlimited())
+            .expect("first plan");
 
-        let second = plan_specialization(
-            &parameters,
-            SpecializationConfig::unlimited(),
-        )
-        .expect("second plan");
+        let second = plan_specialization(&parameters, SpecializationConfig::unlimited())
+            .expect("second plan");
 
         assert_eq!(first, second);
         assert_eq!(

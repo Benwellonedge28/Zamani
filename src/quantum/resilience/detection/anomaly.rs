@@ -307,31 +307,15 @@ use core::fmt;
 use core::num::NonZeroU64;
 
 use crate::quantum::resilience::detection::detector::{
-    DetectionClassification,
-    DetectionConfidence,
-    DetectionContext,
-    DetectionInput,
-    DetectionMetadata,
-    DetectionObservation,
-    DetectionOutput,
-    DetectionPayload,
-    DetectionSequence,
-    DetectionSignal,
-    Detector,
-    DetectorIdentity,
-    ObservationPayload,
-    SignalId,
+    DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
+    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionPayload, DetectionSequence,
+    DetectionSignal, Detector, DetectorIdentity, ObservationPayload, SignalId,
 };
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 /// Stable schema identifier for this detector configuration and implementation.
-pub const ANOMALY_DETECTOR_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.detection.anomaly";
+pub const ANOMALY_DETECTOR_SCHEMA_ID: &str = "zamani.quantum.resilience.detection.anomaly";
 
 /// Semantic version of the anomaly detector contract.
 pub const ANOMALY_DETECTOR_SCHEMA_VERSION: u16 = 1;
@@ -455,9 +439,8 @@ impl AnomalyDetectorConfig {
     /// configuration themselves.
     pub fn standard() -> ResilienceResult<Self> {
         Self::new(
-            NonZeroU64::new(2).ok_or_else(|| {
-                ResilienceError::new(ResilienceErrorCode::InvalidConfiguration)
-            })?,
+            NonZeroU64::new(2)
+                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?,
             3.0,
             AnomalyDirection::Both,
             BaselineUpdatePolicy::Always,
@@ -773,9 +756,7 @@ impl AnomalyDetector {
         let standard_deviation = self
             .statistics
             .standard_deviation()?
-            .ok_or_else(|| {
-                ResilienceError::new(ResilienceErrorCode::DetectionInconclusive)
-            })?;
+            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::DetectionInconclusive))?;
 
         // A zero variance means that all baseline observations have been
         // identical. In that situation, any non-zero deviation is evidence of
@@ -867,9 +848,8 @@ impl AnomalyDetector {
     /// Detector identity remains part of `DetectionSignal`, preventing the
     /// detector from claiming global ownership of the numeric ID.
     fn signal_id(observation: &DetectionObservation) -> ResilienceResult<SignalId> {
-        SignalId::from_u64(observation.id().value()).ok_or_else(|| {
-            ResilienceError::new(ResilienceErrorCode::InvalidIdentifier)
-        })
+        SignalId::from_u64(observation.id().value())
+            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidIdentifier))
     }
 
     /// Evaluates one observation.
@@ -1005,10 +985,7 @@ impl Detector for AnomalyDetector {
         &self.identity
     }
 
-    fn detect<'a, I>(
-        &mut self,
-        input: DetectionInput<'a, I>,
-    ) -> ResilienceResult<DetectionOutput>
+    fn detect<'a, I>(&mut self, input: DetectionInput<'a, I>) -> ResilienceResult<DetectionOutput>
     where
         I: Iterator<Item = &'a DetectionObservation>,
     {
@@ -1018,9 +995,9 @@ impl Detector for AnomalyDetector {
         let mut signals = Vec::new();
 
         for observation in input.observations() {
-            observations_examined = observations_examined.checked_add(1).ok_or_else(|| {
-                ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow)
-            })?;
+            observations_examined = observations_examined
+                .checked_add(1)
+                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow))?;
 
             if let Some(signal) = self.evaluate_observation(&context, observation)? {
                 signals.push(signal);
@@ -1053,10 +1030,7 @@ mod tests {
         DetectionSequence::from_u64(value).expect("sequence must be non-zero")
     }
 
-    fn observation(
-        id: u64,
-        value: f64,
-    ) -> DetectionObservation {
+    fn observation(id: u64, value: f64) -> DetectionObservation {
         DetectionObservation::new(
             crate::quantum::resilience::detection::detector::ObservationId::from_u64(id)
                 .expect("observation ID must be non-zero"),
@@ -1083,8 +1057,7 @@ mod tests {
         .expect("configuration must be valid");
 
         AnomalyDetector::new(
-            DetectorIdentity::new("test-anomaly", "1.0.0")
-                .expect("identity must be valid"),
+            DetectorIdentity::new("test-anomaly", "1.0.0").expect("identity must be valid"),
             config,
         )
         .expect("detector must be valid")
@@ -1298,18 +1271,16 @@ mod tests {
         let mut detector = detector();
         let context = context();
 
-        let observations = vec![
-            DetectionObservation::new(
-                crate::quantum::resilience::detection::detector::ObservationId::from_u64(1)
-                    .expect("ID"),
-                sequence(1),
-                crate::quantum::resilience::detection::detector::ObservationSource::Runtime,
-                crate::quantum::resilience::detection::detector::ObservationTrust::Verified,
-                crate::quantum::resilience::detection::detector::ObservationFreshness::Fresh,
-                ObservationPayload::Text("not numeric".to_owned()),
-            )
-            .expect("observation"),
-        ];
+        let observations = vec![DetectionObservation::new(
+            crate::quantum::resilience::detection::detector::ObservationId::from_u64(1)
+                .expect("ID"),
+            sequence(1),
+            crate::quantum::resilience::detection::detector::ObservationSource::Runtime,
+            crate::quantum::resilience::detection::detector::ObservationTrust::Verified,
+            crate::quantum::resilience::detection::detector::ObservationFreshness::Fresh,
+            ObservationPayload::Text("not numeric".to_owned()),
+        )
+        .expect("observation")];
 
         let output = detector
             .detect(DetectionInput::new(&context, observations.iter()))
@@ -1334,10 +1305,7 @@ mod tests {
         )
         .expect("observation");
 
-        let result = detector.detect(DetectionInput::new(
-            &context(),
-            [stale].iter(),
-        ));
+        let result = detector.detect(DetectionInput::new(&context(), [stale].iter()));
 
         assert!(result.is_err());
     }
@@ -1357,10 +1325,7 @@ mod tests {
         )
         .expect("observation");
 
-        let result = detector.detect(DetectionInput::new(
-            &context(),
-            [observation].iter(),
-        ));
+        let result = detector.detect(DetectionInput::new(&context(), [observation].iter()));
 
         assert!(result.is_err());
     }
@@ -1404,10 +1369,7 @@ mod tests {
             .detect(DetectionInput::new(&context, observations.iter()))
             .expect("detection");
 
-        assert_eq!(
-            output.signals()[0].detector().name(),
-            "test-anomaly"
-        );
+        assert_eq!(output.signals()[0].detector().name(), "test-anomaly");
     }
 
     #[test]
@@ -1450,10 +1412,7 @@ mod tests {
         )
         .expect("observation");
 
-        let result = detector.detect(DetectionInput::new(
-            &context,
-            [wrong_sequence].iter(),
-        ));
+        let result = detector.detect(DetectionInput::new(&context, [wrong_sequence].iter()));
 
         assert!(result.is_err());
     }

@@ -166,12 +166,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
-use super::checkpoint::{
-    Checkpoint,
-    CheckpointBoundary,
-    CheckpointId,
-    CheckpointStateKind,
-};
+use super::checkpoint::{Checkpoint, CheckpointBoundary, CheckpointId, CheckpointStateKind};
 
 // ============================================================================
 // Schema identity
@@ -195,18 +190,7 @@ pub const CHECKPOINT_COMPATIBILITY_SCHEMA_MINOR: u16 = 0;
 pub const CHECKPOINT_COMPATIBILITY_SCHEMA_PATCH: u16 = 0;
 
 /// Complete current compatibility schema version.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct CompatibilitySchemaVersion {
     /// Breaking version.
     pub major: u16,
@@ -228,11 +212,7 @@ impl CompatibilitySchemaVersion {
 
     /// Creates a version.
     #[must_use]
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -254,18 +234,7 @@ impl CompatibilitySchemaVersion {
 /// Result of compatibility negotiation.
 ///
 /// These are decisions, not recovery actions.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum CompatibilityLevel {
     /// Existing checkpoint representation can be restored directly.
     Compatible,
@@ -343,18 +312,7 @@ impl CompatibilityLevel {
 ///
 /// Keeping dimensions explicit prevents one successful check from masking a
 /// failure in another dimension.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum CompatibilityDimension {
     /// Checkpoint schema.
     CheckpointSchema,
@@ -425,18 +383,7 @@ pub enum CompatibilityDimension {
 // ============================================================================
 
 /// Importance of a compatibility requirement.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum RequirementStrength {
     /// Requirement is mandatory.
     Required,
@@ -676,10 +623,7 @@ impl OperationRequirements {
     }
 
     /// Adds a required operation.
-    pub fn require(
-        &mut self,
-        operation: impl Into<String>,
-    ) -> Result<(), CompatibilityError> {
+    pub fn require(&mut self, operation: impl Into<String>) -> Result<(), CompatibilityError> {
         let operation = operation.into();
         validate_non_empty(&operation, "operation")?;
         self.required.insert(operation);
@@ -687,10 +631,7 @@ impl OperationRequirements {
     }
 
     /// Adds a preferred operation.
-    pub fn prefer(
-        &mut self,
-        operation: impl Into<String>,
-    ) -> Result<(), CompatibilityError> {
+    pub fn prefer(&mut self, operation: impl Into<String>) -> Result<(), CompatibilityError> {
         let operation = operation.into();
         validate_non_empty(&operation, "operation")?;
         self.preferred.insert(operation);
@@ -742,10 +683,7 @@ impl TargetOperations {
     }
 
     /// Adds an operation.
-    pub fn insert(
-        &mut self,
-        operation: impl Into<String>,
-    ) -> Result<(), CompatibilityError> {
+    pub fn insert(&mut self, operation: impl Into<String>) -> Result<(), CompatibilityError> {
         let operation = operation.into();
         validate_non_empty(&operation, "operation")?;
         self.supported.insert(operation);
@@ -985,18 +923,7 @@ impl TargetQec {
 // ============================================================================
 
 /// Restoration mechanism required by a checkpoint.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum RestorationRequirement {
     /// Classical data can directly reconstruct the required state.
     DirectClassical,
@@ -1117,35 +1044,18 @@ impl TargetRestorationCapabilities {
 
     /// Returns whether the requested restoration mechanism is supported.
     #[must_use]
-    pub const fn supports(
-        &self,
-        requirement: RestorationRequirement,
-    ) -> bool {
+    pub const fn supports(&self, requirement: RestorationRequirement) -> bool {
         match requirement {
-            RestorationRequirement::DirectClassical => {
-                self.direct_classical_supported
-            }
-            RestorationRequirement::DeterministicReplay => {
-                self.deterministic_replay_supported
-            }
-            RestorationRequirement::CompiledReplay => {
-                self.compiled_replay_supported
-            }
+            RestorationRequirement::DirectClassical => self.direct_classical_supported,
+            RestorationRequirement::DeterministicReplay => self.deterministic_replay_supported,
+            RestorationRequirement::CompiledReplay => self.compiled_replay_supported,
             RestorationRequirement::MeasurementReconstruction => {
                 self.measurement_reconstruction_supported
             }
-            RestorationRequirement::LogicalQecRestore => {
-                self.logical_qec_restore_supported
-            }
-            RestorationRequirement::RuntimeReconstruction => {
-                self.runtime_reconstruction_supported
-            }
-            RestorationRequirement::ProviderNativeRestore => {
-                self.provider_native_restore_supported
-            }
-            RestorationRequirement::ProviderOpaqueRestore => {
-                self.provider_opaque_restore_supported
-            }
+            RestorationRequirement::LogicalQecRestore => self.logical_qec_restore_supported,
+            RestorationRequirement::RuntimeReconstruction => self.runtime_reconstruction_supported,
+            RestorationRequirement::ProviderNativeRestore => self.provider_native_restore_supported,
+            RestorationRequirement::ProviderOpaqueRestore => self.provider_opaque_restore_supported,
         }
     }
 }
@@ -1304,10 +1214,7 @@ impl CheckpointCompatibilityRequirements {
         let ir_schema_version = ir_schema_version.into();
         let program_identity = program_identity.into();
 
-        validate_non_empty(
-            &checkpoint_schema_version,
-            "checkpoint_schema_version",
-        )?;
+        validate_non_empty(&checkpoint_schema_version, "checkpoint_schema_version")?;
 
         validate_non_empty(&ir_schema_version, "ir_schema_version")?;
         validate_non_empty(&program_identity, "program_identity")?;
@@ -1340,10 +1247,7 @@ impl CheckpointCompatibilityRequirements {
 
     /// Validates all requirements.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
-        validate_non_empty(
-            &self.checkpoint_schema_version,
-            "checkpoint_schema_version",
-        )?;
+        validate_non_empty(&self.checkpoint_schema_version, "checkpoint_schema_version")?;
 
         validate_non_empty(&self.ir_schema_version, "ir_schema_version")?;
         validate_non_empty(&self.program_identity, "program_identity")?;
@@ -1364,9 +1268,7 @@ impl CheckpointCompatibilityRequirements {
         if self.boundary == CheckpointBoundary::ProviderSupportedSnapshot
             && !self.restoration.requires_native_support()
         {
-            return Err(
-                CompatibilityError::InvalidRestorationRequirement,
-            );
+            return Err(CompatibilityError::InvalidRestorationRequirement);
         }
 
         Ok(())
@@ -1434,9 +1336,7 @@ pub struct CompatibilityTarget {
 
 impl CompatibilityTarget {
     /// Creates an empty target description.
-    pub fn new(
-        target_id: impl Into<String>,
-    ) -> Result<Self, CompatibilityError> {
+    pub fn new(target_id: impl Into<String>) -> Result<Self, CompatibilityError> {
         let target_id = target_id.into();
 
         validate_non_empty(&target_id, "target_id")?;
@@ -1582,18 +1482,7 @@ impl CompatibilityFinding {
 // ============================================================================
 
 /// Stable machine-readable compatibility reason.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum CompatibilityReasonCode {
     /// Requirement is satisfied.
     Satisfied,
@@ -1730,16 +1619,13 @@ impl CompatibilityAssessment {
             && !self.has_unknown_mandatory_requirements
             && !matches!(
                 self.level,
-                CompatibilityLevel::Incompatible
-                    | CompatibilityLevel::Unknown
+                CompatibilityLevel::Incompatible | CompatibilityLevel::Unknown
             )
     }
 
     /// Returns the first mandatory failure, if any.
     #[must_use]
-    pub fn first_mandatory_failure(
-        &self,
-    ) -> Option<&CompatibilityFinding> {
+    pub fn first_mandatory_failure(&self) -> Option<&CompatibilityFinding> {
         self.findings.iter().find(|finding| {
             finding.strength == RequirementStrength::Required
                 && !finding.satisfied
@@ -1749,13 +1635,10 @@ impl CompatibilityAssessment {
 
     /// Returns whether a particular dimension passed.
     #[must_use]
-    pub fn dimension_satisfied(
-        &self,
-        dimension: CompatibilityDimension,
-    ) -> bool {
-        self.findings.iter().any(|finding| {
-            finding.dimension == dimension && finding.satisfied
-        })
+    pub fn dimension_satisfied(&self, dimension: CompatibilityDimension) -> bool {
+        self.findings
+            .iter()
+            .any(|finding| finding.dimension == dimension && finding.satisfied)
     }
 }
 
@@ -1792,75 +1675,33 @@ impl CompatibilityEngine {
 
         let mut findings = Vec::new();
 
-        findings.push(self.check_schema(
-            requirements,
-            target,
-        ));
+        findings.push(self.check_schema(requirements, target));
 
-        findings.push(self.check_checkpoint_schema(
-            requirements,
-            target,
-        ));
+        findings.push(self.check_checkpoint_schema(requirements, target));
 
-        findings.push(self.check_ir_schema(
-            requirements,
-            target,
-        ));
+        findings.push(self.check_ir_schema(requirements, target));
 
-        findings.push(self.check_program(
-            requirements,
-            target,
-        ));
+        findings.push(self.check_program(requirements, target));
 
-        findings.push(self.check_state(
-            requirements,
-            target,
-        ));
+        findings.push(self.check_state(requirements, target));
 
-        findings.push(self.check_restoration(
-            requirements,
-            target,
-        ));
+        findings.push(self.check_restoration(requirements, target));
 
-        findings.extend(self.check_resources(
-            requirements,
-            target,
-        ));
+        findings.extend(self.check_resources(requirements, target));
 
-        findings.extend(self.check_operations(
-            requirements,
-            target,
-        ));
+        findings.extend(self.check_operations(requirements, target));
 
-        findings.push(self.check_topology(
-            requirements,
-            target,
-        ));
+        findings.push(self.check_topology(requirements, target));
 
-        findings.push(self.check_timing(
-            requirements,
-            target,
-        ));
+        findings.push(self.check_timing(requirements, target));
 
-        findings.extend(self.check_qec(
-            requirements,
-            target,
-        ));
+        findings.extend(self.check_qec(requirements, target));
 
-        findings.extend(self.check_security(
-            requirements,
-            target,
-        ));
+        findings.extend(self.check_security(requirements, target));
 
-        findings.extend(self.check_generic_capabilities(
-            requirements,
-            target,
-        ));
+        findings.extend(self.check_generic_capabilities(requirements, target));
 
-        findings.push(self.check_mapping(
-            requirements,
-            target,
-        ));
+        findings.push(self.check_mapping(requirements, target));
 
         let mandatory_failed = findings.iter().any(|finding| {
             finding.strength == RequirementStrength::Required
@@ -1868,10 +1709,9 @@ impl CompatibilityEngine {
                 && !finding.unknown
         });
 
-        let mandatory_unknown = findings.iter().any(|finding| {
-            finding.strength == RequirementStrength::Required
-                && finding.unknown
-        });
+        let mandatory_unknown = findings
+            .iter()
+            .any(|finding| finding.strength == RequirementStrength::Required && finding.unknown);
 
         let adaptation_required = findings.iter().any(|finding| {
             matches!(
@@ -1883,14 +1723,13 @@ impl CompatibilityEngine {
             )
         });
 
-        let migration_required = findings.iter().any(|finding| {
-            finding.code == CompatibilityReasonCode::MigrationRequired
-        });
+        let migration_required = findings
+            .iter()
+            .any(|finding| finding.code == CompatibilityReasonCode::MigrationRequired);
 
-        let runtime_verification_required = findings.iter().any(|finding| {
-            finding.code
-                == CompatibilityReasonCode::RuntimeVerificationRequired
-        });
+        let runtime_verification_required = findings
+            .iter()
+            .any(|finding| finding.code == CompatibilityReasonCode::RuntimeVerificationRequired);
 
         let level = if mandatory_failed {
             CompatibilityLevel::Incompatible
@@ -1925,7 +1764,10 @@ impl CompatibilityEngine {
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> CompatibilityFinding {
-        if requirements.schema_version.same_major(target.schema_version) {
+        if requirements
+            .schema_version
+            .same_major(target.schema_version)
+        {
             CompatibilityFinding::satisfied(
                 CompatibilityDimension::CheckpointSchema,
                 RequirementStrength::Required,
@@ -2004,14 +1846,14 @@ impl CompatibilityEngine {
                 CompatibilityReasonCode::Satisfied,
                 "Target does not restrict program identities.",
             ),
-            Some(programs) if programs.contains(
-                &requirements.program_identity,
-            ) => CompatibilityFinding::satisfied(
-                CompatibilityDimension::Program,
-                RequirementStrength::Required,
-                CompatibilityReasonCode::Satisfied,
-                "Program identity is accepted by the target.",
-            ),
+            Some(programs) if programs.contains(&requirements.program_identity) => {
+                CompatibilityFinding::satisfied(
+                    CompatibilityDimension::Program,
+                    RequirementStrength::Required,
+                    CompatibilityReasonCode::Satisfied,
+                    "Program identity is accepted by the target.",
+                )
+            }
             Some(_) => CompatibilityFinding::failed(
                 CompatibilityDimension::Program,
                 RequirementStrength::Required,
@@ -2066,9 +1908,7 @@ impl CompatibilityEngine {
             );
         }
 
-        if requirements.adaptation_allowed
-            && target.adaptation_supported
-        {
+        if requirements.adaptation_allowed && target.adaptation_supported {
             return CompatibilityFinding::failed(
                 CompatibilityDimension::Restoration,
                 RequirementStrength::Required,
@@ -2077,9 +1917,7 @@ impl CompatibilityEngine {
             );
         }
 
-        if requirements.migration_allowed
-            && target.migration_supported
-        {
+        if requirements.migration_allowed && target.migration_supported {
             return CompatibilityFinding::failed(
                 CompatibilityDimension::Required,
                 RequirementStrength::Required,
@@ -2171,29 +2009,21 @@ impl CompatibilityEngine {
                         CompatibilityDimension::Operations,
                         RequirementStrength::Required,
                         CompatibilityReasonCode::Satisfied,
-                        format!(
-                            "Required operation `{operation}` is supported."
-                        ),
+                        format!("Required operation `{operation}` is supported."),
                     )
-                } else if requirements.adaptation_allowed
-                    && target.adaptation_supported
-                {
+                } else if requirements.adaptation_allowed && target.adaptation_supported {
                     CompatibilityFinding::failed(
                         CompatibilityDimension::Operations,
                         RequirementStrength::Required,
                         CompatibilityReasonCode::AdaptationRequired,
-                        format!(
-                            "Operation `{operation}` requires target adaptation."
-                        ),
+                        format!("Operation `{operation}` requires target adaptation."),
                     )
                 } else {
                     CompatibilityFinding::failed(
                         CompatibilityDimension::Operations,
                         RequirementStrength::Required,
                         CompatibilityReasonCode::OperationUnsupported,
-                        format!(
-                            "Required operation `{operation}` is unsupported."
-                        ),
+                        format!("Required operation `{operation}` is unsupported."),
                     )
                 }
             })
@@ -2223,10 +2053,7 @@ impl CompatibilityEngine {
             );
         }
 
-        if let (
-            Some(required),
-            Some(available),
-        ) = (
+        if let (Some(required), Some(available)) = (
             requirements.topology.required_interactions,
             target.topology.available_interactions,
         ) {
@@ -2252,9 +2079,7 @@ impl CompatibilityEngine {
             }
         }
 
-        if requirements.topology.routing_supported
-            && !target.topology.routing_supported
-        {
+        if requirements.topology.routing_supported && !target.topology.routing_supported {
             return CompatibilityFinding::failed(
                 CompatibilityDimension::Topology,
                 RequirementStrength::Required,
@@ -2294,16 +2119,12 @@ impl CompatibilityEngine {
             );
         }
 
-        if let (
-            Some(required),
-            Some(available),
-        ) = (
+        if let (Some(required), Some(available)) = (
             requirements.timing.maximum_execution_duration_ns,
             target.timing.maximum_execution_duration_ns,
         ) {
             if available < required {
-                if requirements.timing.rescheduling_allowed
-                    && target.timing.rescheduling_supported
+                if requirements.timing.rescheduling_allowed && target.timing.rescheduling_supported
                 {
                     return CompatibilityFinding::failed(
                         CompatibilityDimension::Timing,
@@ -2361,9 +2182,7 @@ impl CompatibilityEngine {
 
         if let Some(code) = &requirements.qec.code_family {
             if !target.qec.code_families.contains(code) {
-                if requirements.qec.adaptation_allowed
-                    && target.qec.adaptation_supported
-                {
+                if requirements.qec.adaptation_allowed && target.qec.adaptation_supported {
                     findings.push(CompatibilityFinding::failed(
                         CompatibilityDimension::Qec,
                         RequirementStrength::Required,
@@ -2381,13 +2200,9 @@ impl CompatibilityEngine {
             }
         }
 
-        if let (
-            Some(required),
-            Some(available),
-        ) = (
-            requirements.qec.logical_qubits,
-            target.qec.logical_qubits,
-        ) {
+        if let (Some(required), Some(available)) =
+            (requirements.qec.logical_qubits, target.qec.logical_qubits)
+        {
             if available < required {
                 findings.push(CompatibilityFinding::failed(
                     CompatibilityDimension::Qec,
@@ -2398,17 +2213,12 @@ impl CompatibilityEngine {
             }
         }
 
-        if let (
-            Some(required),
-            Some(available),
-        ) = (
+        if let (Some(required), Some(available)) = (
             requirements.qec.minimum_distance,
             target.qec.maximum_distance,
         ) {
             if available < required {
-                if requirements.qec.adaptation_allowed
-                    && target.qec.adaptation_supported
-                {
+                if requirements.qec.adaptation_allowed && target.qec.adaptation_supported {
                     findings.push(CompatibilityFinding::failed(
                         CompatibilityDimension::Qec,
                         RequirementStrength::Required,
@@ -2428,9 +2238,7 @@ impl CompatibilityEngine {
 
         if let Some(decoder) = &requirements.qec.decoder {
             if !target.qec.decoders.contains(decoder) {
-                if requirements.qec.adaptation_allowed
-                    && target.qec.adaptation_supported
-                {
+                if requirements.qec.adaptation_allowed && target.qec.adaptation_supported {
                     findings.push(CompatibilityFinding::failed(
                         CompatibilityDimension::Qec,
                         RequirementStrength::Required,
@@ -2560,35 +2368,25 @@ impl CompatibilityEngine {
             .capabilities
             .values
             .iter()
-            .map(|(name, required)| {
-                match target.capabilities.get(name) {
-                    None => CompatibilityFinding::failed(
-                        CompatibilityDimension::Execution,
-                        RequirementStrength::Required,
-                        CompatibilityReasonCode::CapabilityMissing,
-                        format!(
-                            "Required capability `{name}` is not advertised."
-                        ),
-                    ),
-                    Some(actual) if actual == required => {
-                        CompatibilityFinding::satisfied(
-                            CompatibilityDimension::Execution,
-                            RequirementStrength::Required,
-                            CompatibilityReasonCode::Satisfied,
-                            format!(
-                                "Required capability `{name}` is satisfied."
-                            ),
-                        )
-                    }
-                    Some(_) => CompatibilityFinding::failed(
-                        CompatibilityDimension::Execution,
-                        RequirementStrength::Required,
-                        CompatibilityReasonCode::CapabilityIncompatible,
-                        format!(
-                            "Capability `{name}` has an incompatible value."
-                        ),
-                    ),
-                }
+            .map(|(name, required)| match target.capabilities.get(name) {
+                None => CompatibilityFinding::failed(
+                    CompatibilityDimension::Execution,
+                    RequirementStrength::Required,
+                    CompatibilityReasonCode::CapabilityMissing,
+                    format!("Required capability `{name}` is not advertised."),
+                ),
+                Some(actual) if actual == required => CompatibilityFinding::satisfied(
+                    CompatibilityDimension::Execution,
+                    RequirementStrength::Required,
+                    CompatibilityReasonCode::Satisfied,
+                    format!("Required capability `{name}` is satisfied."),
+                ),
+                Some(_) => CompatibilityFinding::failed(
+                    CompatibilityDimension::Execution,
+                    RequirementStrength::Required,
+                    CompatibilityReasonCode::CapabilityIncompatible,
+                    format!("Capability `{name}` has an incompatible value."),
+                ),
             })
             .collect()
     }
@@ -2654,9 +2452,7 @@ fn check_resource(
                 dimension,
                 strength,
                 CompatibilityReasonCode::Satisfied,
-                format!(
-                    "Target provides sufficient {name}."
-                ),
+                format!("Target provides sufficient {name}."),
             ));
         }
         Some(_) => {
@@ -2664,9 +2460,7 @@ fn check_resource(
                 dimension,
                 strength,
                 failure_code,
-                format!(
-                    "Target does not provide sufficient {name}."
-                ),
+                format!("Target does not provide sufficient {name}."),
             ));
         }
         None => {
@@ -2674,9 +2468,7 @@ fn check_resource(
                 dimension,
                 strength,
                 failure_code,
-                format!(
-                    "Target did not advertise available {name}."
-                ),
+                format!("Target did not advertise available {name}."),
             ));
         }
     }
@@ -2703,10 +2495,7 @@ pub fn requirements_from_checkpoint(
         checkpoint.program_id().to_string(),
         checkpoint.boundary(),
         checkpoint.state_kind(),
-        restoration_requirement_from_checkpoint(
-            checkpoint.boundary(),
-            checkpoint.state_kind(),
-        )?,
+        restoration_requirement_from_checkpoint(checkpoint.boundary(), checkpoint.state_kind())?,
     )?;
 
     Ok(requirements)
@@ -2722,27 +2511,15 @@ pub fn restoration_requirement_from_checkpoint(
     }
 
     let requirement = match boundary {
-        CheckpointBoundary::ProgramStart => {
-            RestorationRequirement::DeterministicReplay
-        }
-        CheckpointBoundary::ClassicalExecution => {
-            RestorationRequirement::DirectClassical
-        }
-        CheckpointBoundary::Measurement => {
-            RestorationRequirement::MeasurementReconstruction
-        }
-        CheckpointBoundary::LogicalQec => {
-            RestorationRequirement::LogicalQecRestore
-        }
+        CheckpointBoundary::ProgramStart => RestorationRequirement::DeterministicReplay,
+        CheckpointBoundary::ClassicalExecution => RestorationRequirement::DirectClassical,
+        CheckpointBoundary::Measurement => RestorationRequirement::MeasurementReconstruction,
+        CheckpointBoundary::LogicalQec => RestorationRequirement::LogicalQecRestore,
         CheckpointBoundary::ProviderSupportedSnapshot => {
             RestorationRequirement::ProviderNativeRestore
         }
-        CheckpointBoundary::ReconstructibleRuntime => {
-            RestorationRequirement::RuntimeReconstruction
-        }
-        CheckpointBoundary::CompiledExecution => {
-            RestorationRequirement::CompiledReplay
-        }
+        CheckpointBoundary::ReconstructibleRuntime => RestorationRequirement::RuntimeReconstruction,
+        CheckpointBoundary::CompiledExecution => RestorationRequirement::CompiledReplay,
     };
 
     Ok(requirement)
@@ -2765,9 +2542,7 @@ pub fn restoration_requirement_from_checkpoint(
 ///     ProviderAdapterCompatibilityEngine
 ///
 /// without changing recovery orchestration.
-pub trait CheckpointCompatibilityValidator:
-    Send + Sync
-{
+pub trait CheckpointCompatibilityValidator: Send + Sync {
     /// Validates compatibility.
     fn validate(
         &self,
@@ -2831,43 +2606,26 @@ pub enum CompatibilityError {
 }
 
 impl fmt::Display for CompatibilityError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { field } => {
                 write!(formatter, "invalid compatibility identifier: {field}")
             }
-            Self::InvalidMetadata => {
-                formatter.write_str("invalid compatibility metadata")
-            }
+            Self::InvalidMetadata => formatter.write_str("invalid compatibility metadata"),
             Self::InvalidSchemaVersion => {
                 formatter.write_str("invalid compatibility schema version")
             }
-            Self::InvalidProgramIdentity => {
-                formatter.write_str("invalid program identity")
-            }
-            Self::StateNotRestorable => {
-                formatter.write_str("checkpoint state is not restorable")
-            }
+            Self::InvalidProgramIdentity => formatter.write_str("invalid program identity"),
+            Self::StateNotRestorable => formatter.write_str("checkpoint state is not restorable"),
             Self::InvalidRestorationRequirement => {
-                formatter.write_str(
-                    "invalid checkpoint restoration requirement",
-                )
+                formatter.write_str("invalid checkpoint restoration requirement")
             }
-            Self::InvalidCapabilityValue => {
-                formatter.write_str("invalid capability value")
-            }
+            Self::InvalidCapabilityValue => formatter.write_str("invalid capability value"),
             Self::InvalidOperationRequirement => {
                 formatter.write_str("invalid operation requirement")
             }
-            Self::CapabilityMissing => {
-                formatter.write_str("required capability is missing")
-            }
-            Self::CapabilityIncompatible => {
-                formatter.write_str("capability value is incompatible")
-            }
+            Self::CapabilityMissing => formatter.write_str("required capability is missing"),
+            Self::CapabilityIncompatible => formatter.write_str("capability value is incompatible"),
         }
     }
 }
@@ -2878,10 +2636,7 @@ impl std::error::Error for CompatibilityError {}
 // Validation helpers
 // ============================================================================
 
-fn validate_non_empty(
-    value: &str,
-    field: &'static str,
-) -> Result<(), CompatibilityError> {
+fn validate_non_empty(value: &str, field: &'static str) -> Result<(), CompatibilityError> {
     if value.trim().is_empty() {
         return Err(CompatibilityError::InvalidIdentifier { field });
     }
@@ -2898,9 +2653,7 @@ mod tests {
     use super::*;
 
     fn checkpoint_requirements() -> CheckpointCompatibilityRequirements {
-        let checkpoint_id =
-            CheckpointId::new("checkpoint-test")
-                .expect("valid checkpoint id");
+        let checkpoint_id = CheckpointId::new("checkpoint-test").expect("valid checkpoint id");
 
         CheckpointCompatibilityRequirements::new(
             checkpoint_id,
@@ -2915,22 +2668,15 @@ mod tests {
     }
 
     fn target() -> CompatibilityTarget {
-        let mut target =
-            CompatibilityTarget::new("target-test")
-                .expect("valid target");
+        let mut target = CompatibilityTarget::new("target-test").expect("valid target");
 
         target
             .checkpoint_schema_versions
-            .insert(
-                "zamani.quantum.resilience.checkpoint@1"
-                    .to_owned(),
-            );
+            .insert("zamani.quantum.resilience.checkpoint@1".to_owned());
 
         target
             .ir_schema_versions
-            .insert(
-                "zamani.quantum.ir@1".to_owned(),
-            );
+            .insert("zamani.quantum.ir@1".to_owned());
 
         target.restoration.restoration_supported = true;
         target.restoration.deterministic_replay_supported = true;
@@ -2951,10 +2697,7 @@ mod tests {
             .assess(&requirements, &target)
             .expect("assessment should succeed");
 
-        assert_eq!(
-            assessment.level,
-            CompatibilityLevel::Compatible
-        );
+        assert_eq!(assessment.level, CompatibilityLevel::Compatible);
 
         assert!(assessment.may_proceed_to_authorization());
     }
@@ -2972,10 +2715,7 @@ mod tests {
             .assess(&requirements, &target)
             .expect("assessment should succeed");
 
-        assert_eq!(
-            assessment.level,
-            CompatibilityLevel::Unknown
-        );
+        assert_eq!(assessment.level, CompatibilityLevel::Unknown);
 
         assert!(!assessment.may_proceed_to_authorization());
         assert!(assessment.has_unknown_mandatory_requirements);
@@ -2995,10 +2735,7 @@ mod tests {
             .assess(&requirements, &target)
             .expect("assessment should succeed");
 
-        assert_eq!(
-            assessment.level,
-            CompatibilityLevel::Incompatible
-        );
+        assert_eq!(assessment.level, CompatibilityLevel::Incompatible);
 
         assert!(!assessment.may_proceed_to_authorization());
     }
@@ -3007,21 +2744,18 @@ mod tests {
     fn provider_native_restore_requires_target_support() {
         let engine = CompatibilityEngine::new();
 
-        let checkpoint_id =
-            CheckpointId::new("checkpoint-provider")
-                .expect("valid checkpoint id");
+        let checkpoint_id = CheckpointId::new("checkpoint-provider").expect("valid checkpoint id");
 
-        let requirements =
-            CheckpointCompatibilityRequirements::new(
-                checkpoint_id,
-                "zamani.quantum.resilience.checkpoint@1",
-                "zamani.quantum.ir@1",
-                "program-provider",
-                CheckpointBoundary::ProviderSupportedSnapshot,
-                CheckpointStateKind::SupportedQuantumSnapshot,
-                RestorationRequirement::ProviderNativeRestore,
-            )
-            .expect("valid requirements");
+        let requirements = CheckpointCompatibilityRequirements::new(
+            checkpoint_id,
+            "zamani.quantum.resilience.checkpoint@1",
+            "zamani.quantum.ir@1",
+            "program-provider",
+            CheckpointBoundary::ProviderSupportedSnapshot,
+            CheckpointStateKind::SupportedQuantumSnapshot,
+            RestorationRequirement::ProviderNativeRestore,
+        )
+        .expect("valid requirements");
 
         let mut target = target();
         target.restoration.deterministic_replay_supported = false;
@@ -3031,10 +2765,7 @@ mod tests {
             .assess(&requirements, &target)
             .expect("assessment should succeed");
 
-        assert_eq!(
-            assessment.level,
-            CompatibilityLevel::Incompatible
-        );
+        assert_eq!(assessment.level, CompatibilityLevel::Incompatible);
     }
 
     #[test]
@@ -3082,29 +2813,16 @@ mod tests {
         let mut capabilities = CapabilitySet::new();
 
         capabilities
-            .insert(
-                "z",
-                CapabilityValue::Boolean(true),
-            )
+            .insert("z", CapabilityValue::Boolean(true))
             .expect("valid capability");
 
         capabilities
-            .insert(
-                "a",
-                CapabilityValue::Unsigned(4),
-            )
+            .insert("a", CapabilityValue::Unsigned(4))
             .expect("valid capability");
 
-        let keys: Vec<&String> =
-            capabilities.values.keys().collect();
+        let keys: Vec<&String> = capabilities.values.keys().collect();
 
-        assert_eq!(
-            keys,
-            vec![
-                &"a".to_owned(),
-                &"z".to_owned()
-            ]
-        );
+        assert_eq!(keys, vec![&"a".to_owned(), &"z".to_owned()]);
     }
 
     #[test]
@@ -3112,9 +2830,6 @@ mod tests {
         fn assert_logical(_: QubitId) {}
         fn assert_physical(_: PhysicalQubitId) {}
 
-        let _ = (
-            assert_logical,
-            assert_physical,
-        );
+        let _ = (assert_logical, assert_physical);
     }
 }

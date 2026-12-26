@@ -374,17 +374,7 @@ impl Error for ModelError {}
 /// - process;
 /// - memory address;
 /// - implementation instance.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ModelId(String);
 
@@ -762,8 +752,7 @@ impl ModelMetadata {
             // A model may technically be unversioned, but the resilience
             // learning contract requires explicit model identity/versioning.
             return Err(ModelError::CapabilityMismatch {
-                reason: "resilience models must expose explicit version metadata"
-                    .to_owned(),
+                reason: "resilience models must expose explicit version metadata".to_owned(),
             });
         }
 
@@ -906,10 +895,7 @@ impl PredictionContext {
     }
 
     /// Adds an execution identifier.
-    pub fn with_execution_id<S: Into<String>>(
-        mut self,
-        execution_id: S,
-    ) -> ModelResult<Self> {
+    pub fn with_execution_id<S: Into<String>>(mut self, execution_id: S) -> ModelResult<Self> {
         let execution_id = execution_id.into();
 
         validate_non_empty("execution_id", &execution_id)?;
@@ -920,10 +906,7 @@ impl PredictionContext {
 
     /// Adds an observation epoch.
     #[must_use]
-    pub const fn with_observation_epoch(
-        mut self,
-        observation_epoch: u64,
-    ) -> Self {
+    pub const fn with_observation_epoch(mut self, observation_epoch: u64) -> Self {
         self.observation_epoch = Some(observation_epoch);
         self
     }
@@ -1064,10 +1047,7 @@ pub struct PredictionProvenance {
 impl PredictionProvenance {
     /// Creates provenance from model metadata, feature vector, and context.
     #[must_use]
-    pub fn from_metadata(
-        metadata: &ModelMetadata,
-        input: &PredictionInput,
-    ) -> Self {
+    pub fn from_metadata(metadata: &ModelMetadata, input: &PredictionInput) -> Self {
         Self {
             model_id: metadata.id.clone(),
             model_version: metadata.version.clone(),
@@ -1117,10 +1097,7 @@ impl Prediction {
     }
 
     /// Adds aggregate confidence.
-    pub fn with_confidence(
-        mut self,
-        confidence: f64,
-    ) -> ModelResult<Self> {
+    pub fn with_confidence(mut self, confidence: f64) -> ModelResult<Self> {
         validate_probability(confidence, "prediction confidence")?;
 
         self.confidence = Some(confidence);
@@ -1324,9 +1301,7 @@ pub fn assess_compatibility(
         return ModelCompatibility::Incompatible;
     }
 
-    if requirements.uncertainty_required
-        && !metadata.capabilities.uncertainty_estimation
-    {
+    if requirements.uncertainty_required && !metadata.capabilities.uncertainty_estimation {
         return ModelCompatibility::Incompatible;
     }
 
@@ -1334,15 +1309,11 @@ pub fn assess_compatibility(
         return ModelCompatibility::Incompatible;
     }
 
-    if requirements.provider_independent
-        && !metadata.capabilities.provider_independent
-    {
+    if requirements.provider_independent && !metadata.capabilities.provider_independent {
         return ModelCompatibility::Incompatible;
     }
 
-    if requirements.variable_dimension
-        && !metadata.capabilities.variable_dimension
-    {
+    if requirements.variable_dimension && !metadata.capabilities.variable_dimension {
         return ModelCompatibility::Incompatible;
     }
 
@@ -1379,17 +1350,12 @@ pub trait PredictionModel: Send + Sync {
     fn predict(&self, input: &PredictionInput) -> ModelResult<Prediction>;
 
     /// Performs multiple predictions.
-///
-/// Implementations may override this for efficient vectorized/batched
-/// inference. The default implementation preserves input order and evaluates
-/// each input independently.
-    fn predict_batch(
-        &self,
-        inputs: &[PredictionInput],
-    ) -> ModelResult<Vec<Prediction>> {
-        if inputs.len() > 1
-            && !self.metadata().capabilities.batch_prediction
-        {
+    ///
+    /// Implementations may override this for efficient vectorized/batched
+    /// inference. The default implementation preserves input order and evaluates
+    /// each input independently.
+    fn predict_batch(&self, inputs: &[PredictionInput]) -> ModelResult<Vec<Prediction>> {
+        if inputs.len() > 1 && !self.metadata().capabilities.batch_prediction {
             return Err(ModelError::UnsupportedOperation {
                 operation: "batch_prediction".to_owned(),
             });
@@ -1399,10 +1365,7 @@ pub trait PredictionModel: Send + Sync {
     }
 
     /// Assesses compatibility with a request.
-    fn compatibility(
-        &self,
-        requirements: &ModelRequirements,
-    ) -> ModelCompatibility {
+    fn compatibility(&self, requirements: &ModelRequirements) -> ModelCompatibility {
         assess_compatibility(self.metadata(), requirements)
     }
 
@@ -1434,9 +1397,7 @@ pub trait PredictionModel: Send + Sync {
             });
         }
 
-        if input.context.deterministic
-            && !self.metadata().capabilities.deterministic
-        {
+        if input.context.deterministic && !self.metadata().capabilities.deterministic {
             return Err(ModelError::DeterminismUnavailable {
                 reason: format!(
                     "model `{}` does not declare deterministic inference",
@@ -1458,8 +1419,7 @@ pub trait PredictionModel: Send + Sync {
     ) -> ModelResult<Prediction> {
         self.validate_input(input)?;
 
-        let provenance =
-            PredictionProvenance::from_metadata(self.metadata(), input);
+        let provenance = PredictionProvenance::from_metadata(self.metadata(), input);
 
         Prediction::new(outputs, provenance)
     }
@@ -1508,27 +1468,18 @@ impl ModelHandle {
     }
 
     /// Performs prediction.
-    pub fn predict(
-        &self,
-        input: &PredictionInput,
-    ) -> ModelResult<Prediction> {
+    pub fn predict(&self, input: &PredictionInput) -> ModelResult<Prediction> {
         self.inner.predict(input)
     }
 
     /// Performs batch prediction.
-    pub fn predict_batch(
-        &self,
-        inputs: &[PredictionInput],
-    ) -> ModelResult<Vec<Prediction>> {
+    pub fn predict_batch(&self, inputs: &[PredictionInput]) -> ModelResult<Vec<Prediction>> {
         self.inner.predict_batch(inputs)
     }
 
     /// Assesses compatibility.
     #[must_use]
-    pub fn compatibility(
-        &self,
-        requirements: &ModelRequirements,
-    ) -> ModelCompatibility {
+    pub fn compatibility(&self, requirements: &ModelRequirements) -> ModelCompatibility {
         self.inner.compatibility(requirements)
     }
 
@@ -1577,10 +1528,7 @@ pub fn validate_finite(value: f64, field: &str) -> ModelResult<()> {
 }
 
 /// Validates a probability/confidence.
-pub fn validate_probability(
-    value: f64,
-    field: &str,
-) -> ModelResult<()> {
+pub fn validate_probability(value: f64, field: &str) -> ModelResult<()> {
     validate_finite(value, field)?;
 
     if !(0.0..=1.0).contains(&value) {
@@ -1601,22 +1549,16 @@ pub fn validate_finite_values(values: &[f64]) -> ModelResult<()> {
     Ok(())
 }
 
-fn validate_target_value(
-    target: &PredictionTarget,
-    value: f64,
-) -> ModelResult<()> {
+fn validate_target_value(target: &PredictionTarget, value: f64) -> ModelResult<()> {
     match target {
-        PredictionTarget::Probability
-        | PredictionTarget::Confidence => {
+        PredictionTarget::Probability | PredictionTarget::Confidence => {
             validate_probability(value, "prediction output")?;
         }
 
         PredictionTarget::NonNegativeScalar => {
             if value < 0.0 {
                 return Err(ModelError::InvalidOutput {
-                    reason:
-                        "non-negative prediction output cannot be negative"
-                            .to_owned(),
+                    reason: "non-negative prediction output cannot be negative".to_owned(),
                 });
             }
         }
@@ -1640,10 +1582,7 @@ fn validate_outputs(outputs: &[PredictionOutput]) -> ModelResult<()> {
         validate_target_value(&output.target, output.value)?;
 
         if let Some(confidence) = output.confidence {
-            validate_probability(
-                confidence,
-                "prediction output confidence",
-            )?;
+            validate_probability(confidence, "prediction output confidence")?;
         }
 
         if !names.insert(output.name.clone()) {
@@ -1665,13 +1604,11 @@ mod tests {
     use super::*;
 
     fn input_schema() -> ModelSchemaId {
-        ModelSchemaId::new("resilience.features.v1")
-            .expect("schema identifier must be valid")
+        ModelSchemaId::new("resilience.features.v1").expect("schema identifier must be valid")
     }
 
     fn output_schema() -> ModelSchemaId {
-        ModelSchemaId::new("resilience.failure.v1")
-            .expect("schema identifier must be valid")
+        ModelSchemaId::new("resilience.failure.v1").expect("schema identifier must be valid")
     }
 
     fn metadata() -> ModelMetadata {
@@ -1707,8 +1644,7 @@ mod tests {
         )
         .expect("valid feature schema");
 
-        FeatureVector::new(&schema, Vec::new(), false)
-            .expect("valid feature vector")
+        FeatureVector::new(&schema, Vec::new(), false).expect("valid feature vector")
     }
 
     #[derive(Debug)]
@@ -1726,17 +1662,11 @@ mod tests {
             self.state
         }
 
-        fn predict(
-            &self,
-            input: &PredictionInput,
-        ) -> ModelResult<Prediction> {
+        fn predict(&self, input: &PredictionInput) -> ModelResult<Prediction> {
             self.validate_input(input)?;
 
-            let output = PredictionOutput::new(
-                "failure_probability",
-                0.25,
-                PredictionTarget::Probability,
-            )?;
+            let output =
+                PredictionOutput::new("failure_probability", 0.25, PredictionTarget::Probability)?;
 
             self.finalize_prediction(input, vec![output])
         }
@@ -1751,8 +1681,7 @@ mod tests {
 
     #[test]
     fn model_schema_alias_uses_canonical_feature_schema() {
-        let schema = ModelSchemaId::new("features.v1")
-            .expect("valid schema");
+        let schema = ModelSchemaId::new("features.v1").expect("valid schema");
 
         assert_eq!(schema.as_str(), "features.v1");
     }
@@ -1780,11 +1709,8 @@ mod tests {
 
     #[test]
     fn prediction_output_rejects_invalid_probability() {
-        let result = PredictionOutput::new(
-            "failure_probability",
-            1.5,
-            PredictionTarget::Probability,
-        );
+        let result =
+            PredictionOutput::new("failure_probability", 1.5, PredictionTarget::Probability);
 
         assert!(result.is_err());
     }
@@ -1802,19 +1728,11 @@ mod tests {
 
     #[test]
     fn duplicate_outputs_are_rejected() {
-        let first = PredictionOutput::new(
-            "failure",
-            0.1,
-            PredictionTarget::Probability,
-        )
-        .expect("valid output");
+        let first = PredictionOutput::new("failure", 0.1, PredictionTarget::Probability)
+            .expect("valid output");
 
-        let second = PredictionOutput::new(
-            "failure",
-            0.2,
-            PredictionTarget::Probability,
-        )
-        .expect("valid output");
+        let second = PredictionOutput::new("failure", 0.2, PredictionTarget::Probability)
+            .expect("valid output");
 
         let provenance = PredictionProvenance {
             model_id: ModelId::new("model").expect("valid model"),
@@ -1829,11 +1747,7 @@ mod tests {
             observation_epoch: None,
         };
 
-        assert!(Prediction::new(
-            vec![first, second],
-            provenance
-        )
-        .is_err());
+        assert!(Prediction::new(vec![first, second], provenance).is_err());
     }
 
     #[test]
@@ -1861,14 +1775,9 @@ mod tests {
 
         let handle = ModelHandle::new(model);
 
-        let input = PredictionInput::new(
-            feature_vector(),
-            PredictionContext::deterministic(),
-        );
+        let input = PredictionInput::new(feature_vector(), PredictionContext::deterministic());
 
-        let prediction = handle
-            .predict(&input)
-            .expect("prediction should succeed");
+        let prediction = handle.predict(&input).expect("prediction should succeed");
 
         assert_eq!(prediction.len(), 1);
         assert!(prediction.provenance.deterministic);
@@ -1888,8 +1797,7 @@ mod tests {
             state: ModelState::Ready,
         };
 
-        let wrong_schema =
-            ModelSchemaId::new("wrong.schema").expect("valid schema");
+        let wrong_schema = ModelSchemaId::new("wrong.schema").expect("valid schema");
 
         let schema = super::super::features::FeatureSchema::new(
             wrong_schema,
@@ -1900,13 +1808,10 @@ mod tests {
         )
         .expect("valid feature schema");
 
-        let features = FeatureVector::new(&schema, Vec::new(), false)
-            .expect("valid feature vector");
+        let features =
+            FeatureVector::new(&schema, Vec::new(), false).expect("valid feature vector");
 
-        let input = PredictionInput::new(
-            features,
-            PredictionContext::default(),
-        );
+        let input = PredictionInput::new(features, PredictionContext::default());
 
         assert!(matches!(
             model.predict(&input),
@@ -1921,10 +1826,7 @@ mod tests {
             state: ModelState::Unavailable,
         };
 
-        let input = PredictionInput::new(
-            feature_vector(),
-            PredictionContext::default(),
-        );
+        let input = PredictionInput::new(feature_vector(), PredictionContext::default());
 
         assert!(matches!(
             model.predict(&input),
@@ -1969,8 +1871,7 @@ mod tests {
         let metadata = metadata();
 
         let requirements = ModelRequirements::new(
-            ModelSchemaId::new("wrong.schema")
-                .expect("valid schema"),
+            ModelSchemaId::new("wrong.schema").expect("valid schema"),
             FeatureSchemaVersion::new(1, 0),
             output_schema(),
         );
@@ -1993,19 +1894,14 @@ mod tests {
                 .with_observation_epoch(10),
         );
 
-        let provenance =
-            PredictionProvenance::from_metadata(&metadata, &input);
+        let provenance = PredictionProvenance::from_metadata(&metadata, &input);
 
         assert_eq!(
             provenance.model_id,
-            ModelId::new("resilience.failure")
-                .expect("valid model id")
+            ModelId::new("resilience.failure").expect("valid model id")
         );
 
-        assert_eq!(
-            provenance.execution_id.as_deref(),
-            Some("execution-1")
-        );
+        assert_eq!(provenance.execution_id.as_deref(), Some("execution-1"));
 
         assert_eq!(provenance.observation_epoch, Some(10));
         assert!(provenance.deterministic);
@@ -2021,10 +1917,7 @@ mod tests {
         let cloned = handle.clone();
 
         assert_eq!(handle.metadata().id, cloned.metadata().id);
-        assert_eq!(
-            handle.metadata().version,
-            cloned.metadata().version
-        );
+        assert_eq!(handle.metadata().version, cloned.metadata().version);
     }
 
     #[test]
@@ -2034,15 +1927,9 @@ mod tests {
             state: ModelState::Ready,
         });
 
-        let input_a = PredictionInput::new(
-            feature_vector(),
-            PredictionContext::default(),
-        );
+        let input_a = PredictionInput::new(feature_vector(), PredictionContext::default());
 
-        let input_b = PredictionInput::new(
-            feature_vector(),
-            PredictionContext::default(),
-        );
+        let input_b = PredictionInput::new(feature_vector(), PredictionContext::default());
 
         let predictions = handle
             .predict_batch(&[input_a, input_b])

@@ -353,10 +353,7 @@ impl fmt::Display for CpuMemoryError {
                 )
             }
             Self::AllocationFailed { bytes } => {
-                write!(
-                    formatter,
-                    "CPU memory allocation failed for {bytes} bytes"
-                )
+                write!(formatter, "CPU memory allocation failed for {bytes} bytes")
             }
             Self::OutOfBounds { index, len } => {
                 write!(
@@ -386,9 +383,7 @@ impl fmt::Display for CpuMemoryError {
             Self::InvalidTopology { reason } => {
                 write!(formatter, "invalid CPU topology: {reason}")
             }
-            Self::NameTooLong => {
-                formatter.write_str("CPU domain name exceeds the maximum length")
-            }
+            Self::NameTooLong => formatter.write_str("CPU domain name exceeds the maximum length"),
             Self::Unsupported { operation } => {
                 write!(formatter, "unsupported CPU-memory operation: {operation}")
             }
@@ -488,10 +483,7 @@ pub struct CpuMemoryDomain {
 
 impl CpuMemoryDomain {
     /// Creates a CPU memory domain.
-    pub fn new(
-        id: CpuDomainId,
-        name: impl Into<String>,
-    ) -> Result<Self, CpuMemoryError> {
+    pub fn new(id: CpuDomainId, name: impl Into<String>) -> Result<Self, CpuMemoryError> {
         if id == CpuDomainId::INVALID {
             return Err(CpuMemoryError::InvalidDomain {
                 domain_id: id.get(),
@@ -523,10 +515,7 @@ impl CpuMemoryDomain {
     }
 
     /// Sets the discovered CPU-thread count of this domain.
-    pub fn with_thread_count(
-        mut self,
-        threads: u32,
-    ) -> Result<Self, CpuMemoryError> {
+    pub fn with_thread_count(mut self, threads: u32) -> Result<Self, CpuMemoryError> {
         if threads == 0 {
             return Err(CpuMemoryError::InvalidTopology {
                 reason: "thread count must be greater than zero",
@@ -590,10 +579,7 @@ impl CpuTopology {
     }
 
     /// Sets the physical-core count.
-    pub fn with_physical_cores(
-        mut self,
-        physical_cores: u32,
-    ) -> Result<Self, CpuMemoryError> {
+    pub fn with_physical_cores(mut self, physical_cores: u32) -> Result<Self, CpuMemoryError> {
         if physical_cores == 0 || physical_cores > self.logical_cpus {
             return Err(CpuMemoryError::InvalidTopology {
                 reason: "physical-core count must be between 1 and logical CPU count",
@@ -605,10 +591,7 @@ impl CpuTopology {
     }
 
     /// Adds a NUMA/memory domain.
-    pub fn with_domain(
-        mut self,
-        domain: CpuMemoryDomain,
-    ) -> Result<Self, CpuMemoryError> {
+    pub fn with_domain(mut self, domain: CpuMemoryDomain) -> Result<Self, CpuMemoryError> {
         if self.numa_domains.len() >= MAX_CPU_DOMAINS {
             return Err(CpuMemoryError::InvalidTopology {
                 reason: "maximum CPU domain count exceeded",
@@ -740,10 +723,7 @@ pub struct CpuMemoryRequirement {
 
 impl CpuMemoryRequirement {
     /// Creates a checked requirement.
-    pub fn new(
-        elements: u64,
-        element_size: usize,
-    ) -> Result<Self, CpuMemoryError> {
+    pub fn new(elements: u64, element_size: usize) -> Result<Self, CpuMemoryError> {
         if elements == 0 {
             return Err(CpuMemoryError::InvalidElementCount { elements });
         }
@@ -841,10 +821,7 @@ impl<T> CpuBuffer<T> {
     }
 
     /// Creates an empty CPU buffer associated with a logical CPU domain.
-    pub fn with_domain(
-        kind: CpuMemoryKind,
-        domain: CpuDomainId,
-    ) -> Result<Self, CpuMemoryError> {
+    pub fn with_domain(kind: CpuMemoryKind, domain: CpuDomainId) -> Result<Self, CpuMemoryError> {
         if domain == CpuDomainId::INVALID {
             return Err(CpuMemoryError::InvalidDomain {
                 domain_id: domain.get(),
@@ -862,10 +839,7 @@ impl<T> CpuBuffer<T> {
     /// infallible capacity growth.
     ///
     /// `T: Default` is required because safe Rust must initialize the vector.
-    pub fn try_with_len(
-        len: usize,
-        kind: CpuMemoryKind,
-    ) -> Result<Self, CpuMemoryError>
+    pub fn try_with_len(len: usize, kind: CpuMemoryKind) -> Result<Self, CpuMemoryError>
     where
         T: Default + Clone,
     {
@@ -890,11 +864,7 @@ impl<T> CpuBuffer<T> {
     }
 
     /// Allocates a buffer containing clones of the supplied value.
-    pub fn try_filled(
-        len: usize,
-        value: T,
-        kind: CpuMemoryKind,
-    ) -> Result<Self, CpuMemoryError>
+    pub fn try_filled(len: usize, value: T, kind: CpuMemoryKind) -> Result<Self, CpuMemoryError>
     where
         T: Clone,
     {
@@ -948,35 +918,26 @@ impl<T> CpuBuffer<T> {
 
     /// Calculates bytes for a number of elements.
     pub fn checked_bytes_for_len(len: usize) -> Result<u64, CpuMemoryError> {
-        let elements = u64::try_from(len).map_err(|_| {
-            CpuMemoryError::SizeOverflow {
-                elements: u64::MAX,
-                element_size: size_of::<T>(),
-            }
+        let elements = u64::try_from(len).map_err(|_| CpuMemoryError::SizeOverflow {
+            elements: u64::MAX,
+            element_size: size_of::<T>(),
         })?;
 
-        CpuMemoryRequirement::new(elements, size_of::<T>())
-            .map(|requirement| requirement.bytes())
+        CpuMemoryRequirement::new(elements, size_of::<T>()).map(|requirement| requirement.bytes())
     }
 
     /// Reserves additional elements using fallible allocation.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), CpuMemoryError> {
+    pub fn try_reserve(&mut self, additional: usize) -> Result<(), CpuMemoryError> {
         if additional == 0 {
             return Ok(());
         }
 
-        let bytes = Self::checked_bytes_for_len(
-            self.data
-                .len()
-                .checked_add(additional)
-                .ok_or(CpuMemoryError::SizeOverflow {
-                    elements: u64::MAX,
-                    element_size: size_of::<T>(),
-                })?,
-        )?;
+        let bytes = Self::checked_bytes_for_len(self.data.len().checked_add(additional).ok_or(
+            CpuMemoryError::SizeOverflow {
+                elements: u64::MAX,
+                element_size: size_of::<T>(),
+            },
+        )?)?;
 
         self.data
             .try_reserve(additional)
@@ -1038,12 +999,10 @@ impl<T> CpuBuffer<T> {
 
     /// Returns an element using checked indexing.
     pub fn get(&self, index: usize) -> Result<&T, CpuMemoryError> {
-        self.data
-            .get(index)
-            .ok_or(CpuMemoryError::OutOfBounds {
-                index,
-                len: self.data.len(),
-            })
+        self.data.get(index).ok_or(CpuMemoryError::OutOfBounds {
+            index,
+            len: self.data.len(),
+        })
     }
 
     /// Returns a mutable element using checked indexing.
@@ -1056,11 +1015,7 @@ impl<T> CpuBuffer<T> {
     }
 
     /// Returns a checked immutable range.
-    pub fn range(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> Result<&[T], CpuMemoryError> {
+    pub fn range(&self, start: usize, end: usize) -> Result<&[T], CpuMemoryError> {
         if start > end || end > self.data.len() {
             return Err(CpuMemoryError::InvalidRange {
                 start,
@@ -1073,11 +1028,7 @@ impl<T> CpuBuffer<T> {
     }
 
     /// Returns a checked mutable range.
-    pub fn range_mut(
-        &mut self,
-        start: usize,
-        end: usize,
-    ) -> Result<&mut [T], CpuMemoryError> {
+    pub fn range_mut(&mut self, start: usize, end: usize) -> Result<&mut [T], CpuMemoryError> {
         if start > end || end > self.data.len() {
             return Err(CpuMemoryError::InvalidRange {
                 start,
@@ -1098,10 +1049,7 @@ impl<T> CpuBuffer<T> {
     }
 
     /// Copies from another CPU buffer.
-    pub fn copy_from(
-        &mut self,
-        source: &CpuBuffer<T>,
-    ) -> Result<(), CpuMemoryError>
+    pub fn copy_from(&mut self, source: &CpuBuffer<T>) -> Result<(), CpuMemoryError>
     where
         T: Clone,
     {
@@ -1117,10 +1065,7 @@ impl<T> CpuBuffer<T> {
     }
 
     /// Copies from a slice.
-    pub fn copy_from_slice(
-        &mut self,
-        source: &[T],
-    ) -> Result<(), CpuMemoryError>
+    pub fn copy_from_slice(&mut self, source: &[T]) -> Result<(), CpuMemoryError>
     where
         T: Clone,
     {
@@ -1193,10 +1138,7 @@ impl CpuByteBuffer {
     }
 
     /// Allocates an exact byte length using fallible allocation.
-    pub fn try_with_len(
-        len: usize,
-        kind: CpuMemoryKind,
-    ) -> Result<Self, CpuMemoryError> {
+    pub fn try_with_len(len: usize, kind: CpuMemoryKind) -> Result<Self, CpuMemoryError> {
         CpuBuffer::<u8>::try_with_len(len, kind).map(|buffer| Self { buffer })
     }
 
@@ -1253,10 +1195,7 @@ impl CpuByteBuffer {
     }
 
     /// Reserves additional bytes.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), CpuMemoryError> {
+    pub fn try_reserve(&mut self, additional: usize) -> Result<(), CpuMemoryError> {
         self.buffer.try_reserve(additional)
     }
 
@@ -1421,10 +1360,7 @@ impl CpuMemoryManager {
     /// Quantum representations should call this before requesting storage and
     /// then pass the resulting byte count through `MemoryLimits`/allocator
     /// policy.
-    pub fn estimate<T>(
-        &self,
-        elements: u64,
-    ) -> Result<CpuMemoryRequirement, CpuMemoryError> {
+    pub fn estimate<T>(&self, elements: u64) -> Result<CpuMemoryRequirement, CpuMemoryError> {
         CpuMemoryRequirement::new(elements, size_of::<T>())
     }
 
@@ -1479,9 +1415,7 @@ impl CpuMemoryManager {
 ///
 /// This helper is useful to state representations before they invoke the
 /// global `MemoryLimits` policy.
-pub fn estimate_bytes<T>(
-    elements: u64,
-) -> Result<CpuMemoryRequirement, CpuMemoryError> {
+pub fn estimate_bytes<T>(elements: u64) -> Result<CpuMemoryRequirement, CpuMemoryError> {
     CpuMemoryRequirement::new(elements, size_of::<T>())
 }
 
@@ -1498,9 +1432,7 @@ pub fn estimate_bytes_for_element_size(
 /// For `n` qubits:
 ///
 /// `elements = 2^n`.
-pub fn state_vector_elements(
-    qubits: u32,
-) -> Result<u64, CpuMemoryError> {
+pub fn state_vector_elements(qubits: u32) -> Result<u64, CpuMemoryError> {
     if qubits >= 64 {
         return Err(CpuMemoryError::SizeOverflow {
             elements: u64::MAX,
@@ -1508,8 +1440,7 @@ pub fn state_vector_elements(
         });
     }
 
-    1u64
-        .checked_shl(qubits)
+    1u64.checked_shl(qubits)
         .ok_or(CpuMemoryError::SizeOverflow {
             elements: u64::MAX,
             element_size: 1,
@@ -1519,9 +1450,7 @@ pub fn state_vector_elements(
 /// Calculates dense state-vector storage.
 ///
 /// This performs only mathematical estimation. It does not allocate.
-pub fn estimate_state_vector_bytes<T>(
-    qubits: u32,
-) -> Result<CpuMemoryRequirement, CpuMemoryError> {
+pub fn estimate_state_vector_bytes<T>(qubits: u32) -> Result<CpuMemoryRequirement, CpuMemoryError> {
     let elements = state_vector_elements(qubits)?;
     estimate_bytes::<T>(elements)
 }
@@ -1529,15 +1458,11 @@ pub fn estimate_state_vector_bytes<T>(
 /// Calculates dense density-matrix element count.
 ///
 /// A density matrix has `4^n = 2^(2n)` complex elements.
-pub fn density_matrix_elements(
-    qubits: u32,
-) -> Result<u64, CpuMemoryError> {
-    let doubled = qubits
-        .checked_mul(2)
-        .ok_or(CpuMemoryError::SizeOverflow {
-            elements: u64::MAX,
-            element_size: 1,
-        })?;
+pub fn density_matrix_elements(qubits: u32) -> Result<u64, CpuMemoryError> {
+    let doubled = qubits.checked_mul(2).ok_or(CpuMemoryError::SizeOverflow {
+        elements: u64::MAX,
+        element_size: 1,
+    })?;
 
     if doubled >= 64 {
         return Err(CpuMemoryError::SizeOverflow {
@@ -1546,8 +1471,7 @@ pub fn density_matrix_elements(
         });
     }
 
-    1u64
-        .checked_shl(doubled)
+    1u64.checked_shl(doubled)
         .ok_or(CpuMemoryError::SizeOverflow {
             elements: u64::MAX,
             element_size: 1,
@@ -1569,10 +1493,7 @@ pub fn estimate_density_matrix_bytes<T>(
 // =============================================================================
 
 /// Copies a slice into a destination slice after checking lengths.
-pub fn copy_exact<T>(
-    destination: &mut [T],
-    source: &[T],
-) -> Result<(), CpuMemoryError>
+pub fn copy_exact<T>(destination: &mut [T], source: &[T]) -> Result<(), CpuMemoryError>
 where
     T: Clone,
 {
@@ -1588,10 +1509,8 @@ where
 }
 
 /// Fills a slice with a cloned value.
-pub fn fill_exact<T>(
-    destination: &mut [T],
-    value: T,
-) where
+pub fn fill_exact<T>(destination: &mut [T], value: T)
+where
     T: Clone,
 {
     destination.fill(value);
@@ -1688,11 +1607,8 @@ mod tests {
 
     #[test]
     fn domain_metadata_is_safe() {
-        let domain = CpuMemoryDomain::new(
-            CpuDomainId::new(1).expect("valid domain"),
-            "node0",
-        )
-        .expect("valid domain");
+        let domain = CpuMemoryDomain::new(CpuDomainId::new(1).expect("valid domain"), "node0")
+            .expect("valid domain");
 
         let domain = domain
             .with_memory_bytes(1024)
@@ -1707,11 +1623,8 @@ mod tests {
 
     #[test]
     fn duplicate_domains_are_rejected() {
-        let domain_a = CpuMemoryDomain::new(
-            CpuDomainId::new(1).expect("valid domain"),
-            "node0",
-        )
-        .expect("valid domain");
+        let domain_a = CpuMemoryDomain::new(CpuDomainId::new(1).expect("valid domain"), "node0")
+            .expect("valid domain");
 
         let domain_b = CpuMemoryDomain::new(
             CpuDomainId::new(1).expect("valid domain"),
@@ -1729,8 +1642,7 @@ mod tests {
 
     #[test]
     fn requirement_calculates_bytes_safely() {
-        let requirement =
-            CpuMemoryRequirement::new(1024, 16).expect("valid requirement");
+        let requirement = CpuMemoryRequirement::new(1024, 16).expect("valid requirement");
 
         assert_eq!(requirement.elements(), 1024);
         assert_eq!(requirement.element_size(), 16);
@@ -1755,22 +1667,15 @@ mod tests {
 
     #[test]
     fn density_matrix_estimation_is_correct() {
-        assert_eq!(
-            density_matrix_elements(0).expect("zero qubits"),
-            1
-        );
-        assert_eq!(
-            density_matrix_elements(3).expect("three qubits"),
-            64
-        );
+        assert_eq!(density_matrix_elements(0).expect("zero qubits"), 1);
+        assert_eq!(density_matrix_elements(3).expect("three qubits"), 64);
     }
 
     #[test]
     fn f64_state_vector_estimation_is_correct() {
         // 10 qubits = 1024 complex elements.
         // The caller determines whether T is a scalar or complex storage type.
-        let requirement =
-            estimate_bytes::<f64>(1024).expect("valid estimate");
+        let requirement = estimate_bytes::<f64>(1024).expect("valid estimate");
 
         assert_eq!(requirement.bytes(), 1024 * 8);
     }
@@ -1778,8 +1683,7 @@ mod tests {
     #[test]
     fn buffer_allocates_without_unsafe() {
         let buffer =
-            CpuBuffer::<u64>::try_with_len(16, CpuMemoryKind::Pageable)
-                .expect("small allocation");
+            CpuBuffer::<u64>::try_with_len(16, CpuMemoryKind::Pageable).expect("small allocation");
 
         assert_eq!(buffer.len(), 16);
         assert_eq!(buffer.byte_len(), 16 * 8);
@@ -1788,8 +1692,7 @@ mod tests {
     #[test]
     fn buffer_is_initialized() {
         let buffer =
-            CpuBuffer::<u64>::try_with_len(4, CpuMemoryKind::Pageable)
-                .expect("small allocation");
+            CpuBuffer::<u64>::try_with_len(4, CpuMemoryKind::Pageable).expect("small allocation");
 
         assert_eq!(buffer.as_slice(), &[0, 0, 0, 0]);
     }
@@ -1797,8 +1700,7 @@ mod tests {
     #[test]
     fn filled_buffer_is_initialized() {
         let buffer =
-            CpuBuffer::<u64>::try_filled(4, 7, CpuMemoryKind::Pageable)
-                .expect("small allocation");
+            CpuBuffer::<u64>::try_filled(4, 7, CpuMemoryKind::Pageable).expect("small allocation");
 
         assert_eq!(buffer.as_slice(), &[7, 7, 7, 7]);
     }
@@ -1806,8 +1708,7 @@ mod tests {
     #[test]
     fn checked_access_rejects_invalid_index() {
         let buffer =
-            CpuBuffer::<u64>::try_with_len(4, CpuMemoryKind::Pageable)
-                .expect("small allocation");
+            CpuBuffer::<u64>::try_with_len(4, CpuMemoryKind::Pageable).expect("small allocation");
 
         assert!(buffer.get(4).is_err());
     }
@@ -1815,8 +1716,7 @@ mod tests {
     #[test]
     fn checked_range_rejects_invalid_range() {
         let buffer =
-            CpuBuffer::<u64>::try_with_len(4, CpuMemoryKind::Pageable)
-                .expect("small allocation");
+            CpuBuffer::<u64>::try_with_len(4, CpuMemoryKind::Pageable).expect("small allocation");
 
         assert!(buffer.range(3, 5).is_err());
         assert!(buffer.range(4, 3).is_err());
@@ -1824,48 +1724,36 @@ mod tests {
 
     #[test]
     fn copy_requires_equal_lengths() {
-        let source =
-            CpuBuffer::<u64>::try_filled(4, 1, CpuMemoryKind::Pageable)
-                .expect("source");
+        let source = CpuBuffer::<u64>::try_filled(4, 1, CpuMemoryKind::Pageable).expect("source");
 
         let mut destination =
-            CpuBuffer::<u64>::try_filled(3, 0, CpuMemoryKind::Pageable)
-                .expect("destination");
+            CpuBuffer::<u64>::try_filled(3, 0, CpuMemoryKind::Pageable).expect("destination");
 
         assert!(destination.copy_from(&source).is_err());
     }
 
     #[test]
     fn copy_preserves_values() {
-        let source =
-            CpuBuffer::<u64>::try_filled(4, 42, CpuMemoryKind::Pageable)
-                .expect("source");
+        let source = CpuBuffer::<u64>::try_filled(4, 42, CpuMemoryKind::Pageable).expect("source");
 
         let mut destination =
-            CpuBuffer::<u64>::try_with_len(4, CpuMemoryKind::Pageable)
-                .expect("destination");
+            CpuBuffer::<u64>::try_with_len(4, CpuMemoryKind::Pageable).expect("destination");
 
-        destination
-            .copy_from(&source)
-            .expect("equal length copy");
+        destination.copy_from(&source).expect("equal length copy");
 
         assert_eq!(destination.as_slice(), &[42, 42, 42, 42]);
     }
 
     #[test]
     fn byte_buffer_works() {
-        let mut buffer =
-            CpuByteBuffer::try_with_len(128, CpuMemoryKind::Staging)
-                .expect("small staging allocation");
+        let mut buffer = CpuByteBuffer::try_with_len(128, CpuMemoryKind::Staging)
+            .expect("small staging allocation");
 
         assert_eq!(buffer.len(), 128);
 
         buffer.as_mut_slice()[0] = 42;
 
-        assert_eq!(
-            *buffer.get(0).expect("valid byte"),
-            42
-        );
+        assert_eq!(*buffer.get(0).expect("valid byte"), 42);
     }
 
     #[test]
@@ -1892,10 +1780,7 @@ mod tests {
     fn policy_is_provider_neutral() {
         let policy = CpuMemoryPolicy::new(CpuMemoryKind::Staging);
 
-        assert_eq!(
-            policy.preferred_kind(),
-            CpuMemoryKind::Staging
-        );
+        assert_eq!(policy.preferred_kind(), CpuMemoryKind::Staging);
         assert!(policy.allow_staging());
     }
 
@@ -1904,8 +1789,7 @@ mod tests {
         let source = [1u64, 2, 3, 4];
         let mut destination = [0u64; 4];
 
-        copy_exact(&mut destination, &source)
-            .expect("equal length copy");
+        copy_exact(&mut destination, &source).expect("equal length copy");
 
         assert_eq!(destination, source);
     }

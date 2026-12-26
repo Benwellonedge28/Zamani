@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -122,9 +121,7 @@ pub enum ProcessError {
 impl fmt::Display for ProcessError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidProcessKeyword => {
-                formatter.write_str("HDL process keyword is invalid")
-            }
+            Self::InvalidProcessKeyword => formatter.write_str("HDL process keyword is invalid"),
             Self::InvalidSensitivityExpressionRole => formatter.write_str(
                 "HDL process sensitivity entries must use the \
                  EventOrSensitivity expression role",
@@ -160,15 +157,11 @@ impl ProcessSensitivity {
     ///
     /// Returns `InvalidSensitivityExpressionRole` if an expression uses
     /// another role.
-    pub fn new(
-        expressions: Vec<HdlExpressionUse>,
-    ) -> Result<Self, ProcessError> {
-        if expressions.iter().any(|expression| {
-            !matches!(
-                expression.role(),
-                HdlExpressionRole::EventOrSensitivity
-            )
-        }) {
+    pub fn new(expressions: Vec<HdlExpressionUse>) -> Result<Self, ProcessError> {
+        if expressions
+            .iter()
+            .any(|expression| !matches!(expression.role(), HdlExpressionRole::EventOrSensitivity))
+        {
             return Err(ProcessError::InvalidSensitivityExpressionRole);
         }
 
@@ -267,9 +260,7 @@ impl ProcessItem {
     #[must_use]
     pub fn node_id(&self) -> Option<&NodeId> {
         match self {
-            Self::Statement(node)
-            | Self::NestedBlock(node)
-            | Self::Attribute(node) => Some(node),
+            Self::Statement(node) | Self::NestedBlock(node) | Self::Attribute(node) => Some(node),
             Self::Binding(_) => None,
         }
     }
@@ -279,9 +270,7 @@ impl ProcessItem {
     pub fn binding(&self) -> Option<&ProcessBinding> {
         match self {
             Self::Binding(binding) => Some(binding),
-            Self::Statement(_)
-            | Self::NestedBlock(_)
-            | Self::Attribute(_) => None,
+            Self::Statement(_) | Self::NestedBlock(_) | Self::Attribute(_) => None,
         }
     }
 }
@@ -333,9 +322,7 @@ impl ProcessDeclaration {
     ) -> Result<Self, ProcessError> {
         let keyword = keyword.into();
 
-        if keyword.trim().is_empty()
-            || keyword.chars().any(char::is_control)
-        {
+        if keyword.trim().is_empty() || keyword.chars().any(char::is_control) {
             return Err(ProcessError::InvalidProcessKeyword);
         }
 
@@ -441,10 +428,7 @@ pub trait ProcessSemanticChecker {
     /// This method is intentionally abstract: name resolution, AST graph
     /// validation, process-kind rules, and diagnostics are owned by the
     /// repository's semantic integration layer.
-    fn check_process(
-        &self,
-        process: &ProcessDeclaration,
-    ) -> ProcessSemanticStatus;
+    fn check_process(&self, process: &ProcessDeclaration) -> ProcessSemanticStatus;
 }
 
 /// Validate a process using the supplied semantic integration.
@@ -465,8 +449,7 @@ mod tests {
     use super::*;
 
     fn process_id() -> HdlId {
-        HdlId::new("test.process")
-            .expect("the test process identity should be valid")
+        HdlId::new("test.process").expect("the test process identity should be valid")
     }
 
     #[test]
@@ -501,8 +484,8 @@ mod tests {
 
     #[test]
     fn permits_empty_sensitivity_list() {
-        let sensitivity = ProcessSensitivity::new(Vec::new())
-            .expect("an empty list is permitted by the grammar");
+        let sensitivity =
+            ProcessSensitivity::new(Vec::new()).expect("an empty list is permitted by the grammar");
 
         assert!(sensitivity.is_empty());
         assert_eq!(sensitivity.len(), 0);

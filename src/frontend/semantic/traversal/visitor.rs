@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! # Zamani Semantic Analysis — AST Visitor Contract
@@ -85,9 +84,7 @@
 //! - Unit tests pass with the repository's canonical AST types.
 
 use crate::frontend::ast::node::node::Node;
-use crate::frontend::ast::node::visitors::visitor::{
-    AstVisitor, VisitControl,
-};
+use crate::frontend::ast::node::visitors::visitor::{AstVisitor, VisitControl};
 
 /// Semantic-layer visitor over canonical AST nodes.
 ///
@@ -129,21 +126,13 @@ pub trait SemanticVisitor {
     /// Return [`VisitControl::Continue`] to visit children,
     /// [`VisitControl::SkipChildren`] to skip children, or
     /// [`VisitControl::Stop`] to stop successfully.
-    fn enter_semantic(
-        &mut self,
-        node: &Node,
-        depth: usize,
-    ) -> Result<VisitControl, Self::Error>;
+    fn enter_semantic(&mut self, node: &Node, depth: usize) -> Result<VisitControl, Self::Error>;
 
     /// Called after the permitted descendants of a node have completed.
     ///
     /// The canonical walker controls whether this callback occurs after
     /// cancellation, early termination, or an error.
-    fn exit_semantic(
-        &mut self,
-        node: &Node,
-        depth: usize,
-    ) -> Result<(), Self::Error>;
+    fn exit_semantic(&mut self, node: &Node, depth: usize) -> Result<(), Self::Error>;
 
     /// Indicates whether the visitor requests traversal cancellation.
     ///
@@ -199,20 +188,12 @@ impl<V: SemanticVisitor> AstVisitor for SemanticVisitorAdapter<V> {
     type Error = V::Error;
 
     #[inline]
-    fn enter(
-        &mut self,
-        node: &Node,
-        depth: usize,
-    ) -> Result<VisitControl, Self::Error> {
+    fn enter(&mut self, node: &Node, depth: usize) -> Result<VisitControl, Self::Error> {
         self.visitor.enter_semantic(node, depth)
     }
 
     #[inline]
-    fn exit(
-        &mut self,
-        node: &Node,
-        depth: usize,
-    ) -> Result<(), Self::Error> {
+    fn exit(&mut self, node: &Node, depth: usize) -> Result<(), Self::Error> {
         self.visitor.exit_semantic(node, depth)
     }
 
@@ -246,11 +227,7 @@ mod tests {
             Ok(VisitControl::Continue)
         }
 
-        fn exit_semantic(
-            &mut self,
-            _node: &Node,
-            depth: usize,
-        ) -> Result<(), Self::Error> {
+        fn exit_semantic(&mut self, _node: &Node, depth: usize) -> Result<(), Self::Error> {
             self.exited.push(depth);
             Ok(())
         }
@@ -266,10 +243,7 @@ mod tests {
         let visitor = RecordingVisitor::default();
         let mut adapter = SemanticVisitorAdapter::new(visitor);
 
-        assert_eq!(
-            adapter.enter(&node, 3),
-            Ok(VisitControl::Continue)
-        );
+        assert_eq!(adapter.enter(&node, 3), Ok(VisitControl::Continue));
         assert_eq!(adapter.exit(&node, 3), Ok(()));
 
         let visitor = adapter.into_inner();
@@ -292,11 +266,7 @@ mod tests {
                 Ok(self.0)
             }
 
-            fn exit_semantic(
-                &mut self,
-                _node: &Node,
-                _depth: usize,
-            ) -> Result<(), Self::Error> {
+            fn exit_semantic(&mut self, _node: &Node, _depth: usize) -> Result<(), Self::Error> {
                 Ok(())
             }
         }
@@ -304,8 +274,7 @@ mod tests {
         let node = Node::default();
 
         for decision in [VisitControl::SkipChildren, VisitControl::Stop] {
-            let mut adapter =
-                SemanticVisitorAdapter::new(DecisionVisitor(decision));
+            let mut adapter = SemanticVisitorAdapter::new(DecisionVisitor(decision));
 
             assert_eq!(adapter.enter(&node, 0), Ok(decision));
         }
@@ -329,11 +298,7 @@ mod tests {
                 Err(TestError)
             }
 
-            fn exit_semantic(
-                &mut self,
-                _node: &Node,
-                _depth: usize,
-            ) -> Result<(), Self::Error> {
+            fn exit_semantic(&mut self, _node: &Node, _depth: usize) -> Result<(), Self::Error> {
                 Err(TestError)
             }
         }

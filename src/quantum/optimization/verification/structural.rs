@@ -193,22 +193,15 @@
 use std::fmt;
 
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::validation::{
-    validate_circuit_with_config,
-    ValidationConfig,
-};
-use crate::quantum::ir::{
-    QuantumCircuit,
-    QuantumIrLimits,
-};
+use crate::quantum::ir::validation::{validate_circuit_with_config, ValidationConfig};
+use crate::quantum::ir::{QuantumCircuit, QuantumIrLimits};
 
 // ============================================================================
 // Public contract identifiers
 // ============================================================================
 
 /// Stable identifier for the structural verification subsystem.
-pub const STRUCTURAL_VERIFICATION_ID: &str =
-    "quantum.optimization.verification.structural";
+pub const STRUCTURAL_VERIFICATION_ID: &str = "quantum.optimization.verification.structural";
 
 /// Semantic version of the structural verification contract.
 ///
@@ -378,60 +371,42 @@ impl StructuralVerificationPolicy {
 
     /// Returns a copy with a different mode.
     #[must_use]
-    pub const fn with_mode(
-        mut self,
-        mode: StructuralVerificationMode,
-    ) -> Self {
+    pub const fn with_mode(mut self, mode: StructuralVerificationMode) -> Self {
         self.mode = mode;
         self
     }
 
     /// Returns a copy with empty-circuit policy changed.
     #[must_use]
-    pub const fn with_empty_circuit_policy(
-        mut self,
-        allow: bool,
-    ) -> Self {
+    pub const fn with_empty_circuit_policy(mut self, allow: bool) -> Self {
         self.allow_empty_circuit = allow;
         self
     }
 
     /// Returns a copy with qubit-limit checking changed.
     #[must_use]
-    pub const fn with_qubit_limit_check(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_qubit_limit_check(mut self, enabled: bool) -> Self {
         self.check_qubit_limit = enabled;
         self
     }
 
     /// Returns a copy with operation-limit checking changed.
     #[must_use]
-    pub const fn with_operation_limit_check(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_operation_limit_check(mut self, enabled: bool) -> Self {
         self.check_operation_limit = enabled;
         self
     }
 
     /// Returns a copy with classical-bit-limit checking changed.
     #[must_use]
-    pub const fn with_classical_bit_limit_check(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_classical_bit_limit_check(mut self, enabled: bool) -> Self {
         self.check_classical_bit_limit = enabled;
         self
     }
 
     /// Returns a copy with semantic checking changed.
     #[must_use]
-    pub const fn with_semantic_checks(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_semantic_checks(mut self, enabled: bool) -> Self {
         self.semantic_checks = enabled;
         self
     }
@@ -482,10 +457,7 @@ impl StructuralVerificationStatus {
 }
 
 impl fmt::Display for StructuralVerificationStatus {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Valid => formatter.write_str("valid"),
             Self::Invalid => formatter.write_str("invalid"),
@@ -506,55 +478,34 @@ impl fmt::Display for StructuralVerificationStatus {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StructuralVerificationError {
     /// The canonical Quantum IR validator rejected the circuit.
-    CanonicalValidationFailed {
-        message: String,
-    },
+    CanonicalValidationFailed { message: String },
 
     /// The circuit has zero operations while the active policy disallows it.
     EmptyCircuitNotAllowed,
 
     /// The circuit exceeds the configured logical-qubit verification limit.
-    QubitLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    QubitLimitExceeded { requested: usize, maximum: usize },
 
     /// The circuit exceeds the configured operation verification limit.
-    OperationLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    OperationLimitExceeded { requested: usize, maximum: usize },
 
     /// The circuit exceeds the configured classical-bit verification limit.
-    ClassicalBitLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    ClassicalBitLimitExceeded { requested: usize, maximum: usize },
 
     /// A `QubitId` supplied directly by a caller is outside the circuit
     /// logical namespace.
-    QubitOutOfRange {
-        qubit: QubitId,
-        num_qubits: usize,
-    },
+    QubitOutOfRange { qubit: QubitId, num_qubits: usize },
 
     /// An internal count conversion or addition overflowed.
-    ArithmeticOverflow {
-        calculation: &'static str,
-    },
+    ArithmeticOverflow { calculation: &'static str },
 
     /// The supplied verification limits are invalid according to the
     /// canonical Quantum IR limit contract.
-    InvalidLimits {
-        message: String,
-    },
+    InvalidLimits { message: String },
 }
 
 impl fmt::Display for StructuralVerificationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CanonicalValidationFailed { message } => {
                 write!(
@@ -563,16 +514,10 @@ impl fmt::Display for StructuralVerificationError {
                 )
             }
 
-            Self::EmptyCircuitNotAllowed => {
-                formatter.write_str(
-                    "empty circuit is not permitted by structural verification policy",
-                )
-            }
+            Self::EmptyCircuitNotAllowed => formatter
+                .write_str("empty circuit is not permitted by structural verification policy"),
 
-            Self::QubitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::QubitLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "structural verification qubit limit exceeded: \
@@ -580,10 +525,7 @@ impl fmt::Display for StructuralVerificationError {
                 )
             }
 
-            Self::OperationLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::OperationLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "structural verification operation limit exceeded: \
@@ -591,10 +533,7 @@ impl fmt::Display for StructuralVerificationError {
                 )
             }
 
-            Self::ClassicalBitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ClassicalBitLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "structural verification classical-bit limit exceeded: \
@@ -602,10 +541,7 @@ impl fmt::Display for StructuralVerificationError {
                 )
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            } => {
+            Self::QubitOutOfRange { qubit, num_qubits } => {
                 write!(
                     formatter,
                     "logical qubit {qubit} is outside circuit namespace \
@@ -815,9 +751,7 @@ impl StructuralVerificationReport {
 
     /// Returns the verification error, if any.
     #[must_use]
-    pub const fn error(
-        &self,
-    ) -> Option<&StructuralVerificationError> {
+    pub const fn error(&self) -> Option<&StructuralVerificationError> {
         self.error.as_ref()
     }
 
@@ -825,9 +759,7 @@ impl StructuralVerificationReport {
     ///
     /// A valid report becomes `Ok(())`. An invalid or limit-exceeded report
     /// becomes the corresponding verification error.
-    pub fn into_result(
-        self,
-    ) -> Result<(), StructuralVerificationError> {
+    pub fn into_result(self) -> Result<(), StructuralVerificationError> {
         match self.error {
             Some(error) => Err(error),
             None => Ok(()),
@@ -836,10 +768,7 @@ impl StructuralVerificationReport {
 }
 
 impl fmt::Display for StructuralVerificationReport {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "{}: status={}, qubits={}, classical_bits={}, \
@@ -866,9 +795,7 @@ impl fmt::Display for StructuralVerificationReport {
 /// Performs production structural verification.
 ///
 /// This is the primary entry point intended for optimizer pipelines.
-pub fn verify_structural(
-    circuit: &QuantumCircuit,
-) -> StructuralVerificationReport {
+pub fn verify_structural(circuit: &QuantumCircuit) -> StructuralVerificationReport {
     verify_structural_with_limits_and_policy(
         circuit,
         &QuantumIrLimits::default(),
@@ -880,9 +807,7 @@ pub fn verify_structural(
 ///
 /// This is intended for compiler release boundaries, generated IR, replay,
 /// deserialization, and optimizer output verification.
-pub fn verify_structural_strict(
-    circuit: &QuantumCircuit,
-) -> StructuralVerificationReport {
+pub fn verify_structural_strict(circuit: &QuantumCircuit) -> StructuralVerificationReport {
     verify_structural_with_limits_and_policy(
         circuit,
         &QuantumIrLimits::default(),
@@ -894,9 +819,7 @@ pub fn verify_structural_strict(
 ///
 /// Optional canonical semantic checks are disabled, but canonical structural
 /// validation and resource validation remain active.
-pub fn verify_structural_only(
-    circuit: &QuantumCircuit,
-) -> StructuralVerificationReport {
+pub fn verify_structural_only(circuit: &QuantumCircuit) -> StructuralVerificationReport {
     verify_structural_with_limits_and_policy(
         circuit,
         &QuantumIrLimits::default(),
@@ -905,9 +828,7 @@ pub fn verify_structural_only(
 }
 
 /// Performs minimal optimizer-entry verification.
-pub fn verify_structural_minimal(
-    circuit: &QuantumCircuit,
-) -> StructuralVerificationReport {
+pub fn verify_structural_minimal(circuit: &QuantumCircuit) -> StructuralVerificationReport {
     verify_structural_with_limits_and_policy(
         circuit,
         &QuantumIrLimits::default(),
@@ -947,11 +868,7 @@ pub fn verify_structural_with_limits_and_policy(
     };
 
     if let Err(error) = validate_limits(limits) {
-        return StructuralVerificationReport::invalid(
-            counters,
-            policy.clone(),
-            error,
-        );
+        return StructuralVerificationReport::invalid(counters, policy.clone(), error);
     }
 
     if !policy.allow_empty_circuit() && counters.empty {
@@ -963,63 +880,33 @@ pub fn verify_structural_with_limits_and_policy(
     }
 
     if policy.check_qubit_limit() {
-        if let Some(error) = check_qubit_limit(
-            counters.qubits,
-            limits,
-        ) {
-            return StructuralVerificationReport::limit_exceeded(
-                counters,
-                policy.clone(),
-                error,
-            );
+        if let Some(error) = check_qubit_limit(counters.qubits, limits) {
+            return StructuralVerificationReport::limit_exceeded(counters, policy.clone(), error);
         }
     }
 
     if policy.check_classical_bit_limit() {
-        if let Some(error) = check_classical_bit_limit(
-            counters.classical_bits,
-            limits,
-        ) {
-            return StructuralVerificationReport::limit_exceeded(
-                counters,
-                policy.clone(),
-                error,
-            );
+        if let Some(error) = check_classical_bit_limit(counters.classical_bits, limits) {
+            return StructuralVerificationReport::limit_exceeded(counters, policy.clone(), error);
         }
     }
 
     if policy.check_operation_limit() {
-        if let Some(error) = check_operation_limit(
-            counters.operations,
-            limits,
-        ) {
-            return StructuralVerificationReport::limit_exceeded(
-                counters,
-                policy.clone(),
-                error,
-            );
+        if let Some(error) = check_operation_limit(counters.operations, limits) {
+            return StructuralVerificationReport::limit_exceeded(counters, policy.clone(), error);
         }
     }
 
-    let canonical_config = canonical_validation_config(
-        limits,
-        policy,
-    );
+    let canonical_config = canonical_validation_config(limits, policy);
 
-    match validate_circuit_with_config(
-        circuit,
-        &canonical_config,
-    ) {
+    match validate_circuit_with_config(circuit, &canonical_config) {
         Ok(()) => {
             let counters = StructuralVerificationCounters {
                 canonical_validations: 1,
                 ..counters
             };
 
-            StructuralVerificationReport::valid(
-                counters,
-                policy.clone(),
-            )
+            StructuralVerificationReport::valid(counters, policy.clone())
         }
 
         Err(error) => {
@@ -1058,12 +945,10 @@ pub fn verify_qubit_id(
     let index = qubit.index();
 
     if index >= circuit.num_qubits() {
-        return Err(
-            StructuralVerificationError::QubitOutOfRange {
-                qubit,
-                num_qubits: circuit.num_qubits(),
-            },
-        );
+        return Err(StructuralVerificationError::QubitOutOfRange {
+            qubit,
+            num_qubits: circuit.num_qubits(),
+        });
     }
 
     Ok(())
@@ -1096,17 +981,13 @@ where
 
 /// Returns true when the circuit passes production structural verification.
 #[must_use]
-pub fn is_structurally_valid(
-    circuit: &QuantumCircuit,
-) -> bool {
+pub fn is_structurally_valid(circuit: &QuantumCircuit) -> bool {
     verify_structural(circuit).is_valid()
 }
 
 /// Returns true when the circuit passes strict structural verification.
 #[must_use]
-pub fn is_structurally_valid_strict(
-    circuit: &QuantumCircuit,
-) -> bool {
+pub fn is_structurally_valid_strict(circuit: &QuantumCircuit) -> bool {
     verify_structural_strict(circuit).is_valid()
 }
 
@@ -1114,9 +995,7 @@ pub fn is_structurally_valid_strict(
 // Internal limit validation
 // ============================================================================
 
-fn validate_limits(
-    limits: &QuantumIrLimits,
-) -> Result<(), StructuralVerificationError> {
+fn validate_limits(limits: &QuantumIrLimits) -> Result<(), StructuralVerificationError> {
     /*
      * QuantumIrLimits owns the authoritative validity rules for its own
      * configuration.
@@ -1193,8 +1072,7 @@ fn canonical_validation_config(
     ValidationConfig::new(limits.clone())
         .with_strict(matches!(
             policy.mode(),
-            StructuralVerificationMode::Production
-                | StructuralVerificationMode::Strict
+            StructuralVerificationMode::Production | StructuralVerificationMode::Strict
         ))
         .with_empty_circuits(policy.allow_empty_circuit())
         .with_semantic_checks(policy.semantic_checks())
@@ -1218,22 +1096,13 @@ mod tests {
 
     #[test]
     fn status_helpers_are_consistent() {
-        assert!(
-            StructuralVerificationStatus::Valid.is_valid()
-        );
+        assert!(StructuralVerificationStatus::Valid.is_valid());
 
-        assert!(
-            StructuralVerificationStatus::Invalid.is_invalid()
-        );
+        assert!(StructuralVerificationStatus::Invalid.is_invalid());
 
-        assert!(
-            StructuralVerificationStatus::LimitExceeded
-                .is_limit_exceeded()
-        );
+        assert!(StructuralVerificationStatus::LimitExceeded.is_limit_exceeded());
 
-        assert!(
-            !StructuralVerificationStatus::Valid.is_invalid()
-        );
+        assert!(!StructuralVerificationStatus::Valid.is_invalid());
     }
 
     #[test]
@@ -1243,29 +1112,19 @@ mod tests {
             "quantum.optimization.verification.structural"
         );
 
-        assert_eq!(
-            STRUCTURAL_VERIFICATION_VERSION,
-            1
-        );
+        assert_eq!(STRUCTURAL_VERIFICATION_VERSION, 1);
     }
 
     #[test]
     fn counters_default_to_zero() {
-        let counters =
-            StructuralVerificationCounters::default();
+        let counters = StructuralVerificationCounters::default();
 
         assert_eq!(counters.qubits(), 0);
         assert_eq!(counters.classical_bits(), 0);
         assert_eq!(counters.operations(), 0);
         assert!(counters.is_empty());
-        assert_eq!(
-            counters.canonical_validations(),
-            0
-        );
-        assert_eq!(
-            counters.qubit_namespace_checks(),
-            0
-        );
+        assert_eq!(counters.canonical_validations(), 0);
+        assert_eq!(counters.qubit_namespace_checks(), 0);
     }
 
     #[test]
@@ -1293,106 +1152,82 @@ mod tests {
 
     #[test]
     fn policy_builders_preserve_expected_checks() {
-        let production =
-            StructuralVerificationPolicy::production();
+        let production = StructuralVerificationPolicy::production();
 
         assert!(production.check_qubit_limit());
         assert!(production.check_operation_limit());
-        assert!(
-            production.check_classical_bit_limit()
-        );
+        assert!(production.check_classical_bit_limit());
         assert!(production.semantic_checks());
         assert!(production.allow_empty_circuit());
     }
 
     #[test]
     fn policy_is_immutably_configurable() {
-        let policy =
-            StructuralVerificationPolicy::production()
-                .with_empty_circuit_policy(false)
-                .with_qubit_limit_check(false)
-                .with_operation_limit_check(false)
-                .with_classical_bit_limit_check(false)
-                .with_semantic_checks(false)
-                .with_mode(
-                    StructuralVerificationMode::Minimal,
-                );
+        let policy = StructuralVerificationPolicy::production()
+            .with_empty_circuit_policy(false)
+            .with_qubit_limit_check(false)
+            .with_operation_limit_check(false)
+            .with_classical_bit_limit_check(false)
+            .with_semantic_checks(false)
+            .with_mode(StructuralVerificationMode::Minimal);
 
-        assert_eq!(
-            policy.mode(),
-            StructuralVerificationMode::Minimal
-        );
+        assert_eq!(policy.mode(), StructuralVerificationMode::Minimal);
 
         assert!(!policy.allow_empty_circuit());
         assert!(!policy.check_qubit_limit());
         assert!(!policy.check_operation_limit());
-        assert!(
-            !policy.check_classical_bit_limit()
-        );
+        assert!(!policy.check_classical_bit_limit());
         assert!(!policy.semantic_checks());
     }
 
     #[test]
     fn report_valid_has_no_error() {
-        let report =
-            StructuralVerificationReport::valid(
-                StructuralVerificationCounters::default(),
-                StructuralVerificationPolicy::production(),
-            );
+        let report = StructuralVerificationReport::valid(
+            StructuralVerificationCounters::default(),
+            StructuralVerificationPolicy::production(),
+        );
 
         assert!(report.is_valid());
         assert!(!report.is_invalid());
         assert!(!report.is_limit_exceeded());
         assert!(report.error().is_none());
 
-        assert_eq!(
-            report.contract_id(),
-            STRUCTURAL_VERIFICATION_ID
-        );
+        assert_eq!(report.contract_id(), STRUCTURAL_VERIFICATION_ID);
 
-        assert_eq!(
-            report.contract_version(),
-            STRUCTURAL_VERIFICATION_VERSION
-        );
+        assert_eq!(report.contract_version(), STRUCTURAL_VERIFICATION_VERSION);
     }
 
     #[test]
     fn report_invalid_contains_error() {
-        let report =
-            StructuralVerificationReport::invalid(
-                StructuralVerificationCounters::default(),
-                StructuralVerificationPolicy::production(),
-                StructuralVerificationError::EmptyCircuitNotAllowed,
-            );
+        let report = StructuralVerificationReport::invalid(
+            StructuralVerificationCounters::default(),
+            StructuralVerificationPolicy::production(),
+            StructuralVerificationError::EmptyCircuitNotAllowed,
+        );
 
         assert!(!report.is_valid());
         assert!(report.is_invalid());
         assert!(!report.is_limit_exceeded());
         assert!(report.error().is_some());
 
-        assert!(
-            report.into_result().is_err()
-        );
+        assert!(report.into_result().is_err());
     }
 
     #[test]
     fn report_limit_status_contains_error() {
-        let report =
-            StructuralVerificationReport::limit_exceeded(
-                StructuralVerificationCounters::default(),
-                StructuralVerificationPolicy::production(),
-                StructuralVerificationError::OperationLimitExceeded {
-                    requested: 10,
-                    maximum: 5,
-                },
-            );
+        let report = StructuralVerificationReport::limit_exceeded(
+            StructuralVerificationCounters::default(),
+            StructuralVerificationPolicy::production(),
+            StructuralVerificationError::OperationLimitExceeded {
+                requested: 10,
+                maximum: 5,
+            },
+        );
 
         assert!(!report.is_valid());
         assert!(!report.is_invalid());
         assert!(report.is_limit_exceeded());
 
-        assert!(
-            report.into_result().is_err()
-        );
+        assert!(report.into_result().is_err());
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -620,16 +619,8 @@ pub use api::VersionSet;
 ///
 /// These are strongly typed identifiers defined by `ids.rs`.
 pub use ids::{
-    AiAgentId,
-    AiArtifactId,
-    AiDatasetId,
-    AiDecisionId,
-    AiEvidenceId,
-    AiKnowledgeId,
-    AiModelId,
-    AiParameterId,
-    AiPipelineId,
-    AiTrainingRunId,
+    AiAgentId, AiArtifactId, AiDatasetId, AiDecisionId, AiEvidenceId, AiKnowledgeId, AiModelId,
+    AiParameterId, AiPipelineId, AiTrainingRunId,
 };
 
 // ============================================================================
@@ -722,8 +713,7 @@ mod tests {
     /// Verify that the stable public API is available.
     #[test]
     fn stable_public_api_is_available() {
-        let api = AiApi::new()
-            .expect("default AI API configuration must be valid");
+        let api = AiApi::new().expect("default AI API configuration must be valid");
 
         let _context = api.context();
         let _config = api.config();
@@ -732,14 +722,11 @@ mod tests {
     /// Verify that AI identifiers are exposed through the root.
     #[test]
     fn canonical_ai_identifiers_are_available() {
-        let model = AiModelId::new(1)
-            .expect("valid model identifier");
+        let model = AiModelId::new(1).expect("valid model identifier");
 
-        let dataset = AiDatasetId::new(1)
-            .expect("valid dataset identifier");
+        let dataset = AiDatasetId::new(1).expect("valid dataset identifier");
 
-        let agent = AiAgentId::new(1)
-            .expect("valid agent identifier");
+        let agent = AiAgentId::new(1).expect("valid agent identifier");
 
         assert_eq!(model.get(), 1);
         assert_eq!(dataset.get(), 1);
@@ -754,10 +741,7 @@ mod tests {
             "invalid model declaration",
         );
 
-        assert_eq!(
-            error.kind(),
-            crate::ai::error::AiErrorKind::InvalidModel
-        );
+        assert_eq!(error.kind(), crate::ai::error::AiErrorKind::InvalidModel);
 
         assert!(!error.to_string().is_empty());
     }
@@ -775,10 +759,7 @@ mod tests {
     fn version_contract_is_available() {
         let versions = VersionSet::initial();
 
-        assert_eq!(
-            versions.api,
-            crate::ai::version::INITIAL_AI_API_VERSION
-        );
+        assert_eq!(versions.api, crate::ai::version::INITIAL_AI_API_VERSION);
     }
 
     /// Verify that no hardware-specific ownership is introduced

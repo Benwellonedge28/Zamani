@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -340,7 +339,9 @@ impl<T, E> FallbackChain<T, E> {
 
     /// Return registered identifiers in attempt order.
     pub fn candidate_ids(&self) -> impl ExactSizeIterator<Item = &str> {
-        self.candidates.iter().map(|candidate| candidate.id.as_str())
+        self.candidates
+            .iter()
+            .map(|candidate| candidate.id.as_str())
     }
 
     /// Register a fallback candidate.
@@ -473,11 +474,12 @@ pub enum FallbackRegistrationError {
 impl fmt::Display for FallbackRegistrationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyIdentifier => {
-                formatter.write_str("fallback identifier must not be empty")
-            }
+            Self::EmptyIdentifier => formatter.write_str("fallback identifier must not be empty"),
             Self::DuplicateIdentifier { id } => {
-                write!(formatter, "fallback identifier `{id}` is already registered")
+                write!(
+                    formatter,
+                    "fallback identifier `{id}` is already registered"
+                )
             }
         }
     }
@@ -497,9 +499,7 @@ mod tests {
             .register("alternate", |_| true, |_| Ok(99))
             .expect("registration should succeed");
 
-        let result = chain
-            .execute(|| Ok(42))
-            .expect("primary should succeed");
+        let result = chain.execute(|| Ok(42)).expect("primary should succeed");
 
         assert_eq!(*result.value(), 42);
         assert_eq!(result.selected_strategy(), &SelectedStrategy::Primary);
@@ -516,7 +516,11 @@ mod tests {
             .expect("registration should succeed");
 
         chain
-            .register("portable-software", |error| *error == "unavailable", |_| Ok(42))
+            .register(
+                "portable-software",
+                |error| *error == "unavailable",
+                |_| Ok(42),
+            )
             .expect("registration should succeed");
 
         let result = chain
@@ -650,10 +654,7 @@ mod tests {
             .register("b", |_| true, |_| Ok(2))
             .expect("registration should succeed");
 
-        assert_eq!(
-            chain.candidate_ids().collect::<Vec<_>>(),
-            vec!["a", "b"]
-        );
+        assert_eq!(chain.candidate_ids().collect::<Vec<_>>(), vec!["a", "b"]);
 
         let result = chain
             .execute(|| Err("primary failed"))
@@ -670,11 +671,7 @@ mod tests {
         let mut chain = FallbackChain::<u32, NonCloneError>::new();
 
         chain
-            .register(
-                "recover",
-                |_| true,
-                |_| Ok(5),
-            )
+            .register("recover", |_| true, |_| Ok(5))
             .expect("registration should succeed");
 
         let result = chain

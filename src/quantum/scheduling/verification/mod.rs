@@ -442,7 +442,7 @@
 //!
 //! The existing scheduling IR explicitly establishes this separation: it is a
 //! normalized scheduling representation rather than a second canonical quantum
-//! IR. 
+//! IR.
 //!
 //! # Integration with routing
 //!
@@ -731,7 +731,7 @@
 //!
 //! The scheduler IR already defines its own stable module boundary and
 //! explicitly states that canonical qubit identities are supplied by
-//! `crate::quantum::ir::qubit`. 
+//! `crate::quantum::ir::qubit`.
 //!
 //! Verification must preserve that rule.
 //!
@@ -872,42 +872,18 @@ pub mod verifier;
 // implementation should expose a compatibility alias in its own file rather
 // than forcing this composition root to duplicate or redefine the type.
 
-pub use dependency::{
-    DependencyVerification,
-    DependencyVerificationError,
-    DependencyViolation,
-};
+pub use dependency::{DependencyVerification, DependencyVerificationError, DependencyViolation};
 
-pub use resource::{
-    ResourceVerification,
-    ResourceVerificationError,
-    ResourceViolation,
-};
+pub use resource::{ResourceVerification, ResourceVerificationError, ResourceViolation};
 
-pub use semantic::{
-    SemanticVerification,
-    SemanticVerificationError,
-    SemanticViolation,
-};
+pub use semantic::{SemanticVerification, SemanticVerificationError, SemanticViolation};
 
-pub use structural::{
-    StructuralVerification,
-    StructuralVerificationError,
-    StructuralViolation,
-};
+pub use structural::{StructuralVerification, StructuralVerificationError, StructuralViolation};
 
-pub use timing::{
-    TimingVerification,
-    TimingVerificationError,
-    TimingViolation,
-};
+pub use timing::{TimingVerification, TimingVerificationError, TimingViolation};
 
 pub use verifier::{
-    VerificationError,
-    VerificationProfile,
-    VerificationReport,
-    VerificationStatus,
-    Verifier,
+    VerificationError, VerificationProfile, VerificationReport, VerificationStatus, Verifier,
 };
 
 // -----------------------------------------------------------------------------
@@ -975,7 +951,7 @@ pub use verifier::{
 // and must not introduce equivalent scheduler-local identities.
 //
 // This rule follows the scheduler IR contract already established in the
-// repository. 
+// repository.
 //
 // -----------------------------------------------------------------------------
 // Dependency direction

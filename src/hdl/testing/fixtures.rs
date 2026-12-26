@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -352,9 +351,7 @@ pub fn find_fixture(id: &str) -> Option<&'static Fixture> {
 ///
 /// The returned iterator borrows the catalog and does not allocate a new
 /// collection.
-pub fn fixtures_in_category(
-    category: FixtureCategory,
-) -> impl Iterator<Item = &'static Fixture> {
+pub fn fixtures_in_category(category: FixtureCategory) -> impl Iterator<Item = &'static Fixture> {
     FIXTURES
         .iter()
         .filter(move |fixture| fixture.category() == category)
@@ -364,9 +361,7 @@ pub fn fixtures_in_category(
 ///
 /// The returned iterator borrows the catalog and does not allocate a new
 /// collection.
-pub fn fixtures_for_stage(
-    stage: FixtureStage,
-) -> impl Iterator<Item = &'static Fixture> {
+pub fn fixtures_for_stage(stage: FixtureStage) -> impl Iterator<Item = &'static Fixture> {
     FIXTURES
         .iter()
         .filter(move |fixture| fixture.stage() == stage)
@@ -428,8 +423,7 @@ mod tests {
     #[test]
     fn lookup_finds_each_catalog_entry() {
         for fixture in fixtures() {
-            let found = find_fixture(fixture.id())
-                .expect("every catalog entry must be findable");
+            let found = find_fixture(fixture.id()).expect("every catalog entry must be findable");
 
             assert_eq!(found, fixture);
         }
@@ -473,17 +467,16 @@ mod tests {
 
     #[test]
     fn malformed_syntax_fixtures_are_available() {
-        let invalid: Vec<_> =
-            fixtures_in_category(FixtureCategory::InvalidSyntax).collect();
+        let invalid: Vec<_> = fixtures_in_category(FixtureCategory::InvalidSyntax).collect();
 
         assert!(
             !invalid.is_empty(),
             "the catalog should contain parser-negative scenarios"
         );
 
-        assert!(invalid.iter().all(|fixture| {
-            fixture.stage() == FixtureStage::Parsing
-        }));
+        assert!(invalid
+            .iter()
+            .all(|fixture| { fixture.stage() == FixtureStage::Parsing }));
     }
 
     #[test]
@@ -496,8 +489,7 @@ mod tests {
 
     #[test]
     fn empty_source_is_distinct_from_missing_fixture() {
-        let fixture = find_fixture("hdl.minimal.empty")
-            .expect("the minimal fixture must exist");
+        let fixture = find_fixture("hdl.minimal.empty").expect("the minimal fixture must exist");
 
         assert_eq!(fixture.source(), "");
         assert!(find_fixture("hdl.fixture.missing").is_none());

@@ -353,11 +353,7 @@ impl ReferenceType {
     /// programmatic AST construction may intentionally create temporarily
     /// incomplete structures.
     #[must_use]
-    pub fn new(
-        mutable: bool,
-        lifetime: Option<LifetimeName>,
-        inner: TypeExpr,
-    ) -> Self {
+    pub fn new(mutable: bool, lifetime: Option<LifetimeName>, inner: TypeExpr) -> Self {
         Self(TypeExpr::Reference {
             mutable,
             lifetime,
@@ -379,19 +375,13 @@ impl ReferenceType {
 
     /// Creates an immutable reference with a source-level lifetime.
     #[must_use]
-    pub fn shared_with_lifetime(
-        lifetime: LifetimeName,
-        inner: TypeExpr,
-    ) -> Self {
+    pub fn shared_with_lifetime(lifetime: LifetimeName, inner: TypeExpr) -> Self {
         Self::new(false, Some(lifetime), inner)
     }
 
     /// Creates a mutable reference with a source-level lifetime.
     #[must_use]
-    pub fn mutable_with_lifetime(
-        lifetime: LifetimeName,
-        inner: TypeExpr,
-    ) -> Self {
+    pub fn mutable_with_lifetime(lifetime: LifetimeName, inner: TypeExpr) -> Self {
         Self::new(true, Some(lifetime), inner)
     }
 
@@ -592,9 +582,7 @@ impl fmt::Display for NotReferenceType {
 /// distinguish an invalid reference conversion from the original AST value.
 impl ReferenceType {
     /// Attempts to interpret a type expression as a reference.
-    pub fn try_from_type_expr(
-        value: TypeExpr,
-    ) -> Result<Self, (NotReferenceType, TypeExpr)> {
+    pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, (NotReferenceType, TypeExpr)> {
         match value {
             TypeExpr::Reference { .. } => Ok(Self(value)),
             other => Err((NotReferenceType, other)),
@@ -605,9 +593,7 @@ impl ReferenceType {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::ast::node::types::type_expr::{
-        TypeName, TypePath,
-    };
+    use crate::frontend::ast::node::types::type_expr::{TypeName, TypePath};
 
     #[test]
     fn shared_reference_preserves_inner_type() {
@@ -634,8 +620,7 @@ mod tests {
         let inner = TypeExpr::Identifier(TypePath::single("Value"));
         let lifetime = LifetimeName::from("data");
 
-        let reference =
-            ReferenceType::shared_with_lifetime(lifetime.clone(), inner);
+        let reference = ReferenceType::shared_with_lifetime(lifetime.clone(), inner);
 
         assert_eq!(reference.lifetime(), Some(&lifetime));
         assert_eq!(reference.lifetime_name(), Some("data"));
@@ -647,8 +632,7 @@ mod tests {
         let inner = TypeExpr::Identifier(TypePath::single("Value"));
         let lifetime = LifetimeName::from("scope");
 
-        let reference =
-            ReferenceType::mutable_with_lifetime(lifetime, inner);
+        let reference = ReferenceType::mutable_with_lifetime(lifetime, inner);
 
         assert_eq!(reference.to_source_string(), "&mut 'scope Value");
     }
@@ -678,8 +662,7 @@ mod tests {
             inner: Box::new(TypeExpr::Identifier(TypePath::single("Value"))),
         };
 
-        let reference =
-            ReferenceType::try_from(type_expr).expect("reference expected");
+        let reference = ReferenceType::try_from(type_expr).expect("reference expected");
 
         assert!(reference.is_mutable());
         assert_eq!(reference.inner().to_string(), "Value");
@@ -703,10 +686,7 @@ mod tests {
 
         let reference = ReferenceType::shared(inner);
 
-        assert_eq!(
-            reference.to_source_string(),
-            "&quantum::State"
-        );
+        assert_eq!(reference.to_source_string(), "&quantum::State");
     }
 
     #[test]
@@ -723,9 +703,7 @@ mod tests {
 
     #[test]
     fn quantum_types_remain_source_level() {
-        let inner = TypeExpr::Quantum(Box::new(
-            TypeExpr::Identifier(TypePath::single("Q")),
-        ));
+        let inner = TypeExpr::Quantum(Box::new(TypeExpr::Identifier(TypePath::single("Q"))));
 
         let reference = ReferenceType::shared(inner.clone());
 
@@ -748,11 +726,7 @@ mod tests {
 
     #[test]
     fn policy_validation_is_delegated_to_canonical_type_expr() {
-        let inner = TypeExpr::Tuple(vec![
-            TypeExpr::Unit,
-            TypeExpr::Unit,
-            TypeExpr::Unit,
-        ]);
+        let inner = TypeExpr::Tuple(vec![TypeExpr::Unit, TypeExpr::Unit, TypeExpr::Unit]);
 
         let reference = ReferenceType::shared(inner);
 
@@ -769,8 +743,7 @@ mod tests {
         let inner = TypeExpr::Identifier(TypePath::single("Value"));
         let lifetime = LifetimeName::from("scope");
 
-        let reference =
-            ReferenceType::shared_with_lifetime(lifetime.clone(), inner.clone());
+        let reference = ReferenceType::shared_with_lifetime(lifetime.clone(), inner.clone());
 
         let mutable = reference.with_mutability(true);
 
@@ -784,8 +757,7 @@ mod tests {
         let inner = TypeExpr::Identifier(TypePath::single("Value"));
 
         let reference = ReferenceType::shared(inner.clone());
-        let changed =
-            reference.with_lifetime(Some(LifetimeName::from("scope")));
+        let changed = reference.with_lifetime(Some(LifetimeName::from("scope")));
 
         assert_eq!(changed.inner(), &inner);
         assert_eq!(changed.lifetime_name(), Some("scope"));
@@ -797,8 +769,7 @@ mod tests {
         let replacement_inner = TypeExpr::Identifier(TypePath::single("B"));
         let lifetime = LifetimeName::from("scope");
 
-        let reference =
-            ReferenceType::mutable_with_lifetime(lifetime.clone(), original_inner);
+        let reference = ReferenceType::mutable_with_lifetime(lifetime.clone(), original_inner);
 
         let changed = reference.with_inner(replacement_inner.clone());
 
@@ -818,14 +789,9 @@ mod tests {
     #[test]
     fn serialization_round_trip_preserves_reference() {
         let inner = TypeExpr::Identifier(TypePath::single("Value"));
-        let reference =
-            ReferenceType::mutable_with_lifetime(
-                LifetimeName::from("scope"),
-                inner,
-            );
+        let reference = ReferenceType::mutable_with_lifetime(LifetimeName::from("scope"), inner);
 
-        let encoded =
-            serde_json::to_string(&reference).expect("serialization failed");
+        let encoded = serde_json::to_string(&reference).expect("serialization failed");
 
         let decoded: ReferenceType =
             serde_json::from_str(&encoded).expect("deserialization failed");
@@ -835,15 +801,11 @@ mod tests {
 
     #[test]
     fn no_semantic_resolution_is_embedded() {
-        let inner =
-            TypeExpr::Identifier(TypePath::single("FutureResource"));
+        let inner = TypeExpr::Identifier(TypePath::single("FutureResource"));
 
         let reference = ReferenceType::shared(inner);
 
         // The AST contains only source-level information.
-        assert_eq!(
-            reference.inner().to_string(),
-            "FutureResource"
-        );
+        assert_eq!(reference.inner().to_string(), "FutureResource");
     }
 }

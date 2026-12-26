@@ -282,10 +282,10 @@ impl ValidationErrorCode {
     #[must_use]
     pub fn is_well_formed(self) -> bool {
         !self.0.is_empty()
-            && self.0.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || matches!(byte, b'-' | b'_' | b'.')
-            })
+            && self
+                .0
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
     }
 }
 
@@ -315,10 +315,7 @@ pub struct ValidationContext {
 impl ValidationContext {
     /// Creates one context item.
     #[must_use]
-    pub fn new(
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> Self {
         Self {
             key: key.into(),
             value: value.into(),
@@ -374,10 +371,7 @@ impl ValidationLocation {
 
     /// Creates a location containing both node and span.
     #[must_use]
-    pub const fn node_and_span(
-        node_id: NodeId,
-        span: Span,
-    ) -> Self {
+    pub const fn node_and_span(node_id: NodeId, span: Span) -> Self {
         Self {
             node_id: Some(node_id),
             span: Some(span),
@@ -480,21 +474,12 @@ impl ValidationError {
         message: impl Into<String>,
         node_id: NodeId,
     ) -> Self {
-        Self::at(
-            kind,
-            code,
-            message,
-            ValidationLocation::node(node_id),
-        )
+        Self::at(kind, code, message, ValidationLocation::node(node_id))
     }
 
     /// Creates a source-range validation error.
     #[must_use]
-    pub fn at_span(
-        code: ValidationErrorCode,
-        message: impl Into<String>,
-        span: Span,
-    ) -> Self {
+    pub fn at_span(code: ValidationErrorCode, message: impl Into<String>, span: Span) -> Self {
         Self::at(
             ValidationErrorKind::SourceRange,
             code,
@@ -569,20 +554,14 @@ impl ValidationError {
 
     /// Builder-style addition of a related location.
     #[must_use]
-    pub fn with_related(
-        mut self,
-        location: ValidationLocation,
-    ) -> Self {
+    pub fn with_related(mut self, location: ValidationLocation) -> Self {
         self.push_related(location);
         self
     }
 
     /// Builder-style addition of structured context.
     #[must_use]
-    pub fn with_context(
-        mut self,
-        context: ValidationContext,
-    ) -> Self {
+    pub fn with_context(mut self, context: ValidationContext) -> Self {
         self.push_context(context);
         self
     }
@@ -598,10 +577,7 @@ impl ValidationError {
     pub fn summary(&self) -> String {
         match self.location {
             Some(location) if !location.is_empty() => {
-                format!(
-                    "{} [{}] {}",
-                    self.code, location, self.message
-                )
+                format!("{} [{}] {}", self.code, location, self.message)
             }
             _ => format!("{} {}", self.code, self.message),
         }
@@ -637,9 +613,7 @@ impl ValidationErrors {
     /// Creates an empty validation-error collection.
     #[must_use]
     pub const fn new() -> Self {
-        Self {
-            errors: Vec::new(),
-        }
+        Self { errors: Vec::new() }
     }
 
     /// Creates a collection from an existing ordered vector.
@@ -742,10 +716,7 @@ pub type ValidationResult<T> = Result<T, ValidationErrors>;
 mod tests {
     use super::*;
 
-    use crate::frontend::ast::node::source::{
-        SourceId,
-        SourceOffset,
-    };
+    use crate::frontend::ast::node::source::{SourceId, SourceOffset};
 
     #[test]
     fn predefined_codes_are_well_formed() {
@@ -777,8 +748,7 @@ mod tests {
         )
         .expect("test span must be valid");
 
-        let location =
-            ValidationLocation::node_and_span(node, span);
+        let location = ValidationLocation::node_and_span(node, span);
 
         assert_eq!(location.node_id(), Some(node));
         assert_eq!(location.span(), Some(span));
@@ -796,20 +766,11 @@ mod tests {
             node,
         );
 
-        error.push_context(ValidationContext::new(
-            "relationship",
-            "child",
-        ));
-        error.push_context(ValidationContext::new(
-            "policy",
-            "strict",
-        ));
+        error.push_context(ValidationContext::new("relationship", "child"));
+        error.push_context(ValidationContext::new("policy", "strict"));
         error.push_related(ValidationLocation::node(node));
 
-        assert_eq!(
-            error.context()[0].key(),
-            "relationship"
-        );
+        assert_eq!(error.context()[0].key(), "relationship");
         assert_eq!(error.context()[1].key(), "policy");
         assert_eq!(error.related().len(), 1);
     }
@@ -836,10 +797,7 @@ mod tests {
         assert_eq!(errors.len(), 2);
         assert_eq!(errors.first(), Some(&first));
         assert_eq!(errors.last(), Some(&second));
-        assert_eq!(
-            errors.as_slice(),
-            &[first, second]
-        );
+        assert_eq!(errors.as_slice(), &[first, second]);
     }
 
     #[test]
@@ -852,18 +810,12 @@ mod tests {
             "malformed AST payload",
             node,
         )
-        .with_context(ValidationContext::new(
-            "format",
-            "ast",
-        ));
+        .with_context(ValidationContext::new("format", "ast"));
 
-        let encoded =
-            serde_json::to_string(&error)
-                .expect("serialization must succeed");
+        let encoded = serde_json::to_string(&error).expect("serialization must succeed");
 
         let decoded: ValidationError =
-            serde_json::from_str(&encoded)
-                .expect("deserialization must succeed");
+            serde_json::from_str(&encoded).expect("deserialization must succeed");
 
         assert_eq!(decoded, error);
     }

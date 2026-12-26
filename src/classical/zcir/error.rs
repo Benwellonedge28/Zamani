@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -136,8 +135,7 @@ use crate::zuir::errors::{
 /// compatibility with ZUIR consumers and retains the canonical structured
 /// context and error-source chaining behavior.
 pub use crate::zuir::errors::{
-    ErrorPhase as ZcirErrorPhase,
-    ErrorSubject as ZcirErrorSubject,
+    ErrorPhase as ZcirErrorPhase, ErrorSubject as ZcirErrorSubject,
     VersionErrorContext as ZcirVersionErrorContext,
 };
 
@@ -168,8 +166,7 @@ pub fn error(kind: ZuirErrorKind, message: impl Into<String>) -> ZcirError {
 /// a verifier's diagnosis of an invalid completed representation.
 #[must_use]
 pub fn invalid_input(message: impl Into<String>) -> ZcirError {
-    ZcirError::new(ZuirErrorKind::InvalidInput, message)
-        .with_phase(ErrorPhase::Construction)
+    ZcirError::new(ZuirErrorKind::InvalidInput, message).with_phase(ErrorPhase::Construction)
 }
 
 /// Constructs an error for a malformed or internally inconsistent
@@ -197,8 +194,7 @@ pub fn invalid_structure(message: impl Into<String>) -> ZcirError {
 /// validating the classical representation.
 #[must_use]
 pub fn invalid_type(message: impl Into<String>) -> ZcirError {
-    ZcirError::new(ZuirErrorKind::InvalidType, message)
-        .with_phase(ErrorPhase::Verification)
+    ZcirError::new(ZuirErrorKind::InvalidType, message).with_phase(ErrorPhase::Verification)
 }
 
 /// Constructs an error when required verification invariants could not
@@ -208,8 +204,7 @@ pub fn invalid_type(message: impl Into<String>) -> ZcirError {
 /// such as cancellation or an exhausted work budget.
 #[must_use]
 pub fn verification_failed(message: impl Into<String>) -> ZcirError {
-    ZcirError::new(ZuirErrorKind::VerificationFailed, message)
-        .with_phase(ErrorPhase::Verification)
+    ZcirError::new(ZuirErrorKind::VerificationFailed, message).with_phase(ErrorPhase::Verification)
 }
 
 /// Constructs an error for a transformation that failed to satisfy its
@@ -235,8 +230,7 @@ pub fn unsupported_operation(message: impl Into<String>) -> ZcirError {
 /// semantic property.
 #[must_use]
 pub fn lowering_unsupported(message: impl Into<String>) -> ZcirError {
-    ZuirError::new(ZuirErrorKind::LoweringUnsupported, message)
-        .with_phase(ErrorPhase::Lowering)
+    ZuirError::new(ZuirErrorKind::LoweringUnsupported, message).with_phase(ErrorPhase::Lowering)
 }
 
 /// Constructs an error when a required capability is unavailable.
@@ -255,16 +249,14 @@ pub fn capability_unavailable(message: impl Into<String>) -> ZcirError {
 /// `ZcirVersionErrorContext` through `with_version`.
 #[must_use]
 pub fn unsupported_version(message: impl Into<String>) -> ZcirError {
-    ZuirError::new(ZuirErrorKind::UnsupportedVersion, message)
-        .with_phase(ErrorPhase::Compatibility)
+    ZuirError::new(ZuirErrorKind::UnsupportedVersion, message).with_phase(ErrorPhase::Compatibility)
 }
 
 /// Constructs an error when explicit migration is required before the
 /// supplied representation may be interpreted.
 #[must_use]
 pub fn migration_required(message: impl Into<String>) -> ZcirError {
-    ZuirError::new(ZuirErrorKind::MigrationRequired, message)
-        .with_phase(ErrorPhase::Migration)
+    ZuirError::new(ZuirErrorKind::MigrationRequired, message).with_phase(ErrorPhase::Migration)
 }
 
 /// Constructs an error when an explicit operational resource budget or
@@ -318,10 +310,7 @@ pub fn with_subject(error: ZcirError, subject: ErrorSubject) -> ZcirError {
 /// Schema, format, dialect, and language versions remain distinct through
 /// the canonical `VersionErrorContext` type.
 #[must_use]
-pub fn with_version_context(
-    error: ZcirError,
-    context: VersionErrorContext,
-) -> ZcirError {
+pub fn with_version_context(error: ZcirError, context: VersionErrorContext) -> ZcirError {
     error.with_version(context)
 }
 
@@ -389,10 +378,7 @@ mod tests {
         let supplied = crate::zuir::version::ZuirSchemaVersion::new(1, 0, 0);
         let expected = crate::zuir::version::ZuirSchemaVersion::new(2, 0, 0);
 
-        let error = with_version_context(
-            error,
-            VersionErrorContext::Schema { supplied, expected },
-        );
+        let error = with_version_context(error, VersionErrorContext::Schema { supplied, expected });
 
         assert!(matches!(
             error.context().version(),
@@ -418,10 +404,7 @@ mod tests {
     #[test]
     fn error_codes_remain_canonical_and_machine_readable() {
         let cases = [
-            (
-                invalid_input("bad argument"),
-                "ZMN-IR-INVALID-INPUT",
-            ),
+            (invalid_input("bad argument"), "ZMN-IR-INVALID-INPUT"),
             (
                 verification_failed("verification did not succeed"),
                 "ZMN-IR-VERIFICATION-FAILED",

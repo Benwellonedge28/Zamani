@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Language-version and syntax-feature compatibility for the Zamani parser.
@@ -181,9 +180,8 @@ fn parse_version_component(
     component: Option<&str>,
     whole_input: &str,
 ) -> Result<u64, VersionParseError> {
-    let value = component.ok_or_else(|| {
-        VersionParseError::InvalidFormat(whole_input.to_owned())
-    })?;
+    let value =
+        component.ok_or_else(|| VersionParseError::InvalidFormat(whole_input.to_owned()))?;
 
     if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(VersionParseError::InvalidComponent(value.to_owned()));
@@ -494,10 +492,7 @@ impl CompatibilityPolicy {
 
     /// Configure treatment of feature IDs absent from the registry.
     #[must_use]
-    pub fn with_unknown_feature_policy(
-        mut self,
-        policy: UnknownFeaturePolicy,
-    ) -> Self {
+    pub fn with_unknown_feature_policy(mut self, policy: UnknownFeaturePolicy) -> Self {
         self.unknown_feature = policy;
         self
     }
@@ -524,10 +519,7 @@ impl CompatibilityPolicy {
     }
 
     #[must_use]
-    pub fn status_disposition(
-        &self,
-        status: FeatureStatus,
-    ) -> FeatureDisposition {
+    pub fn status_disposition(&self, status: FeatureStatus) -> FeatureDisposition {
         self.lifecycle
             .get(&status)
             .copied()
@@ -769,10 +761,7 @@ impl CompatibilityRegistry {
     /// Duplicate IDs are rejected rather than silently overwritten. This
     /// prevents extension registration order from changing compatibility
     /// behavior.
-    pub fn register(
-        &mut self,
-        rule: FeatureRule,
-    ) -> Result<(), CompatibilityRegistryError> {
+    pub fn register(&mut self, rule: FeatureRule) -> Result<(), CompatibilityRegistryError> {
         validate_rule(&rule)?;
 
         if self.rules.contains_key(&rule.id) {
@@ -1001,10 +990,7 @@ fn lifecycle_message(rule: &FeatureRule) -> String {
         );
     }
 
-    format!(
-        "feature {} has lifecycle status {:?}",
-        rule.id, rule.status
-    )
+    format!("feature {} has lifecycle status {:?}", rule.id, rule.status)
 }
 
 fn deprecation_message(rule: &FeatureRule) -> String {
@@ -1090,7 +1076,10 @@ mod tests {
         assert!(FeatureId::new(" feature").is_err());
         assert!(FeatureId::new("feature ").is_err());
         assert!(FeatureId::new("feature\nname").is_err());
-        assert_eq!(id("vendor.quantum.operation").as_str(), "vendor.quantum.operation");
+        assert_eq!(
+            id("vendor.quantum.operation").as_str(),
+            "vendor.quantum.operation"
+        );
     }
 
     #[test]
@@ -1180,10 +1169,16 @@ mod tests {
     fn proposed_and_historical_features_are_rejected_by_default() {
         let mut registry = CompatibilityRegistry::new();
         registry
-            .register(FeatureRule::new(id("future.syntax"), FeatureStatus::Proposed))
+            .register(FeatureRule::new(
+                id("future.syntax"),
+                FeatureStatus::Proposed,
+            ))
             .unwrap();
         registry
-            .register(FeatureRule::new(id("old.syntax"), FeatureStatus::Historical))
+            .register(FeatureRule::new(
+                id("old.syntax"),
+                FeatureStatus::Historical,
+            ))
             .unwrap();
 
         let policy = CompatibilityPolicy::conservative(version("1.0.0"));
@@ -1214,10 +1209,16 @@ mod tests {
     fn findings_are_sorted_deterministically_by_source_range() {
         let mut registry = CompatibilityRegistry::new();
         registry
-            .register(FeatureRule::new(id("experimental.z"), FeatureStatus::Experimental))
+            .register(FeatureRule::new(
+                id("experimental.z"),
+                FeatureStatus::Experimental,
+            ))
             .unwrap();
         registry
-            .register(FeatureRule::new(id("experimental.a"), FeatureStatus::Experimental))
+            .register(FeatureRule::new(
+                id("experimental.a"),
+                FeatureStatus::Experimental,
+            ))
             .unwrap();
 
         let policy = CompatibilityPolicy::conservative(version("1.0.0"));

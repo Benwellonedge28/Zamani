@@ -505,7 +505,7 @@
 //! The legacy frontend/AST representation already models Result as a pair of
 //! success and error types. Existing downstream semantic code resolves those
 //! two branches independently. The new façade preserves that conceptual
-//! contract rather than introducing a new representation. 
+//! contract rather than introducing a new representation.
 //!
 //! Existing code using:
 //!
@@ -732,10 +732,7 @@ impl ResultType {
 
     /// Validates the complete Result structure using an explicit compiler
     /// validation/resource policy.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -826,8 +823,7 @@ impl<'de> Deserialize<'de> for ResultType {
     {
         let value = TypeExpr::deserialize(deserializer)?;
 
-        Self::try_from_type_expr(value)
-            .map_err(|error| serde::de::Error::custom(error.to_string()))
+        Self::try_from_type_expr(value).map_err(|error| serde::de::Error::custom(error.to_string()))
     }
 }
 
@@ -852,13 +848,9 @@ mod tests {
 
     #[test]
     fn canonical_conversion_round_trips() {
-        let value = TypeExpr::Result(
-            Box::new(named("Value")),
-            Box::new(named("Error")),
-        );
+        let value = TypeExpr::Result(Box::new(named("Value")), Box::new(named("Error")));
 
-        let result =
-            ResultType::try_from_type_expr(value.clone()).expect("Result must convert");
+        let result = ResultType::try_from_type_expr(value.clone()).expect("Result must convert");
 
         assert_eq!(result.as_type_expr(), &value);
         assert_eq!(result.into_type_expr(), value);
@@ -868,13 +860,9 @@ mod tests {
     fn non_result_type_is_rejected() {
         let value = named("NotResult");
 
-        let error =
-            ResultType::try_from_type_expr(value).expect_err("non-Result must fail");
+        let error = ResultType::try_from_type_expr(value).expect_err("non-Result must fail");
 
-        assert!(matches!(
-            error,
-            ResultTypeError::NotResult { .. }
-        ));
+        assert!(matches!(error, ResultTypeError::NotResult { .. }));
     }
 
     #[test]
@@ -952,8 +940,7 @@ mod tests {
             },
         );
 
-        let encoded =
-            serde_json::to_string(&result).expect("Result serialization must succeed");
+        let encoded = serde_json::to_string(&result).expect("Result serialization must succeed");
 
         let decoded: ResultType =
             serde_json::from_str(&encoded).expect("Result deserialization must succeed");
@@ -965,10 +952,7 @@ mod tests {
     fn nested_results_are_supported() {
         let inner = ResultType::new(named("Value"), named("InnerError"));
 
-        let outer = ResultType::new(
-            inner.clone().into_type_expr(),
-            named("OuterError"),
-        );
+        let outer = ResultType::new(inner.clone().into_type_expr(), named("OuterError"));
 
         assert_eq!(outer.ok(), inner.as_type_expr());
         assert_eq!(outer.error().to_string(), "OuterError");
@@ -993,10 +977,7 @@ mod tests {
 
     #[test]
     fn no_machine_specific_information_is_encoded() {
-        let result = ResultType::new(
-            named("QuantumState"),
-            named("ComputationError"),
-        );
+        let result = ResultType::new(named("QuantumState"), named("ComputationError"));
 
         let text = result.to_source_string();
 

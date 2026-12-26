@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -57,9 +56,7 @@ use std::fmt;
 
 use crate::classical::error::ClassicalError;
 use crate::classical::interoperability::data_exchange::{
-    DataExchangeContract,
-    DataExchangeEndpoint,
-    DataExchangeIdentifier,
+    DataExchangeContract, DataExchangeEndpoint, DataExchangeIdentifier,
 };
 
 /// Result type for compatibility evaluation.
@@ -406,10 +403,7 @@ pub struct DimensionDecision {
 impl DimensionDecision {
     /// Creates a dimension decision.
     #[must_use]
-    pub const fn new(
-        dimension: CompatibilityDimension,
-        fact: CompatibilityFact,
-    ) -> Self {
+    pub const fn new(dimension: CompatibilityDimension, fact: CompatibilityFact) -> Self {
         Self { dimension, fact }
     }
 
@@ -512,21 +506,15 @@ impl CompatibilityReport {
     pub fn ensure_compatible(&self) -> Result<(), ClassicalError> {
         match self.status {
             CompatibilityStatus::Compatible => Ok(()),
-            CompatibilityStatus::RequiresMigration => {
-                Err(ClassicalError::validation_failed(
-                    "data exchange requires a separately resolved migration",
-                ))
-            }
-            CompatibilityStatus::Incompatible => {
-                Err(ClassicalError::validation_failed(
-                    "data exchange is incompatible under the selected policy",
-                ))
-            }
-            CompatibilityStatus::Indeterminate => {
-                Err(ClassicalError::validation_failed(
-                    "data exchange compatibility is indeterminate; authoritative evidence is required",
-                ))
-            }
+            CompatibilityStatus::RequiresMigration => Err(ClassicalError::validation_failed(
+                "data exchange requires a separately resolved migration",
+            )),
+            CompatibilityStatus::Incompatible => Err(ClassicalError::validation_failed(
+                "data exchange is incompatible under the selected policy",
+            )),
+            CompatibilityStatus::Indeterminate => Err(ClassicalError::validation_failed(
+                "data exchange compatibility is indeterminate; authoritative evidence is required",
+            )),
         }
     }
 }
@@ -546,22 +534,11 @@ impl CompatibilityChecker {
         evidence: CompatibilityEvidence,
         policy: CompatibilityPolicy,
     ) -> CompatibilityReport {
-        let schema = DimensionDecision::new(
-            CompatibilityDimension::Schema,
-            evidence.schema(),
-        );
-        let format = DimensionDecision::new(
-            CompatibilityDimension::Format,
-            evidence.format(),
-        );
-        let encoding = DimensionDecision::new(
-            CompatibilityDimension::Encoding,
-            evidence.encoding(),
-        );
-        let version = DimensionDecision::new(
-            CompatibilityDimension::Version,
-            evidence.version(),
-        );
+        let schema = DimensionDecision::new(CompatibilityDimension::Schema, evidence.schema());
+        let format = DimensionDecision::new(CompatibilityDimension::Format, evidence.format());
+        let encoding =
+            DimensionDecision::new(CompatibilityDimension::Encoding, evidence.encoding());
+        let version = DimensionDecision::new(CompatibilityDimension::Version, evidence.version());
 
         let facts = [schema.fact, format.fact, encoding.fact, version.fact];
         let status = evaluate_facts(&facts, policy);
@@ -584,8 +561,7 @@ impl CompatibilityChecker {
         destination: &DataExchangeEndpoint,
         policy: CompatibilityPolicy,
     ) -> CompatibilityReport {
-        let evidence =
-            CompatibilityEvidence::from_endpoint_identity(source, destination);
+        let evidence = CompatibilityEvidence::from_endpoint_identity(source, destination);
         Self::assess(evidence, policy)
     }
 
@@ -614,10 +590,7 @@ impl CompatibilityChecker {
     }
 }
 
-fn evaluate_facts(
-    facts: &[CompatibilityFact],
-    policy: CompatibilityPolicy,
-) -> CompatibilityStatus {
+fn evaluate_facts(facts: &[CompatibilityFact], policy: CompatibilityPolicy) -> CompatibilityStatus {
     // Explicit incompatibility always wins. A policy must never turn known
     // incompatibility into acceptance.
     if facts
@@ -677,13 +650,8 @@ mod tests {
         encoding: &str,
         version: Option<&str>,
     ) -> DataExchangeEndpoint {
-        DataExchangeEndpoint::new(
-            schema,
-            format,
-            encoding,
-            version.map(str::to_owned),
-        )
-        .expect("test endpoint should be valid")
+        DataExchangeEndpoint::new(schema, format, encoding, version.map(str::to_owned))
+            .expect("test endpoint should be valid")
     }
 
     fn all(fact: CompatibilityFact) -> CompatibilityEvidence {
@@ -731,20 +699,12 @@ mod tests {
             CompatibilityFact::RequiresMigration,
         );
 
-        let rejected = CompatibilityChecker::assess(
-            evidence,
-            CompatibilityPolicy::AllowDeclaredCompatible,
-        );
-        let permitted = CompatibilityChecker::assess(
-            evidence,
-            CompatibilityPolicy::AllowMigration,
-        );
+        let rejected =
+            CompatibilityChecker::assess(evidence, CompatibilityPolicy::AllowDeclaredCompatible);
+        let permitted = CompatibilityChecker::assess(evidence, CompatibilityPolicy::AllowMigration);
 
         assert_eq!(rejected.status(), CompatibilityStatus::Incompatible);
-        assert_eq!(
-            permitted.status(),
-            CompatibilityStatus::RequiresMigration
-        );
+        assert_eq!(permitted.status(), CompatibilityStatus::RequiresMigration);
         assert_eq!(
             permitted.migration_dimensions(),
             vec![CompatibilityDimension::Version]
@@ -771,10 +731,7 @@ mod tests {
             CompatibilityFact::Equivalent,
         );
 
-        let report = CompatibilityChecker::assess(
-            evidence,
-            CompatibilityPolicy::AllowMigration,
-        );
+        let report = CompatibilityChecker::assess(evidence, CompatibilityPolicy::AllowMigration);
 
         assert_eq!(report.status(), CompatibilityStatus::Incompatible);
     }
@@ -822,8 +779,7 @@ mod tests {
             Some("10"),
         );
 
-        let evidence =
-            CompatibilityEvidence::from_endpoint_identity(&source, &destination);
+        let evidence = CompatibilityEvidence::from_endpoint_identity(&source, &destination);
 
         assert_eq!(evidence.version(), CompatibilityFact::Unknown);
     }

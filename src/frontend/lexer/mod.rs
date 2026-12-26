@@ -221,10 +221,7 @@ pub use config::{LexerConfig, LexerConfigBuilder, LexerLimits, ResourceLimit};
 pub use cursor::{Cursor, CursorPosition};
 
 /// Canonical lexical diagnostics.
-pub use diagnostics::{
-    Diagnostic,
-    DiagnosticSeverity,
-};
+pub use diagnostics::{Diagnostic, DiagnosticSeverity};
 
 /// Canonical token representation and channel.
 pub use token::{Token, TokenChannel};

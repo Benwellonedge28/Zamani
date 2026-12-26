@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -328,8 +327,7 @@ pub mod registry;
 // ============================================================================
 
 /// Stable architectural identity of the compiler extension subsystem.
-pub const EXTENSIONS_MODULE_NAME: &str =
-    "zamani.compiler.extensions";
+pub const EXTENSIONS_MODULE_NAME: &str = "zamani.compiler.extensions";
 
 /// Public composition API version.
 ///
@@ -358,15 +356,8 @@ pub const fn api_version() -> u16 {
 // No competing provider identity or version types are introduced.
 
 pub use self::provider::{
-    ContributionKind,
-    ExtensionPointId,
-    ExtensionProvider,
-    ProviderApiCompatibility,
-    ProviderDependency,
-    ProviderDescriptor,
-    ProviderError,
-    ProviderId,
-    ProviderVersion,
+    ContributionKind, ExtensionPointId, ExtensionProvider, ProviderApiCompatibility,
+    ProviderDependency, ProviderDescriptor, ProviderError, ProviderId, ProviderVersion,
     ProviderVersionRequirement,
 };
 
@@ -377,12 +368,7 @@ pub use self::provider::{
 // These are the existing provider registry types.
 // This module does not implement another registry.
 
-pub use self::registry::{
-    ProviderRegistry,
-    RegistryError,
-    RegisteredProvider,
-    RegistrySnapshot,
-};
+pub use self::registry::{ProviderRegistry, RegisteredProvider, RegistryError, RegistrySnapshot};
 
 // ============================================================================
 // 5. COMPOSITION CONTRACT TESTS
@@ -394,18 +380,12 @@ mod tests {
 
     #[test]
     fn extension_module_has_stable_identity() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.extensions",
-        );
+        assert_eq!(module_name(), "zamani.compiler.extensions",);
     }
 
     #[test]
     fn extension_composition_api_version_is_available() {
-        assert_eq!(
-            api_version(),
-            EXTENSIONS_API_VERSION,
-        );
+        assert_eq!(api_version(), EXTENSIONS_API_VERSION,);
 
         assert_ne!(api_version(), 0);
     }
@@ -439,8 +419,6 @@ mod tests {
     fn compiler_pass_registry_remains_a_separate_authority() {
         // Pass registration remains owned by the canonical ZUIR
         // pass registry and its compiler-facing integration.
-        let _ = std::any::type_name::<
-            crate::compiler::passes::registry::CompilerPassRegistry
-        >();
+        let _ = std::any::type_name::<crate::compiler::passes::registry::CompilerPassRegistry>();
     }
 }

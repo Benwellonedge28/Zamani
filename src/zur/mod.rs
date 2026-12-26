@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -512,28 +511,13 @@ pub mod testing;
 pub use config::RuntimeConfig;
 
 /// Runtime construction and instance management.
-pub use core::{
-    RuntimeBuilder,
-    RuntimeContext,
-    RuntimeInstance,
-    RuntimeLifecycle,
-    RuntimeState,
-};
+pub use core::{RuntimeBuilder, RuntimeContext, RuntimeInstance, RuntimeLifecycle, RuntimeState};
 
 /// Canonical operational errors and result types.
-pub use error::{
-    RuntimeError,
-    RuntimeErrorKind,
-    RuntimeResult,
-    ZurError,
-    ZurResult,
-};
+pub use error::{RuntimeError, RuntimeErrorKind, RuntimeResult, ZurError, ZurResult};
 
 /// Runtime operational policies.
-pub use policy::{
-    EffectiveRuntimePolicy,
-    RuntimePolicy,
-};
+pub use policy::{EffectiveRuntimePolicy, RuntimePolicy};
 
 // ============================================================================
 // ARCHITECTURAL INVARIANTS
@@ -619,11 +603,7 @@ mod tests {
 
         fn accepts_kind(_: RuntimeErrorKind) {}
 
-        let _ = (
-            accepts_error,
-            accepts_runtime_error,
-            accepts_kind,
-        );
+        let _ = (accepts_error, accepts_runtime_error, accepts_kind);
     }
 
     #[test]
@@ -635,58 +615,34 @@ mod tests {
 
     #[test]
     fn execution_modules_are_composed() {
-        fn accepts_session_module(
-            _: &execution::session::ExecutionSession,
-        ) {
-        }
+        fn accepts_session_module(_: &execution::session::ExecutionSession) {}
 
         let _ = accepts_session_module;
     }
 
     #[test]
     fn computational_domain_modules_are_composed() {
-        fn accepts_domain_registry(
-            _: &domains::registry::DomainProviderRegistry,
-        ) {
-        }
+        fn accepts_domain_registry(_: &domains::registry::DomainProviderRegistry) {}
 
         let _ = accepts_domain_registry;
     }
 
     #[test]
     fn hybrid_and_distributed_integrations_are_composed() {
-        fn accepts_hybrid_adapter(
-            _: &hybrid::HybridExecutionAdapter,
-        ) {
-        }
+        fn accepts_hybrid_adapter(_: &hybrid::HybridExecutionAdapter) {}
 
-        fn accepts_distributed_adapter(
-            _: &distributed::adapter::DistributedExecutionAdapter,
-        ) {
-        }
+        fn accepts_distributed_adapter(_: &distributed::adapter::DistributedExecutionAdapter) {}
 
-        let _ = (
-            accepts_hybrid_adapter,
-            accepts_distributed_adapter,
-        );
+        let _ = (accepts_hybrid_adapter, accepts_distributed_adapter);
     }
 
     #[test]
     fn optional_runtime_services_are_composed() {
-        fn accepts_memory_module(
-            _: &memory::MemoryAllocator,
-        ) {
-        }
+        fn accepts_memory_module(_: &memory::MemoryAllocator) {}
 
-        fn accepts_concurrency_module(
-            _: &concurrency::TaskExecutor,
-        ) {
-        }
+        fn accepts_concurrency_module(_: &concurrency::TaskExecutor) {}
 
-        fn accepts_resource_module(
-            _: &resources::ResourceLeaseManager,
-        ) {
-        }
+        fn accepts_resource_module(_: &resources::ResourceLeaseManager) {}
 
         let _ = (
             accepts_memory_module,

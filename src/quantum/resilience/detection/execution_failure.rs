@@ -262,28 +262,13 @@
 use core::fmt;
 
 use crate::quantum::resilience::detection::detector::{
-    DetectionClassification,
-    DetectionConfidence,
-    DetectionContext,
-    DetectionInput,
-    DetectionMetadata,
-    DetectionObservation,
-    DetectionOutput,
-    DetectionPayload,
-    DetectionSignal,
-    Detector,
-    DetectorIdentity,
-    ObservationFreshness,
-    ObservationPayload,
-    ObservationTrust,
+    DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
+    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionPayload, DetectionSignal,
+    Detector, DetectorIdentity, ObservationFreshness, ObservationPayload, ObservationTrust,
     SignalId,
 };
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 // ============================================================================
 // Schema
@@ -297,8 +282,7 @@ pub const EXECUTION_FAILURE_DETECTOR_SCHEMA_ID: &str =
 pub const EXECUTION_FAILURE_DETECTOR_SCHEMA_VERSION: u16 = 1;
 
 /// Stable implementation name.
-pub const EXECUTION_FAILURE_DETECTOR_NAME: &str =
-    "execution-failure-detector";
+pub const EXECUTION_FAILURE_DETECTOR_NAME: &str = "execution-failure-detector";
 
 /// Stable implementation version.
 ///
@@ -368,12 +352,9 @@ impl ExecutionFailureKind {
             | Self::Interruption
             | Self::ExecutionFailure
             | Self::Rejected
-            | Self::CommunicationFailure => {
-                DetectionClassification::ExecutionFailure
-            }
+            | Self::CommunicationFailure => DetectionClassification::ExecutionFailure,
 
-            Self::BackendUnavailable
-            | Self::ResourceUnavailable => {
+            Self::BackendUnavailable | Self::ResourceUnavailable => {
                 DetectionClassification::Unavailability
             }
         }
@@ -511,20 +492,14 @@ impl ExecutionFailureDetectorConfig {
 
     /// Enables or disables backend-unavailable detection.
     #[must_use]
-    pub const fn with_backend_unavailable_detection(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_backend_unavailable_detection(mut self, enabled: bool) -> Self {
         self.detect_backend_unavailable = enabled;
         self
     }
 
     /// Enables or disables resource-unavailable detection.
     #[must_use]
-    pub const fn with_resource_unavailable_detection(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_resource_unavailable_detection(mut self, enabled: bool) -> Self {
         self.detect_resource_unavailable = enabled;
         self
     }
@@ -538,20 +513,14 @@ impl ExecutionFailureDetectorConfig {
 
     /// Enables or disables communication-failure detection.
     #[must_use]
-    pub const fn with_communication_failure_detection(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_communication_failure_detection(mut self, enabled: bool) -> Self {
         self.detect_communication_failure = enabled;
         self
     }
 
     /// Enables or disables generic execution-failure detection.
     #[must_use]
-    pub const fn with_generic_failure_detection(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_generic_failure_detection(mut self, enabled: bool) -> Self {
         self.detect_generic_failure = enabled;
         self
     }
@@ -559,10 +528,7 @@ impl ExecutionFailureDetectorConfig {
     /// Enables or disables inconclusive signals for unrecognized textual
     /// observations.
     #[must_use]
-    pub const fn with_inconclusive_unknown_text(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_inconclusive_unknown_text(mut self, enabled: bool) -> Self {
         self.emit_inconclusive_for_unknown_text = enabled;
         self
     }
@@ -651,9 +617,7 @@ impl ExecutionFailureDetector {
     }
 
     /// Creates a detector from explicit configuration.
-    pub fn with_config(
-        config: ExecutionFailureDetectorConfig,
-    ) -> ResilienceResult<Self> {
+    pub fn with_config(config: ExecutionFailureDetectorConfig) -> ResilienceResult<Self> {
         let identity = DetectorIdentity::new(
             EXECUTION_FAILURE_DETECTOR_NAME,
             EXECUTION_FAILURE_DETECTOR_VERSION,
@@ -892,9 +856,8 @@ impl ExecutionFailureDetector {
         // relying on an unchecked conversion.
         let value = if hash == 0 { 1 } else { hash };
 
-        SignalId::from_u64(value).ok_or_else(|| {
-            ResilienceError::new(ResilienceErrorCode::RepresentationOverflow)
-        })
+        SignalId::from_u64(value)
+            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::RepresentationOverflow))
     }
 
     /// Creates a normalized signal for an observation.
@@ -925,15 +888,11 @@ impl ExecutionFailureDetector {
         context: &DetectionContext,
         observation: &DetectionObservation,
     ) -> bool {
-        if context.require_verified_observations()
-            && !observation.trust().is_verified()
-        {
+        if context.require_verified_observations() && !observation.trust().is_verified() {
             return false;
         }
 
-        if !context.allow_stale_observations()
-            && observation.freshness().is_stale()
-        {
+        if !context.allow_stale_observations() && observation.freshness().is_stale() {
             return false;
         }
 
@@ -983,10 +942,7 @@ impl Detector for ExecutionFailureDetector {
         &self.identity
     }
 
-    fn detect<'a, I>(
-        &mut self,
-        input: DetectionInput<'a, I>,
-    ) -> ResilienceResult<DetectionOutput>
+    fn detect<'a, I>(&mut self, input: DetectionInput<'a, I>) -> ResilienceResult<DetectionOutput>
     where
         I: Iterator<Item = &'a DetectionObservation>,
     {
@@ -1002,12 +958,9 @@ impl Detector for ExecutionFailureDetector {
         let mut signals = Vec::new();
 
         for observation in input.observations() {
-            observations_examined =
-                observations_examined.checked_add(1).ok_or_else(|| {
-                    ResilienceError::new(
-                        ResilienceErrorCode::ArithmeticOverflow,
-                    )
-                })?;
+            observations_examined = observations_examined
+                .checked_add(1)
+                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow))?;
 
             if !self.is_admissible(context, observation) {
                 continue;
@@ -1018,10 +971,7 @@ impl Detector for ExecutionFailureDetector {
 
                 None => {
                     if self.config.emit_inconclusive_for_unknown_text {
-                        signals.push(self.make_inconclusive_signal(
-                            observation,
-                            context,
-                        )?);
+                        signals.push(self.make_inconclusive_signal(observation, context)?);
                     }
 
                     continue;
@@ -1125,15 +1075,10 @@ mod tests {
 
     use core::num::NonZeroU64;
 
-    fn observation(
-        id: u64,
-        sequence: u64,
-        payload: ObservationPayload,
-    ) -> DetectionObservation {
+    fn observation(id: u64, sequence: u64, payload: ObservationPayload) -> DetectionObservation {
         DetectionObservation::new(
             ObservationId::from_u64(id).expect("test ID must be non-zero"),
-            DetectionSequence::from_u64(sequence)
-                .expect("test sequence must be non-zero"),
+            DetectionSequence::from_u64(sequence).expect("test sequence must be non-zero"),
             ObservationSource::Runtime,
             ObservationTrust::Verified,
             ObservationFreshness::Fresh,
@@ -1144,8 +1089,7 @@ mod tests {
 
     fn context(sequence: u64) -> DetectionContext {
         DetectionContext::new(
-            DetectionSequence::from_u64(sequence)
-                .expect("test sequence must be non-zero"),
+            DetectionSequence::from_u64(sequence).expect("test sequence must be non-zero"),
             false,
             true,
         )
@@ -1153,8 +1097,7 @@ mod tests {
 
     #[test]
     fn detects_timeout() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let item = observation(
             1,
@@ -1177,8 +1120,7 @@ mod tests {
 
     #[test]
     fn detects_backend_unavailability() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let item = observation(
             1,
@@ -1201,14 +1143,9 @@ mod tests {
 
     #[test]
     fn detects_cancellation() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
-        let item = observation(
-            1,
-            1,
-            ObservationPayload::Text("job CANCELLED".to_owned()),
-        );
+        let item = observation(1, 1, ObservationPayload::Text("job CANCELLED".to_owned()));
 
         let ctx = context(1);
 
@@ -1225,8 +1162,7 @@ mod tests {
 
     #[test]
     fn detects_communication_failure() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let item = observation(
             1,
@@ -1249,8 +1185,7 @@ mod tests {
 
     #[test]
     fn ignores_non_text_payloads_without_guessing() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let item = observation(1, 1, ObservationPayload::Boolean(true));
 
@@ -1265,8 +1200,7 @@ mod tests {
 
     #[test]
     fn ignores_unverified_observation_when_verification_required() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let item = DetectionObservation::new(
             ObservationId::from_u64(1).expect("valid ID"),
@@ -1293,8 +1227,7 @@ mod tests {
 
     #[test]
     fn allows_unverified_observation_when_policy_allows_it() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let item = DetectionObservation::new(
             ObservationId::from_u64(1).expect("valid ID"),
@@ -1321,8 +1254,7 @@ mod tests {
 
     #[test]
     fn ignores_stale_observation_by_default() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let item = DetectionObservation::new(
             ObservationId::from_u64(1).expect("valid ID"),
@@ -1349,8 +1281,7 @@ mod tests {
 
     #[test]
     fn accepts_stale_observation_when_explicitly_allowed() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let item = DetectionObservation::new(
             ObservationId::from_u64(1).expect("valid ID"),
@@ -1377,8 +1308,7 @@ mod tests {
 
     #[test]
     fn signal_id_is_deterministic() {
-        let detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let item = observation(
             42,
@@ -1409,8 +1339,7 @@ mod tests {
 
     #[test]
     fn different_observations_produce_different_expected_inputs() {
-        let detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let first = observation(
             1,
@@ -1447,8 +1376,7 @@ mod tests {
 
     #[test]
     fn precedence_prefers_timeout_over_generic_failure() {
-        let detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let normalized = "execution failed: deadline exceeded";
 
@@ -1460,8 +1388,7 @@ mod tests {
 
     #[test]
     fn precedence_prefers_backend_unavailability() {
-        let detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let normalized = "execution failed: backend unavailable";
 
@@ -1473,23 +1400,17 @@ mod tests {
 
     #[test]
     fn configurable_categories_can_be_disabled() {
-        let config = ExecutionFailureDetectorConfig::new()
-            .with_timeout_detection(false);
+        let config = ExecutionFailureDetectorConfig::new().with_timeout_detection(false);
 
         let detector =
-            ExecutionFailureDetector::with_config(config)
-                .expect("detector construction");
+            ExecutionFailureDetector::with_config(config).expect("detector construction");
 
-        assert_eq!(
-            detector.classify_text("execution timed out"),
-            None
-        );
+        assert_eq!(detector.classify_text("execution timed out"), None);
     }
 
     #[test]
     fn unknown_text_is_not_a_failure_by_default() {
-        let detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let detector = ExecutionFailureDetector::new().expect("detector construction");
 
         assert_eq!(
             detector.classify_text("provider returned diagnostic information"),
@@ -1499,19 +1420,15 @@ mod tests {
 
     #[test]
     fn inconclusive_unknown_text_is_optional() {
-        let config = ExecutionFailureDetectorConfig::new()
-            .with_inconclusive_unknown_text(true);
+        let config = ExecutionFailureDetectorConfig::new().with_inconclusive_unknown_text(true);
 
         let mut detector =
-            ExecutionFailureDetector::with_config(config)
-                .expect("detector construction");
+            ExecutionFailureDetector::with_config(config).expect("detector construction");
 
         let item = observation(
             1,
             1,
-            ObservationPayload::Text(
-                "provider returned diagnostic information".to_owned(),
-            ),
+            ObservationPayload::Text("provider returned diagnostic information".to_owned()),
         );
 
         let ctx = context(1);
@@ -1533,8 +1450,7 @@ mod tests {
 
     #[test]
     fn detector_is_stateless() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let item = observation(
             1,
@@ -1559,8 +1475,7 @@ mod tests {
 
     #[test]
     fn large_stream_is_processed_without_history_state() {
-        let mut detector =
-            ExecutionFailureDetector::new().expect("detector construction");
+        let mut detector = ExecutionFailureDetector::new().expect("detector construction");
 
         let ctx = context(1);
 
@@ -1568,9 +1483,7 @@ mod tests {
             observation(
                 id,
                 1,
-                ObservationPayload::Text(
-                    "execution failed".to_owned(),
-                ),
+                ObservationPayload::Text("execution failed".to_owned()),
             )
         });
 
@@ -1590,8 +1503,7 @@ mod tests {
 
     #[test]
     fn canonical_non_zero_constructor_is_supported() {
-        let value =
-            NonZeroU64::new(7).expect("literal seven is non-zero");
+        let value = NonZeroU64::new(7).expect("literal seven is non-zero");
 
         let id = SignalId::new(value);
 

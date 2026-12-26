@@ -535,10 +535,7 @@ mod tests {
 
     #[test]
     fn compiler_ir_api_version_is_available() {
-        assert_eq!(
-            api_version(),
-            COMPILER_IR_API_VERSION
-        );
+        assert_eq!(api_version(), COMPILER_IR_API_VERSION);
 
         assert_ne!(COMPILER_IR_API_VERSION, 0);
     }

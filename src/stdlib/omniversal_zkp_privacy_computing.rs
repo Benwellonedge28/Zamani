@@ -96,21 +96,39 @@ impl OzkppcEngine {
     }
 
     /// Homomorphic Addition: Enc(a) + Enc(b) = Enc(a + b)
-    pub fn he_add(&self, a: &HomomorphicCiphertext, b: &HomomorphicCiphertext) -> HomomorphicCiphertext {
+    pub fn he_add(
+        &self,
+        a: &HomomorphicCiphertext,
+        b: &HomomorphicCiphertext,
+    ) -> HomomorphicCiphertext {
         println!("[OZKPPC] Performing homomorphic addition...");
         HomomorphicCiphertext {
             scheme: a.scheme.clone(),
-            data: a.data.iter().zip(b.data.iter()).map(|(x, y)| x.wrapping_add(*y)).collect(),
+            data: a
+                .data
+                .iter()
+                .zip(b.data.iter())
+                .map(|(x, y)| x.wrapping_add(*y))
+                .collect(),
             noise_budget: a.noise_budget.saturating_sub(1),
         }
     }
 
     /// Homomorphic Multiplication: Enc(a) * Enc(b) = Enc(a * b)
-    pub fn he_mul(&self, a: &HomomorphicCiphertext, b: &HomomorphicCiphertext) -> HomomorphicCiphertext {
+    pub fn he_mul(
+        &self,
+        a: &HomomorphicCiphertext,
+        b: &HomomorphicCiphertext,
+    ) -> HomomorphicCiphertext {
         println!("[OZKPPC] Performing homomorphic multiplication...");
         HomomorphicCiphertext {
             scheme: a.scheme.clone(),
-            data: a.data.iter().zip(b.data.iter()).map(|(x, y)| x.wrapping_mul(*y)).collect(),
+            data: a
+                .data
+                .iter()
+                .zip(b.data.iter())
+                .map(|(x, y)| x.wrapping_mul(*y))
+                .collect(),
             noise_budget: a.noise_budget.saturating_sub(10), // Higher noise growth
         }
     }

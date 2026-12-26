@@ -352,23 +352,12 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::quantum::resilience::adaptation::adapter::{
-    AdaptationAdapter,
-    AdaptationCandidate,
-    AdaptationCapabilities,
-    AdaptationOperation,
-    AdaptationPhase,
-    AdaptationRequest,
-    AdaptationResult,
-    AdaptationStatus,
-    AdapterId,
+    AdaptationAdapter, AdaptationCandidate, AdaptationCapabilities, AdaptationOperation,
+    AdaptationPhase, AdaptationRequest, AdaptationResult, AdaptationStatus, AdapterId,
     AdapterVersion,
 };
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 use crate::quantum::resilience::planning::action::ActionKind;
 
@@ -377,16 +366,13 @@ use crate::quantum::resilience::planning::action::ActionKind;
 // ============================================================================
 
 /// Stable semantic identifier for the resilience rerouting adapter.
-pub const REROUTING_ADAPTER_ID: &str =
-    "zamani.quantum.resilience.rerouting";
+pub const REROUTING_ADAPTER_ID: &str = "zamani.quantum.resilience.rerouting";
 
 /// Semantic version of this adapter implementation.
-pub const REROUTING_ADAPTER_VERSION: AdapterVersion =
-    AdapterVersion::new(1, 0, 0);
+pub const REROUTING_ADAPTER_VERSION: AdapterVersion = AdapterVersion::new(1, 0, 0);
 
 /// Stable schema identifier for this adapter.
-pub const REROUTING_ADAPTER_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.adaptation.rerouting";
+pub const REROUTING_ADAPTER_SCHEMA_ID: &str = "zamani.quantum.resilience.adaptation.rerouting";
 
 /// Schema version for this adapter contract.
 pub const REROUTING_ADAPTER_SCHEMA_VERSION: u16 = 1;
@@ -432,9 +418,7 @@ impl RoutingCandidateId {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidIdentifier,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
         }
 
         Ok(Self(value))
@@ -503,19 +487,13 @@ pub trait ReroutingService: Send + Sync + fmt::Debug {
     ///
     /// This should verify all routing-specific preconditions that can be
     /// checked without creating a candidate.
-    fn preflight(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()>;
+    fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()>;
 
     /// Prepare a rerouting candidate without committing it.
     ///
     /// The returned candidate identity MUST identify an immutable routing
     /// artifact that can later be passed to `commit`.
-    fn prepare(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<RoutingCandidateId>;
+    fn prepare(&self, request: &AdaptationRequest) -> ResilienceResult<RoutingCandidateId>;
 
     /// Commit a previously prepared routing candidate.
     ///
@@ -628,21 +606,14 @@ where
     }
 
     /// Validates that a request is specifically a rerouting request.
-    fn validate_reroute_request(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()> {
+    fn validate_reroute_request(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         request.validate()?;
 
         if request.action_kind() != ActionKind::Reroute {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
-        if request.deterministic_required()
-            && !self.router.deterministic()
-        {
+        if request.deterministic_required() && !self.router.deterministic() {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::CompatibilityFailure,
             ));
@@ -659,26 +630,18 @@ where
         candidate: &AdaptationCandidate,
     ) -> ResilienceResult<RoutingCandidateId> {
         if candidate.adapter() != &self.id {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
         if candidate.action() != ActionKind::Reroute {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
         if candidate.generation() != request.generation() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::PlanStale,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::PlanStale));
         }
 
-        if candidate.semantic_revision()
-            != request.semantic_revision()
-        {
+        if candidate.semantic_revision() != request.semantic_revision() {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::SemanticAdaptationViolation,
             ));
@@ -704,27 +667,21 @@ where
     }
 
     /// Performs preparation through the routing service.
-    fn prepare_reroute(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<AdaptationResult> {
+    fn prepare_reroute(&self, request: &AdaptationRequest) -> ResilienceResult<AdaptationResult> {
         self.validate_reroute_request(request)?;
 
         let candidate_id = self.router.prepare(request)?;
 
-        let candidate =
-            self.make_candidate(request, candidate_id)?;
+        let candidate = self.make_candidate(request, candidate_id)?;
 
-        Ok(
-            AdaptationResult::new(
-                self.id.clone(),
-                ActionKind::Reroute,
-                AdaptationStatus::Prepared,
-                request.generation().clone(),
-                request.semantic_revision().clone(),
-            )
-            .with_candidate(candidate),
+        Ok(AdaptationResult::new(
+            self.id.clone(),
+            ActionKind::Reroute,
+            AdaptationStatus::Prepared,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
         )
+        .with_candidate(candidate))
     }
 
     /// Commits a previously prepared routing candidate.
@@ -735,35 +692,29 @@ where
     ) -> ResilienceResult<AdaptationResult> {
         self.validate_reroute_request(request)?;
 
-        let routing_candidate =
-            self.validate_candidate(request, candidate)?;
+        let routing_candidate = self.validate_candidate(request, candidate)?;
 
-        let committed =
-            self.router.commit(request, &routing_candidate)?;
+        let committed = self.router.commit(request, &routing_candidate)?;
 
         if !committed {
-            return Ok(
-                AdaptationResult::new(
-                    self.id.clone(),
-                    ActionKind::Reroute,
-                    AdaptationStatus::Rejected,
-                    request.generation().clone(),
-                    request.semantic_revision().clone(),
-                )
-                .with_candidate(candidate.clone()),
-            );
-        }
-
-        Ok(
-            AdaptationResult::new(
+            return Ok(AdaptationResult::new(
                 self.id.clone(),
                 ActionKind::Reroute,
-                AdaptationStatus::CommittedPendingVerification,
+                AdaptationStatus::Rejected,
                 request.generation().clone(),
                 request.semantic_revision().clone(),
             )
-            .with_candidate(candidate.clone()),
+            .with_candidate(candidate.clone()));
+        }
+
+        Ok(AdaptationResult::new(
+            self.id.clone(),
+            ActionKind::Reroute,
+            AdaptationStatus::CommittedPendingVerification,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
         )
+        .with_candidate(candidate.clone()))
     }
 
     /// Performs adapter-local verification.
@@ -774,35 +725,29 @@ where
     ) -> ResilienceResult<AdaptationResult> {
         self.validate_reroute_request(request)?;
 
-        let routing_candidate =
-            self.validate_candidate(request, candidate)?;
+        let routing_candidate = self.validate_candidate(request, candidate)?;
 
-        let verified =
-            self.router.verify(request, &routing_candidate)?;
+        let verified = self.router.verify(request, &routing_candidate)?;
 
         if !verified {
-            return Ok(
-                AdaptationResult::new(
-                    self.id.clone(),
-                    ActionKind::Reroute,
-                    AdaptationStatus::Rejected,
-                    request.generation().clone(),
-                    request.semantic_revision().clone(),
-                )
-                .with_candidate(candidate.clone()),
-            );
-        }
-
-        Ok(
-            AdaptationResult::new(
+            return Ok(AdaptationResult::new(
                 self.id.clone(),
                 ActionKind::Reroute,
-                AdaptationStatus::Committed,
+                AdaptationStatus::Rejected,
                 request.generation().clone(),
                 request.semantic_revision().clone(),
             )
-            .with_candidate(candidate.clone()),
+            .with_candidate(candidate.clone()));
+        }
+
+        Ok(AdaptationResult::new(
+            self.id.clone(),
+            ActionKind::Reroute,
+            AdaptationStatus::Committed,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
         )
+        .with_candidate(candidate.clone()))
     }
 }
 
@@ -824,9 +769,9 @@ where
 
     fn capabilities(&self) -> AdaptationCapabilities {
         AdaptationCapabilities::new(
-            true,  // prepare
-            true,  // commit
-            true,  // preflight
+            true, // prepare
+            true, // commit
+            true, // preflight
             self.router.deterministic(),
             true,  // scoped
             true,  // partial preservation is delegated to routing
@@ -838,10 +783,7 @@ where
         &SUPPORTED_ACTIONS
     }
 
-    fn preflight(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()> {
+    fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         self.validate_reroute_request(request)?;
 
         self.router.preflight(request)
@@ -856,28 +798,20 @@ where
             AdaptationOperation::Preflight => {
                 self.preflight(request)?;
 
-                Ok(
-                    AdaptationResult::new(
-                        self.id.clone(),
-                        ActionKind::Reroute,
-                        AdaptationStatus::Prepared,
-                        request.generation().clone(),
-                        request.semantic_revision().clone(),
-                    ),
-                )
+                Ok(AdaptationResult::new(
+                    self.id.clone(),
+                    ActionKind::Reroute,
+                    AdaptationStatus::Prepared,
+                    request.generation().clone(),
+                    request.semantic_revision().clone(),
+                ))
             }
 
-            AdaptationOperation::Prepare => {
-                self.prepare_reroute(request)
-            }
+            AdaptationOperation::Prepare => self.prepare_reroute(request),
 
-            AdaptationOperation::Commit { candidate } => {
-                self.commit_reroute(request, candidate)
-            }
+            AdaptationOperation::Commit { candidate } => self.commit_reroute(request, candidate),
 
-            AdaptationOperation::Verify { candidate } => {
-                self.verify_reroute(request, candidate)
-            }
+            AdaptationOperation::Verify { candidate } => self.verify_reroute(request, candidate),
         }
     }
 }
@@ -890,8 +824,7 @@ where
 ///
 /// This is useful when the resilience registry stores the adapter as a
 /// type-erased `AdaptationAdapterHandle`.
-pub type ReroutingAdapterHandle<R> =
-    Arc<ReroutingAdapter<R>>;
+pub type ReroutingAdapterHandle<R> = Arc<ReroutingAdapter<R>>;
 
 // ============================================================================
 // Tests
@@ -902,17 +835,12 @@ mod tests {
     use super::*;
 
     use crate::quantum::resilience::adaptation::adapter::{
-        AdaptationCandidate,
-        AdaptationOperation,
-        AdaptationRequest,
-        ExecutionGeneration,
+        AdaptationCandidate, AdaptationOperation, AdaptationRequest, ExecutionGeneration,
         SemanticRevision,
     };
 
     use crate::quantum::resilience::planning::action::{
-        ActionPayload,
-        ActionScope,
-        RecoveryAction,
+        ActionPayload, ActionScope, RecoveryAction,
     };
 
     /// Deterministic in-memory routing service used only for contract tests.
@@ -922,23 +850,15 @@ mod tests {
     struct TestRoutingService;
 
     impl ReroutingService for TestRoutingService {
-        fn preflight(
-            &self,
-            request: &AdaptationRequest,
-        ) -> ResilienceResult<()> {
+        fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
             if request.action_kind() != ActionKind::Reroute {
-                return Err(ResilienceError::new(
-                    ResilienceErrorCode::InvalidArgument,
-                ));
+                return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
             }
 
             Ok(())
         }
 
-        fn prepare(
-            &self,
-            _request: &AdaptationRequest,
-        ) -> ResilienceResult<RoutingCandidateId> {
+        fn prepare(&self, _request: &AdaptationRequest) -> ResilienceResult<RoutingCandidateId> {
             RoutingCandidateId::new("test-routing-candidate")
         }
 
@@ -973,54 +893,39 @@ mod tests {
 
         AdaptationRequest::new(
             action,
-            ExecutionGeneration::new("generation-1")
-                .expect("test generation must be valid"),
-            SemanticRevision::new("semantic-1")
-                .expect("test semantic revision must be valid"),
+            ExecutionGeneration::new("generation-1").expect("test generation must be valid"),
+            SemanticRevision::new("semantic-1").expect("test semantic revision must be valid"),
         )
     }
 
     #[test]
     fn adapter_supports_only_reroute() {
-        let adapter =
-            ReroutingAdapter::from_router(TestRoutingService)
-                .expect("adapter construction must succeed");
+        let adapter = ReroutingAdapter::from_router(TestRoutingService)
+            .expect("adapter construction must succeed");
 
-        assert_eq!(
-            adapter.supported_actions(),
-            &[ActionKind::Reroute]
-        );
+        assert_eq!(adapter.supported_actions(), &[ActionKind::Reroute]);
     }
 
     #[test]
     fn preflight_delegates_to_routing_service() {
-        let adapter =
-            ReroutingAdapter::from_router(TestRoutingService)
-                .expect("adapter construction must succeed");
+        let adapter = ReroutingAdapter::from_router(TestRoutingService)
+            .expect("adapter construction must succeed");
 
         let request = reroute_request();
 
-        adapter
-            .preflight(&request)
-            .expect("preflight must succeed");
+        adapter.preflight(&request).expect("preflight must succeed");
     }
 
     #[test]
     fn prepare_is_not_commit() {
-        let adapter =
-            ReroutingAdapter::from_router(TestRoutingService)
-                .expect("adapter construction must succeed");
+        let adapter = ReroutingAdapter::from_router(TestRoutingService)
+            .expect("adapter construction must succeed");
 
         let request = reroute_request();
 
-        let result = adapter
-            .prepare(&request)
-            .expect("prepare must succeed");
+        let result = adapter.prepare(&request).expect("prepare must succeed");
 
-        assert_eq!(
-            result.status(),
-            AdaptationStatus::Prepared
-        );
+        assert_eq!(result.status(), AdaptationStatus::Prepared);
 
         assert!(result.candidate().is_some());
         assert!(!result.status().changed_state());
@@ -1028,9 +933,8 @@ mod tests {
 
     #[test]
     fn commit_requires_matching_generation() {
-        let adapter =
-            ReroutingAdapter::from_router(TestRoutingService)
-                .expect("adapter construction must succeed");
+        let adapter = ReroutingAdapter::from_router(TestRoutingService)
+            .expect("adapter construction must succeed");
 
         let request = reroute_request();
 
@@ -1048,32 +952,22 @@ mod tests {
                     scope: ActionScope::Execution,
                 },
             ),
-            ExecutionGeneration::new("generation-2")
-                .expect("test generation must be valid"),
-            SemanticRevision::new("semantic-1")
-                .expect("test semantic revision must be valid"),
+            ExecutionGeneration::new("generation-2").expect("test generation must be valid"),
+            SemanticRevision::new("semantic-1").expect("test semantic revision must be valid"),
         );
 
-        let result = adapter.commit(
-            &stale_request,
-            candidate,
-        );
+        let result = adapter.commit(&stale_request, candidate);
 
         assert_eq!(
-            result.expect_err(
-                "stale candidate must be rejected"
-            ),
-            ResilienceError::new(
-                ResilienceErrorCode::PlanStale,
-            )
+            result.expect_err("stale candidate must be rejected"),
+            ResilienceError::new(ResilienceErrorCode::PlanStale,)
         );
     }
 
     #[test]
     fn commit_requires_matching_semantic_revision() {
-        let adapter =
-            ReroutingAdapter::from_router(TestRoutingService)
-                .expect("adapter construction must succeed");
+        let adapter = ReroutingAdapter::from_router(TestRoutingService)
+            .expect("adapter construction must succeed");
 
         let request = reroute_request();
 
@@ -1091,32 +985,22 @@ mod tests {
                     scope: ActionScope::Execution,
                 },
             ),
-            ExecutionGeneration::new("generation-1")
-                .expect("test generation must be valid"),
-            SemanticRevision::new("semantic-2")
-                .expect("test semantic revision must be valid"),
+            ExecutionGeneration::new("generation-1").expect("test generation must be valid"),
+            SemanticRevision::new("semantic-2").expect("test semantic revision must be valid"),
         );
 
-        let result = adapter.commit(
-            &changed_request,
-            candidate,
-        );
+        let result = adapter.commit(&changed_request, candidate);
 
         assert_eq!(
-            result.expect_err(
-                "semantic revision mismatch must be rejected"
-            ),
-            ResilienceError::new(
-                ResilienceErrorCode::SemanticAdaptationViolation,
-            )
+            result.expect_err("semantic revision mismatch must be rejected"),
+            ResilienceError::new(ResilienceErrorCode::SemanticAdaptationViolation,)
         );
     }
 
     #[test]
     fn commit_returns_pending_verification() {
-        let adapter =
-            ReroutingAdapter::from_router(TestRoutingService)
-                .expect("adapter construction must succeed");
+        let adapter = ReroutingAdapter::from_router(TestRoutingService)
+            .expect("adapter construction must succeed");
 
         let request = reroute_request();
 
@@ -1142,9 +1026,8 @@ mod tests {
 
     #[test]
     fn verify_completes_successfully() {
-        let adapter =
-            ReroutingAdapter::from_router(TestRoutingService)
-                .expect("adapter construction must succeed");
+        let adapter = ReroutingAdapter::from_router(TestRoutingService)
+            .expect("adapter construction must succeed");
 
         let request = reroute_request();
 
@@ -1163,23 +1046,18 @@ mod tests {
             .verify(&request, candidate)
             .expect("verification must succeed");
 
-        assert_eq!(
-            result.status(),
-            AdaptationStatus::Committed
-        );
+        assert_eq!(result.status(), AdaptationStatus::Committed);
     }
 
     #[test]
     fn foreign_candidate_is_rejected() {
-        let adapter =
-            ReroutingAdapter::from_router(TestRoutingService)
-                .expect("adapter construction must succeed");
+        let adapter = ReroutingAdapter::from_router(TestRoutingService)
+            .expect("adapter construction must succeed");
 
         let request = reroute_request();
 
         let foreign_adapter =
-            AdapterId::new("another.adapter")
-                .expect("test adapter id must be valid");
+            AdapterId::new("another.adapter").expect("test adapter id must be valid");
 
         let candidate = AdaptationCandidate::new(
             foreign_adapter,
@@ -1190,18 +1068,11 @@ mod tests {
         )
         .expect("candidate must be constructible");
 
-        let result = adapter.commit(
-            &request,
-            candidate,
-        );
+        let result = adapter.commit(&request, candidate);
 
         assert_eq!(
-            result.expect_err(
-                "foreign candidate must be rejected"
-            ),
-            ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            )
+            result.expect_err("foreign candidate must be rejected"),
+            ResilienceError::new(ResilienceErrorCode::InvalidArgument,)
         );
     }
 
@@ -1211,10 +1082,7 @@ mod tests {
         struct NonDeterministicRouter;
 
         impl ReroutingService for NonDeterministicRouter {
-            fn preflight(
-                &self,
-                _request: &AdaptationRequest,
-            ) -> ResilienceResult<()> {
+            fn preflight(&self, _request: &AdaptationRequest) -> ResilienceResult<()> {
                 Ok(())
             }
 
@@ -1246,21 +1114,16 @@ mod tests {
             }
         }
 
-        let adapter =
-            ReroutingAdapter::from_router(NonDeterministicRouter)
-                .expect("adapter construction must succeed");
+        let adapter = ReroutingAdapter::from_router(NonDeterministicRouter)
+            .expect("adapter construction must succeed");
 
         let request = reroute_request();
 
         assert_eq!(
             adapter
                 .preflight(&request)
-                .expect_err(
-                    "deterministic request must reject nondeterministic router"
-                ),
-            ResilienceError::new(
-                ResilienceErrorCode::CompatibilityFailure,
-            )
+                .expect_err("deterministic request must reject nondeterministic router"),
+            ResilienceError::new(ResilienceErrorCode::CompatibilityFailure,)
         );
     }
 }

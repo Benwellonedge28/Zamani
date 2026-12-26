@@ -87,11 +87,7 @@ use crate::quantum::ir::gate::Gate;
 use crate::quantum::ir::qubits::QubitId;
 use crate::quantum::ir::QuantumCircuit;
 
-use super::limits::{
-    OptimizationLimits,
-    OptimizationLimitsError,
-    OptimizationResource,
-};
+use super::limits::{OptimizationLimits, OptimizationLimitsError, OptimizationResource};
 
 // ============================================================================
 // IDs
@@ -293,30 +289,18 @@ impl fmt::Display for CircuitViewError {
             }
 
             Self::ConflictingEdits { first, second } => {
-                write!(
-                    formatter,
-                    "edits for {first} and {second} conflict"
-                )
+                write!(formatter, "edits for {first} and {second} conflict")
             }
 
             Self::DeletedOperation { operation } => {
-                write!(
-                    formatter,
-                    "{operation} was deleted by an earlier edit"
-                )
+                write!(formatter, "{operation} was deleted by an earlier edit")
             }
 
             Self::InvalidInsertionPoint { index, len } => {
-                write!(
-                    formatter,
-                    "insertion point {index} is outside 0..={len}"
-                )
+                write!(formatter, "insertion point {index} is outside 0..={len}")
             }
 
-            Self::CircuitOperationLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CircuitOperationLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "optimizer circuit-operation limit exceeded: \
@@ -324,10 +308,7 @@ impl fmt::Display for CircuitViewError {
                 )
             }
 
-            Self::CircuitQubitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CircuitQubitLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "optimizer circuit-qubit limit exceeded: \
@@ -350,17 +331,11 @@ impl fmt::Display for CircuitViewError {
             }
 
             Self::InvalidInputCircuit { message } => {
-                write!(
-                    formatter,
-                    "input circuit is invalid: {message}"
-                )
+                write!(formatter, "input circuit is invalid: {message}")
             }
 
             Self::InvalidOperation { message } => {
-                write!(
-                    formatter,
-                    "invalid optimizer operation: {message}"
-                )
+                write!(formatter, "invalid optimizer operation: {message}")
             }
 
             Self::Limits(error) => {
@@ -421,14 +396,8 @@ pub struct OperationSlice<'a> {
 }
 
 impl<'a> OperationSlice<'a> {
-    fn new(
-        operations: &'a [Gate],
-        start: usize,
-    ) -> Self {
-        Self {
-            operations,
-            start,
-        }
+    fn new(operations: &'a [Gate], start: usize) -> Self {
+        Self { operations, start }
     }
 
     /// Number of operations in the slice.
@@ -445,10 +414,7 @@ impl<'a> OperationSlice<'a> {
 
     /// Returns an operation by slice-relative index.
     #[must_use]
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> Option<OperationRef<'a>> {
+    pub fn get(&self, index: usize) -> Option<OperationRef<'a>> {
         self.operations.get(index).map(|gate| OperationRef {
             id: OperationId::new(self.start + index),
             index: self.start + index,
@@ -463,9 +429,7 @@ impl<'a> OperationSlice<'a> {
     }
 
     /// Returns an iterator over operation references.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = OperationRef<'a>> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = OperationRef<'a>> + '_ {
         self.operations
             .iter()
             .enumerate()
@@ -479,16 +443,13 @@ impl<'a> OperationSlice<'a> {
 
 impl<'a> IntoIterator for OperationSlice<'a> {
     type Item = OperationRef<'a>;
-    type IntoIter =
-        std::iter::Map<
-            std::iter::Enumerate<std::slice::Iter<'a, Gate>>,
-            fn((usize, &'a Gate)) -> OperationRef<'a>,
-        >;
+    type IntoIter = std::iter::Map<
+        std::iter::Enumerate<std::slice::Iter<'a, Gate>>,
+        fn((usize, &'a Gate)) -> OperationRef<'a>,
+    >;
 
     fn into_iter(self) -> Self::IntoIter {
-        fn map_operation<'a>(
-            item: (usize, &'a Gate),
-        ) -> OperationRef<'a> {
+        fn map_operation<'a>(item: (usize, &'a Gate)) -> OperationRef<'a> {
             OperationRef {
                 id: OperationId::new(item.0),
                 index: item.0,
@@ -496,10 +457,7 @@ impl<'a> IntoIterator for OperationSlice<'a> {
             }
         }
 
-        self.operations
-            .iter()
-            .enumerate()
-            .map(map_operation)
+        self.operations.iter().enumerate().map(map_operation)
     }
 }
 
@@ -522,9 +480,7 @@ impl<'a> CircuitView<'a> {
     /// Creates a view over a canonical circuit.
     ///
     /// The canonical circuit is validated before the view is returned.
-    pub fn new(
-        circuit: &'a QuantumCircuit,
-    ) -> Result<Self, CircuitViewError> {
+    pub fn new(circuit: &'a QuantumCircuit) -> Result<Self, CircuitViewError> {
         circuit
             .validate()
             .map_err(|error| CircuitViewError::InvalidInputCircuit {
@@ -549,9 +505,7 @@ impl<'a> CircuitView<'a> {
     /// This method exists to prevent repeated O(n) validation in pipelines that
     /// have already established the invariant.
     #[must_use]
-    pub const fn from_validated(
-        circuit: &'a QuantumCircuit,
-    ) -> Self {
+    pub const fn from_validated(circuit: &'a QuantumCircuit) -> Self {
         Self {
             circuit,
             operations: circuit.operations(),
@@ -589,10 +543,7 @@ impl<'a> CircuitView<'a> {
     }
 
     /// Returns an operation by index.
-    pub fn operation(
-        &self,
-        index: usize,
-    ) -> Result<OperationRef<'a>, CircuitViewError> {
+    pub fn operation(&self, index: usize) -> Result<OperationRef<'a>, CircuitViewError> {
         self.operations
             .get(index)
             .map(|gate| OperationRef {
@@ -607,21 +558,13 @@ impl<'a> CircuitView<'a> {
     }
 
     /// Returns an operation by invocation-local ID.
-    pub fn operation_by_id(
-        &self,
-        id: OperationId,
-    ) -> Result<OperationRef<'a>, CircuitViewError> {
+    pub fn operation_by_id(&self, id: OperationId) -> Result<OperationRef<'a>, CircuitViewError> {
         self.operation(id.index())
     }
 
     /// Returns an immutable operation slice.
-    pub fn slice(
-        &self,
-        range: Range<usize>,
-    ) -> Result<OperationSlice<'a>, CircuitViewError> {
-        if range.start > range.end
-            || range.end > self.operations.len()
-        {
+    pub fn slice(&self, range: Range<usize>) -> Result<OperationSlice<'a>, CircuitViewError> {
+        if range.start > range.end || range.end > self.operations.len() {
             return Err(CircuitViewError::InvalidRange {
                 start: range.start,
                 end: range.end,
@@ -629,10 +572,7 @@ impl<'a> CircuitView<'a> {
             });
         }
 
-        Ok(OperationSlice::new(
-            &self.operations[range],
-            range.start,
-        ))
+        Ok(OperationSlice::new(&self.operations[range], range.start))
     }
 
     /// Returns all canonical operations.
@@ -654,24 +594,20 @@ impl<'a> CircuitView<'a> {
     /// Returns the last operation, if any.
     #[must_use]
     pub fn last(&self) -> Option<OperationRef<'a>> {
-        self.operations
-            .last()
-            .map(|gate| {
-                let index = self.operations.len() - 1;
+        self.operations.last().map(|gate| {
+            let index = self.operations.len() - 1;
 
-                OperationRef {
-                    id: OperationId::new(index),
-                    index,
-                    gate,
-                }
-            })
+            OperationRef {
+                id: OperationId::new(index),
+                index,
+                gate,
+            }
+        })
     }
 
     /// Returns the operation ID range.
     #[must_use]
-    pub fn operation_ids(
-        &self,
-    ) -> impl Iterator<Item = OperationId> + '_ {
+    pub fn operation_ids(&self) -> impl Iterator<Item = OperationId> + '_ {
         (0..self.operations.len()).map(OperationId::new)
     }
 
@@ -701,7 +637,8 @@ impl<'a> CircuitView<'a> {
         operation: OperationId,
         qubit: QubitId,
     ) -> Result<bool, CircuitViewError> {
-        Ok(self.operation_by_id(operation)?
+        Ok(self
+            .operation_by_id(operation)?
             .gate()
             .qubits()
             .contains(&qubit))
@@ -761,9 +698,7 @@ impl<'a> CircuitCursor<'a> {
     }
 
     /// Returns the current operation without advancing.
-    pub fn current(
-        &self,
-    ) -> Result<Option<OperationRef<'a>>, CircuitViewError> {
+    pub fn current(&self) -> Result<Option<OperationRef<'a>>, CircuitViewError> {
         if self.is_finished() {
             return Ok(None);
         }
@@ -772,9 +707,7 @@ impl<'a> CircuitCursor<'a> {
     }
 
     /// Advances the cursor by one operation.
-    pub fn advance(
-        &mut self,
-    ) -> Result<Option<OperationRef<'a>>, CircuitViewError> {
+    pub fn advance(&mut self) -> Result<Option<OperationRef<'a>>, CircuitViewError> {
         if self.is_finished() {
             return Ok(None);
         }
@@ -786,10 +719,7 @@ impl<'a> CircuitCursor<'a> {
     }
 
     /// Moves the cursor to a specific operation.
-    pub fn seek(
-        &mut self,
-        position: usize,
-    ) -> Result<(), CircuitViewError> {
+    pub fn seek(&mut self, position: usize) -> Result<(), CircuitViewError> {
         if position > self.view.len() {
             return Err(CircuitViewError::OperationOutOfRange {
                 index: position,
@@ -803,9 +733,7 @@ impl<'a> CircuitCursor<'a> {
     }
 
     /// Returns the next operation without changing the cursor.
-    pub fn peek(
-        &self,
-    ) -> Result<Option<OperationRef<'a>>, CircuitViewError> {
+    pub fn peek(&self) -> Result<Option<OperationRef<'a>>, CircuitViewError> {
         self.current()
     }
 }
@@ -830,11 +758,7 @@ pub struct CircuitSnapshot {
 
 impl CircuitSnapshot {
     /// Creates a snapshot from validated canonical components.
-    pub fn new(
-        num_qubits: usize,
-        num_classical_bits: usize,
-        operations: Vec<Gate>,
-    ) -> Self {
+    pub fn new(num_qubits: usize, num_classical_bits: usize, operations: Vec<Gate>) -> Self {
         Self {
             num_qubits,
             num_classical_bits,
@@ -947,8 +871,7 @@ impl CircuitEdit {
             | Self::Replace { operation, .. }
             | Self::ReplaceWith { operation, .. } => *operation,
 
-            Self::InsertBefore { anchor, .. }
-            | Self::InsertAfter { anchor, .. } => *anchor,
+            Self::InsertBefore { anchor, .. } | Self::InsertAfter { anchor, .. } => *anchor,
         }
     }
 
@@ -966,12 +889,9 @@ impl CircuitEdit {
 
     fn removed_count(&self) -> usize {
         match self {
-            Self::Remove { .. }
-            | Self::Replace { .. }
-            | Self::ReplaceWith { .. } => 1,
+            Self::Remove { .. } | Self::Replace { .. } | Self::ReplaceWith { .. } => 1,
 
-            Self::InsertBefore { .. }
-            | Self::InsertAfter { .. } => 0,
+            Self::InsertBefore { .. } | Self::InsertAfter { .. } => 0,
         }
     }
 
@@ -1059,10 +979,7 @@ impl<'a> CircuitEditPlan<'a> {
     /// Adds an edit to the transaction.
     ///
     /// No mutation occurs.
-    pub fn push(
-        &mut self,
-        edit: CircuitEdit,
-    ) -> Result<(), CircuitViewError> {
+    pub fn push(&mut self, edit: CircuitEdit) -> Result<(), CircuitViewError> {
         self.validate_edit(&edit)?;
 
         self.edits.push(edit);
@@ -1071,10 +988,7 @@ impl<'a> CircuitEditPlan<'a> {
     }
 
     /// Removes an operation.
-    pub fn remove(
-        &mut self,
-        operation: OperationId,
-    ) -> Result<(), CircuitViewError> {
+    pub fn remove(&mut self, operation: OperationId) -> Result<(), CircuitViewError> {
         self.push(CircuitEdit::Remove { operation })
     }
 
@@ -1108,10 +1022,7 @@ impl<'a> CircuitEditPlan<'a> {
         anchor: OperationId,
         operations: Vec<Gate>,
     ) -> Result<(), CircuitViewError> {
-        self.push(CircuitEdit::InsertBefore {
-            anchor,
-            operations,
-        })
+        self.push(CircuitEdit::InsertBefore { anchor, operations })
     }
 
     /// Inserts operations after an existing operation.
@@ -1120,16 +1031,10 @@ impl<'a> CircuitEditPlan<'a> {
         anchor: OperationId,
         operations: Vec<Gate>,
     ) -> Result<(), CircuitViewError> {
-        self.push(CircuitEdit::InsertAfter {
-            anchor,
-            operations,
-        })
+        self.push(CircuitEdit::InsertAfter { anchor, operations })
     }
 
-    fn validate_edit(
-        &self,
-        edit: &CircuitEdit,
-    ) -> Result<(), CircuitViewError> {
+    fn validate_edit(&self, edit: &CircuitEdit) -> Result<(), CircuitViewError> {
         let operation = edit.primary_operation();
 
         self.view.operation_by_id(operation)?;
@@ -1137,31 +1042,23 @@ impl<'a> CircuitEditPlan<'a> {
         let (operations, qubits, classical_bits) = match edit {
             CircuitEdit::Remove { .. } => (0usize, 0usize, 0usize),
 
-            CircuitEdit::Replace {
-                replacement,
-                ..
-            } => {
+            CircuitEdit::Replace { replacement, .. } => {
                 CircuitEdit::validate_gate(
                     replacement,
                     self.view.num_qubits(),
                     self.view.num_classical_bits(),
                 )?;
 
-                (1, replacement.qubits().len(), replacement.classical_target().map_or(0, |_| 1))
+                (
+                    1,
+                    replacement.qubits().len(),
+                    replacement.classical_target().map_or(0, |_| 1),
+                )
             }
 
-            CircuitEdit::InsertBefore {
-                operations,
-                ..
-            }
-            | CircuitEdit::InsertAfter {
-                operations,
-                ..
-            }
-            | CircuitEdit::ReplaceWith {
-                operations,
-                ..
-            } => {
+            CircuitEdit::InsertBefore { operations, .. }
+            | CircuitEdit::InsertAfter { operations, .. }
+            | CircuitEdit::ReplaceWith { operations, .. } => {
                 for gate in operations {
                     CircuitEdit::validate_gate(
                         gate,
@@ -1173,17 +1070,10 @@ impl<'a> CircuitEditPlan<'a> {
                 let qubits = operations
                     .iter()
                     .map(|gate| gate.qubits().len())
-                    .try_fold(
-                        0usize,
-                        |accumulator, count| {
-                            accumulator.checked_add(count)
-                        },
-                    )
-                    .ok_or(
-                        CircuitViewError::ArithmeticOverflow {
-                            calculation: "edit qubit references",
-                        },
-                    )?;
+                    .try_fold(0usize, |accumulator, count| accumulator.checked_add(count))
+                    .ok_or(CircuitViewError::ArithmeticOverflow {
+                        calculation: "edit qubit references",
+                    })?;
 
                 let classical_bits = operations
                     .iter()
@@ -1198,11 +1088,11 @@ impl<'a> CircuitEditPlan<'a> {
 
         let mut resulting_operations = current;
 
-        resulting_operations = resulting_operations
-            .checked_add(operations)
-            .ok_or(CircuitViewError::ArithmeticOverflow {
+        resulting_operations = resulting_operations.checked_add(operations).ok_or(
+            CircuitViewError::ArithmeticOverflow {
                 calculation: "resulting operation count",
-            })?;
+            },
+        )?;
 
         resulting_operations = resulting_operations
             .checked_sub(edit.removed_count())
@@ -1223,10 +1113,7 @@ impl<'a> CircuitEditPlan<'a> {
     }
 
     /// Validates all edits and calculates the resulting operation count.
-    pub fn validate(
-        &self,
-        limits: &OptimizationLimits,
-    ) -> Result<usize, CircuitViewError> {
+    pub fn validate(&self, limits: &OptimizationLimits) -> Result<usize, CircuitViewError> {
         let mut resulting_operations = self.view.len();
 
         let maximum = limits.max_circuit_operations();
@@ -1235,8 +1122,7 @@ impl<'a> CircuitEditPlan<'a> {
             resulting_operations = resulting_operations
                 .checked_sub(edit.removed_count())
                 .ok_or(CircuitViewError::InvalidOperation {
-                    message: "edit sequence removes more operations than exist"
-                        .to_string(),
+                    message: "edit sequence removes more operations than exist".to_string(),
                 })?;
 
             resulting_operations = resulting_operations
@@ -1246,12 +1132,10 @@ impl<'a> CircuitEditPlan<'a> {
                 })?;
 
             if resulting_operations as u64 > maximum {
-                return Err(
-                    CircuitViewError::CircuitOperationLimitExceeded {
-                        requested: resulting_operations,
-                        maximum,
-                    },
-                );
+                return Err(CircuitViewError::CircuitOperationLimitExceeded {
+                    requested: resulting_operations,
+                    maximum,
+                });
             }
         }
 
@@ -1260,9 +1144,7 @@ impl<'a> CircuitEditPlan<'a> {
         Ok(resulting_operations)
     }
 
-    fn validate_conflicts(
-        &self,
-    ) -> Result<(), CircuitViewError> {
+    fn validate_conflicts(&self) -> Result<(), CircuitViewError> {
         for (left_index, left) in self.edits.iter().enumerate() {
             let left_operation = left.primary_operation();
 
@@ -1273,19 +1155,15 @@ impl<'a> CircuitEditPlan<'a> {
                     continue;
                 }
 
-                let left_is_insert =
-                    matches!(
-                        left,
-                        CircuitEdit::InsertBefore { .. }
-                            | CircuitEdit::InsertAfter { .. }
-                    );
+                let left_is_insert = matches!(
+                    left,
+                    CircuitEdit::InsertBefore { .. } | CircuitEdit::InsertAfter { .. }
+                );
 
-                let right_is_insert =
-                    matches!(
-                        right,
-                        CircuitEdit::InsertBefore { .. }
-                            | CircuitEdit::InsertAfter { .. }
-                    );
+                let right_is_insert = matches!(
+                    right,
+                    CircuitEdit::InsertBefore { .. } | CircuitEdit::InsertAfter { .. }
+                );
 
                 // Multiple insertions around the same anchor are allowed.
                 // Multiple mutations of the same operation are not.
@@ -1313,14 +1191,11 @@ impl<'a> CircuitEditPlan<'a> {
         limits: &OptimizationLimits,
     ) -> Result<CircuitSnapshot, CircuitViewError> {
         if snapshot.num_qubits() != self.view.num_qubits()
-            || snapshot.num_classical_bits()
-                != self.view.num_classical_bits()
+            || snapshot.num_classical_bits() != self.view.num_classical_bits()
             || snapshot.operations() != self.view.operations()
         {
             return Err(CircuitViewError::InvalidOperation {
-                message:
-                    "snapshot does not correspond to the edit-plan source circuit"
-                        .to_string(),
+                message: "snapshot does not correspond to the edit-plan source circuit".to_string(),
             });
         }
 
@@ -1342,24 +1217,17 @@ impl<'a> CircuitEditPlan<'a> {
                     removed[operation.index()] = true;
                 }
 
-                CircuitEdit::InsertBefore { .. }
-                | CircuitEdit::InsertAfter { .. } => {}
+                CircuitEdit::InsertBefore { .. } | CircuitEdit::InsertAfter { .. } => {}
             }
         }
 
-        let mut output = Vec::with_capacity(
-            self.validate(limits)?,
-        );
+        let mut output = Vec::with_capacity(self.validate(limits)?);
 
         for index in 0..snapshot.len() {
             let operation = OperationId::new(index);
 
             for edit in &self.edits {
-                if let CircuitEdit::InsertBefore {
-                    anchor,
-                    operations,
-                } = edit
-                {
+                if let CircuitEdit::InsertBefore { anchor, operations } = edit {
                     if *anchor == operation {
                         output.extend(operations.iter().cloned());
                     }
@@ -1372,10 +1240,7 @@ impl<'a> CircuitEditPlan<'a> {
 
             for edit in &self.edits {
                 match edit {
-                    CircuitEdit::InsertAfter {
-                        anchor,
-                        operations,
-                    } if *anchor == operation => {
+                    CircuitEdit::InsertAfter { anchor, operations } if *anchor == operation => {
                         output.extend(operations.iter().cloned());
                     }
 
@@ -1401,12 +1266,10 @@ impl<'a> CircuitEditPlan<'a> {
         let final_count = output.len();
 
         if final_count as u64 > limits.max_circuit_operations() {
-            return Err(
-                CircuitViewError::CircuitOperationLimitExceeded {
-                    requested: final_count,
-                    maximum: limits.max_circuit_operations(),
-                },
-            );
+            return Err(CircuitViewError::CircuitOperationLimitExceeded {
+                requested: final_count,
+                maximum: limits.max_circuit_operations(),
+            });
         }
 
         result.operations = output;
@@ -1457,10 +1320,7 @@ impl CircuitEditor {
 
         Self::validate_snapshot(&snapshot, &limits)?;
 
-        Ok(Self {
-            snapshot,
-            limits,
-        })
+        Ok(Self { snapshot, limits })
     }
 
     /// Returns the optimizer-local snapshot.
@@ -1484,17 +1344,10 @@ impl CircuitEditor {
     }
 
     /// Applies an edit plan atomically.
-    pub fn apply(
-        &mut self,
-        plan: &CircuitEditPlan<'_>,
-    ) -> Result<(), CircuitViewError> {
-        let candidate =
-            plan.apply(&self.snapshot, &self.limits)?;
+    pub fn apply(&mut self, plan: &CircuitEditPlan<'_>) -> Result<(), CircuitViewError> {
+        let candidate = plan.apply(&self.snapshot, &self.limits)?;
 
-        Self::validate_snapshot(
-            &candidate,
-            &self.limits,
-        )?;
+        Self::validate_snapshot(&candidate, &self.limits)?;
 
         self.snapshot = candidate;
 
@@ -1529,34 +1382,22 @@ impl CircuitEditor {
         snapshot: &CircuitSnapshot,
         limits: &OptimizationLimits,
     ) -> Result<(), CircuitViewError> {
-        if snapshot.num_qubits() as u64
-            > limits.max_circuit_qubits()
-        {
-            return Err(
-                CircuitViewError::CircuitQubitLimitExceeded {
-                    requested: snapshot.num_qubits(),
-                    maximum: limits.max_circuit_qubits(),
-                },
-            );
+        if snapshot.num_qubits() as u64 > limits.max_circuit_qubits() {
+            return Err(CircuitViewError::CircuitQubitLimitExceeded {
+                requested: snapshot.num_qubits(),
+                maximum: limits.max_circuit_qubits(),
+            });
         }
 
-        if snapshot.len() as u64
-            > limits.max_circuit_operations()
-        {
-            return Err(
-                CircuitViewError::CircuitOperationLimitExceeded {
-                    requested: snapshot.len(),
-                    maximum: limits.max_circuit_operations(),
-                },
-            );
+        if snapshot.len() as u64 > limits.max_circuit_operations() {
+            return Err(CircuitViewError::CircuitOperationLimitExceeded {
+                requested: snapshot.len(),
+                maximum: limits.max_circuit_operations(),
+            });
         }
 
         for gate in snapshot.operations() {
-            CircuitEdit::validate_gate(
-                gate,
-                snapshot.num_qubits(),
-                snapshot.num_classical_bits(),
-            )?;
+            CircuitEdit::validate_gate(gate, snapshot.num_qubits(), snapshot.num_classical_bits())?;
         }
 
         Ok(())
@@ -1577,10 +1418,7 @@ pub fn touched_qubits(gate: &Gate) -> &[QubitId] {
 
 /// Returns whether two operations share at least one logical qubit.
 #[must_use]
-pub fn operations_overlap(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
+pub fn operations_overlap(first: &Gate, second: &Gate) -> bool {
     first
         .qubits()
         .iter()
@@ -1590,17 +1428,12 @@ pub fn operations_overlap(
 /// Returns whether two operations are disjoint in their logical qubit
 /// operands.
 #[must_use]
-pub fn operations_disjoint(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
+pub fn operations_disjoint(first: &Gate, second: &Gate) -> bool {
     !operations_overlap(first, second)
 }
 
 /// Returns the number of distinct logical qubits touched by a sequence.
-pub fn distinct_qubit_count(
-    operations: &[Gate],
-) -> Result<usize, CircuitViewError> {
+pub fn distinct_qubit_count(operations: &[Gate]) -> Result<usize, CircuitViewError> {
     let mut qubits = Vec::<QubitId>::new();
 
     for gate in operations {
@@ -1647,10 +1480,7 @@ pub fn operation_indices_on_qubit(
 /// Returns the inclusive operation interval covering all uses of a qubit.
 ///
 /// `None` means that the qubit is unused.
-pub fn qubit_live_interval(
-    operations: &[Gate],
-    qubit: QubitId,
-) -> Option<Range<usize>> {
+pub fn qubit_live_interval(operations: &[Gate], qubit: QubitId) -> Option<Range<usize>> {
     let mut first = None;
     let mut last = None;
 
@@ -1665,9 +1495,7 @@ pub fn qubit_live_interval(
     }
 
     match (first, last) {
-        (Some(first), Some(last)) => {
-            last.checked_add(1).map(|end| first..end)
-        }
+        (Some(first), Some(last)) => last.checked_add(1).map(|end| first..end),
 
         _ => None,
     }
@@ -1682,9 +1510,7 @@ pub fn qubit_live_interval(
 /// analysis modules.
 #[must_use]
 pub fn is_hard_boundary(gate: &Gate) -> bool {
-    gate.is_measurement()
-        || gate.is_reset()
-        || gate.is_barrier()
+    gate.is_measurement() || gate.is_reset() || gate.is_barrier()
 }
 
 /// Returns whether an operation can be considered unitary at the canonical
@@ -1698,9 +1524,7 @@ pub fn is_unitary(gate: &Gate) -> bool {
 ///
 /// This is the preferred public convenience function for optimizer entry
 /// points.
-pub fn view(
-    circuit: &QuantumCircuit,
-) -> Result<CircuitView<'_>, CircuitViewError> {
+pub fn view(circuit: &QuantumCircuit) -> Result<CircuitView<'_>, CircuitViewError> {
     CircuitView::new(circuit)
 }
 
@@ -1719,17 +1543,12 @@ pub fn editor(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quantum::ir::gate::{
-        Gate,
-        GateKind,
-    };
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::gate::{Gate, GateKind};
     use crate::quantum::ir::parameter::Parameter;
+    use crate::quantum::ir::qubits::QubitId;
     use crate::quantum::ir::QuantumCircuit;
 
-    fn x(
-        qubit: usize,
-    ) -> Gate {
+    fn x(qubit: usize) -> Gate {
         Gate::new(
             GateKind::X,
             vec![QubitId::new(qubit)],
@@ -1740,9 +1559,7 @@ mod tests {
         .expect("X gate should be valid")
     }
 
-    fn h(
-        qubit: usize,
-    ) -> Gate {
+    fn h(qubit: usize) -> Gate {
         Gate::new(
             GateKind::H,
             vec![QubitId::new(qubit)],
@@ -1755,20 +1572,12 @@ mod tests {
 
     #[test]
     fn operation_ids_are_deterministic() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                vec![x(0), h(1), x(0)],
-            )
+        let circuit = QuantumCircuit::from_operations(2, 0, vec![x(0), h(1), x(0)])
             .expect("circuit should be valid");
 
-        let view =
-            CircuitView::new(&circuit)
-                .expect("view should be valid");
+        let view = CircuitView::new(&circuit).expect("view should be valid");
 
-        let ids: Vec<_> =
-            view.operation_ids().collect();
+        let ids: Vec<_> = view.operation_ids().collect();
 
         assert_eq!(
             ids,
@@ -1782,78 +1591,40 @@ mod tests {
 
     #[test]
     fn slice_preserves_absolute_operation_ids() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                vec![x(0), h(1), x(0)],
-            )
+        let circuit = QuantumCircuit::from_operations(2, 0, vec![x(0), h(1), x(0)])
             .expect("circuit should be valid");
 
-        let view =
-            CircuitView::new(&circuit)
-                .expect("view should be valid");
+        let view = CircuitView::new(&circuit).expect("view should be valid");
 
-        let slice =
-            view.slice(1..3)
-                .expect("slice should be valid");
+        let slice = view.slice(1..3).expect("slice should be valid");
 
-        assert_eq!(
-            slice.get(0).expect("operation").id(),
-            OperationId::new(1)
-        );
+        assert_eq!(slice.get(0).expect("operation").id(), OperationId::new(1));
 
-        assert_eq!(
-            slice.get(1).expect("operation").id(),
-            OperationId::new(2)
-        );
+        assert_eq!(slice.get(1).expect("operation").id(), OperationId::new(2));
     }
 
     #[test]
     fn cursor_is_deterministic() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                vec![x(0), h(1)],
-            )
+        let circuit = QuantumCircuit::from_operations(2, 0, vec![x(0), h(1)])
             .expect("circuit should be valid");
 
-        let view =
-            CircuitView::new(&circuit)
-                .expect("view should be valid");
+        let view = CircuitView::new(&circuit).expect("view should be valid");
 
         let mut cursor = view.cursor();
 
-        assert_eq!(
-            cursor.position(),
-            0
-        );
+        assert_eq!(cursor.position(), 0);
 
         assert_eq!(
-            cursor
-                .advance()
-                .expect("advance")
-                .expect("operation")
-                .id(),
+            cursor.advance().expect("advance").expect("operation").id(),
             OperationId::new(0)
         );
 
         assert_eq!(
-            cursor
-                .advance()
-                .expect("advance")
-                .expect("operation")
-                .id(),
+            cursor.advance().expect("advance").expect("operation").id(),
             OperationId::new(1)
         );
 
-        assert!(
-            cursor
-                .advance()
-                .expect("advance")
-                .is_none()
-        );
+        assert!(cursor.advance().expect("advance").is_none());
     }
 
     #[test]
@@ -1861,12 +1632,7 @@ mod tests {
         let first = x(0);
         let second = h(1);
 
-        assert!(
-            operations_disjoint(
-                &first,
-                &second
-            )
-        );
+        assert!(operations_disjoint(&first, &second));
     }
 
     #[test]
@@ -1874,240 +1640,134 @@ mod tests {
         let first = x(0);
         let second = h(0);
 
-        assert!(
-            operations_overlap(
-                &first,
-                &second
-            )
-        );
+        assert!(operations_overlap(&first, &second));
     }
 
     #[test]
     fn qubit_live_interval_is_correct() {
-        let operations =
-            vec![x(0), h(1), h(0), x(0)];
+        let operations = vec![x(0), h(1), h(0), x(0)];
 
         assert_eq!(
-            qubit_live_interval(
-                &operations,
-                QubitId::new(0)
-            ),
+            qubit_live_interval(&operations, QubitId::new(0)),
             Some(0..4)
         );
 
         assert_eq!(
-            qubit_live_interval(
-                &operations,
-                QubitId::new(1)
-            ),
+            qubit_live_interval(&operations, QubitId::new(1)),
             Some(1..2)
         );
     }
 
     #[test]
     fn edit_plan_is_atomic() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                vec![x(0), h(1), x(0)],
-            )
+        let circuit = QuantumCircuit::from_operations(2, 0, vec![x(0), h(1), x(0)])
             .expect("circuit should be valid");
 
-        let view =
-            CircuitView::new(&circuit)
-                .expect("view should be valid");
+        let view = CircuitView::new(&circuit).expect("view should be valid");
 
-        let mut plan =
-            view.edit_plan();
+        let mut plan = view.edit_plan();
 
         plan.remove(OperationId::new(1))
             .expect("remove should succeed");
 
-        let snapshot =
-            view.snapshot();
+        let snapshot = view.snapshot();
 
-        let limits =
-            OptimizationLimits::production();
+        let limits = OptimizationLimits::production();
 
-        let result =
-            plan.apply(
-                &snapshot,
-                &limits,
-            )
-            .expect("plan should apply");
+        let result = plan.apply(&snapshot, &limits).expect("plan should apply");
 
-        assert_eq!(
-            result.operations().len(),
-            2
-        );
+        assert_eq!(result.operations().len(), 2);
 
         // Original canonical circuit is untouched.
-        assert_eq!(
-            view.operations().len(),
-            3
-        );
+        assert_eq!(view.operations().len(), 3);
     }
 
     #[test]
     fn replacement_is_atomic() {
         let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                0,
-                vec![x(0)],
-            )
-            .expect("circuit should be valid");
+            QuantumCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
 
-        let view =
-            CircuitView::new(&circuit)
-                .expect("view should be valid");
+        let view = CircuitView::new(&circuit).expect("view should be valid");
 
-        let mut plan =
-            view.edit_plan();
+        let mut plan = view.edit_plan();
 
-        plan.replace(
-            OperationId::new(0),
-            h(0),
-        )
-        .expect("replacement should succeed");
+        plan.replace(OperationId::new(0), h(0))
+            .expect("replacement should succeed");
 
-        let result =
-            plan.apply(
-                &view.snapshot(),
-                &OptimizationLimits::production(),
-            )
+        let result = plan
+            .apply(&view.snapshot(), &OptimizationLimits::production())
             .expect("plan should apply");
 
-        assert_eq!(
-            result.operations()[0],
-            h(0)
-        );
+        assert_eq!(result.operations()[0], h(0));
 
-        assert_eq!(
-            view.operations()[0],
-            x(0)
-        );
+        assert_eq!(view.operations()[0], x(0));
     }
 
     #[test]
     fn conflicting_mutations_are_rejected() {
         let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                0,
-                vec![x(0)],
-            )
-            .expect("circuit should be valid");
+            QuantumCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
 
-        let view =
-            CircuitView::new(&circuit)
-                .expect("view should be valid");
+        let view = CircuitView::new(&circuit).expect("view should be valid");
 
-        let mut plan =
-            view.edit_plan();
+        let mut plan = view.edit_plan();
 
         plan.remove(OperationId::new(0))
             .expect("first edit should succeed");
 
-        let result =
-            plan.replace(
-                OperationId::new(0),
-                h(0),
-            );
+        let result = plan.replace(OperationId::new(0), h(0));
 
-        assert!(
-            matches!(
-                result,
-                Err(CircuitViewError::ConflictingEdits { .. })
-            )
-        );
+        assert!(matches!(
+            result,
+            Err(CircuitViewError::ConflictingEdits { .. })
+        ));
     }
 
     #[test]
     fn multiple_insertions_at_same_anchor_are_allowed() {
         let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                0,
-                vec![x(0)],
-            )
-            .expect("circuit should be valid");
+            QuantumCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
 
-        let view =
-            CircuitView::new(&circuit)
-                .expect("view should be valid");
+        let view = CircuitView::new(&circuit).expect("view should be valid");
 
-        let mut plan =
-            view.edit_plan();
+        let mut plan = view.edit_plan();
 
-        plan.insert_before(
-            OperationId::new(0),
-            vec![h(0)],
-        )
-        .expect("first insertion should succeed");
+        plan.insert_before(OperationId::new(0), vec![h(0)])
+            .expect("first insertion should succeed");
 
-        plan.insert_before(
-            OperationId::new(0),
-            vec![x(0)],
-        )
-        .expect("second insertion should succeed");
+        plan.insert_before(OperationId::new(0), vec![x(0)])
+            .expect("second insertion should succeed");
 
-        let result =
-            plan.apply(
-                &view.snapshot(),
-                &OptimizationLimits::production(),
-            )
+        let result = plan
+            .apply(&view.snapshot(), &OptimizationLimits::production())
             .expect("plan should apply");
 
-        assert_eq!(
-            result.len(),
-            3
-        );
+        assert_eq!(result.len(), 3);
     }
 
     #[test]
     fn snapshot_is_independent_from_canonical_circuit() {
         let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                0,
-                vec![x(0)],
-            )
-            .expect("circuit should be valid");
+            QuantumCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
 
-        let view =
-            CircuitView::new(&circuit)
-                .expect("view should be valid");
+        let view = CircuitView::new(&circuit).expect("view should be valid");
 
-        let mut snapshot =
-            view.snapshot();
+        let mut snapshot = view.snapshot();
 
-        snapshot
-            .operations_mut()
-            .clear();
+        snapshot.operations_mut().clear();
 
-        assert_eq!(
-            view.len(),
-            1
-        );
+        assert_eq!(view.len(), 1);
 
-        assert!(
-            snapshot.is_empty()
-        );
+        assert!(snapshot.is_empty());
     }
 
     #[test]
     fn unitary_and_boundary_classification_is_conservative() {
         let unitary = x(0);
 
-        assert!(
-            is_unitary(&unitary)
-        );
+        assert!(is_unitary(&unitary));
 
-        assert!(
-            !is_hard_boundary(&unitary)
-        );
+        assert!(!is_hard_boundary(&unitary));
     }
 
     #[test]
@@ -2116,25 +1776,17 @@ mod tests {
         let second = h(0);
 
         assert_eq!(
-            operations_overlap(
-                &first,
-                &second
-            ),
-            operations_overlap(
-                &second,
-                &first
-            )
+            operations_overlap(&first, &second),
+            operations_overlap(&second, &first)
         );
     }
 
     #[test]
     fn distinct_qubit_count_is_deterministic() {
-        let operations =
-            vec![x(0), h(1), x(0)];
+        let operations = vec![x(0), h(1), x(0)];
 
         assert_eq!(
-            distinct_qubit_count(&operations)
-                .expect("count should succeed"),
+            distinct_qubit_count(&operations).expect("count should succeed"),
             2
         );
     }
@@ -2142,31 +1794,15 @@ mod tests {
     #[test]
     fn invalid_operation_id_is_rejected() {
         let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                0,
-                vec![x(0)],
-            )
-            .expect("circuit should be valid");
+            QuantumCircuit::from_operations(1, 0, vec![x(0)]).expect("circuit should be valid");
 
-        let view =
-            CircuitView::new(&circuit)
-                .expect("view should be valid");
+        let view = CircuitView::new(&circuit).expect("view should be valid");
 
-        let result =
-            view.operation_by_id(
-                OperationId::new(99)
-            );
+        let result = view.operation_by_id(OperationId::new(99));
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    CircuitViewError::OperationOutOfRange {
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            result,
+            Err(CircuitViewError::OperationOutOfRange { .. })
+        ));
     }
 }

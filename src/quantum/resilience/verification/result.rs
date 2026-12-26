@@ -180,14 +180,8 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::resilience::errors::ResilienceResult;
 
 use super::verifier::{
-    ResultVerifier,
-    VerificationConfidence,
-    VerificationEvidence,
-    VerificationRequest,
-    VerificationStage,
-    VerificationState,
-    VerificationViolation,
-    VerificationViolationKind,
+    ResultVerifier, VerificationConfidence, VerificationEvidence, VerificationRequest,
+    VerificationStage, VerificationState, VerificationViolation, VerificationViolationKind,
 };
 
 // =============================================================================
@@ -195,8 +189,7 @@ use super::verifier::{
 // =============================================================================
 
 /// Stable schema identifier for this result-verification contract.
-pub const RESULT_VERIFICATION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.verification.result";
+pub const RESULT_VERIFICATION_SCHEMA_ID: &str = "zamani.quantum.resilience.verification.result";
 
 /// Current semantic contract version.
 pub const RESULT_VERIFICATION_SCHEMA_VERSION: u32 = 1;
@@ -334,10 +327,7 @@ impl ResultLifecycle {
     /// Returns whether the result is terminal but unsuccessful.
     #[must_use]
     pub const fn is_terminal_failure(self) -> bool {
-        matches!(
-            self,
-            Self::Failed | Self::Cancelled | Self::Aborted
-        )
+        matches!(self, Self::Failed | Self::Cancelled | Self::Aborted)
     }
 
     /// Returns whether the result is still pending.
@@ -452,10 +442,7 @@ impl ResultResourceScope {
     ///
     /// No implicit logical-to-physical mapping is inferred.
     #[must_use]
-    pub fn new<L, P>(
-        logical_qubits: L,
-        physical_qubits: P,
-    ) -> Self
+    pub fn new<L, P>(logical_qubits: L, physical_qubits: P) -> Self
     where
         L: IntoIterator<Item = QubitId>,
         P: IntoIterator<Item = PhysicalQubitId>,
@@ -499,8 +486,7 @@ impl ResultResourceScope {
     /// Returns whether both identity domains are empty.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.logical_qubits.is_empty()
-            && self.physical_qubits.is_empty()
+        self.logical_qubits.is_empty() && self.physical_qubits.is_empty()
     }
 
     fn has_duplicate_logical_qubits(&self) -> bool {
@@ -675,20 +661,14 @@ impl ResultObservation {
 
     /// Sets result cardinality.
     #[must_use]
-    pub const fn with_cardinality(
-        mut self,
-        cardinality: ResultCardinality,
-    ) -> Self {
+    pub const fn with_cardinality(mut self, cardinality: ResultCardinality) -> Self {
         self.cardinality = cardinality;
         self
     }
 
     /// Sets the resource scope.
     #[must_use]
-    pub fn with_resource_scope(
-        mut self,
-        scope: ResultResourceScope,
-    ) -> Self {
+    pub fn with_resource_scope(mut self, scope: ResultResourceScope) -> Self {
         self.resource_scope = scope;
         self
     }
@@ -699,10 +679,7 @@ impl ResultObservation {
     /// any particular machine size. Actual materialization remains bounded by
     /// execution resources.
     #[must_use]
-    pub const fn with_classical_width(
-        mut self,
-        width: u64,
-    ) -> Self {
+    pub const fn with_classical_width(mut self, width: u64) -> Self {
         self.classical_width = Some(width);
         self
     }
@@ -815,80 +792,56 @@ impl ResultVerificationPolicy {
 
     /// Sets whether an observation must be supplied.
     #[must_use]
-    pub const fn with_required_observation(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_required_observation(mut self, required: bool) -> Self {
         self.require_observation = required;
         self
     }
 
     /// Sets whether execution must have succeeded.
     #[must_use]
-    pub const fn with_successful_execution(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_successful_execution(mut self, required: bool) -> Self {
         self.require_successful_execution = required;
         self
     }
 
     /// Sets whether the result must be terminal.
     #[must_use]
-    pub const fn with_terminal_result(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_terminal_result(mut self, required: bool) -> Self {
         self.require_terminal_result = required;
         self
     }
 
     /// Sets whether a non-empty result artifact identity is required.
     #[must_use]
-    pub const fn with_artifact_identity(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_artifact_identity(mut self, required: bool) -> Self {
         self.require_artifact_identity = required;
         self
     }
 
     /// Sets whether the result kind must be known.
     #[must_use]
-    pub const fn with_known_kind(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_known_kind(mut self, required: bool) -> Self {
         self.require_known_kind = required;
         self
     }
 
     /// Sets whether duplicate canonical resource identities are rejected.
     #[must_use]
-    pub const fn with_duplicate_resource_rejection(
-        mut self,
-        reject: bool,
-    ) -> Self {
+    pub const fn with_duplicate_resource_rejection(mut self, reject: bool) -> Self {
         self.reject_duplicate_resources = reject;
         self
     }
 
     /// Sets whether a result digest is mandatory.
     #[must_use]
-    pub const fn with_required_digest(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_required_digest(mut self, required: bool) -> Self {
         self.require_digest = required;
         self
     }
 
     /// Sets whether classical results must report their width.
     #[must_use]
-    pub const fn with_classical_width_requirement(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_classical_width_requirement(mut self, required: bool) -> Self {
         self.require_classical_width_for_classical_results = required;
         self
     }
@@ -900,10 +853,7 @@ impl ResultVerificationPolicy {
     /// A value of zero is allowed and means that the policy explicitly
     /// permits zero cardinality.
     #[must_use]
-    pub const fn with_minimum_cardinality(
-        mut self,
-        minimum: Option<u64>,
-    ) -> Self {
+    pub const fn with_minimum_cardinality(mut self, minimum: Option<u64>) -> Self {
         self.minimum_cardinality = minimum;
         self
     }
@@ -1004,9 +954,7 @@ impl ProductionResultVerifier {
 
     /// Creates a verifier with an explicit result observation.
     #[must_use]
-    pub fn with_observation(
-        observation: ResultObservation,
-    ) -> Self {
+    pub fn with_observation(observation: ResultObservation) -> Self {
         Self {
             policy: ResultVerificationPolicy::production(),
             observation: Some(Arc::new(observation)),
@@ -1016,9 +964,7 @@ impl ProductionResultVerifier {
 
     /// Creates a verifier using an explicit result policy.
     #[must_use]
-    pub fn with_policy(
-        policy: ResultVerificationPolicy,
-    ) -> Self {
+    pub fn with_policy(policy: ResultVerificationPolicy) -> Self {
         Self {
             policy,
             observation: None,
@@ -1028,10 +974,7 @@ impl ProductionResultVerifier {
 
     /// Sets the result observation.
     #[must_use]
-    pub fn with_result(
-        mut self,
-        observation: ResultObservation,
-    ) -> Self {
+    pub fn with_result(mut self, observation: ResultObservation) -> Self {
         self.observation = Some(Arc::new(observation));
         self
     }
@@ -1041,10 +984,7 @@ impl ProductionResultVerifier {
     /// This does not replace `confidence.rs`. It only records the confidence
     /// attached to the structural result evidence.
     #[must_use]
-    pub const fn with_required_confidence(
-        mut self,
-        confidence: VerificationConfidence,
-    ) -> Self {
+    pub const fn with_required_confidence(mut self, confidence: VerificationConfidence) -> Self {
         self.required_confidence = confidence;
         self
     }
@@ -1065,10 +1005,7 @@ impl ProductionResultVerifier {
     ///
     /// This method is useful for callers that already have a
     /// `ResultObservation` and do not need the trait-object boundary.
-    pub fn verify_observation(
-        &self,
-        request: &VerificationRequest,
-    ) -> VerificationEvidence {
+    pub fn verify_observation(&self, request: &VerificationRequest) -> VerificationEvidence {
         let Some(observation) = self.observation.as_deref() else {
             if self.policy.requires_observation() {
                 return VerificationEvidence::new(
@@ -1124,9 +1061,7 @@ impl ProductionResultVerifier {
             ));
         }
 
-        if self.policy.requires_known_kind
-            && !is_known_result_kind(observation.kind())
-        {
+        if self.policy.requires_known_kind && !is_known_result_kind(observation.kind()) {
             violations.push(VerificationViolation::new(
                 VerificationStage::Result,
                 VerificationViolationKind::ResultInvalid,
@@ -1136,10 +1071,7 @@ impl ProductionResultVerifier {
         }
 
         if self.policy.rejects_duplicate_resources() {
-            if observation
-                .resource_scope()
-                .has_duplicate_logical_qubits()
-            {
+            if observation.resource_scope().has_duplicate_logical_qubits() {
                 violations.push(VerificationViolation::new(
                     VerificationStage::Result,
                     VerificationViolationKind::ResourceIdentityMismatch,
@@ -1148,10 +1080,7 @@ impl ProductionResultVerifier {
                 ));
             }
 
-            if observation
-                .resource_scope()
-                .has_duplicate_physical_qubits()
-            {
+            if observation.resource_scope().has_duplicate_physical_qubits() {
                 violations.push(VerificationViolation::new(
                     VerificationStage::Result,
                     VerificationViolationKind::ResourceIdentityMismatch,
@@ -1161,9 +1090,7 @@ impl ProductionResultVerifier {
             }
         }
 
-        if self.policy.requires_digest()
-            && observation.digest().is_none()
-        {
+        if self.policy.requires_digest() && observation.digest().is_none() {
             violations.push(VerificationViolation::new(
                 VerificationStage::Result,
                 VerificationViolationKind::MissingEvidence,
@@ -1179,10 +1106,7 @@ impl ProductionResultVerifier {
             // positive-width rule.
             let _ = width;
         } else if self.policy.requires_classical_width()
-            && matches!(
-                observation.kind(),
-                ResultKind::Classical
-            )
+            && matches!(observation.kind(), ResultKind::Classical)
         {
             violations.push(VerificationViolation::new(
                 VerificationStage::Result,
@@ -1205,8 +1129,7 @@ impl ProductionResultVerifier {
                         "result cardinality is required but was not supplied",
                     ));
                 }
-                ResultCardinality::Zero
-                | ResultCardinality::NonZero(_) => {
+                ResultCardinality::Zero | ResultCardinality::NonZero(_) => {
                     violations.push(VerificationViolation::new(
                         VerificationStage::Result,
                         VerificationViolationKind::ResultInvalid,
@@ -1258,11 +1181,7 @@ impl ProductionResultVerifier {
             VerificationConfidence::none()
         };
 
-        VerificationEvidence::new(
-            state,
-            confidence,
-            violations,
-        )
+        VerificationEvidence::new(state, confidence, violations)
     }
 }
 
@@ -1316,9 +1235,7 @@ impl ResultVerifierContext {
     /// Creates a production verifier using this context.
     #[must_use]
     pub fn verifier(&self) -> ProductionResultVerifier {
-        ProductionResultVerifier::with_observation(
-            self.observation.as_ref().clone(),
-        )
+        ProductionResultVerifier::with_observation(self.observation.as_ref().clone())
     }
 }
 
@@ -1351,10 +1268,7 @@ pub fn validate_result(
     request: &VerificationRequest,
     observation: &ResultObservation,
 ) -> VerificationEvidence {
-    ProductionResultVerifier::with_observation(
-        observation.clone(),
-    )
-    .verify_observation(request)
+    ProductionResultVerifier::with_observation(observation.clone()).verify_observation(request)
 }
 
 // =============================================================================
@@ -1364,98 +1278,58 @@ pub fn validate_result(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quantum::ir::qubit::{
-        PhysicalQubitId,
-        QubitId,
-    };
+    use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
     use crate::quantum::resilience::errors::ResilienceResult;
 
     fn request() -> VerificationRequest {
-        let execution_id =
-            super::super::verifier::ExecutionIdentity::new(
-                "test-execution",
-            )
+        let execution_id = super::super::verifier::ExecutionIdentity::new("test-execution")
             .expect("execution identity must be valid");
 
         let fingerprint =
-            super::super::verifier::SemanticFingerprint::new(
-                "test-semantic-fingerprint",
-            )
-            .expect("fingerprint must be valid");
+            super::super::verifier::SemanticFingerprint::new("test-semantic-fingerprint")
+                .expect("fingerprint must be valid");
 
-        let resources =
-            super::super::verifier::VerificationResourceScope::new(
-                [QubitId::new(0)],
-                [PhysicalQubitId::new(0)],
-            );
+        let resources = super::super::verifier::VerificationResourceScope::new(
+            [QubitId::new(0)],
+            [PhysicalQubitId::new(0)],
+        );
 
-        VerificationRequest::new(
-            execution_id,
-            fingerprint,
-            resources,
-        )
-        .with_execution_success()
+        VerificationRequest::new(execution_id, fingerprint, resources).with_execution_success()
     }
 
     fn completed_samples() -> ResultObservation {
-        let artifact =
-            ResultArtifactId::new("result-0")
-                .expect("artifact ID must be valid");
+        let artifact = ResultArtifactId::new("result-0").expect("artifact ID must be valid");
 
-        ResultObservation::new(
-            artifact,
-            ResultKind::Samples,
-            ResultLifecycle::Complete,
-        )
-        .with_cardinality(ResultCardinality::NonZero(1))
-        .with_resource_scope(
-            ResultResourceScope::new(
+        ResultObservation::new(artifact, ResultKind::Samples, ResultLifecycle::Complete)
+            .with_cardinality(ResultCardinality::NonZero(1))
+            .with_resource_scope(ResultResourceScope::new(
                 [QubitId::new(0)],
                 [PhysicalQubitId::new(0)],
-            ),
-        )
+            ))
     }
 
     #[test]
     fn production_result_verifier_accepts_structurally_valid_result() {
         let observation = completed_samples();
 
-        let verifier =
-            ProductionResultVerifier::with_observation(
-                observation,
-            );
+        let verifier = ProductionResultVerifier::with_observation(observation);
 
-        let evidence = verifier
-            .verify_observation(&request());
+        let evidence = verifier.verify_observation(&request());
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Passed
-        );
+        assert_eq!(evidence.state(), VerificationState::Passed);
         assert!(evidence.violations().is_empty());
-        assert_eq!(
-            evidence.confidence(),
-            VerificationConfidence::certain()
-        );
+        assert_eq!(evidence.confidence(), VerificationConfidence::certain());
     }
 
     #[test]
     fn missing_result_is_indeterminate_in_production_mode() {
-        let verifier =
-            ProductionResultVerifier::new();
+        let verifier = ProductionResultVerifier::new();
 
-        let evidence = verifier
-            .verify_observation(&request());
+        let evidence = verifier.verify_observation(&request());
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Indeterminate
-        );
+        assert_eq!(evidence.state(), VerificationState::Indeterminate);
 
-        assert_eq!(
-            evidence.violations().len(),
-            1
-        );
+        assert_eq!(evidence.violations().len(), 1);
 
         assert_eq!(
             evidence.violations()[0].kind(),
@@ -1467,399 +1341,204 @@ mod tests {
     fn failed_execution_blocks_result_verification() {
         let observation = completed_samples();
 
-        let execution_id =
-            super::super::verifier::ExecutionIdentity::new(
-                "test-execution",
-            )
+        let execution_id = super::super::verifier::ExecutionIdentity::new("test-execution")
             .expect("execution identity must be valid");
 
         let fingerprint =
-            super::super::verifier::SemanticFingerprint::new(
-                "test-semantic-fingerprint",
-            )
-            .expect("fingerprint must be valid");
+            super::super::verifier::SemanticFingerprint::new("test-semantic-fingerprint")
+                .expect("fingerprint must be valid");
 
-        let resources =
-            super::super::verifier::VerificationResourceScope::new(
-                [QubitId::new(0)],
-                [PhysicalQubitId::new(0)],
-            );
-
-        let request =
-            VerificationRequest::new(
-                execution_id,
-                fingerprint,
-                resources,
-            );
-
-        let verifier =
-            ProductionResultVerifier::with_observation(
-                observation,
-            );
-
-        let evidence = verifier
-            .verify_observation(&request);
-
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Failed
+        let resources = super::super::verifier::VerificationResourceScope::new(
+            [QubitId::new(0)],
+            [PhysicalQubitId::new(0)],
         );
 
-        assert!(
-            evidence
-                .violations()
-                .iter()
-                .any(|violation| {
-                    violation.kind()
-                        == VerificationViolationKind::ExecutionFailure
-                })
-        );
+        let request = VerificationRequest::new(execution_id, fingerprint, resources);
+
+        let verifier = ProductionResultVerifier::with_observation(observation);
+
+        let evidence = verifier.verify_observation(&request);
+
+        assert_eq!(evidence.state(), VerificationState::Failed);
+
+        assert!(evidence
+            .violations()
+            .iter()
+            .any(|violation| { violation.kind() == VerificationViolationKind::ExecutionFailure }));
     }
 
     #[test]
     fn incomplete_result_is_rejected() {
-        let artifact =
-            ResultArtifactId::new("incomplete")
-                .expect("artifact ID must be valid");
+        let artifact = ResultArtifactId::new("incomplete").expect("artifact ID must be valid");
 
         let observation =
-            ResultObservation::new(
-                artifact,
-                ResultKind::Samples,
-                ResultLifecycle::InProgress,
-            );
+            ResultObservation::new(artifact, ResultKind::Samples, ResultLifecycle::InProgress);
 
-        let verifier =
-            ProductionResultVerifier::with_observation(
-                observation,
-            );
+        let verifier = ProductionResultVerifier::with_observation(observation);
 
-        let evidence = verifier
-            .verify_observation(&request());
+        let evidence = verifier.verify_observation(&request());
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Failed
-        );
+        assert_eq!(evidence.state(), VerificationState::Failed);
 
-        assert!(
-            evidence
-                .violations()
-                .iter()
-                .any(|violation| {
-                    violation.kind()
-                        == VerificationViolationKind::ResultInvalid
-                })
-        );
+        assert!(evidence
+            .violations()
+            .iter()
+            .any(|violation| { violation.kind() == VerificationViolationKind::ResultInvalid }));
     }
 
     #[test]
     fn duplicate_logical_resources_are_rejected() {
-        let artifact =
-            ResultArtifactId::new("duplicate")
-                .expect("artifact ID must be valid");
+        let artifact = ResultArtifactId::new("duplicate").expect("artifact ID must be valid");
 
         let observation =
-            ResultObservation::new(
-                artifact,
-                ResultKind::Samples,
-                ResultLifecycle::Complete,
-            )
-            .with_resource_scope(
-                ResultResourceScope::new(
-                    [
-                        QubitId::new(0),
-                        QubitId::new(0),
-                    ],
+            ResultObservation::new(artifact, ResultKind::Samples, ResultLifecycle::Complete)
+                .with_resource_scope(ResultResourceScope::new(
+                    [QubitId::new(0), QubitId::new(0)],
                     [PhysicalQubitId::new(0)],
-                ),
-            );
+                ));
 
-        let verifier =
-            ProductionResultVerifier::with_observation(
-                observation,
-            );
+        let verifier = ProductionResultVerifier::with_observation(observation);
 
-        let evidence = verifier
-            .verify_observation(&request());
+        let evidence = verifier.verify_observation(&request());
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Failed
-        );
+        assert_eq!(evidence.state(), VerificationState::Failed);
 
-        assert!(
-            evidence
-                .violations()
-                .iter()
-                .any(|violation| {
-                    violation.kind()
-                        == VerificationViolationKind::ResourceIdentityMismatch
-                })
-        );
+        assert!(evidence.violations().iter().any(|violation| {
+            violation.kind() == VerificationViolationKind::ResourceIdentityMismatch
+        }));
     }
 
     #[test]
     fn duplicate_physical_resources_are_rejected() {
         let artifact =
-            ResultArtifactId::new("duplicate-physical")
-                .expect("artifact ID must be valid");
+            ResultArtifactId::new("duplicate-physical").expect("artifact ID must be valid");
 
         let observation =
-            ResultObservation::new(
-                artifact,
-                ResultKind::Samples,
-                ResultLifecycle::Complete,
-            )
-            .with_resource_scope(
-                ResultResourceScope::new(
+            ResultObservation::new(artifact, ResultKind::Samples, ResultLifecycle::Complete)
+                .with_resource_scope(ResultResourceScope::new(
                     [QubitId::new(0), QubitId::new(1)],
-                    [
-                        PhysicalQubitId::new(0),
-                        PhysicalQubitId::new(0),
-                    ],
-                ),
-            );
+                    [PhysicalQubitId::new(0), PhysicalQubitId::new(0)],
+                ));
 
-        let verifier =
-            ProductionResultVerifier::with_observation(
-                observation,
-            );
+        let verifier = ProductionResultVerifier::with_observation(observation);
 
-        let evidence = verifier
-            .verify_observation(&request());
+        let evidence = verifier.verify_observation(&request());
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Failed
-        );
+        assert_eq!(evidence.state(), VerificationState::Failed);
 
-        assert!(
-            evidence
-                .violations()
-                .iter()
-                .any(|violation| {
-                    violation.kind()
-                        == VerificationViolationKind::ResourceIdentityMismatch
-                })
-        );
+        assert!(evidence.violations().iter().any(|violation| {
+            violation.kind() == VerificationViolationKind::ResourceIdentityMismatch
+        }));
     }
 
     #[test]
     fn metadata_result_does_not_require_cardinality() {
-        let artifact =
-            ResultArtifactId::new("metadata")
-                .expect("artifact ID must be valid");
+        let artifact = ResultArtifactId::new("metadata").expect("artifact ID must be valid");
 
         let observation =
-            ResultObservation::new(
-                artifact,
-                ResultKind::Metadata,
-                ResultLifecycle::Complete,
-            )
-            .with_cardinality(
-                ResultCardinality::NotApplicable,
-            );
+            ResultObservation::new(artifact, ResultKind::Metadata, ResultLifecycle::Complete)
+                .with_cardinality(ResultCardinality::NotApplicable);
 
-        let verifier =
-            ProductionResultVerifier::with_observation(
-                observation,
-            );
+        let verifier = ProductionResultVerifier::with_observation(observation);
 
-        let evidence = verifier
-            .verify_observation(&request());
+        let evidence = verifier.verify_observation(&request());
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Passed
-        );
+        assert_eq!(evidence.state(), VerificationState::Passed);
     }
 
     #[test]
     fn classical_result_requires_width_by_default() {
-        let artifact =
-            ResultArtifactId::new("classical")
-                .expect("artifact ID must be valid");
+        let artifact = ResultArtifactId::new("classical").expect("artifact ID must be valid");
 
         let observation =
-            ResultObservation::new(
-                artifact,
-                ResultKind::Classical,
-                ResultLifecycle::Complete,
-            );
+            ResultObservation::new(artifact, ResultKind::Classical, ResultLifecycle::Complete);
 
-        let verifier =
-            ProductionResultVerifier::with_observation(
-                observation,
-            );
+        let verifier = ProductionResultVerifier::with_observation(observation);
 
-        let evidence = verifier
-            .verify_observation(&request());
+        let evidence = verifier.verify_observation(&request());
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Failed
-        );
+        assert_eq!(evidence.state(), VerificationState::Failed);
 
-        assert!(
-            evidence
-                .violations()
-                .iter()
-                .any(|violation| {
-                    violation.kind()
-                        == VerificationViolationKind::MissingEvidence
-                })
-        );
+        assert!(evidence
+            .violations()
+            .iter()
+            .any(|violation| { violation.kind() == VerificationViolationKind::MissingEvidence }));
     }
 
     #[test]
     fn classical_result_with_zero_width_can_be_explicitly_represented() {
-        let artifact =
-            ResultArtifactId::new("empty-classical")
-                .expect("artifact ID must be valid");
+        let artifact = ResultArtifactId::new("empty-classical").expect("artifact ID must be valid");
 
         let observation =
-            ResultObservation::new(
-                artifact,
-                ResultKind::Classical,
-                ResultLifecycle::Complete,
-            )
-            .with_classical_width(0);
+            ResultObservation::new(artifact, ResultKind::Classical, ResultLifecycle::Complete)
+                .with_classical_width(0);
 
-        let verifier =
-            ProductionResultVerifier::with_observation(
-                observation,
-            );
+        let verifier = ProductionResultVerifier::with_observation(observation);
 
-        let evidence = verifier
-            .verify_observation(&request());
+        let evidence = verifier.verify_observation(&request());
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Passed
-        );
+        assert_eq!(evidence.state(), VerificationState::Passed);
     }
 
     #[test]
     fn cardinality_policy_is_configurable() {
-        let artifact =
-            ResultArtifactId::new("cardinality")
-                .expect("artifact ID must be valid");
+        let artifact = ResultArtifactId::new("cardinality").expect("artifact ID must be valid");
 
         let observation =
-            ResultObservation::new(
-                artifact,
-                ResultKind::Samples,
-                ResultLifecycle::Complete,
-            )
-            .with_cardinality(
-                ResultCardinality::NonZero(2),
-            );
+            ResultObservation::new(artifact, ResultKind::Samples, ResultLifecycle::Complete)
+                .with_cardinality(ResultCardinality::NonZero(2));
 
-        let policy =
-            ResultVerificationPolicy::production()
-                .with_minimum_cardinality(Some(2));
+        let policy = ResultVerificationPolicy::production().with_minimum_cardinality(Some(2));
 
-        let verifier =
-            ProductionResultVerifier::with_policy(policy)
-                .with_result(observation);
+        let verifier = ProductionResultVerifier::with_policy(policy).with_result(observation);
 
-        let evidence = verifier
-            .verify_observation(&request());
+        let evidence = verifier.verify_observation(&request());
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Passed
-        );
+        assert_eq!(evidence.state(), VerificationState::Passed);
     }
 
     #[test]
     fn insufficient_cardinality_is_rejected() {
-        let artifact =
-            ResultArtifactId::new("cardinality-low")
-                .expect("artifact ID must be valid");
+        let artifact = ResultArtifactId::new("cardinality-low").expect("artifact ID must be valid");
 
         let observation =
-            ResultObservation::new(
-                artifact,
-                ResultKind::Samples,
-                ResultLifecycle::Complete,
-            )
-            .with_cardinality(
-                ResultCardinality::NonZero(1),
-            );
+            ResultObservation::new(artifact, ResultKind::Samples, ResultLifecycle::Complete)
+                .with_cardinality(ResultCardinality::NonZero(1));
 
-        let policy =
-            ResultVerificationPolicy::production()
-                .with_minimum_cardinality(Some(2));
+        let policy = ResultVerificationPolicy::production().with_minimum_cardinality(Some(2));
 
-        let verifier =
-            ProductionResultVerifier::with_policy(policy)
-                .with_result(observation);
+        let verifier = ProductionResultVerifier::with_policy(policy).with_result(observation);
 
-        let evidence = verifier
-            .verify_observation(&request());
+        let evidence = verifier.verify_observation(&request());
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Failed
-        );
+        assert_eq!(evidence.state(), VerificationState::Failed);
 
-        assert!(
-            evidence
-                .violations()
-                .iter()
-                .any(|violation| {
-                    violation.kind()
-                        == VerificationViolationKind::ResultInvalid
-                })
-        );
+        assert!(evidence
+            .violations()
+            .iter()
+            .any(|violation| { violation.kind() == VerificationViolationKind::ResultInvalid }));
     }
 
     #[test]
     fn result_kind_is_provider_independent() {
-        assert_eq!(
-            ResultKind::Samples.as_str(),
-            "samples"
-        );
+        assert_eq!(ResultKind::Samples.as_str(), "samples");
 
-        assert_eq!(
-            ResultKind::Expectation.as_str(),
-            "expectation"
-        );
+        assert_eq!(ResultKind::Expectation.as_str(), "expectation");
 
-        assert_eq!(
-            ResultKind::State.as_str(),
-            "state"
-        );
+        assert_eq!(ResultKind::State.as_str(), "state");
 
-        assert_eq!(
-            ResultKind::Process.as_str(),
-            "process"
-        );
+        assert_eq!(ResultKind::Process.as_str(), "process");
 
-        assert_eq!(
-            ResultKind::Classical.as_str(),
-            "classical"
-        );
+        assert_eq!(ResultKind::Classical.as_str(), "classical");
     }
 
     #[test]
     fn result_lifecycle_distinguishes_terminal_success_from_failure() {
-        assert!(
-            ResultLifecycle::Complete
-                .is_successful_terminal()
-        );
+        assert!(ResultLifecycle::Complete.is_successful_terminal());
 
-        assert!(
-            ResultLifecycle::Failed
-                .is_terminal_failure()
-        );
+        assert!(ResultLifecycle::Failed.is_terminal_failure());
 
-        assert!(
-            ResultLifecycle::InProgress
-                .is_pending()
-        );
+        assert!(ResultLifecycle::InProgress.is_pending());
     }
 
     #[test]
@@ -1867,92 +1546,54 @@ mod tests {
         let logical = QubitId::new(7);
         let physical = PhysicalQubitId::new(11);
 
-        let scope =
-            ResultResourceScope::new(
-                [logical],
-                [physical],
-            );
+        let scope = ResultResourceScope::new([logical], [physical]);
 
-        assert_eq!(
-            scope.logical_qubits(),
-            &[logical]
-        );
+        assert_eq!(scope.logical_qubits(), &[logical]);
 
-        assert_eq!(
-            scope.physical_qubits(),
-            &[physical]
-        );
+        assert_eq!(scope.physical_qubits(), &[physical]);
     }
 
     #[test]
     fn result_digest_is_opaque() {
-        let digest =
-            ResultDigest::new("sha256:example")
-                .expect("digest must be valid");
+        let digest = ResultDigest::new("sha256:example").expect("digest must be valid");
 
-        assert_eq!(
-            digest.as_str(),
-            "sha256:example"
-        );
+        assert_eq!(digest.as_str(), "sha256:example");
     }
 
     #[test]
     fn context_creates_verifier_without_shared_mutable_state() {
         let observation = completed_samples();
 
-        let context =
-            ResultVerifierContext::new(
-                observation,
-            );
+        let context = ResultVerifierContext::new(observation);
 
-        let verifier =
-            context.verifier();
+        let verifier = context.verifier();
 
-        assert!(
-            verifier.observation().is_some()
-        );
+        assert!(verifier.observation().is_some());
     }
 
     #[test]
     fn standalone_validation_uses_same_contract() {
         let observation = completed_samples();
 
-        let evidence =
-            validate_result(
-                &request(),
-                &observation,
-            );
+        let evidence = validate_result(&request(), &observation);
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Passed
-        );
+        assert_eq!(evidence.state(), VerificationState::Passed);
     }
 
     #[test]
     fn production_policy_has_no_hardware_limit() {
-        let policy =
-            ResultVerificationPolicy::production();
+        let policy = ResultVerificationPolicy::production();
 
-        assert_eq!(
-            policy.minimum_cardinality(),
-            None
-        );
+        assert_eq!(policy.minimum_cardinality(), None);
 
-        assert!(
-            policy.rejects_duplicate_resources()
-        );
+        assert!(policy.rejects_duplicate_resources());
     }
 
     #[test]
     fn verification_confidence_is_not_floating_point_in_acceptance_path() {
-        let confidence =
-            VerificationConfidence::certain();
+        let confidence = VerificationConfidence::certain();
 
-        assert_eq!(
-            confidence.basis_points(),
-            VerificationConfidence::MAX
-        );
+        assert_eq!(confidence.basis_points(), VerificationConfidence::MAX);
     }
 
     #[test]
@@ -1963,17 +1604,11 @@ mod tests {
         {
         }
 
-        accepts_result_verifier::<
-            ProductionResultVerifier,
-        >();
+        accepts_result_verifier::<ProductionResultVerifier>();
 
-        let result: ResilienceResult<
-            VerificationEvidence,
-        > = Ok(
-            VerificationEvidence::passed(
-                VerificationConfidence::certain(),
-            ),
-        );
+        let result: ResilienceResult<VerificationEvidence> = Ok(VerificationEvidence::passed(
+            VerificationConfidence::certain(),
+        ));
 
         assert!(result.is_ok());
     }

@@ -520,19 +520,14 @@ mod tests {
 
     #[test]
     fn pulse_namespace_exposes_duration() {
-        let duration = PulseDuration::from_nanoseconds(20)
-            .expect("20ns must be representable");
+        let duration = PulseDuration::from_nanoseconds(20).expect("20ns must be representable");
 
-        assert_eq!(
-            duration.femtoseconds(),
-            20_000_000
-        );
+        assert_eq!(duration.femtoseconds(), 20_000_000);
     }
 
     #[test]
     fn pulse_duration_is_exact_integer_semantics() {
-        let one_ns = PulseDuration::from_nanoseconds(1)
-            .expect("1ns must be representable");
+        let one_ns = PulseDuration::from_nanoseconds(1).expect("1ns must be representable");
 
         let two_ns = one_ns
             .checked_add(one_ns)
@@ -547,29 +542,20 @@ mod tests {
 
         let result = PulseDuration::ZERO.checked_sub(one);
 
-        assert!(matches!(
-            result,
-            Err(PulseError::NegativeDuration)
-        ));
+        assert!(matches!(result, Err(PulseError::NegativeDuration)));
     }
 
     #[test]
     fn pulse_duration_overflow_is_rejected() {
         let result = PulseDuration::from_seconds(u64::MAX);
 
-        assert!(matches!(
-            result,
-            Err(PulseError::DurationOverflow)
-        ));
+        assert!(matches!(result, Err(PulseError::DurationOverflow)));
     }
 
     #[test]
     fn pulse_duration_zero_is_stable() {
         assert!(PulseDuration::ZERO.is_zero());
-        assert_eq!(
-            PulseDuration::ZERO.femtoseconds(),
-            0
-        );
+        assert_eq!(PulseDuration::ZERO.femtoseconds(), 0);
     }
 
     #[test]

@@ -245,10 +245,7 @@ impl CoherenceLocation {
 
     /// Returns true if this location can represent an external provider.
     pub const fn is_external(&self) -> bool {
-        matches!(
-            self,
-            Self::RemoteProvider | Self::External | Self::Opaque
-        )
+        matches!(self, Self::RemoteProvider | Self::External | Self::Opaque)
     }
 
     /// Returns true if this is distributed memory.
@@ -294,10 +291,7 @@ pub struct CoherenceLocationId {
 
 impl CoherenceLocationId {
     /// Creates a location identity.
-    pub fn new(
-        domain: impl Into<String>,
-        location: CoherenceLocation,
-    ) -> CoherenceResult<Self> {
+    pub fn new(domain: impl Into<String>, location: CoherenceLocation) -> CoherenceResult<Self> {
         let domain = domain.into();
 
         validate_name(&domain, MAX_DOMAIN_NAME_LENGTH, "coherence domain")?;
@@ -443,10 +437,7 @@ pub enum CoherenceCopyState {
 impl CoherenceCopyState {
     /// Returns true if the copy can safely be read under the current version.
     pub const fn is_readable(self) -> bool {
-        matches!(
-            self,
-            Self::Clean | Self::Dirty | Self::ProviderManaged
-        )
+        matches!(self, Self::Clean | Self::Dirty | Self::ProviderManaged)
     }
 
     /// Returns true if synchronization is required before treating this copy
@@ -457,10 +448,7 @@ impl CoherenceCopyState {
 
     /// Returns true if the copy is currently unavailable.
     pub const fn is_unavailable(self) -> bool {
-        matches!(
-            self,
-            Self::Invalid | Self::Synchronizing | Self::Detached
-        )
+        matches!(self, Self::Invalid | Self::Synchronizing | Self::Detached)
     }
 }
 
@@ -1036,24 +1024,22 @@ impl CoherenceDomain {
     }
 
     /// Returns a participant by identity.
-    pub fn participant(
-        &self,
-        id: &CoherenceLocationId,
-    ) -> Option<&CoherenceParticipant> {
-        self.participants.iter().find(|participant| participant.id() == id)
+    pub fn participant(&self, id: &CoherenceLocationId) -> Option<&CoherenceParticipant> {
+        self.participants
+            .iter()
+            .find(|participant| participant.id() == id)
     }
 
     /// Adds a participant.
     ///
     /// Duplicate location identities are rejected because two entries with
     /// the same identity would make coherence decisions ambiguous.
-    pub fn add_participant(
-        &mut self,
-        participant: CoherenceParticipant,
-    ) -> CoherenceResult<()> {
-        if self.participants.iter().any(|existing| {
-            existing.id() == participant.id()
-        }) {
+    pub fn add_participant(&mut self, participant: CoherenceParticipant) -> CoherenceResult<()> {
+        if self
+            .participants
+            .iter()
+            .any(|existing| existing.id() == participant.id())
+        {
             return Err(MemoryError::invariant_violation(
                 "duplicate coherence participant",
             ));
@@ -1080,11 +1066,7 @@ impl CoherenceDomain {
             .participants
             .iter()
             .position(|participant| participant.id() == id)
-            .ok_or_else(|| {
-                MemoryError::invalid_argument(
-                    "coherence participant does not exist",
-                )
-            })?;
+            .ok_or_else(|| MemoryError::invalid_argument("coherence participant does not exist"))?;
 
         let participant = self.participants.remove(index);
 
@@ -1094,14 +1076,9 @@ impl CoherenceDomain {
     }
 
     /// Creates a coherence token for a participant.
-    pub fn token(
-        &self,
-        id: &CoherenceLocationId,
-    ) -> CoherenceResult<CoherenceToken> {
+    pub fn token(&self, id: &CoherenceLocationId) -> CoherenceResult<CoherenceToken> {
         let participant = self.participant(id).ok_or_else(|| {
-            MemoryError::invalid_argument(
-                "cannot create coherence token for unknown participant",
-            )
+            MemoryError::invalid_argument("cannot create coherence token for unknown participant")
         })?;
 
         Ok(CoherenceToken::new(
@@ -1114,13 +1091,8 @@ impl CoherenceDomain {
     }
 
     /// Validates that a token still represents this coherence domain.
-    pub fn validate_token(
-        &self,
-        token: &CoherenceToken,
-    ) -> CoherenceResult<()> {
-        if token.state_id() != self.state_id
-            || token.memory_id() != self.memory_id
-        {
+    pub fn validate_token(&self, token: &CoherenceToken) -> CoherenceResult<()> {
+        if token.state_id() != self.state_id || token.memory_id() != self.memory_id {
             return Err(MemoryError::concurrency_conflict(
                 "coherence token belongs to another memory resource",
             ));
@@ -1133,9 +1105,7 @@ impl CoherenceDomain {
         }
 
         let participant = self.participant(token.location()).ok_or_else(|| {
-            MemoryError::concurrency_conflict(
-                "coherence token participant is no longer attached",
-            )
+            MemoryError::concurrency_conflict("coherence token participant is no longer attached")
         })?;
 
         if participant.generation() != token.generation() {
@@ -1154,9 +1124,7 @@ impl CoherenceDomain {
         access: CoherenceAccess,
     ) -> CoherenceResult<()> {
         let participant = self.participant(id).ok_or_else(|| {
-            MemoryError::invalid_argument(
-                "coherence access requested for unknown participant",
-            )
+            MemoryError::invalid_argument("coherence access requested for unknown participant")
         })?;
 
         if !participant.capabilities().allows(access) {
@@ -1171,9 +1139,7 @@ impl CoherenceDomain {
             ));
         }
 
-        if access.requires_local_read()
-            && participant.state() == CoherenceCopyState::Stale
-        {
+        if access.requires_local_read() && participant.state() == CoherenceCopyState::Stale {
             return Err(MemoryError::coherence_error(
                 "read requires synchronization of stale memory",
             ));
@@ -1186,10 +1152,7 @@ impl CoherenceDomain {
     ///
     /// This operation does not commit the write. It only marks the participant
     /// as dirty. The caller must later call `commit_write`.
-    pub fn begin_write(
-        &mut self,
-        id: &CoherenceLocationId,
-    ) -> CoherenceResult<()> {
+    pub fn begin_write(&mut self, id: &CoherenceLocationId) -> CoherenceResult<()> {
         self.validate_access(id, CoherenceAccess::Write)?;
 
         let participant = self.participant_mut(id)?;
@@ -1219,11 +1182,7 @@ impl CoherenceDomain {
         let next_generation = self
             .generation
             .checked_next()
-            .ok_or_else(|| {
-                MemoryError::arithmetic_overflow(
-                    "coherence generation overflow",
-                )
-            })?;
+            .ok_or_else(|| MemoryError::arithmetic_overflow("coherence generation overflow"))?;
 
         self.generation = next_generation;
 
@@ -1231,9 +1190,7 @@ impl CoherenceDomain {
         participant.state = CoherenceCopyState::Clean;
 
         for other in &mut self.participants {
-            if other.id() != id
-                && other.state() != CoherenceCopyState::Detached
-            {
+            if other.id() != id && other.state() != CoherenceCopyState::Detached {
                 other.state = if other.capabilities().provider_managed {
                     CoherenceCopyState::ProviderManaged
                 } else {
@@ -1246,9 +1203,7 @@ impl CoherenceDomain {
             self.participant(id)
                 .map(|participant| participant.id().location())
                 .ok_or_else(|| {
-                    MemoryError::invariant_violation(
-                        "committed coherence participant disappeared",
-                    )
+                    MemoryError::invariant_violation("committed coherence participant disappeared")
                 })?,
         );
 
@@ -1258,10 +1213,7 @@ impl CoherenceDomain {
     }
 
     /// Marks a participant as stale because another participant is newer.
-    pub fn mark_stale(
-        &mut self,
-        id: &CoherenceLocationId,
-    ) -> CoherenceResult<()> {
+    pub fn mark_stale(&mut self, id: &CoherenceLocationId) -> CoherenceResult<()> {
         let participant = self.participant_mut(id)?;
 
         if participant.state() == CoherenceCopyState::Detached {
@@ -1282,10 +1234,7 @@ impl CoherenceDomain {
     }
 
     /// Begins synchronization for a participant.
-    pub fn begin_synchronization(
-        &mut self,
-        id: &CoherenceLocationId,
-    ) -> CoherenceResult<()> {
+    pub fn begin_synchronization(&mut self, id: &CoherenceLocationId) -> CoherenceResult<()> {
         let participant = self.participant_mut(id)?;
 
         if !participant.capabilities().synchronization {
@@ -1340,10 +1289,7 @@ impl CoherenceDomain {
     }
 
     /// Invalidates a participant.
-    pub fn invalidate(
-        &mut self,
-        id: &CoherenceLocationId,
-    ) -> CoherenceResult<()> {
+    pub fn invalidate(&mut self, id: &CoherenceLocationId) -> CoherenceResult<()> {
         let participant = self.participant_mut(id)?;
 
         participant.state = CoherenceCopyState::Invalid;
@@ -1354,10 +1300,7 @@ impl CoherenceDomain {
     }
 
     /// Detaches a participant.
-    pub fn detach(
-        &mut self,
-        id: &CoherenceLocationId,
-    ) -> CoherenceResult<()> {
+    pub fn detach(&mut self, id: &CoherenceLocationId) -> CoherenceResult<()> {
         let participant = self.participant_mut(id)?;
 
         if participant.state() == CoherenceCopyState::Dirty {
@@ -1374,10 +1317,7 @@ impl CoherenceDomain {
     }
 
     /// Refreshes a participant to the current generation.
-    pub fn refresh(
-        &mut self,
-        id: &CoherenceLocationId,
-    ) -> CoherenceResult<CoherenceGeneration> {
+    pub fn refresh(&mut self, id: &CoherenceLocationId) -> CoherenceResult<CoherenceGeneration> {
         let participant = self.participant_mut(id)?;
 
         if !participant.capabilities().synchronization {
@@ -1408,18 +1348,16 @@ impl CoherenceDomain {
     ///
     /// Epoch advancement invalidates tokens from previous execution phases.
     pub fn advance_epoch(&mut self) -> CoherenceResult<CoherenceEpoch> {
-        let next_epoch = self.epoch.checked_next().ok_or_else(|| {
-            MemoryError::arithmetic_overflow(
-                "coherence epoch overflow",
-            )
-        })?;
+        let next_epoch = self
+            .epoch
+            .checked_next()
+            .ok_or_else(|| MemoryError::arithmetic_overflow("coherence epoch overflow"))?;
 
         self.epoch = next_epoch;
 
         for participant in &mut self.participants {
             if participant.state() != CoherenceCopyState::Detached {
-                participant.state = if participant.capabilities().provider_managed
-                {
+                participant.state = if participant.capabilities().provider_managed {
                     CoherenceCopyState::ProviderManaged
                 } else {
                     CoherenceCopyState::Stale
@@ -1434,37 +1372,21 @@ impl CoherenceDomain {
 
     /// Checks whether a participant is synchronized with the current
     /// generation.
-    pub fn is_current(
-        &self,
-        id: &CoherenceLocationId,
-    ) -> CoherenceResult<bool> {
-        let participant = self.participant(id).ok_or_else(|| {
-            MemoryError::invalid_argument(
-                "unknown coherence participant",
-            )
-        })?;
+    pub fn is_current(&self, id: &CoherenceLocationId) -> CoherenceResult<bool> {
+        let participant = self
+            .participant(id)
+            .ok_or_else(|| MemoryError::invalid_argument("unknown coherence participant"))?;
 
-        Ok(
-            participant.generation() == self.generation
-                && participant.state().is_readable(),
-        )
+        Ok(participant.generation() == self.generation && participant.state().is_readable())
     }
 
     /// Determines whether synchronization is needed for a requested read.
-    pub fn needs_synchronization(
-        &self,
-        id: &CoherenceLocationId,
-    ) -> CoherenceResult<bool> {
-        let participant = self.participant(id).ok_or_else(|| {
-            MemoryError::invalid_argument(
-                "unknown coherence participant",
-            )
-        })?;
+    pub fn needs_synchronization(&self, id: &CoherenceLocationId) -> CoherenceResult<bool> {
+        let participant = self
+            .participant(id)
+            .ok_or_else(|| MemoryError::invalid_argument("unknown coherence participant"))?;
 
-        Ok(
-            participant.generation() != self.generation
-                || participant.state().requires_refresh(),
-        )
+        Ok(participant.generation() != self.generation || participant.state().requires_refresh())
     }
 
     /// Validates a proposed synchronization.
@@ -1476,17 +1398,12 @@ impl CoherenceDomain {
         reason: SynchronizationReason,
     ) -> CoherenceResult<()> {
         let source_participant = self.participant(source).ok_or_else(|| {
-            MemoryError::invalid_argument(
-                "unknown coherence synchronization source",
-            )
+            MemoryError::invalid_argument("unknown coherence synchronization source")
         })?;
 
-        let destination_participant =
-            self.participant(destination).ok_or_else(|| {
-                MemoryError::invalid_argument(
-                    "unknown coherence synchronization destination",
-                )
-            })?;
+        let destination_participant = self.participant(destination).ok_or_else(|| {
+            MemoryError::invalid_argument("unknown coherence synchronization destination")
+        })?;
 
         if source == destination {
             return Err(MemoryError::invalid_argument(
@@ -1495,9 +1412,7 @@ impl CoherenceDomain {
         }
 
         if !source_participant.capabilities().synchronization
-            || !destination_participant
-                .capabilities()
-                .synchronization
+            || !destination_participant.capabilities().synchronization
         {
             return Err(MemoryError::unsupported_operation(
                 "source and destination must support synchronization",
@@ -1522,8 +1437,7 @@ impl CoherenceDomain {
             }
 
             SynchronizationDirection::DestinationToSource => {
-                if destination_participant.state() == CoherenceCopyState::Stale
-                {
+                if destination_participant.state() == CoherenceCopyState::Stale {
                     return Err(MemoryError::coherence_error(
                         "stale destination cannot become authoritative",
                     ));
@@ -1532,8 +1446,7 @@ impl CoherenceDomain {
 
             SynchronizationDirection::Bidirectional => {
                 if source_participant.state() == CoherenceCopyState::Dirty
-                    && destination_participant.state()
-                        == CoherenceCopyState::Dirty
+                    && destination_participant.state() == CoherenceCopyState::Dirty
                 {
                     if self.conflict_policy == ConflictPolicy::Reject {
                         return Err(MemoryError::concurrency_conflict(
@@ -1545,9 +1458,7 @@ impl CoherenceDomain {
 
             SynchronizationDirection::ProviderManaged => {
                 if !source_participant.capabilities().provider_managed
-                    && !destination_participant
-                        .capabilities()
-                        .provider_managed
+                    && !destination_participant.capabilities().provider_managed
                 {
                     return Err(MemoryError::unsupported_operation(
                         "provider-managed synchronization requires a provider participant",
@@ -1559,10 +1470,7 @@ impl CoherenceDomain {
         match reason {
             SynchronizationReason::ReadPreparation
             | SynchronizationReason::ExecutionPreparation => {
-                if destination_participant
-                    .capabilities()
-                    .provider_managed
-                {
+                if destination_participant.capabilities().provider_managed {
                     // A provider-managed destination does not imply that a
                     // local state copy exists. The synchronization layer must
                     // use the provider's native mechanism.
@@ -1588,11 +1496,9 @@ impl CoherenceDomain {
         &self,
         destination: &CoherenceLocationId,
     ) -> CoherenceResult<SynchronizationDirection> {
-        let participant = self.participant(destination).ok_or_else(|| {
-            MemoryError::invalid_argument(
-                "unknown coherence destination",
-            )
-        })?;
+        let participant = self
+            .participant(destination)
+            .ok_or_else(|| MemoryError::invalid_argument("unknown coherence destination"))?;
 
         match self.authority {
             CoherenceAuthority::Host
@@ -1602,22 +1508,16 @@ impl CoherenceDomain {
                 Ok(SynchronizationDirection::SourceToDestination)
             }
 
-            CoherenceAuthority::External
-            | CoherenceAuthority::Opaque => {
+            CoherenceAuthority::External | CoherenceAuthority::Opaque => {
                 Ok(SynchronizationDirection::ProviderManaged)
             }
 
-            CoherenceAuthority::Shared => {
-                Ok(SynchronizationDirection::Bidirectional)
-            }
+            CoherenceAuthority::Shared => Ok(SynchronizationDirection::Bidirectional),
         }
     }
 
     /// Validates that a generation can be committed.
-    pub fn validate_generation(
-        &self,
-        observed: CoherenceGeneration,
-    ) -> CoherenceResult<()> {
+    pub fn validate_generation(&self, observed: CoherenceGeneration) -> CoherenceResult<()> {
         if observed != self.generation {
             return Err(MemoryError::stale_generation(
                 "observed coherence generation does not match current generation",
@@ -1684,10 +1584,7 @@ impl CoherenceDomain {
 
         let all_current = self.participants.iter().all(|participant| {
             participant.generation() == self.generation
-                && matches!(
-                    participant.state(),
-                    CoherenceCopyState::Clean
-                )
+                && matches!(participant.state(), CoherenceCopyState::Clean)
         });
 
         self.consistency = if all_current {
@@ -1708,11 +1605,7 @@ impl CoherenceDomain {
         self.participants
             .iter_mut()
             .find(|participant| participant.id() == id)
-            .ok_or_else(|| {
-                MemoryError::invalid_argument(
-                    "unknown coherence participant",
-                )
-            })
+            .ok_or_else(|| MemoryError::invalid_argument("unknown coherence participant"))
     }
 }
 
@@ -1748,12 +1641,7 @@ impl SynchronizationRequest {
         reason: SynchronizationReason,
         timeout: Option<Duration>,
     ) -> CoherenceResult<Self> {
-        domain.validate_synchronization(
-            &source,
-            &destination,
-            direction,
-            reason,
-        )?;
+        domain.validate_synchronization(&source, &destination, direction, reason)?;
 
         Ok(Self {
             state_id: domain.state_id(),
@@ -1814,13 +1702,8 @@ impl SynchronizationRequest {
     }
 
     /// Validates that the request is still current.
-    pub fn validate(
-        &self,
-        domain: &CoherenceDomain,
-    ) -> CoherenceResult<()> {
-        if self.state_id != domain.state_id()
-            || self.memory_id != domain.memory_id()
-        {
+    pub fn validate(&self, domain: &CoherenceDomain) -> CoherenceResult<()> {
+        if self.state_id != domain.state_id() || self.memory_id != domain.memory_id() {
             return Err(MemoryError::concurrency_conflict(
                 "synchronization request targets another memory resource",
             ));
@@ -1933,10 +1816,7 @@ pub trait CoherenceProvider {
     fn generation(&self) -> CoherenceResult<CoherenceGeneration>;
 
     /// Validates a provider-owned coherence token.
-    fn validate_token(
-        &self,
-        token: &CoherenceToken,
-    ) -> CoherenceResult<()>;
+    fn validate_token(&self, token: &CoherenceToken) -> CoherenceResult<()>;
 
     /// Requests provider-managed synchronization.
     ///
@@ -1951,11 +1831,7 @@ pub trait CoherenceProvider {
 // Helper functions
 // =============================================================================
 
-fn validate_name(
-    value: &str,
-    maximum: usize,
-    description: &'static str,
-) -> CoherenceResult<()> {
+fn validate_name(value: &str, maximum: usize, description: &'static str) -> CoherenceResult<()> {
     if value.is_empty() {
         return Err(MemoryError::invalid_argument(description));
     }
@@ -1971,28 +1847,19 @@ fn validate_name(
     Ok(())
 }
 
-fn authority_for_location(
-    location: &CoherenceLocation,
-) -> CoherenceAuthority {
+fn authority_for_location(location: &CoherenceLocation) -> CoherenceAuthority {
     match location {
-        CoherenceLocation::Host | CoherenceLocation::PinnedHost => {
-            CoherenceAuthority::Host
+        CoherenceLocation::Host | CoherenceLocation::PinnedHost => CoherenceAuthority::Host,
+
+        CoherenceLocation::Device | CoherenceLocation::Unified => CoherenceAuthority::Device,
+
+        CoherenceLocation::DistributedNode(_) => CoherenceAuthority::Distributed,
+
+        CoherenceLocation::RemoteProvider | CoherenceLocation::External => {
+            CoherenceAuthority::External
         }
 
-        CoherenceLocation::Device | CoherenceLocation::Unified => {
-            CoherenceAuthority::Device
-        }
-
-        CoherenceLocation::DistributedNode(_) => {
-            CoherenceAuthority::Distributed
-        }
-
-        CoherenceLocation::RemoteProvider
-        | CoherenceLocation::External => CoherenceAuthority::External,
-
-        CoherenceLocation::Opaque | CoherenceLocation::Custom(_) => {
-            CoherenceAuthority::Opaque
-        }
+        CoherenceLocation::Opaque | CoherenceLocation::Custom(_) => CoherenceAuthority::Opaque,
     }
 }
 
@@ -2013,29 +1880,18 @@ mod tests {
     }
 
     fn host() -> CoherenceLocationId {
-        CoherenceLocationId::new(
-            "test",
-            CoherenceLocation::Host,
-        )
-        .expect("valid host location")
+        CoherenceLocationId::new("test", CoherenceLocation::Host).expect("valid host location")
     }
 
     fn device() -> CoherenceLocationId {
-        CoherenceLocationId::new(
-            "test",
-            CoherenceLocation::Device,
-        )
-        .expect("valid device location")
+        CoherenceLocationId::new("test", CoherenceLocation::Device).expect("valid device location")
     }
 
     #[test]
     fn generation_advances_without_overflow() {
         let generation = CoherenceGeneration::INITIAL;
 
-        assert_eq!(
-            generation.checked_next(),
-            Some(CoherenceGeneration::new(2))
-        );
+        assert_eq!(generation.checked_next(), Some(CoherenceGeneration::new(2)));
     }
 
     #[test]
@@ -2121,29 +1977,19 @@ mod tests {
             .add_participant(device_participant)
             .expect("device participant");
 
-        domain
-            .begin_write(&host())
-            .expect("begin host write");
+        domain.begin_write(&host()).expect("begin host write");
 
-        let generation = domain
-            .commit_write(&host())
-            .expect("commit host write");
+        let generation = domain.commit_write(&host()).expect("commit host write");
 
         assert_eq!(generation, CoherenceGeneration::new(2));
 
         assert_eq!(
-            domain
-                .participant(&host())
-                .expect("host")
-                .state(),
+            domain.participant(&host()).expect("host").state(),
             CoherenceCopyState::Clean
         );
 
         assert_eq!(
-            domain
-                .participant(&device())
-                .expect("device")
-                .state(),
+            domain.participant(&device()).expect("device").state(),
             CoherenceCopyState::Stale
         );
     }

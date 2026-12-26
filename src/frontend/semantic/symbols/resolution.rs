@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -244,10 +243,7 @@ impl NameReference {
     pub fn terminal_name(&self) -> &str {
         // Construction guarantees that the path contains at least one segment.
         // Using last() keeps this accessor safe if the representation changes.
-        self.segments
-            .last()
-            .map(String::as_str)
-            .unwrap_or_default()
+        self.segments.last().map(String::as_str).unwrap_or_default()
     }
 
     /// Return whether this reference contains more than one path segment.
@@ -276,7 +272,10 @@ impl fmt::Display for NameReferenceError {
         match self {
             Self::EmptyPath => formatter.write_str("name reference path is empty"),
             Self::EmptySegment { index } => {
-                write!(formatter, "name reference contains an empty segment at index {index}")
+                write!(
+                    formatter,
+                    "name reference contains an empty segment at index {index}"
+                )
             }
         }
     }
@@ -372,10 +371,7 @@ impl<Id> ResolutionRecord<Id> {
     /// This constructor is public to support controlled integration and tests.
     /// Normal production results should be produced by [`ResolutionEngine`].
     #[must_use]
-    pub const fn new(
-        reference: NameReference,
-        status: ResolutionStatus<Id>,
-    ) -> Self {
+    pub const fn new(reference: NameReference, status: ResolutionStatus<Id>) -> Self {
         Self { reference, status }
     }
 
@@ -506,12 +502,12 @@ impl ResolutionEngine {
         let mut results = Vec::new();
 
         for reference in references {
-            let scope_chain = scopes
-                .ancestor_chain(reference.scope())
-                .map_err(|error| ResolutionError::InvalidScopeChain {
+            let scope_chain = scopes.ancestor_chain(reference.scope()).map_err(|error| {
+                ResolutionError::InvalidScopeChain {
                     reference: reference.node_id(),
                     message: error.to_string(),
-                })?;
+                }
+            })?;
 
             let status = if reference.is_qualified() {
                 self.resolve_qualified(
@@ -535,18 +531,19 @@ impl ResolutionEngine {
             left.reference
                 .node_id()
                 .cmp(&right.reference.node_id())
-                .then_with(|| left.reference.scope().get().cmp(&right.reference.scope().get()))
+                .then_with(|| {
+                    left.reference
+                        .scope()
+                        .get()
+                        .cmp(&right.reference.scope().get())
+                })
                 .then_with(|| {
                     left.reference
                         .namespace()
                         .as_str()
                         .cmp(right.reference.namespace().as_str())
                 })
-                .then_with(|| {
-                    left.reference
-                        .segments()
-                        .cmp(right.reference.segments())
-                })
+                .then_with(|| left.reference.segments().cmp(right.reference.segments()))
         });
 
         Ok(results)
@@ -567,11 +564,7 @@ impl ResolutionEngine {
             return ResolutionStatus::Unresolved;
         };
 
-        match symbols.lookup_in_scopes(
-            scope_chain.iter(),
-            reference.namespace(),
-            name,
-        ) {
+        match symbols.lookup_in_scopes(scope_chain.iter(), reference.namespace(), name) {
             Some(record) => ResolutionStatus::Resolved {
                 symbol_id: record.id().clone(),
                 declaration_scope: *record.scope(),
@@ -595,12 +588,7 @@ impl ResolutionEngine {
             return Ok(ResolutionStatus::QualifiedResolverUnavailable);
         };
 
-        let lookup = resolver.resolve_qualified(
-            reference,
-            scope_chain,
-            scopes,
-            symbols,
-        );
+        let lookup = resolver.resolve_qualified(reference, scope_chain, scopes, symbols);
 
         match lookup {
             QualifiedLookup::Resolved(symbol_id) => {
@@ -624,24 +612,19 @@ impl ResolutionEngine {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::frontend::ast::node::source::SourceId;
     use super::super::scopes::ScopeTree;
     use super::super::table::{SymbolRecord, SymbolTable};
+    use super::*;
+    use crate::frontend::ast::node::source::SourceId;
 
     fn namespace() -> SymbolNamespace {
         SymbolNamespace::new("value").expect("valid namespace")
     }
 
-    fn reference(
-        node_id: NodeId,
-        scope: ScopeId,
-        name: &str,
-    ) -> NameReference {
+    fn reference(node_id: NodeId, scope: ScopeId, name: &str) -> NameReference {
         NameReference::new(
             node_id,
-            Span::from_usize(SourceId::from_raw(1), 0, name.len())
-                .expect("valid source span"),
+            Span::from_usize(SourceId::from_raw(1), 0, name.len()).expect("valid source span"),
             scope,
             namespace(),
             vec![name.to_owned()],
@@ -656,14 +639,8 @@ mod tests {
 
         symbols
             .insert(
-                SymbolRecord::new(
-                    10,
-                    ScopeId::root(),
-                    namespace(),
-                    "value",
-                    (),
-                )
-                .expect("valid symbol"),
+                SymbolRecord::new(10, ScopeId::root(), namespace(), "value", ())
+                    .expect("valid symbol"),
             )
             .expect("insert symbol");
 
@@ -686,34 +663,25 @@ mod tests {
     fn lexical_lookup_prefers_the_nearest_declaration() {
         let mut scopes = ScopeTree::new();
         let child = scopes
-            .create_child(ScopeId::root(), super::super::scopes::ScopeKind::Lexical, None)
+            .create_child(
+                ScopeId::root(),
+                super::super::scopes::ScopeKind::Lexical,
+                None,
+            )
             .expect("create child scope");
 
         let mut symbols: SymbolTable<u64, ScopeId, ()> = SymbolTable::new();
 
         symbols
             .insert(
-                SymbolRecord::new(
-                    1,
-                    ScopeId::root(),
-                    namespace(),
-                    "item",
-                    (),
-                )
-                .expect("valid root symbol"),
+                SymbolRecord::new(1, ScopeId::root(), namespace(), "item", ())
+                    .expect("valid root symbol"),
             )
             .expect("insert root symbol");
 
         symbols
             .insert(
-                SymbolRecord::new(
-                    2,
-                    child,
-                    namespace(),
-                    "item",
-                    (),
-                )
-                .expect("valid child symbol"),
+                SymbolRecord::new(2, child, namespace(), "item", ()).expect("valid child symbol"),
             )
             .expect("insert child symbol");
 
@@ -752,8 +720,7 @@ mod tests {
 
         let input = NameReference::new(
             NodeId::first(),
-            Span::from_usize(SourceId::from_raw(1), 0, 9)
-                .expect("valid span"),
+            Span::from_usize(SourceId::from_raw(1), 0, 9).expect("valid span"),
             ScopeId::root(),
             namespace(),
             vec!["module".to_owned(), "member".to_owned()],
@@ -774,8 +741,7 @@ mod tests {
     fn empty_paths_are_rejected() {
         let result = NameReference::new(
             NodeId::first(),
-            Span::from_usize(SourceId::from_raw(1), 0, 0)
-                .expect("valid span"),
+            Span::from_usize(SourceId::from_raw(1), 0, 0).expect("valid span"),
             ScopeId::root(),
             namespace(),
             Vec::new(),
@@ -791,14 +757,8 @@ mod tests {
 
         symbols
             .insert(
-                SymbolRecord::new(
-                    1,
-                    ScopeId::root(),
-                    namespace(),
-                    "first",
-                    (),
-                )
-                .expect("valid symbol"),
+                SymbolRecord::new(1, ScopeId::root(), namespace(), "first", ())
+                    .expect("valid symbol"),
             )
             .expect("insert symbol");
 
@@ -810,12 +770,7 @@ mod tests {
         );
 
         let results = ResolutionEngine::new()
-            .resolve_all(
-                [second, first],
-                &scopes,
-                &symbols,
-                None,
-            )
+            .resolve_all([second, first], &scopes, &symbols, None)
             .expect("resolution succeeds");
 
         assert_eq!(results[0].reference().node_id(), NodeId::first());

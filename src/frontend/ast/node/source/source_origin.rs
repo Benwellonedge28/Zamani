@@ -244,17 +244,7 @@ pub const SOURCE_ORIGIN_SCHEMA_VERSION: u16 = 1;
 ///
 /// `u64` provides a stable, platform-independent serialized representation.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 #[repr(transparent)]
 pub struct OriginId(u64);
@@ -310,17 +300,7 @@ impl fmt::Display for OriginId {
 ///
 /// Domain identity belongs elsewhere in the AST extension/domain system.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 #[non_exhaustive]
 pub enum SourceOriginKind {
@@ -423,18 +403,7 @@ impl fmt::Display for SourceOriginKind {
 /// - future computational representations
 ///
 /// does not require changing the core AST provenance model.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct OriginNamespace {
     value: String,
 }
@@ -525,18 +494,7 @@ impl fmt::Display for OriginNamespace {
 /// Cycles are not prevented by this low-level value because the type itself
 /// does not own a provenance graph. Cycle detection belongs to the provenance
 /// registry/validator.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct OriginRef {
     id: OriginId,
 }
@@ -628,11 +586,7 @@ impl SourceOrigin {
 
     /// Creates a generated origin with an optional parent provenance.
     #[must_use]
-    pub const fn generated(
-        id: OriginId,
-        span: Option<Span>,
-        parent: Option<OriginRef>,
-    ) -> Self {
+    pub const fn generated(id: OriginId, span: Option<Span>, parent: Option<OriginRef>) -> Self {
         Self {
             kind: SourceOriginKind::Generated,
             id,
@@ -683,11 +637,7 @@ impl SourceOrigin {
 
     /// Creates a desugared origin.
     #[must_use]
-    pub const fn desugared(
-        id: OriginId,
-        span: Option<Span>,
-        parent: Option<OriginRef>,
-    ) -> Self {
+    pub const fn desugared(id: OriginId, span: Option<Span>, parent: Option<OriginRef>) -> Self {
         Self {
             kind: SourceOriginKind::Desugared,
             id,
@@ -700,11 +650,7 @@ impl SourceOrigin {
 
     /// Creates a transformed origin.
     #[must_use]
-    pub const fn transformed(
-        id: OriginId,
-        span: Option<Span>,
-        parent: Option<OriginRef>,
-    ) -> Self {
+    pub const fn transformed(id: OriginId, span: Option<Span>, parent: Option<OriginRef>) -> Self {
         Self {
             kind: SourceOriginKind::Transformed,
             id,
@@ -859,10 +805,7 @@ impl SourceOrigin {
     ///
     /// The original value is not modified.
     #[must_use]
-    pub fn with_namespace(
-        mut self,
-        namespace: Option<OriginNamespace>,
-    ) -> Self {
+    pub fn with_namespace(mut self, namespace: Option<OriginNamespace>) -> Self {
         self.namespace = namespace;
         self
     }
@@ -1046,20 +989,12 @@ mod tests {
     }
 
     fn span() -> Span {
-        Span::new(
-            source_id(),
-            10_u64.into(),
-            20_u64.into(),
-        )
-        .expect("test span must be valid")
+        Span::new(source_id(), 10_u64.into(), 20_u64.into()).expect("test span must be valid")
     }
 
     #[test]
     fn source_origin_preserves_source_provenance() {
-        let origin = SourceOrigin::source(
-            OriginId::from_raw(1),
-            span(),
-        );
+        let origin = SourceOrigin::source(OriginId::from_raw(1), span());
 
         assert_eq!(origin.kind(), SourceOriginKind::Source);
         assert_eq!(origin.id(), OriginId::from_raw(1));
@@ -1073,11 +1008,7 @@ mod tests {
     fn generated_origin_can_reference_parent() {
         let parent = OriginRef::new(OriginId::from_raw(10));
 
-        let origin = SourceOrigin::generated(
-            OriginId::from_raw(11),
-            Some(span()),
-            Some(parent),
-        );
+        let origin = SourceOrigin::generated(OriginId::from_raw(11), Some(span()), Some(parent));
 
         assert!(origin.is_derived());
         assert_eq!(origin.parent(), Some(parent));
@@ -1102,9 +1033,7 @@ mod tests {
 
     #[test]
     fn synthetic_origin_does_not_require_a_span() {
-        let origin = SourceOrigin::synthetic(
-            OriginId::from_raw(3),
-        );
+        let origin = SourceOrigin::synthetic(OriginId::from_raw(3));
 
         assert!(origin.span().is_none());
         assert!(origin.source_id().is_none());
@@ -1114,14 +1043,8 @@ mod tests {
 
     #[test]
     fn provenance_kind_is_not_a_domain_registry() {
-        assert_eq!(
-            SourceOriginKind::Source.as_str(),
-            "source"
-        );
-        assert_eq!(
-            SourceOriginKind::Imported.as_str(),
-            "imported"
-        );
+        assert_eq!(SourceOriginKind::Source.as_str(), "source");
+        assert_eq!(SourceOriginKind::Imported.as_str(), "imported");
     }
 
     #[test]
@@ -1135,22 +1058,14 @@ mod tests {
 
     #[test]
     fn namespace_preserves_external_identity_without_hard_coding_formats() {
-        let namespace = OriginNamespace::new(
-            "future.quantum.representation.v1",
-        );
+        let namespace = OriginNamespace::new("future.quantum.representation.v1");
 
-        assert_eq!(
-            namespace.as_str(),
-            "future.quantum.representation.v1"
-        );
+        assert_eq!(namespace.as_str(), "future.quantum.representation.v1");
     }
 
     #[test]
     fn chain_preserves_order() {
-        let first = SourceOrigin::source(
-            OriginId::from_raw(1),
-            span(),
-        );
+        let first = SourceOrigin::source(OriginId::from_raw(1), span());
 
         let second = SourceOrigin::desugared(
             OriginId::from_raw(2),
@@ -1169,27 +1084,17 @@ mod tests {
 
     #[test]
     fn chain_round_trip_shape_is_preserved() {
-        let origin = SourceOrigin::source(
-            OriginId::from_raw(1),
-            span(),
-        );
+        let origin = SourceOrigin::source(OriginId::from_raw(1), span());
 
-        let chain = SourceOriginChain::from_vec(
-            vec![origin.clone()],
-        );
+        let chain = SourceOriginChain::from_vec(vec![origin.clone()]);
 
-        let restored = SourceOriginChain::from_vec(
-            chain.as_slice().to_vec(),
-        );
+        let restored = SourceOriginChain::from_vec(chain.as_slice().to_vec());
 
         assert_eq!(chain, restored);
     }
 
     #[test]
     fn schema_version_is_independent() {
-        assert_eq!(
-            SourceOrigin::schema_version(),
-            SOURCE_ORIGIN_SCHEMA_VERSION
-        );
+        assert_eq!(SourceOrigin::schema_version(), SOURCE_ORIGIN_SCHEMA_VERSION);
     }
 }

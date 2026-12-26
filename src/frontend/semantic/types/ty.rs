@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -453,7 +452,11 @@ impl TypeLevelValue {
         }
 
         let normalized = input.trim_start_matches('0');
-        let normalized = if normalized.is_empty() { "0" } else { normalized };
+        let normalized = if normalized.is_empty() {
+            "0"
+        } else {
+            normalized
+        };
 
         Ok(Self::Integer(Arc::<str>::from(normalized)))
     }
@@ -744,10 +747,7 @@ impl SemanticType {
 
     /// Creates a parameterized named type.
     #[must_use]
-    pub fn applied(
-        name: QualifiedName,
-        arguments: Vec<SemanticType>,
-    ) -> Self {
+    pub fn applied(name: QualifiedName, arguments: Vec<SemanticType>) -> Self {
         Self::Named {
             name,
             nominal_id: None,
@@ -815,8 +815,10 @@ impl SemanticType {
             | Self::TypeApplication {
                 arguments,
                 constructor: _,
-            } => arguments.iter().any(Self::is_incomplete)
-                || matches!(self, Self::TypeApplication { constructor, .. } if constructor.is_incomplete()),
+            } => {
+                arguments.iter().any(Self::is_incomplete)
+                    || matches!(self, Self::TypeApplication { constructor, .. } if constructor.is_incomplete())
+            }
 
             Self::Array { element, .. }
             | Self::Slice(element)
@@ -834,7 +836,9 @@ impl SemanticType {
             Self::Function {
                 parameters, result, ..
             } => {
-                parameters.iter().any(|parameter| parameter.ty.is_incomplete())
+                parameters
+                    .iter()
+                    .any(|parameter| parameter.ty.is_incomplete())
                     || result.is_incomplete()
             }
 
@@ -861,10 +865,7 @@ impl SemanticType {
     ///
     /// This does not perform name resolution, type compatibility, unification,
     /// trait resolution, or domain-specific semantic validation.
-    pub fn validate(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeValidationError> {
+    pub fn validate(&self, policy: &TypeValidationPolicy) -> Result<(), TypeValidationError> {
         self.validate_at(policy, 0)
     }
 
@@ -875,9 +876,7 @@ impl SemanticType {
     ) -> Result<(), TypeValidationError> {
         if let Some(max_depth) = policy.max_depth {
             if depth > max_depth {
-                return Err(TypeValidationError::TraversalBudgetExceeded {
-                    limit: max_depth,
-                });
+                return Err(TypeValidationError::TraversalBudgetExceeded { limit: max_depth });
             }
         }
 
@@ -894,10 +893,7 @@ impl SemanticType {
                 }
             }
 
-            Self::Primitive(PrimitiveType::Float(FloatFormat::Extension {
-                name,
-                parameters,
-            })) => {
+            Self::Primitive(PrimitiveType::Float(FloatFormat::Extension { name, parameters })) => {
                 name.validate()?;
                 for parameter in parameters {
                     parameter.validate_at(policy, next)?;
@@ -931,9 +927,7 @@ impl SemanticType {
 
             Self::Variable(_) | Self::Never | Self::Unit | Self::SelfType | Self::Error => {}
 
-            Self::Tuple(elements)
-            | Self::Union(elements)
-            | Self::Intersection(elements) => {
+            Self::Tuple(elements) | Self::Union(elements) | Self::Intersection(elements) => {
                 for element in elements {
                     element.validate_at(policy, next)?;
                 }
@@ -1099,11 +1093,12 @@ impl fmt::Display for TypeValidationError {
             Self::InvalidCardinality => {
                 f.write_str("cardinality must be a non-negative decimal integer")
             }
-            Self::EmptySymbolicExpression => {
-                f.write_str("symbolic expression must not be empty")
-            }
+            Self::EmptySymbolicExpression => f.write_str("symbolic expression must not be empty"),
             Self::TraversalBudgetExceeded { limit } => {
-                write!(f, "type validation traversal budget exceeded (limit {limit})")
+                write!(
+                    f,
+                    "type validation traversal budget exceeded (limit {limit})"
+                )
             }
         }
     }
@@ -1308,21 +1303,13 @@ impl fmt::Display for SemanticType {
                 parameter,
                 parameter_type,
                 body,
-            } => write!(
-                f,
-                "Pi<{}: {}, {}>",
-                parameter.name, parameter_type, body
-            ),
+            } => write!(f, "Pi<{}: {}, {}>", parameter.name, parameter_type, body),
 
             Self::Sigma {
                 parameter,
                 parameter_type,
                 body,
-            } => write!(
-                f,
-                "Sigma<{}: {}, {}>",
-                parameter.name, parameter_type, body
-            ),
+            } => write!(f, "Sigma<{}: {}, {}>", parameter.name, parameter_type, body),
 
             Self::Identity { left, right } => write!(f, "Identity<{left}, {right}>"),
             Self::Associated { base, member } => write!(f, "{base}::{member}"),
@@ -1361,10 +1348,7 @@ impl fmt::Display for ParameterMode {
     }
 }
 
-fn fmt_type_arguments(
-    f: &mut fmt::Formatter<'_>,
-    arguments: &[SemanticType],
-) -> fmt::Result {
+fn fmt_type_arguments(f: &mut fmt::Formatter<'_>, arguments: &[SemanticType]) -> fmt::Result {
     if arguments.is_empty() {
         return Ok(());
     }
@@ -1384,10 +1368,7 @@ fn fmt_type_list(f: &mut fmt::Formatter<'_>, types: &[SemanticType]) -> fmt::Res
     Ok(())
 }
 
-fn fmt_qualified_names(
-    f: &mut fmt::Formatter<'_>,
-    names: &[QualifiedName],
-) -> fmt::Result {
+fn fmt_qualified_names(f: &mut fmt::Formatter<'_>, names: &[QualifiedName]) -> fmt::Result {
     for (index, name) in names.iter().enumerate() {
         if index != 0 {
             f.write_str(", ")?;
@@ -1429,10 +1410,7 @@ mod tests {
         let value_text = "12345678901234567890123456789012345678901234567890";
         let value = TypeLevelValue::integer(value_text).expect("valid cardinality");
 
-        assert_eq!(
-            value,
-            TypeLevelValue::Integer(Arc::<str>::from(value_text))
-        );
+        assert_eq!(value, TypeLevelValue::Integer(Arc::<str>::from(value_text)));
         assert!(TypeLevelValue::integer("-1").is_err());
         assert!(TypeLevelValue::integer("1.5").is_err());
     }
@@ -1498,9 +1476,7 @@ mod tests {
             SemanticType::Unit,
         ))));
 
-        let policy = TypeValidationPolicy {
-            max_depth: Some(1),
-        };
+        let policy = TypeValidationPolicy { max_depth: Some(1) };
 
         assert_eq!(
             ty.validate(&policy),
@@ -1530,10 +1506,7 @@ mod tests {
 
     #[test]
     fn target_sized_integer_does_not_use_host_width() {
-        let ty = SemanticType::integer(
-            IntegerSignedness::Unsigned,
-            IntegerWidth::TargetSized,
-        );
+        let ty = SemanticType::integer(IntegerSignedness::Unsigned, IntegerWidth::TargetSized);
 
         assert_eq!(ty.to_string(), "unsigned<target-sized>");
     }

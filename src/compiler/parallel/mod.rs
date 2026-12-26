@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -273,8 +272,7 @@ pub mod workers;
 /// implemented cancellation type. Those two implementations must be
 /// unified at their owning context boundary before the wider compiler
 /// API is considered fully integrated.
-pub use crate::classical::concurrency::CancellationToken
-    as ParallelCancellationToken;
+pub use crate::classical::concurrency::CancellationToken as ParallelCancellationToken;
 
 // ============================================================================
 // DEPENDENCY PLANNING API
@@ -282,10 +280,7 @@ pub use crate::classical::concurrency::CancellationToken
 
 /// Dependency-plan types and errors.
 pub use self::dependencies::{
-    DependencyPlan,
-    DependencyPlanError,
-    DependencyWave,
-    PARALLEL_DEPENDENCY_API_VERSION,
+    DependencyPlan, DependencyPlanError, DependencyWave, PARALLEL_DEPENDENCY_API_VERSION,
 };
 
 // ============================================================================
@@ -294,11 +289,8 @@ pub use self::dependencies::{
 
 /// Deterministic result collection and compiler-facing policy integration.
 pub use self::determinism::{
-    OrderedCompilationResult,
-    ParallelDeterminism,
-    ParallelDeterminismError,
-    ParallelDeterminismPlan,
-    PARALLEL_DETERMINISM_API_VERSION,
+    OrderedCompilationResult, ParallelDeterminism, ParallelDeterminismError,
+    ParallelDeterminismPlan, PARALLEL_DETERMINISM_API_VERSION,
 };
 
 // ============================================================================
@@ -307,11 +299,7 @@ pub use self::determinism::{
 
 /// Dependency-aware scheduling and execution reports.
 pub use self::scheduler::{
-    ParallelScheduler,
-    ScheduleReport,
-    ScheduledUnitOutcome,
-    ScheduledUnitState,
-    SchedulerError,
+    ParallelScheduler, ScheduleReport, ScheduledUnitOutcome, ScheduledUnitState, SchedulerError,
     PARALLEL_SCHEDULER_API_VERSION,
 };
 
@@ -321,11 +309,7 @@ pub use self::scheduler::{
 
 /// Configurable worker execution and structured job outcomes.
 pub use self::workers::{
-    WorkerExecutionReport,
-    WorkerPool,
-    WorkerPoolConfig,
-    WorkerPoolError,
-    WorkerTaskOutcome,
+    WorkerExecutionReport, WorkerPool, WorkerPoolConfig, WorkerPoolError, WorkerTaskOutcome,
 };
 
 // ============================================================================
@@ -344,23 +328,18 @@ mod tests {
 
         let scheduler = ParallelScheduler::new(workers);
 
-        assert_eq!(
-            scheduler.workers().config(),
-            WorkerPoolConfig::automatic()
-        );
+        assert_eq!(scheduler.workers().config(), WorkerPoolConfig::automatic());
 
         let determinism = ParallelDeterminism::unspecified();
 
         let context = DependencyContext::new();
 
-        let dependency_plan =
-            DependencyPlan::from_context(&context)
-                .expect("an empty dependency context must be valid");
+        let dependency_plan = DependencyPlan::from_context(&context)
+            .expect("an empty dependency context must be valid");
 
-        let collection_plan =
-            determinism
-                .for_dependency_plan(&dependency_plan)
-                .expect("an empty dependency plan must be valid");
+        let collection_plan = determinism
+            .for_dependency_plan(&dependency_plan)
+            .expect("an empty dependency plan must be valid");
 
         assert!(collection_plan.is_empty());
     }
@@ -399,9 +378,7 @@ mod tests {
 
         assert_eq!(
             TypeId::of::<ParallelCancellationToken>(),
-            TypeId::of::<
-                crate::classical::concurrency::CancellationToken
-            >()
+            TypeId::of::<crate::classical::concurrency::CancellationToken>()
         );
     }
 }

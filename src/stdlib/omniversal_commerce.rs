@@ -48,7 +48,9 @@ pub struct AdminInterface {
 
 impl AdminInterface {
     pub fn new() -> Self {
-        AdminInterface { active_sessions: HashMap::new() }
+        AdminInterface {
+            active_sessions: HashMap::new(),
+        }
     }
 
     pub fn authorize_admin(&mut self, user_id: &str, token: &str) -> bool {
@@ -71,7 +73,10 @@ pub struct AiForBusiness {
 impl AiForBusiness {
     pub fn analyze_market_trends(&self) {
         println!("[Business] AI analyzing global and multiversal market trends...");
-        println!("  -> Predictive accuracy: {}%", self.market_analysis_level * 100.0);
+        println!(
+            "  -> Predictive accuracy: {}%",
+            self.market_analysis_level * 100.0
+        );
     }
 }
 

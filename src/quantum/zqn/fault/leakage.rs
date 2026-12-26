@@ -309,11 +309,7 @@
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::zqn::core::errors::{ZqnError, ZqnResult};
 use crate::quantum::zqn::core::ids::ZqnIdValue;
-use crate::quantum::zqn::fault::fault::{
-    Fault,
-    FaultEffect,
-    FaultLocation,
-};
+use crate::quantum::zqn::fault::fault::{Fault, FaultEffect, FaultLocation};
 
 // ============================================================================
 // Leakage destination
@@ -407,9 +403,7 @@ pub fn is_leakage(fault: &Fault) -> bool {
 #[must_use]
 pub fn destination(fault: &Fault) -> Option<LeakageDestination> {
     match fault.effect() {
-        FaultEffect::Leakage { destination } => {
-            Some(LeakageDestination::new(*destination))
-        }
+        FaultEffect::Leakage { destination } => Some(LeakageDestination::new(*destination)),
         _ => None,
     }
 }
@@ -422,9 +416,7 @@ pub fn validate(fault: &Fault) -> ZqnResult<()> {
     fault.validate()?;
 
     match fault.effect() {
-        FaultEffect::Leakage { destination } => {
-            LeakageDestination::new(*destination).validate()
-        }
+        FaultEffect::Leakage { destination } => LeakageDestination::new(*destination).validate(),
         _ => Err(ZqnError::invalid_fault_effect(
             "fault is not a leakage effect",
         )),
@@ -596,10 +588,7 @@ mod tests {
 
         assert!(is_leakage(&fault));
         assert_eq!(destination(&fault), Some(destination_id()));
-        assert_eq!(
-            fault.location(),
-            &FaultLocation::LogicalQubit(qubit)
-        );
+        assert_eq!(fault.location(), &FaultLocation::LogicalQubit(qubit));
     }
 
     #[test]
@@ -611,10 +600,7 @@ mod tests {
 
         assert!(is_leakage(&fault));
         assert_eq!(destination(&fault), Some(destination_id()));
-        assert_eq!(
-            fault.location(),
-            &FaultLocation::PhysicalQubit(qubit)
-        );
+        assert_eq!(fault.location(), &FaultLocation::PhysicalQubit(qubit));
     }
 
     #[test]
@@ -644,12 +630,8 @@ mod tests {
 
     #[test]
     fn leakage_validation_accepts_canonical_fault() {
-        let fault = make_logical(
-            fault_id(),
-            QubitId::new(1),
-            LeakageDestination::new(9),
-        )
-        .expect("leakage fault should be valid");
+        let fault = make_logical(fault_id(), QubitId::new(1), LeakageDestination::new(9))
+            .expect("leakage fault should be valid");
 
         assert!(validate(&fault).is_ok());
     }

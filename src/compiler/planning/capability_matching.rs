@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -94,35 +93,20 @@ use std::error::Error;
 use std::fmt;
 
 use crate::compiler::analysis::capabilities::{
-    analyze_capabilities,
-    CapabilityAnalysisDisposition,
-    CapabilityAnalysisError,
-    CapabilityAnalysisReport,
-    CapabilityEvidence,
-    CapabilityEvidenceError,
-    CapabilityEvidenceSet,
-    CapabilityRequirements,
-    EvidenceSubject,
+    analyze_capabilities, CapabilityAnalysisDisposition, CapabilityAnalysisError,
+    CapabilityAnalysisReport, CapabilityEvidence, CapabilityEvidenceError, CapabilityEvidenceSet,
+    CapabilityRequirements, EvidenceSubject,
 };
 
-use crate::compiler::configuration::target::{
-    TargetDescriptor,
-    TargetId,
-    TargetRole,
-};
+use crate::compiler::configuration::target::{TargetDescriptor, TargetId, TargetRole};
 
 use crate::compiler::planning::target_discovery::{
-    DiscoveredTarget,
-    DiscoveryProviderId,
-    DiscoveryReport,
-    ProviderFailure,
-    RejectedDescriptor,
+    DiscoveredTarget, DiscoveryProviderId, DiscoveryReport, ProviderFailure, RejectedDescriptor,
     TargetIdentityConflict,
 };
 
 /// Stable architectural identity of this module.
-pub const CAPABILITY_MATCHING_MODULE_NAME: &str =
-    "zamani.compiler.planning.capability_matching";
+pub const CAPABILITY_MATCHING_MODULE_NAME: &str = "zamani.compiler.planning.capability_matching";
 
 /// Public API version of this module.
 ///
@@ -173,19 +157,12 @@ pub fn target_evidence_subject(
 /// support. The canonical capability evaluator still decides whether
 /// the target satisfies the program's requirements.
 fn is_computation_realization_role(role: &TargetRole) -> bool {
-    matches!(
-        role.as_str(),
-        "execution" | "simulation" | "emulation"
-    )
+    matches!(role.as_str(), "execution" | "simulation" | "emulation")
 }
 
 /// Whether the discovered target may participate in capability matching.
-fn is_computation_realization_target(
-    target: &DiscoveredTarget,
-) -> bool {
-    is_computation_realization_role(
-        target.descriptor().role(),
-    )
+fn is_computation_realization_target(target: &DiscoveredTarget) -> bool {
+    is_computation_realization_role(target.descriptor().role())
 }
 
 // ============================================================================
@@ -196,16 +173,7 @@ fn is_computation_realization_target(
 ///
 /// This is not a resource-feasibility, backend-compatibility, authorization,
 /// allocation, or execution result.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[non_exhaustive]
 pub enum TargetMatchDisposition {
     /// Every evaluated capability requirement has supporting evidence.
@@ -264,10 +232,7 @@ impl TargetMatchDisposition {
 }
 
 impl fmt::Display for TargetMatchDisposition {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Satisfied => "capability requirements satisfied",
             Self::Incompatible => "capability requirements incompatible",
@@ -353,9 +318,7 @@ impl TargetCapabilityMatch {
     ///
     /// Non-computation targets have no analysis report.
     #[must_use]
-    pub const fn analysis(
-        &self,
-    ) -> Option<&CapabilityAnalysisReport> {
+    pub const fn analysis(&self) -> Option<&CapabilityAnalysisReport> {
         self.analysis.as_ref()
     }
 
@@ -424,16 +387,11 @@ pub struct CapabilityMatchReport {
 }
 
 impl CapabilityMatchReport {
-    fn new(
-        discovery: &DiscoveryReport,
-        requirement_count: usize,
-    ) -> Self {
+    fn new(discovery: &DiscoveryReport, requirement_count: usize) -> Self {
         Self {
             candidates: Vec::new(),
             discovery_failures: discovery.failures().to_vec(),
-            discovery_rejections: discovery
-                .rejected_descriptors()
-                .to_vec(),
+            discovery_rejections: discovery.rejected_descriptors().to_vec(),
             discovery_conflicts: discovery.conflicts().to_vec(),
             discovery_complete: discovery.is_complete(),
             requirement_count,
@@ -453,18 +411,14 @@ impl CapabilityMatchReport {
     ///
     /// This does not establish resource feasibility, backend availability,
     /// evidence authenticity, authorization, or execution success.
-    pub fn satisfied_targets(
-        &self,
-    ) -> impl Iterator<Item = &TargetCapabilityMatch> {
+    pub fn satisfied_targets(&self) -> impl Iterator<Item = &TargetCapabilityMatch> {
         self.candidates
             .iter()
             .filter(|candidate| candidate.is_eligible_for_planning())
     }
 
     /// Iterate over targets with established incompatible requirements.
-    pub fn incompatible_targets(
-        &self,
-    ) -> impl Iterator<Item = &TargetCapabilityMatch> {
+    pub fn incompatible_targets(&self) -> impl Iterator<Item = &TargetCapabilityMatch> {
         self.candidates
             .iter()
             .filter(|candidate| candidate.disposition().is_incompatible())
@@ -475,18 +429,14 @@ impl CapabilityMatchReport {
     /// A target whose aggregate result is `Incompatible` but which also
     /// has unresolved requirements can be inspected through
     /// `TargetCapabilityMatch::has_unresolved_requirements`.
-    pub fn unresolved_targets(
-        &self,
-    ) -> impl Iterator<Item = &TargetCapabilityMatch> {
+    pub fn unresolved_targets(&self) -> impl Iterator<Item = &TargetCapabilityMatch> {
         self.candidates
             .iter()
             .filter(|candidate| candidate.disposition().is_unresolved())
     }
 
     /// Iterate over targets with empty requirement sets.
-    pub fn targets_without_requirements(
-        &self,
-    ) -> impl Iterator<Item = &TargetCapabilityMatch> {
+    pub fn targets_without_requirements(&self) -> impl Iterator<Item = &TargetCapabilityMatch> {
         self.candidates
             .iter()
             .filter(|candidate| candidate.disposition().has_no_requirements())
@@ -497,14 +447,9 @@ impl CapabilityMatchReport {
     /// Candidates are stored in ascending target-ID order, allowing
     /// logarithmic lookup.
     #[must_use]
-    pub fn target(
-        &self,
-        target_id: &TargetId,
-    ) -> Option<&TargetCapabilityMatch> {
+    pub fn target(&self, target_id: &TargetId) -> Option<&TargetCapabilityMatch> {
         self.candidates
-            .binary_search_by(|candidate| {
-                candidate.target_id().cmp(target_id)
-            })
+            .binary_search_by(|candidate| candidate.target_id().cmp(target_id))
             .ok()
             .map(|index| &self.candidates[index])
     }
@@ -586,19 +531,11 @@ impl CapabilityMatchReport {
 /// for subjects that are not ultimately evaluated.
 fn index_evidence<'a>(
     evidence: &'a CapabilityEvidenceSet,
-) -> Result<
-    BTreeMap<EvidenceSubject, Vec<&'a CapabilityEvidence>>,
-    CapabilityMatchError,
-> {
-    let mut index: BTreeMap<
-        EvidenceSubject,
-        Vec<&'a CapabilityEvidence>,
-    > = BTreeMap::new();
+) -> Result<BTreeMap<EvidenceSubject, Vec<&'a CapabilityEvidence>>, CapabilityMatchError> {
+    let mut index: BTreeMap<EvidenceSubject, Vec<&'a CapabilityEvidence>> = BTreeMap::new();
 
     for record in evidence.iter() {
-        record
-            .validate()
-            .map_err(CapabilityMatchError::from)?;
+        record.validate().map_err(CapabilityMatchError::from)?;
 
         index
             .entry(record.subject().clone())
@@ -614,10 +551,7 @@ fn index_evidence<'a>(
 /// Evidence from other targets is never included.
 fn evidence_for_subject(
     subject: &EvidenceSubject,
-    index: &BTreeMap<
-        EvidenceSubject,
-        Vec<&CapabilityEvidence>,
-    >,
+    index: &BTreeMap<EvidenceSubject, Vec<&CapabilityEvidence>>,
 ) -> Result<CapabilityEvidenceSet, CapabilityMatchError> {
     let mut scoped = CapabilityEvidenceSet::new();
 
@@ -637,25 +571,15 @@ fn evidence_for_subject(
 /// Convert the canonical analysis disposition without weakening its result.
 ///
 /// Unknown future dispositions fail closed.
-fn map_analysis_disposition(
-    disposition: CapabilityAnalysisDisposition,
-) -> TargetMatchDisposition {
+fn map_analysis_disposition(disposition: CapabilityAnalysisDisposition) -> TargetMatchDisposition {
     match disposition {
-        CapabilityAnalysisDisposition::Satisfied => {
-            TargetMatchDisposition::Satisfied
-        }
+        CapabilityAnalysisDisposition::Satisfied => TargetMatchDisposition::Satisfied,
 
-        CapabilityAnalysisDisposition::Incompatible => {
-            TargetMatchDisposition::Incompatible
-        }
+        CapabilityAnalysisDisposition::Incompatible => TargetMatchDisposition::Incompatible,
 
-        CapabilityAnalysisDisposition::Unresolved => {
-            TargetMatchDisposition::Unresolved
-        }
+        CapabilityAnalysisDisposition::Unresolved => TargetMatchDisposition::Unresolved,
 
-        CapabilityAnalysisDisposition::NoRequirements => {
-            TargetMatchDisposition::NoRequirements
-        }
+        CapabilityAnalysisDisposition::NoRequirements => TargetMatchDisposition::NoRequirements,
 
         _ => TargetMatchDisposition::Unresolved,
     }
@@ -665,10 +589,7 @@ fn map_analysis_disposition(
 fn analyze_target(
     requirements: &CapabilityRequirements,
     target: &DiscoveredTarget,
-    evidence_index: &BTreeMap<
-        EvidenceSubject,
-        Vec<&CapabilityEvidence>,
-    >,
+    evidence_index: &BTreeMap<EvidenceSubject, Vec<&CapabilityEvidence>>,
 ) -> Result<TargetCapabilityMatch, CapabilityMatchError> {
     if !is_computation_realization_target(target) {
         return Ok(TargetCapabilityMatch::new(
@@ -680,21 +601,12 @@ fn analyze_target(
 
     let subject = target_evidence_subject(target.id())?;
 
-    let scoped_evidence = evidence_for_subject(
-        &subject,
-        evidence_index,
-    )?;
+    let scoped_evidence = evidence_for_subject(&subject, evidence_index)?;
 
-    let analysis = analyze_capabilities(
-        requirements,
-        &subject,
-        &scoped_evidence,
-    )
-    .map_err(CapabilityMatchError::CapabilityAnalysis)?;
+    let analysis = analyze_capabilities(requirements, &subject, &scoped_evidence)
+        .map_err(CapabilityMatchError::CapabilityAnalysis)?;
 
-    let disposition = map_analysis_disposition(
-        analysis.disposition(),
-    );
+    let disposition = map_analysis_disposition(analysis.disposition());
 
     Ok(TargetCapabilityMatch::new(
         target.clone(),
@@ -737,10 +649,7 @@ impl CapabilityMatcher {
     ) -> Result<CapabilityMatchReport, CapabilityMatchError> {
         let evidence_index = index_evidence(evidence)?;
 
-        let mut report = CapabilityMatchReport::new(
-            discovery,
-            requirements.len(),
-        );
+        let mut report = CapabilityMatchReport::new(discovery, requirements.len());
 
         let conflicted_ids: BTreeSet<TargetId> = discovery
             .conflicts()
@@ -753,11 +662,7 @@ impl CapabilityMatcher {
                 continue;
             }
 
-            let candidate = analyze_target(
-                requirements,
-                discovered,
-                &evidence_index,
-            )?;
+            let candidate = analyze_target(requirements, discovered, &evidence_index)?;
 
             report.candidates.push(candidate);
         }
@@ -765,9 +670,9 @@ impl CapabilityMatcher {
         // DiscoveryReport currently supplies targets in BTreeMap order.
         // Keep this explicit invariant in case its internal representation
         // changes in the future.
-        report.candidates.sort_by(|left, right| {
-            left.target_id().cmp(right.target_id())
-        });
+        report
+            .candidates
+            .sort_by(|left, right| left.target_id().cmp(right.target_id()));
 
         Ok(report)
     }
@@ -790,11 +695,7 @@ impl CapabilityMatcher {
     ) -> Result<TargetCapabilityMatch, CapabilityMatchError> {
         let evidence_index = index_evidence(evidence)?;
 
-        analyze_target(
-            requirements,
-            target,
-            &evidence_index,
-        )
+        analyze_target(requirements, target, &evidence_index)
     }
 
     /// Return the stable architectural module name.
@@ -832,10 +733,7 @@ pub enum CapabilityMatchError {
 }
 
 impl fmt::Display for CapabilityMatchError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CapabilityAnalysis(error) => {
                 write!(
@@ -873,9 +771,7 @@ impl From<CapabilityAnalysisError> for CapabilityMatchError {
 
 impl From<CapabilityEvidenceError> for CapabilityMatchError {
     fn from(error: CapabilityEvidenceError) -> Self {
-        Self::CapabilityAnalysis(
-            CapabilityAnalysisError::from(error),
-        )
+        Self::CapabilityAnalysis(CapabilityAnalysisError::from(error))
     }
 }
 
@@ -889,41 +785,24 @@ mod tests {
 
     use std::collections::BTreeMap;
 
-    use crate::compiler::configuration::target::{
-        TargetDescriptor,
-        TargetId,
-        TargetRole,
-    };
+    use crate::compiler::configuration::target::{TargetDescriptor, TargetId, TargetRole};
 
     use crate::compiler::planning::target_discovery::{
-        DiscoveryPolicy,
-        DiscoveryProviderId,
-        DiscoveryRequest,
-        ProviderFailure,
-        TargetDiscoveryProvider,
-        TargetDiscoveryRegistry,
+        DiscoveryPolicy, DiscoveryProviderId, DiscoveryRequest, ProviderFailure,
+        TargetDiscoveryProvider, TargetDiscoveryRegistry,
     };
 
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::node::source::span::{
-        SourceId,
-        Span,
-    };
+    use crate::frontend::ast::node::source::span::{SourceId, Span};
 
     use crate::frontend::semantic::capabilities::evidence::{
-        CapabilityEvidence,
-        CapabilityEvidenceStatus,
-        EvidenceOrigin,
+        CapabilityEvidence, CapabilityEvidenceStatus, EvidenceOrigin,
     };
 
-    use crate::frontend::semantic::capabilities::model::{
-        CapabilityId,
-        CapabilityRequirement,
-    };
+    use crate::frontend::semantic::capabilities::model::{CapabilityId, CapabilityRequirement};
 
     use crate::frontend::semantic::capabilities::requirements::{
-        CapabilityRequirementRecord,
-        CapabilityRequirements,
+        CapabilityRequirementRecord, CapabilityRequirements,
     };
 
     struct TestProvider {
@@ -945,35 +824,21 @@ mod tests {
     }
 
     fn target(id: &str) -> TargetDescriptor {
-        TargetDescriptor::builder(
-            TargetId::new(id).expect("valid target ID"),
-            id,
-        )
-        .build()
-        .expect("valid target descriptor")
+        TargetDescriptor::builder(TargetId::new(id).expect("valid target ID"), id)
+            .build()
+            .expect("valid target descriptor")
     }
 
-    fn target_with_role(
-        id: &str,
-        role: &str,
-    ) -> TargetDescriptor {
-        TargetDescriptor::builder(
-            TargetId::new(id).expect("valid target ID"),
-            id,
-        )
-        .role(
-            TargetRole::new(role).expect("valid target role"),
-        )
-        .build()
-        .expect("valid target descriptor")
+    fn target_with_role(id: &str, role: &str) -> TargetDescriptor {
+        TargetDescriptor::builder(TargetId::new(id).expect("valid target ID"), id)
+            .role(TargetRole::new(role).expect("valid target role"))
+            .build()
+            .expect("valid target descriptor")
     }
 
-    fn discovery_with(
-        descriptors: Vec<TargetDescriptor>,
-    ) -> DiscoveryReport {
+    fn discovery_with(descriptors: Vec<TargetDescriptor>) -> DiscoveryReport {
         let provider = TestProvider {
-            id: DiscoveryProviderId::new("test.provider")
-                .expect("valid provider ID"),
+            id: DiscoveryProviderId::new("test.provider").expect("valid provider ID"),
             descriptors,
         };
 
@@ -992,25 +857,18 @@ mod tests {
     }
 
     fn capability(name: &str) -> CapabilityId {
-        CapabilityId::new("test.domain", name)
-            .expect("valid capability ID")
+        CapabilityId::new("test.domain", name).expect("valid capability ID")
     }
 
     fn requirements(names: &[&str]) -> CapabilityRequirements {
         let mut requirements = CapabilityRequirements::new();
 
         for (index, name) in names.iter().enumerate() {
-            let node_id = NodeId::new(
-                u64::try_from(index + 1).expect("test index fits"),
-            )
-            .expect("valid node ID");
+            let node_id = NodeId::new(u64::try_from(index + 1).expect("test index fits"))
+                .expect("valid node ID");
 
-            let span = Span::from_usize(
-                SourceId::from_raw(1),
-                index,
-                index + 1,
-            )
-            .expect("valid source span");
+            let span = Span::from_usize(SourceId::from_raw(1), index, index + 1)
+                .expect("valid source span");
 
             let record = CapabilityRequirementRecord::new(
                 node_id,
@@ -1033,17 +891,11 @@ mod tests {
     ) -> CapabilityEvidence {
         CapabilityEvidence::new(
             capability(capability_name),
-            EvidenceSubject::new(subject)
-                .expect("valid evidence subject"),
+            EvidenceSubject::new(subject).expect("valid evidence subject"),
             status,
             None,
             BTreeMap::new(),
-            EvidenceOrigin::new(
-                "test",
-                "test.provider",
-                None,
-            )
-            .expect("valid evidence origin"),
+            EvidenceOrigin::new("test", "test.provider", None).expect("valid evidence origin"),
         )
         .expect("valid evidence")
     }
@@ -1053,28 +905,23 @@ mod tests {
     ) -> CapabilityEvidenceSet {
         let mut set = CapabilityEvidenceSet::new();
 
-        set.extend(records)
-            .expect("valid evidence records");
+        set.extend(records).expect("valid evidence records");
 
         set
     }
 
     #[test]
     fn target_evidence_subject_uses_exact_target_identity() {
-        let id = TargetId::new("future.photonic-device")
-            .expect("valid target ID");
+        let id = TargetId::new("future.photonic-device").expect("valid target ID");
 
-        let subject = target_evidence_subject(&id)
-            .expect("valid evidence subject");
+        let subject = target_evidence_subject(&id).expect("valid evidence subject");
 
         assert_eq!(subject.as_str(), id.as_str());
     }
 
     #[test]
     fn empty_requirements_are_not_compatible() {
-        let discovery = discovery_with(vec![
-            target("test.execution"),
-        ]);
+        let discovery = discovery_with(vec![target("test.execution")]);
 
         let report = CapabilityMatcher::match_targets(
             &CapabilityRequirements::new(),
@@ -1106,23 +953,14 @@ mod tests {
             CapabilityEvidenceStatus::Supported,
         )]);
 
-        let discovery = discovery_with(vec![
-            target("test.execution"),
-        ]);
+        let discovery = discovery_with(vec![target("test.execution")]);
 
-        let report = CapabilityMatcher::match_targets(
-            &requirements,
-            &discovery,
-            &evidence,
-        )
-        .expect("matching should succeed");
+        let report = CapabilityMatcher::match_targets(&requirements, &discovery, &evidence)
+            .expect("matching should succeed");
 
         let candidate = &report.candidates()[0];
 
-        assert_eq!(
-            candidate.disposition(),
-            TargetMatchDisposition::Satisfied,
-        );
+        assert_eq!(candidate.disposition(), TargetMatchDisposition::Satisfied,);
 
         assert!(candidate.is_eligible_for_planning());
         assert!(candidate.has_complete_evidence());
@@ -1139,23 +977,14 @@ mod tests {
             CapabilityEvidenceStatus::Supported,
         )]);
 
-        let discovery = discovery_with(vec![
-            target("test.execution"),
-        ]);
+        let discovery = discovery_with(vec![target("test.execution")]);
 
-        let report = CapabilityMatcher::match_targets(
-            &requirements,
-            &discovery,
-            &evidence,
-        )
-        .expect("matching should succeed");
+        let report = CapabilityMatcher::match_targets(&requirements, &discovery, &evidence)
+            .expect("matching should succeed");
 
         let candidate = &report.candidates()[0];
 
-        assert_eq!(
-            candidate.disposition(),
-            TargetMatchDisposition::Unresolved,
-        );
+        assert_eq!(candidate.disposition(), TargetMatchDisposition::Unresolved,);
 
         assert!(candidate.has_unresolved_requirements());
         assert!(!candidate.is_eligible_for_planning());
@@ -1171,16 +1000,10 @@ mod tests {
             CapabilityEvidenceStatus::Unsupported,
         )]);
 
-        let discovery = discovery_with(vec![
-            target("test.execution"),
-        ]);
+        let discovery = discovery_with(vec![target("test.execution")]);
 
-        let report = CapabilityMatcher::match_targets(
-            &requirements,
-            &discovery,
-            &evidence,
-        )
-        .expect("matching should succeed");
+        let report = CapabilityMatcher::match_targets(&requirements, &discovery, &evidence)
+            .expect("matching should succeed");
 
         let candidate = &report.candidates()[0];
 
@@ -1195,10 +1018,7 @@ mod tests {
 
     #[test]
     fn mixed_incompatible_and_unresolved_results_remain_visible() {
-        let requirements = requirements(&[
-            "known_unsupported",
-            "unknown_support",
-        ]);
+        let requirements = requirements(&["known_unsupported", "unknown_support"]);
 
         let evidence = evidence_set([evidence(
             "test.execution",
@@ -1206,16 +1026,10 @@ mod tests {
             CapabilityEvidenceStatus::Unsupported,
         )]);
 
-        let discovery = discovery_with(vec![
-            target("test.execution"),
-        ]);
+        let discovery = discovery_with(vec![target("test.execution")]);
 
-        let report = CapabilityMatcher::match_targets(
-            &requirements,
-            &discovery,
-            &evidence,
-        )
-        .expect("matching should succeed");
+        let report = CapabilityMatcher::match_targets(&requirements, &discovery, &evidence)
+            .expect("matching should succeed");
 
         let candidate = &report.candidates()[0];
 
@@ -1232,9 +1046,7 @@ mod tests {
 
     #[test]
     fn simulation_targets_are_capability_evaluated() {
-        let discovery = discovery_with(vec![
-            target_with_role("test.simulator", "simulation"),
-        ]);
+        let discovery = discovery_with(vec![target_with_role("test.simulator", "simulation")]);
 
         let report = CapabilityMatcher::match_targets(
             &CapabilityRequirements::new(),
@@ -1255,9 +1067,7 @@ mod tests {
 
     #[test]
     fn emulation_targets_are_capability_evaluated() {
-        let discovery = discovery_with(vec![
-            target_with_role("test.emulator", "emulation"),
-        ]);
+        let discovery = discovery_with(vec![target_with_role("test.emulator", "emulation")]);
 
         let report = CapabilityMatcher::match_targets(
             &CapabilityRequirements::new(),
@@ -1274,12 +1084,10 @@ mod tests {
 
     #[test]
     fn intermediate_representation_is_not_an_execution_candidate() {
-        let discovery = discovery_with(vec![
-            target_with_role(
-                "test.portable-ir",
-                "intermediate-representation",
-            ),
-        ]);
+        let discovery = discovery_with(vec![target_with_role(
+            "test.portable-ir",
+            "intermediate-representation",
+        )]);
 
         let report = CapabilityMatcher::match_targets(
             &CapabilityRequirements::new(),
@@ -1300,12 +1108,10 @@ mod tests {
 
     #[test]
     fn unknown_target_roles_fail_closed() {
-        let discovery = discovery_with(vec![
-            target_with_role(
-                "test.future-role",
-                "future-unknown-role",
-            ),
-        ]);
+        let discovery = discovery_with(vec![target_with_role(
+            "test.future-role",
+            "future-unknown-role",
+        )]);
 
         let report = CapabilityMatcher::match_targets(
             &CapabilityRequirements::new(),
@@ -1341,22 +1147,12 @@ mod tests {
             .map(|candidate| candidate.target_id().as_str())
             .collect();
 
-        assert_eq!(
-            ids,
-            vec![
-                "alpha.target",
-                "middle.target",
-                "zeta.target",
-            ],
-        );
+        assert_eq!(ids, vec!["alpha.target", "middle.target", "zeta.target",],);
     }
 
     #[test]
     fn candidate_lookup_uses_stable_target_identity() {
-        let discovery = discovery_with(vec![
-            target("alpha.target"),
-            target("beta.target"),
-        ]);
+        let discovery = discovery_with(vec![target("alpha.target"), target("beta.target")]);
 
         let report = CapabilityMatcher::match_targets(
             &CapabilityRequirements::new(),
@@ -1365,8 +1161,7 @@ mod tests {
         )
         .expect("matching should succeed");
 
-        let id = TargetId::new("beta.target")
-            .expect("valid target ID");
+        let id = TargetId::new("beta.target").expect("valid target ID");
 
         assert_eq!(
             report.target(&id).map(TargetCapabilityMatch::target_id),
@@ -1376,9 +1171,7 @@ mod tests {
 
     #[test]
     fn discovery_completeness_is_preserved() {
-        let discovery = discovery_with(vec![
-            target("test.execution"),
-        ]);
+        let discovery = discovery_with(vec![target("test.execution")]);
 
         let report = CapabilityMatcher::match_targets(
             &CapabilityRequirements::new(),

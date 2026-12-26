@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -381,10 +380,7 @@ mod tests {
     #[test]
     fn standard_library_api_version_is_nonzero() {
         assert_ne!(domain_api_version(), 0);
-        assert_eq!(
-            domain_api_version(),
-            HYBRID_STDLIB_DOMAIN_API_VERSION
-        );
+        assert_eq!(domain_api_version(), HYBRID_STDLIB_DOMAIN_API_VERSION);
     }
 
     #[test]
@@ -406,22 +402,15 @@ mod tests {
     fn default_api_uses_the_canonical_configuration() {
         let standard_library_api = new_api();
 
-        let _: &crate::hybrid::config::HybridConfig =
-            standard_library_api.config();
+        let _: &crate::hybrid::config::HybridConfig = standard_library_api.config();
     }
 
     #[test]
     fn canonical_hybrid_subsystems_are_reachable() {
-        let _ = core::any::type_name::<
-            crate::hybrid::graph::model::HybridGraph
-        >();
+        let _ = core::any::type_name::<crate::hybrid::graph::model::HybridGraph>();
 
-        let _ = core::any::type_name::<
-            crate::hybrid::planning::HybridPlan
-        >();
+        let _ = core::any::type_name::<crate::hybrid::planning::HybridPlan>();
 
-        let _ = core::any::type_name::<
-            crate::hybrid::domain::DomainId
-        >();
+        let _ = core::any::type_name::<crate::hybrid::domain::DomainId>();
     }
 }

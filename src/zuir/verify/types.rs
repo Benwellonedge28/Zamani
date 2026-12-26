@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -95,12 +94,12 @@ use std::fmt;
 
 use crate::zuir::ids::{TypeId, ValueId};
 use crate::zuir::ir::{
-    BlockArgument, OperationValueResult, ZuirBlock, ZuirFunction, ZuirModule,
-    ZuirOperation, ZuirProgram, ZuirRegion,
+    BlockArgument, OperationValueResult, ZuirBlock, ZuirFunction, ZuirModule, ZuirOperation,
+    ZuirProgram, ZuirRegion,
 };
 use crate::zuir::types::type_def::{
-    ConstantArgument, FieldDef, FunctionParameter, TypeArgument, TypeConstraint,
-    TypeDef, TypeKind, TypeRef, VariantDef,
+    ConstantArgument, FieldDef, FunctionParameter, TypeArgument, TypeConstraint, TypeDef, TypeKind,
+    TypeRef, VariantDef,
 };
 
 /// Type-verification outcome.
@@ -154,9 +153,7 @@ pub enum TypeVerificationError {
     InvalidTypeEnvironment(String),
 
     /// The verifier's required collection capacity could not be reserved.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 }
 
 impl fmt::Display for TypeVerificationError {
@@ -270,11 +267,7 @@ impl TypeVerificationReport {
         self.values_checked
     }
 
-    fn push(
-        &mut self,
-        code: &'static str,
-        message: impl Into<String>,
-    ) {
+    fn push(&mut self, code: &'static str, message: impl Into<String>) {
         self.issues.push(TypeIssue::new(code, message));
     }
 }
@@ -292,21 +285,12 @@ impl TypeVerificationReport {
 /// Run structural verification as a separate required pass. A successful
 /// type report is not proof that the complete program is structurally valid,
 /// executable, or legal for a particular target.
-pub fn verify_types(
-    input: &TypeVerificationInput<'_>,
-) -> TypeVerificationReport {
+pub fn verify_types(input: &TypeVerificationInput<'_>) -> TypeVerificationReport {
     let mut report = TypeVerificationReport::default();
 
-    let type_names = index_type_definitions(
-        input.type_definitions,
-        &mut report,
-    );
+    let type_names = index_type_definitions(input.type_definitions, &mut report);
 
-    verify_type_references(
-        input.type_definitions,
-        &type_names,
-        &mut report,
-    );
+    verify_type_references(input.type_definitions, &type_names, &mut report);
 
     let mut value_types = BTreeMap::<ValueId, TypeId>::new();
 
@@ -371,9 +355,7 @@ fn index_type_definitions(
         if let Some(previous) = names.get(&name).copied() {
             report.push(
                 "ZUIR-TYPE-DUPLICATE-NAME",
-                format!(
-                    "type name `{name}` is assigned to both {previous} and {id}"
-                ),
+                format!("type name `{name}` is assigned to both {previous} and {id}"),
             );
         } else {
             names.insert(name, *id);
@@ -401,9 +383,7 @@ fn verify_type_references(
             if !names.contains_key(&name) {
                 report.push(
                     "ZUIR-TYPE-UNRESOLVED-REFERENCE",
-                    format!(
-                        "type {id} references undefined semantic type `{name}`"
-                    ),
+                    format!("type {id} references undefined semantic type `{name}`"),
                 );
             }
         }
@@ -413,10 +393,7 @@ fn verify_type_references(
 /// Collect named references without recursively expanding referenced
 /// definitions. This prevents recursive and mutually recursive types from
 /// causing unbounded recursion in the verifier.
-fn collect_kind_references(
-    kind: &TypeKind,
-    output: &mut Vec<String>,
-) {
+fn collect_kind_references(kind: &TypeKind, output: &mut Vec<String>) {
     match kind {
         TypeKind::Never
         | TypeKind::Unit
@@ -427,20 +404,18 @@ fn collect_kind_references(
         | TypeKind::String
         | TypeKind::Bytes
         | TypeKind::Opaque { .. }
-        | TypeKind::Parameter { .. } => {
-            match kind {
-                TypeKind::Opaque { constraints }
-                | TypeKind::Parameter {
-                    bounds: constraints,
-                    ..
-                } => {
-                    for constraint in constraints {
-                        collect_constraint_references(constraint, output);
-                    }
+        | TypeKind::Parameter { .. } => match kind {
+            TypeKind::Opaque { constraints }
+            | TypeKind::Parameter {
+                bounds: constraints,
+                ..
+            } => {
+                for constraint in constraints {
+                    collect_constraint_references(constraint, output);
                 }
-                _ => {}
             }
-        }
+            _ => {}
+        },
 
         TypeKind::Tuple { elements } => {
             for ty in elements {
@@ -537,10 +512,7 @@ fn collect_kind_references(
     }
 }
 
-fn collect_type_ref(
-    ty: &TypeRef,
-    output: &mut Vec<String>,
-) {
+fn collect_type_ref(ty: &TypeRef, output: &mut Vec<String>) {
     match ty {
         TypeRef::Named(name) => {
             output.push(name.canonical_string());
@@ -551,26 +523,17 @@ fn collect_type_ref(
     }
 }
 
-fn collect_field_references(
-    field: &FieldDef,
-    output: &mut Vec<String>,
-) {
+fn collect_field_references(field: &FieldDef, output: &mut Vec<String>) {
     collect_type_ref(&field.ty, output);
 }
 
-fn collect_variant_references(
-    variant: &VariantDef,
-    output: &mut Vec<String>,
-) {
+fn collect_variant_references(variant: &VariantDef, output: &mut Vec<String>) {
     for field in &variant.fields {
         collect_field_references(field, output);
     }
 }
 
-fn collect_type_argument_references(
-    argument: &TypeArgument,
-    output: &mut Vec<String>,
-) {
+fn collect_type_argument_references(argument: &TypeArgument, output: &mut Vec<String>) {
     match argument {
         TypeArgument::Type(ty) => collect_type_ref(ty, output),
         TypeArgument::Constant(constant) => {
@@ -582,10 +545,7 @@ fn collect_type_argument_references(
     }
 }
 
-fn collect_constraint_references(
-    constraint: &TypeConstraint,
-    output: &mut Vec<String>,
-) {
+fn collect_constraint_references(constraint: &TypeConstraint, output: &mut Vec<String>) {
     match constraint {
         TypeConstraint::Implements(name) => {
             // An Implements target is an interface/trait name, not
@@ -598,8 +558,7 @@ fn collect_constraint_references(
             collect_type_ref(ty, output);
         }
 
-        TypeConstraint::IntegerWidthAtLeast(_)
-        | TypeConstraint::Shape(_) => {}
+        TypeConstraint::IntegerWidthAtLeast(_) | TypeConstraint::Shape(_) => {}
 
         TypeConstraint::Dialect {
             namespace,
@@ -673,13 +632,7 @@ fn index_block_values(
 ) {
     for block in blocks {
         for argument in block.arguments() {
-            check_block_argument(
-                argument,
-                block,
-                definitions,
-                value_types,
-                report,
-            );
+            check_block_argument(argument, block, definitions, value_types, report);
         }
     }
 }
@@ -728,13 +681,7 @@ fn index_operation_results(
 ) {
     for operation in operations {
         for result in operation.results() {
-            check_result_type(
-                result,
-                operation,
-                definitions,
-                value_types,
-                report,
-            );
+            check_result_type(result, operation, definitions, value_types, report);
         }
     }
 }
@@ -811,9 +758,7 @@ fn check_type_id(
     if !definitions.contains_key(&ty) {
         report.push(
             "ZUIR-TYPE-UNKNOWN-ID",
-            format!(
-                "{owner_kind} {owner_id} refers to undefined TypeId {ty}"
-            ),
+            format!("{owner_kind} {owner_id} refers to undefined TypeId {ty}"),
         );
     }
 }

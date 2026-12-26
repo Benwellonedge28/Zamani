@@ -401,9 +401,7 @@ pub type BenchmarkingIntegrationResult<T> = Result<T, BenchmarkingIntegrationErr
 #[derive(Debug, Clone, PartialEq)]
 pub enum BenchmarkingIntegrationError {
     /// A required identifier was empty.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// A supplied string was too large for the configured integration policy.
     IdentifierTooLarge {
@@ -413,33 +411,19 @@ pub enum BenchmarkingIntegrationError {
     },
 
     /// A numerical value was NaN or infinite.
-    NonFiniteValue {
-        field: &'static str,
-        value: f64,
-    },
+    NonFiniteValue { field: &'static str, value: f64 },
 
     /// A probability was outside [0, 1].
-    InvalidProbability {
-        field: &'static str,
-        value: f64,
-    },
+    InvalidProbability { field: &'static str, value: f64 },
 
     /// A confidence level was outside (0, 1).
-    InvalidConfidence {
-        value: f64,
-    },
+    InvalidConfidence { value: f64 },
 
     /// An uncertainty was negative.
-    NegativeUncertainty {
-        field: &'static str,
-        value: f64,
-    },
+    NegativeUncertainty { field: &'static str, value: f64 },
 
     /// An uncertainty exceeds the declared value range.
-    InconsistentInterval {
-        value: f64,
-        uncertainty: f64,
-    },
+    InconsistentInterval { value: f64, uncertainty: f64 },
 
     /// A sample count was zero where samples are required.
     ZeroSampleCount,
@@ -448,15 +432,11 @@ pub enum BenchmarkingIntegrationError {
     DuplicateResource,
 
     /// A logical qubit was mapped to multiple physical resources.
-    DuplicateLogicalQubit {
-        qubit: QubitId,
-    },
+    DuplicateLogicalQubit { qubit: QubitId },
 
     /// A physical qubit was mapped to multiple logical resources in one
     /// point-in-time mapping.
-    DuplicatePhysicalQubit {
-        qubit: PhysicalQubitId,
-    },
+    DuplicatePhysicalQubit { qubit: PhysicalQubitId },
 
     /// A requested operation was not valid.
     InvalidOperationId,
@@ -469,14 +449,10 @@ pub enum BenchmarkingIntegrationError {
     },
 
     /// An observation did not satisfy its declared invariants.
-    InvalidObservation {
-        reason: String,
-    },
+    InvalidObservation { reason: String },
 
     /// A batch was inconsistent.
-    InvalidBatch {
-        reason: String,
-    },
+    InvalidBatch { reason: String },
 }
 
 impl fmt::Display for BenchmarkingIntegrationError {
@@ -499,11 +475,7 @@ impl fmt::Display for BenchmarkingIntegrationError {
             }
 
             Self::NonFiniteValue { field, value } => {
-                write!(
-                    formatter,
-                    "{} must be finite, got {}",
-                    field, value
-                )
+                write!(formatter, "{} must be finite, got {}", field, value)
             }
 
             Self::InvalidProbability { field, value } => {
@@ -523,17 +495,10 @@ impl fmt::Display for BenchmarkingIntegrationError {
             }
 
             Self::NegativeUncertainty { field, value } => {
-                write!(
-                    formatter,
-                    "{} must not be negative, got {}",
-                    field, value
-                )
+                write!(formatter, "{} must not be negative, got {}", field, value)
             }
 
-            Self::InconsistentInterval {
-                value,
-                uncertainty,
-            } => {
+            Self::InconsistentInterval { value, uncertainty } => {
                 write!(
                     formatter,
                     "value {} and uncertainty {} form an invalid interval",
@@ -612,9 +577,7 @@ impl BenchmarkTargetId {
         let value = value.into();
 
         if value.trim().is_empty() {
-            return Err(BenchmarkingIntegrationError::EmptyIdentifier {
-                field: "target_id",
-            });
+            return Err(BenchmarkingIntegrationError::EmptyIdentifier { field: "target_id" });
         }
 
         Ok(Self(value))
@@ -792,19 +755,15 @@ impl BenchmarkResourceMapping {
         physical: PhysicalQubitId,
     ) -> BenchmarkingIntegrationResult<()> {
         if self.logical_to_physical.contains_key(&logical) {
-            return Err(
-                BenchmarkingIntegrationError::DuplicateLogicalQubit {
-                    qubit: logical,
-                },
-            );
+            return Err(BenchmarkingIntegrationError::DuplicateLogicalQubit { qubit: logical });
         }
 
-        if self.logical_to_physical.values().any(|value| *value == physical) {
-            return Err(
-                BenchmarkingIntegrationError::DuplicatePhysicalQubit {
-                    qubit: physical,
-                },
-            );
+        if self
+            .logical_to_physical
+            .values()
+            .any(|value| *value == physical)
+        {
+            return Err(BenchmarkingIntegrationError::DuplicatePhysicalQubit { qubit: physical });
         }
 
         self.logical_to_physical.insert(logical, physical);
@@ -813,10 +772,7 @@ impl BenchmarkResourceMapping {
 
     /// Returns the physical resource assigned to a logical qubit.
     #[must_use]
-    pub fn physical_for(
-        &self,
-        logical: QubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn physical_for(&self, logical: QubitId) -> Option<PhysicalQubitId> {
         self.logical_to_physical.get(&logical).copied()
     }
 
@@ -833,9 +789,7 @@ impl BenchmarkResourceMapping {
     }
 
     /// Iterates in deterministic logical-qubit order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&QubitId, &PhysicalQubitId)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&QubitId, &PhysicalQubitId)> {
         self.logical_to_physical.iter()
     }
 }
@@ -863,16 +817,11 @@ pub enum BenchmarkMeasurement {
 
 impl BenchmarkMeasurement {
     /// Validates the measurement.
-    pub fn validate(
-        &self,
-        field: &'static str,
-    ) -> BenchmarkingIntegrationResult<()> {
+    pub fn validate(&self, field: &'static str) -> BenchmarkingIntegrationResult<()> {
         match self {
             Self::Scalar(value) => validate_finite(field, *value),
 
-            Self::Probability(value) => {
-                validate_probability(field, *value)
-            }
+            Self::Probability(value) => validate_probability(field, *value),
 
             Self::Count(_) => Ok(()),
         }
@@ -944,12 +893,10 @@ impl BenchmarkUncertainty {
                 }
 
                 if *value < 0.0 {
-                    return Err(
-                        BenchmarkingIntegrationError::NegativeUncertainty {
-                            field: "uncertainty",
-                            value: *value,
-                        },
-                    );
+                    return Err(BenchmarkingIntegrationError::NegativeUncertainty {
+                        field: "uncertainty",
+                        value: *value,
+                    });
                 }
 
                 Ok(())
@@ -960,12 +907,10 @@ impl BenchmarkUncertainty {
                 validate_finite("uncertainty.upper", *upper)?;
 
                 if lower > upper {
-                    return Err(
-                        BenchmarkingIntegrationError::InconsistentInterval {
-                            value: *lower,
-                            uncertainty: *upper,
-                        },
-                    );
+                    return Err(BenchmarkingIntegrationError::InconsistentInterval {
+                        value: *lower,
+                        uncertainty: *upper,
+                    });
                 }
 
                 Ok(())
@@ -980,12 +925,10 @@ impl BenchmarkUncertainty {
                 validate_finite("uncertainty.upper", *upper)?;
 
                 if lower > upper {
-                    return Err(
-                        BenchmarkingIntegrationError::InconsistentInterval {
-                            value: *lower,
-                            uncertainty: *upper,
-                        },
-                    );
+                    return Err(BenchmarkingIntegrationError::InconsistentInterval {
+                        value: *lower,
+                        uncertainty: *upper,
+                    });
                 }
 
                 validate_confidence(*confidence)
@@ -1038,9 +981,7 @@ impl RealizationMode {
                 validate_non_negative_finite("error_bound", *error_bound)
             }
 
-            Self::Statistical { confidence } => {
-                validate_confidence(*confidence)
-            }
+            Self::Statistical { confidence } => validate_confidence(*confidence),
         }
     }
 }
@@ -1073,22 +1014,16 @@ pub struct BenchmarkObservationContext {
 
 impl BenchmarkObservationContext {
     /// Validates required identity fields.
-    pub fn validate(
-        &self,
-    ) -> BenchmarkingIntegrationResult<()> {
+    pub fn validate(&self) -> BenchmarkingIntegrationResult<()> {
         if self.target.as_str().trim().is_empty() {
-            return Err(BenchmarkingIntegrationError::EmptyIdentifier {
-                field: "target_id",
-            });
+            return Err(BenchmarkingIntegrationError::EmptyIdentifier { field: "target_id" });
         }
 
         if let Some(execution_id) = &self.execution_id {
             if execution_id.trim().is_empty() {
-                return Err(
-                    BenchmarkingIntegrationError::EmptyIdentifier {
-                        field: "execution_id",
-                    },
-                );
+                return Err(BenchmarkingIntegrationError::EmptyIdentifier {
+                    field: "execution_id",
+                });
             }
         }
 
@@ -1158,9 +1093,7 @@ impl BenchmarkObservation {
         let metric = metric.into();
 
         if metric.trim().is_empty() {
-            return Err(BenchmarkingIntegrationError::EmptyIdentifier {
-                field: "metric",
-            });
+            return Err(BenchmarkingIntegrationError::EmptyIdentifier { field: "metric" });
         }
 
         context.validate()?;
@@ -1183,16 +1116,11 @@ impl BenchmarkObservation {
     }
 
     /// Sets the metric unit.
-    pub fn with_unit(
-        mut self,
-        unit: impl Into<String>,
-    ) -> BenchmarkingIntegrationResult<Self> {
+    pub fn with_unit(mut self, unit: impl Into<String>) -> BenchmarkingIntegrationResult<Self> {
         let unit = unit.into();
 
         if unit.trim().is_empty() {
-            return Err(BenchmarkingIntegrationError::EmptyIdentifier {
-                field: "unit",
-            });
+            return Err(BenchmarkingIntegrationError::EmptyIdentifier { field: "unit" });
         }
 
         self.unit = Some(unit);
@@ -1212,10 +1140,7 @@ impl BenchmarkObservation {
     }
 
     /// Adds several resources.
-    pub fn with_resources<I>(
-        mut self,
-        resources: I,
-    ) -> BenchmarkingIntegrationResult<Self>
+    pub fn with_resources<I>(mut self, resources: I) -> BenchmarkingIntegrationResult<Self>
     where
         I: IntoIterator<Item = BenchmarkResource>,
     {
@@ -1229,10 +1154,7 @@ impl BenchmarkObservation {
     }
 
     /// Associates an operation with the observation.
-    pub fn with_operation(
-        mut self,
-        operation: OperationId,
-    ) -> BenchmarkingIntegrationResult<Self> {
+    pub fn with_operation(mut self, operation: OperationId) -> BenchmarkingIntegrationResult<Self> {
         self.operation = Some(operation);
         Ok(self)
     }
@@ -1267,10 +1189,7 @@ impl BenchmarkObservation {
     }
 
     /// Records the supporting sample count.
-    pub fn with_sample_count(
-        mut self,
-        sample_count: u128,
-    ) -> BenchmarkingIntegrationResult<Self> {
+    pub fn with_sample_count(mut self, sample_count: u128) -> BenchmarkingIntegrationResult<Self> {
         if sample_count == 0 {
             return Err(BenchmarkingIntegrationError::ZeroSampleCount);
         }
@@ -1280,10 +1199,7 @@ impl BenchmarkObservation {
     }
 
     /// Records an explicit caller-defined sequence.
-    pub fn with_sequence(
-        mut self,
-        sequence: u128,
-    ) -> BenchmarkingIntegrationResult<Self> {
+    pub fn with_sequence(mut self, sequence: u128) -> BenchmarkingIntegrationResult<Self> {
         self.sequence = Some(sequence);
         Ok(self)
     }
@@ -1291,24 +1207,18 @@ impl BenchmarkObservation {
     /// Validates all observation invariants.
     pub fn validate(&self) -> BenchmarkingIntegrationResult<()> {
         if self.schema_version == 0 {
-            return Err(
-                BenchmarkingIntegrationError::InvalidObservation {
-                    reason: "schema version must be non-zero".to_owned(),
-                },
-            );
+            return Err(BenchmarkingIntegrationError::InvalidObservation {
+                reason: "schema version must be non-zero".to_owned(),
+            });
         }
 
         if self.metric.trim().is_empty() {
-            return Err(BenchmarkingIntegrationError::EmptyIdentifier {
-                field: "metric",
-            });
+            return Err(BenchmarkingIntegrationError::EmptyIdentifier { field: "metric" });
         }
 
         if let Some(unit) = &self.unit {
             if unit.trim().is_empty() {
-                return Err(BenchmarkingIntegrationError::EmptyIdentifier {
-                    field: "unit",
-                });
+                return Err(BenchmarkingIntegrationError::EmptyIdentifier { field: "unit" });
             }
         }
 
@@ -1320,25 +1230,15 @@ impl BenchmarkObservation {
         if let Some(mapping) = &self.mapping {
             for (logical, physical) in mapping.iter() {
                 if !logical.is_valid() {
-                    return Err(
-                        BenchmarkingIntegrationError::InvalidObservation {
-                            reason: format!(
-                                "logical qubit {:?} is invalid",
-                                logical
-                            ),
-                        },
-                    );
+                    return Err(BenchmarkingIntegrationError::InvalidObservation {
+                        reason: format!("logical qubit {:?} is invalid", logical),
+                    });
                 }
 
                 if !physical.is_valid() {
-                    return Err(
-                        BenchmarkingIntegrationError::InvalidObservation {
-                            reason: format!(
-                                "physical qubit {:?} is invalid",
-                                physical
-                            ),
-                        },
-                    );
+                    return Err(BenchmarkingIntegrationError::InvalidObservation {
+                        reason: format!("physical qubit {:?} is invalid", physical),
+                    });
                 }
             }
         }
@@ -1377,10 +1277,7 @@ impl BenchmarkObservationBatch {
     }
 
     /// Appends an observation.
-    pub fn push(
-        &mut self,
-        observation: BenchmarkObservation,
-    ) -> BenchmarkingIntegrationResult<()> {
+    pub fn push(&mut self, observation: BenchmarkObservation) -> BenchmarkingIntegrationResult<()> {
         observation.validate()?;
         self.observations.push(observation);
         Ok(())
@@ -1399,9 +1296,7 @@ impl BenchmarkObservationBatch {
     }
 
     /// Iterates in insertion order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &BenchmarkObservation> {
+    pub fn iter(&self) -> impl Iterator<Item = &BenchmarkObservation> {
         self.observations.iter()
     }
 
@@ -1469,13 +1364,11 @@ impl BenchmarkIntegrationLimits {
             let requested = observation.resources.len() as u128;
 
             if requested > maximum {
-                return Err(
-                    BenchmarkingIntegrationError::ResourceLimitExceeded {
-                        resource: "resources_per_observation",
-                        requested,
-                        maximum,
-                    },
-                );
+                return Err(BenchmarkingIntegrationError::ResourceLimitExceeded {
+                    resource: "resources_per_observation",
+                    requested,
+                    maximum,
+                });
             }
         }
 
@@ -1483,26 +1376,22 @@ impl BenchmarkIntegrationLimits {
             let metric_bytes = observation.metric.len() as u128;
 
             if metric_bytes > maximum {
-                return Err(
-                    BenchmarkingIntegrationError::IdentifierTooLarge {
-                        field: "metric",
-                        length: observation.metric.len(),
-                        maximum: maximum.min(usize::MAX as u128) as usize,
-                    },
-                );
+                return Err(BenchmarkingIntegrationError::IdentifierTooLarge {
+                    field: "metric",
+                    length: observation.metric.len(),
+                    maximum: maximum.min(usize::MAX as u128) as usize,
+                });
             }
 
             if let Some(unit) = &observation.unit {
                 let bytes = unit.len() as u128;
 
                 if bytes > maximum {
-                    return Err(
-                        BenchmarkingIntegrationError::IdentifierTooLarge {
-                            field: "unit",
-                            length: unit.len(),
-                            maximum: maximum.min(usize::MAX as u128) as usize,
-                        },
-                    );
+                    return Err(BenchmarkingIntegrationError::IdentifierTooLarge {
+                        field: "unit",
+                        length: unit.len(),
+                        maximum: maximum.min(usize::MAX as u128) as usize,
+                    });
                 }
             }
         }
@@ -1510,13 +1399,11 @@ impl BenchmarkIntegrationLimits {
         if let Some(maximum) = self.max_sample_count {
             if let Some(samples) = observation.sample_count {
                 if samples > maximum {
-                    return Err(
-                        BenchmarkingIntegrationError::ResourceLimitExceeded {
-                            resource: "sample_count",
-                            requested: samples,
-                            maximum,
-                        },
-                    );
+                    return Err(BenchmarkingIntegrationError::ResourceLimitExceeded {
+                        resource: "sample_count",
+                        requested: samples,
+                        maximum,
+                    });
                 }
             }
         }
@@ -1533,13 +1420,11 @@ impl BenchmarkIntegrationLimits {
             let requested = batch.len() as u128;
 
             if requested > maximum {
-                return Err(
-                    BenchmarkingIntegrationError::ResourceLimitExceeded {
-                        resource: "observations",
-                        requested,
-                        maximum,
-                    },
-                );
+                return Err(BenchmarkingIntegrationError::ResourceLimitExceeded {
+                    resource: "observations",
+                    requested,
+                    maximum,
+                });
             }
         }
 
@@ -1571,9 +1456,7 @@ pub trait BenchmarkObservationSource {
     /// Returns the next observation.
     ///
     /// `Ok(None)` means the source has been exhausted.
-    fn next_observation(
-        &mut self,
-    ) -> BenchmarkingIntegrationResult<Option<BenchmarkObservation>>;
+    fn next_observation(&mut self) -> BenchmarkingIntegrationResult<Option<BenchmarkObservation>>;
 }
 
 // =============================================================================
@@ -1586,10 +1469,7 @@ pub trait BenchmarkObservationSource {
 /// depend on the concrete benchmarking implementation.
 pub trait BenchmarkObservationSink {
     /// Accepts one validated observation.
-    fn observe(
-        &mut self,
-        observation: BenchmarkObservation,
-    ) -> BenchmarkingIntegrationResult<()>;
+    fn observe(&mut self, observation: BenchmarkObservation) -> BenchmarkingIntegrationResult<()>;
 }
 
 // =============================================================================
@@ -1609,9 +1489,7 @@ pub struct BenchmarkObservationCollector {
 
 impl BenchmarkObservationCollector {
     /// Creates a collector with explicit resource policy.
-    pub fn new(
-        limits: BenchmarkIntegrationLimits,
-    ) -> BenchmarkingIntegrationResult<Self> {
+    pub fn new(limits: BenchmarkIntegrationLimits) -> BenchmarkingIntegrationResult<Self> {
         Ok(Self {
             limits,
             batch: BenchmarkObservationBatch::new(),
@@ -1650,23 +1528,18 @@ impl BenchmarkObservationCollector {
 }
 
 impl BenchmarkObservationSink for BenchmarkObservationCollector {
-    fn observe(
-        &mut self,
-        observation: BenchmarkObservation,
-    ) -> BenchmarkingIntegrationResult<()> {
+    fn observe(&mut self, observation: BenchmarkObservation) -> BenchmarkingIntegrationResult<()> {
         self.limits.validate_observation(&observation)?;
 
         if let Some(maximum) = self.limits.max_observations {
             let current = self.batch.len() as u128;
 
             if current >= maximum {
-                return Err(
-                    BenchmarkingIntegrationError::ResourceLimitExceeded {
-                        resource: "observations",
-                        requested: current.saturating_add(1),
-                        maximum,
-                    },
-                );
+                return Err(BenchmarkingIntegrationError::ResourceLimitExceeded {
+                    resource: "observations",
+                    requested: current.saturating_add(1),
+                    maximum,
+                });
             }
         }
 
@@ -1701,8 +1574,7 @@ where
 
                 transferred = transferred.checked_add(1).ok_or_else(|| {
                     BenchmarkingIntegrationError::InvalidBatch {
-                        reason: "observation transfer count overflow"
-                            .to_owned(),
+                        reason: "observation transfer count overflow".to_owned(),
                     }
                 })?;
             }
@@ -1730,25 +1602,15 @@ where
 /// 6. calibration identity.
 ///
 /// This function does not mutate semantic values.
-pub fn sort_observations_deterministically(
-    observations: &mut [BenchmarkObservation],
-) {
+pub fn sort_observations_deterministically(observations: &mut [BenchmarkObservation]) {
     observations.sort_by(|left, right| {
         left.sequence
             .cmp(&right.sequence)
-            .then_with(|| {
-                left.context
-                    .target
-                    .cmp(&right.context.target)
-            })
+            .then_with(|| left.context.target.cmp(&right.context.target))
             .then_with(|| left.metric.cmp(&right.metric))
             .then_with(|| left.operation.cmp(&right.operation))
             .then_with(|| left.resources.cmp(&right.resources))
-            .then_with(|| {
-                left.context
-                    .calibration
-                    .cmp(&right.context.calibration)
-            })
+            .then_with(|| left.context.calibration.cmp(&right.context.calibration))
     });
 }
 
@@ -1769,8 +1631,7 @@ pub fn arithmetic_mean(
 ) -> BenchmarkingIntegrationResult<f64> {
     if observations.is_empty() {
         return Err(BenchmarkingIntegrationError::InvalidBatch {
-            reason: "cannot calculate a mean of an empty observation set"
-                .to_owned(),
+            reason: "cannot calculate a mean of an empty observation set".to_owned(),
         });
     }
 
@@ -1778,18 +1639,14 @@ pub fn arithmetic_mean(
 
     for observation in observations {
         let value = match observation.measurement {
-            BenchmarkMeasurement::Scalar(value)
-            | BenchmarkMeasurement::Probability(value) => value,
+            BenchmarkMeasurement::Scalar(value) | BenchmarkMeasurement::Probability(value) => value,
 
             BenchmarkMeasurement::Count(_) => {
-                return Err(
-                    BenchmarkingIntegrationError::InvalidBatch {
-                        reason:
-                            "arithmetic_mean does not implicitly convert \
+                return Err(BenchmarkingIntegrationError::InvalidBatch {
+                    reason: "arithmetic_mean does not implicitly convert \
                              u128 counts to f64"
-                                .to_owned(),
-                    },
-                );
+                        .to_owned(),
+                });
             }
         };
 
@@ -1803,12 +1660,10 @@ pub fn arithmetic_mean(
         sum += value;
 
         if !sum.is_finite() {
-            return Err(
-                BenchmarkingIntegrationError::NonFiniteValue {
-                    field: "mean_accumulator",
-                    value: sum,
-                },
-            );
+            return Err(BenchmarkingIntegrationError::NonFiniteValue {
+                field: "mean_accumulator",
+                value: sum,
+            });
         }
     }
 
@@ -1829,29 +1684,17 @@ pub fn arithmetic_mean(
 // Validation helpers
 // =============================================================================
 
-fn validate_finite(
-    field: &'static str,
-    value: f64,
-) -> BenchmarkingIntegrationResult<()> {
+fn validate_finite(field: &'static str, value: f64) -> BenchmarkingIntegrationResult<()> {
     if !value.is_finite() {
-        return Err(BenchmarkingIntegrationError::NonFiniteValue {
-            field,
-            value,
-        });
+        return Err(BenchmarkingIntegrationError::NonFiniteValue { field, value });
     }
 
     Ok(())
 }
 
-fn validate_probability(
-    field: &'static str,
-    value: f64,
-) -> BenchmarkingIntegrationResult<()> {
+fn validate_probability(field: &'static str, value: f64) -> BenchmarkingIntegrationResult<()> {
     if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-        return Err(BenchmarkingIntegrationError::InvalidProbability {
-            field,
-            value,
-        });
+        return Err(BenchmarkingIntegrationError::InvalidProbability { field, value });
     }
 
     Ok(())
@@ -1864,22 +1707,15 @@ fn validate_non_negative_finite(
     validate_finite(field, value)?;
 
     if value < 0.0 {
-        return Err(BenchmarkingIntegrationError::NegativeUncertainty {
-            field,
-            value,
-        });
+        return Err(BenchmarkingIntegrationError::NegativeUncertainty { field, value });
     }
 
     Ok(())
 }
 
-fn validate_confidence(
-    value: f64,
-) -> BenchmarkingIntegrationResult<()> {
+fn validate_confidence(value: f64) -> BenchmarkingIntegrationResult<()> {
     if !value.is_finite() || !(0.0 < value && value < 1.0) {
-        return Err(BenchmarkingIntegrationError::InvalidConfidence {
-            value,
-        });
+        return Err(BenchmarkingIntegrationError::InvalidConfidence { value });
     }
 
     Ok(())
@@ -1907,9 +1743,7 @@ mod tests {
         }
     }
 
-    fn scalar_observation(
-        value: f64,
-    ) -> BenchmarkObservation {
+    fn scalar_observation(value: f64) -> BenchmarkObservation {
         BenchmarkObservation::new(
             "test.metric",
             BenchmarkMeasurement::Scalar(value),
@@ -1924,19 +1758,14 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(BenchmarkingIntegrationError::EmptyIdentifier {
-                field: "target_id"
-            })
+            Err(BenchmarkingIntegrationError::EmptyIdentifier { field: "target_id" })
         ));
     }
 
     #[test]
     fn rejects_non_finite_measurement() {
-        let result = BenchmarkObservation::new(
-            "metric",
-            BenchmarkMeasurement::Scalar(f64::NAN),
-            context(),
-        );
+        let result =
+            BenchmarkObservation::new("metric", BenchmarkMeasurement::Scalar(f64::NAN), context());
 
         assert!(matches!(
             result,
@@ -1949,11 +1778,8 @@ mod tests {
 
     #[test]
     fn rejects_invalid_probability() {
-        let result = BenchmarkObservation::new(
-            "metric",
-            BenchmarkMeasurement::Probability(1.1),
-            context(),
-        );
+        let result =
+            BenchmarkObservation::new("metric", BenchmarkMeasurement::Probability(1.1), context());
 
         assert!(matches!(
             result,
@@ -1999,9 +1825,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(BenchmarkingIntegrationError::DuplicateLogicalQubit {
-                ..
-            })
+            Err(BenchmarkingIntegrationError::DuplicateLogicalQubit { .. })
         ));
     }
 
@@ -2019,22 +1843,16 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(BenchmarkingIntegrationError::DuplicatePhysicalQubit {
-                ..
-            })
+            Err(BenchmarkingIntegrationError::DuplicatePhysicalQubit { .. })
         ));
     }
 
     #[test]
     fn resource_set_is_deterministic() {
         let observation = scalar_observation(0.5)
-            .with_resource(BenchmarkResource::LogicalQubit(
-                QubitId::new(10),
-            ))
+            .with_resource(BenchmarkResource::LogicalQubit(QubitId::new(10)))
             .expect("resource")
-            .with_resource(BenchmarkResource::LogicalQubit(
-                QubitId::new(2),
-            ))
+            .with_resource(BenchmarkResource::LogicalQubit(QubitId::new(2)))
             .expect("resource");
 
         let resources: Vec<_> = observation.resources.iter().collect();
@@ -2052,56 +1870,39 @@ mod tests {
     #[test]
     fn explicit_approximation_is_valid() {
         let observation = scalar_observation(0.5)
-            .with_realization(RealizationMode::Approximate {
-                tolerance: 1.0e-6,
-            })
+            .with_realization(RealizationMode::Approximate { tolerance: 1.0e-6 })
             .expect("valid approximation");
 
         assert_eq!(
             observation.realization,
-            RealizationMode::Approximate {
-                tolerance: 1.0e-6
-            }
+            RealizationMode::Approximate { tolerance: 1.0e-6 }
         );
     }
 
     #[test]
     fn invalid_approximation_is_rejected() {
-        let result = scalar_observation(0.5).with_realization(
-            RealizationMode::Approximate {
-                tolerance: -1.0,
-            },
-        );
+        let result = scalar_observation(0.5)
+            .with_realization(RealizationMode::Approximate { tolerance: -1.0 });
 
         assert!(matches!(
             result,
-            Err(BenchmarkingIntegrationError::NegativeUncertainty {
-                ..
-            })
+            Err(BenchmarkingIntegrationError::NegativeUncertainty { .. })
         ));
     }
 
     #[test]
     fn confidence_level_is_validated() {
-        let valid = scalar_observation(0.5).with_realization(
-            RealizationMode::Statistical {
-                confidence: 0.95,
-            },
-        );
+        let valid = scalar_observation(0.5)
+            .with_realization(RealizationMode::Statistical { confidence: 0.95 });
 
         assert!(valid.is_ok());
 
-        let invalid = scalar_observation(0.5).with_realization(
-            RealizationMode::Statistical {
-                confidence: 1.0,
-            },
-        );
+        let invalid = scalar_observation(0.5)
+            .with_realization(RealizationMode::Statistical { confidence: 1.0 });
 
         assert!(matches!(
             invalid,
-            Err(BenchmarkingIntegrationError::InvalidConfidence {
-                ..
-            })
+            Err(BenchmarkingIntegrationError::InvalidConfidence { .. })
         ));
     }
 
@@ -2112,17 +1913,11 @@ mod tests {
             ..BenchmarkIntegrationLimits::unlimited()
         };
 
-        let mut collector =
-            BenchmarkObservationCollector::new(limits)
-                .expect("collector");
+        let mut collector = BenchmarkObservationCollector::new(limits).expect("collector");
 
-        collector
-            .observe(scalar_observation(0.1))
-            .expect("first");
+        collector.observe(scalar_observation(0.1)).expect("first");
 
-        collector
-            .observe(scalar_observation(0.2))
-            .expect("second");
+        collector.observe(scalar_observation(0.2)).expect("second");
 
         assert_eq!(collector.len(), 2);
     }
@@ -2134,24 +1929,18 @@ mod tests {
             ..BenchmarkIntegrationLimits::unlimited()
         };
 
-        let mut collector =
-            BenchmarkObservationCollector::new(limits)
-                .expect("collector");
+        let mut collector = BenchmarkObservationCollector::new(limits).expect("collector");
 
-        collector
-            .observe(scalar_observation(0.1))
-            .expect("first");
+        collector.observe(scalar_observation(0.1)).expect("first");
 
         let result = collector.observe(scalar_observation(0.2));
 
         assert!(matches!(
             result,
-            Err(
-                BenchmarkingIntegrationError::ResourceLimitExceeded {
-                    resource: "observations",
-                    ..
-                }
-            )
+            Err(BenchmarkingIntegrationError::ResourceLimitExceeded {
+                resource: "observations",
+                ..
+            })
         ));
     }
 
@@ -2163,8 +1952,7 @@ mod tests {
             scalar_observation(0.6),
         ];
 
-        let mean =
-            arithmetic_mean(&observations).expect("mean");
+        let mean = arithmetic_mean(&observations).expect("mean");
 
         assert!((mean - 0.4).abs() < 1.0e-12);
     }
@@ -2204,18 +1992,14 @@ mod tests {
         impl BenchmarkObservationSource for Source {
             fn next_observation(
                 &mut self,
-            ) -> BenchmarkingIntegrationResult<
-                Option<BenchmarkObservation>,
-            > {
+            ) -> BenchmarkingIntegrationResult<Option<BenchmarkObservation>> {
                 if self.remaining == 0 {
                     return Ok(None);
                 }
 
                 self.remaining -= 1;
 
-                Ok(Some(scalar_observation(
-                    self.remaining as f64,
-                )))
+                Ok(Some(scalar_observation(self.remaining as f64)))
             }
         }
 
@@ -2223,13 +2007,9 @@ mod tests {
 
         let mut source = Source { remaining: 3 };
 
-        let mut sink =
-            BenchmarkObservationCollector::new(limits)
-                .expect("collector");
+        let mut sink = BenchmarkObservationCollector::new(limits).expect("collector");
 
-        let transferred =
-            transfer_observations(&mut source, &mut sink)
-                .expect("transfer");
+        let transferred = transfer_observations(&mut source, &mut sink).expect("transfer");
 
         assert_eq!(transferred, 3);
         assert_eq!(sink.len(), 3);
@@ -2246,22 +2026,19 @@ mod tests {
             .with_resource(BenchmarkResource::PhysicalQubit(physical))
             .expect("physical resource");
 
-        assert!(observation.resources.contains(
-            &BenchmarkResource::LogicalQubit(logical)
-        ));
+        assert!(observation
+            .resources
+            .contains(&BenchmarkResource::LogicalQubit(logical)));
 
-        assert!(observation.resources.contains(
-            &BenchmarkResource::PhysicalQubit(physical)
-        ));
+        assert!(observation
+            .resources
+            .contains(&BenchmarkResource::PhysicalQubit(physical)));
     }
 
     #[test]
     fn opaque_resources_allow_future_modalities() {
-        let resource = BenchmarkResource::opaque(
-            "future.quantum.resource",
-            "resource-0",
-        )
-        .expect("opaque resource");
+        let resource = BenchmarkResource::opaque("future.quantum.resource", "resource-0")
+            .expect("opaque resource");
 
         let observation = scalar_observation(1.0)
             .with_resource(resource)
@@ -2276,10 +2053,7 @@ mod tests {
 
         for index in 0_u64..1024_u64 {
             mapping
-                .insert(
-                    QubitId::new(index),
-                    PhysicalQubitId::new(index),
-                )
+                .insert(QubitId::new(index), PhysicalQubitId::new(index))
                 .expect("unique mapping");
         }
 
@@ -2288,29 +2062,21 @@ mod tests {
 
     #[test]
     fn uncertainty_interval_is_validated() {
-        let valid = scalar_observation(0.5).with_uncertainty(
-            BenchmarkUncertainty::Interval {
-                lower: 0.4,
-                upper: 0.6,
-            },
-        );
+        let valid = scalar_observation(0.5).with_uncertainty(BenchmarkUncertainty::Interval {
+            lower: 0.4,
+            upper: 0.6,
+        });
 
         assert!(valid.is_ok());
 
-        let invalid = scalar_observation(0.5).with_uncertainty(
-            BenchmarkUncertainty::Interval {
-                lower: 0.7,
-                upper: 0.6,
-            },
-        );
+        let invalid = scalar_observation(0.5).with_uncertainty(BenchmarkUncertainty::Interval {
+            lower: 0.7,
+            upper: 0.6,
+        });
 
         assert!(matches!(
             invalid,
-            Err(
-                BenchmarkingIntegrationError::InconsistentInterval {
-                    ..
-                }
-            )
+            Err(BenchmarkingIntegrationError::InconsistentInterval { .. })
         ));
     }
 
@@ -2319,9 +2085,7 @@ mod tests {
         let observation = scalar_observation(0.5)
             .with_uncertainty(BenchmarkUncertainty::Absolute(0.01))
             .expect("uncertainty")
-            .with_realization(RealizationMode::Statistical {
-                confidence: 0.95,
-            })
+            .with_realization(RealizationMode::Statistical { confidence: 0.95 })
             .expect("realization")
             .with_sample_count(100)
             .expect("samples");

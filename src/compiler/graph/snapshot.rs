@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -132,15 +131,9 @@ use std::fmt;
 use serde::Deserialize;
 use serde::Serialize;
 
-use super::edges::{
-    CompilationGraphEdgeSet,
-    GraphEdgesError,
-};
+use super::edges::{CompilationGraphEdgeSet, GraphEdgesError};
 
-use super::model::{
-    CompilationGraph,
-    GraphModelError,
-};
+use super::model::{CompilationGraph, GraphModelError};
 
 // ============================================================================
 // API AND SCHEMA VERSION
@@ -172,8 +165,7 @@ pub const COMPILATION_GRAPH_SNAPSHOT_SCHEMA_VERSION: u16 = 1;
 // ============================================================================
 
 /// Result type for compiler graph snapshot operations.
-pub type GraphSnapshotResult<T> =
-    Result<T, GraphSnapshotError>;
+pub type GraphSnapshotResult<T> = Result<T, GraphSnapshotError>;
 
 // ============================================================================
 // ERRORS
@@ -184,9 +176,7 @@ pub type GraphSnapshotResult<T> =
 #[non_exhaustive]
 pub enum GraphSnapshotError {
     /// The snapshot schema version is zero.
-    InvalidSchemaVersion {
-        version: u16,
-    },
+    InvalidSchemaVersion { version: u16 },
 
     /// Snapshot metadata contains an invalid key.
     InvalidMetadataKey,
@@ -198,21 +188,14 @@ pub enum GraphSnapshotError {
     SizeOverflow,
 
     /// The graph model is structurally invalid.
-    GraphModel {
-        source: GraphModelError,
-    },
+    GraphModel { source: GraphModelError },
 
     /// The graph edge set is structurally invalid or incompatible.
-    GraphEdges {
-        source: GraphEdgesError,
-    },
+    GraphEdges { source: GraphEdgesError },
 }
 
 impl fmt::Display for GraphSnapshotError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidSchemaVersion { version } => {
                 write!(
@@ -222,21 +205,15 @@ impl fmt::Display for GraphSnapshotError {
             }
 
             Self::InvalidMetadataKey => {
-                formatter.write_str(
-                    "compilation graph snapshot contains an invalid metadata key",
-                )
+                formatter.write_str("compilation graph snapshot contains an invalid metadata key")
             }
 
-            Self::InvalidMetadataValue => {
-                formatter.write_str(
-                    "compilation graph snapshot metadata contains prohibited control characters",
-                )
-            }
+            Self::InvalidMetadataValue => formatter.write_str(
+                "compilation graph snapshot metadata contains prohibited control characters",
+            ),
 
             Self::SizeOverflow => {
-                formatter.write_str(
-                    "compilation graph snapshot accounting overflow",
-                )
+                formatter.write_str("compilation graph snapshot accounting overflow")
             }
 
             Self::GraphModel { source } => {
@@ -247,19 +224,14 @@ impl fmt::Display for GraphSnapshotError {
             }
 
             Self::GraphEdges { source } => {
-                write!(
-                    formatter,
-                    "compilation graph snapshot edge error: {source}",
-                )
+                write!(formatter, "compilation graph snapshot edge error: {source}",)
             }
         }
     }
 }
 
 impl Error for GraphSnapshotError {
-    fn source(
-        &self,
-    ) -> Option<&(dyn Error + 'static)> {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::GraphModel { source } => Some(source),
             Self::GraphEdges { source } => Some(source),
@@ -269,22 +241,14 @@ impl Error for GraphSnapshotError {
 }
 
 impl From<GraphModelError> for GraphSnapshotError {
-    fn from(
-        source: GraphModelError,
-    ) -> Self {
-        Self::GraphModel {
-            source,
-        }
+    fn from(source: GraphModelError) -> Self {
+        Self::GraphModel { source }
     }
 }
 
 impl From<GraphEdgesError> for GraphSnapshotError {
-    fn from(
-        source: GraphEdgesError,
-    ) -> Self {
-        Self::GraphEdges {
-            source,
-        }
+    fn from(source: GraphEdgesError) -> Self {
+        Self::GraphEdges { source }
     }
 }
 
@@ -302,22 +266,14 @@ impl From<GraphEdgesError> for GraphSnapshotError {
 ///
 /// Metadata is descriptive only. It cannot override canonical graph
 /// or edge semantics.
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> GraphSnapshotResult<()> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> GraphSnapshotResult<()> {
     for (key, value) in metadata {
-        if key.trim().is_empty()
-            || key.chars().any(char::is_control)
-        {
-            return Err(
-                GraphSnapshotError::InvalidMetadataKey,
-            );
+        if key.trim().is_empty() || key.chars().any(char::is_control) {
+            return Err(GraphSnapshotError::InvalidMetadataKey);
         }
 
         if value.chars().any(char::is_control) {
-            return Err(
-                GraphSnapshotError::InvalidMetadataValue,
-            );
+            return Err(GraphSnapshotError::InvalidMetadataValue);
         }
     }
 
@@ -325,10 +281,7 @@ fn validate_metadata(
 }
 
 /// Add two accounting quantities without wrapping.
-fn checked_add(
-    left: u128,
-    right: u128,
-) -> GraphSnapshotResult<u128> {
+fn checked_add(left: u128, right: u128) -> GraphSnapshotResult<u128> {
     left.checked_add(right)
         .ok_or(GraphSnapshotError::SizeOverflow)
 }
@@ -352,14 +305,7 @@ fn checked_add(
 ///
 /// This type does not copy either representation into a competing
 /// snapshot-specific graph model.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "CompilationGraphSnapshotWire")]
 pub struct CompilationGraphSnapshot {
     schema_version: u16,
@@ -375,13 +321,7 @@ pub struct CompilationGraphSnapshot {
 ///
 /// This type is deliberately private. External callers must construct
 /// snapshots through the validated public API.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 struct CompilationGraphSnapshotWire {
     schema_version: u16,
 
@@ -393,14 +333,10 @@ struct CompilationGraphSnapshotWire {
     metadata: BTreeMap<String, String>,
 }
 
-impl TryFrom<CompilationGraphSnapshotWire>
-    for CompilationGraphSnapshot
-{
+impl TryFrom<CompilationGraphSnapshotWire> for CompilationGraphSnapshot {
     type Error = GraphSnapshotError;
 
-    fn try_from(
-        value: CompilationGraphSnapshotWire,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: CompilationGraphSnapshotWire) -> Result<Self, Self::Error> {
         Self::new_with_schema_version(
             value.schema_version,
             value.graph,
@@ -428,11 +364,7 @@ impl CompilationGraphSnapshot {
         graph: CompilationGraph,
         edges: CompilationGraphEdgeSet,
     ) -> GraphSnapshotResult<Self> {
-        Self::new_with_metadata(
-            graph,
-            edges,
-            BTreeMap::new(),
-        )
+        Self::new_with_metadata(graph, edges, BTreeMap::new())
     }
 
     /// Construct a snapshot using the current schema version and
@@ -467,11 +399,9 @@ impl CompilationGraphSnapshot {
         metadata: BTreeMap<String, String>,
     ) -> GraphSnapshotResult<Self> {
         if schema_version == 0 {
-            return Err(
-                GraphSnapshotError::InvalidSchemaVersion {
-                    version: schema_version,
-                },
-            );
+            return Err(GraphSnapshotError::InvalidSchemaVersion {
+                version: schema_version,
+            });
         }
 
         validate_metadata(&metadata)?;
@@ -497,10 +427,7 @@ impl CompilationGraphSnapshot {
         graph: &CompilationGraph,
         edges: &CompilationGraphEdgeSet,
     ) -> GraphSnapshotResult<Self> {
-        Self::new(
-            graph.clone(),
-            edges.clone(),
-        )
+        Self::new(graph.clone(), edges.clone())
     }
 
     // ------------------------------------------------------------------------
@@ -518,8 +445,7 @@ impl CompilationGraphSnapshot {
     /// This does not establish compatibility with every consumer.
     #[must_use]
     pub const fn uses_current_schema(&self) -> bool {
-        self.schema_version
-            == COMPILATION_GRAPH_SNAPSHOT_SCHEMA_VERSION
+        self.schema_version == COMPILATION_GRAPH_SNAPSHOT_SCHEMA_VERSION
     }
 
     /// Return the canonical graph.
@@ -536,9 +462,7 @@ impl CompilationGraphSnapshot {
 
     /// Return snapshot-local descriptive metadata.
     #[must_use]
-    pub const fn metadata(
-        &self,
-    ) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
@@ -546,9 +470,7 @@ impl CompilationGraphSnapshot {
     ///
     /// The graph model remains the identity authority.
     #[must_use]
-    pub fn graph_id(
-        &self,
-    ) -> &super::model::CompilationGraphId {
+    pub fn graph_id(&self) -> &super::model::CompilationGraphId {
         self.graph.id()
     }
 
@@ -569,8 +491,7 @@ impl CompilationGraphSnapshot {
     /// A graph with nodes but no edges is not empty.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.graph.is_empty()
-            && self.edges.is_empty()
+        self.graph.is_empty() && self.edges.is_empty()
     }
 
     // ------------------------------------------------------------------------
@@ -590,24 +511,18 @@ impl CompilationGraphSnapshot {
     /// - Target-node existence for every edge.
     ///
     /// It does not perform semantic verification.
-    pub fn validate(
-        &self,
-    ) -> GraphSnapshotResult<()> {
+    pub fn validate(&self) -> GraphSnapshotResult<()> {
         if self.schema_version == 0 {
-            return Err(
-                GraphSnapshotError::InvalidSchemaVersion {
-                    version: self.schema_version,
-                },
-            );
+            return Err(GraphSnapshotError::InvalidSchemaVersion {
+                version: self.schema_version,
+            });
         }
 
         validate_metadata(&self.metadata)?;
 
         self.graph.validate()?;
 
-        self.edges.validate_against(
-            &self.graph,
-        )?;
+        self.edges.validate_against(&self.graph)?;
 
         Ok(())
     }
@@ -630,27 +545,15 @@ impl CompilationGraphSnapshot {
     /// - Serialization framing.
     ///
     /// It is an accounting estimate, not an exact heap measurement.
-    pub fn estimated_metadata_bytes(
-        &self,
-    ) -> GraphSnapshotResult<u128> {
-        let mut total =
-            self.graph.estimated_metadata_bytes()?;
+    pub fn estimated_metadata_bytes(&self) -> GraphSnapshotResult<u128> {
+        let mut total = self.graph.estimated_metadata_bytes()?;
 
-        total = checked_add(
-            total,
-            self.edges.estimated_metadata_bytes()?,
-        )?;
+        total = checked_add(total, self.edges.estimated_metadata_bytes()?)?;
 
         for (key, value) in &self.metadata {
-            total = checked_add(
-                total,
-                key.len() as u128,
-            )?;
+            total = checked_add(total, key.len() as u128)?;
 
-            total = checked_add(
-                total,
-                value.len() as u128,
-            )?;
+            total = checked_add(total, value.len() as u128)?;
         }
 
         Ok(total)
@@ -666,16 +569,8 @@ impl CompilationGraphSnapshot {
     ///
     /// No graph or edge representation is reconstructed.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (
-        CompilationGraph,
-        CompilationGraphEdgeSet,
-    ) {
-        (
-            self.graph,
-            self.edges,
-        )
+    pub fn into_parts(self) -> (CompilationGraph, CompilationGraphEdgeSet) {
+        (self.graph, self.edges)
     }
 
     /// Consume the snapshot and return all owned components.
@@ -688,12 +583,7 @@ impl CompilationGraphSnapshot {
         CompilationGraphEdgeSet,
         BTreeMap<String, String>,
     ) {
-        (
-            self.schema_version,
-            self.graph,
-            self.edges,
-            self.metadata,
-        )
+        (self.schema_version, self.graph, self.edges, self.metadata)
     }
 }
 
@@ -706,48 +596,28 @@ mod tests {
     use super::*;
 
     use super::super::edges::{
-        CompilationGraphEdge,
-        CompilationGraphEdgeId,
-        CompilationGraphEdgeKind,
+        CompilationGraphEdge, CompilationGraphEdgeId, CompilationGraphEdgeKind,
     };
 
     use super::super::model::{
-        CanonicalEntityRef,
-        CompilationGraphId,
-        CompilationGraphNode,
-        CompilationGraphNodeId,
+        CanonicalEntityRef, CompilationGraphId, CompilationGraphNode, CompilationGraphNodeId,
         CompilationGraphNodeKind,
     };
 
     fn graph_id() -> CompilationGraphId {
-        CompilationGraphId::new(
-            "test.compiler.graph",
-        )
-        .expect("valid graph identity")
+        CompilationGraphId::new("test.compiler.graph").expect("valid graph identity")
     }
 
-    fn node_id(
-        value: &str,
-    ) -> CompilationGraphNodeId {
-        CompilationGraphNodeId::new(value)
-            .expect("valid node identity")
+    fn node_id(value: &str) -> CompilationGraphNodeId {
+        CompilationGraphNodeId::new(value).expect("valid node identity")
     }
 
-    fn node(
-        id: &str,
-    ) -> CompilationGraphNode {
+    fn node(id: &str) -> CompilationGraphNode {
         CompilationGraphNode::new(
             node_id(id),
-            CompilationGraphNodeKind::new(
-                "compiler.test.node",
-            )
-            .expect("valid node kind"),
-            CanonicalEntityRef::new(
-                "crate::compiler::testing",
-                "test.entity",
-                id,
-            )
-            .expect("valid canonical entity reference"),
+            CompilationGraphNodeKind::new("compiler.test.node").expect("valid node kind"),
+            CanonicalEntityRef::new("crate::compiler::testing", "test.entity", id)
+                .expect("valid canonical entity reference"),
             None,
             BTreeMap::new(),
         )
@@ -757,27 +627,16 @@ mod tests {
     fn graph() -> CompilationGraph {
         CompilationGraph::new(
             graph_id(),
-            vec![
-                node("node.a"),
-                node("node.b"),
-            ],
+            vec![node("node.a"), node("node.b")],
             BTreeMap::new(),
         )
         .expect("valid graph")
     }
 
-    fn edge(
-        id: &str,
-        source: &str,
-        target: &str,
-    ) -> CompilationGraphEdge {
+    fn edge(id: &str, source: &str, target: &str) -> CompilationGraphEdge {
         CompilationGraphEdge::new(
-            CompilationGraphEdgeId::new(id)
-                .expect("valid edge identity"),
-            CompilationGraphEdgeKind::new(
-                "compiler.test.dependency",
-            )
-            .expect("valid edge kind"),
+            CompilationGraphEdgeId::new(id).expect("valid edge identity"),
+            CompilationGraphEdgeKind::new("compiler.test.dependency").expect("valid edge kind"),
             node_id(source),
             node_id(target),
             BTreeMap::new(),
@@ -789,44 +648,20 @@ mod tests {
         graph: &CompilationGraph,
         edges: Vec<CompilationGraphEdge>,
     ) -> CompilationGraphEdgeSet {
-        CompilationGraphEdgeSet::new(
-            graph,
-            edges,
-            BTreeMap::new(),
-        )
-        .expect("valid edge set")
+        CompilationGraphEdgeSet::new(graph, edges, BTreeMap::new()).expect("valid edge set")
     }
 
     #[test]
     fn constructs_valid_snapshot() {
         let graph = graph();
 
-        let edges = edge_set(
-            &graph,
-            vec![
-                edge(
-                    "edge.a",
-                    "node.a",
-                    "node.b",
-                ),
-            ],
-        );
+        let edges = edge_set(&graph, vec![edge("edge.a", "node.a", "node.b")]);
 
-        let snapshot = CompilationGraphSnapshot::new(
-            graph,
-            edges,
-        )
-        .expect("valid snapshot");
+        let snapshot = CompilationGraphSnapshot::new(graph, edges).expect("valid snapshot");
 
-        assert_eq!(
-            snapshot.node_count(),
-            2,
-        );
+        assert_eq!(snapshot.node_count(), 2,);
 
-        assert_eq!(
-            snapshot.edge_count(),
-            1,
-        );
+        assert_eq!(snapshot.edge_count(), 1,);
 
         assert!(!snapshot.is_empty());
 
@@ -837,26 +672,14 @@ mod tests {
     fn rejects_zero_snapshot_schema_version() {
         let graph = graph();
 
-        let edges = edge_set(
-            &graph,
-            Vec::new(),
-        );
+        let edges = edge_set(&graph, Vec::new());
 
         let result =
-            CompilationGraphSnapshot::new_with_schema_version(
-                0,
-                graph,
-                edges,
-                BTreeMap::new(),
-            );
+            CompilationGraphSnapshot::new_with_schema_version(0, graph, edges, BTreeMap::new());
 
         assert!(matches!(
             result,
-            Err(
-                GraphSnapshotError::InvalidSchemaVersion {
-                    version: 0,
-                }
-            )
+            Err(GraphSnapshotError::InvalidSchemaVersion { version: 0 })
         ));
     }
 
@@ -865,37 +688,21 @@ mod tests {
         let first_graph = graph();
 
         let second_graph = CompilationGraph::new(
-            CompilationGraphId::new(
-                "another.compiler.graph",
-            )
-            .expect("valid graph identity"),
-            vec![
-                node("node.a"),
-                node("node.b"),
-            ],
+            CompilationGraphId::new("another.compiler.graph").expect("valid graph identity"),
+            vec![node("node.a"), node("node.b")],
             BTreeMap::new(),
         )
         .expect("valid graph");
 
-        let foreign_edges = edge_set(
-            &second_graph,
-            Vec::new(),
-        );
+        let foreign_edges = edge_set(&second_graph, Vec::new());
 
-        let result = CompilationGraphSnapshot::new(
-            first_graph,
-            foreign_edges,
-        );
+        let result = CompilationGraphSnapshot::new(first_graph, foreign_edges);
 
         assert!(matches!(
             result,
-            Err(
-                GraphSnapshotError::GraphEdges {
-                    source: GraphEdgesError::GraphIdentityMismatch {
-                        ..
-                    }
-                }
-            )
+            Err(GraphSnapshotError::GraphEdges {
+                source: GraphEdgesError::GraphIdentityMismatch { .. }
+            })
         ));
     }
 
@@ -906,29 +713,15 @@ mod tests {
         let edges = edge_set(
             &graph,
             vec![
-                edge(
-                    "edge.forward",
-                    "node.a",
-                    "node.b",
-                ),
-                edge(
-                    "edge.feedback",
-                    "node.b",
-                    "node.a",
-                ),
+                edge("edge.forward", "node.a", "node.b"),
+                edge("edge.feedback", "node.b", "node.a"),
             ],
         );
 
-        let snapshot = CompilationGraphSnapshot::new(
-            graph,
-            edges,
-        )
-        .expect("structurally valid cyclic graph");
+        let snapshot =
+            CompilationGraphSnapshot::new(graph, edges).expect("structurally valid cyclic graph");
 
-        assert_eq!(
-            snapshot.edge_count(),
-            2,
-        );
+        assert_eq!(snapshot.edge_count(), 2,);
 
         assert!(snapshot.validate().is_ok());
     }
@@ -937,159 +730,76 @@ mod tests {
     fn snapshot_metadata_is_deterministic() {
         let graph = graph();
 
-        let edges = edge_set(
-            &graph,
-            Vec::new(),
-        );
+        let edges = edge_set(&graph, Vec::new());
 
         let mut metadata = BTreeMap::new();
 
-        metadata.insert(
-            "zeta".to_owned(),
-            "last".to_owned(),
-        );
+        metadata.insert("zeta".to_owned(), "last".to_owned());
 
-        metadata.insert(
-            "alpha".to_owned(),
-            "first".to_owned(),
-        );
+        metadata.insert("alpha".to_owned(), "first".to_owned());
 
-        let snapshot =
-            CompilationGraphSnapshot::new_with_metadata(
-                graph,
-                edges,
-                metadata,
-            )
+        let snapshot = CompilationGraphSnapshot::new_with_metadata(graph, edges, metadata)
             .expect("valid snapshot");
 
-        let keys: Vec<&String> =
-            snapshot.metadata().keys().collect();
+        let keys: Vec<&String> = snapshot.metadata().keys().collect();
 
-        assert_eq!(
-            keys,
-            vec![
-                &"alpha".to_owned(),
-                &"zeta".to_owned(),
-            ],
-        );
+        assert_eq!(keys, vec![&"alpha".to_owned(), &"zeta".to_owned(),],);
     }
 
     #[test]
     fn rejects_invalid_snapshot_metadata_key() {
         let graph = graph();
 
-        let edges = edge_set(
-            &graph,
-            Vec::new(),
-        );
+        let edges = edge_set(&graph, Vec::new());
 
         let mut metadata = BTreeMap::new();
 
-        metadata.insert(
-            "   ".to_owned(),
-            "value".to_owned(),
-        );
+        metadata.insert("   ".to_owned(), "value".to_owned());
 
-        let result =
-            CompilationGraphSnapshot::new_with_metadata(
-                graph,
-                edges,
-                metadata,
-            );
+        let result = CompilationGraphSnapshot::new_with_metadata(graph, edges, metadata);
 
-        assert_eq!(
-            result,
-            Err(
-                GraphSnapshotError::InvalidMetadataKey,
-            ),
-        );
+        assert_eq!(result, Err(GraphSnapshotError::InvalidMetadataKey,),);
     }
 
     #[test]
     fn rejects_control_characters_in_snapshot_metadata() {
         let graph = graph();
 
-        let edges = edge_set(
-            &graph,
-            Vec::new(),
-        );
+        let edges = edge_set(&graph, Vec::new());
 
         let mut metadata = BTreeMap::new();
 
-        metadata.insert(
-            "valid.key".to_owned(),
-            "invalid\nvalue".to_owned(),
-        );
+        metadata.insert("valid.key".to_owned(), "invalid\nvalue".to_owned());
 
-        let result =
-            CompilationGraphSnapshot::new_with_metadata(
-                graph,
-                edges,
-                metadata,
-            );
+        let result = CompilationGraphSnapshot::new_with_metadata(graph, edges, metadata);
 
-        assert_eq!(
-            result,
-            Err(
-                GraphSnapshotError::InvalidMetadataValue,
-            ),
-        );
+        assert_eq!(result, Err(GraphSnapshotError::InvalidMetadataValue,),);
     }
 
     #[test]
     fn snapshot_capture_preserves_original_values() {
         let graph = graph();
 
-        let edges = edge_set(
-            &graph,
-            vec![
-                edge(
-                    "edge.a",
-                    "node.a",
-                    "node.b",
-                ),
-            ],
-        );
+        let edges = edge_set(&graph, vec![edge("edge.a", "node.a", "node.b")]);
 
-        let snapshot =
-            CompilationGraphSnapshot::capture(
-                &graph,
-                &edges,
-            )
-            .expect("valid snapshot");
+        let snapshot = CompilationGraphSnapshot::capture(&graph, &edges).expect("valid snapshot");
 
-        assert_eq!(
-            snapshot.graph(),
-            &graph,
-        );
+        assert_eq!(snapshot.graph(), &graph,);
 
-        assert_eq!(
-            snapshot.edges(),
-            &edges,
-        );
+        assert_eq!(snapshot.edges(), &edges,);
     }
 
     #[test]
     fn snapshot_clone_is_equal_and_independent() {
         let graph = graph();
 
-        let edges = edge_set(
-            &graph,
-            Vec::new(),
-        );
+        let edges = edge_set(&graph, Vec::new());
 
-        let snapshot = CompilationGraphSnapshot::new(
-            graph,
-            edges,
-        )
-        .expect("valid snapshot");
+        let snapshot = CompilationGraphSnapshot::new(graph, edges).expect("valid snapshot");
 
         let cloned = snapshot.clone();
 
-        assert_eq!(
-            snapshot,
-            cloned,
-        );
+        assert_eq!(snapshot, cloned,);
 
         assert!(cloned.validate().is_ok());
     }
@@ -1098,22 +808,9 @@ mod tests {
     fn snapshot_accounting_is_available() {
         let graph = graph();
 
-        let edges = edge_set(
-            &graph,
-            vec![
-                edge(
-                    "edge.a",
-                    "node.a",
-                    "node.b",
-                ),
-            ],
-        );
+        let edges = edge_set(&graph, vec![edge("edge.a", "node.a", "node.b")]);
 
-        let snapshot = CompilationGraphSnapshot::new(
-            graph,
-            edges,
-        )
-        .expect("valid snapshot");
+        let snapshot = CompilationGraphSnapshot::new(graph, edges).expect("valid snapshot");
 
         assert!(
             snapshot
@@ -1125,23 +822,12 @@ mod tests {
 
     #[test]
     fn empty_graph_and_edge_set_form_an_empty_snapshot() {
-        let graph = CompilationGraph::new(
-            graph_id(),
-            Vec::new(),
-            BTreeMap::new(),
-        )
-        .expect("valid empty graph");
+        let graph = CompilationGraph::new(graph_id(), Vec::new(), BTreeMap::new())
+            .expect("valid empty graph");
 
-        let edges = edge_set(
-            &graph,
-            Vec::new(),
-        );
+        let edges = edge_set(&graph, Vec::new());
 
-        let snapshot = CompilationGraphSnapshot::new(
-            graph,
-            edges,
-        )
-        .expect("valid empty snapshot");
+        let snapshot = CompilationGraphSnapshot::new(graph, edges).expect("valid empty snapshot");
 
         assert!(snapshot.is_empty());
         assert_eq!(snapshot.node_count(), 0);
@@ -1152,34 +838,15 @@ mod tests {
     fn into_parts_preserves_canonical_values() {
         let graph = graph();
 
-        let edges = edge_set(
-            &graph,
-            vec![
-                edge(
-                    "edge.a",
-                    "node.a",
-                    "node.b",
-                ),
-            ],
-        );
+        let edges = edge_set(&graph, vec![edge("edge.a", "node.a", "node.b")]);
 
-        let snapshot = CompilationGraphSnapshot::new(
-            graph.clone(),
-            edges.clone(),
-        )
-        .expect("valid snapshot");
+        let snapshot =
+            CompilationGraphSnapshot::new(graph.clone(), edges.clone()).expect("valid snapshot");
 
-        let (returned_graph, returned_edges) =
-            snapshot.into_parts();
+        let (returned_graph, returned_edges) = snapshot.into_parts();
 
-        assert_eq!(
-            returned_graph,
-            graph,
-        );
+        assert_eq!(returned_graph, graph,);
 
-        assert_eq!(
-            returned_edges,
-            edges,
-        );
+        assert_eq!(returned_edges, edges,);
     }
 }

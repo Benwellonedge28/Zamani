@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -471,10 +470,7 @@ impl TryFrom<CrossDomainValueWire> for CrossDomainValue {
 /// namespace registry. Canonical owners may use different identifier
 /// formats. Whitespace-only strings and control characters are rejected to
 /// prevent malformed references and ambiguous diagnostics.
-fn validate_reference_component(
-    label: &str,
-    value: &str,
-) -> Result<(), HybridError> {
+fn validate_reference_component(label: &str, value: &str) -> Result<(), HybridError> {
     if value.trim().is_empty() {
         return Err(HybridError::new(
             HybridErrorCode::InvalidReference,
@@ -498,8 +494,7 @@ fn validate_reference_component(
 mod tests {
     use super::*;
     use crate::hybrid::ids::{
-        CrossDomainValueId, DomainInstanceId, GraphScopedId, HybridGraphId,
-        IdComponent,
+        CrossDomainValueId, DomainInstanceId, GraphScopedId, HybridGraphId, IdComponent,
     };
 
     fn graph_id(value: u128) -> HybridGraphId {
@@ -525,34 +520,19 @@ mod tests {
         CrossDomainValue::new(
             value_id(graph_id(1), 2),
             domain_id(graph_id(1), 3),
-            CanonicalTypeRef::new("semantic", "core.integer")
-                .expect("valid type reference"),
+            CanonicalTypeRef::new("semantic", "core.integer").expect("valid type reference"),
             CanonicalEntityRef::new("classical.ir", "value", "value:17")
                 .expect("valid canonical value reference"),
             Some(
-                CanonicalEntityRef::new(
-                    "semantic",
-                    "ownership_contract",
-                    "ownership:4",
-                )
-                .expect("valid ownership reference"),
+                CanonicalEntityRef::new("semantic", "ownership_contract", "ownership:4")
+                    .expect("valid ownership reference"),
             ),
-            vec![
-                CanonicalEntityRef::new(
-                    "semantic",
-                    "effect",
-                    "effect:io",
-                )
-                .expect("valid effect reference"),
-            ],
+            vec![CanonicalEntityRef::new("semantic", "effect", "effect:io")
+                .expect("valid effect reference")],
             ValueProvenance::new(
                 Some(
-                    CanonicalEntityRef::new(
-                        "frontend.ast",
-                        "expression",
-                        "node:42",
-                    )
-                    .expect("valid source reference"),
+                    CanonicalEntityRef::new("frontend.ast", "expression", "node:42")
+                        .expect("valid source reference"),
                 ),
                 Vec::new(),
             )
@@ -582,14 +562,12 @@ mod tests {
         let result = CrossDomainValue::new(
             value_id(graph_id(1), 2),
             domain_id(graph_id(9), 3),
-            CanonicalTypeRef::new("semantic", "core.integer")
-                .expect("valid type"),
+            CanonicalTypeRef::new("semantic", "core.integer").expect("valid type"),
             CanonicalEntityRef::new("classical.ir", "value", "value:17")
                 .expect("valid value reference"),
             None,
             Vec::new(),
-            ValueProvenance::new(None, Vec::new())
-                .expect("valid provenance"),
+            ValueProvenance::new(None, Vec::new()).expect("valid provenance"),
         );
 
         let error = result.expect_err("graph mismatch must be rejected");
@@ -617,14 +595,12 @@ mod tests {
         let value = CrossDomainValue::new(
             value_id(graph_id(1), 2),
             domain_id(graph_id(1), 3),
-            CanonicalTypeRef::new("semantic", "quantum.state")
-                .expect("valid type"),
+            CanonicalTypeRef::new("semantic", "quantum.state").expect("valid type"),
             CanonicalEntityRef::new("quantum.ir", "value", "state:17")
                 .expect("valid canonical reference"),
             None,
             Vec::new(),
-            ValueProvenance::new(None, Vec::new())
-                .expect("valid provenance"),
+            ValueProvenance::new(None, Vec::new()).expect("valid provenance"),
         )
         .expect("valid structural reference");
 
@@ -635,28 +611,21 @@ mod tests {
     #[test]
     fn arbitrary_length_identifiers_are_not_rejected_by_a_fixed_ceiling() {
         let long_identifier = "x".repeat(16_384);
-        let reference = CanonicalEntityRef::new(
-            "custom.domain",
-            "value",
-            long_identifier.clone(),
-        )
-        .expect("no module-defined identifier length ceiling");
+        let reference = CanonicalEntityRef::new("custom.domain", "value", long_identifier.clone())
+            .expect("no module-defined identifier length ceiling");
 
         assert_eq!(reference.identifier(), long_identifier);
     }
 
     #[test]
     fn provenance_retains_derivation_order() {
-        let first = CanonicalEntityRef::new("classical.ir", "operation", "op:1")
-            .expect("valid reference");
-        let second = CanonicalEntityRef::new("quantum.ir", "operation", "op:2")
-            .expect("valid reference");
+        let first =
+            CanonicalEntityRef::new("classical.ir", "operation", "op:1").expect("valid reference");
+        let second =
+            CanonicalEntityRef::new("quantum.ir", "operation", "op:2").expect("valid reference");
 
-        let provenance = ValueProvenance::new(
-            None,
-            vec![first.clone(), second.clone()],
-        )
-        .expect("valid provenance");
+        let provenance = ValueProvenance::new(None, vec![first.clone(), second.clone()])
+            .expect("valid provenance");
 
         assert_eq!(provenance.derivation(), &[first, second]);
     }

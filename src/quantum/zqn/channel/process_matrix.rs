@@ -628,10 +628,16 @@ impl fmt::Display for ProcessMatrixError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroInputDimension => {
-                write!(formatter, "process input dimension must be greater than zero")
+                write!(
+                    formatter,
+                    "process input dimension must be greater than zero"
+                )
             }
             Self::ZeroOutputDimension => {
-                write!(formatter, "process output dimension must be greater than zero")
+                write!(
+                    formatter,
+                    "process output dimension must be greater than zero"
+                )
             }
             Self::DimensionOverflow {
                 input_dimension,
@@ -713,13 +719,23 @@ impl fmt::Display for ProcessMatrixError {
                 actual, expected
             ),
             Self::InvalidNormalizationDimension => {
-                write!(formatter, "cannot normalize a process matrix with zero input dimension")
+                write!(
+                    formatter,
+                    "cannot normalize a process matrix with zero input dimension"
+                )
             }
             Self::InvalidOperationDimensions => {
-                write!(formatter, "process-matrix operation has incompatible dimensions")
+                write!(
+                    formatter,
+                    "process-matrix operation has incompatible dimensions"
+                )
             }
             Self::NumericalFailure { operation } => {
-                write!(formatter, "non-finite numerical result during {}", operation)
+                write!(
+                    formatter,
+                    "non-finite numerical result during {}",
+                    operation
+                )
             }
         }
     }
@@ -767,21 +783,18 @@ impl ProcessMatrix {
         input_dimension: usize,
         output_dimension: usize,
     ) -> Result<Self, ProcessMatrixError> {
-        let matrix_dimension = checked_matrix_dimension(
-            input_dimension,
-            output_dimension,
-        )?;
+        let matrix_dimension = checked_matrix_dimension(input_dimension, output_dimension)?;
 
         let element_count = checked_square(matrix_dimension)?;
 
         let mut elements = Vec::new();
 
-        elements
-            .try_reserve_exact(element_count)
-            .map_err(|_| ProcessMatrixError::AllocationFailure {
+        elements.try_reserve_exact(element_count).map_err(|_| {
+            ProcessMatrixError::AllocationFailure {
                 elements: element_count,
                 element_size: std::mem::size_of::<Complex64>(),
-            })?;
+            }
+        })?;
 
         elements.resize(element_count, Complex64::ZERO);
 
@@ -809,8 +822,7 @@ impl ProcessMatrix {
         output_dimension: usize,
         elements: Vec<Complex64>,
     ) -> Result<Self, ProcessMatrixError> {
-        let matrix_dimension =
-            checked_matrix_dimension(input_dimension, output_dimension)?;
+        let matrix_dimension = checked_matrix_dimension(input_dimension, output_dimension)?;
 
         let expected = checked_square(matrix_dimension)?;
 
@@ -838,8 +850,7 @@ impl ProcessMatrix {
         output_dimension: usize,
         elements: &[Complex64],
     ) -> Result<Self, ProcessMatrixError> {
-        let matrix_dimension =
-            checked_matrix_dimension(input_dimension, output_dimension)?;
+        let matrix_dimension = checked_matrix_dimension(input_dimension, output_dimension)?;
 
         let expected = checked_square(matrix_dimension)?;
 
@@ -854,12 +865,12 @@ impl ProcessMatrix {
 
         let mut owned = Vec::new();
 
-        owned
-            .try_reserve_exact(elements.len())
-            .map_err(|_| ProcessMatrixError::AllocationFailure {
+        owned.try_reserve_exact(elements.len()).map_err(|_| {
+            ProcessMatrixError::AllocationFailure {
                 elements: elements.len(),
                 element_size: std::mem::size_of::<Complex64>(),
-            })?;
+            }
+        })?;
 
         owned.extend_from_slice(elements);
 
@@ -882,9 +893,7 @@ impl ProcessMatrix {
     /// ```
     ///
     /// This method intentionally does not assume `d == 2`.
-    pub fn identity_channel(
-        dimension: usize,
-    ) -> Result<Self, ProcessMatrixError> {
+    pub fn identity_channel(dimension: usize) -> Result<Self, ProcessMatrixError> {
         if dimension == 0 {
             return Err(ProcessMatrixError::ZeroInputDimension);
         }
@@ -894,12 +903,12 @@ impl ProcessMatrix {
 
         let mut elements = Vec::new();
 
-        elements
-            .try_reserve_exact(element_count)
-            .map_err(|_| ProcessMatrixError::AllocationFailure {
+        elements.try_reserve_exact(element_count).map_err(|_| {
+            ProcessMatrixError::AllocationFailure {
                 elements: element_count,
                 element_size: std::mem::size_of::<Complex64>(),
-            })?;
+            }
+        })?;
 
         elements.resize(element_count, Complex64::ZERO);
 
@@ -936,9 +945,7 @@ impl ProcessMatrix {
     /// ```
     ///
     /// and therefore has trace one.
-    pub fn normalized_identity_channel(
-        dimension: usize,
-    ) -> Result<Self, ProcessMatrixError> {
+    pub fn normalized_identity_channel(dimension: usize) -> Result<Self, ProcessMatrixError> {
         let matrix = Self::identity_channel(dimension)?;
 
         matrix.normalized()
@@ -986,11 +993,7 @@ impl ProcessMatrix {
     /// Returns an element by matrix row and column.
     ///
     /// Bounds are checked explicitly.
-    pub fn get(
-        &self,
-        row: usize,
-        column: usize,
-    ) -> Result<Complex64, ProcessMatrixError> {
+    pub fn get(&self, row: usize, column: usize) -> Result<Complex64, ProcessMatrixError> {
         let index = self.flat_index(row, column)?;
         Ok(self.elements[index])
     }
@@ -1007,10 +1010,7 @@ impl ProcessMatrix {
         if !value.is_finite() {
             let index = self.flat_index(row, column)?;
 
-            return Err(ProcessMatrixError::NonFiniteElement {
-                index,
-                value,
-            });
+            return Err(ProcessMatrixError::NonFiniteElement { index, value });
         }
 
         let index = self.flat_index(row, column)?;
@@ -1020,10 +1020,7 @@ impl ProcessMatrix {
     }
 
     /// Returns an element by flat row-major index.
-    pub fn get_flat(
-        &self,
-        index: usize,
-    ) -> Result<Complex64, ProcessMatrixError> {
+    pub fn get_flat(&self, index: usize) -> Result<Complex64, ProcessMatrixError> {
         self.elements
             .get(index)
             .copied()
@@ -1036,24 +1033,18 @@ impl ProcessMatrix {
     /// Sets an element by flat row-major index.
     ///
     /// The supplied value must be finite.
-    pub fn set_flat(
-        &mut self,
-        index: usize,
-        value: Complex64,
-    ) -> Result<(), ProcessMatrixError> {
+    pub fn set_flat(&mut self, index: usize, value: Complex64) -> Result<(), ProcessMatrixError> {
         if !value.is_finite() {
-            return Err(ProcessMatrixError::NonFiniteElement {
-                index,
-                value,
-            });
+            return Err(ProcessMatrixError::NonFiniteElement { index, value });
         }
 
-        let element = self.elements.get_mut(index).ok_or(
-            ProcessMatrixError::ElementIndexOutOfBounds {
-                index,
-                length: self.elements.len(),
-            },
-        )?;
+        let element =
+            self.elements
+                .get_mut(index)
+                .ok_or(ProcessMatrixError::ElementIndexOutOfBounds {
+                    index,
+                    length: self.elements.len(),
+                })?;
 
         *element = value;
 
@@ -1159,33 +1150,25 @@ impl ProcessMatrix {
     }
 
     /// Returns whether the matrix is trace one within the supplied tolerance.
-    pub fn is_normalized(
-        &self,
-        tolerance: f64,
-    ) -> Result<bool, ProcessMatrixError> {
+    pub fn is_normalized(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         let trace = self.trace()?;
 
-        Ok((trace.re - 1.0).abs() <= tolerance
-            && trace.im.abs() <= tolerance)
+        Ok((trace.re - 1.0).abs() <= tolerance && trace.im.abs() <= tolerance)
     }
 
     /// Returns whether the trace equals the input dimension within tolerance.
     ///
     /// For a trace-preserving channel under the unnormalized Choi convention,
     /// this is a necessary consequence of trace preservation.
-    pub fn has_channel_trace(
-        &self,
-        tolerance: f64,
-    ) -> Result<bool, ProcessMatrixError> {
+    pub fn has_channel_trace(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         let trace = self.trace()?;
         let expected = self.input_dimension as f64;
 
-        Ok((trace.re - expected).abs() <= tolerance
-            && trace.im.abs() <= tolerance)
+        Ok((trace.re - expected).abs() <= tolerance && trace.im.abs() <= tolerance)
     }
 
     /// Validates that every element is finite.
@@ -1198,10 +1181,7 @@ impl ProcessMatrix {
     // =========================================================================
 
     /// Checks Hermiticity within an explicit tolerance.
-    pub fn is_hermitian(
-        &self,
-        tolerance: f64,
-    ) -> Result<bool, ProcessMatrixError> {
+    pub fn is_hermitian(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         let dimension = self.matrix_dimension();
@@ -1223,10 +1203,7 @@ impl ProcessMatrix {
     }
 
     /// Validates Hermiticity.
-    pub fn validate_hermitian(
-        &self,
-        tolerance: f64,
-    ) -> Result<(), ProcessMatrixError> {
+    pub fn validate_hermitian(&self, tolerance: f64) -> Result<(), ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         let dimension = self.matrix_dimension();
@@ -1262,10 +1239,7 @@ impl ProcessMatrix {
     /// factorization can proceed without a materially negative pivot.
     ///
     /// This method does not silently repair a matrix.
-    pub fn is_positive_semidefinite(
-        &self,
-        tolerance: f64,
-    ) -> Result<bool, ProcessMatrixError> {
+    pub fn is_positive_semidefinite(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         if !self.is_hermitian(tolerance)? {
@@ -1287,12 +1261,12 @@ impl ProcessMatrix {
 
         let mut lower = Vec::new();
 
-        lower
-            .try_reserve_exact(element_count)
-            .map_err(|_| ProcessMatrixError::AllocationFailure {
+        lower.try_reserve_exact(element_count).map_err(|_| {
+            ProcessMatrixError::AllocationFailure {
                 elements: element_count,
                 element_size: std::mem::size_of::<Complex64>(),
-            })?;
+            }
+        })?;
 
         lower.resize(element_count, Complex64::ZERO);
 
@@ -1337,20 +1311,17 @@ impl ProcessMatrix {
                             });
                         }
 
-                        lower[row * dimension + column] =
-                            Complex64::new(root, 0.0);
+                        lower[row * dimension + column] = Complex64::new(root, 0.0);
                     }
                 } else {
-                    let pivot =
-                        lower[column * dimension + column].re;
+                    let pivot = lower[column * dimension + column].re;
 
                     if pivot.abs() <= tolerance {
                         if sum.norm() > tolerance {
                             return Ok(false);
                         }
 
-                        lower[row * dimension + column] =
-                            Complex64::ZERO;
+                        lower[row * dimension + column] = Complex64::ZERO;
                     } else {
                         let value = sum.scale(1.0 / pivot);
 
@@ -1370,10 +1341,7 @@ impl ProcessMatrix {
     }
 
     /// Validates positive semidefiniteness.
-    pub fn validate_positive_semidefinite(
-        &self,
-        tolerance: f64,
-    ) -> Result<(), ProcessMatrixError> {
+    pub fn validate_positive_semidefinite(&self, tolerance: f64) -> Result<(), ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         self.validate_hermitian(tolerance)?;
@@ -1388,12 +1356,12 @@ impl ProcessMatrix {
 
         let mut lower = Vec::new();
 
-        lower
-            .try_reserve_exact(element_count)
-            .map_err(|_| ProcessMatrixError::AllocationFailure {
+        lower.try_reserve_exact(element_count).map_err(|_| {
+            ProcessMatrixError::AllocationFailure {
                 elements: element_count,
                 element_size: std::mem::size_of::<Complex64>(),
-            })?;
+            }
+        })?;
 
         lower.resize(element_count, Complex64::ZERO);
 
@@ -1430,8 +1398,7 @@ impl ProcessMatrix {
                     }
 
                     if sum.re <= tolerance {
-                        lower[row * dimension + column] =
-                            Complex64::ZERO;
+                        lower[row * dimension + column] = Complex64::ZERO;
                     } else {
                         let root = sum.re.sqrt();
 
@@ -1441,25 +1408,20 @@ impl ProcessMatrix {
                             });
                         }
 
-                        lower[row * dimension + column] =
-                            Complex64::new(root, 0.0);
+                        lower[row * dimension + column] = Complex64::new(root, 0.0);
                     }
                 } else {
-                    let pivot =
-                        lower[column * dimension + column].re;
+                    let pivot = lower[column * dimension + column].re;
 
                     if pivot.abs() <= tolerance {
                         if sum.norm() > tolerance {
-                            return Err(
-                                ProcessMatrixError::NotPositiveSemidefinite {
-                                    index: row,
-                                    value: sum.re,
-                                },
-                            );
+                            return Err(ProcessMatrixError::NotPositiveSemidefinite {
+                                index: row,
+                                value: sum.re,
+                            });
                         }
 
-                        lower[row * dimension + column] =
-                            Complex64::ZERO;
+                        lower[row * dimension + column] = Complex64::ZERO;
                     } else {
                         let value = sum.scale(1.0 / pivot);
 
@@ -1507,9 +1469,7 @@ impl ProcessMatrix {
     ///
     /// For a raw operator-valued partial trace, use
     /// `partial_trace_output_elements`.
-    pub fn partial_trace_output_elements(
-        &self,
-    ) -> Result<Vec<Complex64>, ProcessMatrixError> {
+    pub fn partial_trace_output_elements(&self) -> Result<Vec<Complex64>, ProcessMatrixError> {
         let input = self.input_dimension;
         let output = self.output_dimension;
 
@@ -1536,8 +1496,7 @@ impl ProcessMatrix {
                     let row = i * output + a;
                     let column = j * output + a;
 
-                    let value =
-                        self.elements[row * matrix_dimension + column];
+                    let value = self.elements[row * matrix_dimension + column];
 
                     sum = sum.add(value);
 
@@ -1562,10 +1521,7 @@ impl ProcessMatrix {
     /// ```text
     /// Tr_output(J) = I_input
     /// ```
-    pub fn is_trace_preserving(
-        &self,
-        tolerance: f64,
-    ) -> Result<bool, ProcessMatrixError> {
+    pub fn is_trace_preserving(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         let partial_trace = self.partial_trace_output_elements()?;
@@ -1591,10 +1547,7 @@ impl ProcessMatrix {
     }
 
     /// Validates the trace-preserving condition.
-    pub fn validate_trace_preserving(
-        &self,
-        tolerance: f64,
-    ) -> Result<(), ProcessMatrixError> {
+    pub fn validate_trace_preserving(&self, tolerance: f64) -> Result<(), ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         let partial_trace = self.partial_trace_output_elements()?;
@@ -1637,10 +1590,7 @@ impl ProcessMatrix {
     /// 2. Hermitian;
     /// 3. positive semidefinite;
     /// 4. trace preserving.
-    pub fn validate_channel(
-        &self,
-        tolerance: f64,
-    ) -> Result<(), ProcessMatrixError> {
+    pub fn validate_channel(&self, tolerance: f64) -> Result<(), ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         self.validate_finite()?;
@@ -1652,10 +1602,7 @@ impl ProcessMatrix {
     }
 
     /// Returns whether the process matrix satisfies the CPTP checks.
-    pub fn is_valid_channel(
-        &self,
-        tolerance: f64,
-    ) -> Result<bool, ProcessMatrixError> {
+    pub fn is_valid_channel(&self, tolerance: f64) -> Result<bool, ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         Ok(self.validate_channel(tolerance).is_ok())
@@ -1667,10 +1614,7 @@ impl ProcessMatrix {
 
     /// Validates that this matrix is a normalized process matrix and is
     /// positive semidefinite.
-    pub fn validate_normalized_process(
-        &self,
-        tolerance: f64,
-    ) -> Result<(), ProcessMatrixError> {
+    pub fn validate_normalized_process(&self, tolerance: f64) -> Result<(), ProcessMatrixError> {
         validate_tolerance(tolerance)?;
 
         if !self.is_normalized(tolerance)? {
@@ -1766,11 +1710,7 @@ impl ProcessMatrix {
     // Internal indexing
     // =========================================================================
 
-    fn flat_index(
-        &self,
-        row: usize,
-        column: usize,
-    ) -> Result<usize, ProcessMatrixError> {
+    fn flat_index(&self, row: usize, column: usize) -> Result<usize, ProcessMatrixError> {
         let dimension = self.matrix_dimension();
 
         if row >= dimension || column >= dimension {
@@ -1809,32 +1749,23 @@ fn checked_matrix_dimension(
         })
 }
 
-fn checked_square(
-    dimension: usize,
-) -> Result<usize, ProcessMatrixError> {
+fn checked_square(dimension: usize) -> Result<usize, ProcessMatrixError> {
     dimension
         .checked_mul(dimension)
         .ok_or(ProcessMatrixError::MatrixSizeOverflow { dimension })
 }
 
-fn validate_elements(
-    elements: &[Complex64],
-) -> Result<(), ProcessMatrixError> {
+fn validate_elements(elements: &[Complex64]) -> Result<(), ProcessMatrixError> {
     for (index, value) in elements.iter().copied().enumerate() {
         if !value.is_finite() {
-            return Err(ProcessMatrixError::NonFiniteElement {
-                index,
-                value,
-            });
+            return Err(ProcessMatrixError::NonFiniteElement { index, value });
         }
     }
 
     Ok(())
 }
 
-fn validate_tolerance(
-    tolerance: f64,
-) -> Result<(), ProcessMatrixError> {
+fn validate_tolerance(tolerance: f64) -> Result<(), ProcessMatrixError> {
     if !tolerance.is_finite() || tolerance < 0.0 {
         return Err(ProcessMatrixError::InvalidTolerance { tolerance });
     }
@@ -1862,10 +1793,7 @@ mod tests {
     fn complex_conjugation_is_correct() {
         let value = Complex64::new(2.0, -3.0);
 
-        assert_eq!(
-            value.conjugate(),
-            Complex64::new(2.0, 3.0)
-        );
+        assert_eq!(value.conjugate(), Complex64::new(2.0, 3.0));
     }
 
     #[test]
@@ -1885,8 +1813,7 @@ mod tests {
 
     #[test]
     fn zero_matrix_has_expected_dimensions() {
-        let matrix =
-            ProcessMatrix::zero(2, 3).expect("matrix should construct");
+        let matrix = ProcessMatrix::zero(2, 3).expect("matrix should construct");
 
         assert_eq!(matrix.input_dimension(), 2);
         assert_eq!(matrix.output_dimension(), 3);
@@ -1909,11 +1836,7 @@ mod tests {
 
     #[test]
     fn wrong_element_count_is_rejected() {
-        let result = ProcessMatrix::from_elements(
-            2,
-            2,
-            vec![Complex64::ZERO; 3],
-        );
+        let result = ProcessMatrix::from_elements(2, 2, vec![Complex64::ZERO; 3]);
 
         assert!(matches!(
             result,
@@ -1934,27 +1857,18 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(ProcessMatrixError::NonFiniteElement {
-                index: 2,
-                ..
-            })
+            Err(ProcessMatrixError::NonFiniteElement { index: 2, .. })
         ));
     }
 
     #[test]
     fn identity_channel_one_dimensional_is_valid() {
-        let matrix =
-            ProcessMatrix::identity_channel(1)
-                .expect("identity process should construct");
+        let matrix = ProcessMatrix::identity_channel(1).expect("identity process should construct");
 
         assert_eq!(matrix.get(0, 0).unwrap(), Complex64::ONE);
 
         assert!(matrix.is_hermitian(TOLERANCE).unwrap());
-        assert!(
-            matrix
-                .is_positive_semidefinite(TOLERANCE)
-                .unwrap()
-        );
+        assert!(matrix.is_positive_semidefinite(TOLERANCE).unwrap());
         assert!(matrix.is_trace_preserving(TOLERANCE).unwrap());
         assert!(matrix.has_channel_trace(TOLERANCE).unwrap());
         assert!(matrix.is_valid_channel(TOLERANCE).unwrap());
@@ -1962,9 +1876,7 @@ mod tests {
 
     #[test]
     fn identity_channel_two_dimensional_has_correct_structure() {
-        let matrix =
-            ProcessMatrix::identity_channel(2)
-                .expect("identity channel should construct");
+        let matrix = ProcessMatrix::identity_channel(2).expect("identity channel should construct");
 
         assert_eq!(matrix.matrix_dimension(), 4);
 
@@ -1978,26 +1890,18 @@ mod tests {
         assert_eq!(matrix.get(3, 0).unwrap(), Complex64::ONE);
         assert_eq!(matrix.get(3, 3).unwrap(), Complex64::ONE);
 
-        assert_eq!(
-            matrix.get(1, 1).unwrap(),
-            Complex64::ZERO
-        );
+        assert_eq!(matrix.get(1, 1).unwrap(), Complex64::ZERO);
 
         assert!(matrix.is_hermitian(TOLERANCE).unwrap());
-        assert!(
-            matrix
-                .is_positive_semidefinite(TOLERANCE)
-                .unwrap()
-        );
+        assert!(matrix.is_positive_semidefinite(TOLERANCE).unwrap());
         assert!(matrix.is_trace_preserving(TOLERANCE).unwrap());
     }
 
     #[test]
     fn identity_channel_trace_equals_input_dimension() {
         for dimension in 1..=4 {
-            let matrix =
-                ProcessMatrix::identity_channel(dimension)
-                    .expect("identity channel should construct");
+            let matrix = ProcessMatrix::identity_channel(dimension)
+                .expect("identity channel should construct");
 
             let trace = matrix.trace().unwrap();
 
@@ -2008,9 +1912,8 @@ mod tests {
 
     #[test]
     fn normalized_identity_has_unit_trace() {
-        let matrix =
-            ProcessMatrix::normalized_identity_channel(2)
-                .expect("normalized identity should construct");
+        let matrix = ProcessMatrix::normalized_identity_channel(2)
+            .expect("normalized identity should construct");
 
         let trace = matrix.trace().unwrap();
 
@@ -2025,12 +1928,9 @@ mod tests {
 
     #[test]
     fn trace_preserving_partial_trace_is_identity() {
-        let matrix =
-            ProcessMatrix::identity_channel(3)
-                .expect("identity channel should construct");
+        let matrix = ProcessMatrix::identity_channel(3).expect("identity channel should construct");
 
-        let partial_trace =
-            matrix.partial_trace_output_elements().unwrap();
+        let partial_trace = matrix.partial_trace_output_elements().unwrap();
 
         assert_eq!(partial_trace.len(), 9);
 
@@ -2042,12 +1942,7 @@ mod tests {
                     Complex64::ZERO
                 };
 
-                assert!(
-                    partial_trace[row * 3 + column]
-                        .sub(expected)
-                        .norm()
-                        <= TOLERANCE
-                );
+                assert!(partial_trace[row * 3 + column].sub(expected).norm() <= TOLERANCE);
             }
         }
     }
@@ -2055,106 +1950,64 @@ mod tests {
     #[test]
     fn non_trace_preserving_matrix_is_rejected() {
         let mut matrix =
-            ProcessMatrix::identity_channel(2)
-                .expect("identity channel should construct");
+            ProcessMatrix::identity_channel(2).expect("identity channel should construct");
 
         matrix
             .set(0, 0, Complex64::new(0.5, 0.0))
             .expect("valid element");
 
-        assert!(
-            !matrix
-                .is_trace_preserving(TOLERANCE)
-                .unwrap()
-        );
+        assert!(!matrix.is_trace_preserving(TOLERANCE).unwrap());
 
-        assert!(
-            matrix
-                .validate_trace_preserving(TOLERANCE)
-                .is_err()
-        );
+        assert!(matrix.validate_trace_preserving(TOLERANCE).is_err());
     }
 
     #[test]
     fn hermiticity_detects_non_hermitian_matrix() {
-        let mut matrix =
-            ProcessMatrix::zero(1, 2)
-                .expect("matrix should construct");
+        let mut matrix = ProcessMatrix::zero(1, 2).expect("matrix should construct");
 
         matrix
             .set(0, 1, Complex64::new(1.0, 2.0))
             .expect("valid element");
 
-        assert!(
-            !matrix
-                .is_hermitian(TOLERANCE)
-                .unwrap()
-        );
+        assert!(!matrix.is_hermitian(TOLERANCE).unwrap());
 
-        assert!(
-            matrix
-                .validate_hermitian(TOLERANCE)
-                .is_err()
-        );
+        assert!(matrix.validate_hermitian(TOLERANCE).is_err());
     }
 
     #[test]
     fn positive_semidefinite_validation_accepts_zero_matrix() {
-        let matrix =
-            ProcessMatrix::zero(1, 2)
-                .expect("matrix should construct");
+        let matrix = ProcessMatrix::zero(1, 2).expect("matrix should construct");
 
-        assert!(
-            matrix
-                .is_positive_semidefinite(TOLERANCE)
-                .unwrap()
-        );
+        assert!(matrix.is_positive_semidefinite(TOLERANCE).unwrap());
     }
 
     #[test]
     fn positive_semidefinite_validation_rejects_negative_matrix() {
-        let mut matrix =
-            ProcessMatrix::zero(1, 1)
-                .expect("matrix should construct");
+        let mut matrix = ProcessMatrix::zero(1, 1).expect("matrix should construct");
 
         matrix
             .set(0, 0, Complex64::new(-1.0, 0.0))
             .expect("valid element");
 
-        assert!(
-            !matrix
-                .is_positive_semidefinite(TOLERANCE)
-                .unwrap()
-        );
+        assert!(!matrix.is_positive_semidefinite(TOLERANCE).unwrap());
 
-        assert!(
-            matrix
-                .validate_positive_semidefinite(TOLERANCE)
-                .is_err()
-        );
+        assert!(matrix.validate_positive_semidefinite(TOLERANCE).is_err());
     }
 
     #[test]
     fn adjoint_of_hermitian_identity_is_itself() {
-        let matrix =
-            ProcessMatrix::identity_channel(2)
-                .expect("identity channel should construct");
+        let matrix = ProcessMatrix::identity_channel(2).expect("identity channel should construct");
 
-        let adjoint =
-            matrix.adjoint().expect("adjoint should construct");
+        let adjoint = matrix.adjoint().expect("adjoint should construct");
 
         assert_eq!(matrix, adjoint);
     }
 
     #[test]
     fn scaling_is_explicit() {
-        let matrix =
-            ProcessMatrix::identity_channel(2)
-                .expect("identity channel should construct");
+        let matrix = ProcessMatrix::identity_channel(2).expect("identity channel should construct");
 
-        let scaled =
-            matrix.scaled(0.5)
-                .expect("scaling should construct");
+        let scaled = matrix.scaled(0.5).expect("scaling should construct");
 
         let trace = scaled.trace().unwrap();
 
@@ -2163,9 +2016,7 @@ mod tests {
 
     #[test]
     fn element_access_is_bounds_checked() {
-        let matrix =
-            ProcessMatrix::zero(1, 2)
-                .expect("matrix should construct");
+        let matrix = ProcessMatrix::zero(1, 2).expect("matrix should construct");
 
         assert!(matrix.get(2, 0).is_err());
         assert!(matrix.get(0, 2).is_err());
@@ -2174,49 +2025,34 @@ mod tests {
 
     #[test]
     fn mutation_rejects_non_finite_values() {
-        let mut matrix =
-            ProcessMatrix::zero(1, 1)
-                .expect("matrix should construct");
+        let mut matrix = ProcessMatrix::zero(1, 1).expect("matrix should construct");
 
-        assert!(
-            matrix
-                .set(0, 0, Complex64::new(f64::INFINITY, 0.0))
-                .is_err()
-        );
+        assert!(matrix
+            .set(0, 0, Complex64::new(f64::INFINITY, 0.0))
+            .is_err());
 
-        assert!(
-            matrix
-                .set_flat(0, Complex64::new(0.0, f64::NAN))
-                .is_err()
-        );
+        assert!(matrix.set_flat(0, Complex64::new(0.0, f64::NAN)).is_err());
     }
 
     #[test]
     fn tolerance_validation_rejects_invalid_values() {
-        let matrix =
-            ProcessMatrix::identity_channel(1)
-                .expect("identity channel should construct");
+        let matrix = ProcessMatrix::identity_channel(1).expect("identity channel should construct");
 
-        assert!(
-            matches!(
-                matrix.is_hermitian(f64::NAN),
-                Err(ProcessMatrixError::InvalidTolerance { .. })
-            )
-        );
+        assert!(matches!(
+            matrix.is_hermitian(f64::NAN),
+            Err(ProcessMatrixError::InvalidTolerance { .. })
+        ));
 
-        assert!(
-            matches!(
-                matrix.is_hermitian(-1.0),
-                Err(ProcessMatrixError::InvalidTolerance { .. })
-            )
-        );
+        assert!(matches!(
+            matrix.is_hermitian(-1.0),
+            Err(ProcessMatrixError::InvalidTolerance { .. })
+        ));
     }
 
     #[test]
     fn arbitrary_finite_dimension_is_supported() {
         let matrix =
-            ProcessMatrix::identity_channel(5)
-                .expect("dimension five must not be hard-coded away");
+            ProcessMatrix::identity_channel(5).expect("dimension five must not be hard-coded away");
 
         assert_eq!(matrix.input_dimension(), 5);
         assert_eq!(matrix.output_dimension(), 5);
@@ -2231,8 +2067,7 @@ mod tests {
         // input space to a 3-dimensional output space. It is not automatically
         // claimed to be trace preserving.
         let matrix =
-            ProcessMatrix::zero(2, 3)
-                .expect("rectangular input/output process must construct");
+            ProcessMatrix::zero(2, 3).expect("rectangular input/output process must construct");
 
         assert_eq!(matrix.matrix_dimension(), 6);
         assert_eq!(matrix.element_count(), 36);
@@ -2240,32 +2075,20 @@ mod tests {
 
     #[test]
     fn normalized_process_preserves_dimensions() {
-        let matrix =
-            ProcessMatrix::identity_channel(3)
-                .expect("identity channel should construct");
+        let matrix = ProcessMatrix::identity_channel(3).expect("identity channel should construct");
 
-        let normalized =
-            matrix.normalized()
-                .expect("normalization should construct");
+        let normalized = matrix.normalized().expect("normalization should construct");
 
-        assert_eq!(
-            normalized.input_dimension(),
-            matrix.input_dimension()
-        );
+        assert_eq!(normalized.input_dimension(), matrix.input_dimension());
 
-        assert_eq!(
-            normalized.output_dimension(),
-            matrix.output_dimension()
-        );
+        assert_eq!(normalized.output_dimension(), matrix.output_dimension());
 
         assert!(normalized.is_normalized(TOLERANCE).unwrap());
     }
 
     #[test]
     fn finite_validation_succeeds_for_valid_matrix() {
-        let matrix =
-            ProcessMatrix::identity_channel(2)
-                .expect("identity channel should construct");
+        let matrix = ProcessMatrix::identity_channel(2).expect("identity channel should construct");
 
         matrix
             .validate_finite()
@@ -2274,15 +2097,11 @@ mod tests {
 
     #[test]
     fn flat_and_two_dimensional_access_agree() {
-        let mut matrix =
-            ProcessMatrix::zero(2, 2)
-                .expect("matrix should construct");
+        let mut matrix = ProcessMatrix::zero(2, 2).expect("matrix should construct");
 
         let value = Complex64::new(1.5, -0.25);
 
-        matrix
-            .set(1, 2, value)
-            .expect("valid matrix location");
+        matrix.set(1, 2, value).expect("valid matrix location");
 
         let flat = 1 * matrix.matrix_dimension() + 2;
 
@@ -2292,28 +2111,18 @@ mod tests {
 
     #[test]
     fn channel_validation_is_composed_from_individual_invariants() {
-        let matrix =
-            ProcessMatrix::identity_channel(3)
-                .expect("identity channel should construct");
+        let matrix = ProcessMatrix::identity_channel(3).expect("identity channel should construct");
 
-        matrix
-            .validate_finite()
-            .expect("finite");
+        matrix.validate_finite().expect("finite");
 
-        matrix
-            .validate_hermitian(TOLERANCE)
-            .expect("Hermitian");
+        matrix.validate_hermitian(TOLERANCE).expect("Hermitian");
 
         matrix
             .validate_positive_semidefinite(TOLERANCE)
             .expect("PSD");
 
-        matrix
-            .validate_trace_preserving(TOLERANCE)
-            .expect("TP");
+        matrix.validate_trace_preserving(TOLERANCE).expect("TP");
 
-        matrix
-            .validate_channel(TOLERANCE)
-            .expect("CPTP");
+        matrix.validate_channel(TOLERANCE).expect("CPTP");
     }
 }

@@ -434,7 +434,10 @@ impl fmt::Display for FaultTolerantError {
             }
 
             Self::MissingTargets { operation } => {
-                write!(formatter, "fault-tolerant operation `{operation}` requires targets")
+                write!(
+                    formatter,
+                    "fault-tolerant operation `{operation}` requires targets"
+                )
             }
 
             Self::InvalidArity {
@@ -515,10 +518,7 @@ impl std::error::Error for FaultTolerantError {}
 // Identifier validation
 // =============================================================================
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> FaultTolerantResult<()> {
+fn validate_identifier(field: &'static str, value: &str) -> FaultTolerantResult<()> {
     if value.is_empty() {
         return Err(FaultTolerantError::EmptyIdentifier { field });
     }
@@ -547,10 +547,7 @@ pub struct QualifiedName {
 
 impl QualifiedName {
     /// Creates a qualified name.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> FaultTolerantResult<Self> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> FaultTolerantResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -581,12 +578,7 @@ impl QualifiedName {
 
 impl fmt::Display for QualifiedName {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}",
-            self.namespace,
-            self.name
-        )
+        write!(formatter, "{}.{}", self.namespace, self.name)
     }
 }
 
@@ -650,17 +642,12 @@ pub struct CodeParameter {
 
 impl CodeParameter {
     /// Creates a code parameter.
-    pub fn new(
-        name: impl Into<String>,
-        value: FaultTolerantValue,
-    ) -> FaultTolerantResult<Self> {
+    pub fn new(name: impl Into<String>, value: FaultTolerantValue) -> FaultTolerantResult<Self> {
         let name = name.into();
         validate_identifier("parameter name", &name)?;
 
         if !value.is_finite() {
-            return Err(FaultTolerantError::InvalidNumericValue {
-                field: "parameter",
-            });
+            return Err(FaultTolerantError::InvalidNumericValue { field: "parameter" });
         }
 
         Ok(Self { name, value })
@@ -694,10 +681,7 @@ pub struct QecCode {
 
 impl QecCode {
     /// Creates a code descriptor with no parameters.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> FaultTolerantResult<Self> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> FaultTolerantResult<Self> {
         Ok(Self {
             identity: QualifiedName::new(namespace, name)?,
             parameters: BTreeMap::new(),
@@ -713,10 +697,7 @@ impl QecCode {
         let mut code = Self::new(namespace, name)?;
 
         for parameter in parameters {
-            code.set_parameter(
-                parameter.name().to_owned(),
-                parameter.value().clone(),
-            )?;
+            code.set_parameter(parameter.name().to_owned(), parameter.value().clone())?;
         }
 
         Ok(code)
@@ -807,9 +788,7 @@ impl CodeSelectionPolicy {
     }
 
     /// Creates a namespace policy.
-    pub fn namespace(
-        namespace: impl Into<String>,
-    ) -> FaultTolerantResult<Self> {
+    pub fn namespace(namespace: impl Into<String>) -> FaultTolerantResult<Self> {
         let namespace = namespace.into();
         validate_identifier("code namespace", &namespace)?;
         Ok(Self::Namespace(namespace))
@@ -888,10 +867,7 @@ impl LogicalErrorBudget {
         }
     }
 
-    fn validate_probability(
-        field: &'static str,
-        value: f64,
-    ) -> FaultTolerantResult<()> {
+    fn validate_probability(field: &'static str, value: f64) -> FaultTolerantResult<()> {
         if !value.is_finite() || !(0.0..=1.0).contains(&value) {
             return Err(FaultTolerantError::InvalidProbability { field });
         }
@@ -900,40 +876,28 @@ impl LogicalErrorBudget {
     }
 
     /// Sets the maximum logical error probability per operation.
-    pub fn set_per_operation(
-        &mut self,
-        value: f64,
-    ) -> FaultTolerantResult<()> {
+    pub fn set_per_operation(&mut self, value: f64) -> FaultTolerantResult<()> {
         Self::validate_probability("per_operation", value)?;
         self.per_operation = Some(value);
         Ok(())
     }
 
     /// Sets the maximum logical error probability per logical qubit.
-    pub fn set_per_logical_qubit(
-        &mut self,
-        value: f64,
-    ) -> FaultTolerantResult<()> {
+    pub fn set_per_logical_qubit(&mut self, value: f64) -> FaultTolerantResult<()> {
         Self::validate_probability("per_logical_qubit", value)?;
         self.per_logical_qubit = Some(value);
         Ok(())
     }
 
     /// Sets the maximum total logical failure probability.
-    pub fn set_total_failure(
-        &mut self,
-        value: f64,
-    ) -> FaultTolerantResult<()> {
+    pub fn set_total_failure(&mut self, value: f64) -> FaultTolerantResult<()> {
         Self::validate_probability("total_failure", value)?;
         self.total_failure = Some(value);
         Ok(())
     }
 
     /// Sets the maximum circuit failure probability.
-    pub fn set_per_circuit(
-        &mut self,
-        value: f64,
-    ) -> FaultTolerantResult<()> {
+    pub fn set_per_circuit(&mut self, value: f64) -> FaultTolerantResult<()> {
         Self::validate_probability("per_circuit", value)?;
         self.per_circuit = Some(value);
         Ok(())
@@ -1096,10 +1060,7 @@ impl LogicalResourceSet {
     }
 
     /// Adds a logical resource.
-    pub fn insert(
-        &mut self,
-        resource: LogicalResource,
-    ) -> FaultTolerantResult<()> {
+    pub fn insert(&mut self, resource: LogicalResource) -> FaultTolerantResult<()> {
         let qubit = resource.qubit();
 
         if self.resources.contains_key(&qubit) {
@@ -1111,10 +1072,7 @@ impl LogicalResourceSet {
     }
 
     /// Adds a logical qubit in the default available state.
-    pub fn insert_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> FaultTolerantResult<()> {
+    pub fn insert_qubit(&mut self, qubit: QubitId) -> FaultTolerantResult<()> {
         self.insert(LogicalResource::new(qubit))
     }
 
@@ -1126,10 +1084,7 @@ impl LogicalResourceSet {
 
     /// Returns the resource state.
     #[must_use]
-    pub fn state(
-        &self,
-        qubit: QubitId,
-    ) -> Option<LogicalResourceState> {
+    pub fn state(&self, qubit: QubitId) -> Option<LogicalResourceState> {
         self.resources.get(&qubit).copied()
     }
 
@@ -1152,10 +1107,7 @@ impl LogicalResourceSet {
     }
 
     /// Validates that every referenced target is declared and usable.
-    pub fn validate_targets(
-        &self,
-        targets: &[QubitId],
-    ) -> FaultTolerantResult<()> {
+    pub fn validate_targets(&self, targets: &[QubitId]) -> FaultTolerantResult<()> {
         let mut seen = BTreeSet::new();
 
         for &qubit in targets {
@@ -1165,15 +1117,11 @@ impl LogicalResourceSet {
 
             match self.resources.get(&qubit) {
                 None => {
-                    return Err(
-                        FaultTolerantError::UnknownLogicalQubit { qubit }
-                    );
+                    return Err(FaultTolerantError::UnknownLogicalQubit { qubit });
                 }
 
                 Some(state) if !state.is_usable() => {
-                    return Err(
-                        FaultTolerantError::DisabledLogicalQubit { qubit }
-                    );
+                    return Err(FaultTolerantError::DisabledLogicalQubit { qubit });
                 }
 
                 Some(_) => {}
@@ -1217,9 +1165,7 @@ impl Arity {
         match self {
             Self::Exact(expected) => actual == expected,
             Self::AtLeast(minimum) => actual >= minimum,
-            Self::Range { minimum, maximum } => {
-                actual >= minimum && actual <= maximum
-            }
+            Self::Range { minimum, maximum } => actual >= minimum && actual <= maximum,
             Self::Any => true,
         }
     }
@@ -1258,10 +1204,7 @@ pub struct LogicalOperationKind(QualifiedName);
 
 impl LogicalOperationKind {
     /// Creates an operation kind.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> FaultTolerantResult<Self> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> FaultTolerantResult<Self> {
         Ok(Self(QualifiedName::new(namespace, name)?))
     }
 
@@ -1319,9 +1262,7 @@ impl LogicalOperation {
 
         for &target in &targets {
             if !seen.insert(target) {
-                return Err(FaultTolerantError::DuplicateTarget {
-                    qubit: target,
-                });
+                return Err(FaultTolerantError::DuplicateTarget { qubit: target });
             }
         }
 
@@ -1347,9 +1288,7 @@ impl LogicalOperation {
 
     /// Returns operation parameters.
     #[must_use]
-    pub fn parameters(
-        &self,
-    ) -> &BTreeMap<String, FaultTolerantValue> {
+    pub fn parameters(&self) -> &BTreeMap<String, FaultTolerantValue> {
         &self.parameters
     }
 
@@ -1382,10 +1321,7 @@ impl LogicalOperation {
     }
 
     /// Validates operation targets against a logical resource set.
-    pub fn validate_targets(
-        &self,
-        resources: &LogicalResourceSet,
-    ) -> FaultTolerantResult<()> {
+    pub fn validate_targets(&self, resources: &LogicalResourceSet) -> FaultTolerantResult<()> {
         resources.validate_targets(&self.targets)
     }
 }
@@ -1450,10 +1386,7 @@ impl SyndromeRequirement {
     }
 
     /// Sets a symbolic or concrete syndrome-round requirement.
-    pub fn set_rounds(
-        &mut self,
-        rounds: FaultTolerantValue,
-    ) -> FaultTolerantResult<()> {
+    pub fn set_rounds(&mut self, rounds: FaultTolerantValue) -> FaultTolerantResult<()> {
         if !rounds.is_finite() {
             return Err(FaultTolerantError::InvalidNumericValue {
                 field: "syndrome rounds",
@@ -1465,10 +1398,7 @@ impl SyndromeRequirement {
     }
 
     /// Sets a symbolic or concrete check requirement.
-    pub fn set_checks(
-        &mut self,
-        checks: FaultTolerantValue,
-    ) -> FaultTolerantResult<()> {
+    pub fn set_checks(&mut self, checks: FaultTolerantValue) -> FaultTolerantResult<()> {
         if !checks.is_finite() {
             return Err(FaultTolerantError::InvalidNumericValue {
                 field: "syndrome checks",
@@ -1541,9 +1471,7 @@ impl DecoderRequirement {
     }
 
     /// Creates a decoder namespace requirement.
-    pub fn namespace(
-        namespace: impl Into<String>,
-    ) -> FaultTolerantResult<Self> {
+    pub fn namespace(namespace: impl Into<String>) -> FaultTolerantResult<Self> {
         let namespace = namespace.into();
         validate_identifier("decoder namespace", &namespace)?;
         Ok(Self::Namespace(namespace))
@@ -1560,10 +1488,7 @@ pub struct MagicResourceKind(QualifiedName);
 
 impl MagicResourceKind {
     /// Creates a magic-resource kind.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> FaultTolerantResult<Self> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> FaultTolerantResult<Self> {
         Ok(Self(QualifiedName::new(namespace, name)?))
     }
 
@@ -1594,10 +1519,7 @@ pub struct MagicStateRequirement {
 
 impl MagicStateRequirement {
     /// Creates a magic-state requirement.
-    pub fn new(
-        kind: MagicResourceKind,
-        amount: FaultTolerantValue,
-    ) -> FaultTolerantResult<Self> {
+    pub fn new(kind: MagicResourceKind, amount: FaultTolerantValue) -> FaultTolerantResult<Self> {
         if !amount.is_finite() {
             return Err(FaultTolerantError::InvalidNumericValue {
                 field: "magic-state amount",
@@ -1624,10 +1546,7 @@ impl MagicStateRequirement {
     }
 
     /// Sets the minimum acceptable fidelity.
-    pub fn set_minimum_fidelity(
-        &mut self,
-        fidelity: f64,
-    ) -> FaultTolerantResult<()> {
+    pub fn set_minimum_fidelity(&mut self, fidelity: f64) -> FaultTolerantResult<()> {
         if !fidelity.is_finite() || !(0.0..=1.0).contains(&fidelity) {
             return Err(FaultTolerantError::InvalidProbability {
                 field: "minimum fidelity",
@@ -1680,10 +1599,7 @@ impl DistillationRequirement {
     }
 
     /// Sets minimum input fidelity.
-    pub fn set_input_fidelity(
-        &mut self,
-        fidelity: f64,
-    ) -> FaultTolerantResult<()> {
+    pub fn set_input_fidelity(&mut self, fidelity: f64) -> FaultTolerantResult<()> {
         if !fidelity.is_finite() || !(0.0..=1.0).contains(&fidelity) {
             return Err(FaultTolerantError::InvalidProbability {
                 field: "distillation input fidelity",
@@ -1695,10 +1611,7 @@ impl DistillationRequirement {
     }
 
     /// Sets minimum output fidelity.
-    pub fn set_output_fidelity(
-        &mut self,
-        fidelity: f64,
-    ) -> FaultTolerantResult<()> {
+    pub fn set_output_fidelity(&mut self, fidelity: f64) -> FaultTolerantResult<()> {
         if !fidelity.is_finite() || !(0.0..=1.0).contains(&fidelity) {
             return Err(FaultTolerantError::InvalidProbability {
                 field: "distillation output fidelity",
@@ -1784,9 +1697,7 @@ impl LogicalMeasurement {
 
         for &qubit in &targets {
             if !seen.insert(qubit) {
-                return Err(FaultTolerantError::DuplicateTarget {
-                    qubit,
-                });
+                return Err(FaultTolerantError::DuplicateTarget { qubit });
             }
         }
 
@@ -1861,9 +1772,7 @@ impl EncodedPreparation {
 
         for &qubit in &targets {
             if !seen.insert(qubit) {
-                return Err(FaultTolerantError::DuplicateTarget {
-                    qubit,
-                });
+                return Err(FaultTolerantError::DuplicateTarget { qubit });
             }
         }
 
@@ -1928,27 +1837,13 @@ impl ResourceRequirement {
     }
 
     /// Sets logical-qubit requirement.
-    pub fn set_logical_qubits(
-        &mut self,
-        value: FaultTolerantValue,
-    ) -> FaultTolerantResult<()> {
-        Self::set_value(
-            &mut self.logical_qubits,
-            "logical qubits",
-            value,
-        )
+    pub fn set_logical_qubits(&mut self, value: FaultTolerantValue) -> FaultTolerantResult<()> {
+        Self::set_value(&mut self.logical_qubits, "logical qubits", value)
     }
 
     /// Sets physical-qubit requirement.
-    pub fn set_physical_qubits(
-        &mut self,
-        value: FaultTolerantValue,
-    ) -> FaultTolerantResult<()> {
-        Self::set_value(
-            &mut self.physical_qubits,
-            "physical qubits",
-            value,
-        )
+    pub fn set_physical_qubits(&mut self, value: FaultTolerantValue) -> FaultTolerantResult<()> {
+        Self::set_value(&mut self.physical_qubits, "physical qubits", value)
     }
 
     /// Sets syndrome-measurement requirement.
@@ -1976,27 +1871,13 @@ impl ResourceRequirement {
     }
 
     /// Sets magic-state requirement.
-    pub fn set_magic_states(
-        &mut self,
-        value: FaultTolerantValue,
-    ) -> FaultTolerantResult<()> {
-        Self::set_value(
-            &mut self.magic_states,
-            "magic states",
-            value,
-        )
+    pub fn set_magic_states(&mut self, value: FaultTolerantValue) -> FaultTolerantResult<()> {
+        Self::set_value(&mut self.magic_states, "magic states", value)
     }
 
     /// Sets logical circuit-depth requirement.
-    pub fn set_circuit_depth(
-        &mut self,
-        value: FaultTolerantValue,
-    ) -> FaultTolerantResult<()> {
-        Self::set_value(
-            &mut self.circuit_depth,
-            "circuit depth",
-            value,
-        )
+    pub fn set_circuit_depth(&mut self, value: FaultTolerantValue) -> FaultTolerantResult<()> {
+        Self::set_value(&mut self.circuit_depth, "circuit depth", value)
     }
 
     /// Returns logical-qubit requirement.
@@ -2013,17 +1894,13 @@ impl ResourceRequirement {
 
     /// Returns syndrome-measurement requirement.
     #[must_use]
-    pub fn syndrome_measurements(
-        &self,
-    ) -> Option<&FaultTolerantValue> {
+    pub fn syndrome_measurements(&self) -> Option<&FaultTolerantValue> {
         self.syndrome_measurements.as_ref()
     }
 
     /// Returns correction-operation requirement.
     #[must_use]
-    pub fn correction_operations(
-        &self,
-    ) -> Option<&FaultTolerantValue> {
+    pub fn correction_operations(&self) -> Option<&FaultTolerantValue> {
         self.correction_operations.as_ref()
     }
 
@@ -2134,8 +2011,7 @@ impl FaultTolerantOperation {
 
             Self::Prepare(preparation) => preparation.targets(),
 
-            Self::MagicState(_)
-            | Self::Distill(_) => &[],
+            Self::MagicState(_) | Self::Distill(_) => &[],
 
             Self::Custom { targets, .. } => targets,
         }
@@ -2147,9 +2023,7 @@ impl FaultTolerantOperation {
 
         for &target in self.targets() {
             if !seen.insert(target) {
-                return Err(FaultTolerantError::DuplicateTarget {
-                    qubit: target,
-                });
+                return Err(FaultTolerantError::DuplicateTarget { qubit: target });
             }
         }
 
@@ -2157,10 +2031,7 @@ impl FaultTolerantOperation {
     }
 
     /// Validates targets against a logical resource set.
-    pub fn validate_against(
-        &self,
-        resources: &LogicalResourceSet,
-    ) -> FaultTolerantResult<()> {
+    pub fn validate_against(&self, resources: &LogicalResourceSet) -> FaultTolerantResult<()> {
         self.validate_targets()?;
         resources.validate_targets(self.targets())
     }
@@ -2189,10 +2060,7 @@ pub struct FaultTolerantRequirements {
 
 impl FaultTolerantRequirements {
     /// Creates a default fault-tolerance requirement set.
-    pub fn new(
-        level: FaultToleranceLevel,
-        code_policy: CodeSelectionPolicy,
-    ) -> Self {
+    pub fn new(level: FaultToleranceLevel, code_policy: CodeSelectionPolicy) -> Self {
         Self {
             level,
             code_policy,
@@ -2232,10 +2100,7 @@ impl FaultTolerantRequirements {
     }
 
     /// Sets a decoder requirement.
-    pub fn set_decoder(
-        &mut self,
-        decoder: DecoderRequirement,
-    ) {
+    pub fn set_decoder(&mut self, decoder: DecoderRequirement) {
         self.decoder = Some(decoder);
     }
 
@@ -2246,10 +2111,7 @@ impl FaultTolerantRequirements {
     }
 
     /// Sets syndrome requirements.
-    pub fn set_syndrome(
-        &mut self,
-        syndrome: SyndromeRequirement,
-    ) {
+    pub fn set_syndrome(&mut self, syndrome: SyndromeRequirement) {
         self.syndrome = Some(syndrome);
     }
 
@@ -2284,10 +2146,7 @@ impl FaultTolerantRequirements {
     }
 
     /// Adds a magic-state requirement.
-    pub fn add_magic_state(
-        &mut self,
-        requirement: MagicStateRequirement,
-    ) {
+    pub fn add_magic_state(&mut self, requirement: MagicStateRequirement) {
         self.magic_states.push(requirement);
     }
 
@@ -2298,10 +2157,7 @@ impl FaultTolerantRequirements {
     }
 
     /// Adds a distillation requirement.
-    pub fn add_distillation(
-        &mut self,
-        requirement: DistillationRequirement,
-    ) {
+    pub fn add_distillation(&mut self, requirement: DistillationRequirement) {
         self.distillation.push(requirement);
     }
 
@@ -2331,28 +2187,20 @@ impl FaultTolerantRequirements {
 
     /// Returns attributes in deterministic order.
     #[must_use]
-    pub fn attributes(
-        &self,
-    ) -> &BTreeMap<String, FaultTolerantValue> {
+    pub fn attributes(&self) -> &BTreeMap<String, FaultTolerantValue> {
         &self.attributes
     }
 
     /// Performs local consistency validation.
     pub fn validate(&self) -> FaultTolerantResult<()> {
-        if self.level == FaultToleranceLevel::ErrorBudgetBounded
-            && self.error_budget.is_empty()
-        {
+        if self.level == FaultToleranceLevel::ErrorBudgetBounded && self.error_budget.is_empty() {
             return Err(FaultTolerantError::ContradictoryRequirement {
-                message:
-                    "ErrorBudgetBounded requires at least one logical error budget",
+                message: "ErrorBudgetBounded requires at least one logical error budget",
             });
         }
 
         if self.level.requires_correction()
-            && matches!(
-                self.code_policy,
-                CodeSelectionPolicy::Exact(_)
-            )
+            && matches!(self.code_policy, CodeSelectionPolicy::Exact(_))
             && self.logical_qubits.is_empty()
         {
             // This is intentionally NOT an error: logical resources may be
@@ -2381,15 +2229,9 @@ pub struct FaultTolerantDialect {
 impl FaultTolerantDialect {
     /// Creates an empty fault-tolerant dialect instance.
     #[must_use]
-    pub fn new(
-        level: FaultToleranceLevel,
-        code_policy: CodeSelectionPolicy,
-    ) -> Self {
+    pub fn new(level: FaultToleranceLevel, code_policy: CodeSelectionPolicy) -> Self {
         Self {
-            requirements: FaultTolerantRequirements::new(
-                level,
-                code_policy,
-            ),
+            requirements: FaultTolerantRequirements::new(level, code_policy),
             operations: Vec::new(),
         }
     }
@@ -2402,9 +2244,7 @@ impl FaultTolerantDialect {
 
     /// Returns mutable fault-tolerance requirements.
     #[must_use]
-    pub fn requirements_mut(
-        &mut self,
-    ) -> &mut FaultTolerantRequirements {
+    pub fn requirements_mut(&mut self) -> &mut FaultTolerantRequirements {
         &mut self.requirements
     }
 
@@ -2415,10 +2255,7 @@ impl FaultTolerantDialect {
     }
 
     /// Adds an operation after local validation.
-    pub fn push(
-        &mut self,
-        operation: FaultTolerantOperation,
-    ) -> FaultTolerantResult<()> {
+    pub fn push(&mut self, operation: FaultTolerantOperation) -> FaultTolerantResult<()> {
         operation.validate_targets()?;
         self.operations.push(operation);
         Ok(())
@@ -2441,9 +2278,7 @@ impl FaultTolerantDialect {
         self.requirements.validate()?;
 
         for operation in &self.operations {
-            operation.validate_against(
-                self.requirements.logical_qubits(),
-            )?;
+            operation.validate_against(self.requirements.logical_qubits())?;
         }
 
         Ok(())
@@ -2452,10 +2287,7 @@ impl FaultTolerantDialect {
     /// Returns whether the dialect explicitly requests fault tolerance.
     #[must_use]
     pub const fn is_fault_tolerant(&self) -> bool {
-        !matches!(
-            self.requirements.level(),
-            FaultToleranceLevel::None
-        )
+        !matches!(self.requirements.level(), FaultToleranceLevel::None)
     }
 }
 
@@ -2464,9 +2296,7 @@ impl FaultTolerantDialect {
 // =============================================================================
 
 /// Creates the standard logical-X operation identity.
-pub fn logical_x(
-    target: QubitId,
-) -> FaultTolerantResult<LogicalOperation> {
+pub fn logical_x(target: QubitId) -> FaultTolerantResult<LogicalOperation> {
     LogicalOperation::new(
         LogicalOperationKind::new("logical", "x")?,
         vec![target],
@@ -2475,9 +2305,7 @@ pub fn logical_x(
 }
 
 /// Creates the standard logical-Y operation identity.
-pub fn logical_y(
-    target: QubitId,
-) -> FaultTolerantResult<LogicalOperation> {
+pub fn logical_y(target: QubitId) -> FaultTolerantResult<LogicalOperation> {
     LogicalOperation::new(
         LogicalOperationKind::new("logical", "y")?,
         vec![target],
@@ -2486,9 +2314,7 @@ pub fn logical_y(
 }
 
 /// Creates the standard logical-Z operation identity.
-pub fn logical_z(
-    target: QubitId,
-) -> FaultTolerantResult<LogicalOperation> {
+pub fn logical_z(target: QubitId) -> FaultTolerantResult<LogicalOperation> {
     LogicalOperation::new(
         LogicalOperationKind::new("logical", "z")?,
         vec![target],
@@ -2497,9 +2323,7 @@ pub fn logical_z(
 }
 
 /// Creates the standard logical-H operation identity.
-pub fn logical_h(
-    target: QubitId,
-) -> FaultTolerantResult<LogicalOperation> {
+pub fn logical_h(target: QubitId) -> FaultTolerantResult<LogicalOperation> {
     LogicalOperation::new(
         LogicalOperationKind::new("logical", "h")?,
         vec![target],
@@ -2508,10 +2332,7 @@ pub fn logical_h(
 }
 
 /// Creates the standard logical-CX operation identity.
-pub fn logical_cx(
-    control: QubitId,
-    target: QubitId,
-) -> FaultTolerantResult<LogicalOperation> {
+pub fn logical_cx(control: QubitId, target: QubitId) -> FaultTolerantResult<LogicalOperation> {
     LogicalOperation::new(
         LogicalOperationKind::new("logical", "cx")?,
         vec![control, target],
@@ -2526,11 +2347,7 @@ pub fn custom_logical_operation(
     targets: impl Into<Vec<QubitId>>,
     arity: Arity,
 ) -> FaultTolerantResult<LogicalOperation> {
-    LogicalOperation::new(
-        LogicalOperationKind::new(namespace, name)?,
-        targets,
-        arity,
-    )
+    LogicalOperation::new(LogicalOperationKind::new(namespace, name)?, targets, arity)
 }
 
 // =============================================================================
@@ -2580,8 +2397,7 @@ mod tests {
 
     #[test]
     fn qualified_names_are_deterministic() {
-        let name =
-            QualifiedName::new("qec", "surface").expect("valid name");
+        let name = QualifiedName::new("qec", "surface").expect("valid name");
 
         assert_eq!(name.namespace(), "qec");
         assert_eq!(name.name(), "surface");
@@ -2609,12 +2425,7 @@ mod tests {
             .insert_qubit(qubit)
             .expect_err("duplicate must fail");
 
-        assert_eq!(
-            error,
-            FaultTolerantError::DuplicateLogicalQubit {
-                qubit
-            }
-        );
+        assert_eq!(error, FaultTolerantError::DuplicateLogicalQubit { qubit });
     }
 
     #[test]
@@ -2629,9 +2440,7 @@ mod tests {
         ));
     }
 
-    fn logical_operation_for_test(
-        targets: Vec<QubitId>,
-    ) -> FaultTolerantResult<LogicalOperation> {
+    fn logical_operation_for_test(targets: Vec<QubitId>) -> FaultTolerantResult<LogicalOperation> {
         LogicalOperation::new(
             LogicalOperationKind::new("test", "operation")?,
             targets,
@@ -2663,43 +2472,28 @@ mod tests {
     fn error_budget_rejects_invalid_probability() {
         let mut budget = LogicalErrorBudget::new();
 
-        assert!(
-            budget.set_total_failure(-0.1).is_err()
-        );
+        assert!(budget.set_total_failure(-0.1).is_err());
 
-        assert!(
-            budget.set_total_failure(1.1).is_err()
-        );
+        assert!(budget.set_total_failure(1.1).is_err());
 
-        assert!(
-            budget.set_total_failure(f64::NAN).is_err()
-        );
+        assert!(budget.set_total_failure(f64::NAN).is_err());
 
-        assert!(
-            budget.set_total_failure(1.0).is_ok()
-        );
+        assert!(budget.set_total_failure(1.0).is_ok());
     }
 
     #[test]
     fn symbolic_parameters_are_supported() {
-        let value =
-            FaultTolerantValue::symbol("distance")
-                .expect("valid symbol");
+        let value = FaultTolerantValue::symbol("distance").expect("valid symbol");
 
-        let parameter =
-            CodeParameter::new("distance", value)
-                .expect("valid parameter");
+        let parameter = CodeParameter::new("distance", value).expect("valid parameter");
 
         assert_eq!(parameter.name(), "distance");
     }
 
     #[test]
     fn code_is_extensible() {
-        let code = QecCode::new(
-            "future_qec",
-            "next_generation_code",
-        )
-        .expect("future code must be representable");
+        let code = QecCode::new("future_qec", "next_generation_code")
+            .expect("future code must be representable");
 
         assert_eq!(code.namespace(), "future_qec");
         assert_eq!(code.name(), "next_generation_code");
@@ -2707,21 +2501,18 @@ mod tests {
 
     #[test]
     fn logical_operation_can_be_parameterized() {
-        let mut operation = logical_x(QubitId::new(7))
-            .expect("logical X must construct");
+        let mut operation = logical_x(QubitId::new(7)).expect("logical X must construct");
 
         operation
             .set_parameter(
                 "implementation_variant".to_owned(),
-                FaultTolerantValue::String(
-                    "future_variant".to_owned(),
-                ),
+                FaultTolerantValue::String("future_variant".to_owned()),
             )
             .expect("parameter should be accepted");
 
-        assert!(operation.parameters().contains_key(
-            "implementation_variant"
-        ));
+        assert!(operation
+            .parameters()
+            .contains_key("implementation_variant"));
     }
 
     #[test]
@@ -2732,13 +2523,9 @@ mod tests {
             .insert_qubit(QubitId::new(0))
             .expect("resource insertion");
 
-        let operation =
-            logical_x(QubitId::new(1))
-                .expect("operation construction");
+        let operation = logical_x(QubitId::new(1)).expect("operation construction");
 
-        assert!(
-            operation.validate_targets(&resources).is_err()
-        );
+        assert!(operation.validate_targets(&resources).is_err());
     }
 
     #[test]
@@ -2762,9 +2549,7 @@ mod tests {
             ))
             .expect("operation insertion");
 
-        dialect
-            .validate()
-            .expect("dialect must validate");
+        dialect.validate().expect("dialect must validate");
 
         assert_eq!(dialect.operation_count(), 1);
     }
@@ -2781,28 +2566,18 @@ mod tests {
 
     #[test]
     fn encoded_preparation_requires_target() {
-        let error = EncodedPreparation::new(
-            Vec::<QubitId>::new(),
-            PreparationKind::LogicalZero,
-        )
-        .expect_err("empty target list must fail");
+        let error = EncodedPreparation::new(Vec::<QubitId>::new(), PreparationKind::LogicalZero)
+            .expect_err("empty target list must fail");
 
-        assert!(matches!(
-            error,
-            FaultTolerantError::MissingTargets { .. }
-        ));
+        assert!(matches!(error, FaultTolerantError::MissingTargets { .. }));
     }
 
     #[test]
     fn syndrome_rounds_can_remain_symbolic() {
-        let mut syndrome =
-            SyndromeRequirement::new(SyndromeKind::Stabilizer);
+        let mut syndrome = SyndromeRequirement::new(SyndromeKind::Stabilizer);
 
         syndrome
-            .set_rounds(
-                FaultTolerantValue::symbol("rounds")
-                    .expect("symbol"),
-            )
+            .set_rounds(FaultTolerantValue::symbol("rounds").expect("symbol"))
             .expect("symbolic rounds");
 
         assert!(syndrome.rounds().is_some());
@@ -2810,28 +2585,14 @@ mod tests {
 
     #[test]
     fn magic_state_fidelity_is_validated() {
-        let kind =
-            MagicResourceKind::new("magic", "t_state")
-                .expect("resource kind");
+        let kind = MagicResourceKind::new("magic", "t_state").expect("resource kind");
 
         let mut requirement =
-            MagicStateRequirement::new(
-                kind,
-                FaultTolerantValue::Unsigned(1),
-            )
-            .expect("requirement");
+            MagicStateRequirement::new(kind, FaultTolerantValue::Unsigned(1)).expect("requirement");
 
-        assert!(
-            requirement
-                .set_minimum_fidelity(0.999)
-                .is_ok()
-        );
+        assert!(requirement.set_minimum_fidelity(0.999).is_ok());
 
-        assert!(
-            requirement
-                .set_minimum_fidelity(2.0)
-                .is_err()
-        );
+        assert!(requirement.set_minimum_fidelity(2.0).is_err());
     }
 
     #[test]
@@ -2850,18 +2611,12 @@ mod tests {
     #[test]
     fn standard_code_constructors_are_extensible_descriptors() {
         assert_eq!(
-            surface_code()
-                .expect("surface code")
-                .identity()
-                .to_string(),
+            surface_code().expect("surface code").identity().to_string(),
             "qec.surface"
         );
 
         assert_eq!(
-            steane_code()
-                .expect("Steane code")
-                .identity()
-                .to_string(),
+            steane_code().expect("Steane code").identity().to_string(),
             "qec.steane"
         );
     }

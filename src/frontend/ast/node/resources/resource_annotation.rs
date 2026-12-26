@@ -122,8 +122,7 @@ impl ResourceAnnotationId {
 
     /// Returns the canonical `namespace::name` representation.
     pub fn canonical_name(&self) -> String {
-        let mut result =
-            String::with_capacity(self.namespace.len() + 2 + self.name.len());
+        let mut result = String::with_capacity(self.namespace.len() + 2 + self.name.len());
 
         result.push_str(&self.namespace);
         result.push_str("::");
@@ -418,10 +417,7 @@ pub struct ResourceAnnotation {
 
 impl ResourceAnnotation {
     /// Creates a new source-level resource annotation.
-    pub fn new(
-        id: ResourceAnnotationId,
-        value: ResourceAnnotationValue,
-    ) -> Self {
+    pub fn new(id: ResourceAnnotationId, value: ResourceAnnotationValue) -> Self {
         Self {
             id,
             value,
@@ -435,11 +431,7 @@ impl ResourceAnnotation {
         value: ResourceAnnotationValue,
         origin: ResourceAnnotationOrigin,
     ) -> Self {
-        Self {
-            id,
-            value,
-            origin,
-        }
+        Self { id, value, origin }
     }
 
     /// Returns the stable annotation identity.
@@ -544,10 +536,7 @@ impl ResourceAnnotations {
     }
 
     /// Returns all annotations with the requested identity.
-    pub fn get_all(
-        &self,
-        id: &ResourceAnnotationId,
-    ) -> impl Iterator<Item = &ResourceAnnotation> {
+    pub fn get_all(&self, id: &ResourceAnnotationId) -> impl Iterator<Item = &ResourceAnnotation> {
         self.entries
             .iter()
             .filter(move |annotation| annotation.id() == id)
@@ -609,17 +598,11 @@ impl IntoIterator for ResourceAnnotations {
 fn validate_annotation(
     annotation: &ResourceAnnotation,
 ) -> Result<(), ResourceAnnotationValidationError> {
-    validate_identifier_component(
-        "namespace",
-        annotation.id.namespace(),
-    )
-    .map_err(ResourceAnnotationValidationError::InvalidId)?;
+    validate_identifier_component("namespace", annotation.id.namespace())
+        .map_err(ResourceAnnotationValidationError::InvalidId)?;
 
-    validate_identifier_component(
-        "name",
-        annotation.id.name(),
-    )
-    .map_err(ResourceAnnotationValidationError::InvalidId)?;
+    validate_identifier_component("name", annotation.id.name())
+        .map_err(ResourceAnnotationValidationError::InvalidId)?;
 
     validate_value(&annotation.value)?;
 
@@ -640,11 +623,9 @@ fn validate_value(
             }
 
             if value.chars().any(char::is_control) {
-                return Err(
-                    ResourceAnnotationValidationError::InvalidNumericLiteral(
-                        value.clone(),
-                    ),
-                );
+                return Err(ResourceAnnotationValidationError::InvalidNumericLiteral(
+                    value.clone(),
+                ));
             }
 
             Ok(())
@@ -656,18 +637,15 @@ fn validate_value(
             }
 
             if value.chars().any(char::is_control) {
-                return Err(
-                    ResourceAnnotationValidationError::InvalidNumericLiteral(
-                        value.clone(),
-                    ),
-                );
+                return Err(ResourceAnnotationValidationError::InvalidNumericLiteral(
+                    value.clone(),
+                ));
             }
 
             Ok(())
         }
 
-        ResourceAnnotationValue::String(_)
-        | ResourceAnnotationValue::Symbol(_) => Ok(()),
+        ResourceAnnotationValue::String(_) | ResourceAnnotationValue::Symbol(_) => Ok(()),
 
         ResourceAnnotationValue::List(values) => {
             for value in values {
@@ -698,21 +676,13 @@ fn validate_value(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ResourceAnnotationIdError {
     /// Namespace or name was empty.
-    EmptyComponent {
-        field: &'static str,
-    },
+    EmptyComponent { field: &'static str },
 
     /// Component contained leading/trailing whitespace.
-    Whitespace {
-        field: &'static str,
-        value: String,
-    },
+    Whitespace { field: &'static str, value: String },
 
     /// Component contained a control character.
-    ControlCharacter {
-        field: &'static str,
-        value: String,
-    },
+    ControlCharacter { field: &'static str, value: String },
 }
 
 impl fmt::Display for ResourceAnnotationIdError {
@@ -806,8 +776,7 @@ mod tests {
 
     #[test]
     fn creates_namespaced_annotation_identity() {
-        let id = ResourceAnnotationId::new("core", "resource")
-            .expect("valid annotation identity");
+        let id = ResourceAnnotationId::new("core", "resource").expect("valid annotation identity");
 
         assert_eq!(id.namespace(), "core");
         assert_eq!(id.name(), "resource");
@@ -820,9 +789,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(ResourceAnnotationIdError::EmptyComponent {
-                field: "namespace"
-            })
+            Err(ResourceAnnotationIdError::EmptyComponent { field: "namespace" })
         ));
     }
 
@@ -832,9 +799,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(ResourceAnnotationIdError::EmptyComponent {
-                field: "name"
-            })
+            Err(ResourceAnnotationIdError::EmptyComponent { field: "name" })
         ));
     }
 
@@ -844,10 +809,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(ResourceAnnotationIdError::ControlCharacter {
-                field: "name",
-                ..
-            })
+            Err(ResourceAnnotationIdError::ControlCharacter { field: "name", .. })
         ));
     }
 
@@ -884,10 +846,7 @@ mod tests {
             let id = ResourceAnnotationId::new("test", format!("annotation_{index}"))
                 .expect("valid identity");
 
-            annotations.push(ResourceAnnotation::new(
-                id,
-                ResourceAnnotationValue::Unit,
-            ));
+            annotations.push(ResourceAnnotation::new(id, ResourceAnnotationValue::Unit));
         }
 
         assert_eq!(annotations.len(), 10_000);
@@ -915,8 +874,7 @@ mod tests {
     fn permits_duplicate_source_annotations() {
         let mut annotations = ResourceAnnotations::new();
 
-        let id =
-            ResourceAnnotationId::new("test", "repeat").expect("valid identity");
+        let id = ResourceAnnotationId::new("test", "repeat").expect("valid identity");
 
         annotations.push(ResourceAnnotation::new(
             id.clone(),
@@ -935,16 +893,10 @@ mod tests {
     #[test]
     fn validates_nested_values() {
         let value = ResourceAnnotationValue::Object(vec![
-            ResourceAnnotationField::new(
-                "count",
-                ResourceAnnotationValue::symbol("N"),
-            )
-            .expect("valid field"),
-            ResourceAnnotationField::new(
-                "enabled",
-                ResourceAnnotationValue::Bool(true),
-            )
-            .expect("valid field"),
+            ResourceAnnotationField::new("count", ResourceAnnotationValue::symbol("N"))
+                .expect("valid field"),
+            ResourceAnnotationField::new("enabled", ResourceAnnotationValue::Bool(true))
+                .expect("valid field"),
         ]);
 
         let annotation = ResourceAnnotation::new(
@@ -962,8 +914,7 @@ mod tests {
     #[test]
     fn generated_origin_is_preserved() {
         let annotation = ResourceAnnotation::with_origin(
-            ResourceAnnotationId::new("compiler", "generated")
-                .expect("valid ID"),
+            ResourceAnnotationId::new("compiler", "generated").expect("valid ID"),
             ResourceAnnotationValue::Unit,
             ResourceAnnotationOrigin::Generated,
         );

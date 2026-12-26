@@ -64,12 +64,8 @@ use core::fmt;
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::traversal::walk::AstWalkProvider;
 use crate::frontend::ast::node::validation::{
-    validate_fragment,
-    validate_program_ast,
-    validate_with_config,
-    StructuralValidationConfig,
-    StructuralValidationError,
-    StructuralValidationStatistics,
+    validate_fragment, validate_program_ast, validate_with_config, StructuralValidationConfig,
+    StructuralValidationError, StructuralValidationStatistics,
 };
 
 /// Validates the complete structure reachable from an AST root.
@@ -81,10 +77,7 @@ use crate::frontend::ast::node::validation::{
 pub fn validate_structure<P>(
     provider: &P,
     root: NodeId,
-) -> Result<
-    StructuralValidationStatistics,
-    StructuralValidationError<P::Error>,
->
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
 where
     P: AstWalkProvider,
     P::Error: fmt::Display,
@@ -100,10 +93,7 @@ pub fn validate_structure_with_config<P>(
     provider: &P,
     root: NodeId,
     config: StructuralValidationConfig,
-) -> Result<
-    StructuralValidationStatistics,
-    StructuralValidationError<P::Error>,
->
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
 where
     P: AstWalkProvider,
     P::Error: fmt::Display,
@@ -119,10 +109,7 @@ where
 pub fn validate_program_structure<P>(
     provider: &P,
     root: NodeId,
-) -> Result<
-    StructuralValidationStatistics,
-    StructuralValidationError<P::Error>,
->
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
 where
     P: AstWalkProvider,
     P::Error: fmt::Display,
@@ -163,8 +150,7 @@ mod tests {
     /// explicit validation choice, not a restriction on AST fragments.
     #[test]
     fn program_root_requirement_is_explicit() {
-        let config = StructuralValidationConfig::default()
-            .requiring_program_root(true);
+        let config = StructuralValidationConfig::default().requiring_program_root(true);
 
         assert!(config.require_program_root);
     }

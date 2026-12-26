@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -110,19 +109,10 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
-use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+use crate::stdlib::error::{Error, ErrorKind, Result};
 
 use crate::stdlib::provider::{
-    Provider,
-    ProviderDescriptor,
-    ProviderId,
-    ProviderKind,
-    ProviderOperationId,
-    ProviderStatus,
+    Provider, ProviderDescriptor, ProviderId, ProviderKind, ProviderOperationId, ProviderStatus,
 };
 
 use crate::stdlib::capability::CapabilityId;
@@ -139,37 +129,24 @@ const REGISTRY_COMPONENT: &str = "stdlib.registry";
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn registry_error(
-    kind: ErrorKind,
-    message: impl Into<String>,
-) -> Error {
-    Error::new(kind, message)
-        .in_component(REGISTRY_COMPONENT)
+fn registry_error(kind: ErrorKind, message: impl Into<String>) -> Error {
+    Error::new(kind, message).in_component(REGISTRY_COMPONENT)
 }
 
-fn not_found(
-    message: impl Into<String>,
-) -> Error {
+fn not_found(message: impl Into<String>) -> Error {
     registry_error(ErrorKind::NotFound, message)
 }
 
-fn duplicate(
-    message: impl Into<String>,
-) -> Error {
+fn duplicate(message: impl Into<String>) -> Error {
     registry_error(ErrorKind::AlreadyExists, message)
 }
 
-fn concurrency_error(
-    message: impl Into<String>,
-) -> Error {
+fn concurrency_error(message: impl Into<String>) -> Error {
     registry_error(ErrorKind::Concurrency, message)
 }
 
 fn poisoned_lock() -> Error {
-    registry_error(
-        ErrorKind::Internal,
-        "provider registry lock is poisoned",
-    )
+    registry_error(ErrorKind::Internal, "provider registry lock is poisoned")
 }
 
 // ============================================================================
@@ -277,10 +254,7 @@ impl RegisteredProvider {
     ///
     /// It does not establish current capability availability.
     #[must_use]
-    pub fn declares_capability(
-        &self,
-        capability: &CapabilityId,
-    ) -> bool {
+    pub fn declares_capability(&self, capability: &CapabilityId) -> bool {
         self.descriptor
             .capabilities()
             .iter()
@@ -289,10 +263,7 @@ impl RegisteredProvider {
 
     /// Returns whether the provider declares an operation.
     #[must_use]
-    pub fn declares_operation(
-        &self,
-        operation: &ProviderOperationId,
-    ) -> bool {
+    pub fn declares_operation(&self, operation: &ProviderOperationId) -> bool {
         self.descriptor
             .operations()
             .iter()
@@ -301,23 +272,14 @@ impl RegisteredProvider {
 }
 
 impl std::fmt::Debug for RegisteredProvider {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("RegisteredProvider")
             .field("id", self.id())
             .field("kind", self.kind())
             .field("api_version", self.api_version())
-            .field(
-                "implementation_version",
-                self.implementation_version(),
-            )
-            .field(
-                "registered_generation",
-                &self.registered_generation,
-            )
+            .field("implementation_version", self.implementation_version())
+            .field("registered_generation", &self.registered_generation)
             .finish_non_exhaustive()
     }
 }
@@ -403,10 +365,7 @@ impl RegistrySnapshot {
 
     /// Finds a provider by exact identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: &ProviderId,
-    ) -> Option<&RegisteredProvider> {
+    pub fn get(&self, id: &ProviderId) -> Option<&RegisteredProvider> {
         self.providers
             .binary_search_by(|provider| provider.id().cmp(id))
             .ok()
@@ -436,9 +395,7 @@ impl RegistrySnapshot {
     ) -> impl Iterator<Item = &'a RegisteredProvider> + 'a {
         self.providers
             .iter()
-            .filter(move |provider| {
-                provider.declares_capability(capability)
-            })
+            .filter(move |provider| provider.declares_capability(capability))
     }
 
     /// Finds providers declaring a particular operation.
@@ -449,9 +406,7 @@ impl RegistrySnapshot {
     ) -> impl Iterator<Item = &'a RegisteredProvider> + 'a {
         self.providers
             .iter()
-            .filter(move |provider| {
-                provider.declares_operation(operation)
-            })
+            .filter(move |provider| provider.declares_operation(operation))
     }
 
     /// Finds providers with an exact API-version match.
@@ -465,9 +420,7 @@ impl RegistrySnapshot {
     ) -> impl Iterator<Item = &'a RegisteredProvider> + 'a {
         self.providers
             .iter()
-            .filter(move |provider| {
-                provider.api_version() == version
-            })
+            .filter(move |provider| provider.api_version() == version)
     }
 
     /// Finds providers whose declared implementation version
@@ -479,9 +432,7 @@ impl RegistrySnapshot {
     ) -> impl Iterator<Item = &'a RegisteredProvider> + 'a {
         self.providers
             .iter()
-            .filter(move |provider| {
-                provider.implementation_version() == version
-            })
+            .filter(move |provider| provider.implementation_version() == version)
     }
 
     /// Finds providers whose currently observed status may accept
@@ -492,26 +443,17 @@ impl RegistrySnapshot {
     /// This is an observational query, not provider selection or
     /// a guarantee of future availability.
     #[must_use]
-    pub fn potentially_ready(
-        &self,
-    ) -> Vec<&RegisteredProvider> {
+    pub fn potentially_ready(&self) -> Vec<&RegisteredProvider> {
         self.providers
             .iter()
-            .filter(|provider| {
-                provider
-                    .observed_status()
-                    .may_accept_operations()
-            })
+            .filter(|provider| provider.observed_status().may_accept_operations())
             .collect()
     }
 
     /// Returns the provider identities in deterministic order.
     #[must_use]
     pub fn provider_ids(&self) -> Vec<&ProviderId> {
-        self.providers
-            .iter()
-            .map(RegisteredProvider::id)
-            .collect()
+        self.providers.iter().map(RegisteredProvider::id).collect()
     }
 }
 
@@ -550,8 +492,7 @@ impl ProviderRegistry {
     ///
     /// Returns an error if the internal lock is poisoned.
     pub fn generation(&self) -> Result<u64> {
-        let state = self.state.read()
-            .map_err(|_| poisoned_lock())?;
+        let state = self.state.read().map_err(|_| poisoned_lock())?;
 
         Ok(state.generation)
     }
@@ -562,8 +503,7 @@ impl ProviderRegistry {
     ///
     /// Returns an error if the internal lock is poisoned.
     pub fn len(&self) -> Result<usize> {
-        let state = self.state.read()
-            .map_err(|_| poisoned_lock())?;
+        let state = self.state.read().map_err(|_| poisoned_lock())?;
 
         Ok(state.providers.len())
     }
@@ -597,20 +537,14 @@ impl ProviderRegistry {
     /// - The identity is already registered.
     /// - The registry lock is poisoned.
     /// - The registry generation cannot advance.
-    pub fn register(
-        &self,
-        provider: Arc<dyn Provider>,
-    ) -> Result<RegistrationReceipt> {
+    pub fn register(&self, provider: Arc<dyn Provider>) -> Result<RegistrationReceipt> {
         let descriptor = provider.descriptor().clone();
         let id = descriptor.id().clone();
 
-        let mut state = self.state.write()
-            .map_err(|_| poisoned_lock())?;
+        let mut state = self.state.write().map_err(|_| poisoned_lock())?;
 
         if state.providers.contains_key(&id) {
-            return Err(duplicate(
-                format!("provider {id} is already registered"),
-            ));
+            return Err(duplicate(format!("provider {id} is already registered")));
         }
 
         let generation = next_generation(state.generation)?;
@@ -621,10 +555,7 @@ impl ProviderRegistry {
             registered_generation: generation,
         };
 
-        state.providers.insert(
-            id.clone(),
-            registered,
-        );
+        state.providers.insert(id.clone(), registered);
 
         state.generation = generation;
 
@@ -648,20 +579,14 @@ impl ProviderRegistry {
     ///
     /// Returns an error if the provider does not exist,
     /// the lock is poisoned or the generation cannot advance.
-    pub fn replace(
-        &self,
-        provider: Arc<dyn Provider>,
-    ) -> Result<RegistrationReceipt> {
+    pub fn replace(&self, provider: Arc<dyn Provider>) -> Result<RegistrationReceipt> {
         let descriptor = provider.descriptor().clone();
         let id = descriptor.id().clone();
 
-        let mut state = self.state.write()
-            .map_err(|_| poisoned_lock())?;
+        let mut state = self.state.write().map_err(|_| poisoned_lock())?;
 
         if !state.providers.contains_key(&id) {
-            return Err(not_found(
-                format!("provider {id} is not registered"),
-            ));
+            return Err(not_found(format!("provider {id} is not registered")));
         }
 
         let generation = next_generation(state.generation)?;
@@ -672,10 +597,7 @@ impl ProviderRegistry {
             registered_generation: generation,
         };
 
-        state.providers.insert(
-            id.clone(),
-            registered,
-        );
+        state.providers.insert(id.clone(), registered);
 
         state.generation = generation;
 
@@ -703,18 +625,12 @@ impl ProviderRegistry {
         let descriptor = provider.descriptor().clone();
         let id = descriptor.id().clone();
 
-        let mut state = self.state.write()
-            .map_err(|_| poisoned_lock())?;
+        let mut state = self.state.write().map_err(|_| poisoned_lock())?;
 
-        verify_generation(
-            state.generation,
-            expected_generation,
-        )?;
+        verify_generation(state.generation, expected_generation)?;
 
         if state.providers.contains_key(&id) {
-            return Err(duplicate(
-                format!("provider {id} is already registered"),
-            ));
+            return Err(duplicate(format!("provider {id} is already registered")));
         }
 
         let generation = next_generation(state.generation)?;
@@ -752,18 +668,12 @@ impl ProviderRegistry {
         let descriptor = provider.descriptor().clone();
         let id = descriptor.id().clone();
 
-        let mut state = self.state.write()
-            .map_err(|_| poisoned_lock())?;
+        let mut state = self.state.write().map_err(|_| poisoned_lock())?;
 
-        verify_generation(
-            state.generation,
-            expected_generation,
-        )?;
+        verify_generation(state.generation, expected_generation)?;
 
         if !state.providers.contains_key(&id) {
-            return Err(not_found(
-                format!("provider {id} is not registered"),
-            ));
+            return Err(not_found(format!("provider {id} is not registered")));
         }
 
         let generation = next_generation(state.generation)?;
@@ -802,28 +712,21 @@ impl ProviderRegistry {
     /// # Errors
     ///
     /// Returns a not-found error if the identity is absent.
-    pub fn unregister(
-        &self,
-        id: &ProviderId,
-    ) -> Result<RegisteredProvider> {
-        let mut state = self.state.write()
-            .map_err(|_| poisoned_lock())?;
+    pub fn unregister(&self, id: &ProviderId) -> Result<RegisteredProvider> {
+        let mut state = self.state.write().map_err(|_| poisoned_lock())?;
 
         if !state.providers.contains_key(id) {
-            return Err(not_found(
-                format!("provider {id} is not registered"),
-            ));
+            return Err(not_found(format!("provider {id} is not registered")));
         }
 
         let generation = next_generation(state.generation)?;
 
-        let removed = state.providers.remove(id)
-            .ok_or_else(|| {
-                registry_error(
-                    ErrorKind::Internal,
-                    "provider disappeared during exclusive registry mutation",
-                )
-            })?;
+        let removed = state.providers.remove(id).ok_or_else(|| {
+            registry_error(
+                ErrorKind::Internal,
+                "provider disappeared during exclusive registry mutation",
+            )
+        })?;
 
         state.generation = generation;
 
@@ -837,29 +740,22 @@ impl ProviderRegistry {
         expected_generation: u64,
         id: &ProviderId,
     ) -> Result<RegisteredProvider> {
-        let mut state = self.state.write()
-            .map_err(|_| poisoned_lock())?;
+        let mut state = self.state.write().map_err(|_| poisoned_lock())?;
 
-        verify_generation(
-            state.generation,
-            expected_generation,
-        )?;
+        verify_generation(state.generation, expected_generation)?;
 
         if !state.providers.contains_key(id) {
-            return Err(not_found(
-                format!("provider {id} is not registered"),
-            ));
+            return Err(not_found(format!("provider {id} is not registered")));
         }
 
         let generation = next_generation(state.generation)?;
 
-        let removed = state.providers.remove(id)
-            .ok_or_else(|| {
-                registry_error(
-                    ErrorKind::Internal,
-                    "provider disappeared during exclusive registry mutation",
-                )
-            })?;
+        let removed = state.providers.remove(id).ok_or_else(|| {
+            registry_error(
+                ErrorKind::Internal,
+                "provider disappeared during exclusive registry mutation",
+            )
+        })?;
 
         state.generation = generation;
 
@@ -873,36 +769,25 @@ impl ProviderRegistry {
     /// Looks up a provider by exact identity.
     ///
     /// Returns a shared registration snapshot.
-    pub fn get(
-        &self,
-        id: &ProviderId,
-    ) -> Result<Option<RegisteredProvider>> {
-        let state = self.state.read()
-            .map_err(|_| poisoned_lock())?;
+    pub fn get(&self, id: &ProviderId) -> Result<Option<RegisteredProvider>> {
+        let state = self.state.read().map_err(|_| poisoned_lock())?;
 
         Ok(state.providers.get(id).cloned())
     }
 
     /// Checks whether a provider identity is registered.
-    pub fn contains(
-        &self,
-        id: &ProviderId,
-    ) -> Result<bool> {
-        let state = self.state.read()
-            .map_err(|_| poisoned_lock())?;
+    pub fn contains(&self, id: &ProviderId) -> Result<bool> {
+        let state = self.state.read().map_err(|_| poisoned_lock())?;
 
         Ok(state.providers.contains_key(id))
     }
 
     /// Finds providers by exact kind.
-    pub fn by_kind(
-        &self,
-        kind: &ProviderKind,
-    ) -> Result<Vec<RegisteredProvider>> {
-        let state = self.state.read()
-            .map_err(|_| poisoned_lock())?;
+    pub fn by_kind(&self, kind: &ProviderKind) -> Result<Vec<RegisteredProvider>> {
+        let state = self.state.read().map_err(|_| poisoned_lock())?;
 
-        Ok(state.providers
+        Ok(state
+            .providers
             .values()
             .filter(|provider| provider.kind() == kind)
             .cloned()
@@ -912,52 +797,37 @@ impl ProviderRegistry {
     /// Finds providers declaring a capability.
     ///
     /// This is a metadata query, not a live availability check.
-    pub fn by_capability(
-        &self,
-        capability: &CapabilityId,
-    ) -> Result<Vec<RegisteredProvider>> {
-        let state = self.state.read()
-            .map_err(|_| poisoned_lock())?;
+    pub fn by_capability(&self, capability: &CapabilityId) -> Result<Vec<RegisteredProvider>> {
+        let state = self.state.read().map_err(|_| poisoned_lock())?;
 
-        Ok(state.providers
+        Ok(state
+            .providers
             .values()
-            .filter(|provider| {
-                provider.declares_capability(capability)
-            })
+            .filter(|provider| provider.declares_capability(capability))
             .cloned()
             .collect())
     }
 
     /// Finds providers declaring an operation.
-    pub fn by_operation(
-        &self,
-        operation: &ProviderOperationId,
-    ) -> Result<Vec<RegisteredProvider>> {
-        let state = self.state.read()
-            .map_err(|_| poisoned_lock())?;
+    pub fn by_operation(&self, operation: &ProviderOperationId) -> Result<Vec<RegisteredProvider>> {
+        let state = self.state.read().map_err(|_| poisoned_lock())?;
 
-        Ok(state.providers
+        Ok(state
+            .providers
             .values()
-            .filter(|provider| {
-                provider.declares_operation(operation)
-            })
+            .filter(|provider| provider.declares_operation(operation))
             .cloned()
             .collect())
     }
 
     /// Finds providers with an exact API-version match.
-    pub fn by_api_version(
-        &self,
-        version: &Version,
-    ) -> Result<Vec<RegisteredProvider>> {
-        let state = self.state.read()
-            .map_err(|_| poisoned_lock())?;
+    pub fn by_api_version(&self, version: &Version) -> Result<Vec<RegisteredProvider>> {
+        let state = self.state.read().map_err(|_| poisoned_lock())?;
 
-        Ok(state.providers
+        Ok(state
+            .providers
             .values()
-            .filter(|provider| {
-                provider.api_version() == version
-            })
+            .filter(|provider| provider.api_version() == version)
             .cloned()
             .collect())
     }
@@ -972,11 +842,9 @@ impl ProviderRegistry {
     ///
     /// Provider callbacks are not invoked.
     pub fn snapshot(&self) -> Result<RegistrySnapshot> {
-        let state = self.state.read()
-            .map_err(|_| poisoned_lock())?;
+        let state = self.state.read().map_err(|_| poisoned_lock())?;
 
-        let providers: Vec<RegisteredProvider> =
-            state.providers.values().cloned().collect();
+        let providers: Vec<RegisteredProvider> = state.providers.values().cloned().collect();
 
         Ok(RegistrySnapshot {
             generation: state.generation,
@@ -991,8 +859,7 @@ impl ProviderRegistry {
     /// Subsequent registrations or removals in either registry
     /// do not affect the other registry.
     pub fn fork(&self) -> Result<Self> {
-        let state = self.state.read()
-            .map_err(|_| poisoned_lock())?;
+        let state = self.state.read().map_err(|_| poisoned_lock())?;
 
         let forked = RegistryState {
             generation: state.generation,
@@ -1010,8 +877,7 @@ impl ProviderRegistry {
     ///
     /// This does not shut down providers.
     pub fn clear(&self) -> Result<u64> {
-        let mut state = self.state.write()
-            .map_err(|_| poisoned_lock())?;
+        let mut state = self.state.write().map_err(|_| poisoned_lock())?;
 
         if state.providers.is_empty() {
             return Ok(state.generation);
@@ -1030,9 +896,7 @@ impl ProviderRegistry {
 // GENERATION VALIDATION
 // ============================================================================
 
-fn next_generation(
-    current: u64,
-) -> Result<u64> {
+fn next_generation(current: u64) -> Result<u64> {
     current.checked_add(1).ok_or_else(|| {
         registry_error(
             ErrorKind::ResourceUnavailable,
@@ -1041,16 +905,11 @@ fn next_generation(
     })
 }
 
-fn verify_generation(
-    actual: u64,
-    expected: u64,
-) -> Result<()> {
+fn verify_generation(actual: u64, expected: u64) -> Result<()> {
     if actual != expected {
-        return Err(concurrency_error(
-            format!(
-                "registry generation conflict: expected {expected}, found {actual}"
-            ),
-        ));
+        return Err(concurrency_error(format!(
+            "registry generation conflict: expected {expected}, found {actual}"
+        )));
     }
 
     Ok(())
@@ -1067,42 +926,27 @@ mod tests {
     use std::future::Future;
     use std::pin::Pin;
 
-    use crate::stdlib::capability::{
-        Capability,
-        CapabilityKind,
-        CapabilitySnapshot,
-    };
+    use crate::stdlib::capability::{Capability, CapabilityKind, CapabilitySnapshot};
 
     use crate::stdlib::context::OperationContext;
 
     use crate::stdlib::error::Result as StdResult;
 
-    use crate::stdlib::provider::{
-        ProviderDescriptor,
-        ProviderFuture,
-        ProviderId,
-        ProviderKind,
-    };
+    use crate::stdlib::provider::{ProviderDescriptor, ProviderFuture, ProviderId, ProviderKind};
 
     fn version() -> Version {
-        Version::parse("1.0.0")
-            .expect("valid test version")
+        Version::parse("1.0.0").expect("valid test version")
     }
 
     fn provider_id(value: &str) -> ProviderId {
-        ProviderId::new(value)
-            .expect("valid provider identity")
+        ProviderId::new(value).expect("valid provider identity")
     }
 
     fn provider_kind(value: &str) -> ProviderKind {
-        ProviderKind::new(value)
-            .expect("valid provider kind")
+        ProviderKind::new(value).expect("valid provider kind")
     }
 
-    fn descriptor(
-        id: &str,
-        kind: &str,
-    ) -> ProviderDescriptor {
+    fn descriptor(id: &str, kind: &str) -> ProviderDescriptor {
         ProviderDescriptor::new(
             provider_id(id),
             provider_kind(kind),
@@ -1118,10 +962,7 @@ mod tests {
     }
 
     impl TestProvider {
-        fn new(
-            id: &str,
-            kind: &str,
-        ) -> Self {
+        fn new(id: &str, kind: &str) -> Self {
             Self {
                 descriptor: descriptor(id, kind),
             }
@@ -1150,10 +991,7 @@ mod tests {
         }
     }
 
-    fn provider(
-        id: &str,
-        kind: &str,
-    ) -> Arc<dyn Provider> {
+    fn provider(id: &str, kind: &str) -> Arc<dyn Provider> {
         Arc::new(TestProvider::new(id, kind))
     }
 
@@ -1170,14 +1008,11 @@ mod tests {
     fn registers_provider() {
         let registry = ProviderRegistry::new();
 
-        let receipt = registry.register(
-            provider("org.example.classical", "classical"),
-        ).unwrap();
+        let receipt = registry
+            .register(provider("org.example.classical", "classical"))
+            .unwrap();
 
-        assert_eq!(
-            receipt.provider_id().as_str(),
-            "org.example.classical",
-        );
+        assert_eq!(receipt.provider_id().as_str(), "org.example.classical",);
 
         assert_eq!(receipt.generation(), 1);
         assert!(!receipt.replaced());
@@ -1189,13 +1024,11 @@ mod tests {
     fn rejects_duplicate_registration() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.classical", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.classical", "classical"))
+            .unwrap();
 
-        let result = registry.register(
-            provider("org.example.classical", "classical"),
-        );
+        let result = registry.register(provider("org.example.classical", "classical"));
 
         assert!(result.is_err());
         assert_eq!(registry.len().unwrap(), 1);
@@ -1206,13 +1039,13 @@ mod tests {
         let first = ProviderRegistry::new();
         let second = ProviderRegistry::new();
 
-        first.register(
-            provider("org.example.provider", "classical"),
-        ).unwrap();
+        first
+            .register(provider("org.example.provider", "classical"))
+            .unwrap();
 
-        second.register(
-            provider("org.example.provider", "quantum"),
-        ).unwrap();
+        second
+            .register(provider("org.example.provider", "quantum"))
+            .unwrap();
 
         assert_eq!(first.len().unwrap(), 1);
         assert_eq!(second.len().unwrap(), 1);
@@ -1222,50 +1055,44 @@ mod tests {
     fn lookup_uses_exact_identity() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.classical", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.classical", "classical"))
+            .unwrap();
 
-        assert!(
-            registry.get(
-                &provider_id("org.example.classical")
-            ).unwrap().is_some()
-        );
+        assert!(registry
+            .get(&provider_id("org.example.classical"))
+            .unwrap()
+            .is_some());
 
-        assert!(
-            registry.get(
-                &provider_id("org.example.quantum")
-            ).unwrap().is_none()
-        );
+        assert!(registry
+            .get(&provider_id("org.example.quantum"))
+            .unwrap()
+            .is_none());
     }
 
     #[test]
     fn finds_providers_by_kind() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.classical", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.classical", "classical"))
+            .unwrap();
 
-        registry.register(
-            provider("org.example.quantum", "quantum"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.quantum", "quantum"))
+            .unwrap();
 
-        registry.register(
-            provider("org.example.classical.other", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.classical.other", "classical"))
+            .unwrap();
 
         assert_eq!(
-            registry.by_kind(
-                &provider_kind("classical")
-            ).unwrap().len(),
+            registry.by_kind(&provider_kind("classical")).unwrap().len(),
             2
         );
 
         assert_eq!(
-            registry.by_kind(
-                &provider_kind("quantum")
-            ).unwrap().len(),
+            registry.by_kind(&provider_kind("quantum")).unwrap().len(),
             1
         );
     }
@@ -1274,13 +1101,13 @@ mod tests {
     fn registration_advances_generation() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.one", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.one", "classical"))
+            .unwrap();
 
-        registry.register(
-            provider("org.example.two", "quantum"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.two", "quantum"))
+            .unwrap();
 
         assert_eq!(registry.generation().unwrap(), 2);
     }
@@ -1289,14 +1116,11 @@ mod tests {
     fn rejects_stale_generation_mutation() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.one", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.one", "classical"))
+            .unwrap();
 
-        let result = registry.register_if_generation(
-            0,
-            provider("org.example.two", "quantum"),
-        );
+        let result = registry.register_if_generation(0, provider("org.example.two", "quantum"));
 
         assert!(result.is_err());
         assert_eq!(registry.len().unwrap(), 1);
@@ -1306,14 +1130,13 @@ mod tests {
     fn accepts_matching_generation_mutation() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.one", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.one", "classical"))
+            .unwrap();
 
-        let receipt = registry.register_if_generation(
-            1,
-            provider("org.example.two", "quantum"),
-        ).unwrap();
+        let receipt = registry
+            .register_if_generation(1, provider("org.example.two", "quantum"))
+            .unwrap();
 
         assert_eq!(receipt.generation(), 2);
         assert_eq!(registry.len().unwrap(), 2);
@@ -1323,20 +1146,23 @@ mod tests {
     fn replacement_is_explicit() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.provider", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.provider", "classical"))
+            .unwrap();
 
-        let receipt = registry.replace(
-            provider("org.example.provider", "quantum"),
-        ).unwrap();
+        let receipt = registry
+            .replace(provider("org.example.provider", "quantum"))
+            .unwrap();
 
         assert!(receipt.replaced());
 
         assert_eq!(
-            registry.get(
-                &provider_id("org.example.provider")
-            ).unwrap().unwrap().kind().as_str(),
+            registry
+                .get(&provider_id("org.example.provider"))
+                .unwrap()
+                .unwrap()
+                .kind()
+                .as_str(),
             "quantum",
         );
     }
@@ -1345,29 +1171,24 @@ mod tests {
     fn replacement_requires_existing_identity() {
         let registry = ProviderRegistry::new();
 
-        assert!(
-            registry.replace(
-                provider("org.example.missing", "classical")
-            ).is_err()
-        );
+        assert!(registry
+            .replace(provider("org.example.missing", "classical"))
+            .is_err());
     }
 
     #[test]
     fn unregister_removes_provider() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.provider", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.provider", "classical"))
+            .unwrap();
 
-        let removed = registry.unregister(
-            &provider_id("org.example.provider"),
-        ).unwrap();
+        let removed = registry
+            .unregister(&provider_id("org.example.provider"))
+            .unwrap();
 
-        assert_eq!(
-            removed.id().as_str(),
-            "org.example.provider",
-        );
+        assert_eq!(removed.id().as_str(), "org.example.provider",);
 
         assert!(registry.is_empty().unwrap());
         assert_eq!(registry.generation().unwrap(), 2);
@@ -1377,26 +1198,24 @@ mod tests {
     fn unregister_missing_provider_returns_error() {
         let registry = ProviderRegistry::new();
 
-        assert!(
-            registry.unregister(
-                &provider_id("org.example.missing")
-            ).is_err()
-        );
+        assert!(registry
+            .unregister(&provider_id("org.example.missing"))
+            .is_err());
     }
 
     #[test]
     fn snapshots_remain_unchanged_after_mutation() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.one", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.one", "classical"))
+            .unwrap();
 
         let snapshot = registry.snapshot().unwrap();
 
-        registry.register(
-            provider("org.example.two", "quantum"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.two", "quantum"))
+            .unwrap();
 
         assert_eq!(snapshot.len(), 1);
         assert_eq!(registry.len().unwrap(), 2);
@@ -1406,13 +1225,13 @@ mod tests {
     fn snapshots_have_deterministic_identity_order() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.z", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.z", "classical"))
+            .unwrap();
 
-        registry.register(
-            provider("org.example.a", "quantum"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.a", "quantum"))
+            .unwrap();
 
         let snapshot = registry.snapshot().unwrap();
 
@@ -1422,22 +1241,16 @@ mod tests {
             .map(|id| id.as_str())
             .collect();
 
-        assert_eq!(
-            ids,
-            vec![
-                "org.example.a",
-                "org.example.z",
-            ]
-        );
+        assert_eq!(ids, vec!["org.example.a", "org.example.z",]);
     }
 
     #[test]
     fn snapshots_retain_provider_ownership() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.provider", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.provider", "classical"))
+            .unwrap();
 
         let snapshot = registry.snapshot().unwrap();
 
@@ -1445,26 +1258,21 @@ mod tests {
 
         assert_eq!(snapshot.len(), 1);
 
-        assert!(
-            snapshot.get(
-                &provider_id("org.example.provider")
-            ).is_some()
-        );
+        assert!(snapshot.get(&provider_id("org.example.provider")).is_some());
     }
 
     #[test]
     fn fork_has_independent_mutation_state() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.one", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.one", "classical"))
+            .unwrap();
 
         let fork = registry.fork().unwrap();
 
-        fork.register(
-            provider("org.example.two", "quantum"),
-        ).unwrap();
+        fork.register(provider("org.example.two", "quantum"))
+            .unwrap();
 
         assert_eq!(registry.len().unwrap(), 1);
         assert_eq!(fork.len().unwrap(), 2);
@@ -1474,9 +1282,9 @@ mod tests {
     fn clear_advances_generation_only_when_needed() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.one", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.one", "classical"))
+            .unwrap();
 
         assert_eq!(registry.clear().unwrap(), 2);
         assert_eq!(registry.clear().unwrap(), 2);
@@ -1486,46 +1294,34 @@ mod tests {
     fn capability_and_operation_queries_are_open_world() {
         let registry = ProviderRegistry::new();
 
-        let mut provider = TestProvider::new(
-            "org.example.future",
-            "future.neuromorphic",
-        );
+        let mut provider = TestProvider::new("org.example.future", "future.neuromorphic");
 
-        provider.descriptor.insert_capability(
-            Capability::new(
-                CapabilityId::new("future.neuromorphic.compute")
-                    .unwrap(),
-                CapabilityKind::new("computation")
-                    .unwrap(),
-            ),
-        ).unwrap();
+        provider
+            .descriptor
+            .insert_capability(Capability::new(
+                CapabilityId::new("future.neuromorphic.compute").unwrap(),
+                CapabilityKind::new("computation").unwrap(),
+            ))
+            .unwrap();
 
         let registered: Arc<dyn Provider> = Arc::new(provider);
 
         registry.register(registered).unwrap();
 
-        let capability = CapabilityId::new(
-            "future.neuromorphic.compute",
-        ).unwrap();
+        let capability = CapabilityId::new("future.neuromorphic.compute").unwrap();
 
-        assert_eq!(
-            registry.by_capability(&capability).unwrap().len(),
-            1,
-        );
+        assert_eq!(registry.by_capability(&capability).unwrap().len(), 1,);
 
-        assert_eq!(
-            registry.snapshot().unwrap().len(),
-            1,
-        );
+        assert_eq!(registry.snapshot().unwrap().len(), 1,);
     }
 
     #[test]
     fn status_observation_does_not_change_registry_generation() {
         let registry = ProviderRegistry::new();
 
-        registry.register(
-            provider("org.example.provider", "classical"),
-        ).unwrap();
+        registry
+            .register(provider("org.example.provider", "classical"))
+            .unwrap();
 
         let generation = registry.generation().unwrap();
 
@@ -1533,9 +1329,6 @@ mod tests {
 
         assert_eq!(snapshot.potentially_ready().len(), 1);
 
-        assert_eq!(
-            registry.generation().unwrap(),
-            generation,
-        );
+        assert_eq!(registry.generation().unwrap(), generation,);
     }
 }

@@ -592,11 +592,7 @@ mod tests {
             &'a self,
             _id: crate::frontend::ast::node::node_id::NodeId,
         ) -> Result<
-            Box<
-                dyn Iterator<
-                        Item = crate::frontend::ast::node::node_id::NodeId,
-                    > + 'a,
-            >,
+            Box<dyn Iterator<Item = crate::frontend::ast::node::node_id::NodeId> + 'a>,
             Self::Error,
         > {
             Ok(Box::new(core::iter::empty()))

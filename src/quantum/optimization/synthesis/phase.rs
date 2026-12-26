@@ -329,9 +329,7 @@ use crate::quantum::ir::gate::GateKind;
 use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
 
 use crate::quantum::optimization::algebra::phase_polynomial::{
-    AffineParity,
-    PhasePolynomial,
-    PhaseTerm,
+    AffineParity, PhasePolynomial, PhaseTerm,
 };
 
 // =============================================================================
@@ -416,10 +414,7 @@ impl fmt::Display for PhaseSynthesisError {
                 )
             }
 
-            Self::BudgetExceeded {
-                maximum,
-                required,
-            } => {
+            Self::BudgetExceeded { maximum, required } => {
                 write!(
                     f,
                     "phase synthesis budget exceeded: maximum {maximum}, \
@@ -435,17 +430,11 @@ impl fmt::Display for PhaseSynthesisError {
             }
 
             Self::InvalidParameter { message } => {
-                write!(
-                    f,
-                    "invalid phase-synthesis parameter: {message}"
-                )
+                write!(f, "invalid phase-synthesis parameter: {message}")
             }
 
             Self::InvalidPolynomial { message } => {
-                write!(
-                    f,
-                    "invalid phase polynomial for synthesis: {message}"
-                )
+                write!(f, "invalid phase polynomial for synthesis: {message}")
             }
 
             Self::GlobalPhaseUnsupported => {
@@ -457,10 +446,7 @@ impl fmt::Display for PhaseSynthesisError {
             }
 
             Self::UnsupportedStrategy { strategy } => {
-                write!(
-                    f,
-                    "phase synthesis strategy {strategy:?} is not supported"
-                )
+                write!(f, "phase synthesis strategy {strategy:?} is not supported")
             }
         }
     }
@@ -656,10 +642,7 @@ impl PhaseSynthesisBudget {
     fn check(self, required: usize) -> PhaseSynthesisResult<()> {
         match self.max_operations {
             Some(maximum) if required > maximum => {
-                Err(PhaseSynthesisError::BudgetExceeded {
-                    maximum,
-                    required,
-                })
+                Err(PhaseSynthesisError::BudgetExceeded { maximum, required })
             }
 
             _ => Ok(()),
@@ -908,11 +891,7 @@ where
 
     match options.strategy {
         PhaseSynthesisStrategy::IndependentPhaseGadgets => {
-            synthesize_independent_gadgets(
-                polynomial,
-                target,
-                options,
-            )
+            synthesize_independent_gadgets(polynomial, target, options)
         }
     }
 }
@@ -951,8 +930,7 @@ where
 
     let mut rz_global_correction = zero_parameter()?;
 
-    let phase_primitive =
-        choose_phase_primitive(target, options.phase_preference)?;
+    let phase_primitive = choose_phase_primitive(target, options.phase_preference)?;
 
     for term in &terms {
         let parity = term.parity();
@@ -964,32 +942,27 @@ where
          * non-global term.
          */
         if weight == 0 {
-            return Err(
-                PhaseSynthesisError::InvalidPolynomial {
-                    message:
-                        "constant-only term remained in the non-global term set",
-                },
-            );
+            return Err(PhaseSynthesisError::InvalidPolynomial {
+                message: "constant-only term remained in the non-global term set",
+            });
         }
 
-        total_weight = total_weight
-            .checked_add(weight)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
+        total_weight =
+            total_weight
+                .checked_add(weight)
+                .ok_or(PhaseSynthesisError::ArithmeticOverflow {
                     operation: "total parity weight",
-                },
-            )?;
+                })?;
 
         maximum_weight = maximum_weight.max(weight);
 
         if parity.constant() {
-            affine_terms = affine_terms
-                .checked_add(1)
-                .ok_or(
-                    PhaseSynthesisError::ArithmeticOverflow {
+            affine_terms =
+                affine_terms
+                    .checked_add(1)
+                    .ok_or(PhaseSynthesisError::ArithmeticOverflow {
                         operation: "affine term count",
-                    },
-                )?;
+                    })?;
         }
 
         /*
@@ -1003,46 +976,37 @@ where
          */
         let ladder = weight
             .checked_sub(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
-                    operation: "parity ladder length",
-                },
-            )?;
+            .ok_or(PhaseSynthesisError::ArithmeticOverflow {
+                operation: "parity ladder length",
+            })?;
 
         let cnot_count = ladder
             .checked_mul(2)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
-                    operation: "CNOT ladder count",
-                },
-            )?;
+            .ok_or(PhaseSynthesisError::ArithmeticOverflow {
+                operation: "CNOT ladder count",
+            })?;
 
         let affine_x_count = if parity.constant() { 2 } else { 0 };
 
         let term_operations = cnot_count
             .checked_add(1)
             .and_then(|value| value.checked_add(affine_x_count))
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
-                    operation: "term operation count",
-                },
-            )?;
+            .ok_or(PhaseSynthesisError::ArithmeticOverflow {
+                operation: "term operation count",
+            })?;
 
-        required_operations = required_operations
-            .checked_add(term_operations)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
-                    operation: "total operation count",
-                },
-            )?;
+        required_operations = required_operations.checked_add(term_operations).ok_or(
+            PhaseSynthesisError::ArithmeticOverflow {
+                operation: "total operation count",
+            },
+        )?;
 
-        synthesized_terms = synthesized_terms
-            .checked_add(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
+        synthesized_terms =
+            synthesized_terms
+                .checked_add(1)
+                .ok_or(PhaseSynthesisError::ArithmeticOverflow {
                     operation: "synthesized term count",
-                },
-            )?;
+                })?;
 
         /*
          * RZ contributes exp(-i theta / 2) globally.
@@ -1051,15 +1015,9 @@ where
          * global phase is +theta/2.
          */
         if phase_primitive == PhasePrimitive::RZ {
-            let half = half_parameter(
-                term.coefficient().clone(),
-            )?;
+            let half = half_parameter(term.coefficient().clone())?;
 
-            rz_global_correction =
-                add_parameters(
-                    rz_global_correction,
-                    half,
-                )?;
+            rz_global_correction = add_parameters(rz_global_correction, half)?;
         }
     }
 
@@ -1067,19 +1025,12 @@ where
      * The polynomial's own global phase must also be retained.
      */
     let residual_global_phase =
-        add_parameters(
-            polynomial.global_phase().clone(),
-            rz_global_correction,
-        )?;
+        add_parameters(polynomial.global_phase().clone(), rz_global_correction)?;
 
-    let global_phase_needed =
-        !parameter_is_zero(&residual_global_phase);
+    let global_phase_needed = !parameter_is_zero(&residual_global_phase);
 
     if global_phase_needed
-        && matches!(
-            options.global_phase_policy,
-            GlobalPhasePolicy::Preserve
-        )
+        && matches!(options.global_phase_policy, GlobalPhasePolicy::Preserve)
         && !target.supports(PhasePrimitive::GlobalPhase)
     {
         /*
@@ -1088,24 +1039,16 @@ where
          * The caller can explicitly choose Ignore if their equivalence
          * relation is modulo global phase.
          */
-        return Err(
-            PhaseSynthesisError::GlobalPhaseUnsupported,
-        );
+        return Err(PhaseSynthesisError::GlobalPhaseUnsupported);
     }
 
-    if global_phase_needed
-        && matches!(
-            options.global_phase_policy,
-            GlobalPhasePolicy::Preserve
-        )
-    {
-        required_operations = required_operations
-            .checked_add(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
+    if global_phase_needed && matches!(options.global_phase_policy, GlobalPhasePolicy::Preserve) {
+        required_operations =
+            required_operations
+                .checked_add(1)
+                .ok_or(PhaseSynthesisError::ArithmeticOverflow {
                     operation: "global phase operation count",
-                },
-            )?;
+                })?;
     }
 
     /*
@@ -1115,28 +1058,20 @@ where
 
     if let Some(maximum) = target.max_operations() {
         if required_operations > maximum {
-            return Err(
-                PhaseSynthesisError::BudgetExceeded {
-                    maximum,
-                    required: required_operations,
-                },
-            );
+            return Err(PhaseSynthesisError::BudgetExceeded {
+                maximum,
+                required: required_operations,
+            });
         }
     }
 
     /*
      * Only now allocate the final operation vector.
      */
-    let mut operations =
-        Vec::with_capacity(required_operations);
+    let mut operations = Vec::with_capacity(required_operations);
 
     for term in &terms {
-        synthesize_term(
-            term,
-            phase_primitive,
-            &mut operations,
-            &mut report,
-        )?;
+        synthesize_term(term, phase_primitive, &mut operations, &mut report)?;
     }
 
     report.terms = terms.len();
@@ -1149,17 +1084,10 @@ where
      * The global phase is represented explicitly only when exact preservation
      * was requested.
      */
-    if global_phase_needed
-        && matches!(
-            options.global_phase_policy,
-            GlobalPhasePolicy::Preserve
-        )
-    {
-        operations.push(
-            PhaseSynthesisOp::GlobalPhase {
-                angle: residual_global_phase.clone(),
-            },
-        );
+    if global_phase_needed && matches!(options.global_phase_policy, GlobalPhasePolicy::Preserve) {
+        operations.push(PhaseSynthesisOp::GlobalPhase {
+            angle: residual_global_phase.clone(),
+        });
 
         report.global_phase_count = 1;
     }
@@ -1188,12 +1116,9 @@ fn synthesize_term(
     let qubits = parity.to_qubits();
 
     if qubits.is_empty() {
-        return Err(
-            PhaseSynthesisError::InvalidPolynomial {
-                message:
-                    "non-global phase term has empty parity support",
-            },
-        );
+        return Err(PhaseSynthesisError::InvalidPolynomial {
+            message: "non-global phase term has empty parity support",
+        });
     }
 
     /*
@@ -1212,29 +1137,21 @@ fn synthesize_term(
      * is obtained by flipping the pivot before and after computing p.
      */
     if parity.constant() {
-        operations.push(
-            PhaseSynthesisOp::X {
-                qubit: pivot,
-            },
-        );
+        operations.push(PhaseSynthesisOp::X { qubit: pivot });
 
-        report.x_count = report
-            .x_count
-            .checked_add(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
+        report.x_count =
+            report
+                .x_count
+                .checked_add(1)
+                .ok_or(PhaseSynthesisError::ArithmeticOverflow {
                     operation: "X count",
-                },
-            )?;
+                })?;
 
-        report.operation_count = report
-            .operation_count
-            .checked_add(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
-                    operation: "operation count",
-                },
-            )?;
+        report.operation_count = report.operation_count.checked_add(1).ok_or(
+            PhaseSynthesisError::ArithmeticOverflow {
+                operation: "operation count",
+            },
+        )?;
     }
 
     /*
@@ -1245,30 +1162,24 @@ fn synthesize_term(
      *     pivot := control XOR pivot
      */
     for &control in qubits.iter().skip(1) {
-        operations.push(
-            PhaseSynthesisOp::CX {
-                control,
-                target: pivot,
-            },
-        );
+        operations.push(PhaseSynthesisOp::CX {
+            control,
+            target: pivot,
+        });
 
-        report.cnot_count = report
-            .cnot_count
-            .checked_add(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
+        report.cnot_count =
+            report
+                .cnot_count
+                .checked_add(1)
+                .ok_or(PhaseSynthesisError::ArithmeticOverflow {
                     operation: "CNOT count",
-                },
-            )?;
+                })?;
 
-        report.operation_count = report
-            .operation_count
-            .checked_add(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
-                    operation: "operation count",
-                },
-            )?;
+        report.operation_count = report.operation_count.checked_add(1).ok_or(
+            PhaseSynthesisError::ArithmeticOverflow {
+                operation: "operation count",
+            },
+        )?;
     }
 
     /*
@@ -1276,58 +1187,47 @@ fn synthesize_term(
      */
     match phase_primitive {
         PhasePrimitive::RZ => {
-            operations.push(
-                PhaseSynthesisOp::RZ {
-                    qubit: pivot,
-                    angle: term.coefficient().clone(),
-                },
-            );
+            operations.push(PhaseSynthesisOp::RZ {
+                qubit: pivot,
+                angle: term.coefficient().clone(),
+            });
 
-            report.rz_count = report
-                .rz_count
-                .checked_add(1)
-                .ok_or(
-                    PhaseSynthesisError::ArithmeticOverflow {
+            report.rz_count =
+                report
+                    .rz_count
+                    .checked_add(1)
+                    .ok_or(PhaseSynthesisError::ArithmeticOverflow {
                         operation: "RZ count",
-                    },
-                )?;
+                    })?;
         }
 
         PhasePrimitive::Phase => {
-            operations.push(
-                PhaseSynthesisOp::Phase {
-                    qubit: pivot,
-                    angle: term.coefficient().clone(),
-                },
-            );
+            operations.push(PhaseSynthesisOp::Phase {
+                qubit: pivot,
+                angle: term.coefficient().clone(),
+            });
 
-            report.phase_count = report
-                .phase_count
-                .checked_add(1)
-                .ok_or(
-                    PhaseSynthesisError::ArithmeticOverflow {
-                        operation: "phase count",
-                    },
-                )?;
+            report.phase_count = report.phase_count.checked_add(1).ok_or(
+                PhaseSynthesisError::ArithmeticOverflow {
+                    operation: "phase count",
+                },
+            )?;
         }
 
         _ => {
-            return Err(
-                PhaseSynthesisError::MissingCapability {
-                    primitive: phase_primitive,
-                },
-            );
+            return Err(PhaseSynthesisError::MissingCapability {
+                primitive: phase_primitive,
+            });
         }
     }
 
-    report.operation_count = report
-        .operation_count
-        .checked_add(1)
-        .ok_or(
-            PhaseSynthesisError::ArithmeticOverflow {
+    report.operation_count =
+        report
+            .operation_count
+            .checked_add(1)
+            .ok_or(PhaseSynthesisError::ArithmeticOverflow {
                 operation: "operation count",
-            },
-        )?;
+            })?;
 
     /*
      * Restore the original logical parity basis.
@@ -1335,56 +1235,42 @@ fn synthesize_term(
      * CNOTs are self-inverse, so the reverse sequence restores the pivot.
      */
     for &control in qubits.iter().skip(1).rev() {
-        operations.push(
-            PhaseSynthesisOp::CX {
-                control,
-                target: pivot,
-            },
-        );
+        operations.push(PhaseSynthesisOp::CX {
+            control,
+            target: pivot,
+        });
 
-        report.cnot_count = report
-            .cnot_count
-            .checked_add(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
+        report.cnot_count =
+            report
+                .cnot_count
+                .checked_add(1)
+                .ok_or(PhaseSynthesisError::ArithmeticOverflow {
                     operation: "CNOT count",
-                },
-            )?;
+                })?;
 
-        report.operation_count = report
-            .operation_count
-            .checked_add(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
-                    operation: "operation count",
-                },
-            )?;
+        report.operation_count = report.operation_count.checked_add(1).ok_or(
+            PhaseSynthesisError::ArithmeticOverflow {
+                operation: "operation count",
+            },
+        )?;
     }
 
     if parity.constant() {
-        operations.push(
-            PhaseSynthesisOp::X {
-                qubit: pivot,
-            },
-        );
+        operations.push(PhaseSynthesisOp::X { qubit: pivot });
 
-        report.x_count = report
-            .x_count
-            .checked_add(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
+        report.x_count =
+            report
+                .x_count
+                .checked_add(1)
+                .ok_or(PhaseSynthesisError::ArithmeticOverflow {
                     operation: "X count",
-                },
-            )?;
+                })?;
 
-        report.operation_count = report
-            .operation_count
-            .checked_add(1)
-            .ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
-                    operation: "operation count",
-                },
-            )?;
+        report.operation_count = report.operation_count.checked_add(1).ok_or(
+            PhaseSynthesisError::ArithmeticOverflow {
+                operation: "operation count",
+            },
+        )?;
     }
 
     Ok(())
@@ -1408,11 +1294,9 @@ where
             } else if target.supports(PhasePrimitive::Phase) {
                 Ok(PhasePrimitive::Phase)
             } else {
-                Err(
-                    PhaseSynthesisError::MissingCapability {
-                        primitive: PhasePrimitive::RZ,
-                    },
-                )
+                Err(PhaseSynthesisError::MissingCapability {
+                    primitive: PhasePrimitive::RZ,
+                })
             }
         }
 
@@ -1422,11 +1306,9 @@ where
             } else if target.supports(PhasePrimitive::RZ) {
                 Ok(PhasePrimitive::RZ)
             } else {
-                Err(
-                    PhaseSynthesisError::MissingCapability {
-                        primitive: PhasePrimitive::Phase,
-                    },
-                )
+                Err(PhaseSynthesisError::MissingCapability {
+                    primitive: PhasePrimitive::Phase,
+                })
             }
         }
     }
@@ -1436,9 +1318,7 @@ where
 // Polynomial validation
 // =============================================================================
 
-fn validate_polynomial(
-    polynomial: &PhasePolynomial,
-) -> PhaseSynthesisResult<()> {
+fn validate_polynomial(polynomial: &PhasePolynomial) -> PhaseSynthesisResult<()> {
     /*
      * PhasePolynomial::terms() already exposes canonical terms. The explicit
      * checks here protect this module from future representation changes.
@@ -1447,43 +1327,32 @@ fn validate_polynomial(
         let parity = term.parity();
 
         if parity.qubits() != polynomial.qubits() {
-            return Err(
-                PhaseSynthesisError::InvalidPolynomial {
-                    message:
-                        "term dimension differs from polynomial dimension",
-                },
-            );
+            return Err(PhaseSynthesisError::InvalidPolynomial {
+                message: "term dimension differs from polynomial dimension",
+            });
         }
 
         for qubit in parity.to_qubits() {
             if qubit >= polynomial.qubits() {
-                return Err(
-                    PhaseSynthesisError::InvalidQubit {
-                        qubit,
-                        qubits: polynomial.qubits(),
-                    },
-                );
+                return Err(PhaseSynthesisError::InvalidQubit {
+                    qubit,
+                    qubits: polynomial.qubits(),
+                });
             }
         }
 
         term.coefficient()
             .validate()
-            .map_err(|_| {
-                PhaseSynthesisError::InvalidParameter {
-                    message:
-                        "phase coefficient failed canonical IR validation",
-                }
+            .map_err(|_| PhaseSynthesisError::InvalidParameter {
+                message: "phase coefficient failed canonical IR validation",
             })?;
     }
 
     polynomial
         .global_phase()
         .validate()
-        .map_err(|_| {
-            PhaseSynthesisError::InvalidParameter {
-                message:
-                    "global phase failed canonical IR validation",
-            }
+        .map_err(|_| PhaseSynthesisError::InvalidParameter {
+            message: "global phase failed canonical IR validation",
         })?;
 
     Ok(())
@@ -1494,43 +1363,26 @@ fn validate_polynomial(
 // =============================================================================
 
 fn zero_parameter() -> PhaseSynthesisResult<Parameter> {
-    Parameter::constant(0.0).map_err(|_| {
-        PhaseSynthesisError::InvalidParameter {
-            message:
-                "failed to construct constant zero parameter",
-        }
+    Parameter::constant(0.0).map_err(|_| PhaseSynthesisError::InvalidParameter {
+        message: "failed to construct constant zero parameter",
     })
 }
 
-fn half_parameter(
-    parameter: Parameter,
-) -> PhaseSynthesisResult<Parameter> {
-    let half =
-        Parameter::constant(0.5).map_err(|_| {
-            PhaseSynthesisError::InvalidParameter {
-                message:
-                    "failed to construct constant one-half parameter",
-            }
-        })?;
+fn half_parameter(parameter: Parameter) -> PhaseSynthesisResult<Parameter> {
+    let half = Parameter::constant(0.5).map_err(|_| PhaseSynthesisError::InvalidParameter {
+        message: "failed to construct constant one-half parameter",
+    })?;
 
-    Parameter::expression(
-        ParameterExpression::Multiply(
-            Box::new(parameter),
-            Box::new(half),
-        ),
-    )
-    .map_err(|_| {
-        PhaseSynthesisError::InvalidParameter {
-            message:
-                "failed to construct parameter multiplied by one-half",
-        }
+    Parameter::expression(ParameterExpression::Multiply(
+        Box::new(parameter),
+        Box::new(half),
+    ))
+    .map_err(|_| PhaseSynthesisError::InvalidParameter {
+        message: "failed to construct parameter multiplied by one-half",
     })
 }
 
-fn add_parameters(
-    left: Parameter,
-    right: Parameter,
-) -> PhaseSynthesisResult<Parameter> {
+fn add_parameters(left: Parameter, right: Parameter) -> PhaseSynthesisResult<Parameter> {
     /*
      * Fold concrete constants immediately.
      *
@@ -1542,42 +1394,26 @@ fn add_parameters(
             let value = a + b;
 
             if !value.is_finite() {
-                return Err(
-                    PhaseSynthesisError::InvalidParameter {
-                        message:
-                            "constant phase addition became non-finite",
-                    },
-                );
+                return Err(PhaseSynthesisError::InvalidParameter {
+                    message: "constant phase addition became non-finite",
+                });
             }
 
-            Parameter::constant(value).map_err(|_| {
-                PhaseSynthesisError::InvalidParameter {
-                    message:
-                        "failed to construct folded constant phase",
-                }
+            Parameter::constant(value).map_err(|_| PhaseSynthesisError::InvalidParameter {
+                message: "failed to construct folded constant phase",
             })
         }
 
         (left, right) => {
-            Parameter::expression(
-                ParameterExpression::Add(
-                    Box::new(left),
-                    Box::new(right),
-                ),
-            )
-            .map_err(|_| {
-                PhaseSynthesisError::InvalidParameter {
-                    message:
-                        "failed to construct symbolic phase addition",
-                }
-            })
+            Parameter::expression(ParameterExpression::Add(Box::new(left), Box::new(right)))
+                .map_err(|_| PhaseSynthesisError::InvalidParameter {
+                    message: "failed to construct symbolic phase addition",
+                })
         }
     }
 }
 
-fn parameter_is_zero(
-    parameter: &Parameter,
-) -> bool {
+fn parameter_is_zero(parameter: &Parameter) -> bool {
     match parameter {
         Parameter::Constant(value) => *value == 0.0,
 
@@ -1586,8 +1422,7 @@ fn parameter_is_zero(
          * contract without performing symbolic algebra. Therefore it must
          * remain represented.
          */
-        Parameter::Symbol(_) |
-        Parameter::Expression(_) => false,
+        Parameter::Symbol(_) | Parameter::Expression(_) => false,
     }
 }
 
@@ -1629,37 +1464,19 @@ pub trait PhaseSynthesisEmitter {
     type Error;
 
     /// Emits one X operation.
-    fn emit_x(
-        &mut self,
-        qubit: usize,
-    ) -> Result<Self::Output, Self::Error>;
+    fn emit_x(&mut self, qubit: usize) -> Result<Self::Output, Self::Error>;
 
     /// Emits one CNOT operation.
-    fn emit_cx(
-        &mut self,
-        control: usize,
-        target: usize,
-    ) -> Result<Self::Output, Self::Error>;
+    fn emit_cx(&mut self, control: usize, target: usize) -> Result<Self::Output, Self::Error>;
 
     /// Emits one RZ operation.
-    fn emit_rz(
-        &mut self,
-        qubit: usize,
-        angle: Parameter,
-    ) -> Result<Self::Output, Self::Error>;
+    fn emit_rz(&mut self, qubit: usize, angle: Parameter) -> Result<Self::Output, Self::Error>;
 
     /// Emits one Phase/U1 operation.
-    fn emit_phase(
-        &mut self,
-        qubit: usize,
-        angle: Parameter,
-    ) -> Result<Self::Output, Self::Error>;
+    fn emit_phase(&mut self, qubit: usize, angle: Parameter) -> Result<Self::Output, Self::Error>;
 
     /// Emits a circuit-level global phase.
-    fn emit_global_phase(
-        &mut self,
-        angle: Parameter,
-    ) -> Result<Self::Output, Self::Error>;
+    fn emit_global_phase(&mut self, angle: Parameter) -> Result<Self::Output, Self::Error>;
 }
 
 /// Low-level conversion of a synthesis plan into canonical operations.
@@ -1670,59 +1487,23 @@ pub trait PhaseSynthesisEmitter {
 /// This function intentionally does not depend on a particular `Gate`
 /// constructor, allowing the canonical IR to evolve without requiring phase
 /// synthesis to be rewritten.
-pub fn emit_plan<E>(
-    plan: &PhaseSynthesisPlan,
-    emitter: &mut E,
-) -> Result<Vec<E::Output>, E::Error>
+pub fn emit_plan<E>(plan: &PhaseSynthesisPlan, emitter: &mut E) -> Result<Vec<E::Output>, E::Error>
 where
     E: PhaseSynthesisEmitter,
 {
-    let mut output =
-        Vec::with_capacity(plan.operations.len());
+    let mut output = Vec::with_capacity(plan.operations.len());
 
     for operation in &plan.operations {
         let emitted = match operation {
-            PhaseSynthesisOp::X { qubit } => {
-                emitter.emit_x(*qubit)
-            }
+            PhaseSynthesisOp::X { qubit } => emitter.emit_x(*qubit),
 
-            PhaseSynthesisOp::CX {
-                control,
-                target,
-            } => {
-                emitter.emit_cx(
-                    *control,
-                    *target,
-                )
-            }
+            PhaseSynthesisOp::CX { control, target } => emitter.emit_cx(*control, *target),
 
-            PhaseSynthesisOp::RZ {
-                qubit,
-                angle,
-            } => {
-                emitter.emit_rz(
-                    *qubit,
-                    angle.clone(),
-                )
-            }
+            PhaseSynthesisOp::RZ { qubit, angle } => emitter.emit_rz(*qubit, angle.clone()),
 
-            PhaseSynthesisOp::Phase {
-                qubit,
-                angle,
-            } => {
-                emitter.emit_phase(
-                    *qubit,
-                    angle.clone(),
-                )
-            }
+            PhaseSynthesisOp::Phase { qubit, angle } => emitter.emit_phase(*qubit, angle.clone()),
 
-            PhaseSynthesisOp::GlobalPhase {
-                angle,
-            } => {
-                emitter.emit_global_phase(
-                    angle.clone(),
-                )
-            }
+            PhaseSynthesisOp::GlobalPhase { angle } => emitter.emit_global_phase(angle.clone()),
         }?;
 
         output.push(emitted);
@@ -1752,53 +1533,37 @@ pub fn estimate_operation_count(
         let weight = term.parity().mask().weight();
 
         if weight == 0 {
-            return Err(
-                PhaseSynthesisError::InvalidPolynomial {
-                    message:
-                        "empty non-global parity encountered",
-                },
-            );
+            return Err(PhaseSynthesisError::InvalidPolynomial {
+                message: "empty non-global parity encountered",
+            });
         }
 
-        let ladder =
-            weight.checked_sub(1).ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
-                    operation: "estimated ladder length",
-                },
-            )?;
+        let ladder = weight
+            .checked_sub(1)
+            .ok_or(PhaseSynthesisError::ArithmeticOverflow {
+                operation: "estimated ladder length",
+            })?;
 
-        let cnot_count =
-            ladder.checked_mul(2).ok_or(
-                PhaseSynthesisError::ArithmeticOverflow {
-                    operation:
-                        "estimated CNOT count",
-                },
-            )?;
+        let cnot_count = ladder
+            .checked_mul(2)
+            .ok_or(PhaseSynthesisError::ArithmeticOverflow {
+                operation: "estimated CNOT count",
+            })?;
 
-        let affine_x_count =
-            if term.parity().constant() {
-                2
-            } else {
-                0
-            };
+        let affine_x_count = if term.parity().constant() { 2 } else { 0 };
 
-        let term_count =
-            cnot_count
-                .checked_add(affine_x_count)
-                .and_then(|value| value.checked_add(1))
-                .ok_or(
-                    PhaseSynthesisError::ArithmeticOverflow {
-                        operation:
-                            "estimated term operation count",
-                    },
-                )?;
+        let term_count = cnot_count
+            .checked_add(affine_x_count)
+            .and_then(|value| value.checked_add(1))
+            .ok_or(PhaseSynthesisError::ArithmeticOverflow {
+                operation: "estimated term operation count",
+            })?;
 
-        total = total.checked_add(term_count).ok_or(
-            PhaseSynthesisError::ArithmeticOverflow {
-                operation:
-                    "estimated total operation count",
-            },
-        )?;
+        total = total
+            .checked_add(term_count)
+            .ok_or(PhaseSynthesisError::ArithmeticOverflow {
+                operation: "estimated total operation count",
+            })?;
     }
 
     /*
@@ -1811,12 +1576,11 @@ pub fn estimate_operation_count(
         && phase_primitive == PhasePrimitive::Phase
         && !parameter_is_zero(polynomial.global_phase())
     {
-        total = total.checked_add(1).ok_or(
-            PhaseSynthesisError::ArithmeticOverflow {
-                operation:
-                    "estimated global phase operation count",
-            },
-        )?;
+        total = total
+            .checked_add(1)
+            .ok_or(PhaseSynthesisError::ArithmeticOverflow {
+                operation: "estimated global phase operation count",
+            })?;
     }
 
     Ok(total)
@@ -1832,34 +1596,23 @@ mod tests {
     use crate::quantum::ir::parameter::Parameter;
 
     fn constant(value: f64) -> Parameter {
-        Parameter::constant(value)
-            .expect("finite test parameter")
+        Parameter::constant(value).expect("finite test parameter")
     }
 
-    fn simple_polynomial(
-        qubits: usize,
-        support: &[usize],
-        angle: f64,
-    ) -> PhasePolynomial {
-        let mut polynomial =
-            PhasePolynomial::new(qubits)
-                .expect("valid polynomial");
+    fn simple_polynomial(qubits: usize, support: &[usize], angle: f64) -> PhasePolynomial {
+        let mut polynomial = PhasePolynomial::new(qubits).expect("valid polynomial");
 
-        let parity =
-            AffineParity::new(
-                crate::quantum::optimization::algebra::phase_polynomial::ParityMask::from_qubits(
-                    qubits,
-                    support.iter().copied(),
-                )
-                .expect("valid parity"),
-                false,
-            );
+        let parity = AffineParity::new(
+            crate::quantum::optimization::algebra::phase_polynomial::ParityMask::from_qubits(
+                qubits,
+                support.iter().copied(),
+            )
+            .expect("valid parity"),
+            false,
+        );
 
         polynomial
-            .add_phase(
-                parity,
-                constant(angle),
-            )
+            .add_phase(parity, constant(angle))
             .expect("valid phase");
 
         polynomial
@@ -1867,62 +1620,34 @@ mod tests {
 
     #[test]
     fn single_qubit_phase_needs_one_phase_operation() {
-        let polynomial =
-            simple_polynomial(
-                1,
-                &[0],
-                std::f64::consts::PI,
-            );
+        let polynomial = simple_polynomial(1, &[0], std::f64::consts::PI);
 
-        let target =
-            BasicPhaseTarget::cnot_phase();
+        let target = BasicPhaseTarget::cnot_phase();
 
-        let options =
-            PhaseSynthesisOptions::phase_gates();
+        let options = PhaseSynthesisOptions::phase_gates();
 
-        let plan =
-            synthesize_phase_polynomial_with_options(
-                &polynomial,
-                &target,
-                options,
-            )
+        let plan = synthesize_phase_polynomial_with_options(&polynomial, &target, options)
             .expect("synthesis succeeds");
 
-        assert_eq!(
-            plan.report().phase_count,
-            1
-        );
+        assert_eq!(plan.report().phase_count, 1);
 
-        assert_eq!(
-            plan.report().cnot_count,
-            0
-        );
+        assert_eq!(plan.report().cnot_count, 0);
 
-        assert_eq!(
-            plan.report().operation_count,
-            1
-        );
+        assert_eq!(plan.report().operation_count, 1);
     }
 
     #[test]
     fn two_qubit_phase_has_two_cnot_ladders() {
-        let polynomial =
-            simple_polynomial(
-                2,
-                &[0, 1],
-                std::f64::consts::FRAC_PI_2,
-            );
+        let polynomial = simple_polynomial(2, &[0, 1], std::f64::consts::FRAC_PI_2);
 
-        let target =
-            BasicPhaseTarget::cnot_phase();
+        let target = BasicPhaseTarget::cnot_phase();
 
-        let plan =
-            synthesize_phase_polynomial_with_options(
-                &polynomial,
-                &target,
-                PhaseSynthesisOptions::phase_gates(),
-            )
-            .expect("synthesis succeeds");
+        let plan = synthesize_phase_polynomial_with_options(
+            &polynomial,
+            &target,
+            PhaseSynthesisOptions::phase_gates(),
+        )
+        .expect("synthesis succeeds");
 
         /*
          * Compute parity:
@@ -1935,27 +1660,16 @@ mod tests {
          *
          * CX(1, 0)
          */
-        assert_eq!(
-            plan.report().cnot_count,
-            2
-        );
+        assert_eq!(plan.report().cnot_count, 2);
 
-        assert_eq!(
-            plan.report().phase_count,
-            1
-        );
+        assert_eq!(plan.report().phase_count, 1);
 
-        assert_eq!(
-            plan.report().operation_count,
-            3
-        );
+        assert_eq!(plan.report().operation_count, 3);
     }
 
     #[test]
     fn affine_phase_adds_two_x_operations() {
-        let mut polynomial =
-            PhasePolynomial::new(2)
-                .expect("valid polynomial");
+        let mut polynomial = PhasePolynomial::new(2).expect("valid polynomial");
 
         let mask =
             crate::quantum::optimization::algebra::phase_polynomial::ParityMask::from_qubits(
@@ -1964,71 +1678,39 @@ mod tests {
             )
             .expect("valid parity");
 
-        let parity =
-            AffineParity::new(
-                mask,
-                true,
-            );
+        let parity = AffineParity::new(mask, true);
 
         polynomial
-            .add_phase(
-                parity,
-                constant(
-                    std::f64::consts::FRAC_PI_4,
-                ),
-            )
+            .add_phase(parity, constant(std::f64::consts::FRAC_PI_4))
             .expect("valid phase");
 
-        let plan =
-            synthesize_phase_polynomial_with_options(
-                &polynomial,
-                &BasicPhaseTarget::cnot_phase(),
-                PhaseSynthesisOptions::phase_gates(),
-            )
-            .expect("synthesis succeeds");
+        let plan = synthesize_phase_polynomial_with_options(
+            &polynomial,
+            &BasicPhaseTarget::cnot_phase(),
+            PhaseSynthesisOptions::phase_gates(),
+        )
+        .expect("synthesis succeeds");
 
-        assert_eq!(
-            plan.report().x_count,
-            2
-        );
+        assert_eq!(plan.report().x_count, 2);
 
-        assert_eq!(
-            plan.report().cnot_count,
-            2
-        );
+        assert_eq!(plan.report().cnot_count, 2);
 
-        assert_eq!(
-            plan.report().phase_count,
-            1
-        );
+        assert_eq!(plan.report().phase_count, 1);
 
-        assert_eq!(
-            plan.report().operation_count,
-            5
-        );
+        assert_eq!(plan.report().operation_count, 5);
     }
 
     #[test]
     fn rz_synthesis_preserves_residual_global_phase() {
-        let polynomial =
-            simple_polynomial(
-                1,
-                &[0],
-                std::f64::consts::PI,
-            );
+        let polynomial = simple_polynomial(1, &[0], std::f64::consts::PI);
 
         /*
          * RZ(pi) contributes a physical global phase of -pi/2.
          * The synthesizer therefore returns +pi/2 as compensation.
          */
-        let target =
-            BasicPhaseTarget::cnot_rz();
+        let target = BasicPhaseTarget::cnot_rz();
 
-        let plan =
-            synthesize_phase_polynomial(
-                &polynomial,
-                &target,
-            );
+        let plan = synthesize_phase_polynomial(&polynomial, &target);
 
         /*
          * BasicPhaseTarget::cnot_rz() deliberately does not claim support
@@ -2037,48 +1719,28 @@ mod tests {
          * Exact preservation must therefore fail rather than silently
          * discard the phase.
          */
-        assert_eq!(
-            plan,
-            Err(
-                PhaseSynthesisError::GlobalPhaseUnsupported
-            )
-        );
+        assert_eq!(plan, Err(PhaseSynthesisError::GlobalPhaseUnsupported));
     }
 
     #[test]
     fn modulo_global_phase_allows_rz() {
-        let polynomial =
-            simple_polynomial(
-                1,
-                &[0],
-                std::f64::consts::PI,
-            );
+        let polynomial = simple_polynomial(1, &[0], std::f64::consts::PI);
 
-        let plan =
-            synthesize_phase_polynomial_with_options(
-                &polynomial,
-                &BasicPhaseTarget::cnot_rz(),
-                PhaseSynthesisOptions::modulo_global_phase(),
-            )
-            .expect("modulo-global-phase synthesis succeeds");
+        let plan = synthesize_phase_polynomial_with_options(
+            &polynomial,
+            &BasicPhaseTarget::cnot_rz(),
+            PhaseSynthesisOptions::modulo_global_phase(),
+        )
+        .expect("modulo-global-phase synthesis succeeds");
 
-        assert_eq!(
-            plan.report().rz_count,
-            1
-        );
+        assert_eq!(plan.report().rz_count, 1);
     }
 
     #[test]
     fn bounded_budget_is_enforced_before_emission() {
-        let polynomial =
-            simple_polynomial(
-                3,
-                &[0, 1, 2],
-                std::f64::consts::PI,
-            );
+        let polynomial = simple_polynomial(3, &[0, 1, 2], std::f64::consts::PI);
 
-        let mut options =
-            PhaseSynthesisOptions::phase_gates();
+        let mut options = PhaseSynthesisOptions::phase_gates();
 
         /*
          * 3-qubit parity requires:
@@ -2089,94 +1751,59 @@ mod tests {
          *
          * = 5 operations.
          */
-        options.budget =
-            PhaseSynthesisBudget::bounded(4);
+        options.budget = PhaseSynthesisBudget::bounded(4);
 
-        let result =
-            synthesize_phase_polynomial_with_options(
-                &polynomial,
-                &BasicPhaseTarget::cnot_phase(),
-                options,
-            );
+        let result = synthesize_phase_polynomial_with_options(
+            &polynomial,
+            &BasicPhaseTarget::cnot_phase(),
+            options,
+        );
 
         assert_eq!(
             result,
-            Err(
-                PhaseSynthesisError::BudgetExceeded {
-                    maximum: 4,
-                    required: 5,
-                }
-            )
+            Err(PhaseSynthesisError::BudgetExceeded {
+                maximum: 4,
+                required: 5,
+            })
         );
     }
 
     #[test]
     fn estimate_matches_independent_gadget_strategy() {
-        let polynomial =
-            simple_polynomial(
-                4,
-                &[0, 1, 2, 3],
-                std::f64::consts::FRAC_PI_4,
-            );
+        let polynomial = simple_polynomial(4, &[0, 1, 2, 3], std::f64::consts::FRAC_PI_4);
 
-        let estimated =
-            estimate_operation_count(
-                &polynomial,
-                PhasePrimitive::Phase,
-                false,
-            )
+        let estimated = estimate_operation_count(&polynomial, PhasePrimitive::Phase, false)
             .expect("estimation succeeds");
 
-        assert_eq!(
-            estimated,
-            7
-        );
+        assert_eq!(estimated, 7);
     }
 
     #[test]
     fn symbolic_parameters_are_not_evaluated() {
-        let mut polynomial =
-            PhasePolynomial::new(1)
-                .expect("valid polynomial");
+        let mut polynomial = PhasePolynomial::new(1).expect("valid polynomial");
 
-        let parity =
-            AffineParity::variable(1, 0)
-                .expect("valid parity");
+        let parity = AffineParity::variable(1, 0).expect("valid parity");
 
-        let theta =
-            Parameter::symbol("theta")
-                .expect("valid symbol");
+        let theta = Parameter::symbol("theta").expect("valid symbol");
 
         polynomial
-            .add_phase(
-                parity,
-                theta.clone(),
-            )
+            .add_phase(parity, theta.clone())
             .expect("symbolic phase accepted");
 
-        let plan =
-            synthesize_phase_polynomial_with_options(
-                &polynomial,
-                &BasicPhaseTarget::cnot_phase(),
-                PhaseSynthesisOptions::phase_gates(),
-            )
-            .expect("symbolic synthesis succeeds");
+        let plan = synthesize_phase_polynomial_with_options(
+            &polynomial,
+            &BasicPhaseTarget::cnot_phase(),
+            PhaseSynthesisOptions::phase_gates(),
+        )
+        .expect("symbolic synthesis succeeds");
 
         match &plan.operations()[0] {
-            PhaseSynthesisOp::Phase {
-                angle,
-                ..
-            } => {
-                assert_eq!(
-                    angle,
-                    &theta
-                );
+            PhaseSynthesisOp::Phase { angle, .. } => {
+                assert_eq!(angle, &theta);
             }
 
             operation => {
-                panic!(
-                    "expected phase operation, got {operation:?}"
-                );
+                panic!("expected phase operation, got {operation:?}");
             }
         }
     }

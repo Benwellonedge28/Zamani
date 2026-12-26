@@ -461,25 +461,16 @@
 use std::collections::btree_map::{BTreeMap, Entry};
 
 use crate::quantum::resilience::detection::detector::{
-    DetectionContext,
-    DetectionObservation,
-    DetectionOutput,
-    DetectorIdentity,
-    DetectorObject,
+    DetectionContext, DetectionObservation, DetectionOutput, DetectorIdentity, DetectorObject,
 };
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 // =============================================================================
 // Public schema
 // =============================================================================
 
 /// Stable schema identifier for the detector registry.
-pub const DETECTOR_REGISTRY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.registry.detector";
+pub const DETECTOR_REGISTRY_SCHEMA_ID: &str = "zamani.quantum.resilience.registry.detector";
 
 /// Semantic version of the detector registry contract.
 pub const DETECTOR_REGISTRY_SCHEMA_VERSION: u16 = 1;
@@ -570,10 +561,7 @@ impl RegisteredDetector {
             ));
         }
 
-        Ok(Self {
-            identity,
-            detector,
-        })
+        Ok(Self { identity, detector })
     }
 
     /// Verifies that the implementation still reports its registered identity.
@@ -743,10 +731,7 @@ impl DetectorRegistry {
     }
 
     /// Removes a detector by its exact name and version.
-    pub fn unregister_by_key(
-        &mut self,
-        key: &DetectorKey,
-    ) -> DetectorUnregistrationResult {
+    pub fn unregister_by_key(&mut self, key: &DetectorKey) -> DetectorUnregistrationResult {
         match self.detectors.remove(key) {
             Some(_) => DetectorUnregistrationResult::Removed,
             None => DetectorUnregistrationResult::NotRegistered,
@@ -761,10 +746,7 @@ impl DetectorRegistry {
     }
 
     /// Returns whether a detector with the exact identity is registered.
-    pub fn contains(
-        &self,
-        identity: &DetectorIdentity,
-    ) -> ResilienceResult<bool> {
+    pub fn contains(&self, identity: &DetectorIdentity) -> ResilienceResult<bool> {
         let key = DetectorKey::from_identity(identity)?;
         Ok(self.detectors.contains_key(&key))
     }
@@ -848,10 +830,7 @@ impl DetectorRegistry {
     }
 
     /// Resets one detector identified by its complete identity.
-    pub fn reset(
-        &mut self,
-        identity: &DetectorIdentity,
-    ) -> ResilienceResult<bool> {
+    pub fn reset(&mut self, identity: &DetectorIdentity) -> ResilienceResult<bool> {
         let key = DetectorKey::from_identity(identity)?;
 
         let Some(registered) = self.detectors.get_mut(&key) else {
@@ -1017,15 +996,12 @@ impl DetectorRegistry {
         context: &DetectionContext,
         observations: &[DetectionObservation],
     ) -> ResilienceResult<DetectionOutput> {
-        let identity = self
-            .identity_for_key(key)
-            .cloned()
-            .ok_or_else(|| {
-                ResilienceError::new(
-                    ResilienceErrorCode::ComponentUnavailable,
-                    format!("detector `{key}` is not registered"),
-                )
-            })?;
+        let identity = self.identity_for_key(key).cloned().ok_or_else(|| {
+            ResilienceError::new(
+                ResilienceErrorCode::ComponentUnavailable,
+                format!("detector `{key}` is not registered"),
+            )
+        })?;
 
         self.detect(&identity, context, observations)
     }
@@ -1087,30 +1063,17 @@ mod tests {
     use core::num::NonZeroU64;
 
     use crate::quantum::resilience::detection::detector::{
-        DetectionClassification,
-        DetectionConfidence,
-        DetectionInput,
-        DetectionMetadata,
-        DetectionSignal,
-        ObservationFreshness,
-        ObservationPayload,
-        ObservationSource,
-        ObservationTrust,
-        ObservationId,
-        DetectionSequence,
-        Detector,
+        DetectionClassification, DetectionConfidence, DetectionInput, DetectionMetadata,
+        DetectionSequence, DetectionSignal, Detector, ObservationFreshness, ObservationId,
+        ObservationPayload, ObservationSource, ObservationTrust,
     };
 
     fn sequence(value: u64) -> DetectionSequence {
-        DetectionSequence::new(
-            NonZeroU64::new(value).expect("test sequence must be non-zero"),
-        )
+        DetectionSequence::new(NonZeroU64::new(value).expect("test sequence must be non-zero"))
     }
 
     fn observation_id(value: u64) -> ObservationId {
-        ObservationId::new(
-            NonZeroU64::new(value).expect("test observation ID must be non-zero"),
-        )
+        ObservationId::new(NonZeroU64::new(value).expect("test observation ID must be non-zero"))
     }
 
     fn signal_id(value: u64) -> crate::quantum::resilience::detection::detector::SignalId {
@@ -1163,14 +1126,12 @@ mod tests {
             let mut examined = 0_u64;
 
             for _ in input.observations() {
-                examined = examined
-                    .checked_add(1)
-                    .ok_or_else(|| {
-                        ResilienceError::new(
-                            ResilienceErrorCode::ArithmeticOverflow,
-                            "test detector observation counter overflowed",
-                        )
-                    })?;
+                examined = examined.checked_add(1).ok_or_else(|| {
+                    ResilienceError::new(
+                        ResilienceErrorCode::ArithmeticOverflow,
+                        "test detector observation counter overflowed",
+                    )
+                })?;
             }
 
             let signal = DetectionSignal::new(
@@ -1183,11 +1144,7 @@ mod tests {
             );
 
             Ok(DetectionOutput::new(
-                DetectionMetadata::new(
-                    self.identity.clone(),
-                    context.sequence(),
-                    examined,
-                ),
+                DetectionMetadata::new(self.identity.clone(), context.sequence(), examined),
                 vec![signal],
             ))
         }
@@ -1292,33 +1249,27 @@ mod tests {
     fn exact_identity_can_be_found() {
         let mut registry = DetectorRegistry::new();
 
-        let identity =
-            DetectorIdentity::new("test", "1.0.0").expect("identity should be valid");
+        let identity = DetectorIdentity::new("test", "1.0.0").expect("identity should be valid");
 
         registry
             .register(Box::new(TestDetector::new("test", "1.0.0")))
             .expect("registration should succeed");
 
-        assert!(
-            registry
-                .contains(&identity)
-                .expect("contains should succeed")
-        );
+        assert!(registry
+            .contains(&identity)
+            .expect("contains should succeed"));
 
-        assert!(
-            registry
-                .get(&identity)
-                .expect("get should succeed")
-                .is_some()
-        );
+        assert!(registry
+            .get(&identity)
+            .expect("get should succeed")
+            .is_some());
     }
 
     #[test]
     fn missing_detector_returns_component_unavailable() {
         let mut registry = DetectorRegistry::new();
 
-        let identity =
-            DetectorIdentity::new("missing", "1.0.0").expect("identity should be valid");
+        let identity = DetectorIdentity::new("missing", "1.0.0").expect("identity should be valid");
 
         let context = DetectionContext::new(sequence(1), false, false);
 
@@ -1326,10 +1277,7 @@ mod tests {
 
         let error = result.expect_err("missing detector must fail");
 
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::ComponentUnavailable
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::ComponentUnavailable);
     }
 
     #[test]
@@ -1353,11 +1301,7 @@ mod tests {
                 let context = input.context();
 
                 Ok(DetectionOutput::new(
-                    DetectionMetadata::new(
-                        self.identity.clone(),
-                        context.sequence(),
-                        0,
-                    ),
+                    DetectionMetadata::new(self.identity.clone(), context.sequence(), 0),
                     Vec::new(),
                 ))
             }
@@ -1370,8 +1314,7 @@ mod tests {
         let mut registry = DetectorRegistry::new();
 
         let identity =
-            DetectorIdentity::new("unavailable", "1.0.0")
-                .expect("identity should be valid");
+            DetectorIdentity::new("unavailable", "1.0.0").expect("identity should be valid");
 
         registry
             .register(Box::new(UnavailableDetector {
@@ -1385,18 +1328,14 @@ mod tests {
             .detect(&identity, &context, &[])
             .expect_err("unavailable detector must fail");
 
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::ComponentUnavailable
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::ComponentUnavailable);
     }
 
     #[test]
     fn detector_execution_is_supported() {
         let mut registry = DetectorRegistry::new();
 
-        let identity =
-            DetectorIdentity::new("test", "1.0.0").expect("identity should be valid");
+        let identity = DetectorIdentity::new("test", "1.0.0").expect("identity should be valid");
 
         registry
             .register(Box::new(TestDetector::new("test", "1.0.0")))
@@ -1467,18 +1406,13 @@ mod tests {
     fn reset_does_not_remove_detector() {
         let mut registry = DetectorRegistry::new();
 
-        let identity =
-            DetectorIdentity::new("test", "1.0.0").expect("identity should be valid");
+        let identity = DetectorIdentity::new("test", "1.0.0").expect("identity should be valid");
 
         registry
             .register(Box::new(TestDetector::new("test", "1.0.0")))
             .expect("registration should succeed");
 
-        assert!(
-            registry
-                .reset(&identity)
-                .expect("reset should succeed")
-        );
+        assert!(registry.reset(&identity).expect("reset should succeed"));
 
         assert_eq!(registry.len(), 1);
     }
@@ -1487,11 +1421,9 @@ mod tests {
     fn unregister_removes_only_exact_identity() {
         let mut registry = DetectorRegistry::new();
 
-        let first =
-            DetectorIdentity::new("test", "1.0.0").expect("identity should be valid");
+        let first = DetectorIdentity::new("test", "1.0.0").expect("identity should be valid");
 
-        let second =
-            DetectorIdentity::new("test", "2.0.0").expect("identity should be valid");
+        let second = DetectorIdentity::new("test", "2.0.0").expect("identity should be valid");
 
         registry
             .register(Box::new(TestDetector::new("test", "1.0.0")))
@@ -1508,25 +1440,16 @@ mod tests {
             DetectorUnregistrationResult::Removed
         );
 
-        assert!(
-            !registry
-                .contains(&first)
-                .expect("contains should succeed")
-        );
+        assert!(!registry.contains(&first).expect("contains should succeed"));
 
-        assert!(
-            registry
-                .contains(&second)
-                .expect("contains should succeed")
-        );
+        assert!(registry.contains(&second).expect("contains should succeed"));
     }
 
     #[test]
     fn register_or_replace_is_explicit() {
         let mut registry = DetectorRegistry::new();
 
-        let identity =
-            DetectorIdentity::new("test", "1.0.0").expect("identity should be valid");
+        let identity = DetectorIdentity::new("test", "1.0.0").expect("identity should be valid");
 
         let previous = registry
             .register_or_replace(Box::new(TestDetector::new("test", "1.0.0")))
@@ -1540,11 +1463,9 @@ mod tests {
 
         assert!(previous.is_some());
 
-        assert!(
-            registry
-                .contains(&identity)
-                .expect("contains should succeed")
-        );
+        assert!(registry
+            .contains(&identity)
+            .expect("contains should succeed"));
         assert_eq!(registry.len(), 1);
     }
 
@@ -1569,10 +1490,8 @@ mod tests {
             .register(Box::new(TestDetector::new("test", "1.0.0")))
             .expect("registration should succeed");
 
-        assert!(
-            registry
-                .all_available()
-                .expect("availability check should succeed")
-        );
+        assert!(registry
+            .all_available()
+            .expect("availability check should succeed"));
     }
 }

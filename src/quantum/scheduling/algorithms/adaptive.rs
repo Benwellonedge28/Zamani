@@ -236,10 +236,7 @@
 use std::fmt;
 
 use crate::quantum::scheduling::context::SchedulingContext;
-use crate::quantum::scheduling::planners::planner::{
-    PlannerId,
-    SchedulingPlanner,
-};
+use crate::quantum::scheduling::planners::planner::{PlannerId, SchedulingPlanner};
 use crate::quantum::scheduling::result::SchedulingResult;
 
 // ============================================================================
@@ -316,25 +313,17 @@ impl fmt::Display for SelectionReason {
         match self {
             Self::Explicit => formatter.write_str("explicit strategy selection"),
 
-            Self::StaticDependencyWorkload => {
-                formatter.write_str("static dependency workload")
-            }
+            Self::StaticDependencyWorkload => formatter.write_str("static dependency workload"),
 
-            Self::ResourcePressure => {
-                formatter.write_str("resource pressure")
-            }
+            Self::ResourcePressure => formatter.write_str("resource pressure"),
 
-            Self::DynamicExecution => {
-                formatter.write_str("dynamic execution requirements")
-            }
+            Self::DynamicExecution => formatter.write_str("dynamic execution requirements"),
 
             Self::CriticalPathStructure => {
                 formatter.write_str("critical-path dependency structure")
             }
 
-            Self::GeneralPurposeFallback => {
-                formatter.write_str("general-purpose fallback")
-            }
+            Self::GeneralPurposeFallback => formatter.write_str("general-purpose fallback"),
         }
     }
 }
@@ -358,14 +347,8 @@ pub struct AdaptiveSelection {
 
 impl AdaptiveSelection {
     /// Creates a selection.
-    pub fn new(
-        planner: PlannerId,
-        reason: SelectionReason,
-    ) -> Self {
-        Self {
-            planner,
-            reason,
-        }
+    pub fn new(planner: PlannerId, reason: SelectionReason) -> Self {
+        Self { planner, reason }
     }
 
     /// Returns the selected planner identifier.
@@ -412,10 +395,7 @@ pub enum AdaptiveSchedulingError {
 }
 
 impl fmt::Display for AdaptiveSchedulingError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoCompatiblePlanner { strategy } => {
                 write!(
@@ -431,10 +411,7 @@ impl fmt::Display for AdaptiveSchedulingError {
                 )
             }
 
-            Self::PlannerFailed {
-                planner,
-                message,
-            } => {
+            Self::PlannerFailed { planner, message } => {
                 write!(
                     formatter,
                     "scheduling planner `{planner}` failed: {message}"
@@ -447,8 +424,7 @@ impl fmt::Display for AdaptiveSchedulingError {
 impl std::error::Error for AdaptiveSchedulingError {}
 
 /// Result type for adaptive scheduling.
-pub type AdaptiveSchedulingResult<T> =
-    Result<T, AdaptiveSchedulingError>;
+pub type AdaptiveSchedulingResult<T> = Result<T, AdaptiveSchedulingError>;
 
 // ============================================================================
 // Planner provider
@@ -488,11 +464,7 @@ pub trait AdaptivePlannerProvider {
 /// without global mutable state.
 pub struct PlannerSet {
     planners: Vec<
-        Box<
-            dyn SchedulingPlanner<
-                Error = crate::quantum::scheduling::errors::SchedulingError,
-            >,
-        >,
+        Box<dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>>,
     >,
 }
 
@@ -509,11 +481,7 @@ impl PlannerSet {
     #[must_use]
     pub fn from_planners(
         planners: Vec<
-            Box<
-                dyn SchedulingPlanner<
-                    Error = crate::quantum::scheduling::errors::SchedulingError,
-                >,
-            >,
+            Box<dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>>,
         >,
     ) -> Self {
         Self { planners }
@@ -525,9 +493,7 @@ impl PlannerSet {
     pub fn push(
         &mut self,
         planner: Box<
-            dyn SchedulingPlanner<
-                Error = crate::quantum::scheduling::errors::SchedulingError,
-            >,
+            dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>,
         >,
     ) {
         self.planners.push(planner);
@@ -555,11 +521,8 @@ impl Default for PlannerSet {
 impl AdaptivePlannerProvider for PlannerSet {
     fn planners(
         &self,
-    ) -> &[Box<
-        dyn SchedulingPlanner<
-            Error = crate::quantum::scheduling::errors::SchedulingError,
-        >,
-    >] {
+    ) -> &[Box<dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>>]
+    {
         &self.planners
     }
 }
@@ -600,14 +563,8 @@ where
 
     /// Creates an adaptive scheduler with an explicit strategy.
     #[must_use]
-    pub const fn with_strategy(
-        provider: P,
-        strategy: AdaptiveStrategy,
-    ) -> Self {
-        Self {
-            provider,
-            strategy,
-        }
+    pub const fn with_strategy(provider: P, strategy: AdaptiveStrategy) -> Self {
+        Self { provider, strategy }
     }
 
     /// Returns the configured strategy.
@@ -633,17 +590,13 @@ where
         let planners = self.provider.planners();
 
         if planners.is_empty() {
-            return Err(
-                AdaptiveSchedulingError::NoCompatiblePlanner {
-                    strategy: self.strategy,
-                },
-            );
+            return Err(AdaptiveSchedulingError::NoCompatiblePlanner {
+                strategy: self.strategy,
+            });
         }
 
         match self.strategy {
-            AdaptiveStrategy::Automatic => {
-                self.select_automatic(context, planners)
-            }
+            AdaptiveStrategy::Automatic => self.select_automatic(context, planners),
 
             AdaptiveStrategy::CriticalPath => self.select_named(
                 context,
@@ -689,34 +642,24 @@ where
             .find(|candidate| {
                 candidate
                     .metadata()
-                    .map(|metadata| {
-                        metadata.id() == selection.planner()
-                    })
-                    .unwrap_or_else(|| {
-                        candidate.name() == selection.planner().as_str()
-                    })
+                    .map(|metadata| metadata.id() == selection.planner())
+                    .unwrap_or_else(|| candidate.name() == selection.planner().as_str())
             })
-            .ok_or_else(|| {
-                AdaptiveSchedulingError::NoCompatiblePlanner {
-                    strategy: self.strategy,
-                }
+            .ok_or_else(|| AdaptiveSchedulingError::NoCompatiblePlanner {
+                strategy: self.strategy,
             })?;
 
         if !planner.supports(context) {
-            return Err(
-                AdaptiveSchedulingError::PlannerUnsupported {
-                    planner: selection.planner().clone(),
-                },
-            );
+            return Err(AdaptiveSchedulingError::PlannerUnsupported {
+                planner: selection.planner().clone(),
+            });
         }
 
         planner
             .plan(context)
-            .map_err(|error| {
-                AdaptiveSchedulingError::PlannerFailed {
-                    planner: selection.planner().clone(),
-                    message: error.to_string(),
-                }
+            .map_err(|error| AdaptiveSchedulingError::PlannerFailed {
+                planner: selection.planner().clone(),
+                message: error.to_string(),
             })
     }
 
@@ -724,19 +667,16 @@ where
         &self,
         context: &SchedulingContext,
         planners: &[Box<
-            dyn SchedulingPlanner<
-                Error = crate::quantum::scheduling::errors::SchedulingError,
-            >,
+            dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>,
         >],
         requested: &str,
         reason: SelectionReason,
     ) -> AdaptiveSchedulingResult<AdaptiveSelection> {
-        let requested_id = PlannerId::new(requested.to_owned())
-            .map_err(|_| {
-                AdaptiveSchedulingError::NoCompatiblePlanner {
-                    strategy: self.strategy,
-                }
-            })?;
+        let requested_id = PlannerId::new(requested.to_owned()).map_err(|_| {
+            AdaptiveSchedulingError::NoCompatiblePlanner {
+                strategy: self.strategy,
+            }
+        })?;
 
         let planner = planners.iter().find(|candidate| {
             candidate
@@ -748,35 +688,26 @@ where
         let planner = match planner {
             Some(planner) => planner,
             None => {
-                return Err(
-                    AdaptiveSchedulingError::NoCompatiblePlanner {
-                        strategy: self.strategy,
-                    },
-                );
+                return Err(AdaptiveSchedulingError::NoCompatiblePlanner {
+                    strategy: self.strategy,
+                });
             }
         };
 
         if !planner.supports(context) {
-            return Err(
-                AdaptiveSchedulingError::PlannerUnsupported {
-                    planner: requested_id,
-                },
-            );
+            return Err(AdaptiveSchedulingError::PlannerUnsupported {
+                planner: requested_id,
+            });
         }
 
-        Ok(AdaptiveSelection::new(
-            requested_id,
-            reason,
-        ))
+        Ok(AdaptiveSelection::new(requested_id, reason))
     }
 
     fn select_automatic(
         &self,
         context: &SchedulingContext,
         planners: &[Box<
-            dyn SchedulingPlanner<
-                Error = crate::quantum::scheduling::errors::SchedulingError,
-            >,
+            dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>,
         >],
     ) -> AdaptiveSchedulingResult<AdaptiveSelection> {
         /*
@@ -792,11 +723,7 @@ where
          * the scheduling planner registry.
          */
 
-        let mut best: Option<(
-            u8,
-            PlannerId,
-            SelectionReason,
-        )> = None;
+        let mut best: Option<(u8, PlannerId, SelectionReason)> = None;
 
         for planner in planners {
             if !planner.supports(context) {
@@ -808,17 +735,12 @@ where
                 None => continue,
             };
 
-            let id = match PlannerId::new(
-                metadata.id().as_str().to_owned(),
-            ) {
+            let id = match PlannerId::new(metadata.id().as_str().to_owned()) {
                 Ok(id) => id,
                 Err(_) => continue,
             };
 
-            let (rank, reason) = Self::score_planner(
-                metadata,
-                context,
-            );
+            let (rank, reason) = Self::score_planner(metadata, context);
 
             let candidate = (rank, id, reason);
 
@@ -826,11 +748,7 @@ where
                 None => true,
 
                 Some(current) => {
-                    candidate.0 > current.0
-                        || (
-                            candidate.0 == current.0
-                                && candidate.1 < current.1
-                        )
+                    candidate.0 > current.0 || (candidate.0 == current.0 && candidate.1 < current.1)
                 }
             };
 
@@ -853,12 +771,11 @@ where
 
                 let name = planner.name();
 
-                let id = PlannerId::new(name.to_owned())
-                    .map_err(|_| {
-                        AdaptiveSchedulingError::NoCompatiblePlanner {
-                            strategy: self.strategy,
-                        }
-                    })?;
+                let id = PlannerId::new(name.to_owned()).map_err(|_| {
+                    AdaptiveSchedulingError::NoCompatiblePlanner {
+                        strategy: self.strategy,
+                    }
+                })?;
 
                 return Ok(AdaptiveSelection::new(
                     id,
@@ -867,16 +784,12 @@ where
             }
         }
 
-        let (_, planner, reason) = best.ok_or_else(|| {
-            AdaptiveSchedulingError::NoCompatiblePlanner {
+        let (_, planner, reason) =
+            best.ok_or_else(|| AdaptiveSchedulingError::NoCompatiblePlanner {
                 strategy: self.strategy,
-            }
-        })?;
+            })?;
 
-        Ok(AdaptiveSelection::new(
-            planner,
-            reason,
-        ))
+        Ok(AdaptiveSelection::new(planner, reason))
     }
 
     fn score_planner(
@@ -903,21 +816,13 @@ where
                 (40, SelectionReason::DynamicExecution)
             }
 
-            "scheduling.resource_constrained" => {
-                (35, SelectionReason::ResourcePressure)
-            }
+            "scheduling.resource_constrained" => (35, SelectionReason::ResourcePressure),
 
-            "scheduling.list" => {
-                (30, SelectionReason::StaticDependencyWorkload)
-            }
+            "scheduling.list" => (30, SelectionReason::StaticDependencyWorkload),
 
-            "scheduling.critical_path" => {
-                (25, SelectionReason::CriticalPathStructure)
-            }
+            "scheduling.critical_path" => (25, SelectionReason::CriticalPathStructure),
 
-            _ => {
-                (10, SelectionReason::GeneralPurposeFallback)
-            }
+            _ => (10, SelectionReason::GeneralPurposeFallback),
         }
     }
 }
@@ -928,9 +833,7 @@ where
 
 /// Creates an automatic adaptive scheduler.
 #[must_use]
-pub const fn adaptive_scheduler<P>(
-    provider: P,
-) -> AdaptiveScheduler<P>
+pub const fn adaptive_scheduler<P>(provider: P) -> AdaptiveScheduler<P>
 where
     P: AdaptivePlannerProvider,
 {
@@ -947,10 +850,7 @@ mod tests {
 
     #[test]
     fn strategy_defaults_to_automatic() {
-        assert_eq!(
-            AdaptiveStrategy::default(),
-            AdaptiveStrategy::Automatic
-        );
+        assert_eq!(AdaptiveStrategy::default(), AdaptiveStrategy::Automatic);
     }
 
     #[test]

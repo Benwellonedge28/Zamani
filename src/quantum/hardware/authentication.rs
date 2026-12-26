@@ -472,8 +472,7 @@ impl AuthenticationRequirement {
 
         if self.required && self.anonymous_allowed {
             return Err(AuthenticationError::InvalidRequirement(
-                "required authentication cannot simultaneously allow anonymous access"
-                    .to_owned(),
+                "required authentication cannot simultaneously allow anonymous access".to_owned(),
             ));
         }
 
@@ -482,12 +481,7 @@ impl AuthenticationRequirement {
         }
 
         if let Some(scheme) = &self.scheme {
-            validate_text_field(
-                "scheme",
-                scheme,
-                MAX_SCHEME_NAME_LENGTH,
-                false,
-            )?;
+            validate_text_field("scheme", scheme, MAX_SCHEME_NAME_LENGTH, false)?;
         }
 
         Ok(())
@@ -785,8 +779,7 @@ impl CredentialMaterial {
                 Ok(())
             }
 
-            Self::SshKey(reference)
-            | Self::HardwareSecurityModule(reference) => {
+            Self::SshKey(reference) | Self::HardwareSecurityModule(reference) => {
                 if reference.as_str().is_empty() {
                     Err(AuthenticationError::EmptyCredential)
                 } else {
@@ -841,11 +834,7 @@ impl AuthenticationContext {
     ) -> Result<Self, AuthenticationError> {
         let provider_id = provider_id.into();
 
-        validate_identifier(
-            "provider_id",
-            &provider_id,
-            MAX_PROVIDER_ID_LENGTH,
-        )?;
+        validate_identifier("provider_id", &provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
         requirement.validate()?;
 
@@ -865,21 +854,14 @@ impl AuthenticationContext {
     ) -> Result<Self, AuthenticationError> {
         let backend_id = backend_id.into();
 
-        validate_identifier(
-            "backend_id",
-            &backend_id,
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        validate_identifier("backend_id", &backend_id, MAX_BACKEND_ID_LENGTH)?;
 
         self.backend_id = Some(backend_id);
         Ok(self)
     }
 
     /// Associates an opaque credential reference.
-    pub fn with_credential_reference(
-        mut self,
-        reference: CredentialReference,
-    ) -> Self {
+    pub fn with_credential_reference(mut self, reference: CredentialReference) -> Self {
         self.credential_reference = Some(reference);
         self
     }
@@ -890,28 +872,16 @@ impl AuthenticationContext {
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, AuthenticationError> {
-        insert_safe_metadata(
-            &mut self.metadata,
-            key.into(),
-            value.into(),
-        )?;
+        insert_safe_metadata(&mut self.metadata, key.into(), value.into())?;
         Ok(self)
     }
 
     /// Validates the context.
     pub fn validate(&self) -> Result<(), AuthenticationError> {
-        validate_identifier(
-            "provider_id",
-            &self.provider_id,
-            MAX_PROVIDER_ID_LENGTH,
-        )?;
+        validate_identifier("provider_id", &self.provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
         if let Some(backend_id) = &self.backend_id {
-            validate_identifier(
-                "backend_id",
-                backend_id,
-                MAX_BACKEND_ID_LENGTH,
-            )?;
+            validate_identifier("backend_id", backend_id, MAX_BACKEND_ID_LENGTH)?;
         }
 
         self.requirement.validate()?;
@@ -1026,11 +996,7 @@ impl AuthenticationRequest {
     ) -> Result<Self, AuthenticationError> {
         let request_id = request_id.into();
 
-        validate_identifier(
-            "request_id",
-            &request_id,
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        validate_identifier("request_id", &request_id, MAX_BACKEND_ID_LENGTH)?;
 
         context.validate()?;
         credential.validate()?;
@@ -1062,11 +1028,7 @@ impl AuthenticationRequest {
         self.credential.validate()?;
         self.policy.validate()?;
 
-        validate_identifier(
-            "request_id",
-            &self.request_id,
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        validate_identifier("request_id", &self.request_id, MAX_BACKEND_ID_LENGTH)?;
 
         let method = self.credential.method();
 
@@ -1077,15 +1039,12 @@ impl AuthenticationRequest {
             });
         }
 
-        if method == AuthenticationMethod::Anonymous
-            && !self.context.requirement.anonymous_allowed
+        if method == AuthenticationMethod::Anonymous && !self.context.requirement.anonymous_allowed
         {
             return Err(AuthenticationError::AnonymousNotAllowed);
         }
 
-        if method == AuthenticationMethod::Custom
-            && !self.policy.allow_custom_methods
-        {
+        if method == AuthenticationMethod::Custom && !self.policy.allow_custom_methods {
             return Err(AuthenticationError::CustomMethodDisabled);
         }
 
@@ -1148,18 +1107,10 @@ impl AuthenticatedSession {
     ) -> Result<Self, AuthenticationError> {
         let provider_id = provider_id.into();
 
-        validate_identifier(
-            "provider_id",
-            &provider_id,
-            MAX_PROVIDER_ID_LENGTH,
-        )?;
+        validate_identifier("provider_id", &provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
         if let Some(backend_id) = &backend_id {
-            validate_identifier(
-                "backend_id",
-                backend_id,
-                MAX_BACKEND_ID_LENGTH,
-            )?;
+            validate_identifier("backend_id", backend_id, MAX_BACKEND_ID_LENGTH)?;
         }
 
         validate_fingerprint(&fingerprint)?;
@@ -1189,11 +1140,7 @@ impl AuthenticatedSession {
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, AuthenticationError> {
-        insert_safe_metadata(
-            &mut self.metadata,
-            key.into(),
-            value.into(),
-        )?;
+        insert_safe_metadata(&mut self.metadata, key.into(), value.into())?;
         Ok(self)
     }
 
@@ -1212,18 +1159,10 @@ impl AuthenticatedSession {
             ));
         }
 
-        validate_identifier(
-            "provider_id",
-            &self.provider_id,
-            MAX_PROVIDER_ID_LENGTH,
-        )?;
+        validate_identifier("provider_id", &self.provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
         if let Some(backend_id) = &self.backend_id {
-            validate_identifier(
-                "backend_id",
-                backend_id,
-                MAX_BACKEND_ID_LENGTH,
-            )?;
+            validate_identifier("backend_id", backend_id, MAX_BACKEND_ID_LENGTH)?;
         }
 
         validate_fingerprint(&self.fingerprint)?;
@@ -1298,9 +1237,7 @@ pub trait AuthenticationProvider: Send + Sync {
     fn provider_id(&self) -> &str;
 
     /// Returns supported authentication requirements.
-    fn authentication_requirement(
-        &self,
-    ) -> Result<AuthenticationRequirement, AuthenticationError>;
+    fn authentication_requirement(&self) -> Result<AuthenticationRequirement, AuthenticationError>;
 
     /// Authenticates using transient credential material.
     fn authenticate(
@@ -1318,18 +1255,12 @@ pub trait AuthenticationProvider: Send + Sync {
     }
 
     /// Revokes a session when the provider supports explicit revocation.
-    fn revoke(
-        &self,
-        _session: &AuthenticatedSession,
-    ) -> Result<(), AuthenticationError> {
+    fn revoke(&self, _session: &AuthenticatedSession) -> Result<(), AuthenticationError> {
         Err(AuthenticationError::RevocationUnsupported)
     }
 
     /// Performs a provider-neutral authentication health check.
-    fn check(
-        &self,
-        session: &AuthenticatedSession,
-    ) -> Result<(), AuthenticationError> {
+    fn check(&self, session: &AuthenticatedSession) -> Result<(), AuthenticationError> {
         session.validate()
     }
 }
@@ -1362,11 +1293,7 @@ impl AuthenticationManager {
     ) -> Result<(), AuthenticationError> {
         let provider_id = provider.provider_id();
 
-        validate_identifier(
-            "provider_id",
-            provider_id,
-            MAX_PROVIDER_ID_LENGTH,
-        )?;
+        validate_identifier("provider_id", provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
         if self.providers.contains_key(provider_id) {
             return Err(AuthenticationError::ProviderAlreadyRegistered(
@@ -1377,17 +1304,13 @@ impl AuthenticationManager {
         let requirement = provider.authentication_requirement()?;
         requirement.validate()?;
 
-        self.providers
-            .insert(provider_id.to_owned(), provider);
+        self.providers.insert(provider_id.to_owned(), provider);
 
         Ok(())
     }
 
     /// Removes a provider.
-    pub fn unregister(
-        &mut self,
-        provider_id: &str,
-    ) -> Result<(), AuthenticationError> {
+    pub fn unregister(&mut self, provider_id: &str) -> Result<(), AuthenticationError> {
         if self.providers.remove(provider_id).is_none() {
             return Err(AuthenticationError::ProviderNotRegistered(
                 provider_id.to_owned(),
@@ -1404,11 +1327,7 @@ impl AuthenticationManager {
     ) -> Result<&Arc<dyn AuthenticationProvider>, AuthenticationError> {
         self.providers
             .get(provider_id)
-            .ok_or_else(|| {
-                AuthenticationError::ProviderNotRegistered(
-                    provider_id.to_owned(),
-                )
-            })
+            .ok_or_else(|| AuthenticationError::ProviderNotRegistered(provider_id.to_owned()))
     }
 
     /// Authenticates through a registered provider.
@@ -1461,10 +1380,7 @@ impl AuthenticationManager {
     }
 
     /// Revokes a session.
-    pub fn revoke(
-        &self,
-        session: &AuthenticatedSession,
-    ) -> Result<(), AuthenticationError> {
+    pub fn revoke(&self, session: &AuthenticatedSession) -> Result<(), AuthenticationError> {
         session.validate()?;
 
         let provider = self.provider(&session.provider_id)?;
@@ -1472,10 +1388,7 @@ impl AuthenticationManager {
     }
 
     /// Performs an authentication health check.
-    pub fn check(
-        &self,
-        session: &AuthenticatedSession,
-    ) -> Result<(), AuthenticationError> {
+    pub fn check(&self, session: &AuthenticatedSession) -> Result<(), AuthenticationError> {
         session.validate()?;
 
         let provider = self.provider(&session.provider_id)?;
@@ -1514,18 +1427,10 @@ pub fn authentication_fingerprint(
     method: AuthenticationMethod,
     credential_reference: Option<&CredentialReference>,
 ) -> Result<String, AuthenticationError> {
-    validate_identifier(
-        "provider_id",
-        provider_id,
-        MAX_PROVIDER_ID_LENGTH,
-    )?;
+    validate_identifier("provider_id", provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
     if let Some(backend_id) = backend_id {
-        validate_identifier(
-            "backend_id",
-            backend_id,
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        validate_identifier("backend_id", backend_id, MAX_BACKEND_ID_LENGTH)?;
     }
 
     let mut hasher = Sha256::new();
@@ -1834,23 +1739,15 @@ impl AuthenticationError {
                 redact_identifier(provider_id)
             ),
 
-            Self::AnonymousNotAllowed => {
-                "anonymous authentication is not allowed".to_owned()
-            }
+            Self::AnonymousNotAllowed => "anonymous authentication is not allowed".to_owned(),
 
-            Self::CustomMethodDisabled => {
-                "custom authentication methods are disabled".to_owned()
-            }
+            Self::CustomMethodDisabled => "custom authentication methods are disabled".to_owned(),
 
             Self::EmptyCredential => "credential is empty".to_owned(),
 
-            Self::InsecureCredentialReference => {
-                "credential reference is unsafe".to_owned()
-            }
+            Self::InsecureCredentialReference => "credential reference is unsafe".to_owned(),
 
-            Self::CredentialNotFound => {
-                "credential could not be resolved".to_owned()
-            }
+            Self::CredentialNotFound => "credential could not be resolved".to_owned(),
 
             Self::CredentialExpired => "credential has expired".to_owned(),
 
@@ -1871,25 +1768,15 @@ impl AuthenticationError {
                 "provider does not support authentication revocation".to_owned()
             }
 
-            Self::AuthenticationRejected => {
-                "provider rejected authentication".to_owned()
-            }
+            Self::AuthenticationRejected => "provider rejected authentication".to_owned(),
 
-            Self::AuthorizationDenied => {
-                "provider denied authorization".to_owned()
-            }
+            Self::AuthorizationDenied => "provider denied authorization".to_owned(),
 
-            Self::ReauthenticationRequired => {
-                "provider requires re-authentication".to_owned()
-            }
+            Self::ReauthenticationRequired => "provider requires re-authentication".to_owned(),
 
-            Self::RateLimited => {
-                "authentication request was rate limited".to_owned()
-            }
+            Self::RateLimited => "authentication request was rate limited".to_owned(),
 
-            Self::ServiceUnavailable => {
-                "authentication service is unavailable".to_owned()
-            }
+            Self::ServiceUnavailable => "authentication service is unavailable".to_owned(),
 
             Self::ProviderMismatch { expected, actual } => format!(
                 "authentication provider mismatch: expected `{}`, received `{}`",
@@ -1907,13 +1794,11 @@ impl AuthenticationError {
                 redact_identifier(provider)
             ),
 
-            Self::PolicyLimitExceeded { field, limit } => format!(
-                "authentication policy field `{field}` exceeds limit {limit}"
-            ),
-
-            Self::InvalidFingerprint => {
-                "authentication fingerprint is invalid".to_owned()
+            Self::PolicyLimitExceeded { field, limit } => {
+                format!("authentication policy field `{field}` exceeds limit {limit}")
             }
+
+            Self::InvalidFingerprint => "authentication fingerprint is invalid".to_owned(),
 
             Self::Timeout => "authentication operation timed out".to_owned(),
 
@@ -1973,33 +1858,28 @@ fn validate_text_field(
     allow_empty: bool,
 ) -> Result<(), AuthenticationError> {
     if !allow_empty && value.is_empty() {
-        return Err(AuthenticationError::InvalidMetadata(
-            format!("{field} must not be empty"),
-        ));
+        return Err(AuthenticationError::InvalidMetadata(format!(
+            "{field} must not be empty"
+        )));
     }
 
     if value.len() > maximum_length {
-        return Err(AuthenticationError::InvalidMetadata(
-            format!("{field} exceeds maximum length of {maximum_length}"),
-        ));
+        return Err(AuthenticationError::InvalidMetadata(format!(
+            "{field} exceeds maximum length of {maximum_length}"
+        )));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(AuthenticationError::InvalidMetadata(
-            format!("{field} contains control characters"),
-        ));
+        return Err(AuthenticationError::InvalidMetadata(format!(
+            "{field} contains control characters"
+        )));
     }
 
     Ok(())
 }
 
 fn validate_scope(scope: String) -> Result<String, AuthenticationError> {
-    validate_text_field(
-        "scope",
-        &scope,
-        MAX_SCOPE_LENGTH,
-        false,
-    )?;
+    validate_text_field("scope", &scope, MAX_SCOPE_LENGTH, false)?;
 
     if scope.chars().any(char::is_whitespace) {
         return Err(AuthenticationError::InvalidRequirement(
@@ -2010,26 +1890,19 @@ fn validate_scope(scope: String) -> Result<String, AuthenticationError> {
     Ok(scope)
 }
 
-fn validate_fingerprint(
-    fingerprint: &str,
-) -> Result<(), AuthenticationError> {
+fn validate_fingerprint(fingerprint: &str) -> Result<(), AuthenticationError> {
     if fingerprint.len() != AUTHENTICATION_FINGERPRINT_LENGTH {
         return Err(AuthenticationError::InvalidFingerprint);
     }
 
-    if !fingerprint
-        .bytes()
-        .all(|byte| byte.is_ascii_hexdigit())
-    {
+    if !fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(AuthenticationError::InvalidFingerprint);
     }
 
     Ok(())
 }
 
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> Result<(), AuthenticationError> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> Result<(), AuthenticationError> {
     if metadata.len() > MAX_METADATA_ENTRIES {
         return Err(AuthenticationError::PolicyLimitExceeded {
             field: "metadata",
@@ -2038,29 +1911,15 @@ fn validate_metadata(
     }
 
     for (key, value) in metadata {
-        validate_text_field(
-            "metadata key",
-            key,
-            MAX_METADATA_KEY_LENGTH,
-            false,
-        )?;
+        validate_text_field("metadata key", key, MAX_METADATA_KEY_LENGTH, false)?;
 
-        validate_text_field(
-            "metadata value",
-            value,
-            MAX_METADATA_VALUE_LENGTH,
-            true,
-        )?;
+        validate_text_field("metadata value", value, MAX_METADATA_VALUE_LENGTH, true)?;
 
-        if is_sensitive_metadata_key(key)
-            || contains_secret_like_value(value)
-        {
-            return Err(AuthenticationError::InvalidMetadata(
-                format!(
-                    "metadata field `{}` appears to contain sensitive authentication material",
-                    redact_identifier(key)
-                ),
-            ));
+        if is_sensitive_metadata_key(key) || contains_secret_like_value(value) {
+            return Err(AuthenticationError::InvalidMetadata(format!(
+                "metadata field `{}` appears to contain sensitive authentication material",
+                redact_identifier(key)
+            )));
         }
     }
 
@@ -2072,9 +1931,7 @@ fn insert_safe_metadata(
     key: String,
     value: String,
 ) -> Result<(), AuthenticationError> {
-    if metadata.len() >= MAX_METADATA_ENTRIES
-        && !metadata.contains_key(&key)
-    {
+    if metadata.len() >= MAX_METADATA_ENTRIES && !metadata.contains_key(&key) {
         return Err(AuthenticationError::PolicyLimitExceeded {
             field: "metadata",
             limit: MAX_METADATA_ENTRIES,
@@ -2082,12 +1939,7 @@ fn insert_safe_metadata(
     }
 
     validate_metadata_key(&key)?;
-    validate_text_field(
-        "metadata value",
-        &value,
-        MAX_METADATA_VALUE_LENGTH,
-        true,
-    )?;
+    validate_text_field("metadata value", &value, MAX_METADATA_VALUE_LENGTH, true)?;
 
     if contains_secret_like_value(&value) {
         return Err(AuthenticationError::InvalidMetadata(
@@ -2100,12 +1952,7 @@ fn insert_safe_metadata(
 }
 
 fn validate_metadata_key(key: &str) -> Result<(), AuthenticationError> {
-    validate_text_field(
-        "metadata key",
-        key,
-        MAX_METADATA_KEY_LENGTH,
-        false,
-    )?;
+    validate_text_field("metadata key", key, MAX_METADATA_KEY_LENGTH, false)?;
 
     if is_sensitive_metadata_key(key) {
         return Err(AuthenticationError::InvalidMetadata(
@@ -2206,18 +2053,10 @@ impl AuthenticationIdentity {
     ) -> Result<Self, AuthenticationError> {
         let provider_id = provider_id.into();
 
-        validate_identifier(
-            "provider_id",
-            &provider_id,
-            MAX_PROVIDER_ID_LENGTH,
-        )?;
+        validate_identifier("provider_id", &provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
         if let Some(backend_id) = &backend_id {
-            validate_identifier(
-                "backend_id",
-                backend_id,
-                MAX_BACKEND_ID_LENGTH,
-            )?;
+            validate_identifier("backend_id", backend_id, MAX_BACKEND_ID_LENGTH)?;
         }
 
         Ok(Self {
@@ -2301,34 +2140,18 @@ mod tests {
 
     #[test]
     fn authentication_method_identifiers_are_stable() {
-        assert_eq!(
-            AuthenticationMethod::Anonymous.as_str(),
-            "anonymous"
-        );
-        assert_eq!(
-            AuthenticationMethod::ApiKey.as_str(),
-            "api_key"
-        );
-        assert_eq!(
-            AuthenticationMethod::BearerToken.as_str(),
-            "bearer_token"
-        );
-        assert_eq!(
-            AuthenticationMethod::MutualTls.as_str(),
-            "mutual_tls"
-        );
+        assert_eq!(AuthenticationMethod::Anonymous.as_str(), "anonymous");
+        assert_eq!(AuthenticationMethod::ApiKey.as_str(), "api_key");
+        assert_eq!(AuthenticationMethod::BearerToken.as_str(), "bearer_token");
+        assert_eq!(AuthenticationMethod::MutualTls.as_str(), "mutual_tls");
     }
 
     #[test]
     fn sensitive_values_are_redacted() {
-        let value = SensitiveValue::new("super-secret-token")
-            .expect("secret should be accepted");
+        let value = SensitiveValue::new("super-secret-token").expect("secret should be accepted");
 
         assert_eq!(value.to_string(), "[REDACTED]");
-        assert_eq!(
-            format!("{value:?}"),
-            "SensitiveValue(REDACTED)"
-        );
+        assert_eq!(format!("{value:?}"), "SensitiveValue(REDACTED)");
         assert_eq!(value.expose(), "super-secret-token");
     }
 
@@ -2342,23 +2165,16 @@ mod tests {
 
     #[test]
     fn credential_references_are_opaque() {
-        let reference = CredentialReference::new(
-            "env://ZAMANI_QUANTUM_TOKEN",
-        )
-        .expect("reference should be valid");
+        let reference = CredentialReference::new("env://ZAMANI_QUANTUM_TOKEN")
+            .expect("reference should be valid");
 
-        assert_eq!(
-            reference.as_str(),
-            "env://ZAMANI_QUANTUM_TOKEN"
-        );
+        assert_eq!(reference.as_str(), "env://ZAMANI_QUANTUM_TOKEN");
     }
 
     #[test]
     fn credential_references_cannot_contain_secrets() {
         assert!(matches!(
-            CredentialReference::new(
-                "env://token=super-secret"
-            ),
+            CredentialReference::new("env://token=super-secret"),
             Err(AuthenticationError::InsecureCredentialReference)
         ));
     }
@@ -2374,16 +2190,11 @@ mod tests {
 
     #[test]
     fn required_authentication_rejects_anonymous() {
-        let requirement =
-            AuthenticationRequirement::required(
-                AuthenticationMethod::ApiKey,
-            );
+        let requirement = AuthenticationRequirement::required(AuthenticationMethod::ApiKey);
 
         assert!(requirement.validate().is_ok());
         assert!(!requirement.anonymous_allowed);
-        assert!(!requirement.accepts(
-            AuthenticationMethod::Anonymous
-        ));
+        assert!(!requirement.accepts(AuthenticationMethod::Anonymous));
     }
 
     #[test]
@@ -2405,38 +2216,26 @@ mod tests {
 
     #[test]
     fn scopes_are_normalized() {
-        let requirement =
-            AuthenticationRequirement::default()
-                .with_scope("quantum.execute")
-                .expect("scope should be valid");
+        let requirement = AuthenticationRequirement::default()
+            .with_scope("quantum.execute")
+            .expect("scope should be valid");
 
-        assert_eq!(
-            requirement.scopes,
-            vec!["quantum.execute".to_owned()]
-        );
+        assert_eq!(requirement.scopes, vec!["quantum.execute".to_owned()]);
     }
 
     #[test]
     fn scope_whitespace_is_rejected() {
-        let result =
-            AuthenticationRequirement::default()
-                .with_scope("quantum execute");
+        let result = AuthenticationRequirement::default().with_scope("quantum execute");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn sensitive_metadata_is_rejected() {
-        let context = AuthenticationContext::new(
-            "local",
-            AuthenticationRequirement::default(),
-        )
-        .expect("context should be valid");
+        let context = AuthenticationContext::new("local", AuthenticationRequirement::default())
+            .expect("context should be valid");
 
-        let result = context.with_metadata(
-            "access_token",
-            "secret",
-        );
+        let result = context.with_metadata("access_token", "secret");
 
         assert!(matches!(
             result,
@@ -2446,16 +2245,10 @@ mod tests {
 
     #[test]
     fn sensitive_metadata_values_are_rejected() {
-        let context = AuthenticationContext::new(
-            "local",
-            AuthenticationRequirement::default(),
-        )
-        .expect("context should be valid");
+        let context = AuthenticationContext::new("local", AuthenticationRequirement::default())
+            .expect("context should be valid");
 
-        let result = context.with_metadata(
-            "provider_status",
-            "Authorization: Bearer secret",
-        );
+        let result = context.with_metadata("provider_status", "Authorization: Bearer secret");
 
         assert!(matches!(
             result,
@@ -2482,10 +2275,7 @@ mod tests {
         .expect("fingerprint should succeed");
 
         assert_eq!(first, second);
-        assert_eq!(
-            first.len(),
-            AUTHENTICATION_FINGERPRINT_LENGTH
-        );
+        assert_eq!(first.len(), AUTHENTICATION_FINGERPRINT_LENGTH);
     }
 
     #[test]
@@ -2512,14 +2302,10 @@ mod tests {
     #[test]
     fn credential_material_reports_method() {
         let credential = CredentialMaterial::ApiKey(
-            SensitiveValue::new("secret")
-                .expect("secret should be valid"),
+            SensitiveValue::new("secret").expect("secret should be valid"),
         );
 
-        assert_eq!(
-            credential.method(),
-            AuthenticationMethod::ApiKey
-        );
+        assert_eq!(credential.method(), AuthenticationMethod::ApiKey);
         assert!(credential.is_secret_bearing());
     }
 
@@ -2527,10 +2313,7 @@ mod tests {
     fn anonymous_credential_is_not_secret_bearing() {
         let credential = CredentialMaterial::Anonymous;
 
-        assert_eq!(
-            credential.method(),
-            AuthenticationMethod::Anonymous
-        );
+        assert_eq!(credential.method(), AuthenticationMethod::Anonymous);
         assert!(!credential.is_secret_bearing());
         assert!(credential.validate().is_ok());
     }
@@ -2582,9 +2365,7 @@ mod tests {
 
     #[test]
     fn authentication_errors_do_not_leak_secrets() {
-        let error = AuthenticationError::InvalidCredential(
-            "password=super-secret".to_owned(),
-        );
+        let error = AuthenticationError::InvalidCredential("password=super-secret".to_owned());
 
         let rendered = error.to_string();
 
@@ -2596,9 +2377,7 @@ mod tests {
     #[test]
     fn redact_sensitive_text_is_conservative() {
         assert_eq!(
-            redact_sensitive_text(
-                "Authorization: Bearer very-secret-token"
-            ),
+            redact_sensitive_text("Authorization: Bearer very-secret-token"),
             "[REDACTED]"
         );
 
@@ -2610,13 +2389,9 @@ mod tests {
 
     #[test]
     fn authenticated_session_validates() {
-        let fingerprint = authentication_fingerprint(
-            "local",
-            None,
-            AuthenticationMethod::Anonymous,
-            None,
-        )
-        .expect("fingerprint should succeed");
+        let fingerprint =
+            authentication_fingerprint("local", None, AuthenticationMethod::Anonymous, None)
+                .expect("fingerprint should succeed");
 
         let session = AuthenticatedSession::new(
             "local",
@@ -2633,13 +2408,9 @@ mod tests {
 
     #[test]
     fn refresh_state_is_not_usable() {
-        let fingerprint = authentication_fingerprint(
-            "local",
-            None,
-            AuthenticationMethod::Anonymous,
-            None,
-        )
-        .expect("fingerprint should succeed");
+        let fingerprint =
+            authentication_fingerprint("local", None, AuthenticationMethod::Anonymous, None)
+                .expect("fingerprint should succeed");
 
         let session = AuthenticatedSession::new(
             "local",
@@ -2663,36 +2434,24 @@ mod tests {
             .register(Arc::new(AnonymousProvider))
             .expect("provider should register");
 
-        let context = AuthenticationContext::new(
-            "local",
-            AuthenticationRequirement::default(),
-        )
-        .expect("context should be valid");
+        let context = AuthenticationContext::new("local", AuthenticationRequirement::default())
+            .expect("context should be valid");
 
-        let request = AuthenticationRequest::new(
-            context,
-            CredentialMaterial::Anonymous,
-            "request-1",
-        )
-        .expect("request should be valid")
-        .with_policy(AuthenticationPolicy {
-            allow_anonymous: true,
-            ..AuthenticationPolicy::default()
-        })
-        .expect("policy should be valid");
+        let request =
+            AuthenticationRequest::new(context, CredentialMaterial::Anonymous, "request-1")
+                .expect("request should be valid")
+                .with_policy(AuthenticationPolicy {
+                    allow_anonymous: true,
+                    ..AuthenticationPolicy::default()
+                })
+                .expect("policy should be valid");
 
         let session = manager
             .authenticate(&request)
             .expect("authentication should succeed");
 
-        assert_eq!(
-            session.provider_id,
-            "local"
-        );
-        assert_eq!(
-            session.method,
-            AuthenticationMethod::Anonymous
-        );
+        assert_eq!(session.provider_id, "local");
+        assert_eq!(session.method, AuthenticationMethod::Anonymous);
         assert!(session.is_usable());
     }
 
@@ -2704,8 +2463,7 @@ mod tests {
             .register(Arc::new(AnonymousProvider))
             .expect("first registration should succeed");
 
-        let result =
-            manager.register(Arc::new(AnonymousProvider));
+        let result = manager.register(Arc::new(AnonymousProvider));
 
         assert!(matches!(
             result,
@@ -2736,20 +2494,14 @@ mod tests {
 
             fn authentication_requirement(
                 &self,
-            ) -> Result<
-                AuthenticationRequirement,
-                AuthenticationError,
-            > {
+            ) -> Result<AuthenticationRequirement, AuthenticationError> {
                 Ok(AuthenticationRequirement::default())
             }
 
             fn authenticate(
                 &self,
                 _request: &AuthenticationRequest,
-            ) -> Result<
-                AuthenticatedSession,
-                AuthenticationError,
-            > {
+            ) -> Result<AuthenticatedSession, AuthenticationError> {
                 Err(AuthenticationError::AuthenticationRejected)
             }
         }
@@ -2766,46 +2518,26 @@ mod tests {
 
         assert_eq!(
             manager.provider_ids(),
-            vec![
-                "a-provider".to_owned(),
-                "z-provider".to_owned()
-            ]
+            vec!["a-provider".to_owned(), "z-provider".to_owned()]
         );
     }
 
     #[test]
     fn retryability_is_classified() {
-        assert!(
-            AuthenticationError::RateLimited.is_retryable()
-        );
+        assert!(AuthenticationError::RateLimited.is_retryable());
 
-        assert!(
-            AuthenticationError::ServiceUnavailable
-                .is_retryable()
-        );
+        assert!(AuthenticationError::ServiceUnavailable.is_retryable());
 
-        assert!(
-            !AuthenticationError::AuthenticationRejected
-                .is_retryable()
-        );
+        assert!(!AuthenticationError::AuthenticationRejected.is_retryable());
     }
 
     #[test]
     fn credential_refresh_is_classified() {
-        assert!(
-            AuthenticationError::TokenExpired
-                .requires_credential_refresh()
-        );
+        assert!(AuthenticationError::TokenExpired.requires_credential_refresh());
 
-        assert!(
-            AuthenticationError::CredentialExpired
-                .requires_credential_refresh()
-        );
+        assert!(AuthenticationError::CredentialExpired.requires_credential_refresh());
 
-        assert!(
-            !AuthenticationError::AuthenticationRejected
-                .requires_credential_refresh()
-        );
+        assert!(!AuthenticationError::AuthenticationRejected.requires_credential_refresh());
     }
 
     #[test]
@@ -2815,9 +2547,6 @@ mod tests {
             "zamani.quantum.hardware.authentication"
         );
 
-        assert_eq!(
-            AUTHENTICATION_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(AUTHENTICATION_SCHEMA_VERSION, 1);
     }
 }

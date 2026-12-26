@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -85,12 +84,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::ai::tensor::dtypes::AiTensorDType;
-use crate::ai::tensor::shapes::{
-    DimensionExpr,
-    ShapeAnalysis,
-    ShapeConstraint,
-    TensorShape,
-};
+use crate::ai::tensor::shapes::{DimensionExpr, ShapeAnalysis, ShapeConstraint, TensorShape};
 
 // ============================================================================
 // OPERATION IDENTITIES
@@ -212,11 +206,7 @@ pub struct TensorValueContract {
 }
 
 impl TensorValueContract {
-    pub fn new(
-        id: TensorValueId,
-        shape: TensorShape,
-        dtype: AiTensorDType,
-    ) -> Self {
+    pub fn new(id: TensorValueId, shape: TensorShape, dtype: AiTensorDType) -> Self {
         Self { id, shape, dtype }
     }
 
@@ -404,10 +394,7 @@ impl TensorOperation {
         self
     }
 
-    pub fn with_requirement(
-        mut self,
-        requirement: TensorCapabilityRequirement,
-    ) -> Self {
+    pub fn with_requirement(mut self, requirement: TensorCapabilityRequirement) -> Self {
         self.requirements.push(requirement);
         self
     }
@@ -454,27 +441,19 @@ impl TensorOperation {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TensorShapeValidation {
     Compatible,
-    Incompatible {
-        reason: String,
-    },
-    Unresolved {
-        constraints: Vec<ShapeConstraint>,
-    },
+    Incompatible { reason: String },
+    Unresolved { constraints: Vec<ShapeConstraint> },
 }
 
 /// Converts canonical shape analysis into an operation-level result.
 ///
 /// The canonical shape analyzer remains responsible for determining
 /// compatibility. This adapter preserves unresolved constraints.
-pub fn classify_shape_analysis(
-    analysis: ShapeAnalysis,
-) -> TensorShapeValidation {
+pub fn classify_shape_analysis(analysis: ShapeAnalysis) -> TensorShapeValidation {
     match analysis {
         ShapeAnalysis::Compatible => TensorShapeValidation::Compatible,
 
-        ShapeAnalysis::Incompatible { reason } => {
-            TensorShapeValidation::Incompatible { reason }
-        }
+        ShapeAnalysis::Incompatible { reason } => TensorShapeValidation::Incompatible { reason },
 
         ShapeAnalysis::Unresolved { constraints } => {
             TensorShapeValidation::Unresolved { constraints }
@@ -501,36 +480,32 @@ pub enum TensorOperationIssue {
 /// This does not validate operation-specific mathematics. A registered
 /// operation schema must validate its own arity, attributes, shape rules,
 /// dtype rules, effects, and capabilities.
-pub fn validate_operation_structure(
-    operation: &TensorOperation,
-) -> Vec<TensorOperationIssue> {
+pub fn validate_operation_structure(operation: &TensorOperation) -> Vec<TensorOperationIssue> {
     let mut issues = Vec::new();
     let mut input_ids = std::collections::BTreeSet::new();
     let mut output_ids = std::collections::BTreeSet::new();
 
     for input in operation.inputs() {
         if !input_ids.insert(input.id().clone()) {
-            issues.push(
-                TensorOperationIssue::DuplicateInputValue(input.id().clone()),
-            );
+            issues.push(TensorOperationIssue::DuplicateInputValue(
+                input.id().clone(),
+            ));
         }
     }
 
     for output in operation.outputs() {
         if !output_ids.insert(output.id().clone()) {
-            issues.push(
-                TensorOperationIssue::DuplicateOutputValue(output.id().clone()),
-            );
+            issues.push(TensorOperationIssue::DuplicateOutputValue(
+                output.id().clone(),
+            ));
         }
     }
 
     for input_id in &input_ids {
         if output_ids.contains(input_id) {
-            issues.push(
-                TensorOperationIssue::InputOutputIdentityCollision(
-                    input_id.clone(),
-                ),
-            );
+            issues.push(TensorOperationIssue::InputOutputIdentityCollision(
+                input_id.clone(),
+            ));
         }
     }
 
@@ -582,10 +557,7 @@ pub struct TensorOperationSchema {
 }
 
 impl TensorOperationSchema {
-    pub fn new(
-        id: TensorOperationId,
-        kind: TensorOperationKind,
-    ) -> Self {
+    pub fn new(id: TensorOperationId, kind: TensorOperationKind) -> Self {
         Self {
             id,
             kind,
@@ -599,10 +571,7 @@ impl TensorOperationSchema {
         self
     }
 
-    pub fn with_requirement(
-        mut self,
-        requirement: TensorCapabilityRequirement,
-    ) -> Self {
+    pub fn with_requirement(mut self, requirement: TensorCapabilityRequirement) -> Self {
         self.requirements.push(requirement);
         self
     }

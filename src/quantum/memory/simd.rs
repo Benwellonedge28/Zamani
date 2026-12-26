@@ -353,10 +353,9 @@ impl fmt::Display for SimdError {
                  {minimum}..={maximum}"
             ),
 
-            Self::LengthMismatch { left, right } => write!(
-                f,
-                "SIMD input length mismatch: left={left}, right={right}"
-            ),
+            Self::LengthMismatch { left, right } => {
+                write!(f, "SIMD input length mismatch: left={left}, right={right}")
+            }
 
             Self::TernaryLengthMismatch {
                 first,
@@ -377,22 +376,15 @@ impl fmt::Display for SimdError {
                  available={available}"
             ),
 
-            Self::InvalidRange { start, end, len } => write!(
-                f,
-                "invalid SIMD range {start}..{end} for length {len}"
-            ),
-
-            Self::ArithmeticOverflow => {
-                f.write_str("SIMD arithmetic overflow")
+            Self::InvalidRange { start, end, len } => {
+                write!(f, "invalid SIMD range {start}..{end} for length {len}")
             }
 
-            Self::NonFiniteResult => {
-                f.write_str("SIMD operation produced a non-finite result")
-            }
+            Self::ArithmeticOverflow => f.write_str("SIMD arithmetic overflow"),
 
-            Self::EmptyReduction => {
-                f.write_str("SIMD reduction cannot operate on an empty input")
-            }
+            Self::NonFiniteResult => f.write_str("SIMD operation produced a non-finite result"),
+
+            Self::EmptyReduction => f.write_str("SIMD reduction cannot operate on an empty input"),
 
             Self::UnsupportedOperation { operation } => {
                 write!(f, "unsupported SIMD operation: {operation}")
@@ -663,8 +655,7 @@ impl SimdCapabilities {
     pub const fn vectorization_available(self) -> bool {
         matches!(
             self.capability,
-            SimdCapability::CompilerVectorization
-                | SimdCapability::ExternalProvider
+            SimdCapability::CompilerVectorization | SimdCapability::ExternalProvider
         )
     }
 }
@@ -678,14 +669,7 @@ impl SimdCapabilities {
 /// This deliberately stays small. It avoids imposing a broad numeric trait
 /// ecosystem on the memory layer and keeps the module dependency-free.
 pub trait SimdScalar:
-    Copy
-    + Clone
-    + Default
-    + Send
-    + Sync
-    + Add<Output = Self>
-    + Sub<Output = Self>
-    + Mul<Output = Self>
+    Copy + Clone + Default + Send + Sync + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self>
 {
     /// Returns the additive identity.
     fn zero() -> Self;
@@ -1017,9 +1001,7 @@ where
         let input_chunk = &input[chunk.start..chunk.end];
         let output_chunk = &mut output[chunk.start..chunk.end];
 
-        for (source, destination) in
-            input_chunk.iter().copied().zip(output_chunk.iter_mut())
-        {
+        for (source, destination) in input_chunk.iter().copied().zip(output_chunk.iter_mut()) {
             *destination = operation(source);
         }
     }
@@ -1160,8 +1142,7 @@ pub fn copy_range<T: Copy>(
         });
     }
 
-    destination[..length]
-        .copy_from_slice(&source[source_range.start..source_range.end]);
+    destination[..length].copy_from_slice(&source[source_range.start..source_range.end]);
 
     Ok(())
 }
@@ -1171,12 +1152,7 @@ pub fn copy_range<T: Copy>(
 // =============================================================================
 
 /// Elementwise addition.
-pub fn add<T>(
-    left: &[T],
-    right: &[T],
-    output: &mut [T],
-    config: SimdConfig,
-) -> SimdResult<()>
+pub fn add<T>(left: &[T], right: &[T], output: &mut [T], config: SimdConfig) -> SimdResult<()>
 where
     T: SimdScalar,
 {
@@ -1184,12 +1160,7 @@ where
 }
 
 /// Elementwise subtraction.
-pub fn sub<T>(
-    left: &[T],
-    right: &[T],
-    output: &mut [T],
-    config: SimdConfig,
-) -> SimdResult<()>
+pub fn sub<T>(left: &[T], right: &[T], output: &mut [T], config: SimdConfig) -> SimdResult<()>
 where
     T: SimdScalar,
 {
@@ -1197,12 +1168,7 @@ where
 }
 
 /// Elementwise multiplication.
-pub fn mul<T>(
-    left: &[T],
-    right: &[T],
-    output: &mut [T],
-    config: SimdConfig,
-) -> SimdResult<()>
+pub fn mul<T>(left: &[T], right: &[T], output: &mut [T], config: SimdConfig) -> SimdResult<()>
 where
     T: SimdScalar,
 {
@@ -1210,12 +1176,7 @@ where
 }
 
 /// Scales every element by a scalar.
-pub fn scale<T>(
-    input: &[T],
-    scalar: T,
-    output: &mut [T],
-    config: SimdConfig,
-) -> SimdResult<()>
+pub fn scale<T>(input: &[T], scalar: T, output: &mut [T], config: SimdConfig) -> SimdResult<()>
 where
     T: SimdScalar,
 {
@@ -1236,14 +1197,7 @@ pub fn mul_add<T>(
 where
     T: SimdScalar,
 {
-    zip_map3(
-        first,
-        second,
-        addend,
-        output,
-        config,
-        |a, b, c| a * b + c,
-    )
+    zip_map3(first, second, addend, output, config, |a, b, c| a * b + c)
 }
 
 // =============================================================================
@@ -1406,14 +1360,7 @@ pub fn complex_mul_add<T>(
 where
     T: SimdScalar,
 {
-    zip_map3(
-        first,
-        second,
-        addend,
-        output,
-        config,
-        |a, b, c| a * b + c,
-    )
+    zip_map3(first, second, addend, output, config, |a, b, c| a * b + c)
 }
 
 /// Calculates complex squared magnitudes.
@@ -1436,10 +1383,7 @@ where
 }
 
 /// Calculates the total probability represented by a complex state vector.
-pub fn complex_probability_sum<T>(
-    input: &[Complex<T>],
-    config: SimdConfig,
-) -> SimdResult<f64>
+pub fn complex_probability_sum<T>(input: &[Complex<T>], config: SimdConfig) -> SimdResult<f64>
 where
     T: SimdScalar,
 {
@@ -1618,11 +1562,7 @@ where
 ///
 /// This operation is intentionally explicit. It does not silently normalize
 /// inputs from higher-level quantum-state code.
-pub fn normalize<T>(
-    input: &[T],
-    output: &mut [T],
-    config: SimdConfig,
-) -> SimdResult<f64>
+pub fn normalize<T>(input: &[T], output: &mut [T], config: SimdConfig) -> SimdResult<f64>
 where
     T: SimdScalar,
 {
@@ -1680,11 +1620,7 @@ where
 }
 
 /// Normalizes an f32 vector.
-pub fn normalize_f32(
-    input: &[f32],
-    output: &mut [f32],
-    config: SimdConfig,
-) -> SimdResult<f64> {
+pub fn normalize_f32(input: &[f32], output: &mut [f32], config: SimdConfig) -> SimdResult<f64> {
     if input.len() != output.len() {
         return Err(SimdError::LengthMismatch {
             left: input.len(),
@@ -1710,11 +1646,7 @@ pub fn normalize_f32(
 }
 
 /// Normalizes an f64 vector.
-pub fn normalize_f64(
-    input: &[f64],
-    output: &mut [f64],
-    config: SimdConfig,
-) -> SimdResult<f64> {
+pub fn normalize_f64(input: &[f64], output: &mut [f64], config: SimdConfig) -> SimdResult<f64> {
     if input.len() != output.len() {
         return Err(SimdError::LengthMismatch {
             left: input.len(),
@@ -2037,17 +1969,13 @@ mod tests {
     fn default_configuration_is_vectorizable() {
         let config = SimdConfig::default();
 
-        assert_eq!(
-            config.execution_path(),
-            ExecutionPath::Vectorized
-        );
+        assert_eq!(config.execution_path(), ExecutionPath::Vectorized);
         assert!(config.lane_width().get() > 1);
     }
 
     #[test]
     fn chunks_cover_all_elements() {
-        let chunks = WorkChunks::new(17, LaneWidth::new(8).unwrap())
-            .collect::<Vec<_>>();
+        let chunks = WorkChunks::new(17, LaneWidth::new(8).unwrap()).collect::<Vec<_>>();
 
         assert_eq!(chunks.len(), 3);
         assert_eq!(chunks[0], WorkChunk { start: 0, end: 8 });
@@ -2057,8 +1985,7 @@ mod tests {
 
     #[test]
     fn chunks_handle_empty_input() {
-        let chunks = WorkChunks::new(0, LaneWidth::new(8).unwrap())
-            .collect::<Vec<_>>();
+        let chunks = WorkChunks::new(0, LaneWidth::new(8).unwrap()).collect::<Vec<_>>();
 
         assert!(chunks.is_empty());
     }
@@ -2069,13 +1996,7 @@ mod tests {
         let right = [5.0_f64, 6.0, 7.0, 8.0];
         let mut output = [0.0_f64; 4];
 
-        add(
-            &left,
-            &right,
-            &mut output,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        add(&left, &right, &mut output, SimdConfig::default()).unwrap();
 
         assert_eq!(output, [6.0, 8.0, 10.0, 12.0]);
     }
@@ -2086,13 +2007,7 @@ mod tests {
         let right = [1.0_f64, 2.0, 3.0, 4.0];
         let mut output = [0.0_f64; 4];
 
-        sub(
-            &left,
-            &right,
-            &mut output,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        sub(&left, &right, &mut output, SimdConfig::default()).unwrap();
 
         assert_eq!(output, [4.0, 4.0, 4.0, 4.0]);
     }
@@ -2103,13 +2018,7 @@ mod tests {
         let right = [2.0_f64, 3.0, 4.0, 5.0];
         let mut output = [0.0_f64; 4];
 
-        mul(
-            &left,
-            &right,
-            &mut output,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        mul(&left, &right, &mut output, SimdConfig::default()).unwrap();
 
         assert_eq!(output, [2.0, 6.0, 12.0, 20.0]);
     }
@@ -2121,14 +2030,7 @@ mod tests {
         let addend = [1.0_f64, 1.0, 1.0, 1.0];
         let mut output = [0.0_f64; 4];
 
-        mul_add(
-            &first,
-            &second,
-            &addend,
-            &mut output,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        mul_add(&first, &second, &addend, &mut output, SimdConfig::default()).unwrap();
 
         assert_eq!(output, [3.0, 7.0, 13.0, 21.0]);
     }
@@ -2139,55 +2041,30 @@ mod tests {
         let right = [Complex::new(3.0_f64, 4.0)];
         let mut output = [Complex::zero()];
 
-        complex_mul(
-            &left,
-            &right,
-            &mut output,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        complex_mul(&left, &right, &mut output, SimdConfig::default()).unwrap();
 
         assert_eq!(output[0], Complex::new(-5.0, 10.0));
     }
 
     #[test]
     fn complex_probability_sum_works() {
-        let values = [
-            Complex::new(1.0_f64, 0.0),
-            Complex::new(0.0_f64, 1.0),
-        ];
+        let values = [Complex::new(1.0_f64, 0.0), Complex::new(0.0_f64, 1.0)];
 
-        let probability =
-            complex_probability_sum(&values, SimdConfig::default())
-                .unwrap();
+        let probability = complex_probability_sum(&values, SimdConfig::default()).unwrap();
 
         assert!((probability - 2.0).abs() < 1e-12);
     }
 
     #[test]
     fn complex_matrix_application_works() {
-        let mut values = [
-            Complex::new(1.0_f64, 0.0),
-            Complex::new(0.0_f64, 0.0),
-        ];
+        let mut values = [Complex::new(1.0_f64, 0.0), Complex::new(0.0_f64, 0.0)];
 
         let matrix = [
-            [
-                Complex::new(0.0_f64, 0.0),
-                Complex::new(1.0_f64, 0.0),
-            ],
-            [
-                Complex::new(1.0_f64, 0.0),
-                Complex::new(0.0_f64, 0.0),
-            ],
+            [Complex::new(0.0_f64, 0.0), Complex::new(1.0_f64, 0.0)],
+            [Complex::new(1.0_f64, 0.0), Complex::new(0.0_f64, 0.0)],
         ];
 
-        complex_matrix_2x2_in_place(
-            &mut values,
-            matrix,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        complex_matrix_2x2_in_place(&mut values, matrix, SimdConfig::default()).unwrap();
 
         assert_eq!(values[0], Complex::new(0.0, 0.0));
         assert_eq!(values[1], Complex::new(1.0, 0.0));
@@ -2198,27 +2075,13 @@ mod tests {
         let scale = 1.0_f64 / 2.0_f64.sqrt();
 
         let matrix = [
-            [
-                Complex::new(scale, 0.0),
-                Complex::new(scale, 0.0),
-            ],
-            [
-                Complex::new(scale, 0.0),
-                Complex::new(-scale, 0.0),
-            ],
+            [Complex::new(scale, 0.0), Complex::new(scale, 0.0)],
+            [Complex::new(scale, 0.0), Complex::new(-scale, 0.0)],
         ];
 
-        let mut values = [
-            Complex::new(1.0, 0.0),
-            Complex::new(0.0, 0.0),
-        ];
+        let mut values = [Complex::new(1.0, 0.0), Complex::new(0.0, 0.0)];
 
-        complex_matrix_2x2_in_place(
-            &mut values,
-            matrix,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        complex_matrix_2x2_in_place(&mut values, matrix, SimdConfig::default()).unwrap();
 
         assert!((values[0].re - scale).abs() < 1e-12);
         assert!((values[1].re - scale).abs() < 1e-12);
@@ -2226,19 +2089,11 @@ mod tests {
 
     #[test]
     fn complex_norm_squared_works() {
-        let input = [
-            Complex::new(3.0_f64, 4.0),
-            Complex::new(5.0_f64, 12.0),
-        ];
+        let input = [Complex::new(3.0_f64, 4.0), Complex::new(5.0_f64, 12.0)];
 
         let mut output = [0.0_f64; 2];
 
-        complex_norm_squared(
-            &input,
-            &mut output,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        complex_norm_squared(&input, &mut output, SimdConfig::default()).unwrap();
 
         assert_eq!(output, [25.0, 169.0]);
     }
@@ -2248,9 +2103,7 @@ mod tests {
         let input = [3.0_f64, 4.0];
         let mut output = [0.0_f64; 2];
 
-        let norm =
-            normalize_f64(&input, &mut output, SimdConfig::default())
-                .unwrap();
+        let norm = normalize_f64(&input, &mut output, SimdConfig::default()).unwrap();
 
         assert!((norm - 5.0).abs() < 1e-12);
         assert!((output[0] - 0.6).abs() < 1e-12);
@@ -2259,38 +2112,22 @@ mod tests {
 
     #[test]
     fn complex_normalization_works() {
-        let input = [
-            Complex::new(1.0_f64, 0.0),
-            Complex::new(1.0_f64, 0.0),
-        ];
+        let input = [Complex::new(1.0_f64, 0.0), Complex::new(1.0_f64, 0.0)];
 
         let mut output = [Complex::zero(); 2];
 
-        let norm = normalize_complex_f64(
-            &input,
-            &mut output,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        let norm = normalize_complex_f64(&input, &mut output, SimdConfig::default()).unwrap();
 
         assert!((norm - 2.0_f64.sqrt()).abs() < 1e-12);
-        assert!(
-            (output[0].re - 1.0_f64 / 2.0_f64.sqrt()).abs() < 1e-12
-        );
-        assert!(
-            (output[1].re - 1.0_f64 / 2.0_f64.sqrt()).abs() < 1e-12
-        );
+        assert!((output[0].re - 1.0_f64 / 2.0_f64.sqrt()).abs() < 1e-12);
+        assert!((output[1].re - 1.0_f64 / 2.0_f64.sqrt()).abs() < 1e-12);
     }
 
     #[test]
     fn non_finite_values_are_rejected() {
-        let input = [
-            Complex::new(f64::NAN, 0.0),
-            Complex::new(0.0, 0.0),
-        ];
+        let input = [Complex::new(f64::NAN, 0.0), Complex::new(0.0, 0.0)];
 
-        let result =
-            complex_probability_sum(&input, SimdConfig::default());
+        let result = complex_probability_sum(&input, SimdConfig::default());
 
         assert_eq!(result, Err(SimdError::NonFiniteResult));
     }
@@ -2310,16 +2147,9 @@ mod tests {
         let right = [1.0_f64];
         let mut output = [0.0_f64; 2];
 
-        let result =
-            add(&left, &right, &mut output, SimdConfig::default());
+        let result = add(&left, &right, &mut output, SimdConfig::default());
 
-        assert_eq!(
-            result,
-            Err(SimdError::LengthMismatch {
-                left: 2,
-                right: 1,
-            })
-        );
+        assert_eq!(result, Err(SimdError::LengthMismatch { left: 2, right: 1 }));
     }
 
     #[test]
@@ -2351,14 +2181,8 @@ mod tests {
         let backend = SimdBackend::portable();
 
         assert_eq!(backend.provider(), SimdProvider::Portable);
-        assert_eq!(
-            backend.capability(),
-            SimdCapability::CompilerVectorization
-        );
-        assert_eq!(
-            backend.lane_width().get(),
-            DEFAULT_LANE_WIDTH
-        );
+        assert_eq!(backend.capability(), SimdCapability::CompilerVectorization);
+        assert_eq!(backend.lane_width().get(), DEFAULT_LANE_WIDTH);
     }
 
     #[test]
@@ -2366,23 +2190,16 @@ mod tests {
         let capabilities = capabilities();
 
         assert!(capabilities.vectorization_available());
-        assert!(
-            capabilities.maximum_safe_lane_width().get()
-                >= DEFAULT_LANE_WIDTH
-        );
+        assert!(capabilities.maximum_safe_lane_width().get() >= DEFAULT_LANE_WIDTH);
     }
 
     #[test]
     fn statistics_are_checked() {
         let mut statistics = SimdStatistics::new();
 
-        statistics
-            .record(16, 2, ExecutionPath::Vectorized)
-            .unwrap();
+        statistics.record(16, 2, ExecutionPath::Vectorized).unwrap();
 
-        statistics
-            .record(4, 4, ExecutionPath::Scalar)
-            .unwrap();
+        statistics.record(4, 4, ExecutionPath::Scalar).unwrap();
 
         assert_eq!(statistics.elements(), 20);
         assert_eq!(statistics.chunks(), 6);
@@ -2407,21 +2224,9 @@ mod tests {
         let mut scalar = [0.0_f64; 7];
         let mut vectorized = [0.0_f64; 7];
 
-        add(
-            &left,
-            &right,
-            &mut scalar,
-            SimdConfig::scalar(),
-        )
-        .unwrap();
+        add(&left, &right, &mut scalar, SimdConfig::scalar()).unwrap();
 
-        add(
-            &left,
-            &right,
-            &mut vectorized,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        add(&left, &right, &mut vectorized, SimdConfig::default()).unwrap();
 
         assert_eq!(scalar, vectorized);
     }
@@ -2440,12 +2245,7 @@ mod tests {
             Complex::new(4.0, 0.0),
         ];
 
-        complex_matrix_2x2_in_place(
-            &mut amplitudes,
-            matrix,
-            SimdConfig::default(),
-        )
-        .unwrap();
+        complex_matrix_2x2_in_place(&mut amplitudes, matrix, SimdConfig::default()).unwrap();
 
         assert_eq!(
             amplitudes,
@@ -2471,15 +2271,8 @@ mod tests {
             Complex::new(3.0, 0.0),
         ];
 
-        let result = complex_matrix_2x2_in_place(
-            &mut amplitudes,
-            matrix,
-            SimdConfig::default(),
-        );
+        let result = complex_matrix_2x2_in_place(&mut amplitudes, matrix, SimdConfig::default());
 
-        assert!(matches!(
-            result,
-            Err(SimdError::InvalidRange { .. })
-        ));
+        assert!(matches!(result, Err(SimdError::InvalidRange { .. })));
     }
 }

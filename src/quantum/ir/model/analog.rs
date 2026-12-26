@@ -517,7 +517,10 @@ impl fmt::Display for AnalogError {
             }
 
             Self::EmptyPosition => {
-                write!(formatter, "analog position must contain at least one coordinate")
+                write!(
+                    formatter,
+                    "analog position must contain at least one coordinate"
+                )
             }
 
             Self::DimensionMismatch { expected, actual } => {
@@ -572,7 +575,10 @@ impl fmt::Display for AnalogError {
             }
 
             Self::EmptyOperatorTargets => {
-                write!(formatter, "analog operator must target at least one resource")
+                write!(
+                    formatter,
+                    "analog operator must target at least one resource"
+                )
             }
 
             Self::DuplicateOperatorTarget { resource } => {
@@ -583,7 +589,10 @@ impl fmt::Display for AnalogError {
             }
 
             Self::EmptyObservable => {
-                write!(formatter, "analog observable must contain at least one term")
+                write!(
+                    formatter,
+                    "analog observable must contain at least one term"
+                )
             }
 
             Self::DuplicateObservable { name } => {
@@ -878,10 +887,7 @@ impl ControlProfile {
     /// Creates a control profile.
     ///
     /// Samples must be in non-decreasing semantic time order.
-    pub fn new(
-        samples: Vec<TimeSample>,
-        interpolation: Interpolation,
-    ) -> AnalogResult<Self> {
+    pub fn new(samples: Vec<TimeSample>, interpolation: Interpolation) -> AnalogResult<Self> {
         if samples.is_empty() {
             return Err(AnalogError::EmptyField {
                 field: "control_profile.samples",
@@ -930,7 +936,9 @@ impl ControlProfile {
     /// Returns whether the profile contains symbolic values.
     #[must_use]
     pub fn is_symbolic(&self) -> bool {
-        self.samples.iter().any(|sample| sample.value().is_symbolic())
+        self.samples
+            .iter()
+            .any(|sample| sample.value().is_symbolic())
     }
 }
 
@@ -961,9 +969,7 @@ impl TargetSet {
 
         for target in &targets {
             if !seen.insert(*target) {
-                return Err(AnalogError::DuplicateOperatorTarget {
-                    resource: *target,
-                });
+                return Err(AnalogError::DuplicateOperatorTarget { resource: *target });
             }
         }
 
@@ -1137,10 +1143,7 @@ pub enum OperatorKind {
 
 impl OperatorKind {
     /// Creates a custom operator kind.
-    pub fn custom<N: Into<String>, S: Into<String>>(
-        namespace: N,
-        name: S,
-    ) -> AnalogResult<Self> {
+    pub fn custom<N: Into<String>, S: Into<String>>(namespace: N, name: S) -> AnalogResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -1199,9 +1202,7 @@ impl HamiltonianTerm {
 
         for target in &targets {
             if !seen.insert(*target) {
-                return Err(AnalogError::DuplicateOperatorTarget {
-                    resource: *target,
-                });
+                return Err(AnalogError::DuplicateOperatorTarget { resource: *target });
             }
         }
 
@@ -1232,11 +1233,7 @@ impl HamiltonianTerm {
     }
 
     /// Adds semantic metadata.
-    pub fn insert_metadata<S: Into<String>>(
-        &mut self,
-        key: S,
-        value: S,
-    ) -> AnalogResult<()> {
+    pub fn insert_metadata<S: Into<String>>(&mut self, key: S, value: S) -> AnalogResult<()> {
         let key = key.into();
 
         if key.is_empty() {
@@ -1358,8 +1355,7 @@ impl AnalogHamiltonian {
             });
         }
 
-        let resource_ids: BTreeSet<QubitId> =
-            resources.iter().map(AnalogResource::id).collect();
+        let resource_ids: BTreeSet<QubitId> = resources.iter().map(AnalogResource::id).collect();
 
         for term in &self.terms {
             validate_parameter(term.coefficient())?;
@@ -1401,11 +1397,7 @@ pub struct EvolutionWindow {
 
 impl EvolutionWindow {
     /// Creates an evolution window.
-    pub fn new(
-        start: f64,
-        end: f64,
-        hamiltonian: AnalogHamiltonian,
-    ) -> AnalogResult<Self> {
+    pub fn new(start: f64, end: f64, hamiltonian: AnalogHamiltonian) -> AnalogResult<Self> {
         non_negative(start, "evolution.start")?;
         non_negative(end, "evolution.end")?;
 
@@ -1427,10 +1419,7 @@ impl EvolutionWindow {
     }
 
     /// Creates an evolution window beginning at zero.
-    pub fn from_duration(
-        duration: f64,
-        hamiltonian: AnalogHamiltonian,
-    ) -> AnalogResult<Self> {
+    pub fn from_duration(duration: f64, hamiltonian: AnalogHamiltonian) -> AnalogResult<Self> {
         non_negative(duration, "evolution.duration")?;
 
         Self::new(0.0, duration, hamiltonian)
@@ -1542,8 +1531,7 @@ impl InitialState {
 
     /// Validates qubits referenced by the initial state.
     pub fn validate(&self, resources: &[AnalogResource]) -> AnalogResult<()> {
-        let resource_ids: BTreeSet<QubitId> =
-            resources.iter().map(AnalogResource::id).collect();
+        let resource_ids: BTreeSet<QubitId> = resources.iter().map(AnalogResource::id).collect();
 
         match self {
             Self::Default | Self::Named(_) => Ok(()),
@@ -1599,9 +1587,7 @@ impl ObservableTerm {
 
         for target in &targets {
             if !seen.insert(*target) {
-                return Err(AnalogError::DuplicateOperatorTarget {
-                    resource: *target,
-                });
+                return Err(AnalogError::DuplicateOperatorTarget { resource: *target });
             }
         }
 
@@ -1646,10 +1632,7 @@ pub struct AnalogObservable {
 
 impl AnalogObservable {
     /// Creates an observable.
-    pub fn new<S: Into<String>>(
-        name: S,
-        terms: Vec<ObservableTerm>,
-    ) -> AnalogResult<Self> {
+    pub fn new<S: Into<String>>(name: S, terms: Vec<ObservableTerm>) -> AnalogResult<Self> {
         let name = name.into();
 
         if name.is_empty() {
@@ -1679,8 +1662,7 @@ impl AnalogObservable {
 
     /// Validates referenced resources.
     pub fn validate(&self, resources: &[AnalogResource]) -> AnalogResult<()> {
-        let resource_ids: BTreeSet<QubitId> =
-            resources.iter().map(AnalogResource::id).collect();
+        let resource_ids: BTreeSet<QubitId> = resources.iter().map(AnalogResource::id).collect();
 
         for term in &self.terms {
             validate_parameter(term.coefficient())?;
@@ -1717,11 +1699,7 @@ impl AnalogMetadata {
     }
 
     /// Inserts metadata.
-    pub fn insert<S: Into<String>>(
-        &mut self,
-        key: S,
-        value: S,
-    ) -> AnalogResult<()> {
+    pub fn insert<S: Into<String>>(&mut self, key: S, value: S) -> AnalogResult<()> {
         let key = key.into();
 
         if key.is_empty() {
@@ -1795,10 +1773,7 @@ impl AnalogProgram {
     }
 
     /// Sets the semantic program name.
-    pub fn set_name<S: Into<String>>(
-        &mut self,
-        name: S,
-    ) -> AnalogResult<()> {
+    pub fn set_name<S: Into<String>>(&mut self, name: S) -> AnalogResult<()> {
         let name = name.into();
 
         if name.is_empty() {
@@ -1819,18 +1794,13 @@ impl AnalogProgram {
     }
 
     /// Adds a logical analog resource.
-    pub fn add_resource(
-        &mut self,
-        resource: AnalogResource,
-    ) -> AnalogResult<()> {
+    pub fn add_resource(&mut self, resource: AnalogResource) -> AnalogResult<()> {
         if self
             .resources
             .iter()
             .any(|existing| existing.id() == resource.id())
         {
-            return Err(AnalogError::DuplicateResource {
-                id: resource.id(),
-            });
+            return Err(AnalogError::DuplicateResource { id: resource.id() });
         }
 
         self.resources.push(resource);
@@ -1867,10 +1837,7 @@ impl AnalogProgram {
     }
 
     /// Adds an evolution window.
-    pub fn add_evolution(
-        &mut self,
-        evolution: EvolutionWindow,
-    ) -> AnalogResult<()> {
+    pub fn add_evolution(&mut self, evolution: EvolutionWindow) -> AnalogResult<()> {
         self.evolution.push(evolution);
 
         Ok(())
@@ -1883,10 +1850,7 @@ impl AnalogProgram {
     }
 
     /// Sets the initial-state semantics.
-    pub fn set_initial_state(
-        &mut self,
-        initial_state: InitialState,
-    ) -> AnalogResult<()> {
+    pub fn set_initial_state(&mut self, initial_state: InitialState) -> AnalogResult<()> {
         initial_state.validate(&self.resources)?;
         self.initial_state = initial_state;
         Ok(())
@@ -1899,10 +1863,7 @@ impl AnalogProgram {
     }
 
     /// Adds an observable.
-    pub fn add_observable(
-        &mut self,
-        observable: AnalogObservable,
-    ) -> AnalogResult<()> {
+    pub fn add_observable(&mut self, observable: AnalogObservable) -> AnalogResult<()> {
         if self
             .observables
             .iter()
@@ -1940,10 +1901,7 @@ impl AnalogProgram {
     ///
     /// This file intentionally stores capability identifiers without importing
     /// a hardware implementation.
-    pub fn require_capability<S: Into<String>>(
-        &mut self,
-        capability: S,
-    ) -> AnalogResult<()> {
+    pub fn require_capability<S: Into<String>>(&mut self, capability: S) -> AnalogResult<()> {
         let capability = capability.into();
 
         if capability.is_empty() {
@@ -1962,11 +1920,7 @@ impl AnalogProgram {
     }
 
     /// Adds metadata.
-    pub fn insert_metadata<S: Into<String>>(
-        &mut self,
-        key: S,
-        value: S,
-    ) -> AnalogResult<()> {
+    pub fn insert_metadata<S: Into<String>>(&mut self, key: S, value: S) -> AnalogResult<()> {
         self.metadata.insert(key, value)
     }
 
@@ -2051,19 +2005,14 @@ impl AnalogProgram {
 
         for resource in &self.resources {
             if !ids.insert(resource.id()) {
-                return Err(AnalogError::DuplicateResource {
-                    id: resource.id(),
-                });
+                return Err(AnalogError::DuplicateResource { id: resource.id() });
             }
         }
 
         Ok(())
     }
 
-    fn validate_controls(
-        &self,
-        resource_ids: &BTreeSet<QubitId>,
-    ) -> AnalogResult<()> {
+    fn validate_controls(&self, resource_ids: &BTreeSet<QubitId>) -> AnalogResult<()> {
         for control in &self.controls {
             for sample in control.profile().samples() {
                 validate_parameter(sample.value())?;
@@ -2088,10 +2037,7 @@ impl AnalogProgram {
         Ok(())
     }
 
-    fn validate_evolution(
-        &self,
-        resource_ids: &BTreeSet<QubitId>,
-    ) -> AnalogResult<()> {
+    fn validate_evolution(&self, resource_ids: &BTreeSet<QubitId>) -> AnalogResult<()> {
         for window in &self.evolution {
             if window.hamiltonian().is_empty() {
                 return Err(AnalogError::EmptyField {
@@ -2116,10 +2062,7 @@ impl AnalogProgram {
         Ok(())
     }
 
-    fn validate_observables(
-        &self,
-        resource_ids: &BTreeSet<QubitId>,
-    ) -> AnalogResult<()> {
+    fn validate_observables(&self, resource_ids: &BTreeSet<QubitId>) -> AnalogResult<()> {
         let mut names = BTreeSet::new();
 
         for observable in &self.observables {
@@ -2189,8 +2132,7 @@ impl AnalogProgram {
                     continue;
                 };
 
-                let distance =
-                    left_position.squared_distance(right_position)?;
+                let distance = left_position.squared_distance(right_position)?;
 
                 if distance == 0.0 {
                     return Err(AnalogError::CoincidentResources {
@@ -2231,10 +2173,7 @@ impl AnalogCapabilitySet {
     }
 
     /// Adds a capability.
-    pub fn insert<S: Into<String>>(
-        &mut self,
-        capability: S,
-    ) -> AnalogResult<()> {
+    pub fn insert<S: Into<String>>(&mut self, capability: S) -> AnalogResult<()> {
         let capability = capability.into();
 
         if capability.is_empty() {
@@ -2269,9 +2208,7 @@ impl Default for AnalogCapabilitySet {
 ///
 /// This function does not inspect hardware and therefore remains entirely
 /// target-independent.
-pub fn infer_capabilities(
-    program: &AnalogProgram,
-) -> AnalogResult<AnalogCapabilitySet> {
+pub fn infer_capabilities(program: &AnalogProgram) -> AnalogResult<AnalogCapabilitySet> {
     program.validate()?;
 
     let mut result = AnalogCapabilitySet::new();
@@ -2287,16 +2224,19 @@ pub fn infer_capabilities(
         result.insert("spatial_control")?;
     }
 
-    if program.controls().iter().any(|control| {
-        control.profile().samples().len() > 1
-            || control.profile().is_symbolic()
-    }) {
+    if program
+        .controls()
+        .iter()
+        .any(|control| control.profile().samples().len() > 1 || control.profile().is_symbolic())
+    {
         result.insert("time_dependent_control")?;
     }
 
-    if program.controls().iter().any(|control| {
-        matches!(control.targets(), TargetSet::Explicit(_))
-    }) {
+    if program
+        .controls()
+        .iter()
+        .any(|control| matches!(control.targets(), TargetSet::Explicit(_)))
+    {
         result.insert("local_control")?;
     }
 
@@ -2354,9 +2294,7 @@ impl AnalogProgram {
     ///
     /// This is an observation of the current IR, not a hardware resource
     /// estimate.
-    pub fn structural_estimate(
-        &self,
-    ) -> AnalogResourceEstimate {
+    pub fn structural_estimate(&self) -> AnalogResourceEstimate {
         let hamiltonian_terms = self
             .evolution()
             .iter()
@@ -2379,10 +2317,7 @@ impl AnalogProgram {
 // =============================================================================
 
 /// Creates a single-resource Pauli-X Hamiltonian term.
-pub fn pauli_x(
-    qubit: QubitId,
-    coefficient: Parameter,
-) -> AnalogResult<HamiltonianTerm> {
+pub fn pauli_x(qubit: QubitId, coefficient: Parameter) -> AnalogResult<HamiltonianTerm> {
     HamiltonianTerm::new(
         OperatorKind::Standard(StandardOperator::PauliX),
         vec![qubit],
@@ -2391,10 +2326,7 @@ pub fn pauli_x(
 }
 
 /// Creates a single-resource Pauli-Y Hamiltonian term.
-pub fn pauli_y(
-    qubit: QubitId,
-    coefficient: Parameter,
-) -> AnalogResult<HamiltonianTerm> {
+pub fn pauli_y(qubit: QubitId, coefficient: Parameter) -> AnalogResult<HamiltonianTerm> {
     HamiltonianTerm::new(
         OperatorKind::Standard(StandardOperator::PauliY),
         vec![qubit],
@@ -2403,10 +2335,7 @@ pub fn pauli_y(
 }
 
 /// Creates a single-resource Pauli-Z Hamiltonian term.
-pub fn pauli_z(
-    qubit: QubitId,
-    coefficient: Parameter,
-) -> AnalogResult<HamiltonianTerm> {
+pub fn pauli_z(qubit: QubitId, coefficient: Parameter) -> AnalogResult<HamiltonianTerm> {
     HamiltonianTerm::new(
         OperatorKind::Standard(StandardOperator::PauliZ),
         vec![qubit],
@@ -2445,20 +2374,14 @@ mod tests {
     fn position_rejects_empty_coordinates() {
         let result = Position::new(Vec::new());
 
-        assert!(matches!(
-            result,
-            Err(AnalogError::EmptyPosition)
-        ));
+        assert!(matches!(result, Err(AnalogError::EmptyPosition)));
     }
 
     #[test]
     fn position_rejects_non_finite_values() {
         let result = Position::one_dimensional(f64::NAN);
 
-        assert!(matches!(
-            result,
-            Err(AnalogError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(AnalogError::NonFiniteValue { .. })));
     }
 
     #[test]
@@ -2471,10 +2394,7 @@ mod tests {
 
     #[test]
     fn target_set_rejects_duplicates() {
-        let result = TargetSet::explicit(vec![
-            QubitId::new(0),
-            QubitId::new(0),
-        ]);
+        let result = TargetSet::explicit(vec![QubitId::new(0), QubitId::new(0)]);
 
         assert!(matches!(
             result,
@@ -2484,21 +2404,13 @@ mod tests {
 
     #[test]
     fn control_profile_rejects_reverse_time() {
-        let first =
-            TimeSample::new(2.0, Parameter::Constant(1.0)).unwrap();
+        let first = TimeSample::new(2.0, Parameter::Constant(1.0)).unwrap();
 
-        let second =
-            TimeSample::new(1.0, Parameter::Constant(2.0)).unwrap();
+        let second = TimeSample::new(1.0, Parameter::Constant(2.0)).unwrap();
 
-        let result = ControlProfile::new(
-            vec![first, second],
-            Interpolation::PiecewiseLinear,
-        );
+        let result = ControlProfile::new(vec![first, second], Interpolation::PiecewiseLinear);
 
-        assert!(matches!(
-            result,
-            Err(AnalogError::NonMonotonicTime { .. })
-        ));
+        assert!(matches!(result, Err(AnalogError::NonMonotonicTime { .. })));
     }
 
     #[test]
@@ -2519,13 +2431,9 @@ mod tests {
     fn evolution_requires_hamiltonian() {
         let hamiltonian = AnalogHamiltonian::new();
 
-        let result =
-            EvolutionWindow::from_duration(1.0, hamiltonian);
+        let result = EvolutionWindow::from_duration(1.0, hamiltonian);
 
-        assert!(matches!(
-            result,
-            Err(AnalogError::EmptyField { .. })
-        ));
+        assert!(matches!(result, Err(AnalogError::EmptyField { .. })));
     }
 
     #[test]
@@ -2533,9 +2441,7 @@ mod tests {
         let mut program = AnalogProgram::new();
 
         for index in 0..10_000usize {
-            program
-                .add_qubit(QubitId::new(index))
-                .unwrap();
+            program.add_qubit(QubitId::new(index)).unwrap();
         }
 
         assert_eq!(program.resource_count(), 10_000);
@@ -2548,18 +2454,11 @@ mod tests {
 
         program.add_qubit(QubitId::new(0)).unwrap();
 
-        let term = pauli_z(
-            QubitId::new(1),
-            Parameter::Constant(1.0),
-        )
-        .unwrap();
+        let term = pauli_z(QubitId::new(1), Parameter::Constant(1.0)).unwrap();
 
-        let hamiltonian =
-            AnalogHamiltonian::from_terms(vec![term]);
+        let hamiltonian = AnalogHamiltonian::from_terms(vec![term]);
 
-        let evolution =
-            EvolutionWindow::from_duration(1.0, hamiltonian)
-                .unwrap();
+        let evolution = EvolutionWindow::from_duration(1.0, hamiltonian).unwrap();
 
         program.add_evolution(evolution).unwrap();
 
@@ -2571,24 +2470,11 @@ mod tests {
 
     #[test]
     fn program_accepts_symbolic_control() {
-        let sample = TimeSample::new(
-            0.0,
-            Parameter::Symbol("omega".to_owned()),
-        )
-        .unwrap();
+        let sample = TimeSample::new(0.0, Parameter::Symbol("omega".to_owned())).unwrap();
 
-        let profile = ControlProfile::new(
-            vec![sample],
-            Interpolation::PiecewiseConstant,
-        )
-        .unwrap();
+        let profile = ControlProfile::new(vec![sample], Interpolation::PiecewiseConstant).unwrap();
 
-        let control = AnalogControl::new(
-            "drive",
-            TargetSet::All,
-            profile,
-        )
-        .unwrap();
+        let control = AnalogControl::new("drive", TargetSet::All, profile).unwrap();
 
         let mut program = AnalogProgram::new();
         program.add_qubit(QubitId::new(0)).unwrap();
@@ -2605,40 +2491,21 @@ mod tests {
         program.add_qubit(QubitId::new(0)).unwrap();
         program.add_qubit(QubitId::new(1)).unwrap();
 
-        let term = pauli_zz(
-            QubitId::new(0),
-            QubitId::new(1),
-            Parameter::Constant(1.0),
-        )
-        .unwrap();
+        let term = pauli_zz(QubitId::new(0), QubitId::new(1), Parameter::Constant(1.0)).unwrap();
 
-        let hamiltonian =
-            AnalogHamiltonian::from_terms(vec![term]);
+        let hamiltonian = AnalogHamiltonian::from_terms(vec![term]);
 
-        let evolution =
-            EvolutionWindow::from_duration(1.0, hamiltonian)
-                .unwrap();
+        let evolution = EvolutionWindow::from_duration(1.0, hamiltonian).unwrap();
 
         program.add_evolution(evolution).unwrap();
 
-        let capabilities =
-            infer_capabilities(&program).unwrap();
+        let capabilities = infer_capabilities(&program).unwrap();
 
-        assert!(
-            capabilities.contains("analog_control")
-        );
+        assert!(capabilities.contains("analog_control"));
 
-        assert!(
-            capabilities.contains(
-                "analog_hamiltonian_evolution"
-            )
-        );
+        assert!(capabilities.contains("analog_hamiltonian_evolution"));
 
-        assert!(
-            capabilities.contains(
-                "multi_resource_interaction"
-            )
-        );
+        assert!(capabilities.contains("multi_resource_interaction"));
     }
 
     #[test]
@@ -2646,23 +2513,17 @@ mod tests {
         let mut program = AnalogProgram::new();
 
         program
-            .add_resource(
-                AnalogResource::with_position(
-                    QubitId::new(0),
-                    Position::two_dimensional(0.0, 0.0)
-                        .unwrap(),
-                ),
-            )
+            .add_resource(AnalogResource::with_position(
+                QubitId::new(0),
+                Position::two_dimensional(0.0, 0.0).unwrap(),
+            ))
             .unwrap();
 
         program
-            .add_resource(
-                AnalogResource::with_position(
-                    QubitId::new(1),
-                    Position::two_dimensional(1.0, 0.0)
-                        .unwrap(),
-                ),
-            )
+            .add_resource(AnalogResource::with_position(
+                QubitId::new(1),
+                Position::two_dimensional(1.0, 0.0).unwrap(),
+            ))
             .unwrap();
 
         assert!(program.validate().is_ok());
@@ -2673,23 +2534,17 @@ mod tests {
         let mut program = AnalogProgram::new();
 
         program
-            .add_resource(
-                AnalogResource::with_position(
-                    QubitId::new(0),
-                    Position::two_dimensional(0.0, 0.0)
-                        .unwrap(),
-                ),
-            )
+            .add_resource(AnalogResource::with_position(
+                QubitId::new(0),
+                Position::two_dimensional(0.0, 0.0).unwrap(),
+            ))
             .unwrap();
 
         program
-            .add_resource(
-                AnalogResource::with_position(
-                    QubitId::new(1),
-                    Position::two_dimensional(0.0, 0.0)
-                        .unwrap(),
-                ),
-            )
+            .add_resource(AnalogResource::with_position(
+                QubitId::new(1),
+                Position::two_dimensional(0.0, 0.0).unwrap(),
+            ))
             .unwrap();
 
         assert!(matches!(
@@ -2705,24 +2560,12 @@ mod tests {
         program.add_qubit(QubitId::new(0)).unwrap();
         program.add_qubit(QubitId::new(1)).unwrap();
 
-        let term = pauli_zz(
-            QubitId::new(0),
-            QubitId::new(1),
-            Parameter::Constant(1.0),
-        )
-        .unwrap();
+        let term = pauli_zz(QubitId::new(0), QubitId::new(1), Parameter::Constant(1.0)).unwrap();
 
-        let hamiltonian =
-            AnalogHamiltonian::from_terms(vec![term]);
+        let hamiltonian = AnalogHamiltonian::from_terms(vec![term]);
 
         program
-            .add_evolution(
-                EvolutionWindow::from_duration(
-                    10.0,
-                    hamiltonian,
-                )
-                .unwrap(),
-            )
+            .add_evolution(EvolutionWindow::from_duration(10.0, hamiltonian).unwrap())
             .unwrap();
 
         let estimate = program.structural_estimate();

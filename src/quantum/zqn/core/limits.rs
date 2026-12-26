@@ -309,16 +309,7 @@ pub type ResourceCount = u128;
 /// Some(n>0)  -> explicitly bounded
 /// Some(0)    -> invalid policy
 /// ```
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Limit(Option<ResourceCount>);
 
@@ -334,9 +325,7 @@ impl Limit {
     /// Zero is rejected because a zero resource ceiling would make the
     /// corresponding execution dimension unusable and is almost always a
     /// configuration error.
-    pub const fn bounded(
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
+    pub const fn bounded(maximum: ResourceCount) -> Result<Self, LimitError> {
         if maximum == 0 {
             return Err(LimitError::ZeroLimit {
                 resource: LimitKind::Unknown,
@@ -388,10 +377,7 @@ impl Limit {
 
     /// Returns true when the requested amount is permitted.
     #[must_use]
-    pub const fn permits(
-        self,
-        requested: ResourceCount,
-    ) -> bool {
+    pub const fn permits(self, requested: ResourceCount) -> bool {
         match self.0 {
             None => true,
             Some(maximum) => requested <= maximum,
@@ -399,10 +385,7 @@ impl Limit {
     }
 
     /// Validates this limit for a particular resource dimension.
-    pub const fn validate(
-        self,
-        resource: LimitKind,
-    ) -> Result<(), LimitError> {
+    pub const fn validate(self, resource: LimitKind) -> Result<(), LimitError> {
         match self.0 {
             None => Ok(()),
             Some(0) => Err(LimitError::ZeroLimit { resource }),
@@ -436,10 +419,7 @@ impl Limit {
     /// min(unlimited, unlimited)   = unlimited
     /// ```
     #[must_use]
-    pub const fn minimum(
-        self,
-        other: Self,
-    ) -> Self {
+    pub const fn minimum(self, other: Self) -> Self {
         match (self.0, other.0) {
             (None, None) => Self::unlimited(),
             (None, Some(value)) => Self(Some(value)),
@@ -462,10 +442,7 @@ impl Default for Limit {
 }
 
 impl fmt::Display for Limit {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
             None => formatter.write_str("unlimited"),
             Some(value) => value.fmt(formatter),
@@ -479,16 +456,7 @@ impl fmt::Display for Limit {
 ///
 /// New resource dimensions should be added only when they represent a stable
 /// cross-subsystem ZQN resource concept.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum LimitKind {
     /// Number of logical quantum resources.
@@ -630,28 +598,16 @@ impl LimitKind {
 }
 
 impl fmt::Display for LimitKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
 
 /// Errors produced by ZQN resource-policy validation and admission checks.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum LimitError {
     /// A policy dimension was explicitly configured as zero.
-    ZeroLimit {
-        resource: LimitKind,
-    },
+    ZeroLimit { resource: LimitKind },
 
     /// A requested amount exceeds a configured policy ceiling.
     Exceeded {
@@ -673,10 +629,7 @@ pub enum LimitError {
     },
 
     /// The policy schema is not supported.
-    UnsupportedSchema {
-        found: u32,
-        expected: u32,
-    },
+    UnsupportedSchema { found: u32, expected: u32 },
 
     /// A policy relationship is invalid.
     Inconsistent {
@@ -694,10 +647,7 @@ pub enum LimitError {
 }
 
 impl fmt::Display for LimitError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroLimit { resource } => write!(
                 formatter,
@@ -732,10 +682,7 @@ impl fmt::Display for LimitError {
                  by the host allocation type"
             ),
 
-            Self::UnsupportedSchema {
-                found,
-                expected,
-            } => write!(
+            Self::UnsupportedSchema { found, expected } => write!(
                 formatter,
                 "unsupported ZQN limits schema {found}; expected {expected}"
             ),
@@ -765,16 +712,7 @@ impl fmt::Display for LimitError {
 impl std::error::Error for LimitError {}
 
 /// Checked resource-arithmetic operation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum ArithmeticOperation {
     /// Addition.
     Addition,
@@ -790,10 +728,7 @@ pub enum ArithmeticOperation {
 }
 
 impl fmt::Display for ArithmeticOperation {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let value = match self {
             Self::Addition => "addition",
             Self::Multiplication => "multiplication",
@@ -817,15 +752,7 @@ impl fmt::Display for ArithmeticOperation {
 /// Concrete deployments should normally create a bounded policy at their
 /// execution boundary, using the resources actually available to that
 /// execution.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ZqnLimits {
     /// Serialized schema version.
     pub schema_version: u32,
@@ -1003,14 +930,11 @@ impl ZqnLimits {
         self.classical_resources
             .validate(LimitKind::ClassicalResources)?;
 
-        self.operations
-            .validate(LimitKind::Operations)?;
+        self.operations.validate(LimitKind::Operations)?;
 
-        self.depth
-            .validate(LimitKind::Depth)?;
+        self.depth.validate(LimitKind::Depth)?;
 
-        self.faults
-            .validate(LimitKind::Faults)?;
+        self.faults.validate(LimitKind::Faults)?;
 
         self.correlated_resources
             .validate(LimitKind::CorrelatedResources)?;
@@ -1018,62 +942,46 @@ impl ZqnLimits {
         self.distribution_entries
             .validate(LimitKind::DistributionEntries)?;
 
-        self.samples
-            .validate(LimitKind::Samples)?;
+        self.samples.validate(LimitKind::Samples)?;
 
-        self.tensor_elements
-            .validate(LimitKind::TensorElements)?;
+        self.tensor_elements.validate(LimitKind::TensorElements)?;
 
-        self.matrix_elements
-            .validate(LimitKind::MatrixElements)?;
+        self.matrix_elements.validate(LimitKind::MatrixElements)?;
 
         self.channel_operators
             .validate(LimitKind::ChannelOperators)?;
 
-        self.parameters
-            .validate(LimitKind::Parameters)?;
+        self.parameters.validate(LimitKind::Parameters)?;
 
         self.calibration_entries
             .validate(LimitKind::CalibrationEntries)?;
 
-        self.observations
-            .validate(LimitKind::Observations)?;
+        self.observations.validate(LimitKind::Observations)?;
 
-        self.experiments
-            .validate(LimitKind::Experiments)?;
+        self.experiments.validate(LimitKind::Experiments)?;
 
         self.noise_applications
             .validate(LimitKind::NoiseApplications)?;
 
-        self.buffered_events
-            .validate(LimitKind::BufferedEvents)?;
+        self.buffered_events.validate(LimitKind::BufferedEvents)?;
 
-        self.memory_bytes
-            .validate(LimitKind::MemoryBytes)?;
+        self.memory_bytes.validate(LimitKind::MemoryBytes)?;
 
-        self.serialized_bytes
-            .validate(LimitKind::SerializedBytes)?;
+        self.serialized_bytes.validate(LimitKind::SerializedBytes)?;
 
-        self.parallel_tasks
-            .validate(LimitKind::ParallelTasks)?;
+        self.parallel_tasks.validate(LimitKind::ParallelTasks)?;
 
-        self.execution_nodes
-            .validate(LimitKind::ExecutionNodes)?;
+        self.execution_nodes.validate(LimitKind::ExecutionNodes)?;
 
-        self.execution_links
-            .validate(LimitKind::ExecutionLinks)?;
+        self.execution_links.validate(LimitKind::ExecutionLinks)?;
 
-        self.time_steps
-            .validate(LimitKind::TimeSteps)?;
+        self.time_steps.validate(LimitKind::TimeSteps)?;
 
-        self.pulses
-            .validate(LimitKind::Pulses)?;
+        self.pulses.validate(LimitKind::Pulses)?;
 
-        self.measurements
-            .validate(LimitKind::Measurements)?;
+        self.measurements.validate(LimitKind::Measurements)?;
 
-        self.resets
-            .validate(LimitKind::Resets)?;
+        self.resets.validate(LimitKind::Resets)?;
 
         self.transport_operations
             .validate(LimitKind::TransportOperations)?;
@@ -1089,10 +997,7 @@ impl ZqnLimits {
 
     /// Returns the configured limit for a resource dimension.
     #[must_use]
-    pub const fn limit(
-        &self,
-        resource: LimitKind,
-    ) -> Limit {
+    pub const fn limit(&self, resource: LimitKind) -> Limit {
         match resource {
             LimitKind::LogicalResources => self.logical_resources,
             LimitKind::PhysicalResources => self.physical_resources,
@@ -1139,11 +1044,7 @@ impl ZqnLimits {
 
     /// Checks whether a request is permitted without returning an error.
     #[must_use]
-    pub const fn permits(
-        &self,
-        resource: LimitKind,
-        requested: ResourceCount,
-    ) -> bool {
+    pub const fn permits(&self, resource: LimitKind, requested: ResourceCount) -> bool {
         self.limit(resource).permits(requested)
     }
 
@@ -1157,20 +1058,12 @@ impl ZqnLimits {
     }
 
     /// Validates a resource count represented by `u64`.
-    pub const fn check_u64(
-        &self,
-        resource: LimitKind,
-        requested: u64,
-    ) -> Result<(), LimitError> {
+    pub const fn check_u64(&self, resource: LimitKind, requested: u64) -> Result<(), LimitError> {
         self.check(resource, requested as ResourceCount)
     }
 
     /// Validates a resource count represented by `u128`.
-    pub const fn check_u128(
-        &self,
-        resource: LimitKind,
-        requested: u128,
-    ) -> Result<(), LimitError> {
+    pub const fn check_u128(&self, resource: LimitKind, requested: u128) -> Result<(), LimitError> {
         self.check(resource, requested)
     }
 
@@ -1189,11 +1082,9 @@ impl ZqnLimits {
     ) -> Result<usize, LimitError> {
         self.check(resource, requested)?;
 
-        usize::try_from(requested).map_err(|_| {
-            LimitError::HostSizeOverflow {
-                resource,
-                requested,
-            }
+        usize::try_from(requested).map_err(|_| LimitError::HostSizeOverflow {
+            resource,
+            requested,
         })
     }
 
@@ -1207,12 +1098,10 @@ impl ZqnLimits {
         let total = match a.checked_add(b) {
             Some(value) => value,
             None => {
-                return Err(
-                    LimitError::ArithmeticOverflow {
-                        resource,
-                        operation: ArithmeticOperation::Addition,
-                    },
-                )
+                return Err(LimitError::ArithmeticOverflow {
+                    resource,
+                    operation: ArithmeticOperation::Addition,
+                })
             }
         };
 
@@ -1230,12 +1119,10 @@ impl ZqnLimits {
         let total = match a.checked_mul(b) {
             Some(value) => value,
             None => {
-                return Err(
-                    LimitError::ArithmeticOverflow {
-                        resource,
-                        operation: ArithmeticOperation::Multiplication,
-                    },
-                )
+                return Err(LimitError::ArithmeticOverflow {
+                    resource,
+                    operation: ArithmeticOperation::Multiplication,
+                })
             }
         };
 
@@ -1263,24 +1150,20 @@ impl ZqnLimits {
         let first = match a.checked_mul(b) {
             Some(value) => value,
             None => {
-                return Err(
-                    LimitError::ArithmeticOverflow {
-                        resource,
-                        operation: ArithmeticOperation::Multiplication,
-                    },
-                )
+                return Err(LimitError::ArithmeticOverflow {
+                    resource,
+                    operation: ArithmeticOperation::Multiplication,
+                })
             }
         };
 
         let total = match first.checked_mul(c) {
             Some(value) => value,
             None => {
-                return Err(
-                    LimitError::ArithmeticOverflow {
-                        resource,
-                        operation: ArithmeticOperation::Multiplication,
-                    },
-                )
+                return Err(LimitError::ArithmeticOverflow {
+                    resource,
+                    operation: ArithmeticOperation::Multiplication,
+                })
             }
         };
 
@@ -1300,36 +1183,30 @@ impl ZqnLimits {
         let first = match a.checked_mul(b) {
             Some(value) => value,
             None => {
-                return Err(
-                    LimitError::ArithmeticOverflow {
-                        resource,
-                        operation: ArithmeticOperation::Multiplication,
-                    },
-                )
+                return Err(LimitError::ArithmeticOverflow {
+                    resource,
+                    operation: ArithmeticOperation::Multiplication,
+                })
             }
         };
 
         let second = match first.checked_mul(c) {
             Some(value) => value,
             None => {
-                return Err(
-                    LimitError::ArithmeticOverflow {
-                        resource,
-                        operation: ArithmeticOperation::Multiplication,
-                    },
-                )
+                return Err(LimitError::ArithmeticOverflow {
+                    resource,
+                    operation: ArithmeticOperation::Multiplication,
+                })
             }
         };
 
         let total = match second.checked_mul(d) {
             Some(value) => value,
             None => {
-                return Err(
-                    LimitError::ArithmeticOverflow {
-                        resource,
-                        operation: ArithmeticOperation::Multiplication,
-                    },
-                )
+                return Err(LimitError::ArithmeticOverflow {
+                    resource,
+                    operation: ArithmeticOperation::Multiplication,
+                })
             }
         };
 
@@ -1341,11 +1218,7 @@ impl ZqnLimits {
     ///
     /// The iterator is consumed incrementally so callers do not need to
     /// construct an additional collection merely for preflight.
-    pub fn check_sum<I>(
-        &self,
-        resource: LimitKind,
-        values: I,
-    ) -> Result<ResourceCount, LimitError>
+    pub fn check_sum<I>(&self, resource: LimitKind, values: I) -> Result<ResourceCount, LimitError>
     where
         I: IntoIterator<Item = ResourceCount>,
     {
@@ -1355,26 +1228,20 @@ impl ZqnLimits {
             total = match total.checked_add(value) {
                 Some(next) => next,
                 None => {
-                    return Err(
-                        LimitError::ArithmeticOverflow {
-                            resource,
-                            operation: ArithmeticOperation::Accumulation,
-                        },
-                    )
+                    return Err(LimitError::ArithmeticOverflow {
+                        resource,
+                        operation: ArithmeticOperation::Accumulation,
+                    })
                 }
             };
 
-            if let Some(maximum) =
-                self.limit(resource).maximum()
-            {
+            if let Some(maximum) = self.limit(resource).maximum() {
                 if total > maximum {
-                    return Err(
-                        LimitError::Exceeded {
-                            resource,
-                            requested: total,
-                            maximum,
-                        },
-                    );
+                    return Err(LimitError::Exceeded {
+                        resource,
+                        requested: total,
+                        maximum,
+                    });
                 }
             }
         }
@@ -1401,36 +1268,21 @@ impl ZqnLimits {
     /// The operation is monotonic: a stricter policy can only reduce
     /// permissions, never expand them.
     #[must_use]
-    pub const fn intersect(
-        &self,
-        other: &Self,
-    ) -> Self {
+    pub const fn intersect(&self, other: &Self) -> Self {
         Self {
             schema_version: ZQN_LIMITS_SCHEMA_VERSION,
 
-            logical_resources: self
-                .logical_resources
-                .minimum(other.logical_resources),
+            logical_resources: self.logical_resources.minimum(other.logical_resources),
 
-            physical_resources: self
-                .physical_resources
-                .minimum(other.physical_resources),
+            physical_resources: self.physical_resources.minimum(other.physical_resources),
 
-            classical_resources: self
-                .classical_resources
-                .minimum(other.classical_resources),
+            classical_resources: self.classical_resources.minimum(other.classical_resources),
 
-            operations: self
-                .operations
-                .minimum(other.operations),
+            operations: self.operations.minimum(other.operations),
 
-            depth: self
-                .depth
-                .minimum(other.depth),
+            depth: self.depth.minimum(other.depth),
 
-            faults: self
-                .faults
-                .minimum(other.faults),
+            faults: self.faults.minimum(other.faults),
 
             correlated_resources: self
                 .correlated_resources
@@ -1440,89 +1292,49 @@ impl ZqnLimits {
                 .distribution_entries
                 .minimum(other.distribution_entries),
 
-            samples: self
-                .samples
-                .minimum(other.samples),
+            samples: self.samples.minimum(other.samples),
 
-            tensor_elements: self
-                .tensor_elements
-                .minimum(other.tensor_elements),
+            tensor_elements: self.tensor_elements.minimum(other.tensor_elements),
 
-            matrix_elements: self
-                .matrix_elements
-                .minimum(other.matrix_elements),
+            matrix_elements: self.matrix_elements.minimum(other.matrix_elements),
 
-            channel_operators: self
-                .channel_operators
-                .minimum(other.channel_operators),
+            channel_operators: self.channel_operators.minimum(other.channel_operators),
 
-            parameters: self
-                .parameters
-                .minimum(other.parameters),
+            parameters: self.parameters.minimum(other.parameters),
 
-            calibration_entries: self
-                .calibration_entries
-                .minimum(other.calibration_entries),
+            calibration_entries: self.calibration_entries.minimum(other.calibration_entries),
 
-            observations: self
-                .observations
-                .minimum(other.observations),
+            observations: self.observations.minimum(other.observations),
 
-            experiments: self
-                .experiments
-                .minimum(other.experiments),
+            experiments: self.experiments.minimum(other.experiments),
 
-            noise_applications: self
-                .noise_applications
-                .minimum(other.noise_applications),
+            noise_applications: self.noise_applications.minimum(other.noise_applications),
 
-            buffered_events: self
-                .buffered_events
-                .minimum(other.buffered_events),
+            buffered_events: self.buffered_events.minimum(other.buffered_events),
 
-            memory_bytes: self
-                .memory_bytes
-                .minimum(other.memory_bytes),
+            memory_bytes: self.memory_bytes.minimum(other.memory_bytes),
 
-            serialized_bytes: self
-                .serialized_bytes
-                .minimum(other.serialized_bytes),
+            serialized_bytes: self.serialized_bytes.minimum(other.serialized_bytes),
 
-            parallel_tasks: self
-                .parallel_tasks
-                .minimum(other.parallel_tasks),
+            parallel_tasks: self.parallel_tasks.minimum(other.parallel_tasks),
 
-            execution_nodes: self
-                .execution_nodes
-                .minimum(other.execution_nodes),
+            execution_nodes: self.execution_nodes.minimum(other.execution_nodes),
 
-            execution_links: self
-                .execution_links
-                .minimum(other.execution_links),
+            execution_links: self.execution_links.minimum(other.execution_links),
 
-            time_steps: self
-                .time_steps
-                .minimum(other.time_steps),
+            time_steps: self.time_steps.minimum(other.time_steps),
 
-            pulses: self
-                .pulses
-                .minimum(other.pulses),
+            pulses: self.pulses.minimum(other.pulses),
 
-            measurements: self
-                .measurements
-                .minimum(other.measurements),
+            measurements: self.measurements.minimum(other.measurements),
 
-            resets: self
-                .resets
-                .minimum(other.resets),
+            resets: self.resets.minimum(other.resets),
 
             transport_operations: self
                 .transport_operations
                 .minimum(other.transport_operations),
 
-            composite_resources: self
-                .composite_resources
-                .minimum(other.composite_resources),
+            composite_resources: self.composite_resources.minimum(other.composite_resources),
 
             verification_operations: self
                 .verification_operations
@@ -1533,11 +1345,7 @@ impl ZqnLimits {
     /// Returns the effective limit for one resource after applying another
     /// limit.
     #[must_use]
-    pub const fn effective_limit(
-        &self,
-        resource: LimitKind,
-        external: Limit,
-    ) -> Limit {
+    pub const fn effective_limit(&self, resource: LimitKind, external: Limit) -> Limit {
         self.limit(resource).minimum(external)
     }
 
@@ -1546,10 +1354,7 @@ impl ZqnLimits {
     /// Policy intersection itself is schema-stable because both policies are
     /// represented by the current structure, but this explicit check prevents
     /// accidentally treating an unsupported deserialized policy as valid.
-    pub fn validate_compatible(
-        &self,
-        other: &Self,
-    ) -> Result<(), LimitError> {
+    pub fn validate_compatible(&self, other: &Self) -> Result<(), LimitError> {
         self.validate()?;
         other.validate()?;
 
@@ -1578,85 +1383,44 @@ impl ZqnLimitsBuilder {
     }
 
     /// Sets logical-resource limit.
-    pub const fn logical_resources(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.logical_resources =
-            Limit::bounded_for(
-                LimitKind::LogicalResources,
-                maximum,
-            )?;
+    pub const fn logical_resources(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.logical_resources = Limit::bounded_for(LimitKind::LogicalResources, maximum)?;
 
         Ok(self)
     }
 
     /// Sets physical-resource limit.
-    pub const fn physical_resources(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.physical_resources =
-            Limit::bounded_for(
-                LimitKind::PhysicalResources,
-                maximum,
-            )?;
+    pub const fn physical_resources(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.physical_resources = Limit::bounded_for(LimitKind::PhysicalResources, maximum)?;
 
         Ok(self)
     }
 
     /// Sets classical-resource limit.
-    pub const fn classical_resources(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
+    pub const fn classical_resources(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
         self.limits.classical_resources =
-            Limit::bounded_for(
-                LimitKind::ClassicalResources,
-                maximum,
-            )?;
+            Limit::bounded_for(LimitKind::ClassicalResources, maximum)?;
 
         Ok(self)
     }
 
     /// Sets operation limit.
-    pub const fn operations(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.operations =
-            Limit::bounded_for(
-                LimitKind::Operations,
-                maximum,
-            )?;
+    pub const fn operations(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.operations = Limit::bounded_for(LimitKind::Operations, maximum)?;
 
         Ok(self)
     }
 
     /// Sets depth limit.
-    pub const fn depth(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.depth =
-            Limit::bounded_for(
-                LimitKind::Depth,
-                maximum,
-            )?;
+    pub const fn depth(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.depth = Limit::bounded_for(LimitKind::Depth, maximum)?;
 
         Ok(self)
     }
 
     /// Sets fault limit.
-    pub const fn faults(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.faults =
-            Limit::bounded_for(
-                LimitKind::Faults,
-                maximum,
-            )?;
+    pub const fn faults(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.faults = Limit::bounded_for(LimitKind::Faults, maximum)?;
 
         Ok(self)
     }
@@ -1667,10 +1431,7 @@ impl ZqnLimitsBuilder {
         maximum: ResourceCount,
     ) -> Result<Self, LimitError> {
         self.limits.correlated_resources =
-            Limit::bounded_for(
-                LimitKind::CorrelatedResources,
-                maximum,
-            )?;
+            Limit::bounded_for(LimitKind::CorrelatedResources, maximum)?;
 
         Ok(self)
     }
@@ -1681,276 +1442,141 @@ impl ZqnLimitsBuilder {
         maximum: ResourceCount,
     ) -> Result<Self, LimitError> {
         self.limits.distribution_entries =
-            Limit::bounded_for(
-                LimitKind::DistributionEntries,
-                maximum,
-            )?;
+            Limit::bounded_for(LimitKind::DistributionEntries, maximum)?;
 
         Ok(self)
     }
 
     /// Sets sample/shot limit.
-    pub const fn samples(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.samples =
-            Limit::bounded_for(
-                LimitKind::Samples,
-                maximum,
-            )?;
+    pub const fn samples(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.samples = Limit::bounded_for(LimitKind::Samples, maximum)?;
 
         Ok(self)
     }
 
     /// Sets tensor-element limit.
-    pub const fn tensor_elements(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.tensor_elements =
-            Limit::bounded_for(
-                LimitKind::TensorElements,
-                maximum,
-            )?;
+    pub const fn tensor_elements(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.tensor_elements = Limit::bounded_for(LimitKind::TensorElements, maximum)?;
 
         Ok(self)
     }
 
     /// Sets matrix-element limit.
-    pub const fn matrix_elements(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.matrix_elements =
-            Limit::bounded_for(
-                LimitKind::MatrixElements,
-                maximum,
-            )?;
+    pub const fn matrix_elements(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.matrix_elements = Limit::bounded_for(LimitKind::MatrixElements, maximum)?;
 
         Ok(self)
     }
 
     /// Sets channel-operator limit.
-    pub const fn channel_operators(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.channel_operators =
-            Limit::bounded_for(
-                LimitKind::ChannelOperators,
-                maximum,
-            )?;
+    pub const fn channel_operators(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.channel_operators = Limit::bounded_for(LimitKind::ChannelOperators, maximum)?;
 
         Ok(self)
     }
 
     /// Sets parameter limit.
-    pub const fn parameters(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.parameters =
-            Limit::bounded_for(
-                LimitKind::Parameters,
-                maximum,
-            )?;
+    pub const fn parameters(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.parameters = Limit::bounded_for(LimitKind::Parameters, maximum)?;
 
         Ok(self)
     }
 
     /// Sets calibration-entry limit.
-    pub const fn calibration_entries(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
+    pub const fn calibration_entries(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
         self.limits.calibration_entries =
-            Limit::bounded_for(
-                LimitKind::CalibrationEntries,
-                maximum,
-            )?;
+            Limit::bounded_for(LimitKind::CalibrationEntries, maximum)?;
 
         Ok(self)
     }
 
     /// Sets observation limit.
-    pub const fn observations(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.observations =
-            Limit::bounded_for(
-                LimitKind::Observations,
-                maximum,
-            )?;
+    pub const fn observations(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.observations = Limit::bounded_for(LimitKind::Observations, maximum)?;
 
         Ok(self)
     }
 
     /// Sets experiment limit.
-    pub const fn experiments(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.experiments =
-            Limit::bounded_for(
-                LimitKind::Experiments,
-                maximum,
-            )?;
+    pub const fn experiments(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.experiments = Limit::bounded_for(LimitKind::Experiments, maximum)?;
 
         Ok(self)
     }
 
     /// Sets materialized noise-application limit.
-    pub const fn noise_applications(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.noise_applications =
-            Limit::bounded_for(
-                LimitKind::NoiseApplications,
-                maximum,
-            )?;
+    pub const fn noise_applications(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.noise_applications = Limit::bounded_for(LimitKind::NoiseApplications, maximum)?;
 
         Ok(self)
     }
 
     /// Sets buffered-event limit.
-    pub const fn buffered_events(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.buffered_events =
-            Limit::bounded_for(
-                LimitKind::BufferedEvents,
-                maximum,
-            )?;
+    pub const fn buffered_events(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.buffered_events = Limit::bounded_for(LimitKind::BufferedEvents, maximum)?;
 
         Ok(self)
     }
 
     /// Sets memory-byte limit.
-    pub const fn memory_bytes(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.memory_bytes =
-            Limit::bounded_for(
-                LimitKind::MemoryBytes,
-                maximum,
-            )?;
+    pub const fn memory_bytes(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.memory_bytes = Limit::bounded_for(LimitKind::MemoryBytes, maximum)?;
 
         Ok(self)
     }
 
     /// Sets serialized-byte limit.
-    pub const fn serialized_bytes(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.serialized_bytes =
-            Limit::bounded_for(
-                LimitKind::SerializedBytes,
-                maximum,
-            )?;
+    pub const fn serialized_bytes(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.serialized_bytes = Limit::bounded_for(LimitKind::SerializedBytes, maximum)?;
 
         Ok(self)
     }
 
     /// Sets parallel-task limit.
-    pub const fn parallel_tasks(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.parallel_tasks =
-            Limit::bounded_for(
-                LimitKind::ParallelTasks,
-                maximum,
-            )?;
+    pub const fn parallel_tasks(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.parallel_tasks = Limit::bounded_for(LimitKind::ParallelTasks, maximum)?;
 
         Ok(self)
     }
 
     /// Sets execution-node limit.
-    pub const fn execution_nodes(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.execution_nodes =
-            Limit::bounded_for(
-                LimitKind::ExecutionNodes,
-                maximum,
-            )?;
+    pub const fn execution_nodes(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.execution_nodes = Limit::bounded_for(LimitKind::ExecutionNodes, maximum)?;
 
         Ok(self)
     }
 
     /// Sets execution-link limit.
-    pub const fn execution_links(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.execution_links =
-            Limit::bounded_for(
-                LimitKind::ExecutionLinks,
-                maximum,
-            )?;
+    pub const fn execution_links(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.execution_links = Limit::bounded_for(LimitKind::ExecutionLinks, maximum)?;
 
         Ok(self)
     }
 
     /// Sets time-step limit.
-    pub const fn time_steps(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.time_steps =
-            Limit::bounded_for(
-                LimitKind::TimeSteps,
-                maximum,
-            )?;
+    pub const fn time_steps(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.time_steps = Limit::bounded_for(LimitKind::TimeSteps, maximum)?;
 
         Ok(self)
     }
 
     /// Sets pulse limit.
-    pub const fn pulses(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.pulses =
-            Limit::bounded_for(
-                LimitKind::Pulses,
-                maximum,
-            )?;
+    pub const fn pulses(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.pulses = Limit::bounded_for(LimitKind::Pulses, maximum)?;
 
         Ok(self)
     }
 
     /// Sets measurement limit.
-    pub const fn measurements(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.measurements =
-            Limit::bounded_for(
-                LimitKind::Measurements,
-                maximum,
-            )?;
+    pub const fn measurements(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.measurements = Limit::bounded_for(LimitKind::Measurements, maximum)?;
 
         Ok(self)
     }
 
     /// Sets reset limit.
-    pub const fn resets(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
-        self.limits.resets =
-            Limit::bounded_for(
-                LimitKind::Resets,
-                maximum,
-            )?;
+    pub const fn resets(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
+        self.limits.resets = Limit::bounded_for(LimitKind::Resets, maximum)?;
 
         Ok(self)
     }
@@ -1961,24 +1587,15 @@ impl ZqnLimitsBuilder {
         maximum: ResourceCount,
     ) -> Result<Self, LimitError> {
         self.limits.transport_operations =
-            Limit::bounded_for(
-                LimitKind::TransportOperations,
-                maximum,
-            )?;
+            Limit::bounded_for(LimitKind::TransportOperations, maximum)?;
 
         Ok(self)
     }
 
     /// Sets composite-resource limit.
-    pub const fn composite_resources(
-        mut self,
-        maximum: ResourceCount,
-    ) -> Result<Self, LimitError> {
+    pub const fn composite_resources(mut self, maximum: ResourceCount) -> Result<Self, LimitError> {
         self.limits.composite_resources =
-            Limit::bounded_for(
-                LimitKind::CompositeResources,
-                maximum,
-            )?;
+            Limit::bounded_for(LimitKind::CompositeResources, maximum)?;
 
         Ok(self)
     }
@@ -1989,10 +1606,7 @@ impl ZqnLimitsBuilder {
         maximum: ResourceCount,
     ) -> Result<Self, LimitError> {
         self.limits.verification_operations =
-            Limit::bounded_for(
-                LimitKind::VerificationOperations,
-                maximum,
-            )?;
+            Limit::bounded_for(LimitKind::VerificationOperations, maximum)?;
 
         Ok(self)
     }
@@ -2005,8 +1619,7 @@ impl ZqnLimitsBuilder {
         resource: LimitKind,
         maximum: Option<ResourceCount>,
     ) -> Result<Self, LimitError> {
-        let limit =
-            Limit::from_option(resource, maximum)?;
+        let limit = Limit::from_option(resource, maximum)?;
 
         match resource {
             LimitKind::LogicalResources => {
@@ -2130,15 +1743,12 @@ impl ZqnLimitsBuilder {
             }
 
             LimitKind::Unknown => {
-                return Err(
-                    LimitError::InvalidValue {
-                        resource,
-                        value: maximum.unwrap_or(0),
-                        reason:
-                            "unknown resources cannot be configured \
+                return Err(LimitError::InvalidValue {
+                    resource,
+                    value: maximum.unwrap_or(0),
+                    reason: "unknown resources cannot be configured \
                              through the canonical policy",
-                    },
-                );
+                });
             }
         }
 
@@ -2158,15 +1768,7 @@ impl ZqnLimitsBuilder {
 ///
 /// It allows higher-level systems to preflight multiple dimensions without
 /// making this module depend on IR, hardware, routing or simulation types.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ResourceRequest {
     /// Resource dimension.
     pub resource: LimitKind,
@@ -2178,25 +1780,13 @@ pub struct ResourceRequest {
 impl ResourceRequest {
     /// Creates a resource request.
     #[must_use]
-    pub const fn new(
-        resource: LimitKind,
-        amount: ResourceCount,
-    ) -> Self {
-        Self {
-            resource,
-            amount,
-        }
+    pub const fn new(resource: LimitKind, amount: ResourceCount) -> Self {
+        Self { resource, amount }
     }
 
     /// Validates the request against a policy.
-    pub const fn check(
-        self,
-        limits: &ZqnLimits,
-    ) -> Result<(), LimitError> {
-        limits.check(
-            self.resource,
-            self.amount,
-        )
+    pub const fn check(self, limits: &ZqnLimits) -> Result<(), LimitError> {
+        limits.check(self.resource, self.amount)
     }
 }
 
@@ -2204,10 +1794,7 @@ impl ResourceRequest {
 ///
 /// Requests are evaluated incrementally. No additional collection is
 /// allocated.
-pub fn check_requests<I>(
-    limits: &ZqnLimits,
-    requests: I,
-) -> Result<(), LimitError>
+pub fn check_requests<I>(limits: &ZqnLimits, requests: I) -> Result<(), LimitError>
 where
     I: IntoIterator<Item = ResourceRequest>,
 {
@@ -2227,24 +1814,15 @@ pub fn check_allocation_size(
     resource: LimitKind,
     requested: ResourceCount,
 ) -> Result<usize, LimitError> {
-    limits.check_allocation(
-        resource,
-        requested,
-    )
+    limits.check_allocation(resource, requested)
 }
 
 /// Creates an explicitly bounded limit.
 ///
 /// This helper is convenient for callers that want a named resource in the
 /// resulting diagnostic.
-pub const fn bounded(
-    resource: LimitKind,
-    maximum: ResourceCount,
-) -> Result<Limit, LimitError> {
-    Limit::bounded_for(
-        resource,
-        maximum,
-    )
+pub const fn bounded(resource: LimitKind, maximum: ResourceCount) -> Result<Limit, LimitError> {
+    Limit::bounded_for(resource, maximum)
 }
 
 /// Creates an unlimited limit.
@@ -2257,10 +1835,7 @@ pub const fn unlimited() -> Limit {
 ///
 /// Unlimited behaves as mathematical infinity.
 #[must_use]
-pub const fn minimum(
-    left: Limit,
-    right: Limit,
-) -> Limit {
+pub const fn minimum(left: Limit, right: Limit) -> Limit {
     left.minimum(right)
 }
 
@@ -2272,18 +1847,11 @@ mod tests {
     fn default_policy_is_unlimited() {
         let limits = ZqnLimits::default();
 
-        assert_eq!(
-            limits.schema_version,
-            ZQN_LIMITS_SCHEMA_VERSION
-        );
+        assert_eq!(limits.schema_version, ZQN_LIMITS_SCHEMA_VERSION);
 
-        assert!(limits
-            .logical_resources
-            .is_unlimited());
+        assert!(limits.logical_resources.is_unlimited());
 
-        assert!(limits
-            .physical_resources
-            .is_unlimited());
+        assert!(limits.physical_resources.is_unlimited());
 
         assert!(limits.operations.is_unlimited());
         assert!(limits.faults.is_unlimited());
@@ -2295,10 +1863,7 @@ mod tests {
 
     #[test]
     fn zero_limit_is_rejected() {
-        let result = Limit::bounded_for(
-            LimitKind::Operations,
-            0,
-        );
+        let result = Limit::bounded_for(LimitKind::Operations, 0);
 
         assert_eq!(
             result,
@@ -2319,11 +1884,8 @@ mod tests {
 
     #[test]
     fn bounded_limit_accepts_boundary() {
-        let limit = Limit::bounded_for(
-            LimitKind::Operations,
-            100,
-        )
-        .expect("positive limit must be valid");
+        let limit =
+            Limit::bounded_for(LimitKind::Operations, 100).expect("positive limit must be valid");
 
         assert!(limit.permits(100));
         assert!(!limit.permits(101));
@@ -2331,16 +1893,10 @@ mod tests {
 
     #[test]
     fn bounded_limit_rejects_excess() {
-        let limit = Limit::bounded_for(
-            LimitKind::Operations,
-            100,
-        )
-        .expect("positive limit must be valid");
+        let limit =
+            Limit::bounded_for(LimitKind::Operations, 100).expect("positive limit must be valid");
 
-        let result = limit.check(
-            LimitKind::Operations,
-            101,
-        );
+        let result = limit.check(LimitKind::Operations, 101);
 
         assert_eq!(
             result,
@@ -2362,37 +1918,18 @@ mod tests {
             .build()
             .expect("valid policy");
 
-        assert!(limits
-            .check(
-                LimitKind::Operations,
-                10
-            )
-            .is_ok());
+        assert!(limits.check(LimitKind::Operations, 10).is_ok());
 
-        assert!(limits
-            .check(
-                LimitKind::Faults,
-                20
-            )
-            .is_ok());
+        assert!(limits.check(LimitKind::Faults, 20).is_ok());
 
-        assert!(limits
-            .check(
-                LimitKind::Operations,
-                11
-            )
-            .is_err());
+        assert!(limits.check(LimitKind::Operations, 11).is_err());
     }
 
     #[test]
     fn checked_add_rejects_u128_overflow() {
         let limits = ZqnLimits::unlimited();
 
-        let result = limits.check_add(
-            LimitKind::Operations,
-            u128::MAX,
-            1,
-        );
+        let result = limits.check_add(LimitKind::Operations, u128::MAX, 1);
 
         assert_eq!(
             result,
@@ -2407,11 +1944,7 @@ mod tests {
     fn checked_multiplication_rejects_u128_overflow() {
         let limits = ZqnLimits::unlimited();
 
-        let result = limits.check_mul(
-            LimitKind::TensorElements,
-            u128::MAX,
-            2,
-        );
+        let result = limits.check_mul(LimitKind::TensorElements, u128::MAX, 2);
 
         assert_eq!(
             result,
@@ -2430,19 +1963,11 @@ mod tests {
             .build()
             .expect("valid policy");
 
-        let result = limits.check_mul(
-            LimitKind::TensorElements,
-            10,
-            10,
-        );
+        let result = limits.check_mul(LimitKind::TensorElements, 10, 10);
 
         assert_eq!(result, Ok(100));
 
-        let result = limits.check_mul(
-            LimitKind::TensorElements,
-            10,
-            11,
-        );
+        let result = limits.check_mul(LimitKind::TensorElements, 10, 11);
 
         assert_eq!(
             result,
@@ -2464,10 +1989,7 @@ mod tests {
 
         let values = [20_u128, 30, 40, 11];
 
-        let result = limits.check_sum(
-            LimitKind::Faults,
-            values,
-        );
+        let result = limits.check_sum(LimitKind::Faults, values);
 
         assert_eq!(
             result,
@@ -2483,15 +2005,9 @@ mod tests {
     fn checked_sum_detects_u128_overflow() {
         let limits = ZqnLimits::unlimited();
 
-        let values = [
-            u128::MAX,
-            1_u128,
-        ];
+        let values = [u128::MAX, 1_u128];
 
-        let result = limits.check_sum(
-            LimitKind::Operations,
-            values,
-        );
+        let result = limits.check_sum(LimitKind::Operations, values);
 
         assert_eq!(
             result,
@@ -2506,36 +2022,25 @@ mod tests {
     fn host_size_conversion_is_checked() {
         let limits = ZqnLimits::unlimited();
 
-        let requested =
-            usize::MAX as ResourceCount + 1;
+        let requested = usize::MAX as ResourceCount + 1;
 
-        let result =
-            limits.check_allocation(
-                LimitKind::MemoryBytes,
-                requested,
-            );
+        let result = limits.check_allocation(LimitKind::MemoryBytes, requested);
 
         if usize::MAX < u128::MAX as usize {
             assert!(matches!(
                 result,
-                Err(
-                    LimitError::HostSizeOverflow {
-                        resource:
-                            LimitKind::MemoryBytes,
-                        ..
-                    }
-                )
+                Err(LimitError::HostSizeOverflow {
+                    resource: LimitKind::MemoryBytes,
+                    ..
+                })
             ));
         } else {
             assert_eq!(
                 result,
-                Err(
-                    LimitError::HostSizeOverflow {
-                        resource:
-                            LimitKind::MemoryBytes,
-                        ..
-                    }
-                )
+                Err(LimitError::HostSizeOverflow {
+                    resource: LimitKind::MemoryBytes,
+                    ..
+                })
             );
         }
     }
@@ -2556,48 +2061,28 @@ mod tests {
             .build()
             .expect("valid policy");
 
-        let effective =
-            left.intersect(&right);
+        let effective = left.intersect(&right);
 
-        assert_eq!(
-            effective
-                .operations
-                .maximum(),
-            Some(50)
-        );
+        assert_eq!(effective.operations.maximum(), Some(50));
 
-        assert_eq!(
-            effective
-                .samples
-                .maximum(),
-            Some(1_000)
-        );
+        assert_eq!(effective.samples.maximum(), Some(1_000));
     }
 
     #[test]
     fn unlimited_is_identity_for_intersection() {
-        let bounded_policy =
-            ZqnLimitsBuilder::new()
-                .operations(100)
-                .expect("valid limit")
-                .build()
-                .expect("valid policy");
+        let bounded_policy = ZqnLimitsBuilder::new()
+            .operations(100)
+            .expect("valid limit")
+            .build()
+            .expect("valid policy");
 
-        let unlimited_policy =
-            ZqnLimits::unlimited();
+        let unlimited_policy = ZqnLimits::unlimited();
 
-        let effective =
-            bounded_policy
-                .intersect(&unlimited_policy);
+        let effective = bounded_policy.intersect(&unlimited_policy);
 
-        assert_eq!(
-            effective.operations.maximum(),
-            Some(100)
-        );
+        assert_eq!(effective.operations.maximum(), Some(100));
 
-        assert!(effective
-            .faults
-            .is_unlimited());
+        assert!(effective.faults.is_unlimited());
     }
 
     #[test]
@@ -2605,27 +2090,19 @@ mod tests {
         let limits = ZqnLimitsBuilder::new()
             .operations(100)
             .expect("valid limit")
-            .with_limit(
-                LimitKind::Samples,
-                None,
-            )
+            .with_limit(LimitKind::Samples, None)
             .expect("unlimited is valid")
             .build()
             .expect("valid policy");
 
-        assert_eq!(
-            limits.operations.maximum(),
-            Some(100)
-        );
+        assert_eq!(limits.operations.maximum(), Some(100));
 
         assert!(limits.samples.is_unlimited());
     }
 
     #[test]
     fn builder_rejects_zero() {
-        let result =
-            ZqnLimitsBuilder::new()
-                .operations(0);
+        let result = ZqnLimitsBuilder::new().operations(0);
 
         assert_eq!(
             result,
@@ -2637,22 +2114,14 @@ mod tests {
 
     #[test]
     fn unknown_resource_is_not_configurable() {
-        let result =
-            ZqnLimitsBuilder::new()
-                .with_limit(
-                    LimitKind::Unknown,
-                    Some(10),
-                );
+        let result = ZqnLimitsBuilder::new().with_limit(LimitKind::Unknown, Some(10));
 
         assert!(matches!(
             result,
-            Err(
-                LimitError::InvalidValue {
-                    resource:
-                        LimitKind::Unknown,
-                    ..
-                }
-            )
+            Err(LimitError::InvalidValue {
+                resource: LimitKind::Unknown,
+                ..
+            })
         ));
     }
 
@@ -2664,11 +2133,7 @@ mod tests {
             .build()
             .expect("valid policy");
 
-        let request =
-            ResourceRequest::new(
-                LimitKind::Faults,
-                10,
-            );
+        let request = ResourceRequest::new(LimitKind::Faults, 10);
 
         assert!(request.check(&limits).is_ok());
         assert!(request.check(&limits).is_ok());
@@ -2685,186 +2150,106 @@ mod tests {
             .expect("valid policy");
 
         let requests = [
-            ResourceRequest::new(
-                LimitKind::Operations,
-                100,
-            ),
-            ResourceRequest::new(
-                LimitKind::Faults,
-                200,
-            ),
+            ResourceRequest::new(LimitKind::Operations, 100),
+            ResourceRequest::new(LimitKind::Faults, 200),
         ];
 
-        assert!(
-            check_requests(
-                &limits,
-                requests
-            )
-            .is_ok()
-        );
+        assert!(check_requests(&limits, requests).is_ok());
     }
 
     #[test]
     fn schema_mismatch_is_rejected() {
-        let mut limits =
-            ZqnLimits::unlimited();
+        let mut limits = ZqnLimits::unlimited();
 
-        limits.schema_version =
-            ZQN_LIMITS_SCHEMA_VERSION + 1;
+        limits.schema_version = ZQN_LIMITS_SCHEMA_VERSION + 1;
 
         let result = limits.validate();
 
         assert_eq!(
             result,
-            Err(
-                LimitError::UnsupportedSchema {
-                    found:
-                        ZQN_LIMITS_SCHEMA_VERSION
-                            + 1,
-                    expected:
-                        ZQN_LIMITS_SCHEMA_VERSION,
-                }
-            )
+            Err(LimitError::UnsupportedSchema {
+                found: ZQN_LIMITS_SCHEMA_VERSION + 1,
+                expected: ZQN_LIMITS_SCHEMA_VERSION,
+            })
         );
     }
 
     #[test]
     fn display_is_stable() {
         assert_eq!(
-            LimitKind::PhysicalResources
-                .to_string(),
+            LimitKind::PhysicalResources.to_string(),
             "physical_resources"
         );
 
+        assert_eq!(LimitKind::TensorElements.to_string(), "tensor_elements");
+
+        assert_eq!(Limit::unlimited().to_string(), "unlimited");
+
         assert_eq!(
-            LimitKind::TensorElements
+            Limit::bounded_for(LimitKind::Operations, 42,)
+                .expect("valid")
                 .to_string(),
-            "tensor_elements"
-        );
-
-        assert_eq!(
-            Limit::unlimited().to_string(),
-            "unlimited"
-        );
-
-        assert_eq!(
-            Limit::bounded_for(
-                LimitKind::Operations,
-                42,
-            )
-            .expect("valid")
-            .to_string(),
             "42"
         );
     }
 
     #[test]
     fn serde_round_trip_preserves_policy() {
-        let original =
-            ZqnLimitsBuilder::new()
-                .logical_resources(1_000)
-                .expect("valid limit")
-                .physical_resources(2_000)
-                .expect("valid limit")
-                .operations(50_000)
-                .expect("valid limit")
-                .faults(100_000)
-                .expect("valid limit")
-                .samples(1_000_000)
-                .expect("valid limit")
-                .memory_bytes(
-                    1024 * 1024,
-                )
-                .expect("valid limit")
-                .build()
-                .expect("valid policy");
+        let original = ZqnLimitsBuilder::new()
+            .logical_resources(1_000)
+            .expect("valid limit")
+            .physical_resources(2_000)
+            .expect("valid limit")
+            .operations(50_000)
+            .expect("valid limit")
+            .faults(100_000)
+            .expect("valid limit")
+            .samples(1_000_000)
+            .expect("valid limit")
+            .memory_bytes(1024 * 1024)
+            .expect("valid limit")
+            .build()
+            .expect("valid policy");
 
-        let encoded =
-            serde_json::to_string(&original)
-                .expect("serialization must succeed");
+        let encoded = serde_json::to_string(&original).expect("serialization must succeed");
 
         let decoded =
-            serde_json::from_str::<ZqnLimits>(
-                &encoded,
-            )
-            .expect(
-                "deserialization must succeed",
-            );
+            serde_json::from_str::<ZqnLimits>(&encoded).expect("deserialization must succeed");
 
-        assert_eq!(
-            original,
-            decoded
-        );
+        assert_eq!(original, decoded);
     }
 
     #[test]
     fn huge_finite_values_are_valid_policy_values() {
-        let maximum =
-            u128::MAX;
+        let maximum = u128::MAX;
 
-        let limits =
-            ZqnLimitsBuilder::new()
-                .operations(maximum)
-                .expect("u128::MAX is a valid positive policy")
-                .faults(maximum)
-                .expect("u128::MAX is a valid positive policy")
-                .build()
-                .expect("policy is valid");
+        let limits = ZqnLimitsBuilder::new()
+            .operations(maximum)
+            .expect("u128::MAX is a valid positive policy")
+            .faults(maximum)
+            .expect("u128::MAX is a valid positive policy")
+            .build()
+            .expect("policy is valid");
 
-        assert_eq!(
-            limits.operations.maximum(),
-            Some(maximum)
-        );
+        assert_eq!(limits.operations.maximum(), Some(maximum));
 
-        assert!(
-            limits
-                .check(
-                    LimitKind::Operations,
-                    maximum
-                )
-                .is_ok()
-        );
+        assert!(limits.check(LimitKind::Operations, maximum).is_ok());
     }
 
     #[test]
     fn no_finite_default_machine_size_exists() {
-        let limits =
-            ZqnLimits::default();
+        let limits = ZqnLimits::default();
 
-        assert!(
-            limits
-                .physical_resources
-                .is_unlimited()
-        );
+        assert!(limits.physical_resources.is_unlimited());
 
-        assert!(
-            limits
-                .logical_resources
-                .is_unlimited()
-        );
+        assert!(limits.logical_resources.is_unlimited());
 
-        assert!(
-            limits
-                .operations
-                .is_unlimited()
-        );
+        assert!(limits.operations.is_unlimited());
 
-        assert!(
-            limits
-                .faults
-                .is_unlimited()
-        );
+        assert!(limits.faults.is_unlimited());
 
-        assert!(
-            limits
-                .samples
-                .is_unlimited()
-        );
+        assert!(limits.samples.is_unlimited());
 
-        assert!(
-            limits
-                .tensor_elements
-                .is_unlimited()
-        );
+        assert!(limits.tensor_elements.is_unlimited());
     }
 }

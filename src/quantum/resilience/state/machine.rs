@@ -215,8 +215,7 @@ use core::fmt;
 use std::collections::VecDeque;
 
 /// Stable schema identifier for the resilience state machine.
-pub const STATE_MACHINE_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.state.machine";
+pub const STATE_MACHINE_SCHEMA_ID: &str = "zamani.quantum.resilience.state.machine";
 
 /// Durable semantic schema version.
 ///
@@ -337,10 +336,7 @@ impl ResilienceState {
     /// Returns whether the state is terminal.
     #[must_use]
     pub const fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Completed | Self::Escalated | Self::Failed
-        )
+        matches!(self, Self::Completed | Self::Escalated | Self::Failed)
     }
 
     /// Returns whether lifecycle processing is still active.
@@ -429,9 +425,7 @@ impl ResilienceEvent {
             Self::AdaptationComplete => "adaptation_complete",
             Self::RecoveryComplete => "recovery_complete",
             Self::VerificationAccepted => "verification_accepted",
-            Self::VerificationRequiresRecovery => {
-                "verification_requires_recovery"
-            }
+            Self::VerificationRequiresRecovery => "verification_requires_recovery",
             Self::Escalate => "escalate",
             Self::Fail => "fail",
             Self::Replan => "replan",
@@ -559,10 +553,7 @@ pub enum StateMachineError {
     SequenceOverflow,
 
     /// A replay record has a non-contiguous sequence number.
-    ReplaySequenceMismatch {
-        expected: u64,
-        actual: u64,
-    },
+    ReplaySequenceMismatch { expected: u64, actual: u64 },
 
     /// A replay record does not match the canonical transition graph.
     ReplayTransitionMismatch {
@@ -582,9 +573,9 @@ impl fmt::Display for StateMachineError {
                 "invalid resilience transition: state={from}, event={event}"
             ),
 
-            Self::SequenceOverflow => formatter.write_str(
-                "resilience state-machine sequence overflow",
-            ),
+            Self::SequenceOverflow => {
+                formatter.write_str("resilience state-machine sequence overflow")
+            }
 
             Self::ReplaySequenceMismatch { expected, actual } => write!(
                 formatter,
@@ -819,9 +810,7 @@ impl ResilienceStateMachine {
             // Verification
             // ----------------------------------------------------------------
             (S::Verifying, E::VerificationAccepted) => Some(S::Completed),
-            (S::Verifying, E::VerificationRequiresRecovery) => {
-                Some(S::Planning)
-            }
+            (S::Verifying, E::VerificationRequiresRecovery) => Some(S::Planning),
             (S::Verifying, E::Replan) => Some(S::Planning),
             (S::Verifying, E::Redetect) => Some(S::Detecting),
             (S::Verifying, E::Escalate) => Some(S::Escalated),
@@ -848,15 +837,11 @@ impl ResilienceStateMachine {
     /// - invalid transition => no mutation;
     /// - sequence overflow => no mutation;
     /// - valid transition => state, sequence and optional history advance.
-    pub fn apply(
-        &mut self,
-        event: ResilienceEvent,
-    ) -> Result<Transition, StateMachineError> {
+    pub fn apply(&mut self, event: ResilienceEvent) -> Result<Transition, StateMachineError> {
         let from = self.state;
 
-        let to = Self::next_state(from, event).ok_or(
-            StateMachineError::InvalidTransition { from, event },
-        )?;
+        let to = Self::next_state(from, event)
+            .ok_or(StateMachineError::InvalidTransition { from, event })?;
 
         let sequence = self
             .sequence
@@ -878,10 +863,7 @@ impl ResilienceStateMachine {
     ///
     /// The caller owns the input collection, so this method does not introduce
     /// a hidden lifecycle-size limit.
-    pub fn apply_all<I>(
-        &mut self,
-        events: I,
-    ) -> Result<Vec<Transition>, StateMachineError>
+    pub fn apply_all<I>(&mut self, events: I) -> Result<Vec<Transition>, StateMachineError>
     where
         I: IntoIterator<Item = ResilienceEvent>,
     {
@@ -911,17 +893,13 @@ impl ResilienceStateMachine {
     /// - the recorded destination state.
     ///
     /// A failed replay leaves the original machine unchanged.
-    pub fn replay<I>(
-        &mut self,
-        transitions: I,
-    ) -> Result<(), StateMachineError>
+    pub fn replay<I>(&mut self, transitions: I) -> Result<(), StateMachineError>
     where
         I: IntoIterator<Item = Transition>,
     {
         let transitions: Vec<Transition> = transitions.into_iter().collect();
 
-        let mut candidate =
-            Self::with_history_capacity(self.history_capacity);
+        let mut candidate = Self::with_history_capacity(self.history_capacity);
 
         for expected in transitions {
             let actual_sequence = candidate
@@ -930,26 +908,22 @@ impl ResilienceStateMachine {
                 .ok_or(StateMachineError::SequenceOverflow)?;
 
             if expected.sequence != actual_sequence {
-                return Err(
-                    StateMachineError::ReplaySequenceMismatch {
-                        expected: actual_sequence,
-                        actual: expected.sequence,
-                    },
-                );
+                return Err(StateMachineError::ReplaySequenceMismatch {
+                    expected: actual_sequence,
+                    actual: expected.sequence,
+                });
             }
 
             let actual = candidate.apply(expected.event)?;
 
             if actual != expected {
-                return Err(
-                    StateMachineError::ReplayTransitionMismatch {
-                        expected_from: expected.from,
-                        actual_from: actual.from,
-                        event: expected.event,
-                        expected_to: expected.to,
-                        actual_to: actual.to,
-                    },
-                );
+                return Err(StateMachineError::ReplayTransitionMismatch {
+                    expected_from: expected.from,
+                    actual_from: actual.from,
+                    event: expected.event,
+                    expected_to: expected.to,
+                    actual_to: actual.to,
+                });
             }
         }
 
@@ -1005,8 +979,7 @@ mod tests {
 
     #[test]
     fn happy_path_is_deterministic() {
-        let mut machine =
-            ResilienceStateMachine::with_history_capacity(32);
+        let mut machine = ResilienceStateMachine::with_history_capacity(32);
 
         let events = [
             ResilienceEvent::StartDetection,
@@ -1019,16 +992,12 @@ mod tests {
         ];
 
         for (index, event) in events.into_iter().enumerate() {
-            let transition =
-                machine.apply(event).expect("transition must be valid");
+            let transition = machine.apply(event).expect("transition must be valid");
 
             assert_eq!(transition.sequence(), (index as u64) + 1);
         }
 
-        assert_eq!(
-            machine.state(),
-            ResilienceState::Completed
-        );
+        assert_eq!(machine.state(), ResilienceState::Completed);
         assert!(machine.is_terminal());
         assert!(!machine.is_active());
         assert_eq!(machine.history_len(), 7);
@@ -1038,8 +1007,7 @@ mod tests {
     fn invalid_transition_does_not_mutate() {
         let mut machine = ResilienceStateMachine::new();
 
-        let result =
-            machine.apply(ResilienceEvent::DiagnosisComplete);
+        let result = machine.apply(ResilienceEvent::DiagnosisComplete);
 
         assert!(matches!(
             result,
@@ -1062,9 +1030,7 @@ mod tests {
             .apply(ResilienceEvent::StartDetection)
             .expect("valid");
 
-        machine
-            .apply(ResilienceEvent::Fail)
-            .expect("valid");
+        machine.apply(ResilienceEvent::Fail).expect("valid");
 
         assert_eq!(machine.state(), ResilienceState::Failed);
         assert!(!machine.can_apply(ResilienceEvent::StartDetection));
@@ -1080,8 +1046,7 @@ mod tests {
 
     #[test]
     fn history_is_bounded() {
-        let mut machine =
-            ResilienceStateMachine::with_history_capacity(2);
+        let mut machine = ResilienceStateMachine::with_history_capacity(2);
 
         machine
             .apply_all([
@@ -1109,16 +1074,12 @@ mod tests {
         assert_eq!(machine.history_len(), 0);
         assert!(machine.last_transition().is_none());
         assert_eq!(machine.sequence(), 1);
-        assert_eq!(
-            machine.state(),
-            ResilienceState::Detecting
-        );
+        assert_eq!(machine.state(), ResilienceState::Detecting);
     }
 
     #[test]
     fn capacity_can_be_changed_without_changing_state() {
-        let mut machine =
-            ResilienceStateMachine::with_history_capacity(4);
+        let mut machine = ResilienceStateMachine::with_history_capacity(4);
 
         machine
             .apply_all([
@@ -1153,8 +1114,7 @@ mod tests {
 
     #[test]
     fn replay_reconstructs_same_state() {
-        let mut original =
-            ResilienceStateMachine::with_history_capacity(16);
+        let mut original = ResilienceStateMachine::with_history_capacity(16);
 
         original
             .apply_all([
@@ -1167,15 +1127,11 @@ mod tests {
             ])
             .expect("valid lifecycle");
 
-        let records: Vec<Transition> =
-            original.history().iter().copied().collect();
+        let records: Vec<Transition> = original.history().iter().copied().collect();
 
-        let mut replayed =
-            ResilienceStateMachine::with_history_capacity(16);
+        let mut replayed = ResilienceStateMachine::with_history_capacity(16);
 
-        replayed
-            .replay(records)
-            .expect("replay must succeed");
+        replayed.replay(records).expect("replay must succeed");
 
         assert_eq!(replayed.state(), original.state());
         assert_eq!(replayed.sequence(), original.sequence());
@@ -1184,8 +1140,7 @@ mod tests {
 
     #[test]
     fn invalid_replay_is_transactional() {
-        let mut machine =
-            ResilienceStateMachine::with_history_capacity(8);
+        let mut machine = ResilienceStateMachine::with_history_capacity(8);
 
         machine
             .apply(ResilienceEvent::StartDetection)
@@ -1280,8 +1235,7 @@ mod tests {
 
     #[test]
     fn snapshot_contains_only_deterministic_state() {
-        let mut machine =
-            ResilienceStateMachine::with_history_capacity(8);
+        let mut machine = ResilienceStateMachine::with_history_capacity(8);
 
         machine
             .apply(ResilienceEvent::StartDetection)
@@ -1289,18 +1243,14 @@ mod tests {
 
         let snapshot = machine.snapshot();
 
-        assert_eq!(
-            snapshot.state(),
-            ResilienceState::Detecting
-        );
+        assert_eq!(snapshot.state(), ResilienceState::Detecting);
         assert_eq!(snapshot.sequence(), 1);
         assert_eq!(snapshot.history_capacity(), 8);
     }
 
     #[test]
     fn snapshot_restore_preserves_active_state() {
-        let mut machine =
-            ResilienceStateMachine::with_history_capacity(8);
+        let mut machine = ResilienceStateMachine::with_history_capacity(8);
 
         machine
             .apply_all([
@@ -1310,24 +1260,19 @@ mod tests {
             ])
             .expect("valid");
 
-        let restored =
-            ResilienceStateMachine::from_snapshot(machine.snapshot());
+        let restored = ResilienceStateMachine::from_snapshot(machine.snapshot());
 
         assert_eq!(restored.state(), machine.state());
         assert_eq!(restored.sequence(), machine.sequence());
 
         // Snapshot restoration deliberately does not claim to restore history.
         assert_eq!(restored.history_len(), 0);
-        assert_eq!(
-            restored.history_capacity(),
-            machine.history_capacity()
-        );
+        assert_eq!(restored.history_capacity(), machine.history_capacity());
     }
 
     #[test]
     fn reset_returns_to_initial_state() {
-        let mut machine =
-            ResilienceStateMachine::with_history_capacity(8);
+        let mut machine = ResilienceStateMachine::with_history_capacity(8);
 
         machine
             .apply_all([
@@ -1361,10 +1306,7 @@ mod tests {
         ];
 
         for state in states {
-            assert_eq!(
-                ResilienceState::from_ordinal(state.ordinal()),
-                Some(state)
-            );
+            assert_eq!(ResilienceState::from_ordinal(state.ordinal()), Some(state));
         }
     }
 
@@ -1404,10 +1346,7 @@ mod tests {
 
         for state in states {
             assert_eq!(
-                ResilienceStateMachine::next_state(
-                    state,
-                    ResilienceEvent::Escalate
-                ),
+                ResilienceStateMachine::next_state(state, ResilienceEvent::Escalate),
                 match state {
                     ResilienceState::Idle => None,
                     ResilienceState::Detecting

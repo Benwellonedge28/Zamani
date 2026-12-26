@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -117,15 +116,9 @@
 
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::traversal::walk::{
-    walk as canonical_walk,
-    walk_with_config as canonical_walk_with_config,
+    walk as canonical_walk, walk_with_config as canonical_walk_with_config,
     walk_with_config_and_cancellation as canonical_walk_with_config_and_cancellation,
-    AstWalkProvider,
-    Cancellation,
-    NeverCancelled,
-    WalkConfig,
-    WalkError,
-    WalkStatistics,
+    AstWalkProvider, Cancellation, NeverCancelled, WalkConfig, WalkError, WalkStatistics,
 };
 use crate::frontend::ast::node::visitors::visitor::AstVisitor;
 
@@ -151,10 +144,8 @@ pub use crate::frontend::ast::node::traversal::walk::AstWalkProvider as Semantic
 /// These are aliases to the AST traversal contract, not independently
 /// implemented semantic policies.
 pub use crate::frontend::ast::node::traversal::walk::{
-    Cancellation as SemanticCancellation,
-    NeverCancelled as NeverSemanticCancellation,
-    WalkConfig as SemanticWalkConfig,
-    WalkError as SemanticWalkError,
+    Cancellation as SemanticCancellation, NeverCancelled as NeverSemanticCancellation,
+    WalkConfig as SemanticWalkConfig, WalkError as SemanticWalkError,
     WalkStatistics as SemanticWalkStatistics,
 };
 
@@ -280,13 +271,7 @@ where
     V: AstVisitor,
     C: Cancellation,
 {
-    canonical_walk_with_config_and_cancellation(
-        provider,
-        root,
-        visitor,
-        config,
-        cancellation,
-    )
+    canonical_walk_with_config_and_cancellation(provider, root, visitor, config, cancellation)
 }
 
 // =============================================================================
@@ -314,12 +299,7 @@ where
     P: AstWalkProvider,
     V: AstVisitor,
 {
-    canonical_walk_with_config(
-        provider,
-        root,
-        visitor,
-        WalkConfig::unrestricted(),
-    )
+    canonical_walk_with_config(provider, root, visitor, WalkConfig::unrestricted())
 }
 
 // =============================================================================
@@ -365,10 +345,10 @@ mod tests {
         // Keep these generic function references type-checked without
         // requiring a particular AST storage implementation in this module.
         let _provider_contract = assert_semantic_provider::<
-            crate::frontend::semantic::traversal::tests::ProviderPlaceholder
+            crate::frontend::semantic::traversal::tests::ProviderPlaceholder,
         >;
         let _visitor_contract = assert_semantic_visitor::<
-            crate::frontend::semantic::traversal::tests::VisitorPlaceholder
+            crate::frontend::semantic::traversal::tests::VisitorPlaceholder,
         >;
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -253,8 +252,7 @@ mod tests {
     /// Confirms that ZUR exposes the canonical accounting implementation.
     #[test]
     fn zur_accounting_uses_canonical_allocation_accounting() {
-        let allocator =
-            MemoryAllocator::host(MemoryAccountingLimits::unbounded());
+        let allocator = MemoryAllocator::host(MemoryAccountingLimits::unbounded());
 
         let allocation = allocator
             .allocate(AllocationRequest::host(64))
@@ -286,8 +284,7 @@ mod tests {
     /// Confirms that allocator clones observe the same accounting state.
     #[test]
     fn allocator_clones_share_canonical_accounting() {
-        let allocator =
-            MemoryAllocator::host(MemoryAccountingLimits::unbounded());
+        let allocator = MemoryAllocator::host(MemoryAccountingLimits::unbounded());
 
         let observer = allocator.clone();
 
@@ -315,8 +312,7 @@ mod tests {
     /// Confirms that ZUR preserves explicit canonical allocation budgets.
     #[test]
     fn accounting_limits_are_the_canonical_allocator_limits() {
-        let limits =
-            MemoryAccountingLimits::unbounded().with_max_live_bytes(32);
+        let limits = MemoryAccountingLimits::unbounded().with_max_live_bytes(32);
 
         let allocator = MemoryAllocator::host(limits);
 
@@ -341,8 +337,7 @@ mod tests {
     /// Confirms that explicit handle release updates the same accounting.
     #[test]
     fn explicit_release_updates_canonical_accounting() {
-        let allocator =
-            MemoryAllocator::host(MemoryAccountingLimits::unbounded());
+        let allocator = MemoryAllocator::host(MemoryAccountingLimits::unbounded());
 
         let allocation = allocator
             .allocate(AllocationRequest::host(256))

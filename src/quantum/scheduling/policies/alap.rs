@@ -854,8 +854,7 @@ impl AlapPlacement {
     /// occur for a valid placement.
     #[must_use]
     pub fn duration(&self) -> Option<Duration> {
-        self.latest_start
-            .checked_duration_until(self.latest_finish)
+        self.latest_start.checked_duration_until(self.latest_finish)
     }
 }
 
@@ -889,10 +888,7 @@ impl AlapPolicy {
     /// ```
     ///
     /// The resulting start must satisfy every supplied lower bound.
-    pub fn calculate(
-        &self,
-        bounds: &AlapTimeBounds,
-    ) -> Result<AlapPlacement, AlapError> {
+    pub fn calculate(&self, bounds: &AlapTimeBounds) -> Result<AlapPlacement, AlapError> {
         if bounds.operation().value() == 0 {
             return Err(AlapError::InvalidOperation {
                 operation: bounds.operation(),
@@ -961,21 +957,16 @@ impl AlapPolicy {
     ///
     /// This convenience method uses the same validation and arithmetic as
     /// `calculate`.
-    pub fn latest_start(
-        &self,
-        bounds: &AlapTimeBounds,
-    ) -> Result<TimePoint, AlapError> {
-        self.calculate(bounds).map(|placement| placement.latest_start())
+    pub fn latest_start(&self, bounds: &AlapTimeBounds) -> Result<TimePoint, AlapError> {
+        self.calculate(bounds)
+            .map(|placement| placement.latest_start())
     }
 
     /// Calculates only the latest legal finish time.
     ///
     /// This is useful when a planner needs the limiting temporal boundary
     /// before performing resource reservation.
-    pub fn latest_finish(
-        &self,
-        bounds: &AlapTimeBounds,
-    ) -> Result<TimePoint, AlapError> {
+    pub fn latest_finish(&self, bounds: &AlapTimeBounds) -> Result<TimePoint, AlapError> {
         self.calculate(bounds)
             .map(|placement| placement.latest_finish())
     }
@@ -993,9 +984,7 @@ impl AlapPolicy {
 ///
 /// Returns `None` when no upper bounds are supplied.
 #[must_use]
-pub fn minimum_upper_bound(
-    bounds: &[AlapUpperBound],
-) -> Option<AlapUpperBound> {
+pub fn minimum_upper_bound(bounds: &[AlapUpperBound]) -> Option<AlapUpperBound> {
     bounds
         .iter()
         .min_by(|left, right| left.time().cmp(&right.time()))
@@ -1161,45 +1150,27 @@ mod tests {
     #[test]
     fn minimum_upper_bound_is_deterministic() {
         let bounds = vec![
-            AlapUpperBound::new(
-                AlapBoundReason::ScheduleHorizon,
-                TimePoint::new(300),
-            ),
-            AlapUpperBound::new(
-                AlapBoundReason::Deadline,
-                TimePoint::new(200),
-            ),
-            AlapUpperBound::new(
-                AlapBoundReason::Resource,
-                TimePoint::new(250),
-            ),
+            AlapUpperBound::new(AlapBoundReason::ScheduleHorizon, TimePoint::new(300)),
+            AlapUpperBound::new(AlapBoundReason::Deadline, TimePoint::new(200)),
+            AlapUpperBound::new(AlapBoundReason::Resource, TimePoint::new(250)),
         ];
 
-        let selected = minimum_upper_bound(&bounds)
-            .expect("upper bound exists");
+        let selected = minimum_upper_bound(&bounds).expect("upper bound exists");
 
         assert_eq!(selected.time(), TimePoint::new(200));
     }
 
     #[test]
     fn helper_calculates_latest_start() {
-        let result = latest_start_from_finish(
-            operation(7),
-            TimePoint::new(100),
-            Duration::new(30),
-        )
-        .expect("valid subtraction");
+        let result = latest_start_from_finish(operation(7), TimePoint::new(100), Duration::new(30))
+            .expect("valid subtraction");
 
         assert_eq!(result, TimePoint::new(70));
     }
 
     #[test]
     fn helper_reports_underflow() {
-        let result = latest_start_from_finish(
-            operation(8),
-            TimePoint::new(20),
-            Duration::new(30),
-        );
+        let result = latest_start_from_finish(operation(8), TimePoint::new(20), Duration::new(30));
 
         assert_eq!(
             result,

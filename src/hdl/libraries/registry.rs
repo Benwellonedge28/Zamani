@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -117,10 +116,7 @@ pub const HDL_LIBRARY_REGISTRY_MODULE_NAME: &str = "zamani.hdl.libraries.registr
 /// This deliberately performs structural validation only. The authoritative
 /// grammar or manifest validator remains responsible for language-specific
 /// identifier and version syntax.
-fn validate_component(
-    field: &'static str,
-    value: &str,
-) -> HdlResult<()> {
+fn validate_component(field: &'static str, value: &str) -> HdlResult<()> {
     if value.is_empty() {
         return Err(HdlError::invalid_input(
             field,
@@ -231,10 +227,7 @@ impl HdlLibraryDependency {
 
         validate_component("dependency.namespace", &namespace)?;
         validate_component("dependency.name", &name)?;
-        validate_component(
-            "dependency.version_requirement",
-            &version_requirement,
-        )?;
+        validate_component("dependency.version_requirement", &version_requirement)?;
 
         Ok(Self {
             namespace,
@@ -313,10 +306,7 @@ impl HdlLibraryDescriptor {
     ///
     /// The origin is informational only; setting it does not load or verify
     /// an artifact.
-    pub fn with_origin(
-        mut self,
-        origin: impl Into<String>,
-    ) -> HdlResult<Self> {
+    pub fn with_origin(mut self, origin: impl Into<String>) -> HdlResult<Self> {
         let origin = origin.into();
 
         if origin.is_empty() || origin.trim() != origin {
@@ -342,10 +332,7 @@ impl HdlLibraryDescriptor {
     /// Two declarations for the same namespace and name are rejected, even
     /// when their version requirements differ. Combining or resolving version
     /// constraints belongs to the dependency resolver.
-    pub fn with_dependencies(
-        mut self,
-        dependencies: Vec<HdlLibraryDependency>,
-    ) -> HdlResult<Self> {
+    pub fn with_dependencies(mut self, dependencies: Vec<HdlLibraryDependency>) -> HdlResult<Self> {
         let mut seen = BTreeSet::new();
 
         for dependency in &dependencies {
@@ -424,21 +411,13 @@ impl HdlLibraryRegistry {
 
     /// Look up an entry by its registry-local ID.
     #[must_use]
-    pub fn get_by_id(
-        &self,
-        id: HdlLibraryId,
-    ) -> Option<&HdlLibraryDescriptor> {
+    pub fn get_by_id(&self, id: HdlLibraryId) -> Option<&HdlLibraryDescriptor> {
         self.entries.get(&id)
     }
 
     /// Look up a library using its exact namespace, name, and version.
     #[must_use]
-    pub fn get(
-        &self,
-        namespace: &str,
-        name: &str,
-        version: &str,
-    ) -> Option<&HdlLibraryDescriptor> {
+    pub fn get(&self, namespace: &str, name: &str, version: &str) -> Option<&HdlLibraryDescriptor> {
         let identity = HdlLibraryIdentity {
             namespace: namespace.to_owned(),
             name: name.to_owned(),
@@ -450,10 +429,7 @@ impl HdlLibraryRegistry {
 
     /// Look up a library using a preconstructed identity.
     #[must_use]
-    pub fn get_by_identity(
-        &self,
-        identity: &HdlLibraryIdentity,
-    ) -> Option<&HdlLibraryDescriptor> {
+    pub fn get_by_identity(&self, identity: &HdlLibraryIdentity) -> Option<&HdlLibraryDescriptor> {
         self.by_identity
             .get(identity)
             .and_then(|id| self.entries.get(id))
@@ -461,10 +437,7 @@ impl HdlLibraryRegistry {
 
     /// Return the registry-local ID for an exact identity.
     #[must_use]
-    pub fn id_for(
-        &self,
-        identity: &HdlLibraryIdentity,
-    ) -> Option<HdlLibraryId> {
+    pub fn id_for(&self, identity: &HdlLibraryIdentity) -> Option<HdlLibraryId> {
         self.by_identity.get(identity).copied()
     }
 
@@ -472,10 +445,7 @@ impl HdlLibraryRegistry {
     ///
     /// Existing entries are never overwritten. Registering an identity already
     /// present in this registry returns an error.
-    pub fn register(
-        &mut self,
-        descriptor: HdlLibraryDescriptor,
-    ) -> HdlResult<HdlLibraryId> {
+    pub fn register(&mut self, descriptor: HdlLibraryDescriptor) -> HdlResult<HdlLibraryId> {
         let mut ids = self.register_batch(std::iter::once(descriptor))?;
 
         ids.pop().ok_or_else(|| {
@@ -493,15 +463,11 @@ impl HdlLibraryRegistry {
     ///
     /// IDs are assigned in input order. If validation or ID allocation fails,
     /// the existing registry remains unchanged.
-    pub fn register_batch<I>(
-        &mut self,
-        descriptors: I,
-    ) -> HdlResult<Vec<HdlLibraryId>>
+    pub fn register_batch<I>(&mut self, descriptors: I) -> HdlResult<Vec<HdlLibraryId>>
     where
         I: IntoIterator<Item = HdlLibraryDescriptor>,
     {
-        let descriptors: Vec<HdlLibraryDescriptor> =
-            descriptors.into_iter().collect();
+        let descriptors: Vec<HdlLibraryDescriptor> = descriptors.into_iter().collect();
 
         if descriptors.is_empty() {
             return Ok(Vec::new());
@@ -585,10 +551,7 @@ impl HdlLibraryRegistry {
     ///
     /// The removed ID is never reused by this registry.
     #[must_use]
-    pub fn remove(
-        &mut self,
-        id: HdlLibraryId,
-    ) -> Option<HdlLibraryDescriptor> {
+    pub fn remove(&mut self, id: HdlLibraryId) -> Option<HdlLibraryDescriptor> {
         let descriptor = self.entries.remove(&id)?;
         self.by_identity.remove(descriptor.identity());
         Some(descriptor)
@@ -616,9 +579,7 @@ impl HdlLibraryRegistry {
     }
 
     /// Iterate over registered entries in ascending registry-local ID order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (HdlLibraryId, &HdlLibraryDescriptor)> {
+    pub fn iter(&self) -> impl Iterator<Item = (HdlLibraryId, &HdlLibraryDescriptor)> {
         self.entries
             .iter()
             .map(|(id, descriptor)| (*id, descriptor))
@@ -632,8 +593,7 @@ impl HdlLibraryRegistry {
         &'a self,
         namespace: &'a str,
         name: &'a str,
-    ) -> impl Iterator<Item = (HdlLibraryId, &'a HdlLibraryDescriptor)> + 'a
-    {
+    ) -> impl Iterator<Item = (HdlLibraryId, &'a HdlLibraryDescriptor)> + 'a {
         self.entries.iter().filter_map(move |(id, descriptor)| {
             let identity = descriptor.identity();
 
@@ -647,11 +607,7 @@ impl HdlLibraryRegistry {
 mod tests {
     use super::*;
 
-    fn descriptor(
-        namespace: &str,
-        name: &str,
-        version: &str,
-    ) -> HdlLibraryDescriptor {
+    fn descriptor(namespace: &str, name: &str, version: &str) -> HdlLibraryDescriptor {
         HdlLibraryDescriptor::new(namespace, name, version)
             .expect("test descriptor should be valid")
     }
@@ -661,11 +617,14 @@ mod tests {
         let mut registry = HdlLibraryRegistry::new();
         let item = descriptor("zamani.hdl", "logic", "1.0.0");
 
-        let id = registry.register(item).expect("registration should succeed");
+        let id = registry
+            .register(item)
+            .expect("registration should succeed");
 
         assert_eq!(registry.len(), 1);
         assert_eq!(
-            registry.get("zamani.hdl", "logic", "1.0.0")
+            registry
+                .get("zamani.hdl", "logic", "1.0.0")
                 .expect("entry should exist")
                 .identity()
                 .name(),
@@ -682,11 +641,9 @@ mod tests {
             .register(descriptor("zamani.hdl", "logic", "1.0.0"))
             .expect("first registration should succeed");
 
-        assert!(
-            registry
-                .register(descriptor("zamani.hdl", "logic", "1.0.0"))
-                .is_err()
-        );
+        assert!(registry
+            .register(descriptor("zamani.hdl", "logic", "1.0.0"))
+            .is_err());
 
         assert_eq!(registry.len(), 1);
     }
@@ -702,12 +659,7 @@ mod tests {
             ])
             .expect("different versions should be accepted");
 
-        assert_eq!(
-            registry
-                .find_versions("zamani.hdl", "logic")
-                .count(),
-            2,
-        );
+        assert_eq!(registry.find_versions("zamani.hdl", "logic").count(), 2,);
     }
 
     #[test]
@@ -790,10 +742,7 @@ mod tests {
         assert!(HdlLibraryIdentity::new("", "logic", "1.0.0").is_err());
         assert!(HdlLibraryIdentity::new("zamani.hdl", "", "1.0.0").is_err());
         assert!(HdlLibraryIdentity::new("zamani.hdl", "logic", " ").is_err());
-        assert!(
-            HdlLibraryIdentity::new("zamani.hdl", "bad name", "1.0.0")
-                .is_err()
-        );
+        assert!(HdlLibraryIdentity::new("zamani.hdl", "bad name", "1.0.0").is_err());
     }
 
     #[test]
@@ -805,8 +754,7 @@ mod tests {
                 .expect("dependency should be valid"),
         ];
 
-        let result = descriptor("zamani.hdl", "top", "1.0.0")
-            .with_dependencies(dependencies);
+        let result = descriptor("zamani.hdl", "top", "1.0.0").with_dependencies(dependencies);
 
         assert!(result.is_err());
     }

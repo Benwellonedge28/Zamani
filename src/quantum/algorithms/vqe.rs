@@ -140,30 +140,11 @@ use std::fmt;
 use crate::quantum::ir::QuantumCircuit;
 
 use super::error::{AlgorithmError, AlgorithmResource, Result};
-use super::execution::{
-    execute,
-    ExecutionConfig,
-    ExecutionRequest,
-    QuantumExecutor,
-};
-use super::objective::{
-    Objective,
-    ObjectiveDirection,
-    ObjectiveEvaluation,
-    ObjectiveKind,
-};
-use super::optimizer::{
-    OptimizationConfig,
-    OptimizationResult,
-    Optimizer,
-};
+use super::execution::{execute, ExecutionConfig, ExecutionRequest, QuantumExecutor};
+use super::objective::{Objective, ObjectiveDirection, ObjectiveEvaluation, ObjectiveKind};
+use super::optimizer::{OptimizationConfig, OptimizationResult, Optimizer};
 use super::types::{
-    AlgorithmId,
-    AlgorithmMetadata,
-    AlgorithmVersion,
-    Energy,
-    ParameterVector,
-    QubitCount,
+    AlgorithmId, AlgorithmMetadata, AlgorithmVersion, Energy, ParameterVector, QubitCount,
     ShotCount,
 };
 
@@ -175,8 +156,7 @@ use super::types::{
 ///
 /// This version identifies the semantics of this VQE implementation, not the
 /// version of a backend or the Quantum IR.
-pub const VQE_VERSION: AlgorithmVersion =
-    AlgorithmVersion::new(1, 0, 0);
+pub const VQE_VERSION: AlgorithmVersion = AlgorithmVersion::new(1, 0, 0);
 
 // =============================================================================
 // Hamiltonian contract
@@ -231,8 +211,7 @@ pub trait VqeAnsatz {
     fn parameter_count(&self) -> Result<u64>;
 
     /// Builds a logical Quantum IR circuit for the supplied parameters.
-    fn build(&self, parameters: &ParameterVector)
-        -> Result<QuantumCircuit>;
+    fn build(&self, parameters: &ParameterVector) -> Result<QuantumCircuit>;
 
     /// Validates the ansatz independently of any concrete parameter vector.
     fn validate(&self) -> Result<()> {
@@ -277,11 +256,7 @@ where
     A: VqeAnsatz,
 {
     /// Creates and validates a VQE problem.
-    pub fn new(
-        hamiltonian: H,
-        ansatz: A,
-        initial_parameters: ParameterVector,
-    ) -> Result<Self> {
+    pub fn new(hamiltonian: H, ansatz: A, initial_parameters: ParameterVector) -> Result<Self> {
         hamiltonian.validate()?;
         ansatz.validate()?;
 
@@ -292,9 +267,7 @@ where
             return Err(AlgorithmError::DimensionMismatch {
                 expected: hamiltonian_qubits.get() as usize,
                 actual: ansatz_qubits.get() as usize,
-                context:
-                    "VQE Hamiltonian and ansatz qubit counts"
-                        .to_string(),
+                context: "VQE Hamiltonian and ansatz qubit counts".to_string(),
             });
         }
 
@@ -303,23 +276,18 @@ where
         if parameter_count == 0 {
             return Err(AlgorithmError::InvalidConfiguration {
                 field: "parameter_count".to_string(),
-                message:
-                    "VQE ansatz must expose at least one parameter"
-                        .to_string(),
+                message: "VQE ansatz must expose at least one parameter".to_string(),
             });
         }
 
-        let parameter_count_usize =
-            usize::try_from(parameter_count).map_err(|_| {
-                AlgorithmError::ResourceLimitExceeded {
-                    resource: AlgorithmResource::Parameters,
-                    requested: parameter_count as u128,
-                    limit: usize::MAX as u128,
-                    message:
-                        "VQE parameter count cannot be represented by usize"
-                            .to_string(),
-                }
-            })?;
+        let parameter_count_usize = usize::try_from(parameter_count).map_err(|_| {
+            AlgorithmError::ResourceLimitExceeded {
+                resource: AlgorithmResource::Parameters,
+                requested: parameter_count as u128,
+                limit: usize::MAX as u128,
+                message: "VQE parameter count cannot be represented by usize".to_string(),
+            }
+        })?;
 
         if initial_parameters.len() != parameter_count_usize {
             return Err(AlgorithmError::DimensionMismatch {
@@ -398,14 +366,10 @@ impl VqeConfig {
         self.execution.validate()?;
         self.optimization.validate()?;
 
-        if self.execution.deterministic
-            && self.execution.seed.is_none()
-        {
+        if self.execution.deterministic && self.execution.seed.is_none() {
             return Err(AlgorithmError::DeterminismViolation {
                 contract: "VQE deterministic execution".to_string(),
-                message:
-                    "deterministic VQE execution requires an explicit seed"
-                        .to_string(),
+                message: "deterministic VQE execution requires an explicit seed".to_string(),
             });
         }
 
@@ -447,10 +411,8 @@ impl VqeStatistics {
             objective_evaluations,
             circuit_executions,
             shots,
-            optimizer_iterations:
-                optimization.statistics.iterations,
-            optimizer_steps:
-                optimization.statistics.optimizer_steps,
+            optimizer_iterations: optimization.statistics.iterations,
+            optimizer_steps: optimization.statistics.optimizer_steps,
         })
     }
 }
@@ -495,40 +457,28 @@ impl VqeResult {
     pub fn validate(&self) -> Result<()> {
         if self.metadata.algorithm != AlgorithmId::Vqe {
             return Err(AlgorithmError::InternalInvariantViolation {
-                message:
-                    "VQE result metadata must identify the VQE algorithm"
-                        .to_string(),
+                message: "VQE result metadata must identify the VQE algorithm".to_string(),
             });
         }
 
         if self.metadata.version != VQE_VERSION {
             return Err(AlgorithmError::InternalInvariantViolation {
-                message:
-                    "VQE result metadata contains an unexpected VQE version"
-                        .to_string(),
+                message: "VQE result metadata contains an unexpected VQE version".to_string(),
             });
         }
 
         self.energy.get();
         self.best_energy.get();
 
-        if self.parameters.is_empty()
-            || self.best_parameters.is_empty()
-        {
+        if self.parameters.is_empty() || self.best_parameters.is_empty() {
             return Err(AlgorithmError::InternalInvariantViolation {
-                message:
-                    "VQE result parameter vectors cannot be empty"
-                        .to_string(),
+                message: "VQE result parameter vectors cannot be empty".to_string(),
             });
         }
 
-        if self.parameters.len()
-            != self.best_parameters.len()
-        {
+        if self.parameters.len() != self.best_parameters.len() {
             return Err(AlgorithmError::InternalInvariantViolation {
-                message:
-                    "VQE final and best parameter dimensions differ"
-                        .to_string(),
+                message: "VQE final and best parameter dimensions differ".to_string(),
             });
         }
 
@@ -590,109 +540,73 @@ where
         }
     }
 
-    fn record_execution(
-        &mut self,
-        result: &super::execution::ExecutionResult,
-    ) -> Result<()> {
+    fn record_execution(&mut self, result: &super::execution::ExecutionResult) -> Result<()> {
         self.circuit_executions = self
             .circuit_executions
             .checked_add(result.circuit_executions())
-            .ok_or_else(|| {
-                AlgorithmError::ResourceLimitExceeded {
-                    resource: AlgorithmResource::CircuitExecutions,
-                    requested: u128::MAX,
-                    limit: u128::MAX,
-                    message:
-                        "VQE circuit-execution counter overflowed"
-                            .to_string(),
-                }
+            .ok_or_else(|| AlgorithmError::ResourceLimitExceeded {
+                resource: AlgorithmResource::CircuitExecutions,
+                requested: u128::MAX,
+                limit: u128::MAX,
+                message: "VQE circuit-execution counter overflowed".to_string(),
             })?;
 
         if let Some(shots) = result.shots_executed() {
-            self.shots = self
-                .shots
-                .checked_add(shots.get())
-                .ok_or_else(|| {
-                    AlgorithmError::ResourceLimitExceeded {
-                        resource: AlgorithmResource::Shots,
-                        requested: u128::MAX,
-                        limit: u128::MAX,
-                        message:
-                            "VQE shot counter overflowed"
-                                .to_string(),
-                    }
-                })?;
+            self.shots = self.shots.checked_add(shots.get()).ok_or_else(|| {
+                AlgorithmError::ResourceLimitExceeded {
+                    resource: AlgorithmResource::Shots,
+                    requested: u128::MAX,
+                    limit: u128::MAX,
+                    message: "VQE shot counter overflowed".to_string(),
+                }
+            })?;
         }
 
         Ok(())
     }
 }
 
-impl<'a, H, A, E> Objective
-    for VqeEnergyObjective<'a, H, A, E>
+impl<'a, H, A, E> Objective for VqeEnergyObjective<'a, H, A, E>
 where
     H: VqeHamiltonian,
     A: VqeAnsatz,
     E: QuantumExecutor,
 {
-    fn evaluate(
-        &mut self,
-        parameters: &ParameterVector,
-    ) -> Result<ObjectiveEvaluation> {
-        self.evaluations = self
-            .evaluations
-            .checked_add(1)
-            .ok_or_else(|| {
-                AlgorithmError::ResourceLimitExceeded {
-                    resource: AlgorithmResource::ObjectiveEvaluations,
-                    requested: u128::MAX,
-                    limit: u128::MAX,
-                    message:
-                        "VQE objective-evaluation counter overflowed"
-                            .to_string(),
-                }
-            })?;
+    fn evaluate(&mut self, parameters: &ParameterVector) -> Result<ObjectiveEvaluation> {
+        self.evaluations = self.evaluations.checked_add(1).ok_or_else(|| {
+            AlgorithmError::ResourceLimitExceeded {
+                resource: AlgorithmResource::ObjectiveEvaluations,
+                requested: u128::MAX,
+                limit: u128::MAX,
+                message: "VQE objective-evaluation counter overflowed".to_string(),
+            }
+        })?;
 
         let circuit = self.ansatz.build(parameters)?;
 
         let observable = self.hamiltonian.observable_id()?;
 
-        let request = ExecutionRequest::expectation(
-            circuit,
-            self.execution_config.clone(),
-        )?
-        .with_algorithm("vqe")?
-        .with_operation("energy_expectation")?
-        .with_observable(observable)?;
+        let request = ExecutionRequest::expectation(circuit, self.execution_config.clone())?
+            .with_algorithm("vqe")?
+            .with_operation("energy_expectation")?
+            .with_observable(observable)?;
 
-        let result = execute(
-            self.executor,
-            &request,
-        )?;
+        let result = execute(self.executor, &request)?;
 
         self.record_execution(&result)?;
 
-        let expectation =
-            result.expectation().ok_or_else(|| {
-                AlgorithmError::ExecutionFailed {
-                    backend: Some(
-                        result.metadata().backend_id.clone(),
-                    ),
-                    operation:
-                        "vqe_energy_expectation".to_string(),
-                    message:
-                        "executor returned no expectation value"
-                            .to_string(),
-                }
+        let expectation = result
+            .expectation()
+            .ok_or_else(|| AlgorithmError::ExecutionFailed {
+                backend: Some(result.metadata().backend_id.clone()),
+                operation: "vqe_energy_expectation".to_string(),
+                message: "executor returned no expectation value".to_string(),
             })?;
 
-        let energy =
-            Energy::new(expectation.get())?;
+        let energy = Energy::new(expectation.get())?;
 
         ObjectiveEvaluation::quantum(
-            super::types::ObjectiveValue::new(
-                energy.get(),
-            )?,
+            super::types::ObjectiveValue::new(energy.get())?,
             self.evaluations,
             result.circuit_executions(),
             result.shots_executed().map(|v| v.get()),
@@ -708,13 +622,10 @@ where
         ObjectiveKind::Energy
     }
 
-    fn statistics(&self)
-        -> super::objective::ObjectiveStatistics
-    {
+    fn statistics(&self) -> super::objective::ObjectiveStatistics {
         super::objective::ObjectiveStatistics {
             evaluations: self.evaluations,
-            circuit_executions:
-                self.circuit_executions,
+            circuit_executions: self.circuit_executions,
             shots: self.shots,
         }
     }
@@ -736,10 +647,7 @@ impl Vqe {
     /// Stable algorithm metadata.
     #[must_use]
     pub const fn metadata() -> AlgorithmMetadata {
-        AlgorithmMetadata::new(
-            AlgorithmId::Vqe,
-            VQE_VERSION,
-        )
+        AlgorithmMetadata::new(AlgorithmId::Vqe, VQE_VERSION)
     }
 
     /// Solves a VQE problem.
@@ -766,26 +674,22 @@ impl Vqe {
         problem.hamiltonian.validate()?;
         problem.ansatz.validate()?;
 
-        let mut objective =
-            VqeEnergyObjective::new(
-                &problem.hamiltonian,
-                &problem.ansatz,
-                executor,
-                config.execution.clone(),
-            );
+        let mut objective = VqeEnergyObjective::new(
+            &problem.hamiltonian,
+            &problem.ansatz,
+            executor,
+            config.execution.clone(),
+        );
 
-        let optimization =
-            optimizer.optimize(
-                &mut objective,
-                problem.initial_parameters.clone(),
-                &config.optimization,
-            )?;
+        let optimization = optimizer.optimize(
+            &mut objective,
+            problem.initial_parameters.clone(),
+            &config.optimization,
+        )?;
 
         optimization.validate()?;
 
-        if config.require_convergence
-            && !optimization.converged()
-        {
+        if config.require_convergence && !optimization.converged() {
             return Err(AlgorithmError::OptimizationFailed {
                 message: format!(
                     "VQE optimizer terminated with status {}",
@@ -794,34 +698,24 @@ impl Vqe {
             });
         }
 
-        let energy =
-            Energy::new(
-                optimization.objective.get(),
-            )?;
+        let energy = Energy::new(optimization.objective.get())?;
 
-        let best_energy =
-            Energy::new(
-                optimization.best_objective.get(),
-            )?;
+        let best_energy = Energy::new(optimization.best_objective.get())?;
 
-        let objective_statistics =
-            objective.statistics();
+        let objective_statistics = objective.statistics();
 
-        let statistics =
-            VqeStatistics::from_optimization(
-                &optimization,
-                objective_statistics.evaluations,
-                objective_statistics.circuit_executions,
-                objective_statistics.shots,
-            )?;
+        let statistics = VqeStatistics::from_optimization(
+            &optimization,
+            objective_statistics.evaluations,
+            objective_statistics.circuit_executions,
+            objective_statistics.shots,
+        )?;
 
         let result = VqeResult {
             metadata: Self::metadata(),
             energy,
-            parameters:
-                optimization.parameters.clone(),
-            best_parameters:
-                optimization.best_parameters.clone(),
+            parameters: optimization.parameters.clone(),
+            best_parameters: optimization.best_parameters.clone(),
             best_energy,
             optimization,
             statistics,
@@ -841,11 +735,7 @@ impl Vqe {
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{
-        CircuitMetadata,
-        QuantumCircuit,
-        QuantumIrLimits,
-    };
+    use crate::quantum::ir::{CircuitMetadata, QuantumCircuit, QuantumIrLimits};
 
     struct TestHamiltonian {
         qubits: QubitCount,
@@ -872,21 +762,11 @@ mod tests {
             Ok(1)
         }
 
-        fn build(
-            &self,
-            _parameters: &ParameterVector,
-        ) -> Result<QuantumCircuit> {
-            QuantumCircuit::new(
-                1,
-                0,
-                CircuitMetadata::default(),
-                QuantumIrLimits::default(),
-            )
-            .map_err(|error| {
-                AlgorithmError::InvalidCircuit {
+        fn build(&self, _parameters: &ParameterVector) -> Result<QuantumCircuit> {
+            QuantumCircuit::new(1, 0, CircuitMetadata::default(), QuantumIrLimits::default())
+                .map_err(|error| AlgorithmError::InvalidCircuit {
                     message: error.to_string(),
-                }
-            })
+                })
         }
     }
 
@@ -895,72 +775,48 @@ mod tests {
         struct TwoQubitAnsatz;
 
         impl VqeAnsatz for TwoQubitAnsatz {
-            fn qubit_count(
-                &self,
-            ) -> Result<QubitCount> {
+            fn qubit_count(&self) -> Result<QubitCount> {
                 QubitCount::new(2)
             }
 
-            fn parameter_count(
-                &self,
-            ) -> Result<u64> {
+            fn parameter_count(&self) -> Result<u64> {
                 Ok(1)
             }
 
-            fn build(
-                &self,
-                _parameters: &ParameterVector,
-            ) -> Result<QuantumCircuit> {
-                Err(
-                    AlgorithmError::InvalidInput {
-                        message:
-                            "test ansatz should not be built"
-                                .to_string(),
-                    },
-                )
+            fn build(&self, _parameters: &ParameterVector) -> Result<QuantumCircuit> {
+                Err(AlgorithmError::InvalidInput {
+                    message: "test ansatz should not be built".to_string(),
+                })
             }
         }
 
-        let result =
-            VqeProblem::new(
-                TestHamiltonian {
-                    qubits:
-                        QubitCount::new(1)
-                            .unwrap(),
-                },
-                TwoQubitAnsatz,
-                ParameterVector::new(
-                    vec![0.0],
-                )
-                .unwrap(),
-            );
+        let result = VqeProblem::new(
+            TestHamiltonian {
+                qubits: QubitCount::new(1).unwrap(),
+            },
+            TwoQubitAnsatz,
+            ParameterVector::new(vec![0.0]).unwrap(),
+        );
 
         assert!(result.is_err());
     }
 
     #[test]
     fn problem_rejects_parameter_dimension_mismatch() {
-        let result =
-            VqeProblem::new(
-                TestHamiltonian {
-                    qubits:
-                        QubitCount::new(1)
-                            .unwrap(),
-                },
-                TestAnsatz,
-                ParameterVector::new(
-                    vec![0.0, 1.0],
-                )
-                .unwrap(),
-            );
+        let result = VqeProblem::new(
+            TestHamiltonian {
+                qubits: QubitCount::new(1).unwrap(),
+            },
+            TestAnsatz,
+            ParameterVector::new(vec![0.0, 1.0]).unwrap(),
+        );
 
         assert!(result.is_err());
     }
 
     #[test]
     fn deterministic_vqe_requires_seed() {
-        let mut config =
-            VqeConfig::default();
+        let mut config = VqeConfig::default();
 
         config.execution.deterministic = true;
         config.execution.seed = None;
@@ -972,14 +828,8 @@ mod tests {
     fn metadata_is_vqe() {
         let metadata = Vqe::metadata();
 
-        assert_eq!(
-            metadata.algorithm,
-            AlgorithmId::Vqe
-        );
+        assert_eq!(metadata.algorithm, AlgorithmId::Vqe);
 
-        assert_eq!(
-            metadata.version,
-            VQE_VERSION
-        );
+        assert_eq!(metadata.version, VQE_VERSION);
     }
 }

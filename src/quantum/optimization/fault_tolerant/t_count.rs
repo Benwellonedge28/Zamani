@@ -350,10 +350,7 @@ use std::fmt;
 use crate::quantum::ir::gate::GateKind;
 use crate::quantum::ir::QuantumCircuit;
 
-use crate::quantum::optimization::analysis::gate_counts::{
-    analyze_gate_counts,
-    GateCountAnalysis,
-};
+use crate::quantum::optimization::analysis::gate_counts::{analyze_gate_counts, GateCountAnalysis};
 
 // =============================================================================
 // Public result aliases
@@ -418,24 +415,15 @@ impl fmt::Display for TCountError {
             }
 
             Self::InvalidExponent { exponent } => {
-                write!(
-                    formatter,
-                    "invalid T exponent `{exponent}`"
-                )
+                write!(formatter, "invalid T exponent `{exponent}`")
             }
 
             Self::IncompatibleComparison { message } => {
-                write!(
-                    formatter,
-                    "incompatible T-count comparison: {message}"
-                )
+                write!(formatter, "incompatible T-count comparison: {message}")
             }
 
             Self::InvariantViolation { message } => {
-                write!(
-                    formatter,
-                    "T-count invariant violated: {message}"
-                )
+                write!(formatter, "T-count invariant violated: {message}")
             }
         }
     }
@@ -730,17 +718,16 @@ impl TCountAnalysis {
     ///
     /// This is public so another analysis subsystem can avoid traversing the
     /// circuit twice.
-    pub fn from_gate_counts(
-        counts: &GateCountAnalysis,
-    ) -> TCountResult<Self> {
+    pub fn from_gate_counts(counts: &GateCountAnalysis) -> TCountResult<Self> {
         let t_count = counts.t_count() as u128;
         let t_dagger_count = counts.t_dagger_count() as u128;
 
-        let t_family_count = t_count
-            .checked_add(t_dagger_count)
-            .ok_or(TCountError::ArithmeticOverflow {
-                calculation: "T-family count",
-            })?;
+        let t_family_count =
+            t_count
+                .checked_add(t_dagger_count)
+                .ok_or(TCountError::ArithmeticOverflow {
+                    calculation: "T-family count",
+                })?;
 
         if t_family_count != counts.t_family_count() as u128 {
             return Err(TCountError::InvariantViolation {
@@ -756,10 +743,8 @@ impl TCountAnalysis {
             t_family_count,
             operation_count: counts.operation_count() as u128,
             gate_count: counts.gate_count() as u128,
-            clifford_operation_count:
-                counts.clifford_operation_count() as u128,
-            non_clifford_operation_count:
-                counts.non_clifford_operation_count() as u128,
+            clifford_operation_count: counts.clifford_operation_count() as u128,
+            non_clifford_operation_count: counts.non_clifford_operation_count() as u128,
             non_clifford_t_family_count,
         };
 
@@ -890,12 +875,11 @@ impl TCountAnalysis {
 
     /// Validates internal invariants.
     pub fn validate(&self) -> TCountResult<()> {
-        let expected_t_family = self
-            .t_count
-            .checked_add(self.t_dagger_count)
-            .ok_or(TCountError::ArithmeticOverflow {
+        let expected_t_family = self.t_count.checked_add(self.t_dagger_count).ok_or(
+            TCountError::ArithmeticOverflow {
                 calculation: "T-family invariant",
-            })?;
+            },
+        )?;
 
         if expected_t_family != self.t_family_count {
             return Err(TCountError::InvariantViolation {
@@ -961,15 +945,8 @@ impl TCountDelta {
     /// -3 => three fewer T resources
     /// +2 => two more T resources
     /// ```
-    pub fn between(
-        before: &TCountAnalysis,
-        after: &TCountAnalysis,
-    ) -> TCountResult<Self> {
-        let t_count = signed_difference(
-            after.t_count(),
-            before.t_count(),
-            "T-count delta",
-        )?;
+    pub fn between(before: &TCountAnalysis, after: &TCountAnalysis) -> TCountResult<Self> {
+        let t_count = signed_difference(after.t_count(), before.t_count(), "T-count delta")?;
 
         let t_dagger_count = signed_difference(
             after.t_dagger_count(),
@@ -1030,10 +1007,7 @@ impl TCountDelta {
 
     /// Returns a percentage reduction when `before` is non-zero.
     #[must_use]
-    pub fn reduction_percentage(
-        &self,
-        before: &TCountAnalysis,
-    ) -> Option<f64> {
+    pub fn reduction_percentage(&self, before: &TCountAnalysis) -> Option<f64> {
         if before.t_family_count() == 0 {
             return None;
         }
@@ -1045,11 +1019,7 @@ impl TCountDelta {
     }
 }
 
-fn signed_difference(
-    after: u128,
-    before: u128,
-    calculation: &'static str,
-) -> TCountResult<i128> {
+fn signed_difference(after: u128, before: u128, calculation: &'static str) -> TCountResult<i128> {
     if after >= before {
         let difference = after - before;
 
@@ -1108,9 +1078,7 @@ pub fn compare_t_count(
     second: &TCountAnalysis,
     metric: TCountMetric,
 ) -> TCountOrdering {
-    TCountOrdering::from_ordering(
-        first.metric(metric).cmp(&second.metric(metric))
-    )
+    TCountOrdering::from_ordering(first.metric(metric).cmp(&second.metric(metric)))
 }
 
 // =============================================================================
@@ -1156,14 +1124,11 @@ pub fn compare_t_count(
 /// - synthesis.
 ///
 /// Those are transformations and belong to dedicated optimization passes.
-pub fn analyze_t_count(
-    circuit: &QuantumCircuit,
-) -> TCountResult<TCountAnalysis> {
-    let gate_counts = analyze_gate_counts(circuit).map_err(|error| {
-        TCountError::InvalidCircuit {
+pub fn analyze_t_count(circuit: &QuantumCircuit) -> TCountResult<TCountAnalysis> {
+    let gate_counts =
+        analyze_gate_counts(circuit).map_err(|error| TCountError::InvalidCircuit {
             message: error.to_string(),
-        }
-    })?;
+        })?;
 
     TCountAnalysis::from_gate_counts(&gate_counts)
 }
@@ -1204,9 +1169,7 @@ pub const fn t_exponent(kind: GateKind) -> Option<TExponent> {
 ///
 /// Non-T-family gates cause the function to return `None`, because this helper
 /// deliberately does not infer commutation through other operations.
-pub fn sequence_exponent<I>(
-    kinds: I,
-) -> Option<TExponent>
+pub fn sequence_exponent<I>(kinds: I) -> Option<TExponent>
 where
     I: IntoIterator<Item = GateKind>,
 {
@@ -1240,10 +1203,7 @@ pub const fn gate_exponent(kind: GateKind) -> Option<i8> {
 /// Returns whether `candidate` is strictly better than `current` for T-family
 /// minimization.
 #[must_use]
-pub const fn improves_t_family(
-    current: &TCountAnalysis,
-    candidate: &TCountAnalysis,
-) -> bool {
+pub const fn improves_t_family(current: &TCountAnalysis, candidate: &TCountAnalysis) -> bool {
     candidate.t_family_count() < current.t_family_count()
 }
 
@@ -1259,19 +1219,13 @@ pub const fn does_not_increase_t_family(
 
 /// Returns whether `candidate` strictly reduces T gates.
 #[must_use]
-pub const fn improves_t_count(
-    current: &TCountAnalysis,
-    candidate: &TCountAnalysis,
-) -> bool {
+pub const fn improves_t_count(current: &TCountAnalysis, candidate: &TCountAnalysis) -> bool {
     candidate.t_count() < current.t_count()
 }
 
 /// Returns whether `candidate` strictly reduces T-dagger gates.
 #[must_use]
-pub const fn improves_t_dagger_count(
-    current: &TCountAnalysis,
-    candidate: &TCountAnalysis,
-) -> bool {
+pub const fn improves_t_dagger_count(current: &TCountAnalysis, candidate: &TCountAnalysis) -> bool {
     candidate.t_dagger_count() < current.t_dagger_count()
 }
 
@@ -1318,51 +1272,27 @@ mod tests {
 
     #[test]
     fn exponent_inverse_is_correct() {
-        assert_eq!(
-            TExponent::T.inverse(),
-            TExponent::new(-1)
-        );
+        assert_eq!(TExponent::T.inverse(), TExponent::new(-1));
 
-        assert_eq!(
-            TExponent::new(-1).inverse(),
-            TExponent::T
-        );
+        assert_eq!(TExponent::new(-1).inverse(), TExponent::T);
 
-        assert_eq!(
-            TExponent::T4.inverse(),
-            TExponent::T4
-        );
+        assert_eq!(TExponent::T4.inverse(), TExponent::T4);
     }
 
     #[test]
     fn exponent_addition_is_modulo_eight() {
-        assert_eq!(
-            TExponent::new(7).add(TExponent::T),
-            TExponent::ZERO
-        );
+        assert_eq!(TExponent::new(7).add(TExponent::T), TExponent::ZERO);
 
-        assert_eq!(
-            TExponent::new(6).add(TExponent::T),
-            TExponent::T7
-        );
+        assert_eq!(TExponent::new(6).add(TExponent::T), TExponent::T7);
 
-        assert_eq!(
-            TExponent::new(3).add(TExponent::new(5)),
-            TExponent::ZERO
-        );
+        assert_eq!(TExponent::new(3).add(TExponent::new(5)), TExponent::ZERO);
     }
 
     #[test]
     fn exponent_subtraction_is_modulo_eight() {
-        assert_eq!(
-            TExponent::T.sub(TExponent::T),
-            TExponent::ZERO
-        );
+        assert_eq!(TExponent::T.sub(TExponent::T), TExponent::ZERO);
 
-        assert_eq!(
-            TExponent::ZERO.sub(TExponent::T),
-            TExponent::T7
-        );
+        assert_eq!(TExponent::ZERO.sub(TExponent::T), TExponent::T7);
     }
 
     #[test]
@@ -1380,45 +1310,21 @@ mod tests {
 
     #[test]
     fn exponent_minimum_non_clifford_factor_count_is_correct() {
-        assert_eq!(
-            TExponent::new(0).minimum_non_clifford_factors(),
-            0
-        );
+        assert_eq!(TExponent::new(0).minimum_non_clifford_factors(), 0);
 
-        assert_eq!(
-            TExponent::new(1).minimum_non_clifford_factors(),
-            1
-        );
+        assert_eq!(TExponent::new(1).minimum_non_clifford_factors(), 1);
 
-        assert_eq!(
-            TExponent::new(2).minimum_non_clifford_factors(),
-            0
-        );
+        assert_eq!(TExponent::new(2).minimum_non_clifford_factors(), 0);
 
-        assert_eq!(
-            TExponent::new(3).minimum_non_clifford_factors(),
-            1
-        );
+        assert_eq!(TExponent::new(3).minimum_non_clifford_factors(), 1);
 
-        assert_eq!(
-            TExponent::new(4).minimum_non_clifford_factors(),
-            0
-        );
+        assert_eq!(TExponent::new(4).minimum_non_clifford_factors(), 0);
 
-        assert_eq!(
-            TExponent::new(5).minimum_non_clifford_factors(),
-            1
-        );
+        assert_eq!(TExponent::new(5).minimum_non_clifford_factors(), 1);
 
-        assert_eq!(
-            TExponent::new(6).minimum_non_clifford_factors(),
-            0
-        );
+        assert_eq!(TExponent::new(6).minimum_non_clifford_factors(), 0);
 
-        assert_eq!(
-            TExponent::new(7).minimum_non_clifford_factors(),
-            1
-        );
+        assert_eq!(TExponent::new(7).minimum_non_clifford_factors(), 1);
     }
 
     // -------------------------------------------------------------------------
@@ -1440,30 +1346,17 @@ mod tests {
 
     #[test]
     fn gate_exponents_are_correct() {
-        assert_eq!(
-            gate_exponent(GateKind::T),
-            Some(1)
-        );
+        assert_eq!(gate_exponent(GateKind::T), Some(1));
 
-        assert_eq!(
-            gate_exponent(GateKind::Tdg),
-            Some(-1)
-        );
+        assert_eq!(gate_exponent(GateKind::Tdg), Some(-1));
 
-        assert_eq!(
-            gate_exponent(GateKind::H),
-            None
-        );
+        assert_eq!(gate_exponent(GateKind::H), None);
     }
 
     #[test]
     fn sequence_exponent_handles_t_family_only() {
-        let exponent = sequence_exponent([
-            GateKind::T,
-            GateKind::T,
-            GateKind::Tdg,
-        ])
-        .expect("sequence contains only T-family operations");
+        let exponent = sequence_exponent([GateKind::T, GateKind::T, GateKind::Tdg])
+            .expect("sequence contains only T-family operations");
 
         assert_eq!(exponent, TExponent::T);
     }
@@ -1471,11 +1364,7 @@ mod tests {
     #[test]
     fn sequence_exponent_returns_none_for_non_t_gate() {
         assert_eq!(
-            sequence_exponent([
-                GateKind::T,
-                GateKind::H,
-                GateKind::Tdg,
-            ]),
+            sequence_exponent([GateKind::T, GateKind::H, GateKind::Tdg,]),
             None
         );
     }
@@ -1505,9 +1394,7 @@ mod tests {
     fn analysis_from_zero_gate_counts_is_zero() {
         let counts = GateCountAnalysis::default();
 
-        let result =
-            TCountAnalysis::from_gate_counts(&counts)
-                .expect("zero counts are valid");
+        let result = TCountAnalysis::from_gate_counts(&counts).expect("zero counts are valid");
 
         assert_eq!(result.t_count(), 0);
         assert_eq!(result.t_dagger_count(), 0);
@@ -1519,9 +1406,7 @@ mod tests {
     fn default_analysis_is_valid() {
         let analysis = TCountAnalysis::default();
 
-        analysis
-            .validate()
-            .expect("default analysis must be valid");
+        analysis.validate().expect("default analysis must be valid");
     }
 
     // -------------------------------------------------------------------------
@@ -1552,9 +1437,7 @@ mod tests {
             non_clifford_t_family_count: 5,
         };
 
-        let delta =
-            TCountDelta::between(&before, &after)
-                .expect("valid delta");
+        let delta = TCountDelta::between(&before, &after).expect("valid delta");
 
         assert_eq!(delta.t_count, -4);
         assert_eq!(delta.t_dagger_count, -1);
@@ -1588,9 +1471,7 @@ mod tests {
             non_clifford_t_family_count: 5,
         };
 
-        let delta =
-            TCountDelta::between(&before, &after)
-                .expect("valid delta");
+        let delta = TCountDelta::between(&before, &after).expect("valid delta");
 
         assert!(delta.regressed());
         assert_eq!(delta.added_t_family(), 3);
@@ -1610,8 +1491,7 @@ mod tests {
         };
 
         let delta =
-            TCountDelta::between(&analysis, &analysis)
-                .expect("identical analysis must compare");
+            TCountDelta::between(&analysis, &analysis).expect("identical analysis must compare");
 
         assert!(delta.unchanged());
         assert_eq!(delta.removed_t_family(), 0);
@@ -1647,11 +1527,7 @@ mod tests {
         };
 
         assert_eq!(
-            compare_t_count(
-                &first,
-                &second,
-                TCountMetric::TFamily,
-            ),
+            compare_t_count(&first, &second, TCountMetric::TFamily,),
             TCountOrdering::Better
         );
     }
@@ -1681,11 +1557,7 @@ mod tests {
         };
 
         assert_eq!(
-            compare_t_count(
-                &first,
-                &second,
-                TCountMetric::T,
-            ),
+            compare_t_count(&first, &second, TCountMetric::T,),
             TCountOrdering::Better
         );
     }
@@ -1718,24 +1590,12 @@ mod tests {
             non_clifford_t_family_count: 5,
         };
 
-        assert!(improves_t_family(
-            &current,
-            &candidate
-        ));
+        assert!(improves_t_family(&current, &candidate));
 
-        assert!(does_not_increase_t_family(
-            &current,
-            &candidate
-        ));
+        assert!(does_not_increase_t_family(&current, &candidate));
 
-        assert!(improves_t_count(
-            &current,
-            &candidate
-        ));
+        assert!(improves_t_count(&current, &candidate));
 
-        assert!(improves_t_dagger_count(
-            &current,
-            &candidate
-        ));
+        assert!(improves_t_dagger_count(&current, &candidate));
     }
 }

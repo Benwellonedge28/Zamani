@@ -418,10 +418,7 @@ impl LogicalResourceState {
     pub const fn requires_intervention(self) -> bool {
         matches!(
             self,
-            Self::Uninitialized
-                | Self::Suspended
-                | Self::Recovering
-                | Self::Quarantined
+            Self::Uninitialized | Self::Suspended | Self::Recovering | Self::Quarantined
         )
     }
 }
@@ -510,11 +507,7 @@ impl LogicalResourceEntry {
     ///
     /// This is primarily intended for checkpoint restoration and deterministic
     /// deserialization.
-    pub const fn from_parts(
-        id: QubitId,
-        state: LogicalResourceState,
-        generation: u64,
-    ) -> Self {
+    pub const fn from_parts(id: QubitId, state: LogicalResourceState, generation: u64) -> Self {
         Self {
             id,
             state,
@@ -563,11 +556,7 @@ impl LogicalResourceEntry {
 
 impl fmt::Display for LogicalResourceEntry {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}:{}@{}",
-            self.id, self.state, self.generation
-        )
+        write!(formatter, "{}:{}@{}", self.id, self.state, self.generation)
     }
 }
 
@@ -613,9 +602,7 @@ impl LogicalStateSnapshot {
     }
 
     /// Returns deterministic snapshot iteration.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&QubitId, &LogicalResourceEntry)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = (&QubitId, &LogicalResourceEntry)> + '_ {
         self.entries.iter()
     }
 
@@ -775,10 +762,7 @@ impl LogicalStateStore {
     /// Removal is a state-store operation, not a physical-resource
     /// deallocation. Higher-level lifecycle code must decide whether removal is
     /// semantically permitted.
-    pub fn remove(
-        &mut self,
-        id: QubitId,
-    ) -> Result<LogicalResourceEntry, LogicalStateError> {
+    pub fn remove(&mut self, id: QubitId) -> Result<LogicalResourceEntry, LogicalStateError> {
         self.entries
             .remove(&id)
             .ok_or(LogicalStateError::UnknownLogicalQubit { id })
@@ -793,10 +777,7 @@ impl LogicalStateStore {
     }
 
     /// Returns the current state of one logical qubit.
-    pub fn state(
-        &self,
-        id: QubitId,
-    ) -> Result<LogicalResourceState, LogicalStateError> {
+    pub fn state(&self, id: QubitId) -> Result<LogicalResourceState, LogicalStateError> {
         self.entries
             .get(&id)
             .map(|entry| entry.state())
@@ -835,10 +816,7 @@ impl LogicalStateStore {
         let current = self.state(id)?;
 
         if !is_valid_transition(current, to) {
-            return Err(LogicalStateError::InvalidTransition {
-                from: current,
-                to,
-            });
+            return Err(LogicalStateError::InvalidTransition { from: current, to });
         }
 
         Ok(to)
@@ -967,11 +945,7 @@ impl LogicalStateStore {
 
             journal.push((id, current));
 
-            let updated = LogicalResourceEntry::from_parts(
-                id,
-                to,
-                next_generation,
-            );
+            let updated = LogicalResourceEntry::from_parts(id, to, next_generation);
 
             self.entries.insert(id, updated);
             result.push(LogicalStateTransition {
@@ -1035,10 +1009,7 @@ impl LogicalStateStore {
     /// Replaces the current state with a previously validated snapshot.
     ///
     /// The snapshot must contain self-consistent key/identity pairs.
-    pub fn restore(
-        &mut self,
-        snapshot: LogicalStateSnapshot,
-    ) -> Result<(), LogicalStateError> {
+    pub fn restore(&mut self, snapshot: LogicalStateSnapshot) -> Result<(), LogicalStateError> {
         for (key, entry) in snapshot.entries() {
             if *key != entry.id() {
                 return Err(LogicalStateError::IdentityMismatch {
@@ -1068,27 +1039,21 @@ impl LogicalStateStore {
     /// quantification rule.
     #[must_use]
     pub fn all_in_state(&self, state: LogicalResourceState) -> bool {
-        self.entries
-            .values()
-            .all(|entry| entry.state() == state)
+        self.entries.values().all(|entry| entry.state() == state)
     }
 
     /// Returns whether at least one tracked logical resource is in the
     /// specified state.
     #[must_use]
     pub fn any_in_state(&self, state: LogicalResourceState) -> bool {
-        self.entries
-            .values()
-            .any(|entry| entry.state() == state)
+        self.entries.values().any(|entry| entry.state() == state)
     }
 
     /// Returns whether every tracked logical resource currently accepts
     /// execution.
     #[must_use]
     pub fn all_execution_ready(&self) -> bool {
-        self.entries
-            .values()
-            .all(|entry| entry.accepts_execution())
+        self.entries.values().all(|entry| entry.accepts_execution())
     }
 
     /// Returns whether any logical resource requires resilience intervention.
@@ -1118,15 +1083,11 @@ impl LogicalStateStore {
 /// Higher-level policy may impose *additional* restrictions, but it must not
 /// silently bypass this lifecycle invariant.
 #[must_use]
-pub const fn is_valid_transition(
-    from: LogicalResourceState,
-    to: LogicalResourceState,
-) -> bool {
+pub const fn is_valid_transition(from: LogicalResourceState, to: LogicalResourceState) -> bool {
     match from {
         LogicalResourceState::Uninitialized => matches!(
             to,
-            LogicalResourceState::Ready
-                | LogicalResourceState::Retired
+            LogicalResourceState::Ready | LogicalResourceState::Retired
         ),
 
         LogicalResourceState::Ready => matches!(
@@ -1175,8 +1136,7 @@ pub const fn is_valid_transition(
 
         LogicalResourceState::Quarantined => matches!(
             to,
-            LogicalResourceState::Recovering
-                | LogicalResourceState::Retired
+            LogicalResourceState::Recovering | LogicalResourceState::Retired
         ),
 
         LogicalResourceState::Retired => false,
@@ -1268,10 +1228,7 @@ impl fmt::Display for LogicalStateError {
             }
 
             Self::GenerationOverflow { id } => {
-                write!(
-                    formatter,
-                    "logical state generation overflow for {id}"
-                )
+                write!(formatter, "logical state generation overflow for {id}")
             }
 
             Self::GenerationConflict {
@@ -1326,10 +1283,7 @@ mod tests {
 
     #[test]
     fn state_ordinals_are_stable() {
-        assert_eq!(
-            LogicalResourceState::Uninitialized.ordinal(),
-            0
-        );
+        assert_eq!(LogicalResourceState::Uninitialized.ordinal(), 0);
         assert_eq!(LogicalResourceState::Ready.ordinal(), 1);
         assert_eq!(LogicalResourceState::Active.ordinal(), 2);
         assert_eq!(LogicalResourceState::Suspended.ordinal(), 3);
@@ -1400,10 +1354,7 @@ mod tests {
             LogicalResourceState::Verified
         );
 
-        assert_eq!(
-            store.generation(q(0)).expect("generation exists"),
-            4
-        );
+        assert_eq!(store.generation(q(0)).expect("generation exists"), 4);
     }
 
     #[test]
@@ -1426,10 +1377,7 @@ mod tests {
             }
         );
 
-        assert_eq!(
-            store.entry(q(0)).expect("entry exists"),
-            before
-        );
+        assert_eq!(store.entry(q(0)).expect("entry exists"), before);
     }
 
     #[test]
@@ -1471,19 +1419,11 @@ mod tests {
         let generation = store.generation(q(1)).expect("generation");
 
         store
-            .transition_if_generation(
-                q(1),
-                generation,
-                LogicalResourceState::Active,
-            )
+            .transition_if_generation(q(1), generation, LogicalResourceState::Active)
             .expect("current generation must work");
 
         let error = store
-            .transition_if_generation(
-                q(1),
-                generation,
-                LogicalResourceState::Suspended,
-            )
+            .transition_if_generation(q(1), generation, LogicalResourceState::Suspended)
             .expect_err("stale generation must fail");
 
         assert_eq!(
@@ -1511,14 +1451,8 @@ mod tests {
             .expect("transaction must succeed");
 
         assert_eq!(result.len(), 2);
-        assert_eq!(
-            store.state(q(0)).expect("q0"),
-            LogicalResourceState::Ready
-        );
-        assert_eq!(
-            store.state(q(1)).expect("q1"),
-            LogicalResourceState::Ready
-        );
+        assert_eq!(store.state(q(0)).expect("q0"), LogicalResourceState::Ready);
+        assert_eq!(store.state(q(1)).expect("q1"), LogicalResourceState::Ready);
     }
 
     #[test]
@@ -1546,14 +1480,8 @@ mod tests {
             }
         );
 
-        assert_eq!(
-            store.entry(q(0)).expect("q0"),
-            before_q0
-        );
-        assert_eq!(
-            store.entry(q(1)).expect("q1"),
-            before_q1
-        );
+        assert_eq!(store.entry(q(0)).expect("q0"), before_q0);
+        assert_eq!(store.entry(q(1)).expect("q1"), before_q1);
     }
 
     #[test]
@@ -1576,10 +1504,7 @@ mod tests {
             store.state(q(7)).expect("q7"),
             LogicalResourceState::Verified
         );
-        assert_eq!(
-            store.generation(q(7)).expect("generation"),
-            4
-        );
+        assert_eq!(store.generation(q(7)).expect("generation"), 4);
     }
 
     #[test]
@@ -1594,10 +1519,7 @@ mod tests {
         }
 
         let count = store
-            .transition_all(
-                LogicalResourceState::Ready,
-                LogicalResourceState::Active,
-            )
+            .transition_all(LogicalResourceState::Ready, LogicalResourceState::Active)
             .expect("transition all");
 
         assert_eq!(count, 8);
@@ -1609,10 +1531,7 @@ mod tests {
         let mut store = LogicalStateStore::new();
 
         let count = store
-            .transition_all(
-                LogicalResourceState::Ready,
-                LogicalResourceState::Active,
-            )
+            .transition_all(LogicalResourceState::Ready, LogicalResourceState::Active)
             .expect("empty store");
 
         assert_eq!(count, 0);
@@ -1628,8 +1547,7 @@ mod tests {
 
         let snapshot = store.snapshot();
 
-        let ids: Vec<QubitId> =
-            snapshot.iter().map(|(id, _)| *id).collect();
+        let ids: Vec<QubitId> = snapshot.iter().map(|(id, _)| *id).collect();
 
         assert_eq!(ids, vec![q(2), q(50), q(100)]);
     }
@@ -1650,9 +1568,7 @@ mod tests {
 
         let mut restored = LogicalStateStore::new();
 
-        restored
-            .restore(snapshot.clone())
-            .expect("restore");
+        restored.restore(snapshot.clone()).expect("restore");
 
         assert_eq!(restored.snapshot(), snapshot);
     }
@@ -1680,15 +1596,9 @@ mod tests {
             .transition(q(1), LogicalResourceState::Active)
             .expect("active");
 
-        assert_eq!(
-            store.count_state(LogicalResourceState::Active),
-            2
-        );
+        assert_eq!(store.count_state(LogicalResourceState::Active), 2);
 
-        assert_eq!(
-            store.count_state(LogicalResourceState::Ready),
-            3
-        );
+        assert_eq!(store.count_state(LogicalResourceState::Ready), 3);
 
         assert!(store.any_in_state(LogicalResourceState::Active));
         assert!(!store.all_in_state(LogicalResourceState::Active));
@@ -1703,23 +1613,17 @@ mod tests {
             .transition(q(999), LogicalResourceState::Ready)
             .expect_err("unknown qubit must fail");
 
-        assert_eq!(
-            error,
-            LogicalStateError::UnknownLogicalQubit { id: q(999) }
-        );
+        assert_eq!(error, LogicalStateError::UnknownLogicalQubit { id: q(999) });
     }
 
     #[test]
     fn identity_mismatch_is_rejected() {
         let mut entries = BTreeMap::new();
 
-        entries.insert(
-            q(1),
-            LogicalResourceEntry::new(q(2)),
-        );
+        entries.insert(q(1), LogicalResourceEntry::new(q(2)));
 
-        let error = LogicalStateStore::from_entries(entries)
-            .expect_err("identity mismatch must fail");
+        let error =
+            LogicalStateStore::from_entries(entries).expect_err("identity mismatch must fail");
 
         assert_eq!(
             error,
@@ -1760,32 +1664,16 @@ mod tests {
 
     #[test]
     fn state_properties_are_semantically_consistent() {
-        assert!(
-            LogicalResourceState::Ready.is_execution_ready()
-        );
-        assert!(
-            LogicalResourceState::Active.is_execution_ready()
-        );
-        assert!(
-            LogicalResourceState::Verified.is_execution_ready()
-        );
+        assert!(LogicalResourceState::Ready.is_execution_ready());
+        assert!(LogicalResourceState::Active.is_execution_ready());
+        assert!(LogicalResourceState::Verified.is_execution_ready());
 
-        assert!(
-            !LogicalResourceState::Recovering.is_execution_ready()
-        );
-        assert!(
-            !LogicalResourceState::Quarantined.is_execution_ready()
-        );
+        assert!(!LogicalResourceState::Recovering.is_execution_ready());
+        assert!(!LogicalResourceState::Quarantined.is_execution_ready());
 
-        assert!(
-            LogicalResourceState::Recovering.requires_intervention()
-        );
-        assert!(
-            LogicalResourceState::Quarantined.requires_intervention()
-        );
+        assert!(LogicalResourceState::Recovering.requires_intervention());
+        assert!(LogicalResourceState::Quarantined.requires_intervention());
 
-        assert!(
-            LogicalResourceState::Retired.is_terminal()
-        );
+        assert!(LogicalResourceState::Retired.is_terminal());
     }
 }

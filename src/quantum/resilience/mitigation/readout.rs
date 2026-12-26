@@ -181,9 +181,7 @@ impl ObservedDistribution {
     }
 
     /// Creates a distribution from counts.
-    pub fn from_counts(
-        counts: BTreeMap<ReadoutOutcome, u64>,
-    ) -> Result<Self, ReadoutModelError> {
+    pub fn from_counts(counts: BTreeMap<ReadoutOutcome, u64>) -> Result<Self, ReadoutModelError> {
         let shots = counts.values().try_fold(0_u64, |total, count| {
             total
                 .checked_add(*count)
@@ -198,11 +196,7 @@ impl ObservedDistribution {
     }
 
     /// Adds one outcome count.
-    pub fn insert(
-        &mut self,
-        outcome: ReadoutOutcome,
-        count: u64,
-    ) -> Result<(), ReadoutModelError> {
+    pub fn insert(&mut self, outcome: ReadoutOutcome, count: u64) -> Result<(), ReadoutModelError> {
         let new_shots = self
             .shots
             .checked_add(count)
@@ -242,10 +236,7 @@ impl ObservedDistribution {
         for (outcome, count) in &self.counts {
             let probability = (*count as f64) / denominator;
 
-            probabilities.insert(
-                outcome.clone(),
-                Probability::new(probability)?,
-            );
+            probabilities.insert(outcome.clone(), Probability::new(probability)?);
         }
 
         Ok(MitigatedDistribution::new(probabilities)?)
@@ -352,11 +343,7 @@ impl ReadoutTransitionRow {
     }
 
     /// Adds an observed outcome probability.
-    pub fn insert(
-        &mut self,
-        observed_outcome: ReadoutOutcome,
-        probability: AssignmentProbability,
-    ) {
+    pub fn insert(&mut self, observed_outcome: ReadoutOutcome, probability: AssignmentProbability) {
         self.observed.insert(observed_outcome, probability);
     }
 
@@ -596,10 +583,7 @@ impl SparseReadoutModel {
     }
 
     /// Inserts a validated transition row.
-    pub fn insert(
-        &mut self,
-        row: ReadoutTransitionRow,
-    ) -> Result<(), ReadoutModelError> {
+    pub fn insert(&mut self, row: ReadoutTransitionRow) -> Result<(), ReadoutModelError> {
         row.validate()?;
         self.rows.insert(row.true_outcome.clone(), row);
         Ok(())
@@ -703,10 +687,7 @@ impl ReadoutMitigationOptions {
     }
 
     /// Sets regularization.
-    pub fn with_regularization(
-        mut self,
-        value: f64,
-    ) -> Result<Self, ReadoutModelError> {
+    pub fn with_regularization(mut self, value: f64) -> Result<Self, ReadoutModelError> {
         if !value.is_finite() || value < 0.0 {
             return Err(ReadoutModelError::InvalidRegularization { value });
         }
@@ -722,10 +703,7 @@ impl ReadoutMitigationOptions {
     }
 
     /// Sets convergence tolerance.
-    pub fn with_convergence_tolerance(
-        mut self,
-        value: f64,
-    ) -> Result<Self, ReadoutModelError> {
+    pub fn with_convergence_tolerance(mut self, value: f64) -> Result<Self, ReadoutModelError> {
         if !value.is_finite() || value <= 0.0 {
             return Err(ReadoutModelError::InvalidTolerance { value });
         }
@@ -935,15 +913,9 @@ impl ReadoutMitigator {
         }
 
         match model {
-            ReadoutModel::Local(local) => {
-                self.mitigate_local(local, observed, options)
-            }
-            ReadoutModel::Sparse(sparse) => {
-                self.mitigate_sparse(sparse, observed, options)
-            }
-            ReadoutModel::MatrixFree(matrix_free) => {
-                matrix_free.mitigate(observed, options)
-            }
+            ReadoutModel::Local(local) => self.mitigate_local(local, observed, options),
+            ReadoutModel::Sparse(sparse) => self.mitigate_sparse(sparse, observed, options),
+            ReadoutModel::MatrixFree(matrix_free) => matrix_free.mitigate(observed, options),
         }
     }
 
@@ -976,18 +948,14 @@ impl ReadoutMitigator {
         }
 
         match options.estimator() {
-            ReadoutEstimator::MatrixFree => {
-                Err(ReadoutModelError::UnsupportedEstimator {
-                    estimator: ReadoutEstimator::MatrixFree,
-                    model: "local",
-                })
-            }
+            ReadoutEstimator::MatrixFree => Err(ReadoutModelError::UnsupportedEstimator {
+                estimator: ReadoutEstimator::MatrixFree,
+                model: "local",
+            }),
             ReadoutEstimator::Inverse | ReadoutEstimator::Constrained => {
                 self.mitigate_local_exact_support(model, observed, options)
             }
-            ReadoutEstimator::Iterative => {
-                self.mitigate_local_iterative(model, observed, options)
-            }
+            ReadoutEstimator::Iterative => self.mitigate_local_iterative(model, observed, options),
         }
     }
 
@@ -1053,10 +1021,7 @@ impl ReadoutMitigator {
                 1.0 - one_probability
             };
 
-            result.insert(
-                outcome.clone(),
-                Probability::new(corrected)?,
-            );
+            result.insert(outcome.clone(), Probability::new(corrected)?);
         }
 
         let normalized = normalize_distribution(result)?;
@@ -1113,14 +1078,10 @@ impl ReadoutMitigator {
 ///
 /// This function intentionally does not assume that the canonical qubit
 /// identifier is contiguous or starts at zero.
-fn select_single_qubit(
-    model: &LocalReadoutModel,
-) -> Result<QubitId, ReadoutModelError> {
+fn select_single_qubit(model: &LocalReadoutModel) -> Result<QubitId, ReadoutModelError> {
     let mut iterator = model.qubits().keys();
 
-    let first = iterator
-        .next()
-        .ok_or(ReadoutModelError::EmptyModel)?;
+    let first = iterator.next().ok_or(ReadoutModelError::EmptyModel)?;
 
     if iterator.next().is_some() {
         return Err(ReadoutModelError::AmbiguousSingleQubitModel);
@@ -1130,9 +1091,7 @@ fn select_single_qubit(
 }
 
 /// Determines the common classical register width.
-fn distribution_width(
-    observed: &ObservedDistribution,
-) -> Result<usize, ReadoutModelError> {
+fn distribution_width(observed: &ObservedDistribution) -> Result<usize, ReadoutModelError> {
     let mut width = None;
 
     for outcome in observed.counts().keys() {
@@ -1199,8 +1158,7 @@ fn invert_binary_probability(
         return Err(ReadoutModelError::IllConditionedReadoutModel);
     }
 
-    let corrected =
-        (observed_probability - p_one_given_zero) / effective_denominator;
+    let corrected = (observed_probability - p_one_given_zero) / effective_denominator;
 
     if !corrected.is_finite() {
         return Err(ReadoutModelError::NumericalFailure);
@@ -1211,9 +1169,7 @@ fn invert_binary_probability(
             return Ok(corrected.clamp(0.0, 1.0));
         }
 
-        return Err(ReadoutModelError::NonPhysicalProbability {
-            value: corrected,
-        });
+        return Err(ReadoutModelError::NonPhysicalProbability { value: corrected });
     }
 
     Ok(corrected)
@@ -1260,10 +1216,7 @@ fn normalize_distribution(
     let mut final_values = BTreeMap::new();
 
     for (outcome, probability) in normalized {
-        final_values.insert(
-            outcome,
-            Probability::new(probability.get() / final_sum)?,
-        );
+        final_values.insert(outcome, Probability::new(probability.get() / final_sum)?);
     }
 
     MitigatedDistribution::new(final_values)
@@ -1436,9 +1389,7 @@ mod tests {
 
     #[test]
     fn single_qubit_model_validates() {
-        let model =
-            SingleQubitReadoutModel::new(0.95, 0.05, 0.08, 0.92)
-                .expect("valid model");
+        let model = SingleQubitReadoutModel::new(0.95, 0.05, 0.08, 0.92).expect("valid model");
 
         assert_eq!(model.p00(), 0.95);
         assert_eq!(model.p11(), 0.92);
@@ -1451,32 +1402,24 @@ mod tests {
         let p_one_given_zero = 0.05;
         let p_one_given_one = 0.9;
 
-        let observed =
-            p_one_given_zero
-                + (p_one_given_one - p_one_given_zero)
-                    * true_probability;
+        let observed = p_one_given_zero + (p_one_given_one - p_one_given_zero) * true_probability;
 
         let options = ReadoutMitigationOptions::default();
 
-        let recovered = invert_binary_probability(
-            observed,
-            p_one_given_zero,
-            p_one_given_one,
-            &options,
-        )
-        .expect("well-conditioned model must invert");
+        let recovered =
+            invert_binary_probability(observed, p_one_given_zero, p_one_given_one, &options)
+                .expect("well-conditioned model must invert");
 
         assert!((recovered - true_probability).abs() < 1.0e-12);
     }
 
     #[test]
     fn constrained_inverse_prevents_negative_probability() {
-        let options = ReadoutMitigationOptions::default()
-            .with_estimator(ReadoutEstimator::Constrained);
+        let options =
+            ReadoutMitigationOptions::default().with_estimator(ReadoutEstimator::Constrained);
 
-        let corrected =
-            invert_binary_probability(0.0, 0.2, 0.8, &options)
-                .expect("constrained correction must succeed");
+        let corrected = invert_binary_probability(0.0, 0.2, 0.8, &options)
+            .expect("constrained correction must succeed");
 
         assert!((0.0..=1.0).contains(&corrected));
     }
@@ -1491,8 +1434,7 @@ mod tests {
         values.insert(zero, Probability::new(0.25).expect("valid"));
         values.insert(one, Probability::new(0.75).expect("valid"));
 
-        let distribution =
-            MitigatedDistribution::new(values).expect("normalized distribution");
+        let distribution = MitigatedDistribution::new(values).expect("normalized distribution");
 
         assert_eq!(distribution.probabilities().len(), 2);
     }

@@ -466,10 +466,7 @@ impl Capacity {
     /// Creates an exact capacity measurement.
     ///
     /// `available` may not exceed `reference`.
-    pub const fn new(
-        reference: u128,
-        available: u128,
-    ) -> Result<Self, InvalidCapacity> {
+    pub const fn new(reference: u128, available: u128) -> Result<Self, InvalidCapacity> {
         if available > reference {
             return Err(InvalidCapacity::AvailableExceedsReference);
         }
@@ -819,10 +816,7 @@ impl Degradation {
     }
 
     /// Creates a non-degraded observation with full reference capacity.
-    pub const fn full(
-        dimension: DegradationDimension,
-        reference: u128,
-    ) -> Self {
+    pub const fn full(dimension: DegradationDimension, reference: u128) -> Self {
         Self {
             dimension,
             capacity: Some(Capacity::full(reference)),
@@ -830,10 +824,7 @@ impl Degradation {
     }
 
     /// Creates a completely degraded observation.
-    pub const fn empty(
-        dimension: DegradationDimension,
-        reference: u128,
-    ) -> Self {
+    pub const fn empty(dimension: DegradationDimension, reference: u128) -> Self {
         Self {
             dimension,
             capacity: Some(Capacity::empty(reference)),
@@ -884,12 +875,8 @@ impl Degradation {
     pub const fn status(&self) -> DegradationStatus {
         match self.capacity {
             None => DegradationStatus::Unknown,
-            Some(capacity) if capacity.is_full() => {
-                DegradationStatus::NoDegradation
-            }
-            Some(capacity) if capacity.is_empty() => {
-                DegradationStatus::Complete
-            }
+            Some(capacity) if capacity.is_full() => DegradationStatus::NoDegradation,
+            Some(capacity) if capacity.is_empty() => DegradationStatus::Complete,
             Some(_) => DegradationStatus::Partial,
         }
     }
@@ -975,10 +962,7 @@ impl Degradation {
     /// Cross-dimension comparisons are invalid because, for example, qubit
     /// capacity and timing capacity are not commensurable.
     #[must_use]
-    pub const fn has_at_least_as_much_loss_as(
-        &self,
-        other: &Self,
-    ) -> Option<bool> {
+    pub const fn has_at_least_as_much_loss_as(&self, other: &Self) -> Option<bool> {
         if self.dimension.0 != other.dimension.0 {
             return None;
         }
@@ -1001,9 +985,7 @@ impl Degradation {
                 let right_product = right.lost().checked_mul(left.reference());
 
                 match (left_product, right_product) {
-                    (Some(left_value), Some(right_value)) => {
-                        Some(left_value >= right_value)
-                    }
+                    (Some(left_value), Some(right_value)) => Some(left_value >= right_value),
                     _ => None,
                 }
             }
@@ -1044,12 +1026,8 @@ pub enum InvalidDegradation {
 impl fmt::Display for InvalidDegradation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyDimension => {
-                formatter.write_str("degradation dimension must not be empty")
-            }
-            Self::InvalidCapacity => {
-                formatter.write_str("degradation contains invalid capacity")
-            }
+            Self::EmptyDimension => formatter.write_str("degradation dimension must not be empty"),
+            Self::InvalidCapacity => formatter.write_str("degradation contains invalid capacity"),
         }
     }
 }
@@ -1063,9 +1041,7 @@ impl std::error::Error for InvalidDegradation {}
 impl TryFrom<(DegradationDimension, u128, u128)> for Degradation {
     type Error = InvalidCapacity;
 
-    fn try_from(
-        value: (DegradationDimension, u128, u128),
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: (DegradationDimension, u128, u128)) -> Result<Self, Self::Error> {
         Self::measured(value.0, value.1, value.2)
     }
 }
@@ -1171,10 +1147,7 @@ mod tests {
     fn status_for_full_capacity_is_none() {
         let degradation = Degradation::full(dimension("capacity"), 100);
 
-        assert_eq!(
-            degradation.status(),
-            DegradationStatus::NoDegradation
-        );
+        assert_eq!(degradation.status(), DegradationStatus::NoDegradation);
         assert!(degradation.is_none());
         assert!(!degradation.is_partial());
         assert!(!degradation.is_complete());
@@ -1182,8 +1155,7 @@ mod tests {
 
     #[test]
     fn status_for_partial_capacity_is_partial() {
-        let degradation =
-            Degradation::measured(dimension("capacity"), 100, 60).unwrap();
+        let degradation = Degradation::measured(dimension("capacity"), 100, 60).unwrap();
 
         assert_eq!(degradation.status(), DegradationStatus::Partial);
         assert!(degradation.is_partial());
@@ -1212,75 +1184,48 @@ mod tests {
 
     #[test]
     fn ratios_are_available_from_degradation() {
-        let degradation =
-            Degradation::measured(dimension("capacity"), 1000, 940).unwrap();
+        let degradation = Degradation::measured(dimension("capacity"), 1000, 940).unwrap();
 
         assert_eq!(degradation.remaining_ratio(), Some((940, 1000)));
         assert_eq!(degradation.lost_ratio(), Some((60, 1000)));
 
-        assert_eq!(
-            degradation.normalized_remaining_ratio(),
-            Some((47, 50))
-        );
+        assert_eq!(degradation.normalized_remaining_ratio(), Some((47, 50)));
 
-        assert_eq!(
-            degradation.normalized_lost_ratio(),
-            Some((3, 50))
-        );
+        assert_eq!(degradation.normalized_lost_ratio(), Some((3, 50)));
     }
 
     #[test]
     fn same_dimension_loss_can_be_compared() {
-        let greater =
-            Degradation::measured(dimension("capacity"), 100, 50).unwrap();
+        let greater = Degradation::measured(dimension("capacity"), 100, 50).unwrap();
 
-        let lesser =
-            Degradation::measured(dimension("capacity"), 100, 80).unwrap();
+        let lesser = Degradation::measured(dimension("capacity"), 100, 80).unwrap();
 
-        assert_eq!(
-            greater.has_at_least_as_much_loss_as(&lesser),
-            Some(true)
-        );
+        assert_eq!(greater.has_at_least_as_much_loss_as(&lesser), Some(true));
 
-        assert_eq!(
-            lesser.has_at_least_as_much_loss_as(&greater),
-            Some(false)
-        );
+        assert_eq!(lesser.has_at_least_as_much_loss_as(&greater), Some(false));
     }
 
     #[test]
     fn different_dimensions_are_not_comparable() {
-        let qubits =
-            Degradation::measured(dimension("qubit_capacity"), 100, 50)
-                .unwrap();
+        let qubits = Degradation::measured(dimension("qubit_capacity"), 100, 50).unwrap();
 
-        let timing =
-            Degradation::measured(dimension("timing_capacity"), 100, 50)
-                .unwrap();
+        let timing = Degradation::measured(dimension("timing_capacity"), 100, 50).unwrap();
 
-        assert_eq!(
-            qubits.has_at_least_as_much_loss_as(&timing),
-            None
-        );
+        assert_eq!(qubits.has_at_least_as_much_loss_as(&timing), None);
     }
 
     #[test]
     fn unknown_measurements_are_not_comparable() {
-        let known =
-            Degradation::measured(dimension("capacity"), 100, 50).unwrap();
+        let known = Degradation::measured(dimension("capacity"), 100, 50).unwrap();
 
         let unknown = Degradation::unknown(dimension("capacity"));
 
-        assert_eq!(
-            known.has_at_least_as_much_loss_as(&unknown),
-            None
-        );
+        assert_eq!(known.has_at_least_as_much_loss_as(&unknown), None);
     }
 
     #[test]
     fn degradation_validation_succeeds_for_valid_values() {
-        let degradation =
-            Degradation::measured(dimension("capacity"), 100, 50).unwrap();
+        let degradation = Degradation::measured(dimension("capacity"), 100, 50).unwrap();
 
         assert_eq!(degradation.validate(), Ok(()));
     }
@@ -1321,12 +1266,9 @@ mod tests {
 
     #[test]
     fn tuple_conversion_works() {
-        let degradation = Degradation::try_from((
-            dimension("physical_qubit_capacity"),
-            1000_u128,
-            900_u128,
-        ))
-        .unwrap();
+        let degradation =
+            Degradation::try_from((dimension("physical_qubit_capacity"), 1000_u128, 900_u128))
+                .unwrap();
 
         assert_eq!(degradation.lost(), Some(100));
     }
@@ -1337,8 +1279,7 @@ mod tests {
         let available = u128::MAX - 1;
 
         let degradation =
-            Degradation::measured(dimension("arbitrary_capacity"), reference, available)
-                .unwrap();
+            Degradation::measured(dimension("arbitrary_capacity"), reference, available).unwrap();
 
         assert_eq!(degradation.reference(), Some(reference));
         assert_eq!(degradation.available(), Some(available));
@@ -1347,11 +1288,9 @@ mod tests {
 
     #[test]
     fn equality_is_value_based() {
-        let first =
-            Degradation::measured(dimension("capacity"), 100, 80).unwrap();
+        let first = Degradation::measured(dimension("capacity"), 100, 80).unwrap();
 
-        let second =
-            Degradation::measured(dimension("capacity"), 100, 80).unwrap();
+        let second = Degradation::measured(dimension("capacity"), 100, 80).unwrap();
 
         assert_eq!(first, second);
     }

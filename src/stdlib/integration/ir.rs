@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -270,18 +269,8 @@
 
 /// Canonical typed identities used by ZUIR entities.
 pub use crate::zuir::ids::{
-    BlockId,
-    FunctionId,
-    IdAllocator,
-    IdSpaceExhausted,
-    ModuleId,
-    OperationId,
-    ProgramId,
-    RegionId,
-    SymbolId,
-    TypeId,
-    TypedId,
-    ValueId,
+    BlockId, FunctionId, IdAllocator, IdSpaceExhausted, ModuleId, OperationId, ProgramId, RegionId,
+    SymbolId, TypeId, TypedId, ValueId,
 };
 
 // =============================================================================
@@ -293,68 +282,17 @@ pub use crate::zuir::ids::{
 
 /// Canonical ZUIR entities, effects, values, resources, and control flow.
 pub use crate::zuir::ir::{
-    BlockArgument,
-    BlockError,
-    BlockResult,
-    BlockTerminator,
-    CaptureMode,
-    CapabilityIntent,
-    DecimalMagnitude,
-    DefinitionKind,
-    DialectName,
-    DialectRequirement,
-    EffectClass,
-    EffectCompleteness,
-    EffectDefinition,
-    EffectError,
-    EffectPolicy,
-    EffectProperties,
-    EffectResult,
-    EffectSet,
-    EffectSummary,
-    FunctionBody,
-    FunctionError,
-    FunctionLinkage,
-    FunctionParameter,
-    FunctionSignature,
-    ModuleError,
-    ModuleName,
-    OpaqueOperationPayload,
-    OperandError,
-    OperandResult,
-    OperationError,
-    OperationOperand,
-    OperationResultType,
-    OperationValueResult,
-    ProgramError,
-    RegionError,
-    RegionIsolation,
-    RegionKind,
-    RegionOwner,
-    RegionResult,
-    ResourceAssertion,
-    ResourceIntent,
-    ResourceIntentKind,
-    ResourceKey,
-    ResourceQuantity,
-    ResourceRelation,
-    Successor,
-    SuccessorError,
-    SuccessorResult,
-    SwitchCase,
-    TopologyIntent,
-    TopologyRelation,
-    UseDefError,
-    UseDefIndex,
-    UseDefResult,
-    UseSite,
-    ValueDefinition,
-    ValueUse,
-    ZuirBlock,
-    ZuirFunction,
-    ZuirModule,
-    ZuirOperation,
-    ZuirProgram,
+    BlockArgument, BlockError, BlockResult, BlockTerminator, CapabilityIntent, CaptureMode,
+    DecimalMagnitude, DefinitionKind, DialectName, DialectRequirement, EffectClass,
+    EffectCompleteness, EffectDefinition, EffectError, EffectPolicy, EffectProperties,
+    EffectResult, EffectSet, EffectSummary, FunctionBody, FunctionError, FunctionLinkage,
+    FunctionParameter, FunctionSignature, ModuleError, ModuleName, OpaqueOperationPayload,
+    OperandError, OperandResult, OperationError, OperationOperand, OperationResultType,
+    OperationValueResult, ProgramError, RegionError, RegionIsolation, RegionKind, RegionOwner,
+    RegionResult, ResourceAssertion, ResourceIntent, ResourceIntentKind, ResourceKey,
+    ResourceQuantity, ResourceRelation, Successor, SuccessorError, SuccessorResult, SwitchCase,
+    TopologyIntent, TopologyRelation, UseDefError, UseDefIndex, UseDefResult, UseSite,
+    ValueDefinition, ValueUse, ZuirBlock, ZuirFunction, ZuirModule, ZuirOperation, ZuirProgram,
     ZuirRegion,
 };
 
@@ -405,7 +343,6 @@ pub type StandardIrValueResult = OperationValueResult;
 /// Canonical ZUIR construction APIs.
 pub use crate::zuir::builder;
 
-
 /// Canonical ZUIR dialect definitions, schemas, interfaces, and registry.
 pub use crate::zuir::dialect;
 
@@ -449,15 +386,11 @@ mod tests {
 
     #[test]
     fn standard_program_alias_is_canonical_zuir_program() {
-        type StandardProgram =
-            StandardIrProgram<StandardIrModule<StandardIrFunction>>;
+        type StandardProgram = StandardIrProgram<StandardIrModule<StandardIrFunction>>;
 
-        type CanonicalProgram =
-            crate::zuir::ir::program::ZuirProgram<
-                crate::zuir::ir::module::ZuirModule<
-                    crate::zuir::ir::function::ZuirFunction,
-                >,
-            >;
+        type CanonicalProgram = crate::zuir::ir::program::ZuirProgram<
+            crate::zuir::ir::module::ZuirModule<crate::zuir::ir::function::ZuirFunction>,
+        >;
 
         assert_eq!(
             type_name::<StandardProgram>(),
@@ -469,9 +402,8 @@ mod tests {
     fn standard_module_alias_is_canonical_zuir_module() {
         assert_eq!(
             type_name::<StandardIrModule<StandardIrFunction>>(),
-            type_name::<crate::zuir::ir::module::ZuirModule<
-                crate::zuir::ir::function::ZuirFunction,
-            >>(),
+            type_name::<crate::zuir::ir::module::ZuirModule<crate::zuir::ir::function::ZuirFunction>>(
+            ),
         );
     }
 
@@ -525,15 +457,11 @@ mod tests {
 
     #[test]
     fn classical_program_alias_uses_the_same_zuir_program_type() {
-        type ClassicalProgram =
-            domains::classical::program::ZcirProgram<
-                domains::classical::module::ZcirModule<
-                    domains::classical::function::ZcirFunction,
-                >,
-            >;
+        type ClassicalProgram = domains::classical::program::ZcirProgram<
+            domains::classical::module::ZcirModule<domains::classical::function::ZcirFunction>,
+        >;
 
-        type UniversalProgram =
-            StandardIrProgram<StandardIrModule<StandardIrFunction>>;
+        type UniversalProgram = StandardIrProgram<StandardIrModule<StandardIrFunction>>;
 
         assert_eq!(
             type_name::<ClassicalProgram>(),
@@ -548,8 +476,6 @@ mod tests {
 
     #[test]
     fn canonical_hdl_ir_path_is_exposed() {
-        let _ = type_name::<domains::hdl::design::HdlirDesign<
-            domains::hdl::design::HdlirModule,
-        >>();
+        let _ = type_name::<domains::hdl::design::HdlirDesign<domains::hdl::design::HdlirModule>>();
     }
 }

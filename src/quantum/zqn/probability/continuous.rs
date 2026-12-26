@@ -514,7 +514,10 @@ impl fmt::Display for ContinuousDistributionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFiniteParameter { name, value } => {
-                write!(formatter, "continuous distribution parameter `{name}` must be finite, got {value}")
+                write!(
+                    formatter,
+                    "continuous distribution parameter `{name}` must be finite, got {value}"
+                )
             }
             Self::InvalidParameter {
                 name,
@@ -612,10 +615,7 @@ pub trait ContinuousDistribution: Clone + Send + Sync + 'static {
 }
 
 /// Validates a finite scalar parameter.
-fn finite_parameter(
-    name: &'static str,
-    value: f64,
-) -> ContinuousResult<f64> {
+fn finite_parameter(name: &'static str, value: f64) -> ContinuousResult<f64> {
     if !value.is_finite() {
         return Err(ContinuousDistributionError::NonFiniteParameter { name, value });
     }
@@ -624,10 +624,7 @@ fn finite_parameter(
 }
 
 /// Validates a strictly positive finite scalar parameter.
-fn positive_parameter(
-    name: &'static str,
-    value: f64,
-) -> ContinuousResult<f64> {
+fn positive_parameter(name: &'static str, value: f64) -> ContinuousResult<f64> {
     finite_parameter(name, value)?;
 
     if value <= 0.0 {
@@ -646,10 +643,7 @@ fn positive_parameter(
 /// The implementation accepts tiny floating-point excursions caused by
 /// approximation and rounds them to the mathematical endpoint. Larger
 /// violations are treated as numerical failures rather than silently clamped.
-fn cdf_probability(
-    operation: &'static str,
-    value: f64,
-) -> ContinuousResult<Probability> {
+fn cdf_probability(operation: &'static str, value: f64) -> ContinuousResult<Probability> {
     if !value.is_finite() {
         return Err(ContinuousDistributionError::NumericalFailure {
             operation,
@@ -660,10 +654,7 @@ fn cdf_probability(
     const NUMERICAL_TOLERANCE: f64 = 16.0 * f64::EPSILON;
 
     if value < -NUMERICAL_TOLERANCE || value > 1.0 + NUMERICAL_TOLERANCE {
-        return Err(ContinuousDistributionError::ProbabilityFailure {
-            operation,
-            value,
-        });
+        return Err(ContinuousDistributionError::ProbabilityFailure { operation, value });
     }
 
     let normalized = if value < 0.0 {
@@ -674,11 +665,9 @@ fn cdf_probability(
         value
     };
 
-    Probability::new(normalized).map_err(|_| {
-        ContinuousDistributionError::ProbabilityFailure {
-            operation,
-            value: normalized,
-        }
+    Probability::new(normalized).map_err(|_| ContinuousDistributionError::ProbabilityFailure {
+        operation,
+        value: normalized,
     })
 }
 
@@ -695,8 +684,7 @@ fn standard_normal_pdf(x: f64) -> ContinuousResult<f64> {
     // numerical domain and avoids an unnecessary overflow.
     const LOG_MIN_SUBNORMAL: f64 = -744.4400719213812;
 
-    let log_density = -0.5 * x * x - 0.5 * std::f64::consts::LN_2
-        - 0.5 * std::f64::consts::PI.ln();
+    let log_density = -0.5 * x * x - 0.5 * std::f64::consts::LN_2 - 0.5 * std::f64::consts::PI.ln();
 
     if log_density < LOG_MIN_SUBNORMAL {
         return Ok(0.0);
@@ -868,14 +856,12 @@ impl ContinuousDistribution for Normal {
                         value: 0.0,
                     }
                 }),
-                Some(std::cmp::Ordering::Greater) => {
-                    Probability::new(1.0).map_err(|_| {
-                        ContinuousDistributionError::ProbabilityFailure {
-                            operation: "normal_cdf_upper_tail",
-                            value: 1.0,
-                        }
-                    })
-                }
+                Some(std::cmp::Ordering::Greater) => Probability::new(1.0).map_err(|_| {
+                    ContinuousDistributionError::ProbabilityFailure {
+                        operation: "normal_cdf_upper_tail",
+                        value: 1.0,
+                    }
+                }),
                 _ => Probability::new(0.5).map_err(|_| {
                     ContinuousDistributionError::ProbabilityFailure {
                         operation: "normal_cdf_center",
@@ -991,13 +977,11 @@ impl ContinuousDistribution for LogNormal {
             });
         }
 
-        let standardized =
-            (log_x - self.log_mean) / self.log_standard_deviation;
+        let standardized = (log_x - self.log_mean) / self.log_standard_deviation;
 
         let standard_density = standard_normal_pdf(standardized)?;
 
-        let result = standard_density
-            / (x * self.log_standard_deviation);
+        let result = standard_density / (x * self.log_standard_deviation);
 
         if !result.is_finite() {
             // Underflow to zero is mathematically acceptable for an extremely
@@ -1027,8 +1011,7 @@ impl ContinuousDistribution for LogNormal {
             });
         }
 
-        let standardized =
-            (x.ln() - self.log_mean) / self.log_standard_deviation;
+        let standardized = (x.ln() - self.log_mean) / self.log_standard_deviation;
 
         if !standardized.is_finite() {
             return Err(ContinuousDistributionError::NumericalFailure {
@@ -1037,32 +1020,25 @@ impl ContinuousDistribution for LogNormal {
             });
         }
 
-        cdf_probability(
-            "log_normal_cdf",
-            standard_normal_cdf(standardized)?,
-        )
+        cdf_probability("log_normal_cdf", standard_normal_cdf(standardized)?)
     }
 
     fn support(&self) -> Support {
-        Support::new(0.0, POSITIVE_INFINITY)
-            .expect("log-normal support is mathematically valid")
+        Support::new(0.0, POSITIVE_INFINITY).expect("log-normal support is mathematically valid")
     }
 
     fn mean(&self) -> f64 {
-        let sigma_squared =
-            self.log_standard_deviation * self.log_standard_deviation;
+        let sigma_squared = self.log_standard_deviation * self.log_standard_deviation;
 
         (self.log_mean + 0.5 * sigma_squared).exp()
     }
 
     fn variance(&self) -> f64 {
-        let sigma_squared =
-            self.log_standard_deviation * self.log_standard_deviation;
+        let sigma_squared = self.log_standard_deviation * self.log_standard_deviation;
 
         let exponential = sigma_squared.exp();
 
-        (exponential - 1.0)
-            * (2.0 * self.log_mean + sigma_squared).exp()
+        (exponential - 1.0) * (2.0 * self.log_mean + sigma_squared).exp()
     }
 }
 
@@ -1176,8 +1152,7 @@ impl ContinuousDistribution for Uniform {
     }
 
     fn support(&self) -> Support {
-        Support::new(self.lower, self.upper)
-            .expect("uniform support is mathematically valid")
+        Support::new(self.lower, self.upper).expect("uniform support is mathematically valid")
     }
 
     fn mean(&self) -> f64 {
@@ -1327,8 +1302,7 @@ impl ContinuousDistribution for Exponential {
     }
 
     fn support(&self) -> Support {
-        Support::new(0.0, POSITIVE_INFINITY)
-            .expect("exponential support is mathematically valid")
+        Support::new(0.0, POSITIVE_INFINITY).expect("exponential support is mathematically valid")
     }
 
     fn mean(&self) -> f64 {
@@ -1394,17 +1368,9 @@ mod tests {
     fn normal_standard_distribution_has_expected_values() {
         let distribution = standard_normal();
 
-        approximately_equal(
-            distribution.pdf(0.0).unwrap(),
-            0.3989422804014327,
-            1.0e-12,
-        );
+        approximately_equal(distribution.pdf(0.0).unwrap(), 0.3989422804014327, 1.0e-12);
 
-        approximately_equal(
-            distribution.cdf(0.0).unwrap().value(),
-            0.5,
-            1.0e-7,
-        );
+        approximately_equal(distribution.cdf(0.0).unwrap().value(), 0.5, 1.0e-7);
 
         approximately_equal(distribution.mean(), 0.0, f64::EPSILON);
         approximately_equal(distribution.variance(), 1.0, f64::EPSILON);
@@ -1500,11 +1466,7 @@ mod tests {
         let distribution = Uniform::new(0.0, 10.0).unwrap();
 
         approximately_equal(distribution.pdf(5.0).unwrap(), 0.1, f64::EPSILON);
-        approximately_equal(
-            distribution.cdf(5.0).unwrap().value(),
-            0.5,
-            f64::EPSILON,
-        );
+        approximately_equal(distribution.cdf(5.0).unwrap().value(), 0.5, f64::EPSILON);
         approximately_equal(distribution.mean(), 5.0, f64::EPSILON);
         approximately_equal(distribution.variance(), 100.0 / 12.0, 1.0e-14);
     }

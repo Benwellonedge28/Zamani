@@ -813,14 +813,7 @@ pub mod result;
 // This is a re-export only. There is still exactly one OperationId type.
 
 pub use super::identity::{
-    BlockId,
-    ModuleId,
-    OperationId,
-    ParameterId,
-    ProgramId,
-    RegionId,
-    SymbolId,
-    ValueId,
+    BlockId, ModuleId, OperationId, ParameterId, ProgramId, RegionId, SymbolId, ValueId,
 };
 
 // =============================================================================
@@ -835,10 +828,7 @@ pub use super::identity::{
 // The repository's canonical module is `qubit`, and the program layer must
 // preserve that naming contract.
 
-pub use super::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
+pub use super::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Program-level public API

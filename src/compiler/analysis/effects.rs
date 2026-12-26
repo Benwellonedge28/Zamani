@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -97,26 +96,18 @@ use std::fmt;
 use crate::zuir::ids::FunctionId;
 
 use crate::zuir::ir::effects::{
-    EffectCompleteness,
-    EffectDefinition,
-    EffectError,
-    EffectPolicy,
-    EffectSet,
-    EffectSummary,
+    EffectCompleteness, EffectDefinition, EffectError, EffectPolicy, EffectSet, EffectSummary,
 };
 
 /// Result type for compiler effect analysis.
-pub type CompilerEffectResult<T> =
-    Result<T, CompilerEffectError>;
+pub type CompilerEffectResult<T> = Result<T, CompilerEffectError>;
 
 /// Errors produced by compiler-level effect analysis.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CompilerEffectError {
     /// A function identity was supplied more than once.
-    DuplicateFunction {
-        function: FunctionId,
-    },
+    DuplicateFunction { function: FunctionId },
 
     /// A function references a callee for which no summary exists.
     UnknownCallee {
@@ -125,9 +116,7 @@ pub enum CompilerEffectError {
     },
 
     /// An external summary conflicts with an internally analyzed function.
-    ExternalSummaryConflictsWithFunction {
-        function: FunctionId,
-    },
+    ExternalSummaryConflictsWithFunction { function: FunctionId },
 
     /// An external summary was invalid.
     InvalidExternalEffects {
@@ -154,9 +143,7 @@ pub enum CompilerEffectError {
     },
 
     /// The propagation algorithm violated its monotonicity invariant.
-    NonMonotonicPropagation {
-        function: FunctionId,
-    },
+    NonMonotonicPropagation { function: FunctionId },
 
     /// A required internal analysis value was unexpectedly absent.
     InternalInvariant {
@@ -169,17 +156,11 @@ impl fmt::Display for CompilerEffectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateFunction { function } => {
-                write!(
-                    f,
-                    "duplicate function in effect analysis: {function}"
-                )
+                write!(f, "duplicate function in effect analysis: {function}")
             }
 
             Self::UnknownCallee { caller, callee } => {
-                write!(
-                    f,
-                    "function {caller} references unresolved callee {callee}"
-                )
+                write!(f, "function {caller} references unresolved callee {callee}")
             }
 
             Self::ExternalSummaryConflictsWithFunction { function } => {
@@ -290,20 +271,17 @@ impl FunctionEffectInput {
         callees: impl IntoIterator<Item = FunctionId>,
         declared_effects: Option<EffectSet>,
     ) -> CompilerEffectResult<Self> {
-        direct_effects.validate().map_err(|source| {
-            CompilerEffectError::InvalidDirectEffects {
-                function,
-                source,
-            }
-        })?;
+        direct_effects
+            .validate()
+            .map_err(|source| CompilerEffectError::InvalidDirectEffects { function, source })?;
 
         if let Some(declared) = &declared_effects {
-            declared.validate().map_err(|source| {
-                CompilerEffectError::InvalidDeclaredEffects {
+            declared
+                .validate()
+                .map_err(|source| CompilerEffectError::InvalidDeclaredEffects {
                     function,
                     source,
-                }
-            })?;
+                })?;
         }
 
         Ok(Self {
@@ -359,16 +337,10 @@ pub struct ExternalFunctionEffects {
 
 impl ExternalFunctionEffects {
     /// Construct an external function summary.
-    pub fn new(
-        function: FunctionId,
-        summary: EffectSummary,
-    ) -> CompilerEffectResult<Self> {
-        summary.validate().map_err(|source| {
-            CompilerEffectError::InvalidExternalEffects {
-                function,
-                source,
-            }
-        })?;
+    pub fn new(function: FunctionId, summary: EffectSummary) -> CompilerEffectResult<Self> {
+        summary
+            .validate()
+            .map_err(|source| CompilerEffectError::InvalidExternalEffects { function, source })?;
 
         Ok(Self { function, summary })
     }
@@ -459,8 +431,7 @@ impl fmt::Display for EffectContractViolation {
         write!(
             f,
             "function {} does not declare inferred effect `{}`",
-            self.function,
-            self.effect
+            self.function, self.effect
         )
     }
 }
@@ -502,10 +473,7 @@ impl EffectAnalysis {
     where
         I: IntoIterator<Item = FunctionEffectInput>,
     {
-        Self::analyze_with_external_summaries(
-            inputs,
-            std::iter::empty::<ExternalFunctionEffects>(),
-        )
+        Self::analyze_with_external_summaries(inputs, std::iter::empty::<ExternalFunctionEffects>())
     }
 
     /// Analyze a resolved function graph with explicit external summaries.
@@ -525,17 +493,14 @@ impl EffectAnalysis {
         I: IntoIterator<Item = FunctionEffectInput>,
         E: IntoIterator<Item = ExternalFunctionEffects>,
     {
-        let mut inputs_by_id =
-            BTreeMap::<FunctionId, FunctionEffectInput>::new();
+        let mut inputs_by_id = BTreeMap::<FunctionId, FunctionEffectInput>::new();
 
         // Register and validate internal functions.
         for input in inputs {
             let id = input.function;
 
             if inputs_by_id.contains_key(&id) {
-                return Err(CompilerEffectError::DuplicateFunction {
-                    function: id,
-                });
+                return Err(CompilerEffectError::DuplicateFunction { function: id });
             }
 
             input.direct_effects.validate().map_err(|source| {
@@ -558,18 +523,15 @@ impl EffectAnalysis {
         }
 
         // Register external summaries.
-        let mut external_by_id =
-            BTreeMap::<FunctionId, EffectSummary>::new();
+        let mut external_by_id = BTreeMap::<FunctionId, EffectSummary>::new();
 
         for external in external_summaries {
             let id = external.function;
 
             if inputs_by_id.contains_key(&id) {
-                return Err(
-                    CompilerEffectError::ExternalSummaryConflictsWithFunction {
-                        function: id,
-                    },
-                );
+                return Err(CompilerEffectError::ExternalSummaryConflictsWithFunction {
+                    function: id,
+                });
             }
 
             external.summary.validate().map_err(|source| {
@@ -580,16 +542,12 @@ impl EffectAnalysis {
             })?;
 
             if external_by_id.insert(id, external.summary).is_some() {
-                return Err(
-                    CompilerEffectError::InvalidExternalEffects {
-                        function: id,
-                        source: EffectError::IncompleteEffectInformation {
-                            context: format!(
-                                "duplicate external summary for function {id}"
-                            ),
-                        },
+                return Err(CompilerEffectError::InvalidExternalEffects {
+                    function: id,
+                    source: EffectError::IncompleteEffectInformation {
+                        context: format!("duplicate external summary for function {id}"),
                     },
-                );
+                });
             }
         }
 
@@ -599,18 +557,12 @@ impl EffectAnalysis {
         //
         // Only internal callers need to be rescheduled when a summary
         // changes. External summaries are immutable inputs.
-        let mut callers =
-            BTreeMap::<FunctionId, BTreeSet<FunctionId>>::new();
+        let mut callers = BTreeMap::<FunctionId, BTreeSet<FunctionId>>::new();
 
         for (&caller, input) in &inputs_by_id {
             for &callee in &input.callees {
-                if !inputs_by_id.contains_key(&callee)
-                    && !external_by_id.contains_key(&callee)
-                {
-                    return Err(CompilerEffectError::UnknownCallee {
-                        caller,
-                        callee,
-                    });
+                if !inputs_by_id.contains_key(&callee) && !external_by_id.contains_key(&callee) {
+                    return Err(CompilerEffectError::UnknownCallee { caller, callee });
                 }
 
                 callers.entry(callee).or_default().insert(caller);
@@ -618,8 +570,7 @@ impl EffectAnalysis {
         }
 
         // Initialize internal summaries with direct effects.
-        let mut summaries =
-            BTreeMap::<FunctionId, EffectSummary>::new();
+        let mut summaries = BTreeMap::<FunctionId, EffectSummary>::new();
 
         for (&id, input) in &inputs_by_id {
             summaries.insert(id, input.direct_effects.clone());
@@ -639,20 +590,19 @@ impl EffectAnalysis {
         while let Some(function_id) = pending.pop_front() {
             queued.remove(&function_id);
 
-            let input = inputs_by_id.get(&function_id).ok_or(
-                CompilerEffectError::InternalInvariant {
-                    function: function_id,
-                    description: "queued function is not registered",
-                },
-            )?;
+            let input =
+                inputs_by_id
+                    .get(&function_id)
+                    .ok_or(CompilerEffectError::InternalInvariant {
+                        function: function_id,
+                        description: "queued function is not registered",
+                    })?;
 
             let mut inferred = input.direct_effects.effects().clone();
             let mut completeness = input.direct_effects.completeness();
 
             for callee in &input.callees {
-                let callee_summary = if let Some(internal) =
-                    summaries.get(callee)
-                {
+                let callee_summary = if let Some(internal) = summaries.get(callee) {
                     internal
                 } else if let Some(external) = external_by_id.get(callee) {
                     external
@@ -665,20 +615,18 @@ impl EffectAnalysis {
 
                 inferred.extend(callee_summary.effects());
 
-                completeness = combine_completeness(
-                    completeness,
-                    callee_summary.completeness(),
-                );
+                completeness = combine_completeness(completeness, callee_summary.completeness());
             }
 
             let next = EffectSummary::new(inferred, completeness);
 
-            let previous = summaries.get(&function_id).ok_or(
-                CompilerEffectError::InternalInvariant {
-                    function: function_id,
-                    description: "function summary is missing",
-                },
-            )?;
+            let previous =
+                summaries
+                    .get(&function_id)
+                    .ok_or(CompilerEffectError::InternalInvariant {
+                        function: function_id,
+                        description: "function summary is missing",
+                    })?;
 
             // The effect set may only grow.
             // Knowledge may only become more conservative.
@@ -686,11 +634,9 @@ impl EffectAnalysis {
                 || completeness_rank(next.completeness())
                     < completeness_rank(previous.completeness())
             {
-                return Err(
-                    CompilerEffectError::NonMonotonicPropagation {
-                        function: function_id,
-                    },
-                );
+                return Err(CompilerEffectError::NonMonotonicPropagation {
+                    function: function_id,
+                });
             }
 
             if *previous != next {
@@ -707,16 +653,15 @@ impl EffectAnalysis {
         }
 
         // Construct immutable results and check declared upper bounds.
-        let mut functions =
-            BTreeMap::<FunctionId, FunctionEffectResult>::new();
+        let mut functions = BTreeMap::<FunctionId, FunctionEffectResult>::new();
 
         for (id, input) in inputs_by_id {
-            let summary = summaries.remove(&id).ok_or(
-                CompilerEffectError::InternalInvariant {
+            let summary = summaries
+                .remove(&id)
+                .ok_or(CompilerEffectError::InternalInvariant {
                     function: id,
                     description: "final function summary is missing",
-                },
-            )?;
+                })?;
 
             functions.insert(
                 id,
@@ -765,20 +710,13 @@ impl EffectAnalysis {
 
     /// Look up a function result.
     #[must_use]
-    pub fn function(
-        &self,
-        id: FunctionId,
-    ) -> Option<&FunctionEffectResult> {
+    pub fn function(&self, id: FunctionId) -> Option<&FunctionEffectResult> {
         self.functions.get(&id)
     }
 
     /// Iterate through results in deterministic function-ID order.
-    pub fn functions(
-        &self,
-    ) -> impl Iterator<Item = (FunctionId, &FunctionEffectResult)> {
-        self.functions
-            .iter()
-            .map(|(id, result)| (*id, result))
+    pub fn functions(&self) -> impl Iterator<Item = (FunctionId, &FunctionEffectResult)> {
+        self.functions.iter().map(|(id, result)| (*id, result))
     }
 
     /// Return known declared-effect violations.
@@ -803,12 +741,10 @@ impl EffectAnalysis {
             return EffectContractStatus::Violated;
         }
 
-        let has_incomplete_declared_summary = self.functions.values().any(
-            |result| {
-                result.declared_effects.is_some()
-                    && !result.summary.is_complete()
-            },
-        );
+        let has_incomplete_declared_summary = self
+            .functions
+            .values()
+            .any(|result| result.declared_effects.is_some() && !result.summary.is_complete());
 
         if has_incomplete_declared_summary {
             EffectContractStatus::Inconclusive
@@ -841,10 +777,7 @@ impl EffectAnalysis {
         for result in self.functions.values() {
             effects.extend(result.summary.effects());
 
-            completeness = combine_completeness(
-                completeness,
-                result.summary.completeness(),
-            );
+            completeness = combine_completeness(completeness, result.summary.completeness());
         }
 
         EffectSummary::new(effects, completeness)
@@ -855,18 +788,13 @@ impl EffectAnalysis {
     /// Authorization is separate from effect inference and completeness.
     /// A policy check does not prove that the inferred effect information
     /// is complete.
-    pub fn authorize(
-        &self,
-        policy: &EffectPolicy,
-    ) -> CompilerEffectResult<()> {
+    pub fn authorize(&self, policy: &EffectPolicy) -> CompilerEffectResult<()> {
         for (&id, result) in &self.functions {
             policy
                 .validate(result.summary.effects())
-                .map_err(|source| {
-                    CompilerEffectError::PolicyViolation {
-                        function: id,
-                        source,
-                    }
+                .map_err(|source| CompilerEffectError::PolicyViolation {
+                    function: id,
+                    source,
                 })?;
         }
 
@@ -884,21 +812,14 @@ impl EffectAnalysis {
         mut lookup: F,
     ) -> CompilerEffectResult<()>
     where
-        F: FnMut(
-            &crate::zuir::schema::types::QualifiedName,
-        ) -> Option<EffectDefinition>,
+        F: FnMut(&crate::zuir::schema::types::QualifiedName) -> Option<EffectDefinition>,
     {
         for (&id, result) in &self.functions {
             policy
-                .validate_with_registry(
-                    result.summary.effects(),
-                    |name| lookup(name),
-                )
-                .map_err(|source| {
-                    CompilerEffectError::PolicyViolation {
-                        function: id,
-                        source,
-                    }
+                .validate_with_registry(result.summary.effects(), |name| lookup(name))
+                .map_err(|source| CompilerEffectError::PolicyViolation {
+                    function: id,
+                    source,
                 })?;
         }
 
@@ -917,25 +838,19 @@ impl EffectAnalysis {
 ///
 /// A combined summary is Complete only when every contributing summary
 /// is Complete.
-fn combine_completeness(
-    left: EffectCompleteness,
-    right: EffectCompleteness,
-) -> EffectCompleteness {
+fn combine_completeness(left: EffectCompleteness, right: EffectCompleteness) -> EffectCompleteness {
     match (left, right) {
-        (EffectCompleteness::Unknown, _)
-        | (_, EffectCompleteness::Unknown) => {
+        (EffectCompleteness::Unknown, _) | (_, EffectCompleteness::Unknown) => {
             EffectCompleteness::Unknown
         }
 
-        (EffectCompleteness::Partial, _)
-        | (_, EffectCompleteness::Partial) => {
+        (EffectCompleteness::Partial, _) | (_, EffectCompleteness::Partial) => {
             EffectCompleteness::Partial
         }
 
-        (
-            EffectCompleteness::Complete,
-            EffectCompleteness::Complete,
-        ) => EffectCompleteness::Complete,
+        (EffectCompleteness::Complete, EffectCompleteness::Complete) => {
+            EffectCompleteness::Complete
+        }
     }
 }
 
@@ -943,9 +858,7 @@ fn combine_completeness(
 ///
 /// Lower values represent stronger knowledge.
 /// Propagation may only move toward equal or weaker knowledge.
-const fn completeness_rank(
-    completeness: EffectCompleteness,
-) -> u8 {
+const fn completeness_rank(completeness: EffectCompleteness) -> u8 {
     match completeness {
         EffectCompleteness::Complete => 0,
         EffectCompleteness::Partial => 1,
@@ -973,10 +886,7 @@ mod tests {
     }
 
     fn effects(names: &[&str]) -> EffectSet {
-        EffectSet::from_names(
-            names.iter().map(|name| effect(name)),
-        )
-        .expect("valid test effect set")
+        EffectSet::from_names(names.iter().map(|name| effect(name))).expect("valid test effect set")
     }
 
     fn input(
@@ -988,10 +898,7 @@ mod tests {
     ) -> FunctionEffectInput {
         FunctionEffectInput::new(
             function_id(id),
-            EffectSummary::new(
-                effects(direct),
-                completeness,
-            ),
+            EffectSummary::new(effects(direct), completeness),
             callees.iter().map(|id| function_id(*id)),
             declared.map(effects),
         )
@@ -1000,25 +907,20 @@ mod tests {
 
     #[test]
     fn direct_effects_are_preserved() {
-        let analysis = EffectAnalysis::analyze([
-            input(
-                1,
-                &["io::read"],
-                &[],
-                EffectCompleteness::Complete,
-                Some(&["io::read"]),
-            ),
-        ])
+        let analysis = EffectAnalysis::analyze([input(
+            1,
+            &["io::read"],
+            &[],
+            EffectCompleteness::Complete,
+            Some(&["io::read"]),
+        )])
         .expect("analysis succeeds");
 
         let result = analysis.function(function_id(1)).unwrap();
 
         assert!(result.summary().effects().contains(&effect("io::read")));
         assert!(result.is_complete());
-        assert_eq!(
-            analysis.contract_status(),
-            EffectContractStatus::Verified
-        );
+        assert_eq!(analysis.contract_status(), EffectContractStatus::Verified);
     }
 
     #[test]
@@ -1061,14 +963,12 @@ mod tests {
         ])
         .expect("analysis succeeds");
 
-        assert!(
-            analysis
-                .function(function_id(1))
-                .unwrap()
-                .summary()
-                .effects()
-                .contains(&effect("network::send"))
-        );
+        assert!(analysis
+            .function(function_id(1))
+            .unwrap()
+            .summary()
+            .effects()
+            .contains(&effect("network::send")));
     }
 
     #[test]
@@ -1081,13 +981,7 @@ mod tests {
                 EffectCompleteness::Complete,
                 None,
             ),
-            input(
-                2,
-                &["io::read"],
-                &[1],
-                EffectCompleteness::Complete,
-                None,
-            ),
+            input(2, &["io::read"], &[1], EffectCompleteness::Complete, None),
         ])
         .expect("recursive analysis converges");
 
@@ -1138,10 +1032,8 @@ mod tests {
 
     #[test]
     fn empty_analysis_does_not_prove_purity() {
-        let analysis = EffectAnalysis::analyze(
-            std::iter::empty::<FunctionEffectInput>(),
-        )
-        .expect("empty analysis is valid");
+        let analysis = EffectAnalysis::analyze(std::iter::empty::<FunctionEffectInput>())
+            .expect("empty analysis is valid");
 
         assert!(analysis.is_empty());
         assert!(!analysis.aggregate().is_complete());
@@ -1150,9 +1042,8 @@ mod tests {
 
     #[test]
     fn unknown_callee_is_rejected() {
-        let result = EffectAnalysis::analyze([
-            input(1, &[], &[99], EffectCompleteness::Complete, None),
-        ]);
+        let result =
+            EffectAnalysis::analyze([input(1, &[], &[99], EffectCompleteness::Complete, None)]);
 
         assert!(matches!(
             result,
@@ -1172,15 +1063,7 @@ mod tests {
         .expect("valid external summary");
 
         let analysis = EffectAnalysis::analyze_with_external_summaries(
-            [
-                input(
-                    1,
-                    &[],
-                    &[99],
-                    EffectCompleteness::Complete,
-                    None,
-                ),
-            ],
+            [input(1, &[], &[99], EffectCompleteness::Complete, None)],
             [external],
         )
         .expect("analysis succeeds");
@@ -1207,36 +1090,24 @@ mod tests {
 
     #[test]
     fn inferred_effect_outside_declared_upper_bound_is_reported() {
-        let analysis = EffectAnalysis::analyze([
-            input(
-                1,
-                &["io::write"],
-                &[],
-                EffectCompleteness::Complete,
-                Some(&["io::read"]),
-            ),
-        ])
+        let analysis = EffectAnalysis::analyze([input(
+            1,
+            &["io::write"],
+            &[],
+            EffectCompleteness::Complete,
+            Some(&["io::read"]),
+        )])
         .expect("analysis succeeds");
 
         assert_eq!(analysis.violations().len(), 1);
-        assert_eq!(
-            analysis.contract_status(),
-            EffectContractStatus::Violated
-        );
+        assert_eq!(analysis.contract_status(), EffectContractStatus::Violated);
     }
 
     #[test]
     fn incomplete_declared_contract_is_inconclusive() {
-        let analysis = EffectAnalysis::analyze([
-            input(
-                1,
-                &[],
-                &[],
-                EffectCompleteness::Partial,
-                Some(&[]),
-            ),
-        ])
-        .expect("analysis succeeds");
+        let analysis =
+            EffectAnalysis::analyze([input(1, &[], &[], EffectCompleteness::Partial, Some(&[]))])
+                .expect("analysis succeeds");
 
         assert_eq!(
             analysis.contract_status(),
@@ -1248,15 +1119,13 @@ mod tests {
 
     #[test]
     fn effect_union_is_deterministic() {
-        let analysis = EffectAnalysis::analyze([
-            input(
-                1,
-                &["z::effect", "a::effect"],
-                &[],
-                EffectCompleteness::Complete,
-                None,
-            ),
-        ])
+        let analysis = EffectAnalysis::analyze([input(
+            1,
+            &["z::effect", "a::effect"],
+            &[],
+            EffectCompleteness::Complete,
+            None,
+        )])
         .expect("analysis succeeds");
 
         let names: Vec<String> = analysis

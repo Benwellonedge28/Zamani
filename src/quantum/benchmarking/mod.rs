@@ -622,20 +622,10 @@ pub mod volume_estimator;
 // =============================================================================
 
 pub use volume_estimator::{
-    ConfidenceInterval,
-    ConfidenceIntervalMethod,
-    QuantumVolumeConfig,
-    QuantumVolumeError,
-    QuantumVolumeEstimator,
-    QuantumVolumeResult,
-    DEFAULT_CONFIDENCE_LEVEL,
-    DEFAULT_HEAVY_OUTPUT_THRESHOLD,
-    MAX_CONFIDENCE_LEVEL,
-    MAX_PROBABILITY,
-    MIN_CONFIDENCE_LEVEL,
-    MIN_PROBABILITY,
-    QUANTUM_VOLUME_BENCHMARK_ID,
-    QUANTUM_VOLUME_RESULT_SCHEMA_VERSION,
+    ConfidenceInterval, ConfidenceIntervalMethod, QuantumVolumeConfig, QuantumVolumeError,
+    QuantumVolumeEstimator, QuantumVolumeResult, DEFAULT_CONFIDENCE_LEVEL,
+    DEFAULT_HEAVY_OUTPUT_THRESHOLD, MAX_CONFIDENCE_LEVEL, MAX_PROBABILITY, MIN_CONFIDENCE_LEVEL,
+    MIN_PROBABILITY, QUANTUM_VOLUME_BENCHMARK_ID, QUANTUM_VOLUME_RESULT_SCHEMA_VERSION,
     TWO_SIGMA_ONE_SIDED_CONFIDENCE_LEVEL,
 };
 
@@ -653,21 +643,11 @@ pub use volume_estimator::{
 /// are complete.
 pub mod prelude {
     pub use super::{
-        ConfidenceInterval,
-        ConfidenceIntervalMethod,
-        QuantumVolumeConfig,
-        QuantumVolumeError,
-        QuantumVolumeEstimator,
-        QuantumVolumeResult,
-        DEFAULT_CONFIDENCE_LEVEL,
-        DEFAULT_HEAVY_OUTPUT_THRESHOLD,
-        MAX_CONFIDENCE_LEVEL,
-        MAX_PROBABILITY,
-        MIN_CONFIDENCE_LEVEL,
-        MIN_PROBABILITY,
-        QUANTUM_VOLUME_BENCHMARK_ID,
-        QUANTUM_VOLUME_RESULT_SCHEMA_VERSION,
-        TWO_SIGMA_ONE_SIDED_CONFIDENCE_LEVEL,
+        ConfidenceInterval, ConfidenceIntervalMethod, QuantumVolumeConfig, QuantumVolumeError,
+        QuantumVolumeEstimator, QuantumVolumeResult, DEFAULT_CONFIDENCE_LEVEL,
+        DEFAULT_HEAVY_OUTPUT_THRESHOLD, MAX_CONFIDENCE_LEVEL, MAX_PROBABILITY,
+        MIN_CONFIDENCE_LEVEL, MIN_PROBABILITY, QUANTUM_VOLUME_BENCHMARK_ID,
+        QUANTUM_VOLUME_RESULT_SCHEMA_VERSION, TWO_SIGMA_ONE_SIDED_CONFIDENCE_LEVEL,
     };
 }
 
@@ -891,10 +871,9 @@ impl BenchmarkProtocol {
     /// Returns the high-level domain to which the protocol primarily belongs.
     pub const fn domain(self) -> BenchmarkDomain {
         match self {
-            Self::QuantumVolume
-            | Self::RandomCircuitSampling
-            | Self::Xeb
-            | Self::Volumetric => BenchmarkDomain::Scaling,
+            Self::QuantumVolume | Self::RandomCircuitSampling | Self::Xeb | Self::Volumetric => {
+                BenchmarkDomain::Scaling
+            }
 
             Self::RandomizedBenchmarking
             | Self::InterleavedRandomizedBenchmarking
@@ -951,10 +930,7 @@ mod tests {
 
     #[test]
     fn subsystem_identity_is_stable() {
-        assert_eq!(
-            subsystem_id(),
-            "zamani.quantum.benchmarking"
-        );
+        assert_eq!(subsystem_id(), "zamani.quantum.benchmarking");
 
         assert_eq!(api_version(), 1);
     }
@@ -966,10 +942,7 @@ mod tests {
             BenchmarkingImplementationStatus::Incremental
         );
 
-        assert_eq!(
-            implementation_status().as_str(),
-            "incremental"
-        );
+        assert_eq!(implementation_status().as_str(), "incremental");
     }
 
     #[test]
@@ -1056,15 +1029,11 @@ mod tests {
 
     #[test]
     fn quantum_volume_public_api_is_reachable() {
-        let configuration =
-            QuantumVolumeConfig::new(4, 4).expect("valid QV configuration");
+        let configuration = QuantumVolumeConfig::new(4, 4).expect("valid QV configuration");
 
         assert_eq!(configuration.num_qubits, 4);
         assert_eq!(configuration.gate_depth, 4);
-        assert_eq!(
-            configuration.exponent(),
-            4
-        );
+        assert_eq!(configuration.exponent(), 4);
     }
 
     #[test]
@@ -1074,18 +1043,11 @@ mod tests {
 
     #[test]
     fn prelude_exposes_current_stable_api() {
-        use super::prelude::{
-            QuantumVolumeConfig,
-            QUANTUM_VOLUME_BENCHMARK_ID,
-        };
+        use super::prelude::{QuantumVolumeConfig, QUANTUM_VOLUME_BENCHMARK_ID};
 
-        let configuration =
-            QuantumVolumeConfig::new(2, 2).expect("valid QV configuration");
+        let configuration = QuantumVolumeConfig::new(2, 2).expect("valid QV configuration");
 
         assert_eq!(configuration.exponent(), 2);
-        assert_eq!(
-            QUANTUM_VOLUME_BENCHMARK_ID,
-            "quantum_volume"
-        );
+        assert_eq!(QUANTUM_VOLUME_BENCHMARK_ID, "quantum_volume");
     }
 }

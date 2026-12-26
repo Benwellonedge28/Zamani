@@ -374,59 +374,33 @@ impl QecConfig {
             CapabilityName::Decode => self.capabilities.decode,
             CapabilityName::Simulate => self.capabilities.simulate,
             CapabilityName::Benchmark => self.capabilities.benchmark,
-            CapabilityName::InspectTopology => {
-                self.capabilities.inspect_topology
-            }
-            CapabilityName::AllocateMemory => {
-                self.capabilities.allocate_memory
-            }
+            CapabilityName::InspectTopology => self.capabilities.inspect_topology,
+            CapabilityName::AllocateMemory => self.capabilities.allocate_memory,
             CapabilityName::Accelerator => self.capabilities.accelerator,
-            CapabilityName::DistributedExecution => {
-                self.capabilities.distributed_execution
-            }
-            CapabilityName::StreamingSyndrome => {
-                self.capabilities.streaming_syndrome
-            }
+            CapabilityName::DistributedExecution => self.capabilities.distributed_execution,
+            CapabilityName::StreamingSyndrome => self.capabilities.streaming_syndrome,
             CapabilityName::Checkpoint => self.capabilities.checkpoint,
-            CapabilityName::DeterministicExecution => {
-                self.capabilities.deterministic_execution
-            }
+            CapabilityName::DeterministicExecution => self.capabilities.deterministic_execution,
             CapabilityName::ReadMetrics => self.capabilities.read_metrics,
-            CapabilityName::EmitTelemetry => {
-                self.capabilities.emit_telemetry
-            }
-            CapabilityName::ParallelExecution => {
-                self.capabilities.parallel_execution
-            }
+            CapabilityName::EmitTelemetry => self.capabilities.emit_telemetry,
+            CapabilityName::ParallelExecution => self.capabilities.parallel_execution,
             CapabilityName::QpuAccess => self.capabilities.qpu_access,
             CapabilityName::QpuInspect => self.capabilities.qpu_inspect,
             CapabilityName::QpuSubmit => self.capabilities.qpu_submit,
-            CapabilityName::QpuReadResults => {
-                self.capabilities.qpu_read_results
-            }
-            CapabilityName::QpuCalibration => {
-                self.capabilities.qpu_calibration
-            }
-            CapabilityName::QpuErrorCorrection => {
-                self.capabilities.qpu_error_correction
-            }
-            CapabilityName::QpuSyndromeExtraction => {
-                self.capabilities.qpu_syndrome_extraction
-            }
-            CapabilityName::RemoteExecution => {
-                self.capabilities.remote_execution
-            }
+            CapabilityName::QpuReadResults => self.capabilities.qpu_read_results,
+            CapabilityName::QpuCalibration => self.capabilities.qpu_calibration,
+            CapabilityName::QpuErrorCorrection => self.capabilities.qpu_error_correction,
+            CapabilityName::QpuSyndromeExtraction => self.capabilities.qpu_syndrome_extraction,
+            CapabilityName::RemoteExecution => self.capabilities.remote_execution,
         }
     }
 
     fn validate_schema(&self) -> ConfigurationResult<()> {
         if self.schema_version != CONFIGURATION_SCHEMA_VERSION {
-            return Err(
-                ConfigurationError::UnsupportedSchemaVersion {
-                    expected: CONFIGURATION_SCHEMA_VERSION,
-                    found: self.schema_version,
-                },
-            );
+            return Err(ConfigurationError::UnsupportedSchemaVersion {
+                expected: CONFIGURATION_SCHEMA_VERSION,
+                found: self.schema_version,
+            });
         }
 
         Ok(())
@@ -486,9 +460,7 @@ impl QecConfig {
             });
         }
 
-        if self.cache.enabled
-            && self.cache.max_bytes > self.memory.max_bytes
-        {
+        if self.cache.enabled && self.cache.max_bytes > self.memory.max_bytes {
             return Err(ConfigurationError::InvalidValue {
                 field: "cache.max_bytes",
                 reason: "cache budget cannot exceed memory budget",
@@ -496,8 +468,7 @@ impl QecConfig {
         }
 
         if self.checkpointing.enabled
-            && self.checkpointing.max_size_bytes
-                > self.limits.max_checkpoint_size_bytes
+            && self.checkpointing.max_size_bytes > self.limits.max_checkpoint_size_bytes
         {
             return Err(ConfigurationError::LimitMismatch {
                 field: "checkpointing.max_size_bytes",
@@ -506,10 +477,7 @@ impl QecConfig {
             });
         }
 
-        if self.checkpointing.enabled
-            && self.checkpointing.max_size_bytes
-                > self.memory.max_bytes
-        {
+        if self.checkpointing.enabled && self.checkpointing.max_size_bytes > self.memory.max_bytes {
             return Err(ConfigurationError::InvalidValue {
                 field: "checkpointing.max_size_bytes",
                 reason: "checkpoint cannot exceed configured memory budget",
@@ -524,9 +492,7 @@ impl QecConfig {
             });
         }
 
-        if self.decoder.max_iterations
-            > self.limits.max_decoder_iterations as u64
-        {
+        if self.decoder.max_iterations > self.limits.max_decoder_iterations as u64 {
             return Err(ConfigurationError::LimitMismatch {
                 field: "decoder.max_iterations",
                 configured: self.decoder.max_iterations as u128,
@@ -535,8 +501,7 @@ impl QecConfig {
         }
 
         if self.streaming.enabled
-            && self.streaming.buffer_capacity_events
-                > self.limits.max_stream_buffer_events as u64
+            && self.streaming.buffer_capacity_events > self.limits.max_stream_buffer_events as u64
         {
             return Err(ConfigurationError::LimitMismatch {
                 field: "streaming.buffer_capacity_events",
@@ -546,8 +511,7 @@ impl QecConfig {
         }
 
         if self.partitioning.enabled
-            && self.partitioning.partitions as usize
-                > self.limits.max_partitions
+            && self.partitioning.partitions as usize > self.limits.max_partitions
         {
             return Err(ConfigurationError::LimitMismatch {
                 field: "partitioning.partitions",
@@ -557,20 +521,16 @@ impl QecConfig {
         }
 
         if self.partitioning.enabled
-            && self.partitioning.max_events_per_partition
-                > self.limits.max_syndrome_events as u64
+            && self.partitioning.max_events_per_partition > self.limits.max_syndrome_events as u64
         {
             return Err(ConfigurationError::LimitMismatch {
                 field: "partitioning.max_events_per_partition",
-                configured: self.partitioning.max_events_per_partition
-                    as u128,
+                configured: self.partitioning.max_events_per_partition as u128,
                 maximum: self.limits.max_syndrome_events as u128,
             });
         }
 
-        if self.qpu.enabled
-            && self.qpu.shots > self.limits.max_qpu_shots
-        {
+        if self.qpu.enabled && self.qpu.shots > self.limits.max_qpu_shots {
             return Err(ConfigurationError::LimitMismatch {
                 field: "qpu.shots",
                 configured: self.qpu.shots as u128,
@@ -578,9 +538,7 @@ impl QecConfig {
             });
         }
 
-        if self.qpu.enabled
-            && self.qpu.max_circuits > self.limits.max_qpu_circuits
-        {
+        if self.qpu.enabled && self.qpu.max_circuits > self.limits.max_qpu_circuits {
             return Err(ConfigurationError::LimitMismatch {
                 field: "qpu.max_circuits",
                 configured: self.qpu.max_circuits as u128,
@@ -599,34 +557,26 @@ impl QecConfig {
             });
         }
 
-        if self.backend.maximum_in_flight_operations as usize
-            > self.parallelism.max_workers
-        {
+        if self.backend.maximum_in_flight_operations as usize > self.parallelism.max_workers {
             return Err(ConfigurationError::InvalidValue {
                 field: "backend.maximum_in_flight_operations",
-                reason:
-                    "in-flight backend operations cannot exceed configured workers",
+                reason: "in-flight backend operations cannot exceed configured workers",
             });
         }
 
-        if self.scheduler.max_running_jobs as usize
-            > self.parallelism.max_workers
-        {
+        if self.scheduler.max_running_jobs as usize > self.parallelism.max_workers {
             return Err(ConfigurationError::InvalidValue {
                 field: "scheduler.max_running_jobs",
-                reason:
-                    "running jobs cannot exceed configured parallelism",
+                reason: "running jobs cannot exceed configured parallelism",
             });
         }
 
         if self.distributed.enabled
-            && self.distributed.worker_count as usize
-                > self.parallelism.max_workers
+            && self.distributed.worker_count as usize > self.parallelism.max_workers
         {
             return Err(ConfigurationError::InvalidValue {
                 field: "distributed.worker_count",
-                reason:
-                    "distributed workers cannot exceed configured parallelism",
+                reason: "distributed workers cannot exceed configured parallelism",
             });
         }
 
@@ -641,24 +591,21 @@ impl QecConfig {
         if !self.determinism.deterministic_scheduling {
             return Err(ConfigurationError::InvalidValue {
                 field: "determinism.deterministic_scheduling",
-                reason:
-                    "deterministic mode requires deterministic scheduling",
+                reason: "deterministic mode requires deterministic scheduling",
             });
         }
 
         if !self.determinism.deterministic_reductions {
             return Err(ConfigurationError::InvalidValue {
                 field: "determinism.deterministic_reductions",
-                reason:
-                    "deterministic mode requires deterministic reductions",
+                reason: "deterministic mode requires deterministic reductions",
             });
         }
 
         if !self.determinism.deterministic_serialization {
             return Err(ConfigurationError::InvalidValue {
                 field: "determinism.deterministic_serialization",
-                reason:
-                    "deterministic mode requires deterministic serialization",
+                reason: "deterministic mode requires deterministic serialization",
             });
         }
 
@@ -671,24 +618,21 @@ impl QecConfig {
         if !self.parallelism.deterministic_reductions {
             return Err(ConfigurationError::InvalidValue {
                 field: "parallelism.deterministic_reductions",
-                reason:
-                    "deterministic mode requires deterministic parallel reductions",
+                reason: "deterministic mode requires deterministic parallel reductions",
             });
         }
 
         if self.parallelism.work_stealing {
             return Err(ConfigurationError::InvalidValue {
                 field: "parallelism.work_stealing",
-                reason:
-                    "deterministic mode cannot use unrestricted work stealing",
+                reason: "deterministic mode cannot use unrestricted work stealing",
             });
         }
 
         if self.streaming.enabled && !self.streaming.deterministic_order {
             return Err(ConfigurationError::InvalidValue {
                 field: "streaming.deterministic_order",
-                reason:
-                    "deterministic mode requires deterministic stream ordering",
+                reason: "deterministic mode requires deterministic stream ordering",
             });
         }
 
@@ -706,9 +650,7 @@ impl QecConfig {
             });
         }
 
-        if self.streaming.batch_size
-            > self.streaming.buffer_capacity_events
-        {
+        if self.streaming.batch_size > self.streaming.buffer_capacity_events {
             return Err(ConfigurationError::InvalidValue {
                 field: "streaming.batch_size",
                 reason: "batch size cannot exceed stream buffer capacity",
@@ -720,8 +662,7 @@ impl QecConfig {
         {
             return Err(ConfigurationError::InvalidValue {
                 field: "streaming.drop_on_overflow",
-                reason:
-                    "events cannot be dropped when backpressure is Block",
+                reason: "events cannot be dropped when backpressure is Block",
             });
         }
 
@@ -730,8 +671,7 @@ impl QecConfig {
         {
             return Err(ConfigurationError::InvalidValue {
                 field: "streaming.backpressure",
-                reason:
-                    "SpillToCheckpoint requires checkpointing",
+                reason: "SpillToCheckpoint requires checkpointing",
             });
         }
 
@@ -743,8 +683,7 @@ impl QecConfig {
             if self.partitioning.partitions != 1 {
                 return Err(ConfigurationError::InvalidValue {
                     field: "partitioning.partitions",
-                    reason:
-                        "disabled partitioning must specify exactly one partition",
+                    reason: "disabled partitioning must specify exactly one partition",
                 });
             }
 
@@ -757,13 +696,10 @@ impl QecConfig {
             ));
         }
 
-        if self.partitioning.overlap_events
-            >= self.partitioning.max_events_per_partition
-        {
+        if self.partitioning.overlap_events >= self.partitioning.max_events_per_partition {
             return Err(ConfigurationError::InvalidValue {
                 field: "partitioning.overlap_events",
-                reason:
-                    "partition overlap must be smaller than partition capacity",
+                reason: "partition overlap must be smaller than partition capacity",
             });
         }
 
@@ -778,16 +714,14 @@ impl QecConfig {
         if !self.partitioning.enabled {
             return Err(ConfigurationError::InvalidValue {
                 field: "distributed.enabled",
-                reason:
-                    "distributed execution requires partitioning",
+                reason: "distributed execution requires partitioning",
             });
         }
 
         if self.backend.kind != BackendKind::Distributed {
             return Err(ConfigurationError::InvalidValue {
                 field: "backend.kind",
-                reason:
-                    "distributed execution requires Distributed backend",
+                reason: "distributed execution requires Distributed backend",
             });
         }
 
@@ -816,13 +750,10 @@ impl QecConfig {
             });
         }
 
-        if self.distributed.max_in_flight_partitions as usize
-            > self.limits.max_partitions
-        {
+        if self.distributed.max_in_flight_partitions as usize > self.limits.max_partitions {
             return Err(ConfigurationError::LimitMismatch {
                 field: "distributed.max_in_flight_partitions",
-                configured: self.distributed.max_in_flight_partitions
-                    as u128,
+                configured: self.distributed.max_in_flight_partitions as u128,
                 maximum: self.limits.max_partitions as u128,
             });
         }
@@ -849,9 +780,7 @@ impl QecConfig {
             ));
         }
 
-        if self.scheduler.max_running_jobs as usize
-            > self.limits.max_parallelism
-        {
+        if self.scheduler.max_running_jobs as usize > self.limits.max_parallelism {
             return Err(ConfigurationError::LimitMismatch {
                 field: "scheduler.max_running_jobs",
                 configured: self.scheduler.max_running_jobs as u128,
@@ -923,8 +852,7 @@ impl QecConfig {
                 if self.backend.require_hardware {
                     return Err(ConfigurationError::InvalidValue {
                         field: "backend.require_hardware",
-                        reason:
-                            "selected backend is not a physical hardware backend",
+                        reason: "selected backend is not a physical hardware backend",
                     });
                 }
             }
@@ -949,8 +877,7 @@ impl QecConfig {
                 if !self.distributed.enabled {
                     return Err(ConfigurationError::InvalidValue {
                         field: "backend.kind",
-                        reason:
-                            "Distributed backend requires distributed execution",
+                        reason: "Distributed backend requires distributed execution",
                     });
                 }
             }
@@ -963,8 +890,7 @@ impl QecConfig {
                 if !self.backend.require_hardware {
                     return Err(ConfigurationError::InvalidValue {
                         field: "backend.require_hardware",
-                        reason:
-                            "physical QPU backend must require hardware",
+                        reason: "physical QPU backend must require hardware",
                     });
                 }
             }
@@ -985,8 +911,7 @@ impl QecConfig {
         if self.backend.kind != BackendKind::Qpu {
             return Err(ConfigurationError::InvalidValue {
                 field: "qpu.enabled",
-                reason:
-                    "QPU configuration requires BackendKind::Qpu",
+                reason: "QPU configuration requires BackendKind::Qpu",
             });
         }
 
@@ -1010,8 +935,7 @@ impl QecConfig {
         if backend_device != qpu_device {
             return Err(ConfigurationError::InvalidValue {
                 field: "qpu.device_id",
-                reason:
-                    "QPU device ID must match backend device ID",
+                reason: "QPU device ID must match backend device ID",
             });
         }
 
@@ -1051,9 +975,7 @@ impl QecConfig {
             });
         }
 
-        if self.qpu.verify_calibration
-            && !self.capabilities.qpu_calibration
-        {
+        if self.qpu.verify_calibration && !self.capabilities.qpu_calibration {
             return Err(ConfigurationError::CapabilityRequired {
                 capability: "qec.qpu_calibration",
             });
@@ -1087,46 +1009,38 @@ impl QecConfig {
             if self.qpu.adapter == QpuAdapter::LocalHardware {
                 return Err(ConfigurationError::InvalidValue {
                     field: "qpu.adapter",
-                    reason:
-                        "LocalHardware cannot be used for remote QPU execution",
+                    reason: "LocalHardware cannot be used for remote QPU execution",
                 });
             }
         } else if self.qpu.adapter == QpuAdapter::RemoteHardware {
             return Err(ConfigurationError::InvalidValue {
                 field: "qpu.adapter",
-                reason:
-                    "RemoteHardware requires qpu.allow_remote",
+                reason: "RemoteHardware requires qpu.allow_remote",
             });
         }
 
         if self.qpu.allow_simulator_fallback {
-            if self.qpu.execution_policy
-                == QpuExecutionPolicy::RequireHardware
-            {
+            if self.qpu.execution_policy == QpuExecutionPolicy::RequireHardware {
                 return Err(ConfigurationError::InvalidValue {
                     field: "qpu.allow_simulator_fallback",
-                    reason:
-                        "simulator fallback conflicts with RequireHardware",
+                    reason: "simulator fallback conflicts with RequireHardware",
                 });
             }
 
             if !self.backend.allow_software_fallback {
                 return Err(ConfigurationError::InvalidValue {
                     field: "backend.allow_software_fallback",
-                    reason:
-                        "QPU simulator fallback requires backend software fallback",
+                    reason: "QPU simulator fallback requires backend software fallback",
                 });
             }
         }
 
-        if self.qpu.execution_policy
-            == QpuExecutionPolicy::AllowSimulatorFallback
+        if self.qpu.execution_policy == QpuExecutionPolicy::AllowSimulatorFallback
             && !self.qpu.allow_simulator_fallback
         {
             return Err(ConfigurationError::InvalidValue {
                 field: "qpu.execution_policy",
-                reason:
-                    "AllowSimulatorFallback requires allow_simulator_fallback",
+                reason: "AllowSimulatorFallback requires allow_simulator_fallback",
             });
         }
 
@@ -1288,8 +1202,7 @@ impl DecoderConfig {
         if self.allow_fallback && self.fallback_strategy.is_none() {
             return Err(ConfigurationError::InvalidValue {
                 field: "decoder.fallback_strategy",
-                reason:
-                    "fallback strategy is required when fallback is enabled",
+                reason: "fallback strategy is required when fallback is enabled",
             });
         }
 
@@ -1297,8 +1210,7 @@ impl DecoderConfig {
             if fallback == self.strategy {
                 return Err(ConfigurationError::InvalidValue {
                     field: "decoder.fallback_strategy",
-                    reason:
-                        "fallback strategy must differ from primary strategy",
+                    reason: "fallback strategy must differ from primary strategy",
                 });
             }
         }
@@ -1306,8 +1218,7 @@ impl DecoderConfig {
         if !self.allow_fallback && self.fallback_strategy.is_some() {
             return Err(ConfigurationError::InvalidValue {
                 field: "decoder.fallback_strategy",
-                reason:
-                    "fallback strategy must be absent when fallback is disabled",
+                reason: "fallback strategy must be absent when fallback is disabled",
             });
         }
 
@@ -1369,15 +1280,9 @@ impl Default for NumericalPolicy {
 
 impl NumericalPolicy {
     pub fn validate(&self) -> ConfigurationResult<()> {
-        validate_finite_nonnegative(
-            "numerical.probability_epsilon",
-            self.probability_epsilon,
-        )?;
+        validate_finite_nonnegative("numerical.probability_epsilon", self.probability_epsilon)?;
 
-        validate_finite_nonnegative(
-            "numerical.weight_epsilon",
-            self.weight_epsilon,
-        )?;
+        validate_finite_nonnegative("numerical.weight_epsilon", self.weight_epsilon)?;
 
         if self.probability_epsilon >= 1.0 {
             return Err(ConfigurationError::InvalidValue {
@@ -1393,23 +1298,17 @@ impl NumericalPolicy {
             });
         }
 
-        if self.reject_nan
-            && self.floating_point_mode == FloatingPointMode::Fast
-        {
+        if self.reject_nan && self.floating_point_mode == FloatingPointMode::Fast {
             return Err(ConfigurationError::InvalidValue {
                 field: "numerical.floating_point_mode",
-                reason:
-                    "Fast floating-point mode cannot guarantee NaN rejection",
+                reason: "Fast floating-point mode cannot guarantee NaN rejection",
             });
         }
 
-        if self.reject_infinity
-            && self.floating_point_mode == FloatingPointMode::Fast
-        {
+        if self.reject_infinity && self.floating_point_mode == FloatingPointMode::Fast {
             return Err(ConfigurationError::InvalidValue {
                 field: "numerical.floating_point_mode",
-                reason:
-                    "Fast floating-point mode cannot guarantee infinity rejection",
+                reason: "Fast floating-point mode cannot guarantee infinity rejection",
             });
         }
 
@@ -1479,29 +1378,25 @@ impl BackendConfig {
         if self.require_hardware && self.allow_software_fallback {
             return Err(ConfigurationError::InvalidValue {
                 field: "backend.allow_software_fallback",
-                reason:
-                    "software fallback conflicts with require_hardware",
+                reason: "software fallback conflicts with require_hardware",
             });
         }
 
         match self.kind {
             BackendKind::Qpu => {
-                let device_id =
-                    self.device_id.as_deref().unwrap_or("").trim();
+                let device_id = self.device_id.as_deref().unwrap_or("").trim();
 
                 if device_id.is_empty() {
                     return Err(ConfigurationError::InvalidValue {
                         field: "backend.device_id",
-                        reason:
-                            "QPU backend requires an explicit device ID",
+                        reason: "QPU backend requires an explicit device ID",
                     });
                 }
 
                 if !self.require_hardware {
                     return Err(ConfigurationError::InvalidValue {
                         field: "backend.require_hardware",
-                        reason:
-                            "physical QPU backend must require hardware",
+                        reason: "physical QPU backend must require hardware",
                     });
                 }
             }
@@ -1513,8 +1408,7 @@ impl BackendConfig {
                 if self.require_hardware {
                     return Err(ConfigurationError::InvalidValue {
                         field: "backend.require_hardware",
-                        reason:
-                            "software backend cannot require physical hardware",
+                        reason: "software backend cannot require physical hardware",
                     });
                 }
             }
@@ -1535,10 +1429,7 @@ impl BackendConfig {
 
     #[must_use]
     pub const fn requires_accelerator(&self) -> bool {
-        matches!(
-            self.kind,
-            BackendKind::Gpu | BackendKind::Accelerator
-        )
+        matches!(self.kind, BackendKind::Gpu | BackendKind::Accelerator)
     }
 
     #[must_use]
@@ -1553,10 +1444,7 @@ impl BackendConfig {
 }
 
 impl Serialize for BackendConfig {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -1576,17 +1464,14 @@ impl Serialize for BackendConfig {
             device_id: &self.device_id,
             require_hardware: self.require_hardware,
             allow_software_fallback: self.allow_software_fallback,
-            maximum_in_flight_operations:
-                self.maximum_in_flight_operations,
+            maximum_in_flight_operations: self.maximum_in_flight_operations,
         }
         .serialize(serializer)
     }
 }
 
 impl<'de> Deserialize<'de> for BackendConfig {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -1601,16 +1486,14 @@ impl<'de> Deserialize<'de> for BackendConfig {
 
         let wire = Wire::deserialize(deserializer)?;
 
-        let kind = parse_backend_kind(&wire.kind)
-            .map_err(de::Error::custom)?;
+        let kind = parse_backend_kind(&wire.kind).map_err(de::Error::custom)?;
 
         let config = Self {
             kind,
             device_id: wire.device_id,
             require_hardware: wire.require_hardware,
             allow_software_fallback: wire.allow_software_fallback,
-            maximum_in_flight_operations:
-                wire.maximum_in_flight_operations,
+            maximum_in_flight_operations: wire.maximum_in_flight_operations,
         };
 
         config.validate().map_err(de::Error::custom)?;
@@ -1671,8 +1554,7 @@ impl ParallelismConfig {
         if self.max_workers > MAX_PARALLELISM {
             return Err(ConfigurationError::InvalidValue {
                 field: "parallelism.max_workers",
-                reason:
-                    "exceeds configuration input safety ceiling",
+                reason: "exceeds configuration input safety ceiling",
             });
         }
 
@@ -1686,8 +1568,7 @@ impl ParallelismConfig {
         if !self.enabled && self.max_workers != 1 {
             return Err(ConfigurationError::InvalidValue {
                 field: "parallelism.max_workers",
-                reason:
-                    "disabled parallelism must use one worker",
+                reason: "disabled parallelism must use one worker",
             });
         }
 
@@ -1729,8 +1610,7 @@ impl DeterminismConfig {
         {
             return Err(ConfigurationError::InvalidValue {
                 field: "determinism",
-                reason:
-                    "enabled deterministic mode requires all deterministic controls",
+                reason: "enabled deterministic mode requires all deterministic controls",
             });
         }
 
@@ -1775,13 +1655,10 @@ impl CheckpointConfig {
             return Ok(());
         }
 
-        if self.interval_events == 0
-            || self.interval_events > MAX_CHECKPOINT_INTERVAL_EVENTS
-        {
+        if self.interval_events == 0 || self.interval_events > MAX_CHECKPOINT_INTERVAL_EVENTS {
             return Err(ConfigurationError::InvalidValue {
                 field: "checkpointing.interval_events",
-                reason:
-                    "checkpoint interval is outside supported configuration bounds",
+                reason: "checkpoint interval is outside supported configuration bounds",
             });
         }
 
@@ -1865,18 +1742,14 @@ impl StreamingConfig {
         if self.batch_size > self.buffer_capacity_events {
             return Err(ConfigurationError::InvalidValue {
                 field: "streaming.batch_size",
-                reason:
-                    "batch size cannot exceed buffer capacity",
+                reason: "batch size cannot exceed buffer capacity",
             });
         }
 
-        if self.drop_on_overflow
-            && self.backpressure == BackpressurePolicy::Block
-        {
+        if self.drop_on_overflow && self.backpressure == BackpressurePolicy::Block {
             return Err(ConfigurationError::InvalidValue {
                 field: "streaming.drop_on_overflow",
-                reason:
-                    "cannot drop events with blocking backpressure",
+                reason: "cannot drop events with blocking backpressure",
             });
         }
 
@@ -1913,8 +1786,7 @@ impl Default for PartitionConfig {
             max_events_per_partition: 10_000_000,
             overlap_events: 1_024,
             preserve_boundaries: true,
-            boundary_reconciliation:
-                BoundaryReconciliation::GlobalMatching,
+            boundary_reconciliation: BoundaryReconciliation::GlobalMatching,
         }
     }
 }
@@ -1935,13 +1807,10 @@ impl PartitionConfig {
             });
         }
 
-        if self.overlap_events
-            >= self.max_events_per_partition
-        {
+        if self.overlap_events >= self.max_events_per_partition {
             return Err(ConfigurationError::InvalidValue {
                 field: "partitioning.overlap_events",
-                reason:
-                    "overlap must be smaller than partition capacity",
+                reason: "overlap must be smaller than partition capacity",
             });
         }
 
@@ -2154,8 +2023,7 @@ impl MemoryConfig {
         if self.reserve_bytes >= self.max_bytes {
             return Err(ConfigurationError::InvalidValue {
                 field: "memory.reserve_bytes",
-                reason:
-                    "reserve must be smaller than memory budget",
+                reason: "reserve must be smaller than memory budget",
             });
         }
 
@@ -2279,21 +2147,17 @@ impl Default for TelemetryConfig {
 
 impl TelemetryConfig {
     pub fn validate(&self) -> ConfigurationResult<()> {
-        if !self.sampling_rate.is_finite()
-            || !(0.0..=1.0).contains(&self.sampling_rate)
-        {
+        if !self.sampling_rate.is_finite() || !(0.0..=1.0).contains(&self.sampling_rate) {
             return Err(ConfigurationError::InvalidValue {
                 field: "telemetry.sampling_rate",
-                reason:
-                    "must be finite and between zero and one",
+                reason: "must be finite and between zero and one",
             });
         }
 
         if self.export_remote && !self.enabled {
             return Err(ConfigurationError::InvalidValue {
                 field: "telemetry.export_remote",
-                reason:
-                    "remote telemetry requires telemetry to be enabled",
+                reason: "remote telemetry requires telemetry to be enabled",
             });
         }
 
@@ -2471,9 +2335,7 @@ impl CapabilityConfig {
             });
         }
 
-        if self.qpu_error_correction
-            && !self.qpu_syndrome_extraction
-        {
+        if self.qpu_error_correction && !self.qpu_syndrome_extraction {
             return Err(ConfigurationError::CapabilityDependency {
                 capability: "qec.qpu_error_correction",
                 requires: "qec.qpu_syndrome_extraction",
@@ -2544,8 +2406,7 @@ impl Default for QpuConfig {
             measurement_timeout_ms: 60_000,
             queue_timeout_ms: 300_000,
 
-            execution_policy:
-                QpuExecutionPolicy::RejectIfUnavailable,
+            execution_policy: QpuExecutionPolicy::RejectIfUnavailable,
 
             connectivity: QpuConnectivity::HardwareDefined,
             error_model: QpuErrorModel::HardwareReported,
@@ -2567,22 +2428,19 @@ impl QpuConfig {
             return Ok(());
         }
 
-        let device_id =
-            self.device_id.as_deref().unwrap_or("").trim();
+        let device_id = self.device_id.as_deref().unwrap_or("").trim();
 
         if device_id.is_empty() {
             return Err(ConfigurationError::InvalidValue {
                 field: "qpu.device_id",
-                reason:
-                    "enabled QPU execution requires a device ID",
+                reason: "enabled QPU execution requires a device ID",
             });
         }
 
         if self.shots == 0 || self.shots > MAX_QPU_SHOTS {
             return Err(ConfigurationError::InvalidValue {
                 field: "qpu.shots",
-                reason:
-                    "QPU shot count is outside configuration bounds",
+                reason: "QPU shot count is outside configuration bounds",
             });
         }
 
@@ -2603,56 +2461,41 @@ impl QpuConfig {
         if self.max_in_flight_jobs as u64 > self.max_circuits {
             return Err(ConfigurationError::InvalidValue {
                 field: "qpu.max_in_flight_jobs",
-                reason:
-                    "in-flight jobs cannot exceed maximum circuit count",
+                reason: "in-flight jobs cannot exceed maximum circuit count",
             });
         }
 
-        validate_timeout(
-            "qpu.measurement_timeout_ms",
-            self.measurement_timeout_ms,
-        )?;
+        validate_timeout("qpu.measurement_timeout_ms", self.measurement_timeout_ms)?;
 
-        validate_timeout(
-            "qpu.queue_timeout_ms",
-            self.queue_timeout_ms,
-        )?;
+        validate_timeout("qpu.queue_timeout_ms", self.queue_timeout_ms)?;
 
-        if self.allow_remote
-            && !self.require_authenticated_device
-        {
+        if self.allow_remote && !self.require_authenticated_device {
             return Err(ConfigurationError::SecurityPolicyViolation(
                 "remote QPU requires authenticated device",
             ));
         }
 
-        if self.allow_remote
-            && !self.require_encrypted_transport
-        {
+        if self.allow_remote && !self.require_encrypted_transport {
             return Err(ConfigurationError::SecurityPolicyViolation(
                 "remote QPU requires encrypted transport",
             ));
         }
 
         if self.allow_simulator_fallback
-            && self.execution_policy
-                == QpuExecutionPolicy::RequireHardware
+            && self.execution_policy == QpuExecutionPolicy::RequireHardware
         {
             return Err(ConfigurationError::InvalidValue {
                 field: "qpu.allow_simulator_fallback",
-                reason:
-                    "simulator fallback conflicts with RequireHardware",
+                reason: "simulator fallback conflicts with RequireHardware",
             });
         }
 
-        if self.execution_policy
-            == QpuExecutionPolicy::AllowSimulatorFallback
+        if self.execution_policy == QpuExecutionPolicy::AllowSimulatorFallback
             && !self.allow_simulator_fallback
         {
             return Err(ConfigurationError::InvalidValue {
                 field: "qpu.execution_policy",
-                reason:
-                    "AllowSimulatorFallback requires simulator fallback",
+                reason: "AllowSimulatorFallback requires simulator fallback",
             });
         }
 
@@ -2751,22 +2594,13 @@ pub enum ConfigurationError {
 }
 
 impl fmt::Display for ConfigurationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidValue { field, reason } => {
-                write!(
-                    formatter,
-                    "invalid configuration field `{field}`: {reason}"
-                )
+                write!(formatter, "invalid configuration field `{field}`: {reason}")
             }
 
-            Self::UnsupportedSchemaVersion {
-                expected,
-                found,
-            } => {
+            Self::UnsupportedSchemaVersion { expected, found } => {
                 write!(
                     formatter,
                     "unsupported configuration schema version: \
@@ -2775,10 +2609,7 @@ impl fmt::Display for ConfigurationError {
             }
 
             Self::BackendRequiresQpu => {
-                write!(
-                    formatter,
-                    "selected backend requires QPU configuration"
-                )
+                write!(formatter, "selected backend requires QPU configuration")
             }
 
             Self::CapabilityRequired { capability } => {
@@ -2792,10 +2623,7 @@ impl fmt::Display for ConfigurationError {
                 capability,
                 requires,
             } => {
-                write!(
-                    formatter,
-                    "capability `{capability}` requires `{requires}`"
-                )
+                write!(formatter, "capability `{capability}` requires `{requires}`")
             }
 
             Self::LimitMismatch {
@@ -2812,17 +2640,11 @@ impl fmt::Display for ConfigurationError {
             }
 
             Self::SecurityPolicyViolation(reason) => {
-                write!(
-                    formatter,
-                    "security policy violation: {reason}"
-                )
+                write!(formatter, "security policy violation: {reason}")
             }
 
             Self::LimitPolicy(error) => {
-                write!(
-                    formatter,
-                    "invalid QEC resource policy: {error}"
-                )
+                write!(formatter, "invalid QEC resource policy: {error}")
             }
         }
     }
@@ -2834,25 +2656,18 @@ impl std::error::Error for ConfigurationError {}
 // Helpers
 // ============================================================================
 
-fn validate_finite_nonnegative(
-    field: &'static str,
-    value: f64,
-) -> ConfigurationResult<()> {
+fn validate_finite_nonnegative(field: &'static str, value: f64) -> ConfigurationResult<()> {
     if !value.is_finite() || value < 0.0 {
         return Err(ConfigurationError::InvalidValue {
             field,
-            reason:
-                "value must be finite and non-negative",
+            reason: "value must be finite and non-negative",
         });
     }
 
     Ok(())
 }
 
-fn validate_timeout(
-    field: &'static str,
-    value: u64,
-) -> ConfigurationResult<()> {
+fn validate_timeout(field: &'static str, value: u64) -> ConfigurationResult<()> {
     if value == 0 {
         return Err(ConfigurationError::InvalidValue {
             field,
@@ -2863,8 +2678,7 @@ fn validate_timeout(
     if value > MAX_TIMEOUT_MS {
         return Err(ConfigurationError::InvalidValue {
             field,
-            reason:
-                "timeout exceeds configuration input safety ceiling",
+            reason: "timeout exceeds configuration input safety ceiling",
         });
     }
 
@@ -2918,11 +2732,7 @@ mod tests {
 
         assert!(matches!(
             config.validate(),
-            Err(
-                ConfigurationError::UnsupportedSchemaVersion {
-                    ..
-                }
-            )
+            Err(ConfigurationError::UnsupportedSchemaVersion { .. })
         ));
     }
 
@@ -2942,8 +2752,7 @@ mod tests {
     fn memory_cannot_exceed_canonical_limit() {
         let mut config = QecConfig::production();
 
-        config.memory.max_bytes =
-            config.limits.max_memory_bytes.saturating_add(1);
+        config.memory.max_bytes = config.limits.max_memory_bytes.saturating_add(1);
 
         assert!(config.validate().is_err());
     }
@@ -2952,8 +2761,7 @@ mod tests {
     fn cache_cannot_exceed_memory_budget() {
         let mut config = QecConfig::production();
 
-        config.cache.max_bytes =
-            config.memory.max_bytes.saturating_add(1);
+        config.cache.max_bytes = config.memory.max_bytes.saturating_add(1);
 
         assert!(config.validate().is_err());
     }
@@ -2962,8 +2770,7 @@ mod tests {
     fn decoder_cannot_exceed_canonical_iteration_limit() {
         let mut config = QecConfig::production();
 
-        config.decoder.max_iterations =
-            config.limits.max_decoder_iterations as u64 + 1;
+        config.decoder.max_iterations = config.limits.max_decoder_iterations as u64 + 1;
 
         assert!(config.validate().is_err());
     }
@@ -2972,8 +2779,7 @@ mod tests {
     fn streaming_batch_cannot_exceed_buffer() {
         let mut config = QecConfig::production();
 
-        config.streaming.batch_size =
-            config.streaming.buffer_capacity_events + 1;
+        config.streaming.batch_size = config.streaming.buffer_capacity_events + 1;
 
         assert!(config.validate().is_err());
     }
@@ -3082,8 +2888,7 @@ mod tests {
     fn qpu_shot_limit_is_enforced() {
         let mut config = valid_qpu_config();
 
-        config.qpu.shots =
-            config.limits.max_qpu_shots.saturating_add(1);
+        config.qpu.shots = config.limits.max_qpu_shots.saturating_add(1);
 
         assert!(config.validate().is_err());
     }
@@ -3132,8 +2937,7 @@ mod tests {
     fn checkpoint_size_cannot_exceed_limit() {
         let mut config = QecConfig::production();
 
-        config.checkpointing.max_size_bytes =
-            config.limits.max_checkpoint_size_bytes + 1;
+        config.checkpointing.max_size_bytes = config.limits.max_checkpoint_size_bytes + 1;
 
         assert!(config.validate().is_err());
     }
@@ -3143,8 +2947,7 @@ mod tests {
         let mut config = QecConfig::production();
 
         config.checkpointing.enabled = false;
-        config.streaming.backpressure =
-            BackpressurePolicy::SpillToCheckpoint;
+        config.streaming.backpressure = BackpressurePolicy::SpillToCheckpoint;
 
         assert!(config.validate().is_err());
     }
@@ -3163,8 +2966,7 @@ mod tests {
         let mut config = valid_qpu_config();
 
         config.qpu.allow_simulator_fallback = true;
-        config.qpu.execution_policy =
-            QpuExecutionPolicy::RequireHardware;
+        config.qpu.execution_policy = QpuExecutionPolicy::RequireHardware;
 
         assert!(config.validate().is_err());
     }
@@ -3173,13 +2975,10 @@ mod tests {
     fn backend_configuration_round_trip_preserves_kind() {
         let config = valid_qpu_config();
 
-        let encoded =
-            serde_json::to_string(&config.backend)
-                .expect("backend should serialize");
+        let encoded = serde_json::to_string(&config.backend).expect("backend should serialize");
 
         let decoded: BackendConfig =
-            serde_json::from_str(&encoded)
-                .expect("backend should deserialize");
+            serde_json::from_str(&encoded).expect("backend should deserialize");
 
         assert_eq!(config.backend, decoded);
     }
@@ -3188,13 +2987,10 @@ mod tests {
     fn json_round_trip_preserves_configuration() {
         let config = QecConfig::production();
 
-        let encoded =
-            serde_json::to_string(&config)
-                .expect("configuration should serialize");
+        let encoded = serde_json::to_string(&config).expect("configuration should serialize");
 
         let decoded: QecConfig =
-            serde_json::from_str(&encoded)
-                .expect("configuration should deserialize");
+            serde_json::from_str(&encoded).expect("configuration should deserialize");
 
         assert_eq!(config, decoded);
         assert!(decoded.validate().is_ok());
@@ -3210,11 +3006,7 @@ mod tests {
         // This test documents the architectural contract:
         // these booleans are declarative requirements only.
         assert!(config.requires_capability(CapabilityName::Decode));
-        assert!(
-            config.requires_capability(
-                CapabilityName::AllocateMemory
-            )
-        );
+        assert!(config.requires_capability(CapabilityName::AllocateMemory));
     }
 
     #[test]
@@ -3230,8 +3022,7 @@ mod tests {
     fn scheduler_cannot_exceed_parallelism() {
         let mut config = QecConfig::production();
 
-        config.scheduler.max_running_jobs =
-            config.parallelism.max_workers as u32 + 1;
+        config.scheduler.max_running_jobs = config.parallelism.max_workers as u32 + 1;
 
         assert!(config.validate().is_err());
     }
@@ -3240,8 +3031,7 @@ mod tests {
     fn backend_inflight_cannot_exceed_parallelism() {
         let mut config = QecConfig::production();
 
-        config.backend.maximum_in_flight_operations =
-            config.parallelism.max_workers as u32 + 1;
+        config.backend.maximum_in_flight_operations = config.parallelism.max_workers as u32 + 1;
 
         assert!(config.validate().is_err());
     }

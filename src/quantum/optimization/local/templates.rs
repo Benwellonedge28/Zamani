@@ -374,16 +374,10 @@
 
 #![forbid(unsafe_code)]
 
-use std::fmt;
 use std::f64::consts::PI;
+use std::fmt;
 
-use crate::quantum::ir::{
-    Gate,
-    GateKind,
-    Parameter,
-    QuantumCircuit,
-    QubitId,
-};
+use crate::quantum::ir::{Gate, GateKind, Parameter, QuantumCircuit, QubitId};
 
 // ============================================================================
 // Public identifiers
@@ -522,14 +516,8 @@ impl fmt::Display for TemplateError {
                 write!(formatter, "invalid quantum circuit: {message}")
             }
 
-            Self::InvalidTemplate {
-                template,
-                message,
-            } => {
-                write!(
-                    formatter,
-                    "invalid template `{template}`: {message}"
-                )
+            Self::InvalidTemplate { template, message } => {
+                write!(formatter, "invalid template `{template}`: {message}")
             }
 
             Self::SemanticPolicyRejected {
@@ -562,10 +550,7 @@ impl fmt::Display for TemplateError {
                 )
             }
 
-            Self::InvalidReplacement {
-                template,
-                message,
-            } => {
+            Self::InvalidReplacement { template, message } => {
                 write!(
                     formatter,
                     "template `{template}` produced invalid replacement: \
@@ -664,32 +649,28 @@ impl TemplateOptimizerConfig {
         if self.max_iterations == 0 {
             return Err(TemplateError::InvalidTemplate {
                 template: TemplateId::new("optimizer.config"),
-                message: "max_iterations must be greater than zero"
-                    .to_string(),
+                message: "max_iterations must be greater than zero".to_string(),
             });
         }
 
         if self.max_applications == 0 {
             return Err(TemplateError::InvalidTemplate {
                 template: TemplateId::new("optimizer.config"),
-                message: "max_applications must be greater than zero"
-                    .to_string(),
+                message: "max_applications must be greater than zero".to_string(),
             });
         }
 
         if self.max_templates == 0 {
             return Err(TemplateError::InvalidTemplate {
                 template: TemplateId::new("optimizer.config"),
-                message: "max_templates must be greater than zero"
-                    .to_string(),
+                message: "max_templates must be greater than zero".to_string(),
             });
         }
 
         if self.max_template_width == 0 {
             return Err(TemplateError::InvalidTemplate {
                 template: TemplateId::new("optimizer.config"),
-                message: "max_template_width must be greater than zero"
-                    .to_string(),
+                message: "max_template_width must be greater than zero".to_string(),
             });
         }
 
@@ -740,17 +721,13 @@ impl TemplateStats {
 
     /// Merges statistics from another optimization stage.
     pub fn accumulate(&mut self, other: Self) {
-        self.iterations = self
-            .iterations
-            .saturating_add(other.iterations);
+        self.iterations = self.iterations.saturating_add(other.iterations);
 
         self.operations_inspected = self
             .operations_inspected
             .saturating_add(other.operations_inspected);
 
-        self.applications = self
-            .applications
-            .saturating_add(other.applications);
+        self.applications = self.applications.saturating_add(other.applications);
 
         self.operations_removed = self
             .operations_removed
@@ -882,8 +859,7 @@ impl TemplateApplication {
     ///
     /// Negative means operations were removed.
     pub fn net_operation_delta(&self) -> isize {
-        self.replacement.len() as isize
-            - self.consumed as isize
+        self.replacement.len() as isize - self.consumed as isize
     }
 }
 
@@ -950,10 +926,7 @@ impl TemplateRegistry {
     ///
     /// The semantic implementation remains owned by this module. This method
     /// is primarily intended for future rule-registration infrastructure.
-    pub fn register(
-        &mut self,
-        template: Template,
-    ) -> Result<(), TemplateError> {
+    pub fn register(&mut self, template: Template) -> Result<(), TemplateError> {
         if self
             .templates
             .iter()
@@ -992,12 +965,8 @@ impl TemplateRegistry {
             right
                 .width
                 .cmp(&left.width)
-                .then_with(|| {
-                    left.priority.cmp(&right.priority)
-                })
-                .then_with(|| {
-                    left.id.cmp(&right.id)
-                })
+                .then_with(|| left.priority.cmp(&right.priority))
+                .then_with(|| left.id.cmp(&right.id))
         });
     }
 
@@ -1014,9 +983,7 @@ impl TemplateRegistry {
                 continue;
             }
 
-            if !template.semantics.is_exact()
-                && config.semantics.is_exact()
-            {
+            if !template.semantics.is_exact() && config.semantics.is_exact() {
                 continue;
             }
 
@@ -1029,10 +996,7 @@ impl TemplateRegistry {
                 continue;
             }
 
-            if matches_template(
-                template.id,
-                &operations[index..end],
-            ) {
+            if matches_template(template.id, &operations[index..end]) {
                 let candidate = TemplateMatch {
                     template: *template,
                     start: index,
@@ -1040,9 +1004,7 @@ impl TemplateRegistry {
                 };
 
                 if best
-                    .map(|current| {
-                        is_better_match(candidate, current)
-                    })
+                    .map(|current| is_better_match(candidate, current))
                     .unwrap_or(true)
                 {
                     best = Some(candidate);
@@ -1081,9 +1043,7 @@ impl TemplateOptimizer {
     }
 
     /// Creates an optimizer from a registry.
-    pub fn with_registry(
-        registry: TemplateRegistry,
-    ) -> Self {
+    pub fn with_registry(registry: TemplateRegistry) -> Self {
         Self {
             registry,
             config: TemplateOptimizerConfig::production(),
@@ -1091,10 +1051,7 @@ impl TemplateOptimizer {
     }
 
     /// Replaces the optimizer configuration.
-    pub fn with_config(
-        mut self,
-        config: TemplateOptimizerConfig,
-    ) -> Result<Self, TemplateError> {
+    pub fn with_config(mut self, config: TemplateOptimizerConfig) -> Result<Self, TemplateError> {
         config.validate()?;
         self.config = config;
         Ok(self)
@@ -1128,34 +1085,27 @@ impl TemplateOptimizer {
 
         let operations = circuit.operations();
 
-        let (optimized, stats) =
-            self.optimize_operations(operations)?;
+        let (optimized, stats) = self.optimize_operations(operations)?;
 
         if optimized == operations {
             return Ok(stats);
         }
 
         let num_qubits = circuit.num_qubits();
-        let num_classical_bits =
-            circuit.num_classical_bits();
+        let num_classical_bits = circuit.num_classical_bits();
 
         let limits = *circuit.limits();
 
-        let replacement =
-            QuantumCircuit::from_operations_with_limits(
-                num_qubits,
-                num_classical_bits,
-                optimized,
-                limits,
-            )
-            .map_err(|error| {
-                TemplateError::InvalidReplacement {
-                    template: TemplateId::new(
-                        "circuit.rebuild",
-                    ),
-                    message: error.to_string(),
-                }
-            })?;
+        let replacement = QuantumCircuit::from_operations_with_limits(
+            num_qubits,
+            num_classical_bits,
+            optimized,
+            limits,
+        )
+        .map_err(|error| TemplateError::InvalidReplacement {
+            template: TemplateId::new("circuit.rebuild"),
+            message: error.to_string(),
+        })?;
 
         // The complete replacement circuit has already passed canonical
         // validation and resource checks. Only now replace the original
@@ -1163,14 +1113,12 @@ impl TemplateOptimizer {
         circuit.clear();
 
         for gate in replacement.operations() {
-            circuit.push(gate.clone()).map_err(|error| {
-                TemplateError::InvalidReplacement {
-                    template: TemplateId::new(
-                        "circuit.commit",
-                    ),
+            circuit
+                .push(gate.clone())
+                .map_err(|error| TemplateError::InvalidReplacement {
+                    template: TemplateId::new("circuit.commit"),
                     message: error.to_string(),
-                }
-            })?;
+                })?;
         }
 
         Ok(stats)
@@ -1187,31 +1135,22 @@ impl TemplateOptimizer {
     ) -> Result<(Vec<Gate>, TemplateStats), TemplateError> {
         self.config.validate()?;
 
-        if self.registry.len()
-            > self.config.max_templates
-        {
-            return Err(
-                TemplateError::ResourceLimitExceeded {
-                    resource: "registered templates",
-                    limit: self.config.max_templates,
-                    actual: self.registry.len(),
-                },
-            );
+        if self.registry.len() > self.config.max_templates {
+            return Err(TemplateError::ResourceLimitExceeded {
+                resource: "registered templates",
+                limit: self.config.max_templates,
+                actual: self.registry.len(),
+            });
         }
 
         if self.config.max_operations_inspected != 0
-            && operations.len()
-                > self.config.max_operations_inspected
+            && operations.len() > self.config.max_operations_inspected
         {
-            return Err(
-                TemplateError::ResourceLimitExceeded {
-                    resource: "operations inspected",
-                    limit: self
-                        .config
-                        .max_operations_inspected,
-                    actual: operations.len(),
-                },
-            );
+            return Err(TemplateError::ResourceLimitExceeded {
+                resource: "operations inspected",
+                limit: self.config.max_operations_inspected,
+                actual: operations.len(),
+            });
         }
 
         validate_operations(operations)?;
@@ -1220,8 +1159,7 @@ impl TemplateOptimizer {
         let mut total_stats = TemplateStats::default();
 
         for iteration in 0..self.config.max_iterations {
-            let (next, mut iteration_stats) =
-                self.optimize_once(&current)?;
+            let (next, mut iteration_stats) = self.optimize_once(&current)?;
 
             iteration_stats.iterations = 1;
 
@@ -1233,9 +1171,7 @@ impl TemplateOptimizer {
 
             current = next;
 
-            if total_stats.applications
-                >= self.config.max_applications
-            {
+            if total_stats.applications >= self.config.max_applications {
                 return Ok((current, total_stats));
             }
 
@@ -1243,16 +1179,12 @@ impl TemplateOptimizer {
                 continue;
             }
 
-            if iteration + 1
-                == self.config.max_iterations
-            {
+            if iteration + 1 == self.config.max_iterations {
                 break;
             }
         }
 
-        if total_stats.applications
-            >= self.config.max_applications
-        {
+        if total_stats.applications >= self.config.max_applications {
             return Ok((current, total_stats));
         }
 
@@ -1271,108 +1203,67 @@ impl TemplateOptimizer {
     ) -> Result<(Vec<Gate>, TemplateStats), TemplateError> {
         validate_operations(operations)?;
 
-        let mut output =
-            Vec::with_capacity(operations.len());
+        let mut output = Vec::with_capacity(operations.len());
 
         let mut stats = TemplateStats::default();
 
         let mut index = 0usize;
 
         while index < operations.len() {
-            stats.operations_inspected =
-                stats.operations_inspected.saturating_add(1);
+            stats.operations_inspected = stats.operations_inspected.saturating_add(1);
 
             if let Some(template_match) =
-                self.registry.find_matches_at(
-                    operations,
-                    index,
-                    self.config,
-                )?
+                self.registry
+                    .find_matches_at(operations, index, self.config)?
             {
-                if stats.applications
-                    >= self.config.max_applications
-                {
-                    output.extend_from_slice(
-                        &operations[index..],
-                    );
+                if stats.applications >= self.config.max_applications {
+                    output.extend_from_slice(&operations[index..]);
                     break;
                 }
 
-                let application =
-                    apply_match(
-                        template_match,
-                        operations,
-                    )?;
+                let application = apply_match(template_match, operations)?;
 
-                let replacement_len =
-                    application.replacement.len();
+                let replacement_len = application.replacement.len();
 
                 if replacement_len == 0 {
-                    stats.operations_removed =
-                        stats.operations_removed.saturating_add(
-                            application.consumed,
-                        );
-                } else if replacement_len
-                    < application.consumed
-                {
-                    stats.operations_removed =
-                        stats.operations_removed.saturating_add(
-                            application.consumed
-                                - replacement_len,
-                        );
-                } else if replacement_len
-                    > application.consumed
-                {
-                    stats.operations_introduced =
-                        stats.operations_introduced.saturating_add(
-                            replacement_len
-                                - application.consumed,
-                        );
+                    stats.operations_removed = stats
+                        .operations_removed
+                        .saturating_add(application.consumed);
+                } else if replacement_len < application.consumed {
+                    stats.operations_removed = stats
+                        .operations_removed
+                        .saturating_add(application.consumed - replacement_len);
+                } else if replacement_len > application.consumed {
+                    stats.operations_introduced = stats
+                        .operations_introduced
+                        .saturating_add(replacement_len - application.consumed);
                 } else {
-                    stats.operations_replaced =
-                        stats.operations_replaced.saturating_add(
-                            application.consumed,
-                        );
+                    stats.operations_replaced = stats
+                        .operations_replaced
+                        .saturating_add(application.consumed);
                 }
 
-                if is_parameter_composition(
-                    application.template,
-                ) {
-                    stats.parameter_compositions =
-                        stats.parameter_compositions
-                            .saturating_add(1);
+                if is_parameter_composition(application.template) {
+                    stats.parameter_compositions = stats.parameter_compositions.saturating_add(1);
                 }
 
-                if is_conjugation_template(
-                    application.template,
-                ) {
-                    stats.conjugation_rewrites =
-                        stats.conjugation_rewrites
-                            .saturating_add(1);
+                if is_conjugation_template(application.template) {
+                    stats.conjugation_rewrites = stats.conjugation_rewrites.saturating_add(1);
                 }
 
-                if is_two_qubit_template(
-                    application.template,
-                ) {
-                    stats.two_qubit_rewrites =
-                        stats.two_qubit_rewrites
-                            .saturating_add(1);
+                if is_two_qubit_template(application.template) {
+                    stats.two_qubit_rewrites = stats.two_qubit_rewrites.saturating_add(1);
                 }
 
-                stats.applications =
-                    stats.applications.saturating_add(1);
+                stats.applications = stats.applications.saturating_add(1);
 
-                output.extend(
-                    application.replacement,
-                );
+                output.extend(application.replacement);
 
                 index = template_match.end();
                 continue;
             }
 
-            output.push(
-                operations[index].clone(),
-            );
+            output.push(operations[index].clone());
 
             index += 1;
         }
@@ -1392,11 +1283,8 @@ impl TemplateOptimizer {
             return Ok(None);
         }
 
-        self.registry.find_matches_at(
-            operations,
-            index,
-            self.config,
-        )
+        self.registry
+            .find_matches_at(operations, index, self.config)
     }
 
     /// Applies a previously obtained match.
@@ -1405,62 +1293,39 @@ impl TemplateOptimizer {
         template_match: TemplateMatch,
         operations: &[Gate],
     ) -> Result<TemplateApplication, TemplateError> {
-        if template_match.start
-            >= operations.len()
-        {
-            return Err(
-                TemplateError::InvalidTemplate {
-                    template: template_match.template.id,
-                    message:
-                        "match starts outside operation sequence"
-                            .to_string(),
-                },
-            );
+        if template_match.start >= operations.len() {
+            return Err(TemplateError::InvalidTemplate {
+                template: template_match.template.id,
+                message: "match starts outside operation sequence".to_string(),
+            });
         }
 
         let end = template_match
             .start
             .checked_add(template_match.width)
-            .ok_or_else(|| {
-                TemplateError::InvalidTemplate {
-                    template: template_match.template.id,
-                    message:
-                        "template match index overflow"
-                            .to_string(),
-                }
+            .ok_or_else(|| TemplateError::InvalidTemplate {
+                template: template_match.template.id,
+                message: "template match index overflow".to_string(),
             })?;
 
         if end > operations.len() {
-            return Err(
-                TemplateError::InvalidTemplate {
-                    template: template_match.template.id,
-                    message:
-                        "template match extends outside operation sequence"
-                            .to_string(),
-                },
-            );
+            return Err(TemplateError::InvalidTemplate {
+                template: template_match.template.id,
+                message: "template match extends outside operation sequence".to_string(),
+            });
         }
 
         if !matches_template(
             template_match.template.id,
-            &operations[
-                template_match.start..end
-            ],
+            &operations[template_match.start..end],
         ) {
-            return Err(
-                TemplateError::InvalidTemplate {
-                    template: template_match.template.id,
-                    message:
-                        "template match is no longer valid"
-                            .to_string(),
-                },
-            );
+            return Err(TemplateError::InvalidTemplate {
+                template: template_match.template.id,
+                message: "template match is no longer valid".to_string(),
+            });
         }
 
-        apply_match(
-            template_match,
-            operations,
-        )
+        apply_match(template_match, operations)
     }
 }
 
@@ -1468,11 +1333,7 @@ impl TemplateOptimizer {
 // Built-in template identifiers
 // ============================================================================
 
-const fn template(
-    id: &'static str,
-    width: usize,
-    priority: u16,
-) -> Template {
+const fn template(id: &'static str, width: usize, priority: u16) -> Template {
     Template::new(
         TemplateId::new(id),
         width,
@@ -1485,10 +1346,7 @@ const fn template(
 // Template selection
 // ============================================================================
 
-fn is_better_match(
-    candidate: TemplateMatch,
-    current: TemplateMatch,
-) -> bool {
+fn is_better_match(candidate: TemplateMatch, current: TemplateMatch) -> bool {
     candidate
         .width
         .cmp(&current.width)
@@ -1498,12 +1356,7 @@ fn is_better_match(
                 .priority()
                 .cmp(&candidate.template.priority())
         })
-        .then_with(|| {
-            current
-                .template
-                .id()
-                .cmp(&candidate.template.id())
-        })
+        .then_with(|| current.template.id().cmp(&candidate.template.id()))
         .is_gt()
 }
 
@@ -1511,212 +1364,88 @@ fn is_better_match(
 // Matching
 // ============================================================================
 
-fn matches_template(
-    id: TemplateId,
-    operations: &[Gate],
-) -> bool {
+fn matches_template(id: TemplateId, operations: &[Gate]) -> bool {
     match id.as_str() {
-        "h_x_h_to_z" => {
-            matches_fixed_three(
-                operations,
-                GateKind::H,
-                GateKind::X,
-                GateKind::H,
-            )
-        }
+        "h_x_h_to_z" => matches_fixed_three(operations, GateKind::H, GateKind::X, GateKind::H),
 
-        "h_z_h_to_x" => {
-            matches_fixed_three(
-                operations,
-                GateKind::H,
-                GateKind::Z,
-                GateKind::H,
-            )
-        }
+        "h_z_h_to_x" => matches_fixed_three(operations, GateKind::H, GateKind::Z, GateKind::H),
 
         "h_rz_h_to_rx" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::H,
-                GateKind::RZ,
-                GateKind::H,
-            )
+            matches_parameter_conjugation(operations, GateKind::H, GateKind::RZ, GateKind::H)
         }
 
         "h_rx_h_to_rz" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::H,
-                GateKind::RX,
-                GateKind::H,
-            )
+            matches_parameter_conjugation(operations, GateKind::H, GateKind::RX, GateKind::H)
         }
 
         "h_ry_h_to_ry_neg" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::H,
-                GateKind::RY,
-                GateKind::H,
-            )
+            matches_parameter_conjugation(operations, GateKind::H, GateKind::RY, GateKind::H)
         }
 
         "x_rz_x_to_rz_neg" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::X,
-                GateKind::RZ,
-                GateKind::X,
-            )
+            matches_parameter_conjugation(operations, GateKind::X, GateKind::RZ, GateKind::X)
         }
 
         "x_ry_x_to_ry_neg" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::X,
-                GateKind::RY,
-                GateKind::X,
-            )
+            matches_parameter_conjugation(operations, GateKind::X, GateKind::RY, GateKind::X)
         }
 
         "x_rx_x_to_rx" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::X,
-                GateKind::RX,
-                GateKind::X,
-            )
+            matches_parameter_conjugation(operations, GateKind::X, GateKind::RX, GateKind::X)
         }
 
         "y_rx_y_to_rx_neg" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::Y,
-                GateKind::RX,
-                GateKind::Y,
-            )
+            matches_parameter_conjugation(operations, GateKind::Y, GateKind::RX, GateKind::Y)
         }
 
         "y_rz_y_to_rz_neg" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::Y,
-                GateKind::RZ,
-                GateKind::Y,
-            )
+            matches_parameter_conjugation(operations, GateKind::Y, GateKind::RZ, GateKind::Y)
         }
 
         "y_ry_y_to_ry" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::Y,
-                GateKind::RY,
-                GateKind::Y,
-            )
+            matches_parameter_conjugation(operations, GateKind::Y, GateKind::RY, GateKind::Y)
         }
 
         "z_rx_z_to_rx_neg" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::Z,
-                GateKind::RX,
-                GateKind::Z,
-            )
+            matches_parameter_conjugation(operations, GateKind::Z, GateKind::RX, GateKind::Z)
         }
 
         "z_ry_z_to_ry_neg" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::Z,
-                GateKind::RY,
-                GateKind::Z,
-            )
+            matches_parameter_conjugation(operations, GateKind::Z, GateKind::RY, GateKind::Z)
         }
 
         "z_rz_z_to_rz" => {
-            matches_parameter_conjugation(
-                operations,
-                GateKind::Z,
-                GateKind::RZ,
-                GateKind::Z,
-            )
+            matches_parameter_conjugation(operations, GateKind::Z, GateKind::RZ, GateKind::Z)
         }
 
-        "cx_cx_identity" => {
-            matches_fixed_two(
-                operations,
-                GateKind::CX,
-                GateKind::CX,
-            )
-        }
+        "cx_cx_identity" => matches_fixed_two(operations, GateKind::CX, GateKind::CX),
 
-        "cz_cz_identity" => {
-            matches_fixed_two(
-                operations,
-                GateKind::CZ,
-                GateKind::CZ,
-            )
-        }
+        "cz_cz_identity" => matches_fixed_two(operations, GateKind::CZ, GateKind::CZ),
 
-        "swap_swap_identity" => {
-            matches_fixed_two(
-                operations,
-                GateKind::SWAP,
-                GateKind::SWAP,
-            )
-        }
+        "swap_swap_identity" => matches_fixed_two(operations, GateKind::SWAP, GateKind::SWAP),
 
-        "rx_rx_compose" => {
-            matches_same_axis_rotation(
-                operations,
-                GateKind::RX,
-            )
-        }
+        "rx_rx_compose" => matches_same_axis_rotation(operations, GateKind::RX),
 
-        "ry_ry_compose" => {
-            matches_same_axis_rotation(
-                operations,
-                GateKind::RY,
-            )
-        }
+        "ry_ry_compose" => matches_same_axis_rotation(operations, GateKind::RY),
 
-        "rz_rz_compose" => {
-            matches_same_axis_rotation(
-                operations,
-                GateKind::RZ,
-            )
-        }
+        "rz_rz_compose" => matches_same_axis_rotation(operations, GateKind::RZ),
 
-        "phase_phase_compose" => {
-            matches_same_axis_rotation(
-                operations,
-                GateKind::Phase,
-            )
-        }
+        "phase_phase_compose" => matches_same_axis_rotation(operations, GateKind::Phase),
 
         _ => false,
     }
 }
 
-fn matches_fixed_two(
-    operations: &[Gate],
-    first: GateKind,
-    second: GateKind,
-) -> bool {
+fn matches_fixed_two(operations: &[Gate], first: GateKind, second: GateKind) -> bool {
     if operations.len() != 2 {
         return false;
     }
 
-    if operations[0].kind() != first
-        || operations[1].kind() != second
-    {
+    if operations[0].kind() != first || operations[1].kind() != second {
         return false;
     }
 
-    same_qubits(
-        &operations[0],
-        &operations[1],
-    ) && safe_template_boundary(operations)
+    same_qubits(&operations[0], &operations[1]) && safe_template_boundary(operations)
 }
 
 fn matches_fixed_three(
@@ -1736,13 +1465,9 @@ fn matches_fixed_three(
         return false;
     }
 
-    same_qubits(
-        &operations[0],
-        &operations[1],
-    ) && same_qubits(
-        &operations[1],
-        &operations[2],
-    ) && safe_template_boundary(operations)
+    same_qubits(&operations[0], &operations[1])
+        && same_qubits(&operations[1], &operations[2])
+        && safe_template_boundary(operations)
 }
 
 fn matches_parameter_conjugation(
@@ -1766,41 +1491,25 @@ fn matches_parameter_conjugation(
         return false;
     }
 
-    same_qubits(
-        &operations[0],
-        &operations[1],
-    ) && same_qubits(
-        &operations[1],
-        &operations[2],
-    ) && safe_template_boundary(operations)
+    same_qubits(&operations[0], &operations[1])
+        && same_qubits(&operations[1], &operations[2])
+        && safe_template_boundary(operations)
 }
 
-fn matches_same_axis_rotation(
-    operations: &[Gate],
-    kind: GateKind,
-) -> bool {
+fn matches_same_axis_rotation(operations: &[Gate], kind: GateKind) -> bool {
     if operations.len() != 2 {
         return false;
     }
 
-    if operations[0].kind() != kind
-        || operations[1].kind() != kind
-    {
+    if operations[0].kind() != kind || operations[1].kind() != kind {
         return false;
     }
 
-    if operations[0].parameters().len()
-        != 1
-        || operations[1].parameters().len()
-            != 1
-    {
+    if operations[0].parameters().len() != 1 || operations[1].parameters().len() != 1 {
         return false;
     }
 
-    same_qubits(
-        &operations[0],
-        &operations[1],
-    ) && safe_template_boundary(operations)
+    same_qubits(&operations[0], &operations[1]) && safe_template_boundary(operations)
 }
 
 // ============================================================================
@@ -1812,40 +1521,26 @@ fn apply_match(
     operations: &[Gate],
 ) -> Result<TemplateApplication, TemplateError> {
     let start = template_match.start;
-    let end = start
-        .checked_add(template_match.width)
-        .ok_or_else(|| {
-            TemplateError::InvalidTemplate {
+    let end =
+        start
+            .checked_add(template_match.width)
+            .ok_or_else(|| TemplateError::InvalidTemplate {
                 template: template_match.template.id,
-                message:
-                    "template range overflow".to_string(),
-            }
-        })?;
+                message: "template range overflow".to_string(),
+            })?;
 
     if end > operations.len() {
-        return Err(
-            TemplateError::InvalidTemplate {
-                template: template_match.template.id,
-                message:
-                    "template range exceeds operations"
-                        .to_string(),
-            },
-        );
+        return Err(TemplateError::InvalidTemplate {
+            template: template_match.template.id,
+            message: "template range exceeds operations".to_string(),
+        });
     }
 
     let matched = &operations[start..end];
 
-    let replacement =
-        build_replacement(
-            template_match.template.id,
-            matched,
-        )?;
+    let replacement = build_replacement(template_match.template.id, matched)?;
 
-    validate_replacement(
-        template_match.template.id,
-        matched,
-        &replacement,
-    )?;
+    validate_replacement(template_match.template.id, matched, &replacement)?;
 
     Ok(TemplateApplication {
         template: template_match.template.id,
@@ -1855,123 +1550,54 @@ fn apply_match(
     })
 }
 
-fn build_replacement(
-    id: TemplateId,
-    matched: &[Gate],
-) -> Result<Vec<Gate>, TemplateError> {
+fn build_replacement(id: TemplateId, matched: &[Gate]) -> Result<Vec<Gate>, TemplateError> {
     match id.as_str() {
-        "h_x_h_to_z" => {
-            unary_fixed_replacement(
-                GateKind::Z,
-                matched,
-            )
-        }
+        "h_x_h_to_z" => unary_fixed_replacement(GateKind::Z, matched),
 
-        "h_z_h_to_x" => {
-            unary_fixed_replacement(
-                GateKind::X,
-                matched,
-            )
-        }
+        "h_z_h_to_x" => unary_fixed_replacement(GateKind::X, matched),
 
-        "h_rz_h_to_rx" => {
+        "h_rz_h_to_rx" => unary_parameter_replacement(GateKind::RX, matched, false),
+
+        "h_rx_h_to_rz" => unary_parameter_replacement(GateKind::RZ, matched, false),
+
+        "h_ry_h_to_ry_neg" | "x_ry_x_to_ry_neg" | "z_ry_z_to_ry_neg" | "y_rx_y_to_rx_neg"
+        | "y_rz_y_to_rz_neg" | "x_rz_x_to_rz_neg" | "z_rx_z_to_rx_neg" => {
             unary_parameter_replacement(
-                GateKind::RX,
-                matched,
-                false,
-            )
-        }
-
-        "h_rx_h_to_rz" => {
-            unary_parameter_replacement(
-                GateKind::RZ,
-                matched,
-                false,
-            )
-        }
-
-        "h_ry_h_to_ry_neg"
-        | "x_ry_x_to_ry_neg"
-        | "z_ry_z_to_ry_neg"
-        | "y_rx_y_to_rx_neg"
-        | "y_rz_y_to_rz_neg"
-        | "x_rz_x_to_rz_neg"
-        | "z_rx_z_to_rx_neg" => {
-            unary_parameter_replacement(
-                conjugated_result_kind(
-                    id,
-                    matched[1].kind(),
-                ),
+                conjugated_result_kind(id, matched[1].kind()),
                 matched,
                 true,
             )
         }
 
-        "x_rx_x_to_rx"
-        | "y_ry_y_to_ry"
-        | "z_rz_z_to_rz" => {
-            unary_parameter_replacement(
-                matched[1].kind(),
-                matched,
-                false,
-            )
+        "x_rx_x_to_rx" | "y_ry_y_to_ry" | "z_rz_z_to_rz" => {
+            unary_parameter_replacement(matched[1].kind(), matched, false)
         }
 
-        "cx_cx_identity"
-        | "cz_cz_identity"
-        | "swap_swap_identity" => {
-            Ok(Vec::new())
+        "cx_cx_identity" | "cz_cz_identity" | "swap_swap_identity" => Ok(Vec::new()),
+
+        "rx_rx_compose" | "ry_ry_compose" | "rz_rz_compose" | "phase_phase_compose" => {
+            compose_rotation(matched)
         }
 
-        "rx_rx_compose"
-        | "ry_ry_compose"
-        | "rz_rz_compose"
-        | "phase_phase_compose" => {
-            compose_rotation(
-                matched,
-            )
-        }
-
-        _ => Err(
-            TemplateError::InvalidTemplate {
-                template: id,
-                message:
-                    "template has no implementation"
-                        .to_string(),
-            },
-        ),
+        _ => Err(TemplateError::InvalidTemplate {
+            template: id,
+            message: "template has no implementation".to_string(),
+        }),
     }
 }
 
-fn unary_fixed_replacement(
-    kind: GateKind,
-    matched: &[Gate],
-) -> Result<Vec<Gate>, TemplateError> {
+fn unary_fixed_replacement(kind: GateKind, matched: &[Gate]) -> Result<Vec<Gate>, TemplateError> {
     let qubits = matched
         .first()
         .map(|gate| gate.qubits().to_vec())
-        .ok_or_else(|| {
-            TemplateError::InvalidReplacement {
-                template: TemplateId::new(
-                    "unary_fixed_replacement",
-                ),
-                message:
-                    "empty template match".to_string(),
-            }
+        .ok_or_else(|| TemplateError::InvalidReplacement {
+            template: TemplateId::new("unary_fixed_replacement"),
+            message: "empty template match".to_string(),
         })?;
 
-    let gate = Gate::new(
-        kind,
-        qubits,
-        Vec::new(),
-        None,
-        None,
-    )
-    .map_err(|error| {
+    let gate = Gate::new(kind, qubits, Vec::new(), None, None).map_err(|error| {
         TemplateError::InvalidReplacement {
-            template: TemplateId::new(
-                "unary_fixed_replacement",
-            ),
+            template: TemplateId::new("unary_fixed_replacement"),
             message: error.to_string(),
         }
     })?;
@@ -1984,101 +1610,59 @@ fn unary_parameter_replacement(
     matched: &[Gate],
     negate_parameter: bool,
 ) -> Result<Vec<Gate>, TemplateError> {
-    let middle =
-        matched.get(1).ok_or_else(|| {
-            TemplateError::InvalidReplacement {
-                template: TemplateId::new(
-                    "unary_parameter_replacement",
-                ),
-                message:
-                    "missing middle operation"
-                        .to_string(),
-            }
+    let middle = matched
+        .get(1)
+        .ok_or_else(|| TemplateError::InvalidReplacement {
+            template: TemplateId::new("unary_parameter_replacement"),
+            message: "missing middle operation".to_string(),
         })?;
 
-    let parameter = middle
-        .parameters()
-        .first()
-        .ok_or_else(|| {
-            TemplateError::UnsupportedParameterTransformation {
-                template: TemplateId::new(
-                    "unary_parameter_replacement",
-                ),
-            }
-        })?;
-
-    let parameter =
-        transform_parameter(parameter, negate_parameter)?;
-
-    let gate = Gate::new(
-        kind,
-        middle.qubits().to_vec(),
-        vec![parameter],
-        None,
-        None,
-    )
-    .map_err(|error| {
-        TemplateError::InvalidReplacement {
-            template: TemplateId::new(
-                "unary_parameter_replacement",
-            ),
-            message: error.to_string(),
+    let parameter = middle.parameters().first().ok_or_else(|| {
+        TemplateError::UnsupportedParameterTransformation {
+            template: TemplateId::new("unary_parameter_replacement"),
         }
     })?;
+
+    let parameter = transform_parameter(parameter, negate_parameter)?;
+
+    let gate = Gate::new(kind, middle.qubits().to_vec(), vec![parameter], None, None).map_err(
+        |error| TemplateError::InvalidReplacement {
+            template: TemplateId::new("unary_parameter_replacement"),
+            message: error.to_string(),
+        },
+    )?;
 
     Ok(vec![gate])
 }
 
-fn compose_rotation(
-    matched: &[Gate],
-) -> Result<Vec<Gate>, TemplateError> {
-    let first = matched.first().ok_or_else(|| {
-        TemplateError::InvalidReplacement {
-            template: TemplateId::new(
-                "rotation_composition",
-            ),
-            message:
-                "missing first rotation".to_string(),
+fn compose_rotation(matched: &[Gate]) -> Result<Vec<Gate>, TemplateError> {
+    let first = matched
+        .first()
+        .ok_or_else(|| TemplateError::InvalidReplacement {
+            template: TemplateId::new("rotation_composition"),
+            message: "missing first rotation".to_string(),
+        })?;
+
+    let second = matched
+        .get(1)
+        .ok_or_else(|| TemplateError::InvalidReplacement {
+            template: TemplateId::new("rotation_composition"),
+            message: "missing second rotation".to_string(),
+        })?;
+
+    let first_parameter = first.parameters().first().ok_or_else(|| {
+        TemplateError::UnsupportedParameterTransformation {
+            template: TemplateId::new("rotation_composition"),
         }
     })?;
 
-    let second = matched.get(1).ok_or_else(|| {
-        TemplateError::InvalidReplacement {
-            template: TemplateId::new(
-                "rotation_composition",
-            ),
-            message:
-                "missing second rotation".to_string(),
+    let second_parameter = second.parameters().first().ok_or_else(|| {
+        TemplateError::UnsupportedParameterTransformation {
+            template: TemplateId::new("rotation_composition"),
         }
     })?;
 
-    let first_parameter =
-        first.parameters().first().ok_or_else(
-            || {
-                TemplateError::UnsupportedParameterTransformation {
-                    template: TemplateId::new(
-                        "rotation_composition",
-                    ),
-                }
-            },
-        )?;
-
-    let second_parameter =
-        second.parameters().first().ok_or_else(
-            || {
-                TemplateError::UnsupportedParameterTransformation {
-                    template: TemplateId::new(
-                        "rotation_composition",
-                    ),
-                }
-            },
-        )?;
-
-    let combined =
-        add_parameters(
-            first_parameter,
-            second_parameter,
-        )?;
+    let combined = add_parameters(first_parameter, second_parameter)?;
 
     let gate = Gate::new(
         first.kind(),
@@ -2087,13 +1671,9 @@ fn compose_rotation(
         None,
         None,
     )
-    .map_err(|error| {
-        TemplateError::InvalidReplacement {
-            template: TemplateId::new(
-                "rotation_composition",
-            ),
-            message: error.to_string(),
-        }
+    .map_err(|error| TemplateError::InvalidReplacement {
+        template: TemplateId::new("rotation_composition"),
+        message: error.to_string(),
     })?;
 
     Ok(vec![gate])
@@ -2103,60 +1683,37 @@ fn compose_rotation(
 // Parameter transformations
 // ============================================================================
 
-fn transform_parameter(
-    parameter: &Parameter,
-    negate: bool,
-) -> Result<Parameter, TemplateError> {
+fn transform_parameter(parameter: &Parameter, negate: bool) -> Result<Parameter, TemplateError> {
     if !negate {
         return Ok(parameter.clone());
     }
 
     match parameter {
-        Parameter::Constant(value) => {
-            Ok(Parameter::Constant(
-                normalize_angle(-*value),
-            ))
-        }
+        Parameter::Constant(value) => Ok(Parameter::Constant(normalize_angle(-*value))),
 
         // The canonical parameter system may contain symbolic variants.
         // Do not invent a new symbolic representation here.
         //
         // Future `parameter::simplification` can provide a general expression
         // algebra. Until then, exact symbolic negation is fail-closed.
-        _ => Err(
-            TemplateError::UnsupportedParameterTransformation {
-                template: TemplateId::new(
-                    "parameter.negate",
-                ),
-            },
-        ),
+        _ => Err(TemplateError::UnsupportedParameterTransformation {
+            template: TemplateId::new("parameter.negate"),
+        }),
     }
 }
 
-fn add_parameters(
-    first: &Parameter,
-    second: &Parameter,
-) -> Result<Parameter, TemplateError> {
+fn add_parameters(first: &Parameter, second: &Parameter) -> Result<Parameter, TemplateError> {
     match (first, second) {
-        (
-            Parameter::Constant(left),
-            Parameter::Constant(right),
-        ) => {
-            Ok(Parameter::Constant(
-                normalize_angle(*left + *right),
-            ))
+        (Parameter::Constant(left), Parameter::Constant(right)) => {
+            Ok(Parameter::Constant(normalize_angle(*left + *right)))
         }
 
         // Do not manufacture symbolic expression nodes without the canonical
         // parameter algebra. The future parameter optimizer can handle these
         // cases before or after template optimization.
-        _ => Err(
-            TemplateError::UnsupportedParameterTransformation {
-                template: TemplateId::new(
-                    "parameter.add",
-                ),
-            },
-        ),
+        _ => Err(TemplateError::UnsupportedParameterTransformation {
+            template: TemplateId::new("parameter.add"),
+        }),
     }
 }
 
@@ -2167,8 +1724,7 @@ fn normalize_angle(angle: f64) -> f64 {
 
     let two_pi = 2.0 * PI;
 
-    let mut normalized =
-        angle.rem_euclid(two_pi);
+    let mut normalized = angle.rem_euclid(two_pi);
 
     if normalized > PI {
         normalized -= two_pi;
@@ -2185,10 +1741,7 @@ fn normalize_angle(angle: f64) -> f64 {
 // Semantic classification
 // ============================================================================
 
-fn conjugated_result_kind(
-    id: TemplateId,
-    middle: GateKind,
-) -> GateKind {
+fn conjugated_result_kind(id: TemplateId, middle: GateKind) -> GateKind {
     match id.as_str() {
         "h_rz_h_to_rx" => GateKind::RX,
         "h_rx_h_to_rz" => GateKind::RZ,
@@ -2214,21 +1767,14 @@ fn conjugated_result_kind(
     }
 }
 
-fn is_parameter_composition(
-    id: TemplateId,
-) -> bool {
+fn is_parameter_composition(id: TemplateId) -> bool {
     matches!(
         id.as_str(),
-        "rx_rx_compose"
-            | "ry_ry_compose"
-            | "rz_rz_compose"
-            | "phase_phase_compose"
+        "rx_rx_compose" | "ry_ry_compose" | "rz_rz_compose" | "phase_phase_compose"
     )
 }
 
-fn is_conjugation_template(
-    id: TemplateId,
-) -> bool {
+fn is_conjugation_template(id: TemplateId) -> bool {
     matches!(
         id.as_str(),
         "h_x_h_to_z"
@@ -2248,14 +1794,10 @@ fn is_conjugation_template(
     )
 }
 
-fn is_two_qubit_template(
-    id: TemplateId,
-) -> bool {
+fn is_two_qubit_template(id: TemplateId) -> bool {
     matches!(
         id.as_str(),
-        "cx_cx_identity"
-            | "cz_cz_identity"
-            | "swap_swap_identity"
+        "cx_cx_identity" | "cz_cz_identity" | "swap_swap_identity"
     )
 }
 
@@ -2263,14 +1805,9 @@ fn is_two_qubit_template(
 // Validation
 // ============================================================================
 
-fn validate_operations(
-    operations: &[Gate],
-) -> Result<(), TemplateError> {
+fn validate_operations(operations: &[Gate]) -> Result<(), TemplateError> {
     for operation in operations {
-        if operation.is_measurement()
-            || operation.is_barrier()
-            || operation.is_reset()
-        {
+        if operation.is_measurement() || operation.is_barrier() || operation.is_reset() {
             continue;
         }
 
@@ -2280,14 +1817,9 @@ fn validate_operations(
         // remains fail-closed if future IR versions add new non-unitary gate
         // kinds.
         if !operation.kind().is_unitary() {
-            return Err(
-                TemplateError::InvalidCircuit {
-                    message: format!(
-                        "unsupported non-unitary operation {:?}",
-                        operation.kind()
-                    ),
-                },
-            );
+            return Err(TemplateError::InvalidCircuit {
+                message: format!("unsupported non-unitary operation {:?}", operation.kind()),
+            });
         }
     }
 
@@ -2303,13 +1835,9 @@ fn validate_operations(
 /// - barrier.
 ///
 /// Those operations are semantic boundaries.
-fn safe_template_boundary(
-    operations: &[Gate],
-) -> bool {
+fn safe_template_boundary(operations: &[Gate]) -> bool {
     operations.iter().all(|operation| {
-        !operation.is_measurement()
-            && !operation.is_barrier()
-            && !operation.is_reset()
+        !operation.is_measurement() && !operation.is_barrier() && !operation.is_reset()
     })
 }
 
@@ -2317,10 +1845,7 @@ fn safe_template_boundary(
 // Qubit matching
 // ============================================================================
 
-fn same_qubits(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
+fn same_qubits(first: &Gate, second: &Gate) -> bool {
     first.qubits() == second.qubits()
 }
 
@@ -2334,41 +1859,27 @@ fn validate_replacement(
     replacement: &[Gate],
 ) -> Result<(), TemplateError> {
     if matched.is_empty() {
-        return Err(
-            TemplateError::InvalidReplacement {
-                template,
-                message:
-                    "template matched an empty sequence"
-                        .to_string(),
-            },
-        );
+        return Err(TemplateError::InvalidReplacement {
+            template,
+            message: "template matched an empty sequence".to_string(),
+        });
     }
 
     for gate in replacement {
-        if gate.is_measurement()
-            || gate.is_barrier()
-            || gate.is_reset()
-        {
-            return Err(
-                TemplateError::InvalidReplacement {
-                    template,
-                    message:
-                        "a local algebraic template may not introduce \
+        if gate.is_measurement() || gate.is_barrier() || gate.is_reset() {
+            return Err(TemplateError::InvalidReplacement {
+                template,
+                message: "a local algebraic template may not introduce \
                          measurement, reset, or barrier operations"
-                            .to_string(),
-                },
-            );
+                    .to_string(),
+            });
         }
 
         if !gate.kind().is_unitary() {
-            return Err(
-                TemplateError::InvalidReplacement {
-                    template,
-                    message:
-                        "replacement contains a non-unitary operation"
-                            .to_string(),
-                },
-            );
+            return Err(TemplateError::InvalidReplacement {
+                template,
+                message: "replacement contains a non-unitary operation".to_string(),
+            });
         }
     }
 
@@ -2391,25 +1902,11 @@ mod tests {
         QubitId::new(1)
     }
 
-    fn fixed(
-        kind: GateKind,
-        qubits: &[QubitId],
-    ) -> Gate {
-        Gate::new(
-            kind,
-            qubits.to_vec(),
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+    fn fixed(kind: GateKind, qubits: &[QubitId]) -> Gate {
+        Gate::new(kind, qubits.to_vec(), Vec::new(), None, None).expect("test gate must be valid")
     }
 
-    fn parameterized(
-        kind: GateKind,
-        qubits: &[QubitId],
-        angle: f64,
-    ) -> Gate {
+    fn parameterized(kind: GateKind, qubits: &[QubitId], angle: f64) -> Gate {
         Gate::new(
             kind,
             qubits.to_vec(),
@@ -2422,18 +1919,14 @@ mod tests {
 
     #[test]
     fn builtin_registry_is_non_empty() {
-        let registry =
-            TemplateRegistry::builtin();
+        let registry = TemplateRegistry::builtin();
 
-        assert!(
-            !registry.is_empty()
-        );
+        assert!(!registry.is_empty());
     }
 
     #[test]
     fn h_x_h_becomes_z() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
             fixed(GateKind::H, &[q0()]),
@@ -2441,31 +1934,20 @@ mod tests {
             fixed(GateKind::H, &[q0()]),
         ];
 
-        let (output, stats) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, stats) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output.len(),
-            1
-        );
+        assert_eq!(output.len(), 1);
 
-        assert_eq!(
-            output[0].kind(),
-            GateKind::Z
-        );
+        assert_eq!(output[0].kind(), GateKind::Z);
 
-        assert_eq!(
-            stats.applications,
-            1
-        );
+        assert_eq!(stats.applications, 1);
     }
 
     #[test]
     fn h_z_h_becomes_x() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
             fixed(GateKind::H, &[q0()]),
@@ -2473,200 +1955,116 @@ mod tests {
             fixed(GateKind::H, &[q0()]),
         ];
 
-        let (output, _) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, _) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output.len(),
-            1
-        );
+        assert_eq!(output.len(), 1);
 
-        assert_eq!(
-            output[0].kind(),
-            GateKind::X
-        );
+        assert_eq!(output[0].kind(), GateKind::X);
     }
 
     #[test]
     fn h_rz_h_becomes_rx() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
             fixed(GateKind::H, &[q0()]),
-            parameterized(
-                GateKind::RZ,
-                &[q0()],
-                0.75,
-            ),
+            parameterized(GateKind::RZ, &[q0()], 0.75),
             fixed(GateKind::H, &[q0()]),
         ];
 
-        let (output, _) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, _) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output.len(),
-            1
-        );
+        assert_eq!(output.len(), 1);
 
-        assert_eq!(
-            output[0].kind(),
-            GateKind::RX
-        );
+        assert_eq!(output[0].kind(), GateKind::RX);
 
-        assert_eq!(
-            output[0].parameters(),
-            &[Parameter::Constant(0.75)]
-        );
+        assert_eq!(output[0].parameters(), &[Parameter::Constant(0.75)]);
     }
 
     #[test]
     fn x_rz_x_negates_angle() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
             fixed(GateKind::X, &[q0()]),
-            parameterized(
-                GateKind::RZ,
-                &[q0()],
-                0.75,
-            ),
+            parameterized(GateKind::RZ, &[q0()], 0.75),
             fixed(GateKind::X, &[q0()]),
         ];
 
-        let (output, _) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, _) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output.len(),
-            1
-        );
+        assert_eq!(output.len(), 1);
 
-        assert_eq!(
-            output[0].kind(),
-            GateKind::RZ
-        );
+        assert_eq!(output[0].kind(), GateKind::RZ);
 
-        assert_eq!(
-            output[0].parameters(),
-            &[Parameter::Constant(-0.75)]
-        );
+        assert_eq!(output[0].parameters(), &[Parameter::Constant(-0.75)]);
     }
 
     #[test]
     fn rotation_composition_is_exact_for_constants() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
-            parameterized(
-                GateKind::RZ,
-                &[q0()],
-                0.5,
-            ),
-            parameterized(
-                GateKind::RZ,
-                &[q0()],
-                0.75,
-            ),
+            parameterized(GateKind::RZ, &[q0()], 0.5),
+            parameterized(GateKind::RZ, &[q0()], 0.75),
         ];
 
-        let (output, _) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, _) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output.len(),
-            1
-        );
+        assert_eq!(output.len(), 1);
 
-        assert_eq!(
-            output[0].parameters(),
-            &[Parameter::Constant(1.25)]
-        );
+        assert_eq!(output[0].parameters(), &[Parameter::Constant(1.25)]);
     }
 
     #[test]
     fn rotation_composition_wraps_angle() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
-            parameterized(
-                GateKind::RZ,
-                &[q0()],
-                3.0,
-            ),
-            parameterized(
-                GateKind::RZ,
-                &[q0()],
-                1.0,
-            ),
+            parameterized(GateKind::RZ, &[q0()], 3.0),
+            parameterized(GateKind::RZ, &[q0()], 1.0),
         ];
 
-        let (output, _) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, _) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output.len(),
-            1
-        );
+        assert_eq!(output.len(), 1);
 
-        let expected =
-            normalize_angle(4.0);
+        let expected = normalize_angle(4.0);
 
-        assert_eq!(
-            output[0].parameters(),
-            &[Parameter::Constant(expected)]
-        );
+        assert_eq!(output[0].parameters(), &[Parameter::Constant(expected)]);
     }
 
     #[test]
     fn cx_pair_is_removed() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
-            fixed(
-                GateKind::CX,
-                &[q0(), q1()],
-            ),
-            fixed(
-                GateKind::CX,
-                &[q0(), q1()],
-            ),
+            fixed(GateKind::CX, &[q0(), q1()]),
+            fixed(GateKind::CX, &[q0(), q1()]),
         ];
 
-        let (output, stats) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, stats) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert!(
-            output.is_empty()
-        );
+        assert!(output.is_empty());
 
-        assert_eq!(
-            stats.applications,
-            1
-        );
+        assert_eq!(stats.applications, 1);
     }
 
     #[test]
     fn different_qubits_are_not_rewritten() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
             fixed(GateKind::H, &[q0()]),
@@ -2674,67 +2072,39 @@ mod tests {
             fixed(GateKind::H, &[q1()]),
         ];
 
-        let (output, stats) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, stats) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output,
-            input
-        );
+        assert_eq!(output, input);
 
-        assert_eq!(
-            stats.applications,
-            0
-        );
+        assert_eq!(stats.applications, 0);
     }
 
     #[test]
     fn two_qubit_operands_must_match_in_order() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
-            fixed(
-                GateKind::CX,
-                &[q0(), q1()],
-            ),
-            fixed(
-                GateKind::CX,
-                &[q1(), q0()],
-            ),
+            fixed(GateKind::CX, &[q0(), q1()]),
+            fixed(GateKind::CX, &[q1(), q0()]),
         ];
 
-        let (output, stats) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, stats) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output,
-            input
-        );
+        assert_eq!(output, input);
 
-        assert_eq!(
-            stats.applications,
-            0
-        );
+        assert_eq!(stats.applications, 0);
     }
 
     #[test]
     fn measurement_boundary_is_not_crossed() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
-        let measurement = Gate::new(
-            GateKind::Measure,
-            vec![q0()],
-            Vec::new(),
-            Some(0),
-            None,
-        )
-        .expect("measurement must be valid");
+        let measurement = Gate::new(GateKind::Measure, vec![q0()], Vec::new(), Some(0), None)
+            .expect("measurement must be valid");
 
         let input = vec![
             fixed(GateKind::H, &[q0()]),
@@ -2742,31 +2112,20 @@ mod tests {
             fixed(GateKind::H, &[q0()]),
         ];
 
-        let (output, stats) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, stats) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output.len(),
-            3
-        );
+        assert_eq!(output.len(), 3);
 
-        assert_eq!(
-            stats.applications,
-            0
-        );
+        assert_eq!(stats.applications, 0);
     }
 
     #[test]
     fn reset_boundary_is_not_crossed() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
-        let reset = fixed(
-            GateKind::Reset,
-            &[q0()],
-        );
+        let reset = fixed(GateKind::Reset, &[q0()]);
 
         let input = vec![
             fixed(GateKind::H, &[q0()]),
@@ -2774,35 +2133,21 @@ mod tests {
             fixed(GateKind::H, &[q0()]),
         ];
 
-        let (output, stats) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, stats) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output.len(),
-            3
-        );
+        assert_eq!(output.len(), 3);
 
-        assert_eq!(
-            stats.applications,
-            0
-        );
+        assert_eq!(stats.applications, 0);
     }
 
     #[test]
     fn barrier_boundary_is_not_crossed() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
-        let barrier = Gate::new(
-            GateKind::Barrier,
-            vec![q0()],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("barrier must be valid");
+        let barrier = Gate::new(GateKind::Barrier, vec![q0()], Vec::new(), None, None)
+            .expect("barrier must be valid");
 
         let input = vec![
             fixed(GateKind::H, &[q0()]),
@@ -2811,26 +2156,18 @@ mod tests {
             fixed(GateKind::H, &[q0()]),
         ];
 
-        let (output, stats) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, stats) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output.len(),
-            4
-        );
+        assert_eq!(output.len(), 4);
 
-        assert_eq!(
-            stats.applications,
-            0
-        );
+        assert_eq!(stats.applications, 0);
     }
 
     #[test]
     fn symbolic_parameter_is_not_guessed() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         // The exact enum variants beyond Constant are deliberately not
         // constructed here because the canonical parameter implementation owns
@@ -2839,33 +2176,20 @@ mod tests {
         // The important production contract is that a non-constant parameter
         // must never be converted to an invented floating-point value.
         let input = vec![
-            parameterized(
-                GateKind::RZ,
-                &[q0()],
-                0.5,
-            ),
-            parameterized(
-                GateKind::RZ,
-                &[q0()],
-                0.25,
-            ),
+            parameterized(GateKind::RZ, &[q0()], 0.5),
+            parameterized(GateKind::RZ, &[q0()], 0.25),
         ];
 
-        let (output, _) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("constant parameters should optimize");
+        let (output, _) = optimizer
+            .optimize_operations(&input)
+            .expect("constant parameters should optimize");
 
-        assert_eq!(
-            output.len(),
-            1
-        );
+        assert_eq!(output.len(), 1);
     }
 
     #[test]
     fn optimizer_is_idempotent_at_fixed_point() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
             fixed(GateKind::H, &[q0()]),
@@ -2873,26 +2197,20 @@ mod tests {
             fixed(GateKind::H, &[q0()]),
         ];
 
-        let (first, _) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("first optimization should succeed");
+        let (first, _) = optimizer
+            .optimize_operations(&input)
+            .expect("first optimization should succeed");
 
-        let (second, _) =
-            optimizer
-                .optimize_operations(&first)
-                .expect("second optimization should succeed");
+        let (second, _) = optimizer
+            .optimize_operations(&first)
+            .expect("second optimization should succeed");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn template_application_has_correct_delta() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
         let input = vec![
             fixed(GateKind::H, &[q0()]),
@@ -2909,34 +2227,20 @@ mod tests {
             .apply(matched, &input)
             .expect("application should succeed");
 
-        assert_eq!(
-            application.consumed,
-            3
-        );
+        assert_eq!(application.consumed, 3);
 
-        assert_eq!(
-            application.replacement.len(),
-            1
-        );
+        assert_eq!(application.replacement.len(), 1);
 
-        assert_eq!(
-            application.net_operation_delta(),
-            -2
-        );
+        assert_eq!(application.net_operation_delta(), -2);
     }
 
     #[test]
     fn registry_is_deterministic() {
-        let first =
-            TemplateRegistry::builtin();
+        let first = TemplateRegistry::builtin();
 
-        let second =
-            TemplateRegistry::builtin();
+        let second = TemplateRegistry::builtin();
 
-        assert_eq!(
-            first.templates(),
-            second.templates()
-        );
+        assert_eq!(first.templates(), second.templates());
     }
 
     #[test]
@@ -2946,63 +2250,39 @@ mod tests {
         // This prevents the optimizer from silently changing exact unitary
         // semantics merely because measurement probabilities happen to remain
         // unchanged.
-        let registry =
-            TemplateRegistry::builtin();
+        let registry = TemplateRegistry::builtin();
 
-        assert!(
-            !registry
-                .templates()
-                .iter()
-                .any(|template| {
-                    template.id()
-                        .as_str()
-                        == "h_y_h_to_y"
-                })
-        );
+        assert!(!registry
+            .templates()
+            .iter()
+            .any(|template| { template.id().as_str() == "h_y_h_to_y" }));
     }
 
     #[test]
     fn optimizer_handles_empty_circuit() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
-        let (output, stats) =
-            optimizer
-                .optimize_operations(&[])
-                .expect("empty circuit is valid");
+        let (output, stats) = optimizer
+            .optimize_operations(&[])
+            .expect("empty circuit is valid");
 
-        assert!(
-            output.is_empty()
-        );
+        assert!(output.is_empty());
 
-        assert_eq!(
-            stats.applications,
-            0
-        );
+        assert_eq!(stats.applications, 0);
     }
 
     #[test]
     fn optimizer_preserves_unrelated_gate() {
-        let optimizer =
-            TemplateOptimizer::new();
+        let optimizer = TemplateOptimizer::new();
 
-        let input = vec![
-            fixed(GateKind::X, &[q0()]),
-        ];
+        let input = vec![fixed(GateKind::X, &[q0()])];
 
-        let (output, stats) =
-            optimizer
-                .optimize_operations(&input)
-                .expect("optimization should succeed");
+        let (output, stats) = optimizer
+            .optimize_operations(&input)
+            .expect("optimization should succeed");
 
-        assert_eq!(
-            output,
-            input
-        );
+        assert_eq!(output, input);
 
-        assert_eq!(
-            stats.applications,
-            0
-        );
+        assert_eq!(stats.applications, 0);
     }
 }

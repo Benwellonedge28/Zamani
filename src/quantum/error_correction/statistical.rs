@@ -165,35 +165,22 @@ pub enum StatisticalError {
     },
 
     /// A sample contains more failures than observations.
-    InvalidSample {
-        failures: u64,
-        observations: u64,
-    },
+    InvalidSample { failures: u64, observations: u64 },
 
     /// Integer aggregation would overflow.
-    CounterOverflow {
-        counter: &'static str,
-    },
+    CounterOverflow { counter: &'static str },
 
     /// A floating-point calculation produced a non-finite result.
-    NonFiniteResult {
-        operation: NumericalOperation,
-    },
+    NonFiniteResult { operation: NumericalOperation },
 
     /// A confidence interval cannot be constructed from the supplied sample.
-    InsufficientSample {
-        required: u64,
-        observed: u64,
-    },
+    InsufficientSample { required: u64, observed: u64 },
 }
 
 impl fmt::Display for StatisticalError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidParameter {
-                parameter,
-                message,
-            } => write!(
+            Self::InvalidParameter { parameter, message } => write!(
                 formatter,
                 "invalid statistical parameter `{parameter}`: {message}"
             ),
@@ -208,10 +195,7 @@ impl fmt::Display for StatisticalError {
             ),
 
             Self::CounterOverflow { counter } => {
-                write!(
-                    formatter,
-                    "statistical counter overflow: {counter}"
-                )
+                write!(formatter, "statistical counter overflow: {counter}")
             }
 
             Self::NonFiniteResult { operation } => {
@@ -221,10 +205,7 @@ impl fmt::Display for StatisticalError {
                 )
             }
 
-            Self::InsufficientSample {
-                required,
-                observed,
-            } => write!(
+            Self::InsufficientSample { required, observed } => write!(
                 formatter,
                 "insufficient statistical sample: {observed} observed, \
                  {required} required"
@@ -238,12 +219,9 @@ impl std::error::Error for StatisticalError {}
 impl From<StatisticalError> for QecError {
     fn from(error: StatisticalError) -> Self {
         match error {
-            StatisticalError::InvalidParameter {
-                parameter,
-                message,
-            } => QecError::invalid_input(format!(
-                "invalid statistical parameter `{parameter}`: {message}"
-            )),
+            StatisticalError::InvalidParameter { parameter, message } => QecError::invalid_input(
+                format!("invalid statistical parameter `{parameter}`: {message}"),
+            ),
 
             StatisticalError::InvalidSample {
                 failures,
@@ -252,26 +230,19 @@ impl From<StatisticalError> for QecError {
                 "invalid statistical sample: {failures}/{observations}"
             )),
 
-            StatisticalError::CounterOverflow { counter } => {
-                QecError::numerical_failure(
-                    NumericalOperation::Accumulation,
-                    format!("statistical counter overflow: {counter}"),
-                )
-            }
+            StatisticalError::CounterOverflow { counter } => QecError::numerical_failure(
+                NumericalOperation::Accumulation,
+                format!("statistical counter overflow: {counter}"),
+            ),
 
-            StatisticalError::NonFiniteResult { operation } => {
-                QecError::numerical_failure(
-                    operation,
-                    "statistical calculation produced a non-finite result",
-                )
-            }
+            StatisticalError::NonFiniteResult { operation } => QecError::numerical_failure(
+                operation,
+                "statistical calculation produced a non-finite result",
+            ),
 
-            StatisticalError::InsufficientSample {
-                required,
-                observed,
-            } => QecError::invalid_input(format!(
-                "insufficient statistical sample: {observed}/{required}"
-            )),
+            StatisticalError::InsufficientSample { required, observed } => QecError::invalid_input(
+                format!("insufficient statistical sample: {observed}/{required}"),
+            ),
         }
     }
 }
@@ -315,10 +286,7 @@ impl BinomialSample {
     }
 
     /// Creates a sample from successes and failures.
-    pub fn from_counts(
-        successes: u64,
-        failures: u64,
-    ) -> StatisticalResult<Self> {
+    pub fn from_counts(successes: u64, failures: u64) -> StatisticalResult<Self> {
         let sample = Self {
             successes,
             failures,
@@ -329,10 +297,7 @@ impl BinomialSample {
     }
 
     /// Creates a sample where `failures` is the measured event.
-    pub fn from_failures(
-        failures: u64,
-        observations: u64,
-    ) -> StatisticalResult<Self> {
+    pub fn from_failures(failures: u64, observations: u64) -> StatisticalResult<Self> {
         if failures > observations {
             return Err(StatisticalError::InvalidSample {
                 failures,
@@ -340,10 +305,7 @@ impl BinomialSample {
             });
         }
 
-        Self::from_counts(
-            observations - failures,
-            failures,
-        )
+        Self::from_counts(observations - failures, failures)
     }
 
     /// Returns the total number of observations.
@@ -373,39 +335,29 @@ impl BinomialSample {
 
         let rate = self.failures as f64 / observations as f64;
 
-        ensure_finite(
-            rate,
-            NumericalOperation::StatisticalEstimate,
-        )
+        ensure_finite(rate, NumericalOperation::StatisticalEstimate)
     }
 
     /// Adds another sample without permitting integer overflow.
-    pub fn checked_add(
-        &mut self,
-        other: Self,
-    ) -> StatisticalResult<()> {
-        self.successes = self
-            .successes
-            .checked_add(other.successes)
-            .ok_or(StatisticalError::CounterOverflow {
+    pub fn checked_add(&mut self, other: Self) -> StatisticalResult<()> {
+        self.successes = self.successes.checked_add(other.successes).ok_or(
+            StatisticalError::CounterOverflow {
                 counter: "successes",
-            })?;
+            },
+        )?;
 
-        self.failures = self
-            .failures
-            .checked_add(other.failures)
-            .ok_or(StatisticalError::CounterOverflow {
-                counter: "failures",
-            })?;
+        self.failures =
+            self.failures
+                .checked_add(other.failures)
+                .ok_or(StatisticalError::CounterOverflow {
+                    counter: "failures",
+                })?;
 
         Ok(())
     }
 
     /// Returns a merged sample without mutating either input.
-    pub fn merged(
-        self,
-        other: Self,
-    ) -> StatisticalResult<Self> {
+    pub fn merged(self, other: Self) -> StatisticalResult<Self> {
         let mut merged = self;
         merged.checked_add(other)?;
         Ok(merged)
@@ -478,25 +430,16 @@ pub enum StoppingCondition {
     Continue,
 
     /// Required minimum observations have not yet been reached.
-    MinimumSamplesRequired {
-        required: u64,
-        observed: u64,
-    },
+    MinimumSamplesRequired { required: u64, observed: u64 },
 
     /// Target confidence width has been reached.
-    ConfidenceWidthReached {
-        width: f64,
-    },
+    ConfidenceWidthReached { width: f64 },
 
     /// Target number of failures has been reached.
-    FailureTargetReached {
-        failures: u64,
-    },
+    FailureTargetReached { failures: u64 },
 
     /// The requested number of observations has been completed.
-    RequestedSamplesReached {
-        observations: u64,
-    },
+    RequestedSamplesReached { observations: u64 },
 }
 
 /// Configuration for statistical estimation.
@@ -580,58 +523,52 @@ impl StatisticalAccumulator {
 
     /// Records one successful observation.
     pub fn record_success(&mut self) -> StatisticalResult<()> {
-        self.sample.successes = self
-            .sample
-            .successes
-            .checked_add(1)
-            .ok_or(StatisticalError::CounterOverflow {
-                counter: "successes",
-            })?;
+        self.sample.successes =
+            self.sample
+                .successes
+                .checked_add(1)
+                .ok_or(StatisticalError::CounterOverflow {
+                    counter: "successes",
+                })?;
 
         Ok(())
     }
 
     /// Records one failed observation.
     pub fn record_failure(&mut self) -> StatisticalResult<()> {
-        self.sample.failures = self
-            .sample
-            .failures
-            .checked_add(1)
-            .ok_or(StatisticalError::CounterOverflow {
-                counter: "failures",
-            })?;
+        self.sample.failures =
+            self.sample
+                .failures
+                .checked_add(1)
+                .ok_or(StatisticalError::CounterOverflow {
+                    counter: "failures",
+                })?;
 
         Ok(())
     }
 
     /// Records a batch of successful observations.
-    pub fn record_successes(
-        &mut self,
-        count: u64,
-    ) -> StatisticalResult<()> {
-        self.sample.successes = self
-            .sample
-            .successes
-            .checked_add(count)
-            .ok_or(StatisticalError::CounterOverflow {
-                counter: "successes",
-            })?;
+    pub fn record_successes(&mut self, count: u64) -> StatisticalResult<()> {
+        self.sample.successes =
+            self.sample
+                .successes
+                .checked_add(count)
+                .ok_or(StatisticalError::CounterOverflow {
+                    counter: "successes",
+                })?;
 
         Ok(())
     }
 
     /// Records a batch of failed observations.
-    pub fn record_failures(
-        &mut self,
-        count: u64,
-    ) -> StatisticalResult<()> {
-        self.sample.failures = self
-            .sample
-            .failures
-            .checked_add(count)
-            .ok_or(StatisticalError::CounterOverflow {
-                counter: "failures",
-            })?;
+    pub fn record_failures(&mut self, count: u64) -> StatisticalResult<()> {
+        self.sample.failures =
+            self.sample
+                .failures
+                .checked_add(count)
+                .ok_or(StatisticalError::CounterOverflow {
+                    counter: "failures",
+                })?;
 
         Ok(())
     }
@@ -665,27 +602,21 @@ impl StatisticalAccumulator {
         let observations = self.sample.observations();
 
         if observations >= requested_samples {
-            return Ok(StoppingCondition::RequestedSamplesReached {
-                observations,
-            });
+            return Ok(StoppingCondition::RequestedSamplesReached { observations });
         }
 
         if observations < config.minimum_samples {
-            return Ok(
-                StoppingCondition::MinimumSamplesRequired {
-                    required: config.minimum_samples,
-                    observed: observations,
-                },
-            );
+            return Ok(StoppingCondition::MinimumSamplesRequired {
+                required: config.minimum_samples,
+                observed: observations,
+            });
         }
 
         if let Some(target) = config.target_failures {
             if self.sample.failures >= target {
-                return Ok(
-                    StoppingCondition::FailureTargetReached {
-                        failures: self.sample.failures,
-                    },
-                );
+                return Ok(StoppingCondition::FailureTargetReached {
+                    failures: self.sample.failures,
+                });
             }
         }
 
@@ -693,11 +624,9 @@ impl StatisticalAccumulator {
             let interval = self.confidence_interval(config)?;
 
             if interval.width() <= target_width {
-                return Ok(
-                    StoppingCondition::ConfidenceWidthReached {
-                        width: interval.width(),
-                    },
-                );
+                return Ok(StoppingCondition::ConfidenceWidthReached {
+                    width: interval.width(),
+                });
             }
         }
 
@@ -739,11 +668,9 @@ impl StatisticalReport {
         Ok(Self {
             sample,
             interval,
-            minimum_samples_reached:
-                observations >= config.minimum_samples,
+            minimum_samples_reached: observations >= config.minimum_samples,
             requested_samples_reached: false,
-            statistically_meaningful:
-                observations >= config.minimum_samples,
+            statistically_meaningful: observations >= config.minimum_samples,
         })
     }
 }
@@ -757,25 +684,14 @@ pub fn estimate(
     sample.validate()?;
 
     match config.method {
-        ConfidenceIntervalMethod::Wilson => {
-            wilson_interval(
-                sample,
-                config.confidence_level,
-            )
-        }
+        ConfidenceIntervalMethod::Wilson => wilson_interval(sample, config.confidence_level),
 
         ConfidenceIntervalMethod::ClopperPearson => {
-            clopper_pearson_interval(
-                sample,
-                config.confidence_level,
-            )
+            clopper_pearson_interval(sample, config.confidence_level)
         }
 
         ConfidenceIntervalMethod::NormalApproximation => {
-            normal_interval(
-                sample,
-                config.confidence_level,
-            )
+            normal_interval(sample, config.confidence_level)
         }
     }
 }
@@ -804,25 +720,18 @@ pub fn wilson_interval(
 
     let estimate = failures / observations;
 
-    let z = standard_normal_quantile(
-        0.5 + confidence_level / 2.0,
-    )?;
+    let z = standard_normal_quantile(0.5 + confidence_level / 2.0)?;
 
     let z2 = z * z;
 
-    let denominator =
-        1.0 + z2 / observations;
+    let denominator = 1.0 + z2 / observations;
 
-    let centre =
-        (estimate + z2 / (2.0 * observations))
-            / denominator;
+    let centre = (estimate + z2 / (2.0 * observations)) / denominator;
 
     let variance =
-        estimate * (1.0 - estimate) / observations
-            + z2 / (4.0 * observations * observations);
+        estimate * (1.0 - estimate) / observations + z2 / (4.0 * observations * observations);
 
-    let margin =
-        z * variance.sqrt() / denominator;
+    let margin = z * variance.sqrt() / denominator;
 
     let lower = clamp_probability(centre - margin);
     let upper = clamp_probability(centre + margin);
@@ -862,12 +771,9 @@ pub fn normal_interval(
     let observations = n as f64;
     let estimate = sample.failures as f64 / observations;
 
-    let z = standard_normal_quantile(
-        0.5 + confidence_level / 2.0,
-    )?;
+    let z = standard_normal_quantile(0.5 + confidence_level / 2.0)?;
 
-    let standard_error =
-        (estimate * (1.0 - estimate) / observations).sqrt();
+    let standard_error = (estimate * (1.0 - estimate) / observations).sqrt();
 
     let margin = z * standard_error;
 
@@ -942,9 +848,7 @@ pub fn clopper_pearson_interval(
 }
 
 /// Returns the binomial standard error.
-pub fn standard_error(
-    sample: BinomialSample,
-) -> StatisticalResult<f64> {
+pub fn standard_error(sample: BinomialSample) -> StatisticalResult<f64> {
     let n = sample.observations();
 
     if n == 0 {
@@ -963,18 +867,14 @@ pub fn standard_error(
 }
 
 /// Validates a confidence level.
-pub fn validate_confidence_level(
-    confidence_level: f64,
-) -> StatisticalResult<()> {
+pub fn validate_confidence_level(confidence_level: f64) -> StatisticalResult<()> {
     if !confidence_level.is_finite()
         || confidence_level <= MIN_CONFIDENCE_LEVEL
         || confidence_level >= MAX_CONFIDENCE_LEVEL
     {
         return Err(StatisticalError::InvalidParameter {
             parameter: "confidence_level",
-            message:
-                "must be finite and strictly between 0.5 and 1.0"
-                    .to_owned(),
+            message: "must be finite and strictly between 0.5 and 1.0".to_owned(),
         });
     }
 
@@ -987,9 +887,7 @@ fn clamp_probability(value: f64) -> f64 {
 }
 
 /// Validates a calculated confidence interval.
-fn validate_interval(
-    interval: ConfidenceInterval,
-) -> StatisticalResult<ConfidenceInterval> {
+fn validate_interval(interval: ConfidenceInterval) -> StatisticalResult<ConfidenceInterval> {
     if !interval.is_valid() {
         return Err(StatisticalError::NonFiniteResult {
             operation: NumericalOperation::StatisticalEstimate,
@@ -1000,16 +898,11 @@ fn validate_interval(
 }
 
 /// Ensures a floating-point result is finite.
-fn ensure_finite(
-    value: f64,
-    operation: NumericalOperation,
-) -> StatisticalResult<f64> {
+fn ensure_finite(value: f64, operation: NumericalOperation) -> StatisticalResult<f64> {
     if value.is_finite() {
         Ok(value)
     } else {
-        Err(StatisticalError::NonFiniteResult {
-            operation,
-        })
+        Err(StatisticalError::NonFiniteResult { operation })
     }
 }
 
@@ -1017,17 +910,11 @@ fn ensure_finite(
 ///
 /// Uses the Acklam rational approximation. Accuracy is sufficient for
 /// confidence intervals while avoiding an external statistics dependency.
-fn standard_normal_quantile(
-    probability: f64,
-) -> StatisticalResult<f64> {
-    if !probability.is_finite()
-        || probability <= 0.0
-        || probability >= 1.0
-    {
+fn standard_normal_quantile(probability: f64) -> StatisticalResult<f64> {
+    if !probability.is_finite() || probability <= 0.0 || probability >= 1.0 {
         return Err(StatisticalError::InvalidParameter {
             parameter: "probability",
-            message: "must be finite and strictly between zero and one"
-                .to_owned(),
+            message: "must be finite and strictly between zero and one".to_owned(),
         });
     }
 
@@ -1072,56 +959,28 @@ fn standard_normal_quantile(
     if probability < LOW {
         let q = (-2.0 * probability.ln()).sqrt();
 
-        result =
-            (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q
-                + C[4])
-                * q
-                + C[5])
-                /
-            ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q
-                + 1.0);
+        result = (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     } else if probability <= HIGH {
         let q = probability - 0.5;
         let r = q * q;
 
-        result =
-            (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r
-                + A[4])
-                * r
-                + A[5])
-                * q
-                /
-            (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r
-                + B[4])
-                * r
-                + 1.0);
+        result = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
+            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0);
     } else {
         let q = (-2.0 * (1.0 - probability).ln()).sqrt();
 
-        result =
-            -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q
-                + C[4])
-                * q
-                + C[5])
-                /
-            ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q
-                + 1.0);
+        result = -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     }
 
-    ensure_finite(
-        result,
-        NumericalOperation::StatisticalEstimate,
-    )
+    ensure_finite(result, NumericalOperation::StatisticalEstimate)
 }
 
 /// Regularized incomplete beta function.
 ///
 /// Continued-fraction implementation based on the standard Lentz method.
-fn regularized_beta(
-    x: f64,
-    a: f64,
-    b: f64,
-) -> StatisticalResult<f64> {
+fn regularized_beta(x: f64, a: f64, b: f64) -> StatisticalResult<f64> {
     if !x.is_finite()
         || !a.is_finite()
         || !b.is_finite()
@@ -1144,28 +1003,15 @@ fn regularized_beta(
         return Ok(1.0);
     }
 
-    let log_beta =
-        ln_gamma(a)
-            + ln_gamma(b)
-            - ln_gamma(a + b);
+    let log_beta = ln_gamma(a) + ln_gamma(b) - ln_gamma(a + b);
 
-    let front = (a * x.ln()
-        + b * (1.0 - x).ln()
-        - log_beta)
-        .exp()
-        / a;
+    let front = (a * x.ln() + b * (1.0 - x).ln() - log_beta).exp() / a;
 
     let result = if x < (a + 1.0) / (a + b + 2.0) {
         front * beta_continued_fraction(x, a, b)?
     } else {
-        1.0
-            - ((b
-                * (1.0 - x).ln()
-                + a * x.ln()
-                - log_beta)
-                .exp()
-                / b)
-                * beta_continued_fraction(1.0 - x, b, a)?
+        1.0 - ((b * (1.0 - x).ln() + a * x.ln() - log_beta).exp() / b)
+            * beta_continued_fraction(1.0 - x, b, a)?
     };
 
     ensure_finite(
@@ -1177,20 +1023,11 @@ fn regularized_beta(
 /// Inverse regularized beta by monotonic binary search.
 ///
 /// This is intentionally deterministic.
-fn beta_inverse(
-    target: f64,
-    a: f64,
-    b: f64,
-) -> StatisticalResult<f64> {
-    if !target.is_finite()
-        || target <= 0.0
-        || target >= 1.0
-    {
+fn beta_inverse(target: f64, a: f64, b: f64) -> StatisticalResult<f64> {
+    if !target.is_finite() || target <= 0.0 || target >= 1.0 {
         return Err(StatisticalError::InvalidParameter {
             parameter: "beta_probability",
-            message:
-                "must be finite and strictly between zero and one"
-                    .to_owned(),
+            message: "must be finite and strictly between zero and one".to_owned(),
         });
     }
 
@@ -1214,11 +1051,7 @@ fn beta_inverse(
 }
 
 /// Continued fraction for the incomplete beta function.
-fn beta_continued_fraction(
-    x: f64,
-    a: f64,
-    b: f64,
-) -> StatisticalResult<f64> {
+fn beta_continued_fraction(x: f64, a: f64, b: f64) -> StatisticalResult<f64> {
     const MAX_ITERATIONS: usize = 200;
     const EPSILON: f64 = 3.0e-14;
     const MIN_VALUE: f64 = 1.0e-300;
@@ -1242,9 +1075,7 @@ fn beta_continued_fraction(
         let m = iteration as f64;
         let m2 = 2.0 * m;
 
-        let aa =
-            m * (b - m) * x
-                / ((qam + m2) * (a + m2));
+        let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
 
         d = 1.0 + aa * d;
 
@@ -1261,9 +1092,7 @@ fn beta_continued_fraction(
         d = 1.0 / d;
         h *= d * c;
 
-        let aa =
-            -(a + m) * (qab + m) * x
-                / ((a + m2) * (qap + m2));
+        let aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
 
         d = 1.0 + aa * d;
 
@@ -1283,17 +1112,11 @@ fn beta_continued_fraction(
         h *= delta;
 
         if (delta - 1.0).abs() < EPSILON {
-            return ensure_finite(
-                h,
-                NumericalOperation::StatisticalEstimate,
-            );
+            return ensure_finite(h, NumericalOperation::StatisticalEstimate);
         }
     }
 
-    ensure_finite(
-        h,
-        NumericalOperation::StatisticalEstimate,
-    )
+    ensure_finite(h, NumericalOperation::StatisticalEstimate)
 }
 
 /// Natural logarithm of the gamma function.
@@ -1322,18 +1145,13 @@ fn ln_gamma(value: f64) -> f64 {
 
     let mut x = COEFFICIENTS[0];
 
-    for (index, coefficient) in
-        COEFFICIENTS.iter().enumerate().skip(1)
-    {
+    for (index, coefficient) in COEFFICIENTS.iter().enumerate().skip(1) {
         x += coefficient / (adjusted + index as f64);
     }
 
     let t = adjusted + 7.5;
 
-    0.5 * (2.0 * core::f64::consts::PI).ln()
-        + (adjusted + 0.5) * t.ln()
-        - t
-        + x.ln()
+    0.5 * (2.0 * core::f64::consts::PI).ln() + (adjusted + 0.5) * t.ln() - t + x.ln()
 }
 
 #[cfg(test)]
@@ -1349,9 +1167,7 @@ mod tests {
 
     #[test]
     fn sample_rate_is_correct() {
-        let sample =
-            BinomialSample::from_failures(10, 100)
-                .expect("valid sample");
+        let sample = BinomialSample::from_failures(10, 100).expect("valid sample");
 
         let rate = sample.rate().expect("non-empty sample");
 
@@ -1360,13 +1176,9 @@ mod tests {
 
     #[test]
     fn wilson_interval_contains_estimate() {
-        let sample =
-            BinomialSample::from_failures(10, 100)
-                .expect("valid sample");
+        let sample = BinomialSample::from_failures(10, 100).expect("valid sample");
 
-        let interval =
-            wilson_interval(sample, 0.95)
-                .expect("valid interval");
+        let interval = wilson_interval(sample, 0.95).expect("valid interval");
 
         assert!(interval.lower <= interval.estimate);
         assert!(interval.estimate <= interval.upper);
@@ -1375,13 +1187,9 @@ mod tests {
 
     #[test]
     fn zero_failures_have_zero_lower_bound() {
-        let sample =
-            BinomialSample::from_failures(0, 100)
-                .expect("valid sample");
+        let sample = BinomialSample::from_failures(0, 100).expect("valid sample");
 
-        let interval =
-            wilson_interval(sample, 0.95)
-                .expect("valid interval");
+        let interval = wilson_interval(sample, 0.95).expect("valid interval");
 
         assert_eq!(interval.lower, 0.0);
         assert!(interval.upper > 0.0);
@@ -1389,13 +1197,9 @@ mod tests {
 
     #[test]
     fn all_failures_have_one_upper_bound() {
-        let sample =
-            BinomialSample::from_failures(100, 100)
-                .expect("valid sample");
+        let sample = BinomialSample::from_failures(100, 100).expect("valid sample");
 
-        let interval =
-            wilson_interval(sample, 0.95)
-                .expect("valid interval");
+        let interval = wilson_interval(sample, 0.95).expect("valid interval");
 
         assert!(interval.lower < 1.0);
         assert_eq!(interval.upper, 1.0);
@@ -1403,13 +1207,9 @@ mod tests {
 
     #[test]
     fn exact_interval_handles_zero_failures() {
-        let sample =
-            BinomialSample::from_failures(0, 100)
-                .expect("valid sample");
+        let sample = BinomialSample::from_failures(0, 100).expect("valid sample");
 
-        let interval =
-            clopper_pearson_interval(sample, 0.95)
-                .expect("valid interval");
+        let interval = clopper_pearson_interval(sample, 0.95).expect("valid interval");
 
         assert_eq!(interval.lower, 0.0);
         assert!(interval.upper > 0.0);
@@ -1417,13 +1217,9 @@ mod tests {
 
     #[test]
     fn exact_interval_handles_all_failures() {
-        let sample =
-            BinomialSample::from_failures(100, 100)
-                .expect("valid sample");
+        let sample = BinomialSample::from_failures(100, 100).expect("valid sample");
 
-        let interval =
-            clopper_pearson_interval(sample, 0.95)
-                .expect("valid interval");
+        let interval = clopper_pearson_interval(sample, 0.95).expect("valid interval");
 
         assert!(interval.lower < 1.0);
         assert_eq!(interval.upper, 1.0);
@@ -1449,8 +1245,7 @@ mod tests {
 
     #[test]
     fn stopping_respects_minimum_samples() {
-        let mut accumulator =
-            StatisticalAccumulator::new();
+        let mut accumulator = StatisticalAccumulator::new();
 
         for _ in 0..10 {
             accumulator.record_failure().expect("counter");
@@ -1461,10 +1256,9 @@ mod tests {
             ..StatisticalConfig::default()
         };
 
-        let condition =
-            accumulator
-                .stopping_condition(1_000, config)
-                .expect("valid condition");
+        let condition = accumulator
+            .stopping_condition(1_000, config)
+            .expect("valid condition");
 
         assert_eq!(
             condition,
@@ -1477,27 +1271,19 @@ mod tests {
 
     #[test]
     fn confidence_level_validation_rejects_one() {
-        assert!(
-            validate_confidence_level(1.0).is_err()
-        );
+        assert!(validate_confidence_level(1.0).is_err());
     }
 
     #[test]
     fn confidence_level_validation_accepts_ninety_five_percent() {
-        assert!(
-            validate_confidence_level(0.95).is_ok()
-        );
+        assert!(validate_confidence_level(0.95).is_ok());
     }
 
     #[test]
     fn normal_interval_is_bounded() {
-        let sample =
-            BinomialSample::from_failures(25, 100)
-                .expect("valid sample");
+        let sample = BinomialSample::from_failures(25, 100).expect("valid sample");
 
-        let interval =
-            normal_interval(sample, 0.95)
-                .expect("valid interval");
+        let interval = normal_interval(sample, 0.95).expect("valid interval");
 
         assert!(interval.lower >= 0.0);
         assert!(interval.upper <= 1.0);
@@ -1505,17 +1291,11 @@ mod tests {
 
     #[test]
     fn sample_merge_is_checked() {
-        let first =
-            BinomialSample::from_counts(20, 5)
-                .expect("valid sample");
+        let first = BinomialSample::from_counts(20, 5).expect("valid sample");
 
-        let second =
-            BinomialSample::from_counts(30, 10)
-                .expect("valid sample");
+        let second = BinomialSample::from_counts(30, 10).expect("valid sample");
 
-        let merged =
-            first.merged(second)
-                .expect("merge succeeds");
+        let merged = first.merged(second).expect("merge succeeds");
 
         assert_eq!(merged.successes, 50);
         assert_eq!(merged.failures, 15);
@@ -1524,15 +1304,11 @@ mod tests {
 
     #[test]
     fn statistical_report_marks_minimum_sample() {
-        let sample =
-            BinomialSample::from_failures(10, 100)
-                .expect("valid sample");
+        let sample = BinomialSample::from_failures(10, 100).expect("valid sample");
 
         let config = StatisticalConfig::default();
 
-        let report =
-            StatisticalReport::from_sample(sample, config)
-                .expect("valid report");
+        let report = StatisticalReport::from_sample(sample, config).expect("valid report");
 
         assert!(report.minimum_samples_reached);
         assert!(report.statistically_meaningful);

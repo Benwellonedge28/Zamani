@@ -1,4 +1,3 @@
-
 //! Zamani Quantum Optimization — Isometry Synthesis
 //!
 //! Production-grade mathematical synthesis planning for arbitrary finite
@@ -520,11 +519,7 @@ pub struct ComplexMatrix {
 
 impl ComplexMatrix {
     /// Creates a matrix after checked dimension validation.
-    pub fn new(
-        rows: usize,
-        columns: usize,
-        data: Vec<Complex64>,
-    ) -> IsometryResult<Self> {
+    pub fn new(rows: usize, columns: usize, data: Vec<Complex64>) -> IsometryResult<Self> {
         let expected = checked_matrix_elements(rows, columns)?;
 
         if data.len() != expected {
@@ -593,12 +588,7 @@ impl ComplexMatrix {
     }
 
     /// Sets one element.
-    pub fn set(
-        &mut self,
-        row: usize,
-        column: usize,
-        value: Complex64,
-    ) -> IsometryResult<()> {
+    pub fn set(&mut self, row: usize, column: usize, value: Complex64) -> IsometryResult<()> {
         if row >= self.rows || column >= self.columns {
             return Err(IsometrySynthesisError::MatrixIndexOutOfRange {
                 row,
@@ -643,11 +633,7 @@ impl ComplexMatrix {
 
         for row in 0..self.rows {
             for column in 0..self.columns {
-                result.set(
-                    column,
-                    row,
-                    self.get(row, column).conjugate(),
-                )?;
+                result.set(column, row, self.get(row, column).conjugate())?;
             }
         }
 
@@ -672,10 +658,7 @@ impl ComplexMatrix {
                 let mut value = Complex64::ZERO;
 
                 for inner in 0..self.columns {
-                    value = value.add(
-                        self.get(row, inner)
-                            .mul(rhs.get(inner, column)),
-                    );
+                    value = value.add(self.get(row, inner).mul(rhs.get(inner, column)));
                 }
 
                 result.set(row, column, value)?;
@@ -762,9 +745,7 @@ pub enum IsometrySynthesisError {
     NonFiniteValue,
 
     /// Numerical tolerance is invalid.
-    InvalidTolerance {
-        tolerance: f64,
-    },
+    InvalidTolerance { tolerance: f64 },
 
     /// The columns are not normalized.
     NonNormalizedColumn {
@@ -789,9 +770,7 @@ pub enum IsometrySynthesisError {
     },
 
     /// Arithmetic overflow occurred while estimating resources.
-    ArithmeticOverflow {
-        operation: &'static str,
-    },
+    ArithmeticOverflow { operation: &'static str },
 
     /// Numerical factorization became unstable beyond the configured
     /// tolerance.
@@ -802,15 +781,10 @@ pub enum IsometrySynthesisError {
     },
 
     /// Completion verification failed.
-    VerificationFailed {
-        residual: f64,
-        tolerance: f64,
-    },
+    VerificationFailed { residual: f64, tolerance: f64 },
 
     /// The generated completion could not be constructed.
-    CompletionFailure {
-        operation: &'static str,
-    },
+    CompletionFailure { operation: &'static str },
 }
 
 impl fmt::Display for IsometrySynthesisError {
@@ -825,10 +799,7 @@ impl fmt::Display for IsometrySynthesisError {
                  output {output_qubits}; input must not exceed output"
             ),
 
-            Self::DimensionOverflow {
-                qubits,
-                dimension,
-            } => write!(
+            Self::DimensionOverflow { qubits, dimension } => write!(
                 f,
                 "2^{qubits} overflowed usize while calculating {dimension}"
             ),
@@ -860,14 +831,9 @@ impl fmt::Display for IsometrySynthesisError {
                 column,
                 rows,
                 columns,
-            } => write!(
-                f,
-                "matrix index ({row}, {column}) outside {rows}x{columns}"
-            ),
+            } => write!(f, "matrix index ({row}, {column}) outside {rows}x{columns}"),
 
-            Self::NonFiniteValue => {
-                f.write_str("isometry contains NaN or infinite values")
-            }
+            Self::NonFiniteValue => f.write_str("isometry contains NaN or infinite values"),
 
             Self::InvalidTolerance { tolerance } => {
                 write!(f, "invalid numerical tolerance {tolerance}")
@@ -963,14 +929,9 @@ impl Default for IsometryNumericalPolicy {
 
 impl IsometryNumericalPolicy {
     /// Creates a numerical policy.
-    pub fn new(
-        tolerance: f64,
-        verify_completion: bool,
-    ) -> IsometryResult<Self> {
+    pub fn new(tolerance: f64, verify_completion: bool) -> IsometryResult<Self> {
         if !tolerance.is_finite() || tolerance < 0.0 {
-            return Err(IsometrySynthesisError::InvalidTolerance {
-                tolerance,
-            });
+            return Err(IsometrySynthesisError::InvalidTolerance { tolerance });
         }
 
         Ok(Self {
@@ -1024,10 +985,7 @@ impl IsometrySynthesisBudget {
     }
 
     /// Checks an element allocation.
-    fn check_elements(
-        &self,
-        requested: usize,
-    ) -> IsometryResult<()> {
+    fn check_elements(&self, requested: usize) -> IsometryResult<()> {
         if let Some(maximum) = self.max_matrix_elements {
             if requested > maximum {
                 return Err(IsometrySynthesisError::BudgetExceeded {
@@ -1042,10 +1000,7 @@ impl IsometrySynthesisBudget {
     }
 
     /// Checks a transformation count.
-    fn check_transformations(
-        &self,
-        requested: usize,
-    ) -> IsometryResult<()> {
+    fn check_transformations(&self, requested: usize) -> IsometryResult<()> {
         if let Some(maximum) = self.max_two_level_transformations {
             if requested > maximum {
                 return Err(IsometrySynthesisError::BudgetExceeded {
@@ -1060,10 +1015,7 @@ impl IsometrySynthesisBudget {
     }
 
     /// Checks elimination work.
-    fn check_eliminations(
-        &self,
-        requested: usize,
-    ) -> IsometryResult<()> {
+    fn check_eliminations(&self, requested: usize) -> IsometryResult<()> {
         if let Some(maximum) = self.max_elimination_steps {
             if requested > maximum {
                 return Err(IsometrySynthesisError::BudgetExceeded {
@@ -1176,23 +1128,18 @@ impl Isometry {
             let mut norm_squared = 0.0;
 
             for row in 0..self.matrix.rows() {
-                norm_squared += self
-                    .matrix
-                    .get(row, first)
-                    .norm_squared();
+                norm_squared += self.matrix.get(row, first).norm_squared();
             }
 
             let error = (norm_squared - 1.0).abs();
             max_diagonal_error = max_diagonal_error.max(error);
 
             if error > policy.tolerance {
-                return Err(
-                    IsometrySynthesisError::NonNormalizedColumn {
-                        column: first,
-                        norm_squared,
-                        tolerance: policy.tolerance,
-                    },
-                );
+                return Err(IsometrySynthesisError::NonNormalizedColumn {
+                    column: first,
+                    norm_squared,
+                    tolerance: policy.tolerance,
+                });
             }
 
             for second in (first + 1)..columns {
@@ -1208,18 +1155,15 @@ impl Isometry {
                 }
 
                 let magnitude = overlap.norm();
-                max_off_diagonal_error =
-                    max_off_diagonal_error.max(magnitude);
+                max_off_diagonal_error = max_off_diagonal_error.max(magnitude);
 
                 if magnitude > policy.tolerance {
-                    return Err(
-                        IsometrySynthesisError::NonOrthogonalColumns {
-                            first,
-                            second,
-                            overlap: magnitude,
-                            tolerance: policy.tolerance,
-                        },
-                    );
+                    return Err(IsometrySynthesisError::NonOrthogonalColumns {
+                        first,
+                        second,
+                        overlap: magnitude,
+                        tolerance: policy.tolerance,
+                    });
                 }
             }
         }
@@ -1332,7 +1276,10 @@ impl TwoLevelUnitary {
         let first_norm = self.a.norm_squared() + self.c.norm_squared();
         let second_norm = self.b.norm_squared() + self.d.norm_squared();
 
-        let overlap = self.a.conjugate().mul(self.b)
+        let overlap = self
+            .a
+            .conjugate()
+            .mul(self.b)
             .add(self.c.conjugate().mul(self.d));
 
         let tolerance = 1.0e-10;
@@ -1510,18 +1457,10 @@ pub fn synthesize_isometry(
 
     budget.check_elements(elements)?;
 
-    let completion = complete_to_unitary(
-        &isometry,
-        policy,
-        budget,
-    )?;
+    let completion = complete_to_unitary(&isometry, policy, budget)?;
 
     let (transformations, global_phase, residual, elimination_steps) =
-        factor_unitary(
-            completion.unitary(),
-            policy,
-            budget,
-        )?;
+        factor_unitary(completion.unitary(), policy, budget)?;
 
     Ok(IsometrySynthesisPlan {
         isometry,
@@ -1558,10 +1497,7 @@ pub fn isometry_dimensions(
 // Dimension helpers
 // =============================================================================
 
-fn validate_qubit_counts(
-    input_qubits: usize,
-    output_qubits: usize,
-) -> IsometryResult<()> {
+fn validate_qubit_counts(input_qubits: usize, output_qubits: usize) -> IsometryResult<()> {
     if input_qubits > output_qubits {
         return Err(IsometrySynthesisError::InvalidQubitCounts {
             input_qubits,
@@ -1572,36 +1508,24 @@ fn validate_qubit_counts(
     Ok(())
 }
 
-fn qubit_dimension(
-    qubits: usize,
-    dimension: &'static str,
-) -> IsometryResult<usize> {
+fn qubit_dimension(qubits: usize, dimension: &'static str) -> IsometryResult<usize> {
     if qubits >= usize::BITS as usize {
-        return Err(IsometrySynthesisError::DimensionOverflow {
-            qubits,
-            dimension,
-        });
+        return Err(IsometrySynthesisError::DimensionOverflow { qubits, dimension });
     }
 
     Ok(1usize << qubits)
 }
 
-fn checked_matrix_elements(
-    rows: usize,
-    columns: usize,
-) -> IsometryResult<usize> {
-    rows.checked_mul(columns).ok_or(
-        IsometrySynthesisError::ArithmeticOverflow {
+fn checked_matrix_elements(rows: usize, columns: usize) -> IsometryResult<usize> {
+    rows.checked_mul(columns)
+        .ok_or(IsometrySynthesisError::ArithmeticOverflow {
             operation: "matrix element count",
-        },
-    )
+        })
 }
 
 fn validate_tolerance(tolerance: f64) -> IsometryResult<()> {
     if !tolerance.is_finite() || tolerance < 0.0 {
-        return Err(IsometrySynthesisError::InvalidTolerance {
-            tolerance,
-        });
+        return Err(IsometrySynthesisError::InvalidTolerance { tolerance });
     }
 
     Ok(())
@@ -1633,19 +1557,12 @@ fn complete_to_unitary(
     let elements = checked_matrix_elements(dimension, dimension)?;
     budget.check_elements(elements)?;
 
-    let mut unitary = ComplexMatrix::zeros(
-        dimension,
-        dimension,
-    )?;
+    let mut unitary = ComplexMatrix::zeros(dimension, dimension)?;
 
     // Preserve the supplied isometry columns exactly.
     for column in 0..columns {
         for row in 0..dimension {
-            unitary.set(
-                row,
-                column,
-                isometry.matrix().get(row, column),
-            )?;
+            unitary.set(row, column, isometry.matrix().get(row, column))?;
         }
     }
 
@@ -1677,11 +1594,8 @@ fn complete_to_unitary(
                 }
 
                 for row in 0..dimension {
-                    candidate[row] = candidate[row].sub(
-                        unitary
-                            .get(row, accepted_column)
-                            .mul(projection),
-                    );
+                    candidate[row] =
+                        candidate[row].sub(unitary.get(row, accepted_column).mul(projection));
                 }
             }
 
@@ -1692,11 +1606,9 @@ fn complete_to_unitary(
                 .sqrt();
 
             if !norm.is_finite() {
-                return Err(
-                    IsometrySynthesisError::CompletionFailure {
-                        operation: "orthogonal-complement construction",
-                    },
-                );
+                return Err(IsometrySynthesisError::CompletionFailure {
+                    operation: "orthogonal-complement construction",
+                });
             }
 
             if norm <= policy.tolerance {
@@ -1706,11 +1618,7 @@ fn complete_to_unitary(
             let inverse_norm = 1.0 / norm;
 
             for row in 0..dimension {
-                unitary.set(
-                    row,
-                    target_column,
-                    candidate[row].scale(inverse_norm),
-                )?;
+                unitary.set(row, target_column, candidate[row].scale(inverse_norm))?;
             }
 
             candidate_found = true;
@@ -1718,11 +1626,9 @@ fn complete_to_unitary(
         }
 
         if !candidate_found {
-            return Err(
-                IsometrySynthesisError::CompletionFailure {
-                    operation: "find orthogonal complement vector",
-                },
-            );
+            return Err(IsometrySynthesisError::CompletionFailure {
+                operation: "find orthogonal complement vector",
+            });
         }
     }
 
@@ -1733,17 +1639,13 @@ fn complete_to_unitary(
     };
 
     if policy.verify_completion {
-        let residual = unitary_unitarity_residual(
-            completion.unitary(),
-        )?;
+        let residual = unitary_unitarity_residual(completion.unitary())?;
 
         if residual > policy.tolerance {
-            return Err(
-                IsometrySynthesisError::VerificationFailed {
-                    residual,
-                    tolerance: policy.tolerance,
-                },
-            );
+            return Err(IsometrySynthesisError::VerificationFailed {
+                residual,
+                tolerance: policy.tolerance,
+            });
         }
     }
 
@@ -1767,20 +1669,13 @@ fn factor_unitary(
     unitary: &ComplexMatrix,
     policy: IsometryNumericalPolicy,
     budget: IsometrySynthesisBudget,
-) -> IsometryResult<(
-    Vec<TwoLevelUnitary>,
-    f64,
-    f64,
-    usize,
-)> {
+) -> IsometryResult<(Vec<TwoLevelUnitary>, f64, f64, usize)> {
     if unitary.rows() != unitary.columns() {
-        return Err(
-            IsometrySynthesisError::DimensionMismatch {
-                expected_rows: unitary.rows(),
-                expected_columns: unitary.columns(),
-                actual_elements: unitary.data().len(),
-            },
-        );
+        return Err(IsometrySynthesisError::DimensionMismatch {
+            expected_rows: unitary.rows(),
+            expected_columns: unitary.columns(),
+            actual_elements: unitary.data().len(),
+        });
     }
 
     let dimension = unitary.rows();
@@ -1806,9 +1701,7 @@ fn factor_unitary(
             let upper_norm = upper.norm();
             let lower_norm = lower.norm();
 
-            let magnitude = (upper_norm * upper_norm
-                + lower_norm * lower_norm)
-                .sqrt();
+            let magnitude = (upper_norm * upper_norm + lower_norm * lower_norm).sqrt();
 
             if magnitude <= policy.tolerance {
                 continue;
@@ -1822,9 +1715,7 @@ fn factor_unitary(
                 Complex64::ONE
             };
 
-            let phase_lower = lower.scale(
-                1.0 / lower_norm,
-            );
+            let phase_lower = lower.scale(1.0 / lower_norm);
 
             let s = phase_upper
                 .conjugate()
@@ -1836,47 +1727,33 @@ fn factor_unitary(
             let c_entry = s;
             let d = Complex64::new(c, 0.0);
 
-            let transformation = TwoLevelUnitary::new(
-                column,
-                row,
-                a,
-                b,
-                c_entry,
-                d,
-            )?;
+            let transformation = TwoLevelUnitary::new(column, row, a, b, c_entry, d)?;
 
             transformations.push(transformation);
 
             let required = transformations.len();
             budget.check_transformations(required)?;
 
-            apply_left_two_level(
-                &mut working,
-                &transformation,
-            )?;
+            apply_left_two_level(&mut working, &transformation)?;
 
-            elimination_steps =
-                elimination_steps.checked_add(1).ok_or(
-                    IsometrySynthesisError::ArithmeticOverflow {
-                        operation: "elimination step count",
-                    },
-                )?;
+            elimination_steps = elimination_steps.checked_add(1).ok_or(
+                IsometrySynthesisError::ArithmeticOverflow {
+                    operation: "elimination step count",
+                },
+            )?;
 
             budget.check_eliminations(elimination_steps)?;
 
             let residual = working.get(row, column).norm();
 
-            maximum_residual =
-                maximum_residual.max(residual);
+            maximum_residual = maximum_residual.max(residual);
 
             if residual > policy.tolerance {
-                return Err(
-                    IsometrySynthesisError::NumericalFailure {
-                        operation: "complex Givens elimination",
-                        residual,
-                        tolerance: policy.tolerance,
-                    },
-                );
+                return Err(IsometrySynthesisError::NumericalFailure {
+                    operation: "complex Givens elimination",
+                    residual,
+                    tolerance: policy.tolerance,
+                });
             }
         }
     }
@@ -1888,13 +1765,11 @@ fn factor_unitary(
         let magnitude = diagonal.norm();
 
         if magnitude <= policy.tolerance {
-            return Err(
-                IsometrySynthesisError::NumericalFailure {
-                    operation: "diagonal phase extraction",
-                    residual: magnitude,
-                    tolerance: policy.tolerance,
-                },
-            );
+            return Err(IsometrySynthesisError::NumericalFailure {
+                operation: "diagonal phase extraction",
+                residual: magnitude,
+                tolerance: policy.tolerance,
+            });
         }
 
         let normalized = diagonal.scale(1.0 / magnitude);
@@ -1902,11 +1777,9 @@ fn factor_unitary(
         let phase = normalized.im.atan2(normalized.re);
 
         if !phase.is_finite() {
-            return Err(
-                IsometrySynthesisError::CompletionFailure {
-                    operation: "global phase extraction",
-                },
-            );
+            return Err(IsometrySynthesisError::CompletionFailure {
+                operation: "global phase extraction",
+            });
         }
 
         // A complete unitary generally has multiple diagonal phases. The
@@ -1941,44 +1814,26 @@ fn apply_left_two_level(
     let first = transformation.first;
     let second = transformation.second;
 
-    if first >= matrix.rows()
-        || second >= matrix.rows()
-    {
-        return Err(
-            IsometrySynthesisError::MatrixIndexOutOfRange {
-                row: first.max(second),
-                column: 0,
-                rows: matrix.rows(),
-                columns: matrix.columns(),
-            },
-        );
+    if first >= matrix.rows() || second >= matrix.rows() {
+        return Err(IsometrySynthesisError::MatrixIndexOutOfRange {
+            row: first.max(second),
+            column: 0,
+            rows: matrix.rows(),
+            columns: matrix.columns(),
+        });
     }
 
     for column in 0..matrix.columns() {
         let x = matrix.get(first, column);
         let y = matrix.get(second, column);
 
-        let new_first = transformation
-            .a
-            .mul(x)
-            .add(transformation.b.mul(y));
+        let new_first = transformation.a.mul(x).add(transformation.b.mul(y));
 
-        let new_second = transformation
-            .c
-            .mul(x)
-            .add(transformation.d.mul(y));
+        let new_second = transformation.c.mul(x).add(transformation.d.mul(y));
 
-        matrix.set(
-            first,
-            column,
-            new_first,
-        )?;
+        matrix.set(first, column, new_first)?;
 
-        matrix.set(
-            second,
-            column,
-            new_second,
-        )?;
+        matrix.set(second, column, new_second)?;
     }
 
     Ok(())
@@ -1989,15 +1844,11 @@ fn apply_left_two_level(
 // =============================================================================
 
 /// Calculates the Frobenius residual of `U†U - I`.
-fn unitary_unitarity_residual(
-    unitary: &ComplexMatrix,
-) -> IsometryResult<f64> {
+fn unitary_unitarity_residual(unitary: &ComplexMatrix) -> IsometryResult<f64> {
     if unitary.rows() != unitary.columns() {
-        return Err(
-            IsometrySynthesisError::CompletionFailure {
-                operation: "unitarity residual for non-square matrix",
-            },
-        );
+        return Err(IsometrySynthesisError::CompletionFailure {
+            operation: "unitarity residual for non-square matrix",
+        });
     }
 
     let adjoint = unitary.adjoint()?;
@@ -2014,8 +1865,7 @@ fn unitary_unitarity_residual(
                 Complex64::ZERO
             };
 
-            let difference =
-                product.get(row, column).sub(expected);
+            let difference = product.get(row, column).sub(expected);
 
             sum += difference.norm_squared();
         }
@@ -2033,18 +1883,10 @@ mod tests {
     use super::*;
 
     fn one_qubit_state_zero() -> Isometry {
-        let matrix = ComplexMatrix::new(
-            2,
-            1,
-            vec![
-                Complex64::ONE,
-                Complex64::ZERO,
-            ],
-        )
-        .expect("valid matrix");
+        let matrix =
+            ComplexMatrix::new(2, 1, vec![Complex64::ONE, Complex64::ZERO]).expect("valid matrix");
 
-        Isometry::new(0, 1, matrix)
-            .expect("valid state-preparation isometry")
+        Isometry::new(0, 1, matrix).expect("valid state-preparation isometry")
     }
 
     fn one_qubit_identity() -> Isometry {
@@ -2060,29 +1902,22 @@ mod tests {
         )
         .expect("valid matrix");
 
-        Isometry::new(1, 1, matrix)
-            .expect("valid unitary isometry")
+        Isometry::new(1, 1, matrix).expect("valid unitary isometry")
     }
 
     #[test]
     fn dimensions_are_checked() {
-        assert_eq!(
-            isometry_dimensions(0, 3)
-                .expect("valid dimensions"),
-            (8, 1)
-        );
+        assert_eq!(isometry_dimensions(0, 3).expect("valid dimensions"), (8, 1));
 
         assert_eq!(
-            isometry_dimensions(2, 4)
-                .expect("valid dimensions"),
+            isometry_dimensions(2, 4).expect("valid dimensions"),
             (16, 4)
         );
     }
 
     #[test]
     fn input_qubits_cannot_exceed_output_qubits() {
-        let error = isometry_dimensions(3, 2)
-            .expect_err("must reject invalid dimensions");
+        let error = isometry_dimensions(3, 2).expect_err("must reject invalid dimensions");
 
         assert!(matches!(
             error,
@@ -2094,11 +1929,8 @@ mod tests {
     fn zero_state_isometry_is_valid() {
         let isometry = one_qubit_state_zero();
 
-        let report = validate_isometry(
-            &isometry,
-            IsometryNumericalPolicy::default(),
-        )
-        .expect("state preparation isometry must validate");
+        let report = validate_isometry(&isometry, IsometryNumericalPolicy::default())
+            .expect("state preparation isometry must validate");
 
         assert_eq!(report.input_qubits, 0);
         assert_eq!(report.output_qubits, 1);
@@ -2109,37 +1941,19 @@ mod tests {
     fn identity_isometry_is_valid() {
         let isometry = one_qubit_identity();
 
-        validate_isometry(
-            &isometry,
-            IsometryNumericalPolicy::default(),
-        )
-        .expect("identity must validate");
+        validate_isometry(&isometry, IsometryNumericalPolicy::default())
+            .expect("identity must validate");
     }
 
     #[test]
     fn non_normalized_column_is_rejected() {
-        let matrix = ComplexMatrix::new(
-            2,
-            1,
-            vec![
-                Complex64::ONE,
-                Complex64::ONE,
-            ],
-        )
-        .expect("finite matrix");
+        let matrix =
+            ComplexMatrix::new(2, 1, vec![Complex64::ONE, Complex64::ONE]).expect("finite matrix");
 
-        let isometry = Isometry::new(
-            0,
-            1,
-            matrix,
-        )
-        .expect("dimensions are valid");
+        let isometry = Isometry::new(0, 1, matrix).expect("dimensions are valid");
 
-        let error = validate_isometry(
-            &isometry,
-            IsometryNumericalPolicy::default(),
-        )
-        .expect_err("must reject non-normalized column");
+        let error = validate_isometry(&isometry, IsometryNumericalPolicy::default())
+            .expect_err("must reject non-normalized column");
 
         assert!(matches!(
             error,
@@ -2163,18 +1977,10 @@ mod tests {
         )
         .expect("finite matrix");
 
-        let isometry = Isometry::new(
-            1,
-            1,
-            matrix,
-        )
-        .expect("dimensions are valid");
+        let isometry = Isometry::new(1, 1, matrix).expect("dimensions are valid");
 
-        let error = validate_isometry(
-            &isometry,
-            IsometryNumericalPolicy::default(),
-        )
-        .expect_err("must reject non-orthogonal columns");
+        let error = validate_isometry(&isometry, IsometryNumericalPolicy::default())
+            .expect_err("must reject non-orthogonal columns");
 
         assert!(matches!(
             error,
@@ -2194,15 +2000,10 @@ mod tests {
         .expect("completion must succeed");
 
         assert_eq!(completion.dimension(), 2);
-        assert_eq!(
-            completion.isometry_columns(),
-            1
-        );
+        assert_eq!(completion.isometry_columns(), 1);
 
-        let residual = unitary_unitarity_residual(
-            completion.unitary(),
-        )
-        .expect("residual must calculate");
+        let residual =
+            unitary_unitarity_residual(completion.unitary()).expect("residual must calculate");
 
         assert!(residual <= 1.0e-10);
     }
@@ -2234,12 +2035,8 @@ mod tests {
             max_elimination_steps: None,
         };
 
-        let error = synthesize_isometry(
-            isometry,
-            IsometryNumericalPolicy::default(),
-            budget,
-        )
-        .expect_err("budget must reject oversized matrix");
+        let error = synthesize_isometry(isometry, IsometryNumericalPolicy::default(), budget)
+            .expect_err("budget must reject oversized matrix");
 
         assert!(matches!(
             error,
@@ -2264,31 +2061,21 @@ mod tests {
         )
         .expect("Hadamard-like transformation is unitary");
 
-        transform.validate()
-            .expect("transformation must validate");
+        transform.validate().expect("transformation must validate");
     }
 
     #[test]
     fn matrix_multiplication_is_correct_for_identity() {
-        let identity = ComplexMatrix::identity(2)
-            .expect("identity");
+        let identity = ComplexMatrix::identity(2).expect("identity");
 
-        let product = identity
-            .multiply(&identity)
-            .expect("multiplication");
+        let product = identity.multiply(&identity).expect("multiplication");
 
         assert_eq!(product, identity);
     }
 
     #[test]
     fn finite_values_are_required() {
-        let result = ComplexMatrix::new(
-            1,
-            1,
-            vec![
-                Complex64::new(f64::NAN, 0.0),
-            ],
-        );
+        let result = ComplexMatrix::new(1, 1, vec![Complex64::new(f64::NAN, 0.0)]);
 
         assert!(matches!(
             result,

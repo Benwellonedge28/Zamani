@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -61,16 +60,9 @@
 use std::error::Error;
 use std::fmt;
 
-use super::cost_model::{
-    CostEstimate,
-    MetricId,
-    Quantity,
-    UnitId,
-};
+use super::cost_model::{CostEstimate, MetricId, Quantity, UnitId};
 
-use super::planning::{
-    OptimizationCandidate,
-};
+use super::planning::OptimizationCandidate;
 
 // ============================================================================
 // API VERSION
@@ -151,10 +143,7 @@ pub struct ProfitabilityPolicy {
 impl ProfitabilityPolicy {
     /// Creates a profitability policy.
     #[must_use]
-    pub const fn new(
-        minimum_improvement: Quantity,
-        uncertainty_mode: UncertaintyMode,
-    ) -> Self {
+    pub const fn new(minimum_improvement: Quantity, uncertainty_mode: UncertaintyMode) -> Self {
         Self {
             minimum_improvement,
             uncertainty_mode,
@@ -390,12 +379,12 @@ impl ProfitabilityEvaluator {
         direction: ObjectiveDirection,
         policy: ProfitabilityPolicy,
     ) -> ProfitabilityResult<ProfitabilityAssessment> {
-        candidate.validate().map_err(|error| {
-            ProfitabilityError::InvalidCandidate {
+        candidate
+            .validate()
+            .map_err(|error| ProfitabilityError::InvalidCandidate {
                 pass_id: candidate.pass_id().to_owned(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         self.evaluate_estimates(
             candidate.pass_id(),
@@ -424,33 +413,37 @@ impl ProfitabilityEvaluator {
     ) -> ProfitabilityResult<ProfitabilityAssessment> {
         validate_identifier(pass_id, "pass")?;
 
-        let baseline_value = baseline
-            .get(metric)
-            .ok_or_else(|| ProfitabilityError::MissingMetric {
-                metric: metric.as_str().to_owned(),
-                estimate: "baseline".to_owned(),
-            })?;
+        let baseline_value =
+            baseline
+                .get(metric)
+                .ok_or_else(|| ProfitabilityError::MissingMetric {
+                    metric: metric.as_str().to_owned(),
+                    estimate: "baseline".to_owned(),
+                })?;
 
-        let candidate_value = candidate
-            .get(metric)
-            .ok_or_else(|| ProfitabilityError::MissingMetric {
-                metric: metric.as_str().to_owned(),
-                estimate: "candidate".to_owned(),
-            })?;
+        let candidate_value =
+            candidate
+                .get(metric)
+                .ok_or_else(|| ProfitabilityError::MissingMetric {
+                    metric: metric.as_str().to_owned(),
+                    estimate: "candidate".to_owned(),
+                })?;
 
-        let baseline_unit = baseline
-            .unit(metric)
-            .ok_or_else(|| ProfitabilityError::MissingUnit {
-                metric: metric.as_str().to_owned(),
-                estimate: "baseline".to_owned(),
-            })?;
+        let baseline_unit =
+            baseline
+                .unit(metric)
+                .ok_or_else(|| ProfitabilityError::MissingUnit {
+                    metric: metric.as_str().to_owned(),
+                    estimate: "baseline".to_owned(),
+                })?;
 
-        let candidate_unit = candidate
-            .unit(metric)
-            .ok_or_else(|| ProfitabilityError::MissingUnit {
-                metric: metric.as_str().to_owned(),
-                estimate: "candidate".to_owned(),
-            })?;
+        let candidate_unit =
+            candidate
+                .unit(metric)
+                .ok_or_else(|| ProfitabilityError::MissingUnit {
+                    metric: metric.as_str().to_owned(),
+                    estimate: "candidate".to_owned(),
+                })?;
 
         if baseline_unit != candidate_unit {
             return Err(ProfitabilityError::UnitMismatch {
@@ -464,52 +457,28 @@ impl ProfitabilityEvaluator {
         let candidate_expected = candidate_value.expected;
 
         let expected_improvement = match direction {
-            ObjectiveDirection::Minimize => {
-                baseline_expected.get() - candidate_expected.get()
-            }
+            ObjectiveDirection::Minimize => baseline_expected.get() - candidate_expected.get(),
 
-            ObjectiveDirection::Maximize => {
-                candidate_expected.get() - baseline_expected.get()
-            }
+            ObjectiveDirection::Maximize => candidate_expected.get() - baseline_expected.get(),
         };
 
-        let baseline_lower = checked_lower_bound(
-            baseline_expected,
-            baseline_value.uncertainty,
-        )?;
+        let baseline_lower = checked_lower_bound(baseline_expected, baseline_value.uncertainty)?;
 
-        let baseline_upper = checked_upper_bound(
-            baseline_expected,
-            baseline_value.uncertainty,
-        )?;
+        let baseline_upper = checked_upper_bound(baseline_expected, baseline_value.uncertainty)?;
 
-        let candidate_lower = checked_lower_bound(
-            candidate_expected,
-            candidate_value.uncertainty,
-        )?;
+        let candidate_lower = checked_lower_bound(candidate_expected, candidate_value.uncertainty)?;
 
-        let candidate_upper = checked_upper_bound(
-            candidate_expected,
-            candidate_value.uncertainty,
-        )?;
+        let candidate_upper = checked_upper_bound(candidate_expected, candidate_value.uncertainty)?;
 
         let conservative_improvement = match direction {
-            ObjectiveDirection::Minimize => {
-                baseline_lower - candidate_upper
-            }
+            ObjectiveDirection::Minimize => baseline_lower - candidate_upper,
 
-            ObjectiveDirection::Maximize => {
-                candidate_lower - baseline_upper
-            }
+            ObjectiveDirection::Maximize => candidate_lower - baseline_upper,
         };
 
-        let expected_improvement = Improvement::new(
-            expected_improvement,
-        )?;
+        let expected_improvement = Improvement::new(expected_improvement)?;
 
-        let conservative_improvement = Improvement::new(
-            conservative_improvement,
-        )?;
+        let conservative_improvement = Improvement::new(conservative_improvement)?;
 
         let threshold = policy.minimum_improvement.get();
 
@@ -556,10 +525,7 @@ impl ProfitabilityEvaluator {
 /// Computes a non-negative lower confidence bound.
 ///
 /// Costs cannot be negative, so the lower bound is clamped to zero.
-fn checked_lower_bound(
-    expected: Quantity,
-    uncertainty: Quantity,
-) -> ProfitabilityResult<f64> {
+fn checked_lower_bound(expected: Quantity, uncertainty: Quantity) -> ProfitabilityResult<f64> {
     let value = expected.get() - uncertainty.get();
 
     if !value.is_finite() {
@@ -570,10 +536,7 @@ fn checked_lower_bound(
 }
 
 /// Computes an upper uncertainty bound.
-fn checked_upper_bound(
-    expected: Quantity,
-    uncertainty: Quantity,
-) -> ProfitabilityResult<f64> {
+fn checked_upper_bound(expected: Quantity, uncertainty: Quantity) -> ProfitabilityResult<f64> {
     let value = expected.get() + uncertainty.get();
 
     if !value.is_finite() {
@@ -586,14 +549,8 @@ fn checked_upper_bound(
 /// Validates an extensible identifier.
 ///
 /// No arbitrary identifier-length limit is imposed.
-fn validate_identifier(
-    value: &str,
-    kind: &str,
-) -> ProfitabilityResult<()> {
-    if value.trim().is_empty()
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
+fn validate_identifier(value: &str, kind: &str) -> ProfitabilityResult<()> {
+    if value.trim().is_empty() || value.trim() != value || value.chars().any(char::is_control) {
         return Err(ProfitabilityError::InvalidIdentifier {
             kind: kind.to_owned(),
         });
@@ -659,39 +616,27 @@ pub enum ProfitabilityError {
 }
 
 impl fmt::Display for ProfitabilityError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { kind } => {
                 write!(formatter, "invalid {kind} identifier")
             }
 
-            Self::InvalidCandidate {
-                pass_id,
-                reason,
-            } => {
+            Self::InvalidCandidate { pass_id, reason } => {
                 write!(
                     formatter,
                     "optimization candidate {pass_id:?} is invalid: {reason}"
                 )
             }
 
-            Self::MissingMetric {
-                metric,
-                estimate,
-            } => {
+            Self::MissingMetric { metric, estimate } => {
                 write!(
                     formatter,
                     "metric {metric:?} is missing from the {estimate} estimate"
                 )
             }
 
-            Self::MissingUnit {
-                metric,
-                estimate,
-            } => {
+            Self::MissingUnit { metric, estimate } => {
                 write!(
                     formatter,
                     "metric {metric:?} has no unit in the {estimate} estimate"
@@ -712,9 +657,7 @@ impl fmt::Display for ProfitabilityError {
             }
 
             Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "profitability arithmetic exceeded finite numerical range",
-                )
+                formatter.write_str("profitability arithmetic exceeded finite numerical range")
             }
         }
     }
@@ -731,15 +674,8 @@ mod tests {
     use super::*;
 
     use super::super::cost_model::{
-        CostProfile,
-        CostCoefficient,
-        CostModel,
-        AnalyticalCostModel,
-        ModelId,
-        Objective,
-        ObjectiveWeight,
-        ProfileId,
-        Workload,
+        AnalyticalCostModel, CostCoefficient, CostModel, CostProfile, ModelId, Objective,
+        ObjectiveWeight, ProfileId, Workload,
     };
 
     fn metric(value: &str) -> MetricId {
@@ -754,40 +690,27 @@ mod tests {
         Quantity::new(value).expect("valid quantity")
     }
 
-    fn estimate(
-        profile_name: &str,
-        expected: f64,
-        uncertainty: f64,
-    ) -> CostEstimate {
+    fn estimate(profile_name: &str, expected: f64, uncertainty: f64) -> CostEstimate {
         let metric = metric("execution.latency");
 
-        let mut profile = CostProfile::new(
-            ProfileId::new(profile_name).expect("valid profile"),
-            "1",
-        )
-        .expect("valid profile");
+        let mut profile =
+            CostProfile::new(ProfileId::new(profile_name).expect("valid profile"), "1")
+                .expect("valid profile");
 
         profile
             .register(
                 metric.clone(),
                 unit("seconds"),
-                CostCoefficient::new(
-                    quantity(expected),
-                    quantity(uncertainty),
-                ),
+                CostCoefficient::new(quantity(expected), quantity(uncertainty)),
             )
             .expect("register coefficient");
 
         let mut workload = Workload::new();
         workload.set(metric, quantity(1.0));
 
-        let model = AnalyticalCostModel::new(
-            ModelId::new("test.analytical").expect("valid model"),
-        );
+        let model = AnalyticalCostModel::new(ModelId::new("test.analytical").expect("valid model"));
 
-        model
-            .estimate(&profile, &workload)
-            .expect("estimate")
+        model.estimate(&profile, &workload).expect("estimate")
     }
 
     #[test]
@@ -806,20 +729,11 @@ mod tests {
             )
             .expect("assessment");
 
-        assert_eq!(
-            result.status,
-            ProfitabilityStatus::Profitable
-        );
+        assert_eq!(result.status, ProfitabilityStatus::Profitable);
 
-        assert_eq!(
-            result.expected_improvement_value(),
-            30.0
-        );
+        assert_eq!(result.expected_improvement_value(), 30.0);
 
-        assert_eq!(
-            result.conservative_improvement_value(),
-            26.0
-        );
+        assert_eq!(result.conservative_improvement_value(), 26.0);
     }
 
     #[test]
@@ -838,10 +752,7 @@ mod tests {
             )
             .expect("assessment");
 
-        assert_eq!(
-            result.status,
-            ProfitabilityStatus::NotProfitable
-        );
+        assert_eq!(result.status, ProfitabilityStatus::NotProfitable);
     }
 
     #[test]
@@ -860,10 +771,7 @@ mod tests {
             )
             .expect("assessment");
 
-        assert_eq!(
-            result.status,
-            ProfitabilityStatus::Indeterminate
-        );
+        assert_eq!(result.status, ProfitabilityStatus::Indeterminate);
     }
 
     #[test]
@@ -882,10 +790,7 @@ mod tests {
             )
             .expect("assessment");
 
-        assert_eq!(
-            result.status,
-            ProfitabilityStatus::Profitable
-        );
+        assert_eq!(result.status, ProfitabilityStatus::Profitable);
     }
 
     #[test]
@@ -904,15 +809,9 @@ mod tests {
             )
             .expect("assessment");
 
-        assert_eq!(
-            result.status,
-            ProfitabilityStatus::Profitable
-        );
+        assert_eq!(result.status, ProfitabilityStatus::Profitable);
 
-        assert_eq!(
-            result.expected_improvement_value(),
-            30.0
-        );
+        assert_eq!(result.expected_improvement_value(), 30.0);
     }
 
     #[test]
@@ -920,10 +819,7 @@ mod tests {
         let baseline = estimate("baseline", 100.0, 1.0);
         let candidate = estimate("candidate", 95.0, 1.0);
 
-        let policy = ProfitabilityPolicy::new(
-            quantity(10.0),
-            UncertaintyMode::ExpectedValue,
-        );
+        let policy = ProfitabilityPolicy::new(quantity(10.0), UncertaintyMode::ExpectedValue);
 
         let result = ProfitabilityEvaluator::new()
             .evaluate_estimates(
@@ -936,10 +832,7 @@ mod tests {
             )
             .expect("assessment");
 
-        assert_eq!(
-            result.status,
-            ProfitabilityStatus::NotProfitable
-        );
+        assert_eq!(result.status, ProfitabilityStatus::NotProfitable);
     }
 
     #[test]
@@ -947,15 +840,14 @@ mod tests {
         let baseline = estimate("baseline", 100.0, 1.0);
         let candidate = estimate("candidate", 90.0, 1.0);
 
-        let result = ProfitabilityEvaluator::new()
-            .evaluate_estimates(
-                "classical.optimize",
-                &baseline,
-                &candidate,
-                &metric("future.custom.metric"),
-                ObjectiveDirection::Minimize,
-                ProfitabilityPolicy::default(),
-            );
+        let result = ProfitabilityEvaluator::new().evaluate_estimates(
+            "classical.optimize",
+            &baseline,
+            &candidate,
+            &metric("future.custom.metric"),
+            ObjectiveDirection::Minimize,
+            ProfitabilityPolicy::default(),
+        );
 
         assert!(matches!(
             result,
@@ -969,43 +861,32 @@ mod tests {
 
         let metric_id = metric("execution.latency");
 
-        let mut profile = CostProfile::new(
-            ProfileId::new("candidate").expect("profile"),
-            "1",
-        )
-        .expect("profile");
+        let mut profile =
+            CostProfile::new(ProfileId::new("candidate").expect("profile"), "1").expect("profile");
 
         profile
             .register(
                 metric_id.clone(),
                 unit("milliseconds"),
-                CostCoefficient::new(
-                    quantity(90.0),
-                    quantity(1.0),
-                ),
+                CostCoefficient::new(quantity(90.0), quantity(1.0)),
             )
             .expect("register");
 
         let mut workload = Workload::new();
         workload.set(metric_id, quantity(1.0));
 
-        let model = AnalyticalCostModel::new(
-            ModelId::new("test.analytical").expect("model"),
+        let model = AnalyticalCostModel::new(ModelId::new("test.analytical").expect("model"));
+
+        let candidate = model.estimate(&profile, &workload).expect("estimate");
+
+        let result = ProfitabilityEvaluator::new().evaluate_estimates(
+            "classical.optimize",
+            &baseline,
+            &candidate,
+            &metric("execution.latency"),
+            ObjectiveDirection::Minimize,
+            ProfitabilityPolicy::default(),
         );
-
-        let candidate = model
-            .estimate(&profile, &workload)
-            .expect("estimate");
-
-        let result = ProfitabilityEvaluator::new()
-            .evaluate_estimates(
-                "classical.optimize",
-                &baseline,
-                &candidate,
-                &metric("execution.latency"),
-                ObjectiveDirection::Minimize,
-                ProfitabilityPolicy::default(),
-            );
 
         assert!(matches!(
             result,
@@ -1025,47 +906,29 @@ mod tests {
                 &candidate,
                 &metric("execution.latency"),
                 ObjectiveDirection::Minimize,
-                ProfitabilityPolicy::new(
-                    quantity(5.0),
-                    UncertaintyMode::ExpectedValue,
-                ),
+                ProfitabilityPolicy::new(quantity(5.0), UncertaintyMode::ExpectedValue),
             )
             .expect("assessment");
 
-        assert_eq!(
-            result.minimum_improvement.get(),
-            5.0
-        );
+        assert_eq!(result.minimum_improvement.get(), 5.0);
 
-        assert_eq!(
-            result.status,
-            ProfitabilityStatus::Profitable
-        );
+        assert_eq!(result.status, ProfitabilityStatus::Profitable);
     }
 
     #[test]
     fn arithmetic_overflow_is_reported() {
-        let baseline = estimate(
-            "baseline",
-            f64::MAX,
-            f64::MAX,
-        );
+        let baseline = estimate("baseline", f64::MAX, f64::MAX);
 
-        let candidate = estimate(
-            "candidate",
-            1.0,
-            0.0,
-        );
+        let candidate = estimate("candidate", 1.0, 0.0);
 
-        let result = ProfitabilityEvaluator::new()
-            .evaluate_estimates(
-                "classical.optimize",
-                &baseline,
-                &candidate,
-                &metric("execution.latency"),
-                ObjectiveDirection::Minimize,
-                ProfitabilityPolicy::default(),
-            );
+        let result = ProfitabilityEvaluator::new().evaluate_estimates(
+            "classical.optimize",
+            &baseline,
+            &candidate,
+            &metric("execution.latency"),
+            ObjectiveDirection::Minimize,
+            ProfitabilityPolicy::default(),
+        );
 
         assert!(matches!(
             result,
@@ -1089,9 +952,6 @@ mod tests {
             )
             .expect("assessment");
 
-        assert_eq!(
-            result.status,
-            ProfitabilityStatus::NotProfitable
-        );
+        assert_eq!(result.status, ProfitabilityStatus::NotProfitable);
     }
 }

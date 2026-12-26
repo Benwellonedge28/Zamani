@@ -434,15 +434,8 @@ pub mod recoverer;
 
 // Recovery orchestrator contracts.
 pub use recoverer::{
-    ActionOutcome,
-    ExecutionId,
-    PlanFreshness,
-    RecoveryEvent,
-    RecoveryLimits,
-    RecoveryOperationId,
-    RecoveryOutcome,
-    RecoveryState,
-    VerificationOutcome,
+    ActionOutcome, ExecutionId, PlanFreshness, RecoveryEvent, RecoveryLimits, RecoveryOperationId,
+    RecoveryOutcome, RecoveryState, VerificationOutcome,
 };
 
 // Declarative planning contracts.
@@ -450,9 +443,6 @@ pub use recoverer::{
 // These are re-exported here because recovery consumers should not need to know
 // that an immutable recovery plan originates from the planning namespace.
 // The planning subsystem remains the authoritative owner of these types.
-pub use crate::quantum::resilience::planning::action::{
-    ActionKind,
-    RecoveryAction,
-};
+pub use crate::quantum::resilience::planning::action::{ActionKind, RecoveryAction};
 
 pub use crate::quantum::resilience::planning::plan::RecoveryPlan;

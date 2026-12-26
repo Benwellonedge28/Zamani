@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -214,17 +213,9 @@ impl HybridApi {
                 .in_component("hybrid public API"));
             }
 
-            input_count = checked_add_count(
-                input_count,
-                contract.inputs().len(),
-                "input",
-            )?;
+            input_count = checked_add_count(input_count, contract.inputs().len(), "input")?;
 
-            output_count = checked_add_count(
-                output_count,
-                contract.outputs().len(),
-                "output",
-            )?;
+            output_count = checked_add_count(output_count, contract.outputs().len(), "output")?;
 
             dependency_count = checked_add_count(
                 dependency_count,
@@ -246,11 +237,8 @@ impl HybridApi {
                 "interface guarantee",
             )?;
 
-            guarantee_count = checked_add_count(
-                guarantee_count,
-                output_guarantees,
-                "output guarantee",
-            )?;
+            guarantee_count =
+                checked_add_count(guarantee_count, output_guarantees, "output guarantee")?;
 
             let contract_bytes = contract.estimated_metadata_bytes()?;
 
@@ -267,10 +255,7 @@ impl HybridApi {
             // Enforce the configured budget against the collection total,
             // not only against individual contracts.
             self.config
-                .check_budget(
-                    BudgetKind::MetadataBytes,
-                    estimated_metadata_bytes,
-                )
+                .check_budget(BudgetKind::MetadataBytes, estimated_metadata_bytes)
                 .map_err(|error| error.in_component("hybrid public API"))?;
         }
 
@@ -337,12 +322,10 @@ impl ContractValidationReport {
     }
 }
 
-fn checked_add_count(
-    current: usize,
-    additional: usize,
-    kind: &str,
-) -> Result<usize, HybridError> {
-    current.checked_add(additional).ok_or_else(|| count_overflow(kind))
+fn checked_add_count(current: usize, additional: usize, kind: &str) -> Result<usize, HybridError> {
+    current
+        .checked_add(additional)
+        .ok_or_else(|| count_overflow(kind))
 }
 
 fn count_overflow(kind: &str) -> HybridError {
@@ -357,19 +340,15 @@ fn count_overflow(kind: &str) -> HybridError {
 mod tests {
     use super::*;
     use crate::hybrid::contract::{
-        DependencyDeclaration, DependencyKind, DomainContract,
-        DomainInterfaceRef, GuaranteeStrength, InputExpectation,
-        OutputGuarantee, OwnershipExpectation, SemanticGuarantee,
+        DependencyDeclaration, DependencyKind, DomainContract, DomainInterfaceRef,
+        GuaranteeStrength, InputExpectation, OutputGuarantee, OwnershipExpectation,
+        SemanticGuarantee,
     };
     use crate::hybrid::version::DomainContractVersion;
 
     fn interface(domain: &str, name: &str) -> DomainInterfaceRef {
-        DomainInterfaceRef::new(
-            domain,
-            name,
-            DomainContractVersion::new(1, 0, 0),
-        )
-        .expect("test interface should be structurally valid")
+        DomainInterfaceRef::new(domain, name, DomainContractVersion::new(1, 0, 0))
+            .expect("test interface should be structurally valid")
     }
 
     fn sample_contract(domain: &str, name: &str) -> DomainContract {
@@ -385,14 +364,12 @@ mod tests {
             "output",
             "core.integer",
             OwnershipExpectation::Owned,
-            vec![
-                SemanticGuarantee::new(
-                    "core.result.available",
-                    GuaranteeStrength::Required,
-                    None,
-                )
-                .expect("test guarantee should be valid"),
-            ],
+            vec![SemanticGuarantee::new(
+                "core.result.available",
+                GuaranteeStrength::Required,
+                None,
+            )
+            .expect("test guarantee should be valid")],
         )
         .expect("test output should be valid");
 
@@ -402,12 +379,8 @@ mod tests {
             vec![output],
             Vec::new(),
             vec![
-                SemanticGuarantee::new(
-                    "core.deterministic",
-                    GuaranteeStrength::Advisory,
-                    None,
-                )
-                .expect("test guarantee should be valid"),
+                SemanticGuarantee::new("core.deterministic", GuaranteeStrength::Advisory, None)
+                    .expect("test guarantee should be valid"),
             ],
         )
         .expect("test contract should be valid")
@@ -519,12 +492,9 @@ mod tests {
     #[test]
     fn contract_dependencies_remain_contract_owned() {
         let api = HybridApi::default();
-        let dependency = DependencyDeclaration::new(
-            interface("quantum", "measure"),
-            DependencyKind::Data,
-            true,
-        )
-        .expect("dependency declaration should be valid");
+        let dependency =
+            DependencyDeclaration::new(interface("quantum", "measure"), DependencyKind::Data, true)
+                .expect("dependency declaration should be valid");
 
         let contract = DomainContract::new(
             interface("classical", "consume"),

@@ -135,14 +135,10 @@ pub const ESTIMATED_STABILIZER_ROW_BYTES: u64 = 32;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SparseError {
     /// A representation cannot contain zero qubits.
-    InvalidQubitCount {
-        qubits: usize,
-    },
+    InvalidQubitCount { qubits: usize },
 
     /// A representation cannot contain zero nodes.
-    InvalidNodeCount {
-        nodes: usize,
-    },
+    InvalidNodeCount { nodes: usize },
 
     /// An index is outside its declared domain.
     IndexOutOfRange {
@@ -166,24 +162,16 @@ pub enum SparseError {
     },
 
     /// A checked calculation overflowed.
-    ArithmeticOverflow {
-        resource: LimitKind,
-    },
+    ArithmeticOverflow { resource: LimitKind },
 
     /// An internal structural invariant is invalid.
-    InvalidInvariant {
-        message: &'static str,
-    },
+    InvalidInvariant { message: &'static str },
 
     /// An operation would introduce an invalid value.
-    InvalidValue {
-        message: &'static str,
-    },
+    InvalidValue { message: &'static str },
 
     /// An edge refers to itself when self-edges are prohibited.
-    SelfEdge {
-        node: usize,
-    },
+    SelfEdge { node: usize },
 }
 
 impl fmt::Display for SparseError {
@@ -214,10 +202,7 @@ impl fmt::Display for SparseError {
                 right,
                 domain,
             } => {
-                write!(
-                    f,
-                    "{domain} dimension mismatch: {left} != {right}"
-                )
+                write!(f, "{domain} dimension mismatch: {left} != {right}")
             }
 
             Self::ResourceLimitExceeded {
@@ -233,17 +218,11 @@ impl fmt::Display for SparseError {
             }
 
             Self::ArithmeticOverflow { resource } => {
-                write!(
-                    f,
-                    "arithmetic overflow while estimating sparse {resource}"
-                )
+                write!(f, "arithmetic overflow while estimating sparse {resource}")
             }
 
             Self::InvalidInvariant { message } => {
-                write!(
-                    f,
-                    "invalid sparse representation invariant: {message}"
-                )
+                write!(f, "invalid sparse representation invariant: {message}")
             }
 
             Self::InvalidValue { message } => {
@@ -266,30 +245,18 @@ pub type SparseResult<T> = Result<T, SparseError>;
 /* Checked arithmetic                                                         */
 /* ========================================================================== */
 
-fn checked_add(
-    left: u64,
-    right: u64,
-    resource: LimitKind,
-) -> SparseResult<u64> {
+fn checked_add(left: u64, right: u64, resource: LimitKind) -> SparseResult<u64> {
     left.checked_add(right)
         .ok_or(SparseError::ArithmeticOverflow { resource })
 }
 
-fn checked_mul(
-    left: u64,
-    right: u64,
-    resource: LimitKind,
-) -> SparseResult<u64> {
+fn checked_mul(left: u64, right: u64, resource: LimitKind) -> SparseResult<u64> {
     left.checked_mul(right)
         .ok_or(SparseError::ArithmeticOverflow { resource })
 }
 
-fn usize_to_u64(
-    value: usize,
-    resource: LimitKind,
-) -> SparseResult<u64> {
-    u64::try_from(value)
-        .map_err(|_| SparseError::ArithmeticOverflow { resource })
+fn usize_to_u64(value: usize, resource: LimitKind) -> SparseResult<u64> {
+    u64::try_from(value).map_err(|_| SparseError::ArithmeticOverflow { resource })
 }
 
 fn map_limit_error(error: LimitError) -> SparseError {
@@ -304,20 +271,15 @@ fn map_limit_error(error: LimitError) -> SparseError {
             maximum,
         },
 
-        LimitError::ArithmeticOverflow { resource } => {
-            SparseError::ArithmeticOverflow { resource }
-        }
+        LimitError::ArithmeticOverflow { resource } => SparseError::ArithmeticOverflow { resource },
 
-        LimitError::InvalidLimit { resource, value } => {
-            SparseError::ResourceLimitExceeded {
-                resource,
-                requested: value,
-                maximum: value,
-            }
-        }
+        LimitError::InvalidLimit { resource, value } => SparseError::ResourceLimitExceeded {
+            resource,
+            requested: value,
+            maximum: value,
+        },
 
-        LimitError::InconsistentLimits { .. }
-        | LimitError::UnsupportedSchema { .. } => {
+        LimitError::InconsistentLimits { .. } | LimitError::UnsupportedSchema { .. } => {
             SparseError::InvalidInvariant {
                 message: "invalid QEC limits supplied to sparse preflight",
             }
@@ -373,10 +335,7 @@ impl SparseResourceEstimate {
     }
 
     /// Adds another estimate using checked arithmetic.
-    pub fn checked_add(
-        &self,
-        other: &Self,
-    ) -> SparseResult<Self> {
+    pub fn checked_add(&self, other: &Self) -> SparseResult<Self> {
         Ok(Self {
             memory_bytes: checked_add(
                 self.memory_bytes,
@@ -384,23 +343,11 @@ impl SparseResourceEstimate {
                 LimitKind::MemoryBytes,
             )?,
 
-            entries: checked_add(
-                self.entries,
-                other.entries,
-                LimitKind::MemoryBytes,
-            )?,
+            entries: checked_add(self.entries, other.entries, LimitKind::MemoryBytes)?,
 
-            graph_nodes: checked_add(
-                self.graph_nodes,
-                other.graph_nodes,
-                LimitKind::GraphNodes,
-            )?,
+            graph_nodes: checked_add(self.graph_nodes, other.graph_nodes, LimitKind::GraphNodes)?,
 
-            graph_edges: checked_add(
-                self.graph_edges,
-                other.graph_edges,
-                LimitKind::GraphEdges,
-            )?,
+            graph_edges: checked_add(self.graph_edges, other.graph_edges, LimitKind::GraphEdges)?,
 
             syndrome_events: checked_add(
                 self.syndrome_events,
@@ -423,10 +370,7 @@ impl SparseResourceEstimate {
     }
 
     /// Validates the estimate against canonical QEC policy.
-    pub fn validate_against(
-        &self,
-        limits: &QecLimits,
-    ) -> SparseResult<()> {
+    pub fn validate_against(&self, limits: &QecLimits) -> SparseResult<()> {
         limits.validate().map_err(map_limit_error)?;
 
         if self.memory_bytes > limits.max_memory_bytes {
@@ -501,9 +445,7 @@ impl SparsePauli {
     /// Creates the identity on `num_qubits`.
     pub fn identity(num_qubits: usize) -> SparseResult<Self> {
         if num_qubits == 0 {
-            return Err(SparseError::InvalidQubitCount {
-                qubits: num_qubits,
-            });
+            return Err(SparseError::InvalidQubitCount { qubits: num_qubits });
         }
 
         Ok(Self {
@@ -514,11 +456,7 @@ impl SparsePauli {
     }
 
     /// Creates a Pauli from explicit X/Z supports.
-    pub fn from_supports<I, J>(
-        num_qubits: usize,
-        x_support: I,
-        z_support: J,
-    ) -> SparseResult<Self>
+    pub fn from_supports<I, J>(num_qubits: usize, x_support: I, z_support: J) -> SparseResult<Self>
     where
         I: IntoIterator<Item = usize>,
         J: IntoIterator<Item = usize>,
@@ -599,9 +537,7 @@ impl SparsePauli {
     /// Returns Pauli weight.
     #[must_use]
     pub fn weight(&self) -> usize {
-        self.x_support
-            .union(&self.z_support)
-            .count()
+        self.x_support.union(&self.z_support).count()
     }
 
     /// Returns number of stored X/Z components.
@@ -635,38 +571,23 @@ impl SparsePauli {
     ///
     /// `0` means commuting.
     /// `1` means anti-commuting.
-    pub fn symplectic_product(
-        &self,
-        other: &Self,
-    ) -> SparseResult<u8> {
+    pub fn symplectic_product(&self, other: &Self) -> SparseResult<u8> {
         self.ensure_same_dimension(other)?;
 
-        let xz = self
-            .x_support
-            .intersection(&other.z_support)
-            .count();
+        let xz = self.x_support.intersection(&other.z_support).count();
 
-        let zx = self
-            .z_support
-            .intersection(&other.x_support)
-            .count();
+        let zx = self.z_support.intersection(&other.x_support).count();
 
         Ok(((xz + zx) & 1) as u8)
     }
 
     /// Returns whether two sparse Paulis commute.
-    pub fn commutes_with(
-        &self,
-        other: &Self,
-    ) -> SparseResult<bool> {
+    pub fn commutes_with(&self, other: &Self) -> SparseResult<bool> {
         Ok(self.symplectic_product(other)? == 0)
     }
 
     /// Multiplies modulo global phase.
-    pub fn multiply(
-        &self,
-        other: &Self,
-    ) -> SparseResult<Self> {
+    pub fn multiply(&self, other: &Self) -> SparseResult<Self> {
         self.ensure_same_dimension(other)?;
 
         let x_support = self
@@ -695,41 +616,24 @@ impl SparsePauli {
 
     /// Conservative memory estimate.
     pub fn estimated_memory_bytes(&self) -> SparseResult<u64> {
-        let entries = usize_to_u64(
-            self.support_size(),
-            LimitKind::MemoryBytes,
-        )?;
+        let entries = usize_to_u64(self.support_size(), LimitKind::MemoryBytes)?;
 
-        checked_mul(
-            entries,
-            ESTIMATED_INDEX_BYTES,
-            LimitKind::MemoryBytes,
-        )
+        checked_mul(entries, ESTIMATED_INDEX_BYTES, LimitKind::MemoryBytes)
     }
 
     /// Validates all invariants.
     pub fn validate(&self) -> SparseResult<()> {
         if self.num_qubits == 0 {
-            return Err(SparseError::InvalidQubitCount {
-                qubits: 0,
-            });
+            return Err(SparseError::InvalidQubitCount { qubits: 0 });
         }
 
-        if self
-            .x_support
-            .iter()
-            .any(|qubit| *qubit >= self.num_qubits)
-        {
+        if self.x_support.iter().any(|qubit| *qubit >= self.num_qubits) {
             return Err(SparseError::InvalidInvariant {
                 message: "X support contains an out-of-range qubit",
             });
         }
 
-        if self
-            .z_support
-            .iter()
-            .any(|qubit| *qubit >= self.num_qubits)
-        {
+        if self.z_support.iter().any(|qubit| *qubit >= self.num_qubits) {
             return Err(SparseError::InvalidInvariant {
                 message: "Z support contains an out-of-range qubit",
             });
@@ -739,10 +643,7 @@ impl SparsePauli {
     }
 
     /// Validates this Pauli against canonical QEC policy.
-    pub fn preflight(
-        &self,
-        limits: &QecLimits,
-    ) -> SparseResult<()> {
+    pub fn preflight(&self, limits: &QecLimits) -> SparseResult<()> {
         self.validate()?;
 
         if self.num_qubits > limits.max_qubits {
@@ -777,10 +678,7 @@ impl SparsePauli {
         Ok(())
     }
 
-    fn ensure_same_dimension(
-        &self,
-        other: &Self,
-    ) -> SparseResult<()> {
+    fn ensure_same_dimension(&self, other: &Self) -> SparseResult<()> {
         if self.num_qubits != other.num_qubits {
             return Err(SparseError::DimensionMismatch {
                 left: self.num_qubits,
@@ -808,9 +706,7 @@ impl SparseStabilizerMatrix {
     /// Creates an empty matrix.
     pub fn new(num_qubits: usize) -> SparseResult<Self> {
         if num_qubits == 0 {
-            return Err(SparseError::InvalidQubitCount {
-                qubits: num_qubits,
-            });
+            return Err(SparseError::InvalidQubitCount { qubits: num_qubits });
         }
 
         Ok(Self {
@@ -820,10 +716,7 @@ impl SparseStabilizerMatrix {
     }
 
     /// Creates a matrix from rows.
-    pub fn from_rows<I>(
-        num_qubits: usize,
-        rows: I,
-    ) -> SparseResult<Self>
+    pub fn from_rows<I>(num_qubits: usize, rows: I) -> SparseResult<Self>
     where
         I: IntoIterator<Item = (usize, SparsePauli)>,
     {
@@ -861,18 +754,12 @@ impl SparseStabilizerMatrix {
     }
 
     /// Deterministically iterates over rows.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&usize, &SparsePauli)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&usize, &SparsePauli)> {
         self.rows.iter()
     }
 
     /// Inserts or replaces a stabilizer row.
-    pub fn insert(
-        &mut self,
-        row: usize,
-        pauli: SparsePauli,
-    ) -> SparseResult<Option<SparsePauli>> {
+    pub fn insert(&mut self, row: usize, pauli: SparsePauli) -> SparseResult<Option<SparsePauli>> {
         if pauli.num_qubits() != self.num_qubits {
             return Err(SparseError::DimensionMismatch {
                 left: pauli.num_qubits(),
@@ -881,9 +768,7 @@ impl SparseStabilizerMatrix {
             });
         }
 
-        if row >= self.rows.len()
-            && row > self.rows.len().saturating_add(1_000_000)
-        {
+        if row >= self.rows.len() && row > self.rows.len().saturating_add(1_000_000) {
             return Err(SparseError::InvalidValue {
                 message: "stabilizer row index is unreasonably sparse",
             });
@@ -895,19 +780,14 @@ impl SparseStabilizerMatrix {
     }
 
     /// Removes a row.
-    pub fn remove(
-        &mut self,
-        row: usize,
-    ) -> Option<SparsePauli> {
+    pub fn remove(&mut self, row: usize) -> Option<SparsePauli> {
         self.rows.remove(&row)
     }
 
     /// Validates all rows.
     pub fn validate(&self) -> SparseResult<()> {
         if self.num_qubits == 0 {
-            return Err(SparseError::InvalidQubitCount {
-                qubits: 0,
-            });
+            return Err(SparseError::InvalidQubitCount { qubits: 0 });
         }
 
         for pauli in self.rows.values() {
@@ -927,16 +807,9 @@ impl SparseStabilizerMatrix {
 
     /// Conservative memory estimate.
     pub fn estimated_memory_bytes(&self) -> SparseResult<u64> {
-        let rows = usize_to_u64(
-            self.rows.len(),
-            LimitKind::Stabilizers,
-        )?;
+        let rows = usize_to_u64(self.rows.len(), LimitKind::Stabilizers)?;
 
-        let mut total = checked_mul(
-            rows,
-            ESTIMATED_STABILIZER_ROW_BYTES,
-            LimitKind::MemoryBytes,
-        )?;
+        let mut total = checked_mul(rows, ESTIMATED_STABILIZER_ROW_BYTES, LimitKind::MemoryBytes)?;
 
         for pauli in self.rows.values() {
             total = checked_add(
@@ -950,10 +823,7 @@ impl SparseStabilizerMatrix {
     }
 
     /// Canonical QEC preflight.
-    pub fn preflight(
-        &self,
-        limits: &QecLimits,
-    ) -> SparseResult<()> {
+    pub fn preflight(&self, limits: &QecLimits) -> SparseResult<()> {
         limits.validate().map_err(map_limit_error)?;
         self.validate()?;
 
@@ -1017,9 +887,7 @@ impl SparseGraph {
     /// Creates an empty graph with `node_count` nodes.
     pub fn new(node_count: usize) -> SparseResult<Self> {
         if node_count == 0 {
-            return Err(SparseError::InvalidNodeCount {
-                nodes: node_count,
-            });
+            return Err(SparseError::InvalidNodeCount { nodes: node_count });
         }
 
         Ok(Self {
@@ -1043,10 +911,7 @@ impl SparseGraph {
 
     /// Returns neighbors of a node.
     #[must_use]
-    pub fn neighbors(
-        &self,
-        node: usize,
-    ) -> Option<&BTreeSet<usize>> {
+    pub fn neighbors(&self, node: usize) -> Option<&BTreeSet<usize>> {
         if node >= self.node_count {
             return None;
         }
@@ -1056,11 +921,7 @@ impl SparseGraph {
 
     /// Returns whether an edge exists.
     #[must_use]
-    pub fn contains_edge(
-        &self,
-        from: usize,
-        to: usize,
-    ) -> bool {
+    pub fn contains_edge(&self, from: usize, to: usize) -> bool {
         if from >= self.node_count || to >= self.node_count {
             return false;
         }
@@ -1073,11 +934,7 @@ impl SparseGraph {
     /// Adds an undirected edge.
     ///
     /// Adding an existing edge is idempotent and returns `false`.
-    pub fn add_edge(
-        &mut self,
-        from: usize,
-        to: usize,
-    ) -> SparseResult<bool> {
+    pub fn add_edge(&mut self, from: usize, to: usize) -> SparseResult<bool> {
         self.validate_node(from)?;
         self.validate_node(to)?;
 
@@ -1089,32 +946,22 @@ impl SparseGraph {
             return Ok(false);
         }
 
-        self.adjacency
-            .entry(from)
-            .or_default()
-            .insert(to);
+        self.adjacency.entry(from).or_default().insert(to);
 
-        self.adjacency
-            .entry(to)
-            .or_default()
-            .insert(from);
+        self.adjacency.entry(to).or_default().insert(from);
 
-        self.edge_count = self
-            .edge_count
-            .checked_add(1)
-            .ok_or(SparseError::ArithmeticOverflow {
-                resource: LimitKind::GraphEdges,
-            })?;
+        self.edge_count =
+            self.edge_count
+                .checked_add(1)
+                .ok_or(SparseError::ArithmeticOverflow {
+                    resource: LimitKind::GraphEdges,
+                })?;
 
         Ok(true)
     }
 
     /// Removes an undirected edge.
-    pub fn remove_edge(
-        &mut self,
-        from: usize,
-        to: usize,
-    ) -> SparseResult<bool> {
+    pub fn remove_edge(&mut self, from: usize, to: usize) -> SparseResult<bool> {
         self.validate_node(from)?;
         self.validate_node(to)?;
 
@@ -1147,28 +994,18 @@ impl SparseGraph {
     }
 
     /// Deterministically iterates over graph edges.
-    pub fn edges(
-        &self,
-    ) -> impl Iterator<Item = (usize, usize)> + '_ {
+    pub fn edges(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.adjacency.iter().flat_map(|(&from, neighbors)| {
             neighbors
                 .iter()
-                .filter_map(move |&to| {
-                    if from < to {
-                        Some((from, to))
-                    } else {
-                        None
-                    }
-                })
+                .filter_map(move |&to| if from < to { Some((from, to)) } else { None })
         })
     }
 
     /// Validates graph invariants.
     pub fn validate(&self) -> SparseResult<()> {
         if self.node_count == 0 {
-            return Err(SparseError::InvalidNodeCount {
-                nodes: 0,
-            });
+            return Err(SparseError::InvalidNodeCount { nodes: 0 });
         }
 
         let mut counted_edges = 0usize;
@@ -1194,13 +1031,12 @@ impl SparseGraph {
                 }
 
                 if node < neighbor {
-                    counted_edges = counted_edges
-                        .checked_add(1)
-                        .ok_or(
-                            SparseError::ArithmeticOverflow {
+                    counted_edges =
+                        counted_edges
+                            .checked_add(1)
+                            .ok_or(SparseError::ArithmeticOverflow {
                                 resource: LimitKind::GraphEdges,
-                            },
-                        )?;
+                            })?;
                 }
             }
         }
@@ -1216,40 +1052,19 @@ impl SparseGraph {
 
     /// Conservative memory estimate.
     pub fn estimated_memory_bytes(&self) -> SparseResult<u64> {
-        let nodes = usize_to_u64(
-            self.adjacency.len(),
-            LimitKind::GraphNodes,
-        )?;
+        let nodes = usize_to_u64(self.adjacency.len(), LimitKind::GraphNodes)?;
 
-        let edges = usize_to_u64(
-            self.edge_count,
-            LimitKind::GraphEdges,
-        )?;
+        let edges = usize_to_u64(self.edge_count, LimitKind::GraphEdges)?;
 
-        let node_bytes = checked_mul(
-            nodes,
-            ESTIMATED_GRAPH_NODE_BYTES,
-            LimitKind::MemoryBytes,
-        )?;
+        let node_bytes = checked_mul(nodes, ESTIMATED_GRAPH_NODE_BYTES, LimitKind::MemoryBytes)?;
 
-        let edge_bytes = checked_mul(
-            edges,
-            ESTIMATED_EDGE_BYTES,
-            LimitKind::MemoryBytes,
-        )?;
+        let edge_bytes = checked_mul(edges, ESTIMATED_EDGE_BYTES, LimitKind::MemoryBytes)?;
 
-        checked_add(
-            node_bytes,
-            edge_bytes,
-            LimitKind::MemoryBytes,
-        )
+        checked_add(node_bytes, edge_bytes, LimitKind::MemoryBytes)
     }
 
     /// Canonical QEC preflight.
-    pub fn preflight(
-        &self,
-        limits: &QecLimits,
-    ) -> SparseResult<()> {
+    pub fn preflight(&self, limits: &QecLimits) -> SparseResult<()> {
         limits.validate().map_err(map_limit_error)?;
         self.validate()?;
 
@@ -1329,11 +1144,7 @@ pub struct SparseSyndromeEvent {
 impl SparseSyndromeEvent {
     /// Creates a binary detection event.
     #[must_use]
-    pub const fn new(
-        round: usize,
-        stabilizer: usize,
-        value: bool,
-    ) -> Self {
+    pub const fn new(round: usize, stabilizer: usize, value: bool) -> Self {
         Self {
             round,
             stabilizer,
@@ -1344,13 +1155,8 @@ impl SparseSyndromeEvent {
     }
 
     /// Sets confidence.
-    pub fn with_confidence(
-        mut self,
-        confidence: f64,
-    ) -> SparseResult<Self> {
-        if !confidence.is_finite()
-            || !(0.0..=1.0).contains(&confidence)
-        {
+    pub fn with_confidence(mut self, confidence: f64) -> SparseResult<Self> {
+        if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
             return Err(SparseError::InvalidValue {
                 message: "confidence must be finite and in [0, 1]",
             });
@@ -1362,10 +1168,7 @@ impl SparseSyndromeEvent {
 
     /// Sets a timestamp.
     #[must_use]
-    pub const fn with_timestamp(
-        mut self,
-        timestamp_ns: u64,
-    ) -> Self {
+    pub const fn with_timestamp(mut self, timestamp_ns: u64) -> Self {
         self.timestamp_ns = Some(timestamp_ns);
         self
     }
@@ -1385,10 +1188,7 @@ pub struct SparseSyndrome {
 
 impl SparseSyndrome {
     /// Creates an empty syndrome representation.
-    pub fn new(
-        max_rounds: usize,
-        max_stabilizers: usize,
-    ) -> SparseResult<Self> {
+    pub fn new(max_rounds: usize, max_stabilizers: usize) -> SparseResult<Self> {
         if max_rounds == 0 {
             return Err(SparseError::InvalidValue {
                 message: "syndrome must support at least one round",
@@ -1433,41 +1233,27 @@ impl SparseSyndrome {
     ) -> SparseResult<Option<SparseSyndromeEvent>> {
         self.validate_event(&event)?;
 
-        Ok(self
-            .events
-            .insert((event.round, event.stabilizer), event))
+        Ok(self.events.insert((event.round, event.stabilizer), event))
     }
 
     /// Removes an event.
-    pub fn remove(
-        &mut self,
-        round: usize,
-        stabilizer: usize,
-    ) -> Option<SparseSyndromeEvent> {
+    pub fn remove(&mut self, round: usize, stabilizer: usize) -> Option<SparseSyndromeEvent> {
         self.events.remove(&(round, stabilizer))
     }
 
     /// Gets an event.
     #[must_use]
-    pub fn get(
-        &self,
-        round: usize,
-        stabilizer: usize,
-    ) -> Option<&SparseSyndromeEvent> {
+    pub fn get(&self, round: usize, stabilizer: usize) -> Option<&SparseSyndromeEvent> {
         self.events.get(&(round, stabilizer))
     }
 
     /// Deterministically iterates over events.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &SparseSyndromeEvent> {
+    pub fn iter(&self) -> impl Iterator<Item = &SparseSyndromeEvent> {
         self.events.values()
     }
 
     /// Returns only active detection events.
-    pub fn detection_events(
-        &self,
-    ) -> impl Iterator<Item = &SparseSyndromeEvent> {
+    pub fn detection_events(&self) -> impl Iterator<Item = &SparseSyndromeEvent> {
         self.events.values().filter(|event| event.value)
     }
 
@@ -1488,10 +1274,7 @@ impl SparseSyndrome {
 
     /// Conservative memory estimate.
     pub fn estimated_memory_bytes(&self) -> SparseResult<u64> {
-        let count = usize_to_u64(
-            self.events.len(),
-            LimitKind::SyndromeEvents,
-        )?;
+        let count = usize_to_u64(self.events.len(), LimitKind::SyndromeEvents)?;
 
         checked_mul(
             count,
@@ -1501,10 +1284,7 @@ impl SparseSyndrome {
     }
 
     /// Canonical QEC preflight.
-    pub fn preflight(
-        &self,
-        limits: &QecLimits,
-    ) -> SparseResult<()> {
+    pub fn preflight(&self, limits: &QecLimits) -> SparseResult<()> {
         limits.validate().map_err(map_limit_error)?;
         self.validate()?;
 
@@ -1545,10 +1325,7 @@ impl SparseSyndrome {
         Ok(())
     }
 
-    fn validate_event(
-        &self,
-        event: &SparseSyndromeEvent,
-    ) -> SparseResult<()> {
+    fn validate_event(&self, event: &SparseSyndromeEvent) -> SparseResult<()> {
         if event.round >= self.max_rounds {
             return Err(SparseError::IndexOutOfRange {
                 index: event.round,
@@ -1566,9 +1343,7 @@ impl SparseSyndrome {
         }
 
         if let Some(confidence) = event.confidence {
-            if !confidence.is_finite()
-                || !(0.0..=1.0).contains(&confidence)
-            {
+            if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
                 return Err(SparseError::InvalidValue {
                     message: "syndrome confidence must be finite and in [0, 1]",
                 });
@@ -1604,10 +1379,7 @@ pub struct SparseCorrectionEntry {
 
 impl SparseCorrectionEntry {
     /// Creates a correction entry.
-    pub fn new(
-        qubit: usize,
-        operation: u8,
-    ) -> SparseResult<Self> {
+    pub fn new(qubit: usize, operation: u8) -> SparseResult<Self> {
         if operation > 3 {
             return Err(SparseError::InvalidValue {
                 message: "correction operation must be 0, 1, 2, or 3",
@@ -1638,9 +1410,7 @@ impl SparseCorrection {
     /// Creates an empty correction.
     pub fn new(num_qubits: usize) -> SparseResult<Self> {
         if num_qubits == 0 {
-            return Err(SparseError::InvalidQubitCount {
-                qubits: num_qubits,
-            });
+            return Err(SparseError::InvalidQubitCount { qubits: num_qubits });
         }
 
         Ok(Self {
@@ -1676,10 +1446,7 @@ impl SparseCorrection {
     /// Inserts a correction.
     ///
     /// Identity removes an existing correction.
-    pub fn insert(
-        &mut self,
-        entry: SparseCorrectionEntry,
-    ) -> SparseResult<Option<u8>> {
+    pub fn insert(&mut self, entry: SparseCorrectionEntry) -> SparseResult<Option<u8>> {
         self.validate_qubit(entry.qubit)?;
 
         if entry.operation > 3 {
@@ -1691,38 +1458,27 @@ impl SparseCorrection {
         if entry.is_identity() {
             Ok(self.entries.remove(&entry.qubit))
         } else {
-            Ok(self.entries.insert(
-                entry.qubit,
-                entry.operation,
-            ))
+            Ok(self.entries.insert(entry.qubit, entry.operation))
         }
     }
 
     /// Removes a correction.
-    pub fn remove(
-        &mut self,
-        qubit: usize,
-    ) -> SparseResult<Option<u8>> {
+    pub fn remove(&mut self, qubit: usize) -> SparseResult<Option<u8>> {
         self.validate_qubit(qubit)?;
         Ok(self.entries.remove(&qubit))
     }
 
     /// Deterministically iterates over corrections.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = SparseCorrectionEntry> + '_ {
-        self.entries.iter().map(|(&qubit, &operation)| {
-            SparseCorrectionEntry { qubit, operation }
-        })
+    pub fn iter(&self) -> impl Iterator<Item = SparseCorrectionEntry> + '_ {
+        self.entries
+            .iter()
+            .map(|(&qubit, &operation)| SparseCorrectionEntry { qubit, operation })
     }
 
     /// Composes another correction modulo global phase.
     ///
     /// Pauli composition is represented by XOR of the binary X/Z bits.
-    pub fn compose(
-        &mut self,
-        other: &Self,
-    ) -> SparseResult<()> {
+    pub fn compose(&mut self, other: &Self) -> SparseResult<()> {
         if self.num_qubits != other.num_qubits {
             return Err(SparseError::DimensionMismatch {
                 left: self.num_qubits,
@@ -1732,21 +1488,14 @@ impl SparseCorrection {
         }
 
         for entry in other.iter() {
-            let current =
-                self.entries.get(&entry.qubit).copied().unwrap_or(0);
+            let current = self.entries.get(&entry.qubit).copied().unwrap_or(0);
 
-            let composed = compose_pauli_codes(
-                current,
-                entry.operation,
-            );
+            let composed = compose_pauli_codes(current, entry.operation);
 
             if composed == 0 {
                 self.entries.remove(&entry.qubit);
             } else {
-                self.entries.insert(
-                    entry.qubit,
-                    composed,
-                );
+                self.entries.insert(entry.qubit, composed);
             }
         }
 
@@ -1756,9 +1505,7 @@ impl SparseCorrection {
     /// Validates invariants.
     pub fn validate(&self) -> SparseResult<()> {
         if self.num_qubits == 0 {
-            return Err(SparseError::InvalidQubitCount {
-                qubits: 0,
-            });
+            return Err(SparseError::InvalidQubitCount { qubits: 0 });
         }
 
         for (&qubit, &operation) in &self.entries {
@@ -1776,23 +1523,13 @@ impl SparseCorrection {
 
     /// Conservative memory estimate.
     pub fn estimated_memory_bytes(&self) -> SparseResult<u64> {
-        let entries = usize_to_u64(
-            self.entries.len(),
-            LimitKind::MemoryBytes,
-        )?;
+        let entries = usize_to_u64(self.entries.len(), LimitKind::MemoryBytes)?;
 
-        checked_mul(
-            entries,
-            ESTIMATED_CORRECTION_BYTES,
-            LimitKind::MemoryBytes,
-        )
+        checked_mul(entries, ESTIMATED_CORRECTION_BYTES, LimitKind::MemoryBytes)
     }
 
     /// Canonical QEC preflight.
-    pub fn preflight(
-        &self,
-        limits: &QecLimits,
-    ) -> SparseResult<()> {
+    pub fn preflight(&self, limits: &QecLimits) -> SparseResult<()> {
         limits.validate().map_err(map_limit_error)?;
         self.validate()?;
 
@@ -1825,10 +1562,7 @@ impl SparseCorrection {
         Ok(())
     }
 
-    fn validate_qubit(
-        &self,
-        qubit: usize,
-    ) -> SparseResult<()> {
+    fn validate_qubit(&self, qubit: usize) -> SparseResult<()> {
         if qubit >= self.num_qubits {
             return Err(SparseError::IndexOutOfRange {
                 index: qubit,
@@ -1854,10 +1588,7 @@ impl SparseCorrection {
 /// 3 = Z
 /// ```
 #[must_use]
-pub const fn compose_pauli_codes(
-    left: u8,
-    right: u8,
-) -> u8 {
+pub const fn compose_pauli_codes(left: u8, right: u8) -> u8 {
     let left_x = (left == 1) || (left == 2);
     let left_z = (left == 2) || (left == 3);
 
@@ -1903,18 +1634,11 @@ pub fn preflight(
 
         let memory = value.estimated_memory_bytes()?;
 
-        estimate.memory_bytes = checked_add(
-            estimate.memory_bytes,
-            memory,
-            LimitKind::MemoryBytes,
-        )?;
+        estimate.memory_bytes = checked_add(estimate.memory_bytes, memory, LimitKind::MemoryBytes)?;
 
         estimate.entries = checked_add(
             estimate.entries,
-            usize_to_u64(
-                value.support_size(),
-                LimitKind::MemoryBytes,
-            )?,
+            usize_to_u64(value.support_size(), LimitKind::MemoryBytes)?,
             LimitKind::MemoryBytes,
         )?;
     }
@@ -1924,18 +1648,11 @@ pub fn preflight(
 
         let memory = value.estimated_memory_bytes()?;
 
-        estimate.memory_bytes = checked_add(
-            estimate.memory_bytes,
-            memory,
-            LimitKind::MemoryBytes,
-        )?;
+        estimate.memory_bytes = checked_add(estimate.memory_bytes, memory, LimitKind::MemoryBytes)?;
 
         estimate.stabilizer_rows = checked_add(
             estimate.stabilizer_rows,
-            usize_to_u64(
-                value.row_count(),
-                LimitKind::Stabilizers,
-            )?,
+            usize_to_u64(value.row_count(), LimitKind::Stabilizers)?,
             LimitKind::Stabilizers,
         )?;
     }
@@ -1945,27 +1662,17 @@ pub fn preflight(
 
         let memory = value.estimated_memory_bytes()?;
 
-        estimate.memory_bytes = checked_add(
-            estimate.memory_bytes,
-            memory,
-            LimitKind::MemoryBytes,
-        )?;
+        estimate.memory_bytes = checked_add(estimate.memory_bytes, memory, LimitKind::MemoryBytes)?;
 
         estimate.graph_nodes = checked_add(
             estimate.graph_nodes,
-            usize_to_u64(
-                value.node_count(),
-                LimitKind::GraphNodes,
-            )?,
+            usize_to_u64(value.node_count(), LimitKind::GraphNodes)?,
             LimitKind::GraphNodes,
         )?;
 
         estimate.graph_edges = checked_add(
             estimate.graph_edges,
-            usize_to_u64(
-                value.edge_count(),
-                LimitKind::GraphEdges,
-            )?,
+            usize_to_u64(value.edge_count(), LimitKind::GraphEdges)?,
             LimitKind::GraphEdges,
         )?;
     }
@@ -1975,18 +1682,11 @@ pub fn preflight(
 
         let memory = value.estimated_memory_bytes()?;
 
-        estimate.memory_bytes = checked_add(
-            estimate.memory_bytes,
-            memory,
-            LimitKind::MemoryBytes,
-        )?;
+        estimate.memory_bytes = checked_add(estimate.memory_bytes, memory, LimitKind::MemoryBytes)?;
 
         estimate.syndrome_events = checked_add(
             estimate.syndrome_events,
-            usize_to_u64(
-                value.event_count(),
-                LimitKind::SyndromeEvents,
-            )?,
+            usize_to_u64(value.event_count(), LimitKind::SyndromeEvents)?,
             LimitKind::SyndromeEvents,
         )?;
     }
@@ -1996,18 +1696,11 @@ pub fn preflight(
 
         let memory = value.estimated_memory_bytes()?;
 
-        estimate.memory_bytes = checked_add(
-            estimate.memory_bytes,
-            memory,
-            LimitKind::MemoryBytes,
-        )?;
+        estimate.memory_bytes = checked_add(estimate.memory_bytes, memory, LimitKind::MemoryBytes)?;
 
         estimate.correction_entries = checked_add(
             estimate.correction_entries,
-            usize_to_u64(
-                value.len(),
-                LimitKind::MemoryBytes,
-            )?,
+            usize_to_u64(value.len(), LimitKind::MemoryBytes)?,
             LimitKind::MemoryBytes,
         )?;
     }
@@ -2036,12 +1729,7 @@ mod tests {
 
     #[test]
     fn pauli_support_is_deterministic() {
-        let pauli = SparsePauli::from_supports(
-            16,
-            [7, 2, 12],
-            [12, 4],
-        )
-        .unwrap();
+        let pauli = SparsePauli::from_supports(16, [7, 2, 12], [12, 4]).unwrap();
 
         let support: Vec<_> = pauli.support().collect();
 
@@ -2050,8 +1738,7 @@ mod tests {
 
     #[test]
     fn pauli_y_is_encoded_by_x_and_z() {
-        let pauli =
-            SparsePauli::from_supports(4, [2], [2]).unwrap();
+        let pauli = SparsePauli::from_supports(4, [2], [2]).unwrap();
 
         assert_eq!(pauli.component(2), 2);
         assert_eq!(pauli.weight(), 1);
@@ -2059,11 +1746,9 @@ mod tests {
 
     #[test]
     fn pauli_symplectic_product_detects_anticommutation() {
-        let x =
-            SparsePauli::from_supports(2, [0], []).unwrap();
+        let x = SparsePauli::from_supports(2, [0], []).unwrap();
 
-        let z =
-            SparsePauli::from_supports(2, [], [0]).unwrap();
+        let z = SparsePauli::from_supports(2, [], [0]).unwrap();
 
         assert_eq!(x.symplectic_product(&z).unwrap(), 1);
         assert!(!x.commutes_with(&z).unwrap());
@@ -2071,11 +1756,9 @@ mod tests {
 
     #[test]
     fn pauli_multiplication_is_xor_based() {
-        let x =
-            SparsePauli::from_supports(2, [0], []).unwrap();
+        let x = SparsePauli::from_supports(2, [0], []).unwrap();
 
-        let z =
-            SparsePauli::from_supports(2, [], [0]).unwrap();
+        let z = SparsePauli::from_supports(2, [], [0]).unwrap();
 
         let y = x.multiply(&z).unwrap();
 
@@ -2084,11 +1767,9 @@ mod tests {
 
     #[test]
     fn stabilizer_matrix_is_dimension_safe() {
-        let mut matrix =
-            SparseStabilizerMatrix::new(5).unwrap();
+        let mut matrix = SparseStabilizerMatrix::new(5).unwrap();
 
-        let row =
-            SparsePauli::from_supports(5, [0], [1]).unwrap();
+        let row = SparsePauli::from_supports(5, [0], [1]).unwrap();
 
         matrix.insert(0, row).unwrap();
 
@@ -2130,24 +1811,19 @@ mod tests {
 
     #[test]
     fn syndrome_is_keyed_by_round_and_stabilizer() {
-        let mut syndrome =
-            SparseSyndrome::new(8, 16).unwrap();
+        let mut syndrome = SparseSyndrome::new(8, 16).unwrap();
 
         syndrome
             .insert(SparseSyndromeEvent::new(2, 7, true))
             .unwrap();
 
-        assert_eq!(
-            syndrome.get(2, 7).unwrap().value,
-            true
-        );
+        assert_eq!(syndrome.get(2, 7).unwrap().value, true);
         assert_eq!(syndrome.event_count(), 1);
     }
 
     #[test]
     fn syndrome_duplicate_key_replaces_event() {
-        let mut syndrome =
-            SparseSyndrome::new(8, 16).unwrap();
+        let mut syndrome = SparseSyndrome::new(8, 16).unwrap();
 
         syndrome
             .insert(SparseSyndromeEvent::new(2, 7, true))
@@ -2163,8 +1839,7 @@ mod tests {
 
     #[test]
     fn correction_identity_is_not_stored() {
-        let mut correction =
-            SparseCorrection::new(8).unwrap();
+        let mut correction = SparseCorrection::new(8).unwrap();
 
         correction
             .insert(SparseCorrectionEntry::new(3, 1).unwrap())
@@ -2181,21 +1856,16 @@ mod tests {
 
     #[test]
     fn correction_composition_is_deterministic() {
-        let mut left =
-            SparseCorrection::new(8).unwrap();
+        let mut left = SparseCorrection::new(8).unwrap();
 
-        let mut right =
-            SparseCorrection::new(8).unwrap();
+        let mut right = SparseCorrection::new(8).unwrap();
 
-        left.insert(
-            SparseCorrectionEntry::new(2, 1).unwrap(),
-        )
-        .unwrap();
+        left.insert(SparseCorrectionEntry::new(2, 1).unwrap())
+            .unwrap();
 
-        right.insert(
-            SparseCorrectionEntry::new(2, 3).unwrap(),
-        )
-        .unwrap();
+        right
+            .insert(SparseCorrectionEntry::new(2, 3).unwrap())
+            .unwrap();
 
         left.compose(&right).unwrap();
 
@@ -2206,22 +1876,13 @@ mod tests {
     fn aggregate_preflight_accepts_valid_structures() {
         let limits = QecLimits::new();
 
-        let pauli =
-            SparsePauli::from_supports(8, [1, 4], [4]).unwrap();
+        let pauli = SparsePauli::from_supports(8, [1, 4], [4]).unwrap();
 
         let mut graph = SparseGraph::new(8).unwrap();
         graph.add_edge(0, 1).unwrap();
         graph.add_edge(1, 2).unwrap();
 
-        let estimate = preflight(
-            &limits,
-            Some(&pauli),
-            None,
-            Some(&graph),
-            None,
-            None,
-        )
-        .unwrap();
+        let estimate = preflight(&limits, Some(&pauli), None, Some(&graph), None, None).unwrap();
 
         assert!(estimate.memory_bytes > 0);
         assert_eq!(estimate.graph_nodes, 8);
@@ -2246,13 +1907,8 @@ mod tests {
 
     #[test]
     fn invalid_confidence_is_rejected() {
-        let event =
-            SparseSyndromeEvent::new(0, 0, true)
-                .with_confidence(2.0);
+        let event = SparseSyndromeEvent::new(0, 0, true).with_confidence(2.0);
 
-        assert!(matches!(
-            event,
-            Err(SparseError::InvalidValue { .. })
-        ));
+        assert!(matches!(event, Err(SparseError::InvalidValue { .. })));
     }
 }

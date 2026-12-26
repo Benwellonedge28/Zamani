@@ -77,12 +77,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::hybrid::data::values::{CanonicalEntityRef, CrossDomainValue};
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::ids::DomainInstanceId;
-use crate::hybrid::data::values::{
-    CanonicalEntityRef,
-    CrossDomainValue,
-};
 
 /// Describes when the source value is available to a consumer.
 ///
@@ -119,11 +116,9 @@ impl ValueAvailability {
     pub fn validate(&self) -> Result<(), HybridError> {
         match self {
             Self::Immediate => Ok(()),
-            Self::AfterDependency(reference) | Self::Deferred(reference) => {
-                reference.validate().map_err(|error| {
-                    error.in_component("hybrid data exchange availability")
-                })
-            }
+            Self::AfterDependency(reference) | Self::Deferred(reference) => reference
+                .validate()
+                .map_err(|error| error.in_component("hybrid data exchange availability")),
         }
     }
 }
@@ -370,26 +365,22 @@ impl CrossDomainExchange {
 
         self.destination_representation
             .validate()
-            .map_err(|error| {
-                error.in_component("hybrid data exchange destination")
-            })?;
+            .map_err(|error| error.in_component("hybrid data exchange destination"))?;
 
         self.availability
             .validate()
-            .map_err(|error| {
-                error.in_component("hybrid data exchange availability")
-            })?;
+            .map_err(|error| error.in_component("hybrid data exchange availability"))?;
 
         if let Some(conversion) = &self.conversion {
-            conversion.validate().map_err(|error| {
-                error.in_component("hybrid data exchange conversion")
-            })?;
+            conversion
+                .validate()
+                .map_err(|error| error.in_component("hybrid data exchange conversion"))?;
         }
 
         if let Some(contract) = &self.ownership_contract {
-            contract.validate().map_err(|error| {
-                error.in_component("hybrid data exchange ownership")
-            })?;
+            contract
+                .validate()
+                .map_err(|error| error.in_component("hybrid data exchange ownership"))?;
         }
 
         self.validate_representation_contract()?;
@@ -440,9 +431,7 @@ impl CrossDomainExchange {
     fn validate_transfer_contract(&self) -> Result<(), HybridError> {
         match self.transfer {
             TransferSemantics::Converted => {
-                if self.compatibility
-                    != RepresentationCompatibility::RequiresConversion
-                {
+                if self.compatibility != RepresentationCompatibility::RequiresConversion {
                     return Err(exchange_error(
                         HybridErrorCode::InvalidContract,
                         "converted transfer semantics require an explicit representation conversion",
@@ -453,8 +442,7 @@ impl CrossDomainExchange {
             TransferSemantics::Deferred => {
                 if !matches!(
                     self.availability,
-                    ValueAvailability::AfterDependency(_)
-                        | ValueAvailability::Deferred(_)
+                    ValueAvailability::AfterDependency(_) | ValueAvailability::Deferred(_)
                 ) {
                     return Err(exchange_error(
                         HybridErrorCode::InvalidContract,
@@ -489,8 +477,7 @@ impl CrossDomainExchange {
         if self.ownership == ExchangeOwnership::Deferred
             && !matches!(
                 self.availability,
-                ValueAvailability::AfterDependency(_)
-                    | ValueAvailability::Deferred(_)
+                ValueAvailability::AfterDependency(_) | ValueAvailability::Deferred(_)
             )
         {
             return Err(exchange_error(
@@ -546,26 +533,15 @@ impl TryFrom<CrossDomainExchangeWire> for CrossDomainExchange {
 }
 
 /// Construct a structured exchange error with consistent component context.
-fn exchange_error(
-    code: HybridErrorCode,
-    message: impl Into<String>,
-) -> HybridError {
+fn exchange_error(code: HybridErrorCode, message: impl Into<String>) -> HybridError {
     HybridError::new(code, message).in_component("hybrid data exchange")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hybrid::data::values::{
-        CanonicalTypeRef,
-        ValueProvenance,
-    };
-    use crate::hybrid::ids::{
-        CrossDomainValueId,
-        GraphScopedId,
-        HybridGraphId,
-        IdComponent,
-    };
+    use crate::hybrid::data::values::{CanonicalTypeRef, ValueProvenance};
+    use crate::hybrid::ids::{CrossDomainValueId, GraphScopedId, HybridGraphId, IdComponent};
 
     fn graph(value: u128) -> HybridGraphId {
         HybridGraphId::new(value).expect("non-zero graph ID")
@@ -585,26 +561,19 @@ mod tests {
         ))
     }
 
-    fn reference(
-        namespace: &str,
-        kind: &str,
-        identifier: &str,
-    ) -> CanonicalEntityRef {
-        CanonicalEntityRef::new(namespace, kind, identifier)
-            .expect("valid canonical reference")
+    fn reference(namespace: &str, kind: &str, identifier: &str) -> CanonicalEntityRef {
+        CanonicalEntityRef::new(namespace, kind, identifier).expect("valid canonical reference")
     }
 
     fn value(graph: HybridGraphId) -> CrossDomainValue {
         CrossDomainValue::new(
             value_id(graph, 1),
             domain(graph, 2),
-            CanonicalTypeRef::new("semantic", "i32")
-                .expect("valid type reference"),
+            CanonicalTypeRef::new("semantic", "i32").expect("valid type reference"),
             reference("classical.ir", "value", "v1"),
             None,
             Vec::new(),
-            ValueProvenance::new(None, Vec::new())
-                .expect("valid provenance"),
+            ValueProvenance::new(None, Vec::new()).expect("valid provenance"),
         )
         .expect("valid cross-domain value")
     }
@@ -740,11 +709,7 @@ mod tests {
 
     #[test]
     fn rejects_malformed_canonical_reference() {
-        let result = CanonicalEntityRef::new(
-            "classical.ir",
-            "representation",
-            " ",
-        );
+        let result = CanonicalEntityRef::new("classical.ir", "representation", " ");
 
         assert!(result.is_err());
     }
@@ -752,8 +717,7 @@ mod tests {
     #[test]
     fn exchange_round_trip_preserves_contract() {
         let original = direct_exchange();
-        let encoded =
-            serde_json::to_string(&original).expect("serialize exchange");
+        let encoded = serde_json::to_string(&original).expect("serialize exchange");
 
         let decoded: CrossDomainExchange =
             serde_json::from_str(&encoded).expect("deserialize exchange");

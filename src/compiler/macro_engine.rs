@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -281,20 +280,13 @@ pub enum MacroError {
     },
 
     /// The template contains an invalid placeholder form.
-    InvalidPlaceholder {
-        macro_name: String,
-        offset: usize,
-    },
+    InvalidPlaceholder { macro_name: String, offset: usize },
 
     /// A macro with the same registry key already exists.
-    MacroAlreadyRegistered {
-        name: String,
-    },
+    MacroAlreadyRegistered { name: String },
 
     /// No registered macro has the requested key.
-    MacroNotFound {
-        name: String,
-    },
+    MacroNotFound { name: String },
 
     /// The number of supplied arguments differs from the parameter count.
     ArgumentCountMismatch {
@@ -311,14 +303,10 @@ pub enum MacroError {
     },
 
     /// The configured registry-size budget has been reached.
-    RegistryLimitExceeded {
-        limit: usize,
-    },
+    RegistryLimitExceeded { limit: usize },
 
     /// Checked size accounting could not represent the requested result.
-    SizeOverflow {
-        macro_name: String,
-    },
+    SizeOverflow { macro_name: String },
 
     /// A caller supplied an invalid configuration.
     InvalidConfiguration(String),
@@ -351,10 +339,7 @@ impl fmt::Display for MacroError {
                     "macro {macro_name:?} references undeclared parameter {parameter:?}"
                 )
             }
-            Self::InvalidPlaceholder {
-                macro_name,
-                offset,
-            } => {
+            Self::InvalidPlaceholder { macro_name, offset } => {
                 write!(
                     formatter,
                     "macro {macro_name:?} contains an invalid placeholder at byte offset {offset}"
@@ -454,10 +439,7 @@ impl MacroEngine {
     ///
     /// Validation and template compilation happen before registry mutation.
     /// A failed registration therefore leaves the registry unchanged.
-    pub fn register(
-        &mut self,
-        definition: MacroDefinition,
-    ) -> Result<(), MacroError> {
+    pub fn register(&mut self, definition: MacroDefinition) -> Result<(), MacroError> {
         definition.validate()?;
 
         if self.macros.contains_key(&definition.name) {
@@ -536,11 +518,7 @@ impl MacroEngine {
     }
 
     /// Expand a registered macro using owned string arguments.
-    pub fn expand(
-        &self,
-        macro_name: &str,
-        args: &[String],
-    ) -> Result<String, MacroError> {
+    pub fn expand(&self, macro_name: &str, args: &[String]) -> Result<String, MacroError> {
         let borrowed: Vec<&str> = args.iter().map(String::as_str).collect();
         self.expand_str(macro_name, &borrowed)
     }
@@ -548,11 +526,7 @@ impl MacroEngine {
     /// Expand a registered macro using borrowed string arguments.
     ///
     /// This method avoids cloning each argument before expansion.
-    pub fn expand_str(
-        &self,
-        macro_name: &str,
-        args: &[&str],
-    ) -> Result<String, MacroError> {
+    pub fn expand_str(&self, macro_name: &str, args: &[&str]) -> Result<String, MacroError> {
         let registered = self
             .macros
             .get(macro_name)
@@ -611,11 +585,12 @@ impl MacroEngine {
                 TemplatePart::Parameter(index) => args[*index].len(),
             };
 
-            output_size = output_size
-                .checked_add(part_size)
-                .ok_or_else(|| MacroError::SizeOverflow {
-                    macro_name: definition.name.clone(),
-                })?;
+            output_size =
+                output_size
+                    .checked_add(part_size)
+                    .ok_or_else(|| MacroError::SizeOverflow {
+                        macro_name: definition.name.clone(),
+                    })?;
 
             if let Some(limit) = self.config.max_expansion_size {
                 if output_size > limit {
@@ -673,10 +648,7 @@ fn validate_macro_key(name: &str) -> Result<(), MacroError> {
 }
 
 /// Validate a parameter key supplied by a canonical caller or template user.
-fn validate_parameter_key(
-    macro_name: &str,
-    parameter: &str,
-) -> Result<(), MacroError> {
+fn validate_parameter_key(macro_name: &str, parameter: &str) -> Result<(), MacroError> {
     if parameter.is_empty()
         || parameter.trim() != parameter
         || parameter.chars().any(char::is_whitespace)
@@ -685,9 +657,7 @@ fn validate_parameter_key(
         || parameter.contains('}')
         || parameter.contains(':')
     {
-        return Err(MacroError::InvalidParameterName(
-            parameter.to_owned(),
-        ));
+        return Err(MacroError::InvalidParameterName(parameter.to_owned()));
     }
 
     let _ = macro_name;
@@ -695,9 +665,7 @@ fn validate_parameter_key(
 }
 
 /// Compile a definition into literal and parameter segments.
-fn compile_definition(
-    definition: MacroDefinition,
-) -> Result<RegisteredMacro, MacroError> {
+fn compile_definition(definition: MacroDefinition) -> Result<RegisteredMacro, MacroError> {
     let mut indices = BTreeMap::new();
 
     for (index, parameter) in definition.parameters.iter().enumerate() {
@@ -734,10 +702,7 @@ fn compile_template(
             continue;
         }
 
-        let Some(relative_end) = bytes[cursor + 1..]
-            .iter()
-            .position(|byte| *byte == b'}')
-        else {
+        let Some(relative_end) = bytes[cursor + 1..].iter().position(|byte| *byte == b'}') else {
             // An unmatched brace is ordinary literal source text.
             cursor += 1;
             continue;
@@ -794,9 +759,7 @@ fn is_placeholder_key(value: &str) -> bool {
     };
 
     (first == '_' || first.is_alphabetic())
-        && characters.all(|character| {
-            character == '_' || character.is_alphanumeric()
-        })
+        && characters.all(|character| character == '_' || character.is_alphanumeric())
 }
 
 // =============================================================================
@@ -807,11 +770,7 @@ fn is_placeholder_key(value: &str) -> bool {
 mod tests {
     use super::*;
 
-    fn definition(
-        name: &str,
-        parameters: &[&str],
-        template: &str,
-    ) -> MacroDefinition {
+    fn definition(name: &str, parameters: &[&str], template: &str) -> MacroDefinition {
         MacroDefinition::new(
             name,
             parameters.iter().map(|value| (*value).to_owned()).collect(),
@@ -901,31 +860,22 @@ mod tests {
         let mut engine = MacroEngine::new();
 
         engine
-            .register(definition(
-                "pair",
-                &["x", "x_long"],
-                "{x_long}:{x}",
-            ))
+            .register(definition("pair", &["x", "x_long"], "{x_long}:{x}"))
             .expect("registration");
 
         assert_eq!(
-            engine.expand_str("pair", &["short", "long"]).expect("expansion"),
+            engine
+                .expand_str("pair", &["short", "long"])
+                .expect("expansion"),
             "long:short"
         );
     }
 
     #[test]
     fn unknown_placeholder_is_rejected() {
-        let result = MacroDefinition::new(
-            "invalid",
-            vec!["known".to_owned()],
-            "{unknown}",
-        );
+        let result = MacroDefinition::new("invalid", vec!["known".to_owned()], "{unknown}");
 
-        assert!(matches!(
-            result,
-            Err(MacroError::UnknownParameter { .. })
-        ));
+        assert!(matches!(result, Err(MacroError::UnknownParameter { .. })));
     }
 
     #[test]
@@ -936,10 +886,7 @@ mod tests {
             "{value}",
         );
 
-        assert!(matches!(
-            result,
-            Err(MacroError::DuplicateParameter { .. })
-        ));
+        assert!(matches!(result, Err(MacroError::DuplicateParameter { .. })));
     }
 
     #[test]
@@ -969,7 +916,10 @@ mod tests {
             .expect("previous definition");
 
         assert_eq!(previous.template, "first");
-        assert_eq!(engine.expand_str("sample", &[]).expect("expansion"), "second");
+        assert_eq!(
+            engine.expand_str("sample", &[]).expect("expansion"),
+            "second"
+        );
     }
 
     #[test]
@@ -980,20 +930,18 @@ mod tests {
             .register(definition("sample", &[], "first"))
             .expect("registration");
 
-        let result = engine.register_or_replace(
-            MacroDefinition {
-                name: "sample".to_owned(),
-                parameters: vec!["declared".to_owned()],
-                template: "{missing}".to_owned(),
-            },
+        let result = engine.register_or_replace(MacroDefinition {
+            name: "sample".to_owned(),
+            parameters: vec!["declared".to_owned()],
+            template: "{missing}".to_owned(),
+        });
+
+        assert!(matches!(result, Err(MacroError::UnknownParameter { .. })));
+
+        assert_eq!(
+            engine.expand_str("sample", &[]).expect("expansion"),
+            "first"
         );
-
-        assert!(matches!(
-            result,
-            Err(MacroError::UnknownParameter { .. })
-        ));
-
-        assert_eq!(engine.expand_str("sample", &[]).expect("expansion"), "first");
     }
 
     #[test]
@@ -1048,7 +996,10 @@ mod tests {
             .register(definition("empty", &[], ""))
             .expect("registration");
 
-        assert_eq!(engine.expand_str("empty", &[]).expect("empty expansion"), "");
+        assert_eq!(
+            engine.expand_str("empty", &[]).expect("empty expansion"),
+            ""
+        );
     }
 
     #[test]
@@ -1086,17 +1037,19 @@ mod tests {
     fn macro_names_are_returned_in_deterministic_order() {
         let mut engine = MacroEngine::new();
 
-        engine.register(definition("zeta", &[], "z")).expect("registration");
-        engine.register(definition("alpha", &[], "a")).expect("registration");
-        engine.register(definition("middle", &[], "m")).expect("registration");
+        engine
+            .register(definition("zeta", &[], "z"))
+            .expect("registration");
+        engine
+            .register(definition("alpha", &[], "a"))
+            .expect("registration");
+        engine
+            .register(definition("middle", &[], "m"))
+            .expect("registration");
 
         assert_eq!(
             engine.macro_names(),
-            vec![
-                "alpha".to_owned(),
-                "middle".to_owned(),
-                "zeta".to_owned(),
-            ]
+            vec!["alpha".to_owned(), "middle".to_owned(), "zeta".to_owned(),]
         );
     }
 
@@ -1134,7 +1087,9 @@ mod tests {
             .expect("registration");
 
         assert_eq!(
-            engine.expand_str("identity", &["量子 вычисление"]).expect("expansion"),
+            engine
+                .expand_str("identity", &["量子 вычисление"])
+                .expect("expansion"),
             "量子 вычисление"
         );
     }
@@ -1149,7 +1104,9 @@ mod tests {
         definition.template = "changed".to_owned();
 
         assert_eq!(
-            engine.expand_str("snapshot", &["original"]).expect("expansion"),
+            engine
+                .expand_str("snapshot", &["original"])
+                .expect("expansion"),
             "original"
         );
     }

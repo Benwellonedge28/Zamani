@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -434,8 +433,7 @@ pub mod scheduling;
 // ============================================================================
 
 /// Stable architectural identity of compiler planning.
-pub const PLANNING_MODULE_NAME: &str =
-    "zamani.compiler.planning";
+pub const PLANNING_MODULE_NAME: &str = "zamani.compiler.planning";
 
 /// Public composition API version.
 ///
@@ -463,21 +461,10 @@ pub const fn module_name() -> &'static str {
 // ============================================================================
 
 pub use self::target_discovery::{
-    DiscoveredTarget,
-    DiscoveryError,
-    DiscoveryPolicy,
-    DiscoveryProviderId,
-    DiscoveryReport,
-    DiscoveryRequest,
-    ProviderFailure,
-    RejectedDescriptor,
-    RejectionReason,
-    TargetDiscovery,
-    TargetDiscoveryProvider,
-    TargetDiscoveryRegistry,
-    TargetIdentityConflict,
-    TARGET_DISCOVERY_API_VERSION,
-    TARGET_DISCOVERY_MODULE_NAME,
+    DiscoveredTarget, DiscoveryError, DiscoveryPolicy, DiscoveryProviderId, DiscoveryReport,
+    DiscoveryRequest, ProviderFailure, RejectedDescriptor, RejectionReason, TargetDiscovery,
+    TargetDiscoveryProvider, TargetDiscoveryRegistry, TargetIdentityConflict,
+    TARGET_DISCOVERY_API_VERSION, TARGET_DISCOVERY_MODULE_NAME,
 };
 
 // ============================================================================
@@ -485,13 +472,8 @@ pub use self::target_discovery::{
 // ============================================================================
 
 pub use self::capability_matching::{
-    target_evidence_subject,
-    CapabilityMatchError,
-    CapabilityMatcher,
-    CapabilityMatchReport,
-    TargetCapabilityMatch,
-    TargetMatchDisposition,
-    CAPABILITY_MATCHING_API_VERSION,
+    target_evidence_subject, CapabilityMatchError, CapabilityMatchReport, CapabilityMatcher,
+    TargetCapabilityMatch, TargetMatchDisposition, CAPABILITY_MATCHING_API_VERSION,
     CAPABILITY_MATCHING_MODULE_NAME,
 };
 
@@ -514,20 +496,10 @@ pub use self::feasibility::FEASIBILITY_API_VERSION;
 // ============================================================================
 
 pub use self::resource_planning::{
-    DemandDisposition,
-    ResourceDemandClass,
-    ResourceEvidenceError,
-    ResourceEvidenceProvider,
-    ResourceEvidenceSnapshot,
-    ResourceDimensionAssessment,
-    ResourcePlanner,
-    ResourcePlanningError,
-    ResourcePlanningReport,
-    ResourcePolicyObligation,
-    TargetResourceDisposition,
-    TargetResourcePlan,
-    RESOURCE_PLANNING_API_VERSION,
-    RESOURCE_PLANNING_MODULE_NAME,
+    DemandDisposition, ResourceDemandClass, ResourceDimensionAssessment, ResourceEvidenceError,
+    ResourceEvidenceProvider, ResourceEvidenceSnapshot, ResourcePlanner, ResourcePlanningError,
+    ResourcePlanningReport, ResourcePolicyObligation, TargetResourceDisposition,
+    TargetResourcePlan, RESOURCE_PLANNING_API_VERSION, RESOURCE_PLANNING_MODULE_NAME,
 };
 
 // ============================================================================
@@ -535,20 +507,9 @@ pub use self::resource_planning::{
 // ============================================================================
 
 pub use self::partitioning::{
-    PartitionBoundary,
-    PartitionSegment,
-    PartitionSegmentId,
-    Partitioner,
-    PartitioningDisposition,
-    PartitioningError,
-    PartitioningOptions,
-    PartitioningReport,
-    PartitioningWorkload,
-    UnassignedReason,
-    UnassignedWorkItem,
-    UnresolvedDependency,
-    WorkItem,
-    PARTITIONING_API_VERSION,
+    PartitionBoundary, PartitionSegment, PartitionSegmentId, Partitioner, PartitioningDisposition,
+    PartitioningError, PartitioningOptions, PartitioningReport, PartitioningWorkload,
+    UnassignedReason, UnassignedWorkItem, UnresolvedDependency, WorkItem, PARTITIONING_API_VERSION,
     PARTITIONING_MODULE_NAME,
 };
 
@@ -583,15 +544,8 @@ pub use self::routing::COMPILER_ROUTING_API_VERSION;
 // ============================================================================
 
 pub use self::scheduling::{
-    ScheduleReport,
-    ScheduleStep,
-    ScheduledOperation,
-    Scheduler,
-    SchedulingBudget,
-    SchedulingError,
-    SchedulingOptions,
-    SCHEDULING_API_VERSION,
-    SCHEDULING_MODULE_NAME,
+    ScheduleReport, ScheduleStep, ScheduledOperation, Scheduler, SchedulingBudget, SchedulingError,
+    SchedulingOptions, SCHEDULING_API_VERSION, SCHEDULING_MODULE_NAME,
 };
 
 // ============================================================================
@@ -604,18 +558,12 @@ mod tests {
 
     #[test]
     fn planning_module_has_stable_identity() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.planning"
-        );
+        assert_eq!(module_name(), "zamani.compiler.planning");
     }
 
     #[test]
     fn planning_api_version_is_available() {
-        assert_eq!(
-            api_version(),
-            PLANNING_API_VERSION
-        );
+        assert_eq!(api_version(), PLANNING_API_VERSION);
 
         assert!(api_version() > 0);
     }
@@ -712,9 +660,6 @@ mod tests {
             COMPILER_ROUTING_MODULE_NAME
         );
 
-        assert_eq!(
-            scheduling::SCHEDULING_MODULE_NAME,
-            SCHEDULING_MODULE_NAME
-        );
+        assert_eq!(scheduling::SCHEDULING_MODULE_NAME, SCHEDULING_MODULE_NAME);
     }
 }

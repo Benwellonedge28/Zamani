@@ -423,11 +423,17 @@ impl fmt::Display for EncodeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Serialize(error) => {
-                write!(formatter, "failed to serialize scheduling document: {error}")
+                write!(
+                    formatter,
+                    "failed to serialize scheduling document: {error}"
+                )
             }
 
             Self::Json(error) => {
-                write!(formatter, "failed to encode canonical scheduling JSON: {error}")
+                write!(
+                    formatter,
+                    "failed to encode canonical scheduling JSON: {error}"
+                )
             }
 
             Self::PayloadLengthOverflow { length } => {
@@ -663,15 +669,12 @@ where
         });
     }
 
-    let mut bytes = Vec::with_capacity(
-        HEADER_LENGTH
-            .checked_add(payload.len())
-            .ok_or_else(|| {
-                EncodeError::InvalidFrame(
-                    "header plus payload length overflowed host capacity".to_owned(),
-                )
-            })?,
-    );
+    let mut bytes =
+        Vec::with_capacity(HEADER_LENGTH.checked_add(payload.len()).ok_or_else(|| {
+            EncodeError::InvalidFrame(
+                "header plus payload length overflowed host capacity".to_owned(),
+            )
+        })?);
 
     write_header(&mut bytes, payload_length, &digest)?;
     bytes.extend_from_slice(&payload);
@@ -703,10 +706,7 @@ where
 /// canonical codec may be added behind the same schema boundary. This function
 /// intentionally does not pretend that ordinary Serde serialization is
 /// streaming.
-pub fn encode_to_writer<T, W>(
-    value: &T,
-    writer: &mut W,
-) -> Result<EncodeStatistics, EncodeError>
+pub fn encode_to_writer<T, W>(value: &T, writer: &mut W) -> Result<EncodeStatistics, EncodeError>
 where
     T: Serialize,
     W: Write,
@@ -726,13 +726,11 @@ where
     Ok(EncodeStatistics {
         header_length: HEADER_LENGTH,
         payload_length,
-        total_length: HEADER_LENGTH
-            .checked_add(payload.len())
-            .ok_or_else(|| {
-                EncodeError::InvalidFrame(
-                    "header plus payload length overflowed host capacity".to_owned(),
-                )
-            })?,
+        total_length: HEADER_LENGTH.checked_add(payload.len()).ok_or_else(|| {
+            EncodeError::InvalidFrame(
+                "header plus payload length overflowed host capacity".to_owned(),
+            )
+        })?,
         payload_digest: digest,
     })
 }
@@ -872,12 +870,7 @@ pub fn canonicalize_json_value(value: Value) -> Value {
         }
 
         Value::Array(values) => {
-            Value::Array(
-                values
-                    .into_iter()
-                    .map(canonicalize_json_value)
-                    .collect(),
-            )
+            Value::Array(values.into_iter().map(canonicalize_json_value).collect())
         }
 
         primitive => primitive,
@@ -1006,28 +999,20 @@ mod tests {
         let first = TestDocument {
             z: 1,
             a: 2,
-            nested: TestNested {
-                beta: 4,
-                alpha: 3,
-            },
+            nested: TestNested { beta: 4, alpha: 3 },
             values: vec![9, 2, 7],
         };
 
         let second = TestDocument {
             z: 1,
             a: 2,
-            nested: TestNested {
-                beta: 4,
-                alpha: 3,
-            },
+            nested: TestNested { beta: 4, alpha: 3 },
             values: vec![9, 2, 7],
         };
 
-        let first_bytes =
-            encode(&first).expect("first encoding").bytes;
+        let first_bytes = encode(&first).expect("first encoding").bytes;
 
-        let second_bytes =
-            encode(&second).expect("second encoding").bytes;
+        let second_bytes = encode(&second).expect("second encoding").bytes;
 
         assert_eq!(first_bytes, second_bytes);
     }
@@ -1078,10 +1063,7 @@ mod tests {
     fn digest_hex_is_lowercase() {
         let digest = [0xff_u8; DIGEST_LENGTH];
 
-        assert_eq!(
-            bytes_to_lower_hex(&digest),
-            "ff".repeat(DIGEST_LENGTH)
-        );
+        assert_eq!(bytes_to_lower_hex(&digest), "ff".repeat(DIGEST_LENGTH));
     }
 
     #[test]
@@ -1091,14 +1073,10 @@ mod tests {
         });
 
         let artifact =
-            encode_with_options(&value, EncodeOptions::payload_only())
-                .expect("encoding");
+            encode_with_options(&value, EncodeOptions::payload_only()).expect("encoding");
 
         assert_eq!(artifact.header_length, 0);
-        assert_eq!(
-            artifact.bytes.len(),
-            artifact.payload_length as usize
-        );
+        assert_eq!(artifact.bytes.len(), artifact.payload_length as usize);
     }
 
     #[test]
@@ -1109,28 +1087,16 @@ mod tests {
             "items": [5, 4, 3]
         });
 
-        let memory =
-            encode(&value).expect("memory encoding");
+        let memory = encode(&value).expect("memory encoding");
 
         let mut output = Vec::new();
 
-        let statistics =
-            encode_to_writer(&value, &mut output)
-                .expect("writer encoding");
+        let statistics = encode_to_writer(&value, &mut output).expect("writer encoding");
 
         assert_eq!(memory.bytes, output);
-        assert_eq!(
-            statistics.payload_digest,
-            memory.payload_digest
-        );
-        assert_eq!(
-            statistics.payload_length,
-            memory.payload_length
-        );
-        assert_eq!(
-            statistics.total_length,
-            memory.bytes.len()
-        );
+        assert_eq!(statistics.payload_digest, memory.payload_digest);
+        assert_eq!(statistics.payload_length, memory.payload_length);
+        assert_eq!(statistics.total_length, memory.bytes.len());
     }
 
     #[test]
@@ -1140,13 +1106,9 @@ mod tests {
             "a": 1
         });
 
-        let direct =
-            canonical_payload_digest(&value)
-                .expect("digest");
+        let direct = canonical_payload_digest(&value).expect("digest");
 
-        let artifact =
-            encode(&value)
-                .expect("encoding");
+        let artifact = encode(&value).expect("encoding");
 
         assert_eq!(direct, artifact.payload_digest);
     }
@@ -1157,14 +1119,9 @@ mod tests {
             "values": []
         });
 
-        let bytes =
-            encode_canonical_json(&value)
-                .expect("encoding");
+        let bytes = encode_canonical_json(&value).expect("encoding");
 
-        assert_eq!(
-            String::from_utf8(bytes).expect("UTF-8"),
-            r#"{"values":[]}"#
-        );
+        assert_eq!(String::from_utf8(bytes).expect("UTF-8"), r#"{"values":[]}"#);
     }
 
     #[test]
@@ -1176,9 +1133,7 @@ mod tests {
             ]
         });
 
-        let bytes =
-            encode_canonical_json(&value)
-                .expect("encoding");
+        let bytes = encode_canonical_json(&value).expect("encoding");
 
         assert_eq!(
             String::from_utf8(bytes).expect("UTF-8"),
@@ -1194,9 +1149,7 @@ mod tests {
             "disabled": false
         });
 
-        let bytes =
-            encode_canonical_json(&value)
-                .expect("encoding");
+        let bytes = encode_canonical_json(&value).expect("encoding");
 
         assert_eq!(
             String::from_utf8(bytes).expect("UTF-8"),
@@ -1210,9 +1163,7 @@ mod tests {
             "value": 1
         });
 
-        let artifact =
-            encode(&value)
-                .expect("encoding");
+        let artifact = encode(&value).expect("encoding");
 
         let major_start = FORMAT_MAGIC.len();
         let minor_start = major_start + 2;
@@ -1234,9 +1185,7 @@ mod tests {
             "value": 1
         });
 
-        let artifact =
-            encode(&value)
-                .expect("encoding");
+        let artifact = encode(&value).expect("encoding");
 
         let start = 12;
         let end = start + 8;

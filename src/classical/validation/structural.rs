@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -201,10 +200,7 @@ pub trait StructuralGraph {
     /// Returns the requested node, or `None` when the ID does not exist.
     ///
     /// The returned node's `id` must equal `id`.
-    fn node(
-        &self,
-        id: Self::Id,
-    ) -> Result<Option<StructuralNode<Self::Id>>, Self::Error>;
+    fn node(&self, id: Self::Id) -> Result<Option<StructuralNode<Self::Id>>, Self::Error>;
 }
 
 // ---------------------------------------------------------------------------
@@ -309,10 +305,7 @@ impl StructuralValidationConfig {
     ///
     /// Active-path cycles are always rejected.
     #[must_use]
-    pub const fn with_reject_shared_nodes(
-        mut self,
-        reject: bool,
-    ) -> Self {
+    pub const fn with_reject_shared_nodes(mut self, reject: bool) -> Self {
         self.reject_shared_nodes = reject;
         self
     }
@@ -429,13 +422,13 @@ where
                         "structural node {parent:?} references missing node {id:?}"
                     )
                 } else {
-                    write!(
-                        formatter,
-                        "structural graph references missing node {id:?}"
-                    )
+                    write!(formatter, "structural graph references missing node {id:?}")
                 }
             }
-            Self::IdentityMismatch { requested, returned } => {
+            Self::IdentityMismatch {
+                requested,
+                returned,
+            } => {
                 write!(
                     formatter,
                     "graph provider returned identity {returned:?} \
@@ -473,10 +466,7 @@ where
                 )
             }
             Self::Provider(error) => {
-                write!(
-                    formatter,
-                    "structural graph provider failed: {error}"
-                )
+                write!(formatter, "structural graph provider failed: {error}")
             }
         }
     }
@@ -540,11 +530,7 @@ pub fn validate_structure<G>(
 where
     G: StructuralGraph,
 {
-    validate_structure_with_config(
-        graph,
-        root,
-        StructuralValidationConfig::default(),
-    )
+    validate_structure_with_config(graph, root, StructuralValidationConfig::default())
 }
 
 /// Validates the structure reachable from `root` under an explicit policy.
@@ -617,27 +603,27 @@ where
 
         // Advance the parent's cursor before processing the child. The parent
         // frame remains on the stack throughout child traversal.
-        let (parent_id, child_id, child_depth) = {
-            let parent = stack.last_mut().expect("stack checked as non-empty");
+        let (parent_id, child_id, child_depth) =
+            {
+                let parent = stack.last_mut().expect("stack checked as non-empty");
 
-            let child_id = parent.children[parent.next_child];
-            parent.next_child += 1;
+                let child_id = parent.children[parent.next_child];
+                parent.next_child += 1;
 
-            let child_depth = parent.depth.checked_add(1).ok_or(
-                StructuralValidationError::CounterOverflow {
-                    budget: StructuralBudget::Depth,
-                },
-            )?;
+                let child_depth = parent.depth.checked_add(1).ok_or(
+                    StructuralValidationError::CounterOverflow {
+                        budget: StructuralBudget::Depth,
+                    },
+                )?;
 
-            (parent.id, child_id, child_depth)
-        };
+                (parent.id, child_id, child_depth)
+            };
 
-        statistics.edges_validated = statistics
-            .edges_validated
-            .checked_add(1)
-            .ok_or(StructuralValidationError::CounterOverflow {
+        statistics.edges_validated = statistics.edges_validated.checked_add(1).ok_or(
+            StructuralValidationError::CounterOverflow {
                 budget: StructuralBudget::Edges,
-            })?;
+            },
+        )?;
 
         if let Some(limit) = config.max_edges {
             if statistics.edges_validated > limit {
@@ -681,12 +667,11 @@ where
             }
         }
 
-        let next_node_count = statistics
-            .nodes_validated
-            .checked_add(1)
-            .ok_or(StructuralValidationError::CounterOverflow {
+        let next_node_count = statistics.nodes_validated.checked_add(1).ok_or(
+            StructuralValidationError::CounterOverflow {
                 budget: StructuralBudget::Nodes,
-            })?;
+            },
+        )?;
 
         if let Some(limit) = config.max_nodes {
             if next_node_count > limit {
@@ -757,10 +742,7 @@ mod tests {
         type Id = u64;
         type Error = &'static str;
 
-        fn node(
-            &self,
-            id: Self::Id,
-        ) -> Result<Option<StructuralNode<Self::Id>>, Self::Error> {
+        fn node(&self, id: Self::Id) -> Result<Option<StructuralNode<Self::Id>>, Self::Error> {
             if self.failures.contains(&id) {
                 return Err("test provider failure");
             }
@@ -874,13 +856,10 @@ mod tests {
             StructuralNode::leaf(4),
         ]);
 
-        let config =
-            StructuralValidationConfig::unrestricted()
-                .with_reject_shared_nodes(false);
+        let config = StructuralValidationConfig::unrestricted().with_reject_shared_nodes(false);
 
         let statistics =
-            validate_structure_with_config(&graph, 1, config)
-                .expect("DAG must be accepted");
+            validate_structure_with_config(&graph, 1, config).expect("DAG must be accepted");
 
         assert_eq!(statistics.nodes_validated, 4);
         assert_eq!(statistics.edges_validated, 4);
@@ -889,14 +868,10 @@ mod tests {
 
     #[test]
     fn node_budget_is_enforced() {
-        let graph = TestGraph::with_nodes([
-            StructuralNode::new(1, vec![2]),
-            StructuralNode::leaf(2),
-        ]);
+        let graph =
+            TestGraph::with_nodes([StructuralNode::new(1, vec![2]), StructuralNode::leaf(2)]);
 
-        let config =
-            StructuralValidationConfig::unrestricted()
-                .with_max_nodes(Some(1));
+        let config = StructuralValidationConfig::unrestricted().with_max_nodes(Some(1));
 
         assert!(matches!(
             validate_structure_with_config(&graph, 1, config),
@@ -916,9 +891,7 @@ mod tests {
             StructuralNode::leaf(3),
         ]);
 
-        let config =
-            StructuralValidationConfig::unrestricted()
-                .with_max_edges(Some(1));
+        let config = StructuralValidationConfig::unrestricted().with_max_edges(Some(1));
 
         assert!(matches!(
             validate_structure_with_config(&graph, 1, config),
@@ -938,9 +911,7 @@ mod tests {
             StructuralNode::leaf(3),
         ]);
 
-        let config =
-            StructuralValidationConfig::unrestricted()
-                .with_max_depth(Some(1));
+        let config = StructuralValidationConfig::unrestricted().with_max_depth(Some(1));
 
         assert!(matches!(
             validate_structure_with_config(&graph, 1, config),
@@ -956,9 +927,7 @@ mod tests {
     fn zero_node_budget_rejects_the_root() {
         let graph = TestGraph::with_nodes([StructuralNode::leaf(1)]);
 
-        let config =
-            StructuralValidationConfig::unrestricted()
-                .with_max_nodes(Some(0));
+        let config = StructuralValidationConfig::unrestricted().with_max_nodes(Some(0));
 
         assert!(matches!(
             validate_structure_with_config(&graph, 1, config),
@@ -974,31 +943,24 @@ mod tests {
     fn zero_depth_budget_accepts_a_leaf() {
         let graph = TestGraph::with_nodes([StructuralNode::leaf(1)]);
 
-        let config =
-            StructuralValidationConfig::unrestricted()
-                .with_max_depth(Some(0));
+        let config = StructuralValidationConfig::unrestricted().with_max_depth(Some(0));
 
-        let statistics =
-            validate_structure_with_config(&graph, 1, config)
-                .expect("root at depth zero must pass");
+        let statistics = validate_structure_with_config(&graph, 1, config)
+            .expect("root at depth zero must pass");
 
         assert_eq!(statistics.maximum_depth, 0);
     }
 
     #[test]
     fn provider_errors_are_preserved() {
-        let mut graph = TestGraph::with_nodes([
-            StructuralNode::new(1, vec![2]),
-            StructuralNode::leaf(2),
-        ]);
+        let mut graph =
+            TestGraph::with_nodes([StructuralNode::new(1, vec![2]), StructuralNode::leaf(2)]);
 
         graph.failures.insert(2);
 
         assert!(matches!(
             validate_structure(&graph, 1),
-            Err(StructuralValidationError::Provider(
-                "test provider failure"
-            ))
+            Err(StructuralValidationError::Provider("test provider failure"))
         ));
     }
 
@@ -1010,10 +972,7 @@ mod tests {
             type Id = u64;
             type Error = &'static str;
 
-            fn node(
-                &self,
-                id: u64,
-            ) -> Result<Option<StructuralNode<u64>>, Self::Error> {
+            fn node(&self, id: u64) -> Result<Option<StructuralNode<u64>>, Self::Error> {
                 if id == 1 {
                     Ok(Some(StructuralNode::leaf(2)))
                 } else {
@@ -1062,13 +1021,10 @@ mod tests {
 
     #[test]
     fn unrelated_unreachable_nodes_do_not_affect_validation() {
-        let graph = TestGraph::with_nodes([
-            StructuralNode::leaf(1),
-            StructuralNode::new(100, vec![999]),
-        ]);
+        let graph =
+            TestGraph::with_nodes([StructuralNode::leaf(1), StructuralNode::new(100, vec![999])]);
 
-        let statistics =
-            validate_structure(&graph, 1).expect("root component is valid");
+        let statistics = validate_structure(&graph, 1).expect("root component is valid");
 
         assert_eq!(statistics.nodes_validated, 1);
         assert_eq!(statistics.edges_validated, 0);

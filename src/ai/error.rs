@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -569,12 +568,9 @@ impl AiErrorCode {
     pub fn new(code: impl Into<String>) -> Result<Self, InvalidAiErrorCode> {
         let code = code.into();
 
-        let valid_namespace =
-            code.starts_with("ZMN-AI-") || code.starts_with("ZMN-EXT-");
+        let valid_namespace = code.starts_with("ZMN-AI-") || code.starts_with("ZMN-EXT-");
 
-        let valid_segments = code
-            .split('-')
-            .count() >= 4
+        let valid_segments = code.split('-').count() >= 4
             && code.split('-').all(|segment| {
                 !segment.is_empty()
                     && segment
@@ -884,11 +880,7 @@ impl AiErrorContext {
     /// Reusing a key replaces its previous value. BTreeMap provides
     /// deterministic iteration and serialization ordering.
     #[must_use]
-    pub fn with_detail(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_detail(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.details.insert(key.into(), value.into());
         self
     }
@@ -956,10 +948,7 @@ pub struct AiError {
 impl AiError {
     /// Construct an error using the standard code for its category.
     #[must_use]
-    pub fn new(
-        kind: AiErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: AiErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             code: AiErrorCode::from_standard(kind.default_code()),
@@ -988,11 +977,7 @@ impl AiError {
     }
 
     /// Construct an AI error while preserving an underlying cause.
-    pub fn from_source<E>(
-        kind: AiErrorKind,
-        message: impl Into<String>,
-        source: E,
-    ) -> Self
+    pub fn from_source<E>(kind: AiErrorKind, message: impl Into<String>, source: E) -> Self
     where
         E: StdError + Send + Sync + 'static,
     {
@@ -1025,9 +1010,7 @@ impl AiError {
 
     /// Return the underlying source error.
     #[must_use]
-    pub fn source_error(
-        &self,
-    ) -> Option<&(dyn StdError + Send + Sync + 'static)> {
+    pub fn source_error(&self) -> Option<&(dyn StdError + Send + Sync + 'static)> {
         self.source.as_deref()
     }
 
@@ -1123,11 +1106,7 @@ impl AiError {
 
     /// Add deterministic structured contextual information.
     #[must_use]
-    pub fn with_detail(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_detail(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.context.details.insert(key.into(), value.into());
         self
     }
@@ -1163,12 +1142,7 @@ impl AiError {
 
 impl fmt::Display for AiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "[{}] {}",
-            self.code,
-            self.message
-        )?;
+        write!(f, "[{}] {}", self.code, self.message)?;
 
         if let Some(phase) = self.context.phase {
             write!(f, " (phase: {phase:?}")?;
@@ -1219,24 +1193,13 @@ mod tests {
 
     #[test]
     fn standard_error_codes_are_stable() {
-        let error = AiError::new(
-            AiErrorKind::TrainingFailed,
-            "training operation failed",
-        );
+        let error = AiError::new(AiErrorKind::TrainingFailed, "training operation failed");
 
-        assert_eq!(
-            error.code().as_str(),
-            "ZMN-AI-TRAINING-FAILED"
-        );
+        assert_eq!(error.code().as_str(), "ZMN-AI-TRAINING-FAILED");
 
-        assert_eq!(
-            error.kind(),
-            AiErrorKind::TrainingFailed
-        );
+        assert_eq!(error.kind(), AiErrorKind::TrainingFailed);
 
-        assert!(error.to_string().contains(
-            "ZMN-AI-TRAINING-FAILED"
-        ));
+        assert!(error.to_string().contains("ZMN-AI-TRAINING-FAILED"));
     }
 
     #[test]
@@ -1299,13 +1262,9 @@ mod tests {
 
     #[test]
     fn custom_codes_are_validated() {
-        assert!(
-            AiErrorCode::new("ZMN-AI-CUSTOM-FAILURE").is_ok()
-        );
+        assert!(AiErrorCode::new("ZMN-AI-CUSTOM-FAILURE").is_ok());
 
-        assert!(
-            AiErrorCode::new("ZMN-EXT-EXAMPLE-AI-FAILURE").is_ok()
-        );
+        assert!(AiErrorCode::new("ZMN-EXT-EXAMPLE-AI-FAILURE").is_ok());
 
         assert!(AiErrorCode::new("invalid-code").is_err());
         assert!(AiErrorCode::new("ZMN-AI-").is_err());
@@ -1323,37 +1282,22 @@ mod tests {
         )
         .expect("valid custom code");
 
-        assert_eq!(
-            error.code().as_str(),
-            "ZMN-EXT-EXAMPLE-AI-PROVIDER-FAILED"
-        );
+        assert_eq!(error.code().as_str(), "ZMN-EXT-EXAMPLE-AI-PROVIDER-FAILED");
     }
 
     #[test]
     fn error_context_preserves_domain_references() {
-        let error = AiError::new(
-            AiErrorKind::InferenceFailed,
-            "inference failed",
-        )
-        .with_phase(AiErrorPhase::Inference)
-        .with_model("model-reference")
-        .with_operation("operation-reference")
-        .with_detail("provider", "registered-provider");
+        let error = AiError::new(AiErrorKind::InferenceFailed, "inference failed")
+            .with_phase(AiErrorPhase::Inference)
+            .with_model("model-reference")
+            .with_operation("operation-reference")
+            .with_detail("provider", "registered-provider");
 
-        assert_eq!(
-            error.context().phase(),
-            Some(AiErrorPhase::Inference)
-        );
+        assert_eq!(error.context().phase(), Some(AiErrorPhase::Inference));
 
-        assert_eq!(
-            error.context().model_id(),
-            Some("model-reference")
-        );
+        assert_eq!(error.context().model_id(), Some("model-reference"));
 
-        assert_eq!(
-            error.context().operation_id(),
-            Some("operation-reference")
-        );
+        assert_eq!(error.context().operation_id(), Some("operation-reference"));
 
         assert_eq!(
             error.context().details().get("provider"),
@@ -1370,15 +1314,9 @@ mod tests {
         .with_outcome(OperationOutcome::Unknown)
         .with_retry(RetryDisposition::Unknown);
 
-        assert_eq!(
-            error.context().outcome(),
-            Some(OperationOutcome::Unknown)
-        );
+        assert_eq!(error.context().outcome(), Some(OperationOutcome::Unknown));
 
-        assert_eq!(
-            error.context().retry(),
-            Some(RetryDisposition::Unknown)
-        );
+        assert_eq!(error.context().retry(), Some(RetryDisposition::Unknown));
     }
 
     #[test]
@@ -1396,10 +1334,7 @@ mod tests {
         assert!(infeasible.kind().is_compatibility_failure());
         assert!(exhausted.kind().is_operational_failure());
 
-        assert_ne!(
-            infeasible.code().as_str(),
-            exhausted.code().as_str()
-        );
+        assert_ne!(infeasible.code().as_str(), exhausted.code().as_str());
     }
 
     #[test]
@@ -1411,16 +1346,12 @@ mod tests {
 
         assert!(error.kind().is_compatibility_failure());
 
-        assert!(
-            !error.kind().is_domain_validation_failure()
-        );
+        assert!(!error.kind().is_domain_validation_failure());
     }
 
     #[test]
     fn error_chaining_preserves_underlying_cause() {
-        let underlying = std::io::Error::other(
-            "simulated external provider failure",
-        );
+        let underlying = std::io::Error::other("simulated external provider failure");
 
         let error = AiError::from_source(
             AiErrorKind::IntegrationFailure,
@@ -1434,23 +1365,18 @@ mod tests {
 
     #[test]
     fn error_records_serialize_and_round_trip() {
-        let error = AiError::new(
-            AiErrorKind::TrainingFailed,
-            "training failed",
-        )
-        .with_phase(AiErrorPhase::Training)
-        .with_model("model-1")
-        .with_retry(RetryDisposition::AfterConditionChange)
-        .with_outcome(OperationOutcome::NotCommitted);
+        let error = AiError::new(AiErrorKind::TrainingFailed, "training failed")
+            .with_phase(AiErrorPhase::Training)
+            .with_model("model-1")
+            .with_retry(RetryDisposition::AfterConditionChange)
+            .with_outcome(OperationOutcome::NotCommitted);
 
         let record = error.record();
 
-        let encoded = serde_json::to_string(&record)
-            .expect("serialization succeeds");
+        let encoded = serde_json::to_string(&record).expect("serialization succeeds");
 
         let decoded: AiErrorRecord =
-            serde_json::from_str(&encoded)
-                .expect("deserialization succeeds");
+            serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert_eq!(decoded, record);
     }
@@ -1467,15 +1393,9 @@ mod tests {
 
         let record = error.record();
 
-        assert_eq!(
-            record.kind,
-            AiErrorKind::SerializationFailure
-        );
+        assert_eq!(record.kind, AiErrorKind::SerializationFailure);
 
-        assert_eq!(
-            record.code.as_str(),
-            "ZMN-AI-SERIALIZATION-FAILED"
-        );
+        assert_eq!(record.code.as_str(), "ZMN-AI-SERIALIZATION-FAILED");
     }
 
     #[test]
@@ -1485,8 +1405,7 @@ mod tests {
             .with_detail("alpha", "first")
             .with_detail("middle", "between");
 
-        let keys: Vec<&String> =
-            context.details().keys().collect();
+        let keys: Vec<&String> = context.details().keys().collect();
 
         assert_eq!(
             keys,
@@ -1523,18 +1442,12 @@ mod tests {
         )
         .expect("valid extension code");
 
-        assert_eq!(
-            error.kind(),
-            AiErrorKind::IntegrationFailure
-        );
+        assert_eq!(error.kind(), AiErrorKind::IntegrationFailure);
     }
 
     #[test]
     fn no_retry_policy_is_assumed_implicitly() {
-        let error = AiError::new(
-            AiErrorKind::TrainingFailed,
-            "training failed",
-        );
+        let error = AiError::new(AiErrorKind::TrainingFailed, "training failed");
 
         assert_eq!(error.context().retry(), None);
     }

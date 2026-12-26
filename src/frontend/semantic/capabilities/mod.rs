@@ -220,13 +220,8 @@ pub mod compatibility;
 // =============================================================================
 
 pub use model::{
-    CapabilityComponent,
-    CapabilityId,
-    CapabilityModelError,
-    CapabilityPropertyValue,
-    CapabilityRequirement,
-    CapabilityVersion,
-    CapabilityVersionConstraint,
+    CapabilityComponent, CapabilityId, CapabilityModelError, CapabilityPropertyValue,
+    CapabilityRequirement, CapabilityVersion, CapabilityVersionConstraint,
 };
 
 // =============================================================================
@@ -234,11 +229,8 @@ pub use model::{
 // =============================================================================
 
 pub use requirements::{
-    CapabilityRequirementError,
-    CapabilityRequirementRecord,
-    CapabilityRequirements,
-    CAPABILITY_REQUIREMENTS_MODULE_NAME,
-    CAPABILITY_REQUIREMENTS_SCHEMA_VERSION,
+    CapabilityRequirementError, CapabilityRequirementRecord, CapabilityRequirements,
+    CAPABILITY_REQUIREMENTS_MODULE_NAME, CAPABILITY_REQUIREMENTS_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -246,14 +238,8 @@ pub use requirements::{
 // =============================================================================
 
 pub use evidence::{
-    CapabilityEvidence,
-    CapabilityEvidenceError,
-    CapabilityEvidenceResult,
-    CapabilityEvidenceSet,
-    CapabilityEvidenceStatus,
-    EvidenceEvaluation,
-    EvidenceOrigin,
-    EvidenceSubject,
+    CapabilityEvidence, CapabilityEvidenceError, CapabilityEvidenceResult, CapabilityEvidenceSet,
+    CapabilityEvidenceStatus, EvidenceEvaluation, EvidenceOrigin, EvidenceSubject,
     CAPABILITY_EVIDENCE_SCHEMA_VERSION,
 };
 
@@ -262,12 +248,7 @@ pub use evidence::{
 // =============================================================================
 
 pub use compatibility::{
-    evaluate_compatibility,
-    CapabilityCompatibilityError,
-    CapabilityCompatibilityRecord,
-    CapabilityCompatibilityReport,
-    CapabilityCompatibilityStatus,
-    CapabilityCompatibilitySummary,
-    CAPABILITY_COMPATIBILITY_MODULE_NAME,
-    CAPABILITY_COMPATIBILITY_SCHEMA_VERSION,
+    evaluate_compatibility, CapabilityCompatibilityError, CapabilityCompatibilityRecord,
+    CapabilityCompatibilityReport, CapabilityCompatibilityStatus, CapabilityCompatibilitySummary,
+    CAPABILITY_COMPATIBILITY_MODULE_NAME, CAPABILITY_COMPATIBILITY_SCHEMA_VERSION,
 };

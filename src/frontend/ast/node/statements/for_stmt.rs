@@ -328,21 +328,15 @@ impl fmt::Display for ForStatementError {
             }
 
             Self::SelfReferentialPattern => {
-                formatter.write_str(
-                    "for statement pattern cannot directly reference the loop",
-                )
+                formatter.write_str("for statement pattern cannot directly reference the loop")
             }
 
             Self::SelfReferentialIterable => {
-                formatter.write_str(
-                    "for statement iterable cannot directly reference the loop",
-                )
+                formatter.write_str("for statement iterable cannot directly reference the loop")
             }
 
             Self::SelfReferentialBody => {
-                formatter.write_str(
-                    "for statement body cannot directly reference the loop",
-                )
+                formatter.write_str("for statement body cannot directly reference the loop")
             }
         }
     }
@@ -408,14 +402,7 @@ impl ForStatement {
         iterable: NodeId,
         body: NodeId,
     ) -> ForStatementResult<Self> {
-        let statement = Self::new(
-            id,
-            span,
-            metadata,
-            pattern,
-            iterable,
-            body,
-        );
+        let statement = Self::new(id, span, metadata, pattern, iterable, body);
 
         statement.validate_structure()?;
 
@@ -629,8 +616,8 @@ impl AstNode for ForStatement {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::source::SourceId;
+    use super::*;
 
     fn node_id(value: u64) -> NodeId {
         NodeId::new(value).expect("test NodeId must be non-zero")
@@ -685,10 +672,7 @@ mod tests {
 
     #[test]
     fn kind_name_is_stable() {
-        assert_eq!(
-            ForStatement::kind_name(),
-            "zamani:for-statement"
-        );
+        assert_eq!(ForStatement::kind_name(), "zamani:for-statement");
     }
 
     #[test]
@@ -714,10 +698,7 @@ mod tests {
 
         let children: Vec<_> = statement.children().collect();
 
-        assert_eq!(
-            children,
-            vec![node_id(2), node_id(3), node_id(4)]
-        );
+        assert_eq!(children, vec![node_id(2), node_id(3), node_id(4)]);
     }
 
     #[test]
@@ -731,10 +712,7 @@ mod tests {
             node_id(4),
         );
 
-        assert_eq!(
-            result,
-            Err(ForStatementError::SelfReferentialPattern)
-        );
+        assert_eq!(result, Err(ForStatementError::SelfReferentialPattern));
     }
 
     #[test]
@@ -748,10 +726,7 @@ mod tests {
             node_id(4),
         );
 
-        assert_eq!(
-            result,
-            Err(ForStatementError::SelfReferentialIterable)
-        );
+        assert_eq!(result, Err(ForStatementError::SelfReferentialIterable));
     }
 
     #[test]
@@ -765,10 +740,7 @@ mod tests {
             node_id(1),
         );
 
-        assert_eq!(
-            result,
-            Err(ForStatementError::SelfReferentialBody)
-        );
+        assert_eq!(result, Err(ForStatementError::SelfReferentialBody));
     }
 
     #[test]
@@ -826,13 +798,10 @@ mod tests {
             node_id(4),
         );
 
-        let encoded =
-            serde_json::to_string(&statement)
-                .expect("serialization should succeed");
+        let encoded = serde_json::to_string(&statement).expect("serialization should succeed");
 
         let decoded: ForStatement =
-            serde_json::from_str(&encoded)
-                .expect("deserialization should succeed");
+            serde_json::from_str(&encoded).expect("deserialization should succeed");
 
         assert_eq!(decoded, statement);
     }
@@ -862,10 +831,7 @@ mod tests {
             node_id(4),
         );
 
-        assert_eq!(
-            statement.metadata(),
-            &NodeMetadata::default()
-        );
+        assert_eq!(statement.metadata(), &NodeMetadata::default());
     }
 
     #[test]

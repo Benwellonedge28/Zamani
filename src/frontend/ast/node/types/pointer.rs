@@ -686,10 +686,7 @@ impl PointerType {
     ///
     /// Explicit policies allow compiler resource limits without putting
     /// machine-dependent constants into the AST representation.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -848,10 +845,7 @@ mod tests {
         assert_eq!(pointer.inner(), &TypeExpr::name("T"));
         assert!(matches!(
             pointer.as_type_expr(),
-            TypeExpr::Pointer {
-                mutable: false,
-                ..
-            }
+            TypeExpr::Pointer { mutable: false, .. }
         ));
     }
 
@@ -864,10 +858,7 @@ mod tests {
         assert_eq!(pointer.inner(), &TypeExpr::name("T"));
         assert!(matches!(
             pointer.as_type_expr(),
-            TypeExpr::Pointer {
-                mutable: true,
-                ..
-            }
+            TypeExpr::Pointer { mutable: true, .. }
         ));
     }
 
@@ -926,8 +917,8 @@ mod tests {
     fn conversion_rejects_non_pointer() {
         let expression = TypeExpr::name("Element");
 
-        let error = PointerType::try_from_type_expr(expression)
-            .expect_err("non-pointer must be rejected");
+        let error =
+            PointerType::try_from_type_expr(expression).expect_err("non-pointer must be rejected");
 
         assert_eq!(
             error,

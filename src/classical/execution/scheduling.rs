@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -406,9 +405,7 @@ impl Schedule {
             .topological_order()
             .map_err(SchedulingError::InvalidExecutionPlan)?;
 
-        if self.entries.len() != plan.steps().len()
-            || self.order.len() != plan.steps().len()
-        {
+        if self.entries.len() != plan.steps().len() || self.order.len() != plan.steps().len() {
             return Err(SchedulingError::IncompleteSchedule {
                 expected: plan.steps().len(),
                 actual: self.entries.len(),
@@ -419,15 +416,11 @@ impl Schedule {
 
         for id in &self.order {
             if !seen.insert(id.clone()) {
-                return Err(SchedulingError::DuplicateScheduledStep {
-                    step: id.clone(),
-                });
+                return Err(SchedulingError::DuplicateScheduledStep { step: id.clone() });
             }
 
             if !self.entries.contains_key(id) {
-                return Err(SchedulingError::MissingScheduledStep {
-                    step: id.clone(),
-                });
+                return Err(SchedulingError::MissingScheduledStep { step: id.clone() });
             }
         }
 
@@ -462,9 +455,7 @@ impl Schedule {
 
             let source_step = plan_steps
                 .get(id)
-                .ok_or_else(|| SchedulingError::UnknownScheduledStep {
-                    step: id.clone(),
-                })?;
+                .ok_or_else(|| SchedulingError::UnknownScheduledStep { step: id.clone() })?;
 
             for dependency in source_step.dependencies() {
                 let predecessor = self.entries.get(dependency).ok_or_else(|| {
@@ -672,16 +663,25 @@ impl fmt::Display for SchedulingError {
                 "step `{step}` specifies resource class `{resource_class}` more than once"
             ),
             Self::UnknownStepSpecification { step } => {
-                write!(formatter, "schedule specification references unknown step `{step}`")
+                write!(
+                    formatter,
+                    "schedule specification references unknown step `{step}`"
+                )
             }
             Self::DuplicateStepSpecification { step } => {
-                write!(formatter, "step `{step}` has more than one schedule specification")
+                write!(
+                    formatter,
+                    "step `{step}` has more than one schedule specification"
+                )
             }
             Self::MissingStepSpecification { step } => {
                 write!(formatter, "step `{step}` has no schedule specification")
             }
             Self::DuplicateResourceCapacity { resource_class } => {
-                write!(formatter, "resource class `{resource_class}` has duplicate capacity data")
+                write!(
+                    formatter,
+                    "resource class `{resource_class}` has duplicate capacity data"
+                )
             }
             Self::MissingResourceCapacity {
                 step,
@@ -721,7 +721,10 @@ impl fmt::Display for SchedulingError {
                 "schedule contains {actual} entries; expected {expected}"
             ),
             Self::DuplicateScheduledStep { step } => {
-                write!(formatter, "step `{step}` occurs more than once in schedule order")
+                write!(
+                    formatter,
+                    "step `{step}` occurs more than once in schedule order"
+                )
             }
             Self::MissingScheduledStep { step } => {
                 write!(formatter, "scheduled step `{step}` is missing")
@@ -803,9 +806,7 @@ pub fn schedule_plan(
 
     for spec in specifications {
         if !plan_steps.contains_key(&spec.step) {
-            return Err(SchedulingError::UnknownStepSpecification {
-                step: spec.step,
-            });
+            return Err(SchedulingError::UnknownStepSpecification { step: spec.step });
         }
 
         let id = spec.step.clone();
@@ -817,9 +818,7 @@ pub fn schedule_plan(
 
     for id in &topological_order {
         if !specs.contains_key(id) {
-            return Err(SchedulingError::MissingStepSpecification {
-                step: id.clone(),
-            });
+            return Err(SchedulingError::MissingStepSpecification { step: id.clone() });
         }
     }
 
@@ -893,13 +892,14 @@ pub fn schedule_plan(
             &entries,
         )?;
 
-        let finish = start
-            .checked_add(spec.duration)
-            .ok_or_else(|| SchedulingError::TimeOverflow {
-                step: id.clone(),
-                start,
-                duration: spec.duration,
-            })?;
+        let finish =
+            start
+                .checked_add(spec.duration)
+                .ok_or_else(|| SchedulingError::TimeOverflow {
+                    step: id.clone(),
+                    start,
+                    duration: spec.duration,
+                })?;
 
         makespan = makespan.max(finish);
 
@@ -951,13 +951,14 @@ fn earliest_feasible_start(
     }
 
     loop {
-        let candidate_finish = candidate
-            .checked_add(duration)
-            .ok_or_else(|| SchedulingError::TimeOverflow {
-                step: step.clone(),
-                start: candidate,
-                duration,
-            })?;
+        let candidate_finish =
+            candidate
+                .checked_add(duration)
+                .ok_or_else(|| SchedulingError::TimeOverflow {
+                    step: step.clone(),
+                    start: candidate,
+                    duration,
+                })?;
 
         let mut earliest_release: Option<ScheduleTime> = None;
 
@@ -978,9 +979,8 @@ fn earliest_feasible_start(
                 candidate_finish,
                 scheduled,
             ) {
-                earliest_release = Some(
-                    earliest_release.map_or(release, |current| current.min(release)),
-                );
+                earliest_release =
+                    Some(earliest_release.map_or(release, |current| current.min(release)));
             }
         }
 
@@ -1012,10 +1012,7 @@ fn resource_conflict_release(
     candidate_finish: ScheduleTime,
     scheduled: &BTreeMap<StepId, ScheduledStep>,
 ) -> Option<ScheduleTime> {
-    let mut events: BTreeMap<
-        ScheduleTime,
-        (Vec<(StepId, u128)>, Vec<StepId>),
-    > = BTreeMap::new();
+    let mut events: BTreeMap<ScheduleTime, (Vec<(StepId, u128)>, Vec<StepId>)> = BTreeMap::new();
 
     events.entry(candidate_start).or_default();
     events.entry(candidate_finish).or_default();
@@ -1023,10 +1020,7 @@ fn resource_conflict_release(
     for entry in scheduled.values() {
         let amount = entry.resource_usage.get(class).copied().unwrap_or(0);
 
-        if amount == 0
-            || entry.start >= candidate_finish
-            || candidate_start >= entry.finish
-        {
+        if amount == 0 || entry.start >= candidate_finish || candidate_start >= entry.finish {
             continue;
         }
 
@@ -1138,8 +1132,7 @@ fn is_valid_identifier(value: &str) -> bool {
     !value.is_empty()
         && value.bytes().any(|byte| byte.is_ascii_alphanumeric())
         && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(byte, b'.' | b'_' | b'-' | b':' | b'/')
+            byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-' | b':' | b'/')
         })
 }
 
@@ -1175,8 +1168,7 @@ mod tests {
     }
 
     fn linear_plan() -> ExecutionPlan {
-        let mut plan =
-            ExecutionPlan::new("linear").expect("test plan identifier should be valid");
+        let mut plan = ExecutionPlan::new("linear").expect("test plan identifier should be valid");
 
         plan.add_step(step("a"));
 
@@ -1195,12 +1187,8 @@ mod tests {
     fn schedules_a_dependency_chain() {
         let plan = linear_plan();
 
-        let result = schedule_plan(
-            &plan,
-            [spec("a", 2), spec("b", 3), spec("c", 1)],
-            [],
-        )
-        .expect("valid dependency chain should schedule");
+        let result = schedule_plan(&plan, [spec("a", 2), spec("b", 3), spec("c", 1)], [])
+            .expect("valid dependency chain should schedule");
 
         assert_eq!(result.step(&step_id("a")).unwrap().start(), 0);
         assert_eq!(result.step(&step_id("a")).unwrap().finish(), 2);
@@ -1208,7 +1196,9 @@ mod tests {
         assert_eq!(result.step(&step_id("b")).unwrap().finish(), 5);
         assert_eq!(result.step(&step_id("c")).unwrap().start(), 5);
         assert_eq!(result.makespan(), 6);
-        result.validate_against(&plan).expect("schedule should validate");
+        result
+            .validate_against(&plan)
+            .expect("schedule should validate");
     }
 
     #[test]
@@ -1219,12 +1209,8 @@ mod tests {
         plan.add_step(step("a"));
         plan.add_step(step("b"));
 
-        let result = schedule_plan(
-            &plan,
-            [spec("a", 7), spec("b", 4)],
-            [],
-        )
-        .expect("independent steps without resource constraints can overlap");
+        let result = schedule_plan(&plan, [spec("a", 7), spec("b", 4)], [])
+            .expect("independent steps without resource constraints can overlap");
 
         assert_eq!(result.step(&step_id("a")).unwrap().start(), 0);
         assert_eq!(result.step(&step_id("b")).unwrap().start(), 0);
@@ -1233,8 +1219,7 @@ mod tests {
 
     #[test]
     fn shared_capacity_serializes_conflicting_steps() {
-        let mut plan =
-            ExecutionPlan::new("shared").expect("test plan identifier should be valid");
+        let mut plan = ExecutionPlan::new("shared").expect("test plan identifier should be valid");
 
         plan.add_step(step("a"));
         plan.add_step(step("b"));
@@ -1303,12 +1288,7 @@ mod tests {
     fn rejects_unknown_step_specification() {
         let error = schedule_plan(
             &linear_plan(),
-            [
-                spec("a", 1),
-                spec("b", 1),
-                spec("c", 1),
-                spec("unknown", 1),
-            ],
+            [spec("a", 1), spec("b", 1), spec("c", 1), spec("unknown", 1)],
             [],
         )
         .expect_err("unknown step specifications must be rejected");
@@ -1321,8 +1301,7 @@ mod tests {
 
     #[test]
     fn rejects_missing_capacity_evidence() {
-        let mut plan =
-            ExecutionPlan::new("missing-capacity").expect("valid plan identifier");
+        let mut plan = ExecutionPlan::new("missing-capacity").expect("valid plan identifier");
 
         plan.add_step(step("a"));
 
@@ -1340,8 +1319,7 @@ mod tests {
 
     #[test]
     fn rejects_a_demand_larger_than_capacity() {
-        let mut plan =
-            ExecutionPlan::new("insufficient-capacity").expect("valid plan identifier");
+        let mut plan = ExecutionPlan::new("insufficient-capacity").expect("valid plan identifier");
 
         plan.add_step(step("a"));
 
@@ -1363,32 +1341,27 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_resource_usage_in_one_specification() {
-        let error = StepScheduleSpec::new(
-            step_id("a"),
-            1,
-            [use_of("worker", 1), use_of("worker", 2)],
-        )
-        .expect_err("resource usage must be aggregated before scheduling");
+        let error =
+            StepScheduleSpec::new(step_id("a"), 1, [use_of("worker", 1), use_of("worker", 2)])
+                .expect_err("resource usage must be aggregated before scheduling");
 
-        assert!(matches!(error, SchedulingError::DuplicateStepResource { .. }));
+        assert!(matches!(
+            error,
+            SchedulingError::DuplicateStepResource { .. }
+        ));
     }
 
     #[test]
     fn rejects_duplicate_capacity_declarations() {
-        let mut plan =
-            ExecutionPlan::new("duplicate-capacity").expect("valid plan identifier");
+        let mut plan = ExecutionPlan::new("duplicate-capacity").expect("valid plan identifier");
 
         plan.add_step(step("a"));
 
         let a = StepScheduleSpec::new(step_id("a"), 1, [use_of("worker", 1)])
             .expect("test spec should be valid");
 
-        let error = schedule_plan(
-            &plan,
-            [a],
-            [capacity("worker", 1), capacity("worker", 2)],
-        )
-        .expect_err("capacity declarations must be unambiguous");
+        let error = schedule_plan(&plan, [a], [capacity("worker", 1), capacity("worker", 2)])
+            .expect_err("capacity declarations must be unambiguous");
 
         assert!(matches!(
             error,
@@ -1398,8 +1371,7 @@ mod tests {
 
     #[test]
     fn permits_adjacent_half_open_reservations() {
-        let mut plan =
-            ExecutionPlan::new("adjacent").expect("valid plan identifier");
+        let mut plan = ExecutionPlan::new("adjacent").expect("valid plan identifier");
 
         plan.add_step(step("a"));
 
@@ -1421,8 +1393,7 @@ mod tests {
 
     #[test]
     fn zero_duration_steps_do_not_reserve_time() {
-        let mut plan =
-            ExecutionPlan::new("zero-duration").expect("valid plan identifier");
+        let mut plan = ExecutionPlan::new("zero-duration").expect("valid plan identifier");
 
         plan.add_step(step("a"));
         plan.add_step(step("b"));
@@ -1442,17 +1413,12 @@ mod tests {
 
     #[test]
     fn detects_time_overflow() {
-        let mut plan =
-            ExecutionPlan::new("overflow").expect("valid plan identifier");
+        let mut plan = ExecutionPlan::new("overflow").expect("valid plan identifier");
 
         plan.add_step(step("a"));
 
-        let error = schedule_plan(
-            &plan,
-            [spec("a", u128::MAX), spec("unused", 1)],
-            [],
-        )
-        .expect_err("unknown specification must be rejected");
+        let error = schedule_plan(&plan, [spec("a", u128::MAX), spec("unused", 1)], [])
+            .expect_err("unknown specification must be rejected");
 
         assert!(matches!(
             error,
@@ -1473,51 +1439,38 @@ mod tests {
         b.depends_on(step_id("a"));
         dependent.add_step(b);
 
-        let error = schedule_plan(
-            &dependent,
-            [spec("a", u128::MAX), spec("b", 1)],
-            [],
-        )
-        .expect_err("adding one tick after the maximum time must fail");
+        let error = schedule_plan(&dependent, [spec("a", u128::MAX), spec("b", 1)], [])
+            .expect_err("adding one tick after the maximum time must fail");
 
         assert!(matches!(error, SchedulingError::TimeOverflow { .. }));
     }
 
     #[test]
     fn empty_plan_produces_empty_schedule() {
-        let plan =
-            ExecutionPlan::new("empty").expect("valid plan identifier");
+        let plan = ExecutionPlan::new("empty").expect("valid plan identifier");
 
-        let result = schedule_plan(&plan, [], [])
-            .expect("empty plans need no specifications");
+        let result = schedule_plan(&plan, [], []).expect("empty plans need no specifications");
 
         assert!(result.is_empty());
         assert_eq!(result.makespan(), 0);
-        result.validate_against(&plan).expect("empty schedule is valid");
+        result
+            .validate_against(&plan)
+            .expect("empty schedule is valid");
     }
 
     #[test]
     fn schedule_is_deterministic_when_input_spec_order_changes() {
-        let mut plan =
-            ExecutionPlan::new("determinism").expect("valid plan identifier");
+        let mut plan = ExecutionPlan::new("determinism").expect("valid plan identifier");
 
         plan.add_step(step("a"));
         plan.add_step(step("b"));
         plan.add_step(step("c"));
 
-        let first = schedule_plan(
-            &plan,
-            [spec("a", 3), spec("b", 2), spec("c", 1)],
-            [],
-        )
-        .expect("valid schedule");
+        let first = schedule_plan(&plan, [spec("a", 3), spec("b", 2), spec("c", 1)], [])
+            .expect("valid schedule");
 
-        let second = schedule_plan(
-            &plan,
-            [spec("c", 1), spec("a", 3), spec("b", 2)],
-            [],
-        )
-        .expect("input ordering should not change the result");
+        let second = schedule_plan(&plan, [spec("c", 1), spec("a", 3), spec("b", 2)], [])
+            .expect("input ordering should not change the result");
 
         assert_eq!(first, second);
     }
@@ -1535,8 +1488,7 @@ mod tests {
 
     #[test]
     fn handles_many_independent_steps_without_a_semantic_ceiling() {
-        let mut plan =
-            ExecutionPlan::new("large-plan").expect("valid plan identifier");
+        let mut plan = ExecutionPlan::new("large-plan").expect("valid plan identifier");
 
         let mut specs = Vec::new();
 
@@ -1551,6 +1503,8 @@ mod tests {
 
         assert_eq!(result.len(), 4096);
         assert_eq!(result.makespan(), 1);
-        result.validate_against(&plan).expect("schedule should validate");
+        result
+            .validate_against(&plan)
+            .expect("schedule should validate");
     }
 }

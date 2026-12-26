@@ -483,8 +483,7 @@ impl EffectIdentity {
     /// Returns the stable `namespace:name` representation.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut result =
-            String::with_capacity(self.namespace.len() + 1 + self.name.len());
+        let mut result = String::with_capacity(self.namespace.len() + 1 + self.name.len());
 
         result.push_str(&self.namespace);
         result.push(':');
@@ -552,10 +551,7 @@ impl fmt::Display for EffectIdentityError {
             }
 
             Self::Whitespace { component } => {
-                write!(
-                    formatter,
-                    "effect {component} cannot contain whitespace"
-                )
+                write!(formatter, "effect {component} cannot contain whitespace")
             }
 
             Self::ComponentTooLarge {
@@ -611,10 +607,7 @@ impl Effect {
     ///
     /// Returns [`EffectError::InvalidNodeKind`] when the node does not use the
     /// canonical effect node kind.
-    pub fn new(
-        node: Node,
-        identity: EffectIdentity,
-    ) -> Result<Self, EffectError> {
+    pub fn new(node: Node, identity: EffectIdentity) -> Result<Self, EffectError> {
         if node.kind() != &effect_node_kind() {
             return Err(EffectError::InvalidNodeKind {
                 actual: node.kind_owned(),
@@ -659,12 +652,7 @@ impl Effect {
         metadata: NodeMetadata,
         identity: EffectIdentity,
     ) -> Self {
-        let node = Node::new(
-            id,
-            effect_node_kind(),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, effect_node_kind(), span, metadata);
 
         Self {
             node,
@@ -682,12 +670,7 @@ impl Effect {
         identity: EffectIdentity,
         value: impl Into<String>,
     ) -> Result<Self, EffectError> {
-        let node = Node::new(
-            id,
-            effect_node_kind(),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, effect_node_kind(), span, metadata);
 
         Self::with_value(node, identity, value)
     }
@@ -789,10 +772,7 @@ impl Effect {
     /// An empty value is rejected because an empty value is indistinguishable
     /// from an absent value and therefore creates unnecessary ambiguity in the
     /// source representation.
-    pub fn replace_value(
-        &mut self,
-        value: Option<String>,
-    ) -> Result<Option<String>, EffectError> {
+    pub fn replace_value(&mut self, value: Option<String>) -> Result<Option<String>, EffectError> {
         if let Some(ref value) = value {
             if value.is_empty() {
                 return Err(EffectError::EmptyValue);
@@ -882,9 +862,7 @@ impl fmt::Display for EffectError {
                 )
             }
 
-            Self::EmptyValue => {
-                formatter.write_str("effect value cannot be empty")
-            }
+            Self::EmptyValue => formatter.write_str("effect value cannot be empty"),
         }
     }
 }
@@ -908,12 +886,7 @@ pub struct EffectDiagnosticSummary {
 
 impl fmt::Display for EffectDiagnosticSummary {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} at {}",
-            self.identity,
-            self.span
-        )
+        write!(formatter, "{} at {}", self.identity, self.span)
     }
 }
 
@@ -925,10 +898,7 @@ impl fmt::Display for EffectDiagnosticSummary {
 ///
 /// Semantic naming rules remain the responsibility of the language/extension
 /// registry.
-fn validate_component(
-    value: &str,
-    component: &'static str,
-) -> Result<(), EffectIdentityError> {
+fn validate_component(value: &str, component: &'static str) -> Result<(), EffectIdentityError> {
     if value.is_empty() {
         return Err(EffectIdentityError::EmptyComponent { component });
     }
@@ -953,8 +923,7 @@ mod tests {
     use super::*;
 
     fn test_identity() -> EffectIdentity {
-        EffectIdentity::new("zamani", "io")
-            .expect("test effect identity must be valid")
+        EffectIdentity::new("zamani", "io").expect("test effect identity must be valid")
     }
 
     #[test]
@@ -984,9 +953,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(EffectIdentityError::EmptyComponent {
-                component: "name"
-            })
+            Err(EffectIdentityError::EmptyComponent { component: "name" })
         );
     }
 
@@ -1005,30 +972,19 @@ mod tests {
     #[test]
     fn identity_is_namespaced_and_extensible() {
         let quantum =
-            EffectIdentity::new("quantum", "measurement")
-                .expect("quantum identity must be valid");
+            EffectIdentity::new("quantum", "measurement").expect("quantum identity must be valid");
 
-        let future =
-            EffectIdentity::new("future-domain", "new-effect")
-                .expect("future identity must be valid");
+        let future = EffectIdentity::new("future-domain", "new-effect")
+            .expect("future identity must be valid");
 
-        assert_eq!(
-            quantum.qualified_name(),
-            "quantum:measurement"
-        );
+        assert_eq!(quantum.qualified_name(), "quantum:measurement");
 
-        assert_eq!(
-            future.qualified_name(),
-            "future-domain:new-effect"
-        );
+        assert_eq!(future.qualified_name(), "future-domain:new-effect");
     }
 
     #[test]
     fn effect_uses_canonical_node_kind() {
-        assert_eq!(
-            effect_node_kind(),
-            NodeKind::Core(CoreNodeKind::Effect)
-        );
+        assert_eq!(effect_node_kind(), NodeKind::Core(CoreNodeKind::Effect));
     }
 
     #[test]
@@ -1037,18 +993,10 @@ mod tests {
         let span = Span::default();
         let metadata = NodeMetadata::default();
 
-        let effect = Effect::from_parts(
-            id,
-            span,
-            metadata,
-            test_identity(),
-        );
+        let effect = Effect::from_parts(id, span, metadata, test_identity());
 
         assert_eq!(effect.id(), id);
-        assert_eq!(
-            effect.kind(),
-            &NodeKind::Core(CoreNodeKind::Effect)
-        );
+        assert_eq!(effect.kind(), &NodeKind::Core(CoreNodeKind::Effect));
         assert_eq!(effect.qualified_name(), "zamani:io");
         assert_eq!(effect.value(), None);
     }
@@ -1068,10 +1016,7 @@ mod tests {
         )
         .expect("effect value must be accepted");
 
-        assert_eq!(
-            effect.value(),
-            Some("source-level-value")
-        );
+        assert_eq!(effect.value(), Some("source-level-value"));
     }
 
     #[test]
@@ -1080,13 +1025,7 @@ mod tests {
         let span = Span::default();
         let metadata = NodeMetadata::default();
 
-        let result = Effect::from_parts_with_value(
-            id,
-            span,
-            metadata,
-            test_identity(),
-            "",
-        );
+        let result = Effect::from_parts_with_value(id, span, metadata, test_identity(), "");
 
         assert_eq!(result, Err(EffectError::EmptyValue));
     }
@@ -1100,15 +1039,9 @@ mod tests {
             NodeMetadata::default(),
         );
 
-        let result = Effect::new(
-            node,
-            test_identity(),
-        );
+        let result = Effect::new(node, test_identity());
 
-        assert!(matches!(
-            result,
-            Err(EffectError::InvalidNodeKind { .. })
-        ));
+        assert!(matches!(result, Err(EffectError::InvalidNodeKind { .. })));
     }
 
     #[test]
@@ -1124,10 +1057,7 @@ mod tests {
 
         let summary = effect.diagnostic_summary();
 
-        assert_eq!(
-            summary.identity.qualified_name(),
-            "zamani:io"
-        );
+        assert_eq!(summary.identity.qualified_name(), "zamani:io");
     }
 
     #[test]
@@ -1136,11 +1066,7 @@ mod tests {
             NodeId::default(),
             Span::default(),
             NodeMetadata::default(),
-            EffectIdentity::new(
-                "quantum",
-                "measurement",
-            )
-            .expect("quantum effect must be valid"),
+            EffectIdentity::new("quantum", "measurement").expect("quantum effect must be valid"),
         );
 
         assert!(effect.is_quantum_namespace());
@@ -1149,10 +1075,7 @@ mod tests {
 
     #[test]
     fn schema_version_is_stable() {
-        assert_eq!(
-            Effect::schema_version(),
-            EFFECT_AST_SCHEMA_VERSION
-        );
+        assert_eq!(Effect::schema_version(), EFFECT_AST_SCHEMA_VERSION);
     }
 
     #[test]

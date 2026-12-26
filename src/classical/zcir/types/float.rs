@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -269,9 +268,7 @@ impl fmt::Display for FloatTypeError {
             Self::InvalidFormatName(message) => {
                 write!(f, "invalid floating-point format name: {message}")
             }
-            Self::NotFloat => {
-                f.write_str("canonical type is not a floating-point type")
-            }
+            Self::NotFloat => f.write_str("canonical type is not a floating-point type"),
         }
     }
 }
@@ -307,10 +304,7 @@ mod tests {
         let descriptor = FloatTypeDescriptor::from_format_name("vendor::extended_float")
             .expect("a valid extension format name should be accepted");
 
-        assert_eq!(
-            descriptor.format(),
-            &name("vendor::extended_float")
-        );
+        assert_eq!(descriptor.format(), &name("vendor::extended_float"));
     }
 
     #[test]
@@ -397,8 +391,8 @@ mod tests {
             format: name("vendor::custom_float"),
         };
 
-        let descriptor = FloatTypeDescriptor::try_from_kind(&original)
-            .expect("canonical float should adapt");
+        let descriptor =
+            FloatTypeDescriptor::try_from_kind(&original).expect("canonical float should adapt");
 
         assert_eq!(descriptor.to_type_kind(), original);
         assert_eq!(descriptor.into_type_kind(), original);
@@ -406,10 +400,9 @@ mod tests {
 
     #[test]
     fn format_names_are_not_restricted_to_a_closed_builtin_list() {
-        let descriptor = FloatTypeDescriptor::from_format_name(
-            "future_vendor::specialized_float_format",
-        )
-        .expect("well-formed extension format names must remain extensible");
+        let descriptor =
+            FloatTypeDescriptor::from_format_name("future_vendor::specialized_float_format")
+                .expect("well-formed extension format names must remain extensible");
 
         assert_eq!(
             descriptor.canonical_format_name(),

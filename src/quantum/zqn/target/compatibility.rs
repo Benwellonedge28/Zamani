@@ -305,25 +305,12 @@
 
 use std::fmt;
 
-use super::capabilities::{
-    TargetCapabilities,
-    TargetCapabilityMatch,
-    TargetCapabilityPolicy,
-};
+use super::capabilities::{TargetCapabilities, TargetCapabilityMatch, TargetCapabilityPolicy};
 use super::requirements::{
-    ApproximationPolicy,
-    CalibrationRequirements,
-    CharacterizationRequirements,
-    CorrelationRequirements,
-    DeterminismRequirements,
-    ExecutionRequirements,
-    ModalityRequirement,
-    NumericalRequirements,
-    RepresentationRequirement,
-    RequiredCapability,
-    ResourceRequirements,
-    TargetRequirements,
-    TemporalRequirements,
+    ApproximationPolicy, CalibrationRequirements, CharacterizationRequirements,
+    CorrelationRequirements, DeterminismRequirements, ExecutionRequirements, ModalityRequirement,
+    NumericalRequirements, RepresentationRequirement, RequiredCapability, ResourceRequirements,
+    TargetRequirements, TemporalRequirements,
 };
 
 // =============================================================================
@@ -355,10 +342,7 @@ impl CompatibilityPolicy {
     /// Returns whether approximate support can be accepted.
     #[must_use]
     pub const fn allows_approximate(self) -> bool {
-        matches!(
-            self,
-            Self::AllowApproximate | Self::AnyAllowed
-        )
+        matches!(self, Self::AllowApproximate | Self::AnyAllowed)
     }
 
     /// Returns whether exact emulation can be accepted.
@@ -384,9 +368,7 @@ impl fmt::Display for CompatibilityPolicy {
         match self {
             Self::NativeOnly => formatter.write_str("native-only"),
             Self::ExactOnly => formatter.write_str("exact-only"),
-            Self::AllowApproximate => {
-                formatter.write_str("allow-approximate")
-            }
+            Self::AllowApproximate => formatter.write_str("allow-approximate"),
             Self::AnyAllowed => formatter.write_str("any-allowed"),
         }
     }
@@ -420,10 +402,7 @@ impl CompatibilityStatus {
     /// compatibility evaluation.
     #[must_use]
     pub const fn is_compatible(self) -> bool {
-        matches!(
-            self,
-            Self::Compatible | Self::CompatibleWithApproximation
-        )
+        matches!(self, Self::Compatible | Self::CompatibleWithApproximation)
     }
 
     /// Returns whether every requirement is satisfied exactly.
@@ -441,10 +420,7 @@ impl CompatibilityStatus {
     /// Returns whether execution must be rejected.
     #[must_use]
     pub const fn is_rejected(self) -> bool {
-        matches!(
-            self,
-            Self::Incompatible | Self::Undetermined
-        )
+        matches!(self, Self::Incompatible | Self::Undetermined)
     }
 }
 
@@ -587,10 +563,7 @@ impl CompatibilityFinding {
     /// Returns whether the finding is compatible.
     #[must_use]
     pub const fn is_compatible(&self) -> bool {
-        matches!(
-            self,
-            Self::Satisfied { .. } | Self::Approximate { .. }
-        )
+        matches!(self, Self::Satisfied { .. } | Self::Approximate { .. })
     }
 
     /// Returns whether the finding is exact.
@@ -900,80 +873,56 @@ impl CompatibilityContext {
 
     /// Declares calibration support.
     #[must_use]
-    pub const fn with_calibration(
-        mut self,
-        availability: CapabilityAvailability,
-    ) -> Self {
+    pub const fn with_calibration(mut self, availability: CapabilityAvailability) -> Self {
         self.calibration = availability;
         self
     }
 
     /// Declares characterization support.
     #[must_use]
-    pub const fn with_characterization(
-        mut self,
-        availability: CapabilityAvailability,
-    ) -> Self {
+    pub const fn with_characterization(mut self, availability: CapabilityAvailability) -> Self {
         self.characterization = availability;
         self
     }
 
     /// Declares correlation support.
     #[must_use]
-    pub const fn with_correlations(
-        mut self,
-        availability: CapabilityAvailability,
-    ) -> Self {
+    pub const fn with_correlations(mut self, availability: CapabilityAvailability) -> Self {
         self.correlations = availability;
         self
     }
 
     /// Declares temporal support.
     #[must_use]
-    pub const fn with_temporal(
-        mut self,
-        availability: CapabilityAvailability,
-    ) -> Self {
+    pub const fn with_temporal(mut self, availability: CapabilityAvailability) -> Self {
         self.temporal = availability;
         self
     }
 
     /// Declares deterministic execution support.
     #[must_use]
-    pub const fn with_determinism(
-        mut self,
-        availability: CapabilityAvailability,
-    ) -> Self {
+    pub const fn with_determinism(mut self, availability: CapabilityAvailability) -> Self {
         self.determinism = availability;
         self
     }
 
     /// Declares provenance support.
     #[must_use]
-    pub const fn with_provenance(
-        mut self,
-        availability: CapabilityAvailability,
-    ) -> Self {
+    pub const fn with_provenance(mut self, availability: CapabilityAvailability) -> Self {
         self.provenance = availability;
         self
     }
 
     /// Declares execution support.
     #[must_use]
-    pub const fn with_execution(
-        mut self,
-        availability: CapabilityAvailability,
-    ) -> Self {
+    pub const fn with_execution(mut self, availability: CapabilityAvailability) -> Self {
         self.execution = availability;
         self
     }
 
     /// Declares numerical support.
     #[must_use]
-    pub const fn with_numerical(
-        mut self,
-        availability: CapabilityAvailability,
-    ) -> Self {
+    pub const fn with_numerical(mut self, availability: CapabilityAvailability) -> Self {
         self.numerical = availability;
         self
     }
@@ -1135,9 +1084,7 @@ impl CompatibilityReport {
     }
 
     /// Returns every approximate finding.
-    pub fn approximations(
-        &self,
-    ) -> impl Iterator<Item = &CompatibilityFinding> {
+    pub fn approximations(&self) -> impl Iterator<Item = &CompatibilityFinding> {
         self.findings
             .iter()
             .filter(|finding| finding.is_approximate())
@@ -1146,9 +1093,7 @@ impl CompatibilityReport {
     fn push_capability(&mut self, finding: CapabilityFinding) {
         if !finding.is_compatible() {
             self.status = CompatibilityStatus::Incompatible;
-        } else if finding.is_approximate()
-            && self.status == CompatibilityStatus::Compatible
-        {
+        } else if finding.is_approximate() && self.status == CompatibilityStatus::Compatible {
             self.status = CompatibilityStatus::CompatibleWithApproximation;
         }
 
@@ -1161,8 +1106,7 @@ impl CompatibilityReport {
 
             CompatibilityFinding::Approximate { .. } => {
                 if self.status == CompatibilityStatus::Compatible {
-                    self.status =
-                        CompatibilityStatus::CompatibleWithApproximation;
+                    self.status = CompatibilityStatus::CompatibleWithApproximation;
                 }
             }
 
@@ -1222,12 +1166,7 @@ impl CompatibilityEngine {
         target: &TargetCapabilities,
         policy: CompatibilityPolicy,
     ) -> CompatibilityReport {
-        self.evaluate_with_context(
-            requirements,
-            target,
-            &CompatibilityContext::new(),
-            policy,
-        )
+        self.evaluate_with_context(requirements, target, &CompatibilityContext::new(), policy)
     }
 
     /// Performs complete compatibility evaluation with explicit target facts.
@@ -1250,19 +1189,9 @@ impl CompatibilityEngine {
             return report;
         }
 
-        self.evaluate_capabilities(
-            requirements,
-            target,
-            policy,
-            &mut report,
-        );
+        self.evaluate_capabilities(requirements, target, policy, &mut report);
 
-        self.evaluate_representations(
-            requirements,
-            target,
-            policy,
-            &mut report,
-        );
+        self.evaluate_representations(requirements, target, policy, &mut report);
 
         self.evaluate_modalities(requirements, context, &mut report);
         self.evaluate_resources(requirements, context, &mut report);
@@ -1289,10 +1218,7 @@ impl CompatibilityEngine {
         for required in requirements.iter_capabilities() {
             let core_requirement = convert_required_capability(required);
 
-            let result = target.evaluate_with_policy(
-                &core_requirement,
-                policy.target_policy(),
-            );
+            let result = target.evaluate_with_policy(&core_requirement, policy.target_policy());
 
             report.push_capability(CapabilityFinding {
                 requirement: required.clone(),
@@ -1309,19 +1235,11 @@ impl CompatibilityEngine {
         report: &mut CompatibilityReport,
     ) {
         for requirement in requirements.iter_representations() {
-            let core_requirement = convert_representation_requirement(
-                requirement,
-            );
+            let core_requirement = convert_representation_requirement(requirement);
 
-            let result = target.evaluate_with_policy(
-                &core_requirement,
-                policy.target_policy(),
-            );
+            let result = target.evaluate_with_policy(&core_requirement, policy.target_policy());
 
-            let description = format!(
-                "representation `{}`",
-                requirement.capability
-            );
+            let description = format!("representation `{}`", requirement.capability);
 
             match result {
                 TargetCapabilityMatch::Satisfied { .. } => {
@@ -1338,8 +1256,7 @@ impl CompatibilityEngine {
                     });
                 }
 
-                TargetCapabilityMatch::Missing { .. }
-                | TargetCapabilityMatch::Rejected { .. } => {
+                TargetCapabilityMatch::Missing { .. } | TargetCapabilityMatch::Rejected { .. } => {
                     report.push(CompatibilityFinding::Incompatible {
                         category: RequirementCategory::Representation,
                         description,
@@ -1359,10 +1276,7 @@ impl CompatibilityEngine {
             if context.facts().supports_modality(requirement) {
                 report.push(CompatibilityFinding::Satisfied {
                     category: RequirementCategory::Modality,
-                    description: format!(
-                        "modality `{}`",
-                        requirement.as_str()
-                    ),
+                    description: format!("modality `{}`", requirement.as_str()),
                 });
             } else {
                 report.push(CompatibilityFinding::Undetermined {
@@ -1691,8 +1605,7 @@ impl CompatibilityEngine {
         }
 
         if numerical != NumericalRequirements::exact()
-            && numerical.strength
-                != super::requirements::RequirementStrength::Exact
+            && numerical.strength != super::requirements::RequirementStrength::Exact
         {
             evaluate_boolean_requirement(
                 true,
@@ -1743,8 +1656,7 @@ pub fn check_compatibility_with_policy(
     target: &TargetCapabilities,
     policy: CompatibilityPolicy,
 ) -> CompatibilityReport {
-    CompatibilityEngine::new()
-        .evaluate_with_policy(requirements, target, policy)
+    CompatibilityEngine::new().evaluate_with_policy(requirements, target, policy)
 }
 
 /// Performs complete compatibility evaluation with explicit target facts.
@@ -1755,12 +1667,7 @@ pub fn check_compatibility_with_context(
     context: &CompatibilityContext,
     policy: CompatibilityPolicy,
 ) -> CompatibilityReport {
-    CompatibilityEngine::new().evaluate_with_context(
-        requirements,
-        target,
-        context,
-        policy,
-    )
+    CompatibilityEngine::new().evaluate_with_context(requirements, target, context, policy)
 }
 
 // =============================================================================
@@ -1771,15 +1678,11 @@ fn convert_required_capability(
     requirement: &RequiredCapability,
 ) -> super::super::core::capabilities::CapabilityRequirement {
     use super::super::core::capabilities::{
-        CapabilityRequirement,
-        CapabilityScope,
-        SupportRequirement,
+        CapabilityRequirement, CapabilityScope, SupportRequirement,
     };
 
     let scope = match requirement.scope() {
-        super::requirements::RequirementScope::Global => {
-            CapabilityScope::Global
-        }
+        super::requirements::RequirementScope::Global => CapabilityScope::Global,
 
         super::requirements::RequirementScope::LogicalQubit(id) => {
             CapabilityScope::LogicalQubit(id)
@@ -1793,41 +1696,27 @@ fn convert_required_capability(
     let support = match requirement.strength() {
         super::requirements::RequirementStrength::Exact
         | super::requirements::RequirementStrength::Bounded
-        | super::requirements::RequirementStrength::Statistical => {
-            SupportRequirement::Exact
-        }
+        | super::requirements::RequirementStrength::Statistical => SupportRequirement::Exact,
 
-        super::requirements::RequirementStrength::Approximate => {
-            SupportRequirement::Approximate
-        }
+        super::requirements::RequirementStrength::Approximate => SupportRequirement::Approximate,
     };
 
-    CapabilityRequirement::new(
-        requirement.capability().clone(),
-        scope,
-        support,
-    )
+    CapabilityRequirement::new(requirement.capability().clone(), scope, support)
 }
 
 fn convert_representation_requirement(
     requirement: &RepresentationRequirement,
 ) -> super::super::core::capabilities::CapabilityRequirement {
     use super::super::core::capabilities::{
-        CapabilityRequirement,
-        CapabilityScope,
-        SupportRequirement,
+        CapabilityRequirement, CapabilityScope, SupportRequirement,
     };
 
     let support = match requirement.strength {
         super::requirements::RequirementStrength::Exact
         | super::requirements::RequirementStrength::Bounded
-        | super::requirements::RequirementStrength::Statistical => {
-            SupportRequirement::Exact
-        }
+        | super::requirements::RequirementStrength::Statistical => SupportRequirement::Exact,
 
-        super::requirements::RequirementStrength::Approximate => {
-            SupportRequirement::Approximate
-        }
+        super::requirements::RequirementStrength::Approximate => SupportRequirement::Approximate,
     };
 
     CapabilityRequirement::new(
@@ -1855,27 +1744,21 @@ fn evaluate_resource(
         Some(available) if available >= required => {
             report.push(CompatibilityFinding::Satisfied {
                 category: RequirementCategory::Resource,
-                description: format!(
-                    "{name}: required={required}, available={available}"
-                ),
+                description: format!("{name}: required={required}, available={available}"),
             });
         }
 
         Some(available) => {
             report.push(CompatibilityFinding::Incompatible {
                 category: RequirementCategory::Resource,
-                description: format!(
-                    "{name}: required={required}, available={available}"
-                ),
+                description: format!("{name}: required={required}, available={available}"),
             });
         }
 
         None => {
             report.push(CompatibilityFinding::Undetermined {
                 category: RequirementCategory::Resource,
-                description: format!(
-                    "{name}: required={required}, available=unknown"
-                ),
+                description: format!("{name}: required={required}, available=unknown"),
             });
         }
     }
@@ -2014,21 +1897,13 @@ fn evaluate_characterization_requirements(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use super::super::capabilities::{
-        TargetCapabilities,
-    };
+    use super::super::capabilities::TargetCapabilities;
     use super::super::requirements::{
-        ModalityRequirement,
-        RequiredCapability,
-        RequirementScope,
-        TargetRequirements,
+        ModalityRequirement, RequiredCapability, RequirementScope, TargetRequirements,
     };
+    use super::*;
     use crate::quantum::zqn::core::capabilities::{
-        Capability,
-        CapabilityId,
-        CapabilityScope,
-        SupportLevel,
+        Capability, CapabilityId, CapabilityScope, SupportLevel,
     };
 
     #[test]
@@ -2085,14 +1960,10 @@ mod tests {
             ))
             .expect("valid requirement");
 
-        let report =
-            check_compatibility(&requirements, &TargetCapabilities::new());
+        let report = check_compatibility(&requirements, &TargetCapabilities::new());
 
         assert!(!report.is_compatible());
-        assert_eq!(
-            report.status(),
-            CompatibilityStatus::Incompatible
-        );
+        assert_eq!(report.status(), CompatibilityStatus::Incompatible);
     }
 
     #[test]
@@ -2227,14 +2098,10 @@ mod tests {
             })
             .expect("valid resources");
 
-        let report =
-            check_compatibility(&requirements, &TargetCapabilities::new());
+        let report = check_compatibility(&requirements, &TargetCapabilities::new());
 
         assert!(!report.is_compatible());
-        assert_eq!(
-            report.status(),
-            CompatibilityStatus::Undetermined
-        );
+        assert_eq!(report.status(), CompatibilityStatus::Undetermined);
     }
 
     #[test]
@@ -2257,8 +2124,7 @@ mod tests {
             .with_logical_resources(8)
             .with_physical_resources(12);
 
-        let context = CompatibilityContext::new()
-            .with_facts(facts);
+        let context = CompatibilityContext::new().with_facts(facts);
 
         let report = check_compatibility_with_context(
             &requirements,
@@ -2286,8 +2152,8 @@ mod tests {
             })
             .expect("valid resources");
 
-        let context = CompatibilityContext::new()
-            .with_facts(TargetFacts::new().with_logical_resources(4));
+        let context =
+            CompatibilityContext::new().with_facts(TargetFacts::new().with_logical_resources(4));
 
         let report = check_compatibility_with_context(
             &requirements,
@@ -2297,16 +2163,12 @@ mod tests {
         );
 
         assert!(!report.is_compatible());
-        assert_eq!(
-            report.status(),
-            CompatibilityStatus::Incompatible
-        );
+        assert_eq!(report.status(), CompatibilityStatus::Incompatible);
     }
 
     #[test]
     fn modality_requires_explicit_target_fact() {
-        let modality =
-            ModalityRequirement::new("qubit-gate").expect("valid modality");
+        let modality = ModalityRequirement::new("qubit-gate").expect("valid modality");
 
         let mut requirements = TargetRequirements::new();
 
@@ -2314,20 +2176,15 @@ mod tests {
             .require_modality(modality.clone())
             .expect("valid modality requirement");
 
-        let report =
-            check_compatibility(&requirements, &TargetCapabilities::new());
+        let report = check_compatibility(&requirements, &TargetCapabilities::new());
 
         assert!(!report.is_compatible());
-        assert_eq!(
-            report.status(),
-            CompatibilityStatus::Undetermined
-        );
+        assert_eq!(report.status(), CompatibilityStatus::Undetermined);
     }
 
     #[test]
     fn modality_is_compatible_when_explicitly_declared() {
-        let modality =
-            ModalityRequirement::new("qubit-gate").expect("valid modality");
+        let modality = ModalityRequirement::new("qubit-gate").expect("valid modality");
 
         let mut requirements = TargetRequirements::new();
 
@@ -2335,9 +2192,8 @@ mod tests {
             .require_modality(modality)
             .expect("valid modality requirement");
 
-        let context = CompatibilityContext::new().with_facts(
-            TargetFacts::new().with_modalities(["qubit-gate"]),
-        );
+        let context = CompatibilityContext::new()
+            .with_facts(TargetFacts::new().with_modalities(["qubit-gate"]));
 
         let report = check_compatibility_with_context(
             &requirements,
@@ -2359,9 +2215,7 @@ mod tests {
 
         target.insert(Capability::native(
             capability_id.clone(),
-            CapabilityScope::PhysicalQubit(
-                PhysicalQubitId::new(7),
-            ),
+            CapabilityScope::PhysicalQubit(PhysicalQubitId::new(7)),
         ));
 
         let mut requirements = TargetRequirements::new();
@@ -2369,9 +2223,7 @@ mod tests {
         requirements
             .require_capability(RequiredCapability::scoped(
                 capability_id,
-                RequirementScope::PhysicalQubit(
-                    PhysicalQubitId::new(8),
-                ),
+                RequirementScope::PhysicalQubit(PhysicalQubitId::new(8)),
                 super::super::requirements::RequirementStrength::Exact,
                 ApproximationPolicy::Exact,
             ))
@@ -2397,16 +2249,11 @@ mod tests {
     fn support_level_is_not_reinterpreted() {
         let capability_id = CapabilityId::noise_readout();
 
-        let native = Capability::native(
-            capability_id.clone(),
-            CapabilityScope::Global,
-        );
+        let native = Capability::native(capability_id.clone(), CapabilityScope::Global);
 
         let unsupported = Capability::new(
             capability_id,
-            CapabilityScope::Resource(
-                "example".to_owned(),
-            ),
+            CapabilityScope::Resource("example".to_owned()),
             SupportLevel::Unsupported,
         );
 

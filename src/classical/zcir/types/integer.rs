@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -89,9 +88,7 @@
 
 use core::fmt;
 
-use crate::zuir::types::{
-    IntegerSignedness, IntegerWidth, SymbolicExpression, TypeKind,
-};
+use crate::zuir::types::{IntegerSignedness, IntegerWidth, SymbolicExpression, TypeKind};
 
 /// A validated description of an integer semantic type.
 ///
@@ -136,9 +133,7 @@ impl IntegerTypeDescriptor {
     /// Returns a width validation error if its integer width is invalid.
     pub fn try_from_kind(kind: &TypeKind) -> Result<Self, IntegerTypeError> {
         match kind {
-            TypeKind::Integer { signedness, width } => {
-                Self::new(*signedness, width.clone())
-            }
+            TypeKind::Integer { signedness, width } => Self::new(*signedness, width.clone()),
             _ => Err(IntegerTypeError::NotInteger),
         }
     }
@@ -244,9 +239,7 @@ pub fn validate_integer_type(kind: &TypeKind) -> Result<(), IntegerTypeError> {
 ///
 /// This function is public so adjacent type adapters can share the same
 /// invariant checks without defining competing integer-width semantics.
-pub fn validate_integer_width(
-    width: &IntegerWidth,
-) -> Result<(), IntegerTypeError> {
+pub fn validate_integer_width(width: &IntegerWidth) -> Result<(), IntegerTypeError> {
     match width {
         IntegerWidth::Unbounded => Ok(()),
 
@@ -254,15 +247,11 @@ pub fn validate_integer_width(
 
         IntegerWidth::Fixed(_) => Ok(()),
 
-        IntegerWidth::Symbolic(expression) => {
-            validate_symbolic_width(expression)
-        }
+        IntegerWidth::Symbolic(expression) => validate_symbolic_width(expression),
     }
 }
 
-fn validate_symbolic_width(
-    expression: &SymbolicExpression,
-) -> Result<(), IntegerTypeError> {
+fn validate_symbolic_width(expression: &SymbolicExpression) -> Result<(), IntegerTypeError> {
     if expression.expression.trim().is_empty() {
         return Err(IntegerTypeError::EmptySymbolicWidth);
     }
@@ -289,12 +278,8 @@ pub enum IntegerTypeError {
 impl fmt::Display for IntegerTypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotInteger => {
-                f.write_str("canonical type is not an integer type")
-            }
-            Self::ZeroWidth => {
-                f.write_str("fixed integer width must be greater than zero")
-            }
+            Self::NotInteger => f.write_str("canonical type is not an integer type"),
+            Self::ZeroWidth => f.write_str("fixed integer width must be greater than zero"),
             Self::EmptySymbolicWidth => {
                 f.write_str("symbolic integer width expression must not be empty")
             }
@@ -319,11 +304,9 @@ mod tests {
     #[test]
     fn accepts_positive_fixed_width_without_narrowing() {
         let width = u128::MAX;
-        let descriptor = IntegerTypeDescriptor::new(
-            IntegerSignedness::Unsigned,
-            IntegerWidth::Fixed(width),
-        )
-        .expect("a positive canonical fixed width should be accepted");
+        let descriptor =
+            IntegerTypeDescriptor::new(IntegerSignedness::Unsigned, IntegerWidth::Fixed(width))
+                .expect("a positive canonical fixed width should be accepted");
 
         assert_eq!(descriptor.fixed_width(), Some(width));
         assert_eq!(descriptor.signedness(), IntegerSignedness::Unsigned);
@@ -333,21 +316,16 @@ mod tests {
 
     #[test]
     fn rejects_zero_fixed_width() {
-        let result = IntegerTypeDescriptor::new(
-            IntegerSignedness::Signed,
-            IntegerWidth::Fixed(0),
-        );
+        let result = IntegerTypeDescriptor::new(IntegerSignedness::Signed, IntegerWidth::Fixed(0));
 
         assert_eq!(result, Err(IntegerTypeError::ZeroWidth));
     }
 
     #[test]
     fn accepts_unbounded_integer_semantics() {
-        let descriptor = IntegerTypeDescriptor::new(
-            IntegerSignedness::Signless,
-            IntegerWidth::Unbounded,
-        )
-        .expect("unbounded mathematical integer semantics should be valid");
+        let descriptor =
+            IntegerTypeDescriptor::new(IntegerSignedness::Signless, IntegerWidth::Unbounded)
+                .expect("unbounded mathematical integer semantics should be valid");
 
         assert!(descriptor.is_unbounded());
         assert_eq!(descriptor.fixed_width(), None);
@@ -413,8 +391,8 @@ mod tests {
             }),
         };
 
-        let descriptor = IntegerTypeDescriptor::try_from_kind(&original)
-            .expect("valid canonical integer type");
+        let descriptor =
+            IntegerTypeDescriptor::try_from_kind(&original).expect("valid canonical integer type");
 
         assert_eq!(descriptor.to_type_kind(), original);
         assert_eq!(descriptor.into_type_kind(), original);
@@ -430,11 +408,9 @@ mod tests {
 
     #[test]
     fn repeated_validation_is_deterministic() {
-        let descriptor = IntegerTypeDescriptor::new(
-            IntegerSignedness::Signed,
-            IntegerWidth::Fixed(64),
-        )
-        .expect("valid integer descriptor");
+        let descriptor =
+            IntegerTypeDescriptor::new(IntegerSignedness::Signed, IntegerWidth::Fixed(64))
+                .expect("valid integer descriptor");
 
         assert_eq!(descriptor.validate(), Ok(()));
         assert_eq!(descriptor.validate(), Ok(()));

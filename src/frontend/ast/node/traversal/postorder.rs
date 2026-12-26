@@ -218,10 +218,7 @@ use crate::frontend::ast::node::node::Node;
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::visitors::visitor::{AstVisitor, VisitControl};
 use crate::frontend::ast::node::visitors::walk::{
-    AstNodeProvider,
-    Cancellation,
-    NeverCancelled,
-    WalkConfig,
+    AstNodeProvider, Cancellation, NeverCancelled, WalkConfig,
 };
 
 // =============================================================================
@@ -347,15 +344,12 @@ impl<ProviderError: fmt::Display, VisitorError: fmt::Display> fmt::Display
                 )
             }
 
-            Self::Cancelled => {
-                formatter.write_str("AST postorder traversal was cancelled")
-            }
+            Self::Cancelled => formatter.write_str("AST postorder traversal was cancelled"),
         }
     }
 }
 
-impl<ProviderError, VisitorError> std::error::Error
-    for PostorderError<ProviderError, VisitorError>
+impl<ProviderError, VisitorError> std::error::Error for PostorderError<ProviderError, VisitorError>
 where
     ProviderError: std::error::Error + 'static,
     VisitorError: std::error::Error + 'static,
@@ -460,10 +454,7 @@ impl PostorderOutcome {
 /// Canonical postorder result type.
 pub type PostorderResult<P, V> = Result<
     PostorderOutcome,
-    PostorderError<
-        <P as AstNodeProvider>::Error,
-        <V as AstVisitor>::Error,
-    >,
+    PostorderError<<P as AstNodeProvider>::Error, <V as AstVisitor>::Error>,
 >;
 
 // =============================================================================
@@ -478,11 +469,7 @@ pub type PostorderResult<P, V> = Result<
 /// - imposes no artificial edge limit;
 /// - rejects repeated nodes;
 /// - checks cancellation.
-pub fn walk<P, V>(
-    provider: &P,
-    root: NodeId,
-    visitor: &mut V,
-) -> PostorderResult<P, V>
+pub fn walk<P, V>(provider: &P, root: NodeId, visitor: &mut V) -> PostorderResult<P, V>
 where
     P: AstNodeProvider,
     V: AstVisitor,
@@ -507,13 +494,7 @@ where
     P: AstNodeProvider,
     V: AstVisitor,
 {
-    walk_with_config_and_cancellation(
-        provider,
-        root,
-        visitor,
-        config,
-        &NeverCancelled,
-    )
+    walk_with_config_and_cancellation(provider, root, visitor, config, &NeverCancelled)
 }
 
 /// Performs iterative postorder traversal using explicit policy and an
@@ -553,10 +534,7 @@ where
     // deeply nested programs.
     enum Frame<'a> {
         /// Node has not yet received its enter event.
-        Enter {
-            id: NodeId,
-            depth: usize,
-        },
+        Enter { id: NodeId, depth: usize },
 
         /// Node is currently enumerating children.
         ///
@@ -570,10 +548,7 @@ where
         /// All permitted descendants have completed.
         ///
         /// This is the actual postorder event point.
-        Exit {
-            id: NodeId,
-            depth: usize,
-        },
+        Exit { id: NodeId, depth: usize },
     }
 
     // -------------------------------------------------------------------------
@@ -592,10 +567,7 @@ where
 
     let mut frames = Vec::new();
 
-    frames.push(Frame::Enter {
-        id: root,
-        depth: 0,
-    });
+    frames.push(Frame::Enter { id: root, depth: 0 });
 
     // Revisit detection is optional because DAG/shared-node users may
     // intentionally disable it.
@@ -622,7 +594,6 @@ where
             // -----------------------------------------------------------------
             // Enter node
             // -----------------------------------------------------------------
-
             Frame::Enter { id, depth } => {
                 if let Some(maximum) = config.max_nodes {
                     if statistics.nodes_visited >= maximum {
@@ -643,16 +614,14 @@ where
 
                 validate_provider_node(id, node)?;
 
-                statistics.nodes_visited = statistics
-                    .nodes_visited
-                    .checked_add(1)
-                    .ok_or(PostorderError::NodeLimitExceeded {
+                statistics.nodes_visited = statistics.nodes_visited.checked_add(1).ok_or(
+                    PostorderError::NodeLimitExceeded {
                         visited: usize::MAX,
                         maximum: usize::MAX,
-                    })?;
+                    },
+                )?;
 
-                statistics.maximum_depth =
-                    statistics.maximum_depth.max(depth);
+                statistics.maximum_depth = statistics.maximum_depth.max(depth);
 
                 let control = visitor
                     .enter(node, depth)
@@ -662,7 +631,6 @@ where
                     // ---------------------------------------------------------
                     // Early successful termination
                     // ---------------------------------------------------------
-
                     VisitControl::Stop => {
                         return Ok(PostorderOutcome {
                             statistics,
@@ -673,15 +641,13 @@ where
                     // ---------------------------------------------------------
                     // Visit node but do not descend
                     // ---------------------------------------------------------
-
                     VisitControl::SkipChildren => {
-                        statistics.nodes_skipped = statistics
-                            .nodes_skipped
-                            .checked_add(1)
-                            .ok_or(PostorderError::NodeLimitExceeded {
+                        statistics.nodes_skipped = statistics.nodes_skipped.checked_add(1).ok_or(
+                            PostorderError::NodeLimitExceeded {
                                 visited: statistics.nodes_visited,
                                 maximum: usize::MAX,
-                            })?;
+                            },
+                        )?;
 
                         // Even when children are skipped, the node itself must
                         // receive its postorder exit event.
@@ -691,17 +657,10 @@ where
                     // ---------------------------------------------------------
                     // Descend into children
                     // ---------------------------------------------------------
-
                     VisitControl::Continue => {
-                        let iter = provider
-                            .children(id)
-                            .map_err(PostorderError::Provider)?;
+                        let iter = provider.children(id).map_err(PostorderError::Provider)?;
 
-                        frames.push(Frame::Children {
-                            id,
-                            depth,
-                            iter,
-                        });
+                        frames.push(Frame::Children { id, depth, iter });
                     }
                 }
             }
@@ -709,7 +668,6 @@ where
             // -----------------------------------------------------------------
             // Continue enumerating children
             // -----------------------------------------------------------------
-
             Frame::Children {
                 id,
                 depth,
@@ -719,26 +677,22 @@ where
                     Some(child_id) => {
                         if let Some(maximum) = config.max_edges {
                             if statistics.edges_visited >= maximum {
-                                return Err(
-                                    PostorderError::EdgeLimitExceeded {
-                                        visited: statistics.edges_visited,
-                                        maximum,
-                                    },
-                                );
+                                return Err(PostorderError::EdgeLimitExceeded {
+                                    visited: statistics.edges_visited,
+                                    maximum,
+                                });
                             }
                         }
 
-                        statistics.edges_visited = statistics
-                            .edges_visited
-                            .checked_add(1)
-                            .ok_or(PostorderError::EdgeLimitExceeded {
+                        statistics.edges_visited = statistics.edges_visited.checked_add(1).ok_or(
+                            PostorderError::EdgeLimitExceeded {
                                 visited: usize::MAX,
                                 maximum: usize::MAX,
-                            })?;
+                            },
+                        )?;
 
-                        let child_depth = depth
-                            .checked_add(1)
-                            .ok_or(PostorderError::DepthOverflow {
+                        let child_depth =
+                            depth.checked_add(1).ok_or(PostorderError::DepthOverflow {
                                 parent_depth: depth,
                             })?;
 
@@ -756,11 +710,7 @@ where
                         //     parent exit
                         //
                         // without collecting all siblings into a temporary Vec.
-                        frames.push(Frame::Children {
-                            id,
-                            depth,
-                            iter,
-                        });
+                        frames.push(Frame::Children { id, depth, iter });
 
                         frames.push(Frame::Enter {
                             id: child_id,
@@ -781,7 +731,6 @@ where
             // -----------------------------------------------------------------
             // Postorder event
             // -----------------------------------------------------------------
-
             Frame::Exit { id, depth } => {
                 let node = provider
                     .node(id)
@@ -789,9 +738,7 @@ where
 
                 validate_provider_node(id, node)?;
 
-                visitor
-                    .exit(node, depth)
-                    .map_err(PostorderError::Visitor)?;
+                visitor.exit(node, depth).map_err(PostorderError::Visitor)?;
             }
         }
     }
@@ -834,10 +781,7 @@ mod tests {
     use super::*;
 
     use crate::frontend::ast::node::metadata::NodeMetadata;
-    use crate::frontend::ast::node::node_kind::{
-        CoreNodeKind,
-        NodeKind,
-    };
+    use crate::frontend::ast::node::node_kind::{CoreNodeKind, NodeKind};
     use crate::frontend::ast::node::source::Span;
 
     use std::collections::HashMap;
@@ -860,11 +804,7 @@ mod tests {
             }
         }
 
-        fn insert(
-            &mut self,
-            id: NodeId,
-            children: Vec<NodeId>,
-        ) {
+        fn insert(&mut self, id: NodeId, children: Vec<NodeId>) {
             let node = Node::new(
                 id,
                 NodeKind::core(CoreNodeKind::Program),
@@ -911,20 +851,12 @@ mod tests {
     impl AstVisitor for RecordingVisitor {
         type Error = core::convert::Infallible;
 
-        fn enter(
-            &mut self,
-            node: &Node,
-            _depth: usize,
-        ) -> Result<VisitControl, Self::Error> {
+        fn enter(&mut self, node: &Node, _depth: usize) -> Result<VisitControl, Self::Error> {
             self.entered.push(node.id());
             Ok(VisitControl::Continue)
         }
 
-        fn exit(
-            &mut self,
-            node: &Node,
-            _depth: usize,
-        ) -> Result<(), Self::Error> {
+        fn exit(&mut self, node: &Node, _depth: usize) -> Result<(), Self::Error> {
             self.exited.push(node.id());
             Ok(())
         }
@@ -954,39 +886,20 @@ mod tests {
 
         let mut visitor = RecordingVisitor::default();
 
-        let outcome = walk(
-            &provider,
-            root,
-            &mut visitor,
-        )
-        .expect("postorder traversal should succeed");
+        let outcome =
+            walk(&provider, root, &mut visitor).expect("postorder traversal should succeed");
 
         assert!(outcome.completed());
 
-        assert_eq!(
-            visitor.entered,
-            vec![root, first, second, third]
-        );
+        assert_eq!(visitor.entered, vec![root, first, second, third]);
 
-        assert_eq!(
-            visitor.exited,
-            vec![first, second, third, root]
-        );
+        assert_eq!(visitor.exited, vec![first, second, third, root]);
 
-        assert_eq!(
-            outcome.statistics().nodes_visited,
-            4
-        );
+        assert_eq!(outcome.statistics().nodes_visited, 4);
 
-        assert_eq!(
-            outcome.statistics().edges_visited,
-            3
-        );
+        assert_eq!(outcome.statistics().edges_visited, 3);
 
-        assert_eq!(
-            outcome.statistics().maximum_depth,
-            1
-        );
+        assert_eq!(outcome.statistics().maximum_depth, 1);
     }
 
     // -------------------------------------------------------------------------
@@ -1012,36 +925,17 @@ mod tests {
 
         let mut visitor = RecordingVisitor::default();
 
-        let outcome = walk(
-            &provider,
-            id(1),
-            &mut visitor,
-        )
-        .expect("deep postorder traversal should succeed");
+        let outcome =
+            walk(&provider, id(1), &mut visitor).expect("deep postorder traversal should succeed");
 
         assert!(outcome.completed());
-        assert_eq!(
-            outcome.statistics().nodes_visited,
-            DEPTH
-        );
-        assert_eq!(
-            outcome.statistics().edges_visited,
-            DEPTH - 1
-        );
-        assert_eq!(
-            outcome.statistics().maximum_depth,
-            DEPTH - 1
-        );
+        assert_eq!(outcome.statistics().nodes_visited, DEPTH);
+        assert_eq!(outcome.statistics().edges_visited, DEPTH - 1);
+        assert_eq!(outcome.statistics().maximum_depth, DEPTH - 1);
 
-        assert_eq!(
-            visitor.exited.first().copied(),
-            Some(id(DEPTH as u64))
-        );
+        assert_eq!(visitor.exited.first().copied(), Some(id(DEPTH as u64)));
 
-        assert_eq!(
-            visitor.exited.last().copied(),
-            Some(id(1))
-        );
+        assert_eq!(visitor.exited.last().copied(), Some(id(1)));
     }
 
     // -------------------------------------------------------------------------
@@ -1058,11 +952,7 @@ mod tests {
         impl AstVisitor for SkipVisitor {
             type Error = core::convert::Infallible;
 
-            fn enter(
-                &mut self,
-                node: &Node,
-                _depth: usize,
-            ) -> Result<VisitControl, Self::Error> {
+            fn enter(&mut self, node: &Node, _depth: usize) -> Result<VisitControl, Self::Error> {
                 self.entered.push(node.id());
 
                 if node.id() == id(1) {
@@ -1072,11 +962,7 @@ mod tests {
                 }
             }
 
-            fn exit(
-                &mut self,
-                node: &Node,
-                _depth: usize,
-            ) -> Result<(), Self::Error> {
+            fn exit(&mut self, node: &Node, _depth: usize) -> Result<(), Self::Error> {
                 self.exited.push(node.id());
                 Ok(())
             }
@@ -1095,20 +981,13 @@ mod tests {
             exited: Vec::new(),
         };
 
-        let outcome = walk(
-            &provider,
-            root,
-            &mut visitor,
-        )
-        .expect("postorder traversal should succeed");
+        let outcome =
+            walk(&provider, root, &mut visitor).expect("postorder traversal should succeed");
 
         assert!(outcome.completed());
         assert_eq!(visitor.entered, vec![root]);
         assert_eq!(visitor.exited, vec![root]);
-        assert_eq!(
-            outcome.statistics().nodes_skipped,
-            1
-        );
+        assert_eq!(outcome.statistics().nodes_skipped, 1);
     }
 
     // -------------------------------------------------------------------------
@@ -1127,11 +1006,7 @@ mod tests {
 
         let mut visitor = RecordingVisitor::default();
 
-        let result = walk(
-            &provider,
-            root,
-            &mut visitor,
-        );
+        let result = walk(&provider, root, &mut visitor);
 
         assert!(matches!(
             result,
@@ -1166,10 +1041,7 @@ mod tests {
 
         assert!(outcome.completed());
 
-        assert_eq!(
-            visitor.exited,
-            vec![child, child, root]
-        );
+        assert_eq!(visitor.exited, vec![child, child, root]);
     }
 
     // -------------------------------------------------------------------------
@@ -1183,11 +1055,7 @@ mod tests {
         impl AstVisitor for StopVisitor {
             type Error = core::convert::Infallible;
 
-            fn enter(
-                &mut self,
-                _node: &Node,
-                _depth: usize,
-            ) -> Result<VisitControl, Self::Error> {
+            fn enter(&mut self, _node: &Node, _depth: usize) -> Result<VisitControl, Self::Error> {
                 Ok(VisitControl::Stop)
             }
         }
@@ -1199,19 +1067,12 @@ mod tests {
 
         let mut visitor = StopVisitor;
 
-        let outcome = walk(
-            &provider,
-            root,
-            &mut visitor,
-        )
-        .expect("Stop must be a successful traversal result");
+        let outcome = walk(&provider, root, &mut visitor)
+            .expect("Stop must be a successful traversal result");
 
         assert!(!outcome.completed());
         assert!(outcome.stopped_early());
-        assert_eq!(
-            outcome.statistics().nodes_visited,
-            1
-        );
+        assert_eq!(outcome.statistics().nodes_visited, 1);
     }
 
     // -------------------------------------------------------------------------
@@ -1294,11 +1155,7 @@ mod tests {
 
         let mut visitor = RecordingVisitor::default();
 
-        let result = walk(
-            &provider,
-            root,
-            &mut visitor,
-        );
+        let result = walk(&provider, root, &mut visitor);
 
         assert!(matches!(
             result,

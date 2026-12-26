@@ -113,11 +113,7 @@ pub trait ParserService {
     ///
     /// The source is borrowed for the duration of the call. Returned AST
     /// values must satisfy their own ownership/lifetime contract.
-    fn parse_source(
-        &self,
-        source: &str,
-        config: &ParserConfig,
-    ) -> ParseResult<Self::Program>;
+    fn parse_source(&self, source: &str, config: &ParserConfig) -> ParseResult<Self::Program>;
 
     /// Parse a canonical token stream as a complete program.
     ///
@@ -145,21 +141,13 @@ pub trait ParserService {
     ///
     /// This recognizes type syntax only. Name resolution, type checking,
     /// target-specific widths, and semantic constraints belong downstream.
-    fn parse_type(
-        &self,
-        source: &str,
-        config: &ParserConfig,
-    ) -> ParseResult<Self::Type>;
+    fn parse_type(&self, source: &str, config: &ParserConfig) -> ParseResult<Self::Type>;
 
     /// Parse one item from source text.
     ///
     /// An item may be a declaration or another top-level construct permitted
     /// by the active language edition and dialect configuration.
-    fn parse_item(
-        &self,
-        source: &str,
-        config: &ParserConfig,
-    ) -> ParseResult<Self::Item>;
+    fn parse_item(&self, source: &str, config: &ParserConfig) -> ParseResult<Self::Item>;
 }
 
 /// Parse a complete Zamani source program.
@@ -167,11 +155,7 @@ pub trait ParserService {
 /// This free function is the preferred entry point for callers that already
 /// have a configured parser service. It deliberately does not construct a
 /// global parser or retain state between invocations.
-pub fn parse_source<P>(
-    service: &P,
-    source: &str,
-    config: &ParserConfig,
-) -> ParseResult<P::Program>
+pub fn parse_source<P>(service: &P, source: &str, config: &ParserConfig) -> ParseResult<P::Program>
 where
     P: ParserService + ?Sized,
 {
@@ -207,11 +191,7 @@ where
 }
 
 /// Parse a type expression using the configured parser service.
-pub fn parse_type<P>(
-    service: &P,
-    source: &str,
-    config: &ParserConfig,
-) -> ParseResult<P::Type>
+pub fn parse_type<P>(service: &P, source: &str, config: &ParserConfig) -> ParseResult<P::Type>
 where
     P: ParserService + ?Sized,
 {
@@ -219,11 +199,7 @@ where
 }
 
 /// Parse one item using the configured parser service.
-pub fn parse_item<P>(
-    service: &P,
-    source: &str,
-    config: &ParserConfig,
-) -> ParseResult<P::Item>
+pub fn parse_item<P>(service: &P, source: &str, config: &ParserConfig) -> ParseResult<P::Item>
 where
     P: ParserService + ?Sized,
 {

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -101,14 +100,10 @@ use std::error::Error;
 use std::fmt;
 use std::str::FromStr;
 
-use crate::compiler_types::{
-    CompilerConfig,
-    OptimizationLevel,
-};
+use crate::compiler_types::{CompilerConfig, OptimizationLevel};
 
 use crate::compiler::configuration::config::{
-    validate_compiler_config,
-    ConfigurationValidationMode,
+    validate_compiler_config, ConfigurationValidationMode,
 };
 
 // ============================================================================
@@ -132,45 +127,25 @@ pub const PROFILE_API_VERSION: u16 = 1;
 pub enum ProfileError {
     EmptyIdentifier,
 
-    InvalidIdentifier {
-        value: String,
-        reason: String,
-    },
+    InvalidIdentifier { value: String, reason: String },
 
     EmptyDescription,
 
-    UnknownProfile {
-        identifier: String,
-    },
+    UnknownProfile { identifier: String },
 
-    DuplicateProfile {
-        identifier: String,
-    },
+    DuplicateProfile { identifier: String },
 
-    InvalidPassIdentifier {
-        identifier: String,
-    },
+    InvalidPassIdentifier { identifier: String },
 
-    DuplicatePassIdentifier {
-        identifier: String,
-    },
+    DuplicatePassIdentifier { identifier: String },
 
-    UnsupportedSchemaVersion {
-        supplied: u32,
-        supported: u32,
-    },
+    UnsupportedSchemaVersion { supplied: u32, supported: u32 },
 
-    VerificationRequired {
-        profile: String,
-    },
+    VerificationRequired { profile: String },
 
-    InvalidConfiguration {
-        message: String,
-    },
+    InvalidConfiguration { message: String },
 
-    ProfileNotRegistered {
-        identifier: String,
-    },
+    ProfileNotRegistered { identifier: String },
 }
 
 impl fmt::Display for ProfileError {
@@ -376,14 +351,11 @@ pub const PASS_NORMALIZE: &str = "optimizer.normalize";
 
 pub const PASS_CONSTANT_FOLD: &str = "optimizer.constant_fold";
 
-pub const PASS_DEAD_CODE_ELIMINATION: &str =
-    "optimizer.dead_code_elimination";
+pub const PASS_DEAD_CODE_ELIMINATION: &str = "optimizer.dead_code_elimination";
 
-pub const PASS_COMMON_SUBEXPRESSION: &str =
-    "optimizer.common_subexpression";
+pub const PASS_COMMON_SUBEXPRESSION: &str = "optimizer.common_subexpression";
 
-pub const PASS_LOOP_OPTIMIZATION: &str =
-    "optimizer.loop_optimization";
+pub const PASS_LOOP_OPTIMIZATION: &str = "optimizer.loop_optimization";
 
 pub const PASS_VERIFICATION: &str = "compiler.verification";
 
@@ -470,9 +442,7 @@ impl CompilationProfileSpec {
 
         let description = description.into();
 
-        if description.trim().is_empty()
-            || description.chars().any(char::is_control)
-        {
+        if description.trim().is_empty() || description.chars().any(char::is_control) {
             return Err(ProfileError::EmptyDescription);
         }
 
@@ -634,10 +604,7 @@ impl CompilationProfileRegistry {
     }
 
     /// Registers a profile without silently replacing an existing entry.
-    pub fn register(
-        &mut self,
-        profile: CompilationProfileSpec,
-    ) -> ProfileResult<()> {
+    pub fn register(&mut self, profile: CompilationProfileSpec) -> ProfileResult<()> {
         let identifier = profile.id().clone();
 
         if self.profiles.contains_key(&identifier) {
@@ -673,17 +640,11 @@ impl CompilationProfileRegistry {
     }
 
     #[must_use]
-    pub fn get(
-        &self,
-        identifier: &CompilationProfileId,
-    ) -> Option<&CompilationProfileSpec> {
+    pub fn get(&self, identifier: &CompilationProfileId) -> Option<&CompilationProfileSpec> {
         self.profiles.get(identifier)
     }
 
-    pub fn get_by_name(
-        &self,
-        identifier: &str,
-    ) -> ProfileResult<&CompilationProfileSpec> {
+    pub fn get_by_name(&self, identifier: &str) -> ProfileResult<&CompilationProfileSpec> {
         let identifier = CompilationProfileId::new(identifier)?;
 
         self.get(&identifier)
@@ -707,16 +668,11 @@ impl CompilationProfileRegistry {
         self.profiles.is_empty()
     }
 
-    pub fn iter(
-        &self,
-    ) -> btree_map::Iter<'_, CompilationProfileId, CompilationProfileSpec> {
+    pub fn iter(&self) -> btree_map::Iter<'_, CompilationProfileId, CompilationProfileSpec> {
         self.profiles.iter()
     }
 
-    pub fn remove(
-        &mut self,
-        identifier: &CompilationProfileId,
-    ) -> Option<CompilationProfileSpec> {
+    pub fn remove(&mut self, identifier: &CompilationProfileId) -> Option<CompilationProfileSpec> {
         self.profiles.remove(identifier)
     }
 
@@ -738,10 +694,7 @@ impl CompilationProfileRegistry {
     ) -> ProfileResult<ResolvedCompilationProfile> {
         let specification = self.get_by_name(identifier)?;
 
-        let config = specification.apply_with_optimization_override(
-            base,
-            optimization_override,
-        );
+        let config = specification.apply_with_optimization_override(base, optimization_override);
 
         validate_profile_compatibility(specification, &config)?;
 
@@ -831,12 +784,10 @@ pub fn validate_profile_compatibility(
         });
     }
 
-    validate_compiler_config(
-        config,
-        ConfigurationValidationMode::Production,
-    )
-    .map_err(|error| ProfileError::InvalidConfiguration {
-        message: error.to_string(),
+    validate_compiler_config(config, ConfigurationValidationMode::Production).map_err(|error| {
+        ProfileError::InvalidConfiguration {
+            message: error.to_string(),
+        }
     })
 }
 
@@ -853,8 +804,7 @@ fn profile(
     recommended_passes: &[&str],
 ) -> CompilationProfileSpec {
     CompilationProfileSpec::new(
-        CompilationProfileId::new(identifier)
-            .expect("built-in identifiers are valid"),
+        CompilationProfileId::new(identifier).expect("built-in identifiers are valid"),
         description,
         optimization_level,
         effort,
@@ -889,11 +839,7 @@ fn builtin_profiles() -> Vec<CompilationProfileSpec> {
             OptimizationLevel::None,
             ProfileEffort::Low,
             ProfileSafety::Conservative,
-            &[
-                PASS_NORMALIZE,
-                PASS_IR_VALIDATION,
-                PASS_VERIFICATION,
-            ],
+            &[PASS_NORMALIZE, PASS_IR_VALIDATION, PASS_VERIFICATION],
         ),
         profile(
             "balanced",
@@ -932,11 +878,7 @@ fn builtin_profiles() -> Vec<CompilationProfileSpec> {
             OptimizationLevel::None,
             ProfileEffort::Low,
             ProfileSafety::Conservative,
-            &[
-                PASS_NORMALIZE,
-                PASS_IR_VALIDATION,
-                PASS_VERIFICATION,
-            ],
+            &[PASS_NORMALIZE, PASS_IR_VALIDATION, PASS_VERIFICATION],
         ),
         profile(
             "verified",
@@ -972,9 +914,7 @@ pub fn resolve_standard_profile(
 
 #[must_use]
 pub fn is_builtin_profile(identifier: &str) -> bool {
-    standard_profile_registry()
-        .get_by_name(identifier)
-        .is_ok()
+    standard_profile_registry().get_by_name(identifier).is_ok()
 }
 
 // ============================================================================
@@ -989,9 +929,7 @@ mod tests {
 
     fn base_config() -> CompilerConfig {
         CompilerConfig {
-            target: CompilationTarget::UniversalIRExport(
-                "portable-test".to_owned(),
-            ),
+            target: CompilationTarget::UniversalIRExport("portable-test".to_owned()),
             opt_level: OptimizationLevel::Basic,
             debug_info: true,
             verify: false,
@@ -1043,7 +981,8 @@ mod tests {
             ProfileSafety::Exact,
             true,
             Vec::new(),
-        ).is_err());
+        )
+        .is_err());
     }
 
     #[test]
@@ -1066,10 +1005,7 @@ mod tests {
     fn registry_iteration_is_deterministic() {
         let registry = standard_profile_registry();
 
-        let identifiers: Vec<_> = registry
-            .iter()
-            .map(|(id, _)| id.as_str())
-            .collect();
+        let identifiers: Vec<_> = registry.iter().map(|(id, _)| id.as_str()).collect();
 
         let mut sorted = identifiers.clone();
         sorted.sort_unstable();
@@ -1117,7 +1053,8 @@ mod tests {
             ProfileSafety::Exact,
             true,
             vec![PASS_NORMALIZE.to_owned()],
-        ).unwrap();
+        )
+        .unwrap();
 
         let previous = registry.replace(replacement).unwrap();
 
@@ -1158,27 +1095,24 @@ mod tests {
     fn optimization_override_is_supported() {
         let registry = standard_profile_registry();
 
-        let resolved = registry.resolve_config_with_override(
-            "balanced",
-            &base_config(),
-            Some(OptimizationLevel::None),
-        ).unwrap();
+        let resolved = registry
+            .resolve_config_with_override("balanced", &base_config(), Some(OptimizationLevel::None))
+            .unwrap();
 
-        assert_eq!(
-            resolved.config().opt_level,
-            OptimizationLevel::None
-        );
+        assert_eq!(resolved.config().opt_level, OptimizationLevel::None);
     }
 
     #[test]
     fn required_verification_cannot_be_bypassed_by_override() {
         let registry = standard_profile_registry();
 
-        let resolved = registry.resolve_config_with_override(
-            "verified",
-            &base_config(),
-            Some(OptimizationLevel::Basic),
-        ).unwrap();
+        let resolved = registry
+            .resolve_config_with_override(
+                "verified",
+                &base_config(),
+                Some(OptimizationLevel::Basic),
+            )
+            .unwrap();
 
         assert!(resolved.config().verify);
     }
@@ -1199,10 +1133,7 @@ mod tests {
             ProfileEffort::Moderate,
             ProfileSafety::Exact,
             true,
-            vec![
-                PASS_NORMALIZE.to_owned(),
-                PASS_NORMALIZE.to_owned(),
-            ],
+            vec![PASS_NORMALIZE.to_owned(), PASS_NORMALIZE.to_owned()],
         );
 
         assert!(matches!(
@@ -1241,9 +1172,6 @@ mod tests {
     fn generic_profile_is_target_independent() {
         let resolved = resolve_standard_profile("generic", &base_config()).unwrap();
 
-        assert_eq!(
-            resolved.config().target,
-            base_config().target
-        );
+        assert_eq!(resolved.config().target, base_config().target);
     }
 }

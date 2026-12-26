@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unused_must_use)]
 
@@ -90,29 +89,18 @@ use std::hash::Hash;
 ///
 /// It must implement `Hash` so callers can use it with other canonical
 /// identifier-based systems.
-pub trait DifferentiationNodeId:
-    Clone + Eq + Ord + Hash + fmt::Debug + fmt::Display
-{
-}
+pub trait DifferentiationNodeId: Clone + Eq + Ord + Hash + fmt::Debug + fmt::Display {}
 
-impl<T> DifferentiationNodeId for T where
-    T: Clone + Eq + Ord + Hash + fmt::Debug + fmt::Display
-{
-}
+impl<T> DifferentiationNodeId for T where T: Clone + Eq + Ord + Hash + fmt::Debug + fmt::Display {}
 
 /// Identifies an operation represented in the graph.
 ///
 /// Operation identities are supplied by the model or IR integration
 /// layer. This module does not allocate operation identities.
-pub trait DifferentiationOperationId:
-    Clone + Eq + Ord + Hash + fmt::Debug + fmt::Display
-{
-}
+pub trait DifferentiationOperationId: Clone + Eq + Ord + Hash + fmt::Debug + fmt::Display {}
 
-impl<T> DifferentiationOperationId for T where
-    T: Clone + Eq + Ord + Hash + fmt::Debug + fmt::Display
-{
-}
+impl<T> DifferentiationOperationId for T where T: Clone + Eq + Ord + Hash + fmt::Debug + fmt::Display
+{}
 
 // ============================================================================
 // NODE DESCRIPTIONS
@@ -157,10 +145,7 @@ impl<NodeId, OperationId> DifferentiationNode<NodeId, OperationId> {
     /// Structural validation is performed by the graph when the
     /// node is inserted.
     #[must_use]
-    pub const fn new(
-        id: NodeId,
-        kind: DifferentiationNodeKind<OperationId>,
-    ) -> Self {
+    pub const fn new(id: NodeId, kind: DifferentiationNodeKind<OperationId>) -> Self {
         Self { id, kind }
     }
 
@@ -232,11 +217,7 @@ impl<NodeId> DifferentiationEdge<NodeId> {
     ///
     /// `target` is the node that depends on it.
     #[must_use]
-    pub fn new(
-        source: NodeId,
-        target: NodeId,
-        kind: DifferentiationDependencyKind,
-    ) -> Self {
+    pub fn new(source: NodeId, target: NodeId, kind: DifferentiationDependencyKind) -> Self {
         Self {
             source,
             target,
@@ -346,10 +327,7 @@ where
             }
 
             Self::InvalidNode { node, reason } => {
-                write!(
-                    formatter,
-                    "invalid differentiation node '{node}': {reason}"
-                )
+                write!(formatter, "invalid differentiation node '{node}': {reason}")
             }
 
             Self::InvariantViolation { reason } => {
@@ -362,9 +340,8 @@ where
     }
 }
 
-impl<NodeId> Error for DifferentiationGraphError<NodeId>
-where
-    NodeId: fmt::Debug + fmt::Display + 'static,
+impl<NodeId> Error for DifferentiationGraphError<NodeId> where
+    NodeId: fmt::Debug + fmt::Display + 'static
 {
 }
 
@@ -429,8 +406,7 @@ pub struct DifferentiationGraph<NodeId, OperationId> {
     incoming: BTreeMap<NodeId, BTreeSet<DifferentiationEdge<NodeId>>>,
 }
 
-impl<NodeId, OperationId> Default
-    for DifferentiationGraph<NodeId, OperationId>
+impl<NodeId, OperationId> Default for DifferentiationGraph<NodeId, OperationId>
 where
     NodeId: DifferentiationNodeId,
     OperationId: DifferentiationOperationId,
@@ -481,26 +457,19 @@ where
 
     /// Returns a node by identity.
     #[must_use]
-    pub fn node(
-        &self,
-        id: &NodeId,
-    ) -> Option<&DifferentiationNode<NodeId, OperationId>> {
+    pub fn node(&self, id: &NodeId) -> Option<&DifferentiationNode<NodeId, OperationId>> {
         self.nodes.get(id)
     }
 
     /// Returns all nodes in deterministic identifier order.
     #[must_use]
-    pub fn nodes(
-        &self,
-    ) -> impl Iterator<Item = &DifferentiationNode<NodeId, OperationId>> {
+    pub fn nodes(&self) -> impl Iterator<Item = &DifferentiationNode<NodeId, OperationId>> {
         self.nodes.values()
     }
 
     /// Returns all dependency edges in deterministic order.
     #[must_use]
-    pub fn edges(
-        &self,
-    ) -> impl Iterator<Item = &DifferentiationEdge<NodeId>> {
+    pub fn edges(&self) -> impl Iterator<Item = &DifferentiationEdge<NodeId>> {
         self.outgoing.values().flat_map(BTreeSet::iter)
     }
 
@@ -540,68 +509,46 @@ where
         kind: DifferentiationDependencyKind,
     ) -> Result<(), DifferentiationGraphError<NodeId>> {
         if !self.nodes.contains_key(&source) {
-            return Err(DifferentiationGraphError::MissingNode {
-                node: source,
-            });
+            return Err(DifferentiationGraphError::MissingNode { node: source });
         }
 
         if !self.nodes.contains_key(&target) {
-            return Err(DifferentiationGraphError::MissingNode {
-                node: target,
-            });
+            return Err(DifferentiationGraphError::MissingNode { node: target });
         }
 
         if source == target {
-            return Err(DifferentiationGraphError::CycleDetected {
-                source,
-                target,
-            });
+            return Err(DifferentiationGraphError::CycleDetected { source, target });
         }
 
-        let edge = DifferentiationEdge::new(
-            source.clone(),
-            target.clone(),
-            kind,
-        );
+        let edge = DifferentiationEdge::new(source.clone(), target.clone(), kind);
 
         if self
             .outgoing
             .get(&source)
             .is_some_and(|edges| edges.contains(&edge))
         {
-            return Err(
-                DifferentiationGraphError::InvariantViolation {
-                    reason: format!(
-                        "duplicate dependency edge '{source}' -> '{target}'"
-                    ),
-                },
-            );
+            return Err(DifferentiationGraphError::InvariantViolation {
+                reason: format!("duplicate dependency edge '{source}' -> '{target}'"),
+            });
         }
 
         // Adding source -> target introduces a cycle precisely when
         // target can already reach source.
         if self.reachable(&target, &source) {
-            return Err(DifferentiationGraphError::CycleDetected {
-                source,
-                target,
-            });
+            return Err(DifferentiationGraphError::CycleDetected { source, target });
         }
 
         self.outgoing
             .get_mut(&source)
-            .ok_or_else(|| {
-                DifferentiationGraphError::InvariantViolation {
-                    reason: "outgoing adjacency entry is missing".into(),
-                }
+            .ok_or_else(|| DifferentiationGraphError::InvariantViolation {
+                reason: "outgoing adjacency entry is missing".into(),
             })?
             .insert(edge.clone());
 
         self.incoming
             .get_mut(&target)
-            .ok_or_else(|| {
-                DifferentiationGraphError::InvariantViolation {
-                    reason: "incoming adjacency entry is missing".into(),
-                }
+            .ok_or_else(|| DifferentiationGraphError::InvariantViolation {
+                reason: "incoming adjacency entry is missing".into(),
             })?
             .insert(edge);
 
@@ -615,11 +562,10 @@ where
         &self,
         id: &NodeId,
     ) -> Result<Vec<NodeId>, DifferentiationGraphError<NodeId>> {
-        let edges = self.incoming.get(id).ok_or_else(|| {
-            DifferentiationGraphError::MissingNode {
-                node: id.clone(),
-            }
-        })?;
+        let edges = self
+            .incoming
+            .get(id)
+            .ok_or_else(|| DifferentiationGraphError::MissingNode { node: id.clone() })?;
 
         Ok(edges.iter().map(|edge| edge.source.clone()).collect())
     }
@@ -631,11 +577,10 @@ where
         &self,
         id: &NodeId,
     ) -> Result<Vec<NodeId>, DifferentiationGraphError<NodeId>> {
-        let edges = self.outgoing.get(id).ok_or_else(|| {
-            DifferentiationGraphError::MissingNode {
-                node: id.clone(),
-            }
-        })?;
+        let edges = self
+            .outgoing
+            .get(id)
+            .ok_or_else(|| DifferentiationGraphError::MissingNode { node: id.clone() })?;
 
         Ok(edges.iter().map(|edge| edge.target.clone()).collect())
     }
@@ -714,14 +659,8 @@ where
     ///
     /// This method returns false if either endpoint does not exist.
     #[must_use]
-    pub fn reachable(
-        &self,
-        source: &NodeId,
-        target: &NodeId,
-    ) -> bool {
-        if !self.nodes.contains_key(source)
-            || !self.nodes.contains_key(target)
-        {
+    pub fn reachable(&self, source: &NodeId, target: &NodeId) -> bool {
+        if !self.nodes.contains_key(source) || !self.nodes.contains_key(target) {
             return false;
         }
 
@@ -758,18 +697,13 @@ where
     /// order. This produces a stable ordering for the same graph.
     ///
     /// A graph containing a cycle returns an explicit error.
-    pub fn topological_order(
-        &self,
-    ) -> Result<Vec<NodeId>, DifferentiationGraphError<NodeId>> {
+    pub fn topological_order(&self) -> Result<Vec<NodeId>, DifferentiationGraphError<NodeId>> {
         let mut indegree: BTreeMap<NodeId, usize> = self
             .nodes
             .keys()
             .cloned()
             .map(|id| {
-                let count = self
-                    .incoming
-                    .get(&id)
-                    .map_or(0, BTreeSet::len);
+                let count = self.incoming.get(&id).map_or(0, BTreeSet::len);
 
                 (id, count)
             })
@@ -777,9 +711,7 @@ where
 
         let mut ready: BTreeSet<NodeId> = indegree
             .iter()
-            .filter_map(|(id, count)| {
-                (*count == 0).then_some(id.clone())
-            })
+            .filter_map(|(id, count)| (*count == 0).then_some(id.clone()))
             .collect();
 
         let mut order = Vec::with_capacity(self.nodes.len());
@@ -789,20 +721,15 @@ where
 
             if let Some(edges) = self.outgoing.get(&next) {
                 for edge in edges {
-                    let count = indegree
-                        .get_mut(&edge.target)
-                        .ok_or_else(|| {
-                            DifferentiationGraphError::InvariantViolation {
-                                reason:
-                                    "topological indegree entry is missing"
-                                        .into(),
-                            }
-                        })?;
+                    let count = indegree.get_mut(&edge.target).ok_or_else(|| {
+                        DifferentiationGraphError::InvariantViolation {
+                            reason: "topological indegree entry is missing".into(),
+                        }
+                    })?;
 
                     *count = count.checked_sub(1).ok_or_else(|| {
                         DifferentiationGraphError::InvariantViolation {
-                            reason:
-                                "topological indegree underflow".into(),
+                            reason: "topological indegree underflow".into(),
                         }
                     })?;
 
@@ -828,10 +755,7 @@ where
     /// operations are mathematically differentiable.
     pub fn validate(
         &self,
-    ) -> Result<
-        DifferentiationGraphValidation<NodeId>,
-        DifferentiationGraphError<NodeId>,
-    > {
+    ) -> Result<DifferentiationGraphValidation<NodeId>, DifferentiationGraphError<NodeId>> {
         self.validate_adjacency()?;
 
         let order = self.topological_order()?;
@@ -844,43 +768,26 @@ where
     }
 
     /// Validates that both adjacency maps are internally consistent.
-    fn validate_adjacency(
-        &self,
-    ) -> Result<(), DifferentiationGraphError<NodeId>> {
-        if self.nodes.len() != self.outgoing.len()
-            || self.nodes.len() != self.incoming.len()
-        {
-            return Err(
-                DifferentiationGraphError::InvariantViolation {
-                    reason:
-                        "node and adjacency map sizes differ".into(),
-                },
-            );
+    fn validate_adjacency(&self) -> Result<(), DifferentiationGraphError<NodeId>> {
+        if self.nodes.len() != self.outgoing.len() || self.nodes.len() != self.incoming.len() {
+            return Err(DifferentiationGraphError::InvariantViolation {
+                reason: "node and adjacency map sizes differ".into(),
+            });
         }
 
         for id in self.nodes.keys() {
-            if !self.outgoing.contains_key(id)
-                || !self.incoming.contains_key(id)
-            {
-                return Err(
-                    DifferentiationGraphError::InvariantViolation {
-                        reason:
-                            "a node is missing an adjacency entry".into(),
-                    },
-                );
+            if !self.outgoing.contains_key(id) || !self.incoming.contains_key(id) {
+                return Err(DifferentiationGraphError::InvariantViolation {
+                    reason: "a node is missing an adjacency entry".into(),
+                });
             }
         }
 
         for edge in self.edges() {
-            if !self.nodes.contains_key(&edge.source)
-                || !self.nodes.contains_key(&edge.target)
-            {
-                return Err(
-                    DifferentiationGraphError::InvariantViolation {
-                        reason:
-                            "an edge references a missing node".into(),
-                    },
-                );
+            if !self.nodes.contains_key(&edge.source) || !self.nodes.contains_key(&edge.target) {
+                return Err(DifferentiationGraphError::InvariantViolation {
+                    reason: "an edge references a missing node".into(),
+                });
             }
 
             let outgoing_contains = self
@@ -894,12 +801,9 @@ where
                 .is_some_and(|edges| edges.contains(edge));
 
             if !outgoing_contains || !incoming_contains {
-                return Err(
-                    DifferentiationGraphError::InvariantViolation {
-                        reason:
-                            "edge adjacency maps are inconsistent".into(),
-                    },
-                );
+                return Err(DifferentiationGraphError::InvariantViolation {
+                    reason: "edge adjacency maps are inconsistent".into(),
+                });
             }
         }
 
@@ -909,15 +813,9 @@ where
     /// Finds a deterministic cycle path.
     ///
     /// The returned path begins and ends at the same node.
-    fn find_cycle(
-        &self,
-    ) -> Result<Vec<NodeId>, DifferentiationGraphError<NodeId>> {
-        let mut color: BTreeMap<NodeId, u8> = self
-            .nodes
-            .keys()
-            .cloned()
-            .map(|id| (id, 0))
-            .collect();
+    fn find_cycle(&self) -> Result<Vec<NodeId>, DifferentiationGraphError<NodeId>> {
+        let mut color: BTreeMap<NodeId, u8> =
+            self.nodes.keys().cloned().map(|id| (id, 0)).collect();
 
         let mut parent: BTreeMap<NodeId, NodeId> = BTreeMap::new();
 
@@ -926,20 +824,14 @@ where
                 continue;
             }
 
-            let mut stack: Vec<(NodeId, Vec<NodeId>, usize)> =
-                Vec::new();
+            let mut stack: Vec<(NodeId, Vec<NodeId>, usize)> = Vec::new();
 
             color.insert(start.clone(), 1);
 
             let neighbors = self
                 .outgoing
                 .get(start)
-                .map(|edges| {
-                    edges
-                        .iter()
-                        .map(|edge| edge.target.clone())
-                        .collect()
-                })
+                .map(|edges| edges.iter().map(|edge| edge.target.clone()).collect())
                 .unwrap_or_default();
 
             stack.push((start.clone(), neighbors, 0));
@@ -962,12 +854,7 @@ where
                         let next_neighbors = self
                             .outgoing
                             .get(&next)
-                            .map(|edges| {
-                                edges
-                                    .iter()
-                                    .map(|edge| edge.target.clone())
-                                    .collect()
-                            })
+                            .map(|edges| edges.iter().map(|edge| edge.target.clone()).collect())
                             .unwrap_or_default();
 
                         stack.push((next, next_neighbors, 0));
@@ -980,17 +867,13 @@ where
                         while current != next {
                             path.push(current.clone());
 
-                            current = parent
-                                .get(&current)
-                                .cloned()
-                                .ok_or_else(|| {
-                                    DifferentiationGraphError::
-                                        InvariantViolation {
-                                            reason:
-                                                "cycle reconstruction \
-                                                 failed".into(),
-                                        }
-                                })?;
+                            current = parent.get(&current).cloned().ok_or_else(|| {
+                                DifferentiationGraphError::InvariantViolation {
+                                    reason: "cycle reconstruction \
+                                                 failed"
+                                        .into(),
+                                }
+                            })?;
                         }
 
                         path.push(next);
@@ -1004,13 +887,9 @@ where
             }
         }
 
-        Err(
-            DifferentiationGraphError::InvariantViolation {
-                reason:
-                    "topological ordering failed but no cycle was found"
-                        .into(),
-            },
-        )
+        Err(DifferentiationGraphError::InvariantViolation {
+            reason: "topological ordering failed but no cycle was found".into(),
+        })
     }
 }
 
@@ -1024,10 +903,7 @@ mod tests {
 
     type Graph = DifferentiationGraph<u64, String>;
 
-    fn node(
-        id: u64,
-        kind: DifferentiationNodeKind<String>,
-    ) -> DifferentiationNode<u64, String> {
+    fn node(id: u64, kind: DifferentiationNodeKind<String>) -> DifferentiationNode<u64, String> {
         DifferentiationNode::new(id, kind)
     }
 
@@ -1068,10 +944,7 @@ mod tests {
     fn rejects_duplicate_nodes() {
         let mut graph = graph_with_nodes(&[1]);
 
-        let result = graph.add_node(node(
-            1,
-            DifferentiationNodeKind::Intermediate,
-        ));
+        let result = graph.add_node(node(1, DifferentiationNodeKind::Intermediate));
 
         assert!(matches!(
             result,
@@ -1086,11 +959,7 @@ mod tests {
         let mut graph = graph_with_nodes(&[1, 2]);
 
         graph
-            .add_dependency(
-                1,
-                2,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(1, 2, DifferentiationDependencyKind::Value)
             .expect("dependency insertion should succeed");
 
         assert_eq!(graph.edge_count(), 1);
@@ -1102,11 +971,7 @@ mod tests {
     fn rejects_missing_dependency_endpoint() {
         let mut graph = graph_with_nodes(&[1]);
 
-        let result = graph.add_dependency(
-            1,
-            2,
-            DifferentiationDependencyKind::Value,
-        );
+        let result = graph.add_dependency(1, 2, DifferentiationDependencyKind::Value);
 
         assert!(matches!(
             result,
@@ -1120,11 +985,7 @@ mod tests {
     fn rejects_self_dependency() {
         let mut graph = graph_with_nodes(&[1]);
 
-        let result = graph.add_dependency(
-            1,
-            1,
-            DifferentiationDependencyKind::Value,
-        );
+        let result = graph.add_dependency(1, 1, DifferentiationDependencyKind::Value);
 
         assert!(matches!(
             result,
@@ -1139,26 +1000,14 @@ mod tests {
         let mut graph = graph_with_nodes(&[1, 2, 3]);
 
         graph
-            .add_dependency(
-                1,
-                2,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(1, 2, DifferentiationDependencyKind::Value)
             .unwrap();
 
         graph
-            .add_dependency(
-                2,
-                3,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(2, 3, DifferentiationDependencyKind::Value)
             .unwrap();
 
-        let result = graph.add_dependency(
-            3,
-            1,
-            DifferentiationDependencyKind::Value,
-        );
+        let result = graph.add_dependency(3, 1, DifferentiationDependencyKind::Value);
 
         assert!(matches!(
             result,
@@ -1173,37 +1022,20 @@ mod tests {
         let mut graph = graph_with_nodes(&[1, 2, 3, 4]);
 
         graph
-            .add_dependency(
-                1,
-                3,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(1, 3, DifferentiationDependencyKind::Value)
             .unwrap();
 
         graph
-            .add_dependency(
-                2,
-                3,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(2, 3, DifferentiationDependencyKind::Value)
             .unwrap();
 
         graph
-            .add_dependency(
-                3,
-                4,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(3, 4, DifferentiationDependencyKind::Value)
             .unwrap();
 
         let order = graph.topological_order().unwrap();
 
-        let position = |id| {
-            order
-                .iter()
-                .position(|candidate| *candidate == id)
-                .unwrap()
-        };
+        let position = |id| order.iter().position(|candidate| *candidate == id).unwrap();
 
         assert!(position(1) < position(3));
         assert!(position(2) < position(3));
@@ -1215,19 +1047,11 @@ mod tests {
         let mut graph = graph_with_nodes(&[4, 3, 2, 1]);
 
         graph
-            .add_dependency(
-                1,
-                3,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(1, 3, DifferentiationDependencyKind::Value)
             .unwrap();
 
         graph
-            .add_dependency(
-                2,
-                3,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(2, 3, DifferentiationDependencyKind::Value)
             .unwrap();
 
         assert_eq!(
@@ -1241,27 +1065,15 @@ mod tests {
         let mut graph = graph_with_nodes(&[1, 2, 3, 4]);
 
         graph
-            .add_dependency(
-                1,
-                2,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(1, 2, DifferentiationDependencyKind::Value)
             .unwrap();
 
         graph
-            .add_dependency(
-                2,
-                3,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(2, 3, DifferentiationDependencyKind::Value)
             .unwrap();
 
         graph
-            .add_dependency(
-                3,
-                4,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(3, 4, DifferentiationDependencyKind::Value)
             .unwrap();
 
         assert_eq!(graph.ancestors(&4).unwrap(), vec![1, 2, 3]);
@@ -1273,11 +1085,7 @@ mod tests {
         let mut graph = graph_with_nodes(&[1, 2]);
 
         graph
-            .add_dependency(
-                1,
-                2,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(1, 2, DifferentiationDependencyKind::Value)
             .unwrap();
 
         let validation = graph.validate().unwrap();
@@ -1292,19 +1100,11 @@ mod tests {
         let mut graph = graph_with_nodes(&[1, 2, 3]);
 
         graph
-            .add_dependency(
-                1,
-                2,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(1, 2, DifferentiationDependencyKind::Value)
             .unwrap();
 
         graph
-            .add_dependency(
-                1,
-                3,
-                DifferentiationDependencyKind::Value,
-            )
+            .add_dependency(1, 3, DifferentiationDependencyKind::Value)
             .unwrap();
 
         assert_eq!(graph.dependents(&1).unwrap(), vec![2, 3]);

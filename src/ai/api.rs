@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -211,99 +210,54 @@ use std::sync::Arc;
 
 use crate::ai::config::AiConfig;
 
-use crate::ai::context::{
-    AiContext,
-    AiContextBuilder,
-    AiContextError,
-    AiVersionSet,
-};
+use crate::ai::context::{AiContext, AiContextBuilder, AiContextError, AiVersionSet};
 
-use crate::ai::registry::{
-    AiOperationDescriptor,
-    AiOperationRegistry,
-    AiRegistryError,
-};
+use crate::ai::registry::{AiOperationDescriptor, AiOperationRegistry, AiRegistryError};
 
 use crate::ai::version::AiOperationSetVersion;
 
-use crate::frontend::semantic::domains::ai::{
-    AiOperationKind,
-    AiSemanticContext,
-    QualifiedName,
-};
+use crate::frontend::semantic::domains::ai::{AiOperationKind, AiSemanticContext, QualifiedName};
 
 // ============================================================================
 // PUBLIC CONTRACT RE-EXPORTS
 // ============================================================================
 
 /// Canonical AI-domain error.
-pub use crate::ai::error::{
-    AiError,
-    AiResult,
-};
+pub use crate::ai::error::{AiError, AiResult};
 
 /// Canonical AI-domain identifiers.
 pub use crate::ai::ids::{
-    AiAgentId,
-    AiArtifactId,
-    AiDatasetId,
-    AiDecisionId,
-    AiEvidenceId,
-    AiKnowledgeId,
-    AiModelId,
-    AiParameterId,
-    AiPipelineId,
-    AiTrainingRunId,
+    AiAgentId, AiArtifactId, AiDatasetId, AiDecisionId, AiEvidenceId, AiKnowledgeId, AiModelId,
+    AiParameterId, AiPipelineId, AiTrainingRunId,
 };
 
 /// Canonical AI configuration.
 pub use crate::ai::config::{
-    AiExtensionPolicy,
-    AiInferencePolicy,
-    AiNumericalPolicy,
-    AiOperationalBudgets,
-    AiReproducibilityPolicy,
-    AiSecurityPolicy,
-    AiTrainingPolicy,
-    AiValidationPolicy,
+    AiExtensionPolicy, AiInferencePolicy, AiNumericalPolicy, AiOperationalBudgets,
+    AiReproducibilityPolicy, AiSecurityPolicy, AiTrainingPolicy, AiValidationPolicy,
     ModelCompatibilityPolicy,
 };
 
 /// Canonical AI version contracts.
 pub use crate::ai::version::{
-    AiApiVersion,
-    AiArtifactFormatVersion,
-    AiModelSchemaVersion,
-    AiOperationSetVersion,
+    AiApiVersion, AiArtifactFormatVersion, AiModelSchemaVersion, AiOperationSetVersion,
     AiSemanticVersion,
 };
 
 /// Canonical AI capability integration.
 pub use crate::ai::capabilities::{
-    ai_capability_id,
-    is_ai_capability,
-    AiCapabilityEvidence,
-    AiCapabilityEvidenceSet,
-    AiCapabilityId,
-    AiCapabilityRequirement,
-    AiCapabilityVersion,
+    ai_capability_id, is_ai_capability, AiCapabilityEvidence, AiCapabilityEvidenceSet,
+    AiCapabilityId, AiCapabilityRequirement, AiCapabilityVersion,
 };
 
 /// Canonical AI compatibility contracts.
 pub use crate::ai::compatibility::AiFeatureId;
 
 /// Canonical AI requirement interfaces.
-pub use crate::ai::requirements::{
-    RequirementKey,
-    RequirementKind,
-    RequirementValue,
-};
+pub use crate::ai::requirements::{RequirementKey, RequirementKind, RequirementValue};
 
 /// Canonical AI provenance integration.
-pub use crate::ai::provenance::{
-    AiEntityKind,
-    AiProvenanceRecord,
-};
+pub use crate::ai::provenance::{AiEntityKind, AiProvenanceRecord};
 
 // ============================================================================
 // PUBLIC SEMANTIC TYPES
@@ -384,23 +338,14 @@ pub enum ApiError {
 }
 
 impl fmt::Display for ApiError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Context(error) => {
-                write!(
-                    formatter,
-                    "Zamani AI API context error: {error}"
-                )
+                write!(formatter, "Zamani AI API context error: {error}")
             }
 
             Self::Registry(error) => {
-                write!(
-                    formatter,
-                    "Zamani AI API registry error: {error}"
-                )
+                write!(formatter, "Zamani AI API registry error: {error}")
             }
         }
     }
@@ -476,12 +421,8 @@ impl<'services> AiApi<'services> {
     /// # Errors
     ///
     /// Returns an error if configuration validation fails.
-    pub fn with_config(
-        config: AiConfig,
-    ) -> ApiResult<Self> {
-        Self::builder()
-            .config(config)
-            .build()
+    pub fn with_config(config: AiConfig) -> ApiResult<Self> {
+        Self::builder().config(config).build()
     }
 
     /// Construct an AI API from an existing validated context.
@@ -489,9 +430,7 @@ impl<'services> AiApi<'services> {
     /// This is useful when an application already manages AI
     /// dependency injection and context lifecycle.
     #[must_use]
-    pub fn from_context(
-        context: AiContext<'services>,
-    ) -> Self {
+    pub fn from_context(context: AiContext<'services>) -> Self {
         Self { context }
     }
 
@@ -569,14 +508,8 @@ impl<'services> AiApi<'services> {
 
     /// Check whether an exact operation declaration is registered.
     #[must_use]
-    pub fn has_operation(
-        &self,
-        name: &QualifiedName,
-        version: AiOperationSetVersion,
-    ) -> bool {
-        self.context
-            .registry()
-            .contains(name, version)
+    pub fn has_operation(&self, name: &QualifiedName, version: AiOperationSetVersion) -> bool {
+        self.context.registry().contains(name, version)
     }
 
     /// Return an independent builder based on this API's configuration.
@@ -616,8 +549,7 @@ pub struct AiApiBuilder<'services> {
 
     versions: AiVersionSet,
 
-    semantic_services:
-        Option<&'services dyn AiSemanticContext>,
+    semantic_services: Option<&'services dyn AiSemanticContext>,
 }
 
 impl<'services> AiApiBuilder<'services> {
@@ -636,10 +568,7 @@ impl<'services> AiApiBuilder<'services> {
     ///
     /// Configuration is validated when `build` is called.
     #[must_use]
-    pub fn config(
-        mut self,
-        config: AiConfig,
-    ) -> Self {
+    pub fn config(mut self, config: AiConfig) -> Self {
         self.config = config;
         self
     }
@@ -648,10 +577,7 @@ impl<'services> AiApiBuilder<'services> {
     ///
     /// The supplied registry is transferred into the builder.
     #[must_use]
-    pub fn registry(
-        mut self,
-        registry: AiOperationRegistry,
-    ) -> Self {
+    pub fn registry(mut self, registry: AiOperationRegistry) -> Self {
         self.registry = registry;
         self
     }
@@ -661,10 +587,7 @@ impl<'services> AiApiBuilder<'services> {
     /// Each version belongs to its independently governed
     /// compatibility domain.
     #[must_use]
-    pub fn versions(
-        mut self,
-        versions: AiVersionSet,
-    ) -> Self {
+    pub fn versions(mut self, versions: AiVersionSet) -> Self {
         self.versions = versions;
         self
     }
@@ -676,10 +599,7 @@ impl<'services> AiApiBuilder<'services> {
     ///
     /// This does not replace semantic analysis.
     #[must_use]
-    pub fn semantic_services(
-        mut self,
-        services: &'services dyn AiSemanticContext,
-    ) -> Self {
+    pub fn semantic_services(mut self, services: &'services dyn AiSemanticContext) -> Self {
         self.semantic_services = Some(services);
         self
     }
@@ -713,10 +633,7 @@ impl<'services> AiApiBuilder<'services> {
     /// # Errors
     ///
     /// Returns the first canonical registry error.
-    pub fn register_operations<I>(
-        &mut self,
-        descriptors: I,
-    ) -> Result<(), AiRegistryError>
+    pub fn register_operations<I>(&mut self, descriptors: I) -> Result<(), AiRegistryError>
     where
         I: IntoIterator<Item = AiOperationDescriptor>,
     {
@@ -770,8 +687,7 @@ impl<'services> AiApiBuilder<'services> {
             .versions(versions);
 
         if let Some(services) = semantic_services {
-            context_builder =
-                context_builder.semantic_services(services);
+            context_builder = context_builder.semantic_services(services);
         }
 
         let context = context_builder.build()?;
@@ -795,11 +711,7 @@ mod tests {
     use super::*;
 
     fn operation_name() -> QualifiedName {
-        QualifiedName::new(
-            "zamani.ai",
-            "inference",
-        )
-        .expect("valid operation name")
+        QualifiedName::new("zamani.ai", "inference").expect("valid operation name")
     }
 
     fn operation_version() -> AiOperationSetVersion {
@@ -817,8 +729,7 @@ mod tests {
 
     #[test]
     fn creates_public_api_with_default_configuration() {
-        let api = AiApi::new()
-            .expect("default API construction succeeds");
+        let api = AiApi::new().expect("default API construction succeeds");
 
         assert!(api.operations_are_empty());
         assert_eq!(api.operation_count(), 0);
@@ -828,8 +739,7 @@ mod tests {
     fn creates_public_api_with_explicit_configuration() {
         let config = AiConfig::default();
 
-        let api = AiApi::with_config(config.clone())
-            .expect("valid configuration");
+        let api = AiApi::with_config(config.clone()).expect("valid configuration");
 
         assert_eq!(api.config(), &config);
     }
@@ -842,16 +752,11 @@ mod tests {
             .register_operation(operation_descriptor())
             .expect("operation registration succeeds");
 
-        let api = builder
-            .build()
-            .expect("API construction succeeds");
+        let api = builder.build().expect("API construction succeeds");
 
         assert_eq!(api.operation_count(), 1);
 
-        assert!(api.has_operation(
-            &operation_name(),
-            operation_version(),
-        ));
+        assert!(api.has_operation(&operation_name(), operation_version(),));
     }
 
     #[test]
@@ -862,38 +767,24 @@ mod tests {
             .register_operation(operation_descriptor())
             .expect("registration succeeds");
 
-        let api = builder
-            .build()
-            .expect("construction succeeds");
+        let api = builder.build().expect("construction succeeds");
 
         let descriptor = api
-            .resolve_operation(
-                &operation_name(),
-                operation_version(),
-            )
+            .resolve_operation(&operation_name(), operation_version())
             .expect("exact operation exists");
 
-        assert_eq!(
-            descriptor.kind(),
-            &AiOperationKind::Inference
-        );
+        assert_eq!(descriptor.kind(), &AiOperationKind::Inference);
     }
 
     #[test]
     fn unknown_operation_returns_an_error() {
-        let api = AiApi::new()
-            .expect("valid API");
+        let api = AiApi::new().expect("valid API");
 
-        let result = api.resolve_operation(
-            &operation_name(),
-            operation_version(),
-        );
+        let result = api.resolve_operation(&operation_name(), operation_version());
 
         assert!(matches!(
             result,
-            Err(ApiError::Registry(
-                AiRegistryError::UnknownOperation { .. }
-            ))
+            Err(ApiError::Registry(AiRegistryError::UnknownOperation { .. }))
         ));
     }
 
@@ -905,9 +796,7 @@ mod tests {
             .register_operation(operation_descriptor())
             .expect("first registration");
 
-        let result = builder.register_operation(
-            operation_descriptor()
-        );
+        let result = builder.register_operation(operation_descriptor());
 
         assert!(matches!(
             result,
@@ -925,11 +814,7 @@ mod tests {
             .register_operation(operation_descriptor())
             .expect("initial registration");
 
-        let second_version = AiOperationSetVersion::new(
-            2,
-            0,
-            0,
-        );
+        let second_version = AiOperationSetVersion::new(2, 0, 0);
 
         let second = AiOperationDescriptor::new(
             operation_name(),
@@ -938,19 +823,15 @@ mod tests {
         )
         .expect("valid second operation");
 
-        let result = builder.register_operations(vec![
-            second,
-            operation_descriptor(),
-        ]);
+        let result = builder.register_operations(vec![second, operation_descriptor()]);
 
         assert!(result.is_err());
 
         assert_eq!(builder.operation_count(), 1);
 
-        assert!(!builder.registry.contains(
-            &operation_name(),
-            second_version,
-        ));
+        assert!(!builder
+            .registry
+            .contains(&operation_name(), second_version,));
     }
 
     #[test]
@@ -959,11 +840,7 @@ mod tests {
 
         let first = operation_descriptor();
 
-        let second_version = AiOperationSetVersion::new(
-            2,
-            0,
-            0,
-        );
+        let second_version = AiOperationSetVersion::new(2, 0, 0);
 
         let second = AiOperationDescriptor::new(
             operation_name(),
@@ -983,21 +860,16 @@ mod tests {
     fn api_builder_preserves_existing_configuration() {
         let config = AiConfig::default();
 
-        let api = AiApi::with_config(config.clone())
-            .expect("valid API");
+        let api = AiApi::with_config(config.clone()).expect("valid API");
 
-        let rebuilt = api
-            .to_builder()
-            .build()
-            .expect("rebuilt API");
+        let rebuilt = api.to_builder().build().expect("rebuilt API");
 
         assert_eq!(rebuilt.config(), &config);
     }
 
     #[test]
     fn api_clones_share_immutable_context_dependencies() {
-        let api = AiApi::new()
-            .expect("valid API");
+        let api = AiApi::new().expect("valid API");
 
         let clone = api.context().clone();
 
@@ -1014,8 +886,7 @@ mod tests {
 
     #[test]
     fn api_does_not_require_hardware_discovery() {
-        let api = AiApi::new()
-            .expect("valid API");
+        let api = AiApi::new().expect("valid API");
 
         assert!(api.operations_are_empty());
 
@@ -1043,20 +914,13 @@ mod tests {
             .register_operation(operation_descriptor())
             .expect("registration succeeds");
 
-        let api = builder
-            .build()
-            .expect("API construction");
+        let api = builder.build().expect("API construction");
 
         let mut next_builder = api.to_builder();
 
-        next_builder.remove_operation(
-            &operation_name(),
-            operation_version(),
-        );
+        next_builder.remove_operation(&operation_name(), operation_version());
 
-        let next_api = next_builder
-            .build()
-            .expect("next API construction");
+        let next_api = next_builder.build().expect("next API construction");
 
         assert_eq!(api.operation_count(), 1);
         assert_eq!(next_api.operation_count(), 0);

@@ -329,10 +329,7 @@ impl TargetFamily {
     pub const fn supports_logical_gate_circuits(self) -> bool {
         matches!(
             self,
-            Self::GateModel
-                | Self::FaultTolerant
-                | Self::Simulation
-                | Self::MeasurementBased
+            Self::GateModel | Self::FaultTolerant | Self::Simulation | Self::MeasurementBased
         )
     }
 }
@@ -1062,8 +1059,7 @@ impl NativeGateSet {
 
         validate_identifier("gate_set_id", &id)?;
 
-        let native_gates: Vec<String> =
-            native_gates.into_iter().map(Into::into).collect();
+        let native_gates: Vec<String> = native_gates.into_iter().map(Into::into).collect();
 
         if native_gates.is_empty() {
             return Err(TargetProfileError::EmptyGateSet);
@@ -1104,19 +1100,14 @@ impl NativeGateSet {
     }
 
     /// Marks two-qubit operations as directional.
-    pub fn with_directional_two_qubit_gates(
-        mut self,
-        directional: bool,
-    ) -> Self {
+    pub fn with_directional_two_qubit_gates(mut self, directional: bool) -> Self {
         self.directional_two_qubit_gates = directional;
         self
     }
 
     /// Returns true if a gate is in the native set.
     pub fn contains(&self, gate: &str) -> bool {
-        self.native_gates
-            .iter()
-            .any(|candidate| candidate == gate)
+        self.native_gates.iter().any(|candidate| candidate == gate)
     }
 
     /// Validates this gate set.
@@ -1145,8 +1136,8 @@ pub fn generic_gate_set() -> NativeGateSet {
         "generic",
         "Broad hardware-independent gate-model gate set.",
         [
-            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "rx", "ry", "rz",
-            "phase", "cx", "cnot", "cz", "swap", "measure", "reset",
+            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "rx", "ry", "rz", "phase", "cx",
+            "cnot", "cz", "swap", "measure", "reset",
         ],
     )
     .expect("built-in generic gate set must be valid")
@@ -1215,8 +1206,7 @@ pub fn clifford_t_gate_set() -> NativeGateSet {
         "clifford_t",
         "Fault-tolerant logical Clifford+T basis.",
         [
-            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "cx", "cz",
-            "measure", "reset",
+            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "cx", "cz", "measure", "reset",
         ],
     )
     .expect("built-in Clifford+T gate set must be valid")
@@ -1235,8 +1225,8 @@ pub fn simulator_gate_set() -> NativeGateSet {
         "simulator",
         "Broad simulator gate set with arbitrary rotations.",
         [
-            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "rx", "ry", "rz",
-            "phase", "u", "cx", "cnot", "cz", "swap", "ccx", "measure", "reset",
+            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "rx", "ry", "rz", "phase", "u", "cx",
+            "cnot", "cz", "swap", "ccx", "measure", "reset",
         ],
     )
     .expect("built-in simulator gate set must be valid")
@@ -1405,9 +1395,7 @@ impl TargetProfile {
         validate_identifier("target_profile_id", self.id.as_str())?;
 
         if self.name.trim().is_empty() {
-            return Err(TargetProfileError::EmptyField {
-                field: "name",
-            });
+            return Err(TargetProfileError::EmptyField { field: "name" });
         }
 
         if self.description.trim().is_empty() {
@@ -1419,9 +1407,7 @@ impl TargetProfile {
         self.gate_set.validate()?;
         self.costs.validate()?;
 
-        if self.approximation_allowed
-            && !self.capabilities.approximate_synthesis
-        {
+        if self.approximation_allowed && !self.capabilities.approximate_synthesis {
             return Err(TargetProfileError::InconsistentCapabilities {
                 message:
                     "approximation is enabled but the target does not support approximate synthesis"
@@ -1429,13 +1415,10 @@ impl TargetProfile {
             });
         }
 
-        if self.family == TargetFamily::FaultTolerant
-            && !self.capabilities.clifford_t
-        {
+        if self.family == TargetFamily::FaultTolerant && !self.capabilities.clifford_t {
             return Err(TargetProfileError::InconsistentCapabilities {
-                message:
-                    "fault-tolerant target profiles must advertise Clifford+T capability"
-                        .to_owned(),
+                message: "fault-tolerant target profiles must advertise Clifford+T capability"
+                    .to_owned(),
             });
         }
 
@@ -1457,9 +1440,7 @@ impl TargetProfile {
     ///
     /// This keeps `config.rs` independent from target implementation details.
     pub fn target_selection(&self) -> crate::quantum::optimization::config::TargetSelection {
-        crate::quantum::optimization::config::TargetSelection::Named(
-            self.id.as_str().to_owned(),
-        )
+        crate::quantum::optimization::config::TargetSelection::Named(self.id.as_str().to_owned())
     }
 }
 
@@ -1621,7 +1602,9 @@ pub fn stabilizer_simulator() -> TargetProfile {
         NativeGateSet::custom(
             "stabilizer",
             "Clifford-oriented simulator gate set.",
-            ["i", "x", "y", "z", "h", "s", "sdg", "cx", "cnot", "cz", "swap", "measure", "reset"],
+            [
+                "i", "x", "y", "z", "h", "s", "sdg", "cx", "cnot", "cz", "swap", "measure", "reset",
+            ],
         )
         .expect("built-in stabilizer gate set must be valid")
         .with_entangling_gate("cx")
@@ -2101,8 +2084,7 @@ pub fn minimum_two_qubit() -> TargetProfile {
 pub fn minimum_depth() -> TargetProfile {
     let mut profile = generic();
 
-    profile.optimization =
-        TargetOptimizationPolicy::balanced();
+    profile.optimization = TargetOptimizationPolicy::balanced();
 
     profile.optimization = TargetOptimizationPolicy {
         strategy: TargetOptimizationStrategy::DepthDominant,
@@ -2232,9 +2214,7 @@ impl fmt::Display for TargetProfileError {
                 )
             }
 
-            Self::EmptyGateSet => {
-                formatter.write_str("target profile gate set must not be empty")
-            }
+            Self::EmptyGateSet => formatter.write_str("target profile gate set must not be empty"),
 
             Self::InvalidGateName { gate } => {
                 write!(
@@ -2244,9 +2224,7 @@ impl fmt::Display for TargetProfileError {
             }
 
             Self::InvalidCostModel => {
-                formatter.write_str(
-                    "target profile contains an invalid cost model",
-                )
+                formatter.write_str("target profile contains an invalid cost model")
             }
 
             Self::UnsupportedSchemaVersion { version } => {
@@ -2272,10 +2250,7 @@ impl std::error::Error for TargetProfileError {}
 // Validation helpers
 // =============================================================================
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), TargetProfileError> {
+fn validate_identifier(field: &'static str, value: &str) -> Result<(), TargetProfileError> {
     if value.is_empty() {
         return Err(TargetProfileError::EmptyIdentifier { field });
     }
@@ -2284,8 +2259,7 @@ fn validate_identifier(
         if index == 0 {
             character.is_ascii_alphanumeric() || character == '_'
         } else {
-            character.is_ascii_alphanumeric()
-                || matches!(character, '_' | '-' | '.')
+            character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
         }
     });
 
@@ -2299,23 +2273,14 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_gate_names(
-    gates: &[String],
-) -> Result<(), TargetProfileError> {
+fn validate_gate_names(gates: &[String]) -> Result<(), TargetProfileError> {
     for gate in gates {
         if gate.trim().is_empty() {
-            return Err(TargetProfileError::InvalidGateName {
-                gate: gate.clone(),
-            });
+            return Err(TargetProfileError::InvalidGateName { gate: gate.clone() });
         }
 
-        if gate
-            .chars()
-            .any(|character| character.is_control())
-        {
-            return Err(TargetProfileError::InvalidGateName {
-                gate: gate.clone(),
-            });
+        if gate.chars().any(|character| character.is_control()) {
+            return Err(TargetProfileError::InvalidGateName { gate: gate.clone() });
         }
     }
 
@@ -2403,10 +2368,7 @@ mod tests {
             .validate()
             .expect("topological profile must validate");
 
-        assert_eq!(
-            profile.modality,
-            TargetModality::Topological
-        );
+        assert_eq!(profile.modality, TargetModality::Topological);
     }
 
     #[test]
@@ -2431,11 +2393,7 @@ mod tests {
     fn tensor_network_profile_prioritizes_two_qubit_operations() {
         let profile = tensor_network_simulator();
 
-        assert!(
-            profile
-                .optimization_policy()
-                .prioritize_two_qubit_reduction
-        );
+        assert!(profile.optimization_policy().prioritize_two_qubit_reduction);
     }
 
     #[test]
@@ -2459,46 +2417,31 @@ mod tests {
 
         assert!(profile.capabilities().mid_circuit_measurement);
         assert!(profile.capabilities().dynamic_classical_control);
-        assert!(
-            profile
-                .optimization_policy()
-                .prefer_semantic_verification
-        );
+        assert!(profile.optimization_policy().prefer_semantic_verification);
     }
 
     #[test]
     fn analog_profile_is_valid() {
         let profile = analog_hamiltonian();
 
-        profile
-            .validate()
-            .expect("analog profile must validate");
+        profile.validate().expect("analog profile must validate");
 
-        assert_eq!(
-            profile.family,
-            TargetFamily::Analog
-        );
+        assert_eq!(profile.family, TargetFamily::Analog);
     }
 
     #[test]
     fn annealing_profile_is_valid() {
         let profile = annealing();
 
-        profile
-            .validate()
-            .expect("annealing profile must validate");
+        profile.validate().expect("annealing profile must validate");
 
-        assert_eq!(
-            profile.family,
-            TargetFamily::Annealing
-        );
+        assert_eq!(profile.family, TargetFamily::Annealing);
     }
 
     #[test]
     fn all_builtin_profiles_validate() {
         for id in built_in_profile_ids() {
-            let profile = built_in(id.as_str())
-                .expect("built-in profile identifier must resolve");
+            let profile = built_in(id.as_str()).expect("built-in profile identifier must resolve");
 
             profile
                 .validate()
@@ -2518,9 +2461,7 @@ mod tests {
         let selection = profile.target_selection();
 
         match selection {
-            crate::quantum::optimization::config::TargetSelection::Named(
-                name,
-            ) => {
+            crate::quantum::optimization::config::TargetSelection::Named(name) => {
                 assert_eq!(name, "generic");
             }
             _ => panic!("target profile must resolve to a named selection"),
@@ -2539,8 +2480,7 @@ mod tests {
         .with_entangling_gate("my_2q");
 
         let profile = TargetProfile::custom(
-            TargetProfileId::new("my_target")
-                .expect("custom identifier must be valid"),
+            TargetProfileId::new("my_target").expect("custom identifier must be valid"),
             TargetFamily::Custom,
             TargetModality::Custom,
             "My Target",
@@ -2552,9 +2492,7 @@ mod tests {
         )
         .expect("custom target profile must be valid");
 
-        profile
-            .validate()
-            .expect("custom profile must validate");
+        profile.validate().expect("custom profile must validate");
 
         assert!(profile.supports_gate("my_1q"));
         assert!(profile.supports_gate("my_2q"));
@@ -2572,16 +2510,10 @@ mod tests {
 
     #[test]
     fn empty_gate_set_is_rejected() {
-        let result = NativeGateSet::custom(
-            "empty",
-            "Invalid gate set.",
-            std::iter::empty::<String>(),
-        );
+        let result =
+            NativeGateSet::custom("empty", "Invalid gate set.", std::iter::empty::<String>());
 
-        assert!(matches!(
-            result,
-            Err(TargetProfileError::EmptyGateSet)
-        ));
+        assert!(matches!(result, Err(TargetProfileError::EmptyGateSet)));
     }
 
     #[test]
@@ -2598,8 +2530,7 @@ mod tests {
     #[test]
     fn approximate_profile_requires_capability() {
         let result = TargetProfile::custom(
-            TargetProfileId::new("invalid_approx")
-                .expect("identifier must be valid"),
+            TargetProfileId::new("invalid_approx").expect("identifier must be valid"),
             TargetFamily::GateModel,
             TargetModality::GenericGateModel,
             "Invalid Approximation Target",
@@ -2623,8 +2554,7 @@ mod tests {
     #[test]
     fn fault_tolerant_profile_requires_clifford_t_capability() {
         let result = TargetProfile::custom(
-            TargetProfileId::new("invalid_ft")
-                .expect("identifier must be valid"),
+            TargetProfileId::new("invalid_ft").expect("identifier must be valid"),
             TargetFamily::FaultTolerant,
             TargetModality::LogicalQubit,
             "Invalid Fault-Tolerant Target",
@@ -2645,8 +2575,7 @@ mod tests {
     #[test]
     fn phase_polynomial_policy_requires_capability() {
         let result = TargetProfile::custom(
-            TargetProfileId::new("invalid_phase")
-                .expect("identifier must be valid"),
+            TargetProfileId::new("invalid_phase").expect("identifier must be valid"),
             TargetFamily::GateModel,
             TargetModality::GenericGateModel,
             "Invalid Phase Target",
@@ -2705,32 +2634,20 @@ mod tests {
             depth_profile.optimization.strategy
         );
 
-        assert!(
-            depth_profile
-                .optimization
-                .prioritize_depth
-        );
+        assert!(depth_profile.optimization.prioritize_depth);
     }
 
     #[test]
     fn minimum_gate_count_profile_is_gate_count_oriented() {
         let profile = minimum_gate_count();
 
-        assert!(
-            profile
-                .optimization
-                .prioritize_gate_count
-        );
+        assert!(profile.optimization.prioritize_gate_count);
     }
 
     #[test]
     fn minimum_two_qubit_profile_is_two_qubit_oriented() {
         let profile = minimum_two_qubit();
 
-        assert!(
-            profile
-                .optimization
-                .prioritize_two_qubit_reduction
-        );
+        assert!(profile.optimization.prioritize_two_qubit_reduction);
     }
 }

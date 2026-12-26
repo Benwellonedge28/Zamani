@@ -1013,13 +1013,7 @@ mod tests {
     /// requiring this file to be rewritten.
     #[test]
     fn all_structural_modules_are_composed() {
-        use super::{
-            block,
-            conditional,
-            control_flow,
-            loop_,
-            region,
-        };
+        use super::{block, conditional, control_flow, loop_, region};
 
         let _ = block;
         let _ = conditional;

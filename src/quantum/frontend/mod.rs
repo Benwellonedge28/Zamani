@@ -517,7 +517,6 @@
 //! This keeps this facade small, deterministic, and incapable of becoming a
 //! second implementation of the frontend.
 
-
 // =============================================================================
 // Format-independent core
 // =============================================================================
@@ -540,7 +539,6 @@ pub mod core {
     pub mod source;
 }
 
-
 // =============================================================================
 // Generic frontend contracts
 // =============================================================================
@@ -557,7 +555,6 @@ pub mod exporter;
 /// Controlled lowering contract from external representations to Quantum IR.
 pub mod lowering;
 
-
 // =============================================================================
 // Independently removable external formats
 // =============================================================================
@@ -571,7 +568,6 @@ pub mod formats {
     pub mod openqasm;
 }
 
-
 // =============================================================================
 // Stable generic API
 // =============================================================================
@@ -581,79 +577,41 @@ pub mod formats {
 // Preserve the existing public exporter names. In particular, do not introduce
 // an alternate `ExportConfig`/`FormatExporter` API merely for naming symmetry.
 pub use exporter::{
-    validate_export_request,
-    validate_exported_artifact,
-    ExportOptions,
-    ExportVersionPolicy,
-    ExportedArtifact,
-    QuantumExporter,
-    DEFAULT_MAX_OUTPUT_BYTES,
+    validate_export_request, validate_exported_artifact, ExportOptions, ExportVersionPolicy,
+    ExportedArtifact, QuantumExporter, DEFAULT_MAX_OUTPUT_BYTES,
 };
 
 // Format contract.
 pub use format::{
-    FormatCapabilities,
-    FormatCapability,
-    FormatError,
-    FormatId,
-    FormatResult,
-    FormatVersion,
+    FormatCapabilities, FormatCapability, FormatError, FormatId, FormatResult, FormatVersion,
     FrontendFormat,
 };
 
 // Import contract.
 pub use importer::{
-    BoxedImporter,
-    FormatImporter,
-    ImportConfig,
-    ImportInput,
-    ImportOutput,
-    ImportResult,
-    ImportSelection,
-    ImporterRegistry,
+    BoxedImporter, FormatImporter, ImportConfig, ImportInput, ImportOutput, ImportResult,
+    ImportSelection, ImporterRegistry,
 };
 
 // Lowering contract.
 pub use lowering::{
-    LoweredGateResult,
-    LoweringConfig,
-    LoweringContext,
-    LoweringOperation,
-    LoweringResult,
+    LoweredGateResult, LoweringConfig, LoweringContext, LoweringOperation, LoweringResult,
     LoweringSource,
 };
-
 
 // =============================================================================
 // Stable core API
 // =============================================================================
 
 pub use core::diagnostics::{
-    Diagnostic,
-    DiagnosticBag,
-    DiagnosticHelp,
-    DiagnosticLabel,
-    DiagnosticNote,
-    DiagnosticSeverity,
+    Diagnostic, DiagnosticBag, DiagnosticHelp, DiagnosticLabel, DiagnosticNote, DiagnosticSeverity,
 };
 
-pub use core::errors::{
-    FrontendError,
-    FrontendErrorKind,
-    FrontendResult,
-};
+pub use core::errors::{FrontendError, FrontendErrorKind, FrontendResult};
 
 pub use core::limits::FrontendLimits;
 
-pub use core::source::{
-    LineColumn,
-    SourceFile,
-    SourceId,
-    SourceMap,
-    SourcePosition,
-    SourceSpan,
-};
-
+pub use core::source::{LineColumn, SourceFile, SourceId, SourceMap, SourcePosition, SourceSpan};
 
 // =============================================================================
 // Stable OpenQASM facade
@@ -666,16 +624,9 @@ pub use core::source::{
 // implementation lives under `formats/openqasm`.
 
 pub use formats::openqasm::{
-    OpenQasmExporter,
-    OpenQasmImporter,
-    ValidationConfig,
-    OPENQASM_3_0,
-    OPENQASM_3_1,
-    OPENQASM_FORMAT_ID,
-    OPENQASM_MEDIA_TYPE,
-    STANDARD_LIBRARY_INCLUDE,
+    OpenQasmExporter, OpenQasmImporter, ValidationConfig, OPENQASM_3_0, OPENQASM_3_1,
+    OPENQASM_FORMAT_ID, OPENQASM_MEDIA_TYPE, STANDARD_LIBRARY_INCLUDE,
 };
-
 
 // =============================================================================
 // Stable frontend prelude
@@ -687,6 +638,11 @@ pub use formats::openqasm::{
 /// rather than lexer/parser/AST implementation types.
 pub mod prelude {
     pub use super::{
+        // Export.
+        validate_export_request,
+        validate_exported_artifact,
+        // Import.
+        BoxedImporter,
         // Diagnostics.
         Diagnostic,
         DiagnosticBag,
@@ -695,34 +651,27 @@ pub mod prelude {
         DiagnosticNote,
         DiagnosticSeverity,
 
-        // Errors.
-        FrontendError,
-        FrontendErrorKind,
-        FrontendResult,
-
-        // Limits.
-        FrontendLimits,
-
-        // Source.
-        LineColumn,
-        SourceFile,
-        SourceId,
-        SourceMap,
-        SourcePosition,
-        SourceSpan,
-
+        ExportOptions,
+        ExportVersionPolicy,
+        ExportedArtifact,
         // Format contracts.
         FormatCapabilities,
         FormatCapability,
         FormatError,
         FormatId,
+        FormatImporter,
         FormatResult,
         FormatVersion,
+        // Errors.
+        FrontendError,
+        FrontendErrorKind,
         FrontendFormat,
 
-        // Import.
-        BoxedImporter,
-        FormatImporter,
+        // Limits.
+        FrontendLimits,
+
+        FrontendResult,
+
         ImportConfig,
         ImportInput,
         ImportOutput,
@@ -730,15 +679,8 @@ pub mod prelude {
         ImportSelection,
         ImporterRegistry,
 
-        // Export.
-        validate_export_request,
-        validate_exported_artifact,
-        ExportOptions,
-        ExportVersionPolicy,
-        ExportedArtifact,
-        QuantumExporter,
-        DEFAULT_MAX_OUTPUT_BYTES,
-
+        // Source.
+        LineColumn,
         // Lowering.
         LoweredGateResult,
         LoweringConfig,
@@ -750,7 +692,16 @@ pub mod prelude {
         // OpenQASM stable facade.
         OpenQasmExporter,
         OpenQasmImporter,
+        QuantumExporter,
+        SourceFile,
+        SourceId,
+        SourceMap,
+        SourcePosition,
+        SourceSpan,
+
         ValidationConfig,
+        DEFAULT_MAX_OUTPUT_BYTES,
+
         OPENQASM_3_0,
         OPENQASM_3_1,
         OPENQASM_FORMAT_ID,
@@ -758,7 +709,6 @@ pub mod prelude {
         STANDARD_LIBRARY_INCLUDE,
     };
 }
-
 
 // =============================================================================
 // Public API smoke tests
@@ -770,8 +720,8 @@ mod tests {
 
     #[test]
     fn generic_frontend_contracts_are_reachable() {
-        let format = FormatId::new("openqasm")
-            .expect("openqasm must be a valid frontend format identifier");
+        let format =
+            FormatId::new("openqasm").expect("openqasm must be a valid frontend format identifier");
 
         assert_eq!(format.as_str(), "openqasm");
 
@@ -791,81 +741,42 @@ mod tests {
 
     #[test]
     fn openqasm_public_facade_is_complete() {
-        assert_eq!(
-            OPENQASM_FORMAT_ID,
-            "openqasm"
-        );
+        assert_eq!(OPENQASM_FORMAT_ID, "openqasm");
 
-        assert_eq!(
-            OPENQASM_MEDIA_TYPE,
-            "text/x-openqasm"
-        );
+        assert_eq!(OPENQASM_MEDIA_TYPE, "text/x-openqasm");
 
-        assert_eq!(
-            OPENQASM_3_0.major(),
-            3
-        );
+        assert_eq!(OPENQASM_3_0.major(), 3);
 
-        assert_eq!(
-            OPENQASM_3_0.minor(),
-            0
-        );
+        assert_eq!(OPENQASM_3_0.minor(), 0);
 
-        assert_eq!(
-            OPENQASM_3_0.patch(),
-            0
-        );
+        assert_eq!(OPENQASM_3_0.patch(), 0);
 
-        assert_eq!(
-            OPENQASM_3_1.major(),
-            3
-        );
+        assert_eq!(OPENQASM_3_1.major(), 3);
 
-        assert_eq!(
-            OPENQASM_3_1.minor(),
-            1
-        );
+        assert_eq!(OPENQASM_3_1.minor(), 1);
 
-        assert_eq!(
-            OPENQASM_3_1.patch(),
-            0
-        );
+        assert_eq!(OPENQASM_3_1.patch(), 0);
 
-        assert_eq!(
-            STANDARD_LIBRARY_INCLUDE,
-            "stdgates.inc"
-        );
+        assert_eq!(STANDARD_LIBRARY_INCLUDE, "stdgates.inc");
     }
 
     #[test]
     fn openqasm_production_importer_is_reachable() {
         let importer = OpenQasmImporter::production();
 
-        assert_eq!(
-            importer.configured_version(),
-            OPENQASM_3_1
-        );
+        assert_eq!(importer.configured_version(), OPENQASM_3_1);
 
-        let configuration: ValidationConfig =
-            importer.validation_config();
+        let configuration: ValidationConfig = importer.validation_config();
 
-        assert_eq!(
-            configuration,
-            ValidationConfig::production()
-        );
+        assert_eq!(configuration, ValidationConfig::production());
     }
 
     #[test]
     fn openqasm_production_exporter_is_reachable() {
         let exporter = OpenQasmExporter::production()
-            .expect(
-                "production OpenQASM exporter must be constructible",
-            );
+            .expect("production OpenQASM exporter must be constructible");
 
-        assert_eq!(
-            exporter.configured_version(),
-            OPENQASM_3_1
-        );
+        assert_eq!(exporter.configured_version(), OPENQASM_3_1);
     }
 
     #[test]
@@ -883,21 +794,10 @@ mod tests {
 
     #[test]
     fn openqasm_versions_are_not_implicitly_collapsed() {
-        assert_ne!(
-            OPENQASM_3_0,
-            OPENQASM_3_1
-        );
+        assert_ne!(OPENQASM_3_0, OPENQASM_3_1);
 
-        assert!(
-            OPENQASM_3_0.is_older_than(
-                OPENQASM_3_1
-            )
-        );
+        assert!(OPENQASM_3_0.is_older_than(OPENQASM_3_1));
 
-        assert!(
-            OPENQASM_3_1.is_newer_than(
-                OPENQASM_3_0
-            )
-        );
+        assert!(OPENQASM_3_1.is_newer_than(OPENQASM_3_0));
     }
 }

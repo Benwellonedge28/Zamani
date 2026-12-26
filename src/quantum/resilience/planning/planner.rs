@@ -499,20 +499,14 @@ impl fmt::Display for PlannerError {
                 write!(formatter, "invalid resilience planner input: {message}")
             }
 
-            Self::CandidateLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CandidateLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "planner candidate limit exceeded: requested {requested}, maximum {maximum}"
                 )
             }
 
-            Self::RequirementLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::RequirementLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "planner requirement limit exceeded: requested {requested}, maximum {maximum}"
@@ -527,10 +521,7 @@ impl fmt::Display for PlannerError {
             }
 
             Self::DuplicateAction { action } => {
-                write!(
-                    formatter,
-                    "duplicate resilience planner action `{action}`"
-                )
+                write!(formatter, "duplicate resilience planner action `{action}`")
             }
 
             Self::ArithmeticOverflow { calculation } => {
@@ -1082,10 +1073,7 @@ impl PlanCandidate {
         })
     }
 
-    fn with_requirements(
-        mut self,
-        requirements: &[Requirement],
-    ) -> PlannerResult<Self> {
+    fn with_requirements(mut self, requirements: &[Requirement]) -> PlannerResult<Self> {
         if requirements.len() > MAX_REQUIREMENTS {
             return Err(PlannerError::RequirementLimitExceeded {
                 requested: requirements.len(),
@@ -1275,9 +1263,7 @@ impl PlannerConfig {
             && !self.escalation_enabled
         {
             return Err(PlannerError::InvalidInput {
-                message: String::from(
-                    "planner has no enabled decision path",
-                ),
+                message: String::from("planner has no enabled decision path"),
             });
         }
 
@@ -1300,10 +1286,7 @@ pub struct RecoveryPlan {
 }
 
 impl RecoveryPlan {
-    fn new(
-        candidates: Vec<PlanCandidate>,
-        requires_verification: bool,
-    ) -> PlannerResult<Self> {
+    fn new(candidates: Vec<PlanCandidate>, requires_verification: bool) -> PlannerResult<Self> {
         if candidates.len() > MAX_CANDIDATES {
             return Err(PlannerError::CandidateLimitExceeded {
                 requested: candidates.len(),
@@ -1734,9 +1717,7 @@ impl Planner {
         input: &PlannerInput,
         candidates: &mut Vec<PlanCandidate>,
     ) -> PlannerResult<()> {
-        if !self.config.qec_adaptation_enabled
-            || !input.qec_adaptation_possible()
-        {
+        if !self.config.qec_adaptation_enabled || !input.qec_adaptation_possible() {
             return Ok(());
         }
 
@@ -1796,9 +1777,7 @@ impl Planner {
         input: &PlannerInput,
         candidates: &mut Vec<PlanCandidate>,
     ) -> PlannerResult<()> {
-        if !self.config.migration_enabled
-            || !input.migration_possible()
-        {
+        if !self.config.migration_enabled || !input.migration_possible() {
             return Ok(());
         }
 
@@ -1810,21 +1789,16 @@ impl Planner {
             PlanningReason::ResourceDegradation
         };
 
-        let candidate = PlanCandidate::new(
-            action_id::MIGRATE,
-            PlanPhase::Migrate,
-            reason,
-            90,
-        )?
-        .with_requirements(&[
-            Requirement::PolicyAuthorization,
-            Requirement::CapabilityValidation,
-            Requirement::ResourceValidation,
-            Requirement::CompatibleBackend,
-            Requirement::SecurityAuthorization,
-            Requirement::ProvenanceRetention,
-            Requirement::SemanticVerification,
-        ])?;
+        let candidate = PlanCandidate::new(action_id::MIGRATE, PlanPhase::Migrate, reason, 90)?
+            .with_requirements(&[
+                Requirement::PolicyAuthorization,
+                Requirement::CapabilityValidation,
+                Requirement::ResourceValidation,
+                Requirement::CompatibleBackend,
+                Requirement::SecurityAuthorization,
+                Requirement::ProvenanceRetention,
+                Requirement::SemanticVerification,
+            ])?;
 
         push_unique(candidates, candidate)?;
 
@@ -1836,9 +1810,7 @@ impl Planner {
         input: &PlannerInput,
         candidates: &mut Vec<PlanCandidate>,
     ) -> PlannerResult<()> {
-        if !self.config.automatic_recovery
-            || !input.compensation_possible()
-        {
+        if !self.config.automatic_recovery || !input.compensation_possible() {
             return Ok(());
         }
 
@@ -1881,17 +1853,13 @@ impl Planner {
             PlanningReason::NoSafeAutomaticAction
         };
 
-        let candidate = PlanCandidate::new(
-            action_id::ESCALATE,
-            PlanPhase::Escalate,
-            reason,
-            1_000,
-        )?
-        .with_requirements(&[
-            Requirement::PolicyAuthorization,
-            Requirement::SecurityAuthorization,
-            Requirement::ProvenanceRetention,
-        ])?;
+        let candidate =
+            PlanCandidate::new(action_id::ESCALATE, PlanPhase::Escalate, reason, 1_000)?
+                .with_requirements(&[
+                    Requirement::PolicyAuthorization,
+                    Requirement::SecurityAuthorization,
+                    Requirement::ProvenanceRetention,
+                ])?;
 
         push_unique(candidates, candidate)?;
 
@@ -1927,9 +1895,7 @@ fn validate_action_id(action: &str) -> PlannerResult<()> {
 
     let valid = action
         .bytes()
-        .all(|byte| byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || byte == b'_');
+        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_');
 
     if !valid {
         return Err(PlannerError::InvalidActionIdentifier {
@@ -1940,10 +1906,7 @@ fn validate_action_id(action: &str) -> PlannerResult<()> {
     Ok(())
 }
 
-fn push_unique(
-    candidates: &mut Vec<PlanCandidate>,
-    candidate: PlanCandidate,
-) -> PlannerResult<()> {
+fn push_unique(candidates: &mut Vec<PlanCandidate>, candidate: PlanCandidate) -> PlannerResult<()> {
     if candidates.len() >= MAX_CANDIDATES {
         return Err(PlannerError::CandidateLimitExceeded {
             requested: candidates.len().saturating_add(1),
@@ -1969,9 +1932,7 @@ fn deduplicate_candidates(candidates: &mut Vec<PlanCandidate>) {
     for candidate in candidates.drain(..) {
         if !retained
             .iter()
-            .any(|existing: &PlanCandidate| {
-                existing.action() == candidate.action()
-            })
+            .any(|existing: &PlanCandidate| existing.action() == candidate.action())
         {
             retained.push(candidate);
         }
@@ -1980,10 +1941,7 @@ fn deduplicate_candidates(candidates: &mut Vec<PlanCandidate>) {
     *candidates = retained;
 }
 
-fn compare_candidates(
-    left: &PlanCandidate,
-    right: &PlanCandidate,
-) -> Ordering {
+fn compare_candidates(left: &PlanCandidate, right: &PlanCandidate) -> Ordering {
     left.priority()
         .cmp(&right.priority())
         .then_with(|| left.phase().cmp(&right.phase()))
@@ -2022,9 +1980,7 @@ mod tests {
         assert_eq!(plan.planner_version(), PLANNER_VERSION);
 
         assert_eq!(
-            plan.candidates()
-                .last()
-                .map(PlanCandidate::action),
+            plan.candidates().last().map(PlanCandidate::action),
             Some(action_id::ABORT)
         );
     }
@@ -2039,11 +1995,10 @@ mod tests {
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::RETRY)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::RETRY));
     }
 
     #[test]
@@ -2057,75 +2012,66 @@ mod tests {
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::RESUME)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::RESUME));
     }
 
     #[test]
     fn invalid_mapping_generates_remap() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_mapping_valid(false);
+        let input = PlannerInput::new().with_mapping_valid(false);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::REMAP)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::REMAP));
     }
 
     #[test]
     fn invalid_routing_generates_reroute() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_routing_valid(false);
+        let input = PlannerInput::new().with_routing_valid(false);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::REROUTE)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::REROUTE));
     }
 
     #[test]
     fn invalid_schedule_generates_reschedule() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_schedule_valid(false);
+        let input = PlannerInput::new().with_schedule_valid(false);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::RESCHEDULE)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::RESCHEDULE));
     }
 
     #[test]
     fn capability_change_generates_recompilation() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_capabilities_changed(true);
+        let input = PlannerInput::new().with_capabilities_changed(true);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::RECOMPILE)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::RECOMPILE));
     }
 
     #[test]
@@ -2138,43 +2084,38 @@ mod tests {
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::MIGRATE)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::MIGRATE));
     }
 
     #[test]
     fn mitigation_is_generated_when_available() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_mitigation_possible(true);
+        let input = PlannerInput::new().with_mitigation_possible(true);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::MITIGATE)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::MITIGATE));
     }
 
     #[test]
     fn qec_adaptation_is_generated_when_available() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_qec_adaptation_possible(true);
+        let input = PlannerInput::new().with_qec_adaptation_possible(true);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::ADAPT_QEC)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::ADAPT_QEC));
     }
 
     #[test]

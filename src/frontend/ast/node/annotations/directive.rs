@@ -908,10 +908,7 @@ fn validate_optional_component(
 ///
 /// Whitespace and control characters are rejected because the identity itself
 /// must remain a lexical identifier rather than an embedded source program.
-fn validate_component(
-    component: &'static str,
-    value: &str,
-) -> Result<(), DirectiveError> {
+fn validate_component(component: &'static str, value: &str) -> Result<(), DirectiveError> {
     if value.is_empty() {
         return Err(DirectiveError::EmptyComponent { component });
     }
@@ -930,10 +927,10 @@ fn validate_component(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::node_id::NodeId;
     use super::super::super::node_kind::{CoreNodeKind, NodeKind};
     use super::super::super::source::{SourceId, SourceOffset};
+    use super::*;
 
     fn span(start: u64, end: u64) -> Span {
         Span::new(
@@ -963,12 +960,8 @@ mod tests {
 
     #[test]
     fn argument_free_directive_is_valid() {
-        let directive = Directive::new(
-            node(),
-            Some("zamani.compiler"),
-            "using",
-        )
-        .expect("valid directive");
+        let directive =
+            Directive::new(node(), Some("zamani.compiler"), "using").expect("valid directive");
 
         assert_eq!(directive.namespace(), Some("zamani.compiler"));
         assert_eq!(directive.name(), "using");
@@ -980,8 +973,7 @@ mod tests {
 
     #[test]
     fn unqualified_directive_is_supported() {
-        let directive =
-            Directive::new(node(), None::<String>, "using").expect("valid directive");
+        let directive = Directive::new(node(), None::<String>, "using").expect("valid directive");
 
         assert_eq!(directive.namespace(), None);
         assert_eq!(directive.name(), "using");
@@ -990,28 +982,17 @@ mod tests {
 
     #[test]
     fn qualified_name_is_deterministic() {
-        let directive = Directive::new(
-            node(),
-            Some("zamani.compiler"),
-            "using",
-        )
-        .expect("valid directive");
+        let directive =
+            Directive::new(node(), Some("zamani.compiler"), "using").expect("valid directive");
 
-        assert_eq!(
-            directive.qualified_name(),
-            "zamani.compiler.using"
-        );
-        assert_eq!(
-            directive.qualified_name(),
-            "zamani.compiler.using"
-        );
+        assert_eq!(directive.qualified_name(), "zamani.compiler.using");
+        assert_eq!(directive.qualified_name(), "zamani.compiler.using");
     }
 
     #[test]
     fn positional_argument_is_supported() {
         let argument =
-            DirectiveArgument::positional("std.core", span(6, 14))
-                .expect("valid argument");
+            DirectiveArgument::positional("std.core", span(6, 14)).expect("valid argument");
 
         assert!(argument.is_positional());
         assert!(!argument.is_named());
@@ -1023,8 +1004,7 @@ mod tests {
     #[test]
     fn named_argument_is_supported() {
         let argument =
-            DirectiveArgument::named("scope", "global", span(6, 19))
-                .expect("valid argument");
+            DirectiveArgument::named("scope", "global", span(6, 19)).expect("valid argument");
 
         assert!(argument.is_named());
         assert_eq!(argument.name(), Some("scope"));
@@ -1034,19 +1014,12 @@ mod tests {
     #[test]
     fn argument_order_is_preserved() {
         let arguments = vec![
-            DirectiveArgument::positional("first", span(1, 6))
-                .expect("valid argument"),
-            DirectiveArgument::positional("second", span(7, 13))
-                .expect("valid argument"),
+            DirectiveArgument::positional("first", span(1, 6)).expect("valid argument"),
+            DirectiveArgument::positional("second", span(7, 13)).expect("valid argument"),
         ];
 
-        let directive = Directive::with_arguments(
-            node(),
-            None::<String>,
-            "example",
-            arguments,
-        )
-        .expect("valid directive");
+        let directive = Directive::with_arguments(node(), None::<String>, "example", arguments)
+            .expect("valid directive");
 
         assert_eq!(directive.argument_count(), 2);
         assert_eq!(directive.arguments()[0].value(), "first");
@@ -1055,11 +1028,7 @@ mod tests {
 
     #[test]
     fn invalid_identity_is_rejected() {
-        let result = Directive::new(
-            node(),
-            Some("zamani compiler"),
-            "using",
-        );
+        let result = Directive::new(node(), Some("zamani compiler"), "using");
 
         assert!(matches!(
             result,
@@ -1069,11 +1038,7 @@ mod tests {
 
     #[test]
     fn empty_name_is_rejected() {
-        let result = Directive::new(
-            node(),
-            None::<String>,
-            "",
-        );
+        let result = Directive::new(node(), None::<String>, "");
 
         assert!(matches!(
             result,
@@ -1090,9 +1055,8 @@ mod tests {
             Default::default(),
         );
 
-        let directive =
-            Directive::new(wrong_node, None::<String>, "using")
-                .expect("construction itself does not rewrite node kind");
+        let directive = Directive::new(wrong_node, None::<String>, "using")
+            .expect("construction itself does not rewrite node kind");
 
         assert!(matches!(
             directive.validate_structure(),
@@ -1102,17 +1066,11 @@ mod tests {
 
     #[test]
     fn argument_span_must_be_inside_directive_span() {
-        let argument =
-            DirectiveArgument::positional("outside", span(21, 28))
-                .expect("argument itself is structurally valid");
+        let argument = DirectiveArgument::positional("outside", span(21, 28))
+            .expect("argument itself is structurally valid");
 
-        let directive = Directive::with_arguments(
-            node(),
-            None::<String>,
-            "using",
-            vec![argument],
-        )
-        .expect("directive construction must not perform cross-node validation");
+        let directive = Directive::with_arguments(node(), None::<String>, "using", vec![argument])
+            .expect("directive construction must not perform cross-node validation");
 
         assert!(matches!(
             directive.validate_structure(),
@@ -1129,17 +1087,11 @@ mod tests {
         )
         .expect("test span must be valid");
 
-        let argument =
-            DirectiveArgument::positional("other", argument_span)
-                .expect("argument itself is valid");
+        let argument = DirectiveArgument::positional("other", argument_span)
+            .expect("argument itself is valid");
 
-        let directive = Directive::with_arguments(
-            node(),
-            None::<String>,
-            "using",
-            vec![argument],
-        )
-        .expect("directive construction succeeds");
+        let directive = Directive::with_arguments(node(), None::<String>, "using", vec![argument])
+            .expect("directive construction succeeds");
 
         assert!(matches!(
             directive.validate_structure(),
@@ -1149,9 +1101,8 @@ mod tests {
 
     #[test]
     fn empty_argument_value_is_allowed() {
-        let argument =
-            DirectiveArgument::positional("", span(6, 6))
-                .expect("empty source payload is representable");
+        let argument = DirectiveArgument::positional("", span(6, 6))
+            .expect("empty source payload is representable");
 
         assert_eq!(argument.value(), "");
     }
@@ -1165,9 +1116,8 @@ mod tests {
             Default::default(),
         );
 
-        let directive =
-            Directive::new(large_node, None::<String>, "using")
-                .expect("large node IDs must be structural, not machine limits");
+        let directive = Directive::new(large_node, None::<String>, "using")
+            .expect("large node IDs must be structural, not machine limits");
 
         assert!(directive.validate_structure().is_ok());
     }
@@ -1175,19 +1125,13 @@ mod tests {
     #[test]
     fn serde_round_trip_preserves_directive() {
         let argument =
-            DirectiveArgument::named("scope", "global", span(6, 18))
-                .expect("valid argument");
+            DirectiveArgument::named("scope", "global", span(6, 18)).expect("valid argument");
 
-        let directive = Directive::with_arguments(
-            node(),
-            Some("zamani.compiler"),
-            "using",
-            vec![argument],
-        )
-        .expect("valid directive");
+        let directive =
+            Directive::with_arguments(node(), Some("zamani.compiler"), "using", vec![argument])
+                .expect("valid directive");
 
-        let encoded =
-            serde_json::to_string(&directive).expect("serialization must succeed");
+        let encoded = serde_json::to_string(&directive).expect("serialization must succeed");
 
         let decoded: Directive =
             serde_json::from_str(&encoded).expect("deserialization must succeed");
@@ -1197,16 +1141,11 @@ mod tests {
 
     #[test]
     fn ast_node_trait_exposes_common_node() {
-        let directive =
-            Directive::new(node(), None::<String>, "using")
-                .expect("valid directive");
+        let directive = Directive::new(node(), None::<String>, "using").expect("valid directive");
 
         assert_eq!(directive.id(), directive.node().id());
         assert_eq!(directive.kind(), directive.node().kind());
         assert_eq!(directive.span(), directive.node().span());
-        assert_eq!(
-            directive.metadata(),
-            directive.node().metadata()
-        );
+        assert_eq!(directive.metadata(), directive.node().metadata());
     }
 }

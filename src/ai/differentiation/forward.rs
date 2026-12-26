@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -187,17 +186,10 @@ use core::fmt;
 use std::error::Error;
 
 use crate::ai::differentiation::rules::{
-    DifferentiableOperationId,
-    DifferentiationDomain,
-    DifferentiationMode,
-    DifferentiationRule,
-    DifferentiationRuleError,
-    DifferentiationRuleId,
-    DifferentiationRuleRegistry,
-    DifferentiationRuleRequest,
-    DifferentiationRuleResolution,
+    DerivativeOperationRef, DifferentiableOperationId, DifferentiationDomain, DifferentiationMode,
+    DifferentiationRule, DifferentiationRuleError, DifferentiationRuleId,
+    DifferentiationRuleRegistry, DifferentiationRuleRequest, DifferentiationRuleResolution,
     DifferentiationRuleVersion,
-    DerivativeOperationRef,
 };
 
 // ============================================================================
@@ -387,10 +379,7 @@ where
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::RuleRegistry(error) => {
-                write!(
-                    formatter,
-                    "forward-mode rule registry failure: {error}"
-                )
+                write!(formatter, "forward-mode rule registry failure: {error}")
             }
 
             Self::RuleNotFound { operation, domain } => {
@@ -420,10 +409,7 @@ where
                 )
             }
 
-            Self::VersionUnavailable {
-                operation,
-                version,
-            } => {
+            Self::VersionUnavailable { operation, version } => {
                 write!(
                     formatter,
                     "forward-mode derivative rule version '{version}' \
@@ -558,10 +544,7 @@ impl ForwardModeEngine {
     /// verified mathematical rules should use
     /// `requiring_verified_rules`.
     #[must_use]
-    pub fn new(
-        registry: DifferentiationRuleRegistry,
-        domain: DifferentiationDomain,
-    ) -> Self {
+    pub fn new(registry: DifferentiationRuleRegistry, domain: DifferentiationDomain) -> Self {
         Self {
             registry,
             domain,
@@ -616,10 +599,7 @@ impl ForwardModeEngine {
         operation: DifferentiableOperationId,
         inputs: &[ForwardValue<Primal, Tangent>],
         provider: &mut Provider,
-    ) -> Result<
-        ForwardModeResult<Primal, Tangent>,
-        ForwardModeError<Provider::Error>,
-    >
+    ) -> Result<ForwardModeResult<Primal, Tangent>, ForwardModeError<Provider::Error>>
     where
         Provider: ForwardModeExecutor<Primal, Tangent>,
     {
@@ -646,10 +626,7 @@ impl ForwardModeEngine {
         version: DifferentiationRuleVersion,
         inputs: &[ForwardValue<Primal, Tangent>],
         provider: &mut Provider,
-    ) -> Result<
-        ForwardModeResult<Primal, Tangent>,
-        ForwardModeError<Provider::Error>,
-    >
+    ) -> Result<ForwardModeResult<Primal, Tangent>, ForwardModeError<Provider::Error>>
     where
         Provider: ForwardModeExecutor<Primal, Tangent>,
     {
@@ -672,10 +649,7 @@ impl ForwardModeEngine {
         request: DifferentiationRuleRequest,
         inputs: &[ForwardValue<Primal, Tangent>],
         provider: &mut Provider,
-    ) -> Result<
-        ForwardModeResult<Primal, Tangent>,
-        ForwardModeError<Provider::Error>,
-    >
+    ) -> Result<ForwardModeResult<Primal, Tangent>, ForwardModeError<Provider::Error>>
     where
         Provider: ForwardModeExecutor<Primal, Tangent>,
     {
@@ -704,22 +678,15 @@ impl ForwardModeEngine {
             }
 
             DifferentiationRuleResolution::VerificationRequired => {
-                return Err(ForwardModeError::VerificationRequired {
-                    operation,
-                });
+                return Err(ForwardModeError::VerificationRequired { operation });
             }
 
             DifferentiationRuleResolution::VersionUnavailable => {
                 let version = request
                     .required_version()
-                    .expect(
-                        "version-unavailable resolution requires a requested version",
-                    );
+                    .expect("version-unavailable resolution requires a requested version");
 
-                return Err(ForwardModeError::VersionUnavailable {
-                    operation,
-                    version,
-                });
+                return Err(ForwardModeError::VersionUnavailable { operation, version });
             }
 
             _ => {
@@ -758,11 +725,8 @@ mod tests {
     use super::*;
 
     use crate::ai::differentiation::rules::{
-        Differentiability,
-        DifferentiationRegularity,
-        DifferentiationRuleProvenance,
-        DifferentiationRuleVersion,
-        DifferentiationRuleVerification,
+        Differentiability, DifferentiationRegularity, DifferentiationRuleProvenance,
+        DifferentiationRuleVerification, DifferentiationRuleVersion,
     };
 
     use std::convert::Infallible;
@@ -771,16 +735,11 @@ mod tests {
         DifferentiableOperationId::new("test.scalar.multiply").unwrap()
     }
 
-    fn make_rule(
-        version: DifferentiationRuleVersion,
-    ) -> DifferentiationRule {
+    fn make_rule(version: DifferentiationRuleVersion) -> DifferentiationRule {
         DifferentiationRule::new(
             DifferentiationRuleId::new("test.scalar.multiply.forward").unwrap(),
             operation_id(),
-            DerivativeOperationRef::new(
-                "test.scalar.multiply.jvp",
-            )
-            .unwrap(),
+            DerivativeOperationRef::new("test.scalar.multiply.jvp").unwrap(),
             version,
             vec![DifferentiationMode::Forward],
             vec![DifferentiationDomain::Classical],
@@ -834,8 +793,7 @@ mod tests {
             let primal = left * right;
 
             // d(x*y) = dx*y + x*dy
-            let tangent =
-                left_tangent * right + left * right_tangent;
+            let tangent = left_tangent * right + left * right_tangent;
 
             Ok(vec![ForwardValue::new(primal, tangent)])
         }
@@ -845,20 +803,12 @@ mod tests {
     fn propagates_primal_and_tangent_values() {
         let registry = DifferentiationRuleRegistry::new();
         registry
-            .register(make_rule(DifferentiationRuleVersion::new(
-                1, 0, 0,
-            )))
+            .register(make_rule(DifferentiationRuleVersion::new(1, 0, 0)))
             .unwrap();
 
-        let engine = ForwardModeEngine::new(
-            registry,
-            DifferentiationDomain::Classical,
-        );
+        let engine = ForwardModeEngine::new(registry, DifferentiationDomain::Classical);
 
-        let inputs = vec![
-            ForwardValue::new(3.0, 1.0),
-            ForwardValue::new(4.0, 0.0),
-        ];
+        let inputs = vec![ForwardValue::new(3.0, 1.0), ForwardValue::new(4.0, 0.0)];
 
         let result = engine
             .propagate(operation_id(), &inputs, &mut TestProvider)
@@ -880,31 +830,19 @@ mod tests {
             DifferentiationDomain::Classical,
         );
 
-        let result = engine.propagate(
-            operation_id(),
-            &[],
-            &mut TestProvider,
-        );
+        let result = engine.propagate(operation_id(), &[], &mut TestProvider);
 
-        assert!(matches!(
-            result,
-            Err(ForwardModeError::RuleNotFound { .. })
-        ));
+        assert!(matches!(result, Err(ForwardModeError::RuleNotFound { .. })));
     }
 
     #[test]
     fn exact_rule_version_is_respected() {
         let registry = DifferentiationRuleRegistry::new();
         registry
-            .register(make_rule(DifferentiationRuleVersion::new(
-                1, 0, 0,
-            )))
+            .register(make_rule(DifferentiationRuleVersion::new(1, 0, 0)))
             .unwrap();
 
-        let engine = ForwardModeEngine::new(
-            registry,
-            DifferentiationDomain::Classical,
-        );
+        let engine = ForwardModeEngine::new(registry, DifferentiationDomain::Classical);
 
         let result = engine.propagate_with_version(
             operation_id(),
@@ -923,22 +861,13 @@ mod tests {
     fn verified_rule_policy_fails_closed_for_unverified_rule() {
         let registry = DifferentiationRuleRegistry::new();
         registry
-            .register(make_rule(DifferentiationRuleVersion::new(
-                1, 0, 0,
-            )))
+            .register(make_rule(DifferentiationRuleVersion::new(1, 0, 0)))
             .unwrap();
 
-        let engine = ForwardModeEngine::new(
-            registry,
-            DifferentiationDomain::Classical,
-        )
-        .requiring_verified_rules();
+        let engine = ForwardModeEngine::new(registry, DifferentiationDomain::Classical)
+            .requiring_verified_rules();
 
-        let result = engine.propagate(
-            operation_id(),
-            &[],
-            &mut TestProvider,
-        );
+        let result = engine.propagate(operation_id(), &[], &mut TestProvider);
 
         assert!(matches!(
             result,
@@ -957,46 +886,28 @@ mod tests {
                 &mut self,
                 _rule: &DifferentiationRule,
                 _inputs: &[ForwardValue<f64, f64>],
-            ) -> Result<
-                Vec<ForwardValue<f64, f64>>,
-                Self::Error,
-            > {
+            ) -> Result<Vec<ForwardValue<f64, f64>>, Self::Error> {
                 Err(TestProviderError)
             }
         }
 
         let registry = DifferentiationRuleRegistry::new();
         registry
-            .register(make_rule(DifferentiationRuleVersion::new(
-                1, 0, 0,
-            )))
+            .register(make_rule(DifferentiationRuleVersion::new(1, 0, 0)))
             .unwrap();
 
-        let engine = ForwardModeEngine::new(
-            registry,
-            DifferentiationDomain::Classical,
-        );
+        let engine = ForwardModeEngine::new(registry, DifferentiationDomain::Classical);
 
-        let result = engine.propagate(
-            operation_id(),
-            &[],
-            &mut FailingProvider,
-        );
+        let result = engine.propagate(operation_id(), &[], &mut FailingProvider);
 
-        assert!(matches!(
-            result,
-            Err(ForwardModeError::Provider(_))
-        ));
+        assert!(matches!(result, Err(ForwardModeError::Provider(_))));
     }
 
     #[test]
     fn forward_value_maps_primal_and_tangent_independently() {
         let value = ForwardValue::new(5_u32, 2_u32);
 
-        let mapped = value.map(
-            |primal| primal.to_string(),
-            |tangent| tangent as u64,
-        );
+        let mapped = value.map(|primal| primal.to_string(), |tangent| tangent as u64);
 
         assert_eq!(mapped.primal(), "5");
         assert_eq!(*mapped.tangent(), 2_u64);
@@ -1013,10 +924,7 @@ mod tests {
                 &mut self,
                 _rule: &DifferentiationRule,
                 inputs: &[ForwardValue<i32, i32>],
-            ) -> Result<
-                Vec<ForwardValue<i32, i32>>,
-                Self::Error,
-            > {
+            ) -> Result<Vec<ForwardValue<i32, i32>>, Self::Error> {
                 Ok(inputs.to_vec())
             }
         }
@@ -1028,23 +936,15 @@ mod tests {
     fn rule_version_metadata_is_preserved() {
         let registry = DifferentiationRuleRegistry::new();
         registry
-            .register(make_rule(DifferentiationRuleVersion::new(
-                3, 2, 1,
-            )))
+            .register(make_rule(DifferentiationRuleVersion::new(3, 2, 1)))
             .unwrap();
 
-        let engine = ForwardModeEngine::new(
-            registry,
-            DifferentiationDomain::Classical,
-        );
+        let engine = ForwardModeEngine::new(registry, DifferentiationDomain::Classical);
 
         let result = engine
             .propagate(
                 operation_id(),
-                &[
-                    ForwardValue::new(2.0, 1.0),
-                    ForwardValue::new(3.0, 0.0),
-                ],
+                &[ForwardValue::new(2.0, 1.0), ForwardValue::new(3.0, 0.0)],
                 &mut TestProvider,
             )
             .unwrap();

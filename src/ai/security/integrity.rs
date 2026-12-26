@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -196,10 +195,7 @@ use std::error::Error;
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::artifact::{
-    BackendError,
-    OutputArtifact,
-};
+use crate::backend::artifact::{BackendError, OutputArtifact};
 
 // ============================================================================
 // RESULT
@@ -259,15 +255,10 @@ pub enum AiIntegrityError {
 }
 
 impl fmt::Display for AiIntegrityError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingDigest => {
-                formatter.write_str(
-                    "AI artifact has no recorded content digest",
-                )
+                formatter.write_str("AI artifact has no recorded content digest")
             }
 
             Self::InvalidDigest { reason } => {
@@ -278,9 +269,7 @@ impl fmt::Display for AiIntegrityError {
             }
 
             Self::DigestMismatch => {
-                formatter.write_str(
-                    "AI artifact content does not match its recorded digest",
-                )
+                formatter.write_str("AI artifact content does not match its recorded digest")
             }
 
             Self::BackendFailure { message } => {
@@ -321,14 +310,7 @@ impl Error for AiIntegrityError {}
 ///
 /// Signature authenticity and trust requirements must be enforced through
 /// their respective security authorities.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AiIntegrityPolicy {
     /// Require a previously recorded content digest.
@@ -376,17 +358,13 @@ impl AiIntegrityPolicy {
     pub fn validate(&self) -> AiIntegrityResult<()> {
         if !self.require_recorded_digest {
             return Err(AiIntegrityError::PolicyViolation {
-                reason:
-                    "production integrity verification requires a recorded digest"
-                        .to_owned(),
+                reason: "production integrity verification requires a recorded digest".to_owned(),
             });
         }
 
         if !self.require_content_match {
             return Err(AiIntegrityError::PolicyViolation {
-                reason:
-                    "production integrity verification requires content matching"
-                        .to_owned(),
+                reason: "production integrity verification requires content matching".to_owned(),
             });
         }
 
@@ -404,15 +382,7 @@ impl AiIntegrityPolicy {
 /// canonical artifact digest representation.
 ///
 /// This type does not calculate cryptographic digests.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct AiContentDigest(String);
 
@@ -426,9 +396,7 @@ impl AiContentDigest {
     /// Other algorithm identifiers remain open for future provider
     /// integration, but this constructor only accepts the currently
     /// implemented canonical backend representation.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiIntegrityResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiIntegrityResult<Self> {
         let value = value.into();
 
         validate_sha256_digest(&value)?;
@@ -470,10 +438,7 @@ impl From<AiContentDigest> for String {
 }
 
 impl fmt::Display for AiContentDigest {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -482,39 +447,28 @@ impl fmt::Display for AiContentDigest {
 ///
 /// Digest syntax has a fixed representation because SHA-256 defines a
 /// fixed-size digest. This is not a model-size or hardware-size limit.
-fn validate_sha256_digest(
-    value: &str,
-) -> AiIntegrityResult<()> {
+fn validate_sha256_digest(value: &str) -> AiIntegrityResult<()> {
     let Some(hexadecimal) = value.strip_prefix("sha256:") else {
         return Err(AiIntegrityError::InvalidDigest {
-            reason:
-                "expected the canonical sha256: algorithm prefix".to_owned(),
+            reason: "expected the canonical sha256: algorithm prefix".to_owned(),
         });
     };
 
     if hexadecimal.len() != 64 {
         return Err(AiIntegrityError::InvalidDigest {
-            reason:
-                "SHA-256 hexadecimal representation must contain 64 characters"
-                    .to_owned(),
+            reason: "SHA-256 hexadecimal representation must contain 64 characters".to_owned(),
         });
     }
 
-    if !hexadecimal
-        .bytes()
-        .all(|byte| byte.is_ascii_hexdigit())
-    {
+    if !hexadecimal.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(AiIntegrityError::InvalidDigest {
-            reason:
-                "digest contains non-hexadecimal characters".to_owned(),
+            reason: "digest contains non-hexadecimal characters".to_owned(),
         });
     }
 
     if hexadecimal.bytes().any(|byte| byte.is_ascii_uppercase()) {
         return Err(AiIntegrityError::InvalidDigest {
-            reason:
-                "canonical digest representation must use lowercase hexadecimal"
-                    .to_owned(),
+            reason: "canonical digest representation must use lowercase hexadecimal".to_owned(),
         });
     }
 
@@ -532,14 +486,7 @@ fn validate_sha256_digest(
 ///
 /// It does not establish authenticity, trust, authorization or semantic
 /// correctness.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AiIntegrityEvidence {
     /// Verified content digest.
     digest: AiContentDigest,
@@ -666,14 +613,11 @@ impl AiArtifactIntegrityProvider for BackendArtifactIntegrityProvider {
             .verify_content_digest()
             .map_err(map_backend_error)?;
 
-        let payload_size_bytes =
-            u64::try_from(artifact.payload.len()).map_err(|_| {
-                AiIntegrityError::PolicyViolation {
-                    reason:
-                        "payload length cannot be represented in verification evidence"
-                            .to_owned(),
-                }
-            })?;
+        let payload_size_bytes = u64::try_from(artifact.payload.len()).map_err(|_| {
+            AiIntegrityError::PolicyViolation {
+                reason: "payload length cannot be represented in verification evidence".to_owned(),
+            }
+        })?;
 
         Ok(AiIntegrityEvidence {
             digest,
@@ -693,20 +637,14 @@ impl AiArtifactIntegrityProvider for BackendArtifactIntegrityProvider {
 // ============================================================================
 
 /// Translate canonical backend errors without losing their descriptions.
-fn map_backend_error(
-    error: BackendError,
-) -> AiIntegrityError {
+fn map_backend_error(error: BackendError) -> AiIntegrityError {
     let message = error.to_string();
 
-    if message.contains("no content digest")
-        || message.contains("no content digest to verify")
-    {
+    if message.contains("no content digest") || message.contains("no content digest to verify") {
         return AiIntegrityError::MissingDigest;
     }
 
-    if message.contains("does not match")
-        || message.contains("does not match its recorded")
-    {
+    if message.contains("does not match") || message.contains("does not match its recorded") {
         return AiIntegrityError::DigestMismatch;
     }
 
@@ -715,14 +653,10 @@ fn map_backend_error(
             || message.contains("unsupported")
             || message.contains("exactly 64"))
     {
-        return AiIntegrityError::InvalidDigest {
-            reason: message,
-        };
+        return AiIntegrityError::InvalidDigest { reason: message };
     }
 
-    AiIntegrityError::BackendFailure {
-        message,
-    }
+    AiIntegrityError::BackendFailure { message }
 }
 
 // ============================================================================
@@ -756,21 +690,16 @@ impl<'a> AiIntegrityService<'a> {
 
         if provider_id.trim().is_empty() {
             return Err(AiIntegrityError::ProviderUnavailable {
-                reason:
-                    "integrity provider has no stable identifier".to_owned(),
+                reason: "integrity provider has no stable identifier".to_owned(),
             });
         }
 
-        Ok(Self {
-            provider,
-            policy,
-        })
+        Ok(Self { provider, policy })
     }
 
     /// Construct a service using the canonical backend provider.
     pub fn backend() -> Self {
-        static PROVIDER: BackendArtifactIntegrityProvider =
-            BackendArtifactIntegrityProvider;
+        static PROVIDER: BackendArtifactIntegrityProvider = BackendArtifactIntegrityProvider;
 
         Self {
             provider: &PROVIDER,
@@ -787,14 +716,8 @@ impl<'a> AiIntegrityService<'a> {
     /// - the payload differs from the digest;
     /// - the backend verifier fails;
     /// - the provider cannot complete verification.
-    pub fn verify(
-        &self,
-        artifact: &OutputArtifact,
-    ) -> AiIntegrityResult<AiIntegrityEvidence> {
-        self.provider.verify(
-            artifact,
-            &self.policy,
-        )
+    pub fn verify(&self, artifact: &OutputArtifact) -> AiIntegrityResult<AiIntegrityEvidence> {
+        self.provider.verify(artifact, &self.policy)
     }
 
     /// Return the active integrity policy.
@@ -818,9 +741,7 @@ impl<'a> AiIntegrityService<'a> {
 ///
 /// This is the recommended entry point when no alternative provider
 /// has been explicitly configured.
-pub fn verify_artifact(
-    artifact: &OutputArtifact,
-) -> AiIntegrityResult<AiIntegrityEvidence> {
+pub fn verify_artifact(artifact: &OutputArtifact) -> AiIntegrityResult<AiIntegrityEvidence> {
     AiIntegrityService::backend().verify(artifact)
 }
 
@@ -850,13 +771,9 @@ mod tests {
 
     #[test]
     fn accepts_canonical_sha256_digest() {
-        let digest = format!(
-            "sha256:{}",
-            "a".repeat(64)
-        );
+        let digest = format!("sha256:{}", "a".repeat(64));
 
-        let parsed = AiContentDigest::new(digest.clone())
-            .expect("valid SHA-256 digest");
+        let parsed = AiContentDigest::new(digest.clone()).expect("valid SHA-256 digest");
 
         assert_eq!(parsed.as_str(), digest);
         assert_eq!(parsed.algorithm(), "sha256");
@@ -866,45 +783,28 @@ mod tests {
     fn rejects_missing_algorithm_prefix() {
         let digest = "a".repeat(64);
 
-        assert!(
-            AiContentDigest::new(digest).is_err()
-        );
+        assert!(AiContentDigest::new(digest).is_err());
     }
 
     #[test]
     fn rejects_invalid_digest_length() {
-        let digest = format!(
-            "sha256:{}",
-            "a".repeat(63)
-        );
+        let digest = format!("sha256:{}", "a".repeat(63));
 
-        assert!(
-            AiContentDigest::new(digest).is_err()
-        );
+        assert!(AiContentDigest::new(digest).is_err());
     }
 
     #[test]
     fn rejects_non_hexadecimal_digest() {
-        let digest = format!(
-            "sha256:{}",
-            "g".repeat(64)
-        );
+        let digest = format!("sha256:{}", "g".repeat(64));
 
-        assert!(
-            AiContentDigest::new(digest).is_err()
-        );
+        assert!(AiContentDigest::new(digest).is_err());
     }
 
     #[test]
     fn rejects_noncanonical_uppercase_digest() {
-        let digest = format!(
-            "sha256:{}",
-            "A".repeat(64)
-        );
+        let digest = format!("sha256:{}", "A".repeat(64));
 
-        assert!(
-            AiContentDigest::new(digest).is_err()
-        );
+        assert!(AiContentDigest::new(digest).is_err());
     }
 
     #[test]
@@ -940,10 +840,7 @@ mod tests {
     fn backend_provider_has_stable_identity() {
         let provider = BackendArtifactIntegrityProvider::new();
 
-        assert_eq!(
-            provider.provider_id(),
-            "zamani.backend.artifact-integrity"
-        );
+        assert_eq!(provider.provider_id(), "zamani.backend.artifact-integrity");
     }
 
     #[test]
@@ -966,10 +863,7 @@ mod tests {
             }
         }
 
-        let result = AiIntegrityService::new(
-            &InvalidProvider,
-            AiIntegrityPolicy::strict(),
-        );
+        let result = AiIntegrityService::new(&InvalidProvider, AiIntegrityPolicy::strict());
 
         assert!(matches!(
             result,
@@ -993,30 +887,22 @@ mod tests {
 
     #[test]
     fn digest_deserialization_preserves_validation() {
-        let digest = format!(
-            "sha256:{}",
-            "b".repeat(64)
-        );
+        let digest = format!("sha256:{}", "b".repeat(64));
 
-        let serialized = serde_json::to_string(&digest)
-            .expect("serialize digest");
+        let serialized = serde_json::to_string(&digest).expect("serialize digest");
 
         let parsed: AiContentDigest =
-            serde_json::from_str(&serialized)
-                .expect("deserialize valid digest");
+            serde_json::from_str(&serialized).expect("deserialize valid digest");
 
         assert_eq!(parsed.as_str(), digest);
     }
 
     #[test]
     fn invalid_digest_deserialization_is_rejected() {
-        let serialized = serde_json::to_string(
-            &format!("sha256:{}", "x".repeat(64)),
-        )
-        .expect("serialize invalid digest");
+        let serialized = serde_json::to_string(&format!("sha256:{}", "x".repeat(64)))
+            .expect("serialize invalid digest");
 
-        let result: Result<AiContentDigest, _> =
-            serde_json::from_str(&serialized);
+        let result: Result<AiContentDigest, _> = serde_json::from_str(&serialized);
 
         assert!(result.is_err());
     }

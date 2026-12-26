@@ -86,25 +86,11 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{
-    Gate,
-    GateKind,
-    QubitId,
-    QuantumCircuit,
-};
 use crate::quantum::ir::parameter::Parameter;
+use crate::quantum::ir::{Gate, GateKind, QuantumCircuit, QubitId};
 
-use super::pattern::{
-    CompiledPattern,
-    PatternFingerprint,
-    PatternId,
-};
-use super::rules::{
-    ParameterConstraint,
-    ParameterSlot,
-    PatternOperation,
-    QubitSlot,
-};
+use super::pattern::{CompiledPattern, PatternFingerprint, PatternId};
+use super::rules::{ParameterConstraint, ParameterSlot, PatternOperation, QubitSlot};
 
 // =============================================================================
 // Errors
@@ -165,16 +151,9 @@ pub enum MatcherError {
 impl fmt::Display for MatcherError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyPattern => {
-                formatter.write_str(
-                    "cannot match an empty optimization pattern",
-                )
-            }
+            Self::EmptyPattern => formatter.write_str("cannot match an empty optimization pattern"),
 
-            Self::InvalidPatternMetadata {
-                operation,
-                message,
-            } => {
+            Self::InvalidPatternMetadata { operation, message } => {
                 write!(
                     formatter,
                     "invalid pattern metadata at operation \
@@ -214,14 +193,8 @@ impl fmt::Display for MatcherError {
                 )
             }
 
-            Self::OracleFailure {
-                oracle,
-                message,
-            } => {
-                write!(
-                    formatter,
-                    "{oracle} oracle failure: {message}"
-                )
+            Self::OracleFailure { oracle, message } => {
+                write!(formatter, "{oracle} oracle failure: {message}")
             }
         }
     }
@@ -287,11 +260,7 @@ impl MatcherLimits {
     }
 
     #[inline]
-    fn check(
-        limit: usize,
-        actual: usize,
-        resource: &'static str,
-    ) -> MatcherResult<()> {
+    fn check(limit: usize, actual: usize, resource: &'static str) -> MatcherResult<()> {
         if limit != 0 && actual > limit {
             return Err(MatcherError::LimitExceeded {
                 resource,
@@ -329,10 +298,7 @@ impl MatchTolerance {
     ///
     /// Invalid values are normalized to zero rather than being accepted.
     #[must_use]
-    pub fn new(
-        absolute: f64,
-        relative: f64,
-    ) -> Self {
+    pub fn new(absolute: f64, relative: f64) -> Self {
         Self {
             absolute: if absolute.is_finite() && absolute >= 0.0 {
                 absolute
@@ -367,11 +333,7 @@ impl MatchTolerance {
     }
 
     #[inline]
-    fn equivalent(
-        self,
-        left: f64,
-        right: f64,
-    ) -> bool {
+    fn equivalent(self, left: f64, right: f64) -> bool {
         if !left.is_finite() || !right.is_finite() {
             return false;
         }
@@ -453,39 +415,28 @@ impl MatcherOptions {
 
     /// Uses exact numerical parameter comparison.
     #[must_use]
-    pub const fn with_exact_parameters(
-        mut self,
-    ) -> Self {
+    pub const fn with_exact_parameters(mut self) -> Self {
         self.tolerance = MatchTolerance::exact();
         self
     }
 
     /// Sets the matching mode.
     #[must_use]
-    pub const fn with_mode(
-        mut self,
-        mode: MatchMode,
-    ) -> Self {
+    pub const fn with_mode(mut self, mode: MatchMode) -> Self {
         self.mode = mode;
         self
     }
 
     /// Sets matcher limits.
     #[must_use]
-    pub const fn with_limits(
-        mut self,
-        limits: MatcherLimits,
-    ) -> Self {
+    pub const fn with_limits(mut self, limits: MatcherLimits) -> Self {
         self.limits = limits;
         self
     }
 
     /// Sets parameter matching tolerance.
     #[must_use]
-    pub const fn with_tolerance(
-        mut self,
-        tolerance: MatchTolerance,
-    ) -> Self {
+    pub const fn with_tolerance(mut self, tolerance: MatchTolerance) -> Self {
         self.tolerance = tolerance;
         self
     }
@@ -494,10 +445,7 @@ impl MatcherOptions {
     ///
     /// This does not make a boundary crossable in commutation-aware mode.
     #[must_use]
-    pub const fn with_boundary_rejection(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_boundary_rejection(mut self, enabled: bool) -> Self {
         self.reject_semantic_boundaries = enabled;
         self
     }
@@ -541,10 +489,7 @@ pub struct MatchBindings {
 }
 
 impl MatchBindings {
-    fn new(
-        qubit_capacity: usize,
-        parameter_capacity: usize,
-    ) -> Self {
+    fn new(qubit_capacity: usize, parameter_capacity: usize) -> Self {
         Self {
             qubits: Vec::with_capacity(qubit_capacity),
             parameters: Vec::with_capacity(parameter_capacity),
@@ -565,10 +510,7 @@ impl MatchBindings {
 
     /// Looks up a qubit binding.
     #[must_use]
-    pub fn qubit(
-        &self,
-        slot: QubitSlot,
-    ) -> Option<QubitId> {
+    pub fn qubit(&self, slot: QubitSlot) -> Option<QubitId> {
         self.qubits
             .iter()
             .find(|binding| binding.slot == slot)
@@ -577,10 +519,7 @@ impl MatchBindings {
 
     /// Looks up a parameter binding.
     #[must_use]
-    pub fn parameter(
-        &self,
-        slot: ParameterSlot,
-    ) -> Option<&Parameter> {
+    pub fn parameter(&self, slot: ParameterSlot) -> Option<&Parameter> {
         self.parameters
             .iter()
             .find(|binding| binding.slot == slot)
@@ -612,10 +551,7 @@ pub struct MatchSpan {
 impl MatchSpan {
     /// Creates a span.
     #[must_use]
-    pub const fn new(
-        start: usize,
-        end: usize,
-    ) -> Self {
+    pub const fn new(start: usize, end: usize) -> Self {
         Self { start, end }
     }
 
@@ -664,41 +600,31 @@ impl PatternMatch {
 
     /// Stable pattern identifier.
     #[must_use]
-    pub const fn pattern_id(
-        &self,
-    ) -> PatternId {
+    pub const fn pattern_id(&self) -> PatternId {
         self.pattern_id
     }
 
     /// Deterministic pattern fingerprint.
     #[must_use]
-    pub const fn fingerprint(
-        &self,
-    ) -> PatternFingerprint {
+    pub const fn fingerprint(&self) -> PatternFingerprint {
         self.fingerprint
     }
 
     /// Circuit span inspected by this match.
     #[must_use]
-    pub const fn span(
-        &self,
-    ) -> MatchSpan {
+    pub const fn span(&self) -> MatchSpan {
         self.span
     }
 
     /// Circuit operation positions corresponding to pattern operations.
     #[must_use]
-    pub fn matched_operations(
-        &self,
-    ) -> &[usize] {
+    pub fn matched_operations(&self) -> &[usize] {
         &self.matched_operations
     }
 
     /// Concrete bindings.
     #[must_use]
-    pub fn bindings(
-        &self,
-    ) -> &MatchBindings {
+    pub fn bindings(&self) -> &MatchBindings {
         &self.bindings
     }
 }
@@ -713,12 +639,8 @@ impl PatternMatch {
 /// keeps dependency semantics owned by `analysis::dependency`.
 pub trait DependencyOracle {
     /// Returns whether a candidate operation may satisfy the pattern position.
-    fn permits(
-        &self,
-        circuit: &QuantumCircuit,
-        circuit_index: usize,
-        pattern_index: usize,
-    ) -> bool;
+    fn permits(&self, circuit: &QuantumCircuit, circuit_index: usize, pattern_index: usize)
+        -> bool;
 }
 
 /// Dependency oracle for callers that already established safety.
@@ -790,9 +712,7 @@ impl CommutationOracle for DisjointQubitCommutation {
         pattern_gate: GateKind,
         pattern_qubits: &[QubitId],
     ) -> bool {
-        if is_semantic_boundary(intervening)
-            || !pattern_gate.is_unitary()
-        {
+        if is_semantic_boundary(intervening) || !pattern_gate.is_unitary() {
             return false;
         }
 
@@ -824,17 +744,13 @@ impl PatternMatcher {
 
     /// Creates a matcher with explicit options.
     #[must_use]
-    pub const fn with_options(
-        options: MatcherOptions,
-    ) -> Self {
+    pub const fn with_options(options: MatcherOptions) -> Self {
         Self { options }
     }
 
     /// Returns matcher configuration.
     #[must_use]
-    pub const fn options(
-        &self,
-    ) -> &MatcherOptions {
+    pub const fn options(&self) -> &MatcherOptions {
         &self.options
     }
 
@@ -849,26 +765,17 @@ impl PatternMatcher {
         pattern: &CompiledPattern,
     ) -> MatcherResult<Vec<PatternMatch>> {
         match self.options.mode {
-            MatchMode::Exact => {
-                self.find_exact(circuit, pattern)
-            }
+            MatchMode::Exact => self.find_exact(circuit, pattern),
 
             MatchMode::DependencyAware => {
-                self.find_with_dependency_oracle(
-                    circuit,
-                    pattern,
-                    &AllowAllDependencies,
-                )
+                self.find_with_dependency_oracle(circuit, pattern, &AllowAllDependencies)
             }
 
-            MatchMode::CommutationAware => {
-                Err(MatcherError::OracleFailure {
-                    oracle: "commutation",
-                    message:
-                        "CommutationAware mode requires \
+            MatchMode::CommutationAware => Err(MatcherError::OracleFailure {
+                oracle: "commutation",
+                message: "CommutationAware mode requires \
                          find_with_commutation_oracle",
-                })
-            }
+            }),
         }
     }
 
@@ -878,11 +785,7 @@ impl PatternMatcher {
         circuit: &QuantumCircuit,
         pattern: &CompiledPattern,
     ) -> MatcherResult<Vec<PatternMatch>> {
-        self.find_exact_with_dependency_oracle(
-            circuit,
-            pattern,
-            &AllowAllDependencies,
-        )
+        self.find_exact_with_dependency_oracle(circuit, pattern, &AllowAllDependencies)
     }
 
     /// Finds exact matches while consulting an external dependency oracle.
@@ -895,11 +798,7 @@ impl PatternMatcher {
     where
         O: DependencyOracle + ?Sized,
     {
-        self.find_exact_with_dependency_oracle(
-            circuit,
-            pattern,
-            oracle,
-        )
+        self.find_exact_with_dependency_oracle(circuit, pattern, oracle)
     }
 
     /// Finds commutation-aware matches using an explicit oracle.
@@ -918,17 +817,13 @@ impl PatternMatcher {
             return Err(MatcherError::EmptyPattern);
         }
 
-        let first_operation =
-            pattern
-                .operation(0)
-                .ok_or(
-                    MatcherError::InvalidPatternMetadata {
-                        operation: 0,
-                        message:
-                            "first pattern operation \
+        let first_operation = pattern
+            .operation(0)
+            .ok_or(MatcherError::InvalidPatternMetadata {
+                operation: 0,
+                message: "first pattern operation \
                              is unavailable",
-                    },
-                )?;
+            })?;
 
         let first_gate = first_operation.gate;
 
@@ -940,23 +835,13 @@ impl PatternMatcher {
 
         for start in 0..circuit.len() {
             if self.options.limits.max_scanned_operations != 0
-                && scanned
-                    >= self
-                        .options
-                        .limits
-                        .max_scanned_operations
+                && scanned >= self.options.limits.max_scanned_operations
             {
-                return Err(
-                    MatcherError::LimitExceeded {
-                        resource:
-                            "scanned_operations",
-                        limit: self
-                            .options
-                            .limits
-                            .max_scanned_operations,
-                        actual: scanned,
-                    },
-                );
+                return Err(MatcherError::LimitExceeded {
+                    resource: "scanned_operations",
+                    limit: self.options.limits.max_scanned_operations,
+                    actual: scanned,
+                });
             }
 
             scanned += 1;
@@ -971,41 +856,20 @@ impl PatternMatcher {
 
             candidates = candidates
                 .checked_add(1)
-                .ok_or(
-                    MatcherError::LimitExceeded {
-                        resource:
-                            "candidate_overflow",
-                        limit: usize::MAX,
-                        actual: usize::MAX,
-                    },
-                )?;
+                .ok_or(MatcherError::LimitExceeded {
+                    resource: "candidate_overflow",
+                    limit: usize::MAX,
+                    actual: usize::MAX,
+                })?;
 
-            MatcherLimits::check(
-                self.options
-                    .limits
-                    .max_candidates,
-                candidates,
-                "candidates",
-            )?;
+            MatcherLimits::check(self.options.limits.max_candidates, candidates, "candidates")?;
 
             if let Some(found) =
-                self.match_commuting_from(
-                    circuit,
-                    pattern,
-                    start,
-                    oracle,
-                    &mut comparisons,
-                )?
+                self.match_commuting_from(circuit, pattern, start, oracle, &mut comparisons)?
             {
                 matches.push(found);
 
-                MatcherLimits::check(
-                    self.options
-                        .limits
-                        .max_matches,
-                    matches.len(),
-                    "matches",
-                )?;
+                MatcherLimits::check(self.options.limits.max_matches, matches.len(), "matches")?;
             }
         }
 
@@ -1018,11 +882,7 @@ impl PatternMatcher {
         circuit: &QuantumCircuit,
         pattern: &CompiledPattern,
     ) -> MatcherResult<Option<PatternMatch>> {
-        self.first_exact_with_dependency_oracle(
-            circuit,
-            pattern,
-            &AllowAllDependencies,
-        )
+        self.first_exact_with_dependency_oracle(circuit, pattern, &AllowAllDependencies)
     }
 
     /// Returns the first exact match satisfying a dependency oracle.
@@ -1047,42 +907,31 @@ impl PatternMatcher {
             return Ok(None);
         }
 
-        let anchor = pattern
-            .anchor_operation()
-            .unwrap_or(0);
+        let anchor = pattern.anchor_operation().unwrap_or(0);
 
         let anchor_metadata =
             pattern
                 .operation(anchor)
-                .ok_or(
-                    MatcherError::InvalidPatternMetadata {
-                        operation: anchor,
-                        message:
-                            "anchor operation is missing",
-                    },
-                )?;
+                .ok_or(MatcherError::InvalidPatternMetadata {
+                    operation: anchor,
+                    message: "anchor operation is missing",
+                })?;
 
         let anchor_gate = anchor_metadata.gate;
 
-        let max_start =
-            circuit.len() - pattern_len;
+        let max_start = circuit.len() - pattern_len;
 
         let mut candidates = 0usize;
         let mut comparisons = 0usize;
 
-        for anchor_index in
-            anchor..=max_start.saturating_add(anchor)
-        {
-            let start =
-                anchor_index.saturating_sub(anchor);
+        for anchor_index in anchor..=max_start.saturating_add(anchor) {
+            let start = anchor_index.saturating_sub(anchor);
 
             if start > max_start {
                 break;
             }
 
-            let Some(gate) =
-                circuit.get(anchor_index)
-            else {
+            let Some(gate) = circuit.get(anchor_index) else {
                 break;
             };
 
@@ -1092,31 +941,16 @@ impl PatternMatcher {
 
             candidates = candidates
                 .checked_add(1)
-                .ok_or(
-                    MatcherError::LimitExceeded {
-                        resource:
-                            "candidate_overflow",
-                        limit: usize::MAX,
-                        actual: usize::MAX,
-                    },
-                )?;
+                .ok_or(MatcherError::LimitExceeded {
+                    resource: "candidate_overflow",
+                    limit: usize::MAX,
+                    actual: usize::MAX,
+                })?;
 
-            MatcherLimits::check(
-                self.options
-                    .limits
-                    .max_candidates,
-                candidates,
-                "candidates",
-            )?;
+            MatcherLimits::check(self.options.limits.max_candidates, candidates, "candidates")?;
 
             if let Some(found) =
-                self.match_exact_at(
-                    circuit,
-                    pattern,
-                    start,
-                    oracle,
-                    &mut comparisons,
-                )?
+                self.match_exact_at(circuit, pattern, start, oracle, &mut comparisons)?
             {
                 return Ok(Some(found));
             }
@@ -1144,43 +978,30 @@ impl PatternMatcher {
             return Ok(Vec::new());
         }
 
-        let anchor =
-            pattern
-                .anchor_operation()
-                .unwrap_or(0);
+        let anchor = pattern.anchor_operation().unwrap_or(0);
 
-        let anchor_gate =
-            pattern
-                .operation(anchor)
-                .ok_or(
-                    MatcherError::InvalidPatternMetadata {
-                        operation: anchor,
-                        message:
-                            "anchor operation is missing",
-                    },
-                )?
-                .gate;
+        let anchor_gate = pattern
+            .operation(anchor)
+            .ok_or(MatcherError::InvalidPatternMetadata {
+                operation: anchor,
+                message: "anchor operation is missing",
+            })?
+            .gate;
 
-        let max_start =
-            circuit.len() - pattern.len();
+        let max_start = circuit.len() - pattern.len();
 
         let mut matches = Vec::new();
         let mut candidates = 0usize;
         let mut comparisons = 0usize;
 
-        for anchor_index in
-            anchor..=max_start.saturating_add(anchor)
-        {
-            let start =
-                anchor_index.saturating_sub(anchor);
+        for anchor_index in anchor..=max_start.saturating_add(anchor) {
+            let start = anchor_index.saturating_sub(anchor);
 
             if start > max_start {
                 break;
             }
 
-            let Some(gate) =
-                circuit.get(anchor_index)
-            else {
+            let Some(gate) = circuit.get(anchor_index) else {
                 break;
             };
 
@@ -1190,41 +1011,20 @@ impl PatternMatcher {
 
             candidates = candidates
                 .checked_add(1)
-                .ok_or(
-                    MatcherError::LimitExceeded {
-                        resource:
-                            "candidate_overflow",
-                        limit: usize::MAX,
-                        actual: usize::MAX,
-                    },
-                )?;
+                .ok_or(MatcherError::LimitExceeded {
+                    resource: "candidate_overflow",
+                    limit: usize::MAX,
+                    actual: usize::MAX,
+                })?;
 
-            MatcherLimits::check(
-                self.options
-                    .limits
-                    .max_candidates,
-                candidates,
-                "candidates",
-            )?;
+            MatcherLimits::check(self.options.limits.max_candidates, candidates, "candidates")?;
 
             if let Some(found) =
-                self.match_exact_at(
-                    circuit,
-                    pattern,
-                    start,
-                    oracle,
-                    &mut comparisons,
-                )?
+                self.match_exact_at(circuit, pattern, start, oracle, &mut comparisons)?
             {
                 matches.push(found);
 
-                MatcherLimits::check(
-                    self.options
-                        .limits
-                        .max_matches,
-                    matches.len(),
-                    "matches",
-                )?;
+                MatcherLimits::check(self.options.limits.max_matches, matches.len(), "matches")?;
             }
         }
 
@@ -1244,60 +1044,44 @@ impl PatternMatcher {
     {
         let pattern_len = pattern.len();
 
-        let end =
-            start
-                .checked_add(pattern_len)
-                .ok_or(
-                    MatcherError::LimitExceeded {
-                        resource:
-                            "index_overflow",
-                        limit: usize::MAX,
-                        actual: usize::MAX,
-                    },
-                )?;
+        let end = start
+            .checked_add(pattern_len)
+            .ok_or(MatcherError::LimitExceeded {
+                resource: "index_overflow",
+                limit: usize::MAX,
+                actual: usize::MAX,
+            })?;
 
         if end > circuit.len() {
             return Ok(None);
         }
 
-        let mut bindings =
-            MatchBindings::new(
-                pattern.statistics().qubit_slots,
-                pattern.statistics().parameter_slots,
-            );
+        let mut bindings = MatchBindings::new(
+            pattern.statistics().qubit_slots,
+            pattern.statistics().parameter_slots,
+        );
 
-        let mut matched_operations =
-            Vec::with_capacity(pattern_len);
+        let mut matched_operations = Vec::with_capacity(pattern_len);
 
         for pattern_index in 0..pattern_len {
-            let circuit_index =
-                start + pattern_index;
+            let circuit_index = start + pattern_index;
 
-            let gate =
-                circuit
-                    .get(circuit_index)
-                    .ok_or(
-                        MatcherError::InvalidPatternMetadata {
-                            operation: pattern_index,
-                            message:
-                                "circuit operation is unavailable",
-                        },
-                    )?;
+            let gate = circuit
+                .get(circuit_index)
+                .ok_or(MatcherError::InvalidPatternMetadata {
+                    operation: pattern_index,
+                    message: "circuit operation is unavailable",
+                })?;
 
             let metadata =
                 pattern
                     .operation(pattern_index)
-                    .ok_or(
-                        MatcherError::InvalidPatternMetadata {
-                            operation: pattern_index,
-                            message:
-                                "pattern operation metadata is unavailable",
-                        },
-                    )?;
+                    .ok_or(MatcherError::InvalidPatternMetadata {
+                        operation: pattern_index,
+                        message: "pattern operation metadata is unavailable",
+                    })?;
 
-            if self.options.reject_semantic_boundaries
-                && is_semantic_boundary(gate)
-            {
+            if self.options.reject_semantic_boundaries && is_semantic_boundary(gate) {
                 return Ok(None);
             }
 
@@ -1305,47 +1089,31 @@ impl PatternMatcher {
                 return Ok(None);
             }
 
-            *comparisons =
-                comparisons
-                    .checked_add(1)
-                    .ok_or(
-                        MatcherError::LimitExceeded {
-                            resource:
-                                "comparison_overflow",
-                            limit: usize::MAX,
-                            actual: usize::MAX,
-                        },
-                    )?;
+            *comparisons = comparisons
+                .checked_add(1)
+                .ok_or(MatcherError::LimitExceeded {
+                    resource: "comparison_overflow",
+                    limit: usize::MAX,
+                    actual: usize::MAX,
+                })?;
 
             MatcherLimits::check(
-                self.options
-                    .limits
-                    .max_comparisons,
+                self.options.limits.max_comparisons,
                 *comparisons,
                 "comparisons",
             )?;
 
-            if !oracle.permits(
-                circuit,
-                circuit_index,
-                pattern_index,
-            ) {
+            if !oracle.permits(circuit, circuit_index, pattern_index) {
                 return Ok(None);
             }
 
-            let pattern_operation =
-                pattern
-                    .rule_pattern()
-                    .operations
-                    .get(pattern_index)
-                    .ok_or(
-                        MatcherError::InvalidPatternMetadata {
-                            operation: pattern_index,
-                            message:
-                                "source pattern operation \
+            let pattern_operation = pattern.rule_pattern().operations.get(pattern_index).ok_or(
+                MatcherError::InvalidPatternMetadata {
+                    operation: pattern_index,
+                    message: "source pattern operation \
                                  is unavailable",
-                        },
-                    )?;
+                },
+            )?;
 
             if !match_operation(
                 gate,
@@ -1356,19 +1124,15 @@ impl PatternMatcher {
                 return Ok(None);
             }
 
-            matched_operations.push(
-                circuit_index,
-            );
+            matched_operations.push(circuit_index);
         }
 
-        Ok(Some(
-            PatternMatch::new(
-                pattern,
-                MatchSpan::new(start, end),
-                matched_operations,
-                bindings,
-            ),
-        ))
+        Ok(Some(PatternMatch::new(
+            pattern,
+            MatchSpan::new(start, end),
+            matched_operations,
+            bindings,
+        )))
     }
 
     fn match_commuting_from<O>(
@@ -1382,96 +1146,66 @@ impl PatternMatcher {
     where
         O: CommutationOracle + ?Sized,
     {
-        let mut bindings =
-            MatchBindings::new(
-                pattern.statistics().qubit_slots,
-                pattern.statistics().parameter_slots,
-            );
+        let mut bindings = MatchBindings::new(
+            pattern.statistics().qubit_slots,
+            pattern.statistics().parameter_slots,
+        );
 
-        let mut matched_operations =
-            Vec::with_capacity(pattern.len());
+        let mut matched_operations = Vec::with_capacity(pattern.len());
 
         let mut cursor = start;
         let mut scanned = 0usize;
 
         for pattern_index in 0..pattern.len() {
-            let pattern_operation =
-                pattern
-                    .rule_pattern()
-                    .operations
-                    .get(pattern_index)
-                    .ok_or(
-                        MatcherError::InvalidPatternMetadata {
-                            operation: pattern_index,
-                            message:
-                                "source pattern operation \
+            let pattern_operation = pattern.rule_pattern().operations.get(pattern_index).ok_or(
+                MatcherError::InvalidPatternMetadata {
+                    operation: pattern_index,
+                    message: "source pattern operation \
                                  is unavailable",
-                        },
-                    )?;
+                },
+            )?;
 
             let mut found = false;
 
             while cursor < circuit.len() {
                 if self.options.limits.max_scanned_operations != 0
-                    && scanned
-                        >= self
-                            .options
-                            .limits
-                            .max_scanned_operations
+                    && scanned >= self.options.limits.max_scanned_operations
                 {
-                    return Err(
-                        MatcherError::LimitExceeded {
-                            resource:
-                                "scanned_operations",
-                            limit: self
-                                .options
-                                .limits
-                                .max_scanned_operations,
-                            actual: scanned,
-                        },
-                    );
+                    return Err(MatcherError::LimitExceeded {
+                        resource: "scanned_operations",
+                        limit: self.options.limits.max_scanned_operations,
+                        actual: scanned,
+                    });
                 }
 
                 scanned += 1;
 
-                let gate =
-                    circuit
-                        .get(cursor)
-                        .ok_or(
-                            MatcherError::InvalidPatternMetadata {
-                                operation:
-                                    pattern_index,
-                                message:
-                                    "circuit operation is unavailable",
-                            },
-                        )?;
+                let gate = circuit
+                    .get(cursor)
+                    .ok_or(MatcherError::InvalidPatternMetadata {
+                        operation: pattern_index,
+                        message: "circuit operation is unavailable",
+                    })?;
 
                 if is_semantic_boundary(gate) {
                     return Ok(None);
                 }
 
-                *comparisons =
-                    comparisons
-                        .checked_add(1)
-                        .ok_or(
-                            MatcherError::LimitExceeded {
-                                resource:
-                                    "comparison_overflow",
-                                limit: usize::MAX,
-                                actual: usize::MAX,
-                            },
-                        )?;
+                *comparisons = comparisons
+                    .checked_add(1)
+                    .ok_or(MatcherError::LimitExceeded {
+                        resource: "comparison_overflow",
+                        limit: usize::MAX,
+                        actual: usize::MAX,
+                    })?;
 
                 MatcherLimits::check(
-                    self.options
-                        .limits
-                        .max_comparisons,
+                    self.options.limits.max_comparisons,
                     *comparisons,
                     "comparisons",
                 )?;
 
-                if gate.kind()
-                    == pattern_operation.gate
+                if gate.kind() == pattern_operation.gate
                     && match_operation(
                         gate,
                         pattern_operation,
@@ -1486,20 +1220,12 @@ impl PatternMatcher {
                     break;
                 }
 
-                let Some(pattern_qubits) =
-                    bound_pattern_qubits(
-                        pattern_operation,
-                        &bindings,
-                    )
+                let Some(pattern_qubits) = bound_pattern_qubits(pattern_operation, &bindings)
                 else {
                     return Ok(None);
                 };
 
-                if !oracle.can_cross(
-                    gate,
-                    pattern_operation.gate,
-                    &pattern_qubits,
-                ) {
+                if !oracle.can_cross(gate, pattern_operation.gate, &pattern_qubits) {
                     return Ok(None);
                 }
 
@@ -1511,14 +1237,12 @@ impl PatternMatcher {
             }
         }
 
-        Ok(Some(
-            PatternMatch::new(
-                pattern,
-                MatchSpan::new(start, cursor),
-                matched_operations,
-                bindings,
-            ),
-        ))
+        Ok(Some(PatternMatch::new(
+            pattern,
+            MatchSpan::new(start, cursor),
+            matched_operations,
+            bindings,
+        )))
     }
 }
 
@@ -1537,8 +1261,7 @@ pub fn find_matches(
     circuit: &QuantumCircuit,
     pattern: &CompiledPattern,
 ) -> MatcherResult<Vec<PatternMatch>> {
-    PatternMatcher::new()
-        .find_exact(circuit, pattern)
+    PatternMatcher::new().find_exact(circuit, pattern)
 }
 
 /// Finds matches using explicit matcher options.
@@ -1547,8 +1270,7 @@ pub fn find_matches_with_options(
     pattern: &CompiledPattern,
     options: MatcherOptions,
 ) -> MatcherResult<Vec<PatternMatch>> {
-    PatternMatcher::with_options(options)
-        .find(circuit, pattern)
+    PatternMatcher::with_options(options).find(circuit, pattern)
 }
 
 /// Returns the first exact match.
@@ -1556,95 +1278,63 @@ pub fn find_first_match(
     circuit: &QuantumCircuit,
     pattern: &CompiledPattern,
 ) -> MatcherResult<Option<PatternMatch>> {
-    PatternMatcher::new()
-        .first_exact(circuit, pattern)
+    PatternMatcher::new().first_exact(circuit, pattern)
 }
 
 // =============================================================================
 // Structural validation
 // =============================================================================
 
-fn validate_pattern_for_matching(
-    pattern: &CompiledPattern,
-) -> MatcherResult<()> {
+fn validate_pattern_for_matching(pattern: &CompiledPattern) -> MatcherResult<()> {
     if pattern.is_empty() {
         return Err(MatcherError::EmptyPattern);
     }
 
-    if pattern.operations().len()
-        != pattern.len()
-    {
-        return Err(
-            MatcherError::InvalidPatternMetadata {
-                operation:
-                    pattern.operations().len(),
-                message:
-                    "compiled operation metadata \
+    if pattern.operations().len() != pattern.len() {
+        return Err(MatcherError::InvalidPatternMetadata {
+            operation: pattern.operations().len(),
+            message: "compiled operation metadata \
                      length differs from pattern length",
-            },
-        );
+        });
     }
 
-    let source =
-        pattern.rule_pattern();
+    let source = pattern.rule_pattern();
 
-    if source.operations.len()
-        != pattern.len()
-    {
-        return Err(
-            MatcherError::InvalidPatternMetadata {
-                operation:
-                    source.operations.len(),
-                message:
-                    "source pattern length differs \
+    if source.operations.len() != pattern.len() {
+        return Err(MatcherError::InvalidPatternMetadata {
+            operation: source.operations.len(),
+            message: "source pattern length differs \
                      from compiled length",
-            },
-        );
+        });
     }
 
-    for (index, metadata) in
-        pattern.operations().iter().enumerate()
-    {
-        let source_operation =
-            &source.operations[index];
+    for (index, metadata) in pattern.operations().iter().enumerate() {
+        let source_operation = &source.operations[index];
 
         if metadata.index != index {
-            return Err(
-                MatcherError::InvalidPatternMetadata {
-                    operation: index,
-                    message:
-                        "operation metadata index \
+            return Err(MatcherError::InvalidPatternMetadata {
+                operation: index,
+                message: "operation metadata index \
                          is not canonical",
-                },
-            );
+            });
         }
 
-        if metadata.gate
-            != source_operation.gate
-        {
-            return Err(
-                MatcherError::InvalidPatternMetadata {
-                    operation: index,
-                    message:
-                        "compiled gate kind differs \
+        if metadata.gate != source_operation.gate {
+            return Err(MatcherError::InvalidPatternMetadata {
+                operation: index,
+                message: "compiled gate kind differs \
                          from source pattern",
-                },
-            );
+            });
         }
 
-        if metadata.qubit_arity
-            != source_operation.qubits.len()
-            || metadata.parameter_arity
-                != source_operation.parameters.len()
+        if metadata.qubit_arity != source_operation.qubits.len()
+            || metadata.parameter_arity != source_operation.parameters.len()
         {
-            return Err(
-                MatcherError::InvalidPatternMetadata {
-                    operation: index,
-                    message:
-                        "compiled operand metadata \
+            return Err(MatcherError::InvalidPatternMetadata {
+                operation: index,
+                message: "compiled operand metadata \
                          differs from source pattern",
-                },
-            );
+            });
         }
     }
 
@@ -1665,15 +1355,11 @@ fn match_operation(
         return false;
     }
 
-    if gate.qubits().len()
-        != pattern.qubits.len()
-    {
+    if gate.qubits().len() != pattern.qubits.len() {
         return false;
     }
 
-    if gate.parameters().len()
-        != pattern.parameters.len()
-    {
+    if gate.parameters().len() != pattern.parameters.len() {
         return false;
     }
 
@@ -1681,28 +1367,21 @@ fn match_operation(
     // Qubit bindings
     // -------------------------------------------------------------------------
 
-    for (
-        actual,
-        slot,
-    ) in gate
+    for (actual, slot) in gate
         .qubits()
         .iter()
         .copied()
         .zip(pattern.qubits.iter().copied())
     {
-        if let Some(existing) =
-            bindings.qubit(slot)
-        {
+        if let Some(existing) = bindings.qubit(slot) {
             if existing != actual {
                 return false;
             }
         } else {
-            bindings.qubits.push(
-                QubitBinding {
-                    slot,
-                    qubit: actual,
-                },
-            );
+            bindings.qubits.push(QubitBinding {
+                slot,
+                qubit: actual,
+            });
         }
     }
 
@@ -1710,32 +1389,21 @@ fn match_operation(
     // Parameter bindings
     // -------------------------------------------------------------------------
 
-    for (
-        actual,
-        slot,
-    ) in gate
+    for (actual, slot) in gate
         .parameters()
         .iter()
         .cloned()
         .zip(pattern.parameters.iter().copied())
     {
-        if let Some(existing) =
-            bindings.parameter(slot)
-        {
-            if !parameters_equivalent(
-                existing,
-                &actual,
-                tolerance,
-            ) {
+        if let Some(existing) = bindings.parameter(slot) {
+            if !parameters_equivalent(existing, &actual, tolerance) {
                 return false;
             }
         } else {
-            bindings.parameters.push(
-                ParameterBinding {
-                    slot,
-                    parameter: actual,
-                },
-            );
+            bindings.parameters.push(ParameterBinding {
+                slot,
+                parameter: actual,
+            });
         }
     }
 
@@ -1743,14 +1411,8 @@ fn match_operation(
     // Parameter constraints
     // -------------------------------------------------------------------------
 
-    if let Some(constraint) =
-        pattern.parameter_constraint
-    {
-        if !constraint_holds(
-            constraint,
-            bindings,
-            tolerance,
-        ) {
+    if let Some(constraint) = pattern.parameter_constraint {
+        if !constraint_holds(constraint, bindings, tolerance) {
             return false;
         }
     }
@@ -1762,20 +1424,10 @@ fn match_operation(
 // Parameter matching
 // =============================================================================
 
-fn parameters_equivalent(
-    left: &Parameter,
-    right: &Parameter,
-    tolerance: MatchTolerance,
-) -> bool {
+fn parameters_equivalent(left: &Parameter, right: &Parameter, tolerance: MatchTolerance) -> bool {
     match (left, right) {
-        (
-            Parameter::Constant(left),
-            Parameter::Constant(right),
-        ) => {
-            tolerance.equivalent(
-                *left,
-                *right,
-            )
+        (Parameter::Constant(left), Parameter::Constant(right)) => {
+            tolerance.equivalent(*left, *right)
         }
 
         // Symbolic and expression parameters are compared structurally.
@@ -1795,23 +1447,13 @@ fn constraint_holds(
     match constraint {
         ParameterConstraint::Any => true,
 
-        ParameterConstraint::Zero(slot) => {
-            bindings
-                .parameter(slot)
-                .and_then(Parameter::as_constant)
-                .map(|value| {
-                    tolerance.equivalent(
-                        value,
-                        0.0,
-                    )
-                })
-                .unwrap_or(false)
-        }
+        ParameterConstraint::Zero(slot) => bindings
+            .parameter(slot)
+            .and_then(Parameter::as_constant)
+            .map(|value| tolerance.equivalent(value, 0.0))
+            .unwrap_or(false),
 
-        ParameterConstraint::Constant {
-            slot,
-            value,
-        } => {
+        ParameterConstraint::Constant { slot, value } => {
             if !value.is_finite() {
                 return false;
             }
@@ -1819,51 +1461,22 @@ fn constraint_holds(
             bindings
                 .parameter(slot)
                 .and_then(Parameter::as_constant)
-                .map(|actual| {
-                    tolerance.equivalent(
-                        actual,
-                        value,
-                    )
-                })
+                .map(|actual| tolerance.equivalent(actual, value))
                 .unwrap_or(false)
         }
 
-        ParameterConstraint::Equal {
-            left,
-            right,
-        } => {
-            match (
-                bindings.parameter(left),
-                bindings.parameter(right),
-            ) {
-                (Some(left), Some(right)) => {
-                    parameters_equivalent(
-                        left,
-                        right,
-                        tolerance,
-                    )
-                }
+        ParameterConstraint::Equal { left, right } => {
+            match (bindings.parameter(left), bindings.parameter(right)) {
+                (Some(left), Some(right)) => parameters_equivalent(left, right, tolerance),
 
                 _ => false,
             }
         }
 
-        ParameterConstraint::NegationPair {
-            left,
-            right,
-        } => {
-            match (
-                bindings.parameter(left),
-                bindings.parameter(right),
-            ) {
-                (
-                    Some(Parameter::Constant(left)),
-                    Some(Parameter::Constant(right)),
-                ) => {
-                    tolerance.equivalent(
-                        *left + *right,
-                        0.0,
-                    )
+        ParameterConstraint::NegationPair { left, right } => {
+            match (bindings.parameter(left), bindings.parameter(right)) {
+                (Some(Parameter::Constant(left)), Some(Parameter::Constant(right))) => {
+                    tolerance.equivalent(*left + *right, 0.0)
                 }
 
                 // Do not guess symbolic negation here. A later parameter
@@ -1883,14 +1496,10 @@ fn bound_pattern_qubits(
     operation: &PatternOperation,
     bindings: &MatchBindings,
 ) -> Option<Vec<QubitId>> {
-    let mut result =
-        Vec::with_capacity(
-            operation.qubits.len(),
-        );
+    let mut result = Vec::with_capacity(operation.qubits.len());
 
     for slot in operation.qubits {
-        let qubit =
-            bindings.qubit(*slot)?;
+        let qubit = bindings.qubit(*slot)?;
 
         result.push(qubit);
     }
@@ -1898,12 +1507,8 @@ fn bound_pattern_qubits(
     Some(result)
 }
 
-fn is_semantic_boundary(
-    gate: &Gate,
-) -> bool {
-    gate.is_measurement()
-        || gate.is_barrier()
-        || gate.is_reset()
+fn is_semantic_boundary(gate: &Gate) -> bool {
+    gate.is_measurement() || gate.is_barrier() || gate.is_reset()
 }
 
 // =============================================================================
@@ -1914,66 +1519,28 @@ fn is_semantic_boundary(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{
-        Gate,
-        GateKind,
-        QubitId,
-        QuantumCircuit,
-    };
     use crate::quantum::ir::parameter::Parameter;
+    use crate::quantum::ir::{Gate, GateKind, QuantumCircuit, QubitId};
 
-    use crate::quantum::optimization::pattern::{
-        CompiledPattern,
-        PatternLimits,
-    };
+    use crate::quantum::optimization::pattern::{CompiledPattern, PatternLimits};
 
     use crate::quantum::optimization::rules::{
-        ParameterSlot,
-        PatternOperation,
-        QubitSlot,
-        RulePattern,
+        ParameterSlot, PatternOperation, QubitSlot, RulePattern,
     };
 
-    const Q0: [QubitSlot; 1] = [
-        QubitSlot::new(0),
-    ];
+    const Q0: [QubitSlot; 1] = [QubitSlot::new(0)];
 
-    const P0: [ParameterSlot; 1] = [
-        ParameterSlot::new(0),
-    ];
+    const P0: [ParameterSlot; 1] = [ParameterSlot::new(0)];
 
-    const H: PatternOperation =
-        PatternOperation::new(
-            GateKind::H,
-            &Q0,
-            &[],
-            None,
-        );
+    const H: PatternOperation = PatternOperation::new(GateKind::H, &Q0, &[], None);
 
-    const X: PatternOperation =
-        PatternOperation::new(
-            GateKind::X,
-            &Q0,
-            &[],
-            None,
-        );
+    const X: PatternOperation = PatternOperation::new(GateKind::X, &Q0, &[], None);
 
-    const RX: PatternOperation =
-        PatternOperation::new(
-            GateKind::RX,
-            &Q0,
-            &P0,
-            None,
-        );
+    const RX: PatternOperation = PatternOperation::new(GateKind::RX, &Q0, &P0, None);
 
-    const HX: [PatternOperation; 2] = [
-        H,
-        X,
-    ];
+    const HX: [PatternOperation; 2] = [H, X];
 
-    const RX_PATTERN: [PatternOperation; 1] = [
-        RX,
-    ];
+    const RX_PATTERN: [PatternOperation; 1] = [RX];
 
     fn compile_pattern(
         operations: &'static [PatternOperation],
@@ -1981,11 +1548,7 @@ mod tests {
         parameter_slots: usize,
     ) -> CompiledPattern {
         CompiledPattern::compile(
-            RulePattern::new(
-                operations,
-                qubit_slots,
-                parameter_slots,
-            ),
+            RulePattern::new(operations, qubit_slots, parameter_slots),
             PatternLimits::unlimited(),
         )
         .expect(
@@ -1994,17 +1557,10 @@ mod tests {
         )
     }
 
-    fn gate(
-        kind: GateKind,
-        qubits: &[usize],
-    ) -> Gate {
+    fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
         Gate::new(
             kind,
-            qubits
-                .iter()
-                .copied()
-                .map(QubitId::new)
-                .collect(),
+            qubits.iter().copied().map(QubitId::new).collect(),
             Vec::new(),
             None,
             None,
@@ -2012,16 +1568,11 @@ mod tests {
         .expect("test gate must be valid")
     }
 
-    fn rotation(
-        angle: f64,
-    ) -> Gate {
+    fn rotation(angle: f64) -> Gate {
         Gate::new(
             GateKind::RX,
             vec![QubitId::new(0)],
-            vec![
-                Parameter::constant(angle)
-                    .expect("finite"),
-            ],
+            vec![Parameter::constant(angle).expect("finite")],
             None,
             None,
         )
@@ -2030,373 +1581,155 @@ mod tests {
 
     #[test]
     fn exact_match_returns_span_and_bindings() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                0,
-                vec![
-                    gate(
-                        GateKind::H,
-                        &[0],
-                    ),
-                    gate(
-                        GateKind::X,
-                        &[0],
-                    ),
-                ],
-            )
-            .expect(
-                "circuit must be valid",
-            );
+        let circuit = QuantumCircuit::from_operations(
+            1,
+            0,
+            vec![gate(GateKind::H, &[0]), gate(GateKind::X, &[0])],
+        )
+        .expect("circuit must be valid");
 
-        let pattern =
-            compile_pattern(
-                &HX,
-                1,
-                0,
-            );
+        let pattern = compile_pattern(&HX, 1, 0);
 
-        let matches =
-            find_matches(
-                &circuit,
-                &pattern,
-            )
-            .expect(
-                "matching must succeed",
-            );
+        let matches = find_matches(&circuit, &pattern).expect("matching must succeed");
+
+        assert_eq!(matches.len(), 1);
+
+        assert_eq!(matches[0].span(), MatchSpan::new(0, 2));
+
+        assert_eq!(matches[0].matched_operations(), &[0, 1]);
 
         assert_eq!(
-            matches.len(),
-            1
-        );
-
-        assert_eq!(
-            matches[0].span(),
-            MatchSpan::new(0, 2)
-        );
-
-        assert_eq!(
-            matches[0]
-                .matched_operations(),
-            &[0, 1]
-        );
-
-        assert_eq!(
-            matches[0]
-                .bindings()
-                .qubit(
-                    QubitSlot::new(0)
-                ),
+            matches[0].bindings().qubit(QubitSlot::new(0)),
             Some(QubitId::new(0))
         );
     }
 
     #[test]
     fn repeated_pattern_qubit_binding_is_consistent() {
-        const CX: [QubitSlot; 2] = [
-            QubitSlot::new(0),
-            QubitSlot::new(1),
-        ];
+        const CX: [QubitSlot; 2] = [QubitSlot::new(0), QubitSlot::new(1)];
 
-        const CX_PATTERN: [PatternOperation; 1] = [
-            PatternOperation::new(
-                GateKind::CX,
-                &CX,
-                &[],
-                None,
-            ),
-        ];
+        const CX_PATTERN: [PatternOperation; 1] =
+            [PatternOperation::new(GateKind::CX, &CX, &[], None)];
 
-        let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                vec![
-                    gate(
-                        GateKind::CX,
-                        &[0, 1],
-                    ),
-                ],
-            )
-            .expect(
-                "circuit must be valid",
-            );
+        let circuit = QuantumCircuit::from_operations(2, 0, vec![gate(GateKind::CX, &[0, 1])])
+            .expect("circuit must be valid");
 
-        let pattern =
-            compile_pattern(
-                &CX_PATTERN,
-                2,
-                0,
-            );
+        let pattern = compile_pattern(&CX_PATTERN, 2, 0);
 
-        let result =
-            find_first_match(
-                &circuit,
-                &pattern,
-            )
-            .expect(
-                "matching must succeed",
-            )
-            .expect(
-                "CX must match",
-            );
+        let result = find_first_match(&circuit, &pattern)
+            .expect("matching must succeed")
+            .expect("CX must match");
 
         assert_eq!(
-            result
-                .bindings()
-                .qubit(
-                    QubitSlot::new(0)
-                ),
+            result.bindings().qubit(QubitSlot::new(0)),
             Some(QubitId::new(0))
         );
 
         assert_eq!(
-            result
-                .bindings()
-                .qubit(
-                    QubitSlot::new(1)
-                ),
+            result.bindings().qubit(QubitSlot::new(1)),
             Some(QubitId::new(1))
         );
     }
 
     #[test]
     fn parameter_binding_is_preserved() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                0,
-                vec![
-                    rotation(0.25),
-                ],
-            )
-            .expect(
-                "circuit must be valid",
-            );
+        let circuit = QuantumCircuit::from_operations(1, 0, vec![rotation(0.25)])
+            .expect("circuit must be valid");
 
-        let pattern =
-            compile_pattern(
-                &RX_PATTERN,
-                1,
-                1,
-            );
+        let pattern = compile_pattern(&RX_PATTERN, 1, 1);
 
-        let result =
-            find_first_match(
-                &circuit,
-                &pattern,
-            )
-            .expect(
-                "matching must succeed",
-            )
-            .expect(
-                "RX must match",
-            );
+        let result = find_first_match(&circuit, &pattern)
+            .expect("matching must succeed")
+            .expect("RX must match");
 
         assert_eq!(
-            result
-                .bindings()
-                .parameter(
-                    ParameterSlot::new(0)
-                ),
-            Some(
-                &Parameter::Constant(
-                    0.25
-                )
-            )
+            result.bindings().parameter(ParameterSlot::new(0)),
+            Some(&Parameter::Constant(0.25))
         );
     }
 
     #[test]
     fn measurement_is_a_boundary() {
-        let measurement =
-            Gate::new(
-                GateKind::Measure,
-                vec![
-                    QubitId::new(0),
-                ],
-                Vec::new(),
-                Some(0),
-                None,
-            )
-            .expect(
-                "measurement must be valid",
-            );
+        let measurement = Gate::new(
+            GateKind::Measure,
+            vec![QubitId::new(0)],
+            Vec::new(),
+            Some(0),
+            None,
+        )
+        .expect("measurement must be valid");
 
-        let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                1,
-                vec![
-                    gate(
-                        GateKind::H,
-                        &[0],
-                    ),
-                    measurement,
-                    gate(
-                        GateKind::X,
-                        &[0],
-                    ),
-                ],
-            )
-            .expect(
-                "circuit must be valid",
-            );
+        let circuit = QuantumCircuit::from_operations(
+            1,
+            1,
+            vec![
+                gate(GateKind::H, &[0]),
+                measurement,
+                gate(GateKind::X, &[0]),
+            ],
+        )
+        .expect("circuit must be valid");
 
-        let pattern =
-            compile_pattern(
-                &HX,
-                1,
-                0,
-            );
+        let pattern = compile_pattern(&HX, 1, 0);
 
-        let matches =
-            find_matches(
-                &circuit,
-                &pattern,
-            )
-            .expect(
-                "matching must succeed",
-            );
+        let matches = find_matches(&circuit, &pattern).expect("matching must succeed");
 
-        assert!(
-            matches.is_empty()
-        );
+        assert!(matches.is_empty());
     }
 
     #[test]
     fn disjoint_operations_can_be_crossed() {
         const HX0: [PatternOperation; 2] = [
-            PatternOperation::new(
-                GateKind::H,
-                &Q0,
-                &[],
-                None,
-            ),
-            PatternOperation::new(
-                GateKind::X,
-                &Q0,
-                &[],
-                None,
-            ),
+            PatternOperation::new(GateKind::H, &Q0, &[], None),
+            PatternOperation::new(GateKind::X, &Q0, &[], None),
         ];
 
-        let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                vec![
-                    gate(
-                        GateKind::H,
-                        &[0],
-                    ),
-                    gate(
-                        GateKind::Z,
-                        &[1],
-                    ),
-                    gate(
-                        GateKind::X,
-                        &[0],
-                    ),
-                ],
-            )
+        let circuit = QuantumCircuit::from_operations(
+            2,
+            0,
+            vec![
+                gate(GateKind::H, &[0]),
+                gate(GateKind::Z, &[1]),
+                gate(GateKind::X, &[0]),
+            ],
+        )
+        .expect("circuit must be valid");
+
+        let pattern = compile_pattern(&HX0, 1, 0);
+
+        let matcher = PatternMatcher::new();
+
+        let matches = matcher
+            .find_with_commutation_oracle(&circuit, &pattern, &DisjointQubitCommutation)
             .expect(
-                "circuit must be valid",
-            );
-
-        let pattern =
-            compile_pattern(
-                &HX0,
-                1,
-                0,
-            );
-
-        let matcher =
-            PatternMatcher::new();
-
-        let matches =
-            matcher
-                .find_with_commutation_oracle(
-                    &circuit,
-                    &pattern,
-                    &DisjointQubitCommutation,
-                )
-                .expect(
-                    "commutation matching \
+                "commutation matching \
                      must succeed",
-                );
+            );
 
-        assert_eq!(
-            matches.len(),
-            1
-        );
+        assert_eq!(matches.len(), 1);
 
-        assert_eq!(
-            matches[0]
-                .matched_operations(),
-            &[0, 2]
-        );
+        assert_eq!(matches[0].matched_operations(), &[0, 2]);
 
-        assert_eq!(
-            matches[0].span(),
-            MatchSpan::new(0, 3)
-        );
+        assert_eq!(matches[0].span(), MatchSpan::new(0, 3));
     }
 
     #[test]
     fn matcher_limits_are_enforced() {
-        const H_PATTERN: [PatternOperation; 1] = [
-            H,
-        ];
+        const H_PATTERN: [PatternOperation; 1] = [H];
 
-        let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                0,
-                vec![
-                    gate(
-                        GateKind::H,
-                        &[0],
-                    ),
-                    gate(
-                        GateKind::H,
-                        &[0],
-                    ),
-                ],
-            )
-            .expect(
-                "circuit must be valid",
-            );
+        let circuit = QuantumCircuit::from_operations(
+            1,
+            0,
+            vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[0])],
+        )
+        .expect("circuit must be valid");
 
-        let pattern =
-            compile_pattern(
-                &H_PATTERN,
-                1,
-                0,
-            );
+        let pattern = compile_pattern(&H_PATTERN, 1, 0);
 
-        let options =
-            MatcherOptions::new()
-                .with_limits(
-                    MatcherLimits::new(
-                        1,
-                        0,
-                        0,
-                        0,
-                    ),
-                );
+        let options = MatcherOptions::new().with_limits(MatcherLimits::new(1, 0, 0, 0));
 
-        let result =
-            PatternMatcher::with_options(
-                options,
-            )
-            .find_exact(
-                &circuit,
-                &pattern,
-            );
+        let result = PatternMatcher::with_options(options).find_exact(&circuit, &pattern);
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 }

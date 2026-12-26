@@ -338,20 +338,9 @@ pub mod span;
 // -----------------------------------------------------------------------------
 
 pub use location::SourceLocation;
-pub use source_id::{
-    SourceId as SourceUnitId,
-    SourceIdConversionError,
-};
-pub use source_origin::{
-    SourceOrigin,
-    SourceOriginKind,
-};
-pub use span::{
-    SourceId,
-    SourceOffset,
-    Span,
-    SpanError,
-};
+pub use source_id::{SourceId as SourceUnitId, SourceIdConversionError};
+pub use source_origin::{SourceOrigin, SourceOriginKind};
+pub use span::{SourceId, SourceOffset, Span, SpanError};
 
 // -----------------------------------------------------------------------------
 // Stable semantic aliases

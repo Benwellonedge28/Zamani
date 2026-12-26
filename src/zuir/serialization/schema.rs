@@ -178,9 +178,7 @@ impl SchemaVersion {
 
     /// Returns whether both versions are identical.
     pub const fn is_exact(self, other: Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Conservative compatibility check.
@@ -555,10 +553,7 @@ impl SchemaDescriptor {
     }
 
     /// Validates this descriptor against an explicit operational budget.
-    pub fn validate_with_limits(
-        &self,
-        limits: &SchemaValidationLimits,
-    ) -> Result<(), SchemaError> {
+    pub fn validate_with_limits(&self, limits: &SchemaValidationLimits) -> Result<(), SchemaError> {
         validate_identifier(self.id.as_str(), IdentifierKind::Schema)?;
 
         if self.fields.len() > limits.max_fields {
@@ -596,8 +591,7 @@ impl SchemaDescriptor {
                 previous = Some(field.id);
             }
 
-            if field.cardinality == FieldCardinality::Repeated
-                && field.wire_kind == WireKind::Unit
+            if field.cardinality == FieldCardinality::Repeated && field.wire_kind == WireKind::Unit
             {
                 return Err(SchemaError::InvalidFieldContract {
                     field: field.id,
@@ -619,10 +613,7 @@ impl SchemaDescriptor {
     ///
     /// This does not compare field-level contracts; callers must validate
     /// fields and any required semantic compatibility separately.
-    pub fn check_version(
-        &self,
-        writer: SchemaVersion,
-    ) -> Result<(), SchemaError> {
+    pub fn check_version(&self, writer: SchemaVersion) -> Result<(), SchemaError> {
         let compatible = match self.compatibility {
             CompatibilityPolicy::Exact => self.version.is_exact(writer),
             CompatibilityPolicy::BackwardCompatible => self.version.supports(writer),
@@ -734,19 +725,22 @@ impl fmt::Display for SchemaError {
                 write!(f, "duplicate field name {name:?}")
             }
             Self::NonCanonicalFieldOrder { previous, current } => {
-                write!(
-                    f,
-                    "noncanonical field order: {current} follows {previous}"
-                )
+                write!(f, "noncanonical field order: {current} follows {previous}")
             }
             Self::InvalidFieldContract { field, reason } => {
                 write!(f, "invalid contract for field {field}: {reason}")
             }
             Self::FieldBudgetExceeded { actual, limit } => {
-                write!(f, "schema has {actual} fields; validation budget is {limit}")
+                write!(
+                    f,
+                    "schema has {actual} fields; validation budget is {limit}"
+                )
             }
             Self::IncompatibleVersion { reader, writer } => {
-                write!(f, "reader schema {reader} cannot consume writer schema {writer}")
+                write!(
+                    f,
+                    "reader schema {reader} cannot consume writer schema {writer}"
+                )
             }
             Self::NegotiationRequired { reader, writer } => {
                 write!(
@@ -830,10 +824,7 @@ impl SchemaManifest {
 
 /// Returns whether the reader can consider the writer version under the
 /// conservative same-major, no-future-version rule.
-pub const fn is_schema_version_compatible(
-    reader: SchemaVersion,
-    writer: SchemaVersion,
-) -> bool {
+pub const fn is_schema_version_compatible(reader: SchemaVersion, writer: SchemaVersion) -> bool {
     reader.supports(writer)
 }
 
@@ -1046,9 +1037,14 @@ mod tests {
         let schema = sample_schema();
         let id = FieldId::new(2).expect("nonzero ID");
 
-        assert_eq!(schema.field(id).map(|field| field.name.as_str()), Some("payload"));
         assert_eq!(
-            schema.field_by_name("format_version").map(|field| field.id.value()),
+            schema.field(id).map(|field| field.name.as_str()),
+            Some("payload")
+        );
+        assert_eq!(
+            schema
+                .field_by_name("format_version")
+                .map(|field| field.id.value()),
             Some(1)
         );
     }
@@ -1067,17 +1063,15 @@ mod tests {
 
     #[test]
     fn repeated_unit_field_is_rejected() {
-        let fields = vec![
-            FieldDescriptor::new(
-                FieldId::new(1).expect("nonzero ID"),
-                "empty_values",
-                WireKind::Unit,
-                FieldCardinality::Repeated,
-                true,
-                false,
-            )
-            .expect("field descriptor is structurally constructible"),
-        ];
+        let fields = vec![FieldDescriptor::new(
+            FieldId::new(1).expect("nonzero ID"),
+            "empty_values",
+            WireKind::Unit,
+            FieldCardinality::Repeated,
+            true,
+            false,
+        )
+        .expect("field descriptor is structurally constructible")];
 
         let schema = SchemaDescriptor::new(
             SchemaId::new("zamani.test.unit").expect("valid ID"),

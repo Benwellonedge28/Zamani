@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -147,31 +146,19 @@ use std::sync::Arc;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::zur::config::{
-    RuntimeConfig,
-    ServiceKey,
-};
+use crate::zur::config::{RuntimeConfig, ServiceKey};
 
 use crate::zur::contracts::service::RegisteredService;
 
 use crate::zur::core::context::RuntimeContext;
 
-use crate::zur::core::lifecycle::{
-    RuntimeLifecycle,
-    RuntimeState,
-};
+use crate::zur::core::lifecycle::{RuntimeLifecycle, RuntimeState};
 
-use crate::zur::core::service_manager::{
-    ManagedRuntimeService,
-    ServiceManager,
-};
+use crate::zur::core::service_manager::{ManagedRuntimeService, ServiceManager};
 
 use crate::zur::core::service_registry::ServiceRegistry;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::ids::RuntimeInstanceId;
 
@@ -198,11 +185,7 @@ fn builder_error(
     operation: &'static str,
 ) -> ZurError {
     ZurError::with_code(kind, code, message)
-        .unwrap_or_else(|_| {
-            ZurError::invalid_data(
-                "unable to construct a ZUR builder error",
-            )
-        })
+        .unwrap_or_else(|_| ZurError::invalid_data("unable to construct a ZUR builder error"))
         .with_component(COMPONENT)
         .with_operation(operation)
 }
@@ -224,10 +207,7 @@ struct PendingService {
 }
 
 impl PendingService {
-    fn new(
-        registered: RegisteredService,
-        implementation: Arc<dyn ManagedRuntimeService>,
-    ) -> Self {
+    fn new(registered: RegisteredService, implementation: Arc<dyn ManagedRuntimeService>) -> Self {
         Self {
             registered,
             implementation,
@@ -319,10 +299,7 @@ impl RuntimeBuilder {
     /// - Reserve resources.
     /// - Start execution.
     #[must_use]
-    pub fn new(
-        runtime_id: RuntimeInstanceId,
-        registry: Arc<ServiceRegistry>,
-    ) -> Self {
+    pub fn new(runtime_id: RuntimeInstanceId, registry: Arc<ServiceRegistry>) -> Self {
         Self {
             runtime_id,
             registry,
@@ -350,10 +327,7 @@ impl RuntimeBuilder {
     ///
     /// Configuration does not establish physical resource availability.
     #[must_use]
-    pub fn with_configuration(
-        mut self,
-        configuration: RuntimeConfig,
-    ) -> Self {
+    pub fn with_configuration(mut self, configuration: RuntimeConfig) -> Self {
         self.configuration = configuration;
         self
     }
@@ -373,10 +347,7 @@ impl RuntimeBuilder {
     ///
     /// The policy is validated during build.
     #[must_use]
-    pub fn with_policy(
-        mut self,
-        policy: RuntimePolicy,
-    ) -> Self {
+    pub fn with_policy(mut self, policy: RuntimePolicy) -> Self {
         self.policy = policy;
         self
     }
@@ -395,10 +366,7 @@ impl RuntimeBuilder {
     ///
     /// The builder does not discover or select platform providers.
     #[must_use]
-    pub fn with_operation_context(
-        mut self,
-        operation_context: OperationContext,
-    ) -> Self {
+    pub fn with_operation_context(mut self, operation_context: OperationContext) -> Self {
         self.operation_context = operation_context;
         self
     }
@@ -435,17 +403,13 @@ impl RuntimeBuilder {
             builder_error(
                 crate::zur::error::ErrorKind::ResourceUnavailable,
                 "zur.builder.service_capacity",
-                format!(
-                    "unable to reserve storage for service implementation: {error}"
-                ),
+                format!("unable to reserve storage for service implementation: {error}"),
                 "with_service",
             )
         })?;
 
-        self.services.push(PendingService::new(
-            registered,
-            implementation,
-        ));
+        self.services
+            .push(PendingService::new(registered, implementation));
 
         Ok(self)
     }
@@ -486,14 +450,12 @@ impl RuntimeBuilder {
 
         // Build the immutable context and inject the exact registry
         // instance used by the service manager.
-        let context = RuntimeContext::builder(
-            self.runtime_id.clone(),
-        )
-        .with_configuration(self.configuration.clone())
-        .with_policy(self.policy.clone())
-        .with_operation_context(self.operation_context)
-        .with_service_registry(Arc::clone(&self.registry))
-        .build()?;
+        let context = RuntimeContext::builder(self.runtime_id.clone())
+            .with_configuration(self.configuration.clone())
+            .with_policy(self.policy.clone())
+            .with_operation_context(self.operation_context)
+            .with_service_registry(Arc::clone(&self.registry))
+            .build()?;
 
         // The manager shares the same authoritative registry and
         // immutable configuration as the runtime context.
@@ -507,22 +469,14 @@ impl RuntimeBuilder {
         // If any registration fails, the partially constructed manager
         // is dropped and no service has been initialized.
         for service in self.services {
-            service_manager.register_implementation(
-                service.registered,
-                service.implementation,
-            )?;
+            service_manager.register_implementation(service.registered, service.implementation)?;
         }
 
         // Admit the same validated configuration and policy into
         // the authoritative runtime lifecycle.
-        let mut lifecycle = RuntimeLifecycle::new(
-            self.runtime_id,
-        );
+        let mut lifecycle = RuntimeLifecycle::new(self.runtime_id);
 
-        lifecycle.configure(
-            context.configuration(),
-            context.runtime_policy(),
-        )?;
+        lifecycle.configure(context.configuration(), context.runtime_policy())?;
 
         Ok(RuntimeInstance {
             context,
@@ -747,11 +701,7 @@ impl RuntimeInstance {
         }
 
         self.service_manager
-            .activate(
-                identity,
-                version,
-                self.context.operation_context(),
-            )
+            .activate(identity, version, self.context.operation_context())
             .await
     }
 
@@ -777,21 +727,14 @@ impl RuntimeInstance {
     /// transition fails.
     ///
     /// A failed shutdown is not reported as successful cleanup.
-    pub async fn shutdown(
-        &mut self,
-        cleanup_context: &OperationContext,
-    ) -> ZurResult<()> {
+    pub async fn shutdown(&mut self, cleanup_context: &OperationContext) -> ZurResult<()> {
         if self.lifecycle.state() == RuntimeState::Stopped {
             return Ok(());
         }
 
         self.lifecycle.begin_shutdown()?;
 
-        if let Err(error) = self
-            .service_manager
-            .shutdown(cleanup_context)
-            .await
-        {
+        if let Err(error) = self.service_manager.shutdown(cleanup_context).await {
             self.lifecycle.mark_failed()?;
 
             return Err(error.with_component(COMPONENT));
@@ -802,10 +745,7 @@ impl RuntimeInstance {
 }
 
 impl fmt::Debug for RuntimeBuilder {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("RuntimeBuilder")
             .field("runtime_id", &self.runtime_id)
@@ -817,18 +757,12 @@ impl fmt::Debug for RuntimeBuilder {
 }
 
 impl fmt::Debug for RuntimeInstance {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("RuntimeInstance")
             .field("runtime_id", self.context.runtime_id())
             .field("state", &self.lifecycle.state())
-            .field(
-                "service_registry",
-                &"injected",
-            )
+            .field("service_registry", &"injected")
             .finish_non_exhaustive()
     }
 }
@@ -845,8 +779,7 @@ mod tests {
 
     fn runtime_id() -> RuntimeInstanceId {
         RuntimeInstanceId::new(
-            IdNamespace::new("zamani.runtime.instance")
-                .expect("valid runtime identity namespace"),
+            IdNamespace::new("zamani.runtime.instance").expect("valid runtime identity namespace"),
             vec![1],
         )
         .expect("valid runtime identity")
@@ -854,21 +787,16 @@ mod tests {
 
     fn service_registry() -> Arc<ServiceRegistry> {
         Arc::new(
-            ServiceRegistry::with_namespace(
-                "zamani.runtime.service.instance",
-            )
-            .expect("valid service identity namespace"),
+            ServiceRegistry::with_namespace("zamani.runtime.service.instance")
+                .expect("valid service identity namespace"),
         )
     }
 
     #[test]
     fn builder_constructs_a_configured_runtime() {
-        let runtime = RuntimeBuilder::new(
-            runtime_id(),
-            service_registry(),
-        )
-        .build()
-        .expect("default runtime composition should succeed");
+        let runtime = RuntimeBuilder::new(runtime_id(), service_registry())
+            .build()
+            .expect("default runtime composition should succeed");
 
         assert_eq!(runtime.state(), RuntimeState::Configured);
         assert!(!runtime.is_ready());
@@ -878,12 +806,9 @@ mod tests {
     fn builder_preserves_runtime_identity() {
         let identity = runtime_id();
 
-        let runtime = RuntimeBuilder::new(
-            identity.clone(),
-            service_registry(),
-        )
-        .build()
-        .expect("runtime composition should succeed");
+        let runtime = RuntimeBuilder::new(identity.clone(), service_registry())
+            .build()
+            .expect("runtime composition should succeed");
 
         assert_eq!(runtime.identity(), &identity);
     }
@@ -892,51 +817,38 @@ mod tests {
     fn context_receives_the_same_service_registry() {
         let registry = service_registry();
 
-        let runtime = RuntimeBuilder::new(
-            runtime_id(),
-            Arc::clone(&registry),
-        )
-        .build()
-        .expect("runtime composition should succeed");
+        let runtime = RuntimeBuilder::new(runtime_id(), Arc::clone(&registry))
+            .build()
+            .expect("runtime composition should succeed");
 
         let context_registry = runtime
             .context()
             .service_registry::<ServiceRegistry>()
             .expect("context should contain the injected registry");
 
-        assert!(Arc::ptr_eq(
-            &registry,
-            &context_registry,
-        ));
+        assert!(Arc::ptr_eq(&registry, &context_registry,));
 
-        assert!(Arc::ptr_eq(
-            &registry,
-            runtime.service_registry(),
-        ));
+        assert!(Arc::ptr_eq(&registry, runtime.service_registry(),));
     }
 
     #[test]
     fn default_configuration_does_not_enable_jit() {
-        let runtime = RuntimeBuilder::new(
-            runtime_id(),
-            service_registry(),
-        )
-        .build()
-        .expect("runtime composition should succeed");
+        let runtime = RuntimeBuilder::new(runtime_id(), service_registry())
+            .build()
+            .expect("runtime composition should succeed");
 
-        assert!(
-            !runtime.context().effective_policy().jit_policy().is_allowed()
-        );
+        assert!(!runtime
+            .context()
+            .effective_policy()
+            .jit_policy()
+            .is_allowed());
     }
 
     #[test]
     fn runtime_is_not_ready_before_initialization() {
-        let runtime = RuntimeBuilder::new(
-            runtime_id(),
-            service_registry(),
-        )
-        .build()
-        .expect("runtime composition should succeed");
+        let runtime = RuntimeBuilder::new(runtime_id(), service_registry())
+            .build()
+            .expect("runtime composition should succeed");
 
         assert_eq!(runtime.state(), RuntimeState::Configured);
         assert!(!runtime.is_ready());

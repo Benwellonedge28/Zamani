@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -309,9 +308,7 @@ impl From<ReferenceTypeDescriptor> for TypeKind {
 /// inline type using the same rules it applies to all other nested types.
 /// The wrapper is internal only and does not become part of the returned
 /// descriptor or its identity.
-pub fn validate_type_reference(
-    reference: &TypeRef,
-) -> Result<(), ReferenceTypeError> {
+pub fn validate_type_reference(reference: &TypeRef) -> Result<(), ReferenceTypeError> {
     let wrapped = TypeKind::Newtype {
         underlying: reference.clone(),
     };
@@ -322,9 +319,7 @@ pub fn validate_type_reference(
 /// Validates a canonical semantic `TypeKind::Reference`.
 ///
 /// Other TypeKind variants are rejected rather than silently accepted.
-pub fn validate_semantic_reference_type(
-    kind: &TypeKind,
-) -> Result<(), ReferenceTypeError> {
+pub fn validate_semantic_reference_type(kind: &TypeKind) -> Result<(), ReferenceTypeError> {
     if !matches!(kind, TypeKind::Reference { .. }) {
         return Err(ReferenceTypeError::NotSemanticReference);
     }
@@ -333,10 +328,8 @@ pub fn validate_semantic_reference_type(
 }
 
 fn validate_canonical_type(kind: &TypeKind) -> Result<(), ReferenceTypeError> {
-    let validation_name =
-        QualifiedName::parse("zcir::ReferenceValidationProbe").map_err(
-            |error| ReferenceTypeError::InvalidValidationName(error.to_string()),
-        )?;
+    let validation_name = QualifiedName::parse("zcir::ReferenceValidationProbe")
+        .map_err(|error| ReferenceTypeError::InvalidValidationName(error.to_string()))?;
 
     TypeDef::new(validation_name, kind.clone())
         .map(|_| ())
@@ -396,8 +389,8 @@ mod tests {
     #[test]
     fn preserves_named_type_reference() {
         let reference = named("core::Integer");
-        let descriptor = TypeReferenceDescriptor::new(reference.clone())
-            .expect("valid named type reference");
+        let descriptor =
+            TypeReferenceDescriptor::new(reference.clone()).expect("valid named type reference");
 
         assert!(descriptor.is_named());
         assert!(!descriptor.is_inline());
@@ -409,8 +402,8 @@ mod tests {
     #[test]
     fn preserves_inline_type_reference() {
         let inline = TypeRef::Inline(Box::new(TypeKind::Boolean));
-        let descriptor = TypeReferenceDescriptor::new(inline.clone())
-            .expect("valid inline type reference");
+        let descriptor =
+            TypeReferenceDescriptor::new(inline.clone()).expect("valid inline type reference");
 
         assert!(!descriptor.is_named());
         assert!(descriptor.is_inline());
@@ -422,9 +415,8 @@ mod tests {
     fn accepts_named_reference_without_resolving_it() {
         // The type registry owns name resolution. Local validation must not
         // require a declaration to exist in this module.
-        let descriptor =
-            TypeReferenceDescriptor::new(named("future_module::FutureType"))
-                .expect("valid qualified name should remain representable");
+        let descriptor = TypeReferenceDescriptor::new(named("future_module::FutureType"))
+            .expect("valid qualified name should remain representable");
 
         assert_eq!(
             descriptor.named_target(),
@@ -472,8 +464,8 @@ mod tests {
 
     #[test]
     fn semantic_reference_target_is_validated() {
-        let descriptor = ReferenceTypeDescriptor::new(name("memory::Region"))
-            .expect("valid target name");
+        let descriptor =
+            ReferenceTypeDescriptor::new(name("memory::Region")).expect("valid target name");
 
         assert!(descriptor.validate().is_ok());
     }
@@ -481,8 +473,8 @@ mod tests {
     #[test]
     fn conversion_traits_preserve_named_reference() {
         let original = named("module::Value");
-        let descriptor = TypeReferenceDescriptor::try_from(&original)
-            .expect("reference conversion");
+        let descriptor =
+            TypeReferenceDescriptor::try_from(&original).expect("reference conversion");
 
         let reconstructed: TypeRef = descriptor.into();
 
@@ -495,8 +487,8 @@ mod tests {
             target: name("module::Value"),
         };
 
-        let descriptor = ReferenceTypeDescriptor::try_from(&original)
-            .expect("semantic reference conversion");
+        let descriptor =
+            ReferenceTypeDescriptor::try_from(&original).expect("semantic reference conversion");
 
         let reconstructed: TypeKind = descriptor.into();
 
@@ -505,17 +497,15 @@ mod tests {
 
     #[test]
     fn validation_is_repeatable() {
-        let descriptor = TypeReferenceDescriptor::new(TypeRef::Inline(
-            Box::new(TypeKind::Tuple {
-                elements: vec![
-                    named("core::Boolean"),
-                    TypeRef::Inline(Box::new(TypeKind::Integer {
-                        signedness: crate::zuir::types::IntegerSignedness::Signless,
-                        width: crate::zuir::types::IntegerWidth::Unbounded,
-                    })),
-                ],
-            }),
-        ))
+        let descriptor = TypeReferenceDescriptor::new(TypeRef::Inline(Box::new(TypeKind::Tuple {
+            elements: vec![
+                named("core::Boolean"),
+                TypeRef::Inline(Box::new(TypeKind::Integer {
+                    signedness: crate::zuir::types::IntegerSignedness::Signless,
+                    width: crate::zuir::types::IntegerWidth::Unbounded,
+                })),
+            ],
+        })))
         .expect("valid nested inline type");
 
         assert_eq!(descriptor.validate(), descriptor.validate());

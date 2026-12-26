@@ -219,16 +219,10 @@ pub type TensorResult<T> = Result<T, TensorError>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TensorError {
     /// A tensor rank exceeds the configured maximum.
-    RankTooLarge {
-        rank: usize,
-        maximum: usize,
-    },
+    RankTooLarge { rank: usize, maximum: usize },
 
     /// A shape and value buffer disagree.
-    ElementCountMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    ElementCountMismatch { expected: usize, actual: usize },
 
     /// Shape multiplication overflowed.
     ShapeOverflow,
@@ -237,10 +231,7 @@ pub enum TensorError {
     StrideOverflow,
 
     /// An axis is outside the tensor rank.
-    AxisOutOfBounds {
-        axis: usize,
-        rank: usize,
-    },
+    AxisOutOfBounds { axis: usize, rank: usize },
 
     /// A tensor coordinate is outside its dimension.
     CoordinateOutOfBounds {
@@ -250,16 +241,10 @@ pub enum TensorError {
     },
 
     /// The coordinate rank does not equal tensor rank.
-    RankMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    RankMismatch { expected: usize, actual: usize },
 
     /// Two tensors have incompatible shapes.
-    ShapeMismatch {
-        left: Vec<usize>,
-        right: Vec<usize>,
-    },
+    ShapeMismatch { left: Vec<usize>, right: Vec<usize> },
 
     /// Two tensors cannot be contracted using the requested axes.
     ContractionMismatch {
@@ -276,15 +261,10 @@ pub enum TensorError {
     InvalidPermutation,
 
     /// A permutation contains a duplicate axis.
-    DuplicateAxis {
-        axis: usize,
-    },
+    DuplicateAxis { axis: usize },
 
     /// A requested reshape has a different element count.
-    ReshapeElementCountMismatch {
-        current: usize,
-        requested: usize,
-    },
+    ReshapeElementCountMismatch { current: usize, requested: usize },
 
     /// A slice range is invalid.
     InvalidSlice {
@@ -331,10 +311,7 @@ pub enum TensorError {
     DescriptorMismatch,
 
     /// A tensor requires more elements than the configured policy permits.
-    ResourceLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    ResourceLimitExceeded { requested: usize, maximum: usize },
 }
 
 impl fmt::Display for TensorError {
@@ -351,17 +328,19 @@ impl fmt::Display for TensorError {
             ),
 
             Self::ShapeOverflow => {
-                write!(formatter, "tensor shape element-count calculation overflowed")
+                write!(
+                    formatter,
+                    "tensor shape element-count calculation overflowed"
+                )
             }
 
             Self::StrideOverflow => {
                 write!(formatter, "tensor stride calculation overflowed")
             }
 
-            Self::AxisOutOfBounds { axis, rank } => write!(
-                formatter,
-                "tensor axis {axis} is outside rank {rank}"
-            ),
+            Self::AxisOutOfBounds { axis, rank } => {
+                write!(formatter, "tensor axis {axis} is outside rank {rank}")
+            }
 
             Self::CoordinateOutOfBounds {
                 axis,
@@ -402,7 +381,10 @@ impl fmt::Display for TensorError {
             }
 
             Self::DuplicateAxis { axis } => {
-                write!(formatter, "tensor permutation contains duplicate axis {axis}")
+                write!(
+                    formatter,
+                    "tensor permutation contains duplicate axis {axis}"
+                )
             }
 
             Self::ReshapeElementCountMismatch { current, requested } => write!(
@@ -465,7 +447,10 @@ impl fmt::Display for TensorError {
             }
 
             Self::DescriptorMismatch => {
-                write!(formatter, "tensor descriptor does not match tensor metadata")
+                write!(
+                    formatter,
+                    "tensor descriptor does not match tensor metadata"
+                )
             }
 
             Self::ResourceLimitExceeded { requested, maximum } => write!(
@@ -893,11 +878,7 @@ impl<'a, T> TensorView<'a, T> {
 
     /// Reads an element.
     pub fn get(&self, coordinates: &[usize]) -> TensorResult<&'a T> {
-        let offset = coordinate_offset(
-            self.shape,
-            self.strides,
-            coordinates,
-        )?;
+        let offset = coordinate_offset(self.shape, self.strides, coordinates)?;
 
         self.data
             .get(self.base_offset + offset)
@@ -949,11 +930,7 @@ impl<'a, T> TensorViewMut<'a, T> {
 
     /// Reads an element.
     pub fn get(&self, coordinates: &[usize]) -> TensorResult<&T> {
-        let offset = coordinate_offset(
-            &self.shape,
-            &self.strides,
-            coordinates,
-        )?;
+        let offset = coordinate_offset(&self.shape, &self.strides, coordinates)?;
 
         self.data
             .get(self.base_offset + offset)
@@ -962,11 +939,7 @@ impl<'a, T> TensorViewMut<'a, T> {
 
     /// Returns a mutable element.
     pub fn get_mut(&mut self, coordinates: &[usize]) -> TensorResult<&mut T> {
-        let offset = coordinate_offset(
-            &self.shape,
-            &self.strides,
-            coordinates,
-        )?;
+        let offset = coordinate_offset(&self.shape, &self.strides, coordinates)?;
 
         self.data
             .get_mut(self.base_offset + offset)
@@ -1003,10 +976,7 @@ impl<T: fmt::Debug> fmt::Debug for Tensor<T> {
 
 impl<T> Tensor<T> {
     /// Creates a tensor from an explicit shape and storage.
-    pub fn from_vec(
-        shape: TensorShape,
-        data: Vec<T>,
-    ) -> TensorResult<Self> {
+    pub fn from_vec(shape: TensorShape, data: Vec<T>) -> TensorResult<Self> {
         let expected = shape.element_count()?;
 
         if expected != data.len() {
@@ -1033,10 +1003,7 @@ impl<T> Tensor<T> {
     }
 
     /// Creates a tensor from a shape and generator.
-    pub fn from_fn<F>(
-        shape: TensorShape,
-        mut function: F,
-    ) -> TensorResult<Self>
+    pub fn from_fn<F>(shape: TensorShape, mut function: F) -> TensorResult<Self>
     where
         F: FnMut(&[usize]) -> T,
     {
@@ -1065,10 +1032,7 @@ impl<T> Tensor<T> {
 
         for _ in 0..element_count {
             data.push(function(&coordinates));
-            increment_coordinates(
-                &mut coordinates,
-                shape.dimensions(),
-            );
+            increment_coordinates(&mut coordinates, shape.dimensions());
         }
 
         Self::from_vec(shape, data)
@@ -1116,10 +1080,7 @@ impl<T> Tensor<T> {
     ///
     /// `T` does not expose a universal compile-time byte size, so the caller
     /// supplies the element size.
-    pub fn descriptor(
-        &self,
-        element_size: usize,
-    ) -> TensorResult<TensorDescriptor> {
+    pub fn descriptor(&self, element_size: usize) -> TensorResult<TensorDescriptor> {
         TensorDescriptor::new(
             self.shape.clone(),
             TensorStorageLocation::Host,
@@ -1164,21 +1125,14 @@ impl<T> Tensor<T> {
 
     /// Returns an element by coordinates.
     pub fn get(&self, coordinates: &[usize]) -> TensorResult<&T> {
-        let offset =
-            coordinate_offset(&self.shape, &self.strides, coordinates)?;
+        let offset = coordinate_offset(&self.shape, &self.strides, coordinates)?;
 
-        self.data
-            .get(offset)
-            .ok_or(TensorError::StrideOutOfBounds)
+        self.data.get(offset).ok_or(TensorError::StrideOutOfBounds)
     }
 
     /// Returns a mutable element by coordinates.
-    pub fn get_mut(
-        &mut self,
-        coordinates: &[usize],
-    ) -> TensorResult<&mut T> {
-        let offset =
-            coordinate_offset(&self.shape, &self.strides, coordinates)?;
+    pub fn get_mut(&mut self, coordinates: &[usize]) -> TensorResult<&mut T> {
+        let offset = coordinate_offset(&self.shape, &self.strides, coordinates)?;
 
         self.data
             .get_mut(offset)
@@ -1197,10 +1151,7 @@ impl<T> Tensor<T> {
     }
 
     /// Returns a mutable element by linear offset.
-    pub fn get_linear_mut(
-        &mut self,
-        offset: usize,
-    ) -> TensorResult<&mut T> {
+    pub fn get_linear_mut(&mut self, offset: usize) -> TensorResult<&mut T> {
         self.data
             .get_mut(offset)
             .ok_or(TensorError::CoordinateOutOfBounds {
@@ -1214,9 +1165,7 @@ impl<T> Tensor<T> {
     pub fn scalar(value: T) -> Self {
         Self {
             shape: TensorShape::scalar(),
-            strides: TensorStrides {
-                values: Vec::new(),
-            },
+            strides: TensorStrides { values: Vec::new() },
             data: vec![value],
         }
     }
@@ -1227,23 +1176,14 @@ impl<T> Tensor<T> {
 
         Self {
             shape: TensorShape::vector(length),
-            strides: TensorStrides {
-                values: vec![1],
-            },
+            strides: TensorStrides { values: vec![1] },
             data: values,
         }
     }
 
     /// Creates a matrix tensor.
-    pub fn matrix(
-        rows: usize,
-        columns: usize,
-        values: Vec<T>,
-    ) -> TensorResult<Self> {
-        Self::from_vec(
-            TensorShape::matrix(rows, columns),
-            values,
-        )
+    pub fn matrix(rows: usize, columns: usize, values: Vec<T>) -> TensorResult<Self> {
+        Self::from_vec(TensorShape::matrix(rows, columns), values)
     }
 
     /// Fills every element with a cloned value.
@@ -1263,11 +1203,12 @@ impl<T> Tensor<T> {
     {
         let mut data = Vec::new();
 
-        data.try_reserve_exact(self.data.len())
-            .map_err(|_| TensorError::ResourceLimitExceeded {
+        data.try_reserve_exact(self.data.len()).map_err(|_| {
+            TensorError::ResourceLimitExceeded {
                 requested: self.data.len(),
                 maximum: DEFAULT_MAX_TENSOR_ELEMENTS,
-            })?;
+            }
+        })?;
 
         for value in &self.data {
             data.push(function(value));
@@ -1281,18 +1222,12 @@ impl<T> Tensor<T> {
     /// The returned tensor owns the same values conceptually but the operation
     /// itself currently constructs a new tensor metadata object while moving
     /// the existing `Vec`.
-    pub fn reshape(
-        mut self,
-        new_shape: TensorShape,
-    ) -> TensorResult<Self> {
+    pub fn reshape(mut self, new_shape: TensorShape) -> TensorResult<Self> {
         let current = self.data.len();
         let requested = new_shape.element_count()?;
 
         if current != requested {
-            return Err(TensorError::ReshapeElementCountMismatch {
-                current,
-                requested,
-            });
+            return Err(TensorError::ReshapeElementCountMismatch { current, requested });
         }
 
         self.strides = TensorStrides::contiguous(&new_shape)?;
@@ -1302,10 +1237,7 @@ impl<T> Tensor<T> {
     }
 
     /// Returns a reshaped clone while retaining the original tensor.
-    pub fn reshaped(
-        &self,
-        new_shape: TensorShape,
-    ) -> TensorResult<Self>
+    pub fn reshaped(&self, new_shape: TensorShape) -> TensorResult<Self>
     where
         T: Clone,
     {
@@ -1317,10 +1249,7 @@ impl<T> Tensor<T> {
     /// This operation returns a physically materialized tensor in the requested
     /// order. It deliberately does not expose a fake contiguous layout over
     /// non-contiguous storage.
-    pub fn permute(
-        &self,
-        permutation: &[usize],
-    ) -> TensorResult<Self>
+    pub fn permute(&self, permutation: &[usize]) -> TensorResult<Self>
     where
         T: Clone,
     {
@@ -1362,12 +1291,7 @@ impl<T> Tensor<T> {
     /// Extracts an owned slice along one axis.
     ///
     /// `start..end` is half-open.
-    pub fn slice(
-        &self,
-        axis: usize,
-        start: usize,
-        end: usize,
-    ) -> TensorResult<Self>
+    pub fn slice(&self, axis: usize, start: usize, end: usize) -> TensorResult<Self>
     where
         T: Clone,
     {
@@ -1402,11 +1326,7 @@ impl<T> Tensor<T> {
     /// Returns a tensor with one dimension inserted.
     ///
     /// The new axis is populated by repeating the original tensor values.
-    pub fn broadcast_axis(
-        &self,
-        axis: usize,
-        dimension: usize,
-    ) -> TensorResult<Self>
+    pub fn broadcast_axis(&self, axis: usize, dimension: usize) -> TensorResult<Self>
     where
         T: Clone,
     {
@@ -1432,17 +1352,12 @@ impl<T> Tensor<T> {
     }
 
     /// Computes an outer/tensor product.
-    pub fn outer<U>(
-        &self,
-        rhs: &Tensor<U>,
-    ) -> TensorResult<Tensor<(T, U)>>
+    pub fn outer<U>(&self, rhs: &Tensor<U>) -> TensorResult<Tensor<(T, U)>>
     where
         T: Clone,
         U: Clone,
     {
-        let mut dimensions = Vec::with_capacity(
-            self.rank() + rhs.rank(),
-        );
+        let mut dimensions = Vec::with_capacity(self.rank() + rhs.rank());
 
         dimensions.extend_from_slice(self.shape.dimensions());
         dimensions.extend_from_slice(rhs.shape.dimensions());
@@ -1467,16 +1382,11 @@ impl<T> Tensor<T> {
     }
 
     /// Computes the tensor product using multiplication.
-    pub fn tensor_product(
-        &self,
-        rhs: &Tensor<T>,
-    ) -> TensorResult<Self>
+    pub fn tensor_product(&self, rhs: &Tensor<T>) -> TensorResult<Self>
     where
         T: Clone + Mul<Output = T>,
     {
-        let mut dimensions = Vec::with_capacity(
-            self.rank() + rhs.rank(),
-        );
+        let mut dimensions = Vec::with_capacity(self.rank() + rhs.rank());
 
         dimensions.extend_from_slice(self.shape.dimensions());
         dimensions.extend_from_slice(rhs.shape.dimensions());
@@ -1504,10 +1414,7 @@ impl<T> Tensor<T> {
     ///
     /// `self` and `rhs` must both be rank-2 tensors and the inner dimensions
     /// must agree.
-    pub fn matmul(
-        &self,
-        rhs: &Tensor<T>,
-    ) -> TensorResult<Self>
+    pub fn matmul(&self, rhs: &Tensor<T>) -> TensorResult<Self>
     where
         T: Clone + Default + Add<Output = T> + Mul<Output = T>,
     {
@@ -1563,12 +1470,7 @@ impl<T> Tensor<T> {
     /// -------------------
     /// result[a,b,d,e]
     /// ```
-    pub fn contract(
-        &self,
-        rhs: &Tensor<T>,
-        self_axis: usize,
-        rhs_axis: usize,
-    ) -> TensorResult<Self>
+    pub fn contract(&self, rhs: &Tensor<T>, self_axis: usize, rhs_axis: usize) -> TensorResult<Self>
     where
         T: Clone + Default + Add<Output = T> + Mul<Output = T>,
     {
@@ -1604,20 +1506,14 @@ impl<T> Tensor<T> {
             let left_result_rank = self.rank() - 1;
 
             let left_coordinates =
-                insert_contracted_coordinate(
-                    coordinates,
-                    self.rank(),
-                    self_axis,
-                    0,
-                );
+                insert_contracted_coordinate(coordinates, self.rank(), self_axis, 0);
 
-            let right_coordinates =
-                insert_contracted_coordinate(
-                    &coordinates[left_result_rank..],
-                    rhs.rank(),
-                    rhs_axis,
-                    0,
-                );
+            let right_coordinates = insert_contracted_coordinate(
+                &coordinates[left_result_rank..],
+                rhs.rank(),
+                rhs_axis,
+                0,
+            );
 
             let mut result = T::default();
 
@@ -1664,10 +1560,7 @@ impl<T> Tensor<T> {
     }
 
     /// Computes an elementwise addition.
-    pub fn add_tensor(
-        &self,
-        rhs: &Tensor<T>,
-    ) -> TensorResult<Self>
+    pub fn add_tensor(&self, rhs: &Tensor<T>) -> TensorResult<Self>
     where
         T: Clone + Add<Output = T>,
     {
@@ -1684,10 +1577,7 @@ impl<T> Tensor<T> {
     }
 
     /// Computes an elementwise subtraction.
-    pub fn sub_tensor(
-        &self,
-        rhs: &Tensor<T>,
-    ) -> TensorResult<Self>
+    pub fn sub_tensor(&self, rhs: &Tensor<T>) -> TensorResult<Self>
     where
         T: Clone + Sub<Output = T>,
     {
@@ -1704,10 +1594,7 @@ impl<T> Tensor<T> {
     }
 
     /// Computes an elementwise multiplication.
-    pub fn mul_tensor(
-        &self,
-        rhs: &Tensor<T>,
-    ) -> TensorResult<Self>
+    pub fn mul_tensor(&self, rhs: &Tensor<T>) -> TensorResult<Self>
     where
         T: Clone + Mul<Output = T>,
     {
@@ -1724,10 +1611,7 @@ impl<T> Tensor<T> {
     }
 
     /// Computes an elementwise division.
-    pub fn div_tensor(
-        &self,
-        rhs: &Tensor<T>,
-    ) -> TensorResult<Self>
+    pub fn div_tensor(&self, rhs: &Tensor<T>) -> TensorResult<Self>
     where
         T: Clone + Div<Output = T> + PartialEq + Default,
     {
@@ -1752,10 +1636,7 @@ impl<T> Tensor<T> {
     }
 
     /// Requires two tensors to have identical shapes.
-    pub fn require_same_shape(
-        &self,
-        rhs: &Tensor<T>,
-    ) -> TensorResult<()> {
+    pub fn require_same_shape(&self, rhs: &Tensor<T>) -> TensorResult<()> {
         if self.shape != rhs.shape {
             return Err(TensorError::ShapeMismatch {
                 left: self.shape.dimensions().to_vec(),
@@ -1780,10 +1661,7 @@ where
     /// For complex quantum amplitudes, callers that require the Hermitian
     /// inner product must provide a conjugating scalar operation at the
     /// appropriate quantum/numerical layer.
-    pub fn algebraic_inner_product(
-        &self,
-        rhs: &Tensor<T>,
-    ) -> TensorResult<T> {
+    pub fn algebraic_inner_product(&self, rhs: &Tensor<T>) -> TensorResult<T> {
         self.require_same_shape(rhs)?;
 
         if self.data.is_empty() {
@@ -1792,9 +1670,7 @@ where
 
         let mut result = T::default();
 
-        for (left, right) in
-            self.data.iter().zip(rhs.data.iter())
-        {
+        for (left, right) in self.data.iter().zip(rhs.data.iter()) {
             result = result + left.clone() * right.clone();
         }
 
@@ -1894,10 +1770,7 @@ fn coordinate_offset(
     Ok(offset)
 }
 
-fn validate_permutation(
-    permutation: &[usize],
-    rank: usize,
-) -> TensorResult<()> {
+fn validate_permutation(permutation: &[usize], rank: usize) -> TensorResult<()> {
     if permutation.len() != rank {
         return Err(TensorError::InvalidPermutation);
     }
@@ -1906,10 +1779,7 @@ fn validate_permutation(
 
     for &axis in permutation {
         if axis >= rank {
-            return Err(TensorError::AxisOutOfBounds {
-                axis,
-                rank,
-            });
+            return Err(TensorError::AxisOutOfBounds { axis, rank });
         }
 
         if seen[axis] {
@@ -1922,10 +1792,7 @@ fn validate_permutation(
     Ok(())
 }
 
-fn increment_coordinates(
-    coordinates: &mut [usize],
-    dimensions: &[usize],
-) {
+fn increment_coordinates(coordinates: &mut [usize], dimensions: &[usize]) {
     if coordinates.is_empty() {
         return;
     }
@@ -1981,8 +1848,7 @@ mod tests {
 
     #[test]
     fn vector_shape_is_contiguous() {
-        let tensor =
-            Tensor::vector(vec![1u32, 2, 3, 4]);
+        let tensor = Tensor::vector(vec![1u32, 2, 3, 4]);
 
         assert_eq!(tensor.shape().dimensions(), &[4]);
         assert_eq!(tensor.strides().values(), &[1]);
@@ -1991,9 +1857,7 @@ mod tests {
 
     #[test]
     fn matrix_indexing_is_correct() {
-        let tensor =
-            Tensor::matrix(2, 3, vec![1u32, 2, 3, 4, 5, 6])
-                .unwrap();
+        let tensor = Tensor::matrix(2, 3, vec![1u32, 2, 3, 4, 5, 6]).unwrap();
 
         assert_eq!(*tensor.get(&[0, 0]).unwrap(), 1);
         assert_eq!(*tensor.get(&[0, 2]).unwrap(), 3);
@@ -2003,9 +1867,7 @@ mod tests {
 
     #[test]
     fn invalid_coordinates_are_rejected() {
-        let tensor =
-            Tensor::matrix(2, 2, vec![1u32, 2, 3, 4])
-                .unwrap();
+        let tensor = Tensor::matrix(2, 2, vec![1u32, 2, 3, 4]).unwrap();
 
         assert!(matches!(
             tensor.get(&[2, 0]),
@@ -2015,12 +1877,9 @@ mod tests {
 
     #[test]
     fn reshape_preserves_element_count() {
-        let tensor =
-            Tensor::vector(vec![1u32, 2, 3, 4]);
+        let tensor = Tensor::vector(vec![1u32, 2, 3, 4]);
 
-        let reshaped = tensor
-            .reshape(TensorShape::matrix(2, 2))
-            .unwrap();
+        let reshaped = tensor.reshape(TensorShape::matrix(2, 2)).unwrap();
 
         assert_eq!(reshaped.shape().dimensions(), &[2, 2]);
         assert_eq!(reshaped.as_slice(), &[1, 2, 3, 4]);
@@ -2028,11 +1887,9 @@ mod tests {
 
     #[test]
     fn invalid_reshape_is_rejected() {
-        let tensor =
-            Tensor::vector(vec![1u32, 2, 3, 4]);
+        let tensor = Tensor::vector(vec![1u32, 2, 3, 4]);
 
-        let result =
-            tensor.reshape(TensorShape::matrix(3, 2));
+        let result = tensor.reshape(TensorShape::matrix(3, 2));
 
         assert!(matches!(
             result,
@@ -2042,16 +1899,11 @@ mod tests {
 
     #[test]
     fn transpose_is_correct() {
-        let tensor =
-            Tensor::matrix(2, 3, vec![1u32, 2, 3, 4, 5, 6])
-                .unwrap();
+        let tensor = Tensor::matrix(2, 3, vec![1u32, 2, 3, 4, 5, 6]).unwrap();
 
         let transposed = tensor.transpose().unwrap();
 
-        assert_eq!(
-            transposed.as_slice(),
-            &[1, 4, 2, 5, 3, 6]
-        );
+        assert_eq!(transposed.as_slice(), &[1, 4, 2, 5, 3, 6]);
 
         assert_eq!(transposed.shape().dimensions(), &[3, 2]);
     }
@@ -2066,99 +1918,46 @@ mod tests {
 
         let permuted = tensor.permute(&[2, 0, 1]).unwrap();
 
-        assert_eq!(
-            permuted.shape().dimensions(),
-            &[4, 2, 3]
-        );
+        assert_eq!(permuted.shape().dimensions(), &[4, 2, 3]);
 
-        assert_eq!(
-            *permuted.get(&[0, 0, 0]).unwrap(),
-            0
-        );
+        assert_eq!(*permuted.get(&[0, 0, 0]).unwrap(), 0);
 
-        assert_eq!(
-            *permuted.get(&[1, 0, 0]).unwrap(),
-            12
-        );
+        assert_eq!(*permuted.get(&[1, 0, 0]).unwrap(), 12);
     }
 
     #[test]
     fn slicing_is_correct() {
-        let tensor =
-            Tensor::matrix(3, 3, vec![
-                0u32, 1, 2,
-                3, 4, 5,
-                6, 7, 8,
-            ])
-            .unwrap();
+        let tensor = Tensor::matrix(3, 3, vec![0u32, 1, 2, 3, 4, 5, 6, 7, 8]).unwrap();
 
         let slice = tensor.slice(0, 1, 3).unwrap();
 
-        assert_eq!(
-            slice.shape().dimensions(),
-            &[2, 3]
-        );
+        assert_eq!(slice.shape().dimensions(), &[2, 3]);
 
-        assert_eq!(
-            slice.as_slice(),
-            &[3, 4, 5, 6, 7, 8]
-        );
+        assert_eq!(slice.as_slice(), &[3, 4, 5, 6, 7, 8]);
     }
 
     #[test]
     fn matrix_multiplication_is_correct() {
-        let left =
-            Tensor::matrix(2, 3, vec![
-                1i32, 2, 3,
-                4, 5, 6,
-            ])
-            .unwrap();
+        let left = Tensor::matrix(2, 3, vec![1i32, 2, 3, 4, 5, 6]).unwrap();
 
-        let right =
-            Tensor::matrix(3, 2, vec![
-                7i32, 8,
-                9, 10,
-                11, 12,
-            ])
-            .unwrap();
+        let right = Tensor::matrix(3, 2, vec![7i32, 8, 9, 10, 11, 12]).unwrap();
 
         let result = left.matmul(&right).unwrap();
 
-        assert_eq!(
-            result.as_slice(),
-            &[58, 64, 139, 154]
-        );
+        assert_eq!(result.as_slice(), &[58, 64, 139, 154]);
     }
 
     #[test]
     fn contraction_is_correct() {
-        let left =
-            Tensor::matrix(2, 3, vec![
-                1i32, 2, 3,
-                4, 5, 6,
-            ])
-            .unwrap();
+        let left = Tensor::matrix(2, 3, vec![1i32, 2, 3, 4, 5, 6]).unwrap();
 
-        let right =
-            Tensor::matrix(3, 2, vec![
-                7i32, 8,
-                9, 10,
-                11, 12,
-            ])
-            .unwrap();
+        let right = Tensor::matrix(3, 2, vec![7i32, 8, 9, 10, 11, 12]).unwrap();
 
-        let result =
-            left.contract(&right, 1, 0).unwrap();
+        let result = left.contract(&right, 1, 0).unwrap();
 
-        assert_eq!(
-            result.shape().dimensions(),
-            &[2, 2]
-        );
+        assert_eq!(result.shape().dimensions(), &[2, 2]);
 
-        assert_eq!(
-            result.as_slice(),
-            &[58, 64, 139, 154]
-        );
+        assert_eq!(result.as_slice(), &[58, 64, 139, 154]);
     }
 
     #[test]
@@ -2166,18 +1965,11 @@ mod tests {
         let left = Tensor::vector(vec![1i32, 2]);
         let right = Tensor::vector(vec![3i32, 4]);
 
-        let result =
-            left.tensor_product(&right).unwrap();
+        let result = left.tensor_product(&right).unwrap();
 
-        assert_eq!(
-            result.shape().dimensions(),
-            &[2, 2]
-        );
+        assert_eq!(result.shape().dimensions(), &[2, 2]);
 
-        assert_eq!(
-            result.as_slice(),
-            &[3, 4, 6, 8]
-        );
+        assert_eq!(result.as_slice(), &[3, 4, 6, 8]);
     }
 
     #[test]
@@ -2185,18 +1977,11 @@ mod tests {
         let left = Tensor::vector(vec![1i32, 2]);
         let right = Tensor::vector(vec![3i32, 4]);
 
-        let result =
-            left.outer(&right).unwrap();
+        let result = left.outer(&right).unwrap();
 
-        assert_eq!(
-            result.shape().dimensions(),
-            &[2, 2]
-        );
+        assert_eq!(result.shape().dimensions(), &[2, 2]);
 
-        assert_eq!(
-            *result.get(&[1, 0]).unwrap(),
-            (2, 3)
-        );
+        assert_eq!(*result.get(&[1, 0]).unwrap(), (2, 3));
     }
 
     #[test]
@@ -2209,16 +1994,9 @@ mod tests {
     #[test]
     fn empty_sum_is_rejected() {
         let tensor =
-            Tensor::from_vec(
-                TensorShape::new(vec![0, 4]).unwrap(),
-                Vec::<i32>::new(),
-            )
-            .unwrap();
+            Tensor::from_vec(TensorShape::new(vec![0, 4]).unwrap(), Vec::<i32>::new()).unwrap();
 
-        assert!(matches!(
-            tensor.sum(),
-            Err(TensorError::UndefinedReduction)
-        ));
+        assert!(matches!(tensor.sum(), Err(TensorError::UndefinedReduction)));
     }
 
     #[test]
@@ -2226,54 +2004,29 @@ mod tests {
         let left = Tensor::vector(vec![1i32, 2, 3]);
         let right = Tensor::vector(vec![4i32, 5, 6]);
 
-        assert_eq!(
-            left.add_tensor(&right)
-                .unwrap()
-                .as_slice(),
-            &[5, 7, 9]
-        );
+        assert_eq!(left.add_tensor(&right).unwrap().as_slice(), &[5, 7, 9]);
 
-        assert_eq!(
-            left.sub_tensor(&right)
-                .unwrap()
-                .as_slice(),
-            &[-3, -3, -3]
-        );
+        assert_eq!(left.sub_tensor(&right).unwrap().as_slice(), &[-3, -3, -3]);
 
-        assert_eq!(
-            left.mul_tensor(&right)
-                .unwrap()
-                .as_slice(),
-            &[4, 10, 18]
-        );
+        assert_eq!(left.mul_tensor(&right).unwrap().as_slice(), &[4, 10, 18]);
     }
 
     #[test]
     fn descriptor_is_provider_neutral() {
-        let tensor =
-            Tensor::vector(vec![1u64, 2, 3, 4]);
+        let tensor = Tensor::vector(vec![1u64, 2, 3, 4]);
 
-        let descriptor =
-            tensor.descriptor(core::mem::size_of::<u64>())
-                .unwrap();
+        let descriptor = tensor.descriptor(core::mem::size_of::<u64>()).unwrap();
 
-        assert_eq!(
-            descriptor.location(),
-            TensorStorageLocation::Host
-        );
+        assert_eq!(descriptor.location(), TensorStorageLocation::Host);
 
-        assert_eq!(
-            descriptor.device(),
-            TensorDeviceKind::Cpu
-        );
+        assert_eq!(descriptor.device(), TensorDeviceKind::Cpu);
 
         assert_eq!(descriptor.byte_size().unwrap(), 32);
     }
 
     #[test]
     fn mutable_view_can_modify_tensor() {
-        let mut tensor =
-            Tensor::vector(vec![1u32, 2, 3]);
+        let mut tensor = Tensor::vector(vec![1u32, 2, 3]);
 
         {
             let mut view = tensor.view_mut();

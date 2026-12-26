@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -409,10 +408,7 @@ impl From<ContractModelError> for InvariantError {
 /// kinds are not silently reclassified as invariants.
 #[must_use]
 pub fn is_invariant_kind(kind: &ContractKind) -> bool {
-    matches!(
-        kind,
-        ContractKind::Invariant | ContractKind::LoopInvariant
-    )
+    matches!(kind, ContractKind::Invariant | ContractKind::LoopInvariant)
 }
 
 /// Count invariant clauses without allocating obligation identities.
@@ -559,19 +555,12 @@ mod tests {
         ids
     }
 
-    fn clause(
-        source_node: NodeId,
-        expression_node: NodeId,
-        kind: ContractKind,
-    ) -> ContractClause {
+    fn clause(source_node: NodeId, expression_node: NodeId, kind: ContractKind) -> ContractClause {
         ContractClause::new(
             source_node,
             Span::default(),
             kind,
-            super::super::model::ContractExpression::new(
-                expression_node,
-                Span::default(),
-            ),
+            super::super::model::ContractExpression::new(expression_node, Span::default()),
             None,
         )
     }
@@ -608,8 +597,8 @@ mod tests {
         let contract = sample_contract();
         let mut allocator = ObligationIdAllocator::new();
 
-        let result = collect_all_invariants(&contract, &mut allocator)
-            .expect("collection succeeds");
+        let result =
+            collect_all_invariants(&contract, &mut allocator).expect("collection succeeds");
 
         assert!(result.is_complete());
         assert_eq!(result.len(), 2);
@@ -630,8 +619,8 @@ mod tests {
         let contract = sample_contract();
         let mut allocator = ObligationIdAllocator::new();
 
-        let result = collect_all_invariants(&contract, &mut allocator)
-            .expect("collection succeeds");
+        let result =
+            collect_all_invariants(&contract, &mut allocator).expect("collection succeeds");
 
         for report in result.reports() {
             assert_eq!(
@@ -639,10 +628,7 @@ mod tests {
                 &super::super::model::VerificationOutcome::Pending
             );
             assert!(!report.is_proven());
-            assert_eq!(
-                report.obligation().origin(),
-                ObligationOrigin::Invariant
-            );
+            assert_eq!(report.obligation().origin(), ObligationOrigin::Invariant);
         }
     }
 
@@ -691,7 +677,10 @@ mod tests {
 
         // No obligation ID was needed because nothing was collected.
         assert_eq!(
-            allocator.allocate().expect("first ID remains available").get(),
+            allocator
+                .allocate()
+                .expect("first ID remains available")
+                .get(),
             1
         );
     }
@@ -703,23 +692,22 @@ mod tests {
         let contract = Contract::new(
             ids[0],
             Span::default(),
-            vec![clause(
-                ids[1],
-                ids[2],
-                ContractKind::Precondition,
-            )],
+            vec![clause(ids[1], ids[2], ContractKind::Precondition)],
         )
         .expect("valid contract");
 
         let mut allocator = ObligationIdAllocator::new();
-        let result = collect_all_invariants(&contract, &mut allocator)
-            .expect("empty selection succeeds");
+        let result =
+            collect_all_invariants(&contract, &mut allocator).expect("empty selection succeeds");
 
         assert!(result.is_complete());
         assert!(result.is_empty());
 
         assert_eq!(
-            allocator.allocate().expect("first ID remains available").get(),
+            allocator
+                .allocate()
+                .expect("first ID remains available")
+                .get(),
             1
         );
     }

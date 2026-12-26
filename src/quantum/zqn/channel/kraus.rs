@@ -767,13 +767,12 @@ impl KrausResourceLimits {
 
     fn check_operators(&self, count: usize) -> KrausResult<()> {
         if let Some(limit) = self.max_operators {
-            let requested = u64::try_from(count).map_err(|_| {
-                KrausError::ResourceLimitExceeded {
+            let requested =
+                u64::try_from(count).map_err(|_| KrausError::ResourceLimitExceeded {
                     resource: "operators",
                     requested: u64::MAX as u128,
                     limit: u64::MAX.min(limit) as u128,
-                }
-            })?;
+                })?;
 
             if requested > limit {
                 return Err(KrausError::ResourceLimitExceeded {
@@ -855,10 +854,7 @@ impl KrausTolerance {
             ));
         }
 
-        Ok(Self {
-            absolute,
-            relative,
-        })
+        Ok(Self { absolute, relative })
     }
 }
 
@@ -890,11 +886,7 @@ struct DenseMatrix {
 }
 
 impl DenseMatrix {
-    fn new(
-        rows: usize,
-        columns: usize,
-        data: Vec<Complex64>,
-    ) -> KrausResult<Self> {
+    fn new(rows: usize, columns: usize, data: Vec<Complex64>) -> KrausResult<Self> {
         if rows == 0 {
             return Err(KrausError::ZeroDimension { name: "row" });
         }
@@ -994,13 +986,13 @@ impl DenseMatrix {
             });
         }
 
-        let result_elements = self
-            .rows
-            .checked_mul(rhs.columns)
-            .ok_or(KrausError::DimensionOverflow {
-                left: self.rows,
-                right: rhs.columns,
-            })?;
+        let result_elements =
+            self.rows
+                .checked_mul(rhs.columns)
+                .ok_or(KrausError::DimensionOverflow {
+                    left: self.rows,
+                    right: rhs.columns,
+                })?;
 
         let mut result = Self {
             rows: self.rows,
@@ -1197,22 +1189,14 @@ impl KrausOperator {
         elements: Vec<Complex64>,
     ) -> KrausResult<Self> {
         if input_dimension == 0 {
-            return Err(KrausError::ZeroDimension {
-                name: "input",
-            });
+            return Err(KrausError::ZeroDimension { name: "input" });
         }
 
         if output_dimension == 0 {
-            return Err(KrausError::ZeroDimension {
-                name: "output",
-            });
+            return Err(KrausError::ZeroDimension { name: "output" });
         }
 
-        let matrix = DenseMatrix::new(
-            output_dimension,
-            input_dimension,
-            elements,
-        )?;
+        let matrix = DenseMatrix::new(output_dimension, input_dimension, elements)?;
 
         Ok(Self {
             input_dimension,
@@ -1236,16 +1220,14 @@ impl KrausOperator {
     }
 
     /// Constructs a zero operator.
-    pub fn zero(
-        input_dimension: usize,
-        output_dimension: usize,
-    ) -> KrausResult<Self> {
-        let count = input_dimension
-            .checked_mul(output_dimension)
-            .ok_or(KrausError::DimensionOverflow {
-                left: input_dimension,
-                right: output_dimension,
-            })?;
+    pub fn zero(input_dimension: usize, output_dimension: usize) -> KrausResult<Self> {
+        let count =
+            input_dimension
+                .checked_mul(output_dimension)
+                .ok_or(KrausError::DimensionOverflow {
+                    left: input_dimension,
+                    right: output_dimension,
+                })?;
 
         Self::new(
             input_dimension,
@@ -1268,10 +1250,7 @@ impl KrausOperator {
     }
 
     /// Constructs a scalar multiple of the identity operator.
-    pub fn scaled_identity(
-        dimension: usize,
-        scalar: Complex64,
-    ) -> KrausResult<Self> {
+    pub fn scaled_identity(dimension: usize, scalar: Complex64) -> KrausResult<Self> {
         if !scalar.is_finite() {
             return Err(KrausError::NonFiniteElement { index: 0 });
         }
@@ -1379,12 +1358,13 @@ impl KrausOperator {
                 second: rhs.output_dimension,
             })?;
 
-        let element_count = input_dimension
-            .checked_mul(output_dimension)
-            .ok_or(KrausError::DimensionOverflow {
-                left: input_dimension,
-                right: output_dimension,
-            })?;
+        let element_count =
+            input_dimension
+                .checked_mul(output_dimension)
+                .ok_or(KrausError::DimensionOverflow {
+                    left: input_dimension,
+                    right: output_dimension,
+                })?;
 
         let mut data = vec![Complex64::zero(); element_count];
 
@@ -1412,10 +1392,7 @@ impl KrausOperator {
     }
 
     /// Applies this operator to a dense state vector.
-    pub fn apply_to_state_vector(
-        &self,
-        state: &[Complex64],
-    ) -> KrausResult<Vec<Complex64>> {
+    pub fn apply_to_state_vector(&self, state: &[Complex64]) -> KrausResult<Vec<Complex64>> {
         if state.len() != self.input_dimension {
             return Err(KrausError::StateVectorDimensionMismatch {
                 expected: self.input_dimension,
@@ -1607,9 +1584,7 @@ impl KrausChannel {
     /// Creates a channel from a non-empty Kraus operator set.
     ///
     /// All operators must have the same input and output dimensions.
-    pub fn new(
-        operators: Vec<KrausOperator>,
-    ) -> KrausResult<Self> {
+    pub fn new(operators: Vec<KrausOperator>) -> KrausResult<Self> {
         Self::with_limits(
             operators,
             KrausResources::empty(),
@@ -1622,11 +1597,7 @@ impl KrausChannel {
         operators: Vec<KrausOperator>,
         resources: KrausResources,
     ) -> KrausResult<Self> {
-        Self::with_limits(
-            operators,
-            resources,
-            KrausResourceLimits::unrestricted(),
-        )
+        Self::with_limits(operators, resources, KrausResourceLimits::unrestricted())
     }
 
     /// Creates a channel under explicit resource policy.
@@ -1646,15 +1617,11 @@ impl KrausChannel {
         let output_dimension = operators[0].output_dimension();
 
         if input_dimension == 0 {
-            return Err(KrausError::ZeroDimension {
-                name: "input",
-            });
+            return Err(KrausError::ZeroDimension { name: "input" });
         }
 
         if output_dimension == 0 {
-            return Err(KrausError::ZeroDimension {
-                name: "output",
-            });
+            return Err(KrausError::ZeroDimension { name: "output" });
         }
 
         let mut total_elements = 0_u128;
@@ -1701,14 +1668,8 @@ impl KrausChannel {
     ///
     /// This is useful for constructing probabilistic branches and
     /// trace-nonincreasing operations.
-    pub fn scaled_identity(
-        dimension: usize,
-        scalar: Complex64,
-    ) -> KrausResult<Self> {
-        Self::new(vec![KrausOperator::scaled_identity(
-            dimension,
-            scalar,
-        )?])
+    pub fn scaled_identity(dimension: usize, scalar: Complex64) -> KrausResult<Self> {
+        Self::new(vec![KrausOperator::scaled_identity(dimension, scalar)?])
     }
 
     /// Returns the input Hilbert-space dimension.
@@ -1770,10 +1731,7 @@ impl KrausChannel {
     ///
     /// For a trace-preserving channel this equals the identity.
     pub fn completeness_operator(&self) -> KrausResult<Vec<Complex64>> {
-        let mut result = DenseMatrix::zeros(
-            self.input_dimension,
-            self.input_dimension,
-        )?;
+        let mut result = DenseMatrix::zeros(self.input_dimension, self.input_dimension)?;
 
         for operator in &self.operators {
             let product = operator
@@ -1792,10 +1750,7 @@ impl KrausChannel {
     /// ```text
     /// Σ K†K = I
     /// ```
-    pub fn validate_trace_preserving(
-        &self,
-        tolerance: KrausTolerance,
-    ) -> KrausResult<()> {
+    pub fn validate_trace_preserving(&self, tolerance: KrausTolerance) -> KrausResult<()> {
         if !tolerance.absolute.is_finite()
             || !tolerance.relative.is_finite()
             || tolerance.absolute < 0.0
@@ -1806,10 +1761,7 @@ impl KrausChannel {
             ));
         }
 
-        let mut completeness = DenseMatrix::zeros(
-            self.input_dimension,
-            self.input_dimension,
-        )?;
+        let mut completeness = DenseMatrix::zeros(self.input_dimension, self.input_dimension)?;
 
         for operator in &self.operators {
             let product = operator
@@ -1858,14 +1810,8 @@ impl KrausChannel {
     ///
     /// A future numerical backend can implement a stronger PSD check without
     /// changing the Kraus representation itself.
-    pub fn validate_trace_non_increasing(
-        &self,
-        tolerance: KrausTolerance,
-    ) -> KrausResult<()> {
-        let mut completeness = DenseMatrix::zeros(
-            self.input_dimension,
-            self.input_dimension,
-        )?;
+    pub fn validate_trace_non_increasing(&self, tolerance: KrausTolerance) -> KrausResult<()> {
+        let mut completeness = DenseMatrix::zeros(self.input_dimension, self.input_dimension)?;
 
         for operator in &self.operators {
             let product = operator
@@ -1887,8 +1833,7 @@ impl KrausChannel {
             }
         }
 
-        let violation =
-            residual.max_positive_semidefinite_upper_bound_violation()?;
+        let violation = residual.max_positive_semidefinite_upper_bound_violation()?;
 
         let allowed = tolerance.absolute.max(tolerance.relative);
 
@@ -1905,10 +1850,7 @@ impl KrausChannel {
 
     /// Returns whether the conservative trace-nonincreasing validation passes.
     #[must_use]
-    pub fn is_trace_non_increasing(
-        &self,
-        tolerance: KrausTolerance,
-    ) -> bool {
+    pub fn is_trace_non_increasing(&self, tolerance: KrausTolerance) -> bool {
         self.validate_trace_non_increasing(tolerance).is_ok()
     }
 
@@ -1959,10 +1901,7 @@ impl KrausChannel {
             }
         }
 
-        Self::with_resources(
-            operators,
-            KrausResources::new(resources)?,
-        )
+        Self::with_resources(operators, KrausResources::new(resources)?)
     }
 
     /// Returns the tensor-product channel.
@@ -1991,10 +1930,7 @@ impl KrausChannel {
             }
         }
 
-        Self::with_resources(
-            operators,
-            KrausResources::new(resources)?,
-        )
+        Self::with_resources(operators, KrausResources::new(resources)?)
     }
 
     /// Applies the channel to a density matrix represented as a row-major
@@ -2038,17 +1974,12 @@ impl KrausChannel {
             density_matrix.to_vec(),
         )?;
 
-        let mut output = DenseMatrix::zeros(
-            self.output_dimension,
-            self.output_dimension,
-        )?;
+        let mut output = DenseMatrix::zeros(self.output_dimension, self.output_dimension)?;
 
         for operator in &self.operators {
             let left = operator.matrix.multiply(&input)?;
 
-            let contribution = left.multiply(
-                &operator.matrix.conjugate_transpose(),
-            )?;
+            let contribution = left.multiply(&operator.matrix.conjugate_transpose())?;
 
             output.add_assign(&contribution)?;
         }
@@ -2068,10 +1999,7 @@ impl KrausChannel {
     ///
     /// For a trace-preserving channel and a normalized input state, the sum of
     /// all branch probabilities is one within numerical tolerance.
-    pub fn apply_to_state_vector(
-        &self,
-        state: &[Complex64],
-    ) -> KrausResult<Vec<KrausBranch>> {
+    pub fn apply_to_state_vector(&self, state: &[Complex64]) -> KrausResult<Vec<KrausBranch>> {
         if state.len() != self.input_dimension {
             return Err(KrausError::StateVectorDimensionMismatch {
                 expected: self.input_dimension,
@@ -2097,18 +2025,14 @@ impl KrausChannel {
             }
 
             if !probability.is_finite() {
-                return Err(KrausError::InvalidBranchProbability {
-                    probability,
-                });
+                return Err(KrausError::InvalidBranchProbability { probability });
             }
 
             // Small negative values are not expected mathematically and must
             // never be silently accepted. Numerical accumulation should only
             // produce non-negative values.
             if probability < 0.0 {
-                return Err(KrausError::InvalidBranchProbability {
-                    probability,
-                });
+                return Err(KrausError::InvalidBranchProbability { probability });
             }
 
             branches.push(KrausBranch {
@@ -2123,10 +2047,7 @@ impl KrausChannel {
 
     /// Returns the sum of the probabilities of all Kraus branches for a pure
     /// state.
-    pub fn branch_probability_sum(
-        &self,
-        state: &[Complex64],
-    ) -> KrausResult<f64> {
+    pub fn branch_probability_sum(&self, state: &[Complex64]) -> KrausResult<f64> {
         let branches = self.apply_to_state_vector(state)?;
 
         let mut total = 0.0_f64;
@@ -2136,9 +2057,7 @@ impl KrausChannel {
         }
 
         if !total.is_finite() {
-            return Err(KrausError::InvalidBranchProbability {
-                probability: total,
-            });
+            return Err(KrausError::InvalidBranchProbability { probability: total });
         }
 
         Ok(total)
@@ -2146,8 +2065,7 @@ impl KrausChannel {
 
     /// Serializes the channel to JSON using the repository's Serde contract.
     pub fn to_json(&self) -> KrausResult<String> {
-        serde_json::to_string(self)
-            .map_err(|error| KrausError::Serialization(error.to_string()))
+        serde_json::to_string(self).map_err(|error| KrausError::Serialization(error.to_string()))
     }
 
     /// Deserializes a channel from JSON and validates the reconstructed
@@ -2232,16 +2150,11 @@ pub fn qubit_count_for_dimension(dimension: usize) -> Option<usize> {
 // =============================================================================
 
 /// Constructs a one-branch identity channel on the supplied logical qubits.
-pub fn identity_for_qubits(
-    qubits: &[QubitId],
-) -> KrausResult<KrausChannel> {
+pub fn identity_for_qubits(qubits: &[QubitId]) -> KrausResult<KrausChannel> {
     let resources = KrausResources::new(qubits.iter().copied())?;
     let dimension = dimension_for_qubits(qubits)?;
 
-    KrausChannel::with_resources(
-        vec![KrausOperator::identity(dimension)?],
-        resources,
-    )
+    KrausChannel::with_resources(vec![KrausOperator::identity(dimension)?], resources)
 }
 
 /// Constructs a channel from arbitrary operators and associates it with the
@@ -2262,11 +2175,7 @@ pub fn channel_for_qubits(
 // Internal utilities
 // =============================================================================
 
-fn approximately_equal(
-    left: f64,
-    right: f64,
-    tolerance: KrausTolerance,
-) -> bool {
+fn approximately_equal(left: f64, right: f64, tolerance: KrausTolerance) -> bool {
     if !left.is_finite() || !right.is_finite() {
         return false;
     }
@@ -2313,9 +2222,9 @@ mod tests {
     fn identity_channel_is_trace_preserving() {
         let channel = KrausChannel::identity(2).unwrap();
 
-        assert!(channel.validate_trace_preserving(
-            KrausTolerance::default()
-        ).is_ok());
+        assert!(channel
+            .validate_trace_preserving(KrausTolerance::default())
+            .is_ok());
     }
 
     #[test]
@@ -2348,12 +2257,7 @@ mod tests {
     fn identity_channel_preserves_density_matrix() {
         let channel = KrausChannel::identity(2).unwrap();
 
-        let density = vec![
-            c(0.36, 0.0),
-            c(0.48, 0.0),
-            c(0.48, 0.0),
-            c(0.64, 0.0),
-        ];
+        let density = vec![c(0.36, 0.0), c(0.48, 0.0), c(0.48, 0.0), c(0.64, 0.0)];
 
         let result = channel.apply_to_density_matrix(&density).unwrap();
 
@@ -2366,13 +2270,13 @@ mod tests {
 
         let channel = KrausChannel::scaled_identity(2, scalar).unwrap();
 
-        assert!(channel.validate_trace_non_increasing(
-            KrausTolerance::default()
-        ).is_ok());
+        assert!(channel
+            .validate_trace_non_increasing(KrausTolerance::default())
+            .is_ok());
 
-        assert!(channel.validate_trace_preserving(
-            KrausTolerance::default()
-        ).is_err());
+        assert!(channel
+            .validate_trace_preserving(KrausTolerance::default())
+            .is_err());
     }
 
     #[test]
@@ -2380,30 +2284,22 @@ mod tests {
         let zero = KrausOperator::new(
             2,
             2,
-            vec![
-                c(1.0, 0.0),
-                c(0.0, 0.0),
-                c(0.0, 0.0),
-                c(0.0, 0.0),
-            ],
-        ).unwrap();
+            vec![c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(0.0, 0.0)],
+        )
+        .unwrap();
 
         let one = KrausOperator::new(
             2,
             2,
-            vec![
-                c(0.0, 0.0),
-                c(0.0, 0.0),
-                c(0.0, 0.0),
-                c(1.0, 0.0),
-            ],
-        ).unwrap();
+            vec![c(0.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0)],
+        )
+        .unwrap();
 
         let channel = KrausChannel::new(vec![zero, one]).unwrap();
 
-        assert!(channel.validate_trace_preserving(
-            KrausTolerance::default()
-        ).is_ok());
+        assert!(channel
+            .validate_trace_preserving(KrausTolerance::default())
+            .is_ok());
     }
 
     #[test]
@@ -2411,24 +2307,16 @@ mod tests {
         let x = KrausOperator::new(
             2,
             2,
-            vec![
-                c(0.0, 0.0),
-                c(1.0, 0.0),
-                c(1.0, 0.0),
-                c(0.0, 0.0),
-            ],
-        ).unwrap();
+            vec![c(0.0, 0.0), c(1.0, 0.0), c(1.0, 0.0), c(0.0, 0.0)],
+        )
+        .unwrap();
 
         let z = KrausOperator::new(
             2,
             2,
-            vec![
-                c(1.0, 0.0),
-                c(0.0, 0.0),
-                c(0.0, 0.0),
-                c(-1.0, 0.0),
-            ],
-        ).unwrap();
+            vec![c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(-1.0, 0.0)],
+        )
+        .unwrap();
 
         let x_channel = KrausChannel::new(vec![x]).unwrap();
         let z_channel = KrausChannel::new(vec![z]).unwrap();
@@ -2465,11 +2353,7 @@ mod tests {
 
     #[test]
     fn invalid_matrix_element_count_is_rejected() {
-        let result = KrausOperator::new(
-            2,
-            2,
-            vec![Complex64::zero(); 3],
-        );
+        let result = KrausOperator::new(2, 2, vec![Complex64::zero(); 3]);
 
         assert!(matches!(
             result,
@@ -2479,40 +2363,23 @@ mod tests {
 
     #[test]
     fn non_finite_matrix_elements_are_rejected() {
-        let result = KrausOperator::new(
-            1,
-            1,
-            vec![Complex64::new(f64::NAN, 0.0)],
-        );
+        let result = KrausOperator::new(1, 1, vec![Complex64::new(f64::NAN, 0.0)]);
 
-        assert!(matches!(
-            result,
-            Err(KrausError::NonFiniteElement { .. })
-        ));
+        assert!(matches!(result, Err(KrausError::NonFiniteElement { .. })));
     }
 
     #[test]
     fn zero_dimension_is_rejected() {
-        let result = KrausOperator::new(
-            0,
-            2,
-            Vec::new(),
-        );
+        let result = KrausOperator::new(0, 2, Vec::new());
 
-        assert!(matches!(
-            result,
-            Err(KrausError::ZeroDimension { .. })
-        ));
+        assert!(matches!(result, Err(KrausError::ZeroDimension { .. })));
     }
 
     #[test]
     fn empty_operator_set_is_rejected() {
         let result = KrausChannel::new(Vec::new());
 
-        assert_eq!(
-            result,
-            Err(KrausError::EmptyOperatorSet)
-        );
+        assert_eq!(result, Err(KrausError::EmptyOperatorSet));
     }
 
     #[test]
@@ -2522,10 +2389,7 @@ mod tests {
 
         let result = KrausChannel::new(vec![first, second]);
 
-        assert!(matches!(
-            result,
-            Err(KrausError::DimensionMismatch { .. })
-        ));
+        assert!(matches!(result, Err(KrausError::DimensionMismatch { .. })));
     }
 
     #[test]
@@ -2534,10 +2398,7 @@ mod tests {
 
         let result = KrausResources::new(vec![q0, q0]);
 
-        assert_eq!(
-            result,
-            Err(KrausError::DuplicateQubit(q0))
-        );
+        assert_eq!(result, Err(KrausError::DuplicateQubit(q0)));
     }
 
     #[test]
@@ -2547,10 +2408,7 @@ mod tests {
 
         let channel = identity_for_qubits(&[q0, q1]).unwrap();
 
-        assert_eq!(
-            channel.resources().logical_qubits(),
-            &[q0, q1]
-        );
+        assert_eq!(channel.resources().logical_qubits(), &[q0, q1]);
         assert_eq!(channel.input_dimension(), 4);
         assert_eq!(channel.output_dimension(), 4);
     }
@@ -2567,10 +2425,7 @@ mod tests {
     fn qubit_count_round_trip() {
         for qubits in 0..=10 {
             let dimension = qubit_dimension(qubits).unwrap();
-            assert_eq!(
-                qubit_count_for_dimension(dimension),
-                Some(qubits)
-            );
+            assert_eq!(qubit_count_for_dimension(dimension), Some(qubits));
         }
     }
 
@@ -2600,9 +2455,7 @@ mod tests {
     fn state_vector_dimension_mismatch_is_rejected() {
         let channel = KrausChannel::identity(2).unwrap();
 
-        let result = channel.apply_to_state_vector(
-            &[Complex64::one()],
-        );
+        let result = channel.apply_to_state_vector(&[Complex64::one()]);
 
         assert!(matches!(
             result,
@@ -2614,9 +2467,7 @@ mod tests {
     fn density_matrix_dimension_mismatch_is_rejected() {
         let channel = KrausChannel::identity(2).unwrap();
 
-        let result = channel.apply_to_density_matrix(
-            &[Complex64::one()],
-        );
+        let result = channel.apply_to_density_matrix(&[Complex64::one()]);
 
         assert!(matches!(
             result,
@@ -2626,10 +2477,7 @@ mod tests {
 
     #[test]
     fn branch_probability_is_computed_from_norm() {
-        let operator = KrausOperator::scaled_identity(
-            2,
-            c(0.5, 0.0),
-        ).unwrap();
+        let operator = KrausOperator::scaled_identity(2, c(0.5, 0.0)).unwrap();
 
         let channel = KrausChannel::new(vec![operator]).unwrap();
 
@@ -2647,10 +2495,7 @@ mod tests {
 
     #[test]
     fn normalized_branch_is_available_for_nonzero_probability() {
-        let operator = KrausOperator::scaled_identity(
-            2,
-            c(0.5, 0.0),
-        ).unwrap();
+        let operator = KrausOperator::scaled_identity(2, c(0.5, 0.0)).unwrap();
 
         let channel = KrausChannel::new(vec![operator]).unwrap();
 
@@ -2658,9 +2503,7 @@ mod tests {
 
         let branches = channel.apply_to_state_vector(&state).unwrap();
 
-        let normalized = branches[0]
-            .normalized_state()
-            .unwrap();
+        let normalized = branches[0].normalized_state().unwrap();
 
         assert!(normalized[0].approx_eq(
             Complex64::one(),
@@ -2688,11 +2531,8 @@ mod tests {
             max_resources: None,
         };
 
-        let result = KrausChannel::with_limits(
-            vec![operator],
-            KrausResources::empty(),
-            restrictive,
-        );
+        let result =
+            KrausChannel::with_limits(vec![operator], KrausResources::empty(), restrictive);
 
         assert!(matches!(
             result,
@@ -2733,9 +2573,9 @@ mod tests {
 
         let tensor = first.tensor_product(&second).unwrap();
 
-        assert!(tensor.validate_trace_preserving(
-            KrausTolerance::default()
-        ).is_ok());
+        assert!(tensor
+            .validate_trace_preserving(KrausTolerance::default())
+            .is_ok());
     }
 
     #[test]
@@ -2769,12 +2609,7 @@ mod tests {
 
         let channel = KrausChannel::scaled_identity(2, scalar).unwrap();
 
-        let density = vec![
-            c(1.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-        ];
+        let density = vec![c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(0.0, 0.0)];
 
         let result = channel.apply_to_density_matrix(&density).unwrap();
 
@@ -2798,15 +2633,13 @@ mod tests {
                 c(1.0, 0.0),
                 c(0.0, 0.0),
             ],
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(operator.input_dimension(), 2);
         assert_eq!(operator.output_dimension(), 3);
 
-        let state = vec![
-            c(1.0, 0.0),
-            c(0.0, 0.0),
-        ];
+        let state = vec![c(1.0, 0.0), c(0.0, 0.0)];
 
         let output = operator.apply_to_state_vector(&state).unwrap();
 
@@ -2840,7 +2673,8 @@ mod tests {
                 Complex64::zero(),
                 Complex64::one(),
             ],
-        ).unwrap();
+        )
+        .unwrap();
 
         let adjoint = operator.adjoint();
 
@@ -2852,20 +2686,11 @@ mod tests {
     fn density_matrix_application_is_deterministic() {
         let channel = KrausChannel::identity(2).unwrap();
 
-        let density = vec![
-            c(0.5, 0.0),
-            c(0.5, 0.0),
-            c(0.5, 0.0),
-            c(0.5, 0.0),
-        ];
+        let density = vec![c(0.5, 0.0), c(0.5, 0.0), c(0.5, 0.0), c(0.5, 0.0)];
 
-        let first = channel
-            .apply_to_density_matrix(&density)
-            .unwrap();
+        let first = channel.apply_to_density_matrix(&density).unwrap();
 
-        let second = channel
-            .apply_to_density_matrix(&density)
-            .unwrap();
+        let second = channel.apply_to_density_matrix(&density).unwrap();
 
         assert_eq!(first, second);
     }
@@ -2881,11 +2706,7 @@ mod tests {
             max_resources: None,
         };
 
-        let result = KrausChannel::with_limits(
-            vec![operator],
-            KrausResources::empty(),
-            limits,
-        );
+        let result = KrausChannel::with_limits(vec![operator], KrausResources::empty(), limits);
 
         assert!(matches!(
             result,
@@ -2907,9 +2728,9 @@ mod tests {
             assert_eq!(channel.output_dimension(), dimension);
             assert_eq!(channel.operator_count(), 1);
 
-            assert!(channel.validate_trace_preserving(
-                KrausTolerance::default()
-            ).is_ok());
+            assert!(channel
+                .validate_trace_preserving(KrausTolerance::default())
+                .is_ok());
         }
     }
 }

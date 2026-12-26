@@ -127,10 +127,7 @@ pub use crate::source_map::{BytePos, FileId, SourceFile, SourceMap, Span};
 #[non_exhaustive]
 pub enum SpanValidationError {
     /// The end byte offset precedes the start byte offset.
-    ReversedRange {
-        start: usize,
-        end: usize,
-    },
+    ReversedRange { start: usize, end: usize },
 
     /// The range extends beyond the registered source text.
     OutOfBounds {
@@ -140,14 +137,10 @@ pub enum SpanValidationError {
     },
 
     /// A range boundary splits a UTF-8 encoded character.
-    InvalidUtf8Boundary {
-        offset: usize,
-    },
+    InvalidUtf8Boundary { offset: usize },
 
     /// The requested file ID is not registered in the supplied source map.
-    SourceNotFound {
-        file_id: usize,
-    },
+    SourceNotFound { file_id: usize },
 
     /// The span represents missing provenance and cannot identify a source.
     MissingSourceProvenance,
@@ -193,9 +186,7 @@ impl std::error::Error for SpanValidationError {}
 ///
 /// The returned offsets are relative to the source file associated with
 /// the span's `FileId`.
-pub fn checked_byte_range(
-    span: &Span,
-) -> Result<Range<usize>, SpanValidationError> {
+pub fn checked_byte_range(span: &Span) -> Result<Range<usize>, SpanValidationError> {
     let start = span.start.0 as usize;
     let end = span.end.0 as usize;
 
@@ -239,9 +230,7 @@ pub fn validate_span(
     }
 
     if !content.is_char_boundary(range.end) {
-        return Err(SpanValidationError::InvalidUtf8Boundary {
-            offset: range.end,
-        });
+        return Err(SpanValidationError::InvalidUtf8Boundary { offset: range.end });
     }
 
     Ok(range)
@@ -296,23 +285,12 @@ mod tests {
 
     fn source_map_with(content: &str) -> (SourceMap, FileId) {
         let mut map = SourceMap::new();
-        let (file_id, _) =
-            map.add_file("test.zm".to_owned(), content.to_owned());
+        let (file_id, _) = map.add_file("test.zm".to_owned(), content.to_owned());
         (map, file_id)
     }
 
-    fn span(
-        file_id: FileId,
-        start: u32,
-        end: u32,
-    ) -> Span {
-        Span::new(
-            file_id,
-            BytePos::new(start),
-            BytePos::new(end),
-            1,
-            1,
-        )
+    fn span(file_id: FileId, start: u32, end: u32) -> Span {
+        Span::new(file_id, BytePos::new(start), BytePos::new(end), 1, 1)
     }
 
     #[test]
@@ -330,9 +308,7 @@ mod tests {
     #[test]
     fn validates_an_ascii_range() {
         let (map, file_id) = source_map_with("let value = 42;");
-        let range =
-            validate_span_in_map(&span(file_id, 4, 9), &map)
-                .expect("valid ASCII span");
+        let range = validate_span_in_map(&span(file_id, 4, 9), &map).expect("valid ASCII span");
 
         assert_eq!(range, 4..9);
         assert_eq!(range.len(), 5);
@@ -341,9 +317,7 @@ mod tests {
     #[test]
     fn accepts_an_empty_range_at_eof() {
         let (map, file_id) = source_map_with("abc");
-        let range =
-            validate_span_in_map(&span(file_id, 3, 3), &map)
-                .expect("valid EOF span");
+        let range = validate_span_in_map(&span(file_id, 3, 3), &map).expect("valid EOF span");
 
         assert_eq!(range, 3..3);
         assert!(range.is_empty());
@@ -354,8 +328,7 @@ mod tests {
         // π occupies two bytes in UTF-8.
         let (map, file_id) = source_map_with("aπb");
         let range =
-            validate_span_in_map(&span(file_id, 1, 3), &map)
-                .expect("valid UTF-8 character range");
+            validate_span_in_map(&span(file_id, 1, 3), &map).expect("valid UTF-8 character range");
 
         assert_eq!(range, 1..3);
     }
@@ -364,8 +337,7 @@ mod tests {
     fn rejects_a_boundary_inside_a_multibyte_character() {
         let (map, file_id) = source_map_with("aπb");
         let error =
-            validate_span_in_map(&span(file_id, 2, 3), &map)
-                .expect_err("byte 2 is inside π");
+            validate_span_in_map(&span(file_id, 2, 3), &map).expect_err("byte 2 is inside π");
 
         assert_eq!(
             error,
@@ -376,9 +348,8 @@ mod tests {
     #[test]
     fn rejects_a_range_past_the_source_end() {
         let (map, file_id) = source_map_with("abc");
-        let error =
-            validate_span_in_map(&span(file_id, 1, 4), &map)
-                .expect_err("end offset is outside the source");
+        let error = validate_span_in_map(&span(file_id, 1, 4), &map)
+            .expect_err("end offset is outside the source");
 
         assert_eq!(
             error,
@@ -393,9 +364,7 @@ mod tests {
     #[test]
     fn rejects_reversed_ranges_without_subtraction_underflow() {
         let malformed = span(FileId::new(1), 3, 2);
-        let error =
-            checked_byte_range(&malformed)
-                .expect_err("reversed ranges must be rejected");
+        let error = checked_byte_range(&malformed).expect_err("reversed ranges must be rejected");
 
         assert_eq!(
             error,
@@ -406,14 +375,10 @@ mod tests {
     #[test]
     fn rejects_unregistered_source_ids() {
         let (map, _) = source_map_with("abc");
-        let error =
-            validate_span_in_map(&span(FileId::new(99), 0, 1), &map)
-                .expect_err("unknown file ID must not be accepted");
+        let error = validate_span_in_map(&span(FileId::new(99), 0, 1), &map)
+            .expect_err("unknown file ID must not be accepted");
 
-        assert_eq!(
-            error,
-            SpanValidationError::SourceNotFound { file_id: 99 }
-        );
+        assert_eq!(error, SpanValidationError::SourceNotFound { file_id: 99 });
     }
 
     #[test]
@@ -422,8 +387,7 @@ mod tests {
         let dummy = Span::dummy();
 
         assert_eq!(
-            validate_optional_span_in_map(&dummy, &map)
-                .expect("missing provenance is permitted"),
+            validate_optional_span_in_map(&dummy, &map).expect("missing provenance is permitted"),
             None
         );
 
@@ -438,8 +402,7 @@ mod tests {
         let (map, file_id) = source_map_with("π");
 
         let invalid_start =
-            validate_span_in_map(&span(file_id, 1, 2), &map)
-                .expect_err("start splits π");
+            validate_span_in_map(&span(file_id, 1, 2), &map).expect_err("start splits π");
 
         assert_eq!(
             invalid_start,
@@ -447,8 +410,7 @@ mod tests {
         );
 
         let invalid_end =
-            validate_span_in_map(&span(file_id, 0, 1), &map)
-                .expect_err("end splits π");
+            validate_span_in_map(&span(file_id, 0, 1), &map).expect_err("end splits π");
 
         assert_eq!(
             invalid_end,

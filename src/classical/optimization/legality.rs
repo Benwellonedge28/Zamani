@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -215,9 +214,7 @@ impl TransformationContract {
     pub fn new(pass_id: PassId) -> Self {
         Self {
             pass_id,
-            obligations: BTreeSet::from([
-                LegalityProperty::SemanticPreservation,
-            ]),
+            obligations: BTreeSet::from([LegalityProperty::SemanticPreservation]),
         }
     }
 
@@ -233,10 +230,7 @@ impl TransformationContract {
     }
 
     /// Adds multiple required proof obligations.
-    pub fn require_all(
-        &mut self,
-        properties: impl IntoIterator<Item = LegalityProperty>,
-    ) {
+    pub fn require_all(&mut self, properties: impl IntoIterator<Item = LegalityProperty>) {
         self.obligations.extend(properties);
     }
 
@@ -264,11 +258,7 @@ impl LegalityEvidence {
     }
 
     /// Records or replaces evidence for a property.
-    pub fn record(
-        &mut self,
-        property: LegalityProperty,
-        evidence: ProofEvidence,
-    ) {
+    pub fn record(&mut self, property: LegalityProperty, evidence: ProofEvidence) {
         self.properties.insert(property, evidence);
     }
 
@@ -467,9 +457,7 @@ pub fn assess_legality(
 
     for property in &contract.obligations {
         let proof = evidence.get(property).cloned().unwrap_or_else(|| {
-            ProofEvidence::unknown(
-                "no evidence was supplied for this obligation",
-            )
+            ProofEvidence::unknown("no evidence was supplied for this obligation")
         });
 
         // Borrow the proof here: the complete evidence must also be retained
@@ -562,9 +550,7 @@ mod tests {
 
         evidence.record(
             LegalityProperty::SemanticPreservation,
-            ProofEvidence::disproven(
-                "removed write is externally observable",
-            ),
+            ProofEvidence::disproven("removed write is externally observable"),
         );
 
         let report = assess_legality(&contract, &evidence);
@@ -575,8 +561,7 @@ mod tests {
 
     #[test]
     fn unknown_floating_point_policy_blocks_reassociation() {
-        let mut contract =
-            TransformationContract::new(pass_id("test.reassociate"));
+        let mut contract = TransformationContract::new(pass_id("test.reassociate"));
         contract.require(LegalityProperty::FloatingPointSemantics);
 
         let mut evidence = LegalityEvidence::new();
@@ -597,8 +582,7 @@ mod tests {
 
     #[test]
     fn disproven_evidence_takes_precedence_over_unknown() {
-        let mut contract =
-            TransformationContract::new(pass_id("test.parallelize"));
+        let mut contract = TransformationContract::new(pass_id("test.parallelize"));
         contract.require(LegalityProperty::Concurrency);
         contract.require(LegalityProperty::Effects);
 
@@ -660,8 +644,9 @@ mod tests {
         let report = assess_legality(&contract, &evidence);
 
         assert_eq!(report.status(), LegalityStatus::Unproven);
-        assert!(report.findings().iter().any(|finding| {
-            finding.property() == &LegalityProperty::SemanticPreservation
-        }));
+        assert!(report
+            .findings()
+            .iter()
+            .any(|finding| { finding.property() == &LegalityProperty::SemanticPreservation }));
     }
 }

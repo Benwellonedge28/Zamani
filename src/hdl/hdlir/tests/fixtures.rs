@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -418,9 +417,7 @@ pub fn fixtures_in_category(
 /// Return fixture specifications intended for a particular test stage.
 ///
 /// The returned iterator preserves catalog order and does not allocate.
-pub fn fixtures_for_stage(
-    stage: FixtureStage,
-) -> impl Iterator<Item = &'static FixtureSpec> {
+pub fn fixtures_for_stage(stage: FixtureStage) -> impl Iterator<Item = &'static FixtureSpec> {
     FIXTURE_CATALOG
         .iter()
         .filter(move |fixture| fixture.stage() == stage)
@@ -481,11 +478,7 @@ pub struct MalformedArtifactFixture {
 }
 
 impl MalformedArtifactFixture {
-    const fn new(
-        id: MalformedArtifactId,
-        bytes: &'static [u8],
-        description: &'static str,
-    ) -> Self {
+    const fn new(id: MalformedArtifactId, bytes: &'static [u8], description: &'static str) -> Self {
         Self {
             id,
             bytes,
@@ -513,36 +506,32 @@ impl MalformedArtifactFixture {
 }
 
 /// Artifact with no bytes.
-pub const EMPTY_ARTIFACT: MalformedArtifactFixture =
-    MalformedArtifactFixture::new(
-        "artifact.empty",
-        b"",
-        "An empty input cannot contain a complete HDLIR artifact.",
-    );
+pub const EMPTY_ARTIFACT: MalformedArtifactFixture = MalformedArtifactFixture::new(
+    "artifact.empty",
+    b"",
+    "An empty input cannot contain a complete HDLIR artifact.",
+);
 
 /// Artifact with a truncated magic prefix.
-pub const TRUNCATED_MAGIC_ARTIFACT: MalformedArtifactFixture =
-    MalformedArtifactFixture::new(
-        "artifact.truncated_magic",
-        b"ZHD",
-        "The artifact magic prefix is truncated.",
-    );
+pub const TRUNCATED_MAGIC_ARTIFACT: MalformedArtifactFixture = MalformedArtifactFixture::new(
+    "artifact.truncated_magic",
+    b"ZHD",
+    "The artifact magic prefix is truncated.",
+);
 
 /// Artifact containing the correct magic but no framing length fields.
-pub const TRUNCATED_FRAME_ARTIFACT: MalformedArtifactFixture =
-    MalformedArtifactFixture::new(
-        "artifact.truncated_frame",
-        b"ZHDLIR\r\n",
-        "The magic is present but the fixed framing prefix is incomplete.",
-    );
+pub const TRUNCATED_FRAME_ARTIFACT: MalformedArtifactFixture = MalformedArtifactFixture::new(
+    "artifact.truncated_frame",
+    b"ZHDLIR\r\n",
+    "The magic is present but the fixed framing prefix is incomplete.",
+);
 
 /// Artifact with an invalid magic prefix and otherwise present framing bytes.
-pub const INVALID_MAGIC_ARTIFACT: MalformedArtifactFixture =
-    MalformedArtifactFixture::new(
-        "artifact.invalid_magic",
-        b"NOTHDLIR000000000000000000000000",
-        "The artifact does not start with the required HDLIR magic prefix.",
-    );
+pub const INVALID_MAGIC_ARTIFACT: MalformedArtifactFixture = MalformedArtifactFixture::new(
+    "artifact.invalid_magic",
+    b"NOTHDLIR000000000000000000000000",
+    "The artifact does not start with the required HDLIR magic prefix.",
+);
 
 /// Canonical malformed-artifact catalog in deterministic declaration order.
 pub const MALFORMED_ARTIFACT_FIXTURES: &[MalformedArtifactFixture] = &[
@@ -560,9 +549,7 @@ pub fn malformed_artifact_fixtures() -> &'static [MalformedArtifactFixture] {
 
 /// Find a malformed-artifact fixture by its exact identifier.
 #[must_use]
-pub fn find_malformed_artifact(
-    id: &str,
-) -> Option<&'static MalformedArtifactFixture> {
+pub fn find_malformed_artifact(id: &str) -> Option<&'static MalformedArtifactFixture> {
     MALFORMED_ARTIFACT_FIXTURES
         .iter()
         .find(|fixture| fixture.id() == id)
@@ -571,18 +558,16 @@ pub fn find_malformed_artifact(
 #[cfg(test)]
 mod tests {
     use super::{
-        find_fixture, find_malformed_artifact, fixtures, fixtures_for_stage,
-        fixtures_in_category, malformed_artifact_fixtures, minimal_design,
-        FixtureAvailability, FixtureCategory, FixtureStage,
+        find_fixture, find_malformed_artifact, fixtures, fixtures_for_stage, fixtures_in_category,
+        malformed_artifact_fixtures, minimal_design, FixtureAvailability, FixtureCategory,
+        FixtureStage,
     };
-    use crate::hdl::hdlir::serialization::decode::{
-        decode_artifact, DecodeOptions,
-    };
+    use crate::hdl::hdlir::serialization::decode::{decode_artifact, DecodeOptions};
 
     #[test]
     fn minimal_design_is_complete_and_has_one_entry_module() {
-        let design = minimal_design()
-            .expect("the canonical minimal HDLIR fixture should construct");
+        let design =
+            minimal_design().expect("the canonical minimal HDLIR fixture should construct");
 
         assert_eq!(design.module_count(), 1);
         assert!(!design.is_empty());
@@ -592,8 +577,8 @@ mod tests {
 
     #[test]
     fn minimal_design_lookup_matches_its_entry_module() {
-        let design = minimal_design()
-            .expect("the canonical minimal HDLIR fixture should construct");
+        let design =
+            minimal_design().expect("the canonical minimal HDLIR fixture should construct");
 
         let entry_id = design
             .entry_module_id()
@@ -626,8 +611,8 @@ mod tests {
     #[test]
     fn fixture_lookup_agrees_with_catalog_iteration() {
         for fixture in fixtures() {
-            let found = find_fixture(fixture.id())
-                .expect("every catalog fixture must be discoverable");
+            let found =
+                find_fixture(fixture.id()).expect("every catalog fixture must be discoverable");
 
             assert_eq!(found, fixture);
         }
@@ -636,14 +621,11 @@ mod tests {
     #[test]
     fn fixture_filters_preserve_catalog_membership() {
         for fixture in fixtures() {
-            assert!(
-                fixtures_in_category(fixture.category())
-                    .any(|candidate| candidate.id() == fixture.id())
-            );
+            assert!(fixtures_in_category(fixture.category())
+                .any(|candidate| candidate.id() == fixture.id()));
 
             assert!(
-                fixtures_for_stage(fixture.stage())
-                    .any(|candidate| candidate.id() == fixture.id())
+                fixtures_for_stage(fixture.stage()).any(|candidate| candidate.id() == fixture.id())
             );
         }
     }
@@ -652,9 +634,7 @@ mod tests {
     fn only_the_minimal_fixture_is_claimed_constructible() {
         let constructible: Vec<_> = fixtures()
             .iter()
-            .filter(|fixture| {
-                fixture.availability() == FixtureAvailability::Constructible
-            })
+            .filter(|fixture| fixture.availability() == FixtureAvailability::Constructible)
             .map(|fixture| fixture.id())
             .collect();
 
@@ -663,9 +643,7 @@ mod tests {
         assert_eq!(
             fixtures()
                 .iter()
-                .filter(|fixture| {
-                    fixture.category() == FixtureCategory::Minimal
-                })
+                .filter(|fixture| { fixture.category() == FixtureCategory::Minimal })
                 .count(),
             1
         );
@@ -747,9 +725,7 @@ mod tests {
 
     #[test]
     fn stress_stage_contains_scalability_scenario() {
-        assert!(
-            fixtures_for_stage(FixtureStage::Stress)
-                .any(|fixture| fixture.id() == "hdlir.scalability")
-        );
+        assert!(fixtures_for_stage(FixtureStage::Stress)
+            .any(|fixture| fixture.id() == "hdlir.scalability"));
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -149,34 +148,22 @@ pub type AuditResult<T> = Result<T, AuditError>;
 #[non_exhaustive]
 pub enum AuditError {
     /// A required identifier or descriptive field was empty.
-    EmptyField {
-        field: &'static str,
-    },
+    EmptyField { field: &'static str },
 
     /// A field contained an invalid control character.
-    InvalidField {
-        field: &'static str,
-    },
+    InvalidField { field: &'static str },
 
     /// An event identifier was duplicated in a report.
-    DuplicateEvent {
-        id: String,
-    },
+    DuplicateEvent { id: String },
 
     /// An observation identifier was duplicated.
-    DuplicateObservation {
-        id: String,
-    },
+    DuplicateObservation { id: String },
 
     /// A finding identifier was duplicated.
-    DuplicateFinding {
-        id: String,
-    },
+    DuplicateFinding { id: String },
 
     /// A report contains an event with an incompatible schema version.
-    UnsupportedSchemaVersion {
-        version: u16,
-    },
+    UnsupportedSchemaVersion { version: u16 },
 
     /// The caller exceeded an explicitly configured operational budget.
     BudgetExceeded {
@@ -185,37 +172,22 @@ pub enum AuditError {
     },
 
     /// A required evidence item was not supplied.
-    MissingRequiredEvidence {
-        subject: String,
-        evidence: String,
-    },
+    MissingRequiredEvidence { subject: String, evidence: String },
 
     /// Evidence was indeterminate.
-    IndeterminateEvidence {
-        subject: String,
-        evidence: String,
-    },
+    IndeterminateEvidence { subject: String, evidence: String },
 
     /// A storage provider returned a receipt for another event.
-    ReceiptMismatch {
-        expected: String,
-        actual: String,
-    },
+    ReceiptMismatch { expected: String, actual: String },
 
     /// The configured sink did not meet the required durability.
-    DurabilityNotSatisfied {
-        event: String,
-    },
+    DurabilityNotSatisfied { event: String },
 
     /// The audit sink failed.
-    SinkFailure {
-        message: String,
-    },
+    SinkFailure { message: String },
 
     /// A report could not be constructed consistently.
-    InvalidReport {
-        message: String,
-    },
+    InvalidReport { message: String },
 }
 
 impl fmt::Display for AuditError {
@@ -252,20 +224,14 @@ impl fmt::Display for AuditError {
                 )
             }
 
-            Self::MissingRequiredEvidence {
-                subject,
-                evidence,
-            } => {
+            Self::MissingRequiredEvidence { subject, evidence } => {
                 write!(
                     f,
                     "required audit evidence is missing for {subject}: {evidence}"
                 )
             }
 
-            Self::IndeterminateEvidence {
-                subject,
-                evidence,
-            } => {
+            Self::IndeterminateEvidence { subject, evidence } => {
                 write!(
                     f,
                     "audit evidence is indeterminate for {subject}: {evidence}"
@@ -303,10 +269,7 @@ impl Error for AuditError {}
 // 3. VALIDATION
 // ============================================================================
 
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> AuditResult<()> {
+fn validate_text(field: &'static str, value: &str) -> AuditResult<()> {
     if value.trim().is_empty() {
         return Err(AuditError::EmptyField { field });
     }
@@ -651,10 +614,7 @@ impl AuditEvidence {
     }
 
     /// Attach an opaque evidence reference.
-    pub fn with_reference(
-        mut self,
-        reference: impl Into<String>,
-    ) -> AuditResult<Self> {
+    pub fn with_reference(mut self, reference: impl Into<String>) -> AuditResult<Self> {
         let reference = reference.into();
         validate_text("evidence reference", &reference)?;
         self.reference = Some(reference);
@@ -662,10 +622,7 @@ impl AuditEvidence {
     }
 
     /// Attach a non-secret explanation.
-    pub fn with_explanation(
-        mut self,
-        explanation: impl Into<String>,
-    ) -> AuditResult<Self> {
+    pub fn with_explanation(mut self, explanation: impl Into<String>) -> AuditResult<Self> {
         let explanation = explanation.into();
         validate_text("evidence explanation", &explanation)?;
         self.explanation = Some(explanation);
@@ -762,29 +719,20 @@ impl AuditEvent {
 
     /// Attach an artifact reference.
     #[must_use]
-    pub fn with_artifact(
-        mut self,
-        artifact: ArtifactReference,
-    ) -> Self {
+    pub fn with_artifact(mut self, artifact: ArtifactReference) -> Self {
         self.artifact = Some(artifact);
         self
     }
 
     /// Attach a source reference.
     #[must_use]
-    pub fn with_source(
-        mut self,
-        source: SourceReference,
-    ) -> Self {
+    pub fn with_source(mut self, source: SourceReference) -> Self {
         self.source = Some(source);
         self
     }
 
     /// Attach a correlation identifier.
-    pub fn with_correlation_id(
-        mut self,
-        value: impl Into<String>,
-    ) -> AuditResult<Self> {
+    pub fn with_correlation_id(mut self, value: impl Into<String>) -> AuditResult<Self> {
         let value = value.into();
         validate_text("correlation identifier", &value)?;
         self.correlation_id = Some(value);
@@ -796,10 +744,7 @@ impl AuditEvent {
     /// The referenced record must be managed by the canonical provenance
     /// subsystem. This method does not create or validate that record.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        reference: ProvenanceReference,
-    ) -> Self {
+    pub fn with_provenance(mut self, reference: ProvenanceReference) -> Self {
         if !self.provenance.contains(&reference) {
             self.provenance.push(reference);
         }
@@ -808,10 +753,7 @@ impl AuditEvent {
 
     /// Attach evidence supplied by an authoritative provider.
     #[must_use]
-    pub fn with_evidence(
-        mut self,
-        evidence: AuditEvidence,
-    ) -> Self {
+    pub fn with_evidence(mut self, evidence: AuditEvidence) -> Self {
         self.evidence.push(evidence);
         self
     }
@@ -949,10 +891,7 @@ impl AuditObservation {
 
     /// Associate the observation with an event.
     #[must_use]
-    pub fn with_event(
-        mut self,
-        event_id: AuditEventId,
-    ) -> Self {
+    pub fn with_event(mut self, event_id: AuditEventId) -> Self {
         self.related_events.insert(event_id);
         self
     }
@@ -1053,10 +992,7 @@ impl AuditFinding {
 
     /// Attach the observation supporting this finding.
     #[must_use]
-    pub fn with_observation(
-        mut self,
-        observation: AuditObservationId,
-    ) -> Self {
+    pub fn with_observation(mut self, observation: AuditObservationId) -> Self {
         self.evidence = Some(observation);
         self
     }
@@ -1113,10 +1049,7 @@ pub struct RequiredEvidence {
 
 impl RequiredEvidence {
     /// Construct an evidence requirement.
-    pub fn new(
-        subject: AuditSubject,
-        evidence_type: EvidenceType,
-    ) -> Self {
+    pub fn new(subject: AuditSubject, evidence_type: EvidenceType) -> Self {
         Self {
             subject,
             evidence_type,
@@ -1188,10 +1121,7 @@ impl AuditInput {
     }
 
     /// Add an observation.
-    pub fn add_observation(
-        &mut self,
-        observation: AuditObservation,
-    ) -> AuditResult<()> {
+    pub fn add_observation(&mut self, observation: AuditObservation) -> AuditResult<()> {
         if let Some(limit) = self.budget.max_observations {
             if self.observations.len() >= limit {
                 return Err(AuditError::BudgetExceeded {
@@ -1206,10 +1136,7 @@ impl AuditInput {
     }
 
     /// Add a finding.
-    pub fn add_finding(
-        &mut self,
-        finding: AuditFinding,
-    ) -> AuditResult<()> {
+    pub fn add_finding(&mut self, finding: AuditFinding) -> AuditResult<()> {
         if let Some(limit) = self.budget.max_findings {
             if self.findings.len() >= limit {
                 return Err(AuditError::BudgetExceeded {
@@ -1224,10 +1151,7 @@ impl AuditInput {
     }
 
     /// Add a required evidence declaration.
-    pub fn require_evidence(
-        &mut self,
-        requirement: RequiredEvidence,
-    ) {
+    pub fn require_evidence(&mut self, requirement: RequiredEvidence) {
         self.requirements.push(requirement);
     }
 
@@ -1329,8 +1253,7 @@ impl AuditReport {
 
     /// Whether the report established that all required evidence exists.
     pub fn evidence_complete(&self) -> bool {
-        self.missing_evidence.is_empty()
-            && self.indeterminate_evidence.is_empty()
+        self.missing_evidence.is_empty() && self.indeterminate_evidence.is_empty()
     }
 
     /// Whether this report contains any findings.
@@ -1386,8 +1309,7 @@ impl AuditAnalyzer {
                     return Err(AuditError::InvalidReport {
                         message: format!(
                             "observation {} references unknown event {}",
-                            observation.id,
-                            event_id
+                            observation.id, event_id
                         ),
                     });
                 }
@@ -1408,8 +1330,7 @@ impl AuditAnalyzer {
                     return Err(AuditError::InvalidReport {
                         message: format!(
                             "finding {} references unknown observation {}",
-                            finding.id,
-                            observation_id
+                            finding.id, observation_id
                         ),
                     });
                 }
@@ -1422,8 +1343,7 @@ impl AuditAnalyzer {
         for requirement in &input.requirements {
             let matching = input.observations.iter().filter(|observation| {
                 observation.subject == requirement.subject
-                    && observation.evidence.evidence_type
-                        == requirement.evidence_type
+                    && observation.evidence.evidence_type == requirement.evidence_type
             });
 
             let mut verified = false;
@@ -1435,8 +1355,7 @@ impl AuditAnalyzer {
                     EvidenceStatus::Verified => verified = true,
                     EvidenceStatus::Rejected => rejected = true,
                     EvidenceStatus::Indeterminate => indeterminate = true,
-                    EvidenceStatus::Missing
-                    | EvidenceStatus::NotApplicable => {}
+                    EvidenceStatus::Missing | EvidenceStatus::NotApplicable => {}
                 }
             }
 
@@ -1452,9 +1371,10 @@ impl AuditAnalyzer {
             }
         }
 
-        let has_rejecting_finding = input.findings.iter().any(|finding| {
-            finding.severity >= AuditSeverity::High
-        });
+        let has_rejecting_finding = input
+            .findings
+            .iter()
+            .any(|finding| finding.severity >= AuditSeverity::High);
 
         let has_indeterminate_event = input.events.iter().any(|event| {
             event.decision == AuditDecision::Indeterminate
@@ -1463,8 +1383,7 @@ impl AuditAnalyzer {
         });
 
         let evidence_incomplete =
-            !missing_evidence.is_empty()
-                || !indeterminate_evidence.is_empty();
+            !missing_evidence.is_empty() || !indeterminate_evidence.is_empty();
 
         let verdict = if has_rejecting_finding {
             AuditVerdict::Rejected
@@ -1475,14 +1394,10 @@ impl AuditAnalyzer {
         };
 
         let status = match verdict {
-            AuditVerdict::Accepted if input.findings.is_empty() => {
-                AuditStatus::Complete
-            }
+            AuditVerdict::Accepted if input.findings.is_empty() => AuditStatus::Complete,
             AuditVerdict::Accepted => AuditStatus::FindingsPresent,
             AuditVerdict::Rejected => AuditStatus::FindingsPresent,
-            AuditVerdict::Indeterminate if evidence_incomplete => {
-                AuditStatus::Incomplete
-            }
+            AuditVerdict::Indeterminate if evidence_incomplete => AuditStatus::Incomplete,
             AuditVerdict::Indeterminate => AuditStatus::Indeterminate,
         };
 
@@ -1494,15 +1409,11 @@ impl AuditAnalyzer {
         observations.sort_by(|a, b| a.id.cmp(&b.id));
         findings.sort_by(|a, b| a.id.cmp(&b.id));
 
-        missing_evidence.sort_by(|a, b| {
-            (&a.subject, &a.evidence_type)
-                .cmp(&(&b.subject, &b.evidence_type))
-        });
+        missing_evidence
+            .sort_by(|a, b| (&a.subject, &a.evidence_type).cmp(&(&b.subject, &b.evidence_type)));
 
-        indeterminate_evidence.sort_by(|a, b| {
-            (&a.subject, &a.evidence_type)
-                .cmp(&(&b.subject, &b.evidence_type))
-        });
+        indeterminate_evidence
+            .sort_by(|a, b| (&a.subject, &a.evidence_type).cmp(&(&b.subject, &b.evidence_type)));
 
         Ok(AuditReport {
             schema_version: COMPILER_AUDIT_SCHEMA_VERSION,
@@ -1545,15 +1456,14 @@ impl AuditAnalyzer {
         }
 
         if let Some(limit) = input.budget.max_evidence_items {
-            let total = input.observations.iter().try_fold(
-                0usize,
-                |count, observation| count.checked_add(
-                    usize::from(
-                        observation.evidence.status
-                            != EvidenceStatus::NotApplicable
-                    )
-                ),
-            );
+            let total = input
+                .observations
+                .iter()
+                .try_fold(0usize, |count, observation| {
+                    count.checked_add(usize::from(
+                        observation.evidence.status != EvidenceStatus::NotApplicable,
+                    ))
+                });
 
             let total = total.ok_or(AuditError::InvalidReport {
                 message: "evidence count overflow".to_string(),
@@ -1726,10 +1636,7 @@ impl AuditService {
 
     /// Attach an optional report sink.
     #[must_use]
-    pub fn with_report_sink(
-        mut self,
-        sink: Arc<dyn AuditReportSink>,
-    ) -> Self {
+    pub fn with_report_sink(mut self, sink: Arc<dyn AuditReportSink>) -> Self {
         self.report_sink = Some(sink);
         self
     }
@@ -1752,54 +1659,38 @@ impl AuditService {
     }
 
     /// Persist one event and require durable or replicated acknowledgement.
-    pub fn record_durable(
-        &self,
-        event: &AuditEvent,
-    ) -> AuditResult<AuditReceipt> {
+    pub fn record_durable(&self, event: &AuditEvent) -> AuditResult<AuditReceipt> {
         let receipt = self.record(event)?;
 
         match receipt.durability {
-            AuditDurability::Durable | AuditDurability::Replicated => {
-                Ok(receipt)
-            }
-            AuditDurability::Accepted => {
-                Err(AuditError::DurabilityNotSatisfied {
-                    event: event.event_id.to_string(),
-                })
-            }
+            AuditDurability::Durable | AuditDurability::Replicated => Ok(receipt),
+            AuditDurability::Accepted => Err(AuditError::DurabilityNotSatisfied {
+                event: event.event_id.to_string(),
+            }),
         }
     }
 
     /// Persist a complete report through the configured report sink.
-    pub fn record_report(
-        &self,
-        report: &AuditReport,
-    ) -> AuditResult<AuditReportReceipt> {
-        let sink = self.report_sink.as_ref().ok_or_else(|| {
-            AuditError::SinkFailure {
+    pub fn record_report(&self, report: &AuditReport) -> AuditResult<AuditReportReceipt> {
+        let sink = self
+            .report_sink
+            .as_ref()
+            .ok_or_else(|| AuditError::SinkFailure {
                 message: "no report sink is configured".to_string(),
-            }
-        })?;
+            })?;
 
         sink.append_report(report)
     }
 
     /// Persist a complete report and require durable or replicated storage.
-    pub fn record_report_durable(
-        &self,
-        report: &AuditReport,
-    ) -> AuditResult<AuditReportReceipt> {
+    pub fn record_report_durable(&self, report: &AuditReport) -> AuditResult<AuditReportReceipt> {
         let receipt = self.record_report(report)?;
 
         match receipt.durability {
-            AuditDurability::Durable | AuditDurability::Replicated => {
-                Ok(receipt)
-            }
-            AuditDurability::Accepted => {
-                Err(AuditError::DurabilityNotSatisfied {
-                    event: receipt.report_reference,
-                })
-            }
+            AuditDurability::Durable | AuditDurability::Replicated => Ok(receipt),
+            AuditDurability::Accepted => Err(AuditError::DurabilityNotSatisfied {
+                event: receipt.report_reference,
+            }),
         }
     }
 }
@@ -1922,8 +1813,7 @@ mod tests {
                     "SECURITY_REJECTION",
                     "The authoritative verifier rejected the module",
                     FindingOrigin::Subsystem {
-                        stage: AuditStageId::new("ir.verification")
-                            .expect("stage"),
+                        stage: AuditStageId::new("ir.verification").expect("stage"),
                         provider: "canonical_ir_verifier".to_string(),
                     },
                 )

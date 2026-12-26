@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -96,10 +95,7 @@ use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::source::span::Span;
 use crate::frontend::semantic::capabilities::model::CapabilityRequirement;
 use crate::frontend::semantic::resources::model::{
-    ResourceConstraint,
-    ResourceQuantity,
-    ResourceRequirement,
-    ResourceUnit,
+    ResourceConstraint, ResourceQuantity, ResourceRequirement, ResourceUnit,
 };
 
 /// Schema version of the in-memory HDL requirements collection.
@@ -354,9 +350,7 @@ impl HdlRequirements {
     }
 
     /// Iterate over records in ascending source-node identity order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &HdlRequirementRecord> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &HdlRequirementRecord> {
         self.records.values()
     }
 
@@ -364,10 +358,7 @@ impl HdlRequirements {
     ///
     /// Re-inserting an identical record is idempotent. A different record
     /// using an existing source node is rejected without changing the set.
-    pub fn insert(
-        &mut self,
-        record: HdlRequirementRecord,
-    ) -> Result<(), HdlRequirementError> {
+    pub fn insert(&mut self, record: HdlRequirementRecord) -> Result<(), HdlRequirementError> {
         match self.records.get(&record.source_node) {
             Some(existing) if existing == &record => Ok(()),
             Some(_) => Err(HdlRequirementError::ConflictingSourceNode {
@@ -450,9 +441,7 @@ pub enum HdlRequirementError {
 impl fmt::Display for HdlRequirementError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyPropertyKey => {
-                formatter.write_str("HDL property key must not be empty")
-            }
+            Self::EmptyPropertyKey => formatter.write_str("HDL property key must not be empty"),
             Self::ControlCharacter { field } => {
                 write!(formatter, "HDL {field} must not contain control characters")
             }
@@ -497,10 +486,7 @@ mod tests {
         Span::new(SourceId::new(1), 0, 0)
     }
 
-    fn property_record(
-        node: u64,
-        key: &str,
-    ) -> HdlRequirementRecord {
+    fn property_record(node: u64, key: &str) -> HdlRequirementRecord {
         let property = HdlPropertyRequirement::new(
             key,
             HdlPropertyRelation::GreaterThanOrEqual,
@@ -519,10 +505,7 @@ mod tests {
 
     #[test]
     fn module_contract_is_stable() {
-        assert_eq!(
-            HdlRequirements::module_name(),
-            "zamani.hdl.requirements"
-        );
+        assert_eq!(HdlRequirements::module_name(), "zamani.hdl.requirements");
         assert_eq!(HdlRequirements::schema_version(), 1);
     }
 
@@ -581,8 +564,8 @@ mod tests {
 
     #[test]
     fn capability_requirements_reuse_the_canonical_model() {
-        let capability = CapabilityId::new("zamani.hdl", "parallel.compute")
-            .expect("valid capability identity");
+        let capability =
+            CapabilityId::new("zamani.hdl", "parallel.compute").expect("valid capability identity");
         let requirement = CapabilityRequirement::new(capability);
 
         let record = HdlRequirementRecord::new(

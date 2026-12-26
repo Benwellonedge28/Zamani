@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -743,9 +742,7 @@ mod tests {
         let config = SimulationConfig::default().with_delta_cycle_budget(budget);
         let mut context = SimulationContext::new(config, CancellationToken::new());
 
-        context
-            .record_delta_cycle()
-            .expect("first delta cycle");
+        context.record_delta_cycle().expect("first delta cycle");
 
         assert_eq!(
             context.check_work_allowed(),
@@ -758,10 +755,7 @@ mod tests {
     #[test]
     fn cancellation_is_observed_at_checkpoint() {
         let token = CancellationToken::new();
-        let context = SimulationContext::new(
-            SimulationConfig::default(),
-            token.clone(),
-        );
+        let context = SimulationContext::new(SimulationConfig::default(), token.clone());
 
         token.cancel();
 
@@ -773,11 +767,9 @@ mod tests {
 
     #[test]
     fn zero_duration_timeout_stops_work() {
-        let config = SimulationConfig::default()
-            .with_wall_clock_timeout(Duration::ZERO);
+        let config = SimulationConfig::default().with_wall_clock_timeout(Duration::ZERO);
 
-        let context =
-            SimulationContext::new(config, CancellationToken::new());
+        let context = SimulationContext::new(config, CancellationToken::new());
 
         assert_eq!(
             context.check_work_allowed(),
@@ -840,10 +832,7 @@ mod tests {
 
     #[test]
     fn counters_start_at_zero() {
-        let context = SimulationContext::new(
-            SimulationConfig::default(),
-            CancellationToken::new(),
-        );
+        let context = SimulationContext::new(SimulationConfig::default(), CancellationToken::new());
 
         assert_eq!(context.counters().events_processed(), 0);
         assert_eq!(context.counters().delta_cycles_processed(), 0);

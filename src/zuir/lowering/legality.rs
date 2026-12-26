@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -95,11 +94,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::zuir::lowering::context::{
-    EntityKey,
-    LoweringContext,
-    LoweringContextError,
-    LoweringDisposition,
-    LoweringNote,
+    EntityKey, LoweringContext, LoweringContextError, LoweringDisposition, LoweringNote,
     ResourceRequirement,
 };
 
@@ -320,12 +315,12 @@ impl LegalityCandidate {
     ) -> LegalityResult<Self> {
         validate_names(&available_capabilities, "available capability")?;
 
-        if conditions.iter().any(|value| {
-            value.trim().is_empty() || value.contains('\0')
-        }) {
+        if conditions
+            .iter()
+            .any(|value| value.trim().is_empty() || value.contains('\0'))
+        {
             return Err(LegalityError::InvalidInput(
-                "conditions must be non-empty and contain no NUL characters"
-                    .to_owned(),
+                "conditions must be non-empty and contain no NUL characters".to_owned(),
             ));
         }
 
@@ -449,21 +444,12 @@ pub fn analyze_legality(
 
     context.add_diagnostic(note);
 
-    Ok(LegalityReport::new(
-        candidate.source,
-        status,
-        message,
-    ))
+    Ok(LegalityReport::new(candidate.source, status, message))
 }
 
-fn decide(
-    context: &LoweringContext,
-    candidate: &LegalityCandidate,
-) -> LegalityStatus {
+fn decide(context: &LoweringContext, candidate: &LegalityCandidate) -> LegalityStatus {
     if context.policy().require_verified_source && !candidate.source_verified {
-        return deferred(
-            "source verification is required but has not been established",
-        );
+        return deferred("source verification is required but has not been established");
     }
 
     let Some(source) = candidate.source_semantics.as_ref() else {
@@ -482,8 +468,7 @@ fn decide(
         }
 
         return LegalityStatus::Unsupported {
-            reason: "no destination operation or expansion strategy was supplied"
-                .to_owned(),
+            reason: "no destination operation or expansion strategy was supplied".to_owned(),
         };
     };
 
@@ -555,8 +540,7 @@ fn deferred(reason: &str) -> LegalityStatus {
 fn describe_status(status: &LegalityStatus) -> String {
     match status {
         LegalityStatus::Legal => {
-            "lowering is semantically legal under the supplied contracts"
-                .to_owned()
+            "lowering is semantically legal under the supplied contracts".to_owned()
         }
         LegalityStatus::Conditional { conditions } => {
             format!("lowering requires additional conditions: {conditions:?}")
@@ -577,32 +561,24 @@ fn to_context_disposition(status: &LegalityStatus) -> LoweringDisposition {
     match status {
         LegalityStatus::Legal => LoweringDisposition::Legal,
 
-        LegalityStatus::Conditional { conditions } => {
-            LoweringDisposition::Conditional {
-                conditions: conditions.clone(),
-            }
-        }
+        LegalityStatus::Conditional { conditions } => LoweringDisposition::Conditional {
+            conditions: conditions.clone(),
+        },
 
-        LegalityStatus::ExpansionRequired { strategy } => {
-            LoweringDisposition::ExpansionRequired {
-                strategy: strategy.clone(),
-            }
-        }
+        LegalityStatus::ExpansionRequired { strategy } => LoweringDisposition::ExpansionRequired {
+            strategy: strategy.clone(),
+        },
 
-        LegalityStatus::Unsupported { reason } => {
-            LoweringDisposition::Unsupported {
-                reason: reason.clone(),
-            }
-        }
+        LegalityStatus::Unsupported { reason } => LoweringDisposition::Unsupported {
+            reason: reason.clone(),
+        },
 
         // The context contract has no Deferred variant. Record unresolved
         // evidence as conditional rather than incorrectly marking it legal.
         // The full LegalityReport retains the stronger Deferred status.
-        LegalityStatus::Deferred { reasons } => {
-            LoweringDisposition::Conditional {
-                conditions: reasons.clone(),
-            }
-        }
+        LegalityStatus::Deferred { reasons } => LoweringDisposition::Conditional {
+            conditions: reasons.clone(),
+        },
     }
 }
 
@@ -616,10 +592,7 @@ fn validate_name(value: &str, description: &str) -> LegalityResult<()> {
     Ok(())
 }
 
-fn validate_names(
-    values: &BTreeSet<String>,
-    description: &str,
-) -> LegalityResult<()> {
+fn validate_names(values: &BTreeSet<String>, description: &str) -> LegalityResult<()> {
     for value in values {
         validate_name(value, description)?;
     }
@@ -630,18 +603,11 @@ fn validate_names(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::lowering::context::{
-        EntityKind,
-        LoweringPolicy,
-    };
+    use crate::zuir::lowering::context::{EntityKind, LoweringPolicy};
 
     fn source_key() -> EntityKey {
-        EntityKey::new(
-            EntityKind::Operation,
-            "zui",
-            "source-operation",
-        )
-        .expect("valid source identity")
+        EntityKey::new(EntityKind::Operation, "zui", "source-operation")
+            .expect("valid source identity")
     }
 
     fn semantics() -> OperationSemantics {
@@ -717,11 +683,8 @@ mod tests {
     fn missing_source_semantics_are_deferred() {
         let mut context = LoweringContext::new(LoweringPolicy::default());
 
-        let report = analyze_legality(
-            &mut context,
-            candidate(None, Some(destination()), true),
-        )
-        .expect("analysis succeeds");
+        let report = analyze_legality(&mut context, candidate(None, Some(destination()), true))
+            .expect("analysis succeeds");
 
         assert!(matches!(report.status, LegalityStatus::Deferred { .. }));
     }
@@ -770,11 +733,8 @@ mod tests {
         )
         .expect("valid target");
 
-        let report = analyze_legality(
-            &mut context,
-            candidate(Some(source), Some(target), true),
-        )
-        .expect("analysis succeeds");
+        let report = analyze_legality(&mut context, candidate(Some(source), Some(target), true))
+            .expect("analysis succeeds");
 
         assert!(matches!(report.status, LegalityStatus::Unsupported { .. }));
     }
@@ -801,11 +761,8 @@ mod tests {
         )
         .expect("valid target");
 
-        let report = analyze_legality(
-            &mut context,
-            candidate(Some(source), Some(target), true),
-        )
-        .expect("analysis succeeds");
+        let report = analyze_legality(&mut context, candidate(Some(source), Some(target), true))
+            .expect("analysis succeeds");
 
         assert!(matches!(report.status, LegalityStatus::Unsupported { .. }));
     }
@@ -870,8 +827,7 @@ mod tests {
         )
         .expect("valid candidate");
 
-        let report =
-            analyze_legality(&mut context, input).expect("analysis succeeds");
+        let report = analyze_legality(&mut context, input).expect("analysis succeeds");
 
         assert!(matches!(
             report.status,
@@ -905,11 +861,8 @@ mod tests {
     fn deferred_results_are_recorded_without_false_authorization() {
         let mut context = LoweringContext::new(LoweringPolicy::default());
 
-        let report = analyze_legality(
-            &mut context,
-            candidate(None, None, true),
-        )
-        .expect("analysis succeeds");
+        let report =
+            analyze_legality(&mut context, candidate(None, None, true)).expect("analysis succeeds");
 
         assert!(matches!(report.status, LegalityStatus::Deferred { .. }));
         assert!(context.has_diagnostics());

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -129,11 +128,7 @@
 use core::cmp::Ordering;
 use core::fmt;
 
-use std::collections::{
-    BTreeMap,
-    BTreeSet,
-    VecDeque,
-};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::error::Error as StdError;
 
 use super::capability::CapabilityId;
@@ -170,9 +165,7 @@ impl ComponentId {
     /// # Errors
     ///
     /// Returns ManifestError if the identity is malformed.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, ManifestError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, ManifestError> {
         let value = value.into();
 
         validate_identifier(&value, "component identifier")?;
@@ -188,10 +181,7 @@ impl ComponentId {
 }
 
 impl fmt::Display for ComponentId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -244,9 +234,7 @@ impl ComponentKind {
     /// # Errors
     ///
     /// Returns ManifestError for an invalid kind.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, ManifestError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, ManifestError> {
         let value = value.into();
 
         validate_identifier(&value, "component kind")?;
@@ -262,10 +250,7 @@ impl ComponentKind {
 }
 
 impl fmt::Display for ComponentKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -284,14 +269,8 @@ pub struct VersionBound {
 impl VersionBound {
     /// Constructs a version boundary.
     #[must_use]
-    pub fn new(
-        version: Version,
-        inclusive: bool,
-    ) -> Self {
-        Self {
-            version,
-            inclusive,
-        }
+    pub fn new(version: Version, inclusive: bool) -> Self {
+        Self { version, inclusive }
     }
 
     /// Returns the boundary version.
@@ -343,14 +322,8 @@ impl VersionRequirement {
     #[must_use]
     pub fn exact(version: Version) -> Self {
         Self {
-            lower: Some(VersionBound::new(
-                version.clone(),
-                true,
-            )),
-            upper: Some(VersionBound::new(
-                version,
-                true,
-            )),
+            lower: Some(VersionBound::new(version.clone(), true)),
+            upper: Some(VersionBound::new(version, true)),
         }
     }
 
@@ -395,10 +368,7 @@ impl VersionRequirement {
     /// # Errors
     ///
     /// Returns ManifestError if the interval is contradictory.
-    pub fn between(
-        lower: VersionBound,
-        upper: VersionBound,
-    ) -> Result<Self, ManifestError> {
+    pub fn between(lower: VersionBound, upper: VersionBound) -> Result<Self, ManifestError> {
         let requirement = Self {
             lower: Some(lower),
             upper: Some(upper),
@@ -427,20 +397,14 @@ impl VersionRequirement {
     ///
     /// Returns ManifestError for an impossible interval.
     pub fn validate(&self) -> Result<(), ManifestError> {
-        let (Some(lower), Some(upper)) =
-            (&self.lower, &self.upper)
-        else {
+        let (Some(lower), Some(upper)) = (&self.lower, &self.upper) else {
             return Ok(());
         };
 
         match lower.version.precedence_cmp(&upper.version) {
-            Ordering::Greater => {
-                Err(ManifestError::InvalidVersionRange)
-            }
+            Ordering::Greater => Err(ManifestError::InvalidVersionRange),
 
-            Ordering::Equal
-                if !lower.inclusive || !upper.inclusive =>
-            {
+            Ordering::Equal if !lower.inclusive || !upper.inclusive => {
                 Err(ManifestError::InvalidVersionRange)
             }
 
@@ -518,20 +482,14 @@ impl ComponentDependency {
 
     /// Sets the required component implementation version.
     #[must_use]
-    pub fn component_version(
-        mut self,
-        requirement: VersionRequirement,
-    ) -> Self {
+    pub fn component_version(mut self, requirement: VersionRequirement) -> Self {
         self.component_version = requirement;
         self
     }
 
     /// Sets the required public API version.
     #[must_use]
-    pub fn api_version(
-        mut self,
-        requirement: VersionRequirement,
-    ) -> Self {
+    pub fn api_version(mut self, requirement: VersionRequirement) -> Self {
         self.api_version = requirement;
         self
     }
@@ -548,10 +506,7 @@ impl ComponentDependency {
     /// # Errors
     ///
     /// Returns ManifestError for invalid rationale.
-    pub fn with_rationale(
-        mut self,
-        rationale: impl Into<String>,
-    ) -> Result<Self, ManifestError> {
+    pub fn with_rationale(mut self, rationale: impl Into<String>) -> Result<Self, ManifestError> {
         let rationale = rationale.into();
 
         validate_description(&rationale, "dependency rationale")?;
@@ -569,17 +524,13 @@ impl ComponentDependency {
 
     /// Returns the component version requirement.
     #[must_use]
-    pub fn component_version_requirement(
-        &self,
-    ) -> &VersionRequirement {
+    pub fn component_version_requirement(&self) -> &VersionRequirement {
         &self.component_version
     }
 
     /// Returns the API version requirement.
     #[must_use]
-    pub fn api_version_requirement(
-        &self,
-    ) -> &VersionRequirement {
+    pub fn api_version_requirement(&self) -> &VersionRequirement {
         &self.api_version
     }
 
@@ -739,13 +690,7 @@ impl Manifest {
         component_version: Version,
         api_version: Version,
     ) -> ManifestBuilder {
-        ManifestBuilder::new(
-            id,
-            kind,
-            format_version,
-            component_version,
-            api_version,
-        )
+        ManifestBuilder::new(id, kind, format_version, component_version, api_version)
     }
 
     /// Returns the component identity.
@@ -880,10 +825,7 @@ impl ManifestBuilder {
     }
 
     /// Sets the component description.
-    pub fn description(
-        &mut self,
-        value: impl Into<String>,
-    ) -> Result<&mut Self, ManifestError> {
+    pub fn description(&mut self, value: impl Into<String>) -> Result<&mut Self, ManifestError> {
         let value = value.into();
 
         validate_description(&value, "component description")?;
@@ -896,10 +838,7 @@ impl ManifestBuilder {
     /// Adds a component dependency.
     ///
     /// Duplicate dependencies are rejected during build.
-    pub fn dependency(
-        &mut self,
-        dependency: ComponentDependency,
-    ) -> &mut Self {
+    pub fn dependency(&mut self, dependency: ComponentDependency) -> &mut Self {
         self.dependencies.push(dependency);
         self
     }
@@ -907,10 +846,7 @@ impl ManifestBuilder {
     /// Declares a mandatory capability.
     ///
     /// Duplicate identities are rejected during build.
-    pub fn requires_capability(
-        &mut self,
-        capability: CapabilityId,
-    ) -> &mut Self {
+    pub fn requires_capability(&mut self, capability: CapabilityId) -> &mut Self {
         self.required_capabilities.push(capability);
         self
     }
@@ -918,19 +854,13 @@ impl ManifestBuilder {
     /// Declares a capability provided by this component.
     ///
     /// This is descriptive metadata, not live availability evidence.
-    pub fn provides_capability(
-        &mut self,
-        capability: CapabilityId,
-    ) -> &mut Self {
+    pub fn provides_capability(&mut self, capability: CapabilityId) -> &mut Self {
         self.provided_capabilities.push(capability);
         self
     }
 
     /// Sets the lifecycle declaration.
-    pub fn lifecycle(
-        &mut self,
-        lifecycle: LifecycleDeclaration,
-    ) -> &mut Self {
+    pub fn lifecycle(&mut self, lifecycle: LifecycleDeclaration) -> &mut Self {
         self.lifecycle = lifecycle;
         self
     }
@@ -967,17 +897,13 @@ impl ManifestBuilder {
     ///
     /// Returns ManifestError if any declaration is invalid.
     pub fn build(self) -> Result<Manifest, ManifestError> {
-        let description = self.description.ok_or(
-            ManifestError::MissingDescription,
-        )?;
+        let description = self.description.ok_or(ManifestError::MissingDescription)?;
 
         let mut dependencies = BTreeSet::new();
 
         for dependency in &self.dependencies {
             if dependency.target == self.id {
-                return Err(ManifestError::SelfDependency(
-                    self.id.clone(),
-                ));
+                return Err(ManifestError::SelfDependency(self.id.clone()));
             }
 
             if !dependencies.insert(dependency.target.clone()) {
@@ -990,13 +916,9 @@ impl ManifestBuilder {
             dependency.api_version.validate()?;
         }
 
-        validate_unique_capabilities(
-            &self.required_capabilities,
-        )?;
+        validate_unique_capabilities(&self.required_capabilities)?;
 
-        validate_unique_capabilities(
-            &self.provided_capabilities,
-        )?;
+        validate_unique_capabilities(&self.provided_capabilities)?;
 
         Ok(Manifest {
             id: self.id,
@@ -1062,9 +984,7 @@ impl ManifestValidationReport {
 
     /// Returns unresolved optional dependencies.
     #[must_use]
-    pub fn unresolved_optional_dependencies(
-        &self,
-    ) -> &[UnresolvedOptionalDependency] {
+    pub fn unresolved_optional_dependencies(&self) -> &[UnresolvedOptionalDependency] {
         &self.unresolved_optional
     }
 
@@ -1103,14 +1023,11 @@ impl ManifestValidationReport {
 pub fn validate_manifest_set(
     manifests: &[Manifest],
 ) -> Result<ManifestValidationReport, ManifestError> {
-    let mut index: BTreeMap<&ComponentId, &Manifest> =
-        BTreeMap::new();
+    let mut index: BTreeMap<&ComponentId, &Manifest> = BTreeMap::new();
 
     for manifest in manifests {
         if index.insert(manifest.id(), manifest).is_some() {
-            return Err(ManifestError::DuplicateManifest(
-                manifest.id().clone(),
-            ));
+            return Err(ManifestError::DuplicateManifest(manifest.id().clone()));
         }
     }
 
@@ -1126,11 +1043,9 @@ pub fn validate_manifest_set(
     // This orientation makes dependency-first validation possible
     // through Kahn's cycle-detection algorithm.
 
-    let mut outgoing: BTreeMap<&ComponentId, Vec<&ComponentId>> =
-        BTreeMap::new();
+    let mut outgoing: BTreeMap<&ComponentId, Vec<&ComponentId>> = BTreeMap::new();
 
-    let mut indegree: BTreeMap<&ComponentId, usize> =
-        BTreeMap::new();
+    let mut indegree: BTreeMap<&ComponentId, usize> = BTreeMap::new();
 
     for manifest in manifests {
         outgoing.entry(manifest.id()).or_default();
@@ -1141,12 +1056,12 @@ pub fn validate_manifest_set(
         for dependency in manifest.dependencies() {
             let Some(target) = index.get(dependency.target()) else {
                 if dependency.is_optional() {
-                    report.unresolved_optional.push(
-                        UnresolvedOptionalDependency {
+                    report
+                        .unresolved_optional
+                        .push(UnresolvedOptionalDependency {
                             dependent: manifest.id().clone(),
                             dependency: dependency.target().clone(),
-                        },
-                    );
+                        });
 
                     continue;
                 }
@@ -1194,9 +1109,7 @@ pub fn validate_manifest_set(
 
     let mut ready: BTreeSet<&ComponentId> = indegree
         .iter()
-        .filter_map(|(id, count)| {
-            (*count == 0).then_some(*id)
-        })
+        .filter_map(|(id, count)| (*count == 0).then_some(*id))
         .collect();
 
     let mut processed = 0usize;
@@ -1220,9 +1133,7 @@ pub fn validate_manifest_set(
     if processed != manifests.len() {
         let unresolved = indegree
             .iter()
-            .filter_map(|(id, count)| {
-                (*count > 0).then_some((*id).clone())
-            })
+            .filter_map(|(id, count)| (*count > 0).then_some((*id).clone()))
             .collect();
 
         return Err(ManifestError::DependencyCycle(unresolved));
@@ -1231,9 +1142,7 @@ pub fn validate_manifest_set(
     report.unresolved_optional.sort_by(|left, right| {
         left.dependent
             .cmp(&right.dependent)
-            .then_with(|| {
-                left.dependency.cmp(&right.dependency)
-            })
+            .then_with(|| left.dependency.cmp(&right.dependency))
     });
 
     Ok(report)
@@ -1336,10 +1245,7 @@ pub enum ManifestError {
 }
 
 impl fmt::Display for ManifestError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
                 write!(formatter, "{field} cannot be empty")
@@ -1349,11 +1255,7 @@ impl fmt::Display for ManifestError {
                 write!(formatter, "invalid {field}: {value}")
             }
 
-            Self::MissingDescription => {
-                formatter.write_str(
-                    "component description is required",
-                )
-            }
+            Self::MissingDescription => formatter.write_str("component description is required"),
 
             Self::InvalidDescription { field } => {
                 write!(formatter, "invalid {field}")
@@ -1414,9 +1316,7 @@ impl fmt::Display for ManifestError {
             }
 
             Self::InvalidVersionRange => {
-                formatter.write_str(
-                    "version requirement contains contradictory boundaries",
-                )
+                formatter.write_str("version requirement contains contradictory boundaries")
             }
 
             Self::DuplicateManifest(id) => {
@@ -1442,10 +1342,7 @@ impl StdError for ManifestError {}
 /// Validates an open-world dot-separated identifier.
 ///
 /// No arbitrary length or segment-count ceiling is imposed.
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> Result<(), ManifestError> {
+fn validate_identifier(value: &str, field: &'static str) -> Result<(), ManifestError> {
     if value.is_empty() {
         return Err(ManifestError::EmptyIdentifier { field });
     }
@@ -1460,10 +1357,7 @@ fn validate_identifier(
     let valid = value.split('.').all(|segment| {
         !segment.is_empty()
             && segment.bytes().all(|byte| {
-                byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || byte == b'_'
-                    || byte == b'-'
+                byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-'
             })
     });
 
@@ -1478,13 +1372,8 @@ fn validate_identifier(
 }
 
 /// Validates non-empty descriptive text.
-fn validate_description(
-    value: &str,
-    field: &'static str,
-) -> Result<(), ManifestError> {
-    if value.trim().is_empty()
-        || value.chars().any(char::is_control)
-    {
+fn validate_description(value: &str, field: &'static str) -> Result<(), ManifestError> {
+    if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(ManifestError::InvalidDescription { field });
     }
 
@@ -1492,10 +1381,7 @@ fn validate_description(
 }
 
 /// Validates an extension metadata entry.
-fn validate_metadata(
-    key: &str,
-    value: &str,
-) -> Result<(), ManifestError> {
+fn validate_metadata(key: &str, value: &str) -> Result<(), ManifestError> {
     if key.is_empty()
         || key.trim() != key
         || key.chars().any(char::is_control)
@@ -1510,16 +1396,12 @@ fn validate_metadata(
 }
 
 /// Rejects duplicate capability declarations.
-fn validate_unique_capabilities(
-    capabilities: &[CapabilityId],
-) -> Result<(), ManifestError> {
+fn validate_unique_capabilities(capabilities: &[CapabilityId]) -> Result<(), ManifestError> {
     let mut seen = BTreeSet::new();
 
     for capability in capabilities {
         if !seen.insert(capability) {
-            return Err(ManifestError::DuplicateCapability(
-                capability.clone(),
-            ));
+            return Err(ManifestError::DuplicateCapability(capability.clone()));
         }
     }
 
@@ -1546,11 +1428,7 @@ mod tests {
         ComponentKind::new(value).expect("valid kind")
     }
 
-    fn manifest(
-        id: &str,
-        component_version: &str,
-        api_version: &str,
-    ) -> ManifestBuilder {
+    fn manifest(id: &str, component_version: &str, api_version: &str) -> ManifestBuilder {
         Manifest::builder(
             component(id),
             kind("foundation"),
@@ -1560,16 +1438,8 @@ mod tests {
         )
     }
 
-    fn build(
-        id: &str,
-        component_version: &str,
-        api_version: &str,
-    ) -> Manifest {
-        let mut builder = manifest(
-            id,
-            component_version,
-            api_version,
-        );
+    fn build(id: &str, component_version: &str, api_version: &str) -> Manifest {
+        let mut builder = manifest(id, component_version, api_version);
 
         builder
             .description(format!("Component {id}"))
@@ -1582,10 +1452,7 @@ mod tests {
     fn component_identity_is_extensible() {
         let id = component("stdlib.future.execution");
 
-        assert_eq!(
-            id.as_str(),
-            "stdlib.future.execution"
-        );
+        assert_eq!(id.as_str(), "stdlib.future.execution");
     }
 
     #[test]
@@ -1599,25 +1466,19 @@ mod tests {
 
     #[test]
     fn version_requirement_accepts_any_version() {
-        assert!(VersionRequirement::any().matches(
-            &version("999999999999999999999.0.0")
-        ));
+        assert!(VersionRequirement::any().matches(&version("999999999999999999999.0.0")));
     }
 
     #[test]
     fn exact_version_uses_semver_precedence() {
-        let requirement =
-            VersionRequirement::exact(version("1.0.0+build.1"));
+        let requirement = VersionRequirement::exact(version("1.0.0+build.1"));
 
-        assert!(requirement.matches(
-            &version("1.0.0+build.2")
-        ));
+        assert!(requirement.matches(&version("1.0.0+build.2")));
     }
 
     #[test]
     fn lower_bound_is_enforced() {
-        let requirement =
-            VersionRequirement::at_least(version("2.0.0"));
+        let requirement = VersionRequirement::at_least(version("2.0.0"));
 
         assert!(!requirement.matches(&version("1.9.9")));
         assert!(requirement.matches(&version("2.0.0")));
@@ -1626,12 +1487,11 @@ mod tests {
 
     #[test]
     fn exclusive_boundaries_are_enforced() {
-        let requirement =
-            VersionRequirement::between(
-                VersionBound::new(version("1.0.0"), false),
-                VersionBound::new(version("2.0.0"), false),
-            )
-            .expect("valid range");
+        let requirement = VersionRequirement::between(
+            VersionBound::new(version("1.0.0"), false),
+            VersionBound::new(version("2.0.0"), false),
+        )
+        .expect("valid range");
 
         assert!(!requirement.matches(&version("1.0.0")));
         assert!(requirement.matches(&version("1.5.0")));
@@ -1645,70 +1505,36 @@ mod tests {
             VersionBound::new(version("2.0.0"), true),
         );
 
-        assert_eq!(
-            result,
-            Err(ManifestError::InvalidVersionRange)
-        );
+        assert_eq!(result, Err(ManifestError::InvalidVersionRange));
     }
 
     #[test]
     fn component_manifest_requires_description() {
-        let result = manifest(
-            "stdlib.foundation",
-            "1.0.0",
-            "1.0.0",
-        )
-        .build();
+        let result = manifest("stdlib.foundation", "1.0.0", "1.0.0").build();
 
-        assert_eq!(
-            result.err(),
-            Some(ManifestError::MissingDescription)
-        );
+        assert_eq!(result.err(), Some(ManifestError::MissingDescription));
     }
 
     #[test]
     fn manifest_preserves_independent_versions() {
-        let value = build(
-            "stdlib.foundation",
-            "3.0.0",
-            "2.0.0",
-        );
+        let value = build("stdlib.foundation", "3.0.0", "2.0.0");
 
-        assert_eq!(
-            value.format_version().to_string(),
-            "1.0.0"
-        );
+        assert_eq!(value.format_version().to_string(), "1.0.0");
 
-        assert_eq!(
-            value.component_version().to_string(),
-            "3.0.0"
-        );
+        assert_eq!(value.component_version().to_string(), "3.0.0");
 
-        assert_eq!(
-            value.api_version().to_string(),
-            "2.0.0"
-        );
+        assert_eq!(value.api_version().to_string(), "2.0.0");
     }
 
     #[test]
     fn duplicate_dependencies_are_rejected() {
-        let mut builder = manifest(
-            "stdlib.numeric",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut builder = manifest("stdlib.numeric", "1.0.0", "1.0.0");
 
-        builder
-            .description("Numeric foundation")
-            .unwrap();
+        builder.description("Numeric foundation").unwrap();
 
-        builder.dependency(ComponentDependency::new(
-            component("stdlib.foundation"),
-        ));
+        builder.dependency(ComponentDependency::new(component("stdlib.foundation")));
 
-        builder.dependency(ComponentDependency::new(
-            component("stdlib.foundation"),
-        ));
+        builder.dependency(ComponentDependency::new(component("stdlib.foundation")));
 
         assert!(matches!(
             builder.build(),
@@ -1718,17 +1544,11 @@ mod tests {
 
     #[test]
     fn self_dependency_is_rejected() {
-        let mut builder = manifest(
-            "stdlib.foundation",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut builder = manifest("stdlib.foundation", "1.0.0", "1.0.0");
 
         builder.description("Foundation").unwrap();
 
-        builder.dependency(ComponentDependency::new(
-            component("stdlib.foundation"),
-        ));
+        builder.dependency(ComponentDependency::new(component("stdlib.foundation")));
 
         assert!(matches!(
             builder.build(),
@@ -1738,11 +1558,7 @@ mod tests {
 
     #[test]
     fn duplicate_metadata_is_rejected() {
-        let mut builder = manifest(
-            "stdlib.foundation",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut builder = manifest("stdlib.foundation", "1.0.0", "1.0.0");
 
         builder.description("Foundation").unwrap();
 
@@ -1756,11 +1572,7 @@ mod tests {
 
     #[test]
     fn lifecycle_defaults_to_on_demand() {
-        let value = build(
-            "stdlib.foundation",
-            "1.0.0",
-            "1.0.0",
-        );
+        let value = build("stdlib.foundation", "1.0.0", "1.0.0");
 
         assert_eq!(
             value.lifecycle().initialization(),
@@ -1770,17 +1582,9 @@ mod tests {
 
     #[test]
     fn duplicate_manifest_identity_is_rejected() {
-        let first = build(
-            "stdlib.foundation",
-            "1.0.0",
-            "1.0.0",
-        );
+        let first = build("stdlib.foundation", "1.0.0", "1.0.0");
 
-        let second = build(
-            "stdlib.foundation",
-            "2.0.0",
-            "2.0.0",
-        );
+        let second = build("stdlib.foundation", "2.0.0", "2.0.0");
 
         assert!(matches!(
             validate_manifest_set(&[first, second]),
@@ -1790,17 +1594,11 @@ mod tests {
 
     #[test]
     fn missing_required_dependency_is_rejected() {
-        let mut builder = manifest(
-            "stdlib.numeric",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut builder = manifest("stdlib.numeric", "1.0.0", "1.0.0");
 
         builder.description("Numeric").unwrap();
 
-        builder.dependency(ComponentDependency::new(
-            component("stdlib.foundation"),
-        ));
+        builder.dependency(ComponentDependency::new(component("stdlib.foundation")));
 
         let numeric = builder.build().unwrap();
 
@@ -1812,135 +1610,74 @@ mod tests {
 
     #[test]
     fn missing_optional_dependency_is_reported() {
-        let mut builder = manifest(
-            "stdlib.quantum",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut builder = manifest("stdlib.quantum", "1.0.0", "1.0.0");
 
         builder.description("Quantum").unwrap();
 
         builder.dependency(
-            ComponentDependency::new(
-                component("stdlib.optional_accelerator"),
-            )
-            .optional(),
+            ComponentDependency::new(component("stdlib.optional_accelerator")).optional(),
         );
 
         let quantum = builder.build().unwrap();
 
-        let report =
-            validate_manifest_set(&[quantum]).unwrap();
+        let report = validate_manifest_set(&[quantum]).unwrap();
 
-        assert_eq!(
-            report.unresolved_optional_dependencies().len(),
-            1
-        );
+        assert_eq!(report.unresolved_optional_dependencies().len(), 1);
     }
 
     #[test]
     fn compatible_dependency_versions_are_accepted() {
-        let foundation = build(
-            "stdlib.foundation",
-            "2.0.0",
-            "1.5.0",
-        );
+        let foundation = build("stdlib.foundation", "2.0.0", "1.5.0");
 
-        let mut builder = manifest(
-            "stdlib.numeric",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut builder = manifest("stdlib.numeric", "1.0.0", "1.0.0");
 
         builder.description("Numeric").unwrap();
 
         builder.dependency(
-            ComponentDependency::new(
-                component("stdlib.foundation"),
-            )
-            .component_version(
-                VersionRequirement::at_least(
-                    version("2.0.0"),
-                ),
-            )
-            .api_version(
-                VersionRequirement::at_least(
-                    version("1.4.0"),
-                ),
-            ),
+            ComponentDependency::new(component("stdlib.foundation"))
+                .component_version(VersionRequirement::at_least(version("2.0.0")))
+                .api_version(VersionRequirement::at_least(version("1.4.0"))),
         );
 
         let numeric = builder.build().unwrap();
 
-        assert!(validate_manifest_set(&[
-            foundation,
-            numeric,
-        ]).is_ok());
+        assert!(validate_manifest_set(&[foundation, numeric,]).is_ok());
     }
 
     #[test]
     fn incompatible_api_version_is_rejected() {
-        let foundation = build(
-            "stdlib.foundation",
-            "2.0.0",
-            "1.0.0",
-        );
+        let foundation = build("stdlib.foundation", "2.0.0", "1.0.0");
 
-        let mut builder = manifest(
-            "stdlib.numeric",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut builder = manifest("stdlib.numeric", "1.0.0", "1.0.0");
 
         builder.description("Numeric").unwrap();
 
         builder.dependency(
-            ComponentDependency::new(
-                component("stdlib.foundation"),
-            )
-            .api_version(
-                VersionRequirement::at_least(
-                    version("2.0.0"),
-                ),
-            ),
+            ComponentDependency::new(component("stdlib.foundation"))
+                .api_version(VersionRequirement::at_least(version("2.0.0"))),
         );
 
         let numeric = builder.build().unwrap();
 
         assert!(matches!(
-            validate_manifest_set(&[
-                foundation,
-                numeric,
-            ]),
+            validate_manifest_set(&[foundation, numeric,]),
             Err(ManifestError::ApiVersionMismatch { .. })
         ));
     }
 
     #[test]
     fn dependency_cycles_are_rejected() {
-        let mut first = manifest(
-            "stdlib.first",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut first = manifest("stdlib.first", "1.0.0", "1.0.0");
 
         first.description("First").unwrap();
 
-        first.dependency(ComponentDependency::new(
-            component("stdlib.second"),
-        ));
+        first.dependency(ComponentDependency::new(component("stdlib.second")));
 
-        let mut second = manifest(
-            "stdlib.second",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut second = manifest("stdlib.second", "1.0.0", "1.0.0");
 
         second.description("Second").unwrap();
 
-        second.dependency(ComponentDependency::new(
-            component("stdlib.first"),
-        ));
+        second.dependency(ComponentDependency::new(component("stdlib.first")));
 
         let first = first.build().unwrap();
         let second = second.build().unwrap();
@@ -1953,75 +1690,43 @@ mod tests {
 
     #[test]
     fn acyclic_dependency_graph_is_accepted() {
-        let foundation = build(
-            "stdlib.foundation",
-            "1.0.0",
-            "1.0.0",
-        );
+        let foundation = build("stdlib.foundation", "1.0.0", "1.0.0");
 
-        let mut numeric_builder = manifest(
-            "stdlib.numeric",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut numeric_builder = manifest("stdlib.numeric", "1.0.0", "1.0.0");
 
         numeric_builder.description("Numeric").unwrap();
 
-        numeric_builder.dependency(ComponentDependency::new(
-            component("stdlib.foundation"),
-        ));
+        numeric_builder.dependency(ComponentDependency::new(component("stdlib.foundation")));
 
         let numeric = numeric_builder.build().unwrap();
 
-        let report =
-            validate_manifest_set(&[
-                foundation,
-                numeric,
-            ])
-            .unwrap();
+        let report = validate_manifest_set(&[foundation, numeric]).unwrap();
 
         assert_eq!(report.validated_components(), 2);
     }
 
     #[test]
     fn capability_declarations_use_canonical_identity() {
-        let mut builder = manifest(
-            "stdlib.quantum",
-            "1.0.0",
-            "1.0.0",
-        );
+        let mut builder = manifest("stdlib.quantum", "1.0.0", "1.0.0");
 
         builder.description("Quantum").unwrap();
 
-        builder.requires_capability(
-            CapabilityId::new("quantum.computation").unwrap(),
-        );
+        builder.requires_capability(CapabilityId::new("quantum.computation").unwrap());
 
-        builder.provides_capability(
-            CapabilityId::new("quantum.circuit_support").unwrap(),
-        );
+        builder.provides_capability(CapabilityId::new("quantum.circuit_support").unwrap());
 
         let value = builder.build().unwrap();
 
-        assert_eq!(
-            value.required_capabilities().len(),
-            1
-        );
+        assert_eq!(value.required_capabilities().len(), 1);
 
-        assert_eq!(
-            value.provided_capabilities().len(),
-            1
-        );
+        assert_eq!(value.provided_capabilities().len(), 1);
     }
 
     #[test]
     fn very_large_version_components_are_supported() {
-        let large = version(
-            "999999999999999999999999999999999999999999.0.0",
-        );
+        let large = version("999999999999999999999999999999999999999999.0.0");
 
-        let requirement =
-            VersionRequirement::exact(large.clone());
+        let requirement = VersionRequirement::exact(large.clone());
 
         assert!(requirement.matches(&large));
     }

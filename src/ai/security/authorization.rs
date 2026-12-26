@@ -271,26 +271,15 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::ai::security::identity::{
-    AiIdentityCategory,
-    AiIdentityRef,
-};
+use crate::ai::security::identity::{AiIdentityCategory, AiIdentityRef};
 
-use crate::distributed::error::{
-    DistributedError,
-    DistributedResult,
-};
+use crate::distributed::error::{DistributedError, DistributedResult};
 
 use crate::distributed::security::authentication::SessionId;
 
-use crate::distributed::security::authorization::{
-    AuthorizationService as DistributedAuthorizationService,
-};
+use crate::distributed::security::authorization::AuthorizationService as DistributedAuthorizationService;
 
-use crate::distributed::security::policy::{
-    PolicyIdentifier,
-    PolicyPermit,
-};
+use crate::distributed::security::policy::{PolicyIdentifier, PolicyPermit};
 
 // ============================================================================
 // RESULT
@@ -332,15 +321,7 @@ pub type AiAuthorizationResult<T> = DistributedResult<T>;
 /// canonical frontend and semantic infrastructure.
 ///
 /// An AI action does not grant permission merely by existing.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AiAuthorizationAction {
     identifier: PolicyIdentifier,
 }
@@ -359,9 +340,7 @@ impl AiAuthorizationAction {
     /// No arbitrary maximum length is imposed.
     ///
     /// The canonical PolicyIdentifier performs its own validation.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> DistributedResult<Self> {
+    pub fn new(value: impl Into<String>) -> DistributedResult<Self> {
         let value = value.into();
 
         let identifier = PolicyIdentifier::new(value)?;
@@ -380,9 +359,7 @@ impl AiAuthorizationAction {
             ));
         }
 
-        Ok(Self {
-            identifier,
-        })
+        Ok(Self { identifier })
     }
 
     /// Return the canonical policy identifier.
@@ -405,10 +382,7 @@ impl AiAuthorizationAction {
 }
 
 impl fmt::Display for AiAuthorizationAction {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.identifier.fmt(formatter)
     }
 }
@@ -427,12 +401,7 @@ impl fmt::Display for AiAuthorizationAction {
 ///
 /// This prevents a caller from manufacturing an authenticated AI
 /// principal by supplying an identity reference.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AiAuthorizationRequest {
     action: AiAuthorizationAction,
     resource: AiIdentityRef,
@@ -448,14 +417,8 @@ impl AiAuthorizationRequest {
     ///
     /// It does not establish that the requester is authenticated or
     /// authorized.
-    pub fn new(
-        action: AiAuthorizationAction,
-        resource: AiIdentityRef,
-    ) -> Self {
-        Self {
-            action,
-            resource,
-        }
+    pub fn new(action: AiAuthorizationAction, resource: AiIdentityRef) -> Self {
+        Self { action, resource }
     }
 
     /// Return the requested AI action.
@@ -487,9 +450,7 @@ impl AiAuthorizationRequest {
     fn policy_resource(&self) -> DistributedResult<PolicyIdentifier> {
         let authority = self.resource.authority().as_str();
 
-        let category = category_name(
-            self.resource.category(),
-        );
+        let category = category_name(self.resource.category());
 
         let identifier = format!(
             "ai.resource.v1.{category}.{}:{authority}.{}",
@@ -535,12 +496,8 @@ impl AiAuthorizationService {
     /// - the required policy engines and obligation handlers.
     ///
     /// This constructor does not create an allow-all configuration.
-    pub fn new(
-        distributed: Arc<DistributedAuthorizationService>,
-    ) -> Self {
-        Self {
-            distributed,
-        }
+    pub fn new(distributed: Arc<DistributedAuthorizationService>) -> Self {
+        Self { distributed }
     }
 
     /// Authorize and execute one protected AI operation.
@@ -619,19 +576,12 @@ impl AiAuthorizationService {
     where
         F: FnOnce() -> DistributedResult<T>,
     {
-        self.authorize_and_execute(
-            session_id,
-            request,
-            |_permit| operation(),
-        )
+        self.authorize_and_execute(session_id, request, |_permit| operation())
     }
 }
 
 impl fmt::Debug for AiAuthorizationService {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("AiAuthorizationService")
             .field(
@@ -652,9 +602,7 @@ impl fmt::Debug for AiAuthorizationService {
 /// This is an adapter for the existing identity categories.
 ///
 /// It does not define or allocate new identity categories.
-const fn category_name(
-    category: AiIdentityCategory,
-) -> &'static str {
+const fn category_name(category: AiIdentityCategory) -> &'static str {
     match category {
         AiIdentityCategory::Model => "model",
         AiIdentityCategory::Agent => "agent",
@@ -674,208 +622,104 @@ mod tests {
     use super::*;
 
     use crate::ai::ids::{
-        AiAgentId,
-        AiArtifactId,
-        AiDatasetId,
-        AiModelId,
-        AiPipelineId,
-        AiTrainingRunId,
+        AiAgentId, AiArtifactId, AiDatasetId, AiModelId, AiPipelineId, AiTrainingRunId,
     };
 
-    use crate::ai::security::identity::{
-        AiEntityRef,
-        IdentityAuthority,
-    };
+    use crate::ai::security::identity::{AiEntityRef, IdentityAuthority};
 
-    fn authority(
-        value: &str,
-    ) -> IdentityAuthority {
-        IdentityAuthority::new(value)
-            .expect("test authority must be valid")
+    fn authority(value: &str) -> IdentityAuthority {
+        IdentityAuthority::new(value).expect("test authority must be valid")
     }
 
-    fn model_identity(
-        authority_name: &str,
-        id: u128,
-    ) -> AiIdentityRef {
+    fn model_identity(authority_name: &str, id: u128) -> AiIdentityRef {
         AiIdentityRef::new(
             authority(authority_name),
-            AiEntityRef::Model(
-                AiModelId::new(id)
-                    .expect("test model ID must be valid"),
-            ),
+            AiEntityRef::Model(AiModelId::new(id).expect("test model ID must be valid")),
         )
     }
 
     #[test]
     fn accepts_ai_scoped_actions() {
-        let action = AiAuthorizationAction::new(
-            "ai.model.infer",
-        )
-        .expect("AI action must be valid");
+        let action = AiAuthorizationAction::new("ai.model.infer").expect("AI action must be valid");
 
-        assert_eq!(
-            action.as_str(),
-            "ai.model.infer",
-        );
+        assert_eq!(action.as_str(), "ai.model.infer",);
     }
 
     #[test]
     fn accepts_open_ended_ai_action_namespaces() {
-        let action = AiAuthorizationAction::new(
-            "ai.future.computational_domain.execute",
-        )
-        .expect("future AI action must be accepted");
+        let action = AiAuthorizationAction::new("ai.future.computational_domain.execute")
+            .expect("future AI action must be accepted");
 
-        assert_eq!(
-            action.as_str(),
-            "ai.future.computational_domain.execute",
-        );
+        assert_eq!(action.as_str(), "ai.future.computational_domain.execute",);
     }
 
     #[test]
     fn rejects_actions_outside_the_ai_namespace() {
-        assert!(
-            AiAuthorizationAction::new(
-                "distributed.execute",
-            )
-            .is_err()
-        );
+        assert!(AiAuthorizationAction::new("distributed.execute",).is_err());
 
-        assert!(
-            AiAuthorizationAction::new(
-                "classical.memory.read",
-            )
-            .is_err()
-        );
+        assert!(AiAuthorizationAction::new("classical.memory.read",).is_err());
     }
 
     #[test]
     fn rejects_empty_actions() {
-        assert!(
-            AiAuthorizationAction::new("")
-                .is_err()
-        );
+        assert!(AiAuthorizationAction::new("").is_err());
     }
 
     #[test]
     fn rejects_empty_action_namespace_segments() {
-        assert!(
-            AiAuthorizationAction::new(
-                "ai..model.infer",
-            )
-            .is_err()
-        );
+        assert!(AiAuthorizationAction::new("ai..model.infer",).is_err());
 
-        assert!(
-            AiAuthorizationAction::new(
-                "ai.model.",
-            )
-            .is_err()
-        );
+        assert!(AiAuthorizationAction::new("ai.model.",).is_err());
     }
 
     #[test]
     fn rejects_action_whitespace() {
-        assert!(
-            AiAuthorizationAction::new(
-                "ai.model infer",
-            )
-            .is_err()
-        );
+        assert!(AiAuthorizationAction::new("ai.model infer",).is_err());
 
-        assert!(
-            AiAuthorizationAction::new(
-                " ai.model.infer",
-            )
-            .is_err()
-        );
+        assert!(AiAuthorizationAction::new(" ai.model.infer",).is_err());
     }
 
     #[test]
     fn constructs_model_authorization_requests() {
-        let action = AiAuthorizationAction::new(
-            "ai.model.infer",
-        )
-        .expect("valid action");
+        let action = AiAuthorizationAction::new("ai.model.infer").expect("valid action");
 
-        let resource = model_identity(
-            "zamani::models",
-            42,
-        );
+        let resource = model_identity("zamani::models", 42);
 
-        let request = AiAuthorizationRequest::new(
-            action,
-            resource,
-        );
+        let request = AiAuthorizationRequest::new(action, resource);
 
-        assert_eq!(
-            request.action().as_str(),
-            "ai.model.infer",
-        );
+        assert_eq!(request.action().as_str(), "ai.model.infer",);
 
-        assert_eq!(
-            request.resource().local_id(),
-            42,
-        );
+        assert_eq!(request.resource().local_id(), 42,);
     }
 
     #[test]
     fn policy_resource_preserves_authority_and_category() {
         let request = AiAuthorizationRequest::new(
-            AiAuthorizationAction::new(
-                "ai.model.infer",
-            )
-            .expect("valid action"),
-            model_identity(
-                "organization::research",
-                42,
-            ),
+            AiAuthorizationAction::new("ai.model.infer").expect("valid action"),
+            model_identity("organization::research", 42),
         );
 
         let resource = request
             .policy_resource()
             .expect("policy resource must be valid");
 
-        assert!(
-            resource.as_str().starts_with(
-                "ai.resource.v1.model."
-            )
-        );
+        assert!(resource.as_str().starts_with("ai.resource.v1.model."));
 
-        assert!(
-            resource.as_str().contains(
-                "organization::research"
-            )
-        );
+        assert!(resource.as_str().contains("organization::research"));
 
-        assert!(
-            resource.as_str().ends_with(".42")
-        );
+        assert!(resource.as_str().ends_with(".42"));
     }
 
     #[test]
     fn different_authorities_produce_different_policy_resources() {
         let first = AiAuthorizationRequest::new(
-            AiAuthorizationAction::new(
-                "ai.model.infer",
-            )
-            .expect("valid action"),
-            model_identity(
-                "organization::one",
-                7,
-            ),
+            AiAuthorizationAction::new("ai.model.infer").expect("valid action"),
+            model_identity("organization::one", 7),
         );
 
         let second = AiAuthorizationRequest::new(
-            AiAuthorizationAction::new(
-                "ai.model.infer",
-            )
-            .expect("valid action"),
-            model_identity(
-                "organization::two",
-                7,
-            ),
+            AiAuthorizationAction::new("ai.model.infer").expect("valid action"),
+            model_identity("organization::two", 7),
         );
 
         assert_ne!(
@@ -890,31 +734,21 @@ mod tests {
 
         let model = AiIdentityRef::new(
             authority.clone(),
-            AiEntityRef::Model(
-                AiModelId::new(9).unwrap(),
-            ),
+            AiEntityRef::Model(AiModelId::new(9).unwrap()),
         );
 
         let dataset = AiIdentityRef::new(
             authority,
-            AiEntityRef::Dataset(
-                AiDatasetId::new(9).unwrap(),
-            ),
+            AiEntityRef::Dataset(AiDatasetId::new(9).unwrap()),
         );
 
         let model_request = AiAuthorizationRequest::new(
-            AiAuthorizationAction::new(
-                "ai.model.read",
-            )
-            .unwrap(),
+            AiAuthorizationAction::new("ai.model.read").unwrap(),
             model,
         );
 
         let dataset_request = AiAuthorizationRequest::new(
-            AiAuthorizationAction::new(
-                "ai.dataset.read",
-            )
-            .unwrap(),
+            AiAuthorizationAction::new("ai.dataset.read").unwrap(),
             dataset,
         );
 
@@ -927,19 +761,11 @@ mod tests {
     #[test]
     fn authority_with_whitespace_fails_policy_identifier_validation() {
         let request = AiAuthorizationRequest::new(
-            AiAuthorizationAction::new(
-                "ai.model.read",
-            )
-            .unwrap(),
-            model_identity(
-                "organization research",
-                10,
-            ),
+            AiAuthorizationAction::new("ai.model.read").unwrap(),
+            model_identity("organization research", 10),
         );
 
-        assert!(
-            request.policy_resource().is_err()
-        );
+        assert!(request.policy_resource().is_err());
     }
 
     #[test]
@@ -947,41 +773,21 @@ mod tests {
         let authority = authority("zamani");
 
         let resources = [
-            AiEntityRef::Model(
-                AiModelId::new(1).unwrap(),
-            ),
-            AiEntityRef::Agent(
-                AiAgentId::new(2).unwrap(),
-            ),
-            AiEntityRef::Dataset(
-                AiDatasetId::new(3).unwrap(),
-            ),
-            AiEntityRef::TrainingRun(
-                AiTrainingRunId::new(4).unwrap(),
-            ),
-            AiEntityRef::Pipeline(
-                AiPipelineId::new(5).unwrap(),
-            ),
-            AiEntityRef::Artifact(
-                AiArtifactId::new(6).unwrap(),
-            ),
+            AiEntityRef::Model(AiModelId::new(1).unwrap()),
+            AiEntityRef::Agent(AiAgentId::new(2).unwrap()),
+            AiEntityRef::Dataset(AiDatasetId::new(3).unwrap()),
+            AiEntityRef::TrainingRun(AiTrainingRunId::new(4).unwrap()),
+            AiEntityRef::Pipeline(AiPipelineId::new(5).unwrap()),
+            AiEntityRef::Artifact(AiArtifactId::new(6).unwrap()),
         ];
 
         for resource in resources {
             let request = AiAuthorizationRequest::new(
-                AiAuthorizationAction::new(
-                    "ai.resource.read",
-                )
-                .unwrap(),
-                AiIdentityRef::new(
-                    authority.clone(),
-                    resource,
-                ),
+                AiAuthorizationAction::new("ai.resource.read").unwrap(),
+                AiIdentityRef::new(authority.clone(), resource),
             );
 
-            assert!(
-                request.policy_resource().is_ok()
-            );
+            assert!(request.policy_resource().is_ok());
         }
     }
 
@@ -997,19 +803,10 @@ mod tests {
         //
         // This test documents the architectural boundary.
         let request = AiAuthorizationRequest::new(
-            AiAuthorizationAction::new(
-                "ai.model.infer",
-            )
-            .unwrap(),
-            model_identity(
-                "zamani",
-                1,
-            ),
+            AiAuthorizationAction::new("ai.model.infer").unwrap(),
+            model_identity("zamani", 1),
         );
 
-        assert_eq!(
-            request.action().as_str(),
-            "ai.model.infer",
-        );
+        assert_eq!(request.action().as_str(), "ai.model.infer",);
     }
 }

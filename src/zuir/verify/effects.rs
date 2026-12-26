@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -100,11 +99,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::zuir::ids::{BlockId, FunctionId, OperationId, RegionId};
-use crate::zuir::ir::{
-    EffectDefinition, ZuirBlock, ZuirFunction, ZuirModule, ZuirOperation,
-    ZuirProgram, ZuirRegion,
-};
 use crate::zuir::ir::region::RegionOwner;
+use crate::zuir::ir::{
+    EffectDefinition, ZuirBlock, ZuirFunction, ZuirModule, ZuirOperation, ZuirProgram, ZuirRegion,
+};
 use crate::zuir::schema::types::QualifiedName;
 
 // =============================================================================
@@ -241,11 +239,7 @@ impl EffectVerificationReport {
         self.effect_declarations_checked
     }
 
-    fn push(
-        &mut self,
-        code: &'static str,
-        message: impl Into<String>,
-    ) {
+    fn push(&mut self, code: &'static str, message: impl Into<String>) {
         self.issues.push(EffectIssue::new(code, message));
     }
 }
@@ -264,39 +258,20 @@ impl EffectVerificationReport {
 /// findings establishes only the checks implemented here; it is not a
 /// substitute for the other required verifier passes.
 #[must_use]
-pub fn verify_effects(
-    input: &EffectVerificationInput<'_>,
-) -> EffectVerificationReport {
+pub fn verify_effects(input: &EffectVerificationInput<'_>) -> EffectVerificationReport {
     let mut report = EffectVerificationReport::default();
 
-    let definitions = index_effect_definitions(
-        input.effect_definitions,
-        &mut report,
-    );
+    let definitions = index_effect_definitions(input.effect_definitions, &mut report);
 
     let regions = index_regions(input.regions, &mut report);
     let blocks = index_blocks(input.blocks, &mut report);
     let operations = index_operations(input.operations, &mut report);
 
-    verify_operation_effect_names(
-        input.operations,
-        &definitions,
-        &mut report,
-    );
+    verify_operation_effect_names(input.operations, &definitions, &mut report);
 
-    verify_function_effect_names(
-        input.program,
-        &definitions,
-        &mut report,
-    );
+    verify_function_effect_names(input.program, &definitions, &mut report);
 
-    verify_function_effect_coverage(
-        input.program,
-        &regions,
-        &blocks,
-        &operations,
-        &mut report,
-    );
+    verify_function_effect_coverage(input.program, &regions, &blocks, &operations, &mut report);
 
     report
 }
@@ -317,9 +292,7 @@ fn index_effect_definitions<'a>(
         if let Err(error) = definition.validate() {
             report.push(
                 "ZUIR-EFFECT-INVALID-DEFINITION",
-                format!(
-                    "effect definition `{key}` failed validation: {error}"
-                ),
+                format!("effect definition `{key}` failed validation: {error}"),
             );
         }
 
@@ -353,20 +326,14 @@ fn index_regions<'a>(
         if let Err(error) = region.validate() {
             report.push(
                 "ZUIR-EFFECT-INVALID-REGION",
-                format!(
-                    "region {} failed local validation: {error}",
-                    region.id()
-                ),
+                format!("region {} failed local validation: {error}", region.id()),
             );
         }
 
         if result.insert(region.id(), region).is_some() {
             report.push(
                 "ZUIR-EFFECT-DUPLICATE-REGION-ID",
-                format!(
-                    "region identity {} occurs more than once",
-                    region.id()
-                ),
+                format!("region identity {} occurs more than once", region.id()),
             );
         }
     }
@@ -386,20 +353,14 @@ fn index_blocks<'a>(
         if let Err(error) = block.validate() {
             report.push(
                 "ZUIR-EFFECT-INVALID-BLOCK",
-                format!(
-                    "block {} failed local validation: {error}",
-                    block.id()
-                ),
+                format!("block {} failed local validation: {error}", block.id()),
             );
         }
 
         if result.insert(block.id(), block).is_some() {
             report.push(
                 "ZUIR-EFFECT-DUPLICATE-BLOCK-ID",
-                format!(
-                    "block identity {} occurs more than once",
-                    block.id()
-                ),
+                format!("block identity {} occurs more than once", block.id()),
             );
         }
     }
@@ -495,13 +456,7 @@ fn verify_operation_effect_names(
 ) {
     for operation in operations {
         for effect in operation.effects() {
-            verify_one_effect_name(
-                effect,
-                definitions,
-                "operation",
-                operation.id(),
-                report,
-            );
+            verify_one_effect_name(effect, definitions, "operation", operation.id(), report);
         }
     }
 }
@@ -514,13 +469,7 @@ fn verify_function_effect_names(
     for (_, module) in program.modules() {
         for (_, function) in module.functions() {
             for effect in function.effects() {
-                verify_one_effect_name(
-                    effect,
-                    definitions,
-                    "function",
-                    function.id(),
-                    report,
-                );
+                verify_one_effect_name(effect, definitions, "function", function.id(), report);
             }
         }
     }
@@ -553,8 +502,7 @@ fn verify_function_effect_coverage(
             let declared = function.effects_set();
             let mut encountered = BTreeSet::<QualifiedName>::new();
 
-            let mut pending_regions: Vec<RegionId> =
-                function.body().regions().to_vec();
+            let mut pending_regions: Vec<RegionId> = function.body().regions().to_vec();
 
             let mut visited_regions = BTreeSet::<RegionId>::new();
             let mut visited_operations = BTreeSet::<OperationId>::new();
@@ -577,8 +525,7 @@ fn verify_function_effect_coverage(
                 };
 
                 match region.owner() {
-                    RegionOwner::Function(owner)
-                        if owner == function.id() => {}
+                    RegionOwner::Function(owner) if owner == function.id() => {}
                     other => {
                         report.push(
                             "ZUIR-EFFECT-REGION-OWNER-MISMATCH",
@@ -597,11 +544,7 @@ fn verify_function_effect_coverage(
                     let Some(block) = blocks.get(block_id).copied() else {
                         report.push(
                             "ZUIR-EFFECT-MISSING-BLOCK",
-                            format!(
-                                "region {} references missing block {}",
-                                region_id,
-                                block_id
-                            ),
+                            format!("region {} references missing block {}", region_id, block_id),
                         );
                         continue;
                     };
@@ -611,9 +554,7 @@ fn verify_function_effect_coverage(
                             continue;
                         }
 
-                        let Some(operation) =
-                            operations.get(operation_id).copied()
-                        else {
+                        let Some(operation) = operations.get(operation_id).copied() else {
                             report.push(
                                 "ZUIR-EFFECT-MISSING-OPERATION",
                                 format!(
@@ -625,9 +566,7 @@ fn verify_function_effect_coverage(
                             continue;
                         };
 
-                        encountered.extend(
-                            operation.effects().iter().cloned(),
-                        );
+                        encountered.extend(operation.effects().iter().cloned());
 
                         // Nested regions belong to this operation according
                         // to the canonical region-owner contract.

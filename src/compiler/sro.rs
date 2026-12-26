@@ -135,15 +135,10 @@ use std::fmt;
 use std::num::NonZeroUsize;
 
 use crate::compiler::profiling::measurements::{
-    Measurement,
-    MeasurementStability,
-    MeasurementValue,
+    Measurement, MeasurementStability, MeasurementValue,
 };
 
-use crate::distributed::observability::metrics::{
-    MetricName,
-    MetricUnit,
-};
+use crate::distributed::observability::metrics::{MetricName, MetricUnit};
 
 /// Public SRO API version.
 ///
@@ -157,21 +152,15 @@ pub const SRO_API_VERSION: u16 = 2;
 /// PerformanceTelemetry interface.
 ///
 /// New implementations should use MetricRule.
-#[deprecated(
-    note = "Use configurable MetricRule values instead."
-)]
+#[deprecated(note = "Use configurable MetricRule values instead.")]
 pub const DEFAULT_LATENCY_THRESHOLD_US: u64 = 50;
 
 /// Legacy instruction-count threshold.
-#[deprecated(
-    note = "Use configurable MetricRule values instead."
-)]
+#[deprecated(note = "Use configurable MetricRule values instead.")]
 pub const DEFAULT_INSTRUCTION_THRESHOLD: usize = 10;
 
 /// Legacy cache-miss threshold.
-#[deprecated(
-    note = "Use configurable MetricRule values instead."
-)]
+#[deprecated(note = "Use configurable MetricRule values instead.")]
 pub const DEFAULT_CACHE_MISS_THRESHOLD: f64 = 0.10;
 
 /// Result of an SRO operation.
@@ -201,11 +190,7 @@ pub enum MetricComparison {
 }
 
 impl MetricComparison {
-    fn matches(
-        self,
-        observed: MeasurementValue,
-        threshold: MeasurementValue,
-    ) -> SroResult<bool> {
+    fn matches(self, observed: MeasurementValue, threshold: MeasurementValue) -> SroResult<bool> {
         use MetricComparison::*;
 
         let ordering = compare_values(observed, threshold)?;
@@ -235,10 +220,7 @@ fn compare_values(
 
         (Signed(a), Signed(b)) => Ok(a.cmp(&b)),
 
-        (Float(a), Float(b)) => {
-            a.partial_cmp(&b)
-                .ok_or(SroError::InvalidMeasurementValue)
-        }
+        (Float(a), Float(b)) => a.partial_cmp(&b).ok_or(SroError::InvalidMeasurementValue),
 
         _ => Err(SroError::NumericRepresentationMismatch),
     }
@@ -282,13 +264,8 @@ impl fmt::Display for SroRuleId {
 ///
 /// No arbitrary maximum length is imposed.
 fn validate_identifier(value: &str) -> SroResult<()> {
-    if value.is_empty()
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
-        return Err(SroError::InvalidIdentifier(
-            value.to_owned(),
-        ));
+    if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
+        return Err(SroError::InvalidIdentifier(value.to_owned()));
     }
 
     Ok(())
@@ -422,14 +399,9 @@ impl SroConfig {
     /// Registers a metric rule.
     ///
     /// Duplicate rule identities are rejected.
-    pub fn register_rule(
-        &mut self,
-        rule: MetricRule,
-    ) -> SroResult<()> {
+    pub fn register_rule(&mut self, rule: MetricRule) -> SroResult<()> {
         if self.rules.contains_key(&rule.id) {
-            return Err(SroError::DuplicateRule(
-                rule.id.to_string(),
-            ));
+            return Err(SroError::DuplicateRule(rule.id.to_string()));
         }
 
         self.rules.insert(rule.id.clone(), rule);
@@ -440,10 +412,7 @@ impl SroConfig {
     /// Sets an optional legacy history-retention budget.
     ///
     /// This is not a limit on profiling or optimization.
-    pub fn set_legacy_history_capacity(
-        &mut self,
-        capacity: usize,
-    ) {
+    pub fn set_legacy_history_capacity(&mut self, capacity: usize) {
         self.legacy_history_capacity = capacity;
     }
 
@@ -459,8 +428,7 @@ impl SroConfig {
             || !(0.0..=1.0).contains(&self.cache_miss_threshold)
         {
             return Err(SroError::InvalidConfiguration(
-                "legacy cache-miss threshold must be within [0, 1]"
-                    .to_owned(),
+                "legacy cache-miss threshold must be within [0, 1]".to_owned(),
             ));
         }
 
@@ -585,9 +553,7 @@ impl SroAssessment {
 /// New profiling integrations should use
 /// `compiler::profiling::measurements::Measurement`.
 #[derive(Debug, Clone, PartialEq)]
-#[deprecated(
-    note = "Use canonical compiler profiling Measurement."
-)]
+#[deprecated(note = "Use canonical compiler profiling Measurement.")]
 pub struct PerformanceTelemetry {
     /// Backend identity.
     pub backend_name: String,
@@ -615,9 +581,7 @@ impl PerformanceTelemetry {
 
         validate_identifier(&backend_name)?;
 
-        if !cache_miss_rate.is_finite()
-            || !(0.0..=1.0).contains(&cache_miss_rate)
-        {
+        if !cache_miss_rate.is_finite() || !(0.0..=1.0).contains(&cache_miss_rate) {
             return Err(SroError::InvalidCacheMissRate);
         }
 
@@ -700,9 +664,7 @@ impl SroAction {
 
 /// Historical structured SRO decision.
 #[derive(Debug, Clone, PartialEq)]
-#[deprecated(
-    note = "Use SroAssessment and OptimizationHint."
-)]
+#[deprecated(note = "Use SroAssessment and OptimizationHint.")]
 pub struct SroDecision {
     /// Backend identity.
     pub backend_name: String,
@@ -759,52 +721,34 @@ pub enum SroError {
 }
 
 impl fmt::Display for SroError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier(value) => {
                 write!(formatter, "invalid SRO identifier: {value}")
             }
 
             Self::InvalidMeasurementValue => {
-                formatter.write_str(
-                    "invalid or non-finite SRO measurement",
-                )
+                formatter.write_str("invalid or non-finite SRO measurement")
             }
 
             Self::NumericRepresentationMismatch => {
-                formatter.write_str(
-                    "incompatible numeric measurement representations",
-                )
+                formatter.write_str("incompatible numeric measurement representations")
             }
 
             Self::InvalidCacheMissRate => {
-                formatter.write_str(
-                    "cache-miss ratio must be finite and within [0, 1]",
-                )
+                formatter.write_str("cache-miss ratio must be finite and within [0, 1]")
             }
 
             Self::InvalidConfiguration(reason) => {
-                write!(
-                    formatter,
-                    "invalid SRO configuration: {reason}"
-                )
+                write!(formatter, "invalid SRO configuration: {reason}")
             }
 
             Self::DuplicateRule(rule) => {
-                write!(
-                    formatter,
-                    "duplicate SRO rule: {rule}"
-                )
+                write!(formatter, "duplicate SRO rule: {rule}")
             }
 
             Self::IntegrationFailure(reason) => {
-                write!(
-                    formatter,
-                    "SRO integration failure: {reason}"
-                )
+                write!(formatter, "SRO integration failure: {reason}")
             }
         }
     }
@@ -867,30 +811,22 @@ impl SelfReflectiveOptimizer {
     /// profiling-measurement validation.
     ///
     /// No history is mutated.
-    pub fn assess(
-        &self,
-        measurement: &Measurement,
-    ) -> SroResult<SroAssessment> {
+    pub fn assess(&self, measurement: &Measurement) -> SroResult<SroAssessment> {
         let mut hints = Vec::new();
 
         for rule in self.config.rules.values() {
-            if measurement.name() != &rule.metric
-                || measurement.unit() != &rule.unit
-            {
+            if measurement.name() != &rule.metric || measurement.unit() != &rule.unit {
                 continue;
             }
 
-            if !rule
-                .accepted_stability
-                .contains(&measurement.stability())
-            {
+            if !rule.accepted_stability.contains(&measurement.stability()) {
                 continue;
             }
 
-            if rule.comparison.matches(
-                measurement.value(),
-                rule.threshold,
-            )? {
+            if rule
+                .comparison
+                .matches(measurement.value(), rule.threshold)?
+            {
                 hints.push(OptimizationHint {
                     rule_id: rule.id.clone(),
                     metric_name: measurement.name().as_str().to_owned(),
@@ -902,9 +838,7 @@ impl SelfReflectiveOptimizer {
                     source: measurement.source().as_str().to_owned(),
                     stability: measurement.stability(),
                     stage: measurement.stage().map(ToString::to_string),
-                    compilation_identity: measurement
-                        .compilation_identity()
-                        .map(str::to_owned),
+                    compilation_identity: measurement.compilation_identity().map(str::to_owned),
                 });
             }
         }
@@ -934,10 +868,7 @@ impl SelfReflectiveOptimizer {
     ///
     /// If history retention is disabled, the observation is validated
     /// but not retained.
-    pub fn record_telemetry(
-        &mut self,
-        telemetry: PerformanceTelemetry,
-    ) -> SroResult<()> {
+    pub fn record_telemetry(&mut self, telemetry: PerformanceTelemetry) -> SroResult<()> {
         PerformanceTelemetry::new(
             telemetry.backend_name.clone(),
             telemetry.execution_latency_us,
@@ -964,10 +895,7 @@ impl SelfReflectiveOptimizer {
     ///
     /// This method does not modify any backend, instruction set,
     /// optimization pass or program representation.
-    pub fn evaluate(
-        &mut self,
-        telemetry: &PerformanceTelemetry,
-    ) -> SroResult<SroDecision> {
+    pub fn evaluate(&mut self, telemetry: &PerformanceTelemetry) -> SroResult<SroDecision> {
         let telemetry = PerformanceTelemetry::new(
             telemetry.backend_name.clone(),
             telemetry.execution_latency_us,
@@ -998,21 +926,16 @@ impl SelfReflectiveOptimizer {
     ) -> Vec<OptimizationTrigger> {
         let mut triggers = Vec::new();
 
-        if telemetry.execution_latency_us
-            >= self.config.latency_threshold_us
-        {
+        if telemetry.execution_latency_us >= self.config.latency_threshold_us {
             triggers.push(OptimizationTrigger::HighLatency);
         }
 
-        if telemetry.instruction_count
-            >= self.config.instruction_threshold
-        {
+        if telemetry.instruction_count >= self.config.instruction_threshold {
             triggers.push(OptimizationTrigger::HighInstructionCount);
         }
 
         if telemetry.cache_miss_rate.is_finite()
-            && telemetry.cache_miss_rate
-                >= self.config.cache_miss_threshold
+            && telemetry.cache_miss_rate >= self.config.cache_miss_threshold
         {
             triggers.push(OptimizationTrigger::HighCacheMissRate);
         }
@@ -1023,25 +946,15 @@ impl SelfReflectiveOptimizer {
     /// Legacy-compatible string recommendation.
     ///
     /// This method does not perform optimization.
-    pub fn evaluate_and_optimize(
-        &self,
-        telemetry: &PerformanceTelemetry,
-    ) -> String {
-        match determine_action(
-            &self.evaluate_without_recording(telemetry),
-        ) {
-            SroAction::NoChange => {
-                "STANDARD_INSTRUCTION_SET".to_owned()
-            }
+    pub fn evaluate_and_optimize(&self, telemetry: &PerformanceTelemetry) -> String {
+        match determine_action(&self.evaluate_without_recording(telemetry)) {
+            SroAction::NoChange => "STANDARD_INSTRUCTION_SET".to_owned(),
 
-            SroAction::InstructionFusion
-            | SroAction::CombinedOptimization => {
+            SroAction::InstructionFusion | SroAction::CombinedOptimization => {
                 "OPTIMIZED_FUSED_INSTRUCTION_SET".to_owned()
             }
 
-            SroAction::CacheOptimization => {
-                "CACHE_OPTIMIZED_INSTRUCTION_SET".to_owned()
-            }
+            SroAction::CacheOptimization => "CACHE_OPTIMIZED_INSTRUCTION_SET".to_owned(),
         }
     }
 
@@ -1061,20 +974,15 @@ impl SelfReflectiveOptimizer {
 // LEGACY CLASSIFICATION
 // ============================================================================
 
-fn determine_action(
-    triggers: &[OptimizationTrigger],
-) -> SroAction {
+fn determine_action(triggers: &[OptimizationTrigger]) -> SroAction {
     let has_instruction = triggers.iter().any(|trigger| {
         matches!(
             trigger,
-            OptimizationTrigger::HighLatency
-                | OptimizationTrigger::HighInstructionCount
+            OptimizationTrigger::HighLatency | OptimizationTrigger::HighInstructionCount
         )
     });
 
-    let has_cache = triggers.contains(
-        &OptimizationTrigger::HighCacheMissRate,
-    );
+    let has_cache = triggers.contains(&OptimizationTrigger::HighCacheMissRate);
 
     match (has_instruction, has_cache) {
         (false, false) => SroAction::NoChange,
@@ -1095,9 +1003,7 @@ fn determine_action(
 mod tests {
     use super::*;
 
-    use crate::compiler::profiling::measurements::{
-        MeasurementSource,
-    };
+    use crate::compiler::profiling::measurements::MeasurementSource;
 
     use crate::distributed::observability::events::EventTimestamp;
 
@@ -1109,10 +1015,7 @@ mod tests {
         MetricUnit::new(name).unwrap()
     }
 
-    fn measurement(
-        value: MeasurementValue,
-        stability: MeasurementStability,
-    ) -> Measurement {
+    fn measurement(value: MeasurementValue, stability: MeasurementStability) -> Measurement {
         Measurement::new(
             metric("compiler.operation.count"),
             unit("operations"),
@@ -1177,8 +1080,7 @@ mod tests {
 
         config.register_rule(rule()).unwrap();
 
-        let optimizer =
-            SelfReflectiveOptimizer::with_config(config).unwrap();
+        let optimizer = SelfReflectiveOptimizer::with_config(config).unwrap();
 
         let result = optimizer
             .assess(&measurement(
@@ -1196,8 +1098,7 @@ mod tests {
 
         config.register_rule(rule()).unwrap();
 
-        let optimizer =
-            SelfReflectiveOptimizer::with_config(config).unwrap();
+        let optimizer = SelfReflectiveOptimizer::with_config(config).unwrap();
 
         let result = optimizer
             .assess(&measurement(
@@ -1245,13 +1146,7 @@ mod tests {
     #[test]
     fn no_history_is_retained_by_default() {
         #[allow(deprecated)]
-        let telemetry = PerformanceTelemetry::new(
-            "test.backend",
-            100,
-            100,
-            0.1,
-        )
-        .unwrap();
+        let telemetry = PerformanceTelemetry::new("test.backend", 100, 100, 0.1).unwrap();
 
         let mut optimizer = SelfReflectiveOptimizer::new();
 
@@ -1263,25 +1158,16 @@ mod tests {
     #[test]
     fn configured_history_retention_is_respected() {
         #[allow(deprecated)]
-        let telemetry = PerformanceTelemetry::new(
-            "test.backend",
-            100,
-            100,
-            0.1,
-        )
-        .unwrap();
+        let telemetry = PerformanceTelemetry::new("test.backend", 100, 100, 0.1).unwrap();
 
         let mut config = SroConfig::default();
 
         config.set_legacy_history_capacity(2);
 
-        let mut optimizer =
-            SelfReflectiveOptimizer::with_config(config).unwrap();
+        let mut optimizer = SelfReflectiveOptimizer::with_config(config).unwrap();
 
         for _ in 0..3 {
-            optimizer
-                .record_telemetry(telemetry.clone())
-                .unwrap();
+            optimizer.record_telemetry(telemetry.clone()).unwrap();
         }
 
         assert_eq!(optimizer.history_len(), 2);

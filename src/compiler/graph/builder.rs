@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -92,21 +91,13 @@ use std::error::Error;
 use std::fmt;
 
 use super::edges::{
-    CompilationGraphEdge,
-    CompilationGraphEdgeId,
-    CompilationGraphEdgeSet,
-    CompilationGraphEdgeKind,
-    GraphEdgesError,
+    CompilationGraphEdge, CompilationGraphEdgeId, CompilationGraphEdgeKind,
+    CompilationGraphEdgeSet, GraphEdgesError,
 };
 
 use super::model::{
-    CanonicalEntityRef,
-    CompilationGraph,
-    CompilationGraphId,
-    CompilationGraphNode,
-    CompilationGraphNodeId,
-    CompilationGraphNodeKind,
-    GraphModelError,
+    CanonicalEntityRef, CompilationGraph, CompilationGraphId, CompilationGraphNode,
+    CompilationGraphNodeId, CompilationGraphNodeKind, GraphModelError,
 };
 
 // ============================================================================
@@ -131,51 +122,29 @@ pub type GraphBuilderResult<T> = Result<T, GraphBuilderError>;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum GraphBuilderError {
-
     /// A node identity has already been registered.
-    DuplicateNode {
-        node_id: String,
-    },
+    DuplicateNode { node_id: String },
 
     /// An edge identity has already been registered.
-    DuplicateEdge {
-        edge_id: String,
-    },
+    DuplicateEdge { edge_id: String },
 
     /// An edge references a node not registered in this builder.
-    UnknownEndpoint {
-        node_id: String,
-    },
+    UnknownEndpoint { node_id: String },
 
     /// An identity belongs to another graph.
-    GraphIdentityMismatch {
-        expected: String,
-        actual: String,
-    },
+    GraphIdentityMismatch { expected: String, actual: String },
 
     /// A configured node budget was exceeded.
-    NodeBudgetExceeded {
-        limit: u128,
-        requested: u128,
-    },
+    NodeBudgetExceeded { limit: u128, requested: u128 },
 
     /// A configured edge budget was exceeded.
-    EdgeBudgetExceeded {
-        limit: u128,
-        requested: u128,
-    },
+    EdgeBudgetExceeded { limit: u128, requested: u128 },
 
     /// A configured metadata budget was exceeded.
-    MetadataBudgetExceeded {
-        limit: u128,
-        requested: u128,
-    },
+    MetadataBudgetExceeded { limit: u128, requested: u128 },
 
     /// A configured work budget was exceeded.
-    WorkBudgetExceeded {
-        limit: u128,
-        requested: u128,
-    },
+    WorkBudgetExceeded { limit: u128, requested: u128 },
 
     /// Arithmetic accounting overflowed.
     AccountingOverflow,
@@ -187,37 +156,21 @@ pub enum GraphBuilderError {
     },
 
     /// The underlying graph model rejected construction.
-    GraphModel {
-        source: GraphModelError,
-    },
+    GraphModel { source: GraphModelError },
 
     /// The underlying graph edge subsystem rejected construction.
-    GraphEdges {
-        source: GraphEdgesError,
-    },
+    GraphEdges { source: GraphEdgesError },
 }
 
 impl fmt::Display for GraphBuilderError {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-
             Self::DuplicateNode { node_id } => {
-                write!(
-                    formatter,
-                    "duplicate compilation graph node: {node_id}"
-                )
+                write!(formatter, "duplicate compilation graph node: {node_id}")
             }
 
             Self::DuplicateEdge { edge_id } => {
-                write!(
-                    formatter,
-                    "duplicate compilation graph edge: {edge_id}"
-                )
+                write!(formatter, "duplicate compilation graph edge: {edge_id}")
             }
 
             Self::UnknownEndpoint { node_id } => {
@@ -227,50 +180,35 @@ impl fmt::Display for GraphBuilderError {
                 )
             }
 
-            Self::GraphIdentityMismatch {
-                expected,
-                actual,
-            } => {
+            Self::GraphIdentityMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "graph identity mismatch: expected {expected}, got {actual}"
                 )
             }
 
-            Self::NodeBudgetExceeded {
-                limit,
-                requested,
-            } => {
+            Self::NodeBudgetExceeded { limit, requested } => {
                 write!(
                     formatter,
                     "graph node budget exceeded: limit {limit}, requested {requested}"
                 )
             }
 
-            Self::EdgeBudgetExceeded {
-                limit,
-                requested,
-            } => {
+            Self::EdgeBudgetExceeded { limit, requested } => {
                 write!(
                     formatter,
                     "graph edge budget exceeded: limit {limit}, requested {requested}"
                 )
             }
 
-            Self::MetadataBudgetExceeded {
-                limit,
-                requested,
-            } => {
+            Self::MetadataBudgetExceeded { limit, requested } => {
                 write!(
                     formatter,
                     "graph metadata budget exceeded: limit {limit}, requested {requested}"
                 )
             }
 
-            Self::WorkBudgetExceeded {
-                limit,
-                requested,
-            } => {
+            Self::WorkBudgetExceeded { limit, requested } => {
                 write!(
                     formatter,
                     "graph construction work budget exceeded: limit {limit}, requested {requested}"
@@ -278,9 +216,7 @@ impl fmt::Display for GraphBuilderError {
             }
 
             Self::AccountingOverflow => {
-                formatter.write_str(
-                    "compilation graph builder accounting overflow"
-                )
+                formatter.write_str("compilation graph builder accounting overflow")
             }
 
             Self::AllocationFailure {
@@ -294,30 +230,19 @@ impl fmt::Display for GraphBuilderError {
             }
 
             Self::GraphModel { source } => {
-                write!(
-                    formatter,
-                    "compilation graph model error: {source}"
-                )
+                write!(formatter, "compilation graph model error: {source}")
             }
 
             Self::GraphEdges { source } => {
-                write!(
-                    formatter,
-                    "compilation graph edge error: {source}"
-                )
+                write!(formatter, "compilation graph edge error: {source}")
             }
         }
     }
 }
 
 impl Error for GraphBuilderError {
-
-    fn source(
-        &self,
-    ) -> Option<&(dyn Error + 'static)> {
-
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-
             Self::GraphModel { source } => Some(source),
 
             Self::GraphEdges { source } => Some(source),
@@ -328,17 +253,13 @@ impl Error for GraphBuilderError {
 }
 
 impl From<GraphModelError> for GraphBuilderError {
-
     fn from(source: GraphModelError) -> Self {
-
         Self::GraphModel { source }
     }
 }
 
 impl From<GraphEdgesError> for GraphBuilderError {
-
     fn from(source: GraphEdgesError) -> Self {
-
         Self::GraphEdges { source }
     }
 }
@@ -355,15 +276,8 @@ impl From<GraphEdgesError> for GraphBuilderError {
 /// None means that this particular budget is not configured.
 ///
 /// Actual memory and address-space limitations still apply.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Default,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct GraphBuilderConfig {
-
     /// Optional maximum number of graph nodes.
     pub max_nodes: Option<u128>,
 
@@ -378,22 +292,16 @@ pub struct GraphBuilderConfig {
 }
 
 impl GraphBuilderConfig {
-
     /// Validate that configured limits are representable.
     ///
     /// Zero is permitted and means that no corresponding entries
     /// may be inserted.
     pub fn validate(&self) -> GraphBuilderResult<()> {
-
         Ok(())
     }
 
     /// Check the requested node count.
-    fn check_nodes(
-        &self,
-        requested: u128,
-    ) -> GraphBuilderResult<()> {
-
+    fn check_nodes(&self, requested: u128) -> GraphBuilderResult<()> {
         check_limit(
             self.max_nodes,
             requested,
@@ -405,11 +313,7 @@ impl GraphBuilderConfig {
     }
 
     /// Check the requested edge count.
-    fn check_edges(
-        &self,
-        requested: u128,
-    ) -> GraphBuilderResult<()> {
-
+    fn check_edges(&self, requested: u128) -> GraphBuilderResult<()> {
         check_limit(
             self.max_edges,
             requested,
@@ -421,11 +325,7 @@ impl GraphBuilderConfig {
     }
 
     /// Check estimated metadata consumption.
-    fn check_metadata(
-        &self,
-        requested: u128,
-    ) -> GraphBuilderResult<()> {
-
+    fn check_metadata(&self, requested: u128) -> GraphBuilderResult<()> {
         check_limit(
             self.max_metadata_bytes,
             requested,
@@ -437,11 +337,7 @@ impl GraphBuilderConfig {
     }
 
     /// Check builder work consumption.
-    fn check_work(
-        &self,
-        requested: u128,
-    ) -> GraphBuilderResult<()> {
-
+    fn check_work(&self, requested: u128) -> GraphBuilderResult<()> {
         check_limit(
             self.max_work_units,
             requested,
@@ -458,9 +354,7 @@ fn check_limit(
     requested: u128,
     error: GraphBuilderError,
 ) -> GraphBuilderResult<()> {
-
     if let Some(limit) = limit {
-
         if requested > limit {
             return Err(error);
         }
@@ -480,48 +374,39 @@ fn check_limit(
 /// Neither structure duplicates the other's ownership.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuiltCompilationGraph {
-
     graph: CompilationGraph,
 
     edges: CompilationGraphEdgeSet,
 }
 
 impl BuiltCompilationGraph {
-
     /// Return the canonical compilation graph.
     #[must_use]
     pub fn graph(&self) -> &CompilationGraph {
-
         &self.graph
     }
 
     /// Return the canonical graph edge set.
     #[must_use]
     pub fn edges(&self) -> &CompilationGraphEdgeSet {
-
         &self.edges
     }
 
     /// Consume the result and return both canonical structures.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (CompilationGraph, CompilationGraphEdgeSet) {
-
+    pub fn into_parts(self) -> (CompilationGraph, CompilationGraphEdgeSet) {
         (self.graph, self.edges)
     }
 
     /// Return the number of graph nodes.
     #[must_use]
     pub fn node_count(&self) -> usize {
-
         self.graph.node_count()
     }
 
     /// Return the number of graph edges.
     #[must_use]
     pub fn edge_count(&self) -> usize {
-
         self.edges.edge_count()
     }
 }
@@ -544,7 +429,6 @@ impl BuiltCompilationGraph {
 /// Concurrent mutation of one builder requires external synchronization.
 #[derive(Debug)]
 pub struct CompilationGraphBuilder {
-
     graph_id: CompilationGraphId,
 
     config: GraphBuilderConfig,
@@ -565,7 +449,6 @@ pub struct CompilationGraphBuilder {
 }
 
 impl CompilationGraphBuilder {
-
     // ------------------------------------------------------------------------
     // CONSTRUCTION
     // ------------------------------------------------------------------------
@@ -573,14 +456,8 @@ impl CompilationGraphBuilder {
     /// Construct a builder with no configured operational ceilings.
     ///
     /// Construction is subject to available system resources.
-    pub fn new(
-        graph_id: CompilationGraphId,
-    ) -> GraphBuilderResult<Self> {
-
-        Self::with_config(
-            graph_id,
-            GraphBuilderConfig::default(),
-        )
+    pub fn new(graph_id: CompilationGraphId) -> GraphBuilderResult<Self> {
+        Self::with_config(graph_id, GraphBuilderConfig::default())
     }
 
     /// Construct a builder with explicit operational budgets.
@@ -588,20 +465,11 @@ impl CompilationGraphBuilder {
         graph_id: CompilationGraphId,
         config: GraphBuilderConfig,
     ) -> GraphBuilderResult<Self> {
-
         config.validate()?;
 
-        let empty_graph = CompilationGraph::new(
-            graph_id.clone(),
-            Vec::new(),
-            BTreeMap::new(),
-        )?;
+        let empty_graph = CompilationGraph::new(graph_id.clone(), Vec::new(), BTreeMap::new())?;
 
-        let empty_edges = CompilationGraphEdgeSet::new(
-            &empty_graph,
-            Vec::new(),
-            BTreeMap::new(),
-        )?;
+        let empty_edges = CompilationGraphEdgeSet::new(&empty_graph, Vec::new(), BTreeMap::new())?;
 
         let metadata_bytes = checked_add(
             empty_graph.estimated_metadata_bytes()?,
@@ -626,28 +494,24 @@ impl CompilationGraphBuilder {
     /// Return the identity of the graph being constructed.
     #[must_use]
     pub fn graph_id(&self) -> &CompilationGraphId {
-
         &self.graph_id
     }
 
     /// Return the construction configuration.
     #[must_use]
     pub fn config(&self) -> &GraphBuilderConfig {
-
         &self.config
     }
 
     /// Return the current work accounting.
     #[must_use]
     pub const fn work_units(&self) -> u128 {
-
         self.work_units
     }
 
     /// Return the current estimated metadata accounting.
     #[must_use]
     pub const fn metadata_bytes(&self) -> u128 {
-
         self.metadata_bytes
     }
 
@@ -658,41 +522,30 @@ impl CompilationGraphBuilder {
     /// Return the number of staged nodes.
     #[must_use]
     pub fn node_count(&self) -> usize {
-
         self.nodes.len()
     }
 
     /// Return the number of staged edges.
     #[must_use]
     pub fn edge_count(&self) -> usize {
-
         self.edges.len()
     }
 
     /// Return whether no nodes have been staged.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-
         self.nodes.is_empty()
     }
 
     /// Check whether a node identity is registered.
     #[must_use]
-    pub fn contains_node(
-        &self,
-        id: &CompilationGraphNodeId,
-    ) -> bool {
-
+    pub fn contains_node(&self, id: &CompilationGraphNodeId) -> bool {
         self.node_ids.contains(id)
     }
 
     /// Check whether an edge identity is registered.
     #[must_use]
-    pub fn contains_edge(
-        &self,
-        id: &CompilationGraphEdgeId,
-    ) -> bool {
-
+    pub fn contains_edge(&self, id: &CompilationGraphEdgeId) -> bool {
         self.edge_ids.contains(id)
     }
 
@@ -711,26 +564,19 @@ impl CompilationGraphBuilder {
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> GraphBuilderResult<()> {
-
         let key = key.into();
         let value = value.into();
 
-        if key.trim().is_empty()
-            || key.chars().any(char::is_control)
-        {
-            return Err(
-                GraphBuilderError::GraphModel {
-                    source: GraphModelError::InvalidMetadataKey,
-                },
-            );
+        if key.trim().is_empty() || key.chars().any(char::is_control) {
+            return Err(GraphBuilderError::GraphModel {
+                source: GraphModelError::InvalidMetadataKey,
+            });
         }
 
         if value.chars().any(char::is_control) {
-            return Err(
-                GraphBuilderError::GraphModel {
-                    source: GraphModelError::InvalidMetadataValue,
-                },
-            );
+            return Err(GraphBuilderError::GraphModel {
+                source: GraphModelError::InvalidMetadataValue,
+            });
         }
 
         let mut candidate = self.graph_metadata.clone();
@@ -739,16 +585,12 @@ impl CompilationGraphBuilder {
 
         let new_bytes = metadata_map_bytes(&candidate)?;
 
-        let base_bytes = self.metadata_bytes
-            .checked_sub(
-                metadata_map_bytes(&self.graph_metadata)?,
-            )
+        let base_bytes = self
+            .metadata_bytes
+            .checked_sub(metadata_map_bytes(&self.graph_metadata)?)
             .ok_or(GraphBuilderError::AccountingOverflow)?;
 
-        let requested = checked_add(
-            base_bytes,
-            new_bytes,
-        )?;
+        let requested = checked_add(base_bytes, new_bytes)?;
 
         self.config.check_metadata(requested)?;
 
@@ -775,14 +617,7 @@ impl CompilationGraphBuilder {
         label: Option<String>,
         metadata: BTreeMap<String, String>,
     ) -> GraphBuilderResult<CompilationGraphNodeId> {
-
-        let node = CompilationGraphNode::new(
-            id,
-            kind,
-            entity,
-            label,
-            metadata,
-        )?;
+        let node = CompilationGraphNode::new(id, kind, entity, label, metadata)?;
 
         self.insert_node(node)
     }
@@ -798,44 +633,29 @@ impl CompilationGraphBuilder {
         &mut self,
         node: CompilationGraphNode,
     ) -> GraphBuilderResult<CompilationGraphNodeId> {
-
         node.validate()?;
 
         let id = node.id().clone();
 
         if self.node_ids.contains(&id) {
-
-            return Err(
-                GraphBuilderError::DuplicateNode {
-                    node_id: id.to_string(),
-                },
-            );
+            return Err(GraphBuilderError::DuplicateNode {
+                node_id: id.to_string(),
+            });
         }
 
-        let requested_nodes = checked_count(
-            self.nodes.len(),
-        )?;
+        let requested_nodes = checked_count(self.nodes.len())?;
 
-        let requested_nodes = checked_add(
-            requested_nodes,
-            1,
-        )?;
+        let requested_nodes = checked_add(requested_nodes, 1)?;
 
         self.config.check_nodes(requested_nodes)?;
 
         let new_metadata = node.estimated_metadata_bytes()?;
 
-        let requested_metadata = checked_add(
-            self.metadata_bytes,
-            new_metadata,
-        )?;
+        let requested_metadata = checked_add(self.metadata_bytes, new_metadata)?;
 
         self.config.check_metadata(requested_metadata)?;
 
-        let requested_work = checked_add(
-            self.work_units,
-            1,
-        )?;
+        let requested_work = checked_add(self.work_units, 1)?;
 
         self.config.check_work(requested_work)?;
 
@@ -874,14 +694,7 @@ impl CompilationGraphBuilder {
         target: CompilationGraphNodeId,
         metadata: BTreeMap<String, String>,
     ) -> GraphBuilderResult<CompilationGraphEdgeId> {
-
-        let edge = CompilationGraphEdge::new(
-            id,
-            kind,
-            source,
-            target,
-            metadata,
-        )?;
+        let edge = CompilationGraphEdge::new(id, kind, source, target, metadata)?;
 
         self.insert_edge(edge)
     }
@@ -896,43 +709,30 @@ impl CompilationGraphBuilder {
         &mut self,
         edge: CompilationGraphEdge,
     ) -> GraphBuilderResult<CompilationGraphEdgeId> {
-
         edge.validate()?;
 
         let id = edge.id().clone();
 
         if self.edge_ids.contains(&id) {
-
-            return Err(
-                GraphBuilderError::DuplicateEdge {
-                    edge_id: id.to_string(),
-                },
-            );
+            return Err(GraphBuilderError::DuplicateEdge {
+                edge_id: id.to_string(),
+            });
         }
 
         self.check_endpoint(edge.source())?;
         self.check_endpoint(edge.target())?;
 
-        let requested_edges = checked_add(
-            checked_count(self.edges.len())?,
-            1,
-        )?;
+        let requested_edges = checked_add(checked_count(self.edges.len())?, 1)?;
 
         self.config.check_edges(requested_edges)?;
 
         let new_metadata = edge.estimated_metadata_bytes()?;
 
-        let requested_metadata = checked_add(
-            self.metadata_bytes,
-            new_metadata,
-        )?;
+        let requested_metadata = checked_add(self.metadata_bytes, new_metadata)?;
 
         self.config.check_metadata(requested_metadata)?;
 
-        let requested_work = checked_add(
-            self.work_units,
-            1,
-        )?;
+        let requested_work = checked_add(self.work_units, 1)?;
 
         self.config.check_work(requested_work)?;
 
@@ -957,18 +757,11 @@ impl CompilationGraphBuilder {
     // VALIDATION
     // ------------------------------------------------------------------------
 
-    fn check_endpoint(
-        &self,
-        id: &CompilationGraphNodeId,
-    ) -> GraphBuilderResult<()> {
-
+    fn check_endpoint(&self, id: &CompilationGraphNodeId) -> GraphBuilderResult<()> {
         if !self.node_ids.contains(id) {
-
-            return Err(
-                GraphBuilderError::UnknownEndpoint {
-                    node_id: id.to_string(),
-                },
-            );
+            return Err(GraphBuilderError::UnknownEndpoint {
+                node_id: id.to_string(),
+            });
         }
 
         Ok(())
@@ -993,34 +786,20 @@ impl CompilationGraphBuilder {
     /// - Execution correctness.
     ///
     /// Those guarantees belong to downstream authorities.
-    pub fn build(
-        self,
-    ) -> GraphBuilderResult<BuiltCompilationGraph> {
-
-        let graph = CompilationGraph::new(
-            self.graph_id,
-            self.nodes,
-            self.graph_metadata,
-        )
-        .map_err(GraphBuilderError::from)?;
-
-        graph.validate()
+    pub fn build(self) -> GraphBuilderResult<BuiltCompilationGraph> {
+        let graph = CompilationGraph::new(self.graph_id, self.nodes, self.graph_metadata)
             .map_err(GraphBuilderError::from)?;
 
-        let edges = CompilationGraphEdgeSet::new(
-            &graph,
-            self.edges,
-            BTreeMap::new(),
-        )
-        .map_err(GraphBuilderError::from)?;
+        graph.validate().map_err(GraphBuilderError::from)?;
 
-        edges.validate_against(&graph)
+        let edges = CompilationGraphEdgeSet::new(&graph, self.edges, BTreeMap::new())
             .map_err(GraphBuilderError::from)?;
 
-        Ok(BuiltCompilationGraph {
-            graph,
-            edges,
-        })
+        edges
+            .validate_against(&graph)
+            .map_err(GraphBuilderError::from)?;
+
+        Ok(BuiltCompilationGraph { graph, edges })
     }
 }
 
@@ -1028,43 +807,25 @@ impl CompilationGraphBuilder {
 // ACCOUNTING
 // ============================================================================
 
-fn checked_add(
-    left: u128,
-    right: u128,
-) -> GraphBuilderResult<u128> {
-
+fn checked_add(left: u128, right: u128) -> GraphBuilderResult<u128> {
     left.checked_add(right)
         .ok_or(GraphBuilderError::AccountingOverflow)
 }
 
-fn checked_count(
-    count: usize,
-) -> GraphBuilderResult<u128> {
-
-    u128::try_from(count)
-        .map_err(|_| GraphBuilderError::AccountingOverflow)
+fn checked_count(count: usize) -> GraphBuilderResult<u128> {
+    u128::try_from(count).map_err(|_| GraphBuilderError::AccountingOverflow)
 }
 
 /// Estimate metadata map storage using UTF-8 payload sizes.
 ///
 /// This is accounting information, not an exact heap measurement.
-fn metadata_map_bytes(
-    metadata: &BTreeMap<String, String>,
-) -> GraphBuilderResult<u128> {
-
+fn metadata_map_bytes(metadata: &BTreeMap<String, String>) -> GraphBuilderResult<u128> {
     let mut total = 0_u128;
 
     for (key, value) in metadata {
+        total = checked_add(total, key.len() as u128)?;
 
-        total = checked_add(
-            total,
-            key.len() as u128,
-        )?;
-
-        total = checked_add(
-            total,
-            value.len() as u128,
-        )?;
+        total = checked_add(total, value.len() as u128)?;
     }
 
     Ok(total)
@@ -1080,43 +841,22 @@ mod tests {
     use super::*;
 
     fn graph_id() -> CompilationGraphId {
-
-        CompilationGraphId::new("compiler.test.graph")
-            .expect("valid graph ID")
+        CompilationGraphId::new("compiler.test.graph").expect("valid graph ID")
     }
 
-    fn node_id(
-        value: &str,
-    ) -> CompilationGraphNodeId {
-
-        CompilationGraphNodeId::new(value)
-            .expect("valid node ID")
+    fn node_id(value: &str) -> CompilationGraphNodeId {
+        CompilationGraphNodeId::new(value).expect("valid node ID")
     }
 
-    fn edge_id(
-        value: &str,
-    ) -> CompilationGraphEdgeId {
-
-        CompilationGraphEdgeId::new(value)
-            .expect("valid edge ID")
+    fn edge_id(value: &str) -> CompilationGraphEdgeId {
+        CompilationGraphEdgeId::new(value).expect("valid edge ID")
     }
 
-    fn node(
-        id: &str,
-    ) -> CompilationGraphNode {
-
+    fn node(id: &str) -> CompilationGraphNode {
         CompilationGraphNode::new(
             node_id(id),
-            CompilationGraphNodeKind::new(
-                "compiler.test.node",
-            )
-            .expect("valid kind"),
-            CanonicalEntityRef::new(
-                "compiler.test",
-                "entity",
-                id,
-            )
-            .expect("valid entity"),
+            CompilationGraphNodeKind::new("compiler.test.node").expect("valid kind"),
+            CanonicalEntityRef::new("compiler.test", "entity", id).expect("valid entity"),
             None,
             BTreeMap::new(),
         )
@@ -1124,23 +864,13 @@ mod tests {
     }
 
     fn builder() -> CompilationGraphBuilder {
-
-        CompilationGraphBuilder::new(graph_id())
-            .expect("valid builder")
+        CompilationGraphBuilder::new(graph_id()).expect("valid builder")
     }
 
-    fn edge(
-        id: &str,
-        source: &str,
-        target: &str,
-    ) -> CompilationGraphEdge {
-
+    fn edge(id: &str, source: &str, target: &str) -> CompilationGraphEdge {
         CompilationGraphEdge::new(
             edge_id(id),
-            CompilationGraphEdgeKind::new(
-                "dependency.data",
-            )
-            .expect("valid edge kind"),
+            CompilationGraphEdgeKind::new("dependency.data").expect("valid edge kind"),
             node_id(source),
             node_id(target),
             BTreeMap::new(),
@@ -1150,10 +880,7 @@ mod tests {
 
     #[test]
     fn constructs_empty_graph() {
-
-        let built = builder()
-            .build()
-            .expect("empty graph is valid");
+        let built = builder().build().expect("empty graph is valid");
 
         assert_eq!(built.node_count(), 0);
         assert_eq!(built.edge_count(), 0);
@@ -1161,75 +888,57 @@ mod tests {
 
     #[test]
     fn inserts_nodes_and_preserves_order() {
-
         let mut builder = builder();
 
-        let first = builder.insert_node(node("first"))
-            .expect("first node");
+        let first = builder.insert_node(node("first")).expect("first node");
 
-        let second = builder.insert_node(node("second"))
-            .expect("second node");
+        let second = builder.insert_node(node("second")).expect("second node");
 
-        let built = builder.build()
-            .expect("valid graph");
+        let built = builder.build().expect("valid graph");
 
-        assert_eq!(
-            built.graph().nodes()[0].id(),
-            &first
-        );
+        assert_eq!(built.graph().nodes()[0].id(), &first);
 
-        assert_eq!(
-            built.graph().nodes()[1].id(),
-            &second
-        );
+        assert_eq!(built.graph().nodes()[1].id(), &second);
     }
 
     #[test]
     fn rejects_duplicate_nodes_transactionally() {
-
         let mut builder = builder();
 
-        builder.insert_node(node("first"))
-            .expect("first insertion");
+        builder.insert_node(node("first")).expect("first insertion");
 
-        let error = builder.insert_node(node("first"))
+        let error = builder
+            .insert_node(node("first"))
             .expect_err("duplicate must fail");
 
-        assert!(matches!(
-            error,
-            GraphBuilderError::DuplicateNode { .. }
-        ));
+        assert!(matches!(error, GraphBuilderError::DuplicateNode { .. }));
 
         assert_eq!(builder.node_count(), 1);
     }
 
     #[test]
     fn inserts_edges_between_existing_nodes() {
-
         let mut builder = builder();
 
         builder.insert_node(node("a")).unwrap();
         builder.insert_node(node("b")).unwrap();
 
-        builder.insert_edge(edge("edge.ab", "a", "b"))
+        builder
+            .insert_edge(edge("edge.ab", "a", "b"))
             .expect("valid edge");
 
-        let built = builder.build()
-            .expect("valid graph");
+        let built = builder.build().expect("valid graph");
 
         assert_eq!(built.edge_count(), 1);
     }
 
     #[test]
     fn rejects_missing_edge_endpoints() {
-
         let mut builder = builder();
 
         builder.insert_node(node("a")).unwrap();
 
-        let result = builder.insert_edge(
-            edge("edge.invalid", "a", "missing"),
-        );
+        let result = builder.insert_edge(edge("edge.invalid", "a", "missing"));
 
         assert!(matches!(
             result,
@@ -1241,7 +950,6 @@ mod tests {
 
     #[test]
     fn supports_parallel_edges() {
-
         let mut builder = builder();
 
         builder.insert_node(node("a")).unwrap();
@@ -1255,7 +963,6 @@ mod tests {
 
     #[test]
     fn supports_feedback_cycles() {
-
         let mut builder = builder();
 
         builder.insert_node(node("a")).unwrap();
@@ -1264,15 +971,13 @@ mod tests {
         builder.insert_edge(edge("edge.ab", "a", "b")).unwrap();
         builder.insert_edge(edge("edge.ba", "b", "a")).unwrap();
 
-        let built = builder.build()
-            .expect("structural cycles are valid");
+        let built = builder.build().expect("structural cycles are valid");
 
         assert_eq!(built.edge_count(), 2);
     }
 
     #[test]
     fn supports_self_referential_edges() {
-
         let mut builder = builder();
 
         builder.insert_node(node("a")).unwrap();
@@ -1284,7 +989,6 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_edges_transactionally() {
-
         let mut builder = builder();
 
         builder.insert_node(node("a")).unwrap();
@@ -1292,9 +996,7 @@ mod tests {
 
         builder.insert_edge(edge("duplicate", "a", "b")).unwrap();
 
-        let result = builder.insert_edge(
-            edge("duplicate", "b", "a"),
-        );
+        let result = builder.insert_edge(edge("duplicate", "b", "a"));
 
         assert!(matches!(
             result,
@@ -1306,17 +1008,12 @@ mod tests {
 
     #[test]
     fn enforces_explicit_node_budget() {
-
         let config = GraphBuilderConfig {
             max_nodes: Some(1),
             ..Default::default()
         };
 
-        let mut builder = CompilationGraphBuilder::with_config(
-            graph_id(),
-            config,
-        )
-        .unwrap();
+        let mut builder = CompilationGraphBuilder::with_config(graph_id(), config).unwrap();
 
         builder.insert_node(node("a")).unwrap();
 
@@ -1332,23 +1029,16 @@ mod tests {
 
     #[test]
     fn enforces_explicit_edge_budget() {
-
         let config = GraphBuilderConfig {
             max_edges: Some(0),
             ..Default::default()
         };
 
-        let mut builder = CompilationGraphBuilder::with_config(
-            graph_id(),
-            config,
-        )
-        .unwrap();
+        let mut builder = CompilationGraphBuilder::with_config(graph_id(), config).unwrap();
 
         builder.insert_node(node("a")).unwrap();
 
-        let result = builder.insert_edge(
-            edge("edge.self", "a", "a"),
-        );
+        let result = builder.insert_edge(edge("edge.self", "a", "a"));
 
         assert!(matches!(
             result,
@@ -1360,28 +1050,22 @@ mod tests {
 
     #[test]
     fn metadata_replacement_is_transactional() {
-
         let mut builder = builder();
 
         builder.set_metadata("name", "original").unwrap();
 
         let before = builder.metadata_bytes();
 
-        builder.set_metadata("name", "replacement")
-            .unwrap();
+        builder.set_metadata("name", "replacement").unwrap();
 
         assert_ne!(builder.metadata_bytes(), before);
     }
 
     #[test]
     fn rejects_invalid_metadata() {
-
         let mut builder = builder();
 
-        let result = builder.set_metadata(
-            "invalid\nkey",
-            "value",
-        );
+        let result = builder.set_metadata("invalid\nkey", "value");
 
         assert!(result.is_err());
         assert_eq!(builder.node_count(), 0);
@@ -1389,21 +1073,12 @@ mod tests {
 
     #[test]
     fn supports_open_world_node_domains() {
-
         let mut builder = builder();
 
         let custom = CompilationGraphNode::new(
             node_id("future"),
-            CompilationGraphNodeKind::new(
-                "third_party.future_computing_domain",
-            )
-            .unwrap(),
-            CanonicalEntityRef::new(
-                "third_party.future_ir",
-                "computation",
-                "entity-1",
-            )
-            .unwrap(),
+            CompilationGraphNodeKind::new("third_party.future_computing_domain").unwrap(),
+            CanonicalEntityRef::new("third_party.future_ir", "computation", "entity-1").unwrap(),
             None,
             BTreeMap::new(),
         )
@@ -1416,7 +1091,6 @@ mod tests {
 
     #[test]
     fn supports_unrestricted_default_configuration() {
-
         let config = GraphBuilderConfig::default();
 
         assert_eq!(config.max_nodes, None);
@@ -1427,7 +1101,6 @@ mod tests {
 
     #[test]
     fn work_accounting_is_deterministic() {
-
         let mut builder = builder();
 
         assert_eq!(builder.work_units(), 0);
@@ -1447,7 +1120,6 @@ mod tests {
 
     #[test]
     fn graph_and_edges_are_returned_separately() {
-
         let mut builder = builder();
 
         builder.insert_node(node("a")).unwrap();

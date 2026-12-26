@@ -671,28 +671,13 @@ pub mod type_builder;
 // Stable public API
 // -----------------------------------------------------------------------------
 
-pub use expression_builder::{
-    ExpressionBuilder,
-    ExpressionBuilderError,
-    ExpressionBuilderResult,
-};
+pub use expression_builder::{ExpressionBuilder, ExpressionBuilderError, ExpressionBuilderResult};
 
-pub use program_builder::{
-    ProgramBuilder,
-    ProgramBuilderError,
-};
+pub use program_builder::{ProgramBuilder, ProgramBuilderError};
 
-pub use statement_builder::{
-    StatementBuilder,
-    StatementBuilderError,
-    StatementBuilderResult,
-};
+pub use statement_builder::{StatementBuilder, StatementBuilderError, StatementBuilderResult};
 
-pub use type_builder::{
-    TypeBuilder,
-    TypeBuilderError,
-    TypeBuilderResult,
-};
+pub use type_builder::{TypeBuilder, TypeBuilderError, TypeBuilderResult};
 
 // -----------------------------------------------------------------------------
 // Compile-time architectural assertions

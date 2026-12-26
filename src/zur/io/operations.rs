@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -150,11 +149,7 @@ use std::time::Instant;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::zur::error::{
-    ErrorKind,
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ErrorKind, ZurError, ZurResult};
 
 use crate::zur::ids::RuntimeOperationId;
 
@@ -172,63 +167,39 @@ pub const API_VERSION: &str = "1.0.0";
 // ERROR IDENTIFIERS
 // ============================================================================
 
-const DUPLICATE_OPERATION_CODE: &str =
-    "zur.io.operations.duplicate";
+const DUPLICATE_OPERATION_CODE: &str = "zur.io.operations.duplicate";
 
-const INVALID_OPERATION_CODE: &str =
-    "zur.io.operations.invalid";
+const INVALID_OPERATION_CODE: &str = "zur.io.operations.invalid";
 
-const INVALID_TRANSITION_CODE: &str =
-    "zur.io.operations.invalid_transition";
+const INVALID_TRANSITION_CODE: &str = "zur.io.operations.invalid_transition";
 
-const REGISTRY_POISON_CODE: &str =
-    "zur.io.operations.registry_failure";
+const REGISTRY_POISON_CODE: &str = "zur.io.operations.registry_failure";
 
-const INVALID_OPERATION_NAME_CODE: &str =
-    "zur.io.operations.invalid_name";
+const INVALID_OPERATION_NAME_CODE: &str = "zur.io.operations.invalid_name";
 
 // ============================================================================
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn operation_error(
-    kind: ErrorKind,
-    code: &'static str,
-    message: impl Into<String>,
-) -> ZurError {
+fn operation_error(kind: ErrorKind, code: &'static str, message: impl Into<String>) -> ZurError {
     // All codes above are reviewed static identifiers.
-    ZurError::with_code(
-        kind,
-        code,
-        message,
-    )
-    .expect("reviewed static ZUR error code must remain valid")
-    .with_component(COMPONENT)
+    ZurError::with_code(kind, code, message)
+        .expect("reviewed static ZUR error code must remain valid")
+        .with_component(COMPONENT)
 }
 
 /// Creates an invalid-transition error.
-fn transition_error(
-    message: impl Into<String>,
-) -> ZurError {
-    operation_error(
-        ErrorKind::Lifecycle,
-        INVALID_TRANSITION_CODE,
-        message,
-    )
+fn transition_error(message: impl Into<String>) -> ZurError {
+    operation_error(ErrorKind::Lifecycle, INVALID_TRANSITION_CODE, message)
 }
 
 /// Creates a cancellation error.
-fn cancellation_error(
-    context: &OperationContext,
-) -> ZurError {
+fn cancellation_error(context: &OperationContext) -> ZurError {
     let reason = context
         .cancellation_reason()
-        .unwrap_or_else(|| {
-            "cancellation requested".to_owned()
-        });
+        .unwrap_or_else(|| "cancellation requested".to_owned());
 
-    ZurError::cancelled(reason)
-        .with_component(COMPONENT)
+    ZurError::cancelled(reason).with_component(COMPONENT)
 }
 
 // ============================================================================
@@ -239,14 +210,7 @@ fn cancellation_error(
 ///
 /// This is an operational state, not a semantic requirement,
 /// capability, preference, constraint or feasibility result.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum OperationStatus {
     /// Operation is executing or awaiting its execution future.
@@ -271,10 +235,7 @@ impl OperationStatus {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Completed
-                | Self::Failed
-                | Self::Cancelled
-                | Self::TimedOut
+            Self::Completed | Self::Failed | Self::Cancelled | Self::TimedOut
         )
     }
 
@@ -312,9 +273,7 @@ pub struct OperationFailure {
 impl OperationFailure {
     /// Creates a diagnostic snapshot from an actual ZUR error.
     #[must_use]
-    pub fn from_error(
-        error: &ZurError,
-    ) -> Self {
+    pub fn from_error(error: &ZurError) -> Self {
         Self {
             kind: error.kind(),
             code: error.code().as_str().to_owned(),
@@ -351,14 +310,7 @@ impl OperationFailure {
 /// is local, remote, device-backed or provider-managed.
 ///
 /// Saturation never affects execution.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Default,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct OperationProgress {
     transferred: u128,
     saturated: bool,
@@ -391,10 +343,7 @@ impl OperationProgress {
     /// Records an actual successful transfer.
     ///
     /// This method never rejects the underlying operation.
-    fn record(
-        &mut self,
-        amount: u128,
-    ) {
+    fn record(&mut self, amount: u128) {
         match self.transferred.checked_add(amount) {
             Some(total) => {
                 self.transferred = total;
@@ -503,9 +452,7 @@ type SharedRecord = Arc<Mutex<OperationSnapshot>>;
 /// The record contains only lifecycle metadata, not partially
 /// transferred external resources. Recovering the inner value
 /// preserves diagnostic access without introducing unsafe code.
-fn lock_record(
-    record: &SharedRecord,
-) -> std::sync::MutexGuard<'_, OperationSnapshot> {
+fn lock_record(record: &SharedRecord) -> std::sync::MutexGuard<'_, OperationSnapshot> {
     record
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -574,10 +521,7 @@ impl OperationHandle {
 
         let error = cancellation_error(&self.context);
 
-        self.mark_terminal(
-            OperationStatus::Cancelled,
-            None,
-        )?;
+        self.mark_terminal(OperationStatus::Cancelled, None)?;
 
         Err(error)
     }
@@ -589,10 +533,7 @@ impl OperationHandle {
     ///
     /// Planned, requested or reserved bytes must not be recorded
     /// as completed transfers.
-    pub fn record_progress(
-        &self,
-        amount: u128,
-    ) -> ZurResult<()> {
+    pub fn record_progress(&self, amount: u128) -> ZurResult<()> {
         let mut record = lock_record(&self.record);
 
         if record.status.is_terminal() {
@@ -611,10 +552,7 @@ impl OperationHandle {
     /// Completion is recorded only when the caller has observed
     /// actual successful completion from the underlying service.
     pub fn complete(&self) -> ZurResult<()> {
-        self.mark_terminal(
-            OperationStatus::Completed,
-            None,
-        )
+        self.mark_terminal(OperationStatus::Completed, None)
     }
 
     /// Marks the operation failed using its actual error.
@@ -622,20 +560,14 @@ impl OperationHandle {
     /// The original error remains owned by the caller.
     ///
     /// The operation snapshot stores diagnostic information.
-    pub fn fail(
-        &self,
-        error: &ZurError,
-    ) -> ZurResult<()> {
+    pub fn fail(&self, error: &ZurError) -> ZurResult<()> {
         let status = match error.kind() {
             ErrorKind::Cancelled => OperationStatus::Cancelled,
             ErrorKind::TimedOut => OperationStatus::TimedOut,
             _ => OperationStatus::Failed,
         };
 
-        self.mark_terminal(
-            status,
-            Some(OperationFailure::from_error(error)),
-        )
+        self.mark_terminal(status, Some(OperationFailure::from_error(error)))
     }
 
     /// Marks an operation cancelled after an actual cancellation
@@ -643,9 +575,7 @@ impl OperationHandle {
     ///
     /// A cancellation request alone does not prove that external
     /// work has stopped.
-    pub fn mark_cancelled(
-        &self,
-    ) -> ZurResult<()> {
+    pub fn mark_cancelled(&self) -> ZurResult<()> {
         let error = cancellation_error(&self.context);
 
         self.mark_terminal(
@@ -658,12 +588,8 @@ impl OperationHandle {
     /// has established an actual timeout.
     ///
     /// This method does not implement deadline detection.
-    pub fn mark_timed_out(
-        &self,
-        message: impl Into<String>,
-    ) -> ZurResult<()> {
-        let error = ZurError::timed_out(message)
-            .with_component(COMPONENT);
+    pub fn mark_timed_out(&self, message: impl Into<String>) -> ZurResult<()> {
+        let error = ZurError::timed_out(message).with_component(COMPONENT);
 
         self.mark_terminal(
             OperationStatus::TimedOut,
@@ -688,10 +614,7 @@ impl OperationHandle {
     /// # Errors
     ///
     /// Returns the original operation error.
-    pub async fn run<F, T>(
-        &self,
-        future: F,
-    ) -> ZurResult<T>
+    pub async fn run<F, T>(&self, future: F) -> ZurResult<T>
     where
         F: Future<Output = ZurResult<T>>,
     {
@@ -741,10 +664,7 @@ impl OperationHandle {
 }
 
 impl fmt::Debug for OperationHandle {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let record = lock_record(&self.record);
 
         formatter
@@ -808,9 +728,7 @@ impl IoOperationRegistry {
     ) -> ZurResult<OperationHandle> {
         let name = name.into();
 
-        if name.trim().is_empty()
-            || name.chars().any(char::is_control)
-        {
+        if name.trim().is_empty() || name.chars().any(char::is_control) {
             return Err(operation_error(
                 ErrorKind::InvalidInput,
                 INVALID_OPERATION_NAME_CODE,
@@ -847,25 +765,16 @@ impl IoOperationRegistry {
             ));
         }
 
-        records.insert(
-            id,
-            Arc::clone(&record),
-        );
+        records.insert(id, Arc::clone(&record));
 
-        Ok(OperationHandle {
-            record,
-            context,
-        })
+        Ok(OperationHandle { record, context })
     }
 
     /// Returns a snapshot of a registered operation.
     ///
     /// Returns `None` if the identity is not registered.
     #[must_use]
-    pub fn get(
-        &self,
-        id: &RuntimeOperationId,
-    ) -> Option<OperationSnapshot> {
+    pub fn get(&self, id: &RuntimeOperationId) -> Option<OperationSnapshot> {
         let record = {
             let records = self
                 .records
@@ -924,9 +833,7 @@ impl IoOperationRegistry {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .values()
-            .filter(|record| {
-                !lock_record(record).status.is_terminal()
-            })
+            .filter(|record| !lock_record(record).status.is_terminal())
             .count()
     }
 
@@ -940,10 +847,7 @@ impl IoOperationRegistry {
     /// terminate a device connection or release external resources.
     ///
     /// Existing handles continue to own their shared records.
-    pub fn remove_terminal(
-        &self,
-        id: &RuntimeOperationId,
-    ) -> ZurResult<Option<OperationSnapshot>> {
+    pub fn remove_terminal(&self, id: &RuntimeOperationId) -> ZurResult<Option<OperationSnapshot>> {
         let mut records = self
             .records
             .lock()
@@ -954,16 +858,12 @@ impl IoOperationRegistry {
         };
 
         if !lock_record(record).status.is_terminal() {
-            return Err(transition_error(
-                "cannot remove a running operation",
-            ));
+            return Err(transition_error("cannot remove a running operation"));
         }
 
         let removed = records.remove(id);
 
-        Ok(removed.map(|record| {
-            lock_record(&record).clone()
-        }))
+        Ok(removed.map(|record| lock_record(&record).clone()))
     }
 
     /// Removes all terminal records.
@@ -1002,10 +902,7 @@ impl IoOperationRegistry {
 }
 
 impl fmt::Debug for IoOperationRegistry {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("IoOperationRegistry")
             .field("retained", &self.len())
@@ -1022,19 +919,11 @@ impl fmt::Debug for IoOperationRegistry {
 mod tests {
     use super::*;
 
-    use crate::zur::ids::{
-        IdNamespace,
-        RuntimeOperationId,
-    };
+    use crate::zur::ids::{IdNamespace, RuntimeOperationId};
 
-    fn operation_id(
-        sequence: u8,
-    ) -> RuntimeOperationId {
+    fn operation_id(sequence: u8) -> RuntimeOperationId {
         RuntimeOperationId::new(
-            IdNamespace::new(
-                "zamani.zur.io.operation",
-            )
-            .expect("valid namespace"),
+            IdNamespace::new("zamani.zur.io.operation").expect("valid namespace"),
             vec![sequence],
         )
         .expect("valid operation identity")
@@ -1059,28 +948,18 @@ mod tests {
 
     #[test]
     fn running_is_not_terminal() {
-        assert!(
-            !OperationStatus::Running.is_terminal()
-        );
+        assert!(!OperationStatus::Running.is_terminal());
     }
 
     #[test]
     fn every_terminal_status_is_terminal() {
-        assert!(
-            OperationStatus::Completed.is_terminal()
-        );
+        assert!(OperationStatus::Completed.is_terminal());
 
-        assert!(
-            OperationStatus::Failed.is_terminal()
-        );
+        assert!(OperationStatus::Failed.is_terminal());
 
-        assert!(
-            OperationStatus::Cancelled.is_terminal()
-        );
+        assert!(OperationStatus::Cancelled.is_terminal());
 
-        assert!(
-            OperationStatus::TimedOut.is_terminal()
-        );
+        assert!(OperationStatus::TimedOut.is_terminal());
     }
 
     // ------------------------------------------------------------------------
@@ -1101,17 +980,10 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.stream.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.stream.read", context())
             .unwrap();
 
-        assert_eq!(
-            handle.status(),
-            OperationStatus::Running,
-        );
+        assert_eq!(handle.status(), OperationStatus::Running,);
 
         assert_eq!(registry.len(), 1);
         assert_eq!(registry.active_count(), 1);
@@ -1122,18 +994,10 @@ mod tests {
         let registry = registry();
 
         registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
-        let result = registry.begin(
-            operation_id(1),
-            "io.write",
-            context(),
-        );
+        let result = registry.begin(operation_id(1), "io.write", context());
 
         assert!(result.is_err());
         assert_eq!(registry.len(), 1);
@@ -1143,30 +1007,16 @@ mod tests {
     fn rejects_empty_operation_name() {
         let registry = registry();
 
-        assert!(
-            registry
-                .begin(
-                    operation_id(1),
-                    "",
-                    context(),
-                )
-                .is_err()
-        );
+        assert!(registry.begin(operation_id(1), "", context(),).is_err());
     }
 
     #[test]
     fn rejects_control_characters_in_operation_name() {
         let registry = registry();
 
-        assert!(
-            registry
-                .begin(
-                    operation_id(1),
-                    "io\nread",
-                    context(),
-                )
-                .is_err()
-        );
+        assert!(registry
+            .begin(operation_id(1), "io\nread", context(),)
+            .is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -1178,19 +1028,12 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
         handle.complete().unwrap();
 
-        assert_eq!(
-            handle.status(),
-            OperationStatus::Completed,
-        );
+        assert_eq!(handle.status(), OperationStatus::Completed,);
 
         assert_eq!(registry.active_count(), 0);
     }
@@ -1200,11 +1043,7 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
         handle.complete().unwrap();
@@ -1217,18 +1056,12 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
         handle.complete().unwrap();
 
-        assert!(
-            handle.record_progress(1).is_err()
-        );
+        assert!(handle.record_progress(1).is_err());
     }
 
     #[test]
@@ -1236,21 +1069,14 @@ mod tests {
         let registry = registry();
 
         let original = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
         let cloned = original.clone();
 
         original.complete().unwrap();
 
-        assert_eq!(
-            cloned.status(),
-            OperationStatus::Completed,
-        );
+        assert_eq!(cloned.status(), OperationStatus::Completed,);
     }
 
     // ------------------------------------------------------------------------
@@ -1262,32 +1088,20 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
-        let error = ZurError::internal(
-            "test provider failure",
-        );
+        let error = ZurError::internal("test provider failure");
 
         handle.fail(&error).unwrap();
 
         let snapshot = handle.snapshot();
 
-        assert_eq!(
-            snapshot.status(),
-            OperationStatus::Failed,
-        );
+        assert_eq!(snapshot.status(), OperationStatus::Failed,);
 
         let failure = snapshot.failure().unwrap();
 
-        assert_eq!(
-            failure.message(),
-            "test provider failure",
-        );
+        assert_eq!(failure.message(), "test provider failure",);
     }
 
     #[test]
@@ -1295,23 +1109,14 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
-        let error = ZurError::cancelled(
-            "provider cancelled",
-        );
+        let error = ZurError::cancelled("provider cancelled");
 
         handle.fail(&error).unwrap();
 
-        assert_eq!(
-            handle.status(),
-            OperationStatus::Cancelled,
-        );
+        assert_eq!(handle.status(), OperationStatus::Cancelled,);
     }
 
     #[test]
@@ -1319,23 +1124,14 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
-        let error = ZurError::timed_out(
-            "operation deadline exceeded",
-        );
+        let error = ZurError::timed_out("operation deadline exceeded");
 
         handle.fail(&error).unwrap();
 
-        assert_eq!(
-            handle.status(),
-            OperationStatus::TimedOut,
-        );
+        assert_eq!(handle.status(), OperationStatus::TimedOut,);
     }
 
     #[test]
@@ -1343,23 +1139,14 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
         handle
-            .mark_timed_out(
-                "deadline established by caller",
-            )
+            .mark_timed_out("deadline established by caller")
             .unwrap();
 
-        assert_eq!(
-            handle.status(),
-            OperationStatus::TimedOut,
-        );
+        assert_eq!(handle.status(), OperationStatus::TimedOut,);
     }
 
     // ------------------------------------------------------------------------
@@ -1371,20 +1158,13 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.stream.copy",
-                context(),
-            )
+            .begin(operation_id(1), "io.stream.copy", context())
             .unwrap();
 
         handle.record_progress(100).unwrap();
         handle.record_progress(200).unwrap();
 
-        assert_eq!(
-            handle.snapshot().progress().transferred(),
-            300,
-        );
+        assert_eq!(handle.snapshot().progress().transferred(), 300,);
     }
 
     #[test]
@@ -1394,10 +1174,7 @@ mod tests {
         progress.record(u128::MAX);
         progress.record(1);
 
-        assert_eq!(
-            progress.transferred(),
-            u128::MAX,
-        );
+        assert_eq!(progress.transferred(), u128::MAX,);
 
         assert!(progress.is_saturated());
     }
@@ -1411,26 +1188,14 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
-        let snapshot = registry
-            .get(&handle.id())
-            .unwrap();
+        let snapshot = registry.get(&handle.id()).unwrap();
 
-        assert_eq!(
-            snapshot.name(),
-            "io.read",
-        );
+        assert_eq!(snapshot.name(), "io.read",);
 
-        assert_eq!(
-            snapshot.status(),
-            OperationStatus::Running,
-        );
+        assert_eq!(snapshot.status(), OperationStatus::Running,);
     }
 
     #[test]
@@ -1438,17 +1203,10 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
-        assert!(
-            handle.snapshot().elapsed()
-                <= Duration::from_secs(10)
-        );
+        assert!(handle.snapshot().elapsed() <= Duration::from_secs(10));
     }
 
     #[test]
@@ -1456,18 +1214,10 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
-        assert!(
-            registry
-                .remove_terminal(&handle.id())
-                .is_err()
-        );
+        assert!(registry.remove_terminal(&handle.id()).is_err());
 
         assert_eq!(registry.len(), 1);
     }
@@ -1477,27 +1227,18 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
         handle.complete().unwrap();
 
-        let removed = registry
-            .remove_terminal(&handle.id())
-            .unwrap();
+        let removed = registry.remove_terminal(&handle.id()).unwrap();
 
         assert!(removed.is_some());
         assert!(registry.is_empty());
 
         // Existing handles retain their own shared record.
-        assert_eq!(
-            handle.status(),
-            OperationStatus::Completed,
-        );
+        assert_eq!(handle.status(), OperationStatus::Completed,);
     }
 
     #[test]
@@ -1505,34 +1246,20 @@ mod tests {
         let registry = registry();
 
         let first = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
         let second = registry
-            .begin(
-                operation_id(2),
-                "io.write",
-                context(),
-            )
+            .begin(operation_id(2), "io.write", context())
             .unwrap();
 
         first.complete().unwrap();
 
-        assert_eq!(
-            registry.remove_terminal_records(),
-            1,
-        );
+        assert_eq!(registry.remove_terminal_records(), 1,);
 
         assert_eq!(registry.len(), 1);
 
-        assert_eq!(
-            second.status(),
-            OperationStatus::Running,
-        );
+        assert_eq!(second.status(), OperationStatus::Running,);
     }
 
     // ------------------------------------------------------------------------
@@ -1544,16 +1271,10 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
-        assert!(
-            handle.check_cancelled().is_ok()
-        );
+        assert!(handle.check_cancelled().is_ok());
     }
 
     // ------------------------------------------------------------------------
@@ -1565,13 +1286,7 @@ mod tests {
         let first = registry();
         let second = registry();
 
-        first
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
-            .unwrap();
+        first.begin(operation_id(1), "io.read", context()).unwrap();
 
         assert_eq!(first.len(), 1);
         assert_eq!(second.len(), 0);
@@ -1582,22 +1297,13 @@ mod tests {
         let first = registry();
         let second = first.clone();
 
-        let handle = first
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
-            .unwrap();
+        let handle = first.begin(operation_id(1), "io.read", context()).unwrap();
 
         assert_eq!(second.len(), 1);
 
         handle.complete().unwrap();
 
-        assert_eq!(
-            second.active_count(),
-            0,
-        );
+        assert_eq!(second.active_count(), 0,);
     }
 
     // ------------------------------------------------------------------------
@@ -1610,11 +1316,7 @@ mod tests {
 
         let representation = format!("{registry}");
 
-        assert!(
-            representation.contains(
-                "IoOperationRegistry"
-            )
-        );
+        assert!(representation.contains("IoOperationRegistry"));
     }
 
     #[test]
@@ -1622,19 +1324,11 @@ mod tests {
         let registry = registry();
 
         let handle = registry
-            .begin(
-                operation_id(1),
-                "io.read",
-                context(),
-            )
+            .begin(operation_id(1), "io.read", context())
             .unwrap();
 
         let representation = format!("{handle}");
 
-        assert!(
-            representation.contains(
-                "OperationHandle"
-            )
-        );
+        assert!(representation.contains("OperationHandle"));
     }
 }

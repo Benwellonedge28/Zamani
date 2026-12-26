@@ -244,10 +244,7 @@ impl fmt::Display for CliffordError {
                 write!(f, "invalid Clifford tableau qubit count: {qubits}")
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                qubit_count,
-            } => {
+            Self::QubitOutOfRange { qubit, qubit_count } => {
                 write!(
                     f,
                     "Clifford operation references {qubit}, \
@@ -288,10 +285,7 @@ impl fmt::Display for CliffordError {
             }
 
             Self::PauliWidthMismatch { left, right } => {
-                write!(
-                    f,
-                    "Pauli width mismatch: left={left}, right={right}"
-                )
+                write!(f, "Pauli width mismatch: left={left}, right={right}")
             }
 
             Self::InvalidPhase { phase } => {
@@ -302,10 +296,7 @@ impl fmt::Display for CliffordError {
                 resource,
                 requested,
             } => {
-                write!(
-                    f,
-                    "allocation failed for {resource}: requested {requested}"
-                )
+                write!(f, "allocation failed for {resource}: requested {requested}")
             }
 
             Self::InvalidTableau { message } => {
@@ -428,9 +419,7 @@ pub fn classify_gate(gate: &Gate) -> CliffordResult<CliffordClassification> {
 
     let actual = gate.qubits().len();
 
-    if class != CliffordGateClass::Identity
-        && actual != class.arity()
-    {
+    if class != CliffordGateClass::Identity && actual != class.arity() {
         return Err(CliffordError::InvalidArity {
             gate: kind,
             expected: class.arity(),
@@ -438,10 +427,7 @@ pub fn classify_gate(gate: &Gate) -> CliffordResult<CliffordClassification> {
         });
     }
 
-    Ok(CliffordClassification {
-        gate: kind,
-        class,
-    })
+    Ok(CliffordClassification { gate: kind, class })
 }
 
 // =============================================================================
@@ -549,8 +535,7 @@ impl Pauli {
     /// Returns whether this Pauli has no X/Z support, ignoring phase.
     #[must_use]
     pub fn has_identity_support(&self) -> bool {
-        self.x.iter().all(|word| *word == 0)
-            && self.z.iter().all(|word| *word == 0)
+        self.x.iter().all(|word| *word == 0) && self.z.iter().all(|word| *word == 0)
     }
 
     /// Returns whether the Pauli is Hermitian.
@@ -829,10 +814,7 @@ impl CliffordTableau {
     }
 
     /// Creates a Clifford tableau by applying an IR gate sequence.
-    pub fn from_gates<'a, I>(
-        qubit_count: usize,
-        gates: I,
-    ) -> CliffordResult<Self>
+    pub fn from_gates<'a, I>(qubit_count: usize, gates: I) -> CliffordResult<Self>
     where
         I: IntoIterator<Item = &'a Gate>,
     {
@@ -915,20 +897,12 @@ impl CliffordTableau {
         let kind = gate.kind();
 
         for image in &mut self.x_images {
-            let transformed = transform_pauli_by_gate(
-                image,
-                kind,
-                qubits,
-            )?;
+            let transformed = transform_pauli_by_gate(image, kind, qubits)?;
             *image = transformed;
         }
 
         for image in &mut self.z_images {
-            let transformed = transform_pauli_by_gate(
-                image,
-                kind,
-                qubits,
-            )?;
+            let transformed = transform_pauli_by_gate(image, kind, qubits)?;
             *image = transformed;
         }
 
@@ -936,10 +910,7 @@ impl CliffordTableau {
     }
 
     /// Applies a sequence of canonical IR Clifford gates.
-    pub fn apply_gates<'a, I>(
-        &mut self,
-        gates: I,
-    ) -> CliffordResult<()>
+    pub fn apply_gates<'a, I>(&mut self, gates: I) -> CliffordResult<()>
     where
         I: IntoIterator<Item = &'a Gate>,
     {
@@ -955,15 +926,13 @@ impl CliffordTableau {
     pub fn is_identity(&self) -> bool {
         for qubit in 0..self.qubit_count {
             if self.x_images[qubit]
-                != Pauli::x(self.qubit_count, qubit)
-                    .expect("valid tableau width")
+                != Pauli::x(self.qubit_count, qubit).expect("valid tableau width")
             {
                 return false;
             }
 
             if self.z_images[qubit]
-                != Pauli::z(self.qubit_count, qubit)
-                    .expect("valid tableau width")
+                != Pauli::z(self.qubit_count, qubit).expect("valid tableau width")
             {
                 return false;
             }
@@ -975,10 +944,7 @@ impl CliffordTableau {
     /// Compares two Cliffords up to global phase.
     ///
     /// Global phase is intentionally invisible to conjugation.
-    pub fn equivalent_up_to_global_phase(
-        &self,
-        other: &Self,
-    ) -> CliffordResult<bool> {
+    pub fn equivalent_up_to_global_phase(&self, other: &Self) -> CliffordResult<bool> {
         if self.qubit_count != other.qubit_count {
             return Ok(false);
         }
@@ -1015,30 +981,23 @@ impl CliffordTableau {
 
         for left in 0..self.qubit_count {
             for right in 0..self.qubit_count {
-                let xx = self.x_images[left]
-                    .commutes_with(&self.x_images[right])?;
+                let xx = self.x_images[left].commutes_with(&self.x_images[right])?;
 
-                let zz = self.z_images[left]
-                    .commutes_with(&self.z_images[right])?;
+                let zz = self.z_images[left].commutes_with(&self.z_images[right])?;
 
-                let xz = self.x_images[left]
-                    .commutes_with(&self.z_images[right])?;
+                let xz = self.x_images[left].commutes_with(&self.z_images[right])?;
 
                 let expected_xx = true;
                 let expected_zz = true;
                 let expected_xz = left != right;
 
-                if xx != expected_xx
-                    || zz != expected_zz
-                    || xz != expected_xz
-                {
+                if xx != expected_xx || zz != expected_zz || xz != expected_xz {
                     return Err(CliffordError::InvalidTableau {
                         message: "symplectic commutation invariant violated",
                     });
                 }
 
-                let zx = self.z_images[left]
-                    .commutes_with(&self.x_images[right])?;
+                let zx = self.z_images[left].commutes_with(&self.x_images[right])?;
 
                 let expected_zx = left != right;
 
@@ -1089,10 +1048,7 @@ impl CliffordCircuit {
     }
 
     /// Creates a Clifford view from canonical IR gates.
-    pub fn from_gates<'a, I>(
-        qubit_count: usize,
-        gates: I,
-    ) -> CliffordResult<Self>
+    pub fn from_gates<'a, I>(qubit_count: usize, gates: I) -> CliffordResult<Self>
     where
         I: IntoIterator<Item = &'a Gate>,
     {
@@ -1176,35 +1132,22 @@ fn transform_pauli_by_gate(
     kind: GateKind,
     qubits: &[QubitId],
 ) -> CliffordResult<Pauli> {
-    let indices: Vec<usize> =
-        qubits.iter().map(|qubit| qubit.index()).collect();
+    let indices: Vec<usize> = qubits.iter().map(|qubit| qubit.index()).collect();
 
     match kind {
         GateKind::I => Ok(pauli.clone()),
 
-        GateKind::X => {
-            transform_by_primitive(pauli, Primitive::X(indices[0]))
-        }
+        GateKind::X => transform_by_primitive(pauli, Primitive::X(indices[0])),
 
-        GateKind::Y => {
-            transform_by_primitive(pauli, Primitive::Y(indices[0]))
-        }
+        GateKind::Y => transform_by_primitive(pauli, Primitive::Y(indices[0])),
 
-        GateKind::Z => {
-            transform_by_primitive(pauli, Primitive::Z(indices[0]))
-        }
+        GateKind::Z => transform_by_primitive(pauli, Primitive::Z(indices[0])),
 
-        GateKind::H => {
-            transform_by_primitive(pauli, Primitive::H(indices[0]))
-        }
+        GateKind::H => transform_by_primitive(pauli, Primitive::H(indices[0])),
 
-        GateKind::S => {
-            transform_by_primitive(pauli, Primitive::S(indices[0]))
-        }
+        GateKind::S => transform_by_primitive(pauli, Primitive::S(indices[0])),
 
-        GateKind::Sdg => {
-            transform_by_primitive(pauli, Primitive::Sdg(indices[0]))
-        }
+        GateKind::Sdg => transform_by_primitive(pauli, Primitive::Sdg(indices[0])),
 
         GateKind::V => {
             // V is Clifford-equivalent to H S H up to global phase.
@@ -1230,26 +1173,11 @@ fn transform_pauli_by_gate(
             )
         }
 
-        GateKind::CX => {
-            transform_by_primitive(
-                pauli,
-                Primitive::CX(indices[0], indices[1]),
-            )
-        }
+        GateKind::CX => transform_by_primitive(pauli, Primitive::CX(indices[0], indices[1])),
 
-        GateKind::CZ => {
-            transform_by_primitive(
-                pauli,
-                Primitive::CZ(indices[0], indices[1]),
-            )
-        }
+        GateKind::CZ => transform_by_primitive(pauli, Primitive::CZ(indices[0], indices[1])),
 
-        GateKind::SWAP => {
-            transform_by_primitive(
-                pauli,
-                Primitive::SWAP(indices[0], indices[1]),
-            )
-        }
+        GateKind::SWAP => transform_by_primitive(pauli, Primitive::SWAP(indices[0], indices[1])),
 
         GateKind::CY => {
             // CY = (I ⊗ S) CX (I ⊗ S†).
@@ -1314,10 +1242,7 @@ fn transform_pauli_by_gate(
 }
 
 /// Applies a sequence of primitive Clifford conjugations.
-fn transform_sequence(
-    pauli: &Pauli,
-    sequence: &[Primitive],
-) -> CliffordResult<Pauli> {
+fn transform_sequence(pauli: &Pauli, sequence: &[Primitive]) -> CliffordResult<Pauli> {
     let mut result = pauli.clone();
 
     for primitive in sequence {
@@ -1328,129 +1253,70 @@ fn transform_sequence(
 }
 
 /// Applies one primitive Clifford conjugation.
-fn transform_by_primitive(
-    pauli: &Pauli,
-    primitive: Primitive,
-) -> CliffordResult<Pauli> {
+fn transform_by_primitive(pauli: &Pauli, primitive: Primitive) -> CliffordResult<Pauli> {
     match primitive {
         Primitive::I => Ok(pauli.clone()),
 
         Primitive::X(qubit) => {
             let x_image = Pauli::x(pauli.qubit_count, qubit)?;
-            let mut z_image =
-                Pauli::z(pauli.qubit_count, qubit)?;
+            let mut z_image = Pauli::z(pauli.qubit_count, qubit)?;
             z_image.phase = 2;
 
-            transform_using_generators(
-                pauli,
-                qubit,
-                x_image,
-                z_image,
-            )
+            transform_using_generators(pauli, qubit, x_image, z_image)
         }
 
         Primitive::Y(qubit) => {
-            let mut x_image =
-                Pauli::x(pauli.qubit_count, qubit)?;
-            let mut z_image =
-                Pauli::z(pauli.qubit_count, qubit)?;
+            let mut x_image = Pauli::x(pauli.qubit_count, qubit)?;
+            let mut z_image = Pauli::z(pauli.qubit_count, qubit)?;
 
             x_image.phase = 2;
             z_image.phase = 2;
 
-            transform_using_generators(
-                pauli,
-                qubit,
-                x_image,
-                z_image,
-            )
+            transform_using_generators(pauli, qubit, x_image, z_image)
         }
 
         Primitive::Z(qubit) => {
-            let mut x_image =
-                Pauli::x(pauli.qubit_count, qubit)?;
-            let z_image =
-                Pauli::z(pauli.qubit_count, qubit)?;
+            let mut x_image = Pauli::x(pauli.qubit_count, qubit)?;
+            let z_image = Pauli::z(pauli.qubit_count, qubit)?;
 
             x_image.phase = 2;
 
-            transform_using_generators(
-                pauli,
-                qubit,
-                x_image,
-                z_image,
-            )
+            transform_using_generators(pauli, qubit, x_image, z_image)
         }
 
         Primitive::H(qubit) => {
-            let x_image =
-                Pauli::z(pauli.qubit_count, qubit)?;
-            let z_image =
-                Pauli::x(pauli.qubit_count, qubit)?;
+            let x_image = Pauli::z(pauli.qubit_count, qubit)?;
+            let z_image = Pauli::x(pauli.qubit_count, qubit)?;
 
-            transform_using_generators(
-                pauli,
-                qubit,
-                x_image,
-                z_image,
-            )
+            transform_using_generators(pauli, qubit, x_image, z_image)
         }
 
         Primitive::S(qubit) => {
-            let x_image =
-                Pauli::y(pauli.qubit_count, qubit)?;
-            let z_image =
-                Pauli::z(pauli.qubit_count, qubit)?;
+            let x_image = Pauli::y(pauli.qubit_count, qubit)?;
+            let z_image = Pauli::z(pauli.qubit_count, qubit)?;
 
-            transform_using_generators(
-                pauli,
-                qubit,
-                x_image,
-                z_image,
-            )
+            transform_using_generators(pauli, qubit, x_image, z_image)
         }
 
         Primitive::Sdg(qubit) => {
-            let mut x_image =
-                Pauli::y(pauli.qubit_count, qubit)?;
-            let z_image =
-                Pauli::z(pauli.qubit_count, qubit)?;
+            let mut x_image = Pauli::y(pauli.qubit_count, qubit)?;
+            let z_image = Pauli::z(pauli.qubit_count, qubit)?;
 
             x_image.phase = 3;
 
-            transform_using_generators(
-                pauli,
-                qubit,
-                x_image,
-                z_image,
-            )
+            transform_using_generators(pauli, qubit, x_image, z_image)
         }
 
         Primitive::CX(control, target) => {
-            transform_two_qubit_generators(
-                pauli,
-                control,
-                target,
-                TwoQubitMap::CX,
-            )
+            transform_two_qubit_generators(pauli, control, target, TwoQubitMap::CX)
         }
 
         Primitive::CZ(control, target) => {
-            transform_two_qubit_generators(
-                pauli,
-                control,
-                target,
-                TwoQubitMap::CZ,
-            )
+            transform_two_qubit_generators(pauli, control, target, TwoQubitMap::CZ)
         }
 
         Primitive::SWAP(left, right) => {
-            transform_two_qubit_generators(
-                pauli,
-                left,
-                right,
-                TwoQubitMap::SWAP,
-            )
+            transform_two_qubit_generators(pauli, left, right, TwoQubitMap::SWAP)
         }
     }
 }
@@ -1479,9 +1345,7 @@ fn transform_using_generators(
         if index == qubit {
             result.multiply_assign(&x_image)?;
         } else {
-            result.multiply_assign(
-                &Pauli::x(pauli.qubit_count, index)?,
-            )?;
+            result.multiply_assign(&Pauli::x(pauli.qubit_count, index)?)?;
         }
     }
 
@@ -1489,9 +1353,7 @@ fn transform_using_generators(
         if index == qubit {
             result.multiply_assign(&z_image)?;
         } else {
-            result.multiply_assign(
-                &Pauli::z(pauli.qubit_count, index)?,
-            )?;
+            result.multiply_assign(&Pauli::z(pauli.qubit_count, index)?)?;
         }
     }
 
@@ -1539,27 +1401,13 @@ fn transform_two_qubit_generators(
     result.phase = pauli.phase;
 
     for index in set_bits(&pauli.x) {
-        let generator =
-            two_qubit_x_image(
-                pauli.qubit_count,
-                index,
-                first,
-                second,
-                map,
-            )?;
+        let generator = two_qubit_x_image(pauli.qubit_count, index, first, second, map)?;
 
         result.multiply_assign(&generator)?;
     }
 
     for index in set_bits(&pauli.z) {
-        let generator =
-            two_qubit_z_image(
-                pauli.qubit_count,
-                index,
-                first,
-                second,
-                map,
-            )?;
+        let generator = two_qubit_z_image(pauli.qubit_count, index, first, second, map)?;
 
         result.multiply_assign(&generator)?;
     }
@@ -1574,8 +1422,7 @@ fn two_qubit_x_image(
     second: usize,
     map: TwoQubitMap,
 ) -> CliffordResult<Pauli> {
-    let mut result =
-        Pauli::x(qubit_count, index)?;
+    let mut result = Pauli::x(qubit_count, index)?;
 
     match map {
         TwoQubitMap::CX => {
@@ -1596,12 +1443,7 @@ fn two_qubit_x_image(
             if index == first || index == second {
                 result.clear_x(index)?;
 
-                let replacement =
-                    if index == first {
-                        second
-                    } else {
-                        first
-                    };
+                let replacement = if index == first { second } else { first };
 
                 result.set_x(replacement)?;
             }
@@ -1618,8 +1460,7 @@ fn two_qubit_z_image(
     second: usize,
     map: TwoQubitMap,
 ) -> CliffordResult<Pauli> {
-    let mut result =
-        Pauli::z(qubit_count, index)?;
+    let mut result = Pauli::z(qubit_count, index)?;
 
     match map {
         TwoQubitMap::CX => {
@@ -1640,12 +1481,7 @@ fn two_qubit_z_image(
             if index == first || index == second {
                 result.clear_z(index)?;
 
-                let replacement =
-                    if index == first {
-                        second
-                    } else {
-                        first
-                    };
+                let replacement = if index == first { second } else { first };
 
                 result.set_z(replacement)?;
             }
@@ -1705,11 +1541,7 @@ fn set_bits(words: &[u64]) -> Vec<usize> {
         while value != 0 {
             let bit = value.trailing_zeros() as usize;
 
-            result.push(
-                word_index
-                    .saturating_mul(64)
-                    .saturating_add(bit),
-            );
+            result.push(word_index.saturating_mul(64).saturating_add(bit));
 
             value &= value - 1;
         }
@@ -1730,11 +1562,7 @@ mod tests {
     fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
         Gate::new(
             kind,
-            qubits
-                .iter()
-                .copied()
-                .map(QubitId::new)
-                .collect(),
+            qubits.iter().copied().map(QubitId::new).collect(),
             Vec::new(),
             None,
             None,
@@ -1744,8 +1572,7 @@ mod tests {
 
     #[test]
     fn identity_pauli_is_identity() {
-        let pauli =
-            Pauli::identity(8).expect("identity allocation");
+        let pauli = Pauli::identity(8).expect("identity allocation");
 
         assert!(pauli.is_identity());
         assert_eq!(pauli.phase(), 0);
@@ -1753,13 +1580,10 @@ mod tests {
 
     #[test]
     fn pauli_multiplication_is_exact() {
-        let x =
-            Pauli::x(1, 0).expect("X");
-        let z =
-            Pauli::z(1, 0).expect("Z");
+        let x = Pauli::x(1, 0).expect("X");
+        let z = Pauli::z(1, 0).expect("Z");
 
-        let y =
-            x.multiply(&z).expect("XZ");
+        let y = x.multiply(&z).expect("XZ");
 
         assert_eq!(y.character_at(0), 'Y');
         assert_eq!(y.phase(), 2);
@@ -1767,43 +1591,22 @@ mod tests {
 
     #[test]
     fn h_conjugates_x_to_z() {
-        let mut tableau =
-            CliffordTableau::identity(1)
-                .expect("identity");
+        let mut tableau = CliffordTableau::identity(1).expect("identity");
 
-        tableau
-            .apply_gate(&gate(GateKind::H, &[0]))
-            .expect("H");
+        tableau.apply_gate(&gate(GateKind::H, &[0])).expect("H");
 
-        assert_eq!(
-            tableau
-                .x_image(0)
-                .expect("X image")
-                .character_at(0),
-            'Z'
-        );
+        assert_eq!(tableau.x_image(0).expect("X image").character_at(0), 'Z');
 
-        assert_eq!(
-            tableau
-                .z_image(0)
-                .expect("Z image")
-                .character_at(0),
-            'X'
-        );
+        assert_eq!(tableau.z_image(0).expect("Z image").character_at(0), 'X');
     }
 
     #[test]
     fn s_conjugates_x_to_y() {
-        let mut tableau =
-            CliffordTableau::identity(1)
-                .expect("identity");
+        let mut tableau = CliffordTableau::identity(1).expect("identity");
 
-        tableau
-            .apply_gate(&gate(GateKind::S, &[0]))
-            .expect("S");
+        tableau.apply_gate(&gate(GateKind::S, &[0])).expect("S");
 
-        let image =
-            tableau.x_image(0).expect("X image");
+        let image = tableau.x_image(0).expect("X image");
 
         assert_eq!(image.character_at(0), 'Y');
         assert_eq!(image.phase(), 1);
@@ -1811,16 +1614,11 @@ mod tests {
 
     #[test]
     fn sdg_conjugates_x_to_minus_y() {
-        let mut tableau =
-            CliffordTableau::identity(1)
-                .expect("identity");
+        let mut tableau = CliffordTableau::identity(1).expect("identity");
 
-        tableau
-            .apply_gate(&gate(GateKind::Sdg, &[0]))
-            .expect("Sdg");
+        tableau.apply_gate(&gate(GateKind::Sdg, &[0])).expect("Sdg");
 
-        let image =
-            tableau.x_image(0).expect("X image");
+        let image = tableau.x_image(0).expect("X image");
 
         assert_eq!(image.character_at(0), 'Y');
         assert_eq!(image.phase(), 3);
@@ -1828,22 +1626,18 @@ mod tests {
 
     #[test]
     fn cx_has_correct_generator_images() {
-        let mut tableau =
-            CliffordTableau::identity(2)
-                .expect("identity");
+        let mut tableau = CliffordTableau::identity(2).expect("identity");
 
         tableau
             .apply_gate(&gate(GateKind::CX, &[0, 1]))
             .expect("CX");
 
-        let x0 =
-            tableau.x_image(0).expect("X0");
+        let x0 = tableau.x_image(0).expect("X0");
 
         assert!(x0.has_x(0));
         assert!(x0.has_x(1));
 
-        let z1 =
-            tableau.z_image(1).expect("Z1");
+        let z1 = tableau.z_image(1).expect("Z1");
 
         assert!(z1.has_z(0));
         assert!(z1.has_z(1));
@@ -1851,43 +1645,26 @@ mod tests {
 
     #[test]
     fn swap_exchanges_generator_images() {
-        let mut tableau =
-            CliffordTableau::identity(2)
-                .expect("identity");
+        let mut tableau = CliffordTableau::identity(2).expect("identity");
 
         tableau
             .apply_gate(&gate(GateKind::SWAP, &[0, 1]))
             .expect("SWAP");
 
-        assert!(tableau
-            .x_image(0)
-            .expect("X0")
-            .has_x(1));
+        assert!(tableau.x_image(0).expect("X0").has_x(1));
 
-        assert!(tableau
-            .x_image(1)
-            .expect("X1")
-            .has_x(0));
+        assert!(tableau.x_image(1).expect("X1").has_x(0));
 
-        assert!(tableau
-            .z_image(0)
-            .expect("Z0")
-            .has_z(1));
+        assert!(tableau.z_image(0).expect("Z0").has_z(1));
 
-        assert!(tableau
-            .z_image(1)
-            .expect("Z1")
-            .has_z(0));
+        assert!(tableau.z_image(1).expect("Z1").has_z(0));
     }
 
     #[test]
     fn double_h_is_identity() {
-        let mut tableau =
-            CliffordTableau::identity(1)
-                .expect("identity");
+        let mut tableau = CliffordTableau::identity(1).expect("identity");
 
-        let h =
-            gate(GateKind::H, &[0]);
+        let h = gate(GateKind::H, &[0]);
 
         tableau.apply_gate(&h).expect("H");
         tableau.apply_gate(&h).expect("H");
@@ -1897,24 +1674,19 @@ mod tests {
 
     #[test]
     fn double_s_is_z() {
-        let mut tableau =
-            CliffordTableau::identity(1)
-                .expect("identity");
+        let mut tableau = CliffordTableau::identity(1).expect("identity");
 
-        let s =
-            gate(GateKind::S, &[0]);
+        let s = gate(GateKind::S, &[0]);
 
         tableau.apply_gate(&s).expect("S");
         tableau.apply_gate(&s).expect("S");
 
-        let x =
-            tableau.x_image(0).expect("X");
+        let x = tableau.x_image(0).expect("X");
 
         assert_eq!(x.character_at(0), 'X');
         assert_eq!(x.phase(), 2);
 
-        let z =
-            tableau.z_image(0).expect("Z");
+        let z = tableau.z_image(0).expect("Z");
 
         assert_eq!(z.character_at(0), 'Z');
         assert_eq!(z.phase(), 0);
@@ -1922,56 +1694,35 @@ mod tests {
 
     #[test]
     fn v_is_clifford() {
-        let classification =
-            classify_gate(&gate(GateKind::V, &[0]))
-                .expect("V");
+        let classification = classify_gate(&gate(GateKind::V, &[0])).expect("V");
 
-        assert_eq!(
-            classification.class,
-            CliffordGateClass::SingleQubit
-        );
+        assert_eq!(classification.class, CliffordGateClass::SingleQubit);
     }
 
     #[test]
     fn cy_is_clifford() {
-        let classification =
-            classify_gate(&gate(GateKind::CY, &[0, 1]))
-                .expect("CY");
+        let classification = classify_gate(&gate(GateKind::CY, &[0, 1])).expect("CY");
 
-        assert_eq!(
-            classification.class,
-            CliffordGateClass::TwoQubit
-        );
+        assert_eq!(classification.class, CliffordGateClass::TwoQubit);
     }
 
     #[test]
     fn ch_is_clifford() {
-        let classification =
-            classify_gate(&gate(GateKind::CH, &[0, 1]))
-                .expect("CH");
+        let classification = classify_gate(&gate(GateKind::CH, &[0, 1])).expect("CH");
 
-        assert_eq!(
-            classification.class,
-            CliffordGateClass::TwoQubit
-        );
+        assert_eq!(classification.class, CliffordGateClass::TwoQubit);
     }
 
     #[test]
     fn iswap_is_clifford() {
-        let classification =
-            classify_gate(&gate(GateKind::ISWAP, &[0, 1]))
-                .expect("iSWAP");
+        let classification = classify_gate(&gate(GateKind::ISWAP, &[0, 1])).expect("iSWAP");
 
-        assert_eq!(
-            classification.class,
-            CliffordGateClass::TwoQubit
-        );
+        assert_eq!(classification.class, CliffordGateClass::TwoQubit);
     }
 
     #[test]
     fn parameterized_rotation_is_not_guessed_as_clifford() {
-        let parameter = crate::quantum::ir::Parameter::constant(0.0)
-            .expect("finite parameter");
+        let parameter = crate::quantum::ir::Parameter::constant(0.0).expect("finite parameter");
 
         let rotation = Gate::new(
             GateKind::RZ,
@@ -1984,9 +1735,7 @@ mod tests {
 
         assert!(matches!(
             classify_gate(&rotation),
-            Err(CliffordError::ParameterizedGate {
-                gate: GateKind::RZ
-            })
+            Err(CliffordError::ParameterizedGate { gate: GateKind::RZ })
         ));
     }
 
@@ -2011,9 +1760,7 @@ mod tests {
 
     #[test]
     fn tableau_preserves_symplectic_relations() {
-        let mut tableau =
-            CliffordTableau::identity(3)
-                .expect("identity");
+        let mut tableau = CliffordTableau::identity(3).expect("identity");
 
         let gates = [
             gate(GateKind::H, &[0]),
@@ -2024,9 +1771,7 @@ mod tests {
         ];
 
         for operation in &gates {
-            tableau
-                .apply_gate(operation)
-                .expect("Clifford operation");
+            tableau.apply_gate(operation).expect("Clifford operation");
         }
 
         tableau.validate().expect("valid tableau");
@@ -2034,21 +1779,13 @@ mod tests {
 
     #[test]
     fn same_clifford_is_equivalent_up_to_global_phase() {
-        let mut first =
-            CliffordTableau::identity(2)
-                .expect("identity");
+        let mut first = CliffordTableau::identity(2).expect("identity");
 
-        let mut second =
-            CliffordTableau::identity(2)
-                .expect("identity");
+        let mut second = CliffordTableau::identity(2).expect("identity");
 
-        first
-            .apply_gate(&gate(GateKind::H, &[0]))
-            .expect("H");
+        first.apply_gate(&gate(GateKind::H, &[0])).expect("H");
 
-        second
-            .apply_gate(&gate(GateKind::H, &[0]))
-            .expect("H");
+        second.apply_gate(&gate(GateKind::H, &[0])).expect("H");
 
         assert!(first
             .equivalent_up_to_global_phase(&second)

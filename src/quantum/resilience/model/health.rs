@@ -1027,10 +1027,7 @@ impl HealthObservation {
 
     /// Creates an observation with a health state and condition.
     #[must_use]
-    pub const fn with_condition(
-        state: HealthState,
-        condition: HealthCondition,
-    ) -> Self {
+    pub const fn with_condition(state: HealthState, condition: HealthCondition) -> Self {
         Self {
             state,
             condition: Some(condition),
@@ -1092,10 +1089,7 @@ impl HealthObservation {
 
     /// Returns a copy with a condition.
     #[must_use]
-    pub const fn with_condition_value(
-        &self,
-        condition: HealthCondition,
-    ) -> Self {
+    pub const fn with_condition_value(&self, condition: HealthCondition) -> Self {
         Self {
             state: self.state,
             condition: Some(condition),
@@ -1132,10 +1126,7 @@ impl Default for HealthObservation {
 ///
 /// Higher-level incident/diagnosis logic owns multi-condition correlation.
 #[must_use]
-pub const fn aggregate(
-    left: HealthObservation,
-    right: HealthObservation,
-) -> HealthObservation {
+pub const fn aggregate(left: HealthObservation, right: HealthObservation) -> HealthObservation {
     let state = left.state.max(right.state);
 
     if state == left.state {
@@ -1330,21 +1321,14 @@ mod tests {
             HealthState::Degraded,
         ];
 
-        assert_eq!(
-            aggregate_states(states),
-            Some(HealthState::Unstable)
-        );
+        assert_eq!(aggregate_states(states), Some(HealthState::Unstable));
     }
 
     #[test]
     fn condition_is_immutable_value_data() {
-        let condition =
-            HealthCondition::new(HealthConditionKind::Calibration, true);
+        let condition = HealthCondition::new(HealthConditionKind::Calibration, true);
 
-        assert_eq!(
-            condition.kind(),
-            HealthConditionKind::Calibration
-        );
+        assert_eq!(condition.kind(), HealthConditionKind::Calibration);
         assert!(condition.is_active());
         assert!(!condition.is_inactive());
 
@@ -1367,13 +1351,9 @@ mod tests {
 
     #[test]
     fn observation_can_carry_condition() {
-        let condition =
-            HealthCondition::new(HealthConditionKind::Performance, true);
+        let condition = HealthCondition::new(HealthConditionKind::Performance, true);
 
-        let observation = HealthObservation::with_condition(
-            HealthState::Degraded,
-            condition,
-        );
+        let observation = HealthObservation::with_condition(HealthState::Degraded, condition);
 
         assert_eq!(observation.state(), HealthState::Degraded);
         assert!(observation.condition().is_some());
@@ -1396,10 +1376,7 @@ mod tests {
 
         let degraded = HealthObservation::with_condition(
             HealthState::Degraded,
-            HealthCondition::new(
-                HealthConditionKind::Calibration,
-                true,
-            ),
+            HealthCondition::new(HealthConditionKind::Calibration, true),
         );
 
         let result = aggregate(healthy, degraded.clone());
@@ -1422,8 +1399,7 @@ mod tests {
 
         for state in states {
             let encoded: u8 = state.into();
-            let decoded =
-                HealthState::try_from(encoded).expect("valid health rank");
+            let decoded = HealthState::try_from(encoded).expect("valid health rank");
 
             assert_eq!(decoded, state);
         }
@@ -1437,29 +1413,20 @@ mod tests {
 
     #[test]
     fn condition_kind_strings_are_stable() {
-        assert_eq!(
-            HealthConditionKind::Operational.as_str(),
-            "operational"
-        );
+        assert_eq!(HealthConditionKind::Operational.as_str(), "operational");
 
         assert_eq!(
             HealthConditionKind::ErrorCorrection.as_str(),
             "error_correction"
         );
 
-        assert_eq!(
-            HealthConditionKind::Unknown.as_str(),
-            "unknown"
-        );
+        assert_eq!(HealthConditionKind::Unknown.as_str(), "unknown");
     }
 
     #[test]
     fn default_is_unknown() {
         assert_eq!(HealthState::default(), HealthState::Unknown);
-        assert_eq!(
-            HealthObservation::default().state(),
-            HealthState::Unknown
-        );
+        assert_eq!(HealthObservation::default().state(), HealthState::Unknown);
     }
 
     #[test]

@@ -92,22 +92,8 @@
 ///
 /// These are re-exports, not new classical-specific ID definitions.
 pub use crate::zuir::ids::{
-    BlockId,
-    DialectId,
-    ExtensionId,
-    FunctionId,
-    IdAllocator,
-    IdSpaceExhausted,
-    InvalidIdValue,
-    ModuleId,
-    OperationId,
-    ProgramId,
-    RegionId,
-    SourceId,
-    SymbolId,
-    TypeId,
-    TypedId,
-    ValueId,
+    BlockId, DialectId, ExtensionId, FunctionId, IdAllocator, IdSpaceExhausted, InvalidIdValue,
+    ModuleId, OperationId, ProgramId, RegionId, SourceId, SymbolId, TypeId, TypedId, ValueId,
 };
 
 #[cfg(test)]
@@ -150,9 +136,6 @@ mod tests {
 
     #[test]
     fn zero_is_rejected_by_the_canonical_id_contract() {
-        assert!(matches!(
-            ProgramId::new(0),
-            Err(InvalidIdValue::Zero)
-        ));
+        assert!(matches!(ProgramId::new(0), Err(InvalidIdValue::Zero)));
     }
 }

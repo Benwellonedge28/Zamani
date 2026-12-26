@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -225,11 +224,7 @@ impl WorkBudget {
     ///
     /// The caller must measure cumulative work correctly and invoke this
     /// method at the appropriate enforcement boundary.
-    pub fn check(
-        self,
-        amount: u64,
-        description: impl Into<String>,
-    ) -> ZcirConfigResult<()> {
+    pub fn check(self, amount: u64, description: impl Into<String>) -> ZcirConfigResult<()> {
         if self.permits(amount) {
             return Ok(());
         }
@@ -365,7 +360,10 @@ pub enum ZcirConfigError {
 impl fmt::Display for ZcirConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnsupportedSchemaVersion { supplied, supported } => write!(
+            Self::UnsupportedSchemaVersion {
+                supplied,
+                supported,
+            } => write!(
                 f,
                 "unsupported ZCIR configuration schema version {supplied}; \
                  supported version is {supported}"
@@ -512,10 +510,7 @@ impl ZcirConfig {
 
     /// Set the diagnostic retention-limit policy.
     #[must_use]
-    pub fn with_diagnostic_limit_policy(
-        mut self,
-        policy: DiagnosticLimitPolicy,
-    ) -> Self {
+    pub fn with_diagnostic_limit_policy(mut self, policy: DiagnosticLimitPolicy) -> Self {
         self.diagnostic_limit_policy = policy;
         self
     }
@@ -557,9 +552,7 @@ impl ZcirConfig {
         for kind in self.budgets.keys() {
             if let BudgetKind::Custom(name) = kind {
                 if !valid_custom_budget_name(name) {
-                    return Err(ZcirConfigError::InvalidBudgetKind {
-                        name: name.clone(),
-                    });
+                    return Err(ZcirConfigError::InvalidBudgetKind { name: name.clone() });
                 }
             }
         }
@@ -577,11 +570,7 @@ impl ZcirConfig {
     }
 
     /// Check an amount against the configured budget for a dimension.
-    pub fn check_budget(
-        &self,
-        kind: &BudgetKind,
-        amount: u64,
-    ) -> ZcirConfigResult<()> {
+    pub fn check_budget(&self, kind: &BudgetKind, amount: u64) -> ZcirConfigResult<()> {
         self.budget(kind).check(amount, kind.as_str())
     }
 }
@@ -600,9 +589,7 @@ fn valid_custom_budget_name(name: &str) -> bool {
     }
 
     name.bytes().all(|byte| {
-        byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || matches!(byte, b'.' | b'_' | b'-')
+        byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'_' | b'-')
     })
 }
 
@@ -640,10 +627,7 @@ mod tests {
     #[test]
     fn bounded_budget_accepts_the_limit_and_rejects_excess() {
         let kind = BudgetKind::IrEntities;
-        let config = ZcirConfig::new().with_budget(
-            kind.clone(),
-            WorkBudget::bounded(12),
-        );
+        let config = ZcirConfig::new().with_budget(kind.clone(), WorkBudget::bounded(12));
 
         assert!(config.permits(&kind, 0));
         assert!(config.permits(&kind, 12));
@@ -664,8 +648,7 @@ mod tests {
     #[test]
     fn zero_budget_is_valid_and_permits_zero_work() {
         let kind = BudgetKind::PassApplications;
-        let config = ZcirConfig::new()
-            .with_budget(kind.clone(), WorkBudget::bounded(0));
+        let config = ZcirConfig::new().with_budget(kind.clone(), WorkBudget::bounded(0));
 
         assert!(config.permits(&kind, 0));
         assert!(!config.permits(&kind, 1));
@@ -719,8 +702,7 @@ mod tests {
     #[test]
     fn custom_budget_can_be_configured_and_checked() {
         let kind = BudgetKind::custom("vendor.extension.work_units").unwrap();
-        let config = ZcirConfig::new()
-            .with_budget(kind.clone(), WorkBudget::bounded(7));
+        let config = ZcirConfig::new().with_budget(kind.clone(), WorkBudget::bounded(7));
 
         assert_eq!(config.budget(&kind).limit(), Some(7));
         assert!(config.check_budget(&kind, 7).is_ok());
@@ -745,15 +727,17 @@ mod tests {
             config.extension_policy(),
             ExtensionPolicy::AllowExperimental
         );
-        assert_eq!(config.diagnostic_limit_policy(), DiagnosticLimitPolicy::Fail);
+        assert_eq!(
+            config.diagnostic_limit_policy(),
+            DiagnosticLimitPolicy::Fail
+        );
         assert!(config.validate().is_ok());
     }
 
     #[test]
     fn configuration_clone_and_equality_are_deterministic() {
         let kind = BudgetKind::MetadataEntries;
-        let config = ZcirConfig::new()
-            .with_budget(kind, WorkBudget::bounded(512));
+        let config = ZcirConfig::new().with_budget(kind, WorkBudget::bounded(512));
 
         assert_eq!(config, config.clone());
     }
@@ -764,11 +748,7 @@ mod tests {
             .with_budget(BudgetKind::SerializedBytes, WorkBudget::bounded(10))
             .with_budget(BudgetKind::InputBytes, WorkBudget::bounded(20));
 
-        let keys: Vec<&str> = config
-            .budgets()
-            .keys()
-            .map(BudgetKind::as_str)
-            .collect();
+        let keys: Vec<&str> = config.budgets().keys().map(BudgetKind::as_str).collect();
 
         let mut sorted = keys.clone();
         sorted.sort_unstable();
@@ -790,6 +770,8 @@ mod tests {
         };
 
         assert!(error.to_string().contains("9"));
-        assert!(error.to_string().contains(&CONFIG_SCHEMA_VERSION.to_string()));
+        assert!(error
+            .to_string()
+            .contains(&CONFIG_SCHEMA_VERSION.to_string()));
     }
 }

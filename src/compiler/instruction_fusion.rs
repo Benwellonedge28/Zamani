@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -156,14 +155,7 @@ use std::fmt;
 use std::ops::Range;
 
 use crate::zuir::pass::manager::{
-    Pass,
-    PassContext,
-    PassDescriptor,
-    PassError,
-    PassErrorKind,
-    PassId,
-    PassOutcome,
-    PassVersion,
+    Pass, PassContext, PassDescriptor, PassError, PassErrorKind, PassId, PassOutcome, PassVersion,
 };
 
 // ============================================================================
@@ -183,10 +175,7 @@ pub const fn api_version() -> u16 {
 // IDENTIFIER VALIDATION
 // ============================================================================
 
-fn validate_identifier(
-    value: &str,
-    qualified: bool,
-) -> Result<(), FusionError> {
+fn validate_identifier(value: &str, qualified: bool) -> Result<(), FusionError> {
     if value.is_empty()
         || value.trim() != value
         || value.chars().any(char::is_whitespace)
@@ -209,9 +198,7 @@ fn validate_identifier(
 
             first.is_ascii_alphanumeric()
                 && characters.all(|character| {
-                    character.is_ascii_alphanumeric()
-                        || character == '_'
-                        || character == '-'
+                    character.is_ascii_alphanumeric() || character == '_' || character == '-'
                 })
         });
 
@@ -250,9 +237,7 @@ impl Instruction {
     /// - vendor_extension.operation
     ///
     /// Unqualified legacy symbolic names are also accepted.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, FusionError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, FusionError> {
         let value = value.into();
 
         validate_identifier(&value, false)?;
@@ -377,9 +362,7 @@ impl FusionRule {
         validate_identifier(&domain, true)?;
 
         if pattern.is_empty() {
-            return Err(FusionError::EmptyPattern {
-                rule_id: id,
-            });
+            return Err(FusionError::EmptyPattern { rule_id: id });
         }
 
         let mut validated_pattern = Vec::with_capacity(pattern.len());
@@ -390,19 +373,14 @@ impl FusionRule {
 
         let replacement = Instruction::new(replacement)?;
 
-        let required_analyses =
-            validate_identifier_set(required_analyses)?;
+        let required_analyses = validate_identifier_set(required_analyses)?;
 
-        let invalidated_analyses =
-            validate_identifier_set(invalidated_analyses)?;
+        let invalidated_analyses = validate_identifier_set(invalidated_analyses)?;
 
-        let preservation_properties =
-            validate_identifier_set(preservation_properties)?;
+        let preservation_properties = validate_identifier_set(preservation_properties)?;
 
         if preservation_properties.is_empty() {
-            return Err(FusionError::MissingPreservationRequirements {
-                rule_id: id,
-            });
+            return Err(FusionError::MissingPreservationRequirements { rule_id: id });
         }
 
         Ok(Self {
@@ -472,18 +450,14 @@ impl FusionRule {
     }
 }
 
-fn validate_identifier_set(
-    values: Vec<String>,
-) -> Result<BTreeSet<String>, FusionError> {
+fn validate_identifier_set(values: Vec<String>) -> Result<BTreeSet<String>, FusionError> {
     let mut result = BTreeSet::new();
 
     for value in values {
         validate_identifier(&value, true)?;
 
         if !result.insert(value.clone()) {
-            return Err(FusionError::DuplicateMetadataIdentifier {
-                identifier: value,
-            });
+            return Err(FusionError::DuplicateMetadataIdentifier { identifier: value });
         }
     }
 
@@ -494,10 +468,7 @@ fn validate_identifier_set(
 // RULE ORDERING
 // ============================================================================
 
-fn compare_rules(
-    left: &FusionRule,
-    right: &FusionRule,
-) -> std::cmp::Ordering {
+fn compare_rules(left: &FusionRule, right: &FusionRule) -> std::cmp::Ordering {
     right
         .pattern_length()
         .cmp(&left.pattern_length())
@@ -556,10 +527,7 @@ impl InstructionFusionEngine {
     /// Register a validated fusion rule.
     ///
     /// Duplicate rule IDs are rejected.
-    pub fn register_rule(
-        &mut self,
-        rule: FusionRule,
-    ) -> Result<(), FusionError> {
+    pub fn register_rule(&mut self, rule: FusionRule) -> Result<(), FusionError> {
         if self.contains_rule(rule.id()) {
             return Err(FusionError::DuplicateRule {
                 rule_id: rule.id().to_owned(),
@@ -575,10 +543,7 @@ impl InstructionFusionEngine {
     /// Remove a registered rule.
     ///
     /// Returns true when the rule existed.
-    pub fn unregister_rule(
-        &mut self,
-        rule_id: &str,
-    ) -> bool {
+    pub fn unregister_rule(&mut self, rule_id: &str) -> bool {
         let previous_length = self.rules.len();
 
         self.rules.retain(|rule| rule.id() != rule_id);
@@ -588,10 +553,7 @@ impl InstructionFusionEngine {
 
     /// Check whether a rule is registered.
     #[must_use]
-    pub fn contains_rule(
-        &self,
-        rule_id: &str,
-    ) -> bool {
+    pub fn contains_rule(&self, rule_id: &str) -> bool {
         self.rules.iter().any(|rule| rule.id() == rule_id)
     }
 
@@ -693,9 +655,7 @@ impl FusionStats {
             return 0.0;
         }
 
-        (self.instructions_eliminated as f64
-            / self.input_instructions as f64)
-            * 100.0
+        (self.instructions_eliminated as f64 / self.input_instructions as f64) * 100.0
     }
 }
 
@@ -750,10 +710,7 @@ pub enum FusionError {
 }
 
 impl fmt::Display for FusionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { identifier } => {
                 write!(formatter, "invalid fusion identifier: {identifier:?}")
@@ -768,7 +725,10 @@ impl fmt::Display for FusionError {
             }
 
             Self::DuplicateMetadataIdentifier { identifier } => {
-                write!(formatter, "duplicate fusion metadata identifier: {identifier:?}")
+                write!(
+                    formatter,
+                    "duplicate fusion metadata identifier: {identifier:?}"
+                )
             }
 
             Self::MissingPreservationRequirements { rule_id } => {
@@ -785,9 +745,7 @@ impl fmt::Display for FusionError {
                 )
             }
 
-            Self::AccountingOverflow => {
-                formatter.write_str("fusion statistics overflowed")
-            }
+            Self::AccountingOverflow => formatter.write_str("fusion statistics overflowed"),
         }
     }
 }
@@ -824,11 +782,7 @@ impl Error for FusionError {}
 /// The trait does not itself prove that an implementation is correct.
 pub trait FusionAdapter<I>: Send {
     /// Borrow the symbolic name of an instruction.
-    fn instruction_name<'a>(
-        &self,
-        ir: &'a I,
-        index: usize,
-    ) -> Option<&'a str>;
+    fn instruction_name<'a>(&self, ir: &'a I, index: usize) -> Option<&'a str>;
 
     /// Verify and atomically apply one candidate fusion.
     ///
@@ -867,10 +821,7 @@ where
 {
     /// Construct a fusion pass using an explicitly configured engine.
     #[must_use]
-    pub fn new(
-        engine: InstructionFusionEngine,
-        adapter: A,
-    ) -> Self {
+    pub fn new(engine: InstructionFusionEngine, adapter: A) -> Self {
         Self {
             engine,
             adapter,
@@ -907,8 +858,7 @@ where
         }
 
         let mut descriptor = PassDescriptor::new(
-            PassId::new("compiler.instruction_fusion")
-                .expect("static pass identifier is valid"),
+            PassId::new("compiler.instruction_fusion").expect("static pass identifier is valid"),
             PassVersion::new(2, 0, 0),
             "Legality-aware, domain-adapted instruction fusion",
         );
@@ -924,28 +874,17 @@ where
     }
 
     /// Determine whether a rule's input pattern matches at an index.
-    fn matches_at(
-        &self,
-        ir: &I,
-        start: usize,
-        rule: &FusionRule,
-    ) -> bool {
+    fn matches_at(&self, ir: &I, start: usize, rule: &FusionRule) -> bool {
         let Some(end) = start.checked_add(rule.pattern_length()) else {
             return false;
         };
 
-        rule.pattern()
-            .iter()
-            .enumerate()
-            .all(|(offset, expected)| {
-                self.adapter
-                    .instruction_name(ir, start + offset)
-                    == Some(expected.as_str())
-            })
-            && self.adapter.instruction_name(
-                ir,
-                end.saturating_sub(1),
-            ).is_some()
+        rule.pattern().iter().enumerate().all(|(offset, expected)| {
+            self.adapter.instruction_name(ir, start + offset) == Some(expected.as_str())
+        }) && self
+            .adapter
+            .instruction_name(ir, end.saturating_sub(1))
+            .is_some()
     }
 }
 
@@ -958,11 +897,7 @@ where
         self.build_descriptor()
     }
 
-    fn run(
-        &mut self,
-        ir: &mut I,
-        context: &mut PassContext,
-    ) -> Result<PassOutcome, PassError> {
+    fn run(&mut self, ir: &mut I, context: &mut PassContext) -> Result<PassOutcome, PassError> {
         context.check_budget()?;
 
         let input_count = {
@@ -970,10 +905,7 @@ where
 
             while self.adapter.instruction_name(ir, index).is_some() {
                 index = index.checked_add(1).ok_or_else(|| {
-                    PassError::new(
-                        PassErrorKind::PassFailed,
-                        "instruction count overflow",
-                    )
+                    PassError::new(PassErrorKind::PassFailed, "instruction count overflow")
                 })?;
             }
 
@@ -994,10 +926,7 @@ where
 
             stats.candidates_examined =
                 stats.candidates_examined.checked_add(1).ok_or_else(|| {
-                    PassError::new(
-                        PassErrorKind::PassFailed,
-                        "candidate counter overflow",
-                    )
+                    PassError::new(PassErrorKind::PassFailed, "candidate counter overflow")
                 })?;
 
             let mut applied = false;
@@ -1007,41 +936,28 @@ where
                     continue;
                 }
 
-                let end = index
-                    .checked_add(rule.pattern_length())
-                    .ok_or_else(|| {
-                        PassError::new(
-                            PassErrorKind::PassFailed,
-                            "fusion range overflow",
-                        )
-                    })?;
+                let end = index.checked_add(rule.pattern_length()).ok_or_else(|| {
+                    PassError::new(PassErrorKind::PassFailed, "fusion range overflow")
+                })?;
 
-                match self.adapter.apply_verified_fusion(
-                    ir,
-                    index..end,
-                    rule,
-                ) {
+                match self.adapter.apply_verified_fusion(ir, index..end, rule) {
                     Ok(true) => {
                         stats.fusion_count =
                             stats.fusion_count.checked_add(1).ok_or_else(|| {
-                                PassError::new(
-                                    PassErrorKind::PassFailed,
-                                    "fusion counter overflow",
-                                )
+                                PassError::new(PassErrorKind::PassFailed, "fusion counter overflow")
                             })?;
 
-                        let eliminated =
-                            rule.pattern_length().saturating_sub(1);
+                        let eliminated = rule.pattern_length().saturating_sub(1);
 
-                        stats.instructions_eliminated =
-                            stats.instructions_eliminated
-                                .checked_add(eliminated)
-                                .ok_or_else(|| {
-                                    PassError::new(
-                                        PassErrorKind::PassFailed,
-                                        "eliminated instruction counter overflow",
-                                    )
-                                })?;
+                        stats.instructions_eliminated = stats
+                            .instructions_eliminated
+                            .checked_add(eliminated)
+                            .ok_or_else(|| {
+                                PassError::new(
+                                    PassErrorKind::PassFailed,
+                                    "eliminated instruction counter overflow",
+                                )
+                            })?;
 
                         let count = stats
                             .rule_applications
@@ -1080,18 +996,14 @@ where
 
             if !applied {
                 index = index.checked_add(1).ok_or_else(|| {
-                    PassError::new(
-                        PassErrorKind::PassFailed,
-                        "instruction cursor overflow",
-                    )
+                    PassError::new(PassErrorKind::PassFailed, "instruction cursor overflow")
                 })?;
             }
         }
 
-        stats.output_instructions =
-            stats.input_instructions.saturating_sub(
-                stats.instructions_eliminated,
-            );
+        stats.output_instructions = stats
+            .input_instructions
+            .saturating_sub(stats.instructions_eliminated);
 
         if stats.fusion_count == 0 {
             Ok(PassOutcome::unchanged())
@@ -1113,9 +1025,7 @@ where
     since = "2.0.0",
     note = "Use InstructionFusionPass with a domain-owned FusionAdapter"
 )]
-pub fn fuse_instructions(
-    raw_instructions: &[String],
-) -> Vec<String> {
+pub fn fuse_instructions(raw_instructions: &[String]) -> Vec<String> {
     raw_instructions.to_vec()
 }
 
@@ -1131,10 +1041,7 @@ impl InstructionFusionEngine {
         note = "Use InstructionFusionPass with a domain-owned FusionAdapter"
     )]
     #[must_use]
-    pub fn fuse(
-        &self,
-        raw_instructions: &[String],
-    ) -> Vec<String> {
+    pub fn fuse(&self, raw_instructions: &[String]) -> Vec<String> {
         raw_instructions.to_vec()
     }
 
@@ -1146,9 +1053,7 @@ impl InstructionFusionEngine {
         note = "Use InstructionFusionPass with a domain-owned FusionAdapter"
     )]
     #[must_use]
-    pub fn fuse_instructions(
-        raw_instructions: &[String],
-    ) -> Vec<String> {
+    pub fn fuse_instructions(raw_instructions: &[String]) -> Vec<String> {
         raw_instructions.to_vec()
     }
 }
@@ -1163,26 +1068,15 @@ mod tests {
 
     use std::sync::Arc;
 
-    use crate::zuir::pass::manager::{
-        IrVerifier,
-        PassManager,
-        PassManagerConfig,
-        PassError,
-    };
+    use crate::zuir::pass::manager::{IrVerifier, PassError, PassManager, PassManagerConfig};
 
-    fn rule(
-        id: &str,
-        pattern: &[&str],
-        replacement: &str,
-    ) -> FusionRule {
+    fn rule(id: &str, pattern: &[&str], replacement: &str) -> FusionRule {
         FusionRule::new(
             id,
             "classical",
             pattern.iter().map(|item| (*item).to_owned()).collect(),
             replacement,
-            vec![
-                "semantic.observable_behavior".to_owned(),
-            ],
+            vec!["semantic.observable_behavior".to_owned()],
         )
         .expect("test rule must be valid")
     }
@@ -1190,11 +1084,7 @@ mod tests {
     struct StringAdapter;
 
     impl FusionAdapter<Vec<String>> for StringAdapter {
-        fn instruction_name<'a>(
-            &self,
-            ir: &'a Vec<String>,
-            index: usize,
-        ) -> Option<&'a str> {
+        fn instruction_name<'a>(&self, ir: &'a Vec<String>, index: usize) -> Option<&'a str> {
             ir.get(index).map(String::as_str)
         }
 
@@ -1233,10 +1123,7 @@ mod tests {
     struct IdentityVerifier;
 
     impl IrVerifier<Vec<String>> for IdentityVerifier {
-        fn verify(
-            &self,
-            _ir: &Vec<String>,
-        ) -> Result<(), PassError> {
+        fn verify(&self, _ir: &Vec<String>) -> Result<(), PassError> {
             Ok(())
         }
     }
@@ -1258,12 +1145,13 @@ mod tests {
     fn valid_rule_can_be_registered() {
         let mut engine = InstructionFusionEngine::new();
 
-        engine.register_rule(rule(
-            "classical.multiply_add",
-            &["classical.multiply", "classical.add"],
-            "classical.fused_multiply_add",
-        ))
-        .expect("registration should succeed");
+        engine
+            .register_rule(rule(
+                "classical.multiply_add",
+                &["classical.multiply", "classical.add"],
+                "classical.fused_multiply_add",
+            ))
+            .expect("registration should succeed");
 
         assert_eq!(engine.rule_count(), 1);
         assert!(engine.contains_rule("classical.multiply_add"));
@@ -1278,11 +1166,7 @@ mod tests {
             .expect("first registration should succeed");
 
         assert!(matches!(
-            engine.register_rule(rule(
-                "classical.test",
-                &["C", "D"],
-                "CD",
-            )),
+            engine.register_rule(rule("classical.test", &["C", "D"], "CD",)),
             Err(FusionError::DuplicateRule { .. })
         ));
     }
@@ -1297,10 +1181,7 @@ mod tests {
             vec!["semantic.observable_behavior".to_owned()],
         );
 
-        assert!(matches!(
-            result,
-            Err(FusionError::EmptyPattern { .. })
-        ));
+        assert!(matches!(result, Err(FusionError::EmptyPattern { .. })));
     }
 
     #[test]
@@ -1329,10 +1210,7 @@ mod tests {
             vec!["semantic.observable_behavior".to_owned()],
         );
 
-        assert!(matches!(
-            result,
-            Err(FusionError::InvalidIdentifier { .. })
-        ));
+        assert!(matches!(result, Err(FusionError::InvalidIdentifier { .. })));
     }
 
     #[test]
@@ -1390,10 +1268,7 @@ mod tests {
         engine.register_rule(low).unwrap();
         engine.register_rule(high).unwrap();
 
-        assert_eq!(
-            engine.rule_ids(),
-            vec!["classical.high", "classical.low"]
-        );
+        assert_eq!(engine.rule_ids(), vec!["classical.high", "classical.low"]);
     }
 
     #[test]
@@ -1421,34 +1296,21 @@ mod tests {
         let mut engine = InstructionFusionEngine::new();
 
         engine
-            .register_rule(rule(
-                "classical.multiply_add",
-                &["MUL", "ADD"],
-                "FMA",
-            ))
+            .register_rule(rule("classical.multiply_add", &["MUL", "ADD"], "FMA"))
             .unwrap();
 
         let pass = InstructionFusionPass::new(engine, StringAdapter);
 
-        let mut manager = PassManager::<Vec<String>>::new(
-            PassManagerConfig::default(),
-        )
-        .with_verifier(Arc::new(IdentityVerifier));
+        let mut manager = PassManager::<Vec<String>>::new(PassManagerConfig::default())
+            .with_verifier(Arc::new(IdentityVerifier));
 
         manager.add_pass(pass).expect("pass registration succeeds");
 
-        let mut ir = vec![
-            "MUL".to_owned(),
-            "ADD".to_owned(),
-            "STORE".to_owned(),
-        ];
+        let mut ir = vec!["MUL".to_owned(), "ADD".to_owned(), "STORE".to_owned()];
 
         let report = manager.run(&mut ir).expect("pass should succeed");
 
-        assert_eq!(
-            ir,
-            vec!["FMA".to_owned(), "STORE".to_owned()]
-        );
+        assert_eq!(ir, vec!["FMA".to_owned(), "STORE".to_owned()]);
 
         assert!(report.changed);
         assert_eq!(report.executed_passes(), 1);
@@ -1459,11 +1321,7 @@ mod tests {
         struct RejectingAdapter;
 
         impl FusionAdapter<Vec<String>> for RejectingAdapter {
-            fn instruction_name<'a>(
-                &self,
-                ir: &'a Vec<String>,
-                index: usize,
-            ) -> Option<&'a str> {
+            fn instruction_name<'a>(&self, ir: &'a Vec<String>, index: usize) -> Option<&'a str> {
                 ir.get(index).map(String::as_str)
             }
 
@@ -1485,10 +1343,8 @@ mod tests {
 
         let pass = InstructionFusionPass::new(engine, RejectingAdapter);
 
-        let mut manager = PassManager::<Vec<String>>::new(
-            PassManagerConfig::default(),
-        )
-        .with_verifier(Arc::new(IdentityVerifier));
+        let mut manager = PassManager::<Vec<String>>::new(PassManagerConfig::default())
+            .with_verifier(Arc::new(IdentityVerifier));
 
         manager.add_pass(pass).unwrap();
 
@@ -1514,10 +1370,7 @@ mod tests {
 
     #[test]
     fn legacy_symbolic_api_does_not_perform_unverified_fusion() {
-        let input = vec![
-            "SPIKE_EMIT".to_owned(),
-            "MEMBRANE_INTEGRATE".to_owned(),
-        ];
+        let input = vec!["SPIKE_EMIT".to_owned(), "MEMBRANE_INTEGRATE".to_owned()];
 
         #[allow(deprecated)]
         let output = InstructionFusionEngine::fuse_instructions(&input);

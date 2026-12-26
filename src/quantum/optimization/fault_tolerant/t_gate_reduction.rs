@@ -324,20 +324,10 @@ use crate::quantum::ir::qubits::QubitId;
 use crate::quantum::ir::QuantumCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    OptimizationStage,
-    PassIdentifier,
-};
+use super::super::errors::{OptimizationError, OptimizationStage, PassIdentifier};
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassComplexity,
-    PassExecutionResult,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassExecutionResult, PassKind, PassMetadata,
+    PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -388,21 +378,17 @@ impl TGateReductionPass {
         let identifier = PassIdentifier::new(PASS_ID)
             .expect("fault_tolerant.t_gate_reduction is a valid static identifier");
 
-        let metadata = PassMetadata::new(
-            identifier,
-            PASS_NAME,
-            PassKind::FaultTolerant,
-        )
-        .expect("T-gate reduction pass metadata must be valid")
-        .with_description(
-            "Exact local reduction of contiguous T/Tdg phase powers modulo eight.",
-        )
-        .with_scope(PassScope::LocalWindow)
-        .with_complexity(PassComplexity::Linear)
-        .with_capability(PassCapability::RemovesOperations)
-        .with_capability(PassCapability::ReplacesOperations)
-        .with_capability(PassCapability::ChangesGateCount)
-        .with_capability(PassCapability::ChangesFaultTolerantCost);
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::FaultTolerant)
+            .expect("T-gate reduction pass metadata must be valid")
+            .with_description(
+                "Exact local reduction of contiguous T/Tdg phase powers modulo eight.",
+            )
+            .with_scope(PassScope::LocalWindow)
+            .with_complexity(PassComplexity::Linear)
+            .with_capability(PassCapability::RemovesOperations)
+            .with_capability(PassCapability::ReplacesOperations)
+            .with_capability(PassCapability::ChangesGateCount)
+            .with_capability(PassCapability::ChangesFaultTolerantCost);
 
         Self { metadata }
     }
@@ -425,10 +411,7 @@ impl TGateReductionPass {
     /// ```
     ///
     /// This helper does not inspect or mutate a circuit.
-    pub fn reduce_exponent(
-        qubit: QubitId,
-        exponent: i8,
-    ) -> Result<Vec<Gate>, OptimizationError> {
+    pub fn reduce_exponent(qubit: QubitId, exponent: i8) -> Result<Vec<Gate>, OptimizationError> {
         let normalized = normalize_exponent(exponent);
 
         match normalized {
@@ -468,19 +451,9 @@ impl TGateReductionPass {
     #[must_use]
     pub const fn gate_exponent(gate: &Gate) -> Option<i8> {
         match gate.kind() {
-            GateKind::T
-                if gate.parameters().is_empty()
-                    && gate.qubits().len() == 1 =>
-            {
-                Some(1)
-            }
+            GateKind::T if gate.parameters().is_empty() && gate.qubits().len() == 1 => Some(1),
 
-            GateKind::Tdg
-                if gate.parameters().is_empty()
-                    && gate.qubits().len() == 1 =>
-            {
-                Some(-1)
-            }
+            GateKind::Tdg if gate.parameters().is_empty() && gate.qubits().len() == 1 => Some(-1),
 
             _ => None,
         }
@@ -497,22 +470,17 @@ impl TGateReductionPass {
     /// The input must contain only T-family gates operating on the same
     /// logical qubit. The function validates that precondition and returns a
     /// structured optimizer error if it is violated.
-    pub fn reduce_run(
-        gates: &[Gate],
-    ) -> Result<Vec<Gate>, OptimizationError> {
+    pub fn reduce_run(gates: &[Gate]) -> Result<Vec<Gate>, OptimizationError> {
         if gates.is_empty() {
             return Ok(Vec::new());
         }
 
-        let first_qubit = gates
-            .first()
-            .and_then(Gate::qubit)
-            .ok_or_else(|| {
-                OptimizationError::invalid_input(
-                    OptimizationStage::FaultTolerantOptimization,
-                    "T-gate run has no logical qubit",
-                )
-            })?;
+        let first_qubit = gates.first().and_then(Gate::qubit).ok_or_else(|| {
+            OptimizationError::invalid_input(
+                OptimizationStage::FaultTolerantOptimization,
+                "T-gate run has no logical qubit",
+            )
+        })?;
 
         let mut exponent = 0i8;
 
@@ -551,10 +519,7 @@ impl TGateReductionPass {
     /// Commutation across intervening gates belongs to another pass.
     #[must_use]
     pub fn can_combine(first: &Gate, second: &Gate) -> bool {
-        match (
-            Self::gate_exponent(first),
-            Self::gate_exponent(second),
-        ) {
+        match (Self::gate_exponent(first), Self::gate_exponent(second)) {
             (Some(_), Some(_)) => first.qubits() == second.qubits(),
             _ => false,
         }
@@ -562,42 +527,34 @@ impl TGateReductionPass {
 
     /// Returns the normalized modulo-eight exponent represented by a slice of
     /// contiguous T/Tdg operations.
-    pub fn run_exponent(
-        gates: &[Gate],
-    ) -> Result<i8, OptimizationError> {
+    pub fn run_exponent(gates: &[Gate]) -> Result<i8, OptimizationError> {
         if gates.is_empty() {
             return Ok(0);
         }
 
-        let first_qubit = gates
-            .first()
-            .and_then(Gate::qubit)
-            .ok_or_else(|| {
-                OptimizationError::invalid_input(
-                    OptimizationStage::FaultTolerantOptimization,
-                    "T-gate run has no logical qubit",
-                )
-            })?;
+        let first_qubit = gates.first().and_then(Gate::qubit).ok_or_else(|| {
+            OptimizationError::invalid_input(
+                OptimizationStage::FaultTolerantOptimization,
+                "T-gate run has no logical qubit",
+            )
+        })?;
 
         let mut exponent = 0i8;
 
         for gate in gates {
-            if gate.qubits().len() != 1
-                || gate.qubit() != Some(first_qubit)
-            {
+            if gate.qubits().len() != 1 || gate.qubit() != Some(first_qubit) {
                 return Err(OptimizationError::invalid_input(
                     OptimizationStage::FaultTolerantOptimization,
                     "T-gate run contains incompatible logical operands",
                 ));
             }
 
-            let contribution =
-                Self::gate_exponent(gate).ok_or_else(|| {
-                    OptimizationError::invalid_input(
-                        OptimizationStage::FaultTolerantOptimization,
-                        "T-gate run contains a non-T operation",
-                    )
-                })?;
+            let contribution = Self::gate_exponent(gate).ok_or_else(|| {
+                OptimizationError::invalid_input(
+                    OptimizationStage::FaultTolerantOptimization,
+                    "T-gate run contains a non-T operation",
+                )
+            })?;
 
             exponent = add_mod_eight(exponent, contribution);
         }
@@ -617,16 +574,12 @@ impl TGateReductionPass {
         let mut index = 0usize;
 
         while index < operations.len() {
-            context
-                .check_cancelled()
-                .map_err(|error| {
-                    OptimizationError::internal(
-                        OptimizationStage::FaultTolerantOptimization,
-                        format!(
-                            "T-gate reduction cancellation check failed: {error}"
-                        ),
-                    )
-                })?;
+            context.check_cancelled().map_err(|error| {
+                OptimizationError::internal(
+                    OptimizationStage::FaultTolerantOptimization,
+                    format!("T-gate reduction cancellation check failed: {error}"),
+                )
+            })?;
 
             let current = &operations[index];
 
@@ -637,14 +590,12 @@ impl TGateReductionPass {
                 continue;
             }
 
-            let qubit = current
-                .qubit()
-                .ok_or_else(|| {
-                    OptimizationError::invalid_input(
-                        OptimizationStage::FaultTolerantOptimization,
-                        "T/Tdg gate has no logical qubit",
-                    )
-                })?;
+            let qubit = current.qubit().ok_or_else(|| {
+                OptimizationError::invalid_input(
+                    OptimizationStage::FaultTolerantOptimization,
+                    "T/Tdg gate has no logical qubit",
+                )
+            })?;
 
             // Find the maximal contiguous run of T/Tdg gates on this same
             // logical qubit.
@@ -657,9 +608,7 @@ impl TGateReductionPass {
             while run_end < operations.len() {
                 let candidate = &operations[run_end];
 
-                if !Self::is_t_gate(candidate)
-                    || candidate.qubit() != Some(qubit)
-                {
+                if !Self::is_t_gate(candidate) || candidate.qubit() != Some(qubit) {
                     break;
                 }
 
@@ -672,20 +621,15 @@ impl TGateReductionPass {
 
             // A run containing one T-family operation is already canonical.
             // Avoid recording a rewrite unnecessarily.
-            let changed = reduced.len() != run.len()
-                || !same_gate_sequence(run, &reduced);
+            let changed = reduced.len() != run.len() || !same_gate_sequence(run, &reduced);
 
             if changed {
-                context
-                    .record_rewrite()
-                    .map_err(|error| {
-                        OptimizationError::internal(
-                            OptimizationStage::FaultTolerantOptimization,
-                            format!(
-                                "failed to record T-gate reduction rewrite: {error}"
-                            ),
-                        )
-                    })?;
+                context.record_rewrite().map_err(|error| {
+                    OptimizationError::internal(
+                        OptimizationStage::FaultTolerantOptimization,
+                        format!("failed to record T-gate reduction rewrite: {error}"),
+                    )
+                })?;
             }
 
             output.extend(reduced);
@@ -749,16 +693,12 @@ impl OptimizationPass for TGateReductionPass {
         circuit: &mut QuantumCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult {
-        context
-            .check_cancelled()
-            .map_err(|error| {
-                OptimizationError::internal(
-                    OptimizationStage::FaultTolerantOptimization,
-                    format!(
-                        "T-gate reduction cannot start: {error}"
-                    ),
-                )
-            })?;
+        context.check_cancelled().map_err(|error| {
+            OptimizationError::internal(
+                OptimizationStage::FaultTolerantOptimization,
+                format!("T-gate reduction cannot start: {error}"),
+            )
+        })?;
 
         let operations_before = circuit.len();
 
@@ -774,9 +714,7 @@ impl OptimizationPass for TGateReductionPass {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
-                format!(
-                    "T-gate reduction received invalid Quantum IR: {error}"
-                ),
+                format!("T-gate reduction received invalid Quantum IR: {error}"),
             )
         })?;
 
@@ -784,8 +722,7 @@ impl OptimizationPass for TGateReductionPass {
         //
         // This guarantees that ordinary transformation failures cannot leave
         // the canonical circuit partially modified.
-        let optimized =
-            self.transform(circuit.operations(), context)?;
+        let optimized = self.transform(circuit.operations(), context)?;
 
         let operations_after = optimized.len();
 
@@ -793,27 +730,17 @@ impl OptimizationPass for TGateReductionPass {
             && same_gate_sequence(circuit.operations(), &optimized)
         {
             return Ok(PassOutcome::unchanged(
-                usize_to_u64(
-                    operations_before,
-                    "operation count before T-gate reduction",
-                )?,
-                usize_to_u64(
-                    operations_after,
-                    "operation count after T-gate reduction",
-                )?,
+                usize_to_u64(operations_before, "operation count before T-gate reduction")?,
+                usize_to_u64(operations_after, "operation count after T-gate reduction")?,
             ));
         }
 
-        context
-            .check_cancelled()
-            .map_err(|error| {
-                OptimizationError::internal(
-                    OptimizationStage::FaultTolerantOptimization,
-                    format!(
-                        "T-gate reduction was cancelled before commit: {error}"
-                    ),
-                )
-            })?;
+        context.check_cancelled().map_err(|error| {
+            OptimizationError::internal(
+                OptimizationStage::FaultTolerantOptimization,
+                format!("T-gate reduction was cancelled before commit: {error}"),
+            )
+        })?;
 
         // This pass is deletion/replacement-only. It never creates more
         // operations than the original T run because every normalized exponent
@@ -834,9 +761,7 @@ impl OptimizationPass for TGateReductionPass {
             circuit.push(gate).map_err(|error| {
                 OptimizationError::internal(
                     OptimizationStage::FaultTolerantOptimization,
-                    format!(
-                        "failed to commit T-gate reduction result: {error}"
-                    ),
+                    format!("failed to commit T-gate reduction result: {error}"),
                 )
             })?;
         }
@@ -845,21 +770,13 @@ impl OptimizationPass for TGateReductionPass {
         circuit.validate().map_err(|error| {
             OptimizationError::internal(
                 OptimizationStage::FaultTolerantOptimization,
-                format!(
-                    "T-gate reduction produced invalid Quantum IR: {error}"
-                ),
+                format!("T-gate reduction produced invalid Quantum IR: {error}"),
             )
         })?;
 
         Ok(PassOutcome::changed(
-            usize_to_u64(
-                operations_before,
-                "operation count before T-gate reduction",
-            )?,
-            usize_to_u64(
-                operations_after,
-                "operation count after T-gate reduction",
-            )?,
+            usize_to_u64(operations_before, "operation count before T-gate reduction")?,
+            usize_to_u64(operations_after, "operation count after T-gate reduction")?,
         ))
     }
 }
@@ -890,31 +807,17 @@ pub const fn normalize_exponent(exponent: i8) -> i8 {
 /// exponent counter.
 #[must_use]
 pub const fn add_mod_eight(left: i8, right: i8) -> i8 {
-    normalize_exponent(
-        normalize_exponent(left) + normalize_exponent(right),
-    )
+    normalize_exponent(normalize_exponent(left) + normalize_exponent(right))
 }
 
 /// Creates one parameter-free canonical gate on one logical qubit.
 ///
 /// All gates emitted by this pass are standard canonical IR gates.
-fn new_gate(
-    kind: GateKind,
-    qubit: QubitId,
-) -> Result<Gate, OptimizationError> {
-    Gate::new(
-        kind,
-        vec![qubit],
-        Vec::new(),
-        None,
-        None,
-    )
-    .map_err(|error| {
+fn new_gate(kind: GateKind, qubit: QubitId) -> Result<Gate, OptimizationError> {
+    Gate::new(kind, vec![qubit], Vec::new(), None, None).map_err(|error| {
         OptimizationError::internal(
             OptimizationStage::FaultTolerantOptimization,
-            format!(
-                "failed to construct canonical {kind:?} gate during T reduction: {error}"
-            ),
+            format!("failed to construct canonical {kind:?} gate during T reduction: {error}"),
         )
     })
 }
@@ -923,25 +826,17 @@ fn new_gate(
 ///
 /// This comparison is intentionally exact. No numerical tolerance is used.
 #[must_use]
-fn same_gate_sequence(
-    left: &[Gate],
-    right: &[Gate],
-) -> bool {
+fn same_gate_sequence(left: &[Gate], right: &[Gate]) -> bool {
     left == right
 }
 
 /// Converts a platform `usize` counter to the common optimizer `u64`
 /// representation without silent truncation.
-fn usize_to_u64(
-    value: usize,
-    what: &'static str,
-) -> Result<u64, OptimizationError> {
+fn usize_to_u64(value: usize, what: &'static str) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         OptimizationError::internal(
             OptimizationStage::FaultTolerantOptimization,
-            format!(
-                "{what} cannot be represented by the optimizer's u64 counter"
-            ),
+            format!("{what} cannot be represented by the optimizer's u64 counter"),
         )
     })
 }
@@ -960,8 +855,7 @@ mod tests {
     use crate::quantum::optimization::limits::OptimizationLimits;
 
     fn q(index: usize) -> QubitId {
-        QubitId::new(index)
-            .expect("test qubit identifier should be valid")
+        QubitId::new(index).expect("test qubit identifier should be valid")
     }
 
     fn context() -> OptimizationContext {
@@ -972,26 +866,13 @@ mod tests {
         .expect("production optimization context should construct")
     }
 
-    fn gate(
-        kind: GateKind,
-        qubit: usize,
-    ) -> Gate {
-        Gate::new(
-            kind,
-            vec![q(qubit)],
-            Vec::<Parameter>::new(),
-            None,
-            None,
-        )
-        .expect("test gate should be valid")
+    fn gate(kind: GateKind, qubit: usize) -> Gate {
+        Gate::new(kind, vec![q(qubit)], Vec::<Parameter>::new(), None, None)
+            .expect("test gate should be valid")
     }
 
-    fn circuit_with(
-        gates: Vec<Gate>,
-    ) -> QuantumCircuit {
-        let mut circuit =
-            QuantumCircuit::new(8, 8)
-                .expect("test circuit should construct");
+    fn circuit_with(gates: Vec<Gate>) -> QuantumCircuit {
+        let mut circuit = QuantumCircuit::new(8, 8).expect("test circuit should construct");
 
         for operation in gates {
             circuit
@@ -1002,9 +883,7 @@ mod tests {
         circuit
     }
 
-    fn kinds(
-        gates: &[Gate],
-    ) -> Vec<GateKind> {
+    fn kinds(gates: &[Gate]) -> Vec<GateKind> {
         gates.iter().map(Gate::kind).collect()
     }
 
@@ -1012,10 +891,7 @@ mod tests {
     fn metadata_has_stable_identifier() {
         let pass = TGateReductionPass::new();
 
-        assert_eq!(
-            pass.metadata().id().as_str(),
-            PASS_ID
-        );
+        assert_eq!(pass.metadata().id().as_str(), PASS_ID);
     }
 
     #[test]
@@ -1035,148 +911,98 @@ mod tests {
     fn t_gate_has_positive_exponent() {
         let gate = gate(GateKind::T, 0);
 
-        assert_eq!(
-            TGateReductionPass::gate_exponent(&gate),
-            Some(1)
-        );
+        assert_eq!(TGateReductionPass::gate_exponent(&gate), Some(1));
     }
 
     #[test]
     fn tdg_gate_has_negative_exponent() {
         let gate = gate(GateKind::Tdg, 0);
 
-        assert_eq!(
-            TGateReductionPass::gate_exponent(&gate),
-            Some(-1)
-        );
+        assert_eq!(TGateReductionPass::gate_exponent(&gate), Some(-1));
     }
 
     #[test]
     fn ordinary_gate_is_not_t_gate() {
         let gate = gate(GateKind::H, 0);
 
-        assert_eq!(
-            TGateReductionPass::gate_exponent(&gate),
-            None
-        );
+        assert_eq!(TGateReductionPass::gate_exponent(&gate), None);
     }
 
     #[test]
     fn t_squared_becomes_s() {
-        let result = TGateReductionPass::reduce_exponent(q(0), 2)
-            .expect("T^2 should reduce");
+        let result = TGateReductionPass::reduce_exponent(q(0), 2).expect("T^2 should reduce");
 
-        assert_eq!(
-            kinds(&result),
-            vec![GateKind::S]
-        );
+        assert_eq!(kinds(&result), vec![GateKind::S]);
     }
 
     #[test]
     fn t_cubed_becomes_s_then_t() {
-        let result = TGateReductionPass::reduce_exponent(q(0), 3)
-            .expect("T^3 should reduce");
+        let result = TGateReductionPass::reduce_exponent(q(0), 3).expect("T^3 should reduce");
 
-        assert_eq!(
-            kinds(&result),
-            vec![GateKind::S, GateKind::T]
-        );
+        assert_eq!(kinds(&result), vec![GateKind::S, GateKind::T]);
     }
 
     #[test]
     fn t_four_becomes_z() {
-        let result = TGateReductionPass::reduce_exponent(q(0), 4)
-            .expect("T^4 should reduce");
+        let result = TGateReductionPass::reduce_exponent(q(0), 4).expect("T^4 should reduce");
 
-        assert_eq!(
-            kinds(&result),
-            vec![GateKind::Z]
-        );
+        assert_eq!(kinds(&result), vec![GateKind::Z]);
     }
 
     #[test]
     fn t_five_becomes_z_then_t() {
-        let result = TGateReductionPass::reduce_exponent(q(0), 5)
-            .expect("T^5 should reduce");
+        let result = TGateReductionPass::reduce_exponent(q(0), 5).expect("T^5 should reduce");
 
-        assert_eq!(
-            kinds(&result),
-            vec![GateKind::Z, GateKind::T]
-        );
+        assert_eq!(kinds(&result), vec![GateKind::Z, GateKind::T]);
     }
 
     #[test]
     fn t_six_becomes_sdg() {
-        let result = TGateReductionPass::reduce_exponent(q(0), 6)
-            .expect("T^6 should reduce");
+        let result = TGateReductionPass::reduce_exponent(q(0), 6).expect("T^6 should reduce");
 
-        assert_eq!(
-            kinds(&result),
-            vec![GateKind::Sdg]
-        );
+        assert_eq!(kinds(&result), vec![GateKind::Sdg]);
     }
 
     #[test]
     fn t_seven_becomes_tdg() {
-        let result = TGateReductionPass::reduce_exponent(q(0), 7)
-            .expect("T^7 should reduce");
+        let result = TGateReductionPass::reduce_exponent(q(0), 7).expect("T^7 should reduce");
 
-        assert_eq!(
-            kinds(&result),
-            vec![GateKind::Tdg]
-        );
+        assert_eq!(kinds(&result), vec![GateKind::Tdg]);
     }
 
     #[test]
     fn t_eight_becomes_identity_sequence() {
-        let result = TGateReductionPass::reduce_exponent(q(0), 8)
-            .expect("T^8 should reduce");
+        let result = TGateReductionPass::reduce_exponent(q(0), 8).expect("T^8 should reduce");
 
         assert!(result.is_empty());
     }
 
     #[test]
     fn negative_one_becomes_tdg() {
-        let result = TGateReductionPass::reduce_exponent(q(0), -1)
-            .expect("T^-1 should reduce");
+        let result = TGateReductionPass::reduce_exponent(q(0), -1).expect("T^-1 should reduce");
 
-        assert_eq!(
-            kinds(&result),
-            vec![GateKind::Tdg]
-        );
+        assert_eq!(kinds(&result), vec![GateKind::Tdg]);
     }
 
     #[test]
     fn negative_two_becomes_sdg() {
-        let result = TGateReductionPass::reduce_exponent(q(0), -2)
-            .expect("T^-2 should reduce");
+        let result = TGateReductionPass::reduce_exponent(q(0), -2).expect("T^-2 should reduce");
 
-        assert_eq!(
-            kinds(&result),
-            vec![GateKind::Sdg]
-        );
+        assert_eq!(kinds(&result), vec![GateKind::Sdg]);
     }
 
     #[test]
     fn negative_four_becomes_z() {
-        let result = TGateReductionPass::reduce_exponent(q(0), -4)
-            .expect("T^-4 should reduce");
+        let result = TGateReductionPass::reduce_exponent(q(0), -4).expect("T^-4 should reduce");
 
-        assert_eq!(
-            kinds(&result),
-            vec![GateKind::Z]
-        );
+        assert_eq!(kinds(&result), vec![GateKind::Z]);
     }
 
     #[test]
     fn mixed_t_and_tdg_cancel() {
-        let gates = vec![
-            gate(GateKind::T, 0),
-            gate(GateKind::Tdg, 0),
-        ];
+        let gates = vec![gate(GateKind::T, 0), gate(GateKind::Tdg, 0)];
 
-        let result = TGateReductionPass::reduce_run(&gates)
-            .expect("T Tdg should cancel");
+        let result = TGateReductionPass::reduce_run(&gates).expect("T Tdg should cancel");
 
         assert!(result.is_empty());
     }
@@ -1191,13 +1017,9 @@ mod tests {
         ];
 
         // Net exponent = 1 + 1 - 1 + 1 = 2.
-        let result = TGateReductionPass::reduce_run(&gates)
-            .expect("mixed T run should reduce");
+        let result = TGateReductionPass::reduce_run(&gates).expect("mixed T run should reduce");
 
-        assert_eq!(
-            kinds(&result),
-            vec![GateKind::S]
-        );
+        assert_eq!(kinds(&result), vec![GateKind::S]);
     }
 
     #[test]
@@ -1205,12 +1027,7 @@ mod tests {
         let first = gate(GateKind::T, 0);
         let second = gate(GateKind::T, 1);
 
-        assert!(
-            !TGateReductionPass::can_combine(
-                &first,
-                &second
-            )
-        );
+        assert!(!TGateReductionPass::can_combine(&first, &second));
     }
 
     #[test]
@@ -1218,12 +1035,7 @@ mod tests {
         let first = gate(GateKind::T, 0);
         let second = gate(GateKind::Tdg, 0);
 
-        assert!(
-            TGateReductionPass::can_combine(
-                &first,
-                &second
-            )
-        );
+        assert!(TGateReductionPass::can_combine(&first, &second));
     }
 
     #[test]
@@ -1237,15 +1049,9 @@ mod tests {
             gate(GateKind::T, 1),
         ];
 
-        assert_eq!(
-            TGateReductionPass::count_t_gates(&gates),
-            5
-        );
+        assert_eq!(TGateReductionPass::count_t_gates(&gates), 5);
 
-        assert_eq!(
-            TGateReductionPass::count_t_runs(&gates),
-            3
-        );
+        assert_eq!(TGateReductionPass::count_t_runs(&gates), 3);
     }
 
     #[test]
@@ -1286,10 +1092,7 @@ mod tests {
         pass.run(&mut circuit, &mut context)
             .expect("T^3 optimization should succeed");
 
-        assert_eq!(
-            kinds(circuit.operations()),
-            vec![GateKind::S, GateKind::T]
-        );
+        assert_eq!(kinds(circuit.operations()), vec![GateKind::S, GateKind::T]);
     }
 
     #[test]
@@ -1309,18 +1112,12 @@ mod tests {
         pass.run(&mut circuit, &mut context)
             .expect("T^5 optimization should succeed");
 
-        assert_eq!(
-            kinds(circuit.operations()),
-            vec![GateKind::Z, GateKind::T]
-        );
+        assert_eq!(kinds(circuit.operations()), vec![GateKind::Z, GateKind::T]);
     }
 
     #[test]
     fn pass_reduces_t_tdg() {
-        let gates = vec![
-            gate(GateKind::T, 0),
-            gate(GateKind::Tdg, 0),
-        ];
+        let gates = vec![gate(GateKind::T, 0), gate(GateKind::Tdg, 0)];
 
         let mut circuit = circuit_with(gates);
         let mut context = context();
@@ -1334,10 +1131,7 @@ mod tests {
 
     #[test]
     fn pass_reduces_tdg_t() {
-        let gates = vec![
-            gate(GateKind::Tdg, 0),
-            gate(GateKind::T, 0),
-        ];
+        let gates = vec![gate(GateKind::Tdg, 0), gate(GateKind::T, 0)];
 
         let mut circuit = circuit_with(gates);
         let mut context = context();
@@ -1364,30 +1158,17 @@ mod tests {
         pass.run(&mut circuit, &mut context)
             .expect("optimization should succeed");
 
-        assert_eq!(
-            circuit.operations(),
-            gates.as_slice()
-        );
+        assert_eq!(circuit.operations(), gates.as_slice());
     }
 
     #[test]
     fn pass_does_not_cross_measurement() {
         let t0 = gate(GateKind::T, 0);
 
-        let measurement = Gate::new(
-            GateKind::Measure,
-            vec![q(0)],
-            Vec::new(),
-            Some(0),
-            None,
-        )
-        .expect("measurement should be valid");
+        let measurement = Gate::new(GateKind::Measure, vec![q(0)], Vec::new(), Some(0), None)
+            .expect("measurement should be valid");
 
-        let gates = vec![
-            t0.clone(),
-            measurement.clone(),
-            t0,
-        ];
+        let gates = vec![t0.clone(), measurement.clone(), t0];
 
         let mut circuit = circuit_with(gates.clone());
         let mut context = context();
@@ -1396,30 +1177,17 @@ mod tests {
         pass.run(&mut circuit, &mut context)
             .expect("optimization should succeed");
 
-        assert_eq!(
-            circuit.operations(),
-            gates.as_slice()
-        );
+        assert_eq!(circuit.operations(), gates.as_slice());
     }
 
     #[test]
     fn pass_does_not_cross_reset() {
         let t0 = gate(GateKind::T, 0);
 
-        let reset = Gate::new(
-            GateKind::Reset,
-            vec![q(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("reset should be valid");
+        let reset = Gate::new(GateKind::Reset, vec![q(0)], Vec::new(), None, None)
+            .expect("reset should be valid");
 
-        let gates = vec![
-            t0.clone(),
-            reset.clone(),
-            t0,
-        ];
+        let gates = vec![t0.clone(), reset.clone(), t0];
 
         let mut circuit = circuit_with(gates.clone());
         let mut context = context();
@@ -1428,30 +1196,17 @@ mod tests {
         pass.run(&mut circuit, &mut context)
             .expect("optimization should succeed");
 
-        assert_eq!(
-            circuit.operations(),
-            gates.as_slice()
-        );
+        assert_eq!(circuit.operations(), gates.as_slice());
     }
 
     #[test]
     fn pass_does_not_cross_barrier() {
         let t0 = gate(GateKind::T, 0);
 
-        let barrier = Gate::new(
-            GateKind::Barrier,
-            vec![q(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("barrier should be valid");
+        let barrier = Gate::new(GateKind::Barrier, vec![q(0)], Vec::new(), None, None)
+            .expect("barrier should be valid");
 
-        let gates = vec![
-            t0.clone(),
-            barrier.clone(),
-            t0,
-        ];
+        let gates = vec![t0.clone(), barrier.clone(), t0];
 
         let mut circuit = circuit_with(gates.clone());
         let mut context = context();
@@ -1460,10 +1215,7 @@ mod tests {
         pass.run(&mut circuit, &mut context)
             .expect("optimization should succeed");
 
-        assert_eq!(
-            circuit.operations(),
-            gates.as_slice()
-        );
+        assert_eq!(circuit.operations(), gates.as_slice());
     }
 
     #[test]
@@ -1481,10 +1233,7 @@ mod tests {
         pass.run(&mut circuit, &mut context)
             .expect("optimization should succeed");
 
-        assert_eq!(
-            circuit.operations(),
-            gates.as_slice()
-        );
+        assert_eq!(circuit.operations(), gates.as_slice());
     }
 
     #[test]
@@ -1506,16 +1255,12 @@ mod tests {
         pass.run(&mut circuit, &mut context)
             .expect("first optimization should succeed");
 
-        let first_result =
-            circuit.operations().to_vec();
+        let first_result = circuit.operations().to_vec();
 
         pass.run(&mut circuit, &mut context)
             .expect("second optimization should succeed");
 
-        assert_eq!(
-            circuit.operations(),
-            first_result.as_slice()
-        );
+        assert_eq!(circuit.operations(), first_result.as_slice());
     }
 
     #[test]
@@ -1533,10 +1278,7 @@ mod tests {
         pass.run(&mut circuit, &mut context)
             .expect("optimization should succeed");
 
-        assert_eq!(
-            circuit.operations(),
-            gates.as_slice()
-        );
+        assert_eq!(circuit.operations(), gates.as_slice());
     }
 
     #[test]
@@ -1549,20 +1291,19 @@ mod tests {
         ];
 
         assert_eq!(
-            TGateReductionPass::run_exponent(&gates)
-                .expect("run exponent should succeed"),
+            TGateReductionPass::run_exponent(&gates).expect("run exponent should succeed"),
             2
         );
     }
 
     #[test]
-fn very_large_run_does_not_accumulate_unbounded_exponent() {
-    let mut exponent = 0i8;
+    fn very_large_run_does_not_accumulate_unbounded_exponent() {
+        let mut exponent = 0i8;
 
-    for _ in 0..1_000_000usize {
-        exponent = add_mod_eight(exponent, 1);
+        for _ in 0..1_000_000usize {
+            exponent = add_mod_eight(exponent, 1);
+        }
+
+        assert_eq!(exponent, 1_000_000usize.rem_euclid(8) as i8);
     }
-
-    assert_eq!(exponent, 1_000_000usize.rem_euclid(8) as i8);
-}
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -104,8 +103,8 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::zuir::version::{
-    Compatibility, CompatibilityDecision, CompatibilityPolicy,
-    CompatibilityReason, DialectVersion, LanguageVersion, VersionTriple,
+    Compatibility, CompatibilityDecision, CompatibilityPolicy, CompatibilityReason, DialectVersion,
+    LanguageVersion, VersionTriple,
 };
 
 /// Current ZCIR logical-schema version.
@@ -115,31 +114,26 @@ use crate::zuir::version::{
 ///
 /// This is not the ZUIR schema version, configuration schema version,
 /// serialized-format version, or Zamani language version.
-pub const CURRENT_ZCIR_SCHEMA_VERSION: ZcirSchemaVersion =
-    ZcirSchemaVersion::new(1, 0, 0);
+pub const CURRENT_ZCIR_SCHEMA_VERSION: ZcirSchemaVersion = ZcirSchemaVersion::new(1, 0, 0);
 
 /// Current ZCIR serialization-format version.
 ///
 /// Evolve this independently from the logical schema when the encoding
 /// contract changes without an equivalent logical-schema change.
-pub const CURRENT_ZCIR_FORMAT_VERSION: ZcirFormatVersion =
-    ZcirFormatVersion::new(1, 0, 0);
+pub const CURRENT_ZCIR_FORMAT_VERSION: ZcirFormatVersion = ZcirFormatVersion::new(1, 0, 0);
 
 /// Initial classical ZCIR dialect contract version.
 ///
 /// This reuses ZUIR's canonical dialect-version identity. It does not assert
 /// that every operation or feature in the planned classical dialect has
 /// already been implemented.
-pub const INITIAL_ZCIR_DIALECT_VERSION: DialectVersion =
-    DialectVersion::new(1, 0, 0);
+pub const INITIAL_ZCIR_DIALECT_VERSION: DialectVersion = DialectVersion::new(1, 0, 0);
 
 /// A strongly typed ZCIR logical-schema version.
 ///
 /// The wrapper prevents accidental substitution of a ZCIR schema version
 /// for a serialized-format version or an unrelated ZUIR version.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ZcirSchemaVersion(VersionTriple);
 
@@ -219,9 +213,7 @@ impl fmt::Display for ZcirSchemaVersion {
 /// A schema describes logical representation meaning. A format describes
 /// how an artifact is encoded. Both must be checked before decoding and
 /// interpreting an external artifact.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ZcirFormatVersion(VersionTriple);
 
@@ -382,10 +374,7 @@ pub struct ZcirCompatibility {
 impl ZcirCompatibility {
     /// Construct a combined compatibility result.
     #[must_use]
-    pub const fn new(
-        schema: CompatibilityDecision,
-        format: CompatibilityDecision,
-    ) -> Self {
+    pub const fn new(schema: CompatibilityDecision, format: CompatibilityDecision) -> Self {
         Self { schema, format }
     }
 
@@ -522,28 +511,16 @@ mod tests {
 
     #[test]
     fn exact_schema_and_format_versions_are_compatible() {
-        let schema_policy =
-            CompatibilityPolicy::exact(CURRENT_ZCIR_SCHEMA_VERSION.components());
-        let format_policy =
-            CompatibilityPolicy::exact(CURRENT_ZCIR_FORMAT_VERSION.components());
+        let schema_policy = CompatibilityPolicy::exact(CURRENT_ZCIR_SCHEMA_VERSION.components());
+        let format_policy = CompatibilityPolicy::exact(CURRENT_ZCIR_FORMAT_VERSION.components());
 
         let manifest = ZcirVersionManifest::initial(LANGUAGE);
-        let result = check_artifact_compatibility(
-            manifest,
-            schema_policy,
-            format_policy,
-        );
+        let result = check_artifact_compatibility(manifest, schema_policy, format_policy);
 
         assert!(result.is_compatible_without_migration());
         assert!(!result.requires_migration_or_rejection());
-        assert_eq!(
-            result.schema().reason(),
-            CompatibilityReason::ExactMatch
-        );
-        assert_eq!(
-            result.format().reason(),
-            CompatibilityReason::ExactMatch
-        );
+        assert_eq!(result.schema().reason(), CompatibilityReason::ExactMatch);
+        assert_eq!(result.format().reason(), CompatibilityReason::ExactMatch);
     }
 
     #[test]
@@ -554,8 +531,7 @@ mod tests {
             0,
         );
 
-        let policy =
-            CompatibilityPolicy::exact(CURRENT_ZCIR_SCHEMA_VERSION.components());
+        let policy = CompatibilityPolicy::exact(CURRENT_ZCIR_SCHEMA_VERSION.components());
         let result = check_schema_compatibility(future, policy);
 
         assert_eq!(result.compatibility(), Compatibility::Incompatible);
@@ -566,16 +542,12 @@ mod tests {
     #[test]
     fn incompatible_major_versions_are_rejected() {
         let source = ZcirFormatVersion::new(2, 0, 0);
-        let policy =
-            CompatibilityPolicy::exact(CURRENT_ZCIR_FORMAT_VERSION.components());
+        let policy = CompatibilityPolicy::exact(CURRENT_ZCIR_FORMAT_VERSION.components());
 
         let result = check_format_compatibility(source, policy);
 
         assert_eq!(result.compatibility(), Compatibility::Incompatible);
-        assert_eq!(
-            result.reason(),
-            CompatibilityReason::MajorVersionMismatch
-        );
+        assert_eq!(result.reason(), CompatibilityReason::MajorVersionMismatch);
     }
 
     #[test]
@@ -586,14 +558,8 @@ mod tests {
 
         let result = check_schema_compatibility(source, policy);
 
-        assert_eq!(
-            result.compatibility(),
-            Compatibility::RequiresMigration
-        );
-        assert_eq!(
-            result.reason(),
-            CompatibilityReason::MigrationRequired
-        );
+        assert_eq!(result.compatibility(), Compatibility::RequiresMigration);
+        assert_eq!(result.reason(), CompatibilityReason::MigrationRequired);
         assert!(result.must_reject_without_migration());
     }
 
@@ -602,20 +568,13 @@ mod tests {
         let source = ZcirSchemaVersion::new(1, 0, 0);
         let current = ZcirSchemaVersion::new(1, 2, 0);
 
-        let policy = CompatibilityPolicy::new(
-            current.components(),
-            source.components(),
-            true,
-        )
-        .expect("minimum supported version must not exceed current");
+        let policy = CompatibilityPolicy::new(current.components(), source.components(), true)
+            .expect("minimum supported version must not exceed current");
 
         let result = check_schema_compatibility(source, policy);
 
         assert_eq!(result.compatibility(), Compatibility::Compatible);
-        assert_eq!(
-            result.reason(),
-            CompatibilityReason::SupportedOlderVersion
-        );
+        assert_eq!(result.reason(), CompatibilityReason::SupportedOlderVersion);
     }
 
     #[test]
@@ -635,16 +594,10 @@ mod tests {
             LANGUAGE,
         );
 
-        let schema_policy =
-            CompatibilityPolicy::exact(CURRENT_ZCIR_SCHEMA_VERSION.components());
-        let format_policy =
-            CompatibilityPolicy::exact(CURRENT_ZCIR_FORMAT_VERSION.components());
+        let schema_policy = CompatibilityPolicy::exact(CURRENT_ZCIR_SCHEMA_VERSION.components());
+        let format_policy = CompatibilityPolicy::exact(CURRENT_ZCIR_FORMAT_VERSION.components());
 
-        let result = check_artifact_compatibility(
-            manifest,
-            schema_policy,
-            format_policy,
-        );
+        let result = check_artifact_compatibility(manifest, schema_policy, format_policy);
 
         assert_eq!(result.schema().compatibility(), Compatibility::Compatible);
         assert_eq!(result.format().compatibility(), Compatibility::Incompatible);

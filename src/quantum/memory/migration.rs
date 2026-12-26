@@ -255,17 +255,8 @@ use std::fmt;
 use std::time::Duration;
 
 use super::errors::MemoryError;
-use super::state::{
-    StateExecutionDomain,
-    StateRepresentationName,
-    StateStorageLocation,
-};
-use super::types::{
-    ByteCount,
-    MemoryId,
-    QubitCount,
-    StateId,
-};
+use super::state::{StateExecutionDomain, StateRepresentationName, StateStorageLocation};
+use super::types::{ByteCount, MemoryId, QubitCount, StateId};
 
 // =============================================================================
 // Public constants
@@ -597,7 +588,9 @@ impl MigrationEndpoint {
         execution_domain: StateExecutionDomain,
     ) -> MigrationResult<Self> {
         if qubit_count.is_zero() {
-            return Err(invalid_argument("migration endpoint must contain at least one qubit"));
+            return Err(invalid_argument(
+                "migration endpoint must contain at least one qubit",
+            ));
         }
 
         if storage.is_external()
@@ -766,10 +759,7 @@ impl MigrationTolerance {
 
     /// Creates the default tolerance.
     pub const fn default_policy() -> Self {
-        Self::new(
-            DEFAULT_ABSOLUTE_TOLERANCE,
-            DEFAULT_RELATIVE_TOLERANCE,
-        )
+        Self::new(DEFAULT_ABSOLUTE_TOLERANCE, DEFAULT_RELATIVE_TOLERANCE)
     }
 
     /// Sets the minimum required fidelity.
@@ -1150,9 +1140,7 @@ impl MigrationRequest {
         if !self.allow_device
             && (self.source.storage().is_device() || self.destination.storage().is_device())
         {
-            return Err(invalid_argument(
-                "device migration is disabled by policy",
-            ));
+            return Err(invalid_argument("device migration is disabled by policy"));
         }
 
         if !self.allow_temporary_storage && self.path_policy != PathPolicy::DirectOnly {
@@ -1381,10 +1369,7 @@ pub trait MigrationProvider: Send + Sync {
     fn can_migrate(&self, request: &MigrationRequest) -> MigrationResult<bool>;
 
     /// Estimates the resources required by a direct migration.
-    fn estimate(
-        &self,
-        request: &MigrationRequest,
-    ) -> MigrationResult<MigrationResourceEstimate>;
+    fn estimate(&self, request: &MigrationRequest) -> MigrationResult<MigrationResourceEstimate>;
 
     /// Returns the relative cost of a direct migration.
     fn cost(&self, request: &MigrationRequest) -> MigrationResult<MigrationCost>;
@@ -1393,10 +1378,7 @@ pub trait MigrationProvider: Send + Sync {
     ///
     /// Implementations must reserve/prepare destination resources but must not
     /// make the destination authoritative yet.
-    fn prepare(
-        &self,
-        request: &MigrationRequest,
-    ) -> MigrationResult<Box<dyn PreparedMigration>>;
+    fn prepare(&self, request: &MigrationRequest) -> MigrationResult<Box<dyn PreparedMigration>>;
 
     /// Performs the actual transfer/conversion for a prepared migration.
     ///
@@ -1478,10 +1460,7 @@ pub enum MigrationVerification {
 
 impl MigrationVerification {
     /// Returns whether verification satisfies the supplied request.
-    pub fn satisfies(
-        self,
-        request: &MigrationRequest,
-    ) -> MigrationResult<()> {
+    pub fn satisfies(self, request: &MigrationRequest) -> MigrationResult<()> {
         match request.fidelity() {
             FidelityRequirement::Exact => {
                 if matches!(self, Self::Exact) {
@@ -1512,10 +1491,7 @@ impl MigrationVerification {
             FidelityRequirement::FidelityBounded => match self {
                 Self::Exact | Self::NumericallyEquivalent { .. } => Ok(()),
                 Self::FidelitySatisfied { fidelity } => {
-                    let required = request
-                        .tolerance()
-                        .minimum_fidelity
-                        .unwrap_or(1.0);
+                    let required = request.tolerance().minimum_fidelity.unwrap_or(1.0);
 
                     if fidelity >= required {
                         Ok(())
@@ -1688,10 +1664,7 @@ impl MigrationStatus {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Committed
-                | Self::RolledBack
-                | Self::Cancelled
-                | Self::Failed
+            Self::Committed | Self::RolledBack | Self::Cancelled | Self::Failed
         )
     }
 
@@ -2018,10 +1991,7 @@ impl<'a> MigrationEngine<'a> {
     }
 
     /// Finds a direct provider for a request.
-    pub fn find_direct_provider(
-        &self,
-        request: &MigrationRequest,
-    ) -> MigrationResult<usize> {
+    pub fn find_direct_provider(&self, request: &MigrationRequest) -> MigrationResult<usize> {
         request.validate()?;
 
         let mut index = 0usize;
@@ -2046,10 +2016,7 @@ impl<'a> MigrationEngine<'a> {
     /// When several providers support the request, the provider with the
     /// lowest deterministic cost is selected. Ties are broken by provider
     /// name and then registration index.
-    pub fn plan_direct(
-        &self,
-        request: MigrationRequest,
-    ) -> MigrationResult<MigrationPlan> {
+    pub fn plan_direct(&self, request: MigrationRequest) -> MigrationResult<MigrationPlan> {
         request.validate()?;
 
         let mut best: Option<(usize, MigrationCost)> = None;
@@ -2067,11 +2034,9 @@ impl<'a> MigrationEngine<'a> {
                     Some((best_index, best_cost)) => {
                         cost < best_cost
                             || (cost == best_cost
-                                && provider.name()
-                                    < self.providers[best_index].name())
+                                && provider.name() < self.providers[best_index].name())
                             || (cost == best_cost
-                                && provider.name()
-                                    == self.providers[best_index].name()
+                                && provider.name() == self.providers[best_index].name()
                                 && index < best_index)
                     }
                 };
@@ -2085,9 +2050,7 @@ impl<'a> MigrationEngine<'a> {
         }
 
         let (index, _) = best.ok_or_else(|| {
-            invalid_argument(
-                "no migration provider can satisfy the requested migration",
-            )
+            invalid_argument("no migration provider can satisfy the requested migration")
         })?;
 
         MigrationPlan::direct(request, self.providers[index])
@@ -2097,26 +2060,18 @@ impl<'a> MigrationEngine<'a> {
     ///
     /// The provider's destination is not considered authoritative until its
     /// `commit` operation succeeds.
-    pub fn execute_direct(
-        &self,
-        request: MigrationRequest,
-    ) -> MigrationResult<MigrationReceipt> {
+    pub fn execute_direct(&self, request: MigrationRequest) -> MigrationResult<MigrationReceipt> {
         let plan = self.plan_direct(request)?;
 
         self.execute_plan(&plan)
     }
 
     /// Executes an already validated migration plan.
-    pub fn execute_plan(
-        &self,
-        plan: &MigrationPlan,
-    ) -> MigrationResult<MigrationReceipt> {
+    pub fn execute_plan(&self, plan: &MigrationPlan) -> MigrationResult<MigrationReceipt> {
         plan.request.validate()?;
 
         if plan.steps.is_empty() {
-            return Err(invalid_argument(
-                "cannot execute an empty migration plan",
-            ));
+            return Err(invalid_argument("cannot execute an empty migration plan"));
         }
 
         if plan.steps.len() != 1 {
@@ -2196,14 +2151,9 @@ impl<'a> MigrationEngine<'a> {
 // Path validation
 // =============================================================================
 
-fn validate_path(
-    request: &MigrationRequest,
-    steps: &[MigrationStep],
-) -> MigrationResult<()> {
+fn validate_path(request: &MigrationRequest, steps: &[MigrationStep]) -> MigrationResult<()> {
     if steps.is_empty() {
-        return Err(invalid_argument(
-            "migration path cannot be empty",
-        ));
+        return Err(invalid_argument("migration path cannot be empty"));
     }
 
     if steps[0].source() != request.source() {
@@ -2286,11 +2236,7 @@ fn combine_resources(
 // Validation helpers
 // =============================================================================
 
-fn validate_identifier(
-    value: &str,
-    max_length: usize,
-    kind: &str,
-) -> MigrationResult<()> {
+fn validate_identifier(value: &str, max_length: usize, kind: &str) -> MigrationResult<()> {
     if value.is_empty()
         || value.len() > max_length
         || value.trim() != value
@@ -2358,15 +2304,10 @@ mod tests {
                 .with(MigrationCapabilities::TRANSACTIONAL_ROLLBACK)
         }
 
-        fn can_migrate(
-            &self,
-            request: &MigrationRequest,
-        ) -> MigrationResult<bool> {
+        fn can_migrate(&self, request: &MigrationRequest) -> MigrationResult<bool> {
             Ok(
-                request.source().representation()
-                    != request.destination().representation()
-                    || request.source().storage()
-                        != request.destination().storage(),
+                request.source().representation() != request.destination().representation()
+                    || request.source().storage() != request.destination().storage(),
             )
         }
 
@@ -2385,10 +2326,7 @@ mod tests {
             })
         }
 
-        fn cost(
-            &self,
-            _request: &MigrationRequest,
-        ) -> MigrationResult<MigrationCost> {
+        fn cost(&self, _request: &MigrationRequest) -> MigrationResult<MigrationCost> {
             Ok(MigrationCost::new(1))
         }
 
@@ -2510,8 +2448,7 @@ mod tests {
         .expect("valid request");
 
         let provider = MockProvider;
-        let plan =
-            MigrationPlan::direct(request, &provider).expect("plan must succeed");
+        let plan = MigrationPlan::direct(request, &provider).expect("plan must succeed");
 
         assert!(plan.is_direct());
         assert_eq!(plan.steps().len(), 1);

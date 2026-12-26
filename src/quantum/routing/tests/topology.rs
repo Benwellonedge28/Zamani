@@ -136,18 +136,10 @@ use std::time::Duration;
 
 use crate::quantum::routing::errors::RoutingError;
 use crate::quantum::routing::topology::{
-    GateProperties,
-    PhysicalQubitProperties,
-    PhysicalTopology,
-    TopologyBuilder,
-    TopologyMetadata,
+    GateProperties, PhysicalQubitProperties, PhysicalTopology, TopologyBuilder, TopologyMetadata,
     TwoQubitProperties,
 };
-use crate::quantum::routing::types::{
-    EdgeDirection,
-    PhysicalEdge,
-    PhysicalQubitId,
-};
+use crate::quantum::routing::types::{EdgeDirection, PhysicalEdge, PhysicalQubitId};
 
 // =============================================================================
 // Test helpers
@@ -213,8 +205,7 @@ fn builder_rejects_empty_topology() {
 
 #[test]
 fn registers_physical_qubits() {
-    let topology = PhysicalTopology::isolated(4)
-        .expect("four isolated qubits should be valid");
+    let topology = PhysicalTopology::isolated(4).expect("four isolated qubits should be valid");
 
     assert_eq!(topology.qubit_count(), 4);
     assert!(topology.contains(q(0)));
@@ -310,21 +301,14 @@ fn undirected_neighbors_are_deterministic() {
         .build()
         .expect("topology should build");
 
-    assert_eq!(
-        topology.neighbors(q(0)),
-        vec![q(1), q(2), q(3)]
-    );
+    assert_eq!(topology.neighbors(q(0)), vec![q(1), q(2), q(3)]);
 
-    assert_eq!(
-        topology.undirected_neighbors(q(0)),
-        vec![q(1), q(2), q(3)]
-    );
+    assert_eq!(topology.undirected_neighbors(q(0)), vec![q(1), q(2), q(3)]);
 }
 
 #[test]
 fn self_adjacency_is_always_false() {
-    let topology = PhysicalTopology::line(3)
-        .expect("line topology should build");
+    let topology = PhysicalTopology::line(3).expect("line topology should build");
 
     assert!(!topology.is_adjacent(q(0), q(0)));
     assert!(!topology.is_bidirectionally_adjacent(q(0), q(0)));
@@ -333,8 +317,7 @@ fn self_adjacency_is_always_false() {
 
 #[test]
 fn non_adjacent_qubits_are_not_adjacent() {
-    let topology = PhysicalTopology::line(4)
-        .expect("line topology should build");
+    let topology = PhysicalTopology::line(4).expect("line topology should build");
 
     assert!(!topology.is_adjacent(q(0), q(2)));
     assert!(!topology.is_adjacent(q(2), q(0)));
@@ -423,9 +406,7 @@ fn edge_direction_is_preserved() {
         .build()
         .expect("topology should build");
 
-    let edge = topology
-        .edge(q(0), q(1))
-        .expect("edge should exist");
+    let edge = topology.edge(q(0), q(1)).expect("edge should exist");
 
     assert_eq!(edge.a(), q(0));
     assert_eq!(edge.b(), q(1));
@@ -440,9 +421,7 @@ fn undirected_edge_preserves_undirected_direction() {
         .build()
         .expect("topology should build");
 
-    let edge = topology
-        .edge(q(0), q(1))
-        .expect("edge should exist");
+    let edge = topology.edge(q(0), q(1)).expect("edge should exist");
 
     assert_eq!(edge.direction(), EdgeDirection::Undirected);
 }
@@ -453,17 +432,13 @@ fn undirected_edge_preserves_undirected_direction() {
 
 #[test]
 fn line_topology_has_expected_shape() {
-    let topology = PhysicalTopology::line(5)
-        .expect("line topology should build");
+    let topology = PhysicalTopology::line(5).expect("line topology should build");
 
     assert_eq!(topology.qubit_count(), 5);
     assert_eq!(topology.edge_count(), 4);
 
     assert_eq!(topology.neighbors(q(0)), vec![q(1)]);
-    assert_eq!(
-        topology.neighbors(q(2)),
-        vec![q(1), q(3)]
-    );
+    assert_eq!(topology.neighbors(q(2)), vec![q(1), q(3)]);
     assert_eq!(topology.neighbors(q(4)), vec![q(3)]);
 
     assert!(topology.is_connected());
@@ -481,8 +456,7 @@ fn line_topology_rejects_zero_qubits() {
 
 #[test]
 fn ring_topology_has_expected_shape() {
-    let topology = PhysicalTopology::ring(5)
-        .expect("ring topology should build");
+    let topology = PhysicalTopology::ring(5).expect("ring topology should build");
 
     assert_eq!(topology.qubit_count(), 5);
     assert_eq!(topology.edge_count(), 5);
@@ -495,8 +469,7 @@ fn ring_topology_has_expected_shape() {
 
 #[test]
 fn one_qubit_ring_has_no_self_loop() {
-    let topology = PhysicalTopology::ring(1)
-        .expect("one-qubit ring should build");
+    let topology = PhysicalTopology::ring(1).expect("one-qubit ring should build");
 
     assert_eq!(topology.qubit_count(), 1);
     assert_eq!(topology.edge_count(), 0);
@@ -516,8 +489,7 @@ fn ring_topology_rejects_zero_qubits() {
 
 #[test]
 fn grid_topology_has_expected_shape() {
-    let topology = PhysicalTopology::grid(2, 3)
-        .expect("2x3 grid should build");
+    let topology = PhysicalTopology::grid(2, 3).expect("2x3 grid should build");
 
     assert_eq!(topology.qubit_count(), 6);
     assert_eq!(topology.edge_count(), 7);
@@ -533,8 +505,7 @@ fn grid_topology_has_expected_shape() {
 
 #[test]
 fn grid_topology_uses_deterministic_row_major_ids() {
-    let topology = PhysicalTopology::grid(2, 3)
-        .expect("grid should build");
+    let topology = PhysicalTopology::grid(2, 3).expect("grid should build");
 
     assert_eq!(
         topology.qubits().collect::<Vec<_>>(),
@@ -542,10 +513,7 @@ fn grid_topology_uses_deterministic_row_major_ids() {
     );
 
     assert_eq!(topology.neighbors(q(0)), vec![q(1), q(3)]);
-    assert_eq!(
-        topology.neighbors(q(4)),
-        vec![q(1), q(3), q(5)]
-    );
+    assert_eq!(topology.neighbors(q(4)), vec![q(1), q(3), q(5)]);
 }
 
 #[test]
@@ -553,31 +521,19 @@ fn grid_topology_rejects_zero_dimension() {
     let zero_rows = PhysicalTopology::grid(0, 3);
     let zero_columns = PhysicalTopology::grid(3, 0);
 
-    assert!(matches!(
-        zero_rows,
-        Err(RoutingError::EmptyTopology)
-    ));
+    assert!(matches!(zero_rows, Err(RoutingError::EmptyTopology)));
 
-    assert!(matches!(
-        zero_columns,
-        Err(RoutingError::EmptyTopology)
-    ));
+    assert!(matches!(zero_columns, Err(RoutingError::EmptyTopology)));
 }
 
 #[test]
 fn isolated_topology_has_one_component_per_qubit() {
-    let topology = PhysicalTopology::isolated(4)
-        .expect("isolated topology should build");
+    let topology = PhysicalTopology::isolated(4).expect("isolated topology should build");
 
     assert!(!topology.is_connected());
     assert_eq!(
         topology.connected_components(),
-        vec![
-            vec![q(0)],
-            vec![q(1)],
-            vec![q(2)],
-            vec![q(3)],
-        ]
+        vec![vec![q(0)], vec![q(1)], vec![q(2)], vec![q(3)],]
     );
 }
 
@@ -601,11 +557,7 @@ fn disconnected_topology_reports_components_deterministically() {
 
     assert_eq!(
         topology.connected_components(),
-        vec![
-            vec![q(0), q(1), q(2)],
-            vec![q(3), q(4)],
-            vec![q(5)],
-        ]
+        vec![vec![q(0), q(1), q(2)], vec![q(3), q(4)], vec![q(5)],]
     );
 }
 
@@ -621,11 +573,7 @@ fn connected_component_order_is_stable() {
 
     assert_eq!(
         topology.connected_components(),
-        vec![
-            vec![q(0), q(2)],
-            vec![q(1)],
-            vec![q(3), q(4)],
-        ]
+        vec![vec![q(0), q(2)], vec![q(1)], vec![q(3), q(4)],]
     );
 }
 
@@ -635,18 +583,13 @@ fn connected_component_order_is_stable() {
 
 #[test]
 fn physical_qubit_iteration_is_deterministic() {
-    let topology = basic_builder(5)
-        .build()
-        .expect("topology should build");
+    let topology = basic_builder(5).build().expect("topology should build");
 
     let first = topology.qubits().collect::<Vec<_>>();
     let second = topology.qubits().collect::<Vec<_>>();
 
     assert_eq!(first, second);
-    assert_eq!(
-        first,
-        vec![q(0), q(1), q(2), q(3), q(4)]
-    );
+    assert_eq!(first, vec![q(0), q(1), q(2), q(3), q(4)]);
 }
 
 #[test]
@@ -674,8 +617,7 @@ fn edge_iteration_is_deterministic() {
 
 #[test]
 fn all_new_qubits_are_available_by_default() {
-    let topology = PhysicalTopology::isolated(3)
-        .expect("topology should build");
+    let topology = PhysicalTopology::isolated(3).expect("topology should build");
 
     assert_eq!(
         topology.available_qubits().collect::<Vec<_>>(),
@@ -709,18 +651,14 @@ fn unavailable_qubit_is_not_routing_available() {
         vec![q(0)]
     );
 
-    assert_eq!(
-        topology.available_qubits().collect::<Vec<_>>(),
-        vec![q(1)]
-    );
+    assert_eq!(topology.available_qubits().collect::<Vec<_>>(), vec![q(1)]);
 
     assert!(!topology.supports_gate("cx", q(0), q(1)));
 }
 
 #[test]
 fn qubit_availability_can_be_changed_without_changing_graph() {
-    let mut topology = PhysicalTopology::line(3)
-        .expect("line topology should build");
+    let mut topology = PhysicalTopology::line(3).expect("line topology should build");
 
     assert!(topology.is_available(q(1)));
     assert!(topology.is_adjacent(q(0), q(1)));
@@ -739,8 +677,7 @@ fn qubit_availability_can_be_changed_without_changing_graph() {
 
 #[test]
 fn changing_unknown_qubit_availability_is_rejected() {
-    let mut topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let mut topology = PhysicalTopology::line(2).expect("line topology should build");
 
     let result = topology.set_qubit_available(q(9), false);
 
@@ -752,8 +689,7 @@ fn changing_unknown_qubit_availability_is_rejected() {
 
 #[test]
 fn edge_availability_can_be_disabled_without_removing_edge() {
-    let mut topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let mut topology = PhysicalTopology::line(2).expect("line topology should build");
 
     assert!(topology.has_connection(q(0), q(1)));
     assert!(topology.supports_gate("cx", q(0), q(1)));
@@ -768,8 +704,7 @@ fn edge_availability_can_be_disabled_without_removing_edge() {
 
 #[test]
 fn changing_unknown_edge_availability_is_rejected() {
-    let mut topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let mut topology = PhysicalTopology::line(2).expect("line topology should build");
 
     let result = topology.set_edge_available(q(0), q(9), false);
 
@@ -785,15 +720,10 @@ fn changing_unknown_edge_availability_is_rejected() {
 
 #[test]
 fn structural_adjacency_does_not_require_explicit_gate_registration() {
-    let topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let topology = PhysicalTopology::line(2).expect("line topology should build");
 
     assert!(topology.is_adjacent(q(0), q(1)));
-    assert!(!topology.has_explicit_gate_support(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(!topology.has_explicit_gate_support("cx", q(0), q(1)));
 
     assert!(topology.supports_gate("cx", q(0), q(1)));
 }
@@ -808,11 +738,7 @@ fn explicitly_supported_gate_is_reported() {
         .build()
         .expect("topology should build");
 
-    assert!(topology.has_explicit_gate_support(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.has_explicit_gate_support("cx", q(0), q(1)));
 
     assert!(topology.supports_gate("cx", q(0), q(1)));
 }
@@ -827,11 +753,7 @@ fn explicitly_unsupported_gate_is_not_executable() {
         .build()
         .expect("topology should build");
 
-    assert!(topology.has_explicit_gate_support(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.has_explicit_gate_support("cx", q(0), q(1)));
 
     assert!(!topology.supports_gate("cx", q(0), q(1)));
 }
@@ -851,17 +773,9 @@ fn gate_support_is_direction_sensitive() {
     assert!(topology.supports_gate("cx", q(0), q(1)));
     assert!(!topology.supports_gate("cx", q(1), q(0)));
 
-    assert!(topology.has_explicit_gate_support(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.has_explicit_gate_support("cx", q(0), q(1)));
 
-    assert!(topology.has_explicit_gate_support(
-        "cx",
-        q(1),
-        q(0)
-    ));
+    assert!(topology.has_explicit_gate_support("cx", q(1), q(0)));
 }
 
 #[test]
@@ -917,11 +831,7 @@ fn gate_names_are_normalized_for_lookup() {
 
     assert!(topology.supports_gate("cx", q(0), q(1)));
     assert!(topology.supports_gate("CX", q(0), q(1)));
-    assert!(topology.has_explicit_gate_support(
-        "cX",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.has_explicit_gate_support("cX", q(0), q(1)));
 }
 
 #[test]
@@ -975,8 +885,7 @@ fn validate_gate_accepts_supported_operation() {
 
 #[test]
 fn validate_gate_rejects_empty_gate_name() {
-    let topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let topology = PhysicalTopology::line(2).expect("line topology should build");
 
     let result = topology.validate_gate("", q(0), q(1));
 
@@ -999,18 +908,14 @@ fn validate_gate_rejects_wrong_direction() {
     let result = topology.validate_gate("cx", q(1), q(0));
 
     assert!(
-        matches!(
-            result,
-            Err(RoutingError::UnsupportedDirectedGate { .. })
-        ),
+        matches!(result, Err(RoutingError::UnsupportedDirectedGate { .. })),
         "expected UnsupportedDirectedGate, got {result:?}"
     );
 }
 
 #[test]
 fn validate_gate_rejects_unavailable_qubit() {
-    let mut topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let mut topology = PhysicalTopology::line(2).expect("line topology should build");
 
     topology
         .set_qubit_available(q(1), false)
@@ -1019,34 +924,26 @@ fn validate_gate_rejects_unavailable_qubit() {
     let result = topology.validate_gate("cx", q(0), q(1));
 
     assert!(
-        matches!(
-            result,
-            Err(RoutingError::UnsupportedDirectedGate { .. })
-        ),
+        matches!(result, Err(RoutingError::UnsupportedDirectedGate { .. })),
         "expected unsupported operation, got {result:?}"
     );
 }
 
 #[test]
 fn validate_gate_rejects_non_adjacent_qubits() {
-    let topology = PhysicalTopology::line(3)
-        .expect("line topology should build");
+    let topology = PhysicalTopology::line(3).expect("line topology should build");
 
     let result = topology.validate_gate("cx", q(0), q(2));
 
     assert!(
-        matches!(
-            result,
-            Err(RoutingError::UnsupportedDirectedGate { .. })
-        ),
+        matches!(result, Err(RoutingError::UnsupportedDirectedGate { .. })),
         "expected UnsupportedDirectedGate, got {result:?}"
     );
 }
 
 #[test]
 fn validate_physical_pair_rejects_unknown_source() {
-    let topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let topology = PhysicalTopology::line(2).expect("line topology should build");
 
     let result = topology.validate_physical_pair(q(9), q(1));
 
@@ -1058,8 +955,7 @@ fn validate_physical_pair_rejects_unknown_source() {
 
 #[test]
 fn validate_physical_pair_rejects_unknown_target() {
-    let topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let topology = PhysicalTopology::line(2).expect("line topology should build");
 
     let result = topology.validate_physical_pair(q(0), q(9));
 
@@ -1071,8 +967,7 @@ fn validate_physical_pair_rejects_unknown_target() {
 
 #[test]
 fn validate_physical_pair_rejects_same_qubit() {
-    let topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let topology = PhysicalTopology::line(2).expect("line topology should build");
 
     let result = topology.validate_physical_pair(q(0), q(0));
 
@@ -1119,14 +1014,9 @@ fn physical_qubit_properties_are_preserved() {
         .qubit(q(0), properties.clone())
         .expect("qubit should succeed");
 
-    let topology = builder
-        .build()
-        .expect("topology should build");
+    let topology = builder.build().expect("topology should build");
 
-    assert_eq!(
-        topology.qubit_properties(q(0)),
-        Some(&properties)
-    );
+    assert_eq!(topology.qubit_properties(q(0)), Some(&properties));
 }
 
 #[test]
@@ -1140,24 +1030,14 @@ fn edge_properties_are_preserved() {
     };
 
     let topology = basic_builder(2)
-        .undirected_edge_with_properties(
-            q(0),
-            q(1),
-            properties.clone(),
-        )
+        .undirected_edge_with_properties(q(0), q(1), properties.clone())
         .expect("edge should succeed")
         .build()
         .expect("topology should build");
 
-    assert_eq!(
-        topology.edge_properties(q(0), q(1)),
-        Some(&properties)
-    );
+    assert_eq!(topology.edge_properties(q(0), q(1)), Some(&properties));
 
-    assert_eq!(
-        topology.edge_properties(q(1), q(0)),
-        Some(&properties)
-    );
+    assert_eq!(topology.edge_properties(q(1), q(0)), Some(&properties));
 }
 
 #[test]
@@ -1173,12 +1053,7 @@ fn gate_properties_are_preserved() {
     let topology = basic_builder(2)
         .undirected_edge(q(0), q(1))
         .expect("edge should succeed")
-        .gate(
-            "cx",
-            q(0),
-            q(1),
-            properties.clone(),
-        )
+        .gate("cx", q(0), q(1), properties.clone())
         .expect("gate properties should succeed")
         .build()
         .expect("topology should build");
@@ -1198,10 +1073,7 @@ fn invalid_negative_probability_is_rejected() {
 
     let result = properties.validate();
 
-    assert!(
-        result.is_err(),
-        "negative probability must be rejected"
-    );
+    assert!(result.is_err(), "negative probability must be rejected");
 }
 
 #[test]
@@ -1213,10 +1085,7 @@ fn probability_above_one_is_rejected() {
 
     let result = properties.validate();
 
-    assert!(
-        result.is_err(),
-        "probability above one must be rejected"
-    );
+    assert!(result.is_err(), "probability above one must be rejected");
 }
 
 #[test]
@@ -1228,10 +1097,7 @@ fn invalid_frequency_is_rejected() {
 
     let result = properties.validate();
 
-    assert!(
-        result.is_err(),
-        "negative frequency must be rejected"
-    );
+    assert!(result.is_err(), "negative frequency must be rejected");
 }
 
 #[test]
@@ -1259,10 +1125,7 @@ fn invalid_edge_probability_is_rejected() {
 
     let result = properties.validate();
 
-    assert!(
-        result.is_err(),
-        "negative edge error rate must be rejected"
-    );
+    assert!(result.is_err(), "negative edge error rate must be rejected");
 }
 
 // =============================================================================
@@ -1283,14 +1146,8 @@ fn topology_metadata_is_preserved() {
         metadata.clone(),
         {
             let mut qubits = BTreeMap::new();
-            qubits.insert(
-                q(0),
-                PhysicalQubitProperties::default(),
-            );
-            qubits.insert(
-                q(1),
-                PhysicalQubitProperties::default(),
-            );
+            qubits.insert(q(0), PhysicalQubitProperties::default());
+            qubits.insert(q(1), PhysicalQubitProperties::default());
             qubits
         },
         vec![PhysicalEdge::undirected(q(0), q(1))],
@@ -1324,18 +1181,14 @@ fn empty_metadata_reports_empty() {
 
 #[test]
 fn valid_topology_passes_validation() {
-    let topology = PhysicalTopology::grid(4, 4)
-        .expect("grid topology should build");
+    let topology = PhysicalTopology::grid(4, 4).expect("grid topology should build");
 
-    topology
-        .validate()
-        .expect("valid topology must validate");
+    topology.validate().expect("valid topology must validate");
 }
 
 #[test]
 fn validation_remains_valid_after_availability_changes() {
-    let mut topology = PhysicalTopology::line(5)
-        .expect("line topology should build");
+    let mut topology = PhysicalTopology::line(5).expect("line topology should build");
 
     topology
         .set_qubit_available(q(2), false)
@@ -1352,8 +1205,7 @@ fn validation_remains_valid_after_availability_changes() {
 
 #[test]
 fn isolated_topology_is_structurally_valid() {
-    let topology = PhysicalTopology::isolated(8)
-        .expect("isolated topology should build");
+    let topology = PhysicalTopology::isolated(8).expect("isolated topology should build");
 
     topology
         .validate()
@@ -1368,11 +1220,7 @@ fn isolated_topology_is_structurally_valid() {
 
 #[test]
 fn physical_edge_detects_self_loop() {
-    let edge = PhysicalEdge::new(
-        q(0),
-        q(0),
-        EdgeDirection::Undirected,
-    );
+    let edge = PhysicalEdge::new(q(0), q(0), EdgeDirection::Undirected);
 
     assert!(edge.is_self_loop());
 }
@@ -1388,11 +1236,7 @@ fn physical_edge_other_returns_opposite_endpoint() {
 
 #[test]
 fn physical_edge_constructor_preserves_endpoints() {
-    let edge = PhysicalEdge::new(
-        q(7),
-        q(2),
-        EdgeDirection::Forward,
-    );
+    let edge = PhysicalEdge::new(q(7), q(2), EdgeDirection::Forward);
 
     assert_eq!(edge.a(), q(7));
     assert_eq!(edge.b(), q(2));
@@ -1407,24 +1251,14 @@ fn physical_edge_constructor_preserves_endpoints() {
 fn moderate_line_topology_scales_without_semantic_loss() {
     let count = 512;
 
-    let topology = PhysicalTopology::line(count)
-        .expect("512-qubit line should build");
+    let topology = PhysicalTopology::line(count).expect("512-qubit line should build");
 
     assert_eq!(topology.qubit_count(), count);
-    assert_eq!(
-        topology.edge_count(),
-        count - 1
-    );
+    assert_eq!(topology.edge_count(), count - 1);
 
     assert_eq!(topology.degree(q(0)), 1);
-    assert_eq!(
-        topology.degree(q(count / 2)),
-        2
-    );
-    assert_eq!(
-        topology.degree(q(count - 1)),
-        1
-    );
+    assert_eq!(topology.degree(q(count / 2)), 2);
+    assert_eq!(topology.degree(q(count - 1)), 1);
 
     assert!(topology.is_connected());
 }
@@ -1434,12 +1268,9 @@ fn large_grid_has_expected_edge_count() {
     let rows = 16;
     let columns = 16;
 
-    let topology = PhysicalTopology::grid(rows, columns)
-        .expect("16x16 grid should build");
+    let topology = PhysicalTopology::grid(rows, columns).expect("16x16 grid should build");
 
-    let expected_edges =
-        rows * (columns - 1)
-            + columns * (rows - 1);
+    let expected_edges = rows * (columns - 1) + columns * (rows - 1);
 
     assert_eq!(topology.qubit_count(), rows * columns);
     assert_eq!(topology.edge_count(), expected_edges);
@@ -1448,10 +1279,7 @@ fn large_grid_has_expected_edge_count() {
 
 #[test]
 fn grid_dimension_overflow_is_rejected() {
-    let result = PhysicalTopology::grid(
-        usize::MAX,
-        2,
-    );
+    let result = PhysicalTopology::grid(usize::MAX, 2);
 
     assert!(
         result.is_err(),
@@ -1475,17 +1303,12 @@ fn structural_connection_can_exist_without_gate_executability() {
 
     assert!(topology.has_connection(q(0), q(1)));
     assert!(topology.is_adjacent(q(0), q(1)));
-    assert!(!topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(!topology.supports_gate("cx", q(0), q(1)));
 }
 
 #[test]
 fn unavailable_edge_preserves_structural_connection() {
-    let mut topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let mut topology = PhysicalTopology::line(2).expect("line topology should build");
 
     assert!(topology.has_connection(q(0), q(1)));
     assert!(topology.is_adjacent(q(0), q(1)));
@@ -1496,11 +1319,7 @@ fn unavailable_edge_preserves_structural_connection() {
 
     assert!(topology.has_connection(q(0), q(1)));
     assert!(topology.is_adjacent(q(0), q(1)));
-    assert!(!topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(!topology.supports_gate("cx", q(0), q(1)));
 }
 
 // =============================================================================
@@ -1509,30 +1328,21 @@ fn unavailable_edge_preserves_structural_connection() {
 
 #[test]
 fn qubit_count_matches_qubit_iterator_count() {
-    let topology = PhysicalTopology::grid(5, 7)
-        .expect("grid topology should build");
+    let topology = PhysicalTopology::grid(5, 7).expect("grid topology should build");
 
-    assert_eq!(
-        topology.qubit_count(),
-        topology.qubits().count()
-    );
+    assert_eq!(topology.qubit_count(), topology.qubits().count());
 }
 
 #[test]
 fn edge_count_matches_edge_iterator_count() {
-    let topology = PhysicalTopology::grid(5, 7)
-        .expect("grid topology should build");
+    let topology = PhysicalTopology::grid(5, 7).expect("grid topology should build");
 
-    assert_eq!(
-        topology.edge_count(),
-        topology.edges().count()
-    );
+    assert_eq!(topology.edge_count(), topology.edges().count());
 }
 
 #[test]
 fn unavailable_qubits_are_subset_of_registered_qubits() {
-    let mut topology = PhysicalTopology::line(5)
-        .expect("line topology should build");
+    let mut topology = PhysicalTopology::line(5).expect("line topology should build");
 
     topology
         .set_qubit_available(q(1), false)
@@ -1542,9 +1352,7 @@ fn unavailable_qubits_are_subset_of_registered_qubits() {
         .set_qubit_available(q(3), false)
         .expect("qubit should exist");
 
-    let registered = topology
-        .qubits()
-        .collect::<Vec<_>>();
+    let registered = topology.qubits().collect::<Vec<_>>();
 
     for qubit in topology.unavailable_qubits() {
         assert!(registered.contains(&qubit));
@@ -1553,8 +1361,7 @@ fn unavailable_qubits_are_subset_of_registered_qubits() {
 
 #[test]
 fn available_and_unavailable_qubits_partition_registered_qubits() {
-    let mut topology = PhysicalTopology::line(6)
-        .expect("line topology should build");
+    let mut topology = PhysicalTopology::line(6).expect("line topology should build");
 
     topology
         .set_qubit_available(q(1), false)
@@ -1564,22 +1371,15 @@ fn available_and_unavailable_qubits_partition_registered_qubits() {
         .set_qubit_available(q(4), false)
         .expect("qubit should exist");
 
-    let available = topology
-        .available_qubits()
-        .collect::<Vec<_>>();
+    let available = topology.available_qubits().collect::<Vec<_>>();
 
-    let unavailable = topology
-        .unavailable_qubits()
-        .collect::<Vec<_>>();
+    let unavailable = topology.unavailable_qubits().collect::<Vec<_>>();
 
     let mut combined = available.clone();
     combined.extend(unavailable.iter().copied());
     combined.sort_unstable();
 
-    assert_eq!(
-        combined,
-        topology.qubits().collect::<Vec<_>>()
-    );
+    assert_eq!(combined, topology.qubits().collect::<Vec<_>>());
 
     assert_eq!(available.len() + unavailable.len(), 6);
 }
@@ -1622,23 +1422,11 @@ fn production_topology_contract_holds_end_to_end() {
     assert_eq!(topology.edge_count(), 7);
     assert!(topology.is_connected());
 
-    assert!(topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate("cx", q(0), q(1)));
 
-    assert!(topology.supports_gate(
-        "cx",
-        q(1),
-        q(2)
-    ));
+    assert!(topology.supports_gate("cx", q(1), q(2)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(2),
-        q(3)
-    ));
+    assert!(!topology.supports_gate("cx", q(2), q(3)));
 
     assert!(topology.has_connection(q(2), q(3)));
     assert!(topology.is_adjacent(q(2), q(3)));
@@ -1647,11 +1435,7 @@ fn production_topology_contract_holds_end_to_end() {
         .validate_gate("cx", q(0), q(1))
         .expect("supported CX must validate");
 
-    let invalid = topology.validate_gate(
-        "cx",
-        q(2),
-        q(3),
-    );
+    let invalid = topology.validate_gate("cx", q(2), q(3));
 
     assert!(
         invalid.is_err(),
@@ -1667,23 +1451,17 @@ fn production_topology_contract_holds_end_to_end() {
 fn topology_public_api_types_are_constructible() {
     let _: PhysicalQubitId = PhysicalQubitId::new(0);
     let _: EdgeDirection = EdgeDirection::Undirected;
-    let _: PhysicalEdge =
-        PhysicalEdge::undirected(q(0), q(1));
+    let _: PhysicalEdge = PhysicalEdge::undirected(q(0), q(1));
 
-    let _: PhysicalQubitProperties =
-        PhysicalQubitProperties::default();
+    let _: PhysicalQubitProperties = PhysicalQubitProperties::default();
 
-    let _: TwoQubitProperties =
-        TwoQubitProperties::default();
+    let _: TwoQubitProperties = TwoQubitProperties::default();
 
-    let _: GateProperties =
-        GateProperties::default();
+    let _: GateProperties = GateProperties::default();
 
-    let _: TopologyMetadata =
-        TopologyMetadata::default();
+    let _: TopologyMetadata = TopologyMetadata::default();
 
-    let _: TopologyBuilder =
-        TopologyBuilder::new();
+    let _: TopologyBuilder = TopologyBuilder::new();
 }
 
 // =============================================================================
@@ -1692,11 +1470,7 @@ fn topology_public_api_types_are_constructible() {
 
 #[test]
 fn test_helper_rejects_expected_invalid_operation() {
-    let topology = PhysicalTopology::line(2)
-        .expect("line topology should build");
+    let topology = PhysicalTopology::line(2).expect("line topology should build");
 
-    assert_routing_error(
-        topology
-            .validate_physical_pair(q(0), q(0)),
-    );
+    assert_routing_error(topology.validate_physical_pair(q(0), q(0)));
 }

@@ -317,8 +317,7 @@ use std::fmt;
 // =============================================================================
 
 /// Stable identifier for this verification subsystem.
-pub const CERTIFICATE_ID: &str =
-    "quantum.optimization.verification.certificates";
+pub const CERTIFICATE_ID: &str = "quantum.optimization.verification.certificates";
 
 /// Public certificate schema version.
 ///
@@ -447,16 +446,10 @@ pub enum CertificateError {
 }
 
 impl fmt::Display for CertificateError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyField { field } => {
-                write!(
-                    formatter,
-                    "certificate field `{field}` must not be empty"
-                )
+                write!(formatter, "certificate field `{field}` must not be empty")
             }
 
             Self::FieldTooLarge {
@@ -471,10 +464,7 @@ impl fmt::Display for CertificateError {
                 )
             }
 
-            Self::EvidenceLimitExceeded {
-                actual,
-                maximum,
-            } => {
+            Self::EvidenceLimitExceeded { actual, maximum } => {
                 write!(
                     formatter,
                     "certificate evidence limit exceeded: \
@@ -482,10 +472,7 @@ impl fmt::Display for CertificateError {
                 )
             }
 
-            Self::ParentLimitExceeded {
-                actual,
-                maximum,
-            } => {
+            Self::ParentLimitExceeded { actual, maximum } => {
                 write!(
                     formatter,
                     "certificate parent limit exceeded: \
@@ -508,25 +495,17 @@ impl fmt::Display for CertificateError {
             }
 
             Self::InvalidDigestEncoding => {
-                formatter.write_str(
-                    "certificate digest contains invalid hexadecimal encoding",
-                )
+                formatter.write_str("certificate digest contains invalid hexadecimal encoding")
             }
 
-            Self::InvalidDigestLength {
-                actual,
-                expected,
-            } => {
+            Self::InvalidDigestLength { actual, expected } => {
                 write!(
                     formatter,
                     "certificate digest has {actual} bytes, expected {expected}"
                 )
             }
 
-            Self::IntegrityMismatch {
-                expected,
-                actual,
-            } => {
+            Self::IntegrityMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "certificate integrity mismatch: stored {expected}, \
@@ -535,38 +514,23 @@ impl fmt::Display for CertificateError {
             }
 
             Self::InvalidStatus { reason } => {
-                write!(
-                    formatter,
-                    "invalid certificate status: {reason}"
-                )
+                write!(formatter, "invalid certificate status: {reason}")
             }
 
             Self::InvalidEvidence { reason } => {
-                write!(
-                    formatter,
-                    "invalid certificate evidence: {reason}"
-                )
+                write!(formatter, "invalid certificate evidence: {reason}")
             }
 
             Self::InvalidNumber { field } => {
-                write!(
-                    formatter,
-                    "invalid numeric certificate field `{field}`"
-                )
+                write!(formatter, "invalid numeric certificate field `{field}`")
             }
 
             Self::Serialization(error) => {
-                write!(
-                    formatter,
-                    "certificate serialization failed: {error}"
-                )
+                write!(formatter, "certificate serialization failed: {error}")
             }
 
             Self::Deserialization(error) => {
-                write!(
-                    formatter,
-                    "certificate deserialization failed: {error}"
-                )
+                write!(formatter, "certificate deserialization failed: {error}")
             }
         }
     }
@@ -648,10 +612,7 @@ impl CertificateStatus {
 }
 
 impl fmt::Display for CertificateStatus {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -713,9 +674,7 @@ impl EvidenceKind {
         match self {
             Self::Structural => "structural",
             Self::ExactSemantic => "exact_semantic",
-            Self::ExactSemanticUpToGlobalPhase => {
-                "exact_semantic_up_to_global_phase"
-            }
+            Self::ExactSemanticUpToGlobalPhase => "exact_semantic_up_to_global_phase",
             Self::Exhaustive => "exhaustive",
             Self::Randomized => "randomized",
             Self::External => "external",
@@ -725,10 +684,7 @@ impl EvidenceKind {
 }
 
 impl fmt::Display for EvidenceKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -854,10 +810,7 @@ pub struct CircuitIdentities {
 
 impl CircuitIdentities {
     /// Creates identities from externally supplied hashes.
-    pub fn new(
-        original: ContentHash,
-        optimized: ContentHash,
-    ) -> CertificateResult<Self> {
+    pub fn new(original: ContentHash, optimized: ContentHash) -> CertificateResult<Self> {
         original.validate()?;
         optimized.validate()?;
 
@@ -872,21 +825,14 @@ impl CircuitIdentities {
 
     /// Sets the logical qubit count.
     #[must_use]
-    pub const fn with_logical_qubits(
-        mut self,
-        value: u128,
-    ) -> Self {
+    pub const fn with_logical_qubits(mut self, value: u128) -> Self {
         self.logical_qubits = Some(value);
         self
     }
 
     /// Sets the operation counts.
     #[must_use]
-    pub const fn with_operation_counts(
-        mut self,
-        original: u128,
-        optimized: u128,
-    ) -> Self {
+    pub const fn with_operation_counts(mut self, original: u128, optimized: u128) -> Self {
         self.original_operations = Some(original);
         self.optimized_operations = Some(optimized);
         self
@@ -973,17 +919,9 @@ impl VerificationEvidence {
         let verifier_id = verifier_id.into();
         let verdict = verdict.into();
 
-        validate_text(
-            "verifier_id",
-            &verifier_id,
-            DEFAULT_MAX_FIELD_BYTES,
-        )?;
+        validate_text("verifier_id", &verifier_id, DEFAULT_MAX_FIELD_BYTES)?;
 
-        validate_text(
-            "verdict",
-            &verdict,
-            DEFAULT_MAX_FIELD_BYTES,
-        )?;
+        validate_text("verdict", &verdict, DEFAULT_MAX_FIELD_BYTES)?;
 
         if proof && !kind.can_prove_exact_equivalence() {
             return Err(CertificateError::InvalidEvidence {
@@ -1016,19 +954,13 @@ impl VerificationEvidence {
 
     /// Marks the evidence as global-phase-insensitive.
     #[must_use]
-    pub const fn with_global_phase_ignored(
-        mut self,
-        ignored: bool,
-    ) -> Self {
+    pub const fn with_global_phase_ignored(mut self, ignored: bool) -> Self {
         self.ignores_global_phase = ignored;
         self
     }
 
     /// Adds a maximum numerical error.
-    pub fn with_max_error(
-        mut self,
-        error: f64,
-    ) -> CertificateResult<Self> {
+    pub fn with_max_error(mut self, error: f64) -> CertificateResult<Self> {
         if !error.is_finite() || error < 0.0 {
             return Err(CertificateError::InvalidNumber {
                 field: "max_error".to_owned(),
@@ -1041,21 +973,14 @@ impl VerificationEvidence {
 
     /// Adds logical qubit count.
     #[must_use]
-    pub const fn with_logical_qubits(
-        mut self,
-        value: u128,
-    ) -> Self {
+    pub const fn with_logical_qubits(mut self, value: u128) -> Self {
         self.logical_qubits = Some(value);
         self
     }
 
     /// Adds operation counts.
     #[must_use]
-    pub const fn with_operation_counts(
-        mut self,
-        original: u128,
-        optimized: u128,
-    ) -> Self {
+    pub const fn with_operation_counts(mut self, original: u128, optimized: u128) -> Self {
         self.original_operations = Some(original);
         self.optimized_operations = Some(optimized);
         self
@@ -1078,27 +1003,17 @@ impl VerificationEvidence {
     }
 
     /// Adds an explanatory reason.
-    pub fn with_reason(
-        mut self,
-        reason: impl Into<String>,
-    ) -> CertificateResult<Self> {
+    pub fn with_reason(mut self, reason: impl Into<String>) -> CertificateResult<Self> {
         let reason = reason.into();
 
-        validate_text(
-            "reason",
-            &reason,
-            DEFAULT_MAX_FIELD_BYTES,
-        )?;
+        validate_text("reason", &reason, DEFAULT_MAX_FIELD_BYTES)?;
 
         self.reason = Some(reason);
         Ok(self)
     }
 
     /// Adds an externally supplied evidence digest.
-    pub fn with_evidence_digest(
-        mut self,
-        digest: ContentHash,
-    ) -> CertificateResult<Self> {
+    pub fn with_evidence_digest(mut self, digest: ContentHash) -> CertificateResult<Self> {
         digest.validate()?;
         self.evidence_digest = Some(digest);
         Ok(self)
@@ -1106,17 +1021,9 @@ impl VerificationEvidence {
 
     /// Validates this evidence record.
     pub fn validate(&self) -> CertificateResult<()> {
-        validate_text(
-            "verifier_id",
-            &self.verifier_id,
-            DEFAULT_MAX_FIELD_BYTES,
-        )?;
+        validate_text("verifier_id", &self.verifier_id, DEFAULT_MAX_FIELD_BYTES)?;
 
-        validate_text(
-            "verdict",
-            &self.verdict,
-            DEFAULT_MAX_FIELD_BYTES,
-        )?;
+        validate_text("verdict", &self.verdict, DEFAULT_MAX_FIELD_BYTES)?;
 
         if let Some(error) = self.max_error {
             if !error.is_finite() || error < 0.0 {
@@ -1208,17 +1115,9 @@ impl CertificateMetadata {
             DEFAULT_MAX_FIELD_BYTES,
         )?;
 
-        validate_optional_text(
-            "profile",
-            self.profile.as_deref(),
-            DEFAULT_MAX_FIELD_BYTES,
-        )?;
+        validate_optional_text("profile", self.profile.as_deref(), DEFAULT_MAX_FIELD_BYTES)?;
 
-        validate_optional_text(
-            "target",
-            self.target.as_deref(),
-            DEFAULT_MAX_FIELD_BYTES,
-        )?;
+        validate_optional_text("target", self.target.as_deref(), DEFAULT_MAX_FIELD_BYTES)?;
 
         validate_optional_text(
             "objective",
@@ -1232,11 +1131,7 @@ impl CertificateMetadata {
             DEFAULT_MAX_FIELD_BYTES,
         )?;
 
-        validate_optional_text(
-            "note",
-            self.note.as_deref(),
-            DEFAULT_MAX_FIELD_BYTES,
-        )?;
+        validate_optional_text("note", self.note.as_deref(), DEFAULT_MAX_FIELD_BYTES)?;
 
         Ok(())
     }
@@ -1366,9 +1261,7 @@ pub struct VerificationCertificate {
 impl VerificationCertificate {
     /// Creates a new certificate builder.
     #[must_use]
-    pub fn builder(
-        circuits: CircuitIdentities,
-    ) -> VerificationCertificateBuilder {
+    pub fn builder(circuits: CircuitIdentities) -> VerificationCertificateBuilder {
         VerificationCertificateBuilder::new(circuits)
     }
 
@@ -1423,9 +1316,7 @@ impl VerificationCertificate {
         let unsigned = UnsignedCertificate::from_certificate(self);
 
         let bytes = serde_json::to_vec(&unsigned)
-            .map_err(|error| {
-                CertificateError::Serialization(error.to_string())
-            })?;
+            .map_err(|error| CertificateError::Serialization(error.to_string()))?;
 
         Ok(ContentHash::sha256(&bytes))
     }
@@ -1435,9 +1326,7 @@ impl VerificationCertificate {
         self.validate()?;
 
         serde_json::to_string(self)
-            .map_err(|error| {
-                CertificateError::Serialization(error.to_string())
-            })
+            .map_err(|error| CertificateError::Serialization(error.to_string()))
     }
 
     /// Serializes this certificate into deterministic pretty JSON.
@@ -1445,16 +1334,11 @@ impl VerificationCertificate {
         self.validate()?;
 
         serde_json::to_string_pretty(self)
-            .map_err(|error| {
-                CertificateError::Serialization(error.to_string())
-            })
+            .map_err(|error| CertificateError::Serialization(error.to_string()))
     }
 
     /// Imports and validates a certificate from JSON.
-    pub fn from_json(
-        json: &str,
-        limits: CertificateLimits,
-    ) -> CertificateResult<Self> {
+    pub fn from_json(json: &str, limits: CertificateLimits) -> CertificateResult<Self> {
         limits.validate()?;
 
         let byte_length = json.as_bytes().len() as u64;
@@ -1468,9 +1352,7 @@ impl VerificationCertificate {
         }
 
         let certificate: Self = serde_json::from_str(json)
-            .map_err(|error| {
-                CertificateError::Deserialization(error.to_string())
-            })?;
+            .map_err(|error| CertificateError::Deserialization(error.to_string()))?;
 
         certificate.validate_with_limits(limits)?;
 
@@ -1478,10 +1360,7 @@ impl VerificationCertificate {
     }
 
     /// Validates a certificate using explicit resource limits.
-    pub fn validate_with_limits(
-        &self,
-        limits: CertificateLimits,
-    ) -> CertificateResult<()> {
+    pub fn validate_with_limits(&self, limits: CertificateLimits) -> CertificateResult<()> {
         limits.validate()?;
 
         if self.schema_version != CERTIFICATE_SCHEMA_VERSION {
@@ -1516,10 +1395,7 @@ impl VerificationCertificate {
         for evidence in &self.evidence {
             evidence.validate()?;
 
-            validate_evidence_text(
-                evidence,
-                limits.max_field_bytes,
-            )?;
+            validate_evidence_text(evidence, limits.max_field_bytes)?;
         }
 
         for parent in &self.parents {
@@ -1585,9 +1461,7 @@ impl VerificationCertificate {
 
         let status = if evidence.proof {
             CertificateStatus::Proven
-        } else if evidence.verdict.eq_ignore_ascii_case(
-            "inconclusive",
-        ) {
+        } else if evidence.verdict.eq_ignore_ascii_case("inconclusive") {
             CertificateStatus::Inconclusive
         } else {
             CertificateStatus::EvidenceOnly
@@ -1621,9 +1495,7 @@ struct UnsignedCertificate {
 }
 
 impl UnsignedCertificate {
-    fn from_certificate(
-        certificate: &VerificationCertificate,
-    ) -> Self {
+    fn from_certificate(certificate: &VerificationCertificate) -> Self {
         Self {
             schema_version: certificate.schema_version,
             certificate_type: certificate.certificate_type.clone(),
@@ -1659,9 +1531,7 @@ pub struct VerificationCertificateBuilder {
 impl VerificationCertificateBuilder {
     /// Creates a builder using default certificate limits.
     #[must_use]
-    pub fn new(
-        circuits: CircuitIdentities,
-    ) -> Self {
+    pub fn new(circuits: CircuitIdentities) -> Self {
         Self {
             circuits,
             status: None,
@@ -1674,10 +1544,7 @@ impl VerificationCertificateBuilder {
     }
 
     /// Applies explicit certificate limits.
-    pub fn with_limits(
-        mut self,
-        limits: CertificateLimits,
-    ) -> CertificateResult<Self> {
+    pub fn with_limits(mut self, limits: CertificateLimits) -> CertificateResult<Self> {
         limits.validate()?;
         self.limits = limits;
         Ok(self)
@@ -1685,10 +1552,7 @@ impl VerificationCertificateBuilder {
 
     /// Sets the certificate status.
     #[must_use]
-    pub const fn set_status(
-        &mut self,
-        status: CertificateStatus,
-    ) {
+    pub const fn set_status(&mut self, status: CertificateStatus) {
         self.status = Some(status);
     }
 
@@ -1701,17 +1565,9 @@ impl VerificationCertificateBuilder {
         let producer = producer.into();
         let version = version.into();
 
-        validate_text(
-            "producer",
-            &producer,
-            self.limits.max_field_bytes,
-        )?;
+        validate_text("producer", &producer, self.limits.max_field_bytes)?;
 
-        validate_text(
-            "producer_version",
-            &version,
-            self.limits.max_field_bytes,
-        )?;
+        validate_text("producer_version", &version, self.limits.max_field_bytes)?;
 
         self.metadata.producer = Some(producer);
         self.metadata.producer_version = Some(version);
@@ -1720,17 +1576,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets optimization profile metadata.
-    pub fn profile(
-        &mut self,
-        profile: impl Into<String>,
-    ) -> CertificateResult<&mut Self> {
+    pub fn profile(&mut self, profile: impl Into<String>) -> CertificateResult<&mut Self> {
         let profile = profile.into();
 
-        validate_text(
-            "profile",
-            &profile,
-            self.limits.max_field_bytes,
-        )?;
+        validate_text("profile", &profile, self.limits.max_field_bytes)?;
 
         self.metadata.profile = Some(profile);
 
@@ -1738,17 +1587,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets target metadata.
-    pub fn target(
-        &mut self,
-        target: impl Into<String>,
-    ) -> CertificateResult<&mut Self> {
+    pub fn target(&mut self, target: impl Into<String>) -> CertificateResult<&mut Self> {
         let target = target.into();
 
-        validate_text(
-            "target",
-            &target,
-            self.limits.max_field_bytes,
-        )?;
+        validate_text("target", &target, self.limits.max_field_bytes)?;
 
         self.metadata.target = Some(target);
 
@@ -1756,17 +1598,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets optimization objective metadata.
-    pub fn objective(
-        &mut self,
-        objective: impl Into<String>,
-    ) -> CertificateResult<&mut Self> {
+    pub fn objective(&mut self, objective: impl Into<String>) -> CertificateResult<&mut Self> {
         let objective = objective.into();
 
-        validate_text(
-            "objective",
-            &objective,
-            self.limits.max_field_bytes,
-        )?;
+        validate_text("objective", &objective, self.limits.max_field_bytes)?;
 
         self.metadata.objective = Some(objective);
 
@@ -1774,10 +1609,7 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets a deterministic compilation seed.
-    pub const fn seed(
-        &mut self,
-        seed: u64,
-    ) -> &mut Self {
+    pub const fn seed(&mut self, seed: u64) -> &mut Self {
         self.metadata.seed = Some(seed);
         self
     }
@@ -1801,17 +1633,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets an audit note.
-    pub fn note(
-        &mut self,
-        note: impl Into<String>,
-    ) -> CertificateResult<&mut Self> {
+    pub fn note(&mut self, note: impl Into<String>) -> CertificateResult<&mut Self> {
         let note = note.into();
 
-        validate_text(
-            "note",
-            &note,
-            self.limits.max_field_bytes,
-        )?;
+        validate_text("note", &note, self.limits.max_field_bytes)?;
 
         self.metadata.note = Some(note);
 
@@ -1819,10 +1644,7 @@ impl VerificationCertificateBuilder {
     }
 
     /// Adds a parent certificate reference.
-    pub fn add_parent(
-        &mut self,
-        parent: ContentHash,
-    ) -> CertificateResult<&mut Self> {
+    pub fn add_parent(&mut self, parent: ContentHash) -> CertificateResult<&mut Self> {
         parent.validate()?;
 
         if self.parents.len() >= self.limits.max_parents {
@@ -1838,10 +1660,7 @@ impl VerificationCertificateBuilder {
     }
 
     /// Adds verification evidence.
-    pub fn add_evidence(
-        &mut self,
-        evidence: VerificationEvidence,
-    ) -> CertificateResult<&mut Self> {
+    pub fn add_evidence(&mut self, evidence: VerificationEvidence) -> CertificateResult<&mut Self> {
         evidence.validate()?;
 
         if self.evidence.len() >= self.limits.max_evidence {
@@ -1858,23 +1677,16 @@ impl VerificationCertificateBuilder {
 
     /// Sets a deterministic sequence number.
     #[must_use]
-    pub const fn sequence(
-        &mut self,
-        sequence: u128,
-    ) -> &mut Self {
+    pub const fn sequence(&mut self, sequence: u128) -> &mut Self {
         self.sequence = Some(sequence);
         self
     }
 
     /// Builds and cryptographically finalizes the certificate.
-    pub fn build(
-        self,
-    ) -> CertificateResult<VerificationCertificate> {
+    pub fn build(self) -> CertificateResult<VerificationCertificate> {
         self.limits.validate()?;
 
-        let status = self
-            .status
-            .unwrap_or(CertificateStatus::Inconclusive);
+        let status = self.status.unwrap_or(CertificateStatus::Inconclusive);
 
         let certificate = VerificationCertificate {
             schema_version: CERTIFICATE_SCHEMA_VERSION,
@@ -1888,11 +1700,7 @@ impl VerificationCertificateBuilder {
             certificate_digest: ContentHash::sha256(&[]),
         };
 
-        validate_certificate_with_limits(
-            &certificate,
-            self.limits,
-            false,
-        )?;
+        validate_certificate_with_limits(&certificate, self.limits, false)?;
 
         let digest = certificate.recompute_digest()?;
 
@@ -1901,11 +1709,7 @@ impl VerificationCertificateBuilder {
             ..certificate
         };
 
-        validate_certificate_with_limits(
-            &finalized,
-            self.limits,
-            true,
-        )?;
+        validate_certificate_with_limits(&finalized, self.limits, true)?;
 
         Ok(finalized)
     }
@@ -1939,13 +1743,8 @@ pub fn exact_semantic_evidence(
         EvidenceKind::ExactSemantic
     };
 
-    let mut evidence = VerificationEvidence::new(
-        kind,
-        verifier_id,
-        verifier_version,
-        verdict,
-        proven,
-    )?;
+    let mut evidence =
+        VerificationEvidence::new(kind, verifier_id, verifier_version, verdict, proven)?;
 
     evidence.ignores_global_phase = ignores_global_phase;
     evidence.logical_qubits = logical_qubits;
@@ -2038,8 +1837,7 @@ pub fn exhaustive_evidence(
 ) -> CertificateResult<VerificationEvidence> {
     let verdict = verdict.into();
 
-    let proof = complete_domain
-        && verdict.eq_ignore_ascii_case("equivalent");
+    let proof = complete_domain && verdict.eq_ignore_ascii_case("equivalent");
 
     let mut evidence = VerificationEvidence::new(
         EvidenceKind::Exhaustive,
@@ -2055,10 +1853,8 @@ pub fn exhaustive_evidence(
     evidence.logical_qubits = logical_qubits;
 
     if !complete_domain {
-        evidence.reason = Some(
-            "exhaustive evidence did not cover the complete semantic domain"
-                .to_owned(),
-        );
+        evidence.reason =
+            Some("exhaustive evidence did not cover the complete semantic domain".to_owned());
     }
 
     Ok(evidence)
@@ -2068,14 +1864,8 @@ pub fn exhaustive_evidence(
 // Certificate validation
 // =============================================================================
 
-fn validate_certificate(
-    certificate: &VerificationCertificate,
-) -> CertificateResult<()> {
-    validate_certificate_with_limits(
-        certificate,
-        CertificateLimits::default(),
-        true,
-    )
+fn validate_certificate(certificate: &VerificationCertificate) -> CertificateResult<()> {
+    validate_certificate_with_limits(certificate, CertificateLimits::default(), true)
 }
 
 fn validate_certificate_with_limits(
@@ -2126,10 +1916,7 @@ fn validate_certificate_with_limits(
     for evidence in &certificate.evidence {
         evidence.validate()?;
 
-        validate_evidence_text(
-            evidence,
-            limits.max_field_bytes,
-        )?;
+        validate_evidence_text(evidence, limits.max_field_bytes)?;
     }
 
     for parent in &certificate.parents {
@@ -2152,43 +1939,32 @@ fn validate_certificate_with_limits(
     Ok(())
 }
 
-fn validate_status(
-    certificate: &VerificationCertificate,
-) -> CertificateResult<()> {
+fn validate_status(certificate: &VerificationCertificate) -> CertificateResult<()> {
     match certificate.status {
         CertificateStatus::Proven => {
             if certificate.evidence.is_empty() {
                 return Err(CertificateError::InvalidStatus {
-                    reason: "a proven certificate requires proof evidence"
-                        .to_owned(),
+                    reason: "a proven certificate requires proof evidence".to_owned(),
                 });
             }
 
-            if !certificate
-                .evidence
-                .iter()
-                .any(|evidence| {
-                    evidence.proof
-                        && evidence.kind.can_prove_exact_equivalence()
-                        && evidence
-                            .verdict
-                            .eq_ignore_ascii_case("equivalent")
-                })
-            {
+            if !certificate.evidence.iter().any(|evidence| {
+                evidence.proof
+                    && evidence.kind.can_prove_exact_equivalence()
+                    && evidence.verdict.eq_ignore_ascii_case("equivalent")
+            }) {
                 return Err(CertificateError::InvalidStatus {
-                    reason: "proven certificate has no exact equivalence proof"
-                        .to_owned(),
+                    reason: "proven certificate has no exact equivalence proof".to_owned(),
                 });
             }
         }
 
         CertificateStatus::Disproven => {
             if !certificate.evidence.iter().any(|evidence| {
-                evidence.verdict.eq_ignore_ascii_case(
-                    "not_equivalent",
-                ) || evidence.verdict.eq_ignore_ascii_case(
-                    "counterexample_found",
-                )
+                evidence.verdict.eq_ignore_ascii_case("not_equivalent")
+                    || evidence
+                        .verdict
+                        .eq_ignore_ascii_case("counterexample_found")
             }) {
                 return Err(CertificateError::InvalidStatus {
                     reason: "disproven certificate has no explicit \
@@ -2201,17 +1977,14 @@ fn validate_status(
         CertificateStatus::EvidenceOnly => {
             if certificate.evidence.is_empty() {
                 return Err(CertificateError::InvalidStatus {
-                    reason: "evidence-only certificate contains no evidence"
-                        .to_owned(),
+                    reason: "evidence-only certificate contains no evidence".to_owned(),
                 });
             }
 
             if certificate.evidence.iter().any(|evidence| {
                 evidence.proof
                     && evidence.kind.can_prove_exact_equivalence()
-                    && evidence
-                        .verdict
-                        .eq_ignore_ascii_case("equivalent")
+                    && evidence.verdict.eq_ignore_ascii_case("equivalent")
             }) {
                 return Err(CertificateError::InvalidStatus {
                     reason: "evidence-only certificate contains exact proof \
@@ -2233,8 +2006,7 @@ fn validate_status(
 
         CertificateStatus::Invalid => {
             return Err(CertificateError::InvalidStatus {
-                reason: "invalid certificates cannot be finalized"
-                    .to_owned(),
+                reason: "invalid certificates cannot be finalized".to_owned(),
             });
         }
     }
@@ -2242,28 +2014,13 @@ fn validate_status(
     Ok(())
 }
 
-fn validate_evidence_text(
-    evidence: &VerificationEvidence,
-    maximum: u64,
-) -> CertificateResult<()> {
-    validate_text(
-        "evidence.verifier_id",
-        &evidence.verifier_id,
-        maximum,
-    )?;
+fn validate_evidence_text(evidence: &VerificationEvidence, maximum: u64) -> CertificateResult<()> {
+    validate_text("evidence.verifier_id", &evidence.verifier_id, maximum)?;
 
-    validate_text(
-        "evidence.verdict",
-        &evidence.verdict,
-        maximum,
-    )?;
+    validate_text("evidence.verdict", &evidence.verdict, maximum)?;
 
     if let Some(reason) = evidence.reason.as_deref() {
-        validate_text(
-            "evidence.reason",
-            reason,
-            maximum,
-        )?;
+        validate_text("evidence.reason", reason, maximum)?;
     }
 
     Ok(())
@@ -2273,11 +2030,7 @@ fn validate_evidence_text(
 // Text validation
 // =============================================================================
 
-fn validate_text(
-    field: &str,
-    value: &str,
-    maximum: u64,
-) -> CertificateResult<()> {
+fn validate_text(field: &str, value: &str, maximum: u64) -> CertificateResult<()> {
     if value.is_empty() {
         return Err(CertificateError::EmptyField {
             field: field.to_owned(),
@@ -2297,11 +2050,7 @@ fn validate_text(
     Ok(())
 }
 
-fn validate_optional_text(
-    field: &str,
-    value: Option<&str>,
-    maximum: u64,
-) -> CertificateResult<()> {
+fn validate_optional_text(field: &str, value: Option<&str>, maximum: u64) -> CertificateResult<()> {
     if let Some(value) = value {
         validate_text(field, value, maximum)?;
     }
@@ -2316,10 +2065,7 @@ fn validate_optional_text(
 fn encode_hex(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
 
-    let capacity = bytes
-        .len()
-        .checked_mul(2)
-        .unwrap_or(0);
+    let capacity = bytes.len().checked_mul(2).unwrap_or(0);
 
     let mut output = String::with_capacity(capacity);
 
@@ -2342,11 +2088,9 @@ fn decode_hex(value: &str) -> CertificateResult<Vec<u8>> {
     let mut index = 0usize;
 
     while index < raw.len() {
-        let high = hex_value(raw[index])
-            .ok_or(CertificateError::InvalidDigestEncoding)?;
+        let high = hex_value(raw[index]).ok_or(CertificateError::InvalidDigestEncoding)?;
 
-        let low = hex_value(raw[index + 1])
-            .ok_or(CertificateError::InvalidDigestEncoding)?;
+        let low = hex_value(raw[index + 1]).ok_or(CertificateError::InvalidDigestEncoding)?;
 
         bytes.push((high << 4) | low);
 
@@ -2425,10 +2169,7 @@ mod tests {
         .expect("valid exact evidence");
 
         assert!(evidence.proof);
-        assert_eq!(
-            evidence.kind,
-            EvidenceKind::ExactSemanticUpToGlobalPhase
-        );
+        assert_eq!(evidence.kind, EvidenceKind::ExactSemanticUpToGlobalPhase);
     }
 
     #[test]
@@ -2446,24 +2187,15 @@ mod tests {
         .expect("valid evidence");
 
         let certificate =
-            VerificationCertificate::from_exact_evidence(
-                circuit_identities(),
-                evidence,
-            )
-            .expect("valid certificate");
+            VerificationCertificate::from_exact_evidence(circuit_identities(), evidence)
+                .expect("valid certificate");
 
         assert!(certificate.is_proven());
         assert!(certificate.validate().is_ok());
 
-        let json = certificate
-            .to_json()
-            .expect("serializable certificate");
+        let json = certificate.to_json().expect("serializable certificate");
 
-        let restored =
-            VerificationCertificate::from_json(
-                &json,
-                CertificateLimits::default(),
-            )
+        let restored = VerificationCertificate::from_json(&json, CertificateLimits::default())
             .expect("restored certificate");
 
         assert_eq!(certificate, restored);
@@ -2483,11 +2215,7 @@ mod tests {
         )
         .expect("valid randomized evidence");
 
-        let certificate =
-            VerificationCertificate::from_evidence(
-                circuit_identities(),
-                evidence,
-            )
+        let certificate = VerificationCertificate::from_evidence(circuit_identities(), evidence)
             .expect("valid certificate");
 
         assert!(certificate.is_evidence_only());
@@ -2497,23 +2225,11 @@ mod tests {
 
     #[test]
     fn inconclusive_evidence_is_not_success() {
-        let evidence = randomized_evidence(
-            "test.randomized",
-            1,
-            "inconclusive",
-            10,
-            8,
-            0,
-            2,
-            Some(4),
-        )
-        .expect("valid evidence");
+        let evidence =
+            randomized_evidence("test.randomized", 1, "inconclusive", 10, 8, 0, 2, Some(4))
+                .expect("valid evidence");
 
-        let certificate =
-            VerificationCertificate::from_evidence(
-                circuit_identities(),
-                evidence,
-            )
+        let certificate = VerificationCertificate::from_evidence(circuit_identities(), evidence)
             .expect("valid certificate");
 
         assert!(certificate.is_inconclusive());
@@ -2535,14 +2251,10 @@ mod tests {
         .expect("valid evidence");
 
         let mut certificate =
-            VerificationCertificate::from_exact_evidence(
-                circuit_identities(),
-                evidence,
-            )
-            .expect("valid certificate");
+            VerificationCertificate::from_exact_evidence(circuit_identities(), evidence)
+                .expect("valid certificate");
 
-        certificate.metadata.profile =
-            Some("tampered".to_owned());
+        certificate.metadata.profile = Some("tampered".to_owned());
 
         assert!(matches!(
             certificate.validate(),
@@ -2552,13 +2264,8 @@ mod tests {
 
     #[test]
     fn invalid_randomized_proof_is_rejected() {
-        let result = VerificationEvidence::new(
-            EvidenceKind::Randomized,
-            "test",
-            1,
-            "equivalent",
-            true,
-        );
+        let result =
+            VerificationEvidence::new(EvidenceKind::Randomized, "test", 1, "equivalent", true);
 
         assert!(matches!(
             result,
@@ -2582,8 +2289,7 @@ mod tests {
 
         let parent = ContentHash::sha256_text("previous-certificate");
 
-        let mut builder =
-            VerificationCertificate::builder(circuit_identities());
+        let mut builder = VerificationCertificate::builder(circuit_identities());
 
         builder
             .add_parent(parent)
@@ -2593,8 +2299,7 @@ mod tests {
 
         builder.set_status(CertificateStatus::Proven);
 
-        let certificate =
-            builder.build().expect("certificate");
+        let certificate = builder.build().expect("certificate");
 
         assert_eq!(certificate.parents.len(), 1);
         assert!(certificate.validate().is_ok());
@@ -2615,18 +2320,12 @@ mod tests {
         .expect("valid evidence");
 
         let certificate_a =
-            VerificationCertificate::from_exact_evidence(
-                circuit_identities(),
-                evidence.clone(),
-            )
-            .expect("certificate A");
+            VerificationCertificate::from_exact_evidence(circuit_identities(), evidence.clone())
+                .expect("certificate A");
 
         let certificate_b =
-            VerificationCertificate::from_exact_evidence(
-                circuit_identities(),
-                evidence,
-            )
-            .expect("certificate B");
+            VerificationCertificate::from_exact_evidence(circuit_identities(), evidence)
+                .expect("certificate B");
 
         assert_eq!(
             certificate_a.certificate_digest,
@@ -2636,17 +2335,12 @@ mod tests {
 
     #[test]
     fn evidence_limit_is_enforced() {
-        let limits = CertificateLimits::new(
-            1,
-            DEFAULT_MAX_PARENTS,
-            DEFAULT_MAX_FIELD_BYTES,
-            1024 * 1024,
-        );
+        let limits =
+            CertificateLimits::new(1, DEFAULT_MAX_PARENTS, DEFAULT_MAX_FIELD_BYTES, 1024 * 1024);
 
-        let mut builder =
-            VerificationCertificate::builder(circuit_identities())
-                .with_limits(limits)
-                .expect("limits");
+        let mut builder = VerificationCertificate::builder(circuit_identities())
+            .with_limits(limits)
+            .expect("limits");
 
         let evidence = randomized_evidence(
             "test.randomized",
@@ -2664,8 +2358,7 @@ mod tests {
             .add_evidence(evidence.clone())
             .expect("first evidence");
 
-        let second =
-            builder.add_evidence(evidence);
+        let second = builder.add_evidence(evidence);
 
         assert!(matches!(
             second,
@@ -2697,17 +2390,10 @@ mod tests {
         )
         .expect("evidence");
 
-        let result =
-            VerificationCertificate::from_evidence(
-                circuit_identities(),
-                evidence,
-            )
+        let result = VerificationCertificate::from_evidence(circuit_identities(), evidence)
             .expect("certificate");
 
-        assert_eq!(
-            result.status,
-            CertificateStatus::EvidenceOnly
-        );
+        assert_eq!(result.status, CertificateStatus::EvidenceOnly);
         assert!(!result.is_proven());
     }
 }

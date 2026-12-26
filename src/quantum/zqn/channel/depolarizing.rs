@@ -353,14 +353,8 @@ use core::fmt;
 use crate::quantum::ir::qubit::QubitId;
 
 use crate::quantum::zqn::channel::channel::{
-    ChannelAccuracy,
-    ChannelDescriptor,
-    ChannelId,
-    ChannelPhysicality,
-    ChannelRepresentation,
-    ChannelResult,
-    ChannelSupport,
-    QuantumChannel,
+    ChannelAccuracy, ChannelDescriptor, ChannelId, ChannelPhysicality, ChannelRepresentation,
+    ChannelResult, ChannelSupport, QuantumChannel,
 };
 
 use crate::quantum::zqn::probability::Probability;
@@ -460,10 +454,12 @@ impl DepolarizingChannel {
         support.validate()?;
 
         if support.input().len() != support.output().len() {
-            return Err(crate::quantum::zqn::channel::channel::ChannelError::DomainMismatch {
-                input_arity: support.input().len(),
-                output_arity: support.output().len(),
-            });
+            return Err(
+                crate::quantum::zqn::channel::channel::ChannelError::DomainMismatch {
+                    input_arity: support.input().len(),
+                    output_arity: support.output().len(),
+                },
+            );
         }
 
         for (input, output) in support.input().iter().zip(support.output().iter()) {
@@ -496,19 +492,13 @@ impl DepolarizingChannel {
         qubits: Vec<QubitId>,
         probability: Probability,
     ) -> ChannelResult<Self> {
-        use crate::quantum::zqn::channel::channel::{
-            ChannelSubsystem,
-            ChannelSubsystemId,
-        };
+        use crate::quantum::zqn::channel::channel::{ChannelSubsystem, ChannelSubsystemId};
 
         let mut input = Vec::with_capacity(qubits.len());
         let mut output = Vec::with_capacity(qubits.len());
 
         for qubit in qubits {
-            let subsystem = ChannelSubsystem::new(
-                ChannelSubsystemId::qubit(qubit),
-                2,
-            )?;
+            let subsystem = ChannelSubsystem::new(ChannelSubsystemId::qubit(qubit), 2)?;
 
             input.push(subsystem);
             output.push(subsystem);
@@ -592,9 +582,7 @@ impl DepolarizingChannel {
     ///
     /// This method computes the value analytically and does not enumerate the
     /// operator basis.
-    pub fn non_identity_operator_probability(
-        &self,
-    ) -> Result<Probability, DepolarizingError> {
+    pub fn non_identity_operator_probability(&self) -> Result<Probability, DepolarizingError> {
         let count = self.non_identity_operator_count()?;
 
         if count == 0 {
@@ -631,8 +619,7 @@ impl DepolarizingChannel {
         }
 
         let d = dimension as f64;
-        let fidelity =
-            1.0 - self.probability.value() * ((d - 1.0) / d);
+        let fidelity = 1.0 - self.probability.value() * ((d - 1.0) / d);
 
         if !fidelity.is_finite() || !(0.0..=1.0).contains(&fidelity) {
             return Err(DepolarizingError::DerivedProbabilityOutOfRange);
@@ -664,11 +651,9 @@ impl DepolarizingChannel {
 
         let d = dimension as f64;
 
-        let probability =
-            d / (d - 1.0) * (1.0 - average_fidelity);
+        let probability = d / (d - 1.0) * (1.0 - average_fidelity);
 
-        Probability::new(probability)
-            .map_err(|_| DepolarizingError::DerivedProbabilityOutOfRange)
+        Probability::new(probability).map_err(|_| DepolarizingError::DerivedProbabilityOutOfRange)
     }
 
     /// Constructs a depolarizing channel from an average-fidelity estimate.
@@ -679,11 +664,7 @@ impl DepolarizingChannel {
         average_fidelity: f64,
     ) -> Result<Self, DepolarizingError> {
         let dimension = checked_support_dimension(&support)?;
-        let probability =
-            Self::probability_from_average_fidelity(
-                dimension,
-                average_fidelity,
-            )?;
+        let probability = Self::probability_from_average_fidelity(dimension, average_fidelity)?;
 
         Self::new(id, name, support, probability)
             .map_err(|_| DepolarizingError::IncompatibleChannels)
@@ -800,10 +781,7 @@ impl QuantumChannel for DepolarizingChannel {
          * accounting policy; this channel therefore reports the support-derived
          * scalar representation without introducing a machine-size limit.
          */
-        crate::quantum::zqn::channel::channel::ChannelResourceRequirements::known(
-            1,
-            0,
-        )
+        crate::quantum::zqn::channel::channel::ChannelResourceRequirements::known(1, 0)
     }
 }
 
@@ -811,9 +789,7 @@ impl QuantumChannel for DepolarizingChannel {
 ///
 /// This is intentionally independent of the number of physical machine qubits.
 /// It only describes the supplied semantic support.
-fn checked_support_dimension(
-    support: &ChannelSupport,
-) -> Result<u128, DepolarizingError> {
+fn checked_support_dimension(support: &ChannelSupport) -> Result<u128, DepolarizingError> {
     let mut dimension = 1_u128;
 
     for subsystem in support.input() {
@@ -834,29 +810,19 @@ mod tests {
     use super::*;
 
     use crate::quantum::zqn::channel::channel::{
-        ChannelSubsystem,
-        ChannelSubsystemId,
-        ChannelSupport,
+        ChannelSubsystem, ChannelSubsystemId, ChannelSupport,
     };
 
     fn logical_support(qubit: QubitId) -> ChannelSupport {
-        let subsystem = ChannelSubsystem::new(
-            ChannelSubsystemId::qubit(qubit),
-            2,
-        )
-        .expect("qubit subsystem must be valid");
+        let subsystem = ChannelSubsystem::new(ChannelSubsystemId::qubit(qubit), 2)
+            .expect("qubit subsystem must be valid");
 
-        ChannelSupport::new(
-            vec![subsystem],
-            vec![subsystem],
-        )
-        .expect("support must be valid")
+        ChannelSupport::new(vec![subsystem], vec![subsystem]).expect("support must be valid")
     }
 
     #[test]
     fn zero_probability_is_identity() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(1),
@@ -867,20 +833,13 @@ mod tests {
         .expect("valid channel");
 
         assert!(channel.is_identity());
-        assert_eq!(
-            channel.identity_probability(),
-            Probability::ONE
-        );
-        assert_eq!(
-            channel.shrinking_factor(),
-            Probability::ONE
-        );
+        assert_eq!(channel.identity_probability(), Probability::ONE);
+        assert_eq!(channel.shrinking_factor(), Probability::ONE);
     }
 
     #[test]
     fn full_probability_is_completely_depolarizing() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(2),
@@ -891,20 +850,13 @@ mod tests {
         .expect("valid channel");
 
         assert!(channel.is_fully_depolarizing());
-        assert_eq!(
-            channel.identity_probability(),
-            Probability::ZERO
-        );
-        assert_eq!(
-            channel.shrinking_factor(),
-            Probability::ZERO
-        );
+        assert_eq!(channel.identity_probability(), Probability::ZERO);
+        assert_eq!(channel.shrinking_factor(), Probability::ZERO);
     }
 
     #[test]
     fn one_qubit_has_dimension_two() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(3),
@@ -914,21 +866,14 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            channel.dimension().unwrap(),
-            2
-        );
+        assert_eq!(channel.dimension().unwrap(), 2);
 
-        assert_eq!(
-            channel.non_identity_operator_count().unwrap(),
-            3
-        );
+        assert_eq!(channel.non_identity_operator_count().unwrap(), 3);
     }
 
     #[test]
     fn one_qubit_pauli_weight_is_p_over_three() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(4),
@@ -938,35 +883,18 @@ mod tests {
         )
         .unwrap();
 
-        let weight =
-            channel
-                .non_identity_operator_probability()
-                .unwrap();
+        let weight = channel.non_identity_operator_probability().unwrap();
 
-        assert!(
-            (weight.value() - 0.1).abs() < 1.0e-15
-        );
+        assert!((weight.value() - 0.1).abs() < 1.0e-15);
     }
 
     #[test]
     fn multi_qubit_dimension_is_derived() {
-        let q0 = ChannelSubsystem::new(
-            ChannelSubsystemId::qubit(QubitId::new(0)),
-            2,
-        )
-        .unwrap();
+        let q0 = ChannelSubsystem::new(ChannelSubsystemId::qubit(QubitId::new(0)), 2).unwrap();
 
-        let q1 = ChannelSubsystem::new(
-            ChannelSubsystemId::qubit(QubitId::new(1)),
-            2,
-        )
-        .unwrap();
+        let q1 = ChannelSubsystem::new(ChannelSubsystemId::qubit(QubitId::new(1)), 2).unwrap();
 
-        let support = ChannelSupport::new(
-            vec![q0, q1],
-            vec![q0, q1],
-        )
-        .unwrap();
+        let support = ChannelSupport::new(vec![q0, q1], vec![q0, q1]).unwrap();
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(5),
@@ -976,33 +904,21 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            channel.dimension().unwrap(),
-            4
-        );
+        assert_eq!(channel.dimension().unwrap(), 4);
 
-        assert_eq!(
-            channel.non_identity_operator_count().unwrap(),
-            15
-        );
+        assert_eq!(channel.non_identity_operator_count().unwrap(), 15);
 
         let expected = 0.2 / 15.0;
 
         assert!(
-            (channel
-                .non_identity_operator_probability()
-                .unwrap()
-                .value()
-                - expected)
-                .abs()
+            (channel.non_identity_operator_probability().unwrap().value() - expected).abs()
                 < 1.0e-15
         );
     }
 
     #[test]
     fn average_fidelity_conversion_is_inverse() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(6),
@@ -1012,26 +928,17 @@ mod tests {
         )
         .unwrap();
 
-        let fidelity =
-            channel.average_fidelity().unwrap();
+        let fidelity = channel.average_fidelity().unwrap();
 
         let recovered =
-            DepolarizingChannel::probability_from_average_fidelity(
-                2,
-                fidelity,
-            )
-            .unwrap();
+            DepolarizingChannel::probability_from_average_fidelity(2, fidelity).unwrap();
 
-        assert!(
-            (recovered.value() - 0.25).abs()
-                < 1.0e-14
-        );
+        assert!((recovered.value() - 0.25).abs() < 1.0e-14);
     }
 
     #[test]
     fn composition_is_exact_at_semantic_level() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let first = DepolarizingChannel::new(
             ChannelId::from_u128(7),
@@ -1050,19 +957,12 @@ mod tests {
         .unwrap();
 
         let composed = second
-            .compose_after(
-                &first,
-                ChannelId::from_u128(9),
-                "composed",
-            )
+            .compose_after(&first, ChannelId::from_u128(9), "composed")
             .unwrap();
 
         let expected = 1.0 - 0.8 * 0.7;
 
-        assert!(
-            (composed.probability().value() - expected).abs()
-                < 1.0e-15
-        );
+        assert!((composed.probability().value() - expected).abs() < 1.0e-15);
     }
 
     #[test]
@@ -1086,19 +986,14 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            channel.dimension().unwrap(),
-            1_u128 << 32
-        );
+        assert_eq!(channel.dimension().unwrap(), 1_u128 << 32);
 
         /*
          * The implementation only calculates the count. It does not allocate
          * 4^32 Pauli terms.
          */
         assert_eq!(
-            channel
-                .non_identity_operator_count()
-                .unwrap(),
+            channel.non_identity_operator_count().unwrap(),
             (1_u128 << 64) - 1
         );
     }

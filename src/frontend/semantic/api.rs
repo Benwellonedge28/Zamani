@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -68,10 +67,7 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::frontend::ast::node::program::{
-    Program,
-    ProgramValidationError,
-};
+use crate::frontend::ast::node::program::{Program, ProgramValidationError};
 
 /// Version of this public semantic API contract.
 ///
@@ -181,17 +177,8 @@ impl<M, D> SemanticResult<M, D> {
     ///
     /// The constructor does not certify model validity.
     #[must_use]
-    pub fn from_parts(
-        status: SemanticStatus,
-        model: Option<M>,
-        diagnostics: Vec<D>,
-    ) -> Self {
-        Self::from_parts_with_diagnostic_completeness(
-            status,
-            model,
-            diagnostics,
-            true,
-        )
+    pub fn from_parts(status: SemanticStatus, model: Option<M>, diagnostics: Vec<D>) -> Self {
+        Self::from_parts_with_diagnostic_completeness(status, model, diagnostics, true)
     }
 
     /// Construct a result while explicitly declaring diagnostic completeness.
@@ -333,9 +320,9 @@ impl<M, D> SemanticResult<M, D> {
             return false;
         }
 
-        self.model.as_ref().is_some_and(|model| {
-            model.establishes_completion() && model.establishes_validity()
-        })
+        self.model
+            .as_ref()
+            .is_some_and(|model| model.establishes_completion() && model.establishes_validity())
     }
 }
 
@@ -368,10 +355,7 @@ pub trait SemanticService {
     /// policy, budget consistency, and other cross-field invariants here.
     /// The default is suitable only when the options type has no additional
     /// validation requirements.
-    fn validate_options(
-        &self,
-        _options: &Self::Options,
-    ) -> Result<(), Self::Error> {
+    fn validate_options(&self, _options: &Self::Options) -> Result<(), Self::Error> {
         Ok(())
     }
 
@@ -400,10 +384,7 @@ pub fn analyze<S>(
     service: &S,
     program: &Program,
     options: &S::Options,
-) -> Result<
-    SemanticResult<S::Model, S::Diagnostic>,
-    SemanticApiError<S::Error>,
->
+) -> Result<SemanticResult<S::Model, S::Diagnostic>, SemanticApiError<S::Error>>
 where
     S: SemanticService + ?Sized,
 {
@@ -499,10 +480,7 @@ mod tests {
 
     #[test]
     fn complete_valid_model_without_errors_is_valid() {
-        let result = SemanticResult::complete(
-            valid_model(),
-            Vec::<TestDiagnostic>::new(),
-        );
+        let result = SemanticResult::complete(valid_model(), Vec::<TestDiagnostic>::new());
 
         assert_eq!(result.status(), SemanticStatus::Complete);
         assert!(result.is_complete());
@@ -514,10 +492,7 @@ mod tests {
 
     #[test]
     fn diagnostic_error_prevents_validity() {
-        let result = SemanticResult::complete(
-            valid_model(),
-            vec![TestDiagnostic { error: true }],
-        );
+        let result = SemanticResult::complete(valid_model(), vec![TestDiagnostic { error: true }]);
 
         assert!(result.is_complete());
         assert!(result.has_errors());
@@ -543,8 +518,7 @@ mod tests {
             complete: false,
             valid: true,
         };
-        let result =
-            SemanticResult::complete(model, Vec::<TestDiagnostic>::new());
+        let result = SemanticResult::complete(model, Vec::<TestDiagnostic>::new());
 
         assert!(!result.is_valid());
     }
@@ -555,18 +529,14 @@ mod tests {
             complete: true,
             valid: false,
         };
-        let result =
-            SemanticResult::complete(model, Vec::<TestDiagnostic>::new());
+        let result = SemanticResult::complete(model, Vec::<TestDiagnostic>::new());
 
         assert!(!result.is_valid());
     }
 
     #[test]
     fn warnings_do_not_invalidate_a_valid_model() {
-        let result = SemanticResult::complete(
-            valid_model(),
-            vec![TestDiagnostic { error: false }],
-        );
+        let result = SemanticResult::complete(valid_model(), vec![TestDiagnostic { error: false }]);
 
         assert!(!result.has_errors());
         assert!(result.is_valid());
@@ -574,10 +544,7 @@ mod tests {
 
     #[test]
     fn incomplete_analysis_never_establishes_validity() {
-        let result = SemanticResult::incomplete(
-            Some(valid_model()),
-            Vec::<TestDiagnostic>::new(),
-        );
+        let result = SemanticResult::incomplete(Some(valid_model()), Vec::<TestDiagnostic>::new());
 
         assert_eq!(result.status(), SemanticStatus::Incomplete);
         assert!(result.has_model());
@@ -586,10 +553,7 @@ mod tests {
 
     #[test]
     fn aborted_analysis_never_establishes_validity() {
-        let result = SemanticResult::aborted(
-            Some(valid_model()),
-            Vec::<TestDiagnostic>::new(),
-        );
+        let result = SemanticResult::aborted(Some(valid_model()), Vec::<TestDiagnostic>::new());
 
         assert_eq!(result.status(), SemanticStatus::Aborted);
         assert!(!result.is_valid());
@@ -597,10 +561,7 @@ mod tests {
 
     #[test]
     fn failed_analysis_never_establishes_validity() {
-        let result = SemanticResult::<TestModel, TestDiagnostic>::failed(
-            None,
-            Vec::new(),
-        );
+        let result = SemanticResult::<TestModel, TestDiagnostic>::failed(None, Vec::new());
 
         assert_eq!(result.status(), SemanticStatus::Failed);
         assert!(!result.has_model());

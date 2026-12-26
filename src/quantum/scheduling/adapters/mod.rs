@@ -993,19 +993,13 @@ mod tests {
         // authentication, scheduling, routing, QEC execution, or mutation.
         //
         // The adapter composition boundary must remain a pure namespace.
-        assert_eq!(
-            ir::IrAdapter::new(),
-            ir::IrAdapter::new()
-        );
+        assert_eq!(ir::IrAdapter::new(), ir::IrAdapter::new());
 
         assert_eq!(
             routing::RoutingAdapter::new(),
             routing::RoutingAdapter::new()
         );
 
-        assert_eq!(
-            qec::QecAdapter::new(),
-            qec::QecAdapter::new()
-        );
+        assert_eq!(qec::QecAdapter::new(), qec::QecAdapter::new());
     }
 }

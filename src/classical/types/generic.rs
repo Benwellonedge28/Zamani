@@ -169,9 +169,9 @@ use crate::frontend::ast::node::generics::parameter::TypeParameter;
 use crate::frontend::ast::node::generics::where_clause::WhereClause;
 
 use crate::frontend::semantic::types::generics::{
-    bind_type_arguments, validate_parameters, ConstraintEvaluation,
-    ConstraintOrigin, GenericBinding, GenericError, GenericSubstitution,
-    GenericTypeSystem, PendingConstraint, GENERICS_SEMANTIC_SCHEMA_VERSION,
+    bind_type_arguments, validate_parameters, ConstraintEvaluation, ConstraintOrigin,
+    GenericBinding, GenericError, GenericSubstitution, GenericTypeSystem, PendingConstraint,
+    GENERICS_SEMANTIC_SCHEMA_VERSION,
 };
 
 /// Validates generic parameter declarations used by classical computation.

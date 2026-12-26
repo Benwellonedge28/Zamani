@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -58,15 +57,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::zuir::ir::resources::{
-    CapabilityIntent,
-    ResourceAssertion,
-    ResourceIntent,
-    ResourceIntentKind,
-    ResourceKey,
-    ResourceQuantity,
-    ResourceRelation,
-    TopologyIntent,
-    TopologyRelation,
+    CapabilityIntent, ResourceAssertion, ResourceIntent, ResourceIntentKind, ResourceKey,
+    ResourceQuantity, ResourceRelation, TopologyIntent, TopologyRelation,
 };
 
 // =============================================================================
@@ -206,8 +198,7 @@ impl ResourceVerificationReport {
         !self.issues.iter().any(|issue| {
             matches!(
                 issue.severity,
-                ResourceIssueSeverity::Error
-                    | ResourceIssueSeverity::Deferred
+                ResourceIssueSeverity::Error | ResourceIssueSeverity::Deferred
             )
         })
     }
@@ -270,9 +261,8 @@ impl ResourceVerificationReport {
         scope: impl Into<String>,
         message: impl Into<String>,
     ) {
-        self.issues.push(ResourceIssue::new(
-            code, severity, scope, message,
-        ));
+        self.issues
+            .push(ResourceIssue::new(code, severity, scope, message));
     }
 }
 
@@ -396,21 +386,15 @@ impl Bounds {
 /// Results are deterministic for the same entries in the same order and
 /// with the same canonical input data. Entries are not silently rewritten.
 #[must_use]
-pub fn verify_resources(
-    entries: &[ResourceIntentEntry<'_>],
-) -> ResourceVerificationReport {
+pub fn verify_resources(entries: &[ResourceIntentEntry<'_>]) -> ResourceVerificationReport {
     let mut report = ResourceVerificationReport::default();
 
-    let mut bounds_by_scope:
-        BTreeMap<(String, ResourceKey, ResourceKey), Bounds> =
+    let mut bounds_by_scope: BTreeMap<(String, ResourceKey, ResourceKey), Bounds> = BTreeMap::new();
+
+    let mut units_by_scope_dimension: BTreeMap<(String, ResourceKey), BTreeSet<ResourceKey>> =
         BTreeMap::new();
 
-    let mut units_by_scope_dimension:
-        BTreeMap<(String, ResourceKey), BTreeSet<ResourceKey>> =
-        BTreeMap::new();
-
-    let mut topology_by_scope:
-        BTreeMap<(String, ResourceKey, ResourceKey), TopologyFlags> =
+    let mut topology_by_scope: BTreeMap<(String, ResourceKey, ResourceKey), TopologyFlags> =
         BTreeMap::new();
 
     for entry in entries {
@@ -468,10 +452,7 @@ pub fn verify_resources(
             verify_topology(topology, entry.scope, &mut report);
 
             if is_mandatory(topology.kind()) {
-                let (left, right) = ordered_pair(
-                    topology.left().clone(),
-                    topology.right().clone(),
-                );
+                let (left, right) = ordered_pair(topology.left().clone(), topology.right().clone());
 
                 let flags = topology_by_scope
                     .entry((entry.scope.to_owned(), left, right))
@@ -497,10 +478,7 @@ pub fn verify_resources(
 // Local validation
 // =============================================================================
 
-fn verify_metadata(
-    entry: &ResourceIntentEntry<'_>,
-    report: &mut ResourceVerificationReport,
-) {
+fn verify_metadata(entry: &ResourceIntentEntry<'_>, report: &mut ResourceVerificationReport) {
     for key in entry.intent.metadata().keys() {
         if let Err(error) = key.validate() {
             report.push(
@@ -594,8 +572,7 @@ fn verify_bounds(
 }
 
 fn verify_mixed_units(
-    units_by_scope_dimension:
-        &BTreeMap<(String, ResourceKey), BTreeSet<ResourceKey>>,
+    units_by_scope_dimension: &BTreeMap<(String, ResourceKey), BTreeSet<ResourceKey>>,
     report: &mut ResourceVerificationReport,
 ) {
     for ((scope, dimension), units) in units_by_scope_dimension {
@@ -628,10 +605,7 @@ struct TopologyFlags {
     separate: bool,
 }
 
-fn ordered_pair(
-    left: ResourceKey,
-    right: ResourceKey,
-) -> (ResourceKey, ResourceKey) {
+fn ordered_pair(left: ResourceKey, right: ResourceKey) -> (ResourceKey, ResourceKey) {
     if left <= right {
         (left, right)
     } else {
@@ -640,8 +614,7 @@ fn ordered_pair(
 }
 
 fn verify_topology_conflicts(
-    topology_by_scope:
-        &BTreeMap<(String, ResourceKey, ResourceKey), TopologyFlags>,
+    topology_by_scope: &BTreeMap<(String, ResourceKey, ResourceKey), TopologyFlags>,
     report: &mut ResourceVerificationReport,
 ) {
     for ((scope, left, right), flags) in topology_by_scope {
@@ -667,14 +640,8 @@ fn verify_topology_conflicts(
 mod tests {
     use super::*;
     use crate::zuir::ir::resources::{
-        DecimalMagnitude,
-        ResourceAssertion,
-        ResourceIntent,
-        ResourceIntentKind,
-        ResourceKey,
-        ResourceQuantity,
-        ResourceRelation,
-        TopologyIntent,
+        DecimalMagnitude, ResourceAssertion, ResourceIntent, ResourceIntentKind, ResourceKey,
+        ResourceQuantity, ResourceRelation, TopologyIntent,
     };
 
     fn key(value: &str) -> ResourceKey {
@@ -742,9 +709,10 @@ mod tests {
         let report = run(&intent);
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.code() == "ZUIR-RESOURCE-CONTRADICTORY-BOUNDS"
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.code() == "ZUIR-RESOURCE-CONTRADICTORY-BOUNDS" }));
     }
 
     #[test]
@@ -826,9 +794,10 @@ mod tests {
 
         assert!(report.is_valid(), "{:?}", report.issues());
         assert!(!report.is_complete());
-        assert!(report.issues().iter().any(|issue| {
-            issue.code() == "ZUIR-RESOURCE-UNIT-COMPARISON-DEFERRED"
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.code() == "ZUIR-RESOURCE-UNIT-COMPARISON-DEFERRED" }));
     }
 
     #[test]
@@ -895,9 +864,10 @@ mod tests {
         let report = run(&intent);
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.code() == "ZUIR-RESOURCE-CONTRADICTORY-TOPOLOGY"
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.code() == "ZUIR-RESOURCE-CONTRADICTORY-TOPOLOGY" }));
     }
 
     #[test]

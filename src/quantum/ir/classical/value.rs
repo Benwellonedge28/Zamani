@@ -316,41 +316,25 @@ pub enum ClassicalValueError {
 impl fmt::Display for ClassicalValueError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NonFiniteFloat => {
-                f.write_str("classical floating-point value must be finite")
-            }
+            Self::NonFiniteFloat => f.write_str("classical floating-point value must be finite"),
 
             Self::InvalidIntegerRepresentation => {
                 f.write_str("integer representation is not canonical")
             }
 
-            Self::InvalidIntegerSign => {
-                f.write_str("integer sign is invalid for its magnitude")
-            }
+            Self::InvalidIntegerSign => f.write_str("integer sign is invalid for its magnitude"),
 
-            Self::IntegerOverflow => {
-                f.write_str("integer conversion overflowed")
-            }
+            Self::IntegerOverflow => f.write_str("integer conversion overflowed"),
 
-            Self::NumericLossOfPrecision => {
-                f.write_str("numeric conversion would lose precision")
-            }
+            Self::NumericLossOfPrecision => f.write_str("numeric conversion would lose precision"),
 
-            Self::InvalidBitVector => {
-                f.write_str("bit-vector representation is invalid")
-            }
+            Self::InvalidBitVector => f.write_str("bit-vector representation is invalid"),
 
-            Self::BitIndexOutOfBounds => {
-                f.write_str("bit-vector index is out of bounds")
-            }
+            Self::BitIndexOutOfBounds => f.write_str("bit-vector index is out of bounds"),
 
-            Self::CollectionSizeOverflow => {
-                f.write_str("classical collection size overflowed")
-            }
+            Self::CollectionSizeOverflow => f.write_str("classical collection size overflowed"),
 
-            Self::InvalidStructure => {
-                f.write_str("classical value structure is invalid")
-            }
+            Self::InvalidStructure => f.write_str("classical value structure is invalid"),
 
             Self::TypeMismatch { expected, actual } => {
                 write!(
@@ -363,9 +347,7 @@ impl fmt::Display for ClassicalValueError {
                 f.write_str("classical array contains incompatible value kinds")
             }
 
-            Self::ParameterEvaluationFailed => {
-                f.write_str("classical parameter evaluation failed")
-            }
+            Self::ParameterEvaluationFailed => f.write_str("classical parameter evaluation failed"),
 
             Self::InvalidReference => {
                 f.write_str("classical value contains an invalid IR reference")
@@ -574,8 +556,7 @@ impl BigUint {
     /// Returns a canonical zero.
     #[must_use]
     pub fn is_canonical(&self) -> bool {
-        self.magnitude.is_empty()
-            || self.magnitude.first().is_some_and(|byte| *byte != 0)
+        self.magnitude.is_empty() || self.magnitude.first().is_some_and(|byte| *byte != 0)
     }
 
     /// Validates the canonical representation.
@@ -803,8 +784,7 @@ impl BigInt {
 
         match self.sign {
             Sign::Positive => {
-                i128::try_from(magnitude)
-                    .map_err(|_| ClassicalValueError::IntegerOverflow)
+                i128::try_from(magnitude).map_err(|_| ClassicalValueError::IntegerOverflow)
             }
 
             Sign::Negative => {
@@ -824,9 +804,7 @@ impl BigInt {
     /// Returns whether the representation is canonical.
     #[must_use]
     pub fn is_canonical(&self) -> bool {
-        self.magnitude.is_canonical()
-            && (!self.magnitude.is_zero()
-                || self.sign == Sign::Positive)
+        self.magnitude.is_canonical() && (!self.magnitude.is_zero() || self.sign == Sign::Positive)
     }
 
     /// Validates the representation.
@@ -866,13 +844,9 @@ impl Ord for BigInt {
             (Sign::Negative, Sign::Positive) => Ordering::Less,
             (Sign::Positive, Sign::Negative) => Ordering::Greater,
 
-            (Sign::Positive, Sign::Positive) => {
-                self.magnitude.cmp_numeric(&other.magnitude)
-            }
+            (Sign::Positive, Sign::Positive) => self.magnitude.cmp_numeric(&other.magnitude),
 
-            (Sign::Negative, Sign::Negative) => {
-                other.magnitude.cmp_numeric(&self.magnitude)
-            }
+            (Sign::Negative, Sign::Negative) => other.magnitude.cmp_numeric(&self.magnitude),
         }
     }
 }
@@ -944,9 +918,7 @@ impl BitVector {
     /// Creates a bit vector from logical bits.
     ///
     /// The first element is logical bit zero.
-    pub fn from_bits<I>(
-        bits: I,
-    ) -> Result<Self, ClassicalValueError>
+    pub fn from_bits<I>(bits: I) -> Result<Self, ClassicalValueError>
     where
         I: IntoIterator<Item = bool>,
     {
@@ -962,10 +934,7 @@ impl BitVector {
     /// Creates a vector from packed bytes.
     ///
     /// Bit zero is the least significant bit of byte zero.
-    pub fn from_bytes(
-        width: usize,
-        mut bytes: Vec<u8>,
-    ) -> Result<Self, ClassicalValueError> {
+    pub fn from_bytes(width: usize, mut bytes: Vec<u8>) -> Result<Self, ClassicalValueError> {
         let expected = width
             .checked_add(7)
             .ok_or(ClassicalValueError::CollectionSizeOverflow)?
@@ -1012,10 +981,7 @@ impl BitVector {
     }
 
     /// Returns whether the specified bit is set.
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> Result<bool, ClassicalValueError> {
+    pub fn get(&self, index: usize) -> Result<bool, ClassicalValueError> {
         if index >= self.width {
             return Err(ClassicalValueError::BitIndexOutOfBounds);
         }
@@ -1027,11 +993,7 @@ impl BitVector {
     }
 
     /// Sets the specified bit.
-    pub fn set(
-        &mut self,
-        index: usize,
-        value: bool,
-    ) -> Result<(), ClassicalValueError> {
+    pub fn set(&mut self, index: usize, value: bool) -> Result<(), ClassicalValueError> {
         if index >= self.width {
             return Err(ClassicalValueError::BitIndexOutOfBounds);
         }
@@ -1050,10 +1012,7 @@ impl BitVector {
     }
 
     /// Appends one logical bit.
-    pub fn push(
-        &mut self,
-        value: bool,
-    ) -> Result<(), ClassicalValueError> {
+    pub fn push(&mut self, value: bool) -> Result<(), ClassicalValueError> {
         let new_width = self
             .width
             .checked_add(1)
@@ -1158,10 +1117,7 @@ pub struct ComplexValue {
 
 impl ComplexValue {
     /// Creates a finite complex scalar.
-    pub fn new(
-        real: f64,
-        imaginary: f64,
-    ) -> Result<Self, ClassicalValueError> {
+    pub fn new(real: f64, imaginary: f64) -> Result<Self, ClassicalValueError> {
         Ok(Self {
             real: FiniteFloat::new(real)?,
             imaginary: FiniteFloat::new(imaginary)?,
@@ -1290,14 +1246,8 @@ impl ClassicalValue {
     }
 
     /// Creates a finite complex value.
-    pub fn complex(
-        real: f64,
-        imaginary: f64,
-    ) -> Result<Self, ClassicalValueError> {
-        Ok(Self::Complex(ComplexValue::new(
-            real,
-            imaginary,
-        )?))
+    pub fn complex(real: f64, imaginary: f64) -> Result<Self, ClassicalValueError> {
+        Ok(Self::Complex(ComplexValue::new(real, imaginary)?))
     }
 
     /// Creates an arbitrary-width signed integer.
@@ -1340,17 +1290,11 @@ impl ClassicalValue {
     ///
     /// An empty array is valid because its element type is supplied by the
     /// surrounding IR type system rather than inferred from runtime values.
-    pub fn array(
-        values: Vec<Self>,
-    ) -> Result<Self, ClassicalValueError> {
+    pub fn array(values: Vec<Self>) -> Result<Self, ClassicalValueError> {
         if let Some(first) = values.first() {
             let expected = first.kind();
 
-            if values
-                .iter()
-                .skip(1)
-                .any(|value| value.kind() != expected)
-            {
+            if values.iter().skip(1).any(|value| value.kind() != expected) {
                 return Err(ClassicalValueError::HeterogeneousArray);
             }
         }
@@ -1468,9 +1412,7 @@ impl ClassicalValue {
 
     /// Returns the referenced IR value.
     #[must_use]
-    pub fn as_reference(
-        &self,
-    ) -> Option<super::super::identity::ValueId> {
+    pub fn as_reference(&self) -> Option<super::super::identity::ValueId> {
         match self {
             Self::Reference(value) => Some(*value),
             _ => None,
@@ -1479,9 +1421,7 @@ impl ClassicalValue {
 
     /// Returns the symbolic parameter.
     #[must_use]
-    pub fn as_parameter(
-        &self,
-    ) -> Option<&super::super::parameter::Parameter> {
+    pub fn as_parameter(&self) -> Option<&super::super::parameter::Parameter> {
         match self {
             Self::Parameter(value) => Some(value),
             _ => None,
@@ -1498,10 +1438,7 @@ impl ClassicalValue {
 
         while let Some(value) = stack.pop() {
             match value {
-                Self::Unit
-                | Self::Bool(_)
-                | Self::Bit(_)
-                | Self::Reference(_) => {}
+                Self::Unit | Self::Bool(_) | Self::Bit(_) | Self::Reference(_) => {}
 
                 Self::BitVector(vector) => {
                     vector.validate()?;
@@ -1533,14 +1470,8 @@ impl ClassicalValue {
                     if let Some(first) = values.first() {
                         let kind = first.kind();
 
-                        if values
-                            .iter()
-                            .skip(1)
-                            .any(|item| item.kind() != kind)
-                        {
-                            return Err(
-                                ClassicalValueError::HeterogeneousArray,
-                            );
+                        if values.iter().skip(1).any(|item| item.kind() != kind) {
+                            return Err(ClassicalValueError::HeterogeneousArray);
                         }
                     }
 
@@ -1564,9 +1495,7 @@ impl ClassicalValue {
                 Self::Parameter(parameter) => {
                     parameter
                         .validate()
-                        .map_err(|_| {
-                            ClassicalValueError::ParameterEvaluationFailed
-                        })?;
+                        .map_err(|_| ClassicalValueError::ParameterEvaluationFailed)?;
                 }
             }
         }
@@ -1688,12 +1617,8 @@ impl ClassicalValue {
 
             Self::Complex(value) => {
                 output.push(7);
-                output.extend_from_slice(
-                    &value.real.bits().to_be_bytes(),
-                );
-                output.extend_from_slice(
-                    &value.imaginary.bits().to_be_bytes(),
-                );
+                output.extend_from_slice(&value.real.bits().to_be_bytes());
+                output.extend_from_slice(&value.imaginary.bits().to_be_bytes());
             }
 
             Self::Angle(value) => {
@@ -1752,10 +1677,7 @@ impl ClassicalValue {
     ///
     /// The caller owns the actual hash algorithm. This keeps the IR independent
     /// of any particular cryptographic implementation.
-    pub fn hash_canonical<H: Hasher>(
-        &self,
-        state: &mut H,
-    ) {
+    pub fn hash_canonical<H: Hasher>(&self, state: &mut H) {
         self.write_hash(state);
     }
 
@@ -1857,10 +1779,7 @@ impl ClassicalValue {
 // Parameter canonicalization
 // =============================================================================
 
-fn write_parameter_canonical(
-    parameter: &super::super::parameter::Parameter,
-    output: &mut Vec<u8>,
-) {
+fn write_parameter_canonical(parameter: &super::super::parameter::Parameter, output: &mut Vec<u8>) {
     match parameter {
         super::super::parameter::Parameter::Constant(value) => {
             output.push(0);
@@ -1874,10 +1793,7 @@ fn write_parameter_canonical(
 
         super::super::parameter::Parameter::Expression(expression) => {
             output.push(2);
-            write_parameter_expression_canonical(
-                expression,
-                output,
-            );
+            write_parameter_expression_canonical(expression, output);
         }
     }
 }
@@ -1920,10 +1836,7 @@ fn write_parameter_expression_canonical(
     }
 }
 
-fn write_parameter_hash<H: Hasher>(
-    parameter: &super::super::parameter::Parameter,
-    state: &mut H,
-) {
+fn write_parameter_hash<H: Hasher>(parameter: &super::super::parameter::Parameter, state: &mut H) {
     match parameter {
         super::super::parameter::Parameter::Constant(value) => {
             0u8.hash(state);
@@ -2154,10 +2067,7 @@ mod tests {
     fn bit_vector_rejects_out_of_range_access() {
         let vector = BitVector::zeros(8).unwrap();
 
-        assert_eq!(
-            vector.get(8),
-            Err(ClassicalValueError::BitIndexOutOfBounds)
-        );
+        assert_eq!(vector.get(8), Err(ClassicalValueError::BitIndexOutOfBounds));
     }
 
     #[test]
@@ -2172,15 +2082,10 @@ mod tests {
 
     #[test]
     fn heterogeneous_arrays_are_rejected() {
-        let array = ClassicalValue::array(vec![
-            ClassicalValue::Bool(true),
-            ClassicalValue::Bit(false),
-        ]);
+        let array =
+            ClassicalValue::array(vec![ClassicalValue::Bool(true), ClassicalValue::Bit(false)]);
 
-        assert_eq!(
-            array,
-            Err(ClassicalValueError::HeterogeneousArray)
-        );
+        assert_eq!(array, Err(ClassicalValueError::HeterogeneousArray));
     }
 
     #[test]
@@ -2206,10 +2111,7 @@ mod tests {
             ClassicalValue::String("zamani".to_owned()),
         ]);
 
-        assert_eq!(
-            value.canonical_bytes(),
-            value.canonical_bytes()
-        );
+        assert_eq!(value.canonical_bytes(), value.canonical_bytes());
     }
 
     #[test]
@@ -2217,32 +2119,18 @@ mod tests {
         let bool_value = ClassicalValue::Bool(true);
         let bit_value = ClassicalValue::Bit(true);
 
-        assert_ne!(
-            bool_value.canonical_bytes(),
-            bit_value.canonical_bytes()
-        );
+        assert_ne!(bool_value.canonical_bytes(), bit_value.canonical_bytes());
     }
 
     #[test]
     fn optional_none_is_distinct_from_unit() {
-        assert_ne!(
-            ClassicalValue::Unit,
-            ClassicalValue::Optional(None)
-        );
+        assert_ne!(ClassicalValue::Unit, ClassicalValue::Optional(None));
     }
 
     #[test]
     fn complex_value_requires_finite_components() {
-        assert!(
-            ClassicalValue::complex(1.0, 2.0).is_ok()
-        );
+        assert!(ClassicalValue::complex(1.0, 2.0).is_ok());
 
-        assert!(
-            ClassicalValue::complex(
-                f64::NAN,
-                0.0
-            )
-            .is_err()
-        );
+        assert!(ClassicalValue::complex(f64::NAN, 0.0).is_err());
     }
 }

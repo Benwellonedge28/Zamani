@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -125,8 +124,7 @@ use crate::zur::policy::{PolicyKey, PolicyValue};
 
 /// Constructs a scheduling-policy configuration error.
 fn policy_error(message: impl Into<String>) -> ZurError {
-    ZurError::configuration(message)
-        .with_component("zur.scheduling.policy")
+    ZurError::configuration(message).with_component("zur.scheduling.policy")
 }
 
 // =============================================================================
@@ -270,10 +268,7 @@ pub struct SchedulingObjective {
 
 impl SchedulingObjective {
     /// Creates a scheduling objective.
-    pub fn new(
-        identifier: impl Into<String>,
-        direction: ObjectiveDirection,
-    ) -> ZurResult<Self> {
+    pub fn new(identifier: impl Into<String>, direction: ObjectiveDirection) -> ZurResult<Self> {
         Ok(Self {
             identifier: PolicyKey::new(identifier)?,
             direction,
@@ -582,10 +577,7 @@ impl SchedulingPolicy {
 
     /// Changes the requested scheduling algorithm.
     #[must_use]
-    pub fn with_algorithm(
-        mut self,
-        algorithm: SchedulingAlgorithm,
-    ) -> Self {
+    pub fn with_algorithm(mut self, algorithm: SchedulingAlgorithm) -> Self {
         self.algorithm = algorithm;
         self
     }
@@ -593,19 +585,16 @@ impl SchedulingPolicy {
     /// Adds an ordered scheduling objective.
     ///
     /// Duplicate objective identifiers are rejected.
-    pub fn with_objective(
-        mut self,
-        objective: SchedulingObjective,
-    ) -> ZurResult<Self> {
-        if self.objectives.iter().any(|existing| {
-            existing.identifier == objective.identifier
-        }) {
-            return Err(policy_error(
-                format!(
-                    "duplicate scheduling objective: {}",
-                    objective.identifier
-                ),
-            ));
+    pub fn with_objective(mut self, objective: SchedulingObjective) -> ZurResult<Self> {
+        if self
+            .objectives
+            .iter()
+            .any(|existing| existing.identifier == objective.identifier)
+        {
+            return Err(policy_error(format!(
+                "duplicate scheduling objective: {}",
+                objective.identifier
+            )));
         }
 
         self.objectives.push(objective);
@@ -616,20 +605,15 @@ impl SchedulingPolicy {
     /// Replaces the complete objective ordering.
     ///
     /// Duplicate objective identifiers are rejected.
-    pub fn with_objectives(
-        mut self,
-        objectives: Vec<SchedulingObjective>,
-    ) -> ZurResult<Self> {
+    pub fn with_objectives(mut self, objectives: Vec<SchedulingObjective>) -> ZurResult<Self> {
         let mut seen = std::collections::BTreeSet::new();
 
         for objective in &objectives {
             if !seen.insert(objective.identifier.clone()) {
-                return Err(policy_error(
-                    format!(
-                        "duplicate scheduling objective: {}",
-                        objective.identifier
-                    ),
-                ));
+                return Err(policy_error(format!(
+                    "duplicate scheduling objective: {}",
+                    objective.identifier
+                )));
             }
         }
 
@@ -642,20 +626,15 @@ impl SchedulingPolicy {
     ///
     /// Duplicate rules are rejected to prevent redundant or ambiguous
     /// ordering declarations.
-    pub fn with_tie_breakers(
-        mut self,
-        tie_breakers: Vec<TieBreakRule>,
-    ) -> ZurResult<Self> {
+    pub fn with_tie_breakers(mut self, tie_breakers: Vec<TieBreakRule>) -> ZurResult<Self> {
         let mut seen = std::collections::BTreeSet::new();
 
         for rule in &tie_breakers {
             if !seen.insert(*rule) {
-                return Err(policy_error(
-                    format!(
-                        "duplicate scheduling tie-breaker: {}",
-                        rule.as_str()
-                    ),
-                ));
+                return Err(policy_error(format!(
+                    "duplicate scheduling tie-breaker: {}",
+                    rule.as_str()
+                )));
             }
         }
 
@@ -666,30 +645,21 @@ impl SchedulingPolicy {
 
     /// Changes the preemption policy.
     #[must_use]
-    pub fn with_preemption(
-        mut self,
-        preemption: PreemptionPolicy,
-    ) -> Self {
+    pub fn with_preemption(mut self, preemption: PreemptionPolicy) -> Self {
         self.preemption = preemption;
         self
     }
 
     /// Changes the fairness policy.
     #[must_use]
-    pub fn with_fairness(
-        mut self,
-        fairness: FairnessPolicy,
-    ) -> Self {
+    pub fn with_fairness(mut self, fairness: FairnessPolicy) -> Self {
         self.fairness = fairness;
         self
     }
 
     /// Changes the starvation policy.
     #[must_use]
-    pub fn with_starvation(
-        mut self,
-        starvation: StarvationPolicy,
-    ) -> Self {
+    pub fn with_starvation(mut self, starvation: StarvationPolicy) -> Self {
         self.starvation = starvation;
         self
     }
@@ -697,17 +667,11 @@ impl SchedulingPolicy {
     /// Adds a new extension without replacing an existing extension.
     ///
     /// Duplicate identifiers are rejected.
-    pub fn with_extension(
-        mut self,
-        key: PolicyKey,
-        value: PolicyValue,
-    ) -> ZurResult<Self> {
+    pub fn with_extension(mut self, key: PolicyKey, value: PolicyValue) -> ZurResult<Self> {
         if self.extensions.contains_key(&key) {
-            return Err(policy_error(
-                format!(
-                    "scheduling extension already exists: {key}"
-                ),
-            ));
+            return Err(policy_error(format!(
+                "scheduling extension already exists: {key}"
+            )));
         }
 
         self.extensions.insert(key, value);
@@ -718,21 +682,14 @@ impl SchedulingPolicy {
     /// Explicitly inserts or replaces an extension.
     ///
     /// Returns the previous value when one existed.
-    pub fn replace_extension(
-        &mut self,
-        key: PolicyKey,
-        value: PolicyValue,
-    ) -> Option<PolicyValue> {
+    pub fn replace_extension(&mut self, key: PolicyKey, value: PolicyValue) -> Option<PolicyValue> {
         self.extensions.insert(key, value)
     }
 
     /// Removes an extension.
     ///
     /// Returns the removed value when one existed.
-    pub fn remove_extension(
-        &mut self,
-        key: &PolicyKey,
-    ) -> Option<PolicyValue> {
+    pub fn remove_extension(&mut self, key: &PolicyKey) -> Option<PolicyValue> {
         self.extensions.remove(key)
     }
 
@@ -743,33 +700,25 @@ impl SchedulingPolicy {
     /// It does not establish that the selected algorithm is installed,
     /// that resources are available, or that a workload is schedulable.
     pub fn validate(&self) -> ZurResult<()> {
-        let mut objective_identifiers =
-            std::collections::BTreeSet::new();
+        let mut objective_identifiers = std::collections::BTreeSet::new();
 
         for objective in &self.objectives {
-            if !objective_identifiers.insert(
-                objective.identifier.clone(),
-            ) {
-                return Err(policy_error(
-                    format!(
-                        "duplicate scheduling objective: {}",
-                        objective.identifier
-                    ),
-                ));
+            if !objective_identifiers.insert(objective.identifier.clone()) {
+                return Err(policy_error(format!(
+                    "duplicate scheduling objective: {}",
+                    objective.identifier
+                )));
             }
         }
 
-        let mut tie_breakers =
-            std::collections::BTreeSet::new();
+        let mut tie_breakers = std::collections::BTreeSet::new();
 
         for rule in &self.tie_breakers {
             if !tie_breakers.insert(*rule) {
-                return Err(policy_error(
-                    format!(
-                        "duplicate scheduling tie-breaker: {}",
-                        rule.as_str()
-                    ),
-                ));
+                return Err(policy_error(format!(
+                    "duplicate scheduling tie-breaker: {}",
+                    rule.as_str()
+                )));
             }
         }
 
@@ -801,10 +750,7 @@ impl SchedulingPolicy {
 mod tests {
     use super::*;
 
-    fn objective(
-        identifier: &str,
-        direction: ObjectiveDirection,
-    ) -> SchedulingObjective {
+    fn objective(identifier: &str, direction: ObjectiveDirection) -> SchedulingObjective {
         SchedulingObjective::new(identifier, direction).unwrap()
     }
 
@@ -822,25 +768,13 @@ mod tests {
 
         assert!(policy.validate().is_ok());
 
-        assert_eq!(
-            policy.algorithm(),
-            &SchedulingAlgorithm::Fifo
-        );
+        assert_eq!(policy.algorithm(), &SchedulingAlgorithm::Fifo);
 
-        assert_eq!(
-            policy.preemption(),
-            PreemptionPolicy::Cooperative
-        );
+        assert_eq!(policy.preemption(), PreemptionPolicy::Cooperative);
 
-        assert_eq!(
-            policy.fairness(),
-            FairnessPolicy::BestEffort
-        );
+        assert_eq!(policy.fairness(), FairnessPolicy::BestEffort);
 
-        assert_eq!(
-            policy.starvation(),
-            StarvationPolicy::AgeReadyWork
-        );
+        assert_eq!(policy.starvation(), StarvationPolicy::AgeReadyWork);
     }
 
     #[test]
@@ -860,31 +794,20 @@ mod tests {
 
     #[test]
     fn supports_custom_algorithms() {
-        let algorithm = SchedulingAlgorithm::custom(
-            "future.scheduling.algorithm"
-        ).unwrap();
+        let algorithm = SchedulingAlgorithm::custom("future.scheduling.algorithm").unwrap();
 
         assert!(algorithm.is_custom());
 
-        assert_eq!(
-            algorithm.as_str(),
-            "future.scheduling.algorithm"
-        );
+        assert_eq!(algorithm.as_str(), "future.scheduling.algorithm");
     }
 
     #[test]
     fn rejects_invalid_custom_algorithm_identifiers() {
-        assert!(
-            SchedulingAlgorithm::custom("").is_err()
-        );
+        assert!(SchedulingAlgorithm::custom("").is_err());
 
-        assert!(
-            SchedulingAlgorithm::custom("algorithm").is_err()
-        );
+        assert!(SchedulingAlgorithm::custom("algorithm").is_err());
 
-        assert!(
-            SchedulingAlgorithm::custom("Future.Algorithm").is_err()
-        );
+        assert!(SchedulingAlgorithm::custom("Future.Algorithm").is_err());
     }
 
     #[test]
@@ -928,9 +851,7 @@ mod tests {
             ObjectiveDirection::Maximize,
         );
 
-        let policy = SchedulingPolicy::new()
-            .with_objective(first)
-            .unwrap();
+        let policy = SchedulingPolicy::new().with_objective(first).unwrap();
 
         assert!(policy.with_objective(second).is_err());
     }
@@ -965,14 +886,9 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_tie_breakers() {
-        assert!(
-            SchedulingPolicy::new()
-                .with_tie_breakers(vec![
-                    TieBreakRule::Priority,
-                    TieBreakRule::Priority,
-                ])
-                .is_err()
-        );
+        assert!(SchedulingPolicy::new()
+            .with_tie_breakers(vec![TieBreakRule::Priority, TieBreakRule::Priority,])
+            .is_err());
     }
 
     #[test]
@@ -991,8 +907,7 @@ mod tests {
             PreemptionPolicy::Cooperative,
             PreemptionPolicy::Required,
         ] {
-            let policy = SchedulingPolicy::new()
-                .with_preemption(preemption);
+            let policy = SchedulingPolicy::new().with_preemption(preemption);
 
             assert_eq!(policy.preemption(), preemption);
             assert!(policy.validate().is_ok());
@@ -1006,8 +921,7 @@ mod tests {
             FairnessPolicy::BestEffort,
             FairnessPolicy::Required,
         ] {
-            let policy = SchedulingPolicy::new()
-                .with_fairness(fairness);
+            let policy = SchedulingPolicy::new().with_fairness(fairness);
 
             assert_eq!(policy.fairness(), fairness);
             assert!(policy.validate().is_ok());
@@ -1021,8 +935,7 @@ mod tests {
             StarvationPolicy::AgeReadyWork,
             StarvationPolicy::RequireBoundedWait,
         ] {
-            let policy = SchedulingPolicy::new()
-                .with_starvation(starvation);
+            let policy = SchedulingPolicy::new().with_starvation(starvation);
 
             assert_eq!(policy.starvation(), starvation);
             assert!(policy.validate().is_ok());
@@ -1032,18 +945,16 @@ mod tests {
     #[test]
     fn supports_extensions() {
         let policy = SchedulingPolicy::new()
-            .with_extension(
-                key("future.scheduling.policy"),
-                value("enabled"),
-            )
+            .with_extension(key("future.scheduling.policy"), value("enabled"))
             .unwrap();
 
         assert_eq!(policy.extension_count(), 1);
 
         assert_eq!(
-            policy.extension(
-                &key("future.scheduling.policy")
-            ).unwrap().as_str(),
+            policy
+                .extension(&key("future.scheduling.policy"))
+                .unwrap()
+                .as_str(),
             "enabled"
         );
     }
@@ -1051,43 +962,30 @@ mod tests {
     #[test]
     fn rejects_duplicate_extensions() {
         let policy = SchedulingPolicy::new()
-            .with_extension(
-                key("future.scheduling.policy"),
-                value("enabled"),
-            )
+            .with_extension(key("future.scheduling.policy"), value("enabled"))
             .unwrap();
 
-        assert!(
-            policy.with_extension(
-                key("future.scheduling.policy"),
-                value("disabled"),
-            ).is_err()
-        );
+        assert!(policy
+            .with_extension(key("future.scheduling.policy"), value("disabled"),)
+            .is_err());
     }
 
     #[test]
     fn supports_explicit_extension_replacement() {
         let mut policy = SchedulingPolicy::new();
 
-        policy.replace_extension(
-            key("future.scheduling.policy"),
-            value("enabled"),
-        );
+        policy.replace_extension(key("future.scheduling.policy"), value("enabled"));
 
-        let previous = policy.replace_extension(
-            key("future.scheduling.policy"),
-            value("validated"),
-        );
+        let previous =
+            policy.replace_extension(key("future.scheduling.policy"), value("validated"));
+
+        assert_eq!(previous.unwrap().as_str(), "enabled");
 
         assert_eq!(
-            previous.unwrap().as_str(),
-            "enabled"
-        );
-
-        assert_eq!(
-            policy.extension(
-                &key("future.scheduling.policy")
-            ).unwrap().as_str(),
+            policy
+                .extension(&key("future.scheduling.policy"))
+                .unwrap()
+                .as_str(),
             "validated"
         );
     }
@@ -1096,16 +994,11 @@ mod tests {
     fn supports_extension_removal() {
         let mut policy = SchedulingPolicy::new();
 
-        policy.replace_extension(
-            key("future.scheduling.policy"),
-            value("enabled"),
-        );
+        policy.replace_extension(key("future.scheduling.policy"), value("enabled"));
 
-        assert!(
-            policy.remove_extension(
-                &key("future.scheduling.policy")
-            ).is_some()
-        );
+        assert!(policy
+            .remove_extension(&key("future.scheduling.policy"))
+            .is_some());
 
         assert_eq!(policy.extension_count(), 0);
     }
@@ -1139,20 +1032,16 @@ mod tests {
 
     #[test]
     fn policy_has_no_domain_specific_algorithm_requirement() {
-        let algorithm = SchedulingAlgorithm::custom(
-            "future.neuromorphic.scheduler"
-        ).unwrap();
+        let algorithm = SchedulingAlgorithm::custom("future.neuromorphic.scheduler").unwrap();
 
-        let policy = SchedulingPolicy::new()
-            .with_algorithm(algorithm);
+        let policy = SchedulingPolicy::new().with_algorithm(algorithm);
 
         assert!(policy.validate().is_ok());
     }
 
     #[test]
     fn policy_does_not_impose_machine_size_limits() {
-        let policy = SchedulingPolicy::new()
-            .with_algorithm(SchedulingAlgorithm::WorkConserving);
+        let policy = SchedulingPolicy::new().with_algorithm(SchedulingAlgorithm::WorkConserving);
 
         assert!(policy.validate().is_ok());
     }

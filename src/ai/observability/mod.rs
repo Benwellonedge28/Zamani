@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -224,30 +223,16 @@ pub mod tracing;
 ///
 /// These exports preserve the implementation and ownership of the
 /// canonical AI event subsystem.
-pub use events::{
-    AiEventDomain,
-    AiEventError,
-    AiEventResult,
-};
+pub use events::{AiEventDomain, AiEventError, AiEventResult};
 
 /// Public AI metrics interfaces.
 ///
 /// Metric collection and storage are delegated to the canonical
 /// distributed metrics infrastructure.
-pub use metrics::{
-    AiMetricName,
-    AiMetricUnit,
-    AiMetricsError,
-    AiMetricsResult,
-};
+pub use metrics::{AiMetricName, AiMetricUnit, AiMetricsError, AiMetricsResult};
 
 /// Public AI tracing interfaces.
 ///
 /// Trace identity, propagation, and provider behavior remain governed
 /// by the AI tracing contracts and distributed infrastructure.
-pub use tracing::{
-    AiTraceContext,
-    AiTraceError,
-    AiTraceId,
-    AiTraceResult,
-};
+pub use tracing::{AiTraceContext, AiTraceError, AiTraceId, AiTraceResult};

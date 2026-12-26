@@ -138,7 +138,6 @@ use std::sync::Arc;
 
 use crate::compiler::context::dependency_context::CompilationUnitId;
 
-
 // =============================================================================
 // API VERSION
 // =============================================================================
@@ -149,15 +148,12 @@ use crate::compiler::context::dependency_context::CompilationUnitId;
 /// grammar version, semantic-model version and ZUIR version.
 pub const PROGRAM_ANALYSIS_API_VERSION: u16 = 1;
 
-
 // =============================================================================
 // RESULT
 // =============================================================================
 
 /// Result type for program-analysis operations.
-pub type ProgramAnalysisResult<T> =
-    Result<T, ProgramAnalysisError>;
-
+pub type ProgramAnalysisResult<T> = Result<T, ProgramAnalysisError>;
 
 // =============================================================================
 // ERRORS
@@ -167,31 +163,20 @@ pub type ProgramAnalysisResult<T> =
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ProgramAnalysisError {
-
     /// An identifier is empty or malformed.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// An external reference is invalid.
-    InvalidReference {
-        field: &'static str,
-    },
+    InvalidReference { field: &'static str },
 
     /// An analysis observation is invalid.
-    InvalidObservation {
-        reason: String,
-    },
+    InvalidObservation { reason: String },
 
     /// A compilation unit was registered more than once.
-    DuplicateCompilationUnit {
-        id: CompilationUnitId,
-    },
+    DuplicateCompilationUnit { id: CompilationUnitId },
 
     /// An observation references an unknown compilation unit.
-    UnknownCompilationUnit {
-        id: CompilationUnitId,
-    },
+    UnknownCompilationUnit { id: CompilationUnitId },
 
     /// A domain observation already exists.
     DuplicateDomainObservation {
@@ -203,152 +188,87 @@ pub enum ProgramAnalysisError {
     DuplicateSemanticFact,
 
     /// An analysis identifier already exists.
-    DuplicateAnalysis {
-        analysis: AnalysisId,
-    },
+    DuplicateAnalysis { analysis: AnalysisId },
 
     /// An analysis identifier does not exist.
-    UnknownAnalysis {
-        analysis: AnalysisId,
-    },
+    UnknownAnalysis { analysis: AnalysisId },
 
     /// Analysis completeness contains inconsistent information.
-    InvalidCompleteness {
-        reason: String,
-    },
+    InvalidCompleteness { reason: String },
 
     /// A program-analysis invariant was violated.
-    InconsistentProgram {
-        reason: String,
-    },
+    InconsistentProgram { reason: String },
 
     /// The program-analysis revision cannot be incremented.
     RevisionOverflow,
 }
 
 impl fmt::Display for ProgramAnalysisError {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-
             Self::InvalidIdentifier { field } => {
-                write!(
-                    formatter,
-                    "invalid identifier: {field}"
-                )
+                write!(formatter, "invalid identifier: {field}")
             }
 
             Self::InvalidReference { field } => {
-                write!(
-                    formatter,
-                    "invalid external reference: {field}"
-                )
+                write!(formatter, "invalid external reference: {field}")
             }
 
             Self::InvalidObservation { reason } => {
-                write!(
-                    formatter,
-                    "invalid analysis observation: {reason}"
-                )
+                write!(formatter, "invalid analysis observation: {reason}")
             }
 
             Self::DuplicateCompilationUnit { id } => {
-                write!(
-                    formatter,
-                    "duplicate compilation unit: {id}"
-                )
+                write!(formatter, "duplicate compilation unit: {id}")
             }
 
             Self::UnknownCompilationUnit { id } => {
-                write!(
-                    formatter,
-                    "unknown compilation unit: {id}"
-                )
+                write!(formatter, "unknown compilation unit: {id}")
             }
 
-            Self::DuplicateDomainObservation {
-                domain,
-                entity,
-            } => {
+            Self::DuplicateDomainObservation { domain, entity } => {
                 write!(
                     formatter,
                     "duplicate domain observation: {domain}, {entity}"
                 )
             }
 
-            Self::DuplicateSemanticFact => {
-                formatter.write_str(
-                    "duplicate semantic fact"
-                )
-            }
+            Self::DuplicateSemanticFact => formatter.write_str("duplicate semantic fact"),
 
             Self::DuplicateAnalysis { analysis } => {
-                write!(
-                    formatter,
-                    "duplicate analysis: {analysis}"
-                )
+                write!(formatter, "duplicate analysis: {analysis}")
             }
 
             Self::UnknownAnalysis { analysis } => {
-                write!(
-                    formatter,
-                    "unknown analysis: {analysis}"
-                )
+                write!(formatter, "unknown analysis: {analysis}")
             }
 
             Self::InvalidCompleteness { reason } => {
-                write!(
-                    formatter,
-                    "invalid analysis completeness: {reason}"
-                )
+                write!(formatter, "invalid analysis completeness: {reason}")
             }
 
             Self::InconsistentProgram { reason } => {
-                write!(
-                    formatter,
-                    "inconsistent program analysis: {reason}"
-                )
+                write!(formatter, "inconsistent program analysis: {reason}")
             }
 
-            Self::RevisionOverflow => {
-                formatter.write_str(
-                    "program-analysis revision overflow"
-                )
-            }
+            Self::RevisionOverflow => formatter.write_str("program-analysis revision overflow"),
         }
     }
 }
 
 impl Error for ProgramAnalysisError {}
 
-
 // =============================================================================
 // IDENTIFIER VALIDATION
 // =============================================================================
 
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> ProgramAnalysisResult<()> {
-
-    if value.trim().is_empty()
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
-        return Err(
-            ProgramAnalysisError::InvalidIdentifier {
-                field,
-            }
-        );
+fn validate_identifier(value: &str, field: &'static str) -> ProgramAnalysisResult<()> {
+    if value.trim().is_empty() || value.trim() != value || value.chars().any(char::is_control) {
+        return Err(ProgramAnalysisError::InvalidIdentifier { field });
     }
 
     Ok(())
 }
-
 
 // =============================================================================
 // DOMAIN IDENTITY
@@ -372,30 +292,15 @@ fn validate_identifier(
 /// - future.provider.domain
 ///
 /// Introducing a new domain does not require changing this type.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DomainId(Arc<str>);
 
 impl DomainId {
-
     /// Create a computational-domain identifier.
-    pub fn new(
-        value: impl Into<Arc<str>>,
-    ) -> ProgramAnalysisResult<Self> {
-
+    pub fn new(value: impl Into<Arc<str>>) -> ProgramAnalysisResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "computational domain",
-        )?;
+        validate_identifier(&value, "computational domain")?;
 
         Ok(Self(value))
     }
@@ -408,16 +313,10 @@ impl DomainId {
 }
 
 impl fmt::Display for DomainId {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
-
 
 // =============================================================================
 // EXTERNAL ENTITY REFERENCE
@@ -431,42 +330,25 @@ impl fmt::Display for DomainId {
 ///
 /// This module does not establish whether the referenced entity
 /// actually exists.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EntityReference {
-
     authority: Arc<str>,
 
     identifier: Arc<str>,
 }
 
 impl EntityReference {
-
     /// Construct an external entity reference.
     pub fn new(
         authority: impl Into<Arc<str>>,
         identifier: impl Into<Arc<str>>,
     ) -> ProgramAnalysisResult<Self> {
-
         let authority = authority.into();
         let identifier = identifier.into();
 
-        validate_identifier(
-            &authority,
-            "reference authority",
-        )?;
+        validate_identifier(&authority, "reference authority")?;
 
-        validate_identifier(
-            &identifier,
-            "reference identifier",
-        )?;
+        validate_identifier(&identifier, "reference identifier")?;
 
         Ok(Self {
             authority,
@@ -486,35 +368,17 @@ impl EntityReference {
 
     /// Validate local reference structure.
     pub fn validate(&self) -> ProgramAnalysisResult<()> {
+        validate_identifier(&self.authority, "reference authority")?;
 
-        validate_identifier(
-            &self.authority,
-            "reference authority",
-        )?;
-
-        validate_identifier(
-            &self.identifier,
-            "reference identifier",
-        )
+        validate_identifier(&self.identifier, "reference identifier")
     }
 }
 
 impl fmt::Display for EntityReference {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
-        write!(
-            formatter,
-            "{}:{}",
-            self.authority,
-            self.identifier
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}:{}", self.authority, self.identifier)
     }
 }
-
 
 // =============================================================================
 // EVIDENCE ORIGIN
@@ -525,17 +389,8 @@ impl fmt::Display for EntityReference {
 /// This is a compiler-analysis evidence reference.
 ///
 /// It does not replace the canonical provenance model.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EvidenceOrigin {
-
     subsystem: Arc<str>,
 
     analysis: Arc<str>,
@@ -544,25 +399,17 @@ pub struct EvidenceOrigin {
 }
 
 impl EvidenceOrigin {
-
     pub fn new(
         subsystem: impl Into<Arc<str>>,
         analysis: impl Into<Arc<str>>,
         entity: Option<EntityReference>,
     ) -> ProgramAnalysisResult<Self> {
-
         let subsystem = subsystem.into();
         let analysis = analysis.into();
 
-        validate_identifier(
-            &subsystem,
-            "evidence subsystem",
-        )?;
+        validate_identifier(&subsystem, "evidence subsystem")?;
 
-        validate_identifier(
-            &analysis,
-            "evidence analysis",
-        )?;
+        validate_identifier(&analysis, "evidence analysis")?;
 
         if let Some(reference) = &entity {
             reference.validate()?;
@@ -591,16 +438,9 @@ impl EvidenceOrigin {
     }
 
     pub fn validate(&self) -> ProgramAnalysisResult<()> {
+        validate_identifier(&self.subsystem, "evidence subsystem")?;
 
-        validate_identifier(
-            &self.subsystem,
-            "evidence subsystem",
-        )?;
-
-        validate_identifier(
-            &self.analysis,
-            "evidence analysis",
-        )?;
+        validate_identifier(&self.analysis, "evidence analysis")?;
 
         if let Some(entity) = &self.entity {
             entity.validate()?;
@@ -609,7 +449,6 @@ impl EvidenceOrigin {
         Ok(())
     }
 }
-
 
 // =============================================================================
 // ANALYSIS IDENTITY
@@ -627,29 +466,14 @@ impl EvidenceOrigin {
 /// dependencies
 /// program.portability
 /// provider.custom_analysis
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AnalysisId(Arc<str>);
 
 impl AnalysisId {
-
-    pub fn new(
-        value: impl Into<Arc<str>>,
-    ) -> ProgramAnalysisResult<Self> {
-
+    pub fn new(value: impl Into<Arc<str>>) -> ProgramAnalysisResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "analysis identifier",
-        )?;
+        validate_identifier(&value, "analysis identifier")?;
 
         Ok(Self(value))
     }
@@ -661,31 +485,18 @@ impl AnalysisId {
 }
 
 impl fmt::Display for AnalysisId {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
-
 
 // =============================================================================
 // ANALYSIS STATUS
 // =============================================================================
 
 /// State of an individual analysis.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnalysisStatus {
-
     /// Analysis has not started.
     NotStarted,
 
@@ -705,7 +516,6 @@ pub enum AnalysisStatus {
     Failed,
 }
 
-
 // =============================================================================
 // ANALYSIS COMPLETENESS
 // =============================================================================
@@ -713,7 +523,6 @@ pub enum AnalysisStatus {
 /// Completeness information for an analysis.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnalysisCompleteness {
-
     status: AnalysisStatus,
 
     observations: usize,
@@ -724,7 +533,6 @@ pub struct AnalysisCompleteness {
 }
 
 impl AnalysisCompleteness {
-
     /// Construct an analysis-completeness record.
     ///
     /// Local structural validation is performed by `validate`.
@@ -734,7 +542,6 @@ impl AnalysisCompleteness {
         unresolved_items: usize,
         explanation: Option<String>,
     ) -> Self {
-
         Self {
             status,
             observations,
@@ -744,13 +551,7 @@ impl AnalysisCompleteness {
     }
 
     pub fn not_started() -> Self {
-
-        Self::new(
-            AnalysisStatus::NotStarted,
-            0,
-            0,
-            None,
-        )
+        Self::new(AnalysisStatus::NotStarted, 0, 0, None)
     }
 
     #[must_use]
@@ -777,9 +578,7 @@ impl AnalysisCompleteness {
     /// unresolved items.
     #[must_use]
     pub fn is_complete(&self) -> bool {
-
-        self.status == AnalysisStatus::Complete
-            && self.unresolved_items == 0
+        self.status == AnalysisStatus::Complete && self.unresolved_items == 0
     }
 
     /// Whether the analysis can certify successful completion.
@@ -789,45 +588,27 @@ impl AnalysisCompleteness {
     }
 
     pub fn validate(&self) -> ProgramAnalysisResult<()> {
-
-        if self.status == AnalysisStatus::Complete
-            && self.unresolved_items != 0
-        {
-            return Err(
-                ProgramAnalysisError::InvalidCompleteness {
-                    reason:
-                        "completed analysis has unresolved items".into(),
-                }
-            );
+        if self.status == AnalysisStatus::Complete && self.unresolved_items != 0 {
+            return Err(ProgramAnalysisError::InvalidCompleteness {
+                reason: "completed analysis has unresolved items".into(),
+            });
         }
 
-        if self.status == AnalysisStatus::NotStarted
-            && self.observations != 0
-        {
-            return Err(
-                ProgramAnalysisError::InvalidCompleteness {
-                    reason:
-                        "not-started analysis contains observations".into(),
-                }
-            );
+        if self.status == AnalysisStatus::NotStarted && self.observations != 0 {
+            return Err(ProgramAnalysisError::InvalidCompleteness {
+                reason: "not-started analysis contains observations".into(),
+            });
         }
 
-        if self.status == AnalysisStatus::NotStarted
-            && self.unresolved_items != 0
-        {
-            return Err(
-                ProgramAnalysisError::InvalidCompleteness {
-                    reason:
-                        "not-started analysis contains unresolved items"
-                            .into(),
-                }
-            );
+        if self.status == AnalysisStatus::NotStarted && self.unresolved_items != 0 {
+            return Err(ProgramAnalysisError::InvalidCompleteness {
+                reason: "not-started analysis contains unresolved items".into(),
+            });
         }
 
         Ok(())
     }
 }
-
 
 // =============================================================================
 // COMPILATION UNIT ANALYSIS
@@ -842,7 +623,6 @@ impl AnalysisCompleteness {
 /// This module only records observations about that identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompilationUnitAnalysis {
-
     id: CompilationUnitId,
 
     source: Option<EntityReference>,
@@ -855,11 +635,7 @@ pub struct CompilationUnitAnalysis {
 }
 
 impl CompilationUnitAnalysis {
-
-    pub fn new(
-        id: CompilationUnitId,
-    ) -> Self {
-
+    pub fn new(id: CompilationUnitId) -> Self {
         Self {
             id,
             source: None,
@@ -894,11 +670,7 @@ impl CompilationUnitAnalysis {
         &self.completeness
     }
 
-    pub fn set_source(
-        &mut self,
-        reference: EntityReference,
-    ) -> ProgramAnalysisResult<()> {
-
+    pub fn set_source(&mut self, reference: EntityReference) -> ProgramAnalysisResult<()> {
         reference.validate()?;
 
         self.source = Some(reference);
@@ -906,11 +678,7 @@ impl CompilationUnitAnalysis {
         Ok(())
     }
 
-    pub fn set_semantic_entity(
-        &mut self,
-        reference: EntityReference,
-    ) -> ProgramAnalysisResult<()> {
-
+    pub fn set_semantic_entity(&mut self, reference: EntityReference) -> ProgramAnalysisResult<()> {
         reference.validate()?;
 
         self.semantic_entity = Some(reference);
@@ -918,11 +686,7 @@ impl CompilationUnitAnalysis {
         Ok(())
     }
 
-    pub fn set_ir_entity(
-        &mut self,
-        reference: EntityReference,
-    ) -> ProgramAnalysisResult<()> {
-
+    pub fn set_ir_entity(&mut self, reference: EntityReference) -> ProgramAnalysisResult<()> {
         reference.validate()?;
 
         self.ir_entity = Some(reference);
@@ -934,7 +698,6 @@ impl CompilationUnitAnalysis {
         &mut self,
         completeness: AnalysisCompleteness,
     ) -> ProgramAnalysisResult<()> {
-
         completeness.validate()?;
 
         self.completeness = completeness;
@@ -943,7 +706,6 @@ impl CompilationUnitAnalysis {
     }
 
     pub fn validate(&self) -> ProgramAnalysisResult<()> {
-
         self.completeness.validate()?;
 
         if let Some(reference) = &self.source {
@@ -962,7 +724,6 @@ impl CompilationUnitAnalysis {
     }
 }
 
-
 // =============================================================================
 // DOMAIN OBSERVATION
 // =============================================================================
@@ -976,7 +737,6 @@ impl CompilationUnitAnalysis {
 /// The domain remains an extensible identifier.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DomainObservation {
-
     domain: DomainId,
 
     entity: EntityReference,
@@ -987,13 +747,11 @@ pub struct DomainObservation {
 }
 
 impl DomainObservation {
-
     pub fn new(
         domain: DomainId,
         entity: EntityReference,
         origin: EvidenceOrigin,
     ) -> ProgramAnalysisResult<Self> {
-
         entity.validate()?;
         origin.validate()?;
 
@@ -1005,11 +763,7 @@ impl DomainObservation {
         })
     }
 
-    pub fn for_compilation_unit(
-        mut self,
-        unit: CompilationUnitId,
-    ) -> Self {
-
+    pub fn for_compilation_unit(mut self, unit: CompilationUnitId) -> Self {
         self.compilation_unit = Some(unit);
 
         self
@@ -1031,15 +785,11 @@ impl DomainObservation {
     }
 
     #[must_use]
-    pub fn compilation_unit(
-        &self,
-    ) -> Option<&CompilationUnitId> {
-
+    pub fn compilation_unit(&self) -> Option<&CompilationUnitId> {
         self.compilation_unit.as_ref()
     }
 
     pub fn validate(&self) -> ProgramAnalysisResult<()> {
-
         self.entity.validate()?;
         self.origin.validate()?;
 
@@ -1047,21 +797,12 @@ impl DomainObservation {
     }
 }
 
-
 // =============================================================================
 // DOMAIN OBSERVATION INDEX
 // =============================================================================
 
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct DomainObservationKey {
-
     domain: DomainId,
 
     entity: EntityReference,
@@ -1072,24 +813,15 @@ struct DomainObservationKey {
 /// Deterministic index of domain participation observations.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DomainIndex {
-
-    observations: BTreeMap<
-        DomainObservationKey,
-        DomainObservation,
-    >,
+    observations: BTreeMap<DomainObservationKey, DomainObservation>,
 }
 
 impl DomainIndex {
-
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn insert(
-        &mut self,
-        observation: DomainObservation,
-    ) -> ProgramAnalysisResult<()> {
-
+    pub fn insert(&mut self, observation: DomainObservation) -> ProgramAnalysisResult<()> {
         observation.validate()?;
 
         let key = DomainObservationKey {
@@ -1099,28 +831,19 @@ impl DomainIndex {
         };
 
         if self.observations.contains_key(&key) {
-
-            return Err(
-                ProgramAnalysisError::DuplicateDomainObservation {
-                    domain: observation.domain,
-                    entity: observation.entity,
-                }
-            );
+            return Err(ProgramAnalysisError::DuplicateDomainObservation {
+                domain: observation.domain,
+                entity: observation.entity,
+            });
         }
 
-        self.observations.insert(
-            key,
-            observation,
-        );
+        self.observations.insert(key, observation);
 
         Ok(())
     }
 
     #[must_use]
-    pub fn observations(
-        &self,
-    ) -> impl Iterator<Item = &DomainObservation> {
-
+    pub fn observations(&self) -> impl Iterator<Item = &DomainObservation> {
         self.observations.values()
     }
 
@@ -1135,19 +858,12 @@ impl DomainIndex {
     }
 
     #[must_use]
-    pub fn contains_domain(
-        &self,
-        domain: &DomainId,
-    ) -> bool {
-
-        self.observations
-            .keys()
-            .any(|key| &key.domain == domain)
+    pub fn contains_domain(&self, domain: &DomainId) -> bool {
+        self.observations.keys().any(|key| &key.domain == domain)
     }
 
     #[must_use]
     pub fn domains(&self) -> BTreeSet<DomainId> {
-
         self.observations
             .keys()
             .map(|key| key.domain.clone())
@@ -1159,15 +875,11 @@ impl DomainIndex {
         &'a self,
         domain: &'a DomainId,
     ) -> impl Iterator<Item = &'a DomainObservation> {
-
         self.observations
             .values()
-            .filter(move |observation| {
-                observation.domain() == domain
-            })
+            .filter(move |observation| observation.domain() == domain)
     }
 }
-
 
 // =============================================================================
 // SEMANTIC REFERENCE KIND
@@ -1179,17 +891,8 @@ impl DomainIndex {
 ///
 /// Requirement, Capability, Constraint, Preference and Hint
 /// remain distinct categories.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SemanticReferenceKind {
-
     Type,
 
     Effect,
@@ -1215,7 +918,6 @@ pub enum SemanticReferenceKind {
     Other(String),
 }
 
-
 // =============================================================================
 // SEMANTIC FACT REFERENCE
 // =============================================================================
@@ -1223,7 +925,6 @@ pub enum SemanticReferenceKind {
 /// Reference to an externally owned semantic fact.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SemanticFactReference {
-
     kind: SemanticReferenceKind,
 
     entity: EntityReference,
@@ -1232,13 +933,11 @@ pub struct SemanticFactReference {
 }
 
 impl SemanticFactReference {
-
     pub fn new(
         kind: SemanticReferenceKind,
         entity: EntityReference,
         origin: EvidenceOrigin,
     ) -> ProgramAnalysisResult<Self> {
-
         entity.validate()?;
         origin.validate()?;
 
@@ -1265,14 +964,12 @@ impl SemanticFactReference {
     }
 
     pub fn validate(&self) -> ProgramAnalysisResult<()> {
-
         self.entity.validate()?;
         self.origin.validate()?;
 
         Ok(())
     }
 }
-
 
 // =============================================================================
 // SEMANTIC FACT IDENTITY
@@ -1282,23 +979,14 @@ impl SemanticFactReference {
 ///
 /// Unlike the previous implementation, evidence entity information
 /// is not discarded during indexing.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct SemanticFactKey {
-
     kind: SemanticReferenceKind,
 
     entity: EntityReference,
 
     origin: EvidenceOrigin,
 }
-
 
 // =============================================================================
 // ANALYSIS RECORD
@@ -1307,7 +995,6 @@ struct SemanticFactKey {
 /// One named program-level analysis result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnalysisRecord {
-
     id: AnalysisId,
 
     completeness: AnalysisCompleteness,
@@ -1316,13 +1003,11 @@ pub struct AnalysisRecord {
 }
 
 impl AnalysisRecord {
-
     pub fn new(
         id: AnalysisId,
         completeness: AnalysisCompleteness,
         origin: Option<EvidenceOrigin>,
     ) -> ProgramAnalysisResult<Self> {
-
         completeness.validate()?;
 
         if let Some(origin) = &origin {
@@ -1352,7 +1037,6 @@ impl AnalysisRecord {
     }
 }
 
-
 // =============================================================================
 // DEPENDENCY ANALYSIS SUMMARY
 // =============================================================================
@@ -1371,7 +1055,6 @@ impl AnalysisRecord {
 /// It never stores or reconstructs the dependency graph.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DependencyAnalysisSummary {
-
     compilation_units: usize,
 
     ordering_relationships: usize,
@@ -1382,14 +1065,12 @@ pub struct DependencyAnalysisSummary {
 }
 
 impl DependencyAnalysisSummary {
-
     pub fn new(
         compilation_units: usize,
         ordering_relationships: usize,
         non_ordering_relationships: usize,
         completeness: AnalysisCompleteness,
     ) -> ProgramAnalysisResult<Self> {
-
         completeness.validate()?;
 
         Ok(Self {
@@ -1421,13 +1102,11 @@ impl DependencyAnalysisSummary {
     }
 
     pub fn validate(&self) -> ProgramAnalysisResult<()> {
-
         self.completeness.validate()?;
 
         Ok(())
     }
 }
-
 
 // =============================================================================
 // PROGRAM ANALYSIS
@@ -1448,20 +1127,13 @@ impl DependencyAnalysisSummary {
 /// authoritative repository subsystems.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProgramAnalysis {
-
-    units: BTreeMap<
-        CompilationUnitId,
-        CompilationUnitAnalysis,
-    >,
+    units: BTreeMap<CompilationUnitId, CompilationUnitAnalysis>,
 
     domains: DomainIndex,
 
     semantic_facts: BTreeSet<SemanticFactKey>,
 
-    analyses: BTreeMap<
-        AnalysisId,
-        AnalysisRecord,
-    >,
+    analyses: BTreeMap<AnalysisId, AnalysisRecord>,
 
     dependency_summary: Option<DependencyAnalysisSummary>,
 
@@ -1469,7 +1141,6 @@ pub struct ProgramAnalysis {
 }
 
 impl ProgramAnalysis {
-
     /// Create an empty program-analysis index.
     pub fn new() -> Self {
         Self::default()
@@ -1485,12 +1156,10 @@ impl ProgramAnalysis {
     }
 
     fn advance_revision(&mut self) -> ProgramAnalysisResult<()> {
-
-        self.revision = self.revision
+        self.revision = self
+            .revision
             .checked_add(1)
-            .ok_or(
-                ProgramAnalysisError::RevisionOverflow
-            )?;
+            .ok_or(ProgramAnalysisError::RevisionOverflow)?;
 
         Ok(())
     }
@@ -1499,22 +1168,13 @@ impl ProgramAnalysis {
     // COMPILATION UNITS
     // =========================================================================
 
-    pub fn add_unit(
-        &mut self,
-        unit: CompilationUnitAnalysis,
-    ) -> ProgramAnalysisResult<()> {
-
+    pub fn add_unit(&mut self, unit: CompilationUnitAnalysis) -> ProgramAnalysisResult<()> {
         unit.validate()?;
 
         let id = unit.id.clone();
 
         if self.units.contains_key(&id) {
-
-            return Err(
-                ProgramAnalysisError::DuplicateCompilationUnit {
-                    id,
-                }
-            );
+            return Err(ProgramAnalysisError::DuplicateCompilationUnit { id });
         }
 
         self.advance_revision()?;
@@ -1525,22 +1185,12 @@ impl ProgramAnalysis {
     }
 
     #[must_use]
-    pub fn unit(
-        &self,
-        id: &CompilationUnitId,
-    ) -> Option<&CompilationUnitAnalysis> {
-
+    pub fn unit(&self, id: &CompilationUnitId) -> Option<&CompilationUnitAnalysis> {
         self.units.get(id)
     }
 
     #[must_use]
-    pub fn units(
-        &self,
-    ) -> &BTreeMap<
-        CompilationUnitId,
-        CompilationUnitAnalysis,
-    > {
-
+    pub fn units(&self) -> &BTreeMap<CompilationUnitId, CompilationUnitAnalysis> {
         &self.units
     }
 
@@ -1556,40 +1206,27 @@ impl ProgramAnalysis {
     pub fn update_unit(
         &mut self,
         id: &CompilationUnitId,
-        update: impl FnOnce(
-            &mut CompilationUnitAnalysis
-        ) -> ProgramAnalysisResult<()>,
+        update: impl FnOnce(&mut CompilationUnitAnalysis) -> ProgramAnalysisResult<()>,
     ) -> ProgramAnalysisResult<()> {
-
-        let mut candidate = self.units
+        let mut candidate = self
+            .units
             .get(id)
             .cloned()
-            .ok_or_else(|| {
-                ProgramAnalysisError::UnknownCompilationUnit {
-                    id: id.clone(),
-                }
-            })?;
+            .ok_or_else(|| ProgramAnalysisError::UnknownCompilationUnit { id: id.clone() })?;
 
         update(&mut candidate)?;
 
         candidate.validate()?;
 
         if &candidate.id != id {
-
-            return Err(
-                ProgramAnalysisError::InconsistentProgram {
-                    reason:
-                        "unit update changed canonical identity".into(),
-                }
-            );
+            return Err(ProgramAnalysisError::InconsistentProgram {
+                reason: "unit update changed canonical identity".into(),
+            });
         }
 
         self.advance_revision()?;
 
-        self.units.insert(
-            id.clone(),
-            candidate,
-        );
+        self.units.insert(id.clone(), candidate);
 
         Ok(())
     }
@@ -1607,16 +1244,9 @@ impl ProgramAnalysis {
         &mut self,
         observation: DomainObservation,
     ) -> ProgramAnalysisResult<()> {
-
         if let Some(unit) = observation.compilation_unit() {
-
             if !self.units.contains_key(unit) {
-
-                return Err(
-                    ProgramAnalysisError::UnknownCompilationUnit {
-                        id: unit.clone(),
-                    }
-                );
+                return Err(ProgramAnalysisError::UnknownCompilationUnit { id: unit.clone() });
             }
         }
 
@@ -1630,13 +1260,10 @@ impl ProgramAnalysis {
         };
 
         if self.domains.observations.contains_key(&key) {
-
-            return Err(
-                ProgramAnalysisError::DuplicateDomainObservation {
-                    domain: observation.domain,
-                    entity: observation.entity,
-                }
-            );
+            return Err(ProgramAnalysisError::DuplicateDomainObservation {
+                domain: observation.domain,
+                entity: observation.entity,
+            });
         }
 
         self.advance_revision()?;
@@ -1654,7 +1281,6 @@ impl ProgramAnalysis {
         &mut self,
         fact: SemanticFactReference,
     ) -> ProgramAnalysisResult<bool> {
-
         fact.validate()?;
 
         let key = SemanticFactKey {
@@ -1683,28 +1309,16 @@ impl ProgramAnalysis {
     // ANALYSIS RECORDS
     // =========================================================================
 
-    pub fn register_analysis(
-        &mut self,
-        record: AnalysisRecord,
-    ) -> ProgramAnalysisResult<()> {
-
+    pub fn register_analysis(&mut self, record: AnalysisRecord) -> ProgramAnalysisResult<()> {
         let id = record.id.clone();
 
         if self.analyses.contains_key(&id) {
-
-            return Err(
-                ProgramAnalysisError::DuplicateAnalysis {
-                    analysis: id,
-                }
-            );
+            return Err(ProgramAnalysisError::DuplicateAnalysis { analysis: id });
         }
 
         self.advance_revision()?;
 
-        self.analyses.insert(
-            id,
-            record,
-        );
+        self.analyses.insert(id, record);
 
         Ok(())
     }
@@ -1714,16 +1328,14 @@ impl ProgramAnalysis {
         id: &AnalysisId,
         completeness: AnalysisCompleteness,
     ) -> ProgramAnalysisResult<()> {
-
         completeness.validate()?;
 
-        let record = self.analyses
-            .get(id)
-            .ok_or_else(|| {
-                ProgramAnalysisError::UnknownAnalysis {
+        let record =
+            self.analyses
+                .get(id)
+                .ok_or_else(|| ProgramAnalysisError::UnknownAnalysis {
                     analysis: id.clone(),
-                }
-            })?;
+                })?;
 
         let updated = AnalysisRecord {
             id: record.id.clone(),
@@ -1733,28 +1345,18 @@ impl ProgramAnalysis {
 
         self.advance_revision()?;
 
-        self.analyses.insert(
-            id.clone(),
-            updated,
-        );
+        self.analyses.insert(id.clone(), updated);
 
         Ok(())
     }
 
     #[must_use]
-    pub fn analysis(
-        &self,
-        id: &AnalysisId,
-    ) -> Option<&AnalysisRecord> {
-
+    pub fn analysis(&self, id: &AnalysisId) -> Option<&AnalysisRecord> {
         self.analyses.get(id)
     }
 
     #[must_use]
-    pub fn analyses(
-        &self,
-    ) -> &BTreeMap<AnalysisId, AnalysisRecord> {
-
+    pub fn analyses(&self) -> &BTreeMap<AnalysisId, AnalysisRecord> {
         &self.analyses
     }
 
@@ -1766,7 +1368,6 @@ impl ProgramAnalysis {
         &mut self,
         summary: DependencyAnalysisSummary,
     ) -> ProgramAnalysisResult<()> {
-
         summary.validate()?;
 
         self.advance_revision()?;
@@ -1777,10 +1378,7 @@ impl ProgramAnalysis {
     }
 
     #[must_use]
-    pub fn dependency_summary(
-        &self,
-    ) -> Option<&DependencyAnalysisSummary> {
-
+    pub fn dependency_summary(&self) -> Option<&DependencyAnalysisSummary> {
         self.dependency_summary.as_ref()
     }
 
@@ -1795,26 +1393,19 @@ impl ProgramAnalysis {
     /// Missing analysis is never interpreted as successful analysis.
     #[must_use]
     pub fn all_analyses_complete(&self) -> bool {
-
         !self.analyses.is_empty()
-
-            && self.analyses
+            && self
+                .analyses
                 .values()
-                .all(|record| {
-                    record.completeness.is_complete()
-                })
-
-            && self.units
+                .all(|record| record.completeness.is_complete())
+            && self
+                .units
                 .values()
-                .all(|unit| {
-                    unit.completeness.is_complete()
-                })
-
-            && self.dependency_summary
+                .all(|unit| unit.completeness.is_complete())
+            && self
+                .dependency_summary
                 .as_ref()
-                .map(|summary| {
-                    summary.completeness.is_complete()
-                })
+                .map(|summary| summary.completeness.is_complete())
                 .unwrap_or(true)
     }
 
@@ -1833,21 +1424,15 @@ impl ProgramAnalysis {
     /// - Effect verification.
     /// - Capability feasibility assessment.
     pub fn validate(&self) -> ProgramAnalysisResult<()> {
-
         // ---------------------------------------------------------------------
         // Compilation units
         // ---------------------------------------------------------------------
 
         for (id, unit) in &self.units {
-
             if id != unit.id() {
-
-                return Err(
-                    ProgramAnalysisError::InconsistentProgram {
-                        reason:
-                            "unit index does not match unit identity".into(),
-                    }
-                );
+                return Err(ProgramAnalysisError::InconsistentProgram {
+                    reason: "unit index does not match unit identity".into(),
+                });
             }
 
             unit.validate()?;
@@ -1858,18 +1443,11 @@ impl ProgramAnalysis {
         // ---------------------------------------------------------------------
 
         for observation in self.domains.observations() {
-
             observation.validate()?;
 
             if let Some(unit) = observation.compilation_unit() {
-
                 if !self.units.contains_key(unit) {
-
-                    return Err(
-                        ProgramAnalysisError::UnknownCompilationUnit {
-                            id: unit.clone(),
-                        }
-                    );
+                    return Err(ProgramAnalysisError::UnknownCompilationUnit { id: unit.clone() });
                 }
             }
         }
@@ -1879,7 +1457,6 @@ impl ProgramAnalysis {
         // ---------------------------------------------------------------------
 
         for fact in &self.semantic_facts {
-
             fact.entity.validate()?;
             fact.origin.validate()?;
         }
@@ -1889,16 +1466,10 @@ impl ProgramAnalysis {
         // ---------------------------------------------------------------------
 
         for (id, record) in &self.analyses {
-
             if id != record.id() {
-
-                return Err(
-                    ProgramAnalysisError::InconsistentProgram {
-                        reason:
-                            "analysis index does not match record identity"
-                                .into(),
-                    }
-                );
+                return Err(ProgramAnalysisError::InconsistentProgram {
+                    reason: "analysis index does not match record identity".into(),
+                });
             }
 
             record.completeness.validate()?;
@@ -1925,9 +1496,7 @@ impl ProgramAnalysis {
 
     #[must_use]
     pub fn statistics(&self) -> ProgramAnalysisStatistics {
-
         ProgramAnalysisStatistics {
-
             compilation_units: self.units.len(),
 
             domain_observations: self.domains.len(),
@@ -1936,14 +1505,12 @@ impl ProgramAnalysis {
 
             registered_analyses: self.analyses.len(),
 
-            dependency_summary_present:
-                self.dependency_summary.is_some(),
+            dependency_summary_present: self.dependency_summary.is_some(),
 
             revision: self.revision,
         }
     }
 }
-
 
 // =============================================================================
 // STATISTICS
@@ -1954,7 +1521,6 @@ impl ProgramAnalysis {
 /// These are measurements, not capacity limits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProgramAnalysisStatistics {
-
     pub compilation_units: usize,
 
     pub domain_observations: usize,
@@ -1968,7 +1534,6 @@ pub struct ProgramAnalysisStatistics {
     pub revision: u64,
 }
 
-
 // =============================================================================
 // TESTS
 // =============================================================================
@@ -1978,40 +1543,20 @@ mod tests {
 
     use super::*;
 
-    fn unit_id(
-        value: &str,
-    ) -> CompilationUnitId {
-
+    fn unit_id(value: &str) -> CompilationUnitId {
         CompilationUnitId::new(value).unwrap()
     }
 
-    fn unit(
-        value: &str,
-    ) -> CompilationUnitAnalysis {
-
-        CompilationUnitAnalysis::new(
-            unit_id(value)
-        )
+    fn unit(value: &str) -> CompilationUnitAnalysis {
+        CompilationUnitAnalysis::new(unit_id(value))
     }
 
     fn origin() -> EvidenceOrigin {
-
-        EvidenceOrigin::new(
-            "frontend.semantic",
-            "program.analysis",
-            None,
-        )
-        .unwrap()
+        EvidenceOrigin::new("frontend.semantic", "program.analysis", None).unwrap()
     }
 
     fn complete() -> AnalysisCompleteness {
-
-        AnalysisCompleteness::new(
-            AnalysisStatus::Complete,
-            1,
-            0,
-            None,
-        )
+        AnalysisCompleteness::new(AnalysisStatus::Complete, 1, 0, None)
     }
 
     // -------------------------------------------------------------------------
@@ -2020,61 +1565,30 @@ mod tests {
 
     #[test]
     fn accepts_valid_domain_identifier() {
+        let domain = DomainId::new("future.photonic.computing").unwrap();
 
-        let domain = DomainId::new(
-            "future.photonic.computing"
-        )
-        .unwrap();
-
-        assert_eq!(
-            domain.as_str(),
-            "future.photonic.computing"
-        );
+        assert_eq!(domain.as_str(), "future.photonic.computing");
     }
 
     #[test]
     fn rejects_empty_domain_identifier() {
+        assert!(DomainId::new("").is_err());
 
-        assert!(
-            DomainId::new("").is_err()
-        );
-
-        assert!(
-            DomainId::new(" ").is_err()
-        );
+        assert!(DomainId::new(" ").is_err());
     }
 
     #[test]
     fn rejects_control_characters() {
-
-        assert!(
-            DomainId::new("quantum\ninvalid").is_err()
-        );
+        assert!(DomainId::new("quantum\ninvalid").is_err());
     }
 
     #[test]
     fn validates_external_references() {
+        assert!(EntityReference::new("", "entity").is_err());
 
-        assert!(
-            EntityReference::new(
-                "",
-                "entity"
-            ).is_err()
-        );
+        assert!(EntityReference::new("semantic", "").is_err());
 
-        assert!(
-            EntityReference::new(
-                "semantic",
-                ""
-            ).is_err()
-        );
-
-        assert!(
-            EntityReference::new(
-                "semantic",
-                "entity.1"
-            ).is_ok()
-        );
+        assert!(EntityReference::new("semantic", "entity.1").is_ok());
     }
 
     // -------------------------------------------------------------------------
@@ -2083,7 +1597,6 @@ mod tests {
 
     #[test]
     fn incomplete_analysis_is_not_success() {
-
         let completeness = AnalysisCompleteness::new(
             AnalysisStatus::Incomplete,
             10,
@@ -2091,39 +1604,21 @@ mod tests {
             Some("Unresolved observations".into()),
         );
 
-        assert!(
-            !completeness.is_complete()
-        );
+        assert!(!completeness.is_complete());
     }
 
     #[test]
     fn completed_analysis_rejects_unresolved_items() {
+        let completeness = AnalysisCompleteness::new(AnalysisStatus::Complete, 10, 1, None);
 
-        let completeness = AnalysisCompleteness::new(
-            AnalysisStatus::Complete,
-            10,
-            1,
-            None,
-        );
-
-        assert!(
-            completeness.validate().is_err()
-        );
+        assert!(completeness.validate().is_err());
     }
 
     #[test]
     fn not_started_analysis_rejects_observations() {
+        let completeness = AnalysisCompleteness::new(AnalysisStatus::NotStarted, 1, 0, None);
 
-        let completeness = AnalysisCompleteness::new(
-            AnalysisStatus::NotStarted,
-            1,
-            0,
-            None,
-        );
-
-        assert!(
-            completeness.validate().is_err()
-        );
+        assert!(completeness.validate().is_err());
     }
 
     // -------------------------------------------------------------------------
@@ -2132,99 +1627,60 @@ mod tests {
 
     #[test]
     fn registers_compilation_unit() {
-
         let mut analysis = ProgramAnalysis::new();
 
-        analysis.add_unit(
-            unit("module.application")
-        ).unwrap();
+        analysis.add_unit(unit("module.application")).unwrap();
 
-        assert_eq!(
-            analysis.unit_count(),
-            1
-        );
+        assert_eq!(analysis.unit_count(), 1);
     }
 
     #[test]
     fn rejects_duplicate_compilation_unit() {
-
         let mut analysis = ProgramAnalysis::new();
 
-        analysis.add_unit(
-            unit("module.application")
-        ).unwrap();
+        analysis.add_unit(unit("module.application")).unwrap();
 
-        assert!(
-            analysis.add_unit(
-                unit("module.application")
-            ).is_err()
-        );
+        assert!(analysis.add_unit(unit("module.application")).is_err());
     }
 
     #[test]
     fn updates_unit_transactionally() {
-
         let mut analysis = ProgramAnalysis::new();
 
         let id = unit_id("module.application");
 
-        analysis.add_unit(
-            unit("module.application")
-        ).unwrap();
+        analysis.add_unit(unit("module.application")).unwrap();
 
-        let result = analysis.update_unit(
-            &id,
-            |unit| {
+        let result = analysis.update_unit(&id, |unit| {
+            unit.set_completeness(complete())?;
 
-                unit.set_completeness(
-                    complete()
-                )?;
-
-                Ok(())
-            }
-        );
+            Ok(())
+        });
 
         assert!(result.is_ok());
 
-        assert!(
-            analysis.unit(&id)
-                .unwrap()
-                .completeness()
-                .is_complete()
-        );
+        assert!(analysis.unit(&id).unwrap().completeness().is_complete());
     }
 
     #[test]
     fn failed_unit_update_preserves_original() {
-
         let mut analysis = ProgramAnalysis::new();
 
         let id = unit_id("module.application");
 
-        analysis.add_unit(
-            unit("module.application")
-        ).unwrap();
+        analysis.add_unit(unit("module.application")).unwrap();
 
         let before = analysis.revision();
 
-        let result = analysis.update_unit(
-            &id,
-            |_unit| {
-
-                Err(
-                    ProgramAnalysisError::InvalidObservation {
-                        reason: "intentional test failure".into(),
-                    }
-                )
-            }
-        );
+        let result = analysis.update_unit(&id, |_unit| {
+            Err(ProgramAnalysisError::InvalidObservation {
+                reason: "intentional test failure".into(),
+            })
+        });
 
         assert!(result.is_err());
 
-        assert_eq!(
-            analysis.revision(),
-            before
-        );
+        assert_eq!(analysis.revision(), before);
     }
 
     // -------------------------------------------------------------------------
@@ -2233,99 +1689,58 @@ mod tests {
 
     #[test]
     fn supports_extensible_domains() {
-
         let mut analysis = ProgramAnalysis::new();
 
-        analysis.add_unit(
-            unit("module.application")
-        ).unwrap();
+        analysis.add_unit(unit("module.application")).unwrap();
 
-        let entity = EntityReference::new(
-            "frontend.semantic",
-            "operation.1",
-        )
-        .unwrap();
+        let entity = EntityReference::new("frontend.semantic", "operation.1").unwrap();
 
         let observation = DomainObservation::new(
-            DomainId::new(
-                "future.photonic.computing"
-            ).unwrap(),
-
+            DomainId::new("future.photonic.computing").unwrap(),
             entity,
-
             origin(),
         )
         .unwrap()
-        .for_compilation_unit(
-            unit_id("module.application")
-        );
+        .for_compilation_unit(unit_id("module.application"));
 
-        analysis.add_domain_observation(
-            observation
-        ).unwrap();
+        analysis.add_domain_observation(observation).unwrap();
 
-        assert!(
-            analysis.domains().contains_domain(
-                &DomainId::new(
-                    "future.photonic.computing"
-                ).unwrap()
-            )
-        );
+        assert!(analysis
+            .domains()
+            .contains_domain(&DomainId::new("future.photonic.computing").unwrap()));
     }
 
     #[test]
     fn rejects_domain_observation_for_unknown_unit() {
-
         let mut analysis = ProgramAnalysis::new();
 
         let observation = DomainObservation::new(
             DomainId::new("classical").unwrap(),
-
-            EntityReference::new(
-                "semantic",
-                "operation.1",
-            ).unwrap(),
-
+            EntityReference::new("semantic", "operation.1").unwrap(),
             origin(),
         )
         .unwrap()
-        .for_compilation_unit(
-            unit_id("missing")
-        );
+        .for_compilation_unit(unit_id("missing"));
 
-        assert!(
-            analysis.add_domain_observation(
-                observation
-            ).is_err()
-        );
+        assert!(analysis.add_domain_observation(observation).is_err());
     }
 
     #[test]
     fn rejects_duplicate_domain_observations() {
-
         let mut analysis = ProgramAnalysis::new();
 
         let observation = DomainObservation::new(
             DomainId::new("classical").unwrap(),
-
-            EntityReference::new(
-                "semantic",
-                "operation.1",
-            ).unwrap(),
-
+            EntityReference::new("semantic", "operation.1").unwrap(),
             origin(),
         )
         .unwrap();
 
-        analysis.add_domain_observation(
-            observation.clone()
-        ).unwrap();
+        analysis
+            .add_domain_observation(observation.clone())
+            .unwrap();
 
-        assert!(
-            analysis.add_domain_observation(
-                observation
-            ).is_err()
-        );
+        assert!(analysis.add_domain_observation(observation).is_err());
     }
 
     // -------------------------------------------------------------------------
@@ -2334,61 +1749,31 @@ mod tests {
 
     #[test]
     fn stores_semantic_fact() {
+        let reference = EntityReference::new("frontend.semantic", "capability.quantum").unwrap();
 
-        let reference = EntityReference::new(
-            "frontend.semantic",
-            "capability.quantum",
-        )
-        .unwrap();
-
-        let fact = SemanticFactReference::new(
-            SemanticReferenceKind::Capability,
-            reference,
-            origin(),
-        )
-        .unwrap();
+        let fact =
+            SemanticFactReference::new(SemanticReferenceKind::Capability, reference, origin())
+                .unwrap();
 
         let mut analysis = ProgramAnalysis::new();
 
-        assert!(
-            analysis.add_semantic_fact(fact).unwrap()
-        );
+        assert!(analysis.add_semantic_fact(fact).unwrap());
 
-        assert_eq!(
-            analysis.semantic_fact_count(),
-            1
-        );
+        assert_eq!(analysis.semantic_fact_count(), 1);
     }
 
     #[test]
     fn identifies_duplicate_semantic_fact() {
+        let reference = EntityReference::new("frontend.semantic", "type.integer").unwrap();
 
-        let reference = EntityReference::new(
-            "frontend.semantic",
-            "type.integer",
-        )
-        .unwrap();
-
-        let fact = SemanticFactReference::new(
-            SemanticReferenceKind::Type,
-            reference,
-            origin(),
-        )
-        .unwrap();
+        let fact =
+            SemanticFactReference::new(SemanticReferenceKind::Type, reference, origin()).unwrap();
 
         let mut analysis = ProgramAnalysis::new();
 
-        assert!(
-            analysis.add_semantic_fact(
-                fact.clone()
-            ).unwrap()
-        );
+        assert!(analysis.add_semantic_fact(fact.clone()).unwrap());
 
-        assert!(
-            !analysis.add_semantic_fact(
-                fact
-            ).unwrap()
-        );
+        assert!(!analysis.add_semantic_fact(fact).unwrap());
     }
 
     // -------------------------------------------------------------------------
@@ -2397,91 +1782,61 @@ mod tests {
 
     #[test]
     fn registers_analysis_record() {
-
         let mut analysis = ProgramAnalysis::new();
 
         let record = AnalysisRecord::new(
             AnalysisId::new("structural").unwrap(),
             complete(),
             Some(origin()),
-        ).unwrap();
+        )
+        .unwrap();
 
-        analysis.register_analysis(
-            record
-        ).unwrap();
+        analysis.register_analysis(record).unwrap();
 
-        assert_eq!(
-            analysis.analyses().len(),
-            1
-        );
+        assert_eq!(analysis.analyses().len(), 1);
     }
 
     #[test]
     fn rejects_duplicate_analysis_record() {
-
         let mut analysis = ProgramAnalysis::new();
 
-        let record = AnalysisRecord::new(
-            AnalysisId::new("structural").unwrap(),
-            complete(),
-            None,
-        ).unwrap();
+        let record =
+            AnalysisRecord::new(AnalysisId::new("structural").unwrap(), complete(), None).unwrap();
 
-        analysis.register_analysis(
-            record.clone()
-        ).unwrap();
+        analysis.register_analysis(record.clone()).unwrap();
 
-        assert!(
-            analysis.register_analysis(
-                record
-            ).is_err()
-        );
+        assert!(analysis.register_analysis(record).is_err());
     }
 
     #[test]
     fn incomplete_program_is_not_complete() {
-
         let mut analysis = ProgramAnalysis::new();
 
-        analysis.add_unit(
-            unit("main")
-        ).unwrap();
+        analysis.add_unit(unit("main")).unwrap();
 
-        assert!(
-            !analysis.all_analyses_complete()
-        );
+        assert!(!analysis.all_analyses_complete());
     }
 
     #[test]
     fn completed_program_is_complete() {
-
         let mut analysis = ProgramAnalysis::new();
 
         let mut compilation_unit = unit("main");
 
-        compilation_unit.set_completeness(
-            complete()
-        ).unwrap();
+        compilation_unit.set_completeness(complete()).unwrap();
 
-        analysis.add_unit(
-            compilation_unit
-        ).unwrap();
+        analysis.add_unit(compilation_unit).unwrap();
 
-        analysis.register_analysis(
-            AnalysisRecord::new(
-                AnalysisId::new("structural").unwrap(),
-                complete(),
-                None,
-            ).unwrap()
-        ).unwrap();
+        analysis
+            .register_analysis(
+                AnalysisRecord::new(AnalysisId::new("structural").unwrap(), complete(), None)
+                    .unwrap(),
+            )
+            .unwrap();
 
-        assert!(
-            analysis.validate().is_ok()
-        );
+        assert!(analysis.validate().is_ok());
 
-        assert!(
-            analysis.all_analyses_complete()
-        );
+        assert!(analysis.all_analyses_complete());
     }
 
     // -------------------------------------------------------------------------
@@ -2490,23 +1845,13 @@ mod tests {
 
     #[test]
     fn records_dependency_analysis_summary() {
-
         let mut analysis = ProgramAnalysis::new();
 
-        let summary = DependencyAnalysisSummary::new(
-            10,
-            8,
-            4,
-            complete(),
-        ).unwrap();
+        let summary = DependencyAnalysisSummary::new(10, 8, 4, complete()).unwrap();
 
-        analysis.set_dependency_summary(
-            summary
-        ).unwrap();
+        analysis.set_dependency_summary(summary).unwrap();
 
-        assert!(
-            analysis.dependency_summary().is_some()
-        );
+        assert!(analysis.dependency_summary().is_some());
     }
 
     // -------------------------------------------------------------------------
@@ -2515,18 +1860,13 @@ mod tests {
 
     #[test]
     fn revision_advances_when_state_changes() {
-
         let mut analysis = ProgramAnalysis::new();
 
         let initial = analysis.revision();
 
-        analysis.add_unit(
-            unit("main")
-        ).unwrap();
+        analysis.add_unit(unit("main")).unwrap();
 
-        assert!(
-            analysis.revision() > initial
-        );
+        assert!(analysis.revision() > initial);
     }
 
     // -------------------------------------------------------------------------
@@ -2535,29 +1875,17 @@ mod tests {
 
     #[test]
     fn reports_program_analysis_statistics() {
-
         let mut analysis = ProgramAnalysis::new();
 
-        analysis.add_unit(
-            unit("main")
-        ).unwrap();
+        analysis.add_unit(unit("main")).unwrap();
 
         let statistics = analysis.statistics();
 
-        assert_eq!(
-            statistics.compilation_units,
-            1
-        );
+        assert_eq!(statistics.compilation_units, 1);
 
-        assert_eq!(
-            statistics.domain_observations,
-            0
-        );
+        assert_eq!(statistics.domain_observations, 0);
 
-        assert_eq!(
-            statistics.semantic_references,
-            0
-        );
+        assert_eq!(statistics.semantic_references, 0);
     }
 
     // -------------------------------------------------------------------------
@@ -2566,15 +1894,10 @@ mod tests {
 
     #[test]
     fn validates_empty_program_analysis() {
-
         let analysis = ProgramAnalysis::new();
 
-        assert!(
-            analysis.validate().is_ok()
-        );
+        assert!(analysis.validate().is_ok());
 
-        assert!(
-            !analysis.all_analyses_complete()
-        );
+        assert!(!analysis.all_analyses_complete());
     }
 }

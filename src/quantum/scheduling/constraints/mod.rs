@@ -561,14 +561,8 @@ pub mod custom;
 // The generic constraint contract is the primary stable API.
 
 pub use constraint::{
-    Constraint,
-    ConstraintContext,
-    ConstraintEvaluation,
-    ConstraintId,
-    ConstraintKind,
-    ConstraintResult,
-    ConstraintSeverity,
-    ConstraintViolation,
+    Constraint, ConstraintContext, ConstraintEvaluation, ConstraintId, ConstraintKind,
+    ConstraintResult, ConstraintSeverity, ConstraintViolation,
 };
 
 // -----------------------------------------------------------------------------
@@ -579,40 +573,19 @@ pub use constraint::{
 // glob imports. This keeps API ownership explicit and prevents accidental
 // collisions as the scheduler grows.
 
-pub use qubit::{
-    QubitConstraint,
-    QubitConstraintKind,
-};
+pub use qubit::{QubitConstraint, QubitConstraintKind};
 
-pub use channel::{
-    ChannelConstraint,
-    ChannelConstraintKind,
-};
+pub use channel::{ChannelConstraint, ChannelConstraintKind};
 
-pub use measurement::{
-    MeasurementConstraint,
-    MeasurementConstraintKind,
-};
+pub use measurement::{MeasurementConstraint, MeasurementConstraintKind};
 
-pub use reset::{
-    ResetConstraint,
-    ResetConstraintKind,
-};
+pub use reset::{ResetConstraint, ResetConstraintKind};
 
-pub use control::{
-    ControlConstraint,
-    ControlConstraintKind,
-};
+pub use control::{ControlConstraint, ControlConstraintKind};
 
-pub use communication::{
-    CommunicationConstraint,
-    CommunicationConstraintKind,
-};
+pub use communication::{CommunicationConstraint, CommunicationConstraintKind};
 
-pub use custom::{
-    CustomConstraint,
-    CustomConstraintKind,
-};
+pub use custom::{CustomConstraint, CustomConstraintKind};
 
 // -----------------------------------------------------------------------------
 // Public constraint prelude
@@ -643,14 +616,8 @@ pub use custom::{
 /// ```
 pub mod prelude {
     pub use super::{
-        Constraint,
-        ConstraintContext,
-        ConstraintEvaluation,
-        ConstraintId,
-        ConstraintKind,
-        ConstraintResult,
-        ConstraintSeverity,
-        ConstraintViolation,
+        Constraint, ConstraintContext, ConstraintEvaluation, ConstraintId, ConstraintKind,
+        ConstraintResult, ConstraintSeverity, ConstraintViolation,
     };
 }
 

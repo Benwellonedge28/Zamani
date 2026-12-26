@@ -387,13 +387,7 @@ impl Default for SchemaVersion {
 
 impl fmt::Display for SchemaVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -422,10 +416,7 @@ pub enum SchemaCompatibility {
 
 impl SchemaCompatibility {
     /// Classifies two schema versions.
-    pub const fn classify(
-        supported: SchemaVersion,
-        encountered: SchemaVersion,
-    ) -> Self {
+    pub const fn classify(supported: SchemaVersion, encountered: SchemaVersion) -> Self {
         if supported.major != encountered.major {
             return Self::IncompatibleMajor;
         }
@@ -437,9 +428,7 @@ impl SchemaCompatibility {
             return Self::Exact;
         }
 
-        if supported.major == encountered.major
-            && supported.minor == encountered.minor
-        {
+        if supported.major == encountered.major && supported.minor == encountered.minor {
             return Self::PatchDifference;
         }
 
@@ -946,8 +935,8 @@ pub struct SerializedCondition {
     pub dependencies: Vec<SerializedClassicalDependencyId>,
 
     /// Opaque expression representation.
-///
-/// The canonical classical expression remains owned by the canonical IR.
+    ///
+    /// The canonical classical expression remains owned by the canonical IR.
     pub expression: String,
 }
 
@@ -1110,9 +1099,9 @@ pub struct SerializedObjectiveWeight {
     pub name: String,
 
     /// Fixed-point representation.
-///
-/// The scale is supplied explicitly so no floating-point serialization is
-/// required for deterministic persistence.
+    ///
+    /// The scale is supplied explicitly so no floating-point serialization is
+    /// required for deterministic persistence.
     pub numerator: i128,
 
     /// Positive scale denominator.
@@ -1341,56 +1330,34 @@ pub enum SchemaValidationError {
     InvalidVersion,
 
     /// Required string was empty.
-    EmptyRequiredField {
-        field: &'static str,
-    },
+    EmptyRequiredField { field: &'static str },
 
     /// Required identifier was invalid for the consuming contract.
-    InvalidIdentifier {
-        field: &'static str,
-        value: u64,
-    },
+    InvalidIdentifier { field: &'static str, value: u64 },
 
     /// Invalid time interval.
-    InvalidInterval {
-        field: &'static str,
-    },
+    InvalidInterval { field: &'static str },
 
     /// End precedes start.
-    EndBeforeStart {
-        field: &'static str,
-    },
+    EndBeforeStart { field: &'static str },
 
     /// Zero denominator.
-    ZeroDenominator {
-        field: &'static str,
-    },
+    ZeroDenominator { field: &'static str },
 
     /// Invalid objective weight.
-    InvalidObjectiveWeight {
-        field: &'static str,
-    },
+    InvalidObjectiveWeight { field: &'static str },
 
     /// Cross-reference points at a nonexistent operation.
-    MissingOperationReference {
-        operation_id: SerializedOperationId,
-    },
+    MissingOperationReference { operation_id: SerializedOperationId },
 
     /// Cross-reference points at a nonexistent resource.
-    MissingResourceReference {
-        resource_id: SerializedResourceId,
-    },
+    MissingResourceReference { resource_id: SerializedResourceId },
 
     /// Duplicate semantic identity where uniqueness is required.
-    DuplicateIdentity {
-        id: SerializedId,
-    },
+    DuplicateIdentity { id: SerializedId },
 
     /// A caller-provided decode limit was exceeded.
-    DecodeLimitExceeded {
-        field: &'static str,
-        limit: u64,
-    },
+    DecodeLimitExceeded { field: &'static str, limit: u64 },
 }
 
 impl fmt::Display for SchemaValidationError {
@@ -1480,15 +1447,11 @@ impl SerializedTimeInterval {
     /// normalization belongs to the timing subsystem.
     pub fn validate(&self) -> Result<(), SchemaValidationError> {
         if self.start.unit != self.end.unit {
-            return Err(SchemaValidationError::InvalidInterval {
-                field: "interval",
-            });
+            return Err(SchemaValidationError::InvalidInterval { field: "interval" });
         }
 
         if self.end.value < self.start.value {
-            return Err(SchemaValidationError::EndBeforeStart {
-                field: "interval",
-            });
+            return Err(SchemaValidationError::EndBeforeStart { field: "interval" });
         }
 
         Ok(())
@@ -1577,15 +1540,11 @@ impl SchedulingDocument {
             if operation.start.unit != operation.duration.unit
                 || operation.end.unit != operation.start.unit
             {
-                return Err(SchemaValidationError::InvalidInterval {
-                    field: "operation",
-                });
+                return Err(SchemaValidationError::InvalidInterval { field: "operation" });
             }
 
             if operation.end.value < operation.start.value {
-                return Err(SchemaValidationError::EndBeforeStart {
-                    field: "operation",
-                });
+                return Err(SchemaValidationError::EndBeforeStart { field: "operation" });
             }
         }
 
@@ -1601,11 +1560,7 @@ impl SchedulingDocument {
     }
 
     fn objective_weights(&self) -> Vec<&SerializedObjectiveWeight> {
-        self.schedule
-            .objective
-            .weights
-            .iter()
-            .collect()
+        self.schedule.objective.weights.iter().collect()
     }
 }
 
@@ -1615,26 +1570,17 @@ impl SchedulingDocument {
 
 impl SchemaDecodeLimits {
     /// Checks an operation count against the caller's explicit limit.
-    pub fn check_operations(
-        &self,
-        count: usize,
-    ) -> Result<(), SchemaValidationError> {
+    pub fn check_operations(&self, count: usize) -> Result<(), SchemaValidationError> {
         self.check_count("operations", count, self.max_operations)
     }
 
     /// Checks a dependency count.
-    pub fn check_dependencies(
-        &self,
-        count: usize,
-    ) -> Result<(), SchemaValidationError> {
+    pub fn check_dependencies(&self, count: usize) -> Result<(), SchemaValidationError> {
         self.check_count("dependencies", count, self.max_dependencies)
     }
 
     /// Checks a reservation count.
-    pub fn check_reservations(
-        &self,
-        count: usize,
-    ) -> Result<(), SchemaValidationError> {
+    pub fn check_reservations(&self, count: usize) -> Result<(), SchemaValidationError> {
         self.check_count("reservations", count, self.max_reservations)
     }
 
@@ -1646,10 +1592,7 @@ impl SchemaDecodeLimits {
     ) -> Result<(), SchemaValidationError> {
         if let Some(limit) = limit {
             if (count as u64) > limit {
-                return Err(SchemaValidationError::DecodeLimitExceeded {
-                    field,
-                    limit,
-                });
+                return Err(SchemaValidationError::DecodeLimitExceeded { field, limit });
             }
         }
 

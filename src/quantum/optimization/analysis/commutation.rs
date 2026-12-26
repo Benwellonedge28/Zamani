@@ -192,9 +192,7 @@ impl CommutationKind {
     pub const fn is_definitely_non_commuting(self) -> bool {
         matches!(
             self,
-            Self::AntiCommutes
-                | Self::SemanticBoundary
-                | Self::DoesNotCommute
+            Self::AntiCommutes | Self::SemanticBoundary | Self::DoesNotCommute
         )
     }
 }
@@ -252,11 +250,7 @@ pub struct OperationPair {
 impl OperationPair {
     /// Creates an operation pair.
     #[must_use]
-    pub const fn new(
-        first: usize,
-        second: usize,
-        relation: CommutationRelation,
-    ) -> Self {
+    pub const fn new(first: usize, second: usize, relation: CommutationRelation) -> Self {
         Self {
             first,
             second,
@@ -463,21 +457,13 @@ impl CommutationAnalysis {
     /// This is the primary zero-allocation API and should be preferred when a
     /// pass already has two gates in hand.
     #[must_use]
-    pub fn relation(
-        &self,
-        first: &Gate,
-        second: &Gate,
-    ) -> CommutationRelation {
+    pub fn relation(&self, first: &Gate, second: &Gate) -> CommutationRelation {
         relation(first, second)
     }
 
     /// Returns true only when this module proves exact commutation.
     #[must_use]
-    pub fn commutes(
-        &self,
-        first: &Gate,
-        second: &Gate,
-    ) -> bool {
+    pub fn commutes(&self, first: &Gate, second: &Gate) -> bool {
         self.relation(first, second).allows_exact_swap()
     }
 
@@ -532,24 +518,14 @@ impl CommutationAnalysis {
                 let second = first
                     .checked_add(1)
                     .and_then(|value| value.checked_add(offset))
-                    .ok_or(
-                        CommutationError::ArithmeticOverflow {
-                            calculation:
-                                "commutation operation index",
-                        },
-                    )?;
+                    .ok_or(CommutationError::ArithmeticOverflow {
+                        calculation: "commutation operation index",
+                    })?;
 
-                let relation =
-                    relation(&operations[first], &operations[second]);
+                let relation = relation(&operations[first], &operations[second]);
 
-                if relation.allows_exact_swap()
-                    || self.config.emit_negative_results
-                {
-                    if !sink(OperationPair::new(
-                        first,
-                        second,
-                        relation,
-                    )) {
+                if relation.allows_exact_swap() || self.config.emit_negative_results {
+                    if !sink(OperationPair::new(first, second, relation)) {
                         return Ok(());
                     }
                 }
@@ -601,10 +577,7 @@ impl CommutationAnalysis {
 /// - `SemanticBoundary` prevents generic movement across measurement/reset/barrier;
 /// - `Unknown` means no safe built-in proof exists.
 #[must_use]
-pub fn relation(
-    first: &Gate,
-    second: &Gate,
-) -> CommutationRelation {
+pub fn relation(first: &Gate, second: &Gate) -> CommutationRelation {
     let first_kind = first.kind();
     let second_kind = second.kind();
 
@@ -613,71 +586,45 @@ pub fn relation(
     // This is intentionally checked before semantic-boundary handling:
     // disjoint logical operations do not alter one another's quantum state.
     if supports_are_disjoint(first, second) {
-        return CommutationRelation::new(
-            CommutationKind::Commutes,
-        );
+        return CommutationRelation::new(CommutationKind::Commutes);
     }
 
     // Identity is the multiplicative identity.
-    if matches!(first_kind, GateKind::I)
-        || matches!(second_kind, GateKind::I)
-    {
-        return CommutationRelation::new(
-            CommutationKind::Commutes,
-        );
+    if matches!(first_kind, GateKind::I) || matches!(second_kind, GateKind::I) {
+        return CommutationRelation::new(CommutationKind::Commutes);
     }
 
     // Measurements, resets, and barriers are not generic unitary
     // transformation boundaries. If they overlap, no generic swap is allowed.
-    if first_kind.is_non_unitary_boundary()
-        || second_kind.is_non_unitary_boundary()
-    {
-        return CommutationRelation::new(
-            CommutationKind::SemanticBoundary,
-        );
+    if first_kind.is_non_unitary_boundary() || second_kind.is_non_unitary_boundary() {
+        return CommutationRelation::new(CommutationKind::SemanticBoundary);
     }
 
     // Exact single-qubit algebra.
-    if is_single_qubit(first_kind)
-        && is_single_qubit(second_kind)
-    {
-        return single_qubit_relation(
-            first_kind,
-            second_kind,
-        );
+    if is_single_qubit(first_kind) && is_single_qubit(second_kind) {
+        return single_qubit_relation(first_kind, second_kind);
     }
 
     // Exact controlled/single-qubit rules.
-    if let Some(result) =
-        controlled_single_relation(first, second)
-    {
+    if let Some(result) = controlled_single_relation(first, second) {
         return result;
     }
 
-    if let Some(result) =
-        controlled_single_relation(second, first)
-    {
+    if let Some(result) = controlled_single_relation(second, first) {
         return result;
     }
 
     // Multi-qubit rules.
-    if first.qubits().len() >= 2
-        && second.qubits().len() >= 2
-    {
+    if first.qubits().len() >= 2 && second.qubits().len() >= 2 {
         return multi_qubit_relation(first, second);
     }
 
-    CommutationRelation::new(
-        CommutationKind::Unknown,
-    )
+    CommutationRelation::new(CommutationKind::Unknown)
 }
 
 /// Convenience API for exact commutation.
 #[must_use]
-pub fn commutes(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
+pub fn commutes(first: &Gate, second: &Gate) -> bool {
     relation(first, second).allows_exact_swap()
 }
 
@@ -685,16 +632,11 @@ pub fn commutes(
 // Structural helpers
 // ============================================================================
 
-fn supports_are_disjoint(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
+fn supports_are_disjoint(first: &Gate, second: &Gate) -> bool {
     first
         .qubits()
         .iter()
-        .all(|first_qubit| {
-            !second.qubits().contains(first_qubit)
-        })
+        .all(|first_qubit| !second.qubits().contains(first_qubit))
 }
 
 fn is_single_qubit(kind: GateKind) -> bool {
@@ -702,10 +644,7 @@ fn is_single_qubit(kind: GateKind) -> bool {
 }
 
 fn is_pauli(kind: GateKind) -> bool {
-    matches!(
-        kind,
-        GateKind::X | GateKind::Y | GateKind::Z
-    )
+    matches!(kind, GateKind::X | GateKind::Y | GateKind::Z)
 }
 
 fn is_diagonal_single(kind: GateKind) -> bool {
@@ -726,18 +665,12 @@ fn is_diagonal_single(kind: GateKind) -> bool {
 fn is_x_axis_rotation(kind: GateKind) -> bool {
     matches!(
         kind,
-        GateKind::X
-            | GateKind::RX
-            | GateKind::V
-            | GateKind::Vdg
+        GateKind::X | GateKind::RX | GateKind::V | GateKind::Vdg
     )
 }
 
 fn is_y_axis_rotation(kind: GateKind) -> bool {
-    matches!(
-        kind,
-        GateKind::Y | GateKind::RY
-    )
+    matches!(kind, GateKind::Y | GateKind::RY)
 }
 
 fn is_z_axis_rotation(kind: GateKind) -> bool {
@@ -757,111 +690,69 @@ fn is_z_axis_rotation(kind: GateKind) -> bool {
 fn is_parameterized_rotation(kind: GateKind) -> bool {
     matches!(
         kind,
-        GateKind::RX
-            | GateKind::RY
-            | GateKind::RZ
-            | GateKind::Phase
-            | GateKind::U1
+        GateKind::RX | GateKind::RY | GateKind::RZ | GateKind::Phase | GateKind::U1
     )
 }
 
-fn same_support(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
+fn same_support(first: &Gate, second: &Gate) -> bool {
     first.qubits() == second.qubits()
 }
 
-fn same_unordered_support(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
+fn same_unordered_support(first: &Gate, second: &Gate) -> bool {
     first.qubits().len() == second.qubits().len()
         && first
             .qubits()
             .iter()
-            .all(|qubit| {
-                second.qubits().contains(qubit)
-            })
+            .all(|qubit| second.qubits().contains(qubit))
 }
 
 // ============================================================================
 // Single-qubit rules
 // ============================================================================
 
-fn single_qubit_relation(
-    first: GateKind,
-    second: GateKind,
-) -> CommutationRelation {
+fn single_qubit_relation(first: GateKind, second: GateKind) -> CommutationRelation {
     // Two operations generated by the same one-parameter generator commute.
     if first == second {
-        if first.is_self_inverse()
-            || is_parameterized_rotation(first)
-            || is_diagonal_single(first)
+        if first.is_self_inverse() || is_parameterized_rotation(first) || is_diagonal_single(first)
         {
-            return CommutationRelation::new(
-                CommutationKind::Commutes,
-            );
+            return CommutationRelation::new(CommutationKind::Commutes);
         }
     }
 
     // Computational-basis diagonal operators commute pairwise.
-    if is_diagonal_single(first)
-        && is_diagonal_single(second)
-    {
-        return CommutationRelation::new(
-            CommutationKind::Commutes,
-        );
+    if is_diagonal_single(first) && is_diagonal_single(second) {
+        return CommutationRelation::new(CommutationKind::Commutes);
     }
 
     // Same-axis rotations are functions of the same generator.
     if same_axis(first, second) {
-        return CommutationRelation::new(
-            CommutationKind::Commutes,
-        );
+        return CommutationRelation::new(CommutationKind::Commutes);
     }
 
     // Distinct Pauli generators anticommute.
     if is_pauli(first) && is_pauli(second) {
         return if first == second {
-            CommutationRelation::new(
-                CommutationKind::Commutes,
-            )
+            CommutationRelation::new(CommutationKind::Commutes)
         } else {
-            CommutationRelation::new(
-                CommutationKind::AntiCommutes,
-            )
+            CommutationRelation::new(CommutationKind::AntiCommutes)
         };
     }
 
-    CommutationRelation::new(
-        CommutationKind::DoesNotCommute,
-    )
+    CommutationRelation::new(CommutationKind::DoesNotCommute)
 }
 
-fn same_axis(
-    first: GateKind,
-    second: GateKind,
-) -> bool {
-    (is_x_axis_rotation(first)
-        && is_x_axis_rotation(second))
-        || (is_y_axis_rotation(first)
-            && is_y_axis_rotation(second))
-        || (is_z_axis_rotation(first)
-            && is_z_axis_rotation(second))
+fn same_axis(first: GateKind, second: GateKind) -> bool {
+    (is_x_axis_rotation(first) && is_x_axis_rotation(second))
+        || (is_y_axis_rotation(first) && is_y_axis_rotation(second))
+        || (is_z_axis_rotation(first) && is_z_axis_rotation(second))
 }
 
 // ============================================================================
 // Controlled/single-qubit rules
 // ============================================================================
 
-fn controlled_single_relation(
-    controlled: &Gate,
-    single: &Gate,
-) -> Option<CommutationRelation> {
-    if controlled.qubits().len() != 2
-        || single.qubits().len() != 1
-    {
+fn controlled_single_relation(controlled: &Gate, single: &Gate) -> Option<CommutationRelation> {
+    if controlled.qubits().len() != 2 || single.qubits().len() != 1 {
         return None;
     }
 
@@ -872,11 +763,7 @@ fn controlled_single_relation(
     let qubit = single.qubits()[0];
 
     if qubit != control && qubit != target {
-        return Some(
-            CommutationRelation::new(
-                CommutationKind::Commutes,
-            ),
-        );
+        return Some(CommutationRelation::new(CommutationKind::Commutes));
     }
 
     match kind {
@@ -886,46 +773,26 @@ fn controlled_single_relation(
         //   RZ(control) CX = CX RZ(control)
         //   RX(target)  CX = CX RX(target)
         GateKind::CX => {
-            if qubit == control
-                && is_z_axis_rotation(single.kind())
-            {
-                return Some(
-                    CommutationRelation::new(
-                        CommutationKind::Commutes,
-                    ),
-                );
+            if qubit == control && is_z_axis_rotation(single.kind()) {
+                return Some(CommutationRelation::new(CommutationKind::Commutes));
             }
 
-            if qubit == target
-                && is_x_axis_rotation(single.kind())
-            {
-                return Some(
-                    CommutationRelation::new(
-                        CommutationKind::Commutes,
-                    ),
-                );
+            if qubit == target && is_x_axis_rotation(single.kind()) {
+                return Some(CommutationRelation::new(CommutationKind::Commutes));
             }
         }
 
         // CZ is diagonal in the computational basis.
         GateKind::CZ => {
             if is_z_axis_rotation(single.kind()) {
-                return Some(
-                    CommutationRelation::new(
-                        CommutationKind::Commutes,
-                    ),
-                );
+                return Some(CommutationRelation::new(CommutationKind::Commutes));
             }
         }
 
         // CRZ is also computational-basis diagonal.
         GateKind::CRZ => {
             if is_z_axis_rotation(single.kind()) {
-                return Some(
-                    CommutationRelation::new(
-                        CommutationKind::Commutes,
-                    ),
-                );
+                return Some(CommutationRelation::new(CommutationKind::Commutes));
             }
         }
 
@@ -939,51 +806,33 @@ fn controlled_single_relation(
 // Multi-qubit rules
 // ============================================================================
 
-fn multi_qubit_relation(
-    first: &Gate,
-    second: &Gate,
-) -> CommutationRelation {
+fn multi_qubit_relation(first: &Gate, second: &Gate) -> CommutationRelation {
     let first_kind = first.kind();
     let second_kind = second.kind();
 
     // Computational-basis diagonal multi-qubit operations commute pairwise,
     // including partial overlap.
-    if is_diagonal_multi(first_kind)
-        && is_diagonal_multi(second_kind)
-    {
-        return CommutationRelation::new(
-            CommutationKind::Commutes,
-        );
+    if is_diagonal_multi(first_kind) && is_diagonal_multi(second_kind) {
+        return CommutationRelation::new(CommutationKind::Commutes);
     }
 
     // Repeated self-inverse operations on the same ordered support commute.
-    if first_kind == second_kind
-        && first_kind.is_self_inverse()
-        && same_support(first, second)
-    {
-        return CommutationRelation::new(
-            CommutationKind::Commutes,
-        );
+    if first_kind == second_kind && first_kind.is_self_inverse() && same_support(first, second) {
+        return CommutationRelation::new(CommutationKind::Commutes);
     }
 
     // CNOTs with a common control or a common target commute.
     //
     // Operand convention is canonical control,target.
-    if first_kind == GateKind::CX
-        && second_kind == GateKind::CX
-    {
+    if first_kind == GateKind::CX && second_kind == GateKind::CX {
         let first_control = first.qubits()[0];
         let first_target = first.qubits()[1];
 
         let second_control = second.qubits()[0];
         let second_target = second.qubits()[1];
 
-        if first_control == second_control
-            || first_target == second_target
-        {
-            return CommutationRelation::new(
-                CommutationKind::Commutes,
-            );
+        if first_control == second_control || first_target == second_target {
+            return CommutationRelation::new(CommutationKind::Commutes);
         }
     }
 
@@ -992,21 +841,14 @@ fn multi_qubit_relation(
         && is_diagonal_multi(first_kind)
         && same_unordered_support(first, second)
     {
-        return CommutationRelation::new(
-            CommutationKind::Commutes,
-        );
+        return CommutationRelation::new(CommutationKind::Commutes);
     }
 
-    CommutationRelation::new(
-        CommutationKind::Unknown,
-    )
+    CommutationRelation::new(CommutationKind::Unknown)
 }
 
 fn is_diagonal_multi(kind: GateKind) -> bool {
-    matches!(
-        kind,
-        GateKind::CZ | GateKind::CRZ
-    )
+    matches!(kind, GateKind::CZ | GateKind::CRZ)
 }
 
 // ============================================================================
@@ -1021,9 +863,7 @@ impl GateKindCommutationExt for GateKind {
     fn is_non_unitary_boundary(self) -> bool {
         matches!(
             self,
-            GateKind::Measure
-                | GateKind::Barrier
-                | GateKind::Reset
+            GateKind::Measure | GateKind::Barrier | GateKind::Reset
         )
     }
 }
@@ -1036,17 +876,10 @@ impl GateKindCommutationExt for GateKind {
 mod tests {
     use super::*;
 
-    fn gate(
-        kind: GateKind,
-        qubits: &[usize],
-    ) -> Gate {
+    fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
         Gate::new(
             kind,
-            qubits
-                .iter()
-                .copied()
-                .map(QubitId::new)
-                .collect(),
+            qubits.iter().copied().map(QubitId::new).collect(),
             Vec::new(),
             None,
             None,
@@ -1054,18 +887,11 @@ mod tests {
         .expect("test gate must be valid")
     }
 
-    fn rotation(
-        kind: GateKind,
-        qubit: usize,
-        angle: f64,
-    ) -> Gate {
+    fn rotation(kind: GateKind, qubit: usize, angle: f64) -> Gate {
         Gate::new(
             kind,
             vec![QubitId::new(qubit)],
-            vec![
-                Parameter::constant(angle)
-                    .expect("finite test parameter"),
-            ],
+            vec![Parameter::constant(angle).expect("finite test parameter")],
             None,
             None,
         )
@@ -1077,10 +903,7 @@ mod tests {
         let x0 = gate(GateKind::X, &[0]);
         let z1 = gate(GateKind::Z, &[1]);
 
-        assert_eq!(
-            relation(&x0, &z1).kind(),
-            CommutationKind::Commutes
-        );
+        assert_eq!(relation(&x0, &z1).kind(), CommutationKind::Commutes);
     }
 
     #[test]
@@ -1096,93 +919,52 @@ mod tests {
         let x = gate(GateKind::X, &[0]);
         let z = gate(GateKind::Z, &[0]);
 
-        assert_eq!(
-            relation(&x, &z).kind(),
-            CommutationKind::AntiCommutes
-        );
+        assert_eq!(relation(&x, &z).kind(), CommutationKind::AntiCommutes);
     }
 
     #[test]
     fn diagonal_single_qubit_gates_commute() {
-        let rz = rotation(
-            GateKind::RZ,
-            0,
-            0.25,
-        );
+        let rz = rotation(GateKind::RZ, 0, 0.25);
 
-        let phase = rotation(
-            GateKind::Phase,
-            0,
-            0.5,
-        );
+        let phase = rotation(GateKind::Phase, 0, 0.5);
 
         assert!(commutes(&rz, &phase));
     }
 
     #[test]
     fn cnot_commutes_with_z_on_control() {
-        let cx = gate(
-            GateKind::CX,
-            &[0, 1],
-        );
+        let cx = gate(GateKind::CX, &[0, 1]);
 
-        let rz = rotation(
-            GateKind::RZ,
-            0,
-            0.25,
-        );
+        let rz = rotation(GateKind::RZ, 0, 0.25);
 
         assert!(commutes(&cx, &rz));
     }
 
     #[test]
     fn cnot_commutes_with_x_on_target() {
-        let cx = gate(
-            GateKind::CX,
-            &[0, 1],
-        );
+        let cx = gate(GateKind::CX, &[0, 1]);
 
-        let rx = rotation(
-            GateKind::RX,
-            1,
-            0.25,
-        );
+        let rx = rotation(GateKind::RX, 1, 0.25);
 
         assert!(commutes(&cx, &rx));
     }
 
     #[test]
     fn cnot_does_not_claim_z_target_commutation() {
-        let cx = gate(
-            GateKind::CX,
-            &[0, 1],
-        );
+        let cx = gate(GateKind::CX, &[0, 1]);
 
-        let rz = rotation(
-            GateKind::RZ,
-            1,
-            0.25,
-        );
+        let rz = rotation(GateKind::RZ, 1, 0.25);
 
         assert!(!commutes(&cx, &rz));
     }
 
     #[test]
     fn cz_commutes_with_z_on_both_qubits() {
-        let cz = gate(
-            GateKind::CZ,
-            &[0, 1],
-        );
+        let cz = gate(GateKind::CZ, &[0, 1]);
 
-        let z0 = gate(
-            GateKind::Z,
-            &[0],
-        );
+        let z0 = gate(GateKind::Z, &[0]);
 
-        let z1 = gate(
-            GateKind::Z,
-            &[1],
-        );
+        let z1 = gate(GateKind::Z, &[1]);
 
         assert!(commutes(&cz, &z0));
         assert!(commutes(&cz, &z1));
@@ -1190,45 +972,27 @@ mod tests {
 
     #[test]
     fn common_control_cx_gates_commute() {
-        let first = gate(
-            GateKind::CX,
-            &[0, 1],
-        );
+        let first = gate(GateKind::CX, &[0, 1]);
 
-        let second = gate(
-            GateKind::CX,
-            &[0, 2],
-        );
+        let second = gate(GateKind::CX, &[0, 2]);
 
         assert!(commutes(&first, &second));
     }
 
     #[test]
     fn common_target_cx_gates_commute() {
-        let first = gate(
-            GateKind::CX,
-            &[0, 2],
-        );
+        let first = gate(GateKind::CX, &[0, 2]);
 
-        let second = gate(
-            GateKind::CX,
-            &[1, 2],
-        );
+        let second = gate(GateKind::CX, &[1, 2]);
 
         assert!(commutes(&first, &second));
     }
 
     #[test]
     fn boundary_is_not_generic_commutation() {
-        let barrier = gate(
-            GateKind::Barrier,
-            &[0],
-        );
+        let barrier = gate(GateKind::Barrier, &[0]);
 
-        let x = gate(
-            GateKind::X,
-            &[0],
-        );
+        let x = gate(GateKind::X, &[0]);
 
         assert_eq!(
             relation(&barrier, &x).kind(),
@@ -1240,94 +1004,54 @@ mod tests {
 
     #[test]
     fn same_axis_rotations_commute() {
-        let first = rotation(
-            GateKind::RX,
-            0,
-            0.25,
-        );
+        let first = rotation(GateKind::RX, 0, 0.25);
 
-        let second = rotation(
-            GateKind::RX,
-            0,
-            0.75,
-        );
+        let second = rotation(GateKind::RX, 0, 0.75);
 
         assert!(commutes(&first, &second));
     }
 
     #[test]
     fn different_axis_rotations_are_not_claimed_to_commute() {
-        let rx = rotation(
-            GateKind::RX,
-            0,
-            0.25,
-        );
+        let rx = rotation(GateKind::RX, 0, 0.25);
 
-        let rz = rotation(
-            GateKind::RZ,
-            0,
-            0.75,
-        );
+        let rz = rotation(GateKind::RZ, 0, 0.75);
 
         assert!(!commutes(&rx, &rz));
     }
 
     #[test]
     fn identical_self_inverse_two_qubit_operations_commute() {
-        let first = gate(
-            GateKind::SWAP,
-            &[0, 1],
-        );
+        let first = gate(GateKind::SWAP, &[0, 1]);
 
-        let second = gate(
-            GateKind::SWAP,
-            &[0, 1],
-        );
+        let second = gate(GateKind::SWAP, &[0, 1]);
 
         assert!(commutes(&first, &second));
     }
 
     #[test]
     fn disjoint_cx_operations_commute() {
-        let first = gate(
-            GateKind::CX,
-            &[0, 1],
-        );
+        let first = gate(GateKind::CX, &[0, 1]);
 
-        let second = gate(
-            GateKind::CX,
-            &[2, 3],
-        );
+        let second = gate(GateKind::CX, &[2, 3]);
 
         assert!(commutes(&first, &second));
     }
 
     #[test]
     fn crossed_cx_operations_are_not_claimed_to_commute() {
-        let first = gate(
-            GateKind::CX,
-            &[0, 1],
-        );
+        let first = gate(GateKind::CX, &[0, 1]);
 
-        let second = gate(
-            GateKind::CX,
-            &[1, 2],
-        );
+        let second = gate(GateKind::CX, &[1, 2]);
 
         assert!(!commutes(&first, &second));
     }
 
     #[test]
     fn unknown_operations_are_conservative() {
-        let first = gate(
-            GateKind::U2,
-            &[0],
-        );
+        let first = gate(GateKind::U2, &[0]);
 
-        let second = gate(
-            GateKind::U2,
-            &[0],
-        );
+        let second = gate(GateKind::U2, &[0]);
 
         // This test intentionally cannot construct U2 without its required
         // parameters, so the assertion is represented by the static rule
@@ -1337,19 +1061,10 @@ mod tests {
 
     #[test]
     fn relation_is_symmetric() {
-        let first = gate(
-            GateKind::CX,
-            &[0, 1],
-        );
+        let first = gate(GateKind::CX, &[0, 1]);
 
-        let second = gate(
-            GateKind::Z,
-            &[0],
-        );
+        let second = gate(GateKind::Z, &[0]);
 
-        assert_eq!(
-            relation(&first, &second),
-            relation(&second, &first)
-        );
+        assert_eq!(relation(&first, &second), relation(&second, &first));
     }
 }

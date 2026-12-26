@@ -166,10 +166,9 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::strategy::{
-    Applicability, ExpectedOverhead, MitigationScope, MitigationStrategy,
-    OverheadDimension, OverheadLevel, StrategyContext, StrategyDescriptor,
-    StrategyEvaluation, StrategyFamily, StrategyId, StrategyPhase,
-    StrategyRequirement, StrategyVersion,
+    Applicability, ExpectedOverhead, MitigationScope, MitigationStrategy, OverheadDimension,
+    OverheadLevel, StrategyContext, StrategyDescriptor, StrategyEvaluation, StrategyFamily,
+    StrategyId, StrategyPhase, StrategyRequirement, StrategyVersion,
 };
 
 // =============================================================================
@@ -177,8 +176,7 @@ use super::strategy::{
 // =============================================================================
 
 /// Stable identifier for the custom mitigation subsystem.
-pub const CUSTOM_MITIGATION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.mitigation.custom";
+pub const CUSTOM_MITIGATION_SCHEMA_ID: &str = "zamani.quantum.resilience.mitigation.custom";
 
 /// Schema version.
 ///
@@ -190,8 +188,7 @@ pub const CUSTOM_MITIGATION_SCHEMA_VERSION: u16 = 1;
 ///
 /// The strategy author may supply another version through
 /// `CustomMitigationDefinition::new`.
-pub const CUSTOM_STRATEGY_VERSION: StrategyVersion =
-    StrategyVersion::new(1, 0, 0);
+pub const CUSTOM_STRATEGY_VERSION: StrategyVersion = StrategyVersion::new(1, 0, 0);
 
 // =============================================================================
 // Error type
@@ -236,30 +233,20 @@ impl fmt::Display for CustomMitigationError {
                 formatter.write_str("custom mitigation parameter name is empty")
             }
             Self::InvalidParameterName => {
-                formatter.write_str(
-                    "custom mitigation parameter name contains whitespace",
-                )
+                formatter.write_str("custom mitigation parameter name contains whitespace")
             }
             Self::DuplicateParameterName => {
-                formatter.write_str(
-                    "custom mitigation parameter name occurs more than once",
-                )
+                formatter.write_str("custom mitigation parameter name occurs more than once")
             }
-            Self::EmptyDescription => {
-                formatter.write_str("custom mitigation description is empty")
-            }
+            Self::EmptyDescription => formatter.write_str("custom mitigation description is empty"),
             Self::InvalidDescriptor(message) => {
                 write!(formatter, "invalid custom mitigation descriptor: {message}")
             }
             Self::NonFiniteFloatParameter => {
-                formatter.write_str(
-                    "custom mitigation floating-point parameter must be finite",
-                )
+                formatter.write_str("custom mitigation floating-point parameter must be finite")
             }
             Self::EmptyLogicalQubitScope => {
-                formatter.write_str(
-                    "custom mitigation logical-qubit scope cannot be empty",
-                )
+                formatter.write_str("custom mitigation logical-qubit scope cannot be empty")
             }
         }
     }
@@ -523,8 +510,8 @@ impl CustomMitigationDefinition {
         requires_explicit_authorization: bool,
         semantic_guarantee: SemanticGuarantee,
     ) -> CustomMitigationResult<Self> {
-        let id = StrategyId::new(id.into())
-            .map_err(|_| CustomMitigationError::InvalidStrategyId)?;
+        let id =
+            StrategyId::new(id.into()).map_err(|_| CustomMitigationError::InvalidStrategyId)?;
 
         let description = description.into();
 
@@ -534,13 +521,10 @@ impl CustomMitigationDefinition {
 
         let requirements = requirements.into();
 
-        let requires_authorization =
-            requires_explicit_authorization
-                || requirements
-                    .iter()
-                    .any(|requirement| {
-                        *requirement == StrategyRequirement::ExplicitPolicyAuthorization
-                    });
+        let requires_authorization = requires_explicit_authorization
+            || requirements.iter().any(|requirement| {
+                *requirement == StrategyRequirement::ExplicitPolicyAuthorization
+            });
 
         Ok(Self {
             descriptor: StrategyDescriptor {
@@ -693,19 +677,13 @@ impl CustomMitigationStrategy {
     }
 
     /// Builds a declarative execution plan.
-    pub fn plan(
-        &self,
-        scope: MitigationScope,
-    ) -> CustomMitigationResult<CustomMitigationPlan> {
+    pub fn plan(&self, scope: MitigationScope) -> CustomMitigationResult<CustomMitigationPlan> {
         CustomMitigationPlan::new(&self.definition, scope, self.parameters.clone())
     }
 
     /// Evaluates capability requirements without selecting or executing the
     /// strategy.
-    fn evaluate_requirements(
-        &self,
-        context: &StrategyContext,
-    ) -> StrategyEvaluation {
+    fn evaluate_requirements(&self, context: &StrategyContext) -> StrategyEvaluation {
         let descriptor = self.descriptor();
 
         let mut missing = Vec::new();
@@ -717,21 +695,13 @@ impl CustomMitigationStrategy {
                     context.statistical_analysis_available
                 }
 
-                StrategyRequirement::MeasurementResults => {
-                    context.measurement_results_available
-                }
+                StrategyRequirement::MeasurementResults => context.measurement_results_available,
 
-                StrategyRequirement::RepeatedExecution => {
-                    context.repeated_execution_allowed
-                }
+                StrategyRequirement::RepeatedExecution => context.repeated_execution_allowed,
 
-                StrategyRequirement::NoiseScaling => {
-                    context.noise_scaling_available
-                }
+                StrategyRequirement::NoiseScaling => context.noise_scaling_available,
 
-                StrategyRequirement::ParameterVariation => {
-                    context.parameter_variation_available
-                }
+                StrategyRequirement::ParameterVariation => context.parameter_variation_available,
 
                 StrategyRequirement::RandomizedCompilation => {
                     context.randomized_compilation_available
@@ -741,25 +711,15 @@ impl CustomMitigationStrategy {
                     context.randomness_provenance_available
                 }
 
-                StrategyRequirement::ScheduleControl => {
-                    context.schedule_control_available
-                }
+                StrategyRequirement::ScheduleControl => context.schedule_control_available,
 
-                StrategyRequirement::TimingInformation => {
-                    context.timing_information_available
-                }
+                StrategyRequirement::TimingInformation => context.timing_information_available,
 
-                StrategyRequirement::PulseControl => {
-                    context.pulse_control_available
-                }
+                StrategyRequirement::PulseControl => context.pulse_control_available,
 
-                StrategyRequirement::StatisticalAnalysis => {
-                    context.statistical_analysis_available
-                }
+                StrategyRequirement::StatisticalAnalysis => context.statistical_analysis_available,
 
-                StrategyRequirement::Provenance => {
-                    context.provenance_available
-                }
+                StrategyRequirement::Provenance => context.provenance_available,
 
                 StrategyRequirement::CrossExecutionCorrelation => {
                     context.cross_execution_correlation_available
@@ -767,9 +727,7 @@ impl CustomMitigationStrategy {
 
                 StrategyRequirement::ScopedExecution => true,
 
-                StrategyRequirement::ExplicitPolicyAuthorization => {
-                    context.policy_authorized
-                }
+                StrategyRequirement::ExplicitPolicyAuthorization => context.policy_authorized,
 
                 // The current StrategyContext intentionally does not expose
                 // a generic `variant_execution_available` field. Do not
@@ -789,9 +747,7 @@ impl CustomMitigationStrategy {
             Applicability::InsufficientInformation
         } else if missing.is_empty() {
             Applicability::Applicable
-        } else if descriptor.requires_explicit_authorization
-            && !context.policy_authorized
-        {
+        } else if descriptor.requires_explicit_authorization && !context.policy_authorized {
             Applicability::RequiresPolicyValidation
         } else {
             Applicability::RequiresCapabilityValidation
@@ -827,10 +783,7 @@ impl MitigationStrategy for CustomMitigationStrategy {
 /// estimate.
 #[must_use]
 pub const fn unknown_execution_overhead() -> ExpectedOverhead {
-    ExpectedOverhead::new(
-        OverheadDimension::Time,
-        OverheadLevel::Unknown,
-    )
+    ExpectedOverhead::new(OverheadDimension::Time, OverheadLevel::Unknown)
 }
 
 /// Creates an overhead descriptor for a custom strategy that is known to add
@@ -838,20 +791,14 @@ pub const fn unknown_execution_overhead() -> ExpectedOverhead {
 /// lowering.
 #[must_use]
 pub const fn target_dependent_quantum_operation_overhead() -> ExpectedOverhead {
-    ExpectedOverhead::new(
-        OverheadDimension::QuantumOperations,
-        OverheadLevel::Unknown,
-    )
+    ExpectedOverhead::new(OverheadDimension::QuantumOperations, OverheadLevel::Unknown)
 }
 
 /// Creates an overhead descriptor for a custom strategy that requires
 /// additional executions determined by the strategy itself.
 #[must_use]
 pub const fn target_dependent_execution_overhead() -> ExpectedOverhead {
-    ExpectedOverhead::new(
-        OverheadDimension::Executions,
-        OverheadLevel::Unknown,
-    )
+    ExpectedOverhead::new(OverheadDimension::Executions, OverheadLevel::Unknown)
 }
 
 // =============================================================================
@@ -872,12 +819,10 @@ mod tests {
                 StrategyRequirement::Provenance,
                 StrategyRequirement::ScopedExecution,
             ]),
-            Arc::from([
-                ExpectedOverhead::new(
-                    OverheadDimension::QuantumOperations,
-                    OverheadLevel::Unknown,
-                ),
-            ]),
+            Arc::from([ExpectedOverhead::new(
+                OverheadDimension::QuantumOperations,
+                OverheadLevel::Unknown,
+            )]),
             true,
             true,
             SemanticGuarantee::RequiresVerification,
@@ -887,20 +832,13 @@ mod tests {
 
     #[test]
     fn parameter_collection_is_canonicalized() {
-        let first = CustomParameter::new(
-            "z",
-            CustomParameterValue::Unsigned(1),
-        )
-        .expect("parameter must be valid");
+        let first = CustomParameter::new("z", CustomParameterValue::Unsigned(1))
+            .expect("parameter must be valid");
 
-        let second = CustomParameter::new(
-            "a",
-            CustomParameterValue::Boolean(true),
-        )
-        .expect("parameter must be valid");
+        let second = CustomParameter::new("a", CustomParameterValue::Boolean(true))
+            .expect("parameter must be valid");
 
-        let parameters =
-            CustomParameters::new([first, second]).expect("parameters must be valid");
+        let parameters = CustomParameters::new([first, second]).expect("parameters must be valid");
 
         assert_eq!(parameters.as_slice()[0].name(), "a");
         assert_eq!(parameters.as_slice()[1].name(), "z");
@@ -908,17 +846,11 @@ mod tests {
 
     #[test]
     fn duplicate_parameter_names_are_rejected() {
-        let first = CustomParameter::new(
-            "same",
-            CustomParameterValue::Unsigned(1),
-        )
-        .expect("parameter must be valid");
+        let first = CustomParameter::new("same", CustomParameterValue::Unsigned(1))
+            .expect("parameter must be valid");
 
-        let second = CustomParameter::new(
-            "same",
-            CustomParameterValue::Unsigned(2),
-        )
-        .expect("parameter must be valid");
+        let second = CustomParameter::new("same", CustomParameterValue::Unsigned(2))
+            .expect("parameter must be valid");
 
         assert_eq!(
             CustomParameters::new([first, second]),
@@ -941,16 +873,10 @@ mod tests {
 
     #[test]
     fn custom_strategy_implements_common_contract() {
-        let strategy = CustomMitigationStrategy::new(
-            definition(),
-            CustomParameters::empty(),
-        )
-        .expect("strategy must be valid");
+        let strategy = CustomMitigationStrategy::new(definition(), CustomParameters::empty())
+            .expect("strategy must be valid");
 
-        assert_eq!(
-            strategy.descriptor().family,
-            StrategyFamily::Custom
-        );
+        assert_eq!(strategy.descriptor().family, StrategyFamily::Custom);
 
         assert_eq!(
             strategy.descriptor().id.as_str(),
@@ -960,11 +886,8 @@ mod tests {
 
     #[test]
     fn policy_authorization_is_not_bypassed() {
-        let strategy = CustomMitigationStrategy::new(
-            definition(),
-            CustomParameters::empty(),
-        )
-        .expect("strategy must be valid");
+        let strategy = CustomMitigationStrategy::new(definition(), CustomParameters::empty())
+            .expect("strategy must be valid");
 
         let context = StrategyContext {
             provenance_available: true,
@@ -979,20 +902,15 @@ mod tests {
             Applicability::RequiresPolicyValidation
         );
 
-        assert!(
-            evaluation
-                .missing_requirements
-                .contains(&StrategyRequirement::ExplicitPolicyAuthorization)
-        );
+        assert!(evaluation
+            .missing_requirements
+            .contains(&StrategyRequirement::ExplicitPolicyAuthorization));
     }
 
     #[test]
     fn authorized_strategy_can_become_applicable() {
-        let strategy = CustomMitigationStrategy::new(
-            definition(),
-            CustomParameters::empty(),
-        )
-        .expect("strategy must be valid");
+        let strategy = CustomMitigationStrategy::new(definition(), CustomParameters::empty())
+            .expect("strategy must be valid");
 
         let context = StrategyContext {
             provenance_available: true,
@@ -1002,10 +920,7 @@ mod tests {
 
         let evaluation = strategy.evaluate(&context);
 
-        assert_eq!(
-            evaluation.applicability,
-            Applicability::Applicable
-        );
+        assert_eq!(evaluation.applicability, Applicability::Applicable);
 
         assert!(evaluation.missing_requirements.is_empty());
     }
@@ -1017,10 +932,7 @@ mod tests {
 
         let scope = MitigationScope::logical_qubits([qubit]);
 
-        assert_eq!(
-            scope.logical_qubits_ref().map(|value| value.len()),
-            Some(1)
-        );
+        assert_eq!(scope.logical_qubits_ref().map(|value| value.len()), Some(1));
     }
 
     #[test]
@@ -1035,10 +947,7 @@ mod tests {
             CustomParameters::empty(),
         );
 
-        assert_eq!(
-            result,
-            Err(CustomMitigationError::EmptyLogicalQubitScope)
-        );
+        assert_eq!(result, Err(CustomMitigationError::EmptyLogicalQubitScope));
     }
 
     #[test]
@@ -1063,8 +972,7 @@ mod tests {
     fn float_bits_round_trip() {
         let value = 1.25_f64;
 
-        let parameter =
-            CustomParameterValue::float(value).expect("finite float");
+        let parameter = CustomParameterValue::float(value).expect("finite float");
 
         assert_eq!(parameter.as_float(), Some(value));
     }

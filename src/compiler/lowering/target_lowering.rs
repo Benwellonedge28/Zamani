@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -238,19 +237,11 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::compiler::configuration::target::{
-    TargetDescriptor,
-    TargetError,
-    TargetId,
-};
+use crate::compiler::configuration::target::{TargetDescriptor, TargetError, TargetId};
 
 use crate::compiler::ir::input::VerifiedIrInput;
 
-use crate::compiler::ir::lowering::{
-    lower_verified_with,
-    IrLoweringError,
-    IrLoweringOutcome,
-};
+use crate::compiler::ir::lowering::{lower_verified_with, IrLoweringError, IrLoweringOutcome};
 
 use crate::compiler::ir::adapters::AdapterDescriptor;
 
@@ -285,7 +276,6 @@ pub const TARGET_LOWERING_API_VERSION: u16 = 1;
 /// It must not treat a matching target identifier as proof that
 /// arbitrary operations are supported.
 pub trait TargetLoweringBackend: LoweringBackend {
-
     /// Return the stable identity of the target implemented by
     /// this backend provider.
     fn target_id(&self) -> &TargetId;
@@ -302,10 +292,7 @@ pub trait TargetLoweringBackend: LoweringBackend {
     ///
     /// The canonical legality subsystem remains authoritative
     /// for semantic conversion legality.
-    fn validate_target(
-        &self,
-        target: &TargetDescriptor,
-    ) -> Result<(), Self::Error>;
+    fn validate_target(&self, target: &TargetDescriptor) -> Result<(), Self::Error>;
 }
 
 // ============================================================================
@@ -315,7 +302,6 @@ pub trait TargetLoweringBackend: LoweringBackend {
 /// Errors produced by target-specific lowering.
 #[derive(Debug)]
 pub enum TargetLoweringError<E> {
-
     /// Target descriptor validation failed.
     InvalidTarget(TargetError),
 
@@ -341,19 +327,10 @@ pub enum TargetLoweringError<E> {
 }
 
 impl<E: fmt::Display> fmt::Display for TargetLoweringError<E> {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-
             Self::InvalidTarget(error) => {
-                write!(
-                    formatter,
-                    "target descriptor validation failed: {error}"
-                )
+                write!(formatter, "target descriptor validation failed: {error}")
             }
 
             Self::BackendTargetMismatch {
@@ -368,17 +345,11 @@ impl<E: fmt::Display> fmt::Display for TargetLoweringError<E> {
             }
 
             Self::TargetAdmission(error) => {
-                write!(
-                    formatter,
-                    "target backend admission failed: {error}"
-                )
+                write!(formatter, "target backend admission failed: {error}")
             }
 
             Self::Lowering(error) => {
-                write!(
-                    formatter,
-                    "canonical target lowering failed: {error}"
-                )
+                write!(formatter, "canonical target lowering failed: {error}")
             }
         }
     }
@@ -388,12 +359,8 @@ impl<E> Error for TargetLoweringError<E>
 where
     E: Error + 'static,
 {
-    fn source(
-        &self,
-    ) -> Option<&(dyn Error + 'static)> {
-
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-
             Self::InvalidTarget(error) => Some(error),
 
             Self::BackendTargetMismatch { .. } => None,
@@ -422,7 +389,6 @@ where
 /// verification, linking success or runtime execution.
 #[derive(Debug)]
 pub struct TargetLoweringOutcome<T> {
-
     target_id: TargetId,
 
     target_name: String,
@@ -431,15 +397,10 @@ pub struct TargetLoweringOutcome<T> {
 }
 
 impl<T> TargetLoweringOutcome<T> {
-
     /// Construct a target lowering outcome.
     ///
     /// This constructor is private to preserve the admission boundary.
-    fn new(
-        target: &TargetDescriptor,
-        lowering: IrLoweringOutcome<T>,
-    ) -> Self {
-
+    fn new(target: &TargetDescriptor, lowering: IrLoweringOutcome<T>) -> Self {
         Self {
             target_id: target.id().clone(),
             target_name: target.display_name().to_owned(),
@@ -487,17 +448,13 @@ impl<T> TargetLoweringOutcome<T> {
 
     /// Return the canonical lowering legality report.
     #[must_use]
-    pub fn legality(
-        &self,
-    ) -> &crate::zuir::lowering::legality::LegalityReport {
+    pub fn legality(&self) -> &crate::zuir::lowering::legality::LegalityReport {
         self.lowering.legality()
     }
 
     /// Return the destination entity identities.
     #[must_use]
-    pub fn destinations(
-        &self,
-    ) -> &[crate::zuir::lowering::context::EntityKey] {
+    pub fn destinations(&self) -> &[crate::zuir::lowering::context::EntityKey] {
         self.lowering.destinations()
     }
 }
@@ -507,8 +464,7 @@ impl<T> TargetLoweringOutcome<T> {
 // ============================================================================
 
 /// Result alias for target-specific lowering.
-pub type TargetLoweringResult<T, E> =
-    Result<T, TargetLoweringError<E>>;
+pub type TargetLoweringResult<T, E> = Result<T, TargetLoweringError<E>>;
 
 // ============================================================================
 // TARGET LOWERING ENGINE
@@ -521,7 +477,6 @@ pub type TargetLoweringResult<T, E> =
 pub struct TargetLowering;
 
 impl TargetLowering {
-
     /// Return the target lowering module identity.
     #[must_use]
     pub const fn module_name() -> &'static str {
@@ -614,14 +569,10 @@ impl TargetLowering {
         context: &mut LoweringContext,
         candidate: LegalityCandidate,
         backend: &mut B,
-    ) -> TargetLoweringResult<
-        TargetLoweringOutcome<B::Artifact>,
-        B::Error,
-    >
+    ) -> TargetLoweringResult<TargetLoweringOutcome<B::Artifact>, B::Error>
     where
         B: TargetLoweringBackend,
     {
-
         // ------------------------------------------------------------
         // 1. Validate the complete target descriptor.
         // ------------------------------------------------------------
@@ -638,13 +589,10 @@ impl TargetLowering {
         // ------------------------------------------------------------
 
         if backend.target_id() != target.id() {
-
-            return Err(
-                TargetLoweringError::BackendTargetMismatch {
-                    requested: target.id().as_str().to_owned(),
-                    provided: backend.target_id().as_str().to_owned(),
-                },
-            );
+            return Err(TargetLoweringError::BackendTargetMismatch {
+                requested: target.id().as_str().to_owned(),
+                provided: backend.target_id().as_str().to_owned(),
+            });
         }
 
         // ------------------------------------------------------------
@@ -670,23 +618,14 @@ impl TargetLowering {
         // - Destination mapping.
         // ------------------------------------------------------------
 
-        let lowering = lower_verified_with(
-            verified_input,
-            descriptor,
-            context,
-            candidate,
-            backend,
-        )
-        .map_err(TargetLoweringError::Lowering)?;
+        let lowering = lower_verified_with(verified_input, descriptor, context, candidate, backend)
+            .map_err(TargetLoweringError::Lowering)?;
 
         // ------------------------------------------------------------
         // 5. Preserve the canonical outcome.
         // ------------------------------------------------------------
 
-        Ok(TargetLoweringOutcome::new(
-            target,
-            lowering,
-        ))
+        Ok(TargetLoweringOutcome::new(target, lowering))
     }
 }
 
@@ -701,21 +640,13 @@ mod tests {
 
     #[test]
     fn api_version_is_available() {
+        assert_eq!(TargetLowering::api_version(), TARGET_LOWERING_API_VERSION,);
 
-        assert_eq!(
-            TargetLowering::api_version(),
-            TARGET_LOWERING_API_VERSION,
-        );
-
-        assert_ne!(
-            TARGET_LOWERING_API_VERSION,
-            0,
-        );
+        assert_ne!(TARGET_LOWERING_API_VERSION, 0,);
     }
 
     #[test]
     fn module_name_is_stable() {
-
         assert_eq!(
             TargetLowering::module_name(),
             "zamani.compiler.lowering.target",
@@ -724,35 +655,24 @@ mod tests {
 
     #[test]
     fn backend_identity_mismatch_is_reported() {
+        let requested = TargetLoweringError::<std::io::Error>::BackendTargetMismatch {
+            requested: "target:a".to_owned(),
+            provided: "target:b".to_owned(),
+        };
 
-        let requested = TargetLoweringError::<std::io::Error>::
-            BackendTargetMismatch {
-                requested: "target:a".to_owned(),
-                provided: "target:b".to_owned(),
-            };
-
-        assert!(
-            requested
-                .to_string()
-                .contains("target identity mismatch")
-        );
+        assert!(requested.to_string().contains("target identity mismatch"));
     }
 
     #[test]
     fn error_categories_are_distinct() {
+        let mismatch = TargetLoweringError::<std::io::Error>::BackendTargetMismatch {
+            requested: "target:a".to_owned(),
+            provided: "target:b".to_owned(),
+        };
 
-        let mismatch =
-            TargetLoweringError::<std::io::Error>::
-                BackendTargetMismatch {
-                    requested: "target:a".to_owned(),
-                    provided: "target:b".to_owned(),
-                };
-
-        assert!(
-            matches!(
-                mismatch,
-                TargetLoweringError::BackendTargetMismatch { .. }
-            )
-        );
+        assert!(matches!(
+            mismatch,
+            TargetLoweringError::BackendTargetMismatch { .. }
+        ));
     }
 }

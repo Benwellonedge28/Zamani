@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -138,24 +137,9 @@
 /// These types are defined and owned by the frontend semantic subsystem.
 /// Re-exporting them preserves a single authoritative implementation.
 pub use crate::frontend::semantic::domains::ai::{
-    AiId,
-    AiInputError,
-    AiIssue,
-    AiOperation,
-    AiOperationKind,
-    AiOrigin,
-    AiProgram,
-    AiSemanticContext,
-    AiSeverity,
-    AiValidationReport,
-    AiValue,
-    AiValueFlow,
-    AiValueKind,
-    CheckStatus,
-    ContextCheck,
-    DimensionExpr,
-    QualifiedName,
-    TensorShape,
+    AiId, AiInputError, AiIssue, AiOperation, AiOperationKind, AiOrigin, AiProgram,
+    AiSemanticContext, AiSeverity, AiValidationReport, AiValue, AiValueFlow, AiValueKind,
+    CheckStatus, ContextCheck, DimensionExpr, QualifiedName, TensorShape,
 };
 
 /// Validate an AI-domain program using the canonical semantic validator.
@@ -216,10 +200,7 @@ pub use crate::frontend::semantic::domains::ai::{
 /// }
 /// ```
 #[must_use = "validation results must be inspected"]
-pub fn validate_program<C>(
-    program: &AiProgram,
-    context: &C,
-) -> AiValidationReport
+pub fn validate_program<C>(program: &AiProgram, context: &C) -> AiValidationReport
 where
     C: AiSemanticContext,
 {
@@ -257,24 +238,15 @@ mod tests {
     struct AcceptAllContext;
 
     impl AiSemanticContext for AcceptAllContext {
-        fn validate_operation(
-            &self,
-            _operation: &AiOperation,
-        ) -> ContextCheck {
+        fn validate_operation(&self, _operation: &AiOperation) -> ContextCheck {
             ContextCheck::valid()
         }
 
-        fn validate_value_type(
-            &self,
-            _value: &AiValue,
-        ) -> ContextCheck {
+        fn validate_value_type(&self, _value: &AiValue) -> ContextCheck {
             ContextCheck::valid()
         }
 
-        fn validate_dimension(
-            &self,
-            _dimension: &DimensionExpr,
-        ) -> ContextCheck {
+        fn validate_dimension(&self, _dimension: &DimensionExpr) -> ContextCheck {
             ContextCheck::valid()
         }
 
@@ -288,10 +260,7 @@ mod tests {
             ContextCheck::valid()
         }
 
-        fn validate_obligations(
-            &self,
-            _operation: &AiOperation,
-        ) -> ContextCheck {
+        fn validate_obligations(&self, _operation: &AiOperation) -> ContextCheck {
             ContextCheck::valid()
         }
     }
@@ -332,10 +301,7 @@ mod tests {
     fn public_api_preserves_symbolic_dimensions() {
         let shape = TensorShape::new(vec![
             DimensionExpr::Constant(128),
-            DimensionExpr::Symbol(
-                AiId::new("batch")
-                    .expect("valid symbolic dimension identity"),
-            ),
+            DimensionExpr::Symbol(AiId::new("batch").expect("valid symbolic dimension identity")),
         ]);
 
         assert_eq!(shape.rank(), 2);

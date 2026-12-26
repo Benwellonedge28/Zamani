@@ -462,17 +462,11 @@ pub trait AstVisitor {
     /// extension hook.
     ///
     /// `depth` is the logical structural depth supplied by the walker.
-    fn enter(
-        &mut self,
-        node: &Node,
-        depth: usize,
-    ) -> Result<VisitControl, Self::Error> {
+    fn enter(&mut self, node: &Node, depth: usize) -> Result<VisitControl, Self::Error> {
         match node.kind() {
             NodeKind::Core(kind) => self.enter_core(node, *kind, depth),
 
-            NodeKind::Extension(_) => {
-                self.enter_extension(node, node.kind(), depth)
-            }
+            NodeKind::Extension(_) => self.enter_extension(node, node.kind(), depth),
         }
     }
 
@@ -480,17 +474,11 @@ pub trait AstVisitor {
     ///
     /// The default implementation dispatches to the appropriate core or
     /// extension hook.
-    fn exit(
-        &mut self,
-        node: &Node,
-        depth: usize,
-    ) -> Result<(), Self::Error> {
+    fn exit(&mut self, node: &Node, depth: usize) -> Result<(), Self::Error> {
         match node.kind() {
             NodeKind::Core(kind) => self.exit_core(node, *kind, depth),
 
-            NodeKind::Extension(_) => {
-                self.exit_extension(node, node.kind(), depth)
-            }
+            NodeKind::Extension(_) => self.exit_extension(node, node.kind(), depth),
         }
     }
 
@@ -654,20 +642,12 @@ where
     type Error = E;
 
     #[inline]
-    fn enter(
-        &mut self,
-        node: &Node,
-        depth: usize,
-    ) -> Result<VisitControl, Self::Error> {
+    fn enter(&mut self, node: &Node, depth: usize) -> Result<VisitControl, Self::Error> {
         (self.enter)(node, depth)
     }
 
     #[inline]
-    fn exit(
-        &mut self,
-        node: &Node,
-        depth: usize,
-    ) -> Result<(), Self::Error> {
+    fn exit(&mut self, node: &Node, depth: usize) -> Result<(), Self::Error> {
         (self.exit)(node, depth)
     }
 }
@@ -687,10 +667,7 @@ mod tests {
 
     #[test]
     fn visit_control_defaults_to_continue() {
-        assert_eq!(
-            VisitControl::default(),
-            VisitControl::Continue
-        );
+        assert_eq!(VisitControl::default(), VisitControl::Continue);
     }
 
     #[test]
@@ -735,10 +712,7 @@ mod tests {
 
         let node = Node::default();
 
-        assert_eq!(
-            visitor.enter(&node, 4),
-            Ok(VisitControl::SkipChildren)
-        );
+        assert_eq!(visitor.enter(&node, 4), Ok(VisitControl::SkipChildren));
 
         assert_eq!(visitor.exit(&node, 4), Ok(()));
     }
@@ -752,15 +726,9 @@ mod tests {
 
         let node = Node::default();
 
-        assert_eq!(
-            visitor.enter(&node, 0),
-            Err(TestError::Failure)
-        );
+        assert_eq!(visitor.enter(&node, 0), Err(TestError::Failure));
 
-        assert_eq!(
-            visitor.exit(&node, 0),
-            Err(TestError::Failure)
-        );
+        assert_eq!(visitor.exit(&node, 0), Err(TestError::Failure));
     }
 
     #[test]

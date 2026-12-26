@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -133,18 +132,12 @@ fn portable_fixture() -> Value {
 
 /// Serialize using the canonical ZCIR entry point.
 fn zcir_bytes(value: &Value) -> Result<Vec<u8>, zcir_canonical::CanonicalError> {
-    zcir_canonical::canonical_json_bytes(
-        value,
-        zcir_canonical::CanonicalOptions::default(),
-    )
+    zcir_canonical::canonical_json_bytes(value, zcir_canonical::CanonicalOptions::default())
 }
 
 /// Serialize using the canonical ZUIR entry point.
 fn zuir_bytes(value: &Value) -> Result<Vec<u8>, zuir_canonical::CanonicalError> {
-    zuir_canonical::canonical_json_bytes(
-        value,
-        zuir_canonical::CanonicalOptions::default(),
-    )
+    zuir_canonical::canonical_json_bytes(value, zuir_canonical::CanonicalOptions::default())
 }
 
 #[test]
@@ -206,22 +199,12 @@ fn canonical_output_preserves_sequence_order() {
     });
 
     let bytes = zcir_bytes(&fixture).expect("serialization should succeed");
-    let decoded: Value =
-        serde_json::from_slice(&bytes).expect("output should be valid JSON");
+    let decoded: Value = serde_json::from_slice(&bytes).expect("output should be valid JSON");
 
     assert_eq!(decoded, fixture);
-    assert_eq!(
-        decoded["sequence"][0]["ordinal"],
-        json!(3)
-    );
-    assert_eq!(
-        decoded["sequence"][1]["ordinal"],
-        json!(1)
-    );
-    assert_eq!(
-        decoded["sequence"][2]["ordinal"],
-        json!(2)
-    );
+    assert_eq!(decoded["sequence"][0]["ordinal"], json!(3));
+    assert_eq!(decoded["sequence"][1]["ordinal"], json!(1));
+    assert_eq!(decoded["sequence"][2]["ordinal"], json!(2));
 }
 
 #[test]
@@ -234,12 +217,11 @@ fn canonical_output_orders_object_keys_without_reordering_arrays() {
         }
     });
 
-    let rendered =
-        zcir_canonical::canonical_json_string(
-            &fixture,
-            zcir_canonical::CanonicalOptions::default(),
-        )
-        .expect("canonical string serialization should succeed");
+    let rendered = zcir_canonical::canonical_json_string(
+        &fixture,
+        zcir_canonical::CanonicalOptions::default(),
+    )
+    .expect("canonical string serialization should succeed");
 
     let alpha_position = rendered.find("\"alpha\"").expect("alpha key exists");
     let zeta_position = rendered.find("\"zeta\"").expect("zeta key exists");
@@ -261,8 +243,7 @@ fn canonical_serialization_preserves_unicode_and_escaped_text() {
     });
 
     let bytes = zcir_bytes(&fixture).expect("serialization should succeed");
-    let decoded: Value =
-        serde_json::from_slice(&bytes).expect("serialized data should parse");
+    let decoded: Value = serde_json::from_slice(&bytes).expect("serialized data should parse");
 
     assert_eq!(decoded, fixture);
 }
@@ -280,15 +261,12 @@ fn canonical_serialization_handles_empty_and_scalar_values() {
     ];
 
     for fixture in fixtures {
-        let zcir = zcir_bytes(&fixture)
-            .expect("ZCIR should serialize the JSON fixture");
-        let zuir = zuir_bytes(&fixture)
-            .expect("ZUIR should serialize the JSON fixture");
+        let zcir = zcir_bytes(&fixture).expect("ZCIR should serialize the JSON fixture");
+        let zuir = zuir_bytes(&fixture).expect("ZUIR should serialize the JSON fixture");
 
         assert_eq!(zcir, zuir);
 
-        let decoded: Value =
-            serde_json::from_slice(&zcir).expect("output should parse");
+        let decoded: Value = serde_json::from_slice(&zcir).expect("output should parse");
         assert_eq!(decoded, fixture);
     }
 }
@@ -303,8 +281,7 @@ fn output_budget_exhaustion_is_reported_without_silent_truncation() {
     let budget = complete.len().saturating_sub(1);
     let restricted = zcir_canonical::canonical_json_bytes(
         &fixture,
-        zcir_canonical::CanonicalOptions::default()
-            .with_max_output_bytes(Some(budget)),
+        zcir_canonical::CanonicalOptions::default().with_max_output_bytes(Some(budget)),
     );
 
     assert!(
@@ -329,9 +306,7 @@ fn node_budget_exhaustion_is_reported_explicitly() {
 
     assert!(matches!(
         result,
-        Err(zcir_canonical::CanonicalError::NodeLimitExceeded {
-            limit: 2
-        })
+        Err(zcir_canonical::CanonicalError::NodeLimitExceeded { limit: 2 })
     ));
 }
 
@@ -373,8 +348,7 @@ fn fixture_size_is_a_test_workload_not_a_semantic_limit() {
     // constant above controls this test only. It does not configure ZCIR,
     // ZUIR, the language, a backend, or a runtime.
     let rendered = zcir_bytes(&fixture).expect("fixture should serialize");
-    let decoded: Value =
-        serde_json::from_slice(&rendered).expect("fixture should round-trip");
+    let decoded: Value = serde_json::from_slice(&rendered).expect("fixture should round-trip");
 
     assert_eq!(decoded, fixture);
 }

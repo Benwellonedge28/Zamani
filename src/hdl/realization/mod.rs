@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -210,10 +209,7 @@ mod tests {
     /// The composition root publishes its stable architectural identity.
     #[test]
     fn composition_root_has_stable_identity() {
-        assert_eq!(
-            HDL_REALIZATION_MODULE_NAME,
-            "zamani.hdl.realization"
-        );
+        assert_eq!(HDL_REALIZATION_MODULE_NAME, "zamani.hdl.realization");
         assert_eq!(HDL_REALIZATION_MODULE_SCHEMA_VERSION, 1);
     }
 

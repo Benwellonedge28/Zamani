@@ -65,12 +65,7 @@ use super::core::limits::FrontendLimits;
 use super::core::source::SourceSpan;
 
 use crate::quantum::ir::{
-    validate_circuit_with_limits,
-    CircuitMetadata,
-    Gate,
-    GateKind,
-    QuantumCircuit,
-    QuantumIrLimits,
+    validate_circuit_with_limits, CircuitMetadata, Gate, GateKind, QuantumCircuit, QuantumIrLimits,
 };
 
 /// Configuration controlling a lowering transaction.
@@ -104,10 +99,7 @@ impl Default for LoweringConfig {
 
 impl LoweringConfig {
     /// Creates a configuration using the supplied frontend and IR limits.
-    pub fn new(
-        frontend_limits: FrontendLimits,
-        ir_limits: QuantumIrLimits,
-    ) -> Self {
+    pub fn new(frontend_limits: FrontendLimits, ir_limits: QuantumIrLimits) -> Self {
         Self {
             frontend_limits,
             ir_limits,
@@ -157,10 +149,7 @@ impl LoweringSource {
     }
 
     /// Creates provenance with a diagnostic description.
-    pub fn with_description(
-        span: SourceSpan,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(span: SourceSpan, description: impl Into<String>) -> Self {
         Self {
             span,
             description: Some(description.into()),
@@ -188,17 +177,11 @@ pub struct LoweringOperation {
 impl LoweringOperation {
     /// Creates a lowering operation.
     pub fn new(gate: Gate) -> Self {
-        Self {
-            gate,
-            source: None,
-        }
+        Self { gate, source: None }
     }
 
     /// Creates an operation with source provenance.
-    pub fn with_source(
-        gate: Gate,
-        source: LoweringSource,
-    ) -> Self {
+    pub fn with_source(gate: Gate, source: LoweringSource) -> Self {
         Self {
             gate,
             source: Some(source),
@@ -234,22 +217,14 @@ pub struct LoweringContext {
 
 impl LoweringContext {
     /// Creates a lowering context.
-    pub fn new(
-        config: LoweringConfig,
-        metadata: CircuitMetadata,
-    ) -> FrontendResult<Self> {
+    pub fn new(config: LoweringConfig, metadata: CircuitMetadata) -> FrontendResult<Self> {
         validate_config(&config)?;
 
-        Ok(Self {
-            config,
-            metadata,
-        })
+        Ok(Self { config, metadata })
     }
 
     /// Creates a context with default metadata.
-    pub fn with_defaults(
-        config: LoweringConfig,
-    ) -> FrontendResult<Self> {
+    pub fn with_defaults(config: LoweringConfig) -> FrontendResult<Self> {
         Self::new(config, CircuitMetadata::default())
     }
 
@@ -364,13 +339,9 @@ impl Lowerer {
     {
         let declared_operations = provider.operation_count();
 
-        validate_lowering_capacity(
-            context.config(),
-            declared_operations,
-        )?;
+        validate_lowering_capacity(context.config(), declared_operations)?;
 
-        let mut circuit =
-            QuantumCircuit::new(context.metadata().clone());
+        let mut circuit = QuantumCircuit::new(context.metadata().clone());
 
         let operations = provider.operations(context)?;
 
@@ -381,11 +352,7 @@ impl Lowerer {
 
             actual_operations = actual_operations
                 .checked_add(1)
-                .ok_or_else(|| {
-                    lowering_limit_error(
-                        "lowering operation counter overflow",
-                    )
-                })?;
+                .ok_or_else(|| lowering_limit_error("lowering operation counter overflow"))?;
 
             if actual_operations > declared_operations {
                 return Err(lowering_limit_error(
@@ -393,17 +360,11 @@ impl Lowerer {
                 ));
             }
 
-            validate_operation_capacity(
-                context.config(),
-                &circuit,
-                &operation,
-            )?;
+            validate_operation_capacity(context.config(), &circuit, &operation)?;
 
             circuit
                 .push(operation.gate)
-                .map_err(|error| {
-                    map_ir_error(error, operation.source.as_ref())
-                })?;
+                .map_err(|error| map_ir_error(error, operation.source.as_ref()))?;
         }
 
         if actual_operations != declared_operations {
@@ -414,13 +375,8 @@ impl Lowerer {
         }
 
         if context.config().validates_result() {
-            validate_circuit_with_limits(
-                &circuit,
-                &context.config().ir_limits,
-            )
-            .map_err(|error| {
-                map_ir_error(error, None)
-            })?;
+            validate_circuit_with_limits(&circuit, &context.config().ir_limits)
+                .map_err(|error| map_ir_error(error, None))?;
         }
 
         Ok(LoweringResult::new(circuit))
@@ -431,9 +387,7 @@ impl Lowerer {
 ///
 /// This check happens before allocating a circuit so an invalid
 /// configuration cannot partially execute a lowering transaction.
-pub fn validate_config(
-    config: &LoweringConfig,
-) -> FrontendResult<()> {
+pub fn validate_config(config: &LoweringConfig) -> FrontendResult<()> {
     validate_frontend_limits(&config.frontend_limits)?;
     validate_ir_limits(&config.ir_limits)?;
     Ok(())
@@ -470,21 +424,13 @@ fn validate_operation_capacity(
     circuit: &QuantumCircuit,
     operation: &LoweringOperation,
 ) -> FrontendResult<()> {
-    let current_operations =
-        u64::try_from(circuit.operations().len())
-            .map_err(|_| {
-                lowering_limit_error(
-                    "current operation count cannot be represented as u64",
-                )
-            })?;
+    let current_operations = u64::try_from(circuit.operations().len()).map_err(|_| {
+        lowering_limit_error("current operation count cannot be represented as u64")
+    })?;
 
     let next_operations = current_operations
         .checked_add(1)
-        .ok_or_else(|| {
-            lowering_limit_error(
-                "operation count overflow during lowering",
-            )
-        })?;
+        .ok_or_else(|| lowering_limit_error("operation count overflow during lowering"))?;
 
     config
         .frontend_limits
@@ -496,53 +442,27 @@ fn validate_operation_capacity(
         .check_operations(next_operations)
         .map_err(FrontendError::from)?;
 
-    let qubit_count =
-        u64::try_from(operation.qubit_count())
-            .map_err(|_| {
-                lowering_limit_error(
-                    "operation qubit count cannot be represented as u64",
-                )
-            })?;
+    let qubit_count = u64::try_from(operation.qubit_count())
+        .map_err(|_| lowering_limit_error("operation qubit count cannot be represented as u64"))?;
 
-    let classical_count =
-        u64::try_from(operation.classical_count())
-            .map_err(|_| {
-                lowering_limit_error(
-                    "operation classical-bit count cannot be represented as u64",
-                )
-            })?;
+    let classical_count = u64::try_from(operation.classical_count()).map_err(|_| {
+        lowering_limit_error("operation classical-bit count cannot be represented as u64")
+    })?;
 
-    let existing_qubits =
-        u64::try_from(circuit.qubit_count())
-            .map_err(|_| {
-                lowering_limit_error(
-                    "circuit qubit count cannot be represented as u64",
-                )
-            })?;
+    let existing_qubits = u64::try_from(circuit.qubit_count())
+        .map_err(|_| lowering_limit_error("circuit qubit count cannot be represented as u64"))?;
 
-    let existing_classical =
-        u64::try_from(circuit.classical_bit_count())
-            .map_err(|_| {
-                lowering_limit_error(
-                    "circuit classical-bit count cannot be represented as u64",
-                )
-            })?;
+    let existing_classical = u64::try_from(circuit.classical_bit_count()).map_err(|_| {
+        lowering_limit_error("circuit classical-bit count cannot be represented as u64")
+    })?;
 
     let required_qubits = existing_qubits
         .checked_add(qubit_count)
-        .ok_or_else(|| {
-            lowering_limit_error(
-                "qubit count overflow during lowering",
-            )
-        })?;
+        .ok_or_else(|| lowering_limit_error("qubit count overflow during lowering"))?;
 
     let required_classical = existing_classical
         .checked_add(classical_count)
-        .ok_or_else(|| {
-            lowering_limit_error(
-                "classical-bit count overflow during lowering",
-            )
-        })?;
+        .ok_or_else(|| lowering_limit_error("classical-bit count overflow during lowering"))?;
 
     config
         .frontend_limits
@@ -571,9 +491,7 @@ fn validate_operation_capacity(
 ///
 /// The exact default values remain owned by `FrontendLimits`; this
 /// function validates only internal consistency.
-fn validate_frontend_limits(
-    limits: &FrontendLimits,
-) -> FrontendResult<()> {
+fn validate_frontend_limits(limits: &FrontendLimits) -> FrontendResult<()> {
     if limits.max_operations() == 0 {
         return Err(lowering_limit_error(
             "frontend max_operations must be greater than zero",
@@ -586,9 +504,7 @@ fn validate_frontend_limits(
 /// Validates canonical IR limits.
 ///
 /// The exact policy remains owned by `QuantumIrLimits`.
-fn validate_ir_limits(
-    limits: &QuantumIrLimits,
-) -> FrontendResult<()> {
+fn validate_ir_limits(limits: &QuantumIrLimits) -> FrontendResult<()> {
     if limits.max_operations() == 0 {
         return Err(lowering_limit_error(
             "Quantum IR max_operations must be greater than zero",
@@ -602,18 +518,13 @@ fn validate_ir_limits(
 ///
 /// The frontend must not expose format-specific or backend-specific
 /// errors directly to callers.
-fn map_ir_error<E>(
-    error: E,
-    source: Option<&LoweringSource>,
-) -> FrontendError
+fn map_ir_error<E>(error: E, source: Option<&LoweringSource>) -> FrontendError
 where
     E: fmt::Display,
 {
     let message = match source {
         Some(source) => match &source.description {
-            Some(description) => format!(
-                "failed to lower `{description}`: {error}"
-            ),
+            Some(description) => format!("failed to lower `{description}`: {error}"),
             None => format!("failed to lower operation: {error}"),
         },
         None => format!("lowering failed: {error}"),
@@ -624,9 +535,7 @@ where
 
 /// Creates a frontend limit error for failures that occur before a
 /// specific `FrontendLimitViolation` exists.
-fn lowering_limit_error(
-    message: impl Into<String>,
-) -> FrontendError {
+fn lowering_limit_error(message: impl Into<String>) -> FrontendError {
     FrontendError::lowering_limit(message.into())
 }
 
@@ -646,9 +555,8 @@ mod tests {
     fn context_preserves_configuration() {
         let config = LoweringConfig::default();
 
-        let context =
-            LoweringContext::with_defaults(config.clone())
-                .expect("default lowering configuration must be valid");
+        let context = LoweringContext::with_defaults(config.clone())
+            .expect("default lowering configuration must be valid");
 
         assert_eq!(
             context.config().validates_result(),
@@ -658,8 +566,7 @@ mod tests {
 
     #[test]
     fn source_constructor_is_deterministic() {
-        let span = SourceSpan::new(0, 0, 3)
-            .expect("test span must be valid");
+        let span = SourceSpan::new(0, 0, 3).expect("test span must be valid");
 
         let source = LoweringSource::new(span);
 
@@ -669,22 +576,16 @@ mod tests {
 
     #[test]
     fn source_description_is_preserved() {
-        let span = SourceSpan::new(0, 0, 3)
-            .expect("test span must be valid");
+        let span = SourceSpan::new(0, 0, 3).expect("test span must be valid");
 
-        let source =
-            LoweringSource::with_description(span, "test operation");
+        let source = LoweringSource::with_description(span, "test operation");
 
-        assert_eq!(
-            source.description.as_deref(),
-            Some("test operation")
-        );
+        assert_eq!(source.description.as_deref(), Some("test operation"));
     }
 
     #[test]
     fn lowering_result_exposes_circuit() {
-        let circuit =
-            QuantumCircuit::new(CircuitMetadata::default());
+        let circuit = QuantumCircuit::new(CircuitMetadata::default());
 
         let result = LoweringResult::new(circuit);
 
@@ -704,8 +605,7 @@ mod tests {
     fn zero_operation_capacity_is_rejected() {
         let config = LoweringConfig::default();
 
-        let result =
-            validate_lowering_capacity(&config, 0);
+        let result = validate_lowering_capacity(&config, 0);
 
         assert!(result.is_ok());
     }
@@ -714,13 +614,9 @@ mod tests {
     fn operation_count_above_frontend_limit_is_rejected() {
         let config = LoweringConfig::default();
 
-        let count = config
-            .frontend_limits
-            .max_operations()
-            .saturating_add(1);
+        let count = config.frontend_limits.max_operations().saturating_add(1);
 
-        let result =
-            validate_lowering_capacity(&config, count);
+        let result = validate_lowering_capacity(&config, count);
 
         assert!(result.is_err());
     }
@@ -729,13 +625,9 @@ mod tests {
     fn operation_count_above_ir_limit_is_rejected() {
         let config = LoweringConfig::default();
 
-        let count = config
-            .ir_limits
-            .max_operations()
-            .saturating_add(1);
+        let count = config.ir_limits.max_operations().saturating_add(1);
 
-        let result =
-            validate_lowering_capacity(&config, count);
+        let result = validate_lowering_capacity(&config, count);
 
         assert!(result.is_err());
     }
@@ -748,16 +640,11 @@ mod tests {
             fn operations(
                 &self,
                 _context: &LoweringContext,
-            ) -> FrontendResult<
-                Box<
-                    dyn Iterator<
-                            Item = FrontendResult<LoweringOperation>,
-                        > + '_,
-                >,
-            > {
-                Ok(Box::new(
-                    std::iter::empty::<FrontendResult<LoweringOperation>>(),
-                ))
+            ) -> FrontendResult<Box<dyn Iterator<Item = FrontendResult<LoweringOperation>> + '_>>
+            {
+                Ok(Box::new(std::iter::empty::<
+                    FrontendResult<LoweringOperation>,
+                >()))
             }
 
             fn operation_count(&self) -> u64 {
@@ -765,16 +652,12 @@ mod tests {
             }
         }
 
-        let context =
-            LoweringContext::with_defaults(
-                LoweringConfig::default(),
-            )
+        let context = LoweringContext::with_defaults(LoweringConfig::default())
             .expect("default configuration must be valid");
 
-        let result =
-            Lowerer::new()
-                .lower(&EmptyProvider, &context)
-                .expect("empty lowering must succeed");
+        let result = Lowerer::new()
+            .lower(&EmptyProvider, &context)
+            .expect("empty lowering must succeed");
 
         assert_eq!(result.operation_count(), 0);
     }
@@ -787,16 +670,11 @@ mod tests {
             fn operations(
                 &self,
                 _context: &LoweringContext,
-            ) -> FrontendResult<
-                Box<
-                    dyn Iterator<
-                            Item = FrontendResult<LoweringOperation>,
-                        > + '_,
-                >,
-            > {
-                Ok(Box::new(
-                    std::iter::empty::<FrontendResult<LoweringOperation>>(),
-                ))
+            ) -> FrontendResult<Box<dyn Iterator<Item = FrontendResult<LoweringOperation>> + '_>>
+            {
+                Ok(Box::new(std::iter::empty::<
+                    FrontendResult<LoweringOperation>,
+                >()))
             }
 
             fn operation_count(&self) -> u64 {
@@ -804,15 +682,10 @@ mod tests {
             }
         }
 
-        let context =
-            LoweringContext::with_defaults(
-                LoweringConfig::default(),
-            )
+        let context = LoweringContext::with_defaults(LoweringConfig::default())
             .expect("default configuration must be valid");
 
-        let result =
-            Lowerer::new()
-                .lower(&MismatchProvider, &context);
+        let result = Lowerer::new().lower(&MismatchProvider, &context);
 
         assert!(result.is_err());
     }
@@ -825,13 +698,8 @@ mod tests {
             fn operations(
                 &self,
                 _context: &LoweringContext,
-            ) -> FrontendResult<
-                Box<
-                    dyn Iterator<
-                            Item = FrontendResult<LoweringOperation>,
-                        > + '_,
-                >,
-            > {
+            ) -> FrontendResult<Box<dyn Iterator<Item = FrontendResult<LoweringOperation>> + '_>>
+            {
                 panic!("operation iterator must not be requested");
             }
 
@@ -840,24 +708,17 @@ mod tests {
             }
         }
 
-        let context =
-            LoweringContext::with_defaults(
-                LoweringConfig::default(),
-            )
+        let context = LoweringContext::with_defaults(LoweringConfig::default())
             .expect("default configuration must be valid");
 
-        let result =
-            Lowerer::new()
-                .lower(&HugeProvider, &context);
+        let result = Lowerer::new().lower(&HugeProvider, &context);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn lowering_without_final_validation_is_supported() {
-        let config =
-            LoweringConfig::default()
-                .without_final_validation();
+        let config = LoweringConfig::default().without_final_validation();
 
         assert!(!config.validates_result());
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -125,9 +124,7 @@ pub struct ErrorCode(String);
 
 impl ErrorCode {
     /// Constructs a validated error code.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, ErrorCodeValidationError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, ErrorCodeValidationError> {
         let value = value.into();
 
         if value.is_empty() {
@@ -148,10 +145,8 @@ impl ErrorCode {
                 continue;
             }
 
-            let valid = byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'-'
-                || byte == b'_';
+            let valid =
+                byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_';
 
             if !valid {
                 return Err(ErrorCodeValidationError::InvalidCharacter);
@@ -165,10 +160,7 @@ impl ErrorCode {
             previous_was_separator = false;
         }
 
-        if !segment_has_character
-            || value.ends_with('-')
-            || value.ends_with('_')
-        {
+        if !segment_has_character || value.ends_with('-') || value.ends_with('_') {
             return Err(ErrorCodeValidationError::InvalidBoundary);
         }
 
@@ -372,9 +364,7 @@ impl Retryability {
         match self {
             Self::Unknown => "unknown",
             Self::NotRetryable => "not_retryable",
-            Self::RetryableAfterConditionChange => {
-                "retryable_after_condition_change"
-            }
+            Self::RetryableAfterConditionChange => "retryable_after_condition_change",
             Self::Retryable => "retryable",
             Self::SafeToRetry => "safe_to_retry",
         }
@@ -412,9 +402,7 @@ impl RecoveryDisposition {
             Self::RecoveryRequired => "recovery_required",
             Self::CheckpointRequired => "checkpoint_required",
             Self::RecoveryUnavailable => "recovery_unavailable",
-            Self::ExternalInterventionRequired => {
-                "external_intervention_required"
-            }
+            Self::ExternalInterventionRequired => "external_intervention_required",
         }
     }
 }
@@ -554,11 +542,7 @@ pub struct ZurError {
 impl ZurError {
     /// Creates an error from an already validated code.
     #[must_use]
-    pub fn new(
-        kind: ErrorKind,
-        code: ErrorCode,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: ErrorKind, code: ErrorCode, message: impl Into<String>) -> Self {
         Self {
             kind,
             code,
@@ -593,36 +577,20 @@ impl ZurError {
         Self::with_code(ErrorKind::Other, code, message)
     }
 
-    fn standard(
-        kind: ErrorKind,
-        code: &'static str,
-        message: impl Into<String>,
-    ) -> Self {
+    fn standard(kind: ErrorKind, code: &'static str, message: impl Into<String>) -> Self {
         // These identifiers are private, fixed, reviewed constants.
         // Dynamic identifiers always pass through ErrorCode::new().
-        Self::new(
-            kind,
-            ErrorCode(code.to_owned()),
-            message,
-        )
+        Self::new(kind, ErrorCode(code.to_owned()), message)
     }
 
     #[must_use]
     pub fn invalid_input(message: impl Into<String>) -> Self {
-        Self::standard(
-            ErrorKind::InvalidInput,
-            "zur.input.invalid",
-            message,
-        )
+        Self::standard(ErrorKind::InvalidInput, "zur.input.invalid", message)
     }
 
     #[must_use]
     pub fn invalid_data(message: impl Into<String>) -> Self {
-        Self::standard(
-            ErrorKind::InvalidData,
-            "zur.data.invalid",
-            message,
-        )
+        Self::standard(ErrorKind::InvalidData, "zur.data.invalid", message)
     }
 
     #[must_use]
@@ -636,11 +604,7 @@ impl ZurError {
 
     #[must_use]
     pub fn unsupported(message: impl Into<String>) -> Self {
-        Self::standard(
-            ErrorKind::Unsupported,
-            "zur.operation.unsupported",
-            message,
-        )
+        Self::standard(ErrorKind::Unsupported, "zur.operation.unsupported", message)
     }
 
     #[must_use]
@@ -663,11 +627,7 @@ impl ZurError {
 
     #[must_use]
     pub fn infeasible(message: impl Into<String>) -> Self {
-        Self::standard(
-            ErrorKind::Infeasible,
-            "zur.execution.infeasible",
-            message,
-        )
+        Self::standard(ErrorKind::Infeasible, "zur.execution.infeasible", message)
     }
 
     #[must_use]
@@ -699,20 +659,12 @@ impl ZurError {
 
     #[must_use]
     pub fn cancelled(message: impl Into<String>) -> Self {
-        Self::standard(
-            ErrorKind::Cancelled,
-            "zur.execution.cancelled",
-            message,
-        )
+        Self::standard(ErrorKind::Cancelled, "zur.execution.cancelled", message)
     }
 
     #[must_use]
     pub fn timed_out(message: impl Into<String>) -> Self {
-        Self::standard(
-            ErrorKind::TimedOut,
-            "zur.execution.timed_out",
-            message,
-        )
+        Self::standard(ErrorKind::TimedOut, "zur.execution.timed_out", message)
     }
 
     #[must_use]
@@ -726,11 +678,7 @@ impl ZurError {
 
     #[must_use]
     pub fn internal(message: impl Into<String>) -> Self {
-        Self::standard(
-            ErrorKind::Internal,
-            "zur.internal.failure",
-            message,
-        )
+        Self::standard(ErrorKind::Internal, "zur.internal.failure", message)
     }
 
     // ------------------------------------------------------------------------
@@ -881,9 +829,7 @@ impl ZurError {
     }
 
     #[must_use]
-    pub fn source_error(
-        &self,
-    ) -> Option<&(dyn StdError + Send + Sync + 'static)> {
+    pub fn source_error(&self) -> Option<&(dyn StdError + Send + Sync + 'static)> {
         self.source.as_deref()
     }
 
@@ -923,13 +869,7 @@ impl fmt::Debug for ZurError {
 
 impl fmt::Display for ZurError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{} [{}]: {}",
-            self.kind,
-            self.code,
-            self.message
-        )?;
+        write!(f, "{} [{}]: {}", self.kind, self.code, self.message)?;
 
         if let Some(component) = &self.component {
             write!(f, " (component: {component})")?;
@@ -967,12 +907,7 @@ impl From<io::Error> for ZurError {
     fn from(source: io::Error) -> Self {
         let message = source.to_string();
 
-        Self::standard(
-            ErrorKind::Io,
-            "zur.io.operation_failed",
-            message,
-        )
-        .with_source(source)
+        Self::standard(ErrorKind::Io, "zur.io.operation_failed", message).with_source(source)
     }
 }
 
@@ -995,31 +930,21 @@ mod tests {
 
     #[test]
     fn accepts_standard_error_codes() {
-        let code = ErrorCode::new("zur.execution.failed")
-            .expect("valid code");
+        let code = ErrorCode::new("zur.execution.failed").expect("valid code");
 
         assert_eq!(code.as_str(), "zur.execution.failed");
     }
 
     #[test]
     fn accepts_future_domain_codes() {
-        let code = ErrorCode::new(
-            "photonics.calibration.unavailable",
-        )
-        .expect("future domain code");
+        let code = ErrorCode::new("photonics.calibration.unavailable").expect("future domain code");
 
-        assert_eq!(
-            code.as_str(),
-            "photonics.calibration.unavailable"
-        );
+        assert_eq!(code.as_str(), "photonics.calibration.unavailable");
     }
 
     #[test]
     fn rejects_invalid_error_codes() {
-        assert_eq!(
-            ErrorCode::new(""),
-            Err(ErrorCodeValidationError::Empty)
-        );
+        assert_eq!(ErrorCode::new(""), Err(ErrorCodeValidationError::Empty));
 
         assert_eq!(
             ErrorCode::new("zur..memory"),
@@ -1089,13 +1014,9 @@ mod tests {
 
     #[test]
     fn preserves_causal_source() {
-        let source = io::Error::new(
-            io::ErrorKind::NotFound,
-            "file unavailable",
-        );
+        let source = io::Error::new(io::ErrorKind::NotFound, "file unavailable");
 
-        let error = ZurError::internal("operation failed")
-            .with_source(source);
+        let error = ZurError::internal("operation failed").with_source(source);
 
         assert!(error.source_error().is_some());
         assert!(StdError::source(&error).is_some());
@@ -1103,10 +1024,7 @@ mod tests {
 
     #[test]
     fn converts_io_errors() {
-        let source = io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "permission denied",
-        );
+        let source = io::Error::new(io::ErrorKind::PermissionDenied, "permission denied");
 
         let error = ZurError::from(source);
 
@@ -1123,10 +1041,7 @@ mod tests {
         )
         .expect("valid provider error");
 
-        assert_eq!(
-            error.code().as_str(),
-            "photonics.device.calibration_failed"
-        );
+        assert_eq!(error.code().as_str(), "photonics.device.calibration_failed");
     }
 
     #[test]
@@ -1134,8 +1049,7 @@ mod tests {
         let segment = "a".repeat(16_384);
         let code = format!("zur.{segment}.failure");
 
-        let parsed = ErrorCode::new(code.clone())
-            .expect("valid dynamically sized code");
+        let parsed = ErrorCode::new(code.clone()).expect("valid dynamically sized code");
 
         assert_eq!(parsed.as_str(), code);
     }
@@ -1158,9 +1072,7 @@ mod tests {
     #[test]
     fn external_intervention_is_explicit() {
         let error = ZurError::internal("manual intervention required")
-            .with_recovery(
-                RecoveryDisposition::ExternalInterventionRequired,
-            );
+            .with_recovery(RecoveryDisposition::ExternalInterventionRequired);
 
         assert!(error.requires_external_intervention());
     }

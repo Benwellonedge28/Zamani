@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Canonical metadata for Zamani lexical token kinds.
@@ -242,10 +241,7 @@ impl TokenMetadata {
     }
 
     /// Adds several documented source spellings.
-    pub fn with_spellings<I, S>(
-        mut self,
-        spellings: I,
-    ) -> Result<Self, TokenMetadataError>
+    pub fn with_spellings<I, S>(mut self, spellings: I) -> Result<Self, TokenMetadataError>
     where
         I: IntoIterator<Item = S>,
         S: Into<String>,
@@ -396,10 +392,7 @@ impl fmt::Display for TokenMetadataError {
                 write!(f, "token canonical name must not be empty")
             }
             Self::EmptySpelling { canonical_name } => {
-                write!(
-                    f,
-                    "token `{canonical_name}` has an empty source spelling"
-                )
+                write!(f, "token `{canonical_name}` has an empty source spelling")
             }
             Self::EmptyDescription { canonical_name } => {
                 write!(f, "token `{canonical_name}` has an empty description")
@@ -451,10 +444,7 @@ impl TokenMetadataRegistry {
     /// Registers one metadata record.
     ///
     /// Registration is atomic: an error leaves the registry unchanged.
-    pub fn register(
-        &mut self,
-        metadata: TokenMetadata,
-    ) -> Result<(), TokenMetadataError> {
+    pub fn register(&mut self, metadata: TokenMetadata) -> Result<(), TokenMetadataError> {
         metadata.validate()?;
 
         if self.by_kind.contains_key(&metadata.kind) {
@@ -480,10 +470,7 @@ impl TokenMetadataRegistry {
     ///
     /// If any record is invalid or conflicts with an existing record, none
     /// of the records in this batch are committed.
-    pub fn register_batch<I>(
-        &mut self,
-        metadata: I,
-    ) -> Result<(), TokenMetadataError>
+    pub fn register_batch<I>(&mut self, metadata: I) -> Result<(), TokenMetadataError>
     where
         I: IntoIterator<Item = TokenMetadata>,
     {
@@ -528,10 +515,7 @@ impl TokenMetadataRegistry {
     }
 
     /// Iterates metadata filtered by category, preserving deterministic order.
-    pub fn by_category(
-        &self,
-        category: TokenCategory,
-    ) -> impl Iterator<Item = &TokenMetadata> {
+    pub fn by_category(&self, category: TokenCategory) -> impl Iterator<Item = &TokenMetadata> {
         self.by_kind
             .values()
             .filter(move |metadata| metadata.category == category)
@@ -542,11 +526,7 @@ impl TokenMetadataRegistry {
 mod tests {
     use super::*;
 
-    fn metadata(
-        kind: TokenKind,
-        name: &str,
-        category: TokenCategory,
-    ) -> TokenMetadata {
+    fn metadata(kind: TokenKind, name: &str, category: TokenCategory) -> TokenMetadata {
         TokenMetadata::new(kind, name, category)
     }
 
@@ -568,11 +548,7 @@ mod tests {
 
     #[test]
     fn metadata_rejects_empty_canonical_name() {
-        let record = metadata(
-            TokenKind::Identifier,
-            "   ",
-            TokenCategory::Identifier,
-        );
+        let record = metadata(TokenKind::Identifier, "   ", TokenCategory::Identifier);
 
         assert_eq!(
             record.validate(),
@@ -627,7 +603,9 @@ mod tests {
         assert!(registry.contains_kind(TokenKind::Identifier));
         assert!(registry.contains_name("Identifier"));
         assert_eq!(
-            registry.get(TokenKind::Identifier).map(TokenMetadata::canonical_name),
+            registry
+                .get(TokenKind::Identifier)
+                .map(TokenMetadata::canonical_name),
             Some("Identifier")
         );
         assert_eq!(
@@ -657,10 +635,7 @@ mod tests {
             ))
             .expect_err("a kind must have one canonical metadata record");
 
-        assert!(matches!(
-            error,
-            TokenMetadataError::DuplicateKind { .. }
-        ));
+        assert!(matches!(error, TokenMetadataError::DuplicateKind { .. }));
         assert_eq!(registry.len(), 1);
         assert!(registry.get_by_name("AnotherIdentifierName").is_none());
     }
@@ -702,11 +677,7 @@ mod tests {
                 "Identifier",
                 TokenCategory::Identifier,
             ),
-            metadata(
-                TokenKind::Eof,
-                "Identifier",
-                TokenCategory::EndOfInput,
-            ),
+            metadata(TokenKind::Eof, "Identifier", TokenCategory::EndOfInput),
         ]);
 
         assert!(result.is_err());
@@ -718,11 +689,7 @@ mod tests {
         let mut registry = TokenMetadataRegistry::new();
 
         registry
-            .register(metadata(
-                TokenKind::Eof,
-                "Eof",
-                TokenCategory::EndOfInput,
-            ))
+            .register(metadata(TokenKind::Eof, "Eof", TokenCategory::EndOfInput))
             .expect("registration should succeed");
 
         registry
@@ -733,14 +700,8 @@ mod tests {
             ))
             .expect("registration should succeed");
 
-        let first: Vec<_> = registry
-            .iter()
-            .map(TokenMetadata::canonical_name)
-            .collect();
-        let second: Vec<_> = registry
-            .iter()
-            .map(TokenMetadata::canonical_name)
-            .collect();
+        let first: Vec<_> = registry.iter().map(TokenMetadata::canonical_name).collect();
+        let second: Vec<_> = registry.iter().map(TokenMetadata::canonical_name).collect();
 
         assert_eq!(first, second);
     }
@@ -772,13 +733,9 @@ mod tests {
             replacement: Some("CanonicalReplacement".to_owned()),
         };
 
-        let record = metadata(
-            TokenKind::Identifier,
-            "LegacyToken",
-            TokenCategory::Other,
-        )
-        .with_stability(TokenStability::Deprecated)
-        .with_lifecycle(lifecycle.clone());
+        let record = metadata(TokenKind::Identifier, "LegacyToken", TokenCategory::Other)
+            .with_stability(TokenStability::Deprecated)
+            .with_lifecycle(lifecycle.clone());
 
         assert!(record.validate().is_ok());
         assert_eq!(record.lifecycle(), &lifecycle);
@@ -798,11 +755,7 @@ mod tests {
             .expect("registration should succeed");
 
         registry
-            .register(metadata(
-                TokenKind::Eof,
-                "Eof",
-                TokenCategory::EndOfInput,
-            ))
+            .register(metadata(TokenKind::Eof, "Eof", TokenCategory::EndOfInput))
             .expect("registration should succeed");
 
         let names: Vec<_> = registry

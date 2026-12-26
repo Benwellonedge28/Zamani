@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -449,17 +448,9 @@ impl OperationContext {
             None => "operation was cancelled".to_owned(),
         };
 
-        Err(
-            Error::new(ErrorKind::Cancelled, message)
-                .in_component(
-                    self.component()
-                        .unwrap_or("stdlib.context"),
-                )
-                .during_operation(
-                    self.operation()
-                        .unwrap_or("operation"),
-                ),
-        )
+        Err(Error::new(ErrorKind::Cancelled, message)
+            .in_component(self.component().unwrap_or("stdlib.context"))
+            .during_operation(self.operation().unwrap_or("operation")))
     }
 
     /// Retrieves an extension by its concrete Rust type.
@@ -598,14 +589,8 @@ impl OperationContextBuilder {
     ///
     /// Returns InvalidInput when the value is empty, whitespace-only
     /// or contains control characters.
-    pub fn with_component(
-        mut self,
-        component: impl Into<String>,
-    ) -> Result<Self> {
-        self.component = Some(validated_label(
-            component,
-            "component",
-        )?);
+    pub fn with_component(mut self, component: impl Into<String>) -> Result<Self> {
+        self.component = Some(validated_label(component, "component")?);
 
         Ok(self)
     }
@@ -619,14 +604,8 @@ impl OperationContextBuilder {
     ///
     /// Returns InvalidInput when the value is empty, whitespace-only
     /// or contains control characters.
-    pub fn with_operation(
-        mut self,
-        operation: impl Into<String>,
-    ) -> Result<Self> {
-        self.operation = Some(validated_label(
-            operation,
-            "operation",
-        )?);
+    pub fn with_operation(mut self, operation: impl Into<String>) -> Result<Self> {
+        self.operation = Some(validated_label(operation, "operation")?);
 
         Ok(self)
     }
@@ -640,10 +619,7 @@ impl OperationContextBuilder {
     ///
     /// Returns InvalidInput when the value is empty, whitespace-only
     /// or contains control characters.
-    pub fn with_scope(
-        mut self,
-        scope: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Result<Self> {
         self.scope = Some(validated_label(scope, "scope")?);
 
         Ok(self)
@@ -656,10 +632,7 @@ impl OperationContextBuilder {
     /// Runtime-specific cancellation tokens can be adapted to
     /// CancellationSignal without this module depending on the runtime.
     #[must_use]
-    pub fn with_cancellation(
-        mut self,
-        cancellation: Arc<dyn CancellationSignal>,
-    ) -> Self {
+    pub fn with_cancellation(mut self, cancellation: Arc<dyn CancellationSignal>) -> Self {
         self.cancellation = cancellation;
         self
     }
@@ -677,30 +650,22 @@ impl OperationContextBuilder {
     ///
     /// Returns AlreadyExists if an extension of the same concrete type
     /// is already present.
-    pub fn with_extension<T>(
-        mut self,
-        extension: T,
-    ) -> Result<Self>
+    pub fn with_extension<T>(mut self, extension: T) -> Result<Self>
     where
         T: Any + Send + Sync,
     {
         let type_id = TypeId::of::<T>();
 
         if self.extensions.contains_key(&type_id) {
-            return Err(
-                Error::new(
-                    ErrorKind::AlreadyExists,
-                    "an extension of this concrete type already exists",
-                )
-                .in_component("stdlib.context")
-                .during_operation("with_extension"),
-            );
+            return Err(Error::new(
+                ErrorKind::AlreadyExists,
+                "an extension of this concrete type already exists",
+            )
+            .in_component("stdlib.context")
+            .during_operation("with_extension"));
         }
 
-        self.extensions.insert(
-            type_id,
-            Arc::new(extension),
-        );
+        self.extensions.insert(type_id, Arc::new(extension));
 
         Ok(self)
     }
@@ -713,24 +678,19 @@ impl OperationContextBuilder {
     ///
     /// Returns AlreadyExists if an extension of the same concrete type
     /// is already present.
-    pub fn with_shared_extension<T>(
-        mut self,
-        extension: Arc<T>,
-    ) -> Result<Self>
+    pub fn with_shared_extension<T>(mut self, extension: Arc<T>) -> Result<Self>
     where
         T: Any + Send + Sync,
     {
         let type_id = TypeId::of::<T>();
 
         if self.extensions.contains_key(&type_id) {
-            return Err(
-                Error::new(
-                    ErrorKind::AlreadyExists,
-                    "an extension of this concrete type already exists",
-                )
-                .in_component("stdlib.context")
-                .during_operation("with_shared_extension"),
-            );
+            return Err(Error::new(
+                ErrorKind::AlreadyExists,
+                "an extension of this concrete type already exists",
+            )
+            .in_component("stdlib.context")
+            .during_operation("with_shared_extension"));
         }
 
         self.extensions.insert(type_id, extension);
@@ -745,17 +705,12 @@ impl OperationContextBuilder {
     ///
     /// Returns the builder for continued construction.
     #[must_use]
-    pub fn replace_extension<T>(
-        mut self,
-        extension: T,
-    ) -> Self
+    pub fn replace_extension<T>(mut self, extension: T) -> Self
     where
         T: Any + Send + Sync,
     {
-        self.extensions.insert(
-            TypeId::of::<T>(),
-            Arc::new(extension),
-        );
+        self.extensions
+            .insert(TypeId::of::<T>(), Arc::new(extension));
 
         self
     }
@@ -810,32 +765,25 @@ impl fmt::Debug for OperationContextBuilder {
 ///
 /// Control characters are rejected because these values may appear
 /// in logs, diagnostics and structured metadata.
-fn validated_label(
-    value: impl Into<String>,
-    field: &'static str,
-) -> Result<Arc<str>> {
+fn validated_label(value: impl Into<String>, field: &'static str) -> Result<Arc<str>> {
     let value = value.into();
 
     if value.trim().is_empty() {
-        return Err(
-            Error::new(
-                ErrorKind::InvalidInput,
-                format!("{field} must not be empty or whitespace-only"),
-            )
-            .in_component("stdlib.context")
-            .during_operation("validate_context_metadata"),
-        );
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("{field} must not be empty or whitespace-only"),
+        )
+        .in_component("stdlib.context")
+        .during_operation("validate_context_metadata"));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            Error::new(
-                ErrorKind::InvalidInput,
-                format!("{field} must not contain control characters"),
-            )
-            .in_component("stdlib.context")
-            .during_operation("validate_context_metadata"),
-        );
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("{field} must not contain control characters"),
+        )
+        .in_component("stdlib.context")
+        .during_operation("validate_context_metadata"));
     }
 
     Ok(Arc::<str>::from(value))
@@ -874,8 +822,7 @@ mod tests {
         }
 
         fn cancellation_reason(&self) -> Option<String> {
-            self.is_cancelled()
-                .then(|| "test cancellation".to_owned())
+            self.is_cancelled().then(|| "test cancellation".to_owned())
         }
     }
 
@@ -923,38 +870,22 @@ mod tests {
 
     #[test]
     fn metadata_rejects_empty_values() {
-        assert!(
-            OperationContext::builder()
-                .with_component("")
-                .is_err()
-        );
+        assert!(OperationContext::builder().with_component("").is_err());
 
-        assert!(
-            OperationContext::builder()
-                .with_operation("   ")
-                .is_err()
-        );
+        assert!(OperationContext::builder().with_operation("   ").is_err());
 
-        assert!(
-            OperationContext::builder()
-                .with_scope("\t")
-                .is_err()
-        );
+        assert!(OperationContext::builder().with_scope("\t").is_err());
     }
 
     #[test]
     fn metadata_rejects_control_characters() {
-        assert!(
-            OperationContext::builder()
-                .with_component("stdlib\nnumeric")
-                .is_err()
-        );
+        assert!(OperationContext::builder()
+            .with_component("stdlib\nnumeric")
+            .is_err());
 
-        assert!(
-            OperationContext::builder()
-                .with_operation("operation\u{0000}name")
-                .is_err()
-        );
+        assert!(OperationContext::builder()
+            .with_operation("operation\u{0000}name")
+            .is_err());
     }
 
     #[test]
@@ -966,10 +897,7 @@ mod tests {
             .expect("value should not be rejected by an arbitrary length limit")
             .build();
 
-        assert_eq!(
-            context.operation(),
-            Some(long_value.as_str())
-        );
+        assert_eq!(context.operation(), Some(long_value.as_str()));
     }
 
     #[test]
@@ -998,10 +926,7 @@ mod tests {
             .extension::<TestIdentity>()
             .expect("identity extension");
 
-        assert_eq!(
-            identity.subject,
-            "principal-reference"
-        );
+        assert_eq!(identity.subject, "principal-reference");
 
         assert!(context.has_extension::<TestIdentity>());
         assert!(!context.has_extension::<TestPolicyContext>());
@@ -1026,17 +951,11 @@ mod tests {
 
         assert_eq!(context.extension_count(), 3);
 
-        assert!(
-            context.extension::<TestIdentity>().is_some()
-        );
+        assert!(context.extension::<TestIdentity>().is_some());
 
-        assert!(
-            context.extension::<TestPolicyContext>().is_some()
-        );
+        assert!(context.extension::<TestPolicyContext>().is_some());
 
-        assert!(
-            context.extension::<TestTraceContext>().is_some()
-        );
+        assert!(context.extension::<TestTraceContext>().is_some());
     }
 
     #[test]

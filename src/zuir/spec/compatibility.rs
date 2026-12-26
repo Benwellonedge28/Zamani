@@ -389,33 +389,43 @@ impl CompatibilityReport {
     /// Resource exhaustion is kept distinct from semantic incompatibility.
     #[must_use]
     pub fn status(&self) -> CompatibilityStatus {
-        if self.decisions.iter().any(|d| {
-            d.status == CompatibilityStatus::Incompatible
-        }) {
+        if self
+            .decisions
+            .iter()
+            .any(|d| d.status == CompatibilityStatus::Incompatible)
+        {
             return CompatibilityStatus::Incompatible;
         }
 
-        if self.decisions.iter().any(|d| {
-            d.status == CompatibilityStatus::ResourceExhausted
-        }) {
+        if self
+            .decisions
+            .iter()
+            .any(|d| d.status == CompatibilityStatus::ResourceExhausted)
+        {
             return CompatibilityStatus::ResourceExhausted;
         }
 
-        if self.decisions.iter().any(|d| {
-            d.status == CompatibilityStatus::Unknown
-        }) {
+        if self
+            .decisions
+            .iter()
+            .any(|d| d.status == CompatibilityStatus::Unknown)
+        {
             return CompatibilityStatus::Unknown;
         }
 
-        if self.decisions.iter().any(|d| {
-            d.status == CompatibilityStatus::RequiresMigration
-        }) {
+        if self
+            .decisions
+            .iter()
+            .any(|d| d.status == CompatibilityStatus::RequiresMigration)
+        {
             return CompatibilityStatus::RequiresMigration;
         }
 
-        if self.decisions.iter().all(|d| {
-            d.status == CompatibilityStatus::Compatible
-        }) {
+        if self
+            .decisions
+            .iter()
+            .all(|d| d.status == CompatibilityStatus::Compatible)
+        {
             return CompatibilityStatus::Compatible;
         }
 
@@ -426,18 +436,16 @@ impl CompatibilityReport {
     #[must_use]
     pub fn is_compatible_without_migration(&self) -> bool {
         !self.decisions.is_empty()
-            && self.decisions.iter().all(|d| {
-                d.status == CompatibilityStatus::Compatible
-            })
+            && self
+                .decisions
+                .iter()
+                .all(|d| d.status == CompatibilityStatus::Compatible)
     }
 
     /// Whether interpretation must be rejected pending migration or review.
     #[must_use]
     pub fn must_reject_without_resolution(&self) -> bool {
-        !matches!(
-            self.status(),
-            CompatibilityStatus::Compatible
-        )
+        !matches!(self.status(), CompatibilityStatus::Compatible)
     }
 
     /// Return the migration requirements in report order.
@@ -448,10 +456,7 @@ impl CompatibilityReport {
 
     /// Find the decision for a dimension.
     #[must_use]
-    pub fn decision(
-        &self,
-        dimension: CompatibilityDimension,
-    ) -> Option<&DimensionDecision> {
+    pub fn decision(&self, dimension: CompatibilityDimension) -> Option<&DimensionDecision> {
         self.decisions.iter().find(|d| d.dimension == dimension)
     }
 
@@ -692,15 +697,14 @@ pub struct CompatibilityConformance {
 }
 
 /// Normative minimum conformance requirements.
-pub const REQUIRED_CONFORMANCE: CompatibilityConformance =
-    CompatibilityConformance {
-        requires_semantic_preservation: true,
-        requires_explicit_migrations: true,
-        rejects_unknown_required_semantics: true,
-        separates_resource_exhaustion: true,
-        requires_deterministic_reports: true,
-        forbids_unsafe_code: true,
-    };
+pub const REQUIRED_CONFORMANCE: CompatibilityConformance = CompatibilityConformance {
+    requires_semantic_preservation: true,
+    requires_explicit_migrations: true,
+    rejects_unknown_required_semantics: true,
+    separates_resource_exhaustion: true,
+    requires_deterministic_reports: true,
+    forbids_unsafe_code: true,
+};
 
 // ============================================================================
 // Tests
@@ -763,12 +767,7 @@ mod tests {
     fn exact_version_is_compatible() {
         let version = VersionTriple::new(1, 2, 3);
 
-        let decision = compare_version_triples(
-            version,
-            version,
-            version,
-            false,
-        );
+        let decision = compare_version_triples(version, version, version, false);
 
         assert_eq!(decision.status, CompatibilityStatus::Compatible);
         assert_eq!(decision.reason, CompatibilityReason::ExactMatch);
@@ -892,11 +891,7 @@ mod tests {
     #[test]
     fn policy_rejects_migration_when_migrations_are_disabled() {
         let policy = CompatibilityPolicy {
-            required_dimensions: [
-                CompatibilityDimension::Semantics,
-            ]
-            .into_iter()
-            .collect(),
+            required_dimensions: [CompatibilityDimension::Semantics].into_iter().collect(),
             allow_migrations: false,
             allow_opaque_optional_extensions: false,
             allow_unknown_for_non_executable_artifacts: false,

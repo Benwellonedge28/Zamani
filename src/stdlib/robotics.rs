@@ -60,11 +60,20 @@ impl Robotics {
         robot_model: &str,
         state: &RobotState,
     ) -> Result<Map<String, Point>, String> {
-        println!("[StdLib::Robotics] Solving forward kinematics for model '{}'.", robot_model);
+        println!(
+            "[StdLib::Robotics] Solving forward kinematics for model '{}'.",
+            robot_model
+        );
         let mut poses = Map::new();
         // Simulated FK logic: map joint angles to cartesian coordinates
         for (i, pos) in state.joint_positions.iter().enumerate() {
-            poses.insert(format!("joint_{}", i), Point { x: pos.cos() as i32, y: pos.sin() as i32 });
+            poses.insert(
+                format!("joint_{}", i),
+                Point {
+                    x: pos.cos() as i32,
+                    y: pos.sin() as i32,
+                },
+            );
         }
         Ok(poses)
     }
@@ -176,7 +185,10 @@ impl SensorFusion {
         let mut estimated = imu_data.clone();
         if !visual_feedback.is_empty() {
             // Simulated EKF update: bias towards visual data
-            println!("  -> Fusing data from {} detected objects.", visual_feedback.len());
+            println!(
+                "  -> Fusing data from {} detected objects.",
+                visual_feedback.len()
+            );
             estimated.orientation.0 *= 0.95; // Noise reduction simulation
         }
         Ok(estimated)

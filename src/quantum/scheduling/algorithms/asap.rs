@@ -384,11 +384,7 @@
 #![deny(unused_must_use)]
 
 use crate::quantum::scheduling::planners::list::{
-    ListDependencyModel,
-    ListOperation,
-    ListProblem,
-    ListResourceModel,
-    ListScheduler,
+    ListDependencyModel, ListOperation, ListProblem, ListResourceModel, ListScheduler,
 };
 
 /// Stable identifier for the ASAP scheduling algorithm.
@@ -421,9 +417,7 @@ pub struct AsapConfig {
 
 impl Default for AsapConfig {
     fn default() -> Self {
-        Self {
-            allow_empty: true,
-        }
+        Self { allow_empty: true }
     }
 }
 
@@ -446,9 +440,7 @@ impl AsapScheduler {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            config: AsapConfig {
-                allow_empty: true,
-            },
+            config: AsapConfig { allow_empty: true },
         }
     }
 
@@ -528,13 +520,9 @@ impl AsapScheduler {
 
         let scheduler = ListScheduler::new();
 
-        scheduler
-            .schedule(problem)
-            .map_err(|error| {
-                crate::quantum::scheduling::errors::SchedulingError::InvalidInput(
-                    error.to_string(),
-                )
-            })
+        scheduler.schedule(problem).map_err(|error| {
+            crate::quantum::scheduling::errors::SchedulingError::InvalidInput(error.to_string())
+        })
     }
 }
 
@@ -627,10 +615,7 @@ mod tests {
     fn asap_policy_identifies_itself() {
         let scheduler = AsapScheduler::new();
 
-        assert_eq!(
-            scheduler.asap_algorithm_id(),
-            ASAP_ALGORITHM_ID
-        );
+        assert_eq!(scheduler.asap_algorithm_id(), ASAP_ALGORITHM_ID);
         assert!(scheduler.is_asap());
     }
 

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -63,29 +62,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::frontend::semantic::domains::distributed::{
-    validate_distributed,
-    Communication,
-    ConsistencyModel,
-    ContextStatus,
-    DeliverySemantics,
-    Dependency,
-    DependencyKind,
-    DistributedId,
-    DistributedProgram,
-    DistributedRequirement,
-    DistributedSemanticContext,
-    DistributedValidationReport,
-    Endpoint,
-    FailureHandling,
-    FailurePolicy,
-    OrderingSemantics,
-    Participant,
-    ParticipantRole,
-    QualifiedId,
-    Severity,
-    SourceOrigin,
-    SymbolicExpr,
-    SymbolicValue,
+    validate_distributed, Communication, ConsistencyModel, ContextStatus, DeliverySemantics,
+    Dependency, DependencyKind, DistributedId, DistributedProgram, DistributedRequirement,
+    DistributedSemanticContext, DistributedValidationReport, Endpoint, FailureHandling,
+    FailurePolicy, OrderingSemantics, Participant, ParticipantRole, QualifiedId, Severity,
+    SourceOrigin, SymbolicExpr, SymbolicValue,
 };
 
 // ---------------------------------------------------------------------------
@@ -181,9 +162,7 @@ impl DistributedSemanticContext for UnknownCustomCyclePolicy {
         match dependency.kind {
             DependencyKind::Custom => None,
             DependencyKind::Feedback => Some(false),
-            DependencyKind::Data | DependencyKind::Control | DependencyKind::Ordering => {
-                Some(true)
-            }
+            DependencyKind::Data | DependencyKind::Control | DependencyKind::Ordering => Some(true),
         }
     }
 }
@@ -568,25 +547,17 @@ fn symbolic_expression_keeps_unknown_values_symbolic() {
 
 #[test]
 fn known_symbolic_expression_can_be_evaluated() {
-    let expression = SymbolicExpr::multiply(
-        SymbolicExpr::known(12),
-        SymbolicExpr::known(9),
-    );
+    let expression = SymbolicExpr::multiply(SymbolicExpr::known(12), SymbolicExpr::known(9));
 
     assert_eq!(expression.evaluate(), SymbolicValue::Known(108));
 }
 
 #[test]
 fn checked_symbolic_arithmetic_reports_overflow() {
-    let addition = SymbolicExpr::add(
-        SymbolicExpr::known(u128::MAX),
-        SymbolicExpr::known(1),
-    );
+    let addition = SymbolicExpr::add(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(1));
 
-    let multiplication = SymbolicExpr::multiply(
-        SymbolicExpr::known(u128::MAX),
-        SymbolicExpr::known(2),
-    );
+    let multiplication =
+        SymbolicExpr::multiply(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(2));
 
     assert_eq!(addition.evaluate(), SymbolicValue::Overflow);
     assert_eq!(multiplication.evaluate(), SymbolicValue::Overflow);
@@ -616,10 +587,7 @@ fn overflowing_participant_cardinality_is_reported() {
     let program = DistributedProgram {
         participants: vec![participant_with_cardinality(
             "worker-pool",
-            SymbolicExpr::add(
-                SymbolicExpr::known(u128::MAX),
-                SymbolicExpr::known(1),
-            ),
+            SymbolicExpr::add(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(1)),
         )],
         ..DistributedProgram::default()
     };
@@ -635,10 +603,7 @@ fn overflowing_required_resource_quantity_is_reported() {
     let program = DistributedProgram {
         requirements: vec![requirement(
             "memory.bytes",
-            SymbolicExpr::multiply(
-                SymbolicExpr::known(u128::MAX),
-                SymbolicExpr::known(2),
-            ),
+            SymbolicExpr::multiply(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(2)),
         )],
         ..DistributedProgram::default()
     };
@@ -682,10 +647,7 @@ fn retry_overflow_is_rejected() {
         failure_handling: vec![FailureHandling {
             subject: id("worker"),
             policy: FailurePolicy::Retry {
-                attempts: SymbolicExpr::add(
-                    SymbolicExpr::known(u128::MAX),
-                    SymbolicExpr::known(1),
-                ),
+                attempts: SymbolicExpr::add(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(1)),
             },
             required_capabilities: BTreeSet::new(),
             effects: BTreeSet::new(),
@@ -883,11 +845,7 @@ fn many_communications_keep_diagnostics_deterministic() {
 
     let participants = vec![participant("source"), participant("destination")];
     let communications: Vec<_> = (0..communication_count)
-        .map(|index| communication(
-            &format!("flow-{index}"),
-            "source",
-            "destination",
-        ))
+        .map(|index| communication(&format!("flow-{index}"), "source", "destination"))
         .collect();
 
     let program = DistributedProgram {

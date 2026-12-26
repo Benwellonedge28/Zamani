@@ -206,10 +206,10 @@
 use core::fmt;
 use std::collections::HashSet;
 
-use super::children::AstChildrenProvider;
 use super::super::node::Node;
 use super::super::node_id::NodeId;
 use super::super::visitors::visitor::{AstVisitor, VisitControl};
+use super::children::AstChildrenProvider;
 
 // =============================================================================
 // Public result types
@@ -360,9 +360,7 @@ impl<PE: fmt::Display, VE: fmt::Display> fmt::Display for WalkError<PE, VE> {
                 )
             }
 
-            Self::Cancelled => {
-                formatter.write_str("AST traversal was cancelled")
-            }
+            Self::Cancelled => formatter.write_str("AST traversal was cancelled"),
 
             Self::Provider(error) => {
                 write!(formatter, "AST child provider failed: {error}")
@@ -627,10 +625,7 @@ where
     P: AstChildrenProvider + ?Sized,
 {
     /// Enter a node.
-    Enter {
-        id: NodeId,
-        depth: usize,
-    },
+    Enter { id: NodeId, depth: usize },
 
     /// Continue consuming the direct children of a node.
     Children {
@@ -640,10 +635,7 @@ where
     },
 
     /// Exit a node after all permitted children have completed.
-    Exit {
-        id: NodeId,
-        depth: usize,
-    },
+    Exit { id: NodeId, depth: usize },
 }
 
 // =============================================================================
@@ -690,13 +682,7 @@ where
     P: AstWalkProvider,
     V: AstVisitor,
 {
-    walk_with_config_and_cancellation(
-        provider,
-        root,
-        visitor,
-        config,
-        &NeverCancelled,
-    )
+    walk_with_config_and_cancellation(provider, root, visitor, config, &NeverCancelled)
 }
 
 /// Walks an AST using explicit configuration and an external cancellation
@@ -728,10 +714,7 @@ where
 
     let mut frames = Vec::new();
 
-    frames.push(Frame::Enter {
-        id: root,
-        depth: 0,
-    });
+    frames.push(Frame::Enter { id: root, depth: 0 });
 
     let mut visited = HashSet::<NodeId>::new();
     let mut active = HashSet::<NodeId>::new();
@@ -747,10 +730,7 @@ where
             Frame::Enter { id, depth } => {
                 if let Some(maximum) = config.max_depth {
                     if depth > maximum {
-                        return Err(WalkError::DepthLimitExceeded {
-                            depth,
-                            maximum,
-                        });
+                        return Err(WalkError::DepthLimitExceeded { depth, maximum });
                     }
                 }
 
@@ -792,20 +772,16 @@ where
                     });
                 }
 
-                statistics.nodes_visited = statistics
-                    .nodes_visited
-                    .checked_add(1)
-                    .ok_or(WalkError::NodeLimitExceeded {
+                statistics.nodes_visited = statistics.nodes_visited.checked_add(1).ok_or(
+                    WalkError::NodeLimitExceeded {
                         visited: usize::MAX,
                         maximum: usize::MAX,
-                    })?;
+                    },
+                )?;
 
-                statistics.maximum_depth =
-                    statistics.maximum_depth.max(depth);
+                statistics.maximum_depth = statistics.maximum_depth.max(depth);
 
-                let control = visitor
-                    .enter(node, depth)
-                    .map_err(WalkError::Visitor)?;
+                let control = visitor.enter(node, depth).map_err(WalkError::Visitor)?;
 
                 match control {
                     VisitControl::Stop => {
@@ -817,13 +793,12 @@ where
                     }
 
                     VisitControl::SkipChildren => {
-                        statistics.nodes_skipped = statistics
-                            .nodes_skipped
-                            .checked_add(1)
-                            .ok_or(WalkError::NodeLimitExceeded {
+                        statistics.nodes_skipped = statistics.nodes_skipped.checked_add(1).ok_or(
+                            WalkError::NodeLimitExceeded {
                                 visited: statistics.nodes_visited,
                                 maximum: usize::MAX,
-                            })?;
+                            },
+                        )?;
 
                         // Exit remains scheduled so enter/exit symmetry is
                         // preserved for a skipped subtree.
@@ -831,9 +806,7 @@ where
                     }
 
                     VisitControl::Continue => {
-                        let children = provider
-                            .children(id)
-                            .map_err(WalkError::Provider)?;
+                        let children = provider.children(id).map_err(WalkError::Provider)?;
 
                         // The exit event must occur after all permitted
                         // children.
@@ -879,13 +852,12 @@ where
                     }
                 }
 
-                statistics.edges_visited = statistics
-                    .edges_visited
-                    .checked_add(1)
-                    .ok_or(WalkError::EdgeLimitExceeded {
+                statistics.edges_visited = statistics.edges_visited.checked_add(1).ok_or(
+                    WalkError::EdgeLimitExceeded {
                         visited: usize::MAX,
                         maximum: usize::MAX,
-                    })?;
+                    },
+                )?;
 
                 // Resume the current parent's iterator after this child has
                 // completed.
@@ -895,12 +867,10 @@ where
                     children,
                 });
 
-                let child_depth = depth.checked_add(1).ok_or(
-                    WalkError::DepthLimitExceeded {
-                        depth: usize::MAX,
-                        maximum: config.max_depth.unwrap_or(usize::MAX),
-                    },
-                )?;
+                let child_depth = depth.checked_add(1).ok_or(WalkError::DepthLimitExceeded {
+                    depth: usize::MAX,
+                    maximum: config.max_depth.unwrap_or(usize::MAX),
+                })?;
 
                 frames.push(Frame::Enter {
                     id: child_id,
@@ -913,9 +883,7 @@ where
                     return Err(WalkError::Cancelled);
                 }
 
-                let node = provider
-                    .node(id)
-                    .ok_or(WalkError::MissingNode { id })?;
+                let node = provider.node(id).ok_or(WalkError::MissingNode { id })?;
 
                 if node.id() != id {
                     return Err(WalkError::NodeIdentityMismatch {
@@ -924,9 +892,7 @@ where
                     });
                 }
 
-                visitor
-                    .exit(node, depth)
-                    .map_err(WalkError::Visitor)?;
+                visitor.exit(node, depth).map_err(WalkError::Visitor)?;
 
                 active.remove(&id);
             }
@@ -986,15 +952,8 @@ mod tests {
         where
             Self: 'a;
 
-        fn children<'a>(
-            &'a self,
-            node_id: NodeId,
-        ) -> Result<Self::Children<'a>, Self::Error> {
-            Ok(self
-                .children
-                .get(&node_id)
-                .unwrap_or(&self.empty)
-                .iter())
+        fn children<'a>(&'a self, node_id: NodeId) -> Result<Self::Children<'a>, Self::Error> {
+            Ok(self.children.get(&node_id).unwrap_or(&self.empty).iter())
         }
     }
 
@@ -1022,11 +981,7 @@ mod tests {
     impl AstVisitor for RecordingVisitor {
         type Error = Infallible;
 
-        fn enter(
-            &mut self,
-            node: &Node,
-            depth: usize,
-        ) -> Result<VisitControl, Self::Error> {
+        fn enter(&mut self, node: &Node, depth: usize) -> Result<VisitControl, Self::Error> {
             self.entered += 1;
 
             self.events.push((node.id(), true, depth));
@@ -1040,11 +995,7 @@ mod tests {
             Ok(VisitControl::Continue)
         }
 
-        fn exit(
-            &mut self,
-            node: &Node,
-            depth: usize,
-        ) -> Result<(), Self::Error> {
+        fn exit(&mut self, node: &Node, depth: usize) -> Result<(), Self::Error> {
             self.events.push((node.id(), false, depth));
             Ok(())
         }
@@ -1071,8 +1022,7 @@ mod tests {
 
         let mut visitor = RecordingVisitor::default();
 
-        let result = walk(&provider, root, &mut visitor)
-            .expect("walk should succeed");
+        let result = walk(&provider, root, &mut visitor).expect("walk should succeed");
 
         assert_eq!(result.nodes_visited, 4);
         assert_eq!(result.edges_visited, 3);
@@ -1105,8 +1055,7 @@ mod tests {
 
         let mut visitor = RecordingVisitor::default();
 
-        let result = walk(&provider, root, &mut visitor)
-            .expect("walk should succeed");
+        let result = walk(&provider, root, &mut visitor).expect("walk should succeed");
 
         assert_eq!(result.nodes_visited, 1);
         assert_eq!(result.edges_visited, 0);
@@ -1122,11 +1071,7 @@ mod tests {
     impl AstVisitor for SkipVisitor {
         type Error = Infallible;
 
-        fn enter(
-            &mut self,
-            node: &Node,
-            _depth: usize,
-        ) -> Result<VisitControl, Self::Error> {
+        fn enter(&mut self, node: &Node, _depth: usize) -> Result<VisitControl, Self::Error> {
             if node.id() == node_id(1) {
                 Ok(VisitControl::SkipChildren)
             } else {
@@ -1147,8 +1092,7 @@ mod tests {
 
         let mut visitor = SkipVisitor;
 
-        let result = walk(&provider, root, &mut visitor)
-            .expect("walk should succeed");
+        let result = walk(&provider, root, &mut visitor).expect("walk should succeed");
 
         assert_eq!(result.nodes_visited, 1);
         assert_eq!(result.edges_visited, 0);
@@ -1174,14 +1118,10 @@ mod tests {
             ..RecordingVisitor::default()
         };
 
-        let result = walk(&provider, root, &mut visitor)
-            .expect("Stop must be successful");
+        let result = walk(&provider, root, &mut visitor).expect("Stop must be successful");
 
         assert_eq!(result.nodes_visited, 1);
-        assert_eq!(
-            visitor.events,
-            vec![(root, true, 0)]
-        );
+        assert_eq!(visitor.events, vec![(root, true, 0)]);
     }
 
     // -------------------------------------------------------------------------
@@ -1194,19 +1134,9 @@ mod tests {
 
         let mut visitor = RecordingVisitor::default();
 
-        let error = walk(
-            &provider,
-            node_id(1),
-            &mut visitor,
-        )
-        .expect_err("missing root must fail");
+        let error = walk(&provider, node_id(1), &mut visitor).expect_err("missing root must fail");
 
-        assert_eq!(
-            error,
-            WalkError::MissingNode {
-                id: node_id(1),
-            }
-        );
+        assert_eq!(error, WalkError::MissingNode { id: node_id(1) });
     }
 
     // -------------------------------------------------------------------------
@@ -1232,17 +1162,10 @@ mod tests {
 
         let mut visitor = RecordingVisitor::default();
 
-        let error = walk(
-            &provider,
-            root,
-            &mut visitor,
-        )
-        .expect_err("shared node must be rejected in tree mode");
+        let error = walk(&provider, root, &mut visitor)
+            .expect_err("shared node must be rejected in tree mode");
 
-        assert_eq!(
-            error,
-            WalkError::RevisitedNode { id: shared }
-        );
+        assert_eq!(error, WalkError::RevisitedNode { id: shared });
     }
 
     // -------------------------------------------------------------------------
@@ -1306,10 +1229,7 @@ mod tests {
         )
         .expect_err("cycles must never be traversed indefinitely");
 
-        assert_eq!(
-            error,
-            WalkError::CycleDetected { id: first }
-        );
+        assert_eq!(error, WalkError::CycleDetected { id: first });
     }
 
     // -------------------------------------------------------------------------
@@ -1430,20 +1350,13 @@ mod tests {
         }
 
         for value in 1..DEPTH {
-            provider.set_children(
-                node_id(value),
-                vec![node_id(value + 1)],
-            );
+            provider.set_children(node_id(value), vec![node_id(value + 1)]);
         }
 
         let mut visitor = RecordingVisitor::default();
 
-        let result = walk(
-            &provider,
-            node_id(1),
-            &mut visitor,
-        )
-        .expect("deep iterative traversal should succeed");
+        let result = walk(&provider, node_id(1), &mut visitor)
+            .expect("deep iterative traversal should succeed");
 
         assert_eq!(result.nodes_visited, DEPTH as usize);
         assert_eq!(result.edges_visited, (DEPTH - 1) as usize);

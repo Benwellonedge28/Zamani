@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -58,15 +57,11 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use crate::hdl::hdlir::serialization::decode::{
-    decode_artifact, DecodeError, DecodeOptions,
-};
+use crate::hdl::hdlir::serialization::decode::{decode_artifact, DecodeError, DecodeOptions};
 use crate::hdl::hdlir::serialization::encode::{
-    encode_artifact, EncodeOptions, HDLIR_ARTIFACT_MAGIC, FRAME_PREFIX_LEN,
+    encode_artifact, EncodeOptions, FRAME_PREFIX_LEN, HDLIR_ARTIFACT_MAGIC,
 };
-use crate::hdl::hdlir::serialization::format::{
-    ArtifactFormat, DefinitionRequirement,
-};
+use crate::hdl::hdlir::serialization::format::{ArtifactFormat, DefinitionRequirement};
 use crate::hdl::hdlir::version::HdlirVersion;
 
 const TEST_SCHEMA: &str = "zamani.hdlir.schema.test";
@@ -75,12 +70,8 @@ const TEST_FEATURE: &str = "zamani.hdlir.feature.test";
 
 /// Encode a valid baseline artifact using the production encoder.
 fn valid_artifact(payload: &[u8]) -> Vec<u8> {
-    encode_artifact(
-        &ArtifactFormat::new(),
-        payload,
-        EncodeOptions::new(),
-    )
-    .expect("baseline test artifact must encode")
+    encode_artifact(&ArtifactFormat::new(), payload, EncodeOptions::new())
+        .expect("baseline test artifact must encode")
 }
 
 /// Read an unsigned big-endian 64-bit integer from a known-valid test slice.
@@ -97,10 +88,10 @@ fn split_artifact(bytes: &[u8]) -> (&[u8], &[u8]) {
     assert!(bytes.len() >= FRAME_PREFIX_LEN);
     assert_eq!(&bytes[..8], HDLIR_ARTIFACT_MAGIC);
 
-    let header_len = usize::try_from(read_u64_be(&bytes[8..16]))
-        .expect("test header length must fit usize");
-    let payload_len = usize::try_from(read_u64_be(&bytes[16..24]))
-        .expect("test payload length must fit usize");
+    let header_len =
+        usize::try_from(read_u64_be(&bytes[8..16])).expect("test header length must fit usize");
+    let payload_len =
+        usize::try_from(read_u64_be(&bytes[16..24])).expect("test payload length must fit usize");
 
     let header_start = FRAME_PREFIX_LEN;
     let header_end = header_start
@@ -116,7 +107,10 @@ fn split_artifact(bytes: &[u8]) -> (&[u8], &[u8]) {
         "baseline artifact must contain exactly one complete frame"
     );
 
-    (&bytes[header_start..header_end], &bytes[header_end..payload_end])
+    (
+        &bytes[header_start..header_end],
+        &bytes[header_end..payload_end],
+    )
 }
 
 /// Frame caller-supplied metadata and payload bytes.
@@ -125,10 +119,8 @@ fn split_artifact(bytes: &[u8]) -> (&[u8], &[u8]) {
 /// to supply malformed JSON or metadata that the production encoder correctly
 /// refuses to construct.
 fn raw_artifact(header: &[u8], payload: &[u8]) -> Vec<u8> {
-    let header_len =
-        u64::try_from(header.len()).expect("test header length must fit u64");
-    let payload_len = u64::try_from(payload.len())
-        .expect("test payload length must fit u64");
+    let header_len = u64::try_from(header.len()).expect("test header length must fit u64");
+    let payload_len = u64::try_from(payload.len()).expect("test payload length must fit u64");
 
     let capacity = FRAME_PREFIX_LEN
         .checked_add(header.len())
@@ -150,18 +142,14 @@ fn raw_artifact(header: &[u8], payload: &[u8]) -> Vec<u8> {
 }
 
 /// Replace the JSON metadata while preserving the original payload bytes.
-fn rewrite_json_header(
-    artifact: &[u8],
-    update: impl FnOnce(&mut serde_json::Value),
-) -> Vec<u8> {
+fn rewrite_json_header(artifact: &[u8], update: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
     let (header, payload) = split_artifact(artifact);
     let mut metadata: serde_json::Value =
         serde_json::from_slice(header).expect("baseline metadata must be JSON");
 
     update(&mut metadata);
 
-    let rewritten_header =
-        serde_json::to_vec(&metadata).expect("test metadata must serialize");
+    let rewritten_header = serde_json::to_vec(&metadata).expect("test metadata must serialize");
 
     raw_artifact(&rewritten_header, payload)
 }
@@ -239,9 +227,7 @@ fn rejects_an_unknown_artifact_format_identifier() {
     let baseline = valid_artifact(b"payload");
 
     let bytes = rewrite_json_header(&baseline, |metadata| {
-        metadata["format_id"] = serde_json::Value::String(
-            "zamani.hdlir.unknown".to_owned(),
-        );
+        metadata["format_id"] = serde_json::Value::String("zamani.hdlir.unknown".to_owned());
     });
 
     assert!(matches!(
@@ -255,8 +241,7 @@ fn rejects_an_unparseable_format_version() {
     let baseline = valid_artifact(b"payload");
 
     let bytes = rewrite_json_header(&baseline, |metadata| {
-        metadata["format_version"] =
-            serde_json::Value::String("not-a-version".to_owned());
+        metadata["format_version"] = serde_json::Value::String("not-a-version".to_owned());
     });
 
     assert!(matches!(
@@ -284,8 +269,7 @@ fn rejects_malformed_integrity_metadata() {
     let baseline = valid_artifact(b"payload");
 
     let bytes = rewrite_json_header(&baseline, |metadata| {
-        metadata["integrity"]["digest_hex"] =
-            serde_json::Value::String("abc".to_owned());
+        metadata["integrity"]["digest_hex"] = serde_json::Value::String("abc".to_owned());
     });
 
     assert!(matches!(
@@ -315,8 +299,7 @@ fn rejects_artifacts_missing_required_integrity_metadata() {
     )
     .expect("test artifact without integrity metadata must encode");
 
-    let options =
-        DecodeOptions::new().with_required_payload_integrity(true);
+    let options = DecodeOptions::new().with_required_payload_integrity(true);
 
     assert!(matches!(
         decode_artifact(&bytes, &options),
@@ -440,12 +423,8 @@ fn rejects_an_unregistered_required_schema() {
     let mut format = ArtifactFormat::new();
     format
         .add_schema(
-            DefinitionRequirement::new(
-                TEST_SCHEMA,
-                HdlirVersion::new(1, 0, 0),
-                true,
-            )
-            .expect("test schema requirement must be valid"),
+            DefinitionRequirement::new(TEST_SCHEMA, HdlirVersion::new(1, 0, 0), true)
+                .expect("test schema requirement must be valid"),
         )
         .expect("test schema requirement must be unique");
 
@@ -467,12 +446,8 @@ fn rejects_an_unregistered_required_dialect() {
     let mut format = ArtifactFormat::new();
     format
         .add_dialect(
-            DefinitionRequirement::new(
-                TEST_DIALECT,
-                HdlirVersion::new(1, 0, 0),
-                true,
-            )
-            .expect("test dialect requirement must be valid"),
+            DefinitionRequirement::new(TEST_DIALECT, HdlirVersion::new(1, 0, 0), true)
+                .expect("test dialect requirement must be valid"),
         )
         .expect("test dialect requirement must be unique");
 
@@ -502,9 +477,7 @@ fn deterministic_single_bit_mutations_never_panic_the_decoder() {
             let mut mutated = original.clone();
             mutated[index] ^= 1_u8 << bit;
 
-            let outcome = catch_unwind(AssertUnwindSafe(|| {
-                decode_artifact(&mutated, &options)
-            }));
+            let outcome = catch_unwind(AssertUnwindSafe(|| decode_artifact(&mutated, &options)));
 
             assert!(
                 outcome.is_ok(),

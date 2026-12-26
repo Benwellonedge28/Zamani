@@ -142,10 +142,7 @@ impl SwapMove {
     /// # Errors
     ///
     /// Returns [`RoutingError`] when the two endpoints are identical.
-    pub fn new(
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Result<Self, RoutingError> {
+    pub fn new(a: PhysicalQubitId, b: PhysicalQubitId) -> Result<Self, RoutingError> {
         if a == b {
             return Err(RoutingError::InvalidMove {
                 message: "SWAP endpoints must be distinct".to_string(),
@@ -209,10 +206,7 @@ impl SwapMove {
     /// physical qubits exist.
     ///
     /// A routing SWAP requires a direct physical connectivity edge.
-    pub fn validate(
-        &self,
-        topology: &Topology,
-    ) -> Result<(), RoutingError> {
+    pub fn validate(&self, topology: &Topology) -> Result<(), RoutingError> {
         if self.a == self.b {
             return Err(RoutingError::InvalidMove {
                 message: "SWAP endpoints must be distinct".to_string(),
@@ -220,15 +214,11 @@ impl SwapMove {
         }
 
         if !topology.contains(self.a) {
-            return Err(RoutingError::InvalidPhysicalQubit {
-                qubit: self.a,
-            });
+            return Err(RoutingError::InvalidPhysicalQubit { qubit: self.a });
         }
 
         if !topology.contains(self.b) {
-            return Err(RoutingError::InvalidPhysicalQubit {
-                qubit: self.b,
-            });
+            return Err(RoutingError::InvalidPhysicalQubit { qubit: self.b });
         }
 
         if !topology.is_adjacent(self.a, self.b) {
@@ -266,19 +256,13 @@ impl SwapMove {
         // quantum state.
         if mapping.logical_of(self.a).is_none() {
             return Err(RoutingError::InvalidMove {
-                message: format!(
-                    "cannot apply SWAP to unoccupied physical qubit {}",
-                    self.a
-                ),
+                message: format!("cannot apply SWAP to unoccupied physical qubit {}", self.a),
             });
         }
 
         if mapping.logical_of(self.b).is_none() {
             return Err(RoutingError::InvalidMove {
-                message: format!(
-                    "cannot apply SWAP to unoccupied physical qubit {}",
-                    self.b
-                ),
+                message: format!("cannot apply SWAP to unoccupied physical qubit {}", self.b),
             });
         }
 
@@ -353,10 +337,7 @@ impl Ord for SwapMove {
 }
 
 impl PartialOrd for SwapMove {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -366,10 +347,7 @@ impl PartialOrd for SwapMove {
 // -----------------------------------------------------------------------------
 
 impl std::fmt::Display for SwapMove {
-    fn fmt(
-        &self,
-        f: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "SWAP({}, {})", self.a, self.b)
     }
 }
@@ -450,10 +428,7 @@ pub fn apply_swap(
 /// This helper is useful to routing algorithms that generate candidate moves.
 ///
 /// It deliberately does not apply the move.
-pub fn candidate(
-    a: PhysicalQubitId,
-    b: PhysicalQubitId,
-) -> Result<SwapMove, RoutingError> {
+pub fn candidate(a: PhysicalQubitId, b: PhysicalQubitId) -> Result<SwapMove, RoutingError> {
     SwapMove::new(a, b)
 }
 
@@ -470,15 +445,11 @@ pub fn candidate_if_adjacent(
     }
 
     if !topology.contains(a) {
-        return Err(RoutingError::InvalidPhysicalQubit {
-            qubit: a,
-        });
+        return Err(RoutingError::InvalidPhysicalQubit { qubit: a });
     }
 
     if !topology.contains(b) {
-        return Err(RoutingError::InvalidPhysicalQubit {
-            qubit: b,
-        });
+        return Err(RoutingError::InvalidPhysicalQubit { qubit: b });
     }
 
     if !topology.is_adjacent(a, b) {
@@ -500,9 +471,7 @@ mod tests {
         Topology::line(3).expect("three-qubit line topology must be valid")
     }
 
-    fn mapped_three_qubits(
-        topology: &Topology,
-    ) -> QubitMapping {
+    fn mapped_three_qubits(topology: &Topology) -> QubitMapping {
         let mut mapping = QubitMapping::new();
 
         mapping
@@ -535,44 +504,29 @@ mod tests {
 
     #[test]
     fn rejects_self_swap() {
-        let result = SwapMove::new(
-            PhysicalQubitId::new(1),
-            PhysicalQubitId::new(1),
-        );
+        let result = SwapMove::new(PhysicalQubitId::new(1), PhysicalQubitId::new(1));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn accepts_distinct_endpoints() {
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        )
-        .expect("distinct endpoints must be accepted");
+        let swap = SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(1))
+            .expect("distinct endpoints must be accepted");
 
         assert_eq!(
             swap.endpoints(),
-            (
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(1)
-            )
+            (PhysicalQubitId::new(0), PhysicalQubitId::new(1))
         );
     }
 
     #[test]
     fn canonicalizes_endpoint_order() {
-        let forward = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        )
-        .expect("valid swap");
+        let forward =
+            SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(1)).expect("valid swap");
 
-        let reverse = SwapMove::new(
-            PhysicalQubitId::new(1),
-            PhysicalQubitId::new(0),
-        )
-        .expect("valid swap");
+        let reverse =
+            SwapMove::new(PhysicalQubitId::new(1), PhysicalQubitId::new(0)).expect("valid swap");
 
         assert_eq!(forward.canonical(), reverse.canonical());
         assert!(forward.equivalent(reverse));
@@ -580,11 +534,8 @@ mod tests {
 
     #[test]
     fn swap_is_self_inverse() {
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        )
-        .expect("valid swap");
+        let swap =
+            SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(1)).expect("valid swap");
 
         assert_eq!(swap.inverse(), swap);
     }
@@ -593,11 +544,8 @@ mod tests {
     fn adjacent_swap_validates() {
         let topology = line_topology();
 
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        )
-        .expect("valid swap");
+        let swap =
+            SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(1)).expect("valid swap");
 
         assert!(swap.validate(&topology).is_ok());
     }
@@ -606,11 +554,8 @@ mod tests {
     fn non_adjacent_swap_is_rejected() {
         let topology = line_topology();
 
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(2),
-        )
-        .expect("construction itself does not require topology");
+        let swap = SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(2))
+            .expect("construction itself does not require topology");
 
         assert!(swap.validate(&topology).is_err());
     }
@@ -619,11 +564,8 @@ mod tests {
     fn unknown_physical_qubit_is_rejected() {
         let topology = line_topology();
 
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(99),
-        )
-        .expect("construction itself does not require topology");
+        let swap = SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(99))
+            .expect("construction itself does not require topology");
 
         assert!(swap.validate(&topology).is_err());
     }
@@ -632,12 +574,9 @@ mod tests {
     fn candidate_if_adjacent_returns_move() {
         let topology = line_topology();
 
-        let candidate = candidate_if_adjacent(
-            &topology,
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        )
-        .expect("candidate construction must succeed");
+        let candidate =
+            candidate_if_adjacent(&topology, PhysicalQubitId::new(0), PhysicalQubitId::new(1))
+                .expect("candidate construction must succeed");
 
         assert!(candidate.is_some());
     }
@@ -646,12 +585,9 @@ mod tests {
     fn candidate_if_adjacent_rejects_non_edge_without_error() {
         let topology = line_topology();
 
-        let candidate = candidate_if_adjacent(
-            &topology,
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(2),
-        )
-        .expect("non-edge candidate should be a normal negative result");
+        let candidate =
+            candidate_if_adjacent(&topology, PhysicalQubitId::new(0), PhysicalQubitId::new(2))
+                .expect("non-edge candidate should be a normal negative result");
 
         assert!(candidate.is_none());
     }
@@ -661,26 +597,19 @@ mod tests {
         let topology = line_topology();
         let mut mapping = mapped_three_qubits(&topology);
 
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        )
-        .expect("valid swap");
+        let swap =
+            SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(1)).expect("valid swap");
 
         swap.apply(&topology, &mut mapping)
             .expect("valid swap must apply");
 
         assert_eq!(
-            mapping.physical_of(
-                crate::quantum::routing::types::LogicalQubitId::new(0)
-            ),
+            mapping.physical_of(crate::quantum::routing::types::LogicalQubitId::new(0)),
             Some(PhysicalQubitId::new(1))
         );
 
         assert_eq!(
-            mapping.physical_of(
-                crate::quantum::routing::types::LogicalQubitId::new(1)
-            ),
+            mapping.physical_of(crate::quantum::routing::types::LogicalQubitId::new(1)),
             Some(PhysicalQubitId::new(0))
         );
 
@@ -702,11 +631,8 @@ mod tests {
 
         let before = mapping.clone();
 
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        )
-        .expect("valid swap");
+        let swap =
+            SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(1)).expect("valid swap");
 
         swap.apply(&topology, &mut mapping)
             .expect("first swap must apply");
@@ -723,11 +649,8 @@ mod tests {
         let mut mapping = mapped_three_qubits(&topology);
         let before = mapping.clone();
 
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(2),
-        )
-        .expect("construction itself is valid");
+        let swap = SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(2))
+            .expect("construction itself is valid");
 
         assert!(swap.apply(&topology, &mut mapping).is_err());
         assert_eq!(mapping, before);
@@ -748,11 +671,8 @@ mod tests {
 
         let before = mapping.clone();
 
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        )
-        .expect("valid swap");
+        let swap =
+            SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(1)).expect("valid swap");
 
         assert!(swap.apply(&topology, &mut mapping).is_err());
         assert_eq!(mapping, before);
@@ -760,70 +680,48 @@ mod tests {
 
     #[test]
     fn display_is_deterministic() {
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(2),
-            PhysicalQubitId::new(5),
-        )
-        .expect("valid swap");
+        let swap =
+            SwapMove::new(PhysicalQubitId::new(2), PhysicalQubitId::new(5)).expect("valid swap");
 
         assert_eq!(swap.to_string(), "SWAP(p2, p5)");
     }
 
     #[test]
     fn operation_count_is_one() {
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        )
-        .expect("valid swap");
+        let swap =
+            SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(1)).expect("valid swap");
 
         assert_eq!(swap.operation_count(), 1);
     }
 
     #[test]
     fn physical_distance_is_one() {
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        )
-        .expect("valid swap");
+        let swap =
+            SwapMove::new(PhysicalQubitId::new(0), PhysicalQubitId::new(1)).expect("valid swap");
 
         assert_eq!(swap.physical_distance(), 1);
     }
 
     #[test]
     fn ordering_is_canonical() {
-        let a = SwapMove::new(
-            PhysicalQubitId::new(2),
-            PhysicalQubitId::new(5),
-        )
-        .expect("valid swap");
+        let a =
+            SwapMove::new(PhysicalQubitId::new(2), PhysicalQubitId::new(5)).expect("valid swap");
 
-        let b = SwapMove::new(
-            PhysicalQubitId::new(5),
-            PhysicalQubitId::new(2),
-        )
-        .expect("valid swap");
+        let b =
+            SwapMove::new(PhysicalQubitId::new(5), PhysicalQubitId::new(2)).expect("valid swap");
 
         assert_eq!(a, b.canonical());
     }
 
     #[test]
     fn conversion_to_routing_operation_preserves_endpoints() {
-        let swap = SwapMove::new(
-            PhysicalQubitId::new(2),
-            PhysicalQubitId::new(5),
-        )
-        .expect("valid swap");
+        let swap =
+            SwapMove::new(PhysicalQubitId::new(2), PhysicalQubitId::new(5)).expect("valid swap");
 
-        let operation =
-            crate::quantum::routing::types::RoutingOperation::from(swap);
+        let operation = crate::quantum::routing::types::RoutingOperation::from(swap);
 
         match operation {
-            crate::quantum::routing::types::RoutingOperation::Swap {
-                a,
-                b,
-            } => {
+            crate::quantum::routing::types::RoutingOperation::Swap { a, b } => {
                 assert_eq!(a, PhysicalQubitId::new(2));
                 assert_eq!(b, PhysicalQubitId::new(5));
             }

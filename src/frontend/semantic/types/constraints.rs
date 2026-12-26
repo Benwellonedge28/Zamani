@@ -353,13 +353,9 @@ fn validate_type(ty: &SemanticType) -> Result<(), ConstraintError> {
 pub enum ConstraintStatus {
     Proven,
 
-    Disproven {
-        reason: String,
-    },
+    Disproven { reason: String },
 
-    Unresolved {
-        reason: UnresolvedReason,
-    },
+    Unresolved { reason: UnresolvedReason },
 }
 
 /// Why an obligation has not yet been discharged.
@@ -545,9 +541,9 @@ impl ConstraintSet {
 
     /// Iterates over disproven obligations in deterministic identity order.
     pub fn disproven(&self) -> impl Iterator<Item = &Constraint> {
-        self.constraints.values().filter(|constraint| {
-            matches!(constraint.status, ConstraintStatus::Disproven { .. })
-        })
+        self.constraints
+            .values()
+            .filter(|constraint| matches!(constraint.status, ConstraintStatus::Disproven { .. }))
     }
 
     /// Returns whether every stored obligation has been proven.
@@ -658,27 +654,19 @@ pub enum ConstraintError {
 impl fmt::Display for ConstraintError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::IdentityExhausted => {
-                formatter.write_str("constraint identity space exhausted")
-            }
+            Self::IdentityExhausted => formatter.write_str("constraint identity space exhausted"),
             Self::OperationCounterExhausted => {
                 formatter.write_str("constraint operation counter exhausted")
             }
-            Self::InvalidConfiguration => {
-                formatter.write_str("invalid constraint configuration")
-            }
+            Self::InvalidConfiguration => formatter.write_str("invalid constraint configuration"),
             Self::InvalidOperand(message) => {
                 write!(formatter, "invalid constraint operand: {message}")
             }
             Self::IncompleteType => {
-                formatter.write_str(
-                    "an incomplete semantic type cannot establish a constraint",
-                )
+                formatter.write_str("an incomplete semantic type cannot establish a constraint")
             }
             Self::ErrorTypeCannotProveConstraint => {
-                formatter.write_str(
-                    "an error-recovery type cannot establish a constraint",
-                )
+                formatter.write_str("an error-recovery type cannot establish a constraint")
             }
             Self::UnknownConstraint(id) => {
                 write!(formatter, "unknown constraint identity {}", id.get())
@@ -887,10 +875,9 @@ mod tests {
 
     #[test]
     fn symbolic_values_are_preserved_without_machine_integer_conversion() {
-        let symbolic = TypeLevelValue::integer(
-            "999999999999999999999999999999999999999999999999999999",
-        )
-        .expect("arbitrary-length decimal");
+        let symbolic =
+            TypeLevelValue::integer("999999999999999999999999999999999999999999999999999999")
+                .expect("arbitrary-length decimal");
 
         let operand = TypeLevelOperand::Value(symbolic.clone());
         operand.validate().expect("valid symbolic-scale value");
@@ -902,14 +889,8 @@ mod tests {
     fn unknown_constraint_ids_are_reported() {
         let mut constraints = ConstraintSet::new();
 
-        let result = constraints.record_status(
-            ConstraintId(123),
-            ConstraintStatus::Proven,
-        );
+        let result = constraints.record_status(ConstraintId(123), ConstraintStatus::Proven);
 
-        assert!(matches!(
-            result,
-            Err(ConstraintError::UnknownConstraint(_))
-        ));
+        assert!(matches!(result, Err(ConstraintError::UnknownConstraint(_))));
     }
 }

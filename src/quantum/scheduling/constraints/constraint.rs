@@ -335,16 +335,9 @@ use std::fmt;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
-use super::super::types::{
-    Duration,
-    ReservationId,
-    TimePoint,
-};
+use super::super::types::{Duration, ReservationId, TimePoint};
 
-use crate::quantum::ir::core::identity::{
-    OperationId,
-    ResourceId,
-};
+use crate::quantum::ir::core::identity::{OperationId, ResourceId};
 
 // ============================================================================
 // Constraint identity
@@ -641,10 +634,7 @@ impl ConstraintResourceClaim {
     /// Creates a resource claim.
     #[must_use]
     pub const fn new(resource: ResourceId, quantity: u128) -> Self {
-        Self {
-            resource,
-            quantity,
-        }
+        Self { resource, quantity }
     }
 
     /// Returns the resource identity.
@@ -1133,11 +1123,7 @@ impl ConstraintViolation {
 
     /// Attaches the requested placement.
     #[must_use]
-    pub const fn with_timing(
-        mut self,
-        start: TimePoint,
-        duration: Duration,
-    ) -> Self {
+    pub const fn with_timing(mut self, start: TimePoint, duration: Duration) -> Self {
         self.requested_start = Some(start);
         self.requested_duration = Some(duration);
         self
@@ -1149,9 +1135,7 @@ impl fmt::Display for ConstraintViolation {
         write!(
             formatter,
             "{} [{}]: {}",
-            self.constraint,
-            self.kind,
-            self.reason
+            self.constraint, self.kind, self.reason
         )
     }
 }
@@ -1204,10 +1188,7 @@ pub trait Constraint: Send + Sync {
     /// `Ok(())` means this constraint is satisfied.
     ///
     /// `Err(ConstraintViolation)` means the candidate violates this constraint.
-    fn evaluate(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation>;
+    fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation>;
 
     /// Returns whether this constraint is enabled.
     ///
@@ -1384,7 +1365,10 @@ impl fmt::Display for ConstraintSetError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateId(id) => {
-                write!(formatter, "duplicate scheduling constraint identifier: {id}")
+                write!(
+                    formatter,
+                    "duplicate scheduling constraint identifier: {id}"
+                )
             }
         }
     }
@@ -1433,10 +1417,7 @@ impl ConstraintSet {
     /// Adds a constraint while preserving deterministic ID ordering.
     ///
     /// Duplicate identifiers are rejected.
-    pub fn insert(
-        &mut self,
-        constraint: Box<dyn Constraint>,
-    ) -> Result<(), ConstraintSetError> {
+    pub fn insert(&mut self, constraint: Box<dyn Constraint>) -> Result<(), ConstraintSetError> {
         let id = constraint.id();
 
         if self
@@ -1661,27 +1642,19 @@ impl Constraint for RepresentableEndConstraint {
         "representable_end"
     }
 
-    fn evaluate(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
+    fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
         if context.candidate().checked_end().is_some() {
             return Ok(());
         }
 
-        Err(
-            ConstraintViolation::new(
-                self.id,
-                self.kind(),
-                self.severity(),
-                "candidate start time plus duration exceeds the representable schedule coordinate",
-            )
-            .with_operation(context.candidate().operation())
-            .with_timing(
-                context.candidate().start(),
-                context.candidate().duration(),
-            ),
+        Err(ConstraintViolation::new(
+            self.id,
+            self.kind(),
+            self.severity(),
+            "candidate start time plus duration exceeds the representable schedule coordinate",
         )
+        .with_operation(context.candidate().operation())
+        .with_timing(context.candidate().start(), context.candidate().duration()))
     }
 }
 
@@ -1718,22 +1691,17 @@ impl Constraint for NonZeroResourceClaimConstraint {
         "non_zero_resource_claim"
     }
 
-    fn evaluate(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
+    fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
         for claim in context.candidate().resource_claims() {
             if claim.is_zero() {
-                return Err(
-                    ConstraintViolation::new(
-                        self.id,
-                        self.kind(),
-                        self.severity(),
-                        "resource claim quantity must be non-zero",
-                    )
-                    .with_operation(context.candidate().operation())
-                    .with_resource(claim.resource()),
-                );
+                return Err(ConstraintViolation::new(
+                    self.id,
+                    self.kind(),
+                    self.severity(),
+                    "resource claim quantity must be non-zero",
+                )
+                .with_operation(context.candidate().operation())
+                .with_resource(claim.resource()));
             }
         }
 
@@ -1777,10 +1745,7 @@ impl ConstraintViolation {
 ///
 /// This does not define scheduler semantics. It only provides deterministic
 /// diagnostic ordering.
-pub fn compare_violations(
-    left: &ConstraintViolation,
-    right: &ConstraintViolation,
-) -> Ordering {
+pub fn compare_violations(left: &ConstraintViolation, right: &ConstraintViolation) -> Ordering {
     right
         .severity()
         .cmp(&left.severity())
@@ -1810,28 +1775,24 @@ pub fn validate_candidate_structure(
     if candidate.logical_qubits().len() != candidate.physical_qubits().len()
         && !candidate.physical_qubits().is_empty()
     {
-        return Err(
-            ConstraintViolation::new(
-                constraint_id,
-                ConstraintKind::Qubit,
-                ConstraintSeverity::Error,
-                "logical and physical qubit mappings have incompatible lengths",
-            )
-            .with_operation(candidate.operation()),
-        );
+        return Err(ConstraintViolation::new(
+            constraint_id,
+            ConstraintKind::Qubit,
+            ConstraintSeverity::Error,
+            "logical and physical qubit mappings have incompatible lengths",
+        )
+        .with_operation(candidate.operation()));
     }
 
     if candidate.checked_end().is_none() {
-        return Err(
-            ConstraintViolation::new(
-                constraint_id,
-                ConstraintKind::Timing,
-                ConstraintSeverity::Error,
-                "candidate end time is not representable",
-            )
-            .with_operation(candidate.operation())
-            .with_timing(candidate.start(), candidate.duration()),
-        );
+        return Err(ConstraintViolation::new(
+            constraint_id,
+            ConstraintKind::Timing,
+            ConstraintSeverity::Error,
+            "candidate end time is not representable",
+        )
+        .with_operation(candidate.operation())
+        .with_timing(candidate.start(), candidate.duration()));
     }
 
     Ok(())
@@ -1904,10 +1865,7 @@ pub fn find_overlapping_reservation(
 ///
 /// This uses the canonical `quantum::ir::qubit::QubitId`.
 #[must_use]
-pub fn candidate_uses_logical_qubit(
-    candidate: &SchedulingCandidate<'_>,
-    qubit: QubitId,
-) -> bool {
+pub fn candidate_uses_logical_qubit(candidate: &SchedulingCandidate<'_>, qubit: QubitId) -> bool {
     candidate
         .logical_qubits()
         .iter()
@@ -1946,9 +1904,7 @@ pub fn checked_resource_quantity(
         .resource_claims()
         .iter()
         .filter(|claim| claim.resource() == resource)
-        .try_fold(0_u128, |total, claim| {
-            total.checked_add(claim.quantity())
-        })
+        .try_fold(0_u128, |total, claim| total.checked_add(claim.quantity()))
 }
 
 // ============================================================================
@@ -1978,10 +1934,7 @@ mod tests {
             "always_accept"
         }
 
-        fn evaluate(
-            &self,
-            _context: &ConstraintContext<'_>,
-        ) -> Result<(), ConstraintViolation> {
+        fn evaluate(&self, _context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
             Ok(())
         }
     }
@@ -2004,19 +1957,14 @@ mod tests {
             "always_reject"
         }
 
-        fn evaluate(
-            &self,
-            context: &ConstraintContext<'_>,
-        ) -> Result<(), ConstraintViolation> {
-            Err(
-                ConstraintViolation::new(
-                    self.id,
-                    self.kind(),
-                    ConstraintSeverity::Error,
-                    "candidate rejected by test constraint",
-                )
-                .with_operation(context.candidate().operation()),
+        fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
+            Err(ConstraintViolation::new(
+                self.id,
+                self.kind(),
+                ConstraintSeverity::Error,
+                "candidate rejected by test constraint",
             )
+            .with_operation(context.candidate().operation()))
         }
     }
 
@@ -2118,10 +2066,7 @@ mod tests {
 
         let ids: Vec<ConstraintId> = set.iter().map(Constraint::id).collect();
 
-        assert_eq!(
-            ids,
-            vec![ConstraintId::new(10), ConstraintId::new(20)]
-        );
+        assert_eq!(ids, vec![ConstraintId::new(10), ConstraintId::new(20)]);
     }
 
     #[test]
@@ -2139,9 +2084,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(ConstraintSetError::DuplicateId(
-                ConstraintId::new(1)
-            ))
+            Err(ConstraintSetError::DuplicateId(ConstraintId::new(1)))
         );
     }
 
@@ -2161,15 +2104,9 @@ mod tests {
 
         let candidate = test_candidate(&[], &[], &[]);
         let state = ConstraintState::new(&[], &[], &[]);
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
-        let report =
-            set.evaluate(&context, ConstraintEvaluationMode::FirstFailure);
+        let report = set.evaluate(&context, ConstraintEvaluationMode::FirstFailure);
 
         assert_eq!(report.evaluated(), 1);
         assert_eq!(report.skipped(), 0);
@@ -2192,15 +2129,9 @@ mod tests {
 
         let candidate = test_candidate(&[], &[], &[]);
         let state = ConstraintState::new(&[], &[], &[]);
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
-        let report =
-            set.evaluate(&context, ConstraintEvaluationMode::CollectAll);
+        let report = set.evaluate(&context, ConstraintEvaluationMode::CollectAll);
 
         assert_eq!(report.evaluated(), 2);
         assert_eq!(report.violations().len(), 2);
@@ -2208,17 +2139,11 @@ mod tests {
 
     #[test]
     fn representable_end_constraint_accepts_valid_candidate() {
-        let constraint =
-            RepresentableEndConstraint::new(ConstraintId::new(1));
+        let constraint = RepresentableEndConstraint::new(ConstraintId::new(1));
 
         let candidate = test_candidate(&[], &[], &[]);
         let state = ConstraintState::new(&[], &[], &[]);
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert!(constraint.evaluate(&context).is_ok());
     }
@@ -2227,21 +2152,13 @@ mod tests {
     fn non_zero_resource_constraint_rejects_zero_claim() {
         let resource = ResourceId::from(1_u64);
 
-        let claims = [
-            ConstraintResourceClaim::new(resource, 0),
-        ];
+        let claims = [ConstraintResourceClaim::new(resource, 0)];
 
         let candidate = test_candidate(&[], &[], &claims);
         let state = ConstraintState::new(&[], &[], &[]);
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
-        let constraint =
-            NonZeroResourceClaimConstraint::new(ConstraintId::new(1));
+        let constraint = NonZeroResourceClaimConstraint::new(ConstraintId::new(1));
 
         assert!(constraint.evaluate(&context).is_err());
     }

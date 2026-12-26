@@ -265,9 +265,7 @@ pub enum MetadataKeyError {
 impl fmt::Display for MetadataKeyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyNamespace => {
-                formatter.write_str("metadata namespace must not be empty")
-            }
+            Self::EmptyNamespace => formatter.write_str("metadata namespace must not be empty"),
             Self::EmptyName => formatter.write_str("metadata name must not be empty"),
             Self::InvalidCharacter {
                 component,
@@ -283,10 +281,7 @@ impl fmt::Display for MetadataKeyError {
 
 impl std::error::Error for MetadataKeyError {}
 
-fn validate_component(
-    component: &'static str,
-    value: &str,
-) -> Result<(), MetadataKeyError> {
+fn validate_component(component: &'static str, value: &str) -> Result<(), MetadataKeyError> {
     if value.is_empty() {
         return Err(match component {
             "namespace" => MetadataKeyError::EmptyNamespace,
@@ -582,10 +577,7 @@ impl Documentation {
     }
 
     /// Creates documentation containing summary and body.
-    pub fn new_with_body(
-        summary: impl Into<String>,
-        body: impl Into<String>,
-    ) -> Self {
+    pub fn new_with_body(summary: impl Into<String>, body: impl Into<String>) -> Self {
         Self {
             summary: Some(summary.into()),
             body: Some(body.into()),
@@ -738,9 +730,7 @@ impl NodeMetadata {
 
     /// Returns an iterator over metadata entries in deterministic key order.
     #[inline]
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&MetadataKey, &MetadataValue)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&MetadataKey, &MetadataValue)> {
         self.entries.iter()
     }
 
@@ -841,10 +831,12 @@ impl NodeMetadata {
             self.documentation = Some(documentation.clone());
         }
 
-        self.entries
-            .extend(other.entries.iter().map(|(key, value)| {
-                (key.clone(), value.clone())
-            }));
+        self.entries.extend(
+            other
+                .entries
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone())),
+        );
     }
 
     /// Consumes another metadata object and merges it without requiring a
@@ -866,9 +858,7 @@ impl NodeMetadata {
     /// Returns a deterministic iterator suitable for serialization, hashing
     /// and snapshot testing.
     #[inline]
-    pub fn ordered_entries(
-        &self,
-    ) -> impl Iterator<Item = (&MetadataKey, &MetadataValue)> {
+    pub fn ordered_entries(&self) -> impl Iterator<Item = (&MetadataKey, &MetadataValue)> {
         self.entries.iter()
     }
 
@@ -898,10 +888,7 @@ mod tests {
     fn empty_metadata_uses_current_schema() {
         let metadata = NodeMetadata::new();
 
-        assert_eq!(
-            metadata.schema_version(),
-            NODE_METADATA_SCHEMA_VERSION
-        );
+        assert_eq!(metadata.schema_version(), NODE_METADATA_SCHEMA_VERSION);
         assert_eq!(metadata.len(), 0);
         assert!(metadata.documentation().is_none());
         assert!(!metadata.has_content());
@@ -950,13 +937,9 @@ mod tests {
     fn metadata_entries_are_deterministically_ordered() {
         let mut metadata = NodeMetadata::new();
 
-        metadata
-            .insert_named("z", "last", "3")
-            .expect("valid key");
+        metadata.insert_named("z", "last", "3").expect("valid key");
 
-        metadata
-            .insert_named("a", "first", "1")
-            .expect("valid key");
+        metadata.insert_named("a", "first", "1").expect("valid key");
 
         metadata
             .insert_named("m", "middle", "2")
@@ -991,10 +974,7 @@ mod tests {
             .insert_named("zamani", "key", "second")
             .expect("valid key");
 
-        assert_eq!(
-            second,
-            Some(MetadataValue::Text("first".to_owned()))
-        );
+        assert_eq!(second, Some(MetadataValue::Text("first".to_owned())));
 
         let value = metadata
             .get_named("zamani", "key")
@@ -1082,14 +1062,10 @@ mod tests {
     #[test]
     fn merge_combines_structural_flags() {
         let mut first = NodeMetadata::new();
-        first.set_flags(
-            MetadataFlags::new().with_generated(true),
-        );
+        first.set_flags(MetadataFlags::new().with_generated(true));
 
         let mut second = NodeMetadata::new();
-        second.set_flags(
-            MetadataFlags::new().with_imported(true),
-        );
+        second.set_flags(MetadataFlags::new().with_imported(true));
 
         first.merge(&second);
 
@@ -1101,15 +1077,9 @@ mod tests {
     fn nested_metadata_values_are_supported() {
         let mut object = BTreeMap::new();
 
-        object.insert(
-            "kind".to_owned(),
-            MetadataValue::Text("example".to_owned()),
-        );
+        object.insert("kind".to_owned(), MetadataValue::Text("example".to_owned()));
 
-        object.insert(
-            "enabled".to_owned(),
-            MetadataValue::Boolean(true),
-        );
+        object.insert("enabled".to_owned(), MetadataValue::Boolean(true));
 
         object.insert(
             "items".to_owned(),
@@ -1139,10 +1109,7 @@ mod tests {
                 .with_transformed(true),
         );
 
-        metadata.set_documentation(Documentation::new_with_body(
-            "Summary",
-            "Body",
-        ));
+        metadata.set_documentation(Documentation::new_with_body("Summary", "Body"));
 
         metadata
             .insert_named("zamani", "purpose", "testing")
@@ -1152,11 +1119,9 @@ mod tests {
             .insert_named("tool", "enabled", true)
             .expect("valid key");
 
-        let encoded =
-            serde_json::to_string(&metadata).expect("serialize metadata");
+        let encoded = serde_json::to_string(&metadata).expect("serialize metadata");
 
-        let decoded: NodeMetadata =
-            serde_json::from_str(&encoded).expect("deserialize metadata");
+        let decoded: NodeMetadata = serde_json::from_str(&encoded).expect("deserialize metadata");
 
         assert_eq!(decoded, metadata);
     }
@@ -1164,26 +1129,16 @@ mod tests {
     #[test]
     fn serialization_is_deterministic_for_equivalent_maps() {
         let mut first = NodeMetadata::new();
-        first
-            .insert_named("b", "second", "2")
-            .expect("valid key");
-        first
-            .insert_named("a", "first", "1")
-            .expect("valid key");
+        first.insert_named("b", "second", "2").expect("valid key");
+        first.insert_named("a", "first", "1").expect("valid key");
 
         let mut second = NodeMetadata::new();
-        second
-            .insert_named("a", "first", "1")
-            .expect("valid key");
-        second
-            .insert_named("b", "second", "2")
-            .expect("valid key");
+        second.insert_named("a", "first", "1").expect("valid key");
+        second.insert_named("b", "second", "2").expect("valid key");
 
-        let first_json =
-            serde_json::to_string(&first).expect("serialize first");
+        let first_json = serde_json::to_string(&first).expect("serialize first");
 
-        let second_json =
-            serde_json::to_string(&second).expect("serialize second");
+        let second_json = serde_json::to_string(&second).expect("serialize second");
 
         assert_eq!(first_json, second_json);
     }
@@ -1209,13 +1164,7 @@ mod tests {
             .map(|(key, _)| key.canonical_name())
             .collect();
 
-        assert_eq!(
-            keys,
-            vec![
-                "tool:a".to_owned(),
-                "tool:z".to_owned(),
-            ]
-        );
+        assert_eq!(keys, vec!["tool:a".to_owned(), "tool:z".to_owned(),]);
     }
 
     #[test]

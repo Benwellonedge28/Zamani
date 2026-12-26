@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -69,20 +68,17 @@ use crate::zuir;
 
 /// Construct a canonical nonzero block identity for a test.
 fn block_id(value: u128) -> ir::ids::BlockId {
-    ir::ids::BlockId::new(value)
-        .expect("test block identity must be nonzero")
+    ir::ids::BlockId::new(value).expect("test block identity must be nonzero")
 }
 
 /// Construct a canonical nonzero region identity for a test.
 fn region_id(value: u128) -> ir::ids::RegionId {
-    ir::ids::RegionId::new(value)
-        .expect("test region identity must be nonzero")
+    ir::ids::RegionId::new(value).expect("test region identity must be nonzero")
 }
 
 /// Construct a canonical nonzero function identity for a test.
 fn function_id(value: u128) -> ir::ids::FunctionId {
-    ir::ids::FunctionId::new(value)
-        .expect("test function identity must be nonzero")
+    ir::ids::FunctionId::new(value).expect("test function identity must be nonzero")
 }
 
 fn control_flow_region(
@@ -160,8 +156,7 @@ fn borrowed_conversion_does_not_change_the_original_block() {
     let id = block_id(3);
     let block = ir::block::ZuirBlock::new(id);
 
-    let borrowed =
-        crate::classical::zcir::lowering::to_zuir::as_zuir(&block);
+    let borrowed = crate::classical::zcir::lowering::to_zuir::as_zuir(&block);
 
     assert_eq!(borrowed.id(), id);
     assert_eq!(block.id(), id);
@@ -173,8 +168,7 @@ fn mutable_borrow_does_not_change_identity_by_itself() {
     let mut block = ir::block::ZuirBlock::new(id);
 
     {
-        let borrowed =
-            crate::classical::zcir::lowering::to_zuir::as_zuir_mut(&mut block);
+        let borrowed = crate::classical::zcir::lowering::to_zuir::as_zuir_mut(&mut block);
         assert_eq!(borrowed.id(), id);
     }
 
@@ -187,8 +181,8 @@ fn mutable_borrow_does_not_change_identity_by_itself() {
 #[test]
 fn duplicate_operation_reference_is_rejected() {
     let mut block = ir::block::ZuirBlock::new(block_id(5));
-    let operation = ir::ids::OperationId::new(101)
-        .expect("test operation identity must be nonzero");
+    let operation =
+        ir::ids::OperationId::new(101).expect("test operation identity must be nonzero");
 
     block
         .insert_operation(0, operation)
@@ -209,10 +203,8 @@ fn duplicate_operation_reference_is_rejected() {
 fn rejected_duplicate_operation_insertion_is_atomic() {
     let mut block = ir::block::ZuirBlock::new(block_id(6));
 
-    let first = ir::ids::OperationId::new(201)
-        .expect("test operation identity must be nonzero");
-    let second = ir::ids::OperationId::new(202)
-        .expect("test operation identity must be nonzero");
+    let first = ir::ids::OperationId::new(201).expect("test operation identity must be nonzero");
+    let second = ir::ids::OperationId::new(202).expect("test operation identity must be nonzero");
 
     block
         .insert_operation(0, first)
@@ -231,8 +223,8 @@ fn rejected_duplicate_operation_insertion_is_atomic() {
 #[test]
 fn operation_insertion_rejects_positions_beyond_the_end() {
     let mut block = ir::block::ZuirBlock::new(block_id(7));
-    let operation = ir::ids::OperationId::new(301)
-        .expect("test operation identity must be nonzero");
+    let operation =
+        ir::ids::OperationId::new(301).expect("test operation identity must be nonzero");
 
     assert!(block.insert_operation(1, operation).is_err());
     assert!(block.operations().is_empty());
@@ -243,10 +235,8 @@ fn operation_insertion_rejects_positions_beyond_the_end() {
 fn operation_insertion_at_the_end_is_valid() {
     let mut block = ir::block::ZuirBlock::new(block_id(8));
 
-    let first = ir::ids::OperationId::new(401)
-        .expect("test operation identity must be nonzero");
-    let second = ir::ids::OperationId::new(402)
-        .expect("test operation identity must be nonzero");
+    let first = ir::ids::OperationId::new(401).expect("test operation identity must be nonzero");
+    let second = ir::ids::OperationId::new(402).expect("test operation identity must be nonzero");
 
     block
         .insert_operation(0, first)
@@ -309,10 +299,7 @@ fn duplicate_block_identity_is_detected_by_control_flow_verification() {
 
     // These are two entities in one verification scope claiming the same
     // canonical identity. They must not be treated as distinct blocks.
-    let blocks = [
-        ir::block::ZuirBlock::new(id),
-        ir::block::ZuirBlock::new(id),
-    ];
+    let blocks = [ir::block::ZuirBlock::new(id), ir::block::ZuirBlock::new(id)];
     let regions: [ir::region::ZuirRegion; 0] = [];
 
     let report = verify::verify_control_flow(&verify::ControlFlowInput {
@@ -365,8 +352,8 @@ fn missing_region_block_reference_is_detected() {
 #[test]
 fn local_block_validation_does_not_claim_cross_entity_validity() {
     let mut block = ir::block::ZuirBlock::new(block_id(22));
-    let missing_operation = ir::ids::OperationId::new(501)
-        .expect("test operation identity must be nonzero");
+    let missing_operation =
+        ir::ids::OperationId::new(501).expect("test operation identity must be nonzero");
 
     block
         .insert_operation(0, missing_operation)
@@ -390,8 +377,7 @@ fn distinct_identity_domains_remain_distinct_types() {
 
     accepts_block_id(block_id(30));
     accepts_operation_id(
-        ir::ids::OperationId::new(30)
-            .expect("test operation identity must be nonzero"),
+        ir::ids::OperationId::new(30).expect("test operation identity must be nonzero"),
     );
     accepts_region_id(region_id(30));
 }
@@ -409,12 +395,11 @@ fn dynamic_operation_storage_grows_for_a_bounded_test_workload() {
         .expect("the bounded test workload should be reservable");
 
     for index in 0..TEST_OPERATION_COUNT {
-        let raw = u128::try_from(index)
-            .expect("usize must fit the test identity representation")
-            + 1;
+        let raw =
+            u128::try_from(index).expect("usize must fit the test identity representation") + 1;
 
-        let operation = ir::ids::OperationId::new(raw)
-            .expect("generated test identity must be nonzero");
+        let operation =
+            ir::ids::OperationId::new(raw).expect("generated test identity must be nonzero");
 
         block
             .insert_operation(block.operation_count(), operation)

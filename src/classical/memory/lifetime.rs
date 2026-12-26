@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -249,14 +248,9 @@ impl LifetimeConstraint {
     /// Anonymous lifetimes cannot be used as named graph vertices. Their
     /// meaning must be resolved by the semantic analyzer before adding a
     /// named-lifetime constraint.
-    pub fn new(
-        longer: LifetimeName,
-        shorter: LifetimeName,
-    ) -> LifetimeResult<Self> {
+    pub fn new(longer: LifetimeName, shorter: LifetimeName) -> LifetimeResult<Self> {
         if longer.is_anonymous() {
-            return Err(LifetimeError::AnonymousConstraint {
-                position: "longer",
-            });
+            return Err(LifetimeError::AnonymousConstraint { position: "longer" });
         }
 
         if shorter.is_anonymous() {
@@ -399,10 +393,7 @@ impl LifetimeEnvironment {
     }
 
     /// Declare a named lifetime from its identifier without an apostrophe.
-    pub fn declare_named(
-        &mut self,
-        name: impl Into<String>,
-    ) -> LifetimeResult<LifetimeName> {
+    pub fn declare_named(&mut self, name: impl Into<String>) -> LifetimeResult<LifetimeName> {
         let lifetime = LifetimeName::named(name)?;
         self.declare(lifetime.clone())?;
         Ok(lifetime)
@@ -464,15 +455,8 @@ impl LifetimeEnvironment {
     }
 
     /// Record a constraint using identifiers without apostrophes.
-    pub fn add_named_outlives(
-        &mut self,
-        longer: &str,
-        shorter: &str,
-    ) -> LifetimeResult<()> {
-        self.add_outlives(
-            LifetimeName::named(longer)?,
-            LifetimeName::named(shorter)?,
-        )
+    pub fn add_named_outlives(&mut self, longer: &str, shorter: &str) -> LifetimeResult<()> {
+        self.add_outlives(LifetimeName::named(longer)?, LifetimeName::named(shorter)?)
     }
 
     /// Iterate over explicit constraints in deterministic order.
@@ -531,9 +515,7 @@ impl LifetimeEnvironment {
 
     /// Iterate over concrete lifetime-to-region bindings in deterministic
     /// lifetime-name order.
-    pub fn region_bindings(
-        &self,
-    ) -> impl Iterator<Item = (&LifetimeName, &RegionId)> {
+    pub fn region_bindings(&self) -> impl Iterator<Item = (&LifetimeName, &RegionId)> {
         self.region_bindings.iter()
     }
 
@@ -641,9 +623,7 @@ impl LifetimeEnvironment {
 
         for (lifetime, region) in &self.region_bindings {
             if !self.declared.contains(lifetime) {
-                return Err(LifetimeError::InconsistentConstraint(
-                    lifetime.clone(),
-                ));
+                return Err(LifetimeError::InconsistentConstraint(lifetime.clone()));
             }
 
             if !regions.contains(*region) {
@@ -669,8 +649,8 @@ impl LifetimeEnvironment {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::ids::RegionId;
     use crate::classical::memory::regions::RegionScopeIndex;
+    use crate::zuir::ids::RegionId;
 
     fn lifetime(name: &str) -> LifetimeName {
         LifetimeName::named(name).expect("valid lifetime name")
@@ -739,8 +719,10 @@ mod tests {
         let c = env.declare_named("c").expect("declare c");
         let regions = RegionScopeIndex::new();
 
-        env.add_outlives(a.clone(), b.clone()).expect("a outlives b");
-        env.add_outlives(b.clone(), c.clone()).expect("b outlives c");
+        env.add_outlives(a.clone(), b.clone())
+            .expect("a outlives b");
+        env.add_outlives(b.clone(), c.clone())
+            .expect("b outlives c");
 
         assert!(env.outlives(&a, &b, &regions).expect("a/b query"));
         assert!(env.outlives(&b, &c, &regions).expect("b/c query"));
@@ -762,18 +744,12 @@ mod tests {
     #[test]
     fn rejects_anonymous_lifetimes_in_named_constraints() {
         assert!(matches!(
-            LifetimeConstraint::new(
-                LifetimeName::anonymous(),
-                lifetime("a")
-            ),
+            LifetimeConstraint::new(LifetimeName::anonymous(), lifetime("a")),
             Err(LifetimeError::AnonymousConstraint { .. })
         ));
 
         assert!(matches!(
-            LifetimeConstraint::new(
-                lifetime("a"),
-                LifetimeName::anonymous()
-            ),
+            LifetimeConstraint::new(lifetime("a"), LifetimeName::anonymous()),
             Err(LifetimeError::AnonymousConstraint { .. })
         ));
     }
@@ -860,7 +836,8 @@ mod tests {
         let b = env.declare_named("b").expect("declare b");
 
         env.add_outlives(a.clone(), b.clone()).expect("first edge");
-        env.add_outlives(a.clone(), b.clone()).expect("repeated edge");
+        env.add_outlives(a.clone(), b.clone())
+            .expect("repeated edge");
 
         env.bind_region(a.clone(), root, &regions)
             .expect("first binding");
@@ -904,7 +881,9 @@ mod tests {
 
         assert_eq!(env.region_of(&a), Some(outer));
         assert_eq!(env.region_of(&b), Some(inner));
-        assert!(env.outlives(&a, &b, &regions).expect("outer outlives inner"));
+        assert!(env
+            .outlives(&a, &b, &regions)
+            .expect("outer outlives inner"));
     }
 
     #[test]

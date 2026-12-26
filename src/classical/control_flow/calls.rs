@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -403,10 +402,7 @@ mod tests {
             vec![duplicate, value_id(9), duplicate],
         );
 
-        assert!(matches!(
-            result,
-            Err(ClassicalError::InvalidInput { .. })
-        ));
+        assert!(matches!(result, Err(ClassicalError::InvalidInput { .. })));
     }
 
     #[test]

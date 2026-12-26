@@ -222,8 +222,7 @@ use std::sync::Arc;
 // ============================================================================
 
 /// Stable schema identifier for durable planner state.
-pub const PLANNER_STATE_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.planning.planner-state";
+pub const PLANNER_STATE_SCHEMA_ID: &str = "zamani.quantum.resilience.planning.planner-state";
 
 /// Semantic schema version.
 ///
@@ -1407,9 +1406,7 @@ impl PlannerState {
                 })
             }
 
-            PlannerStateStatus::Terminated => {
-                Err(PlannerStateError::Terminated)
-            }
+            PlannerStateStatus::Terminated => Err(PlannerStateError::Terminated),
         }
     }
 
@@ -1479,10 +1476,7 @@ impl PlannerState {
     ///
     /// A snapshot replacement invalidates the current planning state until
     /// explicitly acknowledged by the caller.
-    pub fn replace_snapshot(
-        &mut self,
-        snapshot: PlannerSnapshot,
-    ) -> PlannerStateResult<()> {
+    pub fn replace_snapshot(&mut self, snapshot: PlannerSnapshot) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
         self.snapshot = snapshot;
@@ -1500,10 +1494,7 @@ impl PlannerState {
     ///
     /// This operation does not claim that the snapshot is correct; it records
     /// that the upstream orchestration layer has completed its validation.
-    pub fn acknowledge_snapshot(
-        &mut self,
-        snapshot: PlannerSnapshot,
-    ) -> PlannerStateResult<()> {
+    pub fn acknowledge_snapshot(&mut self, snapshot: PlannerSnapshot) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
         self.snapshot = snapshot;
@@ -1519,10 +1510,7 @@ impl PlannerState {
     /// Records an incident identity.
     ///
     /// Incidents are retained according to caller-selected capacity.
-    pub fn record_incident(
-        &mut self,
-        incident: IncidentId,
-    ) -> PlannerStateResult<()> {
+    pub fn record_incident(&mut self, incident: IncidentId) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
         if self.capacity.incidents == 0 {
@@ -1545,10 +1533,7 @@ impl PlannerState {
     /// Records a generated plan reference.
     ///
     /// This does not activate the plan.
-    pub fn record_plan(
-        &mut self,
-        plan: StoredPlan,
-    ) -> PlannerStateResult<()> {
+    pub fn record_plan(&mut self, plan: StoredPlan) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
         if plan.epoch != self.epoch {
@@ -1569,11 +1554,7 @@ impl PlannerState {
             return Ok(());
         }
 
-        if self
-            .plans
-            .iter()
-            .any(|existing| existing.id() == plan.id())
-        {
+        if self.plans.iter().any(|existing| existing.id() == plan.id()) {
             return Err(PlannerStateError::DuplicatePlan {
                 plan: plan.id().clone(),
             });
@@ -1607,17 +1588,14 @@ impl PlannerState {
     }
 
     /// Activates an existing stored plan.
-    pub fn activate_plan(
-        &mut self,
-        plan_id: &PlanId,
-    ) -> PlannerStateResult<()> {
+    pub fn activate_plan(&mut self, plan_id: &PlanId) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
-        let index = self
-            .find_plan_index(plan_id)
-            .ok_or_else(|| PlannerStateError::UnknownPlan {
-                plan: plan_id.clone(),
-            })?;
+        let index =
+            self.find_plan_index(plan_id)
+                .ok_or_else(|| PlannerStateError::UnknownPlan {
+                    plan: plan_id.clone(),
+                })?;
 
         let current_status = self.plans[index].status();
 
@@ -1685,9 +1663,7 @@ impl PlannerState {
     }
 
     /// Fails the active plan.
-    pub fn fail_active_plan(
-        &mut self,
-    ) -> PlannerStateResult<()> {
+    pub fn fail_active_plan(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
         let plan = self
@@ -1732,10 +1708,7 @@ impl PlannerState {
     }
 
     /// Records a recovery/planning attempt.
-    pub fn record_attempt(
-        &mut self,
-        attempt: AttemptRecord,
-    ) -> PlannerStateResult<()> {
+    pub fn record_attempt(&mut self, attempt: AttemptRecord) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
         if attempt.epoch() != self.epoch {
@@ -1819,10 +1792,7 @@ impl PlannerState {
     ///
     /// The hash/digest calculation belongs to the serialization/integrity
     /// subsystem.
-    pub fn set_integrity(
-        &mut self,
-        integrity: StateIntegrity,
-    ) -> PlannerStateResult<()> {
+    pub fn set_integrity(&mut self, integrity: StateIntegrity) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
         self.integrity = Some(integrity);
@@ -1875,10 +1845,7 @@ impl PlannerState {
 
     /// Finds a retained attempt by identity.
     #[must_use]
-    pub fn find_attempt(
-        &self,
-        attempt_id: &AttemptId,
-    ) -> Option<&AttemptRecord> {
+    pub fn find_attempt(&self, attempt_id: &AttemptId) -> Option<&AttemptRecord> {
         self.attempts
             .iter()
             .find(|attempt| attempt.id() == attempt_id)
@@ -1886,26 +1853,18 @@ impl PlannerState {
 
     /// Returns the number of failed attempts for a specific plan.
     #[must_use]
-    pub fn failed_attempts_for(
-        &self,
-        plan_id: &PlanId,
-    ) -> usize {
+    pub fn failed_attempts_for(&self, plan_id: &PlanId) -> usize {
         self.attempts
             .iter()
             .filter(|attempt| {
-                attempt.plan() == plan_id
-                    && attempt.outcome() == AttemptOutcome::Failed
+                attempt.plan() == plan_id && attempt.outcome() == AttemptOutcome::Failed
             })
             .count()
     }
 
     /// Returns whether a strategy has already failed for a plan.
     #[must_use]
-    pub fn strategy_failed_for(
-        &self,
-        plan_id: &PlanId,
-        strategy: &StrategyId,
-    ) -> bool {
+    pub fn strategy_failed_for(&self, plan_id: &PlanId, strategy: &StrategyId) -> bool {
         self.attempts.iter().any(|attempt| {
             attempt.plan() == plan_id
                 && attempt
@@ -1916,16 +1875,10 @@ impl PlannerState {
     }
 
     fn find_plan_index(&self, plan_id: &PlanId) -> Option<usize> {
-        self.plans
-            .iter()
-            .position(|plan| plan.id() == plan_id)
+        self.plans.iter().position(|plan| plan.id() == plan_id)
     }
 
-    fn replace_plan_status(
-        &mut self,
-        plan_id: &PlanId,
-        status: StoredPlanStatus,
-    ) {
+    fn replace_plan_status(&mut self, plan_id: &PlanId, status: StoredPlanStatus) {
         if let Some(index) = self.find_plan_index(plan_id) {
             let updated = self.plans[index].with_status(status);
             self.plans[index] = updated;
@@ -2172,9 +2125,7 @@ impl fmt::Display for PlannerStateError {
                 write!(formatter, "invalid planner-state argument: {message}")
             }
 
-            Self::Terminated => {
-                formatter.write_str("planner state is terminated")
-            }
+            Self::Terminated => formatter.write_str("planner state is terminated"),
 
             Self::InvalidTransition { from, to } => {
                 write!(
@@ -2185,13 +2136,9 @@ impl fmt::Display for PlannerStateError {
                 )
             }
 
-            Self::AlreadyPlanning => {
-                formatter.write_str("planner state is already planning")
-            }
+            Self::AlreadyPlanning => formatter.write_str("planner state is already planning"),
 
-            Self::StaleState => {
-                formatter.write_str("planner state is stale")
-            }
+            Self::StaleState => formatter.write_str("planner state is stale"),
 
             Self::EpochMismatch { expected, actual } => {
                 write!(
@@ -2231,9 +2178,7 @@ impl fmt::Display for PlannerStateError {
                 write!(formatter, "plan `{plan}` is already active")
             }
 
-            Self::NoActivePlan => {
-                formatter.write_str("no active planner plan")
-            }
+            Self::NoActivePlan => formatter.write_str("no active planner plan"),
 
             Self::DuplicateAttempt { attempt } => {
                 write!(formatter, "duplicate planner attempt `{attempt}`")
@@ -2244,10 +2189,7 @@ impl fmt::Display for PlannerStateError {
             }
 
             Self::ArithmeticOverflow { operation } => {
-                write!(
-                    formatter,
-                    "arithmetic overflow during {operation}"
-                )
+                write!(formatter, "arithmetic overflow during {operation}")
             }
         }
     }
@@ -2262,10 +2204,7 @@ pub type PlannerStateResult<T> = Result<T, PlannerStateError>;
 // Validation helpers
 // ============================================================================
 
-fn validate_identifier(
-    kind: &'static str,
-    value: &str,
-) -> PlannerStateResult<()> {
+fn validate_identifier(kind: &'static str, value: &str) -> PlannerStateResult<()> {
     if value.is_empty() {
         return Err(PlannerStateError::InvalidArgument {
             message: format!("{kind} must not be empty"),
@@ -2289,10 +2228,7 @@ fn validate_identifier(
 
 impl From<PlannerStateError> for std::io::Error {
     fn from(error: PlannerStateError) -> Self {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            error.to_string(),
-        )
+        std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string())
     }
 }
 
@@ -2482,10 +2418,7 @@ mod tests {
 
         state.terminate().expect("terminate");
 
-        assert_eq!(
-            state.mark_ready(),
-            Err(PlannerStateError::Terminated)
-        );
+        assert_eq!(state.mark_ready(), Err(PlannerStateError::Terminated));
     }
 
     #[test]
@@ -2507,10 +2440,7 @@ mod tests {
         state.record_attempt(attempt).expect("record");
 
         assert_eq!(state.attempt_count(), 1);
-        assert_eq!(
-            state.failed_attempts_for(&plan_id),
-            0
-        );
+        assert_eq!(state.failed_attempts_for(&plan_id), 0);
 
         state
             .update_attempt(
@@ -2520,17 +2450,9 @@ mod tests {
             )
             .expect("update");
 
-        assert_eq!(
-            state.failed_attempts_for(&plan_id),
-            1
-        );
+        assert_eq!(state.failed_attempts_for(&plan_id), 1);
 
-        assert!(
-            state.strategy_failed_for(
-                &plan_id,
-                &StrategyId::new("retry").expect("strategy")
-            )
-        );
+        assert!(state.strategy_failed_for(&plan_id, &StrategyId::new("retry").expect("strategy")));
     }
 
     #[test]

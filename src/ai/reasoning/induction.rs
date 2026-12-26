@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -205,12 +204,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -218,12 +212,8 @@ use crate::frontend::ast::node::node_id::NodeId;
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn induction_error(
-    kind: AiErrorKind,
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(kind, message)
-        .with_phase(AiErrorPhase::Reasoning)
+fn induction_error(kind: AiErrorKind, message: impl Into<String>) -> AiError {
+    AiError::new(kind, message).with_phase(AiErrorPhase::Reasoning)
 }
 
 // ============================================================================
@@ -239,16 +229,7 @@ fn induction_error(
 ///
 /// The referenced statement must be checked against the
 /// canonical AST and semantic-analysis session.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InductionStatementRef {
     node_id: NodeId,
 }
@@ -276,16 +257,7 @@ impl InductionStatementRef {
 ///
 /// Their structure, typing and semantics remain owned by
 /// the canonical frontend.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InductionExpressionRef {
     node_id: NodeId,
 }
@@ -383,9 +355,7 @@ impl InductionRequest {
 
     /// Return the optional source expression.
     #[must_use]
-    pub const fn source(
-        &self,
-    ) -> Option<InductionExpressionRef> {
+    pub const fn source(&self) -> Option<InductionExpressionRef> {
         self.source
     }
 
@@ -424,27 +394,18 @@ impl InductionRequest {
 pub trait InductionNodeResolver {
     /// Return true if the node exists and represents a canonical
     /// universal reasoning statement.
-    fn is_reason_statement_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_reason_statement_node(&self, node_id: NodeId) -> bool;
 
     /// Return true if the canonical semantic model has classified
     /// this reasoning statement as an inductive operation.
     ///
     /// The implementation must use authoritative semantic facts,
     /// not source-name heuristics.
-    fn is_inductive_reasoning_statement(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_inductive_reasoning_statement(&self, node_id: NodeId) -> bool;
 
     /// Return true if the node exists and represents a canonical
     /// frontend expression.
-    fn is_expression_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_expression_node(&self, node_id: NodeId) -> bool;
 }
 
 // ============================================================================
@@ -457,13 +418,7 @@ pub trait InductionNodeResolver {
 ///
 /// They do not certify mathematical correctness, evidence sufficiency,
 /// probabilistic confidence, or successful execution.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InductionValidationReport {
     requests: usize,
 
@@ -491,16 +446,11 @@ impl InductionValidationReport {
         self.expression_references
     }
 
-    fn increment(
-        counter: &mut usize,
-        description: &str,
-    ) -> AiResult<()> {
+    fn increment(counter: &mut usize, description: &str) -> AiResult<()> {
         *counter = counter.checked_add(1).ok_or_else(|| {
             induction_error(
                 AiErrorKind::ResourceExhausted,
-                format!(
-                    "induction validation counter overflow: {description}"
-                ),
+                format!("induction validation counter overflow: {description}"),
             )
         })?;
 
@@ -508,24 +458,15 @@ impl InductionValidationReport {
     }
 
     fn record_request(&mut self) -> AiResult<()> {
-        Self::increment(
-            &mut self.requests,
-            "requests",
-        )
+        Self::increment(&mut self.requests, "requests")
     }
 
     fn record_statement_reference(&mut self) -> AiResult<()> {
-        Self::increment(
-            &mut self.statement_references,
-            "statement references",
-        )
+        Self::increment(&mut self.statement_references, "statement references")
     }
 
     fn record_expression_reference(&mut self) -> AiResult<()> {
-        Self::increment(
-            &mut self.expression_references,
-            "expression references",
-        )
+        Self::increment(&mut self.expression_references, "expression references")
     }
 }
 
@@ -540,13 +481,7 @@ impl InductionValidationReport {
 /// Requests preserve their original insertion/source order.
 ///
 /// No language-level maximum is imposed on the number of requests.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InductionProgram {
     requests: Vec<InductionRequest>,
 }
@@ -583,20 +518,17 @@ impl InductionProgram {
     ///
     /// Duplicate detection occurs before mutation, so a failed
     /// registration leaves the program unchanged.
-    pub fn add_request(
-        &mut self,
-        request: InductionRequest,
-    ) -> AiResult<()> {
+    pub fn add_request(&mut self, request: InductionRequest) -> AiResult<()> {
         let source_id = request.statement().node_id();
 
-        if self.requests.iter().any(|existing| {
-            existing.statement().node_id() == source_id
-        }) {
+        if self
+            .requests
+            .iter()
+            .any(|existing| existing.statement().node_id() == source_id)
+        {
             return Err(induction_error(
                 AiErrorKind::Conflict,
-                format!(
-                    "induction source statement {source_id} is already registered"
-                ),
+                format!("induction source statement {source_id} is already registered"),
             ));
         }
 
@@ -645,33 +577,16 @@ impl InductionProgram {
         for request in &self.requests {
             let statement = request.statement();
 
-            validate_statement(
-                resolver,
-                statement,
-                &mut registered_statements,
-                &mut report,
-            )?;
+            validate_statement(resolver, statement, &mut registered_statements, &mut report)?;
 
-            validate_expression(
-                resolver,
-                request.target(),
-                &mut report,
-            )?;
+            validate_expression(resolver, request.target(), &mut report)?;
 
             if let Some(source) = request.source() {
-                validate_expression(
-                    resolver,
-                    source,
-                    &mut report,
-                )?;
+                validate_expression(resolver, source, &mut report)?;
             }
 
             for expression in request.context() {
-                validate_expression(
-                    resolver,
-                    *expression,
-                    &mut report,
-                )?;
+                validate_expression(resolver, *expression, &mut report)?;
             }
 
             report.record_request()?;
@@ -696,18 +611,14 @@ fn validate_statement<R: InductionNodeResolver>(
     if !registered.insert(node_id) {
         return Err(induction_error(
             AiErrorKind::Conflict,
-            format!(
-                "duplicate induction statement reference {node_id}"
-            ),
+            format!("duplicate induction statement reference {node_id}"),
         ));
     }
 
     if !resolver.is_reason_statement_node(node_id) {
         return Err(induction_error(
             AiErrorKind::InvalidInput,
-            format!(
-                "AST node {node_id} is not a valid reasoning statement"
-            ),
+            format!("AST node {node_id} is not a valid reasoning statement"),
         ));
     }
 
@@ -733,9 +644,7 @@ fn validate_expression<R: InductionNodeResolver>(
     if !resolver.is_expression_node(node_id) {
         return Err(induction_error(
             AiErrorKind::InvalidInput,
-            format!(
-                "AST node {node_id} is not a valid canonical expression"
-            ),
+            format!("AST node {node_id} is not a valid canonical expression"),
         ));
     }
 
@@ -762,50 +671,32 @@ mod tests {
     }
 
     impl TestResolver {
-        fn with_reasoning_statement(
-            mut self,
-            id: u64,
-        ) -> Self {
+        fn with_reasoning_statement(mut self, id: u64) -> Self {
             self.reasoning_statements.insert(node(id));
             self
         }
 
-        fn with_inductive_statement(
-            mut self,
-            id: u64,
-        ) -> Self {
+        fn with_inductive_statement(mut self, id: u64) -> Self {
             self.inductive_statements.insert(node(id));
             self
         }
 
-        fn with_expression(
-            mut self,
-            id: u64,
-        ) -> Self {
+        fn with_expression(mut self, id: u64) -> Self {
             self.expressions.insert(node(id));
             self
         }
     }
 
     impl InductionNodeResolver for TestResolver {
-        fn is_reason_statement_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_reason_statement_node(&self, node_id: NodeId) -> bool {
             self.reasoning_statements.contains(&node_id)
         }
 
-        fn is_inductive_reasoning_statement(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_inductive_reasoning_statement(&self, node_id: NodeId) -> bool {
             self.inductive_statements.contains(&node_id)
         }
 
-        fn is_expression_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_expression_node(&self, node_id: NodeId) -> bool {
             self.expressions.contains(&node_id)
         }
     }
@@ -832,18 +723,11 @@ mod tests {
             statement(statement_id),
             expression(target_id),
             source_id.map(expression),
-            context_ids
-                .iter()
-                .copied()
-                .map(expression)
-                .collect(),
+            context_ids.iter().copied().map(expression).collect(),
         )
     }
 
-    fn resolver_for(
-        expression_ids: &[u64],
-        statement_ids: &[u64],
-    ) -> TestResolver {
+    fn resolver_for(expression_ids: &[u64], statement_ids: &[u64]) -> TestResolver {
         let mut resolver = TestResolver::default();
 
         for id in expression_ids {
@@ -878,12 +762,7 @@ mod tests {
 
     #[test]
     fn request_preserves_all_expression_references() {
-        let item = request(
-            1,
-            2,
-            Some(3),
-            &[4, 5, 6],
-        );
+        let item = request(1, 2, Some(3), &[4, 5, 6]);
 
         assert_eq!(item.statement(), statement(1));
         assert_eq!(item.target(), expression(2));
@@ -891,11 +770,7 @@ mod tests {
 
         assert_eq!(
             item.context(),
-            &[
-                expression(4),
-                expression(5),
-                expression(6),
-            ]
+            &[expression(4), expression(5), expression(6),]
         );
     }
 
@@ -915,13 +790,9 @@ mod tests {
     fn program_accepts_distinct_inductive_requests() {
         let mut program = InductionProgram::new();
 
-        assert!(program.add_request(
-            request(1, 2, Some(3), &[4]),
-        ).is_ok());
+        assert!(program.add_request(request(1, 2, Some(3), &[4]),).is_ok());
 
-        assert!(program.add_request(
-            request(5, 6, Some(7), &[8]),
-        ).is_ok());
+        assert!(program.add_request(request(5, 6, Some(7), &[8]),).is_ok());
 
         assert_eq!(program.len(), 2);
         assert!(!program.is_empty());
@@ -931,13 +802,11 @@ mod tests {
     fn program_rejects_duplicate_source_statements() {
         let mut program = InductionProgram::new();
 
-        program.add_request(
-            request(1, 2, None, &[]),
-        ).expect("first registration");
+        program
+            .add_request(request(1, 2, None, &[]))
+            .expect("first registration");
 
-        let result = program.add_request(
-            request(1, 3, None, &[]),
-        );
+        let result = program.add_request(request(1, 3, None, &[]));
 
         assert!(result.is_err());
         assert_eq!(program.len(), 1);
@@ -947,23 +816,17 @@ mod tests {
     fn registration_preserves_source_order() {
         let mut program = InductionProgram::new();
 
-        program.add_request(
-            request(5, 6, None, &[]),
-        ).expect("registration");
+        program
+            .add_request(request(5, 6, None, &[]))
+            .expect("registration");
 
-        program.add_request(
-            request(1, 2, None, &[]),
-        ).expect("registration");
+        program
+            .add_request(request(1, 2, None, &[]))
+            .expect("registration");
 
-        assert_eq!(
-            program.requests()[0].statement(),
-            statement(5),
-        );
+        assert_eq!(program.requests()[0].statement(), statement(5),);
 
-        assert_eq!(
-            program.requests()[1].statement(),
-            statement(1),
-        );
+        assert_eq!(program.requests()[1].statement(), statement(1),);
     }
 
     // ------------------------------------------------------------------------
@@ -972,25 +835,15 @@ mod tests {
 
     #[test]
     fn validates_complete_inductive_request() {
-        let resolver = resolver_for(
-            &[2, 3, 4, 5],
-            &[1],
-        );
+        let resolver = resolver_for(&[2, 3, 4, 5], &[1]);
 
         let mut program = InductionProgram::new();
 
-        program.add_request(
-            request(
-                1,
-                2,
-                Some(3),
-                &[4, 5],
-            ),
-        ).expect("registration");
+        program
+            .add_request(request(1, 2, Some(3), &[4, 5]))
+            .expect("registration");
 
-        let report = program
-            .validate(&resolver)
-            .expect("validation");
+        let report = program.validate(&resolver).expect("validation");
 
         assert_eq!(report.requests(), 1);
         assert_eq!(report.statement_references(), 1);
@@ -999,14 +852,13 @@ mod tests {
 
     #[test]
     fn rejects_nonexistent_reasoning_statement() {
-        let resolver = TestResolver::default()
-            .with_expression(2);
+        let resolver = TestResolver::default().with_expression(2);
 
         let mut program = InductionProgram::new();
 
-        program.add_request(
-            request(1, 2, None, &[]),
-        ).expect("registration");
+        program
+            .add_request(request(1, 2, None, &[]))
+            .expect("registration");
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1019,57 +871,48 @@ mod tests {
 
         let mut program = InductionProgram::new();
 
-        program.add_request(
-            request(1, 2, None, &[]),
-        ).expect("registration");
+        program
+            .add_request(request(1, 2, None, &[]))
+            .expect("registration");
 
         assert!(program.validate(&resolver).is_err());
     }
 
     #[test]
     fn rejects_invalid_target_expression() {
-        let resolver = resolver_for(
-            &[],
-            &[1],
-        );
+        let resolver = resolver_for(&[], &[1]);
 
         let mut program = InductionProgram::new();
 
-        program.add_request(
-            request(1, 2, None, &[]),
-        ).expect("registration");
+        program
+            .add_request(request(1, 2, None, &[]))
+            .expect("registration");
 
         assert!(program.validate(&resolver).is_err());
     }
 
     #[test]
     fn rejects_invalid_source_expression() {
-        let resolver = resolver_for(
-            &[2],
-            &[1],
-        );
+        let resolver = resolver_for(&[2], &[1]);
 
         let mut program = InductionProgram::new();
 
-        program.add_request(
-            request(1, 2, Some(3), &[]),
-        ).expect("registration");
+        program
+            .add_request(request(1, 2, Some(3), &[]))
+            .expect("registration");
 
         assert!(program.validate(&resolver).is_err());
     }
 
     #[test]
     fn rejects_invalid_context_expression() {
-        let resolver = resolver_for(
-            &[2, 3],
-            &[1],
-        );
+        let resolver = resolver_for(&[2, 3], &[1]);
 
         let mut program = InductionProgram::new();
 
-        program.add_request(
-            request(1, 2, Some(3), &[4]),
-        ).expect("registration");
+        program
+            .add_request(request(1, 2, Some(3), &[4]))
+            .expect("registration");
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1091,24 +934,17 @@ mod tests {
 
     #[test]
     fn validation_is_deterministic() {
-        let resolver = resolver_for(
-            &[2, 3, 4],
-            &[1],
-        );
+        let resolver = resolver_for(&[2, 3, 4], &[1]);
 
         let mut program = InductionProgram::new();
 
-        program.add_request(
-            request(1, 2, Some(3), &[4]),
-        ).expect("registration");
+        program
+            .add_request(request(1, 2, Some(3), &[4]))
+            .expect("registration");
 
-        let first = program
-            .validate(&resolver)
-            .expect("first validation");
+        let first = program.validate(&resolver).expect("first validation");
 
-        let second = program
-            .validate(&resolver)
-            .expect("second validation");
+        let second = program.validate(&resolver).expect("second validation");
 
         assert_eq!(first, second);
     }
@@ -1119,10 +955,7 @@ mod tests {
 
     #[test]
     fn preserves_arbitrary_context_collection_length() {
-        let context: Vec<InductionExpressionRef> =
-            (2..=1025)
-                .map(expression)
-                .collect();
+        let context: Vec<InductionExpressionRef> = (2..=1025).map(expression).collect();
 
         let item = InductionRequest::new(
             statement(1),
@@ -1139,14 +972,9 @@ mod tests {
         let mut program = InductionProgram::new();
 
         for id in 1_u64..=1024 {
-            program.add_request(
-                request(
-                    id,
-                    id + 10_000,
-                    None,
-                    &[],
-                ),
-            ).expect("registration");
+            program
+                .add_request(request(id, id + 10_000, None, &[]))
+                .expect("registration");
         }
 
         assert_eq!(program.len(), 1024);
@@ -1154,20 +982,11 @@ mod tests {
 
     #[test]
     fn repeated_context_expressions_are_preserved() {
-        let item = request(
-            1,
-            2,
-            None,
-            &[3, 3, 3],
-        );
+        let item = request(1, 2, None, &[3, 3, 3]);
 
         assert_eq!(
             item.context(),
-            &[
-                expression(3),
-                expression(3),
-                expression(3),
-            ],
+            &[expression(3), expression(3), expression(3),],
         );
     }
 }

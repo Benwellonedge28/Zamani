@@ -114,17 +114,10 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::frontend::ast::node::resources::resource_kind::{
-    ResourceKind,
-    ResourceKindError,
-};
 use crate::frontend::ast::node::node_id::NodeId;
+use crate::frontend::ast::node::resources::resource_kind::{ResourceKind, ResourceKindError};
 use crate::frontend::semantic::resources::model::{
-    ResourceConstraint,
-    ResourceIntent,
-    ResourceModelError,
-    ResourceQuantity,
-    ResourceRequirement,
+    ResourceConstraint, ResourceIntent, ResourceModelError, ResourceQuantity, ResourceRequirement,
     ResourceUnit,
 };
 
@@ -183,9 +176,7 @@ pub const HDL_RESOURCE_NAMESPACE: &str = "hdl";
 /// ```
 ///
 /// The example assumes the crate exposes `hdl` from its public library root.
-pub fn hdl_resource_kind(
-    name: impl Into<String>,
-) -> Result<HdlResourceKind, ResourceKindError> {
+pub fn hdl_resource_kind(name: impl Into<String>) -> Result<HdlResourceKind, ResourceKindError> {
     ResourceKind::new(HDL_RESOURCE_NAMESPACE, name)
 }
 
@@ -241,9 +232,8 @@ impl HdlResourceEstimate {
         estimate_kind: HdlEstimateKind,
         source_node: Option<NodeId>,
     ) -> Result<Self, HdlResourceError> {
-        kind.validate().map_err(|error| {
-            HdlResourceError::InvalidResourceKind(error)
-        })?;
+        kind.validate()
+            .map_err(|error| HdlResourceError::InvalidResourceKind(error))?;
 
         if matches!(quantity, ResourceQuantity::Unspecified) {
             return Err(HdlResourceError::UnspecifiedEstimateQuantity);
@@ -309,12 +299,10 @@ impl fmt::Display for HdlResourceError {
             Self::InvalidResourceKind(error) => {
                 write!(formatter, "invalid HDL resource kind: {error}")
             }
-            Self::UnspecifiedEstimateQuantity => {
-                formatter.write_str(
-                    "an HDL resource estimate requires a known, symbolic, \
+            Self::UnspecifiedEstimateQuantity => formatter.write_str(
+                "an HDL resource estimate requires a known, symbolic, \
                      or runtime-derived quantity",
-                )
-            }
+            ),
             Self::SharedModel(error) => {
                 write!(formatter, "shared resource-model error: {error}")
             }
@@ -408,9 +396,7 @@ impl HdlResourceProfile {
     ///
     /// This operation preserves insertion order in both collections.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (Vec<HdlResourceRequirement>, Vec<HdlResourceEstimate>) {
+    pub fn into_parts(self) -> (Vec<HdlResourceRequirement>, Vec<HdlResourceEstimate>) {
         (self.requirements, self.estimates)
     }
 }
@@ -420,8 +406,7 @@ mod tests {
     use super::*;
 
     fn logic_resource() -> HdlResourceKind {
-        hdl_resource_kind("logic-elements")
-            .expect("valid open-ended HDL resource kind")
+        hdl_resource_kind("logic-elements").expect("valid open-ended HDL resource kind")
     }
 
     #[test]
@@ -481,10 +466,7 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            result,
-            Err(HdlResourceError::UnspecifiedEstimateQuantity)
-        );
+        assert_eq!(result, Err(HdlResourceError::UnspecifiedEstimateQuantity));
     }
 
     #[test]

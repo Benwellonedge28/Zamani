@@ -202,23 +202,12 @@
 #![deny(unused_must_use)]
 
 use crate::quantum::routing::cost::{
-    CostCandidate,
-    CostModel,
-    RoutingCost,
-    RoutingMetrics,
-    WEIGHT_SCALE,
+    CostCandidate, CostModel, RoutingCost, RoutingMetrics, WEIGHT_SCALE,
 };
-use crate::quantum::routing::errors::{
-    CandidateError,
-    RoutingResult,
-};
+use crate::quantum::routing::errors::{CandidateError, RoutingResult};
 use crate::quantum::routing::mapping::QubitMapping;
 use crate::quantum::routing::topology::PhysicalTopology;
-use crate::quantum::routing::types::{
-    LogicalQubitId,
-    PhysicalQubitId,
-    QubitInteraction,
-};
+use crate::quantum::routing::types::{LogicalQubitId, PhysicalQubitId, QubitInteraction};
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -293,10 +282,7 @@ impl CandidateMove {
     ///
     /// represent the same movement.
     #[must_use]
-    pub fn swap(
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Option<Self> {
+    pub fn swap(a: PhysicalQubitId, b: PhysicalQubitId) -> Option<Self> {
         if a == b {
             return None;
         }
@@ -379,10 +365,7 @@ pub struct CandidateId {
 impl CandidateId {
     /// Creates a canonical candidate identifier.
     #[must_use]
-    pub fn new(
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Option<Self> {
+    pub fn new(a: PhysicalQubitId, b: PhysicalQubitId) -> Option<Self> {
         if a == b {
             return None;
         }
@@ -518,13 +501,7 @@ impl<F> FnDistanceProvider<F> {
 
 impl<F> CandidateDistanceProvider for FnDistanceProvider<F>
 where
-    F: Fn(
-            &PhysicalTopology,
-            PhysicalQubitId,
-            PhysicalQubitId,
-        ) -> Option<u64>
-        + Send
-        + Sync,
+    F: Fn(&PhysicalTopology, PhysicalQubitId, PhysicalQubitId) -> Option<u64> + Send + Sync,
 {
     fn distance(
         &self,
@@ -552,11 +529,7 @@ struct PhysicalProjection {
 impl PhysicalProjection {
     /// Returns the physical location after a hypothetical SWAP.
     #[must_use]
-    fn after_swap(
-        physical: PhysicalQubitId,
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Self {
+    fn after_swap(physical: PhysicalQubitId, a: PhysicalQubitId, b: PhysicalQubitId) -> Self {
         let projected = if physical == a {
             b
         } else if physical == b {
@@ -632,14 +605,8 @@ impl SwapCandidate {
         let id = CandidateId::from_move(movement);
 
         let cost_candidate = CostCandidate::new(metrics)
-            .with_front_layer(
-                front_layer_distance,
-                front_layer_size,
-            )
-            .with_extended_layer(
-                extended_layer_distance,
-                extended_layer_size,
-            )
+            .with_front_layer(front_layer_distance, front_layer_size)
+            .with_extended_layer(extended_layer_distance, extended_layer_size)
             .with_decay_factor(decay_factor);
 
         cost_candidate.validate()?;
@@ -712,19 +679,10 @@ impl SwapCandidate {
     /// Returns a candidate with an evaluated routing cost.
     ///
     /// The original candidate remains immutable; this creates a new value.
-    pub fn with_cost(
-        mut self,
-        cost_model: &dyn CostModel,
-    ) -> RoutingResult<Self> {
+    pub fn with_cost(mut self, cost_model: &dyn CostModel) -> RoutingResult<Self> {
         let cost_candidate = CostCandidate::new(self.metrics)
-            .with_front_layer(
-                self.front_layer_distance,
-                self.metrics.gate_count,
-            )
-            .with_extended_layer(
-                self.extended_layer_distance,
-                0,
-            )
+            .with_front_layer(self.front_layer_distance, self.metrics.gate_count)
+            .with_extended_layer(self.extended_layer_distance, 0)
             .with_decay_factor(self.decay_factor);
 
         let cost = cost_model.evaluate(&cost_candidate)?;
@@ -738,14 +696,8 @@ impl SwapCandidate {
     #[must_use]
     pub fn as_cost_candidate(&self) -> CostCandidate {
         CostCandidate::new(self.metrics)
-            .with_front_layer(
-                self.front_layer_distance,
-                self.metrics.gate_count,
-            )
-            .with_extended_layer(
-                self.extended_layer_distance,
-                0,
-            )
+            .with_front_layer(self.front_layer_distance, self.metrics.gate_count)
+            .with_extended_layer(self.extended_layer_distance, 0)
             .with_decay_factor(self.decay_factor)
     }
 
@@ -779,9 +731,7 @@ impl SwapCandidate {
     /// Cost models decide the semantic objective. This key is only used after
     /// objective comparison reports equality.
     #[must_use]
-    pub const fn tie_break_key(
-        &self,
-    ) -> (PhysicalQubitId, PhysicalQubitId) {
+    pub const fn tie_break_key(&self) -> (PhysicalQubitId, PhysicalQubitId) {
         (self.a(), self.b())
     }
 }
@@ -850,42 +800,33 @@ impl CandidateSet {
 
     /// Returns a candidate by stable identifier.
     #[must_use]
-    pub fn get(
-        &self,
-        id: CandidateId,
-    ) -> Option<&SwapCandidate> {
-        self.candidates.iter().find(|candidate| candidate.id() == id)
+    pub fn get(&self, id: CandidateId) -> Option<&SwapCandidate> {
+        self.candidates
+            .iter()
+            .find(|candidate| candidate.id() == id)
     }
 
     /// Inserts a candidate.
     ///
     /// Duplicate identifiers are rejected rather than silently replacing an
     /// existing candidate.
-    pub fn push(
-        &mut self,
-        candidate: SwapCandidate,
-        maximum: usize,
-    ) -> RoutingResult<()> {
+    pub fn push(&mut self, candidate: SwapCandidate, maximum: usize) -> RoutingResult<()> {
         let limit = maximum.min(MAX_CANDIDATES);
 
         if limit == 0 {
-            return Err(CandidateError::CandidateLimitExceeded {
-                limit: 0,
-            }
-            .into());
+            return Err(CandidateError::CandidateLimitExceeded { limit: 0 }.into());
         }
 
-        if self.candidates.iter().any(|existing| {
-            existing.id() == candidate.id()
-        }) {
+        if self
+            .candidates
+            .iter()
+            .any(|existing| existing.id() == candidate.id())
+        {
             return Ok(());
         }
 
         if self.candidates.len() >= limit {
-            return Err(CandidateError::CandidateLimitExceeded {
-                limit,
-            }
-            .into());
+            return Err(CandidateError::CandidateLimitExceeded { limit }.into());
         }
 
         candidate.validate()?;
@@ -897,9 +838,8 @@ impl CandidateSet {
 
     /// Sorts candidates using their deterministic structural identity.
     pub fn sort_deterministically(&mut self) {
-        self.candidates.sort_unstable_by_key(|candidate| {
-            candidate.tie_break_key()
-        });
+        self.candidates
+            .sort_unstable_by_key(|candidate| candidate.tie_break_key());
     }
 
     /// Sorts candidates using a supplied cost model.
@@ -908,15 +848,10 @@ impl CandidateSet {
     ///
     /// If two candidates have equal semantic cost, their physical endpoint
     /// ordering is used as the deterministic tie-break.
-    pub fn sort_by_cost(
-        &mut self,
-        cost_model: &dyn CostModel,
-    ) -> RoutingResult<()> {
+    pub fn sort_by_cost(&mut self, cost_model: &dyn CostModel) -> RoutingResult<()> {
         for candidate in &mut self.candidates {
             if candidate.cost.is_none() {
-                let evaluated = cost_model.evaluate(
-                    &candidate.as_cost_candidate(),
-                )?;
+                let evaluated = cost_model.evaluate(&candidate.as_cost_candidate())?;
 
                 candidate.cost = Some(evaluated);
             }
@@ -928,12 +863,10 @@ impl CandidateSet {
             let left_cost = match left.cost {
                 Some(cost) => cost,
                 None => {
-                    comparison_error =
-                        Some(CandidateError::ScoreEvaluationFailed {
-                            detail:
-                                "candidate has no evaluated cost after cost-model evaluation"
-                                    .to_string(),
-                        });
+                    comparison_error = Some(CandidateError::ScoreEvaluationFailed {
+                        detail: "candidate has no evaluated cost after cost-model evaluation"
+                            .to_string(),
+                    });
 
                     return Ordering::Equal;
                 }
@@ -942,30 +875,24 @@ impl CandidateSet {
             let right_cost = match right.cost {
                 Some(cost) => cost,
                 None => {
-                    comparison_error =
-                        Some(CandidateError::ScoreEvaluationFailed {
-                            detail:
-                                "candidate has no evaluated cost after cost-model evaluation"
-                                    .to_string(),
-                        });
+                    comparison_error = Some(CandidateError::ScoreEvaluationFailed {
+                        detail: "candidate has no evaluated cost after cost-model evaluation"
+                            .to_string(),
+                    });
 
                     return Ordering::Equal;
                 }
             };
 
             match cost_model.compare(&left_cost, &right_cost) {
-                Ok(Ordering::Equal) => {
-                    left.tie_break_key()
-                        .cmp(&right.tie_break_key())
-                }
+                Ok(Ordering::Equal) => left.tie_break_key().cmp(&right.tie_break_key()),
 
                 Ok(ordering) => ordering,
 
                 Err(error) => {
-                    comparison_error =
-                        Some(CandidateError::ScoreEvaluationFailed {
-                            detail: error.to_string(),
-                        });
+                    comparison_error = Some(CandidateError::ScoreEvaluationFailed {
+                        detail: error.to_string(),
+                    });
 
                     Ordering::Equal
                 }
@@ -982,18 +909,13 @@ impl CandidateSet {
     /// Returns the best candidate according to the supplied cost model.
     ///
     /// The set does not need to be sorted first.
-    pub fn best(
-        &self,
-        cost_model: &dyn CostModel,
-    ) -> RoutingResult<Option<&SwapCandidate>> {
+    pub fn best(&self, cost_model: &dyn CostModel) -> RoutingResult<Option<&SwapCandidate>> {
         let mut best: Option<&SwapCandidate> = None;
 
         for candidate in &self.candidates {
             let candidate_cost = match candidate.cost {
                 Some(cost) => cost,
-                None => cost_model.evaluate(
-                    &candidate.as_cost_candidate(),
-                )?,
+                None => cost_model.evaluate(&candidate.as_cost_candidate())?,
             };
 
             match best {
@@ -1004,23 +926,16 @@ impl CandidateSet {
                 Some(current) => {
                     let current_cost = match current.cost {
                         Some(cost) => cost,
-                        None => cost_model.evaluate(
-                            &current.as_cost_candidate(),
-                        )?,
+                        None => cost_model.evaluate(&current.as_cost_candidate())?,
                     };
 
-                    match cost_model.compare(
-                        &candidate_cost,
-                        &current_cost,
-                    )? {
+                    match cost_model.compare(&candidate_cost, &current_cost)? {
                         Ordering::Less => {
                             best = Some(candidate);
                         }
 
                         Ordering::Equal => {
-                            if candidate.tie_break_key()
-                                < current.tie_break_key()
-                            {
+                            if candidate.tie_break_key() < current.tie_break_key() {
                                 best = Some(candidate);
                             }
                         }
@@ -1039,9 +954,9 @@ impl CandidateSet {
     /// This is useful for deterministic baseline routing without a cost model.
     #[must_use]
     pub fn first_deterministic(&self) -> Option<&SwapCandidate> {
-        self.candidates.iter().min_by_key(|candidate| {
-            candidate.tie_break_key()
-        })
+        self.candidates
+            .iter()
+            .min_by_key(|candidate| candidate.tie_break_key())
     }
 }
 
@@ -1116,10 +1031,7 @@ impl CandidateGenerationConfig {
     /// Validates the generation policy.
     pub fn validate(self) -> RoutingResult<()> {
         if self.max_candidates == 0 {
-            return Err(CandidateError::CandidateLimitExceeded {
-                limit: 0,
-            }
-            .into());
+            return Err(CandidateError::CandidateLimitExceeded { limit: 0 }.into());
         }
 
         if self.max_candidates > MAX_CANDIDATES {
@@ -1194,19 +1106,14 @@ impl CandidateGenerator {
 
         let mut candidate_edges = BTreeSet::new();
 
-        self.collect_mapping_adjacent_edges(
-            context,
-            config,
-            &mut candidate_edges,
-        )?;
+        self.collect_mapping_adjacent_edges(context, config, &mut candidate_edges)?;
 
         if candidate_edges.is_empty() {
             return Err(CandidateError::EmptyCandidateSet.into());
         }
 
-        let mut candidates = CandidateSet::with_capacity(
-            candidate_edges.len().min(config.max_candidates),
-        );
+        let mut candidates =
+            CandidateSet::with_capacity(candidate_edges.len().min(config.max_candidates));
 
         for (a, b) in candidate_edges {
             if candidates.len() >= config.max_candidates {
@@ -1224,21 +1131,11 @@ impl CandidateGenerator {
                 }
             };
 
-            if !self.is_legal_swap(
-                context.topology,
-                a,
-                b,
-                config,
-            ) {
+            if !self.is_legal_swap(context.topology, a, b, config) {
                 continue;
             }
 
-            let candidate = self.build_candidate(
-                context,
-                movement,
-                config,
-                distance_provider,
-            )?;
+            let candidate = self.build_candidate(context, movement, config, distance_provider)?;
 
             let candidate = if config.evaluate_cost {
                 match cost_model {
@@ -1259,10 +1156,7 @@ impl CandidateGenerator {
                 candidate
             };
 
-            candidates.push(
-                candidate,
-                config.max_candidates,
-            )?;
+            candidates.push(candidate, config.max_candidates)?;
         }
 
         if candidates.is_empty() {
@@ -1292,15 +1186,12 @@ impl CandidateGenerator {
 
         for interaction in context.front_layer {
             for &logical in interaction.operands() {
-                let physical = context
-                    .mapping
-                    .physical_of(logical)
-                    .ok_or_else(|| {
-                        CandidateError::MappingConflict {
-                            a: logical.index(),
-                            b: logical.index(),
-                        }
-                    })?;
+                let physical = context.mapping.physical_of(logical).ok_or_else(|| {
+                    CandidateError::MappingConflict {
+                        a: logical.index(),
+                        b: logical.index(),
+                    }
+                })?;
 
                 physical_frontier.insert(physical);
             }
@@ -1319,12 +1210,10 @@ impl CandidateGenerator {
                 candidate_edges.insert((a, b));
 
                 if candidate_edges.len() >= MAX_CANDIDATES {
-                    return Err(
-                        CandidateError::CandidateLimitExceeded {
-                            limit: MAX_CANDIDATES,
-                        }
-                        .into(),
-                    );
+                    return Err(CandidateError::CandidateLimitExceeded {
+                        limit: MAX_CANDIDATES,
+                    }
+                    .into());
                 }
             }
         }
@@ -1366,21 +1255,19 @@ impl CandidateGenerator {
         let logical_a = interaction.operands()[0];
         let logical_b = interaction.operands()[1];
 
-        let physical_a = context
-            .mapping
-            .physical_of(logical_a)
-            .ok_or_else(|| CandidateError::MappingConflict {
+        let physical_a = context.mapping.physical_of(logical_a).ok_or_else(|| {
+            CandidateError::MappingConflict {
                 a: logical_a.index(),
                 b: logical_b.index(),
-            })?;
+            }
+        })?;
 
-        let physical_b = context
-            .mapping
-            .physical_of(logical_b)
-            .ok_or_else(|| CandidateError::MappingConflict {
+        let physical_b = context.mapping.physical_of(logical_b).ok_or_else(|| {
+            CandidateError::MappingConflict {
                 a: logical_a.index(),
                 b: logical_b.index(),
-            })?;
+            }
+        })?;
 
         let mut candidate_edges = BTreeSet::new();
 
@@ -1425,17 +1312,14 @@ impl CandidateGenerator {
             return false;
         }
 
-        if !topology.is_available(a)
-            || !topology.is_available(b)
-        {
+        if !topology.is_available(a) || !topology.is_available(b) {
             return false;
         }
 
         if config.require_bidirectional_edge {
             topology.is_bidirectionally_adjacent(a, b)
         } else {
-            topology.is_adjacent(a, b)
-                || topology.is_adjacent(b, a)
+            topology.is_adjacent(a, b) || topology.is_adjacent(b, a)
         }
     }
 
@@ -1452,14 +1336,7 @@ impl CandidateGenerator {
     ) -> Option<PhysicalQubitId> {
         let physical = mapping.physical_of(logical)?;
 
-        Some(
-            PhysicalProjection::after_swap(
-                physical,
-                a,
-                b,
-            )
-            .physical,
-        )
+        Some(PhysicalProjection::after_swap(physical, a, b).physical)
     }
 
     /// Computes the distance of one interaction after a hypothetical SWAP.
@@ -1485,27 +1362,11 @@ impl CandidateGenerator {
         let physical_a = mapping.physical_of(logical_a)?;
         let physical_b = mapping.physical_of(logical_b)?;
 
-        let projected_a =
-            PhysicalProjection::after_swap(
-                physical_a,
-                a,
-                b,
-            )
-            .physical;
+        let projected_a = PhysicalProjection::after_swap(physical_a, a, b).physical;
 
-        let projected_b =
-            PhysicalProjection::after_swap(
-                physical_b,
-                a,
-                b,
-            )
-            .physical;
+        let projected_b = PhysicalProjection::after_swap(physical_b, a, b).physical;
 
-        distance_provider.distance(
-            topology,
-            projected_a,
-            projected_b,
-        )
+        distance_provider.distance(topology, projected_a, projected_b)
     }
 
     // =========================================================================
@@ -1516,46 +1377,31 @@ impl CandidateGenerator {
         &self,
         context: &CandidateContext<'_>,
         config: CandidateGenerationConfig,
-        output: &mut BTreeSet<(
-            PhysicalQubitId,
-            PhysicalQubitId,
-        )>,
+        output: &mut BTreeSet<(PhysicalQubitId, PhysicalQubitId)>,
     ) -> RoutingResult<()> {
         let mut occupied = BTreeSet::new();
 
         for logical in context.mapping.logical_qubits() {
-            if let Some(physical) =
-                context.mapping.physical_of(logical)
-            {
+            if let Some(physical) = context.mapping.physical_of(logical) {
                 occupied.insert(physical);
             }
         }
 
         for physical in occupied {
             for neighbour in context.topology.neighbors(physical) {
-                let (a, b) = canonical_edge(
-                    physical,
-                    neighbour,
-                );
+                let (a, b) = canonical_edge(physical, neighbour);
 
-                if !self.is_legal_swap(
-                    context.topology,
-                    a,
-                    b,
-                    config,
-                ) {
+                if !self.is_legal_swap(context.topology, a, b, config) {
                     continue;
                 }
 
                 output.insert((a, b));
 
                 if output.len() >= MAX_CANDIDATES {
-                    return Err(
-                        CandidateError::CandidateLimitExceeded {
-                            limit: MAX_CANDIDATES,
-                        }
-                        .into(),
-                    );
+                    return Err(CandidateError::CandidateLimitExceeded {
+                        limit: MAX_CANDIDATES,
+                    }
+                    .into());
                 }
             }
         }
@@ -1569,51 +1415,31 @@ impl CandidateGenerator {
         config: CandidateGenerationConfig,
         distance_provider: &dyn CandidateDistanceProvider,
         cost_model: Option<&dyn CostModel>,
-        candidate_edges: BTreeSet<(
-            PhysicalQubitId,
-            PhysicalQubitId,
-        )>,
+        candidate_edges: BTreeSet<(PhysicalQubitId, PhysicalQubitId)>,
     ) -> RoutingResult<CandidateSet> {
-        let mut candidates = CandidateSet::with_capacity(
-            candidate_edges
-                .len()
-                .min(config.max_candidates),
-        );
+        let mut candidates =
+            CandidateSet::with_capacity(candidate_edges.len().min(config.max_candidates));
 
         for (a, b) in candidate_edges {
             if candidates.len() >= config.max_candidates {
                 break;
             }
 
-            if !self.is_legal_swap(
-                context.topology,
-                a,
-                b,
-                config,
-            ) {
+            if !self.is_legal_swap(context.topology, a, b, config) {
                 continue;
             }
 
-            let movement = CandidateMove::swap(a, b)
-                .ok_or_else(|| CandidateError::InvalidEdge {
+            let movement =
+                CandidateMove::swap(a, b).ok_or_else(|| CandidateError::InvalidEdge {
                     a: a.index(),
                     b: b.index(),
                 })?;
 
-            let candidate = self.build_candidate(
-                context,
-                movement,
-                config,
-                distance_provider,
-            )?;
+            let candidate = self.build_candidate(context, movement, config, distance_provider)?;
 
             let candidate = if config.evaluate_cost {
-                let model = cost_model.ok_or_else(|| {
-                    CandidateError::ScoreEvaluationFailed {
-                        detail:
-                            "cost evaluation requested without a cost model"
-                                .to_string(),
-                    }
+                let model = cost_model.ok_or_else(|| CandidateError::ScoreEvaluationFailed {
+                    detail: "cost evaluation requested without a cost model".to_string(),
                 })?;
 
                 candidate.with_cost(model)?
@@ -1621,10 +1447,7 @@ impl CandidateGenerator {
                 candidate
             };
 
-            candidates.push(
-                candidate,
-                config.max_candidates,
-            )?;
+            candidates.push(candidate, config.max_candidates)?;
         }
 
         if candidates.is_empty() {
@@ -1647,59 +1470,46 @@ impl CandidateGenerator {
             CandidateMove::Swap { a, b } => (a, b),
         };
 
-        let front_layer_distance =
-            self.aggregate_layer_distance(
-                context,
-                context.front_layer,
-                a,
-                b,
-                distance_provider,
-                config.max_interactions,
-            )?;
-
-        let extended_layer_distance =
-            self.aggregate_layer_distance(
-                context,
-                context.extended_layer,
-                a,
-                b,
-                distance_provider,
-                config.max_interactions,
-            )?;
-
-        let front_size = checked_len_to_u64(
-            context.front_layer.len(),
-            "front-layer interaction count",
+        let front_layer_distance = self.aggregate_layer_distance(
+            context,
+            context.front_layer,
+            a,
+            b,
+            distance_provider,
+            config.max_interactions,
         )?;
+
+        let extended_layer_distance = self.aggregate_layer_distance(
+            context,
+            context.extended_layer,
+            a,
+            b,
+            distance_provider,
+            config.max_interactions,
+        )?;
+
+        let front_size =
+            checked_len_to_u64(context.front_layer.len(), "front-layer interaction count")?;
 
         let extended_size = checked_len_to_u64(
             context.extended_layer.len(),
             "extended-layer interaction count",
         )?;
 
-        let interaction_distance =
-            front_layer_distance
-                .checked_add(extended_layer_distance)
-                .ok_or_else(|| {
-                    CandidateError::ScoreEvaluationFailed {
-                        detail:
-                            "candidate interaction-distance accumulation overflowed"
-                                .to_string(),
-                    }
-                })?;
+        let interaction_distance = front_layer_distance
+            .checked_add(extended_layer_distance)
+            .ok_or_else(|| CandidateError::ScoreEvaluationFailed {
+                detail: "candidate interaction-distance accumulation overflowed".to_string(),
+            })?;
 
         let metrics = RoutingMetrics {
             swap_count: 1,
             movement_count: 1,
-            gate_count: front_size
-                .checked_add(extended_size)
-                .ok_or_else(|| {
-                    CandidateError::ScoreEvaluationFailed {
-                        detail:
-                            "candidate gate-count accumulation overflowed"
-                                .to_string(),
-                    }
-                })?,
+            gate_count: front_size.checked_add(extended_size).ok_or_else(|| {
+                CandidateError::ScoreEvaluationFailed {
+                    detail: "candidate gate-count accumulation overflowed".to_string(),
+                }
+            })?,
             depth: 1,
             duration_ns: 0,
             error_ppb: 0,
@@ -1728,12 +1538,7 @@ impl CandidateGenerator {
         maximum: usize,
     ) -> RoutingResult<u64> {
         if interactions.len() > maximum {
-            return Err(
-                CandidateError::CandidateLimitExceeded {
-                    limit: maximum,
-                }
-                .into(),
-            );
+            return Err(CandidateError::CandidateLimitExceeded { limit: maximum }.into());
         }
 
         let mut total = 0u64;
@@ -1746,15 +1551,14 @@ impl CandidateGenerator {
                 continue;
             }
 
-            let distance =
-                self.projected_interaction_distance(
-                    context.mapping,
-                    interaction,
-                    a,
-                    b,
-                    context.topology,
-                    distance_provider,
-                );
+            let distance = self.projected_interaction_distance(
+                context.mapping,
+                interaction,
+                a,
+                b,
+                context.topology,
+                distance_provider,
+            );
 
             let distance = match distance {
                 Some(value) => value,
@@ -1768,9 +1572,7 @@ impl CandidateGenerator {
 
             total = total.checked_add(distance).ok_or_else(|| {
                 CandidateError::ScoreEvaluationFailed {
-                    detail:
-                        "interaction-distance accumulation overflowed"
-                            .to_string(),
+                    detail: "interaction-distance accumulation overflowed".to_string(),
                 }
             })?;
         }
@@ -1783,50 +1585,37 @@ impl CandidateGenerator {
 // Context validation
 // =============================================================================
 
-fn validate_context(
-    context: &CandidateContext<'_>,
-) -> RoutingResult<()> {
+fn validate_context(context: &CandidateContext<'_>) -> RoutingResult<()> {
     context.topology.validate()?;
 
     for logical in context.mapping.logical_qubits() {
-        let physical = context
-            .mapping
-            .physical_of(logical)
-            .ok_or_else(|| CandidateError::MappingConflict {
+        let physical = context.mapping.physical_of(logical).ok_or_else(|| {
+            CandidateError::MappingConflict {
                 a: logical.index(),
                 b: logical.index(),
-            })?;
+            }
+        })?;
 
         if !context.topology.contains(physical) {
-            return Err(
-                CandidateError::MappingConflict {
-                    a: physical.index(),
-                    b: physical.index(),
-                }
-                .into(),
-            );
+            return Err(CandidateError::MappingConflict {
+                a: physical.index(),
+                b: physical.index(),
+            }
+            .into());
         }
 
         if !context.topology.is_available(physical) {
-            return Err(
-                CandidateError::MappingConflict {
-                    a: physical.index(),
-                    b: physical.index(),
-                }
-                .into(),
-            );
+            return Err(CandidateError::MappingConflict {
+                a: physical.index(),
+                b: physical.index(),
+            }
+            .into());
         }
     }
 
-    validate_interactions(
-        context.mapping,
-        context.front_layer,
-    )?;
+    validate_interactions(context.mapping, context.front_layer)?;
 
-    validate_interactions(
-        context.mapping,
-        context.extended_layer,
-    )?;
+    validate_interactions(context.mapping, context.extended_layer)?;
 
     Ok(())
 }
@@ -1838,13 +1627,11 @@ fn validate_interactions(
     for interaction in interactions {
         for &logical in interaction.operands() {
             if !mapping.contains_logical(logical) {
-                return Err(
-                    CandidateError::MappingConflict {
-                        a: logical.index(),
-                        b: logical.index(),
-                    }
-                    .into(),
-                );
+                return Err(CandidateError::MappingConflict {
+                    a: logical.index(),
+                    b: logical.index(),
+                }
+                .into());
             }
         }
     }
@@ -1876,15 +1663,10 @@ pub const fn canonical_edge(
 /// On all supported Rust platforms this is normally infallible, but keeping
 /// the conversion checked makes the contract explicit and avoids depending on
 /// target-width assumptions.
-fn checked_len_to_u64(
-    value: usize,
-    description: &str,
-) -> RoutingResult<u64> {
+fn checked_len_to_u64(value: usize, description: &str) -> RoutingResult<u64> {
     u64::try_from(value).map_err(|_| {
         CandidateError::ScoreEvaluationFailed {
-            detail: format!(
-                "{description} exceeds u64 representable range"
-            ),
+            detail: format!("{description} exceeds u64 representable range"),
         }
         .into()
     })
@@ -1899,13 +1681,8 @@ mod tests {
     use super::*;
 
     use crate::quantum::routing::mapping::QubitMapping;
-    use crate::quantum::routing::topology::{
-        PhysicalQubitProperties,
-        TopologyMetadata,
-    };
-    use crate::quantum::routing::types::{
-        GateIdentity,
-    };
+    use crate::quantum::routing::topology::{PhysicalQubitProperties, TopologyMetadata};
+    use crate::quantum::routing::types::GateIdentity;
 
     fn logical(index: usize) -> LogicalQubitId {
         LogicalQubitId::new(index)
@@ -1915,26 +1692,18 @@ mod tests {
         PhysicalQubitId::new(index)
     }
 
-    fn line_topology(
-        count: usize,
-    ) -> PhysicalTopology {
+    fn line_topology(count: usize) -> PhysicalTopology {
         let mut builder = PhysicalTopology::builder();
 
         for index in 0..count {
             builder = builder
-                .qubit(
-                    physical(index),
-                    PhysicalQubitProperties::default(),
-                )
+                .qubit(physical(index), PhysicalQubitProperties::default())
                 .expect("valid qubit");
         }
 
         for index in 0..count.saturating_sub(1) {
             builder = builder
-                .undirected_edge(
-                    physical(index),
-                    physical(index + 1),
-                )
+                .undirected_edge(physical(index), physical(index + 1))
                 .expect("valid edge");
         }
 
@@ -1945,21 +1714,12 @@ mod tests {
     }
 
     fn mapping_two() -> QubitMapping {
-        QubitMapping::from_assignments([
-            (logical(0), physical(0)),
-            (logical(1), physical(1)),
-        ])
-        .expect("valid mapping")
+        QubitMapping::from_assignments([(logical(0), physical(0)), (logical(1), physical(1))])
+            .expect("valid mapping")
     }
 
-    fn interaction(
-        a: usize,
-        b: usize,
-    ) -> QubitInteraction {
-        QubitInteraction::new(
-            vec![logical(a), logical(b)],
-            GateIdentity::Cx,
-        )
+    fn interaction(a: usize, b: usize) -> QubitInteraction {
+        QubitInteraction::new(vec![logical(a), logical(b)], GateIdentity::Cx)
     }
 
     struct TestDistance;
@@ -1976,27 +1736,20 @@ mod tests {
             }
 
             // Small deterministic BFS used only by this test provider.
-            let mut frontier =
-                std::collections::VecDeque::new();
-            let mut visited =
-                BTreeSet::new();
+            let mut frontier = std::collections::VecDeque::new();
+            let mut visited = BTreeSet::new();
 
             frontier.push_back((from, 0u64));
             visited.insert(from);
 
-            while let Some((current, distance)) =
-                frontier.pop_front()
-            {
+            while let Some((current, distance)) = frontier.pop_front() {
                 for neighbour in topology.neighbors(current) {
                     if neighbour == to {
                         return distance.checked_add(1);
                     }
 
                     if visited.insert(neighbour) {
-                        frontier.push_back((
-                            neighbour,
-                            distance.checked_add(1)?,
-                        ));
+                        frontier.push_back((neighbour, distance.checked_add(1)?));
                     }
                 }
             }
@@ -2020,9 +1773,7 @@ mod tests {
 
     #[test]
     fn candidate_move_canonicalizes_endpoints() {
-        let candidate =
-            CandidateMove::swap(physical(2), physical(0))
-                .expect("valid swap");
+        let candidate = CandidateMove::swap(physical(2), physical(0)).expect("valid swap");
 
         assert_eq!(
             candidate,
@@ -2035,21 +1786,9 @@ mod tests {
 
     #[test]
     fn self_swap_is_rejected() {
-        assert!(
-            CandidateMove::swap(
-                physical(1),
-                physical(1)
-            )
-            .is_none()
-        );
+        assert!(CandidateMove::swap(physical(1), physical(1)).is_none());
 
-        assert!(
-            CandidateId::new(
-                physical(1),
-                physical(1)
-            )
-            .is_none()
-        );
+        assert!(CandidateId::new(physical(1), physical(1)).is_none());
     }
 
     #[test]
@@ -2060,12 +1799,7 @@ mod tests {
         let front = vec![interaction(0, 1)];
         let extended = Vec::new();
 
-        let context = CandidateContext::new(
-            &topology,
-            &mapping,
-            &front,
-            &extended,
-        );
+        let context = CandidateContext::new(&topology, &mapping, &front, &extended);
 
         let generator = CandidateGenerator::new();
 
@@ -2087,10 +1821,7 @@ mod tests {
             )
             .expect("candidate generation succeeds");
 
-        assert_eq!(
-            candidates_a.as_slice(),
-            candidates_b.as_slice()
-        );
+        assert_eq!(candidates_a.as_slice(), candidates_b.as_slice());
     }
 
     #[test]
@@ -2101,12 +1832,7 @@ mod tests {
 
         let front = vec![interaction(0, 1)];
 
-        let context = CandidateContext::new(
-            &topology,
-            &mapping,
-            &front,
-            &[],
-        );
+        let context = CandidateContext::new(&topology, &mapping, &front, &[]);
 
         CandidateGenerator::new()
             .generate(
@@ -2131,27 +1857,18 @@ mod tests {
         ])
         .expect("valid mapping");
 
-        let front = vec![
-            interaction(0, 1),
-            interaction(1, 2),
-        ];
+        let front = vec![interaction(0, 1), interaction(1, 2)];
 
-        let context = CandidateContext::new(
-            &topology,
-            &mapping,
-            &front,
-            &[],
-        );
+        let context = CandidateContext::new(&topology, &mapping, &front, &[]);
 
-        let candidates =
-            CandidateGenerator::new()
-                .generate(
-                    &context,
-                    CandidateGenerationConfig::default(),
-                    &TestDistance,
-                    None,
-                )
-                .expect("candidate generation succeeds");
+        let candidates = CandidateGenerator::new()
+            .generate(
+                &context,
+                CandidateGenerationConfig::default(),
+                &TestDistance,
+                None,
+            )
+            .expect("candidate generation succeeds");
 
         let ids: BTreeSet<_> = candidates
             .as_slice()
@@ -2169,39 +1886,22 @@ mod tests {
         let mut assignments = Vec::new();
 
         for index in 0..8 {
-            assignments.push((
-                logical(index),
-                physical(index),
-            ));
+            assignments.push((logical(index), physical(index)));
         }
 
-        let mapping =
-            QubitMapping::from_assignments(assignments)
-                .expect("valid mapping");
+        let mapping = QubitMapping::from_assignments(assignments).expect("valid mapping");
 
         let front = vec![interaction(0, 1)];
 
-        let context = CandidateContext::new(
-            &topology,
-            &mapping,
-            &front,
-            &[],
-        );
+        let context = CandidateContext::new(&topology, &mapping, &front, &[]);
 
-        let mut config =
-            CandidateGenerationConfig::default();
+        let mut config = CandidateGenerationConfig::default();
 
         config.max_candidates = 2;
 
-        let candidates =
-            CandidateGenerator::new()
-                .generate(
-                    &context,
-                    config,
-                    &TestDistance,
-                    None,
-                )
-                .expect("candidate generation succeeds");
+        let candidates = CandidateGenerator::new()
+            .generate(&context, config, &TestDistance, None)
+            .expect("candidate generation succeeds");
 
         assert!(candidates.len() <= 2);
     }
@@ -2211,30 +1911,21 @@ mod tests {
         let topology = line_topology(6);
 
         let mapping =
-            QubitMapping::from_assignments([
-                (logical(0), physical(0)),
-                (logical(1), physical(1)),
-            ])
-            .expect("valid mapping");
+            QubitMapping::from_assignments([(logical(0), physical(0)), (logical(1), physical(1))])
+                .expect("valid mapping");
 
         let front = vec![interaction(0, 1)];
 
-        let context = CandidateContext::new(
-            &topology,
-            &mapping,
-            &front,
-            &[],
-        );
+        let context = CandidateContext::new(&topology, &mapping, &front, &[]);
 
-        let candidates =
-            CandidateGenerator::new()
-                .generate_for_front_layer(
-                    &context,
-                    CandidateGenerationConfig::default(),
-                    &TestDistance,
-                    None,
-                )
-                .expect("candidate generation succeeds");
+        let candidates = CandidateGenerator::new()
+            .generate_for_front_layer(
+                &context,
+                CandidateGenerationConfig::default(),
+                &TestDistance,
+                None,
+            )
+            .expect("candidate generation succeeds");
 
         for candidate in candidates.as_slice() {
             assert!(
@@ -2251,42 +1942,29 @@ mod tests {
         let topology = line_topology(5);
 
         let mapping =
-            QubitMapping::from_assignments([
-                (logical(0), physical(0)),
-                (logical(1), physical(4)),
-            ])
-            .expect("valid mapping");
+            QubitMapping::from_assignments([(logical(0), physical(0)), (logical(1), physical(4))])
+                .expect("valid mapping");
 
         let front = vec![interaction(0, 1)];
 
-        let context = CandidateContext::new(
-            &topology,
-            &mapping,
-            &front,
-            &[],
-        );
+        let context = CandidateContext::new(&topology, &mapping, &front, &[]);
 
-        let candidates =
-            CandidateGenerator::new()
-                .generate_for_interaction(
-                    &context,
-                    &front[0],
-                    CandidateGenerationConfig::default(),
-                    &TestDistance,
-                    None,
-                )
-                .expect("candidate generation succeeds");
+        let candidates = CandidateGenerator::new()
+            .generate_for_interaction(
+                &context,
+                &front[0],
+                CandidateGenerationConfig::default(),
+                &TestDistance,
+                None,
+            )
+            .expect("candidate generation succeeds");
 
         assert!(!candidates.is_empty());
 
         for candidate in candidates.as_slice() {
-            let touches_a =
-                candidate.a() == physical(0)
-                    || candidate.b() == physical(0);
+            let touches_a = candidate.a() == physical(0) || candidate.b() == physical(0);
 
-            let touches_b =
-                candidate.a() == physical(4)
-                    || candidate.b() == physical(4);
+            let touches_b = candidate.a() == physical(4) || candidate.b() == physical(4);
 
             assert!(touches_a || touches_b);
         }
@@ -2297,33 +1975,28 @@ mod tests {
         let topology = line_topology(4);
 
         let mapping =
-            QubitMapping::from_assignments([
-                (logical(0), physical(0)),
-                (logical(1), physical(3)),
-            ])
-            .expect("valid mapping");
+            QubitMapping::from_assignments([(logical(0), physical(0)), (logical(1), physical(3))])
+                .expect("valid mapping");
 
         let interaction = interaction(0, 1);
 
-        let distance =
-            CandidateGenerator::new()
-                .projected_interaction_distance(
-                    &mapping,
-                    &interaction,
-                    physical(0),
-                    physical(1),
-                    &topology,
-                    &TestDistance,
-                )
-                .expect("distance exists");
+        let distance = CandidateGenerator::new()
+            .projected_interaction_distance(
+                &mapping,
+                &interaction,
+                physical(0),
+                physical(1),
+                &topology,
+                &TestDistance,
+            )
+            .expect("distance exists");
 
         assert_eq!(distance, 2);
     }
 
     #[test]
     fn unavailable_qubit_is_not_a_legal_swap_endpoint() {
-        let mut builder =
-            PhysicalTopology::builder();
+        let mut builder = PhysicalTopology::builder();
 
         builder = builder
             .qubit(
@@ -2336,17 +2009,11 @@ mod tests {
             .expect("valid qubit");
 
         builder = builder
-            .qubit(
-                physical(1),
-                PhysicalQubitProperties::default(),
-            )
+            .qubit(physical(1), PhysicalQubitProperties::default())
             .expect("valid qubit");
 
         builder = builder
-            .undirected_edge(
-                physical(0),
-                physical(1),
-            )
+            .undirected_edge(physical(0), physical(1))
             .expect("valid edge");
 
         let topology = builder
@@ -2354,59 +2021,39 @@ mod tests {
             .build()
             .expect("valid topology");
 
-        assert!(
-            !CandidateGenerator::new()
-                .is_legal_swap(
-                    &topology,
-                    physical(0),
-                    physical(1),
-                    CandidateGenerationConfig::default(),
-                )
-        );
+        assert!(!CandidateGenerator::new().is_legal_swap(
+            &topology,
+            physical(0),
+            physical(1),
+            CandidateGenerationConfig::default(),
+        ));
     }
 
     #[test]
     fn candidate_set_rejects_zero_limit() {
-        let candidate =
-            SwapCandidate::new(
-                CandidateMove::swap(
-                    physical(0),
-                    physical(1),
-                )
-                .expect("valid movement"),
-                RoutingMetrics::from_swap_count(1),
-                1,
-                1,
-                1,
-                0,
-                DEFAULT_DECAY_FACTOR,
-            )
-            .expect("valid candidate");
+        let candidate = SwapCandidate::new(
+            CandidateMove::swap(physical(0), physical(1)).expect("valid movement"),
+            RoutingMetrics::from_swap_count(1),
+            1,
+            1,
+            1,
+            0,
+            DEFAULT_DECAY_FACTOR,
+        )
+        .expect("valid candidate");
 
-        let mut set =
-            CandidateSet::new();
+        let mut set = CandidateSet::new();
 
-        let result =
-            set.push(candidate, 0);
+        let result = set.push(candidate, 0);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn candidate_id_is_stable() {
-        let first =
-            CandidateId::new(
-                physical(0),
-                physical(3),
-            )
-            .expect("valid id");
+        let first = CandidateId::new(physical(0), physical(3)).expect("valid id");
 
-        let second =
-            CandidateId::new(
-                physical(3),
-                physical(0),
-            )
-            .expect("valid id");
+        let second = CandidateId::new(physical(3), physical(0)).expect("valid id");
 
         assert_eq!(first, second);
     }

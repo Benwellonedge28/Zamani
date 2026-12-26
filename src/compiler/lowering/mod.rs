@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -413,8 +412,7 @@ pub mod target_lowering;
 // ============================================================================
 
 /// Stable identity of the compiler lowering subsystem.
-pub const LOWERING_MODULE_NAME: &str =
-    "zamani.compiler.lowering";
+pub const LOWERING_MODULE_NAME: &str = "zamani.compiler.lowering";
 
 /// Public composition API version.
 ///
@@ -447,14 +445,8 @@ pub const fn module_name() -> &'static str {
 // ============================================================================
 
 pub use self::legalization::{
-    legalize_verified_with,
-    permits_legalization,
-    DestinationVerification,
-    LegalizationError,
-    LegalizationOutcome,
-    LegalizationResult,
-    LegalizationStatus,
-    LEGALIZATION_API_VERSION,
+    legalize_verified_with, permits_legalization, DestinationVerification, LegalizationError,
+    LegalizationOutcome, LegalizationResult, LegalizationStatus, LEGALIZATION_API_VERSION,
     LEGALIZATION_MODULE_NAME,
 };
 
@@ -463,11 +455,7 @@ pub use self::legalization::{
 // ============================================================================
 
 pub use self::conversion::{
-    convert_verified_with,
-    ConversionError,
-    ConversionOutcome,
-    ConversionRequest,
-    ConversionResult,
+    convert_verified_with, ConversionError, ConversionOutcome, ConversionRequest, ConversionResult,
 };
 
 // ============================================================================
@@ -475,14 +463,9 @@ pub use self::conversion::{
 // ============================================================================
 
 pub use self::decomposition::{
-    decompose_expansion_with,
-    DecompositionError,
-    DecompositionOutcome,
-    DecompositionOutput,
-    DecompositionProvider,
-    DecompositionResult,
-    PreservationContract as DecompositionPreservationContract,
-    DECOMPOSITION_API_VERSION,
+    decompose_expansion_with, DecompositionError, DecompositionOutcome, DecompositionOutput,
+    DecompositionProvider, DecompositionResult,
+    PreservationContract as DecompositionPreservationContract, DECOMPOSITION_API_VERSION,
 };
 
 // ============================================================================
@@ -490,14 +473,8 @@ pub use self::decomposition::{
 // ============================================================================
 
 pub use self::outlining::{
-    outline_with,
-    OutliningError,
-    OutliningOutcome,
-    OutliningOutput,
-    OutliningProvider,
-    OutliningRequest,
-    OutliningResult,
-    PreservationContract as OutliningPreservationContract,
+    outline_with, OutliningError, OutliningOutcome, OutliningOutput, OutliningProvider,
+    OutliningRequest, OutliningResult, PreservationContract as OutliningPreservationContract,
     OUTLINING_API_VERSION,
 };
 
@@ -506,12 +483,8 @@ pub use self::outlining::{
 // ============================================================================
 
 pub use self::target_lowering::{
-    TargetLowering,
-    TargetLoweringBackend,
-    TargetLoweringError,
-    TargetLoweringOutcome,
-    TargetLoweringResult,
-    TARGET_LOWERING_API_VERSION,
+    TargetLowering, TargetLoweringBackend, TargetLoweringError, TargetLoweringOutcome,
+    TargetLoweringResult, TARGET_LOWERING_API_VERSION,
 };
 
 // ============================================================================
@@ -524,28 +497,16 @@ mod tests {
 
     #[test]
     fn lowering_module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.lowering"
-        );
+        assert_eq!(module_name(), "zamani.compiler.lowering");
 
-        assert_eq!(
-            LOWERING_MODULE_NAME,
-            "zamani.compiler.lowering"
-        );
+        assert_eq!(LOWERING_MODULE_NAME, "zamani.compiler.lowering");
     }
 
     #[test]
     fn lowering_api_version_is_available() {
-        assert_eq!(
-            api_version(),
-            LOWERING_API_VERSION
-        );
+        assert_eq!(api_version(), LOWERING_API_VERSION);
 
-        assert_ne!(
-            LOWERING_API_VERSION,
-            0
-        );
+        assert_ne!(LOWERING_API_VERSION, 0);
     }
 
     #[test]
@@ -563,18 +524,12 @@ mod tests {
 
     #[test]
     fn legalization_module_identity_is_stable() {
-        assert_eq!(
-            legalization::module_name(),
-            LEGALIZATION_MODULE_NAME
-        );
+        assert_eq!(legalization::module_name(), LEGALIZATION_MODULE_NAME);
     }
 
     #[test]
     fn public_target_lowering_service_is_accessible() {
-        assert_eq!(
-            TargetLowering::api_version(),
-            TARGET_LOWERING_API_VERSION
-        );
+        assert_eq!(TargetLowering::api_version(), TARGET_LOWERING_API_VERSION);
 
         assert_eq!(
             TargetLowering::module_name(),
@@ -584,30 +539,19 @@ mod tests {
 
     #[test]
     fn decomposition_and_outlining_contracts_remain_distinct() {
-        let decomposition_contract =
-            core::any::type_name::<DecompositionPreservationContract>();
+        let decomposition_contract = core::any::type_name::<DecompositionPreservationContract>();
 
-        let outlining_contract =
-            core::any::type_name::<OutliningPreservationContract>();
+        let outlining_contract = core::any::type_name::<OutliningPreservationContract>();
 
-        assert_ne!(
-            decomposition_contract,
-            outlining_contract
-        );
+        assert_ne!(decomposition_contract, outlining_contract);
     }
 
     #[test]
     fn canonical_lowering_error_types_remain_accessible() {
-        let _ = core::any::type_name::<
-            TargetLoweringError<std::convert::Infallible>
-        >();
+        let _ = core::any::type_name::<TargetLoweringError<std::convert::Infallible>>();
 
-        let _ = core::any::type_name::<
-            LegalizationStatus
-        >();
+        let _ = core::any::type_name::<LegalizationStatus>();
 
-        let _ = core::any::type_name::<
-            ConversionError<std::convert::Infallible>
-        >();
+        let _ = core::any::type_name::<ConversionError<std::convert::Infallible>>();
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -107,10 +106,7 @@
 
 use core::fmt;
 
-use crate::quantum::ir::classical::float::{
-    ClassicalFloat,
-    ClassicalFloatError,
-};
+use crate::quantum::ir::classical::float::{ClassicalFloat, ClassicalFloatError};
 
 /// Version of the reproducibility contract implemented by this module.
 ///
@@ -122,12 +118,10 @@ pub const REPRODUCIBILITY_SCHEMA_VERSION: u16 = 1;
 ///
 /// This identifies the algorithm contract, not a guarantee that every target
 /// will produce the same result bits under every compiler configuration.
-pub const CANONICAL_PAIRWISE_ALGORITHM_ID: &str =
-    "zamani.classical.reduction.pairwise.v1";
+pub const CANONICAL_PAIRWISE_ALGORITHM_ID: &str = "zamani.classical.reduction.pairwise.v1";
 
 /// Stable identifier for left-to-right input-order reduction.
-pub const INPUT_ORDER_ALGORITHM_ID: &str =
-    "zamani.classical.reduction.input-order.v1";
+pub const INPUT_ORDER_ALGORITHM_ID: &str = "zamani.classical.reduction.input-order.v1";
 
 /// Strength of the reproducibility guarantee requested by a caller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -231,8 +225,7 @@ impl ReproducibilityPolicy {
         if level == ReproducibilityLevel::Bitwise {
             if reduction_order != ReductionOrder::CanonicalPairwise {
                 return Err(ReproducibilityError::InvalidPolicy {
-                    reason:
-                        "bitwise reproducibility requires canonical pairwise reduction",
+                    reason: "bitwise reproducibility requires canonical pairwise reduction",
                 });
             }
 
@@ -356,9 +349,7 @@ impl fmt::Display for ReproducibilityError {
                 formatter,
                 "paired reduction lengths differ: left has {left}, right has {right}"
             ),
-            Self::EmptyInput => {
-                formatter.write_str("operation requires non-empty input")
-            }
+            Self::EmptyInput => formatter.write_str("operation requires non-empty input"),
             Self::Numeric(error) => {
                 write!(formatter, "reproducible numeric operation failed: {error}")
             }
@@ -384,9 +375,7 @@ pub type ReproducibilityResult<T> = Result<T, ReproducibilityError>;
 /// This function provides stable sequential ordering for the same ordered
 /// input. It does not promise that permutations of the input produce the same
 /// floating-point result.
-pub fn ordered_sum(
-    values: &[ClassicalFloat],
-) -> ReproducibilityResult<ClassicalFloat> {
+pub fn ordered_sum(values: &[ClassicalFloat]) -> ReproducibilityResult<ClassicalFloat> {
     let mut total = ClassicalFloat::zero();
 
     for value in values.iter().copied() {
@@ -407,9 +396,7 @@ pub fn ordered_sum(
 /// Checked arithmetic rejects unrepresentable intermediate results. This is
 /// not arbitrary-precision summation: a mathematically representable final
 /// result can still fail if an intermediate result is not representable.
-pub fn canonical_sum(
-    values: &[ClassicalFloat],
-) -> ReproducibilityResult<ClassicalFloat> {
+pub fn canonical_sum(values: &[ClassicalFloat]) -> ReproducibilityResult<ClassicalFloat> {
     match values.len() {
         0 => Ok(ClassicalFloat::zero()),
         1 => Ok(values[0]),
@@ -480,9 +467,7 @@ pub fn dot_product_with_policy(
 ) -> ReproducibilityResult<ClassicalFloat> {
     match policy.reduction_order() {
         ReductionOrder::InputOrder => ordered_dot_product(left, right),
-        ReductionOrder::CanonicalPairwise => {
-            canonical_dot_product(left, right)
-        }
+        ReductionOrder::CanonicalPairwise => canonical_dot_product(left, right),
     }
 }
 
@@ -509,10 +494,8 @@ fn pairwise_dot_product(
         1 => Ok(left[0].checked_mul(right[0])?),
         length => {
             let midpoint = length / 2;
-            let left_result =
-                pairwise_dot_product(&left[..midpoint], &right[..midpoint])?;
-            let right_result =
-                pairwise_dot_product(&left[midpoint..], &right[midpoint..])?;
+            let left_result = pairwise_dot_product(&left[..midpoint], &right[..midpoint])?;
+            let right_result = pairwise_dot_product(&left[midpoint..], &right[midpoint..])?;
 
             Ok(left_result.checked_add(right_result)?)
         }
@@ -522,17 +505,9 @@ fn pairwise_dot_product(
 #[cfg(test)]
 mod tests {
     use super::{
-        canonical_dot_product,
-        canonical_sum,
-        dot_product_with_policy,
-        ordered_dot_product,
-        ordered_sum,
-        sum_with_policy,
-        ContractionPolicy,
-        ReductionOrder,
-        ReproducibilityError,
-        ReproducibilityLevel,
-        ReproducibilityPolicy,
+        canonical_dot_product, canonical_sum, dot_product_with_policy, ordered_dot_product,
+        ordered_sum, sum_with_policy, ContractionPolicy, ReductionOrder, ReproducibilityError,
+        ReproducibilityLevel, ReproducibilityPolicy,
     };
     use crate::quantum::ir::classical::float::ClassicalFloat;
 
@@ -580,14 +555,8 @@ mod tests {
 
         let pairwise = ReproducibilityPolicy::numerical();
 
-        assert_eq!(
-            sum_with_policy(&values, ordered).unwrap().get(),
-            6.0
-        );
-        assert_eq!(
-            sum_with_policy(&values, pairwise).unwrap().get(),
-            6.0
-        );
+        assert_eq!(sum_with_policy(&values, ordered).unwrap().get(), 6.0);
+        assert_eq!(sum_with_policy(&values, pairwise).unwrap().get(), 6.0);
     }
 
     #[test]
@@ -623,14 +592,8 @@ mod tests {
         let policy = ReproducibilityPolicy::bitwise();
 
         assert!(policy.requires_target_verification());
-        assert_eq!(
-            policy.reduction_order(),
-            ReductionOrder::CanonicalPairwise
-        );
-        assert_eq!(
-            policy.contraction(),
-            ContractionPolicy::Forbidden
-        );
+        assert_eq!(policy.reduction_order(), ReductionOrder::CanonicalPairwise);
+        assert_eq!(policy.contraction(), ContractionPolicy::Forbidden);
     }
 
     #[test]
@@ -676,10 +639,7 @@ mod tests {
 
         assert_eq!(
             canonical_dot_product(&left, &right),
-            Err(ReproducibilityError::LengthMismatch {
-                left: 2,
-                right: 1,
-            })
+            Err(ReproducibilityError::LengthMismatch { left: 2, right: 1 })
         );
     }
 

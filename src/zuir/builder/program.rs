@@ -65,12 +65,10 @@
 use core::fmt;
 
 use crate::zuir::ids::{IdAllocator, IdSpaceExhausted, ModuleId, ProgramId};
-use crate::zuir::ir::program::{
-    DialectName, DialectRequirement, ProgramError, ZuirProgram,
-};
+use crate::zuir::ir::program::{DialectName, DialectRequirement, ProgramError, ZuirProgram};
 use crate::zuir::version::{
-    DialectVersion, ZuirFormatVersion, ZuirSchemaVersion,
-    CURRENT_ZUIR_FORMAT_VERSION, CURRENT_ZUIR_SCHEMA_VERSION,
+    DialectVersion, ZuirFormatVersion, ZuirSchemaVersion, CURRENT_ZUIR_FORMAT_VERSION,
+    CURRENT_ZUIR_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -97,9 +95,7 @@ pub enum ProgramBuilderError {
 impl fmt::Display for ProgramBuilderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::IdSpaceExhausted => {
-                f.write_str("unable to allocate a ZUIR program identifier")
-            }
+            Self::IdSpaceExhausted => f.write_str("unable to allocate a ZUIR program identifier"),
             Self::Program(error) => {
                 write!(f, "ZUIR program construction failed: {error}")
             }
@@ -219,9 +215,7 @@ impl<M> ProgramBuilder<M> {
     /// dialect requirements, or descriptive metadata.
     ///
     /// Full IR verification remains the responsibility of the verifier.
-    pub fn from_program(
-        program: ZuirProgram<M>,
-    ) -> ProgramBuilderResult<Self> {
+    pub fn from_program(program: ZuirProgram<M>) -> ProgramBuilderResult<Self> {
         program.validate().map_err(ProgramBuilderError::from)?;
 
         Ok(Self { program })
@@ -262,16 +256,10 @@ impl<M> ProgramBuilder<M> {
     ///
     /// A duplicate ID is rejected. The rejected module is returned to the
     /// caller so that ownership is not lost.
-    pub fn add_module(
-        &mut self,
-        id: ModuleId,
-        module: M,
-    ) -> Result<(), (ProgramBuilderError, M)> {
+    pub fn add_module(&mut self, id: ModuleId, module: M) -> Result<(), (ProgramBuilderError, M)> {
         self.program
             .insert_module(id, module)
-            .map_err(|(error, module)| {
-                (ProgramBuilderError::Program(error), module)
-            })
+            .map_err(|(error, module)| (ProgramBuilderError::Program(error), module))
     }
 
     /// Return whether a module ID is already present.
@@ -312,9 +300,7 @@ impl<M> ProgramBuilder<M> {
     }
 
     /// Iterate through modules in deterministic ModuleId order.
-    pub fn modules(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (ModuleId, &M)> + '_ {
+    pub fn modules(&self) -> impl ExactSizeIterator<Item = (ModuleId, &M)> + '_ {
         self.program.modules()
     }
 
@@ -347,26 +333,21 @@ impl<M> ProgramBuilder<M> {
         name: impl Into<String>,
         version: DialectVersion,
     ) -> ProgramBuilderResult<()> {
-        let name = DialectName::new(name.into())
-            .map_err(ProgramBuilderError::from)?;
+        let name = DialectName::new(name.into()).map_err(ProgramBuilderError::from)?;
 
         self.require_dialect(name, version)
     }
 
     /// Look up a required dialect by its validated name.
     #[must_use]
-    pub fn dialect_requirement(
-        &self,
-        name: &DialectName,
-    ) -> Option<&DialectRequirement> {
+    pub fn dialect_requirement(&self, name: &DialectName) -> Option<&DialectRequirement> {
         self.program.dialect_requirement(name)
     }
 
     /// Iterate over dialect requirements in deterministic name order.
     pub fn dialect_requirements(
         &self,
-    ) -> impl ExactSizeIterator<Item = (&DialectName, &DialectRequirement)> + '_
-    {
+    ) -> impl ExactSizeIterator<Item = (&DialectName, &DialectRequirement)> + '_ {
         self.program.dialect_requirements()
     }
 
@@ -388,10 +369,7 @@ impl<M> ProgramBuilder<M> {
     }
 
     /// Remove a dialect requirement.
-    pub fn remove_dialect_requirement(
-        &mut self,
-        name: &DialectName,
-    ) -> Option<DialectRequirement> {
+    pub fn remove_dialect_requirement(&mut self, name: &DialectName) -> Option<DialectRequirement> {
         self.program.remove_dialect_requirement(name)
     }
 
@@ -427,9 +405,7 @@ impl<M> ProgramBuilder<M> {
     }
 
     /// Iterate over descriptive metadata in deterministic key order.
-    pub fn metadata_entries(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&str, &str)> + '_ {
+    pub fn metadata_entries(&self) -> impl ExactSizeIterator<Item = (&str, &str)> + '_ {
         self.program.metadata_entries()
     }
 
@@ -443,9 +419,7 @@ impl<M> ProgramBuilder<M> {
     /// payloads. It also does not prove that required dialects are installed
     /// or that the program can execute on a particular target.
     pub fn validate(&self) -> ProgramBuilderResult<()> {
-        self.program
-            .validate()
-            .map_err(ProgramBuilderError::from)
+        self.program.validate().map_err(ProgramBuilderError::from)
     }
 
     /// Finish construction and return the canonical program.
@@ -455,9 +429,7 @@ impl<M> ProgramBuilder<M> {
     /// it does not mean that full semantic verification or target lowering
     /// has already succeeded.
     pub fn build(self) -> ProgramBuilderResult<ZuirProgram<M>> {
-        self.program
-            .validate()
-            .map_err(ProgramBuilderError::from)?;
+        self.program.validate().map_err(ProgramBuilderError::from)?;
 
         Ok(self.program)
     }
@@ -503,14 +475,8 @@ mod tests {
 
         assert!(builder.is_empty());
         assert_eq!(builder.module_count(), 0);
-        assert_eq!(
-            builder.schema_version(),
-            CURRENT_ZUIR_SCHEMA_VERSION
-        );
-        assert_eq!(
-            builder.format_version(),
-            CURRENT_ZUIR_FORMAT_VERSION
-        );
+        assert_eq!(builder.schema_version(), CURRENT_ZUIR_SCHEMA_VERSION);
+        assert_eq!(builder.format_version(), CURRENT_ZUIR_FORMAT_VERSION);
     }
 
     #[test]
@@ -545,16 +511,11 @@ mod tests {
 
         assert_eq!(
             error,
-            ProgramBuilderError::Program(
-                ProgramError::DuplicateModule(id)
-            )
+            ProgramBuilderError::Program(ProgramError::DuplicateModule(id))
         );
 
         assert_eq!(returned_module, "replacement");
-        assert_eq!(
-            builder.module(id).map(String::as_str),
-            Some("original")
-        );
+        assert_eq!(builder.module(id).map(String::as_str), Some("original"));
     }
 
     #[test]
@@ -575,11 +536,7 @@ mod tests {
 
         assert_eq!(
             ids,
-            vec![
-                test_module_id(10),
-                test_module_id(20),
-                test_module_id(30),
-            ]
+            vec![test_module_id(10), test_module_id(20), test_module_id(30),]
         );
     }
 
@@ -588,16 +545,10 @@ mod tests {
         let mut builder = builder();
 
         builder
-            .require_dialect_named(
-                "quantum",
-                DialectVersion::new(1, 0, 0),
-            )
+            .require_dialect_named("quantum", DialectVersion::new(1, 0, 0))
             .expect("dialect requirement should be accepted");
 
-        let duplicate = builder.require_dialect_named(
-            "quantum",
-            DialectVersion::new(1, 0, 0),
-        );
+        let duplicate = builder.require_dialect_named("quantum", DialectVersion::new(1, 0, 0));
 
         assert!(matches!(
             duplicate,
@@ -611,10 +562,8 @@ mod tests {
     fn invalid_dialect_names_are_rejected() {
         let mut builder = builder();
 
-        let result = builder.require_dialect_named(
-            "quantum/physical",
-            DialectVersion::new(1, 0, 0),
-        );
+        let result =
+            builder.require_dialect_named("quantum/physical", DialectVersion::new(1, 0, 0));
 
         assert!(matches!(
             result,
@@ -651,10 +600,7 @@ mod tests {
             .expect("module insertion");
 
         builder
-            .require_dialect_named(
-                "classical",
-                DialectVersion::new(1, 0, 0),
-            )
+            .require_dialect_named("classical", DialectVersion::new(1, 0, 0))
             .expect("dialect requirement");
 
         builder
@@ -684,14 +630,9 @@ mod tests {
         let mut builder = builder();
         let id = test_module_id(8);
 
-        builder
-            .add_module(id, "module".to_owned())
-            .expect("insert");
+        builder.add_module(id, "module".to_owned()).expect("insert");
 
-        assert_eq!(
-            builder.remove_module(id).as_deref(),
-            Some("module")
-        );
+        assert_eq!(builder.remove_module(id).as_deref(), Some("module"));
 
         assert!(!builder.contains_module(id));
         assert!(builder.is_empty());

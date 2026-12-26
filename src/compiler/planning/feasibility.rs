@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -70,13 +69,11 @@ use std::fmt;
 use crate::compiler::configuration::target::TargetId;
 
 use crate::compiler::planning::capability_matching::{
-    CapabilityMatchReport,
-    TargetMatchDisposition,
+    CapabilityMatchReport, TargetMatchDisposition,
 };
 
 use crate::compiler::planning::resource_planning::{
-    ResourcePlanningReport,
-    TargetResourceDisposition,
+    ResourcePlanningReport, TargetResourceDisposition,
 };
 
 // ============================================================================
@@ -84,8 +81,7 @@ use crate::compiler::planning::resource_planning::{
 // ============================================================================
 
 /// Stable architectural identity.
-pub const FEASIBILITY_MODULE_NAME: &str =
-    "zamani.compiler.planning.feasibility";
+pub const FEASIBILITY_MODULE_NAME: &str = "zamani.compiler.planning.feasibility";
 
 /// Public API version.
 ///
@@ -97,36 +93,28 @@ pub const FEASIBILITY_API_VERSION: u16 = 2;
 // ============================================================================
 
 /// Semantic validity evidence domain.
-pub const DOMAIN_SEMANTIC_VALIDITY: &str =
-    "semantic.validity";
+pub const DOMAIN_SEMANTIC_VALIDITY: &str = "semantic.validity";
 
 /// Representability evidence domain.
-pub const DOMAIN_REPRESENTABILITY: &str =
-    "realization.representability";
+pub const DOMAIN_REPRESENTABILITY: &str = "realization.representability";
 
 /// Dependency feasibility evidence domain.
-pub const DOMAIN_DEPENDENCY: &str =
-    "planning.dependency";
+pub const DOMAIN_DEPENDENCY: &str = "planning.dependency";
 
 /// Data-movement feasibility evidence domain.
-pub const DOMAIN_DATA_MOVEMENT: &str =
-    "planning.data_movement";
+pub const DOMAIN_DATA_MOVEMENT: &str = "planning.data_movement";
 
 /// Synchronization feasibility evidence domain.
-pub const DOMAIN_SYNCHRONIZATION: &str =
-    "planning.synchronization";
+pub const DOMAIN_SYNCHRONIZATION: &str = "planning.synchronization";
 
 /// Security feasibility evidence domain.
-pub const DOMAIN_SECURITY: &str =
-    "planning.security";
+pub const DOMAIN_SECURITY: &str = "planning.security";
 
 /// Authorization feasibility evidence domain.
-pub const DOMAIN_AUTHORIZATION: &str =
-    "planning.authorization";
+pub const DOMAIN_AUTHORIZATION: &str = "planning.authorization";
 
 /// Backend compatibility evidence domain.
-pub const DOMAIN_BACKEND_COMPATIBILITY: &str =
-    "planning.backend_compatibility";
+pub const DOMAIN_BACKEND_COMPATIBILITY: &str = "planning.backend_compatibility";
 
 // ============================================================================
 // EVIDENCE DOMAIN
@@ -154,15 +142,13 @@ impl EvidenceDomain {
 
         if value.trim() != value {
             return Err(FeasibilityError::InvalidEvidenceDomain(
-                "domain identity cannot contain surrounding whitespace"
-                    .to_owned(),
+                "domain identity cannot contain surrounding whitespace".to_owned(),
             ));
         }
 
         if value.chars().any(char::is_control) {
             return Err(FeasibilityError::InvalidEvidenceDomain(
-                "domain identity cannot contain control characters"
-                    .to_owned(),
+                "domain identity cannot contain control characters".to_owned(),
             ));
         }
 
@@ -189,10 +175,7 @@ impl EvidenceDomain {
 }
 
 impl fmt::Display for EvidenceDomain {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -232,9 +215,7 @@ impl SemanticValidity {
 
     /// Creates a semantic-invalid result.
     #[must_use]
-    pub fn invalid(
-        explanation: impl Into<String>,
-    ) -> Self {
+    pub fn invalid(explanation: impl Into<String>) -> Self {
         Self::Invalid {
             explanation: explanation.into(),
         }
@@ -242,9 +223,7 @@ impl SemanticValidity {
 
     /// Creates an unresolved semantic result.
     #[must_use]
-    pub fn unknown(
-        explanation: impl Into<String>,
-    ) -> Self {
+    pub fn unknown(explanation: impl Into<String>) -> Self {
         Self::Unknown {
             explanation: explanation.into(),
         }
@@ -274,16 +253,7 @@ impl SemanticValidity {
 // ============================================================================
 
 /// Outcome supplied by an authoritative evidence producer.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[non_exhaustive]
 pub enum EvidenceStatus {
     /// Evidence establishes satisfaction.
@@ -377,13 +347,7 @@ impl FeasibilityEvidence {
         status: EvidenceStatus,
         explanation: impl Into<String>,
     ) -> Self {
-        Self::new(
-            EvidenceScope::Global,
-            domain,
-            status,
-            explanation,
-            None,
-        )
+        Self::new(EvidenceScope::Global, domain, status, explanation, None)
     }
 
     /// Creates target-scoped evidence.
@@ -405,10 +369,7 @@ impl FeasibilityEvidence {
 
     /// Attaches the originating evidence identifier.
     #[must_use]
-    pub fn with_evidence_id(
-        mut self,
-        evidence_id: impl Into<String>,
-    ) -> Self {
+    pub fn with_evidence_id(mut self, evidence_id: impl Into<String>) -> Self {
         self.evidence_id = Some(evidence_id.into());
         self
     }
@@ -465,10 +426,7 @@ pub struct FeasibilityEvidenceSet {
 impl FeasibilityEvidenceSet {
     /// Creates an evidence set with deterministic record ordering.
     #[must_use]
-    pub fn new(
-        mut records: Vec<FeasibilityEvidence>,
-        complete: bool,
-    ) -> Self {
+    pub fn new(mut records: Vec<FeasibilityEvidence>, complete: bool) -> Self {
         records.sort_unstable_by(|left, right| {
             (
                 &left.scope,
@@ -533,12 +491,10 @@ impl FeasibilityEvidenceSet {
     }
 
     /// Iterates over global records.
-    pub fn global_records(
-        &self,
-    ) -> impl Iterator<Item = &FeasibilityEvidence> {
-        self.records.iter().filter(|record| {
-            matches!(record.scope, EvidenceScope::Global)
-        })
+    pub fn global_records(&self) -> impl Iterator<Item = &FeasibilityEvidence> {
+        self.records
+            .iter()
+            .filter(|record| matches!(record.scope, EvidenceScope::Global))
     }
 }
 
@@ -568,20 +524,14 @@ impl FeasibilityBudget {
 
     /// Sets an optional target-analysis budget.
     #[must_use]
-    pub const fn with_max_targets(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_targets(mut self, maximum: Option<usize>) -> Self {
         self.max_targets = maximum;
         self
     }
 
     /// Sets an optional evidence-record budget.
     #[must_use]
-    pub const fn with_max_evidence_records(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_evidence_records(mut self, maximum: Option<usize>) -> Self {
         self.max_evidence_records = maximum;
         self
     }
@@ -635,10 +585,7 @@ impl<'a> FeasibilityRequest<'a> {
 
     /// Applies caller-controlled operational budgets.
     #[must_use]
-    pub const fn with_budget(
-        mut self,
-        budget: FeasibilityBudget,
-    ) -> Self {
+    pub const fn with_budget(mut self, budget: FeasibilityBudget) -> Self {
         self.budget = budget;
         self
     }
@@ -649,16 +596,7 @@ impl<'a> FeasibilityRequest<'a> {
 // ============================================================================
 
 /// Overall or per-target feasibility classification.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[non_exhaustive]
 pub enum FeasibilityDisposition {
     /// A realization is proven feasible.
@@ -699,10 +637,7 @@ impl FeasibilityDisposition {
     /// Returns whether feasibility is established.
     #[must_use]
     pub const fn is_feasible(self) -> bool {
-        matches!(
-            self,
-            Self::Feasible | Self::FeasibleWithTradeoffs
-        )
+        matches!(self, Self::Feasible | Self::FeasibleWithTradeoffs)
     }
 
     /// Returns whether the outcome is definitively infeasible.
@@ -733,10 +668,7 @@ impl FeasibilityDisposition {
 }
 
 impl fmt::Display for FeasibilityDisposition {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Feasible => "feasible",
             Self::FeasibleWithTradeoffs => "feasible with trade-offs",
@@ -758,16 +690,7 @@ impl fmt::Display for FeasibilityDisposition {
 // ============================================================================
 
 /// Stable machine-readable feasibility finding code.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[non_exhaustive]
 pub enum FeasibilityFindingCode {
     /// Semantic validation rejected the program.
@@ -903,9 +826,7 @@ impl TargetFeasibility {
 
     /// Returns the resource-planning disposition, if available.
     #[must_use]
-    pub const fn resource_disposition(
-        &self,
-    ) -> Option<TargetResourceDisposition> {
+    pub const fn resource_disposition(&self) -> Option<TargetResourceDisposition> {
         self.resource_disposition
     }
 
@@ -959,22 +880,13 @@ impl FeasibilityReport {
 
     /// Finds the result for a target.
     #[must_use]
-    pub fn target(
-        &self,
-        id: &TargetId,
-    ) -> Option<&TargetFeasibility> {
-        self.targets
-            .iter()
-            .find(|target| target.target_id() == id)
+    pub fn target(&self, id: &TargetId) -> Option<&TargetFeasibility> {
+        self.targets.iter().find(|target| target.target_id() == id)
     }
 
     /// Iterates over proven feasible targets.
-    pub fn feasible_targets(
-        &self,
-    ) -> impl Iterator<Item = &TargetFeasibility> {
-        self.targets
-            .iter()
-            .filter(|target| target.is_feasible())
+    pub fn feasible_targets(&self) -> impl Iterator<Item = &TargetFeasibility> {
+        self.targets.iter().filter(|target| target.is_feasible())
     }
 
     /// Returns whether at least one target is proven feasible.
@@ -1018,8 +930,7 @@ impl FeasibilityReport {
             && self.evidence_complete
             && !self.semantic_validity.is_unknown()
             && self.targets.iter().all(|target| {
-                !target.disposition().is_indeterminate()
-                    && !target.disposition().is_invalid()
+                !target.disposition().is_indeterminate() && !target.disposition().is_invalid()
             })
     }
 
@@ -1064,16 +975,10 @@ pub enum FeasibilityError {
 }
 
 impl fmt::Display for FeasibilityError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidEvidenceDomain(message) => {
-                write!(
-                    formatter,
-                    "invalid feasibility evidence domain: {message}"
-                )
+                write!(formatter, "invalid feasibility evidence domain: {message}")
             }
 
             Self::BudgetExceeded {
@@ -1089,9 +994,7 @@ impl fmt::Display for FeasibilityError {
             }
 
             Self::AllocationFailure => {
-                formatter.write_str(
-                    "unable to reserve memory for feasibility analysis",
-                )
+                formatter.write_str("unable to reserve memory for feasibility analysis")
             }
         }
     }
@@ -1139,9 +1042,8 @@ impl FeasibilityAnalyzer {
             request.budget.max_evidence_records,
         )?;
 
-        let discovery_complete =
-            request.capabilities.discovery_is_complete()
-                && request.resources.discovery_is_complete();
+        let discovery_complete = request.capabilities.discovery_is_complete()
+            && request.resources.discovery_is_complete();
 
         let evidence_complete = request.evidence.is_complete();
 
@@ -1170,9 +1072,7 @@ impl FeasibilityAnalyzer {
             SemanticValidity::Invalid { explanation } => {
                 findings.push(FeasibilityFinding::new(
                     FeasibilityFindingCode::SemanticInvalid,
-                    Some(EvidenceDomain::new(
-                        DOMAIN_SEMANTIC_VALIDITY,
-                    )?),
+                    Some(EvidenceDomain::new(DOMAIN_SEMANTIC_VALIDITY)?),
                     None,
                     explanation.clone(),
                     None,
@@ -1182,9 +1082,7 @@ impl FeasibilityAnalyzer {
             SemanticValidity::Unknown { explanation } => {
                 findings.push(FeasibilityFinding::new(
                     FeasibilityFindingCode::EvidenceIncomplete,
-                    Some(EvidenceDomain::new(
-                        DOMAIN_SEMANTIC_VALIDITY,
-                    )?),
+                    Some(EvidenceDomain::new(DOMAIN_SEMANTIC_VALIDITY)?),
                     None,
                     explanation.clone(),
                     None,
@@ -1195,9 +1093,7 @@ impl FeasibilityAnalyzer {
         // Preserve global findings even when no candidate target exists.
         if request.capabilities.candidates().is_empty() {
             for evidence in request.evidence.global_records() {
-                if let Some(finding) =
-                    finding_from_evidence(evidence, None)
-                {
+                if let Some(finding) = finding_from_evidence(evidence, None) {
                     findings.push(finding);
                 }
             }
@@ -1209,27 +1105,20 @@ impl FeasibilityAnalyzer {
 
             let resource = request.resources.target(&target_id);
 
-            let resource_disposition =
-                resource.map(|plan| plan.disposition());
+            let resource_disposition = resource.map(|plan| plan.disposition());
 
             let mut target_findings = Vec::new();
 
-            let applicable_evidence_count =
-                request.evidence.for_target(&target_id).count();
+            let applicable_evidence_count = request.evidence.for_target(&target_id).count();
 
             target_findings
-                .try_reserve(
-                    applicable_evidence_count.saturating_add(3),
-                )
+                .try_reserve(applicable_evidence_count.saturating_add(3))
                 .map_err(|_| FeasibilityError::AllocationFailure)?;
 
             // Global evidence applies to every candidate.
             // Target-scoped evidence applies only to its own target.
             for evidence in request.evidence.for_target(&target_id) {
-                if let Some(finding) = finding_from_evidence(
-                    evidence,
-                    Some(target_id.clone()),
-                ) {
+                if let Some(finding) = finding_from_evidence(evidence, Some(target_id.clone())) {
                     target_findings.push(finding);
                 }
             }
@@ -1255,9 +1144,7 @@ impl FeasibilityAnalyzer {
                 ));
             }
 
-            if resource.is_none()
-                && candidate.is_eligible_for_planning()
-            {
+            if resource.is_none() && candidate.is_eligible_for_planning() {
                 target_findings.push(FeasibilityFinding::new(
                     FeasibilityFindingCode::ResourceUnknown,
                     None,
@@ -1267,9 +1154,7 @@ impl FeasibilityAnalyzer {
                 ));
             }
 
-            if candidate.disposition()
-                == TargetMatchDisposition::NotExecutionTarget
-            {
+            if candidate.disposition() == TargetMatchDisposition::NotExecutionTarget {
                 target_findings.push(FeasibilityFinding::new(
                     FeasibilityFindingCode::TargetNotApplicable,
                     None,
@@ -1327,8 +1212,7 @@ impl FeasibilityAnalyzer {
             discovery_complete,
             evidence_complete,
             semantic_validity: request.semantic_validity,
-            capability_requirement_count:
-                request.capabilities.requirement_count(),
+            capability_requirement_count: request.capabilities.requirement_count(),
         })
     }
 
@@ -1367,10 +1251,7 @@ fn check_budget(
     Ok(())
 }
 
-fn compare_findings(
-    left: &FeasibilityFinding,
-    right: &FeasibilityFinding,
-) -> std::cmp::Ordering {
+fn compare_findings(left: &FeasibilityFinding, right: &FeasibilityFinding) -> std::cmp::Ordering {
     left.code
         .cmp(&right.code)
         .then_with(|| left.domain.cmp(&right.domain))
@@ -1388,30 +1269,21 @@ fn finding_from_evidence(
     target: Option<TargetId>,
 ) -> Option<FeasibilityFinding> {
     let code = match evidence.status {
-        EvidenceStatus::Satisfied
-        | EvidenceStatus::NotApplicable => {
+        EvidenceStatus::Satisfied | EvidenceStatus::NotApplicable => {
             return None;
         }
 
-        EvidenceStatus::Unknown => {
-            FeasibilityFindingCode::EvidenceIncomplete
-        }
+        EvidenceStatus::Unknown => FeasibilityFindingCode::EvidenceIncomplete,
 
-        EvidenceStatus::Unsatisfied
-            if evidence.domain.is_semantic_validity() =>
-        {
+        EvidenceStatus::Unsatisfied if evidence.domain.is_semantic_validity() => {
             FeasibilityFindingCode::SemanticInvalid
         }
 
-        EvidenceStatus::Unsatisfied
-            if evidence.domain.is_representability() =>
-        {
+        EvidenceStatus::Unsatisfied if evidence.domain.is_representability() => {
             FeasibilityFindingCode::Unrepresentable
         }
 
-        EvidenceStatus::Unsatisfied => {
-            FeasibilityFindingCode::ConstraintUnsatisfied
-        }
+        EvidenceStatus::Unsatisfied => FeasibilityFindingCode::ConstraintUnsatisfied,
     };
 
     Some(FeasibilityFinding::new(
@@ -1436,24 +1308,26 @@ fn classify_target(
 ) -> FeasibilityDisposition {
     // Global semantic invalidity cannot be repaired by target selection.
     if semantic.is_invalid()
-        || findings.iter().any(|finding| {
-            finding.code == FeasibilityFindingCode::SemanticInvalid
-        })
+        || findings
+            .iter()
+            .any(|finding| finding.code == FeasibilityFindingCode::SemanticInvalid)
     {
         return FeasibilityDisposition::SemanticInvalid;
     }
 
     // Proven representability failure is definitive.
-    if findings.iter().any(|finding| {
-        finding.code == FeasibilityFindingCode::Unrepresentable
-    }) {
+    if findings
+        .iter()
+        .any(|finding| finding.code == FeasibilityFindingCode::Unrepresentable)
+    {
         return FeasibilityDisposition::Unrepresentable;
     }
 
     // Proven mandatory constraint failure is definitive.
-    if findings.iter().any(|finding| {
-        finding.code == FeasibilityFindingCode::ConstraintUnsatisfied
-    }) {
+    if findings
+        .iter()
+        .any(|finding| finding.code == FeasibilityFindingCode::ConstraintUnsatisfied)
+    {
         return FeasibilityDisposition::ConstraintUnsatisfiable;
     }
 
@@ -1498,31 +1372,23 @@ fn classify_target(
     }
 
     match capability {
-        TargetMatchDisposition::Unresolved
-        | TargetMatchDisposition::NoRequirements => {
+        TargetMatchDisposition::Unresolved | TargetMatchDisposition::NoRequirements => {
             return FeasibilityDisposition::Indeterminate;
         }
 
         TargetMatchDisposition::Satisfied => {}
 
-        TargetMatchDisposition::Incompatible
-        | TargetMatchDisposition::NotExecutionTarget => {
+        TargetMatchDisposition::Incompatible | TargetMatchDisposition::NotExecutionTarget => {
             return FeasibilityDisposition::NotApplicable;
         }
     }
 
     match resource {
-        Some(TargetResourceDisposition::Feasible) => {
-            FeasibilityDisposition::Feasible
-        }
+        Some(TargetResourceDisposition::Feasible) => FeasibilityDisposition::Feasible,
 
-        Some(TargetResourceDisposition::NoResourceRequirements) => {
-            FeasibilityDisposition::Feasible
-        }
+        Some(TargetResourceDisposition::NoResourceRequirements) => FeasibilityDisposition::Feasible,
 
-        Some(
-            TargetResourceDisposition::FeasibleWithUnmetPreferences,
-        ) => {
+        Some(TargetResourceDisposition::FeasibleWithUnmetPreferences) => {
             FeasibilityDisposition::FeasibleWithTradeoffs
         }
 
@@ -1530,9 +1396,7 @@ fn classify_target(
             FeasibilityDisposition::ResourceUnsatisfiable
         }
 
-        Some(TargetResourceDisposition::InvalidEvidence) => {
-            FeasibilityDisposition::InvalidEvidence
-        }
+        Some(TargetResourceDisposition::InvalidEvidence) => FeasibilityDisposition::InvalidEvidence,
 
         Some(
             TargetResourceDisposition::Unresolved
@@ -1557,16 +1421,14 @@ fn classify_overall(
 ) -> FeasibilityDisposition {
     if semantic.is_invalid()
         || evidence.global_records().any(|record| {
-            record.domain.is_semantic_validity()
-                && record.status == EvidenceStatus::Unsatisfied
+            record.domain.is_semantic_validity() && record.status == EvidenceStatus::Unsatisfied
         })
     {
         return FeasibilityDisposition::SemanticInvalid;
     }
 
     if evidence.global_records().any(|record| {
-        record.domain.is_representability()
-            && record.status == EvidenceStatus::Unsatisfied
+        record.domain.is_representability() && record.status == EvidenceStatus::Unsatisfied
     }) {
         return FeasibilityDisposition::Unrepresentable;
     }
@@ -1579,9 +1441,10 @@ fn classify_overall(
         return FeasibilityDisposition::ConstraintUnsatisfiable;
     }
 
-    if targets.iter().any(|target| {
-        target.disposition == FeasibilityDisposition::InvalidEvidence
-    }) {
+    if targets
+        .iter()
+        .any(|target| target.disposition == FeasibilityDisposition::InvalidEvidence)
+    {
         // A separate proven feasible target may still establish an
         // existentially feasible realization.
         if !targets.iter().any(|target| target.is_feasible()) {
@@ -1592,16 +1455,17 @@ fn classify_overall(
     // A proven feasible candidate establishes existential feasibility.
     // Incomplete discovery can still mean that the inventory is not
     // exhaustive; that is reported separately by is_complete().
-    if targets.iter().any(|target| {
-        target.disposition == FeasibilityDisposition::Feasible
-    }) {
+    if targets
+        .iter()
+        .any(|target| target.disposition == FeasibilityDisposition::Feasible)
+    {
         return FeasibilityDisposition::Feasible;
     }
 
-    if targets.iter().any(|target| {
-        target.disposition
-            == FeasibilityDisposition::FeasibleWithTradeoffs
-    }) {
+    if targets
+        .iter()
+        .any(|target| target.disposition == FeasibilityDisposition::FeasibleWithTradeoffs)
+    {
         return FeasibilityDisposition::FeasibleWithTradeoffs;
     }
 
@@ -1610,9 +1474,10 @@ fn classify_overall(
     }
 
     // Explicit unknown global evidence blocks an overall conclusion.
-    if evidence.global_records().any(|record| {
-        record.status == EvidenceStatus::Unknown
-    }) {
+    if evidence
+        .global_records()
+        .any(|record| record.status == EvidenceStatus::Unknown)
+    {
         return FeasibilityDisposition::Indeterminate;
     }
 
@@ -1624,10 +1489,7 @@ fn classify_overall(
     let realization_targets = capabilities
         .candidates()
         .iter()
-        .filter(|candidate| {
-            candidate.disposition()
-                != TargetMatchDisposition::NotExecutionTarget
-        })
+        .filter(|candidate| candidate.disposition() != TargetMatchDisposition::NotExecutionTarget)
         .count();
 
     if realization_targets == 0 {
@@ -1647,17 +1509,12 @@ fn classify_overall(
     let incompatible_count = capabilities
         .candidates()
         .iter()
-        .filter(|candidate| {
-            candidate.disposition()
-                == TargetMatchDisposition::Incompatible
-        })
+        .filter(|candidate| candidate.disposition() == TargetMatchDisposition::Incompatible)
         .count();
 
     // All applicable computation targets explicitly reject the required
     // capabilities.
-    if incompatible_count == realization_targets
-        && capabilities.discovery_is_complete()
-    {
+    if incompatible_count == realization_targets && capabilities.discovery_is_complete() {
         return FeasibilityDisposition::CapabilityUnsatisfiable;
     }
 
@@ -1665,10 +1522,8 @@ fn classify_overall(
     let resource_failures = targets
         .iter()
         .filter(|target| {
-            target.capability_disposition
-                == TargetMatchDisposition::Satisfied
-                && target.disposition
-                    == FeasibilityDisposition::ResourceUnsatisfiable
+            target.capability_disposition == TargetMatchDisposition::Satisfied
+                && target.disposition == FeasibilityDisposition::ResourceUnsatisfiable
         })
         .count();
 
@@ -1682,10 +1537,8 @@ fn classify_overall(
     let unrepresentable = targets
         .iter()
         .filter(|target| {
-            target.capability_disposition
-                == TargetMatchDisposition::Satisfied
-                && target.disposition
-                    == FeasibilityDisposition::Unrepresentable
+            target.capability_disposition == TargetMatchDisposition::Satisfied
+                && target.disposition == FeasibilityDisposition::Unrepresentable
         })
         .count();
 
@@ -1696,16 +1549,12 @@ fn classify_overall(
     let constraint_failures = targets
         .iter()
         .filter(|target| {
-            target.capability_disposition
-                == TargetMatchDisposition::Satisfied
-                && target.disposition
-                    == FeasibilityDisposition::ConstraintUnsatisfiable
+            target.capability_disposition == TargetMatchDisposition::Satisfied
+                && target.disposition == FeasibilityDisposition::ConstraintUnsatisfiable
         })
         .count();
 
-    if eligible_count > 0
-        && constraint_failures == eligible_count
-    {
+    if eligible_count > 0 && constraint_failures == eligible_count {
         return FeasibilityDisposition::ConstraintUnsatisfiable;
     }
 
@@ -1724,15 +1573,9 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            FeasibilityAnalyzer::module_name(),
-            FEASIBILITY_MODULE_NAME,
-        );
+        assert_eq!(FeasibilityAnalyzer::module_name(), FEASIBILITY_MODULE_NAME,);
 
-        assert_eq!(
-            FeasibilityAnalyzer::api_version(),
-            FEASIBILITY_API_VERSION,
-        );
+        assert_eq!(FeasibilityAnalyzer::api_version(), FEASIBILITY_API_VERSION,);
     }
 
     #[test]
@@ -1742,15 +1585,10 @@ mod tests {
 
     #[test]
     fn evidence_domains_are_open_world() {
-        let domain = EvidenceDomain::new(
-            "future.photonic.execution",
-        )
-        .expect("valid open-world domain");
+        let domain =
+            EvidenceDomain::new("future.photonic.execution").expect("valid open-world domain");
 
-        assert_eq!(
-            domain.as_str(),
-            "future.photonic.execution",
-        );
+        assert_eq!(domain.as_str(), "future.photonic.execution",);
     }
 
     #[test]
@@ -1761,16 +1599,13 @@ mod tests {
 
     #[test]
     fn evidence_domain_rejects_control_characters() {
-        assert!(
-            EvidenceDomain::new("planning\ninvalid").is_err()
-        );
+        assert!(EvidenceDomain::new("planning\ninvalid").is_err());
     }
 
     #[test]
     fn unknown_evidence_is_not_success() {
         let evidence = FeasibilityEvidence::global(
-            EvidenceDomain::new(DOMAIN_DEPENDENCY)
-                .expect("valid domain"),
+            EvidenceDomain::new(DOMAIN_DEPENDENCY).expect("valid domain"),
             EvidenceStatus::Unknown,
             "dependency validation has not completed",
         );
@@ -1778,17 +1613,13 @@ mod tests {
         let finding = finding_from_evidence(&evidence, None)
             .expect("unknown evidence must produce a finding");
 
-        assert_eq!(
-            finding.code(),
-            FeasibilityFindingCode::EvidenceIncomplete,
-        );
+        assert_eq!(finding.code(), FeasibilityFindingCode::EvidenceIncomplete,);
     }
 
     #[test]
     fn global_constraint_failure_is_reported() {
         let evidence = FeasibilityEvidence::global(
-            EvidenceDomain::new(DOMAIN_SECURITY)
-                .expect("valid domain"),
+            EvidenceDomain::new(DOMAIN_SECURITY).expect("valid domain"),
             EvidenceStatus::Unsatisfied,
             "security constraint is not satisfied",
         );
@@ -1805,37 +1636,27 @@ mod tests {
     #[test]
     fn semantic_invalidity_is_distinct_from_resource_failure() {
         let disposition = classify_target(
-            &SemanticValidity::invalid(
-                "invalid semantic operation",
-            ),
+            &SemanticValidity::invalid("invalid semantic operation"),
             TargetMatchDisposition::Satisfied,
             Some(TargetResourceDisposition::Feasible),
             &[],
             true,
         );
 
-        assert_eq!(
-            disposition,
-            FeasibilityDisposition::SemanticInvalid,
-        );
+        assert_eq!(disposition, FeasibilityDisposition::SemanticInvalid,);
     }
 
     #[test]
     fn unknown_semantics_are_indeterminate() {
         let disposition = classify_target(
-            &SemanticValidity::unknown(
-                "semantic validation is incomplete",
-            ),
+            &SemanticValidity::unknown("semantic validation is incomplete"),
             TargetMatchDisposition::Satisfied,
             Some(TargetResourceDisposition::Feasible),
             &[],
             true,
         );
 
-        assert_eq!(
-            disposition,
-            FeasibilityDisposition::Indeterminate,
-        );
+        assert_eq!(disposition, FeasibilityDisposition::Indeterminate,);
     }
 
     #[test]
@@ -1843,17 +1664,12 @@ mod tests {
         let disposition = classify_target(
             &SemanticValidity::valid(),
             TargetMatchDisposition::Satisfied,
-            Some(
-                TargetResourceDisposition::FeasibleWithUnmetPreferences,
-            ),
+            Some(TargetResourceDisposition::FeasibleWithUnmetPreferences),
             &[],
             true,
         );
 
-        assert_eq!(
-            disposition,
-            FeasibilityDisposition::FeasibleWithTradeoffs,
-        );
+        assert_eq!(disposition, FeasibilityDisposition::FeasibleWithTradeoffs,);
     }
 
     #[test]
@@ -1862,22 +1678,17 @@ mod tests {
             &SemanticValidity::valid(),
             TargetMatchDisposition::Satisfied,
             Some(TargetResourceDisposition::Infeasible),
-            &[
-                FeasibilityFinding::new(
-                    FeasibilityFindingCode::EvidenceIncomplete,
-                    None,
-                    None,
-                    "another evidence producer is incomplete",
-                    None,
-                ),
-            ],
+            &[FeasibilityFinding::new(
+                FeasibilityFindingCode::EvidenceIncomplete,
+                None,
+                None,
+                "another evidence producer is incomplete",
+                None,
+            )],
             false,
         );
 
-        assert_eq!(
-            disposition,
-            FeasibilityDisposition::ResourceUnsatisfiable,
-        );
+        assert_eq!(disposition, FeasibilityDisposition::ResourceUnsatisfiable,);
     }
 
     #[test]
@@ -1890,10 +1701,7 @@ mod tests {
             true,
         );
 
-        assert_eq!(
-            disposition,
-            FeasibilityDisposition::Indeterminate,
-        );
+        assert_eq!(disposition, FeasibilityDisposition::Indeterminate,);
     }
 
     #[test]
@@ -1901,17 +1709,12 @@ mod tests {
         let disposition = classify_target(
             &SemanticValidity::valid(),
             TargetMatchDisposition::NoRequirements,
-            Some(
-                TargetResourceDisposition::NoResourceRequirements,
-            ),
+            Some(TargetResourceDisposition::NoResourceRequirements),
             &[],
             true,
         );
 
-        assert_eq!(
-            disposition,
-            FeasibilityDisposition::Indeterminate,
-        );
+        assert_eq!(disposition, FeasibilityDisposition::Indeterminate,);
     }
 
     #[test]
@@ -1924,10 +1727,7 @@ mod tests {
             false,
         );
 
-        assert_eq!(
-            disposition,
-            FeasibilityDisposition::CapabilityUnsatisfiable,
-        );
+        assert_eq!(disposition, FeasibilityDisposition::CapabilityUnsatisfiable,);
     }
 
     #[test]
@@ -1940,10 +1740,7 @@ mod tests {
             true,
         );
 
-        assert_eq!(
-            disposition,
-            FeasibilityDisposition::NotApplicable,
-        );
+        assert_eq!(disposition, FeasibilityDisposition::NotApplicable,);
     }
 
     #[test]
@@ -1956,55 +1753,40 @@ mod tests {
             true,
         );
 
-        assert_eq!(
-            disposition,
-            FeasibilityDisposition::InvalidEvidence,
-        );
+        assert_eq!(disposition, FeasibilityDisposition::InvalidEvidence,);
     }
 
     #[test]
     fn unrepresentable_evidence_is_not_a_fallback() {
         let evidence = FeasibilityEvidence::global(
-            EvidenceDomain::new(DOMAIN_REPRESENTABILITY)
-                .expect("valid domain"),
+            EvidenceDomain::new(DOMAIN_REPRESENTABILITY).expect("valid domain"),
             EvidenceStatus::Unsatisfied,
             "required operation cannot be represented",
         );
 
-        let finding = finding_from_evidence(&evidence, None)
-            .expect("unrepresentability must be reported");
+        let finding =
+            finding_from_evidence(&evidence, None).expect("unrepresentability must be reported");
 
-        assert_eq!(
-            finding.code(),
-            FeasibilityFindingCode::Unrepresentable,
-        );
+        assert_eq!(finding.code(), FeasibilityFindingCode::Unrepresentable,);
     }
 
     #[test]
     fn evidence_order_is_deterministic() {
         let first = FeasibilityEvidence::global(
-            EvidenceDomain::new("z.domain")
-                .expect("valid domain"),
+            EvidenceDomain::new("z.domain").expect("valid domain"),
             EvidenceStatus::Satisfied,
             "z",
         );
 
         let second = FeasibilityEvidence::global(
-            EvidenceDomain::new("a.domain")
-                .expect("valid domain"),
+            EvidenceDomain::new("a.domain").expect("valid domain"),
             EvidenceStatus::Unknown,
             "a",
         );
 
-        let left = FeasibilityEvidenceSet::new(
-            vec![first.clone(), second.clone()],
-            true,
-        );
+        let left = FeasibilityEvidenceSet::new(vec![first.clone(), second.clone()], true);
 
-        let right = FeasibilityEvidenceSet::new(
-            vec![second, first],
-            true,
-        );
+        let right = FeasibilityEvidenceSet::new(vec![second, first], true);
 
         assert_eq!(left, right);
     }
@@ -2029,8 +1811,7 @@ mod tests {
 
     #[test]
     fn zero_budget_is_an_explicit_caller_policy() {
-        let budget = FeasibilityBudget::unlimited()
-            .with_max_targets(Some(0));
+        let budget = FeasibilityBudget::unlimited().with_max_targets(Some(0));
 
         assert_eq!(budget.max_targets(), Some(0));
     }
@@ -2038,14 +1819,11 @@ mod tests {
     #[test]
     fn not_applicable_evidence_does_not_create_a_failure() {
         let evidence = FeasibilityEvidence::global(
-            EvidenceDomain::new(DOMAIN_SYNCHRONIZATION)
-                .expect("valid domain"),
+            EvidenceDomain::new(DOMAIN_SYNCHRONIZATION).expect("valid domain"),
             EvidenceStatus::NotApplicable,
             "no synchronization boundary exists",
         );
 
-        assert!(
-            finding_from_evidence(&evidence, None).is_none()
-        );
+        assert!(finding_from_evidence(&evidence, None).is_none());
     }
 }

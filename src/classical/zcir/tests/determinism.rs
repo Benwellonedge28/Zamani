@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -74,10 +73,7 @@ use serde_json::{json, Value};
 use std::io::{self, Write};
 
 use crate::classical::zcir::serialization::canonical::{
-    canonical_json_bytes,
-    canonical_json_string,
-    write_canonical_json,
-    CanonicalError,
+    canonical_json_bytes, canonical_json_string, write_canonical_json, CanonicalError,
     CanonicalOptions,
 };
 
@@ -125,16 +121,13 @@ fn repeated_rendering_of_the_same_value_is_byte_identical() {
 
 #[test]
 fn object_keys_are_rendered_in_canonical_order() {
-    let value: Value = serde_json::from_str(
-        r#"{"zeta":3,"middle":2,"alpha":1}"#,
-    )
-    .expect("the fixture must be valid JSON");
+    let value: Value = serde_json::from_str(r#"{"zeta":3,"middle":2,"alpha":1}"#)
+        .expect("the fixture must be valid JSON");
 
     let rendered = render(&value).expect("canonical rendering should succeed");
 
     assert_eq!(
-        rendered,
-        r#"{"alpha":1,"middle":2,"zeta":3}"#,
+        rendered, r#"{"alpha":1,"middle":2,"zeta":3}"#,
         "object keys must follow the canonical lexicographic order"
     );
 }
@@ -197,8 +190,8 @@ fn unicode_and_escaped_strings_are_preserved() {
     let bytes = canonical_json_bytes(&value, CanonicalOptions::default())
         .expect("Unicode and escaped strings should render");
 
-    let decoded: Value = serde_json::from_slice(&bytes)
-        .expect("canonical output must remain valid JSON");
+    let decoded: Value =
+        serde_json::from_slice(&bytes).expect("canonical output must remain valid JSON");
 
     assert_eq!(
         decoded, value,
@@ -221,12 +214,11 @@ fn zcir_and_zuir_entry_points_produce_identical_bytes() {
     let zcir = canonical_json_bytes(&value, CanonicalOptions::default())
         .expect("ZCIR canonical rendering should succeed");
 
-    let zuir =
-        crate::zuir::serialization::canonical::canonical_json_bytes(
-            &value,
-            crate::zuir::serialization::canonical::CanonicalOptions::default(),
-        )
-        .expect("canonical ZUIR rendering should succeed");
+    let zuir = crate::zuir::serialization::canonical::canonical_json_bytes(
+        &value,
+        crate::zuir::serialization::canonical::CanonicalOptions::default(),
+    )
+    .expect("canonical ZUIR rendering should succeed");
 
     assert_eq!(
         zcir, zuir,
@@ -259,12 +251,8 @@ fn writer_output_matches_the_in_memory_api() {
 
     let mut output = Vec::new();
 
-    let report = write_canonical_json(
-        &value,
-        &mut output,
-        CanonicalOptions::default(),
-    )
-    .expect("writer-based canonical rendering should succeed");
+    let report = write_canonical_json(&value, &mut output, CanonicalOptions::default())
+        .expect("writer-based canonical rendering should succeed");
 
     assert_eq!(output, expected);
     assert_eq!(report.output_bytes, output.len());
@@ -281,16 +269,14 @@ fn output_budget_accepts_exactly_sufficient_capacity() {
         "items": [1, 2, 3]
     });
 
-    let expected =
-        canonical_json_bytes(&value, CanonicalOptions::default())
-            .expect("unbudgeted rendering should succeed");
+    let expected = canonical_json_bytes(&value, CanonicalOptions::default())
+        .expect("unbudgeted rendering should succeed");
 
     let exact_limit = expected.len();
 
     let actual = canonical_json_bytes(
         &value,
-        CanonicalOptions::default()
-            .with_max_output_bytes(Some(exact_limit)),
+        CanonicalOptions::default().with_max_output_bytes(Some(exact_limit)),
     )
     .expect("the exact output size should fit its budget");
 
@@ -304,9 +290,8 @@ fn output_budget_rejects_insufficient_capacity_without_truncating_success() {
         "items": [1, 2, 3]
     });
 
-    let expected =
-        canonical_json_bytes(&value, CanonicalOptions::default())
-            .expect("unbudgeted rendering should succeed");
+    let expected = canonical_json_bytes(&value, CanonicalOptions::default())
+        .expect("unbudgeted rendering should succeed");
 
     assert!(
         !expected.is_empty(),
@@ -317,8 +302,7 @@ fn output_budget_rejects_insufficient_capacity_without_truncating_success() {
 
     let result = canonical_json_bytes(
         &value,
-        CanonicalOptions::default()
-            .with_max_output_bytes(Some(insufficient_limit)),
+        CanonicalOptions::default().with_max_output_bytes(Some(insufficient_limit)),
     );
 
     assert!(
@@ -346,18 +330,12 @@ fn node_budget_failure_is_deterministic() {
     let second = canonical_json_bytes(&value, options);
 
     assert!(
-        matches!(
-            first,
-            Err(CanonicalError::NodeLimitExceeded { limit: 2 })
-        ),
+        matches!(first, Err(CanonicalError::NodeLimitExceeded { limit: 2 })),
         "the fixture should exceed the configured node budget"
     );
 
     assert!(
-        matches!(
-            second,
-            Err(CanonicalError::NodeLimitExceeded { limit: 2 })
-        ),
+        matches!(second, Err(CanonicalError::NodeLimitExceeded { limit: 2 })),
         "repeated rendering must report the same budget failure"
     );
 }
@@ -413,11 +391,7 @@ fn writer_failure_is_reported_instead_of_being_silently_ignored() {
     let value = representative_payload();
     let mut writer = RejectingWriter;
 
-    let result = write_canonical_json(
-        &value,
-        &mut writer,
-        CanonicalOptions::default(),
-    );
+    let result = write_canonical_json(&value, &mut writer, CanonicalOptions::default());
 
     assert!(
         matches!(result, Err(CanonicalError::Io(_))),

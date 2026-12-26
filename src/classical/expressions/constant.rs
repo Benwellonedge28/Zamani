@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -82,15 +81,9 @@ use std::collections::HashSet;
 use std::fmt;
 
 use crate::frontend::ast::node::expressions::expression::{
-    Expression,
-    ExpressionExtension,
-    ExpressionKind,
-    OperatorRef,
+    Expression, ExpressionExtension, ExpressionKind, OperatorRef,
 };
-use crate::frontend::ast::node::expressions::literal::{
-    Literal,
-    LiteralKind,
-};
+use crate::frontend::ast::node::expressions::literal::{Literal, LiteralKind};
 use crate::frontend::ast::node::node_id::NodeId;
 
 /// Result type returned by constant-expression analysis.
@@ -311,20 +304,13 @@ pub trait ConstantSemantics {
 
     /// Returns whether the extension owns a deterministic constant-expression
     /// contract and is permitted in the current compilation context.
-    fn expression_extension_is_constant(
-        &self,
-        _extension: &ExpressionExtension,
-    ) -> bool {
+    fn expression_extension_is_constant(&self, _extension: &ExpressionExtension) -> bool {
         false
     }
 
     /// Returns whether a namespaced literal extension is permitted as a
     /// constant in the current compilation context.
-    fn literal_extension_is_constant(
-        &self,
-        _namespace: &str,
-        _name: &str,
-    ) -> bool {
+    fn literal_extension_is_constant(&self, _namespace: &str, _name: &str) -> bool {
         false
     }
 }
@@ -481,64 +467,40 @@ where
                         }
                     }
 
-                    ExpressionKind::Literal { literal } => {
-                        match resolve(*literal) {
-                            Some(ResolvedConstantNode::Literal(value)) => {
-                                match value.kind() {
-                                    LiteralKind::Integer { .. }
-                                    | LiteralKind::Float { .. }
-                                    | LiteralKind::String { .. }
-                                    | LiteralKind::Char { .. }
-                                    | LiteralKind::Boolean { .. }
-                                    | LiteralKind::Null { .. }
-                                    | LiteralKind::Unit { .. } => {}
+                    ExpressionKind::Literal { literal } => match resolve(*literal) {
+                        Some(ResolvedConstantNode::Literal(value)) => match value.kind() {
+                            LiteralKind::Integer { .. }
+                            | LiteralKind::Float { .. }
+                            | LiteralKind::String { .. }
+                            | LiteralKind::Char { .. }
+                            | LiteralKind::Boolean { .. }
+                            | LiteralKind::Null { .. }
+                            | LiteralKind::Unit { .. } => {}
 
-                                    LiteralKind::Extension {
-                                        namespace,
-                                        name,
-                                        ..
-                                    } => {
-                                        if !semantics
-                                            .literal_extension_is_constant(
-                                                namespace,
-                                                name,
-                                            )
-                                        {
-                                            issues.push(
-                                                ConstantIssue::
-                                                    NonConstantLiteralExtension {
-                                                        literal: *literal,
-                                                        namespace: namespace
-                                                            .clone(),
-                                                        name: name.clone(),
-                                                    },
-                                            );
-                                        }
-                                    }
+                            LiteralKind::Extension {
+                                namespace, name, ..
+                            } => {
+                                if !semantics.literal_extension_is_constant(namespace, name) {
+                                    issues.push(ConstantIssue::NonConstantLiteralExtension {
+                                        literal: *literal,
+                                        namespace: namespace.clone(),
+                                        name: name.clone(),
+                                    });
                                 }
                             }
-                            Some(ResolvedConstantNode::Expression(_))
-                            | Some(ResolvedConstantNode::Other) => {
-                                issues.push(ConstantIssue::UnsupportedNode {
-                                    id: *literal,
-                                });
-                            }
-                            None => {
-                                issues.push(ConstantIssue::MissingNode {
-                                    id: *literal,
-                                });
-                            }
+                        },
+                        Some(ResolvedConstantNode::Expression(_))
+                        | Some(ResolvedConstantNode::Other) => {
+                            issues.push(ConstantIssue::UnsupportedNode { id: *literal });
                         }
-                    }
+                        None => {
+                            issues.push(ConstantIssue::MissingNode { id: *literal });
+                        }
+                    },
 
-                    ExpressionKind::Unary {
-                        operator,
-                        operand,
-                    } => {
+                    ExpressionKind::Unary { operator, operand } => {
                         if !semantics.operator_is_constant(operator) {
-                            issues.push(ConstantIssue::NonConstantOperator {
-                                expression: id,
-                            });
+                            issues.push(ConstantIssue::NonConstantOperator { expression: id });
                         }
                         pending.push(WorkItem::Enter(*operand));
                     }
@@ -549,9 +511,7 @@ where
                         right,
                     } => {
                         if !semantics.operator_is_constant(operator) {
-                            issues.push(ConstantIssue::NonConstantOperator {
-                                expression: id,
-                            });
+                            issues.push(ConstantIssue::NonConstantOperator { expression: id });
                         }
 
                         // Reverse push order for deterministic left-to-right
@@ -572,8 +532,7 @@ where
                         pending.push(WorkItem::Enter(*condition));
                     }
 
-                    ExpressionKind::Array { elements }
-                    | ExpressionKind::Tuple { elements } => {
+                    ExpressionKind::Array { elements } | ExpressionKind::Tuple { elements } => {
                         for child in elements.iter().rev() {
                             pending.push(WorkItem::Enter(*child));
                         }
@@ -594,9 +553,7 @@ where
                     }
 
                     ExpressionKind::Extension(extension) => {
-                        if !semantics
-                            .expression_extension_is_constant(extension)
-                        {
+                        if !semantics.expression_extension_is_constant(extension) {
                             issues.push(ConstantIssue::NonConstantExtension {
                                 expression: id,
                                 namespace: extension.namespace().to_owned(),
@@ -621,9 +578,7 @@ where
                     // children. They require a dedicated semantic contract
                     // before being admitted as constant expressions.
                     _ => {
-                        issues.push(ConstantIssue::UnsupportedExpression {
-                            id,
-                        });
+                        issues.push(ConstantIssue::UnsupportedExpression { id });
                     }
                 }
             }

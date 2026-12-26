@@ -243,20 +243,8 @@ impl Assignment {
     ///
     /// Non-semantic compiler metadata must not be added here.
     #[inline]
-    pub fn semantic_parts(
-        &self,
-    ) -> (
-        AssignmentId,
-        AssignmentTarget,
-        &Type,
-        &Expression,
-    ) {
-        (
-            self.id,
-            self.target,
-            &self.value_type,
-            &self.expression,
-        )
+    pub fn semantic_parts(&self) -> (AssignmentId, AssignmentTarget, &Type, &Expression) {
+        (self.id, self.target, &self.value_type, &self.expression)
     }
 }
 
@@ -315,9 +303,7 @@ pub fn validate_assignment(assignment: &Assignment) -> Result<(), AssignmentErro
     }
 
     if assignment.target.value_id().get() == 0 {
-        return Err(AssignmentError::InvalidTarget(
-            assignment.target.value_id(),
-        ));
+        return Err(AssignmentError::InvalidTarget(assignment.target.value_id()));
     }
 
     if !assignment.expression.is_valid() {
@@ -355,12 +341,7 @@ mod tests {
 
         let expression = Expression::value(ClassicalValue::Boolean(true));
 
-        let assignment = Assignment::new(
-            id,
-            target,
-            Type::Boolean,
-            expression.clone(),
-        );
+        let assignment = Assignment::new(id, target, Type::Boolean, expression.clone());
 
         assert_eq!(assignment.id(), id);
         assert_eq!(assignment.target(), target);
@@ -376,12 +357,7 @@ mod tests {
 
         let first = Expression::value(ClassicalValue::Boolean(false));
 
-        let assignment = Assignment::new(
-            id,
-            target,
-            Type::Boolean,
-            first,
-        );
+        let assignment = Assignment::new(id, target, Type::Boolean, first);
 
         let second = Expression::value(ClassicalValue::Boolean(true));
 

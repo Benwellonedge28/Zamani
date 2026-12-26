@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani Compiler Security Policy Engine
@@ -101,26 +100,15 @@ use std::fmt;
 /// Errors encountered while constructing policy representations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PolicyError {
-    EmptyIdentifier {
-        kind: &'static str,
-    },
+    EmptyIdentifier { kind: &'static str },
 
-    InvalidIdentifier {
-        kind: &'static str,
-        value: String,
-    },
+    InvalidIdentifier { kind: &'static str, value: String },
 
-    DuplicatePolicy {
-        id: String,
-    },
+    DuplicatePolicy { id: String },
 
-    DuplicateRule {
-        id: String,
-    },
+    DuplicateRule { id: String },
 
-    InvalidPolicy {
-        message: String,
-    },
+    InvalidPolicy { message: String },
 }
 
 impl fmt::Display for PolicyError {
@@ -155,10 +143,7 @@ impl std::error::Error for PolicyError {}
 ///
 /// No arbitrary maximum identifier length is imposed.
 /// Invalid control characters are rejected.
-fn validate_identifier(
-    value: &str,
-    kind: &'static str,
-) -> Result<String, PolicyError> {
+fn validate_identifier(value: &str, kind: &'static str) -> Result<String, PolicyError> {
     if value.trim().is_empty() {
         return Err(PolicyError::EmptyIdentifier { kind });
     }
@@ -185,10 +170,7 @@ pub struct PolicyId(String);
 
 impl PolicyId {
     pub fn new(value: impl Into<String>) -> Result<Self, PolicyError> {
-        Ok(Self(validate_identifier(
-            &value.into(),
-            "policy",
-        )?))
+        Ok(Self(validate_identifier(&value.into(), "policy")?))
     }
 
     pub fn as_str(&self) -> &str {
@@ -208,10 +190,7 @@ pub struct RuleId(String);
 
 impl RuleId {
     pub fn new(value: impl Into<String>) -> Result<Self, PolicyError> {
-        Ok(Self(validate_identifier(
-            &value.into(),
-            "rule",
-        )?))
+        Ok(Self(validate_identifier(&value.into(), "rule")?))
     }
 
     pub fn as_str(&self) -> &str {
@@ -239,10 +218,7 @@ pub struct AttributePath(String);
 
 impl AttributePath {
     pub fn new(value: impl Into<String>) -> Result<Self, PolicyError> {
-        Ok(Self(validate_identifier(
-            &value.into(),
-            "attribute path",
-        )?))
+        Ok(Self(validate_identifier(&value.into(), "attribute path")?))
     }
 
     pub fn as_str(&self) -> &str {
@@ -275,13 +251,9 @@ impl AttributeValue {
 
     fn compare(&self, other: &Self) -> Option<Ordering> {
         match (self, other) {
-            (Self::Integer(a), Self::Integer(b)) => {
-                Some(a.cmp(b))
-            }
+            (Self::Integer(a), Self::Integer(b)) => Some(a.cmp(b)),
 
-            (Self::Text(a), Self::Text(b)) => {
-                Some(a.cmp(b))
-            }
+            (Self::Text(a), Self::Text(b)) => Some(a.cmp(b)),
 
             _ => None,
         }
@@ -309,13 +281,8 @@ pub enum Selector {
 }
 
 impl Selector {
-    pub fn exact(
-        value: impl Into<String>,
-    ) -> Result<Self, PolicyError> {
-        Ok(Self::Exact(validate_identifier(
-            &value.into(),
-            "selector",
-        )?))
+    pub fn exact(value: impl Into<String>) -> Result<Self, PolicyError> {
+        Ok(Self::Exact(validate_identifier(&value.into(), "selector")?))
     }
 
     fn matches(&self, value: &str) -> bool {
@@ -540,10 +507,7 @@ pub struct Policy {
 }
 
 impl Policy {
-    pub fn new(
-        id: PolicyId,
-        rules: Vec<PolicyRule>,
-    ) -> Result<Self, PolicyError> {
+    pub fn new(id: PolicyId, rules: Vec<PolicyRule>) -> Result<Self, PolicyError> {
         let mut identifiers = BTreeSet::new();
 
         for rule in &rules {
@@ -554,10 +518,7 @@ impl Policy {
             }
         }
 
-        Ok(Self {
-            id,
-            rules,
-        })
+        Ok(Self { id, rules })
     }
 
     pub fn id(&self) -> &PolicyId {
@@ -672,30 +633,17 @@ impl PolicyRequest {
         resource: impl Into<String>,
     ) -> Result<Self, PolicyError> {
         Ok(Self {
-            subject: validate_identifier(
-                &subject.into(),
-                "subject",
-            )?,
+            subject: validate_identifier(&subject.into(), "subject")?,
 
-            action: validate_identifier(
-                &action.into(),
-                "action",
-            )?,
+            action: validate_identifier(&action.into(), "action")?,
 
-            resource: validate_identifier(
-                &resource.into(),
-                "resource",
-            )?,
+            resource: validate_identifier(&resource.into(), "resource")?,
 
             attributes: BTreeMap::new(),
         })
     }
 
-    pub fn with_attribute(
-        mut self,
-        path: AttributePath,
-        value: AttributeValue,
-    ) -> Self {
+    pub fn with_attribute(mut self, path: AttributePath, value: AttributeValue) -> Self {
         self.attributes.insert(path, value);
         self
     }
@@ -744,13 +692,9 @@ impl PolicyDecisionKind {
 /// Evaluation issue.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EvaluationIssue {
-    MissingAttribute {
-        attribute: String,
-    },
+    MissingAttribute { attribute: String },
 
-    IncompatibleAttributeTypes {
-        attribute: String,
-    },
+    IncompatibleAttributeTypes { attribute: String },
 
     RuleBudgetExceeded,
 
@@ -805,9 +749,7 @@ fn evaluate_condition(
     attributes: &PolicyAttributes,
     budget: Option<usize>,
 ) -> Result<(Truth, Vec<EvaluationIssue>), EvaluationIssue> {
-    let mut frames = vec![
-        EvaluationFrame::Visit(condition),
-    ];
+    let mut frames = vec![EvaluationFrame::Visit(condition)];
 
     let mut values: Vec<Truth> = Vec::new();
 
@@ -820,9 +762,7 @@ fn evaluate_condition(
             EvaluationFrame::Visit(node) => {
                 if let Some(maximum) = budget {
                     if visited >= maximum {
-                        return Err(
-                            EvaluationIssue::ConditionBudgetExceeded
-                        );
+                        return Err(EvaluationIssue::ConditionBudgetExceeded);
                     }
                 }
 
@@ -830,88 +770,57 @@ fn evaluate_condition(
 
                 match node {
                     Condition::Constant(value) => {
-                        values.push(if *value {
+                        values.push(if *value { Truth::True } else { Truth::False });
+                    }
+
+                    Condition::Exists { attribute } => {
+                        values.push(if attributes.contains_key(attribute) {
                             Truth::True
                         } else {
                             Truth::False
                         });
                     }
 
-                    Condition::Exists { attribute } => {
-                        values.push(
-                            if attributes.contains_key(attribute) {
-                                Truth::True
-                            } else {
-                                Truth::False
-                            }
-                        );
-                    }
-
                     Condition::Compare {
                         attribute,
                         operator,
                         expected,
-                    } => {
-                        match attributes.get(attribute) {
-                            None => {
-                                issues.push(
-                                    EvaluationIssue::MissingAttribute {
-                                        attribute: attribute
-                                            .as_str()
-                                            .to_string(),
-                                    },
-                                );
+                    } => match attributes.get(attribute) {
+                        None => {
+                            issues.push(EvaluationIssue::MissingAttribute {
+                                attribute: attribute.as_str().to_string(),
+                            });
 
-                                values.push(Truth::Unknown);
-                            }
+                            values.push(Truth::Unknown);
+                        }
 
-                            Some(actual) => {
-                                let result = compare_attribute(
-                                    actual,
-                                    expected,
-                                    *operator,
-                                );
+                        Some(actual) => {
+                            let result = compare_attribute(actual, expected, *operator);
 
-                                match result {
-                                    Some(value) => {
-                                        values.push(if value {
-                                            Truth::True
-                                        } else {
-                                            Truth::False
-                                        });
-                                    }
+                            match result {
+                                Some(value) => {
+                                    values.push(if value { Truth::True } else { Truth::False });
+                                }
 
-                                    None => {
-                                        issues.push(
-                                            EvaluationIssue::
-                                            IncompatibleAttributeTypes {
-                                                attribute: attribute
-                                                    .as_str()
-                                                    .to_string(),
-                                            },
-                                        );
+                                None => {
+                                    issues.push(EvaluationIssue::IncompatibleAttributeTypes {
+                                        attribute: attribute.as_str().to_string(),
+                                    });
 
-                                        values.push(Truth::Unknown);
-                                    }
+                                    values.push(Truth::Unknown);
                                 }
                             }
                         }
-                    }
+                    },
 
                     Condition::All(children) => {
                         if children.is_empty() {
                             values.push(Truth::True);
                         } else {
-                            frames.push(
-                                EvaluationFrame::ReduceAll(
-                                    children.len(),
-                                ),
-                            );
+                            frames.push(EvaluationFrame::ReduceAll(children.len()));
 
                             for child in children.iter().rev() {
-                                frames.push(
-                                    EvaluationFrame::Visit(child),
-                                );
+                                frames.push(EvaluationFrame::Visit(child));
                             }
                         }
                     }
@@ -920,28 +829,18 @@ fn evaluate_condition(
                         if children.is_empty() {
                             values.push(Truth::False);
                         } else {
-                            frames.push(
-                                EvaluationFrame::ReduceAny(
-                                    children.len(),
-                                ),
-                            );
+                            frames.push(EvaluationFrame::ReduceAny(children.len()));
 
                             for child in children.iter().rev() {
-                                frames.push(
-                                    EvaluationFrame::Visit(child),
-                                );
+                                frames.push(EvaluationFrame::Visit(child));
                             }
                         }
                     }
 
                     Condition::Not(child) => {
-                        frames.push(
-                            EvaluationFrame::ReduceNot,
-                        );
+                        frames.push(EvaluationFrame::ReduceNot);
 
-                        frames.push(
-                            EvaluationFrame::Visit(child),
-                        );
+                        frames.push(EvaluationFrame::Visit(child));
                     }
                 }
             }
@@ -949,9 +848,7 @@ fn evaluate_condition(
             EvaluationFrame::ReduceAll(count) => {
                 let start = values.len() - count;
 
-                let result = Truth::all(
-                    values.drain(start..),
-                );
+                let result = Truth::all(values.drain(start..));
 
                 values.push(result);
             }
@@ -959,9 +856,7 @@ fn evaluate_condition(
             EvaluationFrame::ReduceAny(count) => {
                 let start = values.len() - count;
 
-                let result = Truth::any(
-                    values.drain(start..),
-                );
+                let result = Truth::any(values.drain(start..));
 
                 values.push(result);
             }
@@ -974,10 +869,7 @@ fn evaluate_condition(
         }
     }
 
-    Ok((
-        values.pop().unwrap_or(Truth::Unknown),
-        issues,
-    ))
+    Ok((values.pop().unwrap_or(Truth::Unknown), issues))
 }
 
 /// Performs a typed comparison.
@@ -1006,15 +898,11 @@ fn compare_attribute(
 
         ComparisonOperator::GreaterThan => ordering == Ordering::Greater,
 
-        ComparisonOperator::GreaterThanOrEqual => {
-            ordering != Ordering::Less
-        }
+        ComparisonOperator::GreaterThanOrEqual => ordering != Ordering::Less,
 
         ComparisonOperator::LessThan => ordering == Ordering::Less,
 
-        ComparisonOperator::LessThanOrEqual => {
-            ordering != Ordering::Greater
-        }
+        ComparisonOperator::LessThanOrEqual => ordering != Ordering::Greater,
     })
 }
 
@@ -1049,11 +937,7 @@ fn evaluate_rule(
     }
 
     if let Some(condition) = &rule.condition {
-        match evaluate_condition(
-            condition,
-            &request.attributes,
-            limits.max_condition_nodes,
-        ) {
+        match evaluate_condition(condition, &request.attributes, limits.max_condition_nodes) {
             Ok((Truth::True, condition_issues)) => {
                 issues.extend(condition_issues);
             }
@@ -1085,13 +969,10 @@ fn evaluate_rule(
 // 15. POLICY COMBINATION
 // ============================================================================
 
-fn combine(
-    algorithm: CombiningAlgorithm,
-    outcomes: &[RuleOutcome],
-) -> PolicyDecisionKind {
-    let applicable = outcomes.iter().any(|outcome| {
-        !matches!(outcome, RuleOutcome::NotApplicable)
-    });
+fn combine(algorithm: CombiningAlgorithm, outcomes: &[RuleOutcome]) -> PolicyDecisionKind {
+    let applicable = outcomes
+        .iter()
+        .any(|outcome| !matches!(outcome, RuleOutcome::NotApplicable));
 
     if !applicable {
         return PolicyDecisionKind::NotApplicable;
@@ -1123,48 +1004,39 @@ fn combine(
         }
 
         CombiningAlgorithm::FirstApplicable => {
-            match outcomes.iter().find(|outcome| {
-                !matches!(outcome, RuleOutcome::NotApplicable)
-            }) {
-                Some(RuleOutcome::Permit) => {
-                    PolicyDecisionKind::Permit
-                }
+            match outcomes
+                .iter()
+                .find(|outcome| !matches!(outcome, RuleOutcome::NotApplicable))
+            {
+                Some(RuleOutcome::Permit) => PolicyDecisionKind::Permit,
 
-                Some(RuleOutcome::Deny) => {
-                    PolicyDecisionKind::Deny
-                }
+                Some(RuleOutcome::Deny) => PolicyDecisionKind::Deny,
 
-                Some(RuleOutcome::Indeterminate) => {
-                    PolicyDecisionKind::Indeterminate
-                }
+                Some(RuleOutcome::Indeterminate) => PolicyDecisionKind::Indeterminate,
 
                 _ => PolicyDecisionKind::NotApplicable,
             }
         }
 
         CombiningAlgorithm::OnlyOneApplicable => {
-            let count = outcomes.iter().filter(|outcome| {
-                !matches!(outcome, RuleOutcome::NotApplicable)
-            }).count();
+            let count = outcomes
+                .iter()
+                .filter(|outcome| !matches!(outcome, RuleOutcome::NotApplicable))
+                .count();
 
             if count != 1 {
                 return PolicyDecisionKind::Indeterminate;
             }
 
-            match outcomes.iter().find(|outcome| {
-                !matches!(outcome, RuleOutcome::NotApplicable)
-            }) {
-                Some(RuleOutcome::Permit) => {
-                    PolicyDecisionKind::Permit
-                }
+            match outcomes
+                .iter()
+                .find(|outcome| !matches!(outcome, RuleOutcome::NotApplicable))
+            {
+                Some(RuleOutcome::Permit) => PolicyDecisionKind::Permit,
 
-                Some(RuleOutcome::Deny) => {
-                    PolicyDecisionKind::Deny
-                }
+                Some(RuleOutcome::Deny) => PolicyDecisionKind::Deny,
 
-                Some(RuleOutcome::Indeterminate) => {
-                    PolicyDecisionKind::Indeterminate
-                }
+                Some(RuleOutcome::Indeterminate) => PolicyDecisionKind::Indeterminate,
 
                 _ => PolicyDecisionKind::NotApplicable,
             }
@@ -1196,11 +1068,7 @@ impl PolicyEvaluator {
     /// past this policy gate.
     ///
     /// NotApplicable and Indeterminate are never successful authorization.
-    pub fn evaluate(
-        &self,
-        policy_set: &PolicySet,
-        request: &PolicyRequest,
-    ) -> PolicyDecision {
+    pub fn evaluate(&self, policy_set: &PolicySet, request: &PolicyRequest) -> PolicyDecision {
         let mut outcomes = Vec::new();
 
         let mut matched_rules = Vec::new();
@@ -1211,13 +1079,9 @@ impl PolicyEvaluator {
 
         for policy in &policy_set.policies {
             for rule in &policy.rules {
-                if let Some(maximum) =
-                    policy_set.limits.max_rule_evaluations
-                {
+                if let Some(maximum) = policy_set.limits.max_rule_evaluations {
                     if evaluations >= maximum {
-                        issues.push(
-                            EvaluationIssue::RuleBudgetExceeded,
-                        );
+                        issues.push(EvaluationIssue::RuleBudgetExceeded);
 
                         return PolicyDecision::new(
                             PolicyDecisionKind::Indeterminate,
@@ -1229,36 +1093,21 @@ impl PolicyEvaluator {
 
                 evaluations = evaluations.saturating_add(1);
 
-                let outcome = evaluate_rule(
-                    rule,
-                    request,
-                    &policy_set.limits,
-                    &mut issues,
-                );
+                let outcome = evaluate_rule(rule, request, &policy_set.limits, &mut issues);
 
-                if !matches!(
-                    outcome,
-                    RuleOutcome::NotApplicable
-                ) {
+                if !matches!(outcome, RuleOutcome::NotApplicable) {
                     matched_rules.push(rule.id.clone());
                 }
 
                 // FirstApplicable must stop at the first rule whose
                 // evaluation produces a meaningful result.
-                if policy_set.combining
-                    == CombiningAlgorithm::FirstApplicable
-                    && !matches!(
-                        outcome,
-                        RuleOutcome::NotApplicable
-                    )
+                if policy_set.combining == CombiningAlgorithm::FirstApplicable
+                    && !matches!(outcome, RuleOutcome::NotApplicable)
                 {
                     outcomes.push(outcome);
 
                     return PolicyDecision::new(
-                        combine(
-                            policy_set.combining,
-                            &outcomes,
-                        ),
+                        combine(policy_set.combining, &outcomes),
                         matched_rules,
                         issues,
                     );
@@ -1268,16 +1117,9 @@ impl PolicyEvaluator {
             }
         }
 
-        let decision = combine(
-            policy_set.combining,
-            &outcomes,
-        );
+        let decision = combine(policy_set.combining, &outcomes);
 
-        PolicyDecision::new(
-            decision,
-            matched_rules,
-            issues,
-        )
+        PolicyDecision::new(decision, matched_rules, issues)
     }
 }
 
@@ -1306,18 +1148,10 @@ mod tests {
     }
 
     fn request() -> PolicyRequest {
-        PolicyRequest::new(
-            "principal::service",
-            "compute",
-            "resource::program",
-        ).unwrap()
+        PolicyRequest::new("principal::service", "compute", "resource::program").unwrap()
     }
 
-    fn make_rule(
-        name: &str,
-        effect: PolicyEffect,
-        condition: Option<Condition>,
-    ) -> PolicyRule {
+    fn make_rule(name: &str, effect: PolicyEffect, condition: Option<Condition>) -> PolicyRule {
         PolicyRule::new(
             rule_id(name),
             effect,
@@ -1333,41 +1167,22 @@ mod tests {
         algorithm: CombiningAlgorithm,
         limits: PolicyEvaluationLimits,
     ) -> PolicySet {
-        let policy = Policy::new(
-            id("security::compiler"),
-            rules,
-        ).unwrap();
+        let policy = Policy::new(id("security::compiler"), rules).unwrap();
 
-        PolicySet::new(
-            vec![policy],
-            algorithm,
-            limits,
-        ).unwrap()
+        PolicySet::new(vec![policy], algorithm, limits).unwrap()
     }
 
     #[test]
     fn explicit_permit_is_permitted() {
         let set = make_set(
-            vec![
-                make_rule(
-                    "permit.compute",
-                    PolicyEffect::Permit,
-                    None,
-                ),
-            ],
+            vec![make_rule("permit.compute", PolicyEffect::Permit, None)],
             CombiningAlgorithm::DenyOverrides,
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Permit,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Permit,);
 
         assert!(result.is_permitted());
     }
@@ -1380,15 +1195,9 @@ mod tests {
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::NotApplicable,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::NotApplicable,);
 
         assert!(!result.is_permitted());
     }
@@ -1397,60 +1206,32 @@ mod tests {
     fn explicit_deny_overrides_permit() {
         let set = make_set(
             vec![
-                make_rule(
-                    "permit",
-                    PolicyEffect::Permit,
-                    None,
-                ),
-                make_rule(
-                    "deny",
-                    PolicyEffect::Deny,
-                    None,
-                ),
+                make_rule("permit", PolicyEffect::Permit, None),
+                make_rule("deny", PolicyEffect::Deny, None),
             ],
             CombiningAlgorithm::DenyOverrides,
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Deny,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Deny,);
     }
 
     #[test]
     fn permit_overrides_deny() {
         let set = make_set(
             vec![
-                make_rule(
-                    "deny",
-                    PolicyEffect::Deny,
-                    None,
-                ),
-                make_rule(
-                    "permit",
-                    PolicyEffect::Permit,
-                    None,
-                ),
+                make_rule("deny", PolicyEffect::Deny, None),
+                make_rule("permit", PolicyEffect::Permit, None),
             ],
             CombiningAlgorithm::PermitOverrides,
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Permit,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Permit,);
     }
 
     #[test]
@@ -1462,26 +1243,18 @@ mod tests {
         };
 
         let set = make_set(
-            vec![
-                make_rule(
-                    "trust.required",
-                    PolicyEffect::Permit,
-                    Some(condition),
-                ),
-            ],
+            vec![make_rule(
+                "trust.required",
+                PolicyEffect::Permit,
+                Some(condition),
+            )],
             CombiningAlgorithm::DenyOverrides,
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Indeterminate,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Indeterminate,);
 
         assert!(!result.is_permitted());
     }
@@ -1495,31 +1268,21 @@ mod tests {
         };
 
         let set = make_set(
-            vec![
-                make_rule(
-                    "trust.required",
-                    PolicyEffect::Permit,
-                    Some(condition),
-                ),
-            ],
+            vec![make_rule(
+                "trust.required",
+                PolicyEffect::Permit,
+                Some(condition),
+            )],
             CombiningAlgorithm::DenyOverrides,
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let request = request().with_attribute(
-            attribute("security.trust"),
-            AttributeValue::Boolean(true),
-        );
+        let request =
+            request().with_attribute(attribute("security.trust"), AttributeValue::Boolean(true));
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request,
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request);
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Permit,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Permit,);
     }
 
     #[test]
@@ -1531,164 +1294,88 @@ mod tests {
         };
 
         let set = make_set(
-            vec![
-                make_rule(
-                    "invalid.comparison",
-                    PolicyEffect::Permit,
-                    Some(condition),
-                ),
-            ],
+            vec![make_rule(
+                "invalid.comparison",
+                PolicyEffect::Permit,
+                Some(condition),
+            )],
             CombiningAlgorithm::DenyOverrides,
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let request = request().with_attribute(
-            attribute("security.trust"),
-            AttributeValue::Boolean(false),
-        );
+        let request =
+            request().with_attribute(attribute("security.trust"), AttributeValue::Boolean(false));
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request,
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request);
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Indeterminate,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Indeterminate,);
     }
 
     #[test]
     fn only_one_applicable_detects_conflict() {
         let set = make_set(
             vec![
-                make_rule(
-                    "permit",
-                    PolicyEffect::Permit,
-                    None,
-                ),
-                make_rule(
-                    "deny",
-                    PolicyEffect::Deny,
-                    None,
-                ),
+                make_rule("permit", PolicyEffect::Permit, None),
+                make_rule("deny", PolicyEffect::Deny, None),
             ],
             CombiningAlgorithm::OnlyOneApplicable,
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Indeterminate,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Indeterminate,);
     }
 
     #[test]
     fn first_applicable_preserves_order() {
         let set = make_set(
             vec![
-                make_rule(
-                    "first",
-                    PolicyEffect::Deny,
-                    None,
-                ),
-                make_rule(
-                    "second",
-                    PolicyEffect::Permit,
-                    None,
-                ),
+                make_rule("first", PolicyEffect::Deny, None),
+                make_rule("second", PolicyEffect::Permit, None),
             ],
             CombiningAlgorithm::FirstApplicable,
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Deny,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Deny,);
 
-        assert_eq!(
-            result.matched_rules.len(),
-            1,
-        );
+        assert_eq!(result.matched_rules.len(), 1,);
     }
 
     #[test]
     fn evaluation_budget_exhaustion_fails_closed() {
         let set = make_set(
             vec![
-                make_rule(
-                    "first",
-                    PolicyEffect::Permit,
-                    None,
-                ),
-                make_rule(
-                    "second",
-                    PolicyEffect::Permit,
-                    None,
-                ),
+                make_rule("first", PolicyEffect::Permit, None),
+                make_rule("second", PolicyEffect::Permit, None),
             ],
             CombiningAlgorithm::DenyOverrides,
-            PolicyEvaluationLimits::unlimited()
-                .with_rule_budget(1),
+            PolicyEvaluationLimits::unlimited().with_rule_budget(1),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Indeterminate,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Indeterminate,);
 
-        assert!(
-            result.issues.contains(
-                &EvaluationIssue::RuleBudgetExceeded
-            )
-        );
+        assert!(result.issues.contains(&EvaluationIssue::RuleBudgetExceeded));
     }
 
     #[test]
     fn condition_budget_exhaustion_fails_closed() {
-        let condition = Condition::all(vec![
-            Condition::Constant(true),
-            Condition::Constant(true),
-        ]);
+        let condition = Condition::all(vec![Condition::Constant(true), Condition::Constant(true)]);
 
         let set = make_set(
-            vec![
-                make_rule(
-                    "budget",
-                    PolicyEffect::Permit,
-                    Some(condition),
-                ),
-            ],
+            vec![make_rule("budget", PolicyEffect::Permit, Some(condition))],
             CombiningAlgorithm::DenyOverrides,
-            PolicyEvaluationLimits::unlimited()
-                .with_condition_budget(1),
+            PolicyEvaluationLimits::unlimited().with_condition_budget(1),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Indeterminate,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Indeterminate,);
     }
 
     #[test]
@@ -1703,65 +1390,43 @@ mod tests {
         ]);
 
         let set = make_set(
-            vec![
-                make_rule(
-                    "unknown.or.true",
-                    PolicyEffect::Permit,
-                    Some(condition),
-                ),
-            ],
+            vec![make_rule(
+                "unknown.or.true",
+                PolicyEffect::Permit,
+                Some(condition),
+            )],
             CombiningAlgorithm::DenyOverrides,
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Permit,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Permit,);
     }
 
     #[test]
     fn duplicate_policy_identifiers_are_rejected() {
-        let policy_a = Policy::new(
-            id("security::same"),
-            vec![],
-        ).unwrap();
+        let policy_a = Policy::new(id("security::same"), vec![]).unwrap();
 
-        let policy_b = Policy::new(
-            id("security::same"),
-            vec![],
-        ).unwrap();
+        let policy_b = Policy::new(id("security::same"), vec![]).unwrap();
 
-        assert!(
-            matches!(
-                PolicySet::new(
-                    vec![policy_a, policy_b],
-                    CombiningAlgorithm::DenyOverrides,
-                    PolicyEvaluationLimits::unlimited(),
-                ),
-                Err(PolicyError::DuplicatePolicy { .. })
-            )
-        );
+        assert!(matches!(
+            PolicySet::new(
+                vec![policy_a, policy_b],
+                CombiningAlgorithm::DenyOverrides,
+                PolicyEvaluationLimits::unlimited(),
+            ),
+            Err(PolicyError::DuplicatePolicy { .. })
+        ));
     }
 
     #[test]
     fn empty_identifiers_are_rejected() {
-        assert!(
-            PolicyId::new("").is_err()
-        );
+        assert!(PolicyId::new("").is_err());
 
-        assert!(
-            RuleId::new("   ").is_err()
-        );
+        assert!(RuleId::new("   ").is_err());
 
-        assert!(
-            AttributePath::new("").is_err()
-        );
+        assert!(AttributePath::new("").is_err());
     }
 
     #[test]
@@ -1777,31 +1442,17 @@ mod tests {
         let mut condition = Condition::Constant(true);
 
         for _ in 0..512 {
-            condition = Condition::negate(
-                Condition::negate(condition),
-            );
+            condition = Condition::negate(Condition::negate(condition));
         }
 
         let set = make_set(
-            vec![
-                make_rule(
-                    "nested",
-                    PolicyEffect::Permit,
-                    Some(condition),
-                ),
-            ],
+            vec![make_rule("nested", PolicyEffect::Permit, Some(condition))],
             CombiningAlgorithm::DenyOverrides,
             PolicyEvaluationLimits::unlimited(),
         );
 
-        let result = PolicyEvaluator::new().evaluate(
-            &set,
-            &request(),
-        );
+        let result = PolicyEvaluator::new().evaluate(&set, &request());
 
-        assert_eq!(
-            result.decision,
-            PolicyDecisionKind::Permit,
-        );
+        assert_eq!(result.decision, PolicyDecisionKind::Permit,);
     }
 }

@@ -285,10 +285,7 @@ impl RoutingErrorContext {
         self
     }
 
-    pub fn with_second_logical_qubit(
-        mut self,
-        qubit: impl Into<String>,
-    ) -> Self {
+    pub fn with_second_logical_qubit(mut self, qubit: impl Into<String>) -> Self {
         self.second_logical_qubit = Some(qubit.into());
         self
     }
@@ -333,10 +330,7 @@ impl RoutingErrorContext {
         self
     }
 
-    pub fn with_configuration_field(
-        mut self,
-        field: impl Into<String>,
-    ) -> Self {
+    pub fn with_configuration_field(mut self, field: impl Into<String>) -> Self {
         self.configuration_field = Some(field.into());
         self
     }
@@ -358,53 +352,31 @@ pub enum TopologyError {
     Empty,
 
     /// A physical qubit references a vertex that does not exist.
-    MissingVertex {
-        qubit: usize,
-    },
+    MissingVertex { qubit: usize },
 
     /// A self-loop was declared.
-    SelfLoop {
-        qubit: usize,
-    },
+    SelfLoop { qubit: usize },
 
     /// The same edge was declared more than once.
-    DuplicateEdge {
-        a: usize,
-        b: usize,
-    },
+    DuplicateEdge { a: usize, b: usize },
 
     /// A directed edge was declared in a topology that requires symmetry.
-    AsymmetricEdge {
-        from: usize,
-        to: usize,
-    },
+    AsymmetricEdge { from: usize, to: usize },
 
     /// A physical qubit identifier is invalid.
-    InvalidQubit {
-        qubit: usize,
-    },
+    InvalidQubit { qubit: usize },
 
     /// The topology contains an invalid edge endpoint.
-    InvalidEdge {
-        from: usize,
-        to: usize,
-    },
+    InvalidEdge { from: usize, to: usize },
 
     /// The topology contains no path between required vertices.
-    Disconnected {
-        from: usize,
-        to: usize,
-    },
+    Disconnected { from: usize, to: usize },
 
     /// The topology contains duplicate/invalid adjacency entries.
-    InvalidAdjacency {
-        qubit: usize,
-    },
+    InvalidAdjacency { qubit: usize },
 
     /// The topology has inconsistent metadata.
-    InvalidMetadata {
-        field: String,
-    },
+    InvalidMetadata { field: String },
 
     /// A gate is not supported on an otherwise connected pair.
     GateNotSupported {
@@ -421,26 +393,16 @@ pub enum TopologyError {
     },
 
     /// A physical qubit is unavailable.
-    QubitUnavailable {
-        qubit: usize,
-    },
+    QubitUnavailable { qubit: usize },
 
     /// An edge is unavailable.
-    EdgeUnavailable {
-        from: usize,
-        to: usize,
-    },
+    EdgeUnavailable { from: usize, to: usize },
 
     /// Hardware calibration data required by routing is missing.
-    MissingCalibration {
-        resource: String,
-    },
+    MissingCalibration { resource: String },
 
     /// Hardware calibration data is malformed.
-    InvalidCalibration {
-        resource: String,
-        reason: String,
-    },
+    InvalidCalibration { resource: String, reason: String },
 }
 
 impl std::fmt::Display for TopologyError {
@@ -472,10 +434,9 @@ impl std::fmt::Display for TopologyError {
                 write!(f, "invalid topology edge {from} -> {to}")
             }
 
-            Self::Disconnected { from, to } => write!(
-                f,
-                "physical qubits {from} and {to} are disconnected"
-            ),
+            Self::Disconnected { from, to } => {
+                write!(f, "physical qubits {from} and {to} are disconnected")
+            }
 
             Self::InvalidAdjacency { qubit } => {
                 write!(f, "invalid adjacency list for physical qubit {qubit}")
@@ -507,10 +468,9 @@ impl std::fmt::Display for TopologyError {
                 write!(f, "missing calibration for `{resource}`")
             }
 
-            Self::InvalidCalibration { resource, reason } => write!(
-                f,
-                "invalid calibration for `{resource}`: {reason}"
-            ),
+            Self::InvalidCalibration { resource, reason } => {
+                write!(f, "invalid calibration for `{resource}`: {reason}")
+            }
         }
     }
 }
@@ -523,45 +483,28 @@ impl std::fmt::Display for TopologyError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MappingError {
     /// A logical qubit is already mapped.
-    LogicalAlreadyMapped {
-        logical: String,
-    },
+    LogicalAlreadyMapped { logical: String },
 
     /// A physical qubit is already occupied.
-    PhysicalAlreadyAssigned {
-        physical: usize,
-    },
+    PhysicalAlreadyAssigned { physical: usize },
 
     /// A logical qubit does not exist in the current mapping.
-    UnknownLogicalQubit {
-        logical: String,
-    },
+    UnknownLogicalQubit { logical: String },
 
     /// A physical qubit does not exist in the current mapping/topology.
-    UnknownPhysicalQubit {
-        physical: usize,
-    },
+    UnknownPhysicalQubit { physical: usize },
 
     /// A mapping operation would create a collision.
-    Collision {
-        logical: String,
-        physical: usize,
-    },
+    Collision { logical: String, physical: usize },
 
     /// Mapping state is internally inconsistent.
-    Inconsistent {
-        detail: String,
-    },
+    Inconsistent { detail: String },
 
     /// A mapping snapshot cannot be restored.
-    RestoreFailed {
-        detail: String,
-    },
+    RestoreFailed { detail: String },
 
     /// A permutation contains invalid or duplicate physical positions.
-    InvalidPermutation {
-        detail: String,
-    },
+    InvalidPermutation { detail: String },
 }
 
 impl std::fmt::Display for MappingError {
@@ -611,39 +554,25 @@ impl std::fmt::Display for MappingError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LayoutError {
     /// The circuit requires more physical qubits than available.
-    InsufficientPhysicalQubits {
-        required: usize,
-        available: usize,
-    },
+    InsufficientPhysicalQubits { required: usize, available: usize },
 
     /// No physical placement satisfies the requested constraints.
     NoValidLayout,
 
     /// A layout strategy was requested but is not available.
-    UnsupportedStrategy {
-        strategy: String,
-    },
+    UnsupportedStrategy { strategy: String },
 
     /// The interaction graph is invalid.
-    InvalidInteractionGraph {
-        detail: String,
-    },
+    InvalidInteractionGraph { detail: String },
 
     /// A layout strategy exceeded its configured resource limit.
-    ResourceLimitExceeded {
-        resource: String,
-        limit: usize,
-    },
+    ResourceLimitExceeded { resource: String, limit: usize },
 
     /// Layout search could not produce a valid candidate.
-    SearchFailed {
-        detail: String,
-    },
+    SearchFailed { detail: String },
 
     /// A noise-aware layout lacks the data required to evaluate candidates.
-    MissingHardwareData {
-        resource: String,
-    },
+    MissingHardwareData { resource: String },
 }
 
 impl std::fmt::Display for LayoutError {
@@ -693,36 +622,22 @@ impl std::fmt::Display for LayoutError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PathError {
     /// Start physical qubit does not exist.
-    InvalidStart {
-        qubit: usize,
-    },
+    InvalidStart { qubit: usize },
 
     /// Target physical qubit does not exist.
-    InvalidTarget {
-        qubit: usize,
-    },
+    InvalidTarget { qubit: usize },
 
     /// No path exists.
-    NoPath {
-        from: usize,
-        to: usize,
-    },
+    NoPath { from: usize, to: usize },
 
     /// A weighted path requires an unavailable weight.
-    MissingWeight {
-        from: usize,
-        to: usize,
-    },
+    MissingWeight { from: usize, to: usize },
 
     /// A path contains an illegal vertex.
-    InvalidPath {
-        detail: String,
-    },
+    InvalidPath { detail: String },
 
     /// Path search exceeded a configured bound.
-    SearchLimitExceeded {
-        limit: usize,
-    },
+    SearchLimitExceeded { limit: usize },
 }
 
 impl std::fmt::Display for PathError {
@@ -769,33 +684,19 @@ pub enum CandidateError {
     EmptyCandidateSet,
 
     /// Candidate contains an invalid physical edge.
-    InvalidEdge {
-        a: usize,
-        b: usize,
-    },
+    InvalidEdge { a: usize, b: usize },
 
     /// Candidate conflicts with current mapping.
-    MappingConflict {
-        a: usize,
-        b: usize,
-    },
+    MappingConflict { a: usize, b: usize },
 
     /// Candidate violates gate directionality.
-    DirectionConflict {
-        gate: String,
-        a: usize,
-        b: usize,
-    },
+    DirectionConflict { gate: String, a: usize, b: usize },
 
     /// Candidate score cannot be evaluated.
-    ScoreEvaluationFailed {
-        detail: String,
-    },
+    ScoreEvaluationFailed { detail: String },
 
     /// Candidate generation exceeded its configured limit.
-    CandidateLimitExceeded {
-        limit: usize,
-    },
+    CandidateLimitExceeded { limit: usize },
 }
 
 impl std::fmt::Display for CandidateError {
@@ -842,55 +743,34 @@ impl std::fmt::Display for CandidateError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AlgorithmError {
     /// The requested algorithm is not registered/implemented.
-    Unsupported {
-        algorithm: String,
-    },
+    Unsupported { algorithm: String },
 
     /// Algorithm cannot operate on the requested circuit/topology.
-    Incompatible {
-        algorithm: String,
-        reason: String,
-    },
+    Incompatible { algorithm: String, reason: String },
 
     /// No legal routing decision can be made.
-    NoLegalMove {
-        algorithm: String,
-    },
+    NoLegalMove { algorithm: String },
 
     /// The algorithm exceeded its iteration budget.
-    IterationLimitExceeded {
-        limit: usize,
-    },
+    IterationLimitExceeded { limit: usize },
 
     /// The algorithm exceeded its SWAP budget.
-    SwapLimitExceeded {
-        limit: usize,
-    },
+    SwapLimitExceeded { limit: usize },
 
     /// The algorithm exceeded its time budget.
     Timeout,
 
     /// The algorithm's internal search failed.
-    SearchFailed {
-        algorithm: String,
-        detail: String,
-    },
+    SearchFailed { algorithm: String, detail: String },
 
     /// A deterministic seed/configuration is invalid.
-    InvalidSeed {
-        seed: u64,
-    },
+    InvalidSeed { seed: u64 },
 
     /// An algorithm-specific invariant was violated.
-    InvariantViolation {
-        algorithm: String,
-        detail: String,
-    },
+    InvariantViolation { algorithm: String, detail: String },
 
     /// An algorithm failed to improve or produce a valid result.
-    NoValidResult {
-        algorithm: String,
-    },
+    NoValidResult { algorithm: String },
 }
 
 impl std::fmt::Display for AlgorithmError {
@@ -901,7 +781,10 @@ impl std::fmt::Display for AlgorithmError {
             }
 
             Self::Incompatible { algorithm, reason } => {
-                write!(f, "routing algorithm `{algorithm}` is incompatible: {reason}")
+                write!(
+                    f,
+                    "routing algorithm `{algorithm}` is incompatible: {reason}"
+                )
             }
 
             Self::NoLegalMove { algorithm } => {
@@ -934,7 +817,10 @@ impl std::fmt::Display for AlgorithmError {
             ),
 
             Self::NoValidResult { algorithm } => {
-                write!(f, "routing algorithm `{algorithm}` produced no valid result")
+                write!(
+                    f,
+                    "routing algorithm `{algorithm}` produced no valid result"
+                )
             }
         }
     }
@@ -952,41 +838,25 @@ impl std::fmt::Display for AlgorithmError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MovementError {
     /// Physical endpoints are identical.
-    SameQubit {
-        qubit: usize,
-    },
+    SameQubit { qubit: usize },
 
     /// Physical endpoints are not connected.
-    NonAdjacent {
-        a: usize,
-        b: usize,
-    },
+    NonAdjacent { a: usize, b: usize },
 
     /// Requested movement is not supported by the target.
-    Unsupported {
-        movement: String,
-    },
+    Unsupported { movement: String },
 
     /// A movement cannot be represented by the current hardware target.
-    UnsupportedByTarget {
-        movement: String,
-    },
+    UnsupportedByTarget { movement: String },
 
     /// Movement would create an invalid mapping.
-    MappingViolation {
-        detail: String,
-    },
+    MappingViolation { detail: String },
 
     /// Movement decomposition is unavailable.
-    MissingDecomposition {
-        movement: String,
-    },
+    MissingDecomposition { movement: String },
 
     /// Movement is invalid for the selected gate/circuit state.
-    Invalid {
-        movement: String,
-        reason: String,
-    },
+    Invalid { movement: String, reason: String },
 }
 
 impl std::fmt::Display for MovementError {
@@ -1004,10 +874,9 @@ impl std::fmt::Display for MovementError {
                 write!(f, "unsupported routing movement `{movement}`")
             }
 
-            Self::UnsupportedByTarget { movement } => write!(
-                f,
-                "routing target does not support movement `{movement}`"
-            ),
+            Self::UnsupportedByTarget { movement } => {
+                write!(f, "routing target does not support movement `{movement}`")
+            }
 
             Self::MappingViolation { detail } => {
                 write!(f, "movement violates mapping constraints: {detail}")
@@ -1035,49 +904,31 @@ pub enum OperationError {
     MissingOperands,
 
     /// Operation has an unsupported arity.
-    UnsupportedArity {
-        gate: String,
-        arity: usize,
-    },
+    UnsupportedArity { gate: String, arity: usize },
 
     /// Operation contains an invalid logical operand.
-    InvalidOperand {
-        operand: String,
-    },
+    InvalidOperand { operand: String },
 
     /// Operation contains a duplicate logical operand.
-    DuplicateOperand {
-        operand: String,
-    },
+    DuplicateOperand { operand: String },
 
     /// Gate name is empty or malformed.
     InvalidGateName,
 
     /// Gate is unknown at the routing boundary.
-    UnsupportedGate {
-        gate: String,
-    },
+    UnsupportedGate { gate: String },
 
     /// Gate has a direction requirement that cannot be satisfied.
-    UnsupportedDirection {
-        gate: String,
-    },
+    UnsupportedDirection { gate: String },
 
     /// Operation cannot be routed without prior decomposition.
-    RequiresDecomposition {
-        gate: String,
-        arity: usize,
-    },
+    RequiresDecomposition { gate: String, arity: usize },
 
     /// Measurement/classical semantics cannot be preserved.
-    MeasurementSemantics {
-        detail: String,
-    },
+    MeasurementSemantics { detail: String },
 
     /// Routing would alter an operation that must remain semantically stable.
-    SemanticViolation {
-        detail: String,
-    },
+    SemanticViolation { detail: String },
 }
 
 impl std::fmt::Display for OperationError {
@@ -1135,48 +986,28 @@ impl std::fmt::Display for OperationError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfigurationError {
     /// Requested algorithm name is invalid.
-    InvalidAlgorithm {
-        algorithm: String,
-    },
+    InvalidAlgorithm { algorithm: String },
 
     /// Requested objective is invalid.
-    InvalidObjective {
-        objective: String,
-    },
+    InvalidObjective { objective: String },
 
     /// Numeric configuration value is outside its legal range.
-    InvalidValue {
-        field: String,
-        reason: String,
-    },
+    InvalidValue { field: String, reason: String },
 
     /// A combination of options is incompatible.
-    IncompatibleOptions {
-        first: String,
-        second: String,
-    },
+    IncompatibleOptions { first: String, second: String },
 
     /// A custom algorithm/model name is invalid.
-    InvalidName {
-        field: String,
-        value: String,
-    },
+    InvalidName { field: String, value: String },
 
     /// A deterministic configuration is missing required information.
-    NonDeterministicConfiguration {
-        reason: String,
-    },
+    NonDeterministicConfiguration { reason: String },
 
     /// A configured resource bound is invalid.
-    InvalidLimit {
-        field: String,
-        value: usize,
-    },
+    InvalidLimit { field: String, value: usize },
 
     /// Configuration requires unavailable functionality.
-    UnsupportedFeature {
-        feature: String,
-    },
+    UnsupportedFeature { feature: String },
 }
 
 impl std::fmt::Display for ConfigurationError {
@@ -1225,34 +1056,22 @@ impl std::fmt::Display for ConfigurationError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CostModelError {
     /// Cost model is not supported.
-    UnsupportedModel {
-        model: String,
-    },
+    UnsupportedModel { model: String },
 
     /// Required hardware metric is missing.
-    MissingMetric {
-        metric: String,
-    },
+    MissingMetric { metric: String },
 
     /// A metric has an invalid value.
-    InvalidMetric {
-        metric: String,
-    },
+    InvalidMetric { metric: String },
 
     /// A weighted objective contains invalid weights.
-    InvalidWeights {
-        detail: String,
-    },
+    InvalidWeights { detail: String },
 
     /// A cost candidate cannot be evaluated.
-    EvaluationFailed {
-        detail: String,
-    },
+    EvaluationFailed { detail: String },
 
     /// Cost comparison cannot be performed.
-    ComparisonFailed {
-        detail: String,
-    },
+    ComparisonFailed { detail: String },
 }
 
 impl std::fmt::Display for CostModelError {
@@ -1293,35 +1112,22 @@ impl std::fmt::Display for CostModelError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResourceError {
     /// Physical qubits are insufficient.
-    InsufficientPhysicalQubits {
-        required: usize,
-        available: usize,
-    },
+    InsufficientPhysicalQubits { required: usize, available: usize },
 
     /// Routing iteration budget was exhausted.
-    IterationLimitExceeded {
-        limit: usize,
-    },
+    IterationLimitExceeded { limit: usize },
 
     /// Candidate budget was exhausted.
-    CandidateLimitExceeded {
-        limit: usize,
-    },
+    CandidateLimitExceeded { limit: usize },
 
     /// SWAP budget was exhausted.
-    SwapLimitExceeded {
-        limit: usize,
-    },
+    SwapLimitExceeded { limit: usize },
 
     /// Circuit operation budget was exceeded.
-    OperationLimitExceeded {
-        limit: usize,
-    },
+    OperationLimitExceeded { limit: usize },
 
     /// Memory/resource policy rejected the requested operation.
-    MemoryLimitExceeded {
-        detail: String,
-    },
+    MemoryLimitExceeded { detail: String },
 
     /// Time budget was exhausted.
     Timeout,
@@ -1380,19 +1186,13 @@ impl std::fmt::Display for ResourceError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerificationError {
     /// Input mapping is invalid.
-    InvalidInitialMapping {
-        detail: String,
-    },
+    InvalidInitialMapping { detail: String },
 
     /// Final mapping is invalid.
-    InvalidFinalMapping {
-        detail: String,
-    },
+    InvalidFinalMapping { detail: String },
 
     /// Mapping contains a physical collision.
-    MappingCollision {
-        physical: usize,
-    },
+    MappingCollision { physical: usize },
 
     /// A routed operation is not legal on the topology.
     IllegalOperation {
@@ -1415,24 +1215,16 @@ pub enum VerificationError {
     },
 
     /// Logical gate sequence was not preserved.
-    GateSequenceMismatch {
-        operation_index: usize,
-    },
+    GateSequenceMismatch { operation_index: usize },
 
     /// Logical qubit semantics changed.
-    QubitSemanticsChanged {
-        logical: String,
-    },
+    QubitSemanticsChanged { logical: String },
 
     /// Measurement mapping was changed incorrectly.
-    MeasurementMismatch {
-        operation_index: usize,
-    },
+    MeasurementMismatch { operation_index: usize },
 
     /// Classical output mapping was changed incorrectly.
-    ClassicalMappingMismatch {
-        operation_index: usize,
-    },
+    ClassicalMappingMismatch { operation_index: usize },
 
     /// The routed circuit contains an unsupported operation.
     UnsupportedOperation {
@@ -1441,14 +1233,10 @@ pub enum VerificationError {
     },
 
     /// Verification discovered an invalid routing permutation.
-    InvalidPermutation {
-        detail: String,
-    },
+    InvalidPermutation { detail: String },
 
     /// Verification discovered an internal invariant failure.
-    InvariantViolation {
-        detail: String,
-    },
+    InvariantViolation { detail: String },
 }
 
 impl std::fmt::Display for VerificationError {
@@ -1463,7 +1251,10 @@ impl std::fmt::Display for VerificationError {
             }
 
             Self::MappingCollision { physical } => {
-                write!(f, "routing verification found physical collision at {physical}")
+                write!(
+                    f,
+                    "routing verification found physical collision at {physical}"
+                )
             }
 
             Self::IllegalOperation {
@@ -1479,10 +1270,9 @@ impl std::fmt::Display for VerificationError {
                 "gate `{gate}` has illegal physical direction {from} -> {to}"
             ),
 
-            Self::IllegalMovement { movement, a, b } => write!(
-                f,
-                "routing movement `{movement}` is illegal on {a} <-> {b}"
-            ),
+            Self::IllegalMovement { movement, a, b } => {
+                write!(f, "routing movement `{movement}` is illegal on {a} <-> {b}")
+            }
 
             Self::GateSequenceMismatch { operation_index } => {
                 write!(f, "gate sequence mismatch at operation {operation_index}")
@@ -1539,22 +1329,16 @@ pub enum TransactionError {
     NotActive,
 
     /// Rollback could not restore the previous state.
-    RollbackFailed {
-        detail: String,
-    },
+    RollbackFailed { detail: String },
 
     /// Commit failed validation.
-    CommitFailed {
-        detail: String,
-    },
+    CommitFailed { detail: String },
 
     /// A speculative state was mutated after its transaction became invalid.
     InvalidState,
 
     /// The transaction exceeded its allowed speculative resource budget.
-    ResourceLimitExceeded {
-        limit: usize,
-    },
+    ResourceLimitExceeded { limit: usize },
 }
 
 impl std::fmt::Display for TransactionError {
@@ -1581,10 +1365,7 @@ impl std::fmt::Display for TransactionError {
             }
 
             Self::ResourceLimitExceeded { limit } => {
-                write!(
-                    f,
-                    "routing transaction resource limit exceeded: {limit}"
-                )
+                write!(f, "routing transaction resource limit exceeded: {limit}")
             }
         }
     }
@@ -1598,49 +1379,31 @@ impl std::fmt::Display for TransactionError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IntegrationError {
     /// Quantum IR cannot be converted into the routing input representation.
-    InvalidInputRepresentation {
-        detail: String,
-    },
+    InvalidInputRepresentation { detail: String },
 
     /// Routing output cannot be converted back into the destination IR.
-    InvalidOutputRepresentation {
-        detail: String,
-    },
+    InvalidOutputRepresentation { detail: String },
 
     /// A required integration capability is unavailable.
-    MissingCapability {
-        capability: String,
-    },
+    MissingCapability { capability: String },
 
     /// Routing and hardware target representations are incompatible.
-    HardwareTargetMismatch {
-        detail: String,
-    },
+    HardwareTargetMismatch { detail: String },
 
     /// Routing and Quantum IR representations are incompatible.
-    QuantumIrMismatch {
-        detail: String,
-    },
+    QuantumIrMismatch { detail: String },
 
     /// Routing and decomposition stages disagree about an operation.
-    DecompositionBoundaryMismatch {
-        detail: String,
-    },
+    DecompositionBoundaryMismatch { detail: String },
 
     /// Routing and scheduling disagree about timing semantics.
-    SchedulingBoundaryMismatch {
-        detail: String,
-    },
+    SchedulingBoundaryMismatch { detail: String },
 
     /// Routing and benchmarking integration cannot collect required metrics.
-    BenchmarkingBoundaryMismatch {
-        detail: String,
-    },
+    BenchmarkingBoundaryMismatch { detail: String },
 
     /// Routing and QEC integration cannot preserve required qubit roles.
-    QecBoundaryMismatch {
-        detail: String,
-    },
+    QecBoundaryMismatch { detail: String },
 }
 
 impl std::fmt::Display for IntegrationError {
@@ -1655,7 +1418,10 @@ impl std::fmt::Display for IntegrationError {
             }
 
             Self::MissingCapability { capability } => {
-                write!(f, "required integration capability is missing: {capability}")
+                write!(
+                    f,
+                    "required integration capability is missing: {capability}"
+                )
             }
 
             Self::HardwareTargetMismatch { detail } => {
@@ -1738,19 +1504,13 @@ pub enum RoutingErrorKind {
     Integration(IntegrationError),
 
     /// Generic invalid input not covered by a more specific category.
-    InvalidInput {
-        detail: String,
-    },
+    InvalidInput { detail: String },
 
     /// Unsupported routing capability.
-    Unsupported {
-        capability: String,
-    },
+    Unsupported { capability: String },
 
     /// Internal routing invariant violation.
-    InternalInvariant {
-        detail: String,
-    },
+    InternalInvariant { detail: String },
 }
 
 impl RoutingErrorKind {
@@ -1887,10 +1647,7 @@ impl RoutingError {
     }
 
     /// Creates a routing error with diagnostic context.
-    pub fn with_context(
-        kind: RoutingErrorKind,
-        context: RoutingErrorContext,
-    ) -> Self {
+    pub fn with_context(kind: RoutingErrorKind, context: RoutingErrorContext) -> Self {
         Self { kind, context }
     }
 
@@ -1915,10 +1672,7 @@ impl RoutingError {
     }
 
     /// Adds/replaces diagnostic context.
-    pub fn with_diagnostic_context(
-        mut self,
-        context: RoutingErrorContext,
-    ) -> Self {
+    pub fn with_diagnostic_context(mut self, context: RoutingErrorContext) -> Self {
         self.context = context;
         self
     }
@@ -1932,48 +1686,45 @@ impl RoutingError {
     }
 
     pub fn invalid_topology(detail: impl Into<String>) -> Self {
-        Self::new(RoutingErrorKind::Topology(
-            TopologyError::InvalidMetadata {
-                field: detail.into(),
-            },
-        ))
+        Self::new(RoutingErrorKind::Topology(TopologyError::InvalidMetadata {
+            field: detail.into(),
+        }))
     }
 
     pub fn disconnected(from: usize, to: usize) -> Self {
-        Self::new(RoutingErrorKind::Topology(
-            TopologyError::Disconnected { from, to },
-        ))
+        Self::new(RoutingErrorKind::Topology(TopologyError::Disconnected {
+            from,
+            to,
+        }))
     }
 
     pub fn missing_topology_vertex(qubit: usize) -> Self {
-        Self::new(RoutingErrorKind::Topology(
-            TopologyError::MissingVertex { qubit },
-        ))
+        Self::new(RoutingErrorKind::Topology(TopologyError::MissingVertex {
+            qubit,
+        }))
     }
 
     pub fn duplicate_topology_edge(a: usize, b: usize) -> Self {
-        Self::new(RoutingErrorKind::Topology(
-            TopologyError::DuplicateEdge { a, b },
-        ))
+        Self::new(RoutingErrorKind::Topology(TopologyError::DuplicateEdge {
+            a,
+            b,
+        }))
     }
 
     pub fn self_loop(qubit: usize) -> Self {
-        Self::new(RoutingErrorKind::Topology(
-            TopologyError::SelfLoop { qubit },
-        ))
+        Self::new(RoutingErrorKind::Topology(TopologyError::SelfLoop {
+            qubit,
+        }))
     }
 
     pub fn asymmetric_topology_edge(from: usize, to: usize) -> Self {
-        Self::new(RoutingErrorKind::Topology(
-            TopologyError::AsymmetricEdge { from, to },
-        ))
+        Self::new(RoutingErrorKind::Topology(TopologyError::AsymmetricEdge {
+            from,
+            to,
+        }))
     }
 
-    pub fn gate_not_supported(
-        gate: impl Into<String>,
-        from: usize,
-        to: usize,
-    ) -> Self {
+    pub fn gate_not_supported(gate: impl Into<String>, from: usize, to: usize) -> Self {
         Self::new(RoutingErrorKind::Topology(
             TopologyError::GateNotSupported {
                 gate: gate.into(),
@@ -1983,11 +1734,7 @@ impl RoutingError {
         ))
     }
 
-    pub fn gate_direction_unsupported(
-        gate: impl Into<String>,
-        from: usize,
-        to: usize,
-    ) -> Self {
+    pub fn gate_direction_unsupported(gate: impl Into<String>, from: usize, to: usize) -> Self {
         Self::new(RoutingErrorKind::Topology(
             TopologyError::GateDirectionUnsupported {
                 gate: gate.into(),
@@ -2007,9 +1754,7 @@ impl RoutingError {
     // Mapping constructors
     // -------------------------------------------------------------------------
 
-    pub fn logical_qubit_already_mapped(
-        logical: impl Into<String>,
-    ) -> Self {
+    pub fn logical_qubit_already_mapped(logical: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Mapping(
             MappingError::LogicalAlreadyMapped {
                 logical: logical.into(),
@@ -2023,9 +1768,7 @@ impl RoutingError {
         ))
     }
 
-    pub fn unknown_logical_qubit(
-        logical: impl Into<String>,
-    ) -> Self {
+    pub fn unknown_logical_qubit(logical: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Mapping(
             MappingError::UnknownLogicalQubit {
                 logical: logical.into(),
@@ -2039,34 +1782,24 @@ impl RoutingError {
         ))
     }
 
-    pub fn mapping_collision(
-        logical: impl Into<String>,
-        physical: usize,
-    ) -> Self {
-        Self::new(RoutingErrorKind::Mapping(
-            MappingError::Collision {
-                logical: logical.into(),
-                physical,
-            },
-        ))
+    pub fn mapping_collision(logical: impl Into<String>, physical: usize) -> Self {
+        Self::new(RoutingErrorKind::Mapping(MappingError::Collision {
+            logical: logical.into(),
+            physical,
+        }))
     }
 
     pub fn inconsistent_mapping(detail: impl Into<String>) -> Self {
-        Self::new(RoutingErrorKind::Mapping(
-            MappingError::Inconsistent {
-                detail: detail.into(),
-            },
-        ))
+        Self::new(RoutingErrorKind::Mapping(MappingError::Inconsistent {
+            detail: detail.into(),
+        }))
     }
 
     // -------------------------------------------------------------------------
     // Layout constructors
     // -------------------------------------------------------------------------
 
-    pub fn insufficient_physical_qubits(
-        required: usize,
-        available: usize,
-    ) -> Self {
+    pub fn insufficient_physical_qubits(required: usize, available: usize) -> Self {
         Self::new(RoutingErrorKind::Resource(
             ResourceError::InsufficientPhysicalQubits {
                 required,
@@ -2079,14 +1812,10 @@ impl RoutingError {
         Self::new(RoutingErrorKind::Layout(LayoutError::NoValidLayout))
     }
 
-    pub fn unsupported_layout_strategy(
-        strategy: impl Into<String>,
-    ) -> Self {
-        Self::new(RoutingErrorKind::Layout(
-            LayoutError::UnsupportedStrategy {
-                strategy: strategy.into(),
-            },
-        ))
+    pub fn unsupported_layout_strategy(strategy: impl Into<String>) -> Self {
+        Self::new(RoutingErrorKind::Layout(LayoutError::UnsupportedStrategy {
+            strategy: strategy.into(),
+        }))
     }
 
     // -------------------------------------------------------------------------
@@ -2094,10 +1823,7 @@ impl RoutingError {
     // -------------------------------------------------------------------------
 
     pub fn no_routing_path(from: usize, to: usize) -> Self {
-        Self::new(RoutingErrorKind::Path(PathError::NoPath {
-            from,
-            to,
-        }))
+        Self::new(RoutingErrorKind::Path(PathError::NoPath { from, to }))
     }
 
     pub fn invalid_path(detail: impl Into<String>) -> Self {
@@ -2111,9 +1837,7 @@ impl RoutingError {
     // -------------------------------------------------------------------------
 
     pub fn no_candidate() -> Self {
-        Self::new(RoutingErrorKind::Candidate(
-            CandidateError::NoCandidate,
-        ))
+        Self::new(RoutingErrorKind::Candidate(CandidateError::NoCandidate))
     }
 
     pub fn empty_candidate_set() -> Self {
@@ -2126,32 +1850,21 @@ impl RoutingError {
     // Algorithm constructors
     // -------------------------------------------------------------------------
 
-    pub fn unsupported_algorithm(
-        algorithm: impl Into<String>,
-    ) -> Self {
-        Self::new(RoutingErrorKind::Algorithm(
-            AlgorithmError::Unsupported {
-                algorithm: algorithm.into(),
-            },
-        ))
+    pub fn unsupported_algorithm(algorithm: impl Into<String>) -> Self {
+        Self::new(RoutingErrorKind::Algorithm(AlgorithmError::Unsupported {
+            algorithm: algorithm.into(),
+        }))
     }
 
-    pub fn algorithm_incompatible(
-        algorithm: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
-        Self::new(RoutingErrorKind::Algorithm(
-            AlgorithmError::Incompatible {
-                algorithm: algorithm.into(),
-                reason: reason.into(),
-            },
-        ))
+    pub fn algorithm_incompatible(algorithm: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self::new(RoutingErrorKind::Algorithm(AlgorithmError::Incompatible {
+            algorithm: algorithm.into(),
+            reason: reason.into(),
+        }))
     }
 
     pub fn routing_timeout() -> Self {
-        Self::new(RoutingErrorKind::Algorithm(
-            AlgorithmError::Timeout,
-        ))
+        Self::new(RoutingErrorKind::Algorithm(AlgorithmError::Timeout))
     }
 
     pub fn iteration_limit_exceeded(limit: usize) -> Self {
@@ -2178,16 +1891,11 @@ impl RoutingError {
 
     pub fn unsupported_gate(gate: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Operation(
-            OperationError::UnsupportedGate {
-                gate: gate.into(),
-            },
+            OperationError::UnsupportedGate { gate: gate.into() },
         ))
     }
 
-    pub fn unsupported_arity(
-        gate: impl Into<String>,
-        arity: usize,
-    ) -> Self {
+    pub fn unsupported_arity(gate: impl Into<String>, arity: usize) -> Self {
         Self::new(RoutingErrorKind::Operation(
             OperationError::UnsupportedArity {
                 gate: gate.into(),
@@ -2196,10 +1904,7 @@ impl RoutingError {
         ))
     }
 
-    pub fn requires_decomposition(
-        gate: impl Into<String>,
-        arity: usize,
-    ) -> Self {
+    pub fn requires_decomposition(gate: impl Into<String>, arity: usize) -> Self {
         Self::new(RoutingErrorKind::Operation(
             OperationError::RequiresDecomposition {
                 gate: gate.into(),
@@ -2221,24 +1926,19 @@ impl RoutingError {
     // -------------------------------------------------------------------------
 
     pub fn non_adjacent_movement(a: usize, b: usize) -> Self {
-        Self::new(RoutingErrorKind::Movement(
-            MovementError::NonAdjacent { a, b },
-        ))
+        Self::new(RoutingErrorKind::Movement(MovementError::NonAdjacent {
+            a,
+            b,
+        }))
     }
 
-    pub fn unsupported_movement(
-        movement: impl Into<String>,
-    ) -> Self {
-        Self::new(RoutingErrorKind::Movement(
-            MovementError::Unsupported {
-                movement: movement.into(),
-            },
-        ))
+    pub fn unsupported_movement(movement: impl Into<String>) -> Self {
+        Self::new(RoutingErrorKind::Movement(MovementError::Unsupported {
+            movement: movement.into(),
+        }))
     }
 
-    pub fn missing_movement_decomposition(
-        movement: impl Into<String>,
-    ) -> Self {
+    pub fn missing_movement_decomposition(movement: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Movement(
             MovementError::MissingDecomposition {
                 movement: movement.into(),
@@ -2250,10 +1950,7 @@ impl RoutingError {
     // Configuration constructors
     // -------------------------------------------------------------------------
 
-    pub fn invalid_configuration(
-        field: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_configuration(field: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Configuration(
             ConfigurationError::InvalidValue {
                 field: field.into(),
@@ -2262,10 +1959,7 @@ impl RoutingError {
         ))
     }
 
-    pub fn incompatible_configuration(
-        first: impl Into<String>,
-        second: impl Into<String>,
-    ) -> Self {
+    pub fn incompatible_configuration(first: impl Into<String>, second: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Configuration(
             ConfigurationError::IncompatibleOptions {
                 first: first.into(),
@@ -2300,9 +1994,7 @@ impl RoutingError {
 
     pub fn measurement_mismatch(operation_index: usize) -> Self {
         Self::new(RoutingErrorKind::Verification(
-            VerificationError::MeasurementMismatch {
-                operation_index,
-            },
+            VerificationError::MeasurementMismatch { operation_index },
         ))
     }
 
@@ -2310,9 +2002,7 @@ impl RoutingError {
     // Transaction constructors
     // -------------------------------------------------------------------------
 
-    pub fn transaction_rollback_failed(
-        detail: impl Into<String>,
-    ) -> Self {
+    pub fn transaction_rollback_failed(detail: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Transaction(
             TransactionError::RollbackFailed {
                 detail: detail.into(),
@@ -2320,9 +2010,7 @@ impl RoutingError {
         ))
     }
 
-    pub fn transaction_commit_failed(
-        detail: impl Into<String>,
-    ) -> Self {
+    pub fn transaction_commit_failed(detail: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Transaction(
             TransactionError::CommitFailed {
                 detail: detail.into(),
@@ -2342,9 +2030,7 @@ impl RoutingError {
         ))
     }
 
-    pub fn hardware_target_mismatch(
-        detail: impl Into<String>,
-    ) -> Self {
+    pub fn hardware_target_mismatch(detail: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Integration(
             IntegrationError::HardwareTargetMismatch {
                 detail: detail.into(),
@@ -2352,9 +2038,7 @@ impl RoutingError {
         ))
     }
 
-    pub fn decomposition_boundary_mismatch(
-        detail: impl Into<String>,
-    ) -> Self {
+    pub fn decomposition_boundary_mismatch(detail: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Integration(
             IntegrationError::DecompositionBoundaryMismatch {
                 detail: detail.into(),
@@ -2372,9 +2056,7 @@ impl RoutingError {
         })
     }
 
-    pub fn unsupported_capability(
-        capability: impl Into<String>,
-    ) -> Self {
+    pub fn unsupported_capability(capability: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Unsupported {
             capability: capability.into(),
         })
@@ -2558,15 +2240,9 @@ mod tests {
     fn invariant_error_is_internal() {
         let error = RoutingError::internal_invariant("mapping bijection violated");
 
-        assert_eq!(
-            error.severity(),
-            RoutingErrorSeverity::Internal
-        );
+        assert_eq!(error.severity(), RoutingErrorSeverity::Internal);
         assert!(error.is_internal());
-        assert_eq!(
-            error.code(),
-            "routing.internal_invariant"
-        );
+        assert_eq!(error.code(), "routing.internal_invariant");
     }
 
     #[test]
@@ -2602,15 +2278,12 @@ mod tests {
 
     #[test]
     fn conversion_from_specific_error_works() {
-        let error: RoutingError =
-            TopologyError::SelfLoop { qubit: 3 }.into();
+        let error: RoutingError = TopologyError::SelfLoop { qubit: 3 }.into();
 
         assert_eq!(error.code(), "routing.topology");
 
         match error.kind {
-            RoutingErrorKind::Topology(TopologyError::SelfLoop {
-                qubit,
-            }) => assert_eq!(qubit, 3),
+            RoutingErrorKind::Topology(TopologyError::SelfLoop { qubit }) => assert_eq!(qubit, 3),
 
             _ => panic!("unexpected routing error kind"),
         }
@@ -2621,12 +2294,10 @@ mod tests {
         let error = RoutingError::insufficient_physical_qubits(20, 12);
 
         match error.kind {
-            RoutingErrorKind::Resource(
-                ResourceError::InsufficientPhysicalQubits {
-                    required,
-                    available,
-                },
-            ) => {
+            RoutingErrorKind::Resource(ResourceError::InsufficientPhysicalQubits {
+                required,
+                available,
+            }) => {
                 assert_eq!(required, 20);
                 assert_eq!(available, 12);
             }
@@ -2640,12 +2311,7 @@ mod tests {
         let error = RoutingError::unsupported_arity("ccx", 3);
 
         match error.kind {
-            RoutingErrorKind::Operation(
-                OperationError::UnsupportedArity {
-                    gate,
-                    arity,
-                },
-            ) => {
+            RoutingErrorKind::Operation(OperationError::UnsupportedArity { gate, arity }) => {
                 assert_eq!(gate, "ccx");
                 assert_eq!(arity, 3);
             }
@@ -2667,21 +2333,13 @@ mod tests {
 
     #[test]
     fn transaction_errors_are_distinct() {
-        let rollback =
-            RoutingError::transaction_rollback_failed("state mismatch");
+        let rollback = RoutingError::transaction_rollback_failed("state mismatch");
 
-        let commit =
-            RoutingError::transaction_commit_failed("verification failed");
+        let commit = RoutingError::transaction_commit_failed("verification failed");
 
-        assert_eq!(
-            rollback.code(),
-            "routing.transaction"
-        );
+        assert_eq!(rollback.code(), "routing.transaction");
 
-        assert_eq!(
-            commit.code(),
-            "routing.transaction"
-        );
+        assert_eq!(commit.code(), "routing.transaction");
 
         assert_ne!(rollback, commit);
     }

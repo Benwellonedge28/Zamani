@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -171,10 +170,7 @@ impl AtomicOperationSpec {
         if kind.is_load() {
             if let Some(order) = success_order {
                 if !is_valid_load_order(order) {
-                    return Err(AtomicOperationSpecError::InvalidOrder {
-                        kind,
-                        order,
-                    });
+                    return Err(AtomicOperationSpecError::InvalidOrder { kind, order });
                 }
             }
         }
@@ -182,10 +178,7 @@ impl AtomicOperationSpec {
         if kind.is_store() {
             if let Some(order) = success_order {
                 if !is_valid_store_order(order) {
-                    return Err(AtomicOperationSpecError::InvalidOrder {
-                        kind,
-                        order,
-                    });
+                    return Err(AtomicOperationSpecError::InvalidOrder { kind, order });
                 }
             }
         }
@@ -194,25 +187,19 @@ impl AtomicOperationSpec {
             match (success_order, failure_order) {
                 (Some(success), Some(failure)) => {
                     if !is_valid_compare_exchange_failure_order(success, failure) {
-                        return Err(
-                            AtomicOperationSpecError::InvalidCompareExchangeOrders {
-                                success,
-                                failure,
-                            },
-                        );
+                        return Err(AtomicOperationSpecError::InvalidCompareExchangeOrders {
+                            success,
+                            failure,
+                        });
                     }
                 }
                 (None, Some(_)) => {
-                    return Err(
-                        AtomicOperationSpecError::FailureOrderWithoutSuccessOrder,
-                    );
+                    return Err(AtomicOperationSpecError::FailureOrderWithoutSuccessOrder);
                 }
                 _ => {}
             }
         } else if failure_order.is_some() {
-            return Err(
-                AtomicOperationSpecError::FailureOrderNotApplicable { kind },
-            );
+            return Err(AtomicOperationSpecError::FailureOrderNotApplicable { kind });
         }
 
         Ok(Self {
@@ -232,9 +219,7 @@ impl AtomicOperationSpec {
         order: Option<MemoryOrder>,
     ) -> Result<Self, AtomicOperationSpecError> {
         if kind.is_compare_exchange() {
-            return Err(
-                AtomicOperationSpecError::CompareExchangeRequiresOrderPair,
-            );
+            return Err(AtomicOperationSpecError::CompareExchangeRequiresOrderPair);
         }
 
         Self::new(kind, order, None)
@@ -290,9 +275,7 @@ pub enum AtomicOperationSpecError {
     },
     /// A failure order was provided for an operation other than
     /// compare-exchange.
-    FailureOrderNotApplicable {
-        kind: AtomicOperationKind,
-    },
+    FailureOrderNotApplicable { kind: AtomicOperationKind },
     /// A failure order cannot be validated without a success order.
     FailureOrderWithoutSuccessOrder,
     /// Compare-exchange requires the two-order constructor.
@@ -319,16 +302,12 @@ impl fmt::Display for AtomicOperationSpecError {
                 )
             }
             Self::FailureOrderWithoutSuccessOrder => {
-                f.write_str(
-                    "compare-exchange failure order requires a success order",
-                )
+                f.write_str("compare-exchange failure order requires a success order")
             }
-            Self::CompareExchangeRequiresOrderPair => {
-                f.write_str(
-                    "compare-exchange requires the constructor with success \
+            Self::CompareExchangeRequiresOrderPair => f.write_str(
+                "compare-exchange requires the constructor with success \
                      and failure orders",
-                )
-            }
+            ),
         }
     }
 }
@@ -342,9 +321,7 @@ impl Error for AtomicOperationSpecError {}
 const fn is_valid_load_order(order: MemoryOrder) -> bool {
     matches!(
         order,
-        MemoryOrder::Relaxed
-            | MemoryOrder::Acquire
-            | MemoryOrder::SequentiallyConsistent
+        MemoryOrder::Relaxed | MemoryOrder::Acquire | MemoryOrder::SequentiallyConsistent
     )
 }
 
@@ -355,9 +332,7 @@ const fn is_valid_load_order(order: MemoryOrder) -> bool {
 const fn is_valid_store_order(order: MemoryOrder) -> bool {
     matches!(
         order,
-        MemoryOrder::Relaxed
-            | MemoryOrder::Release
-            | MemoryOrder::SequentiallyConsistent
+        MemoryOrder::Relaxed | MemoryOrder::Release | MemoryOrder::SequentiallyConsistent
     )
 }
 
@@ -379,9 +354,7 @@ const fn is_valid_compare_exchange_failure_order(
         }
         MemoryOrder::SequentiallyConsistent => matches!(
             failure,
-            MemoryOrder::Relaxed
-                | MemoryOrder::Acquire
-                | MemoryOrder::SequentiallyConsistent
+            MemoryOrder::Relaxed | MemoryOrder::Acquire | MemoryOrder::SequentiallyConsistent
         ),
     }
 }
@@ -392,11 +365,9 @@ mod tests {
 
     #[test]
     fn accepts_relaxed_load() {
-        let spec = AtomicOperationSpec::with_order(
-            AtomicOperationKind::Load,
-            Some(MemoryOrder::Relaxed),
-        )
-        .expect("relaxed load is valid");
+        let spec =
+            AtomicOperationSpec::with_order(AtomicOperationKind::Load, Some(MemoryOrder::Relaxed))
+                .expect("relaxed load is valid");
 
         assert_eq!(spec.kind(), AtomicOperationKind::Load);
         assert_eq!(spec.success_order(), Some(MemoryOrder::Relaxed));
@@ -406,10 +377,7 @@ mod tests {
     #[test]
     fn rejects_release_load() {
         assert_eq!(
-            AtomicOperationSpec::with_order(
-                AtomicOperationKind::Load,
-                Some(MemoryOrder::Release),
-            ),
+            AtomicOperationSpec::with_order(AtomicOperationKind::Load, Some(MemoryOrder::Release),),
             Err(AtomicOperationSpecError::InvalidOrder {
                 kind: AtomicOperationKind::Load,
                 order: MemoryOrder::Release,
@@ -420,10 +388,7 @@ mod tests {
     #[test]
     fn rejects_acquire_store() {
         assert_eq!(
-            AtomicOperationSpec::with_order(
-                AtomicOperationKind::Store,
-                Some(MemoryOrder::Acquire),
-            ),
+            AtomicOperationSpec::with_order(AtomicOperationKind::Store, Some(MemoryOrder::Acquire),),
             Err(AtomicOperationSpecError::InvalidOrder {
                 kind: AtomicOperationKind::Store,
                 order: MemoryOrder::Acquire,
@@ -449,10 +414,7 @@ mod tests {
         )
         .expect("valid compare-exchange ordering");
 
-        assert_eq!(
-            spec.success_order(),
-            Some(MemoryOrder::AcquireRelease)
-        );
+        assert_eq!(spec.success_order(), Some(MemoryOrder::AcquireRelease));
         assert_eq!(spec.failure_order(), Some(MemoryOrder::Acquire));
     }
 
@@ -479,9 +441,7 @@ mod tests {
                 None,
                 Some(MemoryOrder::Relaxed),
             ),
-            Err(
-                AtomicOperationSpecError::FailureOrderWithoutSuccessOrder
-            )
+            Err(AtomicOperationSpecError::FailureOrderWithoutSuccessOrder)
         );
     }
 
@@ -501,11 +461,8 @@ mod tests {
 
     #[test]
     fn omitted_order_remains_unspecified() {
-        let spec = AtomicOperationSpec::with_order(
-            AtomicOperationKind::Exchange,
-            None,
-        )
-        .expect("an unspecified order is represented explicitly");
+        let spec = AtomicOperationSpec::with_order(AtomicOperationKind::Exchange, None)
+            .expect("an unspecified order is represented explicitly");
 
         assert_eq!(spec.success_order(), None);
         assert!(!spec.has_explicit_order());
@@ -513,12 +470,8 @@ mod tests {
 
     #[test]
     fn compare_exchange_without_orders_needs_no_implicit_guess() {
-        let spec = AtomicOperationSpec::new(
-            AtomicOperationKind::CompareExchange,
-            None,
-            None,
-        )
-        .expect("unspecified orders are preserved");
+        let spec = AtomicOperationSpec::new(AtomicOperationKind::CompareExchange, None, None)
+            .expect("unspecified orders are preserved");
 
         assert_eq!(spec.success_order(), None);
         assert_eq!(spec.failure_order(), None);
@@ -538,12 +491,9 @@ mod tests {
     fn reuses_existing_local_atomic_primitives() {
         let flag = SyncAtomicBool::new(false);
 
-        flag.store(true, MemoryOrder::Release)
-            .expect("valid store");
+        flag.store(true, MemoryOrder::Release).expect("valid store");
 
-        assert!(flag
-            .load(MemoryOrder::Acquire)
-            .expect("valid load"));
+        assert!(flag.load(MemoryOrder::Acquire).expect("valid load"));
 
         let counter = SyncAtomicUsize::new(4);
         assert_eq!(
@@ -551,9 +501,6 @@ mod tests {
             Some(4),
             "checked_fetch_add returns the prior value when successful"
         );
-        assert_eq!(
-            counter.load(MemoryOrder::SequentiallyConsistent),
-            Ok(7)
-        );
+        assert_eq!(counter.load(MemoryOrder::SequentiallyConsistent), Ok(7));
     }
 }

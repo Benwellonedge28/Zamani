@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -319,11 +318,7 @@ use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::ai::security::identity::{
-    AiExecutionRef,
-    AiIdentityRef,
-    AiPrincipalRef,
-};
+use crate::ai::security::identity::{AiExecutionRef, AiIdentityRef, AiPrincipalRef};
 
 use crate::frontend::semantic::model::ids::ProvenanceId;
 
@@ -357,16 +352,7 @@ pub const AI_AUDIT_SCHEMA_VERSION: u16 = 1;
 ///
 /// Persistent global uniqueness is the responsibility of the configured
 /// event identity provider.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub struct AiAuditEventId(String);
 
 impl AiAuditEventId {
@@ -407,18 +393,7 @@ impl fmt::Display for AiAuditEventId {
 /// This module does not read the system clock.
 ///
 /// Nanoseconds must be within the conventional subsecond interval.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AiAuditTimestamp {
     unix_seconds: i64,
     nanoseconds: u32,
@@ -426,10 +401,7 @@ pub struct AiAuditTimestamp {
 
 impl AiAuditTimestamp {
     /// Construct a timestamp.
-    pub fn new(
-        unix_seconds: i64,
-        nanoseconds: u32,
-    ) -> AiAuditResult<Self> {
+    pub fn new(unix_seconds: i64, nanoseconds: u32) -> AiAuditResult<Self> {
         if nanoseconds >= 1_000_000_000 {
             return Err(AiAuditError::InvalidTimestamp);
         }
@@ -461,18 +433,7 @@ impl AiAuditTimestamp {
 ///
 /// Event names and operation identifiers remain open-world so that
 /// future AI computational domains do not require changes to this type.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiAuditCategory {
     /// AI model access, creation, modification, or removal.
@@ -530,16 +491,7 @@ pub enum AiAuditCategory {
 /// This is an immutable description of a decision made elsewhere.
 ///
 /// Creating this value does not perform policy evaluation or grant access.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiAuditDecision {
     /// An authoritative policy explicitly permitted the request.
@@ -567,16 +519,7 @@ pub enum AiAuditDecision {
 /// This is distinct from the authorization decision.
 ///
 /// A permitted operation can still fail during execution.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiAuditOutcome {
     /// The operation completed successfully.
@@ -608,13 +551,7 @@ pub enum AiAuditOutcome {
 ///
 /// This structure carries an external reference rather than defining
 /// a second AST or source-map representation.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AiAuditSourceRef {
     source: String,
     line: Option<u64>,
@@ -673,16 +610,7 @@ impl AiAuditSourceRef {
 ///
 /// Metadata keys are open-ended but must not identify obvious
 /// credential or secret-bearing fields.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub struct AiAuditFieldName(String);
 
 impl AiAuditFieldName {
@@ -715,13 +643,7 @@ impl AiAuditFieldName {
 /// unrestricted secret material, or raw private payloads.
 ///
 /// The audit producer remains responsible for data classification.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AiAuditFieldValue(String);
 
 impl AiAuditFieldValue {
@@ -757,13 +679,7 @@ impl AiAuditFieldValue {
 ///
 /// Provenance references point to the canonical semantic provenance
 /// system. They do not create another provenance graph.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AiAuditEvent {
     schema_version: u16,
 
@@ -840,10 +756,7 @@ impl AiAuditEvent {
 
     /// Attach an AI resource reference.
     #[must_use]
-    pub fn with_resource(
-        mut self,
-        resource: AiIdentityRef,
-    ) -> Self {
+    pub fn with_resource(mut self, resource: AiIdentityRef) -> Self {
         self.resource = Some(resource);
         self
     }
@@ -853,20 +766,14 @@ impl AiAuditEvent {
     /// This reference does not prove that the execution has been
     /// authenticated. Authentication remains a runtime responsibility.
     #[must_use]
-    pub fn with_execution(
-        mut self,
-        execution: AiExecutionRef,
-    ) -> Self {
+    pub fn with_execution(mut self, execution: AiExecutionRef) -> Self {
         self.execution = Some(execution);
         self
     }
 
     /// Attach a source reference.
     #[must_use]
-    pub fn with_source(
-        mut self,
-        source: AiAuditSourceRef,
-    ) -> Self {
+    pub fn with_source(mut self, source: AiAuditSourceRef) -> Self {
         self.source = Some(source);
         self
     }
@@ -875,10 +782,7 @@ impl AiAuditEvent {
     ///
     /// Correlation identifiers must be supplied by the caller.
     /// This module does not generate globally unique identifiers.
-    pub fn with_correlation_id(
-        mut self,
-        value: impl Into<String>,
-    ) -> AiAuditResult<Self> {
+    pub fn with_correlation_id(mut self, value: impl Into<String>) -> AiAuditResult<Self> {
         let value = value.into();
 
         validate_nonempty_text("correlation identifier", &value)?;
@@ -895,10 +799,7 @@ impl AiAuditEvent {
     ///
     /// This method does not create or persist a provenance record.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        provenance: ProvenanceId,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: ProvenanceId) -> Self {
         if !self.provenance.contains(&provenance) {
             self.provenance.push(provenance);
         }
@@ -985,9 +886,7 @@ impl AiAuditEvent {
     }
 
     /// Return the event metadata.
-    pub fn metadata(
-        &self,
-    ) -> &BTreeMap<AiAuditFieldName, AiAuditFieldValue> {
+    pub fn metadata(&self) -> &BTreeMap<AiAuditFieldName, AiAuditFieldValue> {
         &self.metadata
     }
 }
@@ -1005,13 +904,7 @@ impl AiAuditEvent {
 ///
 /// Cryptographic attestation and tamper-evident verification remain
 /// responsibilities of the configured storage and integrity providers.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AiAuditReceipt {
     event_id: AiAuditEventId,
     storage_reference: String,
@@ -1030,10 +923,7 @@ impl AiAuditReceipt {
     ) -> AiAuditResult<Self> {
         let storage_reference = storage_reference.into();
 
-        validate_nonempty_text(
-            "audit storage reference",
-            &storage_reference,
-        )?;
+        validate_nonempty_text("audit storage reference", &storage_reference)?;
 
         Ok(Self {
             event_id,
@@ -1059,15 +949,7 @@ impl AiAuditReceipt {
 }
 
 /// Declared durability level of an audit append acknowledgement.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiAuditDurability {
     /// The provider accepted the event but has not established
@@ -1123,10 +1005,7 @@ pub trait AiAuditSink: Send + Sync {
     ///
     /// A provider must not manufacture successful acknowledgements
     /// after an uncertain persistence outcome.
-    fn append(
-        &self,
-        event: &AiAuditEvent,
-    ) -> AiAuditResult<AiAuditReceipt>;
+    fn append(&self, event: &AiAuditEvent) -> AiAuditResult<AiAuditReceipt>;
 }
 
 // ============================================================================
@@ -1156,12 +1035,8 @@ impl AiAuditService {
     /// concurrency, durability, and integrity contracts.
     ///
     /// No default allow-all or discard-only sink is created.
-    pub fn new(
-        sink: Arc<dyn AiAuditSink>,
-    ) -> Self {
-        Self {
-            sink,
-        }
+    pub fn new(sink: Arc<dyn AiAuditSink>) -> Self {
+        Self { sink }
     }
 
     /// Record one AI security audit event.
@@ -1173,10 +1048,7 @@ impl AiAuditService {
     ///
     /// A successful Accepted receipt must not be interpreted
     /// as durable persistence.
-    pub fn record(
-        &self,
-        event: &AiAuditEvent,
-    ) -> AiAuditResult<AiAuditReceipt> {
+    pub fn record(&self, event: &AiAuditEvent) -> AiAuditResult<AiAuditReceipt> {
         let receipt = self.sink.append(event)?;
 
         if receipt.event_id() != event.event_id() {
@@ -1194,34 +1066,22 @@ impl AiAuditService {
     ///
     /// The caller must still handle the possibility that an external
     /// operation and its audit append cannot be made transactional.
-    pub fn record_durable(
-        &self,
-        event: &AiAuditEvent,
-    ) -> AiAuditResult<AiAuditReceipt> {
+    pub fn record_durable(&self, event: &AiAuditEvent) -> AiAuditResult<AiAuditReceipt> {
         let receipt = self.record(event)?;
 
         match receipt.durability() {
-            AiAuditDurability::Durable
-            | AiAuditDurability::Replicated => Ok(receipt),
+            AiAuditDurability::Durable | AiAuditDurability::Replicated => Ok(receipt),
 
-            AiAuditDurability::Accepted => {
-                Err(AiAuditError::DurabilityNotSatisfied)
-            }
+            AiAuditDurability::Accepted => Err(AiAuditError::DurabilityNotSatisfied),
         }
     }
 }
 
 impl fmt::Debug for AiAuditService {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("AiAuditService")
-            .field(
-                "sink",
-                &"[CONFIGURED AI AUDIT STORAGE PROVIDER]",
-            )
+            .field("sink", &"[CONFIGURED AI AUDIT STORAGE PROVIDER]")
             .finish()
     }
 }
@@ -1231,18 +1091,11 @@ impl fmt::Debug for AiAuditService {
 // ============================================================================
 
 /// AI security audit failures.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum AiAuditError {
     /// A required text field is empty.
-    EmptyField {
-        field: &'static str,
-    },
+    EmptyField { field: &'static str },
 
     /// An invalid timestamp was supplied.
     InvalidTimestamp,
@@ -1272,88 +1125,53 @@ pub enum AiAuditError {
     DurabilityNotSatisfied,
 
     /// Audit storage failed.
-    StorageFailure {
-        message: String,
-    },
+    StorageFailure { message: String },
 
     /// Audit storage reported an uncertain outcome.
-    UncertainPersistence {
-        message: String,
-    },
+    UncertainPersistence { message: String },
 }
 
 impl fmt::Display for AiAuditError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyField { field } => {
-                write!(
-                    formatter,
-                    "AI audit {field} must not be empty"
-                )
+                write!(formatter, "AI audit {field} must not be empty")
             }
 
             Self::InvalidTimestamp => {
-                formatter.write_str(
-                    "AI audit timestamp has an invalid nanosecond component",
-                )
+                formatter.write_str("AI audit timestamp has an invalid nanosecond component")
             }
 
             Self::IncompleteSourceLocation => {
-                formatter.write_str(
-                    "AI audit source line and column must be supplied together",
-                )
+                formatter.write_str("AI audit source line and column must be supplied together")
             }
 
             Self::InvalidSourceLocation => {
-                formatter.write_str(
-                    "AI audit source line and column must be non-zero",
-                )
+                formatter.write_str("AI audit source line and column must be non-zero")
             }
 
-            Self::InvalidAction => {
-                formatter.write_str(
-                    "AI audit action contains whitespace",
-                )
-            }
+            Self::InvalidAction => formatter.write_str("AI audit action contains whitespace"),
 
             Self::InvalidMetadataField => {
-                formatter.write_str(
-                    "AI audit metadata field name is invalid",
-                )
+                formatter.write_str("AI audit metadata field name is invalid")
             }
 
             Self::SensitiveMetadataField => {
-                formatter.write_str(
-                    "AI audit metadata field may contain secret material",
-                )
+                formatter.write_str("AI audit metadata field may contain secret material")
             }
 
-            Self::InvalidMetadataValue => {
-                formatter.write_str(
-                    "AI audit metadata value contains prohibited control characters",
-                )
-            }
+            Self::InvalidMetadataValue => formatter
+                .write_str("AI audit metadata value contains prohibited control characters"),
 
             Self::ReceiptMismatch => {
-                formatter.write_str(
-                    "AI audit storage receipt does not match the submitted event",
-                )
+                formatter.write_str("AI audit storage receipt does not match the submitted event")
             }
 
-            Self::DurabilityNotSatisfied => {
-                formatter.write_str(
-                    "AI audit provider did not establish required durable persistence",
-                )
-            }
+            Self::DurabilityNotSatisfied => formatter
+                .write_str("AI audit provider did not establish required durable persistence"),
 
             Self::StorageFailure { message } => {
-                write!(
-                    formatter,
-                    "AI audit storage failure: {message}"
-                )
+                write!(formatter, "AI audit storage failure: {message}")
             }
 
             Self::UncertainPersistence { message } => {
@@ -1375,10 +1193,7 @@ impl Error for AiAuditError {}
 /// Validate non-empty descriptive text.
 ///
 /// No arbitrary maximum length is imposed.
-fn validate_nonempty_text(
-    field: &'static str,
-    value: &str,
-) -> AiAuditResult<()> {
+fn validate_nonempty_text(field: &'static str, value: &str) -> AiAuditResult<()> {
     if value.trim().is_empty() {
         return Err(AiAuditError::EmptyField { field });
     }
@@ -1396,14 +1211,10 @@ fn validate_nonempty_text(
 ///
 /// Producers must still classify and redact sensitive values before
 /// constructing an audit event.
-fn contains_sensitive_field_name(
-    value: &str,
-) -> bool {
+fn contains_sensitive_field_name(value: &str) -> bool {
     let normalized: String = value
         .chars()
-        .filter(|character| {
-            character.is_ascii_alphanumeric()
-        })
+        .filter(|character| character.is_ascii_alphanumeric())
         .flat_map(char::to_lowercase)
         .collect();
 
@@ -1439,41 +1250,25 @@ mod tests {
     use std::sync::Mutex;
 
     use crate::ai::ids::{
-        AiAgentId,
-        AiArtifactId,
-        AiDatasetId,
-        AiModelId,
-        AiPipelineId,
-        AiTrainingRunId,
+        AiAgentId, AiArtifactId, AiDatasetId, AiModelId, AiPipelineId, AiTrainingRunId,
     };
 
-    use crate::ai::security::identity::{
-        AiEntityRef,
-        IdentityAuthority,
-    };
+    use crate::ai::security::identity::{AiEntityRef, IdentityAuthority};
 
     // ------------------------------------------------------------------------
     // Test identity helpers
     // ------------------------------------------------------------------------
 
     fn principal() -> AiPrincipalRef {
-        let authority = IdentityAuthority::new(
-            "zamani::test",
-        )
-        .expect("valid authority");
+        let authority = IdentityAuthority::new("zamani::test").expect("valid authority");
 
-        AiPrincipalRef::agent(
-            authority,
-            AiAgentId::new(1).expect("valid agent ID"),
-        )
+        AiPrincipalRef::agent(authority, AiAgentId::new(1).expect("valid agent ID"))
     }
 
     fn event() -> AiAuditEvent {
         AiAuditEvent::new(
-            AiAuditEventId::new("audit-event-1")
-                .expect("valid event ID"),
-            AiAuditTimestamp::new(1_800_000_000, 0)
-                .expect("valid timestamp"),
+            AiAuditEventId::new("audit-event-1").expect("valid event ID"),
+            AiAuditTimestamp::new(1_800_000_000, 0).expect("valid timestamp"),
             AiAuditCategory::Inference,
             "ai.model.infer",
             principal(),
@@ -1484,32 +1279,17 @@ mod tests {
     }
 
     fn authority() -> IdentityAuthority {
-        IdentityAuthority::new(
-            "zamani::test",
-        )
-        .expect("valid authority")
+        IdentityAuthority::new("zamani::test").expect("valid authority")
     }
 
     fn identity_references_are_typed() {
         let _ = (
-            AiEntityRef::Model(
-                AiModelId::new(1).expect("model"),
-            ),
-            AiEntityRef::Dataset(
-                AiDatasetId::new(1).expect("dataset"),
-            ),
-            AiEntityRef::Agent(
-                AiAgentId::new(1).expect("agent"),
-            ),
-            AiEntityRef::TrainingRun(
-                AiTrainingRunId::new(1).expect("training"),
-            ),
-            AiEntityRef::Pipeline(
-                AiPipelineId::new(1).expect("pipeline"),
-            ),
-            AiEntityRef::Artifact(
-                AiArtifactId::new(1).expect("artifact"),
-            ),
+            AiEntityRef::Model(AiModelId::new(1).expect("model")),
+            AiEntityRef::Dataset(AiDatasetId::new(1).expect("dataset")),
+            AiEntityRef::Agent(AiAgentId::new(1).expect("agent")),
+            AiEntityRef::TrainingRun(AiTrainingRunId::new(1).expect("training")),
+            AiEntityRef::Pipeline(AiPipelineId::new(1).expect("pipeline")),
+            AiEntityRef::Artifact(AiArtifactId::new(1).expect("artifact")),
         );
     }
 
@@ -1525,16 +1305,11 @@ mod tests {
     }
 
     impl AiAuditSink for MemoryTestSink {
-        fn append(
-            &self,
-            event: &AiAuditEvent,
-        ) -> AiAuditResult<AiAuditReceipt> {
+        fn append(&self, event: &AiAuditEvent) -> AiAuditResult<AiAuditReceipt> {
             if self.fail {
-                return Err(
-                    AiAuditError::StorageFailure {
-                        message: "test storage failure".to_owned(),
-                    },
-                );
+                return Err(AiAuditError::StorageFailure {
+                    message: "test storage failure".to_owned(),
+                });
             }
 
             self.events
@@ -1560,75 +1335,51 @@ mod tests {
     fn constructs_structured_audit_event() {
         let record = event();
 
-        assert_eq!(
-            record.category(),
-            AiAuditCategory::Inference
-        );
+        assert_eq!(record.category(), AiAuditCategory::Inference);
 
-        assert_eq!(
-            record.action(),
-            "ai.model.infer"
-        );
+        assert_eq!(record.action(), "ai.model.infer");
 
-        assert_eq!(
-            record.decision(),
-            AiAuditDecision::Permit
-        );
+        assert_eq!(record.decision(), AiAuditDecision::Permit);
 
-        assert_eq!(
-            record.outcome(),
-            AiAuditOutcome::Succeeded
-        );
+        assert_eq!(record.outcome(), AiAuditOutcome::Succeeded);
     }
 
     #[test]
     fn rejects_empty_event_identifier() {
-        assert!(
-            AiAuditEventId::new("").is_err()
-        );
+        assert!(AiAuditEventId::new("").is_err());
     }
 
     #[test]
     fn rejects_empty_action() {
-        assert!(
-            AiAuditEvent::new(
-                AiAuditEventId::new("event-1").unwrap(),
-                AiAuditTimestamp::new(1, 0).unwrap(),
-                AiAuditCategory::Model,
-                "",
-                principal(),
-                AiAuditDecision::NotEvaluated,
-                AiAuditOutcome::Unknown,
-            )
-            .is_err()
-        );
+        assert!(AiAuditEvent::new(
+            AiAuditEventId::new("event-1").unwrap(),
+            AiAuditTimestamp::new(1, 0).unwrap(),
+            AiAuditCategory::Model,
+            "",
+            principal(),
+            AiAuditDecision::NotEvaluated,
+            AiAuditOutcome::Unknown,
+        )
+        .is_err());
     }
 
     #[test]
     fn rejects_action_whitespace() {
-        assert!(
-            AiAuditEvent::new(
-                AiAuditEventId::new("event-1").unwrap(),
-                AiAuditTimestamp::new(1, 0).unwrap(),
-                AiAuditCategory::Model,
-                "ai.model infer",
-                principal(),
-                AiAuditDecision::NotEvaluated,
-                AiAuditOutcome::Unknown,
-            )
-            .is_err()
-        );
+        assert!(AiAuditEvent::new(
+            AiAuditEventId::new("event-1").unwrap(),
+            AiAuditTimestamp::new(1, 0).unwrap(),
+            AiAuditCategory::Model,
+            "ai.model infer",
+            principal(),
+            AiAuditDecision::NotEvaluated,
+            AiAuditOutcome::Unknown,
+        )
+        .is_err());
     }
 
     #[test]
     fn rejects_invalid_timestamp() {
-        assert!(
-            AiAuditTimestamp::new(
-                1,
-                1_000_000_000,
-            )
-            .is_err()
-        );
+        assert!(AiAuditTimestamp::new(1, 1_000_000_000,).is_err());
     }
 
     #[test]
@@ -1644,55 +1395,28 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            record.decision(),
-            AiAuditDecision::Deny
-        );
+        assert_eq!(record.decision(), AiAuditDecision::Deny);
 
-        assert_eq!(
-            record.outcome(),
-            AiAuditOutcome::Rejected
-        );
+        assert_eq!(record.outcome(), AiAuditOutcome::Rejected);
     }
 
     #[test]
     fn identity_and_resource_are_distinct() {
-        let record = event().with_resource(
-            crate::ai::security::identity::AiIdentityRef::new(
-                authority(),
-                AiEntityRef::Model(
-                    AiModelId::new(9).unwrap(),
-                ),
-            ),
-        );
+        let record = event().with_resource(crate::ai::security::identity::AiIdentityRef::new(
+            authority(),
+            AiEntityRef::Model(AiModelId::new(9).unwrap()),
+        ));
 
         assert!(record.resource().is_some());
 
-        assert_eq!(
-            record.resource().unwrap().local_id(),
-            9
-        );
+        assert_eq!(record.resource().unwrap().local_id(), 9);
     }
 
     #[test]
     fn source_location_requires_both_coordinates() {
-        assert!(
-            AiAuditSourceRef::new(
-                "src/example.zm",
-                Some(10),
-                None,
-            )
-            .is_err()
-        );
+        assert!(AiAuditSourceRef::new("src/example.zm", Some(10), None,).is_err());
 
-        assert!(
-            AiAuditSourceRef::new(
-                "src/example.zm",
-                Some(10),
-                Some(4),
-            )
-            .is_ok()
-        );
+        assert!(AiAuditSourceRef::new("src/example.zm", Some(10), Some(4),).is_ok());
     }
 
     // ------------------------------------------------------------------------
@@ -1701,19 +1425,9 @@ mod tests {
 
     #[test]
     fn accepts_open_world_metadata_names() {
-        assert!(
-            AiAuditFieldName::new(
-                "ai.execution.domain"
-            )
-            .is_ok()
-        );
+        assert!(AiAuditFieldName::new("ai.execution.domain").is_ok());
 
-        assert!(
-            AiAuditFieldName::new(
-                "future.custom.extension"
-            )
-            .is_ok()
-        );
+        assert!(AiAuditFieldName::new("future.custom.extension").is_ok());
     }
 
     #[test]
@@ -1737,32 +1451,18 @@ mod tests {
     fn accepts_descriptive_metadata() {
         let mut record = event();
 
-        let name = AiAuditFieldName::new(
-            "execution.domain",
-        )
-        .unwrap();
+        let name = AiAuditFieldName::new("execution.domain").unwrap();
 
-        let value = AiAuditFieldValue::new(
-            "distributed",
-        )
-        .unwrap();
+        let value = AiAuditFieldValue::new("distributed").unwrap();
 
         record.insert_metadata(name, value);
 
-        assert_eq!(
-            record.metadata().len(),
-            1
-        );
+        assert_eq!(record.metadata().len(), 1);
     }
 
     #[test]
     fn metadata_rejects_control_characters() {
-        assert!(
-            AiAuditFieldValue::new(
-                "invalid\nvalue"
-            )
-            .is_err()
-        );
+        assert!(AiAuditFieldValue::new("invalid\nvalue").is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -1782,15 +1482,9 @@ mod tests {
             .record_durable(&event())
             .expect("durable audit append");
 
-        assert_eq!(
-            receipt.durability(),
-            AiAuditDurability::Durable
-        );
+        assert_eq!(receipt.durability(), AiAuditDurability::Durable);
 
-        assert_eq!(
-            sink.events.lock().unwrap().len(),
-            1
-        );
+        assert_eq!(sink.events.lock().unwrap().len(), 1);
     }
 
     #[test]
@@ -1802,9 +1496,7 @@ mod tests {
 
         let service = AiAuditService::new(sink);
 
-        assert!(
-            service.record_durable(&event()).is_ok()
-        );
+        assert!(service.record_durable(&event()).is_ok());
     }
 
     #[test]
@@ -1832,12 +1524,10 @@ mod tests {
 
         let service = AiAuditService::new(sink);
 
-        assert!(
-            matches!(
-                service.record(&event()),
-                Err(AiAuditError::StorageFailure { .. })
-            )
-        );
+        assert!(matches!(
+            service.record(&event()),
+            Err(AiAuditError::StorageFailure { .. })
+        ));
     }
 
     #[test]
@@ -1863,57 +1553,30 @@ mod tests {
     fn event_serializes_to_structured_json() {
         let record = event();
 
-        let serialized = serde_json::to_string(
-            &record,
-        )
-        .expect("event serialization");
+        let serialized = serde_json::to_string(&record).expect("event serialization");
 
-        assert!(
-            serialized.contains("ai.model.infer")
-        );
+        assert!(serialized.contains("ai.model.infer"));
 
-        assert!(
-            serialized.contains("schema_version")
-        );
+        assert!(serialized.contains("schema_version"));
 
-        assert!(
-            serialized.contains("permit")
-        );
+        assert!(serialized.contains("permit"));
     }
 
     #[test]
     fn schema_version_is_explicit() {
-        assert_eq!(
-            event().schema_version(),
-            AI_AUDIT_SCHEMA_VERSION
-        );
+        assert_eq!(event().schema_version(), AI_AUDIT_SCHEMA_VERSION);
     }
 
     #[test]
     fn metadata_field_detection_is_case_insensitive() {
-        assert!(
-            AiAuditFieldName::new(
-                "AccessToken"
-            )
-            .is_err()
-        );
+        assert!(AiAuditFieldName::new("AccessToken").is_err());
     }
 
     #[test]
     fn metadata_field_detection_handles_separators() {
-        assert!(
-            AiAuditFieldName::new(
-                "private-key"
-            )
-            .is_err()
-        );
+        assert!(AiAuditFieldName::new("private-key").is_err());
 
-        assert!(
-            AiAuditFieldName::new(
-                "client.secret"
-            )
-            .is_err()
-        );
+        assert!(AiAuditFieldName::new("client.secret").is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -1933,38 +1596,24 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            record.action(),
-            "ai.future.computational.domain.operation"
-        );
+        assert_eq!(record.action(), "ai.future.computational.domain.operation");
     }
 
     #[test]
     fn provenance_references_are_deduplicated() {
-        let id = ProvenanceId::new(42)
-            .expect("valid provenance ID");
+        let id = ProvenanceId::new(42).expect("valid provenance ID");
 
-        let record = event()
-            .with_provenance(id)
-            .with_provenance(id);
+        let record = event().with_provenance(id).with_provenance(id);
 
-        assert_eq!(
-            record.provenance().len(),
-            1
-        );
+        assert_eq!(record.provenance().len(), 1);
     }
 
     #[test]
     fn correlation_reference_is_preserved() {
         let record = event()
-            .with_correlation_id(
-                "distributed-execution-42",
-            )
+            .with_correlation_id("distributed-execution-42")
             .unwrap();
 
-        assert_eq!(
-            record.correlation_id(),
-            Some("distributed-execution-42")
-        );
+        assert_eq!(record.correlation_id(), Some("distributed-execution-42"));
     }
 }

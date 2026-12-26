@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -135,17 +134,9 @@ use crate::frontend::ast::node::program::Program;
 
 use crate::frontend::parser::api::ParserService;
 use crate::frontend::parser::config::ParserConfig;
-use crate::frontend::parser::result::{
-    ParseResult,
-    ParseStatus,
-};
+use crate::frontend::parser::result::{ParseResult, ParseStatus};
 
-use crate::frontend::semantic::api::{
-    analyze,
-    SemanticApiError,
-    SemanticResult,
-    SemanticService,
-};
+use crate::frontend::semantic::api::{analyze, SemanticApiError, SemanticResult, SemanticService};
 
 /// Version of the standard-library frontend integration contract.
 ///
@@ -154,8 +145,7 @@ use crate::frontend::semantic::api::{
 pub const FRONTEND_INTEGRATION_VERSION: u16 = 1;
 
 /// Stable identifier of this integration component.
-pub const FRONTEND_INTEGRATION_NAME: &str =
-    "zamani.stdlib.integration.frontend";
+pub const FRONTEND_INTEGRATION_NAME: &str = "zamani.stdlib.integration.frontend";
 
 /// Return the integration component identifier.
 #[must_use]
@@ -193,10 +183,7 @@ impl<E: fmt::Display> fmt::Display for FrontendIntegrationError<E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidParserConfiguration(message) => {
-                write!(
-                    f,
-                    "invalid frontend parser configuration: {message}"
-                )
+                write!(f, "invalid frontend parser configuration: {message}")
             }
 
             Self::ParseRejected(result) => {
@@ -250,10 +237,7 @@ impl<M, D> FrontendAnalysis<M, D> {
     ///
     /// Internal callers must only construct this after a clean,
     /// complete parse and successful semantic API invocation.
-    fn new(
-        parse: ParseResult<Program>,
-        semantic: SemanticResult<M, D>,
-    ) -> Self {
+    fn new(parse: ParseResult<Program>, semantic: SemanticResult<M, D>) -> Self {
         Self { parse, semantic }
     }
 
@@ -271,18 +255,14 @@ impl<M, D> FrontendAnalysis<M, D> {
 
     /// Consume the result and return both authoritative results.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (ParseResult<Program>, SemanticResult<M, D>) {
+    pub fn into_parts(self) -> (ParseResult<Program>, SemanticResult<M, D>) {
         (self.parse, self.semantic)
     }
 
     /// Whether parsing completed without recovery or errors.
     #[must_use]
     pub fn parsing_completed_cleanly(&self) -> bool {
-        self.parse.is_complete()
-            && !self.parse.has_errors()
-            && !self.parse.diagnostics_truncated()
+        self.parse.is_complete() && !self.parse.has_errors() && !self.parse.diagnostics_truncated()
     }
 
     /// Whether semantic analysis completed.
@@ -300,20 +280,15 @@ impl<M, D> FrontendAnalysis<M, D> {
         M: crate::frontend::semantic::api::SemanticModelState,
         D: crate::frontend::semantic::api::SemanticDiagnostic,
     {
-        self.parsing_completed_cleanly()
-            && self.semantic.is_valid()
+        self.parsing_completed_cleanly() && self.semantic.is_valid()
     }
 }
 
 /// Validate parser configuration using its authoritative validator.
-fn validate_parser_configuration(
-    config: &ParserConfig,
-) -> Result<(), FrontendConfigurationError> {
+fn validate_parser_configuration(config: &ParserConfig) -> Result<(), FrontendConfigurationError> {
     config
         .validate()
-        .map_err(|error| {
-            FrontendConfigurationError(error.to_string())
-        })
+        .map_err(|error| FrontendConfigurationError(error.to_string()))
 }
 
 /// Internal configuration-validation failure.
@@ -363,39 +338,21 @@ pub fn parse_and_analyze<P, S>(
     parser_config: &ParserConfig,
     semantic_service: &S,
     semantic_options: &S::Options,
-) -> Result<
-    FrontendAnalysis<S::Model, S::Diagnostic>,
-    FrontendIntegrationError<S::Error>,
->
+) -> Result<FrontendAnalysis<S::Model, S::Diagnostic>, FrontendIntegrationError<S::Error>>
 where
     P: ParserService<Program = Program> + ?Sized,
     S: SemanticService + ?Sized,
 {
     validate_parser_configuration(parser_config)
-        .map_err(|error| {
-            FrontendIntegrationError::InvalidParserConfiguration(
-                error.0
-            )
-        })?;
+        .map_err(|error| FrontendIntegrationError::InvalidParserConfiguration(error.0))?;
 
-    let parse_result =
-        parser.parse_source(source, parser_config);
+    let parse_result = parser.parse_source(source, parser_config);
 
-    validate_parse_result(parse_result)
-        .and_then(|(parse_result, program)| {
-            analyze(
-                semantic_service,
-                program,
-                semantic_options,
-            )
-            .map(|semantic_result| {
-                FrontendAnalysis::new(
-                    parse_result,
-                    semantic_result,
-                )
-            })
+    validate_parse_result(parse_result).and_then(|(parse_result, program)| {
+        analyze(semantic_service, program, semantic_options)
+            .map(|semantic_result| FrontendAnalysis::new(parse_result, semantic_result))
             .map_err(FrontendIntegrationError::Semantic)
-        })
+    })
 }
 
 /// Parse and semantically analyze an existing canonical token stream.
@@ -413,39 +370,21 @@ pub fn analyze_tokens<P, S>(
     parser_config: &ParserConfig,
     semantic_service: &S,
     semantic_options: &S::Options,
-) -> Result<
-    FrontendAnalysis<S::Model, S::Diagnostic>,
-    FrontendIntegrationError<S::Error>,
->
+) -> Result<FrontendAnalysis<S::Model, S::Diagnostic>, FrontendIntegrationError<S::Error>>
 where
     P: ParserService<Program = Program> + ?Sized,
     S: SemanticService + ?Sized,
 {
     validate_parser_configuration(parser_config)
-        .map_err(|error| {
-            FrontendIntegrationError::InvalidParserConfiguration(
-                error.0
-            )
-        })?;
+        .map_err(|error| FrontendIntegrationError::InvalidParserConfiguration(error.0))?;
 
-    let parse_result =
-        parser.parse_tokens(tokens, parser_config);
+    let parse_result = parser.parse_tokens(tokens, parser_config);
 
-    validate_parse_result(parse_result)
-        .and_then(|(parse_result, program)| {
-            analyze(
-                semantic_service,
-                program,
-                semantic_options,
-            )
-            .map(|semantic_result| {
-                FrontendAnalysis::new(
-                    parse_result,
-                    semantic_result,
-                )
-            })
+    validate_parse_result(parse_result).and_then(|(parse_result, program)| {
+        analyze(semantic_service, program, semantic_options)
+            .map(|semantic_result| FrontendAnalysis::new(parse_result, semantic_result))
             .map_err(FrontendIntegrationError::Semantic)
-        })
+    })
 }
 
 /// Validate the parse outcome before semantic analysis.
@@ -456,10 +395,7 @@ where
 /// Partial ASTs remain available in rejected parse results.
 fn validate_parse_result(
     result: ParseResult<Program>,
-) -> Result<
-    (ParseResult<Program>, &'static Program),
-    FrontendIntegrationError<impl Error>,
-> {
+) -> Result<(ParseResult<Program>, &'static Program), FrontendIntegrationError<impl Error>> {
     // This function is intentionally not used as the public
     // generic error conversion because semantic service errors
     // have a caller-defined type.

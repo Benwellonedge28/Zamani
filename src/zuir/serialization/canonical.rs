@@ -135,10 +135,7 @@ impl CanonicalOptions {
 
     /// Sets the maximum number of output bytes.
     #[must_use]
-    pub const fn with_max_output_bytes(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_output_bytes(mut self, limit: Option<usize>) -> Self {
         self.max_output_bytes = limit;
         self
     }
@@ -240,10 +237,7 @@ impl std::error::Error for CanonicalError {
 /// Keeping actions on an explicit stack avoids recursive traversal of deeply
 /// nested JSON arrays and objects.
 enum Action<'a> {
-    Value {
-        value: &'a Value,
-        depth: usize,
-    },
+    Value { value: &'a Value, depth: usize },
     String(&'a str),
     Bytes(&'static [u8]),
 }
@@ -365,11 +359,13 @@ pub fn write_canonical_json<W: Write>(
                     }
                 }
 
-                let next_nodes = report.nodes_visited.checked_add(1).ok_or(
-                    CanonicalError::CounterOverflow {
-                        counter: "nodes_visited",
-                    },
-                )?;
+                let next_nodes =
+                    report
+                        .nodes_visited
+                        .checked_add(1)
+                        .ok_or(CanonicalError::CounterOverflow {
+                            counter: "nodes_visited",
+                        })?;
 
                 if let Some(limit) = options.max_nodes {
                     if next_nodes > limit {
@@ -437,11 +433,9 @@ pub fn write_canonical_json<W: Write>(
 
                         stack.push(Action::Bytes(b"]"));
 
-                        let next_depth = depth.checked_add(1).ok_or(
-                            CanonicalError::CounterOverflow {
-                                counter: "depth",
-                            },
-                        )?;
+                        let next_depth = depth
+                            .checked_add(1)
+                            .ok_or(CanonicalError::CounterOverflow { counter: "depth" })?;
 
                         report.collection_entries = report
                             .collection_entries
@@ -473,17 +467,13 @@ pub fn write_canonical_json<W: Write>(
                         // Sort explicitly instead of relying on the concrete
                         // map implementation or enabled serde_json features.
                         let mut entries: Vec<_> = object.iter().collect();
-                        entries.sort_unstable_by(|left, right| {
-                            left.0.cmp(right.0)
-                        });
+                        entries.sort_unstable_by(|left, right| left.0.cmp(right.0));
 
                         stack.push(Action::Bytes(b"}"));
 
-                        let next_depth = depth.checked_add(1).ok_or(
-                            CanonicalError::CounterOverflow {
-                                counter: "depth",
-                            },
-                        )?;
+                        let next_depth = depth
+                            .checked_add(1)
+                            .ok_or(CanonicalError::CounterOverflow { counter: "depth" })?;
 
                         report.collection_entries = report
                             .collection_entries
@@ -541,12 +531,8 @@ pub fn canonical_json_string(
     options: CanonicalOptions,
 ) -> Result<String, CanonicalError> {
     let bytes = canonical_json_bytes(value, options)?;
-    String::from_utf8(bytes).map_err(|error| {
-        CanonicalError::Io(io::Error::new(
-            io::ErrorKind::InvalidData,
-            error,
-        ))
-    })
+    String::from_utf8(bytes)
+        .map_err(|error| CanonicalError::Io(io::Error::new(io::ErrorKind::InvalidData, error)))
 }
 
 #[cfg(test)]
@@ -559,31 +545,20 @@ mod tests {
 
     #[test]
     fn sorts_object_keys_recursively() {
-        let input = value(
-            r#"{"z":1,"nested":{"y":2,"a":3},"a":4}"#,
-        );
+        let input = value(r#"{"z":1,"nested":{"y":2,"a":3},"a":4}"#);
 
-        let rendered = canonical_json_string(
-            &input,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical rendering should succeed");
+        let rendered = canonical_json_string(&input, CanonicalOptions::default())
+            .expect("canonical rendering should succeed");
 
-        assert_eq!(
-            rendered,
-            r#"{"a":4,"nested":{"a":3,"y":2},"z":1}"#
-        );
+        assert_eq!(rendered, r#"{"a":4,"nested":{"a":3,"y":2},"z":1}"#);
     }
 
     #[test]
     fn preserves_array_order() {
         let input = value(r#"{"items":[3,1,2]}"#);
 
-        let rendered = canonical_json_string(
-            &input,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical rendering should succeed");
+        let rendered = canonical_json_string(&input, CanonicalOptions::default())
+            .expect("canonical rendering should succeed");
 
         assert_eq!(rendered, r#"{"items":[3,1,2]}"#);
     }
@@ -592,16 +567,12 @@ mod tests {
     fn escapes_strings_and_preserves_unicode() {
         let input = Value::String("line\nquote\" slash\\ λ".to_owned());
 
-        let rendered = canonical_json_string(
-            &input,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical rendering should succeed");
+        let rendered = canonical_json_string(&input, CanonicalOptions::default())
+            .expect("canonical rendering should succeed");
 
         assert_eq!(rendered, r#""line\nquote\" slash\\ λ""#);
         assert_eq!(
-            serde_json::from_str::<Value>(&rendered)
-                .expect("rendered JSON should parse"),
+            serde_json::from_str::<Value>(&rendered).expect("rendered JSON should parse"),
             input
         );
     }
@@ -610,11 +581,8 @@ mod tests {
     fn produces_no_unnecessary_whitespace() {
         let input = value(r#"{"a":[true,null,{"b":"c"}]}"#);
 
-        let rendered = canonical_json_string(
-            &input,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical rendering should succeed");
+        let rendered = canonical_json_string(&input, CanonicalOptions::default())
+            .expect("canonical rendering should succeed");
 
         assert_eq!(rendered, r#"{"a":[true,null,{"b":"c"}]}"#);
     }
@@ -624,18 +592,12 @@ mod tests {
         let input = value(r#"{"a":[1]}"#);
 
         assert!(matches!(
-            canonical_json_bytes(
-                &input,
-                CanonicalOptions::default().with_max_nodes(Some(2)),
-            ),
+            canonical_json_bytes(&input, CanonicalOptions::default().with_max_nodes(Some(2)),),
             Err(CanonicalError::NodeLimitExceeded { limit: 2 })
         ));
 
         assert!(matches!(
-            canonical_json_bytes(
-                &input,
-                CanonicalOptions::default().with_max_depth(Some(1)),
-            ),
+            canonical_json_bytes(&input, CanonicalOptions::default().with_max_depth(Some(1)),),
             Err(CanonicalError::DepthLimitExceeded {
                 limit: 1,
                 actual: 2
@@ -645,8 +607,7 @@ mod tests {
         assert!(matches!(
             canonical_json_bytes(
                 &input,
-                CanonicalOptions::default()
-                    .with_max_output_bytes(Some(3)),
+                CanonicalOptions::default().with_max_output_bytes(Some(3)),
             ),
             Err(CanonicalError::OutputLimitExceeded { limit: 3 })
         ));
@@ -657,12 +618,8 @@ mod tests {
         let input = value(r#"{"a":[1,2]}"#);
         let mut output = Vec::new();
 
-        let report = write_canonical_json(
-            &input,
-            &mut output,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical rendering should succeed");
+        let report = write_canonical_json(&input, &mut output, CanonicalOptions::default())
+            .expect("canonical rendering should succeed");
 
         assert_eq!(report.nodes_visited, 4);
         assert_eq!(report.maximum_depth, 2);
@@ -681,11 +638,8 @@ mod tests {
 
         for (input, expected) in cases {
             assert_eq!(
-                canonical_json_string(
-                    &input,
-                    CanonicalOptions::default(),
-                )
-                .expect("scalar rendering should succeed"),
+                canonical_json_string(&input, CanonicalOptions::default(),)
+                    .expect("scalar rendering should succeed"),
                 expected
             );
         }
@@ -694,11 +648,8 @@ mod tests {
     #[test]
     fn empty_collections_are_canonical() {
         assert_eq!(
-            canonical_json_string(
-                &Value::Array(Vec::new()),
-                CanonicalOptions::default(),
-            )
-            .expect("empty array should render"),
+            canonical_json_string(&Value::Array(Vec::new()), CanonicalOptions::default(),)
+                .expect("empty array should render"),
             "[]"
         );
 
@@ -715,33 +666,23 @@ mod tests {
     #[test]
     fn output_budget_counts_the_complete_document() {
         let input = Value::String("a".to_owned());
-        let options = CanonicalOptions::default()
-            .with_max_output_bytes(Some(3));
+        let options = CanonicalOptions::default().with_max_output_bytes(Some(3));
 
         assert_eq!(
-            canonical_json_bytes(&input, options)
-                .expect("three bytes should fit"),
+            canonical_json_bytes(&input, options).expect("three bytes should fit"),
             br#""a""#
         );
     }
 
     #[test]
     fn repeated_rendering_is_deterministic() {
-        let input = value(
-            r#"{"b":{"z":9,"a":1},"a":[4,3,2,1]}"#,
-        );
+        let input = value(r#"{"b":{"z":9,"a":1},"a":[4,3,2,1]}"#);
 
-        let first = canonical_json_bytes(
-            &input,
-            CanonicalOptions::default(),
-        )
-        .expect("first rendering should succeed");
+        let first = canonical_json_bytes(&input, CanonicalOptions::default())
+            .expect("first rendering should succeed");
 
-        let second = canonical_json_bytes(
-            &input,
-            CanonicalOptions::default(),
-        )
-        .expect("second rendering should succeed");
+        let second = canonical_json_bytes(&input, CanonicalOptions::default())
+            .expect("second rendering should succeed");
 
         assert_eq!(first, second);
     }

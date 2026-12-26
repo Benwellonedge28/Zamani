@@ -199,44 +199,25 @@ use std::sync::{
 use std::time::Duration;
 
 use crate::quantum::routing::algorithms::noise_aware::{
-    ConservativeNoiseModel,
-    NoiseAwareRouter,
-    NoiseEstimate,
-    NoiseModel,
-    RouteNoiseScore,
-    DEFAULT_CANDIDATE_ROUTES,
-    DEFAULT_DURATION_WEIGHT,
-    DEFAULT_ERROR_WEIGHT,
-    DEFAULT_SWAP_WEIGHT,
-    MAX_CANDIDATE_ROUTES,
-    MAX_WEIGHT,
+    ConservativeNoiseModel, NoiseAwareRouter, NoiseEstimate, NoiseModel, RouteNoiseScore,
+    DEFAULT_CANDIDATE_ROUTES, DEFAULT_DURATION_WEIGHT, DEFAULT_ERROR_WEIGHT, DEFAULT_SWAP_WEIGHT,
+    MAX_CANDIDATE_ROUTES, MAX_WEIGHT,
 };
 
 use crate::quantum::routing::algorithms::RoutingAlgorithm as RoutingAlgorithmTrait;
 
-use crate::quantum::routing::config::{
-    RoutingAlgorithm,
-    RoutingConfig,
-};
+use crate::quantum::routing::config::{RoutingAlgorithm, RoutingConfig};
 
 use crate::quantum::routing::errors::RoutingError;
 
 use crate::quantum::routing::mapping::QubitMapping;
 
-use crate::quantum::routing::result::{
-    RoutingInput,
-    RoutingResult,
-};
+use crate::quantum::routing::result::{RoutingInput, RoutingResult};
 
 use crate::quantum::routing::topology::Topology;
 
 use crate::quantum::routing::types::{
-    GateIdentity,
-    LogicalQubitId,
-    PhysicalQubitId,
-    QuantumOperation,
-    RoutingMove,
-    RoutingOperation,
+    GateIdentity, LogicalQubitId, PhysicalQubitId, QuantumOperation, RoutingMove, RoutingOperation,
 };
 
 // =============================================================================
@@ -252,8 +233,7 @@ fn pq(index: usize) -> PhysicalQubitId {
 }
 
 fn line_topology(count: usize) -> Topology {
-    Topology::line(count)
-        .expect("production test topology must be valid")
+    Topology::line(count).expect("production test topology must be valid")
 }
 
 fn identity_mapping(count: usize) -> QubitMapping {
@@ -280,46 +260,22 @@ fn auto_config() -> RoutingConfig {
     config
 }
 
-fn two_qubit_gate(
-    gate: GateIdentity,
-    first: usize,
-    second: usize,
-) -> QuantumOperation {
-    QuantumOperation::new(
-        gate,
-        vec![lq(first), lq(second)],
-    )
+fn two_qubit_gate(gate: GateIdentity, first: usize, second: usize) -> QuantumOperation {
+    QuantumOperation::new(gate, vec![lq(first), lq(second)])
 }
 
-fn single_qubit_gate(
-    gate: GateIdentity,
-    qubit: usize,
-) -> QuantumOperation {
-    QuantumOperation::new(
-        gate,
-        vec![lq(qubit)],
-    )
+fn single_qubit_gate(gate: GateIdentity, qubit: usize) -> QuantumOperation {
+    QuantumOperation::new(gate, vec![lq(qubit)])
 }
 
-fn swap_count(
-    operations: &[RoutingOperation],
-) -> usize {
+fn swap_count(operations: &[RoutingOperation]) -> usize {
     operations
         .iter()
-        .filter(|operation| {
-            matches!(
-                operation,
-                RoutingOperation::Move(
-                    RoutingMove::Swap { .. }
-                )
-            )
-        })
+        .filter(|operation| matches!(operation, RoutingOperation::Move(RoutingMove::Swap { .. })))
         .count()
 }
 
-fn route_signature(
-    result: &RoutingResult,
-) -> Vec<String> {
+fn route_signature(result: &RoutingResult) -> Vec<String> {
     result
         .operations()
         .iter()
@@ -396,48 +352,26 @@ impl CalibratedTestModel {
 }
 
 impl NoiseModel for CalibratedTestModel {
-    fn estimate(
-        &self,
-        operation: &RoutingOperation,
-    ) -> Result<NoiseEstimate, RoutingError> {
+    fn estimate(&self, operation: &RoutingOperation) -> Result<NoiseEstimate, RoutingError> {
         let (error, duration) = match operation {
-            RoutingOperation::Move(
-                RoutingMove::Swap { .. },
-            ) => (
-                self.swap_error,
-                self.swap_duration,
-            ),
+            RoutingOperation::Move(RoutingMove::Swap { .. }) => {
+                (self.swap_error, self.swap_duration)
+            }
 
-            RoutingOperation::Move(
-                RoutingMove::Bridge { .. },
-            ) => (
-                self.swap_error,
-                self.swap_duration,
-            ),
+            RoutingOperation::Move(RoutingMove::Bridge { .. }) => {
+                (self.swap_error, self.swap_duration)
+            }
 
-            RoutingOperation::Move(
-                RoutingMove::Permutation { .. },
-            ) => (
-                self.swap_error,
-                self.swap_duration,
-            ),
+            RoutingOperation::Move(RoutingMove::Permutation { .. }) => {
+                (self.swap_error, self.swap_duration)
+            }
 
-            RoutingOperation::Gate { .. } => (
-                self.gate_error,
-                self.gate_duration,
-            ),
+            RoutingOperation::Gate { .. } => (self.gate_error, self.gate_duration),
 
-            RoutingOperation::Barrier { .. } => (
-                0.0,
-                Duration::ZERO,
-            ),
+            RoutingOperation::Barrier { .. } => (0.0, Duration::ZERO),
         };
 
-        NoiseEstimate::new(
-            error,
-            duration,
-            true,
-        )
+        NoiseEstimate::new(error, duration, true)
     }
 
     fn name(&self) -> &'static str {
@@ -459,13 +393,8 @@ struct CountingNoiseModel {
 }
 
 impl CountingNoiseModel {
-    fn new() -> (
-        Self,
-        Arc<AtomicUsize>,
-    ) {
-        let calls = Arc::new(
-            AtomicUsize::new(0)
-        );
+    fn new() -> (Self, Arc<AtomicUsize>) {
+        let calls = Arc::new(AtomicUsize::new(0));
 
         (
             Self {
@@ -477,17 +406,10 @@ impl CountingNoiseModel {
 }
 
 impl NoiseModel for CountingNoiseModel {
-    fn estimate(
-        &self,
-        operation: &RoutingOperation,
-    ) -> Result<NoiseEstimate, RoutingError> {
-        self.calls.fetch_add(
-            1,
-            AtomicOrdering::Relaxed,
-        );
+    fn estimate(&self, operation: &RoutingOperation) -> Result<NoiseEstimate, RoutingError> {
+        self.calls.fetch_add(1, AtomicOrdering::Relaxed);
 
-        ConservativeNoiseModel::new()
-            .estimate(operation)
+        ConservativeNoiseModel::new().estimate(operation)
     }
 
     fn name(&self) -> &'static str {
@@ -509,15 +431,8 @@ struct InvalidProbabilityModel {
 }
 
 impl NoiseModel for InvalidProbabilityModel {
-    fn estimate(
-        &self,
-        _operation: &RoutingOperation,
-    ) -> Result<NoiseEstimate, RoutingError> {
-        NoiseEstimate::new(
-            self.probability,
-            Duration::ZERO,
-            true,
-        )
+    fn estimate(&self, _operation: &RoutingOperation) -> Result<NoiseEstimate, RoutingError> {
+        NoiseEstimate::new(self.probability, Duration::ZERO, true)
     }
 
     fn name(&self) -> &'static str {
@@ -537,17 +452,8 @@ impl NoiseModel for InvalidProbabilityModel {
 struct HugeDurationModel;
 
 impl NoiseModel for HugeDurationModel {
-    fn estimate(
-        &self,
-        _operation: &RoutingOperation,
-    ) -> Result<NoiseEstimate, RoutingError> {
-        NoiseEstimate::new(
-            0.0,
-            Duration::from_nanos(
-                u64::MAX,
-            ),
-            true,
-        )
+    fn estimate(&self, _operation: &RoutingOperation) -> Result<NoiseEstimate, RoutingError> {
+        NoiseEstimate::new(0.0, Duration::from_nanos(u64::MAX), true)
     }
 
     fn name(&self) -> &'static str {
@@ -567,10 +473,7 @@ impl NoiseModel for HugeDurationModel {
 struct ExplicitUnknownModel;
 
 impl NoiseModel for ExplicitUnknownModel {
-    fn estimate(
-        &self,
-        _operation: &RoutingOperation,
-    ) -> Result<NoiseEstimate, RoutingError> {
+    fn estimate(&self, _operation: &RoutingOperation) -> Result<NoiseEstimate, RoutingError> {
         Ok(NoiseEstimate::unknown())
     }
 
@@ -591,60 +494,36 @@ impl NoiseModel for ExplicitUnknownModel {
 fn noise_aware_router_can_be_constructed() {
     let router = NoiseAwareRouter::new();
 
-    assert_eq!(
-        router.name(),
-        "noise_aware"
-    );
+    assert_eq!(router.name(), "noise_aware");
 }
 
 #[test]
 fn noise_aware_router_is_default_constructible() {
     let router = NoiseAwareRouter::default();
 
-    assert_eq!(
-        router.name(),
-        "noise_aware"
-    );
+    assert_eq!(router.name(), "noise_aware");
 }
 
 #[test]
 fn noise_aware_router_has_stable_default_parameters() {
     let router = NoiseAwareRouter::new();
 
-    assert_eq!(
-        router.candidate_routes(),
-        DEFAULT_CANDIDATE_ROUTES
-    );
+    assert_eq!(router.candidate_routes(), DEFAULT_CANDIDATE_ROUTES);
 
-    assert_eq!(
-        router.error_weight(),
-        DEFAULT_ERROR_WEIGHT
-    );
+    assert_eq!(router.error_weight(), DEFAULT_ERROR_WEIGHT);
 
-    assert_eq!(
-        router.duration_weight(),
-        DEFAULT_DURATION_WEIGHT
-    );
+    assert_eq!(router.duration_weight(), DEFAULT_DURATION_WEIGHT);
 
-    assert_eq!(
-        router.swap_weight(),
-        DEFAULT_SWAP_WEIGHT
-    );
+    assert_eq!(router.swap_weight(), DEFAULT_SWAP_WEIGHT);
 }
 
 #[test]
 fn noise_aware_router_exposes_stable_noise_model_identity() {
     let router = NoiseAwareRouter::new();
 
-    assert_eq!(
-        router.noise_model_name(),
-        "conservative"
-    );
+    assert_eq!(router.noise_model_name(), "conservative");
 
-    assert_eq!(
-        router.noise_model_version(),
-        "zamani.conservative-noise.v1"
-    );
+    assert_eq!(router.noise_model_version(), "zamani.conservative-noise.v1");
 }
 
 // =============================================================================
@@ -660,76 +539,47 @@ fn calibrated_noise_model_can_be_injected() {
         Duration::from_micros(300),
     );
 
-    let router =
-        NoiseAwareRouter::with_noise_model(model);
+    let router = NoiseAwareRouter::with_noise_model(model);
 
-    assert_eq!(
-        router.noise_model_name(),
-        "calibrated-test"
-    );
+    assert_eq!(router.noise_model_name(), "calibrated-test");
 
-    assert_eq!(
-        router.noise_model_version(),
-        "zamani.test.calibrated.v1"
-    );
+    assert_eq!(router.noise_model_version(), "zamani.test.calibrated.v1");
 }
 
 #[test]
 fn shared_noise_model_can_be_injected() {
-    let model = Arc::new(
-        CalibratedTestModel::new(
-            0.001,
-            Duration::from_micros(10),
-            0.01,
-            Duration::from_micros(100),
-        )
-    );
+    let model = Arc::new(CalibratedTestModel::new(
+        0.001,
+        Duration::from_micros(10),
+        0.01,
+        Duration::from_micros(100),
+    ));
 
-    let router =
-        NoiseAwareRouter::new()
-            .with_shared_noise_model(
-                Arc::clone(&model)
-            );
+    let router = NoiseAwareRouter::new().with_shared_noise_model(Arc::clone(&model));
 
-    assert_eq!(
-        router.noise_model_name(),
-        "calibrated-test"
-    );
+    assert_eq!(router.noise_model_name(), "calibrated-test");
 }
 
 #[test]
 fn injected_noise_model_is_actually_used() {
-    let (model, calls) =
-        CountingNoiseModel::new();
+    let (model, calls) = CountingNoiseModel::new();
 
-    let router =
-        NoiseAwareRouter::with_noise_model(model);
+    let router = NoiseAwareRouter::with_noise_model(model);
 
     let operations = vec![
         RoutingOperation::Barrier {
             operands: Vec::new(),
         },
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            }
-        ),
+        RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
     ];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("injected model must score");
+    let score = router
+        .score_route(&operations)
+        .expect("injected model must score");
 
     assert_valid_score(&score);
 
-    assert_eq!(
-        calls.load(
-            AtomicOrdering::Relaxed
-        ),
-        operations.len()
-    );
+    assert_eq!(calls.load(AtomicOrdering::Relaxed), operations.len());
 }
 
 // =============================================================================
@@ -738,23 +588,11 @@ fn injected_noise_model_is_actually_used() {
 
 #[test]
 fn noise_estimate_accepts_zero_error() {
-    let estimate =
-        NoiseEstimate::new(
-            0.0,
-            Duration::ZERO,
-            true,
-        )
-        .expect("zero error is valid");
+    let estimate = NoiseEstimate::new(0.0, Duration::ZERO, true).expect("zero error is valid");
 
-    assert_eq!(
-        estimate.error_probability,
-        0.0
-    );
+    assert_eq!(estimate.error_probability, 0.0);
 
-    assert_eq!(
-        estimate.duration,
-        Duration::ZERO
-    );
+    assert_eq!(estimate.duration, Duration::ZERO);
 
     assert!(estimate.calibrated);
 }
@@ -762,83 +600,39 @@ fn noise_estimate_accepts_zero_error() {
 #[test]
 fn noise_estimate_accepts_exact_unit_error() {
     let estimate =
-        NoiseEstimate::new(
-            1.0,
-            Duration::ZERO,
-            true,
-        )
-        .expect("unit error is a valid probability");
+        NoiseEstimate::new(1.0, Duration::ZERO, true).expect("unit error is a valid probability");
 
-    assert_eq!(
-        estimate.error_probability,
-        1.0
-    );
+    assert_eq!(estimate.error_probability, 1.0);
 }
 
 #[test]
 fn noise_estimate_rejects_negative_probability() {
-    assert!(
-        NoiseEstimate::new(
-            -0.0001,
-            Duration::ZERO,
-            true,
-        )
-        .is_err()
-    );
+    assert!(NoiseEstimate::new(-0.0001, Duration::ZERO, true,).is_err());
 }
 
 #[test]
 fn noise_estimate_rejects_probability_above_one() {
-    assert!(
-        NoiseEstimate::new(
-            1.000001,
-            Duration::ZERO,
-            true,
-        )
-        .is_err()
-    );
+    assert!(NoiseEstimate::new(1.000001, Duration::ZERO, true,).is_err());
 }
 
 #[test]
 fn noise_estimate_rejects_nan_probability() {
-    assert!(
-        NoiseEstimate::new(
-            f64::NAN,
-            Duration::ZERO,
-            true,
-        )
-        .is_err()
-    );
+    assert!(NoiseEstimate::new(f64::NAN, Duration::ZERO, true,).is_err());
 }
 
 #[test]
 fn noise_estimate_rejects_positive_infinity() {
-    assert!(
-        NoiseEstimate::new(
-            f64::INFINITY,
-            Duration::ZERO,
-            true,
-        )
-        .is_err()
-    );
+    assert!(NoiseEstimate::new(f64::INFINITY, Duration::ZERO, true,).is_err());
 }
 
 #[test]
 fn noise_estimate_rejects_negative_infinity() {
-    assert!(
-        NoiseEstimate::new(
-            f64::NEG_INFINITY,
-            Duration::ZERO,
-            true,
-        )
-        .is_err()
-    );
+    assert!(NoiseEstimate::new(f64::NEG_INFINITY, Duration::ZERO, true,).is_err());
 }
 
 #[test]
 fn unknown_noise_estimate_is_explicitly_uncalibrated() {
-    let estimate =
-        NoiseEstimate::unknown();
+    let estimate = NoiseEstimate::unknown();
 
     assert!(!estimate.calibrated);
 
@@ -847,13 +641,9 @@ fn unknown_noise_estimate_is_explicitly_uncalibrated() {
         "unknown calibration must not silently mean perfect hardware"
     );
 
-    assert!(
-        estimate.error_probability.is_finite()
-    );
+    assert!(estimate.error_probability.is_finite());
 
-    assert!(
-        estimate.error_probability <= 1.0
-    );
+    assert!(estimate.error_probability <= 1.0);
 }
 
 // =============================================================================
@@ -862,40 +652,24 @@ fn unknown_noise_estimate_is_explicitly_uncalibrated() {
 
 #[test]
 fn conservative_model_marks_swap_as_uncalibrated() {
-    let operation =
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            },
-        );
+    let operation = RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) });
 
-    let estimate =
-        ConservativeNoiseModel::new()
-            .estimate(&operation)
-            .expect("fallback model must return a valid estimate");
+    let estimate = ConservativeNoiseModel::new()
+        .estimate(&operation)
+        .expect("fallback model must return a valid estimate");
 
     assert!(!estimate.calibrated);
 
-    assert!(
-        estimate.error_probability > 0.0
-    );
+    assert!(estimate.error_probability > 0.0);
 }
 
 #[test]
 fn conservative_model_does_not_claim_swap_is_perfect() {
-    let operation =
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            },
-        );
+    let operation = RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) });
 
-    let estimate =
-        ConservativeNoiseModel::new()
-            .estimate(&operation)
-            .expect("fallback model must be valid");
+    let estimate = ConservativeNoiseModel::new()
+        .estimate(&operation)
+        .expect("fallback model must be valid");
 
     assert!(
         estimate.error_probability > 0.0,
@@ -909,128 +683,81 @@ fn conservative_model_does_not_claim_swap_is_perfect() {
 
 #[test]
 fn empty_route_has_zero_error_and_unit_fidelity() {
-    let router =
-        NoiseAwareRouter::new();
+    let router = NoiseAwareRouter::new();
 
-    let score =
-        router
-            .score_route(&[])
-            .expect("empty route must be scoreable");
+    let score = router
+        .score_route(&[])
+        .expect("empty route must be scoreable");
 
     assert_valid_score(&score);
 
-    assert_eq!(
-        score.operations_evaluated,
-        0
-    );
+    assert_eq!(score.operations_evaluated, 0);
 
-    assert_eq!(
-        score.error_probability,
-        0.0
-    );
+    assert_eq!(score.error_probability, 0.0);
 
-    assert_eq!(
-        score.fidelity,
-        1.0
-    );
+    assert_eq!(score.fidelity, 1.0);
 
-    assert_eq!(
-        score.duration,
-        Duration::ZERO
-    );
+    assert_eq!(score.duration, Duration::ZERO);
 
-    assert_eq!(
-        score.unknown_operations,
-        0
-    );
+    assert_eq!(score.unknown_operations, 0);
 }
 
 #[test]
 fn zero_error_route_has_unit_fidelity() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.0,
-                Duration::ZERO,
-                0.0,
-                Duration::ZERO,
-            )
-        );
+    let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.0,
+        Duration::ZERO,
+        0.0,
+        Duration::ZERO,
+    ));
 
-    let operations = vec![
-        RoutingOperation::Barrier {
-            operands: Vec::new(),
-        }
-    ];
+    let operations = vec![RoutingOperation::Barrier {
+        operands: Vec::new(),
+    }];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("zero-error route must score");
+    let score = router
+        .score_route(&operations)
+        .expect("zero-error route must score");
 
-    assert_eq!(
-        score.error_probability,
-        0.0
-    );
+    assert_eq!(score.error_probability, 0.0);
 
-    assert_eq!(
-        score.fidelity,
-        1.0
-    );
+    assert_eq!(score.fidelity, 1.0);
 
-    assert_eq!(
-        score.duration,
-        Duration::ZERO
-    );
+    assert_eq!(score.duration, Duration::ZERO);
 }
 
 #[test]
 fn certain_failure_produces_zero_fidelity() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                1.0,
-                Duration::ZERO,
-                1.0,
-                Duration::ZERO,
-            )
-        );
+    let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        1.0,
+        Duration::ZERO,
+        1.0,
+        Duration::ZERO,
+    ));
 
-    let operations = vec![
-        RoutingOperation::Barrier {
-            operands: Vec::new(),
-        }
-    ];
+    let operations = vec![RoutingOperation::Barrier {
+        operands: Vec::new(),
+    }];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("certain failure must be represented safely");
+    let score = router
+        .score_route(&operations)
+        .expect("certain failure must be represented safely");
 
-    assert_eq!(
-        score.error_probability,
-        1.0
-    );
+    assert_eq!(score.error_probability, 1.0);
 
-    assert_eq!(
-        score.fidelity,
-        0.0
-    );
+    assert_eq!(score.fidelity, 0.0);
 
     assert_valid_score(&score);
 }
 
 #[test]
 fn independent_operation_errors_accumulate_as_failure_probability() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.1,
-                Duration::ZERO,
-                0.1,
-                Duration::ZERO,
-            )
-        );
+    let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.1,
+        Duration::ZERO,
+        0.1,
+        Duration::ZERO,
+    ));
 
     let operations = vec![
         RoutingOperation::Barrier {
@@ -1041,28 +768,23 @@ fn independent_operation_errors_accumulate_as_failure_probability() {
         },
     ];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("independent errors must be scoreable");
+    let score = router
+        .score_route(&operations)
+        .expect("independent errors must be scoreable");
 
-    let expected_fidelity =
-        0.9_f64 * 0.9_f64;
+    let expected_fidelity = 0.9_f64 * 0.9_f64;
 
-    let expected_error =
-        1.0_f64 - expected_fidelity;
+    let expected_error = 1.0_f64 - expected_fidelity;
 
     assert!(
-        (score.fidelity - expected_fidelity).abs()
-            < 1.0e-12,
+        (score.fidelity - expected_fidelity).abs() < 1.0e-12,
         "fidelity mismatch: got {}, expected {}",
         score.fidelity,
         expected_fidelity
     );
 
     assert!(
-        (score.error_probability - expected_error).abs()
-            < 1.0e-12,
+        (score.error_probability - expected_error).abs() < 1.0e-12,
         "error mismatch: got {}, expected {}",
         score.error_probability,
         expected_error
@@ -1075,88 +797,64 @@ fn independent_operation_errors_accumulate_as_failure_probability() {
 
 #[test]
 fn route_duration_is_accumulated() {
-    let gate_duration =
-        Duration::from_micros(10);
+    let gate_duration = Duration::from_micros(10);
 
-    let swap_duration =
-        Duration::from_micros(100);
+    let swap_duration = Duration::from_micros(100);
 
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.001,
-                gate_duration,
-                0.01,
-                swap_duration,
-            )
-        );
+    let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.001,
+        gate_duration,
+        0.01,
+        swap_duration,
+    ));
 
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
             operands: vec![lq(0)],
         },
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            }
-        ),
+        RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
         RoutingOperation::Gate {
             gate: GateIdentity::Cx,
             operands: vec![lq(0), lq(1)],
         },
     ];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("duration must be scoreable");
+    let score = router
+        .score_route(&operations)
+        .expect("duration must be scoreable");
 
-    assert_eq!(
-        score.duration,
-        Duration::from_micros(120)
-    );
+    assert_eq!(score.duration, Duration::from_micros(120));
 
-    assert_eq!(
-        score.operations_evaluated,
-        3
-    );
+    assert_eq!(score.operations_evaluated, 3);
 }
 
 #[test]
 fn duration_weight_contributes_to_objective() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.0,
-                Duration::from_secs(1),
-                0.0,
-                Duration::ZERO,
-            )
-        )
-        .with_error_weight(0.0)
-        .expect("zero error weight is valid")
-        .with_duration_weight(2.0)
-        .expect("positive duration weight is valid")
-        .with_swap_weight(0.0)
-        .expect("zero swap weight is valid");
+    let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.0,
+        Duration::from_secs(1),
+        0.0,
+        Duration::ZERO,
+    ))
+    .with_error_weight(0.0)
+    .expect("zero error weight is valid")
+    .with_duration_weight(2.0)
+    .expect("positive duration weight is valid")
+    .with_swap_weight(0.0)
+    .expect("zero swap weight is valid");
 
-    let operations = vec![
-        RoutingOperation::Gate {
-            gate: GateIdentity::H,
-            operands: vec![lq(0)],
-        }
-    ];
+    let operations = vec![RoutingOperation::Gate {
+        gate: GateIdentity::H,
+        operands: vec![lq(0)],
+    }];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("duration-weighted score must succeed");
+    let score = router
+        .score_route(&operations)
+        .expect("duration-weighted score must succeed");
 
     assert!(
-        (score.weighted_score - 2.0).abs()
-            < 1.0e-12,
+        (score.weighted_score - 2.0).abs() < 1.0e-12,
         "one second at weight 2 must produce objective 2"
     );
 }
@@ -1167,79 +865,49 @@ fn duration_weight_contributes_to_objective() {
 
 #[test]
 fn calibrated_operations_are_counted() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.001,
-                Duration::from_micros(10),
-                0.01,
-                Duration::from_micros(100),
-            )
-        );
+    let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.001,
+        Duration::from_micros(10),
+        0.01,
+        Duration::from_micros(100),
+    ));
 
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
             operands: vec![lq(0)],
         },
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            }
-        ),
+        RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
     ];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("calibrated route must score");
+    let score = router
+        .score_route(&operations)
+        .expect("calibrated route must score");
 
-    assert_eq!(
-        score.calibrated_operations,
-        2
-    );
+    assert_eq!(score.calibrated_operations, 2);
 
-    assert_eq!(
-        score.unknown_operations,
-        0
-    );
+    assert_eq!(score.unknown_operations, 0);
 }
 
 #[test]
 fn unknown_calibration_is_counted() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            ExplicitUnknownModel
-        );
+    let router = NoiseAwareRouter::with_noise_model(ExplicitUnknownModel);
 
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
             operands: vec![lq(0)],
         },
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            }
-        ),
+        RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
     ];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("explicit unknown model must score");
+    let score = router
+        .score_route(&operations)
+        .expect("explicit unknown model must score");
 
-    assert_eq!(
-        score.calibrated_operations,
-        0
-    );
+    assert_eq!(score.calibrated_operations, 0);
 
-    assert_eq!(
-        score.unknown_operations,
-        2
-    );
+    assert_eq!(score.unknown_operations, 2);
 
     assert!(
         score.error_probability > 0.0,
@@ -1274,56 +942,36 @@ fn swap_weight_accepts_zero() {
 
 #[test]
 fn error_weight_rejects_negative_values() {
-    assert!(
-        NoiseAwareRouter::new()
-            .with_error_weight(-1.0)
-            .is_err()
-    );
+    assert!(NoiseAwareRouter::new().with_error_weight(-1.0).is_err());
 }
 
 #[test]
 fn duration_weight_rejects_negative_values() {
-    assert!(
-        NoiseAwareRouter::new()
-            .with_duration_weight(-1.0)
-            .is_err()
-    );
+    assert!(NoiseAwareRouter::new().with_duration_weight(-1.0).is_err());
 }
 
 #[test]
 fn swap_weight_rejects_negative_values() {
-    assert!(
-        NoiseAwareRouter::new()
-            .with_swap_weight(-1.0)
-            .is_err()
-    );
+    assert!(NoiseAwareRouter::new().with_swap_weight(-1.0).is_err());
 }
 
 #[test]
 fn error_weight_rejects_nan() {
-    assert!(
-        NoiseAwareRouter::new()
-            .with_error_weight(f64::NAN)
-            .is_err()
-    );
+    assert!(NoiseAwareRouter::new().with_error_weight(f64::NAN).is_err());
 }
 
 #[test]
 fn duration_weight_rejects_infinity() {
-    assert!(
-        NoiseAwareRouter::new()
-            .with_duration_weight(f64::INFINITY)
-            .is_err()
-    );
+    assert!(NoiseAwareRouter::new()
+        .with_duration_weight(f64::INFINITY)
+        .is_err());
 }
 
 #[test]
 fn swap_weight_rejects_weight_above_safety_ceiling() {
-    assert!(
-        NoiseAwareRouter::new()
-            .with_swap_weight(MAX_WEIGHT + 1.0)
-            .is_err()
-    );
+    assert!(NoiseAwareRouter::new()
+        .with_swap_weight(MAX_WEIGHT + 1.0)
+        .is_err());
 }
 
 // =============================================================================
@@ -1332,50 +980,32 @@ fn swap_weight_rejects_weight_above_safety_ceiling() {
 
 #[test]
 fn candidate_route_count_can_be_configured() {
-    let router =
-        NoiseAwareRouter::new()
-            .with_candidate_routes(8)
-            .expect("eight candidates must be valid");
+    let router = NoiseAwareRouter::new()
+        .with_candidate_routes(8)
+        .expect("eight candidates must be valid");
 
-    assert_eq!(
-        router.candidate_routes(),
-        8
-    );
+    assert_eq!(router.candidate_routes(), 8);
 }
 
 #[test]
 fn zero_candidate_routes_are_rejected() {
-    assert!(
-        NoiseAwareRouter::new()
-            .with_candidate_routes(0)
-            .is_err()
-    );
+    assert!(NoiseAwareRouter::new().with_candidate_routes(0).is_err());
 }
 
 #[test]
 fn excessive_candidate_routes_are_rejected() {
-    assert!(
-        NoiseAwareRouter::new()
-            .with_candidate_routes(
-                MAX_CANDIDATE_ROUTES + 1
-            )
-            .is_err()
-    );
+    assert!(NoiseAwareRouter::new()
+        .with_candidate_routes(MAX_CANDIDATE_ROUTES + 1)
+        .is_err());
 }
 
 #[test]
 fn maximum_candidate_route_count_is_accepted() {
-    let router =
-        NoiseAwareRouter::new()
-            .with_candidate_routes(
-                MAX_CANDIDATE_ROUTES
-            )
-            .expect("configured safety maximum must be accepted");
+    let router = NoiseAwareRouter::new()
+        .with_candidate_routes(MAX_CANDIDATE_ROUTES)
+        .expect("configured safety maximum must be accepted");
 
-    assert_eq!(
-        router.candidate_routes(),
-        MAX_CANDIDATE_ROUTES
-    );
+    assert_eq!(router.candidate_routes(), MAX_CANDIDATE_ROUTES);
 }
 
 // =============================================================================
@@ -1384,77 +1014,47 @@ fn maximum_candidate_route_count_is_accepted() {
 
 #[test]
 fn invalid_probability_from_model_is_rejected() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            InvalidProbabilityModel {
-                probability: 1.5,
-            }
-        );
+    let router = NoiseAwareRouter::with_noise_model(InvalidProbabilityModel { probability: 1.5 });
 
-    let operations = vec![
-        RoutingOperation::Barrier {
-            operands: Vec::new(),
-        }
-    ];
+    let operations = vec![RoutingOperation::Barrier {
+        operands: Vec::new(),
+    }];
 
     assert!(
-        router
-            .score_route(&operations)
-            .is_err(),
+        router.score_route(&operations).is_err(),
         "invalid calibration must never enter route scoring"
     );
 }
 
 #[test]
 fn nan_probability_from_model_is_rejected() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            InvalidProbabilityModel {
-                probability: f64::NAN,
-            }
-        );
+    let router = NoiseAwareRouter::with_noise_model(InvalidProbabilityModel {
+        probability: f64::NAN,
+    });
 
-    let operations = vec![
-        RoutingOperation::Barrier {
-            operands: Vec::new(),
-        }
-    ];
+    let operations = vec![RoutingOperation::Barrier {
+        operands: Vec::new(),
+    }];
 
-    assert!(
-        router
-            .score_route(&operations)
-            .is_err()
-    );
+    assert!(router.score_route(&operations).is_err());
 }
 
 #[test]
 fn infinite_probability_from_model_is_rejected() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            InvalidProbabilityModel {
-                probability: f64::INFINITY,
-            }
-        );
+    let router = NoiseAwareRouter::with_noise_model(InvalidProbabilityModel {
+        probability: f64::INFINITY,
+    });
 
-    let operations = vec![
-        RoutingOperation::Barrier {
-            operands: Vec::new(),
-        }
-    ];
+    let operations = vec![RoutingOperation::Barrier {
+        operands: Vec::new(),
+    }];
 
-    assert!(
-        router
-            .score_route(&operations)
-            .is_err()
-    );
+    assert!(router.score_route(&operations).is_err());
 }
 
 #[test]
 fn duration_accumulation_overflow_is_rejected() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            HugeDurationModel
-        );
+    let router = NoiseAwareRouter::with_noise_model(HugeDurationModel);
 
     let operations = vec![
         RoutingOperation::Barrier {
@@ -1466,9 +1066,7 @@ fn duration_accumulation_overflow_is_rejected() {
     ];
 
     assert!(
-        router
-            .score_route(&operations)
-            .is_err(),
+        router.score_route(&operations).is_err(),
         "duration overflow must be rejected rather than wrapped"
     );
 }
@@ -1479,57 +1077,41 @@ fn duration_accumulation_overflow_is_rejected() {
 
 #[test]
 fn weighted_score_combines_error_duration_and_swap_count() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.1,
-                Duration::from_secs(2),
-                0.2,
-                Duration::from_secs(3),
-            )
-        )
-        .with_error_weight(2.0)
-        .expect("error weight must be valid")
-        .with_duration_weight(4.0)
-        .expect("duration weight must be valid")
-        .with_swap_weight(5.0)
-        .expect("swap weight must be valid");
+    let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.1,
+        Duration::from_secs(2),
+        0.2,
+        Duration::from_secs(3),
+    ))
+    .with_error_weight(2.0)
+    .expect("error weight must be valid")
+    .with_duration_weight(4.0)
+    .expect("duration weight must be valid")
+    .with_swap_weight(5.0)
+    .expect("swap weight must be valid");
 
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
             operands: vec![lq(0)],
         },
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            }
-        ),
+        RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
     ];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("weighted score must succeed");
+    let score = router
+        .score_route(&operations)
+        .expect("weighted score must succeed");
 
-    let expected_fidelity =
-        (1.0 - 0.1) * (1.0 - 0.2);
+    let expected_fidelity = (1.0 - 0.1) * (1.0 - 0.2);
 
-    let expected_error =
-        1.0 - expected_fidelity;
+    let expected_error = 1.0 - expected_fidelity;
 
-    let expected_duration_seconds =
-        5.0;
+    let expected_duration_seconds = 5.0;
 
-    let expected =
-        2.0 * expected_error
-            + 4.0 * expected_duration_seconds
-            + 5.0;
+    let expected = 2.0 * expected_error + 4.0 * expected_duration_seconds + 5.0;
 
     assert!(
-        (score.weighted_score - expected).abs()
-            < 1.0e-12,
+        (score.weighted_score - expected).abs() < 1.0e-12,
         "got {}, expected {}",
         score.weighted_score,
         expected
@@ -1538,57 +1120,38 @@ fn weighted_score_combines_error_duration_and_swap_count() {
 
 #[test]
 fn swap_weight_changes_objective_without_changing_fidelity() {
-    let operations = vec![
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            }
-        )
-    ];
+    let operations = vec![RoutingOperation::Move(RoutingMove::Swap {
+        a: pq(0),
+        b: pq(1),
+    })];
 
-    let first =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.01,
-                Duration::ZERO,
-                0.01,
-                Duration::ZERO,
-            )
-        )
-        .with_swap_weight(0.0)
-        .expect("zero SWAP weight must be valid")
-        .score_route(&operations)
-        .expect("first score must succeed");
+    let first = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.01,
+        Duration::ZERO,
+        0.01,
+        Duration::ZERO,
+    ))
+    .with_swap_weight(0.0)
+    .expect("zero SWAP weight must be valid")
+    .score_route(&operations)
+    .expect("first score must succeed");
 
-    let second =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.01,
-                Duration::ZERO,
-                0.01,
-                Duration::ZERO,
-            )
-        )
-        .with_swap_weight(10.0)
-        .expect("SWAP weight must be valid")
-        .score_route(&operations)
-        .expect("second score must succeed");
+    let second = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.01,
+        Duration::ZERO,
+        0.01,
+        Duration::ZERO,
+    ))
+    .with_swap_weight(10.0)
+    .expect("SWAP weight must be valid")
+    .score_route(&operations)
+    .expect("second score must succeed");
 
-    assert_eq!(
-        first.error_probability,
-        second.error_probability
-    );
+    assert_eq!(first.error_probability, second.error_probability);
 
-    assert_eq!(
-        first.fidelity,
-        second.fidelity
-    );
+    assert_eq!(first.fidelity, second.fidelity);
 
-    assert!(
-        second.weighted_score
-            > first.weighted_score
-    );
+    assert!(second.weighted_score > first.weighted_score);
 }
 
 // =============================================================================
@@ -1597,94 +1160,44 @@ fn swap_weight_changes_objective_without_changing_fidelity() {
 
 #[test]
 fn adjacent_noise_aware_route_succeeds_without_required_movement() {
-    let topology =
-        line_topology(3);
+    let topology = line_topology(3);
 
-    let mapping =
-        identity_mapping(3);
+    let mapping = identity_mapping(3);
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            1,
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 1)];
+
+    let result = NoiseAwareRouter::new()
+        .route(
+            &RoutingInput::new(&operations, &topology, &mapping, &test_config())
+                .expect("routing input must be valid"),
         )
-    ];
+        .expect("adjacent interaction must route");
 
-    let result =
-        NoiseAwareRouter::new()
-            .route(
-                &RoutingInput::new(
-                    &operations,
-                    &topology,
-                    &mapping,
-                    &test_config(),
-                )
-                .expect("routing input must be valid")
-            )
-            .expect("adjacent interaction must route");
+    assert_eq!(result.metrics().routed_two_qubit_operations, 1);
 
-    assert_eq!(
-        result.metrics().routed_two_qubit_operations,
-        1
-    );
+    assert_eq!(result.metrics().original_operations, 1);
 
-    assert_eq!(
-        result.metrics().original_operations,
-        1
-    );
+    assert!(result.metrics().estimated_error.is_some());
 
-    assert!(
-        result
-            .metrics()
-            .estimated_error
-            .is_some()
-    );
+    assert!(result.metrics().estimated_fidelity.is_some());
 
-    assert!(
-        result
-            .metrics()
-            .estimated_fidelity
-            .is_some()
-    );
-
-    assert!(
-        result
-            .metrics()
-            .objective_value
-            .is_some()
-    );
+    assert!(result.metrics().objective_value.is_some());
 }
 
 #[test]
 fn non_adjacent_noise_aware_route_succeeds() {
-    let topology =
-        line_topology(3);
+    let topology = line_topology(3);
 
-    let mapping =
-        identity_mapping(3);
+    let mapping = identity_mapping(3);
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            2,
-        )
-    ];
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 2)];
 
-    let input =
-        RoutingInput::new(
-            &operations,
-            &topology,
-            &mapping,
-            &test_config(),
-        )
+    let input = RoutingInput::new(&operations, &topology, &mapping, &test_config())
         .expect("routing input must be valid");
 
-    let result =
-        NoiseAwareRouter::new()
-            .route(&input)
-            .expect("non-adjacent interaction must route");
+    let result = NoiseAwareRouter::new()
+        .route(&input)
+        .expect("non-adjacent interaction must route");
 
     assert!(
         result.metrics().inserted_swaps >= 1,
@@ -1696,56 +1209,31 @@ fn non_adjacent_noise_aware_route_succeeds() {
         result.metrics().inserted_swaps
     );
 
-    assert!(
-        result.metrics().estimated_error.is_some()
-    );
+    assert!(result.metrics().estimated_error.is_some());
 
-    assert!(
-        result.metrics().estimated_fidelity.is_some()
-    );
+    assert!(result.metrics().estimated_fidelity.is_some());
 
-    assert!(
-        result.metrics().estimated_execution_duration.is_some()
-    );
+    assert!(result.metrics().estimated_execution_duration.is_some());
 }
 
 #[test]
 fn single_qubit_operation_routes_without_movement() {
-    let topology =
-        line_topology(2);
+    let topology = line_topology(2);
 
-    let mapping =
-        identity_mapping(2);
+    let mapping = identity_mapping(2);
 
-    let operations = vec![
-        single_qubit_gate(
-            GateIdentity::H,
-            0,
+    let operations = vec![single_qubit_gate(GateIdentity::H, 0)];
+
+    let result = NoiseAwareRouter::new()
+        .route(
+            &RoutingInput::new(&operations, &topology, &mapping, &test_config())
+                .expect("routing input must be valid"),
         )
-    ];
+        .expect("single-qubit operation must route");
 
-    let result =
-        NoiseAwareRouter::new()
-            .route(
-                &RoutingInput::new(
-                    &operations,
-                    &topology,
-                    &mapping,
-                    &test_config(),
-                )
-                .expect("routing input must be valid")
-            )
-            .expect("single-qubit operation must route");
+    assert_eq!(result.metrics().inserted_swaps, 0);
 
-    assert_eq!(
-        result.metrics().inserted_swaps,
-        0
-    );
-
-    assert_eq!(
-        result.metrics().original_operations,
-        1
-    );
+    assert_eq!(result.metrics().original_operations, 1);
 }
 
 // =============================================================================
@@ -1754,118 +1242,69 @@ fn single_qubit_operation_routes_without_movement() {
 
 #[test]
 fn routed_result_contains_noise_quality_metrics() {
-    let topology =
-        line_topology(3);
+    let topology = line_topology(3);
 
-    let mapping =
-        identity_mapping(3);
+    let mapping = identity_mapping(3);
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            2,
-        )
-    ];
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 2)];
 
-    let result =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.001,
-                Duration::from_micros(10),
-                0.01,
-                Duration::from_micros(100),
-            )
-        )
-        .route(
-            &RoutingInput::new(
-                &operations,
-                &topology,
-                &mapping,
-                &test_config(),
-            )
-            .expect("routing input must be valid")
-        )
-        .expect("route must succeed");
+    let result = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.001,
+        Duration::from_micros(10),
+        0.01,
+        Duration::from_micros(100),
+    ))
+    .route(
+        &RoutingInput::new(&operations, &topology, &mapping, &test_config())
+            .expect("routing input must be valid"),
+    )
+    .expect("route must succeed");
 
-    let estimated_error =
-        result
-            .metrics()
-            .estimated_error
-            .expect("noise-aware result must contain estimated error");
+    let estimated_error = result
+        .metrics()
+        .estimated_error
+        .expect("noise-aware result must contain estimated error");
 
-    let estimated_fidelity =
-        result
-            .metrics()
-            .estimated_fidelity
-            .expect("noise-aware result must contain estimated fidelity");
+    let estimated_fidelity = result
+        .metrics()
+        .estimated_fidelity
+        .expect("noise-aware result must contain estimated fidelity");
 
-    let objective =
-        result
-            .metrics()
-            .objective_value
-            .expect("noise-aware result must contain objective value");
+    let objective = result
+        .metrics()
+        .objective_value
+        .expect("noise-aware result must contain objective value");
 
-    assert!(
-        estimated_error.is_finite()
-    );
+    assert!(estimated_error.is_finite());
 
-    assert!(
-        estimated_fidelity.is_finite()
-    );
+    assert!(estimated_fidelity.is_finite());
 
-    assert!(
-        objective.is_finite()
-    );
+    assert!(objective.is_finite());
 
-    assert!(
-        (0.0..=1.0).contains(
-            &estimated_error
-        )
-    );
+    assert!((0.0..=1.0).contains(&estimated_error));
 
-    assert!(
-        (0.0..=1.0).contains(
-            &estimated_fidelity
-        )
-    );
+    assert!((0.0..=1.0).contains(&estimated_fidelity));
 }
 
 #[test]
 fn result_quality_matches_metric_quality() {
-    let topology =
-        line_topology(3);
+    let topology = line_topology(3);
 
-    let mapping =
-        identity_mapping(3);
+    let mapping = identity_mapping(3);
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            2,
-        )
-    ];
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 2)];
 
-    let result =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.002,
-                Duration::from_micros(10),
-                0.01,
-                Duration::from_micros(100),
-            )
-        )
-        .route(
-            &RoutingInput::new(
-                &operations,
-                &topology,
-                &mapping,
-                &test_config(),
-            )
-            .expect("routing input must be valid")
-        )
-        .expect("route must succeed");
+    let result = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.002,
+        Duration::from_micros(10),
+        0.01,
+        Duration::from_micros(100),
+    ))
+    .route(
+        &RoutingInput::new(&operations, &topology, &mapping, &test_config())
+            .expect("routing input must be valid"),
+    )
+    .expect("route must succeed");
 
     assert_eq!(
         result.quality().estimated_error,
@@ -1894,118 +1333,67 @@ fn result_quality_matches_metric_quality() {
 
 #[test]
 fn caller_mapping_is_not_mutated_by_routing() {
-    let topology =
-        line_topology(3);
+    let topology = line_topology(3);
 
-    let mapping =
-        identity_mapping(3);
+    let mapping = identity_mapping(3);
 
-    let original =
-        mapping.clone();
+    let original = mapping.clone();
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            2,
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 2)];
+
+    let _result = NoiseAwareRouter::new()
+        .route(
+            &RoutingInput::new(&operations, &topology, &mapping, &test_config())
+                .expect("routing input must be valid"),
         )
-    ];
-
-    let _result =
-        NoiseAwareRouter::new()
-            .route(
-                &RoutingInput::new(
-                    &operations,
-                    &topology,
-                    &mapping,
-                    &test_config(),
-                )
-                .expect("routing input must be valid")
-            )
-            .expect("routing must succeed");
+        .expect("routing must succeed");
 
     assert_eq!(
-        mapping,
-        original,
+        mapping, original,
         "caller-owned mapping must remain immutable"
     );
 }
 
 #[test]
 fn initial_mapping_in_result_matches_caller_mapping() {
-    let topology =
-        line_topology(3);
+    let topology = line_topology(3);
 
-    let mapping =
-        identity_mapping(3);
+    let mapping = identity_mapping(3);
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            2,
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 2)];
+
+    let result = NoiseAwareRouter::new()
+        .route(
+            &RoutingInput::new(&operations, &topology, &mapping, &test_config())
+                .expect("routing input must be valid"),
         )
-    ];
+        .expect("routing must succeed");
 
-    let result =
-        NoiseAwareRouter::new()
-            .route(
-                &RoutingInput::new(
-                    &operations,
-                    &topology,
-                    &mapping,
-                    &test_config(),
-                )
-                .expect("routing input must be valid")
-            )
-            .expect("routing must succeed");
-
-    assert_eq!(
-        result.initial_mapping(),
-        &mapping
-    );
+    assert_eq!(result.initial_mapping(), &mapping);
 }
 
 #[test]
 fn final_mapping_remains_valid() {
-    let topology =
-        line_topology(4);
+    let topology = line_topology(4);
 
-    let mapping =
-        identity_mapping(4);
+    let mapping = identity_mapping(4);
 
     let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            3,
-        ),
-        two_qubit_gate(
-            GateIdentity::Cx,
-            1,
-            2,
-        ),
+        two_qubit_gate(GateIdentity::Cx, 0, 3),
+        two_qubit_gate(GateIdentity::Cx, 1, 2),
     ];
 
-    let result =
-        NoiseAwareRouter::new()
-            .route(
-                &RoutingInput::new(
-                    &operations,
-                    &topology,
-                    &mapping,
-                    &test_config(),
-                )
-                .expect("routing input must be valid")
-            )
-            .expect("routing must succeed");
+    let result = NoiseAwareRouter::new()
+        .route(
+            &RoutingInput::new(&operations, &topology, &mapping, &test_config())
+                .expect("routing input must be valid"),
+        )
+        .expect("routing must succeed");
 
     result
         .final_mapping()
         .validate(&topology)
-        .expect(
-            "noise-aware routing must preserve mapping validity"
-        );
+        .expect("noise-aware routing must preserve mapping validity");
 }
 
 // =============================================================================
@@ -2014,56 +1402,28 @@ fn final_mapping_remains_valid() {
 
 #[test]
 fn repeated_noise_aware_execution_is_deterministic() {
-    let topology =
-        line_topology(5);
+    let topology = line_topology(5);
 
-    let mapping =
-        identity_mapping(5);
+    let mapping = identity_mapping(5);
 
     let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            4,
-        ),
-        two_qubit_gate(
-            GateIdentity::Cx,
-            1,
-            3,
-        ),
-        two_qubit_gate(
-            GateIdentity::Cz,
-            0,
-            2,
-        ),
+        two_qubit_gate(GateIdentity::Cx, 0, 4),
+        two_qubit_gate(GateIdentity::Cx, 1, 3),
+        two_qubit_gate(GateIdentity::Cz, 0, 2),
     ];
 
-    let config =
-        test_config();
+    let config = test_config();
 
-    let input =
-        RoutingInput::new(
-            &operations,
-            &topology,
-            &mapping,
-            &config,
-        )
+    let input = RoutingInput::new(&operations, &topology, &mapping, &config)
         .expect("routing input must be valid");
 
-    let router =
-        NoiseAwareRouter::new()
-            .with_candidate_routes(4)
-            .expect("four candidates must be valid");
+    let router = NoiseAwareRouter::new()
+        .with_candidate_routes(4)
+        .expect("four candidates must be valid");
 
-    let first =
-        router
-            .route(&input)
-            .expect("first route must succeed");
+    let first = router.route(&input).expect("first route must succeed");
 
-    let second =
-        router
-            .route(&input)
-            .expect("second route must succeed");
+    let second = router.route(&input).expect("second route must succeed");
 
     assert_eq!(
         route_signature(&first),
@@ -2071,10 +1431,7 @@ fn repeated_noise_aware_execution_is_deterministic() {
         "same input/configuration must produce the same route"
     );
 
-    assert_eq!(
-        first.final_mapping(),
-        second.final_mapping()
-    );
+    assert_eq!(first.final_mapping(), second.final_mapping());
 
     assert_eq!(
         first.metrics().inserted_swaps,
@@ -2099,57 +1456,32 @@ fn repeated_noise_aware_execution_is_deterministic() {
 
 #[test]
 fn explicit_seed_preserves_reproducibility() {
-    let topology =
-        line_topology(5);
+    let topology = line_topology(5);
 
-    let mapping =
-        identity_mapping(5);
+    let mapping = identity_mapping(5);
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            4,
-        )
-    ];
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 4)];
 
-    let mut config =
-        test_config();
+    let mut config = test_config();
 
-    config.seed =
-        Some(123_456_789);
+    config.seed = Some(123_456_789);
 
-    let input =
-        RoutingInput::new(
-            &operations,
-            &topology,
-            &mapping,
-            &config,
-        )
+    let input = RoutingInput::new(&operations, &topology, &mapping, &config)
         .expect("routing input must be valid");
 
-    let router =
-        NoiseAwareRouter::new();
+    let router = NoiseAwareRouter::new();
 
-    let first =
-        router
-            .route(&input)
-            .expect("first seeded route must succeed");
+    let first = router
+        .route(&input)
+        .expect("first seeded route must succeed");
 
-    let second =
-        router
-            .route(&input)
-            .expect("second seeded route must succeed");
+    let second = router
+        .route(&input)
+        .expect("second seeded route must succeed");
 
-    assert_eq!(
-        route_signature(&first),
-        route_signature(&second)
-    );
+    assert_eq!(route_signature(&first), route_signature(&second));
 
-    assert_eq!(
-        first.final_mapping(),
-        second.final_mapping()
-    );
+    assert_eq!(first.final_mapping(), second.final_mapping());
 }
 
 // =============================================================================
@@ -2158,21 +1490,16 @@ fn explicit_seed_preserves_reproducibility() {
 
 #[test]
 fn noise_aware_router_implements_routing_algorithm_contract() {
-    let router =
-        NoiseAwareRouter::new();
+    let router = NoiseAwareRouter::new();
 
-    let config =
-        test_config();
+    let config = test_config();
 
     assert!(
         router.supports(&config),
         "NoiseAwareRouter must support RoutingAlgorithm::NoiseAware"
     );
 
-    assert_eq!(
-        RoutingAlgorithmTrait::name(&router),
-        "noise_aware"
-    );
+    assert_eq!(RoutingAlgorithmTrait::name(&router), "noise_aware");
 
     assert_eq!(
         RoutingAlgorithmTrait::version(&router),
@@ -2182,11 +1509,9 @@ fn noise_aware_router_implements_routing_algorithm_contract() {
 
 #[test]
 fn noise_aware_router_supports_auto_selection() {
-    let router =
-        NoiseAwareRouter::new();
+    let router = NoiseAwareRouter::new();
 
-    let config =
-        auto_config();
+    let config = auto_config();
 
     assert!(
         router.supports(&config),
@@ -2196,35 +1521,19 @@ fn noise_aware_router_supports_auto_selection() {
 
 #[test]
 fn noise_aware_router_rejects_explicitly_incompatible_algorithm() {
-    let router =
-        NoiseAwareRouter::new();
+    let router = NoiseAwareRouter::new();
 
-    let mut config =
-        RoutingConfig::default();
+    let mut config = RoutingConfig::default();
 
-    config.algorithm =
-        RoutingAlgorithm::Basic;
+    config.algorithm = RoutingAlgorithm::Basic;
 
-    let topology =
-        line_topology(2);
+    let topology = line_topology(2);
 
-    let mapping =
-        identity_mapping(2);
+    let mapping = identity_mapping(2);
 
-    let operations = vec![
-        single_qubit_gate(
-            GateIdentity::H,
-            0,
-        )
-    ];
+    let operations = vec![single_qubit_gate(GateIdentity::H, 0)];
 
-    let input =
-        RoutingInput::new(
-            &operations,
-            &topology,
-            &mapping,
-            &config,
-        )
+    let input = RoutingInput::new(&operations, &topology, &mapping, &config)
         .expect("input construction must succeed");
 
     assert!(
@@ -2239,35 +1548,19 @@ fn noise_aware_router_rejects_explicitly_incompatible_algorithm() {
 
 #[test]
 fn zero_sabre_trials_are_rejected() {
-    let router =
-        NoiseAwareRouter::new();
+    let router = NoiseAwareRouter::new();
 
-    let mut config =
-        test_config();
+    let mut config = test_config();
 
-    config.limits.sabre_trials =
-        0;
+    config.limits.sabre_trials = 0;
 
-    let topology =
-        line_topology(2);
+    let topology = line_topology(2);
 
-    let mapping =
-        identity_mapping(2);
+    let mapping = identity_mapping(2);
 
-    let operations = vec![
-        single_qubit_gate(
-            GateIdentity::H,
-            0,
-        )
-    ];
+    let operations = vec![single_qubit_gate(GateIdentity::H, 0)];
 
-    let input =
-        RoutingInput::new(
-            &operations,
-            &topology,
-            &mapping,
-            &config,
-        )
+    let input = RoutingInput::new(&operations, &topology, &mapping, &config)
         .expect("input construction must succeed");
 
     assert!(
@@ -2278,35 +1571,19 @@ fn zero_sabre_trials_are_rejected() {
 
 #[test]
 fn zero_routing_iterations_are_rejected() {
-    let router =
-        NoiseAwareRouter::new();
+    let router = NoiseAwareRouter::new();
 
-    let mut config =
-        test_config();
+    let mut config = test_config();
 
-    config.limits.max_iterations =
-        0;
+    config.limits.max_iterations = 0;
 
-    let topology =
-        line_topology(2);
+    let topology = line_topology(2);
 
-    let mapping =
-        identity_mapping(2);
+    let mapping = identity_mapping(2);
 
-    let operations = vec![
-        single_qubit_gate(
-            GateIdentity::H,
-            0,
-        )
-    ];
+    let operations = vec![single_qubit_gate(GateIdentity::H, 0)];
 
-    let input =
-        RoutingInput::new(
-            &operations,
-            &topology,
-            &mapping,
-            &config,
-        )
+    let input = RoutingInput::new(&operations, &topology, &mapping, &config)
         .expect("input construction must succeed");
 
     assert!(
@@ -2321,15 +1598,12 @@ fn zero_routing_iterations_are_rejected() {
 
 #[test]
 fn multiple_operations_are_scored_independently() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.01,
-                Duration::from_micros(10),
-                0.02,
-                Duration::from_micros(20),
-            )
-        );
+    let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.01,
+        Duration::from_micros(10),
+        0.02,
+        Duration::from_micros(20),
+    ));
 
     let operations = vec![
         RoutingOperation::Gate {
@@ -2340,88 +1614,44 @@ fn multiple_operations_are_scored_independently() {
             gate: GateIdentity::H,
             operands: vec![lq(1)],
         },
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            }
-        ),
+        RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
     ];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("multi-operation score must succeed");
+    let score = router
+        .score_route(&operations)
+        .expect("multi-operation score must succeed");
 
-    assert_eq!(
-        score.operations_evaluated,
-        3
-    );
+    assert_eq!(score.operations_evaluated, 3);
 
-    assert_eq!(
-        score.calibrated_operations,
-        3
-    );
+    assert_eq!(score.calibrated_operations, 3);
 
-    assert_eq!(
-        score.unknown_operations,
-        0
-    );
+    assert_eq!(score.unknown_operations, 0);
 
-    assert_eq!(
-        score.duration,
-        Duration::from_micros(40)
-    );
+    assert_eq!(score.duration, Duration::from_micros(40));
 
-    let expected_fidelity =
-        0.99_f64
-            * 0.99_f64
-            * 0.98_f64;
+    let expected_fidelity = 0.99_f64 * 0.99_f64 * 0.98_f64;
 
-    assert!(
-        (score.fidelity - expected_fidelity).abs()
-            < 1.0e-12
-    );
+    assert!((score.fidelity - expected_fidelity).abs() < 1.0e-12);
 }
 
 #[test]
 fn swap_count_is_accounted_separately_from_operation_count() {
-    let router =
-        NoiseAwareRouter::new();
+    let router = NoiseAwareRouter::new();
 
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
             operands: vec![lq(0)],
         },
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            }
-        ),
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(1),
-                b: pq(2),
-            }
-        ),
+        RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
+        RoutingOperation::Move(RoutingMove::Swap { a: pq(1), b: pq(2) }),
     ];
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("route must score");
+    let score = router.score_route(&operations).expect("route must score");
 
-    assert_eq!(
-        score.operations_evaluated,
-        3
-    );
+    assert_eq!(score.operations_evaluated, 3);
 
-    assert_eq!(
-        swap_count(&operations),
-        2
-    );
+    assert_eq!(swap_count(&operations), 2);
 }
 
 // =============================================================================
@@ -2430,54 +1660,33 @@ fn swap_count_is_accounted_separately_from_operation_count() {
 
 #[test]
 fn calibrated_model_can_assign_different_quality_to_gate_and_swap() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                0.001,
-                Duration::from_micros(10),
-                0.25,
-                Duration::from_micros(500),
-            )
-        );
+    let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        0.001,
+        Duration::from_micros(10),
+        0.25,
+        Duration::from_micros(500),
+    ));
 
-    let gate =
-        RoutingOperation::Gate {
-            gate: GateIdentity::H,
-            operands: vec![lq(0)],
-        };
+    let gate = RoutingOperation::Gate {
+        gate: GateIdentity::H,
+        operands: vec![lq(0)],
+    };
 
-    let swap =
-        RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: pq(0),
-                b: pq(1),
-            }
-        );
+    let swap = RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) });
 
-    let gate_score =
-        router
-            .score_route(&[gate])
-            .expect("gate score must succeed");
+    let gate_score = router
+        .score_route(&[gate])
+        .expect("gate score must succeed");
 
-    let swap_score =
-        router
-            .score_route(&[swap])
-            .expect("swap score must succeed");
+    let swap_score = router
+        .score_route(&[swap])
+        .expect("swap score must succeed");
 
-    assert!(
-        swap_score.error_probability
-            > gate_score.error_probability
-    );
+    assert!(swap_score.error_probability > gate_score.error_probability);
 
-    assert!(
-        swap_score.duration
-            > gate_score.duration
-    );
+    assert!(swap_score.duration > gate_score.duration);
 
-    assert!(
-        swap_score.fidelity
-            < gate_score.fidelity
-    );
+    assert!(swap_score.fidelity < gate_score.fidelity);
 }
 
 // =============================================================================
@@ -2486,64 +1695,42 @@ fn calibrated_model_can_assign_different_quality_to_gate_and_swap() {
 
 #[test]
 fn bounded_large_route_remains_numerically_valid() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            CalibratedTestModel::new(
-                1.0e-6,
-                Duration::from_nanos(10),
-                1.0e-5,
-                Duration::from_nanos(20),
-            )
-        );
+    let router = NoiseAwareRouter::with_noise_model(CalibratedTestModel::new(
+        1.0e-6,
+        Duration::from_nanos(10),
+        1.0e-5,
+        Duration::from_nanos(20),
+    ));
 
-    let mut operations =
-        Vec::with_capacity(1_000);
+    let mut operations = Vec::with_capacity(1_000);
 
     for index in 0..1_000 {
-        operations.push(
-            RoutingOperation::Gate {
-                gate: GateIdentity::H,
-                operands: vec![
-                    lq(index % 16)
-                ],
-            }
-        );
+        operations.push(RoutingOperation::Gate {
+            gate: GateIdentity::H,
+            operands: vec![lq(index % 16)],
+        });
 
         if index % 2 == 0 {
-            operations.push(
-                RoutingOperation::Move(
-                    RoutingMove::Swap {
-                        a: pq(index % 16),
-                        b: pq((index + 1) % 16),
-                    }
-                )
-            );
+            operations.push(RoutingOperation::Move(RoutingMove::Swap {
+                a: pq(index % 16),
+                b: pq((index + 1) % 16),
+            }));
         }
     }
 
-    let score =
-        router
-            .score_route(&operations)
-            .expect("bounded large route must remain scoreable");
+    let score = router
+        .score_route(&operations)
+        .expect("bounded large route must remain scoreable");
 
     assert_valid_score(&score);
 
-    assert_eq!(
-        score.operations_evaluated,
-        operations.len()
-    );
+    assert_eq!(score.operations_evaluated, operations.len());
 
-    assert!(
-        score.duration > Duration::ZERO
-    );
+    assert!(score.duration > Duration::ZERO);
 
-    assert!(
-        score.error_probability >= 0.0
-    );
+    assert!(score.error_probability >= 0.0);
 
-    assert!(
-        score.fidelity >= 0.0
-    );
+    assert!(score.fidelity >= 0.0);
 }
 
 // =============================================================================
@@ -2552,90 +1739,50 @@ fn bounded_large_route_remains_numerically_valid() {
 
 #[test]
 fn routed_result_records_noise_aware_algorithm_version() {
-    let topology =
-        line_topology(3);
+    let topology = line_topology(3);
 
-    let mapping =
-        identity_mapping(3);
+    let mapping = identity_mapping(3);
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            2,
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 2)];
+
+    let result = NoiseAwareRouter::new()
+        .route(
+            &RoutingInput::new(&operations, &topology, &mapping, &test_config())
+                .expect("routing input must be valid"),
         )
-    ];
-
-    let result =
-        NoiseAwareRouter::new()
-            .route(
-                &RoutingInput::new(
-                    &operations,
-                    &topology,
-                    &mapping,
-                    &test_config(),
-                )
-                .expect("routing input must be valid")
-            )
-            .expect("routing must succeed");
+        .expect("routing must succeed");
 
     assert_eq!(
-        result
-            .reproducibility()
-            .algorithm_version
-            .as_deref(),
+        result.reproducibility().algorithm_version.as_deref(),
         Some("zamani.noise_aware.v1")
     );
 
     assert_eq!(
-        result
-            .reproducibility()
-            .routing_version
-            .as_deref(),
+        result.reproducibility().routing_version.as_deref(),
         Some("zamani-routing-noise-aware-v1")
     );
 }
 
 #[test]
 fn routed_result_records_candidate_trial_count() {
-    let topology =
-        line_topology(3);
+    let topology = line_topology(3);
 
-    let mapping =
-        identity_mapping(3);
+    let mapping = identity_mapping(3);
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            2,
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 2)];
+
+    let router = NoiseAwareRouter::new()
+        .with_candidate_routes(3)
+        .expect("three candidates must be valid");
+
+    let result = router
+        .route(
+            &RoutingInput::new(&operations, &topology, &mapping, &test_config())
+                .expect("routing input must be valid"),
         )
-    ];
+        .expect("routing must succeed");
 
-    let router =
-        NoiseAwareRouter::new()
-            .with_candidate_routes(3)
-            .expect("three candidates must be valid");
-
-    let result =
-        router
-            .route(
-                &RoutingInput::new(
-                    &operations,
-                    &topology,
-                    &mapping,
-                    &test_config(),
-                )
-                .expect("routing input must be valid")
-            )
-            .expect("routing must succeed");
-
-    assert_eq!(
-        result
-            .reproducibility()
-            .total_trials,
-        Some(3)
-    );
+    assert_eq!(result.reproducibility().total_trials, Some(3));
 }
 
 // =============================================================================
@@ -2644,73 +1791,41 @@ fn routed_result_records_candidate_trial_count() {
 
 #[test]
 fn invalid_model_does_not_produce_a_partial_successful_score() {
-    let router =
-        NoiseAwareRouter::with_noise_model(
-            InvalidProbabilityModel {
-                probability: -0.5,
-            }
-        );
+    let router = NoiseAwareRouter::with_noise_model(InvalidProbabilityModel { probability: -0.5 });
 
-    let operations = vec![
-        RoutingOperation::Gate {
-            gate: GateIdentity::H,
-            operands: vec![lq(0)],
-        }
-    ];
+    let operations = vec![RoutingOperation::Gate {
+        gate: GateIdentity::H,
+        operands: vec![lq(0)],
+    }];
 
-    let result =
-        router.score_route(&operations);
+    let result = router.score_route(&operations);
 
-    assert!(
-        result.is_err()
-    );
+    assert!(result.is_err());
 }
 
 #[test]
 fn route_failure_does_not_mutate_caller_mapping() {
-    let topology =
-        line_topology(2);
+    let topology = line_topology(2);
 
-    let mapping =
-        identity_mapping(2);
+    let mapping = identity_mapping(2);
 
-    let original =
-        mapping.clone();
+    let original = mapping.clone();
 
-    let mut config =
-        test_config();
+    let mut config = test_config();
 
-    config.limits.max_iterations =
-        0;
+    config.limits.max_iterations = 0;
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            1,
-        )
-    ];
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 1)];
 
-    let input =
-        RoutingInput::new(
-            &operations,
-            &topology,
-            &mapping,
-            &config,
-        )
+    let input = RoutingInput::new(&operations, &topology, &mapping, &config)
         .expect("input construction must succeed");
 
-    let result =
-        NoiseAwareRouter::new()
-            .route(&input);
+    let result = NoiseAwareRouter::new().route(&input);
 
-    assert!(
-        result.is_err()
-    );
+    assert!(result.is_err());
 
     assert_eq!(
-        mapping,
-        original,
+        mapping, original,
         "failed routing must not mutate caller-owned mapping"
     );
 }
@@ -2721,38 +1836,21 @@ fn route_failure_does_not_mutate_caller_mapping() {
 
 #[test]
 fn production_defaults_are_finite_and_non_negative() {
-    assert!(
-        DEFAULT_ERROR_WEIGHT.is_finite()
-    );
+    assert!(DEFAULT_ERROR_WEIGHT.is_finite());
 
-    assert!(
-        DEFAULT_DURATION_WEIGHT.is_finite()
-    );
+    assert!(DEFAULT_DURATION_WEIGHT.is_finite());
 
-    assert!(
-        DEFAULT_SWAP_WEIGHT.is_finite()
-    );
+    assert!(DEFAULT_SWAP_WEIGHT.is_finite());
 
-    assert!(
-        DEFAULT_ERROR_WEIGHT >= 0.0
-    );
+    assert!(DEFAULT_ERROR_WEIGHT >= 0.0);
 
-    assert!(
-        DEFAULT_DURATION_WEIGHT >= 0.0
-    );
+    assert!(DEFAULT_DURATION_WEIGHT >= 0.0);
 
-    assert!(
-        DEFAULT_SWAP_WEIGHT >= 0.0
-    );
+    assert!(DEFAULT_SWAP_WEIGHT >= 0.0);
 
-    assert!(
-        DEFAULT_CANDIDATE_ROUTES > 0
-    );
+    assert!(DEFAULT_CANDIDATE_ROUTES > 0);
 
-    assert!(
-        DEFAULT_CANDIDATE_ROUTES
-            <= MAX_CANDIDATE_ROUTES
-    );
+    assert!(DEFAULT_CANDIDATE_ROUTES <= MAX_CANDIDATE_ROUTES);
 }
 
 // =============================================================================
@@ -2761,58 +1859,32 @@ fn production_defaults_are_finite_and_non_negative() {
 
 #[test]
 fn semantic_swap_operations_are_visible_in_result() {
-    let topology =
-        line_topology(3);
+    let topology = line_topology(3);
 
-    let mapping =
-        identity_mapping(3);
+    let mapping = identity_mapping(3);
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            2,
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 2)];
+
+    let result = NoiseAwareRouter::new()
+        .route(
+            &RoutingInput::new(&operations, &topology, &mapping, &test_config())
+                .expect("routing input must be valid"),
         )
-    ];
+        .expect("routing must succeed");
 
-    let result =
-        NoiseAwareRouter::new()
-            .route(
-                &RoutingInput::new(
-                    &operations,
-                    &topology,
-                    &mapping,
-                    &test_config(),
-                )
-                .expect("routing input must be valid")
-            )
-            .expect("routing must succeed");
+    let swaps = result
+        .operations()
+        .iter()
+        .filter_map(|operation| match operation {
+            RoutingOperation::Move(RoutingMove::Swap { a, b }) => Some((*a, *b)),
 
-    let swaps =
-        result
-            .operations()
-            .iter()
-            .filter_map(|operation| {
-                match operation {
-                    RoutingOperation::Move(
-                        RoutingMove::Swap { a, b }
-                    ) => Some((*a, *b)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
 
-                    _ => None,
-                }
-            })
-            .collect::<Vec<_>>();
-
-    assert_eq!(
-        swaps.len(),
-        result.metrics().inserted_swaps
-    );
+    assert_eq!(swaps.len(), result.metrics().inserted_swaps);
 
     for (a, b) in swaps {
-        assert_ne!(
-            a,
-            b,
-            "a semantic SWAP cannot connect a qubit to itself"
-        );
+        assert_ne!(a, b, "a semantic SWAP cannot connect a qubit to itself");
     }
 }

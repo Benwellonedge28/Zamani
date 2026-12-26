@@ -240,7 +240,7 @@
 //! The implementation performs no recursive traversal of nested type
 //! expressions itself. Validation is delegated to `TypeExpr`, whose repository
 //! implementation uses an iterative traversal specifically to avoid exhausting
-//! the Rust call stack on deeply nested input. 
+//! the Rust call stack on deeply nested input.
 //!
 //! # Rust requirements
 //!
@@ -354,10 +354,7 @@ impl GenericType {
     ///
     /// The default policy imposes no artificial collection or identifier
     /// limits.
-    pub fn try_new(
-        base: TypeExpr,
-        arguments: Vec<TypeExpr>,
-    ) -> Result<Self, TypeExprError> {
+    pub fn try_new(base: TypeExpr, arguments: Vec<TypeExpr>) -> Result<Self, TypeExprError> {
         let generic = Self::new(base, arguments);
         generic.validate()?;
         Ok(generic)
@@ -489,9 +486,7 @@ impl GenericType {
     /// This delegates to the canonical `TypeExpr` representation.
     #[must_use]
     pub fn arguments_require_inference(&self) -> bool {
-        self.arguments()
-            .iter()
-            .any(TypeExpr::requires_inference)
+        self.arguments().iter().any(TypeExpr::requires_inference)
     }
 
     /// Returns whether the base type requires inference.
@@ -515,10 +510,7 @@ impl GenericType {
     /// Performs structural validation using an explicit compiler policy.
     ///
     /// No language-level maximum is introduced by this method.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -648,15 +640,10 @@ mod tests {
 
     #[test]
     fn preserves_canonical_type_expr_representation() {
-        let generic = GenericType::new(
-            TypeExpr::name("Container"),
-            vec![TypeExpr::name("Element")],
-        );
+        let generic =
+            GenericType::new(TypeExpr::name("Container"), vec![TypeExpr::name("Element")]);
 
-        assert!(matches!(
-            generic.as_type_expr(),
-            TypeExpr::Generic { .. }
-        ));
+        assert!(matches!(generic.as_type_expr(), TypeExpr::Generic { .. }));
     }
 
     #[test]
@@ -674,20 +661,11 @@ mod tests {
 
     #[test]
     fn accepts_nested_generic_types() {
-        let inner = TypeExpr::generic(
-            TypeExpr::name("Inner"),
-            vec![TypeExpr::name("Element")],
-        );
+        let inner = TypeExpr::generic(TypeExpr::name("Inner"), vec![TypeExpr::name("Element")]);
 
-        let outer = GenericType::new(
-            TypeExpr::name("Outer"),
-            vec![inner],
-        );
+        let outer = GenericType::new(TypeExpr::name("Outer"), vec![inner]);
 
-        assert_eq!(
-            outer.to_source_string(),
-            "Outer<Inner<Element>>"
-        );
+        assert_eq!(outer.to_source_string(), "Outer<Inner<Element>>");
     }
 
     #[test]
@@ -695,16 +673,10 @@ mod tests {
         let argument = TypeExpr::tuple(vec![
             TypeExpr::name("Left"),
             TypeExpr::optional(TypeExpr::name("Right")),
-            TypeExpr::array(
-                TypeExpr::name("Element"),
-                None,
-            ),
+            TypeExpr::array(TypeExpr::name("Element"), None),
         ]);
 
-        let generic = GenericType::new(
-            TypeExpr::name("Container"),
-            vec![argument],
-        );
+        let generic = GenericType::new(TypeExpr::name("Container"), vec![argument]);
 
         assert_eq!(
             generic.to_source_string(),
@@ -726,10 +698,8 @@ mod tests {
 
     #[test]
     fn try_new_validates_using_canonical_validation() {
-        let result = GenericType::try_new(
-            TypeExpr::name("Container"),
-            vec![TypeExpr::name("Element")],
-        );
+        let result =
+            GenericType::try_new(TypeExpr::name("Container"), vec![TypeExpr::name("Element")]);
 
         assert!(result.is_ok());
     }
@@ -743,10 +713,7 @@ mod tests {
 
         let result = GenericType::try_new_with_policy(
             TypeExpr::name("Container"),
-            vec![
-                TypeExpr::name("A"),
-                TypeExpr::name("B"),
-            ],
+            vec![TypeExpr::name("A"), TypeExpr::name("B")],
             &policy,
         );
 
@@ -765,10 +732,7 @@ mod tests {
             .map(|index| TypeExpr::name(format!("T{index}")))
             .collect::<Vec<_>>();
 
-        let generic = GenericType::new(
-            TypeExpr::name("Many"),
-            arguments,
-        );
+        let generic = GenericType::new(TypeExpr::name("Many"), arguments);
 
         assert_eq!(generic.argument_count(), 128);
         assert!(generic.validate().is_ok());
@@ -776,10 +740,7 @@ mod tests {
 
     #[test]
     fn inference_detection_delegates_to_type_expr() {
-        let generic = GenericType::new(
-            TypeExpr::name("Container"),
-            vec![TypeExpr::Infer],
-        );
+        let generic = GenericType::new(TypeExpr::name("Container"), vec![TypeExpr::Infer]);
 
         assert!(generic.arguments_require_inference());
         assert!(generic.requires_inference());
@@ -788,10 +749,7 @@ mod tests {
     #[test]
     fn generic_base_inference_is_detected() {
         let generic = GenericType::new(
-            TypeExpr::generic(
-                TypeExpr::name("Outer"),
-                vec![TypeExpr::Infer],
-            ),
+            TypeExpr::generic(TypeExpr::name("Outer"), vec![TypeExpr::Infer]),
             vec![TypeExpr::name("Value")],
         );
 
@@ -801,30 +759,22 @@ mod tests {
 
     #[test]
     fn display_matches_source_formatting() {
-        let generic = GenericType::new(
-            TypeExpr::name("Quantum"),
-            vec![TypeExpr::name("Q")],
-        );
+        let generic = GenericType::new(TypeExpr::name("Quantum"), vec![TypeExpr::name("Q")]);
 
         assert_eq!(generic.to_string(), "Quantum<Q>");
     }
 
     #[test]
     fn variant_name_is_canonical() {
-        let generic = GenericType::new(
-            TypeExpr::name("Container"),
-            vec![TypeExpr::name("Element")],
-        );
+        let generic =
+            GenericType::new(TypeExpr::name("Container"), vec![TypeExpr::name("Element")]);
 
         assert_eq!(generic.variant_name(), "generic");
     }
 
     #[test]
     fn zero_argument_generic_is_representable() {
-        let generic = GenericType::new(
-            TypeExpr::name("Marker"),
-            Vec::new(),
-        );
+        let generic = GenericType::new(TypeExpr::name("Marker"), Vec::new());
 
         assert!(generic.is_empty());
         assert_eq!(generic.to_source_string(), "Marker<>");

@@ -84,8 +84,7 @@
 use std::collections::BTreeMap;
 
 use crate::frontend::ast::node::capabilities::capability::{
-    Capability as AstCapability,
-    CapabilityVersion as AstCapabilityVersion,
+    Capability as AstCapability, CapabilityVersion as AstCapabilityVersion,
     CapabilityVersionConstraint as AstVersionConstraint,
 };
 use crate::frontend::ast::node::metadata::NodeMetadata;
@@ -93,27 +92,18 @@ use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::source::span::{SourceId, Span};
 
 use crate::frontend::semantic::capabilities::compatibility::{
-    evaluate_compatibility,
-    CapabilityCompatibilityStatus,
+    evaluate_compatibility, CapabilityCompatibilityStatus,
 };
 use crate::frontend::semantic::capabilities::evidence::{
-    CapabilityEvidence,
-    CapabilityEvidenceResult,
-    CapabilityEvidenceSet,
-    CapabilityEvidenceStatus,
-    EvidenceOrigin,
-    EvidenceSubject,
+    CapabilityEvidence, CapabilityEvidenceResult, CapabilityEvidenceSet, CapabilityEvidenceStatus,
+    EvidenceOrigin, EvidenceSubject,
 };
 use crate::frontend::semantic::capabilities::model::{
-    CapabilityId,
-    CapabilityPropertyValue,
-    CapabilityRequirement,
-    CapabilityVersion,
+    CapabilityId, CapabilityPropertyValue, CapabilityRequirement, CapabilityVersion,
     CapabilityVersionConstraint,
 };
 use crate::frontend::semantic::capabilities::requirements::{
-    CapabilityRequirementError,
-    CapabilityRequirements,
+    CapabilityRequirementError, CapabilityRequirements,
 };
 
 /// Stable test scope. This identifies a logical environment profile, not a
@@ -125,18 +115,15 @@ fn subject() -> EvidenceSubject {
 }
 
 fn other_subject() -> EvidenceSubject {
-    EvidenceSubject::new("test.other_execution_profile")
-        .expect("other test subject must be valid")
+    EvidenceSubject::new("test.other_execution_profile").expect("other test subject must be valid")
 }
 
 fn origin(issuer: &str) -> EvidenceOrigin {
-    EvidenceOrigin::new("test.fixture", issuer, None)
-        .expect("test evidence origin must be valid")
+    EvidenceOrigin::new("test.fixture", issuer, None).expect("test evidence origin must be valid")
 }
 
 fn capability_id(namespace: &str, name: &str) -> CapabilityId {
-    CapabilityId::new(namespace, name)
-        .expect("test capability identity must be valid")
+    CapabilityId::new(namespace, name).expect("test capability identity must be valid")
 }
 
 fn quantum_capability_id() -> CapabilityId {
@@ -151,8 +138,7 @@ fn ast_capability(
 ) -> AstCapability {
     let id = NodeId::new(node_id).expect("test node ID must be nonzero");
 
-    let start = usize::try_from(node_id)
-        .expect("test node ID must fit source coordinates");
+    let start = usize::try_from(node_id).expect("test node ID must fit source coordinates");
 
     let end = start
         .checked_add(1)
@@ -161,22 +147,11 @@ fn ast_capability(
     let span = Span::from_usize(SourceId::from_raw(1), start, end)
         .expect("test source span must be valid");
 
-    AstCapability::with_version(
-        id,
-        span,
-        NodeMetadata::default(),
-        namespace,
-        name,
-        version,
-    )
-    .expect("test AST capability must be valid")
+    AstCapability::with_version(id, span, NodeMetadata::default(), namespace, name, version)
+        .expect("test AST capability must be valid")
 }
 
-fn any_version_capability(
-    node_id: u64,
-    namespace: &str,
-    name: &str,
-) -> AstCapability {
+fn any_version_capability(node_id: u64, namespace: &str, name: &str) -> AstCapability {
     ast_capability(node_id, namespace, name, AstVersionConstraint::Any)
 }
 
@@ -197,18 +172,14 @@ fn supported_evidence(
     .expect("test support evidence must be valid")
 }
 
-fn evidence_set(
-    records: impl IntoIterator<Item = CapabilityEvidence>,
-) -> CapabilityEvidenceSet {
+fn evidence_set(records: impl IntoIterator<Item = CapabilityEvidence>) -> CapabilityEvidenceSet {
     let mut set = CapabilityEvidenceSet::new();
     set.extend(records)
         .expect("test evidence records must be valid");
     set
 }
 
-fn requirements_from(
-    capabilities: &[AstCapability],
-) -> CapabilityRequirements {
+fn requirements_from(capabilities: &[AstCapability]) -> CapabilityRequirements {
     CapabilityRequirements::from_ast(capabilities.iter())
         .expect("test AST capabilities must convert successfully")
 }
@@ -274,8 +245,8 @@ fn semantic_version_constraints_obey_inclusive_boundaries() {
     assert!(CapabilityVersionConstraint::AtMost(v2).matches(v2));
     assert!(!CapabilityVersionConstraint::AtMost(v2).matches(v3));
 
-    let interval = CapabilityVersionConstraint::between(v1, v3)
-        .expect("ordered interval must be valid");
+    let interval =
+        CapabilityVersionConstraint::between(v1, v3).expect("ordered interval must be valid");
 
     assert!(interval.matches(v1));
     assert!(interval.matches(v2));
@@ -304,18 +275,15 @@ fn ast_conversion_preserves_identity_version_and_source_span() {
         AstVersionConstraint::AtLeast(version),
     );
 
-    let requirements = CapabilityRequirements::from_ast([&ast])
-        .expect("valid AST capability must convert");
+    let requirements =
+        CapabilityRequirements::from_ast([&ast]).expect("valid AST capability must convert");
 
     let node_id = NodeId::new(7).expect("valid node ID");
     let record = requirements
         .get(node_id)
         .expect("converted requirement must retain its source node");
 
-    assert_eq!(
-        record.requirement().capability(),
-        &quantum_capability_id()
-    );
+    assert_eq!(record.requirement().capability(), &quantum_capability_id());
 
     assert_eq!(
         record.requirement().version_constraint(),
@@ -333,27 +301,18 @@ fn every_ast_version_constraint_form_converts_correctly() {
     let v3 = AstCapabilityVersion::new(3, 0, 0);
 
     let cases = [
-        (
-            AstVersionConstraint::Any,
-            CapabilityVersionConstraint::Any,
-        ),
+        (AstVersionConstraint::Any, CapabilityVersionConstraint::Any),
         (
             AstVersionConstraint::Exact(v2),
-            CapabilityVersionConstraint::Exact(CapabilityVersion::new(
-                2, 0, 0,
-            )),
+            CapabilityVersionConstraint::Exact(CapabilityVersion::new(2, 0, 0)),
         ),
         (
             AstVersionConstraint::AtLeast(v2),
-            CapabilityVersionConstraint::AtLeast(CapabilityVersion::new(
-                2, 0, 0,
-            )),
+            CapabilityVersionConstraint::AtLeast(CapabilityVersion::new(2, 0, 0)),
         ),
         (
             AstVersionConstraint::AtMost(v2),
-            CapabilityVersionConstraint::AtMost(CapabilityVersion::new(
-                2, 0, 0,
-            )),
+            CapabilityVersionConstraint::AtMost(CapabilityVersion::new(2, 0, 0)),
         ),
         (
             AstVersionConstraint::Between {
@@ -368,8 +327,7 @@ fn every_ast_version_constraint_form_converts_correctly() {
     ];
 
     for (index, (source_constraint, expected)) in cases.into_iter().enumerate() {
-        let node_id =
-            u64::try_from(index + 1).expect("small test index must fit u64");
+        let node_id = u64::try_from(index + 1).expect("small test index must fit u64");
 
         let ast = ast_capability(
             node_id,
@@ -407,11 +365,9 @@ fn repeated_identical_source_node_insertion_is_idempotent() {
 
 #[test]
 fn conflicting_reuse_of_a_source_node_is_rejected_transactionally() {
-    let original =
-        any_version_capability(21, "zamani.quantum", "dynamic_control");
+    let original = any_version_capability(21, "zamani.quantum", "dynamic_control");
 
-    let additional =
-        any_version_capability(22, "zamani.classical", "parallel_execution");
+    let additional = any_version_capability(22, "zamani.classical", "parallel_execution");
 
     let conflicting = ast_capability(
         21,
@@ -445,11 +401,9 @@ fn conflicting_reuse_of_a_source_node_is_rejected_transactionally() {
 
 #[test]
 fn requirements_for_the_same_capability_keep_distinct_source_nodes() {
-    let first =
-        any_version_capability(31, "zamani.quantum", "dynamic_control");
+    let first = any_version_capability(31, "zamani.quantum", "dynamic_control");
 
-    let second =
-        any_version_capability(32, "zamani.quantum", "dynamic_control");
+    let second = any_version_capability(32, "zamani.quantum", "dynamic_control");
 
     let requirements = requirements_from(&[first, second]);
 
@@ -464,14 +418,11 @@ fn requirements_for_the_same_capability_keep_distinct_source_nodes() {
 
 #[test]
 fn requirement_iteration_is_deterministic_by_source_node_identity() {
-    let first =
-        any_version_capability(90, "zamani.quantum", "dynamic_control");
+    let first = any_version_capability(90, "zamani.quantum", "dynamic_control");
 
-    let second =
-        any_version_capability(20, "zamani.classical", "parallel_execution");
+    let second = any_version_capability(20, "zamani.classical", "parallel_execution");
 
-    let third =
-        any_version_capability(50, "zamani.tensor", "compute");
+    let third = any_version_capability(50, "zamani.tensor", "compute");
 
     let forward = requirements_from(&[first.clone(), second.clone(), third.clone()]);
     let reverse = requirements_from(&[third, second, first]);
@@ -496,11 +447,9 @@ fn requirement_iteration_is_deterministic_by_source_node_identity() {
 
 #[test]
 fn missing_evidence_never_proves_compatibility() {
-    let ast =
-        any_version_capability(41, "zamani.quantum", "dynamic_control");
+    let ast = any_version_capability(41, "zamani.quantum", "dynamic_control");
 
-    let requirements = CapabilityRequirements::from_ast([&ast])
-        .expect("requirements must convert");
+    let requirements = CapabilityRequirements::from_ast([&ast]).expect("requirements must convert");
 
     let evidence = CapabilityEvidenceSet::new();
 
@@ -518,11 +467,9 @@ fn missing_evidence_never_proves_compatibility() {
 
 #[test]
 fn evidence_from_another_scope_does_not_satisfy_a_requirement() {
-    let ast =
-        any_version_capability(42, "zamani.quantum", "dynamic_control");
+    let ast = any_version_capability(42, "zamani.quantum", "dynamic_control");
 
-    let requirements = CapabilityRequirements::from_ast([&ast])
-        .expect("requirements must convert");
+    let requirements = CapabilityRequirements::from_ast([&ast]).expect("requirements must convert");
 
     let evidence = evidence_set([supported_evidence(
         quantum_capability_id(),
@@ -557,7 +504,9 @@ fn unknown_evidence_remains_indeterminate() {
     .expect("unknown evidence is a valid claim");
 
     let mut evidence = CapabilityEvidenceSet::new();
-    evidence.insert(record).expect("evidence insertion must succeed");
+    evidence
+        .insert(record)
+        .expect("evidence insertion must succeed");
 
     let requirement = CapabilityRequirement::new(identity);
 
@@ -572,12 +521,7 @@ fn contradictory_evidence_is_not_silently_overwritten() {
     let identity = quantum_capability_id();
     let scope = subject();
 
-    let supported = supported_evidence(
-        identity.clone(),
-        scope.clone(),
-        None,
-        "support-provider",
-    );
+    let supported = supported_evidence(identity.clone(), scope.clone(), None, "support-provider");
 
     let unsupported = CapabilityEvidence::new(
         identity.clone(),
@@ -619,8 +563,7 @@ fn incompatible_version_evidence_is_reported_as_incompatible() {
         AstVersionConstraint::AtLeast(AstCapabilityVersion::new(2, 0, 0)),
     );
 
-    let requirements = CapabilityRequirements::from_ast([&ast])
-        .expect("requirements must convert");
+    let requirements = CapabilityRequirements::from_ast([&ast]).expect("requirements must convert");
 
     let evidence = evidence_set([supported_evidence(
         quantum_capability_id(),
@@ -655,9 +598,7 @@ fn missing_required_version_does_not_assume_a_version() {
 
     let requirement = CapabilityRequirement::with_version(
         identity,
-        CapabilityVersionConstraint::AtLeast(CapabilityVersion::new(
-            2, 0, 0,
-        )),
+        CapabilityVersionConstraint::AtLeast(CapabilityVersion::new(2, 0, 0)),
     );
 
     assert_eq!(
@@ -689,10 +630,11 @@ fn matching_property_evidence_satisfies_a_property_requirement() {
     .expect("valid property evidence must be constructible");
 
     let mut evidence = CapabilityEvidenceSet::new();
-    evidence.insert(record).expect("evidence insertion must succeed");
+    evidence
+        .insert(record)
+        .expect("evidence insertion must succeed");
 
-    let mut requirement =
-        CapabilityRequirement::new(identity);
+    let mut requirement = CapabilityRequirement::new(identity);
 
     requirement
         .add_property(
@@ -801,14 +743,12 @@ fn capability_collection_scales_with_input_without_hardware_limits() {
 
 #[test]
 fn compatibility_report_preserves_source_provenance() {
-    let ast =
-        any_version_capability(61, "zamani.quantum", "dynamic_control");
+    let ast = any_version_capability(61, "zamani.quantum", "dynamic_control");
 
     let expected_span = *ast.node().span();
     let expected_node = ast.id();
 
-    let requirements = CapabilityRequirements::from_ast([&ast])
-        .expect("requirements must convert");
+    let requirements = CapabilityRequirements::from_ast([&ast]).expect("requirements must convert");
 
     let evidence = evidence_set([supported_evidence(
         quantum_capability_id(),
@@ -826,10 +766,7 @@ fn compatibility_report_preserves_source_provenance() {
 
     assert_eq!(result.source_node(), expected_node);
     assert_eq!(result.source_span(), &expected_span);
-    assert_eq!(
-        result.status(),
-        CapabilityCompatibilityStatus::Satisfied
-    );
+    assert_eq!(result.status(), CapabilityCompatibilityStatus::Satisfied);
 }
 
 #[test]

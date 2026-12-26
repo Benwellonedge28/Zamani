@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -79,10 +78,7 @@ use core::fmt;
 use std::error::Error;
 
 use crate::classical::execution::requirements::ExecutionRequirements;
-use crate::frontend::semantic::resources::model::{
-    ResourceConstraint,
-    ResourceRequirement,
-};
+use crate::frontend::semantic::resources::model::{ResourceConstraint, ResourceRequirement};
 
 /// Result type for resource validation operations.
 pub type ResourceValidationResult<T> = Result<T, ResourceValidationError>;
@@ -168,21 +164,11 @@ impl ResourceValidationIssueKind {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::IncompleteRequirements => {
-                "classical.resources.incomplete_requirements"
-            }
-            Self::RequirementBudgetExceeded => {
-                "classical.resources.requirement_budget_exceeded"
-            }
-            Self::ConstraintBudgetExceeded => {
-                "classical.resources.constraint_budget_exceeded"
-            }
-            Self::InvalidRequirement => {
-                "classical.resources.invalid_requirement"
-            }
-            Self::InvalidConstraint => {
-                "classical.resources.invalid_constraint"
-            }
+            Self::IncompleteRequirements => "classical.resources.incomplete_requirements",
+            Self::RequirementBudgetExceeded => "classical.resources.requirement_budget_exceeded",
+            Self::ConstraintBudgetExceeded => "classical.resources.constraint_budget_exceeded",
+            Self::InvalidRequirement => "classical.resources.invalid_requirement",
+            Self::InvalidConstraint => "classical.resources.invalid_constraint",
         }
     }
 }
@@ -302,10 +288,7 @@ impl ResourceValidationReport {
     /// Return whether every supplied collection entry was examined.
     #[must_use]
     pub const fn is_complete(&self) -> bool {
-        matches!(
-            self.completeness,
-            ResourceValidationCompleteness::Complete
-        )
+        matches!(self.completeness, ResourceValidationCompleteness::Complete)
     }
 
     /// Return whether validation completed without any findings.
@@ -380,16 +363,10 @@ impl ResourceValidationReport {
 /// semantic values.
 pub trait ResourceSemanticsValidator {
     /// Validate one canonical resource requirement.
-    fn validate_requirement(
-        &self,
-        requirement: &ResourceRequirement,
-    ) -> Result<(), String>;
+    fn validate_requirement(&self, requirement: &ResourceRequirement) -> Result<(), String>;
 
     /// Validate one canonical resource constraint.
-    fn validate_constraint(
-        &self,
-        constraint: &ResourceConstraint,
-    ) -> Result<(), String>;
+    fn validate_constraint(&self, constraint: &ResourceConstraint) -> Result<(), String>;
 }
 
 /// Validate the resource inputs in an execution-requirements aggregate.
@@ -427,19 +404,9 @@ where
         ));
     }
 
-    validate_requirements(
-        requirements,
-        policy,
-        validator,
-        &mut report,
-    );
+    validate_requirements(requirements, policy, validator, &mut report);
 
-    validate_constraints(
-        requirements,
-        policy,
-        validator,
-        &mut report,
-    );
+    validate_constraints(requirements, policy, validator, &mut report);
 
     report
 }
@@ -449,8 +416,7 @@ fn validate_requirements<V>(
     policy: ResourceValidationPolicy,
     validator: &V,
     report: &mut ResourceValidationReport,
-)
-where
+) where
     V: ResourceSemanticsValidator + ?Sized,
 {
     let entries = requirements.resource_requirements();
@@ -491,8 +457,7 @@ fn validate_constraints<V>(
     policy: ResourceValidationPolicy,
     validator: &V,
     report: &mut ResourceValidationReport,
-)
-where
+) where
     V: ResourceSemanticsValidator + ?Sized,
 {
     let entries = requirements.resource_constraints();
@@ -567,9 +532,7 @@ impl Error for ResourceValidationError {}
 ///
 /// This helper deliberately distinguishes incomplete validation from a
 /// complete validation that found invalid resource inputs.
-pub fn ensure_valid(
-    report: &ResourceValidationReport,
-) -> ResourceValidationResult<()> {
+pub fn ensure_valid(report: &ResourceValidationReport) -> ResourceValidationResult<()> {
     if !report.is_complete() {
         return Err(ResourceValidationError::Incomplete {
             issue_count: report.issue_count(),
@@ -593,17 +556,11 @@ mod tests {
     struct AcceptAll;
 
     impl ResourceSemanticsValidator for AcceptAll {
-        fn validate_requirement(
-            &self,
-            _requirement: &ResourceRequirement,
-        ) -> Result<(), String> {
+        fn validate_requirement(&self, _requirement: &ResourceRequirement) -> Result<(), String> {
             Ok(())
         }
 
-        fn validate_constraint(
-            &self,
-            _constraint: &ResourceConstraint,
-        ) -> Result<(), String> {
+        fn validate_constraint(&self, _constraint: &ResourceConstraint) -> Result<(), String> {
             Ok(())
         }
     }
@@ -645,9 +602,7 @@ mod tests {
 
         assert!(!report.is_complete());
         assert!(!report.is_valid());
-        assert!(report.has_issue(
-            ResourceValidationIssueKind::IncompleteRequirements
-        ));
+        assert!(report.has_issue(ResourceValidationIssueKind::IncompleteRequirements));
         assert!(matches!(
             ensure_valid(&report),
             Err(ResourceValidationError::Incomplete { .. })

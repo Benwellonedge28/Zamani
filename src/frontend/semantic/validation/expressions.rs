@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Expression graph validation and semantic-check orchestration.
@@ -196,11 +195,7 @@ pub struct TypeCheckOutcome {
 ///
 /// Child types are provided in the same order as `node.children`.
 pub trait ExpressionTypeChecker {
-    fn infer(
-        &self,
-        node: &ExpressionNode,
-        child_types: &[TypeRef],
-    ) -> TypeCheckOutcome;
+    fn infer(&self, node: &ExpressionNode, child_types: &[TypeRef]) -> TypeCheckOutcome;
 }
 
 /// Whether an expression has a fully established type after this pass.
@@ -269,10 +264,7 @@ impl ExpressionValidationResult {
 /// No fixed graph-size limit is imposed here. A semantic session handling
 /// untrusted or exceptionally large inputs should enforce configurable work,
 /// memory, cancellation, or diagnostic budgets around this call.
-pub fn validate_expressions<P, T>(
-    provider: &P,
-    type_checker: &T,
-) -> ExpressionValidationResult
+pub fn validate_expressions<P, T>(provider: &P, type_checker: &T) -> ExpressionValidationResult
 where
     P: ExpressionProvider,
     T: ExpressionTypeChecker,
@@ -498,12 +490,15 @@ where
         let outcome = type_checker.infer(node, &child_types);
 
         for issue in outcome.issues {
-            result.diagnostics.push(ExpressionDiagnostic::new(
-                ExpressionDiagnosticCode::TypeCheckFailure,
-                format!("{}: {}", issue.code, issue.message),
-                Some(id.clone()),
-                Some(node.location.clone()),
-            ).with_related_many(issue.related));
+            result.diagnostics.push(
+                ExpressionDiagnostic::new(
+                    ExpressionDiagnosticCode::TypeCheckFailure,
+                    format!("{}: {}", issue.code, issue.message),
+                    Some(id.clone()),
+                    Some(node.location.clone()),
+                )
+                .with_related_many(issue.related),
+            );
         }
 
         match outcome.ty {
@@ -610,11 +605,7 @@ mod tests {
     struct TestTypeChecker;
 
     impl ExpressionTypeChecker for TestTypeChecker {
-        fn infer(
-            &self,
-            node: &ExpressionNode,
-            _child_types: &[TypeRef],
-        ) -> TypeCheckOutcome {
+        fn infer(&self, node: &ExpressionNode, _child_types: &[TypeRef]) -> TypeCheckOutcome {
             TypeCheckOutcome {
                 ty: Some(TypeRef(format!("type:{}", node.kind))),
                 issues: Vec::new(),
@@ -658,12 +649,14 @@ mod tests {
         let result = validate_expressions(&provider, &TestTypeChecker);
 
         assert!(!result.is_complete());
-        assert!(result.diagnostics.iter().any(|d| {
-            d.code == ExpressionDiagnosticCode::MissingExpressionNode
-        }));
-        assert!(result.diagnostics.iter().any(|d| {
-            d.code == ExpressionDiagnosticCode::MissingChildType
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|d| { d.code == ExpressionDiagnosticCode::MissingExpressionNode }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|d| { d.code == ExpressionDiagnosticCode::MissingChildType }));
     }
 
     #[test]
@@ -676,9 +669,10 @@ mod tests {
         let result = validate_expressions(&provider, &TestTypeChecker);
 
         assert!(!result.is_complete());
-        assert!(result.diagnostics.iter().any(|d| {
-            d.code == ExpressionDiagnosticCode::ExpressionCycle
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|d| { d.code == ExpressionDiagnosticCode::ExpressionCycle }));
     }
 
     #[test]
@@ -697,9 +691,10 @@ mod tests {
         let result = validate_expressions(&provider, &TestTypeChecker);
 
         assert!(!result.is_complete());
-        assert!(result.diagnostics.iter().any(|d| {
-            d.code == ExpressionDiagnosticCode::InvalidSourceLocation
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|d| { d.code == ExpressionDiagnosticCode::InvalidSourceLocation }));
     }
 
     #[test]
@@ -707,11 +702,7 @@ mod tests {
         struct EmptyTypeChecker;
 
         impl ExpressionTypeChecker for EmptyTypeChecker {
-            fn infer(
-                &self,
-                _node: &ExpressionNode,
-                _child_types: &[TypeRef],
-            ) -> TypeCheckOutcome {
+            fn infer(&self, _node: &ExpressionNode, _child_types: &[TypeRef]) -> TypeCheckOutcome {
                 TypeCheckOutcome {
                     ty: Some(TypeRef(String::new())),
                     issues: Vec::new(),
@@ -726,9 +717,10 @@ mod tests {
         let result = validate_expressions(&provider, &EmptyTypeChecker);
 
         assert!(!result.is_complete());
-        assert!(result.diagnostics.iter().any(|d| {
-            d.code == ExpressionDiagnosticCode::EmptyTypeIdentity
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|d| { d.code == ExpressionDiagnosticCode::EmptyTypeIdentity }));
     }
 
     #[test]

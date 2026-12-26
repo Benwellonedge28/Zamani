@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -187,10 +186,7 @@ use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::frontend::semantic::domains::ai::{
-    AiOperationKind,
-    QualifiedName,
-};
+use crate::frontend::semantic::domains::ai::{AiOperationKind, QualifiedName};
 
 use crate::ai::version::AiOperationSetVersion;
 
@@ -422,38 +418,27 @@ pub enum AiRegistryError {
 impl fmt::Display for AiRegistryError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidNamespace { namespace } => write!(
-                formatter,
-                "invalid AI operation namespace {namespace:?}"
-            ),
+            Self::InvalidNamespace { namespace } => {
+                write!(formatter, "invalid AI operation namespace {namespace:?}")
+            }
 
-            Self::InvalidName { name } => write!(
-                formatter,
-                "invalid AI operation name {name:?}"
-            ),
+            Self::InvalidName { name } => write!(formatter, "invalid AI operation name {name:?}"),
 
             Self::InvalidCustomKind { namespace, name } => write!(
                 formatter,
                 "invalid custom AI operation category {namespace:?}::{name:?}"
             ),
 
-            Self::InvalidMetadata { field } => write!(
-                formatter,
-                "invalid AI operation metadata field: {field}"
-            ),
+            Self::InvalidMetadata { field } => {
+                write!(formatter, "invalid AI operation metadata field: {field}")
+            }
 
-            Self::DuplicateOperation {
-                operation,
-                version,
-            } => write!(
+            Self::DuplicateOperation { operation, version } => write!(
                 formatter,
                 "AI operation {operation:?} version {version} is already registered"
             ),
 
-            Self::UnknownOperation {
-                operation,
-                version,
-            } => write!(
+            Self::UnknownOperation { operation, version } => write!(
                 formatter,
                 "AI operation {operation:?} version {version} is not registered"
             ),
@@ -467,16 +452,11 @@ impl Error for AiRegistryError {}
 // Validation helpers
 // ============================================================================
 
-fn validate_identity_component(
-    value: &str,
-) -> bool {
-    !value.trim().is_empty()
-        && !value.chars().any(char::is_control)
+fn validate_identity_component(value: &str) -> bool {
+    !value.trim().is_empty() && !value.chars().any(char::is_control)
 }
 
-fn validate_qualified_name(
-    name: &QualifiedName,
-) -> Result<(), AiRegistryError> {
+fn validate_qualified_name(name: &QualifiedName) -> Result<(), AiRegistryError> {
     if !validate_identity_component(&name.namespace) {
         return Err(AiRegistryError::InvalidNamespace {
             namespace: name.namespace.clone(),
@@ -492,12 +472,9 @@ fn validate_qualified_name(
     Ok(())
 }
 
-fn validate_operation_kind(
-    kind: &AiOperationKind,
-) -> Result<(), AiRegistryError> {
+fn validate_operation_kind(kind: &AiOperationKind) -> Result<(), AiRegistryError> {
     if let AiOperationKind::Custom(name) = kind {
-        if !validate_identity_component(&name.namespace)
-            || !validate_identity_component(&name.name)
+        if !validate_identity_component(&name.namespace) || !validate_identity_component(&name.name)
         {
             return Err(AiRegistryError::InvalidCustomKind {
                 namespace: name.namespace.clone(),
@@ -509,10 +486,7 @@ fn validate_operation_kind(
     Ok(())
 }
 
-fn validate_metadata_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), AiRegistryError> {
+fn validate_metadata_text(field: &'static str, value: &str) -> Result<(), AiRegistryError> {
     if !validate_identity_component(value) {
         return Err(AiRegistryError::InvalidMetadata { field });
     }
@@ -520,9 +494,7 @@ fn validate_metadata_text(
     Ok(())
 }
 
-fn validate_description(
-    value: &str,
-) -> Result<(), AiRegistryError> {
+fn validate_description(value: &str) -> Result<(), AiRegistryError> {
     if value.trim().is_empty() || value.contains('\0') {
         return Err(AiRegistryError::InvalidMetadata {
             field: "description",
@@ -549,10 +521,7 @@ fn validate_description(
 /// the other's index.
 #[derive(Debug, Clone, Default)]
 pub struct AiOperationRegistry {
-    operations: BTreeMap<
-        AiOperationKey,
-        Arc<AiOperationDescriptor>,
-    >,
+    operations: BTreeMap<AiOperationKey, Arc<AiOperationDescriptor>>,
 }
 
 impl AiOperationRegistry {
@@ -625,10 +594,7 @@ impl AiOperationRegistry {
     ///
     /// Returns the first validation or duplicate-registration error.
     /// On failure, the original registry remains unchanged.
-    pub fn register_batch<I>(
-        &mut self,
-        descriptors: I,
-    ) -> Result<(), AiRegistryError>
+    pub fn register_batch<I>(&mut self, descriptors: I) -> Result<(), AiRegistryError>
     where
         I: IntoIterator<Item = AiOperationDescriptor>,
     {
@@ -646,10 +612,7 @@ impl AiOperationRegistry {
                 });
             }
 
-            staged.insert(
-                key,
-                Arc::new(descriptor),
-            );
+            staged.insert(key, Arc::new(descriptor));
         }
 
         self.operations = staged;
@@ -697,11 +660,7 @@ impl AiOperationRegistry {
 
     /// Returns whether an exact operation registration exists.
     #[must_use]
-    pub fn contains(
-        &self,
-        name: &QualifiedName,
-        version: AiOperationSetVersion,
-    ) -> bool {
+    pub fn contains(&self, name: &QualifiedName, version: AiOperationSetVersion) -> bool {
         self.operations.contains_key(&AiOperationKey {
             name: name.clone(),
             version,
@@ -711,9 +670,7 @@ impl AiOperationRegistry {
     /// Iterates over all registered declarations in deterministic order.
     ///
     /// Ordering is by qualified operation name and then exact version.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &Arc<AiOperationDescriptor>> {
+    pub fn iter(&self) -> impl Iterator<Item = &Arc<AiOperationDescriptor>> {
         self.operations.values()
     }
 
@@ -756,9 +713,7 @@ impl AiOperationRegistry {
     }
 }
 
-fn qualified_name_string(
-    name: &QualifiedName,
-) -> String {
+fn qualified_name_string(name: &QualifiedName) -> String {
     format!("{}::{}", name.namespace, name.name)
 }
 
@@ -771,34 +726,16 @@ mod tests {
     use super::*;
 
     fn operation_name() -> QualifiedName {
-        QualifiedName::new(
-            "zamani.ai",
-            "inference",
-        )
-        .expect("valid operation name")
+        QualifiedName::new("zamani.ai", "inference").expect("valid operation name")
     }
 
-    fn operation(
-        version: AiOperationSetVersion,
-    ) -> AiOperationDescriptor {
-        AiOperationDescriptor::new(
-            operation_name(),
-            AiOperationKind::Inference,
-            version,
-        )
-        .expect("valid operation descriptor")
+    fn operation(version: AiOperationSetVersion) -> AiOperationDescriptor {
+        AiOperationDescriptor::new(operation_name(), AiOperationKind::Inference, version)
+            .expect("valid operation descriptor")
     }
 
-    fn version(
-        major: u32,
-        minor: u32,
-        patch: u32,
-    ) -> AiOperationSetVersion {
-        AiOperationSetVersion::new(
-            major,
-            minor,
-            patch,
-        )
+    fn version(major: u32, minor: u32, patch: u32) -> AiOperationSetVersion {
+        AiOperationSetVersion::new(major, minor, patch)
     }
 
     #[test]
@@ -860,15 +797,9 @@ mod tests {
 
         assert_eq!(registry.len(), 2);
 
-        assert!(registry.contains(
-            &operation_name(),
-            version(1, 0, 0),
-        ));
+        assert!(registry.contains(&operation_name(), version(1, 0, 0),));
 
-        assert!(registry.contains(
-            &operation_name(),
-            version(2, 0, 0),
-        ));
+        assert!(registry.contains(&operation_name(), version(2, 0, 0),));
     }
 
     #[test]
@@ -880,10 +811,7 @@ mod tests {
             .expect("registration succeeds");
 
         assert!(matches!(
-            registry.resolve(
-                &operation_name(),
-                version(1, 0, 0),
-            ),
+            registry.resolve(&operation_name(), version(1, 0, 0),),
             Err(AiRegistryError::UnknownOperation { .. })
         ));
     }
@@ -893,10 +821,7 @@ mod tests {
         let registry = AiOperationRegistry::new();
 
         assert!(matches!(
-            registry.resolve(
-                &operation_name(),
-                version(1, 0, 0),
-            ),
+            registry.resolve(&operation_name(), version(1, 0, 0),),
             Err(AiRegistryError::UnknownOperation { .. })
         ));
     }
@@ -922,10 +847,7 @@ mod tests {
         // The first staged entry must not have been published.
         assert_eq!(registry.len(), 1);
 
-        assert!(!registry.contains(
-            &operation_name(),
-            version(2, 0, 0),
-        ));
+        assert!(!registry.contains(&operation_name(), version(2, 0, 0),));
     }
 
     #[test]
@@ -955,17 +877,11 @@ mod tests {
             ])
             .expect("registration succeeds");
 
-        let versions: Vec<_> = registry
-            .versions_for(&operation_name())
-            .collect();
+        let versions: Vec<_> = registry.versions_for(&operation_name()).collect();
 
         assert_eq!(
             versions,
-            vec![
-                version(1, 0, 0),
-                version(1, 2, 0),
-                version(2, 0, 0),
-            ]
+            vec![version(1, 0, 0), version(1, 2, 0), version(2, 0, 0),]
         );
     }
 
@@ -981,22 +897,13 @@ mod tests {
             .register(operation(version(2, 0, 0)))
             .expect("second version");
 
-        let removed = registry.remove(
-            &operation_name(),
-            version(1, 0, 0),
-        );
+        let removed = registry.remove(&operation_name(), version(1, 0, 0));
 
         assert!(removed.is_some());
 
-        assert!(!registry.contains(
-            &operation_name(),
-            version(1, 0, 0),
-        ));
+        assert!(!registry.contains(&operation_name(), version(1, 0, 0),));
 
-        assert!(registry.contains(
-            &operation_name(),
-            version(2, 0, 0),
-        ));
+        assert!(registry.contains(&operation_name(), version(2, 0, 0),));
     }
 
     #[test]
@@ -1007,10 +914,7 @@ mod tests {
             .register(operation(version(1, 0, 0)))
             .expect("registration succeeds");
 
-        registry.remove(
-            &operation_name(),
-            version(1, 0, 0),
-        );
+        registry.remove(&operation_name(), version(1, 0, 0));
 
         assert_eq!(snapshot.version(), version(1, 0, 0));
         assert!(registry.is_empty());
@@ -1026,10 +930,7 @@ mod tests {
 
         let snapshot = registry.snapshot();
 
-        registry.remove(
-            &operation_name(),
-            version(1, 0, 0),
-        );
+        registry.remove(&operation_name(), version(1, 0, 0));
 
         assert_eq!(registry.len(), 0);
         assert_eq!(snapshot.len(), 1);
@@ -1038,19 +939,13 @@ mod tests {
     #[test]
     fn custom_operation_categories_are_supported() {
         let custom_kind = AiOperationKind::Custom(
-            QualifiedName::new(
-                "future.neuromorphic",
-                "event_inference",
-            )
-            .expect("valid custom category"),
+            QualifiedName::new("future.neuromorphic", "event_inference")
+                .expect("valid custom category"),
         );
 
         let descriptor = AiOperationDescriptor::new(
-            QualifiedName::new(
-                "future.neuromorphic",
-                "spike_operation",
-            )
-            .expect("valid operation name"),
+            QualifiedName::new("future.neuromorphic", "spike_operation")
+                .expect("valid operation name"),
             custom_kind.clone(),
             version(1, 0, 0),
         )
@@ -1067,30 +962,18 @@ mod tests {
             .with_description("AI inference operation")
             .expect("valid description");
 
-        assert_eq!(
-            descriptor.schema_revision(),
-            Some("ai.inference.v1")
-        );
+        assert_eq!(descriptor.schema_revision(), Some("ai.inference.v1"));
 
-        assert_eq!(
-            descriptor.description(),
-            Some("AI inference operation")
-        );
+        assert_eq!(descriptor.description(), Some("AI inference operation"));
     }
 
     #[test]
     fn invalid_metadata_is_rejected() {
-        assert!(
-            operation(version(1, 0, 0))
-                .with_schema_revision("")
-                .is_err()
-        );
+        assert!(operation(version(1, 0, 0))
+            .with_schema_revision("")
+            .is_err());
 
-        assert!(
-            operation(version(1, 0, 0))
-                .with_description("   ")
-                .is_err()
-        );
+        assert!(operation(version(1, 0, 0)).with_description("   ").is_err());
     }
 
     #[test]
@@ -1108,32 +991,16 @@ mod tests {
     fn iteration_is_deterministic() {
         let mut registry = AiOperationRegistry::new();
 
-        let first = QualifiedName::new(
-            "zamani.ai",
-            "training",
-        )
-        .expect("valid name");
+        let first = QualifiedName::new("zamani.ai", "training").expect("valid name");
 
-        let second = QualifiedName::new(
-            "zamani.ai",
-            "inference",
-        )
-        .expect("valid name");
+        let second = QualifiedName::new("zamani.ai", "inference").expect("valid name");
 
         registry
             .register_batch(vec![
-                AiOperationDescriptor::new(
-                    first,
-                    AiOperationKind::Training,
-                    version(1, 0, 0),
-                )
-                .expect("valid descriptor"),
-                AiOperationDescriptor::new(
-                    second,
-                    AiOperationKind::Inference,
-                    version(1, 0, 0),
-                )
-                .expect("valid descriptor"),
+                AiOperationDescriptor::new(first, AiOperationKind::Training, version(1, 0, 0))
+                    .expect("valid descriptor"),
+                AiOperationDescriptor::new(second, AiOperationKind::Inference, version(1, 0, 0))
+                    .expect("valid descriptor"),
             ])
             .expect("registration succeeds");
 

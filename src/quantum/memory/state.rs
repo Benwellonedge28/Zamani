@@ -204,21 +204,9 @@ use std::fmt;
 use std::time::Duration;
 
 use super::errors::MemoryError;
-use super::types::{
-    AmplitudeCount,
-    ByteCount,
-    ClassicalBitCount,
-    MemoryId,
-    QubitCount,
-    StateId,
-};
+use super::types::{AmplitudeCount, ByteCount, ClassicalBitCount, MemoryId, QubitCount, StateId};
 
-use crate::quantum::ir::{
-    ClassicalBitId,
-    OperationId,
-    PhysicalQubitId,
-    QubitId,
-};
+use crate::quantum::ir::{ClassicalBitId, OperationId, PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Result aliases
@@ -557,10 +545,7 @@ impl StateConsistency {
     pub const fn is_consistent(self) -> bool {
         matches!(
             self,
-            Self::Consistent
-                | Self::Synchronized
-                | Self::Distributed
-                | Self::ProviderManaged
+            Self::Consistent | Self::Synchronized | Self::Distributed | Self::ProviderManaged
         )
     }
 
@@ -1571,10 +1556,7 @@ pub trait QuantumStateProvider: Send + Sync {
     ///
     /// The provider must perform all memory-limit checks before allocating
     /// large resources.
-    fn create(
-        &self,
-        requirements: &StateRequirements,
-    ) -> StateResult<Box<dyn QuantumState>>;
+    fn create(&self, requirements: &StateRequirements) -> StateResult<Box<dyn QuantumState>>;
 }
 
 // =============================================================================
@@ -1631,9 +1613,7 @@ impl StateProviderMatch {
 ///
 /// This function checks only invariants that are independent of the actual
 /// state representation.
-pub fn validate_operation_descriptor(
-    operation: &dyn StateOperation,
-) -> StateResult<()> {
+pub fn validate_operation_descriptor(operation: &dyn StateOperation) -> StateResult<()> {
     let name = operation.name();
 
     if name.is_empty() {
@@ -1660,17 +1640,13 @@ pub fn validate_operation_descriptor(
 
     validate_finite_parameters(operation.parameters())?;
 
-    if operation.kind() == StateOperationKind::Measure
-        && operation.logical_qubits().is_empty()
-    {
+    if operation.kind() == StateOperationKind::Measure && operation.logical_qubits().is_empty() {
         return Err(MemoryError::invalid_argument(
             "measurement operation must address at least one logical qubit",
         ));
     }
 
-    if operation.kind() == StateOperationKind::Reset
-        && operation.logical_qubits().is_empty()
-    {
+    if operation.kind() == StateOperationKind::Reset && operation.logical_qubits().is_empty() {
         return Err(MemoryError::invalid_argument(
             "reset operation must address at least one logical qubit",
         ));
@@ -1705,9 +1681,7 @@ pub fn validate_unique_qubits(qubits: &[QubitId]) -> StateResult<()> {
 }
 
 /// Validates physical-qubit uniqueness.
-pub fn validate_unique_physical_qubits(
-    qubits: &[PhysicalQubitId],
-) -> StateResult<()> {
+pub fn validate_unique_physical_qubits(qubits: &[PhysicalQubitId]) -> StateResult<()> {
     for (position, qubit) in qubits.iter().enumerate() {
         if qubits[position + 1..].iter().any(|other| other == qubit) {
             return Err(MemoryError::invalid_argument(
@@ -1731,10 +1705,7 @@ pub fn validate_finite_parameters(parameters: &[f64]) -> StateResult<()> {
 }
 
 /// Validates an optional provider/device name.
-pub fn validate_optional_name(
-    value: Option<&str>,
-    field: &str,
-) -> StateResult<()> {
+pub fn validate_optional_name(value: Option<&str>, field: &str) -> StateResult<()> {
     let Some(value) = value else {
         return Ok(());
     };
@@ -1757,9 +1728,7 @@ pub fn validate_optional_name(
 // =============================================================================
 
 /// Validates state requirements before provider selection.
-pub fn validate_state_requirements(
-    requirements: &StateRequirements,
-) -> StateResult<()> {
+pub fn validate_state_requirements(requirements: &StateRequirements) -> StateResult<()> {
     if let Some(maximum_memory) = requirements.maximum_memory {
         if maximum_memory.is_zero() && requirements.qubits.is_non_zero() {
             return Err(MemoryError::invalid_argument(
@@ -1841,9 +1810,7 @@ pub fn begin_state_operation(
 }
 
 /// Validates that a state can be used after an operation.
-pub fn finish_state_operation(
-    state: &dyn QuantumState,
-) -> StateResult<()> {
+pub fn finish_state_operation(state: &dyn QuantumState) -> StateResult<()> {
     if state.lifecycle().is_terminal() {
         return Err(MemoryError::lifetime_violation(
             "quantum state became terminal during operation",
@@ -1859,10 +1826,7 @@ pub fn finish_state_operation(
 
 /// Returns whether two state objects represent the same logical state
 /// resource.
-pub fn same_state_identity(
-    left: &dyn QuantumState,
-    right: &dyn QuantumState,
-) -> bool {
+pub fn same_state_identity(left: &dyn QuantumState, right: &dyn QuantumState) -> bool {
     left.state_id() == right.state_id()
 }
 
@@ -1870,10 +1834,7 @@ pub fn same_state_identity(
 ///
 /// Different IDs alone do not prove mathematical independence, so this helper
 /// only establishes resource identity independence.
-pub fn independently_identified(
-    left: &dyn QuantumState,
-    right: &dyn QuantumState,
-) -> bool {
+pub fn independently_identified(left: &dyn QuantumState, right: &dyn QuantumState) -> bool {
     !same_state_identity(left, right)
 }
 
@@ -2080,10 +2041,7 @@ pub trait StateMigrationTarget: Send + Sync {
 
     /// Migrates the state without mutating the source unless the concrete
     /// migration contract explicitly permits move semantics.
-    fn migrate(
-        &self,
-        state: &dyn QuantumState,
-    ) -> StateResult<Box<dyn QuantumState>>;
+    fn migrate(&self, state: &dyn QuantumState) -> StateResult<Box<dyn QuantumState>>;
 }
 
 // =============================================================================
@@ -2125,10 +2083,7 @@ impl StateCollection {
     /// Inserts a state.
     ///
     /// Duplicate state IDs are rejected.
-    pub fn insert(
-        &mut self,
-        state: Box<dyn QuantumState>,
-    ) -> StateResult<()> {
+    pub fn insert(&mut self, state: Box<dyn QuantumState>) -> StateResult<()> {
         if self
             .states
             .iter()
@@ -2159,10 +2114,7 @@ impl StateCollection {
     }
 
     /// Removes and returns a state by ID.
-    pub fn remove(
-        &mut self,
-        state_id: StateId,
-    ) -> Option<Box<dyn QuantumState>> {
+    pub fn remove(&mut self, state_id: StateId) -> Option<Box<dyn QuantumState>> {
         let position = self
             .states
             .iter()
@@ -2229,16 +2181,14 @@ mod tests {
             physical_qubits: vec![PhysicalQubitId::new(3)],
             classical_bits: Vec::new(),
             parameters: vec![0.5],
-            semantics: StateOperationSemantics::UNITARY
-                | StateOperationSemantics::REVERSIBLE,
+            semantics: StateOperationSemantics::UNITARY | StateOperationSemantics::REVERSIBLE,
         }
     }
 
     #[test]
     fn capability_sets_are_composable() {
-        let capabilities = StateCapabilities::UNITARY
-            | StateCapabilities::MEASUREMENT
-            | StateCapabilities::RESET;
+        let capabilities =
+            StateCapabilities::UNITARY | StateCapabilities::MEASUREMENT | StateCapabilities::RESET;
 
         assert!(capabilities.contains(StateCapabilities::UNITARY));
         assert!(capabilities.contains(StateCapabilities::MEASUREMENT));
@@ -2264,8 +2214,7 @@ mod tests {
     #[test]
     fn duplicate_physical_qubits_are_rejected() {
         let mut op = operation();
-        op.physical_qubits =
-            vec![PhysicalQubitId::new(3), PhysicalQubitId::new(3)];
+        op.physical_qubits = vec![PhysicalQubitId::new(3), PhysicalQubitId::new(3)];
 
         assert!(validate_operation_descriptor(&op).is_err());
     }
@@ -2347,31 +2296,22 @@ mod tests {
         let requirements = StateRequirements::default();
 
         assert_eq!(requirements.qubits, QubitCount::ZERO);
-        assert_eq!(
-            requirements.capabilities,
-            StateCapabilities::NONE
-        );
+        assert_eq!(requirements.capabilities, StateCapabilities::NONE);
         assert!(!requirements.deterministic_replay);
     }
 
     #[test]
     fn operation_kind_capabilities_are_defined() {
-        assert!(
-            StateOperationKind::Unitary
-                .required_capabilities()
-                .contains(StateCapabilities::UNITARY)
-        );
+        assert!(StateOperationKind::Unitary
+            .required_capabilities()
+            .contains(StateCapabilities::UNITARY));
 
-        assert!(
-            StateOperationKind::Measure
-                .required_capabilities()
-                .contains(StateCapabilities::MEASUREMENT)
-        );
+        assert!(StateOperationKind::Measure
+            .required_capabilities()
+            .contains(StateCapabilities::MEASUREMENT));
 
-        assert!(
-            StateOperationKind::Reset
-                .required_capabilities()
-                .contains(StateCapabilities::RESET)
-        );
+        assert!(StateOperationKind::Reset
+            .required_capabilities()
+            .contains(StateCapabilities::RESET));
     }
 }

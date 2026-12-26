@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Structured outcomes for the Zamani frontend parser.
@@ -168,10 +167,7 @@ pub struct TokenConsumption {
 impl TokenConsumption {
     /// Create token-consumption information.
     #[must_use]
-    pub const fn new(
-        consumed_tokens: usize,
-        remaining_tokens: Option<usize>,
-    ) -> Self {
+    pub const fn new(consumed_tokens: usize, remaining_tokens: Option<usize>) -> Self {
         Self {
             consumed_tokens,
             remaining_tokens,
@@ -459,10 +455,7 @@ impl<T> ParseResult<T> {
     /// The method reserves capacity for both collections before changing
     /// either collection. If reservation fails, neither collection's length
     /// changes.
-    pub fn try_push_error(
-        &mut self,
-        error: ParseError,
-    ) -> Result<(), TryReserveError> {
+    pub fn try_push_error(&mut self, error: ParseError) -> Result<(), TryReserveError> {
         let diagnostic = ParserDiagnostic::from_error(&error);
 
         self.errors.try_reserve(1)?;
@@ -544,9 +537,7 @@ impl<T> ParseResult<T> {
     }
 
     /// Return an iterator over retained diagnostics.
-    pub fn diagnostics_iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &ParserDiagnostic> {
+    pub fn diagnostics_iter(&self) -> impl ExactSizeIterator<Item = &ParserDiagnostic> {
         self.diagnostics.iter()
     }
 }
@@ -581,11 +572,7 @@ impl<T> fmt::Display for ParseResult<T> {
         }
 
         if !self.diagnostics.is_empty() {
-            write!(
-                formatter,
-                ", {} diagnostic(s)",
-                self.diagnostics.len()
-            )?;
+            write!(formatter, ", {} diagnostic(s)", self.diagnostics.len())?;
         }
 
         if self.diagnostics_truncated {
@@ -681,10 +668,7 @@ mod tests {
         assert_eq!(result.errors().len(), 1);
         assert_eq!(result.diagnostics().len(), 1);
         assert!(result.has_errors());
-        assert_eq!(
-            result.diagnostics()[0].code(),
-            "parser.internal_invariant"
-        );
+        assert_eq!(result.diagnostics()[0].code(), "parser.internal_invariant");
     }
 
     #[test]
@@ -734,8 +718,8 @@ mod tests {
 
     #[test]
     fn borrowing_preserves_status_and_metadata() {
-        let result = ParseResult::complete(vec![1, 2])
-            .with_consumption(TokenConsumption::new(2, Some(0)));
+        let result =
+            ParseResult::complete(vec![1, 2]).with_consumption(TokenConsumption::new(2, Some(0)));
 
         let borrowed = result.as_ref();
 

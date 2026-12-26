@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -55,9 +54,8 @@ use std::collections::BTreeSet;
 use crate::frontend::semantic::config::ExtensionPolicy;
 use crate::frontend::semantic::domains::extensions::{
     validate_extensions, ExtensionContribution, ExtensionDependency, ExtensionId,
-    ExtensionInputError, ExtensionIssueKind, ExtensionKind, ExtensionManifest,
-    ExtensionStability, ExtensionValidationReport, ExtensionVersion, QualifiedName,
-    VersionRange,
+    ExtensionInputError, ExtensionIssueKind, ExtensionKind, ExtensionManifest, ExtensionStability,
+    ExtensionValidationReport, ExtensionVersion, QualifiedName, VersionRange,
 };
 
 // -----------------------------------------------------------------------------
@@ -65,8 +63,7 @@ use crate::frontend::semantic::domains::extensions::{
 // -----------------------------------------------------------------------------
 
 fn id(namespace: &str, name: impl Into<String>) -> ExtensionId {
-    QualifiedName::new(namespace, name)
-        .expect("test extension identity must be valid")
+    QualifiedName::new(namespace, name).expect("test extension identity must be valid")
 }
 
 fn version(major: u64, minor: u64, patch: u64) -> ExtensionVersion {
@@ -89,11 +86,7 @@ fn manifest(namespace: &str, name: &str) -> ExtensionManifest {
 }
 
 fn validate(manifests: &[ExtensionManifest]) -> ExtensionValidationReport {
-    validate_extensions(
-        manifests,
-        language_version(),
-        ExtensionPolicy::StableOnly,
-    )
+    validate_extensions(manifests, language_version(), ExtensionPolicy::StableOnly)
 }
 
 fn has_issue(report: &ExtensionValidationReport, expected: ExtensionIssueKind) -> bool {
@@ -224,11 +217,8 @@ fn manifest_builder_preserves_declared_metadata() {
 
 #[test]
 fn version_range_uses_inclusive_lower_and_exclusive_upper_bounds() {
-    let range = VersionRange::new(
-        Some(version(1, 2, 0)),
-        Some(version(2, 0, 0)),
-    )
-    .expect("ordered bounds must be valid");
+    let range = VersionRange::new(Some(version(1, 2, 0)), Some(version(2, 0, 0)))
+        .expect("ordered bounds must be valid");
 
     assert_eq!(range.minimum_inclusive(), Some(version(1, 2, 0)));
     assert_eq!(range.maximum_exclusive(), Some(version(2, 0, 0)));
@@ -251,28 +241,20 @@ fn unbounded_version_range_accepts_representable_versions() {
 #[test]
 fn version_range_rejects_equal_or_reversed_bounds() {
     assert!(matches!(
-        VersionRange::new(
-            Some(version(2, 0, 0)),
-            Some(version(2, 0, 0)),
-        ),
+        VersionRange::new(Some(version(2, 0, 0)), Some(version(2, 0, 0)),),
         Err(ExtensionInputError::EmptyVersionRange { .. })
     ));
 
     assert!(matches!(
-        VersionRange::new(
-            Some(version(3, 0, 0)),
-            Some(version(2, 0, 0)),
-        ),
+        VersionRange::new(Some(version(3, 0, 0)), Some(version(2, 0, 0)),),
         Err(ExtensionInputError::EmptyVersionRange { .. })
     ));
 }
 
 #[test]
 fn one_sided_version_ranges_are_supported() {
-    let lower_bounded =
-        VersionRange::new(Some(version(2, 0, 0)), None).expect("valid range");
-    let upper_bounded =
-        VersionRange::new(None, Some(version(2, 0, 0))).expect("valid range");
+    let lower_bounded = VersionRange::new(Some(version(2, 0, 0)), None).expect("valid range");
+    let upper_bounded = VersionRange::new(None, Some(version(2, 0, 0))).expect("valid range");
 
     assert!(lower_bounded.contains(version(u64::MAX, 0, 0)));
     assert!(!lower_bounded.contains(version(1, u64::MAX, u64::MAX)));
@@ -311,13 +293,11 @@ fn independent_extensions_are_accepted() {
 
 #[test]
 fn dependencies_are_ordered_before_their_consumers() {
-    let consumer = manifest("example", "consumer").with_dependency(
-        ExtensionDependency::new(
-            id("example", "base"),
-            VersionRange::any(),
-            false,
-        ),
-    );
+    let consumer = manifest("example", "consumer").with_dependency(ExtensionDependency::new(
+        id("example", "base"),
+        VersionRange::any(),
+        false,
+    ));
 
     let base = manifest("example", "base");
 
@@ -345,13 +325,11 @@ fn independent_manifest_input_order_does_not_change_results() {
 
 #[test]
 fn optional_missing_dependency_does_not_block_validation() {
-    let consumer = manifest("example", "consumer").with_dependency(
-        ExtensionDependency::new(
-            id("example", "optional"),
-            VersionRange::any(),
-            true,
-        ),
-    );
+    let consumer = manifest("example", "consumer").with_dependency(ExtensionDependency::new(
+        id("example", "optional"),
+        VersionRange::any(),
+        true,
+    ));
 
     let report = validate(&[consumer]);
 
@@ -370,17 +348,11 @@ fn dependency_versions_accept_a_matching_registered_version() {
     )
     .expect("manifest must be valid");
 
-    let consumer = manifest("example", "consumer").with_dependency(
-        ExtensionDependency::new(
-            id("example", "base"),
-            VersionRange::new(
-                Some(version(1, 0, 0)),
-                Some(version(2, 0, 0)),
-            )
-            .expect("valid range"),
-            false,
-        ),
-    );
+    let consumer = manifest("example", "consumer").with_dependency(ExtensionDependency::new(
+        id("example", "base"),
+        VersionRange::new(Some(version(1, 0, 0)), Some(version(2, 0, 0))).expect("valid range"),
+        false,
+    ));
 
     let report = validate(&[consumer, base]);
 
@@ -393,13 +365,11 @@ fn dependency_versions_accept_a_matching_registered_version() {
 
 #[test]
 fn required_missing_dependency_is_rejected() {
-    let consumer = manifest("example", "consumer").with_dependency(
-        ExtensionDependency::new(
-            id("example", "missing"),
-            VersionRange::any(),
-            false,
-        ),
-    );
+    let consumer = manifest("example", "consumer").with_dependency(ExtensionDependency::new(
+        id("example", "missing"),
+        VersionRange::any(),
+        false,
+    ));
 
     let report = validate(&[consumer]);
 
@@ -411,17 +381,11 @@ fn required_missing_dependency_is_rejected() {
 fn incompatible_dependency_version_is_rejected() {
     let base = manifest("example", "base");
 
-    let consumer = manifest("example", "consumer").with_dependency(
-        ExtensionDependency::new(
-            id("example", "base"),
-            VersionRange::new(
-                Some(version(2, 0, 0)),
-                Some(version(3, 0, 0)),
-            )
-            .expect("valid range"),
-            false,
-        ),
-    );
+    let consumer = manifest("example", "consumer").with_dependency(ExtensionDependency::new(
+        id("example", "base"),
+        VersionRange::new(Some(version(2, 0, 0)), Some(version(3, 0, 0))).expect("valid range"),
+        false,
+    ));
 
     let report = validate(&[consumer, base]);
 
@@ -434,13 +398,11 @@ fn incompatible_dependency_version_is_rejected() {
 
 #[test]
 fn self_dependency_is_rejected() {
-    let extension = manifest("example", "self").with_dependency(
-        ExtensionDependency::new(
-            id("example", "self"),
-            VersionRange::any(),
-            false,
-        ),
-    );
+    let extension = manifest("example", "self").with_dependency(ExtensionDependency::new(
+        id("example", "self"),
+        VersionRange::any(),
+        false,
+    ));
 
     let report = validate(&[extension]);
 
@@ -450,13 +412,7 @@ fn self_dependency_is_rejected() {
 
 #[test]
 fn duplicate_dependency_declarations_are_reported() {
-    let dependency = || {
-        ExtensionDependency::new(
-            id("example", "base"),
-            VersionRange::any(),
-            false,
-        )
-    };
+    let dependency = || ExtensionDependency::new(id("example", "base"), VersionRange::any(), false);
 
     let consumer = manifest("example", "consumer")
         .with_dependency(dependency())
@@ -470,21 +426,17 @@ fn duplicate_dependency_declarations_are_reported() {
 
 #[test]
 fn dependency_cycles_are_rejected_without_a_partial_activation_order() {
-    let first = manifest("example", "first").with_dependency(
-        ExtensionDependency::new(
-            id("example", "second"),
-            VersionRange::any(),
-            false,
-        ),
-    );
+    let first = manifest("example", "first").with_dependency(ExtensionDependency::new(
+        id("example", "second"),
+        VersionRange::any(),
+        false,
+    ));
 
-    let second = manifest("example", "second").with_dependency(
-        ExtensionDependency::new(
-            id("example", "first"),
-            VersionRange::any(),
-            false,
-        ),
-    );
+    let second = manifest("example", "second").with_dependency(ExtensionDependency::new(
+        id("example", "first"),
+        VersionRange::any(),
+        false,
+    ));
 
     let report = validate(&[first, second]);
 
@@ -521,8 +473,7 @@ fn duplicate_extension_identities_are_rejected() {
 
 #[test]
 fn conflicts_between_registered_extensions_are_rejected() {
-    let first = manifest("example", "first")
-        .with_conflict(id("example", "second"));
+    let first = manifest("example", "first").with_conflict(id("example", "second"));
 
     let second = manifest("example", "second");
 
@@ -559,14 +510,9 @@ fn duplicate_contribution_identity_across_extensions_is_rejected() {
 
 #[test]
 fn language_version_incompatibility_is_reported() {
-    let extension = manifest("example", "future")
-        .with_language_versions(
-            VersionRange::new(
-                Some(version(2, 0, 0)),
-                Some(version(3, 0, 0)),
-            )
-            .expect("valid range"),
-        );
+    let extension = manifest("example", "future").with_language_versions(
+        VersionRange::new(Some(version(2, 0, 0)), Some(version(3, 0, 0))).expect("valid range"),
+    );
 
     let report = validate(&[extension]);
 
@@ -625,11 +571,7 @@ fn disabled_policy_rejects_non_core_extensions() {
     )
     .expect("manifest must be valid");
 
-    let report = validate_extensions(
-        &[external],
-        language_version(),
-        ExtensionPolicy::Disabled,
-    );
+    let report = validate_extensions(&[external], language_version(), ExtensionPolicy::Disabled);
 
     assert!(!report.is_valid());
     assert!(has_issue(&report, ExtensionIssueKind::PolicyViolation));
@@ -646,11 +588,7 @@ fn disabled_policy_preserves_core_definitions() {
     )
     .expect("manifest must be valid");
 
-    let report = validate_extensions(
-        &[core],
-        language_version(),
-        ExtensionPolicy::Disabled,
-    );
+    let report = validate_extensions(&[core], language_version(), ExtensionPolicy::Disabled);
 
     assert!(report.is_valid(), "issues: {:?}", report.issues());
 }
@@ -661,29 +599,23 @@ fn disabled_policy_preserves_core_definitions() {
 
 #[test]
 fn validation_issues_have_stable_ordering() {
-    let first = manifest("example", "first").with_dependency(
-        ExtensionDependency::new(
-            id("missing", "alpha"),
-            VersionRange::any(),
-            false,
-        ),
-    );
+    let first = manifest("example", "first").with_dependency(ExtensionDependency::new(
+        id("missing", "alpha"),
+        VersionRange::any(),
+        false,
+    ));
 
-    let second = manifest("example", "second").with_dependency(
-        ExtensionDependency::new(
-            id("missing", "beta"),
-            VersionRange::any(),
-            false,
-        ),
-    );
+    let second = manifest("example", "second").with_dependency(ExtensionDependency::new(
+        id("missing", "beta"),
+        VersionRange::any(),
+        false,
+    ));
 
-    let third = manifest("example", "third").with_dependency(
-        ExtensionDependency::new(
-            id("missing", "gamma"),
-            VersionRange::any(),
-            false,
-        ),
-    );
+    let third = manifest("example", "third").with_dependency(ExtensionDependency::new(
+        id("missing", "gamma"),
+        VersionRange::any(),
+        false,
+    ));
 
     let forward = validate(&[first.clone(), second.clone(), third.clone()]);
     let reverse = validate(&[third, second, first]);
@@ -694,13 +626,11 @@ fn validation_issues_have_stable_ordering() {
 
 #[test]
 fn issue_records_expose_machine_readable_categories() {
-    let extension = manifest("example", "consumer").with_dependency(
-        ExtensionDependency::new(
-            id("example", "missing"),
-            VersionRange::any(),
-            false,
-        ),
-    );
+    let extension = manifest("example", "consumer").with_dependency(ExtensionDependency::new(
+        id("example", "missing"),
+        VersionRange::any(),
+        false,
+    ));
 
     let report = validate(&[extension]);
     let issue = report
@@ -726,13 +656,11 @@ fn large_dependency_chain_is_valid_and_dependency_first() {
         let current = if index == 0 {
             manifest("stress", &current_name)
         } else {
-            manifest("stress", &current_name).with_dependency(
-                ExtensionDependency::new(
-                    id("stress", format!("node-{}", index - 1)),
-                    VersionRange::any(),
-                    false,
-                ),
-            )
+            manifest("stress", &current_name).with_dependency(ExtensionDependency::new(
+                id("stress", format!("node-{}", index - 1)),
+                VersionRange::any(),
+                false,
+            ))
         };
 
         manifests.push(current);
@@ -773,8 +701,7 @@ fn canonical_root_grammar_exists_and_describes_composition() {
 
 #[test]
 fn dialect_extension_grammar_retains_its_own_declaration_rule() {
-    let extension_points =
-        include_str!("../../../../grammar/dialects/extension-points.g4");
+    let extension_points = include_str!("../../../../grammar/dialects/extension-points.g4");
     let vendor_grammar = include_str!("../../../../grammar/dialects/vendor.g4");
 
     assert!(!extension_points.trim().is_empty());
@@ -788,8 +715,7 @@ fn dialect_extension_grammar_retains_its_own_declaration_rule() {
 
 #[test]
 fn custom_effect_extension_syntax_remains_separately_owned() {
-    let grammar =
-        include_str!("../../../../grammar/effects/custom-effects.g4");
+    let grammar = include_str!("../../../../grammar/effects/custom-effects.g4");
 
     assert!(!grammar.trim().is_empty());
     assert!(
@@ -800,12 +726,9 @@ fn custom_effect_extension_syntax_remains_separately_owned() {
 
 #[test]
 fn normative_specifications_preserve_semantic_extension_boundaries() {
-    let extensibility =
-        include_str!("../../../../grammar/specification/extensibility.md");
-    let semantic_model =
-        include_str!("../../../../grammar/specification/semantic-model.md");
-    let boundaries =
-        include_str!("../../../../grammar/validation/semantic-boundaries.md");
+    let extensibility = include_str!("../../../../grammar/specification/extensibility.md");
+    let semantic_model = include_str!("../../../../grammar/specification/semantic-model.md");
+    let boundaries = include_str!("../../../../grammar/validation/semantic-boundaries.md");
 
     assert!(!extensibility.trim().is_empty());
     assert!(!semantic_model.trim().is_empty());

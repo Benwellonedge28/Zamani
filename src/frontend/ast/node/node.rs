@@ -223,12 +223,7 @@ impl Node {
     ///
     /// Semantic analysis consumes the resulting node but must not add semantic
     /// state to this object.
-    pub fn new(
-        id: NodeId,
-        kind: NodeKind,
-        span: Span,
-        metadata: NodeMetadata,
-    ) -> Self {
+    pub fn new(id: NodeId, kind: NodeKind, span: Span, metadata: NodeMetadata) -> Self {
         Self {
             id,
             kind,
@@ -244,11 +239,7 @@ impl Node {
     /// The constructor intentionally does not manufacture a source span or
     /// node ID. Those are required inputs because silently manufacturing either
     /// value would make deterministic compilation harder to reason about.
-    pub fn without_metadata(
-        id: NodeId,
-        kind: NodeKind,
-        span: Span,
-    ) -> Self {
+    pub fn without_metadata(id: NodeId, kind: NodeKind, span: Span) -> Self {
         Self::new(id, kind, span, NodeMetadata::default())
     }
 
@@ -312,10 +303,7 @@ impl Node {
     ///
     /// This operation does not change node identity or source structure.
     #[inline]
-    pub fn replace_metadata(
-        &mut self,
-        metadata: NodeMetadata,
-    ) -> NodeMetadata {
+    pub fn replace_metadata(&mut self, metadata: NodeMetadata) -> NodeMetadata {
         std::mem::replace(&mut self.metadata, metadata)
     }
 
@@ -429,12 +417,7 @@ pub struct NodeDiagnosticSummary {
 
 impl fmt::Display for NodeDiagnosticSummary {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} at {}",
-            self.kind,
-            self.span
-        )
+        write!(formatter, "{} at {}", self.kind, self.span)
     }
 }
 

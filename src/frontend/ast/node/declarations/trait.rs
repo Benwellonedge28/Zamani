@@ -581,10 +581,7 @@ impl std::fmt::Display for TraitError {
             }
 
             Self::InvalidNodeKind { actual } => {
-                write!(
-                    formatter,
-                    "expected native trait node kind, found {actual}"
-                )
+                write!(formatter, "expected native trait node kind, found {actual}")
             }
         }
     }
@@ -633,12 +630,7 @@ impl Trait {
         }
 
         Ok(Self {
-            node: Node::new(
-                id,
-                NodeKind::core(CoreNodeKind::Trait),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, NodeKind::core(CoreNodeKind::Trait), span, metadata),
             name,
             visibility: None,
             generics: Vec::new(),
@@ -660,12 +652,7 @@ impl Trait {
         span: Span,
         name: impl Into<String>,
     ) -> Result<Self, TraitError> {
-        Self::new(
-            id,
-            span,
-            NodeMetadata::default(),
-            name,
-        )
+        Self::new(id, span, NodeMetadata::default(), name)
     }
 
     /// Returns the schema version of this declaration contract.
@@ -694,10 +681,7 @@ impl Trait {
     ///
     /// Lexical identifier validity remains the responsibility of the
     /// lexer/parser.
-    pub fn set_name(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<(), TraitError> {
+    pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), TraitError> {
         let name = name.into();
 
         if name.is_empty() {
@@ -1210,118 +1194,75 @@ mod tests {
 
     #[test]
     fn constructs_trait() {
-        let trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         assert_eq!(trait_decl.name(), "Computable");
-        assert_eq!(
-            trait_decl.kind(),
-            &NodeKind::core(CoreNodeKind::Trait)
-        );
+        assert_eq!(trait_decl.kind(), &NodeKind::core(CoreNodeKind::Trait));
     }
 
     #[test]
     fn rejects_empty_name() {
-        let result = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "",
-        );
+        let result = Trait::without_metadata(test_id(1), test_span(), "");
 
         assert_eq!(result, Err(TraitError::EmptyName));
     }
 
     #[test]
     fn supports_visibility() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         assert!(!trait_decl.has_visibility());
 
         trait_decl.set_visibility(Some(test_id(2)));
 
         assert!(trait_decl.has_visibility());
-        assert_eq!(
-            trait_decl.visibility(),
-            Some(test_id(2))
-        );
+        assert_eq!(trait_decl.visibility(), Some(test_id(2)));
     }
 
     #[test]
     fn supports_generics() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         trait_decl.push_generic(test_id(2));
         trait_decl.push_generic(test_id(3));
 
         assert!(trait_decl.is_generic());
         assert_eq!(trait_decl.generic_count(), 2);
-        assert_eq!(
-            trait_decl.generics(),
-            &[test_id(2), test_id(3)]
-        );
+        assert_eq!(trait_decl.generics(), &[test_id(2), test_id(3)]);
     }
 
     #[test]
     fn supports_supertraits() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "QuantumOperation",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "QuantumOperation")
+            .expect("trait should be constructible");
 
         trait_decl.push_supertrait(test_id(2));
         trait_decl.push_supertrait(test_id(3));
 
         assert_eq!(trait_decl.supertrait_count(), 2);
-        assert_eq!(
-            trait_decl.supertraits(),
-            &[test_id(2), test_id(3)]
-        );
+        assert_eq!(trait_decl.supertraits(), &[test_id(2), test_id(3)]);
     }
 
     #[test]
     fn supports_members_without_closed_member_type() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         trait_decl.push_member(test_id(2));
         trait_decl.push_member(test_id(3));
         trait_decl.push_member(test_id(4));
 
         assert_eq!(trait_decl.member_count(), 3);
-        assert_eq!(
-            trait_decl.members(),
-            &[test_id(2), test_id(3), test_id(4)]
-        );
+        assert_eq!(trait_decl.members(), &[test_id(2), test_id(3), test_id(4)]);
     }
 
     #[test]
     fn supports_source_level_metadata_collections() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         trait_decl.push_modifier(test_id(2));
         trait_decl.push_attribute(test_id(3));
@@ -1338,12 +1279,8 @@ mod tests {
 
     #[test]
     fn child_order_is_deterministic() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         trait_decl.set_visibility(Some(test_id(2)));
 
@@ -1361,8 +1298,7 @@ mod tests {
         trait_decl.push_effect(test_id(11));
         trait_decl.push_capability(test_id(12));
 
-        let children: Vec<NodeId> =
-            trait_decl.child_node_ids().collect();
+        let children: Vec<NodeId> = trait_decl.child_node_ids().collect();
 
         assert_eq!(
             children,
@@ -1384,12 +1320,8 @@ mod tests {
 
     #[test]
     fn child_count_matches_child_iterator() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         trait_decl.set_visibility(Some(test_id(2)));
         trait_decl.push_generic(test_id(3));
@@ -1409,36 +1341,22 @@ mod tests {
 
     #[test]
     fn supports_large_source_ordered_member_sets() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "LargeContract",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "LargeContract")
+            .expect("trait should be constructible");
 
         for value in 2..=1002 {
             trait_decl.push_member(test_id(value));
         }
 
         assert_eq!(trait_decl.member_count(), 1001);
-        assert_eq!(
-            trait_decl.members().first(),
-            Some(&test_id(2))
-        );
-        assert_eq!(
-            trait_decl.members().last(),
-            Some(&test_id(1002))
-        );
+        assert_eq!(trait_decl.members().first(), Some(&test_id(2)));
+        assert_eq!(trait_decl.members().last(), Some(&test_id(1002)));
     }
 
     #[test]
     fn empty_trait_is_structurally_valid() {
-        let trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Marker",
-        )
-        .expect("trait should be constructible");
+        let trait_decl = Trait::without_metadata(test_id(1), test_span(), "Marker")
+            .expect("trait should be constructible");
 
         assert!(trait_decl.is_empty());
         assert!(trait_decl.validate_structure().is_ok());
@@ -1446,24 +1364,16 @@ mod tests {
 
     #[test]
     fn structural_validation_accepts_valid_trait() {
-        let trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         assert!(trait_decl.validate_structure().is_ok());
     }
 
     #[test]
     fn changing_name_preserves_other_structure() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "OldName",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "OldName")
+            .expect("trait should be constructible");
 
         trait_decl.push_member(test_id(2));
 
@@ -1472,24 +1382,14 @@ mod tests {
             .expect("non-empty name should be accepted");
 
         assert_eq!(trait_decl.name(), "NewName");
-        assert_eq!(
-            trait_decl.members(),
-            &[test_id(2)]
-        );
-        assert_eq!(
-            trait_decl.kind(),
-            &NodeKind::core(CoreNodeKind::Trait)
-        );
+        assert_eq!(trait_decl.members(), &[test_id(2)]);
+        assert_eq!(trait_decl.kind(), &NodeKind::core(CoreNodeKind::Trait));
     }
 
     #[test]
     fn failed_name_change_does_not_corrupt_trait() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         let result = trait_decl.set_name("");
 
@@ -1499,35 +1399,21 @@ mod tests {
 
     #[test]
     fn schema_version_is_stable() {
-        assert_eq!(
-            Trait::schema_version(),
-            TRAIT_SCHEMA_VERSION
-        );
+        assert_eq!(Trait::schema_version(), TRAIT_SCHEMA_VERSION);
     }
 
     #[test]
     fn qualified_kind_name_is_stable() {
-        let trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
-        assert_eq!(
-            trait_decl.qualified_kind_name(),
-            "zamani:trait"
-        );
+        assert_eq!(trait_decl.qualified_kind_name(), "zamani:trait");
     }
 
     #[test]
     fn implements_ast_node_contract() {
-        let trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         let node_id = AstNode::id(&trait_decl);
 
@@ -1540,12 +1426,8 @@ mod tests {
 
     #[test]
     fn clone_preserves_ast_identity() {
-        let trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         let cloned = trait_decl.clone();
 
@@ -1555,12 +1437,8 @@ mod tests {
 
     #[test]
     fn serialization_round_trip_preserves_structure() {
-        let mut trait_decl = Trait::without_metadata(
-            test_id(1),
-            test_span(),
-            "Computable",
-        )
-        .expect("trait should be constructible");
+        let mut trait_decl = Trait::without_metadata(test_id(1), test_span(), "Computable")
+            .expect("trait should be constructible");
 
         trait_decl.set_visibility(Some(test_id(2)));
         trait_decl.push_generic(test_id(3));
@@ -1572,13 +1450,9 @@ mod tests {
         trait_decl.push_effect(test_id(9));
         trait_decl.push_capability(test_id(10));
 
-        let serialized =
-            serde_json::to_string(&trait_decl)
-                .expect("trait should serialize");
+        let serialized = serde_json::to_string(&trait_decl).expect("trait should serialize");
 
-        let restored: Trait =
-            serde_json::from_str(&serialized)
-                .expect("trait should deserialize");
+        let restored: Trait = serde_json::from_str(&serialized).expect("trait should deserialize");
 
         assert_eq!(trait_decl, restored);
     }

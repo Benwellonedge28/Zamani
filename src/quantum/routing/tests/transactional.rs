@@ -298,16 +298,9 @@
 // Imports
 // =============================================================================
 
-use crate::quantum::routing::mapping::{
-    MappingError,
-    MappingTransactionError,
-    QubitMapping,
-};
+use crate::quantum::routing::mapping::{MappingError, MappingTransactionError, QubitMapping};
 
-use crate::quantum::routing::types::{
-    LogicalQubitId,
-    PhysicalQubitId,
-};
+use crate::quantum::routing::types::{LogicalQubitId, PhysicalQubitId};
 
 // =============================================================================
 // Test helpers
@@ -327,16 +320,12 @@ fn physical(index: usize) -> PhysicalQubitId {
 ///
 /// Test fixtures intentionally use arbitrary physical identifiers rather than
 /// assuming that physical identifiers must be dense or zero-based.
-fn mapping_with_pairs(
-    pairs: &[(usize, usize)],
-) -> QubitMapping {
+fn mapping_with_pairs(pairs: &[(usize, usize)]) -> QubitMapping {
     QubitMapping::from_assignments(
         pairs
             .iter()
             .copied()
-            .map(|(logical_id, physical_id)| {
-                (logical(logical_id), physical(physical_id))
-            }),
+            .map(|(logical_id, physical_id)| (logical(logical_id), physical(physical_id))),
     )
     .expect("test fixture must construct a valid mapping")
 }
@@ -352,16 +341,11 @@ fn assert_valid(mapping: &QubitMapping) {
 ///
 /// This intentionally compares the complete mapping rather than merely
 /// checking `validate()`. Transaction rollback requires exact restoration.
-fn assert_exact_mapping(
-    mapping: &QubitMapping,
-    expected: &[(usize, usize)],
-) {
+fn assert_exact_mapping(mapping: &QubitMapping, expected: &[(usize, usize)]) {
     let expected: Vec<_> = expected
         .iter()
         .copied()
-        .map(|(logical_id, physical_id)| {
-            (logical(logical_id), physical(physical_id))
-        })
+        .map(|(logical_id, physical_id)| (logical(logical_id), physical(physical_id)))
         .collect();
 
     assert_eq!(
@@ -373,13 +357,10 @@ fn assert_exact_mapping(
     let mut expected_reverse: Vec<_> = expected
         .iter()
         .copied()
-        .map(|(logical_id, physical_id)| {
-            (physical_id, logical_id)
-        })
+        .map(|(logical_id, physical_id)| (physical_id, logical_id))
         .collect();
 
-    expected_reverse
-        .sort_unstable_by_key(|(physical_id, _)| *physical_id);
+    expected_reverse.sort_unstable_by_key(|(physical_id, _)| *physical_id);
 
     assert_eq!(
         mapping.physical_to_logical(),
@@ -391,10 +372,7 @@ fn assert_exact_mapping(
 }
 
 /// Asserts that two mappings are exactly equivalent and valid.
-fn assert_equivalent(
-    actual: &QubitMapping,
-    expected: &QubitMapping,
-) {
+fn assert_equivalent(actual: &QubitMapping, expected: &QubitMapping) {
     assert!(
         actual.equivalent(expected),
         "transaction changed mapping state unexpectedly: {:?}",
@@ -416,55 +394,29 @@ fn assert_equivalent(
 
 #[test]
 fn snapshot_captures_exact_mapping_state() {
-    let mapping = mapping_with_pairs(&[
-        (0, 17),
-        (1, 42),
-        (2, 99),
-    ]);
+    let mapping = mapping_with_pairs(&[(0, 17), (1, 42), (2, 99)]);
 
     let snapshot = mapping.snapshot();
 
     assert_eq!(snapshot.len(), 3);
     assert!(!snapshot.is_empty());
 
-    assert_eq!(
-        snapshot.physical_of(logical(0)),
-        Some(physical(17))
-    );
+    assert_eq!(snapshot.physical_of(logical(0)), Some(physical(17)));
 
-    assert_eq!(
-        snapshot.physical_of(logical(1)),
-        Some(physical(42))
-    );
+    assert_eq!(snapshot.physical_of(logical(1)), Some(physical(42)));
 
-    assert_eq!(
-        snapshot.physical_of(logical(2)),
-        Some(physical(99))
-    );
+    assert_eq!(snapshot.physical_of(logical(2)), Some(physical(99)));
 
-    assert_eq!(
-        snapshot.logical_at(physical(17)),
-        Some(logical(0))
-    );
+    assert_eq!(snapshot.logical_at(physical(17)), Some(logical(0)));
 
-    assert_eq!(
-        snapshot.logical_at(physical(42)),
-        Some(logical(1))
-    );
+    assert_eq!(snapshot.logical_at(physical(42)), Some(logical(1)));
 
-    assert_eq!(
-        snapshot.logical_at(physical(99)),
-        Some(logical(2))
-    );
+    assert_eq!(snapshot.logical_at(physical(99)), Some(logical(2)));
 }
 
 #[test]
 fn snapshot_restoration_recovers_exact_original_state() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 17),
-        (1, 42),
-        (2, 99),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 17), (1, 42), (2, 99)]);
 
     let original = mapping.clone();
     let snapshot = mapping.snapshot();
@@ -486,40 +438,24 @@ fn snapshot_restoration_recovers_exact_original_state() {
 
 #[test]
 fn snapshot_restoration_preserves_arbitrary_physical_identifiers() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 1_000_000),
-        (1, 7_777_777),
-        (2, 42_424_242),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 1_000_000), (1, 7_777_777), (2, 42_424_242)]);
 
     let original = mapping.clone();
     let snapshot = mapping.snapshot();
 
     mapping
-        .swap_physical(
-            physical(1_000_000),
-            physical(7_777_777),
-        )
+        .swap_physical(physical(1_000_000), physical(7_777_777))
         .expect("swap should succeed");
 
     mapping.restore(snapshot);
 
     assert_equivalent(&mapping, &original);
 
-    assert_eq!(
-        mapping.physical_of(logical(0)),
-        Some(physical(1_000_000))
-    );
+    assert_eq!(mapping.physical_of(logical(0)), Some(physical(1_000_000)));
 
-    assert_eq!(
-        mapping.physical_of(logical(1)),
-        Some(physical(7_777_777))
-    );
+    assert_eq!(mapping.physical_of(logical(1)), Some(physical(7_777_777)));
 
-    assert_eq!(
-        mapping.physical_of(logical(2)),
-        Some(42_424_242.into())
-    );
+    assert_eq!(mapping.physical_of(logical(2)), Some(42_424_242.into()));
 }
 
 // =============================================================================
@@ -528,53 +464,27 @@ fn snapshot_restoration_preserves_arbitrary_physical_identifiers() {
 
 #[test]
 fn successful_transaction_commits_all_mutations() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
     let result = mapping.transaction(|mapping| {
-        mapping.swap_physical(
-            physical(0),
-            physical(1),
-        )?;
+        mapping.swap_physical(physical(0), physical(1))?;
 
-        mapping.move_logical(
-            logical(2),
-            physical(3),
-        )?;
+        mapping.move_logical(logical(2), physical(3))?;
 
         Ok::<_, MappingError>(())
     });
 
-    assert!(
-        result.is_ok(),
-        "successful transaction must commit"
-    );
+    assert!(result.is_ok(), "successful transaction must commit");
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 1),
-            (1, 0),
-            (2, 3),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 1), (1, 0), (2, 3)]);
 }
 
 #[test]
 fn successful_transaction_returns_callback_value() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 10),
-        (1, 11),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 10), (1, 11)]);
 
     let result = mapping.transaction(|mapping| {
-        mapping.swap_physical(
-            physical(10),
-            physical(11),
-        )?;
+        mapping.swap_physical(physical(10), physical(11))?;
 
         Ok::<_, MappingError>(
             mapping
@@ -583,18 +493,9 @@ fn successful_transaction_returns_callback_value() {
         )
     });
 
-    assert_eq!(
-        result,
-        Ok(physical(11))
-    );
+    assert_eq!(result, Ok(physical(11)));
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 11),
-            (1, 10),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 11), (1, 10)]);
 }
 
 // =============================================================================
@@ -603,30 +504,17 @@ fn successful_transaction_returns_callback_value() {
 
 #[test]
 fn failed_transaction_restores_exact_original_state() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
     let original = mapping.clone();
 
     let result = mapping.transaction(|mapping| {
-        mapping.swap_physical(
-            physical(0),
-            physical(1),
-        )?;
+        mapping.swap_physical(physical(0), physical(1))?;
 
-        mapping.move_logical(
-            logical(2),
-            physical(3),
-        )?;
+        mapping.move_logical(logical(2), physical(3))?;
 
         // This fails because logical q0 is already mapped.
-        mapping.assign(
-            logical(0),
-            physical(99),
-        )?;
+        mapping.assign(logical(0), physical(99))?;
 
         Ok::<_, MappingError>(())
     });
@@ -638,50 +526,26 @@ fn failed_transaction_restores_exact_original_state() {
 
     assert_equivalent(&mapping, &original);
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 0),
-            (1, 1),
-            (2, 2),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 0), (1, 1), (2, 2)]);
 }
 
 #[test]
 fn failed_transaction_rolls_back_multiple_successful_mutations() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 10),
-        (1, 20),
-        (2, 30),
-        (3, 40),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 10), (1, 20), (2, 30), (3, 40)]);
 
     let original = mapping.clone();
 
     let result = mapping.transaction(|mapping| {
-        mapping.swap_physical(
-            physical(10),
-            physical(20),
-        )?;
+        mapping.swap_physical(physical(10), physical(20))?;
 
-        mapping.swap_physical(
-            physical(20),
-            physical(30),
-        )?;
+        mapping.swap_physical(physical(20), physical(30))?;
 
-        mapping.move_logical(
-            logical(3),
-            physical(50),
-        )?;
+        mapping.move_logical(logical(3), physical(50))?;
 
         mapping.unassign_logical(logical(2))?;
 
         // q0 is already mapped, so this must fail.
-        mapping.assign(
-            logical(0),
-            physical(99),
-        )?;
+        mapping.assign(logical(0), physical(99))?;
 
         Ok::<_, MappingError>(())
     });
@@ -690,41 +554,22 @@ fn failed_transaction_rolls_back_multiple_successful_mutations() {
 
     assert_equivalent(&mapping, &original);
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 10),
-            (1, 20),
-            (2, 30),
-            (3, 40),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 10), (1, 20), (2, 30), (3, 40)]);
 }
 
 #[test]
 fn failed_transaction_rolls_back_after_partial_assignment() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 100),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 100)]);
 
     let original = mapping.clone();
 
     let result = mapping.transaction(|mapping| {
-        mapping.assign(
-            logical(1),
-            physical(200),
-        )?;
+        mapping.assign(logical(1), physical(200))?;
 
-        mapping.assign(
-            logical(2),
-            physical(300),
-        )?;
+        mapping.assign(logical(2), physical(300))?;
 
         // Fails because physical 100 is already occupied by q0.
-        mapping.assign(
-            logical(3),
-            physical(100),
-        )?;
+        mapping.assign(logical(3), physical(100))?;
 
         Ok::<_, MappingError>(())
     });
@@ -733,34 +578,19 @@ fn failed_transaction_rolls_back_after_partial_assignment() {
 
     assert_equivalent(&mapping, &original);
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 100),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 100)]);
 }
 
 #[test]
 fn failed_transaction_rolls_back_after_partial_swap_sequence() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
     let original = mapping.clone();
 
     let result = mapping.transaction(|mapping| {
-        mapping.swap_physical(
-            physical(0),
-            physical(1),
-        )?;
+        mapping.swap_physical(physical(0), physical(1))?;
 
-        mapping.swap_physical(
-            physical(1),
-            physical(2),
-        )?;
+        mapping.swap_physical(physical(1), physical(2))?;
 
         // `unassign_logical` for an unmapped logical qubit fails.
         mapping.unassign_logical(logical(99))?;
@@ -772,14 +602,7 @@ fn failed_transaction_rolls_back_after_partial_swap_sequence() {
 
     assert_equivalent(&mapping, &original);
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 0),
-            (1, 1),
-            (2, 2),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 0), (1, 1), (2, 2)]);
 }
 
 // =============================================================================
@@ -788,17 +611,9 @@ fn failed_transaction_rolls_back_after_partial_swap_sequence() {
 
 #[test]
 fn transaction_propagates_the_original_operation_error() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0)]);
 
-    let result = mapping.transaction(|mapping| {
-        mapping.assign(
-            logical(0),
-            physical(1),
-        )
-        .map(|_| ())
-    });
+    let result = mapping.transaction(|mapping| mapping.assign(logical(0), physical(1)).map(|_| ()));
 
     assert_eq!(
         result,
@@ -808,52 +623,28 @@ fn transaction_propagates_the_original_operation_error() {
         })
     );
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 0),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 0)]);
 }
 
 #[test]
 fn transaction_does_not_replace_operation_error_with_rollback_error() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1)]);
 
-    let result = mapping.transaction(|mapping| {
-        mapping.assign(
-            logical(0),
-            physical(99),
-        )
-        .map(|_| ())
-    });
+    let result =
+        mapping.transaction(|mapping| mapping.assign(logical(0), physical(99)).map(|_| ()));
 
     match result {
-        Err(MappingError::LogicalAlreadyMapped {
-            logical,
-            physical,
-        }) => {
+        Err(MappingError::LogicalAlreadyMapped { logical, physical }) => {
             assert_eq!(logical, logical(0));
             assert_eq!(physical, physical(0));
         }
 
         other => {
-            panic!(
-                "expected original operation error, got {other:?}"
-            );
+            panic!("expected original operation error, got {other:?}");
         }
     }
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 0),
-            (1, 1),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 0), (1, 1)]);
 }
 
 // =============================================================================
@@ -862,50 +653,29 @@ fn transaction_does_not_replace_operation_error_with_rollback_error() {
 
 #[test]
 fn checked_transaction_commits_when_operation_and_invariants_succeed() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1)]);
 
     let result = mapping.transaction_checked(|mapping| {
-        mapping.swap_physical(
-            physical(0),
-            physical(1),
-        )?;
+        mapping.swap_physical(physical(0), physical(1))?;
 
         Ok::<_, MappingError>(())
     });
 
     assert_eq!(result, Ok(()));
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 1),
-            (1, 0),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 1), (1, 0)]);
 }
 
 #[test]
 fn checked_transaction_rolls_back_on_operation_error() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1)]);
 
     let original = mapping.clone();
 
     let result = mapping.transaction_checked(|mapping| {
-        mapping.swap_physical(
-            physical(0),
-            physical(1),
-        )?;
+        mapping.swap_physical(physical(0), physical(1))?;
 
-        mapping.assign(
-            logical(0),
-            physical(99),
-        )?;
+        mapping.assign(logical(0), physical(99))?;
 
         Ok::<_, MappingError>(())
     });
@@ -925,16 +695,10 @@ fn checked_transaction_rolls_back_on_operation_error() {
 
 #[test]
 fn checked_transaction_preserves_callback_success_value() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 10),
-        (1, 20),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 10), (1, 20)]);
 
     let result = mapping.transaction_checked(|mapping| {
-        mapping.swap_physical(
-            physical(10),
-            physical(20),
-        )?;
+        mapping.swap_physical(physical(10), physical(20))?;
 
         Ok::<_, MappingError>(
             mapping
@@ -943,18 +707,9 @@ fn checked_transaction_preserves_callback_success_value() {
         )
     });
 
-    assert_eq!(
-        result,
-        Ok(physical(20))
-    );
+    assert_eq!(result, Ok(physical(20)));
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 20),
-            (1, 10),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 20), (1, 10)]);
 }
 
 // =============================================================================
@@ -963,30 +718,17 @@ fn checked_transaction_preserves_callback_success_value() {
 
 #[test]
 fn inner_failed_transaction_rolls_back_only_inner_mutations() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
     let result = mapping.transaction(|outer| {
         // Outer transaction mutation.
-        outer.swap_physical(
-            physical(0),
-            physical(1),
-        )?;
+        outer.swap_physical(physical(0), physical(1))?;
 
         let inner_result = outer.transaction(|inner| {
-            inner.swap_physical(
-                physical(1),
-                physical(2),
-            )?;
+            inner.swap_physical(physical(1), physical(2))?;
 
             // Force the inner transaction to fail.
-            inner.assign(
-                logical(0),
-                physical(99),
-            )?;
+            inner.assign(logical(0), physical(99))?;
 
             Ok::<_, MappingError>(())
         });
@@ -995,14 +737,7 @@ fn inner_failed_transaction_rolls_back_only_inner_mutations() {
 
         // The inner transaction must have restored the state that existed
         // immediately before the inner transaction began.
-        assert_exact_mapping(
-            outer,
-            &[
-                (0, 1),
-                (1, 0),
-                (2, 2),
-            ],
-        );
+        assert_exact_mapping(outer, &[(0, 1), (1, 0), (2, 2)]);
 
         Ok::<_, MappingError>(())
     });
@@ -1010,35 +745,18 @@ fn inner_failed_transaction_rolls_back_only_inner_mutations() {
     assert!(result.is_ok());
 
     // The outer transaction commits its own successful mutation.
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 1),
-            (1, 0),
-            (2, 2),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 1), (1, 0), (2, 2)]);
 }
 
 #[test]
 fn nested_successful_transactions_commit_into_outer_transaction() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
     let result = mapping.transaction(|outer| {
-        outer.swap_physical(
-            physical(0),
-            physical(1),
-        )?;
+        outer.swap_physical(physical(0), physical(1))?;
 
         outer.transaction(|inner| {
-            inner.swap_physical(
-                physical(1),
-                physical(2),
-            )?;
+            inner.swap_physical(physical(1), physical(2))?;
 
             Ok::<_, MappingError>(())
         })?;
@@ -1048,47 +766,27 @@ fn nested_successful_transactions_commit_into_outer_transaction() {
 
     assert!(result.is_ok());
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 2),
-            (1, 0),
-            (2, 1),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 2), (1, 0), (2, 1)]);
 }
 
 #[test]
 fn failed_outer_transaction_rolls_back_committed_inner_transaction() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
     let original = mapping.clone();
 
     let result = mapping.transaction(|outer| {
-        outer.swap_physical(
-            physical(0),
-            physical(1),
-        )?;
+        outer.swap_physical(physical(0), physical(1))?;
 
         outer.transaction(|inner| {
-            inner.swap_physical(
-                physical(1),
-                physical(2),
-            )?;
+            inner.swap_physical(physical(1), physical(2))?;
 
             Ok::<_, MappingError>(())
         })?;
 
         // The inner transaction has committed into the outer transaction, but
         // the outer failure must still roll everything back.
-        outer.assign(
-            logical(0),
-            physical(99),
-        )?;
+        outer.assign(logical(0), physical(99))?;
 
         Ok::<_, MappingError>(())
     });
@@ -1114,21 +812,12 @@ fn assign_many_commits_when_every_assignment_succeeds() {
 
     assert!(result.is_ok());
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 10),
-            (1, 20),
-            (2, 30),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 10), (1, 20), (2, 30)]);
 }
 
 #[test]
 fn assign_many_rolls_back_all_previous_assignments_when_one_fails() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 10),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 10)]);
 
     let original = mapping.clone();
 
@@ -1148,19 +837,12 @@ fn assign_many_rolls_back_all_previous_assignments_when_one_fails() {
 
     assert_equivalent(&mapping, &original);
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 10),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 10)]);
 }
 
 #[test]
 fn assign_many_rolls_back_on_duplicate_logical_failure() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 10),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 10)]);
 
     let original = mapping.clone();
 
@@ -1180,36 +862,18 @@ fn assign_many_rolls_back_on_duplicate_logical_failure() {
 
 #[test]
 fn apply_swaps_commits_complete_sequence() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
-    let result = mapping.apply_swaps([
-        (physical(0), physical(1)),
-        (physical(1), physical(2)),
-    ]);
+    let result = mapping.apply_swaps([(physical(0), physical(1)), (physical(1), physical(2))]);
 
     assert!(result.is_ok());
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 2),
-            (1, 0),
-            (2, 1),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 2), (1, 0), (2, 1)]);
 }
 
 #[test]
 fn apply_swaps_rolls_back_when_a_later_operation_fails() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
     let original = mapping.clone();
 
@@ -1235,39 +899,19 @@ fn apply_swaps_rolls_back_when_a_later_operation_fails() {
 
 #[test]
 fn apply_swaps_with_limit_commits_within_limit() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
-    let result = mapping.apply_swaps_with_limit(
-        [
-            (physical(0), physical(1)),
-            (physical(1), physical(2)),
-        ],
-        2,
-    );
+    let result =
+        mapping.apply_swaps_with_limit([(physical(0), physical(1)), (physical(1), physical(2))], 2);
 
     assert_eq!(result, Ok(2));
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 2),
-            (1, 0),
-            (2, 1),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 2), (1, 0), (2, 1)]);
 }
 
 #[test]
 fn apply_swaps_with_limit_rolls_back_when_limit_is_exceeded() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
     let original = mapping.clone();
 
@@ -1290,14 +934,7 @@ fn apply_swaps_with_limit_rolls_back_when_limit_is_exceeded() {
 
     assert_equivalent(&mapping, &original);
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 0),
-            (1, 1),
-            (2, 2),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 0), (1, 1), (2, 2)]);
 }
 
 // =============================================================================
@@ -1309,22 +946,14 @@ fn transaction_on_empty_mapping_can_commit() {
     let mut mapping = QubitMapping::new();
 
     let result = mapping.transaction(|mapping| {
-        mapping.assign(
-            logical(0),
-            physical(500),
-        )?;
+        mapping.assign(logical(0), physical(500))?;
 
         Ok::<_, MappingError>(())
     });
 
     assert!(result.is_ok());
 
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 500),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 500)]);
 }
 
 #[test]
@@ -1334,21 +963,12 @@ fn transaction_on_empty_mapping_rolls_back_to_empty_state() {
     let original = mapping.clone();
 
     let result = mapping.transaction(|mapping| {
-        mapping.assign(
-            logical(0),
-            physical(500),
-        )?;
+        mapping.assign(logical(0), physical(500))?;
 
-        mapping.assign(
-            logical(1),
-            physical(600),
-        )?;
+        mapping.assign(logical(1), physical(600))?;
 
         // q0 already exists.
-        mapping.assign(
-            logical(0),
-            physical(700),
-        )?;
+        mapping.assign(logical(0), physical(700))?;
 
         Ok::<_, MappingError>(())
     });
@@ -1367,24 +987,14 @@ fn transaction_on_empty_mapping_rolls_back_to_empty_state() {
 
 #[test]
 fn repeated_successful_transactions_preserve_invariants() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
     for _ in 0..100 {
         mapping
             .transaction(|mapping| {
-                mapping.swap_physical(
-                    physical(0),
-                    physical(1),
-                )?;
+                mapping.swap_physical(physical(0), physical(1))?;
 
-                mapping.swap_physical(
-                    physical(1),
-                    physical(2),
-                )?;
+                mapping.swap_physical(physical(1), physical(2))?;
 
                 Ok::<_, MappingError>(())
             })
@@ -1395,42 +1005,22 @@ fn repeated_successful_transactions_preserve_invariants() {
 
     // 100 applications of the same three-cycle returns to the original
     // permutation because the permutation has order 3.
-    assert_exact_mapping(
-        &mapping,
-        &[
-            (0, 0),
-            (1, 1),
-            (2, 2),
-        ],
-    );
+    assert_exact_mapping(&mapping, &[(0, 0), (1, 1), (2, 2)]);
 }
 
 #[test]
 fn repeated_failed_transactions_never_accumulate_partial_state() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 10),
-        (1, 20),
-        (2, 30),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 10), (1, 20), (2, 30)]);
 
     let original = mapping.clone();
 
     for _ in 0..100 {
         let result = mapping.transaction(|mapping| {
-            mapping.swap_physical(
-                physical(10),
-                physical(20),
-            )?;
+            mapping.swap_physical(physical(10), physical(20))?;
 
-            mapping.move_logical(
-                logical(2),
-                physical(40),
-            )?;
+            mapping.move_logical(logical(2), physical(40))?;
 
-            mapping.assign(
-                logical(0),
-                physical(99),
-            )?;
+            mapping.assign(logical(0), physical(99))?;
 
             Ok::<_, MappingError>(())
         });
@@ -1447,54 +1037,26 @@ fn repeated_failed_transactions_never_accumulate_partial_state() {
 
 #[test]
 fn identical_transactions_produce_identical_results() {
-    let mut first = mapping_with_pairs(&[
-        (0, 100),
-        (1, 200),
-        (2, 300),
-        (3, 400),
-    ]);
+    let mut first = mapping_with_pairs(&[(0, 100), (1, 200), (2, 300), (3, 400)]);
 
-    let mut second = mapping_with_pairs(&[
-        (0, 100),
-        (1, 200),
-        (2, 300),
-        (3, 400),
-    ]);
+    let mut second = mapping_with_pairs(&[(0, 100), (1, 200), (2, 300), (3, 400)]);
 
     let first_result = first.transaction(|mapping| {
-        mapping.swap_physical(
-            physical(100),
-            physical(200),
-        )?;
+        mapping.swap_physical(physical(100), physical(200))?;
 
-        mapping.swap_physical(
-            physical(200),
-            physical(300),
-        )?;
+        mapping.swap_physical(physical(200), physical(300))?;
 
-        mapping.move_logical(
-            logical(3),
-            physical(500),
-        )?;
+        mapping.move_logical(logical(3), physical(500))?;
 
         Ok::<_, MappingError>(())
     });
 
     let second_result = second.transaction(|mapping| {
-        mapping.swap_physical(
-            physical(100),
-            physical(200),
-        )?;
+        mapping.swap_physical(physical(100), physical(200))?;
 
-        mapping.swap_physical(
-            physical(200),
-            physical(300),
-        )?;
+        mapping.swap_physical(physical(200), physical(300))?;
 
-        mapping.move_logical(
-            logical(3),
-            physical(500),
-        )?;
+        mapping.move_logical(logical(3), physical(500))?;
 
         Ok::<_, MappingError>(())
     });
@@ -1509,50 +1071,26 @@ fn identical_transactions_produce_identical_results() {
 
 #[test]
 fn snapshot_remains_an_immutable_record_of_prior_state() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 1),
-        (1, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 1), (1, 2)]);
 
     let snapshot = mapping.snapshot();
 
     mapping
-        .swap_physical(
-            physical(1),
-            physical(2),
-        )
+        .swap_physical(physical(1), physical(2))
         .expect("swap should succeed");
 
-    assert_eq!(
-        snapshot.physical_of(logical(0)),
-        Some(physical(1))
-    );
+    assert_eq!(snapshot.physical_of(logical(0)), Some(physical(1)));
 
-    assert_eq!(
-        snapshot.physical_of(logical(1)),
-        Some(physical(2))
-    );
+    assert_eq!(snapshot.physical_of(logical(1)), Some(physical(2)));
 
-    assert_eq!(
-        snapshot.logical_at(physical(1)),
-        Some(logical(0))
-    );
+    assert_eq!(snapshot.logical_at(physical(1)), Some(logical(0)));
 
-    assert_eq!(
-        snapshot.logical_at(physical(2)),
-        Some(logical(1))
-    );
+    assert_eq!(snapshot.logical_at(physical(2)), Some(logical(1)));
 
     // Current mapping is different from the snapshot.
-    assert_eq!(
-        mapping.physical_of(logical(0)),
-        Some(physical(2))
-    );
+    assert_eq!(mapping.physical_of(logical(0)), Some(physical(2)));
 
-    assert_eq!(
-        mapping.physical_of(logical(1)),
-        Some(physical(1))
-    );
+    assert_eq!(mapping.physical_of(logical(1)), Some(physical(1)));
 }
 
 // =============================================================================
@@ -1561,29 +1099,16 @@ fn snapshot_remains_an_immutable_record_of_prior_state() {
 
 #[test]
 fn rollback_can_be_proven_by_zero_mapping_differences() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 0),
-        (1, 1),
-        (2, 2),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 0), (1, 1), (2, 2)]);
 
     let original = mapping.clone();
 
     let result = mapping.transaction(|mapping| {
-        mapping.swap_physical(
-            physical(0),
-            physical(1),
-        )?;
+        mapping.swap_physical(physical(0), physical(1))?;
 
-        mapping.swap_physical(
-            physical(1),
-            physical(2),
-        )?;
+        mapping.swap_physical(physical(1), physical(2))?;
 
-        mapping.assign(
-            logical(0),
-            physical(99),
-        )?;
+        mapping.assign(logical(0), physical(99))?;
 
         Ok::<_, MappingError>(())
     });
@@ -1607,18 +1132,11 @@ fn rollback_can_be_proven_by_zero_mapping_differences() {
 
 #[test]
 fn all_transactional_paths_leave_mapping_valid() {
-    let mut mapping = mapping_with_pairs(&[
-        (0, 10),
-        (1, 20),
-        (2, 30),
-    ]);
+    let mut mapping = mapping_with_pairs(&[(0, 10), (1, 20), (2, 30)]);
 
     // Successful transaction.
     let _ = mapping.transaction(|mapping| {
-        mapping.swap_physical(
-            physical(10),
-            physical(20),
-        )?;
+        mapping.swap_physical(physical(10), physical(20))?;
 
         Ok::<_, MappingError>(())
     });
@@ -1627,15 +1145,9 @@ fn all_transactional_paths_leave_mapping_valid() {
 
     // Failed transaction.
     let _ = mapping.transaction(|mapping| {
-        mapping.swap_physical(
-            physical(20),
-            physical(30),
-        )?;
+        mapping.swap_physical(physical(20), physical(30))?;
 
-        mapping.assign(
-            logical(0),
-            physical(999),
-        )?;
+        mapping.assign(logical(0), physical(999))?;
 
         Ok::<_, MappingError>(())
     });
@@ -1644,10 +1156,7 @@ fn all_transactional_paths_leave_mapping_valid() {
 
     // Checked successful transaction.
     let _ = mapping.transaction_checked(|mapping| {
-        mapping.swap_physical(
-            physical(10),
-            physical(30),
-        )?;
+        mapping.swap_physical(physical(10), physical(30))?;
 
         Ok::<_, MappingError>(())
     });

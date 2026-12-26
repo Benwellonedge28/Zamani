@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -85,8 +84,7 @@ use serde_json::Value;
 use std::io::{self, Write};
 
 use crate::zuir::serialization::schema::{
-    SchemaError, SchemaId, SchemaVersion, CURRENT_SCHEMA_VERSION,
-    DOCUMENT_SCHEMA_ID,
+    SchemaError, SchemaId, SchemaVersion, CURRENT_SCHEMA_VERSION, DOCUMENT_SCHEMA_ID,
 };
 use crate::zuir::version::CURRENT_ZUIR_FORMAT_VERSION;
 
@@ -118,20 +116,15 @@ impl EncodeOptions {
     /// Creates options for the current document schema.
     pub fn new() -> Result<Self, EncodeError> {
         Ok(Self {
-            schema_id: SchemaId::new(DOCUMENT_SCHEMA_ID)
-                .map_err(EncodeError::Schema)?,
+            schema_id: SchemaId::new(DOCUMENT_SCHEMA_ID).map_err(EncodeError::Schema)?,
             schema_version: CURRENT_SCHEMA_VERSION,
             max_output_bytes: None,
         })
     }
 
     /// Sets the schema identifier after validating its syntax.
-    pub fn with_schema_id(
-        mut self,
-        schema_id: impl Into<String>,
-    ) -> Result<Self, EncodeError> {
-        self.schema_id = SchemaId::new(schema_id)
-            .map_err(EncodeError::Schema)?;
+    pub fn with_schema_id(mut self, schema_id: impl Into<String>) -> Result<Self, EncodeError> {
+        self.schema_id = SchemaId::new(schema_id).map_err(EncodeError::Schema)?;
         Ok(self)
     }
 
@@ -140,10 +133,7 @@ impl EncodeOptions {
     /// This is an explicit declaration, not proof that the payload conforms
     /// to that schema. Validate the payload before encoding it.
     #[must_use]
-    pub fn with_schema_version(
-        mut self,
-        version: SchemaVersion,
-    ) -> Self {
+    pub fn with_schema_version(mut self, version: SchemaVersion) -> Self {
         self.schema_version = version;
         self
     }
@@ -152,10 +142,7 @@ impl EncodeOptions {
     ///
     /// The budget covers the complete JSON document, including its envelope.
     #[must_use]
-    pub fn with_max_output_bytes(
-        mut self,
-        max_bytes: Option<usize>,
-    ) -> Self {
+    pub fn with_max_output_bytes(mut self, max_bytes: Option<usize>) -> Self {
         self.max_output_bytes = max_bytes;
         self
     }
@@ -286,13 +273,8 @@ impl EncodedArtifact {
     /// Writes the complete artifact to a destination.
     ///
     /// The destination can still fail partway through the write.
-    pub fn write_to<W: Write>(
-        &self,
-        destination: &mut W,
-    ) -> Result<(), EncodeError> {
-        destination
-            .write_all(&self.bytes)
-            .map_err(EncodeError::Io)
+    pub fn write_to<W: Write>(&self, destination: &mut W) -> Result<(), EncodeError> {
+        destination.write_all(&self.bytes).map_err(EncodeError::Io)
     }
 }
 
@@ -351,9 +333,7 @@ impl From<SchemaVersion> for SchemaVersionWire {
 ///
 /// The payload is converted to a JSON value, its object keys are normalized
 /// to lexicographic order, and the versioned envelope is serialized.
-pub fn encode<T: Serialize + ?Sized>(
-    payload: &T,
-) -> Result<EncodedArtifact, EncodeError> {
+pub fn encode<T: Serialize + ?Sized>(payload: &T) -> Result<EncodedArtifact, EncodeError> {
     encode_with_options(payload, &EncodeOptions::default())
 }
 
@@ -366,8 +346,7 @@ pub fn encode_with_options<T: Serialize + ?Sized>(
     payload: &T,
     options: &EncodeOptions,
 ) -> Result<EncodedArtifact, EncodeError> {
-    let payload = serde_json::to_value(payload)
-        .map_err(EncodeError::Json)?;
+    let payload = serde_json::to_value(payload).map_err(EncodeError::Json)?;
 
     let payload = canonicalize_value(payload);
 
@@ -397,10 +376,7 @@ pub fn encode_to_writer<T: Serialize + ?Sized, W: Write>(
 }
 
 /// Encodes a payload with explicit options and writes the artifact.
-pub fn encode_to_writer_with_options<
-    T: Serialize + ?Sized,
-    W: Write,
->(
+pub fn encode_to_writer_with_options<T: Serialize + ?Sized, W: Write>(
     payload: &T,
     options: &EncodeOptions,
     destination: &mut W,
@@ -416,11 +392,9 @@ fn encode_document(
 
     match serde_json::to_writer(&mut writer, document) {
         Ok(()) => Ok(writer.into_inner()),
-        Err(error) if writer.exceeded_budget() => {
-            Err(EncodeError::OutputBudgetExceeded {
-                limit: max_output_bytes.unwrap_or(0),
-            })
-        }
+        Err(error) if writer.exceeded_budget() => Err(EncodeError::OutputBudgetExceeded {
+            limit: max_output_bytes.unwrap_or(0),
+        }),
         Err(error) => Err(EncodeError::Json(error)),
     }
 }
@@ -474,14 +448,12 @@ impl Write for BoundedVecWriter {
             }
         }
 
-        self.bytes
-            .try_reserve(input.len())
-            .map_err(|error| {
-                io::Error::new(
-                    io::ErrorKind::Other,
-                    format!("unable to reserve encoded output: {error}"),
-                )
-            })?;
+        self.bytes.try_reserve(input.len()).map_err(|error| {
+            io::Error::new(
+                io::ErrorKind::Other,
+                format!("unable to reserve encoded output: {error}"),
+            )
+        })?;
 
         self.bytes.extend_from_slice(input);
         Ok(input.len())
@@ -502,16 +474,11 @@ impl Write for BoundedVecWriter {
 /// unification changes the underlying serde_json map implementation.
 fn canonicalize_value(value: Value) -> Value {
     match value {
-        Value::Array(values) => Value::Array(
-            values.into_iter().map(canonicalize_value).collect(),
-        ),
+        Value::Array(values) => Value::Array(values.into_iter().map(canonicalize_value).collect()),
         Value::Object(object) => {
-            let mut entries: Vec<(String, Value)> =
-                object.into_iter().collect();
+            let mut entries: Vec<(String, Value)> = object.into_iter().collect();
 
-            entries.sort_unstable_by(|left, right| {
-                left.0.cmp(&right.0)
-            });
+            entries.sort_unstable_by(|left, right| left.0.cmp(&right.0));
 
             let mut canonical = serde_json::Map::new();
 
@@ -533,16 +500,12 @@ mod tests {
 
     #[test]
     fn encodes_a_versioned_document() {
-        let artifact = encode(&json!({"answer": 42}))
-            .expect("encoding should succeed");
+        let artifact = encode(&json!({"answer": 42})).expect("encoding should succeed");
 
-        let decoded: Value = serde_json::from_slice(artifact.as_bytes())
-            .expect("encoded JSON should parse");
+        let decoded: Value =
+            serde_json::from_slice(artifact.as_bytes()).expect("encoded JSON should parse");
 
-        assert_eq!(
-            decoded["schema_id"],
-            DOCUMENT_SCHEMA_ID
-        );
+        assert_eq!(decoded["schema_id"], DOCUMENT_SCHEMA_ID);
         assert_eq!(
             decoded["schema_version"]["major"],
             CURRENT_SCHEMA_VERSION.major()
@@ -563,31 +526,24 @@ mod tests {
             "zeta": 3
         });
 
-        let first_bytes = encode(&first)
-            .expect("first encoding")
-            .into_bytes();
+        let first_bytes = encode(&first).expect("first encoding").into_bytes();
 
-        let second_bytes = encode(&second)
-            .expect("second encoding")
-            .into_bytes();
+        let second_bytes = encode(&second).expect("second encoding").into_bytes();
 
         assert_eq!(first_bytes, second_bytes);
     }
 
     #[test]
     fn array_order_is_preserved() {
-        let first = encode(&json!([1, 2, 3]))
-            .expect("first encoding");
-        let second = encode(&json!([3, 2, 1]))
-            .expect("second encoding");
+        let first = encode(&json!([1, 2, 3])).expect("first encoding");
+        let second = encode(&json!([3, 2, 1])).expect("second encoding");
 
         assert_ne!(first.as_bytes(), second.as_bytes());
     }
 
     #[test]
     fn output_budget_rejects_oversized_document() {
-        let options = EncodeOptions::default()
-            .with_max_output_bytes(Some(1));
+        let options = EncodeOptions::default().with_max_output_bytes(Some(1));
 
         let result = encode_with_options(&json!({"data": "value"}), &options);
 
@@ -600,21 +556,17 @@ mod tests {
     #[test]
     fn writer_receives_the_same_bytes_as_owned_encoding() {
         let value = json!({"domain": "quantum", "operations": [1, 2]});
-        let expected = encode(&value)
-            .expect("encoding")
-            .into_bytes();
+        let expected = encode(&value).expect("encoding").into_bytes();
 
         let mut destination = Vec::new();
-        encode_to_writer(&value, &mut destination)
-            .expect("writer encoding should succeed");
+        encode_to_writer(&value, &mut destination).expect("writer encoding should succeed");
 
         assert_eq!(destination, expected);
     }
 
     #[test]
     fn schema_identity_is_validated() {
-        let options = EncodeOptions::default()
-            .with_schema_id("invalid schema name");
+        let options = EncodeOptions::default().with_schema_id("invalid schema name");
 
         assert!(options.is_err());
     }
@@ -622,14 +574,11 @@ mod tests {
     #[test]
     fn schema_version_can_be_declared_explicitly() {
         let version = SchemaVersion::new(2, 1, 0);
-        let options = EncodeOptions::default()
-            .with_schema_version(version);
+        let options = EncodeOptions::default().with_schema_version(version);
 
-        let artifact = encode_with_options(&json!({}), &options)
-            .expect("encoding");
+        let artifact = encode_with_options(&json!({}), &options).expect("encoding");
 
-        let decoded: Value = serde_json::from_slice(artifact.as_bytes())
-            .expect("JSON");
+        let decoded: Value = serde_json::from_slice(artifact.as_bytes()).expect("JSON");
 
         assert_eq!(decoded["schema_version"]["major"], 2);
         assert_eq!(decoded["schema_version"]["minor"], 1);
@@ -645,8 +594,7 @@ mod tests {
 
         let artifact = encode(&payload).expect("encoding");
 
-        let decoded: Value = serde_json::from_slice(artifact.as_bytes())
-            .expect("JSON");
+        let decoded: Value = serde_json::from_slice(artifact.as_bytes()).expect("JSON");
 
         assert_eq!(decoded["payload"]["quantum"], 2);
     }
@@ -679,8 +627,7 @@ mod tests {
 
     #[test]
     fn zero_budget_rejects_nonempty_document() {
-        let options = EncodeOptions::default()
-            .with_max_output_bytes(Some(0));
+        let options = EncodeOptions::default().with_max_output_bytes(Some(0));
 
         let result = encode_with_options(&json!({}), &options);
 

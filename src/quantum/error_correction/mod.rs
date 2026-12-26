@@ -377,8 +377,7 @@ pub mod verification;
 /* ========================================================================= */
 
 /// Stable public identifier of the QEC subsystem.
-pub const QEC_SUBSYSTEM_NAME: &str =
-    "zamani.quantum.error_correction";
+pub const QEC_SUBSYSTEM_NAME: &str = "zamani.quantum.error_correction";
 
 /// Canonical public QEC API version.
 ///
@@ -387,8 +386,7 @@ pub const QEC_SUBSYSTEM_NAME: &str =
 pub const QEC_API_VERSION: &str = "3.0.0";
 
 /// Stable architecture identifier.
-pub const QEC_ARCHITECTURE: &str =
-    "resource-safe-scalable-validated-qec";
+pub const QEC_ARCHITECTURE: &str = "resource-safe-scalable-validated-qec";
 
 /// Returns the public QEC API version.
 #[must_use]
@@ -401,40 +399,17 @@ pub const fn api_version() -> &'static str {
 /* ========================================================================= */
 
 // Error boundary.
-pub use errors::{
-    DecoderKind,
-    NumericalOperation,
-    QecError,
-    QecResult,
-    ResourceKind,
-};
+pub use errors::{DecoderKind, NumericalOperation, QecError, QecResult, ResourceKind};
 
 // Version boundary.
 pub use version::{
-    ArtifactKind,
-    ArtifactHeader,
-    ExecutionTarget,
-    FeatureFlags,
-    Version,
-    VersionManifest,
-    CURRENT_ALGORITHM_VERSION,
-    CURRENT_BACKEND_VERSION,
-    CURRENT_CACHE_VERSION,
-    CURRENT_CAPABILITY_VERSION,
-    CURRENT_CHECKPOINT_VERSION,
-    CURRENT_CONFIGURATION_VERSION,
-    CURRENT_DECODER_OUTPUT_VERSION,
-    CURRENT_DECODER_RESULT_VERSION,
-    CURRENT_DISTRIBUTED_VERSION,
-    CURRENT_GRAPH_VERSION,
-    CURRENT_NOISE_MODEL_VERSION,
-    CURRENT_PARTITION_VERSION,
-    CURRENT_QPU_EXECUTION_VERSION,
-    CURRENT_QPU_INTERFACE_VERSION,
-    CURRENT_QEC_VERSION,
-    CURRENT_REPLAY_VERSION,
-    CURRENT_SIMULATION_VERSION,
-    CURRENT_STREAMING_VERSION,
+    ArtifactHeader, ArtifactKind, ExecutionTarget, FeatureFlags, Version, VersionManifest,
+    CURRENT_ALGORITHM_VERSION, CURRENT_BACKEND_VERSION, CURRENT_CACHE_VERSION,
+    CURRENT_CAPABILITY_VERSION, CURRENT_CHECKPOINT_VERSION, CURRENT_CONFIGURATION_VERSION,
+    CURRENT_DECODER_OUTPUT_VERSION, CURRENT_DECODER_RESULT_VERSION, CURRENT_DISTRIBUTED_VERSION,
+    CURRENT_GRAPH_VERSION, CURRENT_NOISE_MODEL_VERSION, CURRENT_PARTITION_VERSION,
+    CURRENT_QEC_VERSION, CURRENT_QPU_EXECUTION_VERSION, CURRENT_QPU_INTERFACE_VERSION,
+    CURRENT_REPLAY_VERSION, CURRENT_SIMULATION_VERSION, CURRENT_STREAMING_VERSION,
     CURRENT_SYNDROME_VERSION,
 };
 
@@ -443,32 +418,18 @@ pub use version::{
 // `DecodeResult` is deliberately re-exported from `decoder_result`, not
 // `decoder`, because decoder.rs owns execution while decoder_result.rs owns
 // the result contract.
-pub use decoder::{
-    DecodeContext,
-    Decoder,
-    DecoderRegistry,
-};
+pub use decoder::{DecodeContext, Decoder, DecoderRegistry};
 
 pub use decoder_result::{
-    Correction,
-    DecodeMetadata,
-    DecodeResourceUsage,
-    DecodeResult,
-    DecodeTermination,
-    DecodeWitness,
-    DecoderId,
+    Correction, DecodeMetadata, DecodeResourceUsage, DecodeResult, DecodeTermination,
+    DecodeWitness, DecoderId,
 };
 
 // Mathematical public primitives.
 pub use logical::LogicalOutcome;
 
 pub use stabilizer::{
-    Pauli,
-    PauliString,
-    QubitIndex,
-    StabilizerError,
-    StabilizerGenerator,
-    StabilizerGroup,
+    Pauli, PauliString, QubitIndex, StabilizerError, StabilizerGenerator, StabilizerGroup,
 };
 
 /* ========================================================================= */
@@ -511,10 +472,7 @@ impl ExecutionEnvironment {
     pub const fn is_classical(self) -> bool {
         matches!(
             self,
-            Self::Cpu
-                | Self::ParallelCpu
-                | Self::Gpu
-                | Self::Accelerator
+            Self::Cpu | Self::ParallelCpu | Self::Gpu | Self::Accelerator
         )
     }
 
@@ -527,8 +485,7 @@ impl ExecutionEnvironment {
 
 /// Stable ordering of all execution environments represented by QEC.
 #[must_use]
-pub const fn supported_execution_environments(
-) -> &'static [ExecutionEnvironment] {
+pub const fn supported_execution_environments() -> &'static [ExecutionEnvironment] {
     &[
         ExecutionEnvironment::Cpu,
         ExecutionEnvironment::ParallelCpu,
@@ -666,23 +623,14 @@ pub const fn capabilities() -> QecCapabilities {
 impl QecCapabilities {
     /// Returns whether the subsystem exposes the specified execution class.
     #[must_use]
-    pub const fn supports_execution(
-        self,
-        environment: ExecutionEnvironment,
-    ) -> bool {
+    pub const fn supports_execution(self, environment: ExecutionEnvironment) -> bool {
         match environment {
             ExecutionEnvironment::Cpu => self.cpu_backend,
-            ExecutionEnvironment::ParallelCpu => {
-                self.parallel_cpu_backend
-            }
+            ExecutionEnvironment::ParallelCpu => self.parallel_cpu_backend,
             ExecutionEnvironment::Gpu => self.gpu_backend,
-            ExecutionEnvironment::Accelerator => {
-                self.accelerator_backend
-            }
+            ExecutionEnvironment::Accelerator => self.accelerator_backend,
             ExecutionEnvironment::Qpu => self.qpu_boundary,
-            ExecutionEnvironment::Distributed => {
-                self.distributed_execution
-            }
+            ExecutionEnvironment::Distributed => self.distributed_execution,
         }
     }
 }
@@ -729,20 +677,11 @@ pub enum QecSelfCheckError {
 }
 
 impl core::fmt::Display for QecSelfCheckError {
-    fn fmt(
-        &self,
-        formatter: &mut core::fmt::Formatter<'_>,
-    ) -> core::fmt::Result {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::SurfaceCodeInvariant => {
-                formatter.write_str(
-                    "QEC surface-code invariant failed",
-                )
-            }
+            Self::SurfaceCodeInvariant => formatter.write_str("QEC surface-code invariant failed"),
             Self::MetadataInvariant => {
-                formatter.write_str(
-                    "QEC subsystem metadata invariant failed",
-                )
+                formatter.write_str("QEC subsystem metadata invariant failed")
             }
         }
     }
@@ -764,15 +703,12 @@ impl std::error::Error for QecSelfCheckError {}
 /// It verifies that the public root integration is connected to the
 /// mathematical surface-code layer.
 pub fn self_check() -> Result<(), QecSelfCheckError> {
-    if QEC_SUBSYSTEM_NAME.is_empty()
-        || QEC_API_VERSION.is_empty()
-        || QEC_ARCHITECTURE.is_empty()
-    {
+    if QEC_SUBSYSTEM_NAME.is_empty() || QEC_API_VERSION.is_empty() || QEC_ARCHITECTURE.is_empty() {
         return Err(QecSelfCheckError::MetadataInvariant);
     }
 
-    let code = surface_code::SurfaceCode::new(3)
-        .map_err(|_| QecSelfCheckError::SurfaceCodeInvariant)?;
+    let code =
+        surface_code::SurfaceCode::new(3).map_err(|_| QecSelfCheckError::SurfaceCodeInvariant)?;
 
     code.validate()
         .map_err(|_| QecSelfCheckError::SurfaceCodeInvariant)?;
@@ -805,33 +741,22 @@ mod unit_tests {
 
     #[test]
     fn subsystem_identity_is_stable() {
-        assert_eq!(
-            QEC_SUBSYSTEM_NAME,
-            "zamani.quantum.error_correction"
-        );
+        assert_eq!(QEC_SUBSYSTEM_NAME, "zamani.quantum.error_correction");
 
-        assert_eq!(
-            QEC_API_VERSION,
-            "3.0.0"
-        );
+        assert_eq!(QEC_API_VERSION, "3.0.0");
 
-        assert_eq!(
-            QEC_ARCHITECTURE,
-            "resource-safe-scalable-validated-qec"
-        );
+        assert_eq!(QEC_ARCHITECTURE, "resource-safe-scalable-validated-qec");
     }
 
     #[test]
     fn all_execution_environments_are_registered() {
-        let environments =
-            supported_execution_environments();
+        let environments = supported_execution_environments();
 
         assert_eq!(environments.len(), 6);
 
         for environment in environments {
             assert!(
-                capabilities()
-                    .supports_execution(*environment),
+                capabilities().supports_execution(*environment),
                 "missing capability inventory entry for {:?}",
                 environment
             );
@@ -840,33 +765,20 @@ mod unit_tests {
 
     #[test]
     fn qpu_is_not_authorization() {
-        assert!(
-            ExecutionEnvironment::Qpu.is_qpu()
-        );
+        assert!(ExecutionEnvironment::Qpu.is_qpu());
 
-        assert!(
-            !ExecutionEnvironment::Qpu.is_classical()
-        );
+        assert!(!ExecutionEnvironment::Qpu.is_classical());
 
-        assert!(
-            !QpuAccess::Denied.is_authorized()
-        );
+        assert!(!QpuAccess::Denied.is_authorized());
 
-        assert!(
-            !QpuAccess::RequiresCapability.is_authorized()
-        );
+        assert!(!QpuAccess::RequiresCapability.is_authorized());
 
-        assert!(
-            QpuAccess::Authorized.is_authorized()
-        );
+        assert!(QpuAccess::Authorized.is_authorized());
     }
 
     #[test]
     fn root_self_check_is_hardware_independent() {
-        assert!(
-            self_check().is_ok(),
-            "QEC root self-check failed"
-        );
+        assert!(self_check().is_ok(), "QEC root self-check failed");
     }
 
     #[test]
@@ -879,10 +791,7 @@ mod unit_tests {
 
     #[test]
     fn canonical_version_contract_is_reexported() {
-        assert_eq!(
-            CURRENT_QEC_VERSION,
-            Version::current()
-        );
+        assert_eq!(CURRENT_QEC_VERSION, Version::current());
 
         assert_eq!(
             CURRENT_DECODER_RESULT_VERSION,

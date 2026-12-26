@@ -307,17 +307,13 @@ impl Generator {
 
     /// Produces the next deterministic 64-bit value.
     fn next_u64(&mut self) -> u64 {
-        self.state = self
-            .state
-            .wrapping_add(0x9E37_79B9_7F4A_7C15);
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
         let mut value = self.state;
 
-        value = (value ^ (value >> 30))
-            .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-        value = (value ^ (value >> 27))
-            .wrapping_mul(0x94D0_49BB_1331_11EB);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
         value ^ (value >> 31)
     }
@@ -355,8 +351,7 @@ fn q(index: usize) -> QubitId {
 
 /// Constructs a canonical finite parameter.
 fn parameter(value: f64) -> Parameter {
-    Parameter::constant(value)
-        .expect("finite regression-test parameter must be accepted")
+    Parameter::constant(value).expect("finite regression-test parameter must be accepted")
 }
 
 /// Constructs a non-parameterized canonical gate.
@@ -372,11 +367,7 @@ fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
 }
 
 /// Constructs a one-parameter canonical gate.
-fn parameterized_gate(
-    kind: GateKind,
-    qubits: &[usize],
-    value: f64,
-) -> Gate {
+fn parameterized_gate(kind: GateKind, qubits: &[usize], value: f64) -> Gate {
     Gate::new(
         kind,
         qubits.iter().copied().map(q).collect(),
@@ -398,16 +389,9 @@ fn reset(qubit: usize) -> Gate {
 }
 
 /// Constructs a validated canonical circuit.
-fn circuit(
-    num_qubits: usize,
-    operations: Vec<Gate>,
-) -> QuantumCircuit {
-    QuantumCircuit::from_operations(
-        num_qubits,
-        0,
-        operations,
-    )
-    .expect("regression-test circuit must satisfy canonical IR invariants")
+fn circuit(num_qubits: usize, operations: Vec<Gate>) -> QuantumCircuit {
+    QuantumCircuit::from_operations(num_qubits, 0, operations)
+        .expect("regression-test circuit must satisfy canonical IR invariants")
 }
 
 /// Returns the operation count.
@@ -421,16 +405,11 @@ fn optimize(original: &QuantumCircuit) -> QuantumCircuit {
 
     let pass = CancellationPass::new();
 
-    let mut context = OptimizationContext::production(
-        OptimizationConfig::default(),
-    )
-    .expect("production optimization context must be constructible");
+    let mut context = OptimizationContext::production(OptimizationConfig::default())
+        .expect("production optimization context must be constructible");
 
-    pass.run(
-        &mut optimized,
-        &mut context,
-    )
-    .expect("valid regression circuit must be accepted by cancellation");
+    pass.run(&mut optimized, &mut context)
+        .expect("valid regression circuit must be accepted by cancellation");
 
     optimized
 }
@@ -469,10 +448,7 @@ fn regression_scale() -> usize {
 ///
 /// The generator intentionally creates a heterogeneous workload while
 /// remaining entirely within exact canonical gate semantics.
-fn generated_circuit(
-    seed: u64,
-    operations: usize,
-) -> QuantumCircuit {
+fn generated_circuit(seed: u64, operations: usize) -> QuantumCircuit {
     let mut generator = Generator::new(seed);
 
     let mut gates = Vec::with_capacity(operations);
@@ -499,57 +475,34 @@ fn generated_circuit(
 
             7 => gate(GateKind::Tdg, &[first]),
 
-            8 => parameterized_gate(
-                GateKind::RX,
-                &[first],
-                generator.angle(),
-            ),
+            8 => parameterized_gate(GateKind::RX, &[first], generator.angle()),
 
-            9 => parameterized_gate(
-                GateKind::RY,
-                &[first],
-                generator.angle(),
-            ),
+            9 => parameterized_gate(GateKind::RY, &[first], generator.angle()),
 
-            10 => parameterized_gate(
-                GateKind::RZ,
-                &[first],
-                generator.angle(),
-            ),
+            10 => parameterized_gate(GateKind::RZ, &[first], generator.angle()),
 
             11 => {
-                let mut second =
-                    generator.index(GENERATED_QUBITS);
+                let mut second = generator.index(GENERATED_QUBITS);
 
                 if first == second {
                     second = (second + 1) % GENERATED_QUBITS;
                 }
 
                 if generator.boolean() {
-                    gate(
-                        GateKind::CX,
-                        &[first, second],
-                    )
+                    gate(GateKind::CX, &[first, second])
                 } else {
-                    gate(
-                        GateKind::CZ,
-                        &[first, second],
-                    )
+                    gate(GateKind::CZ, &[first, second])
                 }
             }
 
             _ => {
-                let mut second =
-                    generator.index(GENERATED_QUBITS);
+                let mut second = generator.index(GENERATED_QUBITS);
 
                 if first == second {
                     second = (second + 1) % GENERATED_QUBITS;
                 }
 
-                gate(
-                    GateKind::CX,
-                    &[second, first],
-                )
+                gate(GateKind::CX, &[second, first])
             }
         };
 
@@ -655,18 +608,12 @@ fn regression_empty_circuit_is_unchanged() {
 /// identity.
 #[test]
 fn regression_single_non_identity_operation_is_preserved() {
-    let circuit = circuit(
-        1,
-        vec![gate(GateKind::X, &[0])],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::X, &[0])]);
 
     let optimized = optimize(&circuit);
 
     assert_eq!(operation_count(&optimized), 1);
-    assert_eq!(
-        gate_kinds(&optimized),
-        vec![GateKind::X]
-    );
+    assert_eq!(gate_kinds(&optimized), vec![GateKind::X]);
 }
 
 /// Regression: already optimized circuits must remain unchanged.
@@ -684,15 +631,9 @@ fn regression_already_optimized_circuit_is_unchanged() {
     let first = optimize(&circuit);
     let second = optimize(&first);
 
-    assert_eq!(
-        gate_kinds(&first),
-        gate_kinds(&second)
-    );
+    assert_eq!(gate_kinds(&first), gate_kinds(&second));
 
-    assert_eq!(
-        operands(&first),
-        operands(&second)
-    );
+    assert_eq!(operands(&first), operands(&second));
 }
 
 // ============================================================================
@@ -702,13 +643,7 @@ fn regression_already_optimized_circuit_is_unchanged() {
 /// Regression: X X cancellation.
 #[test]
 fn regression_x_self_inverse_cancellation() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::X, &[0]),
-            gate(GateKind::X, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::X, &[0]), gate(GateKind::X, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -718,13 +653,7 @@ fn regression_x_self_inverse_cancellation() {
 /// Regression: Y Y cancellation.
 #[test]
 fn regression_y_self_inverse_cancellation() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::Y, &[0]),
-            gate(GateKind::Y, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::Y, &[0]), gate(GateKind::Y, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -734,13 +663,7 @@ fn regression_y_self_inverse_cancellation() {
 /// Regression: Z Z cancellation.
 #[test]
 fn regression_z_self_inverse_cancellation() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::Z, &[0]),
-            gate(GateKind::Z, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::Z, &[0]), gate(GateKind::Z, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -750,13 +673,7 @@ fn regression_z_self_inverse_cancellation() {
 /// Regression: H H cancellation.
 #[test]
 fn regression_h_self_inverse_cancellation() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::H, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -768,10 +685,7 @@ fn regression_h_self_inverse_cancellation() {
 fn regression_cx_self_inverse_cancellation() {
     let circuit = circuit(
         2,
-        vec![
-            gate(GateKind::CX, &[0, 1]),
-            gate(GateKind::CX, &[0, 1]),
-        ],
+        vec![gate(GateKind::CX, &[0, 1]), gate(GateKind::CX, &[0, 1])],
     );
 
     let optimized = optimize(&circuit);
@@ -784,10 +698,7 @@ fn regression_cx_self_inverse_cancellation() {
 fn regression_cz_self_inverse_cancellation() {
     let circuit = circuit(
         2,
-        vec![
-            gate(GateKind::CZ, &[0, 1]),
-            gate(GateKind::CZ, &[0, 1]),
-        ],
+        vec![gate(GateKind::CZ, &[0, 1]), gate(GateKind::CZ, &[0, 1])],
     );
 
     let optimized = optimize(&circuit);
@@ -802,13 +713,7 @@ fn regression_cz_self_inverse_cancellation() {
 /// Regression: S followed by Sdg cancels exactly.
 #[test]
 fn regression_s_sdg_inverse_pair() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::S, &[0]),
-            gate(GateKind::Sdg, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::S, &[0]), gate(GateKind::Sdg, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -818,13 +723,7 @@ fn regression_s_sdg_inverse_pair() {
 /// Regression: Sdg followed by S cancels exactly.
 #[test]
 fn regression_sdg_s_inverse_pair() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::Sdg, &[0]),
-            gate(GateKind::S, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::Sdg, &[0]), gate(GateKind::S, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -834,13 +733,7 @@ fn regression_sdg_s_inverse_pair() {
 /// Regression: T followed by Tdg cancels exactly.
 #[test]
 fn regression_t_tdg_inverse_pair() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::T, &[0]),
-            gate(GateKind::Tdg, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::T, &[0]), gate(GateKind::Tdg, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -850,13 +743,7 @@ fn regression_t_tdg_inverse_pair() {
 /// Regression: Tdg followed by T cancels exactly.
 #[test]
 fn regression_tdg_t_inverse_pair() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::Tdg, &[0]),
-            gate(GateKind::T, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::Tdg, &[0]), gate(GateKind::T, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -870,13 +757,7 @@ fn regression_tdg_t_inverse_pair() {
 /// Regression: S S is not an inverse pair.
 #[test]
 fn regression_s_s_is_not_cancelled() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::S, &[0]),
-            gate(GateKind::S, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::S, &[0]), gate(GateKind::S, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -886,13 +767,7 @@ fn regression_s_s_is_not_cancelled() {
 /// Regression: T T is not an inverse pair.
 #[test]
 fn regression_t_t_is_not_cancelled() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::T, &[0]),
-            gate(GateKind::T, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::T, &[0]), gate(GateKind::T, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -902,13 +777,7 @@ fn regression_t_t_is_not_cancelled() {
 /// Regression: H X is not an inverse pair.
 #[test]
 fn regression_h_x_is_not_cancelled() {
-    let circuit = circuit(
-        1,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::X, &[0]),
-        ],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::H, &[0]), gate(GateKind::X, &[0])]);
 
     let optimized = optimize(&circuit);
 
@@ -922,13 +791,7 @@ fn regression_h_x_is_not_cancelled() {
 /// Regression: equal gates on different qubits must not cancel.
 #[test]
 fn regression_same_gate_different_qubits_does_not_cancel() {
-    let circuit = circuit(
-        2,
-        vec![
-            gate(GateKind::X, &[0]),
-            gate(GateKind::X, &[1]),
-        ],
-    );
+    let circuit = circuit(2, vec![gate(GateKind::X, &[0]), gate(GateKind::X, &[1])]);
 
     let optimized = optimize(&circuit);
 
@@ -940,10 +803,7 @@ fn regression_same_gate_different_qubits_does_not_cancel() {
 fn regression_two_qubit_operand_mismatch_does_not_cancel() {
     let circuit = circuit(
         3,
-        vec![
-            gate(GateKind::CX, &[0, 1]),
-            gate(GateKind::CX, &[0, 2]),
-        ],
+        vec![gate(GateKind::CX, &[0, 1]), gate(GateKind::CX, &[0, 2])],
     );
 
     let optimized = optimize(&circuit);
@@ -957,10 +817,7 @@ fn regression_two_qubit_operand_mismatch_does_not_cancel() {
 fn regression_two_qubit_operand_order_is_semantically_significant() {
     let circuit = circuit(
         2,
-        vec![
-            gate(GateKind::CX, &[0, 1]),
-            gate(GateKind::CX, &[1, 0]),
-        ],
+        vec![gate(GateKind::CX, &[0, 1]), gate(GateKind::CX, &[1, 0])],
     );
 
     let optimized = optimize(&circuit);
@@ -998,11 +855,7 @@ fn regression_cancellation_does_not_cross_barrier() {
 
     assert_eq!(
         gate_kinds(&optimized),
-        vec![
-            GateKind::X,
-            GateKind::Barrier,
-            GateKind::X,
-        ]
+        vec![GateKind::X, GateKind::Barrier, GateKind::X,]
     );
 }
 
@@ -1024,11 +877,7 @@ fn regression_barrier_preserves_local_gate_order() {
     assert_eq!(operation_count(&optimized), 3);
     assert_eq!(
         operands(&optimized),
-        vec![
-            vec![q(0)],
-            vec![q(0)],
-            vec![q(0)],
-        ]
+        vec![vec![q(0)], vec![q(0)], vec![q(0)],]
     );
 }
 
@@ -1041,11 +890,7 @@ fn regression_barrier_preserves_local_gate_order() {
 fn regression_cancellation_does_not_cross_reset() {
     let circuit = circuit(
         1,
-        vec![
-            gate(GateKind::X, &[0]),
-            reset(0),
-            gate(GateKind::X, &[0]),
-        ],
+        vec![gate(GateKind::X, &[0]), reset(0), gate(GateKind::X, &[0])],
     );
 
     let optimized = optimize(&circuit);
@@ -1058,24 +903,14 @@ fn regression_cancellation_does_not_cross_reset() {
 
     assert_eq!(
         gate_kinds(&optimized),
-        vec![
-            GateKind::X,
-            GateKind::Reset,
-            GateKind::X,
-        ]
+        vec![GateKind::X, GateKind::Reset, GateKind::X,]
     );
 }
 
 /// Regression: reset itself must never be treated as an ordinary inverse pair.
 #[test]
 fn regression_reset_is_not_an_ordinary_unitary_gate() {
-    let circuit = circuit(
-        1,
-        vec![
-            reset(0),
-            reset(0),
-        ],
-    );
+    let circuit = circuit(1, vec![reset(0), reset(0)]);
 
     let optimized = optimize(&circuit);
 
@@ -1098,16 +933,8 @@ fn regression_rx_exact_inverse_cancellation() {
     let circuit = circuit(
         1,
         vec![
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                theta,
-            ),
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                -theta,
-            ),
+            parameterized_gate(GateKind::RX, &[0], theta),
+            parameterized_gate(GateKind::RX, &[0], -theta),
         ],
     );
 
@@ -1124,16 +951,8 @@ fn regression_ry_exact_inverse_cancellation() {
     let circuit = circuit(
         1,
         vec![
-            parameterized_gate(
-                GateKind::RY,
-                &[0],
-                theta,
-            ),
-            parameterized_gate(
-                GateKind::RY,
-                &[0],
-                -theta,
-            ),
+            parameterized_gate(GateKind::RY, &[0], theta),
+            parameterized_gate(GateKind::RY, &[0], -theta),
         ],
     );
 
@@ -1150,16 +969,8 @@ fn regression_rz_exact_inverse_cancellation() {
     let circuit = circuit(
         1,
         vec![
-            parameterized_gate(
-                GateKind::RZ,
-                &[0],
-                theta,
-            ),
-            parameterized_gate(
-                GateKind::RZ,
-                &[0],
-                -theta,
-            ),
+            parameterized_gate(GateKind::RZ, &[0], theta),
+            parameterized_gate(GateKind::RZ, &[0], -theta),
         ],
     );
 
@@ -1174,16 +985,8 @@ fn regression_rx_non_inverse_parameters_are_preserved() {
     let circuit = circuit(
         1,
         vec![
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                PI / 4.0,
-            ),
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                PI / 8.0,
-            ),
+            parameterized_gate(GateKind::RX, &[0], PI / 4.0),
+            parameterized_gate(GateKind::RX, &[0], PI / 8.0),
         ],
     );
 
@@ -1205,16 +1008,8 @@ fn regression_parameter_cancellation_is_not_approximate() {
     let circuit = circuit(
         1,
         vec![
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                theta,
-            ),
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                -theta + f64::EPSILON,
-            ),
+            parameterized_gate(GateKind::RX, &[0], theta),
+            parameterized_gate(GateKind::RX, &[0], -theta + f64::EPSILON),
         ],
     );
 
@@ -1233,13 +1028,7 @@ fn regression_parameter_cancellation_is_not_approximate() {
 fn regression_small_nonzero_rotation_is_preserved() {
     let circuit = circuit(
         1,
-        vec![
-            parameterized_gate(
-                GateKind::RZ,
-                &[0],
-                f64::EPSILON,
-            ),
-        ],
+        vec![parameterized_gate(GateKind::RZ, &[0], f64::EPSILON)],
     );
 
     let optimized = optimize(&circuit);
@@ -1254,21 +1043,8 @@ fn regression_small_nonzero_rotation_is_preserved() {
 /// Regression: exact zero rotations are removable.
 #[test]
 fn regression_exact_zero_rotation_is_removed() {
-    for kind in [
-        GateKind::RX,
-        GateKind::RY,
-        GateKind::RZ,
-    ] {
-        let circuit = circuit(
-            1,
-            vec![
-                parameterized_gate(
-                    kind,
-                    &[0],
-                    0.0,
-                ),
-            ],
-        );
+    for kind in [GateKind::RX, GateKind::RY, GateKind::RZ] {
+        let circuit = circuit(1, vec![parameterized_gate(kind, &[0], 0.0)]);
 
         let optimized = optimize(&circuit);
 
@@ -1289,16 +1065,7 @@ fn regression_exact_zero_rotation_is_removed() {
 /// merely because some equivalence policies may permit global-phase changes.
 #[test]
 fn regression_rz_two_pi_is_not_removed_as_global_phase() {
-    let circuit = circuit(
-        1,
-        vec![
-            parameterized_gate(
-                GateKind::RZ,
-                &[0],
-                2.0 * PI,
-            ),
-        ],
-    );
+    let circuit = circuit(1, vec![parameterized_gate(GateKind::RZ, &[0], 2.0 * PI)]);
 
     let optimized = optimize(&circuit);
 
@@ -1313,16 +1080,7 @@ fn regression_rz_two_pi_is_not_removed_as_global_phase() {
 /// reasoning when the local pass contract requires exact identity semantics.
 #[test]
 fn regression_rx_two_pi_is_not_removed_without_explicit_periodic_rule() {
-    let circuit = circuit(
-        1,
-        vec![
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                2.0 * PI,
-            ),
-        ],
-    );
+    let circuit = circuit(1, vec![parameterized_gate(GateKind::RX, &[0], 2.0 * PI)]);
 
     let optimized = optimize(&circuit);
 
@@ -1373,15 +1131,9 @@ fn regression_odd_self_inverse_sequence_leaves_one_gate() {
 
     let optimized = optimize(&circuit);
 
-    assert_eq!(
-        operation_count(&optimized),
-        1
-    );
+    assert_eq!(operation_count(&optimized), 1);
 
-    assert_eq!(
-        gate_kinds(&optimized),
-        vec![GateKind::X]
-    );
+    assert_eq!(gate_kinds(&optimized), vec![GateKind::X]);
 }
 
 /// Regression: four identical self-inverse gates must fully cancel.
@@ -1435,11 +1187,7 @@ fn regression_can_cancel_rejects_different_qubits() {
 /// Regression: identity classification must recognize exact zero rotations.
 #[test]
 fn regression_identity_classifier_recognizes_zero_rotation() {
-    let zero_rotation = parameterized_gate(
-        GateKind::RX,
-        &[0],
-        0.0,
-    );
+    let zero_rotation = parameterized_gate(GateKind::RX, &[0], 0.0);
 
     assert!(
         CancellationPass::is_identity(&zero_rotation),
@@ -1482,20 +1230,11 @@ fn regression_cancellation_is_idempotent() {
     let once = optimize(&circuit);
     let twice = optimize(&once);
 
-    assert_eq!(
-        gate_kinds(&once),
-        gate_kinds(&twice)
-    );
+    assert_eq!(gate_kinds(&once), gate_kinds(&twice));
 
-    assert_eq!(
-        operands(&once),
-        operands(&twice)
-    );
+    assert_eq!(operands(&once), operands(&twice));
 
-    assert_eq!(
-        once.num_qubits(),
-        twice.num_qubits()
-    );
+    assert_eq!(once.num_qubits(), twice.num_qubits());
 }
 
 /// Regression: cancellation reaches a local fixed point in one invocation.
@@ -1514,15 +1253,9 @@ fn regression_single_pass_reaches_local_fixed_point() {
     let first = optimize(&circuit);
     let second = optimize(&first);
 
-    assert_eq!(
-        operation_count(&first),
-        operation_count(&second)
-    );
+    assert_eq!(operation_count(&first), operation_count(&second));
 
-    assert_eq!(
-        gate_kinds(&first),
-        gate_kinds(&second)
-    );
+    assert_eq!(gate_kinds(&first), gate_kinds(&second));
 }
 
 // ============================================================================
@@ -1536,16 +1269,12 @@ fn regression_cancellation_never_increases_operation_count() {
     let scale = regression_scale().min(16_384);
 
     for seed_offset in 0..8 {
-        let original = generated_circuit(
-            BASE_SEED.wrapping_add(seed_offset as u64),
-            scale,
-        );
+        let original = generated_circuit(BASE_SEED.wrapping_add(seed_offset as u64), scale);
 
         let optimized = optimize(&original);
 
         assert!(
-            operation_count(&optimized)
-                <= operation_count(&original),
+            operation_count(&optimized) <= operation_count(&original),
             "deletion-only cancellation increased operation count"
         );
     }
@@ -1554,17 +1283,11 @@ fn regression_cancellation_never_increases_operation_count() {
 /// Regression: logical qubit count is invariant under cancellation.
 #[test]
 fn regression_cancellation_preserves_qubit_namespace() {
-    let circuit = generated_circuit(
-        BASE_SEED,
-        2_048,
-    );
+    let circuit = generated_circuit(BASE_SEED, 2_048);
 
     let optimized = optimize(&circuit);
 
-    assert_eq!(
-        optimized.num_qubits(),
-        circuit.num_qubits()
-    );
+    assert_eq!(optimized.num_qubits(), circuit.num_qubits());
 }
 
 // ============================================================================
@@ -1575,63 +1298,33 @@ fn regression_cancellation_preserves_qubit_namespace() {
 /// results.
 #[test]
 fn regression_cancellation_is_deterministic() {
-    let original_a = generated_circuit(
-        BASE_SEED,
-        4_096,
-    );
+    let original_a = generated_circuit(BASE_SEED, 4_096);
 
-    let original_b = generated_circuit(
-        BASE_SEED,
-        4_096,
-    );
+    let original_b = generated_circuit(BASE_SEED, 4_096);
 
-    assert_eq!(
-        gate_kinds(&original_a),
-        gate_kinds(&original_b)
-    );
+    assert_eq!(gate_kinds(&original_a), gate_kinds(&original_b));
 
-    assert_eq!(
-        operands(&original_a),
-        operands(&original_b)
-    );
+    assert_eq!(operands(&original_a), operands(&original_b));
 
     let optimized_a = optimize(&original_a);
     let optimized_b = optimize(&original_b);
 
-    assert_eq!(
-        gate_kinds(&optimized_a),
-        gate_kinds(&optimized_b)
-    );
+    assert_eq!(gate_kinds(&optimized_a), gate_kinds(&optimized_b));
 
-    assert_eq!(
-        operands(&optimized_a),
-        operands(&optimized_b)
-    );
+    assert_eq!(operands(&optimized_a), operands(&optimized_b));
 }
 
 /// Regression: changing the deterministic seed may change generated workload,
 /// but never makes the test harness nondeterministic.
 #[test]
 fn regression_generator_is_reproducible() {
-    let first = generated_circuit(
-        BASE_SEED ^ 0x1111,
-        1_024,
-    );
+    let first = generated_circuit(BASE_SEED ^ 0x1111, 1_024);
 
-    let second = generated_circuit(
-        BASE_SEED ^ 0x1111,
-        1_024,
-    );
+    let second = generated_circuit(BASE_SEED ^ 0x1111, 1_024);
 
-    assert_eq!(
-        gate_kinds(&first),
-        gate_kinds(&second)
-    );
+    assert_eq!(gate_kinds(&first), gate_kinds(&second));
 
-    assert_eq!(
-        operands(&first),
-        operands(&second)
-    );
+    assert_eq!(operands(&first), operands(&second));
 }
 
 // ============================================================================
@@ -1647,14 +1340,9 @@ fn regression_generator_is_reproducible() {
 fn regression_large_circuit_scales_with_available_resources() {
     let requested = regression_scale();
 
-    let scale = requested.min(
-        DEFAULT_STRESS_SCALE
-    );
+    let scale = requested.min(DEFAULT_STRESS_SCALE);
 
-    let original = generated_circuit(
-        BASE_SEED ^ 0xAAAA,
-        scale,
-    );
+    let original = generated_circuit(BASE_SEED ^ 0xAAAA, scale);
 
     let before = operation_count(&original);
 
@@ -1667,50 +1355,28 @@ fn regression_large_circuit_scales_with_available_resources() {
         "large-circuit cancellation must remain deletion-only"
     );
 
-    assert_eq!(
-        optimized.num_qubits(),
-        original.num_qubits()
-    );
+    assert_eq!(optimized.num_qubits(), original.num_qubits());
 
     optimized
         .validate()
-        .expect(
-            "large optimized circuit must remain valid canonical Quantum IR"
-        );
+        .expect("large optimized circuit must remain valid canonical Quantum IR");
 }
 
 /// Regression: stress generation itself must remain deterministic at larger
 /// scales.
 #[test]
 fn regression_large_generated_circuit_is_reproducible() {
-    let scale = DEFAULT_STRESS_SCALE.min(
-        regression_scale().max(1)
-    );
+    let scale = DEFAULT_STRESS_SCALE.min(regression_scale().max(1));
 
-    let first = generated_circuit(
-        BASE_SEED ^ 0xBBBB,
-        scale,
-    );
+    let first = generated_circuit(BASE_SEED ^ 0xBBBB, scale);
 
-    let second = generated_circuit(
-        BASE_SEED ^ 0xBBBB,
-        scale,
-    );
+    let second = generated_circuit(BASE_SEED ^ 0xBBBB, scale);
 
-    assert_eq!(
-        operation_count(&first),
-        operation_count(&second)
-    );
+    assert_eq!(operation_count(&first), operation_count(&second));
 
-    assert_eq!(
-        gate_kinds(&first),
-        gate_kinds(&second)
-    );
+    assert_eq!(gate_kinds(&first), gate_kinds(&second));
 
-    assert_eq!(
-        operands(&first),
-        operands(&second)
-    );
+    assert_eq!(operands(&first), operands(&second));
 }
 
 // ============================================================================
@@ -1721,47 +1387,30 @@ fn regression_large_generated_circuit_is_reproducible() {
 /// rotations, and multi-qubit gates remain valid after optimization.
 #[test]
 fn regression_heterogeneous_workload_remains_valid() {
-    let original = generated_circuit(
-        BASE_SEED ^ 0xCCCC,
-        8_192,
-    );
+    let original = generated_circuit(BASE_SEED ^ 0xCCCC, 8_192);
 
     let optimized = optimize(&original);
 
     optimized
         .validate()
-        .expect(
-            "heterogeneous optimized workload must remain valid"
-        );
+        .expect("heterogeneous optimized workload must remain valid");
 
-    assert!(
-        operation_count(&optimized)
-            <= operation_count(&original)
-    );
+    assert!(operation_count(&optimized) <= operation_count(&original));
 }
 
 /// Regression: repeated optimization of a heterogeneous workload must
 /// converge.
 #[test]
 fn regression_heterogeneous_workload_converges() {
-    let original = generated_circuit(
-        BASE_SEED ^ 0xDDDD,
-        4_096,
-    );
+    let original = generated_circuit(BASE_SEED ^ 0xDDDD, 4_096);
 
     let first = optimize(&original);
     let second = optimize(&first);
     let third = optimize(&second);
 
-    assert_eq!(
-        gate_kinds(&second),
-        gate_kinds(&third)
-    );
+    assert_eq!(gate_kinds(&second), gate_kinds(&third));
 
-    assert_eq!(
-        operands(&second),
-        operands(&third)
-    );
+    assert_eq!(operands(&second), operands(&third));
 }
 
 // ============================================================================
@@ -1784,20 +1433,12 @@ fn regression_unrelated_operations_retain_order() {
 
     assert_eq!(
         gate_kinds(&optimized),
-        vec![
-            GateKind::X,
-            GateKind::H,
-            GateKind::Z,
-        ]
+        vec![GateKind::X, GateKind::H, GateKind::Z,]
     );
 
     assert_eq!(
         operands(&optimized),
-        vec![
-            vec![q(0)],
-            vec![q(1)],
-            vec![q(2)],
-        ]
+        vec![vec![q(0)], vec![q(1)], vec![q(2)],]
     );
 }
 
@@ -1816,21 +1457,9 @@ fn regression_surviving_operations_retain_order() {
 
     let optimized = optimize(&circuit);
 
-    assert_eq!(
-        gate_kinds(&optimized),
-        vec![
-            GateKind::H,
-            GateKind::Z,
-        ]
-    );
+    assert_eq!(gate_kinds(&optimized), vec![GateKind::H, GateKind::Z,]);
 
-    assert_eq!(
-        operands(&optimized),
-        vec![
-            vec![q(1)],
-            vec![q(0)],
-        ]
-    );
+    assert_eq!(operands(&optimized), vec![vec![q(1)], vec![q(0)],]);
 }
 
 // ============================================================================
@@ -1856,10 +1485,7 @@ fn regression_mixed_inverse_pairs_cancel() {
 
     let optimized = optimize(&circuit);
 
-    assert_eq!(
-        operation_count(&optimized),
-        0
-    );
+    assert_eq!(operation_count(&optimized), 0);
 }
 
 /// Regression: a surviving boundary prevents otherwise cancellable gates from
@@ -1880,10 +1506,7 @@ fn regression_mixed_pairs_respect_boundaries() {
 
     assert_eq!(
         gate_kinds(&optimized),
-        vec![
-            GateKind::X,
-            GateKind::Barrier,
-        ],
+        vec![GateKind::X, GateKind::Barrier,],
         "only the pair after the barrier should cancel"
     );
 }
@@ -1896,33 +1519,16 @@ fn regression_mixed_pairs_respect_boundaries() {
 #[test]
 fn regression_optimized_circuit_is_valid() {
     let circuits = [
-        circuit(
-            1,
-            vec![
-                gate(GateKind::X, &[0]),
-                gate(GateKind::X, &[0]),
-            ],
-        ),
+        circuit(1, vec![gate(GateKind::X, &[0]), gate(GateKind::X, &[0])]),
         circuit(
             2,
-            vec![
-                gate(GateKind::CX, &[0, 1]),
-                gate(GateKind::CX, &[0, 1]),
-            ],
+            vec![gate(GateKind::CX, &[0, 1]), gate(GateKind::CX, &[0, 1])],
         ),
         circuit(
             1,
             vec![
-                parameterized_gate(
-                    GateKind::RZ,
-                    &[0],
-                    PI / 7.0,
-                ),
-                parameterized_gate(
-                    GateKind::RZ,
-                    &[0],
-                    -PI / 7.0,
-                ),
+                parameterized_gate(GateKind::RZ, &[0], PI / 7.0),
+                parameterized_gate(GateKind::RZ, &[0], -PI / 7.0),
             ],
         ),
     ];
@@ -1932,9 +1538,7 @@ fn regression_optimized_circuit_is_valid() {
 
         optimized
             .validate()
-            .expect(
-                "optimizer must not produce invalid canonical Quantum IR"
-            );
+            .expect("optimizer must not produce invalid canonical Quantum IR");
     }
 }
 
@@ -1950,18 +1554,12 @@ fn regression_optimized_circuit_is_valid() {
 fn regression_optimizer_operates_on_logical_qubits_only() {
     let circuit = circuit(
         1_024,
-        vec![
-            gate(GateKind::CX, &[7, 900]),
-            gate(GateKind::CX, &[7, 900]),
-        ],
+        vec![gate(GateKind::CX, &[7, 900]), gate(GateKind::CX, &[7, 900])],
     );
 
     let optimized = optimize(&circuit);
 
-    assert_eq!(
-        operation_count(&optimized),
-        0
-    );
+    assert_eq!(operation_count(&optimized), 0);
 
     assert_eq!(
         optimized.num_qubits(),
@@ -1980,10 +1578,7 @@ fn regression_optimizer_operates_on_logical_qubits_only() {
 fn regression_cancellation_pass_identifier_is_stable() {
     let pass = CancellationPass::new();
 
-    assert_eq!(
-        pass.metadata().id().as_str(),
-        "local.cancellation"
-    );
+    assert_eq!(pass.metadata().id().as_str(), "local.cancellation");
 }
 
 /// Regression: the cancellation pass remains classified as a local rewrite.
@@ -1991,10 +1586,7 @@ fn regression_cancellation_pass_identifier_is_stable() {
 fn regression_cancellation_pass_kind_is_stable() {
     let pass = CancellationPass::new();
 
-    assert_eq!(
-        pass.metadata().kind().as_str(),
-        "local_rewrite"
-    );
+    assert_eq!(pass.metadata().kind().as_str(), "local_rewrite");
 }
 
 /// Regression: the cancellation pass remains linear.
@@ -2002,10 +1594,7 @@ fn regression_cancellation_pass_kind_is_stable() {
 fn regression_cancellation_pass_complexity_is_stable() {
     let pass = CancellationPass::new();
 
-    assert_eq!(
-        pass.metadata().complexity().as_str(),
-        "linear"
-    );
+    assert_eq!(pass.metadata().complexity().as_str(), "linear");
 }
 
 // ============================================================================
@@ -2016,38 +1605,18 @@ fn regression_cancellation_pass_complexity_is_stable() {
 /// from one circuit into another.
 #[test]
 fn regression_optimizer_has_no_cross_invocation_state_leak() {
-    let first = circuit(
-        1,
-        vec![
-            gate(GateKind::X, &[0]),
-            gate(GateKind::X, &[0]),
-        ],
-    );
+    let first = circuit(1, vec![gate(GateKind::X, &[0]), gate(GateKind::X, &[0])]);
 
-    let second = circuit(
-        1,
-        vec![
-            gate(GateKind::H, &[0]),
-        ],
-    );
+    let second = circuit(1, vec![gate(GateKind::H, &[0])]);
 
     let first_result = optimize(&first);
     let second_result = optimize(&second);
 
-    assert_eq!(
-        operation_count(&first_result),
-        0
-    );
+    assert_eq!(operation_count(&first_result), 0);
 
-    assert_eq!(
-        operation_count(&second_result),
-        1
-    );
+    assert_eq!(operation_count(&second_result), 1);
 
-    assert_eq!(
-        gate_kinds(&second_result),
-        vec![GateKind::H]
-    );
+    assert_eq!(gate_kinds(&second_result), vec![GateKind::H]);
 }
 
 // ============================================================================
@@ -2063,15 +1632,9 @@ fn regression_optimizer_has_no_cross_invocation_state_leak() {
 fn regression_scaling_policy_is_explicit() {
     let scale = regression_scale();
 
-    assert!(
-        scale > 0,
-        "regression workload must always be positive"
-    );
+    assert!(scale > 0, "regression workload must always be positive");
 
-    let circuit = generated_circuit(
-        BASE_SEED ^ 0xEEEE,
-        scale.min(1_024),
-    );
+    let circuit = generated_circuit(BASE_SEED ^ 0xEEEE, scale.min(1_024));
 
     assert!(
         operation_count(&circuit) > 0,
@@ -2087,21 +1650,10 @@ fn regression_scaling_policy_is_explicit() {
 /// cancellation pass must cancel against themselves.
 #[test]
 fn regression_self_inverse_gate_matrix() {
-    let kinds = [
-        GateKind::X,
-        GateKind::Y,
-        GateKind::Z,
-        GateKind::H,
-    ];
+    let kinds = [GateKind::X, GateKind::Y, GateKind::Z, GateKind::H];
 
     for kind in kinds {
-        let circuit = circuit(
-            1,
-            vec![
-                gate(kind, &[0]),
-                gate(kind, &[0]),
-            ],
-        );
+        let circuit = circuit(1, vec![gate(kind, &[0]), gate(kind, &[0])]);
 
         let optimized = optimize(&circuit);
 
@@ -2125,13 +1677,7 @@ fn regression_inverse_pair_matrix_is_symmetric() {
     ];
 
     for (first, second) in pairs {
-        let circuit = circuit(
-            1,
-            vec![
-                gate(first, &[0]),
-                gate(second, &[0]),
-            ],
-        );
+        let circuit = circuit(1, vec![gate(first, &[0]), gate(second, &[0])]);
 
         let optimized = optimize(&circuit);
 
@@ -2178,10 +1724,7 @@ fn regression_boundary_behavior_is_conservative() {
 /// than one operation family.
 #[test]
 fn regression_generated_workload_is_heterogeneous() {
-    let circuit = generated_circuit(
-        BASE_SEED ^ 0xFFFF,
-        2_048,
-    );
+    let circuit = generated_circuit(BASE_SEED ^ 0xFFFF, 2_048);
 
     let kinds = gate_kinds(&circuit);
 
@@ -2202,12 +1745,9 @@ fn regression_generated_workload_is_heterogeneous() {
         )
     });
 
-    let has_two_qubit = kinds.iter().any(|kind| {
-        matches!(
-            kind,
-            GateKind::CX | GateKind::CZ
-        )
-    });
+    let has_two_qubit = kinds
+        .iter()
+        .any(|kind| matches!(kind, GateKind::CX | GateKind::CZ));
 
     assert!(
         has_single_qubit,
@@ -2236,15 +1776,9 @@ fn regression_multiple_pass_instances_are_equivalent() {
         second.metadata().id().as_str()
     );
 
-    assert_eq!(
-        first.metadata().name(),
-        second.metadata().name()
-    );
+    assert_eq!(first.metadata().name(), second.metadata().name());
 
-    assert_eq!(
-        first.metadata().kind(),
-        second.metadata().kind()
-    );
+    assert_eq!(first.metadata().kind(), second.metadata().kind());
 }
 
 // ============================================================================
@@ -2264,10 +1798,7 @@ fn regression_multiple_pass_instances_are_equivalent() {
 /// - fixed-point behavior.
 #[test]
 fn regression_complete_local_cancellation_contract() {
-    let original = generated_circuit(
-        BASE_SEED ^ 0x1234_5678,
-        4_096,
-    );
+    let original = generated_circuit(BASE_SEED ^ 0x1234_5678, 4_096);
 
     original
         .validate()
@@ -2279,25 +1810,13 @@ fn regression_complete_local_cancellation_contract() {
         .validate()
         .expect("optimized circuit must remain valid");
 
-    assert!(
-        operation_count(&optimized)
-            <= operation_count(&original)
-    );
+    assert!(operation_count(&optimized) <= operation_count(&original));
 
-    assert_eq!(
-        optimized.num_qubits(),
-        original.num_qubits()
-    );
+    assert_eq!(optimized.num_qubits(), original.num_qubits());
 
     let second = optimize(&optimized);
 
-    assert_eq!(
-        gate_kinds(&optimized),
-        gate_kinds(&second)
-    );
+    assert_eq!(gate_kinds(&optimized), gate_kinds(&second));
 
-    assert_eq!(
-        operands(&optimized),
-        operands(&second)
-    );
+    assert_eq!(operands(&optimized), operands(&second));
 }

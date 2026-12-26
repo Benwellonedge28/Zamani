@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -187,22 +186,15 @@ impl fmt::Display for ShapeValidationError {
                 )
             }
             Self::IncompatibleDimensions { dimension } => {
-                write!(
+                write!(f, "shape dimension {dimension} is statically incompatible")
+            }
+            Self::RequiresFurtherProof { dimension } => match dimension {
+                Some(dimension) => write!(
                     f,
-                    "shape dimension {dimension} is statically incompatible"
-                )
-            }
-            Self::RequiresFurtherProof { dimension } => {
-                match dimension {
-                    Some(dimension) => write!(
-                        f,
-                        "shape compatibility at dimension {dimension} requires further proof"
-                    ),
-                    None => f.write_str(
-                        "shape compatibility requires further proof",
-                    ),
-                }
-            }
+                    "shape compatibility at dimension {dimension} requires further proof"
+                ),
+                None => f.write_str("shape compatibility requires further proof"),
+            },
             Self::MetadataAllocationFailed {
                 requested_dimensions,
             } => write!(
@@ -233,9 +225,7 @@ impl std::error::Error for ShapeValidationError {
 ///
 /// This function validates metadata only. It performs no element allocation,
 /// dimension inference, target selection, or memory-feasibility check.
-pub fn validate_shape(
-    dimensions: &[Cardinality],
-) -> Result<(), ShapeValidationError> {
+pub fn validate_shape(dimensions: &[Cardinality]) -> Result<(), ShapeValidationError> {
     for (index, dimension) in dimensions.iter().enumerate() {
         validate_dimension(dimension, index)?;
     }
@@ -257,19 +247,13 @@ pub fn validate_dimension(
             match value {
                 TypeLevelValue::Integer(decimal) => {
                     if !is_decimal_integer(decimal) {
-                        return Err(
-                            ShapeValidationError::InvalidKnownDimension {
-                                dimension: index,
-                            },
-                        );
+                        return Err(ShapeValidationError::InvalidKnownDimension {
+                            dimension: index,
+                        });
                     }
                 }
                 _ => {
-                    return Err(
-                        ShapeValidationError::InvalidKnownDimension {
-                            dimension: index,
-                        },
-                    );
+                    return Err(ShapeValidationError::InvalidKnownDimension { dimension: index });
                 }
             }
         }
@@ -286,12 +270,12 @@ fn validate_type_level_value(
     value: &TypeLevelValue,
     index: usize,
 ) -> Result<(), ShapeValidationError> {
-    value.validate().map_err(|source| {
-        ShapeValidationError::InvalidDimensionValue {
+    value
+        .validate()
+        .map_err(|source| ShapeValidationError::InvalidDimensionValue {
             dimension: index,
             source,
-        }
-    })
+        })
 }
 
 fn is_decimal_integer(value: &str) -> bool {
@@ -314,8 +298,7 @@ pub fn compare_dimensions(
     validate_dimension(right, 0)?;
 
     match (left, right) {
-        (Cardinality::Unspecified, _)
-        | (_, Cardinality::Unspecified) => {
+        (Cardinality::Unspecified, _) | (_, Cardinality::Unspecified) => {
             Ok(DimensionRelation::RequiresFurtherProof)
         }
 
@@ -326,9 +309,7 @@ pub fn compare_dimensions(
             if decimal_values_equal(left_value, right_value) {
                 Ok(DimensionRelation::Equal)
             } else {
-                Err(ShapeValidationError::IncompatibleDimensions {
-                    dimension: 0,
-                })
+                Err(ShapeValidationError::IncompatibleDimensions { dimension: 0 })
             }
         }
 
@@ -361,18 +342,14 @@ pub fn compare_shapes(
 
     let mut needs_further_proof = false;
 
-    for (index, (left_dimension, right_dimension)) in
-        left.iter().zip(right.iter()).enumerate()
-    {
+    for (index, (left_dimension, right_dimension)) in left.iter().zip(right.iter()).enumerate() {
         match compare_dimensions(left_dimension, right_dimension) {
             Ok(DimensionRelation::Equal) => {}
             Ok(DimensionRelation::RequiresFurtherProof) => {
                 needs_further_proof = true;
             }
             Err(ShapeValidationError::IncompatibleDimensions { .. }) => {
-                return Err(ShapeValidationError::IncompatibleDimensions {
-                    dimension: index,
-                });
+                return Err(ShapeValidationError::IncompatibleDimensions { dimension: index });
             }
             Err(error) => return Err(error),
         }
@@ -420,11 +397,11 @@ pub fn broadcast_shapes(
     let result_rank = left.len().max(right.len());
     let mut result = Vec::new();
 
-    result
-        .try_reserve_exact(result_rank)
-        .map_err(|_| ShapeValidationError::MetadataAllocationFailed {
+    result.try_reserve_exact(result_rank).map_err(|_| {
+        ShapeValidationError::MetadataAllocationFailed {
             requested_dimensions: result_rank,
-        })?;
+        }
+    })?;
 
     // Build the result from the trailing dimensions. Reversing at the end
     // restores the canonical outermost-to-innermost order.
@@ -443,15 +420,9 @@ pub fn broadcast_shapes(
             // A missing leading dimension behaves as a broadcast dimension
             // of one; it is not added to the source shape itself.
             (Some(left_dimension), Some(right_dimension)) => {
-                broadcast_dimension(
-                    left_dimension,
-                    right_dimension,
-                    offset,
-                )?
+                broadcast_dimension(left_dimension, right_dimension, offset)?
             }
-            (Some(dimension), None) | (None, Some(dimension)) => {
-                dimension.clone()
-            }
+            (Some(dimension), None) | (None, Some(dimension)) => dimension.clone(),
             (None, None) => {
                 // The loop range makes this branch unreachable, but retaining
                 // an explicit branch keeps the matching exhaustive.
@@ -495,15 +466,13 @@ fn broadcast_dimension(
 
         // A proven one broadcasts against a symbolic dimension without
         // requiring the symbolic value to be evaluated.
-        (
-            Cardinality::Known(TypeLevelValue::Integer(value)),
-            other,
-        ) if decimal_is_one(value) => Ok(other.clone()),
+        (Cardinality::Known(TypeLevelValue::Integer(value)), other) if decimal_is_one(value) => {
+            Ok(other.clone())
+        }
 
-        (
-            other,
-            Cardinality::Known(TypeLevelValue::Integer(value)),
-        ) if decimal_is_one(value) => Ok(other.clone()),
+        (other, Cardinality::Known(TypeLevelValue::Integer(value))) if decimal_is_one(value) => {
+            Ok(other.clone())
+        }
 
         // Structurally identical symbolic dimensions have a common result.
         (left, right) if left == right => Ok(left.clone()),
@@ -553,8 +522,7 @@ mod tests {
 
     fn known(value: &str) -> Cardinality {
         Cardinality::Known(
-            TypeLevelValue::integer(value)
-                .expect("test dimension should be a valid integer"),
+            TypeLevelValue::integer(value).expect("test dimension should be a valid integer"),
         )
     }
 
@@ -576,8 +544,7 @@ mod tests {
 
     #[test]
     fn validates_arbitrarily_long_decimal_dimensions_without_narrowing() {
-        let dimension =
-            known("999999999999999999999999999999999999999999999999");
+        let dimension = known("999999999999999999999999999999999999999999999999");
 
         assert!(validate_shape(&[dimension]).is_ok());
     }
@@ -585,10 +552,7 @@ mod tests {
     #[test]
     fn compares_decimal_dimensions_without_machine_integer_conversion() {
         assert_eq!(
-            compare_dimensions(
-                &known("00000000000000000012"),
-                &known("12")
-            ),
+            compare_dimensions(&known("00000000000000000012"), &known("12")),
             Ok(DimensionRelation::Equal)
         );
     }
@@ -597,9 +561,7 @@ mod tests {
     fn rejects_incompatible_known_shapes() {
         assert_eq!(
             compare_shapes(&[known("2"), known("3")], &[known("2"), known("4")]),
-            Err(ShapeValidationError::IncompatibleDimensions {
-                dimension: 1
-            })
+            Err(ShapeValidationError::IncompatibleDimensions { dimension: 1 })
         );
     }
 
@@ -643,8 +605,8 @@ mod tests {
 
     #[test]
     fn broadcasts_one_against_zero_to_zero() {
-        let result = broadcast_shapes(&[known("1")], &[known("0")])
-            .expect("one broadcasts against zero");
+        let result =
+            broadcast_shapes(&[known("1")], &[known("0")]).expect("one broadcasts against zero");
 
         assert_eq!(result, vec![known("0")]);
     }
@@ -653,9 +615,7 @@ mod tests {
     fn rejects_incompatible_broadcast_dimensions() {
         assert_eq!(
             broadcast_shapes(&[known("2")], &[known("3")]),
-            Err(ShapeValidationError::IncompatibleDimensions {
-                dimension: 0
-            })
+            Err(ShapeValidationError::IncompatibleDimensions { dimension: 0 })
         );
     }
 
@@ -663,9 +623,7 @@ mod tests {
     fn refuses_to_guess_symbolic_broadcast_result() {
         assert_eq!(
             broadcast_shapes(&[symbolic("N")], &[symbolic("M")]),
-            Err(ShapeValidationError::RequiresFurtherProof {
-                dimension: Some(0)
-            })
+            Err(ShapeValidationError::RequiresFurtherProof { dimension: Some(0) })
         );
     }
 

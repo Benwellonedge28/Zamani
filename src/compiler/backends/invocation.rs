@@ -122,16 +122,9 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::backend::{
-    Backend,
-    CodeGenError,
-};
+use crate::backend::{Backend, CodeGenError};
 
-use crate::backend::registry::{
-    BackendDescriptor,
-    BackendRegistry,
-    RegistryError,
-};
+use crate::backend::registry::{BackendDescriptor, BackendRegistry, RegistryError};
 
 use crate::ir_gen::IrModule;
 
@@ -140,8 +133,7 @@ use crate::ir_gen::IrModule;
 // ============================================================================
 
 /// Stable module identity.
-pub const BACKEND_INVOCATION_MODULE_NAME: &str =
-    "zamani.compiler.backends.invocation";
+pub const BACKEND_INVOCATION_MODULE_NAME: &str = "zamani.compiler.backends.invocation";
 
 /// Invocation API version.
 ///
@@ -160,36 +152,26 @@ pub const BACKEND_INVOCATION_API_VERSION: u16 = 2;
 ///
 /// This function rejects malformed invocation input without imposing
 /// an arbitrary identifier-length ceiling.
-fn validate_backend_identifier(
-    identifier: &str,
-) -> Result<(), BackendInvocationError> {
+fn validate_backend_identifier(identifier: &str) -> Result<(), BackendInvocationError> {
     if identifier.is_empty() {
-        return Err(
-            BackendInvocationError::InvalidBackendIdentifier {
-                identifier: identifier.to_owned(),
-                reason: "identifier must not be empty".to_owned(),
-            },
-        );
+        return Err(BackendInvocationError::InvalidBackendIdentifier {
+            identifier: identifier.to_owned(),
+            reason: "identifier must not be empty".to_owned(),
+        });
     }
 
     if identifier.trim() != identifier {
-        return Err(
-            BackendInvocationError::InvalidBackendIdentifier {
-                identifier: identifier.to_owned(),
-                reason: "surrounding whitespace is not permitted"
-                    .to_owned(),
-            },
-        );
+        return Err(BackendInvocationError::InvalidBackendIdentifier {
+            identifier: identifier.to_owned(),
+            reason: "surrounding whitespace is not permitted".to_owned(),
+        });
     }
 
     if identifier.chars().any(char::is_control) {
-        return Err(
-            BackendInvocationError::InvalidBackendIdentifier {
-                identifier: identifier.to_owned(),
-                reason: "control characters are not permitted"
-                    .to_owned(),
-            },
-        );
+        return Err(BackendInvocationError::InvalidBackendIdentifier {
+            identifier: identifier.to_owned(),
+            reason: "control characters are not permitted".to_owned(),
+        });
     }
 
     Ok(())
@@ -282,10 +264,7 @@ pub struct BackendInvocationResult {
 
 impl BackendInvocationResult {
     /// Create a result from a successful generation operation.
-    fn new(
-        descriptor: BackendDescriptor,
-        generated_output: String,
-    ) -> Self {
+    fn new(descriptor: BackendDescriptor, generated_output: String) -> Self {
         Self {
             descriptor,
             generated_output,
@@ -387,23 +366,16 @@ pub enum BackendInvocationError {
 }
 
 impl fmt::Display for BackendInvocationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidBackendIdentifier {
-                identifier,
-                reason,
-            } => write!(
+            Self::InvalidBackendIdentifier { identifier, reason } => write!(
                 formatter,
                 "invalid backend identifier `{identifier}`: {reason}"
             ),
 
-            Self::Registry(error) => write!(
-                formatter,
-                "backend registry operation failed: {error}"
-            ),
+            Self::Registry(error) => {
+                write!(formatter, "backend registry operation failed: {error}")
+            }
 
             Self::ImplementationExtensionMismatch {
                 backend_id,
@@ -416,10 +388,7 @@ impl fmt::Display for BackendInvocationError {
                  descriptor declares `{registered_extension}`"
             ),
 
-            Self::CodeGenerationFailed {
-                backend_id,
-                source,
-            } => write!(
+            Self::CodeGenerationFailed { backend_id, source } => write!(
                 formatter,
                 "code generation failed for backend `{backend_id}`: \
                  {source}"
@@ -462,9 +431,7 @@ impl<'a> BackendInvocationService<'a> {
     /// Construct an invocation service over the canonical registry.
     #[must_use]
     pub fn new(registry: &'a BackendRegistry) -> Self {
-        Self {
-            registry,
-        }
+        Self { registry }
     }
 
     /// Return the stable module identity.
@@ -509,32 +476,24 @@ impl<'a> BackendInvocationService<'a> {
         &self,
         request: &BackendInvocationRequest<'_>,
     ) -> Result<BackendInvocationResult, BackendInvocationError> {
-        validate_backend_identifier(
-            request.backend_identifier(),
-        )?;
+        validate_backend_identifier(request.backend_identifier())?;
 
         // The registry must provide descriptor and implementation
         // from the same registration snapshot.
         let (descriptor, implementation) = self
             .registry
-            .create_with_descriptor(
-                request.backend_identifier(),
-            )?;
+            .create_with_descriptor(request.backend_identifier())?;
 
         // Do not trust an implementation's advertised output extension
         // when it disagrees with the registered descriptor.
-        let implementation_extension =
-            implementation.file_extension();
+        let implementation_extension = implementation.file_extension();
 
         if implementation_extension != descriptor.file_extension {
-            return Err(
-                BackendInvocationError::ImplementationExtensionMismatch {
-                    backend_id: descriptor.id.clone(),
-                    registered_extension: descriptor.file_extension.clone(),
-                    implementation_extension:
-                        implementation_extension.to_owned(),
-                },
-            );
+            return Err(BackendInvocationError::ImplementationExtensionMismatch {
+                backend_id: descriptor.id.clone(),
+                registered_extension: descriptor.file_extension.clone(),
+                implementation_extension: implementation_extension.to_owned(),
+            });
         }
 
         // Invoke the exact selected backend.
@@ -544,17 +503,12 @@ impl<'a> BackendInvocationService<'a> {
         // returned text has passed artifact verification.
         let generated_output = implementation
             .generate(request.module())
-            .map_err(|source| {
-                BackendInvocationError::CodeGenerationFailed {
-                    backend_id: descriptor.id.clone(),
-                    source,
-                }
+            .map_err(|source| BackendInvocationError::CodeGenerationFailed {
+                backend_id: descriptor.id.clone(),
+                source,
             })?;
 
-        Ok(BackendInvocationResult::new(
-            descriptor,
-            generated_output,
-        ))
+        Ok(BackendInvocationResult::new(descriptor, generated_output))
     }
 }
 
@@ -576,21 +530,14 @@ mod tests {
 
     #[test]
     fn api_version_is_nonzero() {
-        assert_ne!(
-            BackendInvocationService::api_version(),
-            0,
-        );
+        assert_ne!(BackendInvocationService::api_version(), 0,);
     }
 
     #[test]
     fn empty_identifier_is_rejected() {
         assert!(matches!(
             validate_backend_identifier(""),
-            Err(
-                BackendInvocationError::InvalidBackendIdentifier {
-                    ..
-                }
-            )
+            Err(BackendInvocationError::InvalidBackendIdentifier { .. })
         ));
     }
 
@@ -598,11 +545,7 @@ mod tests {
     fn whitespace_only_identifier_is_rejected() {
         assert!(matches!(
             validate_backend_identifier("   "),
-            Err(
-                BackendInvocationError::InvalidBackendIdentifier {
-                    ..
-                }
-            )
+            Err(BackendInvocationError::InvalidBackendIdentifier { .. })
         ));
     }
 
@@ -610,11 +553,7 @@ mod tests {
     fn surrounding_whitespace_is_rejected() {
         assert!(matches!(
             validate_backend_identifier(" backend.cpu "),
-            Err(
-                BackendInvocationError::InvalidBackendIdentifier {
-                    ..
-                }
-            )
+            Err(BackendInvocationError::InvalidBackendIdentifier { .. })
         ));
     }
 
@@ -622,65 +561,45 @@ mod tests {
     fn control_characters_are_rejected() {
         assert!(matches!(
             validate_backend_identifier("backend.\nexample"),
-            Err(
-                BackendInvocationError::InvalidBackendIdentifier {
-                    ..
-                }
-            )
+            Err(BackendInvocationError::InvalidBackendIdentifier { .. })
         ));
     }
 
     #[test]
     fn open_world_identifiers_are_accepted() {
-        assert!(
-            validate_backend_identifier(
-                "future.vendor:heterogeneous-architecture"
-            )
-            .is_ok()
-        );
+        assert!(validate_backend_identifier("future.vendor:heterogeneous-architecture").is_ok());
     }
 
     #[test]
     fn identifier_validation_has_no_arbitrary_length_limit() {
-        let identifier = format!(
-            "backend.{}",
-            "x".repeat(16_384),
-        );
+        let identifier = format!("backend.{}", "x".repeat(16_384),);
 
-        assert!(
-            validate_backend_identifier(&identifier).is_ok()
-        );
+        assert!(validate_backend_identifier(&identifier).is_ok());
     }
 
     #[test]
     fn generated_output_is_not_misrepresented_as_verified() {
         let status = BackendOutputStatus::GeneratedUnverified;
 
-        assert_eq!(
-            status,
-            BackendOutputStatus::GeneratedUnverified,
-        );
+        assert_eq!(status, BackendOutputStatus::GeneratedUnverified,);
     }
 
     #[test]
     fn registry_errors_preserve_their_source() {
-        let error = BackendInvocationError::Registry(
-            RegistryError::BackendNotFound {
-                identifier: "backend.missing".to_owned(),
-            },
-        );
+        let error = BackendInvocationError::Registry(RegistryError::BackendNotFound {
+            identifier: "backend.missing".to_owned(),
+        });
 
         assert!(error.source().is_some());
     }
 
     #[test]
     fn implementation_extension_mismatch_is_explicit() {
-        let error =
-            BackendInvocationError::ImplementationExtensionMismatch {
-                backend_id: "backend.example".to_owned(),
-                registered_extension: ".bin".to_owned(),
-                implementation_extension: ".other".to_owned(),
-            };
+        let error = BackendInvocationError::ImplementationExtensionMismatch {
+            backend_id: "backend.example".to_owned(),
+            registered_extension: ".bin".to_owned(),
+            implementation_extension: ".other".to_owned(),
+        };
 
         let rendered = error.to_string();
 
@@ -691,10 +610,7 @@ mod tests {
 
     #[test]
     fn code_generation_error_is_preserved() {
-        let source = CodeGenError::new(
-            "generation failed",
-            "target.example",
-        );
+        let source = CodeGenError::new("generation failed", "target.example");
 
         let error = BackendInvocationError::CodeGenerationFailed {
             backend_id: "backend.example".to_owned(),

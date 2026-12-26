@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -99,12 +98,8 @@ use std::collections::BTreeMap;
 use std::error::Error;
 
 use crate::frontend::ast::node::generics::parameter::TypeParameter;
-use crate::frontend::ast::node::generics::where_clause::{
-    WhereClause, WherePredicate,
-};
-use crate::frontend::ast::node::types::type_expr::{
-    TypeExpr, TypeParameterName,
-};
+use crate::frontend::ast::node::generics::where_clause::{WhereClause, WherePredicate};
+use crate::frontend::ast::node::types::type_expr::{TypeExpr, TypeParameterName};
 
 /// Stable local schema version for generic semantic APIs.
 ///
@@ -325,9 +320,7 @@ impl<T> GenericBinding<T> {
 
     /// Consumes the result and returns the substitution and pending work.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (GenericSubstitution<T>, Vec<PendingConstraint<T>>) {
+    pub fn into_parts(self) -> (GenericSubstitution<T>, Vec<PendingConstraint<T>>) {
         (self.substitutions, self.pending)
     }
 }
@@ -431,7 +424,10 @@ impl<E: fmt::Display> fmt::Display for GenericError<E> {
                 "generic argument count mismatch: expected {expected}, got {actual}"
             ),
             Self::DuplicateSubstitution { name } => {
-                write!(formatter, "generic substitution for `{name}` already exists")
+                write!(
+                    formatter,
+                    "generic substitution for `{name}` already exists"
+                )
             }
             Self::EmptyWherePredicate { predicate_index } => write!(
                 formatter,
@@ -521,9 +517,7 @@ pub trait GenericTypeSystem {
 /// This checks duplicate names and empty names only. Structural AST validation
 /// of each bound must be performed by the canonical AST validation layer.
 /// The function does not resolve bounds or decide their meaning.
-pub fn validate_parameters<E>(
-    parameters: &[TypeParameter],
-) -> Result<(), GenericError<E>> {
+pub fn validate_parameters<E>(parameters: &[TypeParameter]) -> Result<(), GenericError<E>> {
     let mut first_indices = BTreeMap::<String, usize>::new();
 
     for (index, parameter) in parameters.iter().enumerate() {
@@ -643,9 +637,7 @@ where
     if let Some(where_clause) = where_clause {
         for (predicate_index, predicate) in where_clause.predicates().iter().enumerate() {
             if predicate.bounds().is_empty() {
-                return Err(GenericError::EmptyWherePredicate {
-                    predicate_index,
-                });
+                return Err(GenericError::EmptyWherePredicate { predicate_index });
             }
 
             check_where_predicate(
@@ -688,9 +680,7 @@ where
         let outcome = system
             .check_bound(&actual, bound, substitutions)
             .map_err(|source| GenericError::Resolution {
-                context: format!(
-                    "bound {bound_index} of where-clause predicate {predicate_index}"
-                ),
+                context: format!("bound {bound_index} of where-clause predicate {predicate_index}"),
                 source,
             })?;
 
@@ -766,15 +756,11 @@ mod tests {
             substitutions: &GenericSubstitution<Self::Type>,
         ) -> Result<Self::Type, Self::Error> {
             match expression {
-                TypeExpr::GenericParameter(name) => substitutions
-                    .get(name.as_str())
-                    .cloned()
-                    .ok_or_else(|| {
-                        MockError(format!(
-                            "unresolved generic parameter `{}`",
-                            name.as_str()
-                        ))
-                    }),
+                TypeExpr::GenericParameter(name) => {
+                    substitutions.get(name.as_str()).cloned().ok_or_else(|| {
+                        MockError(format!("unresolved generic parameter `{}`", name.as_str()))
+                    })
+                }
                 TypeExpr::Identifier(path) => Ok(MockType(path.to_string())),
                 other => Ok(MockType(other.to_string())),
             }
@@ -789,9 +775,7 @@ mod tests {
             let bound_name = bound.to_string();
 
             match (actual.0.as_str(), bound_name.as_str()) {
-                ("i32", "Numeric") | ("f64", "Numeric") => {
-                    Ok(ConstraintEvaluation::Satisfied)
-                }
+                ("i32", "Numeric") | ("f64", "Numeric") => Ok(ConstraintEvaluation::Satisfied),
                 (_, "PendingBound") => Ok(ConstraintEvaluation::Deferred {
                     reason: "trait implementation is not yet known".to_owned(),
                 }),
@@ -806,10 +790,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_parameter_names() {
-        let parameters = vec![
-            TypeParameter::new("T"),
-            TypeParameter::new("T"),
-        ];
+        let parameters = vec![TypeParameter::new("T"), TypeParameter::new("T")];
 
         let result = validate_parameters::<MockError>(&parameters);
 
@@ -828,12 +809,7 @@ mod tests {
         let parameters = vec![TypeParameter::new("T")];
         let arguments: Vec<MockType> = Vec::new();
 
-        let result = bind_type_arguments(
-            &parameters,
-            &arguments,
-            None,
-            &mut MockTypeSystem,
-        );
+        let result = bind_type_arguments(&parameters, &arguments, None, &mut MockTypeSystem);
 
         assert!(matches!(
             result,
@@ -846,19 +822,11 @@ mod tests {
 
     #[test]
     fn binds_arguments_and_checks_bounds() {
-        let parameters = vec![TypeParameter::with_bounds(
-            "T",
-            vec![named("Numeric")],
-        )];
+        let parameters = vec![TypeParameter::with_bounds("T", vec![named("Numeric")])];
         let arguments = vec![MockType("i32".to_owned())];
 
-        let result = bind_type_arguments(
-            &parameters,
-            &arguments,
-            None,
-            &mut MockTypeSystem,
-        )
-        .expect("the mock numeric bound should be satisfied");
+        let result = bind_type_arguments(&parameters, &arguments, None, &mut MockTypeSystem)
+            .expect("the mock numeric bound should be satisfied");
 
         assert!(result.is_complete());
         assert_eq!(
@@ -870,19 +838,11 @@ mod tests {
 
     #[test]
     fn deferred_constraints_are_not_reported_as_complete() {
-        let parameters = vec![TypeParameter::with_bounds(
-            "T",
-            vec![named("PendingBound")],
-        )];
+        let parameters = vec![TypeParameter::with_bounds("T", vec![named("PendingBound")])];
         let arguments = vec![MockType("SomeType".to_owned())];
 
-        let result = bind_type_arguments(
-            &parameters,
-            &arguments,
-            None,
-            &mut MockTypeSystem,
-        )
-        .expect("a deferred constraint is an obligation, not a hard failure");
+        let result = bind_type_arguments(&parameters, &arguments, None, &mut MockTypeSystem)
+            .expect("a deferred constraint is an obligation, not a hard failure");
 
         assert!(!result.is_complete());
         assert_eq!(result.pending_constraint_count(), 1);
@@ -890,18 +850,10 @@ mod tests {
 
     #[test]
     fn rejects_proven_unsatisfied_bounds() {
-        let parameters = vec![TypeParameter::with_bounds(
-            "T",
-            vec![named("Numeric")],
-        )];
+        let parameters = vec![TypeParameter::with_bounds("T", vec![named("Numeric")])];
         let arguments = vec![MockType("Text".to_owned())];
 
-        let result = bind_type_arguments(
-            &parameters,
-            &arguments,
-            None,
-            &mut MockTypeSystem,
-        );
+        let result = bind_type_arguments(&parameters, &arguments, None, &mut MockTypeSystem);
 
         assert!(matches!(
             result,
@@ -914,12 +866,10 @@ mod tests {
         let parameters = vec![TypeParameter::new("T")];
         let arguments = vec![MockType("i32".to_owned())];
 
-        let where_clause = WhereClause::from_predicates(vec![
-            WherePredicate::with_bounds(
-                TypeExpr::GenericParameter(TypeParameterName::new("T")),
-                vec![named("Numeric")],
-            ),
-        ]);
+        let where_clause = WhereClause::from_predicates(vec![WherePredicate::with_bounds(
+            TypeExpr::GenericParameter(TypeParameterName::new("T")),
+            vec![named("Numeric")],
+        )]);
 
         let result = bind_type_arguments(
             &parameters,

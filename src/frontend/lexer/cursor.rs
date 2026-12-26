@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! UTF-8-safe source cursor for the Zamani frontend lexer.
@@ -117,9 +116,7 @@ pub enum CursorError {
     },
 
     /// A byte offset is not a UTF-8 character boundary.
-    NotCharBoundary {
-        offset: usize,
-    },
+    NotCharBoundary { offset: usize },
 
     /// A checkpoint does not belong to this source identity.
     ForeignCheckpoint,
@@ -142,9 +139,7 @@ impl fmt::Display for CursorError {
             Self::NotCharBoundary { offset } => {
                 write!(f, "byte offset {offset} is not a UTF-8 character boundary")
             }
-            Self::ForeignCheckpoint => {
-                f.write_str("checkpoint belongs to a different source")
-            }
+            Self::ForeignCheckpoint => f.write_str("checkpoint belongs to a different source"),
             Self::InvalidCheckpoint => {
                 f.write_str("checkpoint contains an invalid cursor position")
             }
@@ -361,10 +356,7 @@ impl<'src> Cursor<'src> {
     ///
     /// Validation is performed before state changes, so a failed restore
     /// leaves the cursor unchanged.
-    pub fn restore(
-        &mut self,
-        checkpoint: CursorCheckpoint,
-    ) -> Result<(), CursorError> {
+    pub fn restore(&mut self, checkpoint: CursorCheckpoint) -> Result<(), CursorError> {
         if checkpoint.source_identity != self.source_identity
             || checkpoint.source_len != self.source.len()
         {
@@ -384,9 +376,7 @@ impl<'src> Cursor<'src> {
         let (line, column, previous_was_cr) =
             Self::coordinates_after(&self.source[..p.byte_offset]);
 
-        if (line, column, previous_was_cr)
-            != (p.line, p.column, checkpoint.previous_was_cr)
-        {
+        if (line, column, previous_was_cr) != (p.line, p.column, checkpoint.previous_was_cr) {
             return Err(CursorError::InvalidCheckpoint);
         }
 
@@ -417,9 +407,7 @@ impl<'src> Cursor<'src> {
         }
 
         if !self.source.is_char_boundary(range.end) {
-            return Err(CursorError::NotCharBoundary {
-                offset: range.end,
-            });
+            return Err(CursorError::NotCharBoundary { offset: range.end });
         }
 
         Ok(&self.source[range])
@@ -429,10 +417,7 @@ impl<'src> Cursor<'src> {
     ///
     /// The checkpoint must belong to this source and must not point beyond
     /// the current cursor position. This method does not change cursor state.
-    pub fn slice_from(
-        &self,
-        checkpoint: CursorCheckpoint,
-    ) -> Result<&'src str, CursorError> {
+    pub fn slice_from(&self, checkpoint: CursorCheckpoint) -> Result<&'src str, CursorError> {
         if checkpoint.source_identity != self.source_identity
             || checkpoint.source_len != self.source.len()
         {

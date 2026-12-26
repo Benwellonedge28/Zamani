@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -120,15 +119,8 @@ pub use crate::zuir::verify::types;
 // no conversion layer and no competing verifier.
 
 pub use crate::zuir::verify::{
-    verify_control_flow,
-    verify_dialects,
-    verify_dominance,
-    verify_effects,
-    verify_full,
-    verify_ownership,
-    verify_resources,
-    verify_structural,
-    verify_types,
+    verify_control_flow, verify_dialects, verify_dominance, verify_effects, verify_full,
+    verify_ownership, verify_resources, verify_structural, verify_types,
 };
 
 // -----------------------------------------------------------------------------
@@ -136,21 +128,10 @@ pub use crate::zuir::verify::{
 // -----------------------------------------------------------------------------
 
 pub use crate::zuir::verify::{
-    ControlFlowInput,
-    DialectIssueSeverity,
-    DominanceInput,
-    EffectVerificationInput,
-    FullVerificationInput,
-    FullVerificationReport,
-    OwnershipVerificationInput,
-    ResourceIntentEntry,
-    ResourceIssueSeverity,
-    StructuralInput,
-    TypeVerificationInput,
-    VerificationIssue,
-    VerificationSeverity,
-    VerificationStage,
-    VerificationStatus,
+    ControlFlowInput, DialectIssueSeverity, DominanceInput, EffectVerificationInput,
+    FullVerificationInput, FullVerificationReport, OwnershipVerificationInput, ResourceIntentEntry,
+    ResourceIssueSeverity, StructuralInput, TypeVerificationInput, VerificationIssue,
+    VerificationSeverity, VerificationStage, VerificationStatus,
 };
 
 #[cfg(test)]
@@ -159,8 +140,7 @@ mod tests {
 
     #[test]
     fn zcir_entry_points_use_canonical_verifier_signatures() {
-        let _: fn(&FullVerificationInput<'_>) -> FullVerificationReport =
-            verify_full;
+        let _: fn(&FullVerificationInput<'_>) -> FullVerificationReport = verify_full;
 
         let _: fn(&StructuralInput<'_>) -> _ = verify_structural;
 
@@ -181,15 +161,11 @@ mod tests {
 
     #[test]
     fn zcir_and_zuir_share_the_same_full_verification_types() {
-        let canonical_input: Option<
-            crate::zuir::verify::FullVerificationInput<'_>,
-        > = None;
+        let canonical_input: Option<crate::zuir::verify::FullVerificationInput<'_>> = None;
 
         let zcir_input: Option<FullVerificationInput<'_>> = canonical_input;
 
-        let canonical_report: Option<
-            crate::zuir::verify::FullVerificationReport,
-        > = None;
+        let canonical_report: Option<crate::zuir::verify::FullVerificationReport> = None;
 
         let zcir_report: Option<FullVerificationReport> = canonical_report;
 

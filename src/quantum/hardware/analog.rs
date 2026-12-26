@@ -694,11 +694,7 @@ fn validate_non_negative(field: &'static str, value: f64) -> Result<(), AnalogEr
     Ok(())
 }
 
-fn validate_string(
-    field: &'static str,
-    value: &str,
-    maximum: usize,
-) -> Result<(), AnalogError> {
+fn validate_string(field: &'static str, value: &str, maximum: usize) -> Result<(), AnalogError> {
     if value.is_empty() {
         return Err(AnalogError::EmptyField { field });
     }
@@ -914,11 +910,7 @@ pub struct Position {
 
 impl Position {
     /// Creates a 3-D position.
-    pub fn new(
-        x_meters: f64,
-        y_meters: f64,
-        z_meters: f64,
-    ) -> Result<Self, AnalogError> {
+    pub fn new(x_meters: f64, y_meters: f64, z_meters: f64) -> Result<Self, AnalogError> {
         validate_finite("position.x_meters", x_meters)?;
         validate_finite("position.y_meters", y_meters)?;
         validate_finite("position.z_meters", z_meters)?;
@@ -1045,7 +1037,11 @@ impl AnalogRegister {
             });
         }
 
-        if self.resources.iter().any(|existing| existing.id == resource.id) {
+        if self
+            .resources
+            .iter()
+            .any(|existing| existing.id == resource.id)
+        {
             return Err(AnalogError::DuplicateResourceId { id: resource.id });
         }
 
@@ -1220,10 +1216,7 @@ pub struct LocalDetuningField {
 
 impl LocalDetuningField {
     /// Creates a local detuning field.
-    pub fn new(
-        resource_mask: Vec<bool>,
-        detuning: TimeSeries,
-    ) -> Result<Self, AnalogError> {
+    pub fn new(resource_mask: Vec<bool>, detuning: TimeSeries) -> Result<Self, AnalogError> {
         if resource_mask.is_empty() {
             return Err(AnalogError::EmptyField {
                 field: "local_detuning.resource_mask",
@@ -1239,10 +1232,7 @@ impl LocalDetuningField {
     }
 
     /// Validates against a register size.
-    pub fn validate_for_register(
-        &self,
-        register_size: usize,
-    ) -> Result<(), AnalogError> {
+    pub fn validate_for_register(&self, register_size: usize) -> Result<(), AnalogError> {
         if self.resource_mask.len() != register_size {
             return Err(AnalogError::InvalidResourceMask {
                 field: "local_detuning.resource_mask",
@@ -1320,10 +1310,7 @@ impl SpatialControlField {
     }
 
     /// Validates against a register size.
-    pub fn validate_for_register(
-        &self,
-        register_size: usize,
-    ) -> Result<(), AnalogError> {
+    pub fn validate_for_register(&self, register_size: usize) -> Result<(), AnalogError> {
         if self.resource_mask.len() != register_size {
             return Err(AnalogError::InvalidResourceMask {
                 field: "spatial_control.resource_mask",
@@ -1456,10 +1443,7 @@ impl PairInteractionTerm {
     }
 
     /// Validates resource indices.
-    pub fn validate_for_register(
-        &self,
-        register_size: usize,
-    ) -> Result<(), AnalogError> {
+    pub fn validate_for_register(&self, register_size: usize) -> Result<(), AnalogError> {
         if self.first >= register_size || self.second >= register_size {
             return Err(AnalogError::InvalidInteractionResource {
                 first: self.first,
@@ -1520,30 +1504,18 @@ impl HamiltonianTerm {
     }
 
     /// Validates this term against a register.
-    pub fn validate_for_register(
-        &self,
-        register_size: usize,
-    ) -> Result<(), AnalogError> {
+    pub fn validate_for_register(&self, register_size: usize) -> Result<(), AnalogError> {
         match self {
             Self::DrivingField(field) => field.validate(),
-            Self::LocalDetuning(field) => {
-                field.validate_for_register(register_size)
-            }
-            Self::SpatialControl(field) => {
-                field.validate_for_register(register_size)
-            }
-            Self::PairInteraction(term) => {
-                term.validate_for_register(register_size)
-            }
+            Self::LocalDetuning(field) => field.validate_for_register(register_size),
+            Self::SpatialControl(field) => field.validate_for_register(register_size),
+            Self::PairInteraction(term) => term.validate_for_register(register_size),
         }
     }
 
     /// Whether this term requires spatially selective control.
     pub fn requires_spatial_control(&self) -> bool {
-        matches!(
-            self,
-            Self::LocalDetuning(_) | Self::SpatialControl(_)
-        )
+        matches!(self, Self::LocalDetuning(_) | Self::SpatialControl(_))
     }
 
     /// Whether this term is experimental by declaration.
@@ -1635,17 +1607,10 @@ pub struct AnalogObservable {
 
 impl AnalogObservable {
     /// Creates an observable.
-    pub fn new(
-        name: impl Into<String>,
-        terms: Vec<ObservableTerm>,
-    ) -> Result<Self, AnalogError> {
+    pub fn new(name: impl Into<String>, terms: Vec<ObservableTerm>) -> Result<Self, AnalogError> {
         let name = name.into();
 
-        validate_string(
-            "observable.name",
-            &name,
-            MAX_PROGRAM_NAME_LENGTH,
-        )?;
+        validate_string("observable.name", &name, MAX_PROGRAM_NAME_LENGTH)?;
 
         let observable = Self { name, terms };
 
@@ -1670,10 +1635,7 @@ impl AnalogObservable {
     }
 
     /// Validates resource indices against a register.
-    pub fn validate_for_register(
-        &self,
-        register_size: usize,
-    ) -> Result<(), AnalogError> {
+    pub fn validate_for_register(&self, register_size: usize) -> Result<(), AnalogError> {
         self.validate()?;
 
         for term in &self.terms {
@@ -1925,10 +1887,7 @@ impl AnalogProgram {
     }
 
     /// Assigns a human-readable name.
-    pub fn with_name(
-        mut self,
-        name: impl Into<String>,
-    ) -> Result<Self, AnalogError> {
+    pub fn with_name(mut self, name: impl Into<String>) -> Result<Self, AnalogError> {
         let name = name.into();
 
         validate_string("program.name", &name, MAX_PROGRAM_NAME_LENGTH)?;
@@ -1938,10 +1897,7 @@ impl AnalogProgram {
     }
 
     /// Adds an observable.
-    pub fn add_observable(
-        &mut self,
-        observable: AnalogObservable,
-    ) -> Result<(), AnalogError> {
+    pub fn add_observable(&mut self, observable: AnalogObservable) -> Result<(), AnalogError> {
         if self.observables.len() >= MAX_OBSERVABLES {
             return Err(AnalogError::CollectionLimitExceeded {
                 field: "program.observables",
@@ -1967,10 +1923,7 @@ impl AnalogProgram {
     }
 
     /// Adds a Hamiltonian/control term.
-    pub fn add_term(
-        &mut self,
-        term: HamiltonianTerm,
-    ) -> Result<(), AnalogError> {
+    pub fn add_term(&mut self, term: HamiltonianTerm) -> Result<(), AnalogError> {
         if self.terms.len() >= MAX_HAMILTONIAN_TERMS {
             return Err(AnalogError::CollectionLimitExceeded {
                 field: "program.terms",
@@ -1994,9 +1947,7 @@ impl AnalogProgram {
 
     /// Returns whether the workload contains explicitly experimental controls.
     pub fn requires_experimental_capabilities(&self) -> bool {
-        self.terms
-            .iter()
-            .any(HamiltonianTerm::is_experimental)
+        self.terms.iter().any(HamiltonianTerm::is_experimental)
     }
 
     /// Returns the provider-neutral capability identifiers required by this
@@ -2055,10 +2006,7 @@ impl AnalogProgram {
 
         if self.schema_version == 0 || self.schema_version > ANALOG_SCHEMA_VERSION {
             return Err(AnalogError::CanonicalizationFailed {
-                reason: format!(
-                    "unsupported analog schema version {}",
-                    self.schema_version
-                ),
+                reason: format!("unsupported analog schema version {}", self.schema_version),
             });
         }
 
@@ -2092,11 +2040,7 @@ impl AnalogProgram {
             term.validate_for_register(self.register.len())?;
 
             if let Some(end_time) = term.end_time() {
-                validate_equal_duration(
-                    term.kind(),
-                    end_time,
-                    self.duration_seconds,
-                )?;
+                validate_equal_duration(term.kind(), end_time, self.duration_seconds)?;
             }
         }
 
@@ -2212,8 +2156,7 @@ impl AnalogProgram {
             term_count: self.terms.len(),
             observable_count: self.observables.len(),
             requires_spatial_control: self.requires_spatial_control(),
-            requires_experimental_capabilities: self
-                .requires_experimental_capabilities(),
+            requires_experimental_capabilities: self.requires_experimental_capabilities(),
         })
     }
 }
@@ -2292,14 +2235,11 @@ impl AnalogProgramBuilder {
     pub fn build(self) -> Result<AnalogProgram, AnalogError> {
         let register = self.register.ok_or(AnalogError::MissingRegister)?;
 
-        let duration_seconds = self.duration_seconds.ok_or(
-            AnalogError::EmptyField {
-                field: "program.duration_seconds",
-            },
-        )?;
+        let duration_seconds = self.duration_seconds.ok_or(AnalogError::EmptyField {
+            field: "program.duration_seconds",
+        })?;
 
-        let mut program =
-            AnalogProgram::new(register, self.terms, duration_seconds)?;
+        let mut program = AnalogProgram::new(register, self.terms, duration_seconds)?;
 
         if let Some(name) = self.name {
             program = program.with_name(name)?;
@@ -2403,10 +2343,7 @@ mod tests {
             vec![point(0.0, 0.0), point(0.0, 1.0)],
         );
 
-        assert!(matches!(
-            result,
-            Err(AnalogError::NonMonotonicTime { .. })
-        ));
+        assert!(matches!(result, Err(AnalogError::NonMonotonicTime { .. })));
     }
 
     #[test]
@@ -2458,11 +2395,8 @@ mod tests {
                 vec![point(0.0, 0.0), point(1.0, 1.0)],
             )
             .unwrap(),
-            TimeSeries::from_points(
-                Interpolation::Step,
-                vec![point(0.0, 0.0), point(2.0, 0.0)],
-            )
-            .unwrap(),
+            TimeSeries::from_points(Interpolation::Step, vec![point(0.0, 0.0), point(2.0, 0.0)])
+                .unwrap(),
             TimeSeries::from_points(
                 Interpolation::Linear,
                 vec![point(0.0, 0.0), point(1.0, 0.0)],
@@ -2493,11 +2427,7 @@ mod tests {
 
     #[test]
     fn pair_interaction_rejects_self_interaction() {
-        let result = PairInteractionTerm::new(
-            0,
-            0,
-            PairInteraction::VanDerWaals { strength: 1.0 },
-        );
+        let result = PairInteractionTerm::new(0, 0, PairInteraction::VanDerWaals { strength: 1.0 });
 
         assert!(matches!(
             result,
@@ -2509,9 +2439,7 @@ mod tests {
     fn program_validates() {
         let program = AnalogProgram::new(
             basic_register(),
-            vec![HamiltonianTerm::DrivingField(
-                basic_driving_field(),
-            )],
+            vec![HamiltonianTerm::DrivingField(basic_driving_field())],
             1.0e-6,
         )
         .unwrap();
@@ -2523,9 +2451,7 @@ mod tests {
     fn program_requires_analog_capabilities() {
         let program = AnalogProgram::new(
             basic_register(),
-            vec![HamiltonianTerm::DrivingField(
-                basic_driving_field(),
-            )],
+            vec![HamiltonianTerm::DrivingField(basic_driving_field())],
             1.0e-6,
         )
         .unwrap();
@@ -2590,23 +2516,16 @@ mod tests {
         .unwrap();
 
         assert!(program.requires_experimental_capabilities());
-        assert!(
-            program
-                .required_capabilities()
-                .contains("experimental_analog_control")
-        );
+        assert!(program
+            .required_capabilities()
+            .contains("experimental_analog_control"));
     }
 
     #[test]
     fn observable_resource_indices_are_checked() {
         let observable = AnalogObservable::new(
             "z0",
-            vec![ObservableTerm::new(
-                5,
-                ObservableOperator::Z,
-                1.0,
-            )
-            .unwrap()],
+            vec![ObservableTerm::new(5, ObservableOperator::Z, 1.0).unwrap()],
         )
         .unwrap();
 
@@ -2638,9 +2557,7 @@ mod tests {
         let program = AnalogProgramBuilder::new()
             .name("test-ahs")
             .register(basic_register())
-            .term(HamiltonianTerm::DrivingField(
-                basic_driving_field(),
-            ))
+            .term(HamiltonianTerm::DrivingField(basic_driving_field()))
             .duration_seconds(1.0e-6)
             .build()
             .unwrap();
@@ -2653,9 +2570,7 @@ mod tests {
     fn resource_estimate_is_deterministic() {
         let program = AnalogProgramBuilder::new()
             .register(basic_register())
-            .term(HamiltonianTerm::DrivingField(
-                basic_driving_field(),
-            ))
+            .term(HamiltonianTerm::DrivingField(basic_driving_field()))
             .duration_seconds(1.0e-6)
             .build()
             .unwrap();
@@ -2671,9 +2586,7 @@ mod tests {
     fn canonicalization_preserves_resource_order() {
         let program = AnalogProgramBuilder::new()
             .register(basic_register())
-            .term(HamiltonianTerm::DrivingField(
-                basic_driving_field(),
-            ))
+            .term(HamiltonianTerm::DrivingField(basic_driving_field()))
             .duration_seconds(1.0e-6)
             .build()
             .unwrap();
@@ -2694,16 +2607,13 @@ mod tests {
     fn serde_round_trip_preserves_program() {
         let program = AnalogProgramBuilder::new()
             .register(basic_register())
-            .term(HamiltonianTerm::DrivingField(
-                basic_driving_field(),
-            ))
+            .term(HamiltonianTerm::DrivingField(basic_driving_field()))
             .duration_seconds(1.0e-6)
             .build()
             .unwrap();
 
         let encoded = serde_json::to_string(&program).unwrap();
-        let decoded: AnalogProgram =
-            serde_json::from_str(&encoded).unwrap();
+        let decoded: AnalogProgram = serde_json::from_str(&encoded).unwrap();
 
         assert_eq!(decoded, program);
     }
@@ -2712,10 +2622,7 @@ mod tests {
     fn non_finite_values_are_rejected() {
         let result = Position::new(f64::NAN, 0.0, 0.0);
 
-        assert!(matches!(
-            result,
-            Err(AnalogError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(AnalogError::NonFiniteValue { .. })));
     }
 
     #[test]

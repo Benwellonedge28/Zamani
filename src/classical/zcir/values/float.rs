@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -119,10 +118,7 @@
 //! - Repository integration and compilation pass before this file is frozen.
 
 use crate::zuir::values::constants::{
-    ConstantValidationBudget,
-    ConstantValidationError,
-    ConstantValue,
-    FloatBits,
+    ConstantValidationBudget, ConstantValidationError, ConstantValue, FloatBits,
 };
 
 // =============================================================================
@@ -140,12 +136,10 @@ pub use crate::zuir::values::constants::FloatBits as ZcirFloatValue;
 pub use crate::zuir::values::constants::ConstantValue as ZcirConstantValue;
 
 /// Canonical validation budget for constant values.
-pub use crate::zuir::values::constants::ConstantValidationBudget
-    as ZcirFloatValidationBudget;
+pub use crate::zuir::values::constants::ConstantValidationBudget as ZcirFloatValidationBudget;
 
 /// Canonical error type for constant representation validation.
-pub use crate::zuir::values::constants::ConstantValidationError
-    as ZcirFloatValidationError;
+pub use crate::zuir::values::constants::ConstantValidationError as ZcirFloatValidationError;
 
 // =============================================================================
 // Construction
@@ -251,9 +245,7 @@ pub fn validate_float(value: &FloatBits) -> Result<(), ConstantValidationError> 
 /// The validation behavior is delegated to ZUIR. For aggregates or other
 /// value kinds, the canonical validator checks the complete represented
 /// value according to its own rules.
-pub fn validate_constant_value(
-    value: &ConstantValue,
-) -> Result<(), ConstantValidationError> {
+pub fn validate_constant_value(value: &ConstantValue) -> Result<(), ConstantValidationError> {
     value.validate()
 }
 
@@ -343,8 +335,7 @@ mod tests {
 
     #[test]
     fn accepts_canonical_zero_bit_pattern() {
-        let value = from_bit_pattern("core::binary32", "0")
-            .expect("canonical zero bit pattern");
+        let value = from_bit_pattern("core::binary32", "0").expect("canonical zero bit pattern");
 
         assert_eq!(bit_pattern_hex(&value), "0");
         assert!(validate_float(&value).is_ok());
@@ -453,8 +444,7 @@ mod tests {
     fn canonical_serialization_round_trip_preserves_bits() {
         let original = into_constant_value(sample_float());
 
-        let encoded =
-            serde_json::to_string(&original).expect("serialize canonical constant");
+        let encoded = serde_json::to_string(&original).expect("serialize canonical constant");
 
         let decoded: ConstantValue =
             serde_json::from_str(&encoded).expect("deserialize canonical constant");

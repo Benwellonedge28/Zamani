@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -157,86 +156,49 @@
 use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
 use crate::ai::requirements::AiRequirements;
 
-use crate::ai::learning::training::{
-    TrainingOperation,
-    TrainingValueRef,
-};
+use crate::ai::learning::training::{TrainingOperation, TrainingValueRef};
 
 use crate::frontend::semantic::domains::ai::QualifiedName;
 
 use crate::zuir::version::VersionTriple;
 
-
 // ============================================================================
 // ERROR HELPERS
 // ============================================================================
 
-fn gradient_error(
-    kind: AiErrorKind,
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(kind, message)
-        .with_phase(AiErrorPhase::Differentiation)
+fn gradient_error(kind: AiErrorKind, message: impl Into<String>) -> AiError {
+    AiError::new(kind, message).with_phase(AiErrorPhase::Differentiation)
 }
 
-fn invalid_gradient_input(
-    message: impl Into<String>,
-) -> AiError {
-    gradient_error(
-        AiErrorKind::InvalidInput,
-        message,
-    )
+fn invalid_gradient_input(message: impl Into<String>) -> AiError {
+    gradient_error(AiErrorKind::InvalidInput, message)
 }
 
-fn validate_text(
-    field: &str,
-    value: &str,
-) -> AiResult<()> {
+fn validate_text(field: &str, value: &str) -> AiResult<()> {
     if value.trim().is_empty() {
-        return Err(
-            invalid_gradient_input(
-                format!("{field} cannot be empty"),
-            ),
-        );
+        return Err(invalid_gradient_input(format!("{field} cannot be empty")));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            invalid_gradient_input(
-                format!("{field} contains control characters"),
-            ),
-        );
+        return Err(invalid_gradient_input(format!(
+            "{field} contains control characters"
+        )));
     }
 
     Ok(())
 }
 
-fn validate_reference(
-    field: &str,
-    reference: &TrainingValueRef,
-) -> AiResult<()> {
+fn validate_reference(field: &str, reference: &TrainingValueRef) -> AiResult<()> {
     validate_text(field, reference.as_str())
 }
 
-fn qualified_name_key(
-    name: &QualifiedName,
-) -> String {
-    format!(
-        "{}::{}",
-        name.namespace,
-        name.name,
-    )
+fn qualified_name_key(name: &QualifiedName) -> String {
+    format!("{}::{}", name.namespace, name.name,)
 }
-
 
 // ============================================================================
 // GRADIENT CONTRACT IDENTITY
@@ -249,7 +211,6 @@ fn qualified_name_key(
 /// It does not introduce another global identity allocator.
 pub type GradientContractId = QualifiedName;
 
-
 // ============================================================================
 // GRADIENT RESULT CLASSIFICATION
 // ============================================================================
@@ -261,7 +222,6 @@ pub type GradientContractId = QualifiedName;
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum GradientResultKind {
-
     /// Gradient of a scalar-valued function with respect to variables.
     Gradient,
 
@@ -291,20 +251,15 @@ pub enum GradientResultKind {
 }
 
 impl GradientResultKind {
-
     /// Validates any extension-defined references.
     pub fn validate(&self) -> AiResult<()> {
         if let Self::Custom(reference) = self {
-            validate_reference(
-                "custom gradient result kind",
-                reference,
-            )?;
+            validate_reference("custom gradient result kind", reference)?;
         }
 
         Ok(())
     }
 }
-
 
 // ============================================================================
 // DIFFERENTIATION STRATEGY INTENT
@@ -314,19 +269,9 @@ impl GradientResultKind {
 ///
 /// This distinction prevents preferences from accidentally becoming
 /// mandatory execution requirements.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[non_exhaustive]
 pub enum StrategyIntent {
-
     /// The strategy is required for semantic correctness.
     Required,
 
@@ -355,28 +300,17 @@ pub enum StrategyIntent {
 /// These names are not implemented or selected here.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GradientStrategyRequest {
-
     strategy: TrainingValueRef,
 
     intent: StrategyIntent,
 }
 
 impl GradientStrategyRequest {
-
     /// Creates a strategy request.
-    pub fn new(
-        strategy: TrainingValueRef,
-        intent: StrategyIntent,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "differentiation strategy",
-            &strategy,
-        )?;
+    pub fn new(strategy: TrainingValueRef, intent: StrategyIntent) -> AiResult<Self> {
+        validate_reference("differentiation strategy", &strategy)?;
 
-        Ok(Self {
-            strategy,
-            intent,
-        })
+        Ok(Self { strategy, intent })
     }
 
     /// Returns the strategy reference.
@@ -392,7 +326,6 @@ impl GradientStrategyRequest {
     }
 }
 
-
 // ============================================================================
 // GRADIENT REQUEST
 // ============================================================================
@@ -404,7 +337,6 @@ impl GradientStrategyRequest {
 /// All expressions remain references to canonical Zamani values.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GradientRequest {
-
     /// Function, objective, loss or other differentiable target.
     target: TrainingValueRef,
 
@@ -431,7 +363,6 @@ pub struct GradientRequest {
 }
 
 impl GradientRequest {
-
     /// Creates a gradient request.
     ///
     /// At least one differentiation variable is required.
@@ -443,37 +374,24 @@ impl GradientRequest {
         variables: Vec<TrainingValueRef>,
         result_kind: GradientResultKind,
     ) -> AiResult<Self> {
-
-        validate_reference(
-            "gradient target",
-            &target,
-        )?;
+        validate_reference("gradient target", &target)?;
 
         if variables.is_empty() {
-            return Err(
-                invalid_gradient_input(
-                    "a gradient request requires at least one differentiation variable",
-                ),
-            );
+            return Err(invalid_gradient_input(
+                "a gradient request requires at least one differentiation variable",
+            ));
         }
 
         let mut seen = BTreeSet::new();
 
         for variable in &variables {
-            validate_reference(
-                "differentiation variable",
-                variable,
-            )?;
+            validate_reference("differentiation variable", variable)?;
 
             if !seen.insert(variable.as_str()) {
-                return Err(
-                    invalid_gradient_input(
-                        format!(
-                            "duplicate differentiation variable: {}",
-                            variable.as_str(),
-                        ),
-                    ),
-                );
+                return Err(invalid_gradient_input(format!(
+                    "duplicate differentiation variable: {}",
+                    variable.as_str(),
+                )));
             }
         }
 
@@ -492,14 +410,8 @@ impl GradientRequest {
     /// Sets the symbolic derivative order.
     ///
     /// The expression is not evaluated here.
-    pub fn with_order(
-        mut self,
-        order: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "derivative order",
-            &order,
-        )?;
+    pub fn with_order(mut self, order: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("derivative order", &order)?;
 
         self.order = Some(order);
 
@@ -507,17 +419,11 @@ impl GradientRequest {
     }
 
     /// Adds a differentiation strategy request.
-    pub fn with_strategy(
-        mut self,
-        strategy: GradientStrategyRequest,
-    ) -> AiResult<Self> {
-
+    pub fn with_strategy(mut self, strategy: GradientStrategyRequest) -> AiResult<Self> {
         if self.strategies.contains(&strategy) {
-            return Err(
-                invalid_gradient_input(
-                    "duplicate differentiation strategy request",
-                ),
-            );
+            return Err(invalid_gradient_input(
+                "duplicate differentiation strategy request",
+            ));
         }
 
         self.strategies.push(strategy);
@@ -533,27 +439,16 @@ impl GradientRequest {
         name: impl Into<String>,
         value: TrainingValueRef,
     ) -> AiResult<Self> {
-
         let name = name.into();
 
-        validate_text(
-            "differentiation option name",
-            &name,
-        )?;
+        validate_text("differentiation option name", &name)?;
 
-        validate_reference(
-            "differentiation option value",
-            &value,
-        )?;
+        validate_reference("differentiation option value", &value)?;
 
         if self.options.contains_key(&name) {
-            return Err(
-                invalid_gradient_input(
-                    format!(
-                        "duplicate differentiation option: {name}",
-                    ),
-                ),
-            );
+            return Err(invalid_gradient_input(format!(
+                "duplicate differentiation option: {name}",
+            )));
         }
 
         self.options.insert(name, value);
@@ -599,42 +494,28 @@ impl GradientRequest {
 
     /// Validates all locally owned request invariants.
     pub fn validate(&self) -> AiResult<()> {
-
-        validate_reference(
-            "gradient target",
-            &self.target,
-        )?;
+        validate_reference("gradient target", &self.target)?;
 
         if self.variables.is_empty() {
-            return Err(
-                invalid_gradient_input(
-                    "gradient request has no differentiation variables",
-                ),
-            );
+            return Err(invalid_gradient_input(
+                "gradient request has no differentiation variables",
+            ));
         }
 
         let mut variables = BTreeSet::new();
 
         for variable in &self.variables {
-            validate_reference(
-                "differentiation variable",
-                variable,
-            )?;
+            validate_reference("differentiation variable", variable)?;
 
             if !variables.insert(variable.as_str()) {
-                return Err(
-                    invalid_gradient_input(
-                        "gradient request contains duplicate variables",
-                    ),
-                );
+                return Err(invalid_gradient_input(
+                    "gradient request contains duplicate variables",
+                ));
             }
         }
 
         if let Some(order) = &self.order {
-            validate_reference(
-                "derivative order",
-                order,
-            )?;
+            validate_reference("derivative order", order)?;
         }
 
         self.result_kind.validate()?;
@@ -642,42 +523,24 @@ impl GradientRequest {
         let mut strategies = BTreeSet::new();
 
         for strategy in &self.strategies {
-            validate_reference(
-                "differentiation strategy",
-                strategy.strategy(),
-            )?;
+            validate_reference("differentiation strategy", strategy.strategy())?;
 
-            let key = format!(
-                "{}::{:?}",
-                strategy.strategy().as_str(),
-                strategy.intent(),
-            );
+            let key = format!("{}::{:?}", strategy.strategy().as_str(), strategy.intent(),);
 
             if !strategies.insert(key) {
-                return Err(
-                    invalid_gradient_input(
-                        "duplicate differentiation strategy",
-                    ),
-                );
+                return Err(invalid_gradient_input("duplicate differentiation strategy"));
             }
         }
 
         for (name, value) in &self.options {
-            validate_text(
-                "differentiation option name",
-                name,
-            )?;
+            validate_text("differentiation option name", name)?;
 
-            validate_reference(
-                "differentiation option value",
-                value,
-            )?;
+            validate_reference("differentiation option value", value)?;
         }
 
         Ok(())
     }
 }
-
 
 // ============================================================================
 // GRADIENT OUTPUT BINDINGS
@@ -688,34 +551,19 @@ impl GradientRequest {
 /// This is a semantic binding, not an allocated tensor or numerical value.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GradientOutputBinding {
-
     variable: TrainingValueRef,
 
     output: TrainingValueRef,
 }
 
 impl GradientOutputBinding {
-
     /// Creates a gradient output binding.
-    pub fn new(
-        variable: TrainingValueRef,
-        output: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn new(variable: TrainingValueRef, output: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("gradient output variable", &variable)?;
 
-        validate_reference(
-            "gradient output variable",
-            &variable,
-        )?;
+        validate_reference("gradient output reference", &output)?;
 
-        validate_reference(
-            "gradient output reference",
-            &output,
-        )?;
-
-        Ok(Self {
-            variable,
-            output,
-        })
+        Ok(Self { variable, output })
     }
 
     /// Returns the differentiated variable.
@@ -731,7 +579,6 @@ impl GradientOutputBinding {
     }
 }
 
-
 // ============================================================================
 // GRADIENT CONTRACT
 // ============================================================================
@@ -744,7 +591,6 @@ impl GradientOutputBinding {
 /// It does not execute differentiation.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GradientContract {
-
     identity: GradientContractId,
 
     version: VersionTriple,
@@ -763,7 +609,6 @@ pub struct GradientContract {
 }
 
 impl GradientContract {
-
     /// Creates an unvalidated gradient contract.
     ///
     /// The default requirement collection is empty and complete.
@@ -772,7 +617,6 @@ impl GradientContract {
         version: VersionTriple,
         request: GradientRequest,
     ) -> Self {
-
         Self {
             identity,
             version,
@@ -787,28 +631,21 @@ impl GradientContract {
 
     /// Replaces the AI computational requirements.
     #[must_use]
-    pub fn with_requirements(
-        mut self,
-        requirements: AiRequirements,
-    ) -> Self {
+    pub fn with_requirements(mut self, requirements: AiRequirements) -> Self {
         self.requirements = requirements;
         self
     }
 
     /// Adds a gradient output binding.
-    pub fn with_output(
-        mut self,
-        output: GradientOutputBinding,
-    ) -> AiResult<Self> {
-
-        if self.outputs.iter().any(|existing| {
-            existing.variable == output.variable
-        }) {
-            return Err(
-                invalid_gradient_input(
-                    "duplicate gradient output binding for a variable",
-                ),
-            );
+    pub fn with_output(mut self, output: GradientOutputBinding) -> AiResult<Self> {
+        if self
+            .outputs
+            .iter()
+            .any(|existing| existing.variable == output.variable)
+        {
+            return Err(invalid_gradient_input(
+                "duplicate gradient output binding for a variable",
+            ));
         }
 
         self.outputs.push(output);
@@ -819,15 +656,8 @@ impl GradientContract {
     /// Associates a numerical policy reference.
     ///
     /// The referenced policy is resolved by its owning subsystem.
-    pub fn with_numerical_policy(
-        mut self,
-        policy: TrainingValueRef,
-    ) -> AiResult<Self> {
-
-        validate_reference(
-            "gradient numerical policy",
-            &policy,
-        )?;
+    pub fn with_numerical_policy(mut self, policy: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("gradient numerical policy", &policy)?;
 
         self.numerical_policy = Some(policy);
 
@@ -838,15 +668,8 @@ impl GradientContract {
     ///
     /// Canonical provenance construction remains owned by
     /// the semantic provenance infrastructure.
-    pub fn with_provenance(
-        mut self,
-        provenance: TrainingValueRef,
-    ) -> AiResult<Self> {
-
-        validate_reference(
-            "gradient provenance",
-            &provenance,
-        )?;
+    pub fn with_provenance(mut self, provenance: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("gradient provenance", &provenance)?;
 
         self.provenance = Some(provenance);
 
@@ -861,27 +684,16 @@ impl GradientContract {
         key: impl Into<String>,
         value: TrainingValueRef,
     ) -> AiResult<Self> {
-
         let key = key.into();
 
-        validate_text(
-            "gradient metadata key",
-            &key,
-        )?;
+        validate_text("gradient metadata key", &key)?;
 
-        validate_reference(
-            "gradient metadata value",
-            &value,
-        )?;
+        validate_reference("gradient metadata value", &value)?;
 
         if self.metadata.contains_key(&key) {
-            return Err(
-                invalid_gradient_input(
-                    format!(
-                        "duplicate gradient metadata key: {key}",
-                    ),
-                ),
-            );
+            return Err(invalid_gradient_input(format!(
+                "duplicate gradient metadata key: {key}",
+            )));
         }
 
         self.metadata.insert(key, value);
@@ -942,92 +754,56 @@ impl GradientContract {
     /// This does not establish mathematical differentiability,
     /// symbol resolution, target compatibility or execution feasibility.
     pub fn validate(&self) -> AiResult<()> {
+        validate_text("gradient contract namespace", &self.identity.namespace)?;
 
-        validate_text(
-            "gradient contract namespace",
-            &self.identity.namespace,
-        )?;
-
-        validate_text(
-            "gradient contract name",
-            &self.identity.name,
-        )?;
+        validate_text("gradient contract name", &self.identity.name)?;
 
         self.request.validate()?;
 
         if !self.requirements.is_complete() {
-            return Err(
-                gradient_error(
-                    AiErrorKind::RequirementUnsatisfied,
-                    "gradient requirement analysis is incomplete",
-                ),
-            );
+            return Err(gradient_error(
+                AiErrorKind::RequirementUnsatisfied,
+                "gradient requirement analysis is incomplete",
+            ));
         }
 
         let mut bound_variables = BTreeSet::new();
 
         for output in &self.outputs {
+            validate_reference("gradient output variable", &output.variable)?;
 
-            validate_reference(
-                "gradient output variable",
-                &output.variable,
-            )?;
+            validate_reference("gradient output reference", &output.output)?;
 
-            validate_reference(
-                "gradient output reference",
-                &output.output,
-            )?;
-
-            let declared = self.request.variables.iter().any(
-                |variable| variable == &output.variable,
-            );
+            let declared = self
+                .request
+                .variables
+                .iter()
+                .any(|variable| variable == &output.variable);
 
             if !declared {
-                return Err(
-                    invalid_gradient_input(
-                        format!(
-                            "gradient output references an undeclared variable: {}",
-                            output.variable.as_str(),
-                        ),
-                    ),
-                );
+                return Err(invalid_gradient_input(format!(
+                    "gradient output references an undeclared variable: {}",
+                    output.variable.as_str(),
+                )));
             }
 
-            if !bound_variables.insert(
-                output.variable.as_str(),
-            ) {
-                return Err(
-                    invalid_gradient_input(
-                        "duplicate gradient output variable",
-                    ),
-                );
+            if !bound_variables.insert(output.variable.as_str()) {
+                return Err(invalid_gradient_input("duplicate gradient output variable"));
             }
         }
 
         if let Some(policy) = &self.numerical_policy {
-            validate_reference(
-                "gradient numerical policy",
-                policy,
-            )?;
+            validate_reference("gradient numerical policy", policy)?;
         }
 
         if let Some(provenance) = &self.provenance {
-            validate_reference(
-                "gradient provenance",
-                provenance,
-            )?;
+            validate_reference("gradient provenance", provenance)?;
         }
 
         for (key, value) in &self.metadata {
-            validate_text(
-                "gradient metadata key",
-                key,
-            )?;
+            validate_text("gradient metadata key", key)?;
 
-            validate_reference(
-                "gradient metadata value",
-                value,
-            )?;
+            validate_reference("gradient metadata value", value)?;
         }
 
         Ok(())
@@ -1042,15 +818,11 @@ impl GradientContract {
     /// The returned operation is symbolic. It does not execute
     /// differentiation or establish that an implementation exists.
     pub fn training_operation(&self) -> AiResult<TrainingOperation> {
-
-        let identity = qualified_name_key(
-            &self.identity,
-        );
+        let identity = qualified_name_key(&self.identity);
 
         TrainingOperation::new(identity)
     }
 }
-
 
 // ============================================================================
 // GRADIENT VALIDATION OUTCOME
@@ -1063,7 +835,6 @@ impl GradientContract {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum GradientValidationLevel {
-
     /// Only locally owned structural invariants were checked.
     Structural,
 
@@ -1080,7 +851,6 @@ pub enum GradientValidationLevel {
 /// A report describing the validation performed on a gradient contract.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GradientValidationReport {
-
     contract: GradientContractId,
 
     level: GradientValidationLevel,
@@ -1091,16 +861,11 @@ pub struct GradientValidationReport {
 }
 
 impl GradientValidationReport {
-
     /// Creates a structural validation report.
     ///
     /// This constructor deliberately cannot claim semantic,
     /// mathematical or execution validation.
-    pub fn structural(
-        contract: GradientContractId,
-        result: AiResult<()>,
-    ) -> Self {
-
+    pub fn structural(contract: GradientContractId, result: AiResult<()>) -> Self {
         match result {
             Ok(()) => Self {
                 contract,
@@ -1113,9 +878,7 @@ impl GradientValidationReport {
                 contract,
                 level: GradientValidationLevel::Structural,
                 valid: false,
-                diagnostics: vec![
-                    error.to_string(),
-                ],
+                diagnostics: vec![error.to_string()],
             },
         }
     }
@@ -1145,39 +908,26 @@ impl GradientValidationReport {
     }
 }
 
-
 // ============================================================================
 // DISPLAY
 // ============================================================================
 
 impl fmt::Display for GradientResultKind {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Gradient => formatter.write_str("gradient"),
             Self::Jacobian => formatter.write_str("jacobian"),
             Self::Hessian => formatter.write_str("hessian"),
             Self::HigherOrder => formatter.write_str("higher_order"),
-            Self::VectorJacobianProduct => {
-                formatter.write_str("vector_jacobian_product")
-            }
-            Self::JacobianVectorProduct => {
-                formatter.write_str("jacobian_vector_product")
-            }
-            Self::HessianVectorProduct => {
-                formatter.write_str("hessian_vector_product")
-            }
+            Self::VectorJacobianProduct => formatter.write_str("vector_jacobian_product"),
+            Self::JacobianVectorProduct => formatter.write_str("jacobian_vector_product"),
+            Self::HessianVectorProduct => formatter.write_str("hessian_vector_product"),
             Self::Custom(reference) => {
                 write!(formatter, "custom({})", reference)
             }
         }
     }
 }
-
 
 // ============================================================================
 // TESTS
@@ -1188,63 +938,38 @@ mod tests {
 
     use super::*;
 
-    fn reference(
-        name: &str,
-    ) -> TrainingValueRef {
-
-        TrainingValueRef::new(name)
-            .expect("valid training value reference")
+    fn reference(name: &str) -> TrainingValueRef {
+        TrainingValueRef::new(name).expect("valid training value reference")
     }
 
     fn identity() -> QualifiedName {
-
-        QualifiedName::new(
-            "learning.gradient",
-            "loss_gradient",
-        )
-        .expect("valid qualified name")
+        QualifiedName::new("learning.gradient", "loss_gradient").expect("valid qualified name")
     }
 
     fn request() -> GradientRequest {
-
         GradientRequest::new(
             reference("training.loss"),
-            vec![
-                reference("model.weights"),
-            ],
+            vec![reference("model.weights")],
             GradientResultKind::Gradient,
         )
         .expect("valid gradient request")
     }
 
     fn contract() -> GradientContract {
-
-        GradientContract::new(
-            identity(),
-            VersionTriple::new(1, 0, 0),
-            request(),
-        )
+        GradientContract::new(identity(), VersionTriple::new(1, 0, 0), request())
     }
 
     #[test]
     fn gradient_request_accepts_symbolic_references() {
-
         let request = request();
 
-        assert_eq!(
-            request.target().as_str(),
-            "training.loss",
-        );
+        assert_eq!(request.target().as_str(), "training.loss",);
 
-        assert_eq!(
-            request.variables().len(),
-            1,
-        );
+        assert_eq!(request.variables().len(), 1,);
     }
 
     #[test]
     fn empty_differentiation_variables_are_rejected() {
-
         let result = GradientRequest::new(
             reference("training.loss"),
             Vec::new(),
@@ -1256,13 +981,9 @@ mod tests {
 
     #[test]
     fn duplicate_variables_are_rejected() {
-
         let result = GradientRequest::new(
             reference("training.loss"),
-            vec![
-                reference("weights"),
-                reference("weights"),
-            ],
+            vec![reference("weights"), reference("weights")],
             GradientResultKind::Gradient,
         );
 
@@ -1271,22 +992,18 @@ mod tests {
 
     #[test]
     fn symbolic_derivative_order_is_preserved() {
-
         let request = request()
             .with_order(reference("derivative.order"))
             .expect("valid symbolic order");
 
         assert_eq!(
-            request.order()
-                .expect("order exists")
-                .as_str(),
+            request.order().expect("order exists").as_str(),
             "derivative.order",
         );
     }
 
     #[test]
     fn extensible_strategy_names_are_supported() {
-
         let request = request()
             .with_strategy(
                 GradientStrategyRequest::new(
@@ -1297,42 +1014,28 @@ mod tests {
             )
             .expect("strategy insertion");
 
-        assert_eq!(
-            request.strategies().len(),
-            1,
-        );
+        assert_eq!(request.strategies().len(), 1,);
     }
 
     #[test]
     fn duplicate_options_are_rejected() {
-
         let result = request()
-            .with_option(
-                "precision",
-                reference("numeric.precision"),
-            )
+            .with_option("precision", reference("numeric.precision"))
             .expect("first option")
-            .with_option(
-                "precision",
-                reference("numeric.other"),
-            );
+            .with_option("precision", reference("numeric.other"));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn gradient_contract_validates() {
-
         let gradient = contract();
 
-        assert!(
-            gradient.validate().is_ok()
-        );
+        assert!(gradient.validate().is_ok());
     }
 
     #[test]
     fn output_binding_requires_declared_variable() {
-
         let gradient = contract()
             .with_output(
                 GradientOutputBinding::new(
@@ -1343,14 +1046,11 @@ mod tests {
             )
             .expect("binding insertion");
 
-        assert!(
-            gradient.validate().is_err()
-        );
+        assert!(gradient.validate().is_err());
     }
 
     #[test]
     fn valid_output_binding_is_accepted() {
-
         let gradient = contract()
             .with_output(
                 GradientOutputBinding::new(
@@ -1361,62 +1061,42 @@ mod tests {
             )
             .expect("binding insertion");
 
-        assert!(
-            gradient.validate().is_ok()
-        );
+        assert!(gradient.validate().is_ok());
     }
 
     #[test]
     fn duplicate_output_bindings_are_rejected() {
-
         let gradient = contract()
             .with_output(
-                GradientOutputBinding::new(
-                    reference("model.weights"),
-                    reference("gradient.first"),
-                )
-                .expect("first binding"),
+                GradientOutputBinding::new(reference("model.weights"), reference("gradient.first"))
+                    .expect("first binding"),
             )
             .expect("first insertion");
 
-        let result = gradient
-            .with_output(
-                GradientOutputBinding::new(
-                    reference("model.weights"),
-                    reference("gradient.second"),
-                )
+        let result = gradient.with_output(
+            GradientOutputBinding::new(reference("model.weights"), reference("gradient.second"))
                 .expect("second binding"),
-            );
+        );
 
         assert!(result.is_err());
     }
 
     #[test]
     fn requirements_are_preserved() {
-
         let requirements = AiRequirements::new();
 
-        let gradient = contract()
-            .with_requirements(requirements.clone());
+        let gradient = contract().with_requirements(requirements.clone());
 
-        assert_eq!(
-            gradient.requirements(),
-            &requirements,
-        );
+        assert_eq!(gradient.requirements(), &requirements,);
 
-        assert!(
-            gradient.validate().is_ok()
-        );
+        assert!(gradient.validate().is_ok());
     }
 
     #[test]
     fn training_interoperability_uses_existing_operation_type() {
-
         let gradient = contract();
 
-        let operation = gradient
-            .training_operation()
-            .expect("training operation");
+        let operation = gradient.training_operation().expect("training operation");
 
         assert_eq!(
             operation.identity().as_str(),
@@ -1426,34 +1106,22 @@ mod tests {
 
     #[test]
     fn validation_report_does_not_claim_mathematical_validation() {
-
         let gradient = contract();
 
-        let report = GradientValidationReport::structural(
-            gradient.identity().clone(),
-            gradient.validate(),
-        );
+        let report =
+            GradientValidationReport::structural(gradient.identity().clone(), gradient.validate());
 
         assert!(report.is_valid());
 
-        assert_eq!(
-            report.level(),
-            GradientValidationLevel::Structural,
-        );
+        assert_eq!(report.level(), GradientValidationLevel::Structural,);
     }
 
     #[test]
     fn gradient_result_kinds_are_extensible() {
-
-        let custom = GradientResultKind::Custom(
-            reference("extension.custom_gradient"),
-        );
+        let custom = GradientResultKind::Custom(reference("extension.custom_gradient"));
 
         assert!(custom.validate().is_ok());
 
-        assert_eq!(
-            custom.to_string(),
-            "custom(extension.custom_gradient)",
-        );
+        assert_eq!(custom.to_string(), "custom(extension.custom_gradient)",);
     }
 }

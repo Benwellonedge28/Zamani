@@ -607,12 +607,7 @@ impl GateIdentity {
     /// symmetric.
     #[must_use]
     pub const fn is_symmetric_two_qubit_gate(&self) -> bool {
-        matches!(
-            self,
-            Self::Cz
-                | Self::Swap
-                | Self::ISwap
-        )
+        matches!(self, Self::Cz | Self::Swap | Self::ISwap)
     }
 
     /// Returns whether operand order is semantically directional.
@@ -620,13 +615,7 @@ impl GateIdentity {
     pub const fn is_directional(&self) -> bool {
         matches!(
             self,
-            Self::Cx
-                | Self::Cy
-                | Self::Ch
-                | Self::Crx
-                | Self::Cry
-                | Self::Crz
-                | Self::Ecr
+            Self::Cx | Self::Cy | Self::Ch | Self::Crx | Self::Cry | Self::Crz | Self::Ecr
         )
     }
 }
@@ -742,29 +731,19 @@ pub struct PhysicalEdge {
 impl PhysicalEdge {
     /// Creates a physical edge.
     #[must_use]
-    pub const fn new(
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-        direction: EdgeDirection,
-    ) -> Self {
+    pub const fn new(a: PhysicalQubitId, b: PhysicalQubitId, direction: EdgeDirection) -> Self {
         Self { a, b, direction }
     }
 
     /// Creates an undirected physical edge.
     #[must_use]
-    pub const fn undirected(
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Self {
+    pub const fn undirected(a: PhysicalQubitId, b: PhysicalQubitId) -> Self {
         Self::new(a, b, EdgeDirection::Undirected)
     }
 
     /// Creates a directed edge from `a` to `b`.
     #[must_use]
-    pub const fn directed(
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Self {
+    pub const fn directed(a: PhysicalQubitId, b: PhysicalQubitId) -> Self {
         Self::new(a, b, EdgeDirection::Forward)
     }
 
@@ -873,17 +852,11 @@ impl RoutingMove {
         match self {
             Self::Swap { a, b } => vec![*a, *b],
 
-            Self::Bridge {
-                a,
-                bridge,
-                b,
-                ..
-            } => vec![*a, *bridge, *b],
+            Self::Bridge { a, bridge, b, .. } => vec![*a, *bridge, *b],
 
-            Self::Permutation { mapping } => mapping
-                .iter()
-                .map(|(_, physical)| *physical)
-                .collect(),
+            Self::Permutation { mapping } => {
+                mapping.iter().map(|(_, physical)| *physical).collect()
+            }
         }
     }
 
@@ -964,8 +937,7 @@ impl RoutingOperation {
             Self::Move(_) => &[],
 
             Self::Gate {
-                logical_operands,
-                ..
+                logical_operands, ..
             } => logical_operands,
 
             Self::Barrier { .. } => &[],
@@ -1078,10 +1050,7 @@ impl RoutingAlgorithm {
     pub const fn is_heuristic(&self) -> bool {
         matches!(
             self,
-            Self::Lookahead
-                | Self::Sabre
-                | Self::NoiseAware
-                | Self::Dynamic
+            Self::Lookahead | Self::Sabre | Self::NoiseAware | Self::Dynamic
         )
     }
 }
@@ -1160,10 +1129,7 @@ impl RoutingObjective {
     pub const fn is_hardware_aware(&self) -> bool {
         matches!(
             self,
-            Self::Duration
-                | Self::Error
-                | Self::Fidelity
-                | Self::Weighted
+            Self::Duration | Self::Error | Self::Fidelity | Self::Weighted
         )
     }
 }
@@ -1579,10 +1545,7 @@ impl RoutingCandidate {
 
     /// Returns a copy with the supplied score.
     #[must_use]
-    pub const fn with_score(
-        mut self,
-        score: CandidateScore,
-    ) -> Self {
+    pub const fn with_score(mut self, score: CandidateScore) -> Self {
         self.score = Some(score);
         self
     }
@@ -1611,16 +1574,8 @@ pub struct MappingChange {
 impl MappingChange {
     /// Creates a mapping transition.
     #[must_use]
-    pub const fn new(
-        logical: LogicalQubitId,
-        from: PhysicalQubitId,
-        to: PhysicalQubitId,
-    ) -> Self {
-        Self {
-            logical,
-            from,
-            to,
-        }
+    pub const fn new(logical: LogicalQubitId, from: PhysicalQubitId, to: PhysicalQubitId) -> Self {
+        Self { logical, from, to }
     }
 }
 
@@ -1710,12 +1665,7 @@ impl RouteDisposition {
     /// Returns whether routing inserted or otherwise selected movement.
     #[must_use]
     pub const fn involved_routing(self) -> bool {
-        matches!(
-            self,
-            Self::Routed
-                | Self::Fallback
-                | Self::Approximate
-        )
+        matches!(self, Self::Routed | Self::Fallback | Self::Approximate)
     }
 }
 
@@ -1741,10 +1691,7 @@ pub struct RoutingWorkload {
 impl RoutingWorkload {
     /// Creates a routing workload.
     #[must_use]
-    pub fn new(
-        logical_qubits: Vec<LogicalQubitId>,
-        interactions: Vec<QubitInteraction>,
-    ) -> Self {
+    pub fn new(logical_qubits: Vec<LogicalQubitId>, interactions: Vec<QubitInteraction>) -> Self {
         Self {
             logical_qubits,
             interactions,
@@ -1791,10 +1738,7 @@ mod tests {
 
         assert_eq!(logical.index(), 3);
         assert_eq!(physical.index(), 3);
-        assert_ne!(
-            QubitRef::Logical(logical),
-            QubitRef::Physical(physical)
-        );
+        assert_ne!(QubitRef::Logical(logical), QubitRef::Physical(physical));
     }
 
     #[test]
@@ -1810,18 +1754,12 @@ mod tests {
 
         assert!(logical.is_logical());
         assert!(!logical.is_physical());
-        assert_eq!(
-            logical.logical(),
-            Some(LogicalQubitId::new(0))
-        );
+        assert_eq!(logical.logical(), Some(LogicalQubitId::new(0)));
         assert_eq!(logical.physical(), None);
 
         assert!(physical.is_physical());
         assert!(!physical.is_logical());
-        assert_eq!(
-            physical.physical(),
-            Some(PhysicalQubitId::new(0))
-        );
+        assert_eq!(physical.physical(), Some(PhysicalQubitId::new(0)));
         assert_eq!(physical.logical(), None);
     }
 
@@ -1838,10 +1776,7 @@ mod tests {
     fn unknown_gate_is_preserved_as_custom() {
         let gate = GateIdentity::from("my_vendor_gate");
 
-        assert_eq!(
-            gate,
-            GateIdentity::Custom("my_vendor_gate".to_owned())
-        );
+        assert_eq!(gate, GateIdentity::Custom("my_vendor_gate".to_owned()));
         assert!(!gate.is_builtin());
         assert_eq!(gate.name(), "my_vendor_gate");
     }
@@ -1856,10 +1791,7 @@ mod tests {
 
     #[test]
     fn physical_edge_preserves_direction() {
-        let edge = PhysicalEdge::directed(
-            PhysicalQubitId::new(1),
-            PhysicalQubitId::new(4),
-        );
+        let edge = PhysicalEdge::directed(PhysicalQubitId::new(1), PhysicalQubitId::new(4));
 
         assert_eq!(edge.a(), PhysicalQubitId::new(1));
         assert_eq!(edge.b(), PhysicalQubitId::new(4));
@@ -1883,10 +1815,7 @@ mod tests {
         assert!(!movement.is_bridge());
         assert_eq!(
             movement.physical_qubits(),
-            vec![
-                PhysicalQubitId::new(1),
-                PhysicalQubitId::new(2)
-            ]
+            vec![PhysicalQubitId::new(1), PhysicalQubitId::new(2)]
         );
     }
 
@@ -1914,30 +1843,18 @@ mod tests {
     fn routing_operation_preserves_logical_and_physical_operands() {
         let operation = RoutingOperation::Gate {
             gate: GateIdentity::Cx,
-            operands: vec![
-                PhysicalQubitId::new(4),
-                PhysicalQubitId::new(7),
-            ],
-            logical_operands: vec![
-                LogicalQubitId::new(0),
-                LogicalQubitId::new(1),
-            ],
+            operands: vec![PhysicalQubitId::new(4), PhysicalQubitId::new(7)],
+            logical_operands: vec![LogicalQubitId::new(0), LogicalQubitId::new(1)],
         };
 
         assert!(operation.is_gate());
         assert_eq!(
             operation.physical_qubits(),
-            vec![
-                PhysicalQubitId::new(4),
-                PhysicalQubitId::new(7)
-            ]
+            vec![PhysicalQubitId::new(4), PhysicalQubitId::new(7)]
         );
         assert_eq!(
             operation.logical_operands(),
-            &[
-                LogicalQubitId::new(0),
-                LogicalQubitId::new(1)
-            ]
+            &[LogicalQubitId::new(0), LogicalQubitId::new(1)]
         );
         assert_eq!(operation.gate(), Some(&GateIdentity::Cx));
     }
@@ -1946,39 +1863,18 @@ mod tests {
     fn routing_algorithm_names_are_stable() {
         assert_eq!(RoutingAlgorithm::Auto.name(), "auto");
         assert_eq!(RoutingAlgorithm::Basic.name(), "basic");
-        assert_eq!(
-            RoutingAlgorithm::ShortestPath.name(),
-            "shortest_path"
-        );
+        assert_eq!(RoutingAlgorithm::ShortestPath.name(), "shortest_path");
         assert_eq!(RoutingAlgorithm::Sabre.name(), "sabre");
-        assert_eq!(
-            RoutingAlgorithm::NoiseAware.name(),
-            "noise_aware"
-        );
+        assert_eq!(RoutingAlgorithm::NoiseAware.name(), "noise_aware");
     }
 
     #[test]
     fn routing_objective_names_are_stable() {
-        assert_eq!(
-            RoutingObjective::SwapCount.name(),
-            "swap_count"
-        );
-        assert_eq!(
-            RoutingObjective::Depth.name(),
-            "depth"
-        );
-        assert_eq!(
-            RoutingObjective::Duration.name(),
-            "duration"
-        );
-        assert_eq!(
-            RoutingObjective::Error.name(),
-            "error"
-        );
-        assert_eq!(
-            RoutingObjective::Fidelity.name(),
-            "fidelity"
-        );
+        assert_eq!(RoutingObjective::SwapCount.name(), "swap_count");
+        assert_eq!(RoutingObjective::Depth.name(), "depth");
+        assert_eq!(RoutingObjective::Duration.name(), "duration");
+        assert_eq!(RoutingObjective::Error.name(), "error");
+        assert_eq!(RoutingObjective::Fidelity.name(), "fidelity");
     }
 
     #[test]
@@ -2006,10 +1902,7 @@ mod tests {
 
         assert_eq!(seed.value(), 42);
         assert_eq!(u64::from(seed), 42);
-        assert_eq!(
-            RoutingSeed::from(42_u64),
-            RoutingSeed::new(42)
-        );
+        assert_eq!(RoutingSeed::from(42_u64), RoutingSeed::new(42));
     }
 
     #[test]
@@ -2024,20 +1917,11 @@ mod tests {
         let q0 = LogicalQubitId::new(0);
         let q1 = LogicalQubitId::new(1);
 
-        let first = QubitInteraction::new(
-            vec![q0, q1],
-            GateIdentity::Cx,
-        );
+        let first = QubitInteraction::new(vec![q0, q1], GateIdentity::Cx);
 
-        let second = QubitInteraction::new(
-            vec![q1, q0],
-            GateIdentity::Cz,
-        );
+        let second = QubitInteraction::new(vec![q1, q0], GateIdentity::Cz);
 
-        let workload = RoutingWorkload::new(
-            vec![q0, q1],
-            vec![first.clone(), second.clone()],
-        );
+        let workload = RoutingWorkload::new(vec![q0, q1], vec![first.clone(), second.clone()]);
 
         assert_eq!(workload.logical_qubit_count(), 2);
         assert_eq!(workload.interaction_count(), 2);

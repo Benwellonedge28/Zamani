@@ -318,12 +318,7 @@ impl QuantumRegisterMetadata {
 
 impl fmt::Display for QuantumRegisterMetadata {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}: {}",
-            self.memory_id,
-            self.qubit_count
-        )
+        write!(formatter, "{}: {}", self.memory_id, self.qubit_count)
     }
 }
 
@@ -374,10 +369,7 @@ impl QuantumRegister {
     /// workflows construct register structures before allocation.
     pub fn empty(memory_id: MemoryId) -> Self {
         Self {
-            metadata: QuantumRegisterMetadata::new(
-                memory_id,
-                QubitCount::ZERO,
-            ),
+            metadata: QuantumRegisterMetadata::new(memory_id, QubitCount::ZERO),
             qubits: Vec::new(),
         }
     }
@@ -417,11 +409,7 @@ impl QuantumRegister {
             qubits.push(QubitId::new(index));
         }
 
-        Self::from_owned_qubits_with_validated_limit(
-            memory_id,
-            qubits,
-            maximum_value,
-        )
+        Self::from_owned_qubits_with_validated_limit(memory_id, qubits, maximum_value)
     }
 
     /// Creates a register from an owned logical-qubit collection.
@@ -442,11 +430,7 @@ impl QuantumRegister {
         qubits: Vec<QubitId>,
         maximum: QubitCount,
     ) -> RegisterResult<Self> {
-        Self::from_owned_qubits_with_validated_limit(
-            memory_id,
-            qubits,
-            maximum.get(),
-        )
+        Self::from_owned_qubits_with_validated_limit(memory_id, qubits, maximum.get())
     }
 
     /// Creates a register from a borrowed logical-qubit slice.
@@ -469,11 +453,7 @@ impl QuantumRegister {
 
         let owned = qubits.to_vec();
 
-        Self::from_owned_qubits_with_validated_limit(
-            memory_id,
-            owned,
-            maximum.get(),
-        )
+        Self::from_owned_qubits_with_validated_limit(memory_id, owned, maximum.get())
     }
 
     /// Internal constructor used after cardinality validation.
@@ -570,10 +550,12 @@ impl QuantumRegister {
         self.qubits
             .iter()
             .position(|candidate| *candidate == qubit)
-            .ok_or_else(|| logical_error(format!(
-                "logical qubit {qubit} is not a member of register {}",
-                self.memory_id()
-            )))
+            .ok_or_else(|| {
+                logical_error(format!(
+                    "logical qubit {qubit} is not a member of register {}",
+                    self.memory_id()
+                ))
+            })
     }
 
     /// Returns the first logical qubit, if any.
@@ -630,10 +612,7 @@ impl QuantumRegister {
     ///
     /// This is especially important for gate application, measurement,
     /// reset, routing metadata, QEC syndrome operations, and backend lowering.
-    pub fn validate_operands(
-        &self,
-        operands: &[QubitId],
-    ) -> RegisterResult<()> {
+    pub fn validate_operands(&self, operands: &[QubitId]) -> RegisterResult<()> {
         validate_unique_qubits(operands)?;
 
         for &qubit in operands {
@@ -648,10 +627,7 @@ impl QuantumRegister {
     ///
     /// This is useful for operations such as measurement, reset, partial
     /// tracing, tensor contraction, and QEC operations.
-    pub fn validate_non_empty_operands(
-        &self,
-        operands: &[QubitId],
-    ) -> RegisterResult<()> {
+    pub fn validate_non_empty_operands(&self, operands: &[QubitId]) -> RegisterResult<()> {
         if operands.is_empty() {
             return Err(invalid_argument(
                 "operands must contain at least one logical qubit",
@@ -666,10 +642,7 @@ impl QuantumRegister {
     /// register.
     ///
     /// This does not require the same order.
-    pub fn validate_full_membership(
-        &self,
-        qubits: &[QubitId],
-    ) -> RegisterResult<()> {
+    pub fn validate_full_membership(&self, qubits: &[QubitId]) -> RegisterResult<()> {
         if qubits.len() != self.len() {
             return Err(logical_error(format!(
                 "full register membership requires {} logical qubits, \
@@ -705,10 +678,7 @@ impl QuantumRegister {
     /// The resulting register retains the same `MemoryId` because the logical
     /// subset originates from this memory domain. State/view layers decide
     /// whether the subset is an alias, projection, or independent state.
-    pub fn subset_by_positions(
-        &self,
-        positions: &[usize],
-    ) -> RegisterResult<Self> {
+    pub fn subset_by_positions(&self, positions: &[usize]) -> RegisterResult<Self> {
         if positions.is_empty() {
             return Ok(Self::empty(self.memory_id()));
         }
@@ -720,11 +690,7 @@ impl QuantumRegister {
             selected.push(qubit);
         }
 
-        Self::try_from_qubits(
-            self.memory_id(),
-            selected,
-            self.qubit_count(),
-        )
+        Self::try_from_qubits(self.memory_id(), selected, self.qubit_count())
     }
 
     /// Creates a new register from explicitly supplied logical members.
@@ -732,17 +698,10 @@ impl QuantumRegister {
     /// This is useful when a caller already has canonical `QubitId`s and wants
     /// to construct a logically related register without depending on the
     /// source register's ordering.
-    pub fn subset_by_qubits(
-        &self,
-        qubits: &[QubitId],
-    ) -> RegisterResult<Self> {
+    pub fn subset_by_qubits(&self, qubits: &[QubitId]) -> RegisterResult<Self> {
         self.validate_operands(qubits)?;
 
-        Self::try_from_slice(
-            self.memory_id(),
-            qubits,
-            self.qubit_count(),
-        )
+        Self::try_from_slice(self.memory_id(), qubits, self.qubit_count())
     }
 
     // -------------------------------------------------------------------------
@@ -754,10 +713,7 @@ impl QuantumRegister {
     ///
     /// This is equivalent to `PartialEq`, but is exposed explicitly because
     /// register ordering is semantically relevant to memory consumers.
-    pub fn same_ordered_membership(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn same_ordered_membership(&self, other: &Self) -> bool {
         self.qubits == other.qubits
     }
 
@@ -765,16 +721,12 @@ impl QuantumRegister {
     /// regardless of ordering.
     ///
     /// This method does not mutate either register.
-    pub fn same_membership_unordered(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn same_membership_unordered(&self, other: &Self) -> bool {
         if self.len() != other.len() {
             return false;
         }
 
-        let other_members: HashSet<QubitId> =
-            other.qubits.iter().copied().collect();
+        let other_members: HashSet<QubitId> = other.qubits.iter().copied().collect();
 
         self.qubits
             .iter()
@@ -842,11 +794,7 @@ impl fmt::Debug for QuantumRegister {
 
 impl fmt::Display for QuantumRegister {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}[",
-            self.memory_id()
-        )?;
+        write!(formatter, "{}[", self.memory_id())?;
 
         for (index, qubit) in self.qubits.iter().enumerate() {
             if index != 0 {
@@ -880,9 +828,7 @@ impl<'a> IntoIterator for &'a QuantumRegister {
 /// without constructing a full register first.
 ///
 /// The canonical identity type remains `quantum::ir::QubitId`.
-pub fn validate_unique_qubits(
-    qubits: &[QubitId],
-) -> RegisterResult<()> {
+pub fn validate_unique_qubits(qubits: &[QubitId]) -> RegisterResult<()> {
     let mut seen = HashSet::with_capacity(qubits.len());
 
     for &qubit in qubits {
@@ -912,10 +858,7 @@ pub fn validate_register_membership(
 /// configured maximum.
 ///
 /// This function performs no allocation.
-pub fn validate_register_count(
-    count: QubitCount,
-    maximum: QubitCount,
-) -> RegisterResult<()> {
+pub fn validate_register_count(count: QubitCount, maximum: QubitCount) -> RegisterResult<()> {
     if count.get() > maximum.get() {
         return Err(logical_error(format!(
             "logical register cardinality {} exceeds configured maximum {}",
@@ -955,12 +898,9 @@ mod tests {
 
     #[test]
     fn contiguous_register_has_canonical_logical_ids() {
-        let register = QuantumRegister::try_contiguous(
-            memory_id(),
-            QubitCount::new(4),
-            max_qubits(),
-        )
-        .expect("bounded register construction should succeed");
+        let register =
+            QuantumRegister::try_contiguous(memory_id(), QubitCount::new(4), max_qubits())
+                .expect("bounded register construction should succeed");
 
         assert_eq!(register.len(), 4);
         assert_eq!(
@@ -976,11 +916,8 @@ mod tests {
 
     #[test]
     fn register_rejects_excessive_cardinality_before_allocation() {
-        let result = QuantumRegister::try_contiguous(
-            memory_id(),
-            QubitCount::new(5),
-            QubitCount::new(4),
-        );
+        let result =
+            QuantumRegister::try_contiguous(memory_id(), QubitCount::new(5), QubitCount::new(4));
 
         assert!(result.is_err());
     }
@@ -989,11 +926,7 @@ mod tests {
     fn register_accepts_non_contiguous_logical_ids() {
         let register = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(17),
-                QubitId::new(3),
-                QubitId::new(91),
-            ],
+            vec![QubitId::new(17), QubitId::new(3), QubitId::new(91)],
             max_qubits(),
         )
         .expect("unique logical IDs should be accepted");
@@ -1007,11 +940,7 @@ mod tests {
     fn register_rejects_duplicate_logical_ids() {
         let result = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(0),
-                QubitId::new(1),
-                QubitId::new(0),
-            ],
+            vec![QubitId::new(0), QubitId::new(1), QubitId::new(0)],
             max_qubits(),
         );
 
@@ -1022,11 +951,7 @@ mod tests {
     fn contains_uses_logical_identity_not_position() {
         let register = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(7),
-                QubitId::new(2),
-                QubitId::new(9),
-            ],
+            vec![QubitId::new(7), QubitId::new(2), QubitId::new(9)],
             max_qubits(),
         )
         .unwrap();
@@ -1041,179 +966,103 @@ mod tests {
     fn position_lookup_is_deterministic() {
         let register = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(7),
-                QubitId::new(2),
-                QubitId::new(9),
-            ],
+            vec![QubitId::new(7), QubitId::new(2), QubitId::new(9)],
             max_qubits(),
         )
         .unwrap();
 
-        assert_eq!(
-            register.position_of(QubitId::new(7)).unwrap(),
-            0
-        );
+        assert_eq!(register.position_of(QubitId::new(7)).unwrap(), 0);
 
-        assert_eq!(
-            register.position_of(QubitId::new(2)).unwrap(),
-            1
-        );
+        assert_eq!(register.position_of(QubitId::new(2)).unwrap(), 1);
 
-        assert_eq!(
-            register.position_of(QubitId::new(9)).unwrap(),
-            2
-        );
+        assert_eq!(register.position_of(QubitId::new(9)).unwrap(), 2);
     }
 
     #[test]
     fn get_rejects_out_of_bounds_positions() {
-        let register = QuantumRegister::try_contiguous(
-            memory_id(),
-            QubitCount::new(2),
-            max_qubits(),
-        )
-        .unwrap();
+        let register =
+            QuantumRegister::try_contiguous(memory_id(), QubitCount::new(2), max_qubits()).unwrap();
 
         assert!(register.get(2).is_err());
     }
 
     #[test]
     fn operand_validation_rejects_duplicates() {
-        let register = QuantumRegister::try_contiguous(
-            memory_id(),
-            QubitCount::new(4),
-            max_qubits(),
-        )
-        .unwrap();
+        let register =
+            QuantumRegister::try_contiguous(memory_id(), QubitCount::new(4), max_qubits()).unwrap();
 
-        let result = register.validate_operands(&[
-            QubitId::new(0),
-            QubitId::new(0),
-        ]);
+        let result = register.validate_operands(&[QubitId::new(0), QubitId::new(0)]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn operand_validation_rejects_non_members() {
-        let register = QuantumRegister::try_contiguous(
-            memory_id(),
-            QubitCount::new(4),
-            max_qubits(),
-        )
-        .unwrap();
+        let register =
+            QuantumRegister::try_contiguous(memory_id(), QubitCount::new(4), max_qubits()).unwrap();
 
-        let result = register.validate_operands(&[
-            QubitId::new(0),
-            QubitId::new(9),
-        ]);
+        let result = register.validate_operands(&[QubitId::new(0), QubitId::new(9)]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn operand_validation_accepts_unique_members() {
-        let register = QuantumRegister::try_contiguous(
-            memory_id(),
-            QubitCount::new(4),
-            max_qubits(),
-        )
-        .unwrap();
+        let register =
+            QuantumRegister::try_contiguous(memory_id(), QubitCount::new(4), max_qubits()).unwrap();
 
-        assert!(
-            register
-                .validate_operands(&[
-                    QubitId::new(0),
-                    QubitId::new(2),
-                ])
-                .is_ok()
-        );
+        assert!(register
+            .validate_operands(&[QubitId::new(0), QubitId::new(2),])
+            .is_ok());
     }
 
     #[test]
     fn non_empty_operand_validation_rejects_empty_input() {
         let register = QuantumRegister::empty(memory_id());
 
-        assert!(
-            register
-                .validate_non_empty_operands(&[])
-                .is_err()
-        );
+        assert!(register.validate_non_empty_operands(&[]).is_err());
     }
 
     #[test]
     fn full_membership_accepts_same_members_in_different_order() {
         let register = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(0),
-                QubitId::new(1),
-                QubitId::new(2),
-            ],
+            vec![QubitId::new(0), QubitId::new(1), QubitId::new(2)],
             max_qubits(),
         )
         .unwrap();
 
-        assert!(
-            register
-                .validate_full_membership(&[
-                    QubitId::new(2),
-                    QubitId::new(0),
-                    QubitId::new(1),
-                ])
-                .is_ok()
-        );
+        assert!(register
+            .validate_full_membership(&[QubitId::new(2), QubitId::new(0), QubitId::new(1),])
+            .is_ok());
     }
 
     #[test]
     fn full_membership_rejects_missing_member() {
         let register = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(0),
-                QubitId::new(1),
-                QubitId::new(2),
-            ],
+            vec![QubitId::new(0), QubitId::new(1), QubitId::new(2)],
             max_qubits(),
         )
         .unwrap();
 
-        assert!(
-            register
-                .validate_full_membership(&[
-                    QubitId::new(0),
-                    QubitId::new(1),
-                    QubitId::new(3),
-                ])
-                .is_err()
-        );
+        assert!(register
+            .validate_full_membership(&[QubitId::new(0), QubitId::new(1), QubitId::new(3),])
+            .is_err());
     }
 
     #[test]
     fn subset_by_positions_preserves_logical_identity() {
         let register = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(7),
-                QubitId::new(2),
-                QubitId::new(9),
-            ],
+            vec![QubitId::new(7), QubitId::new(2), QubitId::new(9)],
             max_qubits(),
         )
         .unwrap();
 
-        let subset = register
-            .subset_by_positions(&[2, 0])
-            .unwrap();
+        let subset = register.subset_by_positions(&[2, 0]).unwrap();
 
-        assert_eq!(
-            subset.as_slice(),
-            &[
-                QubitId::new(9),
-                QubitId::new(7),
-            ]
-        );
+        assert_eq!(subset.as_slice(), &[QubitId::new(9), QubitId::new(7),]);
     }
 
     #[test]
@@ -1231,55 +1080,32 @@ mod tests {
         .unwrap();
 
         let subset = register
-            .subset_by_qubits(&[
-                QubitId::new(3),
-                QubitId::new(1),
-            ])
+            .subset_by_qubits(&[QubitId::new(3), QubitId::new(1)])
             .unwrap();
 
-        assert_eq!(
-            subset.as_slice(),
-            &[
-                QubitId::new(3),
-                QubitId::new(1),
-            ]
-        );
+        assert_eq!(subset.as_slice(), &[QubitId::new(3), QubitId::new(1),]);
     }
 
     #[test]
     fn subset_rejects_non_members() {
-        let register = QuantumRegister::try_contiguous(
-            memory_id(),
-            QubitCount::new(2),
-            max_qubits(),
-        )
-        .unwrap();
+        let register =
+            QuantumRegister::try_contiguous(memory_id(), QubitCount::new(2), max_qubits()).unwrap();
 
-        assert!(
-            register
-                .subset_by_qubits(&[QubitId::new(99)])
-                .is_err()
-        );
+        assert!(register.subset_by_qubits(&[QubitId::new(99)]).is_err());
     }
 
     #[test]
     fn ordered_membership_differs_from_unordered_membership() {
         let first = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(0),
-                QubitId::new(1),
-            ],
+            vec![QubitId::new(0), QubitId::new(1)],
             max_qubits(),
         )
         .unwrap();
 
         let second = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(1),
-                QubitId::new(0),
-            ],
+            vec![QubitId::new(1), QubitId::new(0)],
             max_qubits(),
         )
         .unwrap();
@@ -1291,10 +1117,7 @@ mod tests {
     #[test]
     fn register_validation_detects_metadata_corruption() {
         let register = QuantumRegister {
-            metadata: QuantumRegisterMetadata::new(
-                memory_id(),
-                QubitCount::new(99),
-            ),
+            metadata: QuantumRegisterMetadata::new(memory_id(), QubitCount::new(99)),
             qubits: vec![QubitId::new(0)],
         };
 
@@ -1303,42 +1126,22 @@ mod tests {
 
     #[test]
     fn free_validation_helper_rejects_duplicates() {
-        assert!(
-            validate_unique_qubits(&[
-                QubitId::new(1),
-                QubitId::new(1),
-            ])
-            .is_err()
-        );
+        assert!(validate_unique_qubits(&[QubitId::new(1), QubitId::new(1),]).is_err());
     }
 
     #[test]
     fn free_membership_helper_works() {
-        let register = QuantumRegister::try_contiguous(
-            memory_id(),
-            QubitCount::new(3),
-            max_qubits(),
-        )
-        .unwrap();
+        let register =
+            QuantumRegister::try_contiguous(memory_id(), QubitCount::new(3), max_qubits()).unwrap();
 
         assert!(
-            validate_register_membership(
-                &register,
-                &[
-                    QubitId::new(0),
-                    QubitId::new(2),
-                ]
-            )
-            .is_ok()
+            validate_register_membership(&register, &[QubitId::new(0), QubitId::new(2),]).is_ok()
         );
     }
 
     #[test]
     fn cardinality_validation_does_not_allocate() {
-        let result = validate_register_count(
-            QubitCount::new(10),
-            QubitCount::new(5),
-        );
+        let result = validate_register_count(QubitCount::new(10), QubitCount::new(5));
 
         assert!(result.is_err());
     }
@@ -1347,25 +1150,16 @@ mod tests {
     fn iteration_is_deterministic() {
         let register = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(8),
-                QubitId::new(2),
-                QubitId::new(5),
-            ],
+            vec![QubitId::new(8), QubitId::new(2), QubitId::new(5)],
             max_qubits(),
         )
         .unwrap();
 
-        let collected: Vec<QubitId> =
-            register.iter().copied().collect();
+        let collected: Vec<QubitId> = register.iter().copied().collect();
 
         assert_eq!(
             collected,
-            vec![
-                QubitId::new(8),
-                QubitId::new(2),
-                QubitId::new(5),
-            ]
+            vec![QubitId::new(8), QubitId::new(2), QubitId::new(5),]
         );
     }
 
@@ -1373,11 +1167,7 @@ mod tests {
     fn register_has_no_physical_hardware_assumption() {
         let register = QuantumRegister::try_from_qubits(
             memory_id(),
-            vec![
-                QubitId::new(100),
-                QubitId::new(7),
-                QubitId::new(42),
-            ],
+            vec![QubitId::new(100), QubitId::new(7), QubitId::new(42)],
             max_qubits(),
         )
         .unwrap();
@@ -1386,11 +1176,7 @@ mod tests {
         // information this module owns.
         assert_eq!(
             register.logical_qubits(),
-            &[
-                QubitId::new(100),
-                QubitId::new(7),
-                QubitId::new(42),
-            ]
+            &[QubitId::new(100), QubitId::new(7), QubitId::new(42),]
         );
     }
 }

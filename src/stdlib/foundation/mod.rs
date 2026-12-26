@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -185,7 +184,6 @@
 //! - Existing consumers can migrate through stable compatibility paths.
 //! - Formatting, compilation, tests and Clippy pass.
 
-
 // =============================================================================
 // FOUNDATIONAL IMPLEMENTATION MODULES
 // =============================================================================
@@ -203,7 +201,6 @@
 /// tensor storage or distributed storage.
 pub mod collections;
 
-
 // -----------------------------------------------------------------------------
 // Comparison
 // -----------------------------------------------------------------------------
@@ -215,7 +212,6 @@ pub mod collections;
 ///
 /// Does not define Zamani source-language operator semantics.
 pub mod comparison;
-
 
 // -----------------------------------------------------------------------------
 // Conversion
@@ -230,7 +226,6 @@ pub mod comparison;
 /// semantic analysis.
 pub mod conversion;
 
-
 // -----------------------------------------------------------------------------
 // Iteration
 // -----------------------------------------------------------------------------
@@ -242,7 +237,6 @@ pub mod conversion;
 ///
 /// Does not own asynchronous execution or parallel scheduling.
 pub mod iteration;
-
 
 // -----------------------------------------------------------------------------
 // Mathematical operations
@@ -256,7 +250,6 @@ pub mod iteration;
 /// Advanced scientific algorithms remain separate.
 pub mod math;
 
-
 // -----------------------------------------------------------------------------
 // Memory abstractions
 // -----------------------------------------------------------------------------
@@ -268,7 +261,6 @@ pub mod math;
 /// Physical allocation, device memory and runtime resource
 /// management remain outside this module.
 pub mod memory;
-
 
 // -----------------------------------------------------------------------------
 // Numeric operations
@@ -282,7 +274,6 @@ pub mod memory;
 /// Does not define source-language numeric semantics.
 pub mod numeric;
 
-
 // -----------------------------------------------------------------------------
 // Primitive implementation metadata
 // -----------------------------------------------------------------------------
@@ -293,7 +284,6 @@ pub mod numeric;
 /// AST or semantic type representation.
 pub mod primitives;
 
-
 // -----------------------------------------------------------------------------
 // Strings
 // -----------------------------------------------------------------------------
@@ -303,7 +293,6 @@ pub mod primitives;
 /// Uses established Rust string facilities rather than creating
 /// a competing string storage implementation.
 pub mod strings;
-
 
 // =============================================================================
 // SHARED FOUNDATION API
@@ -316,37 +305,21 @@ pub mod strings;
 /// Shared structured standard-library error contract.
 ///
 /// The actual implementation is owned by `crate::stdlib::error`.
-pub use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
-
+pub use crate::stdlib::error::{Error, ErrorKind, Result};
 
 // -----------------------------------------------------------------------------
 // Canonical general-purpose collections
 // -----------------------------------------------------------------------------
 
 /// General-purpose collection types.
-pub use self::collections::{
-    CollectionError,
-    CollectionKind,
-    List,
-    Map,
-};
-
+pub use self::collections::{CollectionError, CollectionKind, List, Map};
 
 // -----------------------------------------------------------------------------
 // Primitive implementation contracts
 // -----------------------------------------------------------------------------
 
 /// Extensible primitive implementation metadata.
-pub use self::primitives::{
-    Primitive,
-    PrimitiveFloat,
-    PrimitiveInteger,
-};
-
+pub use self::primitives::{Primitive, PrimitiveFloat, PrimitiveInteger};
 
 // -----------------------------------------------------------------------------
 // Memory abstractions
@@ -370,7 +343,6 @@ pub use self::memory::MemoryView;
 /// Mutable borrowed memory view.
 pub use self::memory::MemoryViewMut;
 
-
 // -----------------------------------------------------------------------------
 // String abstractions
 // -----------------------------------------------------------------------------
@@ -387,7 +359,6 @@ pub use self::strings::Utf8ByteOffset;
 /// Owned Zamani string representation.
 pub use self::strings::ZamaniString;
 
-
 // -----------------------------------------------------------------------------
 // Iteration contracts
 // -----------------------------------------------------------------------------
@@ -397,7 +368,6 @@ pub use self::iteration::IterationError;
 
 /// Fallible iterator extension trait.
 pub use self::iteration::FallibleIteratorExt;
-
 
 // =============================================================================
 // ARCHITECTURAL INVARIANTS
@@ -421,19 +391,13 @@ pub use self::iteration::FallibleIteratorExt;
 /// These guarantees apply to the foundation API and its integration
 /// with the rest of the Zamani architecture.
 
-
 // =============================================================================
 // FOUNDATION API TESTS
 // =============================================================================
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        CollectionKind,
-        List,
-        Map,
-        Primitive,
-    };
+    use super::{CollectionKind, List, Map, Primitive};
 
     #[test]
     fn foundation_collection_exports_are_available() {

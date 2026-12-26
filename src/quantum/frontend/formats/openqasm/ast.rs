@@ -126,10 +126,7 @@ pub enum AstError {
 }
 
 impl fmt::Display for AstError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingRequiredField { field } => {
                 write!(f, "missing required AST field `{field}`")
@@ -155,12 +152,7 @@ impl fmt::Display for AstError {
             }
 
             Self::InvalidVersion { major, minor } => {
-                write!(
-                    f,
-                    "unsupported OpenQASM AST version {}.{}",
-                    major,
-                    minor
-                )
+                write!(f, "unsupported OpenQASM AST version {}.{}", major, minor)
             }
 
             Self::InvalidIdentifier => {
@@ -168,11 +160,7 @@ impl fmt::Display for AstError {
             }
 
             Self::NestingLimitExceeded { limit } => {
-                write!(
-                    f,
-                    "AST nesting depth exceeds configured limit {}",
-                    limit
-                )
+                write!(f, "AST nesting depth exceeds configured limit {}", limit)
             }
         }
     }
@@ -252,10 +240,7 @@ impl OpenQasmVersion {
     }
 
     #[must_use]
-    pub const fn from_major_minor(
-        major: u32,
-        minor: u32,
-    ) -> Option<Self> {
+    pub const fn from_major_minor(major: u32, minor: u32) -> Option<Self> {
         match (major, minor) {
             (3, 0) => Some(Self::V3_0),
             (3, 1) => Some(Self::V3_1),
@@ -265,10 +250,7 @@ impl OpenQasmVersion {
 }
 
 impl fmt::Display for OpenQasmVersion {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}.{}", self.major(), self.minor())
     }
 }
@@ -285,33 +267,16 @@ impl VersionDeclaration {
     ///
     /// Keeping this constructor accepts numeric major/minor components and
     /// centralizes version conversion inside the AST contract.
-    pub fn new(
-        span: SourceSpan,
-        major: u32,
-        minor: u32,
-    ) -> AstResult<Self> {
-        let version =
-            OpenQasmVersion::from_major_minor(major, minor)
-                .ok_or(AstError::InvalidVersion {
-                    major,
-                    minor,
-                })?;
+    pub fn new(span: SourceSpan, major: u32, minor: u32) -> AstResult<Self> {
+        let version = OpenQasmVersion::from_major_minor(major, minor)
+            .ok_or(AstError::InvalidVersion { major, minor })?;
 
-        Ok(Self {
-            span,
-            version,
-        })
+        Ok(Self { span, version })
     }
 
     #[must_use]
-    pub const fn from_version(
-        span: SourceSpan,
-        version: OpenQasmVersion,
-    ) -> Self {
-        Self {
-            span,
-            version,
-        }
+    pub const fn from_version(span: SourceSpan, version: OpenQasmVersion) -> Self {
+        Self { span, version }
     }
 
     #[must_use]
@@ -402,10 +367,7 @@ pub struct Identifier {
 
 impl Identifier {
     #[must_use]
-    pub fn new(
-        span: SourceSpan,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn new(span: SourceSpan, name: impl Into<String>) -> Self {
         Self {
             span,
             name: name.into(),
@@ -471,11 +433,7 @@ pub struct IntegerLiteral {
 
 impl IntegerLiteral {
     #[must_use]
-    pub fn new(
-        span: SourceSpan,
-        raw: impl Into<String>,
-        radix: IntegerRadix,
-    ) -> Self {
+    pub fn new(span: SourceSpan, raw: impl Into<String>, radix: IntegerRadix) -> Self {
         Self {
             span,
             raw: raw.into(),
@@ -489,16 +447,10 @@ impl IntegerLiteral {
             IntegerRadix::Binary => self.raw.strip_prefix("0b"),
             IntegerRadix::Octal => self.raw.strip_prefix("0o"),
             IntegerRadix::Decimal => Some(self.raw.as_str()),
-            IntegerRadix::Hexadecimal => {
-                self.raw.strip_prefix("0x")
-            }
+            IntegerRadix::Hexadecimal => self.raw.strip_prefix("0x"),
         }?;
 
-        u128::from_str_radix(
-            digits.replace('_', "").as_str(),
-            self.radix.radix(),
-        )
-        .ok()
+        u128::from_str_radix(digits.replace('_', "").as_str(), self.radix.radix()).ok()
     }
 }
 
@@ -662,10 +614,7 @@ impl AstNode for StretchLiteral {
 /// Literal expression.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Literal {
-    Bool {
-        span: SourceSpan,
-        value: bool,
-    },
+    Bool { span: SourceSpan, value: bool },
 
     Integer(IntegerLiteral),
     Float(FloatLiteral),
@@ -877,30 +826,18 @@ impl AstNode for IndexExpression {
 pub enum ScalarType {
     Bool,
     Bit,
-    Int {
-        width: u32,
-    },
-    UInt {
-        width: u32,
-    },
-    Float {
-        width: u32,
-    },
-    Angle {
-        width: Option<u32>,
-    },
-    Complex {
-        width: Option<u32>,
-    },
+    Int { width: u32 },
+    UInt { width: u32 },
+    Float { width: u32 },
+    Angle { width: Option<u32> },
+    Complex { width: Option<u32> },
     Duration,
     Stretch,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum QuantumType {
-    Qubit {
-        size: Option<Expression>,
-    },
+    Qubit { size: Option<Expression> },
 
     HardwareQubit,
 }
@@ -927,17 +864,11 @@ impl Spanned for TypeSpecifier {
                 SourceSpan::default()
             }
 
-            Self::Quantum(_) => {
-                SourceSpan::default()
-            }
+            Self::Quantum(_) => SourceSpan::default(),
 
-            Self::Array { .. } => {
-                SourceSpan::default()
-            }
+            Self::Array { .. } => SourceSpan::default(),
 
-            Self::Void => {
-                SourceSpan::default()
-            }
+            Self::Void => SourceSpan::default(),
         }
     }
 }
@@ -979,10 +910,7 @@ impl Spanned for Designator {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PhysicalQubit {
-    Identifier {
-        span: SourceSpan,
-        index: u64,
-    },
+    Identifier { span: SourceSpan, index: u64 },
 }
 
 impl Spanned for PhysicalQubit {
@@ -1918,29 +1846,19 @@ impl AstNode for Statement {
 
 /// Convenience constructor for a source-level boolean literal.
 #[must_use]
-pub fn boolean_literal(
-    span: SourceSpan,
-    value: bool,
-) -> Literal {
-    Literal::Bool {
-        span,
-        value,
-    }
+pub fn boolean_literal(span: SourceSpan, value: bool) -> Literal {
+    Literal::Bool { span, value }
 }
 
 /// Convenience constructor for an identifier expression.
 #[must_use]
-pub fn identifier_expression(
-    identifier: Identifier,
-) -> Expression {
+pub fn identifier_expression(identifier: Identifier) -> Expression {
     Expression::Identifier(identifier)
 }
 
 /// Convenience constructor for an integer expression.
 #[must_use]
-pub fn integer_expression(
-    literal: IntegerLiteral,
-) -> Expression {
+pub fn integer_expression(literal: IntegerLiteral) -> Expression {
     Expression::Literal {
         span: literal.span,
         value: Literal::Integer(literal),

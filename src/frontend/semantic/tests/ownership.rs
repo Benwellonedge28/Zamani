@@ -47,26 +47,9 @@
 use std::collections::BTreeMap;
 
 use crate::frontend::semantic::types::ownership::{
-    analyze_ownership,
-    AnalysisStatus,
-    BasicBlock,
-    BlockId,
-    BorrowKind,
-    ControlFlowGraph,
-    GraphError,
-    IndexProjection,
-    LoanId,
-    OwnershipConfig,
-    OwnershipDiagnosticCode,
-    OwnershipEvent,
-    OwnershipMode,
-    PlaceId,
-    PlacePath,
-    Projection,
-    ScopeId,
-    ScopeTree,
-    ScopeTreeError,
-    SourceSite,
+    analyze_ownership, AnalysisStatus, BasicBlock, BlockId, BorrowKind, ControlFlowGraph,
+    GraphError, IndexProjection, LoanId, OwnershipConfig, OwnershipDiagnosticCode, OwnershipEvent,
+    OwnershipMode, PlaceId, PlacePath, Projection, ScopeId, ScopeTree, ScopeTreeError, SourceSite,
 };
 
 // -----------------------------------------------------------------------------
@@ -180,10 +163,7 @@ fn scope_exit(scope: ScopeId) -> OwnershipEvent {
     }
 }
 
-fn single_block_graph(
-    events: Vec<OwnershipEvent>,
-    scopes: ScopeTree,
-) -> ControlFlowGraph {
+fn single_block_graph(events: Vec<OwnershipEvent>, scopes: ScopeTree) -> ControlFlowGraph {
     let entry = BlockId(0);
 
     let block = BasicBlock {
@@ -202,7 +182,9 @@ fn single_block_graph(
     }
 }
 
-fn analyze(events: Vec<OwnershipEvent>) -> crate::frontend::semantic::types::ownership::OwnershipReport {
+fn analyze(
+    events: Vec<OwnershipEvent>,
+) -> crate::frontend::semantic::types::ownership::OwnershipReport {
     analyze_ownership(
         &single_block_graph(events, root_scope()),
         &OwnershipConfig::default(),
@@ -219,9 +201,7 @@ fn contains_code(
         .any(|diagnostic| diagnostic.code == expected)
 }
 
-fn assert_no_diagnostics(
-    report: &crate::frontend::semantic::types::ownership::OwnershipReport,
-) {
+fn assert_no_diagnostics(report: &crate::frontend::semantic::types::ownership::OwnershipReport) {
     assert_eq!(
         report.status,
         AnalysisStatus::Complete,
@@ -254,12 +234,7 @@ fn initialized_place_can_be_read() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         read(place),
     ]);
 
@@ -293,12 +268,7 @@ fn moving_an_initialized_place_invalidates_the_original() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         move_place(place.clone()),
         read(place),
     ]);
@@ -314,12 +284,7 @@ fn writing_a_moved_place_reinitializes_it() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         move_place(place.clone()),
         write(place.clone()),
         read(place),
@@ -333,12 +298,7 @@ fn affine_value_may_remain_unconsumed() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place,
-            OwnershipMode::Affine,
-            ScopeId(0),
-            true,
-        ),
+        declare(place, OwnershipMode::Affine, ScopeId(0), true),
         scope_exit(ScopeId(0)),
     ]);
 
@@ -350,12 +310,7 @@ fn linear_value_must_be_consumed_before_scope_exit() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place,
-            OwnershipMode::Linear,
-            ScopeId(0),
-            true,
-        ),
+        declare(place, OwnershipMode::Linear, ScopeId(0), true),
         scope_exit(ScopeId(0)),
     ]);
 
@@ -370,12 +325,7 @@ fn moving_a_linear_value_satisfies_consumption_requirement() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Linear,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Linear, ScopeId(0), true),
         move_place(place),
         scope_exit(ScopeId(0)),
     ]);
@@ -388,12 +338,7 @@ fn dropping_a_linear_value_is_reported() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Linear,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Linear, ScopeId(0), true),
         drop_place(place),
     ]);
 
@@ -412,12 +357,7 @@ fn multiple_shared_borrows_of_the_same_place_are_allowed() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         borrow(1, place.clone(), BorrowKind::Shared, ScopeId(0)),
         borrow(2, place.clone(), BorrowKind::Shared, ScopeId(0)),
         use_borrow(1),
@@ -434,12 +374,7 @@ fn shared_borrow_allows_reading_the_owner() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         borrow(1, place.clone(), BorrowKind::Shared, ScopeId(0)),
         read(place),
         end_borrow(1),
@@ -453,12 +388,7 @@ fn mutable_borrow_conflicts_with_an_existing_shared_borrow() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         borrow(1, place.clone(), BorrowKind::Shared, ScopeId(0)),
         borrow(2, place, BorrowKind::Mutable, ScopeId(0)),
     ]);
@@ -474,12 +404,7 @@ fn mutable_borrow_conflicts_with_an_existing_mutable_borrow() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         borrow(1, place.clone(), BorrowKind::Mutable, ScopeId(0)),
         borrow(2, place, BorrowKind::Mutable, ScopeId(0)),
     ]);
@@ -495,12 +420,7 @@ fn reading_owner_during_mutable_borrow_is_rejected() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         borrow(1, place.clone(), BorrowKind::Mutable, ScopeId(0)),
         read(place),
     ]);
@@ -516,12 +436,7 @@ fn mutation_during_shared_borrow_is_rejected() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         borrow(1, place.clone(), BorrowKind::Shared, ScopeId(0)),
         OwnershipEvent::Mutate {
             place,
@@ -540,12 +455,7 @@ fn moving_a_borrowed_place_is_rejected() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         borrow(1, place.clone(), BorrowKind::Shared, ScopeId(0)),
         move_place(place),
     ]);
@@ -560,20 +470,14 @@ fn moving_a_borrowed_place_is_rejected() {
 fn using_an_unknown_loan_is_rejected() {
     let report = analyze(vec![use_borrow(404)]);
 
-    assert!(contains_code(
-        &report,
-        OwnershipDiagnosticCode::UnknownLoan
-    ));
+    assert!(contains_code(&report, OwnershipDiagnosticCode::UnknownLoan));
 }
 
 #[test]
 fn ending_an_unknown_loan_is_rejected() {
     let report = analyze(vec![end_borrow(404)]);
 
-    assert!(contains_code(
-        &report,
-        OwnershipDiagnosticCode::UnknownLoan
-    ));
+    assert!(contains_code(&report, OwnershipDiagnosticCode::UnknownLoan));
 }
 
 // -----------------------------------------------------------------------------
@@ -620,12 +524,7 @@ fn borrow_cannot_outlive_its_owner_scope() {
     let report = analyze_ownership(
         &single_block_graph(
             vec![
-                declare(
-                    place.clone(),
-                    OwnershipMode::Unrestricted,
-                    ScopeId(1),
-                    true,
-                ),
+                declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(1), true),
                 borrow(1, place, BorrowKind::Shared, ScopeId(0)),
             ],
             root_and_child_scopes(),
@@ -644,12 +543,7 @@ fn owner_scope_exit_with_an_active_borrow_is_reported() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         borrow(1, place, BorrowKind::Shared, ScopeId(0)),
         scope_exit(ScopeId(0)),
     ]);
@@ -862,10 +756,7 @@ fn read_after_move_at_control_flow_join_is_not_definitely_valid() {
 
     assert_eq!(report.status, AnalysisStatus::Complete);
     assert!(
-        contains_code(
-            &report,
-            OwnershipDiagnosticCode::PossiblyUnavailable
-        ),
+        contains_code(&report, OwnershipDiagnosticCode::PossiblyUnavailable),
         "a value moved along only one incoming path must not be treated as definitely available"
     );
 }
@@ -985,12 +876,7 @@ fn ownership_analysis_does_not_require_hardware_metadata() {
     let place = root_place(1);
 
     let report = analyze(vec![
-        declare(
-            place.clone(),
-            OwnershipMode::Unrestricted,
-            ScopeId(0),
-            true,
-        ),
+        declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         read(place),
     ]);
 

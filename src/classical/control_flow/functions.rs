@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -187,9 +186,7 @@ impl FunctionControlFlowPlan {
     ///
     /// The order is for stable inspection, not execution scheduling.
     #[must_use]
-    pub fn return_blocks(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &BlockId> + DoubleEndedIterator {
+    pub fn return_blocks(&self) -> impl ExactSizeIterator<Item = &BlockId> + DoubleEndedIterator {
         self.return_blocks.iter()
     }
 
@@ -272,8 +269,7 @@ mod tests {
 
     #[test]
     fn return_blocks_can_be_registered_and_removed() {
-        let mut plan =
-            FunctionControlFlowPlan::new(function_id(1), block_id(2));
+        let mut plan = FunctionControlFlowPlan::new(function_id(1), block_id(2));
 
         let first = block_id(3);
         let second = block_id(4);
@@ -294,18 +290,14 @@ mod tests {
     #[test]
     fn duplicate_return_block_registration_is_rejected() {
         let block = block_id(3);
-        let mut plan =
-            FunctionControlFlowPlan::new(function_id(1), block_id(2));
+        let mut plan = FunctionControlFlowPlan::new(function_id(1), block_id(2));
 
         plan.add_return_block(block)
             .expect("first registration should succeed");
 
         let result = plan.add_return_block(block);
 
-        assert!(matches!(
-            result,
-            Err(ClassicalError::InvalidInput { .. })
-        ));
+        assert!(matches!(result, Err(ClassicalError::InvalidInput { .. })));
         assert_eq!(plan.return_block_count(), 1);
     }
 
@@ -317,10 +309,7 @@ mod tests {
             [block_id(3), block_id(4), block_id(3)],
         );
 
-        assert!(matches!(
-            result,
-            Err(ClassicalError::InvalidInput { .. })
-        ));
+        assert!(matches!(result, Err(ClassicalError::InvalidInput { .. })));
     }
 
     #[test]
@@ -336,22 +325,15 @@ mod tests {
 
         let actual: Vec<BlockId> = plan.return_blocks().copied().collect();
 
-        assert_eq!(
-            actual,
-            vec![block_id(10), block_id(20), block_id(30)]
-        );
+        assert_eq!(actual, vec![block_id(10), block_id(20), block_id(30)]);
     }
 
     #[test]
     fn entry_block_may_also_be_a_return_block() {
         let entry = block_id(2);
 
-        let plan = FunctionControlFlowPlan::with_return_blocks(
-            function_id(1),
-            entry,
-            [entry],
-        )
-        .expect("a function may return directly from its entry block");
+        let plan = FunctionControlFlowPlan::with_return_blocks(function_id(1), entry, [entry])
+            .expect("a function may return directly from its entry block");
 
         assert_eq!(plan.entry(), entry);
         assert!(plan.contains_return_block(&entry));
@@ -360,9 +342,7 @@ mod tests {
     #[test]
     fn return_block_count_is_not_fixed_by_a_semantic_limit() {
         // This is a test input size, not a production limit.
-        let return_blocks = (1_u128..=2_048)
-            .map(block_id)
-            .collect::<Vec<_>>();
+        let return_blocks = (1_u128..=2_048).map(block_id).collect::<Vec<_>>();
 
         let plan = FunctionControlFlowPlan::with_return_blocks(
             function_id(1),
@@ -380,12 +360,8 @@ mod tests {
         let entry = block_id(u128::MAX - 1);
         let returned = block_id(u128::MAX - 2);
 
-        let plan = FunctionControlFlowPlan::with_return_blocks(
-            function,
-            entry,
-            [returned],
-        )
-        .expect("large representable identifiers should be accepted");
+        let plan = FunctionControlFlowPlan::with_return_blocks(function, entry, [returned])
+            .expect("large representable identifiers should be accepted");
 
         assert_eq!(plan.function(), function);
         assert_eq!(plan.entry(), entry);
@@ -406,8 +382,7 @@ mod tests {
         )
         .expect("distinct return blocks should be accepted");
 
-        let (actual_function, actual_entry, actual_returns) =
-            plan.into_parts();
+        let (actual_function, actual_entry, actual_returns) = plan.into_parts();
 
         assert_eq!(actual_function, function);
         assert_eq!(actual_entry, entry);
@@ -418,10 +393,8 @@ mod tests {
 
     #[test]
     fn different_functions_have_distinct_plan_identities() {
-        let first =
-            FunctionControlFlowPlan::new(function_id(1), block_id(10));
-        let second =
-            FunctionControlFlowPlan::new(function_id(2), block_id(10));
+        let first = FunctionControlFlowPlan::new(function_id(1), block_id(10));
+        let second = FunctionControlFlowPlan::new(function_id(2), block_id(10));
 
         assert_ne!(first.function(), second.function());
     }

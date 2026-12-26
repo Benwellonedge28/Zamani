@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -142,93 +141,42 @@ pub mod invariants;
 // =============================================================================
 
 pub use structural::{
-    validate_program_structure,
-    validate_structure,
-    validate_structure_with_config,
+    validate_program_structure, validate_structure, validate_structure_with_config,
 };
 
 pub use declarations::{
-    validate_declarations,
-    DeclarationDiagnostic,
-    DeclarationDiagnosticCode,
-    DeclarationForm,
-    DeclarationId,
-    DeclarationIndex,
-    DeclarationKind,
-    DeclarationPolicy,
-    DeclarationRecord,
-    DeclarationValidationResult,
-    NamespaceId,
-    SourceLocation as DeclarationSourceLocation,
+    validate_declarations, DeclarationDiagnostic, DeclarationDiagnosticCode, DeclarationForm,
+    DeclarationId, DeclarationIndex, DeclarationKind, DeclarationPolicy, DeclarationRecord,
+    DeclarationValidationResult, NamespaceId, SourceLocation as DeclarationSourceLocation,
 };
 
 pub use expressions::{
-    validate_expressions,
-    ExpressionDiagnostic,
-    ExpressionDiagnosticCode,
-    ExpressionId,
-    ExpressionNode,
-    ExpressionProvider,
-    ExpressionStatus,
-    ExpressionTypeChecker,
-    ExpressionValidationResult,
-    TypeCheckIssue,
-    TypeCheckOutcome,
-    TypeRef,
-    SourceLocation as ExpressionSourceLocation,
+    validate_expressions, ExpressionDiagnostic, ExpressionDiagnosticCode, ExpressionId,
+    ExpressionNode, ExpressionProvider, ExpressionStatus, ExpressionTypeChecker,
+    ExpressionValidationResult, SourceLocation as ExpressionSourceLocation, TypeCheckIssue,
+    TypeCheckOutcome, TypeRef,
 };
 
 pub use statements::{
-    validate_statements,
-    AstNodeInfo,
-    ChildRole,
-    NodeClass,
-    StatementCheckIssue,
-    StatementChild,
-    StatementContext,
-    StatementDiagnostic,
-    StatementDiagnosticCode,
-    StatementId,
-    StatementKind,
-    StatementNode,
-    StatementProvider,
-    StatementSemanticChecker,
-    StatementValidationResult,
-    SourceLocation as StatementSourceLocation,
+    validate_statements, AstNodeInfo, ChildRole, NodeClass,
+    SourceLocation as StatementSourceLocation, StatementCheckIssue, StatementChild,
+    StatementContext, StatementDiagnostic, StatementDiagnosticCode, StatementId, StatementKind,
+    StatementNode, StatementProvider, StatementSemanticChecker, StatementValidationResult,
 };
 
 pub use effects::{
-    validate_effect_declaration,
-    validate_effect_declaration_with,
-    validate_effects,
-    EffectValidationError,
-    EffectValidationReport,
-    EffectValidationRequest,
+    validate_effect_declaration, validate_effect_declaration_with, validate_effects,
+    EffectValidationError, EffectValidationReport, EffectValidationRequest,
 };
 
 pub use domain_rules::{
-    validate_domain_rules,
-    BoundaryPolicy,
-    DomainBoundary,
-    DomainRegistration,
-    DomainRuleCatalog,
-    DomainRuleIdentity,
-    DomainRuleIssue,
-    DomainRuleIssueKind,
-    DomainRuleProgram,
-    DomainRulesBudget,
-    DomainRulesCompletion,
-    DomainRulesReport,
-    DomainRulesResult,
-    DomainRulesInputError,
-    DomainUse,
+    validate_domain_rules, BoundaryPolicy, DomainBoundary, DomainRegistration, DomainRuleCatalog,
+    DomainRuleIdentity, DomainRuleIssue, DomainRuleIssueKind, DomainRuleProgram, DomainRulesBudget,
+    DomainRulesCompletion, DomainRulesInputError, DomainRulesReport, DomainRulesResult, DomainUse,
 };
 
 pub use invariants::{
-    validate_semantic_invariants,
-    InvariantReport,
-    InvariantViolation,
-    InvariantViolationCode,
+    validate_semantic_invariants, InvariantReport, InvariantViolation, InvariantViolationCode,
 };
 
 // =============================================================================
@@ -526,15 +474,19 @@ impl ValidationPassReport {
                 .then_with(|| left.severity.cmp(&right.severity))
         });
 
-        if self.issues.iter().any(|issue| {
-            issue.severity >= ValidationIssueSeverity::Error
-        }) {
+        if self
+            .issues
+            .iter()
+            .any(|issue| issue.severity >= ValidationIssueSeverity::Error)
+        {
             self.complete = false;
         }
 
-        if self.issues.iter().any(|issue| {
-            issue.severity == ValidationIssueSeverity::Fatal
-        }) {
+        if self
+            .issues
+            .iter()
+            .any(|issue| issue.severity == ValidationIssueSeverity::Fatal)
+        {
             self.blocks_dependents = true;
         }
     }
@@ -592,10 +544,16 @@ impl fmt::Display for ValidationRegistrationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateStage { stage } => {
-                write!(formatter, "a validation pass is already registered for {stage}")
+                write!(
+                    formatter,
+                    "a validation pass is already registered for {stage}"
+                )
             }
             Self::UnknownStage { stage } => {
-                write!(formatter, "validation stage {stage} is not in the canonical order")
+                write!(
+                    formatter,
+                    "validation stage {stage} is not in the canonical order"
+                )
             }
         }
     }
@@ -641,9 +599,7 @@ impl ValidationPolicy {
     /// partial semantic model. A reduced policy must not be presented as
     /// full-program production validation.
     #[must_use]
-    pub fn requiring(
-        stages: impl IntoIterator<Item = ValidationStage>,
-    ) -> Self {
+    pub fn requiring(stages: impl IntoIterator<Item = ValidationStage>) -> Self {
         Self {
             required_stages: stages.into_iter().collect(),
             continue_after_non_blocking_failure: true,
@@ -758,9 +714,9 @@ impl ValidationReport {
     /// Return whether the result has no error or fatal issues.
     #[must_use]
     pub fn has_errors(&self) -> bool {
-        self.issues.iter().any(|issue| {
-            issue.severity >= ValidationIssueSeverity::Error
-        })
+        self.issues
+            .iter()
+            .any(|issue| issue.severity >= ValidationIssueSeverity::Error)
     }
 
     /// Return whether the pipeline completed successfully under its policy.
@@ -772,10 +728,9 @@ impl ValidationReport {
     /// Return whether a stage completed.
     #[must_use]
     pub fn stage_completed(&self, stage: ValidationStage) -> bool {
-        self.stages.iter().any(|result| {
-            result.stage == stage
-                && result.state == ValidationStageState::Completed
-        })
+        self.stages
+            .iter()
+            .any(|result| result.stage == stage && result.state == ValidationStageState::Completed)
     }
 
     /// Return the number of stages that actually executed.
@@ -786,8 +741,7 @@ impl ValidationReport {
             .filter(|result| {
                 matches!(
                     result.state,
-                    ValidationStageState::Completed
-                        | ValidationStageState::Incomplete
+                    ValidationStageState::Completed | ValidationStageState::Incomplete
                 )
             })
             .count()
@@ -837,10 +791,7 @@ impl<C> ValidationOrchestrator<C> {
     ///
     /// Registration rejects duplicate stages. Silently replacing a pass
     /// would make semantic results dependent on construction order.
-    pub fn register<P>(
-        &mut self,
-        pass: P,
-    ) -> Result<(), ValidationRegistrationError>
+    pub fn register<P>(&mut self, pass: P) -> Result<(), ValidationRegistrationError>
     where
         P: ValidationPass<C> + 'static,
     {
@@ -905,9 +856,7 @@ impl<C> ValidationOrchestrator<C> {
                         stage,
                         ValidationIssueKind::MissingRequiredPass,
                         ValidationIssueSeverity::Fatal,
-                        format!(
-                            "Required validation pass `{stage}` is not registered."
-                        ),
+                        format!("Required validation pass `{stage}` is not registered."),
                     ));
                 }
 
@@ -989,9 +938,7 @@ impl<C> ValidationOrchestrator<C> {
                 report.complete = false;
             }
 
-            if !pass_complete
-                && !self.policy.continue_after_non_blocking_failure
-            {
+            if !pass_complete && !self.policy.continue_after_non_blocking_failure {
                 stop_after_error = true;
             }
         }
@@ -1059,9 +1006,7 @@ mod tests {
         }
     }
 
-    fn register_all(
-        orchestrator: &mut ValidationOrchestrator<TestContext>,
-    ) {
+    fn register_all(orchestrator: &mut ValidationOrchestrator<TestContext>) {
         for stage in ValidationStage::ORDERED {
             orchestrator
                 .register(TestPass::successful(stage))
@@ -1088,10 +1033,7 @@ mod tests {
         assert!(report.is_complete());
         assert!(!report.is_blocked());
         assert!(report.is_success());
-        assert_eq!(
-            context.executed,
-            ValidationStage::ORDERED.to_vec()
-        );
+        assert_eq!(context.executed, ValidationStage::ORDERED.to_vec());
     }
 
     #[test]
@@ -1125,8 +1067,7 @@ mod tests {
             .register(TestPass::successful(ValidationStage::Structural))
             .expect("first registration");
 
-        let result =
-            orchestrator.register(TestPass::successful(ValidationStage::Structural));
+        let result = orchestrator.register(TestPass::successful(ValidationStage::Structural));
 
         assert!(matches!(
             result,
@@ -1157,9 +1098,11 @@ mod tests {
         assert!(report.is_blocked());
         assert_eq!(context.executed, vec![ValidationStage::Structural]);
 
-        assert!(report.stages().iter().skip(1).all(|stage| {
-            stage.state == ValidationStageState::SkippedBlocked
-        }));
+        assert!(report
+            .stages()
+            .iter()
+            .skip(1)
+            .all(|stage| { stage.state == ValidationStageState::SkippedBlocked }));
     }
 
     #[test]
@@ -1185,9 +1128,9 @@ mod tests {
             }
         }
 
-        let mut orchestrator = ValidationOrchestrator::new(
-            ValidationPolicy::requiring([ValidationStage::Declarations]),
-        );
+        let mut orchestrator = ValidationOrchestrator::new(ValidationPolicy::requiring([
+            ValidationStage::Declarations,
+        ]));
 
         orchestrator
             .register(WarningPass(pass))
@@ -1195,10 +1138,7 @@ mod tests {
 
         let report = orchestrator.run(&mut TestContext::default());
 
-        assert_eq!(
-            report.issues()[0].stage,
-            ValidationStage::Declarations
-        );
+        assert_eq!(report.issues()[0].stage, ValidationStage::Declarations);
     }
 
     #[test]
@@ -1225,10 +1165,7 @@ mod tests {
 
         assert_eq!(
             policy.required_stages(),
-            &BTreeSet::from([
-                ValidationStage::Structural,
-                ValidationStage::Expressions,
-            ])
+            &BTreeSet::from([ValidationStage::Structural, ValidationStage::Expressions,])
         );
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -161,15 +160,9 @@ use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
 
-use super::definition::{
-    ModelDefinition,
-    ModelDefinitionError,
-};
+use super::definition::{ModelDefinition, ModelDefinitionError};
 
-use super::operations::{
-    ModelOperation,
-    ModelOperationError,
-};
+use super::operations::{ModelOperation, ModelOperationError};
 
 // =============================================================================
 // Validation issue location
@@ -188,9 +181,7 @@ pub enum ModelValidationLocation {
     Model,
 
     /// An operation at its original declaration index.
-    Operation {
-        index: usize,
-    },
+    Operation { index: usize },
 }
 
 // =============================================================================
@@ -208,9 +199,7 @@ pub enum ModelValidationLocation {
 #[non_exhaustive]
 pub enum ModelValidationIssue {
     /// The canonical model definition is structurally invalid.
-    InvalidDefinition {
-        error: ModelDefinitionError,
-    },
+    InvalidDefinition { error: ModelDefinitionError },
 
     /// An operation contract is structurally invalid.
     InvalidOperation {
@@ -230,19 +219,14 @@ impl ModelValidationIssue {
     #[must_use]
     pub fn location(&self) -> ModelValidationLocation {
         match self {
-            Self::InvalidDefinition { .. } => {
-                ModelValidationLocation::Model
-            }
+            Self::InvalidDefinition { .. } => ModelValidationLocation::Model,
 
             Self::InvalidOperation { index, .. } => {
-                ModelValidationLocation::Operation {
-                    index: *index,
-                }
+                ModelValidationLocation::Operation { index: *index }
             }
 
             Self::DuplicateOperationIdentity {
-                duplicate_index,
-                ..
+                duplicate_index, ..
             } => ModelValidationLocation::Operation {
                 index: *duplicate_index,
             },
@@ -258,10 +242,7 @@ impl fmt::Display for ModelValidationIssue {
             }
 
             Self::InvalidOperation { index, error } => {
-                write!(
-                    f,
-                    "invalid AI model operation at index {index}: {error}"
-                )
+                write!(f, "invalid AI model operation at index {index}: {error}")
             }
 
             Self::DuplicateOperationIdentity {
@@ -312,9 +293,7 @@ impl ModelValidationReport {
     /// Creates an empty validation report.
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            issues: Vec::new(),
-        }
+        Self { issues: Vec::new() }
     }
 
     /// Returns true when no structural issues were reported.
@@ -351,10 +330,7 @@ impl ModelValidationReport {
     ///
     /// This is private because report construction and ordering are
     /// controlled by the validator.
-    fn push(
-        &mut self,
-        issue: ModelValidationIssue,
-    ) {
+    fn push(&mut self, issue: ModelValidationIssue) {
         self.issues.push(issue);
     }
 }
@@ -386,9 +362,7 @@ impl fmt::Display for ModelValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AllocationFailed => {
-                f.write_str(
-                    "unable to reserve AI model validation report storage",
-                )
+                f.write_str("unable to reserve AI model validation report storage")
             }
         }
     }
@@ -486,11 +460,7 @@ impl ModelValidator {
         // -------------------------------------------------------------
 
         if let Err(error) = model.validate() {
-            report.push(
-                ModelValidationIssue::InvalidDefinition {
-                    error,
-                },
-            );
+            report.push(ModelValidationIssue::InvalidDefinition { error });
         }
 
         // -------------------------------------------------------------
@@ -501,34 +471,23 @@ impl ModelValidator {
         // index is retained for precise duplicate diagnostics.
         // -------------------------------------------------------------
 
-        let mut operation_identities: BTreeSet<&str> =
-            BTreeSet::new();
+        let mut operation_identities: BTreeSet<&str> = BTreeSet::new();
 
-        let mut first_indices = std::collections::BTreeMap::<
-            &str,
-            usize,
-        >::new();
+        let mut first_indices = std::collections::BTreeMap::<&str, usize>::new();
 
         for (index, operation) in operations.iter().enumerate() {
             if let Err(error) = operation.validate() {
-                report.push(
-                    ModelValidationIssue::InvalidOperation {
-                        index,
-                        error,
-                    },
-                );
+                report.push(ModelValidationIssue::InvalidOperation { index, error });
             }
 
             let identity = operation.id.as_str();
 
             if !operation_identities.insert(identity) {
                 if let Some(first_index) = first_indices.get(identity) {
-                    report.push(
-                        ModelValidationIssue::DuplicateOperationIdentity {
-                            first_index: *first_index,
-                            duplicate_index: index,
-                        },
-                    );
+                    report.push(ModelValidationIssue::DuplicateOperationIdentity {
+                        first_index: *first_index,
+                        duplicate_index: index,
+                    });
                 }
             } else {
                 first_indices.insert(identity, index);
@@ -567,8 +526,7 @@ pub fn validate_model_with_operations(
     model: &ModelDefinition,
     operations: &[ModelOperation],
 ) -> Result<ModelValidationReport, ModelValidationError> {
-    ModelValidator::new()
-        .validate_with_operations(model, operations)
+    ModelValidator::new().validate_with_operations(model, operations)
 }
 
 // =============================================================================
@@ -580,67 +538,47 @@ mod tests {
     use super::*;
 
     use crate::ai::model::definition::{
-        ModelDefinition,
-        ModelMember,
-        ModelMemberId,
-        ModelMemberPayload,
-        ModelMemberRole,
+        ModelDefinition, ModelMember, ModelMemberId, ModelMemberPayload, ModelMemberRole,
     };
 
     use crate::ai::model::operations::{
-        ModelOperation,
-        ModelOperationId,
-        ModelOperationSignature,
-        ModelOperationVersion,
+        ModelOperation, ModelOperationId, ModelOperationSignature, ModelOperationVersion,
     };
 
-    use crate::frontend::semantic::types::ty::{
-        QualifiedName,
-        SemanticName,
-        SemanticType,
-    };
+    use crate::frontend::semantic::types::ty::{QualifiedName, SemanticName, SemanticType};
 
     fn qualified_name(value: &str) -> QualifiedName {
         QualifiedName::single(value)
     }
 
     fn member_id(value: &str) -> ModelMemberId {
-        ModelMemberId::new(value)
-            .expect("test member identity must be valid")
+        ModelMemberId::new(value).expect("test member identity must be valid")
     }
 
     fn valid_model() -> ModelDefinition {
-        ModelDefinition::new(qualified_name("Encoder"))
-            .with_member(
-                ModelMember::new(
-                    member_id("input"),
-                    SemanticName::new("features"),
-                    ModelMemberRole::Input,
-                    ModelMemberPayload::Typed {
-                        ty: SemanticType::Unit,
-                        initializer: None,
-                    },
-                ),
-            )
+        ModelDefinition::new(qualified_name("Encoder")).with_member(ModelMember::new(
+            member_id("input"),
+            SemanticName::new("features"),
+            ModelMemberRole::Input,
+            ModelMemberPayload::Typed {
+                ty: SemanticType::Unit,
+                initializer: None,
+            },
+        ))
     }
 
     fn operation(id: &str) -> ModelOperation {
         ModelOperation::new(
-            ModelOperationId::new(id)
-                .expect("test operation identity must be valid"),
+            ModelOperationId::new(id).expect("test operation identity must be valid"),
             ModelOperationVersion::new(1, 0, 0),
             qualified_name("ai.test.operation"),
-            ModelOperationSignature::new(
-                Vec::new(),
-                Vec::new(),
-            ),
+            ModelOperationSignature::new(Vec::new(), Vec::new()),
         )
     }
 
     #[test]
     fn accepts_a_structurally_valid_model() {
-        let report = validate_model(&valid_model())
-            .expect("validation report should be created");
+        let report = validate_model(&valid_model()).expect("validation report should be created");
 
         assert!(report.is_valid());
         assert!(!report.has_errors());
@@ -650,31 +588,26 @@ mod tests {
     #[test]
     fn rejects_a_model_with_duplicate_member_identity() {
         let model = ModelDefinition::new(qualified_name("Encoder"))
-            .with_member(
-                ModelMember::new(
-                    member_id("duplicate"),
-                    SemanticName::new("first"),
-                    ModelMemberRole::Input,
-                    ModelMemberPayload::Typed {
-                        ty: SemanticType::Unit,
-                        initializer: None,
-                    },
-                ),
-            )
-            .with_member(
-                ModelMember::new(
-                    member_id("duplicate"),
-                    SemanticName::new("second"),
-                    ModelMemberRole::Output,
-                    ModelMemberPayload::Typed {
-                        ty: SemanticType::Unit,
-                        initializer: None,
-                    },
-                ),
-            );
+            .with_member(ModelMember::new(
+                member_id("duplicate"),
+                SemanticName::new("first"),
+                ModelMemberRole::Input,
+                ModelMemberPayload::Typed {
+                    ty: SemanticType::Unit,
+                    initializer: None,
+                },
+            ))
+            .with_member(ModelMember::new(
+                member_id("duplicate"),
+                SemanticName::new("second"),
+                ModelMemberRole::Output,
+                ModelMemberPayload::Typed {
+                    ty: SemanticType::Unit,
+                    initializer: None,
+                },
+            ));
 
-        let report = validate_model(&model)
-            .expect("validation report should be created");
+        let report = validate_model(&model).expect("validation report should be created");
 
         assert!(!report.is_valid());
         assert_eq!(report.issue_count(), 1);
@@ -690,16 +623,10 @@ mod tests {
     #[test]
     fn accepts_multiple_distinct_operations() {
         let model = valid_model();
-        let operations = [
-            operation("operation.first"),
-            operation("operation.second"),
-        ];
+        let operations = [operation("operation.first"), operation("operation.second")];
 
-        let report = validate_model_with_operations(
-            &model,
-            &operations,
-        )
-        .expect("validation report should be created");
+        let report = validate_model_with_operations(&model, &operations)
+            .expect("validation report should be created");
 
         assert!(report.is_valid());
     }
@@ -713,11 +640,8 @@ mod tests {
             operation("operation.shared"),
         ];
 
-        let report = validate_model_with_operations(
-            &model,
-            &operations,
-        )
-        .expect("validation report should be created");
+        let report = validate_model_with_operations(&model, &operations)
+            .expect("validation report should be created");
 
         assert!(!report.is_valid());
 
@@ -741,11 +665,8 @@ mod tests {
             operation("operation.third"),
         ];
 
-        let report = validate_model_with_operations(
-            &model,
-            &operations,
-        )
-        .expect("validation report should be created");
+        let report = validate_model_with_operations(&model, &operations)
+            .expect("validation report should be created");
 
         assert!(report.is_valid());
         assert_eq!(report.issue_count(), 0);
@@ -753,12 +674,9 @@ mod tests {
 
     #[test]
     fn accepts_an_empty_model_when_structurally_valid() {
-        let model = ModelDefinition::new(
-            qualified_name("EmptyModel"),
-        );
+        let model = ModelDefinition::new(qualified_name("EmptyModel"));
 
-        let report = validate_model(&model)
-            .expect("validation report should be created");
+        let report = validate_model(&model).expect("validation report should be created");
 
         assert!(report.is_valid());
     }
@@ -780,9 +698,7 @@ mod tests {
 
         assert_eq!(
             issue.location(),
-            ModelValidationLocation::Operation {
-                index: 4,
-            }
+            ModelValidationLocation::Operation { index: 4 }
         );
     }
 }

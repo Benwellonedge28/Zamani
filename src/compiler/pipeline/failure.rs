@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -85,31 +84,19 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::frontend::semantic::diagnostics::{
-    Diagnostic,
-    DiagnosticCategory,
-    DiagnosticPhase,
-    DiagnosticSeverity,
-    RecoveryClassification,
+    Diagnostic, DiagnosticCategory, DiagnosticPhase, DiagnosticSeverity, RecoveryClassification,
 };
 
-use crate::compiler::pipeline::stage::{
-    StageError,
-    StageErrorKind,
-    StageId,
-};
+use crate::compiler::pipeline::stage::{StageError, StageErrorKind, StageId};
 
 use crate::compiler::pipeline::execution::{
-    ExecutionError,
-    ExecutionErrorKind,
-    ExecutionReport as ExecutionExecutionReport,
+    ExecutionError, ExecutionErrorKind, ExecutionReport as ExecutionExecutionReport,
     StageExecutionStatus as ExecutionStageStatus,
 };
 
 use crate::compiler::pipeline::orchestration::{
-    PipelineOrchestrationError,
-    PipelineOrchestrationErrorKind,
-    ExecutionReport as OrchestrationExecutionReport,
-    StageExecutionStatus as OrchestrationStageStatus,
+    ExecutionReport as OrchestrationExecutionReport, PipelineOrchestrationError,
+    PipelineOrchestrationErrorKind, StageExecutionStatus as OrchestrationStageStatus,
 };
 
 use crate::compiler::pipeline::ordering::OrderingError;
@@ -410,14 +397,8 @@ pub struct FailureStageRecord {
 
 impl FailureStageRecord {
     #[must_use]
-    pub fn new(
-        stage_id: StageId,
-        status: FailureStageStatus,
-    ) -> Self {
-        Self {
-            stage_id,
-            status,
-        }
+    pub fn new(stage_id: StageId, status: FailureStageStatus) -> Self {
+        Self { stage_id, status }
     }
 
     #[must_use]
@@ -447,19 +428,11 @@ impl FailureStageRecord {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum FailureRelation {
-    CausedBy {
-        stage: StageId,
-    },
+    CausedBy { stage: StageId },
 
-    BlockedBy {
-        stage: StageId,
-        dependency: StageId,
-    },
+    BlockedBy { stage: StageId, dependency: StageId },
 
-    AffectedBy {
-        stage: StageId,
-        upstream: StageId,
-    },
+    AffectedBy { stage: StageId, upstream: StageId },
 }
 
 // ============================================================================
@@ -509,43 +482,30 @@ impl FailureReport {
 
     #[must_use]
     pub fn completed_count(&self) -> usize {
-        self.count_status(|status| {
-            matches!(status, FailureStageStatus::Completed)
-        })
+        self.count_status(|status| matches!(status, FailureStageStatus::Completed))
     }
 
     #[must_use]
     pub fn skipped_count(&self) -> usize {
-        self.count_status(|status| {
-            matches!(status, FailureStageStatus::Skipped { .. })
-        })
+        self.count_status(|status| matches!(status, FailureStageStatus::Skipped { .. }))
     }
 
     #[must_use]
     pub fn blocked_count(&self) -> usize {
-        self.count_status(|status| {
-            matches!(status, FailureStageStatus::Blocked { .. })
-        })
+        self.count_status(|status| matches!(status, FailureStageStatus::Blocked { .. }))
     }
 
     #[must_use]
     pub fn failed_count(&self) -> usize {
-        self.count_status(|status| {
-            matches!(status, FailureStageStatus::Failed { .. })
-        })
+        self.count_status(|status| matches!(status, FailureStageStatus::Failed { .. }))
     }
 
     #[must_use]
     pub fn not_started_count(&self) -> usize {
-        self.count_status(|status| {
-            matches!(status, FailureStageStatus::NotStarted)
-        })
+        self.count_status(|status| matches!(status, FailureStageStatus::NotStarted))
     }
 
-    fn count_status(
-        &self,
-        predicate: impl Fn(&FailureStageStatus) -> bool,
-    ) -> usize {
+    fn count_status(&self, predicate: impl Fn(&FailureStageStatus) -> bool) -> usize {
         self.records
             .values()
             .filter(|record| predicate(record.status()))
@@ -563,10 +523,7 @@ impl FailureReport {
     }
 
     #[must_use]
-    pub fn record(
-        &self,
-        stage_id: &StageId,
-    ) -> Option<&FailureStageRecord> {
+    pub fn record(&self, stage_id: &StageId) -> Option<&FailureStageRecord> {
         self.records.get(stage_id)
     }
 
@@ -574,11 +531,7 @@ impl FailureReport {
     ///
     /// Used when the executor returns an error before its partial
     /// report has been able to record the failed invocation.
-    fn record_failed(
-        &mut self,
-        stage: StageId,
-        message: impl Into<Arc<str>>,
-    ) {
+    fn record_failed(&mut self, stage: StageId, message: impl Into<Arc<str>>) {
         let record = FailureStageRecord::new(
             stage.clone(),
             FailureStageStatus::Failed {
@@ -588,18 +541,12 @@ impl FailureReport {
 
         self.records.insert(stage.clone(), record);
 
-        self.relations.push(
-            FailureRelation::CausedBy {
-                stage,
-            },
-        );
+        self.relations.push(FailureRelation::CausedBy { stage });
     }
 
     /// Capture an executor report.
     #[must_use]
-    pub fn from_execution(
-        report: &ExecutionExecutionReport,
-    ) -> Self {
+    pub fn from_execution(report: &ExecutionExecutionReport) -> Self {
         let mut result = Self {
             records: BTreeMap::new(),
             required_stages: report.required_stages().clone(),
@@ -608,37 +555,20 @@ impl FailureReport {
 
         for (stage_id, record) in report.records() {
             let status = match record.status() {
-                ExecutionStageStatus::Completed => {
-                    FailureStageStatus::Completed
-                }
+                ExecutionStageStatus::Completed => FailureStageStatus::Completed,
 
-                ExecutionStageStatus::Skipped => {
-                    FailureStageStatus::Skipped {
-                        reason: Arc::from(
-                            record.reason().unwrap_or(
-                                "stage was skipped",
-                            ),
-                        ),
-                    }
-                }
+                ExecutionStageStatus::Skipped => FailureStageStatus::Skipped {
+                    reason: Arc::from(record.reason().unwrap_or("stage was skipped")),
+                },
 
-                ExecutionStageStatus::Blocked => {
-                    FailureStageStatus::Blocked {
-                        reason: Arc::from(
-                            record.reason().unwrap_or(
-                                "a prerequisite did not complete",
-                            ),
-                        ),
-                    }
-                }
+                ExecutionStageStatus::Blocked => FailureStageStatus::Blocked {
+                    reason: Arc::from(record.reason().unwrap_or("a prerequisite did not complete")),
+                },
             };
 
             result.records.insert(
                 stage_id.clone(),
-                FailureStageRecord::new(
-                    stage_id.clone(),
-                    status,
-                ),
+                FailureStageRecord::new(stage_id.clone(), status),
             );
         }
 
@@ -649,9 +579,7 @@ impl FailureReport {
 
     /// Capture an orchestration report.
     #[must_use]
-    pub fn from_orchestration(
-        report: &OrchestrationExecutionReport,
-    ) -> Self {
+    pub fn from_orchestration(report: &OrchestrationExecutionReport) -> Self {
         let mut result = Self {
             records: BTreeMap::new(),
             required_stages: report.required_stages().clone(),
@@ -660,26 +588,17 @@ impl FailureReport {
 
         for (stage_id, record) in report.records() {
             let status = match record.status() {
-                OrchestrationStageStatus::Completed => {
-                    FailureStageStatus::Completed
-                }
+                OrchestrationStageStatus::Completed => FailureStageStatus::Completed,
 
-                OrchestrationStageStatus::Skipped { reason } => {
-                    FailureStageStatus::Skipped {
-                        reason: reason.clone(),
-                    }
-                }
+                OrchestrationStageStatus::Skipped { reason } => FailureStageStatus::Skipped {
+                    reason: reason.clone(),
+                },
 
-                OrchestrationStageStatus::Blocked {
-                    dependency,
-                    reason,
-                } => {
-                    result.relations.push(
-                        FailureRelation::BlockedBy {
-                            stage: stage_id.clone(),
-                            dependency: dependency.clone(),
-                        },
-                    );
+                OrchestrationStageStatus::Blocked { dependency, reason } => {
+                    result.relations.push(FailureRelation::BlockedBy {
+                        stage: stage_id.clone(),
+                        dependency: dependency.clone(),
+                    });
 
                     FailureStageStatus::Blocked {
                         reason: reason.clone(),
@@ -687,11 +606,9 @@ impl FailureReport {
                 }
 
                 OrchestrationStageStatus::Failed { message } => {
-                    result.relations.push(
-                        FailureRelation::CausedBy {
-                            stage: stage_id.clone(),
-                        },
-                    );
+                    result.relations.push(FailureRelation::CausedBy {
+                        stage: stage_id.clone(),
+                    });
 
                     FailureStageStatus::Failed {
                         message: message.clone(),
@@ -701,10 +618,7 @@ impl FailureReport {
 
             result.records.insert(
                 stage_id.clone(),
-                FailureStageRecord::new(
-                    stage_id.clone(),
-                    status,
-                ),
+                FailureStageRecord::new(stage_id.clone(), status),
             );
         }
 
@@ -720,10 +634,7 @@ impl FailureReport {
             if !self.records.contains_key(stage) {
                 self.records.insert(
                     stage.clone(),
-                    FailureStageRecord::new(
-                        stage.clone(),
-                        FailureStageStatus::NotStarted,
-                    ),
+                    FailureStageRecord::new(stage.clone(), FailureStageStatus::NotStarted),
                 );
             }
         }
@@ -750,37 +661,25 @@ impl FailureContext {
     }
 
     #[must_use]
-    pub fn with_compilation_id(
-        mut self,
-        value: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn with_compilation_id(mut self, value: impl Into<Arc<str>>) -> Self {
         self.compilation_id = Some(value.into());
         self
     }
 
     #[must_use]
-    pub fn with_operation(
-        mut self,
-        value: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn with_operation(mut self, value: impl Into<Arc<str>>) -> Self {
         self.operation = Some(value.into());
         self
     }
 
     #[must_use]
-    pub fn with_stage(
-        mut self,
-        stage: StageId,
-    ) -> Self {
+    pub fn with_stage(mut self, stage: StageId) -> Self {
         self.stage = Some(stage);
         self
     }
 
     #[must_use]
-    pub fn with_relation(
-        mut self,
-        relation: FailureRelation,
-    ) -> Self {
+    pub fn with_relation(mut self, relation: FailureRelation) -> Self {
         self.relations.push(relation);
         self
     }
@@ -865,10 +764,7 @@ pub struct PipelineFailure {
 impl PipelineFailure {
     /// Normalize a direct stage failure.
     #[must_use]
-    pub fn from_stage(
-        stage: StageId,
-        cause: StageError,
-    ) -> Self {
+    pub fn from_stage(stage: StageId, cause: StageError) -> Self {
         let code = code_from_stage(cause.kind());
         let category = category_from_stage(cause.kind());
         let severity = severity_from_stage(cause.kind());
@@ -881,10 +777,7 @@ impl PipelineFailure {
         };
 
         let mut report = FailureReport::new();
-        report.record_failed(
-            stage.clone(),
-            cause.message(),
-        );
+        report.record_failed(stage.clone(), cause.message());
 
         Self {
             code,
@@ -903,9 +796,7 @@ impl PipelineFailure {
 
     /// Normalize an executor failure.
     #[must_use]
-    pub fn from_execution(
-        error: &ExecutionError,
-    ) -> Self {
+    pub fn from_execution(error: &ExecutionError) -> Self {
         let stage = error.stage().cloned();
         let stage_cause = error.stage_cause();
 
@@ -926,24 +817,14 @@ impl PipelineFailure {
         };
 
         let retry_declaration = match stage_cause {
-            Some(cause) if cause.is_retryable() => {
-                RetryDeclaration::DeclaredByStage
-            }
+            Some(cause) if cause.is_retryable() => RetryDeclaration::DeclaredByStage,
             _ => RetryDeclaration::NotDeclared,
         };
 
-        let mut report = FailureReport::from_execution(
-            error.partial_report(),
-        );
+        let mut report = FailureReport::from_execution(error.partial_report());
 
-        if let (Some(stage), Some(cause)) = (
-            stage.as_ref(),
-            stage_cause,
-        ) {
-            report.record_failed(
-                stage.clone(),
-                cause.message(),
-            );
+        if let (Some(stage), Some(cause)) = (stage.as_ref(), stage_cause) {
+            report.record_failed(stage.clone(), cause.message());
         }
 
         let mut context = FailureContext::new();
@@ -969,40 +850,27 @@ impl PipelineFailure {
 
     /// Normalize an orchestration failure.
     #[must_use]
-    pub fn from_orchestration(
-        error: &PipelineOrchestrationError,
-    ) -> Self {
+    pub fn from_orchestration(error: &PipelineOrchestrationError) -> Self {
         let stage = error.stage().cloned();
         let stage_cause = error.stage_error();
 
         let classification = if let Some(ordering) = error.ordering_error() {
             classify_ordering(ordering)
         } else if let Some(cause) = stage_cause {
-            code_from_stage(cause.kind())
-                .pipe_classification(cause.kind())
+            code_from_stage(cause.kind()).pipe_classification(cause.kind())
         } else {
             classify_orchestration(error.kind())
         };
 
         let retry_declaration = match stage_cause {
-            Some(cause) if cause.is_retryable() => {
-                RetryDeclaration::DeclaredByStage
-            }
+            Some(cause) if cause.is_retryable() => RetryDeclaration::DeclaredByStage,
             _ => RetryDeclaration::NotDeclared,
         };
 
-        let mut report = FailureReport::from_orchestration(
-            error.partial_report(),
-        );
+        let mut report = FailureReport::from_orchestration(error.partial_report());
 
-        if let (Some(stage), Some(cause)) = (
-            stage.as_ref(),
-            stage_cause,
-        ) {
-            report.record_failed(
-                stage.clone(),
-                cause.message(),
-            );
+        if let (Some(stage), Some(cause)) = (stage.as_ref(), stage_cause) {
+            report.record_failed(stage.clone(), cause.message());
         }
 
         let mut context = FailureContext::new();
@@ -1028,9 +896,7 @@ impl PipelineFailure {
 
     /// Normalize a direct ordering failure.
     #[must_use]
-    pub fn from_ordering(
-        error: &OrderingError,
-    ) -> Self {
+    pub fn from_ordering(error: &OrderingError) -> Self {
         let classification = classify_ordering(error);
 
         Self {
@@ -1052,9 +918,7 @@ impl PipelineFailure {
     ///
     /// External systems retain ownership of their original error types.
     #[must_use]
-    pub fn external(
-        message: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn external(message: impl Into<Arc<str>>) -> Self {
         Self {
             code: FailureCode::ExternalFailure,
             category: FailureCategory::External,
@@ -1072,10 +936,7 @@ impl PipelineFailure {
 
     /// Attach additional contextual information.
     #[must_use]
-    pub fn with_context(
-        mut self,
-        context: FailureContext,
-    ) -> Self {
+    pub fn with_context(mut self, context: FailureContext) -> Self {
         if let Some(stage) = context.stage() {
             self.stage = Some(stage.clone());
         }
@@ -1138,9 +999,7 @@ impl PipelineFailure {
     /// Return the original typed stage error, when present.
     #[must_use]
     pub fn stage_cause(&self) -> Option<&StageError> {
-        self.cause
-            .as_ref()
-            .and_then(FailureCause::stage_error)
+        self.cause.as_ref().and_then(FailureCause::stage_error)
     }
 
     #[must_use]
@@ -1155,10 +1014,7 @@ impl PipelineFailure {
 
     #[must_use]
     pub const fn is_cancelled(&self) -> bool {
-        matches!(
-            self.disposition,
-            FailureDisposition::Cancelled
-        )
+        matches!(self.disposition, FailureDisposition::Cancelled)
     }
 
     /// Determine whether this failure prevents successful compilation.
@@ -1193,27 +1049,16 @@ impl PipelineFailure {
 
         let mut diagnostic = Diagnostic::new(
             self.code_str(),
-            DiagnosticPhase::Extension(
-                String::from("compiler.pipeline"),
-            ),
+            DiagnosticPhase::Extension(String::from("compiler.pipeline")),
             diagnostic_category(self.category),
             diagnostic_severity(self.severity),
             message,
             None,
         )
         .with_recovery(diagnostic_recovery(self.disposition))
-        .with_metadata(
-            "pipeline.failure.category",
-            self.category.as_str(),
-        )
-        .with_metadata(
-            "pipeline.failure.origin",
-            self.origin.as_str(),
-        )
-        .with_metadata(
-            "pipeline.failure.disposition",
-            self.disposition.as_str(),
-        )
+        .with_metadata("pipeline.failure.category", self.category.as_str())
+        .with_metadata("pipeline.failure.origin", self.origin.as_str())
+        .with_metadata("pipeline.failure.disposition", self.disposition.as_str())
         .with_metadata(
             "pipeline.failure.retry_declared",
             self.is_declared_retryable(),
@@ -1232,23 +1077,16 @@ impl PipelineFailure {
         );
 
         if let Some(operation) = self.context.operation() {
-            diagnostic = diagnostic.with_note(
-                format!("operation: {operation}"),
-            );
+            diagnostic = diagnostic.with_note(format!("operation: {operation}"));
         }
 
         if let Some(compilation_id) = self.context.compilation_id() {
-            diagnostic = diagnostic.with_metadata(
-                "pipeline.failure.compilation_id",
-                compilation_id,
-            );
+            diagnostic =
+                diagnostic.with_metadata("pipeline.failure.compilation_id", compilation_id);
         }
 
         if let Some(stage) = self.stage.as_ref() {
-            diagnostic = diagnostic.with_metadata(
-                "pipeline.failure.stage",
-                stage.as_str(),
-            );
+            diagnostic = diagnostic.with_metadata("pipeline.failure.stage", stage.as_str());
         }
 
         diagnostic
@@ -1257,12 +1095,7 @@ impl PipelineFailure {
 
 impl fmt::Display for PipelineFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "[{}] {} failure",
-            self.code,
-            self.category,
-        )?;
+        write!(f, "[{}] {} failure", self.code, self.category,)?;
 
         if let Some(stage) = self.stage.as_ref() {
             write!(f, " at stage `{stage}`")?;
@@ -1274,9 +1107,7 @@ impl fmt::Display for PipelineFailure {
 
 impl Error for PipelineFailure {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-        self.cause
-            .as_ref()
-            .map(FailureCause::as_error)
+        self.cause.as_ref().map(FailureCause::as_error)
     }
 }
 
@@ -1312,16 +1143,10 @@ fn code_from_stage(kind: StageErrorKind) -> FailureCode {
         StageErrorKind::Cancelled => FailureCode::StageCancelled,
         StageErrorKind::BudgetExceeded => FailureCode::StageBudgetExceeded,
         StageErrorKind::InvalidInput => FailureCode::StageInvalidInput,
-        StageErrorKind::UnsupportedOperation => {
-            FailureCode::StageUnsupportedOperation
-        }
-        StageErrorKind::IncompatibleConfiguration => {
-            FailureCode::StageIncompatibleConfiguration
-        }
+        StageErrorKind::UnsupportedOperation => FailureCode::StageUnsupportedOperation,
+        StageErrorKind::IncompatibleConfiguration => FailureCode::StageIncompatibleConfiguration,
         StageErrorKind::InvalidDecision => FailureCode::StageInvalidDecision,
-        StageErrorKind::MissingBudgetDimension => {
-            FailureCode::StageMissingBudgetDimension
-        }
+        StageErrorKind::MissingBudgetDimension => FailureCode::StageMissingBudgetDimension,
         StageErrorKind::ExecutionContext => FailureCode::StageExecutionContext,
         StageErrorKind::InternalInvariant => FailureCode::StageInternalInvariant,
     }
@@ -1331,15 +1156,13 @@ fn category_from_stage(kind: StageErrorKind) -> FailureCategory {
     match kind {
         StageErrorKind::Execution => FailureCategory::StageExecution,
         StageErrorKind::Cancelled => FailureCategory::Cancellation,
-        StageErrorKind::BudgetExceeded
-        | StageErrorKind::MissingBudgetDimension => FailureCategory::Resource,
-        StageErrorKind::InvalidInput
-        | StageErrorKind::IncompatibleConfiguration => {
+        StageErrorKind::BudgetExceeded | StageErrorKind::MissingBudgetDimension => {
+            FailureCategory::Resource
+        }
+        StageErrorKind::InvalidInput | StageErrorKind::IncompatibleConfiguration => {
             FailureCategory::Configuration
         }
-        StageErrorKind::UnsupportedOperation => {
-            FailureCategory::UnsupportedOperation
-        }
+        StageErrorKind::UnsupportedOperation => FailureCategory::UnsupportedOperation,
         StageErrorKind::InvalidDecision => FailureCategory::StageExecution,
         StageErrorKind::ExecutionContext => FailureCategory::Lifecycle,
         StageErrorKind::InternalInvariant => FailureCategory::Internal,
@@ -1348,8 +1171,9 @@ fn category_from_stage(kind: StageErrorKind) -> FailureCategory {
 
 fn severity_from_stage(kind: StageErrorKind) -> FailureSeverity {
     match kind {
-        StageErrorKind::InternalInvariant
-        | StageErrorKind::ExecutionContext => FailureSeverity::Critical,
+        StageErrorKind::InternalInvariant | StageErrorKind::ExecutionContext => {
+            FailureSeverity::Critical
+        }
         StageErrorKind::Cancelled => FailureSeverity::Warning,
         _ => FailureSeverity::Error,
     }
@@ -1358,8 +1182,7 @@ fn severity_from_stage(kind: StageErrorKind) -> FailureSeverity {
 fn disposition_from_stage(kind: StageErrorKind) -> FailureDisposition {
     match kind {
         StageErrorKind::Cancelled => FailureDisposition::Cancelled,
-        StageErrorKind::InternalInvariant
-        | StageErrorKind::ExecutionContext => {
+        StageErrorKind::InternalInvariant | StageErrorKind::ExecutionContext => {
             FailureDisposition::InternalFailure
         }
         _ => FailureDisposition::Terminal,
@@ -1439,9 +1262,7 @@ fn classify_execution(kind: ExecutionErrorKind) -> Classification {
     }
 }
 
-fn classify_orchestration(
-    kind: PipelineOrchestrationErrorKind,
-) -> Classification {
+fn classify_orchestration(kind: PipelineOrchestrationErrorKind) -> Classification {
     use PipelineOrchestrationErrorKind::*;
 
     match kind {
@@ -1529,9 +1350,7 @@ fn classify_ordering(error: &OrderingError) -> Classification {
 // CANONICAL DIAGNOSTIC CONVERSION
 // ============================================================================
 
-fn diagnostic_category(
-    category: FailureCategory,
-) -> DiagnosticCategory {
+fn diagnostic_category(category: FailureCategory) -> DiagnosticCategory {
     match category {
         FailureCategory::Configuration => DiagnosticCategory::Configuration,
         FailureCategory::Dependency => DiagnosticCategory::Contract,
@@ -1540,20 +1359,14 @@ fn diagnostic_category(
         FailureCategory::Cancellation => DiagnosticCategory::OperationalLimit,
         FailureCategory::Verification => DiagnosticCategory::Contract,
         FailureCategory::UnsupportedOperation => DiagnosticCategory::Capability,
-        FailureCategory::Lifecycle
-        | FailureCategory::Internal => DiagnosticCategory::Internal,
-        FailureCategory::StageExecution
-        | FailureCategory::External => {
-            DiagnosticCategory::Extension(
-                String::from("compiler.pipeline"),
-            )
+        FailureCategory::Lifecycle | FailureCategory::Internal => DiagnosticCategory::Internal,
+        FailureCategory::StageExecution | FailureCategory::External => {
+            DiagnosticCategory::Extension(String::from("compiler.pipeline"))
         }
     }
 }
 
-fn diagnostic_severity(
-    severity: FailureSeverity,
-) -> DiagnosticSeverity {
+fn diagnostic_severity(severity: FailureSeverity) -> DiagnosticSeverity {
     match severity {
         FailureSeverity::Information => DiagnosticSeverity::Information,
         FailureSeverity::Warning => DiagnosticSeverity::Warning,
@@ -1562,17 +1375,13 @@ fn diagnostic_severity(
     }
 }
 
-fn diagnostic_recovery(
-    disposition: FailureDisposition,
-) -> RecoveryClassification {
+fn diagnostic_recovery(disposition: FailureDisposition) -> RecoveryClassification {
     match disposition {
         FailureDisposition::NonTerminal => RecoveryClassification::Continue,
-        FailureDisposition::Incomplete
-        | FailureDisposition::Cancelled => {
+        FailureDisposition::Incomplete | FailureDisposition::Cancelled => {
             RecoveryClassification::Undetermined
         }
-        FailureDisposition::Terminal
-        | FailureDisposition::InternalFailure => {
+        FailureDisposition::Terminal | FailureDisposition::InternalFailure => {
             RecoveryClassification::Unrecoverable
         }
     }
@@ -1597,15 +1406,9 @@ mod tests {
 
     #[test]
     fn failure_codes_are_stable() {
-        assert_eq!(
-            FailureCode::StageExecution.as_str(),
-            "ZC-PIPE-001",
-        );
+        assert_eq!(FailureCode::StageExecution.as_str(), "ZC-PIPE-001",);
 
-        assert_eq!(
-            FailureCode::OrderingCycle.as_str(),
-            "ZC-PIPE-027",
-        );
+        assert_eq!(FailureCode::OrderingCycle.as_str(), "ZC-PIPE-027",);
 
         assert_eq!(
             FailureCode::StageMissingBudgetDimension.as_str(),
@@ -1615,25 +1418,13 @@ mod tests {
 
     #[test]
     fn stage_failure_preserves_original_error() {
-        let original = StageError::new(
-            StageErrorKind::InvalidInput,
-            "invalid IR input",
-        );
+        let original = StageError::new(StageErrorKind::InvalidInput, "invalid IR input");
 
-        let failure = PipelineFailure::from_stage(
-            stage_id("ir-verification"),
-            original.clone(),
-        );
+        let failure = PipelineFailure::from_stage(stage_id("ir-verification"), original.clone());
 
-        assert_eq!(
-            failure.stage_cause(),
-            Some(&original),
-        );
+        assert_eq!(failure.stage_cause(), Some(&original),);
 
-        assert_eq!(
-            failure.code(),
-            FailureCode::StageInvalidInput,
-        );
+        assert_eq!(failure.code(), FailureCode::StageInvalidInput,);
 
         assert!(failure.prevents_success());
         assert_eq!(failure.report().failed_count(), 1);
@@ -1649,35 +1440,20 @@ mod tests {
             ),
         );
 
-        assert_eq!(
-            failure.code(),
-            FailureCode::StageMissingBudgetDimension,
-        );
+        assert_eq!(failure.code(), FailureCode::StageMissingBudgetDimension,);
 
-        assert_eq!(
-            failure.category(),
-            FailureCategory::Resource,
-        );
+        assert_eq!(failure.category(), FailureCategory::Resource,);
     }
 
     #[test]
     fn retryability_is_not_retry_authorization() {
-        let cause = StageError::retryable(
-            StageErrorKind::Execution,
-            "temporary provider failure",
-        );
+        let cause = StageError::retryable(StageErrorKind::Execution, "temporary provider failure");
 
-        let failure = PipelineFailure::from_stage(
-            stage_id("backend"),
-            cause,
-        );
+        let failure = PipelineFailure::from_stage(stage_id("backend"), cause);
 
         assert!(failure.is_declared_retryable());
 
-        assert_eq!(
-            failure.disposition(),
-            FailureDisposition::Terminal,
-        );
+        assert_eq!(failure.disposition(), FailureDisposition::Terminal,);
 
         assert!(failure.prevents_success());
     }
@@ -1686,19 +1462,13 @@ mod tests {
     fn cancellation_has_distinct_disposition() {
         let failure = PipelineFailure::from_stage(
             stage_id("optimization"),
-            StageError::new(
-                StageErrorKind::Cancelled,
-                "compilation cancelled",
-            ),
+            StageError::new(StageErrorKind::Cancelled, "compilation cancelled"),
         );
 
         assert!(failure.is_cancelled());
         assert!(failure.prevents_success());
 
-        assert_eq!(
-            failure.category(),
-            FailureCategory::Cancellation,
-        );
+        assert_eq!(failure.category(), FailureCategory::Cancellation,);
     }
 
     #[test]
@@ -1744,19 +1514,11 @@ mod tests {
 
     #[test]
     fn external_failure_is_terminal() {
-        let failure = PipelineFailure::external(
-            "external compilation provider failed",
-        );
+        let failure = PipelineFailure::external("external compilation provider failed");
 
-        assert_eq!(
-            failure.origin(),
-            FailureOrigin::External,
-        );
+        assert_eq!(failure.origin(), FailureOrigin::External,);
 
-        assert_eq!(
-            failure.category(),
-            FailureCategory::External,
-        );
+        assert_eq!(failure.category(), FailureCategory::External,);
 
         assert!(failure.prevents_success());
     }
@@ -1778,20 +1540,17 @@ mod tests {
             FailureCode::StageUnsupportedOperation.as_str(),
         );
 
-        assert_eq!(
-            diagnostic.severity(),
-            DiagnosticSeverity::Error,
-        );
+        assert_eq!(diagnostic.severity(), DiagnosticSeverity::Error,);
 
         assert!(diagnostic.message().contains("semantic-validation"));
 
         assert_eq!(
-            diagnostic.metadata_value(
-                "pipeline.failure.category",
+            diagnostic.metadata_value("pipeline.failure.category",),
+            Some(
+                &crate::frontend::semantic::diagnostics::DiagnosticValue::Text(String::from(
+                    "unsupported_operation"
+                ),)
             ),
-            Some(&crate::frontend::semantic::diagnostics::DiagnosticValue::Text(
-                String::from("unsupported_operation"),
-            )),
         );
     }
 
@@ -1799,10 +1558,7 @@ mod tests {
     fn failure_display_contains_machine_code() {
         let failure = PipelineFailure::from_stage(
             stage_id("backend"),
-            StageError::new(
-                StageErrorKind::Execution,
-                "backend execution failed",
-            ),
+            StageError::new(StageErrorKind::Execution, "backend execution failed"),
         );
 
         let display = failure.to_string();
@@ -1815,20 +1571,11 @@ mod tests {
     fn internal_invariants_are_critical() {
         let failure = PipelineFailure::from_stage(
             stage_id("pipeline"),
-            StageError::new(
-                StageErrorKind::InternalInvariant,
-                "invariant violated",
-            ),
+            StageError::new(StageErrorKind::InternalInvariant, "invariant violated"),
         );
 
-        assert_eq!(
-            failure.severity(),
-            FailureSeverity::Critical,
-        );
+        assert_eq!(failure.severity(), FailureSeverity::Critical,);
 
-        assert_eq!(
-            failure.disposition(),
-            FailureDisposition::InternalFailure,
-        );
+        assert_eq!(failure.disposition(), FailureDisposition::InternalFailure,);
     }
 }

@@ -98,30 +98,17 @@ use std::sync::Arc;
 use crate::compiler::context::compilation_context::CompilationContext;
 
 use crate::compiler::context::compilation_state::{
-    CompilationLifecycle,
-    CompilationStateError,
-    CompilationStateTracker,
+    CompilationLifecycle, CompilationStateError, CompilationStateTracker,
 };
 
 use crate::compiler::pipeline::execution::{
-    ExecutionError,
-    ExecutionErrorKind,
-    ExecutionReport as PipelineExecutionReport,
-    PipelineExecutor,
-    StageExecutionStatus as PipelineStageExecutionStatus,
+    ExecutionError, ExecutionErrorKind, ExecutionReport as PipelineExecutionReport,
+    PipelineExecutor, StageExecutionStatus as PipelineStageExecutionStatus,
 };
 
-use crate::compiler::pipeline::ordering::{
-    OrderingError,
-    StageOrdering,
-};
+use crate::compiler::pipeline::ordering::{OrderingError, StageOrdering};
 
-use crate::compiler::pipeline::stage::{
-    Stage,
-    StageError,
-    StageId,
-    StageInput,
-};
+use crate::compiler::pipeline::stage::{Stage, StageError, StageId, StageInput};
 
 // ============================================================================
 // API VERSION
@@ -148,9 +135,7 @@ pub enum StageExecutionStatus {
     Completed,
 
     /// The stage deliberately declined execution.
-    Skipped {
-        reason: Arc<str>,
-    },
+    Skipped { reason: Arc<str> },
 
     /// The stage could not execute because a prerequisite did not complete.
     Blocked {
@@ -159,9 +144,7 @@ pub enum StageExecutionStatus {
     },
 
     /// The stage invocation failed.
-    Failed {
-        message: Arc<str>,
-    },
+    Failed { message: Arc<str> },
 }
 
 // ============================================================================
@@ -187,10 +170,7 @@ impl StageExecutionRecord {
 
     /// Creates a skipped-stage record.
     #[must_use]
-    pub fn skipped(
-        stage_id: StageId,
-        reason: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn skipped(stage_id: StageId, reason: impl Into<Arc<str>>) -> Self {
         Self {
             stage_id,
             status: StageExecutionStatus::Skipped {
@@ -201,11 +181,7 @@ impl StageExecutionRecord {
 
     /// Creates a blocked-stage record.
     #[must_use]
-    pub fn blocked(
-        stage_id: StageId,
-        dependency: StageId,
-        reason: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn blocked(stage_id: StageId, dependency: StageId, reason: impl Into<Arc<str>>) -> Self {
         Self {
             stage_id,
             status: StageExecutionStatus::Blocked {
@@ -217,10 +193,7 @@ impl StageExecutionRecord {
 
     /// Creates a failed-stage record.
     #[must_use]
-    pub fn failed(
-        stage_id: StageId,
-        message: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn failed(stage_id: StageId, message: impl Into<Arc<str>>) -> Self {
         Self {
             stage_id,
             status: StageExecutionStatus::Failed {
@@ -244,10 +217,7 @@ impl StageExecutionRecord {
     /// Returns whether the stage completed successfully.
     #[must_use]
     pub fn is_completed(&self) -> bool {
-        matches!(
-            self.status,
-            StageExecutionStatus::Completed
-        )
+        matches!(self.status, StageExecutionStatus::Completed)
     }
 }
 
@@ -281,29 +251,19 @@ impl ExecutionReport {
     ///
     /// In particular, the actual blocking prerequisite is retained.
     #[must_use]
-    pub fn from_execution(
-        report: &PipelineExecutionReport,
-    ) -> Self {
-        let mut result = Self::new(
-            report.required_stages().clone(),
-        );
+    pub fn from_execution(report: &PipelineExecutionReport) -> Self {
+        let mut result = Self::new(report.required_stages().clone());
 
         for (stage_id, record) in report.records() {
             let converted = match record.status() {
                 PipelineStageExecutionStatus::Completed => {
-                    StageExecutionRecord::completed(
-                        stage_id.clone(),
-                    )
+                    StageExecutionRecord::completed(stage_id.clone())
                 }
 
-                PipelineStageExecutionStatus::Skipped => {
-                    StageExecutionRecord::skipped(
-                        stage_id.clone(),
-                        record.reason().unwrap_or(
-                            "stage was skipped",
-                        ),
-                    )
-                }
+                PipelineStageExecutionStatus::Skipped => StageExecutionRecord::skipped(
+                    stage_id.clone(),
+                    record.reason().unwrap_or("stage was skipped"),
+                ),
 
                 PipelineStageExecutionStatus::Blocked => {
                     // execution.rs records the exact prerequisite.
@@ -317,9 +277,7 @@ impl ExecutionReport {
                         .unwrap_or_else(|| stage_id.clone());
 
                     let reason = match record.blocked_by() {
-                        Some(_) => record.reason().unwrap_or(
-                            "a prerequisite did not complete",
-                        ),
+                        Some(_) => record.reason().unwrap_or("a prerequisite did not complete"),
 
                         None => {
                             "executor reported a blocked stage \
@@ -327,18 +285,11 @@ impl ExecutionReport {
                         }
                     };
 
-                    StageExecutionRecord::blocked(
-                        stage_id.clone(),
-                        dependency,
-                        reason,
-                    )
+                    StageExecutionRecord::blocked(stage_id.clone(), dependency, reason)
                 }
             };
 
-            result.records.insert(
-                stage_id.clone(),
-                converted,
-            );
+            result.records.insert(stage_id.clone(), converted);
         }
 
         result
@@ -346,26 +297,18 @@ impl ExecutionReport {
 
     /// Adds or replaces a stage record.
     fn insert(&mut self, record: StageExecutionRecord) {
-        self.records.insert(
-            record.stage_id().clone(),
-            record,
-        );
+        self.records.insert(record.stage_id().clone(), record);
     }
 
     /// Returns all records in deterministic identifier order.
     #[must_use]
-    pub fn records(
-        &self,
-    ) -> &BTreeMap<StageId, StageExecutionRecord> {
+    pub fn records(&self) -> &BTreeMap<StageId, StageExecutionRecord> {
         &self.records
     }
 
     /// Returns one stage record.
     #[must_use]
-    pub fn record(
-        &self,
-        stage: &StageId,
-    ) -> Option<&StageExecutionRecord> {
+    pub fn record(&self, stage: &StageId) -> Option<&StageExecutionRecord> {
         self.records.get(stage)
     }
 
@@ -395,12 +338,7 @@ impl ExecutionReport {
     pub fn skipped_count(&self) -> usize {
         self.records
             .values()
-            .filter(|record| {
-                matches!(
-                    record.status(),
-                    StageExecutionStatus::Skipped { .. }
-                )
-            })
+            .filter(|record| matches!(record.status(), StageExecutionStatus::Skipped { .. }))
             .count()
     }
 
@@ -409,12 +347,7 @@ impl ExecutionReport {
     pub fn blocked_count(&self) -> usize {
         self.records
             .values()
-            .filter(|record| {
-                matches!(
-                    record.status(),
-                    StageExecutionStatus::Blocked { .. }
-                )
-            })
+            .filter(|record| matches!(record.status(), StageExecutionStatus::Blocked { .. }))
             .count()
     }
 
@@ -423,12 +356,7 @@ impl ExecutionReport {
     pub fn failed_count(&self) -> usize {
         self.records
             .values()
-            .filter(|record| {
-                matches!(
-                    record.status(),
-                    StageExecutionStatus::Failed { .. }
-                )
-            })
+            .filter(|record| matches!(record.status(), StageExecutionStatus::Failed { .. }))
             .count()
     }
 
@@ -447,9 +375,7 @@ impl ExecutionReport {
     /// Returns whether any recorded stage did not complete.
     #[must_use]
     pub fn has_incomplete_stages(&self) -> bool {
-        self.records
-            .values()
-            .any(|record| !record.is_completed())
+        self.records.values().any(|record| !record.is_completed())
     }
 
     /// Returns whether the mandatory-stage contract is satisfied.
@@ -498,10 +424,7 @@ pub enum PipelineOrchestrationErrorKind {
 }
 
 impl fmt::Display for PipelineOrchestrationErrorKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::InvalidStageGraph => "invalid stage graph",
             Self::MissingRequiredStage => "missing required stage",
@@ -555,10 +478,7 @@ impl PipelineOrchestrationError {
         }
     }
 
-    fn from_ordering(
-        error: OrderingError,
-        report: ExecutionReport,
-    ) -> Self {
+    fn from_ordering(error: OrderingError, report: ExecutionReport) -> Self {
         Self {
             kind: PipelineOrchestrationErrorKind::InvalidStageGraph,
             stage: None,
@@ -570,13 +490,9 @@ impl PipelineOrchestrationError {
         }
     }
 
-    fn from_execution(
-        error: &ExecutionError,
-    ) -> Self {
+    fn from_execution(error: &ExecutionError) -> Self {
         let kind = match error.kind() {
-            ExecutionErrorKind::Cancelled => {
-                PipelineOrchestrationErrorKind::Cancelled
-            }
+            ExecutionErrorKind::Cancelled => PipelineOrchestrationErrorKind::Cancelled,
 
             ExecutionErrorKind::RequiredStageSkipped => {
                 PipelineOrchestrationErrorKind::RequiredStageSkipped
@@ -591,13 +507,9 @@ impl PipelineOrchestrationError {
                 PipelineOrchestrationErrorKind::MissingRequiredStage
             }
 
-            ExecutionErrorKind::StageFailed => {
-                PipelineOrchestrationErrorKind::StageFailed
-            }
+            ExecutionErrorKind::StageFailed => PipelineOrchestrationErrorKind::StageFailed,
 
-            ExecutionErrorKind::StateTracking => {
-                PipelineOrchestrationErrorKind::LifecycleFailure
-            }
+            ExecutionErrorKind::StateTracking => PipelineOrchestrationErrorKind::LifecycleFailure,
 
             ExecutionErrorKind::InternalInvariant => {
                 PipelineOrchestrationErrorKind::InternalInvariant
@@ -610,25 +522,16 @@ impl PipelineOrchestrationError {
             }
         };
 
-        let mut report = ExecutionReport::from_execution(
-            error.partial_report(),
-        );
+        let mut report = ExecutionReport::from_execution(error.partial_report());
 
         if let Some(stage) = error.stage() {
             if let Some(cause) = error.stage_cause() {
-                report.insert(
-                    StageExecutionRecord::failed(
-                        stage.clone(),
-                        cause.to_string(),
-                    ),
-                );
+                report.insert(StageExecutionRecord::failed(
+                    stage.clone(),
+                    cause.to_string(),
+                ));
             } else if kind == PipelineOrchestrationErrorKind::InternalInvariant {
-                report.insert(
-                    StageExecutionRecord::failed(
-                        stage.clone(),
-                        error.message(),
-                    ),
-                );
+                report.insert(StageExecutionRecord::failed(stage.clone(), error.message()));
             }
         }
 
@@ -643,10 +546,7 @@ impl PipelineOrchestrationError {
         }
     }
 
-    fn from_lifecycle(
-        error: CompilationStateError,
-        report: ExecutionReport,
-    ) -> Self {
+    fn from_lifecycle(error: CompilationStateError, report: ExecutionReport) -> Self {
         let kind = match error {
             CompilationStateError::CancellationRequested => {
                 PipelineOrchestrationErrorKind::Cancelled
@@ -666,14 +566,10 @@ impl PipelineOrchestrationError {
         }
     }
 
-    fn with_lifecycle_error(
-        mut self,
-        error: CompilationStateError,
-    ) -> Self {
+    fn with_lifecycle_error(mut self, error: CompilationStateError) -> Self {
         self.message = Arc::from(format!(
             "{}; additionally, lifecycle finalization failed: {}",
-            self.message,
-            error,
+            self.message, error,
         ));
 
         self.lifecycle_error = Some(error);
@@ -724,24 +620,18 @@ impl PipelineOrchestrationError {
 }
 
 impl fmt::Display for PipelineOrchestrationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.stage.as_ref() {
             Some(stage) => write!(
                 formatter,
                 "pipeline orchestration failed ({}) at stage `{}`: {}",
-                self.kind,
-                stage,
-                self.message,
+                self.kind, stage, self.message,
             ),
 
             None => write!(
                 formatter,
                 "pipeline orchestration failed ({}): {}",
-                self.kind,
-                self.message,
+                self.kind, self.message,
             ),
         }
     }
@@ -804,47 +694,26 @@ impl PipelineOrchestrator {
         initial_input: StageInput,
         required_stages: &BTreeSet<StageId>,
     ) -> Result<ExecutionReport, PipelineOrchestrationError> {
-        let mut report = ExecutionReport::new(
-            required_stages.clone(),
-        );
+        let mut report = ExecutionReport::new(required_stages.clone());
 
         // Create the lifecycle before preflight so that graph-validation
         // failures and missing required stages follow the same terminal
         // failure path as execution failures.
-        let state = CompilationStateTracker::with_cancellation(
-            compilation.cancellation_token(),
-        );
+        let state = CompilationStateTracker::with_cancellation(compilation.cancellation_token());
 
         if let Err(error) = state.start() {
-            return Err(
-                PipelineOrchestrationError::from_lifecycle(
-                    error,
-                    report,
-                ),
-            );
+            return Err(PipelineOrchestrationError::from_lifecycle(error, report));
         }
 
         // Do not execute any stage until the entire dependency graph
         // and required-stage contract have been validated.
-        let ordering = match StageOrdering::build(
-            stages.iter().map(|stage| stage.descriptor()),
-        ) {
+        let ordering = match StageOrdering::build(stages.iter().map(|stage| stage.descriptor())) {
             Ok(ordering) => ordering,
 
             Err(error) => {
-                let orchestration_error =
-                    PipelineOrchestrationError::from_ordering(
-                        error,
-                        report,
-                    );
+                let orchestration_error = PipelineOrchestrationError::from_ordering(error, report);
 
-                return Err(
-                    self.finalize_failure(
-                        compilation,
-                        &state,
-                        orchestration_error,
-                    ),
-                );
+                return Err(self.finalize_failure(compilation, &state, orchestration_error));
             }
         };
 
@@ -854,39 +723,24 @@ impl PipelineOrchestrator {
                 let error = PipelineOrchestrationError::new(
                     PipelineOrchestrationErrorKind::MissingRequiredStage,
                     Some(required.clone()),
-                    format!(
-                        "required stage `{required}` is not registered"
-                    ),
+                    format!("required stage `{required}` is not registered"),
                     report,
                 );
 
-                return Err(
-                    self.finalize_failure(
-                        compilation,
-                        &state,
-                        error,
-                    ),
-                );
+                return Err(self.finalize_failure(compilation, &state, error));
             }
         }
 
         // Cancellation may have been requested during preflight.
         if let Err(error) = compilation.check_cancelled() {
-            let orchestration_error =
-                PipelineOrchestrationError::new(
-                    PipelineOrchestrationErrorKind::Cancelled,
-                    None,
-                    error.to_string(),
-                    report,
-                );
-
-            return Err(
-                self.finalize_failure(
-                    compilation,
-                    &state,
-                    orchestration_error,
-                ),
+            let orchestration_error = PipelineOrchestrationError::new(
+                PipelineOrchestrationErrorKind::Cancelled,
+                None,
+                error.to_string(),
+                report,
             );
+
+            return Err(self.finalize_failure(compilation, &state, orchestration_error));
         }
 
         let executor = PipelineExecutor::new();
@@ -900,9 +754,7 @@ impl PipelineOrchestrator {
             required_stages,
         ) {
             Ok(execution_report) => {
-                report = ExecutionReport::from_execution(
-                    &execution_report,
-                );
+                report = ExecutionReport::from_execution(&execution_report);
 
                 // Defence in depth: the executor enforces this contract,
                 // and orchestration verifies it before lifecycle success.
@@ -914,33 +766,20 @@ impl PipelineOrchestrator {
                         report,
                     );
 
-                    return Err(
-                        self.finalize_failure(
-                            compilation,
-                            &state,
-                            error,
-                        ),
-                    );
+                    return Err(self.finalize_failure(compilation, &state, error));
                 }
 
                 // Do not publish a successful lifecycle if cancellation
                 // arrived after the executor's final stage check.
                 if let Err(error) = compilation.check_cancelled() {
-                    let orchestration_error =
-                        PipelineOrchestrationError::new(
-                            PipelineOrchestrationErrorKind::Cancelled,
-                            None,
-                            error.to_string(),
-                            report,
-                        );
-
-                    return Err(
-                        self.finalize_failure(
-                            compilation,
-                            &state,
-                            orchestration_error,
-                        ),
+                    let orchestration_error = PipelineOrchestrationError::new(
+                        PipelineOrchestrationErrorKind::Cancelled,
+                        None,
+                        error.to_string(),
+                        report,
                     );
+
+                    return Err(self.finalize_failure(compilation, &state, orchestration_error));
                 }
 
                 match state.complete() {
@@ -948,35 +787,18 @@ impl PipelineOrchestrator {
 
                     Err(error) => {
                         let orchestration_error =
-                            PipelineOrchestrationError::from_lifecycle(
-                                error,
-                                report,
-                            );
+                            PipelineOrchestrationError::from_lifecycle(error, report);
 
-                        Err(
-                            self.finalize_failure(
-                                compilation,
-                                &state,
-                                orchestration_error,
-                            ),
-                        )
+                        Err(self.finalize_failure(compilation, &state, orchestration_error))
                     }
                 }
             }
 
             Err(execution_error) => {
                 let orchestration_error =
-                    PipelineOrchestrationError::from_execution(
-                        &execution_error,
-                    );
+                    PipelineOrchestrationError::from_execution(&execution_error);
 
-                Err(
-                    self.finalize_failure(
-                        compilation,
-                        &state,
-                        orchestration_error,
-                    ),
-                )
+                Err(self.finalize_failure(compilation, &state, orchestration_error))
             }
         }
     }
@@ -990,10 +812,9 @@ impl PipelineOrchestrator {
         state: &CompilationStateTracker,
         error: PipelineOrchestrationError,
     ) -> PipelineOrchestrationError {
-        let cancellation_requested =
-            error.kind() == PipelineOrchestrationErrorKind::Cancelled
-                || compilation.is_cancelled()
-                || state.is_cancelled();
+        let cancellation_requested = error.kind() == PipelineOrchestrationErrorKind::Cancelled
+            || compilation.is_cancelled()
+            || state.is_cancelled();
 
         let transition = if cancellation_requested {
             self.mark_cancelled(state)
@@ -1016,13 +837,9 @@ impl PipelineOrchestrator {
     ///
     /// This uses the context's existing cancellation authority.
     /// No independent cancellation token is created.
-    fn mark_cancelled(
-        &self,
-        state: &CompilationStateTracker,
-    ) -> Result<(), CompilationStateError> {
+    fn mark_cancelled(&self, state: &CompilationStateTracker) -> Result<(), CompilationStateError> {
         match state.lifecycle()? {
-            CompilationLifecycle::Created
-            | CompilationLifecycle::Running => {
+            CompilationLifecycle::Created | CompilationLifecycle::Running => {
                 state.request_cancel()?;
             }
 
@@ -1032,19 +849,14 @@ impl PipelineOrchestrator {
                 return Ok(());
             }
 
-            CompilationLifecycle::Completed
-            | CompilationLifecycle::Failed => {
-                return Err(
-                    CompilationStateError::TerminalState {
-                        state: state.lifecycle()?,
-                    },
-                );
+            CompilationLifecycle::Completed | CompilationLifecycle::Failed => {
+                return Err(CompilationStateError::TerminalState {
+                    state: state.lifecycle()?,
+                });
             }
         }
 
-        if state.lifecycle()?
-            == CompilationLifecycle::CancellationRequested
-        {
+        if state.lifecycle()? == CompilationLifecycle::CancellationRequested {
             state.mark_cancelled()?;
         }
 
@@ -1062,18 +874,11 @@ mod tests {
 
     use crate::compiler::configuration::budget::CompilationBudget;
 
-    use crate::compiler::context::compilation_context::{
-        CompilationContextBuilder,
-    };
+    use crate::compiler::context::compilation_context::CompilationContextBuilder;
 
     use crate::compiler::pipeline::stage::{
-        StageDecision,
-        StageDescriptor,
-        StageError,
-        StageErrorKind,
-        StageExecution,
-        StageExecutionContext,
-        StageOutput,
+        StageDecision, StageDescriptor, StageError, StageErrorKind, StageExecution,
+        StageExecutionContext, StageOutput,
     };
 
     use crate::compiler_types::CompilerConfig;
@@ -1086,11 +891,7 @@ mod tests {
     }
 
     impl TestStage {
-        fn new(
-            id: &str,
-            dependencies: Vec<StageId>,
-            output: &'static str,
-        ) -> Self {
+        fn new(id: &str, dependencies: Vec<StageId>, output: &'static str) -> Self {
             let descriptor = StageDescriptor::new(
                 StageId::new(id).expect("valid stage ID"),
                 id,
@@ -1131,18 +932,13 @@ mod tests {
             _input: &StageInput,
         ) -> Result<StageDecision, StageError> {
             if self.should_skip {
-                StageDecision::skip(
-                    "not applicable to this test",
-                )
+                StageDecision::skip("not applicable to this test")
             } else {
                 Ok(StageDecision::Run)
             }
         }
 
-        fn execute(
-            &self,
-            execution: &StageExecution<'_>,
-        ) -> Result<StageOutput, StageError> {
+        fn execute(&self, execution: &StageExecution<'_>) -> Result<StageOutput, StageError> {
             execution.context().check_cancelled()?;
 
             if self.should_fail {
@@ -1152,19 +948,15 @@ mod tests {
                 ));
             }
 
-            Ok(StageOutput::new(
-                self.output.to_owned(),
-            ))
+            Ok(StageOutput::new(self.output.to_owned()))
         }
     }
 
     fn context() -> CompilationContext {
-        CompilationContextBuilder::new(
-            CompilerConfig::default(),
-        )
-        .budget(CompilationBudget::unlimited())
-        .build()
-        .expect("valid compilation context")
+        CompilationContextBuilder::new(CompilerConfig::default())
+            .budget(CompilationBudget::unlimited())
+            .build()
+            .expect("valid compilation context")
     }
 
     fn id(value: &str) -> StageId {
@@ -1172,10 +964,7 @@ mod tests {
     }
 
     fn required(values: &[&str]) -> BTreeSet<StageId> {
-        values
-            .iter()
-            .map(|value| id(value))
-            .collect()
+        values.iter().map(|value| id(value)).collect()
     }
 
     fn stage(value: TestStage) -> Arc<dyn Stage> {
@@ -1184,10 +973,7 @@ mod tests {
 
     #[test]
     fn api_version_is_stable() {
-        assert_eq!(
-            PIPELINE_ORCHESTRATION_API_VERSION,
-            1,
-        );
+        assert_eq!(PIPELINE_ORCHESTRATION_API_VERSION, 1,);
     }
 
     #[test]
@@ -1199,9 +985,7 @@ mod tests {
             &BTreeSet::new(),
         );
 
-        let report = result.expect(
-            "empty optional pipeline should succeed",
-        );
+        let report = result.expect("empty optional pipeline should succeed");
 
         assert!(report.is_successful());
         assert_eq!(report.stage_count(), 0);
@@ -1216,9 +1000,7 @@ mod tests {
             &required(&["frontend"]),
         );
 
-        let error = result.expect_err(
-            "missing required stage must fail",
-        );
+        let error = result.expect_err("missing required stage must fail");
 
         assert_eq!(
             error.kind(),
@@ -1229,21 +1011,9 @@ mod tests {
     #[test]
     fn stages_execute_in_dependency_order() {
         let stages = vec![
-            stage(TestStage::new(
-                "backend",
-                vec![id("ir")],
-                "binary",
-            )),
-            stage(TestStage::new(
-                "ir",
-                vec![id("frontend")],
-                "ir",
-            )),
-            stage(TestStage::new(
-                "frontend",
-                vec![],
-                "ast",
-            )),
+            stage(TestStage::new("backend", vec![id("ir")], "binary")),
+            stage(TestStage::new("ir", vec![id("frontend")], "ir")),
+            stage(TestStage::new("frontend", vec![], "ast")),
         ];
 
         let report = PipelineOrchestrator::new()
@@ -1251,11 +1021,7 @@ mod tests {
                 &context(),
                 &stages,
                 StageInput::empty(),
-                &required(&[
-                    "frontend",
-                    "ir",
-                    "backend",
-                ]),
+                &required(&["frontend", "ir", "backend"]),
             )
             .expect("pipeline should succeed");
 
@@ -1266,19 +1032,8 @@ mod tests {
     #[test]
     fn stage_failure_preserves_partial_report_and_cause() {
         let stages = vec![
-            stage(TestStage::new(
-                "frontend",
-                vec![],
-                "ast",
-            )),
-            stage(
-                TestStage::new(
-                    "semantic",
-                    vec![id("frontend")],
-                    "typed",
-                )
-                .failing(),
-            ),
+            stage(TestStage::new("frontend", vec![], "ast")),
+            stage(TestStage::new("semantic", vec![id("frontend")], "typed").failing()),
         ];
 
         let error = PipelineOrchestrator::new()
@@ -1286,17 +1041,11 @@ mod tests {
                 &context(),
                 &stages,
                 StageInput::empty(),
-                &required(&[
-                    "frontend",
-                    "semantic",
-                ]),
+                &required(&["frontend", "semantic"]),
             )
             .expect_err("stage failure must propagate");
 
-        assert_eq!(
-            error.kind(),
-            PipelineOrchestrationErrorKind::StageFailed,
-        );
+        assert_eq!(error.kind(), PipelineOrchestrationErrorKind::StageFailed,);
 
         assert_eq!(error.stage(), Some(&id("semantic")));
         assert!(error.stage_error().is_some());
@@ -1306,16 +1055,7 @@ mod tests {
 
     #[test]
     fn required_stage_skip_is_not_success() {
-        let stages = vec![
-            stage(
-                TestStage::new(
-                    "frontend",
-                    vec![],
-                    "ast",
-                )
-                .skipping(),
-            ),
-        ];
+        let stages = vec![stage(TestStage::new("frontend", vec![], "ast").skipping())];
 
         let error = PipelineOrchestrator::new()
             .execute(
@@ -1338,19 +1078,8 @@ mod tests {
     #[test]
     fn blocked_stage_preserves_actual_prerequisite() {
         let stages = vec![
-            stage(
-                TestStage::new(
-                    "frontend",
-                    vec![],
-                    "ast",
-                )
-                .skipping(),
-            ),
-            stage(TestStage::new(
-                "semantic",
-                vec![id("frontend")],
-                "typed",
-            )),
+            stage(TestStage::new("frontend", vec![], "ast").skipping()),
+            stage(TestStage::new("semantic", vec![id("frontend")], "typed")),
         ];
 
         let error = PipelineOrchestrator::new()
@@ -1373,10 +1102,7 @@ mod tests {
             .expect("blocked stage record");
 
         match record.status() {
-            StageExecutionStatus::Blocked {
-                dependency,
-                ..
-            } => {
+            StageExecutionStatus::Blocked { dependency, .. } => {
                 assert_eq!(dependency, &id("frontend"));
             }
 
@@ -1389,16 +1115,8 @@ mod tests {
     #[test]
     fn duplicate_stage_identifiers_are_rejected() {
         let stages = vec![
-            stage(TestStage::new(
-                "frontend",
-                vec![],
-                "ast",
-            )),
-            stage(TestStage::new(
-                "frontend",
-                vec![],
-                "another ast",
-            )),
+            stage(TestStage::new("frontend", vec![], "ast")),
+            stage(TestStage::new("frontend", vec![], "another ast")),
         ];
 
         let error = PipelineOrchestrator::new()
@@ -1419,25 +1137,12 @@ mod tests {
     #[test]
     fn dependency_cycles_are_rejected() {
         let stages = vec![
-            stage(TestStage::new(
-                "a",
-                vec![id("b")],
-                "a",
-            )),
-            stage(TestStage::new(
-                "b",
-                vec![id("a")],
-                "b",
-            )),
+            stage(TestStage::new("a", vec![id("b")], "a")),
+            stage(TestStage::new("b", vec![id("a")], "b")),
         ];
 
         let error = PipelineOrchestrator::new()
-            .execute(
-                &context(),
-                &stages,
-                StageInput::empty(),
-                &required(&["a"]),
-            )
+            .execute(&context(), &stages, StageInput::empty(), &required(&["a"]))
             .expect_err("dependency cycle must fail");
 
         assert_eq!(
@@ -1464,9 +1169,7 @@ mod tests {
 
     #[test]
     fn report_keeps_required_stage_contract() {
-        let report = ExecutionReport::new(
-            required(&["backend"]),
-        );
+        let report = ExecutionReport::new(required(&["backend"]));
 
         assert!(!report.all_required_stages_completed());
         assert!(!report.is_successful());

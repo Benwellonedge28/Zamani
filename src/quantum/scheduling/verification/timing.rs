@@ -370,9 +370,7 @@ use crate::quantum::ir::core::identity::OperationId;
 use crate::quantum::ir::timing::{Duration, TimePoint};
 
 use crate::quantum::scheduling::timing::constraints::{
-    DurationConstraint,
-    TemporalConstraint,
-    TimingConstraintError,
+    DurationConstraint, TemporalConstraint, TimingConstraintError,
 };
 
 use crate::quantum::scheduling::timing::windows::TimeWindow;
@@ -589,10 +587,7 @@ impl TimingDiagnostic {
 
     /// Attaches a related operation.
     #[must_use]
-    pub fn with_related_operation(
-        mut self,
-        operation: OperationId,
-    ) -> Self {
+    pub fn with_related_operation(mut self, operation: OperationId) -> Self {
         self.related_operation = Some(operation);
         self
     }
@@ -815,10 +810,7 @@ impl fmt::Display for TimingVerificationError {
             }
 
             Self::InvalidInput { message } => {
-                write!(
-                    formatter,
-                    "invalid timing verification input: {message}"
-                )
+                write!(formatter, "invalid timing verification input: {message}")
             }
         }
     }
@@ -852,11 +844,7 @@ pub struct ScheduledInterval {
 impl ScheduledInterval {
     /// Creates a concrete scheduled interval.
     #[must_use]
-    pub const fn new(
-        operation: OperationId,
-        start: TimePoint,
-        duration: Duration,
-    ) -> Self {
+    pub const fn new(operation: OperationId, start: TimePoint, duration: Duration) -> Self {
         Self {
             operation,
             start,
@@ -937,17 +925,13 @@ impl AlignmentRequirement {
     ) -> Result<Self, TimingVerificationError> {
         if quantum.is_zero() {
             return Err(TimingVerificationError::InvalidInput {
-                message: String::from(
-                    "alignment quantum must be greater than zero",
-                ),
+                message: String::from("alignment quantum must be greater than zero"),
             });
         }
 
         if !align_start && !align_finish {
             return Err(TimingVerificationError::InvalidInput {
-                message: String::from(
-                    "alignment must constrain start, finish, or both",
-                ),
+                message: String::from("alignment must constrain start, finish, or both"),
             });
         }
 
@@ -1047,9 +1031,7 @@ pub struct OperationTimingSpec {
 impl OperationTimingSpec {
     /// Creates an unconstrained timing specification.
     #[must_use]
-    pub fn unconstrained(
-        interval: ScheduledInterval,
-    ) -> Self {
+    pub fn unconstrained(interval: ScheduledInterval) -> Self {
         Self {
             interval,
             constraint: None,
@@ -1093,70 +1075,49 @@ impl OperationTimingSpec {
 
     /// Sets a general temporal constraint.
     #[must_use]
-    pub fn with_constraint(
-        mut self,
-        constraint: TemporalConstraint,
-    ) -> Self {
+    pub fn with_constraint(mut self, constraint: TemporalConstraint) -> Self {
         self.constraint = Some(constraint);
         self
     }
 
     /// Sets a release time.
     #[must_use]
-    pub fn with_release(
-        mut self,
-        release: TimePoint,
-    ) -> Self {
+    pub fn with_release(mut self, release: TimePoint) -> Self {
         self.release = Some(release);
         self
     }
 
     /// Sets a deadline.
     #[must_use]
-    pub fn with_deadline(
-        mut self,
-        deadline: TimePoint,
-    ) -> Self {
+    pub fn with_deadline(mut self, deadline: TimePoint) -> Self {
         self.deadline = Some(deadline);
         self
     }
 
     /// Sets a start alignment requirement.
     #[must_use]
-    pub fn with_start_alignment(
-        mut self,
-        alignment: AlignmentRequirement,
-    ) -> Self {
+    pub fn with_start_alignment(mut self, alignment: AlignmentRequirement) -> Self {
         self.start_alignment = Some(alignment);
         self
     }
 
     /// Sets a finish alignment requirement.
     #[must_use]
-    pub fn with_finish_alignment(
-        mut self,
-        alignment: AlignmentRequirement,
-    ) -> Self {
+    pub fn with_finish_alignment(mut self, alignment: AlignmentRequirement) -> Self {
         self.finish_alignment = Some(alignment);
         self
     }
 
     /// Sets a minimum separation requirement.
     #[must_use]
-    pub fn with_minimum_separation(
-        mut self,
-        separation: TemporalSeparation,
-    ) -> Self {
+    pub fn with_minimum_separation(mut self, separation: TemporalSeparation) -> Self {
         self.minimum_separation = Some(separation);
         self
     }
 
     /// Sets a maximum separation requirement.
     #[must_use]
-    pub fn with_maximum_separation(
-        mut self,
-        separation: TemporalSeparation,
-    ) -> Self {
+    pub fn with_maximum_separation(mut self, separation: TemporalSeparation) -> Self {
         self.maximum_separation = Some(separation);
         self
     }
@@ -1251,18 +1212,14 @@ impl TemporalSeparation {
     ) -> Result<Self, TimingVerificationError> {
         if minimum.is_none() && maximum.is_none() {
             return Err(TimingVerificationError::InvalidInput {
-                message: String::from(
-                    "temporal separation requires a minimum or maximum bound",
-                ),
+                message: String::from("temporal separation requires a minimum or maximum bound"),
             });
         }
 
         if let (Some(minimum), Some(maximum)) = (minimum, maximum) {
             if minimum > maximum {
                 return Err(TimingVerificationError::InvalidInput {
-                    message: String::from(
-                        "temporal separation minimum exceeds maximum",
-                    ),
+                    message: String::from("temporal separation minimum exceeds maximum"),
                 });
             }
         }
@@ -1333,20 +1290,14 @@ impl DependencyTiming {
     ) -> Result<Self, TimingVerificationError> {
         if predecessor == successor {
             return Err(TimingVerificationError::InvalidInput {
-                message: String::from(
-                    "an operation cannot be its own temporal predecessor",
-                ),
+                message: String::from("an operation cannot be its own temporal predecessor"),
             });
         }
 
-        if let (Some(minimum), Some(maximum)) =
-            (minimum_separation, maximum_separation)
-        {
+        if let (Some(minimum), Some(maximum)) = (minimum_separation, maximum_separation) {
             if minimum > maximum {
                 return Err(TimingVerificationError::InvalidInput {
-                    message: String::from(
-                        "dependency minimum separation exceeds maximum",
-                    ),
+                    message: String::from("dependency minimum separation exceeds maximum"),
                 });
             }
         }
@@ -1481,10 +1432,7 @@ impl TimingVerifier {
     /// The returned report is always structured. Fatal violations are recorded
     /// in the report rather than immediately returned as a string error.
     #[must_use]
-    pub fn verify_operation(
-        &self,
-        operation: &OperationTimingSpec,
-    ) -> TimingVerificationReport {
+    pub fn verify_operation(&self, operation: &OperationTimingSpec) -> TimingVerificationReport {
         let mut report = TimingVerificationReport::new();
 
         report.record_operation();
@@ -1511,9 +1459,7 @@ impl TimingVerifier {
                 report.record(TimingDiagnostic::error(
                     TimingViolationKind::TimeOverflow,
                     Some(operation.operation()),
-                    String::from(
-                        "operation finish time overflowed the canonical time domain",
-                    ),
+                    String::from("operation finish time overflowed the canonical time domain"),
                 ));
                 valid = false;
                 start
@@ -1522,9 +1468,7 @@ impl TimingVerifier {
                 report.record(TimingDiagnostic::error(
                     TimingViolationKind::InvalidInterval,
                     Some(operation.operation()),
-                    String::from(
-                        "operation interval could not be represented",
-                    ),
+                    String::from("operation interval could not be represented"),
                 ));
                 valid = false;
                 start
@@ -1533,34 +1477,26 @@ impl TimingVerifier {
 
         if let Some(release) = operation.release() {
             if start < release {
-                report.record(
-                    TimingDiagnostic::error_with_interval(
-                        TimingViolationKind::ReleaseViolation,
-                        Some(operation.operation()),
-                        start,
-                        finish,
-                        format!(
-                            "operation starts at {start}, before release time {release}"
-                        ),
-                    ),
-                );
+                report.record(TimingDiagnostic::error_with_interval(
+                    TimingViolationKind::ReleaseViolation,
+                    Some(operation.operation()),
+                    start,
+                    finish,
+                    format!("operation starts at {start}, before release time {release}"),
+                ));
                 valid = false;
             }
         }
 
         if let Some(deadline) = operation.deadline() {
             if finish > deadline {
-                report.record(
-                    TimingDiagnostic::error_with_interval(
-                        TimingViolationKind::DeadlineViolation,
-                        Some(operation.operation()),
-                        start,
-                        finish,
-                        format!(
-                            "operation finishes at {finish}, after deadline {deadline}"
-                        ),
-                    ),
-                );
+                report.record(TimingDiagnostic::error_with_interval(
+                    TimingViolationKind::DeadlineViolation,
+                    Some(operation.operation()),
+                    start,
+                    finish,
+                    format!("operation finishes at {finish}, after deadline {deadline}"),
+                ));
                 valid = false;
             }
         }
@@ -1570,14 +1506,7 @@ impl TimingVerifier {
                 Ok(()) => {}
                 Err(error) => {
                     valid = false;
-                    report.record(
-                        self.constraint_diagnostic(
-                            operation,
-                            start,
-                            finish,
-                            error,
-                        ),
-                    );
+                    report.record(self.constraint_diagnostic(operation, start, finish, error));
                 }
             }
         }
@@ -1585,34 +1514,30 @@ impl TimingVerifier {
         if self.config.verify_alignment {
             if let Some(alignment) = operation.start_alignment() {
                 if !alignment.contains(start) {
-                    report.record(
-                        TimingDiagnostic::error_with_interval(
-                            TimingViolationKind::AlignmentViolation,
-                            Some(operation.operation()),
-                            start,
-                            finish,
-                            format!(
-                                "operation start {start} does not satisfy required start alignment"
-                            ),
+                    report.record(TimingDiagnostic::error_with_interval(
+                        TimingViolationKind::AlignmentViolation,
+                        Some(operation.operation()),
+                        start,
+                        finish,
+                        format!(
+                            "operation start {start} does not satisfy required start alignment"
                         ),
-                    );
+                    ));
                     valid = false;
                 }
             }
 
             if let Some(alignment) = operation.finish_alignment() {
                 if !alignment.contains(finish) {
-                    report.record(
-                        TimingDiagnostic::error_with_interval(
-                            TimingViolationKind::FinishAlignmentViolation,
-                            Some(operation.operation()),
-                            start,
-                            finish,
-                            format!(
-                                "operation finish {finish} does not satisfy required finish alignment"
-                            ),
+                    report.record(TimingDiagnostic::error_with_interval(
+                        TimingViolationKind::FinishAlignmentViolation,
+                        Some(operation.operation()),
+                        start,
+                        finish,
+                        format!(
+                            "operation finish {finish} does not satisfy required finish alignment"
                         ),
-                    );
+                    ));
                     valid = false;
                 }
             }
@@ -1635,9 +1560,7 @@ impl TimingVerifier {
     ) -> Result<TimingVerificationReport, TimingVerificationError> {
         if operations.is_empty() && !self.config.allow_empty {
             return Err(TimingVerificationError::InvalidInput {
-                message: String::from(
-                    "empty timing verification input is disabled",
-                ),
+                message: String::from("empty timing verification input is disabled"),
             });
         }
 
@@ -1678,9 +1601,7 @@ impl TimingVerifier {
             return Ok(report);
         }
 
-        let mut index = std::collections::HashMap::with_capacity(
-            operations.len(),
-        );
+        let mut index = std::collections::HashMap::with_capacity(operations.len());
 
         for operation in operations {
             index.insert(operation.operation(), operation);
@@ -1699,9 +1620,7 @@ impl TimingVerifier {
                                 dependency.predecessor()
                             ),
                         )
-                        .with_related_operation(
-                            dependency.predecessor(),
-                        ),
+                        .with_related_operation(dependency.predecessor()),
                     );
                     continue;
                 }
@@ -1719,9 +1638,7 @@ impl TimingVerifier {
                                 dependency.successor()
                             ),
                         )
-                        .with_related_operation(
-                            dependency.predecessor(),
-                        ),
+                        .with_related_operation(dependency.predecessor()),
                     );
                     continue;
                 }
@@ -1738,9 +1655,7 @@ impl TimingVerifier {
                                 "predecessor finish time overflowed the canonical time domain",
                             ),
                         )
-                        .with_related_operation(
-                            successor.operation(),
-                        ),
+                        .with_related_operation(successor.operation()),
                     );
                     continue;
                 }
@@ -1769,9 +1684,7 @@ impl TimingVerifier {
             let separation = predecessor_finish
                 .checked_duration_until(successor_start)
                 .ok_or_else(|| TimingVerificationError::InvalidInput {
-                    message: String::from(
-                        "successor start precedes predecessor finish",
-                    ),
+                    message: String::from("successor start precedes predecessor finish"),
                 })?;
 
             if let Some(minimum) = dependency.minimum_separation() {
@@ -1801,9 +1714,7 @@ impl TimingVerifier {
                                 "dependency separation {separation:?} exceeds maximum {maximum:?}"
                             ),
                         )
-                        .with_related_operation(
-                            predecessor.operation(),
-                        ),
+                        .with_related_operation(predecessor.operation()),
                     );
                 }
             }
@@ -1823,9 +1734,7 @@ impl TimingVerifier {
             return Ok(report);
         }
 
-        let mut index = std::collections::HashMap::with_capacity(
-            operations.len(),
-        );
+        let mut index = std::collections::HashMap::with_capacity(operations.len());
 
         for operation in operations {
             index.insert(operation.operation(), operation);
@@ -1876,11 +1785,9 @@ impl TimingVerifier {
     ) -> Result<TimingVerificationReport, TimingVerificationError> {
         let operation_report = self.verify_operations(operations)?;
 
-        let dependency_report =
-            self.verify_dependencies(operations, dependencies)?;
+        let dependency_report = self.verify_dependencies(operations, dependencies)?;
 
-        let separation_report =
-            self.verify_separations(operations)?;
+        let separation_report = self.verify_separations(operations)?;
 
         let mut report = TimingVerificationReport::new();
 
@@ -1909,10 +1816,7 @@ impl TimingVerifier {
         operation_start: TimePoint,
         separation: &TemporalSeparation,
         minimum: bool,
-        index: &std::collections::HashMap<
-            OperationId,
-            &OperationTimingSpec,
-        >,
+        index: &std::collections::HashMap<OperationId, &OperationTimingSpec>,
     ) {
         let reference = match index.get(&separation.reference()) {
             Some(value) => *value,
@@ -1926,9 +1830,7 @@ impl TimingVerifier {
                             separation.reference()
                         ),
                     )
-                    .with_related_operation(
-                        separation.reference(),
-                    ),
+                    .with_related_operation(separation.reference()),
                 );
                 return;
             }
@@ -1958,22 +1860,16 @@ impl TimingVerifier {
         };
 
         let separation_value = if operation_start >= reference_point {
-            match reference_point
-                .checked_duration_until(operation_start)
-            {
+            match reference_point.checked_duration_until(operation_start) {
                 Some(value) => value,
                 None => {
                     report.record(
                         TimingDiagnostic::error(
                             TimingViolationKind::TimeOverflow,
                             Some(operation.operation()),
-                            String::from(
-                                "temporal separation could not be represented",
-                            ),
+                            String::from("temporal separation could not be represented"),
                         )
-                        .with_related_operation(
-                            reference.operation(),
-                        ),
+                        .with_related_operation(reference.operation()),
                     );
                     return;
                 }
@@ -1994,9 +1890,7 @@ impl TimingVerifier {
                             reference.operation()
                         ),
                     )
-                    .with_related_operation(
-                        reference.operation(),
-                    ),
+                    .with_related_operation(reference.operation()),
                 );
             }
             return;
@@ -2029,9 +1923,7 @@ impl TimingVerifier {
                             "temporal separation {separation_value:?} exceeds maximum {required:?}"
                         ),
                     )
-                    .with_related_operation(
-                        reference.operation(),
-                    ),
+                    .with_related_operation(reference.operation()),
                 );
             }
         }
@@ -2049,13 +1941,9 @@ impl TimingVerifier {
                 TimingViolationKind::ConstraintViolation
             }
 
-            TimingConstraintError::TimeOverflow => {
-                TimingViolationKind::TimeOverflow
-            }
+            TimingConstraintError::TimeOverflow => TimingViolationKind::TimeOverflow,
 
-            TimingConstraintError::Unsatisfiable => {
-                TimingViolationKind::ConstraintViolation
-            }
+            TimingConstraintError::Unsatisfiable => TimingViolationKind::ConstraintViolation,
 
             TimingConstraintError::DurationViolation { .. } => {
                 TimingViolationKind::DurationViolation
@@ -2085,9 +1973,7 @@ impl TimingVerifier {
 // ============================================================================
 
 /// Verifies one operation with production defaults.
-pub fn verify_operation_timing(
-    operation: &OperationTimingSpec,
-) -> TimingVerificationReport {
+pub fn verify_operation_timing(operation: &OperationTimingSpec) -> TimingVerificationReport {
     TimingVerifier::production().verify_operation(operation)
 }
 
@@ -2113,16 +1999,13 @@ mod tests {
 
     #[test]
     fn zero_time_operation_is_valid_by_default() {
-        let operation = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::ZERO,
-                Duration::ZERO,
-            ),
-        );
+        let operation = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::ZERO,
+            Duration::ZERO,
+        ));
 
-        let report =
-            TimingVerifier::production().verify_operation(&operation);
+        let report = TimingVerifier::production().verify_operation(&operation);
 
         assert!(report.is_valid());
         assert_eq!(report.operations_checked(), 1);
@@ -2131,79 +2014,55 @@ mod tests {
 
     #[test]
     fn finish_is_checked_without_wraparound() {
-        let operation = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::new(u128::MAX),
-                Duration::new(1),
-            ),
-        );
+        let operation = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::new(u128::MAX),
+            Duration::new(1),
+        ));
 
-        let report =
-            TimingVerifier::production().verify_operation(&operation);
+        let report = TimingVerifier::production().verify_operation(&operation);
 
         assert!(!report.is_valid());
-        assert!(
-            report
-                .diagnostics()
-                .iter()
-                .any(|diagnostic| {
-                    diagnostic.kind
-                        == TimingViolationKind::TimeOverflow
-                })
-        );
+        assert!(report
+            .diagnostics()
+            .iter()
+            .any(|diagnostic| { diagnostic.kind == TimingViolationKind::TimeOverflow }));
     }
 
     #[test]
     fn release_time_is_enforced() {
-        let operation = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::new(4),
-                Duration::new(2),
-            ),
-        )
+        let operation = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::new(4),
+            Duration::new(2),
+        ))
         .with_release(TimePoint::new(5));
 
-        let report =
-            TimingVerifier::production().verify_operation(&operation);
+        let report = TimingVerifier::production().verify_operation(&operation);
 
         assert!(!report.is_valid());
-        assert!(
-            report
-                .diagnostics()
-                .iter()
-                .any(|diagnostic| {
-                    diagnostic.kind
-                        == TimingViolationKind::ReleaseViolation
-                })
-        );
+        assert!(report
+            .diagnostics()
+            .iter()
+            .any(|diagnostic| { diagnostic.kind == TimingViolationKind::ReleaseViolation }));
     }
 
     #[test]
     fn deadline_is_enforced() {
-        let operation = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::new(4),
-                Duration::new(4),
-            ),
-        )
+        let operation = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::new(4),
+            Duration::new(4),
+        ))
         .with_deadline(TimePoint::new(7));
 
-        let report =
-            TimingVerifier::production().verify_operation(&operation);
+        let report = TimingVerifier::production().verify_operation(&operation);
 
         assert!(!report.is_valid());
-        assert!(
-            report
-                .diagnostics()
-                .iter()
-                .any(|diagnostic| {
-                    diagnostic.kind
-                        == TimingViolationKind::DeadlineViolation
-                })
-        );
+        assert!(report
+            .diagnostics()
+            .iter()
+            .any(|diagnostic| { diagnostic.kind == TimingViolationKind::DeadlineViolation }));
     }
 
     #[test]
@@ -2214,17 +2073,14 @@ mod tests {
             DurationConstraint::exact(Duration::new(3)),
         );
 
-        let operation = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::new(5),
-                Duration::new(3),
-            ),
-        )
+        let operation = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::new(5),
+            Duration::new(3),
+        ))
         .with_constraint(constraint);
 
-        let report =
-            TimingVerifier::production().verify_operation(&operation);
+        let report = TimingVerifier::production().verify_operation(&operation);
 
         assert!(report.is_valid());
     }
@@ -2237,17 +2093,14 @@ mod tests {
             DurationConstraint::unbounded(),
         );
 
-        let operation = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::new(5),
-                Duration::new(1),
-            ),
-        )
+        let operation = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::new(5),
+            Duration::new(1),
+        ))
         .with_constraint(constraint);
 
-        let report =
-            TimingVerifier::production().verify_operation(&operation);
+        let report = TimingVerifier::production().verify_operation(&operation);
 
         assert!(!report.is_valid());
     }
@@ -2260,102 +2113,71 @@ mod tests {
             DurationConstraint::unbounded(),
         );
 
-        let operation = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::new(4),
-                Duration::new(2),
-            ),
-        )
+        let operation = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::new(4),
+            Duration::new(2),
+        ))
         .with_constraint(constraint);
 
-        let report =
-            TimingVerifier::production().verify_operation(&operation);
+        let report = TimingVerifier::production().verify_operation(&operation);
 
         assert!(!report.is_valid());
     }
 
     #[test]
     fn start_alignment_is_enforced() {
-        let alignment = AlignmentRequirement::new(
-            Duration::new(4),
-            TimePoint::ZERO,
-            true,
-            false,
-        )
-        .expect("valid alignment");
+        let alignment = AlignmentRequirement::new(Duration::new(4), TimePoint::ZERO, true, false)
+            .expect("valid alignment");
 
-        let operation = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::new(5),
-                Duration::new(1),
-            ),
-        )
+        let operation = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::new(5),
+            Duration::new(1),
+        ))
         .with_start_alignment(alignment);
 
-        let report =
-            TimingVerifier::production().verify_operation(&operation);
+        let report = TimingVerifier::production().verify_operation(&operation);
 
         assert!(!report.is_valid());
     }
 
     #[test]
     fn finish_alignment_is_enforced() {
-        let alignment = AlignmentRequirement::new(
-            Duration::new(4),
-            TimePoint::ZERO,
-            false,
-            true,
-        )
-        .expect("valid alignment");
+        let alignment = AlignmentRequirement::new(Duration::new(4), TimePoint::ZERO, false, true)
+            .expect("valid alignment");
 
-        let operation = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::new(4),
-                Duration::new(3),
-            ),
-        )
+        let operation = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::new(4),
+            Duration::new(3),
+        ))
         .with_finish_alignment(alignment);
 
-        let report =
-            TimingVerifier::production().verify_operation(&operation);
+        let report = TimingVerifier::production().verify_operation(&operation);
 
         assert!(!report.is_valid());
     }
 
     #[test]
     fn dependency_requires_predecessor_to_finish_first() {
-        let predecessor = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::ZERO,
-                Duration::new(10),
-            ),
-        );
-
-        let successor = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(2),
-                TimePoint::new(5),
-                Duration::new(1),
-            ),
-        );
-
-        let dependency = DependencyTiming::new(
+        let predecessor = OperationTimingSpec::unconstrained(ScheduledInterval::new(
             operation_id(1),
+            TimePoint::ZERO,
+            Duration::new(10),
+        ));
+
+        let successor = OperationTimingSpec::unconstrained(ScheduledInterval::new(
             operation_id(2),
-            None,
-            None,
-        )
-        .expect("valid dependency");
+            TimePoint::new(5),
+            Duration::new(1),
+        ));
+
+        let dependency = DependencyTiming::new(operation_id(1), operation_id(2), None, None)
+            .expect("valid dependency");
 
         let report = TimingVerifier::production()
-            .verify_dependencies(
-                &[predecessor, successor],
-                &[dependency],
-            )
+            .verify_dependencies(&[predecessor, successor], &[dependency])
             .expect("verification should execute");
 
         assert!(!report.is_valid());
@@ -2363,35 +2185,23 @@ mod tests {
 
     #[test]
     fn touching_dependency_intervals_are_valid() {
-        let predecessor = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::ZERO,
-                Duration::new(10),
-            ),
-        );
-
-        let successor = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(2),
-                TimePoint::new(10),
-                Duration::new(1),
-            ),
-        );
-
-        let dependency = DependencyTiming::new(
+        let predecessor = OperationTimingSpec::unconstrained(ScheduledInterval::new(
             operation_id(1),
+            TimePoint::ZERO,
+            Duration::new(10),
+        ));
+
+        let successor = OperationTimingSpec::unconstrained(ScheduledInterval::new(
             operation_id(2),
-            None,
-            None,
-        )
-        .expect("valid dependency");
+            TimePoint::new(10),
+            Duration::new(1),
+        ));
+
+        let dependency = DependencyTiming::new(operation_id(1), operation_id(2), None, None)
+            .expect("valid dependency");
 
         let report = TimingVerifier::production()
-            .verify_dependencies(
-                &[predecessor, successor],
-                &[dependency],
-            )
+            .verify_dependencies(&[predecessor, successor], &[dependency])
             .expect("verification should execute");
 
         assert!(report.is_valid());
@@ -2399,21 +2209,17 @@ mod tests {
 
     #[test]
     fn minimum_dependency_separation_is_enforced() {
-        let predecessor = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::ZERO,
-                Duration::new(10),
-            ),
-        );
+        let predecessor = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::ZERO,
+            Duration::new(10),
+        ));
 
-        let successor = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(2),
-                TimePoint::new(12),
-                Duration::new(1),
-            ),
-        );
+        let successor = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(2),
+            TimePoint::new(12),
+            Duration::new(1),
+        ));
 
         let dependency = DependencyTiming::new(
             operation_id(1),
@@ -2424,10 +2230,7 @@ mod tests {
         .expect("valid dependency");
 
         let report = TimingVerifier::production()
-            .verify_dependencies(
-                &[predecessor, successor],
-                &[dependency],
-            )
+            .verify_dependencies(&[predecessor, successor], &[dependency])
             .expect("verification should execute");
 
         assert!(!report.is_valid());
@@ -2435,21 +2238,17 @@ mod tests {
 
     #[test]
     fn maximum_dependency_separation_is_enforced() {
-        let predecessor = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::ZERO,
-                Duration::new(1),
-            ),
-        );
+        let predecessor = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(1),
+            TimePoint::ZERO,
+            Duration::new(1),
+        ));
 
-        let successor = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(2),
-                TimePoint::new(20),
-                Duration::new(1),
-            ),
-        );
+        let successor = OperationTimingSpec::unconstrained(ScheduledInterval::new(
+            operation_id(2),
+            TimePoint::new(20),
+            Duration::new(1),
+        ));
 
         let dependency = DependencyTiming::new(
             operation_id(1),
@@ -2460,10 +2259,7 @@ mod tests {
         .expect("valid dependency");
 
         let report = TimingVerifier::production()
-            .verify_dependencies(
-                &[predecessor, successor],
-                &[dependency],
-            )
+            .verify_dependencies(&[predecessor, successor], &[dependency])
             .expect("verification should execute");
 
         assert!(!report.is_valid());
@@ -2471,10 +2267,9 @@ mod tests {
 
     #[test]
     fn empty_schedule_is_valid_by_default() {
-        let report =
-            TimingVerifier::production()
-                .verify_operations(&[])
-                .expect("empty schedule is permitted");
+        let report = TimingVerifier::production()
+            .verify_operations(&[])
+            .expect("empty schedule is permitted");
 
         assert!(report.is_valid());
         assert_eq!(report.operations_checked(), 0);
@@ -2482,29 +2277,20 @@ mod tests {
 
     #[test]
     fn complete_verification_combines_checks() {
-        let first = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(1),
-                TimePoint::ZERO,
-                Duration::new(5),
-            ),
-        );
-
-        let second = OperationTimingSpec::unconstrained(
-            ScheduledInterval::new(
-                operation_id(2),
-                TimePoint::new(5),
-                Duration::new(5),
-            ),
-        );
-
-        let dependency = DependencyTiming::new(
+        let first = OperationTimingSpec::unconstrained(ScheduledInterval::new(
             operation_id(1),
+            TimePoint::ZERO,
+            Duration::new(5),
+        ));
+
+        let second = OperationTimingSpec::unconstrained(ScheduledInterval::new(
             operation_id(2),
-            None,
-            None,
-        )
-        .expect("valid dependency");
+            TimePoint::new(5),
+            Duration::new(5),
+        ));
+
+        let dependency = DependencyTiming::new(operation_id(1), operation_id(2), None, None)
+            .expect("valid dependency");
 
         let report = TimingVerifier::production()
             .verify(&[first, second], &[dependency])

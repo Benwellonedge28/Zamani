@@ -398,10 +398,7 @@ impl ResilienceFault {
     /// value as a timestamp, memory address, backend identifier, or execution
     /// counter.
     #[must_use]
-    pub const fn with_provenance(
-        canonical: ZqnFault,
-        provenance: ProvenanceId,
-    ) -> Self {
+    pub const fn with_provenance(canonical: ZqnFault, provenance: ProvenanceId) -> Self {
         Self {
             canonical,
             provenance: Some(provenance),
@@ -533,10 +530,7 @@ mod tests {
 
     use crate::quantum::ir::qubit::QubitId;
     use crate::quantum::zqn::fault::fault::{
-        FaultClassification,
-        FaultEffect,
-        FaultLocation,
-        FaultTiming,
+        FaultClassification, FaultEffect, FaultLocation, FaultTiming,
     };
 
     fn test_fault(id: u64) -> ZqnFault {
@@ -591,8 +585,7 @@ mod tests {
         let canonical = test_fault(4);
         let provenance = ProvenanceId::new(42);
 
-        let resilience =
-            ResilienceFault::with_provenance(canonical, provenance);
+        let resilience = ResilienceFault::with_provenance(canonical, provenance);
 
         assert_eq!(resilience.provenance(), Some(provenance));
         assert!(resilience.has_provenance());
@@ -631,10 +624,8 @@ mod tests {
         let canonical_a = test_fault(8);
         let canonical_b = test_fault(8);
 
-        let a =
-            ResilienceFault::with_provenance(canonical_a, ProvenanceId::new(1));
-        let b =
-            ResilienceFault::with_provenance(canonical_b, ProvenanceId::new(2));
+        let a = ResilienceFault::with_provenance(canonical_a, ProvenanceId::new(1));
+        let b = ResilienceFault::with_provenance(canonical_b, ProvenanceId::new(2));
 
         assert_eq!(a.fault_id(), b.fault_id());
         assert_ne!(a.provenance(), b.provenance());

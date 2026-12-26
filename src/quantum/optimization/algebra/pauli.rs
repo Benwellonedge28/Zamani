@@ -205,31 +205,19 @@ const WORD_BITS: usize = 64;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PauliError {
     /// The requested number of qubits cannot be represented safely.
-    QubitCountOverflow {
-        qubits: usize,
-    },
+    QubitCountOverflow { qubits: usize },
 
     /// A requested qubit is outside the Pauli string.
-    QubitOutOfRange {
-        qubit: usize,
-        qubits: usize,
-    },
+    QubitOutOfRange { qubit: usize, qubits: usize },
 
     /// Two Pauli operands represent different numbers of qubits.
-    DimensionMismatch {
-        left: usize,
-        right: usize,
-    },
+    DimensionMismatch { left: usize, right: usize },
 
     /// A phase exponent is outside the canonical modulo-four domain.
-    InvalidPhase {
-        phase: u8,
-    },
+    InvalidPhase { phase: u8 },
 
     /// A Hermitian Pauli string was required but the phase was ±i.
-    NonHermitianPhase {
-        phase: u8,
-    },
+    NonHermitianPhase { phase: u8 },
 
     /// A Pauli value could not be represented.
     InvalidPauliValue,
@@ -246,14 +234,14 @@ impl fmt::Display for PauliError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::QubitCountOverflow { qubits } => {
-                write!(f, "Pauli qubit count cannot be represented safely: {qubits}")
+                write!(
+                    f,
+                    "Pauli qubit count cannot be represented safely: {qubits}"
+                )
             }
 
             Self::QubitOutOfRange { qubit, qubits } => {
-                write!(
-                    f,
-                    "Pauli qubit index {qubit} is outside {qubits} qubits"
-                )
+                write!(f, "Pauli qubit index {qubit} is outside {qubits} qubits")
             }
 
             Self::DimensionMismatch { left, right } => {
@@ -264,10 +252,7 @@ impl fmt::Display for PauliError {
             }
 
             Self::InvalidPhase { phase } => {
-                write!(
-                    f,
-                    "invalid Pauli phase exponent {phase}; expected 0..=3"
-                )
+                write!(f, "invalid Pauli phase exponent {phase}; expected 0..=3")
             }
 
             Self::NonHermitianPhase { phase } => {
@@ -395,45 +380,21 @@ impl Pauli {
         use Pauli::*;
 
         match (self, rhs) {
-            (I, p) | (p, I) => SinglePauliProduct {
-                pauli: p,
-                phase: 0,
-            },
+            (I, p) | (p, I) => SinglePauliProduct { pauli: p, phase: 0 },
 
-            (X, X) | (Y, Y) | (Z, Z) => SinglePauliProduct {
-                pauli: I,
-                phase: 0,
-            },
+            (X, X) | (Y, Y) | (Z, Z) => SinglePauliProduct { pauli: I, phase: 0 },
 
-            (X, Y) => SinglePauliProduct {
-                pauli: Z,
-                phase: 1,
-            },
+            (X, Y) => SinglePauliProduct { pauli: Z, phase: 1 },
 
-            (Y, X) => SinglePauliProduct {
-                pauli: Z,
-                phase: 3,
-            },
+            (Y, X) => SinglePauliProduct { pauli: Z, phase: 3 },
 
-            (X, Z) => SinglePauliProduct {
-                pauli: Y,
-                phase: 3,
-            },
+            (X, Z) => SinglePauliProduct { pauli: Y, phase: 3 },
 
-            (Z, X) => SinglePauliProduct {
-                pauli: Y,
-                phase: 1,
-            },
+            (Z, X) => SinglePauliProduct { pauli: Y, phase: 1 },
 
-            (Y, Z) => SinglePauliProduct {
-                pauli: X,
-                phase: 1,
-            },
+            (Y, Z) => SinglePauliProduct { pauli: X, phase: 1 },
 
-            (Z, Y) => SinglePauliProduct {
-                pauli: X,
-                phase: 3,
-            },
+            (Z, Y) => SinglePauliProduct { pauli: X, phase: 3 },
         }
     }
 }
@@ -594,11 +555,7 @@ impl PauliProduct {
             });
         }
 
-        Ok(Self {
-            x,
-            z,
-            phase,
-        })
+        Ok(Self { x, z, phase })
     }
 
     /// Returns the number of qubits.
@@ -635,9 +592,7 @@ impl PauliProduct {
     /// Converts the product into a Hermitian [`PauliString`].
     pub fn into_pauli_string(self) -> PauliResult<PauliString> {
         if !self.is_hermitian() {
-            return Err(PauliError::NonHermitianPhase {
-                phase: self.phase,
-            });
+            return Err(PauliError::NonHermitianPhase { phase: self.phase });
         }
 
         Ok(PauliString {
@@ -698,11 +653,7 @@ impl PauliString {
     }
 
     /// Creates a single-qubit Pauli string.
-    pub fn single(
-        qubits: usize,
-        qubit: usize,
-        pauli: Pauli,
-    ) -> PauliResult<Self> {
+    pub fn single(qubits: usize, qubit: usize, pauli: Pauli) -> PauliResult<Self> {
         let mut result = Self::identity(qubits)?;
         result.set(qubit, pauli)?;
         Ok(result)
@@ -1209,18 +1160,10 @@ pub trait PauliConjugation {
     fn conjugate_sdg(&mut self, qubit: usize) -> PauliResult<()>;
 
     /// Conjugates this Pauli string by CNOT.
-    fn conjugate_cx(
-        &mut self,
-        control: usize,
-        target: usize,
-    ) -> PauliResult<()>;
+    fn conjugate_cx(&mut self, control: usize, target: usize) -> PauliResult<()>;
 
     /// Conjugates this Pauli string by CZ.
-    fn conjugate_cz(
-        &mut self,
-        control: usize,
-        target: usize,
-    ) -> PauliResult<()>;
+    fn conjugate_cz(&mut self, control: usize, target: usize) -> PauliResult<()>;
 }
 
 impl PauliConjugation for PauliString {
@@ -1300,11 +1243,7 @@ impl PauliConjugation for PauliString {
         Ok(())
     }
 
-    fn conjugate_cx(
-        &mut self,
-        control: usize,
-        target: usize,
-    ) -> PauliResult<()> {
+    fn conjugate_cx(&mut self, control: usize, target: usize) -> PauliResult<()> {
         validate_two_qubits(self.qubits(), control, target)?;
 
         // CNOT conjugation in symplectic form:
@@ -1340,11 +1279,7 @@ impl PauliConjugation for PauliString {
         Ok(())
     }
 
-    fn conjugate_cz(
-        &mut self,
-        control: usize,
-        target: usize,
-    ) -> PauliResult<()> {
+    fn conjugate_cz(&mut self, control: usize, target: usize) -> PauliResult<()> {
         validate_two_qubits(self.qubits(), control, target)?;
 
         // CZ conjugation:
@@ -1385,11 +1320,7 @@ fn single_bitset(bits: usize, index: usize) -> PauliResult<BitSet> {
     Ok(result)
 }
 
-fn validate_two_qubits(
-    qubits: usize,
-    first: usize,
-    second: usize,
-) -> PauliResult<()> {
+fn validate_two_qubits(qubits: usize, first: usize, second: usize) -> PauliResult<()> {
     if first >= qubits {
         return Err(PauliError::QubitOutOfRange {
             qubit: first,
@@ -1614,137 +1545,87 @@ mod tests {
 
     #[test]
     fn cx_conjugation_basic_cases() {
-        let mut control_x =
-            PauliString::from_str_repr("XI").unwrap();
+        let mut control_x = PauliString::from_str_repr("XI").unwrap();
 
         control_x.conjugate_cx(0, 1).unwrap();
 
-        assert_eq!(
-            control_x.to_string_repr(),
-            "XX"
-        );
+        assert_eq!(control_x.to_string_repr(), "XX");
 
-        let mut target_z =
-            PauliString::from_str_repr("IZ").unwrap();
+        let mut target_z = PauliString::from_str_repr("IZ").unwrap();
 
         target_z.conjugate_cx(0, 1).unwrap();
 
-        assert_eq!(
-            target_z.to_string_repr(),
-            "ZZ"
-        );
+        assert_eq!(target_z.to_string_repr(), "ZZ");
     }
 
     #[test]
     fn cz_conjugation_basic_cases() {
-        let mut control_x =
-            PauliString::from_str_repr("XI").unwrap();
+        let mut control_x = PauliString::from_str_repr("XI").unwrap();
 
         control_x.conjugate_cz(0, 1).unwrap();
 
-        assert_eq!(
-            control_x.to_string_repr(),
-            "XZ"
-        );
+        assert_eq!(control_x.to_string_repr(), "XZ");
 
-        let mut target_x =
-            PauliString::from_str_repr("IX").unwrap();
+        let mut target_x = PauliString::from_str_repr("IX").unwrap();
 
         target_x.conjugate_cz(0, 1).unwrap();
 
-        assert_eq!(
-            target_x.to_string_repr(),
-            "ZX"
-        );
+        assert_eq!(target_x.to_string_repr(), "ZX");
     }
 
     #[test]
     fn iterator_is_allocation_free_at_use_site() {
-        let pauli =
-            PauliString::from_str_repr("IXYZ").unwrap();
+        let pauli = PauliString::from_str_repr("IXYZ").unwrap();
 
         let values: Vec<_> = pauli.iter().collect();
 
         assert_eq!(
             values,
-            vec![
-                (0, Pauli::I),
-                (1, Pauli::X),
-                (2, Pauli::Y),
-                (3, Pauli::Z),
-            ]
+            vec![(0, Pauli::I), (1, Pauli::X), (2, Pauli::Y), (3, Pauli::Z),]
         );
     }
 
     #[test]
     fn non_identity_iterator_is_correct() {
-        let pauli =
-            PauliString::from_str_repr("IXYZ").unwrap();
+        let pauli = PauliString::from_str_repr("IXYZ").unwrap();
 
-        let values: Vec<_> =
-            pauli.non_identity_iter().collect();
+        let values: Vec<_> = pauli.non_identity_iter().collect();
 
-        assert_eq!(
-            values,
-            vec![
-                (1, Pauli::X),
-                (2, Pauli::Y),
-                (3, Pauli::Z),
-            ]
-        );
+        assert_eq!(values, vec![(1, Pauli::X), (2, Pauli::Y), (3, Pauli::Z),]);
     }
 
     #[test]
     fn symplectic_distance_is_correct() {
-        let left =
-            PauliString::from_str_repr("XYZ").unwrap();
+        let left = PauliString::from_str_repr("XYZ").unwrap();
 
-        let right =
-            PauliString::from_str_repr("XII").unwrap();
+        let right = PauliString::from_str_repr("XII").unwrap();
 
-        assert_eq!(
-            left.symplectic_distance(&right).unwrap(),
-            3
-        );
+        assert_eq!(left.symplectic_distance(&right).unwrap(), 3);
     }
 
     #[test]
     fn highest_non_identity_qubit_is_correct() {
-        let pauli =
-            PauliString::from_str_repr("IIXIIIZ").unwrap();
+        let pauli = PauliString::from_str_repr("IIXIIIZ").unwrap();
 
-        assert_eq!(
-            pauli.highest_non_identity_qubit(),
-            Some(6)
-        );
+        assert_eq!(pauli.highest_non_identity_qubit(), Some(6));
     }
 
     #[test]
     fn pauli_frame_sign_is_correct() {
-        let observable =
-            PauliString::from_str_repr("Z").unwrap();
+        let observable = PauliString::from_str_repr("Z").unwrap();
 
-        let commuting_frame =
-            PauliString::from_str_repr("Z").unwrap();
+        let commuting_frame = PauliString::from_str_repr("Z").unwrap();
 
-        let anticommuting_frame =
-            PauliString::from_str_repr("X").unwrap();
+        let anticommuting_frame = PauliString::from_str_repr("X").unwrap();
 
-        assert_eq!(
-            observable.frame_sign(&commuting_frame).unwrap(),
-            1
-        );
+        assert_eq!(observable.frame_sign(&commuting_frame).unwrap(), 1);
 
-        assert_eq!(
-            observable.frame_sign(&anticommuting_frame).unwrap(),
-            -1
-        );
+        assert_eq!(observable.frame_sign(&anticommuting_frame).unwrap(), -1);
     }
 
     #[test]
     fn very_wide_strings_use_word_packing() {
-        let pauli =
-            PauliString::identity(1_000_000).unwrap();
+        let pauli = PauliString::identity(1_000_000).unwrap();
 
         assert_eq!(pauli.qubits(), 1_000_000);
         assert_eq!(pauli.weight(), 0);
@@ -1753,8 +1634,7 @@ mod tests {
 
     #[test]
     fn invalid_qubit_is_rejected() {
-        let mut pauli =
-            PauliString::identity(2).unwrap();
+        let mut pauli = PauliString::identity(2).unwrap();
 
         assert_eq!(
             pauli.set(2, Pauli::X),
@@ -1767,28 +1647,21 @@ mod tests {
 
     #[test]
     fn dimension_mismatch_is_rejected() {
-        let left =
-            PauliString::identity(2).unwrap();
+        let left = PauliString::identity(2).unwrap();
 
-        let right =
-            PauliString::identity(3).unwrap();
+        let right = PauliString::identity(3).unwrap();
 
         assert_eq!(
             left.multiply(&right),
-            Err(PauliError::DimensionMismatch {
-                left: 2,
-                right: 3,
-            })
+            Err(PauliError::DimensionMismatch { left: 2, right: 3 })
         );
     }
 
     #[test]
     fn zero_and_nonzero_phase_are_distinguished() {
-        let positive =
-            PauliString::from_str_repr("III").unwrap();
+        let positive = PauliString::from_str_repr("III").unwrap();
 
-        let negative =
-            positive.clone().negated();
+        let negative = positive.clone().negated();
 
         assert_eq!(positive.phase(), 0);
         assert_eq!(negative.phase(), 2);

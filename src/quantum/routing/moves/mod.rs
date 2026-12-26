@@ -583,7 +583,10 @@ impl MoveSequence {
     /// Counts movements of a particular kind.
     #[must_use]
     pub fn count(&self, kind: MoveKind) -> usize {
-        self.moves.iter().filter(|candidate| **candidate == kind).count()
+        self.moves
+            .iter()
+            .filter(|candidate| **candidate == kind)
+            .count()
     }
 
     /// Returns the number of SWAP movements.
@@ -739,29 +742,23 @@ pub fn validate_descriptor(descriptor: MoveDescriptor) -> Result<(), MoveValidat
     }
 
     match descriptor.kind {
-        MoveKind::Swap if descriptor.arity != 2 => {
-            Err(MoveValidationError::InvalidArity {
-                kind: descriptor.kind,
-                expected: 2,
-                actual: descriptor.arity,
-            })
-        }
+        MoveKind::Swap if descriptor.arity != 2 => Err(MoveValidationError::InvalidArity {
+            kind: descriptor.kind,
+            expected: 2,
+            actual: descriptor.arity,
+        }),
 
-        MoveKind::Bridge if descriptor.arity < 2 => {
-            Err(MoveValidationError::InvalidArity {
-                kind: descriptor.kind,
-                expected: 2,
-                actual: descriptor.arity,
-            })
-        }
+        MoveKind::Bridge if descriptor.arity < 2 => Err(MoveValidationError::InvalidArity {
+            kind: descriptor.kind,
+            expected: 2,
+            actual: descriptor.arity,
+        }),
 
-        MoveKind::Permutation if descriptor.arity < 2 => {
-            Err(MoveValidationError::InvalidArity {
-                kind: descriptor.kind,
-                expected: 2,
-                actual: descriptor.arity,
-            })
-        }
+        MoveKind::Permutation if descriptor.arity < 2 => Err(MoveValidationError::InvalidArity {
+            kind: descriptor.kind,
+            expected: 2,
+            actual: descriptor.arity,
+        }),
 
         _ => Ok(()),
     }
@@ -940,10 +937,7 @@ mod tests {
 
         let collected: Vec<MoveKind> = sequence.into_iter().collect();
 
-        assert_eq!(
-            collected,
-            vec![MoveKind::Swap, MoveKind::Bridge]
-        );
+        assert_eq!(collected, vec![MoveKind::Swap, MoveKind::Bridge]);
     }
 
     #[test]
@@ -953,12 +947,8 @@ mod tests {
         sequence.push(MoveKind::Swap);
         sequence.push(MoveKind::Permutation);
 
-        let collected: Vec<MoveKind> =
-            (&sequence).into_iter().copied().collect();
+        let collected: Vec<MoveKind> = (&sequence).into_iter().copied().collect();
 
-        assert_eq!(
-            collected,
-            vec![MoveKind::Swap, MoveKind::Permutation]
-        );
+        assert_eq!(collected, vec![MoveKind::Swap, MoveKind::Permutation]);
     }
 }

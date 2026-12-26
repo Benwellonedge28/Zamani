@@ -275,7 +275,10 @@ impl fmt::Display for ContinuousVariableError {
             Self::EmptyName => f.write_str("CV name cannot be empty"),
 
             Self::InvalidNameCharacter { position } => {
-                write!(f, "invalid character in CV name at byte position {position}")
+                write!(
+                    f,
+                    "invalid character in CV name at byte position {position}"
+                )
             }
 
             Self::NonFiniteValue { field } => {
@@ -291,31 +294,22 @@ impl fmt::Display for ContinuousVariableError {
             }
 
             Self::InvalidMatrixCoordinate { row, column } => {
-                write!(
-                    f,
-                    "invalid CV matrix coordinate ({row}, {column})"
-                )
+                write!(f, "invalid CV matrix coordinate ({row}, {column})")
             }
 
             Self::ConflictingTransformationEntry => {
                 f.write_str("conflicting sparse transformation entry")
             }
 
-            Self::MissingModes => {
-                f.write_str("CV operation requires at least one mode")
-            }
+            Self::MissingModes => f.write_str("CV operation requires at least one mode"),
 
-            Self::DuplicateMode => {
-                f.write_str("CV operation contains a duplicate mode")
-            }
+            Self::DuplicateMode => f.write_str("CV operation contains a duplicate mode"),
 
             Self::MissingMeasurementObservable => {
                 f.write_str("CV measurement requires an observable")
             }
 
-            Self::EmptyHamiltonian => {
-                f.write_str("CV Hamiltonian must contain at least one term")
-            }
+            Self::EmptyHamiltonian => f.write_str("CV Hamiltonian must contain at least one term"),
 
             Self::EmptyHamiltonianTerm => {
                 f.write_str("CV Hamiltonian term must contain at least one factor")
@@ -325,13 +319,9 @@ impl fmt::Display for ContinuousVariableError {
                 f.write_str("CV operator exponent must be greater than zero")
             }
 
-            Self::NameTooLong => {
-                f.write_str("CV name exceeds the local semantic name policy")
-            }
+            Self::NameTooLong => f.write_str("CV name exceeds the local semantic name policy"),
 
-            Self::EmptyExtensionNamespace => {
-                f.write_str("CV extension namespace cannot be empty")
-            }
+            Self::EmptyExtensionNamespace => f.write_str("CV extension namespace cannot be empty"),
         }
     }
 }
@@ -571,9 +561,7 @@ impl QuadratureObservable {
         Ok(Self {
             quadrature: Quadrature::X,
             phase: Parameter::constant(0.0)
-                .map_err(|_| ContinuousVariableError::NonFiniteValue {
-                    field: "phase",
-                })?,
+                .map_err(|_| ContinuousVariableError::NonFiniteValue { field: "phase" })?,
         })
     }
 
@@ -582,9 +570,7 @@ impl QuadratureObservable {
         Ok(Self {
             quadrature: Quadrature::P,
             phase: Parameter::constant(0.0)
-                .map_err(|_| ContinuousVariableError::NonFiniteValue {
-                    field: "phase",
-                })?,
+                .map_err(|_| ContinuousVariableError::NonFiniteValue { field: "phase" })?,
         })
     }
 
@@ -908,10 +894,7 @@ pub enum CvOperationKind {
 
 impl CvOperation {
     /// Creates an operation.
-    pub fn new<I>(
-        modes: I,
-        kind: CvOperationKind,
-    ) -> CvResult<Self>
+    pub fn new<I>(modes: I, kind: CvOperationKind) -> CvResult<Self>
     where
         I: IntoIterator<Item = CvSubsystem>,
     {
@@ -1060,10 +1043,7 @@ pub enum CvOperatorFactor {
 
 impl CvObservableTerm {
     /// Creates an observable term.
-    pub fn new(
-        coefficient: Parameter,
-        factors: Vec<CvOperatorFactor>,
-    ) -> CvResult<Self> {
+    pub fn new(coefficient: Parameter, factors: Vec<CvOperatorFactor>) -> CvResult<Self> {
         if factors.is_empty() {
             return Err(ContinuousVariableError::EmptyHamiltonianTerm);
         }
@@ -1188,10 +1168,7 @@ impl Default for CvHamiltonian {
 
 impl CvHamiltonianTerm {
     /// Creates a Hamiltonian term.
-    pub fn new(
-        coefficient: Parameter,
-        factors: Vec<CvHamiltonianFactor>,
-    ) -> CvResult<Self> {
+    pub fn new(coefficient: Parameter, factors: Vec<CvHamiltonianFactor>) -> CvResult<Self> {
         if factors.is_empty() {
             return Err(ContinuousVariableError::EmptyHamiltonianTerm);
         }
@@ -1238,11 +1215,7 @@ impl SparsePhaseSpaceVector {
     }
 
     /// Inserts or replaces one coordinate.
-    pub fn insert(
-        &mut self,
-        coordinate: usize,
-        value: Parameter,
-    ) {
+    pub fn insert(&mut self, coordinate: usize, value: Parameter) {
         self.entries.insert(coordinate, value);
     }
 
@@ -1303,16 +1276,9 @@ impl SparseSymplecticTransform {
     }
 
     /// Inserts one matrix entry.
-    pub fn insert(
-        &mut self,
-        row: usize,
-        column: usize,
-        value: Parameter,
-    ) -> CvResult<()> {
+    pub fn insert(&mut self, row: usize, column: usize, value: Parameter) -> CvResult<()> {
         if self.entries.contains_key(&(row, column)) {
-            return Err(
-                ContinuousVariableError::ConflictingTransformationEntry,
-            );
+            return Err(ContinuousVariableError::ConflictingTransformationEntry);
         }
 
         self.entries.insert((row, column), value);
@@ -1320,22 +1286,13 @@ impl SparseSymplecticTransform {
     }
 
     /// Replaces one matrix entry intentionally.
-    pub fn set(
-        &mut self,
-        row: usize,
-        column: usize,
-        value: Parameter,
-    ) {
+    pub fn set(&mut self, row: usize, column: usize, value: Parameter) {
         self.entries.insert((row, column), value);
     }
 
     /// Returns one explicit matrix entry.
     #[must_use]
-    pub fn get(
-        &self,
-        row: usize,
-        column: usize,
-    ) -> Option<&Parameter> {
+    pub fn get(&self, row: usize, column: usize) -> Option<&Parameter> {
         self.entries.get(&(row, column))
     }
 
@@ -1396,10 +1353,7 @@ pub struct CvModeDeclaration {
 impl CvModeDeclaration {
     /// Creates a mode declaration.
     pub fn new(id: ModeId) -> Self {
-        Self {
-            id,
-            name: None,
-        }
+        Self { id, name: None }
     }
 
     /// Assigns a human-readable name.
@@ -1453,11 +1407,7 @@ impl ContinuousVariableProgram {
     }
 
     /// Adds deterministic metadata.
-    pub fn set_metadata<S1, S2>(
-        &mut self,
-        key: S1,
-        value: S2,
-    ) -> CvResult<()>
+    pub fn set_metadata<S1, S2>(&mut self, key: S1, value: S2) -> CvResult<()>
     where
         S1: Into<String>,
         S2: Into<String>,
@@ -1542,10 +1492,7 @@ pub struct CvExtension {
 
 impl CvExtension {
     /// Creates an extension.
-    pub fn new<N, S>(
-        namespace: N,
-        name: S,
-    ) -> CvResult<Self>
+    pub fn new<N, S>(namespace: N, name: S) -> CvResult<Self>
     where
         N: Into<String>,
         S: Into<String>,
@@ -1567,11 +1514,7 @@ impl CvExtension {
     }
 
     /// Adds an extension attribute.
-    pub fn set_attribute<K, V>(
-        &mut self,
-        key: K,
-        value: V,
-    ) -> CvResult<()>
+    pub fn set_attribute<K, V>(&mut self, key: K, value: V) -> CvResult<()>
     where
         K: Into<String>,
         V: Into<String>,
@@ -1626,9 +1569,7 @@ fn validate_name(name: &str) -> CvResult<()> {
             || byte == b'-';
 
         if !valid {
-            return Err(
-                ContinuousVariableError::InvalidNameCharacter { position },
-            );
+            return Err(ContinuousVariableError::InvalidNameCharacter { position });
         }
     }
 
@@ -1637,33 +1578,21 @@ fn validate_name(name: &str) -> CvResult<()> {
 
 fn validate_operation_kind(kind: &CvOperationKind) -> CvResult<()> {
     match kind {
-        CvOperationKind::Gaussian(operation) => {
-            validate_gaussian_operation(operation)
-        }
+        CvOperationKind::Gaussian(operation) => validate_gaussian_operation(operation),
 
-        CvOperationKind::NonGaussian(operation) => {
-            validate_non_gaussian_operation(operation)
-        }
+        CvOperationKind::NonGaussian(operation) => validate_non_gaussian_operation(operation),
 
-        CvOperationKind::Prepare(preparation) => {
-            validate_state_preparation(preparation)
-        }
+        CvOperationKind::Prepare(preparation) => validate_state_preparation(preparation),
 
-        CvOperationKind::Measure(measurement) => {
-            validate_measurement(measurement)
-        }
+        CvOperationKind::Measure(measurement) => validate_measurement(measurement),
 
         CvOperationKind::Barrier => Ok(()),
 
         CvOperationKind::Extension {
-            namespace,
-            name,
-            ..
+            namespace, name, ..
         } => {
             if namespace.is_empty() {
-                return Err(
-                    ContinuousVariableError::EmptyExtensionNamespace,
-                );
+                return Err(ContinuousVariableError::EmptyExtensionNamespace);
             }
 
             validate_name(name)
@@ -1671,34 +1600,21 @@ fn validate_operation_kind(kind: &CvOperationKind) -> CvResult<()> {
     }
 }
 
-fn validate_gaussian_operation(
-    operation: &GaussianOperation,
-) -> CvResult<()> {
+fn validate_gaussian_operation(operation: &GaussianOperation) -> CvResult<()> {
     match operation {
-        GaussianOperation::Displacement {
-            real,
-            imaginary,
-        } => {
+        GaussianOperation::Displacement { real, imaginary } => {
             validate_parameter(real, "displacement.real")?;
             validate_parameter(imaginary, "displacement.imaginary")
         }
 
-        GaussianOperation::Rotation { angle } => {
-            validate_parameter(angle, "rotation.angle")
-        }
+        GaussianOperation::Rotation { angle } => validate_parameter(angle, "rotation.angle"),
 
-        GaussianOperation::Squeezing {
-            magnitude,
-            phase,
-        } => {
+        GaussianOperation::Squeezing { magnitude, phase } => {
             validate_parameter(magnitude, "squeezing.magnitude")?;
             validate_parameter(phase, "squeezing.phase")
         }
 
-        GaussianOperation::BeamSplitter {
-            angle,
-            phase,
-        } => {
+        GaussianOperation::BeamSplitter { angle, phase } => {
             validate_parameter(angle, "beam_splitter.angle")?;
             validate_parameter(phase, "beam_splitter.phase")
         }
@@ -1707,10 +1623,7 @@ fn validate_gaussian_operation(
             validate_parameter(strength, "controlled_phase.strength")
         }
 
-        GaussianOperation::TwoModeSqueezing {
-            magnitude,
-            phase,
-        } => {
+        GaussianOperation::TwoModeSqueezing { magnitude, phase } => {
             validate_parameter(magnitude, "two_mode_squeezing.magnitude")?;
             validate_parameter(phase, "two_mode_squeezing.phase")
         }
@@ -1725,17 +1638,13 @@ fn validate_gaussian_operation(
     }
 }
 
-fn validate_non_gaussian_operation(
-    operation: &NonGaussianOperation,
-) -> CvResult<()> {
+fn validate_non_gaussian_operation(operation: &NonGaussianOperation) -> CvResult<()> {
     match operation {
         NonGaussianOperation::CubicPhase { strength } => {
             validate_parameter(strength, "cubic_phase.strength")
         }
 
-        NonGaussianOperation::Kerr { strength } => {
-            validate_parameter(strength, "kerr.strength")
-        }
+        NonGaussianOperation::Kerr { strength } => validate_parameter(strength, "kerr.strength"),
 
         NonGaussianOperation::NumberPhase { strength } => {
             validate_parameter(strength, "number_phase.strength")
@@ -1758,14 +1667,10 @@ fn validate_non_gaussian_operation(
         }
 
         NonGaussianOperation::Extension {
-            namespace,
-            name,
-            ..
+            namespace, name, ..
         } => {
             if namespace.is_empty() {
-                return Err(
-                    ContinuousVariableError::EmptyExtensionNamespace,
-                );
+                return Err(ContinuousVariableError::EmptyExtensionNamespace);
             }
 
             validate_name(name)
@@ -1773,9 +1678,7 @@ fn validate_non_gaussian_operation(
     }
 }
 
-fn validate_state_preparation(
-    preparation: &CvStatePreparation,
-) -> CvResult<()> {
+fn validate_state_preparation(preparation: &CvStatePreparation) -> CvResult<()> {
     match preparation {
         CvStatePreparation::Vacuum => Ok(()),
 
@@ -1784,16 +1687,10 @@ fn validate_state_preparation(
             alpha_imaginary,
         } => {
             validate_parameter(alpha_real, "coherent.alpha_real")?;
-            validate_parameter(
-                alpha_imaginary,
-                "coherent.alpha_imaginary",
-            )
+            validate_parameter(alpha_imaginary, "coherent.alpha_imaginary")
         }
 
-        CvStatePreparation::Squeezed {
-            magnitude,
-            phase,
-        } => {
+        CvStatePreparation::Squeezed { magnitude, phase } => {
             validate_parameter(magnitude, "squeezed.magnitude")?;
             validate_parameter(phase, "squeezed.phase")
         }
@@ -1804,10 +1701,7 @@ fn validate_state_preparation(
             squeezing,
             phase,
         } => {
-            validate_parameter(
-                displacement_real,
-                "displaced_squeezed.displacement_real",
-            )?;
+            validate_parameter(displacement_real, "displaced_squeezed.displacement_real")?;
             validate_parameter(
                 displacement_imaginary,
                 "displaced_squeezed.displacement_imaginary",
@@ -1816,13 +1710,8 @@ fn validate_state_preparation(
             validate_parameter(phase, "displaced_squeezed.phase")
         }
 
-        CvStatePreparation::Thermal {
-            mean_occupation,
-        } => {
-            validate_parameter(
-                mean_occupation,
-                "thermal.mean_occupation",
-            )
+        CvStatePreparation::Thermal { mean_occupation } => {
+            validate_parameter(mean_occupation, "thermal.mean_occupation")
         }
 
         CvStatePreparation::Fock { occupation } => {
@@ -1843,14 +1732,10 @@ fn validate_state_preparation(
         }
 
         CvStatePreparation::Extension {
-            namespace,
-            name,
-            ..
+            namespace, name, ..
         } => {
             if namespace.is_empty() {
-                return Err(
-                    ContinuousVariableError::EmptyExtensionNamespace,
-                );
+                return Err(ContinuousVariableError::EmptyExtensionNamespace);
             }
 
             validate_name(name)
@@ -1858,9 +1743,7 @@ fn validate_state_preparation(
     }
 }
 
-fn validate_measurement(
-    measurement: &CvMeasurement,
-) -> CvResult<()> {
+fn validate_measurement(measurement: &CvMeasurement) -> CvResult<()> {
     match measurement {
         CvMeasurement::Homodyne { observable } => {
             validate_parameter(observable.phase(), "measurement.phase")
@@ -1872,19 +1755,13 @@ fn validate_measurement(
 
         CvMeasurement::Parity => Ok(()),
 
-        CvMeasurement::Observable { observable } => {
-            validate_observable(observable)
-        }
+        CvMeasurement::Observable { observable } => validate_observable(observable),
 
         CvMeasurement::Extension {
-            namespace,
-            name,
-            ..
+            namespace, name, ..
         } => {
             if namespace.is_empty() {
-                return Err(
-                    ContinuousVariableError::EmptyExtensionNamespace,
-                );
+                return Err(ContinuousVariableError::EmptyExtensionNamespace);
             }
 
             validate_name(name)
@@ -1892,22 +1769,15 @@ fn validate_measurement(
     }
 }
 
-fn validate_observable(
-    observable: &CvObservable,
-) -> CvResult<()> {
+fn validate_observable(observable: &CvObservable) -> CvResult<()> {
     match observable {
         CvObservable::Polynomial { terms } => {
             if terms.is_empty() {
-                return Err(
-                    ContinuousVariableError::MissingMeasurementObservable,
-                );
+                return Err(ContinuousVariableError::MissingMeasurementObservable);
             }
 
             for term in terms {
-                validate_parameter(
-                    term.coefficient(),
-                    "observable.coefficient",
-                )?;
+                validate_parameter(term.coefficient(), "observable.coefficient")?;
             }
 
             Ok(())
@@ -1918,14 +1788,10 @@ fn validate_observable(
         CvObservable::Parity => Ok(()),
 
         CvObservable::Extension {
-            namespace,
-            name,
-            ..
+            namespace, name, ..
         } => {
             if namespace.is_empty() {
-                return Err(
-                    ContinuousVariableError::EmptyExtensionNamespace,
-                );
+                return Err(ContinuousVariableError::EmptyExtensionNamespace);
             }
 
             validate_name(name)
@@ -1933,9 +1799,7 @@ fn validate_observable(
     }
 }
 
-fn validate_hamiltonian(
-    hamiltonian: &CvHamiltonian,
-) -> CvResult<()> {
+fn validate_hamiltonian(hamiltonian: &CvHamiltonian) -> CvResult<()> {
     if hamiltonian.is_empty() {
         return Err(ContinuousVariableError::EmptyHamiltonian);
     }
@@ -1945,53 +1809,39 @@ fn validate_hamiltonian(
             return Err(ContinuousVariableError::EmptyHamiltonianTerm);
         }
 
-        validate_parameter(
-            term.coefficient(),
-            "hamiltonian.coefficient",
-        )?;
+        validate_parameter(term.coefficient(), "hamiltonian.coefficient")?;
     }
 
     Ok(())
 }
 
-fn validate_sparse_transform(
-    transform: &SparseSymplecticTransform,
-) -> CvResult<()> {
+fn validate_sparse_transform(transform: &SparseSymplecticTransform) -> CvResult<()> {
     for ((row, column), _) in transform.entries() {
         if *row == usize::MAX || *column == usize::MAX {
-            return Err(
-                ContinuousVariableError::InvalidMatrixCoordinate {
-                    row: *row,
-                    column: *column,
-                },
-            );
+            return Err(ContinuousVariableError::InvalidMatrixCoordinate {
+                row: *row,
+                column: *column,
+            });
         }
     }
 
     Ok(())
 }
 
-fn validate_sparse_vector(
-    vector: &SparsePhaseSpaceVector,
-) -> CvResult<()> {
+fn validate_sparse_vector(vector: &SparsePhaseSpaceVector) -> CvResult<()> {
     for coordinate in vector.entries().keys() {
         if *coordinate == usize::MAX {
-            return Err(
-                ContinuousVariableError::InvalidMatrixCoordinate {
-                    row: *coordinate,
-                    column: 0,
-                },
-            );
+            return Err(ContinuousVariableError::InvalidMatrixCoordinate {
+                row: *coordinate,
+                column: 0,
+            });
         }
     }
 
     Ok(())
 }
 
-fn validate_parameter(
-    parameter: &Parameter,
-    field: &'static str,
-) -> CvResult<()> {
+fn validate_parameter(parameter: &Parameter, field: &'static str) -> CvResult<()> {
     match parameter {
         Parameter::Constant(value) if !value.is_finite() => {
             Err(ContinuousVariableError::NonFiniteValue { field })
@@ -2029,10 +1879,7 @@ mod tests {
 
         let result = modes.push(ModeId::new(0).into());
 
-        assert_eq!(
-            result,
-            Err(ContinuousVariableError::DuplicateMode)
-        );
+        assert_eq!(result, Err(ContinuousVariableError::DuplicateMode));
     }
 
     #[test]
@@ -2059,9 +1906,7 @@ mod tests {
     fn vacuum_preparation_is_valid() {
         let operation = CvOperation::new(
             [ModeId::new(0).into()],
-            CvOperationKind::Prepare(
-                CvStatePreparation::Vacuum,
-            ),
+            CvOperationKind::Prepare(CvStatePreparation::Vacuum),
         )
         .expect("valid vacuum preparation");
 
@@ -2072,13 +1917,10 @@ mod tests {
     fn coherent_state_is_symbolic() {
         let operation = CvOperation::new(
             [ModeId::new(0).into()],
-            CvOperationKind::Prepare(
-                CvStatePreparation::Coherent {
-                    alpha_real: Parameter::symbol("alpha")
-                        .expect("valid symbol"),
-                    alpha_imaginary: constant(0.0),
-                },
-            ),
+            CvOperationKind::Prepare(CvStatePreparation::Coherent {
+                alpha_real: Parameter::symbol("alpha").expect("valid symbol"),
+                alpha_imaginary: constant(0.0),
+            }),
         )
         .expect("valid coherent state");
 
@@ -2089,20 +1931,15 @@ mod tests {
     fn gaussian_rotation_is_valid() {
         let operation = CvOperation::new(
             [ModeId::new(0).into()],
-            CvOperationKind::Gaussian(
-                GaussianOperation::Rotation {
-                    angle: Parameter::symbol("theta")
-                        .expect("valid symbol"),
-                },
-            ),
+            CvOperationKind::Gaussian(GaussianOperation::Rotation {
+                angle: Parameter::symbol("theta").expect("valid symbol"),
+            }),
         )
         .expect("valid rotation");
 
         assert!(matches!(
             operation.kind(),
-            CvOperationKind::Gaussian(
-                GaussianOperation::Rotation { .. }
-            )
+            CvOperationKind::Gaussian(GaussianOperation::Rotation { .. })
         ));
     }
 
@@ -2110,37 +1947,25 @@ mod tests {
     fn sparse_transform_is_deterministic() {
         let mut transform = SparseSymplecticTransform::new();
 
-        transform
-            .insert(0, 0, constant(1.0))
-            .expect("first entry");
+        transform.insert(0, 0, constant(1.0)).expect("first entry");
 
-        transform
-            .insert(1, 1, constant(1.0))
-            .expect("second entry");
+        transform.insert(1, 1, constant(1.0)).expect("second entry");
 
         assert_eq!(transform.len(), 2);
-        assert_eq!(
-            transform.get(0, 0),
-            Some(&constant(1.0))
-        );
+        assert_eq!(transform.get(0, 0), Some(&constant(1.0)));
     }
 
     #[test]
     fn duplicate_sparse_entry_is_rejected() {
         let mut transform = SparseSymplecticTransform::new();
 
-        transform
-            .insert(0, 0, constant(1.0))
-            .expect("first entry");
+        transform.insert(0, 0, constant(1.0)).expect("first entry");
 
-        let result =
-            transform.insert(0, 0, constant(2.0));
+        let result = transform.insert(0, 0, constant(2.0));
 
         assert_eq!(
             result,
-            Err(
-                ContinuousVariableError::ConflictingTransformationEntry
-            )
+            Err(ContinuousVariableError::ConflictingTransformationEntry)
         );
     }
 
@@ -2148,27 +1973,20 @@ mod tests {
     fn non_gaussian_hamiltonian_is_symbolic() {
         let term = CvHamiltonianTerm::new(
             Parameter::symbol("kappa").expect("symbol"),
-            vec![
-                CvHamiltonianFactor::Number {
-                    mode: ModeId::new(0),
-                },
-            ],
+            vec![CvHamiltonianFactor::Number {
+                mode: ModeId::new(0),
+            }],
         )
         .expect("valid term");
 
-        let hamiltonian =
-            CvHamiltonian::from_terms(vec![term])
-                .expect("valid Hamiltonian");
+        let hamiltonian = CvHamiltonian::from_terms(vec![term]).expect("valid Hamiltonian");
 
         let operation = CvOperation::new(
             [ModeId::new(0).into()],
-            CvOperationKind::NonGaussian(
-                NonGaussianOperation::HamiltonianEvolution {
-                    hamiltonian,
-                    duration: Parameter::symbol("t")
-                        .expect("symbol"),
-                },
-            ),
+            CvOperationKind::NonGaussian(NonGaussianOperation::HamiltonianEvolution {
+                hamiltonian,
+                duration: Parameter::symbol("t").expect("symbol"),
+            }),
         )
         .expect("valid evolution");
 
@@ -2177,68 +1995,49 @@ mod tests {
 
     #[test]
     fn homodyne_measurement_is_valid() {
-        let observable =
-            QuadratureObservable::rotated(
-                Parameter::symbol("phi").expect("symbol"),
-            );
+        let observable = QuadratureObservable::rotated(Parameter::symbol("phi").expect("symbol"));
 
         let operation = CvOperation::new(
             [ModeId::new(0).into()],
-            CvOperationKind::Measure(
-                CvMeasurement::Homodyne { observable },
-            ),
+            CvOperationKind::Measure(CvMeasurement::Homodyne { observable }),
         )
         .expect("valid measurement");
 
         assert!(matches!(
             operation.kind(),
-            CvOperationKind::Measure(
-                CvMeasurement::Homodyne { .. }
-            )
+            CvOperationKind::Measure(CvMeasurement::Homodyne { .. })
         ));
     }
 
     #[test]
     fn program_validation_rejects_undeclared_modes() {
-        let mut program =
-            ContinuousVariableProgram::new();
+        let mut program = ContinuousVariableProgram::new();
 
         program.push(
-            CvOperation::new(
-                [ModeId::new(9).into()],
-                CvOperationKind::Barrier,
-            )
-            .expect("valid operation"),
+            CvOperation::new([ModeId::new(9).into()], CvOperationKind::Barrier)
+                .expect("valid operation"),
         );
 
         assert!(matches!(
             program.validate(),
-            Err(
-                ContinuousVariableError::InvalidValue {
-                    field: "operation.mode",
-                    ..
-                }
-            )
+            Err(ContinuousVariableError::InvalidValue {
+                field: "operation.mode",
+                ..
+            })
         ));
     }
 
     #[test]
     fn program_validation_accepts_declared_modes() {
-        let mut program =
-            ContinuousVariableProgram::new();
+        let mut program = ContinuousVariableProgram::new();
 
         program
-            .declare_mode(CvModeDeclaration::new(
-                ModeId::new(0),
-            ))
+            .declare_mode(CvModeDeclaration::new(ModeId::new(0)))
             .expect("mode declaration");
 
         program.push(
-            CvOperation::new(
-                [ModeId::new(0).into()],
-                CvOperationKind::Barrier,
-            )
-            .expect("valid operation"),
+            CvOperation::new([ModeId::new(0).into()], CvOperationKind::Barrier)
+                .expect("valid operation"),
         );
 
         program.validate().expect("valid program");
@@ -2254,19 +2053,9 @@ mod tests {
     #[test]
     fn extension_namespace_is_explicit() {
         let extension =
-            CvExtension::new(
-                "future.vendor",
-                "custom_operation",
-            )
-            .expect("valid extension");
+            CvExtension::new("future.vendor", "custom_operation").expect("valid extension");
 
-        assert_eq!(
-            extension.namespace(),
-            "future.vendor"
-        );
-        assert_eq!(
-            extension.name(),
-            "custom_operation"
-        );
+        assert_eq!(extension.namespace(), "future.vendor");
+        assert_eq!(extension.name(), "custom_operation");
     }
 }

@@ -432,8 +432,7 @@ use crate::quantum::scheduling::context::SchedulingContext;
 use crate::quantum::scheduling::errors::SchedulingResult;
 use crate::quantum::scheduling::ir::critical_path::CriticalPathResult;
 use crate::quantum::scheduling::planners::critical_path::{
-    CriticalPathConfig,
-    CriticalPathPlanner,
+    CriticalPathConfig, CriticalPathPlanner,
 };
 use crate::quantum::scheduling::result::SchedulingResult as ScheduleArtifact;
 
@@ -517,10 +516,7 @@ impl CriticalPathAlgorithm {
     /// This does not construct a physical/resource-constrained schedule.
     ///
     /// Use `schedule` when an actual scheduling result is required.
-    pub fn analyze(
-        &self,
-        context: &SchedulingContext,
-    ) -> SchedulingResult<CriticalPathResult> {
+    pub fn analyze(&self, context: &SchedulingContext) -> SchedulingResult<CriticalPathResult> {
         self.planner.analyze(context)
     }
 
@@ -528,10 +524,7 @@ impl CriticalPathAlgorithm {
     ///
     /// Resource, timing, target, dependency, and contextual legality remain
     /// delegated to the canonical planner and its `SchedulingContext`.
-    pub fn schedule(
-        &self,
-        context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact> {
+    pub fn schedule(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         self.planner.plan(context)
     }
 
@@ -556,9 +549,7 @@ impl CriticalPathAlgorithm {
 ///
 /// It does not use global scheduler state and does not cache target-specific
 /// information.
-pub fn schedule(
-    context: &SchedulingContext,
-) -> SchedulingResult<ScheduleArtifact> {
+pub fn schedule(context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
     CriticalPathAlgorithm::new().schedule(context)
 }
 
@@ -566,9 +557,7 @@ pub fn schedule(
 ///
 /// This is useful to callers that need the dependency-only lower bound,
 /// critical operations, slack, or representative critical path.
-pub fn analyze(
-    context: &SchedulingContext,
-) -> SchedulingResult<CriticalPathResult> {
+pub fn analyze(context: &SchedulingContext) -> SchedulingResult<CriticalPathResult> {
     CriticalPathAlgorithm::new().analyze(context)
 }
 
@@ -582,15 +571,9 @@ mod tests {
 
     #[test]
     fn algorithm_has_stable_identity() {
-        assert_eq!(
-            CriticalPathAlgorithm::id(),
-            CP_ALGORITHM_ID
-        );
+        assert_eq!(CriticalPathAlgorithm::id(), CP_ALGORITHM_ID);
 
-        assert_eq!(
-            CriticalPathAlgorithm::version(),
-            CP_ALGORITHM_VERSION
-        );
+        assert_eq!(CriticalPathAlgorithm::version(), CP_ALGORITHM_VERSION);
     }
 
     #[test]
@@ -611,15 +594,10 @@ mod tests {
             .with_non_critical_fill(false)
             .with_earliest_start_preference(false);
 
-        let algorithm =
-            CriticalPathAlgorithm::with_config(config);
+        let algorithm = CriticalPathAlgorithm::with_config(config);
 
         assert!(!algorithm.config().allows_zero_duration());
         assert!(!algorithm.config().allows_non_critical_fill());
-        assert!(
-            !algorithm
-                .config()
-                .prefers_earliest_start()
-        );
+        assert!(!algorithm.config().prefers_earliest_start());
     }
 }

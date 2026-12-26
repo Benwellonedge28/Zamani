@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -92,7 +91,7 @@
 //! loop in an enclosing block or source-item parser. It does not replace the
 //! cursor's token-stream validation or the session's resource accounting.
 
-use super::super::error::{ParseErrorKind, ParseError};
+use super::super::error::{ParseError, ParseErrorKind};
 use super::super::token_cursor::TokenCursor;
 use crate::frontend::lexer::token_kind::TokenKind;
 
@@ -282,9 +281,7 @@ where
         let token = cursor.current().ok_or_else(|| {
             ParseError::new(
                 ParseErrorKind::InternalInvariant {
-                    message: String::from(
-                        "statement parser has no current token",
-                    ),
+                    message: String::from("statement parser has no current token"),
                 },
                 empty_span(),
                 "cannot parse statement: token cursor is not positioned \
@@ -299,9 +296,7 @@ where
         let token = cursor.current().ok_or_else(|| {
             ParseError::new(
                 ParseErrorKind::InternalInvariant {
-                    message: String::from(
-                        "EOF token disappeared during statement dispatch",
-                    ),
+                    message: String::from("EOF token disappeared during statement dispatch"),
                 },
                 empty_span(),
                 "cannot parse statement: invalid cursor state",
@@ -332,9 +327,7 @@ where
         | TokenKind::KeywordTrait
         | TokenKind::KeywordImpl
         | TokenKind::KeywordClass
-        | TokenKind::KeywordInterface => {
-            grammar.parse_local_declaration(cursor)
-        }
+        | TokenKind::KeywordInterface => grammar.parse_local_declaration(cursor),
 
         // Core control flow.
         TokenKind::KeywordIf => grammar.parse_if_statement(cursor),
@@ -364,17 +357,13 @@ where
 
         // Expression statements use the same expression grammar and
         // precedence model as every other expression context.
-        other if grammar.can_start_expression(other) => {
-            grammar.parse_expression_statement(cursor)
-        }
+        other if grammar.can_start_expression(other) => grammar.parse_expression_statement(cursor),
 
         _ => {
             let token = cursor.current().ok_or_else(|| {
                 ParseError::new(
                     ParseErrorKind::InternalInvariant {
-                        message: String::from(
-                            "current token disappeared during error reporting",
-                        ),
+                        message: String::from("current token disappeared during error reporting"),
                     },
                     empty_span(),
                     "cannot report an unrecognized statement start",
@@ -401,9 +390,7 @@ where
 
     let after = cursor.position();
     if after <= before {
-        let span = cursor
-            .current_span()
-            .unwrap_or_else(|_| empty_span());
+        let span = cursor.current_span().unwrap_or_else(|_| empty_span());
 
         return Err(ParseError::new(
             ParseErrorKind::InternalInvariant {

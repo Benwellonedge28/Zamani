@@ -192,11 +192,7 @@
 
 use std::fmt;
 
-use super::block::{
-    BlockDescriptor,
-    BlockId,
-    BlockKind,
-};
+use super::block::{BlockDescriptor, BlockId, BlockKind};
 
 // ============================================================================
 // Loop identifiers
@@ -367,10 +363,7 @@ impl IterationBound {
     /// Returns true when a finite maximum is statically known.
     #[must_use]
     pub const fn has_finite_maximum(self) -> bool {
-        matches!(
-            self,
-            Self::Exact(_) | Self::Bounded { .. }
-        )
+        matches!(self, Self::Exact(_) | Self::Bounded { .. })
     }
 
     /// Returns true when the loop can execute zero times.
@@ -379,9 +372,7 @@ impl IterationBound {
         match self {
             Self::Exact(count) => count == 0,
             Self::Bounded { min, .. } => min == 0,
-            Self::DynamicFinite
-            | Self::Unbounded
-            | Self::Unknown => true,
+            Self::DynamicFinite | Self::Unbounded | Self::Unknown => true,
         }
     }
 
@@ -391,9 +382,7 @@ impl IterationBound {
         match self {
             Self::Exact(count) => count > 0,
             Self::Bounded { min, .. } => min > 0,
-            Self::DynamicFinite
-            | Self::Unbounded
-            | Self::Unknown => false,
+            Self::DynamicFinite | Self::Unbounded | Self::Unknown => false,
         }
     }
 
@@ -402,10 +391,7 @@ impl IterationBound {
     pub const fn exact_count(self) -> Option<usize> {
         match self {
             Self::Exact(count) => Some(count),
-            Self::Bounded { .. }
-            | Self::DynamicFinite
-            | Self::Unbounded
-            | Self::Unknown => None,
+            Self::Bounded { .. } | Self::DynamicFinite | Self::Unbounded | Self::Unknown => None,
         }
     }
 
@@ -415,9 +401,7 @@ impl IterationBound {
         match self {
             Self::Exact(count) => Some(count),
             Self::Bounded { max, .. } => Some(max),
-            Self::DynamicFinite
-            | Self::Unbounded
-            | Self::Unknown => None,
+            Self::DynamicFinite | Self::Unbounded | Self::Unknown => None,
         }
     }
 
@@ -427,9 +411,7 @@ impl IterationBound {
         match self {
             Self::Exact(count) => Some(count),
             Self::Bounded { min, .. } => Some(min),
-            Self::DynamicFinite
-            | Self::Unbounded
-            | Self::Unknown => None,
+            Self::DynamicFinite | Self::Unbounded | Self::Unknown => None,
         }
     }
 
@@ -558,22 +540,14 @@ impl LoopCarriedState {
     /// Returns true when quantum state is carried across iterations.
     #[must_use]
     pub const fn carries_quantum_state(self) -> bool {
-        matches!(
-            self,
-            Self::Quantum
-                | Self::ClassicalAndQuantum
-        )
+        matches!(self, Self::Quantum | Self::ClassicalAndQuantum)
     }
 
     /// Returns true when measurement state participates in loop-carried
     /// semantics.
     #[must_use]
     pub const fn carries_measurement_dependency(self) -> bool {
-        matches!(
-            self,
-            Self::Measurement
-                | Self::ClassicalAndQuantum
-        )
+        matches!(self, Self::Measurement | Self::ClassicalAndQuantum)
     }
 
     /// Returns true when the optimizer must conservatively assume unknown
@@ -741,26 +715,21 @@ impl LoopSummary {
         let minimum = bound.minimum();
         let maximum = bound.maximum();
 
-        let guarantees_one =
-            kind.guarantees_one_iteration()
-                && !condition.is_always_false();
+        let guarantees_one = kind.guarantees_one_iteration() && !condition.is_always_false();
 
-        let may_execute_zero =
-            if guarantees_one {
+        let may_execute_zero = if guarantees_one {
+            false
+        } else {
+            bound.may_execute_zero_times()
+        };
+
+        let statically_terminating = match bound {
+            IterationBound::Exact(_) | IterationBound::Bounded { .. } => true,
+
+            IterationBound::DynamicFinite | IterationBound::Unbounded | IterationBound::Unknown => {
                 false
-            } else {
-                bound.may_execute_zero_times()
-            };
-
-        let statically_terminating =
-            match bound {
-                IterationBound::Exact(_)
-                | IterationBound::Bounded { .. } => true,
-
-                IterationBound::DynamicFinite
-                | IterationBound::Unbounded
-                | IterationBound::Unknown => false,
-            };
+            }
+        };
 
         Self {
             min_iterations: minimum,
@@ -904,10 +873,7 @@ impl LoopStructure {
     ///
     /// This makes the constructor safe for use by future control-flow
     /// discovery code.
-    pub fn new(
-        id: LoopId,
-        body: BlockDescriptor,
-    ) -> Result<Self, LoopError> {
+    pub fn new(id: LoopId, body: BlockDescriptor) -> Result<Self, LoopError> {
         validate_body_block(&body)?;
 
         let bound = IterationBound::Unknown;
@@ -929,11 +895,7 @@ impl LoopStructure {
             body_validated: true,
             structure_validated: true,
             capabilities: LoopCapabilities::conservative(),
-            summary: LoopSummary::from_bound(
-                bound,
-                LoopKind::Generic,
-                condition_kind,
-            ),
+            summary: LoopSummary::from_bound(bound, LoopKind::Generic, condition_kind),
         })
     }
 
@@ -1126,8 +1088,7 @@ impl LoopStructure {
     /// Returns true when summary/fixed-point optimization is available.
     #[must_use]
     pub const fn permits_summary_optimization(&self) -> bool {
-        self.capabilities.summary_optimization()
-            && self.capabilities.fixed_point_optimization()
+        self.capabilities.summary_optimization() && self.capabilities.fixed_point_optimization()
     }
 
     /// Returns a compact semantic classification useful to planners.
@@ -1146,9 +1107,7 @@ impl LoopStructure {
                 return LoopOptimizationClass::SingleIteration;
             }
 
-            if self.is_measurement_dependent()
-                || self.carries_quantum_state()
-            {
+            if self.is_measurement_dependent() || self.carries_quantum_state() {
                 return LoopOptimizationClass::StaticCountWithState;
             }
 
@@ -1157,26 +1116,18 @@ impl LoopStructure {
 
         match self.bound {
             IterationBound::Bounded { .. } => {
-                if self.is_measurement_dependent()
-                    || self.carries_quantum_state()
-                {
+                if self.is_measurement_dependent() || self.carries_quantum_state() {
                     LoopOptimizationClass::BoundedRuntime
                 } else {
                     LoopOptimizationClass::Bounded
                 }
             }
 
-            IterationBound::DynamicFinite => {
-                LoopOptimizationClass::DynamicFinite
-            }
+            IterationBound::DynamicFinite => LoopOptimizationClass::DynamicFinite,
 
-            IterationBound::Unbounded => {
-                LoopOptimizationClass::PotentiallyUnbounded
-            }
+            IterationBound::Unbounded => LoopOptimizationClass::PotentiallyUnbounded,
 
-            IterationBound::Unknown => {
-                LoopOptimizationClass::Unknown
-            }
+            IterationBound::Unknown => LoopOptimizationClass::Unknown,
 
             IterationBound::Exact(_) => {
                 // Already handled above.
@@ -1244,9 +1195,7 @@ impl LoopOptimizationClass {
     pub const fn has_static_cardinality(self) -> bool {
         matches!(
             self,
-            Self::SingleIteration
-                | Self::ExactCount
-                | Self::StaticCountWithState
+            Self::SingleIteration | Self::ExactCount | Self::StaticCountWithState
         )
     }
 
@@ -1255,9 +1204,7 @@ impl LoopOptimizationClass {
     pub const fn requires_summary_strategy(self) -> bool {
         matches!(
             self,
-            Self::DynamicFinite
-                | Self::PotentiallyUnbounded
-                | Self::Unknown
+            Self::DynamicFinite | Self::PotentiallyUnbounded | Self::Unknown
         )
     }
 }
@@ -1356,11 +1303,7 @@ impl LoopBuilder {
 
     /// Sets the enclosing loop.
     #[must_use]
-    pub const fn with_parent(
-        mut self,
-        parent: LoopId,
-        depth: usize,
-    ) -> Self {
+    pub const fn with_parent(mut self, parent: LoopId, depth: usize) -> Self {
         self.parent = Some(parent);
         self.depth = depth;
         self
@@ -1368,30 +1311,21 @@ impl LoopBuilder {
 
     /// Sets the loop iteration bound.
     #[must_use]
-    pub const fn with_bound(
-        mut self,
-        bound: IterationBound,
-    ) -> Self {
+    pub const fn with_bound(mut self, bound: IterationBound) -> Self {
         self.bound = bound;
         self
     }
 
     /// Sets the loop condition classification.
     #[must_use]
-    pub const fn with_condition_kind(
-        mut self,
-        condition_kind: LoopConditionKind,
-    ) -> Self {
+    pub const fn with_condition_kind(mut self, condition_kind: LoopConditionKind) -> Self {
         self.condition_kind = condition_kind;
         self
     }
 
     /// Sets the loop-carried state classification.
     #[must_use]
-    pub const fn with_carried_state(
-        mut self,
-        carried_state: LoopCarriedState,
-    ) -> Self {
+    pub const fn with_carried_state(mut self, carried_state: LoopCarriedState) -> Self {
         self.carried_state = carried_state;
         self
     }
@@ -1405,19 +1339,16 @@ impl LoopBuilder {
 
     /// Marks the structure as validated.
     #[must_use]
-    pub const fn structure_validated(
-        mut self,
-        validated: bool,
-    ) -> Self {
+    pub const fn structure_validated(mut self, validated: bool) -> Self {
         self.structure_validated = validated;
         self
     }
 
     /// Finalizes the loop after structural validation.
     pub fn build(self) -> Result<LoopStructure, LoopError> {
-        let body = self.body.ok_or(LoopError::MissingBody {
-            loop_id: self.id,
-        })?;
+        let body = self
+            .body
+            .ok_or(LoopError::MissingBody { loop_id: self.id })?;
 
         if !self.body_validated {
             return Err(LoopError::BodyNotValidated {
@@ -1437,11 +1368,7 @@ impl LoopBuilder {
 
         validate_iteration_bound(self.bound)?;
 
-        let summary = LoopSummary::from_bound(
-            self.bound,
-            self.kind,
-            self.condition_kind,
-        );
+        let summary = LoopSummary::from_bound(self.bound, self.kind, self.condition_kind);
 
         let capabilities = derive_capabilities(
             self.kind,
@@ -1519,10 +1446,7 @@ impl LoopForest {
     /// Adds a loop.
     ///
     /// Loop IDs must be unique within this invocation.
-    pub fn insert(
-        &mut self,
-        loop_structure: LoopStructure,
-    ) -> Result<(), LoopError> {
+    pub fn insert(&mut self, loop_structure: LoopStructure) -> Result<(), LoopError> {
         if self
             .loops
             .iter()
@@ -1540,10 +1464,7 @@ impl LoopForest {
                 });
             }
 
-            let parent_exists =
-                self.loops.iter().any(|existing| {
-                    existing.id() == parent
-                });
+            let parent_exists = self.loops.iter().any(|existing| existing.id() == parent);
 
             if !parent_exists {
                 return Err(LoopError::MissingParent {
@@ -1574,23 +1495,15 @@ impl LoopForest {
     }
 
     /// Returns child loops of a parent.
-    pub fn children(
-        &self,
-        parent: LoopId,
-    ) -> impl Iterator<Item = &LoopStructure> {
+    pub fn children(&self, parent: LoopId) -> impl Iterator<Item = &LoopStructure> {
         self.loops
             .iter()
             .filter(move |item| item.parent() == Some(parent))
     }
 
     /// Returns loops whose body is the specified block.
-    pub fn loops_for_body(
-        &self,
-        body: BlockId,
-    ) -> impl Iterator<Item = &LoopStructure> {
-        self.loops
-            .iter()
-            .filter(move |item| item.body() == body)
+    pub fn loops_for_body(&self, body: BlockId) -> impl Iterator<Item = &LoopStructure> {
+        self.loops.iter().filter(move |item| item.body() == body)
     }
 
     /// Returns true if any loop has the supplied ID.
@@ -1626,14 +1539,10 @@ impl<'a> IntoIterator for &'a LoopForest {
 ///
 /// It does not inspect individual gates.
 #[must_use]
-pub fn permits_body_only_optimization(
-    loop_structure: &LoopStructure,
-) -> bool {
+pub fn permits_body_only_optimization(loop_structure: &LoopStructure) -> bool {
     loop_structure.body_validated()
         && loop_structure.structure_validated()
-        && loop_structure
-            .capabilities()
-            .body_local_optimization()
+        && loop_structure.capabilities().body_local_optimization()
 }
 
 /// Determines whether a loop should be treated as a summary rather than
@@ -1641,9 +1550,7 @@ pub fn permits_body_only_optimization(
 ///
 /// This is the preferred strategy for very large or unbounded loops.
 #[must_use]
-pub fn should_prefer_summary(
-    loop_structure: &LoopStructure,
-) -> bool {
+pub fn should_prefer_summary(loop_structure: &LoopStructure) -> bool {
     loop_structure
         .optimization_class()
         .requires_summary_strategy()
@@ -1655,10 +1562,7 @@ pub fn should_prefer_summary(
 /// This helper does not perform the multiplication because the caller may have
 /// a different integer representation for metrics.
 #[must_use]
-pub fn can_multiply_iterations(
-    loop_structure: &LoopStructure,
-    per_iteration: usize,
-) -> bool {
+pub fn can_multiply_iterations(loop_structure: &LoopStructure, per_iteration: usize) -> bool {
     match loop_structure.bound().maximum() {
         Some(maximum) => maximum.checked_mul(per_iteration).is_some(),
 
@@ -1690,26 +1594,20 @@ pub fn checked_iteration_product(
 ///
 /// This is useful for summary analyses that aggregate preheader/body/latch/exit
 /// operation counts without risking integer wraparound.
-pub fn checked_add_cost(
-    left: usize,
-    right: usize,
-) -> Result<usize, LoopError> {
-    left.checked_add(right).ok_or(LoopError::ArithmeticOverflow {
-        operation: "loop cost accumulation",
-    })
+pub fn checked_add_cost(left: usize, right: usize) -> Result<usize, LoopError> {
+    left.checked_add(right)
+        .ok_or(LoopError::ArithmeticOverflow {
+            operation: "loop cost accumulation",
+        })
 }
 
 // ============================================================================
 // Validation
 // ============================================================================
 
-fn validate_body_block(
-    body: &BlockDescriptor,
-) -> Result<(), LoopError> {
+fn validate_body_block(body: &BlockDescriptor) -> Result<(), LoopError> {
     if body.kind() == BlockKind::Unknown {
-        return Err(LoopError::InvalidBodyKind {
-            body: body.id(),
-        });
+        return Err(LoopError::InvalidBodyKind { body: body.id() });
     }
 
     if body.len() == 0
@@ -1762,9 +1660,7 @@ fn validate_loop_edges(
     Ok(())
 }
 
-fn validate_iteration_bound(
-    bound: IterationBound,
-) -> Result<(), LoopError> {
+fn validate_iteration_bound(bound: IterationBound) -> Result<(), LoopError> {
     match bound {
         IterationBound::Bounded { min, max } if min > max => {
             Err(LoopError::InvalidIterationRange { min, max })
@@ -1808,55 +1704,37 @@ fn derive_capabilities(
             | LoopCarriedState::Unknown
     );
 
-    let runtime_condition_blocks_exact_unroll =
-        condition.is_runtime_dependent();
+    let runtime_condition_blocks_exact_unroll = condition.is_runtime_dependent();
 
     let exact_count = bound.is_exact();
 
     let exact_unroll_candidate =
-        exact_count
-            && !state_blocks_unrolling
-            && !runtime_condition_blocks_exact_unroll;
+        exact_count && !state_blocks_unrolling && !runtime_condition_blocks_exact_unroll;
 
-    let partial_unroll_candidate =
-        bound.has_finite_maximum()
-            && !matches!(
-                carried_state,
-                LoopCarriedState::Unknown
-            )
-            && !condition.is_always_false();
+    let partial_unroll_candidate = bound.has_finite_maximum()
+        && !matches!(carried_state, LoopCarriedState::Unknown)
+        && !condition.is_always_false();
 
-    let body_local_optimization =
-        !condition.is_always_false();
+    let body_local_optimization = !condition.is_always_false();
 
-    let invariant_analysis =
-        !matches!(
-            carried_state,
-            LoopCarriedState::Unknown
+    let invariant_analysis = !matches!(carried_state, LoopCarriedState::Unknown);
+
+    let cardinality_simplification = bound.has_finite_maximum() || condition.is_always_false();
+
+    let summary_optimization = matches!(
+        bound,
+        IterationBound::DynamicFinite | IterationBound::Unbounded | IterationBound::Unknown
+    ) || state_blocks_unrolling;
+
+    let fixed_point_optimization = body_local_optimization
+        && matches!(
+            kind,
+            LoopKind::While
+                | LoopKind::DoWhile
+                | LoopKind::For
+                | LoopKind::Generic
+                | LoopKind::Generated
         );
-
-    let cardinality_simplification =
-        bound.has_finite_maximum()
-            || condition.is_always_false();
-
-    let summary_optimization =
-        matches!(
-            bound,
-            IterationBound::DynamicFinite
-                | IterationBound::Unbounded
-                | IterationBound::Unknown
-        ) || state_blocks_unrolling;
-
-    let fixed_point_optimization =
-        body_local_optimization
-            && matches!(
-                kind,
-                LoopKind::While
-                    | LoopKind::DoWhile
-                    | LoopKind::For
-                    | LoopKind::Generic
-                    | LoopKind::Generated
-            );
 
     LoopCapabilities {
         body_analyzable: true,
@@ -1952,10 +1830,7 @@ impl fmt::Display for LoopError {
             }
 
             Self::BodyNotValidated { loop_id, body } => {
-                write!(
-                    formatter,
-                    "{loop_id} body {body} was not validated"
-                )
+                write!(formatter, "{loop_id} body {body} was not validated")
             }
 
             Self::InvalidBodyKind { body } => {
@@ -1966,10 +1841,7 @@ impl fmt::Display for LoopError {
                 )
             }
 
-            Self::DuplicateBlockRole {
-                loop_id,
-                block,
-            } => {
+            Self::DuplicateBlockRole { loop_id, block } => {
                 write!(
                     formatter,
                     "{loop_id} uses block {block} for multiple structural roles"
@@ -1985,31 +1857,19 @@ impl fmt::Display for LoopError {
             }
 
             Self::DuplicateLoopId { loop_id } => {
-                write!(
-                    formatter,
-                    "duplicate loop identifier {loop_id}"
-                )
+                write!(formatter, "duplicate loop identifier {loop_id}")
             }
 
             Self::SelfParent { loop_id } => {
-                write!(
-                    formatter,
-                    "{loop_id} cannot be its own parent"
-                )
+                write!(formatter, "{loop_id} cannot be its own parent")
             }
 
             Self::MissingParent { loop_id, parent } => {
-                write!(
-                    formatter,
-                    "{loop_id} references missing parent {parent}"
-                )
+                write!(formatter, "{loop_id} references missing parent {parent}")
             }
 
             Self::ArithmeticOverflow { operation } => {
-                write!(
-                    formatter,
-                    "arithmetic overflow during {operation}"
-                )
+                write!(formatter, "arithmetic overflow during {operation}")
             }
         }
     }
@@ -2026,12 +1886,8 @@ mod tests {
     use super::*;
 
     fn block(id: usize, kind: BlockKind) -> BlockDescriptor {
-        BlockDescriptor::new(
-            BlockId::new(id),
-            id..id.saturating_add(1),
-            kind,
-        )
-        .expect("test block must be valid")
+        BlockDescriptor::new(BlockId::new(id), id..id.saturating_add(1), kind)
+            .expect("test block must be valid")
     }
 
     #[test]
@@ -2056,25 +1912,16 @@ mod tests {
 
     #[test]
     fn bounded_range_is_validated() {
-        let bound = IterationBound::bounded(2, 10)
-            .expect("2..10 is valid");
+        let bound = IterationBound::bounded(2, 10).expect("2..10 is valid");
 
-        assert_eq!(
-            bound.minimum(),
-            Some(2)
-        );
-        assert_eq!(
-            bound.maximum(),
-            Some(10)
-        );
+        assert_eq!(bound.minimum(), Some(2));
+        assert_eq!(bound.maximum(), Some(10));
         assert!(!bound.may_execute_zero_times());
     }
 
     #[test]
     fn invalid_bounded_range_is_rejected() {
-        assert!(
-            IterationBound::bounded(10, 2).is_none()
-        );
+        assert!(IterationBound::bounded(10, 2).is_none());
     }
 
     #[test]
@@ -2121,10 +1968,7 @@ mod tests {
             loop_structure.optimization_class(),
             LoopOptimizationClass::SingleIteration
         );
-        assert_eq!(
-            loop_structure.exact_iteration_count(),
-            Some(1)
-        );
+        assert_eq!(loop_structure.exact_iteration_count(), Some(1));
     }
 
     #[test]
@@ -2142,9 +1986,7 @@ mod tests {
             .build()
             .expect("loop should build");
 
-        assert!(
-            loop_structure.is_exact_unroll_candidate()
-        );
+        assert!(loop_structure.is_exact_unroll_candidate());
     }
 
     #[test]
@@ -2155,21 +1997,15 @@ mod tests {
             .with_kind(LoopKind::For)
             .with_body(body.id())
             .with_bound(IterationBound::Exact(8))
-            .with_condition_kind(
-                LoopConditionKind::MeasurementDependent,
-            )
+            .with_condition_kind(LoopConditionKind::MeasurementDependent)
             .with_carried_state(LoopCarriedState::Measurement)
             .body_validated(true)
             .structure_validated(true)
             .build()
             .expect("loop should build");
 
-        assert!(
-            !loop_structure.is_exact_unroll_candidate()
-        );
-        assert!(
-            loop_structure.is_measurement_dependent()
-        );
+        assert!(!loop_structure.is_exact_unroll_candidate());
+        assert!(loop_structure.is_measurement_dependent());
     }
 
     #[test]
@@ -2187,9 +2023,7 @@ mod tests {
             .build()
             .expect("loop should build");
 
-        assert!(
-            !loop_structure.is_exact_unroll_candidate()
-        );
+        assert!(!loop_structure.is_exact_unroll_candidate());
         assert!(loop_structure.carries_quantum_state());
     }
 
@@ -2209,31 +2043,22 @@ mod tests {
             .expect("loop should build");
 
         assert!(should_prefer_summary(&loop_structure));
-        assert!(
-            permits_body_only_optimization(&loop_structure)
-        );
+        assert!(permits_body_only_optimization(&loop_structure));
     }
 
     #[test]
     fn large_iteration_product_is_checked() {
         assert_eq!(
-            checked_iteration_product(10, 20)
-                .expect("10 * 20 must fit"),
+            checked_iteration_product(10, 20).expect("10 * 20 must fit"),
             200
         );
     }
 
     #[test]
     fn iteration_product_overflow_is_rejected() {
-        let result =
-            checked_iteration_product(usize::MAX, 2);
+        let result = checked_iteration_product(usize::MAX, 2);
 
-        assert!(
-            matches!(
-                result,
-                Err(LoopError::ArithmeticOverflow { .. })
-            )
-        );
+        assert!(matches!(result, Err(LoopError::ArithmeticOverflow { .. })));
     }
 
     #[test]
@@ -2256,16 +2081,12 @@ mod tests {
 
         let mut forest = LoopForest::new();
 
-        forest
-            .insert(first)
-            .expect("first insertion must succeed");
+        forest.insert(first).expect("first insertion must succeed");
 
-        assert!(
-            matches!(
-                forest.insert(second),
-                Err(LoopError::DuplicateLoopId { .. })
-            )
-        );
+        assert!(matches!(
+            forest.insert(second),
+            Err(LoopError::DuplicateLoopId { .. })
+        ));
     }
 
     #[test]
@@ -2294,14 +2115,8 @@ mod tests {
         forest.insert(child).expect("child insertion");
 
         assert_eq!(forest.len(), 2);
-        assert_eq!(
-            forest.children(LoopId::new(0)).count(),
-            1
-        );
-        assert_eq!(
-            forest.roots().count(),
-            1
-        );
+        assert_eq!(forest.children(LoopId::new(0)).count(), 1);
+        assert_eq!(forest.roots().count(), 1);
     }
 
     #[test]
@@ -2327,31 +2142,21 @@ mod tests {
         forest.insert(first).expect("first insertion");
         forest.insert(second).expect("second insertion");
 
-        let ids: Vec<LoopId> =
-            forest
-                .loops_for_body(body.id())
-                .map(LoopStructure::id)
-                .collect();
+        let ids: Vec<LoopId> = forest
+            .loops_for_body(body.id())
+            .map(LoopStructure::id)
+            .collect();
 
-        assert_eq!(
-            ids,
-            vec![LoopId::new(0), LoopId::new(1)]
-        );
+        assert_eq!(ids, vec![LoopId::new(0), LoopId::new(1)]);
     }
 
     #[test]
     fn checked_cost_addition_detects_overflow() {
-        assert_eq!(
-            checked_add_cost(4, 5)
-                .expect("4 + 5 must fit"),
-            9
-        );
+        assert_eq!(checked_add_cost(4, 5).expect("4 + 5 must fit"), 9);
 
-        assert!(
-            matches!(
-                checked_add_cost(usize::MAX, 1),
-                Err(LoopError::ArithmeticOverflow { .. })
-            )
-        );
+        assert!(matches!(
+            checked_add_cost(usize::MAX, 1),
+            Err(LoopError::ArithmeticOverflow { .. })
+        ));
     }
 }

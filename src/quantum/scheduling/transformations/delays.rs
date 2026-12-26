@@ -580,17 +580,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::quantum::ir::scheduling::{
-    ScheduleResource,
-    ScheduledOperation,
-};
-use crate::quantum::ir::timing::{
-    DelaySpec,
-    Duration,
-    TimeInterval,
-    TimePoint,
-    TimingError,
-};
+use crate::quantum::ir::scheduling::{ScheduleResource, ScheduledOperation};
+use crate::quantum::ir::timing::{DelaySpec, Duration, TimeInterval, TimePoint, TimingError};
 
 // =============================================================================
 // Public errors
@@ -643,12 +634,12 @@ impl fmt::Display for DelayMaterializationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration { message } => {
-                write!(formatter, "invalid delay materialization configuration: {message}")
+                write!(
+                    formatter,
+                    "invalid delay materialization configuration: {message}"
+                )
             }
-            Self::InvalidScheduleTiming {
-                operation,
-                message,
-            } => {
+            Self::InvalidScheduleTiming { operation, message } => {
                 if let Some(operation) = operation {
                     write!(
                         formatter,
@@ -659,7 +650,10 @@ impl fmt::Display for DelayMaterializationError {
                 }
             }
             Self::Timing { source } => {
-                write!(formatter, "timing error while materializing delay: {source}")
+                write!(
+                    formatter,
+                    "timing error while materializing delay: {source}"
+                )
             }
             Self::InvalidDelayInterval {
                 resource,
@@ -792,10 +786,7 @@ impl DelayMaterializationConfig {
 
     /// Sets the resource scope.
     #[must_use]
-    pub const fn with_resource_scope(
-        mut self,
-        scope: DelayResourceScope,
-    ) -> Self {
+    pub const fn with_resource_scope(mut self, scope: DelayResourceScope) -> Self {
         self.resource_scope = scope;
         self
     }
@@ -825,10 +816,7 @@ impl DelayMaterializationConfig {
     /// When enabled, adjacent gaps remain associated with their immediate
     /// predecessor/successor operations.
     #[must_use]
-    pub const fn with_preserve_boundaries(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_preserve_boundaries(mut self, enabled: bool) -> Self {
         self.preserve_boundaries = enabled;
         self
     }
@@ -962,17 +950,13 @@ impl DelayRequest {
 
     /// Returns the immediately preceding scheduled operation, if any.
     #[must_use]
-    pub const fn predecessor(
-        &self,
-    ) -> Option<crate::quantum::ir::identity::OperationId> {
+    pub const fn predecessor(&self) -> Option<crate::quantum::ir::identity::OperationId> {
         self.predecessor
     }
 
     /// Returns the immediately following scheduled operation, if any.
     #[must_use]
-    pub const fn successor(
-        &self,
-    ) -> Option<crate::quantum::ir::identity::OperationId> {
+    pub const fn successor(&self) -> Option<crate::quantum::ir::identity::OperationId> {
         self.successor
     }
 
@@ -1008,16 +992,14 @@ impl DelayRequest {
             DelaySpec::Fixed(duration) if duration == interval_duration => {}
             DelaySpec::Fixed(_) => {
                 return Err(DelayMaterializationError::VerificationFailed {
-                    message:
-                        "DelaySpec duration does not equal the materialized interval duration"
-                            .to_owned(),
+                    message: "DelaySpec duration does not equal the materialized interval duration"
+                        .to_owned(),
                 });
             }
             _ => {
                 return Err(DelayMaterializationError::VerificationFailed {
-                    message:
-                        "materialized schedule gap did not produce a fixed concrete DelaySpec"
-                            .to_owned(),
+                    message: "materialized schedule gap did not produce a fixed concrete DelaySpec"
+                        .to_owned(),
                 });
             }
         }
@@ -1040,9 +1022,7 @@ impl DelayMaterializationPlan {
     /// Creates a plan from already validated requests.
     ///
     /// Requests are sorted into deterministic canonical order.
-    pub fn new(
-        mut requests: Vec<DelayRequest>,
-    ) -> DelayMaterializationResult<Self> {
+    pub fn new(mut requests: Vec<DelayRequest>) -> DelayMaterializationResult<Self> {
         requests.sort_by(|left, right| {
             left.start()
                 .cmp(&right.start())
@@ -1092,9 +1072,7 @@ impl DelayMaterializationPlan {
     ///
     /// This is a diagnostic aggregate only. If several resources are idle at
     /// the same time, their durations are intentionally counted independently.
-    pub fn total_resource_idle_time(
-        &self,
-    ) -> DelayMaterializationResult<Duration> {
+    pub fn total_resource_idle_time(&self) -> DelayMaterializationResult<Duration> {
         let mut total = Duration::ZERO;
 
         for request in &self.requests {
@@ -1116,24 +1094,17 @@ impl DelayMaterializationPlan {
         // merely because their temporal intervals overlap.
         //
         // For the same resource, materialized delays must not overlap.
-        let mut previous_by_resource: BTreeMap<
-            ScheduleResource,
-            &DelayRequest,
-        > = BTreeMap::new();
+        let mut previous_by_resource: BTreeMap<ScheduleResource, &DelayRequest> = BTreeMap::new();
 
         for request in &self.requests {
-            if let Some(previous) =
-                previous_by_resource.get(&request.resource())
-            {
+            if let Some(previous) = previous_by_resource.get(&request.resource()) {
                 if previous.interval().overlaps(request.interval()) {
-                    return Err(
-                        DelayMaterializationError::VerificationFailed {
-                            message: format!(
-                                "overlapping materialized delays for resource {:?}",
-                                request.resource()
-                            ),
-                        },
-                    );
+                    return Err(DelayMaterializationError::VerificationFailed {
+                        message: format!(
+                            "overlapping materialized delays for resource {:?}",
+                            request.resource()
+                        ),
+                    });
                 }
             }
 
@@ -1169,9 +1140,7 @@ pub struct DelayMaterializer {
 
 impl DelayMaterializer {
     /// Creates a materializer from explicit configuration.
-    pub fn new(
-        configuration: DelayMaterializationConfig,
-    ) -> DelayMaterializationResult<Self> {
+    pub fn new(configuration: DelayMaterializationConfig) -> DelayMaterializationResult<Self> {
         configuration.validate()?;
 
         Ok(Self { configuration })
@@ -1179,9 +1148,7 @@ impl DelayMaterializer {
 
     /// Returns the materializer configuration.
     #[must_use]
-    pub const fn configuration(
-        &self,
-    ) -> DelayMaterializationConfig {
+    pub const fn configuration(&self) -> DelayMaterializationConfig {
         self.configuration
     }
 
@@ -1220,18 +1187,11 @@ impl DelayMaterializer {
 
         let selected = self.collect_selected_operations(operations);
 
-        let mut by_resource: BTreeMap<
-            ScheduleResource,
-            Vec<ScheduledOperation>,
-        > = BTreeMap::new();
+        let mut by_resource: BTreeMap<ScheduleResource, Vec<ScheduledOperation>> = BTreeMap::new();
 
         for operation in selected {
             for resource in operation.resources().iter().copied() {
-                if self
-                    .configuration
-                    .resource_scope()
-                    .accepts(resource)
-                {
+                if self.configuration.resource_scope().accepts(resource) {
                     by_resource
                         .entry(resource)
                         .or_default()
@@ -1264,26 +1224,22 @@ impl DelayMaterializer {
     ) -> DelayMaterializationResult<()> {
         if self.configuration.materialize_leading() && window_start.is_none() {
             return Err(DelayMaterializationError::InvalidConfiguration {
-                message:
-                    "leading delay materialization requires an explicit window start"
-                        .to_owned(),
+                message: "leading delay materialization requires an explicit window start"
+                    .to_owned(),
             });
         }
 
         if self.configuration.materialize_trailing() && window_end.is_none() {
             return Err(DelayMaterializationError::InvalidConfiguration {
-                message:
-                    "trailing delay materialization requires an explicit window end"
-                        .to_owned(),
+                message: "trailing delay materialization requires an explicit window end"
+                    .to_owned(),
             });
         }
 
         if let (Some(start), Some(end)) = (window_start, window_end) {
             if start > end {
                 return Err(DelayMaterializationError::InvalidConfiguration {
-                    message:
-                        "materialization window start must not exceed its end"
-                            .to_owned(),
+                    message: "materialization window start must not exceed its end".to_owned(),
                 });
             }
         }
@@ -1291,19 +1247,14 @@ impl DelayMaterializer {
         Ok(())
     }
 
-    fn collect_selected_operations<I>(
-        &self,
-        operations: I,
-    ) -> Vec<ScheduledOperation>
+    fn collect_selected_operations<I>(&self, operations: I) -> Vec<ScheduledOperation>
     where
         I: IntoIterator<Item = ScheduledOperation>,
     {
         operations.into_iter().collect()
     }
 
-    fn canonicalize_operations(
-        operations: &mut [ScheduledOperation],
-    ) {
+    fn canonicalize_operations(operations: &mut [ScheduledOperation]) {
         operations.sort_by(|left, right| {
             left.start()
                 .cmp(&right.start())
@@ -1329,13 +1280,10 @@ impl DelayMaterializer {
         }
 
         if self.configuration.materialize_leading() {
-            let start = window_start.ok_or_else(|| {
-                DelayMaterializationError::InvalidConfiguration {
-                    message:
-                        "leading materialization enabled without a window start"
-                            .to_owned(),
-                }
-            })?;
+            let start =
+                window_start.ok_or_else(|| DelayMaterializationError::InvalidConfiguration {
+                    message: "leading materialization enabled without a window start".to_owned(),
+                })?;
 
             let first = &operations[0];
 
@@ -1362,17 +1310,15 @@ impl DelayMaterializer {
             let next = &pair[1];
 
             if previous.end() > next.start() {
-                return Err(
-                    DelayMaterializationError::InvalidScheduleTiming {
-                        operation: Some(next.operation_id()),
-                        message: format!(
-                            "resource {:?} has overlapping operations: {:?} ends after {:?} starts",
-                            resource,
-                            previous.operation_id(),
-                            next.operation_id()
-                        ),
-                    },
-                );
+                return Err(DelayMaterializationError::InvalidScheduleTiming {
+                    operation: Some(next.operation_id()),
+                    message: format!(
+                        "resource {:?} has overlapping operations: {:?} ends after {:?} starts",
+                        resource,
+                        previous.operation_id(),
+                        next.operation_id()
+                    ),
+                });
             }
 
             if previous.end() < next.start() {
@@ -1394,20 +1340,15 @@ impl DelayMaterializer {
         }
 
         if self.configuration.materialize_trailing() {
-            let end = window_end.ok_or_else(|| {
-                DelayMaterializationError::InvalidConfiguration {
-                    message:
-                        "trailing materialization enabled without a window end"
-                            .to_owned(),
-                }
-            })?;
+            let end =
+                window_end.ok_or_else(|| DelayMaterializationError::InvalidConfiguration {
+                    message: "trailing materialization enabled without a window end".to_owned(),
+                })?;
 
             let last = operations.last().ok_or_else(|| {
                 DelayMaterializationError::InvalidScheduleTiming {
                     operation: None,
-                    message:
-                        "resource operation collection unexpectedly became empty"
-                            .to_owned(),
+                    message: "resource operation collection unexpectedly became empty".to_owned(),
                 }
             })?;
 
@@ -1447,12 +1388,10 @@ impl DelayMaterializer {
             });
         }
 
-        TimeInterval::new(start, end).map_err(|_| {
-            DelayMaterializationError::InvalidDelayInterval {
-                resource,
-                start,
-                end,
-            }
+        TimeInterval::new(start, end).map_err(|_| DelayMaterializationError::InvalidDelayInterval {
+            resource,
+            start,
+            end,
         })
     }
 }
@@ -1469,14 +1408,11 @@ impl DelayMaterializer {
 /// DelayMaterializer::new(DelayMaterializationConfig::new())
 ///     .materialize(operations)
 /// ```
-pub fn materialize_delays<I>(
-    operations: I,
-) -> DelayMaterializationResult<DelayMaterializationPlan>
+pub fn materialize_delays<I>(operations: I) -> DelayMaterializationResult<DelayMaterializationPlan>
 where
     I: IntoIterator<Item = ScheduledOperation>,
 {
-    DelayMaterializer::new(DelayMaterializationConfig::new())?
-        .materialize(operations)
+    DelayMaterializer::new(DelayMaterializationConfig::new())?.materialize(operations)
 }
 
 /// Materializes schedule gaps using explicit configuration.
@@ -1500,11 +1436,7 @@ mod tests {
 
     use crate::quantum::ir::identity::OperationId;
     use crate::quantum::ir::scheduling::ScheduleResource;
-    use crate::quantum::ir::timing::{
-        Duration,
-        TimeInterval,
-        TimePoint,
-    };
+    use crate::quantum::ir::timing::{Duration, TimeInterval, TimePoint};
 
     fn operation(
         id: u64,
@@ -1514,30 +1446,19 @@ mod tests {
     ) -> ScheduledOperation {
         ScheduledOperation::new(
             OperationId::new(id),
-            TimeInterval::new(
-                TimePoint::new(start),
-                TimePoint::new(end),
-            )
-            .expect("test interval must be valid"),
+            TimeInterval::new(TimePoint::new(start), TimePoint::new(end))
+                .expect("test interval must be valid"),
             [resource],
         )
         .expect("test scheduled operation must be valid")
     }
 
-    fn physical_qubit(
-        id: u64,
-    ) -> ScheduleResource {
-        ScheduleResource::PhysicalQubit(
-            crate::quantum::ir::qubit::PhysicalQubitId::new(id),
-        )
+    fn physical_qubit(id: u64) -> ScheduleResource {
+        ScheduleResource::PhysicalQubit(crate::quantum::ir::qubit::PhysicalQubitId::new(id))
     }
 
-    fn logical_qubit(
-        id: u64,
-    ) -> ScheduleResource {
-        ScheduleResource::LogicalQubit(
-            crate::quantum::ir::qubit::QubitId::new(id),
-        )
+    fn logical_qubit(id: u64) -> ScheduleResource {
+        ScheduleResource::LogicalQubit(crate::quantum::ir::qubit::QubitId::new(id))
     }
 
     #[test]
@@ -1547,8 +1468,7 @@ mod tests {
         let first = operation(1, 0, 10, resource);
         let second = operation(2, 20, 30, resource);
 
-        let plan = materialize_delays([first, second])
-            .expect("materialization must succeed");
+        let plan = materialize_delays([first, second]).expect("materialization must succeed");
 
         assert_eq!(plan.len(), 1);
 
@@ -1557,18 +1477,9 @@ mod tests {
         assert_eq!(delay.resource(), resource);
         assert_eq!(delay.start(), TimePoint::new(10));
         assert_eq!(delay.end(), TimePoint::new(20));
-        assert_eq!(
-            delay.duration(),
-            Duration::from_attoseconds(10)
-        );
-        assert_eq!(
-            delay.predecessor(),
-            Some(OperationId::new(1))
-        );
-        assert_eq!(
-            delay.successor(),
-            Some(OperationId::new(2))
-        );
+        assert_eq!(delay.duration(), Duration::from_attoseconds(10));
+        assert_eq!(delay.predecessor(), Some(OperationId::new(1)));
+        assert_eq!(delay.successor(), Some(OperationId::new(2)));
     }
 
     #[test]
@@ -1578,8 +1489,7 @@ mod tests {
         let first = operation(1, 0, 10, resource);
         let second = operation(2, 10, 20, resource);
 
-        let plan = materialize_delays([first, second])
-            .expect("materialization must succeed");
+        let plan = materialize_delays([first, second]).expect("materialization must succeed");
 
         assert!(plan.is_empty());
     }
@@ -1588,16 +1498,12 @@ mod tests {
     fn zero_duration_operations_do_not_create_zero_delays() {
         let resource = physical_qubit(0);
 
-        let first = ScheduledOperation::at(
-            OperationId::new(1),
-            TimePoint::new(10),
-        )
-        .expect("zero-duration operation must be valid");
+        let first = ScheduledOperation::at(OperationId::new(1), TimePoint::new(10))
+            .expect("zero-duration operation must be valid");
 
         let second = operation(2, 20, 30, resource);
 
-        let plan = materialize_delays([first, second])
-            .expect("materialization must succeed");
+        let plan = materialize_delays([first, second]).expect("materialization must succeed");
 
         // The zero-duration operation has no resource reservation, so it does
         // not create an artificial resource-local delay boundary.
@@ -1606,20 +1512,12 @@ mod tests {
 
     #[test]
     fn leading_delay_requires_explicit_window() {
-        let configuration =
-            DelayMaterializationConfig::new()
-                .with_leading_delays(true);
+        let configuration = DelayMaterializationConfig::new().with_leading_delays(true);
 
         let materializer =
-            DelayMaterializer::new(configuration)
-                .expect("configuration must be valid");
+            DelayMaterializer::new(configuration).expect("configuration must be valid");
 
-        let result = materializer.materialize([operation(
-            1,
-            10,
-            20,
-            physical_qubit(0),
-        )]);
+        let result = materializer.materialize([operation(1, 10, 20, physical_qubit(0))]);
 
         assert!(matches!(
             result,
@@ -1629,22 +1527,14 @@ mod tests {
 
     #[test]
     fn leading_delay_uses_explicit_window() {
-        let configuration =
-            DelayMaterializationConfig::new()
-                .with_leading_delays(true);
+        let configuration = DelayMaterializationConfig::new().with_leading_delays(true);
 
         let materializer =
-            DelayMaterializer::new(configuration)
-                .expect("configuration must be valid");
+            DelayMaterializer::new(configuration).expect("configuration must be valid");
 
         let plan = materializer
             .materialize_with_window(
-                [operation(
-                    1,
-                    10,
-                    20,
-                    physical_qubit(0),
-                )],
+                [operation(1, 10, 20, physical_qubit(0))],
                 Some(TimePoint::new(0)),
                 None,
             )
@@ -1657,30 +1547,19 @@ mod tests {
         assert!(delay.is_leading());
         assert_eq!(delay.start(), TimePoint::new(0));
         assert_eq!(delay.end(), TimePoint::new(10));
-        assert_eq!(
-            delay.successor(),
-            Some(OperationId::new(1))
-        );
+        assert_eq!(delay.successor(), Some(OperationId::new(1)));
     }
 
     #[test]
     fn trailing_delay_uses_explicit_window() {
-        let configuration =
-            DelayMaterializationConfig::new()
-                .with_trailing_delays(true);
+        let configuration = DelayMaterializationConfig::new().with_trailing_delays(true);
 
         let materializer =
-            DelayMaterializer::new(configuration)
-                .expect("configuration must be valid");
+            DelayMaterializer::new(configuration).expect("configuration must be valid");
 
         let plan = materializer
             .materialize_with_window(
-                [operation(
-                    1,
-                    10,
-                    20,
-                    physical_qubit(0),
-                )],
+                [operation(1, 10, 20, physical_qubit(0))],
                 None,
                 Some(TimePoint::new(30)),
             )
@@ -1693,23 +1572,16 @@ mod tests {
         assert!(delay.is_trailing());
         assert_eq!(delay.start(), TimePoint::new(20));
         assert_eq!(delay.end(), TimePoint::new(30));
-        assert_eq!(
-            delay.predecessor(),
-            Some(OperationId::new(1))
-        );
+        assert_eq!(delay.predecessor(), Some(OperationId::new(1)));
     }
 
     #[test]
     fn resource_scope_can_select_physical_qubits() {
-        let configuration =
-            DelayMaterializationConfig::new()
-                .with_resource_scope(
-                    DelayResourceScope::PhysicalQubits,
-                );
+        let configuration = DelayMaterializationConfig::new()
+            .with_resource_scope(DelayResourceScope::PhysicalQubits);
 
         let materializer =
-            DelayMaterializer::new(configuration)
-                .expect("configuration must be valid");
+            DelayMaterializer::new(configuration).expect("configuration must be valid");
 
         let physical = physical_qubit(0);
         let logical = logical_qubit(0);
@@ -1726,23 +1598,16 @@ mod tests {
             .expect("materialization must succeed");
 
         assert_eq!(plan.len(), 1);
-        assert_eq!(
-            plan.requests()[0].resource(),
-            physical
-        );
+        assert_eq!(plan.requests()[0].resource(), physical);
     }
 
     #[test]
     fn resource_scope_can_select_logical_qubits() {
-        let configuration =
-            DelayMaterializationConfig::new()
-                .with_resource_scope(
-                    DelayResourceScope::LogicalQubits,
-                );
+        let configuration = DelayMaterializationConfig::new()
+            .with_resource_scope(DelayResourceScope::LogicalQubits);
 
         let materializer =
-            DelayMaterializer::new(configuration)
-                .expect("configuration must be valid");
+            DelayMaterializer::new(configuration).expect("configuration must be valid");
 
         let physical = physical_qubit(0);
         let logical = logical_qubit(0);
@@ -1759,10 +1624,7 @@ mod tests {
             .expect("materialization must succeed");
 
         assert_eq!(plan.len(), 1);
-        assert_eq!(
-            plan.requests()[0].resource(),
-            logical
-        );
+        assert_eq!(plan.requests()[0].resource(), logical);
     }
 
     #[test]
@@ -1772,17 +1634,11 @@ mod tests {
         let first = operation(1, 0, 10, resource);
         let second = operation(2, 20, 30, resource);
 
-        let forward = materialize_delays([
-            first.clone(),
-            second.clone(),
-        ])
-        .expect("forward materialization must succeed");
+        let forward = materialize_delays([first.clone(), second.clone()])
+            .expect("forward materialization must succeed");
 
-        let reverse = materialize_delays([
-            second,
-            first,
-        ])
-        .expect("reverse materialization must succeed");
+        let reverse =
+            materialize_delays([second, first]).expect("reverse materialization must succeed");
 
         assert_eq!(forward, reverse);
     }
@@ -1799,8 +1655,7 @@ mod tests {
             operation(4, 25, 40, q1),
         ];
 
-        let plan = materialize_delays(operations)
-            .expect("materialization must succeed");
+        let plan = materialize_delays(operations).expect("materialization must succeed");
 
         assert_eq!(plan.len(), 2);
 
@@ -1834,11 +1689,7 @@ mod tests {
 
         let first = DelayRequest::new(
             resource,
-            TimeInterval::new(
-                TimePoint::new(0),
-                TimePoint::new(10),
-            )
-            .expect("valid interval"),
+            TimeInterval::new(TimePoint::new(0), TimePoint::new(10)).expect("valid interval"),
             Some(OperationId::new(1)),
             Some(OperationId::new(2)),
         )
@@ -1846,20 +1697,13 @@ mod tests {
 
         let second = DelayRequest::new(
             resource,
-            TimeInterval::new(
-                TimePoint::new(5),
-                TimePoint::new(15),
-            )
-            .expect("valid interval"),
+            TimeInterval::new(TimePoint::new(5), TimePoint::new(15)).expect("valid interval"),
             Some(OperationId::new(2)),
             Some(OperationId::new(3)),
         )
         .expect("valid delay");
 
-        let result = DelayMaterializationPlan::new(vec![
-            first,
-            second,
-        ]);
+        let result = DelayMaterializationPlan::new(vec![first, second]);
 
         assert!(matches!(
             result,
@@ -1873,46 +1717,32 @@ mod tests {
 
         let request = DelayRequest::new(
             resource,
-            TimeInterval::new(
-                TimePoint::new(100),
-                TimePoint::new(250),
-            )
-            .expect("valid interval"),
+            TimeInterval::new(TimePoint::new(100), TimePoint::new(250)).expect("valid interval"),
             Some(OperationId::new(1)),
             Some(OperationId::new(2)),
         )
         .expect("valid request");
 
-        assert_eq!(
-            request.duration(),
-            Duration::from_attoseconds(150)
-        );
+        assert_eq!(request.duration(), Duration::from_attoseconds(150));
 
-        request
-            .verify()
-            .expect("delay request must verify");
+        request.verify().expect("delay request must verify");
     }
 
     #[test]
     fn default_materialization_does_not_invent_leading_or_trailing_time() {
         let resource = physical_qubit(0);
 
-        let operations = [
-            operation(1, 100, 110, resource),
-        ];
+        let operations = [operation(1, 100, 110, resource)];
 
-        let plan = materialize_delays(operations)
-            .expect("materialization must succeed");
+        let plan = materialize_delays(operations).expect("materialization must succeed");
 
         assert!(plan.is_empty());
     }
 
     #[test]
     fn empty_input_is_valid_and_empty() {
-        let plan = materialize_delays(
-            std::iter::empty::<ScheduledOperation>(),
-        )
-        .expect("empty schedule must be valid");
+        let plan = materialize_delays(std::iter::empty::<ScheduledOperation>())
+            .expect("empty schedule must be valid");
 
         assert!(plan.is_empty());
     }
@@ -1927,8 +1757,7 @@ mod tests {
             operation(3, 40, 60, resource),
         ];
 
-        let plan = materialize_delays(operations)
-            .expect("materialization must succeed");
+        let plan = materialize_delays(operations).expect("materialization must succeed");
 
         assert_eq!(
             plan.total_resource_idle_time()

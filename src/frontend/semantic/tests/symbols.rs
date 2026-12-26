@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -50,32 +49,11 @@ use crate::frontend::ast::node::{
     NodeId,
 };
 use crate::frontend::semantic::symbols::{
-    CyclePolicy,
-    DeclarationCollectionOutcome,
-    DeclarationCollector,
-    DeclarationKind,
-    DeclarationSpec,
-    DeclarationVisibility,
-    DependencyEdge,
-    DependencyGraph,
-    DependencyKind,
-    ImportBinding,
-    ImportLookup,
-    ImportResolver,
-    ImportTarget,
-    ModulePath,
-    ModuleRecord,
-    NameReference,
-    QualifiedLookup,
-    ResolutionEngine,
-    ResolutionStatus,
-    ScopeId,
-    ScopeKind,
-    ScopeTree,
-    SymbolNamespace,
-    SymbolRecord,
-    SymbolTable,
-    SymbolTableError,
+    CyclePolicy, DeclarationCollectionOutcome, DeclarationCollector, DeclarationKind,
+    DeclarationSpec, DeclarationVisibility, DependencyEdge, DependencyGraph, DependencyKind,
+    ImportBinding, ImportLookup, ImportResolver, ImportTarget, ModulePath, ModuleRecord,
+    NameReference, QualifiedLookup, ResolutionEngine, ResolutionStatus, ScopeId, ScopeKind,
+    ScopeTree, SymbolNamespace, SymbolRecord, SymbolTable, SymbolTableError,
 };
 
 // ---------------------------------------------------------------------------
@@ -106,19 +84,10 @@ fn reference(
         .map(|segment| (*segment).to_owned())
         .collect();
 
-    let end = segments
-        .iter()
-        .map(String::len)
-        .sum::<usize>();
+    let end = segments.iter().map(String::len).sum::<usize>();
 
-    NameReference::new(
-        node_id(id),
-        span(0, end),
-        scope,
-        namespace,
-        segments,
-    )
-    .expect("test reference must be structurally valid")
+    NameReference::new(node_id(id), span(0, end), scope, namespace, segments)
+        .expect("test reference must be structurally valid")
 }
 
 fn insert_symbol<T>(
@@ -138,12 +107,7 @@ where
     )
 }
 
-fn declaration(
-    id: u64,
-    ast_id: u64,
-    scope: ScopeId,
-    name: &str,
-) -> DeclarationSpec<u64> {
+fn declaration(id: u64, ast_id: u64, scope: ScopeId, name: &str) -> DeclarationSpec<u64> {
     DeclarationSpec::new(
         id,
         node_id(ast_id),
@@ -151,8 +115,7 @@ fn declaration(
         scope,
         namespace("value"),
         name,
-        DeclarationKind::new("core", "declaration")
-            .expect("test declaration kind must be valid"),
+        DeclarationKind::new("core", "declaration").expect("test declaration kind must be valid"),
         DeclarationVisibility::Public,
     )
     .expect("test declaration must be structurally valid")
@@ -190,13 +153,26 @@ fn nested_scopes_preserve_parentage_and_ancestry() {
         .create_child(function, ScopeKind::Lexical, None)
         .expect("lexical scope should be created");
 
-    assert_eq!(scopes.parent_of(module).expect("known module"), Some(ScopeId::root()));
-    assert_eq!(scopes.parent_of(function).expect("known function"), Some(module));
-    assert_eq!(scopes.parent_of(block).expect("known block"), Some(function));
+    assert_eq!(
+        scopes.parent_of(module).expect("known module"),
+        Some(ScopeId::root())
+    );
+    assert_eq!(
+        scopes.parent_of(function).expect("known function"),
+        Some(module)
+    );
+    assert_eq!(
+        scopes.parent_of(block).expect("known block"),
+        Some(function)
+    );
 
-    assert!(scopes.is_ancestor(ScopeId::root(), block).expect("valid tree"));
+    assert!(scopes
+        .is_ancestor(ScopeId::root(), block)
+        .expect("valid tree"));
     assert!(scopes.is_ancestor(module, block).expect("valid tree"));
-    assert!(scopes.is_ancestor(block, block).expect("scope is its own ancestor"));
+    assert!(scopes
+        .is_ancestor(block, block)
+        .expect("scope is its own ancestor"));
     assert!(!scopes.is_ancestor(block, module).expect("valid tree"));
 
     assert_eq!(
@@ -263,8 +239,8 @@ fn scope_creation_rejects_invalid_parents_and_child_roots() {
 
 #[test]
 fn extension_scope_categories_are_open_and_validated() {
-    let extension = ScopeKind::extension("vendor.example", "specialized")
-        .expect("valid extension scope");
+    let extension =
+        ScopeKind::extension("vendor.example", "specialized").expect("valid extension scope");
 
     assert_eq!(extension.category_name(), "extension");
 
@@ -284,29 +260,14 @@ fn symbol_table_rejects_empty_names_and_namespaces() {
 
     let namespace = namespace("value");
 
-    assert!(SymbolRecord::new(
-        1_u64,
-        ScopeId::root(),
-        namespace.clone(),
-        "",
-        (),
-    )
-    .is_err());
+    assert!(SymbolRecord::new(1_u64, ScopeId::root(), namespace.clone(), "", (),).is_err());
 
-    assert!(SymbolRecord::new(
-        1_u64,
-        ScopeId::root(),
-        namespace,
-        "   ",
-        (),
-    )
-    .is_err());
+    assert!(SymbolRecord::new(1_u64, ScopeId::root(), namespace, "   ", (),).is_err());
 }
 
 #[test]
 fn duplicate_names_are_rejected_without_mutating_the_table() {
-    let mut symbols: SymbolTable<u64, ScopeId, &'static str> =
-        SymbolTable::new();
+    let mut symbols: SymbolTable<u64, ScopeId, &'static str> = SymbolTable::new();
 
     insert_symbol(
         &mut symbols,
@@ -340,8 +301,7 @@ fn duplicate_names_are_rejected_without_mutating_the_table() {
 
 #[test]
 fn duplicate_ids_are_rejected_without_mutating_the_table() {
-    let mut symbols: SymbolTable<u64, ScopeId, &'static str> =
-        SymbolTable::new();
+    let mut symbols: SymbolTable<u64, ScopeId, &'static str> = SymbolTable::new();
 
     insert_symbol(
         &mut symbols,
@@ -373,8 +333,7 @@ fn duplicate_ids_are_rejected_without_mutating_the_table() {
 
 #[test]
 fn identical_spellings_can_exist_in_distinct_namespaces() {
-    let mut symbols: SymbolTable<u64, ScopeId, &'static str> =
-        SymbolTable::new();
+    let mut symbols: SymbolTable<u64, ScopeId, &'static str> = SymbolTable::new();
 
     insert_symbol(
         &mut symbols,
@@ -421,8 +380,7 @@ fn identical_spellings_can_exist_in_nested_scopes() {
         .create_child(ScopeId::root(), ScopeKind::Function, None)
         .expect("function scope should be created");
 
-    let mut symbols: SymbolTable<u64, ScopeId, &'static str> =
-        SymbolTable::new();
+    let mut symbols: SymbolTable<u64, ScopeId, &'static str> = SymbolTable::new();
 
     insert_symbol(
         &mut symbols,
@@ -489,8 +447,7 @@ fn symbol_iteration_is_stable_across_insertion_orders() {
 
 #[test]
 fn removing_symbols_keeps_both_indexes_consistent() {
-    let mut symbols: SymbolTable<u64, ScopeId, &'static str> =
-        SymbolTable::new();
+    let mut symbols: SymbolTable<u64, ScopeId, &'static str> = SymbolTable::new();
 
     insert_symbol(
         &mut symbols,
@@ -540,12 +497,7 @@ fn resolver_finds_a_declaration_in_the_root_scope() {
     )
     .expect("insert answer");
 
-    let input = reference(
-        1,
-        ScopeId::root(),
-        namespace("value"),
-        &["answer"],
-    );
+    let input = reference(1, ScopeId::root(), namespace("value"), &["answer"]);
 
     let results = ResolutionEngine::new()
         .resolve_all([input], &scopes, &symbols, None)
@@ -574,8 +526,7 @@ fn resolver_selects_the_nearest_lexical_binding() {
         .create_child(outer, ScopeKind::Function, None)
         .expect("inner scope");
 
-    let mut symbols: SymbolTable<u64, ScopeId, &'static str> =
-        SymbolTable::new();
+    let mut symbols: SymbolTable<u64, ScopeId, &'static str> = SymbolTable::new();
 
     insert_symbol(
         &mut symbols,
@@ -617,12 +568,7 @@ fn resolver_preserves_unresolved_names_as_explicit_outcomes() {
     let scopes = ScopeTree::new();
     let symbols: SymbolTable<u64, ScopeId, ()> = SymbolTable::new();
 
-    let input = reference(
-        1,
-        ScopeId::root(),
-        namespace("value"),
-        &["missing"],
-    );
+    let input = reference(1, ScopeId::root(), namespace("value"), &["missing"]);
 
     let results = ResolutionEngine::new()
         .resolve_all([input], &scopes, &symbols, None)
@@ -638,12 +584,7 @@ fn qualified_names_require_the_module_resolution_boundary() {
     let scopes = ScopeTree::new();
     let symbols: SymbolTable<u64, ScopeId, ()> = SymbolTable::new();
 
-    let input = reference(
-        1,
-        ScopeId::root(),
-        namespace("value"),
-        &["math", "answer"],
-    );
+    let input = reference(1, ScopeId::root(), namespace("value"), &["math", "answer"]);
 
     let results = ResolutionEngine::new()
         .resolve_all([input], &scopes, &symbols, None)
@@ -694,19 +635,9 @@ fn resolution_results_are_ordered_by_stable_reference_identity() {
     )
     .expect("insert known");
 
-    let later = reference(
-        2,
-        ScopeId::root(),
-        namespace("value"),
-        &["missing"],
-    );
+    let later = reference(2, ScopeId::root(), namespace("value"), &["missing"]);
 
-    let earlier = reference(
-        1,
-        ScopeId::root(),
-        namespace("value"),
-        &["known"],
-    );
+    let earlier = reference(1, ScopeId::root(), namespace("value"), &["known"]);
 
     let results = ResolutionEngine::new()
         .resolve_all([later, earlier], &scopes, &symbols, None)
@@ -727,8 +658,11 @@ fn resolution_results_are_ordered_by_stable_reference_identity() {
 #[test]
 fn declaration_collector_registers_distinct_declarations() {
     let scopes = ScopeTree::new();
-    let mut symbols: SymbolTable<u64, ScopeId, crate::frontend::semantic::symbols::DeclarationMetadata> =
-        SymbolTable::new();
+    let mut symbols: SymbolTable<
+        u64,
+        ScopeId,
+        crate::frontend::semantic::symbols::DeclarationMetadata,
+    > = SymbolTable::new();
 
     let mut collector = DeclarationCollector::<u64>::new();
 
@@ -751,8 +685,11 @@ fn declaration_collector_registers_distinct_declarations() {
 #[test]
 fn declaration_collector_reports_duplicate_names_without_overwriting() {
     let scopes = ScopeTree::new();
-    let mut symbols: SymbolTable<u64, ScopeId, crate::frontend::semantic::symbols::DeclarationMetadata> =
-        SymbolTable::new();
+    let mut symbols: SymbolTable<
+        u64,
+        ScopeId,
+        crate::frontend::semantic::symbols::DeclarationMetadata,
+    > = SymbolTable::new();
 
     let mut collector = DeclarationCollector::<u64>::new();
 
@@ -784,19 +721,18 @@ fn declaration_collector_reports_duplicate_names_without_overwriting() {
 #[test]
 fn declaration_collector_does_not_accept_the_same_ast_node_twice() {
     let scopes = ScopeTree::new();
-    let mut symbols: SymbolTable<u64, ScopeId, crate::frontend::semantic::symbols::DeclarationMetadata> =
-        SymbolTable::new();
+    let mut symbols: SymbolTable<
+        u64,
+        ScopeId,
+        crate::frontend::semantic::symbols::DeclarationMetadata,
+    > = SymbolTable::new();
 
     let mut collector = DeclarationCollector::<u64>::new();
 
     let first = declaration(100, 7, ScopeId::root(), "first");
     let repeated_ast_node = declaration(200, 7, ScopeId::root(), "second");
 
-    let report = collector.collect::<()>(
-        vec![first, repeated_ast_node],
-        &scopes,
-        &mut symbols,
-    );
+    let report = collector.collect::<()>(vec![first, repeated_ast_node], &scopes, &mut symbols);
 
     assert_eq!(collector.encountered_count(), 1);
     assert_eq!(report.registered_count(), 1);
@@ -848,12 +784,7 @@ fn import_resolver_resolves_an_exported_symbol_through_an_alias() {
         .expect("register app");
 
     imports
-        .add_export(
-            math.clone(),
-            "answer",
-            value_namespace.clone(),
-            77,
-        )
+        .add_export(math.clone(), "answer", value_namespace.clone(), 77)
         .expect("export answer");
 
     imports
@@ -920,13 +851,8 @@ fn import_resolver_rejects_duplicate_module_paths_and_aliases() {
         .register_module(ModuleRecord::new(app.clone(), app_scope))
         .is_err());
 
-    let binding = ImportBinding::new(
-        app.clone(),
-        "m",
-        ImportTarget::Module(math.clone()),
-        false,
-    )
-    .expect("valid module alias");
+    let binding = ImportBinding::new(app.clone(), "m", ImportTarget::Module(math.clone()), false)
+        .expect("valid module alias");
 
     imports
         .add_import(binding.clone())
@@ -943,15 +869,11 @@ fn module_paths_reject_empty_paths_and_empty_segments() {
     assert!(ModulePath::new(Vec::<String>::new()).is_err());
     assert!(ModulePath::new(["math", " "]).is_err());
 
-    let path = ModulePath::new(["library", "math"])
-        .expect("qualified module path");
+    let path = ModulePath::new(["library", "math"]).expect("qualified module path");
 
     assert_eq!(path.to_string(), "library::math");
     assert_eq!(path.name(), "math");
-    assert_eq!(
-        path.parent().expect("parent exists").to_string(),
-        "library"
-    );
+    assert_eq!(path.parent().expect("parent exists").to_string(), "library");
 }
 
 // ---------------------------------------------------------------------------
@@ -1087,7 +1009,10 @@ fn deeply_nested_scopes_preserve_their_invariants() {
 
     assert_eq!(scopes.len(), 513);
     assert_eq!(scopes.get(current).expect("final scope").depth(), 512);
-    assert_eq!(scopes.ancestor_chain(current).expect("valid chain").len(), 513);
+    assert_eq!(
+        scopes.ancestor_chain(current).expect("valid chain").len(),
+        513
+    );
     assert!(scopes.validate().is_ok());
 }
 
@@ -1103,11 +1028,10 @@ fn distinct_semantic_namespaces_remain_extensible() {
         "extension.example:entity",
     ];
 
-    let namespaces: BTreeSet<_> = namespace_names
-        .iter()
-        .map(|name| namespace(name))
-        .collect();
+    let namespaces: BTreeSet<_> = namespace_names.iter().map(|name| namespace(name)).collect();
 
     assert_eq!(namespaces.len(), namespace_names.len());
-    assert!(namespaces.iter().all(|item| !item.as_str().trim().is_empty()));
+    assert!(namespaces
+        .iter()
+        .all(|item| !item.as_str().trim().is_empty()));
 }

@@ -524,12 +524,7 @@
 // Do not replace these with duplicate definitions.
 
 pub use super::operation::{
-    Operation,
-    OperationBody,
-    OperationClass,
-    OperationCondition,
-    OperationError,
-    OperationResult,
+    Operation, OperationBody, OperationClass, OperationCondition, OperationError, OperationResult,
     OperationSequence,
 };
 
@@ -573,8 +568,8 @@ mod tests {
         let id = OperationId::new(1);
         let pulse = super::super::identity::PulseId::new(1);
 
-        let operation = Operation::pulse(id, pulse)
-            .expect("canonical pulse operation must be constructible");
+        let operation =
+            Operation::pulse(id, pulse).expect("canonical pulse operation must be constructible");
 
         assert_eq!(operation.id(), id);
         assert!(operation.is_pulse());
@@ -609,9 +604,8 @@ mod tests {
 
     #[test]
     fn operation_condition_is_canonical() {
-        let condition = OperationCondition::when_true(
-            super::super::classical::ClassicalBitId::new(0),
-        );
+        let condition =
+            OperationCondition::when_true(super::super::classical::ClassicalBitId::new(0));
 
         assert!(condition.value());
     }

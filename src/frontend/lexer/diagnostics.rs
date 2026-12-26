@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Structured, deterministic diagnostics for the Zamani frontend lexer.
@@ -302,11 +301,7 @@ pub struct DiagnosticLabel {
 impl DiagnosticLabel {
     /// Creates a source label.
     #[must_use]
-    pub fn new(
-        kind: LabelKind,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: LabelKind, span: Span, message: impl Into<String>) -> Self {
         Self {
             kind,
             span,
@@ -396,41 +391,25 @@ impl Diagnostic {
 
     /// Creates an error diagnostic.
     #[must_use]
-    pub fn error(
-        code: DiagnosticCode,
-        message: impl Into<String>,
-        primary_span: Span,
-    ) -> Self {
+    pub fn error(code: DiagnosticCode, message: impl Into<String>, primary_span: Span) -> Self {
         Self::new(code, DiagnosticSeverity::Error, message, primary_span)
     }
 
     /// Creates a fatal diagnostic.
     #[must_use]
-    pub fn fatal(
-        code: DiagnosticCode,
-        message: impl Into<String>,
-        primary_span: Span,
-    ) -> Self {
+    pub fn fatal(code: DiagnosticCode, message: impl Into<String>, primary_span: Span) -> Self {
         Self::new(code, DiagnosticSeverity::Fatal, message, primary_span)
     }
 
     /// Creates a warning diagnostic.
     #[must_use]
-    pub fn warning(
-        code: DiagnosticCode,
-        message: impl Into<String>,
-        primary_span: Span,
-    ) -> Self {
+    pub fn warning(code: DiagnosticCode, message: impl Into<String>, primary_span: Span) -> Self {
         Self::new(code, DiagnosticSeverity::Warning, message, primary_span)
     }
 
     /// Creates an informational diagnostic.
     #[must_use]
-    pub fn note(
-        code: DiagnosticCode,
-        message: impl Into<String>,
-        primary_span: Span,
-    ) -> Self {
+    pub fn note(code: DiagnosticCode, message: impl Into<String>, primary_span: Span) -> Self {
         Self::new(code, DiagnosticSeverity::Note, message, primary_span)
     }
 
@@ -492,16 +471,9 @@ impl Diagnostic {
     ///
     /// The primary span remains the diagnostic's canonical location.
     #[must_use]
-    pub fn with_secondary_label(
-        mut self,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
-        self.labels.push(DiagnosticLabel::new(
-            LabelKind::Secondary,
-            span,
-            message,
-        ));
+    pub fn with_secondary_label(mut self, span: Span, message: impl Into<String>) -> Self {
+        self.labels
+            .push(DiagnosticLabel::new(LabelKind::Secondary, span, message));
         self
     }
 
@@ -510,16 +482,9 @@ impl Diagnostic {
     /// The diagnostic's `primary_span` remains authoritative; callers should
     /// normally use the same span for this label.
     #[must_use]
-    pub fn with_primary_label(
-        mut self,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
-        self.labels.push(DiagnosticLabel::new(
-            LabelKind::Primary,
-            span,
-            message,
-        ));
+    pub fn with_primary_label(mut self, span: Span, message: impl Into<String>) -> Self {
+        self.labels
+            .push(DiagnosticLabel::new(LabelKind::Primary, span, message));
         self
     }
 
@@ -739,8 +704,7 @@ impl DiagnosticBag {
     /// Equal comparison keys retain their relative order through stable
     /// sorting. Labels and notes retain their own insertion order.
     pub fn sort_deterministically(&mut self) {
-        self.diagnostics
-            .sort_by(Diagnostic::deterministic_cmp);
+        self.diagnostics.sort_by(Diagnostic::deterministic_cmp);
     }
 
     /// Removes all retained diagnostics and resets truncation metadata.
@@ -797,8 +761,7 @@ impl<'a> IntoIterator for &'a DiagnosticBag {
 #[cfg(test)]
 mod tests {
     use super::{
-        Diagnostic, DiagnosticBag, DiagnosticCode, DiagnosticSeverity, LabelKind,
-        PushOutcome,
+        Diagnostic, DiagnosticBag, DiagnosticCode, DiagnosticSeverity, LabelKind, PushOutcome,
     };
     use crate::frontend::lexer::config::ResourceLimit;
     use crate::frontend::lexer::cursor::{Cursor, CursorPosition};
@@ -1038,14 +1001,8 @@ mod tests {
             bag.diagnostics()[0].code(),
             DiagnosticCode::InvalidCharacter
         );
-        assert_eq!(
-            bag.diagnostics()[1].code(),
-            DiagnosticCode::InvalidString
-        );
-        assert_eq!(
-            bag.diagnostics()[2].code(),
-            DiagnosticCode::InvalidNumber
-        );
+        assert_eq!(bag.diagnostics()[1].code(), DiagnosticCode::InvalidString);
+        assert_eq!(bag.diagnostics()[2].code(), DiagnosticCode::InvalidNumber);
     }
 
     #[test]
@@ -1141,10 +1098,7 @@ mod tests {
 
         assert_eq!(
             codes,
-            vec![
-                DiagnosticCode::InvalidNumber,
-                DiagnosticCode::InvalidString
-            ]
+            vec![DiagnosticCode::InvalidNumber, DiagnosticCode::InvalidString]
         );
     }
 }

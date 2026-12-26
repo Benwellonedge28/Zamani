@@ -117,16 +117,7 @@ use super::limits::{LimitKind, QecLimits};
 // ============================================================================
 
 /// Execution environment used by a QEC workload.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum BackendKind {
     /// Single-threaded or ordinary CPU execution.
     Cpu,
@@ -365,16 +356,12 @@ impl Default for BackendCapabilities {
 impl BackendCapabilities {
     /// Returns whether a native operation is supported.
     pub fn supports_operation(&self, operation: &str) -> bool {
-        self.native_operations
-            .contains(&normalize_name(operation))
+        self.native_operations.contains(&normalize_name(operation))
     }
 
     /// Adds one native operation.
     #[must_use]
-    pub fn with_operation(
-        mut self,
-        operation: impl Into<String>,
-    ) -> Self {
+    pub fn with_operation(mut self, operation: impl Into<String>) -> Self {
         self.native_operations
             .insert(normalize_name(&operation.into()));
 
@@ -383,10 +370,7 @@ impl BackendCapabilities {
 
     /// Adds multiple native operations.
     #[must_use]
-    pub fn with_operations<I, S>(
-        mut self,
-        operations: I,
-    ) -> Self
+    pub fn with_operations<I, S>(mut self, operations: I) -> Self
     where
         I: IntoIterator<Item = S>,
         S: Into<String>,
@@ -450,17 +434,13 @@ impl BackendCapabilities {
         match determinism {
             DeterminismPolicy::Allow => {}
 
-            DeterminismPolicy::Require
-                if !self.deterministic_execution =>
-            {
+            DeterminismPolicy::Require if !self.deterministic_execution => {
                 return Err(BackendError::Unsupported(
                     "deterministic execution is required",
                 ));
             }
 
-            DeterminismPolicy::Strict
-                if !self.deterministic_execution =>
-            {
+            DeterminismPolicy::Strict if !self.deterministic_execution => {
                 return Err(BackendError::Unsupported(
                     "strict deterministic execution is required",
                 ));
@@ -471,9 +451,7 @@ impl BackendCapabilities {
 
         for operation in &workload.operations {
             if !self.supports_operation(operation) {
-                return Err(BackendError::UnsupportedOperation(
-                    operation.clone(),
-                ));
+                return Err(BackendError::UnsupportedOperation(operation.clone()));
             }
         }
 
@@ -591,15 +569,8 @@ impl BackendResourceLimits {
     }
 
     /// Validates workload against physical/backend capacity.
-    pub fn validate_workload(
-        &self,
-        workload: &QecWorkload,
-    ) -> Result<(), BackendError> {
-        self.check_usize(
-            LimitKind::Qubits,
-            workload.qubits,
-            self.max_qubits,
-        )?;
+    pub fn validate_workload(&self, workload: &QecWorkload) -> Result<(), BackendError> {
+        self.check_usize(LimitKind::Qubits, workload.qubits, self.max_qubits)?;
 
         self.check_usize(
             LimitKind::Stabilizers,
@@ -643,11 +614,7 @@ impl BackendResourceLimits {
             self.max_memory_bytes,
         )?;
 
-        self.check_u64(
-            LimitKind::QpuShots,
-            workload.shots,
-            self.max_shots,
-        )?;
+        self.check_u64(LimitKind::QpuShots, workload.shots, self.max_shots)?;
 
         Ok(())
     }
@@ -682,11 +649,7 @@ impl BackendTopology {
     }
 
     /// Adds an undirected connection.
-    pub fn add_edge(
-        &mut self,
-        a: usize,
-        b: usize,
-    ) -> Result<(), BackendError> {
+    pub fn add_edge(&mut self, a: usize, b: usize) -> Result<(), BackendError> {
         self.validate_qubit(a)?;
         self.validate_qubit(b)?;
 
@@ -792,11 +755,7 @@ impl BackendMetadata {
     }
 
     /// Adds public, non-secret metadata.
-    pub fn insert_property(
-        &mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) {
+    pub fn insert_property(&mut self, key: impl Into<String>, value: impl Into<String>) {
         self.properties.insert(key.into(), value.into());
     }
 }
@@ -895,29 +854,21 @@ impl Default for QecWorkload {
 impl QecWorkload {
     /// Adds one required native operation.
     #[must_use]
-    pub fn operation(
-        mut self,
-        operation: impl Into<String>,
-    ) -> Self {
-        self.operations
-            .insert(normalize_name(&operation.into()));
+    pub fn operation(mut self, operation: impl Into<String>) -> Self {
+        self.operations.insert(normalize_name(&operation.into()));
 
         self
     }
 
     /// Adds multiple required native operations.
     #[must_use]
-    pub fn operations<I, S>(
-        mut self,
-        operations: I,
-    ) -> Self
+    pub fn operations<I, S>(mut self, operations: I) -> Self
     where
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
         for operation in operations {
-            self.operations
-                .insert(normalize_name(&operation.into()));
+            self.operations.insert(normalize_name(&operation.into()));
         }
 
         self
@@ -967,10 +918,7 @@ impl QecWorkload {
 
     /// Sets the estimated memory requirement.
     #[must_use]
-    pub fn estimated_memory(
-        mut self,
-        bytes: u64,
-    ) -> Self {
+    pub fn estimated_memory(mut self, bytes: u64) -> Self {
         self.memory_bytes = bytes;
         self
     }
@@ -1062,9 +1010,7 @@ impl BackendExecutionContext {
         deterministic: bool,
         seed: Option<u64>,
     ) -> Result<Self, BackendError> {
-        limits
-            .validate()
-            .map_err(BackendError::ResourcePolicy)?;
+        limits.validate().map_err(BackendError::ResourcePolicy)?;
 
         if deterministic && seed.is_none() {
             return Err(BackendError::InvalidDeterminism(
@@ -1089,9 +1035,7 @@ impl BackendExecutionContext {
         limits: QecLimits,
         cancellation: CancellationToken,
     ) -> Result<Self, BackendError> {
-        limits
-            .validate()
-            .map_err(BackendError::ResourcePolicy)?;
+        limits.validate().map_err(BackendError::ResourcePolicy)?;
 
         Ok(Self {
             limits,
@@ -1136,16 +1080,13 @@ impl BackendExecutionContext {
     pub fn check_time(&self) -> QecResult<()> {
         let elapsed = self.elapsed();
 
-        let limit =
-            Duration::from_nanos(self.limits.max_decoder_time_ns);
+        let limit = Duration::from_nanos(self.limits.max_decoder_time_ns);
 
         if elapsed > limit {
             return Err(QecError::TimeLimitExceeded {
                 elapsed_nanos: duration_to_nanos(elapsed),
                 limit_nanos: duration_to_nanos(limit),
-                message:
-                    "backend execution exceeded the configured QEC time limit"
-                        .to_owned(),
+                message: "backend execution exceeded the configured QEC time limit".to_owned(),
             });
         }
 
@@ -1272,13 +1213,9 @@ pub trait QecBackend: Send + Sync {
         limits: &QecLimits,
         determinism: DeterminismPolicy,
     ) -> QecResult<BackendPreflight> {
-        workload
-            .validate()
-            .map_err(BackendError::into_qec_error)?;
+        workload.validate().map_err(BackendError::into_qec_error)?;
 
-        limits
-            .validate()
-            .map_err(BackendError::into_qec_error)?;
+        limits.validate().map_err(BackendError::into_qec_error)?;
 
         self.resource_limits()
             .validate()
@@ -1305,9 +1242,7 @@ pub trait QecBackend: Send + Sync {
         validate_against_qec_limits(workload, limits)?;
 
         if let Some(topology) = self.topology() {
-            topology
-                .validate()
-                .map_err(BackendError::into_qec_error)?;
+            topology.validate().map_err(BackendError::into_qec_error)?;
 
             if workload.qubits > topology.qubit_count {
                 return Err(QecError::ResourceLimitExceeded {
@@ -1315,25 +1250,20 @@ pub trait QecBackend: Send + Sync {
                     requested: workload.qubits as u128,
                     current: 0,
                     limit: topology.qubit_count as u128,
-                    message:
-                        "workload exceeds backend topology capacity"
-                            .to_owned(),
+                    message: "workload exceeds backend topology capacity".to_owned(),
                 });
             }
         }
 
         let deterministic = match determinism {
             DeterminismPolicy::Allow => false,
-            DeterminismPolicy::Require
-            | DeterminismPolicy::Strict => true,
+            DeterminismPolicy::Require | DeterminismPolicy::Strict => true,
         };
 
         if workload.requires_determinism && !deterministic {
             return Err(QecError::UnsupportedConfiguration {
                 feature: "deterministic_execution".to_owned(),
-                message:
-                    "workload explicitly requires deterministic execution"
-                        .to_owned(),
+                message: "workload explicitly requires deterministic execution".to_owned(),
             });
         }
 
@@ -1371,8 +1301,7 @@ pub trait QecBackend: Send + Sync {
         limits: &QecLimits,
         determinism: DeterminismPolicy,
     ) -> bool {
-        self.preflight(workload, limits, determinism)
-            .is_ok()
+        self.preflight(workload, limits, determinism).is_ok()
     }
 }
 
@@ -1384,15 +1313,8 @@ pub trait QecBackend: Send + Sync {
 ///
 /// This is deliberately implemented here only as an adapter to `QecLimits`.
 /// `backend.rs` does not create another policy structure.
-fn validate_against_qec_limits(
-    workload: &QecWorkload,
-    limits: &QecLimits,
-) -> QecResult<()> {
-    check_usize_limit(
-        ResourceKind::Qubits,
-        workload.qubits,
-        limits.max_qubits,
-    )?;
+fn validate_against_qec_limits(workload: &QecWorkload, limits: &QecLimits) -> QecResult<()> {
+    check_usize_limit(ResourceKind::Qubits, workload.qubits, limits.max_qubits)?;
 
     check_usize_limit(
         ResourceKind::Stabilizers,
@@ -1436,49 +1358,33 @@ fn validate_against_qec_limits(
         limits.max_memory_bytes,
     )?;
 
-    check_u64_limit(
-        ResourceKind::QpuShots,
-        workload.shots,
-        limits.max_qpu_shots,
-    )?;
+    check_u64_limit(ResourceKind::QpuShots, workload.shots, limits.max_qpu_shots)?;
 
     Ok(())
 }
 
-fn check_usize_limit(
-    resource: ResourceKind,
-    requested: usize,
-    maximum: usize,
-) -> QecResult<()> {
+fn check_usize_limit(resource: ResourceKind, requested: usize, maximum: usize) -> QecResult<()> {
     if requested > maximum {
         return Err(QecError::ResourceLimitExceeded {
             resource,
             requested: requested as u128,
             current: 0,
             limit: maximum as u128,
-            message:
-                "backend workload exceeds canonical QEC limits"
-                    .to_owned(),
+            message: "backend workload exceeds canonical QEC limits".to_owned(),
         });
     }
 
     Ok(())
 }
 
-fn check_u64_limit(
-    resource: ResourceKind,
-    requested: u64,
-    maximum: u64,
-) -> QecResult<()> {
+fn check_u64_limit(resource: ResourceKind, requested: u64, maximum: u64) -> QecResult<()> {
     if requested > maximum {
         return Err(QecError::ResourceLimitExceeded {
             resource,
             requested: requested as u128,
             current: 0,
             limit: maximum as u128,
-            message:
-                "backend workload exceeds canonical QEC limits"
-                    .to_owned(),
+            message: "backend workload exceeds canonical QEC limits".to_owned(),
         });
     }
 
@@ -1541,62 +1447,43 @@ impl BackendError {
     pub fn into_qec_error(self) -> QecError {
         match self {
             Self::InvalidBackendId => QecError::InvalidInput {
-                message:
-                    "backend identifier must not be empty".to_owned(),
+                message: "backend identifier must not be empty".to_owned(),
             },
 
             Self::InvalidWorkload(message) => QecError::InvalidInput {
                 message: message.to_owned(),
             },
 
-            Self::InvalidResourceLimit(message) => {
-                QecError::InvalidInput {
-                    message: message.to_owned(),
-                }
-            }
+            Self::InvalidResourceLimit(message) => QecError::InvalidInput {
+                message: message.to_owned(),
+            },
 
-            Self::InvalidTopology(message) => {
-                QecError::InvalidTopology {
-                    message: message.to_owned(),
-                }
-            }
+            Self::InvalidTopology(message) => QecError::InvalidTopology {
+                message: message.to_owned(),
+            },
 
-            Self::InvalidQubit {
-                qubit,
-                qubit_count,
-            } => QecError::InvalidTopology {
-                message: format!(
-                    "qubit index {qubit} is outside topology size {qubit_count}"
-                ),
+            Self::InvalidQubit { qubit, qubit_count } => QecError::InvalidTopology {
+                message: format!("qubit index {qubit} is outside topology size {qubit_count}"),
             },
 
             Self::ZeroQubits => QecError::InvalidTopology {
-                message:
-                    "backend contains zero qubits".to_owned(),
+                message: "backend contains zero qubits".to_owned(),
             },
 
-            Self::Unsupported(message) => {
-                QecError::UnsupportedConfiguration {
-                    feature: "backend_capability".to_owned(),
-                    message: message.to_owned(),
-                }
-            }
+            Self::Unsupported(message) => QecError::UnsupportedConfiguration {
+                feature: "backend_capability".to_owned(),
+                message: message.to_owned(),
+            },
 
-            Self::UnsupportedOperation(operation) => {
-                QecError::UnsupportedConfiguration {
-                    feature: "native_operation".to_owned(),
-                    message: format!(
-                        "backend does not support operation `{operation}`"
-                    ),
-                }
-            }
+            Self::UnsupportedOperation(operation) => QecError::UnsupportedConfiguration {
+                feature: "native_operation".to_owned(),
+                message: format!("backend does not support operation `{operation}`"),
+            },
 
-            Self::InvalidDeterminism(message) => {
-                QecError::UnsupportedConfiguration {
-                    feature: "deterministic_execution".to_owned(),
-                    message: message.to_owned(),
-                }
-            }
+            Self::InvalidDeterminism(message) => QecError::UnsupportedConfiguration {
+                feature: "deterministic_execution".to_owned(),
+                message: message.to_owned(),
+            },
 
             Self::CapacityExceeded {
                 resource,
@@ -1607,44 +1494,32 @@ impl BackendError {
                 requested,
                 current: 0,
                 limit: maximum,
-                message:
-                    "backend-specific capacity exceeded".to_owned(),
+                message: "backend-specific capacity exceeded".to_owned(),
             },
 
             Self::Cancelled => QecError::CancellationRequested {
-                message:
-                    "backend execution cancelled".to_owned(),
+                message: "backend execution cancelled".to_owned(),
             },
 
-            Self::TimeLimitExceeded { elapsed, limit } => {
-                QecError::TimeLimitExceeded {
-                    elapsed_nanos: duration_to_nanos(elapsed),
-                    limit_nanos: duration_to_nanos(limit),
-                    message:
-                        "backend execution exceeded the configured time limit"
-                            .to_owned(),
-                }
-            }
+            Self::TimeLimitExceeded { elapsed, limit } => QecError::TimeLimitExceeded {
+                elapsed_nanos: duration_to_nanos(elapsed),
+                limit_nanos: duration_to_nanos(limit),
+                message: "backend execution exceeded the configured time limit".to_owned(),
+            },
 
-            Self::ResourcePolicy(error) => {
-                QecError::InvalidInput {
-                    message: error.to_string(),
-                }
-            }
+            Self::ResourcePolicy(error) => QecError::InvalidInput {
+                message: error.to_string(),
+            },
 
-            Self::ExecutionFailed(message) => {
-                QecError::BackendFailure {
-                    backend: "unknown".to_owned(),
-                    message,
-                }
-            }
+            Self::ExecutionFailed(message) => QecError::BackendFailure {
+                backend: "unknown".to_owned(),
+                message,
+            },
 
-            Self::Internal(message) => {
-                QecError::InternalInvariantViolation {
-                    invariant: "backend_internal_state".to_owned(),
-                    message,
-                }
-            }
+            Self::Internal(message) => QecError::InternalInvariantViolation {
+                invariant: "backend_internal_state".to_owned(),
+                message,
+            },
         }
     }
 }
@@ -1652,29 +1527,21 @@ impl BackendError {
 impl fmt::Display for BackendError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidBackendId => {
-                f.write_str("invalid backend identifier")
-            }
+            Self::InvalidBackendId => f.write_str("invalid backend identifier"),
 
             Self::InvalidWorkload(message) => {
                 write!(f, "invalid workload: {message}")
             }
 
             Self::InvalidResourceLimit(message) => {
-                write!(
-                    f,
-                    "invalid backend resource limit: {message}"
-                )
+                write!(f, "invalid backend resource limit: {message}")
             }
 
             Self::InvalidTopology(message) => {
                 write!(f, "invalid backend topology: {message}")
             }
 
-            Self::InvalidQubit {
-                qubit,
-                qubit_count,
-            } => {
+            Self::InvalidQubit { qubit, qubit_count } => {
                 write!(
                     f,
                     "invalid qubit {qubit}; backend contains \
@@ -1682,29 +1549,18 @@ impl fmt::Display for BackendError {
                 )
             }
 
-            Self::ZeroQubits => {
-                f.write_str("backend contains zero qubits")
-            }
+            Self::ZeroQubits => f.write_str("backend contains zero qubits"),
 
             Self::Unsupported(message) => {
-                write!(
-                    f,
-                    "unsupported backend capability: {message}"
-                )
+                write!(f, "unsupported backend capability: {message}")
             }
 
             Self::UnsupportedOperation(operation) => {
-                write!(
-                    f,
-                    "unsupported backend operation: {operation}"
-                )
+                write!(f, "unsupported backend operation: {operation}")
             }
 
             Self::InvalidDeterminism(message) => {
-                write!(
-                    f,
-                    "invalid determinism configuration: {message}"
-                )
+                write!(f, "invalid determinism configuration: {message}")
             }
 
             Self::CapacityExceeded {
@@ -1719,39 +1575,27 @@ impl fmt::Display for BackendError {
                 )
             }
 
-            Self::Cancelled => {
-                f.write_str("backend execution cancelled")
-            }
+            Self::Cancelled => f.write_str("backend execution cancelled"),
 
             Self::TimeLimitExceeded { elapsed, limit } => {
                 write!(
                     f,
                     "backend time limit exceeded: \
                      elapsed {:?}, limit {:?}",
-                    elapsed,
-                    limit
+                    elapsed, limit
                 )
             }
 
             Self::ResourcePolicy(error) => {
-                write!(
-                    f,
-                    "invalid QEC resource policy: {error}"
-                )
+                write!(f, "invalid QEC resource policy: {error}")
             }
 
             Self::ExecutionFailed(message) => {
-                write!(
-                    f,
-                    "backend execution failed: {message}"
-                )
+                write!(f, "backend execution failed: {message}")
             }
 
             Self::Internal(message) => {
-                write!(
-                    f,
-                    "backend internal error: {message}"
-                )
+                write!(f, "backend internal error: {message}")
             }
         }
     }
@@ -1760,9 +1604,7 @@ impl fmt::Display for BackendError {
 impl std::error::Error for BackendError {}
 
 impl From<super::limits::LimitError> for BackendError {
-    fn from(
-        value: super::limits::LimitError,
-    ) -> Self {
+    fn from(value: super::limits::LimitError) -> Self {
         Self::ResourcePolicy(value)
     }
 }
@@ -1772,16 +1614,10 @@ impl From<super::limits::LimitError> for BackendError {
 // ============================================================================
 
 fn normalize_name(value: &str) -> String {
-    value
-        .trim()
-        .to_ascii_lowercase()
-        .replace([' ', '-'], "_")
+    value.trim().to_ascii_lowercase().replace([' ', '-'], "_")
 }
 
-fn canonical_edge(
-    a: usize,
-    b: usize,
-) -> (usize, usize) {
+fn canonical_edge(a: usize, b: usize) -> (usize, usize) {
     if a < b {
         (a, b)
     } else {
@@ -1796,52 +1632,32 @@ fn duration_to_nanos(duration: Duration) -> u64 {
     }
 }
 
-fn resource_to_resource_kind(
-    resource: LimitKind,
-) -> ResourceKind {
+fn resource_to_resource_kind(resource: LimitKind) -> ResourceKind {
     match resource {
         LimitKind::CodeDistance => ResourceKind::CodeDistance,
         LimitKind::Qubits => ResourceKind::Qubits,
         LimitKind::Stabilizers => ResourceKind::Stabilizers,
         LimitKind::SyndromeEvents => ResourceKind::SyndromeEvents,
-        LimitKind::MeasurementRounds => {
-            ResourceKind::MeasurementRounds
-        }
+        LimitKind::MeasurementRounds => ResourceKind::MeasurementRounds,
         LimitKind::GraphNodes => ResourceKind::GraphNodes,
         LimitKind::GraphEdges => ResourceKind::GraphEdges,
         LimitKind::MemoryBytes => ResourceKind::MemoryBytes,
         LimitKind::DecoderTimeNs => ResourceKind::Time,
         LimitKind::Parallelism => ResourceKind::Parallelism,
-        LimitKind::CheckpointSizeBytes => {
-            ResourceKind::CheckpointSize
-        }
+        LimitKind::CheckpointSizeBytes => ResourceKind::CheckpointSize,
         LimitKind::Partitions => ResourceKind::Partitions,
-        LimitKind::StreamBufferEvents => {
-            ResourceKind::StreamBuffer
-        }
-        LimitKind::DecoderIterations => {
-            ResourceKind::DecoderIterations
-        }
-        LimitKind::StabilizerWeight => {
-            ResourceKind::StabilizerWeight
-        }
-        LimitKind::LogicalOperatorWeight => {
-            ResourceKind::LogicalWeight
-        }
-        LimitKind::QubitsPerPartition => {
-            ResourceKind::Qubits
-        }
+        LimitKind::StreamBufferEvents => ResourceKind::StreamBuffer,
+        LimitKind::DecoderIterations => ResourceKind::DecoderIterations,
+        LimitKind::StabilizerWeight => ResourceKind::StabilizerWeight,
+        LimitKind::LogicalOperatorWeight => ResourceKind::LogicalWeight,
+        LimitKind::QubitsPerPartition => ResourceKind::Qubits,
         LimitKind::QpuShots => ResourceKind::QpuShots,
         LimitKind::QpuCircuits => ResourceKind::QpuCircuits,
-        LimitKind::VerificationOperations => {
-            ResourceKind::Operations
-        }
+        LimitKind::VerificationOperations => ResourceKind::Operations,
     }
 }
 
-fn backend_status_name(
-    status: BackendStatus,
-) -> &'static str {
+fn backend_status_name(status: BackendStatus) -> &'static str {
     match status {
         BackendStatus::Available => "available",
         BackendStatus::Busy => "busy",
@@ -1858,8 +1674,8 @@ fn backend_status_name(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::cancellation::CancellationSource;
+    use super::*;
 
     struct TestBackend {
         metadata: BackendMetadata,
@@ -1939,28 +1755,16 @@ mod tests {
 
     #[test]
     fn backend_metadata_rejects_empty_id() {
-        let result = BackendMetadata::new(
-            "",
-            "Test",
-            "Zamani",
-            "1",
-            BackendKind::Cpu,
-        );
+        let result = BackendMetadata::new("", "Test", "Zamani", "1", BackendKind::Cpu);
 
-        assert!(matches!(
-            result,
-            Err(BackendError::InvalidBackendId)
-        ));
+        assert!(matches!(result, Err(BackendError::InvalidBackendId)));
     }
 
     #[test]
     fn topology_canonicalizes_edges() {
-        let mut topology =
-            BackendTopology::new(4).expect("valid topology");
+        let mut topology = BackendTopology::new(4).expect("valid topology");
 
-        topology
-            .add_edge(3, 1)
-            .expect("valid edge");
+        topology.add_edge(3, 1).expect("valid edge");
 
         assert!(topology.connected(1, 3));
         assert_eq!(topology.edges.len(), 1);
@@ -1968,8 +1772,7 @@ mod tests {
 
     #[test]
     fn topology_rejects_invalid_qubit() {
-        let mut topology =
-            BackendTopology::new(2).expect("valid topology");
+        let mut topology = BackendTopology::new(2).expect("valid topology");
 
         assert!(matches!(
             topology.add_edge(0, 2),
@@ -1989,28 +1792,19 @@ mod tests {
 
     #[test]
     fn workload_normalizes_operations() {
-        let workload =
-            QecWorkload::default()
-                .operation(" Controlled-X ");
+        let workload = QecWorkload::default().operation(" Controlled-X ");
 
-        assert!(workload
-            .operations
-            .contains("controlled_x"));
+        assert!(workload.operations.contains("controlled_x"));
     }
 
     #[test]
     fn capabilities_reject_missing_operation() {
         let backend = TestBackend::cpu();
 
-        let workload =
-            QecWorkload::default()
-                .operation("mwpm");
+        let workload = QecWorkload::default().operation("mwpm");
 
-        let result = backend.preflight(
-            &workload,
-            &QecLimits::default(),
-            DeterminismPolicy::Require,
-        );
+        let result =
+            backend.preflight(&workload, &QecLimits::default(), DeterminismPolicy::Require);
 
         assert!(result.is_err());
     }
@@ -2019,26 +1813,17 @@ mod tests {
     fn preflight_accepts_supported_workload() {
         let backend = TestBackend::cpu();
 
-        let workload =
-            QecWorkload::default()
-                .operation("decode");
+        let workload = QecWorkload::default().operation("decode");
 
-        let result = backend.preflight(
-            &workload,
-            &QecLimits::default(),
-            DeterminismPolicy::Require,
-        );
+        let result =
+            backend.preflight(&workload, &QecLimits::default(), DeterminismPolicy::Require);
 
         assert!(result.is_ok());
 
-        let preflight =
-            result.expect("preflight should succeed");
+        let preflight = result.expect("preflight should succeed");
 
         assert!(preflight.approved());
-        assert_eq!(
-            preflight.backend_kind,
-            BackendKind::Cpu
-        );
+        assert_eq!(preflight.backend_kind, BackendKind::Cpu);
     }
 
     #[test]
@@ -2053,11 +1838,7 @@ mod tests {
             ..QecWorkload::default()
         };
 
-        let result = backend.preflight(
-            &workload,
-            &limits,
-            DeterminismPolicy::Require,
-        );
+        let result = backend.preflight(&workload, &limits, DeterminismPolicy::Require);
 
         assert!(matches!(
             result,
@@ -2095,29 +1876,19 @@ mod tests {
             ..QecWorkload::default()
         };
 
-        let result = backend.preflight(
-            &workload,
-            &QecLimits::default(),
-            DeterminismPolicy::Require,
-        );
+        let result =
+            backend.preflight(&workload, &QecLimits::default(), DeterminismPolicy::Require);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn cancellation_is_not_duplicated_by_backend() {
-        let (source, token) =
-            CancellationSource::new_pair();
+        let (source, token) = CancellationSource::new_pair();
 
         source.cancel();
 
-        let context =
-            BackendExecutionContext::new(
-                QecLimits::default(),
-                token,
-                false,
-                None,
-            )
+        let context = BackendExecutionContext::new(QecLimits::default(), token, false, None)
             .expect("valid execution context");
 
         assert!(matches!(
@@ -2128,30 +1899,25 @@ mod tests {
 
     #[test]
     fn deterministic_context_requires_seed_for_stochastic_execution() {
-        let result =
-            BackendExecutionContext::new(
-                QecLimits::default(),
-                CancellationSource::new().token(),
-                true,
-                None,
-            );
+        let result = BackendExecutionContext::new(
+            QecLimits::default(),
+            CancellationSource::new().token(),
+            true,
+            None,
+        );
 
-        assert!(matches!(
-            result,
-            Err(BackendError::InvalidDeterminism(_))
-        ));
+        assert!(matches!(result, Err(BackendError::InvalidDeterminism(_))));
     }
 
     #[test]
     fn deterministic_context_accepts_seed() {
-        let context =
-            BackendExecutionContext::new(
-                QecLimits::default(),
-                CancellationSource::new().token(),
-                true,
-                Some(42),
-            )
-            .expect("valid deterministic context");
+        let context = BackendExecutionContext::new(
+            QecLimits::default(),
+            CancellationSource::new().token(),
+            true,
+            Some(42),
+        )
+        .expect("valid deterministic context");
 
         assert!(context.deterministic());
         assert_eq!(context.seed(), Some(42));
@@ -2161,24 +1927,16 @@ mod tests {
     fn backend_execution_checks_cancellation_before_work() {
         let backend = TestBackend::cpu();
 
-        let (source, token) =
-            CancellationSource::new_pair();
+        let (source, token) = CancellationSource::new_pair();
 
         source.cancel();
 
-        let context =
-            BackendExecutionContext::new(
-                QecLimits::default(),
-                token,
-                false,
-                None,
-            )
+        let context = BackendExecutionContext::new(QecLimits::default(), token, false, None)
             .expect("valid context");
 
         let workload = QecWorkload::default();
 
-        let result =
-            backend.execute(&workload, &context);
+        let result = backend.execute(&workload, &context);
 
         assert!(matches!(
             result,
@@ -2190,23 +1948,19 @@ mod tests {
     fn backend_result_contains_execution_identity() {
         let backend = TestBackend::cpu();
 
-        let workload =
-            QecWorkload::default()
-                .operation("decode");
+        let workload = QecWorkload::default().operation("decode");
 
-        let context =
-            BackendExecutionContext::new(
-                QecLimits::default(),
-                CancellationSource::new().token(),
-                false,
-                None,
-            )
-            .expect("valid context");
+        let context = BackendExecutionContext::new(
+            QecLimits::default(),
+            CancellationSource::new().token(),
+            false,
+            None,
+        )
+        .expect("valid context");
 
-        let result =
-            backend
-                .execute(&workload, &context)
-                .expect("execution should succeed");
+        let result = backend
+            .execute(&workload, &context)
+            .expect("execution should succeed");
 
         assert_eq!(result.backend_id, "test.cpu");
         assert_eq!(result.backend_kind, BackendKind::Cpu);
@@ -2215,13 +1969,9 @@ mod tests {
 
     #[test]
     fn topology_capacity_is_enforced() {
-        let mut topology =
-            BackendTopology::new(2)
-                .expect("valid topology");
+        let mut topology = BackendTopology::new(2).expect("valid topology");
 
-        topology
-            .add_edge(0, 1)
-            .expect("valid edge");
+        topology.add_edge(0, 1).expect("valid edge");
 
         let backend = TestBackend {
             metadata: BackendMetadata::new(
@@ -2245,11 +1995,8 @@ mod tests {
             ..QecWorkload::default()
         };
 
-        let result = backend.preflight(
-            &workload,
-            &QecLimits::default(),
-            DeterminismPolicy::Require,
-        );
+        let result =
+            backend.preflight(&workload, &QecLimits::default(), DeterminismPolicy::Require);
 
         assert!(matches!(
             result,

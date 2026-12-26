@@ -344,12 +344,7 @@ impl StructDeclaration {
         validate_name(&name)?;
 
         Ok(Self {
-            node: Node::new(
-                id,
-                NodeKind::core(CoreNodeKind::Struct),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, NodeKind::core(CoreNodeKind::Struct), span, metadata),
             name,
             generic_parameters,
             fields,
@@ -473,14 +468,8 @@ impl StructDeclaration {
     /// Replaces the generic-parameter reference list.
     ///
     /// Returns the previous list.
-    pub fn replace_generic_parameters(
-        &mut self,
-        generic_parameters: Vec<NodeId>,
-    ) -> Vec<NodeId> {
-        core::mem::replace(
-            &mut self.generic_parameters,
-            generic_parameters,
-        )
+    pub fn replace_generic_parameters(&mut self, generic_parameters: Vec<NodeId>) -> Vec<NodeId> {
+        core::mem::replace(&mut self.generic_parameters, generic_parameters)
     }
 
     /// Returns the number of generic parameters.
@@ -569,11 +558,7 @@ impl StructDeclaration {
             });
         }
 
-        if self
-            .generic_parameters
-            .iter()
-            .any(|id| *id == self.id())
-        {
+        if self.generic_parameters.iter().any(|id| *id == self.id()) {
             return Err(StructDeclarationError::SelfReference {
                 declaration: self.id(),
                 relation: StructReferenceRelation::GenericParameter,
@@ -609,7 +594,8 @@ impl StructDeclaration {
     #[must_use]
     pub fn referenced_nodes(&self) -> Vec<NodeId> {
         let mut result = Vec::with_capacity(
-            self.generic_parameters.len()
+            self.generic_parameters
+                .len()
                 .saturating_add(self.fields.len()),
         );
 
@@ -710,8 +696,7 @@ impl fmt::Display for StructDeclarationError {
                     formatter,
                     "struct declaration {} directly references itself \
                      as a {}",
-                    declaration,
-                    relation
+                    declaration, relation
                 )
             }
         }
@@ -770,10 +755,7 @@ mod tests {
 
     #[test]
     fn stable_kind_name_is_stable() {
-        assert_eq!(
-            StructDeclaration::stable_kind_name(),
-            "zamani:struct"
-        );
+        assert_eq!(StructDeclaration::stable_kind_name(), "zamani:struct");
     }
 
     #[test]
@@ -786,10 +768,7 @@ mod tests {
             Vec::new(),
         );
 
-        assert_eq!(
-            result,
-            Err(StructDeclarationError::EmptyName)
-        );
+        assert_eq!(result, Err(StructDeclarationError::EmptyName));
     }
 
     #[test]
@@ -803,10 +782,7 @@ mod tests {
         )
         .expect("valid struct declaration");
 
-        assert_eq!(
-            declaration.kind().as_core(),
-            Some(CoreNodeKind::Struct)
-        );
+        assert_eq!(declaration.kind().as_core(), Some(CoreNodeKind::Struct));
     }
 
     #[test]
@@ -824,10 +800,7 @@ mod tests {
         )
         .expect("valid struct declaration");
 
-        assert_eq!(
-            declaration.fields(),
-            &[field_a, field_b, field_c]
-        );
+        assert_eq!(declaration.fields(), &[field_a, field_b, field_c]);
     }
 
     #[test]
@@ -844,10 +817,7 @@ mod tests {
         )
         .expect("valid struct declaration");
 
-        assert_eq!(
-            declaration.generic_parameters(),
-            &[generic_a, generic_b]
-        );
+        assert_eq!(declaration.generic_parameters(), &[generic_a, generic_b]);
 
         assert!(declaration.is_generic());
     }
@@ -932,10 +902,7 @@ mod tests {
 
         declaration.for_each_reference(|id| visited.push(id));
 
-        assert_eq!(
-            visited,
-            vec![generic_a, generic_b, field_a, field_b]
-        );
+        assert_eq!(visited, vec![generic_a, generic_b, field_a, field_b]);
     }
 
     #[test]
@@ -952,10 +919,7 @@ mod tests {
         )
         .expect("valid declaration");
 
-        assert_eq!(
-            declaration.referenced_nodes(),
-            vec![generic, field]
-        );
+        assert_eq!(declaration.referenced_nodes(), vec![generic, field]);
     }
 
     #[test]
@@ -964,10 +928,7 @@ mod tests {
             NodeId::from_raw(1),
             Span::default(),
             "Example",
-            vec![
-                NodeId::from_raw(2),
-                NodeId::from_raw(3),
-            ],
+            vec![NodeId::from_raw(2), NodeId::from_raw(3)],
             vec![
                 NodeId::from_raw(4),
                 NodeId::from_raw(5),
@@ -989,20 +950,14 @@ mod tests {
             Span::default(),
             "Example",
             vec![NodeId::from_raw(2)],
-            vec![
-                NodeId::from_raw(3),
-                NodeId::from_raw(4),
-            ],
+            vec![NodeId::from_raw(3), NodeId::from_raw(4)],
         )
         .expect("valid declaration");
 
-        let encoded =
-            serde_json::to_string(&declaration)
-                .expect("serialization succeeds");
+        let encoded = serde_json::to_string(&declaration).expect("serialization succeeds");
 
         let decoded: StructDeclaration =
-            serde_json::from_str(&encoded)
-                .expect("deserialization succeeds");
+            serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert_eq!(decoded, declaration);
     }

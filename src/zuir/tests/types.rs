@@ -78,13 +78,11 @@ use std::collections::BTreeMap;
 
 use crate::zuir::schema::types::QualifiedName;
 use crate::zuir::types::constraints::Natural;
-use crate::zuir::types::layout::{
-    LayoutIntegerWidth, LayoutPolicy, LayoutShape, LogicalLayout,
-};
+use crate::zuir::types::layout::{LayoutIntegerWidth, LayoutPolicy, LayoutShape, LogicalLayout};
 use crate::zuir::types::type_def::{
-    ConstantArgument, Dimension, FieldDef, IntegerSignedness, IntegerWidth,
-    SymbolicExpression, TypeArgument, TypeAttribute, TypeConstraint, TypeDef,
-    TypeDefError, TypeKind, TypeRef, TypeVisibility, VariantDef,
+    ConstantArgument, Dimension, FieldDef, IntegerSignedness, IntegerWidth, SymbolicExpression,
+    TypeArgument, TypeAttribute, TypeConstraint, TypeDef, TypeDefError, TypeKind, TypeRef,
+    TypeVisibility, VariantDef,
 };
 
 // -------------------------------------------------------------------------
@@ -190,10 +188,7 @@ fn rejects_empty_symbolic_array_dimensions() {
         },
     );
 
-    assert!(matches!(
-        result,
-        Err(TypeDefError::EmptySymbolicExpression)
-    ));
+    assert!(matches!(result, Err(TypeDefError::EmptySymbolicExpression)));
 }
 
 #[test]
@@ -481,12 +476,7 @@ fn supports_empty_tuple_and_empty_record() {
         },
     );
 
-    let record = layout_of(
-        "core::EmptyRecord",
-        TypeKind::Record {
-            fields: Vec::new(),
-        },
-    );
+    let record = layout_of("core::EmptyRecord", TypeKind::Record { fields: Vec::new() });
 
     assert!(matches!(
         tuple.shape,
@@ -537,9 +527,7 @@ fn accepts_inline_layout_within_configured_budget() {
         max_inline_depth: Some(8),
     };
 
-    assert!(
-        LogicalLayout::from_type_def_with_policy(&ty, &policy).is_ok()
-    );
+    assert!(LogicalLayout::from_type_def_with_policy(&ty, &policy).is_ok());
 }
 
 // -------------------------------------------------------------------------
@@ -564,11 +552,9 @@ fn natural_preserves_values_beyond_fixed_machine_widths() {
 
 #[test]
 fn natural_compares_arbitrary_width_values_without_truncation() {
-    let smaller = Natural::parse("999999999999999999999999999999")
-        .expect("valid natural number");
+    let smaller = Natural::parse("999999999999999999999999999999").expect("valid natural number");
 
-    let larger = Natural::parse("1000000000000000000000000000000")
-        .expect("valid natural number");
+    let larger = Natural::parse("1000000000000000000000000000000").expect("valid natural number");
 
     assert!(smaller.compare(&larger).is_lt());
     assert!(larger.compare(&smaller).is_gt());
@@ -653,8 +639,5 @@ fn rejects_empty_symbolic_type_arguments() {
         },
     );
 
-    assert!(matches!(
-        result,
-        Err(TypeDefError::EmptySymbolicExpression)
-    ));
+    assert!(matches!(result, Err(TypeDefError::EmptySymbolicExpression)));
 }

@@ -557,10 +557,7 @@ pub struct ReproducibilityCoordinates {
 impl ReproducibilityCoordinates {
     /// Creates coordinates for one shot and operation.
     #[must_use]
-    pub const fn new(
-        shot_index: u64,
-        operation_index: u64,
-    ) -> Self {
+    pub const fn new(shot_index: u64, operation_index: u64) -> Self {
         Self {
             shot_index,
             operation_index,
@@ -571,20 +568,14 @@ impl ReproducibilityCoordinates {
 
     /// Sets the stochastic sample index.
     #[must_use]
-    pub const fn with_sample_index(
-        mut self,
-        sample_index: u64,
-    ) -> Self {
+    pub const fn with_sample_index(mut self, sample_index: u64) -> Self {
         self.sample_index = sample_index;
         self
     }
 
     /// Sets an explicit semantic execution partition.
     #[must_use]
-    pub const fn with_partition(
-        mut self,
-        partition_index: u64,
-    ) -> Self {
+    pub const fn with_partition(mut self, partition_index: u64) -> Self {
         self.partition_index = Some(partition_index);
         self
     }
@@ -696,50 +687,35 @@ impl<'a> ReproducibilityDescriptor<'a> {
 
     /// Adds stable program identity bytes.
     #[must_use]
-    pub const fn with_program_identity(
-        mut self,
-        identity: &'a [u8],
-    ) -> Self {
+    pub const fn with_program_identity(mut self, identity: &'a [u8]) -> Self {
         self.program_identity = identity;
         self
     }
 
     /// Adds stable model identity bytes.
     #[must_use]
-    pub const fn with_model_identity(
-        mut self,
-        identity: &'a [u8],
-    ) -> Self {
+    pub const fn with_model_identity(mut self, identity: &'a [u8]) -> Self {
         self.model_identity = identity;
         self
     }
 
     /// Adds stable calibration identity bytes.
     #[must_use]
-    pub const fn with_calibration_identity(
-        mut self,
-        identity: &'a [u8],
-    ) -> Self {
+    pub const fn with_calibration_identity(mut self, identity: &'a [u8]) -> Self {
         self.calibration_identity = identity;
         self
     }
 
     /// Adds stable target identity bytes.
     #[must_use]
-    pub const fn with_target_identity(
-        mut self,
-        identity: &'a [u8],
-    ) -> Self {
+    pub const fn with_target_identity(mut self, identity: &'a [u8]) -> Self {
         self.target_identity = identity;
         self
     }
 
     /// Adds another stable semantic identity component.
     #[must_use]
-    pub const fn with_extra_identity(
-        mut self,
-        identity: &'a [u8],
-    ) -> Self {
+    pub const fn with_extra_identity(mut self, identity: &'a [u8]) -> Self {
         self.extra_identity = identity;
         self
     }
@@ -805,10 +781,7 @@ impl ReproducibilityContext {
 
     /// Adds a stable execution scope.
     #[must_use]
-    pub const fn with_execution_scope(
-        mut self,
-        scope: u64,
-    ) -> Self {
+    pub const fn with_execution_scope(mut self, scope: u64) -> Self {
         self.execution_scope = Some(scope);
         self
     }
@@ -839,10 +812,7 @@ impl ReproducibilityContext {
     ///
     /// Returns `None` for an explicitly nondeterministic context.
     #[must_use]
-    pub fn derive(
-        self,
-        descriptor: &ReproducibilityDescriptor<'_>,
-    ) -> Option<SeedMaterial> {
+    pub fn derive(self, descriptor: &ReproducibilityDescriptor<'_>) -> Option<SeedMaterial> {
         if !self.deterministic {
             return None;
         }
@@ -901,10 +871,7 @@ pub fn derive_seed_material(
     hasher.update(descriptor.coordinates.operation_index.to_le_bytes());
     hasher.update(descriptor.coordinates.sample_index.to_le_bytes());
 
-    write_optional_u64(
-        &mut hasher,
-        descriptor.coordinates.partition_index,
-    );
+    write_optional_u64(&mut hasher, descriptor.coordinates.partition_index);
 
     // Stable semantic identities.
     write_bytes(&mut hasher, descriptor.program_identity);
@@ -926,10 +893,7 @@ pub fn derive_seed_material(
 // =============================================================================
 
 /// Writes a length-delimited byte string into the canonical hash stream.
-fn write_bytes(
-    hasher: &mut Sha256,
-    bytes: &[u8],
-) {
+fn write_bytes(hasher: &mut Sha256, bytes: &[u8]) {
     // `usize` is deliberately converted through checked u64 conversion rather
     // than using the platform-dependent byte width of usize.
     //
@@ -943,10 +907,7 @@ fn write_bytes(
 }
 
 /// Writes an optional fixed-width integer with explicit presence encoding.
-fn write_optional_u64(
-    hasher: &mut Sha256,
-    value: Option<u64>,
-) {
+fn write_optional_u64(hasher: &mut Sha256, value: Option<u64>) {
     match value {
         Some(value) => {
             hasher.update([1_u8]);
@@ -996,8 +957,7 @@ pub fn derive_for_coordinate(
 mod tests {
     use super::*;
 
-    const DOMAIN: ReproducibilityDomain<'static> =
-        ReproducibilityDomain::from_static("zqn/test");
+    const DOMAIN: ReproducibilityDomain<'static> = ReproducibilityDomain::from_static("zqn/test");
 
     #[test]
     fn identical_inputs_are_identical() {
@@ -1005,8 +965,7 @@ mod tests {
 
         let descriptor = ReproducibilityDescriptor::new(
             DOMAIN,
-            ReproducibilityCoordinates::new(3, 7)
-                .with_sample_index(11),
+            ReproducibilityCoordinates::new(3, 7).with_sample_index(11),
         );
 
         let first = context
@@ -1084,16 +1043,14 @@ mod tests {
         let first = context
             .derive(&ReproducibilityDescriptor::new(
                 DOMAIN,
-                ReproducibilityCoordinates::new(0, 0)
-                    .with_sample_index(0),
+                ReproducibilityCoordinates::new(0, 0).with_sample_index(0),
             ))
             .expect("deterministic context");
 
         let second = context
             .derive(&ReproducibilityDescriptor::new(
                 DOMAIN,
-                ReproducibilityCoordinates::new(0, 0)
-                    .with_sample_index(1),
+                ReproducibilityCoordinates::new(0, 0).with_sample_index(1),
             ))
             .expect("deterministic context");
 
@@ -1127,18 +1084,12 @@ mod tests {
         let coordinates = ReproducibilityCoordinates::new(0, 0);
 
         let first = ReproducibilityContext::deterministic(42)
-            .derive(&ReproducibilityDescriptor::new(
-                DOMAIN,
-                coordinates,
-            ))
+            .derive(&ReproducibilityDescriptor::new(DOMAIN, coordinates))
             .expect("deterministic context");
 
         let second = ReproducibilityContext::deterministic(42)
             .with_execution_scope(99)
-            .derive(&ReproducibilityDescriptor::new(
-                DOMAIN,
-                coordinates,
-            ))
+            .derive(&ReproducibilityDescriptor::new(DOMAIN, coordinates))
             .expect("deterministic context");
 
         assert_ne!(first, second);
@@ -1158,8 +1109,7 @@ mod tests {
         let second = context
             .derive(&ReproducibilityDescriptor::new(
                 DOMAIN,
-                ReproducibilityCoordinates::new(0, 0)
-                    .with_partition(1),
+                ReproducibilityCoordinates::new(0, 0).with_partition(1),
             ))
             .expect("deterministic context");
 
@@ -1192,11 +1142,9 @@ mod tests {
         let context = ReproducibilityContext::deterministic(42);
         let coordinates = ReproducibilityCoordinates::new(0, 0);
 
-        let first = ReproducibilityDescriptor::new(DOMAIN, coordinates)
-            .with_extra_identity(b"abc");
+        let first = ReproducibilityDescriptor::new(DOMAIN, coordinates).with_extra_identity(b"abc");
 
-        let second = ReproducibilityDescriptor::new(DOMAIN, coordinates)
-            .with_extra_identity(b"ab");
+        let second = ReproducibilityDescriptor::new(DOMAIN, coordinates).with_extra_identity(b"ab");
 
         let first_seed = context.derive(&first).expect("deterministic context");
         let second_seed = context.derive(&second).expect("deterministic context");
@@ -1212,10 +1160,8 @@ mod tests {
             deterministic: false,
         };
 
-        let descriptor = ReproducibilityDescriptor::new(
-            DOMAIN,
-            ReproducibilityCoordinates::new(0, 0),
-        );
+        let descriptor =
+            ReproducibilityDescriptor::new(DOMAIN, ReproducibilityCoordinates::new(0, 0));
 
         assert!(context.derive(&descriptor).is_none());
     }
@@ -1238,15 +1184,11 @@ mod tests {
     fn derivation_is_call_order_independent() {
         let context = ReproducibilityContext::deterministic(123);
 
-        let first_descriptor = ReproducibilityDescriptor::new(
-            DOMAIN,
-            ReproducibilityCoordinates::new(0, 10),
-        );
+        let first_descriptor =
+            ReproducibilityDescriptor::new(DOMAIN, ReproducibilityCoordinates::new(0, 10));
 
-        let second_descriptor = ReproducibilityDescriptor::new(
-            DOMAIN,
-            ReproducibilityCoordinates::new(0, 11),
-        );
+        let second_descriptor =
+            ReproducibilityDescriptor::new(DOMAIN, ReproducibilityCoordinates::new(0, 11));
 
         let first_before = context
             .derive(&first_descriptor)
@@ -1276,13 +1218,11 @@ mod tests {
 
         let coordinates = ReproducibilityCoordinates::new(5, 9);
 
-        let descriptor =
-            ReproducibilityDescriptor::new(DOMAIN, coordinates);
+        let descriptor = ReproducibilityDescriptor::new(DOMAIN, coordinates);
 
         let direct = derive_from_context(&context, &descriptor);
 
-        let convenience =
-            derive_for_coordinate(&context, DOMAIN, coordinates);
+        let convenience = derive_for_coordinate(&context, DOMAIN, coordinates);
 
         assert_eq!(direct, convenience);
     }

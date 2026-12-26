@@ -229,11 +229,7 @@ pub struct AlgorithmVersion {
 impl AlgorithmVersion {
     /// Creates a semantic version.
     #[must_use]
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -255,17 +251,8 @@ impl Default for AlgorithmVersion {
 }
 
 impl fmt::Display for AlgorithmVersion {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            f,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -289,10 +276,7 @@ pub struct AlgorithmMetadata {
 impl AlgorithmMetadata {
     /// Creates metadata for an algorithm.
     #[must_use]
-    pub const fn new(
-        algorithm: AlgorithmId,
-        version: AlgorithmVersion,
-    ) -> Self {
+    pub const fn new(algorithm: AlgorithmId, version: AlgorithmVersion) -> Self {
         Self {
             algorithm,
             version,
@@ -301,17 +285,10 @@ impl AlgorithmMetadata {
     }
 
     /// Associates an implementation identifier.
-    pub fn with_implementation<S: Into<String>>(
-        mut self,
-        implementation: S,
-    ) -> Result<Self> {
+    pub fn with_implementation<S: Into<String>>(mut self, implementation: S) -> Result<Self> {
         let implementation = implementation.into();
 
-        validate_text(
-            &implementation,
-            MAX_IMPLEMENTATION_BYTES,
-            "implementation",
-        )?;
+        validate_text(&implementation, MAX_IMPLEMENTATION_BYTES, "implementation")?;
 
         self.implementation = Some(implementation);
 
@@ -342,11 +319,9 @@ pub struct QubitCount(NonZeroU64);
 impl QubitCount {
     /// Creates a validated positive qubit count.
     pub fn new(value: u64) -> Result<Self> {
-        let non_zero = NonZeroU64::new(value).ok_or_else(|| {
-            AlgorithmError::InvalidQubitCount {
-                count: 0,
-                message: "qubit count must be greater than zero".to_string(),
-            }
+        let non_zero = NonZeroU64::new(value).ok_or_else(|| AlgorithmError::InvalidQubitCount {
+            count: 0,
+            message: "qubit count must be greater than zero".to_string(),
         })?;
 
         if value > DEFAULT_MAX_QUBITS {
@@ -354,10 +329,7 @@ impl QubitCount {
                 resource: AlgorithmResource::Qubits,
                 requested: u128::from(value),
                 limit: u128::from(DEFAULT_MAX_QUBITS),
-                message: format!(
-                    "qubit count exceeds global maximum {}",
-                    DEFAULT_MAX_QUBITS
-                ),
+                message: format!("qubit count exceeds global maximum {}", DEFAULT_MAX_QUBITS),
             });
         }
 
@@ -372,10 +344,7 @@ impl QubitCount {
 }
 
 impl fmt::Display for QubitCount {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.get().fmt(f)
     }
 }
@@ -387,22 +356,18 @@ pub struct ShotCount(NonZeroU64);
 impl ShotCount {
     /// Creates a validated positive shot count.
     pub fn new(value: u64) -> Result<Self> {
-        let non_zero = NonZeroU64::new(value).ok_or_else(|| {
-            AlgorithmError::InvalidConfiguration {
+        let non_zero =
+            NonZeroU64::new(value).ok_or_else(|| AlgorithmError::InvalidConfiguration {
                 field: "shots".to_string(),
                 message: "shot count must be greater than zero".to_string(),
-            }
-        })?;
+            })?;
 
         if value > DEFAULT_MAX_SHOTS {
             return Err(AlgorithmError::ResourceLimitExceeded {
                 resource: AlgorithmResource::Shots,
                 requested: u128::from(value),
                 limit: u128::from(DEFAULT_MAX_SHOTS),
-                message: format!(
-                    "shot count exceeds global maximum {}",
-                    DEFAULT_MAX_SHOTS
-                ),
+                message: format!("shot count exceeds global maximum {}", DEFAULT_MAX_SHOTS),
             });
         }
 
@@ -417,10 +382,7 @@ impl ShotCount {
 }
 
 impl fmt::Display for ShotCount {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.get().fmt(f)
     }
 }
@@ -487,9 +449,7 @@ impl Probability {
             return Err(AlgorithmError::InvalidParameter {
                 index: None,
                 value: Some(value),
-                message: format!(
-                    "probability must be within [0, 1], got {value}"
-                ),
+                message: format!("probability must be within [0, 1], got {value}"),
             });
         }
 
@@ -504,10 +464,7 @@ impl Probability {
 }
 
 impl fmt::Display for Probability {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.get().fmt(f)
     }
 }
@@ -519,10 +476,7 @@ pub struct ExpectationValue(f64);
 impl ExpectationValue {
     /// Creates a finite expectation value.
     pub fn new(value: f64) -> Result<Self> {
-        validate_finite_scalar(
-            value,
-            "expectation_value",
-        )?;
+        validate_finite_scalar(value, "expectation_value")?;
 
         Ok(Self(value))
     }
@@ -535,10 +489,7 @@ impl ExpectationValue {
 }
 
 impl fmt::Display for ExpectationValue {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.get().fmt(f)
     }
 }
@@ -550,10 +501,7 @@ pub struct ObjectiveValue(f64);
 impl ObjectiveValue {
     /// Creates a finite objective value.
     pub fn new(value: f64) -> Result<Self> {
-        validate_finite_scalar(
-            value,
-            "objective",
-        )?;
+        validate_finite_scalar(value, "objective")?;
 
         Ok(Self(value))
     }
@@ -566,10 +514,7 @@ impl ObjectiveValue {
 }
 
 impl fmt::Display for ObjectiveValue {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.get().fmt(f)
     }
 }
@@ -581,10 +526,7 @@ pub struct Energy(f64);
 impl Energy {
     /// Creates a finite energy estimate.
     pub fn new(value: f64) -> Result<Self> {
-        validate_finite_scalar(
-            value,
-            "energy",
-        )?;
+        validate_finite_scalar(value, "energy")?;
 
         Ok(Self(value))
     }
@@ -597,10 +539,7 @@ impl Energy {
 }
 
 impl fmt::Display for Energy {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.get().fmt(f)
     }
 }
@@ -625,15 +564,13 @@ pub struct ParameterVector {
 impl ParameterVector {
     /// Creates a validated parameter vector.
     pub fn new(values: Vec<f64>) -> Result<Self> {
-        let length = u64::try_from(values.len()).map_err(|_| {
-            AlgorithmError::ResourceLimitExceeded {
+        let length =
+            u64::try_from(values.len()).map_err(|_| AlgorithmError::ResourceLimitExceeded {
                 resource: AlgorithmResource::Parameters,
                 requested: values.len() as u128,
                 limit: u128::from(DEFAULT_MAX_PARAMETERS),
-                message: "parameter vector length cannot be represented"
-                    .to_string(),
-            }
-        })?;
+                message: "parameter vector length cannot be represented".to_string(),
+            })?;
 
         if length > DEFAULT_MAX_PARAMETERS {
             return Err(AlgorithmError::ResourceLimitExceeded {
@@ -656,24 +593,20 @@ impl ParameterVector {
 
     /// Creates a zero-valued parameter vector.
     pub fn zeros(count: usize) -> Result<Self> {
-        let count_u64 = u64::try_from(count).map_err(|_| {
-            AlgorithmError::ResourceLimitExceeded {
+        let count_u64 =
+            u64::try_from(count).map_err(|_| AlgorithmError::ResourceLimitExceeded {
                 resource: AlgorithmResource::Parameters,
                 requested: count as u128,
                 limit: u128::from(DEFAULT_MAX_PARAMETERS),
                 message: "parameter count cannot be represented".to_string(),
-            }
-        })?;
+            })?;
 
         if count_u64 > DEFAULT_MAX_PARAMETERS {
             return Err(AlgorithmError::ResourceLimitExceeded {
                 resource: AlgorithmResource::Parameters,
                 requested: u128::from(count_u64),
                 limit: u128::from(DEFAULT_MAX_PARAMETERS),
-                message: format!(
-                    "parameter count exceeds maximum {}",
-                    DEFAULT_MAX_PARAMETERS
-                ),
+                message: format!("parameter count exceeds maximum {}", DEFAULT_MAX_PARAMETERS),
             });
         }
 
@@ -681,10 +614,7 @@ impl ParameterVector {
     }
 
     /// Creates a vector filled with one validated value.
-    pub fn filled(
-        count: usize,
-        value: f64,
-    ) -> Result<Self> {
+    pub fn filled(count: usize, value: f64) -> Result<Self> {
         validate_parameter(0, value)?;
         Self::new(vec![value; count])
     }
@@ -720,37 +650,28 @@ impl ParameterVector {
 
     /// Returns one parameter safely.
     #[must_use]
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> Option<f64> {
+    pub fn get(&self, index: usize) -> Option<f64> {
         self.values.get(index).copied()
     }
 
     /// Returns one typed parameter safely.
     #[must_use]
-    pub fn get_indexed(
-        &self,
-        index: ParameterIndex,
-    ) -> Option<f64> {
+    pub fn get_indexed(&self, index: ParameterIndex) -> Option<f64> {
         self.get(index.get())
     }
 
     /// Sets one parameter after validating the new value.
-    pub fn set(
-        &mut self,
-        index: usize,
-        value: f64,
-    ) -> Result<()> {
+    pub fn set(&mut self, index: usize, value: f64) -> Result<()> {
         validate_parameter(index, value)?;
 
-        let slot = self.values.get_mut(index).ok_or_else(|| {
-            AlgorithmError::InvalidParameter {
+        let slot = self
+            .values
+            .get_mut(index)
+            .ok_or_else(|| AlgorithmError::InvalidParameter {
                 index: Some(index),
                 value: Some(value),
                 message: "parameter index is out of bounds".to_string(),
-            }
-        })?;
+            })?;
 
         *slot = value;
 
@@ -758,20 +679,12 @@ impl ParameterVector {
     }
 
     /// Sets one typed parameter.
-    pub fn set_indexed(
-        &mut self,
-        index: ParameterIndex,
-        value: f64,
-    ) -> Result<()> {
+    pub fn set_indexed(&mut self, index: ParameterIndex, value: f64) -> Result<()> {
         self.set(index.get(), value)
     }
 
     /// Returns an owned copy with one parameter replaced.
-    pub fn with_value(
-        &self,
-        index: usize,
-        value: f64,
-    ) -> Result<Self> {
+    pub fn with_value(&self, index: usize, value: f64) -> Result<Self> {
         let mut result = self.clone();
         result.set(index, value)?;
         Ok(result)
@@ -784,8 +697,7 @@ impl ParameterVector {
                 resource: AlgorithmResource::Parameters,
                 requested: self.values.len() as u128,
                 limit: u128::from(DEFAULT_MAX_PARAMETERS),
-                message: "parameter vector exceeds configured maximum"
-                    .to_string(),
+                message: "parameter vector exceeds configured maximum".to_string(),
             });
         }
 
@@ -880,16 +792,12 @@ impl AlgorithmLimits {
             max_gates: DEFAULT_MAX_GATES,
             max_depth: DEFAULT_MAX_DEPTH,
             max_iterations: DEFAULT_MAX_ITERATIONS,
-            max_objective_evaluations:
-                DEFAULT_MAX_OBJECTIVE_EVALUATIONS,
-            max_gradient_evaluations:
-                DEFAULT_MAX_GRADIENT_EVALUATIONS,
-            max_circuit_executions:
-                DEFAULT_MAX_CIRCUIT_EXECUTIONS,
+            max_objective_evaluations: DEFAULT_MAX_OBJECTIVE_EVALUATIONS,
+            max_gradient_evaluations: DEFAULT_MAX_GRADIENT_EVALUATIONS,
+            max_circuit_executions: DEFAULT_MAX_CIRCUIT_EXECUTIONS,
             max_shots: DEFAULT_MAX_SHOTS,
             max_parameters: DEFAULT_MAX_PARAMETERS,
-            max_optimizer_steps:
-                DEFAULT_MAX_OPTIMIZER_STEPS,
+            max_optimizer_steps: DEFAULT_MAX_OPTIMIZER_STEPS,
         }
     }
 
@@ -901,11 +809,7 @@ impl AlgorithmLimits {
             DEFAULT_MAX_QUBITS,
         )?;
 
-        validate_limit(
-            AlgorithmResource::Gates,
-            self.max_gates,
-            DEFAULT_MAX_GATES,
-        )?;
+        validate_limit(AlgorithmResource::Gates, self.max_gates, DEFAULT_MAX_GATES)?;
 
         validate_limit(
             AlgorithmResource::CircuitDepth,
@@ -937,11 +841,7 @@ impl AlgorithmLimits {
             DEFAULT_MAX_CIRCUIT_EXECUTIONS,
         )?;
 
-        validate_limit(
-            AlgorithmResource::Shots,
-            self.max_shots,
-            DEFAULT_MAX_SHOTS,
-        )?;
+        validate_limit(AlgorithmResource::Shots, self.max_shots, DEFAULT_MAX_SHOTS)?;
 
         validate_limit(
             AlgorithmResource::Parameters,
@@ -960,31 +860,18 @@ impl AlgorithmLimits {
 
     /// Returns the configured limit for a resource.
     #[must_use]
-    pub const fn limit_for(
-        &self,
-        resource: AlgorithmResource,
-    ) -> Option<u64> {
+    pub const fn limit_for(&self, resource: AlgorithmResource) -> Option<u64> {
         match resource {
             AlgorithmResource::Qubits => Some(self.max_qubits),
             AlgorithmResource::Gates => Some(self.max_gates),
             AlgorithmResource::CircuitDepth => Some(self.max_depth),
             AlgorithmResource::Shots => Some(self.max_shots),
             AlgorithmResource::Iterations => Some(self.max_iterations),
-            AlgorithmResource::ObjectiveEvaluations => {
-                Some(self.max_objective_evaluations)
-            }
-            AlgorithmResource::GradientEvaluations => {
-                Some(self.max_gradient_evaluations)
-            }
-            AlgorithmResource::CircuitExecutions => {
-                Some(self.max_circuit_executions)
-            }
-            AlgorithmResource::OptimizerSteps => {
-                Some(self.max_optimizer_steps)
-            }
-            AlgorithmResource::Parameters => {
-                Some(self.max_parameters)
-            }
+            AlgorithmResource::ObjectiveEvaluations => Some(self.max_objective_evaluations),
+            AlgorithmResource::GradientEvaluations => Some(self.max_gradient_evaluations),
+            AlgorithmResource::CircuitExecutions => Some(self.max_circuit_executions),
+            AlgorithmResource::OptimizerSteps => Some(self.max_optimizer_steps),
+            AlgorithmResource::Parameters => Some(self.max_parameters),
             AlgorithmResource::MemoryBytes
             | AlgorithmResource::Time
             | AlgorithmResource::Custom => None,
@@ -992,11 +879,7 @@ impl AlgorithmLimits {
     }
 
     /// Checks a resource request against this limit set.
-    pub fn check(
-        &self,
-        resource: AlgorithmResource,
-        requested: u64,
-    ) -> Result<()> {
+    pub fn check(&self, resource: AlgorithmResource, requested: u64) -> Result<()> {
         let Some(limit) = self.limit_for(resource) else {
             return Ok(());
         };
@@ -1083,33 +966,21 @@ impl ExecutionConfig {
 
     /// Sets the execution seed.
     #[must_use]
-    pub const fn with_seed(
-        mut self,
-        seed: Seed,
-    ) -> Self {
+    pub const fn with_seed(mut self, seed: Seed) -> Self {
         self.seed = Some(seed);
         self
     }
 
     /// Sets the optimizer seed.
     #[must_use]
-    pub const fn with_optimization_seed(
-        mut self,
-        seed: Seed,
-    ) -> Self {
+    pub const fn with_optimization_seed(mut self, seed: Seed) -> Self {
         self.optimization_seed = Some(seed);
         self
     }
 
     /// Sets a measurement-shot count.
-    pub fn with_shots(
-        mut self,
-        shots: ShotCount,
-    ) -> Result<Self> {
-        self.limits.check(
-            AlgorithmResource::Shots,
-            shots.get(),
-        )?;
+    pub fn with_shots(mut self, shots: ShotCount) -> Result<Self> {
+        self.limits.check(AlgorithmResource::Shots, shots.get())?;
 
         self.shots = Some(shots);
 
@@ -1117,17 +988,11 @@ impl ExecutionConfig {
     }
 
     /// Replaces the resource limits.
-    pub fn with_limits(
-        mut self,
-        limits: AlgorithmLimits,
-    ) -> Result<Self> {
+    pub fn with_limits(mut self, limits: AlgorithmLimits) -> Result<Self> {
         limits.validate()?;
 
         if let Some(shots) = self.shots {
-            limits.check(
-                AlgorithmResource::Shots,
-                shots.get(),
-            )?;
+            limits.check(AlgorithmResource::Shots, shots.get())?;
         }
 
         self.limits = limits;
@@ -1139,10 +1004,7 @@ impl ExecutionConfig {
     ///
     /// A zero timeout is rejected because it would make the configuration
     /// unusable for normal execution.
-    pub fn with_timeout(
-        mut self,
-        timeout: Duration,
-    ) -> Result<Self> {
+    pub fn with_timeout(mut self, timeout: Duration) -> Result<Self> {
         if timeout.is_zero() {
             return Err(AlgorithmError::InvalidConfiguration {
                 field: "timeout".to_string(),
@@ -1160,10 +1022,7 @@ impl ExecutionConfig {
         self.limits.validate()?;
 
         if let Some(shots) = self.shots {
-            self.limits.check(
-                AlgorithmResource::Shots,
-                shots.get(),
-            )?;
+            self.limits.check(AlgorithmResource::Shots, shots.get())?;
         }
 
         Ok(())
@@ -1191,9 +1050,7 @@ impl MeasurementCounts {
     }
 
     /// Creates validated counts from a map.
-    pub fn from_map(
-        counts: BTreeMap<String, u64>,
-    ) -> Result<Self> {
+    pub fn from_map(counts: BTreeMap<String, u64>) -> Result<Self> {
         let mut result = Self::new();
 
         for (state, count) in counts {
@@ -1204,20 +1061,14 @@ impl MeasurementCounts {
     }
 
     /// Inserts or replaces one measurement-state count.
-    pub fn insert<S: Into<String>>(
-        &mut self,
-        state: S,
-        count: u64,
-    ) -> Result<()> {
+    pub fn insert<S: Into<String>>(&mut self, state: S, count: u64) -> Result<()> {
         let state = state.into();
 
         validate_measurement_state(&state)?;
 
         if count == 0 {
             return Err(AlgorithmError::InvalidInput {
-                message: format!(
-                    "measurement state '{state}' has zero count"
-                ),
+                message: format!("measurement state '{state}' has zero count"),
             });
         }
 
@@ -1228,10 +1079,7 @@ impl MeasurementCounts {
 
     /// Returns a count for one measurement state.
     #[must_use]
-    pub fn get(
-        &self,
-        state: &str,
-    ) -> Option<u64> {
+    pub fn get(&self, state: &str) -> Option<u64> {
         self.counts.get(state).copied()
     }
 
@@ -1252,28 +1100,21 @@ impl MeasurementCounts {
     /// Overflow is reported as an algorithm error rather than silently
     /// saturating or wrapping.
     pub fn total_shots(&self) -> Result<u64> {
-        self.counts.values().try_fold(
-            0u64,
-            |total, count| {
-                total.checked_add(*count).ok_or_else(|| {
-                    AlgorithmError::ResourceLimitExceeded {
-                        resource: AlgorithmResource::Shots,
-                        requested: u128::from(u64::MAX)
-                            + 1,
-                        limit: u128::from(u64::MAX),
-                        message:
-                            "measurement shot count overflow".to_string(),
-                    }
+        self.counts.values().try_fold(0u64, |total, count| {
+            total
+                .checked_add(*count)
+                .ok_or_else(|| AlgorithmError::ResourceLimitExceeded {
+                    resource: AlgorithmResource::Shots,
+                    requested: u128::from(u64::MAX) + 1,
+                    limit: u128::from(u64::MAX),
+                    message: "measurement shot count overflow".to_string(),
                 })
-            },
-        )
+        })
     }
 
     /// Returns deterministic state/count iteration.
     #[must_use]
-    pub fn iter(
-        &self,
-    ) -> std::collections::btree_map::Iter<'_, String, u64> {
+    pub fn iter(&self) -> std::collections::btree_map::Iter<'_, String, u64> {
         self.counts.iter()
     }
 
@@ -1284,9 +1125,7 @@ impl MeasurementCounts {
 
             if *count == 0 {
                 return Err(AlgorithmError::InvalidInput {
-                    message: format!(
-                        "measurement state '{state}' has zero count"
-                    ),
+                    message: format!("measurement state '{state}' has zero count"),
                 });
             }
         }
@@ -1300,21 +1139,13 @@ impl MeasurementCounts {
     ///
     /// Ties are resolved lexicographically in a deterministic manner.
     #[must_use]
-    pub fn most_likely(
-        &self,
-    ) -> Option<(&str, u64)> {
+    pub fn most_likely(&self) -> Option<(&str, u64)> {
         self.counts
             .iter()
-            .max_by(
-                |(state_a, count_a), (state_b, count_b)| {
-                    count_a
-                        .cmp(count_b)
-                        .then_with(|| state_b.cmp(state_a))
-                },
-            )
-            .map(|(state, count)| {
-                (state.as_str(), *count)
+            .max_by(|(state_a, count_a), (state_b, count_b)| {
+                count_a.cmp(count_b).then_with(|| state_b.cmp(state_a))
             })
+            .map(|(state, count)| (state.as_str(), *count))
     }
 }
 
@@ -1346,17 +1177,10 @@ pub struct ExecutionMetadata {
 
 impl ExecutionMetadata {
     /// Creates backend-neutral metadata.
-    pub fn new<S: Into<String>>(
-        backend_id: S,
-        deterministic: bool,
-    ) -> Result<Self> {
+    pub fn new<S: Into<String>>(backend_id: S, deterministic: bool) -> Result<Self> {
         let backend_id = backend_id.into();
 
-        validate_text(
-            &backend_id,
-            MAX_BACKEND_ID_BYTES,
-            "backend_id",
-        )?;
+        validate_text(&backend_id, MAX_BACKEND_ID_BYTES, "backend_id")?;
 
         Ok(Self {
             backend_id,
@@ -1368,17 +1192,10 @@ impl ExecutionMetadata {
     }
 
     /// Associates a backend version.
-    pub fn with_backend_version<S: Into<String>>(
-        mut self,
-        version: S,
-    ) -> Result<Self> {
+    pub fn with_backend_version<S: Into<String>>(mut self, version: S) -> Result<Self> {
         let version = version.into();
 
-        validate_text(
-            &version,
-            MAX_BACKEND_VERSION_BYTES,
-            "backend_version",
-        )?;
+        validate_text(&version, MAX_BACKEND_VERSION_BYTES, "backend_version")?;
 
         self.backend_version = Some(version);
 
@@ -1387,38 +1204,24 @@ impl ExecutionMetadata {
 
     /// Associates actual shot accounting.
     #[must_use]
-    pub const fn with_shots(
-        mut self,
-        shots: ShotCount,
-    ) -> Self {
+    pub const fn with_shots(mut self, shots: ShotCount) -> Self {
         self.shots = Some(shots);
         self
     }
 
     /// Associates the actual execution seed.
     #[must_use]
-    pub const fn with_seed(
-        mut self,
-        seed: Seed,
-    ) -> Self {
+    pub const fn with_seed(mut self, seed: Seed) -> Self {
         self.seed = Some(seed);
         self
     }
 
     /// Validates metadata.
     pub fn validate(&self) -> Result<()> {
-        validate_text(
-            &self.backend_id,
-            MAX_BACKEND_ID_BYTES,
-            "backend_id",
-        )?;
+        validate_text(&self.backend_id, MAX_BACKEND_ID_BYTES, "backend_id")?;
 
         if let Some(version) = &self.backend_version {
-            validate_text(
-                version,
-                MAX_BACKEND_VERSION_BYTES,
-                "backend_version",
-            )?;
+            validate_text(version, MAX_BACKEND_VERSION_BYTES, "backend_version")?;
         }
 
         Ok(())
@@ -1457,16 +1260,10 @@ impl ExecutionDigests {
     }
 
     /// Adds an input digest.
-    pub fn with_input_digest<S: Into<String>>(
-        mut self,
-        digest: S,
-    ) -> Result<Self> {
+    pub fn with_input_digest<S: Into<String>>(mut self, digest: S) -> Result<Self> {
         let digest = digest.into();
 
-        validate_digest(
-            &digest,
-            "input_digest",
-        )?;
+        validate_digest(&digest, "input_digest")?;
 
         self.input_digest = Some(digest);
 
@@ -1474,16 +1271,10 @@ impl ExecutionDigests {
     }
 
     /// Adds a circuit digest.
-    pub fn with_circuit_digest<S: Into<String>>(
-        mut self,
-        digest: S,
-    ) -> Result<Self> {
+    pub fn with_circuit_digest<S: Into<String>>(mut self, digest: S) -> Result<Self> {
         let digest = digest.into();
 
-        validate_digest(
-            &digest,
-            "circuit_digest",
-        )?;
+        validate_digest(&digest, "circuit_digest")?;
 
         self.circuit_digest = Some(digest);
 
@@ -1491,16 +1282,10 @@ impl ExecutionDigests {
     }
 
     /// Adds a result digest.
-    pub fn with_result_digest<S: Into<String>>(
-        mut self,
-        digest: S,
-    ) -> Result<Self> {
+    pub fn with_result_digest<S: Into<String>>(mut self, digest: S) -> Result<Self> {
         let digest = digest.into();
 
-        validate_digest(
-            &digest,
-            "result_digest",
-        )?;
+        validate_digest(&digest, "result_digest")?;
 
         self.result_digest = Some(digest);
 
@@ -1510,24 +1295,15 @@ impl ExecutionDigests {
     /// Validates all supplied digests.
     pub fn validate(&self) -> Result<()> {
         if let Some(digest) = &self.input_digest {
-            validate_digest(
-                digest,
-                "input_digest",
-            )?;
+            validate_digest(digest, "input_digest")?;
         }
 
         if let Some(digest) = &self.circuit_digest {
-            validate_digest(
-                digest,
-                "circuit_digest",
-            )?;
+            validate_digest(digest, "circuit_digest")?;
         }
 
         if let Some(digest) = &self.result_digest {
-            validate_digest(
-                digest,
-                "result_digest",
-            )?;
+            validate_digest(digest, "result_digest")?;
         }
 
         Ok(())
@@ -1538,36 +1314,26 @@ impl ExecutionDigests {
 // Validation helpers
 // ============================================================================
 
-fn validate_finite_scalar(
-    value: f64,
-    context: &'static str,
-) -> Result<()> {
+fn validate_finite_scalar(value: f64, context: &'static str) -> Result<()> {
     if !value.is_finite() {
         return Err(AlgorithmError::NonFiniteValue {
             context: context.to_string(),
             index: None,
             value,
-            message: format!(
-                "{context} must be finite"
-            ),
+            message: format!("{context} must be finite"),
         });
     }
 
     Ok(())
 }
 
-fn validate_parameter(
-    index: usize,
-    value: f64,
-) -> Result<()> {
+fn validate_parameter(index: usize, value: f64) -> Result<()> {
     if !value.is_finite() {
         return Err(AlgorithmError::NonFiniteValue {
             context: "parameter".to_string(),
             index: Some(index),
             value,
-            message: format!(
-                "parameter[{index}] must be finite"
-            ),
+            message: format!("parameter[{index}] must be finite"),
         });
     }
 
@@ -1585,11 +1351,7 @@ fn validate_parameter(
     Ok(())
 }
 
-fn validate_limit(
-    resource: AlgorithmResource,
-    value: u64,
-    global_maximum: u64,
-) -> Result<()> {
+fn validate_limit(resource: AlgorithmResource, value: u64, global_maximum: u64) -> Result<()> {
     if value == 0 {
         return Err(AlgorithmError::InvalidConfiguration {
             field: resource.as_str().to_string(),
@@ -1600,27 +1362,17 @@ fn validate_limit(
     if value > global_maximum {
         return Err(AlgorithmError::InvalidConfiguration {
             field: resource.as_str().to_string(),
-            message: format!(
-                "limit {} exceeds global maximum {}",
-                value,
-                global_maximum
-            ),
+            message: format!("limit {} exceeds global maximum {}", value, global_maximum),
         });
     }
 
     Ok(())
 }
 
-fn validate_text(
-    value: &str,
-    maximum_bytes: usize,
-    field: &'static str,
-) -> Result<()> {
+fn validate_text(value: &str, maximum_bytes: usize, field: &'static str) -> Result<()> {
     if value.is_empty() {
         return Err(AlgorithmError::InvalidInput {
-            message: format!(
-                "{field} cannot be empty"
-            ),
+            message: format!("{field} cannot be empty"),
         });
     }
 
@@ -1636,13 +1388,10 @@ fn validate_text(
     Ok(())
 }
 
-fn validate_measurement_state(
-    state: &str,
-) -> Result<()> {
+fn validate_measurement_state(state: &str) -> Result<()> {
     if state.is_empty() {
         return Err(AlgorithmError::InvalidInput {
-            message:
-                "measurement state cannot be empty".to_string(),
+            message: "measurement state cannot be empty".to_string(),
         });
     }
 
@@ -1655,29 +1404,17 @@ fn validate_measurement_state(
         });
     }
 
-    if !state
-        .bytes()
-        .all(|byte| byte == b'0' || byte == b'1')
-    {
+    if !state.bytes().all(|byte| byte == b'0' || byte == b'1') {
         return Err(AlgorithmError::InvalidInput {
-            message:
-                "measurement state must contain only '0' and '1'"
-                    .to_string(),
+            message: "measurement state must contain only '0' and '1'".to_string(),
         });
     }
 
     Ok(())
 }
 
-fn validate_digest(
-    digest: &str,
-    field: &'static str,
-) -> Result<()> {
-    validate_text(
-        digest,
-        MAX_DIGEST_BYTES,
-        field,
-    )
+fn validate_digest(digest: &str, field: &'static str) -> Result<()> {
+    validate_text(digest, MAX_DIGEST_BYTES, field)
 }
 
 // ============================================================================
@@ -1690,366 +1427,200 @@ mod tests {
 
     #[test]
     fn algorithm_ids_are_stable() {
-        assert_eq!(
-            AlgorithmId::Vqe.as_str(),
-            "vqe"
-        );
-        assert_eq!(
-            AlgorithmId::Qaoa.as_str(),
-            "qaoa"
-        );
-        assert_eq!(
-            AlgorithmId::Grover.as_str(),
-            "grover"
-        );
+        assert_eq!(AlgorithmId::Vqe.as_str(), "vqe");
+        assert_eq!(AlgorithmId::Qaoa.as_str(), "qaoa");
+        assert_eq!(AlgorithmId::Grover.as_str(), "grover");
     }
 
     #[test]
     fn algorithm_version_is_stable() {
-        let version =
-            AlgorithmVersion::new(1, 2, 3);
+        let version = AlgorithmVersion::new(1, 2, 3);
 
-        assert_eq!(
-            version.to_string(),
-            "1.2.3"
-        );
+        assert_eq!(version.to_string(), "1.2.3");
     }
 
     #[test]
     fn qubit_count_rejects_zero() {
-        assert!(
-            QubitCount::new(0).is_err()
-        );
+        assert!(QubitCount::new(0).is_err());
     }
 
     #[test]
     fn qubit_count_accepts_valid_value() {
-        let count =
-            QubitCount::new(32).unwrap();
+        let count = QubitCount::new(32).unwrap();
 
-        assert_eq!(
-            count.get(),
-            32
-        );
+        assert_eq!(count.get(), 32);
     }
 
     #[test]
     fn shot_count_rejects_zero() {
-        assert!(
-            ShotCount::new(0).is_err()
-        );
+        assert!(ShotCount::new(0).is_err());
     }
 
     #[test]
     fn probability_is_bounded() {
-        assert!(
-            Probability::new(0.0).is_ok()
-        );
-        assert!(
-            Probability::new(1.0).is_ok()
-        );
-        assert!(
-            Probability::new(-0.1).is_err()
-        );
-        assert!(
-            Probability::new(1.1).is_err()
-        );
+        assert!(Probability::new(0.0).is_ok());
+        assert!(Probability::new(1.0).is_ok());
+        assert!(Probability::new(-0.1).is_err());
+        assert!(Probability::new(1.1).is_err());
     }
 
     #[test]
     fn probability_rejects_non_finite_values() {
-        assert!(
-            Probability::new(f64::NAN).is_err()
-        );
-        assert!(
-            Probability::new(f64::INFINITY).is_err()
-        );
-        assert!(
-            Probability::new(f64::NEG_INFINITY).is_err()
-        );
+        assert!(Probability::new(f64::NAN).is_err());
+        assert!(Probability::new(f64::INFINITY).is_err());
+        assert!(Probability::new(f64::NEG_INFINITY).is_err());
     }
 
     #[test]
     fn parameter_vector_preserves_order() {
-        let parameters =
-            ParameterVector::new(
-                vec![1.0, 2.0, 3.0],
-            )
-            .unwrap();
+        let parameters = ParameterVector::new(vec![1.0, 2.0, 3.0]).unwrap();
 
-        assert_eq!(
-            parameters.as_slice(),
-            &[1.0, 2.0, 3.0]
-        );
+        assert_eq!(parameters.as_slice(), &[1.0, 2.0, 3.0]);
     }
 
     #[test]
     fn parameter_vector_allows_empty() {
-        let parameters =
-            ParameterVector::new(
-                Vec::new(),
-            )
-            .unwrap();
+        let parameters = ParameterVector::new(Vec::new()).unwrap();
 
-        assert!(
-            parameters.is_empty()
-        );
+        assert!(parameters.is_empty());
 
-        assert!(
-            parameters
-                .require_non_empty()
-                .is_err()
-        );
+        assert!(parameters.require_non_empty().is_err());
     }
 
     #[test]
     fn parameter_vector_rejects_nan() {
-        assert!(
-            ParameterVector::new(
-                vec![f64::NAN]
-            )
-            .is_err()
-        );
+        assert!(ParameterVector::new(vec![f64::NAN]).is_err());
     }
 
     #[test]
     fn parameter_vector_rejects_infinity() {
-        assert!(
-            ParameterVector::new(
-                vec![f64::INFINITY]
-            )
-            .is_err()
-        );
+        assert!(ParameterVector::new(vec![f64::INFINITY]).is_err());
 
-        assert!(
-            ParameterVector::new(
-                vec![f64::NEG_INFINITY]
-            )
-            .is_err()
-        );
+        assert!(ParameterVector::new(vec![f64::NEG_INFINITY]).is_err());
     }
 
     #[test]
     fn parameter_vector_supports_safe_mutation() {
-        let mut parameters =
-            ParameterVector::new(
-                vec![0.0, 1.0],
-            )
-            .unwrap();
+        let mut parameters = ParameterVector::new(vec![0.0, 1.0]).unwrap();
 
-        parameters
-            .set(1, 2.0)
-            .unwrap();
+        parameters.set(1, 2.0).unwrap();
 
-        assert_eq!(
-            parameters.get(1),
-            Some(2.0)
-        );
+        assert_eq!(parameters.get(1), Some(2.0));
 
-        assert!(
-            parameters
-                .set(5, 1.0)
-                .is_err()
-        );
+        assert!(parameters.set(5, 1.0).is_err());
 
-        assert!(
-            parameters
-                .set(0, f64::NAN)
-                .is_err()
-        );
+        assert!(parameters.set(0, f64::NAN).is_err());
     }
 
     #[test]
     fn default_limits_validate() {
-        assert!(
-            AlgorithmLimits::default()
-                .validate()
-                .is_ok()
-        );
+        assert!(AlgorithmLimits::default().validate().is_ok());
     }
 
     #[test]
     fn resource_limits_reject_zero() {
-        let mut limits =
-            AlgorithmLimits::default();
+        let mut limits = AlgorithmLimits::default();
 
         limits.max_qubits = 0;
 
-        assert!(
-            limits.validate().is_err()
-        );
+        assert!(limits.validate().is_err());
     }
 
     #[test]
     fn resource_limits_reject_global_overflow() {
-        let mut limits =
-            AlgorithmLimits::default();
+        let mut limits = AlgorithmLimits::default();
 
-        limits.max_qubits =
-            DEFAULT_MAX_QUBITS + 1;
+        limits.max_qubits = DEFAULT_MAX_QUBITS + 1;
 
-        assert!(
-            limits.validate().is_err()
-        );
+        assert!(limits.validate().is_err());
     }
 
     #[test]
     fn execution_is_deterministic_by_contract_default() {
-        let config =
-            ExecutionConfig::default();
+        let config = ExecutionConfig::default();
 
-        assert!(
-            config.deterministic
-        );
+        assert!(config.deterministic);
 
-        assert!(
-            config.validate().is_ok()
-        );
+        assert!(config.validate().is_ok());
     }
 
     #[test]
     fn deterministic_and_optimizer_seeds_are_independent() {
-        let config =
-            ExecutionConfig::deterministic()
-                .with_seed(
-                    Seed::new(42)
-                )
-                .with_optimization_seed(
-                    Seed::new(7)
-                );
+        let config = ExecutionConfig::deterministic()
+            .with_seed(Seed::new(42))
+            .with_optimization_seed(Seed::new(7));
 
-        assert_eq!(
-            config.seed,
-            Some(Seed::new(42))
-        );
+        assert_eq!(config.seed, Some(Seed::new(42)));
 
-        assert_eq!(
-            config.optimization_seed,
-            Some(Seed::new(7))
-        );
+        assert_eq!(config.optimization_seed, Some(Seed::new(7)));
     }
 
     #[test]
     fn timeout_zero_is_rejected() {
-        assert!(
-            ExecutionConfig::default()
-                .with_timeout(
-                    Duration::ZERO
-                )
-                .is_err()
-        );
+        assert!(ExecutionConfig::default()
+            .with_timeout(Duration::ZERO)
+            .is_err());
     }
 
     #[test]
     fn measurement_counts_are_deterministic() {
-        let mut counts =
-            MeasurementCounts::new();
+        let mut counts = MeasurementCounts::new();
 
-        counts
-            .insert("10", 3)
-            .unwrap();
+        counts.insert("10", 3).unwrap();
 
-        counts
-            .insert("01", 5)
-            .unwrap();
+        counts.insert("01", 5).unwrap();
 
-        assert_eq!(
-            counts.most_likely(),
-            Some(("01", 5))
-        );
+        assert_eq!(counts.most_likely(), Some(("01", 5)));
     }
 
     #[test]
     fn measurement_counts_reject_invalid_state() {
-        let mut counts =
-            MeasurementCounts::new();
+        let mut counts = MeasurementCounts::new();
 
-        assert!(
-            counts
-                .insert("02", 1)
-                .is_err()
-        );
+        assert!(counts.insert("02", 1).is_err());
     }
 
     #[test]
     fn measurement_counts_reject_zero_count() {
-        let mut counts =
-            MeasurementCounts::new();
+        let mut counts = MeasurementCounts::new();
 
-        assert!(
-            counts
-                .insert("00", 0)
-                .is_err()
-        );
+        assert!(counts.insert("00", 0).is_err());
     }
 
     #[test]
     fn measurement_counts_total_shots_is_checked() {
-        let mut counts =
-            MeasurementCounts::new();
+        let mut counts = MeasurementCounts::new();
 
-        counts
-            .insert("00", 10)
-            .unwrap();
+        counts.insert("00", 10).unwrap();
 
-        counts
-            .insert("01", 20)
-            .unwrap();
+        counts.insert("01", 20).unwrap();
 
-        assert_eq!(
-            counts.total_shots().unwrap(),
-            30
-        );
+        assert_eq!(counts.total_shots().unwrap(), 30);
     }
 
     #[test]
     fn execution_metadata_requires_backend_id() {
-        assert!(
-            ExecutionMetadata::new(
-                "",
-                true
-            )
-            .is_err()
-        );
+        assert!(ExecutionMetadata::new("", true).is_err());
     }
 
     #[test]
     fn execution_metadata_accepts_backend_id() {
-        let metadata =
-            ExecutionMetadata::new(
-                "reference-simulator",
-                true,
-            )
-            .unwrap();
+        let metadata = ExecutionMetadata::new("reference-simulator", true).unwrap();
 
-        assert_eq!(
-            metadata.backend_id,
-            "reference-simulator"
-        );
-        assert!(
-            metadata.deterministic
-        );
+        assert_eq!(metadata.backend_id, "reference-simulator");
+        assert!(metadata.deterministic);
     }
 
     #[test]
     fn digest_metadata_validates_values() {
-        let digests =
-            ExecutionDigests::new()
-                .with_input_digest(
-                    "abc123"
-                )
-                .unwrap()
-                .with_circuit_digest(
-                    "def456"
-                )
-                .unwrap()
-                .with_result_digest(
-                    "ghi789"
-                )
-                .unwrap();
+        let digests = ExecutionDigests::new()
+            .with_input_digest("abc123")
+            .unwrap()
+            .with_circuit_digest("def456")
+            .unwrap()
+            .with_result_digest("ghi789")
+            .unwrap();
 
-        assert!(
-            digests.validate().is_ok()
-        );
+        assert!(digests.validate().is_ok());
     }
 }

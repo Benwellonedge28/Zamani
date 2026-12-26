@@ -512,10 +512,7 @@ mod tests {
     /// The diagnostic name must remain source-level and backend-neutral.
     #[test]
     fn diagnostic_name_is_stable() {
-        assert_eq!(
-            WildcardPattern::diagnostic_name(),
-            "wildcard pattern"
-        );
+        assert_eq!(WildcardPattern::diagnostic_name(), "wildcard pattern");
     }
 
     /// The AST node must expose its common identity through `AstNode`.

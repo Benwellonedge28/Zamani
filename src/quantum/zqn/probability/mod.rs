@@ -338,40 +338,18 @@ pub mod statistics;
 pub use bounds::ProbabilityBounds;
 
 pub use categorical::{
-    Categorical,
-    CategoricalEntry,
-    CategoricalError,
-    DEFAULT_NORMALIZATION_TOLERANCE,
+    Categorical, CategoricalEntry, CategoricalError, DEFAULT_NORMALIZATION_TOLERANCE,
 };
 
 pub use continuous::{
-    ContinuousDistribution,
-    ContinuousDistributionError,
-    ContinuousResult,
-    Exponential,
-    LogNormal,
-    Normal,
-    Support,
-    Uniform,
+    ContinuousDistribution, ContinuousDistributionError, ContinuousResult, Exponential, LogNormal,
+    Normal, Support, Uniform,
 };
 
-pub use distribution::{
-    Distribution,
-    DistributionCount,
-    DistributionError,
-    ProbabilityWeight,
-};
+pub use distribution::{Distribution, DistributionCount, DistributionError, ProbabilityWeight};
 
-pub use probability::{
-    Probability,
-    ProbabilityError,
-    MAX_PROBABILITY,
-    MIN_PROBABILITY,
-};
+pub use probability::{Probability, ProbabilityError, MAX_PROBABILITY, MIN_PROBABILITY};
 
 pub use statistics::{
-    DistributionStatistics,
-    ObservationCount,
-    StatisticsError,
-    WeightedStatistics,
+    DistributionStatistics, ObservationCount, StatisticsError, WeightedStatistics,
 };

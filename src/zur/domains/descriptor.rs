@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -195,15 +194,10 @@ use std::collections::BTreeSet;
 use crate::frontend::ast::node::domains::domain::Domain;
 
 use crate::zur::contracts::provider::{
-    CapabilityEvidenceRef,
-    ProviderInterfaceId,
-    ResourceRequirementRef,
+    CapabilityEvidenceRef, ProviderInterfaceId, ResourceRequirementRef,
 };
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::version::ServiceContractVersion;
 
@@ -225,49 +219,34 @@ use crate::zur::version::ServiceContractVersion;
 /// Identifiers are case-sensitive.
 ///
 /// No arbitrary maximum identifier length or namespace depth is imposed.
-fn validate_qualified_identifier(
-    value: &str,
-    field: &'static str,
-) -> ZurResult<()> {
+fn validate_qualified_identifier(value: &str, field: &'static str) -> ZurResult<()> {
     if value.is_empty() {
         return Err(
-            ZurError::invalid_input(
-                format!("{field} must not be empty"),
-            )
-            .with_component("zur.domains.descriptor"),
+            ZurError::invalid_input(format!("{field} must not be empty"))
+                .with_component("zur.domains.descriptor"),
         );
     }
 
     if value.trim() != value {
-        return Err(
-            ZurError::invalid_input(
-                format!(
-                    "{field} must not contain surrounding whitespace"
-                ),
-            )
-            .with_component("zur.domains.descriptor"),
-        );
+        return Err(ZurError::invalid_input(format!(
+            "{field} must not contain surrounding whitespace"
+        ))
+        .with_component("zur.domains.descriptor"));
     }
 
     let valid = value.split('.').all(|segment| {
         !segment.is_empty()
-            && segment.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || byte == b'_'
-                    || byte == b'-'
-            })
+            && segment
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
     });
 
     if !valid {
-        return Err(
-            ZurError::invalid_input(
-                format!(
-                    "{field} must contain non-empty \
+        return Err(ZurError::invalid_input(format!(
+            "{field} must contain non-empty \
                      dot-separated identifier segments"
-                ),
-            )
-            .with_component("zur.domains.descriptor"),
-        );
+        ))
+        .with_component("zur.domains.descriptor"));
     }
 
     Ok(())
@@ -279,28 +258,19 @@ fn validate_qualified_identifier(
 /// Control characters and empty descriptions are rejected.
 ///
 /// No arbitrary description-length ceiling is imposed.
-fn validate_description(
-    value: &str,
-    field: &'static str,
-) -> ZurResult<()> {
+fn validate_description(value: &str, field: &'static str) -> ZurResult<()> {
     if value.trim().is_empty() {
         return Err(
-            ZurError::invalid_input(
-                format!("{field} must not be empty"),
-            )
-            .with_component("zur.domains.descriptor"),
+            ZurError::invalid_input(format!("{field} must not be empty"))
+                .with_component("zur.domains.descriptor"),
         );
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            ZurError::invalid_input(
-                format!(
-                    "{field} must not contain control characters"
-                ),
-            )
-            .with_component("zur.domains.descriptor"),
-        );
+        return Err(ZurError::invalid_input(format!(
+            "{field} must not contain control characters"
+        ))
+        .with_component("zur.domains.descriptor"));
     }
 
     Ok(())
@@ -328,28 +298,15 @@ fn validate_description(
 /// - `future.photonics.execution`
 ///
 /// These examples do not constitute a closed inventory.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ExecutionModelId(String);
 
 impl ExecutionModelId {
     /// Constructs a validated execution-model identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_qualified_identifier(
-            &value,
-            "execution-model identity",
-        )?;
+        validate_qualified_identifier(&value, "execution-model identity")?;
 
         Ok(Self(value))
     }
@@ -368,10 +325,7 @@ impl ExecutionModelId {
 }
 
 impl fmt::Display for ExecutionModelId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -386,15 +340,7 @@ impl fmt::Display for ExecutionModelId {
 /// compiler, domain, interoperability, or execution subsystem.
 ///
 /// This reference does not implement or execute that model.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ExecutionModelRef {
     authority: String,
     model: ExecutionModelId,
@@ -402,21 +348,12 @@ pub struct ExecutionModelRef {
 
 impl ExecutionModelRef {
     /// Creates a reference to an externally owned execution model.
-    pub fn new(
-        authority: impl Into<String>,
-        model: ExecutionModelId,
-    ) -> ZurResult<Self> {
+    pub fn new(authority: impl Into<String>, model: ExecutionModelId) -> ZurResult<Self> {
         let authority = authority.into();
 
-        validate_qualified_identifier(
-            &authority,
-            "execution-model authority",
-        )?;
+        validate_qualified_identifier(&authority, "execution-model authority")?;
 
-        Ok(Self {
-            authority,
-            model,
-        })
+        Ok(Self { authority, model })
     }
 
     /// Returns the owning authority.
@@ -445,15 +382,7 @@ impl ExecutionModelRef {
 /// transport, or execution implementation.
 ///
 /// Those remain owned by their canonical subsystems.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InteroperabilityContractRef {
     authority: String,
     contract: String,
@@ -461,22 +390,13 @@ pub struct InteroperabilityContractRef {
 
 impl InteroperabilityContractRef {
     /// Creates an externally owned interoperability-contract reference.
-    pub fn new(
-        authority: impl Into<String>,
-        contract: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(authority: impl Into<String>, contract: impl Into<String>) -> ZurResult<Self> {
         let authority = authority.into();
         let contract = contract.into();
 
-        validate_qualified_identifier(
-            &authority,
-            "interoperability authority",
-        )?;
+        validate_qualified_identifier(&authority, "interoperability authority")?;
 
-        validate_qualified_identifier(
-            &contract,
-            "interoperability contract identity",
-        )?;
+        validate_qualified_identifier(&contract, "interoperability contract identity")?;
 
         Ok(Self {
             authority,
@@ -510,15 +430,7 @@ impl InteroperabilityContractRef {
 ///
 /// This declaration does not prove that the other domain is registered,
 /// available, compatible, or executable.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InteroperabilityDeclaration {
     domain: Domain,
     contract: InteroperabilityContractRef,
@@ -535,27 +447,20 @@ impl InteroperabilityDeclaration {
     ) -> ZurResult<Self> {
         if !domain.validate().is_ok() {
             return Err(
-                ZurError::invalid_input(
-                    "interoperability domain identity is invalid",
-                )
-                .with_component("zur.domains.descriptor"),
+                ZurError::invalid_input("interoperability domain identity is invalid")
+                    .with_component("zur.domains.descriptor"),
             );
         }
 
         if owner == &domain {
-            return Err(
-                ZurError::invalid_input(
-                    "a domain cannot declare interoperability \
+            return Err(ZurError::invalid_input(
+                "a domain cannot declare interoperability \
                      with itself through an external domain boundary",
-                )
-                .with_component("zur.domains.descriptor"),
-            );
+            )
+            .with_component("zur.domains.descriptor"));
         }
 
-        Ok(Self {
-            domain,
-            contract,
-        })
+        Ok(Self { domain, contract })
     }
 
     /// Returns the interoperating domain.
@@ -620,19 +525,14 @@ impl DomainDescriptor {
         purpose: impl Into<String>,
     ) -> ZurResult<Self> {
         domain.validate().map_err(|error| {
-            ZurError::invalid_input(
-                format!("invalid domain identity: {error}"),
-            )
-            .with_component("zur.domains.descriptor")
-            .with_source(error)
+            ZurError::invalid_input(format!("invalid domain identity: {error}"))
+                .with_component("zur.domains.descriptor")
+                .with_source(error)
         })?;
 
         let purpose = purpose.into();
 
-        validate_description(
-            &purpose,
-            "domain purpose",
-        )?;
+        validate_description(&purpose, "domain purpose")?;
 
         Ok(Self {
             domain,
@@ -686,21 +586,14 @@ impl DomainDescriptor {
     /// The interface remains owned by the canonical ZUR provider contract.
     ///
     /// Duplicate declarations are rejected.
-    pub fn insert_interface(
-        &mut self,
-        interface: ProviderInterfaceId,
-    ) -> ZurResult<()> {
+    pub fn insert_interface(&mut self, interface: ProviderInterfaceId) -> ZurResult<()> {
         if !self.interfaces.insert(interface.clone()) {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "provider interface {interface} \
+            return Err(ZurError::invalid_input(format!(
+                "provider interface {interface} \
                          is already declared for domain {}",
-                        self.domain.qualified_name(),
-                    ),
-                )
-                .with_component("zur.domains.descriptor"),
-            );
+                self.domain.qualified_name(),
+            ))
+            .with_component("zur.domains.descriptor"));
         }
 
         Ok(())
@@ -722,22 +615,15 @@ impl DomainDescriptor {
     /// or capability availability.
     ///
     /// Duplicate references are rejected.
-    pub fn insert_capability_evidence(
-        &mut self,
-        evidence: CapabilityEvidenceRef,
-    ) -> ZurResult<()> {
+    pub fn insert_capability_evidence(&mut self, evidence: CapabilityEvidenceRef) -> ZurResult<()> {
         if !self.capability_evidence.insert(evidence.clone()) {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "capability evidence reference \
+            return Err(ZurError::invalid_input(format!(
+                "capability evidence reference \
                          {}:{} is already declared",
-                        evidence.authority(),
-                        evidence.record(),
-                    ),
-                )
-                .with_component("zur.domains.descriptor"),
-            );
+                evidence.authority(),
+                evidence.record(),
+            ))
+            .with_component("zur.domains.descriptor"));
         }
 
         Ok(())
@@ -745,9 +631,7 @@ impl DomainDescriptor {
 
     /// Returns capability-evidence references.
     #[must_use]
-    pub fn capability_evidence(
-        &self,
-    ) -> &BTreeSet<CapabilityEvidenceRef> {
+    pub fn capability_evidence(&self) -> &BTreeSet<CapabilityEvidenceRef> {
         &self.capability_evidence
     }
 
@@ -766,17 +650,13 @@ impl DomainDescriptor {
         requirement: ResourceRequirementRef,
     ) -> ZurResult<()> {
         if !self.resource_requirements.insert(requirement.clone()) {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "resource requirement reference \
+            return Err(ZurError::invalid_input(format!(
+                "resource requirement reference \
                          {}:{} is already declared",
-                        requirement.authority(),
-                        requirement.requirement(),
-                    ),
-                )
-                .with_component("zur.domains.descriptor"),
-            );
+                requirement.authority(),
+                requirement.requirement(),
+            ))
+            .with_component("zur.domains.descriptor"));
         }
 
         Ok(())
@@ -784,9 +664,7 @@ impl DomainDescriptor {
 
     /// Returns canonical resource-requirement references.
     #[must_use]
-    pub fn resource_requirements(
-        &self,
-    ) -> &BTreeSet<ResourceRequirementRef> {
+    pub fn resource_requirements(&self) -> &BTreeSet<ResourceRequirementRef> {
         &self.resource_requirements
     }
 
@@ -801,21 +679,14 @@ impl DomainDescriptor {
     /// This method does not select or execute an execution model.
     ///
     /// Duplicate declarations are rejected.
-    pub fn insert_execution_model(
-        &mut self,
-        model: ExecutionModelRef,
-    ) -> ZurResult<()> {
+    pub fn insert_execution_model(&mut self, model: ExecutionModelRef) -> ZurResult<()> {
         if !self.execution_models.insert(model.clone()) {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "execution model {}:{} is already declared",
-                        model.authority(),
-                        model.model(),
-                    ),
-                )
-                .with_component("zur.domains.descriptor"),
-            );
+            return Err(ZurError::invalid_input(format!(
+                "execution model {}:{} is already declared",
+                model.authority(),
+                model.model(),
+            ))
+            .with_component("zur.domains.descriptor"));
         }
 
         Ok(())
@@ -823,9 +694,7 @@ impl DomainDescriptor {
 
     /// Returns declared execution models.
     #[must_use]
-    pub fn execution_models(
-        &self,
-    ) -> &BTreeSet<ExecutionModelRef> {
+    pub fn execution_models(&self) -> &BTreeSet<ExecutionModelRef> {
         &self.execution_models
     }
 
@@ -843,28 +712,22 @@ impl DomainDescriptor {
         declaration: InteroperabilityDeclaration,
     ) -> ZurResult<()> {
         if declaration.domain() == &self.domain {
-            return Err(
-                ZurError::invalid_input(
-                    "domain interoperability cannot reference \
+            return Err(ZurError::invalid_input(
+                "domain interoperability cannot reference \
                      the owning domain itself",
-                )
-                .with_component("zur.domains.descriptor"),
-            );
+            )
+            .with_component("zur.domains.descriptor"));
         }
 
         if !self.interoperability.insert(declaration.clone()) {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "interoperability declaration for domain {} \
+            return Err(ZurError::invalid_input(format!(
+                "interoperability declaration for domain {} \
                          and contract {}:{} is already present",
-                        declaration.domain().qualified_name(),
-                        declaration.contract().authority(),
-                        declaration.contract().contract(),
-                    ),
-                )
-                .with_component("zur.domains.descriptor"),
-            );
+                declaration.domain().qualified_name(),
+                declaration.contract().authority(),
+                declaration.contract().contract(),
+            ))
+            .with_component("zur.domains.descriptor"));
         }
 
         Ok(())
@@ -872,9 +735,7 @@ impl DomainDescriptor {
 
     /// Returns declared interoperability relationships.
     #[must_use]
-    pub fn interoperability(
-        &self,
-    ) -> &BTreeSet<InteroperabilityDeclaration> {
+    pub fn interoperability(&self) -> &BTreeSet<InteroperabilityDeclaration> {
         &self.interoperability
     }
 
@@ -900,62 +761,43 @@ impl DomainDescriptor {
     /// Those decisions belong to the appropriate downstream authorities.
     pub fn validate(&self) -> ZurResult<()> {
         self.domain.validate().map_err(|error| {
-            ZurError::invalid_input(
-                format!("invalid domain identity: {error}"),
-            )
-            .with_component("zur.domains.descriptor")
-            .with_source(error)
+            ZurError::invalid_input(format!("invalid domain identity: {error}"))
+                .with_component("zur.domains.descriptor")
+                .with_source(error)
         })?;
 
-        validate_description(
-            &self.purpose,
-            "domain purpose",
-        )?;
+        validate_description(&self.purpose, "domain purpose")?;
 
         if self.interfaces.is_empty() {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "domain {} must declare at least one \
+            return Err(ZurError::invalid_input(format!(
+                "domain {} must declare at least one \
                          provider interface",
-                        self.domain.qualified_name(),
-                    ),
-                )
-                .with_component("zur.domains.descriptor"),
-            );
+                self.domain.qualified_name(),
+            ))
+            .with_component("zur.domains.descriptor"));
         }
 
         for interface in &self.interfaces {
             if interface.as_str().is_empty() {
-                return Err(
-                    ZurError::invalid_input(
-                        "domain descriptor contains an empty interface identity",
-                    )
-                    .with_component("zur.domains.descriptor"),
-                );
+                return Err(ZurError::invalid_input(
+                    "domain descriptor contains an empty interface identity",
+                )
+                .with_component("zur.domains.descriptor"));
             }
         }
 
         for model in &self.execution_models {
-            validate_qualified_identifier(
-                model.model().as_str(),
-                "execution-model identity",
-            )?;
+            validate_qualified_identifier(model.model().as_str(), "execution-model identity")?;
 
-            validate_qualified_identifier(
-                model.authority(),
-                "execution-model authority",
-            )?;
+            validate_qualified_identifier(model.authority(), "execution-model authority")?;
         }
 
         for declaration in &self.interoperability {
             if declaration.domain() == &self.domain {
-                return Err(
-                    ZurError::invalid_input(
-                        "domain descriptor contains self-interoperability",
-                    )
-                    .with_component("zur.domains.descriptor"),
-                );
+                return Err(ZurError::invalid_input(
+                    "domain descriptor contains self-interoperability",
+                )
+                .with_component("zur.domains.descriptor"));
             }
         }
 
@@ -965,19 +807,13 @@ impl DomainDescriptor {
     /// Returns whether the descriptor declares a particular provider
     /// interface.
     #[must_use]
-    pub fn supports_interface(
-        &self,
-        interface: &ProviderInterfaceId,
-    ) -> bool {
+    pub fn supports_interface(&self, interface: &ProviderInterfaceId) -> bool {
         self.interfaces.contains(interface)
     }
 
     /// Returns whether the descriptor declares a particular execution model.
     #[must_use]
-    pub fn declares_execution_model(
-        &self,
-        model: &ExecutionModelRef,
-    ) -> bool {
+    pub fn declares_execution_model(&self, model: &ExecutionModelRef) -> bool {
         self.execution_models.contains(model)
     }
 
@@ -986,10 +822,7 @@ impl DomainDescriptor {
     ///
     /// This is a declaration lookup, not proof of compatibility.
     #[must_use]
-    pub fn declares_interoperability_with(
-        &self,
-        domain: &Domain,
-    ) -> bool {
+    pub fn declares_interoperability_with(&self, domain: &Domain) -> bool {
         self.interoperability
             .iter()
             .any(|entry| entry.domain() == domain)
@@ -1004,25 +837,18 @@ impl DomainDescriptor {
 mod tests {
     use super::*;
 
-    use crate::zur::version::{
-        ServiceContractVersion,
-        Version,
-    };
+    use crate::zur::version::{ServiceContractVersion, Version};
 
     fn version() -> ServiceContractVersion {
-        ServiceContractVersion::new(
-            Version::new(1, 0, 0),
-        )
+        ServiceContractVersion::new(Version::new(1, 0, 0))
     }
 
     fn domain(namespace: &str, name: &str) -> Domain {
-        Domain::new(namespace, name)
-            .expect("valid domain identity")
+        Domain::new(namespace, name).expect("valid domain identity")
     }
 
     fn interface(name: &str) -> ProviderInterfaceId {
-        ProviderInterfaceId::new(name)
-            .expect("valid provider interface")
+        ProviderInterfaceId::new(name).expect("valid provider interface")
     }
 
     fn descriptor() -> DomainDescriptor {
@@ -1044,10 +870,7 @@ mod tests {
     fn constructs_valid_domain_descriptor() {
         let descriptor = descriptor();
 
-        assert_eq!(
-            descriptor.domain().qualified_name(),
-            "zamani.classical",
-        );
+        assert_eq!(descriptor.domain().qualified_name(), "zamani.classical",);
 
         assert_eq!(
             descriptor.purpose(),
@@ -1059,26 +882,17 @@ mod tests {
 
     #[test]
     fn rejects_empty_purpose() {
-        assert!(
-            DomainDescriptor::new(
-                domain("zamani", "classical"),
-                version(),
-                "",
-            )
-            .is_err()
-        );
+        assert!(DomainDescriptor::new(domain("zamani", "classical"), version(), "",).is_err());
     }
 
     #[test]
     fn rejects_control_characters_in_purpose() {
-        assert!(
-            DomainDescriptor::new(
-                domain("zamani", "classical"),
-                version(),
-                "Classical\ncomputation",
-            )
-            .is_err()
-        );
+        assert!(DomainDescriptor::new(
+            domain("zamani", "classical"),
+            version(),
+            "Classical\ncomputation",
+        )
+        .is_err());
     }
 
     #[test]
@@ -1097,14 +911,9 @@ mod tests {
     fn rejects_duplicate_interfaces() {
         let mut descriptor = descriptor();
 
-        let duplicate =
-            interface("zamani.classical.execution");
+        let duplicate = interface("zamani.classical.execution");
 
-        assert!(
-            descriptor
-                .insert_interface(duplicate)
-                .is_err()
-        );
+        assert!(descriptor.insert_interface(duplicate).is_err());
     }
 
     #[test]
@@ -1113,10 +922,8 @@ mod tests {
 
         let model = ExecutionModelRef::new(
             "future.photonics",
-            ExecutionModelId::new(
-                "future.photonics.optical-computation",
-            )
-            .expect("valid model identity"),
+            ExecutionModelId::new("future.photonics.optical-computation")
+                .expect("valid model identity"),
         )
         .expect("valid model reference");
 
@@ -1124,66 +931,38 @@ mod tests {
             .insert_execution_model(model.clone())
             .expect("model insertion");
 
-        assert!(
-            descriptor.declares_execution_model(&model)
-        );
+        assert!(descriptor.declares_execution_model(&model));
     }
 
     #[test]
     fn rejects_malformed_execution_model_identity() {
-        assert!(
-            ExecutionModelId::new(
-                "future..photonics",
-            )
-            .is_err()
-        );
+        assert!(ExecutionModelId::new("future..photonics",).is_err());
 
-        assert!(
-            ExecutionModelId::new(
-                " future.photonics",
-            )
-            .is_err()
-        );
+        assert!(ExecutionModelId::new(" future.photonics",).is_err());
     }
 
     #[test]
     fn supports_large_execution_model_identifiers() {
         let segment = "a".repeat(16_384);
 
-        let identifier = format!(
-            "future.{segment}.execution"
-        );
+        let identifier = format!("future.{segment}.execution");
 
-        let model = ExecutionModelId::new(
-            identifier.clone(),
-        )
-        .expect("large valid identifier");
+        let model = ExecutionModelId::new(identifier.clone()).expect("large valid identifier");
 
-        assert_eq!(
-            model.as_str(),
-            identifier,
-        );
+        assert_eq!(model.as_str(), identifier,);
     }
 
     #[test]
     fn rejects_self_interoperability() {
         let owner = domain("zamani", "classical");
 
-        let contract =
-            InteroperabilityContractRef::new(
-                "zamani.interoperability",
-                "zamani.interoperability.classical",
-            )
-            .expect("valid contract reference");
+        let contract = InteroperabilityContractRef::new(
+            "zamani.interoperability",
+            "zamani.interoperability.classical",
+        )
+        .expect("valid contract reference");
 
-        assert!(
-            InteroperabilityDeclaration::new(
-                &owner,
-                owner.clone(),
-                contract,
-            )
-            .is_err()
-        );
+        assert!(InteroperabilityDeclaration::new(&owner, owner.clone(), contract,).is_err());
     }
 
     #[test]
@@ -1192,19 +971,13 @@ mod tests {
 
         let other = domain("zamani", "quantum");
 
-        let contract =
-            InteroperabilityContractRef::new(
-                "zamani.interoperability",
-                "zamani.interoperability.quantum-classical",
-            )
-            .expect("valid contract reference");
+        let contract = InteroperabilityContractRef::new(
+            "zamani.interoperability",
+            "zamani.interoperability.quantum-classical",
+        )
+        .expect("valid contract reference");
 
-        let declaration =
-            InteroperabilityDeclaration::new(
-                &owner,
-                other.clone(),
-                contract,
-            )
+        let declaration = InteroperabilityDeclaration::new(&owner, other.clone(), contract)
             .expect("valid interoperability declaration");
 
         let mut descriptor = descriptor();
@@ -1213,10 +986,7 @@ mod tests {
             .insert_interoperability(declaration)
             .expect("interoperability insertion");
 
-        assert!(
-            descriptor
-                .declares_interoperability_with(&other)
-        );
+        assert!(descriptor.declares_interoperability_with(&other));
     }
 
     #[test]
@@ -1225,30 +995,21 @@ mod tests {
 
         let owner = descriptor.domain().clone();
 
-        let contract =
-            InteroperabilityContractRef::new(
-                "zamani.interoperability",
-                "zamani.interoperability.classical-quantum",
-            )
-            .expect("valid contract");
+        let contract = InteroperabilityContractRef::new(
+            "zamani.interoperability",
+            "zamani.interoperability.classical-quantum",
+        )
+        .expect("valid contract");
 
         let declaration =
-            InteroperabilityDeclaration::new(
-                &owner,
-                domain("zamani", "quantum"),
-                contract,
-            )
-            .expect("valid declaration");
+            InteroperabilityDeclaration::new(&owner, domain("zamani", "quantum"), contract)
+                .expect("valid declaration");
 
         descriptor
             .insert_interoperability(declaration.clone())
             .expect("first insertion");
 
-        assert!(
-            descriptor
-                .insert_interoperability(declaration)
-                .is_err()
-        );
+        assert!(descriptor.insert_interoperability(declaration).is_err());
     }
 
     #[test]
@@ -1256,15 +1017,11 @@ mod tests {
         let mut descriptor = descriptor();
 
         descriptor
-            .insert_interface(
-                interface("vendor.quantum.execution"),
-            )
+            .insert_interface(interface("vendor.quantum.execution"))
             .expect("interface insertion");
 
         descriptor
-            .insert_interface(
-                interface("future.photonics.execution"),
-            )
+            .insert_interface(interface("future.photonics.execution"))
             .expect("interface insertion");
 
         let identities: Vec<_> = descriptor
@@ -1291,17 +1048,12 @@ mod tests {
         ];
 
         for identity in identities {
-            let mut descriptor = DomainDescriptor::new(
-                identity,
-                version(),
-                "Extensible computational domain",
-            )
-            .expect("valid descriptor");
+            let mut descriptor =
+                DomainDescriptor::new(identity, version(), "Extensible computational domain")
+                    .expect("valid descriptor");
 
             descriptor
-                .insert_interface(
-                    interface("future.execution.interface"),
-                )
+                .insert_interface(interface("future.execution.interface"))
                 .expect("interface insertion");
 
             assert!(descriptor.validate().is_ok());
@@ -1323,11 +1075,7 @@ mod tests {
         // An interface declaration is descriptive metadata.
         // It does not establish provider availability or execution success.
 
-        assert!(
-            descriptor.supports_interface(
-                &interface("zamani.classical.execution")
-            )
-        );
+        assert!(descriptor.supports_interface(&interface("zamani.classical.execution")));
 
         // Execution must be established by the provider and execution
         // lifecycle, not by this descriptor.

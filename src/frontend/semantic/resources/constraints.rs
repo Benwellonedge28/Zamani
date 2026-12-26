@@ -94,14 +94,8 @@ use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::resources::resource_kind::ResourceKind;
 
 use super::model::{
-    ConstraintOperand,
-    ConstraintOperator,
-    ExactQuantity,
-    ResourceConstraint,
-    ResourceIntent,
-    ResourceQuantity,
-    ResourceRequirement,
-    ResourceUnit,
+    ConstraintOperand, ConstraintOperator, ExactQuantity, ResourceConstraint, ResourceIntent,
+    ResourceQuantity, ResourceRequirement, ResourceUnit,
 };
 
 /// Version of this module's in-memory assessment contract.
@@ -189,10 +183,7 @@ impl ConstraintEnforcement {
     /// Returns whether a violation of this condition is mandatory to resolve.
     #[must_use]
     pub const fn is_binding(self) -> bool {
-        matches!(
-            self,
-            Self::Binding | Self::Prohibition | Self::Budget
-        )
+        matches!(self, Self::Binding | Self::Prohibition | Self::Budget)
     }
 }
 
@@ -209,10 +200,7 @@ pub struct ResolvedResourceValue {
 impl ResolvedResourceValue {
     /// Constructs a resolved value from a canonical exact quantity and unit.
     #[must_use]
-    pub fn new(
-        quantity: ExactQuantity,
-        unit: Option<ResourceUnit>,
-    ) -> Self {
+    pub fn new(quantity: ExactQuantity, unit: Option<ResourceUnit>) -> Self {
         Self { quantity, unit }
     }
 
@@ -224,9 +212,8 @@ impl ResolvedResourceValue {
         quantity: impl AsRef<str>,
         unit: Option<ResourceUnit>,
     ) -> Result<Self, ConstraintEvaluationError> {
-        let quantity = ExactQuantity::new(quantity).map_err(|error| {
-            ConstraintEvaluationError::InvalidQuantity(error.to_string())
-        })?;
+        let quantity = ExactQuantity::new(quantity)
+            .map_err(|error| ConstraintEvaluationError::InvalidQuantity(error.to_string()))?;
 
         Ok(Self { quantity, unit })
     }
@@ -294,19 +281,13 @@ pub trait ResourceConstraintResolver {
     ///
     /// `Ok(None)` is not used: the resolution state is explicit in the
     /// returned `ResourceValueResolution`.
-    fn resource_value(
-        &self,
-        kind: &ResourceKind,
-    ) -> Result<ResourceValueResolution, String>;
+    fn resource_value(&self, kind: &ResourceKind) -> Result<ResourceValueResolution, String>;
 
     /// Resolves an AST expression to an exact resource quantity if possible.
     ///
     /// `Symbolic` and `Runtime` are not errors; they indicate that exact
     /// compile-time evaluation is not currently possible.
-    fn expression_value(
-        &self,
-        expression: NodeId,
-    ) -> Result<ExpressionValueResolution, String>;
+    fn expression_value(&self, expression: NodeId) -> Result<ExpressionValueResolution, String>;
 
     /// Compares two quantities, accounting for their units.
     ///
@@ -329,9 +310,7 @@ pub trait ResourceConstraintResolver {
     ) -> Result<Option<Ordering>, String> {
         match (left_unit, right_unit) {
             (None, None) => Ok(Some(left.numeric_cmp(right))),
-            (Some(left_unit), Some(right_unit))
-                if left_unit == right_unit =>
-            {
+            (Some(left_unit), Some(right_unit)) if left_unit == right_unit => {
                 Ok(Some(left.numeric_cmp(right)))
             }
             _ => Ok(None),
@@ -477,7 +456,10 @@ impl fmt::Display for ConstraintEvaluationError {
                 write!(formatter, "resource constraint resolver failed: {message}")
             }
             Self::InternalInvariant(message) => {
-                write!(formatter, "resource constraint evaluation invariant failed: {message}")
+                write!(
+                    formatter,
+                    "resource constraint evaluation invariant failed: {message}"
+                )
             }
         }
     }
@@ -610,9 +592,9 @@ impl ResourceConstraintEvaluator {
                     source_node,
                     kind,
                     match expression {
-                        Some(id) => format!(
-                            "resource value remains symbolic at AST expression {id:?}"
-                        ),
+                        Some(id) => {
+                            format!("resource value remains symbolic at AST expression {id:?}")
+                        }
                         None => "resource value remains symbolic".to_owned(),
                     },
                 );
@@ -639,33 +621,30 @@ impl ResourceConstraintEvaluator {
             }
         };
 
-        let (expected, expected_unit) = match resolve_operand(
-            constraint.operand(),
-            constraint.unit(),
-            resolver,
-        ) {
-            Ok(Some(value)) => value,
-            Ok(None) => {
-                return assessment(
-                    AssessmentKind::Constraint,
-                    ConstraintOutcome::Deferred,
-                    intent,
-                    source_node,
-                    kind,
-                    "constraint operand remains symbolic or runtime-dependent",
-                );
-            }
-            Err(message) => {
-                return assessment(
-                    AssessmentKind::Constraint,
-                    ConstraintOutcome::Invalid,
-                    intent,
-                    source_node,
-                    kind,
-                    format!("could not resolve constraint operand: {message}"),
-                );
-            }
-        };
+        let (expected, expected_unit) =
+            match resolve_operand(constraint.operand(), constraint.unit(), resolver) {
+                Ok(Some(value)) => value,
+                Ok(None) => {
+                    return assessment(
+                        AssessmentKind::Constraint,
+                        ConstraintOutcome::Deferred,
+                        intent,
+                        source_node,
+                        kind,
+                        "constraint operand remains symbolic or runtime-dependent",
+                    );
+                }
+                Err(message) => {
+                    return assessment(
+                        AssessmentKind::Constraint,
+                        ConstraintOutcome::Invalid,
+                        intent,
+                        source_node,
+                        kind,
+                        format!("could not resolve constraint operand: {message}"),
+                    );
+                }
+            };
 
         let ordering = match resolver.compare_quantities(
             actual.quantity(),
@@ -711,7 +690,11 @@ impl ResourceConstraintEvaluator {
             kind,
             format!(
                 "resource value {} the constraint operator {} the supplied operand",
-                if holds { "satisfies" } else { "does not satisfy" },
+                if holds {
+                    "satisfies"
+                } else {
+                    "does not satisfy"
+                },
                 operator_name(constraint.operator())
             ),
         )
@@ -859,8 +842,7 @@ impl ResourceConstraintEvaluator {
                 match resolver.expression_value(*expression) {
                     Ok(ExpressionValueResolution::Known(quantity)) => quantity,
                     Ok(
-                        ExpressionValueResolution::Symbolic
-                        | ExpressionValueResolution::Runtime,
+                        ExpressionValueResolution::Symbolic | ExpressionValueResolution::Runtime,
                     ) => {
                         return assessment(
                             AssessmentKind::Requirement,
@@ -945,13 +927,9 @@ impl ResourceConstraintEvaluator {
         };
 
         let holds = match intent {
-            ResourceIntent::Required | ResourceIntent::Preferred => {
-                ordering != Ordering::Less
-            }
+            ResourceIntent::Required | ResourceIntent::Preferred => ordering != Ordering::Less,
             ResourceIntent::Budget => ordering != Ordering::Greater,
-            ResourceIntent::Allowed
-            | ResourceIntent::Forbidden
-            | ResourceIntent::Hint => true,
+            ResourceIntent::Allowed | ResourceIntent::Forbidden | ResourceIntent::Hint => true,
         };
 
         let outcome = if holds {
@@ -988,9 +966,7 @@ impl ResourceConstraintEvaluator {
                         "available quantity exceeds the declared budget"
                     }
                 }
-                ResourceIntent::Allowed
-                | ResourceIntent::Forbidden
-                | ResourceIntent::Hint => {
+                ResourceIntent::Allowed | ResourceIntent::Forbidden | ResourceIntent::Hint => {
                     "no mandatory quantity comparison applies"
                 }
             },
@@ -1061,21 +1037,17 @@ fn resolve_operand<R: ResourceConstraintResolver + ?Sized>(
         ConstraintOperand::Known(quantity) => Ok(Some((quantity.clone(), unit))),
         ConstraintOperand::Expression(expression) => {
             match resolver.expression_value(*expression)? {
-                ExpressionValueResolution::Known(quantity) => {
-                    Ok(Some((quantity, unit)))
+                ExpressionValueResolution::Known(quantity) => Ok(Some((quantity, unit))),
+                ExpressionValueResolution::Symbolic | ExpressionValueResolution::Runtime => {
+                    Ok(None)
                 }
-                ExpressionValueResolution::Symbolic
-                | ExpressionValueResolution::Runtime => Ok(None),
                 ExpressionValueResolution::Invalid(message) => Err(message),
             }
         }
     }
 }
 
-fn operator_holds(
-    operator: ConstraintOperator,
-    ordering: Ordering,
-) -> bool {
+fn operator_holds(operator: ConstraintOperator, ordering: Ordering) -> bool {
     match operator {
         ConstraintOperator::Equal => ordering == Ordering::Equal,
         ConstraintOperator::NotEqual => ordering != Ordering::Equal,
@@ -1106,10 +1078,7 @@ mod tests {
     }
 
     impl ResourceConstraintResolver for TestResolver {
-        fn resource_value(
-            &self,
-            _kind: &ResourceKind,
-        ) -> Result<ResourceValueResolution, String> {
+        fn resource_value(&self, _kind: &ResourceKind) -> Result<ResourceValueResolution, String> {
             Ok(self.resource.clone())
         }
 
@@ -1122,13 +1091,11 @@ mod tests {
     }
 
     fn kind() -> ResourceKind {
-        ResourceKind::new("test", "resource")
-            .expect("valid resource-kind identity")
+        ResourceKind::new("test", "resource").expect("valid resource-kind identity")
     }
 
     fn known(value: &str) -> ResolvedResourceValue {
-        ResolvedResourceValue::from_decimal(value, None)
-            .expect("valid exact quantity")
+        ResolvedResourceValue::from_decimal(value, None).expect("valid exact quantity")
     }
 
     fn resolver(value: &str) -> TestResolver {
@@ -1145,9 +1112,7 @@ mod tests {
         ResourceConstraint::new(
             kind(),
             operator,
-            ConstraintOperand::Known(
-                ExactQuantity::new(operand).expect("valid operand"),
-            ),
+            ConstraintOperand::Known(ExactQuantity::new(operand).expect("valid operand")),
             None,
             intent,
             None,
@@ -1164,9 +1129,7 @@ mod tests {
             ResourceIntent::Required,
         );
 
-        let actual = resolver(
-            "1000000000000000000000000000000000000000000",
-        );
+        let actual = resolver("1000000000000000000000000000000000000000000");
 
         let result = evaluator.evaluate_constraint(&condition, &actual);
 
@@ -1225,27 +1188,20 @@ mod tests {
     #[test]
     fn different_units_are_deferred_without_a_conversion_service() {
         let evaluator = ResourceConstraintEvaluator::new();
-        let left_unit = ResourceUnit::new("length", "meter")
-            .expect("valid unit");
-        let right_unit = ResourceUnit::new("length", "centimeter")
-            .expect("valid unit");
+        let left_unit = ResourceUnit::new("length", "meter").expect("valid unit");
+        let right_unit = ResourceUnit::new("length", "centimeter").expect("valid unit");
 
         let actual = TestResolver {
             resource: ResourceValueResolution::Known(
-                ResolvedResourceValue::from_decimal(
-                    "2",
-                    Some(left_unit),
-                )
-                .expect("valid resource value"),
+                ResolvedResourceValue::from_decimal("2", Some(left_unit))
+                    .expect("valid resource value"),
             ),
         };
 
         let condition = ResourceConstraint::new(
             kind(),
             ConstraintOperator::GreaterThan,
-            ConstraintOperand::Known(
-                ExactQuantity::new("100").expect("valid quantity"),
-            ),
+            ConstraintOperand::Known(ExactQuantity::new("100").expect("valid quantity")),
             Some(right_unit),
             ResourceIntent::Required,
             None,

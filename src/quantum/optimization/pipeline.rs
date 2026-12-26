@@ -570,10 +570,7 @@ impl PipelineStatus {
     pub const fn is_success(self) -> bool {
         matches!(
             self,
-            Self::FixedPoint
-                | Self::Completed
-                | Self::NoProgress
-                | Self::Empty
+            Self::FixedPoint | Self::Completed | Self::NoProgress | Self::Empty
         )
     }
 
@@ -581,9 +578,7 @@ impl PipelineStatus {
     pub const fn hit_limit(self) -> bool {
         matches!(
             self,
-            Self::RoundLimitReached
-                | Self::PassExecutionLimitReached
-                | Self::TimeLimitReached
+            Self::RoundLimitReached | Self::PassExecutionLimitReached | Self::TimeLimitReached
         )
     }
 
@@ -626,11 +621,7 @@ pub struct PassExecutionRecord {
 }
 
 impl PassExecutionRecord {
-    fn new(
-        pass_id: String,
-        pass_index: usize,
-        round: usize,
-    ) -> Self {
+    fn new(pass_id: String, pass_index: usize, round: usize) -> Self {
         Self {
             pass_id,
             pass_index,
@@ -790,23 +781,14 @@ impl fmt::Display for PipelineError {
             }
 
             Self::InvalidLimits { field, value } => {
-                write!(
-                    formatter,
-                    "invalid pipeline limit `{field}`: {value}"
-                )
+                write!(formatter, "invalid pipeline limit `{field}`: {value}")
             }
 
             Self::InvalidDuration => {
-                formatter.write_str(
-                    "pipeline duration limit must be greater than zero",
-                )
+                formatter.write_str("pipeline duration limit must be greater than zero")
             }
 
-            Self::EmptyPipeline => {
-                formatter.write_str(
-                    "optimization pipeline contains no passes",
-                )
-            }
+            Self::EmptyPipeline => formatter.write_str("optimization pipeline contains no passes"),
 
             Self::InvalidPassId { index } => {
                 write!(
@@ -822,10 +804,7 @@ impl fmt::Display for PipelineError {
                 )
             }
 
-            Self::TooManyPasses {
-                requested,
-                maximum,
-            } => {
+            Self::TooManyPasses { requested, maximum } => {
                 write!(
                     formatter,
                     "pipeline contains {requested} passes, maximum is {maximum}"
@@ -850,30 +829,18 @@ impl fmt::Display for PipelineError {
                 )
             }
 
-            Self::Cancelled => {
-                formatter.write_str("optimization pipeline was cancelled")
-            }
+            Self::Cancelled => formatter.write_str("optimization pipeline was cancelled"),
 
             Self::NoProgress => {
-                formatter.write_str(
-                    "optimization pipeline reached a no-progress condition",
-                )
+                formatter.write_str("optimization pipeline reached a no-progress condition")
             }
 
             Self::TimeLimitExceeded => {
-                formatter.write_str(
-                    "optimization pipeline reached its wall-clock limit",
-                )
+                formatter.write_str("optimization pipeline reached its wall-clock limit")
             }
 
-            Self::PassFailed {
-                pass_id,
-                message,
-            } => {
-                write!(
-                    formatter,
-                    "optimization pass `{pass_id}` failed: {message}"
-                )
+            Self::PassFailed { pass_id, message } => {
+                write!(formatter, "optimization pass `{pass_id}` failed: {message}")
             }
 
             Self::ValidationFailed { message } => {
@@ -972,10 +939,7 @@ impl Pipeline {
     pub const MAX_PASSES: usize = 1_048_576;
 
     /// Creates an empty pipeline.
-    pub fn new(
-        id: impl Into<String>,
-        config: PipelineConfig,
-    ) -> Result<Self, PipelineError> {
+    pub fn new(id: impl Into<String>, config: PipelineConfig) -> Result<Self, PipelineError> {
         let id = PipelineId::new(id);
 
         if id.as_str().trim().is_empty() {
@@ -992,30 +956,22 @@ impl Pipeline {
     }
 
     /// Creates a production fixed-point pipeline.
-    pub fn production(
-        id: impl Into<String>,
-    ) -> Result<Self, PipelineError> {
+    pub fn production(id: impl Into<String>) -> Result<Self, PipelineError> {
         Self::new(id, PipelineConfig::production())
     }
 
     /// Creates an aggressive fixed-point pipeline.
-    pub fn aggressive(
-        id: impl Into<String>,
-    ) -> Result<Self, PipelineError> {
+    pub fn aggressive(id: impl Into<String>) -> Result<Self, PipelineError> {
         Self::new(id, PipelineConfig::aggressive())
     }
 
     /// Creates a single-pass pipeline.
-    pub fn single_pass(
-        id: impl Into<String>,
-    ) -> Result<Self, PipelineError> {
+    pub fn single_pass(id: impl Into<String>) -> Result<Self, PipelineError> {
         Self::new(id, PipelineConfig::single_pass())
     }
 
     /// Creates a resource-driven pipeline.
-    pub fn resource_driven(
-        id: impl Into<String>,
-    ) -> Result<Self, PipelineError> {
+    pub fn resource_driven(id: impl Into<String>) -> Result<Self, PipelineError> {
         Self::new(id, PipelineConfig::resource_driven())
     }
 
@@ -1041,20 +997,14 @@ impl Pipeline {
 
     /// Returns all pass identifiers in execution order.
     pub fn pass_ids(&self) -> Vec<&str> {
-        self.passes
-            .iter()
-            .map(|pass| pass.id())
-            .collect()
+        self.passes.iter().map(|pass| pass.id()).collect()
     }
 
     /// Adds a pass to the end of the pipeline.
     ///
     /// Pass ordering is semantically significant. The pipeline therefore never
     /// silently sorts passes.
-    pub fn push(
-        &mut self,
-        pass: Box<dyn OptimizationPass>,
-    ) -> Result<(), PipelineError> {
+    pub fn push(&mut self, pass: Box<dyn OptimizationPass>) -> Result<(), PipelineError> {
         let pass_id = pass.id();
 
         if pass_id.trim().is_empty() {
@@ -1065,19 +1015,13 @@ impl Pipeline {
 
         if self.passes.len() >= Self::MAX_PASSES {
             return Err(PipelineError::TooManyPasses {
-                requested: self
-                    .passes
-                    .len()
-                    .saturating_add(1),
+                requested: self.passes.len().saturating_add(1),
                 maximum: Self::MAX_PASSES,
             });
         }
 
         if self.config.reject_duplicate_passes
-            && self
-                .passes
-                .iter()
-                .any(|existing| existing.id() == pass_id)
+            && self.passes.iter().any(|existing| existing.id() == pass_id)
         {
             return Err(PipelineError::DuplicatePass {
                 pass_id: pass_id.to_owned(),
@@ -1096,21 +1040,20 @@ impl Pipeline {
         &mut self,
         passes: impl IntoIterator<Item = Box<dyn OptimizationPass>>,
     ) -> Result<(), PipelineError> {
-        let mut pending: Vec<Box<dyn OptimizationPass>> =
-            Vec::new();
+        let mut pending: Vec<Box<dyn OptimizationPass>> = Vec::new();
 
         for pass in passes {
             pending.push(pass);
         }
 
-        let resulting_len = self
-            .passes
-            .len()
-            .checked_add(pending.len())
-            .ok_or(PipelineError::TooManyPasses {
-                requested: usize::MAX,
-                maximum: Self::MAX_PASSES,
-            })?;
+        let resulting_len =
+            self.passes
+                .len()
+                .checked_add(pending.len())
+                .ok_or(PipelineError::TooManyPasses {
+                    requested: usize::MAX,
+                    maximum: Self::MAX_PASSES,
+                })?;
 
         if resulting_len > Self::MAX_PASSES {
             return Err(PipelineError::TooManyPasses {
@@ -1129,10 +1072,7 @@ impl Pipeline {
             }
 
             if self.config.reject_duplicate_passes {
-                let duplicate_in_existing = self
-                    .passes
-                    .iter()
-                    .any(|existing| existing.id() == id);
+                let duplicate_in_existing = self.passes.iter().any(|existing| existing.id() == id);
 
                 let duplicate_in_pending = pending
                     .iter()
@@ -1168,11 +1108,7 @@ impl Pipeline {
     ) -> Result<OptimizationResult, PipelineError> {
         let token = CancellationToken::new();
 
-        self.run_with_cancellation(
-            circuit,
-            context,
-            &token,
-        )
+        self.run_with_cancellation(circuit, context, &token)
     }
 
     /// Executes the pipeline using a caller-owned cancellation token.
@@ -1207,11 +1143,9 @@ impl Pipeline {
         }
 
         let initial_fingerprint =
-            circuit_fingerprint(&circuit)
-                .map_err(PipelineError::FingerprintFailed)?;
+            circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
 
-        let mut statistics =
-            OptimizationStatistics::default();
+        let mut statistics = OptimizationStatistics::default();
 
         let mut trace = if self.config.collect_trace {
             Some(PipelineTrace::new())
@@ -1241,8 +1175,7 @@ impl Pipeline {
                 })?;
 
             let round_start_fingerprint =
-                circuit_fingerprint(&circuit)
-                    .map_err(PipelineError::FingerprintFailed)?;
+                circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
 
             let mut round_changed = false;
 
@@ -1251,106 +1184,65 @@ impl Pipeline {
             if pass_count > self.config.limits.max_passes_per_round {
                 return Err(PipelineError::TooManyPasses {
                     requested: pass_count,
-                    maximum: self
-                        .config
-                        .limits
-                        .max_passes_per_round,
+                    maximum: self.config.limits.max_passes_per_round,
                 });
             }
 
-            for (pass_index, pass) in
-                self.passes.iter().enumerate()
-            {
+            for (pass_index, pass) in self.passes.iter().enumerate() {
                 self.check_cancelled(cancellation)?;
                 self.check_deadline(started)?;
 
-                if pass_executions
-                    >= self
-                        .config
-                        .limits
-                        .max_pass_executions
-                {
-                    status =
-                        PipelineStatus::PassExecutionLimitReached;
+                if pass_executions >= self.config.limits.max_pass_executions {
+                    status = PipelineStatus::PassExecutionLimitReached;
                     break;
                 }
 
                 let pass_id = pass.id().to_owned();
 
                 let before_fingerprint =
-                    circuit_fingerprint(&circuit)
-                        .map_err(
-                            PipelineError::FingerprintFailed,
-                        )?;
+                    circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
 
-                let before_operations =
-                    circuit_operation_count(&circuit);
+                let before_operations = circuit_operation_count(&circuit);
 
                 let pass_started = Instant::now();
 
-                let outcome = match pass.run(
-                    &mut circuit,
-                    context,
-                ) {
+                let outcome = match pass.run(&mut circuit, context) {
                     Ok(outcome) => outcome,
 
-                    Err(error) => {
-                        match self.config.failure_policy {
-                            PassFailurePolicy::FailFast => {
-                                return Err(
-                                    PipelineError::PassFailed {
-                                        pass_id,
-                                        message:
-                                            error.to_string(),
-                                    },
-                                );
-                            }
-
-                            PassFailurePolicy::ReturnBestEffort => {
-                                status =
-                                    PipelineStatus::PartialFailure;
-
-                                break;
-                            }
+                    Err(error) => match self.config.failure_policy {
+                        PassFailurePolicy::FailFast => {
+                            return Err(PipelineError::PassFailed {
+                                pass_id,
+                                message: error.to_string(),
+                            });
                         }
-                    }
+
+                        PassFailurePolicy::ReturnBestEffort => {
+                            status = PipelineStatus::PartialFailure;
+
+                            break;
+                        }
+                    },
                 };
 
-                pass_executions =
-                    pass_executions
-                        .checked_add(1)
-                        .ok_or(
-                            PipelineError::PassExecutionLimitExceeded {
-                                executions: usize::MAX,
-                                maximum: self
-                                    .config
-                                    .limits
-                                    .max_pass_executions,
-                            },
-                        )?;
+                pass_executions = pass_executions.checked_add(1).ok_or(
+                    PipelineError::PassExecutionLimitExceeded {
+                        executions: usize::MAX,
+                        maximum: self.config.limits.max_pass_executions,
+                    },
+                )?;
 
                 let after_fingerprint =
-                    circuit_fingerprint(&circuit)
-                        .map_err(
-                            PipelineError::FingerprintFailed,
-                        )?;
+                    circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
 
-                let fingerprint_changed =
-                    before_fingerprint
-                        != after_fingerprint;
+                let fingerprint_changed = before_fingerprint != after_fingerprint;
 
                 let changed =
-                    resolve_change(
-                        self.config.progress,
-                        outcome.changed,
-                        fingerprint_changed,
-                    );
+                    resolve_change(self.config.progress, outcome.changed, fingerprint_changed);
 
-                let after_operations =
-                    circuit_operation_count(&circuit);
+                let after_operations = circuit_operation_count(&circuit);
 
-                let duration =
-                    pass_started.elapsed();
+                let duration = pass_started.elapsed();
 
                 statistics.record_pass(
                     pass_id.as_str(),
@@ -1361,38 +1253,24 @@ impl Pipeline {
                 );
 
                 if let Some(ref mut trace) = trace {
-                    let mut record =
-                        PassExecutionRecord::new(
-                            pass_id.clone(),
-                            pass_index,
-                            round,
-                        );
+                    let mut record = PassExecutionRecord::new(pass_id.clone(), pass_index, round);
 
                     record.changed = changed;
-                    record.fingerprint_changed =
-                        fingerprint_changed;
-                    record.operations_before =
-                        Some(before_operations);
-                    record.operations_after =
-                        Some(after_operations);
-                    record.duration_nanos =
-                        duration.as_nanos();
+                    record.fingerprint_changed = fingerprint_changed;
+                    record.operations_before = Some(before_operations);
+                    record.operations_after = Some(after_operations);
+                    record.duration_nanos = duration.as_nanos();
 
                     trace.push(record);
                 }
 
-                if matches!(
-                    self.config.validation,
-                    ValidationPolicy::EveryPass
-                ) {
+                if matches!(self.config.validation, ValidationPolicy::EveryPass) {
                     self.validate_circuit(&circuit)?;
                 }
 
                 round_changed |= changed;
 
-                if self.config.mode
-                    == PipelineMode::SinglePass
-                {
+                if self.config.mode == PipelineMode::SinglePass {
                     // Continue executing the remaining passes exactly once.
                     continue;
                 }
@@ -1400,51 +1278,29 @@ impl Pipeline {
 
             if matches!(
                 status,
-                PipelineStatus::PassExecutionLimitReached
-                    | PipelineStatus::PartialFailure
+                PipelineStatus::PassExecutionLimitReached | PipelineStatus::PartialFailure
             ) {
                 break;
             }
 
             let round_end_fingerprint =
-                circuit_fingerprint(&circuit)
-                    .map_err(PipelineError::FingerprintFailed)?;
+                circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
 
-            let fingerprint_changed =
-                round_start_fingerprint
-                    != round_end_fingerprint;
+            let fingerprint_changed = round_start_fingerprint != round_end_fingerprint;
 
-            let effective_round_change =
-                match self.config.progress {
-                    ProgressPolicy::PassReported => {
-                        round_changed
-                    }
+            let effective_round_change = match self.config.progress {
+                ProgressPolicy::PassReported => round_changed,
 
-                    ProgressPolicy::Verified => {
-                        round_changed
-                            && fingerprint_changed
-                    }
+                ProgressPolicy::Verified => round_changed && fingerprint_changed,
 
-                    ProgressPolicy::ReportedWithFingerprint => {
-                        round_changed
-                    }
-                };
+                ProgressPolicy::ReportedWithFingerprint => round_changed,
+            };
 
             if !effective_round_change {
-                no_progress_rounds =
-                    no_progress_rounds
-                        .checked_add(1)
-                        .unwrap_or(usize::MAX);
+                no_progress_rounds = no_progress_rounds.checked_add(1).unwrap_or(usize::MAX);
 
-                if no_progress_rounds
-                    >= self
-                        .config
-                        .limits
-                        .max_no_progress_rounds
-                {
-                    status = if self.config.mode
-                        == PipelineMode::FixedPoint
-                    {
+                if no_progress_rounds >= self.config.limits.max_no_progress_rounds {
+                    status = if self.config.mode == PipelineMode::FixedPoint {
                         PipelineStatus::FixedPoint
                     } else {
                         PipelineStatus::NoProgress
@@ -1469,53 +1325,37 @@ impl Pipeline {
                     }
                 }
 
-                PipelineMode::BoundedRounds
-                | PipelineMode::Budgeted => {
-                    if round
-                        >= self.config.limits.max_rounds
-                    {
-                        status =
-                            PipelineStatus::RoundLimitReached;
+                PipelineMode::BoundedRounds | PipelineMode::Budgeted => {
+                    if round >= self.config.limits.max_rounds {
+                        status = PipelineStatus::RoundLimitReached;
                         break;
                     }
                 }
             }
         }
 
-        self.check_cancelled(cancellation)
-            .or_else(|error| {
-                if matches!(
-                    error,
-                    PipelineError::Cancelled
-                ) {
-                    Ok(())
-                } else {
-                    Err(error)
-                }
-            })?;
+        self.check_cancelled(cancellation).or_else(|error| {
+            if matches!(error, PipelineError::Cancelled) {
+                Ok(())
+            } else {
+                Err(error)
+            }
+        })?;
 
-        self.check_deadline(started)
-            .or_else(|error| {
-                if matches!(
-                    error,
-                    PipelineError::TimeLimitExceeded
-                ) {
-                    Ok(())
-                } else {
-                    Err(error)
-                }
-            })?;
+        self.check_deadline(started).or_else(|error| {
+            if matches!(error, PipelineError::TimeLimitExceeded) {
+                Ok(())
+            } else {
+                Err(error)
+            }
+        })?;
 
-        if matches!(
-            self.config.validation,
-            ValidationPolicy::PipelineBoundaries
-        ) {
+        if matches!(self.config.validation, ValidationPolicy::PipelineBoundaries) {
             self.validate_circuit(&circuit)?;
         }
 
         let final_fingerprint =
-            circuit_fingerprint(&circuit)
-                .map_err(PipelineError::FingerprintFailed)?;
+            circuit_fingerprint(&circuit).map_err(PipelineError::FingerprintFailed)?;
 
         statistics.finalize(
             initial_fingerprint != final_fingerprint,
@@ -1524,15 +1364,14 @@ impl Pipeline {
             started.elapsed(),
         );
 
-        let mut result =
-            OptimizationResult::from_pipeline(
-                circuit,
-                statistics,
-                self.id.as_str(),
-                status,
-                initial_fingerprint,
-                final_fingerprint,
-            );
+        let mut result = OptimizationResult::from_pipeline(
+            circuit,
+            statistics,
+            self.id.as_str(),
+            status,
+            initial_fingerprint,
+            final_fingerprint,
+        );
 
         if let Some(trace) = trace {
             result.attach_pipeline_trace(trace);
@@ -1560,65 +1399,42 @@ impl Pipeline {
 
     /// Returns the configured maximum number of pass executions.
     pub const fn max_pass_executions(&self) -> usize {
-        self.config
-            .limits
-            .max_pass_executions
+        self.config.limits.max_pass_executions
     }
 
     /// Validates pipeline configuration and pass metadata.
-    pub fn validate_configuration(
-        &self,
-    ) -> Result<(), PipelineError> {
+    pub fn validate_configuration(&self) -> Result<(), PipelineError> {
         self.config.validate()?;
 
-        if self.passes.is_empty()
-            && !self.config.allow_empty
-        {
+        if self.passes.is_empty() && !self.config.allow_empty {
             return Err(PipelineError::EmptyPipeline);
         }
 
-        if self.passes.len()
-            > self.config.limits.max_passes_per_round
-        {
+        if self.passes.len() > self.config.limits.max_passes_per_round {
             return Err(PipelineError::TooManyPasses {
                 requested: self.passes.len(),
-                maximum: self
-                    .config
-                    .limits
-                    .max_passes_per_round,
+                maximum: self.config.limits.max_passes_per_round,
             });
         }
 
-        for (index, pass) in
-            self.passes.iter().enumerate()
-        {
+        for (index, pass) in self.passes.iter().enumerate() {
             if pass.id().trim().is_empty() {
-                return Err(
-                    PipelineError::InvalidPassId { index },
-                );
+                return Err(PipelineError::InvalidPassId { index });
             }
         }
 
         Ok(())
     }
 
-    fn validate_circuit(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Result<(), PipelineError> {
+    fn validate_circuit(&self, circuit: &QuantumCircuit) -> Result<(), PipelineError> {
         circuit
             .validate()
-            .map_err(|error| {
-                PipelineError::ValidationFailed {
-                    message: error.to_string(),
-                }
+            .map_err(|error| PipelineError::ValidationFailed {
+                message: error.to_string(),
             })
     }
 
-    fn check_cancelled(
-        &self,
-        token: &CancellationToken,
-    ) -> Result<(), PipelineError> {
+    fn check_cancelled(&self, token: &CancellationToken) -> Result<(), PipelineError> {
         if token.is_cancelled() {
             Err(PipelineError::Cancelled)
         } else {
@@ -1626,40 +1442,22 @@ impl Pipeline {
         }
     }
 
-    fn check_deadline(
-        &self,
-        started: Instant,
-    ) -> Result<(), PipelineError> {
-        if let Some(max_duration) =
-            self.config.limits.max_duration
-        {
+    fn check_deadline(&self, started: Instant) -> Result<(), PipelineError> {
+        if let Some(max_duration) = self.config.limits.max_duration {
             if started.elapsed() >= max_duration {
-                return Err(
-                    PipelineError::TimeLimitExceeded,
-                );
+                return Err(PipelineError::TimeLimitExceeded);
             }
         }
 
         Ok(())
     }
 
-    fn empty_result(
-        &self,
-        circuit: QuantumCircuit,
-    ) -> OptimizationResult {
-        let fingerprint =
-            circuit_fingerprint(&circuit)
-                .unwrap_or_else(|_| 0);
+    fn empty_result(&self, circuit: QuantumCircuit) -> OptimizationResult {
+        let fingerprint = circuit_fingerprint(&circuit).unwrap_or_else(|_| 0);
 
-        let mut statistics =
-            OptimizationStatistics::default();
+        let mut statistics = OptimizationStatistics::default();
 
-        statistics.finalize(
-            false,
-            0,
-            0,
-            Duration::ZERO,
-        );
+        statistics.finalize(false, 0, 0, Duration::ZERO);
 
         OptimizationResult::from_pipeline(
             circuit,
@@ -1676,21 +1474,13 @@ impl Pipeline {
 // Change detection
 // =============================================================================
 
-fn resolve_change(
-    policy: ProgressPolicy,
-    reported: bool,
-    fingerprint_changed: bool,
-) -> bool {
+fn resolve_change(policy: ProgressPolicy, reported: bool, fingerprint_changed: bool) -> bool {
     match policy {
         ProgressPolicy::PassReported => reported,
 
-        ProgressPolicy::Verified => {
-            reported && fingerprint_changed
-        }
+        ProgressPolicy::Verified => reported && fingerprint_changed,
 
-        ProgressPolicy::ReportedWithFingerprint => {
-            reported
-        }
+        ProgressPolicy::ReportedWithFingerprint => reported,
     }
 }
 
@@ -1712,14 +1502,11 @@ fn resolve_change(
 // A pipeline fingerprint is NOT a cryptographic identity and must never be
 // used for provenance, caching, signatures, or security decisions.
 
-fn circuit_fingerprint(
-    circuit: &QuantumCircuit,
-) -> Result<u64, String> {
+fn circuit_fingerprint(circuit: &QuantumCircuit) -> Result<u64, String> {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
 
-    let mut hasher =
-        DefaultHasher::new();
+    let mut hasher = DefaultHasher::new();
 
     format!("{circuit:?}").hash(&mut hasher);
 
@@ -1730,9 +1517,7 @@ fn circuit_fingerprint(
 // Circuit operation accounting
 // =============================================================================
 
-fn circuit_operation_count(
-    circuit: &QuantumCircuit,
-) -> usize {
+fn circuit_operation_count(circuit: &QuantumCircuit) -> usize {
     circuit.operations().len()
 }
 
@@ -1753,9 +1538,7 @@ pub struct PipelineBuilder {
 
 impl PipelineBuilder {
     /// Creates a new builder.
-    pub fn new(
-        id: impl Into<String>,
-    ) -> Result<Self, PipelineError> {
+    pub fn new(id: impl Into<String>) -> Result<Self, PipelineError> {
         let id = PipelineId::new(id);
 
         if id.as_str().trim().is_empty() {
@@ -1770,64 +1553,43 @@ impl PipelineBuilder {
     }
 
     /// Sets the complete pipeline configuration.
-    pub fn config(
-        mut self,
-        config: PipelineConfig,
-    ) -> Self {
+    pub fn config(mut self, config: PipelineConfig) -> Self {
         self.config = config;
         self
     }
 
     /// Sets the pipeline mode.
-    pub fn mode(
-        mut self,
-        mode: PipelineMode,
-    ) -> Self {
+    pub fn mode(mut self, mode: PipelineMode) -> Self {
         self.config.mode = mode;
         self
     }
 
     /// Sets pipeline limits.
-    pub fn limits(
-        mut self,
-        limits: PipelineLimits,
-    ) -> Self {
+    pub fn limits(mut self, limits: PipelineLimits) -> Self {
         self.config.limits = limits;
         self
     }
 
     /// Sets failure policy.
-    pub fn failure_policy(
-        mut self,
-        policy: PassFailurePolicy,
-    ) -> Self {
+    pub fn failure_policy(mut self, policy: PassFailurePolicy) -> Self {
         self.config.failure_policy = policy;
         self
     }
 
     /// Sets validation policy.
-    pub fn validation(
-        mut self,
-        policy: ValidationPolicy,
-    ) -> Self {
+    pub fn validation(mut self, policy: ValidationPolicy) -> Self {
         self.config.validation = policy;
         self
     }
 
     /// Sets progress policy.
-    pub fn progress(
-        mut self,
-        policy: ProgressPolicy,
-    ) -> Self {
+    pub fn progress(mut self, policy: ProgressPolicy) -> Self {
         self.config.progress = policy;
         self
     }
 
     /// Adds one optimization pass.
-    pub fn pass(
-        mut self,
-        pass: Box<dyn OptimizationPass>,
-    ) -> Result<Self, PipelineError> {
+    pub fn pass(mut self, pass: Box<dyn OptimizationPass>) -> Result<Self, PipelineError> {
         self.validate_pass(&*pass)?;
 
         if self.config.reject_duplicate_passes
@@ -1862,54 +1624,34 @@ impl PipelineBuilder {
             self.passes
                 .len()
                 .checked_add(pending.len())
-                .ok_or(
-                    PipelineError::TooManyPasses {
-                        requested: usize::MAX,
-                        maximum: Pipeline::MAX_PASSES,
-                    },
-                )?;
-
-        if resulting_len
-            > Pipeline::MAX_PASSES
-        {
-            return Err(
-                PipelineError::TooManyPasses {
-                    requested: resulting_len,
+                .ok_or(PipelineError::TooManyPasses {
+                    requested: usize::MAX,
                     maximum: Pipeline::MAX_PASSES,
-                },
-            );
+                })?;
+
+        if resulting_len > Pipeline::MAX_PASSES {
+            return Err(PipelineError::TooManyPasses {
+                requested: resulting_len,
+                maximum: Pipeline::MAX_PASSES,
+            });
         }
 
         if self.config.reject_duplicate_passes {
-            for (index, pass) in
-                pending.iter().enumerate()
-            {
-                let duplicate_existing =
-                    self.passes.iter().any(
-                        |existing| {
-                            existing.id()
-                                == pass.id()
-                        },
-                    );
+            for (index, pass) in pending.iter().enumerate() {
+                let duplicate_existing = self
+                    .passes
+                    .iter()
+                    .any(|existing| existing.id() == pass.id());
 
-                let duplicate_pending =
-                    pending
-                        .iter()
-                        .take(index)
-                        .any(|existing| {
-                            existing.id()
-                                == pass.id()
-                        });
+                let duplicate_pending = pending
+                    .iter()
+                    .take(index)
+                    .any(|existing| existing.id() == pass.id());
 
-                if duplicate_existing
-                    || duplicate_pending
-                {
-                    return Err(
-                        PipelineError::DuplicatePass {
-                            pass_id:
-                                pass.id().to_owned(),
-                        },
-                    );
+                if duplicate_existing || duplicate_pending {
+                    return Err(PipelineError::DuplicatePass {
+                        pass_id: pass.id().to_owned(),
+                    });
                 }
             }
         }
@@ -1923,47 +1665,29 @@ impl PipelineBuilder {
     pub fn build(self) -> Result<Pipeline, PipelineError> {
         self.config.validate()?;
 
-        if self.passes.is_empty()
-            && !self.config.allow_empty
-        {
+        if self.passes.is_empty() && !self.config.allow_empty {
             return Err(PipelineError::EmptyPipeline);
         }
 
-        if self.passes.len()
-            > self.config.limits.max_passes_per_round
-        {
-            return Err(
-                PipelineError::TooManyPasses {
-                    requested: self.passes.len(),
-                    maximum: self
-                        .config
-                        .limits
-                        .max_passes_per_round,
-                },
-            );
+        if self.passes.len() > self.config.limits.max_passes_per_round {
+            return Err(PipelineError::TooManyPasses {
+                requested: self.passes.len(),
+                maximum: self.config.limits.max_passes_per_round,
+            });
         }
 
-        let mut pipeline =
-            Pipeline::new(
-                self.id.0,
-                self.config,
-            )?;
+        let mut pipeline = Pipeline::new(self.id.0, self.config)?;
 
         pipeline.extend(self.passes)?;
 
         Ok(pipeline)
     }
 
-    fn validate_pass(
-        &self,
-        pass: &dyn OptimizationPass,
-    ) -> Result<(), PipelineError> {
+    fn validate_pass(&self, pass: &dyn OptimizationPass) -> Result<(), PipelineError> {
         if pass.id().trim().is_empty() {
-            return Err(
-                PipelineError::InvalidPassId {
-                    index: self.passes.len(),
-                },
-            );
+            return Err(PipelineError::InvalidPassId {
+                index: self.passes.len(),
+            });
         }
 
         Ok(())
@@ -2033,29 +1757,17 @@ mod tests {
 
     #[test]
     fn production_limits_are_valid() {
-        assert!(
-            PipelineLimits::production()
-                .validate()
-                .is_ok()
-        );
+        assert!(PipelineLimits::production().validate().is_ok());
     }
 
     #[test]
     fn testing_limits_are_valid() {
-        assert!(
-            PipelineLimits::testing()
-                .validate()
-                .is_ok()
-        );
+        assert!(PipelineLimits::testing().validate().is_ok());
     }
 
     #[test]
     fn resource_driven_limits_are_valid() {
-        assert!(
-            PipelineLimits::resource_driven()
-                .validate()
-                .is_ok()
-        );
+        assert!(PipelineLimits::resource_driven().validate().is_ok());
     }
 
     #[test]
@@ -2137,9 +1849,7 @@ mod tests {
 
     #[test]
     fn empty_pipeline_can_be_created_when_allowed() {
-        let pipeline =
-            Pipeline::production("empty")
-                .expect("pipeline should build");
+        let pipeline = Pipeline::production("empty").expect("pipeline should build");
 
         assert!(pipeline.is_empty());
         assert_eq!(pipeline.len(), 0);
@@ -2147,29 +1857,19 @@ mod tests {
 
     #[test]
     fn empty_pipeline_id_is_rejected() {
-        let result =
-            Pipeline::production("   ");
+        let result = Pipeline::production("   ");
 
-        assert!(matches!(
-            result,
-            Err(PipelineError::EmptyPipelineId)
-        ));
+        assert!(matches!(result, Err(PipelineError::EmptyPipelineId)));
     }
 
     #[test]
     fn pipeline_modes_are_stable() {
-        assert_eq!(
-            PipelineMode::default(),
-            PipelineMode::FixedPoint
-        );
+        assert_eq!(PipelineMode::default(), PipelineMode::FixedPoint);
     }
 
     #[test]
     fn failure_policy_defaults_to_fail_fast() {
-        assert_eq!(
-            PassFailurePolicy::default(),
-            PassFailurePolicy::FailFast
-        );
+        assert_eq!(PassFailurePolicy::default(), PassFailurePolicy::FailFast);
     }
 
     #[test]
@@ -2182,10 +1882,7 @@ mod tests {
 
     #[test]
     fn progress_policy_defaults_to_verified() {
-        assert_eq!(
-            ProgressPolicy::default(),
-            ProgressPolicy::Verified
-        );
+        assert_eq!(ProgressPolicy::default(), ProgressPolicy::Verified);
     }
 
     #[test]
@@ -2217,195 +1914,99 @@ mod tests {
 
     #[test]
     fn status_helpers_are_correct() {
-        assert!(
-            PipelineStatus::FixedPoint
-                .is_success()
-        );
+        assert!(PipelineStatus::FixedPoint.is_success());
 
-        assert!(
-            PipelineStatus::Completed
-                .is_success()
-        );
+        assert!(PipelineStatus::Completed.is_success());
 
-        assert!(
-            PipelineStatus::RoundLimitReached
-                .hit_limit()
-        );
+        assert!(PipelineStatus::RoundLimitReached.hit_limit());
 
-        assert!(
-            PipelineStatus::PassExecutionLimitReached
-                .hit_limit()
-        );
+        assert!(PipelineStatus::PassExecutionLimitReached.hit_limit());
 
-        assert!(
-            PipelineStatus::TimeLimitReached
-                .hit_limit()
-        );
+        assert!(PipelineStatus::TimeLimitReached.hit_limit());
 
-        assert!(
-            PipelineStatus::Cancelled
-                .is_cancelled()
-        );
+        assert!(PipelineStatus::Cancelled.is_cancelled());
     }
 
     #[test]
     fn pipeline_id_is_displayable() {
         let id = PipelineId::new("balanced");
 
-        assert_eq!(
-            id.as_str(),
-            "balanced"
-        );
+        assert_eq!(id.as_str(), "balanced");
 
-        assert_eq!(
-            id.to_string(),
-            "balanced"
-        );
+        assert_eq!(id.to_string(), "balanced");
     }
 
     #[test]
     fn builder_rejects_empty_identifier() {
-        let result =
-            PipelineBuilder::new("");
+        let result = PipelineBuilder::new("");
 
-        assert!(matches!(
-            result,
-            Err(PipelineError::EmptyPipelineId)
-        ));
+        assert!(matches!(result, Err(PipelineError::EmptyPipelineId)));
     }
 
     #[test]
     fn single_pass_configuration_is_bounded() {
-        let config =
-            PipelineConfig::single_pass();
+        let config = PipelineConfig::single_pass();
 
-        assert_eq!(
-            config.mode,
-            PipelineMode::SinglePass
-        );
+        assert_eq!(config.mode, PipelineMode::SinglePass);
 
-        assert_eq!(
-            config.limits.max_rounds,
-            1
-        );
+        assert_eq!(config.limits.max_rounds, 1);
     }
 
     #[test]
     fn aggressive_configuration_is_valid() {
-        let config =
-            PipelineConfig::aggressive();
+        let config = PipelineConfig::aggressive();
 
-        assert!(
-            config.validate().is_ok()
-        );
+        assert!(config.validate().is_ok());
 
-        assert!(
-            config.limits.max_rounds
-                > PipelineConfig::production()
-                    .limits
-                    .max_rounds
-        );
+        assert!(config.limits.max_rounds > PipelineConfig::production().limits.max_rounds);
     }
 
     #[test]
     fn resolve_change_verified_requires_both_signals() {
-        assert!(
-            resolve_change(
-                ProgressPolicy::Verified,
-                true,
-                true
-            )
-        );
+        assert!(resolve_change(ProgressPolicy::Verified, true, true));
 
-        assert!(
-            !resolve_change(
-                ProgressPolicy::Verified,
-                true,
-                false
-            )
-        );
+        assert!(!resolve_change(ProgressPolicy::Verified, true, false));
 
-        assert!(
-            !resolve_change(
-                ProgressPolicy::Verified,
-                false,
-                true
-            )
-        );
+        assert!(!resolve_change(ProgressPolicy::Verified, false, true));
     }
 
     #[test]
     fn resolve_change_reported_uses_pass_result() {
-        assert!(
-            resolve_change(
-                ProgressPolicy::PassReported,
-                true,
-                false
-            )
-        );
+        assert!(resolve_change(ProgressPolicy::PassReported, true, false));
 
-        assert!(
-            !resolve_change(
-                ProgressPolicy::PassReported,
-                false,
-                true
-            )
-        );
+        assert!(!resolve_change(ProgressPolicy::PassReported, false, true));
     }
 
     #[test]
     fn resolve_change_reported_with_fingerprint_uses_report() {
-        assert!(
-            resolve_change(
-                ProgressPolicy::ReportedWithFingerprint,
-                true,
-                false
-            )
-        );
+        assert!(resolve_change(
+            ProgressPolicy::ReportedWithFingerprint,
+            true,
+            false
+        ));
     }
 
     #[test]
     fn default_limits_are_large_but_finite() {
-        let limits =
-            PipelineLimits::production();
+        let limits = PipelineLimits::production();
 
-        assert!(
-            limits.max_rounds > 0
-        );
+        assert!(limits.max_rounds > 0);
 
-        assert!(
-            limits.max_pass_executions
-                >= limits.max_rounds
-        );
+        assert!(limits.max_pass_executions >= limits.max_rounds);
 
-        assert!(
-            limits.max_passes_per_round > 0
-        );
+        assert!(limits.max_passes_per_round > 0);
     }
 
     #[test]
     fn resource_driven_mode_delegates_size_limits() {
-        let limits =
-            PipelineLimits::resource_driven();
+        let limits = PipelineLimits::resource_driven();
 
-        assert_eq!(
-            limits.max_rounds,
-            usize::MAX
-        );
+        assert_eq!(limits.max_rounds, usize::MAX);
 
-        assert_eq!(
-            limits.max_pass_executions,
-            usize::MAX
-        );
+        assert_eq!(limits.max_pass_executions, usize::MAX);
 
-        assert_eq!(
-            limits.max_passes_per_round,
-            usize::MAX
-        );
+        assert_eq!(limits.max_passes_per_round, usize::MAX);
 
-        assert_eq!(
-            limits.max_duration,
-            None
-        );
+        assert_eq!(limits.max_duration, None);
     }
 }

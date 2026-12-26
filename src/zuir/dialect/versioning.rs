@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -90,21 +89,12 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::zuir::dialect::definition::{
-    DialectCompatibility,
-    DialectDefinition,
-    DialectDefinitionError,
-    DialectName,
+    DialectCompatibility, DialectDefinition, DialectDefinitionError, DialectName,
     VersionRequirement,
 };
 use crate::zuir::version::{
-    check_format_compatibility,
-    check_schema_compatibility,
-    Compatibility,
-    CompatibilityDecision,
-    CompatibilityPolicy,
-    DialectVersion,
-    VersionTriple,
-    CURRENT_ZUIR_FORMAT_VERSION,
+    check_format_compatibility, check_schema_compatibility, Compatibility, CompatibilityDecision,
+    CompatibilityPolicy, DialectVersion, VersionTriple, CURRENT_ZUIR_FORMAT_VERSION,
     CURRENT_ZUIR_SCHEMA_VERSION,
 };
 
@@ -317,10 +307,7 @@ pub struct DialectCompatibilityReport {
 impl DialectCompatibilityReport {
     /// Create a report from the two independent decisions.
     #[must_use]
-    pub const fn new(
-        schema: RequirementDecision,
-        format: RequirementDecision,
-    ) -> Self {
+    pub const fn new(schema: RequirementDecision, format: RequirementDecision) -> Self {
         Self { schema, format }
     }
 
@@ -345,15 +332,13 @@ impl DialectCompatibilityReport {
     /// Whether at least one dimension requires migration.
     #[must_use]
     pub const fn requires_migration(self) -> bool {
-        self.schema.status().requires_migration()
-            || self.format.status().requires_migration()
+        self.schema.status().requires_migration() || self.format.status().requires_migration()
     }
 
     /// Whether either dimension is incompatible.
     #[must_use]
     pub const fn is_incompatible(self) -> bool {
-        self.schema.status().is_incompatible()
-            || self.format.status().is_incompatible()
+        self.schema.status().is_incompatible() || self.format.status().is_incompatible()
     }
 }
 
@@ -470,9 +455,7 @@ pub enum VersioningError {
     InvalidDefinition(#[from] DialectDefinitionError),
 
     /// The manifest has incompatible ZUIR schema or format requirements.
-    #[error(
-        "dialect {dialect} is not compatible with the active ZUIR schema/format policy"
-    )]
+    #[error("dialect {dialect} is not compatible with the active ZUIR schema/format policy")]
     IncompatibleZuirVersion {
         dialect: DialectName,
         report: DialectCompatibilityReport,
@@ -505,15 +488,9 @@ impl VersioningError {
     pub const fn code(&self) -> &'static str {
         match self {
             Self::InvalidDefinition(_) => "ZMN-IR-DIALECT-VERSION-INVALID-DEFINITION",
-            Self::IncompatibleZuirVersion { .. } => {
-                "ZMN-IR-DIALECT-VERSION-ZUIR-INCOMPATIBLE"
-            }
-            Self::MissingDependency { .. } => {
-                "ZMN-IR-DIALECT-VERSION-MISSING-DEPENDENCY"
-            }
-            Self::DependencyVersionMismatch { .. } => {
-                "ZMN-IR-DIALECT-VERSION-DEPENDENCY-MISMATCH"
-            }
+            Self::IncompatibleZuirVersion { .. } => "ZMN-IR-DIALECT-VERSION-ZUIR-INCOMPATIBLE",
+            Self::MissingDependency { .. } => "ZMN-IR-DIALECT-VERSION-MISSING-DEPENDENCY",
+            Self::DependencyVersionMismatch { .. } => "ZMN-IR-DIALECT-VERSION-DEPENDENCY-MISMATCH",
         }
     }
 }
@@ -539,18 +516,11 @@ mod tests {
     use super::*;
 
     use crate::zuir::dialect::definition::{
-        DialectCompatibility,
-        DialectDefinition,
-        DialectImplementation,
-        DialectName,
-        DialectTrust,
+        DialectCompatibility, DialectDefinition, DialectImplementation, DialectName, DialectTrust,
         VersionRequirement,
     };
     use crate::zuir::version::{
-        CompatibilityPolicy,
-        DialectVersion,
-        VersionTriple,
-        INITIAL_DIALECT_VERSION,
+        CompatibilityPolicy, DialectVersion, VersionTriple, INITIAL_DIALECT_VERSION,
     };
 
     fn exact_policy() -> VersioningPolicy {
@@ -559,10 +529,7 @@ mod tests {
         ))
     }
 
-    fn definition(
-        name: &str,
-        compatibility: DialectCompatibility,
-    ) -> DialectDefinition {
+    fn definition(name: &str, compatibility: DialectCompatibility) -> DialectDefinition {
         DialectDefinition::new(
             DialectName::parse(name).expect("valid dialect name"),
             INITIAL_DIALECT_VERSION,
@@ -576,8 +543,7 @@ mod tests {
         schema: VersionRequirement,
         format: VersionRequirement,
     ) -> DialectCompatibility {
-        DialectCompatibility::new(schema, format, false)
-            .expect("valid compatibility declaration")
+        DialectCompatibility::new(schema, format, false).expect("valid compatibility declaration")
     }
 
     #[test]
@@ -653,8 +619,7 @@ mod tests {
         let minimum = VersionTriple::new(2, 0, 0);
 
         let compatibility_policy =
-            CompatibilityPolicy::new(current, minimum, false)
-                .expect("valid version range");
+            CompatibilityPolicy::new(current, minimum, false).expect("valid version range");
 
         let policy = VersioningPolicy::new(compatibility_policy);
 
@@ -677,10 +642,7 @@ mod tests {
             VersionRequirement::exact(99, 0, 0),
         );
 
-        let report = evaluate_dialect_compatibility(
-            &declaration,
-            exact_policy(),
-        );
+        let report = evaluate_dialect_compatibility(&declaration, exact_policy());
 
         assert!(report.schema().is_satisfied());
         assert_eq!(report.format().status(), VersionStatus::Incompatible);
@@ -696,11 +658,8 @@ mod tests {
         );
 
         let dialect = definition("example::dialect", declaration);
-        let report = evaluate_definition_compatibility(
-            &dialect,
-            exact_policy(),
-        )
-        .expect("valid definition");
+        let report =
+            evaluate_definition_compatibility(&dialect, exact_policy()).expect("valid definition");
 
         assert!(report.is_compatible());
     }
@@ -750,13 +709,9 @@ mod tests {
     #[test]
     fn error_codes_are_stable_non_empty_identifiers() {
         let error = VersioningError::MissingDependency {
-            dependency: DialectName::parse("example::dependency")
-                .expect("valid name"),
+            dependency: DialectName::parse("example::dependency").expect("valid name"),
         };
 
-        assert_eq!(
-            error.code(),
-            "ZMN-IR-DIALECT-VERSION-MISSING-DEPENDENCY"
-        );
+        assert_eq!(error.code(), "ZMN-IR-DIALECT-VERSION-MISSING-DEPENDENCY");
     }
 }

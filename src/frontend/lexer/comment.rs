@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Canonical comment recognizer for the Zamani frontend lexer.
@@ -70,10 +69,7 @@ impl CommentKind {
     /// Returns `true` for either documentation-comment form.
     #[must_use]
     pub const fn is_documentation(self) -> bool {
-        matches!(
-            self,
-            Self::DocumentationLine | Self::DocumentationBlock
-        )
+        matches!(self, Self::DocumentationLine | Self::DocumentationBlock)
     }
 
     /// Returns `true` for either line-comment form.
@@ -110,11 +106,7 @@ impl Comment {
     /// Callers constructing a value directly are responsible for supplying
     /// a valid, ordered source range.
     #[must_use]
-    pub const fn new(
-        kind: CommentKind,
-        start: CursorPosition,
-        end: CursorPosition,
-    ) -> Self {
+    pub const fn new(kind: CommentKind, start: CursorPosition, end: CursorPosition) -> Self {
         Self { kind, start, end }
     }
 
@@ -179,9 +171,7 @@ pub enum CommentErrorKind {
 impl fmt::Display for CommentErrorKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnterminatedBlockComment => {
-                formatter.write_str("unterminated block comment")
-            }
+            Self::UnterminatedBlockComment => formatter.write_str("unterminated block comment"),
             Self::ByteBudgetExceeded => {
                 formatter.write_str("comment exceeds the configured byte budget")
             }
@@ -209,11 +199,7 @@ pub struct CommentError {
 }
 
 impl CommentError {
-    fn new(
-        kind: CommentErrorKind,
-        start: CursorPosition,
-        end: CursorPosition,
-    ) -> Self {
+    fn new(kind: CommentErrorKind, start: CursorPosition, end: CursorPosition) -> Self {
         Self { kind, start, end }
     }
 
@@ -264,9 +250,7 @@ impl std::error::Error for CommentError {}
 /// This convenience function does not promise that arbitrarily large input
 /// can be processed by a finite host. Call `scan_comment_with_limit` when
 /// processing untrusted source or when the caller has a resource budget.
-pub fn scan_comment(
-    cursor: &mut Cursor<'_>,
-) -> Result<Option<Comment>, CommentError> {
+pub fn scan_comment(cursor: &mut Cursor<'_>) -> Result<Option<Comment>, CommentError> {
     scan_comment_with_limit(cursor, ResourceLimit::Unlimited)
 }
 
@@ -375,8 +359,7 @@ fn scan_block_comment(
             check_byte_limit(cursor, start, byte_limit)?;
 
             let end = cursor.position();
-            let is_documentation =
-                documentation_candidate && delimiter_offset > 2;
+            let is_documentation = documentation_candidate && delimiter_offset > 2;
 
             let kind = if is_documentation {
                 CommentKind::DocumentationBlock
@@ -440,9 +423,7 @@ fn check_byte_limit(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        scan_comment, scan_comment_with_limit, CommentErrorKind, CommentKind,
-    };
+    use super::{scan_comment, scan_comment_with_limit, CommentErrorKind, CommentKind};
     use crate::frontend::lexer::config::ResourceLimit;
     use crate::frontend::lexer::cursor::Cursor;
 
@@ -504,8 +485,7 @@ mod tests {
 
     #[test]
     fn block_comments_are_not_nested() {
-        let (kind, spelling, consumed) =
-            scan("/* outer /* inner */ trailing */");
+        let (kind, spelling, consumed) = scan("/* outer /* inner */ trailing */");
 
         assert_eq!(kind, CommentKind::Block);
         assert_eq!(spelling, "/* outer /* inner */");
@@ -548,13 +528,9 @@ mod tests {
     fn unterminated_block_comment_is_reported() {
         let mut cursor = Cursor::new("/* no terminator");
 
-        let error = scan_comment(&mut cursor)
-            .expect_err("unterminated block comment must fail");
+        let error = scan_comment(&mut cursor).expect_err("unterminated block comment must fail");
 
-        assert_eq!(
-            error.kind(),
-            CommentErrorKind::UnterminatedBlockComment
-        );
+        assert_eq!(error.kind(), CommentErrorKind::UnterminatedBlockComment);
         assert!(cursor.is_eof());
     }
 
@@ -570,8 +546,7 @@ mod tests {
     #[test]
     fn configured_byte_budget_is_enforced() {
         let mut cursor = Cursor::new("//abcdef");
-        let limit = ResourceLimit::at_most(4)
-            .expect("a positive byte budget is valid");
+        let limit = ResourceLimit::at_most(4).expect("a positive byte budget is valid");
 
         let error = scan_comment_with_limit(&mut cursor, limit)
             .expect_err("comment exceeds its four-byte budget");
@@ -584,8 +559,7 @@ mod tests {
     fn exact_byte_budget_is_accepted() {
         let source = "//x";
         let mut cursor = Cursor::new(source);
-        let limit = ResourceLimit::at_most(source.len())
-            .expect("a positive byte budget is valid");
+        let limit = ResourceLimit::at_most(source.len()).expect("a positive byte budget is valid");
 
         let comment = scan_comment_with_limit(&mut cursor, limit)
             .expect("comment is within budget")

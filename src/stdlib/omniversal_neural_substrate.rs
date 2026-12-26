@@ -51,7 +51,9 @@ impl NeuralSubstrateEngine {
 
     pub fn forward(&self, input: &Tensor) -> Tensor {
         println!("[ONS] Executing NACU-accelerated neural forward pass...");
-        self.active_weights.matmul(input).unwrap_or_else(|_| Tensor::new(vec![1, 1], 0.0))
+        self.active_weights
+            .matmul(input)
+            .unwrap_or_else(|_| Tensor::new(vec![1, 1], 0.0))
     }
 }
 

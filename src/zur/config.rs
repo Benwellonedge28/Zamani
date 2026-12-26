@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -125,48 +124,40 @@ use crate::zur::error::{ZurError, ZurResult};
 /// There is no arbitrary identifier-length ceiling.
 ///
 /// This validation is shared by budget and service identifiers.
-fn validate_namespaced_identifier(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_namespaced_identifier(value: &str, description: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(configuration_error(
-            format!("{description} must not be empty"),
-        ));
+        return Err(configuration_error(format!(
+            "{description} must not be empty"
+        )));
     }
 
     if value.trim() != value {
-        return Err(configuration_error(
-            format!("{description} must not contain surrounding whitespace"),
-        ));
+        return Err(configuration_error(format!(
+            "{description} must not contain surrounding whitespace"
+        )));
     }
 
     let mut segments = value.split('.');
 
-    let first = segments.next().ok_or_else(|| {
-        configuration_error(
-            format!("{description} must be namespaced"),
-        )
-    })?;
+    let first = segments
+        .next()
+        .ok_or_else(|| configuration_error(format!("{description} must be namespaced")))?;
 
     let mut segment_count = 0usize;
 
     for segment in std::iter::once(first).chain(segments) {
         if segment.is_empty() {
-            return Err(configuration_error(
-                format!("{description} contains an empty namespace segment"),
-            ));
+            return Err(configuration_error(format!(
+                "{description} contains an empty namespace segment"
+            )));
         }
 
         if !segment.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'-'
-                || byte == b'_'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         }) {
-            return Err(configuration_error(
-                format!("{description} contains an invalid character"),
-            ));
+            return Err(configuration_error(format!(
+                "{description} contains an invalid character"
+            )));
         }
 
         if segment.starts_with('-')
@@ -174,29 +165,26 @@ fn validate_namespaced_identifier(
             || segment.ends_with('-')
             || segment.ends_with('_')
         {
-            return Err(configuration_error(
-                format!("{description} has an invalid segment boundary"),
-            ));
+            return Err(configuration_error(format!(
+                "{description} has an invalid segment boundary"
+            )));
         }
 
         segment_count += 1;
     }
 
     if segment_count < 2 {
-        return Err(configuration_error(
-            format!("{description} must contain a namespace and identifier"),
-        ));
+        return Err(configuration_error(format!(
+            "{description} must contain a namespace and identifier"
+        )));
     }
 
     Ok(())
 }
 
 /// Constructs a structured ZUR configuration error.
-fn configuration_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::configuration(message)
-        .with_component("zur.config")
+fn configuration_error(message: impl Into<String>) -> ZurError {
+    ZurError::configuration(message).with_component("zur.config")
 }
 
 // =============================================================================
@@ -228,15 +216,10 @@ pub struct BudgetKey(String);
 
 impl BudgetKey {
     /// Constructs a validated budget identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_namespaced_identifier(
-            &value,
-            "budget identifier",
-        )?;
+        validate_namespaced_identifier(&value, "budget identifier")?;
 
         Ok(Self(value))
     }
@@ -255,10 +238,7 @@ impl BudgetKey {
 }
 
 impl fmt::Display for BudgetKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -286,15 +266,10 @@ pub struct ServiceKey(String);
 
 impl ServiceKey {
     /// Constructs a validated service identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_namespaced_identifier(
-            &value,
-            "service identifier",
-        )?;
+        validate_namespaced_identifier(&value, "service identifier")?;
 
         Ok(Self(value))
     }
@@ -313,10 +288,7 @@ impl ServiceKey {
 }
 
 impl fmt::Display for ServiceKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -348,9 +320,7 @@ impl BudgetLimit {
     /// Creates a budget without an explicit limit.
     #[must_use]
     pub const fn unlimited() -> Self {
-        Self {
-            limit: None,
-        }
+        Self { limit: None }
     }
 
     /// Creates a budget with an explicit decimal limit.
@@ -365,16 +335,12 @@ impl BudgetLimit {
     /// Leading zeroes are rejected except for the value `0`.
     ///
     /// No arbitrary numeric-width ceiling is imposed.
-    pub fn bounded(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn bounded(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
         validate_decimal_quantity(&value)?;
 
-        Ok(Self {
-            limit: Some(value),
-        })
+        Ok(Self { limit: Some(value) })
     }
 
     /// Returns the configured decimal limit.
@@ -402,10 +368,7 @@ impl BudgetLimit {
     /// - Track concurrent consumers.
     /// - Enforce the budget.
     /// - Guarantee that a resource is available.
-    pub fn permits(
-        &self,
-        consumed: &str,
-    ) -> ZurResult<bool> {
+    pub fn permits(&self, consumed: &str) -> ZurResult<bool> {
         validate_decimal_quantity(consumed)?;
 
         let Some(limit) = self.limit.as_deref() else {
@@ -418,35 +381,23 @@ impl BudgetLimit {
     /// Checks consumption and returns an error if the budget is exceeded.
     ///
     /// The caller is responsible for measuring consumption correctly.
-    pub fn check(
-        &self,
-        consumed: &str,
-        key: &BudgetKey,
-    ) -> ZurResult<()> {
+    pub fn check(&self, consumed: &str, key: &BudgetKey) -> ZurResult<()> {
         if self.permits(consumed)? {
             return Ok(());
         }
 
         Err(
-            ZurError::budget_exhausted(
-                format!(
-                    "operational budget `{key}` exceeded"
-                ),
-            )
-            .with_component("zur.config")
-            .with_operation("check_budget"),
+            ZurError::budget_exhausted(format!("operational budget `{key}` exceeded"))
+                .with_component("zur.config")
+                .with_operation("check_budget"),
         )
     }
 }
 
 /// Validates an unsigned canonical decimal quantity.
-fn validate_decimal_quantity(
-    value: &str,
-) -> ZurResult<()> {
+fn validate_decimal_quantity(value: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(configuration_error(
-            "budget quantity must not be empty",
-        ));
+        return Err(configuration_error("budget quantity must not be empty"));
     }
 
     if !value.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -471,10 +422,7 @@ fn validate_decimal_quantity(
 ///
 /// Decimal strings with fewer digits are smaller. Strings with the
 /// same number of digits can be compared lexicographically.
-fn compare_decimal(
-    left: &str,
-    right: &str,
-) -> Ordering {
+fn compare_decimal(left: &str, right: &str) -> Ordering {
     match left.len().cmp(&right.len()) {
         Ordering::Equal => left.cmp(right),
         ordering => ordering,
@@ -525,10 +473,7 @@ impl ServiceActivation {
 }
 
 impl fmt::Display for ServiceActivation {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -600,10 +545,7 @@ impl ExecutionFallbackPolicy {
     /// Returns whether validated alternatives may be considered.
     #[must_use]
     pub const fn allows_validated_alternatives(self) -> bool {
-        matches!(
-            self,
-            Self::ValidatedAlternativesOnly
-        )
+        matches!(self, Self::ValidatedAlternativesOnly)
     }
 }
 
@@ -687,17 +629,11 @@ impl RuntimeConfig {
     /// configuration.
     ///
     /// Use `replace_budget` for an intentional replacement.
-    pub fn with_budget(
-        mut self,
-        key: BudgetKey,
-        limit: BudgetLimit,
-    ) -> ZurResult<Self> {
+    pub fn with_budget(mut self, key: BudgetKey, limit: BudgetLimit) -> ZurResult<Self> {
         if self.budgets.contains_key(&key) {
-            return Err(configuration_error(
-                format!(
-                    "duplicate operational budget `{key}`"
-                ),
-            ));
+            return Err(configuration_error(format!(
+                "duplicate operational budget `{key}`"
+            )));
         }
 
         self.budgets.insert(key, limit);
@@ -708,11 +644,7 @@ impl RuntimeConfig {
     /// Explicitly inserts or replaces an operational budget.
     ///
     /// Returns the previous value when one existed.
-    pub fn replace_budget(
-        &mut self,
-        key: BudgetKey,
-        limit: BudgetLimit,
-    ) -> Option<BudgetLimit> {
+    pub fn replace_budget(&mut self, key: BudgetKey, limit: BudgetLimit) -> Option<BudgetLimit> {
         self.budgets.insert(key, limit)
     }
 
@@ -721,18 +653,13 @@ impl RuntimeConfig {
     /// An absent entry means that this configuration imposes no
     /// explicit budget for that dimension.
     #[must_use]
-    pub fn budget(
-        &self,
-        key: &BudgetKey,
-    ) -> Option<&BudgetLimit> {
+    pub fn budget(&self, key: &BudgetKey) -> Option<&BudgetLimit> {
         self.budgets.get(key)
     }
 
     /// Returns all configured budgets in deterministic order.
     #[must_use]
-    pub fn budgets(
-        &self,
-    ) -> &BTreeMap<BudgetKey, BudgetLimit> {
+    pub fn budgets(&self) -> &BTreeMap<BudgetKey, BudgetLimit> {
         &self.budgets
     }
 
@@ -749,11 +676,7 @@ impl RuntimeConfig {
     ///
     /// Calling this method again for the same service explicitly
     /// replaces the previous policy.
-    pub fn with_service(
-        mut self,
-        key: ServiceKey,
-        activation: ServiceActivation,
-    ) -> Self {
+    pub fn with_service(mut self, key: ServiceKey, activation: ServiceActivation) -> Self {
         self.services.insert(key, activation);
 
         self
@@ -774,10 +697,7 @@ impl RuntimeConfig {
     ///
     /// Returns `None` when no override exists.
     #[must_use]
-    pub fn explicit_service_policy(
-        &self,
-        key: &ServiceKey,
-    ) -> Option<ServiceActivation> {
+    pub fn explicit_service_policy(&self, key: &ServiceKey) -> Option<ServiceActivation> {
         self.services.get(key).copied()
     }
 
@@ -785,19 +705,13 @@ impl RuntimeConfig {
     ///
     /// Services without an explicit override default to on-demand.
     #[must_use]
-    pub fn service_policy(
-        &self,
-        key: &ServiceKey,
-    ) -> ServiceActivation {
-        self.explicit_service_policy(key)
-            .unwrap_or_default()
+    pub fn service_policy(&self, key: &ServiceKey) -> ServiceActivation {
+        self.explicit_service_policy(key).unwrap_or_default()
     }
 
     /// Returns all explicit service activation policies.
     #[must_use]
-    pub fn services(
-        &self,
-    ) -> &BTreeMap<ServiceKey, ServiceActivation> {
+    pub fn services(&self) -> &BTreeMap<ServiceKey, ServiceActivation> {
         &self.services
     }
 
@@ -813,10 +727,7 @@ impl RuntimeConfig {
 
     /// Sets the JIT activation policy.
     #[must_use]
-    pub fn with_jit_policy(
-        mut self,
-        policy: JitPolicy,
-    ) -> Self {
+    pub fn with_jit_policy(mut self, policy: JitPolicy) -> Self {
         self.jit = policy;
 
         self
@@ -828,18 +739,13 @@ impl RuntimeConfig {
 
     /// Returns the execution fallback policy.
     #[must_use]
-    pub const fn fallback_policy(
-        &self,
-    ) -> ExecutionFallbackPolicy {
+    pub const fn fallback_policy(&self) -> ExecutionFallbackPolicy {
         self.fallback
     }
 
     /// Sets the execution fallback policy.
     #[must_use]
-    pub fn with_fallback_policy(
-        mut self,
-        policy: ExecutionFallbackPolicy,
-    ) -> Self {
+    pub fn with_fallback_policy(mut self, policy: ExecutionFallbackPolicy) -> Self {
         self.fallback = policy;
 
         self
@@ -861,17 +767,11 @@ impl RuntimeConfig {
     /// artifact compatibility, resource feasibility or permissions.
     pub fn validate(&self) -> ZurResult<()> {
         for key in self.budgets.keys() {
-            validate_namespaced_identifier(
-                key.as_str(),
-                "budget identifier",
-            )?;
+            validate_namespaced_identifier(key.as_str(), "budget identifier")?;
         }
 
         for key in self.services.keys() {
-            validate_namespaced_identifier(
-                key.as_str(),
-                "service identifier",
-            )?;
+            validate_namespaced_identifier(key.as_str(), "service identifier")?;
         }
 
         for limit in self.budgets.values() {
@@ -890,8 +790,7 @@ impl RuntimeConfig {
         self.budgets.is_empty()
             && self.services.is_empty()
             && self.jit == JitPolicy::Disabled
-            && self.fallback
-                == ExecutionFallbackPolicy::ValidatedAlternativesOnly
+            && self.fallback == ExecutionFallbackPolicy::ValidatedAlternativesOnly
     }
 }
 
@@ -917,17 +816,11 @@ mod tests {
 
     #[test]
     fn accepts_namespaced_budget_identifiers() {
-        assert!(
-            BudgetKey::new("core.memory_bytes").is_ok()
-        );
+        assert!(BudgetKey::new("core.memory_bytes").is_ok());
 
-        assert!(
-            BudgetKey::new("vendor.extension.work_units").is_ok()
-        );
+        assert!(BudgetKey::new("vendor.extension.work_units").is_ok());
 
-        assert!(
-            BudgetKey::new("future.domain.custom_resource").is_ok()
-        );
+        assert!(BudgetKey::new("future.domain.custom_resource").is_ok());
     }
 
     #[test]
@@ -953,17 +846,11 @@ mod tests {
 
     #[test]
     fn accepts_extensible_service_identifiers() {
-        assert!(
-            ServiceKey::new("core.memory").is_ok()
-        );
+        assert!(ServiceKey::new("core.memory").is_ok());
 
-        assert!(
-            ServiceKey::new("vendor.quantum.execution").is_ok()
-        );
+        assert!(ServiceKey::new("vendor.quantum.execution").is_ok());
 
-        assert!(
-            ServiceKey::new("future.domain.service").is_ok()
-        );
+        assert!(ServiceKey::new("future.domain.service").is_ok());
     }
 
     #[test]
@@ -989,9 +876,7 @@ mod tests {
 
         assert_eq!(budget.limit(), None);
 
-        assert!(
-            budget.permits("999999999999999999999999").unwrap()
-        );
+        assert!(budget.permits("999999999999999999999999").unwrap());
     }
 
     #[test]
@@ -1011,11 +896,7 @@ mod tests {
 
         assert!(BudgetLimit::bounded("100").is_ok());
 
-        assert!(
-            BudgetLimit::bounded(
-                "184467440737095516160000000000000000000"
-            ).is_ok()
-        );
+        assert!(BudgetLimit::bounded("184467440737095516160000000000000000000").is_ok());
 
         assert!(BudgetLimit::bounded("").is_err());
 
@@ -1032,27 +913,19 @@ mod tests {
 
     #[test]
     fn compares_large_decimal_quantities_without_integer_overflow() {
-        let budget = BudgetLimit::bounded(
-            "184467440737095516160000000000000000000"
-        ).unwrap();
+        let budget = BudgetLimit::bounded("184467440737095516160000000000000000000").unwrap();
 
-        assert!(
-            budget.permits(
-                "184467440737095516160000000000000000000"
-            ).unwrap()
-        );
+        assert!(budget
+            .permits("184467440737095516160000000000000000000")
+            .unwrap());
 
-        assert!(
-            budget.permits(
-                "184467440737095516159999999999999999999"
-            ).unwrap()
-        );
+        assert!(budget
+            .permits("184467440737095516159999999999999999999")
+            .unwrap());
 
-        assert!(
-            !budget.permits(
-                "184467440737095516160000000000000000001"
-            ).unwrap()
-        );
+        assert!(!budget
+            .permits("184467440737095516160000000000000000001")
+            .unwrap());
     }
 
     #[test]
@@ -1076,15 +949,9 @@ mod tests {
 
         let error = budget.check("101", &key).unwrap_err();
 
-        assert_eq!(
-            error.component(),
-            Some("zur.config")
-        );
+        assert_eq!(error.component(), Some("zur.config"));
 
-        assert_eq!(
-            error.operation(),
-            Some("check_budget")
-        );
+        assert_eq!(error.operation(), Some("check_budget"));
     }
 
     #[test]
@@ -1093,12 +960,7 @@ mod tests {
 
         let budget = BudgetLimit::unlimited();
 
-        assert!(
-            budget.check(
-                "999999999999999999999999999999",
-                &key
-            ).is_ok()
-        );
+        assert!(budget.check("999999999999999999999999999999", &key).is_ok());
     }
 
     // -------------------------------------------------------------------------
@@ -1117,10 +979,7 @@ mod tests {
 
         assert!(first.services().is_empty());
 
-        assert_eq!(
-            first.jit_policy(),
-            JitPolicy::Disabled
-        );
+        assert_eq!(first.jit_policy(), JitPolicy::Disabled);
 
         assert_eq!(
             first.fallback_policy(),
@@ -1136,10 +995,7 @@ mod tests {
 
         let service = service_key("core.memory");
 
-        assert_eq!(
-            config.service_policy(&service),
-            ServiceActivation::OnDemand
-        );
+        assert_eq!(config.service_policy(&service), ServiceActivation::OnDemand);
     }
 
     // -------------------------------------------------------------------------
@@ -1156,15 +1012,9 @@ mod tests {
             .with_budget(key.clone(), budget.clone())
             .unwrap();
 
-        assert_eq!(
-            config.budget(&key),
-            Some(&budget)
-        );
+        assert_eq!(config.budget(&key), Some(&budget));
 
-        assert_eq!(
-            config.budgets().len(),
-            1
-        );
+        assert_eq!(config.budgets().len(), 1);
     }
 
     #[test]
@@ -1172,18 +1022,12 @@ mod tests {
         let key = budget_key("core.memory_bytes");
 
         let config = RuntimeConfig::new()
-            .with_budget(
-                key.clone(),
-                BudgetLimit::bounded("100").unwrap(),
-            )
+            .with_budget(key.clone(), BudgetLimit::bounded("100").unwrap())
             .unwrap();
 
-        assert!(
-            config.with_budget(
-                key,
-                BudgetLimit::bounded("200").unwrap(),
-            ).is_err()
-        );
+        assert!(config
+            .with_budget(key, BudgetLimit::bounded("200").unwrap(),)
+            .is_err());
     }
 
     #[test]
@@ -1192,25 +1036,13 @@ mod tests {
 
         let mut config = RuntimeConfig::new();
 
-        config.replace_budget(
-            key.clone(),
-            BudgetLimit::bounded("100").unwrap(),
-        );
+        config.replace_budget(key.clone(), BudgetLimit::bounded("100").unwrap());
 
-        let previous = config.replace_budget(
-            key.clone(),
-            BudgetLimit::bounded("200").unwrap(),
-        );
+        let previous = config.replace_budget(key.clone(), BudgetLimit::bounded("200").unwrap());
 
-        assert_eq!(
-            previous.unwrap().limit(),
-            Some("100")
-        );
+        assert_eq!(previous.unwrap().limit(), Some("100"));
 
-        assert_eq!(
-            config.budget(&key).unwrap().limit(),
-            Some("200")
-        );
+        assert_eq!(config.budget(&key).unwrap().limit(), Some("200"));
     }
 
     // -------------------------------------------------------------------------
@@ -1221,32 +1053,19 @@ mod tests {
     fn service_policy_can_be_disabled() {
         let service = service_key("core.memory");
 
-        let config = RuntimeConfig::new()
-            .with_service(
-                service.clone(),
-                ServiceActivation::Disabled,
-            );
+        let config =
+            RuntimeConfig::new().with_service(service.clone(), ServiceActivation::Disabled);
 
-        assert_eq!(
-            config.service_policy(&service),
-            ServiceActivation::Disabled
-        );
+        assert_eq!(config.service_policy(&service), ServiceActivation::Disabled);
     }
 
     #[test]
     fn service_policy_can_be_eager() {
         let service = service_key("core.observability");
 
-        let config = RuntimeConfig::new()
-            .with_service(
-                service.clone(),
-                ServiceActivation::Eager,
-            );
+        let config = RuntimeConfig::new().with_service(service.clone(), ServiceActivation::Eager);
 
-        assert_eq!(
-            config.service_policy(&service),
-            ServiceActivation::Eager
-        );
+        assert_eq!(config.service_policy(&service), ServiceActivation::Eager);
     }
 
     #[test]
@@ -1256,24 +1075,12 @@ mod tests {
         let tracing = service_key("core.tracing");
 
         let config = RuntimeConfig::new()
-            .with_service(
-                memory.clone(),
-                ServiceActivation::Eager,
-            )
-            .with_service(
-                tracing.clone(),
-                ServiceActivation::Disabled,
-            );
+            .with_service(memory.clone(), ServiceActivation::Eager)
+            .with_service(tracing.clone(), ServiceActivation::Disabled);
 
-        assert_eq!(
-            config.service_policy(&memory),
-            ServiceActivation::Eager
-        );
+        assert_eq!(config.service_policy(&memory), ServiceActivation::Eager);
 
-        assert_eq!(
-            config.service_policy(&tracing),
-            ServiceActivation::Disabled
-        );
+        assert_eq!(config.service_policy(&tracing), ServiceActivation::Disabled);
     }
 
     // -------------------------------------------------------------------------
@@ -1282,47 +1089,28 @@ mod tests {
 
     #[test]
     fn jit_is_disabled_by_default() {
-        assert!(
-            !RuntimeConfig::new()
-                .jit_policy()
-                .is_allowed()
-        );
+        assert!(!RuntimeConfig::new().jit_policy().is_allowed());
     }
 
     #[test]
     fn jit_can_be_enabled_explicitly() {
-        let config = RuntimeConfig::new()
-            .with_jit_policy(JitPolicy::Allow);
+        let config = RuntimeConfig::new().with_jit_policy(JitPolicy::Allow);
 
-        assert!(
-            config.jit_policy().is_allowed()
-        );
+        assert!(config.jit_policy().is_allowed());
     }
 
     #[test]
     fn strict_fallback_is_available() {
-        let config = RuntimeConfig::new()
-            .with_fallback_policy(
-                ExecutionFallbackPolicy::Strict,
-            );
+        let config = RuntimeConfig::new().with_fallback_policy(ExecutionFallbackPolicy::Strict);
 
-        assert_eq!(
-            config.fallback_policy(),
-            ExecutionFallbackPolicy::Strict
-        );
+        assert_eq!(config.fallback_policy(), ExecutionFallbackPolicy::Strict);
 
-        assert!(
-            !config.fallback_policy()
-                .allows_validated_alternatives()
-        );
+        assert!(!config.fallback_policy().allows_validated_alternatives());
     }
 
     #[test]
     fn fallback_never_authorizes_semantic_degradation() {
-        assert!(
-            ExecutionFallbackPolicy::ValidatedAlternativesOnly
-                .allows_validated_alternatives()
-        );
+        assert!(ExecutionFallbackPolicy::ValidatedAlternativesOnly.allows_validated_alternatives());
 
         // The policy permits only alternatives independently proven
         // to preserve the original execution contract.
@@ -1337,9 +1125,7 @@ mod tests {
 
     #[test]
     fn default_configuration_validates() {
-        assert!(
-            RuntimeConfig::new().validate().is_ok()
-        );
+        assert!(RuntimeConfig::new().validate().is_ok());
     }
 
     #[test]
@@ -1350,10 +1136,7 @@ mod tests {
                 BudgetLimit::bounded("8192").unwrap(),
             )
             .unwrap()
-            .with_service(
-                service_key("core.memory"),
-                ServiceActivation::OnDemand,
-            )
+            .with_service(service_key("core.memory"), ServiceActivation::OnDemand)
             .with_jit_policy(JitPolicy::Allow);
 
         assert!(config.validate().is_ok());
@@ -1379,11 +1162,9 @@ mod tests {
 
     #[test]
     fn configuration_equality_is_value_based() {
-        let first = RuntimeConfig::new()
-            .with_jit_policy(JitPolicy::Allow);
+        let first = RuntimeConfig::new().with_jit_policy(JitPolicy::Allow);
 
-        let second = RuntimeConfig::new()
-            .with_jit_policy(JitPolicy::Allow);
+        let second = RuntimeConfig::new().with_jit_policy(JitPolicy::Allow);
 
         assert_eq!(first, second);
     }

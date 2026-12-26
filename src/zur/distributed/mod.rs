@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -440,8 +439,7 @@
 pub const DISTRIBUTED_ZUR_API_VERSION: u16 = 1;
 
 /// Stable architectural identity of the ZUR distributed integration.
-pub const DISTRIBUTED_ZUR_COMPONENT: &str =
-    "zamani.zur.distributed";
+pub const DISTRIBUTED_ZUR_COMPONENT: &str = "zamani.zur.distributed";
 
 // ============================================================================
 // EXISTING IMPLEMENTATION COMPATIBILITY
@@ -535,57 +533,34 @@ mod tests {
     fn distributed_api_version_is_stable_and_nonzero() {
         assert_ne!(DISTRIBUTED_ZUR_API_VERSION, 0);
 
-        assert_eq!(
-            DISTRIBUTED_ZUR_COMPONENT,
-            "zamani.zur.distributed"
-        );
+        assert_eq!(DISTRIBUTED_ZUR_COMPONENT, "zamani.zur.distributed");
     }
 
     #[test]
     fn distributed_domain_uses_canonical_identity() {
         let domain = distributed_domain();
 
-        assert!(
-            domain.is("zamani", "distributed")
-        );
+        assert!(domain.is("zamani", "distributed"));
 
-        assert_eq!(
-            domain.qualified_name(),
-            "zamani.distributed"
-        );
+        assert_eq!(domain.qualified_name(), "zamani.distributed");
     }
 
     #[test]
     fn distributed_domain_descriptor_is_valid() {
-        let version = ServiceContractVersion::new(
-            "1",
-            "0",
-            "0",
-        )
-        .expect("valid contract version");
+        let version = ServiceContractVersion::new("1", "0", "0").expect("valid contract version");
 
-        let descriptor = distributed_domain_descriptor(
-            version,
-        )
-        .expect("distributed descriptor must be constructible");
+        let descriptor = distributed_domain_descriptor(version)
+            .expect("distributed descriptor must be constructible");
 
-        validate_distributed_domain_descriptor(
-            &descriptor,
-        )
-        .expect("distributed descriptor must validate");
+        validate_distributed_domain_descriptor(&descriptor)
+            .expect("distributed descriptor must validate");
     }
 
     #[test]
     fn distributed_contract_identities_are_distinct() {
-        assert_ne!(
-            DISTRIBUTED_EXECUTION_INTERFACE,
-            DISTRIBUTED_PLAN_CONTRACT
-        );
+        assert_ne!(DISTRIBUTED_EXECUTION_INTERFACE, DISTRIBUTED_PLAN_CONTRACT);
 
-        assert_ne!(
-            DISTRIBUTED_PLAN_CONTRACT,
-            DISTRIBUTED_RESULT_CONTRACT
-        );
+        assert_ne!(DISTRIBUTED_PLAN_CONTRACT, DISTRIBUTED_RESULT_CONTRACT);
     }
 
     #[test]

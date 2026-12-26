@@ -162,11 +162,7 @@ impl IrAdapter {
     /// owned by the canonical IR and can be recovered through the canonical
     /// operation provenance maintained by the scheduling layer.
     #[must_use]
-    pub fn adapt_operation(
-        &self,
-        operation_id: OperationId,
-        gate: &Gate,
-    ) -> SchedulingOperation {
+    pub fn adapt_operation(&self, operation_id: OperationId, gate: &Gate) -> SchedulingOperation {
         let operands = gate
             .qubits()
             .iter()
@@ -175,11 +171,7 @@ impl IrAdapter {
             .collect::<Vec<_>>()
             .into();
 
-        SchedulingOperation::from_canonical_ir(
-            operation_id,
-            OperationClass::Quantum,
-            operands,
-        )
+        SchedulingOperation::from_canonical_ir(operation_id, OperationClass::Quantum, operands)
     }
 
     /// Converts a canonical circuit into a lazy iterator of scheduling
@@ -189,10 +181,7 @@ impl IrAdapter {
     /// allocate a second circuit-sized collection.
     ///
     /// The yielded operation order is exactly the canonical circuit order.
-    pub fn iter<'a>(
-        &self,
-        circuit: &'a QuantumCircuit,
-    ) -> IrOperationIter<'a> {
+    pub fn iter<'a>(&self, circuit: &'a QuantumCircuit) -> IrOperationIter<'a> {
         IrOperationIter {
             adapter: *self,
             operations: circuit.operations().iter(),
@@ -208,10 +197,7 @@ impl IrAdapter {
     /// For very large programs, prefer [`Self::iter`] and stream operations
     /// directly into the scheduling dependency/resource graph.
     #[must_use]
-    pub fn adapt_circuit(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Vec<SchedulingOperation> {
+    pub fn adapt_circuit(&self, circuit: &QuantumCircuit) -> Vec<SchedulingOperation> {
         self.iter(circuit).collect()
     }
 
@@ -272,10 +258,7 @@ impl<'a> Iterator for IrOperationIter<'a> {
         // constructor used throughout the repository.
         self.next_index = self.next_index.saturating_add(1);
 
-        Some(
-            self.adapter
-                .adapt_operation(OperationId::new(index), gate),
-        )
+        Some(self.adapter.adapt_operation(OperationId::new(index), gate))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -310,19 +293,14 @@ pub fn adapt(circuit: &QuantumCircuit) -> Vec<SchedulingOperation> {
 /// Returns a lazy scheduling-operation iterator for a canonical circuit.
 ///
 /// This should be preferred by scalable compiler pipelines.
-pub fn iter(
-    circuit: &QuantumCircuit,
-) -> IrOperationIter<'_> {
+pub fn iter(circuit: &QuantumCircuit) -> IrOperationIter<'_> {
     IrAdapter::new().iter(circuit)
 }
 
 /// Converts one canonical gate into a scheduler operation using the default
 /// adapter.
 #[must_use]
-pub fn adapt_operation(
-    operation_id: OperationId,
-    gate: &Gate,
-) -> SchedulingOperation {
+pub fn adapt_operation(operation_id: OperationId, gate: &Gate) -> SchedulingOperation {
     IrAdapter::new().adapt_operation(operation_id, gate)
 }
 

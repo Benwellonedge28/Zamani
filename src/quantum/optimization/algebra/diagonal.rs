@@ -183,13 +183,7 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{
-    Gate,
-    GateError,
-    GateKind,
-    Parameter,
-    ParameterExpression,
-};
+use crate::quantum::ir::{Gate, GateError, GateKind, Parameter, ParameterExpression};
 
 // =============================================================================
 // Public constants
@@ -217,15 +211,10 @@ pub const QUARTER_PI: f64 = std::f64::consts::FRAC_PI_4;
 #[derive(Debug, Clone, PartialEq)]
 pub enum DiagonalError {
     /// The supplied gate is not computational-basis diagonal.
-    NotDiagonal {
-        gate: GateKind,
-    },
+    NotDiagonal { gate: GateKind },
 
     /// The supplied gates cannot be fused by this exact fusion operation.
-    IncompatibleForFusion {
-        left: GateKind,
-        right: GateKind,
-    },
+    IncompatibleForFusion { left: GateKind, right: GateKind },
 
     /// The gates act on different logical operands.
     QubitMismatch,
@@ -245,9 +234,7 @@ pub enum DiagonalError {
 
     /// A requested operation is mathematically valid but is not representable
     /// by the current canonical IR gate vocabulary.
-    UnsupportedRepresentation {
-        gate: GateKind,
-    },
+    UnsupportedRepresentation { gate: GateKind },
 }
 
 impl fmt::Display for DiagonalError {
@@ -265,10 +252,7 @@ impl fmt::Display for DiagonalError {
             }
 
             Self::QubitMismatch => {
-                write!(
-                    f,
-                    "diagonal gates do not act on the same logical operands"
-                )
+                write!(f, "diagonal gates do not act on the same logical operands")
             }
 
             Self::MissingParameter => {
@@ -416,11 +400,7 @@ impl DiagonalKind {
             Self::T => Some(QUARTER_PI),
             Self::Tdg => Some(-QUARTER_PI),
 
-            Self::RZ
-            | Self::Phase
-            | Self::U1
-            | Self::CZ
-            | Self::CRZ => None,
+            Self::RZ | Self::Phase | Self::U1 | Self::CZ | Self::CRZ => None,
         }
     }
 
@@ -589,15 +569,9 @@ pub fn phase_parameter(gate: &Gate) -> Option<PhaseParameter<'_>> {
             .and_then(DiagonalKind::fixed_angle)
             .map(PhaseParameter::Constant),
 
-        Some(
-            DiagonalKind::RZ
-            | DiagonalKind::Phase
-            | DiagonalKind::U1
-            | DiagonalKind::CRZ,
-        ) => gate
-            .parameters()
-            .first()
-            .map(PhaseParameter::Parameter),
+        Some(DiagonalKind::RZ | DiagonalKind::Phase | DiagonalKind::U1 | DiagonalKind::CRZ) => {
+            gate.parameters().first().map(PhaseParameter::Parameter)
+        }
 
         Some(DiagonalKind::CZ) | None => None,
     }
@@ -762,21 +736,15 @@ pub fn same_operands(left: &Gate, right: &Gate) -> bool {
 /// Constant + constant remains a constant.
 ///
 /// Symbolic combinations become a canonical `ParameterExpression`.
-pub fn add_parameters(
-    left: &Parameter,
-    right: &Parameter,
-) -> DiagonalResult<Parameter> {
-    if let (Some(left_value), Some(right_value)) =
-        (left.as_constant(), right.as_constant())
-    {
+pub fn add_parameters(left: &Parameter, right: &Parameter) -> DiagonalResult<Parameter> {
+    if let (Some(left_value), Some(right_value)) = (left.as_constant(), right.as_constant()) {
         let value = left_value + right_value;
 
         if !value.is_finite() {
             return Err(DiagonalError::NonFiniteAngle);
         }
 
-        return Parameter::constant(value)
-            .map_err(|_| DiagonalError::ParameterConstruction);
+        return Parameter::constant(value).map_err(|_| DiagonalError::ParameterConstruction);
     }
 
     Parameter::expression(ParameterExpression::Add(
@@ -795,14 +763,11 @@ pub fn negate_parameter(value: &Parameter) -> DiagonalResult<Parameter> {
             return Err(DiagonalError::NonFiniteAngle);
         }
 
-        return Parameter::constant(result)
-            .map_err(|_| DiagonalError::ParameterConstruction);
+        return Parameter::constant(result).map_err(|_| DiagonalError::ParameterConstruction);
     }
 
-    Parameter::expression(ParameterExpression::Negate(
-        Box::new(value.clone()),
-    ))
-    .map_err(|_| DiagonalError::ParameterConstruction)
+    Parameter::expression(ParameterExpression::Negate(Box::new(value.clone())))
+        .map_err(|_| DiagonalError::ParameterConstruction)
 }
 
 /// Constructs a canonical parameter representing `value - 2πk` only when
@@ -822,8 +787,7 @@ pub fn normalize_parameter(value: &Parameter) -> DiagonalResult<Parameter> {
 
     let normalized = normalize_angle(angle);
 
-    Parameter::constant(normalized)
-        .map_err(|_| DiagonalError::ParameterConstruction)
+    Parameter::constant(normalized).map_err(|_| DiagonalError::ParameterConstruction)
 }
 
 /// Normalizes a finite phase angle into the interval `[-π, π)`.
@@ -874,15 +838,11 @@ pub fn normalize_angle(angle: f64) -> f64 {
 /// rewrite/synthesis subsystem.
 pub fn fuse(left: &Gate, right: &Gate) -> DiagonalResult<Gate> {
     if !is_diagonal(left) {
-        return Err(DiagonalError::NotDiagonal {
-            gate: left.kind(),
-        });
+        return Err(DiagonalError::NotDiagonal { gate: left.kind() });
     }
 
     if !is_diagonal(right) {
-        return Err(DiagonalError::NotDiagonal {
-            gate: right.kind(),
-        });
+        return Err(DiagonalError::NotDiagonal { gate: right.kind() });
     }
 
     if left.qubits() != right.qubits() {
@@ -934,8 +894,7 @@ pub fn fuse(left: &Gate, right: &Gate) -> DiagonalResult<Gate> {
 /// Parameterized gates return `None`.
 #[must_use]
 pub fn fixed_phase(gate: &Gate) -> Option<f64> {
-    diagonal_kind(gate.kind())
-        .and_then(DiagonalKind::fixed_angle)
+    diagonal_kind(gate.kind()).and_then(DiagonalKind::fixed_angle)
 }
 
 /// Returns the fixed phase angle of a gate after normalization.
@@ -963,10 +922,7 @@ pub fn is_identity(gate: &Gate) -> bool {
     match gate.kind() {
         GateKind::I => true,
 
-        GateKind::RZ
-        | GateKind::Phase
-        | GateKind::U1
-        | GateKind::CRZ => {
+        GateKind::RZ | GateKind::Phase | GateKind::U1 | GateKind::CRZ => {
             let Some(parameter) = gate.parameters().first() else {
                 return false;
             };
@@ -978,12 +934,9 @@ pub fn is_identity(gate: &Gate) -> bool {
             is_zero_mod_period(angle)
         }
 
-        GateKind::Z
-        | GateKind::S
-        | GateKind::Sdg
-        | GateKind::T
-        | GateKind::Tdg
-        | GateKind::CZ => false,
+        GateKind::Z | GateKind::S | GateKind::Sdg | GateKind::T | GateKind::Tdg | GateKind::CZ => {
+            false
+        }
 
         _ => false,
     }
@@ -1001,9 +954,7 @@ pub fn is_zero_mod_period(angle: f64) -> bool {
 
     let reduced = angle.rem_euclid(TWO_PI);
 
-    reduced == 0.0
-        || (TWO_PI - reduced).abs() <=
-            f64::EPSILON * 8.0_f64.max(angle.abs())
+    reduced == 0.0 || (TWO_PI - reduced).abs() <= f64::EPSILON * 8.0_f64.max(angle.abs())
 }
 
 // =============================================================================
@@ -1037,14 +988,9 @@ pub const fn inverse_kind(kind: GateKind) -> Option<GateKind> {
 #[must_use]
 pub fn is_self_inverse(gate: &Gate) -> bool {
     match gate.kind() {
-        GateKind::I
-        | GateKind::Z
-        | GateKind::CZ => true,
+        GateKind::I | GateKind::Z | GateKind::CZ => true,
 
-        GateKind::RZ
-        | GateKind::Phase
-        | GateKind::U1
-        | GateKind::CRZ => {
+        GateKind::RZ | GateKind::Phase | GateKind::U1 | GateKind::CRZ => {
             let Some(parameter) = gate.parameters().first() else {
                 return false;
             };
@@ -1057,10 +1003,7 @@ pub fn is_self_inverse(gate: &Gate) -> bool {
             is_zero_mod_period(2.0 * angle)
         }
 
-        GateKind::S
-        | GateKind::Sdg
-        | GateKind::T
-        | GateKind::Tdg => false,
+        GateKind::S | GateKind::Sdg | GateKind::T | GateKind::Tdg => false,
 
         _ => false,
     }
@@ -1073,10 +1016,7 @@ pub fn is_self_inverse(gate: &Gate) -> bool {
 /// `GateKind`.
 pub fn inverse_parameter(gate: &Gate) -> DiagonalResult<Option<Parameter>> {
     match gate.kind() {
-        GateKind::RZ
-        | GateKind::Phase
-        | GateKind::U1
-        | GateKind::CRZ => {
+        GateKind::RZ | GateKind::Phase | GateKind::U1 | GateKind::CRZ => {
             let parameter = gate
                 .parameters()
                 .first()
@@ -1234,10 +1174,7 @@ pub const fn is_single_qubit_phase(kind: GateKind) -> bool {
 /// Z |1> = exp(i*π) |1>
 /// ```
 #[must_use]
-pub fn basis_phase_angle(
-    kind: GateKind,
-    bit: bool,
-) -> Option<f64> {
+pub fn basis_phase_angle(kind: GateKind, bit: bool) -> Option<f64> {
     let angle = match kind {
         GateKind::I => 0.0,
 
@@ -1292,11 +1229,7 @@ pub fn basis_phase_angle(
 ///
 /// The returned phase is non-zero only for `|11>`.
 #[must_use]
-pub fn controlled_z_phase_angle(
-    kind: GateKind,
-    control: bool,
-    target: bool,
-) -> Option<f64> {
+pub fn controlled_z_phase_angle(kind: GateKind, control: bool, target: bool) -> Option<f64> {
     match kind {
         GateKind::CZ => {
             if control && target {
@@ -1354,15 +1287,11 @@ pub const fn has_explicit_global_phase(kind: GateKind) -> bool {
 /// this function only validates diagonal-specific structural requirements.
 pub fn validate(gate: &Gate) -> DiagonalResult<()> {
     let Some(kind) = diagonal_kind(gate.kind()) else {
-        return Err(DiagonalError::NotDiagonal {
-            gate: gate.kind(),
-        });
+        return Err(DiagonalError::NotDiagonal { gate: gate.kind() });
     };
 
     if gate.qubits().len() != kind.arity() {
-        return Err(DiagonalError::UnsupportedRepresentation {
-            gate: gate.kind(),
-        });
+        return Err(DiagonalError::UnsupportedRepresentation { gate: gate.kind() });
     }
 
     if kind.is_parameterized() {
@@ -1374,9 +1303,7 @@ pub fn validate(gate: &Gate) -> DiagonalResult<()> {
             .validate()
             .map_err(|_| DiagonalError::ParameterConstruction)?;
     } else if !gate.parameters().is_empty() {
-        return Err(DiagonalError::UnsupportedRepresentation {
-            gate: gate.kind(),
-        });
+        return Err(DiagonalError::UnsupportedRepresentation { gate: gate.kind() });
     }
 
     Ok(())
@@ -1400,506 +1327,251 @@ mod tests {
     }
 
     fn gate(kind: GateKind, qubits: Vec<QubitId>) -> Gate {
-        Gate::new(
-            kind,
-            qubits,
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+        Gate::new(kind, qubits, Vec::new(), None, None).expect("test gate must be valid")
     }
 
-    fn parameterized(
-        kind: GateKind,
-        qubits: Vec<QubitId>,
-        value: f64,
-    ) -> Gate {
-        Gate::new(
-            kind,
-            qubits,
-            vec![constant(value)],
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+    fn parameterized(kind: GateKind, qubits: Vec<QubitId>, value: f64) -> Gate {
+        Gate::new(kind, qubits, vec![constant(value)], None, None).expect("test gate must be valid")
     }
 
     #[test]
     fn fixed_diagonal_gates_are_classified() {
-        assert!(is_diagonal(&gate(
-            GateKind::I,
-            vec![q(0)]
-        )));
+        assert!(is_diagonal(&gate(GateKind::I, vec![q(0)])));
 
-        assert!(is_diagonal(&gate(
-            GateKind::Z,
-            vec![q(0)]
-        )));
+        assert!(is_diagonal(&gate(GateKind::Z, vec![q(0)])));
 
-        assert!(is_diagonal(&gate(
-            GateKind::S,
-            vec![q(0)]
-        )));
+        assert!(is_diagonal(&gate(GateKind::S, vec![q(0)])));
 
-        assert!(is_diagonal(&gate(
-            GateKind::Sdg,
-            vec![q(0)]
-        )));
+        assert!(is_diagonal(&gate(GateKind::Sdg, vec![q(0)])));
 
-        assert!(is_diagonal(&gate(
-            GateKind::T,
-            vec![q(0)]
-        )));
+        assert!(is_diagonal(&gate(GateKind::T, vec![q(0)])));
 
-        assert!(is_diagonal(&gate(
-            GateKind::Tdg,
-            vec![q(0)]
-        )));
+        assert!(is_diagonal(&gate(GateKind::Tdg, vec![q(0)])));
 
-        assert!(is_diagonal(&gate(
-            GateKind::CZ,
-            vec![q(0), q(1)]
-        )));
+        assert!(is_diagonal(&gate(GateKind::CZ, vec![q(0), q(1)])));
     }
 
     #[test]
     fn non_diagonal_gates_are_rejected() {
-        assert!(!is_diagonal(&gate(
-            GateKind::X,
-            vec![q(0)]
-        )));
+        assert!(!is_diagonal(&gate(GateKind::X, vec![q(0)])));
 
-        assert!(!is_diagonal(&gate(
-            GateKind::H,
-            vec![q(0)]
-        )));
+        assert!(!is_diagonal(&gate(GateKind::H, vec![q(0)])));
 
-        assert!(!is_diagonal(&gate(
-            GateKind::CX,
-            vec![q(0), q(1)]
-        )));
+        assert!(!is_diagonal(&gate(GateKind::CX, vec![q(0), q(1)])));
     }
 
     #[test]
     fn parameterized_diagonal_gates_are_classified() {
-        for kind in [
-            GateKind::RZ,
-            GateKind::Phase,
-            GateKind::U1,
-            GateKind::CRZ,
-        ] {
+        for kind in [GateKind::RZ, GateKind::Phase, GateKind::U1, GateKind::CRZ] {
             let operands = if kind == GateKind::CRZ {
                 vec![q(0), q(1)]
             } else {
                 vec![q(0)]
             };
 
-            assert!(is_diagonal(&parameterized(
-                kind,
-                operands,
-                0.25,
-            )));
+            assert!(is_diagonal(&parameterized(kind, operands, 0.25,)));
         }
     }
 
     #[test]
     fn diagonal_gates_commute() {
-        let left = parameterized(
-            GateKind::RZ,
-            vec![q(0)],
-            0.5,
-        );
+        let left = parameterized(GateKind::RZ, vec![q(0)], 0.5);
 
-        let right = gate(
-            GateKind::Z,
-            vec![q(0)],
-        );
+        let right = gate(GateKind::Z, vec![q(0)]);
 
         assert!(commute(&left, &right));
     }
 
     #[test]
     fn incompatible_gates_do_not_fuse() {
-        let left = gate(
-            GateKind::Z,
-            vec![q(0)],
-        );
+        let left = gate(GateKind::Z, vec![q(0)]);
 
-        let right = parameterized(
-            GateKind::RZ,
-            vec![q(0)],
-            0.5,
-        );
+        let right = parameterized(GateKind::RZ, vec![q(0)], 0.5);
 
         assert!(!can_fuse(&left, &right));
     }
 
     #[test]
     fn same_rz_gates_fuse() {
-        let left = parameterized(
-            GateKind::RZ,
-            vec![q(0)],
-            0.25,
-        );
+        let left = parameterized(GateKind::RZ, vec![q(0)], 0.25);
 
-        let right = parameterized(
-            GateKind::RZ,
-            vec![q(0)],
-            0.5,
-        );
+        let right = parameterized(GateKind::RZ, vec![q(0)], 0.5);
 
         assert!(can_fuse(&left, &right));
 
-        let fused =
-            fuse(&left, &right).expect("RZ gates should fuse");
+        let fused = fuse(&left, &right).expect("RZ gates should fuse");
 
         assert_eq!(fused.kind(), GateKind::RZ);
-        assert_eq!(
-            fused.parameters()[0].as_constant(),
-            Some(0.75)
-        );
+        assert_eq!(fused.parameters()[0].as_constant(), Some(0.75));
     }
 
     #[test]
     fn symbolic_parameters_are_preserved() {
-        let a = Parameter::symbol("a")
-            .expect("valid symbol");
+        let a = Parameter::symbol("a").expect("valid symbol");
 
-        let b = Parameter::symbol("b")
-            .expect("valid symbol");
+        let b = Parameter::symbol("b").expect("valid symbol");
 
-        let fused_parameter =
-            add_parameters(&a, &b)
-                .expect("symbolic addition should work");
+        let fused_parameter = add_parameters(&a, &b).expect("symbolic addition should work");
 
         assert!(fused_parameter.is_symbolic());
     }
 
     #[test]
     fn angle_normalization_is_periodic() {
-        assert_eq!(
-            normalize_angle(0.0),
-            0.0
-        );
+        assert_eq!(normalize_angle(0.0), 0.0);
 
-        assert_eq!(
-            normalize_angle(TWO_PI),
-            0.0
-        );
+        assert_eq!(normalize_angle(TWO_PI), 0.0);
 
-        assert_eq!(
-            normalize_angle(-TWO_PI),
-            0.0
-        );
+        assert_eq!(normalize_angle(-TWO_PI), 0.0);
 
-        assert!(
-            normalize_angle(3.0 * PI) < PI
-        );
+        assert!(normalize_angle(3.0 * PI) < PI);
     }
 
     #[test]
     fn fixed_phase_values_are_correct() {
-        assert_eq!(
-            fixed_phase(&gate(
-                GateKind::Z,
-                vec![q(0)]
-            )),
-            Some(PI)
-        );
+        assert_eq!(fixed_phase(&gate(GateKind::Z, vec![q(0)])), Some(PI));
+
+        assert_eq!(fixed_phase(&gate(GateKind::S, vec![q(0)])), Some(HALF_PI));
 
         assert_eq!(
-            fixed_phase(&gate(
-                GateKind::S,
-                vec![q(0)]
-            )),
-            Some(HALF_PI)
-        );
-
-        assert_eq!(
-            fixed_phase(&gate(
-                GateKind::T,
-                vec![q(0)]
-            )),
+            fixed_phase(&gate(GateKind::T, vec![q(0)])),
             Some(QUARTER_PI)
         );
     }
 
     #[test]
     fn fixed_phase_basis_values_are_correct() {
-        assert_eq!(
-            basis_phase_angle(
-                GateKind::Z,
-                false
-            ),
-            Some(0.0)
-        );
+        assert_eq!(basis_phase_angle(GateKind::Z, false), Some(0.0));
 
-        assert_eq!(
-            basis_phase_angle(
-                GateKind::Z,
-                true
-            ),
-            Some(PI)
-        );
+        assert_eq!(basis_phase_angle(GateKind::Z, true), Some(PI));
 
-        assert_eq!(
-            basis_phase_angle(
-                GateKind::T,
-                true
-            ),
-            Some(QUARTER_PI)
-        );
+        assert_eq!(basis_phase_angle(GateKind::T, true), Some(QUARTER_PI));
     }
 
     #[test]
     fn controlled_z_only_phases_11() {
         assert_eq!(
-            controlled_z_phase_angle(
-                GateKind::CZ,
-                false,
-                false
-            ),
+            controlled_z_phase_angle(GateKind::CZ, false, false),
             Some(0.0)
         );
 
         assert_eq!(
-            controlled_z_phase_angle(
-                GateKind::CZ,
-                true,
-                false
-            ),
+            controlled_z_phase_angle(GateKind::CZ, true, false),
             Some(0.0)
         );
 
         assert_eq!(
-            controlled_z_phase_angle(
-                GateKind::CZ,
-                false,
-                true
-            ),
+            controlled_z_phase_angle(GateKind::CZ, false, true),
             Some(0.0)
         );
 
-        assert_eq!(
-            controlled_z_phase_angle(
-                GateKind::CZ,
-                true,
-                true
-            ),
-            Some(PI)
-        );
+        assert_eq!(controlled_z_phase_angle(GateKind::CZ, true, true), Some(PI));
     }
 
     #[test]
     fn identity_is_detected_for_zero_rotation() {
-        let identity =
-            parameterized(
-                GateKind::RZ,
-                vec![q(0)],
-                0.0,
-            );
+        let identity = parameterized(GateKind::RZ, vec![q(0)], 0.0);
 
         assert!(is_identity(&identity));
     }
 
     #[test]
     fn identity_is_detected_modulo_two_pi() {
-        let identity =
-            parameterized(
-                GateKind::RZ,
-                vec![q(0)],
-                TWO_PI,
-            );
+        let identity = parameterized(GateKind::RZ, vec![q(0)], TWO_PI);
 
         assert!(is_identity(&identity));
     }
 
     #[test]
     fn symbolic_identity_is_not_guessed() {
-        let parameter =
-            Parameter::symbol("theta")
-                .expect("valid symbol");
+        let parameter = Parameter::symbol("theta").expect("valid symbol");
 
-        let gate = Gate::new(
-            GateKind::RZ,
-            vec![q(0)],
-            vec![parameter],
-            None,
-            None,
-        )
-        .expect("valid symbolic RZ");
+        let gate = Gate::new(GateKind::RZ, vec![q(0)], vec![parameter], None, None)
+            .expect("valid symbolic RZ");
 
         assert!(!is_identity(&gate));
     }
 
     #[test]
     fn parameterized_inverse_negates_parameter() {
-        let original =
-            parameterized(
-                GateKind::RZ,
-                vec![q(0)],
-                0.75,
-            );
+        let original = parameterized(GateKind::RZ, vec![q(0)], 0.75);
 
-        let inverse =
-            inverse_parameter(&original)
-                .expect("inverse parameter should work")
-                .expect("RZ has an inverse parameter");
+        let inverse = inverse_parameter(&original)
+            .expect("inverse parameter should work")
+            .expect("RZ has an inverse parameter");
 
-        assert_eq!(
-            inverse.as_constant(),
-            Some(-0.75)
-        );
+        assert_eq!(inverse.as_constant(), Some(-0.75));
     }
 
     #[test]
     fn fixed_gate_inverse_kind_is_correct() {
-        assert_eq!(
-            inverse_kind(GateKind::S),
-            Some(GateKind::Sdg)
-        );
+        assert_eq!(inverse_kind(GateKind::S), Some(GateKind::Sdg));
 
-        assert_eq!(
-            inverse_kind(GateKind::T),
-            Some(GateKind::Tdg)
-        );
+        assert_eq!(inverse_kind(GateKind::T), Some(GateKind::Tdg));
 
-        assert_eq!(
-            inverse_kind(GateKind::CZ),
-            Some(GateKind::CZ)
-        );
+        assert_eq!(inverse_kind(GateKind::CZ), Some(GateKind::CZ));
     }
 
     #[test]
     fn diagonal_degree_is_correct() {
-        assert_eq!(
-            phase_degree(GateKind::RZ),
-            Some(1)
-        );
+        assert_eq!(phase_degree(GateKind::RZ), Some(1));
 
-        assert_eq!(
-            phase_degree(GateKind::CZ),
-            Some(2)
-        );
+        assert_eq!(phase_degree(GateKind::CZ), Some(2));
 
-        assert_eq!(
-            phase_degree(GateKind::CRZ),
-            Some(2)
-        );
+        assert_eq!(phase_degree(GateKind::CRZ), Some(2));
 
-        assert_eq!(
-            phase_degree(GateKind::CX),
-            None
-        );
+        assert_eq!(phase_degree(GateKind::CX), None);
     }
 
     #[test]
     fn diagonal_region_requires_all_diagonal() {
-        let first =
-            gate(GateKind::Z, vec![q(0)]);
+        let first = gate(GateKind::Z, vec![q(0)]);
 
-        let second =
-            parameterized(
-                GateKind::RZ,
-                vec![q(0)],
-                0.25,
-            );
+        let second = parameterized(GateKind::RZ, vec![q(0)], 0.25);
 
-        let third =
-            gate(GateKind::H, vec![q(0)]);
+        let third = gate(GateKind::H, vec![q(0)]);
 
-        assert!(is_diagonal_region([
-            &first,
-            &second,
-        ]));
+        assert!(is_diagonal_region([&first, &second,]));
 
-        assert!(!is_diagonal_region([
-            &first,
-            &second,
-            &third,
-        ]));
+        assert!(!is_diagonal_region([&first, &second, &third,]));
     }
 
     #[test]
     fn self_inverse_detection_is_exact_for_fixed_gates() {
-        assert!(is_self_inverse(
-            &gate(
-                GateKind::Z,
-                vec![q(0)]
-            )
-        ));
+        assert!(is_self_inverse(&gate(GateKind::Z, vec![q(0)])));
 
-        assert!(is_self_inverse(
-            &gate(
-                GateKind::CZ,
-                vec![q(0), q(1)]
-            )
-        ));
+        assert!(is_self_inverse(&gate(GateKind::CZ, vec![q(0), q(1)])));
 
-        assert!(!is_self_inverse(
-            &gate(
-                GateKind::T,
-                vec![q(0)]
-            )
-        ));
+        assert!(!is_self_inverse(&gate(GateKind::T, vec![q(0)])));
     }
 
     #[test]
     fn parameterized_self_inverse_detection_is_value_sensitive() {
-        let gate =
-            parameterized(
-                GateKind::RZ,
-                vec![q(0)],
-                PI,
-            );
+        let gate = parameterized(GateKind::RZ, vec![q(0)], PI);
 
         assert!(is_self_inverse(&gate));
     }
 
     #[test]
     fn signature_is_compact_and_deterministic() {
-        let gate =
-            parameterized(
-                GateKind::CRZ,
-                vec![q(0), q(1)],
-                0.5,
-            );
+        let gate = parameterized(GateKind::CRZ, vec![q(0), q(1)], 0.5);
 
-        let signature =
-            signature(&gate)
-                .expect("CRZ should have a signature");
+        let signature = signature(&gate).expect("CRZ should have a signature");
 
-        assert_eq!(
-            signature.kind,
-            DiagonalKind::CRZ
-        );
+        assert_eq!(signature.kind, DiagonalKind::CRZ);
 
-        assert_eq!(
-            signature.arity,
-            2
-        );
+        assert_eq!(signature.arity, 2);
 
-        assert_eq!(
-            signature.degree,
-            2
-        );
+        assert_eq!(signature.degree, 2);
 
         assert!(!signature.symbolic);
     }
 
     #[test]
     fn resource_metadata_is_correct() {
-        let gate =
-            parameterized(
-                GateKind::CRZ,
-                vec![q(0), q(1)],
-                0.5,
-            );
+        let gate = parameterized(GateKind::CRZ, vec![q(0), q(1)], 0.5);
 
-        let resources =
-            resources(&gate)
-                .expect("CRZ should have resources");
+        let resources = resources(&gate).expect("CRZ should have resources");
 
         assert_eq!(resources.arity, 2);
         assert_eq!(resources.phase_degree, 2);
@@ -1910,29 +1582,18 @@ mod tests {
 
     #[test]
     fn validation_accepts_valid_diagonal_gate() {
-        let gate =
-            parameterized(
-                GateKind::RZ,
-                vec![q(0)],
-                0.5,
-            );
+        let gate = parameterized(GateKind::RZ, vec![q(0)], 0.5);
 
         assert!(validate(&gate).is_ok());
     }
 
     #[test]
     fn validation_rejects_non_diagonal_gate() {
-        let gate =
-            gate(
-                GateKind::H,
-                vec![q(0)]
-            );
+        let gate = gate(GateKind::H, vec![q(0)]);
 
         assert!(matches!(
             validate(&gate),
-            Err(DiagonalError::NotDiagonal {
-                gate: GateKind::H
-            })
+            Err(DiagonalError::NotDiagonal { gate: GateKind::H })
         ));
     }
 }

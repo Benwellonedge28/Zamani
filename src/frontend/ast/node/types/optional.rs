@@ -642,10 +642,7 @@ impl OptionalType {
     /// The policy may impose resource/security limits for a particular
     /// compilation invocation without becoming part of Zamani's language
     /// semantics.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -815,23 +812,18 @@ mod tests {
 
     #[test]
     fn from_trait_uses_checked_conversion() {
-        let optional =
-            OptionalType::try_from(TypeExpr::optional(named("Value")))
-                .expect("conversion must succeed");
+        let optional = OptionalType::try_from(TypeExpr::optional(named("Value")))
+            .expect("conversion must succeed");
 
         assert_eq!(optional.inner(), &named("Value"));
     }
 
     #[test]
     fn into_type_expr_round_trips() {
-        let original = TypeExpr::optional(TypeExpr::tuple(vec![
-            named("A"),
-            named("B"),
-        ]));
+        let original = TypeExpr::optional(TypeExpr::tuple(vec![named("A"), named("B")]));
 
-        let optional =
-            OptionalType::try_from_type_expr(original.clone())
-                .expect("optional conversion must succeed");
+        let optional = OptionalType::try_from_type_expr(original.clone())
+            .expect("optional conversion must succeed");
 
         assert_eq!(optional.into_type_expr(), original);
     }
@@ -924,10 +916,7 @@ mod tests {
 
     #[test]
     fn display_matches_canonical_source_format() {
-        let optional = OptionalType::new(TypeExpr::tuple(vec![
-            named("A"),
-            named("B"),
-        ]));
+        let optional = OptionalType::new(TypeExpr::tuple(vec![named("A"), named("B")]));
 
         assert_eq!(format!("{optional}"), "?(A, B)");
     }
@@ -970,9 +959,8 @@ mod tests {
 
     #[test]
     fn deserialization_rejects_non_optional_type_expr() {
-        let encoded =
-            serde_json::to_string(&TypeExpr::name("NotOptional"))
-                .expect("type expression serialization must succeed");
+        let encoded = serde_json::to_string(&TypeExpr::name("NotOptional"))
+            .expect("type expression serialization must succeed");
 
         let result = serde_json::from_str::<OptionalType>(&encoded);
 
@@ -983,11 +971,9 @@ mod tests {
     fn serialization_is_deterministic() {
         let optional = OptionalType::new(TypeExpr::optional(named("Value")));
 
-        let first =
-            serde_json::to_string(&optional).expect("first serialization must succeed");
+        let first = serde_json::to_string(&optional).expect("first serialization must succeed");
 
-        let second =
-            serde_json::to_string(&optional).expect("second serialization must succeed");
+        let second = serde_json::to_string(&optional).expect("second serialization must succeed");
 
         assert_eq!(first, second);
     }
@@ -1048,17 +1034,15 @@ mod tests {
             max_attribute_value_bytes: None,
         };
 
-        let result =
-            OptionalType::try_from_type_expr_with_policy(value, &policy);
+        let result = OptionalType::try_from_type_expr_with_policy(value, &policy);
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn optional_type_does_not_change_inner_type_identity() {
-        let inner = TypeExpr::GenericParameter(
-            super::super::type_expr::TypeParameterName::from("T"),
-        );
+        let inner =
+            TypeExpr::GenericParameter(super::super::type_expr::TypeParameterName::from("T"));
 
         let optional = OptionalType::new(inner.clone());
 

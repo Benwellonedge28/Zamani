@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -72,11 +71,7 @@
 use core::fmt;
 use core::ops::Range;
 
-use super::array::{
-    ClassicalArray,
-    ClassicalArrayError,
-    ClassicalArrayShape,
-};
+use super::array::{ClassicalArray, ClassicalArrayError, ClassicalArrayShape};
 
 /// Errors produced by safe classical slice views.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,22 +114,13 @@ impl fmt::Display for ClassicalSliceError {
                 f,
                 "slice backing length mismatch: expected {expected}, received {actual}"
             ),
-            Self::ZeroStep => {
-                f.write_str("slice step must be greater than zero")
+            Self::ZeroStep => f.write_str("slice step must be greater than zero"),
+            Self::OffsetOverflow => f.write_str("slice physical offset overflowed"),
+            Self::StrideOverflow => f.write_str("slice physical stride overflowed"),
+            Self::MetadataAllocationFailed { entries } => {
+                write!(f, "unable to reserve metadata for {entries} slice entries")
             }
-            Self::OffsetOverflow => {
-                f.write_str("slice physical offset overflowed")
-            }
-            Self::StrideOverflow => {
-                f.write_str("slice physical stride overflowed")
-            }
-            Self::MetadataAllocationFailed { entries } => write!(
-                f,
-                "unable to reserve metadata for {entries} slice entries"
-            ),
-            Self::NotContiguous => {
-                f.write_str("operation requires contiguous slice storage")
-            }
+            Self::NotContiguous => f.write_str("operation requires contiguous slice storage"),
         }
     }
 }
@@ -186,10 +172,7 @@ impl<'a, T> ClassicalSlice<'a, T> {
     ///
     /// The shape's logical element count must be representable and must equal
     /// `data.len()`. No element storage is allocated.
-    pub fn new(
-        data: &'a [T],
-        shape: ClassicalArrayShape,
-    ) -> Result<Self, ClassicalSliceError> {
+    pub fn new(data: &'a [T], shape: ClassicalArrayShape) -> Result<Self, ClassicalSliceError> {
         let expected = shape.logical_size()?;
 
         if expected != data.len() {
@@ -213,14 +196,10 @@ impl<'a, T> ClassicalSlice<'a, T> {
     ///
     /// Sparse and unmaterialized arrays cannot be borrowed as a contiguous
     /// slice without changing their storage semantics.
-    pub fn from_array(
-        array: &'a ClassicalArray<T>,
-    ) -> Result<Self, ClassicalSliceError> {
-        let data = array
-            .as_dense_slice()
-            .ok_or(ClassicalSliceError::Array(
-                ClassicalArrayError::StorageNotMaterialized,
-            ))?;
+    pub fn from_array(array: &'a ClassicalArray<T>) -> Result<Self, ClassicalSliceError> {
+        let data = array.as_dense_slice().ok_or(ClassicalSliceError::Array(
+            ClassicalArrayError::StorageNotMaterialized,
+        ))?;
 
         let shape = clone_shape(array.shape())?;
         Self::new(data, shape)
@@ -258,18 +237,11 @@ impl<'a, T> ClassicalSlice<'a, T> {
     }
 
     /// Returns a checked element reference by multidimensional coordinates.
-    pub fn get(
-        &self,
-        coordinates: &[usize],
-    ) -> Result<Option<&'a T>, ClassicalSliceError> {
+    pub fn get(&self, coordinates: &[usize]) -> Result<Option<&'a T>, ClassicalSliceError> {
         // The shared shape performs rank and coordinate-bound validation.
         self.shape.flatten(coordinates)?;
 
-        let physical = physical_offset(
-            self.offset,
-            coordinates,
-            &self.strides,
-        )?;
+        let physical = physical_offset(self.offset, coordinates, &self.strides)?;
 
         self.data
             .get(physical)
@@ -278,10 +250,7 @@ impl<'a, T> ClassicalSlice<'a, T> {
     }
 
     /// Returns a checked element reference by row-major logical index.
-    pub fn get_flat(
-        &self,
-        index: usize,
-    ) -> Result<Option<&'a T>, ClassicalSliceError> {
+    pub fn get_flat(&self, index: usize) -> Result<Option<&'a T>, ClassicalSliceError> {
         let coordinates = coordinates_for_flat(&self.shape, index)?;
         self.get(&coordinates)
     }
@@ -289,9 +258,7 @@ impl<'a, T> ClassicalSlice<'a, T> {
     /// Returns a contiguous borrowed slice when this view is contiguous.
     ///
     /// A strided view returns `NotContiguous`; it is never silently copied.
-    pub fn as_contiguous_slice(
-        &self,
-    ) -> Result<&'a [T], ClassicalSliceError> {
+    pub fn as_contiguous_slice(&self) -> Result<&'a [T], ClassicalSliceError> {
         if !is_contiguous(&self.shape, &self.strides)? {
             return Err(ClassicalSliceError::NotContiguous);
         }
@@ -349,9 +316,7 @@ impl<'a, T> ClassicalSlice<'a, T> {
 
         result
             .try_reserve_exact(length)
-            .map_err(|_| ClassicalSliceError::MetadataAllocationFailed {
-                entries: length,
-            })?;
+            .map_err(|_| ClassicalSliceError::MetadataAllocationFailed { entries: length })?;
 
         for index in 0..length {
             let value = self
@@ -368,10 +333,7 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     /// Creates a contiguous mutable view.
     ///
     /// The shape's logical element count must equal `data.len()`.
-    pub fn new(
-        data: &'a mut [T],
-        shape: ClassicalArrayShape,
-    ) -> Result<Self, ClassicalSliceError> {
+    pub fn new(data: &'a mut [T], shape: ClassicalArrayShape) -> Result<Self, ClassicalSliceError> {
         let expected = shape.logical_size()?;
 
         if expected != data.len() {
@@ -415,17 +377,10 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Returns a checked immutable reference by coordinates.
-    pub fn get(
-        &self,
-        coordinates: &[usize],
-    ) -> Result<Option<&T>, ClassicalSliceError> {
+    pub fn get(&self, coordinates: &[usize]) -> Result<Option<&T>, ClassicalSliceError> {
         self.shape.flatten(coordinates)?;
 
-        let physical = physical_offset(
-            self.offset,
-            coordinates,
-            &self.strides,
-        )?;
+        let physical = physical_offset(self.offset, coordinates, &self.strides)?;
 
         self.data
             .get(physical)
@@ -440,11 +395,7 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     ) -> Result<Option<&mut T>, ClassicalSliceError> {
         self.shape.flatten(coordinates)?;
 
-        let physical = physical_offset(
-            self.offset,
-            coordinates,
-            &self.strides,
-        )?;
+        let physical = physical_offset(self.offset, coordinates, &self.strides)?;
 
         self.data
             .get_mut(physical)
@@ -453,11 +404,7 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Replaces an element at the given coordinates.
-    pub fn set(
-        &mut self,
-        coordinates: &[usize],
-        value: T,
-    ) -> Result<T, ClassicalSliceError> {
+    pub fn set(&mut self, coordinates: &[usize], value: T) -> Result<T, ClassicalSliceError> {
         let slot = self
             .get_mut(coordinates)?
             .ok_or(ClassicalSliceError::OffsetOverflow)?;
@@ -466,29 +413,19 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Returns a checked immutable reference by row-major logical index.
-    pub fn get_flat(
-        &self,
-        index: usize,
-    ) -> Result<Option<&T>, ClassicalSliceError> {
+    pub fn get_flat(&self, index: usize) -> Result<Option<&T>, ClassicalSliceError> {
         let coordinates = coordinates_for_flat(&self.shape, index)?;
         self.get(&coordinates)
     }
 
     /// Returns a checked mutable reference by row-major logical index.
-    pub fn get_flat_mut(
-        &mut self,
-        index: usize,
-    ) -> Result<Option<&mut T>, ClassicalSliceError> {
+    pub fn get_flat_mut(&mut self, index: usize) -> Result<Option<&mut T>, ClassicalSliceError> {
         let coordinates = coordinates_for_flat(&self.shape, index)?;
         self.get_mut(&coordinates)
     }
 
     /// Replaces an element by row-major logical index.
-    pub fn set_flat(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> Result<T, ClassicalSliceError> {
+    pub fn set_flat(&mut self, index: usize, value: T) -> Result<T, ClassicalSliceError> {
         let coordinates = coordinates_for_flat(&self.shape, index)?;
         self.set(&coordinates, value)
     }
@@ -522,9 +459,7 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Returns a contiguous borrowed slice when this view is contiguous.
-    pub fn as_contiguous_slice(
-        &self,
-    ) -> Result<&[T], ClassicalSliceError> {
+    pub fn as_contiguous_slice(&self) -> Result<&[T], ClassicalSliceError> {
         if !is_contiguous(&self.shape, &self.strides)? {
             return Err(ClassicalSliceError::NotContiguous);
         }
@@ -541,9 +476,7 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Returns a mutable contiguous slice when this view is contiguous.
-    pub fn as_contiguous_slice_mut(
-        &mut self,
-    ) -> Result<&mut [T], ClassicalSliceError> {
+    pub fn as_contiguous_slice_mut(&mut self) -> Result<&mut [T], ClassicalSliceError> {
         if !is_contiguous(&self.shape, &self.strides)? {
             return Err(ClassicalSliceError::NotContiguous);
         }
@@ -564,33 +497,27 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
 // Shared checked metadata helpers
 // =============================================================================
 
-fn clone_shape(
-    shape: &ClassicalArrayShape,
-) -> Result<ClassicalArrayShape, ClassicalSliceError> {
+fn clone_shape(shape: &ClassicalArrayShape) -> Result<ClassicalArrayShape, ClassicalSliceError> {
     let dimensions = shape.dimensions();
     let mut copied = Vec::new();
 
-    copied
-        .try_reserve_exact(dimensions.len())
-        .map_err(|_| ClassicalSliceError::MetadataAllocationFailed {
+    copied.try_reserve_exact(dimensions.len()).map_err(|_| {
+        ClassicalSliceError::MetadataAllocationFailed {
             entries: dimensions.len(),
-        })?;
+        }
+    })?;
 
     copied.extend_from_slice(dimensions);
     Ok(ClassicalArrayShape::new(copied)?)
 }
 
-fn contiguous_strides(
-    shape: &ClassicalArrayShape,
-) -> Result<Vec<usize>, ClassicalSliceError> {
+fn contiguous_strides(shape: &ClassicalArrayShape) -> Result<Vec<usize>, ClassicalSliceError> {
     let rank = shape.rank();
     let mut strides = Vec::new();
 
     strides
         .try_reserve_exact(rank)
-        .map_err(|_| ClassicalSliceError::MetadataAllocationFailed {
-            entries: rank,
-        })?;
+        .map_err(|_| ClassicalSliceError::MetadataAllocationFailed { entries: rank })?;
     strides.resize(rank, 0);
 
     // Empty views have no valid element coordinates. Zero strides avoid
@@ -712,7 +639,8 @@ fn sliced_metadata(
         .checked_mul(step)
         .ok_or(ClassicalSliceError::StrideOverflow)?;
 
-    let delta = range.start
+    let delta = range
+        .start
         .checked_mul(parent_strides[dimension])
         .ok_or(ClassicalSliceError::OffsetOverflow)?;
 
@@ -764,15 +692,13 @@ mod tests {
     use super::*;
 
     fn shape(dimensions: &[usize]) -> ClassicalArrayShape {
-        ClassicalArrayShape::new(dimensions.to_vec())
-            .expect("valid test shape")
+        ClassicalArrayShape::new(dimensions.to_vec()).expect("valid test shape")
     }
 
     #[test]
     fn creates_a_contiguous_view_without_copying() {
         let data = [10, 20, 30, 40];
-        let view = ClassicalSlice::new(&data, shape(&[4]))
-            .expect("valid view");
+        let view = ClassicalSlice::new(&data, shape(&[4])).expect("valid view");
 
         assert_eq!(view.logical_size(), Ok(4));
         assert_eq!(view.get(&[0]), Ok(Some(&10)));
@@ -796,8 +722,7 @@ mod tests {
     #[test]
     fn indexes_multidimensional_views_in_row_major_order() {
         let data = [0, 1, 2, 3, 4, 5];
-        let view = ClassicalSlice::new(&data, shape(&[2, 3]))
-            .expect("valid view");
+        let view = ClassicalSlice::new(&data, shape(&[2, 3])).expect("valid view");
 
         assert_eq!(view.get(&[0, 2]), Ok(Some(&2)));
         assert_eq!(view.get(&[1, 0]), Ok(Some(&3)));
@@ -807,8 +732,7 @@ mod tests {
     #[test]
     fn rejects_invalid_coordinates() {
         let data = [0, 1, 2, 3];
-        let view = ClassicalSlice::new(&data, shape(&[2, 2]))
-            .expect("valid view");
+        let view = ClassicalSlice::new(&data, shape(&[2, 2])).expect("valid view");
 
         assert!(matches!(
             view.get(&[2, 0]),
@@ -821,8 +745,7 @@ mod tests {
     #[test]
     fn creates_a_contiguous_subview() {
         let data = [10, 20, 30, 40, 50];
-        let view = ClassicalSlice::new(&data, shape(&[5]))
-            .expect("valid view");
+        let view = ClassicalSlice::new(&data, shape(&[5])).expect("valid view");
         let subview = view.slice(0, 1..4, 1).expect("valid subview");
 
         assert_eq!(subview.shape().dimensions(), &[3]);
@@ -834,8 +757,7 @@ mod tests {
     #[test]
     fn creates_a_strided_subview() {
         let data = [0, 1, 2, 3, 4, 5, 6, 7];
-        let view = ClassicalSlice::new(&data, shape(&[8]))
-            .expect("valid view");
+        let view = ClassicalSlice::new(&data, shape(&[8])).expect("valid view");
         let subview = view.slice(0, 1..8, 2).expect("valid strided view");
 
         assert_eq!(subview.shape().dimensions(), &[4]);
@@ -851,8 +773,7 @@ mod tests {
     #[test]
     fn slices_one_dimension_of_a_matrix() {
         let data = [0, 1, 2, 3, 4, 5];
-        let view = ClassicalSlice::new(&data, shape(&[2, 3]))
-            .expect("valid matrix view");
+        let view = ClassicalSlice::new(&data, shape(&[2, 3])).expect("valid matrix view");
         let columns = view.slice(1, 1..3, 1).expect("valid column view");
 
         assert_eq!(columns.shape().dimensions(), &[2, 2]);
@@ -865,8 +786,7 @@ mod tests {
     #[test]
     fn rejects_zero_step() {
         let data = [1, 2, 3];
-        let view = ClassicalSlice::new(&data, shape(&[3]))
-            .expect("valid view");
+        let view = ClassicalSlice::new(&data, shape(&[3])).expect("valid view");
 
         assert_eq!(
             view.slice(0, 0..3, 0).err(),
@@ -877,8 +797,7 @@ mod tests {
     #[test]
     fn permits_empty_slices() {
         let data = [1, 2, 3];
-        let view = ClassicalSlice::new(&data, shape(&[3]))
-            .expect("valid view");
+        let view = ClassicalSlice::new(&data, shape(&[3])).expect("valid view");
         let empty = view.slice(0, 1..1, 1).expect("empty view");
 
         assert!(empty.is_empty());
@@ -890,8 +809,8 @@ mod tests {
     fn mutable_view_can_update_backing_storage() {
         let mut data = [1, 2, 3, 4];
         {
-            let mut view = ClassicalSliceMut::new(&mut data, shape(&[4]))
-                .expect("valid mutable view");
+            let mut view =
+                ClassicalSliceMut::new(&mut data, shape(&[4])).expect("valid mutable view");
 
             assert_eq!(view.set(&[1], 20), Ok(2));
             assert_eq!(view.set_flat(3, 40), Ok(4));
@@ -904,12 +823,10 @@ mod tests {
     fn mutable_subview_updates_only_selected_elements() {
         let mut data = [0, 1, 2, 3, 4, 5];
         {
-            let mut view = ClassicalSliceMut::new(&mut data, shape(&[6]))
-                .expect("valid mutable view");
+            let mut view =
+                ClassicalSliceMut::new(&mut data, shape(&[6])).expect("valid mutable view");
             {
-                let mut subview = view
-                    .slice(0, 1..6, 2)
-                    .expect("valid mutable strided view");
+                let mut subview = view.slice(0, 1..6, 2).expect("valid mutable strided view");
 
                 assert_eq!(subview.set_flat(0, 10), Ok(1));
                 assert_eq!(subview.set_flat(2, 50), Ok(5));
@@ -922,8 +839,7 @@ mod tests {
     #[test]
     fn converts_logical_view_order_to_a_vector() {
         let data = [0, 1, 2, 3, 4, 5];
-        let view = ClassicalSlice::new(&data, shape(&[2, 3]))
-            .expect("valid view");
+        let view = ClassicalSlice::new(&data, shape(&[2, 3])).expect("valid view");
         let columns = view.slice(1, 0..3, 2).expect("valid strided view");
 
         assert_eq!(columns.to_vec(), Ok(vec![0, 2, 3, 5]));

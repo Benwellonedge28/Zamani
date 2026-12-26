@@ -155,10 +155,9 @@ impl ChatArchitectAgent {
         let combined_code = generated_code_snippets
             .values()
             .fold("".to_string(), |acc, x| acc + x + "\n"); // Combine for compilation
-        let compilation_result = self.code_generator.autonomously_optimize_code(
-            combined_code.clone(),
-            "initial_compilation".to_string(),
-        )?;
+        let compilation_result = self
+            .code_generator
+            .autonomously_optimize_code(combined_code.clone(), "initial_compilation".to_string())?;
         verification_results.insert(
             "compilation_status".to_string(),
             MetaValue::String(compilation_result),
@@ -181,10 +180,9 @@ impl ChatArchitectAgent {
 
         // d. Autonomous Test Execution (against generated unit tests)
         // (Conceptual: run the generated `test_suite_snippet` against the `core_logic_snippet`)
-        let test_results = self.code_generator.autonomously_optimize_code(
-            test_suite_snippet.clone(),
-            "run_tests".to_string(),
-        )?; // Dummy: use optimize_code to simulate running tests
+        let test_results = self
+            .code_generator
+            .autonomously_optimize_code(test_suite_snippet.clone(), "run_tests".to_string())?; // Dummy: use optimize_code to simulate running tests
         verification_results.insert("test_results".to_string(), MetaValue::String(test_results));
 
         // 4. Interaction & Refinement (Output)

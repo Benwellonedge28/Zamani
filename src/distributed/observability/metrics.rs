@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -165,21 +164,13 @@ pub enum MetricsError {
 impl fmt::Display for MetricsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidMetricName => {
-                f.write_str("invalid metric name")
-            }
-            Self::InvalidUnit => {
-                f.write_str("invalid metric unit")
-            }
-            Self::InvalidLabelName => {
-                f.write_str("invalid metric label name")
-            }
+            Self::InvalidMetricName => f.write_str("invalid metric name"),
+            Self::InvalidUnit => f.write_str("invalid metric unit"),
+            Self::InvalidLabelName => f.write_str("invalid metric label name"),
             Self::SensitiveLabelName => {
                 f.write_str("sensitive metric label names are not permitted")
             }
-            Self::EmptyLabelValue => {
-                f.write_str("metric label value must not be empty")
-            }
+            Self::EmptyLabelValue => f.write_str("metric label value must not be empty"),
             Self::ConflictingDescriptor { name } => {
                 write!(f, "conflicting metric descriptor: {name}")
             }
@@ -189,21 +180,15 @@ impl fmt::Display for MetricsError {
             Self::InvalidHistogramObservation => {
                 f.write_str("histogram observation must be finite and non-negative")
             }
-            Self::NonFiniteGauge => {
-                f.write_str("gauge value must be finite")
-            }
+            Self::NonFiniteGauge => f.write_str("gauge value must be finite"),
             Self::CounterOverflow { name } => {
                 write!(f, "metric counter overflow: {name}")
             }
             Self::SeriesBudgetExceeded { maximum } => {
                 write!(f, "metric series budget exceeded: {maximum}")
             }
-            Self::RegistryPoisoned => {
-                f.write_str("metrics registry synchronization was poisoned")
-            }
-            Self::InternalInvariantViolation => {
-                f.write_str("metrics registry invariant violated")
-            }
+            Self::RegistryPoisoned => f.write_str("metrics registry synchronization was poisoned"),
+            Self::InternalInvariantViolation => f.write_str("metrics registry invariant violated"),
         }
     }
 }
@@ -270,9 +255,7 @@ impl MetricName {
         };
 
         if !(first.is_ascii_alphabetic() || first == '_')
-            || !chars.all(|ch| {
-                ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.' | '-')
-            })
+            || !chars.all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.' | '-'))
         {
             return Err(MetricsError::InvalidMetricName);
         }
@@ -361,10 +344,7 @@ impl LabelName {
             "payload",
         ];
 
-        if SENSITIVE_PARTS
-            .iter()
-            .any(|part| normalized.contains(part))
-        {
+        if SENSITIVE_PARTS.iter().any(|part| normalized.contains(part)) {
             return Err(MetricsError::SensitiveLabelName);
         }
 
@@ -737,11 +717,12 @@ impl MetricsRegistry {
 
         match value {
             MetricValue::Counter(current) => {
-                let next = current.checked_add(amount).ok_or_else(|| {
-                    MetricsError::CounterOverflow {
-                        name: name.to_string(),
-                    }
-                })?;
+                let next =
+                    current
+                        .checked_add(amount)
+                        .ok_or_else(|| MetricsError::CounterOverflow {
+                            name: name.to_string(),
+                        })?;
 
                 *current = next;
                 Ok(next)
@@ -818,9 +799,9 @@ impl MetricsRegistry {
                 minimum,
                 maximum,
             } => {
-                let next_count = count.checked_add(1).ok_or(
-                    MetricsError::InternalInvariantViolation,
-                )?;
+                let next_count = count
+                    .checked_add(1)
+                    .ok_or(MetricsError::InternalInvariantViolation)?;
 
                 let next_sum = *sum + observation;
 
@@ -834,21 +815,17 @@ impl MetricsRegistry {
                     .get_mut(bucket_index)
                     .ok_or(MetricsError::InternalInvariantViolation)?;
 
-                let next_bucket = bucket.checked_add(1).ok_or(
-                    MetricsError::InternalInvariantViolation,
-                )?;
+                let next_bucket = bucket
+                    .checked_add(1)
+                    .ok_or(MetricsError::InternalInvariantViolation)?;
 
                 *bucket = next_bucket;
                 *count = next_count;
                 *sum = next_sum;
 
-                *minimum = Some(
-                    minimum.map_or(observation, |current| current.min(observation)),
-                );
+                *minimum = Some(minimum.map_or(observation, |current| current.min(observation)));
 
-                *maximum = Some(
-                    maximum.map_or(observation, |current| current.max(observation)),
-                );
+                *maximum = Some(maximum.map_or(observation, |current| current.max(observation)));
 
                 Ok(())
             }
@@ -872,12 +849,8 @@ impl MetricsRegistry {
                 .clone();
 
             let snapshot_value = match value {
-                MetricValue::Counter(value) => {
-                    MetricSnapshotValue::Counter { value: *value }
-                }
-                MetricValue::Gauge(value) => {
-                    MetricSnapshotValue::Gauge { value: *value }
-                }
+                MetricValue::Counter(value) => MetricSnapshotValue::Counter { value: *value },
+                MetricValue::Gauge(value) => MetricSnapshotValue::Gauge { value: *value },
                 MetricValue::Histogram {
                     boundaries,
                     bucket_counts,
@@ -915,9 +888,7 @@ fn validate_boundaries(boundaries: &[f64]) -> MetricsResult<()> {
     let mut previous = None;
 
     for boundary in boundaries {
-        if !boundary.is_finite()
-            || previous.is_some_and(|value| *boundary <= value)
-        {
+        if !boundary.is_finite() || previous.is_some_and(|value| *boundary <= value) {
             return Err(MetricsError::InvalidHistogramBoundaries);
         }
 
@@ -972,10 +943,7 @@ mod tests {
     #[test]
     fn counter_registration_and_updates_work() {
         let registry = MetricsRegistry::default();
-        let metric = descriptor(
-            "distributed.execution.completed",
-            MetricKind::Counter,
-        );
+        let metric = descriptor("distributed.execution.completed", MetricKind::Counter);
         let name = metric.name().clone();
         let labels = empty_labels();
 
@@ -1034,19 +1002,12 @@ mod tests {
     #[test]
     fn histogram_records_observations() {
         let registry = MetricsRegistry::default();
-        let metric = descriptor(
-            "distributed.execution.duration",
-            MetricKind::Histogram,
-        );
+        let metric = descriptor("distributed.execution.duration", MetricKind::Histogram);
         let name = metric.name().clone();
         let labels = empty_labels();
 
         registry
-            .register_histogram(
-                metric,
-                labels.clone(),
-                vec![1.0, 5.0, 10.0],
-            )
+            .register_histogram(metric, labels.clone(), vec![1.0, 5.0, 10.0])
             .unwrap();
 
         registry.observe(&name, &labels, 0.5).unwrap();
@@ -1085,10 +1046,7 @@ mod tests {
             vec![1.0, 1.0, 2.0],
         );
 
-        assert_eq!(
-            result,
-            Err(MetricsError::InvalidHistogramBoundaries)
-        );
+        assert_eq!(result, Err(MetricsError::InvalidHistogramBoundaries));
     }
 
     #[test]
@@ -1116,9 +1074,7 @@ mod tests {
     #[test]
     fn series_budget_is_enforced_without_dropping_existing_series() {
         let maximum = NonZeroUsize::new(1).unwrap();
-        let registry = MetricsRegistry::new(
-            MetricsConfig::with_max_series(maximum),
-        );
+        let registry = MetricsRegistry::new(MetricsConfig::with_max_series(maximum));
 
         let first = descriptor("distributed.first", MetricKind::Counter);
         registry.register(first, empty_labels()).unwrap();
@@ -1138,9 +1094,7 @@ mod tests {
         let registry = MetricsRegistry::default();
         let metric = descriptor("distributed.requests", MetricKind::Counter);
 
-        registry
-            .register(metric.clone(), empty_labels())
-            .unwrap();
+        registry.register(metric.clone(), empty_labels()).unwrap();
 
         registry.register(metric, empty_labels()).unwrap();
 

@@ -84,10 +84,7 @@ use std::error::Error;
 use std::fmt;
 
 use super::planning::{
-    OptimizationPlanningContext,
-    OptimizationPlanningPolicy,
-    PlanningResult,
-    ResourceId,
+    OptimizationPlanningContext, OptimizationPlanningPolicy, PlanningResult, ResourceId,
 };
 
 // ============================================================================
@@ -223,8 +220,7 @@ impl PolicyValue {
             Self::Text(value) => {
                 if value.chars().any(char::is_control) {
                     return Err(PolicyError::InvalidPolicyValue {
-                        reason: "policy text contains control characters"
-                            .to_owned(),
+                        reason: "policy text contains control characters".to_owned(),
                     });
                 }
 
@@ -360,10 +356,7 @@ pub struct OptimizationPolicy {
 
 impl OptimizationPolicy {
     /// Creates an optimization policy.
-    pub fn new(
-        id: PolicyId,
-        precedence: i64,
-    ) -> Self {
+    pub fn new(id: PolicyId, precedence: i64) -> Self {
         Self {
             id,
             version: PolicyVersion::default(),
@@ -379,8 +372,7 @@ impl OptimizationPolicy {
 
         if self.description.chars().any(char::is_control) {
             return Err(PolicyError::InvalidPolicyValue {
-                reason: "policy description contains control characters"
-                    .to_owned(),
+                reason: "policy description contains control characters".to_owned(),
             });
         }
 
@@ -410,18 +402,13 @@ impl OptimizationPolicySet {
     /// Registers a policy.
     ///
     /// Duplicate identities are rejected rather than silently replaced.
-    pub fn insert(
-        &mut self,
-        policy: OptimizationPolicy,
-    ) -> PolicyResult<()> {
+    pub fn insert(&mut self, policy: OptimizationPolicy) -> PolicyResult<()> {
         policy.validate()?;
 
         let id = policy.id.clone();
 
         if self.policies.contains_key(&id) {
-            return Err(PolicyError::DuplicatePolicy {
-                id: id.to_string(),
-            });
+            return Err(PolicyError::DuplicatePolicy { id: id.to_string() });
         }
 
         self.policies.insert(id, policy);
@@ -430,10 +417,7 @@ impl OptimizationPolicySet {
     }
 
     /// Removes a policy by identity.
-    pub fn remove(
-        &mut self,
-        id: &PolicyId,
-    ) -> Option<OptimizationPolicy> {
+    pub fn remove(&mut self, id: &PolicyId) -> Option<OptimizationPolicy> {
         self.policies.remove(id)
     }
 
@@ -456,9 +440,7 @@ impl OptimizationPolicySet {
     }
 
     /// Iterates over policies in identity order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&PolicyId, &OptimizationPolicy)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&PolicyId, &OptimizationPolicy)> {
         self.policies.iter()
     }
 
@@ -473,8 +455,7 @@ impl OptimizationPolicySet {
     /// A later policy overrides only fields explicitly supplied by
     /// its patch.
     pub fn resolve(&self) -> PolicyResult<ResolvedOptimizationPolicy> {
-        let mut policies: Vec<&OptimizationPolicy> =
-            self.policies.values().collect();
+        let mut policies: Vec<&OptimizationPolicy> = self.policies.values().collect();
 
         policies.sort_by(|left, right| {
             left.precedence
@@ -540,10 +521,7 @@ impl ResolvedOptimizationPolicy {
             patch.allow_nondeterministic,
         );
 
-        apply_bool(
-            &mut self.planning.allow_stochastic,
-            patch.allow_stochastic,
-        );
+        apply_bool(&mut self.planning.allow_stochastic, patch.allow_stochastic);
 
         apply_bool(
             &mut self.planning.allow_approximate,
@@ -622,15 +600,11 @@ impl ResolvedOptimizationPolicy {
     /// This updates the existing planning-policy field and reproducibility
     /// requirement. It does not modify candidates, IR, semantic information
     /// or registered passes.
-    pub fn apply_to_context(
-        &self,
-        context: &mut OptimizationPlanningContext,
-    ) -> PolicyResult<()> {
+    pub fn apply_to_context(&self, context: &mut OptimizationPlanningContext) -> PolicyResult<()> {
         self.validate()?;
 
         context.policy = self.planning.clone();
-        context.require_reproducible_plan =
-            self.require_reproducible_plan;
+        context.require_reproducible_plan = self.require_reproducible_plan;
 
         Ok(())
     }
@@ -658,10 +632,7 @@ fn apply_bool(target: &mut bool, override_value: Option<bool>) {
     }
 }
 
-fn validate_identifier(
-    value: &str,
-    kind: &str,
-) -> PolicyResult<()> {
+fn validate_identifier(value: &str, kind: &str) -> PolicyResult<()> {
     if value.trim().is_empty() {
         return Err(PolicyError::InvalidIdentifier {
             kind: kind.to_owned(),
@@ -731,14 +702,8 @@ impl Error for PolicyError {}
 mod tests {
     use super::*;
 
-    fn policy(
-        id: &str,
-        precedence: i64,
-    ) -> OptimizationPolicy {
-        OptimizationPolicy::new(
-            PolicyId::new(id).expect("valid policy ID"),
-            precedence,
-        )
+    fn policy(id: &str, precedence: i64) -> OptimizationPolicy {
+        OptimizationPolicy::new(PolicyId::new(id).expect("valid policy ID"), precedence)
     }
 
     #[test]
@@ -802,15 +767,9 @@ mod tests {
 
         assert!(!resolved.planning.allow_stochastic);
 
-        assert_eq!(
-            resolved.applied_policies[0].as_str(),
-            "policy.alpha"
-        );
+        assert_eq!(resolved.applied_policies[0].as_str(), "policy.alpha");
 
-        assert_eq!(
-            resolved.applied_policies[1].as_str(),
-            "policy.beta"
-        );
+        assert_eq!(resolved.applied_policies[1].as_str(), "policy.beta");
     }
 
     #[test]
@@ -823,42 +782,30 @@ mod tests {
 
         let result = policies.insert(policy("project.optimization", 2));
 
-        assert!(matches!(
-            result,
-            Err(PolicyError::DuplicatePolicy { .. })
-        ));
+        assert!(matches!(result, Err(PolicyError::DuplicatePolicy { .. })));
     }
 
     #[test]
     fn resource_budgets_can_be_added_and_removed() {
-        let resource = ResourceId::new("memory.bytes")
-            .expect("valid resource ID");
+        let resource = ResourceId::new("memory.bytes").expect("valid resource ID");
 
         let mut policies = OptimizationPolicySet::new();
 
         let mut first = policy("project.resources", 10);
-        first.patch.resource_budgets.insert(
-            resource.clone(),
-            Some(4096),
-        );
+        first
+            .patch
+            .resource_budgets
+            .insert(resource.clone(), Some(4096));
 
         let mut second = policy("invocation.resources", 20);
-        second.patch.resource_budgets.insert(
-            resource.clone(),
-            None,
-        );
+        second.patch.resource_budgets.insert(resource.clone(), None);
 
         policies.insert(first).expect("insert first");
         policies.insert(second).expect("insert second");
 
         let resolved = policies.resolve().expect("resolve policies");
 
-        assert!(
-            !resolved
-                .planning
-                .resource_budgets
-                .contains_key(&resource)
-        );
+        assert!(!resolved.planning.resource_budgets.contains_key(&resource));
     }
 
     #[test]
@@ -913,9 +860,6 @@ mod tests {
     fn control_characters_are_rejected() {
         let result = PolicyId::new("invalid\npolicy");
 
-        assert!(matches!(
-            result,
-            Err(PolicyError::InvalidIdentifier { .. })
-        ));
+        assert!(matches!(result, Err(PolicyError::InvalidIdentifier { .. })));
     }
 }

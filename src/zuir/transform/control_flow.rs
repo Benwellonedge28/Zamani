@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -78,14 +77,7 @@ use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
 use crate::zuir::pass::manager::{
-    Pass,
-    PassContext,
-    PassDescriptor,
-    PassError,
-    PassErrorKind,
-    PassId,
-    PassOutcome,
-    PassVersion,
+    Pass, PassContext, PassDescriptor, PassError, PassErrorKind, PassId, PassOutcome, PassVersion,
 };
 
 /// Stable namespaced identity of this pass.
@@ -94,8 +86,7 @@ pub const CONTROL_FLOW_PASS_ID: &str = "core.control_flow";
 /// Version of the pass's public semantic contract.
 ///
 /// Increment deliberately when the pass contract changes incompatibly.
-pub const CONTROL_FLOW_PASS_VERSION: PassVersion =
-    PassVersion::new(1, 0, 0);
+pub const CONTROL_FLOW_PASS_VERSION: PassVersion = PassVersion::new(1, 0, 0);
 
 /// Configuration for a single control-flow transformation invocation.
 ///
@@ -169,10 +160,7 @@ pub enum ControlFlowError {
     UnverifiedInput,
 
     /// The configured attempt budget was exhausted before a fixed point.
-    RewriteBudgetExceeded {
-        attempts: usize,
-        rewrites: usize,
-    },
+    RewriteBudgetExceeded { attempts: usize, rewrites: usize },
 
     /// A rewrite counter could not be incremented safely.
     CounterOverflow,
@@ -194,9 +182,7 @@ impl fmt::Display for ControlFlowError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnverifiedInput => {
-                f.write_str(
-                    "control-flow transformation requires verified input",
-                )
+                f.write_str("control-flow transformation requires verified input")
             }
             Self::RewriteBudgetExceeded { attempts, rewrites } => write!(
                 f,
@@ -204,9 +190,7 @@ impl fmt::Display for ControlFlowError {
                  {attempts} attempts and {rewrites} rewrites; \
                  fixed point not established"
             ),
-            Self::CounterOverflow => {
-                f.write_str("control-flow transformation counter overflow")
-            }
+            Self::CounterOverflow => f.write_str("control-flow transformation counter overflow"),
             Self::VerificationFailed(message) => {
                 write!(f, "control-flow verification failed: {message}")
             }
@@ -214,10 +198,7 @@ impl fmt::Display for ControlFlowError {
                 write!(f, "invalid control-flow rewrite: {message}")
             }
             Self::SemanticContractUnavailable(message) => {
-                write!(
-                    f,
-                    "control-flow semantic contract unavailable: {message}"
-                )
+                write!(f, "control-flow semantic contract unavailable: {message}")
             }
             Self::TransformationFailed(message) => {
                 write!(f, "control-flow transformation failed: {message}")
@@ -302,24 +283,21 @@ impl ControlFlowTransformer {
             return Err(ControlFlowError::UnverifiedInput);
         }
 
-        context.check_budget().map_err(|error| {
-            ControlFlowError::TransformationFailed(error.to_string())
-        })?;
+        context
+            .check_budget()
+            .map_err(|error| ControlFlowError::TransformationFailed(error.to_string()))?;
 
         let mut attempts = 0usize;
         let mut rewrites = 0usize;
 
         loop {
-            context.check_budget().map_err(|error| {
-                ControlFlowError::TransformationFailed(error.to_string())
-            })?;
+            context
+                .check_budget()
+                .map_err(|error| ControlFlowError::TransformationFailed(error.to_string()))?;
 
             if let Some(limit) = self.config.max_rewrite_attempts {
                 if attempts >= limit.get() {
-                    return Err(ControlFlowError::RewriteBudgetExceeded {
-                        attempts,
-                        rewrites,
-                    });
+                    return Err(ControlFlowError::RewriteBudgetExceeded { attempts, rewrites });
                 }
             }
 
@@ -390,8 +368,8 @@ where
     fn descriptor(&self) -> PassDescriptor {
         // This is a compile-time built-in ID. Failure indicates a programming
         // error in this module, not malformed user input.
-        let id = PassId::new(CONTROL_FLOW_PASS_ID)
-            .expect("the built-in control-flow pass ID is valid");
+        let id =
+            PassId::new(CONTROL_FLOW_PASS_ID).expect("the built-in control-flow pass ID is valid");
 
         let mut descriptor = PassDescriptor::new(
             id,
@@ -399,8 +377,7 @@ where
             "Apply verified, semantics-preserving control-flow rewrites",
         );
 
-        descriptor.requires_verified_input =
-            self.transformer.config.require_verified_input;
+        descriptor.requires_verified_input = self.transformer.config.require_verified_input;
 
         // The transformer always verifies its final IR before returning Ok.
         descriptor.verifies_output = true;
@@ -413,25 +390,17 @@ where
         descriptor
     }
 
-    fn run(
-        &mut self,
-        ir: &mut A,
-        context: &mut PassContext,
-    ) -> Result<PassOutcome, PassError> {
-        let report = self
-            .transformer
-            .run(ir, context)
-            .map_err(|error| {
-                let kind = match &error {
-                    ControlFlowError::UnverifiedInput
-                    | ControlFlowError::VerificationFailed(_) => {
-                        PassErrorKind::VerificationFailed
-                    }
-                    _ => PassErrorKind::PassFailed,
-                };
+    fn run(&mut self, ir: &mut A, context: &mut PassContext) -> Result<PassOutcome, PassError> {
+        let report = self.transformer.run(ir, context).map_err(|error| {
+            let kind = match &error {
+                ControlFlowError::UnverifiedInput | ControlFlowError::VerificationFailed(_) => {
+                    PassErrorKind::VerificationFailed
+                }
+                _ => PassErrorKind::PassFailed,
+            };
 
-                PassError::new(kind, error.to_string())
-            })?;
+            PassError::new(kind, error.to_string())
+        })?;
 
         Ok(if report.changed {
             PassOutcome::changed()
@@ -470,10 +439,7 @@ mod tests {
 
     #[test]
     fn rewrite_outcomes_distinguish_mutation_from_fixed_point() {
-        assert_ne!(
-            ControlFlowRewrite::Changed,
-            ControlFlowRewrite::Unchanged
-        );
+        assert_ne!(ControlFlowRewrite::Changed, ControlFlowRewrite::Unchanged);
     }
 
     #[test]

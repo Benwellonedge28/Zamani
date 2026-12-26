@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -168,23 +167,13 @@
 
 /// Canonical ZUIR configuration, policy, and operational-budget contracts.
 pub use crate::zuir::api::{
-    BudgetKind,
-    CompatibilityPolicy,
-    DiagnosticLimitPolicy,
-    ExtensionPolicy,
-    VerificationPolicy,
-    WorkBudget,
-    ZuirConfig,
+    BudgetKind, CompatibilityPolicy, DiagnosticLimitPolicy, ExtensionPolicy, VerificationPolicy,
+    WorkBudget, ZuirConfig,
 };
 
 /// Canonical ZUIR structured errors and result type.
 pub use crate::zuir::api::{
-    ErrorPhase,
-    ErrorSubject,
-    ZuirError,
-    ZuirErrorCode,
-    ZuirErrorKind,
-    ZuirResult,
+    ErrorPhase, ErrorSubject, ZuirError, ZuirErrorCode, ZuirErrorKind, ZuirResult,
 };
 
 /// Canonical ZUIR public API, exposed under the ZCIR-facing name.
@@ -270,9 +259,6 @@ mod tests {
     fn error_contract_is_the_canonical_zuir_contract() {
         fn accepts_canonical_error(_: ZuirError) {}
 
-        accepts_canonical_error(ZuirError::new(
-            ZuirErrorKind::InvalidInput,
-            "test input",
-        ));
+        accepts_canonical_error(ZuirError::new(ZuirErrorKind::InvalidInput, "test input"));
     }
 }

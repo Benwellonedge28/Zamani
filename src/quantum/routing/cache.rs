@@ -214,12 +214,7 @@ use std::fmt;
 use std::time::Duration;
 
 use crate::quantum::routing::errors::{RoutingError, RoutingResult};
-use crate::quantum::routing::path::{
-    PathFinder,
-    PathResult,
-    PathSearchConfig,
-    PathWeight,
-};
+use crate::quantum::routing::path::{PathFinder, PathResult, PathSearchConfig, PathWeight};
 use crate::quantum::routing::topology::PhysicalTopology;
 use crate::quantum::routing::types::PhysicalQubitId;
 
@@ -299,10 +294,7 @@ impl CacheStatistics {
     /// Returns total successful lookups.
     #[must_use]
     pub const fn total_hits(self) -> u64 {
-        self.path_hits
-            + self.distance_hits
-            + self.weighted_path_hits
-            + self.weighted_distance_hits
+        self.path_hits + self.distance_hits + self.weighted_path_hits + self.weighted_distance_hits
     }
 
     /// Returns total unsuccessful lookups.
@@ -336,10 +328,7 @@ impl CacheStatistics {
 }
 
 impl fmt::Display for CacheStatistics {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "hits={}, misses={}, hit_rate={:.4}, evictions={}, \
@@ -401,10 +390,7 @@ impl From<WeightCacheKey> for u64 {
 }
 
 impl fmt::Display for WeightCacheKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "weight-domain-{}", self.0)
     }
 }
@@ -469,12 +455,10 @@ impl PathCacheConfig {
     /// Validates the configuration.
     pub fn validate(&self) -> RoutingResult<()> {
         if self.capacity > MAX_CACHE_CAPACITY {
-            return Err(RoutingError::InvalidConfiguration(
-                format!(
-                    "routing path cache capacity {} exceeds maximum {}",
-                    self.capacity, MAX_CACHE_CAPACITY
-                ),
-            ));
+            return Err(RoutingError::InvalidConfiguration(format!(
+                "routing path cache capacity {} exceeds maximum {}",
+                self.capacity, MAX_CACHE_CAPACITY
+            )));
         }
 
         Ok(())
@@ -482,60 +466,42 @@ impl PathCacheConfig {
 
     /// Sets the cache capacity.
     #[must_use]
-    pub const fn with_capacity(
-        mut self,
-        capacity: usize,
-    ) -> Self {
+    pub const fn with_capacity(mut self, capacity: usize) -> Self {
         self.capacity = capacity;
         self
     }
 
     /// Controls recency updates on cache hits.
     #[must_use]
-    pub const fn with_recency_updates(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_recency_updates(mut self, enabled: bool) -> Self {
         self.update_recency_on_hit = enabled;
         self
     }
 
     /// Controls path-result caching.
     #[must_use]
-    pub const fn with_path_caching(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_path_caching(mut self, enabled: bool) -> Self {
         self.cache_paths = enabled;
         self
     }
 
     /// Controls distance-result caching.
     #[must_use]
-    pub const fn with_distance_caching(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_distance_caching(mut self, enabled: bool) -> Self {
         self.cache_distances = enabled;
         self
     }
 
     /// Controls weighted-path caching.
     #[must_use]
-    pub const fn with_weighted_path_caching(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_weighted_path_caching(mut self, enabled: bool) -> Self {
         self.cache_weighted_paths = enabled;
         self
     }
 
     /// Controls weighted-distance caching.
     #[must_use]
-    pub const fn with_weighted_distance_caching(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_weighted_distance_caching(mut self, enabled: bool) -> Self {
         self.cache_weighted_distances = enabled;
         self
     }
@@ -656,10 +622,7 @@ pub struct PathCache<'topology> {
 }
 
 impl<'topology> fmt::Debug for PathCache<'topology> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("PathCache")
             .field("config", &self.config)
@@ -672,9 +635,7 @@ impl<'topology> fmt::Debug for PathCache<'topology> {
 
 impl<'topology> PathCache<'topology> {
     /// Creates a cache using production defaults.
-    pub fn new(
-        topology: &'topology PhysicalTopology,
-    ) -> RoutingResult<Self> {
+    pub fn new(topology: &'topology PhysicalTopology) -> RoutingResult<Self> {
         Self::with_config(
             topology,
             PathCacheConfig::default(),
@@ -693,16 +654,13 @@ impl<'topology> PathCache<'topology> {
 
         topology.validate()?;
 
-        let path_finder =
-            PathFinder::with_config(path_config)?;
+        let path_finder = PathFinder::with_config(path_config)?;
 
         Ok(Self {
             topology,
             path_finder,
             config,
-            entries: HashMap::with_capacity(
-                config.capacity.min(1024),
-            ),
+            entries: HashMap::with_capacity(config.capacity.min(1024)),
             next_access_sequence: 0,
             statistics: CacheStatistics::default(),
         })
@@ -785,45 +743,28 @@ impl<'topology> PathCache<'topology> {
         target: PhysicalQubitId,
     ) -> RoutingResult<PathResult> {
         if !self.config.cache_paths {
-            self.statistics.bypasses =
-                self.statistics.bypasses.saturating_add(1);
+            self.statistics.bypasses = self.statistics.bypasses.saturating_add(1);
 
             return self
                 .path_finder
-                .shortest_path(
-                    self.topology,
-                    source,
-                    target,
-                );
+                .shortest_path(self.topology, source, target);
         }
 
-        let key = CacheKey::Path {
-            source,
-            target,
-        };
+        let key = CacheKey::Path { source, target };
 
         if let Some(value) = self.lookup_path(key) {
-            self.statistics.path_hits =
-                self.statistics.path_hits.saturating_add(1);
+            self.statistics.path_hits = self.statistics.path_hits.saturating_add(1);
 
             return Ok(value);
         }
 
-        self.statistics.path_misses =
-            self.statistics.path_misses.saturating_add(1);
+        self.statistics.path_misses = self.statistics.path_misses.saturating_add(1);
 
         let result = self
             .path_finder
-            .shortest_path(
-                self.topology,
-                source,
-                target,
-            )?;
+            .shortest_path(self.topology, source, target)?;
 
-        self.insert(
-            key,
-            CacheValue::Path(result.clone()),
-        );
+        self.insert(key, CacheValue::Path(result.clone()));
 
         Ok(result)
     }
@@ -841,45 +782,28 @@ impl<'topology> PathCache<'topology> {
         target: PhysicalQubitId,
     ) -> RoutingResult<u64> {
         if !self.config.cache_distances {
-            self.statistics.bypasses =
-                self.statistics.bypasses.saturating_add(1);
+            self.statistics.bypasses = self.statistics.bypasses.saturating_add(1);
 
             return self
                 .path_finder
-                .shortest_distance(
-                    self.topology,
-                    source,
-                    target,
-                );
+                .shortest_distance(self.topology, source, target);
         }
 
-        let key = CacheKey::Distance {
-            source,
-            target,
-        };
+        let key = CacheKey::Distance { source, target };
 
         if let Some(value) = self.lookup_distance(key) {
-            self.statistics.distance_hits =
-                self.statistics.distance_hits.saturating_add(1);
+            self.statistics.distance_hits = self.statistics.distance_hits.saturating_add(1);
 
             return Ok(value);
         }
 
-        self.statistics.distance_misses =
-            self.statistics.distance_misses.saturating_add(1);
+        self.statistics.distance_misses = self.statistics.distance_misses.saturating_add(1);
 
         let result = self
             .path_finder
-            .shortest_distance(
-                self.topology,
-                source,
-                target,
-            )?;
+            .shortest_distance(self.topology, source, target)?;
 
-        self.insert(
-            key,
-            CacheValue::Distance(result),
-        );
+        self.insert(key, CacheValue::Distance(result));
 
         Ok(result)
     }
@@ -905,17 +829,11 @@ impl<'topology> PathCache<'topology> {
         W: PathWeight + ?Sized,
     {
         if !self.config.cache_weighted_paths {
-            self.statistics.bypasses =
-                self.statistics.bypasses.saturating_add(1);
+            self.statistics.bypasses = self.statistics.bypasses.saturating_add(1);
 
             return self
                 .path_finder
-                .weighted_shortest_path(
-                    self.topology,
-                    source,
-                    target,
-                    weight,
-                );
+                .weighted_shortest_path(self.topology, source, target, weight);
         }
 
         let key = CacheKey::WeightedPath {
@@ -926,31 +844,19 @@ impl<'topology> PathCache<'topology> {
 
         if let Some(value) = self.lookup_path(key) {
             self.statistics.weighted_path_hits =
-                self.statistics
-                    .weighted_path_hits
-                    .saturating_add(1);
+                self.statistics.weighted_path_hits.saturating_add(1);
 
             return Ok(value);
         }
 
         self.statistics.weighted_path_misses =
-            self.statistics
-                .weighted_path_misses
-                .saturating_add(1);
+            self.statistics.weighted_path_misses.saturating_add(1);
 
-        let result = self
-            .path_finder
-            .weighted_shortest_path(
-                self.topology,
-                source,
-                target,
-                weight,
-            )?;
+        let result =
+            self.path_finder
+                .weighted_shortest_path(self.topology, source, target, weight)?;
 
-        self.insert(
-            key,
-            CacheValue::Path(result.clone()),
-        );
+        self.insert(key, CacheValue::Path(result.clone()));
 
         Ok(result)
     }
@@ -973,17 +879,14 @@ impl<'topology> PathCache<'topology> {
         W: PathWeight + ?Sized,
     {
         if !self.config.cache_weighted_distances {
-            self.statistics.bypasses =
-                self.statistics.bypasses.saturating_add(1);
+            self.statistics.bypasses = self.statistics.bypasses.saturating_add(1);
 
-            return self
-                .path_finder
-                .weighted_shortest_distance(
-                    self.topology,
-                    source,
-                    target,
-                    weight,
-                );
+            return self.path_finder.weighted_shortest_distance(
+                self.topology,
+                source,
+                target,
+                weight,
+            );
         }
 
         let key = CacheKey::WeightedDistance {
@@ -994,31 +897,19 @@ impl<'topology> PathCache<'topology> {
 
         if let Some(value) = self.lookup_distance(key) {
             self.statistics.weighted_distance_hits =
-                self.statistics
-                    .weighted_distance_hits
-                    .saturating_add(1);
+                self.statistics.weighted_distance_hits.saturating_add(1);
 
             return Ok(value);
         }
 
         self.statistics.weighted_distance_misses =
-            self.statistics
-                .weighted_distance_misses
-                .saturating_add(1);
+            self.statistics.weighted_distance_misses.saturating_add(1);
 
-        let result = self
-            .path_finder
-            .weighted_shortest_distance(
-                self.topology,
-                source,
-                target,
-                weight,
-            )?;
+        let result =
+            self.path_finder
+                .weighted_shortest_distance(self.topology, source, target, weight)?;
 
-        self.insert(
-            key,
-            CacheValue::Distance(result),
-        );
+        self.insert(key, CacheValue::Distance(result));
 
         Ok(result)
     }
@@ -1036,17 +927,13 @@ impl<'topology> PathCache<'topology> {
             self.entries.clear();
         }
 
-        self.statistics.invalidations =
-            self.statistics.invalidations.saturating_add(1);
+        self.statistics.invalidations = self.statistics.invalidations.saturating_add(1);
     }
 
     /// Removes all entries belonging to one weighted-cache domain.
     ///
     /// Unweighted path/distance entries are unaffected.
-    pub fn invalidate_weight_domain(
-        &mut self,
-        weight_key: WeightCacheKey,
-    ) {
+    pub fn invalidate_weight_domain(&mut self, weight_key: WeightCacheKey) {
         self.entries.retain(|key, _| {
             !matches!(
                 key,
@@ -1063,54 +950,32 @@ impl<'topology> PathCache<'topology> {
             )
         });
 
-        self.statistics.invalidations =
-            self.statistics.invalidations.saturating_add(1);
+        self.statistics.invalidations = self.statistics.invalidations.saturating_add(1);
     }
 
     /// Removes one source/target pair from the unweighted path cache.
-    pub fn invalidate_path(
-        &mut self,
-        source: PhysicalQubitId,
-        target: PhysicalQubitId,
-    ) {
-        self.entries.remove(&CacheKey::Path {
-            source,
-            target,
-        });
+    pub fn invalidate_path(&mut self, source: PhysicalQubitId, target: PhysicalQubitId) {
+        self.entries.remove(&CacheKey::Path { source, target });
 
-        self.statistics.invalidations =
-            self.statistics.invalidations.saturating_add(1);
+        self.statistics.invalidations = self.statistics.invalidations.saturating_add(1);
     }
 
     /// Removes one source/target pair from the unweighted distance cache.
-    pub fn invalidate_distance(
-        &mut self,
-        source: PhysicalQubitId,
-        target: PhysicalQubitId,
-    ) {
-        self.entries.remove(&CacheKey::Distance {
-            source,
-            target,
-        });
+    pub fn invalidate_distance(&mut self, source: PhysicalQubitId, target: PhysicalQubitId) {
+        self.entries.remove(&CacheKey::Distance { source, target });
 
-        self.statistics.invalidations =
-            self.statistics.invalidations.saturating_add(1);
+        self.statistics.invalidations = self.statistics.invalidations.saturating_add(1);
     }
 
     /// Removes all cached entries involving a physical qubit.
     ///
     /// This is useful when a dynamic routing layer invalidates a physical
     /// resource.
-    pub fn invalidate_physical_qubit(
-        &mut self,
-        qubit: PhysicalQubitId,
-    ) {
-        self.entries.retain(|key, _| {
-            !key_involves_qubit(*key, qubit)
-        });
+    pub fn invalidate_physical_qubit(&mut self, qubit: PhysicalQubitId) {
+        self.entries
+            .retain(|key, _| !key_involves_qubit(*key, qubit));
 
-        self.statistics.invalidations =
-            self.statistics.invalidations.saturating_add(1);
+        self.statistics.invalidations = self.statistics.invalidations.saturating_add(1);
     }
 
     // =========================================================================
@@ -1121,17 +986,12 @@ impl<'topology> PathCache<'topology> {
     ///
     /// If the new capacity is smaller than the current entry count, the oldest
     /// entries are evicted deterministically until the invariant is restored.
-    pub fn set_capacity(
-        &mut self,
-        capacity: usize,
-    ) -> RoutingResult<()> {
+    pub fn set_capacity(&mut self, capacity: usize) -> RoutingResult<()> {
         if capacity > MAX_CACHE_CAPACITY {
-            return Err(RoutingError::InvalidConfiguration(
-                format!(
-                    "routing path cache capacity {} exceeds maximum {}",
-                    capacity, MAX_CACHE_CAPACITY
-                ),
-            ));
+            return Err(RoutingError::InvalidConfiguration(format!(
+                "routing path cache capacity {} exceeds maximum {}",
+                capacity, MAX_CACHE_CAPACITY
+            )));
         }
 
         self.config.capacity = capacity;
@@ -1147,10 +1007,7 @@ impl<'topology> PathCache<'topology> {
     // Internal lookup
     // =========================================================================
 
-    fn lookup_path(
-        &mut self,
-        key: CacheKey,
-    ) -> Option<PathResult> {
+    fn lookup_path(&mut self, key: CacheKey) -> Option<PathResult> {
         let entry = self.entries.get_mut(&key)?;
 
         if self.config.update_recency_on_hit {
@@ -1164,10 +1021,7 @@ impl<'topology> PathCache<'topology> {
         }
     }
 
-    fn lookup_distance(
-        &mut self,
-        key: CacheKey,
-    ) -> Option<u64> {
+    fn lookup_distance(&mut self, key: CacheKey) -> Option<u64> {
         let entry = self.entries.get_mut(&key)?;
 
         if self.config.update_recency_on_hit {
@@ -1185,14 +1039,9 @@ impl<'topology> PathCache<'topology> {
     // Internal insertion
     // =========================================================================
 
-    fn insert(
-        &mut self,
-        key: CacheKey,
-        value: CacheValue,
-    ) {
+    fn insert(&mut self, key: CacheKey, value: CacheValue) {
         if self.config.capacity == 0 {
-            self.statistics.bypasses =
-                self.statistics.bypasses.saturating_add(1);
+            self.statistics.bypasses = self.statistics.bypasses.saturating_add(1);
             return;
         }
 
@@ -1224,12 +1073,9 @@ impl<'topology> PathCache<'topology> {
 
     fn evict_one(&mut self) -> RoutingResult<()> {
         if self.entries.is_empty() {
-            return Err(
-                RoutingError::InternalInvariantViolation(
-                    "cache eviction requested on an empty cache"
-                        .to_string(),
-                ),
-            );
+            return Err(RoutingError::InternalInvariantViolation(
+                "cache eviction requested on an empty cache".to_string(),
+            ));
         }
 
         let mut oldest_key: Option<CacheKey> = None;
@@ -1240,12 +1086,8 @@ impl<'topology> PathCache<'topology> {
                 None => true,
                 Some(current_key) => {
                     entry.last_access < oldest_sequence
-                        || (
-                            entry.last_access
-                                == oldest_sequence
-                            && cache_key_order(*key)
-                                < cache_key_order(current_key)
-                        )
+                        || (entry.last_access == oldest_sequence
+                            && cache_key_order(*key) < cache_key_order(current_key))
                 }
             };
 
@@ -1265,8 +1107,7 @@ impl<'topology> PathCache<'topology> {
 
         self.entries.remove(&key);
 
-        self.statistics.evictions =
-            self.statistics.evictions.saturating_add(1);
+        self.statistics.evictions = self.statistics.evictions.saturating_add(1);
 
         Ok(())
     }
@@ -1284,8 +1125,7 @@ impl<'topology> PathCache<'topology> {
                 // metadata. We do that deterministically instead of allowing
                 // wrapping to corrupt LRU semantics.
                 self.rebase_access_sequences();
-                self.next_access_sequence =
-                    1;
+                self.next_access_sequence = 1;
                 1
             }
         }
@@ -1295,26 +1135,18 @@ impl<'topology> PathCache<'topology> {
         let mut entries: Vec<(CacheKey, u64)> = self
             .entries
             .iter()
-            .map(|(key, entry)| {
-                (*key, entry.last_access)
-            })
+            .map(|(key, entry)| (*key, entry.last_access))
             .collect();
 
         entries.sort_by(|left, right| {
             left.1
                 .cmp(&right.1)
-                .then_with(|| {
-                    cache_key_order(left.0)
-                        .cmp(&cache_key_order(right.0))
-                })
+                .then_with(|| cache_key_order(left.0).cmp(&cache_key_order(right.0)))
         });
 
-        for (sequence, (key, _)) in
-            entries.into_iter().enumerate()
-        {
+        for (sequence, (key, _)) in entries.into_iter().enumerate() {
             if let Some(entry) = self.entries.get_mut(&key) {
-                entry.last_access =
-                    sequence.saturating_add(1);
+                entry.last_access = sequence.saturating_add(1);
             }
         }
     }
@@ -1327,83 +1159,33 @@ impl<'topology> PathCache<'topology> {
 /// Converts a cache key into a deterministic comparable tuple.
 ///
 /// This exists only for deterministic LRU tie-breaking.
-fn cache_key_order(
-    key: CacheKey,
-) -> (
-    u8,
-    u64,
-    usize,
-    usize,
-) {
+fn cache_key_order(key: CacheKey) -> (u8, u64, usize, usize) {
     match key {
-        CacheKey::Path {
-            source,
-            target,
-        } => (
-            0,
-            0,
-            source.index(),
-            target.index(),
-        ),
+        CacheKey::Path { source, target } => (0, 0, source.index(), target.index()),
 
-        CacheKey::Distance {
-            source,
-            target,
-        } => (
-            1,
-            0,
-            source.index(),
-            target.index(),
-        ),
+        CacheKey::Distance { source, target } => (1, 0, source.index(), target.index()),
 
         CacheKey::WeightedPath {
             weight,
             source,
             target,
-        } => (
-            2,
-            weight.value(),
-            source.index(),
-            target.index(),
-        ),
+        } => (2, weight.value(), source.index(), target.index()),
 
         CacheKey::WeightedDistance {
             weight,
             source,
             target,
-        } => (
-            3,
-            weight.value(),
-            source.index(),
-            target.index(),
-        ),
+        } => (3, weight.value(), source.index(), target.index()),
     }
 }
 
 /// Returns whether a cache key contains a particular physical qubit.
-fn key_involves_qubit(
-    key: CacheKey,
-    qubit: PhysicalQubitId,
-) -> bool {
+fn key_involves_qubit(key: CacheKey, qubit: PhysicalQubitId) -> bool {
     match key {
-        CacheKey::Path {
-            source,
-            target,
-        }
-        | CacheKey::Distance {
-            source,
-            target,
-        }
-        | CacheKey::WeightedPath {
-            source,
-            target,
-            ..
-        }
-        | CacheKey::WeightedDistance {
-            source,
-            target,
-            ..
-        } => source == qubit || target == qubit,
+        CacheKey::Path { source, target }
+        | CacheKey::Distance { source, target }
+        | CacheKey::WeightedPath { source, target, .. }
+        | CacheKey::WeightedDistance { source, target, .. } => source == qubit || target == qubit,
     }
 }
 
@@ -1438,8 +1220,7 @@ impl<'topology> PathCache<'topology> {
             .filter(|key| {
                 matches!(
                     key,
-                    CacheKey::WeightedPath { .. }
-                        | CacheKey::WeightedDistance { .. }
+                    CacheKey::WeightedPath { .. } | CacheKey::WeightedDistance { .. }
                 )
             })
             .count()
@@ -1479,10 +1260,7 @@ impl<'topology> PathCache<'topology> {
     /// This is primarily useful for diagnostics and tests.
     #[must_use]
     pub fn oldest_access_sequence(&self) -> Option<u64> {
-        self.entries
-            .values()
-            .map(|entry| entry.last_access)
-            .min()
+        self.entries.values().map(|entry| entry.last_access).min()
     }
 }
 
@@ -1494,25 +1272,17 @@ impl<'topology> PathCache<'topology> {
 mod tests {
     use super::*;
 
-    fn line_topology(
-        count: usize,
-    ) -> PhysicalTopology {
-        PhysicalTopology::linear(count)
-            .expect("linear topology should be valid")
+    fn line_topology(count: usize) -> PhysicalTopology {
+        PhysicalTopology::linear(count).expect("linear topology should be valid")
     }
 
     #[test]
     fn default_configuration_is_valid() {
         let config = PathCacheConfig::default();
 
-        assert!(
-            config.validate().is_ok()
-        );
+        assert!(config.validate().is_ok());
 
-        assert_eq!(
-            config.capacity,
-            DEFAULT_CACHE_CAPACITY
-        );
+        assert_eq!(config.capacity, DEFAULT_CACHE_CAPACITY);
 
         assert!(config.cache_paths);
         assert!(config.cache_distances);
@@ -1524,56 +1294,33 @@ mod tests {
     fn zero_capacity_cache_is_valid_and_bounded() {
         let topology = line_topology(4);
 
-        let config =
-            PathCacheConfig::default()
-                .with_capacity(0);
+        let config = PathCacheConfig::default().with_capacity(0);
 
-        let mut cache =
-            PathCache::with_config(
-                &topology,
-                config,
-                PathSearchConfig::default(),
-            )
+        let mut cache = PathCache::with_config(&topology, config, PathSearchConfig::default())
             .expect("cache construction should succeed");
 
         let path = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(3),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(3))
             .expect("path should exist");
 
-        assert_eq!(
-            path.edge_count(),
-            3
-        );
+        assert_eq!(path.edge_count(), 3);
 
         assert_eq!(cache.len(), 0);
-        assert!(
-            cache.statistics().bypasses > 0
-        );
+        assert!(cache.statistics().bypasses > 0);
     }
 
     #[test]
     fn repeated_path_lookup_hits_cache() {
         let topology = line_topology(5);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
         let first = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(4),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(4))
             .expect("path should exist");
 
         let second = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(4),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(4))
             .expect("path should exist");
 
         assert_eq!(first, second);
@@ -1588,22 +1335,14 @@ mod tests {
     fn repeated_distance_lookup_hits_cache() {
         let topology = line_topology(5);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
         let first = cache
-            .shortest_distance(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(4),
-            )
+            .shortest_distance(PhysicalQubitId::new(0), PhysicalQubitId::new(4))
             .expect("distance should exist");
 
         let second = cache
-            .shortest_distance(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(4),
-            )
+            .shortest_distance(PhysicalQubitId::new(0), PhysicalQubitId::new(4))
             .expect("distance should exist");
 
         assert_eq!(first, 4);
@@ -1611,181 +1350,104 @@ mod tests {
 
         let statistics = cache.statistics();
 
-        assert_eq!(
-            statistics.distance_misses,
-            1
-        );
+        assert_eq!(statistics.distance_misses, 1);
 
-        assert_eq!(
-            statistics.distance_hits,
-            1
-        );
+        assert_eq!(statistics.distance_hits, 1);
     }
 
     #[test]
     fn path_and_distance_have_independent_entries() {
         let topology = line_topology(5);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(4),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(4))
             .expect("path should exist");
 
         let _ = cache
-            .shortest_distance(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(4),
-            )
+            .shortest_distance(PhysicalQubitId::new(0), PhysicalQubitId::new(4))
             .expect("distance should exist");
 
-        assert_eq!(
-            cache.path_entry_count(),
-            1
-        );
+        assert_eq!(cache.path_entry_count(), 1);
 
-        assert_eq!(
-            cache.distance_entry_count(),
-            1
-        );
+        assert_eq!(cache.distance_entry_count(), 1);
 
-        assert_eq!(
-            cache.len(),
-            2
-        );
+        assert_eq!(cache.len(), 2);
     }
 
     #[test]
     fn cache_is_bounded() {
         let topology = line_topology(8);
 
-        let config =
-            PathCacheConfig::default()
-                .with_capacity(2);
+        let config = PathCacheConfig::default().with_capacity(2);
 
-        let mut cache =
-            PathCache::with_config(
-                &topology,
-                config,
-                PathSearchConfig::default(),
-            )
+        let mut cache = PathCache::with_config(&topology, config, PathSearchConfig::default())
             .expect("cache construction should succeed");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(1),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(1))
             .expect("path should exist");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(1),
-                PhysicalQubitId::new(2),
-            )
+            .shortest_path(PhysicalQubitId::new(1), PhysicalQubitId::new(2))
             .expect("path should exist");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(2),
-                PhysicalQubitId::new(3),
-            )
+            .shortest_path(PhysicalQubitId::new(2), PhysicalQubitId::new(3))
             .expect("path should exist");
 
-        assert_eq!(
-            cache.len(),
-            2
-        );
+        assert_eq!(cache.len(), 2);
 
-        assert_eq!(
-            cache.statistics().evictions,
-            1
-        );
+        assert_eq!(cache.statistics().evictions, 1);
     }
 
     #[test]
     fn cache_updates_lru_recency() {
         let topology = line_topology(8);
 
-        let config =
-            PathCacheConfig::default()
-                .with_capacity(2);
+        let config = PathCacheConfig::default().with_capacity(2);
 
-        let mut cache =
-            PathCache::with_config(
-                &topology,
-                config,
-                PathSearchConfig::default(),
-            )
+        let mut cache = PathCache::with_config(&topology, config, PathSearchConfig::default())
             .expect("cache construction should succeed");
 
-        let a = (
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(1),
-        );
+        let a = (PhysicalQubitId::new(0), PhysicalQubitId::new(1));
 
-        let b = (
-            PhysicalQubitId::new(2),
-            PhysicalQubitId::new(3),
-        );
+        let b = (PhysicalQubitId::new(2), PhysicalQubitId::new(3));
 
-        let c = (
-            PhysicalQubitId::new(4),
-            PhysicalQubitId::new(5),
-        );
+        let c = (PhysicalQubitId::new(4), PhysicalQubitId::new(5));
 
-        let _ = cache
-            .shortest_path(a.0, a.1)
-            .expect("path should exist");
+        let _ = cache.shortest_path(a.0, a.1).expect("path should exist");
 
-        let _ = cache
-            .shortest_path(b.0, b.1)
-            .expect("path should exist");
+        let _ = cache.shortest_path(b.0, b.1).expect("path should exist");
 
         // Refresh A, making B the oldest entry.
         let _ = cache
             .shortest_path(a.0, a.1)
             .expect("cached path should exist");
 
-        let _ = cache
-            .shortest_path(c.0, c.1)
-            .expect("path should exist");
+        let _ = cache.shortest_path(c.0, c.1).expect("path should exist");
 
         // A should remain because it was recently accessed.
-        let statistics_before =
-            cache.statistics();
+        let statistics_before = cache.statistics();
 
         let _ = cache
             .shortest_path(a.0, a.1)
             .expect("A should still be cached");
 
-        let statistics_after =
-            cache.statistics();
+        let statistics_after = cache.statistics();
 
-        assert_eq!(
-            statistics_after.path_hits,
-            statistics_before.path_hits + 1
-        );
+        assert_eq!(statistics_after.path_hits, statistics_before.path_hits + 1);
     }
 
     #[test]
     fn explicit_clear_removes_all_entries() {
         let topology = line_topology(5);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(4),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(4))
             .expect("path should exist");
 
         assert!(!cache.is_empty());
@@ -1794,71 +1456,47 @@ mod tests {
 
         assert!(cache.is_empty());
 
-        assert_eq!(
-            cache.statistics().invalidations,
-            1
-        );
+        assert_eq!(cache.statistics().invalidations, 1);
     }
 
     #[test]
     fn invalidate_physical_qubit_removes_related_entries() {
         let topology = line_topology(8);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(2),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(2))
             .expect("path should exist");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(4),
-                PhysicalQubitId::new(6),
-            )
+            .shortest_path(PhysicalQubitId::new(4), PhysicalQubitId::new(6))
             .expect("path should exist");
 
         assert_eq!(cache.len(), 2);
 
-        cache.invalidate_physical_qubit(
-            PhysicalQubitId::new(2),
-        );
+        cache.invalidate_physical_qubit(PhysicalQubitId::new(2));
 
         assert_eq!(cache.len(), 1);
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(2),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(2))
             .expect("path should exist");
 
-        assert_eq!(
-            cache.statistics().path_misses,
-            3
-        );
+        assert_eq!(cache.statistics().path_misses, 3);
     }
 
     #[test]
     fn weighted_cache_uses_weight_domain() {
         let topology = line_topology(5);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
-        let weight =
-            super::super::path::UnitPathWeight;
+        let weight = super::super::path::UnitPathWeight;
 
-        let key_a =
-            WeightCacheKey::new(1);
+        let key_a = WeightCacheKey::new(1);
 
-        let key_b =
-            WeightCacheKey::new(2);
+        let key_b = WeightCacheKey::new(2);
 
         let _ = cache
             .weighted_shortest_distance(
@@ -1887,33 +1525,22 @@ mod tests {
             )
             .expect("distance should exist");
 
-        let statistics =
-            cache.statistics();
+        let statistics = cache.statistics();
 
-        assert_eq!(
-            statistics.weighted_distance_misses,
-            2
-        );
+        assert_eq!(statistics.weighted_distance_misses, 2);
 
-        assert_eq!(
-            statistics.weighted_distance_hits,
-            1
-        );
+        assert_eq!(statistics.weighted_distance_hits, 1);
     }
 
     #[test]
     fn weight_domain_can_be_invalidated_independently() {
         let topology = line_topology(5);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
-        let weight =
-            super::super::path::UnitPathWeight;
+        let weight = super::super::path::UnitPathWeight;
 
-        let key =
-            WeightCacheKey::new(100);
+        let key = WeightCacheKey::new(100);
 
         let _ = cache
             .weighted_shortest_path(
@@ -1924,46 +1551,29 @@ mod tests {
             )
             .expect("path should exist");
 
-        assert_eq!(
-            cache.weighted_entry_count(),
-            1
-        );
+        assert_eq!(cache.weighted_entry_count(), 1);
 
         cache.invalidate_weight_domain(key);
 
-        assert_eq!(
-            cache.weighted_entry_count(),
-            0
-        );
+        assert_eq!(cache.weighted_entry_count(), 0);
     }
 
     #[test]
     fn capacity_can_be_reduced_safely() {
         let topology = line_topology(8);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(1),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(1))
             .expect("path should exist");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(2),
-                PhysicalQubitId::new(3),
-            )
+            .shortest_path(PhysicalQubitId::new(2), PhysicalQubitId::new(3))
             .expect("path should exist");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(4),
-                PhysicalQubitId::new(5),
-            )
+            .shortest_path(PhysicalQubitId::new(4), PhysicalQubitId::new(5))
             .expect("path should exist");
 
         assert_eq!(cache.len(), 3);
@@ -1973,28 +1583,16 @@ mod tests {
             .expect("capacity change should succeed");
 
         assert_eq!(cache.len(), 1);
-        assert_eq!(
-            cache.capacity(),
-            1
-        );
+        assert_eq!(cache.capacity(), 1);
     }
 
     #[test]
     fn invalid_capacity_is_rejected() {
         let topology = line_topology(4);
 
-        let config =
-            PathCacheConfig::default()
-                .with_capacity(
-                    MAX_CACHE_CAPACITY + 1,
-                );
+        let config = PathCacheConfig::default().with_capacity(MAX_CACHE_CAPACITY + 1);
 
-        let result =
-            PathCache::with_config(
-                &topology,
-                config,
-                PathSearchConfig::default(),
-            );
+        let result = PathCache::with_config(&topology, config, PathSearchConfig::default());
 
         assert!(result.is_err());
     }
@@ -2003,70 +1601,44 @@ mod tests {
     fn invalid_path_configuration_is_rejected() {
         let topology = line_topology(4);
 
-        let path_config =
-            PathSearchConfig::default()
-                .with_max_visited_vertices(0);
+        let path_config = PathSearchConfig::default().with_max_visited_vertices(0);
 
-        let result =
-            PathCache::with_config(
-                &topology,
-                PathCacheConfig::default(),
-                path_config,
-            );
+        let result = PathCache::with_config(&topology, PathCacheConfig::default(), path_config);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn statistics_hit_rate_is_correct() {
-        let mut statistics =
-            CacheStatistics::default();
+        let mut statistics = CacheStatistics::default();
 
         statistics.path_hits = 3;
         statistics.path_misses = 1;
         statistics.distance_hits = 1;
         statistics.distance_misses = 1;
 
-        assert_eq!(
-            statistics.total_hits(),
-            4
-        );
+        assert_eq!(statistics.total_hits(), 4);
 
-        assert_eq!(
-            statistics.total_misses(),
-            2
-        );
+        assert_eq!(statistics.total_misses(), 2);
 
-        assert!(
-            (statistics.hit_rate() - (4.0 / 6.0)).abs()
-                < f64::EPSILON
-        );
+        assert!((statistics.hit_rate() - (4.0 / 6.0)).abs() < f64::EPSILON);
     }
 
     #[test]
     fn statistics_zero_lookups_have_zero_hit_rate() {
-        let statistics =
-            CacheStatistics::default();
+        let statistics = CacheStatistics::default();
 
-        assert_eq!(
-            statistics.hit_rate(),
-            0.0
-        );
+        assert_eq!(statistics.hit_rate(), 0.0);
     }
 
     #[test]
     fn reset_statistics_does_not_clear_entries() {
         let topology = line_topology(5);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(4),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(4))
             .expect("path should exist");
 
         assert_eq!(cache.len(), 1);
@@ -2074,160 +1646,93 @@ mod tests {
         cache.reset_statistics();
 
         assert_eq!(cache.len(), 1);
-        assert_eq!(
-            cache.statistics().total_lookups(),
-            0
-        );
+        assert_eq!(cache.statistics().total_lookups(), 0);
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(4),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(4))
             .expect("cached path should exist");
 
-        assert_eq!(
-            cache.statistics().path_hits,
-            1
-        );
+        assert_eq!(cache.statistics().path_hits, 1);
     }
 
     #[test]
     fn path_result_is_not_exposed_mutably() {
         let topology = line_topology(4);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
         let result = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(3),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(3))
             .expect("path should exist");
 
-        assert_eq!(
-            result.vertices().len(),
-            4
-        );
+        assert_eq!(result.vertices().len(), 4);
 
         // The cache owns its copy and exposes only an immutable result.
-        assert_eq!(
-            cache.len(),
-            1
-        );
+        assert_eq!(cache.len(), 1);
     }
 
     #[test]
     fn cache_preserves_path_finder_configuration() {
         let topology = line_topology(8);
 
-        let path_config =
-            PathSearchConfig::default()
-                .with_max_path_edges(Some(4));
+        let path_config = PathSearchConfig::default().with_max_path_edges(Some(4));
 
         let mut cache =
-            PathCache::with_config(
-                &topology,
-                PathCacheConfig::default(),
-                path_config.clone(),
-            )
-            .expect("cache construction should succeed");
+            PathCache::with_config(&topology, PathCacheConfig::default(), path_config.clone())
+                .expect("cache construction should succeed");
 
-        assert_eq!(
-            cache.path_config(),
-            &path_config
-        );
+        assert_eq!(cache.path_config(), &path_config);
     }
 
     #[test]
     fn shortest_path_errors_are_not_cached() {
         let topology = line_topology(4);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
         // p0 -> p99 does not exist.
-        let first = cache.shortest_path(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(99),
-        );
+        let first = cache.shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(99));
 
         assert!(first.is_err());
 
-        assert_eq!(
-            cache.len(),
-            0
-        );
+        assert_eq!(cache.len(), 0);
 
-        let second = cache.shortest_path(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(99),
-        );
+        let second = cache.shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(99));
 
         assert!(second.is_err());
 
-        assert_eq!(
-            cache.len(),
-            0
-        );
+        assert_eq!(cache.len(), 0);
 
-        assert_eq!(
-            cache.statistics().path_misses,
-            2
-        );
+        assert_eq!(cache.statistics().path_misses, 2);
 
-        assert_eq!(
-            cache.statistics().path_hits,
-            0
-        );
+        assert_eq!(cache.statistics().path_hits, 0);
     }
 
     #[test]
     fn cache_version_is_stable() {
-        assert_eq!(
-            PathCache::<'static>::version(),
-            CACHE_VERSION
-        );
+        assert_eq!(PathCache::<'static>::version(), CACHE_VERSION);
     }
 
     #[test]
     fn weight_cache_key_is_stable() {
-        let key =
-            WeightCacheKey::new(42);
+        let key = WeightCacheKey::new(42);
 
-        assert_eq!(
-            key.value(),
-            42
-        );
+        assert_eq!(key.value(), 42);
 
         let raw: u64 = key.into();
 
-        assert_eq!(
-            raw,
-            42
-        );
+        assert_eq!(raw, 42);
     }
 
     #[test]
     fn invalidating_nonexistent_entry_is_safe() {
         let topology = line_topology(4);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
-        cache.invalidate_path(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(3),
-        );
+        cache.invalidate_path(PhysicalQubitId::new(0), PhysicalQubitId::new(3));
 
-        cache.invalidate_distance(
-            PhysicalQubitId::new(0),
-            PhysicalQubitId::new(3),
-        );
+        cache.invalidate_distance(PhysicalQubitId::new(0), PhysicalQubitId::new(3));
 
         assert!(cache.is_empty());
     }
@@ -2236,128 +1741,77 @@ mod tests {
     fn cache_entries_are_separated_by_direction() {
         let topology = line_topology(4);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
         let forward = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(3),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(3))
             .expect("path should exist");
 
         let reverse = cache
-            .shortest_path(
-                PhysicalQubitId::new(3),
-                PhysicalQubitId::new(0),
-            )
+            .shortest_path(PhysicalQubitId::new(3), PhysicalQubitId::new(0))
             .expect("path should exist");
 
-        assert_ne!(
-            forward.vertices(),
-            reverse.vertices()
-        );
+        assert_ne!(forward.vertices(), reverse.vertices());
 
-        assert_eq!(
-            cache.statistics().path_misses,
-            2
-        );
+        assert_eq!(cache.statistics().path_misses, 2);
     }
 
     #[test]
     fn cache_can_disable_individual_entry_types() {
         let topology = line_topology(4);
 
-        let config =
-            PathCacheConfig::default()
-                .with_path_caching(false)
-                .with_distance_caching(true);
+        let config = PathCacheConfig::default()
+            .with_path_caching(false)
+            .with_distance_caching(true);
 
-        let mut cache =
-            PathCache::with_config(
-                &topology,
-                config,
-                PathSearchConfig::default(),
-            )
+        let mut cache = PathCache::with_config(&topology, config, PathSearchConfig::default())
             .expect("cache construction should succeed");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(3),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(3))
             .expect("path should exist");
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(3),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(3))
             .expect("path should exist");
 
-        assert_eq!(
-            cache.statistics().path_hits,
-            0
-        );
+        assert_eq!(cache.statistics().path_hits, 0);
 
         let _ = cache
-            .shortest_distance(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(3),
-            )
+            .shortest_distance(PhysicalQubitId::new(0), PhysicalQubitId::new(3))
             .expect("distance should exist");
 
         let _ = cache
-            .shortest_distance(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(3),
-            )
+            .shortest_distance(PhysicalQubitId::new(0), PhysicalQubitId::new(3))
             .expect("distance should exist");
 
-        assert_eq!(
-            cache.statistics().distance_hits,
-            1
-        );
+        assert_eq!(cache.statistics().distance_hits, 1);
     }
 
     #[test]
     fn oldest_sequence_is_available_for_diagnostics() {
         let topology = line_topology(4);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
-        assert!(
-            cache.oldest_access_sequence().is_none()
-        );
+        assert!(cache.oldest_access_sequence().is_none());
 
         let _ = cache
-            .shortest_path(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(3),
-            )
+            .shortest_path(PhysicalQubitId::new(0), PhysicalQubitId::new(3))
             .expect("path should exist");
 
-        assert!(
-            cache.oldest_access_sequence().is_some()
-        );
+        assert!(cache.oldest_access_sequence().is_some());
     }
 
     #[test]
     fn weighted_path_cache_returns_identical_results() {
         let topology = line_topology(6);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
-        let weight =
-            super::super::path::UnitPathWeight;
+        let weight = super::super::path::UnitPathWeight;
 
-        let key =
-            WeightCacheKey::new(7);
+        let key = WeightCacheKey::new(7);
 
         let first = cache
             .weighted_shortest_path(
@@ -2379,30 +1833,20 @@ mod tests {
 
         assert_eq!(first, second);
 
-        assert_eq!(
-            cache.statistics().weighted_path_misses,
-            1
-        );
+        assert_eq!(cache.statistics().weighted_path_misses, 1);
 
-        assert_eq!(
-            cache.statistics().weighted_path_hits,
-            1
-        );
+        assert_eq!(cache.statistics().weighted_path_hits, 1);
     }
 
     #[test]
     fn weighted_distance_cache_returns_identical_results() {
         let topology = line_topology(6);
 
-        let mut cache =
-            PathCache::new(&topology)
-                .expect("cache construction should succeed");
+        let mut cache = PathCache::new(&topology).expect("cache construction should succeed");
 
-        let weight =
-            super::super::path::UnitPathWeight;
+        let weight = super::super::path::UnitPathWeight;
 
-        let key =
-            WeightCacheKey::new(8);
+        let key = WeightCacheKey::new(8);
 
         let first = cache
             .weighted_shortest_distance(
@@ -2425,14 +1869,8 @@ mod tests {
         assert_eq!(first, 5);
         assert_eq!(second, 5);
 
-        assert_eq!(
-            cache.statistics().weighted_distance_misses,
-            1
-        );
+        assert_eq!(cache.statistics().weighted_distance_misses, 1);
 
-        assert_eq!(
-            cache.statistics().weighted_distance_hits,
-            1
-        );
+        assert_eq!(cache.statistics().weighted_distance_hits, 1);
     }
 }

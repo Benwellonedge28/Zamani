@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -218,14 +217,8 @@ pub use shapes::TensorShape;
 // ============================================================================
 
 pub use shapes::{
-    ShapeAnalysis,
-    ShapeBuilder,
-    ShapeCompatibility,
-    ShapeCompatibilityAnalyzer,
-    ShapeConstraint,
-    ShapeError,
-    ShapeIncompatibility,
-    ShapeValidator,
+    ShapeAnalysis, ShapeBuilder, ShapeCompatibility, ShapeCompatibilityAnalyzer, ShapeConstraint,
+    ShapeError, ShapeIncompatibility, ShapeValidator,
 };
 
 // ============================================================================
@@ -239,28 +232,13 @@ pub use shapes::{
 /// to different existing interfaces and must not be confused.
 ///
 /// The module remains publicly accessible as `tensor::dimensions`.
-
 // ============================================================================
 // LOGICAL LAYOUT PUBLIC API
 // ============================================================================
-
 pub use layouts::{
-    DenseLayout,
-    DenseOrder,
-    DistributedLayout,
-    ExtensionLayout,
-    LayoutCompatibility,
-    LayoutError,
-    LayoutId,
-    LayoutValidation,
-    LayoutValidationContext,
-    LazyLayout,
-    SparseLayout,
-    StrideValue,
-    StridedLayout,
-    TensorLayout,
-    TensorLayoutKind,
-    TiledLayout,
+    DenseLayout, DenseOrder, DistributedLayout, ExtensionLayout, LayoutCompatibility, LayoutError,
+    LayoutId, LayoutValidation, LayoutValidationContext, LazyLayout, SparseLayout, StrideValue,
+    StridedLayout, TensorLayout, TensorLayoutKind, TiledLayout,
 };
 
 // ============================================================================
@@ -268,21 +246,9 @@ pub use layouts::{
 // ============================================================================
 
 pub use dtypes::{
-    ByteOrder,
-    ComplexSemantics,
-    CustomDType,
-    DType,
-    DTypeCompatibility,
-    DTypeError,
-    FloatEncoding,
-    FloatSemantics,
-    IntegerSemantics,
-    IntegerSignedness,
-    NumericCategory,
-    QuantizationScale,
-    QuantizationZeroPoint,
-    QuantizedSemantics,
-    Representation,
+    ByteOrder, ComplexSemantics, CustomDType, DType, DTypeCompatibility, DTypeError, FloatEncoding,
+    FloatSemantics, IntegerSemantics, IntegerSignedness, NumericCategory, QuantizationScale,
+    QuantizationZeroPoint, QuantizedSemantics, Representation,
 };
 
 // ============================================================================
@@ -290,18 +256,9 @@ pub use dtypes::{
 // ============================================================================
 
 pub use operations::{
-    TensorAttribute,
-    TensorAttributeValue,
-    TensorCapabilityRequirement,
-    TensorOperation,
-    TensorOperationEffect,
-    TensorOperationError,
-    TensorOperationId,
-    TensorOperationIssue,
-    TensorOperationKind,
-    TensorOperationSchema,
-    TensorShapeValidation,
-    TensorValueContract,
+    TensorAttribute, TensorAttributeValue, TensorCapabilityRequirement, TensorOperation,
+    TensorOperationEffect, TensorOperationError, TensorOperationId, TensorOperationIssue,
+    TensorOperationKind, TensorOperationSchema, TensorShapeValidation, TensorValueContract,
     TensorValueId,
 };
 
@@ -310,12 +267,8 @@ pub use operations::{
 // ============================================================================
 
 pub use symbolic::{
-    DimensionSubstitution,
-    SymbolicExprId,
-    SymbolicTensorError,
-    SymbolicTensorGraph,
-    SymbolicTensorNode,
-    SymbolicTensorOp,
+    DimensionSubstitution, SymbolicExprId, SymbolicTensorError, SymbolicTensorGraph,
+    SymbolicTensorNode, SymbolicTensorOp,
 };
 
 // ============================================================================
@@ -323,16 +276,9 @@ pub use symbolic::{
 // ============================================================================
 
 pub use interoperability::{
-    ClassicalTensorView,
-    ConversionFidelity,
-    ConversionReport,
-    InteroperabilityError,
-    InteropDimensionKnowledge,
-    InteropDimensionResolver,
-    TensorConversionRequest,
-    TensorDescriptor,
-    TensorInteropAdapter,
-    TensorRepresentationId,
+    ClassicalTensorView, ConversionFidelity, ConversionReport, InteropDimensionKnowledge,
+    InteropDimensionResolver, InteroperabilityError, TensorConversionRequest, TensorDescriptor,
+    TensorInteropAdapter, TensorRepresentationId,
 };
 
 // ============================================================================
@@ -377,11 +323,7 @@ pub fn is_symbolic(shape: &TensorShape) -> bool {
 mod tests {
     use super::*;
 
-    use crate::frontend::semantic::domains::ai::{
-        AiId,
-        DimensionExpr,
-        TensorShape,
-    };
+    use crate::frontend::semantic::domains::ai::{AiId, DimensionExpr, TensorShape};
 
     #[test]
     fn canonical_shape_types_are_reused() {
@@ -406,8 +348,7 @@ mod tests {
 
     #[test]
     fn symbolic_dimensions_are_not_materialized() {
-        let symbol = AiId::new("batch")
-            .expect("test symbol must be valid");
+        let symbol = AiId::new("batch").expect("test symbol must be valid");
 
         let shape = TensorShape::new(vec![
             DimensionExpr::Symbol(symbol),

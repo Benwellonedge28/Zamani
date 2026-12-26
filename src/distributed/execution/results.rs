@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -235,10 +234,7 @@ impl fmt::Display for ResultValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidProviderId { provider_id } => {
-                write!(
-                    f,
-                    "invalid execution provider identifier: {provider_id:?}"
-                )
+                write!(f, "invalid execution provider identifier: {provider_id:?}")
             }
         }
     }
@@ -246,12 +242,8 @@ impl fmt::Display for ResultValidationError {
 
 impl std::error::Error for ResultValidationError {}
 
-fn validate_provider_id(
-    provider_id: &str,
-) -> Result<(), ResultValidationError> {
-    if provider_id.trim().is_empty()
-        || provider_id.chars().any(char::is_control)
-    {
+fn validate_provider_id(provider_id: &str) -> Result<(), ResultValidationError> {
+    if provider_id.trim().is_empty() || provider_id.chars().any(char::is_control) {
         return Err(ResultValidationError::InvalidProviderId {
             provider_id: provider_id.to_owned(),
         });
@@ -372,17 +364,15 @@ impl<O> ExecutionReport<O> {
     /// rather than underflowing if the supplied instants are inconsistent.
     #[must_use]
     pub fn elapsed(&self) -> Duration {
-        self.finished_at
-            .saturating_duration_since(self.started_at)
+        self.finished_at.saturating_duration_since(self.started_at)
     }
 
     /// Returns aggregate statistics for this report.
     #[must_use]
     pub fn summary(&self) -> ExecutionSummary {
-        let total_task_time = self.results.iter().fold(
-            Duration::ZERO,
-            |total, result| total.saturating_add(result.elapsed()),
-        );
+        let total_task_time = self.results.iter().fold(Duration::ZERO, |total, result| {
+            total.saturating_add(result.elapsed())
+        });
 
         ExecutionSummary {
             completed_tasks: self.results.len(),
@@ -396,10 +386,7 @@ impl<O> ExecutionReport<O> {
     /// The first matching result is returned. Task identity uniqueness
     /// remains a validated-plan responsibility.
     #[must_use]
-    pub fn result_for(
-        &self,
-        task_id: TaskId,
-    ) -> Option<&TaskExecutionResult<O>> {
+    pub fn result_for(&self, task_id: TaskId) -> Option<&TaskExecutionResult<O>> {
         self.results
             .iter()
             .find(|result| result.task_id() == task_id)
@@ -459,10 +446,7 @@ impl<O> ExecutionFailure<O> {
     /// This constructor is crate-visible because the executor owns the
     /// decision that an invocation has failed.
     #[must_use]
-    pub(crate) fn new(
-        error: DistributedError,
-        partial_report: ExecutionReport<O>,
-    ) -> Self {
+    pub(crate) fn new(error: DistributedError, partial_report: ExecutionReport<O>) -> Self {
         Self {
             error,
             partial_report,
@@ -583,28 +567,16 @@ impl<O> ExecutionResultCollector<O> {
     /// cannot independently establish plan completeness.
     #[must_use]
     pub fn finish(self) -> ExecutionReport<O> {
-        ExecutionReport::new(
-            self.plan_id,
-            self.results,
-            self.started_at,
-            Instant::now(),
-        )
+        ExecutionReport::new(self.plan_id, self.results, self.started_at, Instant::now())
     }
 
     /// Finalizes the collected results as a partial report for a failure.
     ///
     /// The supplied error is preserved without reclassification.
     #[must_use]
-    pub fn fail(
-        self,
-        error: DistributedError,
-    ) -> ExecutionFailure<O> {
-        let partial_report = ExecutionReport::new(
-            self.plan_id,
-            self.results,
-            self.started_at,
-            Instant::now(),
-        );
+    pub fn fail(self, error: DistributedError) -> ExecutionFailure<O> {
+        let partial_report =
+            ExecutionReport::new(self.plan_id, self.results, self.started_at, Instant::now());
 
         ExecutionFailure::new(error, partial_report)
     }
@@ -628,10 +600,7 @@ mod tests {
         TaskId::new(1, sequence).expect("valid test task ID")
     }
 
-    fn result(
-        sequence: u128,
-        output: u64,
-    ) -> TaskExecutionResult<u64> {
+    fn result(sequence: u128, output: u64) -> TaskExecutionResult<u64> {
         TaskExecutionResult::new(
             task_id(sequence),
             "test-provider".to_owned(),
@@ -653,12 +622,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_provider_identifier() {
-        let value = TaskExecutionResult::new(
-            task_id(1),
-            "  ".to_owned(),
-            42_u64,
-            Duration::ZERO,
-        );
+        let value = TaskExecutionResult::new(task_id(1), "  ".to_owned(), 42_u64, Duration::ZERO);
 
         assert!(matches!(
             value,
@@ -727,20 +691,13 @@ mod tests {
         let summary = report.summary();
 
         assert_eq!(summary.completed_tasks(), 2);
-        assert_eq!(
-            summary.total_task_time(),
-            Duration::from_millis(20)
-        );
+        assert_eq!(summary.total_task_time(), Duration::from_millis(20));
     }
 
     #[test]
     fn empty_plan_can_produce_an_empty_successful_report() {
-        let report: ExecutionReport<u64> = ExecutionReport::new(
-            plan_id(),
-            Vec::new(),
-            Instant::now(),
-            Instant::now(),
-        );
+        let report: ExecutionReport<u64> =
+            ExecutionReport::new(plan_id(), Vec::new(), Instant::now(), Instant::now());
 
         assert!(report.is_empty());
         assert_eq!(report.completed_tasks(), 0);
@@ -767,26 +724,18 @@ mod tests {
 
         collector.push(result(1, 100));
 
-        let failure = collector.fail(
-            DistributedError::planning_failed(
-                "test",
-                "deliberate test failure",
-            ),
-        );
+        let failure = collector.fail(DistributedError::planning_failed(
+            "test",
+            "deliberate test failure",
+        ));
 
         assert_eq!(failure.completed_tasks(), 1);
-        assert_eq!(
-            *failure.partial_report().results()[0].output(),
-            100
-        );
+        assert_eq!(*failure.partial_report().results()[0].output(), 100);
     }
 
     #[test]
     fn failure_keeps_original_error_classification() {
-        let error = DistributedError::planning_failed(
-            "test",
-            "planning failed",
-        );
+        let error = DistributedError::planning_failed("test", "planning failed");
 
         let failure = ExecutionFailure::new(
             error,
@@ -798,10 +747,7 @@ mod tests {
             ),
         );
 
-        assert_eq!(
-            failure.error().code(),
-            "distributed.planning_failed"
-        );
+        assert_eq!(failure.error().code(), "distributed.planning_failed");
     }
 
     #[test]

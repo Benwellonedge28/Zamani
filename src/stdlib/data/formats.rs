@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -201,10 +200,7 @@ use std::sync::Arc;
 use crate::stdlib::error::Result;
 
 use super::serialization::{
-    FormatDescriptor,
-    SerializationFormatId,
-    SerializationProvider,
-    SerializationRegistry,
+    FormatDescriptor, SerializationFormatId, SerializationProvider, SerializationRegistry,
 };
 
 // ============================================================================
@@ -324,10 +320,7 @@ impl FormatCatalog {
     /// # Errors
     ///
     /// Returns an error if registration fails.
-    pub fn register_shared(
-        &self,
-        provider: Arc<dyn SerializationProvider>,
-    ) -> Result<()> {
+    pub fn register_shared(&self, provider: Arc<dyn SerializationProvider>) -> Result<()> {
         self.registry.register_shared(provider)
     }
 
@@ -340,10 +333,7 @@ impl FormatCatalog {
     ///
     /// Returns an error if the format is not registered or the
     /// underlying registry cannot be accessed.
-    pub fn resolve(
-        &self,
-        id: &SerializationFormatId,
-    ) -> Result<Arc<dyn SerializationProvider>> {
+    pub fn resolve(&self, id: &SerializationFormatId) -> Result<Arc<dyn SerializationProvider>> {
         self.registry.resolve(id)
     }
 
@@ -357,10 +347,7 @@ impl FormatCatalog {
     ///
     /// Returns an error if the format is not registered or
     /// registry access fails.
-    pub fn descriptor(
-        &self,
-        id: &SerializationFormatId,
-    ) -> Result<FormatDescriptor> {
+    pub fn descriptor(&self, id: &SerializationFormatId) -> Result<FormatDescriptor> {
         let provider = self.registry.resolve(id)?;
 
         Ok(provider.descriptor().clone())
@@ -377,10 +364,7 @@ impl FormatCatalog {
     ///
     /// Returns an error if the format is not registered or
     /// registry access fails.
-    pub fn unregister(
-        &self,
-        id: &SerializationFormatId,
-    ) -> Result<Arc<dyn SerializationProvider>> {
+    pub fn unregister(&self, id: &SerializationFormatId) -> Result<Arc<dyn SerializationProvider>> {
         self.registry.unregister(id)
     }
 
@@ -400,18 +384,13 @@ impl FormatCatalog {
     /// # Errors
     ///
     /// Returns an error if registry access fails.
-    pub fn contains(
-        &self,
-        id: &SerializationFormatId,
-    ) -> Result<bool> {
+    pub fn contains(&self, id: &SerializationFormatId) -> Result<bool> {
         match self.registry.resolve(id) {
             Ok(_) => Ok(true),
             Err(error) => {
                 // Only a missing provider means that the format is absent.
                 // Other errors, such as a poisoned lock, must propagate.
-                if error.kind()
-                    == crate::stdlib::error::ErrorKind::NotFound
-                {
+                if error.kind() == crate::stdlib::error::ErrorKind::NotFound {
                     Ok(false)
                 } else {
                     Err(error)
@@ -444,17 +423,13 @@ impl FormatCatalog {
 ///
 /// Invalid or empty media-type values return `false`.
 #[must_use]
-pub fn supports_media_type(
-    descriptor: &FormatDescriptor,
-    requested_media_type: &str,
-) -> bool {
+pub fn supports_media_type(descriptor: &FormatDescriptor, requested_media_type: &str) -> bool {
     let Some(requested) = base_media_type(requested_media_type) else {
         return false;
     };
 
     descriptor.media_types.iter().any(|declared| {
-        base_media_type(declared)
-            .is_some_and(|candidate| candidate.eq_ignore_ascii_case(requested))
+        base_media_type(declared).is_some_and(|candidate| candidate.eq_ignore_ascii_case(requested))
     })
 }
 
@@ -476,10 +451,7 @@ fn base_media_type(value: &str) -> Option<&str> {
 
     let (type_name, subtype) = base.split_once('/')?;
 
-    if type_name.trim().is_empty()
-        || subtype.trim().is_empty()
-        || subtype.contains('/')
-    {
+    if type_name.trim().is_empty() || subtype.trim().is_empty() || subtype.contains('/') {
         return None;
     }
 
@@ -496,10 +468,7 @@ mod tests {
 
     use std::io::{Read, Write};
 
-    use crate::stdlib::data::serialization::{
-        SerializationOptions,
-        SerializationReport,
-    };
+    use crate::stdlib::data::serialization::{SerializationOptions, SerializationReport};
 
     struct TestProvider {
         descriptor: FormatDescriptor,
@@ -509,8 +478,7 @@ mod tests {
         fn new(id: &str) -> Self {
             Self {
                 descriptor: FormatDescriptor::new(
-                    SerializationFormatId::new(id)
-                        .expect("test format identifier is valid"),
+                    SerializationFormatId::new(id).expect("test format identifier is valid"),
                     "Test format",
                 )
                 .with_media_type("application/x-zamani-test")
@@ -524,15 +492,14 @@ mod tests {
             destination: &mut dyn Write,
             options: &SerializationOptions,
         ) -> Result<SerializationReport> {
-            let bytes = std::io::copy(source, destination)
-                .map_err(|error| {
-                    crate::stdlib::error::Error::new(
-                        crate::stdlib::error::ErrorKind::Io,
-                        "test provider stream operation failed",
-                    )
-                    .with_source(error)
-                    .in_component("stdlib.data.formats.tests")
-                })?;
+            let bytes = std::io::copy(source, destination).map_err(|error| {
+                crate::stdlib::error::Error::new(
+                    crate::stdlib::error::ErrorKind::Io,
+                    "test provider stream operation failed",
+                )
+                .with_source(error)
+                .in_component("stdlib.data.formats.tests")
+            })?;
 
             Ok(SerializationReport::new(
                 self.descriptor.id.clone(),
@@ -571,10 +538,7 @@ mod tests {
     fn creates_an_empty_catalog() {
         let catalog = FormatCatalog::new();
 
-        assert_eq!(
-            catalog.provider_count().expect("registry is accessible"),
-            0
-        );
+        assert_eq!(catalog.provider_count().expect("registry is accessible"), 0);
     }
 
     #[test]
@@ -587,13 +551,11 @@ mod tests {
             .register(provider)
             .expect("provider registration succeeds");
 
-        let id = SerializationFormatId::new("test.format")
-            .expect("format identifier is valid");
+        let id = SerializationFormatId::new("test.format").expect("format identifier is valid");
 
         assert!(catalog.contains(&id).expect("lookup succeeds"));
 
-        let resolved = catalog.resolve(&id)
-            .expect("provider resolves");
+        let resolved = catalog.resolve(&id).expect("provider resolves");
 
         assert_eq!(resolved.descriptor().id, id);
     }
@@ -606,12 +568,9 @@ mod tests {
             .register(TestProvider::new("test.descriptor"))
             .expect("provider registration succeeds");
 
-        let id = SerializationFormatId::new("test.descriptor")
-            .expect("format identifier is valid");
+        let id = SerializationFormatId::new("test.descriptor").expect("format identifier is valid");
 
-        let descriptor = catalog
-            .descriptor(&id)
-            .expect("descriptor lookup succeeds");
+        let descriptor = catalog.descriptor(&id).expect("descriptor lookup succeeds");
 
         assert_eq!(descriptor.display_name, "Test format");
         assert!(descriptor.streaming);
@@ -638,16 +597,13 @@ mod tests {
             .register(TestProvider::new("test.removal"))
             .expect("provider registration succeeds");
 
-        let id = SerializationFormatId::new("test.removal")
-            .expect("format identifier is valid");
+        let id = SerializationFormatId::new("test.removal").expect("format identifier is valid");
 
         let existing_handle = catalog
             .resolve(&id)
             .expect("provider resolves before removal");
 
-        catalog
-            .unregister(&id)
-            .expect("provider removal succeeds");
+        catalog.unregister(&id).expect("provider removal succeeds");
 
         assert!(!catalog.contains(&id).expect("lookup succeeds"));
 
@@ -697,8 +653,7 @@ mod tests {
             .register(TestProvider::new("test.shared"))
             .expect("provider registration succeeds");
 
-        let id = SerializationFormatId::new("test.shared")
-            .expect("format identifier is valid");
+        let id = SerializationFormatId::new("test.shared").expect("format identifier is valid");
 
         assert!(second.contains(&id).expect("shared lookup succeeds"));
     }

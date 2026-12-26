@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -169,22 +168,12 @@ use std::error::Error;
 use std::fmt;
 
 use crate::compiler::context::provenance_context::{
-    ContentDigest,
-    ProvenanceArtifactReference,
-    ProvenanceContext,
-    ProvenanceDeterminism,
-    ProvenanceError,
-    ProvenanceEvent,
-    ProvenanceOutcome,
-    ProvenanceSnapshot,
+    ContentDigest, ProvenanceArtifactReference, ProvenanceContext, ProvenanceDeterminism,
+    ProvenanceError, ProvenanceEvent, ProvenanceOutcome, ProvenanceSnapshot,
     ProvenanceSourceReference,
 };
 
-use crate::zuir::fingerprint::stable_hash::{
-    Fingerprint,
-    FingerprintError,
-    StableHashBuilder,
-};
+use crate::zuir::fingerprint::stable_hash::{Fingerprint, FingerprintError, StableHashBuilder};
 
 // ============================================================================
 // VERSIONING
@@ -213,8 +202,7 @@ pub const PROVENANCE_FINGERPRINT_SCHEMA_VERSION: u32 = 1;
 /// Canonical fingerprint domain for compilation provenance.
 ///
 /// This domain is independent of the ZUIR fingerprint algorithm version.
-pub const PROVENANCE_FINGERPRINT_DOMAIN: &str =
-    "zamani.compiler.provenance-ledger.v1";
+pub const PROVENANCE_FINGERPRINT_DOMAIN: &str = "zamani.compiler.provenance-ledger.v1";
 
 // ============================================================================
 // RESULT
@@ -262,10 +250,7 @@ impl ProvenanceFingerprint {
 }
 
 impl fmt::Display for ProvenanceFingerprint {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}", self.fingerprint)
     }
 }
@@ -299,16 +284,10 @@ pub enum ProvenanceFingerprintError {
 }
 
 impl fmt::Display for ProvenanceFingerprintError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Provenance(error) => {
-                write!(
-                    formatter,
-                    "provenance snapshot access failed: {error}"
-                )
+                write!(formatter, "provenance snapshot access failed: {error}")
             }
 
             Self::Fingerprinting(error) => {
@@ -319,10 +298,7 @@ impl fmt::Display for ProvenanceFingerprintError {
             }
 
             Self::CountOverflow { collection } => {
-                write!(
-                    formatter,
-                    "provenance {collection} count overflowed"
-                )
+                write!(formatter, "provenance {collection} count overflowed")
             }
 
             Self::UnsupportedClassification { category } => {
@@ -336,9 +312,7 @@ impl fmt::Display for ProvenanceFingerprintError {
 }
 
 impl Error for ProvenanceFingerprintError {
-    fn source(
-        &self,
-    ) -> Option<&(dyn Error + 'static)> {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Provenance(error) => Some(error),
             Self::Fingerprinting(error) => Some(error),
@@ -368,11 +342,8 @@ fn encode_count(
     field: &'static str,
     count: usize,
 ) -> Result<(), ProvenanceFingerprintError> {
-    let count = u64::try_from(count).map_err(|_| {
-        ProvenanceFingerprintError::CountOverflow {
-            collection: field,
-        }
-    })?;
+    let count = u64::try_from(count)
+        .map_err(|_| ProvenanceFingerprintError::CountOverflow { collection: field })?;
 
     builder.field_u64(field, count)?;
 
@@ -390,19 +361,13 @@ fn encode_optional_string(
 ) -> Result<(), ProvenanceFingerprintError> {
     match value {
         Some(value) => {
-            builder.field_bool(
-                &format!("{field}.present"),
-                true,
-            )?;
+            builder.field_bool(&format!("{field}.present"), true)?;
 
             builder.field_str(field, value)?;
         }
 
         None => {
-            builder.field_bool(
-                &format!("{field}.present"),
-                false,
-            )?;
+            builder.field_bool(&format!("{field}.present"), false)?;
         }
     }
 
@@ -420,27 +385,15 @@ fn encode_optional_digest(
 ) -> Result<(), ProvenanceFingerprintError> {
     match digest {
         Some(digest) => {
-            builder.field_bool(
-                &format!("{field}.present"),
-                true,
-            )?;
+            builder.field_bool(&format!("{field}.present"), true)?;
 
-            builder.field_str(
-                &format!("{field}.algorithm"),
-                digest.algorithm(),
-            )?;
+            builder.field_str(&format!("{field}.algorithm"), digest.algorithm())?;
 
-            builder.field_str(
-                &format!("{field}.value"),
-                digest.value(),
-            )?;
+            builder.field_str(&format!("{field}.value"), digest.value())?;
         }
 
         None => {
-            builder.field_bool(
-                &format!("{field}.present"),
-                false,
-            )?;
+            builder.field_bool(&format!("{field}.present"), false)?;
         }
     }
 
@@ -455,29 +408,17 @@ fn encode_source(
     builder: &mut StableHashBuilder,
     source: &ProvenanceSourceReference,
 ) -> Result<(), ProvenanceFingerprintError> {
-    builder.field_str(
-        "source.logical-name",
-        source.logical_name(),
-    )?;
+    builder.field_str("source.logical-name", source.logical_name())?;
 
     match source.source_map() {
         Some(source_map) => {
-            builder.field_bool(
-                "source.source-map.present",
-                true,
-            )?;
+            builder.field_bool("source.source-map.present", true)?;
 
-            builder.field_str(
-                "source.source-map.locator",
-                source_map.locator(),
-            )?;
+            builder.field_str("source.source-map.locator", source_map.locator())?;
         }
 
         None => {
-            builder.field_bool(
-                "source.source-map.present",
-                false,
-            )?;
+            builder.field_bool("source.source-map.present", false)?;
         }
     }
 
@@ -492,27 +433,13 @@ fn encode_artifact(
     builder: &mut StableHashBuilder,
     artifact: &ProvenanceArtifactReference,
 ) -> Result<(), ProvenanceFingerprintError> {
-    builder.field_str(
-        "artifact.identifier",
-        artifact.identifier(),
-    )?;
+    builder.field_str("artifact.identifier", artifact.identifier())?;
 
-    builder.field_str(
-        "artifact.kind",
-        artifact.kind().as_str(),
-    )?;
+    builder.field_str("artifact.kind", artifact.kind().as_str())?;
 
-    encode_optional_string(
-        builder,
-        "artifact.format",
-        artifact.format(),
-    )?;
+    encode_optional_string(builder, "artifact.format", artifact.format())?;
 
-    encode_optional_digest(
-        builder,
-        "artifact.digest",
-        artifact.digest(),
-    )?;
+    encode_optional_digest(builder, "artifact.digest", artifact.digest())?;
 
     Ok(())
 }
@@ -527,51 +454,31 @@ fn encode_determinism(
 ) -> Result<(), ProvenanceFingerprintError> {
     match determinism {
         ProvenanceDeterminism::Deterministic => {
-            builder.field_str(
-                "event.determinism",
-                "deterministic",
-            )?;
+            builder.field_str("event.determinism", "deterministic")?;
         }
 
         ProvenanceDeterminism::DeterministicGivenInputs => {
-            builder.field_str(
-                "event.determinism",
-                "deterministic-given-inputs",
-            )?;
+            builder.field_str("event.determinism", "deterministic-given-inputs")?;
         }
 
         ProvenanceDeterminism::Nondeterministic => {
-            builder.field_str(
-                "event.determinism",
-                "nondeterministic",
-            )?;
+            builder.field_str("event.determinism", "nondeterministic")?;
         }
 
         ProvenanceDeterminism::Unspecified => {
-            builder.field_str(
-                "event.determinism",
-                "unspecified",
-            )?;
+            builder.field_str("event.determinism", "unspecified")?;
         }
 
         ProvenanceDeterminism::Custom(value) => {
-            builder.field_str(
-                "event.determinism",
-                "custom",
-            )?;
+            builder.field_str("event.determinism", "custom")?;
 
-            builder.field_str(
-                "event.determinism.custom",
-                value,
-            )?;
+            builder.field_str("event.determinism.custom", value)?;
         }
 
         _ => {
-            return Err(
-                ProvenanceFingerprintError::UnsupportedClassification {
-                    category: "determinism",
-                },
-            );
+            return Err(ProvenanceFingerprintError::UnsupportedClassification {
+                category: "determinism",
+            });
         }
     }
 
@@ -588,51 +495,31 @@ fn encode_outcome(
 ) -> Result<(), ProvenanceFingerprintError> {
     match outcome {
         ProvenanceOutcome::Succeeded => {
-            builder.field_str(
-                "event.outcome",
-                "succeeded",
-            )?;
+            builder.field_str("event.outcome", "succeeded")?;
         }
 
         ProvenanceOutcome::Rejected => {
-            builder.field_str(
-                "event.outcome",
-                "rejected",
-            )?;
+            builder.field_str("event.outcome", "rejected")?;
         }
 
         ProvenanceOutcome::Failed => {
-            builder.field_str(
-                "event.outcome",
-                "failed",
-            )?;
+            builder.field_str("event.outcome", "failed")?;
         }
 
         ProvenanceOutcome::Skipped => {
-            builder.field_str(
-                "event.outcome",
-                "skipped",
-            )?;
+            builder.field_str("event.outcome", "skipped")?;
         }
 
         ProvenanceOutcome::Custom(value) => {
-            builder.field_str(
-                "event.outcome",
-                "custom",
-            )?;
+            builder.field_str("event.outcome", "custom")?;
 
-            builder.field_str(
-                "event.outcome.custom",
-                value,
-            )?;
+            builder.field_str("event.outcome.custom", value)?;
         }
 
         _ => {
-            return Err(
-                ProvenanceFingerprintError::UnsupportedClassification {
-                    category: "outcome",
-                },
-            );
+            return Err(ProvenanceFingerprintError::UnsupportedClassification {
+                category: "outcome",
+            });
         }
     }
 
@@ -647,58 +534,31 @@ fn encode_event(
     builder: &mut StableHashBuilder,
     event: &ProvenanceEvent,
 ) -> Result<(), ProvenanceFingerprintError> {
-    builder.field_str(
-        "event.identifier",
-        event.identifier().as_str(),
-    )?;
+    builder.field_str("event.identifier", event.identifier().as_str())?;
 
-    builder.field_str(
-        "event.kind",
-        event.kind().as_str(),
-    )?;
+    builder.field_str("event.kind", event.kind().as_str())?;
 
-    builder.field_str(
-        "event.actor.component",
-        event.actor().component(),
-    )?;
+    builder.field_str("event.actor.component", event.actor().component())?;
 
-    encode_optional_string(
-        builder,
-        "event.actor.version",
-        event.actor().version(),
-    )?;
+    encode_optional_string(builder, "event.actor.version", event.actor().version())?;
 
-    builder.field_str(
-        "event.operation",
-        event.operation(),
-    )?;
+    builder.field_str("event.operation", event.operation())?;
 
     // Causal parents are supplied by the authoritative ordered set.
 
     let parents: Vec<_> = event.parents().collect();
 
-    encode_count(
-        builder,
-        "event.parents.count",
-        parents.len(),
-    )?;
+    encode_count(builder, "event.parents.count", parents.len())?;
 
     for parent in parents {
-        builder.field_str(
-            "event.parent",
-            parent.as_str(),
-        )?;
+        builder.field_str("event.parent", parent.as_str())?;
     }
 
     // Source references.
 
     let sources: Vec<_> = event.sources().collect();
 
-    encode_count(
-        builder,
-        "event.sources.count",
-        sources.len(),
-    )?;
+    encode_count(builder, "event.sources.count", sources.len())?;
 
     for source in sources {
         encode_source(builder, source)?;
@@ -708,11 +568,7 @@ fn encode_event(
 
     let inputs: Vec<_> = event.inputs().collect();
 
-    encode_count(
-        builder,
-        "event.inputs.count",
-        inputs.len(),
-    )?;
+    encode_count(builder, "event.inputs.count", inputs.len())?;
 
     for artifact in inputs {
         encode_artifact(builder, artifact)?;
@@ -722,11 +578,7 @@ fn encode_event(
 
     let outputs: Vec<_> = event.outputs().collect();
 
-    encode_count(
-        builder,
-        "event.outputs.count",
-        outputs.len(),
-    )?;
+    encode_count(builder, "event.outputs.count", outputs.len())?;
 
     for artifact in outputs {
         encode_artifact(builder, artifact)?;
@@ -737,7 +589,8 @@ fn encode_event(
     encode_optional_string(
         builder,
         "event.semantic-contract",
-        event.semantic_contract()
+        event
+            .semantic_contract()
             .map(|contract| contract.identifier()),
     )?;
 
@@ -746,51 +599,30 @@ fn encode_event(
     encode_optional_string(
         builder,
         "event.target",
-        event.target()
-            .map(|target| target.identifier()),
+        event.target().map(|target| target.identifier()),
     )?;
 
     // Determinism and outcome.
 
-    encode_determinism(
-        builder,
-        event.determinism(),
-    )?;
+    encode_determinism(builder, event.determinism())?;
 
-    encode_outcome(
-        builder,
-        event.outcome(),
-    )?;
+    encode_outcome(builder, event.outcome())?;
 
     // Extensible properties.
 
     let properties: Vec<_> = event.properties().collect();
 
-    encode_count(
-        builder,
-        "event.properties.count",
-        properties.len(),
-    )?;
+    encode_count(builder, "event.properties.count", properties.len())?;
 
     for (key, value) in properties {
-        builder.field_str(
-            "event.property.key",
-            key,
-        )?;
+        builder.field_str("event.property.key", key)?;
 
-        builder.field_str(
-            "event.property.value",
-            value,
-        )?;
+        builder.field_str("event.property.value", value)?;
     }
 
     // Optional description.
 
-    encode_optional_string(
-        builder,
-        "event.description",
-        event.description(),
-    )?;
+    encode_optional_string(builder, "event.description", event.description())?;
 
     Ok(())
 }
@@ -831,36 +663,21 @@ pub fn fingerprint_snapshot(
 ) -> Result<ProvenanceFingerprint, ProvenanceFingerprintError> {
     let events = snapshot.topological_events()?;
 
-    let event_count = u64::try_from(events.len()).map_err(|_| {
-        ProvenanceFingerprintError::CountOverflow {
+    let event_count =
+        u64::try_from(events.len()).map_err(|_| ProvenanceFingerprintError::CountOverflow {
             collection: "events",
-        }
-    })?;
+        })?;
 
-    let mut builder = StableHashBuilder::new(
-        PROVENANCE_FINGERPRINT_DOMAIN,
-    )?;
+    let mut builder = StableHashBuilder::new(PROVENANCE_FINGERPRINT_DOMAIN)?;
 
-    builder.field_u32(
-        "schema.version",
-        PROVENANCE_FINGERPRINT_SCHEMA_VERSION,
-    )?;
+    builder.field_u32("schema.version", PROVENANCE_FINGERPRINT_SCHEMA_VERSION)?;
 
-    builder.field_str(
-        "compilation.identifier",
-        snapshot.compilation().as_str(),
-    )?;
+    builder.field_str("compilation.identifier", snapshot.compilation().as_str())?;
 
-    builder.field_u64(
-        "provenance.events.count",
-        event_count,
-    )?;
+    builder.field_u64("provenance.events.count", event_count)?;
 
     for event in events {
-        encode_event(
-            &mut builder,
-            event,
-        )?;
+        encode_event(&mut builder, event)?;
     }
 
     let fingerprint = builder.finish();
@@ -895,115 +712,72 @@ mod tests {
     use super::*;
 
     use crate::compiler::context::provenance_context::{
-        CompilationProvenanceId,
-        ProvenanceActor,
-        ProvenanceEventId,
-        ProvenanceEventKind,
+        CompilationProvenanceId, ProvenanceActor, ProvenanceEventId, ProvenanceEventKind,
     };
 
     fn empty_context() -> ProvenanceContext {
-        let compilation = CompilationProvenanceId::new(
-            "test-compilation",
-        )
-        .expect("valid compilation identity");
+        let compilation =
+            CompilationProvenanceId::new("test-compilation").expect("valid compilation identity");
 
         ProvenanceContext::new(compilation)
     }
 
-    fn create_event(
-        identifier: &str,
-    ) -> ProvenanceEvent {
-        let event_id = ProvenanceEventId::new(
-            identifier,
-        )
-        .expect("valid event identity");
+    fn create_event(identifier: &str) -> ProvenanceEvent {
+        let event_id = ProvenanceEventId::new(identifier).expect("valid event identity");
 
-        let kind = ProvenanceEventKind::new(
-            "compiler.transformation",
-        )
-        .expect("valid event kind");
+        let kind = ProvenanceEventKind::new("compiler.transformation").expect("valid event kind");
 
-        let actor = ProvenanceActor::new(
-            "zamani.compiler",
-        )
-        .expect("valid actor");
+        let actor = ProvenanceActor::new("zamani.compiler").expect("valid actor");
 
-        ProvenanceEvent::new(
-            event_id,
-            kind,
-            actor,
-            "test-operation",
-        )
-        .expect("valid provenance event")
+        ProvenanceEvent::new(event_id, kind, actor, "test-operation")
+            .expect("valid provenance event")
     }
 
     #[test]
     fn empty_provenance_has_stable_fingerprint() {
         let context = empty_context();
 
-        let first = fingerprint_context(&context)
-            .expect("fingerprinting succeeds");
+        let first = fingerprint_context(&context).expect("fingerprinting succeeds");
 
-        let second = fingerprint_context(&context)
-            .expect("fingerprinting succeeds");
+        let second = fingerprint_context(&context).expect("fingerprinting succeeds");
 
-        assert_eq!(
-            first,
-            second,
-        );
+        assert_eq!(first, second,);
 
-        assert_eq!(
-            first.event_count(),
-            0,
-        );
+        assert_eq!(first.event_count(), 0,);
     }
 
     #[test]
     fn provenance_event_changes_fingerprint() {
         let context = empty_context();
 
-        let before = fingerprint_context(&context)
-            .expect("initial fingerprint");
+        let before = fingerprint_context(&context).expect("initial fingerprint");
 
-        context.record(
-            create_event("event-1"),
-        )
-        .expect("event recording succeeds");
+        context
+            .record(create_event("event-1"))
+            .expect("event recording succeeds");
 
-        let after = fingerprint_context(&context)
-            .expect("updated fingerprint");
+        let after = fingerprint_context(&context).expect("updated fingerprint");
 
-        assert_ne!(
-            before.fingerprint(),
-            after.fingerprint(),
-        );
+        assert_ne!(before.fingerprint(), after.fingerprint(),);
 
-        assert_eq!(
-            after.event_count(),
-            1,
-        );
+        assert_eq!(after.event_count(), 1,);
     }
 
     #[test]
     fn identical_snapshots_have_identical_fingerprints() {
         let context = empty_context();
 
-        context.record(
-            create_event("event-1"),
-        )
-        .expect("event recording succeeds");
+        context
+            .record(create_event("event-1"))
+            .expect("event recording succeeds");
 
-        let first_snapshot = context.snapshot()
-            .expect("snapshot creation succeeds");
+        let first_snapshot = context.snapshot().expect("snapshot creation succeeds");
 
-        let second_snapshot = context.snapshot()
-            .expect("snapshot creation succeeds");
+        let second_snapshot = context.snapshot().expect("snapshot creation succeeds");
 
         assert_eq!(
-            fingerprint_snapshot(&first_snapshot)
-                .expect("first fingerprint"),
-            fingerprint_snapshot(&second_snapshot)
-                .expect("second fingerprint"),
+            fingerprint_snapshot(&first_snapshot).expect("first fingerprint"),
+            fingerprint_snapshot(&second_snapshot).expect("second fingerprint"),
         );
     }
 
@@ -1011,8 +785,7 @@ mod tests {
     fn fingerprint_schema_is_explicitly_versioned() {
         let context = empty_context();
 
-        let result = fingerprint_context(&context)
-            .expect("fingerprinting succeeds");
+        let result = fingerprint_context(&context).expect("fingerprinting succeeds");
 
         assert_eq!(
             result.schema_version(),
@@ -1024,36 +797,23 @@ mod tests {
     fn ledger_revision_does_not_define_content_identity() {
         let context = empty_context();
 
-        let first = fingerprint_context(&context)
-            .expect("first fingerprint");
+        let first = fingerprint_context(&context).expect("first fingerprint");
 
-        let _snapshot = context.snapshot()
-            .expect("snapshot");
+        let _snapshot = context.snapshot().expect("snapshot");
 
-        let second = fingerprint_context(&context)
-            .expect("second fingerprint");
+        let second = fingerprint_context(&context).expect("second fingerprint");
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn hexadecimal_representation_is_stable() {
         let context = empty_context();
 
-        let result = fingerprint_context(&context)
-            .expect("fingerprinting succeeds");
+        let result = fingerprint_context(&context).expect("fingerprinting succeeds");
 
-        assert_eq!(
-            result.to_hex().len(),
-            64,
-        );
+        assert_eq!(result.to_hex().len(), 64,);
 
-        assert_eq!(
-            result.to_string(),
-            result.to_hex(),
-        );
+        assert_eq!(result.to_string(), result.to_hex(),);
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -230,19 +229,17 @@ impl WorkBudget {
             return Ok(());
         }
 
-        Err(
-            ZuirError::new(
-                ZuirErrorKind::LimitExceeded,
-                format!("configured work budget exceeded: {description}"),
-            )
-            .with_phase(ErrorPhase::Configuration)
-            .with_note(format!(
-                "measured amount: {amount}; configured limit: {}",
-                self.limit
-                    .map(|value| value.to_string())
-                    .unwrap_or_else(|| "unlimited".to_owned())
-            )),
+        Err(ZuirError::new(
+            ZuirErrorKind::LimitExceeded,
+            format!("configured work budget exceeded: {description}"),
         )
+        .with_phase(ErrorPhase::Configuration)
+        .with_note(format!(
+            "measured amount: {amount}; configured limit: {}",
+            self.limit
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "unlimited".to_owned())
+        )))
     }
 }
 
@@ -347,9 +344,7 @@ fn valid_custom_budget_name(name: &str) -> bool {
     }
 
     name.bytes().all(|byte| {
-        byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || matches!(byte, b'.' | b'_' | b'-')
+        byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'_' | b'-')
     })
 }
 
@@ -444,9 +439,7 @@ impl ZuirConfig {
     }
 
     /// Iterate over explicitly configured budgets in deterministic key order.
-    pub fn configured_budgets(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&BudgetKind, &WorkBudget)> {
+    pub fn configured_budgets(&self) -> impl ExactSizeIterator<Item = (&BudgetKind, &WorkBudget)> {
         self.budgets.iter()
     }
 
@@ -473,10 +466,7 @@ impl ZuirConfig {
 
     /// Set the diagnostic retention-limit policy.
     #[must_use]
-    pub fn with_diagnostic_limit_policy(
-        mut self,
-        policy: DiagnosticLimitPolicy,
-    ) -> Self {
+    pub fn with_diagnostic_limit_policy(mut self, policy: DiagnosticLimitPolicy) -> Self {
         self.diagnostic_limit_policy = policy;
         self
     }
@@ -487,11 +477,7 @@ impl ZuirConfig {
     /// dimension while retaining an explicit entry in the configuration.
     /// Custom keys are validated again here so direct construction of the
     /// public `BudgetKind::Custom` variant cannot bypass validation.
-    pub fn with_budget(
-        mut self,
-        kind: BudgetKind,
-        budget: WorkBudget,
-    ) -> ZuirResult<Self> {
+    pub fn with_budget(mut self, kind: BudgetKind, budget: WorkBudget) -> ZuirResult<Self> {
         if let BudgetKind::Custom(name) = &kind {
             if !valid_custom_budget_name(name) {
                 return Err(configuration_error(
@@ -638,8 +624,7 @@ mod tests {
 
     #[test]
     fn custom_budget_can_be_added_and_removed() {
-        let kind = BudgetKind::custom("example.domain.units")
-            .expect("valid extension budget name");
+        let kind = BudgetKind::custom("example.domain.units").expect("valid extension budget name");
 
         let config = ZuirConfig::new()
             .with_budget(kind.clone(), WorkBudget::bounded(50))
@@ -653,11 +638,10 @@ mod tests {
 
     #[test]
     fn invalid_custom_key_cannot_enter_through_public_variant() {
-        let config = ZuirConfig::new()
-            .with_budget(
-                BudgetKind::Custom("invalid key".to_owned()),
-                WorkBudget::bounded(10),
-            );
+        let config = ZuirConfig::new().with_budget(
+            BudgetKind::Custom("invalid key".to_owned()),
+            WorkBudget::bounded(10),
+        );
 
         assert!(config.is_err());
     }

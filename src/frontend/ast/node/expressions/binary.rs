@@ -550,15 +550,11 @@ impl fmt::Display for BinaryExpressionError {
             }
 
             Self::InvalidOperatorNamespace => {
-                formatter.write_str(
-                    "binary expression operator namespace contains a NUL character",
-                )
+                formatter.write_str("binary expression operator namespace contains a NUL character")
             }
 
             Self::InvalidOperatorName => {
-                formatter.write_str(
-                    "binary expression operator name contains a NUL character",
-                )
+                formatter.write_str("binary expression operator name contains a NUL character")
             }
         }
     }
@@ -597,9 +593,9 @@ pub type BinaryExpressionResult<T> = Result<T, BinaryExpressionError>;
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct OperatorRef {
     /// Operator namespace.
-///
-/// The empty namespace may be used for operators belonging to the language's
-/// default operator namespace.
+    ///
+    /// The empty namespace may be used for operators belonging to the language's
+    /// default operator namespace.
     namespace: String,
 
     /// Source-level operator name.
@@ -639,9 +635,7 @@ impl OperatorRef {
     ///
     /// The empty namespace is intentional and means that semantic resolution
     /// should use the language's configured default operator namespace.
-    pub fn unqualified(
-        name: impl Into<String>,
-    ) -> BinaryExpressionResult<Self> {
+    pub fn unqualified(name: impl Into<String>) -> BinaryExpressionResult<Self> {
         let name = name.into();
 
         if name.is_empty() {
@@ -688,8 +682,7 @@ impl OperatorRef {
             return self.name.clone();
         }
 
-        let mut result =
-            String::with_capacity(self.namespace.len() + 1 + self.name.len());
+        let mut result = String::with_capacity(self.namespace.len() + 1 + self.name.len());
 
         result.push_str(&self.namespace);
         result.push(':');
@@ -733,12 +726,7 @@ impl fmt::Display for OperatorRef {
         if self.namespace.is_empty() {
             formatter.write_str(&self.name)
         } else {
-            write!(
-                formatter,
-                "{}:{}",
-                self.namespace,
-                self.name
-            )
+            write!(formatter, "{}:{}", self.namespace, self.name)
         }
     }
 }
@@ -851,11 +839,7 @@ impl BinaryExpression {
         operator: OperatorRef,
         right: NodeId,
     ) -> BinaryExpressionResult<Self> {
-        let node = Node::without_metadata(
-            id,
-            NodeKind::core(CoreNodeKind::BinaryExpression),
-            span,
-        );
+        let node = Node::without_metadata(id, NodeKind::core(CoreNodeKind::BinaryExpression), span);
 
         Self::new(node, left, operator, right)
     }
@@ -1004,8 +988,7 @@ impl BinaryExpression {
 
     /// Validates that the node has the correct canonical node kind.
     pub fn validate_node_kind(node: &Node) -> BinaryExpressionResult<()> {
-        let expected =
-            NodeKind::core(CoreNodeKind::BinaryExpression);
+        let expected = NodeKind::core(CoreNodeKind::BinaryExpression);
 
         if node.kind() != &expected {
             return Err(BinaryExpressionError::InvalidNodeKind {
@@ -1017,26 +1000,17 @@ impl BinaryExpression {
     }
 
     /// Validates the local operand-reference invariants.
-    pub fn validate_operands(
-        left: NodeId,
-        right: NodeId,
-    ) -> BinaryExpressionResult<()> {
+    pub fn validate_operands(left: NodeId, right: NodeId) -> BinaryExpressionResult<()> {
         if left.is_invalid() {
-            return Err(BinaryExpressionError::InvalidLeftOperand {
-                id: left,
-            });
+            return Err(BinaryExpressionError::InvalidLeftOperand { id: left });
         }
 
         if right.is_invalid() {
-            return Err(BinaryExpressionError::InvalidRightOperand {
-                id: right,
-            });
+            return Err(BinaryExpressionError::InvalidRightOperand { id: right });
         }
 
         if left == right {
-            return Err(BinaryExpressionError::SameOperand {
-                id: left,
-            });
+            return Err(BinaryExpressionError::SameOperand { id: left });
         }
 
         Ok(())
@@ -1077,20 +1051,14 @@ impl BinaryExpression {
     ///
     /// This operation changes source-level AST structure and therefore should
     /// normally be used by parser recovery or AST transformation code.
-    pub fn replace_operator(
-        &mut self,
-        operator: OperatorRef,
-    ) -> OperatorRef {
+    pub fn replace_operator(&mut self, operator: OperatorRef) -> OperatorRef {
         core::mem::replace(&mut self.operator, operator)
     }
 
     /// Replaces the left operand reference.
     ///
     /// The supplied ID must be valid and must not equal the right operand.
-    pub fn replace_left(
-        &mut self,
-        left: NodeId,
-    ) -> BinaryExpressionResult<NodeId> {
+    pub fn replace_left(&mut self, left: NodeId) -> BinaryExpressionResult<NodeId> {
         Self::validate_operands(left, self.right)?;
 
         Ok(core::mem::replace(&mut self.left, left))
@@ -1099,10 +1067,7 @@ impl BinaryExpression {
     /// Replaces the right operand reference.
     ///
     /// The supplied ID must be valid and must not equal the left operand.
-    pub fn replace_right(
-        &mut self,
-        right: NodeId,
-    ) -> BinaryExpressionResult<NodeId> {
+    pub fn replace_right(&mut self, right: NodeId) -> BinaryExpressionResult<NodeId> {
         Self::validate_operands(self.left, right)?;
 
         Ok(core::mem::replace(&mut self.right, right))
@@ -1145,17 +1110,11 @@ pub struct BinaryExpressionSummary {
 }
 
 impl fmt::Display for BinaryExpressionSummary {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "binary expression {} {} {} at {}",
-            self.left,
-            self.operator,
-            self.right,
-            self.span
+            self.left, self.operator, self.right, self.span
         )
     }
 }
@@ -1173,23 +1132,16 @@ mod tests {
     }
 
     fn span() -> Span {
-        Span::new(
-            crate::frontend::ast::node::source::SourceId::new(1),
-            10,
-            15,
-        )
+        Span::new(crate::frontend::ast::node::source::SourceId::new(1), 10, 15)
     }
 
     fn add_operator() -> OperatorRef {
-        OperatorRef::new("zamani", "add")
-            .expect("valid operator")
+        OperatorRef::new("zamani", "add").expect("valid operator")
     }
 
     #[test]
     fn operator_identity_is_namespaced_and_deterministic() {
-        let operator =
-            OperatorRef::new("zamani", "add")
-                .expect("valid operator");
+        let operator = OperatorRef::new("zamani", "add").expect("valid operator");
 
         assert_eq!(operator.namespace(), "zamani");
         assert_eq!(operator.name(), "add");
@@ -1199,9 +1151,7 @@ mod tests {
 
     #[test]
     fn unqualified_operator_is_supported() {
-        let operator =
-            OperatorRef::unqualified("+")
-                .expect("valid operator");
+        let operator = OperatorRef::unqualified("+").expect("valid operator");
 
         assert!(operator.is_unqualified());
         assert_eq!(operator.namespace(), "");
@@ -1213,30 +1163,21 @@ mod tests {
     fn empty_operator_name_is_rejected() {
         let result = OperatorRef::new("zamani", "");
 
-        assert_eq!(
-            result,
-            Err(BinaryExpressionError::EmptyOperatorName)
-        );
+        assert_eq!(result, Err(BinaryExpressionError::EmptyOperatorName));
     }
 
     #[test]
     fn empty_unqualified_operator_is_rejected() {
         let result = OperatorRef::unqualified("");
 
-        assert_eq!(
-            result,
-            Err(BinaryExpressionError::EmptyOperatorName)
-        );
+        assert_eq!(result, Err(BinaryExpressionError::EmptyOperatorName));
     }
 
     #[test]
     fn nul_in_operator_name_is_rejected() {
         let result = OperatorRef::new("zamani", "ad\0d");
 
-        assert_eq!(
-            result,
-            Err(BinaryExpressionError::InvalidOperatorName)
-        );
+        assert_eq!(result, Err(BinaryExpressionError::InvalidOperatorName));
     }
 
     #[test]
@@ -1287,53 +1228,43 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(BinaryExpressionError::SameOperand {
-                id: node_id(2)
-            })
+            Err(BinaryExpressionError::SameOperand { id: node_id(2) })
         );
     }
 
     #[test]
     fn valid_binary_expression_is_constructed() {
-        let expression =
-            BinaryExpression::without_metadata(
-                node_id(1),
-                span(),
-                node_id(2),
-                add_operator(),
-                node_id(3),
-            )
-            .expect("valid binary expression");
+        let expression = BinaryExpression::without_metadata(
+            node_id(1),
+            span(),
+            node_id(2),
+            add_operator(),
+            node_id(3),
+        )
+        .expect("valid binary expression");
 
         assert_eq!(expression.id(), node_id(1));
         assert_eq!(expression.left(), node_id(2));
         assert_eq!(expression.right(), node_id(3));
-        assert_eq!(
-            expression.operator().qualified_name(),
-            "zamani:add"
-        );
+        assert_eq!(expression.operator().qualified_name(), "zamani:add");
         assert_eq!(
             expression.node_kind(),
             &NodeKind::core(CoreNodeKind::BinaryExpression)
         );
         assert_eq!(expression.child_count(), 2);
-        assert_eq!(
-            expression.child_node_ids(),
-            [node_id(2), node_id(3)]
-        );
+        assert_eq!(expression.child_node_ids(), [node_id(2), node_id(3)]);
     }
 
     #[test]
     fn source_span_is_preserved() {
-        let expression =
-            BinaryExpression::without_metadata(
-                node_id(1),
-                span(),
-                node_id(2),
-                add_operator(),
-                node_id(3),
-            )
-            .expect("valid binary expression");
+        let expression = BinaryExpression::without_metadata(
+            node_id(1),
+            span(),
+            node_id(2),
+            add_operator(),
+            node_id(3),
+        )
+        .expect("valid binary expression");
 
         assert_eq!(expression.span(), &span());
     }
@@ -1344,36 +1275,32 @@ mod tests {
 
         metadata.insert(
             "documentation",
-            super::super::super::metadata::MetadataValue::String(
-                "example".to_owned(),
-            ),
+            super::super::super::metadata::MetadataValue::String("example".to_owned()),
         );
 
-        let expression =
-            BinaryExpression::from_parts(
-                node_id(1),
-                span(),
-                metadata.clone(),
-                node_id(2),
-                add_operator(),
-                node_id(3),
-            )
-            .expect("valid binary expression");
+        let expression = BinaryExpression::from_parts(
+            node_id(1),
+            span(),
+            metadata.clone(),
+            node_id(2),
+            add_operator(),
+            node_id(3),
+        )
+        .expect("valid binary expression");
 
         assert_eq!(expression.metadata(), &metadata);
     }
 
     #[test]
     fn references_detects_both_operands() {
-        let expression =
-            BinaryExpression::without_metadata(
-                node_id(1),
-                span(),
-                node_id(2),
-                add_operator(),
-                node_id(3),
-            )
-            .expect("valid binary expression");
+        let expression = BinaryExpression::without_metadata(
+            node_id(1),
+            span(),
+            node_id(2),
+            add_operator(),
+            node_id(3),
+        )
+        .expect("valid binary expression");
 
         assert!(expression.references(node_id(2)));
         assert!(expression.references(node_id(3)));
@@ -1382,28 +1309,25 @@ mod tests {
 
     #[test]
     fn operand_replacement_preserves_invariants() {
-        let mut expression =
-            BinaryExpression::without_metadata(
-                node_id(1),
-                span(),
-                node_id(2),
-                add_operator(),
-                node_id(3),
-            )
-            .expect("valid binary expression");
+        let mut expression = BinaryExpression::without_metadata(
+            node_id(1),
+            span(),
+            node_id(2),
+            add_operator(),
+            node_id(3),
+        )
+        .expect("valid binary expression");
 
-        let previous =
-            expression
-                .replace_left(node_id(4))
-                .expect("valid replacement");
+        let previous = expression
+            .replace_left(node_id(4))
+            .expect("valid replacement");
 
         assert_eq!(previous, node_id(2));
         assert_eq!(expression.left(), node_id(4));
 
-        let previous =
-            expression
-                .replace_right(node_id(5))
-                .expect("valid replacement");
+        let previous = expression
+            .replace_right(node_id(5))
+            .expect("valid replacement");
 
         assert_eq!(previous, node_id(3));
         assert_eq!(expression.right(), node_id(5));
@@ -1411,24 +1335,20 @@ mod tests {
 
     #[test]
     fn invalid_operand_replacement_is_rejected_without_mutation() {
-        let mut expression =
-            BinaryExpression::without_metadata(
-                node_id(1),
-                span(),
-                node_id(2),
-                add_operator(),
-                node_id(3),
-            )
-            .expect("valid binary expression");
+        let mut expression = BinaryExpression::without_metadata(
+            node_id(1),
+            span(),
+            node_id(2),
+            add_operator(),
+            node_id(3),
+        )
+        .expect("valid binary expression");
 
-        let result =
-            expression.replace_left(node_id(3));
+        let result = expression.replace_left(node_id(3));
 
         assert_eq!(
             result,
-            Err(BinaryExpressionError::SameOperand {
-                id: node_id(3)
-            })
+            Err(BinaryExpressionError::SameOperand { id: node_id(3) })
         );
 
         assert_eq!(expression.left(), node_id(2));
@@ -1437,30 +1357,28 @@ mod tests {
 
     #[test]
     fn validation_succeeds_for_valid_expression() {
-        let expression =
-            BinaryExpression::without_metadata(
-                node_id(1),
-                span(),
-                node_id(2),
-                add_operator(),
-                node_id(3),
-            )
-            .expect("valid binary expression");
+        let expression = BinaryExpression::without_metadata(
+            node_id(1),
+            span(),
+            node_id(2),
+            add_operator(),
+            node_id(3),
+        )
+        .expect("valid binary expression");
 
         assert_eq!(expression.validate_structure(), Ok(()));
     }
 
     #[test]
     fn diagnostic_summary_is_small_and_deterministic() {
-        let expression =
-            BinaryExpression::without_metadata(
-                node_id(1),
-                span(),
-                node_id(2),
-                add_operator(),
-                node_id(3),
-            )
-            .expect("valid binary expression");
+        let expression = BinaryExpression::without_metadata(
+            node_id(1),
+            span(),
+            node_id(2),
+            add_operator(),
+            node_id(3),
+        )
+        .expect("valid binary expression");
 
         let summary = expression.diagnostic_summary();
 
@@ -1473,36 +1391,28 @@ mod tests {
 
     #[test]
     fn serde_round_trip_preserves_binary_expression() {
-        let expression =
-            BinaryExpression::without_metadata(
-                node_id(1),
-                span(),
-                node_id(2),
-                add_operator(),
-                node_id(3),
-            )
-            .expect("valid binary expression");
+        let expression = BinaryExpression::without_metadata(
+            node_id(1),
+            span(),
+            node_id(2),
+            add_operator(),
+            node_id(3),
+        )
+        .expect("valid binary expression");
 
-        let encoded =
-            serde_json::to_string(&expression)
-                .expect("serialization succeeds");
+        let encoded = serde_json::to_string(&expression).expect("serialization succeeds");
 
         let decoded: BinaryExpression =
-            serde_json::from_str(&encoded)
-                .expect("deserialization succeeds");
+            serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert_eq!(decoded, expression);
     }
 
     #[test]
     fn operator_ordering_is_deterministic() {
-        let a =
-            OperatorRef::new("zamani", "add")
-                .expect("valid operator");
+        let a = OperatorRef::new("zamani", "add").expect("valid operator");
 
-        let b =
-            OperatorRef::new("zamani", "subtract")
-                .expect("valid operator");
+        let b = OperatorRef::new("zamani", "subtract").expect("valid operator");
 
         assert!(a < b);
     }

@@ -412,7 +412,9 @@ impl<S: ComplexScalar> StateVector<S> {
         if let Some(first) = amplitudes.get_mut(0) {
             *first = S::one();
         } else {
-            return Err(invalid_argument("state vector must contain at least one amplitude"));
+            return Err(invalid_argument(
+                "state vector must contain at least one amplitude",
+            ));
         }
 
         Ok(Self { qubits, amplitudes })
@@ -425,7 +427,11 @@ impl<S: ComplexScalar> StateVector<S> {
         let amplitude_count = checked_amplitude_count(qubits)?;
 
         if basis >= amplitude_count.get() {
-            return Err(out_of_bounds(basis, amplitude_count.get(), "state-vector basis"));
+            return Err(out_of_bounds(
+                basis,
+                amplitude_count.get(),
+                "state-vector basis",
+            ));
         }
 
         let mut state = Self::zero(qubits)?;
@@ -577,11 +583,7 @@ impl<S: ComplexScalar> StateVector<S> {
         StateVectorMetadata {
             qubits: self.qubits,
             amplitudes,
-            bytes: ByteCount::new(
-                amplitudes
-                    .get()
-                    .saturating_mul(S::BYTE_SIZE) as u64,
-            ),
+            bytes: ByteCount::new(amplitudes.get().saturating_mul(S::BYTE_SIZE) as u64),
             bytes_per_amplitude: S::BYTE_SIZE,
         }
     }
@@ -782,11 +784,10 @@ impl<S: ComplexScalar> StateVector<S> {
                     .copied()
                     .ok_or_else(|| out_of_bounds(low, self.amplitudes.len(), "state-vector"))?;
 
-                let a1 = self
-                    .amplitudes
-                    .get(high)
-                    .copied()
-                    .ok_or_else(|| out_of_bounds(high, self.amplitudes.len(), "state-vector"))?;
+                let a1 =
+                    self.amplitudes.get(high).copied().ok_or_else(|| {
+                        out_of_bounds(high, self.amplitudes.len(), "state-vector")
+                    })?;
 
                 let new0 = matrix[0][0] * a0 + matrix[0][1] * a1;
                 let new1 = matrix[1][0] * a0 + matrix[1][1] * a1;
@@ -857,17 +858,14 @@ impl<S: ComplexScalar> StateVector<S> {
                     .ok_or_else(|| arithmetic_overflow("controlled gate high index"))?;
 
                 if (low & control_mask) != 0 {
-                    let a0 = self
-                        .amplitudes
-                        .get(low)
-                        .copied()
-                        .ok_or_else(|| out_of_bounds(low, self.amplitudes.len(), "state-vector"))?;
+                    let a0 =
+                        self.amplitudes.get(low).copied().ok_or_else(|| {
+                            out_of_bounds(low, self.amplitudes.len(), "state-vector")
+                        })?;
 
-                    let a1 = self
-                        .amplitudes
-                        .get(high)
-                        .copied()
-                        .ok_or_else(|| out_of_bounds(high, self.amplitudes.len(), "state-vector"))?;
+                    let a1 = self.amplitudes.get(high).copied().ok_or_else(|| {
+                        out_of_bounds(high, self.amplitudes.len(), "state-vector")
+                    })?;
 
                     let new0 = matrix[0][0] * a0 + matrix[0][1] * a1;
                     let new1 = matrix[1][0] * a0 + matrix[1][1] * a1;
@@ -945,13 +943,9 @@ impl<S: ComplexScalar> StateVector<S> {
 
             let mut i = 0usize;
             while i < 4 {
-                input[i] = self
-                    .amplitudes
-                    .get(indices[i])
-                    .copied()
-                    .ok_or_else(|| {
-                        out_of_bounds(indices[i], self.amplitudes.len(), "state-vector")
-                    })?;
+                input[i] = self.amplitudes.get(indices[i]).copied().ok_or_else(|| {
+                    out_of_bounds(indices[i], self.amplitudes.len(), "state-vector")
+                })?;
                 i += 1;
             }
 
@@ -1060,13 +1054,9 @@ impl<S: ComplexScalar> StateVector<S> {
 
                 let mut i = 0usize;
                 while i < local_dimension {
-                    input[i] = self
-                        .amplitudes
-                        .get(targets[i])
-                        .copied()
-                        .ok_or_else(|| {
-                            out_of_bounds(targets[i], state_dimension, "state-vector")
-                        })?;
+                    input[i] = self.amplitudes.get(targets[i]).copied().ok_or_else(|| {
+                        out_of_bounds(targets[i], state_dimension, "state-vector")
+                    })?;
                     i += 1;
                 }
 
@@ -1113,35 +1103,17 @@ impl<S: ComplexScalar> StateVector<S> {
 
     /// Applies Pauli-X.
     pub fn x(&mut self, qubit: usize) -> Result<(), MemoryError> {
-        self.apply_single_qubit_matrix(
-            qubit,
-            [
-                [S::zero(), S::one()],
-                [S::one(), S::zero()],
-            ],
-        )
+        self.apply_single_qubit_matrix(qubit, [[S::zero(), S::one()], [S::one(), S::zero()]])
     }
 
     /// Applies Pauli-Y.
     pub fn y(&mut self, qubit: usize) -> Result<(), MemoryError> {
-        self.apply_single_qubit_matrix(
-            qubit,
-            [
-                [S::zero(), -S::i()],
-                [S::i(), S::zero()],
-            ],
-        )
+        self.apply_single_qubit_matrix(qubit, [[S::zero(), -S::i()], [S::i(), S::zero()]])
     }
 
     /// Applies Pauli-Z.
     pub fn z(&mut self, qubit: usize) -> Result<(), MemoryError> {
-        self.apply_single_qubit_matrix(
-            qubit,
-            [
-                [S::one(), S::zero()],
-                [S::zero(), -S::one()],
-            ],
-        )
+        self.apply_single_qubit_matrix(qubit, [[S::one(), S::zero()], [S::zero(), -S::one()]])
     }
 
     /// Applies Hadamard.
@@ -1152,13 +1124,7 @@ impl<S: ComplexScalar> StateVector<S> {
 
         let half = S::from_real(scale).map_err(|_| invalid_argument("Hadamard scalar"))?;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [
-                [half, half],
-                [half, -half],
-            ],
-        )
+        self.apply_single_qubit_matrix(qubit, [[half, half], [half, -half]])
     }
 
     /// Applies a phase rotation:
@@ -1171,13 +1137,7 @@ impl<S: ComplexScalar> StateVector<S> {
         let rotation = S::try_from_polar(real_one::<S>(), phase)
             .map_err(|_| invalid_argument("non-finite phase rotation"))?;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [
-                [one, S::zero()],
-                [S::zero(), rotation],
-            ],
-        )
+        self.apply_single_qubit_matrix(qubit, [[one, S::zero()], [S::zero(), rotation]])
     }
 
     /// Applies an RZ rotation:
@@ -1196,13 +1156,7 @@ impl<S: ComplexScalar> StateVector<S> {
         let lower = S::try_from_polar(real_one::<S>(), half)
             .map_err(|_| invalid_argument("non-finite RZ angle"))?;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [
-                [upper, S::zero()],
-                [S::zero(), lower],
-            ],
-        )
+        self.apply_single_qubit_matrix(qubit, [[upper, S::zero()], [S::zero(), lower]])
     }
 
     /// Applies an RX rotation.
@@ -1217,13 +1171,7 @@ impl<S: ComplexScalar> StateVector<S> {
         let minus_i_s = -S::from_real(sine).map_err(|_| invalid_argument("RX sine"))? * imaginary;
         let plus_i_s = S::from_real(sine).map_err(|_| invalid_argument("RX sine"))? * imaginary;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [
-                [c, minus_i_s],
-                [minus_i_s, c],
-            ],
-        )?;
+        self.apply_single_qubit_matrix(qubit, [[c, minus_i_s], [minus_i_s, c]])?;
 
         let _ = plus_i_s;
 
@@ -1239,13 +1187,7 @@ impl<S: ComplexScalar> StateVector<S> {
         let c = S::from_real(cosine).map_err(|_| invalid_argument("RY cosine"))?;
         let s = S::from_real(sine).map_err(|_| invalid_argument("RY sine"))?;
 
-        self.apply_single_qubit_matrix(
-            qubit,
-            [
-                [c, -s],
-                [s, c],
-            ],
-        )
+        self.apply_single_qubit_matrix(qubit, [[c, -s], [s, c]])
     }
 
     /// Applies CNOT.
@@ -1253,10 +1195,7 @@ impl<S: ComplexScalar> StateVector<S> {
         self.apply_controlled_single_qubit_matrix(
             control,
             target,
-            [
-                [S::zero(), S::one()],
-                [S::one(), S::zero()],
-            ],
+            [[S::zero(), S::one()], [S::one(), S::zero()]],
         )
     }
 
@@ -1313,17 +1252,13 @@ impl<S: ComplexScalar> StateVector<S> {
                 let swapped = index | first_mask;
                 let swapped = swapped & !second_mask;
 
-                let a = self
-                    .amplitudes
-                    .get(index)
-                    .copied()
-                    .ok_or_else(|| out_of_bounds(index, self.amplitudes.len(), "state-vector"))?;
+                let a =
+                    self.amplitudes.get(index).copied().ok_or_else(|| {
+                        out_of_bounds(index, self.amplitudes.len(), "state-vector")
+                    })?;
 
-                let b = self
-                    .amplitudes
-                    .get(swapped)
-                    .copied()
-                    .ok_or_else(|| {
+                let b =
+                    self.amplitudes.get(swapped).copied().ok_or_else(|| {
                         out_of_bounds(swapped, self.amplitudes.len(), "state-vector")
                     })?;
 
@@ -1408,8 +1343,9 @@ impl<S: ComplexScalar> StateVector<S> {
                     *value = S::zero();
                 }
             } else if let Some(value) = self.amplitudes.get_mut(index) {
-                *value = *value * S::from_real(inverse_norm)
-                    .map_err(|_| invalid_argument("measurement normalization"))?;
+                *value = *value
+                    * S::from_real(inverse_norm)
+                        .map_err(|_| invalid_argument("measurement normalization"))?;
             }
 
             index += 1;
@@ -1424,10 +1360,7 @@ impl<S: ComplexScalar> StateVector<S> {
     /// Samples and collapses the complete computational basis.
     ///
     /// The caller supplies one sample in `[0, 1)`.
-    pub fn measure_basis(
-        &mut self,
-        sample: S::Real,
-    ) -> Result<BasisMeasurement<S>, MemoryError> {
+    pub fn measure_basis(&mut self, sample: S::Real) -> Result<BasisMeasurement<S>, MemoryError> {
         if !sample.is_finite() || sample < real_zero::<S>() || sample >= real_one::<S>() {
             return Err(invalid_argument(
                 "measurement sample must be finite and in [0, 1)",
@@ -1627,9 +1560,7 @@ impl<S: ComplexScalar> StateVector<S> {
                 let transformed0 = matrix[0][0] * a0 + matrix[0][1] * a1;
                 let transformed1 = matrix[1][0] * a0 + matrix[1][1] * a1;
 
-                result = result
-                    + a0.conjugate() * transformed0
-                    + a1.conjugate() * transformed1;
+                result = result + a0.conjugate() * transformed0 + a1.conjugate() * transformed1;
 
                 offset += 1;
             }
@@ -1736,11 +1667,10 @@ impl<S: ComplexScalar> StateVector<S> {
                 new_position += 1;
             }
 
-            output[new_index] = self
-                .amplitudes
-                .get(old_index)
-                .copied()
-                .ok_or_else(|| out_of_bounds(old_index, self.amplitudes.len(), "state-vector"))?;
+            output[new_index] =
+                self.amplitudes.get(old_index).copied().ok_or_else(|| {
+                    out_of_bounds(old_index, self.amplitudes.len(), "state-vector")
+                })?;
 
             new_index += 1;
         }
@@ -1994,10 +1924,7 @@ where
 
 fn approximately_one<R>(value: R, tolerance: R) -> bool
 where
-    R: Copy
-        + PartialOrd
-        + PartialEq
-        + core::ops::Sub<Output = R>,
+    R: Copy + PartialOrd + PartialEq + core::ops::Sub<Output = R>,
 {
     let one = value / value;
 
@@ -2087,9 +2014,7 @@ fn validate_permutation(permutation: &[usize], qubits: usize) -> Result<(), Memo
 
 fn normalize_slice<S: ComplexScalar>(amplitudes: &mut [S]) -> Result<(), MemoryError> {
     if amplitudes.is_empty() {
-        return Err(invalid_argument(
-            "cannot normalize an empty state-vector",
-        ));
+        return Err(invalid_argument("cannot normalize an empty state-vector"));
     }
 
     if amplitudes.iter().any(|value| !value.is_finite()) {
@@ -2098,9 +2023,7 @@ fn normalize_slice<S: ComplexScalar>(amplitudes: &mut [S]) -> Result<(), MemoryE
 
     let norm_squared = amplitudes
         .iter()
-        .fold(real_zero::<S>(), |acc, value| {
-            acc + value.norm_squared()
-        });
+        .fold(real_zero::<S>(), |acc, value| acc + value.norm_squared());
 
     if norm_squared <= real_zero::<S>() {
         return Err(invalid_argument(
@@ -2110,8 +2033,7 @@ fn normalize_slice<S: ComplexScalar>(amplitudes: &mut [S]) -> Result<(), MemoryE
 
     let inverse = reciprocal_sqrt(norm_squared)?;
 
-    let scale =
-        S::from_real(inverse).map_err(|_| invalid_argument("state normalization scale"))?;
+    let scale = S::from_real(inverse).map_err(|_| invalid_argument("state normalization scale"))?;
 
     for value in amplitudes {
         *value = *value * scale;
@@ -2159,27 +2081,21 @@ mod tests {
 
     #[test]
     fn hadamard_creates_plus_state() {
-        let mut state =
-            StateVector::<Complex64>::zero(QubitCount::new(1)).expect("valid state");
+        let mut state = StateVector::<Complex64>::zero(QubitCount::new(1)).expect("valid state");
 
         state.h(0).expect("hadamard");
 
         let scale = 1.0 / 2.0_f64.sqrt();
 
-        assert!(
-            (state.amplitude(0).expect("a0").real() - scale).abs() < 1.0e-12
-        );
-        assert!(
-            (state.amplitude(1).expect("a1").real() - scale).abs() < 1.0e-12
-        );
+        assert!((state.amplitude(0).expect("a0").real() - scale).abs() < 1.0e-12);
+        assert!((state.amplitude(1).expect("a1").real() - scale).abs() < 1.0e-12);
 
         assert!(state.is_normalized());
     }
 
     #[test]
     fn x_flips_basis_state() {
-        let mut state =
-            StateVector::<Complex64>::zero(QubitCount::new(1)).expect("valid state");
+        let mut state = StateVector::<Complex64>::zero(QubitCount::new(1)).expect("valid state");
 
         state.x(0).expect("X");
 
@@ -2189,8 +2105,7 @@ mod tests {
 
     #[test]
     fn bell_state_has_expected_amplitudes() {
-        let mut state =
-            StateVector::<Complex64>::zero(QubitCount::new(2)).expect("valid state");
+        let mut state = StateVector::<Complex64>::zero(QubitCount::new(2)).expect("valid state");
 
         state.h(0).expect("H");
         state.cnot(0, 1).expect("CNOT");
@@ -2208,8 +2123,7 @@ mod tests {
 
     #[test]
     fn probability_distribution_is_normalized() {
-        let mut state =
-            StateVector::<Complex64>::zero(QubitCount::new(2)).expect("valid state");
+        let mut state = StateVector::<Complex64>::zero(QubitCount::new(2)).expect("valid state");
 
         state.h(0).expect("H");
         state.h(1).expect("H");
@@ -2227,8 +2141,7 @@ mod tests {
 
     #[test]
     fn measurement_collapses_state() {
-        let mut state =
-            StateVector::<Complex64>::zero(QubitCount::new(1)).expect("valid state");
+        let mut state = StateVector::<Complex64>::zero(QubitCount::new(1)).expect("valid state");
 
         state.h(0).expect("H");
 
@@ -2241,8 +2154,7 @@ mod tests {
 
     #[test]
     fn reset_returns_qubit_to_zero() {
-        let mut state =
-            StateVector::<Complex64>::zero(QubitCount::new(1)).expect("valid state");
+        let mut state = StateVector::<Complex64>::zero(QubitCount::new(1)).expect("valid state");
 
         state.x(0).expect("X");
         state.reset_qubit(0).expect("reset");
@@ -2253,8 +2165,7 @@ mod tests {
 
     #[test]
     fn swap_exchanges_qubits() {
-        let mut state =
-            StateVector::<Complex64>::basis(QubitCount::new(2), 1).expect("basis");
+        let mut state = StateVector::<Complex64>::basis(QubitCount::new(2), 1).expect("basis");
 
         state.swap(0, 1).expect("swap");
 
@@ -2263,11 +2174,9 @@ mod tests {
 
     #[test]
     fn tensor_product_has_expected_dimension() {
-        let left =
-            StateVector::<Complex64>::basis(QubitCount::new(1), 1).expect("left");
+        let left = StateVector::<Complex64>::basis(QubitCount::new(1), 1).expect("left");
 
-        let right =
-            StateVector::<Complex64>::basis(QubitCount::new(1), 0).expect("right");
+        let right = StateVector::<Complex64>::basis(QubitCount::new(1), 0).expect("right");
 
         let combined = left.tensor_product(&right).expect("tensor product");
 
@@ -2277,8 +2186,7 @@ mod tests {
 
     #[test]
     fn fidelity_of_identical_states_is_one() {
-        let state =
-            StateVector::<Complex64>::zero(QubitCount::new(2)).expect("state");
+        let state = StateVector::<Complex64>::zero(QubitCount::new(2)).expect("state");
 
         let fidelity = state.fidelity(&state).expect("fidelity");
 
@@ -2295,29 +2203,23 @@ mod tests {
 
     #[test]
     fn non_finite_amplitude_is_rejected() {
-        let result = StateVector::<Complex64>::from_amplitudes(vec![
-            c(f64::NAN, 0.0),
-            c(0.0, 0.0),
-        ]);
+        let result = StateVector::<Complex64>::from_amplitudes(vec![c(f64::NAN, 0.0), c(0.0, 0.0)]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn non_normalized_state_is_rejected() {
-        let result =
-            StateVector::<Complex64>::from_amplitudes(vec![c(1.0, 0.0), c(1.0, 0.0)]);
+        let result = StateVector::<Complex64>::from_amplitudes(vec![c(1.0, 0.0), c(1.0, 0.0)]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn normalized_constructor_normalizes() {
-        let state = StateVector::<Complex64>::from_amplitudes_normalized(vec![
-            c(1.0, 0.0),
-            c(1.0, 0.0),
-        ])
-        .expect("normalization");
+        let state =
+            StateVector::<Complex64>::from_amplitudes_normalized(vec![c(1.0, 0.0), c(1.0, 0.0)])
+                .expect("normalization");
 
         assert!(state.is_normalized());
 
@@ -2328,8 +2230,7 @@ mod tests {
 
     #[test]
     fn permutation_swaps_qubits() {
-        let state =
-            StateVector::<Complex64>::basis(QubitCount::new(2), 1).expect("state");
+        let state = StateVector::<Complex64>::basis(QubitCount::new(2), 1).expect("state");
 
         let swapped = state.permuted(&[1, 0]).expect("permutation");
 
@@ -2338,8 +2239,7 @@ mod tests {
 
     #[test]
     fn zero_qubit_state_is_valid() {
-        let state =
-            StateVector::<Complex64>::zero(QubitCount::new(0)).expect("zero-qubit state");
+        let state = StateVector::<Complex64>::zero(QubitCount::new(0)).expect("zero-qubit state");
 
         assert_eq!(state.amplitude_count().get(), 1);
         assert!(state.is_normalized());
@@ -2347,8 +2247,7 @@ mod tests {
 
     #[test]
     fn metadata_is_provider_neutral() {
-        let state =
-            StateVector::<Complex64>::zero(QubitCount::new(3)).expect("state");
+        let state = StateVector::<Complex64>::zero(QubitCount::new(3)).expect("state");
 
         let metadata = state.metadata();
 

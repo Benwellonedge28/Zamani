@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -123,11 +122,7 @@ use core::fmt;
 use std::error::Error as StdError;
 use std::time::Duration;
 
-use crate::stdlib::networking::addresses::{
-    AddressDescriptor,
-    AddressValue,
-    ResolvedAddress,
-};
+use crate::stdlib::networking::addresses::{AddressDescriptor, AddressValue, ResolvedAddress};
 
 // ============================================================================
 // IDENTIFIER VALIDATION
@@ -158,10 +153,7 @@ fn is_valid_qualified_identifier(value: &str) -> bool {
         }
 
         bytes.all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || byte == b'_'
-                || byte == b'-'
-                || byte == b'.'
+            byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-' || byte == b'.'
         })
     })
 }
@@ -264,10 +256,7 @@ pub struct TransportError {
 impl TransportError {
     /// Creates a transport error.
     #[must_use]
-    pub fn new(
-        kind: TransportErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: TransportErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -309,8 +298,7 @@ impl fmt::Display for TransportError {
         write!(
             formatter,
             "network transport error [{}]: {}",
-            self.kind,
-            self.message
+            self.kind, self.message
         )
     }
 }
@@ -326,10 +314,7 @@ impl StdError for TransportError {
 /// Result type for transport operations.
 pub type TransportResult<T> = Result<T, TransportError>;
 
-fn transport_error(
-    kind: TransportErrorKind,
-    message: impl Into<String>,
-) -> TransportError {
+fn transport_error(kind: TransportErrorKind, message: impl Into<String>) -> TransportError {
     TransportError::new(kind, message)
 }
 
@@ -489,10 +474,7 @@ pub struct TransportProperty {
 
 impl TransportProperty {
     /// Creates a validated transport property.
-    pub fn new(
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> TransportResult<Self> {
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> TransportResult<Self> {
         let key = key.into();
         let value = value.into();
 
@@ -550,11 +532,7 @@ pub struct TransportRequest {
 impl TransportRequest {
     /// Creates a transport request.
     #[must_use]
-    pub fn new(
-        transport: TransportId,
-        mode: TransportMode,
-        address: AddressDescriptor,
-    ) -> Self {
+    pub fn new(transport: TransportId, mode: TransportMode, address: AddressDescriptor) -> Self {
         Self {
             transport,
             mode,
@@ -653,10 +631,7 @@ impl TransportCapability {
 
     /// Attaches a human-readable description.
     #[must_use]
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -693,10 +668,7 @@ pub struct TransportProviderInfo {
 
 impl TransportProviderInfo {
     /// Creates provider metadata.
-    pub fn new(
-        identity: impl Into<String>,
-        version: impl Into<String>,
-    ) -> TransportResult<Self> {
+    pub fn new(identity: impl Into<String>, version: impl Into<String>) -> TransportResult<Self> {
         let identity = identity.into();
         let version = version.into();
 
@@ -707,9 +679,7 @@ impl TransportProviderInfo {
             ));
         }
 
-        if version.trim().is_empty()
-            || version.chars().any(char::is_control)
-        {
+        if version.trim().is_empty() || version.chars().any(char::is_control) {
             return Err(transport_error(
                 TransportErrorKind::InvalidRequest,
                 "invalid provider version",
@@ -741,10 +711,7 @@ impl TransportProviderInfo {
 
     /// Adds a provider capability.
     #[must_use]
-    pub fn with_capability(
-        mut self,
-        capability: TransportCapability,
-    ) -> Self {
+    pub fn with_capability(mut self, capability: TransportCapability) -> Self {
         self.capabilities.push(capability);
         self
     }
@@ -909,11 +876,7 @@ pub trait DatagramTransport: Send + Sync {
     ///
     /// Returning a smaller length is not a successful complete datagram
     /// transfer and must be treated as an error by the implementation.
-    fn send_to(
-        &self,
-        destination: &ResolvedAddress,
-        payload: &[u8],
-    ) -> TransportResult<usize>;
+    fn send_to(&self, destination: &ResolvedAddress, payload: &[u8]) -> TransportResult<usize>;
 
     /// Receives one datagram.
     ///
@@ -957,10 +920,7 @@ pub trait TransportProvider: Send + Sync {
     ) -> TransportResult<Box<dyn StreamConnection>>;
 
     /// Creates a stream listener.
-    fn bind_stream(
-        &self,
-        request: &TransportRequest,
-    ) -> TransportResult<Box<dyn StreamListener>>;
+    fn bind_stream(&self, request: &TransportRequest) -> TransportResult<Box<dyn StreamListener>>;
 
     /// Creates a datagram transport.
     fn bind_datagram(
@@ -977,10 +937,7 @@ pub trait TransportProvider: Send + Sync {
 ///
 /// This helper prevents a provider from claiming to have transferred more
 /// bytes than the caller supplied.
-pub fn validate_transfer_count(
-    transferred: usize,
-    supplied: usize,
-) -> TransportResult<usize> {
+pub fn validate_transfer_count(transferred: usize, supplied: usize) -> TransportResult<usize> {
     if transferred > supplied {
         return Err(transport_error(
             TransportErrorKind::InvalidProviderResult,
@@ -994,10 +951,7 @@ pub fn validate_transfer_count(
 /// Validates that a datagram was transferred completely.
 ///
 /// Unlike stream writes, datagram sends must preserve message boundaries.
-pub fn validate_datagram_transfer(
-    transferred: usize,
-    supplied: usize,
-) -> TransportResult<usize> {
+pub fn validate_datagram_transfer(transferred: usize, supplied: usize) -> TransportResult<usize> {
     validate_transfer_count(transferred, supplied)?;
 
     if transferred != supplied {
@@ -1011,10 +965,7 @@ pub fn validate_datagram_transfer(
 }
 
 /// Validates a provider's receive count against buffer capacity.
-pub fn validate_receive_count(
-    received: usize,
-    capacity: usize,
-) -> TransportResult<usize> {
+pub fn validate_receive_count(received: usize, capacity: usize) -> TransportResult<usize> {
     if received > capacity {
         return Err(transport_error(
             TransportErrorKind::InvalidProviderResult,
@@ -1032,10 +983,7 @@ pub fn validate_receive_count(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::stdlib::networking::addresses::{
-        AddressFamilyId,
-        AddressValue,
-    };
+    use crate::stdlib::networking::addresses::{AddressFamilyId, AddressValue};
 
     #[test]
     fn transport_identity_accepts_open_world_names() {
@@ -1075,40 +1023,23 @@ mod tests {
             address,
         )
         .with_timeout(Duration::from_secs(5))
-        .with_property(
-            TransportProperty::new(
-                "network::quality",
-                "reliable",
-            )
-            .unwrap(),
-        );
+        .with_property(TransportProperty::new("network::quality", "reliable").unwrap());
 
         assert_eq!(request.transport().as_str(), "network::tcp");
         assert_eq!(request.mode().as_str(), TransportMode::STREAM);
         assert_eq!(request.timeout(), Some(Duration::from_secs(5)));
-        assert_eq!(
-            request.properties_named("network::quality").count(),
-            1
-        );
+        assert_eq!(request.properties_named("network::quality").count(), 1);
     }
 
     #[test]
     fn provider_metadata_is_extensible() {
-        let info = TransportProviderInfo::new(
-            "provider::example",
-            "1.0.0",
-        )
-        .unwrap()
-        .with_transport(TransportId::new("network::quic").unwrap())
-        .with_mode(TransportMode::stream())
-        .with_capability(
-            TransportCapability::new("network::reliable")
-                .unwrap(),
-        );
+        let info = TransportProviderInfo::new("provider::example", "1.0.0")
+            .unwrap()
+            .with_transport(TransportId::new("network::quic").unwrap())
+            .with_mode(TransportMode::stream())
+            .with_capability(TransportCapability::new("network::reliable").unwrap());
 
-        assert!(info.supports_transport(
-            &TransportId::new("network::quic").unwrap()
-        ));
+        assert!(info.supports_transport(&TransportId::new("network::quic").unwrap()));
 
         assert!(info.supports_mode(&TransportMode::stream()));
 
@@ -1143,10 +1074,7 @@ mod tests {
 
         let source = ResolvedAddress::new(family, value);
 
-        let datagram = ReceivedDatagram::new(
-            source.clone(),
-            vec![1, 2, 3, 4],
-        );
+        let datagram = ReceivedDatagram::new(source.clone(), vec![1, 2, 3, 4]);
 
         assert_eq!(datagram.source(), &source);
         assert_eq!(datagram.payload(), &[1, 2, 3, 4]);

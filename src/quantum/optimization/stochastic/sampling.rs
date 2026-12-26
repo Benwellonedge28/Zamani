@@ -34,10 +34,7 @@ pub type SamplingResult<T> = Result<T, SamplingError>;
 #[derive(Debug, Clone, PartialEq)]
 pub enum SamplingError {
     /// Requested sample is larger than its population.
-    SampleLargerThanPopulation {
-        requested: usize,
-        population: usize,
-    },
+    SampleLargerThanPopulation { requested: usize, population: usize },
 
     /// A non-empty observation is required.
     EmptyPopulation,
@@ -49,15 +46,10 @@ pub enum SamplingError {
     },
 
     /// Confidence must satisfy 0 < confidence < 1.
-    InvalidConfidenceLevel {
-        confidence: f64,
-    },
+    InvalidConfidenceLevel { confidence: f64 },
 
     /// An observation must be finite.
-    NonFiniteObservation {
-        index: usize,
-        value: f64,
-    },
+    NonFiniteObservation { index: usize, value: f64 },
 
     /// Supplied counts are inconsistent.
     InvalidObservationCount {
@@ -66,9 +58,7 @@ pub enum SamplingError {
     },
 
     /// Checked integer arithmetic detected overflow.
-    ArithmeticOverflow {
-        operation: &'static str,
-    },
+    ArithmeticOverflow { operation: &'static str },
 }
 
 impl fmt::Display for SamplingError {
@@ -82,23 +72,13 @@ impl fmt::Display for SamplingError {
                 "sample size {requested} exceeds population size {population}"
             ),
 
-            Self::EmptyPopulation => {
-                f.write_str("population is empty")
+            Self::EmptyPopulation => f.write_str("population is empty"),
+
+            Self::InvalidSampleSize { requested, reason } => {
+                write!(f, "invalid sample size {requested}: {reason}")
             }
 
-            Self::InvalidSampleSize {
-                requested,
-                reason,
-            } => {
-                write!(
-                    f,
-                    "invalid sample size {requested}: {reason}"
-                )
-            }
-
-            Self::InvalidConfidenceLevel {
-                confidence,
-            } => {
+            Self::InvalidConfidenceLevel { confidence } => {
                 write!(
                     f,
                     "invalid confidence level {confidence}; \
@@ -106,14 +86,8 @@ impl fmt::Display for SamplingError {
                 )
             }
 
-            Self::NonFiniteObservation {
-                index,
-                value,
-            } => {
-                write!(
-                    f,
-                    "observation {index} is not finite: {value}"
-                )
+            Self::NonFiniteObservation { index, value } => {
+                write!(f, "observation {index} is not finite: {value}")
             }
 
             Self::InvalidObservationCount {
@@ -127,13 +101,8 @@ impl fmt::Display for SamplingError {
                 )
             }
 
-            Self::ArithmeticOverflow {
-                operation,
-            } => {
-                write!(
-                    f,
-                    "integer overflow while calculating {operation}"
-                )
+            Self::ArithmeticOverflow { operation } => {
+                write!(f, "integer overflow while calculating {operation}")
             }
         }
     }
@@ -169,17 +138,13 @@ impl DeterministicRng {
     /// Produces the next 64-bit value.
     #[must_use]
     pub fn next_u64(&mut self) -> u64 {
-        self.state = self
-            .state
-            .wrapping_add(0x9E37_79B9_7F4A_7C15);
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
         let mut z = self.state;
 
-        z = (z ^ (z >> 30))
-            .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-        z = (z ^ (z >> 27))
-            .wrapping_mul(0x94D0_49BB_1331_11EB);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
         z ^ (z >> 31)
     }
@@ -187,10 +152,7 @@ impl DeterministicRng {
     /// Returns a uniformly distributed value in `[0, upper)`.
     ///
     /// Rejection sampling prevents modulo bias.
-    pub fn gen_below(
-        &mut self,
-        upper: usize,
-    ) -> SamplingResult<usize> {
+    pub fn gen_below(&mut self, upper: usize) -> SamplingResult<usize> {
         if upper == 0 {
             return Err(SamplingError::InvalidSampleSize {
                 requested: 0,
@@ -198,10 +160,8 @@ impl DeterministicRng {
             });
         }
 
-        let upper = u64::try_from(upper).map_err(|_| {
-            SamplingError::ArithmeticOverflow {
-                operation: "converting random upper bound to u64",
-            }
+        let upper = u64::try_from(upper).map_err(|_| SamplingError::ArithmeticOverflow {
+            operation: "converting random upper bound to u64",
         })?;
 
         let threshold = upper.wrapping_neg() % upper;
@@ -229,14 +189,8 @@ pub struct SamplingConfig {
 
 impl SamplingConfig {
     /// Creates a sampling configuration.
-    pub const fn new(
-        sample_size: usize,
-        seed: u64,
-    ) -> Self {
-        Self {
-            sample_size,
-            seed,
-        }
+    pub const fn new(sample_size: usize, seed: u64) -> Self {
+        Self { sample_size, seed }
     }
 
     /// Returns the requested sample size.
@@ -254,10 +208,7 @@ impl SamplingConfig {
 
 impl Default for SamplingConfig {
     fn default() -> Self {
-        Self::new(
-            1024,
-            0x5A4D_4E49_5341_4D50,
-        )
+        Self::new(1024, 0x5A4D_4E49_5341_4D50)
     }
 }
 
@@ -296,11 +247,7 @@ pub struct IndexSample {
 }
 
 impl IndexSample {
-    fn new(
-        mut indices: Vec<usize>,
-        population_size: usize,
-        seed: u64,
-    ) -> Self {
+    fn new(mut indices: Vec<usize>, population_size: usize, seed: u64) -> Self {
         indices.sort_unstable();
 
         Self {
@@ -341,13 +288,8 @@ impl IndexSample {
     }
 
     /// Iterates over optimizer operation references.
-    pub fn operations(
-        &self,
-    ) -> impl Iterator<Item = SampledOperation> + '_ {
-        self.indices
-            .iter()
-            .copied()
-            .map(SampledOperation::new)
+    pub fn operations(&self) -> impl Iterator<Item = SampledOperation> + '_ {
+        self.indices.iter().copied().map(SampledOperation::new)
     }
 }
 
@@ -360,9 +302,7 @@ pub struct CircuitSampler {
 impl CircuitSampler {
     /// Creates a sampler.
     #[must_use]
-    pub const fn new(
-        config: SamplingConfig,
-    ) -> Self {
+    pub const fn new(config: SamplingConfig) -> Self {
         Self { config }
     }
 
@@ -381,12 +321,8 @@ impl CircuitSampler {
     /// Samples operation positions from a canonical circuit.
     ///
     /// The circuit itself is never cloned.
-    pub fn sample_circuit(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> SamplingResult<IndexSample> {
-        let population_size =
-            circuit.operations().len();
+    pub fn sample_circuit(&self, circuit: &QuantumCircuit) -> SamplingResult<IndexSample> {
+        let population_size = circuit.operations().len();
 
         self.sample_indices(population_size)
     }
@@ -397,19 +333,14 @@ impl CircuitSampler {
     /// Floyd's algorithm requires O(K) additional memory for a K-element
     /// sample. When almost the entire population is requested, the complement
     /// is sampled to avoid unnecessarily large hash-set storage.
-    pub fn sample_indices(
-        &self,
-        population_size: usize,
-    ) -> SamplingResult<IndexSample> {
+    pub fn sample_indices(&self, population_size: usize) -> SamplingResult<IndexSample> {
         let k = self.config.sample_size;
 
         if k > population_size {
-            return Err(
-                SamplingError::SampleLargerThanPopulation {
-                    requested: k,
-                    population: population_size,
-                },
-            );
+            return Err(SamplingError::SampleLargerThanPopulation {
+                requested: k,
+                population: population_size,
+            });
         }
 
         if k == 0 {
@@ -440,20 +371,13 @@ impl CircuitSampler {
          * requested almost every population element.
          */
         if k > population_size / 2 {
-            let excluded_count =
-                population_size - k;
+            let excluded_count = population_size - k;
 
-            let excluded = sample_unique(
-                excluded_count,
-                population_size,
-                self.config.seed,
-            )?;
+            let excluded = sample_unique(excluded_count, population_size, self.config.seed)?;
 
-            let excluded_set: HashSet<usize> =
-                excluded.into_iter().collect();
+            let excluded_set: HashSet<usize> = excluded.into_iter().collect();
 
-            let mut indices =
-                Vec::with_capacity(k);
+            let mut indices = Vec::with_capacity(k);
 
             for index in 0..population_size {
                 if !excluded_set.contains(&index) {
@@ -461,35 +385,19 @@ impl CircuitSampler {
                 }
             }
 
-            return Ok(IndexSample::new(
-                indices,
-                population_size,
-                self.config.seed,
-            ));
+            return Ok(IndexSample::new(indices, population_size, self.config.seed));
         }
 
-        let indices = sample_unique(
-            k,
-            population_size,
-            self.config.seed,
-        )?;
+        let indices = sample_unique(k, population_size, self.config.seed)?;
 
-        Ok(IndexSample::new(
-            indices,
-            population_size,
-            self.config.seed,
-        ))
+        Ok(IndexSample::new(indices, population_size, self.config.seed))
     }
 }
 
 /// Uniformly selects `k` distinct values from `[0, n)`.
 ///
 /// Floyd's algorithm avoids constructing a population-sized permutation.
-fn sample_unique(
-    k: usize,
-    n: usize,
-    seed: u64,
-) -> SamplingResult<Vec<usize>> {
+fn sample_unique(k: usize, n: usize, seed: u64) -> SamplingResult<Vec<usize>> {
     if k == 0 {
         return Ok(Vec::new());
     }
@@ -499,31 +407,21 @@ fn sample_unique(
     }
 
     if k > n {
-        return Err(
-            SamplingError::SampleLargerThanPopulation {
-                requested: k,
-                population: n,
-            },
-        );
+        return Err(SamplingError::SampleLargerThanPopulation {
+            requested: k,
+            population: n,
+        });
     }
 
-    let mut rng =
-        DeterministicRng::new(seed);
+    let mut rng = DeterministicRng::new(seed);
 
-    let mut selected =
-        HashSet::with_capacity(k);
+    let mut selected = HashSet::with_capacity(k);
 
-    let mut output =
-        Vec::with_capacity(k);
+    let mut output = Vec::with_capacity(k);
 
-    let start =
-        n.checked_sub(k)
-            .ok_or(
-                SamplingError::ArithmeticOverflow {
-                    operation:
-                        "population_size - sample_size",
-                },
-            )?;
+    let start = n.checked_sub(k).ok_or(SamplingError::ArithmeticOverflow {
+        operation: "population_size - sample_size",
+    })?;
 
     /*
      * Floyd's algorithm:
@@ -536,24 +434,13 @@ fn sample_unique(
      *         select t
      */
     for j in start..n {
-        let upper =
-            j.checked_add(1)
-                .ok_or(
-                    SamplingError::ArithmeticOverflow {
-                        operation:
-                            "sampling upper bound j + 1",
-                    },
-                )?;
+        let upper = j.checked_add(1).ok_or(SamplingError::ArithmeticOverflow {
+            operation: "sampling upper bound j + 1",
+        })?;
 
-        let t =
-            rng.gen_below(upper)?;
+        let t = rng.gen_below(upper)?;
 
-        let chosen =
-            if selected.contains(&t) {
-                j
-            } else {
-                t
-            };
+        let chosen = if selected.contains(&t) { j } else { t };
 
         selected.insert(chosen);
         output.push(chosen);
@@ -647,33 +534,22 @@ pub fn estimate_mean(
         }
 
         if observations.len() > population {
-            return Err(
-                SamplingError::InvalidObservationCount {
-                    population,
-                    observations: observations.len(),
-                },
-            );
+            return Err(SamplingError::InvalidObservationCount {
+                population,
+                observations: observations.len(),
+            });
         }
     }
 
-    for (index, value) in
-        observations.iter().copied().enumerate()
-    {
+    for (index, value) in observations.iter().copied().enumerate() {
         if !value.is_finite() {
-            return Err(
-                SamplingError::NonFiniteObservation {
-                    index,
-                    value,
-                },
-            );
+            return Err(SamplingError::NonFiniteObservation { index, value });
         }
     }
 
     let count = observations.len();
 
-    let mean =
-        observations.iter().copied().sum::<f64>()
-            / count as f64;
+    let mean = observations.iter().copied().sum::<f64>() / count as f64;
 
     /*
      * Sample variance with Bessel correction.
@@ -706,20 +582,15 @@ pub fn estimate_mean(
             standard_error = 0.0;
         } else if count < population && population > 1 {
             let finite_population_correction =
-                ((population - count) as f64
-                    / (population - 1) as f64)
-                    .sqrt();
+                ((population - count) as f64 / (population - 1) as f64).sqrt();
 
-            standard_error *=
-                finite_population_correction;
+            standard_error *= finite_population_correction;
         }
     }
 
-    let critical_value =
-        normal_critical_value(confidence);
+    let critical_value = normal_critical_value(confidence);
 
-    let margin =
-        critical_value * standard_error;
+    let margin = critical_value * standard_error;
 
     Ok(MeanEstimate {
         mean,
@@ -812,18 +683,15 @@ pub fn estimate_rate(
     if sample_size == 0 {
         return Err(SamplingError::InvalidSampleSize {
             requested: 0,
-            reason:
-                "rate estimation requires at least one observation",
+            reason: "rate estimation requires at least one observation",
         });
     }
 
     if successes > sample_size {
-        return Err(
-            SamplingError::InvalidObservationCount {
-                population: sample_size,
-                observations: successes,
-            },
-        );
+        return Err(SamplingError::InvalidObservationCount {
+            population: sample_size,
+            observations: successes,
+        });
     }
 
     if let Some(population) = population_size {
@@ -832,46 +700,30 @@ pub fn estimate_rate(
         }
 
         if sample_size > population {
-            return Err(
-                SamplingError::InvalidObservationCount {
-                    population,
-                    observations: sample_size,
-                },
-            );
+            return Err(SamplingError::InvalidObservationCount {
+                population,
+                observations: sample_size,
+            });
         }
     }
 
     let n = sample_size as f64;
 
-    let rate =
-        successes as f64 / n;
+    let rate = successes as f64 / n;
 
-    let z =
-        normal_critical_value(confidence);
+    let z = normal_critical_value(confidence);
 
     let z2 = z * z;
 
-    let denominator =
-        1.0 + z2 / n;
+    let denominator = 1.0 + z2 / n;
 
-    let center =
-        (rate + z2 / (2.0 * n))
-            / denominator;
+    let center = (rate + z2 / (2.0 * n)) / denominator;
 
-    let half =
-        z
-            * (
-                rate * (1.0 - rate) / n
-                    + z2 / (4.0 * n * n)
-            )
-            .sqrt()
-            / denominator;
+    let half = z * (rate * (1.0 - rate) / n + z2 / (4.0 * n * n)).sqrt() / denominator;
 
-    let mut lower =
-        (center - half).max(0.0);
+    let mut lower = (center - half).max(0.0);
 
-    let mut upper =
-        (center + half).min(1.0);
+    let mut upper = (center + half).min(1.0);
 
     if let Some(population) = population_size {
         if sample_size == population {
@@ -879,21 +731,13 @@ pub fn estimate_rate(
             upper = rate;
         } else if population > 1 {
             let finite_population_correction =
-                (
-                    (population - sample_size) as f64
-                        / (population - 1) as f64
-                )
-                .sqrt();
+                ((population - sample_size) as f64 / (population - 1) as f64).sqrt();
 
-            let half =
-                ((upper - lower) / 2.0)
-                    * finite_population_correction;
+            let half = ((upper - lower) / 2.0) * finite_population_correction;
 
-            lower =
-                (rate - half).max(0.0);
+            lower = (rate - half).max(0.0);
 
-            upper =
-                (rate + half).min(1.0);
+            upper = (rate + half).min(1.0);
         }
     }
 
@@ -908,17 +752,9 @@ pub fn estimate_rate(
     })
 }
 
-fn validate_confidence(
-    confidence: f64,
-) -> SamplingResult<()> {
-    if !confidence.is_finite()
-        || !(0.0 < confidence && confidence < 1.0)
-    {
-        return Err(
-            SamplingError::InvalidConfidenceLevel {
-                confidence,
-            },
-        );
+fn validate_confidence(confidence: f64) -> SamplingResult<()> {
+    if !confidence.is_finite() || !(0.0 < confidence && confidence < 1.0) {
+        return Err(SamplingError::InvalidConfidenceLevel { confidence });
     }
 
     Ok(())
@@ -927,18 +763,12 @@ fn validate_confidence(
 /// Returns an approximate two-sided normal critical value.
 ///
 /// The implementation is dependency-free and deterministic across platforms.
-fn normal_critical_value(
-    confidence: f64,
-) -> f64 {
-    inverse_standard_normal(
-        (1.0 + confidence) / 2.0
-    )
+fn normal_critical_value(confidence: f64) -> f64 {
+    inverse_standard_normal((1.0 + confidence) / 2.0)
 }
 
 /// Acklam-style inverse standard-normal CDF approximation.
-fn inverse_standard_normal(
-    p: f64,
-) -> f64 {
+fn inverse_standard_normal(p: f64) -> f64 {
     const A: [f64; 6] = [
         -3.969_683_028_665_376e1,
         2.209_460_984_245_205e2,
@@ -976,62 +806,25 @@ fn inverse_standard_normal(
     const HIGH: f64 = 1.0 - LOW;
 
     if p < LOW {
-        let q =
-            (-2.0 * p.ln()).sqrt();
+        let q = (-2.0 * p.ln()).sqrt();
 
-        return (((((C[0] * q + C[1]) * q + C[2])
-            * q
-            + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2])
-                * q
-                + D[3])
-                * q
-                + 1.0);
+        return (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     }
 
     if p > HIGH {
-        let q =
-            (-2.0 * (1.0 - p).ln()).sqrt();
+        let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        return -(((((C[0] * q + C[1]) * q + C[2])
-            * q
-            + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2])
-                * q
-                + D[3])
-                * q
-                + 1.0);
+        return -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     }
 
-    let q =
-        p - 0.5;
+    let q = p - 0.5;
 
-    let r =
-        q * q;
+    let r = q * q;
 
-    (((((A[0] * r + A[1]) * r + A[2])
-        * r
-        + A[3])
-        * r
-        + A[4])
-        * r
-        + A[5])
-        * q
-        / (((((B[0] * r + B[1]) * r + B[2])
-            * r
-            + B[3])
-            * r
-            + B[4])
-            * r
-            + 1.0)
+    (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
+        / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0)
 }
 
 #[cfg(test)]
@@ -1040,163 +833,90 @@ mod tests {
 
     #[test]
     fn deterministic_rng_is_reproducible() {
-        let mut a =
-            DeterministicRng::new(1234);
+        let mut a = DeterministicRng::new(1234);
 
-        let mut b =
-            DeterministicRng::new(1234);
+        let mut b = DeterministicRng::new(1234);
 
         for _ in 0..128 {
-            assert_eq!(
-                a.next_u64(),
-                b.next_u64()
-            );
+            assert_eq!(a.next_u64(), b.next_u64());
         }
     }
 
     #[test]
     fn different_seeds_differ() {
-        let mut a =
-            DeterministicRng::new(1);
+        let mut a = DeterministicRng::new(1);
 
-        let mut b =
-            DeterministicRng::new(2);
+        let mut b = DeterministicRng::new(2);
 
-        assert_ne!(
-            a.next_u64(),
-            b.next_u64()
-        );
+        assert_ne!(a.next_u64(), b.next_u64());
     }
 
     #[test]
     fn sample_is_unique_sorted_and_bounded() {
-        let sampler =
-            CircuitSampler::new(
-                SamplingConfig::new(
-                    100,
-                    7,
-                ),
-            );
+        let sampler = CircuitSampler::new(SamplingConfig::new(100, 7));
 
-        let sample =
-            sampler
-                .sample_indices(10_000)
-                .expect(
-                    "sampling must succeed",
-                );
+        let sample = sampler
+            .sample_indices(10_000)
+            .expect("sampling must succeed");
 
-        assert_eq!(
-            sample.len(),
-            100
-        );
+        assert_eq!(sample.len(), 100);
 
-        assert!(
-            sample
-                .indices()
-                .windows(2)
-                .all(|w| w[0] < w[1])
-        );
+        assert!(sample.indices().windows(2).all(|w| w[0] < w[1]));
 
-        assert!(
-            sample
-                .indices()
-                .iter()
-                .all(|&i| i < 10_000)
-        );
+        assert!(sample.indices().iter().all(|&i| i < 10_000));
     }
 
     #[test]
     fn sampling_is_reproducible() {
-        let config =
-            SamplingConfig::new(
-                64,
-                0x1234_5678,
-            );
+        let config = SamplingConfig::new(64, 0x1234_5678);
 
-        let a =
-            CircuitSampler::new(config)
-                .sample_indices(1_000)
-                .expect(
-                    "sampling must succeed",
-                );
+        let a = CircuitSampler::new(config)
+            .sample_indices(1_000)
+            .expect("sampling must succeed");
 
-        let b =
-            CircuitSampler::new(config)
-                .sample_indices(1_000)
-                .expect(
-                    "sampling must succeed",
-                );
+        let b = CircuitSampler::new(config)
+            .sample_indices(1_000)
+            .expect("sampling must succeed");
 
         assert_eq!(a, b);
     }
 
     #[test]
     fn sampling_changes_with_seed() {
-        let a =
-            CircuitSampler::new(
-                SamplingConfig::new(64, 1),
-            )
+        let a = CircuitSampler::new(SamplingConfig::new(64, 1))
             .sample_indices(1_000)
-            .expect(
-                "sampling must succeed",
-            );
+            .expect("sampling must succeed");
 
-        let b =
-            CircuitSampler::new(
-                SamplingConfig::new(64, 2),
-            )
+        let b = CircuitSampler::new(SamplingConfig::new(64, 2))
             .sample_indices(1_000)
-            .expect(
-                "sampling must succeed",
-            );
+            .expect("sampling must succeed");
 
-        assert_ne!(
-            a.indices(),
-            b.indices()
-        );
+        assert_ne!(a.indices(), b.indices());
     }
 
     #[test]
     fn full_population_is_exact() {
-        let sample =
-            CircuitSampler::new(
-                SamplingConfig::new(5, 99),
-            )
+        let sample = CircuitSampler::new(SamplingConfig::new(5, 99))
             .sample_indices(5)
-            .expect(
-                "sampling must succeed",
-            );
+            .expect("sampling must succeed");
 
-        assert_eq!(
-            sample.indices(),
-            &[0, 1, 2, 3, 4]
-        );
+        assert_eq!(sample.indices(), &[0, 1, 2, 3, 4]);
     }
 
     #[test]
     fn zero_sample_is_allowed() {
-        let sample =
-            CircuitSampler::new(
-                SamplingConfig::new(0, 99),
-            )
+        let sample = CircuitSampler::new(SamplingConfig::new(0, 99))
             .sample_indices(100)
-            .expect(
-                "sampling must succeed",
-            );
+            .expect("sampling must succeed");
 
         assert!(sample.is_empty());
     }
 
     #[test]
     fn oversized_sample_is_rejected() {
-        let error =
-            CircuitSampler::new(
-                SamplingConfig::new(11, 1),
-            )
+        let error = CircuitSampler::new(SamplingConfig::new(11, 1))
             .sample_indices(10)
-            .expect_err(
-                "oversized sample must fail",
-            );
+            .expect_err("oversized sample must fail");
 
         assert!(matches!(
             error,
@@ -1206,198 +926,92 @@ mod tests {
 
     #[test]
     fn mean_estimate_is_centered() {
-        let estimate =
-            estimate_mean(
-                &[1.0, 2.0, 3.0, 4.0, 5.0],
-                None,
-                0.95,
-            )
-            .expect(
-                "mean estimate must succeed",
-            );
+        let estimate = estimate_mean(&[1.0, 2.0, 3.0, 4.0, 5.0], None, 0.95)
+            .expect("mean estimate must succeed");
 
-        assert!(
-            (estimate.mean() - 3.0).abs()
-                < 1.0e-12
-        );
+        assert!((estimate.mean() - 3.0).abs() < 1.0e-12);
 
-        assert!(
-            estimate.lower() < 3.0
-        );
+        assert!(estimate.lower() < 3.0);
 
-        assert!(
-            estimate.upper() > 3.0
-        );
+        assert!(estimate.upper() > 3.0);
     }
 
     #[test]
     fn full_population_mean_is_exact() {
         let estimate =
-            estimate_mean(
-                &[1.0, 2.0, 3.0],
-                Some(3),
-                0.95,
-            )
-            .expect(
-                "mean estimate must succeed",
-            );
+            estimate_mean(&[1.0, 2.0, 3.0], Some(3), 0.95).expect("mean estimate must succeed");
 
-        assert_eq!(
-            estimate.standard_error(),
-            0.0
-        );
+        assert_eq!(estimate.standard_error(), 0.0);
 
-        assert_eq!(
-            estimate.lower(),
-            estimate.mean()
-        );
+        assert_eq!(estimate.lower(), estimate.mean());
 
-        assert_eq!(
-            estimate.upper(),
-            estimate.mean()
-        );
+        assert_eq!(estimate.upper(), estimate.mean());
     }
 
     #[test]
     fn rate_estimate_is_bounded() {
-        let estimate =
-            estimate_rate(
-                50,
-                100,
-                None,
-                0.95,
-            )
-            .expect(
-                "rate estimate must succeed",
-            );
+        let estimate = estimate_rate(50, 100, None, 0.95).expect("rate estimate must succeed");
 
-        assert_eq!(
-            estimate.rate(),
-            0.5
-        );
+        assert_eq!(estimate.rate(), 0.5);
 
-        assert!(
-            estimate.lower() >= 0.0
-        );
+        assert!(estimate.lower() >= 0.0);
 
-        assert!(
-            estimate.upper() <= 1.0
-        );
+        assert!(estimate.upper() <= 1.0);
 
-        assert!(
-            estimate.lower() < 0.5
-        );
+        assert!(estimate.lower() < 0.5);
 
-        assert!(
-            estimate.upper() > 0.5
-        );
+        assert!(estimate.upper() > 0.5);
     }
 
     #[test]
     fn full_population_rate_is_exact() {
-        let estimate =
-            estimate_rate(
-                2,
-                4,
-                Some(4),
-                0.95,
-            )
-            .expect(
-                "rate estimate must succeed",
-            );
+        let estimate = estimate_rate(2, 4, Some(4), 0.95).expect("rate estimate must succeed");
 
-        assert_eq!(
-            estimate.lower(),
-            0.5
-        );
+        assert_eq!(estimate.lower(), 0.5);
 
-        assert_eq!(
-            estimate.upper(),
-            0.5
-        );
+        assert_eq!(estimate.upper(), 0.5);
     }
 
     #[test]
     fn non_finite_mean_is_rejected() {
-        let error =
-            estimate_mean(
-                &[1.0, f64::NAN],
-                None,
-                0.95,
-            )
-            .expect_err(
-                "NaN must be rejected",
-            );
+        let error = estimate_mean(&[1.0, f64::NAN], None, 0.95).expect_err("NaN must be rejected");
 
         assert!(matches!(
             error,
-            SamplingError::NonFiniteObservation {
-                index: 1,
-                ..
-            }
+            SamplingError::NonFiniteObservation { index: 1, .. }
         ));
     }
 
     #[test]
     fn infinite_mean_is_rejected() {
-        let error =
-            estimate_mean(
-                &[1.0, f64::INFINITY],
-                None,
-                0.95,
-            )
-            .expect_err(
-                "infinity must be rejected",
-            );
+        let error = estimate_mean(&[1.0, f64::INFINITY], None, 0.95)
+            .expect_err("infinity must be rejected");
 
         assert!(matches!(
             error,
-            SamplingError::NonFiniteObservation {
-                index: 1,
-                ..
-            }
+            SamplingError::NonFiniteObservation { index: 1, .. }
         ));
     }
 
     #[test]
     fn invalid_confidence_is_rejected() {
         assert!(matches!(
-            estimate_mean(
-                &[1.0],
-                None,
-                1.0
-            ),
-            Err(
-                SamplingError::InvalidConfidenceLevel { .. }
-            )
+            estimate_mean(&[1.0], None, 1.0),
+            Err(SamplingError::InvalidConfidenceLevel { .. })
         ));
 
         assert!(matches!(
-            estimate_rate(
-                1,
-                1,
-                None,
-                0.0
-            ),
-            Err(
-                SamplingError::InvalidConfidenceLevel { .. }
-            )
+            estimate_rate(1, 1, None, 0.0),
+            Err(SamplingError::InvalidConfidenceLevel { .. })
         ));
     }
 
     #[test]
     fn operation_reference_is_stable() {
-        let operation =
-            SampledOperation::new(42);
+        let operation = SampledOperation::new(42);
 
-        assert_eq!(
-            operation.index(),
-            42
-        );
+        assert_eq!(operation.index(), 42);
 
-        assert_eq!(
-            operation.operation_id(),
-            OperationId::new(42)
-        );
+        assert_eq!(operation.operation_id(), OperationId::new(42));
     }
 }

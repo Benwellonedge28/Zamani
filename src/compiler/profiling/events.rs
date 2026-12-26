@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -152,17 +151,8 @@ use std::time::Duration;
 use crate::compiler::pipeline::stage::StageId;
 
 use crate::distributed::observability::events::{
-    DistributedEvent,
-    EventCategory,
-    EventContext,
-    EventError,
-    EventName,
-    EventOutcome,
-    EventResult,
-    EventSink,
-    EventSubject,
-    EventTimestamp,
-    EventValue,
+    DistributedEvent, EventCategory, EventContext, EventError, EventName, EventOutcome,
+    EventResult, EventSink, EventSubject, EventTimestamp, EventValue,
 };
 
 /// Public API version for compiler profiling events.
@@ -172,8 +162,7 @@ use crate::distributed::observability::events::{
 pub const COMPILER_PROFILE_EVENTS_API_VERSION: u16 = 1;
 
 /// Result returned by compiler profiling event operations.
-pub type CompilerProfileEventResult<T> =
-    Result<T, CompilerProfileEventError>;
+pub type CompilerProfileEventResult<T> = Result<T, CompilerProfileEventError>;
 
 /// Stable classification of compiler stage lifecycle observations.
 ///
@@ -266,27 +255,18 @@ pub enum CompilerProfileEventError {
 }
 
 impl fmt::Display for CompilerProfileEventError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidCompilationIdentity => {
-                formatter.write_str(
-                    "invalid compiler profiling compilation identity",
-                )
+                formatter.write_str("invalid compiler profiling compilation identity")
             }
 
             Self::InvalidParentStageIdentity => {
-                formatter.write_str(
-                    "invalid compiler profiling parent stage identity",
-                )
+                formatter.write_str("invalid compiler profiling parent stage identity")
             }
 
             Self::InvalidAttributeKey => {
-                formatter.write_str(
-                    "invalid compiler profiling attribute key",
-                )
+                formatter.write_str("invalid compiler profiling attribute key")
             }
 
             Self::InvalidEventName(message) => {
@@ -297,10 +277,7 @@ impl fmt::Display for CompilerProfileEventError {
             }
 
             Self::Distributed(error) => {
-                write!(
-                    formatter,
-                    "distributed profiling event error: {error}"
-                )
+                write!(formatter, "distributed profiling event error: {error}")
             }
         }
     }
@@ -347,11 +324,7 @@ impl CompilerProfileEvent {
     /// Explicit timestamps support deterministic testing, replay,
     /// and integration with externally established clocks.
     #[must_use]
-    pub fn new(
-        stage: StageId,
-        kind: StageEventKind,
-        timestamp: EventTimestamp,
-    ) -> Self {
+    pub fn new(stage: StageId, kind: StageEventKind, timestamp: EventTimestamp) -> Self {
         Self {
             stage,
             kind,
@@ -367,10 +340,7 @@ impl CompilerProfileEvent {
     /// Constructs an event using the current system wall clock.
     ///
     /// Clock failures are returned explicitly.
-    pub fn observed(
-        stage: StageId,
-        kind: StageEventKind,
-    ) -> CompilerProfileEventResult<Self> {
+    pub fn observed(stage: StageId, kind: StageEventKind) -> CompilerProfileEventResult<Self> {
         let timestamp = EventTimestamp::now()?;
 
         Ok(Self::new(stage, kind, timestamp))
@@ -390,12 +360,8 @@ impl CompilerProfileEvent {
     ) -> CompilerProfileEventResult<Self> {
         let identity = identity.into();
 
-        if identity.trim().is_empty()
-            || identity.chars().any(char::is_control)
-        {
-            return Err(
-                CompilerProfileEventError::InvalidCompilationIdentity,
-            );
+        if identity.trim().is_empty() || identity.chars().any(char::is_control) {
+            return Err(CompilerProfileEventError::InvalidCompilationIdentity);
         }
 
         self.compilation_identity = Some(identity);
@@ -409,10 +375,7 @@ impl CompilerProfileEvent {
     /// context. It does not independently establish execution
     /// ordering or dependency legality.
     #[must_use]
-    pub fn with_parent_stage(
-        mut self,
-        parent: StageId,
-    ) -> Self {
+    pub fn with_parent_stage(mut self, parent: StageId) -> Self {
         self.parent_stage = Some(parent);
         self
     }
@@ -424,10 +387,7 @@ impl CompilerProfileEvent {
     ///
     /// This method does not read clocks or execute profiling logic.
     #[must_use]
-    pub fn with_duration(
-        mut self,
-        duration: Duration,
-    ) -> Self {
+    pub fn with_duration(mut self, duration: Duration) -> Self {
         self.duration = Some(duration);
         self
     }
@@ -439,10 +399,7 @@ impl CompilerProfileEvent {
     ///
     /// Trace propagation remains owned by distributed observability.
     #[must_use]
-    pub fn with_context(
-        mut self,
-        context: EventContext,
-    ) -> Self {
+    pub fn with_context(mut self, context: EventContext) -> Self {
         self.context = context;
         self
     }
@@ -468,8 +425,7 @@ impl CompilerProfileEvent {
 
         validate_attribute_key(&key)?;
 
-        let qualified_key =
-            format!("compiler.stage.attribute.{key}");
+        let qualified_key = format!("compiler.stage.attribute.{key}");
 
         self.attributes.insert(qualified_key, value);
 
@@ -532,12 +488,8 @@ impl CompilerProfileEvent {
     ///
     /// Compiler profiling does not introduce a second event
     /// transport, journal, or observer registry.
-    pub fn to_distributed_event(
-        &self,
-    ) -> EventResult<DistributedEvent> {
-        let name = EventName::new(
-            self.kind.event_name(),
-        )?;
+    pub fn to_distributed_event(&self) -> EventResult<DistributedEvent> {
+        let name = EventName::new(self.kind.event_name())?;
 
         let subject = EventSubject::Extension {
             namespace: "zamani.compiler.stage".to_owned(),
@@ -555,16 +507,12 @@ impl CompilerProfileEvent {
 
         event = event.with_attribute(
             "compiler.stage.id",
-            EventValue::Text(
-                self.stage.as_str().to_owned(),
-            ),
+            EventValue::Text(self.stage.as_str().to_owned()),
         )?;
 
         event = event.with_attribute(
             "compiler.stage.event_kind",
-            EventValue::Code(
-                self.kind.as_str().to_owned(),
-            ),
+            EventValue::Code(self.kind.as_str().to_owned()),
         )?;
 
         if let Some(identity) = &self.compilation_identity {
@@ -577,9 +525,7 @@ impl CompilerProfileEvent {
         if let Some(parent) = &self.parent_stage {
             event = event.with_attribute(
                 "compiler.stage.parent",
-                EventValue::Text(
-                    parent.as_str().to_owned(),
-                ),
+                EventValue::Text(parent.as_str().to_owned()),
             )?;
         }
 
@@ -591,10 +537,7 @@ impl CompilerProfileEvent {
         }
 
         for (key, value) in &self.attributes {
-            event = event.with_attribute(
-                key.clone(),
-                value.clone(),
-            )?;
+            event = event.with_attribute(key.clone(), value.clone())?;
         }
 
         Ok(event)
@@ -610,10 +553,7 @@ impl CompilerProfileEvent {
     ///
     /// Event delivery failure must be handled independently from
     /// the compiler stage's execution result.
-    pub fn emit_to(
-        &self,
-        sink: &dyn EventSink,
-    ) -> EventResult<()> {
+    pub fn emit_to(&self, sink: &dyn EventSink) -> EventResult<()> {
         let event = self.to_distributed_event()?;
 
         sink.emit(&event)
@@ -631,20 +571,15 @@ impl CompilerProfileEvent {
 /// - Not contain empty dotted components.
 ///
 /// No arbitrary maximum attribute-name length is imposed.
-fn validate_attribute_key(
-    key: &str,
-) -> CompilerProfileEventResult<()> {
+fn validate_attribute_key(key: &str) -> CompilerProfileEventResult<()> {
     if key.is_empty()
         || key.trim() != key
-        || key.chars().any(|character| {
-            character.is_whitespace()
-                || character.is_control()
-        })
+        || key
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
         || key.split('.').any(str::is_empty)
     {
-        return Err(
-            CompilerProfileEventError::InvalidAttributeKey,
-        );
+        return Err(CompilerProfileEventError::InvalidAttributeKey);
     }
 
     Ok(())
@@ -655,13 +590,11 @@ mod tests {
     use super::*;
 
     fn stage(value: &str) -> StageId {
-        StageId::new(value.to_owned())
-            .expect("valid test stage identifier")
+        StageId::new(value.to_owned()).expect("valid test stage identifier")
     }
 
     fn timestamp() -> EventTimestamp {
-        EventTimestamp::new(1_800_000_000, 123_456_789)
-            .expect("valid test timestamp")
+        EventTimestamp::new(1_800_000_000, 123_456_789).expect("valid test timestamp")
     }
 
     #[test]
@@ -676,10 +609,7 @@ mod tests {
             "compiler.stage.completed"
         );
 
-        assert_eq!(
-            StageEventKind::Failed.event_name(),
-            "compiler.stage.failed"
-        );
+        assert_eq!(StageEventKind::Failed.event_name(), "compiler.stage.failed");
 
         assert_eq!(
             StageEventKind::Skipped.event_name(),
@@ -695,15 +625,9 @@ mod tests {
             timestamp(),
         );
 
-        assert_eq!(
-            event.stage().as_str(),
-            "zamani.compiler.optimization"
-        );
+        assert_eq!(event.stage().as_str(), "zamani.compiler.optimization");
 
-        assert_eq!(
-            event.kind(),
-            StageEventKind::Started
-        );
+        assert_eq!(event.kind(), StageEventKind::Started);
     }
 
     #[test]
@@ -729,10 +653,7 @@ mod tests {
         .with_compilation_identity("compilation-001")
         .expect("valid compilation identity");
 
-        assert_eq!(
-            event.compilation_identity(),
-            Some("compilation-001")
-        );
+        assert_eq!(event.compilation_identity(), Some("compilation-001"));
     }
 
     #[test]
@@ -746,10 +667,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                CompilerProfileEventError::
-                    InvalidCompilationIdentity
-            )
+            Err(CompilerProfileEventError::InvalidCompilationIdentity)
         ));
     }
 
@@ -764,10 +682,7 @@ mod tests {
         )
         .with_parent_stage(parent.clone());
 
-        assert_eq!(
-            event.parent_stage(),
-            Some(&parent)
-        );
+        assert_eq!(event.parent_stage(), Some(&parent));
     }
 
     #[test]
@@ -791,19 +706,12 @@ mod tests {
             StageEventKind::Completed,
             timestamp(),
         )
-        .with_attribute(
-            "zeta",
-            EventValue::Unsigned(2),
-        )
+        .with_attribute("zeta", EventValue::Unsigned(2))
         .unwrap()
-        .with_attribute(
-            "alpha",
-            EventValue::Unsigned(1),
-        )
+        .with_attribute("alpha", EventValue::Unsigned(1))
         .unwrap();
 
-        let keys: Vec<&String> =
-            event.attributes().keys().collect();
+        let keys: Vec<&String> = event.attributes().keys().collect();
 
         assert!(keys[0] < keys[1]);
     }
@@ -815,16 +723,11 @@ mod tests {
             StageEventKind::Completed,
             timestamp(),
         )
-        .with_attribute(
-            "invalid attribute",
-            EventValue::Boolean(true),
-        );
+        .with_attribute("invalid attribute", EventValue::Boolean(true));
 
         assert!(matches!(
             result,
-            Err(
-                CompilerProfileEventError::InvalidAttributeKey
-            )
+            Err(CompilerProfileEventError::InvalidAttributeKey)
         ));
     }
 
@@ -835,16 +738,11 @@ mod tests {
             StageEventKind::Completed,
             timestamp(),
         )
-        .with_attribute(
-            "compiler..invalid",
-            EventValue::Boolean(true),
-        );
+        .with_attribute("compiler..invalid", EventValue::Boolean(true));
 
         assert!(matches!(
             result,
-            Err(
-                CompilerProfileEventError::InvalidAttributeKey
-            )
+            Err(CompilerProfileEventError::InvalidAttributeKey)
         ));
     }
 
@@ -860,20 +758,11 @@ mod tests {
             .to_distributed_event()
             .expect("valid distributed event");
 
-        assert_eq!(
-            distributed.name().as_str(),
-            "compiler.stage.completed"
-        );
+        assert_eq!(distributed.name().as_str(), "compiler.stage.completed");
 
-        assert_eq!(
-            distributed.category(),
-            EventCategory::Integration
-        );
+        assert_eq!(distributed.category(), EventCategory::Integration);
 
-        assert_eq!(
-            distributed.outcome(),
-            EventOutcome::Succeeded
-        );
+        assert_eq!(distributed.outcome(), EventOutcome::Succeeded);
     }
 
     #[test]
@@ -884,17 +773,11 @@ mod tests {
             timestamp(),
         );
 
-        let distributed = event
-            .to_distributed_event()
-            .unwrap();
+        let distributed = event.to_distributed_event().unwrap();
 
         assert_eq!(
-            distributed.attributes().get(
-                "compiler.stage.id"
-            ),
-            Some(&EventValue::Text(
-                "zamani.compiler.lowering".to_owned()
-            ))
+            distributed.attributes().get("compiler.stage.id"),
+            Some(&EventValue::Text("zamani.compiler.lowering".to_owned()))
         );
     }
 
@@ -907,14 +790,12 @@ mod tests {
         )
         .with_duration(Duration::from_nanos(1234));
 
-        let distributed = event
-            .to_distributed_event()
-            .unwrap();
+        let distributed = event.to_distributed_event().unwrap();
 
         assert_eq!(
-            distributed.attributes().get(
-                "compiler.stage.duration_nanoseconds"
-            ),
+            distributed
+                .attributes()
+                .get("compiler.stage.duration_nanoseconds"),
             Some(&EventValue::Unsigned(1234))
         );
     }
@@ -927,14 +808,9 @@ mod tests {
             timestamp(),
         );
 
-        let distributed = event
-            .to_distributed_event()
-            .unwrap();
+        let distributed = event.to_distributed_event().unwrap();
 
-        assert_eq!(
-            distributed.outcome(),
-            EventOutcome::Failed
-        );
+        assert_eq!(distributed.outcome(), EventOutcome::Failed);
     }
 
     #[test]
@@ -945,14 +821,9 @@ mod tests {
             timestamp(),
         );
 
-        let distributed = event
-            .to_distributed_event()
-            .unwrap();
+        let distributed = event.to_distributed_event().unwrap();
 
-        assert_eq!(
-            distributed.outcome(),
-            EventOutcome::Unknown
-        );
+        assert_eq!(distributed.outcome(), EventOutcome::Unknown);
     }
 
     #[test]
@@ -966,17 +837,13 @@ mod tests {
         )
         .with_duration(duration);
 
-        let distributed = event
-            .to_distributed_event()
-            .unwrap();
+        let distributed = event.to_distributed_event().unwrap();
 
         assert_eq!(
-            distributed.attributes().get(
-                "compiler.stage.duration_nanoseconds"
-            ),
-            Some(&EventValue::Unsigned(
-                duration.as_nanos()
-            ))
+            distributed
+                .attributes()
+                .get("compiler.stage.duration_nanoseconds"),
+            Some(&EventValue::Unsigned(duration.as_nanos()))
         );
     }
 

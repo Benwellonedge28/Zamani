@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -164,8 +163,7 @@ pub const HDL_CAPABILITY_NAMESPACE: &str = "zamani.hdl";
 pub type HdlCapabilityId = CapabilityId;
 
 /// Canonical capability version.
-pub type HdlCapabilityVersion =
-    crate::frontend::semantic::capabilities::CapabilityVersion;
+pub type HdlCapabilityVersion = crate::frontend::semantic::capabilities::CapabilityVersion;
 
 /// Canonical capability version constraint.
 pub type HdlCapabilityVersionConstraint =
@@ -176,8 +174,7 @@ pub type HdlCapabilityPropertyValue =
     crate::frontend::semantic::capabilities::CapabilityPropertyValue;
 
 /// Canonical semantic capability requirement.
-pub type HdlCapabilityRequirement =
-    crate::frontend::semantic::capabilities::CapabilityRequirement;
+pub type HdlCapabilityRequirement = crate::frontend::semantic::capabilities::CapabilityRequirement;
 
 /// Canonical collection of source-derived capability requirements.
 ///
@@ -187,8 +184,7 @@ pub type HdlCapabilityRequirements =
     crate::frontend::semantic::capabilities::CapabilityRequirements;
 
 /// Canonical evidence record for a scoped capability-support claim.
-pub type HdlCapabilityEvidence =
-    crate::frontend::semantic::capabilities::CapabilityEvidence;
+pub type HdlCapabilityEvidence = crate::frontend::semantic::capabilities::CapabilityEvidence;
 
 /// Canonical evidence status.
 pub type HdlCapabilityEvidenceStatus =
@@ -199,16 +195,13 @@ pub type HdlCapabilityEvidenceStatus =
 /// A scope can identify an abstract target profile, simulation environment,
 /// toolchain configuration, or another explicitly identified environment.
 /// It is not necessarily a physical device identifier.
-pub type HdlCapabilityProfileId =
-    crate::frontend::semantic::capabilities::EvidenceSubject;
+pub type HdlCapabilityProfileId = crate::frontend::semantic::capabilities::EvidenceSubject;
 
 /// Canonical evidence origin.
-pub type HdlCapabilityEvidenceOrigin =
-    crate::frontend::semantic::capabilities::EvidenceOrigin;
+pub type HdlCapabilityEvidenceOrigin = crate::frontend::semantic::capabilities::EvidenceOrigin;
 
 /// Canonical evidence collection with deterministic storage and evaluation.
-pub type HdlCapabilityEvidenceSet =
-    crate::frontend::semantic::capabilities::CapabilityEvidenceSet;
+pub type HdlCapabilityEvidenceSet = crate::frontend::semantic::capabilities::CapabilityEvidenceSet;
 
 /// Result of evaluating one evidence record against one requirement.
 pub type HdlCapabilityEvidenceEvaluation =
@@ -302,11 +295,7 @@ pub fn evaluate_hdl_capability_compatibility(
     evidence: &HdlCapabilityEvidenceSet,
     subject: &HdlCapabilityProfileId,
 ) -> Result<HdlCapabilityCompatibilityReport, HdlCapabilityCompatibilityError> {
-    crate::frontend::semantic::capabilities::evaluate_compatibility(
-        requirements,
-        evidence,
-        subject,
-    )
+    crate::frontend::semantic::capabilities::evaluate_compatibility(requirements, evidence, subject)
 }
 
 // =============================================================================
@@ -329,10 +318,9 @@ mod tests {
 
     #[test]
     fn capability_names_remain_open_ended() {
-        let capability = hdl_capability_id(
-            "extension_defined_feature_for_a_future_hardware_domain",
-        )
-        .expect("an unknown but structurally valid capability name is allowed");
+        let capability =
+            hdl_capability_id("extension_defined_feature_for_a_future_hardware_domain")
+                .expect("an unknown but structurally valid capability name is allowed");
 
         assert!(is_hdl_capability(&capability));
         assert_eq!(
@@ -343,11 +331,8 @@ mod tests {
 
     #[test]
     fn non_hdl_namespaces_remain_supported() {
-        let capability = CapabilityId::new(
-            "future.vendor_extension",
-            "specialized_execution",
-        )
-        .expect("a non-empty extension identity should be valid");
+        let capability = CapabilityId::new("future.vendor_extension", "specialized_execution")
+            .expect("a non-empty extension identity should be valid");
 
         assert!(!is_hdl_capability(&capability));
         assert_eq!(capability.namespace(), "future.vendor_extension");
@@ -355,8 +340,8 @@ mod tests {
 
     #[test]
     fn capability_identity_is_not_provider_evidence() {
-        let capability = hdl_capability_id("future_feature")
-            .expect("the capability identity should be valid");
+        let capability =
+            hdl_capability_id("future_feature").expect("the capability identity should be valid");
 
         // Creating an identity establishes only its name. It does not create
         // evidence that any target supports it.
@@ -371,10 +356,8 @@ mod tests {
 
     #[test]
     fn namespace_membership_does_not_depend_on_capability_name() {
-        let first = hdl_capability_id("feature_a")
-            .expect("the first identity should be valid");
-        let second = hdl_capability_id("feature_b")
-            .expect("the second identity should be valid");
+        let first = hdl_capability_id("feature_a").expect("the first identity should be valid");
+        let second = hdl_capability_id("feature_b").expect("the second identity should be valid");
 
         assert!(is_hdl_capability(&first));
         assert!(is_hdl_capability(&second));

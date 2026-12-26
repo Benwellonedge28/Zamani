@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -151,22 +150,13 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::frontend::semantic::capabilities::model::{
-    CapabilityId,
-    CapabilityModelError,
-    CapabilityPropertyValue,
-    CapabilityRequirement,
-    CapabilityVersion,
-    CapabilityVersionConstraint,
+    CapabilityId, CapabilityModelError, CapabilityPropertyValue, CapabilityRequirement,
+    CapabilityVersion, CapabilityVersionConstraint,
 };
 
 use crate::frontend::semantic::capabilities::evidence::{
-    CapabilityEvidence,
-    CapabilityEvidenceResult,
-    CapabilityEvidenceSet,
-    CapabilityEvidenceStatus,
-    EvidenceEvaluation,
-    EvidenceOrigin,
-    EvidenceSubject,
+    CapabilityEvidence, CapabilityEvidenceResult, CapabilityEvidenceSet, CapabilityEvidenceStatus,
+    EvidenceEvaluation, EvidenceOrigin, EvidenceSubject,
 };
 
 // =============================================================================
@@ -174,8 +164,7 @@ use crate::frontend::semantic::capabilities::evidence::{
 // =============================================================================
 
 /// Stable identity of the AI capability integration module.
-pub const AI_CAPABILITIES_MODULE_NAME: &str =
-    "zamani.ai.capabilities";
+pub const AI_CAPABILITIES_MODULE_NAME: &str = "zamani.ai.capabilities";
 
 /// Version of this module's metadata contract.
 ///
@@ -272,9 +261,7 @@ pub type AiCapabilityEvidenceResult = CapabilityEvidenceResult;
 /// # Errors
 ///
 /// Returns the canonical semantic-model validation error.
-pub fn ai_capability_id(
-    name: impl Into<String>,
-) -> Result<AiCapabilityId, CapabilityModelError> {
+pub fn ai_capability_id(name: impl Into<String>) -> Result<AiCapabilityId, CapabilityModelError> {
     CapabilityId::new(AI_CAPABILITY_NAMESPACE, name)
 }
 
@@ -294,9 +281,7 @@ pub fn ai_capability_id(
 /// Capabilities belonging to other domains may still be required
 /// by an AI computation.
 #[must_use]
-pub fn is_ai_capability(
-    capability: &CapabilityId,
-) -> bool {
+pub fn is_ai_capability(capability: &CapabilityId) -> bool {
     capability.namespace() == AI_CAPABILITY_NAMESPACE
 }
 
@@ -310,9 +295,7 @@ pub fn is_ai_capability(
 pub fn ai_capability_requirement(
     name: impl Into<String>,
 ) -> Result<AiCapabilityRequirement, CapabilityModelError> {
-    Ok(CapabilityRequirement::new(
-        ai_capability_id(name)?,
-    ))
+    Ok(CapabilityRequirement::new(ai_capability_id(name)?))
 }
 
 /// Construct an AI capability requirement with an explicit
@@ -354,17 +337,7 @@ pub fn ai_capability_requirement_with_version(
 /// - future_computing
 ///
 /// A category is descriptive metadata, not a hardware capability.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct AiCapabilityCategory(String);
 
@@ -374,17 +347,12 @@ impl AiCapabilityCategory {
     /// Validation uses the canonical capability-name rules.
     ///
     /// No predefined category enumeration is required.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, CapabilityModelError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, CapabilityModelError> {
         let value = value.into();
 
         // Reuse canonical identifier validation rather than
         // introducing another identifier grammar.
-        CapabilityId::new(
-            AI_CATEGORY_NAMESPACE,
-            value.clone(),
-        )?;
+        CapabilityId::new(AI_CATEGORY_NAMESPACE, value.clone())?;
 
         Ok(Self(value))
     }
@@ -397,20 +365,14 @@ impl AiCapabilityCategory {
 
     /// Revalidate values obtained through deserialization.
     pub fn validate(&self) -> Result<(), CapabilityModelError> {
-        CapabilityId::new(
-            AI_CATEGORY_NAMESPACE,
-            self.0.clone(),
-        )?;
+        CapabilityId::new(AI_CATEGORY_NAMESPACE, self.0.clone())?;
 
         Ok(())
     }
 }
 
 impl fmt::Display for AiCapabilityCategory {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -442,14 +404,7 @@ impl fmt::Display for AiCapabilityCategory {
 /// - A future AI computational capability.
 ///
 /// The capability identity remains canonical and open-world.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AiCapabilityDescriptor {
     capability: CapabilityId,
@@ -496,11 +451,7 @@ impl AiCapabilityDescriptor {
         category: AiCapabilityCategory,
         description: impl Into<String>,
     ) -> Result<Self, CapabilityModelError> {
-        Ok(Self::new(
-            ai_capability_id(name)?,
-            category,
-            description,
-        ))
+        Ok(Self::new(ai_capability_id(name)?, category, description))
     }
 
     /// Return the canonical capability identity.
@@ -523,9 +474,7 @@ impl AiCapabilityDescriptor {
 
     /// Return typed extension attributes in deterministic key order.
     #[must_use]
-    pub fn attributes(
-        &self,
-    ) -> &BTreeMap<String, CapabilityPropertyValue> {
+    pub fn attributes(&self) -> &BTreeMap<String, CapabilityPropertyValue> {
         &self.attributes
     }
 
@@ -546,19 +495,13 @@ impl AiCapabilityDescriptor {
 
         // The canonical requirement model validates both the property
         // identifier and its typed value.
-        let mut requirement =
-            CapabilityRequirement::new(self.capability.clone());
+        let mut requirement = CapabilityRequirement::new(self.capability.clone());
 
-        requirement.add_property(
-            name.clone(),
-            value.clone(),
-        )?;
+        requirement.add_property(name.clone(), value.clone())?;
 
         // Duplicate insertion is rejected explicitly.
         if self.attributes.contains_key(&name) {
-            return Err(CapabilityModelError::DuplicateProperty {
-                name,
-            });
+            return Err(CapabilityModelError::DuplicateProperty { name });
         }
 
         self.attributes.insert(name, value);
@@ -576,13 +519,9 @@ impl AiCapabilityDescriptor {
     ) -> Result<Option<CapabilityPropertyValue>, CapabilityModelError> {
         let name = name.into();
 
-        let mut requirement =
-            CapabilityRequirement::new(self.capability.clone());
+        let mut requirement = CapabilityRequirement::new(self.capability.clone());
 
-        requirement.set_property(
-            name.clone(),
-            value.clone(),
-        )?;
+        requirement.set_property(name.clone(), value.clone())?;
 
         Ok(self.attributes.insert(name, value))
     }
@@ -594,13 +533,9 @@ impl AiCapabilityDescriptor {
         self.category.validate()?;
 
         for (name, value) in &self.attributes {
-            let mut requirement =
-                CapabilityRequirement::new(self.capability.clone());
+            let mut requirement = CapabilityRequirement::new(self.capability.clone());
 
-            requirement.add_property(
-                name.clone(),
-                value.clone(),
-            )?;
+            requirement.add_property(name.clone(), value.clone())?;
         }
 
         Ok(())
@@ -639,10 +574,7 @@ pub fn evaluate_ai_capability(
     subject: &EvidenceSubject,
     requirement: &CapabilityRequirement,
 ) -> CapabilityEvidenceResult {
-    evidence.evaluate(
-        subject,
-        requirement,
-    )
+    evidence.evaluate(subject, requirement)
 }
 
 /// Return AI-owned evidence records for an explicitly supplied scope.
@@ -653,10 +585,9 @@ pub fn ai_capability_evidence<'a>(
     evidence: &'a CapabilityEvidenceSet,
     subject: &'a EvidenceSubject,
 ) -> impl Iterator<Item = &'a CapabilityEvidence> + 'a {
-    evidence.iter().filter(move |record| {
-        record.subject() == subject
-            && is_ai_capability(record.capability())
-    })
+    evidence
+        .iter()
+        .filter(move |record| record.subject() == subject && is_ai_capability(record.capability()))
 }
 
 /// Return evidence records for a particular AI capability.
@@ -667,11 +598,9 @@ pub fn evidence_for_ai_capability<'a>(
     subject: &'a EvidenceSubject,
     capability: &'a CapabilityId,
 ) -> impl Iterator<Item = &'a CapabilityEvidence> + 'a {
-    evidence.for_capability(
-        subject,
-        capability,
-    )
-    .filter(|record| is_ai_capability(record.capability()))
+    evidence
+        .for_capability(subject, capability)
+        .filter(|record| is_ai_capability(record.capability()))
 }
 
 // =============================================================================
@@ -720,16 +649,10 @@ pub enum AiCapabilityContractError {
 }
 
 impl fmt::Display for AiCapabilityContractError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDescriptor(error) => {
-                write!(
-                    formatter,
-                    "invalid AI capability descriptor: {error}"
-                )
+                write!(formatter, "invalid AI capability descriptor: {error}")
             }
 
             Self::CapabilityMismatch {
@@ -763,22 +686,17 @@ impl std::error::Error for AiCapabilityContractError {
 mod tests {
     use super::*;
 
-    fn category(
-        value: &str,
-    ) -> AiCapabilityCategory {
-        AiCapabilityCategory::new(value)
-            .expect("valid category")
+    fn category(value: &str) -> AiCapabilityCategory {
+        AiCapabilityCategory::new(value).expect("valid category")
     }
 
     fn subject() -> EvidenceSubject {
-        EvidenceSubject::new("test.ai.target")
-            .expect("valid evidence subject")
+        EvidenceSubject::new("test.ai.target").expect("valid evidence subject")
     }
 
     #[test]
     fn ai_namespace_is_canonical() {
-        let id = ai_capability_id("inference")
-            .expect("valid capability");
+        let id = ai_capability_id("inference").expect("valid capability");
 
         assert_eq!(id.namespace(), "ai");
         assert_eq!(id.name(), "inference");
@@ -787,21 +705,16 @@ mod tests {
 
     #[test]
     fn capability_names_remain_open_world() {
-        let id = ai_capability_id(
-            "future_computational_capability_v2",
-        )
-        .expect("future capability is valid");
+        let id = ai_capability_id("future_computational_capability_v2")
+            .expect("future capability is valid");
 
         assert!(is_ai_capability(&id));
     }
 
     #[test]
     fn external_domain_capabilities_are_supported() {
-        let id = CapabilityId::new(
-            "accelerator",
-            "tensor_compute",
-        )
-        .expect("valid external capability");
+        let id =
+            CapabilityId::new("accelerator", "tensor_compute").expect("valid external capability");
 
         assert!(!is_ai_capability(&id));
 
@@ -848,18 +761,12 @@ mod tests {
 
     #[test]
     fn descriptor_accepts_typed_attributes() {
-        let mut descriptor = AiCapabilityDescriptor::for_ai(
-            "inference",
-            category("neural"),
-            "Neural inference",
-        )
-        .expect("valid descriptor");
+        let mut descriptor =
+            AiCapabilityDescriptor::for_ai("inference", category("neural"), "Neural inference")
+                .expect("valid descriptor");
 
         descriptor
-            .add_attribute(
-                "deterministic",
-                CapabilityPropertyValue::Boolean(true),
-            )
+            .add_attribute("deterministic", CapabilityPropertyValue::Boolean(true))
             .expect("valid property");
 
         assert_eq!(
@@ -867,85 +774,55 @@ mod tests {
             Some(&CapabilityPropertyValue::Boolean(true))
         );
 
-        descriptor.validate()
-            .expect("descriptor must remain valid");
+        descriptor.validate().expect("descriptor must remain valid");
     }
 
     #[test]
     fn duplicate_attributes_are_rejected() {
-        let mut descriptor = AiCapabilityDescriptor::for_ai(
-            "inference",
-            category("neural"),
-            "Neural inference",
-        )
-        .expect("valid descriptor");
+        let mut descriptor =
+            AiCapabilityDescriptor::for_ai("inference", category("neural"), "Neural inference")
+                .expect("valid descriptor");
 
         descriptor
-            .add_attribute(
-                "deterministic",
-                CapabilityPropertyValue::Boolean(true),
-            )
+            .add_attribute("deterministic", CapabilityPropertyValue::Boolean(true))
             .expect("first insertion");
 
-        assert!(
-            descriptor.add_attribute(
-                "deterministic",
-                CapabilityPropertyValue::Boolean(false),
-            ).is_err()
-        );
+        assert!(descriptor
+            .add_attribute("deterministic", CapabilityPropertyValue::Boolean(false),)
+            .is_err());
     }
 
     #[test]
     fn explicit_attribute_replacement_is_supported() {
-        let mut descriptor = AiCapabilityDescriptor::for_ai(
-            "inference",
-            category("neural"),
-            "Neural inference",
-        )
-        .expect("valid descriptor");
+        let mut descriptor =
+            AiCapabilityDescriptor::for_ai("inference", category("neural"), "Neural inference")
+                .expect("valid descriptor");
 
         descriptor
-            .add_attribute(
-                "deterministic",
-                CapabilityPropertyValue::Boolean(true),
-            )
+            .add_attribute("deterministic", CapabilityPropertyValue::Boolean(true))
             .expect("first insertion");
 
         let previous = descriptor
-            .set_attribute(
-                "deterministic",
-                CapabilityPropertyValue::Boolean(false),
-            )
+            .set_attribute("deterministic", CapabilityPropertyValue::Boolean(false))
             .expect("replacement");
 
-        assert_eq!(
-            previous,
-            Some(CapabilityPropertyValue::Boolean(true))
-        );
+        assert_eq!(previous, Some(CapabilityPropertyValue::Boolean(true)));
     }
 
     #[test]
     fn invalid_attribute_names_are_rejected() {
-        let mut descriptor = AiCapabilityDescriptor::for_ai(
-            "inference",
-            category("neural"),
-            "Neural inference",
-        )
-        .expect("valid descriptor");
+        let mut descriptor =
+            AiCapabilityDescriptor::for_ai("inference", category("neural"), "Neural inference")
+                .expect("valid descriptor");
 
-        assert!(
-            descriptor.add_attribute(
-                "",
-                CapabilityPropertyValue::Boolean(true),
-            ).is_err()
-        );
+        assert!(descriptor
+            .add_attribute("", CapabilityPropertyValue::Boolean(true),)
+            .is_err());
     }
 
     #[test]
     fn canonical_requirement_construction_works() {
-        let requirement =
-            ai_capability_requirement("inference")
-                .expect("valid requirement");
+        let requirement = ai_capability_requirement("inference").expect("valid requirement");
 
         assert!(is_ai_capability(requirement.capability()));
     }
@@ -958,27 +835,17 @@ mod tests {
         )
         .expect("valid version interval");
 
-        let requirement =
-            ai_capability_requirement_with_version(
-                "inference",
-                version,
-            )
+        let requirement = ai_capability_requirement_with_version("inference", version)
             .expect("valid requirement");
 
-        assert!(
-            requirement.accepts_version(
-                CapabilityVersion::new(1, 5, 0)
-            )
-        );
+        assert!(requirement.accepts_version(CapabilityVersion::new(1, 5, 0)));
     }
 
     #[test]
     fn canonical_evidence_satisfies_ai_requirement() {
-        let id = ai_capability_id("inference")
-            .expect("valid capability");
+        let id = ai_capability_id("inference").expect("valid capability");
 
-        let requirement =
-            CapabilityRequirement::new(id.clone());
+        let requirement = CapabilityRequirement::new(id.clone());
 
         let subject = subject();
 
@@ -1001,53 +868,36 @@ mod tests {
 
         let mut evidence = CapabilityEvidenceSet::new();
 
-        evidence.insert(record)
-            .expect("evidence insertion");
+        evidence.insert(record).expect("evidence insertion");
 
         assert_eq!(
-            evaluate_ai_capability(
-                &evidence,
-                &subject,
-                &requirement,
-            ),
+            evaluate_ai_capability(&evidence, &subject, &requirement,),
             CapabilityEvidenceResult::Satisfied
         );
     }
 
     #[test]
     fn missing_evidence_is_not_success() {
-        let requirement =
-            ai_capability_requirement("inference")
-                .expect("valid requirement");
+        let requirement = ai_capability_requirement("inference").expect("valid requirement");
 
         let evidence = CapabilityEvidenceSet::new();
 
         assert_eq!(
-            evaluate_ai_capability(
-                &evidence,
-                &subject(),
-                &requirement,
-            ),
+            evaluate_ai_capability(&evidence, &subject(), &requirement,),
             CapabilityEvidenceResult::NoEvidence
         );
     }
 
     #[test]
     fn unsupported_evidence_is_not_success() {
-        let id = ai_capability_id("inference")
-            .expect("valid capability");
+        let id = ai_capability_id("inference").expect("valid capability");
 
-        let requirement =
-            CapabilityRequirement::new(id.clone());
+        let requirement = CapabilityRequirement::new(id.clone());
 
         let subject = subject();
 
-        let origin = EvidenceOrigin::new(
-            "verification",
-            "test_provider",
-            None,
-        )
-        .expect("valid origin");
+        let origin =
+            EvidenceOrigin::new("verification", "test_provider", None).expect("valid origin");
 
         let record = CapabilityEvidence::new(
             id,
@@ -1061,38 +911,24 @@ mod tests {
 
         let mut evidence = CapabilityEvidenceSet::new();
 
-        evidence.insert(record)
-            .expect("evidence insertion");
+        evidence.insert(record).expect("evidence insertion");
 
         assert_eq!(
-            evaluate_ai_capability(
-                &evidence,
-                &subject,
-                &requirement,
-            ),
+            evaluate_ai_capability(&evidence, &subject, &requirement,),
             CapabilityEvidenceResult::NotSatisfied
         );
     }
 
     #[test]
     fn evidence_filter_preserves_other_domains() {
-        let ai_id = ai_capability_id("inference")
-            .expect("valid AI capability");
+        let ai_id = ai_capability_id("inference").expect("valid AI capability");
 
-        let external_id = CapabilityId::new(
-            "quantum",
-            "computation",
-        )
-        .expect("valid quantum capability");
+        let external_id =
+            CapabilityId::new("quantum", "computation").expect("valid quantum capability");
 
         let subject = subject();
 
-        let origin = EvidenceOrigin::new(
-            "discovery",
-            "test_provider",
-            None,
-        )
-        .expect("valid origin");
+        let origin = EvidenceOrigin::new("discovery", "test_provider", None).expect("valid origin");
 
         let ai_record = CapabilityEvidence::new(
             ai_id,
@@ -1116,22 +952,14 @@ mod tests {
 
         let mut evidence = CapabilityEvidenceSet::new();
 
-        evidence.insert(ai_record)
-            .expect("AI evidence");
+        evidence.insert(ai_record).expect("AI evidence");
 
-        evidence.insert(external_record)
-            .expect("external evidence");
+        evidence.insert(external_record).expect("external evidence");
 
-        let filtered: Vec<_> = ai_capability_evidence(
-            &evidence,
-            &subject,
-        )
-        .collect();
+        let filtered: Vec<_> = ai_capability_evidence(&evidence, &subject).collect();
 
         assert_eq!(filtered.len(), 1);
-        assert!(is_ai_capability(
-            filtered[0].capability()
-        ));
+        assert!(is_ai_capability(filtered[0].capability()));
 
         // Filtering does not mutate the canonical evidence collection.
         assert_eq!(evidence.len(), 2);
@@ -1139,44 +967,24 @@ mod tests {
 
     #[test]
     fn descriptor_requirement_mismatch_is_rejected() {
-        let descriptor = AiCapabilityDescriptor::for_ai(
-            "inference",
-            category("neural"),
-            "Neural inference",
-        )
-        .expect("valid descriptor");
+        let descriptor =
+            AiCapabilityDescriptor::for_ai("inference", category("neural"), "Neural inference")
+                .expect("valid descriptor");
 
-        let requirement =
-            ai_capability_requirement("training")
-                .expect("valid requirement");
+        let requirement = ai_capability_requirement("training").expect("valid requirement");
 
-        assert!(
-            validate_ai_capability_contract(
-                &descriptor,
-                &requirement,
-            ).is_err()
-        );
+        assert!(validate_ai_capability_contract(&descriptor, &requirement,).is_err());
     }
 
     #[test]
     fn matching_descriptor_and_requirement_are_accepted() {
-        let descriptor = AiCapabilityDescriptor::for_ai(
-            "inference",
-            category("neural"),
-            "Neural inference",
-        )
-        .expect("valid descriptor");
+        let descriptor =
+            AiCapabilityDescriptor::for_ai("inference", category("neural"), "Neural inference")
+                .expect("valid descriptor");
 
-        let requirement =
-            ai_capability_requirement("inference")
-                .expect("valid requirement");
+        let requirement = ai_capability_requirement("inference").expect("valid requirement");
 
-        assert!(
-            validate_ai_capability_contract(
-                &descriptor,
-                &requirement,
-            ).is_ok()
-        );
+        assert!(validate_ai_capability_contract(&descriptor, &requirement,).is_ok());
     }
 
     #[test]

@@ -294,33 +294,17 @@ pub mod schema;
 // ============================================================================
 
 pub use canonical::{
-    decode_document,
-    decode_document_with_limits,
-    encode_document,
-    CanonicalDocument,
+    decode_document, decode_document_with_limits, encode_document, CanonicalDocument,
 };
 
-pub use compatibility::{
-    check_compatibility,
-    Compatibility,
-    CompatibilityError,
-};
+pub use compatibility::{check_compatibility, Compatibility, CompatibilityError};
 
-pub use decoder::{
-    DecodeLimits,
-    Decoder,
-};
+pub use decoder::{DecodeLimits, Decoder};
 
-pub use encoder::{
-    EncodeLimits,
-    Encoder,
-};
+pub use encoder::{EncodeLimits, Encoder};
 
 pub use schema::{
-    current_schema_version,
-    is_current_schema_version,
-    SchemaVersion,
-    CURRENT_SCHEMA_VERSION,
+    current_schema_version, is_current_schema_version, SchemaVersion, CURRENT_SCHEMA_VERSION,
     FORMAT_VERSION,
 };
 
@@ -468,13 +452,8 @@ impl fmt::Display for SerializationError {
             Self::TrailingBytes => {
                 formatter.write_str("trailing bytes after resilience serialization document")
             }
-            Self::InvalidMagic => {
-                formatter.write_str("invalid resilience serialization magic")
-            }
-            Self::UnsupportedFormatVersion {
-                version,
-                supported,
-            } => write!(
+            Self::InvalidMagic => formatter.write_str("invalid resilience serialization magic"),
+            Self::UnsupportedFormatVersion { version, supported } => write!(
                 formatter,
                 "unsupported resilience serialization format version {version}; \
                  maximum supported version is {supported}"
@@ -518,18 +497,12 @@ impl fmt::Display for SerializationError {
                     "invalid serialized discriminant {value} for {type_name}"
                 )
             }
-            Self::InvalidLength => {
-                formatter.write_str("invalid serialized length")
-            }
-            Self::InvalidUtf8 => {
-                formatter.write_str("invalid UTF-8 in serialized data")
-            }
+            Self::InvalidLength => formatter.write_str("invalid serialized length"),
+            Self::InvalidUtf8 => formatter.write_str("invalid UTF-8 in serialized data"),
             Self::IntegrityMismatch => {
                 formatter.write_str("serialized document integrity verification failed")
             }
-            Self::InvalidPayload => {
-                formatter.write_str("invalid serialized resilience payload")
-            }
+            Self::InvalidPayload => formatter.write_str("invalid serialized resilience payload"),
             Self::UnconsumedPayload => {
                 formatter.write_str("semantic decoder did not consume the complete payload")
             }
@@ -539,17 +512,12 @@ impl fmt::Display for SerializationError {
                     "resilience schema migration from {from} to {to} is unavailable"
                 )
             }
-            Self::InvalidLimits => {
-                formatter.write_str("invalid serialization resource limits")
-            }
+            Self::InvalidLimits => formatter.write_str("invalid serialization resource limits"),
             Self::CodecError { message } => {
                 write!(formatter, "resilience serialization codec error: {message}")
             }
             Self::IncompatibleSemanticVersion { message } => {
-                write!(
-                    formatter,
-                    "incompatible semantic version: {message}"
-                )
+                write!(formatter, "incompatible semantic version: {message}")
             }
         }
     }
@@ -716,9 +684,7 @@ impl AsRef<[u8]> for SerializedResilience {
 /// Serialize a resilience object using the current schema and default limits.
 ///
 /// This is the normal application-level serialization entry point.
-pub fn serialize<T: ResilienceEncode>(
-    value: &T,
-) -> SerializationResult<Vec<u8>> {
+pub fn serialize<T: ResilienceEncode>(value: &T) -> SerializationResult<Vec<u8>> {
     serialize_with_limits(value, EncodeLimits::default())
 }
 
@@ -747,11 +713,7 @@ pub fn serialize_with_schema<T: ResilienceEncode>(
     value: &T,
     schema_version: SchemaVersion,
 ) -> SerializationResult<Vec<u8>> {
-    serialize_with_schema_and_limits(
-        value,
-        schema_version,
-        EncodeLimits::default(),
-    )
+    serialize_with_schema_and_limits(value, schema_version, EncodeLimits::default())
 }
 
 /// Serialize using an explicit schema version and resource policy.
@@ -760,10 +722,7 @@ pub fn serialize_with_schema_and_limits<T: ResilienceEncode>(
     schema_version: SchemaVersion,
     limits: EncodeLimits,
 ) -> SerializationResult<Vec<u8>> {
-    check_compatibility(
-        schema_version,
-        CURRENT_SCHEMA_VERSION,
-    )?;
+    check_compatibility(schema_version, CURRENT_SCHEMA_VERSION)?;
 
     let mut encoder = Encoder::with_limits(limits)?;
 
@@ -807,9 +766,7 @@ pub fn serialize_artifact_with_limits<T: ResilienceEncode>(
 
 /// Deserialize a resilience object from a canonical document using default
 /// resource limits.
-pub fn deserialize<T: ResilienceDecode>(
-    document: &[u8],
-) -> SerializationResult<T> {
+pub fn deserialize<T: ResilienceDecode>(document: &[u8]) -> SerializationResult<T> {
     deserialize_with_limits(document, DecodeLimits::default())
 }
 
@@ -843,13 +800,9 @@ pub fn deserialize_with_limits<T: ResilienceDecode>(
      *      ↓
      * compatibility check
      */
-    check_compatibility(
-        schema_version,
-        CURRENT_SCHEMA_VERSION,
-    )?;
+    check_compatibility(schema_version, CURRENT_SCHEMA_VERSION)?;
 
-    let mut decoder =
-        Decoder::with_limits(canonical.payload(), limits);
+    let mut decoder = Decoder::with_limits(canonical.payload(), limits);
 
     let value = T::decode(&mut decoder)?;
 
@@ -875,11 +828,7 @@ pub fn deserialize_with_schema<T: ResilienceDecode>(
     document: &[u8],
     expected_schema: SchemaVersion,
 ) -> SerializationResult<T> {
-    deserialize_with_schema_and_limits(
-        document,
-        expected_schema,
-        DecodeLimits::default(),
-    )
+    deserialize_with_schema_and_limits(document, expected_schema, DecodeLimits::default())
 }
 
 /// Deserialize using an explicit schema and resource policy.
@@ -898,8 +847,7 @@ pub fn deserialize_with_schema_and_limits<T: ResilienceDecode>(
         });
     }
 
-    let mut decoder =
-        Decoder::with_limits(canonical.payload(), limits);
+    let mut decoder = Decoder::with_limits(canonical.payload(), limits);
 
     let value = T::decode(&mut decoder)?;
 
@@ -923,9 +871,7 @@ pub fn deserialize_with_schema_and_limits<T: ResilienceDecode>(
 /// - compatibility negotiation;
 /// - provenance;
 /// - checkpoint discovery.
-pub fn inspect(
-    document: &[u8],
-) -> SerializationResult<CanonicalDocument<'_>> {
+pub fn inspect(document: &[u8]) -> SerializationResult<CanonicalDocument<'_>> {
     decode_document(document)
 }
 
@@ -940,9 +886,7 @@ pub fn inspect_with_limits(
 /// Validate the complete structural serialization envelope.
 ///
 /// This does not perform semantic resilience validation.
-pub fn validate_document(
-    document: &[u8],
-) -> SerializationResult<()> {
+pub fn validate_document(document: &[u8]) -> SerializationResult<()> {
     decode_document(document)?;
 
     Ok(())
@@ -967,11 +911,7 @@ pub fn validate_document_with_limits(
 pub fn is_compatible(document: &[u8]) -> bool {
     match inspect(document) {
         Ok(document) => {
-            check_compatibility(
-                document.schema_version(),
-                CURRENT_SCHEMA_VERSION,
-            )
-            .is_ok()
+            check_compatibility(document.schema_version(), CURRENT_SCHEMA_VERSION).is_ok()
         }
         Err(_) => false,
     }
@@ -1269,10 +1209,7 @@ mod tests {
     }
 
     impl ResilienceEncode for TestValue {
-        fn encode(
-            &self,
-            encoder: &mut Encoder,
-        ) -> SerializationResult<()> {
+        fn encode(&self, encoder: &mut Encoder) -> SerializationResult<()> {
             encoder.write_u64(self.number)?;
 
             Ok(())
@@ -1280,9 +1217,7 @@ mod tests {
     }
 
     impl ResilienceDecode for TestValue {
-        fn decode(
-            decoder: &mut Decoder<'_>,
-        ) -> SerializationResult<Self> {
+        fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self> {
             Ok(Self {
                 number: decoder.read_u64()?,
             })
@@ -1291,51 +1226,35 @@ mod tests {
 
     #[test]
     fn current_schema_is_exposed() {
-        assert_eq!(
-            current_schema(),
-            CURRENT_SCHEMA_VERSION
-        );
+        assert_eq!(current_schema(), CURRENT_SCHEMA_VERSION);
     }
 
     #[test]
     fn current_format_version_is_exposed() {
-        assert_eq!(
-            format_version(),
-            FORMAT_VERSION
-        );
+        assert_eq!(format_version(), FORMAT_VERSION);
     }
 
     #[test]
     fn serialization_round_trip_is_structurally_valid() {
-        let value = TestValue {
-            number: 42,
-        };
+        let value = TestValue { number: 42 };
 
-        let bytes = serialize(&value)
-            .expect("test serialization must succeed");
+        let bytes = serialize(&value).expect("test serialization must succeed");
 
-        validate_document(&bytes)
-            .expect("serialized document must validate");
+        validate_document(&bytes).expect("serialized document must validate");
 
-        let decoded =
-            deserialize::<TestValue>(&bytes)
-                .expect("test deserialization must succeed");
+        let decoded = deserialize::<TestValue>(&bytes).expect("test deserialization must succeed");
 
         assert_eq!(decoded.number, value.number);
     }
 
     #[test]
     fn artifact_contains_exact_serialized_bytes() {
-        let value = TestValue {
-            number: 123,
-        };
+        let value = TestValue { number: 123 };
 
-        let bytes = serialize(&value)
-            .expect("test serialization must succeed");
+        let bytes = serialize(&value).expect("test serialization must succeed");
 
-        let artifact =
-            SerializedResilience::from_bytes(bytes.clone())
-                .expect("canonical bytes must form an artifact");
+        let artifact = SerializedResilience::from_bytes(bytes.clone())
+            .expect("canonical bytes must form an artifact");
 
         assert_eq!(artifact.as_bytes(), bytes.as_slice());
         assert_eq!(artifact.len(), bytes.len());
@@ -1344,8 +1263,7 @@ mod tests {
 
     #[test]
     fn malformed_document_is_rejected() {
-        let result =
-            SerializedResilience::from_bytes(vec![0, 1, 2, 3]);
+        let result = SerializedResilience::from_bytes(vec![0, 1, 2, 3]);
 
         assert!(result.is_err());
     }

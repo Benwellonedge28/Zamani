@@ -73,24 +73,15 @@
 // Do not define a second ClassicalFloat, ClassicalFloatError, FloatFormat,
 // floating-point representation, arithmetic engine, or serialization format
 // here. These names must resolve to the exact same types used by the IR.
-pub use crate::quantum::ir::classical::float::{
-    ClassicalFloat,
-    ClassicalFloatError,
-    FloatFormat,
-};
+pub use crate::quantum::ir::classical::float::{ClassicalFloat, ClassicalFloatError, FloatFormat};
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        ClassicalFloat,
-        ClassicalFloatError,
-        FloatFormat,
-    };
+    use super::{ClassicalFloat, ClassicalFloatError, FloatFormat};
 
     #[test]
     fn adapter_exposes_the_canonical_float_type() {
-        let value = ClassicalFloat::new(1.25)
-            .expect("a finite value must be accepted");
+        let value = ClassicalFloat::new(1.25).expect("a finite value must be accepted");
 
         assert_eq!(value.get(), 1.25);
         assert_eq!(value.format(), FloatFormat::F64);
@@ -99,17 +90,13 @@ mod tests {
 
     #[test]
     fn canonical_bit_representation_round_trips() {
-        let original = ClassicalFloat::new(-12.5)
-            .expect("a finite value must be accepted");
+        let original = ClassicalFloat::new(-12.5).expect("a finite value must be accepted");
 
         let restored = ClassicalFloat::from_bits(original.bits())
             .expect("finite IEEE-754 bits must be accepted");
 
         assert_eq!(original, restored);
-        assert_eq!(
-            original.canonical_bytes(),
-            restored.canonical_bytes()
-        );
+        assert_eq!(original.canonical_bytes(), restored.canonical_bytes());
     }
 
     #[test]
@@ -132,24 +119,12 @@ mod tests {
 
     #[test]
     fn arithmetic_uses_the_canonical_checked_contract() {
-        let left = ClassicalFloat::new(6.0)
-            .expect("finite input");
-        let right = ClassicalFloat::new(2.0)
-            .expect("finite input");
+        let left = ClassicalFloat::new(6.0).expect("finite input");
+        let right = ClassicalFloat::new(2.0).expect("finite input");
 
-        assert_eq!(
-            left.checked_add(right)
-                .expect("finite sum")
-                .get(),
-            8.0
-        );
+        assert_eq!(left.checked_add(right).expect("finite sum").get(), 8.0);
 
-        assert_eq!(
-            left.checked_div(right)
-                .expect("finite quotient")
-                .get(),
-            3.0
-        );
+        assert_eq!(left.checked_div(right).expect("finite quotient").get(), 3.0);
 
         assert_eq!(
             left.checked_div(ClassicalFloat::zero()),

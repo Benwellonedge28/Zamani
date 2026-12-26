@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -246,16 +245,9 @@ use core::fmt;
 use std::collections::BTreeSet;
 use std::error::Error;
 
-use crate::zuir::lowering::context::{
-    EntityKey,
-    LoweringContext,
-    LoweringContextError,
-};
+use crate::zuir::lowering::context::{EntityKey, LoweringContext, LoweringContextError};
 
-use crate::zuir::lowering::legality::{
-    LegalityReport,
-    LegalityStatus,
-};
+use crate::zuir::lowering::legality::{LegalityReport, LegalityStatus};
 
 // =============================================================================
 // API VERSION
@@ -273,8 +265,7 @@ pub const OUTLINING_API_VERSION: u16 = 1;
 // =============================================================================
 
 /// Result alias for compiler outlining orchestration.
-pub type OutliningResult<T, E, V> =
-    Result<OutliningOutcome<T>, OutliningError<E, V>>;
+pub type OutliningResult<T, E, V> = Result<OutliningOutcome<T>, OutliningError<E, V>>;
 
 /// Semantic-preservation contract declared by an outlining provider.
 ///
@@ -360,14 +351,8 @@ impl<'a> OutliningRequest<'a> {
     ///
     /// Strategy validation occurs when the request is executed.
     #[must_use]
-    pub fn new(
-        legality: &'a LegalityReport,
-        strategy: &'a str,
-    ) -> Self {
-        Self {
-            legality,
-            strategy,
-        }
+    pub fn new(legality: &'a LegalityReport, strategy: &'a str) -> Self {
+        Self { legality, strategy }
     }
 
     /// Return the canonical legality report.
@@ -574,9 +559,7 @@ pub enum OutliningError<E, V> {
     Context(LoweringContextError),
 }
 
-impl<E: fmt::Display, V: fmt::Display> fmt::Display
-    for OutliningError<E, V>
-{
+impl<E: fmt::Display, V: fmt::Display> fmt::Display for OutliningError<E, V> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::LegalityNotEstablished { diagnostic_code } => {
@@ -587,15 +570,11 @@ impl<E: fmt::Display, V: fmt::Display> fmt::Display
             }
 
             Self::InvalidStrategyIdentifier => {
-                formatter.write_str(
-                    "requested outlining strategy identifier is empty or malformed",
-                )
+                formatter.write_str("requested outlining strategy identifier is empty or malformed")
             }
 
             Self::InvalidProviderStrategyIdentifier => {
-                formatter.write_str(
-                    "outlining provider strategy identifier is empty or malformed",
-                )
+                formatter.write_str("outlining provider strategy identifier is empty or malformed")
             }
 
             Self::StrategyMismatch {
@@ -608,11 +587,8 @@ impl<E: fmt::Display, V: fmt::Display> fmt::Display
                 )
             }
 
-            Self::InvalidPreservationContract => {
-                formatter.write_str(
-                    "outlining provider returned an invalid semantic-preservation contract",
-                )
-            }
+            Self::InvalidPreservationContract => formatter
+                .write_str("outlining provider returned an invalid semantic-preservation contract"),
 
             Self::DuplicateOutlinedEntity { entity } => {
                 write!(
@@ -622,24 +598,15 @@ impl<E: fmt::Display, V: fmt::Display> fmt::Display
             }
 
             Self::Provider(error) => {
-                write!(
-                    formatter,
-                    "domain outlining provider failed: {error}"
-                )
+                write!(formatter, "domain outlining provider failed: {error}")
             }
 
             Self::Verification(error) => {
-                write!(
-                    formatter,
-                    "outlining artifact verification failed: {error}"
-                )
+                write!(formatter, "outlining artifact verification failed: {error}")
             }
 
             Self::Context(error) => {
-                write!(
-                    formatter,
-                    "outlining lowering context failed: {error}"
-                )
+                write!(formatter, "outlining lowering context failed: {error}")
             }
         }
     }
@@ -673,9 +640,7 @@ fn is_valid_identifier(value: &str) -> bool {
     !value.trim().is_empty() && !value.contains('\0')
 }
 
-fn normalize_entities(
-    entities: Vec<EntityKey>,
-) -> Result<Vec<EntityKey>, EntityKey> {
+fn normalize_entities(entities: Vec<EntityKey>) -> Result<Vec<EntityKey>, EntityKey> {
     let mut normalized = BTreeSet::new();
 
     for entity in entities {
@@ -767,9 +732,7 @@ where
 
     // Charge one orchestration work unit. The provider remains responsible
     // for charging its own detailed algorithmic work.
-    context
-        .charge_work(1)
-        .map_err(OutliningError::Context)?;
+    context.charge_work(1).map_err(OutliningError::Context)?;
 
     // The provider owns the actual transformation and destination IR.
     let output = provider
@@ -782,10 +745,8 @@ where
     }
 
     // Normalize identities deterministically and reject duplicates.
-    let outlined_entities =
-        normalize_entities(output.outlined_entities).map_err(|entity| {
-            OutliningError::DuplicateOutlinedEntity { entity }
-        })?;
+    let outlined_entities = normalize_entities(output.outlined_entities)
+        .map_err(|entity| OutliningError::DuplicateOutlinedEntity { entity })?;
 
     // Independent verification is mandatory. A provider's declaration is
     // not proof that its transformation preserves source semantics.
@@ -840,42 +801,24 @@ mod tests {
 
     #[test]
     fn entity_normalization_is_deterministic() {
-        let first = EntityKey::new(
-            EntityKind::Function,
-            "test",
-            "function.b",
-        )
-        .expect("valid entity");
+        let first =
+            EntityKey::new(EntityKind::Function, "test", "function.b").expect("valid entity");
 
-        let second = EntityKey::new(
-            EntityKind::Function,
-            "test",
-            "function.a",
-        )
-        .expect("valid entity");
+        let second =
+            EntityKey::new(EntityKind::Function, "test", "function.a").expect("valid entity");
 
-        let normalized = normalize_entities(vec![
-            first.clone(),
-            second.clone(),
-        ])
-        .expect("unique entities");
+        let normalized =
+            normalize_entities(vec![first.clone(), second.clone()]).expect("unique entities");
 
         assert_eq!(normalized, vec![second, first]);
     }
 
     #[test]
     fn entity_normalization_rejects_duplicates() {
-        let entity = EntityKey::new(
-            EntityKind::Function,
-            "test",
-            "function.a",
-        )
-        .expect("valid entity");
+        let entity =
+            EntityKey::new(EntityKind::Function, "test", "function.a").expect("valid entity");
 
-        let result = normalize_entities(vec![
-            entity.clone(),
-            entity,
-        ]);
+        let result = normalize_entities(vec![entity.clone(), entity]);
 
         assert!(matches!(
             result,
@@ -886,12 +829,8 @@ mod tests {
 
     #[test]
     fn outlining_preservation_contract_retains_identifier() {
-        let contract =
-            PreservationContract::new("classical.region.preservation.v1");
+        let contract = PreservationContract::new("classical.region.preservation.v1");
 
-        assert_eq!(
-            contract.identifier,
-            "classical.region.preservation.v1"
-        );
+        assert_eq!(contract.identifier, "classical.region.preservation.v1");
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -78,8 +77,7 @@
 
 use crate::frontend::semantic::api::{SemanticDiagnostic, SemanticStatus};
 use crate::frontend::semantic::domains::hybrid::{
-    validate_hybrid, HybridIssue, HybridProgram, HybridSemanticContext,
-    HybridValidation,
+    validate_hybrid, HybridIssue, HybridProgram, HybridSemanticContext, HybridValidation,
 };
 
 /// Adapter that converts an authoritative hybrid issue into the canonical
@@ -228,8 +226,8 @@ mod tests {
     use super::*;
 
     use crate::frontend::semantic::domains::hybrid::{
-        HybridContextFailure, HybridDomainId, HybridEntityId,
-        HybridNode, HybridNodeKind, HybridOperationId,
+        HybridContextFailure, HybridDomainId, HybridEntityId, HybridNode, HybridNodeKind,
+        HybridOperationId,
     };
     use std::collections::BTreeSet;
 
@@ -270,30 +268,23 @@ mod tests {
     }
 
     impl HybridSemanticContext for TestContext {
-        fn validate_operation(
-            &self,
-            node: &HybridNode,
-        ) -> Result<(), HybridContextFailure> {
+        fn validate_operation(&self, node: &HybridNode) -> Result<(), HybridContextFailure> {
             let operation = node.operation().qualified_name();
 
             if self.incomplete_operations.contains(&operation) {
-                return Err(
-                    HybridContextFailure::incomplete(
-                        "TEST_INCOMPLETE",
-                        "operation validation is incomplete",
-                    )
-                    .expect("test diagnostic input is valid"),
-                );
+                return Err(HybridContextFailure::incomplete(
+                    "TEST_INCOMPLETE",
+                    "operation validation is incomplete",
+                )
+                .expect("test diagnostic input is valid"));
             }
 
             if self.invalid_operations.contains(&operation) {
-                return Err(
-                    HybridContextFailure::invalid(
-                        "TEST_INVALID_OPERATION",
-                        "operation is invalid",
-                    )
-                    .expect("test diagnostic input is valid"),
-                );
+                return Err(HybridContextFailure::invalid(
+                    "TEST_INVALID_OPERATION",
+                    "operation is invalid",
+                )
+                .expect("test diagnostic input is valid"));
             }
 
             Ok(())
@@ -303,12 +294,8 @@ mod tests {
             &self,
             _value_type: &str,
             _expected_type: &str,
-            _source_node: Option<
-                &crate::frontend::ast::node::node_id::NodeId,
-            >,
-            _consumer_node: Option<
-                &crate::frontend::ast::node::node_id::NodeId,
-            >,
+            _source_node: Option<&crate::frontend::ast::node::node_id::NodeId>,
+            _consumer_node: Option<&crate::frontend::ast::node::node_id::NodeId>,
         ) -> Result<(), HybridContextFailure> {
             Ok(())
         }
@@ -336,12 +323,10 @@ mod tests {
     }
 
     fn one_operation_program() -> HybridProgram {
-        let domain = HybridDomainId::new("zamani", "classical")
-            .expect("domain identity is valid");
-        let operation = HybridOperationId::new(domain, "compute")
-            .expect("operation identity is valid");
-        let node_id = HybridEntityId::new("node-1")
-            .expect("node identity is valid");
+        let domain = HybridDomainId::new("zamani", "classical").expect("domain identity is valid");
+        let operation =
+            HybridOperationId::new(domain, "compute").expect("operation identity is valid");
+        let node_id = HybridEntityId::new("node-1").expect("node identity is valid");
 
         let mut program = HybridProgram::new();
         program.add_node(HybridNode::new(
@@ -374,46 +359,36 @@ mod tests {
     fn semantic_errors_are_mapped_and_not_certified_valid() {
         let program = one_operation_program();
         let context = TestContext {
-            invalid_operations: BTreeSet::from([
-                "zamani.classical::compute".to_owned(),
-            ]),
+            invalid_operations: BTreeSet::from(["zamani.classical::compute".to_owned()]),
             ..TestContext::default()
         };
 
-        let report = validate_hybrid_for_semantic(
-            &program,
-            &context,
-            &TestDiagnosticAdapter,
-        );
+        let report = validate_hybrid_for_semantic(&program, &context, &TestDiagnosticAdapter);
 
         assert_eq!(report.status(), SemanticStatus::Complete);
         assert!(!report.is_valid());
-        assert!(
-            report.diagnostics().iter().any(SemanticDiagnostic::is_error)
-        );
+        assert!(report
+            .diagnostics()
+            .iter()
+            .any(SemanticDiagnostic::is_error));
     }
 
     #[test]
     fn incomplete_semantic_work_is_not_certified_valid() {
         let program = one_operation_program();
         let context = TestContext {
-            incomplete_operations: BTreeSet::from([
-                "zamani.classical::compute".to_owned(),
-            ]),
+            incomplete_operations: BTreeSet::from(["zamani.classical::compute".to_owned()]),
             ..TestContext::default()
         };
 
-        let report = validate_hybrid_for_semantic(
-            &program,
-            &context,
-            &TestDiagnosticAdapter,
-        );
+        let report = validate_hybrid_for_semantic(&program, &context, &TestDiagnosticAdapter);
 
         assert_eq!(report.status(), SemanticStatus::Incomplete);
         assert!(!report.is_complete());
         assert!(!report.is_valid());
-        assert!(report.diagnostics().iter().any(|diagnostic| {
-            !diagnostic.is_error()
-        }));
+        assert!(report
+            .diagnostics()
+            .iter()
+            .any(|diagnostic| { !diagnostic.is_error() }));
     }
 }

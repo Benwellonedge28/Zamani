@@ -430,12 +430,7 @@ use std::time::Duration;
 
 use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
 
 // ============================================================================
 // Constants
@@ -459,15 +454,8 @@ pub const PERFECT_FIDELITY_PPB: u64 = PROBABILITY_SCALE;
 // Error helpers
 // ============================================================================
 
-fn integration_error(
-    code: ZqnErrorCode,
-    message: &'static str,
-) -> ZqnError {
-    ZqnError::new(
-        ZqnErrorKind::Integration,
-        code,
-        message,
-    )
+fn integration_error(code: ZqnErrorCode, message: &'static str) -> ZqnError {
+    ZqnError::new(ZqnErrorKind::Integration, code, message)
 }
 
 fn invariant_error(message: &'static str) -> ZqnError {
@@ -694,10 +682,7 @@ impl RoutingNoiseRequest {
     /// The constructor performs structural validation but does not require
     /// logical and physical operands to have equal cardinality because routing
     /// may be evaluating a partially specified candidate.
-    pub fn new(
-        operation: OperationId,
-        operands: Vec<RoutingNoiseResource>,
-    ) -> ZqnResult<Self> {
+    pub fn new(operation: OperationId, operands: Vec<RoutingNoiseResource>) -> ZqnResult<Self> {
         let mut logical = Vec::new();
         let mut physical = Vec::new();
 
@@ -774,10 +759,7 @@ impl RoutingNoiseRequest {
     }
 
     /// Sets a physical-duration context without changing operation identity.
-    pub fn with_duration(
-        mut self,
-        duration: Duration,
-    ) -> ZqnResult<Self> {
+    pub fn with_duration(mut self, duration: Duration) -> ZqnResult<Self> {
         self.duration = Some(duration);
         self.validate()?;
         Ok(self)
@@ -991,10 +973,7 @@ pub struct RoutingNoiseContribution {
 impl RoutingNoiseContribution {
     /// Creates a contribution.
     #[must_use]
-    pub const fn new(
-        component: RoutingNoiseComponent,
-        probability: ProbabilityPpb,
-    ) -> Self {
+    pub const fn new(component: RoutingNoiseComponent, probability: ProbabilityPpb) -> Self {
         Self {
             component,
             probability,
@@ -1193,10 +1172,7 @@ impl RoutingNoisePolicy {
     }
 
     /// Validates a request against the configured resource policy.
-    pub fn validate_request(
-        &self,
-        request: &RoutingNoiseRequest,
-    ) -> ZqnResult<()> {
+    pub fn validate_request(&self, request: &RoutingNoiseRequest) -> ZqnResult<()> {
         if let Some(limit) = self.max_operands {
             if request.operands().len() as u128 > limit as u128 {
                 return Err(ZqnError::new(
@@ -1211,10 +1187,7 @@ impl RoutingNoisePolicy {
     }
 
     /// Validates an estimate against the configured interpretation policy.
-    pub fn validate_estimate(
-        &self,
-        estimate: &RoutingNoiseEstimate,
-    ) -> ZqnResult<()> {
+    pub fn validate_estimate(&self, estimate: &RoutingNoiseEstimate) -> ZqnResult<()> {
         if let Some(limit) = self.max_contributions {
             if estimate.contributions().len() as u128 > limit as u128 {
                 return Err(ZqnError::new(
@@ -1225,9 +1198,7 @@ impl RoutingNoisePolicy {
             }
         }
 
-        if estimate.guarantee() == RoutingNoiseGuarantee::Approximate
-            && !self.allow_approximate
-        {
+        if estimate.guarantee() == RoutingNoiseGuarantee::Approximate && !self.allow_approximate {
             return Err(ZqnError::new(
                 ZqnErrorKind::Compatibility,
                 ZqnErrorCode::UnrepresentableChannel,
@@ -1235,9 +1206,7 @@ impl RoutingNoisePolicy {
             ));
         }
 
-        if estimate.guarantee() == RoutingNoiseGuarantee::Statistical
-            && !self.allow_statistical
-        {
+        if estimate.guarantee() == RoutingNoiseGuarantee::Statistical && !self.allow_statistical {
             return Err(ZqnError::new(
                 ZqnErrorKind::Compatibility,
                 ZqnErrorCode::InsufficientObservations,
@@ -1245,9 +1214,7 @@ impl RoutingNoisePolicy {
             ));
         }
 
-        if estimate.is_unknown()
-            && matches!(self.unknown_policy, UnknownNoisePolicy::Reject)
-        {
+        if estimate.is_unknown() && matches!(self.unknown_policy, UnknownNoisePolicy::Reject) {
             return Err(ZqnError::new(
                 ZqnErrorKind::Compatibility,
                 ZqnErrorCode::UnknownResource,
@@ -1303,9 +1270,7 @@ impl RoutingNoiseCost {
     /// Converts an estimate into a routing-noise cost.
     ///
     /// Contributions are classified deterministically.
-    pub fn from_estimate(
-        estimate: &RoutingNoiseEstimate,
-    ) -> ZqnResult<Self> {
+    pub fn from_estimate(estimate: &RoutingNoiseEstimate) -> ZqnResult<Self> {
         let mut cost = Self {
             error_ppb: estimate.error_probability().ppb(),
             duration_ns: duration_to_u64(estimate.duration())?,
@@ -1317,25 +1282,19 @@ impl RoutingNoiseCost {
         for contribution in estimate.contributions() {
             match contribution.component() {
                 RoutingNoiseComponent::CrosstalkError => {
-                    cost.crosstalk_ppb = checked_add_u64(
-                        cost.crosstalk_ppb,
-                        contribution.probability().ppb(),
-                    )?;
+                    cost.crosstalk_ppb =
+                        checked_add_u64(cost.crosstalk_ppb, contribution.probability().ppb())?;
                 }
 
                 RoutingNoiseComponent::CorrelationError => {
-                    cost.correlation_ppb = checked_add_u64(
-                        cost.correlation_ppb,
-                        contribution.probability().ppb(),
-                    )?;
+                    cost.correlation_ppb =
+                        checked_add_u64(cost.correlation_ppb, contribution.probability().ppb())?;
                 }
 
                 RoutingNoiseComponent::CalibrationUncertainty
                 | RoutingNoiseComponent::TemporalUncertainty => {
-                    cost.uncertainty_ppb = checked_add_u64(
-                        cost.uncertainty_ppb,
-                        contribution.probability().ppb(),
-                    )?;
+                    cost.uncertainty_ppb =
+                        checked_add_u64(cost.uncertainty_ppb, contribution.probability().ppb())?;
                 }
 
                 RoutingNoiseComponent::OperationError
@@ -1354,34 +1313,22 @@ impl RoutingNoiseCost {
     ///
     /// The caller supplies weights so this integration layer does not
     /// hard-code a routing objective.
-    pub fn weighted_score(
-        self,
-        weights: RoutingNoiseWeights,
-    ) -> ZqnResult<u128> {
+    pub fn weighted_score(self, weights: RoutingNoiseWeights) -> ZqnResult<u128> {
         let mut score = 0u128;
 
         score = checked_add_u128(
             score,
-            checked_mul_u128(
-                self.error_ppb as u128,
-                weights.error_weight as u128,
-            )?,
+            checked_mul_u128(self.error_ppb as u128, weights.error_weight as u128)?,
         )?;
 
         score = checked_add_u128(
             score,
-            checked_mul_u128(
-                self.duration_ns as u128,
-                weights.duration_weight as u128,
-            )?,
+            checked_mul_u128(self.duration_ns as u128, weights.duration_weight as u128)?,
         )?;
 
         score = checked_add_u128(
             score,
-            checked_mul_u128(
-                self.crosstalk_ppb as u128,
-                weights.crosstalk_weight as u128,
-            )?,
+            checked_mul_u128(self.crosstalk_ppb as u128, weights.crosstalk_weight as u128)?,
         )?;
 
         score = checked_add_u128(
@@ -1404,31 +1351,13 @@ impl RoutingNoiseCost {
     }
 
     /// Adds two costs using checked arithmetic.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> ZqnResult<Self> {
+    pub fn checked_add(self, other: Self) -> ZqnResult<Self> {
         Ok(Self {
-            error_ppb: checked_add_u64(
-                self.error_ppb,
-                other.error_ppb,
-            )?,
-            duration_ns: checked_add_u64(
-                self.duration_ns,
-                other.duration_ns,
-            )?,
-            crosstalk_ppb: checked_add_u64(
-                self.crosstalk_ppb,
-                other.crosstalk_ppb,
-            )?,
-            correlation_ppb: checked_add_u64(
-                self.correlation_ppb,
-                other.correlation_ppb,
-            )?,
-            uncertainty_ppb: checked_add_u64(
-                self.uncertainty_ppb,
-                other.uncertainty_ppb,
-            )?,
+            error_ppb: checked_add_u64(self.error_ppb, other.error_ppb)?,
+            duration_ns: checked_add_u64(self.duration_ns, other.duration_ns)?,
+            crosstalk_ppb: checked_add_u64(self.crosstalk_ppb, other.crosstalk_ppb)?,
+            correlation_ppb: checked_add_u64(self.correlation_ppb, other.correlation_ppb)?,
+            uncertainty_ppb: checked_add_u64(self.uncertainty_ppb, other.uncertainty_ppb)?,
         })
     }
 }
@@ -1521,10 +1450,7 @@ impl RoutingNoiseWeights {
 /// thread identity or hidden global state.
 pub trait RoutingNoiseProvider: Send + Sync {
     /// Estimates physical noise for one routing candidate.
-    fn estimate(
-        &self,
-        request: &RoutingNoiseRequest,
-    ) -> ZqnResult<RoutingNoiseEstimate>;
+    fn estimate(&self, request: &RoutingNoiseRequest) -> ZqnResult<RoutingNoiseEstimate>;
 
     /// Returns a stable provider identity.
     ///
@@ -1560,10 +1486,7 @@ pub struct ValidatedRoutingNoiseProvider<P> {
 impl<P> ValidatedRoutingNoiseProvider<P> {
     /// Creates a policy-enforcing provider wrapper.
     #[must_use]
-    pub const fn new(
-        provider: P,
-        policy: RoutingNoisePolicy,
-    ) -> Self {
+    pub const fn new(provider: P, policy: RoutingNoisePolicy) -> Self {
         Self { provider, policy }
     }
 
@@ -1590,10 +1513,7 @@ impl<P> RoutingNoiseProvider for ValidatedRoutingNoiseProvider<P>
 where
     P: RoutingNoiseProvider,
 {
-    fn estimate(
-        &self,
-        request: &RoutingNoiseRequest,
-    ) -> ZqnResult<RoutingNoiseEstimate> {
+    fn estimate(&self, request: &RoutingNoiseRequest) -> ZqnResult<RoutingNoiseEstimate> {
         self.policy.validate_request(request)?;
 
         let estimate = self.provider.estimate(request)?;
@@ -1622,9 +1542,7 @@ where
 /// operations.
 ///
 /// Aggregation is intentionally independent of routing algorithms.
-pub fn aggregate_estimates<'a, I>(
-    estimates: I,
-) -> ZqnResult<RoutingNoiseEstimate>
+pub fn aggregate_estimates<'a, I>(estimates: I) -> ZqnResult<RoutingNoiseEstimate>
 where
     I: IntoIterator<Item = &'a RoutingNoiseEstimate>,
 {
@@ -1635,20 +1553,11 @@ where
     let mut unknown = false;
 
     for estimate in estimates {
-        guarantee = combine_guarantees(
-            guarantee,
-            estimate.guarantee(),
-        );
+        guarantee = combine_guarantees(guarantee, estimate.guarantee());
 
-        error = checked_add_u64(
-            error,
-            estimate.error_probability().ppb(),
-        )?;
+        error = checked_add_u64(error, estimate.error_probability().ppb())?;
 
-        duration_ns = checked_add_u64(
-            duration_ns,
-            duration_to_u64(estimate.duration())?,
-        )?;
+        duration_ns = checked_add_u64(duration_ns, duration_to_u64(estimate.duration())?)?;
 
         if estimate.is_unknown() {
             unknown = true;
@@ -1659,9 +1568,7 @@ where
         }
     }
 
-    let fidelity =
-        ProbabilityPpb::new(error.min(MAX_PROBABILITY_PPB))?
-            .complement();
+    let fidelity = ProbabilityPpb::new(error.min(MAX_PROBABILITY_PPB))?.complement();
 
     let fidelity = FidelityPpb::new(fidelity.ppb())?;
 
@@ -1697,10 +1604,7 @@ fn combine_guarantees(
 // Numeric helpers
 // ============================================================================
 
-fn checked_add_u64(
-    left: u64,
-    right: u64,
-) -> ZqnResult<u64> {
+fn checked_add_u64(left: u64, right: u64) -> ZqnResult<u64> {
     left.checked_add(right).ok_or_else(|| {
         ZqnError::new(
             ZqnErrorKind::Limits,
@@ -1710,10 +1614,7 @@ fn checked_add_u64(
     })
 }
 
-fn checked_add_u128(
-    left: u128,
-    right: u128,
-) -> ZqnResult<u128> {
+fn checked_add_u128(left: u128, right: u128) -> ZqnResult<u128> {
     left.checked_add(right).ok_or_else(|| {
         ZqnError::new(
             ZqnErrorKind::Limits,
@@ -1723,10 +1624,7 @@ fn checked_add_u128(
     })
 }
 
-fn checked_mul_u128(
-    left: u128,
-    right: u128,
-) -> ZqnResult<u128> {
+fn checked_mul_u128(left: u128, right: u128) -> ZqnResult<u128> {
     left.checked_mul(right).ok_or_else(|| {
         ZqnError::new(
             ZqnErrorKind::Limits,
@@ -1736,9 +1634,7 @@ fn checked_mul_u128(
     })
 }
 
-fn duration_to_u64(
-    duration: Duration,
-) -> ZqnResult<u64> {
+fn duration_to_u64(duration: Duration) -> ZqnResult<u64> {
     let nanos = duration.as_nanos();
 
     if nanos > u64::MAX as u128 {
@@ -1764,10 +1660,7 @@ fn duration_to_u64(
 pub struct UnknownRoutingNoiseProvider;
 
 impl RoutingNoiseProvider for UnknownRoutingNoiseProvider {
-    fn estimate(
-        &self,
-        _request: &RoutingNoiseRequest,
-    ) -> ZqnResult<RoutingNoiseEstimate> {
+    fn estimate(&self, _request: &RoutingNoiseRequest) -> ZqnResult<RoutingNoiseEstimate> {
         Ok(RoutingNoiseEstimate::unknown())
     }
 
@@ -1805,9 +1698,7 @@ pub struct RoutingNoiseScalarView {
 
 impl RoutingNoiseScalarView {
     /// Creates a scalar view from an estimate.
-    pub fn from_estimate(
-        estimate: &RoutingNoiseEstimate,
-    ) -> ZqnResult<Self> {
+    pub fn from_estimate(estimate: &RoutingNoiseEstimate) -> ZqnResult<Self> {
         Ok(Self {
             error_ppb: estimate.error_probability().ppb(),
             fidelity_ppb: estimate.fidelity().ppb(),
@@ -1831,31 +1722,23 @@ mod tests {
 
     #[test]
     fn probability_rejects_values_above_one() {
-        let result = ProbabilityPpb::new(
-            MAX_PROBABILITY_PPB + 1,
-        );
+        let result = ProbabilityPpb::new(MAX_PROBABILITY_PPB + 1);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn probability_complement_is_deterministic() {
-        let probability =
-            ProbabilityPpb::new(250_000_000).expect("valid probability");
+        let probability = ProbabilityPpb::new(250_000_000).expect("valid probability");
 
-        assert_eq!(
-            probability.complement().ppb(),
-            750_000_000
-        );
+        assert_eq!(probability.complement().ppb(), 750_000_000);
     }
 
     #[test]
     fn logical_and_physical_identity_are_distinct() {
-        let logical =
-            RoutingNoiseResource::logical(QubitId::new(7));
+        let logical = RoutingNoiseResource::logical(QubitId::new(7));
 
-        let physical =
-            RoutingNoiseResource::physical(PhysicalQubitId::new(7));
+        let physical = RoutingNoiseResource::physical(PhysicalQubitId::new(7));
 
         assert_ne!(logical, physical);
         assert!(logical.is_logical());
@@ -1884,13 +1767,8 @@ mod tests {
     fn request_rejects_duplicate_projection_entries() {
         let result = RoutingNoiseRequest::from_parts(
             RoutingNoiseOperation::new(operation_id()),
-            vec![
-                RoutingNoiseResource::logical(QubitId::new(0)),
-            ],
-            vec![
-                QubitId::new(0),
-                QubitId::new(0),
-            ],
+            vec![RoutingNoiseResource::logical(QubitId::new(0))],
+            vec![QubitId::new(0), QubitId::new(0)],
             Vec::new(),
             None,
         );
@@ -1904,11 +1782,7 @@ mod tests {
 
         let request = RoutingNoiseRequest::new(
             operation_id(),
-            vec![
-                RoutingNoiseResource::physical(
-                    PhysicalQubitId::new(0),
-                ),
-            ],
+            vec![RoutingNoiseResource::physical(PhysicalQubitId::new(0))],
         )
         .expect("request should be valid");
 
@@ -1917,10 +1791,7 @@ mod tests {
             .expect("provider should return an explicit unknown");
 
         assert!(estimate.is_unknown());
-        assert_eq!(
-            estimate.guarantee(),
-            RoutingNoiseGuarantee::Unknown
-        );
+        assert_eq!(estimate.guarantee(), RoutingNoiseGuarantee::Unknown);
     }
 
     #[test]
@@ -1929,21 +1800,13 @@ mod tests {
 
         let request = RoutingNoiseRequest::new(
             operation_id(),
-            vec![
-                RoutingNoiseResource::physical(
-                    PhysicalQubitId::new(0),
-                ),
-            ],
+            vec![RoutingNoiseResource::physical(PhysicalQubitId::new(0))],
         )
         .expect("request should be valid");
 
-        let first = provider
-            .estimate(&request)
-            .expect("first estimate");
+        let first = provider.estimate(&request).expect("first estimate");
 
-        let second = provider
-            .estimate(&request)
-            .expect("second estimate");
+        let second = provider.estimate(&request).expect("second estimate");
 
         assert_eq!(first, second);
     }
@@ -1958,21 +1821,11 @@ mod tests {
             uncertainty_ppb: 500,
         };
 
-        let weights =
-            RoutingNoiseWeights::new(1, 2, 3, 4, 5);
+        let weights = RoutingNoiseWeights::new(1, 2, 3, 4, 5);
 
-        let score = cost
-            .weighted_score(weights)
-            .expect("score should fit");
+        let score = cost.weighted_score(weights).expect("score should fit");
 
-        assert_eq!(
-            score,
-            100
-                + 400
-                + 900
-                + 1_600
-                + 2_500
-        );
+        assert_eq!(score, 100 + 400 + 900 + 1_600 + 2_500);
     }
 
     #[test]
@@ -1993,9 +1846,7 @@ mod tests {
             uncertainty_ppb: 5,
         };
 
-        let total = left
-            .checked_add(right)
-            .expect("addition should fit");
+        let total = left.checked_add(right).expect("addition should fit");
 
         assert_eq!(total.error_ppb, 11);
         assert_eq!(total.duration_ns, 22);
@@ -2011,12 +1862,10 @@ mod tests {
             ProbabilityPpb::new(10).expect("valid"),
             FidelityPpb::new(999_999_990).expect("valid"),
             Duration::from_nanos(10),
-            vec![
-                RoutingNoiseContribution::new(
-                    RoutingNoiseComponent::OperationError,
-                    ProbabilityPpb::new(10).expect("valid"),
-                ),
-            ],
+            vec![RoutingNoiseContribution::new(
+                RoutingNoiseComponent::OperationError,
+                ProbabilityPpb::new(10).expect("valid"),
+            )],
         )
         .expect("estimate");
 
@@ -2025,30 +1874,20 @@ mod tests {
             ProbabilityPpb::new(20).expect("valid"),
             FidelityPpb::new(999_999_980).expect("valid"),
             Duration::from_nanos(20),
-            vec![
-                RoutingNoiseContribution::new(
-                    RoutingNoiseComponent::CrosstalkError,
-                    ProbabilityPpb::new(20).expect("valid"),
-                ),
-            ],
+            vec![RoutingNoiseContribution::new(
+                RoutingNoiseComponent::CrosstalkError,
+                ProbabilityPpb::new(20).expect("valid"),
+            )],
         )
         .expect("estimate");
 
-        let first =
-            aggregate_estimates([&a, &b]).expect("aggregate");
+        let first = aggregate_estimates([&a, &b]).expect("aggregate");
 
-        let second =
-            aggregate_estimates([&a, &b]).expect("aggregate");
+        let second = aggregate_estimates([&a, &b]).expect("aggregate");
 
         assert_eq!(first, second);
-        assert_eq!(
-            first.guarantee(),
-            RoutingNoiseGuarantee::Bounded
-        );
-        assert_eq!(
-            first.duration(),
-            Duration::from_nanos(30)
-        );
+        assert_eq!(first.guarantee(), RoutingNoiseGuarantee::Bounded);
+        assert_eq!(first.duration(), Duration::from_nanos(30));
     }
 
     #[test]
@@ -2067,9 +1906,7 @@ mod tests {
         )
         .expect("estimate");
 
-        assert!(
-            policy.validate_estimate(&estimate).is_err()
-        );
+        assert!(policy.validate_estimate(&estimate).is_err());
     }
 
     #[test]
@@ -2091,16 +1928,11 @@ mod tests {
         )
         .expect("estimate");
 
-        let view =
-            RoutingNoiseScalarView::from_estimate(&estimate)
-                .expect("view");
+        let view = RoutingNoiseScalarView::from_estimate(&estimate).expect("view");
 
         assert_eq!(view.error_ppb, 100);
         assert_eq!(view.fidelity_ppb, 999_999_900);
         assert_eq!(view.duration_ns, 42);
-        assert_eq!(
-            view.guarantee,
-            RoutingNoiseGuarantee::Exact
-        );
+        assert_eq!(view.guarantee, RoutingNoiseGuarantee::Exact);
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -175,12 +174,7 @@ pub struct DependencyEdge<N> {
 impl<N> DependencyEdge<N> {
     /// Construct an edge between two canonical dependency identities.
     #[must_use]
-    pub fn new(
-        from: N,
-        to: N,
-        kind: DependencyKind,
-        origin: Option<String>,
-    ) -> Self {
+    pub fn new(from: N, to: N, kind: DependencyKind, origin: Option<String>) -> Self {
         Self {
             from,
             to,
@@ -307,9 +301,8 @@ where
 
             while !stack.is_empty() {
                 let next_node = {
-                    let (node, next_index) = stack
-                        .last_mut()
-                        .expect("stack is checked as non-empty");
+                    let (node, next_index) =
+                        stack.last_mut().expect("stack is checked as non-empty");
 
                     let neighbors = adjacency.get(node).map(Vec::as_slice).unwrap_or(&[]);
 
@@ -374,15 +367,12 @@ where
                 .edges
                 .iter()
                 .filter(|edge| {
-                    component_nodes.contains(&edge.from)
-                        && component_nodes.contains(&edge.to)
+                    component_nodes.contains(&edge.from) && component_nodes.contains(&edge.to)
                 })
                 .cloned()
                 .collect();
 
-            let has_self_loop = internal_edges
-                .iter()
-                .any(|edge| edge.from == edge.to);
+            let has_self_loop = internal_edges.iter().any(|edge| edge.from == edge.to);
 
             if component.len() == 1 && !has_self_loop {
                 continue;
@@ -482,9 +472,7 @@ where
         let mut outgoing: BTreeMap<N, Vec<DependencyEdge<N>>> = BTreeMap::new();
 
         for edge in &self.edges {
-            if component_nodes.contains(&edge.from)
-                && component_nodes.contains(&edge.to)
-            {
+            if component_nodes.contains(&edge.from) && component_nodes.contains(&edge.to) {
                 outgoing
                     .entry(edge.from.clone())
                     .or_default()
@@ -708,9 +696,7 @@ pub enum CycleGraphError {
 impl fmt::Display for CycleGraphError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyDependencyKind => {
-                formatter.write_str("dependency kind must not be empty")
-            }
+            Self::EmptyDependencyKind => formatter.write_str("dependency kind must not be empty"),
         }
     }
 }
@@ -726,12 +712,7 @@ mod tests {
     }
 
     fn edge(from: &str, to: &str, kind: DependencyKind) -> DependencyEdge<String> {
-        DependencyEdge::new(
-            from.to_owned(),
-            to.to_owned(),
-            kind,
-            None,
-        )
+        DependencyEdge::new(from.to_owned(), to.to_owned(), kind, None)
     }
 
     #[test]
@@ -824,7 +805,11 @@ mod tests {
         assert!(!result.is_valid());
         assert_eq!(result.cycles()[0].forbidden_kinds().len(), 1);
         assert_eq!(
-            result.cycles()[0].forbidden_kinds().iter().next().map(DependencyKind::as_str),
+            result.cycles()[0]
+                .forbidden_kinds()
+                .iter()
+                .next()
+                .map(DependencyKind::as_str),
             Some("type_alias")
         );
     }

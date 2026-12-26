@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -108,12 +107,9 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::zuir::serialization::schema::{
-    SchemaError, SchemaId, SchemaVersion, CURRENT_SCHEMA_VERSION,
-    DOCUMENT_SCHEMA_ID,
+    SchemaError, SchemaId, SchemaVersion, CURRENT_SCHEMA_VERSION, DOCUMENT_SCHEMA_ID,
 };
-use crate::zuir::version::{
-    ZuirFormatVersion, CURRENT_ZUIR_FORMAT_VERSION,
-};
+use crate::zuir::version::{ZuirFormatVersion, CURRENT_ZUIR_FORMAT_VERSION};
 
 /// Name of the serialized format-version field.
 pub const FORMAT_VERSION_FIELD: &str = "format_version";
@@ -141,8 +137,7 @@ impl DecodeOptions {
     /// Creates options for the standard ZUIR document schema.
     pub fn new() -> Result<Self, DecodeError> {
         Ok(Self {
-            expected_schema_id: SchemaId::new(DOCUMENT_SCHEMA_ID)
-                .map_err(DecodeError::Schema)?,
+            expected_schema_id: SchemaId::new(DOCUMENT_SCHEMA_ID).map_err(DecodeError::Schema)?,
             max_input_bytes: None,
         })
     }
@@ -155,8 +150,7 @@ impl DecodeOptions {
         mut self,
         schema_id: impl Into<String>,
     ) -> Result<Self, DecodeError> {
-        self.expected_schema_id = SchemaId::new(schema_id)
-            .map_err(DecodeError::Schema)?;
+        self.expected_schema_id = SchemaId::new(schema_id).map_err(DecodeError::Schema)?;
         Ok(self)
     }
 
@@ -166,10 +160,7 @@ impl DecodeOptions {
     /// envelope and payload. A document one byte larger than the limit
     /// is rejected.
     #[must_use]
-    pub fn with_max_input_bytes(
-        mut self,
-        max_bytes: Option<usize>,
-    ) -> Self {
+    pub fn with_max_input_bytes(mut self, max_bytes: Option<usize>) -> Self {
         self.max_input_bytes = max_bytes;
         self
     }
@@ -260,15 +251,10 @@ pub enum DecodeError {
     },
 
     /// The document schema does not match the caller's expected schema.
-    UnexpectedSchema {
-        expected: String,
-        found: String,
-    },
+    UnexpectedSchema { expected: String, found: String },
 
     /// The serialized document exceeds the configured input-byte budget.
-    InputBudgetExceeded {
-        limit: usize,
-    },
+    InputBudgetExceeded { limit: usize },
 
     /// The accumulated input length cannot be represented.
     InputLengthOverflow,
@@ -289,20 +275,14 @@ impl fmt::Display for DecodeError {
             Self::Json(error) => {
                 write!(f, "ZUIR JSON decoding failed: {error}")
             }
-            Self::UnsupportedFormatVersion {
-                found,
-                supported,
-            } => {
+            Self::UnsupportedFormatVersion { found, supported } => {
                 write!(
                     f,
                     "unsupported ZUIR format version {found}; \
                      this decoder supports {supported}"
                 )
             }
-            Self::IncompatibleSchemaVersion {
-                found,
-                supported,
-            } => {
+            Self::IncompatibleSchemaVersion { found, supported } => {
                 write!(
                     f,
                     "incompatible ZUIR schema version {found}; \
@@ -310,10 +290,7 @@ impl fmt::Display for DecodeError {
                 )
             }
             Self::UnexpectedSchema { expected, found } => {
-                write!(
-                    f,
-                    "unexpected ZUIR schema {found:?}; expected {expected:?}"
-                )
+                write!(f, "unexpected ZUIR schema {found:?}; expected {expected:?}")
             }
             Self::InputBudgetExceeded { limit } => {
                 write!(
@@ -322,12 +299,8 @@ impl fmt::Display for DecodeError {
                      of {limit} bytes"
                 )
             }
-            Self::InputLengthOverflow => {
-                f.write_str("serialized ZUIR input length overflow")
-            }
-            Self::AllocationFailed => {
-                f.write_str("unable to reserve memory for ZUIR input")
-            }
+            Self::InputLengthOverflow => f.write_str("serialized ZUIR input length overflow"),
+            Self::AllocationFailed => f.write_str("unable to reserve memory for ZUIR input"),
             Self::Io(error) => {
                 write!(f, "reading serialized ZUIR document failed: {error}")
             }
@@ -405,8 +378,7 @@ pub fn decode_with_options(
         }
     }
 
-    let wire: DocumentWire =
-        serde_json::from_slice(input).map_err(DecodeError::Json)?;
+    let wire: DocumentWire = serde_json::from_slice(input).map_err(DecodeError::Json)?;
 
     validate_and_convert(wire, options)
 }
@@ -419,9 +391,7 @@ pub fn decode_with_options(
 ///
 /// A reader may itself have side effects; this function cannot roll back
 /// bytes already consumed from it.
-pub fn decode_from_reader<R: Read>(
-    reader: &mut R,
-) -> Result<DecodedDocument, DecodeError> {
+pub fn decode_from_reader<R: Read>(reader: &mut R) -> Result<DecodedDocument, DecodeError> {
     decode_from_reader_with_options(reader, &DecodeOptions::default())
 }
 
@@ -450,8 +420,7 @@ fn validate_and_convert(
         });
     }
 
-    let schema_id =
-        SchemaId::new(wire.schema_id).map_err(DecodeError::Schema)?;
+    let schema_id = SchemaId::new(wire.schema_id).map_err(DecodeError::Schema)?;
 
     if schema_id != *options.expected_schema_id() {
         return Err(DecodeError::UnexpectedSchema {
@@ -481,10 +450,7 @@ fn validate_and_convert(
     })
 }
 
-fn read_bounded<R: Read>(
-    reader: &mut R,
-    max_bytes: Option<usize>,
-) -> Result<Vec<u8>, DecodeError> {
+fn read_bounded<R: Read>(reader: &mut R, max_bytes: Option<usize>) -> Result<Vec<u8>, DecodeError> {
     const CHUNK_SIZE: usize = 8 * 1024;
 
     let mut bytes = Vec::new();
@@ -549,10 +515,7 @@ mod tests {
 
         assert_eq!(decoded.schema_id().as_str(), DOCUMENT_SCHEMA_ID);
         assert_eq!(decoded.schema_version(), CURRENT_SCHEMA_VERSION);
-        assert_eq!(
-            decoded.format_version(),
-            CURRENT_ZUIR_FORMAT_VERSION
-        );
+        assert_eq!(decoded.format_version(), CURRENT_ZUIR_FORMAT_VERSION);
         assert_eq!(decoded.payload()["answer"], 42);
     }
 
@@ -587,10 +550,7 @@ mod tests {
     #[test]
     fn rejects_unknown_version_fields() {
         let input = document(r#"{"answer":42}"#);
-        let input = input.replace(
-            "\"major\":1",
-            "\"major\":1,\"prerelease\":\"future\"",
-        );
+        let input = input.replace("\"major\":1", "\"major\":1,\"prerelease\":\"future\"");
 
         assert!(matches!(
             decode(input.as_bytes()),
@@ -626,10 +586,8 @@ mod tests {
 
     #[test]
     fn rejects_a_different_schema_identity() {
-        let input = document(r#"{"answer":42}"#).replace(
-            DOCUMENT_SCHEMA_ID,
-            "zamani.zuir.serialization.other",
-        );
+        let input = document(r#"{"answer":42}"#)
+            .replace(DOCUMENT_SCHEMA_ID, "zamani.zuir.serialization.other");
 
         assert!(matches!(
             decode(input.as_bytes()),
@@ -640,8 +598,7 @@ mod tests {
     #[test]
     fn rejects_an_input_over_the_configured_budget() {
         let input = document(r#"{"answer":42}"#);
-        let options = DecodeOptions::default()
-            .with_max_input_bytes(Some(input.len() - 1));
+        let options = DecodeOptions::default().with_max_input_bytes(Some(input.len() - 1));
 
         assert!(matches!(
             decode_with_options(input.as_bytes(), &options),
@@ -652,8 +609,7 @@ mod tests {
     #[test]
     fn accepts_an_input_exactly_at_the_budget() {
         let input = document(r#"{"answer":42}"#);
-        let options = DecodeOptions::default()
-            .with_max_input_bytes(Some(input.len()));
+        let options = DecodeOptions::default().with_max_input_bytes(Some(input.len()));
 
         assert!(decode_with_options(input.as_bytes(), &options).is_ok());
     }
@@ -664,8 +620,7 @@ mod tests {
         let from_slice = decode(input.as_bytes()).expect("slice decoding");
 
         let mut reader = Cursor::new(input.as_bytes());
-        let from_reader =
-            decode_from_reader(&mut reader).expect("reader decoding");
+        let from_reader = decode_from_reader(&mut reader).expect("reader decoding");
 
         assert_eq!(from_slice, from_reader);
     }
@@ -673,8 +628,7 @@ mod tests {
     #[test]
     fn reader_obeys_the_input_budget() {
         let input = document(r#"{"answer":42}"#);
-        let options = DecodeOptions::default()
-            .with_max_input_bytes(Some(input.len() - 1));
+        let options = DecodeOptions::default().with_max_input_bytes(Some(input.len() - 1));
         let mut reader = Cursor::new(input.as_bytes());
 
         assert!(matches!(
@@ -688,10 +642,7 @@ mod tests {
         let input = document(r#"{"values":[3,1,2]}"#);
         let decoded = decode(input.as_bytes()).expect("valid document");
 
-        assert_eq!(
-            decoded.payload()["values"],
-            serde_json::json!([3, 1, 2])
-        );
+        assert_eq!(decoded.payload()["values"], serde_json::json!([3, 1, 2]));
     }
 
     #[test]

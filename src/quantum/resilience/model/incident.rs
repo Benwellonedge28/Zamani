@@ -506,11 +506,7 @@ impl Incident {
     /// actionability are separate concepts.
     #[must_use]
     pub fn is_structurally_valid(&self) -> bool {
-        self.id.value() != 0
-            && self
-                .faults
-                .windows(2)
-                .all(|window| window[0] <= window[1])
+        self.id.value() != 0 && self.faults.windows(2).all(|window| window[0] <= window[1])
     }
 
     /// Returns whether the incident has at least one actionable fault.
@@ -754,10 +750,7 @@ impl CorrelatedIncident {
     /// Creates a correlated incident.
     #[must_use]
     pub const fn new(incident: Incident, grouping: IncidentGrouping) -> Self {
-        Self {
-            incident,
-            grouping,
-        }
+        Self { incident, grouping }
     }
 
     /// Returns the underlying incident.
@@ -841,10 +834,7 @@ mod tests {
     fn grouping_is_explicit() {
         let grouping = IncidentGrouping::new(IncidentCorrelation::Explicit);
 
-        assert_eq!(
-            grouping.correlation(),
-            IncidentCorrelation::Explicit
-        );
+        assert_eq!(grouping.correlation(), IncidentCorrelation::Explicit);
         assert_eq!(grouping.correlation().to_string(), "explicit");
     }
 

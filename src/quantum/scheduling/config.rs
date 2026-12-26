@@ -960,90 +960,63 @@ impl SchedulingConfig {
 
     /// Selects a scheduling strategy.
     #[must_use]
-    pub const fn with_strategy(
-        mut self,
-        strategy: SchedulingStrategy,
-    ) -> Self {
+    pub const fn with_strategy(mut self, strategy: SchedulingStrategy) -> Self {
         self.strategy = strategy;
         self
     }
 
     /// Selects the optimization objective.
     #[must_use]
-    pub const fn with_objective(
-        mut self,
-        objective: SchedulingObjective,
-    ) -> Self {
+    pub const fn with_objective(mut self, objective: SchedulingObjective) -> Self {
         self.objective = objective;
         self
     }
 
     /// Selects static, dynamic, distributed, or hybrid scheduling mode.
     #[must_use]
-    pub const fn with_mode(
-        mut self,
-        mode: SchedulingMode,
-    ) -> Self {
+    pub const fn with_mode(mut self, mode: SchedulingMode) -> Self {
         self.mode = mode;
         self
     }
 
     /// Selects the timing interpretation mode.
     #[must_use]
-    pub const fn with_timing_mode(
-        mut self,
-        timing_mode: TimingMode,
-    ) -> Self {
+    pub const fn with_timing_mode(mut self, timing_mode: TimingMode) -> Self {
         self.timing_mode = timing_mode;
         self
     }
 
     /// Selects the verification policy.
     #[must_use]
-    pub const fn with_verification(
-        mut self,
-        verification: VerificationPolicy,
-    ) -> Self {
+    pub const fn with_verification(mut self, verification: VerificationPolicy) -> Self {
         self.verification = verification;
         self
     }
 
     /// Selects the transformation policy.
     #[must_use]
-    pub const fn with_transformations(
-        mut self,
-        transformations: TransformationPolicy,
-    ) -> Self {
+    pub const fn with_transformations(mut self, transformations: TransformationPolicy) -> Self {
         self.transformations = transformations;
         self
     }
 
     /// Selects failure behaviour.
     #[must_use]
-    pub const fn with_failure_policy(
-        mut self,
-        failure_policy: FailurePolicy,
-    ) -> Self {
+    pub const fn with_failure_policy(mut self, failure_policy: FailurePolicy) -> Self {
         self.failure_policy = failure_policy;
         self
     }
 
     /// Selects diagnostic generation.
     #[must_use]
-    pub const fn with_diagnostics(
-        mut self,
-        diagnostics: DiagnosticPolicy,
-    ) -> Self {
+    pub const fn with_diagnostics(mut self, diagnostics: DiagnosticPolicy) -> Self {
         self.diagnostics = diagnostics;
         self
     }
 
     /// Sets reproducibility configuration.
     #[must_use]
-    pub const fn with_reproducibility(
-        mut self,
-        reproducibility: ReproducibilityConfig,
-    ) -> Self {
+    pub const fn with_reproducibility(mut self, reproducibility: ReproducibilityConfig) -> Self {
         self.reproducibility = reproducibility;
         self
     }
@@ -1058,9 +1031,7 @@ impl SchedulingConfig {
     /// supports it.
     #[must_use]
     pub const fn nondeterministic(self) -> Self {
-        self.with_reproducibility(
-            ReproducibilityConfig::nondeterministic(),
-        )
+        self.with_reproducibility(ReproducibilityConfig::nondeterministic())
     }
 
     /// Sets an explicit reproducibility seed.
@@ -1068,27 +1039,19 @@ impl SchedulingConfig {
     /// An explicit seed implies deterministic configuration.
     #[must_use]
     pub const fn with_seed(self, seed: u64) -> Self {
-        self.with_reproducibility(
-            ReproducibilityConfig::with_seed(seed),
-        )
+        self.with_reproducibility(ReproducibilityConfig::with_seed(seed))
     }
 
     /// Sets host-side scheduler parallelism.
     #[must_use]
-    pub const fn with_parallelism(
-        mut self,
-        parallelism: ParallelismPolicy,
-    ) -> Self {
+    pub const fn with_parallelism(mut self, parallelism: ParallelismPolicy) -> Self {
         self.parallelism = parallelism;
         self
     }
 
     /// Sets a finite scheduler planning timeout.
     #[must_use]
-    pub const fn with_planning_timeout(
-        mut self,
-        timeout: Duration,
-    ) -> Self {
+    pub const fn with_planning_timeout(mut self, timeout: Duration) -> Self {
         self.deadline = PlanningDeadline::after(timeout);
         self
     }
@@ -1102,70 +1065,49 @@ impl SchedulingConfig {
 
     /// Replaces scheduler guardrails.
     #[must_use]
-    pub fn with_limits(
-        mut self,
-        limits: SchedulingLimits,
-    ) -> Self {
+    pub fn with_limits(mut self, limits: SchedulingLimits) -> Self {
         self.limits = limits;
         self
     }
 
     /// Enables or disables objective optimization.
     #[must_use]
-    pub const fn with_optimization(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_optimization(mut self, enabled: bool) -> Self {
         self.optimize = enabled;
         self
     }
 
     /// Enables or disables adaptive implementation selection.
     #[must_use]
-    pub const fn with_adaptive_algorithm_selection(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_adaptive_algorithm_selection(mut self, enabled: bool) -> Self {
         self.adaptive_algorithm_selection = enabled;
         self
     }
 
     /// Enables or disables explicit delay materialization.
     #[must_use]
-    pub const fn with_delay_materialization(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_delay_materialization(mut self, enabled: bool) -> Self {
         self.materialize_delays = enabled;
         self
     }
 
     /// Enables or disables time-dependent resource availability.
     #[must_use]
-    pub const fn with_dynamic_resource_availability(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_dynamic_resource_availability(mut self, enabled: bool) -> Self {
         self.dynamic_resource_availability = enabled;
         self
     }
 
     /// Enables or disables runtime feedback scheduling.
     #[must_use]
-    pub const fn with_dynamic_feedback(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_dynamic_feedback(mut self, enabled: bool) -> Self {
         self.allow_dynamic_feedback = enabled;
         self
     }
 
     /// Enables or disables distributed communication scheduling.
     #[must_use]
-    pub const fn with_distributed_communication(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_distributed_communication(mut self, enabled: bool) -> Self {
         self.allow_distributed_communication = enabled;
         self
     }
@@ -1186,42 +1128,25 @@ impl SchedulingConfig {
         if self.strategy == SchedulingStrategy::AsLateAsPossible
             && self.mode == SchedulingMode::Dynamic
         {
-            return Err(
-                ConfigValidationError::AlapDynamicModeUnsupported,
-            );
+            return Err(ConfigValidationError::AlapDynamicModeUnsupported);
         }
 
-        if self.transformations
-            == TransformationPolicy::TimingPaddingAndDecoupling
+        if self.transformations == TransformationPolicy::TimingPaddingAndDecoupling
             && self.verification == VerificationPolicy::Disabled
         {
-            return Err(
-                ConfigValidationError::DecouplingRequiresVerification,
-            );
+            return Err(ConfigValidationError::DecouplingRequiresVerification);
         }
 
-        if self.allow_dynamic_feedback
-            && self.mode == SchedulingMode::Static
-        {
-            return Err(
-                ConfigValidationError::DynamicFeedbackRequiresDynamicMode,
-            );
+        if self.allow_dynamic_feedback && self.mode == SchedulingMode::Static {
+            return Err(ConfigValidationError::DynamicFeedbackRequiresDynamicMode);
         }
 
-        if self.allow_distributed_communication
-            && self.mode == SchedulingMode::Static
-        {
-            return Err(
-                ConfigValidationError::DistributedCommunicationRequiresDistributedMode,
-            );
+        if self.allow_distributed_communication && self.mode == SchedulingMode::Static {
+            return Err(ConfigValidationError::DistributedCommunicationRequiresDistributedMode);
         }
 
-        if self.adaptive_algorithm_selection
-            && self.strategy != SchedulingStrategy::Adaptive
-        {
-            return Err(
-                ConfigValidationError::AdaptiveSelectionRequiresAdaptiveStrategy,
-            );
+        if self.adaptive_algorithm_selection && self.strategy != SchedulingStrategy::Adaptive {
+            return Err(ConfigValidationError::AdaptiveSelectionRequiresAdaptiveStrategy);
         }
 
         Ok(())
@@ -1274,10 +1199,7 @@ pub enum ConfigValidationError {
 }
 
 impl fmt::Display for ConfigValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AlapDynamicModeUnsupported => formatter.write_str(
                 "ALAP scheduling requires a concrete execution horizon and \
@@ -1289,23 +1211,19 @@ impl fmt::Display for ConfigValidationError {
                  verification",
             ),
 
-            Self::DynamicFeedbackRequiresDynamicMode => formatter.write_str(
-                "dynamic feedback requires Dynamic or Hybrid scheduling mode",
+            Self::DynamicFeedbackRequiresDynamicMode => {
+                formatter.write_str("dynamic feedback requires Dynamic or Hybrid scheduling mode")
+            }
+
+            Self::DistributedCommunicationRequiresDistributedMode => formatter.write_str(
+                "distributed communication requires Distributed or \
+                     Hybrid scheduling mode",
             ),
 
-            Self::DistributedCommunicationRequiresDistributedMode => {
-                formatter.write_str(
-                    "distributed communication requires Distributed or \
-                     Hybrid scheduling mode",
-                )
-            }
-
-            Self::AdaptiveSelectionRequiresAdaptiveStrategy => {
-                formatter.write_str(
-                    "adaptive algorithm selection requires the Adaptive \
+            Self::AdaptiveSelectionRequiresAdaptiveStrategy => formatter.write_str(
+                "adaptive algorithm selection requires the Adaptive \
                      scheduling strategy",
-                )
-            }
+            ),
         }
     }
 }
@@ -1325,18 +1243,9 @@ mod tests {
         let config = SchedulingConfig::default();
 
         assert!(config.is_valid());
-        assert_eq!(
-            config.strategy(),
-            SchedulingStrategy::List
-        );
-        assert_eq!(
-            config.objective(),
-            SchedulingObjective::Makespan
-        );
-        assert_eq!(
-            config.mode(),
-            SchedulingMode::Static
-        );
+        assert_eq!(config.strategy(), SchedulingStrategy::List);
+        assert_eq!(config.objective(), SchedulingObjective::Makespan);
+        assert_eq!(config.mode(), SchedulingMode::Static);
         assert!(config.reproducibility().deterministic_mode());
         assert!(config.deadline().timeout().is_none());
     }
@@ -1346,10 +1255,7 @@ mod tests {
         let config = SchedulingConfig::new().with_seed(42);
 
         assert!(config.reproducibility().deterministic_mode());
-        assert_eq!(
-            config.reproducibility().seed(),
-            Some(42)
-        );
+        assert_eq!(config.reproducibility().seed(), Some(42));
     }
 
     #[test]
@@ -1359,24 +1265,16 @@ mod tests {
 
     #[test]
     fn bounded_parallelism_is_preserved() {
-        let policy = ParallelismPolicy::limited(8)
-            .expect("8 is non-zero");
+        let policy = ParallelismPolicy::limited(8).expect("8 is non-zero");
 
-        assert_eq!(
-            policy.workers().map(NonZeroU128::get),
-            Some(8)
-        );
+        assert_eq!(policy.workers().map(NonZeroU128::get), Some(8));
     }
 
     #[test]
     fn planning_timeout_is_preserved() {
-        let config = SchedulingConfig::new()
-            .with_planning_timeout(Duration::from_secs(5));
+        let config = SchedulingConfig::new().with_planning_timeout(Duration::from_secs(5));
 
-        assert_eq!(
-            config.deadline().timeout(),
-            Some(Duration::from_secs(5))
-        );
+        assert_eq!(config.deadline().timeout(), Some(Duration::from_secs(5)));
     }
 
     #[test]
@@ -1385,22 +1283,16 @@ mod tests {
             .with_planning_timeout(Duration::from_secs(5))
             .without_planning_timeout();
 
-        assert_eq!(
-            config.deadline().timeout(),
-            None
-        );
+        assert_eq!(config.deadline().timeout(), None);
     }
 
     #[test]
     fn dynamic_feedback_requires_dynamic_mode() {
-        let config = SchedulingConfig::new()
-            .with_dynamic_feedback(true);
+        let config = SchedulingConfig::new().with_dynamic_feedback(true);
 
         assert_eq!(
             config.validate(),
-            Err(
-                ConfigValidationError::DynamicFeedbackRequiresDynamicMode
-            )
+            Err(ConfigValidationError::DynamicFeedbackRequiresDynamicMode)
         );
     }
 
@@ -1415,14 +1307,11 @@ mod tests {
 
     #[test]
     fn distributed_communication_requires_distributed_mode() {
-        let config = SchedulingConfig::new()
-            .with_distributed_communication(true);
+        let config = SchedulingConfig::new().with_distributed_communication(true);
 
         assert_eq!(
             config.validate(),
-            Err(
-                ConfigValidationError::DistributedCommunicationRequiresDistributedMode
-            )
+            Err(ConfigValidationError::DistributedCommunicationRequiresDistributedMode)
         );
     }
 
@@ -1437,14 +1326,11 @@ mod tests {
 
     #[test]
     fn adaptive_selection_requires_adaptive_strategy() {
-        let config = SchedulingConfig::new()
-            .with_adaptive_algorithm_selection(true);
+        let config = SchedulingConfig::new().with_adaptive_algorithm_selection(true);
 
         assert_eq!(
             config.validate(),
-            Err(
-                ConfigValidationError::AdaptiveSelectionRequiresAdaptiveStrategy
-            )
+            Err(ConfigValidationError::AdaptiveSelectionRequiresAdaptiveStrategy)
         );
     }
 
@@ -1461,15 +1347,11 @@ mod tests {
     fn decoupling_requires_verification() {
         let config = SchedulingConfig::new()
             .with_verification(VerificationPolicy::Disabled)
-            .with_transformations(
-                TransformationPolicy::TimingPaddingAndDecoupling,
-            );
+            .with_transformations(TransformationPolicy::TimingPaddingAndDecoupling);
 
         assert_eq!(
             config.validate(),
-            Err(
-                ConfigValidationError::DecouplingRequiresVerification
-            )
+            Err(ConfigValidationError::DecouplingRequiresVerification)
         );
     }
 
@@ -1489,9 +1371,7 @@ mod tests {
             .with_mode(SchedulingMode::Hybrid)
             .with_timing_mode(TimingMode::Hybrid)
             .with_verification(VerificationPolicy::Exhaustive)
-            .with_transformations(
-                TransformationPolicy::TimingAndPadding,
-            )
+            .with_transformations(TransformationPolicy::TimingAndPadding)
             .with_failure_policy(FailurePolicy::CollectDiagnostics)
             .with_diagnostics(DiagnosticPolicy::DetailedAndProfiled)
             .with_parallelism(ParallelismPolicy::Adaptive)
@@ -1503,18 +1383,9 @@ mod tests {
             .with_distributed_communication(true);
 
         assert!(config.is_valid());
-        assert_eq!(
-            config.strategy(),
-            SchedulingStrategy::ResourceConstrained
-        );
-        assert_eq!(
-            config.objective(),
-            SchedulingObjective::Fidelity
-        );
-        assert_eq!(
-            config.mode(),
-            SchedulingMode::Hybrid
-        );
+        assert_eq!(config.strategy(), SchedulingStrategy::ResourceConstrained);
+        assert_eq!(config.objective(), SchedulingObjective::Fidelity);
+        assert_eq!(config.mode(), SchedulingMode::Hybrid);
         assert!(config.dynamic_resource_availability());
         assert!(config.allow_dynamic_feedback());
         assert!(config.allow_distributed_communication());

@@ -63,7 +63,7 @@ impl GenAiEngine {
     }
     pub fn generate(&mut self, req: TextGenRequest) -> GenOutput {
         self.calls += 1;
-        
+
         let forbidden = ["harm", "malicious", "rogue", "bypass", "illegal"];
         let mut violations = Vec::new();
         for f in forbidden {
@@ -71,10 +71,10 @@ impl GenAiEngine {
                 violations.push(format!("Forbidden keyword detected: {}", f));
             }
         }
-        
+
         let passed = violations.is_empty();
         let score = if passed { 0.99 } else { 0.1 };
-        
+
         let content = if passed {
             format!("The Zamani Omniversal Intelligence responds to: '{}' with high-fidelity synthesis.", req.prompt)
         } else {

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -236,11 +235,7 @@ use std::fmt;
 
 use crate::stdlib::capability::CapabilityId;
 
-use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+use crate::stdlib::error::{Error, ErrorKind, Result};
 
 // ============================================================================
 // DOMAIN IDENTITY
@@ -265,12 +260,8 @@ pub const COMPONENT: &str = "stdlib.domains.embedded";
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn embedded_error(
-    kind: ErrorKind,
-    message: impl Into<String>,
-) -> Error {
-    Error::new(kind, message)
-        .in_component(COMPONENT)
+fn embedded_error(kind: ErrorKind, message: impl Into<String>) -> Error {
+    Error::new(kind, message).in_component(COMPONENT)
 }
 
 /// Validates descriptive identifiers.
@@ -279,16 +270,12 @@ fn embedded_error(
 ///
 /// No arbitrary identifier-length limit or namespace-depth limit
 /// is introduced.
-fn validate_identifier(
-    value: &str,
-    field: &str,
-) -> Result<()> {
+fn validate_identifier(value: &str, field: &str) -> Result<()> {
     if value.is_empty()
         || value.trim() != value
-        || value.chars().any(|character| {
-            character.is_control()
-                || character.is_whitespace()
-        })
+        || value
+            .chars()
+            .any(|character| character.is_control() || character.is_whitespace())
     {
         return Err(embedded_error(
             ErrorKind::InvalidInput,
@@ -300,13 +287,8 @@ fn validate_identifier(
 }
 
 /// Validates descriptive text without imposing an arbitrary length limit.
-fn validate_description(
-    value: &str,
-    field: &str,
-) -> Result<()> {
-    if value.trim().is_empty()
-        || value.chars().any(char::is_control)
-    {
+fn validate_description(value: &str, field: &str) -> Result<()> {
+    if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(embedded_error(
             ErrorKind::InvalidInput,
             format!("{field} must be non-empty and contain no control characters"),
@@ -332,15 +314,10 @@ impl EmbeddedApplicationId {
     /// # Errors
     ///
     /// Returns an error for an invalid identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn new(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "embedded application identity",
-        )?;
+        validate_identifier(&value, "embedded application identity")?;
 
         Ok(Self(value))
     }
@@ -353,10 +330,7 @@ impl EmbeddedApplicationId {
 }
 
 impl fmt::Display for EmbeddedApplicationId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -396,14 +370,10 @@ impl EmbeddedExpression {
     ///
     /// Returns an error if the expression is empty or contains
     /// control characters.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn new(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
 
-        if value.trim().is_empty()
-            || value.chars().any(char::is_control)
-        {
+        if value.trim().is_empty() || value.chars().any(char::is_control) {
             return Err(embedded_error(
                 ErrorKind::InvalidInput,
                 "embedded expression must be non-empty and contain no control characters",
@@ -444,21 +414,12 @@ impl EmbeddedResourceIntent {
     /// # Errors
     ///
     /// Returns an error for invalid resource identities.
-    pub fn new(
-        kind: impl Into<String>,
-        expression: EmbeddedExpression,
-    ) -> Result<Self> {
+    pub fn new(kind: impl Into<String>, expression: EmbeddedExpression) -> Result<Self> {
         let kind = kind.into();
 
-        validate_identifier(
-            &kind,
-            "embedded resource kind",
-        )?;
+        validate_identifier(&kind, "embedded resource kind")?;
 
-        Ok(Self {
-            kind,
-            expression,
-        })
+        Ok(Self { kind, expression })
     }
 
     /// Returns the resource kind.
@@ -513,14 +474,8 @@ pub struct EmbeddedIntent {
 impl EmbeddedIntent {
     /// Creates an embedded intent.
     #[must_use]
-    pub fn new(
-        kind: EmbeddedIntentKind,
-        expression: EmbeddedExpression,
-    ) -> Self {
-        Self {
-            kind,
-            expression,
-        }
+    pub fn new(kind: EmbeddedIntentKind, expression: EmbeddedExpression) -> Self {
+        Self { kind, expression }
     }
 
     /// Returns the intent classification.
@@ -701,16 +656,10 @@ impl EmbeddedApplication {
     ///
     /// Returns an error if the application identity or description
     /// is invalid.
-    pub fn new(
-        id: EmbeddedApplicationId,
-        description: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn new(id: EmbeddedApplicationId, description: impl Into<String>) -> Result<Self> {
         let description = description.into();
 
-        validate_description(
-            &description,
-            "embedded application description",
-        )?;
+        validate_description(&description, "embedded application description")?;
 
         Ok(Self {
             id,
@@ -780,10 +729,7 @@ impl EmbeddedApplication {
     ///
     /// Returns an error if insertion would violate the existing
     /// capability identity contract.
-    pub fn require_capability(
-        &mut self,
-        capability: CapabilityId,
-    ) {
+    pub fn require_capability(&mut self, capability: CapabilityId) {
         self.capabilities.insert(capability);
     }
 
@@ -792,35 +738,23 @@ impl EmbeddedApplication {
     /// # Errors
     ///
     /// Returns an error if the resource description is invalid.
-    pub fn add_resource(
-        &mut self,
-        resource: EmbeddedResourceIntent,
-    ) -> Result<()> {
+    pub fn add_resource(&mut self, resource: EmbeddedResourceIntent) -> Result<()> {
         self.resources.push(resource);
         Ok(())
     }
 
     /// Adds an execution intent while preserving its classification.
-    pub fn add_intent(
-        &mut self,
-        intent: EmbeddedIntent,
-    ) {
+    pub fn add_intent(&mut self, intent: EmbeddedIntent) {
         self.intents.push(intent);
     }
 
     /// Replaces the timing intent.
-    pub fn set_timing(
-        &mut self,
-        timing: EmbeddedTimingIntent,
-    ) {
+    pub fn set_timing(&mut self, timing: EmbeddedTimingIntent) {
         self.timing = timing;
     }
 
     /// Replaces the power intent.
-    pub fn set_power(
-        &mut self,
-        power: EmbeddedPowerIntent,
-    ) {
+    pub fn set_power(&mut self, power: EmbeddedPowerIntent) {
         self.power = power;
     }
 
@@ -837,10 +771,7 @@ impl EmbeddedApplication {
         let key = key.into();
         let value = value.into();
 
-        validate_identifier(
-            &key,
-            "embedded property name",
-        )?;
+        validate_identifier(&key, "embedded property name")?;
 
         if value.chars().any(char::is_control) {
             return Err(embedded_error(
@@ -860,21 +791,12 @@ impl EmbeddedApplication {
     ///
     /// Returns a structured error if an invariant is violated.
     pub fn validate(&self) -> Result<()> {
-        validate_identifier(
-            self.id.as_str(),
-            "embedded application identity",
-        )?;
+        validate_identifier(self.id.as_str(), "embedded application identity")?;
 
-        validate_description(
-            &self.description,
-            "embedded application description",
-        )?;
+        validate_description(&self.description, "embedded application description")?;
 
         for (key, value) in &self.properties {
-            validate_identifier(
-                key,
-                "embedded property name",
-            )?;
+            validate_identifier(key, "embedded property name")?;
 
             if value.chars().any(char::is_control) {
                 return Err(embedded_error(
@@ -885,10 +807,7 @@ impl EmbeddedApplication {
         }
 
         for resource in &self.resources {
-            validate_identifier(
-                resource.kind(),
-                "embedded resource kind",
-            )?;
+            validate_identifier(resource.kind(), "embedded resource kind")?;
         }
 
         Ok(())
@@ -949,17 +868,10 @@ pub use crate::stdlib::io::devices::DeviceConnection;
 /// # Errors
 ///
 /// Returns an error if the supplied capability name is invalid.
-pub fn embedded_capability(
-    name: &str,
-) -> Result<CapabilityId> {
-    validate_identifier(
-        name,
-        "embedded capability name",
-    )?;
+pub fn embedded_capability(name: &str) -> Result<CapabilityId> {
+    validate_identifier(name, "embedded capability name")?;
 
-    CapabilityId::new(
-        format!("{EMBEDDED_CAPABILITY_NAMESPACE}.{name}"),
-    )
+    CapabilityId::new(format!("{EMBEDDED_CAPABILITY_NAMESPACE}.{name}"))
 }
 
 // ============================================================================
@@ -981,9 +893,7 @@ pub fn embedded_capability(
 /// - Flash hardware.
 ///
 /// Those operations belong to their canonical authorities.
-pub fn validate_application(
-    application: &EmbeddedApplication,
-) -> Result<()> {
+pub fn validate_application(application: &EmbeddedApplication) -> Result<()> {
     application.validate()
 }
 
@@ -1035,10 +945,8 @@ mod tests {
 
     fn application() -> EmbeddedApplication {
         EmbeddedApplication::new(
-            EmbeddedApplicationId::new(
-                "example.sensor.application",
-            )
-            .expect("valid application identity"),
+            EmbeddedApplicationId::new("example.sensor.application")
+                .expect("valid application identity"),
             "Portable embedded sensor application",
         )
         .expect("valid application")
@@ -1046,164 +954,86 @@ mod tests {
 
     #[test]
     fn domain_identity_is_stable() {
-        assert_eq!(
-            EMBEDDED_DOMAIN_NAME,
-            "zamani.stdlib.embedded",
-        );
+        assert_eq!(EMBEDDED_DOMAIN_NAME, "zamani.stdlib.embedded",);
 
-        assert_eq!(
-            EMBEDDED_API_VERSION,
-            1,
-        );
+        assert_eq!(EMBEDDED_API_VERSION, 1,);
     }
 
     #[test]
     fn application_identity_is_validated() {
-        assert!(
-            EmbeddedApplicationId::new(
-                "example.sensor",
-            )
-            .is_ok()
-        );
+        assert!(EmbeddedApplicationId::new("example.sensor",).is_ok());
 
-        assert!(
-            EmbeddedApplicationId::new(
-                "",
-            )
-            .is_err()
-        );
+        assert!(EmbeddedApplicationId::new("",).is_err());
 
-        assert!(
-            EmbeddedApplicationId::new(
-                "invalid application",
-            )
-            .is_err()
-        );
+        assert!(EmbeddedApplicationId::new("invalid application",).is_err());
     }
 
     #[test]
     fn symbolic_expressions_are_preserved() {
-        let expression = EmbeddedExpression::new(
-            "available_memory",
-        )
-        .expect("valid expression");
+        let expression = EmbeddedExpression::new("available_memory").expect("valid expression");
 
-        assert_eq!(
-            expression.as_str(),
-            "available_memory",
-        );
+        assert_eq!(expression.as_str(), "available_memory",);
     }
 
     #[test]
     fn symbolic_expressions_reject_empty_values() {
-        assert!(
-            EmbeddedExpression::new("")
-                .is_err()
-        );
+        assert!(EmbeddedExpression::new("").is_err());
     }
 
     #[test]
     fn resource_intents_preserve_symbolic_quantities() {
         let resource = EmbeddedResourceIntent::new(
             "memory",
-            EmbeddedExpression::new(
-                "required_memory",
-            )
-            .expect("valid expression"),
+            EmbeddedExpression::new("required_memory").expect("valid expression"),
         )
         .expect("valid resource");
 
-        assert_eq!(
-            resource.kind(),
-            "memory",
-        );
+        assert_eq!(resource.kind(), "memory",);
 
-        assert_eq!(
-            resource.expression().as_str(),
-            "required_memory",
-        );
+        assert_eq!(resource.expression().as_str(), "required_memory",);
     }
 
     #[test]
     fn intent_categories_remain_distinct() {
-        let expression = EmbeddedExpression::new(
-            "required_clock_frequency",
-        )
-        .expect("valid expression");
+        let expression =
+            EmbeddedExpression::new("required_clock_frequency").expect("valid expression");
 
-        let requirement = EmbeddedIntent::new(
-            EmbeddedIntentKind::Requirement,
-            expression.clone(),
-        );
+        let requirement = EmbeddedIntent::new(EmbeddedIntentKind::Requirement, expression.clone());
 
-        let preference = EmbeddedIntent::new(
-            EmbeddedIntentKind::Preference,
-            expression.clone(),
-        );
+        let preference = EmbeddedIntent::new(EmbeddedIntentKind::Preference, expression.clone());
 
-        let constraint = EmbeddedIntent::new(
-            EmbeddedIntentKind::Constraint,
-            expression.clone(),
-        );
+        let constraint = EmbeddedIntent::new(EmbeddedIntentKind::Constraint, expression.clone());
 
-        let hint = EmbeddedIntent::new(
-            EmbeddedIntentKind::Hint,
-            expression,
-        );
+        let hint = EmbeddedIntent::new(EmbeddedIntentKind::Hint, expression);
 
-        assert_eq!(
-            requirement.kind(),
-            EmbeddedIntentKind::Requirement,
-        );
+        assert_eq!(requirement.kind(), EmbeddedIntentKind::Requirement,);
 
-        assert_eq!(
-            preference.kind(),
-            EmbeddedIntentKind::Preference,
-        );
+        assert_eq!(preference.kind(), EmbeddedIntentKind::Preference,);
 
-        assert_eq!(
-            constraint.kind(),
-            EmbeddedIntentKind::Constraint,
-        );
+        assert_eq!(constraint.kind(), EmbeddedIntentKind::Constraint,);
 
-        assert_eq!(
-            hint.kind(),
-            EmbeddedIntentKind::Hint,
-        );
+        assert_eq!(hint.kind(), EmbeddedIntentKind::Hint,);
     }
 
     #[test]
     fn timing_intent_defaults_to_empty() {
-        assert!(
-            EmbeddedTimingIntent::new().is_empty()
-        );
+        assert!(EmbeddedTimingIntent::new().is_empty());
     }
 
     #[test]
     fn power_intent_defaults_to_empty() {
-        assert!(
-            EmbeddedPowerIntent::new().is_empty()
-        );
+        assert!(EmbeddedPowerIntent::new().is_empty());
     }
 
     #[test]
     fn application_accepts_open_world_capabilities() {
         let mut app = application();
 
-        app.require_capability(
-            embedded_capability("gpio")
-                .expect("valid capability"),
-        );
+        app.require_capability(embedded_capability("gpio").expect("valid capability"));
 
-        app.require_capability(
-            embedded_capability("future.peripheral")
-                .expect("valid capability"),
-        );
+        app.require_capability(embedded_capability("future.peripheral").expect("valid capability"));
 
-        assert_eq!(
-            app.capabilities().len(),
-            2,
-        );
+        assert_eq!(app.capabilities().len(), 2,);
     }
 
     #[test]
@@ -1213,19 +1043,13 @@ mod tests {
         app.add_resource(
             EmbeddedResourceIntent::new(
                 "memory",
-                EmbeddedExpression::new(
-                    "available_memory",
-                )
-                .expect("valid expression"),
+                EmbeddedExpression::new("available_memory").expect("valid expression"),
             )
             .expect("valid resource"),
         )
         .expect("resource insertion succeeds");
 
-        assert_eq!(
-            app.resources().len(),
-            1,
-        );
+        assert_eq!(app.resources().len(), 1,);
 
         assert!(app.validate().is_ok());
     }
@@ -1234,11 +1058,8 @@ mod tests {
     fn application_accepts_extensible_metadata() {
         let mut app = application();
 
-        app.insert_property(
-            "application.category",
-            "embedded.sensor",
-        )
-        .expect("valid metadata");
+        app.insert_property("application.category", "embedded.sensor")
+            .expect("valid metadata");
 
         assert_eq!(
             app.properties()
@@ -1252,13 +1073,7 @@ mod tests {
     fn invalid_metadata_is_rejected() {
         let mut app = application();
 
-        assert!(
-            app.insert_property(
-                "invalid property",
-                "value",
-            )
-            .is_err()
-        );
+        assert!(app.insert_property("invalid property", "value",).is_err());
     }
 
     #[test]

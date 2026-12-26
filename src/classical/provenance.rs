@@ -110,17 +110,8 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Re-exporting the existing types prevents the classical subsystem from
 /// creating a competing source-map or source-origin model.
 pub use crate::zuir::source_map::{
-    ColumnUnit,
-    OriginKind,
-    SourceDocument,
-    SourceDocumentKind,
-    SourceEntity,
-    SourceMap,
-    SourceMapError,
-    SourceMapResult,
-    SourceOrigin,
-    SourcePosition,
-    SourceSpan,
+    ColumnUnit, OriginKind, SourceDocument, SourceDocumentKind, SourceEntity, SourceMap,
+    SourceMapError, SourceMapResult, SourceOrigin, SourcePosition, SourceSpan,
 };
 
 /// Result type for compilation-provenance operations.
@@ -131,19 +122,13 @@ pub type ProvenanceResult<T> = Result<T, ProvenanceError>;
 #[non_exhaustive]
 pub enum ProvenanceError {
     /// A required identifier or descriptive field is empty.
-    EmptyField {
-        field: &'static str,
-    },
+    EmptyField { field: &'static str },
 
     /// An artifact ID is already registered.
-    DuplicateArtifact {
-        artifact_id: String,
-    },
+    DuplicateArtifact { artifact_id: String },
 
     /// An activity ID is already registered.
-    DuplicateActivity {
-        activity_id: String,
-    },
+    DuplicateActivity { activity_id: String },
 
     /// An activity refers to an artifact that has not been registered.
     UnknownArtifact {
@@ -152,18 +137,13 @@ pub enum ProvenanceError {
     },
 
     /// An activity identifier is not registered.
-    UnknownActivity {
-        activity_id: String,
-    },
+    UnknownActivity { activity_id: String },
 
     /// A metadata key is empty.
     EmptyMetadataKey,
 
     /// The record collection failed an integrity check.
-    InvalidRecord {
-        activity_id: String,
-        reason: String,
-    },
+    InvalidRecord { activity_id: String, reason: String },
 }
 
 impl fmt::Display for ProvenanceError {
@@ -173,10 +153,16 @@ impl fmt::Display for ProvenanceError {
                 write!(f, "provenance field `{field}` must not be empty")
             }
             Self::DuplicateArtifact { artifact_id } => {
-                write!(f, "provenance artifact `{artifact_id}` is already registered")
+                write!(
+                    f,
+                    "provenance artifact `{artifact_id}` is already registered"
+                )
             }
             Self::DuplicateActivity { activity_id } => {
-                write!(f, "provenance activity `{activity_id}` is already registered")
+                write!(
+                    f,
+                    "provenance activity `{activity_id}` is already registered"
+                )
             }
             Self::UnknownArtifact {
                 activity_id,
@@ -189,9 +175,7 @@ impl fmt::Display for ProvenanceError {
             Self::UnknownActivity { activity_id } => {
                 write!(f, "provenance activity `{activity_id}` is not registered")
             }
-            Self::EmptyMetadataKey => {
-                f.write_str("provenance metadata keys must not be empty")
-            }
+            Self::EmptyMetadataKey => f.write_str("provenance metadata keys must not be empty"),
             Self::InvalidRecord {
                 activity_id,
                 reason,
@@ -228,10 +212,7 @@ impl ProvenanceArtifact {
     /// The caller supplies identity and kind. This constructor does not
     /// calculate a fingerprint or assert that an identifier is globally
     /// unique.
-    pub fn new(
-        id: impl Into<String>,
-        kind: impl Into<String>,
-    ) -> ProvenanceResult<Self> {
+    pub fn new(id: impl Into<String>, kind: impl Into<String>) -> ProvenanceResult<Self> {
         let id = id.into();
         let kind = kind.into();
 
@@ -268,10 +249,7 @@ impl ProvenanceArtifact {
     /// This method stores an opaque value. It does not calculate or verify
     /// cryptographic hashes, signatures, or artifact integrity.
     #[must_use]
-    pub fn with_content_fingerprint(
-        mut self,
-        fingerprint: impl Into<String>,
-    ) -> Self {
+    pub fn with_content_fingerprint(mut self, fingerprint: impl Into<String>) -> Self {
         self.content_fingerprint = Some(fingerprint.into());
         self
     }
@@ -353,10 +331,7 @@ impl ProvenanceActivity {
     /// IDs and activity kinds are supplied by the caller. This type does
     /// not generate timestamps or claim that the activity actually ran;
     /// it records what the caller reports.
-    pub fn new(
-        id: impl Into<String>,
-        kind: impl Into<String>,
-    ) -> ProvenanceResult<Self> {
+    pub fn new(id: impl Into<String>, kind: impl Into<String>) -> ProvenanceResult<Self> {
         let id = id.into();
         let kind = kind.into();
 
@@ -493,10 +468,7 @@ impl CompilationProvenance {
     }
 
     /// Register an artifact without replacing an existing artifact.
-    pub fn register_artifact(
-        &mut self,
-        artifact: ProvenanceArtifact,
-    ) -> ProvenanceResult<()> {
+    pub fn register_artifact(&mut self, artifact: ProvenanceArtifact) -> ProvenanceResult<()> {
         let id = artifact.id.clone();
 
         if self.artifacts.contains_key(&id) {
@@ -511,10 +483,7 @@ impl CompilationProvenance {
     ///
     /// The operation is atomic with respect to this registry: validation
     /// completes before the activity is inserted.
-    pub fn record_activity(
-        &mut self,
-        activity: ProvenanceActivity,
-    ) -> ProvenanceResult<()> {
+    pub fn record_activity(&mut self, activity: ProvenanceActivity) -> ProvenanceResult<()> {
         if self.activities.contains_key(&activity.id) {
             return Err(ProvenanceError::DuplicateActivity {
                 activity_id: activity.id,
@@ -547,18 +516,14 @@ impl CompilationProvenance {
     }
 
     /// Iterate over artifacts in deterministic ID order.
-    pub fn artifacts(
-        &self,
-    ) -> impl Iterator<Item = (&str, &ProvenanceArtifact)> {
+    pub fn artifacts(&self) -> impl Iterator<Item = (&str, &ProvenanceArtifact)> {
         self.artifacts
             .iter()
             .map(|(id, artifact)| (id.as_str(), artifact))
     }
 
     /// Iterate over activities in deterministic ID order.
-    pub fn activities(
-        &self,
-    ) -> impl Iterator<Item = (&str, &ProvenanceActivity)> {
+    pub fn activities(&self) -> impl Iterator<Item = (&str, &ProvenanceActivity)> {
         self.activities
             .iter()
             .map(|(id, activity)| (id.as_str(), activity))
@@ -577,20 +542,14 @@ impl CompilationProvenance {
     }
 
     /// Return recorded activities that produce an artifact.
-    pub fn producers_of(
-        &self,
-        artifact_id: &str,
-    ) -> impl Iterator<Item = &ProvenanceActivity> {
+    pub fn producers_of(&self, artifact_id: &str) -> impl Iterator<Item = &ProvenanceActivity> {
         self.activities
             .values()
             .filter(move |activity| activity.outputs.contains(artifact_id))
     }
 
     /// Return recorded activities that consume an artifact.
-    pub fn consumers_of(
-        &self,
-        artifact_id: &str,
-    ) -> impl Iterator<Item = &ProvenanceActivity> {
+    pub fn consumers_of(&self, artifact_id: &str) -> impl Iterator<Item = &ProvenanceActivity> {
         self.activities
             .values()
             .filter(move |activity| activity.inputs.contains(artifact_id))
@@ -696,8 +655,7 @@ mod tests {
     #[test]
     fn rejects_activity_with_unknown_input_artifact() {
         let mut provenance = CompilationProvenance::new();
-        let activity = activity("parse:1", "parse")
-            .with_input("missing:source");
+        let activity = activity("parse:1", "parse").with_input("missing:source");
 
         assert_eq!(
             provenance.record_activity(activity),
@@ -759,10 +717,7 @@ mod tests {
             .expect("register source");
 
         provenance
-            .record_activity(
-                activity("parse:1", "frontend.parse")
-                    .with_input("source:main"),
-            )
+            .record_activity(activity("parse:1", "frontend.parse").with_input("source:main"))
             .expect("first activity");
 
         assert_eq!(
@@ -805,26 +760,19 @@ mod tests {
         let mut provenance = CompilationProvenance::new();
 
         provenance
-            .register_artifact(
-                artifact("ir:main", "zuir.module")
-                    .with_version("1")
-            )
+            .register_artifact(artifact("ir:main", "zuir.module").with_version("1"))
             .expect("register initial artifact");
 
         let error = provenance
-            .register_artifact(
-                artifact("ir:main", "different.kind")
-                    .with_version("2")
-            )
+            .register_artifact(artifact("ir:main", "different.kind").with_version("2"))
             .expect_err("duplicate identity must be rejected");
 
-        assert!(matches!(
-            error,
-            ProvenanceError::DuplicateArtifact { .. }
-        ));
+        assert!(matches!(error, ProvenanceError::DuplicateArtifact { .. }));
 
         assert_eq!(
-            provenance.artifact("ir:main").and_then(ProvenanceArtifact::version),
+            provenance
+                .artifact("ir:main")
+                .and_then(ProvenanceArtifact::version),
             Some("1")
         );
     }

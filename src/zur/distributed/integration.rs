@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -257,34 +256,20 @@ use crate::frontend::ast::node::domains::domain::Domain;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::stdlib::provider::{
-    ProviderContractId,
-    ProviderOperationId,
-    ProviderId,
-};
+use crate::stdlib::provider::{ProviderContractId, ProviderId, ProviderOperationId};
 
 use crate::stdlib::version::Version;
 
 use crate::zur::contracts::provider::{
-    DomainProvider,
-    ExecutionProvider,
-    ProviderOperationRequest,
-    ProviderOperationResponse,
-    ProviderPayload,
-    ProviderInterfaceId,
-    ProviderSubmission,
-    ProviderSubmissionStatus,
+    DomainProvider, ExecutionProvider, ProviderInterfaceId, ProviderOperationRequest,
+    ProviderOperationResponse, ProviderPayload, ProviderSubmission, ProviderSubmissionStatus,
 };
 
 use crate::zur::domains::descriptor::DomainDescriptor;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::version::ServiceContractVersion;
-
 
 // ============================================================================
 // COMPONENT IDENTITY
@@ -302,51 +287,35 @@ const DOMAIN_NAME: &str = "distributed";
 ///
 /// It is not a node identity, provider identity, network protocol,
 /// transport identifier, hardware identifier or vendor identity.
-pub const DISTRIBUTED_EXECUTION_INTERFACE: &str =
-    "zamani.distributed.execution";
+pub const DISTRIBUTED_EXECUTION_INTERFACE: &str = "zamani.distributed.execution";
 
 /// Canonical distributed execution-plan payload contract identity.
 ///
 /// The actual plan representation remains owned by
 /// crate::distributed::execution and its canonical plan adapters.
-pub const DISTRIBUTED_PLAN_CONTRACT: &str =
-    "zamani.distributed.execution.plan";
+pub const DISTRIBUTED_PLAN_CONTRACT: &str = "zamani.distributed.execution.plan";
 
 /// Canonical distributed execution-result envelope identity.
 ///
 /// Actual domain-specific result representations remain owned
 /// by their canonical execution providers.
-pub const DISTRIBUTED_RESULT_CONTRACT: &str =
-    "zamani.distributed.execution.result";
-
+pub const DISTRIBUTED_RESULT_CONTRACT: &str = "zamani.distributed.execution.result";
 
 // ============================================================================
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn invalid_input(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::invalid_input(message)
-        .with_component(COMPONENT)
+fn invalid_input(message: impl Into<String>) -> ZurError {
+    ZurError::invalid_input(message).with_component(COMPONENT)
 }
 
-fn compatibility_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::compatibility(message)
-        .with_component(COMPONENT)
+fn compatibility_error(message: impl Into<String>) -> ZurError {
+    ZurError::compatibility(message).with_component(COMPONENT)
 }
 
-fn operation_error(
-    operation: &'static str,
-    error: ZurError,
-) -> ZurError {
-    error
-        .with_component(COMPONENT)
-        .with_operation(operation)
+fn operation_error(operation: &'static str, error: ZurError) -> ZurError {
+    error.with_component(COMPONENT).with_operation(operation)
 }
-
 
 // ============================================================================
 // CANONICAL DISTRIBUTED DOMAIN IDENTITY
@@ -358,13 +327,9 @@ fn operation_error(
 ///
 /// No second domain identity type is introduced.
 pub fn distributed_domain() -> Domain {
-    Domain::new(
-        DOMAIN_NAMESPACE,
-        DOMAIN_NAME,
-    )
-    .expect("canonical distributed domain identity is valid")
+    Domain::new(DOMAIN_NAMESPACE, DOMAIN_NAME)
+        .expect("canonical distributed domain identity is valid")
 }
-
 
 // ============================================================================
 // DISTRIBUTED DOMAIN DESCRIPTOR
@@ -391,16 +356,10 @@ pub fn distributed_domain() -> Domain {
 pub fn distributed_domain_descriptor(
     version: ServiceContractVersion,
 ) -> ZurResult<DomainDescriptor> {
-
     let domain = distributed_domain();
 
-    let interface = ProviderInterfaceId::new(
-        DISTRIBUTED_EXECUTION_INTERFACE,
-    )
-    .map_err(|error| {
-        invalid_input(format!(
-            "invalid distributed execution interface: {error}"
-        ))
+    let interface = ProviderInterfaceId::new(DISTRIBUTED_EXECUTION_INTERFACE).map_err(|error| {
+        invalid_input(format!("invalid distributed execution interface: {error}"))
     })?;
 
     let mut descriptor = DomainDescriptor::new(
@@ -408,34 +367,18 @@ pub fn distributed_domain_descriptor(
         version,
         "Canonical Zamani distributed computation execution integration",
     )
-    .map_err(|error| {
-        operation_error(
-            "distributed_domain_descriptor",
-            error,
-        )
-    })?;
+    .map_err(|error| operation_error("distributed_domain_descriptor", error))?;
 
     descriptor
         .insert_interface(interface)
-        .map_err(|error| {
-            operation_error(
-                "distributed_domain_descriptor",
-                error,
-            )
-        })?;
+        .map_err(|error| operation_error("distributed_domain_descriptor", error))?;
 
     descriptor
         .validate()
-        .map_err(|error| {
-            operation_error(
-                "distributed_domain_descriptor",
-                error,
-            )
-        })?;
+        .map_err(|error| operation_error("distributed_domain_descriptor", error))?;
 
     Ok(descriptor)
 }
-
 
 // ============================================================================
 // DISTRIBUTED DOMAIN DESCRIPTOR VALIDATION
@@ -449,59 +392,36 @@ pub fn distributed_domain_descriptor(
 ///
 /// Returns an error when the domain identity or execution interface
 /// does not match the canonical distributed integration boundary.
-pub fn validate_distributed_domain_descriptor(
-    descriptor: &DomainDescriptor,
-) -> ZurResult<()> {
-
+pub fn validate_distributed_domain_descriptor(descriptor: &DomainDescriptor) -> ZurResult<()> {
     descriptor
         .validate()
-        .map_err(|error| {
-            operation_error(
-                "validate_distributed_domain_descriptor",
-                error,
-            )
-        })?;
+        .map_err(|error| operation_error("validate_distributed_domain_descriptor", error))?;
 
-    if !descriptor.domain().is(
-        DOMAIN_NAMESPACE,
-        DOMAIN_NAME,
-    ) {
-        return Err(
-            compatibility_error(format!(
-                "expected domain {}.{}, found {}",
-                DOMAIN_NAMESPACE,
-                DOMAIN_NAME,
-                descriptor.domain().qualified_name(),
-            ))
-            .with_operation(
-                "validate_distributed_domain_descriptor",
-            ),
-        );
+    if !descriptor.domain().is(DOMAIN_NAMESPACE, DOMAIN_NAME) {
+        return Err(compatibility_error(format!(
+            "expected domain {}.{}, found {}",
+            DOMAIN_NAMESPACE,
+            DOMAIN_NAME,
+            descriptor.domain().qualified_name(),
+        ))
+        .with_operation("validate_distributed_domain_descriptor"));
     }
 
     let interface_exists = descriptor
         .interfaces()
         .iter()
-        .any(|interface| {
-            interface.as_str()
-                == DISTRIBUTED_EXECUTION_INTERFACE
-        });
+        .any(|interface| interface.as_str() == DISTRIBUTED_EXECUTION_INTERFACE);
 
     if !interface_exists {
-        return Err(
-            compatibility_error(format!(
-                "distributed domain descriptor does not declare {}",
-                DISTRIBUTED_EXECUTION_INTERFACE,
-            ))
-            .with_operation(
-                "validate_distributed_domain_descriptor",
-            ),
-        );
+        return Err(compatibility_error(format!(
+            "distributed domain descriptor does not declare {}",
+            DISTRIBUTED_EXECUTION_INTERFACE,
+        ))
+        .with_operation("validate_distributed_domain_descriptor"));
     }
 
     Ok(())
 }
-
 
 // ============================================================================
 // DISTRIBUTED PROVIDER VALIDATION
@@ -525,69 +445,40 @@ pub fn validate_distributed_domain_descriptor(
 ///
 /// Returns an error if the provider does not satisfy the
 /// distributed integration contract.
-pub fn validate_distributed_provider(
-    provider: &dyn DomainProvider,
-) -> ZurResult<()> {
-
+pub fn validate_distributed_provider(provider: &dyn DomainProvider) -> ZurResult<()> {
     provider
         .validate_domain_integration()
-        .map_err(|error| {
-            operation_error(
-                "validate_distributed_provider",
-                error,
-            )
-        })?;
+        .map_err(|error| operation_error("validate_distributed_provider", error))?;
 
     let descriptor = provider
         .domain_descriptors()
         .iter()
-        .find(|descriptor| {
-            descriptor.domain().is(
-                DOMAIN_NAMESPACE,
-                DOMAIN_NAME,
-            )
-        })
+        .find(|descriptor| descriptor.domain().is(DOMAIN_NAMESPACE, DOMAIN_NAME))
         .ok_or_else(|| {
-            compatibility_error(
-                "provider does not declare the canonical distributed domain",
-            )
-            .with_operation(
-                "validate_distributed_provider",
-            )
+            compatibility_error("provider does not declare the canonical distributed domain")
+                .with_operation("validate_distributed_provider")
         })?;
 
-    validate_distributed_domain_descriptor(
-        descriptor,
-    )?;
+    validate_distributed_domain_descriptor(descriptor)?;
 
     let implements_interface = provider
         .execution_contract()
         .interfaces()
         .iter()
-        .any(|interface| {
-            interface.id().as_str()
-                == DISTRIBUTED_EXECUTION_INTERFACE
-        });
+        .any(|interface| interface.id().as_str() == DISTRIBUTED_EXECUTION_INTERFACE);
 
     if !implements_interface {
-        return Err(
-            compatibility_error(format!(
-                "provider {} does not implement {}",
-                provider.descriptor().id(),
-                DISTRIBUTED_EXECUTION_INTERFACE,
-            ))
-            .with_operation(
-                "validate_distributed_provider",
-            )
-            .with_provider(
-                provider.descriptor().id().to_string(),
-            ),
-        );
+        return Err(compatibility_error(format!(
+            "provider {} does not implement {}",
+            provider.descriptor().id(),
+            DISTRIBUTED_EXECUTION_INTERFACE,
+        ))
+        .with_operation("validate_distributed_provider")
+        .with_provider(provider.descriptor().id().to_string()));
     }
 
     Ok(())
 }
-
 
 // ============================================================================
 // CANONICAL DISTRIBUTED EXECUTION PLAN VALIDATION
@@ -618,23 +509,17 @@ pub fn validate_distributed_provider(
 /// # Errors
 ///
 /// Returns an error when the canonical plan rejects execution validation.
-pub fn validate_distributed_plan<P>(
-    plan: &P,
-) -> ZurResult<()>
+pub fn validate_distributed_plan<P>(plan: &P) -> ZurResult<()>
 where
     P: ExecutablePlan,
 {
-    plan.validate_for_execution()
-        .map_err(|error| {
-            invalid_input(format!(
-                "canonical distributed execution-plan validation failed: {error}"
-            ))
-            .with_operation(
-                "validate_distributed_plan",
-            )
-        })
+    plan.validate_for_execution().map_err(|error| {
+        invalid_input(format!(
+            "canonical distributed execution-plan validation failed: {error}"
+        ))
+        .with_operation("validate_distributed_plan")
+    })
 }
-
 
 // ============================================================================
 // TYPED DISTRIBUTED EXECUTION-PLAN PAYLOAD
@@ -687,10 +572,7 @@ where
         contract_id: ProviderContractId,
         schema_version: Version,
     ) -> ZurResult<Self> {
-
-        validate_distributed_plan(
-            plan.as_ref(),
-        )?;
+        validate_distributed_plan(plan.as_ref())?;
 
         Ok(Self {
             plan,
@@ -737,9 +619,7 @@ where
     /// Volatile resource and authorization checks must additionally
     /// be performed by their owning authorities.
     pub fn revalidate(&self) -> ZurResult<()> {
-        validate_distributed_plan(
-            self.plan.as_ref(),
-        )
+        validate_distributed_plan(self.plan.as_ref())
     }
 }
 
@@ -747,15 +627,11 @@ impl<P> ProviderPayload for DistributedPlanPayload<P>
 where
     P: ExecutablePlan + 'static,
 {
-    fn contract_id(
-        &self,
-    ) -> &ProviderContractId {
+    fn contract_id(&self) -> &ProviderContractId {
         &self.contract_id
     }
 
-    fn schema_version(
-        &self,
-    ) -> &Version {
+    fn schema_version(&self) -> &Version {
         &self.schema_version
     }
 
@@ -763,7 +639,6 @@ where
         self
     }
 }
-
 
 // ============================================================================
 // DISTRIBUTED OPERATION CONTRACT VALIDATION
@@ -794,9 +669,7 @@ pub fn validate_distributed_operation<P>(
 where
     P: ExecutablePlan + 'static,
 {
-    validate_distributed_provider(
-        provider,
-    )?;
+    validate_distributed_provider(provider)?;
 
     payload.revalidate()?;
 
@@ -804,64 +677,44 @@ where
         .execution_contract()
         .interfaces()
         .iter()
-        .find(|interface| {
-            interface.id().as_str()
-                == DISTRIBUTED_EXECUTION_INTERFACE
-        })
+        .find(|interface| interface.id().as_str() == DISTRIBUTED_EXECUTION_INTERFACE)
         .ok_or_else(|| {
-            compatibility_error(
-                "distributed execution interface is not implemented",
-            )
-            .with_operation(
-                "validate_distributed_operation",
-            )
+            compatibility_error("distributed execution interface is not implemented")
+                .with_operation("validate_distributed_operation")
         })?;
 
     let descriptor = interface
         .operations()
         .iter()
-        .find(|descriptor| {
-            descriptor.id() == operation
-        })
+        .find(|descriptor| descriptor.id() == operation)
         .ok_or_else(|| {
             compatibility_error(format!(
                 "distributed provider does not declare operation {}",
                 operation,
             ))
-            .with_operation(
-                "validate_distributed_operation",
-            )
+            .with_operation("validate_distributed_operation")
         })?;
 
-    let expected_contract = descriptor
-        .request_contract()
-        .ok_or_else(|| {
-            compatibility_error(format!(
-                "distributed operation {} does not declare a request contract",
-                operation,
-            ))
-            .with_operation(
-                "validate_distributed_operation",
-            )
-        })?;
+    let expected_contract = descriptor.request_contract().ok_or_else(|| {
+        compatibility_error(format!(
+            "distributed operation {} does not declare a request contract",
+            operation,
+        ))
+        .with_operation("validate_distributed_operation")
+    })?;
 
     if expected_contract != payload.contract_id() {
-        return Err(
-            compatibility_error(format!(
-                "distributed operation {} expects request contract {}, received {}",
-                operation,
-                expected_contract,
-                payload.contract_id(),
-            ))
-            .with_operation(
-                "validate_distributed_operation",
-            ),
-        );
+        return Err(compatibility_error(format!(
+            "distributed operation {} expects request contract {}, received {}",
+            operation,
+            expected_contract,
+            payload.contract_id(),
+        ))
+        .with_operation("validate_distributed_operation"));
     }
 
     Ok(())
 }
-
 
 // ============================================================================
 // DISTRIBUTED PROVIDER INVOCATION
@@ -897,48 +750,27 @@ pub async fn invoke_distributed<P>(
 where
     P: ExecutablePlan + 'static,
 {
-    validate_distributed_operation(
-        provider,
-        operation,
-        payload,
-    )?;
+    validate_distributed_operation(provider, operation, payload)?;
 
     // Revalidate immediately before invocation.
     payload.revalidate()?;
 
-    let request = ProviderOperationRequest::new(
-        operation,
-        payload,
-    );
+    let request = ProviderOperationRequest::new(operation, payload);
 
     let response = provider
-        .invoke(
-            request,
-            context,
-        )
+        .invoke(request, context)
         .await
-        .map_err(|error| {
-            operation_error(
-                "invoke_distributed",
-                error,
-            )
-        })?;
+        .map_err(|error| operation_error("invoke_distributed", error))?;
 
     // A response for a different operation is invalid.
     if response.operation() != operation {
-        return Err(
-            compatibility_error(format!(
-                "distributed provider returned operation {}, requested {}",
-                response.operation(),
-                operation,
-            ))
-            .with_operation(
-                "invoke_distributed",
-            )
-            .with_provider(
-                provider.descriptor().id().to_string(),
-            ),
-        );
+        return Err(compatibility_error(format!(
+            "distributed provider returned operation {}, requested {}",
+            response.operation(),
+            operation,
+        ))
+        .with_operation("invoke_distributed")
+        .with_provider(provider.descriptor().id().to_string()));
     }
 
     // The response must match the provider's declared response contract.
@@ -946,62 +778,36 @@ where
         .execution_contract()
         .interfaces()
         .iter()
-        .find(|interface| {
-            interface.id().as_str()
-                == DISTRIBUTED_EXECUTION_INTERFACE
-        })
+        .find(|interface| interface.id().as_str() == DISTRIBUTED_EXECUTION_INTERFACE)
         .ok_or_else(|| {
-            compatibility_error(
-                "distributed interface disappeared during invocation",
-            )
-            .with_operation(
-                "invoke_distributed",
-            )
+            compatibility_error("distributed interface disappeared during invocation")
+                .with_operation("invoke_distributed")
         })?;
 
     let descriptor = interface
         .operations()
         .iter()
-        .find(|descriptor| {
-            descriptor.id() == operation
-        })
+        .find(|descriptor| descriptor.id() == operation)
         .ok_or_else(|| {
-            compatibility_error(
-                "distributed operation disappeared during invocation",
-            )
-            .with_operation(
-                "invoke_distributed",
-            )
+            compatibility_error("distributed operation disappeared during invocation")
+                .with_operation("invoke_distributed")
         })?;
 
-    if let Some(expected_response) =
-        descriptor.response_contract()
-    {
-        let actual_response = response
-            .payload()
-            .contract_id();
+    if let Some(expected_response) = descriptor.response_contract() {
+        let actual_response = response.payload().contract_id();
 
         if actual_response != expected_response {
-            return Err(
-                compatibility_error(format!(
-                    "distributed operation {} returned response contract {}, expected {}",
-                    operation,
-                    actual_response,
-                    expected_response,
-                ))
-                .with_operation(
-                    "invoke_distributed",
-                )
-                .with_provider(
-                    provider.descriptor().id().to_string(),
-                ),
-            );
+            return Err(compatibility_error(format!(
+                "distributed operation {} returned response contract {}, expected {}",
+                operation, actual_response, expected_response,
+            ))
+            .with_operation("invoke_distributed")
+            .with_provider(provider.descriptor().id().to_string()));
         }
     }
 
     Ok(response)
 }
-
 
 // ============================================================================
 // DISTRIBUTED ASYNCHRONOUS SUBMISSION
@@ -1032,62 +838,33 @@ pub async fn submit_distributed<P>(
 where
     P: ExecutablePlan + 'static,
 {
-    validate_distributed_operation(
-        provider,
-        operation,
-        payload,
-    )?;
+    validate_distributed_operation(provider, operation, payload)?;
 
     payload.revalidate()?;
 
-    let request = ProviderOperationRequest::new(
-        operation,
-        payload,
-    );
+    let request = ProviderOperationRequest::new(operation, payload);
 
     let submission = provider
-        .submit(
-            request,
-            context,
-        )
+        .submit(request, context)
         .await
-        .map_err(|error| {
-            operation_error(
-                "submit_distributed",
-                error,
-            )
-        })?;
+        .map_err(|error| operation_error("submit_distributed", error))?;
 
     if submission.operation() != operation {
-        return Err(
-            compatibility_error(format!(
-                "distributed provider returned submission for {}, requested {}",
-                submission.operation(),
-                operation,
-            ))
-            .with_operation(
-                "submit_distributed",
-            )
-            .with_provider(
-                provider.descriptor().id().to_string(),
-            ),
-        );
+        return Err(compatibility_error(format!(
+            "distributed provider returned submission for {}, requested {}",
+            submission.operation(),
+            operation,
+        ))
+        .with_operation("submit_distributed")
+        .with_provider(provider.descriptor().id().to_string()));
     }
 
-    if submission.provider_id()
-        != provider.descriptor().id()
-    {
-        return Err(
-            compatibility_error(
-                "distributed submission provider identity does not match the invoking provider",
-            )
-            .with_operation(
-                "submit_distributed",
-            )
-            .with_provider(
-                provider.descriptor().id().to_string(),
-            ),
-        );
+    if submission.provider_id() != provider.descriptor().id() {
+        return Err(compatibility_error(
+            "distributed submission provider identity does not match the invoking provider",
+        )
+        .with_operation("submit_distributed")
+        .with_provider(provider.descriptor().id().to_string()));
     }
 
     // Accepted means accepted, not completed.
@@ -1106,7 +883,6 @@ where
     Ok(submission)
 }
 
-
 // ============================================================================
 // PUBLIC MODULE API
 // ============================================================================
@@ -1114,21 +890,12 @@ where
 /// Common public imports for ZUR distributed integrations.
 pub mod prelude {
     pub use super::{
-        distributed_domain,
-        distributed_domain_descriptor,
-        validate_distributed_domain_descriptor,
-        validate_distributed_operation,
-        validate_distributed_plan,
-        validate_distributed_provider,
-        invoke_distributed,
-        submit_distributed,
-        DistributedPlanPayload,
-        DISTRIBUTED_EXECUTION_INTERFACE,
-        DISTRIBUTED_PLAN_CONTRACT,
-        DISTRIBUTED_RESULT_CONTRACT,
+        distributed_domain, distributed_domain_descriptor, invoke_distributed, submit_distributed,
+        validate_distributed_domain_descriptor, validate_distributed_operation,
+        validate_distributed_plan, validate_distributed_provider, DistributedPlanPayload,
+        DISTRIBUTED_EXECUTION_INTERFACE, DISTRIBUTED_PLAN_CONTRACT, DISTRIBUTED_RESULT_CONTRACT,
     };
 }
-
 
 // ============================================================================
 // TESTS
@@ -1141,72 +908,41 @@ mod tests {
     use crate::zur::version::ServiceContractVersion;
 
     fn version() -> ServiceContractVersion {
-        ServiceContractVersion::new(
-            "1",
-            "0",
-            "0",
-        )
-        .expect("valid test contract version")
+        ServiceContractVersion::new("1", "0", "0").expect("valid test contract version")
     }
 
     #[test]
     fn canonical_distributed_domain_identity_is_preserved() {
         let domain = distributed_domain();
 
-        assert!(
-            domain.is(
-                DOMAIN_NAMESPACE,
-                DOMAIN_NAME,
-            )
-        );
+        assert!(domain.is(DOMAIN_NAMESPACE, DOMAIN_NAME,));
 
-        assert_eq!(
-            domain.qualified_name(),
-            "zamani.distributed",
-        );
+        assert_eq!(domain.qualified_name(), "zamani.distributed",);
     }
 
     #[test]
     fn descriptor_declares_canonical_distributed_interface() {
-        let descriptor = distributed_domain_descriptor(
-            version(),
-        )
-        .expect("valid distributed descriptor");
+        let descriptor =
+            distributed_domain_descriptor(version()).expect("valid distributed descriptor");
 
-        validate_distributed_domain_descriptor(
-            &descriptor,
-        )
-        .expect("descriptor must validate");
+        validate_distributed_domain_descriptor(&descriptor).expect("descriptor must validate");
 
-        assert!(
-            descriptor.interfaces().iter().any(
-                |interface| {
-                    interface.as_str()
-                        == DISTRIBUTED_EXECUTION_INTERFACE
-                }
-            )
-        );
+        assert!(descriptor
+            .interfaces()
+            .iter()
+            .any(|interface| { interface.as_str() == DISTRIBUTED_EXECUTION_INTERFACE }));
     }
 
     #[test]
     fn rejects_wrong_domain_identity() {
         let descriptor = DomainDescriptor::new(
-            Domain::new(
-                "zamani",
-                "classical",
-            )
-            .expect("valid domain"),
+            Domain::new("zamani", "classical").expect("valid domain"),
             version(),
             "Incorrect distributed descriptor",
         )
         .expect("valid descriptor");
 
-        assert!(
-            validate_distributed_domain_descriptor(
-                &descriptor,
-            )
-            .is_err()
-        );
+        assert!(validate_distributed_domain_descriptor(&descriptor,).is_err());
     }
 
     #[test]
@@ -1230,18 +966,13 @@ mod tests {
 
     #[test]
     fn payload_contract_identities_are_distinct() {
-        assert_ne!(
-            DISTRIBUTED_PLAN_CONTRACT,
-            DISTRIBUTED_RESULT_CONTRACT,
-        );
+        assert_ne!(DISTRIBUTED_PLAN_CONTRACT, DISTRIBUTED_RESULT_CONTRACT,);
     }
 
     #[test]
     fn no_closed_operation_inventory_is_defined() {
-        let _operation = ProviderOperationId::new(
-            "future.distributed.specialized_execution",
-        )
-        .expect("open-world operation identity");
+        let _operation = ProviderOperationId::new("future.distributed.specialized_execution")
+            .expect("open-world operation identity");
 
         // Operation identities remain provider-defined.
     }

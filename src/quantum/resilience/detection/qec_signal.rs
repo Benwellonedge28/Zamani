@@ -520,28 +520,15 @@
 use core::num::NonZeroU64;
 
 use crate::quantum::resilience::detection::detector::{
-    DetectionClassification,
-    DetectionConfidence,
-    DetectionInput,
-    DetectionMetadata,
-    DetectionObservation,
-    DetectionOutput,
-    DetectionSignal,
-    Detector,
-    DetectorIdentity,
-    ObservationPayload,
-    SignalId,
+    DetectionClassification, DetectionConfidence, DetectionInput, DetectionMetadata,
+    DetectionObservation, DetectionOutput, DetectionSignal, Detector, DetectorIdentity,
+    ObservationPayload, SignalId,
 };
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 /// Stable schema identifier for this detector.
-pub const QEC_SIGNAL_DETECTOR_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.detection.qec_signal";
+pub const QEC_SIGNAL_DETECTOR_SCHEMA_ID: &str = "zamani.quantum.resilience.detection.qec_signal";
 
 /// Semantic version of this detector contract.
 pub const QEC_SIGNAL_DETECTOR_SCHEMA_VERSION: u16 = 1;
@@ -606,10 +593,7 @@ pub struct QecSignal {
 
 impl QecSignal {
     /// Creates a validated QEC signal.
-    pub fn new(
-        kind: impl Into<String>,
-        confidence: DetectionConfidence,
-    ) -> ResilienceResult<Self> {
+    pub fn new(kind: impl Into<String>, confidence: DetectionConfidence) -> ResilienceResult<Self> {
         let kind = kind.into();
 
         if kind.trim().is_empty() {
@@ -744,9 +728,9 @@ impl QecSignalDetector {
                 ));
             }
 
-            let (key, value) = field.split_once('=').ok_or_else(|| {
-                ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput)
-            })?;
+            let (key, value) = field
+                .split_once('=')
+                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput))?;
 
             if key.trim().is_empty() || value.trim().is_empty() {
                 return Err(ResilienceError::new(
@@ -782,17 +766,15 @@ impl QecSignalDetector {
             }
         }
 
-        let kind = kind.ok_or_else(|| {
-            ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput)
-        })?;
+        let kind =
+            kind.ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput))?;
 
-        let confidence_text = confidence.ok_or_else(|| {
-            ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput)
-        })?;
+        let confidence_text = confidence
+            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput))?;
 
-        let confidence_value = confidence_text.parse::<f64>().map_err(|_| {
-            ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput)
-        })?;
+        let confidence_value = confidence_text
+            .parse::<f64>()
+            .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput))?;
 
         let confidence = DetectionConfidence::new(confidence_value)?;
 
@@ -804,9 +786,8 @@ impl QecSignalDetector {
     /// This follows the repository's existing detector convention and avoids
     /// introducing another identity namespace.
     fn signal_id(observation: &DetectionObservation) -> ResilienceResult<SignalId> {
-        SignalId::from_u64(observation.id().value()).ok_or_else(|| {
-            ResilienceError::new(ResilienceErrorCode::InvalidIdentifier)
-        })
+        SignalId::from_u64(observation.id().value())
+            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidIdentifier))
     }
 
     /// Converts one parsed QEC observation into a normalized signal.
@@ -837,10 +818,7 @@ impl Detector for QecSignalDetector {
         &self.identity
     }
 
-    fn detect<'a, I>(
-        &mut self,
-        input: DetectionInput<'a, I>,
-    ) -> ResilienceResult<DetectionOutput>
+    fn detect<'a, I>(&mut self, input: DetectionInput<'a, I>) -> ResilienceResult<DetectionOutput>
     where
         I: Iterator<Item = &'a DetectionObservation>,
     {
@@ -850,9 +828,9 @@ impl Detector for QecSignalDetector {
         let mut observations_examined: u64 = 0;
 
         for observation in input.observations() {
-            observations_examined = observations_examined.checked_add(1).ok_or_else(|| {
-                ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow)
-            })?;
+            observations_examined = observations_examined
+                .checked_add(1)
+                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow))?;
 
             if let Some(signal) = self.detect_one(observation)? {
                 signals.push(signal);
@@ -873,14 +851,14 @@ impl Detector for QecSignalDetector {
 mod tests {
     use super::*;
 
-    fn observation_id(value: u64) -> crate::quantum::resilience::detection::detector::ObservationId {
+    fn observation_id(
+        value: u64,
+    ) -> crate::quantum::resilience::detection::detector::ObservationId {
         crate::quantum::resilience::detection::detector::ObservationId::from_u64(value)
             .expect("test observation ID must be non-zero")
     }
 
-    fn sequence(
-        value: u64,
-    ) -> crate::quantum::resilience::detection::detector::DetectionSequence {
+    fn sequence(value: u64) -> crate::quantum::resilience::detection::detector::DetectionSequence {
         crate::quantum::resilience::detection::detector::DetectionSequence::from_u64(value)
             .expect("test sequence must be non-zero")
     }
@@ -893,10 +871,7 @@ mod tests {
         )
     }
 
-    fn observation(
-        id: u64,
-        payload: ObservationPayload,
-    ) -> DetectionObservation {
+    fn observation(id: u64, payload: ObservationPayload) -> DetectionObservation {
         DetectionObservation::new(
             observation_id(id),
             sequence(id),
@@ -938,15 +913,9 @@ mod tests {
 
         assert_eq!(result.len(), 1);
 
-        let signal = result
-            .signals()
-            .next()
-            .expect("one signal must be present");
+        let signal = result.signals().next().expect("one signal must be present");
 
-        assert_eq!(
-            signal.classification(),
-            DetectionClassification::QecSignal
-        );
+        assert_eq!(signal.classification(), DetectionClassification::QecSignal);
         assert_eq!(signal.observation_id(), Some(observation.id()));
     }
 
@@ -1008,110 +977,91 @@ mod tests {
 
     #[test]
     fn malformed_signal_is_rejected() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
-        let result = detector.parse_text(
-            "zamani.qec.signal|kind=logical_error|confidence=not-a-number",
-        );
+        let result =
+            detector.parse_text("zamani.qec.signal|kind=logical_error|confidence=not-a-number");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn missing_kind_is_rejected() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
-        let result =
-            detector.parse_text("zamani.qec.signal|confidence=0.9");
+        let result = detector.parse_text("zamani.qec.signal|confidence=0.9");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn missing_confidence_is_rejected() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
-        let result =
-            detector.parse_text("zamani.qec.signal|kind=logical_error");
+        let result = detector.parse_text("zamani.qec.signal|kind=logical_error");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn duplicate_kind_is_rejected() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
-        let result = detector.parse_text(
-            "zamani.qec.signal|kind=logical_error|kind=leakage|confidence=0.9",
-        );
+        let result =
+            detector.parse_text("zamani.qec.signal|kind=logical_error|kind=leakage|confidence=0.9");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn duplicate_confidence_is_rejected() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
-        let result = detector.parse_text(
-            "zamani.qec.signal|kind=logical_error|confidence=0.9|confidence=0.8",
-        );
+        let result = detector
+            .parse_text("zamani.qec.signal|kind=logical_error|confidence=0.9|confidence=0.8");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn confidence_above_one_is_rejected() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
-        let result =
-            detector.parse_text("zamani.qec.signal|kind=logical_error|confidence=1.1");
+        let result = detector.parse_text("zamani.qec.signal|kind=logical_error|confidence=1.1");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn negative_confidence_is_rejected() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
-        let result =
-            detector.parse_text("zamani.qec.signal|kind=logical_error|confidence=-0.1");
+        let result = detector.parse_text("zamani.qec.signal|kind=logical_error|confidence=-0.1");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn nan_confidence_is_rejected() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
-        let result =
-            detector.parse_text("zamani.qec.signal|kind=logical_error|confidence=NaN");
+        let result = detector.parse_text("zamani.qec.signal|kind=logical_error|confidence=NaN");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn infinite_confidence_is_rejected() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
-        let result =
-            detector.parse_text("zamani.qec.signal|kind=logical_error|confidence=inf");
+        let result = detector.parse_text("zamani.qec.signal|kind=logical_error|confidence=inf");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn additional_future_fields_are_allowed() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
         let result = detector.parse_text(
             "zamani.qec.signal|kind=logical_error|confidence=0.91|\
@@ -1130,8 +1080,7 @@ mod tests {
 
     #[test]
     fn detector_identity_is_stable() {
-        let detector =
-            QecSignalDetector::canonical().expect("canonical detector must be valid");
+        let detector = QecSignalDetector::canonical().expect("canonical detector must be valid");
 
         assert_eq!(detector.identity().name(), QEC_SIGNAL_DETECTOR_NAME);
         assert_eq!(
@@ -1147,9 +1096,7 @@ mod tests {
 
         let first = observation(
             1,
-            ObservationPayload::Text(
-                "zamani.qec.signal|kind=syndrome|confidence=0.8".to_string(),
-            ),
+            ObservationPayload::Text("zamani.qec.signal|kind=syndrome|confidence=0.8".to_string()),
         );
 
         let second = observation(2, ObservationPayload::Float(0.5));

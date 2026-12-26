@@ -398,10 +398,7 @@ pub mod r#loop;
 // -----------------------------------------------------------------------------
 
 pub use control_flow::{
-    ControlFlowError,
-    ControlFlowResult,
-    ControlFlowValidationContext,
-    ControlFlowValidationPolicy,
+    ControlFlowError, ControlFlowResult, ControlFlowValidationContext, ControlFlowValidationPolicy,
     ControlTransfer,
 };
 
@@ -494,10 +491,7 @@ mod tests {
 
     #[test]
     fn logical_qubit_identity_path_is_canonical() {
-        assert_eq!(
-            qubit_identity_path(),
-            "quantum::ir::qubit::QubitId"
-        );
+        assert_eq!(qubit_identity_path(), "quantum::ir::qubit::QubitId");
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unused_must_use)]
 
@@ -169,10 +168,7 @@ impl DiagnosticPhase {
         &self.0
     }
 
-    fn new_identifier(
-        value: impl Into<String>,
-        kind: &'static str,
-    ) -> DiagnosticResult<Self> {
+    fn new_identifier(value: impl Into<String>, kind: &'static str) -> DiagnosticResult<Self> {
         let value = value.into();
 
         if value.is_empty()
@@ -241,11 +237,7 @@ pub struct DiagnosticLabel {
 }
 
 impl DiagnosticLabel {
-    pub fn new(
-        kind: LabelKind,
-        span: Span,
-        message: impl Into<String>,
-    ) -> DiagnosticResult<Self> {
+    pub fn new(kind: LabelKind, span: Span, message: impl Into<String>) -> DiagnosticResult<Self> {
         validate_span(&span)?;
 
         Ok(Self {
@@ -402,20 +394,15 @@ impl Diagnostic {
             | ClassicalErrorSeverity::Validation
             | ClassicalErrorSeverity::Numerical
             | ClassicalErrorSeverity::Internal => DiagnosticSeverity::Error,
-            ClassicalErrorSeverity::Resource
-            | ClassicalErrorSeverity::Operational => DiagnosticSeverity::Error,
+            ClassicalErrorSeverity::Resource | ClassicalErrorSeverity::Operational => {
+                DiagnosticSeverity::Error
+            }
         };
 
         let code = DiagnosticCode::new(error.code())?;
         let domain = DiagnosticDomain::new("classical")?;
 
-        Ok(Self::new(
-            severity,
-            code,
-            phase,
-            domain,
-            error.to_string(),
-        ))
+        Ok(Self::new(severity, code, phase, domain, error.to_string()))
     }
 
     /// Adds a primary source label. A second primary label is rejected.
@@ -424,7 +411,11 @@ impl Diagnostic {
         span: Span,
         message: impl Into<String>,
     ) -> DiagnosticResult<Self> {
-        if self.labels.iter().any(|label| label.kind == LabelKind::Primary) {
+        if self
+            .labels
+            .iter()
+            .any(|label| label.kind == LabelKind::Primary)
+        {
             return Err(DiagnosticBuildError::MultiplePrimaryLabels);
         }
 
@@ -670,7 +661,10 @@ impl DiagnosticStore {
         &self.diagnostics
     }
 
-    pub fn insert(&mut self, diagnostic: Diagnostic) -> Result<InsertOutcome, DiagnosticStoreError> {
+    pub fn insert(
+        &mut self,
+        diagnostic: Diagnostic,
+    ) -> Result<InsertOutcome, DiagnosticStoreError> {
         let fingerprint = diagnostic.fingerprint();
 
         if self.policy.deduplicate && self.fingerprints.contains(&fingerprint) {
@@ -755,9 +749,9 @@ struct DiagnosticSortKey {
 
 impl From<&Diagnostic> for DiagnosticSortKey {
     fn from(diagnostic: &Diagnostic) -> Self {
-        let source = diagnostic.primary_span().or_else(|| {
-            diagnostic.labels.first().map(|label| &label.span)
-        });
+        let source = diagnostic
+            .primary_span()
+            .or_else(|| diagnostic.labels.first().map(|label| &label.span));
 
         match source {
             Some(span) => Self {
@@ -803,10 +797,16 @@ impl fmt::Display for DiagnosticBuildError {
                 formatter.write_str("diagnostic code must be a non-empty ASCII identifier")
             }
             Self::InvalidIdentifier { kind } => {
-                write!(formatter, "diagnostic {kind} must be a non-empty ASCII identifier")
+                write!(
+                    formatter,
+                    "diagnostic {kind} must be a non-empty ASCII identifier"
+                )
             }
             Self::InvalidSpan { start, end } => {
-                write!(formatter, "invalid source span: start {start} exceeds end {end}")
+                write!(
+                    formatter,
+                    "invalid source span: start {start} exceeds end {end}"
+                )
             }
             Self::MultiplePrimaryLabels => {
                 formatter.write_str("a diagnostic may have only one primary label")
@@ -864,7 +864,13 @@ mod tests {
     use crate::source_map::{BytePos, FileId};
 
     fn sample_span(start: u32, end: u32) -> Span {
-        Span::new(FileId::new(1), BytePos::new(start), BytePos::new(end), 1, start + 1)
+        Span::new(
+            FileId::new(1),
+            BytePos::new(start),
+            BytePos::new(end),
+            1,
+            start + 1,
+        )
     }
 
     fn sample_diagnostic(message: &str, start: u32) -> Diagnostic {
@@ -912,12 +918,7 @@ mod tests {
 
     #[test]
     fn rejects_reversed_spans() {
-        assert!(DiagnosticLabel::new(
-            LabelKind::Primary,
-            sample_span(9, 3),
-            "invalid",
-        )
-        .is_err());
+        assert!(DiagnosticLabel::new(LabelKind::Primary, sample_span(9, 3), "invalid",).is_err());
     }
 
     #[test]
@@ -957,11 +958,15 @@ mod tests {
         let mut store = DiagnosticStore::default();
 
         assert_eq!(
-            store.insert(sample_diagnostic("problem", 0)).expect("insert"),
+            store
+                .insert(sample_diagnostic("problem", 0))
+                .expect("insert"),
             InsertOutcome::Inserted
         );
         assert_eq!(
-            store.insert(sample_diagnostic("problem", 0)).expect("duplicate"),
+            store
+                .insert(sample_diagnostic("problem", 0))
+                .expect("duplicate"),
             InsertOutcome::DuplicateSuppressed
         );
         assert_eq!(store.len(), 1);
@@ -982,8 +987,12 @@ mod tests {
     #[test]
     fn deterministic_sort_uses_source_positions_and_stable_tiebreakers() {
         let mut store = DiagnosticStore::default();
-        store.insert(sample_diagnostic("later", 20)).expect("insert");
-        store.insert(sample_diagnostic("earlier", 2)).expect("insert");
+        store
+            .insert(sample_diagnostic("later", 20))
+            .expect("insert");
+        store
+            .insert(sample_diagnostic("earlier", 2))
+            .expect("insert");
 
         store.sort_deterministically();
 
@@ -993,12 +1002,8 @@ mod tests {
 
     #[test]
     fn fix_its_are_data_and_do_not_modify_source() {
-        let fix = DiagnosticFix::new(
-            sample_span(0, 1),
-            "x",
-            FixApplicability::MachineApplicable,
-        )
-        .expect("valid fix");
+        let fix = DiagnosticFix::new(sample_span(0, 1), "x", FixApplicability::MachineApplicable)
+            .expect("valid fix");
 
         let diagnostic = sample_diagnostic("problem", 0).with_fix(fix);
         assert_eq!(diagnostic.fixes[0].replacement, "x");

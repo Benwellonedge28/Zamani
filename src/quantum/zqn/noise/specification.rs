@@ -269,15 +269,11 @@ impl NoiseProbability {
     /// Creates a probability after validating finiteness and bounds.
     pub fn new(value: f64) -> ZqnResult<Self> {
         if !value.is_finite() {
-            return Err(invalid_spec(
-                "noise probability must be finite",
-            ));
+            return Err(invalid_spec("noise probability must be finite"));
         }
 
         if !(0.0..=1.0).contains(&value) {
-            return Err(invalid_spec(
-                "noise probability must be within [0, 1]",
-            ));
+            return Err(invalid_spec("noise probability must be within [0, 1]"));
         }
 
         Ok(Self(value))
@@ -617,9 +613,7 @@ impl TimeValue {
     /// Creates a finite, non-negative time value.
     pub fn new(value: f64, unit: TimeUnit) -> ZqnResult<Self> {
         if !value.is_finite() || value < 0.0 {
-            return Err(invalid_spec(
-                "time value must be finite and non-negative",
-            ));
+            return Err(invalid_spec("time value must be finite and non-negative"));
         }
 
         Ok(Self { value, unit })
@@ -702,29 +696,19 @@ pub enum TemporalPredicate {
 #[derive(Debug, Clone, PartialEq)]
 pub enum NoiseMechanism {
     /// Bit-flip-type stochastic noise.
-    BitFlip {
-        probability: NoiseProbability,
-    },
+    BitFlip { probability: NoiseProbability },
 
     /// Phase-flip-type stochastic noise.
-    PhaseFlip {
-        probability: NoiseProbability,
-    },
+    PhaseFlip { probability: NoiseProbability },
 
     /// Depolarizing noise.
-    Depolarizing {
-        probability: NoiseProbability,
-    },
+    Depolarizing { probability: NoiseProbability },
 
     /// Amplitude damping.
-    AmplitudeDamping {
-        probability: NoiseProbability,
-    },
+    AmplitudeDamping { probability: NoiseProbability },
 
     /// Phase damping/dephasing.
-    PhaseDamping {
-        probability: NoiseProbability,
-    },
+    PhaseDamping { probability: NoiseProbability },
 
     /// Thermal relaxation.
     ThermalRelaxation {
@@ -739,40 +723,25 @@ pub enum NoiseMechanism {
     },
 
     /// Generalized channel identified by an external channel/model reference.
-    ChannelReference {
-        channel: String,
-    },
+    ChannelReference { channel: String },
 
     /// Generic stochastic distribution.
-    Stochastic {
-        distribution: DistributionReference,
-    },
+    Stochastic { distribution: DistributionReference },
 
     /// Continuous-time Lindblad-style dynamics.
-    Lindblad {
-        generator: GeneratorReference,
-    },
+    Lindblad { generator: GeneratorReference },
 
     /// Leakage out of the computational subspace.
-    Leakage {
-        probability: NoiseProbability,
-    },
+    Leakage { probability: NoiseProbability },
 
     /// Erasure.
-    Erasure {
-        probability: NoiseProbability,
-    },
+    Erasure { probability: NoiseProbability },
 
     /// Loss.
-    Loss {
-        probability: NoiseProbability,
-    },
+    Loss { probability: NoiseProbability },
 
     /// Coherent/control error.
-    Coherent {
-        parameter: String,
-        magnitude: f64,
-    },
+    Coherent { parameter: String, magnitude: f64 },
 
     /// Readout assignment error.
     ReadoutAssignment {
@@ -781,14 +750,10 @@ pub enum NoiseMechanism {
     },
 
     /// State-preparation error.
-    PreparationError {
-        probability: NoiseProbability,
-    },
+    PreparationError { probability: NoiseProbability },
 
     /// Crosstalk.
-    Crosstalk {
-        interaction: CrosstalkReference,
-    },
+    Crosstalk { interaction: CrosstalkReference },
 
     /// User-defined mechanism whose semantics are provided by an extension.
     Extension(NoiseExtension),
@@ -965,12 +930,7 @@ pub struct NoiseExtension {
 
 impl NoiseExtension {
     /// Creates an extension after validating its identity fields.
-    pub fn new<N, K, V, P>(
-        namespace: N,
-        kind: K,
-        version: V,
-        payload: P,
-    ) -> ZqnResult<Self>
+    pub fn new<N, K, V, P>(namespace: N, kind: K, version: V, payload: P) -> ZqnResult<Self>
     where
         N: Into<String>,
         K: Into<String>,
@@ -1025,19 +985,13 @@ pub enum CorrelationSpec {
     Resources(Vec<NoiseScope>),
 
     /// Spatial correlation.
-    Spatial {
-        model: String,
-    },
+    Spatial { model: String },
 
     /// Temporal correlation.
-    Temporal {
-        model: String,
-    },
+    Temporal { model: String },
 
     /// Space-time correlation.
-    Spatiotemporal {
-        model: String,
-    },
+    Spatiotemporal { model: String },
 
     /// User-defined correlation extension.
     Extension(NoiseExtension),
@@ -1284,7 +1238,9 @@ impl NoiseSpecificationMetadata {
     pub fn validate(&self) -> ZqnResult<()> {
         for (key, value) in &self.labels {
             if key.trim().is_empty() {
-                return Err(invalid_spec("noise specification label key cannot be empty"));
+                return Err(invalid_spec(
+                    "noise specification label key cannot be empty",
+                ));
             }
 
             if value.trim().is_empty() {
@@ -1321,16 +1277,16 @@ impl NoiseSpecificationMetadata {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct NoiseSpecification {
     /// Optional model identity.
-///
-/// `None` means the specification is anonymous until registered by the
-/// owning subsystem.
+    ///
+    /// `None` means the specification is anonymous until registered by the
+    /// owning subsystem.
     pub model_id: Option<NoiseModelId>,
 
     /// Schema/semantic version selected by the owner of the ZQN versioning
     /// subsystem.
-///
-/// This remains a string here to keep this foundational file independent from
-/// version.rs.
+    ///
+    /// This remains a string here to keep this foundational file independent from
+    /// version.rs.
     pub schema_version: String,
 
     /// Metadata.
@@ -1342,9 +1298,9 @@ pub struct NoiseSpecification {
     pub approximation: ApproximationPolicy,
 
     /// Ordered noise rules.
-///
-/// Rule order is retained intentionally because deterministic rule resolution
-/// may depend on declared order when priorities are equal.
+    ///
+    /// Rule order is retained intentionally because deterministic rule resolution
+    /// may depend on declared order when priorities are equal.
     pub rules: Vec<NoiseRule>,
 
     /// Global correlation policy.
@@ -1437,17 +1393,10 @@ impl NoiseSpecification {
 
     /// Adds an extension.
     pub fn add_extension(&mut self, extension: NoiseExtension) -> ZqnResult<()> {
-        if self
-            .extensions
-            .iter()
-            .any(|existing| {
-                existing.namespace == extension.namespace
-                    && existing.kind == extension.kind
-            })
-        {
-            return Err(invalid_spec(
-                "duplicate noise extension namespace/kind",
-            ));
+        if self.extensions.iter().any(|existing| {
+            existing.namespace == extension.namespace && existing.kind == extension.kind
+        }) {
+            return Err(invalid_spec("duplicate noise extension namespace/kind"));
         }
 
         self.extensions.push(extension);
@@ -1536,12 +1485,7 @@ impl NoiseSpecification {
     /// mutate the specification while resolving it.
     #[must_use]
     pub fn rules_in_evaluation_order(&self) -> Vec<NoiseRule> {
-        let mut indexed = self
-            .rules
-            .iter()
-            .cloned()
-            .enumerate()
-            .collect::<Vec<_>>();
+        let mut indexed = self.rules.iter().cloned().enumerate().collect::<Vec<_>>();
 
         indexed.sort_by(|left, right| {
             right
@@ -1551,10 +1495,7 @@ impl NoiseSpecification {
                 .then_with(|| left.0.cmp(&right.0))
         });
 
-        indexed
-            .into_iter()
-            .map(|(_, rule)| rule)
-            .collect()
+        indexed.into_iter().map(|(_, rule)| rule).collect()
     }
 
     /// Finds a rule by its stable declaration name.
@@ -1586,9 +1527,7 @@ fn validate_mechanism(mechanism: &NoiseMechanism) -> ZqnResult<()> {
         | NoiseMechanism::Loss { probability }
         | NoiseMechanism::PreparationError { probability } => {
             if !probability.value().is_finite() {
-                return Err(invalid_spec(
-                    "noise mechanism probability must be finite",
-                ));
+                return Err(invalid_spec("noise mechanism probability must be finite"));
             }
         }
 
@@ -1606,34 +1545,26 @@ fn validate_mechanism(mechanism: &NoiseMechanism) -> ZqnResult<()> {
         NoiseMechanism::Pauli { terms } => {
             for term in terms {
                 if !term.probability.value().is_finite() {
-                    return Err(invalid_spec(
-                        "Pauli noise probability must be finite",
-                    ));
+                    return Err(invalid_spec("Pauli noise probability must be finite"));
                 }
             }
         }
 
         NoiseMechanism::ChannelReference { channel } => {
             if channel.trim().is_empty() {
-                return Err(invalid_spec(
-                    "channel reference cannot be empty",
-                ));
+                return Err(invalid_spec("channel reference cannot be empty"));
             }
         }
 
         NoiseMechanism::Stochastic { distribution } => {
             if distribution.name.trim().is_empty() {
-                return Err(invalid_spec(
-                    "distribution reference cannot be empty",
-                ));
+                return Err(invalid_spec("distribution reference cannot be empty"));
             }
         }
 
         NoiseMechanism::Lindblad { generator } => {
             if generator.name.trim().is_empty() {
-                return Err(invalid_spec(
-                    "generator reference cannot be empty",
-                ));
+                return Err(invalid_spec("generator reference cannot be empty"));
             }
         }
 
@@ -1642,24 +1573,18 @@ fn validate_mechanism(mechanism: &NoiseMechanism) -> ZqnResult<()> {
             magnitude,
         } => {
             if parameter.trim().is_empty() {
-                return Err(invalid_spec(
-                    "coherent-error parameter cannot be empty",
-                ));
+                return Err(invalid_spec("coherent-error parameter cannot be empty"));
             }
 
             if !magnitude.is_finite() {
-                return Err(invalid_spec(
-                    "coherent-error magnitude must be finite",
-                ));
+                return Err(invalid_spec("coherent-error magnitude must be finite"));
             }
         }
 
         NoiseMechanism::ReadoutAssignment { outcomes } => {
             for outcome in outcomes {
                 if outcome.outcome.trim().is_empty() {
-                    return Err(invalid_spec(
-                        "readout outcome cannot be empty",
-                    ));
+                    return Err(invalid_spec("readout outcome cannot be empty"));
                 }
             }
         }
@@ -1677,9 +1602,7 @@ fn validate_mechanism(mechanism: &NoiseMechanism) -> ZqnResult<()> {
                 || extension.kind.trim().is_empty()
                 || extension.version.trim().is_empty()
             {
-                return Err(invalid_spec(
-                    "noise extension identity cannot be empty",
-                ));
+                return Err(invalid_spec("noise extension identity cannot be empty"));
             }
         }
     }
@@ -1689,17 +1612,14 @@ fn validate_mechanism(mechanism: &NoiseMechanism) -> ZqnResult<()> {
 
 fn validate_correlation(correlation: &CorrelationSpec) -> ZqnResult<()> {
     match correlation {
-        CorrelationSpec::Independent
-        | CorrelationSpec::FullyCorrelated => Ok(()),
+        CorrelationSpec::Independent | CorrelationSpec::FullyCorrelated => Ok(()),
 
         CorrelationSpec::Model(name)
         | CorrelationSpec::Spatial { model: name }
         | CorrelationSpec::Temporal { model: name }
         | CorrelationSpec::Spatiotemporal { model: name } => {
             if name.trim().is_empty() {
-                Err(invalid_spec(
-                    "correlation model name cannot be empty",
-                ))
+                Err(invalid_spec("correlation model name cannot be empty"))
             } else {
                 Ok(())
             }
@@ -1740,16 +1660,11 @@ fn validate_condition(condition: &NoiseCondition) -> ZqnResult<()> {
     match condition {
         NoiseCondition::Always => Ok(()),
 
-        NoiseCondition::Temporal(temporal) => {
-            validate_temporal(temporal)
-        }
+        NoiseCondition::Temporal(temporal) => validate_temporal(temporal),
 
-        NoiseCondition::Calibration(value)
-        | NoiseCondition::ExecutionContext(value) => {
+        NoiseCondition::Calibration(value) | NoiseCondition::ExecutionContext(value) => {
             if value.trim().is_empty() {
-                Err(invalid_spec(
-                    "noise condition reference cannot be empty",
-                ))
+                Err(invalid_spec("noise condition reference cannot be empty"))
             } else {
                 Ok(())
             }
@@ -1757,12 +1672,9 @@ fn validate_condition(condition: &NoiseCondition) -> ZqnResult<()> {
 
         NoiseCondition::ModelActive(_) => Ok(()),
 
-        NoiseCondition::All(values)
-        | NoiseCondition::Any(values) => {
+        NoiseCondition::All(values) | NoiseCondition::Any(values) => {
             if values.is_empty() {
-                return Err(invalid_spec(
-                    "compound noise condition cannot be empty",
-                ));
+                return Err(invalid_spec("compound noise condition cannot be empty"));
             }
 
             for value in values {
@@ -1791,9 +1703,7 @@ fn validate_temporal(temporal: &TemporalScope) -> ZqnResult<()> {
             }
 
             if start.value >= end.value {
-                return Err(invalid_spec(
-                    "temporal interval start must precede its end",
-                ));
+                return Err(invalid_spec("temporal interval start must precede its end"));
             }
 
             Ok(())
@@ -1803,9 +1713,7 @@ fn validate_temporal(temporal: &TemporalScope) -> ZqnResult<()> {
 
         TemporalScope::Phase(phase) => {
             if phase.trim().is_empty() {
-                Err(invalid_spec(
-                    "temporal phase cannot be empty",
-                ))
+                Err(invalid_spec("temporal phase cannot be empty"))
             } else {
                 Ok(())
             }
@@ -1817,14 +1725,11 @@ fn validate_temporal(temporal: &TemporalScope) -> ZqnResult<()> {
                 | TemporalPredicate::Phase(value)
                 | TemporalPredicate::Custom(value) => {
                     if value.trim().is_empty() {
-                        return Err(invalid_spec(
-                            "temporal predicate value cannot be empty",
-                        ));
+                        return Err(invalid_spec("temporal predicate value cannot be empty"));
                     }
                 }
 
-                TemporalPredicate::CalibrationValid
-                | TemporalPredicate::CalibrationInvalid => {}
+                TemporalPredicate::CalibrationValid | TemporalPredicate::CalibrationInvalid => {}
             }
 
             Ok(())
@@ -1834,9 +1739,7 @@ fn validate_temporal(temporal: &TemporalScope) -> ZqnResult<()> {
 
 fn validate_time_value(time: &TimeValue) -> ZqnResult<()> {
     if !time.value.is_finite() || time.value < 0.0 {
-        return Err(invalid_spec(
-            "time value must be finite and non-negative",
-        ));
+        return Err(invalid_spec("time value must be finite and non-negative"));
     }
 
     Ok(())
@@ -1937,17 +1840,14 @@ mod tests {
 
     #[test]
     fn rule_can_be_composed_without_fixed_arity() {
-        let scope = NoiseScope::logical_qubits(
-            (0_u64..1024_u64).map(QubitId::new),
-        );
+        let scope = NoiseScope::logical_qubits((0_u64..1024_u64).map(QubitId::new));
 
         let rule = NoiseRule::new(
             "large-domain",
             scope,
             OperationScope::Any,
             NoiseMechanism::Depolarizing {
-                probability: NoiseProbability::new(0.001)
-                    .expect("valid probability"),
+                probability: NoiseProbability::new(0.001).expect("valid probability"),
             },
         )
         .expect("rule should be constructible");
@@ -2040,13 +1940,9 @@ mod tests {
 
     #[test]
     fn temporal_interval_requires_ordered_endpoints() {
-        let start =
-            TimeValue::new(10.0, TimeUnit::Nanoseconds)
-                .expect("valid time");
+        let start = TimeValue::new(10.0, TimeUnit::Nanoseconds).expect("valid time");
 
-        let end =
-            TimeValue::new(5.0, TimeUnit::Nanoseconds)
-                .expect("valid time");
+        let end = TimeValue::new(5.0, TimeUnit::Nanoseconds).expect("valid time");
 
         let result = NoiseRule::new(
             "invalid-interval",
@@ -2064,13 +1960,9 @@ mod tests {
 
     #[test]
     fn temporal_interval_requires_matching_units() {
-        let start =
-            TimeValue::new(1.0, TimeUnit::Nanoseconds)
-                .expect("valid time");
+        let start = TimeValue::new(1.0, TimeUnit::Nanoseconds).expect("valid time");
 
-        let end =
-            TimeValue::new(2.0, TimeUnit::Microseconds)
-                .expect("valid time");
+        let end = TimeValue::new(2.0, TimeUnit::Microseconds).expect("valid time");
 
         let result = NoiseRule::new(
             "invalid-units",
@@ -2088,17 +1980,11 @@ mod tests {
 
     #[test]
     fn extension_requires_identity() {
-        assert!(
-            NoiseExtension::new("", "kind", "1", "payload").is_err()
-        );
+        assert!(NoiseExtension::new("", "kind", "1", "payload").is_err());
 
-        assert!(
-            NoiseExtension::new("namespace", "", "1", "payload").is_err()
-        );
+        assert!(NoiseExtension::new("namespace", "", "1", "payload").is_err());
 
-        assert!(
-            NoiseExtension::new("namespace", "kind", "", "payload").is_err()
-        );
+        assert!(NoiseExtension::new("namespace", "kind", "", "payload").is_err());
     }
 
     #[test]
@@ -2111,8 +1997,7 @@ mod tests {
                 NoiseScope::LogicalQubit(QubitId::new(index)),
                 OperationScope::Any,
                 NoiseMechanism::Depolarizing {
-                    probability: NoiseProbability::new(0.001)
-                        .expect("valid probability"),
+                    probability: NoiseProbability::new(0.001).expect("valid probability"),
                 },
             )
             .expect("rule should be valid");
@@ -2158,8 +2043,7 @@ mod tests {
         let mechanism = NoiseMechanism::ReadoutAssignment {
             outcomes: vec![ReadoutError {
                 outcome: String::from("0"),
-                probability: NoiseProbability::new(0.02)
-                    .expect("valid probability"),
+                probability: NoiseProbability::new(0.02).expect("valid probability"),
             }],
         };
 
@@ -2176,10 +2060,7 @@ mod tests {
 
     #[test]
     fn exact_semantics_are_default() {
-        assert_eq!(
-            ApproximationPolicy::default(),
-            ApproximationPolicy::Exact
-        );
+        assert_eq!(ApproximationPolicy::default(), ApproximationPolicy::Exact);
     }
 
     #[test]

@@ -296,55 +296,33 @@ impl fmt::Display for IntegerError {
                 "integer requires {required_bits} bits but semantic width is {width}"
             ),
 
-            Self::SignedOverflow => {
-                f.write_str("signed integer operation overflowed")
-            }
+            Self::SignedOverflow => f.write_str("signed integer operation overflowed"),
 
-            Self::DivisionByZero => {
-                f.write_str("integer division by zero")
-            }
+            Self::DivisionByZero => f.write_str("integer division by zero"),
 
             Self::BitIndexOutOfBounds { index, width } => {
-                write!(
-                    f,
-                    "integer bit index {index} is outside width {width}"
-                )
+                write!(f, "integer bit index {index} is outside width {width}")
             }
 
             Self::ShiftTooLarge { shift, width } => {
-                write!(
-                    f,
-                    "integer shift {shift} exceeds available width {width}"
-                )
+                write!(f, "integer shift {shift} exceeds available width {width}")
             }
 
-            Self::ConversionOverflow => {
-                f.write_str("integer conversion overflowed")
-            }
+            Self::ConversionOverflow => f.write_str("integer conversion overflowed"),
 
             Self::NegativeToUnsigned => {
                 f.write_str("negative integer cannot be converted to unsigned")
             }
 
-            Self::NonCanonical => {
-                f.write_str("integer representation is not canonical")
-            }
+            Self::NonCanonical => f.write_str("integer representation is not canonical"),
 
-            Self::InvalidWidth => {
-                f.write_str("integer width must be greater than zero")
-            }
+            Self::InvalidWidth => f.write_str("integer width must be greater than zero"),
 
-            Self::InvalidSign => {
-                f.write_str("integer sign/magnitude representation is invalid")
-            }
+            Self::InvalidSign => f.write_str("integer sign/magnitude representation is invalid"),
 
-            Self::NotPositive => {
-                f.write_str("operation requires a positive integer")
-            }
+            Self::NotPositive => f.write_str("operation requires a positive integer"),
 
-            Self::ZeroValue => {
-                f.write_str("operation requires a non-zero integer")
-            }
+            Self::ZeroValue => f.write_str("operation requires a non-zero integer"),
         }
     }
 }
@@ -496,15 +474,11 @@ impl UnsignedInteger {
 
     /// Validates the canonical representation.
     pub fn validate(&self) -> Result<(), IntegerError> {
-        if self.magnitude.len() > 1
-            && self.magnitude.first() == Some(&0)
-        {
+        if self.magnitude.len() > 1 && self.magnitude.first() == Some(&0) {
             return Err(IntegerError::NonCanonical);
         }
 
-        if self.magnitude.len() == 1
-            && self.magnitude.first() == Some(&0)
-        {
+        if self.magnitude.len() == 1 && self.magnitude.first() == Some(&0) {
             return Err(IntegerError::NonCanonical);
         }
 
@@ -550,25 +524,18 @@ impl UnsignedInteger {
     /// Sets a bit and returns a new integer.
     ///
     /// This method does not mutate the original value.
-    pub fn with_bit(
-        &self,
-        index: u64,
-        value: bool,
-    ) -> Result<Self, IntegerError> {
+    pub fn with_bit(&self, index: u64, value: bool) -> Result<Self, IntegerError> {
         let target_width = index
             .checked_add(1)
             .ok_or(IntegerError::ConversionOverflow)?;
 
-        let bytes_needed_u64 = target_width
-            .saturating_add(7)
-            / 8;
+        let bytes_needed_u64 = target_width.saturating_add(7) / 8;
 
-        let bytes_needed = usize::try_from(bytes_needed_u64)
-            .map_err(|_| IntegerError::ConversionOverflow)?;
+        let bytes_needed =
+            usize::try_from(bytes_needed_u64).map_err(|_| IntegerError::ConversionOverflow)?;
 
         let mut bytes = if self.magnitude.len() < bytes_needed {
-            let mut result =
-                vec![0u8; bytes_needed - self.magnitude.len()];
+            let mut result = vec![0u8; bytes_needed - self.magnitude.len()];
             result.extend_from_slice(&self.magnitude);
             result
         } else {
@@ -593,10 +560,7 @@ impl UnsignedInteger {
     }
 
     /// Returns the bitwise NOT using the specified semantic width.
-    pub fn not_with_width(
-        &self,
-        width: u64,
-    ) -> Result<Self, IntegerError> {
+    pub fn not_with_width(&self, width: u64) -> Result<Self, IntegerError> {
         if width == 0 {
             return Err(IntegerError::InvalidWidth);
         }
@@ -613,8 +577,8 @@ impl UnsignedInteger {
             .ok_or(IntegerError::ConversionOverflow)?
             / 8;
 
-        let byte_count = usize::try_from(byte_count_u64)
-            .map_err(|_| IntegerError::ConversionOverflow)?;
+        let byte_count =
+            usize::try_from(byte_count_u64).map_err(|_| IntegerError::ConversionOverflow)?;
 
         let mut bytes = vec![0u8; byte_count];
 
@@ -644,55 +608,34 @@ impl UnsignedInteger {
     }
 
     /// Checked addition.
-    pub fn checked_add(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_add(&self, rhs: &Self) -> Result<Self, IntegerError> {
         Ok(Self {
-            magnitude: add_magnitudes(
-                &self.magnitude,
-                &rhs.magnitude,
-            ),
+            magnitude: add_magnitudes(&self.magnitude, &rhs.magnitude),
         })
     }
 
     /// Checked subtraction.
     ///
     /// Unsigned subtraction requires `self >= rhs`.
-    pub fn checked_sub(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_sub(&self, rhs: &Self) -> Result<Self, IntegerError> {
         if self < rhs {
             return Err(IntegerError::ConversionOverflow);
         }
 
         Ok(Self {
-            magnitude: subtract_magnitudes(
-                &self.magnitude,
-                &rhs.magnitude,
-            ),
+            magnitude: subtract_magnitudes(&self.magnitude, &rhs.magnitude),
         })
     }
 
     /// Multiplication.
-    pub fn checked_mul(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_mul(&self, rhs: &Self) -> Result<Self, IntegerError> {
         Ok(Self {
-            magnitude: multiply_magnitudes(
-                &self.magnitude,
-                &rhs.magnitude,
-            ),
+            magnitude: multiply_magnitudes(&self.magnitude, &rhs.magnitude),
         })
     }
 
     /// Division with remainder.
-    pub fn checked_div_rem(
-        &self,
-        rhs: &Self,
-    ) -> Result<(Self, Self), IntegerError> {
+    pub fn checked_div_rem(&self, rhs: &Self) -> Result<(Self, Self), IntegerError> {
         if rhs.is_zero() {
             return Err(IntegerError::DivisionByZero);
         }
@@ -715,20 +658,16 @@ impl UnsignedInteger {
         while index > 0 {
             index -= 1;
 
-            remainder = remainder
-                .checked_mul(&Self::from_u8(2))?;
+            remainder = remainder.checked_mul(&Self::from_u8(2))?;
 
             if self.bit_or_zero(index) {
-                remainder =
-                    remainder.checked_add(&Self::from_u8(1))?;
+                remainder = remainder.checked_add(&Self::from_u8(1))?;
             }
 
             if remainder >= *rhs {
-                remainder =
-                    remainder.checked_sub(rhs)?;
+                remainder = remainder.checked_sub(rhs)?;
 
-                quotient =
-                    quotient.with_bit(index, true)?;
+                quotient = quotient.with_bit(index, true)?;
             }
         }
 
@@ -736,26 +675,17 @@ impl UnsignedInteger {
     }
 
     /// Checked integer division.
-    pub fn checked_div(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_div(&self, rhs: &Self) -> Result<Self, IntegerError> {
         self.checked_div_rem(rhs).map(|pair| pair.0)
     }
 
     /// Checked remainder.
-    pub fn checked_rem(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_rem(&self, rhs: &Self) -> Result<Self, IntegerError> {
         self.checked_div_rem(rhs).map(|pair| pair.1)
     }
 
     /// Checked left shift.
-    pub fn checked_shl(
-        &self,
-        shift: u64,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_shl(&self, shift: u64) -> Result<Self, IntegerError> {
         if self.is_zero() {
             return Ok(Self::zero());
         }
@@ -769,8 +699,7 @@ impl UnsignedInteger {
         let bit_shift = (shift % 8) as u8;
 
         let byte_shift_usize =
-            usize::try_from(byte_shift)
-                .map_err(|_| IntegerError::ConversionOverflow)?;
+            usize::try_from(byte_shift).map_err(|_| IntegerError::ConversionOverflow)?;
 
         let total_len = self
             .magnitude
@@ -791,8 +720,7 @@ impl UnsignedInteger {
             let mut carry = 0u16;
 
             for index in (0..result.len()).rev() {
-                let current =
-                    (u16::from(result[index]) << bit_shift) | carry;
+                let current = (u16::from(result[index]) << bit_shift) | carry;
 
                 result[index] = current as u8;
                 carry = current >> 8;
@@ -815,10 +743,7 @@ impl UnsignedInteger {
     /// Checked right shift.
     ///
     /// Bits shifted out of the least-significant side are discarded.
-    pub fn checked_shr(
-        &self,
-        shift: u64,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_shr(&self, shift: u64) -> Result<Self, IntegerError> {
         if shift >= self.bit_width() {
             return Ok(Self::zero());
         }
@@ -827,8 +752,7 @@ impl UnsignedInteger {
         let bit_shift = (shift % 8) as u8;
 
         let byte_shift_usize =
-            usize::try_from(byte_shift)
-                .map_err(|_| IntegerError::ConversionOverflow)?;
+            usize::try_from(byte_shift).map_err(|_| IntegerError::ConversionOverflow)?;
 
         if byte_shift_usize >= self.magnitude.len() {
             return Ok(Self::zero());
@@ -836,18 +760,15 @@ impl UnsignedInteger {
 
         let end = self.magnitude.len() - byte_shift_usize;
 
-        let mut result =
-            self.magnitude[..end].to_vec();
+        let mut result = self.magnitude[..end].to_vec();
 
         if bit_shift != 0 {
             let mut carry = 0u8;
 
             for byte in &mut result {
-                let next_carry =
-                    *byte << (8 - bit_shift);
+                let next_carry = *byte << (8 - bit_shift);
 
-                *byte =
-                    (*byte >> bit_shift) | carry;
+                *byte = (*byte >> bit_shift) | carry;
 
                 carry = next_carry;
             }
@@ -859,63 +780,47 @@ impl UnsignedInteger {
     /// Bitwise AND.
     #[must_use]
     pub fn bitand(&self, rhs: &Self) -> Self {
-        bitwise_binary(
-            &self.magnitude,
-            &rhs.magnitude,
-            |a, b| a & b,
-        )
+        bitwise_binary(&self.magnitude, &rhs.magnitude, |a, b| a & b)
     }
 
     /// Bitwise OR.
     #[must_use]
     pub fn bitor(&self, rhs: &Self) -> Self {
-        bitwise_binary(
-            &self.magnitude,
-            &rhs.magnitude,
-            |a, b| a | b,
-        )
+        bitwise_binary(&self.magnitude, &rhs.magnitude, |a, b| a | b)
     }
 
     /// Bitwise XOR.
     #[must_use]
     pub fn bitxor(&self, rhs: &Self) -> Self {
-        bitwise_binary(
-            &self.magnitude,
-            &rhs.magnitude,
-            |a, b| a ^ b,
-        )
+        bitwise_binary(&self.magnitude, &rhs.magnitude, |a, b| a ^ b)
     }
 
     /// Converts to `u8`.
     pub fn to_u8(&self) -> Result<u8, IntegerError> {
         let value = self.to_u128()?;
 
-        u8::try_from(value)
-            .map_err(|_| IntegerError::ConversionOverflow)
+        u8::try_from(value).map_err(|_| IntegerError::ConversionOverflow)
     }
 
     /// Converts to `u16`.
     pub fn to_u16(&self) -> Result<u16, IntegerError> {
         let value = self.to_u128()?;
 
-        u16::try_from(value)
-            .map_err(|_| IntegerError::ConversionOverflow)
+        u16::try_from(value).map_err(|_| IntegerError::ConversionOverflow)
     }
 
     /// Converts to `u32`.
     pub fn to_u32(&self) -> Result<u32, IntegerError> {
         let value = self.to_u128()?;
 
-        u32::try_from(value)
-            .map_err(|_| IntegerError::ConversionOverflow)
+        u32::try_from(value).map_err(|_| IntegerError::ConversionOverflow)
     }
 
     /// Converts to `u64`.
     pub fn to_u64(&self) -> Result<u64, IntegerError> {
         let value = self.to_u128()?;
 
-        u64::try_from(value)
-            .map_err(|_| IntegerError::ConversionOverflow)
+        u64::try_from(value).map_err(|_| IntegerError::ConversionOverflow)
     }
 
     /// Converts to `u128`.
@@ -934,10 +839,7 @@ impl UnsignedInteger {
     }
 
     /// Restricts the integer to a semantic unsigned width.
-    pub fn validate_width(
-        &self,
-        width: u64,
-    ) -> Result<(), IntegerError> {
+    pub fn validate_width(&self, width: u64) -> Result<(), IntegerError> {
         if width == 0 {
             return Err(IntegerError::InvalidWidth);
         }
@@ -958,10 +860,7 @@ impl UnsignedInteger {
     ///
     /// This operation is explicit and therefore does not silently occur during
     /// ordinary arithmetic.
-    pub fn truncate_to_width(
-        &self,
-        width: u64,
-    ) -> Result<Self, IntegerError> {
+    pub fn truncate_to_width(&self, width: u64) -> Result<Self, IntegerError> {
         if width == 0 {
             return Err(IntegerError::InvalidWidth);
         }
@@ -970,15 +869,13 @@ impl UnsignedInteger {
             return Ok(self.clone());
         }
 
-        let byte_count_u64 =
-            width
-                .checked_add(7)
-                .ok_or(IntegerError::ConversionOverflow)?
-                / 8;
+        let byte_count_u64 = width
+            .checked_add(7)
+            .ok_or(IntegerError::ConversionOverflow)?
+            / 8;
 
         let byte_count =
-            usize::try_from(byte_count_u64)
-                .map_err(|_| IntegerError::ConversionOverflow)?;
+            usize::try_from(byte_count_u64).map_err(|_| IntegerError::ConversionOverflow)?;
 
         let start = self
             .magnitude
@@ -986,22 +883,15 @@ impl UnsignedInteger {
             .checked_sub(byte_count)
             .ok_or(IntegerError::ConversionOverflow)?;
 
-        let mut bytes =
-            self.magnitude[start..].to_vec();
+        let mut bytes = self.magnitude[start..].to_vec();
 
-        let unused_bits =
-            byte_count
-                .checked_mul(8)
-                .and_then(|bits| {
-                    usize::try_from(width)
-                        .ok()
-                        .map(|w| bits.saturating_sub(w))
-                })
-                .unwrap_or(0);
+        let unused_bits = byte_count
+            .checked_mul(8)
+            .and_then(|bits| usize::try_from(width).ok().map(|w| bits.saturating_sub(w)))
+            .unwrap_or(0);
 
         if unused_bits > 0 {
-            bytes[0] &=
-                0xffu8 >> unused_bits;
+            bytes[0] &= 0xffu8 >> unused_bits;
         }
 
         Ok(Self::from_be_bytes_owned(bytes))
@@ -1017,10 +907,7 @@ impl PartialEq for UnsignedInteger {
 impl Eq for UnsignedInteger {}
 
 impl PartialOrd for UnsignedInteger {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -1028,9 +915,7 @@ impl PartialOrd for UnsignedInteger {
 impl Ord for UnsignedInteger {
     fn cmp(&self, other: &Self) -> Ordering {
         match self.magnitude.len().cmp(&other.magnitude.len()) {
-            Ordering::Equal => {
-                self.magnitude.cmp(&other.magnitude)
-            }
+            Ordering::Equal => self.magnitude.cmp(&other.magnitude),
 
             ordering => ordering,
         }
@@ -1038,10 +923,7 @@ impl Ord for UnsignedInteger {
 }
 
 impl fmt::Display for UnsignedInteger {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.is_zero() {
             return f.write_str("0");
         }
@@ -1051,27 +933,17 @@ impl fmt::Display for UnsignedInteger {
         let mut digits = Vec::new();
 
         while !value.is_zero() {
-            let (quotient, remainder) =
-                value
-                    .checked_div_rem(&ten)
-                    .map_err(|_| fmt::Error)?;
+            let (quotient, remainder) = value.checked_div_rem(&ten).map_err(|_| fmt::Error)?;
 
-            let digit =
-                remainder
-                    .to_u8()
-                    .map_err(|_| fmt::Error)?;
+            let digit = remainder.to_u8().map_err(|_| fmt::Error)?;
 
-            digits.push(
-                char::from(b'0' + digit)
-            );
+            digits.push(char::from(b'0' + digit));
 
             value = quotient;
         }
 
         for digit in digits.iter().rev() {
-            f.write_str(
-                &digit.to_string()
-            )?;
+            f.write_str(&digit.to_string())?;
         }
 
         Ok(())
@@ -1135,10 +1007,7 @@ impl SignedInteger {
         }
 
         if value < 0 {
-            let magnitude =
-                UnsignedInteger::from_u128(
-                    value.unsigned_abs(),
-                );
+            let magnitude = UnsignedInteger::from_u128(value.unsigned_abs());
 
             Self {
                 negative: true,
@@ -1147,19 +1016,13 @@ impl SignedInteger {
         } else {
             Self {
                 negative: false,
-                magnitude:
-                    UnsignedInteger::from_u128(
-                        value as u128
-                    ),
+                magnitude: UnsignedInteger::from_u128(value as u128),
             }
         }
     }
 
     /// Creates a signed integer from sign and magnitude.
-    pub fn from_parts(
-        negative: bool,
-        magnitude: UnsignedInteger,
-    ) -> Result<Self, IntegerError> {
+    pub fn from_parts(negative: bool, magnitude: UnsignedInteger) -> Result<Self, IntegerError> {
         if magnitude.is_zero() && negative {
             return Err(IntegerError::InvalidSign);
         }
@@ -1251,69 +1114,36 @@ impl SignedInteger {
     }
 
     /// Checked addition.
-    pub fn checked_add(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_add(&self, rhs: &Self) -> Result<Self, IntegerError> {
         match (self.negative, rhs.negative) {
-            (false, false) => {
-                Ok(Self {
-                    negative: false,
-                    magnitude:
-                        self.magnitude
-                            .checked_add(
-                                &rhs.magnitude
-                            )?,
-                })
-            }
+            (false, false) => Ok(Self {
+                negative: false,
+                magnitude: self.magnitude.checked_add(&rhs.magnitude)?,
+            }),
 
-            (true, true) => {
-                Ok(Self {
-                    negative: true,
-                    magnitude:
-                        self.magnitude
-                            .checked_add(
-                                &rhs.magnitude
-                            )?,
-                })
-            }
+            (true, true) => Ok(Self {
+                negative: true,
+                magnitude: self.magnitude.checked_add(&rhs.magnitude)?,
+            }),
 
-            (false, true) => {
-                self.add_opposite_sign(
-                    &rhs.magnitude
-                )
-            }
+            (false, true) => self.add_opposite_sign(&rhs.magnitude),
 
-            (true, false) => {
-                rhs.add_opposite_sign(
-                    &self.magnitude
-                )
-                .map(|value| value.negated())
-            }
+            (true, false) => rhs
+                .add_opposite_sign(&self.magnitude)
+                .map(|value| value.negated()),
         }
     }
 
-    fn add_opposite_sign(
-        &self,
-        rhs_magnitude: &UnsignedInteger,
-    ) -> Result<Self, IntegerError> {
+    fn add_opposite_sign(&self, rhs_magnitude: &UnsignedInteger) -> Result<Self, IntegerError> {
         match self.magnitude.cmp(rhs_magnitude) {
             Ordering::Greater => Ok(Self {
                 negative: self.negative,
-                magnitude:
-                    self.magnitude
-                        .checked_sub(
-                            rhs_magnitude
-                        )?,
+                magnitude: self.magnitude.checked_sub(rhs_magnitude)?,
             }),
 
             Ordering::Less => Ok(Self {
                 negative: !self.negative,
-                magnitude:
-                    rhs_magnitude
-                        .checked_sub(
-                            &self.magnitude
-                        )?,
+                magnitude: rhs_magnitude.checked_sub(&self.magnitude)?,
             }),
 
             Ordering::Equal => Ok(Self::zero()),
@@ -1321,40 +1151,26 @@ impl SignedInteger {
     }
 
     /// Checked subtraction.
-    pub fn checked_sub(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_sub(&self, rhs: &Self) -> Result<Self, IntegerError> {
         self.checked_add(&rhs.negated())
     }
 
     /// Checked multiplication.
-    pub fn checked_mul(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_mul(&self, rhs: &Self) -> Result<Self, IntegerError> {
         if self.is_zero() || rhs.is_zero() {
             return Ok(Self::zero());
         }
 
         Ok(Self {
-            negative:
-                self.negative ^ rhs.negative,
-            magnitude:
-                self.magnitude
-                    .checked_mul(
-                        &rhs.magnitude
-                    )?,
+            negative: self.negative ^ rhs.negative,
+            magnitude: self.magnitude.checked_mul(&rhs.magnitude)?,
         })
     }
 
     /// Checked division.
     ///
     /// Division truncates toward zero.
-    pub fn checked_div(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_div(&self, rhs: &Self) -> Result<Self, IntegerError> {
         if rhs.is_zero() {
             return Err(IntegerError::DivisionByZero);
         }
@@ -1363,19 +1179,14 @@ impl SignedInteger {
             return Ok(Self::zero());
         }
 
-        let magnitude =
-            self.magnitude
-                .checked_div(
-                    &rhs.magnitude
-                )?;
+        let magnitude = self.magnitude.checked_div(&rhs.magnitude)?;
 
         if magnitude.is_zero() {
             return Ok(Self::zero());
         }
 
         Ok(Self {
-            negative:
-                self.negative ^ rhs.negative,
+            negative: self.negative ^ rhs.negative,
             magnitude,
         })
     }
@@ -1383,10 +1194,7 @@ impl SignedInteger {
     /// Checked remainder.
     ///
     /// The remainder has the same sign as the dividend.
-    pub fn checked_rem(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, IntegerError> {
+    pub fn checked_rem(&self, rhs: &Self) -> Result<Self, IntegerError> {
         if rhs.is_zero() {
             return Err(IntegerError::DivisionByZero);
         }
@@ -1395,11 +1203,7 @@ impl SignedInteger {
             return Ok(Self::zero());
         }
 
-        let magnitude =
-            self.magnitude
-                .checked_rem(
-                    &rhs.magnitude
-                )?;
+        let magnitude = self.magnitude.checked_rem(&rhs.magnitude)?;
 
         if magnitude.is_zero() {
             return Ok(Self::zero());
@@ -1412,49 +1216,34 @@ impl SignedInteger {
     }
 
     /// Checked division with remainder.
-    pub fn checked_div_rem(
-        &self,
-        rhs: &Self,
-    ) -> Result<(Self, Self), IntegerError> {
+    pub fn checked_div_rem(&self, rhs: &Self) -> Result<(Self, Self), IntegerError> {
         if rhs.is_zero() {
             return Err(IntegerError::DivisionByZero);
         }
 
-        let quotient =
-            self.checked_div(rhs)?;
+        let quotient = self.checked_div(rhs)?;
 
-        let remainder =
-            self.checked_rem(rhs)?;
+        let remainder = self.checked_rem(rhs)?;
 
         Ok((quotient, remainder))
     }
 
     /// Converts to `i128` when representable.
     pub fn to_i128(&self) -> Result<i128, IntegerError> {
-        let magnitude =
-            self.magnitude.to_u128()?;
+        let magnitude = self.magnitude.to_u128()?;
 
         if self.negative {
-            if magnitude >
-                (i128::MAX as u128) + 1
-            {
-                return Err(
-                    IntegerError::ConversionOverflow
-                );
+            if magnitude > (i128::MAX as u128) + 1 {
+                return Err(IntegerError::ConversionOverflow);
             }
 
-            if magnitude ==
-                (i128::MAX as u128) + 1
-            {
+            if magnitude == (i128::MAX as u128) + 1 {
                 Ok(i128::MIN)
             } else {
                 Ok(-(magnitude as i128))
             }
         } else {
-            i128::try_from(magnitude)
-                .map_err(|_| {
-                    IntegerError::ConversionOverflow
-                })
+            i128::try_from(magnitude).map_err(|_| IntegerError::ConversionOverflow)
         }
     }
 
@@ -1462,36 +1251,27 @@ impl SignedInteger {
     pub fn to_i64(&self) -> Result<i64, IntegerError> {
         let value = self.to_i128()?;
 
-        i64::try_from(value)
-            .map_err(|_| IntegerError::ConversionOverflow)
+        i64::try_from(value).map_err(|_| IntegerError::ConversionOverflow)
     }
 
     /// Converts to `i32`.
     pub fn to_i32(&self) -> Result<i32, IntegerError> {
         let value = self.to_i128()?;
 
-        i32::try_from(value)
-            .map_err(|_| IntegerError::ConversionOverflow)
+        i32::try_from(value).map_err(|_| IntegerError::ConversionOverflow)
     }
 
     /// Converts to an unsigned integer.
-    pub fn to_unsigned(
-        &self,
-    ) -> Result<UnsignedInteger, IntegerError> {
+    pub fn to_unsigned(&self) -> Result<UnsignedInteger, IntegerError> {
         if self.negative {
-            return Err(
-                IntegerError::NegativeToUnsigned
-            );
+            return Err(IntegerError::NegativeToUnsigned);
         }
 
         Ok(self.magnitude.clone())
     }
 
     /// Validates that this value fits in a signed semantic width.
-    pub fn validate_width(
-        &self,
-        width: u64,
-    ) -> Result<(), IntegerError> {
+    pub fn validate_width(&self, width: u64) -> Result<(), IntegerError> {
         if width == 0 {
             return Err(IntegerError::InvalidWidth);
         }
@@ -1500,10 +1280,7 @@ impl SignedInteger {
             return Ok(());
         }
 
-        let required =
-            self.magnitude
-                .bit_width()
-                .saturating_add(1);
+        let required = self.magnitude.bit_width().saturating_add(1);
 
         if required > width {
             return Err(IntegerError::Overflow {
@@ -1518,18 +1295,14 @@ impl SignedInteger {
 
 impl PartialEq for SignedInteger {
     fn eq(&self, other: &Self) -> bool {
-        self.negative == other.negative
-            && self.magnitude == other.magnitude
+        self.negative == other.negative && self.magnitude == other.magnitude
     }
 }
 
 impl Eq for SignedInteger {}
 
 impl PartialOrd for SignedInteger {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -1553,26 +1326,15 @@ impl Ord for SignedInteger {
                 }
             }
 
-            (false, false) => {
-                self.magnitude.cmp(
-                    &other.magnitude
-                )
-            }
+            (false, false) => self.magnitude.cmp(&other.magnitude),
 
-            (true, true) => {
-                other.magnitude.cmp(
-                    &self.magnitude
-                )
-            }
+            (true, true) => other.magnitude.cmp(&self.magnitude),
         }
     }
 }
 
 impl fmt::Display for SignedInteger {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.negative && !self.is_zero() {
             f.write_str("-")?;
         }
@@ -1624,36 +1386,26 @@ impl IntegerValue {
     #[must_use]
     pub fn bit_width(&self) -> u64 {
         match self {
-            Self::Signed(value) => {
-                value.required_signed_width()
-            }
+            Self::Signed(value) => value.required_signed_width(),
 
-            Self::Unsigned(value) => {
-                value.bit_width()
-            }
+            Self::Unsigned(value) => value.bit_width(),
         }
     }
 
     /// Converts an unsigned value to a signed value.
-    pub fn to_signed(
-        &self,
-    ) -> Result<SignedInteger, IntegerError> {
+    pub fn to_signed(&self) -> Result<SignedInteger, IntegerError> {
         match self {
             Self::Signed(value) => Ok(value.clone()),
 
-            Self::Unsigned(value) => {
-                Ok(SignedInteger {
-                    negative: false,
-                    magnitude: value.clone(),
-                })
-            }
+            Self::Unsigned(value) => Ok(SignedInteger {
+                negative: false,
+                magnitude: value.clone(),
+            }),
         }
     }
 
     /// Converts a signed value to an unsigned value.
-    pub fn to_unsigned(
-        &self,
-    ) -> Result<UnsignedInteger, IntegerError> {
+    pub fn to_unsigned(&self) -> Result<UnsignedInteger, IntegerError> {
         match self {
             Self::Unsigned(value) => Ok(value.clone()),
 
@@ -1662,18 +1414,11 @@ impl IntegerValue {
     }
 
     /// Validates the value against an explicit semantic width.
-    pub fn validate_width(
-        &self,
-        width: u64,
-    ) -> Result<(), IntegerError> {
+    pub fn validate_width(&self, width: u64) -> Result<(), IntegerError> {
         match self {
-            Self::Signed(value) => {
-                value.validate_width(width)
-            }
+            Self::Signed(value) => value.validate_width(width),
 
-            Self::Unsigned(value) => {
-                value.validate_width(width)
-            }
+            Self::Unsigned(value) => value.validate_width(width),
         }
     }
 }
@@ -1682,42 +1427,29 @@ impl IntegerValue {
 // Internal arithmetic helpers
 // =============================================================================
 
-fn add_magnitudes(
-    lhs: &[u8],
-    rhs: &[u8],
-) -> Vec<u8> {
-    let mut result =
-        Vec::with_capacity(
-            lhs.len()
-                .max(rhs.len())
-                .saturating_add(1)
-        );
+fn add_magnitudes(lhs: &[u8], rhs: &[u8]) -> Vec<u8> {
+    let mut result = Vec::with_capacity(lhs.len().max(rhs.len()).saturating_add(1));
 
     let mut lhs_index = lhs.len();
     let mut rhs_index = rhs.len();
     let mut carry = 0u16;
 
     while lhs_index > 0 || rhs_index > 0 || carry != 0 {
-        let lhs_byte =
-            if lhs_index > 0 {
-                lhs_index -= 1;
-                u16::from(lhs[lhs_index])
-            } else {
-                0
-            };
+        let lhs_byte = if lhs_index > 0 {
+            lhs_index -= 1;
+            u16::from(lhs[lhs_index])
+        } else {
+            0
+        };
 
-        let rhs_byte =
-            if rhs_index > 0 {
-                rhs_index -= 1;
-                u16::from(rhs[rhs_index])
-            } else {
-                0
-            };
+        let rhs_byte = if rhs_index > 0 {
+            rhs_index -= 1;
+            u16::from(rhs[rhs_index])
+        } else {
+            0
+        };
 
-        let sum =
-            lhs_byte
-                .saturating_add(rhs_byte)
-                .saturating_add(carry);
+        let sum = lhs_byte.saturating_add(rhs_byte).saturating_add(carry);
 
         result.push((sum & 0xff) as u8);
         carry = sum >> 8;
@@ -1727,17 +1459,10 @@ fn add_magnitudes(
     trim_leading_zeroes(result)
 }
 
-fn subtract_magnitudes(
-    lhs: &[u8],
-    rhs: &[u8],
-) -> Vec<u8> {
-    debug_assert!(
-        compare_magnitudes(lhs, rhs)
-            != Ordering::Less
-    );
+fn subtract_magnitudes(lhs: &[u8], rhs: &[u8]) -> Vec<u8> {
+    debug_assert!(compare_magnitudes(lhs, rhs) != Ordering::Less);
 
-    let mut result =
-        Vec::with_capacity(lhs.len());
+    let mut result = Vec::with_capacity(lhs.len());
 
     let mut lhs_index = lhs.len();
     let mut rhs_index = rhs.len();
@@ -1746,21 +1471,16 @@ fn subtract_magnitudes(
     while lhs_index > 0 {
         lhs_index -= 1;
 
-        let lhs_byte =
-            i16::from(lhs[lhs_index]);
+        let lhs_byte = i16::from(lhs[lhs_index]);
 
-        let rhs_byte =
-            if rhs_index > 0 {
-                rhs_index -= 1;
-                i16::from(rhs[rhs_index])
-            } else {
-                0
-            };
+        let rhs_byte = if rhs_index > 0 {
+            rhs_index -= 1;
+            i16::from(rhs[rhs_index])
+        } else {
+            0
+        };
 
-        let mut difference =
-            lhs_byte
-                .saturating_sub(rhs_byte)
-                .saturating_sub(borrow);
+        let mut difference = lhs_byte.saturating_sub(rhs_byte).saturating_sub(borrow);
 
         if difference < 0 {
             difference += 256;
@@ -1777,52 +1497,31 @@ fn subtract_magnitudes(
     trim_leading_zeroes(result)
 }
 
-fn multiply_magnitudes(
-    lhs: &[u8],
-    rhs: &[u8],
-) -> Vec<u8> {
+fn multiply_magnitudes(lhs: &[u8], rhs: &[u8]) -> Vec<u8> {
     if lhs.is_empty() || rhs.is_empty() {
         return Vec::new();
     }
 
-    let length =
-        lhs.len()
-            .saturating_add(rhs.len());
+    let length = lhs.len().saturating_add(rhs.len());
 
-    let mut result =
-        vec![0u8; length];
+    let mut result = vec![0u8; length];
 
     for lhs_index in (0..lhs.len()).rev() {
         let mut carry = 0u16;
 
         for rhs_index in (0..rhs.len()).rev() {
-            let result_index =
-                lhs_index
-                    .saturating_add(
-                        rhs_index
-                    )
-                    .saturating_add(1);
+            let result_index = lhs_index.saturating_add(rhs_index).saturating_add(1);
 
-            let current =
-                u16::from(result[result_index])
-                    .saturating_add(
-                        u16::from(lhs[lhs_index])
-                            .saturating_mul(
-                                u16::from(
-                                    rhs[rhs_index]
-                                )
-                            )
-                    )
-                    .saturating_add(carry);
+            let current = u16::from(result[result_index])
+                .saturating_add(u16::from(lhs[lhs_index]).saturating_mul(u16::from(rhs[rhs_index])))
+                .saturating_add(carry);
 
-            result[result_index] =
-                (current & 0xff) as u8;
+            result[result_index] = (current & 0xff) as u8;
 
             carry = current >> 8;
         }
 
-        let mut index =
-            lhs_index;
+        let mut index = lhs_index;
 
         while carry != 0 {
             if index == 0 {
@@ -1831,12 +1530,9 @@ fn multiply_magnitudes(
 
             index -= 1;
 
-            let current =
-                u16::from(result[index])
-                    .saturating_add(carry);
+            let current = u16::from(result[index]).saturating_add(carry);
 
-            result[index] =
-                (current & 0xff) as u8;
+            result[index] = (current & 0xff) as u8;
 
             carry = current >> 8;
         }
@@ -1845,65 +1541,48 @@ fn multiply_magnitudes(
     trim_leading_zeroes(result)
 }
 
-fn compare_magnitudes(
-    lhs: &[u8],
-    rhs: &[u8],
-) -> Ordering {
+fn compare_magnitudes(lhs: &[u8], rhs: &[u8]) -> Ordering {
     match lhs.len().cmp(&rhs.len()) {
         Ordering::Equal => lhs.cmp(rhs),
         ordering => ordering,
     }
 }
 
-fn trim_leading_zeroes(
-    bytes: Vec<u8>,
-) -> Vec<u8> {
-    let first =
-        bytes
-            .iter()
-            .position(|byte| *byte != 0)
-            .unwrap_or(bytes.len());
+fn trim_leading_zeroes(bytes: Vec<u8>) -> Vec<u8> {
+    let first = bytes
+        .iter()
+        .position(|byte| *byte != 0)
+        .unwrap_or(bytes.len());
 
     bytes[first..].to_vec()
 }
 
-fn bitwise_binary<F>(
-    lhs: &[u8],
-    rhs: &[u8],
-    operation: F,
-) -> UnsignedInteger
+fn bitwise_binary<F>(lhs: &[u8], rhs: &[u8], operation: F) -> UnsignedInteger
 where
     F: Fn(u8, u8) -> u8,
 {
-    let length =
-        lhs.len().max(rhs.len());
+    let length = lhs.len().max(rhs.len());
 
-    let lhs_offset =
-        length.saturating_sub(lhs.len());
+    let lhs_offset = length.saturating_sub(lhs.len());
 
-    let rhs_offset =
-        length.saturating_sub(rhs.len());
+    let rhs_offset = length.saturating_sub(rhs.len());
 
-    let mut result =
-        vec![0u8; length];
+    let mut result = vec![0u8; length];
 
     for index in 0..length {
-        let lhs_byte =
-            if index >= lhs_offset {
-                lhs[index - lhs_offset]
-            } else {
-                0
-            };
+        let lhs_byte = if index >= lhs_offset {
+            lhs[index - lhs_offset]
+        } else {
+            0
+        };
 
-        let rhs_byte =
-            if index >= rhs_offset {
-                rhs[index - rhs_offset]
-            } else {
-                0
-            };
+        let rhs_byte = if index >= rhs_offset {
+            rhs[index - rhs_offset]
+        } else {
+            0
+        };
 
-        result[index] =
-            operation(lhs_byte, rhs_byte);
+        result[index] = operation(lhs_byte, rhs_byte);
     }
 
     UnsignedInteger::from_be_bytes_owned(result)
@@ -1919,221 +1598,130 @@ mod tests {
 
     #[test]
     fn zero_is_canonical() {
-        let zero =
-            UnsignedInteger::zero();
+        let zero = UnsignedInteger::zero();
 
         assert!(zero.is_zero());
-        assert_eq!(
-            zero.as_be_bytes(),
-            &[]
-        );
-        assert_eq!(
-            zero.bit_width(),
-            0
-        );
+        assert_eq!(zero.as_be_bytes(), &[]);
+        assert_eq!(zero.bit_width(), 0);
     }
 
     #[test]
     fn leading_zeroes_are_removed() {
-        let value =
-            UnsignedInteger::from_be_bytes(
-                &[0, 0, 1, 2, 3],
-            );
+        let value = UnsignedInteger::from_be_bytes(&[0, 0, 1, 2, 3]);
 
-        assert_eq!(
-            value.as_be_bytes(),
-            &[1, 2, 3]
-        );
+        assert_eq!(value.as_be_bytes(), &[1, 2, 3]);
     }
 
     #[test]
     fn primitive_round_trip() {
-        let values = [
-            0u128,
-            1,
-            255,
-            256,
-            u64::MAX as u128,
-            u128::MAX,
-        ];
+        let values = [0u128, 1, 255, 256, u64::MAX as u128, u128::MAX];
 
         for value in values {
-            let integer =
-                UnsignedInteger::from_u128(
-                    value
-                );
+            let integer = UnsignedInteger::from_u128(value);
 
-            assert_eq!(
-                integer.to_u128().unwrap(),
-                value
-            );
+            assert_eq!(integer.to_u128().unwrap(), value);
         }
     }
 
     #[test]
     fn addition_works() {
-        let lhs =
-            UnsignedInteger::from_u64(255);
+        let lhs = UnsignedInteger::from_u64(255);
 
-        let rhs =
-            UnsignedInteger::from_u64(1);
+        let rhs = UnsignedInteger::from_u64(1);
 
-        let result =
-            lhs.checked_add(&rhs).unwrap();
+        let result = lhs.checked_add(&rhs).unwrap();
 
-        assert_eq!(
-            result.to_u64().unwrap(),
-            256
-        );
+        assert_eq!(result.to_u64().unwrap(), 256);
     }
 
     #[test]
     fn subtraction_works() {
-        let lhs =
-            UnsignedInteger::from_u64(100);
+        let lhs = UnsignedInteger::from_u64(100);
 
-        let rhs =
-            UnsignedInteger::from_u64(37);
+        let rhs = UnsignedInteger::from_u64(37);
 
-        let result =
-            lhs.checked_sub(&rhs).unwrap();
+        let result = lhs.checked_sub(&rhs).unwrap();
 
-        assert_eq!(
-            result.to_u64().unwrap(),
-            63
-        );
+        assert_eq!(result.to_u64().unwrap(), 63);
     }
 
     #[test]
     fn subtraction_underflow_is_rejected() {
-        let lhs =
-            UnsignedInteger::from_u64(1);
+        let lhs = UnsignedInteger::from_u64(1);
 
-        let rhs =
-            UnsignedInteger::from_u64(2);
+        let rhs = UnsignedInteger::from_u64(2);
 
-        assert!(
-            lhs.checked_sub(&rhs).is_err()
-        );
+        assert!(lhs.checked_sub(&rhs).is_err());
     }
 
     #[test]
     fn multiplication_works() {
-        let lhs =
-            UnsignedInteger::from_u64(1234);
+        let lhs = UnsignedInteger::from_u64(1234);
 
-        let rhs =
-            UnsignedInteger::from_u64(5678);
+        let rhs = UnsignedInteger::from_u64(5678);
 
-        let result =
-            lhs.checked_mul(&rhs).unwrap();
+        let result = lhs.checked_mul(&rhs).unwrap();
 
-        assert_eq!(
-            result.to_u64().unwrap(),
-            1234 * 5678
-        );
+        assert_eq!(result.to_u64().unwrap(), 1234 * 5678);
     }
 
     #[test]
     fn division_and_remainder_work() {
-        let lhs =
-            UnsignedInteger::from_u64(100);
+        let lhs = UnsignedInteger::from_u64(100);
 
-        let rhs =
-            UnsignedInteger::from_u64(7);
+        let rhs = UnsignedInteger::from_u64(7);
 
-        let (quotient, remainder) =
-            lhs.checked_div_rem(&rhs)
-                .unwrap();
+        let (quotient, remainder) = lhs.checked_div_rem(&rhs).unwrap();
 
-        assert_eq!(
-            quotient.to_u64().unwrap(),
-            14
-        );
+        assert_eq!(quotient.to_u64().unwrap(), 14);
 
-        assert_eq!(
-            remainder.to_u64().unwrap(),
-            2
-        );
+        assert_eq!(remainder.to_u64().unwrap(), 2);
     }
 
     #[test]
     fn division_by_zero_is_rejected() {
-        let lhs =
-            UnsignedInteger::from_u64(100);
+        let lhs = UnsignedInteger::from_u64(100);
 
         assert_eq!(
-            lhs.checked_div(
-                &UnsignedInteger::zero()
-            ),
-            Err(
-                IntegerError::DivisionByZero
-            )
+            lhs.checked_div(&UnsignedInteger::zero()),
+            Err(IntegerError::DivisionByZero)
         );
     }
 
     #[test]
     fn left_shift_works() {
-        let value =
-            UnsignedInteger::from_u64(3);
+        let value = UnsignedInteger::from_u64(3);
 
-        let shifted =
-            value.checked_shl(4).unwrap();
+        let shifted = value.checked_shl(4).unwrap();
 
-        assert_eq!(
-            shifted.to_u64().unwrap(),
-            48
-        );
+        assert_eq!(shifted.to_u64().unwrap(), 48);
     }
 
     #[test]
     fn right_shift_works() {
-        let value =
-            UnsignedInteger::from_u64(48);
+        let value = UnsignedInteger::from_u64(48);
 
-        let shifted =
-            value.checked_shr(4).unwrap();
+        let shifted = value.checked_shr(4).unwrap();
 
-        assert_eq!(
-            shifted.to_u64().unwrap(),
-            3
-        );
+        assert_eq!(shifted.to_u64().unwrap(), 3);
     }
 
     #[test]
     fn bit_operations_work() {
-        let lhs =
-            UnsignedInteger::from_u8(0b1100);
+        let lhs = UnsignedInteger::from_u8(0b1100);
 
-        let rhs =
-            UnsignedInteger::from_u8(0b1010);
+        let rhs = UnsignedInteger::from_u8(0b1010);
 
-        assert_eq!(
-            lhs.bitand(&rhs)
-                .to_u8()
-                .unwrap(),
-            0b1000
-        );
+        assert_eq!(lhs.bitand(&rhs).to_u8().unwrap(), 0b1000);
 
-        assert_eq!(
-            lhs.bitor(&rhs)
-                .to_u8()
-                .unwrap(),
-            0b1110
-        );
+        assert_eq!(lhs.bitor(&rhs).to_u8().unwrap(), 0b1110);
 
-        assert_eq!(
-            lhs.bitxor(&rhs)
-                .to_u8()
-                .unwrap(),
-            0b0110
-        );
+        assert_eq!(lhs.bitxor(&rhs).to_u8().unwrap(), 0b0110);
     }
 
     #[test]
     fn bit_access_is_lsb_indexed() {
-        let value =
-            UnsignedInteger::from_u8(0b1010);
+        let value = UnsignedInteger::from_u8(0b1010);
 
         assert!(!value.bit(0).unwrap());
         assert!(value.bit(1).unwrap());
@@ -2143,125 +1731,78 @@ mod tests {
 
     #[test]
     fn signed_positive_and_negative_values_work() {
-        let positive =
-            SignedInteger::from_i64(42);
+        let positive = SignedInteger::from_i64(42);
 
-        let negative =
-            SignedInteger::from_i64(-42);
+        let negative = SignedInteger::from_i64(-42);
 
-        assert_eq!(
-            positive.to_i128().unwrap(),
-            42
-        );
+        assert_eq!(positive.to_i128().unwrap(), 42);
 
-        assert_eq!(
-            negative.to_i128().unwrap(),
-            -42
-        );
+        assert_eq!(negative.to_i128().unwrap(), -42);
     }
 
     #[test]
     fn signed_addition_works() {
-        let lhs =
-            SignedInteger::from_i64(-10);
+        let lhs = SignedInteger::from_i64(-10);
 
-        let rhs =
-            SignedInteger::from_i64(4);
+        let rhs = SignedInteger::from_i64(4);
 
-        let result =
-            lhs.checked_add(&rhs)
-                .unwrap();
+        let result = lhs.checked_add(&rhs).unwrap();
 
-        assert_eq!(
-            result.to_i128().unwrap(),
-            -6
-        );
+        assert_eq!(result.to_i128().unwrap(), -6);
     }
 
     #[test]
     fn signed_subtraction_works() {
-        let lhs =
-            SignedInteger::from_i64(10);
+        let lhs = SignedInteger::from_i64(10);
 
-        let rhs =
-            SignedInteger::from_i64(14);
+        let rhs = SignedInteger::from_i64(14);
 
-        let result =
-            lhs.checked_sub(&rhs)
-                .unwrap();
+        let result = lhs.checked_sub(&rhs).unwrap();
 
-        assert_eq!(
-            result.to_i128().unwrap(),
-            -4
-        );
+        assert_eq!(result.to_i128().unwrap(), -4);
     }
 
     #[test]
     fn signed_multiplication_works() {
-        let lhs =
-            SignedInteger::from_i64(-12);
+        let lhs = SignedInteger::from_i64(-12);
 
-        let rhs =
-            SignedInteger::from_i64(5);
+        let rhs = SignedInteger::from_i64(5);
 
-        let result =
-            lhs.checked_mul(&rhs)
-                .unwrap();
+        let result = lhs.checked_mul(&rhs).unwrap();
 
-        assert_eq!(
-            result.to_i128().unwrap(),
-            -60
-        );
+        assert_eq!(result.to_i128().unwrap(), -60);
     }
 
     #[test]
     fn signed_division_truncates_toward_zero() {
-        let lhs =
-            SignedInteger::from_i64(-17);
+        let lhs = SignedInteger::from_i64(-17);
 
-        let rhs =
-            SignedInteger::from_i64(5);
+        let rhs = SignedInteger::from_i64(5);
 
-        let quotient =
-            lhs.checked_div(&rhs)
-                .unwrap();
+        let quotient = lhs.checked_div(&rhs).unwrap();
 
-        let remainder =
-            lhs.checked_rem(&rhs)
-                .unwrap();
+        let remainder = lhs.checked_rem(&rhs).unwrap();
 
-        assert_eq!(
-            quotient.to_i128().unwrap(),
-            -3
-        );
+        assert_eq!(quotient.to_i128().unwrap(), -3);
 
-        assert_eq!(
-            remainder.to_i128().unwrap(),
-            -2
-        );
+        assert_eq!(remainder.to_i128().unwrap(), -2);
     }
 
     #[test]
     fn negative_zero_is_rejected() {
         assert_eq!(
-            SignedInteger::from_parts(
-                true,
-                UnsignedInteger::zero()
-            ),
+            SignedInteger::from_parts(true, UnsignedInteger::zero()),
             Err(IntegerError::InvalidSign)
         );
     }
 
     #[test]
     fn signed_ordering_works() {
-        let negative =
-            SignedInteger::from_i64(-10);
+        let negative = SignedInteger::from_i64(-10);
 
-        let zero =
-            SignedInteger::zero();
+        let zero = SignedInteger::zero();
 
-        let positive =
-            SignedInteger::from_i64(10);
+        let positive = SignedInteger::from_i64(10);
 
         assert!(negative < zero);
         assert!(zero < positive);
@@ -2270,93 +1811,51 @@ mod tests {
 
     #[test]
     fn signed_unsigned_conversion_works() {
-        let value =
-            IntegerValue::Unsigned(
-                UnsignedInteger::from_u64(123)
-            );
+        let value = IntegerValue::Unsigned(UnsignedInteger::from_u64(123));
 
-        let signed =
-            value.to_signed().unwrap();
+        let signed = value.to_signed().unwrap();
 
-        assert_eq!(
-            signed.to_i128().unwrap(),
-            123
-        );
+        assert_eq!(signed.to_i128().unwrap(), 123);
     }
 
     #[test]
     fn negative_unsigned_conversion_is_rejected() {
-        let value =
-            IntegerValue::Signed(
-                SignedInteger::from_i64(-1)
-            );
+        let value = IntegerValue::Signed(SignedInteger::from_i64(-1));
 
-        assert_eq!(
-            value.to_unsigned(),
-            Err(
-                IntegerError::NegativeToUnsigned
-            )
-        );
+        assert_eq!(value.to_unsigned(), Err(IntegerError::NegativeToUnsigned));
     }
 
     #[test]
     fn width_validation_works() {
-        let value =
-            UnsignedInteger::from_u64(255);
+        let value = UnsignedInteger::from_u64(255);
 
-        assert!(
-            value.validate_width(8).is_ok()
-        );
+        assert!(value.validate_width(8).is_ok());
 
-        assert!(
-            value.validate_width(7).is_err()
-        );
+        assert!(value.validate_width(7).is_err());
     }
 
     #[test]
     fn arbitrary_width_values_work() {
         let bytes = vec![
-            0x01, 0x23, 0x45, 0x67,
-            0x89, 0xab, 0xcd, 0xef,
-            0x10, 0x20, 0x30, 0x40,
-            0x50, 0x60, 0x70, 0x80,
-            0x90, 0xa0, 0xb0, 0xc0,
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60,
+            0x70, 0x80, 0x90, 0xa0, 0xb0, 0xc0,
         ];
 
-        let value =
-            UnsignedInteger::from_be_bytes(
-                &bytes
-            );
+        let value = UnsignedInteger::from_be_bytes(&bytes);
 
-        assert_eq!(
-            value.as_be_bytes(),
-            bytes.as_slice()
-        );
+        assert_eq!(value.as_be_bytes(), bytes.as_slice());
 
-        assert_eq!(
-            value.bit_width(),
-            160
-        );
+        assert_eq!(value.bit_width(), 160);
     }
 
     #[test]
     fn decimal_display_works() {
-        let value =
-            UnsignedInteger::from_u64(
-                1_000_000
-            );
+        let value = UnsignedInteger::from_u64(1_000_000);
 
-        assert_eq!(
-            value.to_string(),
-            "1000000"
-        );
+        assert_eq!(value.to_string(), "1000000");
 
-        let negative =
-            SignedInteger::from_i64(-12345);
+        let negative = SignedInteger::from_i64(-12345);
 
-        assert_eq!(
-            negative.to_string(),
-            "-12345"
-        );
+        assert_eq!(negative.to_string(), "-12345");
     }
 }

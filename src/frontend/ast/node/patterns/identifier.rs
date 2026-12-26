@@ -483,29 +483,15 @@ impl IdentifierPattern {
     /// This constructor performs no lexical or semantic validation.
     /// Call [`Self::validate_structure`] when structural validity is required.
     #[must_use]
-    pub fn new(
-        id: NodeId,
-        span: Span,
-        metadata: NodeMetadata,
-        name: impl Into<String>,
-    ) -> Self {
-        let node = Node::new(
-            id,
-            NodeKind::core(CoreNodeKind::Identifier),
-            span,
-            metadata,
-        );
+    pub fn new(id: NodeId, span: Span, metadata: NodeMetadata, name: impl Into<String>) -> Self {
+        let node = Node::new(id, NodeKind::core(CoreNodeKind::Identifier), span, metadata);
 
         Self::from_node(node, name)
     }
 
     /// Creates a canonical identifier pattern with empty metadata.
     #[must_use]
-    pub fn without_metadata(
-        id: NodeId,
-        span: Span,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn without_metadata(id: NodeId, span: Span, name: impl Into<String>) -> Self {
         Self::new(id, span, NodeMetadata::default(), name)
     }
 
@@ -659,15 +645,11 @@ impl IdentifierPattern {
     /// - capability analysis;
     /// - quantum analysis;
     /// - target validation.
-    pub fn validate_structure(
-        &self,
-    ) -> Result<(), IdentifierPatternValidationError> {
+    pub fn validate_structure(&self) -> Result<(), IdentifierPatternValidationError> {
         if !self.has_expected_kind() {
-            return Err(
-                IdentifierPatternValidationError::InvalidNodeKind {
-                    actual: self.node().kind().clone(),
-                },
-            );
+            return Err(IdentifierPatternValidationError::InvalidNodeKind {
+                actual: self.node().kind().clone(),
+            });
         }
 
         if self.name.is_empty() {
@@ -743,15 +725,10 @@ pub enum IdentifierPatternValidationError {
 }
 
 impl std::fmt::Display for IdentifierPatternValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::EmptyName => {
-                formatter.write_str(
-                    "identifier pattern must contain a non-empty name",
-                )
+                formatter.write_str("identifier pattern must contain a non-empty name")
             }
             Self::InvalidNodeKind { actual } => {
                 write!(
@@ -836,11 +813,7 @@ mod tests {
 
     #[test]
     fn empty_name_fails_structural_validation() {
-        let pattern = IdentifierPattern::without_metadata(
-            node_id(),
-            span(),
-            "",
-        );
+        let pattern = IdentifierPattern::without_metadata(node_id(), span(), "");
 
         assert_eq!(
             pattern.validate_structure(),
@@ -854,10 +827,7 @@ mod tests {
 
         let result = pattern.set_name("");
 
-        assert_eq!(
-            result,
-            Err(IdentifierPatternValidationError::EmptyName)
-        );
+        assert_eq!(result, Err(IdentifierPatternValidationError::EmptyName));
         assert_eq!(pattern.name(), "value");
     }
 
@@ -884,11 +854,9 @@ mod tests {
 
         assert_eq!(
             pattern.validate_structure(),
-            Err(
-                IdentifierPatternValidationError::InvalidNodeKind {
-                    actual: NodeKind::Core(CoreNodeKind::WildcardPattern),
-                }
-            )
+            Err(IdentifierPatternValidationError::InvalidNodeKind {
+                actual: NodeKind::Core(CoreNodeKind::WildcardPattern),
+            })
         );
     }
 
@@ -902,10 +870,7 @@ mod tests {
 
     #[test]
     fn kind_contract_is_stable() {
-        assert_eq!(
-            IdentifierPattern::kind_name(),
-            "zamani:identifier-pattern"
-        );
+        assert_eq!(IdentifierPattern::kind_name(), "zamani:identifier-pattern");
         assert_eq!(
             IdentifierPattern::schema_version(),
             IDENTIFIER_PATTERN_SCHEMA_VERSION
@@ -914,10 +879,7 @@ mod tests {
 
     #[test]
     fn diagnostic_name_is_stable() {
-        assert_eq!(
-            IdentifierPattern::diagnostic_name(),
-            "identifier pattern"
-        );
+        assert_eq!(IdentifierPattern::diagnostic_name(), "identifier pattern");
     }
 
     #[test]

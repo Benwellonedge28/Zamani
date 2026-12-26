@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -130,10 +129,7 @@ use std::collections::BTreeSet;
 
 use crate::zur::error::{ZurError, ZurResult};
 use crate::zur::version::{
-    Compatibility,
-    CompatibilityDecision,
-    RuntimeAbiCompatibilityPolicy,
-    RuntimeAbiVersion,
+    Compatibility, CompatibilityDecision, RuntimeAbiCompatibilityPolicy, RuntimeAbiVersion,
 };
 
 // =============================================================================
@@ -155,46 +151,32 @@ use crate::zur::version::{
 /// - Dots separating nonempty segments.
 ///
 /// There is no arbitrary identifier-length or namespace-depth ceiling.
-fn validate_namespaced_identifier(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_namespaced_identifier(value: &str, description: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(abi_input_error(
-            format!("{description} must not be empty"),
-        ));
+        return Err(abi_input_error(format!("{description} must not be empty")));
     }
 
     if value.trim() != value {
-        return Err(abi_input_error(
-            format!(
-                "{description} must not contain surrounding whitespace"
-            ),
-        ));
+        return Err(abi_input_error(format!(
+            "{description} must not contain surrounding whitespace"
+        )));
     }
 
     let mut segment_count = 0usize;
 
     for segment in value.split('.') {
         if segment.is_empty() {
-            return Err(abi_input_error(
-                format!(
-                    "{description} contains an empty namespace segment"
-                ),
-            ));
+            return Err(abi_input_error(format!(
+                "{description} contains an empty namespace segment"
+            )));
         }
 
         if !segment.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'-'
-                || byte == b'_'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         }) {
-            return Err(abi_input_error(
-                format!(
-                    "{description} contains an invalid character"
-                ),
-            ));
+            return Err(abi_input_error(format!(
+                "{description} contains an invalid character"
+            )));
         }
 
         if segment.starts_with('-')
@@ -202,22 +184,18 @@ fn validate_namespaced_identifier(
             || segment.ends_with('-')
             || segment.ends_with('_')
         {
-            return Err(abi_input_error(
-                format!(
-                    "{description} has an invalid segment boundary"
-                ),
-            ));
+            return Err(abi_input_error(format!(
+                "{description} has an invalid segment boundary"
+            )));
         }
 
         segment_count += 1;
     }
 
     if segment_count < 2 {
-        return Err(abi_input_error(
-            format!(
-                "{description} must contain at least two namespace segments"
-            ),
-        ));
+        return Err(abi_input_error(format!(
+            "{description} must contain at least two namespace segments"
+        )));
     }
 
     Ok(())
@@ -225,8 +203,7 @@ fn validate_namespaced_identifier(
 
 /// Constructs a structured ABI input error.
 fn abi_input_error(message: impl Into<String>) -> ZurError {
-    ZurError::invalid_input(message)
-        .with_component("zur.contracts.abi")
+    ZurError::invalid_input(message).with_component("zur.contracts.abi")
 }
 
 // =============================================================================
@@ -248,10 +225,7 @@ impl AbiTypeId {
     pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_namespaced_identifier(
-            &value,
-            "ABI type identifier",
-        )?;
+        validate_namespaced_identifier(&value, "ABI type identifier")?;
 
         Ok(Self(value))
     }
@@ -270,10 +244,7 @@ impl AbiTypeId {
 }
 
 impl fmt::Display for AbiTypeId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -293,10 +264,7 @@ impl CallingConvention {
     pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_namespaced_identifier(
-            &value,
-            "calling convention",
-        )?;
+        validate_namespaced_identifier(&value, "calling convention")?;
 
         Ok(Self(value))
     }
@@ -309,10 +277,7 @@ impl CallingConvention {
 }
 
 impl fmt::Display for CallingConvention {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -334,9 +299,7 @@ impl AbiSymbol {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(abi_input_error(
-                "ABI symbol must not be empty",
-            ));
+            return Err(abi_input_error("ABI symbol must not be empty"));
         }
 
         if value.trim() != value {
@@ -368,10 +331,7 @@ impl AbiSymbol {
 }
 
 impl fmt::Display for AbiSymbol {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -492,26 +452,19 @@ impl ValueContract {
         lifetime: LifetimeScope,
     ) -> ZurResult<Self> {
         let valid = match passing {
-            PassingMode::ByValue => {
-                !matches!(
-                    ownership,
-                    OwnershipMode::Borrowed
-                )
-            }
+            PassingMode::ByValue => !matches!(ownership, OwnershipMode::Borrowed),
 
             PassingMode::Borrowed => {
                 matches!(
                     ownership,
-                    OwnershipMode::Borrowed
-                        | OwnershipMode::CallerRetains
+                    OwnershipMode::Borrowed | OwnershipMode::CallerRetains
                 )
             }
 
             PassingMode::BorrowedMutable => {
                 matches!(
                     ownership,
-                    OwnershipMode::Borrowed
-                        | OwnershipMode::CallerRetains
+                    OwnershipMode::Borrowed | OwnershipMode::CallerRetains
                 )
             }
 
@@ -520,9 +473,7 @@ impl ValueContract {
             PassingMode::Stream => {
                 matches!(
                     lifetime,
-                    LifetimeScope::Session
-                        | LifetimeScope::Runtime
-                        | LifetimeScope::External
+                    LifetimeScope::Session | LifetimeScope::Runtime | LifetimeScope::External
                 )
             }
         };
@@ -580,14 +531,8 @@ pub struct AbiParameter {
 impl AbiParameter {
     /// Constructs an entry-point parameter.
     #[must_use]
-    pub fn new(
-        name: AbiSymbol,
-        contract: ValueContract,
-    ) -> Self {
-        Self {
-            name,
-            contract,
-        }
+    pub fn new(name: AbiSymbol, contract: ValueContract) -> Self {
+        Self { name, contract }
     }
 
     /// Returns the parameter name.
@@ -627,8 +572,7 @@ impl ErrorTransferContract {
     ) -> ZurResult<Self> {
         if matches!(
             ownership,
-            OwnershipMode::Borrowed
-                | OwnershipMode::SharedMutable
+            OwnershipMode::Borrowed | OwnershipMode::SharedMutable
         ) && lifetime == LifetimeScope::Invocation
         {
             return Err(abi_input_error(
@@ -697,19 +641,17 @@ impl EntryPointDescriptor {
 
         for parameter in &parameters {
             if !names.insert(parameter.name().as_str()) {
-                return Err(abi_input_error(
-                    format!(
-                        "duplicate ABI parameter name `{}`",
-                        parameter.name()
-                    ),
-                ));
+                return Err(abi_input_error(format!(
+                    "duplicate ABI parameter name `{}`",
+                    parameter.name()
+                )));
             }
         }
 
         if invocation_mode == InvocationMode::Streaming {
-            let has_stream_result = result.as_ref().is_some_and(
-                |value| value.passing() == PassingMode::Stream,
-            );
+            let has_stream_result = result
+                .as_ref()
+                .is_some_and(|value| value.passing() == PassingMode::Stream);
 
             if !has_stream_result {
                 return Err(abi_input_error(
@@ -801,19 +743,17 @@ impl ServiceInvocationDescriptor {
 
         for parameter in &parameters {
             if !names.insert(parameter.name().as_str()) {
-                return Err(abi_input_error(
-                    format!(
-                        "duplicate service parameter name `{}`",
-                        parameter.name()
-                    ),
-                ));
+                return Err(abi_input_error(format!(
+                    "duplicate service parameter name `{}`",
+                    parameter.name()
+                )));
             }
         }
 
         if invocation_mode == InvocationMode::Streaming {
-            let has_stream_result = result.as_ref().is_some_and(
-                |value| value.passing() == PassingMode::Stream,
-            );
+            let has_stream_result = result
+                .as_ref()
+                .is_some_and(|value| value.passing() == PassingMode::Stream);
 
             if !has_stream_result {
                 return Err(abi_input_error(
@@ -841,9 +781,7 @@ impl ServiceInvocationDescriptor {
 
     /// Returns the service contract version.
     #[must_use]
-    pub fn contract_version(
-        &self,
-    ) -> &crate::zur::version::ServiceContractVersion {
+    pub fn contract_version(&self) -> &crate::zur::version::ServiceContractVersion {
         &self.contract_version
     }
 
@@ -915,12 +853,10 @@ impl RuntimeAbi {
 
         for entry_point in &entry_points {
             if !symbols.insert(entry_point.symbol().as_str()) {
-                return Err(abi_input_error(
-                    format!(
-                        "duplicate runtime ABI entry-point symbol `{}`",
-                        entry_point.symbol()
-                    ),
-                ));
+                return Err(abi_input_error(format!(
+                    "duplicate runtime ABI entry-point symbol `{}`",
+                    entry_point.symbol()
+                )));
             }
         }
 
@@ -945,18 +881,13 @@ impl RuntimeAbi {
 
     /// Returns all declared runtime service invocations.
     #[must_use]
-    pub fn service_invocations(
-        &self,
-    ) -> &[ServiceInvocationDescriptor] {
+    pub fn service_invocations(&self) -> &[ServiceInvocationDescriptor] {
         &self.service_invocations
     }
 
     /// Finds an entry point by its exact symbol.
     #[must_use]
-    pub fn entry_point(
-        &self,
-        symbol: &AbiSymbol,
-    ) -> Option<&EntryPointDescriptor> {
+    pub fn entry_point(&self, symbol: &AbiSymbol) -> Option<&EntryPointDescriptor> {
         self.entry_points
             .iter()
             .find(|entry| entry.symbol() == symbol)
@@ -990,18 +921,14 @@ impl RuntimeAbi {
             return Ok(());
         }
 
-        Err(
-            ZurError::compatibility(
-                format!(
-                    "runtime ABI version `{}` is not directly compatible with `{}`: {:?}",
-                    decision.supplied(),
-                    decision.current(),
-                    decision.reason(),
-                ),
-            )
-            .with_component("zur.contracts.abi")
-            .with_operation("require_direct_compatibility"),
-        )
+        Err(ZurError::compatibility(format!(
+            "runtime ABI version `{}` is not directly compatible with `{}`: {:?}",
+            decision.supplied(),
+            decision.current(),
+            decision.reason(),
+        ))
+        .with_component("zur.contracts.abi")
+        .with_operation("require_direct_compatibility"))
     }
 }
 
@@ -1014,18 +941,15 @@ mod tests {
     use super::*;
 
     fn abi_version() -> RuntimeAbiVersion {
-        RuntimeAbiVersion::new("1", "0", "0")
-            .expect("test ABI version must be valid")
+        RuntimeAbiVersion::new("1", "0", "0").expect("test ABI version must be valid")
     }
 
     fn type_id(name: &str) -> AbiTypeId {
-        AbiTypeId::new(name)
-            .expect("test ABI type identity must be valid")
+        AbiTypeId::new(name).expect("test ABI type identity must be valid")
     }
 
     fn symbol(name: &str) -> AbiSymbol {
-        AbiSymbol::new(name)
-            .expect("test ABI symbol must be valid")
+        AbiSymbol::new(name).expect("test ABI symbol must be valid")
     }
 
     fn convention() -> CallingConvention {
@@ -1085,8 +1009,7 @@ mod tests {
 
     #[test]
     fn preserves_native_symbol_spelling() {
-        let value = AbiSymbol::new("_zamani_entry.v1")
-            .expect("valid native symbol");
+        let value = AbiSymbol::new("_zamani_entry.v1").expect("valid native symbol");
 
         assert_eq!(value.as_str(), "_zamani_entry.v1");
     }
@@ -1124,12 +1047,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_parameter_names() {
-        let parameter = || {
-            AbiParameter::new(
-                symbol("value"),
-                value_contract(),
-            )
-        };
+        let parameter = || AbiParameter::new(symbol("value"), value_contract());
 
         let result = EntryPointDescriptor::new(
             symbol("run"),
@@ -1147,10 +1065,7 @@ mod tests {
     fn rejects_duplicate_entry_point_symbols() {
         let result = RuntimeAbi::new(
             abi_version(),
-            vec![
-                entry_point("run"),
-                entry_point("run"),
-            ],
+            vec![entry_point("run"), entry_point("run")],
             Vec::new(),
         );
 
@@ -1161,10 +1076,7 @@ mod tests {
     fn accepts_distinct_entry_points() {
         let result = RuntimeAbi::new(
             abi_version(),
-            vec![
-                entry_point("run"),
-                entry_point("initialize"),
-            ],
+            vec![entry_point("run"), entry_point("initialize")],
             Vec::new(),
         );
 
@@ -1175,41 +1087,24 @@ mod tests {
     fn preserves_entry_point_declaration_order() {
         let abi = RuntimeAbi::new(
             abi_version(),
-            vec![
-                entry_point("initialize"),
-                entry_point("run"),
-            ],
+            vec![entry_point("initialize"), entry_point("run")],
             Vec::new(),
         )
         .expect("test ABI must be valid");
 
-        assert_eq!(
-            abi.entry_points()[0].symbol().as_str(),
-            "initialize"
-        );
+        assert_eq!(abi.entry_points()[0].symbol().as_str(), "initialize");
 
-        assert_eq!(
-            abi.entry_points()[1].symbol().as_str(),
-            "run"
-        );
+        assert_eq!(abi.entry_points()[1].symbol().as_str(), "run");
     }
 
     #[test]
     fn resolves_entry_point_by_exact_symbol() {
-        let abi = RuntimeAbi::new(
-            abi_version(),
-            vec![entry_point("run")],
-            Vec::new(),
-        )
-        .expect("test ABI must be valid");
+        let abi = RuntimeAbi::new(abi_version(), vec![entry_point("run")], Vec::new())
+            .expect("test ABI must be valid");
 
-        assert!(
-            abi.entry_point(&symbol("run")).is_some()
-        );
+        assert!(abi.entry_point(&symbol("run")).is_some());
 
-        assert!(
-            abi.entry_point(&symbol("other")).is_none()
-        );
+        assert!(abi.entry_point(&symbol("other")).is_none());
     }
 
     #[test]
@@ -1251,12 +1146,7 @@ mod tests {
     #[test]
     fn accepts_large_parameter_collections_without_fixed_ceiling() {
         let parameters = (0..1024)
-            .map(|index| {
-                AbiParameter::new(
-                    symbol(format!("parameter_{index}")),
-                    value_contract(),
-                )
-            })
+            .map(|index| AbiParameter::new(symbol(format!("parameter_{index}")), value_contract()))
             .collect();
 
         let result = EntryPointDescriptor::new(
@@ -1273,25 +1163,13 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_parameter_names_in_service_calls() {
-        let service = crate::zur::config::ServiceKey::new(
-            "zamani.runtime.memory",
-        )
-        .expect("service key must be valid");
+        let service = crate::zur::config::ServiceKey::new("zamani.runtime.memory")
+            .expect("service key must be valid");
 
-        let version =
-            crate::zur::version::ServiceContractVersion::new(
-                "1",
-                "0",
-                "0",
-            )
+        let version = crate::zur::version::ServiceContractVersion::new("1", "0", "0")
             .expect("service contract version must be valid");
 
-        let parameter = || {
-            AbiParameter::new(
-                symbol("input"),
-                value_contract(),
-            )
-        };
+        let parameter = || AbiParameter::new(symbol("input"), value_contract());
 
         let result = ServiceInvocationDescriptor::new(
             service,
@@ -1308,25 +1186,16 @@ mod tests {
 
     #[test]
     fn abi_version_is_checked_through_explicit_policy() {
-        use crate::zur::version::{
-            RuntimeAbiCompatibilityPolicy,
-        };
+        use crate::zur::version::RuntimeAbiCompatibilityPolicy;
 
         let version = abi_version();
 
-        let policy =
-            RuntimeAbiCompatibilityPolicy::exact(version.clone())
-                .expect("exact compatibility policy must be valid");
+        let policy = RuntimeAbiCompatibilityPolicy::exact(version.clone())
+            .expect("exact compatibility policy must be valid");
 
-        let abi = RuntimeAbi::new(
-            version,
-            vec![entry_point("run")],
-            Vec::new(),
-        )
-        .expect("test ABI must be valid");
+        let abi = RuntimeAbi::new(version, vec![entry_point("run")], Vec::new())
+            .expect("test ABI must be valid");
 
-        assert!(
-            abi.require_direct_compatibility(&policy).is_ok()
-        );
+        assert!(abi.require_direct_compatibility(&policy).is_ok());
     }
 }

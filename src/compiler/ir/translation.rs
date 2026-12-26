@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -160,17 +159,9 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::compiler::ir::adapters::{
-    AdapterDescriptor,
-    ConversionGuarantee,
-};
+use crate::compiler::ir::adapters::{AdapterDescriptor, ConversionGuarantee};
 
-use crate::zuir::lowering::api::{
-    lower_with,
-    LoweringApiError,
-    LoweringBackend,
-    LoweringOutcome,
-};
+use crate::zuir::lowering::api::{lower_with, LoweringApiError, LoweringBackend, LoweringOutcome};
 
 use crate::zuir::lowering::context::LoweringContext;
 
@@ -312,10 +303,7 @@ impl<T> TranslationOutcome<T> {
     ///
     /// This constructor is private because translation outcomes must
     /// originate from the translation orchestration boundary.
-    fn new(
-        descriptor: AdapterDescriptor,
-        lowering: LoweringOutcome<T>,
-    ) -> Self {
+    fn new(descriptor: AdapterDescriptor, lowering: LoweringOutcome<T>) -> Self {
         Self {
             descriptor,
             lowering,
@@ -342,9 +330,7 @@ impl<T> TranslationOutcome<T> {
     /// This report describes the supplied conversion evidence.
     /// It is not a target-feasibility or execution report.
     #[must_use]
-    pub const fn legality(
-        &self,
-    ) -> &crate::zuir::lowering::legality::LegalityReport {
+    pub const fn legality(&self) -> &crate::zuir::lowering::legality::LegalityReport {
         &self.lowering.legality
     }
 
@@ -379,9 +365,7 @@ impl<T> TranslationOutcome<T> {
     /// Return the destination entity mappings registered by the
     /// canonical lowering API.
     #[must_use]
-    pub fn destinations(
-        &self,
-    ) -> &[crate::zuir::lowering::context::EntityKey] {
+    pub fn destinations(&self) -> &[crate::zuir::lowering::context::EntityKey] {
         &self.lowering.destinations
     }
 
@@ -390,12 +374,7 @@ impl<T> TranslationOutcome<T> {
     /// Returns the original descriptor and canonical lowering outcome.
     /// No report, artifact, or destination mapping is reconstructed.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (
-        AdapterDescriptor,
-        LoweringOutcome<T>,
-    ) {
+    pub fn into_parts(self) -> (AdapterDescriptor, LoweringOutcome<T>) {
         (self.descriptor, self.lowering)
     }
 }
@@ -415,13 +394,10 @@ impl<T> TranslationOutcome<T> {
 /// This function evaluates the declared guarantee. It does not
 /// independently prove the adapter's semantic-preservation claim.
 #[must_use]
-pub const fn permits_translation(
-    guarantee: ConversionGuarantee,
-) -> bool {
+pub const fn permits_translation(guarantee: ConversionGuarantee) -> bool {
     matches!(
         guarantee,
-        ConversionGuarantee::Identity
-            | ConversionGuarantee::VerifiedSemanticPreservation
+        ConversionGuarantee::Identity | ConversionGuarantee::VerifiedSemanticPreservation
     )
 }
 
@@ -437,9 +413,7 @@ pub const fn permits_translation(
 /// Adapter existence and implementation correctness remain the
 /// responsibility of the authoritative adapter and domain owners.
 #[must_use]
-pub const fn is_valid_descriptor(
-    descriptor: AdapterDescriptor,
-) -> bool {
+pub const fn is_valid_descriptor(descriptor: AdapterDescriptor) -> bool {
     descriptor.is_well_formed()
 }
 
@@ -501,42 +475,25 @@ pub fn translate_with<B>(
     context: &mut LoweringContext,
     candidate: LegalityCandidate,
     backend: &mut B,
-) -> Result<
-    TranslationOutcome<B::Artifact>,
-    TranslationError<B::Error>,
->
+) -> Result<TranslationOutcome<B::Artifact>, TranslationError<B::Error>>
 where
     B: LoweringBackend,
 {
     if !is_valid_descriptor(descriptor) {
-        return Err(
-            TranslationError::InvalidDescriptor {
-                descriptor,
-            },
-        );
+        return Err(TranslationError::InvalidDescriptor { descriptor });
     }
 
     if !permits_translation(descriptor.guarantee()) {
-        return Err(
-            TranslationError::LossyConversionNotPermitted {
-                descriptor,
-            },
-        );
+        return Err(TranslationError::LossyConversionNotPermitted { descriptor });
     }
 
     if !candidate.source_verified {
-        return Err(
-            TranslationError::SourceVerificationNotEstablished,
-        );
+        return Err(TranslationError::SourceVerificationNotEstablished);
     }
 
-    let lowering = lower_with(context, candidate, backend)
-        .map_err(TranslationError::Lowering)?;
+    let lowering = lower_with(context, candidate, backend).map_err(TranslationError::Lowering)?;
 
-    Ok(TranslationOutcome::new(
-        descriptor,
-        lowering,
-    ))
+    Ok(TranslationOutcome::new(descriptor, lowering))
 }
 
 // =============================================================================
@@ -549,21 +506,12 @@ mod tests {
 
     use crate::compiler::ir::adapters::Representation;
 
-    use crate::zuir::lowering::context::{
-        EntityKey,
-        EntityKind,
-        LoweringPolicy,
-    };
+    use crate::zuir::lowering::context::{EntityKey, EntityKind, LoweringPolicy};
 
-    use crate::zuir::lowering::api::{
-        BackendOutput,
-        LoweringBackend,
-    };
+    use crate::zuir::lowering::api::{BackendOutput, LoweringBackend};
 
     use crate::zuir::lowering::legality::{
-        DestinationSemantics,
-        LegalityCandidate,
-        OperationSemantics,
+        DestinationSemantics, LegalityCandidate, OperationSemantics,
     };
 
     use std::collections::BTreeSet;
@@ -584,35 +532,20 @@ mod tests {
         ) -> Result<BackendOutput<Self::Artifact>, Self::Error> {
             self.called = true;
 
-            Ok(BackendOutput::new(
-                "translated".to_owned(),
-                Vec::new(),
-            ))
+            Ok(BackendOutput::new("translated".to_owned(), Vec::new()))
         }
     }
 
-    fn descriptor(
-        guarantee: ConversionGuarantee,
-    ) -> AdapterDescriptor {
-        AdapterDescriptor::new(
-            Representation::Zcir,
-            Representation::Zuir,
-            guarantee,
-        )
+    fn descriptor(guarantee: ConversionGuarantee) -> AdapterDescriptor {
+        AdapterDescriptor::new(Representation::Zcir, Representation::Zuir, guarantee)
     }
 
     fn source() -> EntityKey {
-        EntityKey::new(
-            EntityKind::Operation,
-            "test",
-            "source-operation",
-        )
-        .expect("valid source identity")
+        EntityKey::new(EntityKind::Operation, "test", "source-operation")
+            .expect("valid source identity")
     }
 
-    fn candidate(
-        source_verified: bool,
-    ) -> LegalityCandidate {
+    fn candidate(source_verified: bool) -> LegalityCandidate {
         let source_semantics = OperationSemantics::new(
             "test.source",
             BTreeSet::new(),
@@ -652,9 +585,7 @@ mod tests {
 
     #[test]
     fn identity_conversion_is_permitted() {
-        assert!(permits_translation(
-            ConversionGuarantee::Identity
-        ));
+        assert!(permits_translation(ConversionGuarantee::Identity));
     }
 
     #[test]
@@ -666,28 +597,18 @@ mod tests {
 
     #[test]
     fn potentially_lossy_conversion_is_rejected() {
-        assert!(!permits_translation(
-            ConversionGuarantee::PotentiallyLossy
-        ));
+        assert!(!permits_translation(ConversionGuarantee::PotentiallyLossy));
     }
 
     #[test]
     fn valid_descriptor_preserves_representation_direction() {
-        let descriptor = descriptor(
-            ConversionGuarantee::Identity
-        );
+        let descriptor = descriptor(ConversionGuarantee::Identity);
 
         assert!(is_valid_descriptor(descriptor));
 
-        assert_eq!(
-            descriptor.source(),
-            Representation::Zcir
-        );
+        assert_eq!(descriptor.source(), Representation::Zcir);
 
-        assert_eq!(
-            descriptor.destination(),
-            Representation::Zuir
-        );
+        assert_eq!(descriptor.destination(), Representation::Zuir);
     }
 
     #[test]
@@ -703,27 +624,19 @@ mod tests {
 
     #[test]
     fn lossy_translation_error_is_structured() {
-        let descriptor = descriptor(
-            ConversionGuarantee::PotentiallyLossy
-        );
+        let descriptor = descriptor(ConversionGuarantee::PotentiallyLossy);
 
         let error: TranslationError<io::Error> =
-            TranslationError::LossyConversionNotPermitted {
-                descriptor,
-            };
+            TranslationError::LossyConversionNotPermitted { descriptor };
 
         assert!(error.to_string().contains("potentially lossy"));
     }
 
     #[test]
     fn unverified_source_is_rejected_before_backend_invocation() {
-        let mut context = LoweringContext::new(
-            LoweringPolicy::default(),
-        );
+        let mut context = LoweringContext::new(LoweringPolicy::default());
 
-        let mut backend = TestBackend {
-            called: false,
-        };
+        let mut backend = TestBackend { called: false };
 
         let result = translate_with(
             descriptor(ConversionGuarantee::Identity),
@@ -734,9 +647,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                TranslationError::SourceVerificationNotEstablished
-            )
+            Err(TranslationError::SourceVerificationNotEstablished)
         ));
 
         assert!(!backend.called);
@@ -744,13 +655,9 @@ mod tests {
 
     #[test]
     fn malformed_descriptor_is_rejected_before_backend_invocation() {
-        let mut context = LoweringContext::new(
-            LoweringPolicy::default(),
-        );
+        let mut context = LoweringContext::new(LoweringPolicy::default());
 
-        let mut backend = TestBackend {
-            called: false,
-        };
+        let mut backend = TestBackend { called: false };
 
         let malformed = AdapterDescriptor::new(
             Representation::Extension(""),
@@ -758,12 +665,7 @@ mod tests {
             ConversionGuarantee::Identity,
         );
 
-        let result = translate_with(
-            malformed,
-            &mut context,
-            candidate(true),
-            &mut backend,
-        );
+        let result = translate_with(malformed, &mut context, candidate(true), &mut backend);
 
         assert!(matches!(
             result,
@@ -775,13 +677,9 @@ mod tests {
 
     #[test]
     fn lossy_conversion_is_rejected_before_backend_invocation() {
-        let mut context = LoweringContext::new(
-            LoweringPolicy::default(),
-        );
+        let mut context = LoweringContext::new(LoweringPolicy::default());
 
-        let mut backend = TestBackend {
-            called: false,
-        };
+        let mut backend = TestBackend { called: false };
 
         let result = translate_with(
             descriptor(ConversionGuarantee::PotentiallyLossy),
@@ -792,9 +690,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                TranslationError::LossyConversionNotPermitted { .. }
-            )
+            Err(TranslationError::LossyConversionNotPermitted { .. })
         ));
 
         assert!(!backend.called);
@@ -802,13 +698,9 @@ mod tests {
 
     #[test]
     fn translation_outcome_preserves_descriptor_and_lowering_report() {
-        let mut context = LoweringContext::new(
-            LoweringPolicy::default(),
-        );
+        let mut context = LoweringContext::new(LoweringPolicy::default());
 
-        let mut backend = TestBackend {
-            called: false,
-        };
+        let mut backend = TestBackend { called: false };
 
         let result = translate_with(
             descriptor(ConversionGuarantee::Identity),
@@ -824,22 +716,13 @@ mod tests {
         // legality subsystem authorizes direct lowering.
         assert!(result.is_translated());
 
-        assert_eq!(
-            result.artifact().map(String::as_str),
-            Some("translated")
-        );
+        assert_eq!(result.artifact().map(String::as_str), Some("translated"));
 
-        assert_eq!(
-            result.descriptor().source(),
-            Representation::Zcir
-        );
+        assert_eq!(result.descriptor().source(), Representation::Zcir);
 
         let (descriptor, lowering) = result.into_parts();
 
-        assert_eq!(
-            descriptor.destination(),
-            Representation::Zuir
-        );
+        assert_eq!(descriptor.destination(), Representation::Zuir);
 
         assert!(lowering.is_lowered());
         assert!(lowering.artifact.is_some());
@@ -847,13 +730,9 @@ mod tests {
 
     #[test]
     fn deferred_legality_does_not_produce_an_artifact() {
-        let mut context = LoweringContext::new(
-            LoweringPolicy::default(),
-        );
+        let mut context = LoweringContext::new(LoweringPolicy::default());
 
-        let mut backend = TestBackend {
-            called: false,
-        };
+        let mut backend = TestBackend { called: false };
 
         let deferred = LegalityCandidate::new(
             source(),

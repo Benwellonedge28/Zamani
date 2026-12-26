@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -200,17 +199,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::stdlib::context::OperationContext;
 
-use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+use crate::stdlib::error::{Error, ErrorKind, Result};
 
-use crate::stdlib::provider::{
-    Provider,
-    ProviderFuture,
-    ProviderId,
-};
+use crate::stdlib::provider::{Provider, ProviderFuture, ProviderId};
 
 // ============================================================================
 // COMPONENT IDENTIFIERS
@@ -241,20 +232,13 @@ pub const CLOSE_OPERATION: &str = "io.devices.close";
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn device_error(
-    kind: ErrorKind,
-    message: impl Into<String>,
-    operation: &'static str,
-) -> Error {
+fn device_error(kind: ErrorKind, message: impl Into<String>, operation: &'static str) -> Error {
     Error::new(kind, message)
         .in_component(COMPONENT)
         .during_operation(operation)
 }
 
-fn invalid_identifier(
-    kind: &'static str,
-    value: &str,
-) -> Error {
+fn invalid_identifier(kind: &'static str, value: &str) -> Error {
     device_error(
         ErrorKind::InvalidInput,
         format!("{kind} must be non-empty and contain no whitespace or control characters"),
@@ -270,15 +254,12 @@ fn invalid_identifier(
     })
 }
 
-fn validate_identifier(
-    kind: &'static str,
-    value: &str,
-) -> Result<()> {
+fn validate_identifier(kind: &'static str, value: &str) -> Result<()> {
     if value.is_empty()
         || value.trim() != value
-        || value.chars().any(|character| {
-            character.is_control() || character.is_whitespace()
-        })
+        || value
+            .chars()
+            .any(|character| character.is_control() || character.is_whitespace())
     {
         return Err(invalid_identifier(kind, value));
     }
@@ -286,12 +267,8 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_display_name(
-    value: &str,
-) -> Result<()> {
-    if value.trim().is_empty()
-        || value.chars().any(char::is_control)
-    {
+fn validate_display_name(value: &str) -> Result<()> {
+    if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(device_error(
             ErrorKind::InvalidInput,
             "device display name must be non-empty and contain no control characters",
@@ -325,9 +302,7 @@ impl DeviceId {
     ///
     /// Returns an error when the identifier is empty, contains
     /// whitespace, or contains control characters.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn new(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
 
         validate_identifier("device identifier", &value)?;
@@ -343,10 +318,7 @@ impl DeviceId {
 }
 
 impl fmt::Display for DeviceId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -367,9 +339,7 @@ impl DeviceKindId {
     ///
     /// Returns an error for an empty identifier, whitespace,
     /// or control characters.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn new(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
 
         validate_identifier("device-kind identifier", &value)?;
@@ -385,10 +355,7 @@ impl DeviceKindId {
 }
 
 impl fmt::Display for DeviceKindId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -410,9 +377,7 @@ impl DeviceCapabilityId {
     ///
     /// Returns an error for an empty identifier, whitespace,
     /// or control characters.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn new(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
 
         validate_identifier("device capability identifier", &value)?;
@@ -428,10 +393,7 @@ impl DeviceCapabilityId {
 }
 
 impl fmt::Display for DeviceCapabilityId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -457,19 +419,13 @@ impl DeviceAccess {
     /// Returns whether this access mode permits reading.
     #[must_use]
     pub const fn permits_read(self) -> bool {
-        matches!(
-            self,
-            Self::Read | Self::ReadWrite
-        )
+        matches!(self, Self::Read | Self::ReadWrite)
     }
 
     /// Returns whether this access mode permits writing.
     #[must_use]
     pub const fn permits_write(self) -> bool {
-        matches!(
-            self,
-            Self::Write | Self::ReadWrite
-        )
+        matches!(self, Self::Write | Self::ReadWrite)
     }
 }
 
@@ -520,9 +476,7 @@ impl DeviceDescriptor {
         validate_display_name(&display_name)?;
 
         for key in properties.keys() {
-            if key.trim().is_empty()
-                || key.chars().any(char::is_control)
-            {
+            if key.trim().is_empty() || key.chars().any(char::is_control) {
                 return Err(device_error(
                     ErrorKind::InvalidInput,
                     "device property keys must be non-empty and contain no control characters",
@@ -611,10 +565,7 @@ pub trait DeviceTransport: Send {
     ///
     /// Returns the provider's structured error when the device read
     /// fails.
-    fn read(
-        &mut self,
-        buffer: &mut [u8],
-    ) -> Result<usize>;
+    fn read(&mut self, buffer: &mut [u8]) -> Result<usize>;
 
     /// Writes bytes to the underlying device.
     ///
@@ -627,10 +578,7 @@ pub trait DeviceTransport: Send {
     ///
     /// Returns the provider's structured error when the device write
     /// fails.
-    fn write(
-        &mut self,
-        buffer: &[u8],
-    ) -> Result<usize>;
+    fn write(&mut self, buffer: &[u8]) -> Result<usize>;
 
     /// Flushes pending output according to the provider's contract.
     ///
@@ -748,9 +696,7 @@ pub trait DeviceProvider: Provider {
                 }
             }
 
-            devices.sort_by(|left, right| {
-                left.id().cmp(right.id())
-            });
+            devices.sort_by(|left, right| left.id().cmp(right.id()));
 
             Ok(devices)
         })
@@ -783,13 +729,7 @@ pub trait DeviceProvider: Provider {
                 ));
             }
 
-            let transport = self
-                .open_transport(
-                    descriptor,
-                    access,
-                    context,
-                )
-                .await?;
+            let transport = self.open_transport(descriptor, access, context).await?;
 
             Ok(DeviceConnection {
                 descriptor: descriptor.clone(),
@@ -858,10 +798,7 @@ impl DeviceConnection {
     /// - cancellation has been requested;
     /// - the provider fails;
     /// - the provider violates the transfer contract.
-    pub fn read(
-        &mut self,
-        buffer: &mut [u8],
-    ) -> Result<usize> {
+    pub fn read(&mut self, buffer: &mut [u8]) -> Result<usize> {
         if buffer.is_empty() {
             return Ok(0);
         }
@@ -907,10 +844,7 @@ impl DeviceConnection {
     /// - cancellation has been requested;
     /// - the provider fails;
     /// - the provider violates the transfer contract.
-    pub fn write(
-        &mut self,
-        buffer: &[u8],
-    ) -> Result<usize> {
+    pub fn write(&mut self, buffer: &[u8]) -> Result<usize> {
         if buffer.is_empty() {
             return Ok(0);
         }
@@ -950,10 +884,7 @@ impl DeviceConnection {
     /// Returns an error if the connection is closed, writing is not
     /// permitted, cancellation occurs, the provider fails, or the
     /// provider makes no progress while bytes remain.
-    pub fn write_all(
-        &mut self,
-        buffer: &[u8],
-    ) -> Result<()> {
+    pub fn write_all(&mut self, buffer: &[u8]) -> Result<()> {
         let mut remaining = buffer;
 
         while !remaining.is_empty() {
@@ -1033,9 +964,7 @@ impl DeviceConnection {
     /// # Errors
     ///
     /// Returns an error if flushing or closing fails.
-    pub fn finish(
-        mut self,
-    ) -> Result<()> {
+    pub fn finish(mut self) -> Result<()> {
         if self.access.permits_write() {
             self.flush()?;
         }
@@ -1043,10 +972,7 @@ impl DeviceConnection {
         self.close()
     }
 
-    fn ensure_open(
-        &self,
-        operation: &'static str,
-    ) -> Result<()> {
+    fn ensure_open(&self, operation: &'static str) -> Result<()> {
         if self.closed {
             return Err(device_error(
                 ErrorKind::InvalidInput,
@@ -1072,23 +998,18 @@ mod tests {
     use std::collections::BTreeMap;
 
     fn provider_id() -> ProviderId {
-        ProviderId::new("test.device.provider")
-            .expect("valid provider identity")
+        ProviderId::new("test.device.provider").expect("valid provider identity")
     }
 
     fn descriptor() -> DeviceDescriptor {
         DeviceDescriptor::new(
             provider_id(),
-            DeviceId::new("device/test-1")
-                .expect("valid device identity"),
-            DeviceKindId::new("test.byte-device")
-                .expect("valid device kind"),
+            DeviceId::new("device/test-1").expect("valid device identity"),
+            DeviceKindId::new("test.byte-device").expect("valid device kind"),
             "Test device",
             [
-                DeviceCapabilityId::new("io.read")
-                    .expect("valid capability"),
-                DeviceCapabilityId::new("io.write")
-                    .expect("valid capability"),
+                DeviceCapabilityId::new("io.read").expect("valid capability"),
+                DeviceCapabilityId::new("io.write").expect("valid capability"),
             ],
             BTreeMap::new(),
         )
@@ -1102,25 +1023,17 @@ mod tests {
     }
 
     impl DeviceTransport for MemoryTransport {
-        fn read(
-            &mut self,
-            buffer: &mut [u8],
-        ) -> Result<usize> {
+        fn read(&mut self, buffer: &mut [u8]) -> Result<usize> {
             let amount = buffer.len().min(self.input.len());
 
-            buffer[..amount].copy_from_slice(
-                &self.input[..amount],
-            );
+            buffer[..amount].copy_from_slice(&self.input[..amount]);
 
             self.input.drain(..amount);
 
             Ok(amount)
         }
 
-        fn write(
-            &mut self,
-            buffer: &[u8],
-        ) -> Result<usize> {
+        fn write(&mut self, buffer: &[u8]) -> Result<usize> {
             self.output.extend_from_slice(buffer);
 
             Ok(buffer.len())
@@ -1137,9 +1050,7 @@ mod tests {
         }
     }
 
-    fn connection(
-        access: DeviceAccess,
-    ) -> DeviceConnection {
+    fn connection(access: DeviceAccess) -> DeviceConnection {
         DeviceConnection {
             descriptor: descriptor(),
             access,
@@ -1155,42 +1066,28 @@ mod tests {
 
     #[test]
     fn identifiers_preserve_provider_defined_values() {
-        let id = DeviceId::new("provider/namespace/device-1")
-            .expect("valid identifier");
+        let id = DeviceId::new("provider/namespace/device-1").expect("valid identifier");
 
-        assert_eq!(
-            id.as_str(),
-            "provider/namespace/device-1"
-        );
+        assert_eq!(id.as_str(), "provider/namespace/device-1");
     }
 
     #[test]
     fn identifiers_reject_empty_values() {
-        assert!(
-            DeviceId::new("").is_err()
-        );
+        assert!(DeviceId::new("").is_err());
     }
 
     #[test]
     fn identifiers_reject_whitespace() {
-        assert!(
-            DeviceId::new("device one").is_err()
-        );
+        assert!(DeviceId::new("device one").is_err());
     }
 
     #[test]
     fn descriptors_preserve_capabilities() {
         let value = descriptor();
 
-        assert_eq!(
-            value.capabilities().len(),
-            2
-        );
+        assert_eq!(value.capabilities().len(), 2);
 
-        assert_eq!(
-            value.id().as_str(),
-            "device/test-1"
-        );
+        assert_eq!(value.id().as_str(), "device/test-1");
     }
 
     #[test]
@@ -1199,8 +1096,7 @@ mod tests {
 
         let mut buffer = [0_u8; 6];
 
-        let amount = value.read(&mut buffer)
-            .expect("read succeeds");
+        let amount = value.read(&mut buffer).expect("read succeeds");
 
         assert_eq!(amount, 6);
         assert_eq!(&buffer, b"Zamani");
@@ -1210,9 +1106,7 @@ mod tests {
     fn read_access_rejects_writes() {
         let mut value = connection(DeviceAccess::Read);
 
-        assert!(
-            value.write(b"output").is_err()
-        );
+        assert!(value.write(b"output").is_err());
     }
 
     #[test]
@@ -1221,37 +1115,28 @@ mod tests {
 
         let mut buffer = [0_u8; 4];
 
-        assert!(
-            value.read(&mut buffer).is_err()
-        );
+        assert!(value.read(&mut buffer).is_err());
     }
 
     #[test]
     fn write_all_accepts_complete_output() {
         let mut value = connection(DeviceAccess::Write);
 
-        value.write_all(b"Zamani")
-            .expect("complete write succeeds");
+        value.write_all(b"Zamani").expect("complete write succeeds");
     }
 
     #[test]
     fn empty_reads_do_not_contact_transport() {
         let mut value = connection(DeviceAccess::Read);
 
-        assert_eq!(
-            value.read(&mut []).expect("empty read succeeds"),
-            0
-        );
+        assert_eq!(value.read(&mut []).expect("empty read succeeds"), 0);
     }
 
     #[test]
     fn empty_writes_do_not_contact_transport() {
         let mut value = connection(DeviceAccess::Write);
 
-        assert_eq!(
-            value.write(&[]).expect("empty write succeeds"),
-            0
-        );
+        assert_eq!(value.write(&[]).expect("empty write succeeds"), 0);
     }
 
     #[test]
@@ -1283,14 +1168,8 @@ mod tests {
 
         let mut buffer = [0_u8; 6];
 
-        assert_eq!(
-            value.read(&mut buffer).expect("read succeeds"),
-            6
-        );
+        assert_eq!(value.read(&mut buffer).expect("read succeeds"), 6);
 
-        assert_eq!(
-            value.write(b"output").expect("write succeeds"),
-            6
-        );
+        assert_eq!(value.write(b"output").expect("write succeeds"), 6);
     }
 }

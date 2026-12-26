@@ -513,17 +513,11 @@ impl fmt::Display for StatementError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidNodeKind { actual } => {
-                write!(
-                    formatter,
-                    "statement has invalid AST node kind: {actual}"
-                )
+                write!(formatter, "statement has invalid AST node kind: {actual}")
             }
 
             Self::MissingChild { field } => {
-                write!(
-                    formatter,
-                    "statement is missing required child: {field}"
-                )
+                write!(formatter, "statement is missing required child: {field}")
             }
 
             Self::EmptyChildren { field } => {
@@ -553,15 +547,11 @@ impl fmt::Display for StatementError {
             }
 
             Self::EmptyExtensionNamespace => {
-                formatter.write_str(
-                    "statement extension namespace must not be empty",
-                )
+                formatter.write_str("statement extension namespace must not be empty")
             }
 
             Self::EmptyExtensionName => {
-                formatter.write_str(
-                    "statement extension name must not be empty",
-                )
+                formatter.write_str("statement extension name must not be empty")
             }
         }
     }
@@ -617,10 +607,7 @@ impl StatementValidationPolicy {
         }
     }
 
-    fn check_children(
-        self,
-        count: usize,
-    ) -> StatementResult<()> {
+    fn check_children(self, count: usize) -> StatementResult<()> {
         if let Some(maximum) = self.max_children {
             if count > maximum {
                 return Err(StatementError::LimitExceeded {
@@ -634,10 +621,7 @@ impl StatementValidationPolicy {
         Ok(())
     }
 
-    fn check_extension_namespace(
-        self,
-        namespace: &str,
-    ) -> StatementResult<()> {
+    fn check_extension_namespace(self, namespace: &str) -> StatementResult<()> {
         if namespace.is_empty() {
             return Err(StatementError::EmptyExtensionNamespace);
         }
@@ -657,10 +641,7 @@ impl StatementValidationPolicy {
         Ok(())
     }
 
-    fn check_extension_name(
-        self,
-        name: &str,
-    ) -> StatementResult<()> {
+    fn check_extension_name(self, name: &str) -> StatementResult<()> {
         if name.is_empty() {
             return Err(StatementError::EmptyExtensionName);
         }
@@ -887,10 +868,7 @@ impl StatementKind {
                 type_annotation,
                 initializer,
                 ..
-            } => {
-                1 + usize::from(type_annotation.is_some())
-                    + usize::from(initializer.is_some())
-            }
+            } => 1 + usize::from(type_annotation.is_some()) + usize::from(initializer.is_some()),
 
             Self::Const { .. } => 3,
 
@@ -902,10 +880,7 @@ impl StatementKind {
 
             Self::Continue { label } => usize::from(label.is_some()),
 
-            Self::If {
-                else_branch,
-                ..
-            } => 2 + usize::from(else_branch.is_some()),
+            Self::If { else_branch, .. } => 2 + usize::from(else_branch.is_some()),
 
             Self::While { .. } => 2,
 
@@ -1038,7 +1013,10 @@ impl StatementKind {
                 }
             }
 
-            Self::Extension { children: extension_children, .. } => {
+            Self::Extension {
+                children: extension_children,
+                ..
+            } => {
                 children.extend(extension_children.iter().copied());
             }
         }
@@ -1051,10 +1029,7 @@ impl StatementKind {
     /// This function does not inspect the referenced AST graph. The graph
     /// validator is responsible for verifying that every referenced `NodeId`
     /// exists and has the expected kind.
-    pub fn validate_structure(
-        &self,
-        policy: StatementValidationPolicy,
-    ) -> StatementResult<()> {
+    pub fn validate_structure(&self, policy: StatementValidationPolicy) -> StatementResult<()> {
         let child_count = self.child_count();
 
         policy.check_children(child_count)?;
@@ -1166,10 +1141,7 @@ impl StatementKind {
     }
 }
 
-fn validate_required_child(
-    child: NodeId,
-    field: &'static str,
-) -> StatementResult<()> {
+fn validate_required_child(child: NodeId, field: &'static str) -> StatementResult<()> {
     if child.get() == 0 {
         return Err(StatementError::InvalidChildReference { field });
     }
@@ -1177,10 +1149,7 @@ fn validate_required_child(
     Ok(())
 }
 
-fn validate_optional_child(
-    child: Option<NodeId>,
-    field: &'static str,
-) -> StatementResult<()> {
+fn validate_optional_child(child: Option<NodeId>, field: &'static str) -> StatementResult<()> {
     if let Some(child) = child {
         validate_required_child(child, field)?;
     }
@@ -1217,15 +1186,10 @@ impl Statement {
     ///
     /// The caller is responsible for providing a `NodeKind` corresponding to
     /// the statement kind.
-    pub fn new(
-        node: Node,
-        kind: StatementKind,
-    ) -> StatementResult<Self> {
+    pub fn new(node: Node, kind: StatementKind) -> StatementResult<Self> {
         let statement = Self { node, kind };
 
-        statement.validate_structure(
-            StatementValidationPolicy::unrestricted(),
-        )?;
+        statement.validate_structure(StatementValidationPolicy::unrestricted())?;
 
         statement.validate_node_kind()?;
 
@@ -1238,10 +1202,7 @@ impl Statement {
     /// This constructor is useful to parsers/builders because it prevents the
     /// common error of constructing a statement whose `NodeKind` disagrees with
     /// its local `StatementKind`.
-    pub fn from_node(
-        node: Node,
-        kind: StatementKind,
-    ) -> StatementResult<Self> {
+    pub fn from_node(node: Node, kind: StatementKind) -> StatementResult<Self> {
         let expected = kind.core_node_kind();
 
         if node.kind().as_core() != Some(expected)
@@ -1263,10 +1224,7 @@ impl Statement {
     ///
     /// `NodeKind` remains explicit so parser/builder code cannot silently lose
     /// source-level classification.
-    pub fn with_node(
-        node: Node,
-        kind: StatementKind,
-    ) -> StatementResult<Self> {
+    pub fn with_node(node: Node, kind: StatementKind) -> StatementResult<Self> {
         Self::from_node(node, kind)
     }
 
@@ -1288,19 +1246,12 @@ impl Statement {
     /// Replaces the statement-specific representation.
     ///
     /// The new representation is structurally validated before replacement.
-    pub fn replace_kind(
-        &mut self,
-        kind: StatementKind,
-    ) -> StatementResult<StatementKind> {
-        kind.validate_structure(
-            StatementValidationPolicy::unrestricted(),
-        )?;
+    pub fn replace_kind(&mut self, kind: StatementKind) -> StatementResult<StatementKind> {
+        kind.validate_structure(StatementValidationPolicy::unrestricted())?;
 
         let expected = kind.core_node_kind();
 
-        if !kind.is_extension()
-            && self.node.kind().as_core() != Some(expected)
-        {
+        if !kind.is_extension() && self.node.kind().as_core() != Some(expected) {
             return Err(StatementError::InvalidNodeKind {
                 actual: self.node.kind_owned(),
             });
@@ -1339,9 +1290,7 @@ impl Statement {
     /// Returns source-level node metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(
-        &self,
-    ) -> &super::super::metadata::NodeMetadata {
+    pub fn metadata(&self) -> &super::super::metadata::NodeMetadata {
         self.node.metadata()
     }
 
@@ -1374,10 +1323,7 @@ impl Statement {
     /// Performs local structural validation using an explicit caller policy.
     ///
     /// This method does not resolve child IDs against the AST graph.
-    pub fn validate_structure(
-        &self,
-        policy: StatementValidationPolicy,
-    ) -> StatementResult<()> {
+    pub fn validate_structure(&self, policy: StatementValidationPolicy) -> StatementResult<()> {
         self.kind.validate_structure(policy)?;
         self.validate_node_kind()
     }
@@ -1439,14 +1385,8 @@ impl AstNode for Statement {
 
 impl Statement {
     /// Constructs an expression statement.
-    pub fn expression(
-        node: Node,
-        expression: NodeId,
-    ) -> StatementResult<Self> {
-        Self::from_node(
-            node,
-            StatementKind::Expression { expression },
-        )
+    pub fn expression(node: Node, expression: NodeId) -> StatementResult<Self> {
+        Self::from_node(node, StatementKind::Expression { expression })
     }
 
     /// Constructs a `let` statement.
@@ -1484,10 +1424,7 @@ impl Statement {
     }
 
     /// Constructs a return statement.
-    pub fn return_statement(
-        node: Node,
-        value: Option<NodeId>,
-    ) -> StatementResult<Self> {
+    pub fn return_statement(node: Node, value: Option<NodeId>) -> StatementResult<Self> {
         Self::from_node(node, StatementKind::Return { value })
     }
 
@@ -1497,21 +1434,12 @@ impl Statement {
         label: Option<NodeId>,
         value: Option<NodeId>,
     ) -> StatementResult<Self> {
-        Self::from_node(
-            node,
-            StatementKind::Break { label, value },
-        )
+        Self::from_node(node, StatementKind::Break { label, value })
     }
 
     /// Constructs a continue statement.
-    pub fn continue_statement(
-        node: Node,
-        label: Option<NodeId>,
-    ) -> StatementResult<Self> {
-        Self::from_node(
-            node,
-            StatementKind::Continue { label },
-        )
+    pub fn continue_statement(node: Node, label: Option<NodeId>) -> StatementResult<Self> {
+        Self::from_node(node, StatementKind::Continue { label })
     }
 
     /// Constructs an if statement.
@@ -1532,15 +1460,8 @@ impl Statement {
     }
 
     /// Constructs a while statement.
-    pub fn while_statement(
-        node: Node,
-        condition: NodeId,
-        body: NodeId,
-    ) -> StatementResult<Self> {
-        Self::from_node(
-            node,
-            StatementKind::While { condition, body },
-        )
+    pub fn while_statement(node: Node, condition: NodeId, body: NodeId) -> StatementResult<Self> {
+        Self::from_node(node, StatementKind::While { condition, body })
     }
 
     /// Constructs a for statement.
@@ -1561,14 +1482,8 @@ impl Statement {
     }
 
     /// Constructs a statement block.
-    pub fn block(
-        node: Node,
-        statements: Vec<NodeId>,
-    ) -> StatementResult<Self> {
-        Self::from_node(
-            node,
-            StatementKind::Block { statements },
-        )
+    pub fn block(node: Node, statements: Vec<NodeId>) -> StatementResult<Self> {
+        Self::from_node(node, StatementKind::Block { statements })
     }
 
     /// Constructs a match statement.
@@ -1577,35 +1492,17 @@ impl Statement {
         scrutinee: NodeId,
         arms: Vec<NodeId>,
     ) -> StatementResult<Self> {
-        Self::from_node(
-            node,
-            StatementKind::Match {
-                scrutinee,
-                arms,
-            },
-        )
+        Self::from_node(node, StatementKind::Match { scrutinee, arms })
     }
 
     /// Constructs a declaration statement.
-    pub fn declaration(
-        node: Node,
-        declaration: NodeId,
-    ) -> StatementResult<Self> {
-        Self::from_node(
-            node,
-            StatementKind::Declaration { declaration },
-        )
+    pub fn declaration(node: Node, declaration: NodeId) -> StatementResult<Self> {
+        Self::from_node(node, StatementKind::Declaration { declaration })
     }
 
     /// Constructs an error-recovery statement.
-    pub fn error(
-        node: Node,
-        recovered: Option<NodeId>,
-    ) -> StatementResult<Self> {
-        Self::from_node(
-            node,
-            StatementKind::Error { recovered },
-        )
+    pub fn error(node: Node, recovered: Option<NodeId>) -> StatementResult<Self> {
+        Self::from_node(node, StatementKind::Error { recovered })
     }
 
     /// Constructs an extension statement.
@@ -1636,12 +1533,7 @@ impl Statement {
 
 impl fmt::Display for Statement {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}#{}",
-            self.node.kind(),
-            self.node.id().get()
-        )
+        write!(formatter, "{}#{}", self.node.kind(), self.node.id().get())
     }
 }
 
@@ -1658,17 +1550,10 @@ mod tests {
     use crate::frontend::ast::node::node_kind::CoreNodeKind;
     use crate::frontend::ast::node::source::Span;
 
-    fn node(
-        id: u64,
-        kind: CoreNodeKind,
-    ) -> Node {
+    fn node(id: u64, kind: CoreNodeKind) -> Node {
         let id = NodeId::new(id).expect("test node IDs must be non-zero");
 
-        Node::without_metadata(
-            id,
-            NodeKind::core(kind),
-            Span::default(),
-        )
+        Node::without_metadata(id, NodeKind::core(kind), Span::default())
     }
 
     #[test]
@@ -1713,16 +1598,11 @@ mod tests {
         let second = NodeId::new(3).expect("non-zero");
         let third = NodeId::new(4).expect("non-zero");
 
-        let statement = Statement::block(
-            node(1, CoreNodeKind::Statement),
-            vec![first, second, third],
-        )
-        .expect("valid block");
+        let statement =
+            Statement::block(node(1, CoreNodeKind::Statement), vec![first, second, third])
+                .expect("valid block");
 
-        assert_eq!(
-            statement.child_node_ids(),
-            vec![first, second, third]
-        );
+        assert_eq!(statement.child_node_ids(), vec![first, second, third]);
     }
 
     #[test]
@@ -1730,26 +1610,17 @@ mod tests {
         let condition = NodeId::new(2).expect("non-zero");
         let body = NodeId::new(3).expect("non-zero");
 
-        let statement = Statement::while_statement(
-            node(1, CoreNodeKind::WhileStatement),
-            condition,
-            body,
-        )
-        .expect("valid while statement");
+        let statement =
+            Statement::while_statement(node(1, CoreNodeKind::WhileStatement), condition, body)
+                .expect("valid while statement");
 
-        assert_eq!(
-            statement.child_node_ids(),
-            vec![condition, body]
-        );
+        assert_eq!(statement.child_node_ids(), vec![condition, body]);
     }
 
     #[test]
     fn extension_statement_does_not_require_core_statement_kind() {
-        let extension_kind = NodeKind::extension(
-            "zamani.example",
-            "custom-statement",
-        )
-        .expect("valid extension kind");
+        let extension_kind = NodeKind::extension("zamani.example", "custom-statement")
+            .expect("valid extension kind");
 
         let node = Node::without_metadata(
             NodeId::new(1).expect("non-zero"),
@@ -1757,13 +1628,8 @@ mod tests {
             Span::default(),
         );
 
-        let statement = Statement::extension(
-            node,
-            "zamani.example",
-            "custom-statement",
-            vec![],
-        )
-        .expect("valid extension statement");
+        let statement = Statement::extension(node, "zamani.example", "custom-statement", vec![])
+            .expect("valid extension statement");
 
         assert!(statement.is_extension());
     }
@@ -1773,20 +1639,15 @@ mod tests {
         let mut children = Vec::new();
 
         for value in 1_u64..=1024 {
-            children.push(
-                NodeId::new(value)
-                    .expect("test IDs must be non-zero"),
-            );
+            children.push(NodeId::new(value).expect("test IDs must be non-zero"));
         }
 
         let kind = StatementKind::Block {
             statements: children,
         };
 
-        kind.validate_structure(
-            StatementValidationPolicy::unrestricted(),
-        )
-        .expect("unrestricted policy must not impose a fixed AST limit");
+        kind.validate_structure(StatementValidationPolicy::unrestricted())
+            .expect("unrestricted policy must not impose a fixed AST limit");
     }
 
     #[test]
@@ -1846,11 +1707,7 @@ mod tests {
             metadata,
         );
 
-        let statement = Statement::return_statement(
-            node,
-            None,
-        )
-        .expect("valid return statement");
+        let statement = Statement::return_statement(node, None).expect("valid return statement");
 
         assert_eq!(
             statement.node_kind().as_core(),

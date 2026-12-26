@@ -21,13 +21,19 @@ impl SelfAdaptationEngine {
     }
 
     pub fn self_adjust(&mut self, parameter: &str, target_value: f32) {
-        println!("[OSA] Self-adjusting architectural parameter '{}' to {}...", parameter, target_value);
+        println!(
+            "[OSA] Self-adjusting architectural parameter '{}' to {}...",
+            parameter, target_value
+        );
         self.adjustment_factor = target_value;
         println!("  -> System re-stabilized with new parameters.");
     }
 
     pub fn version_control_self(&mut self, new_version: &str) {
-        println!("[OSA] Committing system-wide self-version: {}...", new_version);
+        println!(
+            "[OSA] Committing system-wide self-version: {}...",
+            new_version
+        );
         self.history.push(VersionHistory {
             version: new_version.into(),
             changes: vec!["Autonomous architectural evolution".into()],
@@ -36,7 +42,10 @@ impl SelfAdaptationEngine {
     }
 
     pub fn deploy_tailor_made_feature(&self, feature_id: &str, target_user: &str) {
-        println!("[OSA] Deploying tailor-made feature '{}' for user '{}'...", feature_id, target_user);
+        println!(
+            "[OSA] Deploying tailor-made feature '{}' for user '{}'...",
+            feature_id, target_user
+        );
         println!("  -> Personalization layer ACTIVE.");
     }
 }

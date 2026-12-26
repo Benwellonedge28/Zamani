@@ -702,10 +702,7 @@ impl core::fmt::Display for CallExpressionError {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::InvalidNodeKind { actual } => {
-                write!(
-                    formatter,
-                    "call expression has invalid node kind: {actual}"
-                )
+                write!(formatter, "call expression has invalid node kind: {actual}")
             }
 
             Self::InvalidCalleeReference => {
@@ -776,10 +773,7 @@ impl CallExpressionValidationPolicy {
 
     /// Creates a policy with explicit collection limits.
     #[must_use]
-    pub const fn new(
-        max_generic_arguments: Option<usize>,
-        max_arguments: Option<usize>,
-    ) -> Self {
+    pub const fn new(max_generic_arguments: Option<usize>, max_arguments: Option<usize>) -> Self {
         Self {
             max_generic_arguments,
             max_arguments,
@@ -1226,16 +1220,11 @@ impl CallExpression {
             return Err(CallExpressionError::InvalidCalleeReference);
         }
 
-        policy.check(
-            self.generic_arguments.len(),
-            self.arguments.len(),
-        )?;
+        policy.check(self.generic_arguments.len(), self.arguments.len())?;
 
         for (index, argument) in self.generic_arguments.iter().enumerate() {
             if argument.is_invalid() {
-                return Err(CallExpressionError::InvalidGenericArgumentReference {
-                    index,
-                });
+                return Err(CallExpressionError::InvalidGenericArgumentReference { index });
             }
         }
 
@@ -1273,14 +1262,7 @@ impl CallExpression {
 
     /// Consumes the node and returns all structural components.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (
-        Node,
-        NodeId,
-        Vec<NodeId>,
-        Vec<CallArgument>,
-    ) {
+    pub fn into_parts(self) -> (Node, NodeId, Vec<NodeId>, Vec<CallArgument>) {
         (
             self.node,
             self.callee,
@@ -1377,13 +1359,7 @@ mod tests {
 
         assert_eq!(
             children,
-            vec![
-                node_id(2),
-                node_id(3),
-                node_id(4),
-                node_id(5),
-                node_id(6),
-            ]
+            vec![node_id(2), node_id(3), node_id(4), node_id(5), node_id(6),]
         );
     }
 
@@ -1396,19 +1372,12 @@ mod tests {
 
         let children: Vec<NodeId> = call.children().collect();
 
-        assert_eq!(
-            children,
-            vec![node_id(2), node_id(3), node_id(4)]
-        );
+        assert_eq!(children, vec![node_id(2), node_id(3), node_id(4)]);
     }
 
     #[test]
     fn rejects_invalid_callee() {
-        let call = CallExpression::new(
-            node_id(1),
-            span(),
-            NodeId::INVALID,
-        );
+        let call = CallExpression::new(node_id(1), span(), NodeId::INVALID);
 
         assert_eq!(
             call.validate(),
@@ -1423,11 +1392,7 @@ mod tests {
 
         assert_eq!(
             call.validate(),
-            Err(
-                CallExpressionError::InvalidGenericArgumentReference {
-                    index: 0,
-                }
-            )
+            Err(CallExpressionError::InvalidGenericArgumentReference { index: 0 })
         );
     }
 
@@ -1461,10 +1426,7 @@ mod tests {
         call.push_argument(CallArgument::positional(node_id(3)));
         call.push_argument(CallArgument::positional(node_id(4)));
 
-        let policy = CallExpressionValidationPolicy::new(
-            None,
-            Some(1),
-        );
+        let policy = CallExpressionValidationPolicy::new(None, Some(1));
 
         assert_eq!(
             call.validate_structure(policy),
@@ -1486,12 +1448,10 @@ mod tests {
         call.push_argument(CallArgument::positional(node_id(4)));
         call.push_argument(CallArgument::named("value", node_id(5)));
 
-        let encoded = serde_json::to_string(&call)
-            .expect("call expression should serialize");
+        let encoded = serde_json::to_string(&call).expect("call expression should serialize");
 
         let decoded: CallExpression =
-            serde_json::from_str(&encoded)
-                .expect("call expression should deserialize");
+            serde_json::from_str(&encoded).expect("call expression should deserialize");
 
         assert_eq!(call, decoded);
     }

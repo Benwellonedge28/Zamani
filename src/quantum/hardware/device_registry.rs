@@ -254,19 +254,14 @@ use std::error::Error;
 use std::fmt;
 use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
-use super::backend::{
-    BackendKind,
-    BackendStatus,
-    QuantumBackend,
-};
+use super::backend::{BackendKind, BackendStatus, QuantumBackend};
 
 // =============================================================================
 // Schema
 // =============================================================================
 
 /// Stable schema identifier for the device registry.
-pub const DEVICE_REGISTRY_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.device_registry";
+pub const DEVICE_REGISTRY_SCHEMA_ID: &str = "zamani.quantum.hardware.device_registry";
 
 /// Semantic version of the device-registry contract.
 pub const DEVICE_REGISTRY_SCHEMA_VERSION: u16 = 1;
@@ -323,8 +318,7 @@ impl RegistryState {
     }
 
     fn rebuild_provider_index(&mut self) -> Result<(), DeviceRegistryError> {
-        let mut provider_index: BTreeMap<String, BTreeSet<String>> =
-            BTreeMap::new();
+        let mut provider_index: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
 
         for (device_id, backend) in &self.devices {
             validate_device_id(device_id)?;
@@ -452,10 +446,7 @@ pub enum DeviceRegistryError {
 impl fmt::Display for DeviceRegistryError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidCapacity {
-                capacity,
-                maximum,
-            } => write!(
+            Self::InvalidCapacity { capacity, maximum } => write!(
                 formatter,
                 "invalid device-registry capacity {capacity}; maximum is {maximum}"
             ),
@@ -468,10 +459,7 @@ impl fmt::Display for DeviceRegistryError {
                 write!(formatter, "invalid quantum provider ID '{id}'")
             }
 
-            Self::DeviceIdMismatch {
-                requested,
-                backend,
-            } => write!(
+            Self::DeviceIdMismatch { requested, backend } => write!(
                 formatter,
                 "registry device ID '{requested}' does not match backend ID '{backend}'"
             ),
@@ -481,10 +469,9 @@ impl fmt::Display for DeviceRegistryError {
                 "quantum device '{device_id}' is already registered"
             ),
 
-            Self::NotFound { device_id } => write!(
-                formatter,
-                "quantum device '{device_id}' is not registered"
-            ),
+            Self::NotFound { device_id } => {
+                write!(formatter, "quantum device '{device_id}' is not registered")
+            }
 
             Self::ProviderNotFound { provider_id } => write!(
                 formatter,
@@ -496,15 +483,11 @@ impl fmt::Display for DeviceRegistryError {
             }
 
             Self::WriteLockPoisoned => {
-                formatter.write_str(
-                    "quantum device registry write lock is poisoned",
-                )
+                formatter.write_str("quantum device registry write lock is poisoned")
             }
 
             Self::GenerationOverflow => {
-                formatter.write_str(
-                    "quantum device registry generation counter overflowed",
-                )
+                formatter.write_str("quantum device registry generation counter overflowed")
             }
 
             Self::CapacityExceeded { current, maximum } => write!(
@@ -522,10 +505,7 @@ impl fmt::Display for DeviceRegistryError {
                 "quantum device registry integrity violation: {reason}"
             ),
 
-            Self::QueryResultLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::QueryResultLimitExceeded { requested, maximum } => write!(
                 formatter,
                 "query result limit {requested} exceeds maximum {maximum}"
             ),
@@ -663,19 +643,13 @@ impl DeviceQuery {
     }
 
     /// Requires a minimum number of logical qubits.
-    pub fn with_minimum_logical_qubits(
-        mut self,
-        count: usize,
-    ) -> Self {
+    pub fn with_minimum_logical_qubits(mut self, count: usize) -> Self {
         self.minimum_logical_qubits = Some(count);
         self
     }
 
     /// Requires one stable backend capability.
-    pub fn require_capability(
-        mut self,
-        capability: impl Into<String>,
-    ) -> Self {
+    pub fn require_capability(mut self, capability: impl Into<String>) -> Self {
         let capability = normalize_name(&capability.into());
 
         if !capability.is_empty() {
@@ -686,10 +660,7 @@ impl DeviceQuery {
     }
 
     /// Requires one native instruction.
-    pub fn require_instruction(
-        mut self,
-        instruction: impl Into<String>,
-    ) -> Self {
+    pub fn require_instruction(mut self, instruction: impl Into<String>) -> Self {
         let instruction = normalize_name(&instruction.into());
 
         if !instruction.is_empty() {
@@ -716,17 +687,13 @@ impl DeviceQuery {
     }
 
     /// Restricts the query to an exact region.
-    pub fn with_region(
-        mut self,
-        region: impl Into<String>,
-    ) -> Result<Self, DeviceRegistryError> {
+    pub fn with_region(mut self, region: impl Into<String>) -> Result<Self, DeviceRegistryError> {
         let region = region.into();
 
         if region.trim().is_empty() || region.chars().any(char::is_control) {
             return Err(DeviceRegistryError::InvalidBackend {
                 device_id: "<query>".to_owned(),
-                reason: "region cannot be empty or contain control characters"
-                    .to_owned(),
+                reason: "region cannot be empty or contain control characters".to_owned(),
             });
         }
 
@@ -742,10 +709,7 @@ impl DeviceQuery {
     }
 
     /// Sets a maximum result count.
-    pub fn with_limit(
-        mut self,
-        limit: usize,
-    ) -> Result<Self, DeviceRegistryError> {
+    pub fn with_limit(mut self, limit: usize) -> Result<Self, DeviceRegistryError> {
         validate_query_limit(limit)?;
 
         self.limit = Some(limit);
@@ -760,13 +724,10 @@ impl DeviceQuery {
         }
 
         if let Some(region) = &self.region {
-            if region.trim().is_empty()
-                || region.chars().any(char::is_control)
-            {
+            if region.trim().is_empty() || region.chars().any(char::is_control) {
                 return Err(DeviceRegistryError::InvalidBackend {
                     device_id: "<query>".to_owned(),
-                    reason: "region cannot be empty or contain control characters"
-                        .to_owned(),
+                    reason: "region cannot be empty or contain control characters".to_owned(),
                 });
             }
         }
@@ -861,12 +822,8 @@ impl DeviceRegistry {
     }
 
     /// Creates an empty registry with explicit capacity.
-    pub fn with_config(
-        config: DeviceRegistryConfig,
-    ) -> Result<Self, DeviceRegistryError> {
-        if config.max_devices == 0
-            || config.max_devices > MAX_MAX_DEVICES
-        {
+    pub fn with_config(config: DeviceRegistryConfig) -> Result<Self, DeviceRegistryError> {
+        if config.max_devices == 0 || config.max_devices > MAX_MAX_DEVICES {
             return Err(DeviceRegistryError::InvalidCapacity {
                 capacity: config.max_devices,
                 maximum: MAX_MAX_DEVICES,
@@ -890,9 +847,7 @@ impl DeviceRegistry {
     }
 
     /// Returns an immutable registry snapshot.
-    pub fn snapshot(
-        &self,
-    ) -> Result<DeviceRegistrySnapshot, DeviceRegistryError> {
+    pub fn snapshot(&self) -> Result<DeviceRegistrySnapshot, DeviceRegistryError> {
         let state = self.read_state()?;
 
         Ok(DeviceRegistrySnapshot {
@@ -913,10 +868,7 @@ impl DeviceRegistry {
     /// Registration fails if the backend ID already exists.
     ///
     /// The backend is validated before it enters the registry.
-    pub fn register(
-        &self,
-        backend: QuantumBackend,
-    ) -> Result<u64, DeviceRegistryError> {
+    pub fn register(&self, backend: QuantumBackend) -> Result<u64, DeviceRegistryError> {
         validate_backend(&backend)?;
 
         let device_id = backend.id().to_owned();
@@ -925,9 +877,7 @@ impl DeviceRegistry {
         let mut state = self.write_state()?;
 
         if state.devices.contains_key(&device_id) {
-            return Err(DeviceRegistryError::AlreadyRegistered {
-                device_id,
-            });
+            return Err(DeviceRegistryError::AlreadyRegistered { device_id });
         }
 
         if state.devices.len() >= self.config.max_devices {
@@ -937,9 +887,7 @@ impl DeviceRegistry {
             });
         }
 
-        state
-            .devices
-            .insert(device_id.clone(), Arc::new(backend));
+        state.devices.insert(device_id.clone(), Arc::new(backend));
 
         state
             .provider_index
@@ -953,10 +901,7 @@ impl DeviceRegistry {
     /// Atomically replaces an existing backend snapshot.
     ///
     /// Replacement is permitted only when the backend ID already exists.
-    pub fn replace(
-        &self,
-        backend: QuantumBackend,
-    ) -> Result<u64, DeviceRegistryError> {
+    pub fn replace(&self, backend: QuantumBackend) -> Result<u64, DeviceRegistryError> {
         validate_backend(&backend)?;
 
         let device_id = backend.id().to_owned();
@@ -976,16 +921,10 @@ impl DeviceRegistry {
                 device_id: device_id.clone(),
             })?;
 
-        state
-            .devices
-            .insert(device_id.clone(), Arc::new(backend));
+        state.devices.insert(device_id.clone(), Arc::new(backend));
 
         if old_provider != provider_id {
-            remove_from_provider_index(
-                &mut state.provider_index,
-                &old_provider,
-                &device_id,
-            );
+            remove_from_provider_index(&mut state.provider_index, &old_provider, &device_id);
 
             state
                 .provider_index
@@ -1001,10 +940,7 @@ impl DeviceRegistry {
     ///
     /// This is the preferred operation for discovery refresh loops where the
     /// caller does not want a race between "check" and "insert/replace".
-    pub fn upsert(
-        &self,
-        backend: QuantumBackend,
-    ) -> Result<u64, DeviceRegistryError> {
+    pub fn upsert(&self, backend: QuantumBackend) -> Result<u64, DeviceRegistryError> {
         validate_backend(&backend)?;
 
         let device_id = backend.id().to_owned();
@@ -1017,26 +953,18 @@ impl DeviceRegistry {
             .get(&device_id)
             .map(|existing| existing.provider().to_owned());
 
-        if old_provider.is_none()
-            && state.devices.len() >= self.config.max_devices
-        {
+        if old_provider.is_none() && state.devices.len() >= self.config.max_devices {
             return Err(DeviceRegistryError::CapacityExceeded {
                 current: state.devices.len(),
                 maximum: self.config.max_devices,
             });
         }
 
-        state
-            .devices
-            .insert(device_id.clone(), Arc::new(backend));
+        state.devices.insert(device_id.clone(), Arc::new(backend));
 
         if let Some(old_provider) = old_provider {
             if old_provider != provider_id {
-                remove_from_provider_index(
-                    &mut state.provider_index,
-                    &old_provider,
-                    &device_id,
-                );
+                remove_from_provider_index(&mut state.provider_index, &old_provider, &device_id);
             }
         }
 
@@ -1052,25 +980,20 @@ impl DeviceRegistry {
     /// Removes a registered backend/device.
     ///
     /// Returns the removed immutable backend snapshot.
-    pub fn remove(
-        &self,
-        device_id: &str,
-    ) -> Result<Arc<QuantumBackend>, DeviceRegistryError> {
+    pub fn remove(&self, device_id: &str) -> Result<Arc<QuantumBackend>, DeviceRegistryError> {
         validate_device_id(device_id)?;
 
         let mut state = self.write_state()?;
 
-        let backend = state.devices.remove(device_id).ok_or_else(|| {
-            DeviceRegistryError::NotFound {
-                device_id: device_id.to_owned(),
-            }
-        })?;
+        let backend =
+            state
+                .devices
+                .remove(device_id)
+                .ok_or_else(|| DeviceRegistryError::NotFound {
+                    device_id: device_id.to_owned(),
+                })?;
 
-        remove_from_provider_index(
-            &mut state.provider_index,
-            backend.provider(),
-            device_id,
-        );
+        remove_from_provider_index(&mut state.provider_index, backend.provider(), device_id);
 
         state.increment_generation()?;
 
@@ -1080,10 +1003,7 @@ impl DeviceRegistry {
     /// Removes all devices belonging to one provider.
     ///
     /// Returns the number of removed devices and the resulting generation.
-    pub fn remove_provider(
-        &self,
-        provider_id: &str,
-    ) -> Result<(usize, u64), DeviceRegistryError> {
+    pub fn remove_provider(&self, provider_id: &str) -> Result<(usize, u64), DeviceRegistryError> {
         validate_provider_id(provider_id)?;
 
         let mut state = self.write_state()?;
@@ -1131,10 +1051,7 @@ impl DeviceRegistry {
     // =========================================================================
 
     /// Returns an immutable backend snapshot by ID.
-    pub fn get(
-        &self,
-        device_id: &str,
-    ) -> Result<Arc<QuantumBackend>, DeviceRegistryError> {
+    pub fn get(&self, device_id: &str) -> Result<Arc<QuantumBackend>, DeviceRegistryError> {
         validate_device_id(device_id)?;
 
         let state = self.read_state()?;
@@ -1159,10 +1076,7 @@ impl DeviceRegistry {
     }
 
     /// Returns whether a device is registered.
-    pub fn contains(
-        &self,
-        device_id: &str,
-    ) -> Result<bool, DeviceRegistryError> {
+    pub fn contains(&self, device_id: &str) -> Result<bool, DeviceRegistryError> {
         validate_device_id(device_id)?;
 
         Ok(self.read_state()?.devices.contains_key(device_id))
@@ -1184,15 +1098,8 @@ impl DeviceRegistry {
     }
 
     /// Returns all registered backend snapshots in deterministic order.
-    pub fn devices(
-        &self,
-    ) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
-        Ok(self
-            .read_state()?
-            .devices
-            .values()
-            .cloned()
-            .collect())
+    pub fn devices(&self) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
+        Ok(self.read_state()?.devices.values().cloned().collect())
     }
 
     // =========================================================================
@@ -1231,9 +1138,7 @@ impl DeviceRegistry {
         for device_id in device_ids {
             let backend = state.devices.get(&device_id).ok_or_else(|| {
                 DeviceRegistryError::IntegrityViolation {
-                    reason: format!(
-                        "provider index references missing device '{device_id}'"
-                    ),
+                    reason: format!("provider index references missing device '{device_id}'"),
                 }
             })?;
 
@@ -1245,19 +1150,11 @@ impl DeviceRegistry {
 
     /// Returns all provider IDs represented in the registry.
     pub fn provider_ids(&self) -> Result<Vec<String>, DeviceRegistryError> {
-        Ok(self
-            .read_state()?
-            .provider_index
-            .keys()
-            .cloned()
-            .collect())
+        Ok(self.read_state()?.provider_index.keys().cloned().collect())
     }
 
     /// Returns the number of registered devices for a provider.
-    pub fn provider_device_count(
-        &self,
-        provider_id: &str,
-    ) -> Result<usize, DeviceRegistryError> {
+    pub fn provider_device_count(&self, provider_id: &str) -> Result<usize, DeviceRegistryError> {
         validate_provider_id(provider_id)?;
 
         Ok(self
@@ -1289,9 +1186,8 @@ impl DeviceRegistry {
             if let Some(provider_id) = &query.provider_id {
                 match state.provider_index.get(provider_id) {
                     Some(ids) => Box::new(
-                        ids.iter().filter_map(|device_id| {
-                            state.devices.get_key_value(device_id)
-                        }),
+                        ids.iter()
+                            .filter_map(|device_id| state.devices.get_key_value(device_id)),
                     ),
 
                     None => return Ok(result),
@@ -1335,8 +1231,7 @@ impl DeviceRegistry {
         minimum_qubits: usize,
         required_capabilities: &[&str],
     ) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
-        let mut query =
-            DeviceQuery::new().with_minimum_qubits(minimum_qubits);
+        let mut query = DeviceQuery::new().with_minimum_qubits(minimum_qubits);
 
         for capability in required_capabilities {
             query = query.require_capability(*capability);
@@ -1354,19 +1249,13 @@ impl DeviceRegistry {
     /// `Available` and `Degraded` are considered usable according to the
     /// backend status contract. Degraded devices remain visible so higher
     /// layers can make an explicit policy decision.
-    pub fn available_devices(
-        &self,
-    ) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
-        self.query(
-            DeviceQuery::new().with_status(BackendStatus::Available),
-        )
+    pub fn available_devices(&self) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
+        self.query(DeviceQuery::new().with_status(BackendStatus::Available))
     }
 
     /// Returns all operational devices, including busy, maintenance and
     /// degraded targets.
-    pub fn operational_devices(
-        &self,
-    ) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
+    pub fn operational_devices(&self) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
         let state = self.read_state()?;
 
         Ok(state
@@ -1378,18 +1267,12 @@ impl DeviceRegistry {
     }
 
     /// Returns all degraded devices.
-    pub fn degraded_devices(
-        &self,
-    ) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
-        self.query(
-            DeviceQuery::new().with_status(BackendStatus::Degraded),
-        )
+    pub fn degraded_devices(&self) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
+        self.query(DeviceQuery::new().with_status(BackendStatus::Degraded))
     }
 
     /// Returns all retired devices.
-    pub fn retired_devices(
-        &self,
-    ) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
+    pub fn retired_devices(&self) -> Result<Vec<Arc<QuantumBackend>>, DeviceRegistryError> {
         self.query(
             DeviceQuery::new()
                 .with_status(BackendStatus::Retired)
@@ -1446,10 +1329,7 @@ impl DeviceRegistry {
             });
         }
 
-        let mut expected_provider_index: BTreeMap<
-            String,
-            BTreeSet<String>,
-        > = BTreeMap::new();
+        let mut expected_provider_index: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
 
         for (device_id, backend) in &state.devices {
             validate_backend(backend)?;
@@ -1472,29 +1352,25 @@ impl DeviceRegistry {
 
         if expected_provider_index != state.provider_index {
             return Err(DeviceRegistryError::IntegrityViolation {
-                reason: "provider reverse index does not match device map"
-                    .to_owned(),
+                reason: "provider reverse index does not match device map".to_owned(),
             });
         }
 
         for (provider_id, device_ids) in &state.provider_index {
             if device_ids.is_empty() {
                 return Err(DeviceRegistryError::IntegrityViolation {
-                    reason: format!(
-                        "provider index contains empty provider '{provider_id}'"
-                    ),
+                    reason: format!("provider index contains empty provider '{provider_id}'"),
                 });
             }
 
             for device_id in device_ids {
-                let backend =
-                    state.devices.get(device_id).ok_or_else(|| {
-                        DeviceRegistryError::IntegrityViolation {
-                            reason: format!(
-                                "provider '{provider_id}' references missing device '{device_id}'"
-                            ),
-                        }
-                    })?;
+                let backend = state.devices.get(device_id).ok_or_else(|| {
+                    DeviceRegistryError::IntegrityViolation {
+                        reason: format!(
+                            "provider '{provider_id}' references missing device '{device_id}'"
+                        ),
+                    }
+                })?;
 
                 if backend.provider() != provider_id {
                     return Err(DeviceRegistryError::IntegrityViolation {
@@ -1517,9 +1393,7 @@ impl DeviceRegistry {
     ///
     /// The returned `Arc`s keep their backend snapshots alive even if the
     /// registry is subsequently modified.
-    pub fn snapshot_devices(
-        &self,
-    ) -> Result<DeviceRegistryDeviceSnapshot, DeviceRegistryError> {
+    pub fn snapshot_devices(&self) -> Result<DeviceRegistryDeviceSnapshot, DeviceRegistryError> {
         let state = self.read_state()?;
 
         Ok(DeviceRegistryDeviceSnapshot {
@@ -1532,17 +1406,13 @@ impl DeviceRegistry {
     // Lock helpers
     // =========================================================================
 
-    fn read_state(
-        &self,
-    ) -> Result<RwLockReadGuard<'_, RegistryState>, DeviceRegistryError> {
+    fn read_state(&self) -> Result<RwLockReadGuard<'_, RegistryState>, DeviceRegistryError> {
         self.state
             .read()
             .map_err(|_| DeviceRegistryError::ReadLockPoisoned)
     }
 
-    fn write_state(
-        &self,
-    ) -> Result<RwLockWriteGuard<'_, RegistryState>, DeviceRegistryError> {
+    fn write_state(&self) -> Result<RwLockWriteGuard<'_, RegistryState>, DeviceRegistryError> {
         self.state
             .write()
             .map_err(|_| DeviceRegistryError::WriteLockPoisoned)
@@ -1584,9 +1454,7 @@ impl DeviceRegistryDeviceSnapshot {
     /// Finds a device by canonical ID inside this immutable snapshot.
     pub fn get(&self, device_id: &str) -> Option<Arc<QuantumBackend>> {
         self.devices
-            .binary_search_by(|backend| {
-                backend.id().cmp(device_id)
-            })
+            .binary_search_by(|backend| backend.id().cmp(device_id))
             .ok()
             .map(|index| Arc::clone(&self.devices[index]))
     }
@@ -1596,10 +1464,7 @@ impl DeviceRegistryDeviceSnapshot {
 // Matching
 // =============================================================================
 
-fn matches_query(
-    backend: &QuantumBackend,
-    query: &DeviceQuery,
-) -> bool {
+fn matches_query(backend: &QuantumBackend, query: &DeviceQuery) -> bool {
     if !query.include_retired
         && query.status.is_none()
         && backend.status() == BackendStatus::Retired
@@ -1631,22 +1496,14 @@ fn matches_query(
         }
     }
 
-    if let Some(minimum_logical_qubits) =
-        query.minimum_logical_qubits
-    {
-        if backend
-            .limits
-            .max_logical_qubits
-            != 0
-            && backend.limits.max_logical_qubits
-                < minimum_logical_qubits
+    if let Some(minimum_logical_qubits) = query.minimum_logical_qubits {
+        if backend.limits.max_logical_qubits != 0
+            && backend.limits.max_logical_qubits < minimum_logical_qubits
         {
             return false;
         }
 
-        if !backend.capabilities.logical_qubits
-            && minimum_logical_qubits > 0
-        {
+        if !backend.capabilities.logical_qubits && minimum_logical_qubits > 0 {
             return false;
         }
     }
@@ -1686,9 +1543,7 @@ fn matches_query(
 // Validation
 // =============================================================================
 
-fn validate_backend(
-    backend: &QuantumBackend,
-) -> Result<(), DeviceRegistryError> {
+fn validate_backend(backend: &QuantumBackend) -> Result<(), DeviceRegistryError> {
     validate_device_id(backend.id())?;
     validate_provider_id(backend.provider())?;
 
@@ -1702,8 +1557,7 @@ fn validate_backend(
     if backend.qubit_count() == 0 {
         return Err(DeviceRegistryError::InvalidBackend {
             device_id: backend.id().to_owned(),
-            reason: "backend topology must contain at least one resource"
-                .to_owned(),
+            reason: "backend topology must contain at least one resource".to_owned(),
         });
     }
 
@@ -1718,9 +1572,7 @@ fn validate_backend(
     Ok(())
 }
 
-fn validate_device_id(
-    value: &str,
-) -> Result<(), DeviceRegistryError> {
+fn validate_device_id(value: &str) -> Result<(), DeviceRegistryError> {
     if value.is_empty()
         || value.trim() != value
         || value.chars().count() > MAX_DEVICE_ID_LENGTH
@@ -1734,9 +1586,7 @@ fn validate_device_id(
     Ok(())
 }
 
-fn validate_provider_id(
-    value: &str,
-) -> Result<(), DeviceRegistryError> {
+fn validate_provider_id(value: &str) -> Result<(), DeviceRegistryError> {
     if value.is_empty()
         || value.trim() != value
         || value.chars().count() > MAX_PROVIDER_ID_LENGTH
@@ -1750,14 +1600,8 @@ fn validate_provider_id(
     Ok(())
 }
 
-fn validate_name(
-    value: &str,
-    field: &'static str,
-) -> Result<(), DeviceRegistryError> {
-    if value.is_empty()
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
+fn validate_name(value: &str, field: &'static str) -> Result<(), DeviceRegistryError> {
+    if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
         return Err(DeviceRegistryError::InvalidBackend {
             device_id: "<query>".to_owned(),
             reason: format!("{field} identifier is invalid"),
@@ -1767,26 +1611,20 @@ fn validate_name(
     Ok(())
 }
 
-fn validate_property(
-    key: &str,
-    value: &str,
-) -> Result<(), DeviceRegistryError> {
+fn validate_property(key: &str, value: &str) -> Result<(), DeviceRegistryError> {
     validate_name(key, "property key")?;
 
     if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(DeviceRegistryError::InvalidBackend {
             device_id: "<query>".to_owned(),
-            reason: "property value cannot be empty or contain control characters"
-                .to_owned(),
+            reason: "property value cannot be empty or contain control characters".to_owned(),
         });
     }
 
     Ok(())
 }
 
-fn validate_query_limit(
-    limit: usize,
-) -> Result<(), DeviceRegistryError> {
+fn validate_query_limit(limit: usize) -> Result<(), DeviceRegistryError> {
     if limit == 0 || limit > MAX_QUERY_RESULTS {
         return Err(DeviceRegistryError::QueryResultLimitExceeded {
             requested: limit,
@@ -1806,13 +1644,12 @@ fn remove_from_provider_index(
     provider_id: &str,
     device_id: &str,
 ) {
-    let should_remove_provider =
-        if let Some(device_ids) = provider_index.get_mut(provider_id) {
-            device_ids.remove(device_id);
-            device_ids.is_empty()
-        } else {
-            false
-        };
+    let should_remove_provider = if let Some(device_ids) = provider_index.get_mut(provider_id) {
+        device_ids.remove(device_id);
+        device_ids.is_empty()
+    } else {
+        false
+    };
 
     if should_remove_provider {
         provider_index.remove(provider_id);
@@ -1846,17 +1683,13 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(DeviceRegistryError::InvalidCapacity {
-                capacity: 0,
-                ..
-            })
+            Err(DeviceRegistryError::InvalidCapacity { capacity: 0, .. })
         ));
     }
 
     #[test]
     fn configuration_rejects_excessive_capacity() {
-        let result =
-            DeviceRegistryConfig::new(MAX_MAX_DEVICES + 1);
+        let result = DeviceRegistryConfig::new(MAX_MAX_DEVICES + 1);
 
         assert!(matches!(
             result,
@@ -1886,42 +1719,29 @@ mod tests {
 
     #[test]
     fn query_limit_zero_is_rejected() {
-        let result =
-            DeviceQuery::new().with_limit(0);
+        let result = DeviceQuery::new().with_limit(0);
 
         assert!(matches!(
             result,
-            Err(DeviceRegistryError::QueryResultLimitExceeded {
-                requested: 0,
-                ..
-            })
+            Err(DeviceRegistryError::QueryResultLimitExceeded { requested: 0, .. })
         ));
     }
 
     #[test]
     fn query_limit_above_bound_is_rejected() {
-        let result =
-            DeviceQuery::new().with_limit(MAX_QUERY_RESULTS + 1);
+        let result = DeviceQuery::new().with_limit(MAX_QUERY_RESULTS + 1);
 
         assert!(matches!(
             result,
-            Err(DeviceRegistryError::QueryResultLimitExceeded {
-                ..
-            })
+            Err(DeviceRegistryError::QueryResultLimitExceeded { .. })
         ));
     }
 
     #[test]
     fn normalization_is_deterministic() {
-        assert_eq!(
-            normalize_name("  CX  "),
-            "cx"
-        );
+        assert_eq!(normalize_name("  CX  "), "cx");
 
-        assert_eq!(
-            normalize_name("RZ"),
-            "rz"
-        );
+        assert_eq!(normalize_name("RZ"), "rz");
     }
 
     #[test]
@@ -1933,11 +1753,7 @@ mod tests {
             .or_insert_with(BTreeSet::new)
             .insert("provider://test/device".to_owned());
 
-        remove_from_provider_index(
-            &mut index,
-            "provider://test",
-            "provider://test/device",
-        );
+        remove_from_provider_index(&mut index, "provider://test", "provider://test/device");
 
         assert!(index.is_empty());
     }
@@ -1946,25 +1762,15 @@ mod tests {
     fn snapshot_empty_state_is_consistent() {
         let registry = registry();
 
-        let snapshot =
-            registry.snapshot().unwrap();
+        let snapshot = registry.snapshot().unwrap();
 
-        assert_eq!(
-            snapshot.schema_id,
-            DEVICE_REGISTRY_SCHEMA_ID
-        );
+        assert_eq!(snapshot.schema_id, DEVICE_REGISTRY_SCHEMA_ID);
 
-        assert_eq!(
-            snapshot.schema_version,
-            DEVICE_REGISTRY_SCHEMA_VERSION
-        );
+        assert_eq!(snapshot.schema_version, DEVICE_REGISTRY_SCHEMA_VERSION);
 
         assert_eq!(snapshot.generation, 0);
         assert_eq!(snapshot.device_count, 0);
-        assert_eq!(
-            snapshot.max_devices,
-            DEFAULT_MAX_DEVICES
-        );
+        assert_eq!(snapshot.max_devices, DEFAULT_MAX_DEVICES);
     }
 
     #[test]
@@ -1976,8 +1782,7 @@ mod tests {
     fn device_snapshot_empty_state_is_consistent() {
         let registry = registry();
 
-        let snapshot =
-            registry.snapshot_devices().unwrap();
+        let snapshot = registry.snapshot_devices().unwrap();
 
         assert_eq!(snapshot.generation, 0);
         assert!(snapshot.is_empty());

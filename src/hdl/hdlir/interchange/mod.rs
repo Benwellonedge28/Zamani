@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -154,9 +153,7 @@ impl FormatId {
             .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
 
         let valid_rest = chars.all(|c| {
-            c.is_ascii_lowercase()
-                || c.is_ascii_digit()
-                || matches!(c, '.' | '_' | '+' | '-')
+            c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '+' | '-')
         });
 
         if !valid_first || !valid_rest {
@@ -474,10 +471,7 @@ impl InterchangeError {
     /// # Errors
     ///
     /// Returns an error if the range end precedes its start.
-    pub fn with_artifact_range(
-        mut self,
-        range: Range<u64>,
-    ) -> Result<Self, InterchangeError> {
+    pub fn with_artifact_range(mut self, range: Range<u64>) -> Result<Self, InterchangeError> {
         if range.end < range.start {
             return Err(Self::new(
                 InterchangeErrorKind::ConversionFailed,
@@ -640,7 +634,9 @@ mod tests {
             "format:",
         ] {
             assert_eq!(
-                FormatId::new(value).expect_err("identifier must be rejected").kind,
+                FormatId::new(value)
+                    .expect_err("identifier must be rejected")
+                    .kind,
                 InterchangeErrorKind::InvalidFormatId,
                 "unexpected result for {value:?}",
             );
@@ -753,12 +749,9 @@ mod tests {
 
     #[test]
     fn error_rejects_reversed_artifact_range() {
-        let error = InterchangeError::new(
-            InterchangeErrorKind::MalformedInput,
-            "invalid range",
-        )
-        .with_artifact_range(10..5)
-        .expect_err("reversed range must fail");
+        let error = InterchangeError::new(InterchangeErrorKind::MalformedInput, "invalid range")
+            .with_artifact_range(10..5)
+            .expect_err("reversed range must fail");
 
         assert_eq!(error.kind, InterchangeErrorKind::ConversionFailed);
     }

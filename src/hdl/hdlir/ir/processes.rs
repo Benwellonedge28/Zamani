@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -125,8 +124,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
 use crate::hdl::hdlir::ids::{
-    HdlirClockDomainId, HdlirProcessId, HdlirRegionId, HdlirSignalId,
-    HdlirValueId,
+    HdlirClockDomainId, HdlirProcessId, HdlirRegionId, HdlirSignalId, HdlirValueId,
 };
 use crate::hdl::hdlir::ir::operations::OperationAttributeValue;
 use crate::hdl::hdlir::schema::registry::QualifiedName;
@@ -271,15 +269,13 @@ impl HdlirProcessEvent {
     /// Return whether the event declares synchronous behavior.
     #[must_use]
     pub fn is_synchronous(&self) -> bool {
-        self.qualifiers
-            .contains(&HdlirEventQualifier::Synchronous)
+        self.qualifiers.contains(&HdlirEventQualifier::Synchronous)
     }
 
     /// Return whether the event declares asynchronous behavior.
     #[must_use]
     pub fn is_asynchronous(&self) -> bool {
-        self.qualifiers
-            .contains(&HdlirEventQualifier::Asynchronous)
+        self.qualifiers.contains(&HdlirEventQualifier::Asynchronous)
     }
 
     /// Validate local event invariants.
@@ -566,9 +562,7 @@ impl HdlirProcessTable {
     ///
     /// Returns an error if any process is invalid or its identity is already
     /// present in the input.
-    pub fn from_processes(
-        processes: impl IntoIterator<Item = HdlirProcess>,
-    ) -> HdlirResult<Self> {
+    pub fn from_processes(processes: impl IntoIterator<Item = HdlirProcess>) -> HdlirResult<Self> {
         let mut table = Self::new();
 
         for process in processes {
@@ -614,10 +608,7 @@ impl HdlirProcessTable {
     /// # Errors
     ///
     /// Returns an error if the identity index is inconsistent with storage.
-    pub fn remove(
-        &mut self,
-        id: HdlirProcessId,
-    ) -> HdlirResult<Option<HdlirProcess>> {
+    pub fn remove(&mut self, id: HdlirProcessId) -> HdlirResult<Option<HdlirProcess>> {
         let Some(index) = self.by_id.get(&id).copied() else {
             return Ok(None);
         };
@@ -625,9 +616,7 @@ impl HdlirProcessTable {
         if self.processes.get(index).map(HdlirProcess::id) != Some(id) {
             return Err(HdlirError::invalid_invariant(
                 "process_table.identity_index",
-                format!(
-                    "identity index for process {id} does not match ordered storage"
-                ),
+                format!("identity index for process {id} does not match ordered storage"),
             ));
         }
 
@@ -705,9 +694,7 @@ impl HdlirProcessTable {
             if self.by_id.get(&id) != Some(&index) {
                 return Err(HdlirError::invalid_invariant(
                     "process_table.identity_index",
-                    format!(
-                        "identity index for process {id} does not match its ordered position"
-                    ),
+                    format!("identity index for process {id} does not match its ordered position"),
                 ));
             }
         }
@@ -750,16 +737,11 @@ mod tests {
     }
 
     fn clock_domain_id(raw: u128) -> HdlirClockDomainId {
-        HdlirClockDomainId::new(raw)
-            .expect("test clock-domain identity must be non-zero")
+        HdlirClockDomainId::new(raw).expect("test clock-domain identity must be non-zero")
     }
 
-    fn event(
-        source: HdlirEventSource,
-        edge: HdlirEventEdge,
-    ) -> HdlirProcessEvent {
-        HdlirProcessEvent::new(source, edge, Vec::new())
-            .expect("test event must be locally valid")
+    fn event(source: HdlirEventSource, edge: HdlirEventEdge) -> HdlirProcessEvent {
+        HdlirProcessEvent::new(source, edge, Vec::new()).expect("test event must be locally valid")
     }
 
     fn process(
@@ -912,9 +894,8 @@ mod tests {
         let first = process(1, HdlirProcessKind::Combinational, Vec::new(), None);
         let second = process(2, HdlirProcessKind::Combinational, Vec::new(), None);
 
-        let table =
-            HdlirProcessTable::from_processes([first.clone(), second.clone()])
-                .expect("unique process IDs");
+        let table = HdlirProcessTable::from_processes([first.clone(), second.clone()])
+            .expect("unique process IDs");
 
         assert_eq!(table.len(), 2);
         assert_eq!(table.get(process_id(1)), Some(&first));
@@ -928,10 +909,8 @@ mod tests {
 
     #[test]
     fn process_table_rejects_duplicate_identity_without_mutation() {
-        let original =
-            process(1, HdlirProcessKind::Combinational, Vec::new(), None);
-        let duplicate =
-            process(1, HdlirProcessKind::Combinational, Vec::new(), None);
+        let original = process(1, HdlirProcessKind::Combinational, Vec::new(), None);
+        let duplicate = process(1, HdlirProcessKind::Combinational, Vec::new(), None);
 
         let mut table = HdlirProcessTable::new();
         table.insert(original.clone()).expect("first insertion");
@@ -952,14 +931,14 @@ mod tests {
         let second = process(2, HdlirProcessKind::Combinational, Vec::new(), None);
         let third = process(3, HdlirProcessKind::Combinational, Vec::new(), None);
 
-        let mut table = HdlirProcessTable::from_processes([
-            first.clone(),
-            second.clone(),
-            third.clone(),
-        ])
-        .expect("unique process IDs");
+        let mut table =
+            HdlirProcessTable::from_processes([first.clone(), second.clone(), third.clone()])
+                .expect("unique process IDs");
 
-        assert_eq!(table.remove(process_id(2)).expect("valid index"), Some(second));
+        assert_eq!(
+            table.remove(process_id(2)).expect("valid index"),
+            Some(second)
+        );
         assert_eq!(
             table.ids().collect::<Vec<_>>(),
             vec![process_id(1), process_id(3)]
@@ -972,7 +951,10 @@ mod tests {
     fn removing_unknown_identity_is_a_no_op() {
         let mut table = HdlirProcessTable::new();
 
-        assert_eq!(table.remove(process_id(99)).expect("valid empty table"), None);
+        assert_eq!(
+            table.remove(process_id(99)).expect("valid empty table"),
+            None
+        );
         assert!(table.is_empty());
     }
 }

@@ -356,19 +356,9 @@ use std::fmt;
 use crate::quantum::ir::qubit::QubitId;
 
 use super::channel::{
-    validate_sequential_composition,
-    validate_tensor_product,
-    ChannelAccuracy,
-    ChannelCapability,
-    ChannelDescriptor,
-    ChannelError,
-    ChannelId,
-    ChannelPhysicality,
-    ChannelRepresentation,
-    ChannelResourceRequirements,
-    ChannelResult,
-    ChannelSupport,
-    QuantumChannel,
+    validate_sequential_composition, validate_tensor_product, ChannelAccuracy, ChannelCapability,
+    ChannelDescriptor, ChannelError, ChannelId, ChannelPhysicality, ChannelRepresentation,
+    ChannelResourceRequirements, ChannelResult, ChannelSupport, QuantumChannel,
 };
 
 // =============================================================================
@@ -530,10 +520,7 @@ impl GeneralizedChannelConfig {
 
     /// Sets descriptive resource requirements.
     #[must_use]
-    pub const fn with_resources(
-        mut self,
-        resources: ChannelResourceRequirements,
-    ) -> Self {
+    pub const fn with_resources(mut self, resources: ChannelResourceRequirements) -> Self {
         self.resources = resources;
         self
     }
@@ -550,11 +537,7 @@ impl GeneralizedChannelConfig {
 
         validate_capabilities(&self.required_capabilities)?;
 
-        validate_capability_consistency(
-            &self.support,
-            self.accuracy,
-            &self.required_capabilities,
-        )?;
+        validate_capability_consistency(&self.support, self.accuracy, &self.required_capabilities)?;
 
         Ok(())
     }
@@ -713,10 +696,7 @@ impl GeneralizedChannel {
     ///
     /// Actual mathematical composition belongs to the appropriate concrete
     /// representation or `channel/composition.rs`.
-    pub fn can_compose_sequentially(
-        &self,
-        next: &GeneralizedChannel,
-    ) -> ChannelResult<()> {
+    pub fn can_compose_sequentially(&self, next: &GeneralizedChannel) -> ChannelResult<()> {
         validate_sequential_composition(self, next)
     }
 
@@ -724,10 +704,7 @@ impl GeneralizedChannel {
     /// product with another generalized channel.
     ///
     /// Actual tensor-product materialization remains outside this module.
-    pub fn can_tensor_product(
-        &self,
-        other: &GeneralizedChannel,
-    ) -> ChannelResult<()> {
+    pub fn can_tensor_product(&self, other: &GeneralizedChannel) -> ChannelResult<()> {
         validate_tensor_product(self, other)
     }
 
@@ -806,9 +783,7 @@ impl QuantumChannel for GeneralizedChannel {
 /// Validates the declared capability list.
 ///
 /// Capabilities are semantic requirements, not machine-size limits.
-fn validate_capabilities(
-    capabilities: &[ChannelCapability],
-) -> ChannelResult<()> {
+fn validate_capabilities(capabilities: &[ChannelCapability]) -> ChannelResult<()> {
     for (index, capability) in capabilities.iter().enumerate() {
         if capabilities
             .iter()
@@ -955,13 +930,11 @@ mod tests {
     }
 
     fn one_qubit_support(id: u64) -> ChannelSupport {
-        ChannelSupport::square(vec![
-            super::super::channel::ChannelSubsystem::new(
-                super::super::channel::ChannelSubsystemId::Qubit(qubit(id)),
-                2,
-            )
-            .expect("qubit subsystem must be valid"),
-        ])
+        ChannelSupport::square(vec![super::super::channel::ChannelSubsystem::new(
+            super::super::channel::ChannelSubsystemId::Qubit(qubit(id)),
+            2,
+        )
+        .expect("qubit subsystem must be valid")])
         .expect("support must be valid")
     }
 
@@ -1078,8 +1051,7 @@ mod tests {
         )
         .expect("valid output");
 
-        let support = ChannelSupport::new(vec![input], vec![output])
-            .expect("support is valid");
+        let support = ChannelSupport::new(vec![input], vec![output]).expect("support is valid");
 
         let channel = from_support(
             ChannelId::from_u128(6),
@@ -1097,8 +1069,7 @@ mod tests {
 
     #[test]
     fn approximate_channel_requires_explicit_approximation_capability() {
-        let accuracy = ChannelAccuracy::approximate(1.0e-9)
-            .expect("valid tolerance");
+        let accuracy = ChannelAccuracy::approximate(1.0e-9).expect("valid tolerance");
 
         let result = GeneralizedChannelConfig::new(
             ChannelId::from_u128(7),
@@ -1119,8 +1090,7 @@ mod tests {
 
     #[test]
     fn approximate_channel_can_be_declared_explicitly() {
-        let accuracy =
-            ChannelAccuracy::approximate(1.0e-9).expect("valid tolerance");
+        let accuracy = ChannelAccuracy::approximate(1.0e-9).expect("valid tolerance");
 
         let channel = from_support(
             ChannelId::from_u128(8),
@@ -1150,10 +1120,7 @@ mod tests {
             ],
         );
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::IncompatibleComposition)
-        ));
+        assert!(matches!(result, Err(ChannelError::IncompatibleComposition)));
     }
 
     #[test]
@@ -1272,8 +1239,7 @@ mod tests {
     #[test]
     fn extension_kind_is_stable() {
         let kind =
-            GeneralizedChannelKind::extension("bosonic-process")
-                .expect("valid extension name");
+            GeneralizedChannelKind::extension("bosonic-process").expect("valid extension name");
 
         assert_eq!(kind.as_str(), "bosonic-process");
         assert_eq!(kind.to_string(), "bosonic-process");
@@ -1281,11 +1247,7 @@ mod tests {
 
     #[test]
     fn resource_requirements_remain_descriptive() {
-        let requirements = ChannelResourceRequirements::known(
-            Some(1024),
-            Some(8192),
-            Some(16384),
-        );
+        let requirements = ChannelResourceRequirements::known(Some(1024), Some(8192), Some(16384));
 
         let channel = GeneralizedChannel::new(
             GeneralizedChannelConfig::new(
@@ -1301,14 +1263,8 @@ mod tests {
         )
         .expect("channel must be valid");
 
-        assert_eq!(
-            channel.resource_requirements().scalar_elements,
-            Some(1024)
-        );
-        assert_eq!(
-            channel.resource_requirements().memory_bytes,
-            Some(8192)
-        );
+        assert_eq!(channel.resource_requirements().scalar_elements, Some(1024));
+        assert_eq!(channel.resource_requirements().memory_bytes, Some(8192));
         assert_eq!(
             channel.resource_requirements().arithmetic_operations,
             Some(16384)
@@ -1346,9 +1302,7 @@ mod tests {
         )
         .expect("bosonic truncation");
 
-        let support =
-            ChannelSupport::square(vec![qutrit, mode])
-                .expect("mixed modality support");
+        let support = ChannelSupport::square(vec![qutrit, mode]).expect("mixed modality support");
 
         let channel = from_support(
             ChannelId::from_u128(20),

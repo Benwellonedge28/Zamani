@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -92,8 +91,7 @@ use crate::frontend::semantic::domains::hdl::HdlId;
 use crate::hdl::design::signal::HdlSignal;
 use crate::hdl::expressions::{HdlExpressionRole, HdlExpressionUse};
 use crate::hdl::logic::assignment::{
-    AssignmentContext, AssignmentError, AssignmentTypeChecker,
-    AssignmentValidation, HdlAssignment,
+    AssignmentContext, AssignmentError, AssignmentTypeChecker, AssignmentValidation, HdlAssignment,
 };
 
 /// Version of the public sequential-contract API.
@@ -161,24 +159,28 @@ pub enum SequentialError {
 impl fmt::Display for SequentialError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidEventExpressionRole => formatter.write_str(
-                "sequential event source must have an event, clock, or reset role",
-            ),
+            Self::InvalidEventExpressionRole => formatter
+                .write_str("sequential event source must have an event, clock, or reset role"),
             Self::EmptyEventSpecification => {
                 formatter.write_str("sequential event specification cannot be empty")
             }
             Self::DuplicateEventQualifier { qualifier } => {
-                write!(formatter, "duplicate sequential event qualifier {qualifier:?}")
+                write!(
+                    formatter,
+                    "duplicate sequential event qualifier {qualifier:?}"
+                )
             }
-            Self::ConflictingEventQualifiers => formatter.write_str(
-                "a sequential event cannot be both synchronous and asynchronous",
-            ),
+            Self::ConflictingEventQualifiers => formatter
+                .write_str("a sequential event cannot be both synchronous and asynchronous"),
             Self::WrongAssignmentContext { actual } => write!(
                 formatter,
                 "sequential assignment validation received context {actual:?}",
             ),
             Self::AssignmentValidation(error) => {
-                write!(formatter, "sequential assignment validation failed: {error}")
+                write!(
+                    formatter,
+                    "sequential assignment validation failed: {error}"
+                )
             }
         }
     }
@@ -338,11 +340,7 @@ pub trait SequentialEventChecker {
     ///
     /// Return `Indeterminate` when the event's meaning cannot yet be
     /// established. Do not treat that outcome as success.
-    fn check_event(
-        &self,
-        region: &HdlId,
-        event: &SequentialEvent,
-    ) -> EventSourceValidity;
+    fn check_event(&self, region: &HdlId, event: &SequentialEvent) -> EventSourceValidity;
 }
 
 /// Summary of checking a sequential event specification.
@@ -456,9 +454,7 @@ pub fn validate_sequential_assignment(
         .map_err(SequentialError::AssignmentValidation)
 }
 
-fn validate_qualifiers(
-    qualifiers: &[SequentialEventQualifier],
-) -> Result<(), SequentialError> {
+fn validate_qualifiers(qualifiers: &[SequentialEventQualifier]) -> Result<(), SequentialError> {
     let mut saw_async = false;
     let mut saw_sync = false;
 

@@ -681,19 +681,15 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-pub mod policy;
-pub mod asap;
 pub mod alap;
+pub mod asap;
+pub mod hybrid;
+pub mod policy;
 pub mod priority;
 pub mod resource_aware;
-pub mod hybrid;
 
 pub use policy::{
-    Determinism,
-    SchedulingObjective,
-    SchedulingPolicy,
-    SchedulingPolicyKind,
-    TieBreakRule,
+    Determinism, SchedulingObjective, SchedulingPolicy, SchedulingPolicyKind, TieBreakRule,
 };
 
 // Re-export the custom-policy identifier when it is part of the foundational

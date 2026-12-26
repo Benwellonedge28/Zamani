@@ -927,10 +927,7 @@ impl StructField {
     ///
     /// Field names must be non-empty and must contain only characters
     /// permitted by the canonical IR identifier policy.
-    pub fn new(
-        name: impl Into<String>,
-        ty: IrType,
-    ) -> Result<Self, TypeError> {
+    pub fn new(name: impl Into<String>, ty: IrType) -> Result<Self, TypeError> {
         let name = name.into();
 
         validate_identifier(&name)?;
@@ -967,9 +964,7 @@ impl StructType {
         for (index, field) in fields.iter().enumerate() {
             for other in fields.iter().skip(index + 1) {
                 if field.name == other.name {
-                    return Err(TypeError::DuplicateFieldName(
-                        field.name.clone(),
-                    ));
+                    return Err(TypeError::DuplicateFieldName(field.name.clone()));
                 }
             }
         }
@@ -1335,7 +1330,6 @@ pub enum IrType {
     // -------------------------------------------------------------------------
     // Fundamental types
     // -------------------------------------------------------------------------
-
     /// No value.
     Unit,
 
@@ -1363,7 +1357,6 @@ pub enum IrType {
     // -------------------------------------------------------------------------
     // Quantum types
     // -------------------------------------------------------------------------
-
     /// Logical quantum resource.
     Qubit,
 
@@ -1392,7 +1385,6 @@ pub enum IrType {
     // -------------------------------------------------------------------------
     // Semantic numeric/physical quantities
     // -------------------------------------------------------------------------
-
     /// Mathematical angle.
     Angle(AngleType),
 
@@ -1411,7 +1403,6 @@ pub enum IrType {
     // -------------------------------------------------------------------------
     // Containers
     // -------------------------------------------------------------------------
-
     /// Homogeneous array.
     Array(ArrayType),
 
@@ -1430,14 +1421,12 @@ pub enum IrType {
     // -------------------------------------------------------------------------
     // Functions
     // -------------------------------------------------------------------------
-
     /// Function signature.
     Function(FunctionType),
 
     // -------------------------------------------------------------------------
     // Named/extensible types
     // -------------------------------------------------------------------------
-
     /// Reference to a declared type.
     Named(NamedType),
 
@@ -1655,10 +1644,7 @@ impl IrType {
     /// Returns whether this is a logical-qubit type.
     #[must_use]
     pub const fn is_logical_qubit(&self) -> bool {
-        matches!(
-            self,
-            Self::Qubit | Self::QubitRef(_) | Self::QubitArray(_)
-        )
+        matches!(self, Self::Qubit | Self::QubitRef(_) | Self::QubitArray(_))
     }
 
     /// Returns whether this is a physical-qubit type.
@@ -1666,9 +1652,7 @@ impl IrType {
     pub const fn is_physical_qubit(&self) -> bool {
         matches!(
             self,
-            Self::PhysicalQubit
-                | Self::PhysicalQubitRef(_)
-                | Self::PhysicalQubitArray(_)
+            Self::PhysicalQubit | Self::PhysicalQubitRef(_) | Self::PhysicalQubitArray(_)
         )
     }
 
@@ -1713,8 +1697,7 @@ impl IrType {
     pub fn array_dimension(&self) -> Option<&Dimension> {
         match self {
             Self::Array(array) => Some(array.dimension()),
-            Self::QubitArray(dimension)
-            | Self::PhysicalQubitArray(dimension) => Some(dimension),
+            Self::QubitArray(dimension) | Self::PhysicalQubitArray(dimension) => Some(dimension),
             _ => None,
         }
     }
@@ -1848,23 +1831,12 @@ impl IrType {
         }
 
         match (self, target) {
-            (
-                Self::QubitRef(_),
-                Self::Qubit,
-            )
-            | (
-                Self::PhysicalQubitRef(_),
-                Self::PhysicalQubit,
-            ) => true,
+            (Self::QubitRef(_), Self::Qubit) | (Self::PhysicalQubitRef(_), Self::PhysicalQubit) => {
+                true
+            }
 
-            (
-                Self::QubitArray(_),
-                Self::Qubit,
-            )
-            | (
-                Self::PhysicalQubitArray(_),
-                Self::PhysicalQubit,
-            ) => false,
+            (Self::QubitArray(_), Self::Qubit)
+            | (Self::PhysicalQubitArray(_), Self::PhysicalQubit) => false,
 
             _ => false,
         }
@@ -1880,35 +1852,14 @@ impl IrType {
         }
 
         match (self, target) {
-            (
-                Self::SignedInteger(_),
-                Self::SignedInteger(_),
-            )
-            | (
-                Self::UnsignedInteger(_),
-                Self::UnsignedInteger(_),
-            )
-            | (
-                Self::Float(_),
-                Self::Float(_),
-            )
-            | (
-                Self::Complex(_),
-                Self::Complex(_),
-            ) => true,
+            (Self::SignedInteger(_), Self::SignedInteger(_))
+            | (Self::UnsignedInteger(_), Self::UnsignedInteger(_))
+            | (Self::Float(_), Self::Float(_))
+            | (Self::Complex(_), Self::Complex(_)) => true,
 
-            (
-                Self::SignedInteger(_),
-                Self::Float(_),
-            )
-            | (
-                Self::UnsignedInteger(_),
-                Self::Float(_),
-            )
-            | (
-                Self::Float(_),
-                Self::Complex(_),
-            ) => true,
+            (Self::SignedInteger(_), Self::Float(_))
+            | (Self::UnsignedInteger(_), Self::Float(_))
+            | (Self::Float(_), Self::Complex(_)) => true,
 
             _ => false,
         }
@@ -2048,21 +1999,13 @@ pub enum TypeError {
 impl fmt::Display for TypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidArrayDimension => {
-                f.write_str("invalid array dimension")
-            }
+            Self::InvalidArrayDimension => f.write_str("invalid array dimension"),
 
-            Self::InvalidStructure => {
-                f.write_str("invalid type structure")
-            }
+            Self::InvalidStructure => f.write_str("invalid type structure"),
 
-            Self::EmptyName => {
-                f.write_str("type name must not be empty")
-            }
+            Self::EmptyName => f.write_str("type name must not be empty"),
 
-            Self::InvalidName => {
-                f.write_str("type name contains invalid characters")
-            }
+            Self::InvalidName => f.write_str("type name contains invalid characters"),
 
             Self::DuplicateFieldName(name) => {
                 write!(f, "duplicate struct field name: {name}")
@@ -2119,9 +2062,7 @@ fn validate_identifier(name: &str) -> Result<(), TypeError> {
         return Err(TypeError::InvalidName);
     }
 
-    if characters.any(|character| {
-        !(character == '_' || character.is_ascii_alphanumeric())
-    }) {
+    if characters.any(|character| !(character == '_' || character.is_ascii_alphanumeric())) {
         return Err(TypeError::InvalidName);
     }
 
@@ -2190,7 +2131,10 @@ mod tests {
         let ty = IrType::qubit_array(dimension);
 
         assert!(ty.is_valid());
-        assert_eq!(ty.array_dimension().and_then(Dimension::static_size), Some(u64::MAX));
+        assert_eq!(
+            ty.array_dimension().and_then(Dimension::static_size),
+            Some(u64::MAX)
+        );
     }
 
     #[test]
@@ -2223,18 +2167,13 @@ mod tests {
 
     #[test]
     fn struct_rejects_duplicate_fields() {
-        let first = StructField::new("a", IrType::Bool)
-            .expect("valid field");
+        let first = StructField::new("a", IrType::Bool).expect("valid field");
 
-        let second = StructField::new("a", IrType::I64())
-            .expect("valid field");
+        let second = StructField::new("a", IrType::I64()).expect("valid field");
 
         let result = StructType::new(vec![first, second]);
 
-        assert!(matches!(
-            result,
-            Err(TypeError::DuplicateFieldName(_))
-        ));
+        assert!(matches!(result, Err(TypeError::DuplicateFieldName(_))));
     }
 
     #[test]
@@ -2286,8 +2225,7 @@ mod tests {
 
     #[test]
     fn physical_identity_is_assignable_to_physical_resource_type() {
-        let concrete =
-            IrType::physical_qubit_ref(PhysicalQubitId::new(5));
+        let concrete = IrType::physical_qubit_ref(PhysicalQubitId::new(5));
         let general = IrType::PhysicalQubit;
 
         assert!(concrete.is_assignable_to(&general));
@@ -2305,10 +2243,7 @@ mod tests {
 
     #[test]
     fn canonical_names_are_deterministic() {
-        let ty = IrType::array(
-            IrType::Qubit,
-            Dimension::Static(128),
-        );
+        let ty = IrType::array(IrType::Qubit, Dimension::Static(128));
 
         assert_eq!(ty.canonical_name(), "[qubit; 128]");
         assert_eq!(ty.canonical_name(), ty.to_string());

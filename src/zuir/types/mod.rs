@@ -109,23 +109,9 @@ pub mod type_id;
 // -------------------------------------------------------------------------
 
 pub use type_def::{
-    ConstantArgument,
-    Dimension,
-    FieldDef,
-    FunctionParameter,
-    IntegerSignedness,
-    IntegerWidth,
-    ParameterMode,
-    SymbolicExpression,
-    TypeArgument,
-    TypeAttribute,
-    TypeConstraint,
-    TypeDef,
-    TypeDefError,
-    TypeKind,
-    TypeRef,
-    TypeVisibility,
-    VariantDef,
+    ConstantArgument, Dimension, FieldDef, FunctionParameter, IntegerSignedness, IntegerWidth,
+    ParameterMode, SymbolicExpression, TypeArgument, TypeAttribute, TypeConstraint, TypeDef,
+    TypeDefError, TypeKind, TypeRef, TypeVisibility, VariantDef,
 };
 
 // -------------------------------------------------------------------------
@@ -135,12 +121,7 @@ pub use type_def::{
 // type_id.rs provides the type-specific identity façade.
 // -------------------------------------------------------------------------
 
-pub use type_id::{
-    TypeId,
-    TypeIdAllocator,
-    TypeIdentityError,
-    TypeKey,
-};
+pub use type_id::{TypeId, TypeIdAllocator, TypeIdentityError, TypeKey};
 
 // -------------------------------------------------------------------------
 // Symbolic constraints
@@ -149,19 +130,9 @@ pub use type_id::{
 // -------------------------------------------------------------------------
 
 pub use constraints::{
-    Constraint,
-    ConstraintEnvironment,
-    ConstraintError,
-    ConstraintEvaluator,
-    ConstraintExpression,
-    ConstraintOutcome,
-    ConstraintSet,
-    ConstraintSetOutcome,
-    ConstraintVariable,
-    DimensionConstraint,
-    LiteralConstraintEvaluator,
-    Natural,
-    Relation,
+    Constraint, ConstraintEnvironment, ConstraintError, ConstraintEvaluator, ConstraintExpression,
+    ConstraintOutcome, ConstraintSet, ConstraintSetOutcome, ConstraintVariable,
+    DimensionConstraint, LiteralConstraintEvaluator, Natural, Relation,
 };
 
 // -------------------------------------------------------------------------
@@ -171,15 +142,8 @@ pub use constraints::{
 // -------------------------------------------------------------------------
 
 pub use layout::{
-    LayoutError,
-    LayoutField,
-    LayoutIntegerWidth,
-    LayoutParameter,
-    LayoutPolicy,
-    LayoutShape,
-    LayoutTypeArgument,
-    LayoutVariant,
-    LogicalLayout,
+    LayoutError, LayoutField, LayoutIntegerWidth, LayoutParameter, LayoutPolicy, LayoutShape,
+    LayoutTypeArgument, LayoutVariant, LogicalLayout,
 };
 
 // -------------------------------------------------------------------------
@@ -190,12 +154,6 @@ pub use layout::{
 // -------------------------------------------------------------------------
 
 pub use compatibility::{
-    Compatibility,
-    CompatibilityBudget,
-    CompatibilityChecker,
-    CompatibilityReason,
-    ConversionDecision,
-    ConversionPolicy,
-    IdentityOnlyConversionPolicy,
-    TypeResolver,
+    Compatibility, CompatibilityBudget, CompatibilityChecker, CompatibilityReason,
+    ConversionDecision, ConversionPolicy, IdentityOnlyConversionPolicy, TypeResolver,
 };

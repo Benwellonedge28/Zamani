@@ -290,12 +290,7 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::ops::{Range, RangeInclusive};
 
-use super::super::circuit::{
-    CircuitView,
-    OperationId,
-    OperationRef,
-    RegionId,
-};
+use super::super::circuit::{CircuitView, OperationId, OperationRef, RegionId};
 
 // =============================================================================
 // Result / error types
@@ -457,10 +452,9 @@ impl fmt::Display for RegionError {
                 "region {region} has invalid nesting with {conflicting}"
             ),
 
-            Self::OverlappingSiblings { first, second } => write!(
-                formatter,
-                "sibling regions {first} and {second} overlap"
-            ),
+            Self::OverlappingSiblings { first, second } => {
+                write!(formatter, "sibling regions {first} and {second} overlap")
+            }
 
             Self::InvalidPartition { expected, actual } => write!(
                 formatter,
@@ -468,10 +462,9 @@ impl fmt::Display for RegionError {
                  covered {actual:?}"
             ),
 
-            Self::PartitionOverlap { first, second } => write!(
-                formatter,
-                "partition regions {first} and {second} overlap"
-            ),
+            Self::PartitionOverlap { first, second } => {
+                write!(formatter, "partition regions {first} and {second} overlap")
+            }
 
             Self::PartitionGap { start, end } => write!(
                 formatter,
@@ -939,78 +932,52 @@ impl Region {
     }
 
     /// Sets the region's entry and exit boundary policies.
-    pub fn with_boundaries(
-        mut self,
-        entry: RegionBoundary,
-        exit: RegionBoundary,
-    ) -> Self {
+    pub fn with_boundaries(mut self, entry: RegionBoundary, exit: RegionBoundary) -> Self {
         self.entry_boundary = entry;
         self.exit_boundary = exit;
         self
     }
 
     /// Sets the region optimization policy.
-    pub fn with_policy(
-        mut self,
-        policy: RegionPolicy,
-    ) -> Self {
+    pub fn with_policy(mut self, policy: RegionPolicy) -> Self {
         self.policy = policy;
         self
     }
 
     /// Sets the parent region.
-    pub fn with_parent(
-        mut self,
-        parent: RegionId,
-    ) -> Self {
+    pub fn with_parent(mut self, parent: RegionId) -> Self {
         self.parent = Some(parent);
         self
     }
 
     /// Sets a diagnostic/provenance label.
-    pub fn with_label(
-        mut self,
-        label: RegionLabel,
-    ) -> Self {
+    pub fn with_label(mut self, label: RegionLabel) -> Self {
         self.label = Some(label);
         self
     }
 
     /// Returns true when an operation index lies inside the region.
     #[must_use]
-    pub const fn contains_index(
-        &self,
-        index: usize,
-    ) -> bool {
+    pub const fn contains_index(&self, index: usize) -> bool {
         index >= self.range.start && index < self.range.end
     }
 
     /// Returns true when the region contains an operation ID from the same
     /// invocation.
     #[must_use]
-    pub const fn contains_operation(
-        &self,
-        operation: OperationId,
-    ) -> bool {
+    pub const fn contains_operation(&self, operation: OperationId) -> bool {
         self.contains_index(operation.index())
     }
 
     /// Returns true when this region fully contains another region.
     #[must_use]
-    pub fn contains_region(
-        &self,
-        other: &Self,
-    ) -> bool {
-        self.range.start <= other.range.start
-            && other.range.end <= self.range.end
+    pub fn contains_region(&self, other: &Self) -> bool {
+        self.range.start <= other.range.start && other.range.end <= self.range.end
     }
 
     /// Returns true when this region strictly contains another region.
     #[must_use]
-    pub fn strictly_contains_region(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn strictly_contains_region(&self, other: &Self) -> bool {
         self.contains_region(other) && self.range != other.range
     }
 
@@ -1018,39 +985,25 @@ impl Region {
     ///
     /// Two empty regions at the same insertion point do not overlap.
     #[must_use]
-    pub fn overlaps(
-        &self,
-        other: &Self,
-    ) -> bool {
-        self.range.start < other.range.end
-            && other.range.start < self.range.end
+    pub fn overlaps(&self, other: &Self) -> bool {
+        self.range.start < other.range.end && other.range.start < self.range.end
     }
 
     /// Returns true when the two regions are adjacent.
     #[must_use]
-    pub fn is_adjacent(
-        &self,
-        other: &Self,
-    ) -> bool {
-        self.range.end == other.range.start
-            || other.range.end == self.range.start
+    pub fn is_adjacent(&self, other: &Self) -> bool {
+        self.range.end == other.range.start || other.range.end == self.range.start
     }
 
     /// Returns true when the two regions are disjoint.
     #[must_use]
-    pub fn is_disjoint(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn is_disjoint(&self, other: &Self) -> bool {
         !self.overlaps(other)
     }
 
     /// Returns the intersection of two regions when one exists.
     #[must_use]
-    pub fn intersection(
-        &self,
-        other: &Self,
-    ) -> Option<Range<usize>> {
+    pub fn intersection(&self, other: &Self) -> Option<Range<usize>> {
         let start = self.range.start.max(other.range.start);
         let end = self.range.end.min(other.range.end);
 
@@ -1062,12 +1015,8 @@ impl Region {
     /// This operation is purely structural. It does not claim that the union
     /// is semantically optimizable as one region.
     #[must_use]
-    pub fn hull(
-        &self,
-        other: &Self,
-    ) -> Range<usize> {
-        self.range.start.min(other.range.start)
-            ..self.range.end.max(other.range.end)
+    pub fn hull(&self, other: &Self) -> Range<usize> {
+        self.range.start.min(other.range.start)..self.range.end.max(other.range.end)
     }
 
     /// Returns true when this region can be treated as an ordinary local
@@ -1093,23 +1042,16 @@ impl Region {
     /// permission.
     #[must_use]
     pub const fn requires_boundary_permission(&self) -> bool {
-        self.entry_boundary.requires_permission()
-            || self.exit_boundary.requires_permission()
+        self.entry_boundary.requires_permission() || self.exit_boundary.requires_permission()
     }
 
     /// Validates this region against a circuit view.
-    pub fn validate(
-        &self,
-        view: &CircuitView<'_>,
-    ) -> RegionResult<()> {
+    pub fn validate(&self, view: &CircuitView<'_>) -> RegionResult<()> {
         validate_range(&self.range, view.len())
     }
 
     /// Creates an immutable view over this region.
-    pub fn view<'a>(
-        &'a self,
-        circuit: &'a CircuitView<'a>,
-    ) -> RegionResult<RegionView<'a>> {
+    pub fn view<'a>(&'a self, circuit: &'a CircuitView<'a>) -> RegionResult<RegionView<'a>> {
         self.validate(circuit)?;
 
         Ok(RegionView {
@@ -1130,19 +1072,13 @@ impl Ord for Region {
 }
 
 impl PartialOrd for Region {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl fmt::Display for Region {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "{} {}..{}",
@@ -1165,10 +1101,7 @@ pub struct RegionView<'a> {
 }
 
 impl<'a> fmt::Debug for RegionView<'a> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("RegionView")
             .field("region", &self.region)
@@ -1221,17 +1154,12 @@ impl<'a> RegionView<'a> {
     }
 
     /// Returns an operation by region-relative index.
-    pub fn operation(
-        &self,
-        relative_index: usize,
-    ) -> RegionResult<OperationRef<'a>> {
-        let absolute_index = self
-            .region
-            .start()
-            .checked_add(relative_index)
-            .ok_or(RegionError::ArithmeticOverflow {
+    pub fn operation(&self, relative_index: usize) -> RegionResult<OperationRef<'a>> {
+        let absolute_index = self.region.start().checked_add(relative_index).ok_or(
+            RegionError::ArithmeticOverflow {
                 calculation: "region-relative operation index",
-            })?;
+            },
+        )?;
 
         if absolute_index >= self.region.end() {
             return Err(RegionError::OperationOutsideRegion {
@@ -1250,10 +1178,7 @@ impl<'a> RegionView<'a> {
 
     /// Returns an operation by absolute circuit index after verifying that the
     /// operation belongs to this region.
-    pub fn operation_absolute(
-        &self,
-        absolute_index: usize,
-    ) -> RegionResult<OperationRef<'a>> {
+    pub fn operation_absolute(&self, absolute_index: usize) -> RegionResult<OperationRef<'a>> {
         if !self.region.contains_index(absolute_index) {
             return Err(RegionError::OperationOutsideRegion {
                 index: absolute_index,
@@ -1399,16 +1324,11 @@ impl RegionSet {
     }
 
     /// Returns the region at a deterministic collection index.
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> RegionResult<&Region> {
-        self.regions
-            .get(index)
-            .ok_or(RegionError::IndexOutOfRange {
-                index,
-                len: self.regions.len(),
-            })
+    pub fn get(&self, index: usize) -> RegionResult<&Region> {
+        self.regions.get(index).ok_or(RegionError::IndexOutOfRange {
+            index,
+            len: self.regions.len(),
+        })
     }
 
     /// Returns all regions in insertion order.
@@ -1423,11 +1343,12 @@ impl RegionSet {
     }
 
     /// Adds a region after validating ID uniqueness.
-    pub fn push(
-        &mut self,
-        region: Region,
-    ) -> RegionResult<()> {
-        if self.regions.iter().any(|existing| existing.id() == region.id()) {
+    pub fn push(&mut self, region: Region) -> RegionResult<()> {
+        if self
+            .regions
+            .iter()
+            .any(|existing| existing.id() == region.id())
+        {
             return Err(RegionError::DuplicateRegionId { id: region.id() });
         }
 
@@ -1451,10 +1372,7 @@ impl RegionSet {
 
     /// Finds a region by ID.
     #[must_use]
-    pub fn find(
-        &self,
-        id: RegionId,
-    ) -> Option<&Region> {
+    pub fn find(&self, id: RegionId) -> Option<&Region> {
         self.regions.iter().find(|region| region.id() == id)
     }
 
@@ -1463,10 +1381,7 @@ impl RegionSet {
     /// If several nested regions contain the operation, the smallest region
     /// is returned.
     #[must_use]
-    pub fn innermost_containing(
-        &self,
-        index: usize,
-    ) -> Option<&Region> {
+    pub fn innermost_containing(&self, index: usize) -> Option<&Region> {
         self.regions
             .iter()
             .filter(|region| region.contains_index(index))
@@ -1480,10 +1395,7 @@ impl RegionSet {
 
     /// Finds the outermost region containing an operation index.
     #[must_use]
-    pub fn outermost_containing(
-        &self,
-        index: usize,
-    ) -> Option<&Region> {
+    pub fn outermost_containing(&self, index: usize) -> Option<&Region> {
         self.regions
             .iter()
             .filter(|region| region.contains_index(index))
@@ -1496,10 +1408,7 @@ impl RegionSet {
     }
 
     /// Validates IDs, ranges, and nesting relationships.
-    pub fn validate(
-        &self,
-        view: &CircuitView<'_>,
-    ) -> RegionResult<()> {
+    pub fn validate(&self, view: &CircuitView<'_>) -> RegionResult<()> {
         for region in &self.regions {
             region.validate(view)?;
         }
@@ -1507,23 +1416,17 @@ impl RegionSet {
         for (index, first) in self.regions.iter().enumerate() {
             for second in self.regions.iter().skip(index + 1) {
                 if first.id() == second.id() {
-                    return Err(RegionError::DuplicateRegionId {
-                        id: first.id(),
-                    });
+                    return Err(RegionError::DuplicateRegionId { id: first.id() });
                 }
 
-                if first.parent() == Some(second.id())
-                    && !second.contains_region(first)
-                {
+                if first.parent() == Some(second.id()) && !second.contains_region(first) {
                     return Err(RegionError::ParentDoesNotContainChild {
                         parent: second.id(),
                         child: first.id(),
                     });
                 }
 
-                if second.parent() == Some(first.id())
-                    && !first.contains_region(second)
-                {
+                if second.parent() == Some(first.id()) && !first.contains_region(second) {
                     return Err(RegionError::ParentDoesNotContainChild {
                         parent: first.id(),
                         child: second.id(),
@@ -1540,10 +1443,7 @@ impl RegionSet {
     ///
     /// Nested regions are not valid in a partition because a partition is
     /// specifically a flat decomposition.
-    pub fn validate_partition(
-        &self,
-        range: Range<usize>,
-    ) -> RegionResult<()> {
+    pub fn validate_partition(&self, range: Range<usize>) -> RegionResult<()> {
         let mut regions: Vec<&Region> = self
             .regions
             .iter()
@@ -1595,16 +1495,10 @@ impl RegionSet {
 
     /// Returns the number of regions that overlap the supplied range.
     #[must_use]
-    pub fn count_overlapping(
-        &self,
-        range: Range<usize>,
-    ) -> usize {
+    pub fn count_overlapping(&self, range: Range<usize>) -> usize {
         self.regions
             .iter()
-            .filter(|region| {
-                region.range().start < range.end
-                    && range.start < region.range().end
-            })
+            .filter(|region| region.range().start < range.end && range.start < region.range().end)
             .count()
     }
 }
@@ -1638,9 +1532,7 @@ impl RegionTree {
     /// Parent relationships explicitly declared through `Region::with_parent`
     /// are checked. For regions without an explicit parent, the smallest
     /// strictly containing region is selected.
-    pub fn build(
-        regions: &RegionSet,
-    ) -> RegionResult<Self> {
+    pub fn build(regions: &RegionSet) -> RegionResult<Self> {
         let mut sorted = regions.sorted();
 
         // Deterministic ordering is required for deterministic implicit parent
@@ -1656,13 +1548,14 @@ impl RegionTree {
 
         for region in &sorted {
             let parent = if let Some(explicit_parent) = region.parent() {
-                let parent_region = regions
-                    .find(explicit_parent)
-                    .ok_or(RegionError::InvalidRelationship {
-                        first: region.id(),
-                        second: explicit_parent,
-                        message: "explicit parent does not exist",
-                    })?;
+                let parent_region =
+                    regions
+                        .find(explicit_parent)
+                        .ok_or(RegionError::InvalidRelationship {
+                            first: region.id(),
+                            second: explicit_parent,
+                            message: "explicit parent does not exist",
+                        })?;
 
                 if !parent_region.strictly_contains_region(region) {
                     return Err(RegionError::ParentDoesNotContainChild {
@@ -1676,8 +1569,7 @@ impl RegionTree {
                 sorted
                     .iter()
                     .filter(|candidate| {
-                        candidate.id() != region.id()
-                            && candidate.strictly_contains_region(region)
+                        candidate.id() != region.id() && candidate.strictly_contains_region(region)
                     })
                     .min_by(|a, b| {
                         a.len()
@@ -1689,10 +1581,7 @@ impl RegionTree {
             };
 
             if let Some(parent) = parent {
-                if let Some((_, child_ids)) = children
-                    .iter_mut()
-                    .find(|(id, _)| *id == parent)
-                {
+                if let Some((_, child_ids)) = children.iter_mut().find(|(id, _)| *id == parent) {
                     child_ids.push(region.id());
                 } else {
                     return Err(RegionError::InvalidRelationship {
@@ -1716,21 +1605,22 @@ impl RegionTree {
         for (_, child_ids) in &children {
             for (left_index, left_id) in child_ids.iter().enumerate() {
                 for right_id in child_ids.iter().skip(left_index + 1) {
-                    let left = regions.find(*left_id).ok_or(
-                        RegionError::InvalidRelationship {
+                    let left = regions
+                        .find(*left_id)
+                        .ok_or(RegionError::InvalidRelationship {
                             first: *left_id,
                             second: *right_id,
                             message: "child region disappeared during tree construction",
-                        },
-                    )?;
+                        })?;
 
-                    let right = regions.find(*right_id).ok_or(
-                        RegionError::InvalidRelationship {
-                            first: *left_id,
-                            second: *right_id,
-                            message: "child region disappeared during tree construction",
-                        },
-                    )?;
+                    let right =
+                        regions
+                            .find(*right_id)
+                            .ok_or(RegionError::InvalidRelationship {
+                                first: *left_id,
+                                second: *right_id,
+                                message: "child region disappeared during tree construction",
+                            })?;
 
                     if left.overlaps(right) {
                         return Err(RegionError::OverlappingSiblings {
@@ -1753,10 +1643,7 @@ impl RegionTree {
 
     /// Returns child IDs for a region.
     #[must_use]
-    pub fn children(
-        &self,
-        parent: RegionId,
-    ) -> &[RegionId] {
+    pub fn children(&self, parent: RegionId) -> &[RegionId] {
         self.children
             .iter()
             .find(|(id, _)| *id == parent)
@@ -1766,10 +1653,7 @@ impl RegionTree {
 
     /// Returns whether a region has children.
     #[must_use]
-    pub fn has_children(
-        &self,
-        parent: RegionId,
-    ) -> bool {
+    pub fn has_children(&self, parent: RegionId) -> bool {
         !self.children(parent).is_empty()
     }
 }
@@ -1871,10 +1755,7 @@ pub fn inclusive_ranges_to_regions(
 // Internal helpers
 // =============================================================================
 
-fn validate_range(
-    range: &Range<usize>,
-    circuit_len: usize,
-) -> RegionResult<()> {
+fn validate_range(range: &Range<usize>, circuit_len: usize) -> RegionResult<()> {
     validate_range_basic(range)?;
 
     if range.end > circuit_len {
@@ -1888,9 +1769,7 @@ fn validate_range(
     Ok(())
 }
 
-fn validate_range_basic(
-    range: &Range<usize>,
-) -> RegionResult<()> {
+fn validate_range_basic(range: &Range<usize>) -> RegionResult<()> {
     if range.start > range.end {
         return Err(RegionError::RangeOutOfBounds {
             start: range.start,
@@ -1902,9 +1781,7 @@ fn validate_range_basic(
     Ok(())
 }
 
-const fn default_policy_for_kind(
-    kind: RegionKind,
-) -> RegionPolicy {
+const fn default_policy_for_kind(kind: RegionKind) -> RegionPolicy {
     match kind {
         RegionKind::Linear | RegionKind::Block => RegionPolicy::local(),
 
@@ -1915,8 +1792,7 @@ const fn default_policy_for_kind(
         | RegionKind::ConditionalArm
         | RegionKind::ClassicalControl => RegionPolicy::conservative(),
 
-        RegionKind::MeasurementDelimited
-        | RegionKind::ResetDelimited => RegionPolicy {
+        RegionKind::MeasurementDelimited | RegionKind::ResetDelimited => RegionPolicy {
             allow_local_rewrites: true,
             allow_reordering: false,
             allow_fusion: false,
@@ -1951,19 +1827,17 @@ const fn default_policy_for_kind(
     }
 }
 
-const fn default_boundary_for_kind(
-    kind: RegionKind,
-) -> RegionBoundary {
+const fn default_boundary_for_kind(kind: RegionKind) -> RegionBoundary {
     match kind {
         RegionKind::Linear | RegionKind::Block => RegionBoundary::Open,
 
-        RegionKind::LoopHeader
-        | RegionKind::LoopBody
-        | RegionKind::LoopLatch => RegionBoundary::Structural,
+        RegionKind::LoopHeader | RegionKind::LoopBody | RegionKind::LoopLatch => {
+            RegionBoundary::Structural
+        }
 
-        RegionKind::LoopCarried
-        | RegionKind::ConditionalArm
-        | RegionKind::ClassicalControl => RegionBoundary::Guarded,
+        RegionKind::LoopCarried | RegionKind::ConditionalArm | RegionKind::ClassicalControl => {
+            RegionBoundary::Guarded
+        }
 
         RegionKind::MeasurementDelimited
         | RegionKind::ResetDelimited
@@ -1971,9 +1845,7 @@ const fn default_boundary_for_kind(
         | RegionKind::Logical
         | RegionKind::TargetSpecific => RegionBoundary::Closed,
 
-        RegionKind::CompilerGenerated | RegionKind::External => {
-            RegionBoundary::Guarded
-        }
+        RegionKind::CompilerGenerated | RegionKind::External => RegionBoundary::Guarded,
     }
 }
 
@@ -2013,49 +1885,28 @@ mod tests {
 
     #[test]
     fn partition_by_lengths_is_exact() {
-        let ranges = partition_by_lengths(
-            0..10,
-            &[3, 2, 5],
-        )
-        .expect("valid partition");
+        let ranges = partition_by_lengths(0..10, &[3, 2, 5]).expect("valid partition");
 
-        assert_eq!(
-            ranges,
-            vec![0..3, 3..5, 5..10]
-        );
+        assert_eq!(ranges, vec![0..3, 3..5, 5..10]);
     }
 
     #[test]
     fn partition_by_lengths_rejects_gap_or_excess() {
-        let result = partition_by_lengths(
-            0..10,
-            &[3, 2],
-        );
+        let result = partition_by_lengths(0..10, &[3, 2]);
 
-        assert!(matches!(
-            result,
-            Err(RegionError::InvalidPartition { .. })
-        ));
+        assert!(matches!(result, Err(RegionError::InvalidPartition { .. })));
     }
 
     #[test]
     fn inclusive_ranges_are_converted_safely() {
-        let ranges = inclusive_ranges_to_regions(
-            &[0..=2, 3..=4],
-        )
-        .expect("valid ranges");
+        let ranges = inclusive_ranges_to_regions(&[0..=2, 3..=4]).expect("valid ranges");
 
-        assert_eq!(
-            ranges,
-            vec![0..3, 3..5]
-        );
+        assert_eq!(ranges, vec![0..3, 3..5]);
     }
 
     #[test]
     fn inclusive_max_value_is_rejected_without_overflow() {
-        let result = inclusive_ranges_to_regions(
-            &[usize::MAX..=usize::MAX],
-        );
+        let result = inclusive_ranges_to_regions(&[usize::MAX..=usize::MAX]);
 
         assert!(matches!(
             result,
@@ -2065,23 +1916,14 @@ mod tests {
 
     #[test]
     fn region_kind_classification_is_stable() {
-        assert_eq!(
-            RegionKind::LoopBody.as_str(),
-            "loop_body"
-        );
+        assert_eq!(RegionKind::LoopBody.as_str(), "loop_body");
 
         assert!(RegionKind::LoopBody.is_control_flow());
         assert!(RegionKind::LoopBody.is_boundary_sensitive());
 
-        assert!(
-            RegionKind::Protected
-                .is_boundary_sensitive()
-        );
+        assert!(RegionKind::Protected.is_boundary_sensitive());
 
-        assert!(
-            !RegionKind::Linear
-                .is_boundary_sensitive()
-        );
+        assert!(!RegionKind::Linear.is_boundary_sensitive());
     }
 
     #[test]
@@ -2114,23 +1956,11 @@ mod tests {
 
     #[test]
     fn ranges_have_expected_relationships() {
-        let a = test_region_unchecked(
-            RegionId::new(0),
-            0..4,
-            RegionKind::Linear,
-        );
+        let a = test_region_unchecked(RegionId::new(0), 0..4, RegionKind::Linear);
 
-        let b = test_region_unchecked(
-            RegionId::new(1),
-            1..3,
-            RegionKind::Block,
-        );
+        let b = test_region_unchecked(RegionId::new(1), 1..3, RegionKind::Block);
 
-        let c = test_region_unchecked(
-            RegionId::new(2),
-            4..7,
-            RegionKind::Block,
-        );
+        let c = test_region_unchecked(RegionId::new(2), 4..7, RegionKind::Block);
 
         assert!(a.contains_region(&b));
         assert!(a.strictly_contains_region(&b));
@@ -2138,30 +1968,16 @@ mod tests {
         assert!(a.is_adjacent(&c));
         assert!(a.overlaps(&b));
 
-        assert_eq!(
-            a.intersection(&b),
-            Some(1..3)
-        );
+        assert_eq!(a.intersection(&b), Some(1..3));
 
-        assert_eq!(
-            a.hull(&c),
-            0..7
-        );
+        assert_eq!(a.hull(&c), 0..7);
     }
 
     #[test]
     fn equal_ranges_are_containing_but_not_strictly_containing() {
-        let a = test_region_unchecked(
-            RegionId::new(0),
-            1..4,
-            RegionKind::Block,
-        );
+        let a = test_region_unchecked(RegionId::new(0), 1..4, RegionKind::Block);
 
-        let b = test_region_unchecked(
-            RegionId::new(1),
-            1..4,
-            RegionKind::Block,
-        );
+        let b = test_region_unchecked(RegionId::new(1), 1..4, RegionKind::Block);
 
         assert!(a.contains_region(&b));
         assert!(!a.strictly_contains_region(&b));
@@ -2170,17 +1986,9 @@ mod tests {
 
     #[test]
     fn empty_regions_do_not_overlap() {
-        let a = test_region_unchecked(
-            RegionId::new(0),
-            4..4,
-            RegionKind::Linear,
-        );
+        let a = test_region_unchecked(RegionId::new(0), 4..4, RegionKind::Linear);
 
-        let b = test_region_unchecked(
-            RegionId::new(1),
-            4..4,
-            RegionKind::Linear,
-        );
+        let b = test_region_unchecked(RegionId::new(1), 4..4, RegionKind::Linear);
 
         assert!(!a.overlaps(&b));
         assert!(a.is_adjacent(&b));
@@ -2194,69 +2002,39 @@ mod tests {
     fn region_tree_builds_nested_regions() {
         let mut regions = RegionSet::new();
 
-        regions
-            .regions
-            .push(test_region_unchecked(
-                RegionId::new(0),
-                0..10,
-                RegionKind::Block,
-            ));
+        regions.regions.push(test_region_unchecked(
+            RegionId::new(0),
+            0..10,
+            RegionKind::Block,
+        ));
 
-        regions
-            .regions
-            .push(
-                test_region_unchecked(
-                    RegionId::new(1),
-                    2..8,
-                    RegionKind::LoopBody,
-                )
+        regions.regions.push(
+            test_region_unchecked(RegionId::new(1), 2..8, RegionKind::LoopBody)
                 .with_parent(RegionId::new(0)),
-            );
+        );
 
-        regions
-            .regions
-            .push(
-                test_region_unchecked(
-                    RegionId::new(2),
-                    3..6,
-                    RegionKind::Block,
-                )
+        regions.regions.push(
+            test_region_unchecked(RegionId::new(2), 3..6, RegionKind::Block)
                 .with_parent(RegionId::new(1)),
-            );
-
-        let tree = RegionTree::build(&regions)
-            .expect("valid nested region tree");
-
-        assert_eq!(
-            tree.roots(),
-            &[RegionId::new(0)]
         );
 
-        assert_eq!(
-            tree.children(RegionId::new(0)),
-            &[RegionId::new(1)]
-        );
+        let tree = RegionTree::build(&regions).expect("valid nested region tree");
 
-        assert_eq!(
-            tree.children(RegionId::new(1)),
-            &[RegionId::new(2)]
-        );
+        assert_eq!(tree.roots(), &[RegionId::new(0)]);
+
+        assert_eq!(tree.children(RegionId::new(0)), &[RegionId::new(1)]);
+
+        assert_eq!(tree.children(RegionId::new(1)), &[RegionId::new(2)]);
     }
 
     #[test]
     fn region_tree_rejects_invalid_explicit_parent() {
         let mut regions = RegionSet::new();
 
-        regions
-            .regions
-            .push(
-                test_region_unchecked(
-                    RegionId::new(1),
-                    0..2,
-                    RegionKind::Block,
-                )
+        regions.regions.push(
+            test_region_unchecked(RegionId::new(1), 0..2, RegionKind::Block)
                 .with_parent(RegionId::new(99)),
-            );
+        );
 
         let result = RegionTree::build(&regions);
 
@@ -2271,11 +2049,7 @@ mod tests {
     // pure range/relationship tests where no QuantumCircuit construction should
     // be required.
 
-    fn test_region_unchecked(
-        id: RegionId,
-        range: Range<usize>,
-        kind: RegionKind,
-    ) -> Region {
+    fn test_region_unchecked(id: RegionId, range: Range<usize>, kind: RegionKind) -> Region {
         Region {
             id,
             range,

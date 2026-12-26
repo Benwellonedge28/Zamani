@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -323,10 +322,7 @@ pub type ArtifactResult<T> = Result<T, ArtifactError>;
 ///
 /// Identifiers are preserved exactly as supplied. They are not silently
 /// truncated, case-folded, or normalized.
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> ArtifactResult<()> {
+fn validate_identifier(value: &str, field: &'static str) -> ArtifactResult<()> {
     if value.is_empty() {
         return Err(ArtifactError::InvalidIdentifier {
             field,
@@ -528,10 +524,7 @@ impl ArtifactDigest {
     /// SHA-256 digests are validated to contain exactly 32 bytes.
     /// Other algorithms may be represented for forward compatibility,
     /// but cannot be verified unless an implementation is provided.
-    pub fn new(
-        algorithm: DigestAlgorithm,
-        bytes: Vec<u8>,
-    ) -> ArtifactResult<Self> {
+    pub fn new(algorithm: DigestAlgorithm, bytes: Vec<u8>) -> ArtifactResult<Self> {
         if bytes.is_empty() {
             return Err(ArtifactError::EmptyDigest);
         }
@@ -571,9 +564,7 @@ impl ArtifactDigest {
     pub fn to_hex(&self) -> String {
         const HEX: &[u8; 16] = b"0123456789abcdef";
 
-        let mut output = String::with_capacity(
-            self.bytes.len().saturating_mul(2),
-        );
+        let mut output = String::with_capacity(self.bytes.len().saturating_mul(2));
 
         for byte in &self.bytes {
             output.push(HEX[(byte >> 4) as usize] as char);
@@ -589,11 +580,9 @@ impl ArtifactDigest {
     /// the declared digest algorithm.
     pub fn verify(&self, content: &[u8]) -> ArtifactResult<()> {
         if self.algorithm.as_str() != SHA256_ALGORITHM {
-            return Err(
-                ArtifactError::UnsupportedDigestAlgorithm {
-                    algorithm: self.algorithm.to_string(),
-                },
-            );
+            return Err(ArtifactError::UnsupportedDigestAlgorithm {
+                algorithm: self.algorithm.to_string(),
+            });
         }
 
         let computed = Self::sha256(content);
@@ -642,10 +631,7 @@ impl ArtifactMetadata {
     ) -> ArtifactResult<Option<String>> {
         let key = key.into();
 
-        if key.is_empty()
-            || key.trim() != key
-            || key.chars().any(char::is_control)
-        {
+        if key.is_empty() || key.trim() != key || key.chars().any(char::is_control) {
             return Err(ArtifactError::InvalidMetadataKey { key });
         }
 
@@ -717,20 +703,14 @@ impl ArtifactProvenance {
 
     /// Associates the original source fingerprint.
     #[must_use]
-    pub fn with_source_fingerprint(
-        mut self,
-        fingerprint: ArtifactDigest,
-    ) -> Self {
+    pub fn with_source_fingerprint(mut self, fingerprint: ArtifactDigest) -> Self {
         self.source_fingerprint = Some(fingerprint);
         self
     }
 
     /// Adds a transformation fingerprint.
     #[must_use]
-    pub fn with_transformation(
-        mut self,
-        fingerprint: ArtifactDigest,
-    ) -> Self {
+    pub fn with_transformation(mut self, fingerprint: ArtifactDigest) -> Self {
         self.transformation_fingerprints.push(fingerprint);
         self
     }
@@ -864,9 +844,7 @@ impl ArtifactPayload {
         match self {
             Self::Inline(bytes) => u64::try_from(bytes.len()).ok(),
 
-            Self::External(reference) => {
-                reference.expected_size_bytes()
-            }
+            Self::External(reference) => reference.expected_size_bytes(),
         }
     }
 
@@ -874,10 +852,7 @@ impl ArtifactPayload {
     ///
     /// External payloads must first be resolved through their
     /// registered storage provider.
-    pub fn write_inline_to<W: Write>(
-        &self,
-        destination: &mut W,
-    ) -> ArtifactResult<()> {
+    pub fn write_inline_to<W: Write>(&self, destination: &mut W) -> ArtifactResult<()> {
         match self {
             Self::Inline(bytes) => {
                 destination
@@ -887,9 +862,7 @@ impl ArtifactPayload {
                 Ok(())
             }
 
-            Self::External(_) => {
-                Err(ArtifactError::ExternalPayloadNotAvailable)
-            }
+            Self::External(_) => Err(ArtifactError::ExternalPayloadNotAvailable),
         }
     }
 }
@@ -934,20 +907,14 @@ impl ArtifactDescriptor {
     ///
     /// This does not establish target compatibility or feasibility.
     #[must_use]
-    pub fn with_target(
-        mut self,
-        target: ArtifactTargetRef,
-    ) -> Self {
+    pub fn with_target(mut self, target: ArtifactTargetRef) -> Self {
         self.target = Some(target);
         self
     }
 
     /// Associates metadata.
     #[must_use]
-    pub fn with_metadata(
-        mut self,
-        metadata: ArtifactMetadata,
-    ) -> Self {
+    pub fn with_metadata(mut self, metadata: ArtifactMetadata) -> Self {
         self.metadata = metadata;
         self
     }
@@ -1009,10 +976,7 @@ impl Artifact {
     /// Creates an artifact from inline bytes.
     ///
     /// The content digest is computed automatically.
-    pub fn new_inline(
-        descriptor: ArtifactDescriptor,
-        bytes: impl Into<Vec<u8>>,
-    ) -> Self {
+    pub fn new_inline(descriptor: ArtifactDescriptor, bytes: impl Into<Vec<u8>>) -> Self {
         let payload = ArtifactPayload::inline(bytes);
 
         let digest = ArtifactDigest::sha256(
@@ -1117,8 +1081,8 @@ impl Artifact {
             .ok_or(ArtifactError::ExternalPayloadNotAvailable)?;
 
         if let Some(expected_size) = self.size_bytes() {
-            let actual_size = u64::try_from(bytes.len())
-                .map_err(|_| ArtifactError::PayloadSizeOverflow)?;
+            let actual_size =
+                u64::try_from(bytes.len()).map_err(|_| ArtifactError::PayloadSizeOverflow)?;
 
             if actual_size != expected_size {
                 return Err(ArtifactError::PayloadSizeMismatch {
@@ -1135,10 +1099,7 @@ impl Artifact {
     ///
     /// The artifact must be integrity-verified separately before it is
     /// accepted as a trusted compilation or deployment input.
-    pub fn write_inline_to<W: Write>(
-        &self,
-        destination: &mut W,
-    ) -> ArtifactResult<()> {
+    pub fn write_inline_to<W: Write>(&self, destination: &mut W) -> ArtifactResult<()> {
         match self.payload.inline_bytes() {
             Some(bytes) => {
                 destination
@@ -1166,33 +1127,19 @@ mod tests {
             ArtifactId::new("artifact.test").unwrap(),
             ArtifactKindId::new("portable-ir").unwrap(),
             ArtifactFormatId::new("application/x-zamani-zuir").unwrap(),
-            ArtifactProvenance::new(
-                ArtifactProducerId::new("zamani.compiler").unwrap(),
-            ),
+            ArtifactProvenance::new(ArtifactProducerId::new("zamani.compiler").unwrap()),
         )
     }
 
     #[test]
     fn identifiers_are_extensible() {
-        let kind = ArtifactKindId::new(
-            "future.computational.domain",
-        )
-        .unwrap();
+        let kind = ArtifactKindId::new("future.computational.domain").unwrap();
 
-        let format = ArtifactFormatId::new(
-            "application/x-future-format",
-        )
-        .unwrap();
+        let format = ArtifactFormatId::new("application/x-future-format").unwrap();
 
-        assert_eq!(
-            kind.as_str(),
-            "future.computational.domain",
-        );
+        assert_eq!(kind.as_str(), "future.computational.domain",);
 
-        assert_eq!(
-            format.as_str(),
-            "application/x-future-format",
-        );
+        assert_eq!(format.as_str(), "application/x-future-format",);
     }
 
     #[test]
@@ -1211,10 +1158,7 @@ mod tests {
 
     #[test]
     fn empty_inline_payload_is_valid() {
-        let artifact = Artifact::new_inline(
-            descriptor(),
-            Vec::<u8>::new(),
-        );
+        let artifact = Artifact::new_inline(descriptor(), Vec::<u8>::new());
 
         assert_eq!(artifact.size_bytes(), Some(0));
 
@@ -1223,15 +1167,9 @@ mod tests {
 
     #[test]
     fn inline_artifact_calculates_digest() {
-        let artifact = Artifact::new_inline(
-            descriptor(),
-            b"zamani".to_vec(),
-        );
+        let artifact = Artifact::new_inline(descriptor(), b"zamani".to_vec());
 
-        assert_eq!(
-            artifact.digest(),
-            &ArtifactDigest::sha256(b"zamani"),
-        );
+        assert_eq!(artifact.digest(), &ArtifactDigest::sha256(b"zamani"),);
 
         assert!(artifact.verify_inline_payload().is_ok());
     }
@@ -1240,9 +1178,7 @@ mod tests {
     fn digest_verification_detects_modified_content() {
         let digest = ArtifactDigest::sha256(b"original");
 
-        assert!(
-            digest.verify(b"original").is_ok()
-        );
+        assert!(digest.verify(b"original").is_ok());
 
         assert_eq!(
             digest.verify(b"modified"),
@@ -1256,18 +1192,12 @@ mod tests {
 
         assert_eq!(digest.as_bytes().len(), 32);
 
-        assert_eq!(
-            digest.algorithm().as_str(),
-            SHA256_ALGORITHM,
-        );
+        assert_eq!(digest.algorithm().as_str(), SHA256_ALGORITHM,);
     }
 
     #[test]
     fn invalid_sha256_length_is_rejected() {
-        let result = ArtifactDigest::new(
-            DigestAlgorithm::sha256(),
-            vec![1, 2, 3],
-        );
+        let result = ArtifactDigest::new(DigestAlgorithm::sha256(), vec![1, 2, 3]);
 
         assert!(matches!(
             result,
@@ -1308,10 +1238,7 @@ mod tests {
 
         metadata.insert("a.key", "first").unwrap();
 
-        let keys: Vec<&str> = metadata
-            .iter()
-            .map(|(key, _)| key)
-            .collect();
+        let keys: Vec<&str> = metadata.iter().map(|(key, _)| key).collect();
 
         assert_eq!(keys, vec!["a.key", "z.key"]);
     }
@@ -1320,26 +1247,17 @@ mod tests {
     fn metadata_rejects_invalid_keys() {
         let mut metadata = ArtifactMetadata::new();
 
-        assert!(
-            metadata.insert("", "value").is_err()
-        );
+        assert!(metadata.insert("", "value").is_err());
 
-        assert!(
-            metadata.insert("bad\nkey", "value").is_err()
-        );
+        assert!(metadata.insert("bad\nkey", "value").is_err());
     }
 
     #[test]
     fn provenance_preserves_transformation_order() {
-        let provenance = ArtifactProvenance::new(
-            ArtifactProducerId::new("zamani.compiler").unwrap(),
-        )
-        .with_transformation(
-            ArtifactDigest::sha256(b"first"),
-        )
-        .with_transformation(
-            ArtifactDigest::sha256(b"second"),
-        );
+        let provenance =
+            ArtifactProvenance::new(ArtifactProducerId::new("zamani.compiler").unwrap())
+                .with_transformation(ArtifactDigest::sha256(b"first"))
+                .with_transformation(ArtifactDigest::sha256(b"second"));
 
         assert_eq!(provenance.transformations().len(), 2);
 
@@ -1351,28 +1269,17 @@ mod tests {
 
     #[test]
     fn target_reference_is_not_a_hardware_enum() {
-        let target = ArtifactTargetRef::new(
-            "future.accelerator.architecture",
-        )
-        .unwrap();
+        let target = ArtifactTargetRef::new("future.accelerator.architecture").unwrap();
 
-        let artifact = Artifact::new_inline(
-            descriptor().with_target(target.clone()),
-            b"output".to_vec(),
-        );
+        let artifact =
+            Artifact::new_inline(descriptor().with_target(target.clone()), b"output".to_vec());
 
-        assert_eq!(
-            artifact.descriptor().target(),
-            Some(&target),
-        );
+        assert_eq!(artifact.descriptor().target(), Some(&target),);
     }
 
     #[test]
     fn inline_payload_can_be_written() {
-        let artifact = Artifact::new_inline(
-            descriptor(),
-            b"zamani artifact".to_vec(),
-        );
+        let artifact = Artifact::new_inline(descriptor(), b"zamani artifact".to_vec());
 
         let mut output = Vec::new();
 
@@ -1383,19 +1290,13 @@ mod tests {
 
     #[test]
     fn cloned_artifact_preserves_content() {
-        let original = Artifact::new_inline(
-            descriptor(),
-            b"shared payload".to_vec(),
-        );
+        let original = Artifact::new_inline(descriptor(), b"shared payload".to_vec());
 
         let cloned = original.clone();
 
         assert_eq!(original, cloned);
 
-        assert_eq!(
-            original.inline_bytes(),
-            cloned.inline_bytes(),
-        );
+        assert_eq!(original.inline_bytes(), cloned.inline_bytes(),);
     }
 
     #[test]
@@ -1406,10 +1307,7 @@ mod tests {
 
         assert!(result.is_ok());
 
-        assert_eq!(
-            result.unwrap().as_str(),
-            identifier,
-        );
+        assert_eq!(result.unwrap().as_str(), identifier,);
     }
 
     #[test]

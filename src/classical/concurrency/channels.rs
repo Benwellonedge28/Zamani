@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -99,9 +98,7 @@ impl ChannelConfig {
     /// A zero capacity is rejected. Rendezvous channels, where a send directly
     /// hands a value to a waiting receiver without queue capacity, are not
     /// implemented by this local queue implementation.
-    pub fn bounded_capacity(
-        capacity: usize,
-    ) -> Result<Self, ChannelConfigError> {
+    pub fn bounded_capacity(capacity: usize) -> Result<Self, ChannelConfigError> {
         NonZeroUsize::new(capacity)
             .map(Self::Bounded)
             .ok_or(ChannelConfigError::ZeroCapacity)
@@ -136,9 +133,7 @@ pub enum ChannelConfigError {
 impl fmt::Display for ChannelConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ZeroCapacity => {
-                f.write_str("bounded channel capacity must be greater than zero")
-            }
+            Self::ZeroCapacity => f.write_str("bounded channel capacity must be greater than zero"),
         }
     }
 }
@@ -165,9 +160,7 @@ impl<T> SendError<T> {
     /// Recover the unsent value.
     pub fn into_inner(self) -> T {
         match self {
-            Self::Closed(value)
-            | Self::NoReceivers(value)
-            | Self::LockPoisoned(value) => value,
+            Self::Closed(value) | Self::NoReceivers(value) | Self::LockPoisoned(value) => value,
         }
     }
 
@@ -193,12 +186,8 @@ impl<T> fmt::Display for SendError<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Closed(_) => f.write_str("channel is closed"),
-            Self::NoReceivers(_) => {
-                f.write_str("channel has no remaining receivers")
-            }
-            Self::LockPoisoned(_) => {
-                f.write_str("channel state lock is poisoned")
-            }
+            Self::NoReceivers(_) => f.write_str("channel has no remaining receivers"),
+            Self::LockPoisoned(_) => f.write_str("channel state lock is poisoned"),
         }
     }
 }
@@ -257,12 +246,8 @@ impl<T> fmt::Display for TrySendError<T> {
         match self {
             Self::Full(_) => f.write_str("channel queue is full"),
             Self::Closed(_) => f.write_str("channel is closed"),
-            Self::NoReceivers(_) => {
-                f.write_str("channel has no remaining receivers")
-            }
-            Self::LockPoisoned(_) => {
-                f.write_str("channel state lock is poisoned")
-            }
+            Self::NoReceivers(_) => f.write_str("channel has no remaining receivers"),
+            Self::LockPoisoned(_) => f.write_str("channel state lock is poisoned"),
         }
     }
 }
@@ -288,9 +273,7 @@ impl fmt::Display for TryRecvError {
         match self {
             Self::Empty => f.write_str("channel has no message available"),
             Self::Closed => f.write_str("channel is closed and drained"),
-            Self::LockPoisoned => {
-                f.write_str("channel state lock is poisoned")
-            }
+            Self::LockPoisoned => f.write_str("channel state lock is poisoned"),
         }
     }
 }
@@ -311,9 +294,7 @@ impl fmt::Display for RecvError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Closed => f.write_str("channel is closed and drained"),
-            Self::LockPoisoned => {
-                f.write_str("channel state lock is poisoned")
-            }
+            Self::LockPoisoned => f.write_str("channel state lock is poisoned"),
         }
     }
 }
@@ -489,9 +470,9 @@ impl<T> Sender<T> {
             }
 
             if !self.shared.queue_is_full(&state) {
-                state.queue.push_back(
-                    value.take().expect("value is enqueued only once"),
-                );
+                state
+                    .queue
+                    .push_back(value.take().expect("value is enqueued only once"));
 
                 drop(state);
                 self.shared.message_available.notify_one();
@@ -627,10 +608,7 @@ impl<T> Receiver<T> {
 
     /// Attempt to receive immediately without waiting.
     pub fn try_recv(&self) -> Result<T, TryRecvError> {
-        let mut state = self
-            .shared
-            .lock()
-            .map_err(|_| TryRecvError::LockPoisoned)?;
+        let mut state = self.shared.lock().map_err(|_| TryRecvError::LockPoisoned)?;
 
         if let Some(value) = state.queue.pop_front() {
             drop(state);
@@ -908,10 +886,7 @@ mod tests {
 
         let expected_count = worker_count * messages_per_worker;
         assert_eq!(received.len(), expected_count);
-        assert_eq!(
-            received,
-            (0..expected_count).collect::<Vec<_>>()
-        );
+        assert_eq!(received, (0..expected_count).collect::<Vec<_>>());
     }
 
     #[test]

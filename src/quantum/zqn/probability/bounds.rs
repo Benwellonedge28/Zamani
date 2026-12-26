@@ -514,8 +514,7 @@ impl ProbabilityBounds {
     /// ```
     #[must_use]
     pub fn contains_bounds(self, other: Self) -> bool {
-        self.lower.value() <= other.lower.value()
-            && other.upper.value() <= self.upper.value()
+        self.lower.value() <= other.lower.value() && other.upper.value() <= self.upper.value()
     }
 
     /// Returns whether the interval represents exactly one probability.
@@ -554,8 +553,7 @@ impl ProbabilityBounds {
     /// currently used by `Probability`.
     #[must_use]
     pub fn midpoint(self) -> Probability {
-        let midpoint = self.lower.value()
-            + (self.upper.value() - self.lower.value()) * 0.5;
+        let midpoint = self.lower.value() + (self.upper.value() - self.lower.value()) * 0.5;
 
         // Because lower and upper are finite values in [0, 1], midpoint is
         // mathematically in [0, 1]. Constructing through the validated
@@ -586,10 +584,7 @@ impl ProbabilityBounds {
     /// The new lower bound must not exceed the existing upper bound.
     ///
     /// This operation never widens the interval.
-    pub const fn with_lower(
-        self,
-        lower: Probability,
-    ) -> Result<Self, ProbabilityBoundsError> {
+    pub const fn with_lower(self, lower: Probability) -> Result<Self, ProbabilityBoundsError> {
         Self::new(lower, self.upper)
     }
 
@@ -598,10 +593,7 @@ impl ProbabilityBounds {
     /// The new upper bound must not be below the existing lower bound.
     ///
     /// This operation never widens the interval.
-    pub const fn with_upper(
-        self,
-        upper: Probability,
-    ) -> Result<Self, ProbabilityBoundsError> {
+    pub const fn with_upper(self, upper: Probability) -> Result<Self, ProbabilityBoundsError> {
         Self::new(self.lower, upper)
     }
 
@@ -628,10 +620,7 @@ impl ProbabilityBounds {
         };
 
         if lower.value() <= upper.value() {
-            Some(Self {
-                lower,
-                upper,
-            })
+            Some(Self { lower, upper })
         } else {
             None
         }
@@ -817,12 +806,7 @@ impl fmt::Display for ProbabilityBounds {
     /// [lower, upper]
     /// ```
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "[{}, {}]",
-            self.lower.value(),
-            self.upper.value()
-        )
+        write!(f, "[{}, {}]", self.lower.value(), self.upper.value())
     }
 }
 
@@ -889,8 +873,7 @@ mod tests {
     fn constructor_accepts_equal_endpoints() {
         let value = probability(0.5);
 
-        let bounds = ProbabilityBounds::new(value, value)
-            .expect("equal endpoints are valid");
+        let bounds = ProbabilityBounds::new(value, value).expect("equal endpoints are valid");
 
         assert_eq!(bounds, ProbabilityBounds::exact(value));
     }
@@ -900,8 +883,7 @@ mod tests {
         let lower = probability(0.2);
         let upper = probability(0.8);
 
-        let bounds = ProbabilityBounds::new(lower, upper)
-            .expect("ordered endpoints are valid");
+        let bounds = ProbabilityBounds::new(lower, upper).expect("ordered endpoints are valid");
 
         assert_eq!(bounds.lower(), lower);
         assert_eq!(bounds.upper(), upper);
@@ -912,8 +894,8 @@ mod tests {
         let lower = probability(0.8);
         let upper = probability(0.2);
 
-        let error = ProbabilityBounds::new(lower, upper)
-            .expect_err("reversed endpoints must be rejected");
+        let error =
+            ProbabilityBounds::new(lower, upper).expect_err("reversed endpoints must be rejected");
 
         assert_eq!(
             error,
@@ -942,61 +924,37 @@ mod tests {
 
     #[test]
     fn contains_is_closed_at_lower_endpoint() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
         assert!(bounds.contains(probability(0.2)));
     }
 
     #[test]
     fn contains_is_closed_at_upper_endpoint() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
         assert!(bounds.contains(probability(0.8)));
     }
 
     #[test]
     fn contains_rejects_values_below_lower() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
         assert!(!bounds.contains(probability(0.19)));
     }
 
     #[test]
     fn contains_rejects_values_above_upper() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
         assert!(!bounds.contains(probability(0.81)));
     }
 
     #[test]
     fn contains_bounds_is_correct() {
-        let outer = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let outer = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
-        let inner = ProbabilityBounds::new(
-            probability(0.3),
-            probability(0.7),
-        )
-        .unwrap();
+        let inner = ProbabilityBounds::new(probability(0.3), probability(0.7)).unwrap();
 
         assert!(outer.contains_bounds(inner));
         assert!(!inner.contains_bounds(outer));
@@ -1004,11 +962,7 @@ mod tests {
 
     #[test]
     fn width_is_correct() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.25),
-            probability(0.75),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.25), probability(0.75)).unwrap();
 
         assert_eq!(bounds.width(), probability(0.5));
     }
@@ -1022,11 +976,7 @@ mod tests {
 
     #[test]
     fn midpoint_is_inside_bounds() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
         let midpoint = bounds.midpoint();
 
@@ -1036,25 +986,14 @@ mod tests {
 
     #[test]
     fn midpoint_of_zero_one_is_half() {
-        assert_eq!(
-            ProbabilityBounds::FULL.midpoint(),
-            probability(0.5)
-        );
+        assert_eq!(ProbabilityBounds::FULL.midpoint(), probability(0.5));
     }
 
     #[test]
     fn touches_zero_is_correct() {
-        let lower_zero = ProbabilityBounds::new(
-            Probability::ZERO,
-            probability(0.4),
-        )
-        .unwrap();
+        let lower_zero = ProbabilityBounds::new(Probability::ZERO, probability(0.4)).unwrap();
 
-        let nonzero_lower = ProbabilityBounds::new(
-            probability(0.1),
-            probability(0.4),
-        )
-        .unwrap();
+        let nonzero_lower = ProbabilityBounds::new(probability(0.1), probability(0.4)).unwrap();
 
         assert!(lower_zero.touches_zero());
         assert!(!nonzero_lower.touches_zero());
@@ -1062,17 +1001,9 @@ mod tests {
 
     #[test]
     fn touches_one_is_correct() {
-        let upper_one = ProbabilityBounds::new(
-            probability(0.4),
-            Probability::ONE,
-        )
-        .unwrap();
+        let upper_one = ProbabilityBounds::new(probability(0.4), Probability::ONE).unwrap();
 
-        let non_one_upper = ProbabilityBounds::new(
-            probability(0.4),
-            probability(0.9),
-        )
-        .unwrap();
+        let non_one_upper = ProbabilityBounds::new(probability(0.4), probability(0.9)).unwrap();
 
         assert!(upper_one.touches_one());
         assert!(!non_one_upper.touches_one());
@@ -1080,45 +1011,23 @@ mod tests {
 
     #[test]
     fn intersection_of_overlapping_intervals_is_correct() {
-        let left = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.5),
-            probability(0.9),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.5), probability(0.9)).unwrap();
 
-        let intersection = left
-            .intersection(right)
-            .expect("intervals overlap");
+        let intersection = left.intersection(right).expect("intervals overlap");
 
         assert_eq!(
             intersection,
-            ProbabilityBounds::new(
-                probability(0.5),
-                probability(0.7),
-            )
-            .unwrap()
+            ProbabilityBounds::new(probability(0.5), probability(0.7),).unwrap()
         );
     }
 
     #[test]
     fn intersection_of_touching_intervals_is_a_point() {
-        let left = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.5),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.2), probability(0.5)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.5),
-            probability(0.8),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.5), probability(0.8)).unwrap();
 
         assert_eq!(
             left.intersection(right),
@@ -1128,54 +1037,27 @@ mod tests {
 
     #[test]
     fn intersection_of_disjoint_intervals_is_none() {
-        let left = ProbabilityBounds::new(
-            probability(0.1),
-            probability(0.2),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.1), probability(0.2)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.3),
-            probability(0.4),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.3), probability(0.4)).unwrap();
 
         assert_eq!(left.intersection(right), None);
     }
 
     #[test]
     fn intersection_is_commutative() {
-        let left = ProbabilityBounds::new(
-            probability(0.1),
-            probability(0.7),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.1), probability(0.7)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.4),
-            probability(0.9),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.4), probability(0.9)).unwrap();
 
-        assert_eq!(
-            left.intersection(right),
-            right.intersection(left)
-        );
+        assert_eq!(left.intersection(right), right.intersection(left));
     }
 
     #[test]
     fn hull_contains_both_operands() {
-        let left = ProbabilityBounds::new(
-            probability(0.1),
-            probability(0.4),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.1), probability(0.4)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.6),
-            probability(0.9),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.6), probability(0.9)).unwrap();
 
         let hull = left.hull(right);
 
@@ -1183,58 +1065,34 @@ mod tests {
         assert!(hull.contains_bounds(right));
         assert_eq!(
             hull,
-            ProbabilityBounds::new(
-                probability(0.1),
-                probability(0.9),
-            )
-            .unwrap()
+            ProbabilityBounds::new(probability(0.1), probability(0.9),).unwrap()
         );
     }
 
     #[test]
     fn hull_is_commutative() {
-        let left = ProbabilityBounds::new(
-            probability(0.1),
-            probability(0.4),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.1), probability(0.4)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.6),
-            probability(0.9),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.6), probability(0.9)).unwrap();
 
         assert_eq!(left.hull(right), right.hull(left));
     }
 
     #[test]
     fn complement_reflects_interval() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
         let complement = bounds.complement();
 
         assert_eq!(
             complement,
-            ProbabilityBounds::new(
-                probability(0.3),
-                probability(0.8),
-            )
-            .unwrap()
+            ProbabilityBounds::new(probability(0.3), probability(0.8),).unwrap()
         );
     }
 
     #[test]
     fn complement_is_involution() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
         assert_eq!(bounds.complement().complement(), bounds);
     }
@@ -1249,31 +1107,19 @@ mod tests {
 
     #[test]
     fn zero_complement_is_one() {
-        assert_eq!(
-            ProbabilityBounds::ZERO.complement(),
-            ProbabilityBounds::ONE
-        );
+        assert_eq!(ProbabilityBounds::ZERO.complement(), ProbabilityBounds::ONE);
     }
 
     #[test]
     fn one_complement_is_zero() {
-        assert_eq!(
-            ProbabilityBounds::ONE.complement(),
-            ProbabilityBounds::ZERO
-        );
+        assert_eq!(ProbabilityBounds::ONE.complement(), ProbabilityBounds::ZERO);
     }
 
     #[test]
     fn lower_tightening_preserves_upper() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
-        let tightened = bounds
-            .with_lower(probability(0.4))
-            .unwrap();
+        let tightened = bounds.with_lower(probability(0.4)).unwrap();
 
         assert_eq!(tightened.lower(), probability(0.4));
         assert_eq!(tightened.upper(), probability(0.8));
@@ -1281,15 +1127,9 @@ mod tests {
 
     #[test]
     fn upper_tightening_preserves_lower() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
-        let tightened = bounds
-            .with_upper(probability(0.6))
-            .unwrap();
+        let tightened = bounds.with_upper(probability(0.6)).unwrap();
 
         assert_eq!(tightened.lower(), probability(0.2));
         assert_eq!(tightened.upper(), probability(0.6));
@@ -1297,287 +1137,152 @@ mod tests {
 
     #[test]
     fn lower_tightening_rejects_above_upper() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
-        assert!(
-            bounds.with_lower(probability(0.9)).is_err()
-        );
+        assert!(bounds.with_lower(probability(0.9)).is_err());
     }
 
     #[test]
     fn upper_tightening_rejects_below_lower() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
-        assert!(
-            bounds.with_upper(probability(0.1)).is_err()
-        );
+        assert!(bounds.with_upper(probability(0.1)).is_err());
     }
 
     #[test]
     fn hull_with_probability_keeps_contained_value() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
-        assert_eq!(
-            bounds.hull_with_probability(probability(0.5)),
-            bounds
-        );
+        assert_eq!(bounds.hull_with_probability(probability(0.5)), bounds);
     }
 
     #[test]
     fn hull_with_probability_expands_lower_endpoint() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.3),
-            probability(0.8),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.3), probability(0.8)).unwrap();
 
         let expanded = bounds.hull_with_probability(probability(0.1));
 
         assert_eq!(
             expanded,
-            ProbabilityBounds::new(
-                probability(0.1),
-                probability(0.8),
-            )
-            .unwrap()
+            ProbabilityBounds::new(probability(0.1), probability(0.8),).unwrap()
         );
     }
 
     #[test]
     fn hull_with_probability_expands_upper_endpoint() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
         let expanded = bounds.hull_with_probability(probability(0.9));
 
         assert_eq!(
             expanded,
-            ProbabilityBounds::new(
-                probability(0.2),
-                probability(0.9),
-            )
-            .unwrap()
+            ProbabilityBounds::new(probability(0.2), probability(0.9),).unwrap()
         );
     }
 
     #[test]
     fn partial_order_identifies_disjoint_intervals() {
-        let lower = ProbabilityBounds::new(
-            probability(0.1),
-            probability(0.2),
-        )
-        .unwrap();
+        let lower = ProbabilityBounds::new(probability(0.1), probability(0.2)).unwrap();
 
-        let upper = ProbabilityBounds::new(
-            probability(0.7),
-            probability(0.9),
-        )
-        .unwrap();
+        let upper = ProbabilityBounds::new(probability(0.7), probability(0.9)).unwrap();
 
-        assert_eq!(
-            lower.partial_cmp_bounds(upper),
-            Some(Ordering::Less)
-        );
+        assert_eq!(lower.partial_cmp_bounds(upper), Some(Ordering::Less));
 
-        assert_eq!(
-            upper.partial_cmp_bounds(lower),
-            Some(Ordering::Greater)
-        );
+        assert_eq!(upper.partial_cmp_bounds(lower), Some(Ordering::Greater));
     }
 
     #[test]
     fn partial_order_identifies_equal_intervals() {
-        let left = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.8),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.2), probability(0.8)).unwrap();
 
-        assert_eq!(
-            left.partial_cmp_bounds(right),
-            Some(Ordering::Equal)
-        );
+        assert_eq!(left.partial_cmp_bounds(right), Some(Ordering::Equal));
     }
 
     #[test]
     fn partial_order_returns_none_for_overlapping_distinct_intervals() {
-        let left = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.5),
-            probability(0.9),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.5), probability(0.9)).unwrap();
 
         assert_eq!(left.partial_cmp_bounds(right), None);
     }
 
     #[test]
     fn strict_below_requires_gap() {
-        let left = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.5),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.2), probability(0.5)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.5),
-            probability(0.8),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.5), probability(0.8)).unwrap();
 
         assert!(!left.is_strictly_below(right));
     }
 
     #[test]
     fn strict_above_requires_gap() {
-        let left = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.5),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.2), probability(0.5)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.5),
-            probability(0.8),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.5), probability(0.8)).unwrap();
 
         assert!(!right.is_strictly_above(left));
     }
 
     #[test]
     fn overlapping_intervals_are_detected() {
-        let left = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.6),
-            probability(0.9),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.6), probability(0.9)).unwrap();
 
         assert!(left.overlaps(right));
     }
 
     #[test]
     fn disjoint_intervals_are_detected() {
-        let left = ProbabilityBounds::new(
-            probability(0.1),
-            probability(0.2),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.1), probability(0.2)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.8),
-            probability(0.9),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.8), probability(0.9)).unwrap();
 
         assert!(!left.overlaps(right));
     }
 
     #[test]
     fn distance_to_one_is_correct() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
-        assert_eq!(
-            bounds.distance_to_one(),
-            probability(0.3)
-        );
+        assert_eq!(bounds.distance_to_one(), probability(0.3));
     }
 
     #[test]
     fn lower_distance_from_zero_is_lower_endpoint() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
-        assert_eq!(
-            bounds.lower_distance_from_zero(),
-            probability(0.2)
-        );
+        assert_eq!(bounds.lower_distance_from_zero(), probability(0.2));
     }
 
     #[test]
     fn as_f64_pair_is_lossless_for_current_representation() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
-        assert_eq!(
-            bounds.as_f64_pair(),
-            (0.2, 0.7)
-        );
+        assert_eq!(bounds.as_f64_pair(), (0.2, 0.7));
     }
 
     #[test]
     fn display_is_deterministic() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
         assert_eq!(bounds.to_string(), "[0.2, 0.7]");
     }
 
     #[test]
     fn default_is_conservative_full_domain() {
-        assert_eq!(
-            ProbabilityBounds::default(),
-            ProbabilityBounds::FULL
-        );
+        assert_eq!(ProbabilityBounds::default(), ProbabilityBounds::FULL);
     }
 
     #[test]
     fn clamping_to_domain_is_identity() {
-        let bounds = ProbabilityBounds::new(
-            probability(0.2),
-            probability(0.7),
-        )
-        .unwrap();
+        let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
-        assert_eq!(
-            bounds.clamp_to_probability_domain(),
-            bounds
-        );
+        assert_eq!(bounds.clamp_to_probability_domain(), bounds);
     }
 
     #[test]
@@ -1592,11 +1297,7 @@ mod tests {
         ];
 
         for (lower, upper) in values {
-            let bounds = ProbabilityBounds::new(
-                probability(lower),
-                probability(upper),
-            )
-            .unwrap();
+            let bounds = ProbabilityBounds::new(probability(lower), probability(upper)).unwrap();
 
             assert!(bounds.lower().value() <= bounds.upper().value());
             assert!(bounds.lower().value() >= 0.0);
@@ -1606,21 +1307,11 @@ mod tests {
 
     #[test]
     fn intersection_is_never_wider_than_either_operand() {
-        let left = ProbabilityBounds::new(
-            probability(0.1),
-            probability(0.8),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.1), probability(0.8)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.4),
-            probability(0.9),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.4), probability(0.9)).unwrap();
 
-        let intersection = left
-            .intersection(right)
-            .unwrap();
+        let intersection = left.intersection(right).unwrap();
 
         assert!(intersection.width().value() <= left.width().value());
         assert!(intersection.width().value() <= right.width().value());
@@ -1628,17 +1319,9 @@ mod tests {
 
     #[test]
     fn hull_is_never_narrower_than_either_operand() {
-        let left = ProbabilityBounds::new(
-            probability(0.1),
-            probability(0.8),
-        )
-        .unwrap();
+        let left = ProbabilityBounds::new(probability(0.1), probability(0.8)).unwrap();
 
-        let right = ProbabilityBounds::new(
-            probability(0.4),
-            probability(0.9),
-        )
-        .unwrap();
+        let right = ProbabilityBounds::new(probability(0.4), probability(0.9)).unwrap();
 
         let hull = left.hull(right);
 

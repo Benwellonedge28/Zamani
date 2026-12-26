@@ -977,11 +977,7 @@ pub struct TypeAttribute {
 impl TypeAttribute {
     /// Creates a type attribute.
     #[must_use]
-    pub fn new<N, S>(
-        namespace: N,
-        name: S,
-        value: Option<String>,
-    ) -> Self
+    pub fn new<N, S>(namespace: N, name: S, value: Option<String>) -> Self
     where
         N: Into<TypeName>,
         S: Into<TypeName>,
@@ -1156,13 +1152,9 @@ impl fmt::Display for TypeExprError {
                 )
             }
 
-            Self::InvalidExtension => {
-                formatter.write_str("type extension is structurally invalid")
-            }
+            Self::InvalidExtension => formatter.write_str("type extension is structurally invalid"),
 
-            Self::InvalidAttribute => {
-                formatter.write_str("type attribute is structurally invalid")
-            }
+            Self::InvalidAttribute => formatter.write_str("type attribute is structurally invalid"),
         }
     }
 }
@@ -1230,11 +1222,7 @@ impl TypeExpr {
 
     /// Creates a reference type.
     #[must_use]
-    pub fn reference(
-        mutable: bool,
-        lifetime: Option<LifetimeName>,
-        inner: TypeExpr,
-    ) -> Self {
+    pub fn reference(mutable: bool, lifetime: Option<LifetimeName>, inner: TypeExpr) -> Self {
         Self::Reference {
             mutable,
             lifetime,
@@ -1348,12 +1336,9 @@ impl TypeExpr {
                 return_type: _,
             } => parameters.len() + 1,
 
-            Self::Reference { .. }
-            | Self::Pointer { .. } => 1,
+            Self::Reference { .. } | Self::Pointer { .. } => 1,
 
-            Self::Result { .. }
-            | Self::Identity { .. }
-            | Self::Associated { .. } => 2,
+            Self::Result { .. } | Self::Identity { .. } | Self::Associated { .. } => 2,
 
             Self::Pi {
                 parameter_type: _,
@@ -1422,14 +1407,15 @@ impl TypeExpr {
             Self::Infer => true,
 
             Self::Generic { base, arguments } => {
-                base.requires_inference()
-                    || arguments.iter().any(TypeExpr::requires_inference)
+                base.requires_inference() || arguments.iter().any(TypeExpr::requires_inference)
             }
 
             Self::Tuple(types)
             | Self::Union(types)
             | Self::Intersection(types)
-            | Self::TypeApplication { arguments: types, .. } => {
+            | Self::TypeApplication {
+                arguments: types, ..
+            } => {
                 types.iter().any(TypeExpr::requires_inference)
                     || matches!(self, Self::TypeApplication { constructor: _, .. })
             }
@@ -1458,9 +1444,11 @@ impl TypeExpr {
                 inner.requires_inference()
             }
 
-            Self::Result { ok, error } | Self::Identity { left: ok, right: error } => {
-                ok.requires_inference() || error.requires_inference()
-            }
+            Self::Result { ok, error }
+            | Self::Identity {
+                left: ok,
+                right: error,
+            } => ok.requires_inference() || error.requires_inference(),
 
             Self::Associated { base, .. } => base.requires_inference(),
 
@@ -1473,14 +1461,11 @@ impl TypeExpr {
                 parameter_type,
                 body,
                 ..
-            } => {
-                parameter_type.requires_inference() || body.requires_inference()
-            }
+            } => parameter_type.requires_inference() || body.requires_inference(),
 
-            Self::Extension(extension) => extension
-                .arguments
-                .iter()
-                .any(TypeExpr::requires_inference),
+            Self::Extension(extension) => {
+                extension.arguments.iter().any(TypeExpr::requires_inference)
+            }
 
             Self::Identifier(_)
             | Self::Never
@@ -1502,9 +1487,7 @@ impl TypeExpr {
     /// Returns the top-level type name, if it is a single named identifier.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
-        self.path()
-            .and_then(TypePath::last)
-            .map(TypeName::as_str)
+        self.path().and_then(TypePath::last).map(TypeName::as_str)
     }
 
     /// Performs local structural validation using the default policy.
@@ -1517,10 +1500,7 @@ impl TypeExpr {
     /// The validation is iterative rather than recursively calling itself.
     /// This prevents arbitrarily deep source input from exhausting the Rust
     /// call stack during validation.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         let mut stack = vec![self];
 
         while let Some(current) = stack.pop() {
@@ -1538,9 +1518,7 @@ impl TypeExpr {
                     }
                 }
 
-                Self::Tuple(elements)
-                | Self::Union(elements)
-                | Self::Intersection(elements) => {
+                Self::Tuple(elements) | Self::Union(elements) | Self::Intersection(elements) => {
                     validate_collection(elements.len(), policy)?;
 
                     for element in elements.iter().rev() {
@@ -1579,9 +1557,7 @@ impl TypeExpr {
                 }
 
                 Self::Reference {
-                    lifetime,
-                    inner,
-                    ..
+                    lifetime, inner, ..
                 } => {
                     if let Some(lifetime) = lifetime {
                         validate_name(lifetime.as_str(), policy)?;
@@ -1674,11 +1650,7 @@ impl TypeExpr {
             Self::Identifier(path) => path.to_source_string(),
 
             Self::Generic { base, arguments } => {
-                format!(
-                    "{}<{}>",
-                    base.to_source_string(),
-                    join_types(arguments)
-                )
+                format!("{}<{}>", base.to_source_string(), join_types(arguments))
             }
 
             Self::Tuple(elements) => {
@@ -1691,7 +1663,11 @@ impl TypeExpr {
 
             Self::Array { element, length } => match length {
                 Some(length) => {
-                    format!("[{}; {}]", element.to_source_string(), length.to_source_string())
+                    format!(
+                        "[{}; {}]",
+                        element.to_source_string(),
+                        length.to_source_string()
+                    )
                 }
                 None => format!("[{}]", element.to_source_string()),
             },
@@ -1834,19 +1810,11 @@ impl TypeExpr {
                 constructor,
                 argument,
             } => {
-                format!(
-                    "hkt<{}, {}>",
-                    constructor,
-                    argument.to_source_string()
-                )
+                format!("hkt<{}, {}>", constructor, argument.to_source_string())
             }
 
             Self::Extension(extension) => {
-                let mut result = format!(
-                    "{}::{}",
-                    extension.namespace,
-                    extension.name
-                );
+                let mut result = format!("{}::{}", extension.namespace, extension.name);
 
                 if !extension.arguments.is_empty() {
                     result.push('<');
@@ -1914,11 +1882,7 @@ impl TypeValueExpr {
             Self::Generic(parameter) => parameter.to_string(),
 
             Self::Extension(extension) => {
-                let mut result = format!(
-                    "{}::{}",
-                    extension.namespace,
-                    extension.name
-                );
+                let mut result = format!("{}::{}", extension.namespace, extension.name);
 
                 if !extension.payload.is_empty() {
                     result.push('(');
@@ -1944,10 +1908,7 @@ impl TypeValueExpr {
 // Internal validation helpers
 // =============================================================================
 
-fn validate_collection(
-    actual: usize,
-    policy: &TypeValidationPolicy,
-) -> Result<(), TypeExprError> {
+fn validate_collection(actual: usize, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
     if let Some(maximum) = policy.max_collection_items {
         if actual > maximum {
             return Err(TypeExprError::CollectionTooLarge { actual, maximum });
@@ -1957,10 +1918,7 @@ fn validate_collection(
     Ok(())
 }
 
-fn validate_name(
-    name: &str,
-    policy: &TypeValidationPolicy,
-) -> Result<(), TypeExprError> {
+fn validate_name(name: &str, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
     if name.is_empty() {
         return Err(TypeExprError::EmptyName);
     }
@@ -1977,10 +1935,7 @@ fn validate_name(
     Ok(())
 }
 
-fn validate_path(
-    path: &TypePath,
-    policy: &TypeValidationPolicy,
-) -> Result<(), TypeExprError> {
+fn validate_path(path: &TypePath, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
     if path.is_empty() {
         return Err(TypeExprError::EmptyPath);
     }
@@ -2012,9 +1967,7 @@ fn validate_value_expr(
             Ok(())
         }
 
-        TypeValueExpr::Generic(parameter) => {
-            validate_name(parameter.as_str(), policy)
-        }
+        TypeValueExpr::Generic(parameter) => validate_name(parameter.as_str(), policy),
 
         TypeValueExpr::Extension(extension) => {
             validate_name(extension.namespace.as_str(), policy)?;
@@ -2136,11 +2089,7 @@ mod tests {
 
     #[test]
     fn qualified_type_is_preserved() {
-        let ty = TypeExpr::named(TypePath::from_names([
-            "std",
-            "collections",
-            "Map",
-        ]));
+        let ty = TypeExpr::named(TypePath::from_names(["std", "collections", "Map"]));
 
         assert_eq!(ty.to_source_string(), "std::collections::Map");
         assert!(ty.validate().is_ok());
@@ -2209,11 +2158,7 @@ mod tests {
 
     #[test]
     fn reference_preserves_lifetime_and_mutability() {
-        let ty = TypeExpr::reference(
-            true,
-            Some(LifetimeName::from("a")),
-            TypeExpr::name("T"),
-        );
+        let ty = TypeExpr::reference(true, Some(LifetimeName::from("a")), TypeExpr::name("T"));
 
         assert_eq!(ty.to_source_string(), "&'a mut T");
         assert!(ty.validate().is_ok());
@@ -2245,10 +2190,7 @@ mod tests {
 
         let ty = TypeExpr::extension(extension);
 
-        assert_eq!(
-            ty.to_source_string(),
-            "zamani.quantum::logical_register<N>"
-        );
+        assert_eq!(ty.to_source_string(), "zamani.quantum::logical_register<N>");
         assert!(ty.validate().is_ok());
     }
 
@@ -2256,10 +2198,7 @@ mod tests {
     fn malformed_empty_path_is_rejected() {
         let ty = TypeExpr::Identifier(TypePath::default());
 
-        assert_eq!(
-            ty.validate(),
-            Err(TypeExprError::EmptyPath)
-        );
+        assert_eq!(ty.validate(), Err(TypeExprError::EmptyPath));
     }
 
     #[test]
@@ -2299,16 +2238,13 @@ mod tests {
     fn serialization_round_trip_preserves_structure() {
         let ty = TypeExpr::generic(
             TypeExpr::name("Quantum"),
-            vec![
-                TypeExpr::array(
-                    TypeExpr::name("Qubit"),
-                    Some(TypeValueExpr::Integer(Arc::<str>::from("N"))),
-                ),
-            ],
+            vec![TypeExpr::array(
+                TypeExpr::name("Qubit"),
+                Some(TypeValueExpr::Integer(Arc::<str>::from("N"))),
+            )],
         );
 
-        let encoded =
-            serde_json::to_string(&ty).expect("serialization must succeed");
+        let encoded = serde_json::to_string(&ty).expect("serialization must succeed");
 
         let decoded: TypeExpr =
             serde_json::from_str(&encoded).expect("deserialization must succeed");

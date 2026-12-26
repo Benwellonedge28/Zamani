@@ -392,17 +392,11 @@ impl fmt::Display for ProvenanceError {
             }
 
             Self::DuplicateActivePass { pass_id } => {
-                write!(
-                    formatter,
-                    "provenance pass `{pass_id}` is already active"
-                )
+                write!(formatter, "provenance pass `{pass_id}` is already active")
             }
 
             Self::UnknownPass { handle } => {
-                write!(
-                    formatter,
-                    "provenance pass handle `{handle}` is unknown"
-                )
+                write!(formatter, "provenance pass handle `{handle}` is unknown")
             }
 
             Self::PassAlreadyEnded { handle } => {
@@ -432,19 +426,12 @@ impl fmt::Display for ProvenanceError {
             }
 
             Self::InvalidTimestamp { value } => {
-                write!(
-                    formatter,
-                    "invalid provenance timestamp `{value}`"
-                )
+                write!(formatter, "invalid provenance timestamp `{value}`")
             }
 
-            Self::SequenceOverflow => {
-                formatter.write_str("provenance event sequence overflow")
-            }
+            Self::SequenceOverflow => formatter.write_str("provenance event sequence overflow"),
 
-            Self::PassHandleOverflow => {
-                formatter.write_str("provenance pass handle overflow")
-            }
+            Self::PassHandleOverflow => formatter.write_str("provenance pass handle overflow"),
 
             Self::Disabled { operation } => {
                 write!(
@@ -463,10 +450,7 @@ impl fmt::Display for ProvenanceError {
             }
 
             Self::InvalidState { reason } => {
-                write!(
-                    formatter,
-                    "invalid provenance state: {reason}"
-                )
+                write!(formatter, "invalid provenance state: {reason}")
             }
         }
     }
@@ -696,14 +680,10 @@ impl ContentHash {
     }
 
     /// Creates a digest for the supplied algorithm.
-    pub fn new(
-        algorithm: HashAlgorithm,
-        value: impl Into<String>,
-    ) -> ProvenanceResult<Self> {
+    pub fn new(algorithm: HashAlgorithm, value: impl Into<String>) -> ProvenanceResult<Self> {
         let value = value.into();
 
-        let expected_chars =
-            usize::from(algorithm.digest_bytes()) * 2;
+        let expected_chars = usize::from(algorithm.digest_bytes()) * 2;
 
         if value.len() != expected_chars {
             return Err(ProvenanceError::InvalidDigestLength {
@@ -714,9 +694,7 @@ impl ContentHash {
         }
 
         if !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Err(ProvenanceError::InvalidDigestEncoding {
-                algorithm,
-            });
+            return Err(ProvenanceError::InvalidDigestEncoding { algorithm });
         }
 
         Ok(Self {
@@ -814,9 +792,7 @@ impl ProvenanceTimestamp {
         let nanos = duration
             .as_nanos()
             .try_into()
-            .map_err(|_| ProvenanceError::InvalidTimestamp {
-                value: i128::MAX,
-            })?;
+            .map_err(|_| ProvenanceError::InvalidTimestamp { value: i128::MAX })?;
 
         Ok(Self::from_unix_nanos(nanos))
     }
@@ -965,9 +941,7 @@ impl RuleApplication {
         let rule_id = rule_id.into();
 
         if rule_id.trim().is_empty() {
-            return Err(ProvenanceError::EmptyField {
-                field: "rule_id",
-            });
+            return Err(ProvenanceError::EmptyField { field: "rule_id" });
         }
 
         Ok(Self {
@@ -1139,10 +1113,7 @@ impl VerificationProvenance {
     }
 
     /// Attaches a reference.
-    pub fn with_reference(
-        mut self,
-        reference: impl Into<String>,
-    ) -> ProvenanceResult<Self> {
+    pub fn with_reference(mut self, reference: impl Into<String>) -> ProvenanceResult<Self> {
         let reference = reference.into();
 
         if reference.trim().is_empty() {
@@ -1157,10 +1128,7 @@ impl VerificationProvenance {
 
     /// Attaches an evidence hash.
     #[must_use]
-    pub fn with_evidence_hash(
-        mut self,
-        hash: ContentHash,
-    ) -> Self {
+    pub fn with_evidence_hash(mut self, hash: ContentHash) -> Self {
         self.evidence_hash = Some(hash);
         self
     }
@@ -1197,9 +1165,7 @@ impl PipelineStageProvenance {
         let stage_id = stage_id.into();
 
         if stage_id.trim().is_empty() {
-            return Err(ProvenanceError::EmptyField {
-                field: "stage_id",
-            });
+            return Err(ProvenanceError::EmptyField { field: "stage_id" });
         }
 
         Ok(Self {
@@ -1296,11 +1262,7 @@ pub struct ProvenanceEvent {
 
 impl ProvenanceEvent {
     /// Creates an event.
-    pub fn new(
-        sequence: u64,
-        kind: ProvenanceEventKind,
-        timestamp: ProvenanceTimestamp,
-    ) -> Self {
+    pub fn new(sequence: u64, kind: ProvenanceEventKind, timestamp: ProvenanceTimestamp) -> Self {
         Self {
             sequence,
             kind,
@@ -1312,10 +1274,7 @@ impl ProvenanceEvent {
     }
 
     /// Adds a component identifier.
-    pub fn with_component(
-        mut self,
-        component: impl Into<String>,
-    ) -> ProvenanceResult<Self> {
+    pub fn with_component(mut self, component: impl Into<String>) -> ProvenanceResult<Self> {
         let component = component.into();
 
         if component.trim().is_empty() {
@@ -1330,19 +1289,13 @@ impl ProvenanceEvent {
 
     /// Adds a pass handle.
     #[must_use]
-    pub const fn with_pass_handle(
-        mut self,
-        handle: u64,
-    ) -> Self {
+    pub const fn with_pass_handle(mut self, handle: u64) -> Self {
         self.pass_handle = Some(handle);
         self
     }
 
     /// Adds a message.
-    pub fn with_message(
-        mut self,
-        message: impl Into<String>,
-    ) -> ProvenanceResult<Self> {
+    pub fn with_message(mut self, message: impl Into<String>) -> ProvenanceResult<Self> {
         let message = message.into();
 
         if message.trim().is_empty() {
@@ -1378,10 +1331,7 @@ pub struct OptimizerIdentity {
 
 impl OptimizerIdentity {
     /// Creates an optimizer identity.
-    pub fn new(
-        name: impl Into<String>,
-        version: impl Into<String>,
-    ) -> ProvenanceResult<Self> {
+    pub fn new(name: impl Into<String>, version: impl Into<String>) -> ProvenanceResult<Self> {
         let name = name.into();
         let version = version.into();
 
@@ -1406,10 +1356,7 @@ impl OptimizerIdentity {
     }
 
     /// Attaches a source revision.
-    pub fn with_source_revision(
-        mut self,
-        revision: impl Into<String>,
-    ) -> ProvenanceResult<Self> {
+    pub fn with_source_revision(mut self, revision: impl Into<String>) -> ProvenanceResult<Self> {
         let revision = revision.into();
 
         if revision.trim().is_empty() {
@@ -1424,10 +1371,7 @@ impl OptimizerIdentity {
 
     /// Attaches a source-tree hash.
     #[must_use]
-    pub fn with_source_hash(
-        mut self,
-        hash: ContentHash,
-    ) -> Self {
+    pub fn with_source_hash(mut self, hash: ContentHash) -> Self {
         self.source_hash = Some(hash);
         self
     }
@@ -1589,8 +1533,7 @@ impl ProvenanceCounters {
     }
 
     fn increment_pipeline_stages(&mut self) {
-        self.pipeline_stages =
-            self.pipeline_stages.saturating_add(1);
+        self.pipeline_stages = self.pipeline_stages.saturating_add(1);
     }
 
     fn increment_events(&mut self) {
@@ -1697,19 +1640,12 @@ pub struct OptimizationProvenance {
 
 impl OptimizationProvenance {
     /// Creates a provenance collector.
-    pub fn new(
-        mode: ProvenanceMode,
-        limits: ProvenanceLimits,
-    ) -> ProvenanceResult<Self> {
+    pub fn new(mode: ProvenanceMode, limits: ProvenanceLimits) -> ProvenanceResult<Self> {
         let provenance_id = Self::generate_local_id()?;
 
-        let optimizer = OptimizerIdentity::new(
-            "unknown",
-            "unknown",
-        )?;
+        let optimizer = OptimizerIdentity::new("unknown", "unknown")?;
 
-        let metadata =
-            InvocationMetadata::new(provenance_id, optimizer)?;
+        let metadata = InvocationMetadata::new(provenance_id, optimizer)?;
 
         let mut result = Self {
             metadata,
@@ -1729,12 +1665,7 @@ impl OptimizationProvenance {
             truncated: false,
         };
 
-        result.record_event(
-            ProvenanceEventKind::InvocationStarted,
-            None,
-            None,
-            None,
-        )?;
+        result.record_event(ProvenanceEventKind::InvocationStarted, None, None, None)?;
 
         Ok(result)
     }
@@ -1746,8 +1677,7 @@ impl OptimizationProvenance {
         mode: ProvenanceMode,
         limits: ProvenanceLimits,
     ) -> ProvenanceResult<Self> {
-        let metadata =
-            InvocationMetadata::new(provenance_id, optimizer)?;
+        let metadata = InvocationMetadata::new(provenance_id, optimizer)?;
 
         Ok(Self {
             metadata,
@@ -1812,28 +1742,20 @@ impl OptimizationProvenance {
     ) -> ProvenanceResult<()> {
         self.ensure_enabled("set_optimizer")?;
 
-        let mut identity =
-            OptimizerIdentity::new(name, version)?;
+        let mut identity = OptimizerIdentity::new(name, version)?;
 
-        if let Some(revision) =
-            self.metadata.optimizer.source_revision.clone()
-        {
-            identity =
-                identity.with_source_revision(revision)?;
+        if let Some(revision) = self.metadata.optimizer.source_revision.clone() {
+            identity = identity.with_source_revision(revision)?;
         }
 
-        identity.source_hash =
-            self.metadata.optimizer.source_hash.clone();
+        identity.source_hash = self.metadata.optimizer.source_hash.clone();
 
         self.metadata.optimizer = identity;
         Ok(())
     }
 
     /// Sets the optimizer source revision.
-    pub fn set_source_revision(
-        &mut self,
-        revision: impl Into<String>,
-    ) -> ProvenanceResult<()> {
+    pub fn set_source_revision(&mut self, revision: impl Into<String>) -> ProvenanceResult<()> {
         self.ensure_enabled("set_source_revision")?;
 
         let revision = revision.into();
@@ -1844,17 +1766,13 @@ impl OptimizationProvenance {
             });
         }
 
-        self.metadata.optimizer.source_revision =
-            Some(revision);
+        self.metadata.optimizer.source_revision = Some(revision);
 
         Ok(())
     }
 
     /// Sets the optimizer source hash.
-    pub fn set_source_hash(
-        &mut self,
-        hash: ContentHash,
-    ) -> ProvenanceResult<()> {
+    pub fn set_source_hash(&mut self, hash: ContentHash) -> ProvenanceResult<()> {
         self.ensure_enabled("set_source_hash")?;
 
         self.metadata.optimizer.source_hash = Some(hash);
@@ -1863,38 +1781,21 @@ impl OptimizationProvenance {
     }
 
     /// Sets the optimization profile identifier.
-    pub fn set_profile(
-        &mut self,
-        profile: impl Into<String>,
-    ) -> ProvenanceResult<()> {
-        self.set_optional_string(
-            "profile",
-            profile.into(),
-            |metadata, value| {
-                metadata.profile = Some(value);
-            },
-        )
+    pub fn set_profile(&mut self, profile: impl Into<String>) -> ProvenanceResult<()> {
+        self.set_optional_string("profile", profile.into(), |metadata, value| {
+            metadata.profile = Some(value);
+        })
     }
 
     /// Sets the target identifier.
-    pub fn set_target(
-        &mut self,
-        target: impl Into<String>,
-    ) -> ProvenanceResult<()> {
-        self.set_optional_string(
-            "target",
-            target.into(),
-            |metadata, value| {
-                metadata.target = Some(value);
-            },
-        )
+    pub fn set_target(&mut self, target: impl Into<String>) -> ProvenanceResult<()> {
+        self.set_optional_string("target", target.into(), |metadata, value| {
+            metadata.target = Some(value);
+        })
     }
 
     /// Sets the optimization configuration hash.
-    pub fn set_configuration_hash(
-        &mut self,
-        hash: ContentHash,
-    ) -> ProvenanceResult<()> {
+    pub fn set_configuration_hash(&mut self, hash: ContentHash) -> ProvenanceResult<()> {
         self.ensure_enabled("set_configuration_hash")?;
 
         self.metadata.configuration_hash = Some(hash);
@@ -1903,10 +1804,7 @@ impl OptimizationProvenance {
     }
 
     /// Sets the target configuration hash.
-    pub fn set_target_hash(
-        &mut self,
-        hash: ContentHash,
-    ) -> ProvenanceResult<()> {
+    pub fn set_target_hash(&mut self, hash: ContentHash) -> ProvenanceResult<()> {
         self.ensure_enabled("set_target_hash")?;
 
         self.metadata.target_hash = Some(hash);
@@ -1915,10 +1813,7 @@ impl OptimizationProvenance {
     }
 
     /// Sets the input IR hash.
-    pub fn set_input_hash(
-        &mut self,
-        hash: ContentHash,
-    ) -> ProvenanceResult<()> {
+    pub fn set_input_hash(&mut self, hash: ContentHash) -> ProvenanceResult<()> {
         self.ensure_enabled("set_input_hash")?;
 
         self.metadata.input_hash = Some(hash);
@@ -1927,10 +1822,7 @@ impl OptimizationProvenance {
     }
 
     /// Sets the output IR hash.
-    pub fn set_output_hash(
-        &mut self,
-        hash: ContentHash,
-    ) -> ProvenanceResult<()> {
+    pub fn set_output_hash(&mut self, hash: ContentHash) -> ProvenanceResult<()> {
         self.ensure_enabled("set_output_hash")?;
 
         self.metadata.output_hash = Some(hash);
@@ -1946,12 +1838,9 @@ impl OptimizationProvenance {
     ) -> ProvenanceResult<()> {
         self.ensure_enabled("set_determinism")?;
 
-        if matches!(mode, DeterminismMode::Seeded)
-            && seed.is_none()
-        {
+        if matches!(mode, DeterminismMode::Seeded) && seed.is_none() {
             return Err(ProvenanceError::InvalidState {
-                reason:
-                    "seeded determinism requires an explicit seed",
+                reason: "seeded determinism requires an explicit seed",
             });
         }
 
@@ -1973,35 +1862,18 @@ impl OptimizationProvenance {
         let pass_id = pass_id.into();
         let phase = phase.into();
 
-        validate_field(
-            "pass_id",
-            &pass_id,
-            self.limits.max_field_bytes,
-        )?;
+        validate_field("pass_id", &pass_id, self.limits.max_field_bytes)?;
 
-        validate_field(
-            "phase",
-            &phase,
-            self.limits.max_field_bytes,
-        )?;
+        validate_field("phase", &phase, self.limits.max_field_bytes)?;
 
-        if self
-            .active_passes
-            .iter()
-            .copied()
-            .any(|handle| {
-                self.passes
-                    .iter()
-                    .find(|pass| pass.handle == handle)
-                    .map(|pass| pass.pass_id == pass_id)
-                    .unwrap_or(false)
-            })
-        {
-            return Err(
-                ProvenanceError::DuplicateActivePass {
-                    pass_id,
-                },
-            );
+        if self.active_passes.iter().copied().any(|handle| {
+            self.passes
+                .iter()
+                .find(|pass| pass.handle == handle)
+                .map(|pass| pass.pass_id == pass_id)
+                .unwrap_or(false)
+        }) {
+            return Err(ProvenanceError::DuplicateActivePass { pass_id });
         }
 
         self.ensure_pass_capacity()?;
@@ -2058,9 +1930,7 @@ impl OptimizationProvenance {
             .ok_or(ProvenanceError::UnknownPass { handle })?;
 
         if pass.ended() {
-            return Err(ProvenanceError::PassAlreadyEnded {
-                handle,
-            });
+            return Err(ProvenanceError::PassAlreadyEnded { handle });
         }
 
         pass.configuration_hash = Some(hash);
@@ -2083,9 +1953,7 @@ impl OptimizationProvenance {
             .ok_or(ProvenanceError::UnknownPass { handle })?;
 
         if self.passes[position].ended() {
-            return Err(ProvenanceError::PassAlreadyEnded {
-                handle,
-            });
+            return Err(ProvenanceError::PassAlreadyEnded { handle });
         }
 
         let ended_at = ProvenanceTimestamp::now()?;
@@ -2093,8 +1961,7 @@ impl OptimizationProvenance {
         self.passes[position].ended_at = Some(ended_at);
         self.passes[position].outcome = Some(outcome);
 
-        self.active_passes
-            .retain(|active| *active != handle);
+        self.active_passes.retain(|active| *active != handle);
 
         let pass_id = self.passes[position].pass_id.clone();
 
@@ -2109,17 +1976,16 @@ impl OptimizationProvenance {
     }
 
     /// Records a rewrite rule application.
-    pub fn record_rule(
-        &mut self,
-        rule: RuleApplication,
-    ) -> ProvenanceResult<()> {
+    pub fn record_rule(&mut self, rule: RuleApplication) -> ProvenanceResult<()> {
         self.ensure_enabled("record_rule")?;
 
         self.ensure_rewrite_capacity()?;
 
-        if !self.passes.iter().any(|pass| {
-            pass.handle == rule.pass_handle
-        }) {
+        if !self
+            .passes
+            .iter()
+            .any(|pass| pass.handle == rule.pass_handle)
+        {
             return Err(ProvenanceError::UnknownPass {
                 handle: rule.pass_handle,
             });
@@ -2128,13 +1994,12 @@ impl OptimizationProvenance {
         self.rewrites.push(rule.clone());
         self.counters.increment_rewrites();
 
-        if let Some(pass) =
-            self.passes.iter_mut().find(|pass| {
-                pass.handle == rule.pass_handle
-            })
+        if let Some(pass) = self
+            .passes
+            .iter_mut()
+            .find(|pass| pass.handle == rule.pass_handle)
         {
-            pass.rewrites =
-                pass.rewrites.saturating_add(1);
+            pass.rewrites = pass.rewrites.saturating_add(1);
         }
 
         self.record_event(
@@ -2158,21 +2023,12 @@ impl OptimizationProvenance {
         self.ensure_analysis_capacity()?;
 
         if let Some(handle) = pass_handle {
-            if !self.passes.iter().any(|pass| {
-                pass.handle == handle
-            }) {
-                return Err(ProvenanceError::UnknownPass {
-                    handle,
-                });
+            if !self.passes.iter().any(|pass| pass.handle == handle) {
+                return Err(ProvenanceError::UnknownPass { handle });
             }
 
-            if let Some(pass) =
-                self.passes.iter_mut().find(|pass| {
-                    pass.handle == handle
-                })
-            {
-                pass.analyses =
-                    pass.analyses.saturating_add(1);
+            if let Some(pass) = self.passes.iter_mut().find(|pass| pass.handle == handle) {
+                pass.analyses = pass.analyses.saturating_add(1);
             }
         }
 
@@ -2202,28 +2058,18 @@ impl OptimizationProvenance {
         self.ensure_verification_capacity()?;
 
         if let Some(handle) = pass_handle {
-            if !self.passes.iter().any(|pass| {
-                pass.handle == handle
-            }) {
-                return Err(ProvenanceError::UnknownPass {
-                    handle,
-                });
+            if !self.passes.iter().any(|pass| pass.handle == handle) {
+                return Err(ProvenanceError::UnknownPass { handle });
             }
 
-            if let Some(pass) =
-                self.passes.iter_mut().find(|pass| {
-                    pass.handle == handle
-                })
-            {
-                pass.verification_operations =
-                    pass.verification_operations.saturating_add(
-                        verification.operations_examined,
-                    );
+            if let Some(pass) = self.passes.iter_mut().find(|pass| pass.handle == handle) {
+                pass.verification_operations = pass
+                    .verification_operations
+                    .saturating_add(verification.operations_examined);
             }
         }
 
-        let method =
-            verification.method.as_str().to_owned();
+        let method = verification.method.as_str().to_owned();
 
         self.verifications.push(verification);
         self.counters.increment_verifications();
@@ -2284,19 +2130,11 @@ impl OptimizationProvenance {
         self.next_event_sequence = sequence;
 
         if let Some(value) = component.as_ref() {
-            validate_field(
-                "event_component",
-                value,
-                self.limits.max_field_bytes,
-            )?;
+            validate_field("event_component", value, self.limits.max_field_bytes)?;
         }
 
         if let Some(value) = message.as_ref() {
-            validate_field(
-                "event_message",
-                value,
-                self.limits.max_field_bytes,
-            )?;
+            validate_field("event_message", value, self.limits.max_field_bytes)?;
         }
 
         let timestamp = ProvenanceTimestamp::now()?;
@@ -2316,29 +2154,19 @@ impl OptimizationProvenance {
     }
 
     /// Marks the invocation as successfully completed.
-    pub fn complete(
-        &mut self,
-        status: ProvenanceStatus,
-    ) -> ProvenanceResult<()> {
+    pub fn complete(&mut self, status: ProvenanceStatus) -> ProvenanceResult<()> {
         self.ensure_enabled("complete")?;
 
         if matches!(status, ProvenanceStatus::Running) {
             return Err(ProvenanceError::InvalidState {
-                reason:
-                    "a completed invocation cannot use Running status",
+                reason: "a completed invocation cannot use Running status",
             });
         }
 
         self.status = status;
-        self.metadata.completed_at =
-            Some(ProvenanceTimestamp::now()?);
+        self.metadata.completed_at = Some(ProvenanceTimestamp::now()?);
 
-        self.record_event(
-            ProvenanceEventKind::InvocationCompleted,
-            None,
-            None,
-            None,
-        )?;
+        self.record_event(ProvenanceEventKind::InvocationCompleted, None, None, None)?;
 
         Ok(())
     }
@@ -2348,55 +2176,32 @@ impl OptimizationProvenance {
         self.ensure_enabled("cancel")?;
 
         self.status = ProvenanceStatus::Cancelled;
-        self.metadata.completed_at =
-            Some(ProvenanceTimestamp::now()?);
+        self.metadata.completed_at = Some(ProvenanceTimestamp::now()?);
 
-        self.record_event(
-            ProvenanceEventKind::Cancelled,
-            None,
-            None,
-            None,
-        )?;
+        self.record_event(ProvenanceEventKind::Cancelled, None, None, None)?;
 
         Ok(())
     }
 
     /// Marks the invocation as limit-bound.
-    pub fn mark_limit_reached(
-        &mut self,
-        component: Option<String>,
-    ) -> ProvenanceResult<()> {
+    pub fn mark_limit_reached(&mut self, component: Option<String>) -> ProvenanceResult<()> {
         self.ensure_enabled("mark_limit_reached")?;
 
         self.status = ProvenanceStatus::LimitReached;
 
-        self.record_event(
-            ProvenanceEventKind::LimitReached,
-            component,
-            None,
-            None,
-        )?;
+        self.record_event(ProvenanceEventKind::LimitReached, component, None, None)?;
 
         Ok(())
     }
 
     /// Marks the invocation as failed.
-    pub fn fail(
-        &mut self,
-        message: Option<String>,
-    ) -> ProvenanceResult<()> {
+    pub fn fail(&mut self, message: Option<String>) -> ProvenanceResult<()> {
         self.ensure_enabled("fail")?;
 
         self.status = ProvenanceStatus::Failed;
-        self.metadata.completed_at =
-            Some(ProvenanceTimestamp::now()?);
+        self.metadata.completed_at = Some(ProvenanceTimestamp::now()?);
 
-        self.record_event(
-            ProvenanceEventKind::Custom,
-            None,
-            None,
-            message,
-        )?;
+        self.record_event(ProvenanceEventKind::Custom, None, None, message)?;
 
         Ok(())
     }
@@ -2429,27 +2234,20 @@ impl OptimizationProvenance {
     /// Returns true when a pass handle is currently active.
     #[must_use]
     pub fn is_pass_active(&self, handle: u64) -> bool {
-        self.active_passes
-            .iter()
-            .any(|active| *active == handle)
+        self.active_passes.iter().any(|active| *active == handle)
     }
 
     /// Returns a pass record by handle.
     #[must_use]
     pub fn pass(&self, handle: u64) -> Option<&PassProvenance> {
-        self.passes
-            .iter()
-            .find(|pass| pass.handle == handle)
+        self.passes.iter().find(|pass| pass.handle == handle)
     }
 
     // -------------------------------------------------------------------------
     // Internal capacity helpers
     // -------------------------------------------------------------------------
 
-    fn ensure_enabled(
-        &self,
-        operation: &'static str,
-    ) -> ProvenanceResult<()> {
+    fn ensure_enabled(&self, operation: &'static str) -> ProvenanceResult<()> {
         if self.mode.enabled() {
             Ok(())
         } else {
@@ -2458,105 +2256,69 @@ impl OptimizationProvenance {
     }
 
     fn ensure_pass_capacity(&self) -> ProvenanceResult<()> {
-        if self.passes.len() as u64
-            >= self.limits.max_passes
-        {
-            return Err(
-                ProvenanceError::PassLimitExceeded {
-                    current: self.passes.len() as u64,
-                    maximum: self.limits.max_passes,
-                },
-            );
+        if self.passes.len() as u64 >= self.limits.max_passes {
+            return Err(ProvenanceError::PassLimitExceeded {
+                current: self.passes.len() as u64,
+                maximum: self.limits.max_passes,
+            });
         }
 
         Ok(())
     }
 
-    fn ensure_rewrite_capacity(
-        &self,
-    ) -> ProvenanceResult<()> {
-        if self.rewrites.len() as u64
-            >= self.limits.max_rewrites
-        {
-            return Err(
-                ProvenanceError::RewriteLimitExceeded {
-                    current: self.rewrites.len() as u64,
-                    maximum: self.limits.max_rewrites,
-                },
-            );
+    fn ensure_rewrite_capacity(&self) -> ProvenanceResult<()> {
+        if self.rewrites.len() as u64 >= self.limits.max_rewrites {
+            return Err(ProvenanceError::RewriteLimitExceeded {
+                current: self.rewrites.len() as u64,
+                maximum: self.limits.max_rewrites,
+            });
         }
 
         Ok(())
     }
 
-    fn ensure_verification_capacity(
-        &self,
-    ) -> ProvenanceResult<()> {
-        if self.verifications.len() as u64
-            >= self.limits.max_verifications
-        {
-            return Err(
-                ProvenanceError::VerificationLimitExceeded {
-                    current: self.verifications.len() as u64,
-                    maximum: self.limits.max_verifications,
-                },
-            );
+    fn ensure_verification_capacity(&self) -> ProvenanceResult<()> {
+        if self.verifications.len() as u64 >= self.limits.max_verifications {
+            return Err(ProvenanceError::VerificationLimitExceeded {
+                current: self.verifications.len() as u64,
+                maximum: self.limits.max_verifications,
+            });
         }
 
         Ok(())
     }
 
-    fn ensure_analysis_capacity(
-        &self,
-    ) -> ProvenanceResult<()> {
-        if self.analyses.len() as u64
-            >= self.limits.max_analyses
-        {
-            return Err(
-                ProvenanceError::EventLimitExceeded {
-                    category:
-                        ProvenanceEventKind::AnalysisRequested,
-                    current: self.analyses.len() as u64,
-                    maximum: self.limits.max_analyses,
-                },
-            );
+    fn ensure_analysis_capacity(&self) -> ProvenanceResult<()> {
+        if self.analyses.len() as u64 >= self.limits.max_analyses {
+            return Err(ProvenanceError::EventLimitExceeded {
+                category: ProvenanceEventKind::AnalysisRequested,
+                current: self.analyses.len() as u64,
+                maximum: self.limits.max_analyses,
+            });
         }
 
         Ok(())
     }
 
-    fn ensure_pipeline_capacity(
-        &self,
-    ) -> ProvenanceResult<()> {
-        if self.pipeline_stages.len() as u64
-            >= self.limits.max_pipeline_stages
-        {
-            return Err(
-                ProvenanceError::EventLimitExceeded {
-                    category:
-                        ProvenanceEventKind::PipelineStage,
-                    current: self.pipeline_stages.len() as u64,
-                    maximum: self.limits.max_pipeline_stages,
-                },
-            );
+    fn ensure_pipeline_capacity(&self) -> ProvenanceResult<()> {
+        if self.pipeline_stages.len() as u64 >= self.limits.max_pipeline_stages {
+            return Err(ProvenanceError::EventLimitExceeded {
+                category: ProvenanceEventKind::PipelineStage,
+                current: self.pipeline_stages.len() as u64,
+                maximum: self.limits.max_pipeline_stages,
+            });
         }
 
         Ok(())
     }
 
-    fn ensure_event_capacity(
-        &self,
-    ) -> ProvenanceResult<()> {
-        if self.events.len() as u64
-            >= self.limits.max_events
-        {
-            return Err(
-                ProvenanceError::EventLimitExceeded {
-                    category: ProvenanceEventKind::Custom,
-                    current: self.events.len() as u64,
-                    maximum: self.limits.max_events,
-                },
-            );
+    fn ensure_event_capacity(&self) -> ProvenanceResult<()> {
+        if self.events.len() as u64 >= self.limits.max_events {
+            return Err(ProvenanceError::EventLimitExceeded {
+                category: ProvenanceEventKind::Custom,
+                current: self.events.len() as u64,
+                maximum: self.limits.max_events,
+            });
         }
 
         Ok(())
@@ -2573,11 +2335,7 @@ impl OptimizationProvenance {
     {
         self.ensure_enabled(field)?;
 
-        validate_field(
-            field,
-            &value,
-            self.limits.max_field_bytes,
-        )?;
+        validate_field(field, &value, self.limits.max_field_bytes)?;
 
         setter(&mut self.metadata, value);
 
@@ -2587,10 +2345,7 @@ impl OptimizationProvenance {
     fn generate_local_id() -> ProvenanceResult<ProvenanceId> {
         let timestamp = ProvenanceTimestamp::now()?;
 
-        ProvenanceId::new(format!(
-            "optimization-{}",
-            timestamp.unix_nanos()
-        ))
+        ProvenanceId::new(format!("optimization-{}", timestamp.unix_nanos()))
     }
 }
 
@@ -2599,17 +2354,12 @@ impl OptimizationProvenance {
 // =============================================================================
 
 /// Validates the size and non-empty invariant for a provenance text field.
-fn validate_field(
-    field: &'static str,
-    value: &str,
-    maximum_bytes: u64,
-) -> ProvenanceResult<()> {
+fn validate_field(field: &'static str, value: &str, maximum_bytes: u64) -> ProvenanceResult<()> {
     if value.trim().is_empty() {
         return Err(ProvenanceError::EmptyField { field });
     }
 
-    let actual =
-        u64::try_from(value.len()).unwrap_or(u64::MAX);
+    let actual = u64::try_from(value.len()).unwrap_or(u64::MAX);
 
     if actual > maximum_bytes {
         return Err(ProvenanceError::FieldTooLarge {
@@ -2632,10 +2382,9 @@ mod tests {
 
     #[test]
     fn sha256_hash_is_validated() {
-        let hash = ContentHash::sha256(
-            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-        )
-        .expect("valid SHA-256 digest");
+        let hash =
+            ContentHash::sha256("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+                .expect("valid SHA-256 digest");
 
         assert_eq!(hash.algorithm(), HashAlgorithm::Sha256);
         assert_eq!(hash.as_str().len(), 64);
@@ -2656,9 +2405,8 @@ mod tests {
 
     #[test]
     fn invalid_hash_encoding_is_rejected() {
-        let result = ContentHash::sha256(
-            "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
-        );
+        let result =
+            ContentHash::sha256("gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg");
 
         assert!(matches!(
             result,
@@ -2670,8 +2418,7 @@ mod tests {
 
     #[test]
     fn timestamp_is_non_negative() {
-        let timestamp =
-            ProvenanceTimestamp::now().expect("system time");
+        let timestamp = ProvenanceTimestamp::now().expect("system time");
 
         assert!(timestamp.unix_nanos() > 0);
     }
@@ -2679,44 +2426,23 @@ mod tests {
     #[test]
     fn provenance_can_record_a_pass() {
         let mut provenance =
-            OptimizationProvenance::new(
-                ProvenanceMode::Bounded,
-                ProvenanceLimits::compact(),
-            )
-            .expect("provenance");
+            OptimizationProvenance::new(ProvenanceMode::Bounded, ProvenanceLimits::compact())
+                .expect("provenance");
 
         provenance
-            .set_optimizer(
-                "zamani-quantum-optimizer",
-                "1.0.0",
-            )
+            .set_optimizer("zamani-quantum-optimizer", "1.0.0")
             .expect("optimizer identity");
 
         let handle = provenance
-            .begin_pass(
-                "local.cancellation",
-                "local",
-                0,
-            )
+            .begin_pass("local.cancellation", "local", 0)
             .expect("begin pass");
 
         provenance
-            .record_rule(
-                RuleApplication::new(
-                    "identity.self_inverse",
-                    handle,
-                    2,
-                    0,
-                )
-                .expect("rule"),
-            )
+            .record_rule(RuleApplication::new("identity.self_inverse", handle, 2, 0).expect("rule"))
             .expect("record rule");
 
         provenance
-            .end_pass(
-                handle,
-                PassProvenanceOutcome::Changed,
-            )
+            .end_pass(handle, PassProvenanceOutcome::Changed)
             .expect("end pass");
 
         assert_eq!(provenance.pass_count(), 1);
@@ -2727,29 +2453,14 @@ mod tests {
     #[test]
     fn provenance_records_analysis_and_verification() {
         let mut provenance =
-            OptimizationProvenance::new(
-                ProvenanceMode::Bounded,
-                ProvenanceLimits::compact(),
-            )
-            .expect("provenance");
+            OptimizationProvenance::new(ProvenanceMode::Bounded, ProvenanceLimits::compact())
+                .expect("provenance");
 
-        let handle = provenance
-            .begin_pass(
-                "simplify",
-                "local",
-                0,
-            )
-            .expect("pass");
+        let handle = provenance.begin_pass("simplify", "local", 0).expect("pass");
 
         provenance
             .record_analysis(
-                AnalysisProvenance::new(
-                    "dependency",
-                    1,
-                    false,
-                    100,
-                )
-                .expect("analysis"),
+                AnalysisProvenance::new("dependency", 1, false, 100).expect("analysis"),
                 Some(handle),
             )
             .expect("analysis record");
@@ -2757,10 +2468,7 @@ mod tests {
         provenance
             .record_verification(
                 VerificationProvenance::new(
-                    VerificationMethod::new(
-                        "exact_unitary",
-                    )
-                    .expect("method"),
+                    VerificationMethod::new("exact_unitary").expect("method"),
                     VerificationProvenanceStatus::Passed,
                     100,
                     4,
@@ -2771,40 +2479,27 @@ mod tests {
             .expect("verification");
 
         provenance
-            .end_pass(
-                handle,
-                PassProvenanceOutcome::Unchanged,
-            )
+            .end_pass(handle, PassProvenanceOutcome::Unchanged)
             .expect("end");
 
         assert_eq!(provenance.counters().analyses, 1);
-        assert_eq!(
-            provenance.counters().verifications,
-            1
-        );
+        assert_eq!(provenance.counters().verifications, 1);
     }
 
     #[test]
     fn provenance_snapshot_is_serializable() {
         let provenance =
-            OptimizationProvenance::new(
-                ProvenanceMode::Bounded,
-                ProvenanceLimits::compact(),
-            )
-            .expect("provenance");
+            OptimizationProvenance::new(ProvenanceMode::Bounded, ProvenanceLimits::compact())
+                .expect("provenance");
 
         let snapshot = provenance.snapshot();
 
-        let encoded =
-            serde_json::to_string(&snapshot)
-                .expect("JSON serialization");
+        let encoded = serde_json::to_string(&snapshot).expect("JSON serialization");
 
         assert!(!encoded.is_empty());
 
-        let decoded:
-            OptimizationProvenanceSnapshot =
-            serde_json::from_str(&encoded)
-                .expect("JSON deserialization");
+        let decoded: OptimizationProvenanceSnapshot =
+            serde_json::from_str(&encoded).expect("JSON deserialization");
 
         assert_eq!(
             decoded.metadata.schema_version,
@@ -2814,58 +2509,38 @@ mod tests {
 
     #[test]
     fn deterministic_mode_requires_seed() {
-        let optimizer =
-            OptimizerIdentity::new(
-                "zamani",
-                "1.0",
-            )
-            .expect("identity");
+        let optimizer = OptimizerIdentity::new("zamani", "1.0").expect("identity");
 
-        let id =
-            ProvenanceId::new("test").expect("id");
+        let id = ProvenanceId::new("test").expect("id");
 
-        let mut provenance =
-            OptimizationProvenance::with_id(
-                id,
-                optimizer,
-                ProvenanceMode::Bounded,
-                ProvenanceLimits::compact(),
-            )
-            .expect("provenance");
+        let mut provenance = OptimizationProvenance::with_id(
+            id,
+            optimizer,
+            ProvenanceMode::Bounded,
+            ProvenanceLimits::compact(),
+        )
+        .expect("provenance");
 
-        let result = provenance.set_determinism(
-            DeterminismMode::Seeded,
-            None,
-        );
+        let result = provenance.set_determinism(DeterminismMode::Seeded, None);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn disabled_mode_does_not_retain_records() {
-        let optimizer =
-            OptimizerIdentity::new(
-                "zamani",
-                "1.0",
-            )
-            .expect("identity");
+        let optimizer = OptimizerIdentity::new("zamani", "1.0").expect("identity");
 
-        let id =
-            ProvenanceId::new("disabled-test")
-                .expect("id");
+        let id = ProvenanceId::new("disabled-test").expect("id");
 
-        let mut provenance =
-            OptimizationProvenance::with_id(
-                id,
-                optimizer,
-                ProvenanceMode::Disabled,
-                ProvenanceLimits::compact(),
-            )
-            .expect("provenance");
+        let mut provenance = OptimizationProvenance::with_id(
+            id,
+            optimizer,
+            ProvenanceMode::Disabled,
+            ProvenanceLimits::compact(),
+        )
+        .expect("provenance");
 
-        assert!(provenance
-            .begin_pass("x", "local", 0)
-            .is_err());
+        assert!(provenance.begin_pass("x", "local", 0).is_err());
 
         assert_eq!(provenance.pass_count(), 0);
     }
@@ -2878,22 +2553,13 @@ mod tests {
         };
 
         let mut provenance =
-            OptimizationProvenance::new(
-                ProvenanceMode::Bounded,
-                limits,
-            )
-            .expect("provenance");
+            OptimizationProvenance::new(ProvenanceMode::Bounded, limits).expect("provenance");
 
         provenance
             .begin_pass("first", "local", 0)
             .expect("first pass");
 
-        let second =
-            provenance.begin_pass(
-                "second",
-                "local",
-                1,
-            );
+        let second = provenance.begin_pass("second", "local", 1);
 
         assert!(matches!(
             second,
@@ -2907,34 +2573,22 @@ mod tests {
     #[test]
     fn rewrite_requires_known_pass() {
         let mut provenance =
-            OptimizationProvenance::new(
-                ProvenanceMode::Bounded,
-                ProvenanceLimits::compact(),
-            )
-            .expect("provenance");
+            OptimizationProvenance::new(ProvenanceMode::Bounded, ProvenanceLimits::compact())
+                .expect("provenance");
 
-        let rule = RuleApplication::new(
-            "test.rule",
-            999,
-            2,
-            1,
-        )
-        .expect("rule");
+        let rule = RuleApplication::new("test.rule", 999, 2, 1).expect("rule");
 
         assert!(matches!(
             provenance.record_rule(rule),
-            Err(ProvenanceError::UnknownPass {
-                handle: 999
-            })
+            Err(ProvenanceError::UnknownPass { handle: 999 })
         ));
     }
 
     #[test]
     fn hash_display_is_canonical() {
-        let hash = ContentHash::sha256(
-            "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789",
-        )
-        .expect("hash");
+        let hash =
+            ContentHash::sha256("ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789")
+                .expect("hash");
 
         assert_eq!(
             hash.to_string(),

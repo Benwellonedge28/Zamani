@@ -471,9 +471,7 @@ impl VerificationConfidenceAssessment {
     #[must_use]
     pub fn meets_requirement(self) -> bool {
         match (self.confidence, self.requirement) {
-            (Some(confidence), Some(requirement)) => {
-                requirement.is_satisfied_by(confidence)
-            }
+            (Some(confidence), Some(requirement)) => requirement.is_satisfied_by(confidence),
             _ => false,
         }
     }
@@ -594,14 +592,9 @@ impl ConfidenceEvaluator {
     /// This prevents an unavailable measurement from being interpreted as
     /// low-confidence-but-usable evidence.
     #[must_use]
-    pub fn evaluate(
-        &self,
-        assessment: VerificationConfidenceAssessment,
-    ) -> ConfidenceDecision {
+    pub fn evaluate(&self, assessment: VerificationConfidenceAssessment) -> ConfidenceDecision {
         match assessment.status() {
-            EvidenceStatus::Failed | EvidenceStatus::Inconsistent => {
-                ConfidenceDecision::Rejected
-            }
+            EvidenceStatus::Failed | EvidenceStatus::Inconsistent => ConfidenceDecision::Rejected,
             EvidenceStatus::Unknown => ConfidenceDecision::Indeterminate,
             EvidenceStatus::Insufficient => ConfidenceDecision::Insufficient,
             EvidenceStatus::Available => {
@@ -792,8 +785,7 @@ mod tests {
 
     #[test]
     fn unknown_is_not_zero() {
-        let assessment =
-            VerificationConfidenceAssessment::unknown(EvidenceSource::Result, None);
+        let assessment = VerificationConfidenceAssessment::unknown(EvidenceSource::Result, None);
 
         assert_eq!(assessment.confidence(), None);
         assert!(!assessment.is_available());
@@ -810,16 +802,12 @@ mod tests {
 
         let evaluator = ConfidenceEvaluator::new();
 
-        assert_eq!(
-            evaluator.evaluate(assessment),
-            ConfidenceDecision::Rejected
-        );
+        assert_eq!(evaluator.evaluate(assessment), ConfidenceDecision::Rejected);
     }
 
     #[test]
     fn unknown_evidence_is_indeterminate() {
-        let assessment =
-            VerificationConfidenceAssessment::unknown(EvidenceSource::Result, None);
+        let assessment = VerificationConfidenceAssessment::unknown(EvidenceSource::Result, None);
 
         let evaluator = ConfidenceEvaluator::new();
 

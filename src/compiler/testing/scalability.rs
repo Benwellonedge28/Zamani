@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -180,11 +179,7 @@ use core::fmt;
 use std::error::Error;
 use std::time::{Duration, Instant};
 
-use crate::compiler::configuration::budget::{
-    BudgetDimension,
-    BudgetError,
-    BudgetTracker,
-};
+use crate::compiler::configuration::budget::{BudgetDimension, BudgetError, BudgetTracker};
 
 /// Public API version for the scalability testing harness.
 ///
@@ -250,11 +245,7 @@ impl<'a> ScalabilityRunOptions<'a> {
     ///
     /// The tracker is not cloned into a new accounting ledger.
     #[must_use]
-    pub fn with_budget(
-        mut self,
-        tracker: &'a BudgetTracker,
-        dimension: BudgetDimension,
-    ) -> Self {
+    pub fn with_budget(mut self, tracker: &'a BudgetTracker, dimension: BudgetDimension) -> Self {
         self.budget = Some((tracker, dimension));
         self
     }
@@ -461,17 +452,15 @@ where
     for item in workload {
         let next_count = processed_items
             .checked_add(1)
-            .ok_or(ScalabilityError::CounterOverflow {
-                processed_items,
-            })?;
+            .ok_or(ScalabilityError::CounterOverflow { processed_items })?;
 
         if let Some((tracker, dimension)) = &options.budget {
-            tracker
-                .consume(dimension.clone(), 1)
-                .map_err(|source| ScalabilityError::BudgetExceeded {
+            tracker.consume(dimension.clone(), 1).map_err(|source| {
+                ScalabilityError::BudgetExceeded {
                     processed_items,
                     source,
-                })?;
+                }
+            })?;
         }
 
         operation(item).map_err(|error| ScalabilityError::WorkloadFailed {
@@ -505,26 +494,13 @@ where
 mod tests {
     use super::*;
 
-    use crate::compiler::configuration::budget::{
-        BudgetDimension,
-        BudgetLimit,
-        CompilationBudget,
-    };
+    use crate::compiler::configuration::budget::{BudgetDimension, BudgetLimit, CompilationBudget};
 
     use std::cell::Cell;
 
     /// These are representative test workloads, not maximum supported
     /// compiler workload sizes.
-    const PROGRESSIVE_WORKLOADS: &[usize] = &[
-        0,
-        1,
-        2,
-        8,
-        32,
-        128,
-        512,
-        1024,
-    ];
+    const PROGRESSIVE_WORKLOADS: &[usize] = &[0, 1, 2, 8, 32, 128, 512, 1024];
 
     #[test]
     fn empty_workload_completes_successfully() {
@@ -565,8 +541,7 @@ mod tests {
 
             let report = run_streaming(
                 0..workload_size,
-                ScalabilityRunOptions::new()
-                    .with_expected_items(workload_size as u128),
+                ScalabilityRunOptions::new().with_expected_items(workload_size as u128),
                 |_| {
                     executed.set(executed.get() + 1);
                     Ok::<(), &'static str>(())
@@ -632,10 +607,8 @@ mod tests {
     fn bounded_budget_stops_workload_without_silent_truncation() {
         let dimension = BudgetDimension::ir_entities();
 
-        let budget = CompilationBudget::new().with_limit(
-            dimension.clone(),
-            BudgetLimit::bounded(3),
-        );
+        let budget =
+            CompilationBudget::new().with_limit(dimension.clone(), BudgetLimit::bounded(3));
 
         let tracker = budget.tracker();
         let executed = Cell::new(0_usize);
@@ -686,10 +659,8 @@ mod tests {
     fn budget_is_shared_with_other_compiler_consumers() {
         let dimension = BudgetDimension::pass_applications();
 
-        let budget = CompilationBudget::new().with_limit(
-            dimension.clone(),
-            BudgetLimit::bounded(5),
-        );
+        let budget =
+            CompilationBudget::new().with_limit(dimension.clone(), BudgetLimit::bounded(5));
 
         let tracker = budget.tracker();
 
@@ -720,19 +691,15 @@ mod tests {
     fn callback_failure_stops_the_workload() {
         let executed = Cell::new(0_usize);
 
-        let result = run_streaming(
-            0..10,
-            ScalabilityRunOptions::new(),
-            |item| {
-                executed.set(executed.get() + 1);
+        let result = run_streaming(0..10, ScalabilityRunOptions::new(), |item| {
+            executed.set(executed.get() + 1);
 
-                if item == 4 {
-                    return Err("injected compiler failure");
-                }
+            if item == 4 {
+                return Err("injected compiler failure");
+            }
 
-                Ok::<(), &'static str>(())
-            },
-        );
+            Ok::<(), &'static str>(())
+        });
 
         assert!(matches!(
             result,
@@ -752,8 +719,7 @@ mod tests {
 
         let result = run_streaming(
             0..10,
-            ScalabilityRunOptions::new()
-                .with_budget(&tracker, dimension.clone()),
+            ScalabilityRunOptions::new().with_budget(&tracker, dimension.clone()),
             |item| {
                 if item == 2 {
                     Err("optimizer failure")
@@ -791,11 +757,8 @@ mod tests {
 
     #[test]
     fn arbitrary_budget_dimensions_are_supported() {
-        let dimension = BudgetDimension::new(
-            "future_domain.scalability_work",
-            "operations",
-        )
-        .expect("custom budget dimension");
+        let dimension = BudgetDimension::new("future_domain.scalability_work", "operations")
+            .expect("custom budget dimension");
 
         let tracker = CompilationBudget::unlimited().tracker();
 

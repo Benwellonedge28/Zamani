@@ -149,21 +149,13 @@ pub type LayoutResult<T> = Result<T, LayoutError>;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LayoutError {
     /// A layout was requested with an invalid number of qubits.
-    InvalidQubitCount {
-        count: usize,
-    },
+    InvalidQubitCount { count: usize },
 
     /// The requested qubit count cannot be represented by the basis-index API.
-    QubitCountTooLarge {
-        count: usize,
-        maximum: usize,
-    },
+    QubitCountTooLarge { count: usize, maximum: usize },
 
     /// A logical qubit is outside the layout's logical namespace.
-    LogicalQubitOutOfRange {
-        qubit: QubitId,
-        num_qubits: usize,
-    },
+    LogicalQubitOutOfRange { qubit: QubitId, num_qubits: usize },
 
     /// A physical qubit is outside the layout's physical namespace.
     PhysicalQubitOutOfRange {
@@ -172,25 +164,16 @@ pub enum LayoutError {
     },
 
     /// A supplied qubit order has the wrong length.
-    InvalidOrderLength {
-        expected: usize,
-        actual: usize,
-    },
+    InvalidOrderLength { expected: usize, actual: usize },
 
     /// A supplied qubit order contains the same logical qubit more than once.
-    DuplicateLogicalQubit {
-        qubit: QubitId,
-    },
+    DuplicateLogicalQubit { qubit: QubitId },
 
     /// A supplied logical qubit is outside the permitted namespace.
-    InvalidLogicalQubit {
-        qubit: QubitId,
-    },
+    InvalidLogicalQubit { qubit: QubitId },
 
     /// A supplied physical position is duplicated.
-    DuplicatePhysicalPosition {
-        position: usize,
-    },
+    DuplicatePhysicalPosition { position: usize },
 
     /// A stride is zero.
     ZeroStride,
@@ -200,10 +183,7 @@ pub enum LayoutError {
 
     /// A basis-index operation was requested for a basis value containing an
     /// invalid bit.
-    BasisValueOutOfRange {
-        basis: usize,
-        num_qubits: usize,
-    },
+    BasisValueOutOfRange { basis: usize, num_qubits: usize },
 
     /// A requested storage position cannot be represented.
     StoragePositionOutOfRange {
@@ -213,9 +193,7 @@ pub enum LayoutError {
 
     /// A layout transformation cannot be represented without changing the
     /// declared layout contract.
-    InvalidTransformation {
-        reason: String,
-    },
+    InvalidTransformation { reason: String },
 }
 
 impl fmt::Display for LayoutError {
@@ -233,10 +211,7 @@ impl fmt::Display for LayoutError {
                 )
             }
 
-            Self::LogicalQubitOutOfRange {
-                qubit,
-                num_qubits,
-            } => {
+            Self::LogicalQubitOutOfRange { qubit, num_qubits } => {
                 write!(
                     f,
                     "logical qubit {qubit} is outside layout range 0..{num_qubits}"
@@ -262,7 +237,10 @@ impl fmt::Display for LayoutError {
             }
 
             Self::DuplicateLogicalQubit { qubit } => {
-                write!(f, "logical qubit {qubit} occurs more than once in the order")
+                write!(
+                    f,
+                    "logical qubit {qubit} occurs more than once in the order"
+                )
             }
 
             Self::InvalidLogicalQubit { qubit } => {
@@ -284,10 +262,7 @@ impl fmt::Display for LayoutError {
                 write!(f, "memory-layout arithmetic overflow")
             }
 
-            Self::BasisValueOutOfRange {
-                basis,
-                num_qubits,
-            } => {
+            Self::BasisValueOutOfRange { basis, num_qubits } => {
                 write!(
                     f,
                     "basis value {basis} is outside the {num_qubits}-qubit basis space"
@@ -385,16 +360,12 @@ pub enum StorageLayout {
     Contiguous,
 
     /// Positions are separated by a fixed positive stride.
-    Strided {
-        stride: usize,
-    },
+    Strided { stride: usize },
 
     /// Positions are organized into fixed-size blocks.
     ///
     /// The final block may contain fewer logical positions.
-    Blocked {
-        block_size: usize,
-    },
+    Blocked { block_size: usize },
 
     /// Positions use an explicit permutation.
     ///
@@ -480,9 +451,7 @@ impl QubitOrder {
     pub fn identity(num_qubits: usize) -> LayoutResult<Self> {
         validate_qubit_count(num_qubits)?;
 
-        let logical_by_position = (0..num_qubits)
-            .map(QubitId::new)
-            .collect::<Vec<_>>();
+        let logical_by_position = (0..num_qubits).map(QubitId::new).collect::<Vec<_>>();
 
         Ok(Self {
             logical_by_position,
@@ -493,10 +462,7 @@ impl QubitOrder {
     ///
     /// The input must contain every logical qubit exactly once and must use
     /// identifiers in `0..num_qubits`.
-    pub fn try_from_logical_order(
-        num_qubits: usize,
-        order: Vec<QubitId>,
-    ) -> LayoutResult<Self> {
+    pub fn try_from_logical_order(num_qubits: usize, order: Vec<QubitId>) -> LayoutResult<Self> {
         validate_qubit_count(num_qubits)?;
 
         if order.len() != num_qubits {
@@ -528,10 +494,7 @@ impl QubitOrder {
     }
 
     /// Creates an order from a slice.
-    pub fn try_from_slice(
-        num_qubits: usize,
-        order: &[QubitId],
-    ) -> LayoutResult<Self> {
+    pub fn try_from_slice(num_qubits: usize, order: &[QubitId]) -> LayoutResult<Self> {
         Self::try_from_logical_order(num_qubits, order.to_vec())
     }
 
@@ -587,10 +550,7 @@ impl QubitOrder {
     pub fn reversed(num_qubits: usize) -> LayoutResult<Self> {
         validate_qubit_count(num_qubits)?;
 
-        let order = (0..num_qubits)
-            .rev()
-            .map(QubitId::new)
-            .collect::<Vec<_>>();
+        let order = (0..num_qubits).rev().map(QubitId::new).collect::<Vec<_>>();
 
         Self::try_from_logical_order(num_qubits, order)
     }
@@ -683,10 +643,7 @@ impl MemoryLayout {
     }
 
     /// Creates a layout with explicit bit order.
-    pub fn with_bit_order(
-        num_qubits: usize,
-        bit_order: BitOrder,
-    ) -> LayoutResult<Self> {
+    pub fn with_bit_order(num_qubits: usize, bit_order: BitOrder) -> LayoutResult<Self> {
         Self::try_new(
             num_qubits,
             bit_order,
@@ -717,12 +674,13 @@ impl MemoryLayout {
         let mut logical_to_position = vec![0usize; num_qubits];
 
         for position in 0..num_qubits {
-            let qubit = order
-                .logical_at(position)
-                .ok_or(LayoutError::StoragePositionOutOfRange {
-                    position,
-                    num_positions: num_qubits,
-                })?;
+            let qubit =
+                order
+                    .logical_at(position)
+                    .ok_or(LayoutError::StoragePositionOutOfRange {
+                        position,
+                        num_positions: num_qubits,
+                    })?;
 
             logical_to_position[qubit.index()] = position;
         }
@@ -742,12 +700,7 @@ impl MemoryLayout {
         bit_order: BitOrder,
         order: QubitOrder,
     ) -> LayoutResult<Self> {
-        Self::try_new(
-            num_qubits,
-            bit_order,
-            StorageLayout::Permuted,
-            order,
-        )
+        Self::try_new(num_qubits, bit_order, StorageLayout::Permuted, order)
     }
 
     /// Returns the number of logical qubits.
@@ -772,8 +725,7 @@ impl MemoryLayout {
 
     /// Returns whether the layout is the canonical identity ordering.
     pub fn is_identity(&self) -> bool {
-        self.order.is_identity()
-            && matches!(self.storage_layout, StorageLayout::Contiguous)
+        self.order.is_identity() && matches!(self.storage_layout, StorageLayout::Contiguous)
     }
 
     /// Returns the storage position of a logical qubit.
@@ -829,10 +781,7 @@ impl MemoryLayout {
     ///
     /// basis = 0b101 = 5
     /// ```
-    pub fn basis_index_from_bits(
-        &self,
-        bits: &[bool],
-    ) -> LayoutResult<usize> {
+    pub fn basis_index_from_bits(&self, bits: &[bool]) -> LayoutResult<usize> {
         if bits.len() != self.num_qubits {
             return Err(LayoutError::InvalidOrderLength {
                 expected: self.num_qubits,
@@ -854,11 +803,7 @@ impl MemoryLayout {
 
     /// Returns the logical bit value for a qubit in a basis-state index.
     #[inline]
-    pub fn bit_value(
-        &self,
-        basis: usize,
-        qubit: QubitId,
-    ) -> LayoutResult<bool> {
+    pub fn bit_value(&self, basis: usize, qubit: QubitId) -> LayoutResult<bool> {
         self.validate_basis(basis)?;
         let mask = self.bit_mask(qubit)?;
 
@@ -889,12 +834,7 @@ impl MemoryLayout {
     /// Returns the basis index obtained by changing one logical qubit to the
     /// requested bit value.
     #[inline]
-    pub fn with_bit(
-        &self,
-        basis: usize,
-        qubit: QubitId,
-        value: bool,
-    ) -> LayoutResult<usize> {
+    pub fn with_bit(&self, basis: usize, qubit: QubitId, value: bool) -> LayoutResult<usize> {
         self.validate_basis(basis)?;
         let mask = self.bit_mask(qubit)?;
 
@@ -907,11 +847,7 @@ impl MemoryLayout {
 
     /// Flips one logical qubit in a basis-state index.
     #[inline]
-    pub fn flip_bit(
-        &self,
-        basis: usize,
-        qubit: QubitId,
-    ) -> LayoutResult<usize> {
+    pub fn flip_bit(&self, basis: usize, qubit: QubitId) -> LayoutResult<usize> {
         self.validate_basis(basis)?;
         let mask = self.bit_mask(qubit)?;
 
@@ -964,11 +900,7 @@ impl MemoryLayout {
 
     /// Returns the byte stride for a dense element array when the element size
     /// is known.
-    pub fn byte_stride(
-        &self,
-        qubit: QubitId,
-        element_size: usize,
-    ) -> LayoutResult<usize> {
+    pub fn byte_stride(&self, qubit: QubitId, element_size: usize) -> LayoutResult<usize> {
         let basis_stride = self.qubit_stride(qubit)?;
 
         basis_stride
@@ -978,10 +910,7 @@ impl MemoryLayout {
 
     /// Validates a logical qubit against this layout.
     #[inline]
-    pub fn validate_logical_qubit(
-        &self,
-        qubit: QubitId,
-    ) -> LayoutResult<()> {
+    pub fn validate_logical_qubit(&self, qubit: QubitId) -> LayoutResult<()> {
         if qubit.index() >= self.num_qubits {
             return Err(LayoutError::LogicalQubitOutOfRange {
                 qubit,
@@ -994,10 +923,7 @@ impl MemoryLayout {
 
     /// Validates a storage position against this layout.
     #[inline]
-    pub fn validate_storage_position(
-        &self,
-        position: usize,
-    ) -> LayoutResult<()> {
+    pub fn validate_storage_position(&self, position: usize) -> LayoutResult<()> {
         if position >= self.num_qubits {
             return Err(LayoutError::StoragePositionOutOfRange {
                 position,
@@ -1027,10 +953,7 @@ impl MemoryLayout {
     /// ordering.
     ///
     /// This is a semantic transformation, not a state transformation.
-    pub fn with_bit_ordered_copy(
-        &self,
-        bit_order: BitOrder,
-    ) -> LayoutResult<Self> {
+    pub fn with_bit_ordered_copy(&self, bit_order: BitOrder) -> LayoutResult<Self> {
         Self::try_new(
             self.num_qubits,
             bit_order,
@@ -1040,10 +963,7 @@ impl MemoryLayout {
     }
 
     /// Creates a layout with a different logical/storage ordering.
-    pub fn with_order(
-        &self,
-        order: QubitOrder,
-    ) -> LayoutResult<Self> {
+    pub fn with_order(&self, order: QubitOrder) -> LayoutResult<Self> {
         Self::try_new(
             self.num_qubits,
             self.bit_order,
@@ -1190,9 +1110,7 @@ mod tests {
 
     #[test]
     fn big_endian_reverses_bit_positions() {
-        let layout =
-            MemoryLayout::with_bit_order(3, BitOrder::BigEndian)
-                .expect("valid layout");
+        let layout = MemoryLayout::with_bit_order(3, BitOrder::BigEndian).expect("valid layout");
 
         assert_eq!(layout.bit_position(q(0)).unwrap(), 2);
         assert_eq!(layout.bit_position(q(1)).unwrap(), 1);
@@ -1205,13 +1123,10 @@ mod tests {
 
     #[test]
     fn logical_order_is_distinct_from_bit_order() {
-        let order =
-            QubitOrder::try_from_slice(3, &[q(2), q(0), q(1)])
-                .expect("valid order");
+        let order = QubitOrder::try_from_slice(3, &[q(2), q(0), q(1)]).expect("valid order");
 
         let layout =
-            MemoryLayout::from_order(3, BitOrder::LittleEndian, order)
-                .expect("valid layout");
+            MemoryLayout::from_order(3, BitOrder::LittleEndian, order).expect("valid layout");
 
         assert_eq!(layout.logical_at(0).unwrap(), q(2));
         assert_eq!(layout.logical_at(1).unwrap(), q(0));
@@ -1251,12 +1166,8 @@ mod tests {
 
     #[test]
     fn basis_indices_respect_custom_order() {
-        let layout = permuted_layout(
-            3,
-            BitOrder::LittleEndian,
-            &[q(2), q(0), q(1)],
-        )
-        .expect("valid layout");
+        let layout =
+            permuted_layout(3, BitOrder::LittleEndian, &[q(2), q(0), q(1)]).expect("valid layout");
 
         let basis = layout
             .basis_index_from_bits(&[true, false, false])
@@ -1268,9 +1179,7 @@ mod tests {
 
     #[test]
     fn basis_indices_respect_big_endian_order() {
-        let layout =
-            MemoryLayout::with_bit_order(3, BitOrder::BigEndian)
-                .expect("valid layout");
+        let layout = MemoryLayout::with_bit_order(3, BitOrder::BigEndian).expect("valid layout");
 
         let basis = layout
             .basis_index_from_bits(&[true, false, false])
@@ -1371,33 +1280,21 @@ mod tests {
 
     #[test]
     fn duplicate_qubits_are_rejected() {
-        let error =
-            QubitOrder::try_from_slice(3, &[q(0), q(1), q(1)])
-                .unwrap_err();
+        let error = QubitOrder::try_from_slice(3, &[q(0), q(1), q(1)]).unwrap_err();
 
-        assert_eq!(
-            error,
-            LayoutError::DuplicateLogicalQubit { qubit: q(1) }
-        );
+        assert_eq!(error, LayoutError::DuplicateLogicalQubit { qubit: q(1) });
     }
 
     #[test]
     fn out_of_range_qubits_are_rejected() {
-        let error =
-            QubitOrder::try_from_slice(3, &[q(0), q(1), q(3)])
-                .unwrap_err();
+        let error = QubitOrder::try_from_slice(3, &[q(0), q(1), q(3)]).unwrap_err();
 
-        assert_eq!(
-            error,
-            LayoutError::InvalidLogicalQubit { qubit: q(3) }
-        );
+        assert_eq!(error, LayoutError::InvalidLogicalQubit { qubit: q(3) });
     }
 
     #[test]
     fn wrong_order_length_is_rejected() {
-        let error =
-            QubitOrder::try_from_slice(3, &[q(0), q(1)])
-                .unwrap_err();
+        let error = QubitOrder::try_from_slice(3, &[q(0), q(1)]).unwrap_err();
 
         assert_eq!(
             error,
@@ -1417,9 +1314,7 @@ mod tests {
 
     #[test]
     fn order_permutation_is_checked() {
-        let order =
-            QubitOrder::try_from_slice(3, &[q(0), q(1), q(2)])
-                .expect("valid order");
+        let order = QubitOrder::try_from_slice(3, &[q(0), q(1), q(2)]).expect("valid order");
 
         let permuted = order.permute(&[2, 0, 1]).expect("valid permutation");
 
@@ -1428,9 +1323,7 @@ mod tests {
 
     #[test]
     fn invalid_permutation_is_rejected() {
-        let order =
-            QubitOrder::try_from_slice(3, &[q(0), q(1), q(2)])
-                .expect("valid order");
+        let order = QubitOrder::try_from_slice(3, &[q(0), q(1), q(2)]).expect("valid order");
 
         let error = order.permute(&[0, 0, 1]).unwrap_err();
 
@@ -1471,15 +1364,10 @@ mod tests {
 
     #[test]
     fn serde_round_trip_preserves_layout() {
-        let layout = permuted_layout(
-            4,
-            BitOrder::BigEndian,
-            &[q(2), q(0), q(3), q(1)],
-        )
-        .expect("valid layout");
+        let layout = permuted_layout(4, BitOrder::BigEndian, &[q(2), q(0), q(3), q(1)])
+            .expect("valid layout");
 
-        let encoded =
-            serde_json::to_string(&layout).expect("serialization succeeds");
+        let encoded = serde_json::to_string(&layout).expect("serialization succeeds");
 
         let decoded: MemoryLayout =
             serde_json::from_str(&encoded).expect("deserialization succeeds");
@@ -1533,12 +1421,8 @@ mod tests {
 
     #[test]
     fn inverse_mapping_is_consistent() {
-        let layout = permuted_layout(
-            5,
-            BitOrder::LittleEndian,
-            &[q(3), q(0), q(4), q(1), q(2)],
-        )
-        .expect("valid layout");
+        let layout = permuted_layout(5, BitOrder::LittleEndian, &[q(3), q(0), q(4), q(1), q(2)])
+            .expect("valid layout");
 
         for position in 0..5 {
             let logical = layout.logical_at(position).unwrap();
@@ -1548,20 +1432,13 @@ mod tests {
 
     #[test]
     fn changing_bit_order_does_not_change_logical_order() {
-        let original = permuted_layout(
-            4,
-            BitOrder::LittleEndian,
-            &[q(2), q(0), q(3), q(1)],
-        )
-        .expect("valid layout");
+        let original = permuted_layout(4, BitOrder::LittleEndian, &[q(2), q(0), q(3), q(1)])
+            .expect("valid layout");
 
         let changed = original
             .with_bit_ordered_copy(BitOrder::BigEndian)
             .expect("valid layout");
 
-        assert_eq!(
-            original.storage_to_logical(),
-            changed.storage_to_logical()
-        );
+        assert_eq!(original.storage_to_logical(), changed.storage_to_logical());
     }
 }

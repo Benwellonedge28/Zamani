@@ -251,8 +251,7 @@ use crate::quantum::resilience::planning::plan::RecoveryPlan;
 // ============================================================================
 
 /// Stable schema identifier for recovery orchestration results.
-pub const RECOVERER_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.recoverer";
+pub const RECOVERER_SCHEMA_ID: &str = "zamani.quantum.resilience.recoverer";
 
 /// Current recoverer contract version.
 ///
@@ -472,11 +471,7 @@ impl RecoveryState {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Accepted
-                | Self::Degraded
-                | Self::Escalated
-                | Self::Rejected
-                | Self::Terminal
+            Self::Accepted | Self::Degraded | Self::Escalated | Self::Rejected | Self::Terminal
         )
     }
 }
@@ -799,10 +794,7 @@ pub trait RecoveryOwnership: Send + Sync {
     ) -> Result<Self::Handle, ResilienceError>;
 
     /// Releases previously acquired authority.
-    fn release(
-        &self,
-        handle: &Self::Handle,
-    ) -> Result<(), ResilienceError>;
+    fn release(&self, handle: &Self::Handle) -> Result<(), ResilienceError>;
 }
 
 // ============================================================================
@@ -1040,9 +1032,7 @@ where
     S: RecoveryEventSink,
 {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("Recoverer")
-            .finish_non_exhaustive()
+        formatter.debug_struct("Recoverer").finish_non_exhaustive()
     }
 }
 
@@ -1160,12 +1150,7 @@ where
             );
         }
 
-        self.check_freshness(
-            &operation_id,
-            &execution_id,
-            plan,
-            &mut events,
-        )?;
+        self.check_freshness(&operation_id, &execution_id, plan, &mut events)?;
 
         self.publish_state(
             &operation_id,
@@ -1174,9 +1159,7 @@ where
             RecoveryState::Containing,
         )?;
 
-        self.dependencies
-            .environment
-            .contain(&execution_id, plan)?;
+        self.dependencies.environment.contain(&execution_id, plan)?;
 
         self.publish_state(
             &operation_id,
@@ -1197,18 +1180,10 @@ where
             RecoveryEvent::OwnershipAcquired,
         )?;
 
-        let execution_result = self.execute_actions(
-            &operation_id,
-            &execution_id,
-            plan,
-            &mut state,
-            &mut events,
-        );
+        let execution_result =
+            self.execute_actions(&operation_id, &execution_id, plan, &mut state, &mut events);
 
-        let release_result = self
-            .dependencies
-            .ownership
-            .release(&ownership);
+        let release_result = self.dependencies.ownership.release(&ownership);
 
         self.emit(
             &operation_id,
@@ -1294,10 +1269,7 @@ where
             RecoveryState::Verifying,
         )?;
 
-        let verification = self
-            .dependencies
-            .verifier
-            .verify(&execution_id, plan)?;
+        let verification = self.dependencies.verifier.verify(&execution_id, plan)?;
 
         self.emit(
             &operation_id,
@@ -1380,15 +1352,13 @@ where
         match freshness {
             PlanFreshness::Fresh => Ok(()),
 
-            PlanFreshness::Stale(reason) => Err(ResilienceError::invalid_argument(
-                format!("recovery plan is stale: {reason}"),
-            )),
+            PlanFreshness::Stale(reason) => Err(ResilienceError::invalid_argument(format!(
+                "recovery plan is stale: {reason}"
+            ))),
 
-            PlanFreshness::Unknown(reason) => Err(ResilienceError::invalid_argument(
-                format!(
-                    "recovery plan freshness could not be established: {reason}"
-                ),
-            )),
+            PlanFreshness::Unknown(reason) => Err(ResilienceError::invalid_argument(format!(
+                "recovery plan freshness could not be established: {reason}"
+            ))),
         }
     }
 
@@ -1419,11 +1389,9 @@ where
                 )))
             }
 
-            PlanFreshness::Unknown(reason) => Err(
-                ResilienceError::invalid_argument(format!(
-                    "recovery plan freshness became unknown: {reason}"
-                )),
-            ),
+            PlanFreshness::Unknown(reason) => Err(ResilienceError::invalid_argument(format!(
+                "recovery plan freshness became unknown: {reason}"
+            ))),
         }
     }
 
@@ -1434,10 +1402,7 @@ where
         plan: &RecoveryPlan,
         state: &mut RecoveryState,
         events: &mut Vec<RecoveryEvent>,
-    ) -> Result<
-        (u64, u64, u64, u64, RecoveryOutcome),
-        ResilienceError,
-    > {
+    ) -> Result<(u64, u64, u64, u64, RecoveryOutcome), ResilienceError> {
         let mut attempted = 0_u64;
         let mut succeeded = 0_u64;
         let mut failed = 0_u64;
@@ -1453,29 +1418,17 @@ where
                     succeeded,
                     failed,
                     verification_failures,
-                    RecoveryOutcome::Escalated(Arc::from(
-                        "recovery action budget exhausted",
-                    )),
+                    RecoveryOutcome::Escalated(Arc::from("recovery action budget exhausted")),
                 ));
             }
 
-            self.check_freshness(
-                operation_id,
-                execution_id,
-                plan,
-                events,
-            )?;
+            self.check_freshness(operation_id, execution_id, plan, events)?;
 
             self.dependencies
                 .environment
                 .validate_action(execution_id, action)?;
 
-            self.publish_state(
-                operation_id,
-                execution_id,
-                state,
-                RecoveryState::Executing,
-            )?;
+            self.publish_state(operation_id, execution_id, state, RecoveryState::Executing)?;
 
             self.emit(
                 operation_id,
@@ -1489,10 +1442,7 @@ where
 
             attempted = attempted.saturating_add(1);
 
-            let result = self
-                .dependencies
-                .executor
-                .execute(execution_id, action);
+            let result = self.dependencies.executor.execute(execution_id, action);
 
             match result {
                 Ok(ActionOutcome::Applied) => {
@@ -1535,8 +1485,7 @@ where
 
                 Ok(ActionOutcome::PreconditionsFailed(reason)) => {
                     failed = failed.saturating_add(1);
-                    consecutive_failures =
-                        consecutive_failures.saturating_add(1);
+                    consecutive_failures = consecutive_failures.saturating_add(1);
 
                     self.emit(
                         operation_id,
@@ -1560,8 +1509,7 @@ where
 
                 Ok(ActionOutcome::FailedRecoverable(reason)) => {
                     failed = failed.saturating_add(1);
-                    consecutive_failures =
-                        consecutive_failures.saturating_add(1);
+                    consecutive_failures = consecutive_failures.saturating_add(1);
 
                     self.emit(
                         operation_id,
@@ -1574,9 +1522,7 @@ where
                         },
                     )?;
 
-                    if consecutive_failures
-                        > self.limits.max_consecutive_failures()
-                    {
+                    if consecutive_failures > self.limits.max_consecutive_failures() {
                         return Ok((
                             attempted,
                             succeeded,
@@ -1644,8 +1590,7 @@ where
                 Err(error) => {
                     failed = failed.saturating_add(1);
 
-                    let reason: Arc<str> =
-                        Arc::from(error.to_string());
+                    let reason: Arc<str> = Arc::from(error.to_string());
 
                     self.emit(
                         operation_id,
@@ -1796,22 +1741,12 @@ mod tests {
 
     #[test]
     fn replan_and_escalation_are_distinct() {
-        assert!(
-            RecoveryOutcome::NeedsReplan(Arc::from("stale"))
-                .requires_replanning()
-        );
+        assert!(RecoveryOutcome::NeedsReplan(Arc::from("stale")).requires_replanning());
 
-        assert!(
-            RecoveryOutcome::Escalated(Arc::from("unsafe"))
-                .requires_escalation()
-        );
+        assert!(RecoveryOutcome::Escalated(Arc::from("unsafe")).requires_escalation());
 
-        assert!(
-            !RecoveryOutcome::Accepted.requires_replanning()
-        );
+        assert!(!RecoveryOutcome::Accepted.requires_replanning());
 
-        assert!(
-            !RecoveryOutcome::Accepted.requires_escalation()
-        );
+        assert!(!RecoveryOutcome::Accepted.requires_escalation());
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -141,38 +140,26 @@ use std::collections::BTreeMap;
 use std::error::Error;
 
 use crate::zuir::ids::SourceEntity;
-use crate::zuir::source_map::{
-    SourceMap,
-    SourceMapError,
-    SourceOrigin,
-    SourceSpan,
-};
+use crate::zuir::source_map::{SourceMap, SourceMapError, SourceOrigin, SourceSpan};
 
 /// Result type for provenance analysis.
-pub type ProvenanceAnalysisResult<T> =
-    Result<T, ProvenanceAnalysisError>;
+pub type ProvenanceAnalysisResult<T> = Result<T, ProvenanceAnalysisError>;
 
 /// Errors detected while constructing a provenance-analysis snapshot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ProvenanceAnalysisError {
     /// The canonical source map failed validation.
-    InvalidSourceMap {
-        source: SourceMapError,
-    },
+    InvalidSourceMap { source: SourceMapError },
 
     /// The same entity was supplied more than once.
     ///
     /// Duplicate entities often indicate a traversal or scope-construction
     /// bug. Rejecting them avoids misleading coverage and count summaries.
-    DuplicateEntity {
-        entity: SourceEntity,
-    },
+    DuplicateEntity { entity: SourceEntity },
 
     /// A summary counter exceeded the representable usize range.
-    CountOverflow {
-        counter: &'static str,
-    },
+    CountOverflow { counter: &'static str },
 
     /// Reservation of a dynamically sized origin vector failed.
     AllocationFailure {
@@ -197,10 +184,7 @@ impl fmt::Display for ProvenanceAnalysisError {
             }
 
             Self::CountOverflow { counter } => {
-                write!(
-                    f,
-                    "provenance-analysis counter {counter} overflowed"
-                )
+                write!(f, "provenance-analysis counter {counter} overflowed")
             }
 
             Self::AllocationFailure { entity, reason } => {
@@ -276,18 +260,13 @@ impl ProvenanceAnalysis {
     /// The operation includes source-map validation and ordered-map indexing.
     /// Its costs depend on the actual input sizes and collection operations;
     /// no fixed machine-size ceiling is imposed.
-    pub fn analyze<I>(
-        source_map: &SourceMap,
-        entities: I,
-    ) -> ProvenanceAnalysisResult<Self>
+    pub fn analyze<I>(source_map: &SourceMap, entities: I) -> ProvenanceAnalysisResult<Self>
     where
         I: IntoIterator<Item = SourceEntity>,
     {
         source_map
             .validate()
-            .map_err(|source| {
-                ProvenanceAnalysisError::InvalidSourceMap { source }
-            })?;
+            .map_err(|source| ProvenanceAnalysisError::InvalidSourceMap { source })?;
 
         let mut indexed = BTreeMap::new();
         let mut entities_with_origins = 0usize;
@@ -298,22 +277,18 @@ impl ProvenanceAnalysis {
 
         for entity in entities {
             if indexed.contains_key(&entity) {
-                return Err(
-                    ProvenanceAnalysisError::DuplicateEntity { entity },
-                );
+                return Err(ProvenanceAnalysisError::DuplicateEntity { entity });
             }
 
             let mut origins = Vec::new();
 
             if let Some(source_origins) = source_map.origins_for(entity) {
-                origins
-                    .try_reserve(source_origins.len())
-                    .map_err(|error| {
-                        ProvenanceAnalysisError::AllocationFailure {
-                            entity,
-                            reason: error.to_string(),
-                        }
-                    })?;
+                origins.try_reserve(source_origins.len()).map_err(|error| {
+                    ProvenanceAnalysisError::AllocationFailure {
+                        entity,
+                        reason: error.to_string(),
+                    }
+                })?;
 
                 for origin in source_origins {
                     origin_count = origin_count.checked_add(1).ok_or(
@@ -323,42 +298,35 @@ impl ProvenanceAnalysis {
                     )?;
 
                     if origin.primary_span().is_some() {
-                        origins_with_primary_span =
-                            origins_with_primary_span
-                                .checked_add(1)
-                                .ok_or(
-                                    ProvenanceAnalysisError::CountOverflow {
-                                        counter: "origins_with_primary_span",
-                                    },
-                                )?;
+                        origins_with_primary_span = origins_with_primary_span
+                            .checked_add(1)
+                            .ok_or(ProvenanceAnalysisError::CountOverflow {
+                                counter: "origins_with_primary_span",
+                            })?;
                     }
 
                     related_span_count = related_span_count
                         .checked_add(origin.related_spans().len())
-                        .ok_or(
-                            ProvenanceAnalysisError::CountOverflow {
-                                counter: "related_span_count",
-                            },
-                        )?;
+                        .ok_or(ProvenanceAnalysisError::CountOverflow {
+                            counter: "related_span_count",
+                        })?;
 
                     origins.push(origin.clone());
                 }
             }
 
             if origins.is_empty() {
-                entities_without_origins =
-                    entities_without_origins.checked_add(1).ok_or(
-                        ProvenanceAnalysisError::CountOverflow {
-                            counter: "entities_without_origins",
-                        },
-                    )?;
+                entities_without_origins = entities_without_origins.checked_add(1).ok_or(
+                    ProvenanceAnalysisError::CountOverflow {
+                        counter: "entities_without_origins",
+                    },
+                )?;
             } else {
-                entities_with_origins =
-                    entities_with_origins.checked_add(1).ok_or(
-                        ProvenanceAnalysisError::CountOverflow {
-                            counter: "entities_with_origins",
-                        },
-                    )?;
+                entities_with_origins = entities_with_origins.checked_add(1).ok_or(
+                    ProvenanceAnalysisError::CountOverflow {
+                        counter: "entities_with_origins",
+                    },
+                )?;
             }
 
             indexed.insert(entity, origins);
@@ -436,10 +404,7 @@ impl ProvenanceAnalysis {
     /// Returns `Some(&[])` when the entity was analyzed but no origins
     /// were recorded for it.
     #[must_use]
-    pub fn origins_for(
-        &self,
-        entity: SourceEntity,
-    ) -> Option<&[SourceOrigin]> {
+    pub fn origins_for(&self, entity: SourceEntity) -> Option<&[SourceOrigin]> {
         self.entities.get(&entity).map(Vec::as_slice)
     }
 
@@ -449,10 +414,7 @@ impl ProvenanceAnalysis {
     /// spans, it returns the first one in the canonical ordering. Use
     /// `origins_for` when every contributing origin must be inspected.
     #[must_use]
-    pub fn primary_span_for(
-        &self,
-        entity: SourceEntity,
-    ) -> Option<&SourceSpan> {
+    pub fn primary_span_for(&self, entity: SourceEntity) -> Option<&SourceSpan> {
         self.origins_for(entity)?
             .iter()
             .find_map(SourceOrigin::primary_span)
@@ -461,9 +423,7 @@ impl ProvenanceAnalysis {
     /// Iterate over analyzed entities in deterministic identity order.
     ///
     /// Every requested entity is present, including entities with no origins.
-    pub fn entities(
-        &self,
-    ) -> impl Iterator<Item = (SourceEntity, &[SourceOrigin])> {
+    pub fn entities(&self) -> impl Iterator<Item = (SourceEntity, &[SourceOrigin])> {
         self.entities
             .iter()
             .map(|(entity, origins)| (*entity, origins.as_slice()))
@@ -473,9 +433,7 @@ impl ProvenanceAnalysis {
     ///
     /// This reports missing associations only. It does not decide whether
     /// provenance is required by the relevant IR or compilation policy.
-    pub fn entities_without_recorded_origins(
-        &self,
-    ) -> impl Iterator<Item = SourceEntity> + '_ {
+    pub fn entities_without_recorded_origins(&self) -> impl Iterator<Item = SourceEntity> + '_ {
         self.entities
             .iter()
             .filter(|(_, origins)| origins.is_empty())
@@ -483,9 +441,7 @@ impl ProvenanceAnalysis {
     }
 
     /// Iterate over analyzed entities that have at least one origin.
-    pub fn entities_with_recorded_origins(
-        &self,
-    ) -> impl Iterator<Item = SourceEntity> + '_ {
+    pub fn entities_with_recorded_origins(&self) -> impl Iterator<Item = SourceEntity> + '_ {
         self.entities
             .iter()
             .filter(|(_, origins)| !origins.is_empty())
@@ -513,12 +469,7 @@ mod tests {
 
     use crate::zuir::ids::{OperationId, SourceId};
     use crate::zuir::source_map::{
-        OriginKind,
-        SourceDocument,
-        SourceDocumentKind,
-        SourceMap,
-        SourceOrigin,
-        SourceSpan,
+        OriginKind, SourceDocument, SourceDocumentKind, SourceMap, SourceOrigin, SourceSpan,
     };
 
     fn source_id(value: u128) -> SourceId {
@@ -547,8 +498,7 @@ mod tests {
         map.register_source(source, document)
             .expect("test source should register");
 
-        let span = SourceSpan::new(source, 10, 20, None, None)
-            .expect("test span should be valid");
+        let span = SourceSpan::new(source, 10, 20, None, None).expect("test span should be valid");
 
         let origin = SourceOrigin::new(
             OriginKind::Direct,
@@ -567,11 +517,8 @@ mod tests {
     fn empty_scope_produces_empty_snapshot() {
         let map = test_source_map();
 
-        let analysis = ProvenanceAnalysis::analyze(
-            &map,
-            std::iter::empty::<SourceEntity>(),
-        )
-        .expect("empty scope should be analyzable");
+        let analysis = ProvenanceAnalysis::analyze(&map, std::iter::empty::<SourceEntity>())
+            .expect("empty scope should be analyzable");
 
         assert!(analysis.is_empty());
         assert_eq!(analysis.entity_count(), 0);
@@ -584,11 +531,8 @@ mod tests {
     fn records_entities_with_and_without_origins() {
         let map = test_source_map();
 
-        let analysis = ProvenanceAnalysis::analyze(
-            &map,
-            [entity(1), entity(2)],
-        )
-        .expect("valid entity scope should be analyzable");
+        let analysis = ProvenanceAnalysis::analyze(&map, [entity(1), entity(2)])
+            .expect("valid entity scope should be analyzable");
 
         assert_eq!(analysis.entity_count(), 2);
         assert_eq!(analysis.entities_with_origins(), 1);
@@ -613,17 +557,12 @@ mod tests {
     fn rejects_duplicate_entities() {
         let map = test_source_map();
 
-        let error = ProvenanceAnalysis::analyze(
-            &map,
-            [entity(1), entity(1)],
-        )
-        .expect_err("duplicate entity should be rejected");
+        let error = ProvenanceAnalysis::analyze(&map, [entity(1), entity(1)])
+            .expect_err("duplicate entity should be rejected");
 
         assert_eq!(
             error,
-            ProvenanceAnalysisError::DuplicateEntity {
-                entity: entity(1),
-            },
+            ProvenanceAnalysisError::DuplicateEntity { entity: entity(1) },
         );
     }
 
@@ -632,14 +571,8 @@ mod tests {
         let mut map = test_source_map();
         let source = source_id(1);
 
-        let second_span = SourceSpan::new(
-            source,
-            30,
-            40,
-            None,
-            None,
-        )
-        .expect("second span should be valid");
+        let second_span =
+            SourceSpan::new(source, 30, 40, None, None).expect("second span should be valid");
 
         let second_origin = SourceOrigin::new(
             OriginKind::Transformed,
@@ -651,11 +584,8 @@ mod tests {
         map.add_origin(entity(1), second_origin)
             .expect("second origin should be valid");
 
-        let analysis = ProvenanceAnalysis::analyze(
-            &map,
-            [entity(1)],
-        )
-        .expect("multiple origins should be analyzable");
+        let analysis = ProvenanceAnalysis::analyze(&map, [entity(1)])
+            .expect("multiple origins should be analyzable");
 
         assert_eq!(analysis.entities_with_origins(), 1);
         assert_eq!(analysis.origin_count(), 2);
@@ -669,16 +599,10 @@ mod tests {
     fn reports_entities_in_deterministic_identity_order() {
         let map = test_source_map();
 
-        let analysis = ProvenanceAnalysis::analyze(
-            &map,
-            [entity(3), entity(1), entity(2)],
-        )
-        .expect("valid scope should be analyzable");
+        let analysis = ProvenanceAnalysis::analyze(&map, [entity(3), entity(1), entity(2)])
+            .expect("valid scope should be analyzable");
 
-        let observed: Vec<_> = analysis
-            .entities()
-            .map(|(entity, _)| entity)
-            .collect();
+        let observed: Vec<_> = analysis.entities().map(|(entity, _)| entity).collect();
 
         let mut expected = vec![entity(1), entity(2), entity(3)];
         expected.sort();

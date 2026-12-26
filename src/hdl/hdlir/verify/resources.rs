@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -180,13 +179,13 @@ impl ResourceWorkMeter {
     ///
     /// Returns a structured budget-exhaustion or arithmetic-overflow error.
     pub fn charge(&mut self, amount: u128, operation: &'static str) -> HdlirResult<()> {
-        let next = self
-            .consumed
-            .checked_add(amount)
-            .ok_or_else(|| HdlirError::ArithmeticOverflow {
-                operation: "accounting for HDLIR resource-verification work",
-                context: Some(operation.to_owned()),
-            })?;
+        let next =
+            self.consumed
+                .checked_add(amount)
+                .ok_or_else(|| HdlirError::ArithmeticOverflow {
+                    operation: "accounting for HDLIR resource-verification work",
+                    context: Some(operation.to_owned()),
+                })?;
 
         if let Some(limit) = self.budget.max_work_items {
             if next > limit {

@@ -1009,26 +1009,18 @@ pub const fn operation_identity_path() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::{
-        logical_qubit_identity_path,
-        module_path,
-        operation_identity_path,
+        logical_qubit_identity_path, module_path, operation_identity_path,
         physical_qubit_identity_path,
     };
 
     #[test]
     fn namespace_path_is_stable() {
-        assert_eq!(
-            module_path(),
-            "quantum::scheduling::dynamic"
-        );
+        assert_eq!(module_path(), "quantum::scheduling::dynamic");
     }
 
     #[test]
     fn logical_qubit_identity_is_canonical() {
-        assert_eq!(
-            logical_qubit_identity_path(),
-            "quantum::ir::qubit::QubitId"
-        );
+        assert_eq!(logical_qubit_identity_path(), "quantum::ir::qubit::QubitId");
     }
 
     #[test]

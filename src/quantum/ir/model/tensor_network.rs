@@ -181,8 +181,7 @@ use super::super::qubit::QubitId;
 // ============================================================================
 
 /// Stable schema identifier for the tensor-network IR model.
-pub const TENSOR_NETWORK_MODEL_SCHEMA_ID: &str =
-    "zamani.quantum.ir.model.tensor_network";
+pub const TENSOR_NETWORK_MODEL_SCHEMA_ID: &str = "zamani.quantum.ir.model.tensor_network";
 
 /// Semantic version of this model contract.
 ///
@@ -408,11 +407,7 @@ impl TensorIndexRole {
     pub const fn is_open_role(self) -> bool {
         matches!(
             self,
-            Self::Physical
-                | Self::Input
-                | Self::Output
-                | Self::Classical
-                | Self::Measurement
+            Self::Physical | Self::Input | Self::Output | Self::Classical | Self::Measurement
         )
     }
 
@@ -600,9 +595,7 @@ impl TensorIndex {
         }
 
         if self.endpoints.len() >= 2 {
-            return Err(TensorNetworkError::TooManyEndpoints {
-                index: self.id,
-            });
+            return Err(TensorNetworkError::TooManyEndpoints { index: self.id });
         }
 
         self.endpoints.insert(tensor);
@@ -692,9 +685,7 @@ impl TensorValue {
         let reference = reference.into();
 
         if reference.is_empty() {
-            return Err(TensorNetworkError::InvalidIdentifier {
-                value: reference,
-            });
+            return Err(TensorNetworkError::InvalidIdentifier { value: reference });
         }
 
         Ok(Self::External { reference })
@@ -1181,9 +1172,7 @@ impl TensorNetwork {
     /// Adds a tensor-network index.
     pub fn add_index(&mut self, index: TensorIndex) -> TensorNetworkResult<()> {
         if self.indices.contains_key(&index.id()) {
-            return Err(TensorNetworkError::DuplicateIndex {
-                index: index.id(),
-            });
+            return Err(TensorNetworkError::DuplicateIndex { index: index.id() });
         }
 
         if let Some(qubit) = index.qubit() {
@@ -1209,9 +1198,7 @@ impl TensorNetwork {
 
         for index_id in tensor.indices() {
             if !self.indices.contains_key(index_id) {
-                return Err(TensorNetworkError::UnknownIndex {
-                    index: *index_id,
-                });
+                return Err(TensorNetworkError::UnknownIndex { index: *index_id });
             }
         }
 
@@ -1224,11 +1211,7 @@ impl TensorNetwork {
     ///
     /// This is deliberately separate from `add_tensor`, allowing a caller to
     /// construct either the tensor graph or index graph first.
-    pub fn connect(
-        &mut self,
-        tensor: TensorId,
-        index: TensorIndexId,
-    ) -> TensorNetworkResult<()> {
+    pub fn connect(&mut self, tensor: TensorId, index: TensorIndexId) -> TensorNetworkResult<()> {
         if !self.tensors.contains_key(&tensor) {
             return Err(TensorNetworkError::UnknownTensor { tensor });
         }
@@ -1244,11 +1227,7 @@ impl TensorNetwork {
     }
 
     /// Binds a logical qubit to a physical tensor-network index.
-    pub fn bind_qubit(
-        &mut self,
-        qubit: QubitId,
-        index: TensorIndexId,
-    ) -> TensorNetworkResult<()> {
+    pub fn bind_qubit(&mut self, qubit: QubitId, index: TensorIndexId) -> TensorNetworkResult<()> {
         let index_value = self
             .indices
             .get_mut(&index)
@@ -1349,28 +1328,20 @@ impl TensorNetwork {
             let endpoint_count = index.endpoints().len();
 
             if endpoint_count > 2 {
-                return Err(TensorNetworkError::TooManyEndpoints {
-                    index: index.id(),
-                });
+                return Err(TensorNetworkError::TooManyEndpoints { index: index.id() });
             }
 
             if index.role() == TensorIndexRole::Virtual && endpoint_count != 2 {
-                return Err(TensorNetworkError::InvalidVirtualIndex {
-                    index: index.id(),
-                });
+                return Err(TensorNetworkError::InvalidVirtualIndex { index: index.id() });
             }
 
             if index.role().is_open_role() && endpoint_count > 1 {
-                return Err(TensorNetworkError::InvalidOpenIndex {
-                    index: index.id(),
-                });
+                return Err(TensorNetworkError::InvalidOpenIndex { index: index.id() });
             }
 
             for endpoint in index.endpoints() {
                 if !self.tensors.contains_key(endpoint) {
-                    return Err(TensorNetworkError::UnknownTensor {
-                        tensor: *endpoint,
-                    });
+                    return Err(TensorNetworkError::UnknownTensor { tensor: *endpoint });
                 }
             }
         }
@@ -1384,9 +1355,7 @@ impl TensorNetwork {
                 let index = self
                     .indices
                     .get(index_id)
-                    .ok_or(TensorNetworkError::UnknownIndex {
-                        index: *index_id,
-                    })?;
+                    .ok_or(TensorNetworkError::UnknownIndex { index: *index_id })?;
 
                 if !index.endpoints().contains(&tensor.id()) {
                     return Err(TensorNetworkError::DisconnectedTensorIndex {
@@ -1560,7 +1529,10 @@ impl TensorNetwork {
     /// Returns the number of open indices.
     #[must_use]
     pub fn open_index_count(&self) -> usize {
-        self.indices.values().filter(|index| index.is_open()).count()
+        self.indices
+            .values()
+            .filter(|index| index.is_open())
+            .count()
     }
 
     /// Returns whether the network has no tensors.
@@ -1630,10 +1602,7 @@ pub fn product_state(
 
 /// Creates an empty general tensor network.
 #[must_use]
-pub fn empty_network(
-    network_id: TensorNetworkId,
-    kind: TensorNetworkKind,
-) -> TensorNetwork {
+pub fn empty_network(network_id: TensorNetworkId, kind: TensorNetworkKind) -> TensorNetwork {
     TensorNetwork::new(network_id, kind, TensorNetworkTopology::General)
 }
 
@@ -1642,10 +1611,7 @@ pub fn empty_network(
 // ============================================================================
 
 /// Returns the degree of a tensor in the graph.
-pub fn tensor_degree(
-    network: &TensorNetwork,
-    tensor: TensorId,
-) -> TensorNetworkResult<usize> {
+pub fn tensor_degree(network: &TensorNetwork, tensor: TensorId) -> TensorNetworkResult<usize> {
     if !network.tensors.contains_key(&tensor) {
         return Err(TensorNetworkError::UnknownTensor { tensor });
     }
@@ -1892,7 +1858,10 @@ impl fmt::Display for TensorNetworkError {
             }
 
             Self::QubitAlreadyBound { qubit } => {
-                write!(f, "qubit `{qubit}` is already bound to another tensor index")
+                write!(
+                    f,
+                    "qubit `{qubit}` is already bound to another tensor index"
+                )
             }
 
             Self::InvalidVirtualIndex { index } => {
@@ -1904,7 +1873,10 @@ impl fmt::Display for TensorNetworkError {
             }
 
             Self::DisconnectedTensorIndex { tensor, index } => {
-                write!(f, "tensor `{tensor}` does not connect through index `{index}`")
+                write!(
+                    f,
+                    "tensor `{tensor}` does not connect through index `{index}`"
+                )
             }
 
             Self::BindingMismatch { qubit, index } => {
@@ -2064,8 +2036,14 @@ mod tests {
 
         assert_eq!(network.tensor_count(), 2);
         assert_eq!(network.index_count(), 2);
-        assert_eq!(network.qubit_bindings().get(&q0), Some(&TensorIndexId::new(0)));
-        assert_eq!(network.qubit_bindings().get(&q1), Some(&TensorIndexId::new(1)));
+        assert_eq!(
+            network.qubit_bindings().get(&q0),
+            Some(&TensorIndexId::new(0))
+        );
+        assert_eq!(
+            network.qubit_bindings().get(&q1),
+            Some(&TensorIndexId::new(1))
+        );
     }
 
     #[test]
@@ -2100,8 +2078,12 @@ mod tests {
         network.add_tensor(a).unwrap();
         network.add_tensor(b).unwrap();
 
-        network.connect(TensorId::new(0), TensorIndexId::new(0)).unwrap();
-        network.connect(TensorId::new(1), TensorIndexId::new(0)).unwrap();
+        network
+            .connect(TensorId::new(0), TensorIndexId::new(0))
+            .unwrap();
+        network
+            .connect(TensorId::new(1), TensorIndexId::new(0))
+            .unwrap();
 
         assert!(network.validate().is_ok());
     }
@@ -2138,8 +2120,12 @@ mod tests {
         network.add_tensor(a).unwrap();
         network.add_tensor(b).unwrap();
 
-        network.connect(TensorId::new(0), TensorIndexId::new(0)).unwrap();
-        assert!(network.connect(TensorId::new(1), TensorIndexId::new(0)).is_err());
+        network
+            .connect(TensorId::new(0), TensorIndexId::new(0))
+            .unwrap();
+        assert!(network
+            .connect(TensorId::new(1), TensorIndexId::new(0))
+            .is_err());
     }
 
     #[test]

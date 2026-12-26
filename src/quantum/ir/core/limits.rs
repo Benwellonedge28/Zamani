@@ -462,24 +462,17 @@ impl fmt::Display for LimitsError {
                 )
             }
 
-            Self::TimeArithmeticOverflow => {
-                formatter.write_str(
-                    "arithmetic overflow while accounting for quantum IR \
+            Self::TimeArithmeticOverflow => formatter.write_str(
+                "arithmetic overflow while accounting for quantum IR \
                      schedule time",
-                )
-            }
+            ),
 
-            Self::TimeArithmeticMultiplicationOverflow => {
-                formatter.write_str(
-                    "arithmetic multiplication overflow while accounting \
+            Self::TimeArithmeticMultiplicationOverflow => formatter.write_str(
+                "arithmetic multiplication overflow while accounting \
                      for quantum IR schedule time",
-                )
-            }
+            ),
 
-            Self::ScheduleTimeExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ScheduleTimeExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "quantum IR schedule-time limit exceeded: \
@@ -710,8 +703,7 @@ impl QuantumIrLimits {
     /// The unit is intentionally abstract at this layer. The timing subsystem
     /// owns conversion between physical/semantic time units and this policy
     /// representation.
-    pub const DEFAULT_MAX_SCHEDULE_TIME_UNITS: u128 =
-        1_000_000_000_000_000_000u128;
+    pub const DEFAULT_MAX_SCHEDULE_TIME_UNITS: u128 = 1_000_000_000_000_000_000u128;
 
     /// Creates the normal production policy.
     #[must_use]
@@ -723,11 +715,9 @@ impl QuantumIrLimits {
 
             max_operations: Self::DEFAULT_MAX_OPERATIONS,
             max_operands: Self::DEFAULT_MAX_OPERANDS,
-            max_parameters_per_operation:
-                Self::DEFAULT_MAX_PARAMETERS_PER_OPERATION,
+            max_parameters_per_operation: Self::DEFAULT_MAX_PARAMETERS_PER_OPERATION,
             max_parameters: Self::DEFAULT_MAX_PARAMETERS,
-            max_expression_nodes:
-                Self::DEFAULT_MAX_EXPRESSION_NODES,
+            max_expression_nodes: Self::DEFAULT_MAX_EXPRESSION_NODES,
 
             max_regions: Self::DEFAULT_MAX_REGIONS,
             max_blocks: Self::DEFAULT_MAX_BLOCKS,
@@ -735,55 +725,37 @@ impl QuantumIrLimits {
             max_symbols: Self::DEFAULT_MAX_SYMBOLS,
             max_dependencies: Self::DEFAULT_MAX_DEPENDENCIES,
 
-            max_control_flow_depth:
-                Self::DEFAULT_MAX_CONTROL_FLOW_DEPTH,
-            max_nesting_depth:
-                Self::DEFAULT_MAX_NESTING_DEPTH,
-            max_circuit_depth:
-                Self::DEFAULT_MAX_CIRCUIT_DEPTH,
-            max_processing_depth:
-                Self::DEFAULT_MAX_PROCESSING_DEPTH,
+            max_control_flow_depth: Self::DEFAULT_MAX_CONTROL_FLOW_DEPTH,
+            max_nesting_depth: Self::DEFAULT_MAX_NESTING_DEPTH,
+            max_circuit_depth: Self::DEFAULT_MAX_CIRCUIT_DEPTH,
+            max_processing_depth: Self::DEFAULT_MAX_PROCESSING_DEPTH,
 
             max_measurements: Self::DEFAULT_MAX_MEASUREMENTS,
             max_barriers: Self::DEFAULT_MAX_BARRIERS,
 
-            max_pulse_operations:
-                Self::DEFAULT_MAX_PULSE_OPERATIONS,
-            max_waveform_samples:
-                Self::DEFAULT_MAX_WAVEFORM_SAMPLES,
-            max_waveform_bytes:
-                Self::DEFAULT_MAX_WAVEFORM_BYTES,
+            max_pulse_operations: Self::DEFAULT_MAX_PULSE_OPERATIONS,
+            max_waveform_samples: Self::DEFAULT_MAX_WAVEFORM_SAMPLES,
+            max_waveform_bytes: Self::DEFAULT_MAX_WAVEFORM_BYTES,
             max_channels: Self::DEFAULT_MAX_CHANNELS,
             max_frames: Self::DEFAULT_MAX_FRAMES,
 
-            max_scheduled_operations:
-                Self::DEFAULT_MAX_SCHEDULED_OPERATIONS,
-            max_mapping_entries:
-                Self::DEFAULT_MAX_MAPPING_ENTRIES,
-            max_resource_requirements:
-                Self::DEFAULT_MAX_RESOURCE_REQUIREMENTS,
+            max_scheduled_operations: Self::DEFAULT_MAX_SCHEDULED_OPERATIONS,
+            max_mapping_entries: Self::DEFAULT_MAX_MAPPING_ENTRIES,
+            max_resource_requirements: Self::DEFAULT_MAX_RESOURCE_REQUIREMENTS,
 
             max_extensions: Self::DEFAULT_MAX_EXTENSIONS,
             max_diagnostics: Self::DEFAULT_MAX_DIAGNOSTICS,
 
-            max_metadata_bytes:
-                Self::DEFAULT_MAX_METADATA_BYTES,
-            max_source_bytes:
-                Self::DEFAULT_MAX_SOURCE_BYTES,
-            max_program_bytes:
-                Self::DEFAULT_MAX_PROGRAM_BYTES,
+            max_metadata_bytes: Self::DEFAULT_MAX_METADATA_BYTES,
+            max_source_bytes: Self::DEFAULT_MAX_SOURCE_BYTES,
+            max_program_bytes: Self::DEFAULT_MAX_PROGRAM_BYTES,
 
-            max_validation_steps:
-                Self::DEFAULT_MAX_VALIDATION_STEPS,
-            max_analysis_steps:
-                Self::DEFAULT_MAX_ANALYSIS_STEPS,
-            max_transformation_steps:
-                Self::DEFAULT_MAX_TRANSFORMATION_STEPS,
-            max_compilation_steps:
-                Self::DEFAULT_MAX_COMPILATION_STEPS,
+            max_validation_steps: Self::DEFAULT_MAX_VALIDATION_STEPS,
+            max_analysis_steps: Self::DEFAULT_MAX_ANALYSIS_STEPS,
+            max_transformation_steps: Self::DEFAULT_MAX_TRANSFORMATION_STEPS,
+            max_compilation_steps: Self::DEFAULT_MAX_COMPILATION_STEPS,
 
-            max_schedule_time_units:
-                Self::DEFAULT_MAX_SCHEDULE_TIME_UNITS,
+            max_schedule_time_units: Self::DEFAULT_MAX_SCHEDULE_TIME_UNITS,
         }
     }
 
@@ -1023,334 +995,223 @@ impl QuantumIrLimits {
     }
 
     #[must_use]
-    pub const fn with_max_classical_bits(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_classical_bits(mut self, value: usize) -> Self {
         self.max_classical_bits = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_registers(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_registers(mut self, value: usize) -> Self {
         self.max_registers = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_operations(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_operations(mut self, value: usize) -> Self {
         self.max_operations = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_operands(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_operands(mut self, value: usize) -> Self {
         self.max_operands = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_parameters_per_operation(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_parameters_per_operation(mut self, value: usize) -> Self {
         self.max_parameters_per_operation = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_parameters(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_parameters(mut self, value: usize) -> Self {
         self.max_parameters = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_expression_nodes(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_expression_nodes(mut self, value: usize) -> Self {
         self.max_expression_nodes = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_regions(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_regions(mut self, value: usize) -> Self {
         self.max_regions = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_blocks(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_blocks(mut self, value: usize) -> Self {
         self.max_blocks = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_values(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_values(mut self, value: usize) -> Self {
         self.max_values = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_symbols(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_symbols(mut self, value: usize) -> Self {
         self.max_symbols = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_dependencies(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_dependencies(mut self, value: usize) -> Self {
         self.max_dependencies = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_control_flow_depth(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_control_flow_depth(mut self, value: usize) -> Self {
         self.max_control_flow_depth = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_nesting_depth(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_nesting_depth(mut self, value: usize) -> Self {
         self.max_nesting_depth = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_depth(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_depth(mut self, value: usize) -> Self {
         self.max_circuit_depth = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_circuit_depth(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_circuit_depth(mut self, value: usize) -> Self {
         self.max_circuit_depth = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_processing_depth(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_processing_depth(mut self, value: usize) -> Self {
         self.max_processing_depth = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_measurements(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_measurements(mut self, value: usize) -> Self {
         self.max_measurements = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_barriers(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_barriers(mut self, value: usize) -> Self {
         self.max_barriers = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_pulse_operations(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_pulse_operations(mut self, value: usize) -> Self {
         self.max_pulse_operations = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_waveform_samples(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_waveform_samples(mut self, value: usize) -> Self {
         self.max_waveform_samples = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_waveform_bytes(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_waveform_bytes(mut self, value: usize) -> Self {
         self.max_waveform_bytes = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_channels(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_channels(mut self, value: usize) -> Self {
         self.max_channels = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_frames(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_frames(mut self, value: usize) -> Self {
         self.max_frames = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_scheduled_operations(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_scheduled_operations(mut self, value: usize) -> Self {
         self.max_scheduled_operations = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_mapping_entries(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_mapping_entries(mut self, value: usize) -> Self {
         self.max_mapping_entries = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_resource_requirements(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_resource_requirements(mut self, value: usize) -> Self {
         self.max_resource_requirements = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_extensions(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_extensions(mut self, value: usize) -> Self {
         self.max_extensions = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_diagnostics(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_diagnostics(mut self, value: usize) -> Self {
         self.max_diagnostics = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_metadata_bytes(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_metadata_bytes(mut self, value: usize) -> Self {
         self.max_metadata_bytes = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_source_bytes(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_source_bytes(mut self, value: usize) -> Self {
         self.max_source_bytes = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_program_bytes(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_program_bytes(mut self, value: usize) -> Self {
         self.max_program_bytes = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_validation_steps(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_validation_steps(mut self, value: usize) -> Self {
         self.max_validation_steps = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_analysis_steps(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_analysis_steps(mut self, value: usize) -> Self {
         self.max_analysis_steps = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_transformation_steps(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_transformation_steps(mut self, value: usize) -> Self {
         self.max_transformation_steps = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_compilation_steps(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub const fn with_max_compilation_steps(mut self, value: usize) -> Self {
         self.max_compilation_steps = value;
         self
     }
 
     #[must_use]
-    pub const fn with_max_schedule_time_units(
-        mut self,
-        value: u128,
-    ) -> Self {
+    pub const fn with_max_schedule_time_units(mut self, value: u128) -> Self {
         self.max_schedule_time_units = value;
         self
     }
@@ -1634,50 +1495,32 @@ impl QuantumIrLimits {
 impl QuantumIrLimits {
     /// Checks a logical-qubit resource count.
     #[must_use]
-    pub const fn check_qubits(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_qubits(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::LogicalQubits, requested)
     }
 
     /// Checks a classical-bit resource count.
     #[must_use]
-    pub const fn check_classical_bits(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_classical_bits(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::ClassicalBits, requested)
     }
 
     /// Checks a register count.
     #[must_use]
-    pub const fn check_registers(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_registers(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Registers, requested)
     }
 
     /// Checks a total operation count.
     #[must_use]
-    pub const fn check_operations(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_operations(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Operations, requested)
     }
 
     /// Checks operands attached to one operation.
     #[must_use]
-    pub const fn check_operands(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::OperandsPerOperation,
-            requested,
-        )
+    pub const fn check_operands(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::OperandsPerOperation, requested)
     }
 
     /// Checks parameters attached to one operation.
@@ -1686,366 +1529,198 @@ impl QuantumIrLimits {
         &self,
         requested: usize,
     ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::ParametersPerOperation,
-            requested,
-        )
+        self.check_resource(ResourceKind::ParametersPerOperation, requested)
     }
 
     /// Checks total symbolic parameters.
     #[must_use]
-    pub const fn check_parameters(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_parameters(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Parameters, requested)
     }
 
     /// Checks symbolic-expression node count.
     #[must_use]
-    pub const fn check_expression_nodes(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::ExpressionNodes,
-            requested,
-        )
+    pub const fn check_expression_nodes(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::ExpressionNodes, requested)
     }
 
     /// Checks region count.
     #[must_use]
-    pub const fn check_regions(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_regions(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Regions, requested)
     }
 
     /// Checks block count.
     #[must_use]
-    pub const fn check_blocks(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_blocks(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Blocks, requested)
     }
 
     /// Checks IR-value count.
     #[must_use]
-    pub const fn check_values(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_values(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Values, requested)
     }
 
     /// Checks symbol count.
     #[must_use]
-    pub const fn check_symbols(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_symbols(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Symbols, requested)
     }
 
     /// Checks dependency count.
     #[must_use]
-    pub const fn check_dependencies(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::Dependencies,
-            requested,
-        )
+    pub const fn check_dependencies(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::Dependencies, requested)
     }
 
     /// Checks control-flow nesting depth.
     #[must_use]
-    pub const fn check_control_flow_depth(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::ControlFlowDepth,
-            requested,
-        )
+    pub const fn check_control_flow_depth(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::ControlFlowDepth, requested)
     }
 
     /// Checks general IR nesting depth.
     #[must_use]
-    pub const fn check_nesting_depth(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::NestingDepth,
-            requested,
-        )
+    pub const fn check_nesting_depth(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::NestingDepth, requested)
     }
 
     /// Checks circuit depth.
     #[must_use]
-    pub const fn check_depth(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_depth(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_circuit_depth(requested)
     }
 
     /// Checks circuit depth.
     #[must_use]
-    pub const fn check_circuit_depth(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::CircuitDepth,
-            requested,
-        )
+    pub const fn check_circuit_depth(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::CircuitDepth, requested)
     }
 
     /// Checks IR-processing depth.
     #[must_use]
-    pub const fn check_processing_depth(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::ProcessingDepth,
-            requested,
-        )
+    pub const fn check_processing_depth(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::ProcessingDepth, requested)
     }
 
     /// Checks measurement count.
     #[must_use]
-    pub const fn check_measurements(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::Measurements,
-            requested,
-        )
+    pub const fn check_measurements(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::Measurements, requested)
     }
 
     /// Checks barrier count.
     #[must_use]
-    pub const fn check_barriers(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::Barriers,
-            requested,
-        )
+    pub const fn check_barriers(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::Barriers, requested)
     }
 
     /// Checks pulse-operation count.
     #[must_use]
-    pub const fn check_pulse_operations(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::PulseOperations,
-            requested,
-        )
+    pub const fn check_pulse_operations(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::PulseOperations, requested)
     }
 
     /// Checks waveform sample count.
     #[must_use]
-    pub const fn check_waveform_samples(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::WaveformSamples,
-            requested,
-        )
+    pub const fn check_waveform_samples(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::WaveformSamples, requested)
     }
 
     /// Checks waveform byte storage.
     #[must_use]
-    pub const fn check_waveform_bytes(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::WaveformBytes,
-            requested,
-        )
+    pub const fn check_waveform_bytes(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::WaveformBytes, requested)
     }
 
     /// Checks channel count.
     #[must_use]
-    pub const fn check_channels(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_channels(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Channels, requested)
     }
 
     /// Checks frame count.
     #[must_use]
-    pub const fn check_frames(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_frames(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Frames, requested)
     }
 
     /// Checks scheduled-operation count.
     #[must_use]
-    pub const fn check_scheduled_operations(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::ScheduledOperations,
-            requested,
-        )
+    pub const fn check_scheduled_operations(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::ScheduledOperations, requested)
     }
 
     /// Checks mapping-entry count.
     #[must_use]
-    pub const fn check_mapping_entries(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::MappingEntries,
-            requested,
-        )
+    pub const fn check_mapping_entries(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::MappingEntries, requested)
     }
 
     /// Checks resource-requirement count.
     #[must_use]
-    pub const fn check_resource_requirements(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::ResourceRequirements,
-            requested,
-        )
+    pub const fn check_resource_requirements(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::ResourceRequirements, requested)
     }
 
     /// Checks extension count.
     #[must_use]
-    pub const fn check_extensions(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::Extensions,
-            requested,
-        )
+    pub const fn check_extensions(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::Extensions, requested)
     }
 
     /// Checks diagnostic count.
     #[must_use]
-    pub const fn check_diagnostics(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::Diagnostics,
-            requested,
-        )
+    pub const fn check_diagnostics(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::Diagnostics, requested)
     }
 
     /// Checks metadata byte size.
     #[must_use]
-    pub const fn check_metadata_bytes(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::MetadataBytes,
-            requested,
-        )
+    pub const fn check_metadata_bytes(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::MetadataBytes, requested)
     }
 
     /// Checks source-information byte size.
     #[must_use]
-    pub const fn check_source_bytes(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::SourceBytes,
-            requested,
-        )
+    pub const fn check_source_bytes(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::SourceBytes, requested)
     }
 
     /// Checks serialized program byte size.
     #[must_use]
-    pub const fn check_program_bytes(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::ProgramBytes,
-            requested,
-        )
+    pub const fn check_program_bytes(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::ProgramBytes, requested)
     }
 
     /// Checks validation work.
     #[must_use]
-    pub const fn check_validation_steps(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::ValidationSteps,
-            requested,
-        )
+    pub const fn check_validation_steps(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::ValidationSteps, requested)
     }
 
     /// Checks analysis work.
     #[must_use]
-    pub const fn check_analysis_steps(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::AnalysisSteps,
-            requested,
-        )
+    pub const fn check_analysis_steps(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::AnalysisSteps, requested)
     }
 
     /// Checks transformation work.
     #[must_use]
-    pub const fn check_transformation_steps(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::TransformationSteps,
-            requested,
-        )
+    pub const fn check_transformation_steps(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::TransformationSteps, requested)
     }
 
     /// Checks compilation work.
     #[must_use]
-    pub const fn check_compilation_steps(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitsError> {
-        self.check_resource(
-            ResourceKind::CompilationSteps,
-            requested,
-        )
+    pub const fn check_compilation_steps(&self, requested: usize) -> Result<(), LimitsError> {
+        self.check_resource(ResourceKind::CompilationSteps, requested)
     }
 
     /// Checks abstract schedule time.
     #[must_use]
-    pub const fn check_schedule_time_units(
-        &self,
-        requested: u128,
-    ) -> Result<(), LimitsError> {
+    pub const fn check_schedule_time_units(&self, requested: u128) -> Result<(), LimitsError> {
         if requested > self.max_schedule_time_units {
             return Err(LimitsError::ScheduleTimeExceeded {
                 requested,
@@ -2074,93 +1749,41 @@ impl QuantumIrLimits {
     ) -> Result<(), LimitsError> {
         let maximum = match resource {
             ResourceKind::LogicalQubits => self.max_qubits,
-            ResourceKind::ClassicalBits => {
-                self.max_classical_bits
-            }
+            ResourceKind::ClassicalBits => self.max_classical_bits,
             ResourceKind::Registers => self.max_registers,
             ResourceKind::Operations => self.max_operations,
-            ResourceKind::OperandsPerOperation => {
-                self.max_operands
-            }
-            ResourceKind::ParametersPerOperation => {
-                self.max_parameters_per_operation
-            }
-            ResourceKind::Parameters => {
-                self.max_parameters
-            }
-            ResourceKind::ExpressionNodes => {
-                self.max_expression_nodes
-            }
+            ResourceKind::OperandsPerOperation => self.max_operands,
+            ResourceKind::ParametersPerOperation => self.max_parameters_per_operation,
+            ResourceKind::Parameters => self.max_parameters,
+            ResourceKind::ExpressionNodes => self.max_expression_nodes,
             ResourceKind::Regions => self.max_regions,
             ResourceKind::Blocks => self.max_blocks,
             ResourceKind::Values => self.max_values,
             ResourceKind::Symbols => self.max_symbols,
-            ResourceKind::Dependencies => {
-                self.max_dependencies
-            }
-            ResourceKind::ControlFlowDepth => {
-                self.max_control_flow_depth
-            }
-            ResourceKind::NestingDepth => {
-                self.max_nesting_depth
-            }
-            ResourceKind::CircuitDepth => {
-                self.max_circuit_depth
-            }
-            ResourceKind::Measurements => {
-                self.max_measurements
-            }
+            ResourceKind::Dependencies => self.max_dependencies,
+            ResourceKind::ControlFlowDepth => self.max_control_flow_depth,
+            ResourceKind::NestingDepth => self.max_nesting_depth,
+            ResourceKind::CircuitDepth => self.max_circuit_depth,
+            ResourceKind::Measurements => self.max_measurements,
             ResourceKind::Barriers => self.max_barriers,
-            ResourceKind::PulseOperations => {
-                self.max_pulse_operations
-            }
-            ResourceKind::WaveformSamples => {
-                self.max_waveform_samples
-            }
-            ResourceKind::WaveformBytes => {
-                self.max_waveform_bytes
-            }
+            ResourceKind::PulseOperations => self.max_pulse_operations,
+            ResourceKind::WaveformSamples => self.max_waveform_samples,
+            ResourceKind::WaveformBytes => self.max_waveform_bytes,
             ResourceKind::Channels => self.max_channels,
             ResourceKind::Frames => self.max_frames,
-            ResourceKind::ScheduledOperations => {
-                self.max_scheduled_operations
-            }
-            ResourceKind::MappingEntries => {
-                self.max_mapping_entries
-            }
-            ResourceKind::ResourceRequirements => {
-                self.max_resource_requirements
-            }
-            ResourceKind::Extensions => {
-                self.max_extensions
-            }
-            ResourceKind::Diagnostics => {
-                self.max_diagnostics
-            }
-            ResourceKind::MetadataBytes => {
-                self.max_metadata_bytes
-            }
-            ResourceKind::SourceBytes => {
-                self.max_source_bytes
-            }
-            ResourceKind::ProgramBytes => {
-                self.max_program_bytes
-            }
-            ResourceKind::ValidationSteps => {
-                self.max_validation_steps
-            }
-            ResourceKind::AnalysisSteps => {
-                self.max_analysis_steps
-            }
-            ResourceKind::TransformationSteps => {
-                self.max_transformation_steps
-            }
-            ResourceKind::CompilationSteps => {
-                self.max_compilation_steps
-            }
-            ResourceKind::ProcessingDepth => {
-                self.max_processing_depth
-            }
+            ResourceKind::ScheduledOperations => self.max_scheduled_operations,
+            ResourceKind::MappingEntries => self.max_mapping_entries,
+            ResourceKind::ResourceRequirements => self.max_resource_requirements,
+            ResourceKind::Extensions => self.max_extensions,
+            ResourceKind::Diagnostics => self.max_diagnostics,
+            ResourceKind::MetadataBytes => self.max_metadata_bytes,
+            ResourceKind::SourceBytes => self.max_source_bytes,
+            ResourceKind::ProgramBytes => self.max_program_bytes,
+            ResourceKind::ValidationSteps => self.max_validation_steps,
+            ResourceKind::AnalysisSteps => self.max_analysis_steps,
+            ResourceKind::TransformationSteps => self.max_transformation_steps,
+            ResourceKind::CompilationSteps => self.max_compilation_steps,
+            ResourceKind::ProcessingDepth => self.max_processing_depth,
         };
 
         Self::check(resource, requested, maximum)
@@ -2213,9 +1836,7 @@ impl QuantumIrLimits {
                 }
             }
 
-            None => Err(LimitsError::ArithmeticOverflow {
-                resource,
-            }),
+            None => Err(LimitsError::ArithmeticOverflow { resource }),
         }
     }
 
@@ -2242,11 +1863,7 @@ impl QuantumIrLimits {
                 }
             }
 
-            None => Err(
-                LimitsError::ArithmeticMultiplicationOverflow {
-                    resource,
-                },
-            ),
+            None => Err(LimitsError::ArithmeticMultiplicationOverflow { resource }),
         }
     }
 
@@ -2292,9 +1909,7 @@ impl QuantumIrLimits {
                 }
             }
 
-            None => Err(
-                LimitsError::TimeArithmeticMultiplicationOverflow,
-            ),
+            None => Err(LimitsError::TimeArithmeticMultiplicationOverflow),
         }
     }
 
@@ -2308,101 +1923,44 @@ impl QuantumIrLimits {
     ) -> Result<usize, LimitsError> {
         let maximum = match resource {
             ResourceKind::LogicalQubits => self.max_qubits,
-            ResourceKind::ClassicalBits => {
-                self.max_classical_bits
-            }
+            ResourceKind::ClassicalBits => self.max_classical_bits,
             ResourceKind::Registers => self.max_registers,
             ResourceKind::Operations => self.max_operations,
-            ResourceKind::OperandsPerOperation => {
-                self.max_operands
-            }
-            ResourceKind::ParametersPerOperation => {
-                self.max_parameters_per_operation
-            }
-            ResourceKind::Parameters => {
-                self.max_parameters
-            }
-            ResourceKind::ExpressionNodes => {
-                self.max_expression_nodes
-            }
+            ResourceKind::OperandsPerOperation => self.max_operands,
+            ResourceKind::ParametersPerOperation => self.max_parameters_per_operation,
+            ResourceKind::Parameters => self.max_parameters,
+            ResourceKind::ExpressionNodes => self.max_expression_nodes,
             ResourceKind::Regions => self.max_regions,
             ResourceKind::Blocks => self.max_blocks,
             ResourceKind::Values => self.max_values,
             ResourceKind::Symbols => self.max_symbols,
-            ResourceKind::Dependencies => {
-                self.max_dependencies
-            }
-            ResourceKind::ControlFlowDepth => {
-                self.max_control_flow_depth
-            }
-            ResourceKind::NestingDepth => {
-                self.max_nesting_depth
-            }
-            ResourceKind::CircuitDepth => {
-                self.max_circuit_depth
-            }
-            ResourceKind::Measurements => {
-                self.max_measurements
-            }
+            ResourceKind::Dependencies => self.max_dependencies,
+            ResourceKind::ControlFlowDepth => self.max_control_flow_depth,
+            ResourceKind::NestingDepth => self.max_nesting_depth,
+            ResourceKind::CircuitDepth => self.max_circuit_depth,
+            ResourceKind::Measurements => self.max_measurements,
             ResourceKind::Barriers => self.max_barriers,
-            ResourceKind::PulseOperations => {
-                self.max_pulse_operations
-            }
-            ResourceKind::WaveformSamples => {
-                self.max_waveform_samples
-            }
-            ResourceKind::WaveformBytes => {
-                self.max_waveform_bytes
-            }
+            ResourceKind::PulseOperations => self.max_pulse_operations,
+            ResourceKind::WaveformSamples => self.max_waveform_samples,
+            ResourceKind::WaveformBytes => self.max_waveform_bytes,
             ResourceKind::Channels => self.max_channels,
             ResourceKind::Frames => self.max_frames,
-            ResourceKind::ScheduledOperations => {
-                self.max_scheduled_operations
-            }
-            ResourceKind::MappingEntries => {
-                self.max_mapping_entries
-            }
-            ResourceKind::ResourceRequirements => {
-                self.max_resource_requirements
-            }
-            ResourceKind::Extensions => {
-                self.max_extensions
-            }
-            ResourceKind::Diagnostics => {
-                self.max_diagnostics
-            }
-            ResourceKind::MetadataBytes => {
-                self.max_metadata_bytes
-            }
-            ResourceKind::SourceBytes => {
-                self.max_source_bytes
-            }
-            ResourceKind::ProgramBytes => {
-                self.max_program_bytes
-            }
-            ResourceKind::ValidationSteps => {
-                self.max_validation_steps
-            }
-            ResourceKind::AnalysisSteps => {
-                self.max_analysis_steps
-            }
-            ResourceKind::TransformationSteps => {
-                self.max_transformation_steps
-            }
-            ResourceKind::CompilationSteps => {
-                self.max_compilation_steps
-            }
-            ResourceKind::ProcessingDepth => {
-                self.max_processing_depth
-            }
+            ResourceKind::ScheduledOperations => self.max_scheduled_operations,
+            ResourceKind::MappingEntries => self.max_mapping_entries,
+            ResourceKind::ResourceRequirements => self.max_resource_requirements,
+            ResourceKind::Extensions => self.max_extensions,
+            ResourceKind::Diagnostics => self.max_diagnostics,
+            ResourceKind::MetadataBytes => self.max_metadata_bytes,
+            ResourceKind::SourceBytes => self.max_source_bytes,
+            ResourceKind::ProgramBytes => self.max_program_bytes,
+            ResourceKind::ValidationSteps => self.max_validation_steps,
+            ResourceKind::AnalysisSteps => self.max_analysis_steps,
+            ResourceKind::TransformationSteps => self.max_transformation_steps,
+            ResourceKind::CompilationSteps => self.max_compilation_steps,
+            ResourceKind::ProcessingDepth => self.max_processing_depth,
         };
 
-        Self::checked_add(
-            resource,
-            current,
-            additional,
-            maximum,
-        )
+        Self::checked_add(resource, current, additional, maximum)
     }
 
     /// Multiplies two finite quantities and checks the result against this
@@ -2416,101 +1974,44 @@ impl QuantumIrLimits {
     ) -> Result<usize, LimitsError> {
         let maximum = match resource {
             ResourceKind::LogicalQubits => self.max_qubits,
-            ResourceKind::ClassicalBits => {
-                self.max_classical_bits
-            }
+            ResourceKind::ClassicalBits => self.max_classical_bits,
             ResourceKind::Registers => self.max_registers,
             ResourceKind::Operations => self.max_operations,
-            ResourceKind::OperandsPerOperation => {
-                self.max_operands
-            }
-            ResourceKind::ParametersPerOperation => {
-                self.max_parameters_per_operation
-            }
-            ResourceKind::Parameters => {
-                self.max_parameters
-            }
-            ResourceKind::ExpressionNodes => {
-                self.max_expression_nodes
-            }
+            ResourceKind::OperandsPerOperation => self.max_operands,
+            ResourceKind::ParametersPerOperation => self.max_parameters_per_operation,
+            ResourceKind::Parameters => self.max_parameters,
+            ResourceKind::ExpressionNodes => self.max_expression_nodes,
             ResourceKind::Regions => self.max_regions,
             ResourceKind::Blocks => self.max_blocks,
             ResourceKind::Values => self.max_values,
             ResourceKind::Symbols => self.max_symbols,
-            ResourceKind::Dependencies => {
-                self.max_dependencies
-            }
-            ResourceKind::ControlFlowDepth => {
-                self.max_control_flow_depth
-            }
-            ResourceKind::NestingDepth => {
-                self.max_nesting_depth
-            }
-            ResourceKind::CircuitDepth => {
-                self.max_circuit_depth
-            }
-            ResourceKind::Measurements => {
-                self.max_measurements
-            }
+            ResourceKind::Dependencies => self.max_dependencies,
+            ResourceKind::ControlFlowDepth => self.max_control_flow_depth,
+            ResourceKind::NestingDepth => self.max_nesting_depth,
+            ResourceKind::CircuitDepth => self.max_circuit_depth,
+            ResourceKind::Measurements => self.max_measurements,
             ResourceKind::Barriers => self.max_barriers,
-            ResourceKind::PulseOperations => {
-                self.max_pulse_operations
-            }
-            ResourceKind::WaveformSamples => {
-                self.max_waveform_samples
-            }
-            ResourceKind::WaveformBytes => {
-                self.max_waveform_bytes
-            }
+            ResourceKind::PulseOperations => self.max_pulse_operations,
+            ResourceKind::WaveformSamples => self.max_waveform_samples,
+            ResourceKind::WaveformBytes => self.max_waveform_bytes,
             ResourceKind::Channels => self.max_channels,
             ResourceKind::Frames => self.max_frames,
-            ResourceKind::ScheduledOperations => {
-                self.max_scheduled_operations
-            }
-            ResourceKind::MappingEntries => {
-                self.max_mapping_entries
-            }
-            ResourceKind::ResourceRequirements => {
-                self.max_resource_requirements
-            }
-            ResourceKind::Extensions => {
-                self.max_extensions
-            }
-            ResourceKind::Diagnostics => {
-                self.max_diagnostics
-            }
-            ResourceKind::MetadataBytes => {
-                self.max_metadata_bytes
-            }
-            ResourceKind::SourceBytes => {
-                self.max_source_bytes
-            }
-            ResourceKind::ProgramBytes => {
-                self.max_program_bytes
-            }
-            ResourceKind::ValidationSteps => {
-                self.max_validation_steps
-            }
-            ResourceKind::AnalysisSteps => {
-                self.max_analysis_steps
-            }
-            ResourceKind::TransformationSteps => {
-                self.max_transformation_steps
-            }
-            ResourceKind::CompilationSteps => {
-                self.max_compilation_steps
-            }
-            ResourceKind::ProcessingDepth => {
-                self.max_processing_depth
-            }
+            ResourceKind::ScheduledOperations => self.max_scheduled_operations,
+            ResourceKind::MappingEntries => self.max_mapping_entries,
+            ResourceKind::ResourceRequirements => self.max_resource_requirements,
+            ResourceKind::Extensions => self.max_extensions,
+            ResourceKind::Diagnostics => self.max_diagnostics,
+            ResourceKind::MetadataBytes => self.max_metadata_bytes,
+            ResourceKind::SourceBytes => self.max_source_bytes,
+            ResourceKind::ProgramBytes => self.max_program_bytes,
+            ResourceKind::ValidationSteps => self.max_validation_steps,
+            ResourceKind::AnalysisSteps => self.max_analysis_steps,
+            ResourceKind::TransformationSteps => self.max_transformation_steps,
+            ResourceKind::CompilationSteps => self.max_compilation_steps,
+            ResourceKind::ProcessingDepth => self.max_processing_depth,
         };
 
-        Self::checked_mul(
-            resource,
-            left,
-            right,
-            maximum,
-        )
+        Self::checked_mul(resource, left, right, maximum)
     }
 
     /// Adds schedule time using this policy's schedule-time maximum.
@@ -2520,11 +2021,7 @@ impl QuantumIrLimits {
         current: u128,
         additional: u128,
     ) -> Result<u128, LimitsError> {
-        Self::checked_add_time(
-            current,
-            additional,
-            self.max_schedule_time_units,
-        )
+        Self::checked_add_time(current, additional, self.max_schedule_time_units)
     }
 
     /// Multiplies schedule time using this policy's schedule-time maximum.
@@ -2534,11 +2031,7 @@ impl QuantumIrLimits {
         left: u128,
         right: u128,
     ) -> Result<u128, LimitsError> {
-        Self::checked_mul_time(
-            left,
-            right,
-            self.max_schedule_time_units,
-        )
+        Self::checked_mul_time(left, right, self.max_schedule_time_units)
     }
 }
 
@@ -2562,19 +2055,12 @@ mod tests {
 
     #[test]
     fn production_policy_is_valid() {
-        assert!(
-            QuantumIrLimits::production()
-                .validate()
-                .is_ok()
-        );
+        assert!(QuantumIrLimits::production().validate().is_ok());
     }
 
     #[test]
     fn default_is_production() {
-        assert_eq!(
-            QuantumIrLimits::default(),
-            QuantumIrLimits::production()
-        );
+        assert_eq!(QuantumIrLimits::default(), QuantumIrLimits::production());
     }
 
     #[test]
@@ -2587,10 +2073,7 @@ mod tests {
 
     #[test]
     fn production_policy_is_not_unbounded() {
-        assert!(
-            !QuantumIrLimits::production()
-                .is_unbounded()
-        );
+        assert!(!QuantumIrLimits::production().is_unbounded());
     }
 
     #[test]
@@ -2605,8 +2088,7 @@ mod tests {
 
     #[test]
     fn validation_budget_must_not_be_zero() {
-        let limits = QuantumIrLimits::production()
-            .with_max_validation_steps(0);
+        let limits = QuantumIrLimits::production().with_max_validation_steps(0);
 
         assert_eq!(
             limits.validate(),
@@ -2619,8 +2101,7 @@ mod tests {
 
     #[test]
     fn analysis_budget_must_not_be_zero() {
-        let limits = QuantumIrLimits::production()
-            .with_max_analysis_steps(0);
+        let limits = QuantumIrLimits::production().with_max_analysis_steps(0);
 
         assert_eq!(
             limits.validate(),
@@ -2633,16 +2114,14 @@ mod tests {
 
     #[test]
     fn exact_limit_is_allowed() {
-        let limits = QuantumIrLimits::production()
-            .with_max_qubits(128);
+        let limits = QuantumIrLimits::production().with_max_qubits(128);
 
         assert!(limits.check_qubits(128).is_ok());
     }
 
     #[test]
     fn exceeding_limit_is_rejected() {
-        let limits = QuantumIrLimits::production()
-            .with_max_qubits(128);
+        let limits = QuantumIrLimits::production().with_max_qubits(128);
 
         assert_eq!(
             limits.check_qubits(129),
@@ -2656,8 +2135,7 @@ mod tests {
 
     #[test]
     fn zero_resource_limit_is_valid() {
-        let limits = QuantumIrLimits::production()
-            .with_max_qubits(0);
+        let limits = QuantumIrLimits::production().with_max_qubits(0);
 
         assert!(limits.check_qubits(0).is_ok());
         assert!(limits.check_qubits(1).is_err());
@@ -2676,20 +2154,11 @@ mod tests {
 
     #[test]
     fn large_qubit_policy_is_explicit() {
-        let limits = QuantumIrLimits::production()
-            .with_max_qubits(1_000_000);
+        let limits = QuantumIrLimits::production().with_max_qubits(1_000_000);
 
-        assert!(
-            limits
-                .check_qubits(1_000_000)
-                .is_ok()
-        );
+        assert!(limits.check_qubits(1_000_000).is_ok());
 
-        assert!(
-            limits
-                .check_qubits(1_000_001)
-                .is_err()
-        );
+        assert!(limits.check_qubits(1_000_001).is_err());
     }
 
     #[test]
@@ -2699,11 +2168,7 @@ mod tests {
             .with_max_pulse_operations(100);
 
         assert!(limits.check_qubits(1).is_ok());
-        assert!(
-            limits
-                .check_pulse_operations(100)
-                .is_ok()
-        );
+        assert!(limits.check_pulse_operations(100).is_ok());
     }
 
     #[test]
@@ -2712,65 +2177,31 @@ mod tests {
             .with_max_waveform_samples(1_000)
             .with_max_waveform_bytes(8_000);
 
-        assert!(
-            limits
-                .check_waveform_samples(1_000)
-                .is_ok()
-        );
+        assert!(limits.check_waveform_samples(1_000).is_ok());
 
-        assert!(
-            limits
-                .check_waveform_samples(1_001)
-                .is_err()
-        );
+        assert!(limits.check_waveform_samples(1_001).is_err());
 
-        assert!(
-            limits
-                .check_waveform_bytes(8_000)
-                .is_ok()
-        );
+        assert!(limits.check_waveform_bytes(8_000).is_ok());
 
-        assert!(
-            limits
-                .check_waveform_bytes(8_001)
-                .is_err()
-        );
+        assert!(limits.check_waveform_bytes(8_001).is_err());
     }
 
     #[test]
     fn expression_limits_are_enforced() {
-        let limits = QuantumIrLimits::production()
-            .with_max_expression_nodes(100);
+        let limits = QuantumIrLimits::production().with_max_expression_nodes(100);
 
-        assert!(
-            limits
-                .check_expression_nodes(100)
-                .is_ok()
-        );
+        assert!(limits.check_expression_nodes(100).is_ok());
 
-        assert!(
-            limits
-                .check_expression_nodes(101)
-                .is_err()
-        );
+        assert!(limits.check_expression_nodes(101).is_err());
     }
 
     #[test]
     fn dependency_limits_are_enforced() {
-        let limits = QuantumIrLimits::production()
-            .with_max_dependencies(10);
+        let limits = QuantumIrLimits::production().with_max_dependencies(10);
 
-        assert!(
-            limits
-                .check_dependencies(10)
-                .is_ok()
-        );
+        assert!(limits.check_dependencies(10).is_ok());
 
-        assert!(
-            limits
-                .check_dependencies(11)
-                .is_err()
-        );
+        assert!(limits.check_dependencies(11).is_err());
     }
 
     #[test]
@@ -2779,46 +2210,24 @@ mod tests {
             .with_max_processing_depth(8)
             .with_max_circuit_depth(100_000);
 
-        assert!(
-            limits
-                .check_processing_depth(8)
-                .is_ok()
-        );
+        assert!(limits.check_processing_depth(8).is_ok());
 
-        assert!(
-            limits
-                .check_circuit_depth(100_000)
-                .is_ok()
-        );
+        assert!(limits.check_circuit_depth(100_000).is_ok());
     }
 
     #[test]
     fn schedule_time_limit_is_enforced() {
-        let limits = QuantumIrLimits::production()
-            .with_max_schedule_time_units(100);
+        let limits = QuantumIrLimits::production().with_max_schedule_time_units(100);
 
-        assert!(
-            limits
-                .check_schedule_time_units(100)
-                .is_ok()
-        );
+        assert!(limits.check_schedule_time_units(100).is_ok());
 
-        assert!(
-            limits
-                .check_schedule_time_units(101)
-                .is_err()
-        );
+        assert!(limits.check_schedule_time_units(101).is_err());
     }
 
     #[test]
     fn checked_add_accepts_exact_limit() {
         assert_eq!(
-            QuantumIrLimits::checked_add(
-                ResourceKind::Operations,
-                5,
-                5,
-                10,
-            ),
+            QuantumIrLimits::checked_add(ResourceKind::Operations, 5, 5, 10,),
             Ok(10)
         );
     }
@@ -2826,12 +2235,7 @@ mod tests {
     #[test]
     fn checked_add_rejects_limit_excess() {
         assert_eq!(
-            QuantumIrLimits::checked_add(
-                ResourceKind::Operations,
-                6,
-                5,
-                10,
-            ),
+            QuantumIrLimits::checked_add(ResourceKind::Operations, 6, 5, 10,),
             Err(LimitsError::ResourceExceeded {
                 resource: ResourceKind::Operations,
                 requested: 11,
@@ -2843,12 +2247,7 @@ mod tests {
     #[test]
     fn checked_add_rejects_overflow() {
         assert_eq!(
-            QuantumIrLimits::checked_add(
-                ResourceKind::Operations,
-                usize::MAX,
-                1,
-                usize::MAX,
-            ),
+            QuantumIrLimits::checked_add(ResourceKind::Operations, usize::MAX, 1, usize::MAX,),
             Err(LimitsError::ArithmeticOverflow {
                 resource: ResourceKind::Operations,
             })
@@ -2858,12 +2257,7 @@ mod tests {
     #[test]
     fn checked_mul_accepts_exact_limit() {
         assert_eq!(
-            QuantumIrLimits::checked_mul(
-                ResourceKind::ValidationSteps,
-                10,
-                10,
-                100,
-            ),
+            QuantumIrLimits::checked_mul(ResourceKind::ValidationSteps, 10, 10, 100,),
             Ok(100)
         );
     }
@@ -2871,12 +2265,7 @@ mod tests {
     #[test]
     fn checked_mul_rejects_limit_excess() {
         assert_eq!(
-            QuantumIrLimits::checked_mul(
-                ResourceKind::ValidationSteps,
-                11,
-                10,
-                100,
-            ),
+            QuantumIrLimits::checked_mul(ResourceKind::ValidationSteps, 11, 10, 100,),
             Err(LimitsError::ResourceExceeded {
                 resource: ResourceKind::ValidationSteps,
                 requested: 110,
@@ -2888,28 +2277,17 @@ mod tests {
     #[test]
     fn checked_mul_rejects_overflow() {
         assert_eq!(
-            QuantumIrLimits::checked_mul(
-                ResourceKind::AnalysisSteps,
-                usize::MAX,
-                2,
-                usize::MAX,
-            ),
-            Err(
-                LimitsError::ArithmeticMultiplicationOverflow {
-                    resource: ResourceKind::AnalysisSteps,
-                }
-            )
+            QuantumIrLimits::checked_mul(ResourceKind::AnalysisSteps, usize::MAX, 2, usize::MAX,),
+            Err(LimitsError::ArithmeticMultiplicationOverflow {
+                resource: ResourceKind::AnalysisSteps,
+            })
         );
     }
 
     #[test]
     fn checked_time_add_rejects_overflow() {
         assert_eq!(
-            QuantumIrLimits::checked_add_time(
-                u128::MAX,
-                1,
-                u128::MAX,
-            ),
+            QuantumIrLimits::checked_add_time(u128::MAX, 1, u128::MAX,),
             Err(LimitsError::TimeArithmeticOverflow)
         );
     }
@@ -2917,123 +2295,64 @@ mod tests {
     #[test]
     fn checked_time_mul_rejects_overflow() {
         assert_eq!(
-            QuantumIrLimits::checked_mul_time(
-                u128::MAX,
-                2,
-                u128::MAX,
-            ),
-            Err(
-                LimitsError::TimeArithmeticMultiplicationOverflow
-            )
+            QuantumIrLimits::checked_mul_time(u128::MAX, 2, u128::MAX,),
+            Err(LimitsError::TimeArithmeticMultiplicationOverflow)
         );
     }
 
     #[test]
     fn generic_resource_check_works() {
-        let limits = QuantumIrLimits::production()
-            .with_max_channels(4);
+        let limits = QuantumIrLimits::production().with_max_channels(4);
 
-        assert!(
-            limits
-                .check_resource(
-                    ResourceKind::Channels,
-                    4,
-                )
-                .is_ok()
-        );
+        assert!(limits.check_resource(ResourceKind::Channels, 4,).is_ok());
 
-        assert!(
-            limits
-                .check_resource(
-                    ResourceKind::Channels,
-                    5,
-                )
-                .is_err()
-        );
+        assert!(limits.check_resource(ResourceKind::Channels, 5,).is_err());
     }
 
     #[test]
     fn policy_checked_add_uses_policy_maximum() {
-        let limits = QuantumIrLimits::production()
-            .with_max_operations(10);
+        let limits = QuantumIrLimits::production().with_max_operations(10);
 
         assert_eq!(
-            limits.checked_add_with_policy(
-                ResourceKind::Operations,
-                6,
-                4,
-            ),
+            limits.checked_add_with_policy(ResourceKind::Operations, 6, 4,),
             Ok(10)
         );
 
-        assert!(
-            limits
-                .checked_add_with_policy(
-                    ResourceKind::Operations,
-                    6,
-                    5,
-                )
-                .is_err()
-        );
+        assert!(limits
+            .checked_add_with_policy(ResourceKind::Operations, 6, 5,)
+            .is_err());
     }
 
     #[test]
     fn policy_checked_mul_uses_policy_maximum() {
-        let limits = QuantumIrLimits::production()
-            .with_max_waveform_samples(100);
+        let limits = QuantumIrLimits::production().with_max_waveform_samples(100);
 
         assert_eq!(
-            limits.checked_mul_with_policy(
-                ResourceKind::WaveformSamples,
-                10,
-                10,
-            ),
+            limits.checked_mul_with_policy(ResourceKind::WaveformSamples, 10, 10,),
             Ok(100)
         );
 
-        assert!(
-            limits
-                .checked_mul_with_policy(
-                    ResourceKind::WaveformSamples,
-                    11,
-                    10,
-                )
-                .is_err()
-        );
+        assert!(limits
+            .checked_mul_with_policy(ResourceKind::WaveformSamples, 11, 10,)
+            .is_err());
     }
 
     #[test]
     fn policy_checked_time_add_uses_policy_maximum() {
-        let limits = QuantumIrLimits::production()
-            .with_max_schedule_time_units(100);
+        let limits = QuantumIrLimits::production().with_max_schedule_time_units(100);
 
-        assert_eq!(
-            limits.checked_add_time_with_policy(40, 60),
-            Ok(100)
-        );
+        assert_eq!(limits.checked_add_time_with_policy(40, 60), Ok(100));
 
-        assert!(
-            limits
-                .checked_add_time_with_policy(40, 61)
-                .is_err()
-        );
+        assert!(limits.checked_add_time_with_policy(40, 61).is_err());
     }
 
     #[test]
     fn policy_checked_time_mul_uses_policy_maximum() {
-        let limits = QuantumIrLimits::production()
-            .with_max_schedule_time_units(100);
+        let limits = QuantumIrLimits::production().with_max_schedule_time_units(100);
 
-        assert_eq!(
-            limits.checked_mul_time_with_policy(10, 10),
-            Ok(100)
-        );
+        assert_eq!(limits.checked_mul_time_with_policy(10, 10), Ok(100));
 
-        assert!(
-            limits
-                .checked_mul_time_with_policy(11, 10)
-                .is_err()
-        );
+        assert!(limits.checked_mul_time_with_policy(11, 10).is_err());
     }
 
     #[test]
@@ -3082,163 +2401,68 @@ mod tests {
         assert_eq!(limits.max_registers(), 16);
         assert_eq!(limits.max_operations(), 10_000);
         assert_eq!(limits.max_operands(), 8);
-        assert_eq!(
-            limits.max_parameters_per_operation(),
-            4
-        );
+        assert_eq!(limits.max_parameters_per_operation(), 4);
         assert_eq!(limits.max_parameters(), 1_000);
-        assert_eq!(
-            limits.max_expression_nodes(),
-            10_000
-        );
+        assert_eq!(limits.max_expression_nodes(), 10_000);
         assert_eq!(limits.max_regions(), 128);
         assert_eq!(limits.max_blocks(), 256);
         assert_eq!(limits.max_values(), 1_024);
         assert_eq!(limits.max_symbols(), 1_024);
         assert_eq!(limits.max_dependencies(), 4_096);
-        assert_eq!(
-            limits.max_control_flow_depth(),
-            16
-        );
-        assert_eq!(
-            limits.max_nesting_depth(),
-            16
-        );
-        assert_eq!(
-            limits.max_circuit_depth(),
-            512
-        );
-        assert_eq!(
-            limits.max_processing_depth(),
-            32
-        );
+        assert_eq!(limits.max_control_flow_depth(), 16);
+        assert_eq!(limits.max_nesting_depth(), 16);
+        assert_eq!(limits.max_circuit_depth(), 512);
+        assert_eq!(limits.max_processing_depth(), 32);
         assert_eq!(limits.max_measurements(), 128);
         assert_eq!(limits.max_barriers(), 32);
-        assert_eq!(
-            limits.max_pulse_operations(),
-            10_000
-        );
-        assert_eq!(
-            limits.max_waveform_samples(),
-            100_000
-        );
-        assert_eq!(
-            limits.max_waveform_bytes(),
-            1_000_000
-        );
+        assert_eq!(limits.max_pulse_operations(), 10_000);
+        assert_eq!(limits.max_waveform_samples(), 100_000);
+        assert_eq!(limits.max_waveform_bytes(), 1_000_000);
         assert_eq!(limits.max_channels(), 128);
         assert_eq!(limits.max_frames(), 128);
-        assert_eq!(
-            limits.max_scheduled_operations(),
-            20_000
-        );
-        assert_eq!(
-            limits.max_mapping_entries(),
-            128
-        );
-        assert_eq!(
-            limits.max_resource_requirements(),
-            128
-        );
+        assert_eq!(limits.max_scheduled_operations(), 20_000);
+        assert_eq!(limits.max_mapping_entries(), 128);
+        assert_eq!(limits.max_resource_requirements(), 128);
         assert_eq!(limits.max_extensions(), 128);
         assert_eq!(limits.max_diagnostics(), 1_000);
-        assert_eq!(
-            limits.max_metadata_bytes(),
-            4_096
-        );
-        assert_eq!(
-            limits.max_source_bytes(),
-            1_000_000
-        );
-        assert_eq!(
-            limits.max_program_bytes(),
-            10_000_000
-        );
-        assert_eq!(
-            limits.max_validation_steps(),
-            100_000
-        );
-        assert_eq!(
-            limits.max_analysis_steps(),
-            100_000
-        );
-        assert_eq!(
-            limits.max_transformation_steps(),
-            1_000_000
-        );
-        assert_eq!(
-            limits.max_compilation_steps(),
-            1_000_000
-        );
-        assert_eq!(
-            limits.max_schedule_time_units(),
-            1_000_000
-        );
+        assert_eq!(limits.max_metadata_bytes(), 4_096);
+        assert_eq!(limits.max_source_bytes(), 1_000_000);
+        assert_eq!(limits.max_program_bytes(), 10_000_000);
+        assert_eq!(limits.max_validation_steps(), 100_000);
+        assert_eq!(limits.max_analysis_steps(), 100_000);
+        assert_eq!(limits.max_transformation_steps(), 1_000_000);
+        assert_eq!(limits.max_compilation_steps(), 1_000_000);
+        assert_eq!(limits.max_schedule_time_units(), 1_000_000);
 
         assert!(limits.validate().is_ok());
     }
 
     #[test]
     fn resource_names_are_stable() {
-        assert_eq!(
-            ResourceKind::LogicalQubits.as_str(),
-            "logical qubits"
-        );
+        assert_eq!(ResourceKind::LogicalQubits.as_str(), "logical qubits");
 
-        assert_eq!(
-            ResourceKind::ExpressionNodes.as_str(),
-            "expression nodes"
-        );
+        assert_eq!(ResourceKind::ExpressionNodes.as_str(), "expression nodes");
 
-        assert_eq!(
-            ResourceKind::PulseOperations.as_str(),
-            "pulse operations"
-        );
+        assert_eq!(ResourceKind::PulseOperations.as_str(), "pulse operations");
 
-        assert_eq!(
-            ResourceKind::WaveformSamples.as_str(),
-            "waveform samples"
-        );
+        assert_eq!(ResourceKind::WaveformSamples.as_str(), "waveform samples");
 
-        assert_eq!(
-            ResourceKind::ScheduleTime.as_str(),
-            "schedule time"
-        );
+        assert_eq!(ResourceKind::ScheduleTime.as_str(), "schedule time");
     }
 
     #[test]
     fn default_policy_supports_pulse_ir() {
         let limits = QuantumIrLimits::production();
 
-        assert!(
-            limits
-                .check_pulse_operations(1)
-                .is_ok()
-        );
+        assert!(limits.check_pulse_operations(1).is_ok());
 
-        assert!(
-            limits
-                .check_waveform_samples(1)
-                .is_ok()
-        );
+        assert!(limits.check_waveform_samples(1).is_ok());
 
-        assert!(
-            limits
-                .check_waveform_bytes(1)
-                .is_ok()
-        );
+        assert!(limits.check_waveform_bytes(1).is_ok());
 
-        assert!(
-            limits
-                .check_channels(1)
-                .is_ok()
-        );
+        assert!(limits.check_channels(1).is_ok());
 
-        assert!(
-            limits
-                .check_frames(1)
-                .is_ok()
-        );
+        assert!(limits.check_frames(1).is_ok());
     }
 
     #[test]

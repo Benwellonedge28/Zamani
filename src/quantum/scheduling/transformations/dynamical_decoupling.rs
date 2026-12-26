@@ -221,29 +221,16 @@ use std::error::Error;
 use std::fmt;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::ir::scheduling::schedule::{
-    Schedule,
-    ScheduleEntry,
-    ScheduleResource,
-};
-use crate::quantum::ir::timing::{
-    Duration,
-    TimeInterval,
-    TimePoint,
-};
-use crate::quantum::scheduling::timing::alignment::{
-    AlignmentError,
-    AlignmentKind,
-    AlignmentRule,
-};
+use crate::quantum::ir::scheduling::schedule::{Schedule, ScheduleEntry, ScheduleResource};
+use crate::quantum::ir::timing::{Duration, TimeInterval, TimePoint};
+use crate::quantum::scheduling::timing::alignment::{AlignmentError, AlignmentKind, AlignmentRule};
 
 // =============================================================================
 // Public result type
 // =============================================================================
 
 /// Result returned by dynamical-decoupling planning.
-pub type DynamicalDecouplingResult<T> =
-    Result<T, DynamicalDecouplingError>;
+pub type DynamicalDecouplingResult<T> = Result<T, DynamicalDecouplingError>;
 
 // =============================================================================
 // Error model
@@ -321,15 +308,10 @@ pub enum DynamicalDecouplingError {
 }
 
 impl fmt::Display for DynamicalDecouplingError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptySequence => {
-                formatter.write_str(
-                    "dynamical-decoupling sequence must contain at least one pulse",
-                )
+                formatter.write_str("dynamical-decoupling sequence must contain at least one pulse")
             }
 
             Self::ZeroPulseDuration { index } => {
@@ -360,10 +342,7 @@ impl fmt::Display for DynamicalDecouplingError {
             }
 
             Self::Alignment { error } => {
-                write!(
-                    formatter,
-                    "DD timing alignment failed: {error}"
-                )
+                write!(formatter, "DD timing alignment failed: {error}")
             }
 
             Self::InvalidPlacement { index, reason } => {
@@ -381,21 +360,15 @@ impl fmt::Display for DynamicalDecouplingError {
             }
 
             Self::PlacementNotMonotonic => {
-                formatter.write_str(
-                    "DD pulse placement positions must be strictly increasing",
-                )
+                formatter.write_str("DD pulse placement positions must be strictly increasing")
             }
 
             Self::NonIdentitySequence => {
-                formatter.write_str(
-                    "DD sequence is not declared identity preserving",
-                )
+                formatter.write_str("DD sequence is not declared identity preserving")
             }
 
             Self::UnsupportedResource => {
-                formatter.write_str(
-                    "schedule contains an unsupported DD target resource",
-                )
+                formatter.write_str("schedule contains an unsupported DD target resource")
             }
 
             Self::InvalidConfiguration { message } => {
@@ -448,25 +421,16 @@ impl QubitResource {
 
     /// Returns the corresponding schedule resource.
     #[must_use]
-    pub const fn as_schedule_resource(
-        self,
-    ) -> ScheduleResource {
+    pub const fn as_schedule_resource(self) -> ScheduleResource {
         match self {
-            Self::Logical(qubit) => {
-                ScheduleResource::LogicalQubit(qubit)
-            }
-            Self::Physical(qubit) => {
-                ScheduleResource::PhysicalQubit(qubit)
-            }
+            Self::Logical(qubit) => ScheduleResource::LogicalQubit(qubit),
+            Self::Physical(qubit) => ScheduleResource::PhysicalQubit(qubit),
         }
     }
 }
 
 impl fmt::Display for QubitResource {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Logical(qubit) => {
                 write!(formatter, "logical-qubit:{qubit}")
@@ -533,16 +497,9 @@ pub struct DynamicalDecouplingPulse {
 
 impl DynamicalDecouplingPulse {
     /// Creates a pulse.
-    pub fn new(
-        axis: PulseAxis,
-        duration: Duration,
-    ) -> DynamicalDecouplingResult<Self> {
+    pub fn new(axis: PulseAxis, duration: Duration) -> DynamicalDecouplingResult<Self> {
         if duration == Duration::ZERO {
-            return Err(
-                DynamicalDecouplingError::ZeroPulseDuration {
-                    index: 0,
-                },
-            );
+            return Err(DynamicalDecouplingError::ZeroPulseDuration { index: 0 });
         }
 
         Ok(Self { axis, duration })
@@ -585,17 +542,9 @@ impl BuiltinSequence {
     #[must_use]
     pub const fn axes(self) -> &'static [PulseAxis] {
         match self {
-            Self::Xx => &[
-                PulseAxis::X,
-                PulseAxis::X,
-            ],
+            Self::Xx => &[PulseAxis::X, PulseAxis::X],
 
-            Self::Xy4 => &[
-                PulseAxis::X,
-                PulseAxis::Y,
-                PulseAxis::X,
-                PulseAxis::Y,
-            ],
+            Self::Xy4 => &[PulseAxis::X, PulseAxis::Y, PulseAxis::X, PulseAxis::Y],
 
             Self::Xy8 => &[
                 PulseAxis::X,
@@ -652,11 +601,7 @@ impl DynamicalDecouplingSequence {
 
         for (index, pulse) in pulses.iter().enumerate() {
             if pulse.duration == Duration::ZERO {
-                return Err(
-                    DynamicalDecouplingError::ZeroPulseDuration {
-                        index,
-                    },
-                );
+                return Err(DynamicalDecouplingError::ZeroPulseDuration { index });
             }
         }
 
@@ -672,11 +617,7 @@ impl DynamicalDecouplingSequence {
         pulse_duration: Duration,
     ) -> DynamicalDecouplingResult<Self> {
         if pulse_duration == Duration::ZERO {
-            return Err(
-                DynamicalDecouplingError::ZeroPulseDuration {
-                    index: 0,
-                },
-            );
+            return Err(DynamicalDecouplingError::ZeroPulseDuration { index: 0 });
         }
 
         let pulses = sequence
@@ -717,19 +658,15 @@ impl DynamicalDecouplingSequence {
     }
 
     /// Returns total pulse occupation time.
-    pub fn total_duration(
-        &self,
-    ) -> DynamicalDecouplingResult<Duration> {
+    pub fn total_duration(&self) -> DynamicalDecouplingResult<Duration> {
         let mut total = Duration::ZERO;
 
         for pulse in &self.pulses {
-            total = total
-                .checked_add(pulse.duration)
-                .ok_or(
-                    DynamicalDecouplingError::ArithmeticOverflow {
-                        context: "summing DD pulse durations",
-                    },
-                )?;
+            total = total.checked_add(pulse.duration).ok_or(
+                DynamicalDecouplingError::ArithmeticOverflow {
+                    context: "summing DD pulse durations",
+                },
+            )?;
         }
 
         Ok(total)
@@ -774,25 +711,16 @@ pub struct RationalPosition {
 
 impl RationalPosition {
     /// Creates a rational normalized position.
-    pub fn new(
-        numerator: u128,
-        denominator: u128,
-    ) -> DynamicalDecouplingResult<Self> {
+    pub fn new(numerator: u128, denominator: u128) -> DynamicalDecouplingResult<Self> {
         if denominator == 0 {
-            return Err(
-                DynamicalDecouplingError::InvalidPlacement {
-                    index: 0,
-                    reason: "denominator cannot be zero",
-                },
-            );
+            return Err(DynamicalDecouplingError::InvalidPlacement {
+                index: 0,
+                reason: "denominator cannot be zero",
+            });
         }
 
         if numerator > denominator {
-            return Err(
-                DynamicalDecouplingError::PlacementOutOfRange {
-                    index: 0,
-                },
-            );
+            return Err(DynamicalDecouplingError::PlacementOutOfRange { index: 0 });
         }
 
         Ok(Self {
@@ -898,8 +826,7 @@ pub struct DynamicalDecouplingConfig {
     reset_operations: BTreeSet<crate::quantum::ir::core::identity::OperationId>,
 
     /// Semantic operation IDs that must terminate/protect an idle region.
-    protected_operations:
-        BTreeSet<crate::quantum::ir::core::identity::OperationId>,
+    protected_operations: BTreeSet<crate::quantum::ir::core::identity::OperationId>,
 
     /// Whether generated pulse boundaries must satisfy the supplied alignment
     /// rule.
@@ -908,13 +835,9 @@ pub struct DynamicalDecouplingConfig {
 
 impl DynamicalDecouplingConfig {
     /// Creates a configuration.
-    pub fn new(
-        sequence: DynamicalDecouplingSequence,
-    ) -> DynamicalDecouplingResult<Self> {
+    pub fn new(sequence: DynamicalDecouplingSequence) -> DynamicalDecouplingResult<Self> {
         if !sequence.identity_preserving() {
-            return Err(
-                DynamicalDecouplingError::NonIdentitySequence,
-            );
+            return Err(DynamicalDecouplingError::NonIdentitySequence);
         }
 
         Ok(Self {
@@ -934,30 +857,21 @@ impl DynamicalDecouplingConfig {
 
     /// Sets qubit selection.
     #[must_use]
-    pub fn with_selection(
-        mut self,
-        selection: QubitSelection,
-    ) -> Self {
+    pub fn with_selection(mut self, selection: QubitSelection) -> Self {
         self.selection = selection;
         self
     }
 
     /// Sets pulse placement.
     #[must_use]
-    pub fn with_placement(
-        mut self,
-        placement: PulsePlacement,
-    ) -> Self {
+    pub fn with_placement(mut self, placement: PulsePlacement) -> Self {
         self.placement = placement;
         self
     }
 
     /// Sets minimum idle duration.
     #[must_use]
-    pub fn with_minimum_idle_duration(
-        mut self,
-        duration: Duration,
-    ) -> Self {
+    pub fn with_minimum_idle_duration(mut self, duration: Duration) -> Self {
         self.minimum_idle_duration = duration;
         self
     }
@@ -968,37 +882,27 @@ impl DynamicalDecouplingConfig {
         numerator: u128,
         denominator: u128,
     ) -> DynamicalDecouplingResult<Self> {
-        self.minimum_idle_ratio =
-            RationalRatio::new(numerator, denominator)?;
+        self.minimum_idle_ratio = RationalRatio::new(numerator, denominator)?;
         Ok(self)
     }
 
     /// Enables/disables leading-idle insertion.
     #[must_use]
-    pub fn with_leading_idle(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub fn with_leading_idle(mut self, enabled: bool) -> Self {
         self.include_leading_idle = enabled;
         self
     }
 
     /// Enables/disables trailing-idle insertion.
     #[must_use]
-    pub fn with_trailing_idle(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub fn with_trailing_idle(mut self, enabled: bool) -> Self {
         self.include_trailing_idle = enabled;
         self
     }
 
     /// Configures reset-following idle behavior.
     #[must_use]
-    pub fn with_skip_reset_following_idle(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub fn with_skip_reset_following_idle(mut self, enabled: bool) -> Self {
         self.skip_reset_following_idle = enabled;
         self
     }
@@ -1025,10 +929,7 @@ impl DynamicalDecouplingConfig {
 
     /// Sets the alignment rule.
     #[must_use]
-    pub fn with_alignment(
-        mut self,
-        alignment: AlignmentRule,
-    ) -> Self {
+    pub fn with_alignment(mut self, alignment: AlignmentRule) -> Self {
         self.alignment = Some(alignment);
         self
     }
@@ -1119,17 +1020,11 @@ pub struct RationalRatio {
 
 impl RationalRatio {
     /// Creates a ratio.
-    pub fn new(
-        numerator: u128,
-        denominator: u128,
-    ) -> DynamicalDecouplingResult<Self> {
+    pub fn new(numerator: u128, denominator: u128) -> DynamicalDecouplingResult<Self> {
         if denominator == 0 {
-            return Err(
-                DynamicalDecouplingError::InvalidConfiguration {
-                    message:
-                        "ratio denominator cannot be zero".to_owned(),
-                },
-            );
+            return Err(DynamicalDecouplingError::InvalidConfiguration {
+                message: "ratio denominator cannot be zero".to_owned(),
+            });
         }
 
         Ok(Self {
@@ -1151,11 +1046,7 @@ impl RationalRatio {
     }
 
     /// Checks `value >= ratio * base` without floating-point arithmetic.
-    pub fn at_least(
-        self,
-        value: Duration,
-        base: Duration,
-    ) -> bool {
+    pub fn at_least(self, value: Duration, base: Duration) -> bool {
         let lhs = value.attoseconds();
         let rhs = base.attoseconds();
 
@@ -1172,9 +1063,7 @@ impl RationalRatio {
                     return true;
                 }
 
-                let required = rhs
-                    .checked_div(self.denominator)
-                    .unwrap_or(u128::MAX);
+                let required = rhs.checked_div(self.denominator).unwrap_or(u128::MAX);
 
                 lhs >= required
             }
@@ -1255,10 +1144,8 @@ impl PlannedDynamicalDecouplingPulse {
 pub struct IdleWindow {
     qubit: QubitResource,
     interval: TimeInterval,
-    previous_operation:
-        Option<crate::quantum::ir::core::identity::OperationId>,
-    next_operation:
-        Option<crate::quantum::ir::core::identity::OperationId>,
+    previous_operation: Option<crate::quantum::ir::core::identity::OperationId>,
+    next_operation: Option<crate::quantum::ir::core::identity::OperationId>,
 }
 
 impl IdleWindow {
@@ -1267,12 +1154,8 @@ impl IdleWindow {
     pub const fn new(
         qubit: QubitResource,
         interval: TimeInterval,
-        previous_operation: Option<
-            crate::quantum::ir::core::identity::OperationId,
-        >,
-        next_operation: Option<
-            crate::quantum::ir::core::identity::OperationId,
-        >,
+        previous_operation: Option<crate::quantum::ir::core::identity::OperationId>,
+        next_operation: Option<crate::quantum::ir::core::identity::OperationId>,
     ) -> Self {
         Self {
             qubit,
@@ -1298,19 +1181,13 @@ impl IdleWindow {
     #[must_use]
     pub const fn previous_operation(
         &self,
-    ) -> Option<
-        crate::quantum::ir::core::identity::OperationId,
-    > {
+    ) -> Option<crate::quantum::ir::core::identity::OperationId> {
         self.previous_operation
     }
 
     /// Returns next operation.
     #[must_use]
-    pub const fn next_operation(
-        &self,
-    ) -> Option<
-        crate::quantum::ir::core::identity::OperationId,
-    > {
+    pub const fn next_operation(&self) -> Option<crate::quantum::ir::core::identity::OperationId> {
         self.next_operation
     }
 }
@@ -1355,10 +1232,7 @@ pub struct SkippedIdleWindow {
 impl SkippedIdleWindow {
     /// Creates a skipped-window record.
     #[must_use]
-    pub const fn new(
-        window: IdleWindow,
-        reason: SkipReason,
-    ) -> Self {
+    pub const fn new(window: IdleWindow, reason: SkipReason) -> Self {
         Self { window, reason }
     }
 
@@ -1402,17 +1276,13 @@ impl DynamicalDecouplingPlan {
 
     /// Returns planned pulses.
     #[must_use]
-    pub fn pulses(
-        &self,
-    ) -> &[PlannedDynamicalDecouplingPulse] {
+    pub fn pulses(&self) -> &[PlannedDynamicalDecouplingPulse] {
         &self.pulses
     }
 
     /// Returns skipped idle windows.
     #[must_use]
-    pub fn skipped(
-        &self,
-    ) -> &[SkippedIdleWindow] {
+    pub fn skipped(&self) -> &[SkippedIdleWindow] {
         &self.skipped
     }
 
@@ -1436,9 +1306,7 @@ impl DynamicalDecouplingPlan {
 
     /// Consumes the plan and returns its pulse records.
     #[must_use]
-    pub fn into_pulses(
-        self,
-    ) -> Vec<PlannedDynamicalDecouplingPulse> {
+    pub fn into_pulses(self) -> Vec<PlannedDynamicalDecouplingPulse> {
         self.pulses
     }
 }
@@ -1473,19 +1341,14 @@ impl DynamicalDecouplingTransformer {
         config: &DynamicalDecouplingConfig,
     ) -> DynamicalDecouplingResult<DynamicalDecouplingPlan> {
         if config.sequence().is_empty() {
-            return Err(
-                DynamicalDecouplingError::EmptySequence,
-            );
+            return Err(DynamicalDecouplingError::EmptySequence);
         }
 
         if !config.sequence().identity_preserving() {
-            return Err(
-                DynamicalDecouplingError::NonIdentitySequence,
-            );
+            return Err(DynamicalDecouplingError::NonIdentitySequence);
         }
 
-        let qubit_operations =
-            Self::collect_qubit_operations(schedule)?;
+        let qubit_operations = Self::collect_qubit_operations(schedule)?;
 
         let mut plan = DynamicalDecouplingPlan::empty();
 
@@ -1494,18 +1357,10 @@ impl DynamicalDecouplingTransformer {
                 continue;
             }
 
-            let windows =
-                Self::discover_idle_windows(
-                    qubit,
-                    &operations,
-                    config,
-                );
+            let windows = Self::discover_idle_windows(qubit, &operations, config);
 
             for window in windows {
-                match Self::plan_window(
-                    window,
-                    config,
-                )? {
+                match Self::plan_window(window, config)? {
                     WindowPlanningResult::Inserted(pulses) => {
                         plan.pulses.extend(pulses);
                     }
@@ -1530,17 +1385,8 @@ impl DynamicalDecouplingTransformer {
     /// hardware/resource verifier.
     fn collect_qubit_operations(
         schedule: &Schedule,
-    ) -> DynamicalDecouplingResult<
-        BTreeMap<
-            QubitResource,
-            Vec<ScheduledQubitOperation>,
-        >,
-    > {
-        let mut result:
-            BTreeMap<
-                QubitResource,
-                Vec<ScheduledQubitOperation>,
-            > = BTreeMap::new();
+    ) -> DynamicalDecouplingResult<BTreeMap<QubitResource, Vec<ScheduledQubitOperation>>> {
+        let mut result: BTreeMap<QubitResource, Vec<ScheduledQubitOperation>> = BTreeMap::new();
 
         for entry in schedule.entries() {
             let operation = match entry {
@@ -1553,13 +1399,9 @@ impl DynamicalDecouplingTransformer {
 
             for resource in operation.resources() {
                 let qubit = match resource {
-                    ScheduleResource::LogicalQubit(id) => {
-                        QubitResource::Logical(*id)
-                    }
+                    ScheduleResource::LogicalQubit(id) => QubitResource::Logical(*id),
 
-                    ScheduleResource::PhysicalQubit(id) => {
-                        QubitResource::Physical(*id)
-                    }
+                    ScheduleResource::PhysicalQubit(id) => QubitResource::Physical(*id),
 
                     _ => continue,
                 };
@@ -1579,14 +1421,8 @@ impl DynamicalDecouplingTransformer {
                 left.interval
                     .start()
                     .cmp(&right.interval.start())
-                    .then_with(|| {
-                        left.interval
-                            .end()
-                            .cmp(&right.interval.end())
-                    })
-                    .then_with(|| {
-                        left.operation.cmp(&right.operation)
-                    })
+                    .then_with(|| left.interval.end().cmp(&right.interval.end()))
+                    .then_with(|| left.operation.cmp(&right.operation))
             });
         }
 
@@ -1608,18 +1444,11 @@ impl DynamicalDecouplingTransformer {
         if config.include_leading_idle() {
             let first = operations[0];
 
-            if first.interval.start()
-                > TimePoint::ZERO
-            {
+            if first.interval.start() > TimePoint::ZERO {
                 windows.push(IdleWindow::new(
                     qubit,
-                    TimeInterval::new(
-                        TimePoint::ZERO,
-                        first.interval.start(),
-                    )
-                    .expect(
-                        "validated canonical schedule interval",
-                    ),
+                    TimeInterval::new(TimePoint::ZERO, first.interval.start())
+                        .expect("validated canonical schedule interval"),
                     None,
                     Some(first.operation),
                 ));
@@ -1630,17 +1459,9 @@ impl DynamicalDecouplingTransformer {
             let previous = pair[0];
             let next = pair[1];
 
-            if previous.interval.end()
-                < next.interval.start()
-            {
-                let interval =
-                    TimeInterval::new(
-                        previous.interval.end(),
-                        next.interval.start(),
-                    )
-                    .expect(
-                        "ordered operation intervals form a valid idle interval",
-                    );
+            if previous.interval.end() < next.interval.start() {
+                let interval = TimeInterval::new(previous.interval.end(), next.interval.start())
+                    .expect("ordered operation intervals form a valid idle interval");
 
                 windows.push(IdleWindow::new(
                     qubit,
@@ -1654,9 +1475,7 @@ impl DynamicalDecouplingTransformer {
         if config.include_trailing_idle() {
             let last = operations[operations.len() - 1];
 
-            if last.interval.end()
-                < TimePoint::MAX
-            {
+            if last.interval.end() < TimePoint::MAX {
                 // A trailing interval extending to TimePoint::MAX is
                 // intentionally not automatically materialized by default in
                 // production callers. It represents an unbounded semantic
@@ -1676,79 +1495,59 @@ impl DynamicalDecouplingTransformer {
         window: IdleWindow,
         config: &DynamicalDecouplingConfig,
     ) -> DynamicalDecouplingResult<WindowPlanningResult> {
-        let available = window
-            .interval()
-            .duration();
+        let available = window.interval().duration();
 
         if available < config.minimum_idle_duration() {
-            return Ok(WindowPlanningResult::Skipped(
-                SkippedIdleWindow::new(
-                    window,
-                    SkipReason::TooShort,
-                ),
-            ));
+            return Ok(WindowPlanningResult::Skipped(SkippedIdleWindow::new(
+                window,
+                SkipReason::TooShort,
+            )));
         }
 
         if config.skip_reset_following_idle()
             && window
                 .previous_operation()
-                .is_some_and(|operation| {
-                    config.is_reset_operation(operation)
-                })
+                .is_some_and(|operation| config.is_reset_operation(operation))
         {
-            return Ok(WindowPlanningResult::Skipped(
-                SkippedIdleWindow::new(
-                    window,
-                    SkipReason::FollowsReset,
-                ),
-            ));
+            return Ok(WindowPlanningResult::Skipped(SkippedIdleWindow::new(
+                window,
+                SkipReason::FollowsReset,
+            )));
         }
 
         if window
             .previous_operation()
-            .is_some_and(|operation| {
-                config.is_protected_operation(operation)
-            })
+            .is_some_and(|operation| config.is_protected_operation(operation))
             || window
                 .next_operation()
-                .is_some_and(|operation| {
-                    config.is_protected_operation(operation)
-                })
+                .is_some_and(|operation| config.is_protected_operation(operation))
         {
-            return Ok(WindowPlanningResult::Skipped(
-                SkippedIdleWindow::new(
-                    window,
-                    SkipReason::Protected,
-                ),
-            ));
+            return Ok(WindowPlanningResult::Skipped(SkippedIdleWindow::new(
+                window,
+                SkipReason::Protected,
+            )));
         }
 
-        let sequence_duration =
-            config.sequence().total_duration()?;
+        let sequence_duration = config.sequence().total_duration()?;
 
         if !config
             .minimum_idle_ratio()
             .at_least(available, sequence_duration)
         {
-            return Ok(WindowPlanningResult::Skipped(
-                SkippedIdleWindow::new(
-                    window,
-                    SkipReason::InsufficientRatio,
-                ),
-            ));
+            return Ok(WindowPlanningResult::Skipped(SkippedIdleWindow::new(
+                window,
+                SkipReason::InsufficientRatio,
+            )));
         }
 
         if sequence_duration > available {
-            return Ok(WindowPlanningResult::Skipped(
-                SkippedIdleWindow::new(
-                    window,
-                    SkipReason::DoesNotFit,
-                ),
-            ));
+            return Ok(WindowPlanningResult::Skipped(SkippedIdleWindow::new(
+                window,
+                SkipReason::DoesNotFit,
+            )));
         }
 
-        let pulses =
-            Self::place_sequence(window, config)?;
+        let pulses = Self::place_sequence(window, config)?;
 
         Ok(WindowPlanningResult::Inserted(pulses))
     }
@@ -1757,21 +1556,11 @@ impl DynamicalDecouplingTransformer {
     fn place_sequence(
         window: IdleWindow,
         config: &DynamicalDecouplingConfig,
-    ) -> DynamicalDecouplingResult<
-        Vec<PlannedDynamicalDecouplingPulse>,
-    > {
+    ) -> DynamicalDecouplingResult<Vec<PlannedDynamicalDecouplingPulse>> {
         match config.placement() {
-            PulsePlacement::Uniform => {
-                Self::place_uniform(window, config)
-            }
+            PulsePlacement::Uniform => Self::place_uniform(window, config),
 
-            PulsePlacement::Custom { positions } => {
-                Self::place_custom(
-                    window,
-                    config,
-                    positions,
-                )
-            }
+            PulsePlacement::Custom { positions } => Self::place_custom(window, config, positions),
         }
     }
 
@@ -1780,136 +1569,92 @@ impl DynamicalDecouplingTransformer {
     fn place_uniform(
         window: IdleWindow,
         config: &DynamicalDecouplingConfig,
-    ) -> DynamicalDecouplingResult<
-        Vec<PlannedDynamicalDecouplingPulse>,
-    > {
+    ) -> DynamicalDecouplingResult<Vec<PlannedDynamicalDecouplingPulse>> {
         let start = window.interval().start();
         let available = window.interval().duration();
 
-        let sequence_duration =
-            config.sequence().total_duration()?;
+        let sequence_duration = config.sequence().total_duration()?;
 
-        let slack = available
-            .checked_sub(sequence_duration)
-            .ok_or(
-                DynamicalDecouplingError::ArithmeticOverflow {
-                    context: "computing DD idle slack",
-                },
-            )?;
+        let slack = available.checked_sub(sequence_duration).ok_or(
+            DynamicalDecouplingError::ArithmeticOverflow {
+                context: "computing DD idle slack",
+            },
+        )?;
 
-        let gap_count = config.sequence().len()
-            .checked_add(1)
-            .ok_or(
-                DynamicalDecouplingError::ArithmeticOverflow {
-                    context: "computing DD gap count",
-                },
-            )?;
+        let gap_count = config.sequence().len().checked_add(1).ok_or(
+            DynamicalDecouplingError::ArithmeticOverflow {
+                context: "computing DD gap count",
+            },
+        )?;
 
-        let gap_count_u128 =
-            u128::try_from(gap_count).map_err(|_| {
-                DynamicalDecouplingError::ArithmeticOverflow {
-                    context: "converting DD gap count",
-                }
-            })?;
+        let gap_count_u128 = u128::try_from(gap_count).map_err(|_| {
+            DynamicalDecouplingError::ArithmeticOverflow {
+                context: "converting DD gap count",
+            }
+        })?;
 
-        let base_gap =
-            slack.attoseconds() / gap_count_u128;
+        let base_gap = slack.attoseconds() / gap_count_u128;
 
-        let remainder =
-            slack.attoseconds() % gap_count_u128;
+        let remainder = slack.attoseconds() % gap_count_u128;
 
         let mut cursor = start;
 
-        let mut pulses = Vec::with_capacity(
-            config.sequence().len(),
-        );
+        let mut pulses = Vec::with_capacity(config.sequence().len());
 
-        for (index, pulse) in
-            config.sequence().pulses().iter().enumerate()
-        {
-            let extra_before =
-                if u128::try_from(index + 1)
-                    .map_err(|_| {
-                        DynamicalDecouplingError::ArithmeticOverflow {
-                            context:
-                                "converting DD gap index",
-                        }
-                    })?
-                    <= remainder
-                {
-                    1
-                } else {
-                    0
-                };
+        for (index, pulse) in config.sequence().pulses().iter().enumerate() {
+            let extra_before = if u128::try_from(index + 1).map_err(|_| {
+                DynamicalDecouplingError::ArithmeticOverflow {
+                    context: "converting DD gap index",
+                }
+            })? <= remainder
+            {
+                1
+            } else {
+                0
+            };
 
-            let gap_before = base_gap
-                .checked_add(extra_before)
-                .ok_or(
-                    DynamicalDecouplingError::ArithmeticOverflow {
-                        context: "computing DD gap",
-                    },
-                )?;
-
-            cursor = cursor
-                .checked_add_duration(
-                    Duration::from_attoseconds(gap_before),
-                )
-                .ok_or(
-                    DynamicalDecouplingError::ArithmeticOverflow {
-                        context:
-                            "placing DD pulse start",
-                    },
-                )?;
-
-            let pulse_start = Self::align_start(
-                cursor,
-                config.alignment(),
+            let gap_before = base_gap.checked_add(extra_before).ok_or(
+                DynamicalDecouplingError::ArithmeticOverflow {
+                    context: "computing DD gap",
+                },
             )?;
 
-            let pulse_end =
-                pulse_start
-                    .checked_add_duration(
-                        pulse.duration(),
-                    )
-                    .ok_or(
-                        DynamicalDecouplingError::ArithmeticOverflow {
-                            context:
-                                "placing DD pulse end",
-                        },
-                    )?;
-
-            if pulse_end > window.interval().end() {
-                return Err(
-                    DynamicalDecouplingError::SequenceDoesNotFit {
-                        qubit: window.qubit(),
-                        idle: window.interval(),
-                        required: sequence_duration,
-                        available,
-                    },
-                );
-            }
-
-            let interval =
-                TimeInterval::new(
-                    pulse_start,
-                    pulse_end,
-                )
-                .map_err(|_| {
-                    DynamicalDecouplingError::ArithmeticOverflow {
-                        context:
-                            "constructing DD pulse interval",
-                    }
+            cursor = cursor
+                .checked_add_duration(Duration::from_attoseconds(gap_before))
+                .ok_or(DynamicalDecouplingError::ArithmeticOverflow {
+                    context: "placing DD pulse start",
                 })?;
 
-            pulses.push(
-                PlannedDynamicalDecouplingPulse::new(
-                    window.qubit(),
-                    pulse.axis(),
-                    interval,
-                    window.interval(),
-                    index,
-                ),
-            );
+            let pulse_start = Self::align_start(cursor, config.alignment())?;
+
+            let pulse_end = pulse_start.checked_add_duration(pulse.duration()).ok_or(
+                DynamicalDecouplingError::ArithmeticOverflow {
+                    context: "placing DD pulse end",
+                },
+            )?;
+
+            if pulse_end > window.interval().end() {
+                return Err(DynamicalDecouplingError::SequenceDoesNotFit {
+                    qubit: window.qubit(),
+                    idle: window.interval(),
+                    required: sequence_duration,
+                    available,
+                });
+            }
+
+            let interval = TimeInterval::new(pulse_start, pulse_end).map_err(|_| {
+                DynamicalDecouplingError::ArithmeticOverflow {
+                    context: "constructing DD pulse interval",
+                }
+            })?;
+
+            pulses.push(PlannedDynamicalDecouplingPulse::new(
+                window.qubit(),
+                pulse.axis(),
+                interval,
+                window.interval(),
+                index,
+            ));
 
             cursor = pulse_end;
         }
@@ -1922,32 +1667,16 @@ impl DynamicalDecouplingTransformer {
         window: IdleWindow,
         config: &DynamicalDecouplingConfig,
         positions: &[RationalPosition],
-    ) -> DynamicalDecouplingResult<
-        Vec<PlannedDynamicalDecouplingPulse>,
-    > {
-        if positions.len()
-            != config.sequence().len()
-        {
-            return Err(
-                DynamicalDecouplingError::InvalidConfiguration {
-                    message:
-                        "custom placement count must equal DD sequence length"
-                            .to_owned(),
-                },
-            );
+    ) -> DynamicalDecouplingResult<Vec<PlannedDynamicalDecouplingPulse>> {
+        if positions.len() != config.sequence().len() {
+            return Err(DynamicalDecouplingError::InvalidConfiguration {
+                message: "custom placement count must equal DD sequence length".to_owned(),
+            });
         }
 
-        for (index, position) in
-            positions.iter().enumerate()
-        {
-            if position.numerator()
-                > position.denominator()
-            {
-                return Err(
-                    DynamicalDecouplingError::PlacementOutOfRange {
-                        index,
-                    },
-                );
+        for (index, position) in positions.iter().enumerate() {
+            if position.numerator() > position.denominator() {
+                return Err(DynamicalDecouplingError::PlacementOutOfRange { index });
             }
 
             if index > 0 {
@@ -1956,27 +1685,19 @@ impl DynamicalDecouplingTransformer {
                 let lhs = position
                     .numerator()
                     .checked_mul(previous.denominator())
-                    .ok_or(
-                        DynamicalDecouplingError::ArithmeticOverflow {
-                            context:
-                                "validating DD placement ordering",
-                        },
-                    )?;
+                    .ok_or(DynamicalDecouplingError::ArithmeticOverflow {
+                        context: "validating DD placement ordering",
+                    })?;
 
                 let rhs = previous
                     .numerator()
                     .checked_mul(position.denominator())
-                    .ok_or(
-                        DynamicalDecouplingError::ArithmeticOverflow {
-                            context:
-                                "validating DD placement ordering",
-                        },
-                    )?;
+                    .ok_or(DynamicalDecouplingError::ArithmeticOverflow {
+                        context: "validating DD placement ordering",
+                    })?;
 
                 if lhs <= rhs {
-                    return Err(
-                        DynamicalDecouplingError::PlacementNotMonotonic,
-                    );
+                    return Err(DynamicalDecouplingError::PlacementNotMonotonic);
                 }
             }
         }
@@ -1984,26 +1705,20 @@ impl DynamicalDecouplingTransformer {
         let start = window.interval().start();
         let available = window.interval().duration();
 
-        let sequence_duration =
-            config.sequence().total_duration()?;
+        let sequence_duration = config.sequence().total_duration()?;
 
-        let free_span =
-            available
-                .checked_sub(sequence_duration)
-                .ok_or(
-                    DynamicalDecouplingError::SequenceDoesNotFit {
-                        qubit: window.qubit(),
-                        idle: window.interval(),
-                        required: sequence_duration,
-                        available,
-                    },
-                )?;
+        let free_span = available.checked_sub(sequence_duration).ok_or(
+            DynamicalDecouplingError::SequenceDoesNotFit {
+                qubit: window.qubit(),
+                idle: window.interval(),
+                required: sequence_duration,
+                available,
+            },
+        )?;
 
         let free_span_as = free_span.attoseconds();
 
-        let mut pulses = Vec::with_capacity(
-            config.sequence().len(),
-        );
+        let mut pulses = Vec::with_capacity(config.sequence().len());
 
         let mut previous_end = start;
 
@@ -2017,87 +1732,55 @@ impl DynamicalDecouplingTransformer {
             let numerator = position.numerator();
             let denominator = position.denominator();
 
-            let offset = free_span_as
-                .checked_mul(numerator)
-                .ok_or(
-                    DynamicalDecouplingError::ArithmeticOverflow {
-                        context:
-                            "computing custom DD placement",
-                    },
-                )?
-                / denominator;
+            let offset = free_span_as.checked_mul(numerator).ok_or(
+                DynamicalDecouplingError::ArithmeticOverflow {
+                    context: "computing custom DD placement",
+                },
+            )? / denominator;
 
-            let pulse_start =
-                start
-                    .checked_add_duration(
-                        Duration::from_attoseconds(offset),
-                    )
-                    .ok_or(
-                        DynamicalDecouplingError::ArithmeticOverflow {
-                            context:
-                                "placing custom DD pulse",
-                        },
-                    )?;
-
-            let pulse_start = Self::align_start(
-                pulse_start,
-                config.alignment(),
-            )?;
-
-            if pulse_start < previous_end {
-                return Err(
-                    DynamicalDecouplingError::InvalidPlacement {
-                        index,
-                        reason:
-                            "pulse overlaps a previous DD pulse",
-                    },
-                );
-            }
-
-            let pulse_end =
-                pulse_start
-                    .checked_add_duration(
-                        pulse.duration(),
-                    )
-                    .ok_or(
-                        DynamicalDecouplingError::ArithmeticOverflow {
-                            context:
-                                "computing custom DD pulse end",
-                        },
-                    )?;
-
-            if pulse_end > window.interval().end() {
-                return Err(
-                    DynamicalDecouplingError::SequenceDoesNotFit {
-                        qubit: window.qubit(),
-                        idle: window.interval(),
-                        required: sequence_duration,
-                        available,
-                    },
-                );
-            }
-
-            let interval =
-                TimeInterval::new(
-                    pulse_start,
-                    pulse_end,
-                )
-                .map_err(|_| {
-                    DynamicalDecouplingError::ArithmeticOverflow {
-                        context:
-                            "constructing custom DD interval",
-                    }
+            let pulse_start = start
+                .checked_add_duration(Duration::from_attoseconds(offset))
+                .ok_or(DynamicalDecouplingError::ArithmeticOverflow {
+                    context: "placing custom DD pulse",
                 })?;
 
-            pulses.push(
-                PlannedDynamicalDecouplingPulse::new(
-                    window.qubit(),
-                    pulse.axis(),
-                    interval,
-                    window.interval(),
+            let pulse_start = Self::align_start(pulse_start, config.alignment())?;
+
+            if pulse_start < previous_end {
+                return Err(DynamicalDecouplingError::InvalidPlacement {
                     index,
-                ),
-            );
+                    reason: "pulse overlaps a previous DD pulse",
+                });
+            }
+
+            let pulse_end = pulse_start.checked_add_duration(pulse.duration()).ok_or(
+                DynamicalDecouplingError::ArithmeticOverflow {
+                    context: "computing custom DD pulse end",
+                },
+            )?;
+
+            if pulse_end > window.interval().end() {
+                return Err(DynamicalDecouplingError::SequenceDoesNotFit {
+                    qubit: window.qubit(),
+                    idle: window.interval(),
+                    required: sequence_duration,
+                    available,
+                });
+            }
+
+            let interval = TimeInterval::new(pulse_start, pulse_end).map_err(|_| {
+                DynamicalDecouplingError::ArithmeticOverflow {
+                    context: "constructing custom DD interval",
+                }
+            })?;
+
+            pulses.push(PlannedDynamicalDecouplingPulse::new(
+                window.qubit(),
+                pulse.axis(),
+                interval,
+                window.interval(),
+                index,
+            ));
 
             previous_end = pulse_end;
         }
@@ -2114,14 +1797,11 @@ impl DynamicalDecouplingTransformer {
             return Ok(point);
         };
 
-        if rule.kind().is_none()
-            || !rule.kind().aligns_start()
-        {
+        if rule.kind().is_none() || !rule.kind().aligns_start() {
             return Ok(point);
         }
 
-        let aligned =
-            rule.align_attoseconds(point.attoseconds())?;
+        let aligned = rule.align_attoseconds(point.attoseconds())?;
 
         Ok(TimePoint::from_attoseconds(aligned))
     }
@@ -2133,8 +1813,7 @@ impl DynamicalDecouplingTransformer {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ScheduledQubitOperation {
-    operation:
-        crate::quantum::ir::core::identity::OperationId,
+    operation: crate::quantum::ir::core::identity::OperationId,
     interval: TimeInterval,
 }
 
@@ -2159,8 +1838,7 @@ pub fn apply_dynamical_decoupling(
     schedule: &Schedule,
     config: &DynamicalDecouplingConfig,
 ) -> DynamicalDecouplingResult<DynamicalDecouplingPlan> {
-    DynamicalDecouplingTransformer::new()
-        .transform(schedule, config)
+    DynamicalDecouplingTransformer::new().transform(schedule, config)
 }
 
 // =============================================================================
@@ -2173,16 +1851,16 @@ mod tests {
 
     #[test]
     fn builtin_xx_has_two_pulses() {
-        let sequence =
-            DynamicalDecouplingSequence::builtin(
-                BuiltinSequence::Xx,
-                Duration::from_attoseconds(10),
-            )
-            .expect("valid sequence");
+        let sequence = DynamicalDecouplingSequence::builtin(
+            BuiltinSequence::Xx,
+            Duration::from_attoseconds(10),
+        )
+        .expect("valid sequence");
 
         assert_eq!(sequence.len(), 2);
         assert_eq!(
-            sequence.total_duration()
+            sequence
+                .total_duration()
                 .expect("valid duration")
                 .attoseconds(),
             20
@@ -2192,16 +1870,16 @@ mod tests {
 
     #[test]
     fn builtin_xy4_has_four_pulses() {
-        let sequence =
-            DynamicalDecouplingSequence::builtin(
-                BuiltinSequence::Xy4,
-                Duration::from_attoseconds(5),
-            )
-            .expect("valid sequence");
+        let sequence = DynamicalDecouplingSequence::builtin(
+            BuiltinSequence::Xy4,
+            Duration::from_attoseconds(5),
+        )
+        .expect("valid sequence");
 
         assert_eq!(sequence.len(), 4);
         assert_eq!(
-            sequence.total_duration()
+            sequence
+                .total_duration()
                 .expect("valid duration")
                 .attoseconds(),
             20
@@ -2210,35 +1888,28 @@ mod tests {
 
     #[test]
     fn builtin_xy8_has_eight_pulses() {
-        let sequence =
-            DynamicalDecouplingSequence::builtin(
-                BuiltinSequence::Xy8,
-                Duration::from_attoseconds(5),
-            )
-            .expect("valid sequence");
+        let sequence = DynamicalDecouplingSequence::builtin(
+            BuiltinSequence::Xy8,
+            Duration::from_attoseconds(5),
+        )
+        .expect("valid sequence");
 
         assert_eq!(sequence.len(), 8);
     }
 
     #[test]
     fn rational_position_rejects_zero_denominator() {
-        assert!(
-            RationalPosition::new(1, 0).is_err()
-        );
+        assert!(RationalPosition::new(1, 0).is_err());
     }
 
     #[test]
     fn rational_position_rejects_value_above_one() {
-        assert!(
-            RationalPosition::new(2, 1).is_err()
-        );
+        assert!(RationalPosition::new(2, 1).is_err());
     }
 
     #[test]
     fn ratio_is_exact() {
-        let ratio =
-            RationalRatio::new(2, 1)
-                .expect("valid ratio");
+        let ratio = RationalRatio::new(2, 1).expect("valid ratio");
 
         assert!(ratio.at_least(
             Duration::from_attoseconds(20),
@@ -2253,56 +1924,30 @@ mod tests {
 
     #[test]
     fn pulse_inverse_is_symmetric() {
-        assert_eq!(
-            PulseAxis::X.inverse().inverse(),
-            PulseAxis::X
-        );
+        assert_eq!(PulseAxis::X.inverse().inverse(), PulseAxis::X);
 
-        assert_eq!(
-            PulseAxis::Y.inverse().inverse(),
-            PulseAxis::Y
-        );
+        assert_eq!(PulseAxis::Y.inverse().inverse(), PulseAxis::Y);
     }
 
     #[test]
     fn sequence_rejects_empty_input() {
-        assert!(
-            DynamicalDecouplingSequence::new(
-                Vec::new(),
-                true,
-            )
-            .is_err()
-        );
+        assert!(DynamicalDecouplingSequence::new(Vec::new(), true,).is_err());
     }
 
     #[test]
     fn non_identity_sequence_is_rejected_by_config() {
-        let pulse =
-            DynamicalDecouplingPulse::new(
-                PulseAxis::X,
-                Duration::from_attoseconds(1),
-            )
+        let pulse = DynamicalDecouplingPulse::new(PulseAxis::X, Duration::from_attoseconds(1))
             .expect("valid pulse");
 
-        let sequence =
-            DynamicalDecouplingSequence::new(
-                vec![pulse],
-                false,
-            )
+        let sequence = DynamicalDecouplingSequence::new(vec![pulse], false)
             .expect("analysis sequence may exist");
 
-        assert!(
-            DynamicalDecouplingConfig::new(sequence)
-                .is_err()
-        );
+        assert!(DynamicalDecouplingConfig::new(sequence).is_err());
     }
 
     #[test]
     fn qubit_resource_preserves_canonical_identity() {
-        let logical =
-            QubitResource::Logical(
-                QubitId::new(7),
-            );
+        let logical = QubitResource::Logical(QubitId::new(7));
 
         assert!(logical.is_logical());
         assert!(!logical.is_physical());
@@ -2310,20 +1955,14 @@ mod tests {
 
     #[test]
     fn uniform_gap_math_is_deterministic() {
-        let sequence =
-            DynamicalDecouplingSequence::builtin(
-                BuiltinSequence::Xx,
-                Duration::from_attoseconds(10),
-            )
-            .expect("valid sequence");
+        let sequence = DynamicalDecouplingSequence::builtin(
+            BuiltinSequence::Xx,
+            Duration::from_attoseconds(10),
+        )
+        .expect("valid sequence");
 
-        let config =
-            DynamicalDecouplingConfig::new(sequence)
-                .expect("valid config");
+        let config = DynamicalDecouplingConfig::new(sequence).expect("valid config");
 
-        assert_eq!(
-            config.sequence().len(),
-            2
-        );
+        assert_eq!(config.sequence().len(), 2);
     }
 }

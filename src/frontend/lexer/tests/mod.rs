@@ -87,18 +87,18 @@ mod token_contract;
 mod cursor;
 
 // Core lexical categories.
+mod comments;
 mod identifiers;
 mod numbers;
-mod strings;
-mod comments;
 mod operators;
 mod quantum;
+mod strings;
 mod unicode;
 
 // Error reporting and cross-interface behavior.
-mod diagnostics;
 mod compatibility;
 mod determinism;
+mod diagnostics;
 
 // Large-input and resource-budget regression coverage.
 mod stress;

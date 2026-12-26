@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -158,11 +157,7 @@ pub mod memory;
 
 /// Canonical HDLIR bit-width types and evaluation contracts.
 pub use self::bit_width::{
-    BitWidth,
-    WidthArithmetic,
-    WidthEvaluationBudget,
-    WidthEvaluationError,
-    WidthSymbol,
+    BitWidth, WidthArithmetic, WidthEvaluationBudget, WidthEvaluationError, WidthSymbol,
 };
 
 // -----------------------------------------------------------------------------
@@ -171,11 +166,7 @@ pub use self::bit_width::{
 
 /// Canonical HDLIR logic-type descriptors and compatibility contracts.
 pub use self::logic::{
-    LogicSignedness,
-    LogicStateModel,
-    LogicType,
-    LogicTypeCompatibility,
-    LogicTypeError,
+    LogicSignedness, LogicStateModel, LogicType, LogicTypeCompatibility, LogicTypeError,
     WidthConversionBudget,
 };
 
@@ -184,11 +175,7 @@ pub use self::logic::{
 // -----------------------------------------------------------------------------
 
 /// Canonical HDLIR logical signal-type descriptors and compatibility.
-pub use self::signal::{
-    SignalType,
-    SignalTypeCompatibility,
-    SignalTypeError,
-};
+pub use self::signal::{SignalType, SignalTypeCompatibility, SignalTypeError};
 
 // -----------------------------------------------------------------------------
 // Aggregate types
@@ -196,14 +183,8 @@ pub use self::signal::{
 
 /// Canonical HDLIR aggregate descriptors and extent-evaluation contracts.
 pub use self::aggregate::{
-    AggregateField,
-    AggregateLength,
-    AggregateLengthBudget,
-    AggregateLengthError,
-    AggregateType,
-    AggregateTypeCompatibility,
-    AggregateTypeError,
-    AggregateValueType,
+    AggregateField, AggregateLength, AggregateLengthBudget, AggregateLengthError, AggregateType,
+    AggregateTypeCompatibility, AggregateTypeError, AggregateValueType,
 };
 
 // -----------------------------------------------------------------------------
@@ -211,13 +192,7 @@ pub use self::aggregate::{
 // -----------------------------------------------------------------------------
 
 /// Canonical HDLIR logical clock and clock-domain descriptors.
-pub use self::clock::{
-    ClockDomain,
-    ClockDomainError,
-    ClockEdge,
-    ClockType,
-    ClockTypeError,
-};
+pub use self::clock::{ClockDomain, ClockDomainError, ClockEdge, ClockType, ClockTypeError};
 
 // -----------------------------------------------------------------------------
 // Memory types
@@ -225,16 +200,7 @@ pub use self::clock::{
 
 /// Canonical HDLIR memory descriptors and dimension-evaluation contracts.
 pub use self::memory::{
-    MemoryClockEdge,
-    MemoryCollisionBehavior,
-    MemoryDepth,
-    MemoryDepthArithmetic,
-    MemoryDepthBudget,
-    MemoryDepthError,
-    MemoryInitialization,
-    MemoryPortAccess,
-    MemoryPortClocking,
-    MemoryPortType,
-    MemoryType,
-    MemoryTypeError,
+    MemoryClockEdge, MemoryCollisionBehavior, MemoryDepth, MemoryDepthArithmetic,
+    MemoryDepthBudget, MemoryDepthError, MemoryInitialization, MemoryPortAccess,
+    MemoryPortClocking, MemoryPortType, MemoryType, MemoryTypeError,
 };

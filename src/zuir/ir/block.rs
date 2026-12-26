@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -98,9 +97,7 @@ pub enum BlockError {
     DuplicateSwitchCase,
 
     /// Dynamic collection capacity could not be reserved.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 
     /// A local block invariant is invalid.
     InvalidBlock(String),
@@ -179,14 +176,9 @@ impl BlockArgument {
     }
 
     /// Create an argument with a validated, qualified role.
-    pub fn with_role(
-        value: ValueId,
-        ty: TypeId,
-        role: QualifiedName,
-    ) -> BlockResult<Self> {
-        role.validate().map_err(|error| {
-            BlockError::InvalidBlock(format!("invalid argument role: {error}"))
-        })?;
+    pub fn with_role(value: ValueId, ty: TypeId, role: QualifiedName) -> BlockResult<Self> {
+        role.validate()
+            .map_err(|error| BlockError::InvalidBlock(format!("invalid argument role: {error}")))?;
 
         Ok(Self {
             value,
@@ -216,15 +208,10 @@ impl BlockArgument {
     /// Replace the optional role after validating the candidate.
     ///
     /// If validation fails, the current role remains unchanged.
-    pub fn set_role(
-        &mut self,
-        role: Option<QualifiedName>,
-    ) -> BlockResult<()> {
+    pub fn set_role(&mut self, role: Option<QualifiedName>) -> BlockResult<()> {
         if let Some(candidate) = &role {
             candidate.validate().map_err(|error| {
-                BlockError::InvalidBlock(format!(
-                    "invalid argument role: {error}"
-                ))
+                BlockError::InvalidBlock(format!("invalid argument role: {error}"))
             })?;
         }
 
@@ -236,9 +223,7 @@ impl BlockArgument {
     pub fn validate(&self) -> BlockResult<()> {
         if let Some(role) = &self.role {
             role.validate().map_err(|error| {
-                BlockError::InvalidBlock(format!(
-                    "invalid argument role: {error}"
-                ))
+                BlockError::InvalidBlock(format!("invalid argument role: {error}"))
             })?;
         }
 
@@ -284,9 +269,7 @@ impl SwitchCase {
     /// Validate the case value's local schema invariants.
     pub fn validate(&self) -> BlockResult<()> {
         self.value.validate().map_err(|error| {
-            BlockError::InvalidTerminator(format!(
-                "invalid switch case value: {error}"
-            ))
+            BlockError::InvalidTerminator(format!("invalid switch case value: {error}"))
         })
     }
 }
@@ -448,11 +431,9 @@ impl BlockTerminator {
                 Ok(())
             }
 
-            Self::Extension { name, .. } => {
-                name.validate().map_err(|error| {
-                    BlockError::InvalidExtensionName(error.to_string())
-                })
-            }
+            Self::Extension { name, .. } => name
+                .validate()
+                .map_err(|error| BlockError::InvalidExtensionName(error.to_string())),
         }
     }
 }
@@ -631,10 +612,7 @@ impl ZuirBlock {
     /// Replace all arguments after validating them and checking uniqueness.
     ///
     /// If validation fails, the current argument list remains unchanged.
-    pub fn set_arguments(
-        &mut self,
-        arguments: Vec<BlockArgument>,
-    ) -> BlockResult<()> {
+    pub fn set_arguments(&mut self, arguments: Vec<BlockArgument>) -> BlockResult<()> {
         let mut seen = BTreeSet::new();
 
         for argument in &arguments {
@@ -671,11 +649,7 @@ impl ZuirBlock {
     ///
     /// `position == operation_count()` appends. Positions greater than the
     /// operation count are rejected rather than clamped.
-    pub fn insert_operation(
-        &mut self,
-        position: usize,
-        operation: OperationId,
-    ) -> BlockResult<()> {
+    pub fn insert_operation(&mut self, position: usize, operation: OperationId) -> BlockResult<()> {
         if self.is_terminated() {
             return Err(BlockError::BlockAlreadyTerminated);
         }
@@ -701,10 +675,7 @@ impl ZuirBlock {
     /// This is intended for builders and transformations. The block's
     /// current list is unchanged if the replacement contains duplicates.
     /// Operation existence and cross-block ownership are checked globally.
-    pub fn set_operations(
-        &mut self,
-        operations: Vec<OperationId>,
-    ) -> BlockResult<()> {
+    pub fn set_operations(&mut self, operations: Vec<OperationId>) -> BlockResult<()> {
         if self.is_terminated() && !operations.is_empty() {
             return Err(BlockError::BlockAlreadyTerminated);
         }
@@ -740,10 +711,7 @@ impl ZuirBlock {
     }
 
     /// Set the block terminator if the block is not already terminated.
-    pub fn set_terminator(
-        &mut self,
-        terminator: BlockTerminator,
-    ) -> BlockResult<()> {
+    pub fn set_terminator(&mut self, terminator: BlockTerminator) -> BlockResult<()> {
         if self.is_terminated() {
             return Err(BlockError::BlockAlreadyTerminated);
         }
@@ -764,10 +732,7 @@ impl ZuirBlock {
     ///
     /// This method allows replacing an already-closed terminator but never
     /// installs `Open`. The enclosing IR must be reverified after replacement.
-    pub fn replace_terminator(
-        &mut self,
-        terminator: BlockTerminator,
-    ) -> BlockResult<()> {
+    pub fn replace_terminator(&mut self, terminator: BlockTerminator) -> BlockResult<()> {
         terminator.validate()?;
 
         if terminator.is_open() {
@@ -932,10 +897,7 @@ mod tests {
         block.append_operation(operation_id(2)).unwrap();
         block.append_operation(operation_id(1)).unwrap();
 
-        assert_eq!(
-            block.operations(),
-            &[operation_id(2), operation_id(1)]
-        );
+        assert_eq!(block.operations(), &[operation_id(2), operation_id(1)]);
     }
 
     #[test]
@@ -1021,10 +983,7 @@ mod tests {
             .replace_terminator(BlockTerminator::Unreachable)
             .unwrap();
 
-        assert!(matches!(
-            block.terminator(),
-            BlockTerminator::Unreachable
-        ));
+        assert!(matches!(block.terminator(), BlockTerminator::Unreachable));
     }
 
     #[test]
@@ -1077,9 +1036,7 @@ mod tests {
             Err(BlockError::InvalidBlock(_))
         ));
 
-        block
-            .set_terminator(BlockTerminator::Unreachable)
-            .unwrap();
+        block.set_terminator(BlockTerminator::Unreachable).unwrap();
 
         assert!(block.validate_complete().is_ok());
     }

@@ -506,12 +506,7 @@ use core::fmt;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::zqn::core::errors::{ZqnError, ZqnResult};
 use crate::quantum::zqn::core::ids::FaultId;
-use crate::quantum::zqn::fault::fault::{
-    Fault,
-    FaultClassification,
-    FaultEffect,
-    FaultLocation,
-};
+use crate::quantum::zqn::fault::fault::{Fault, FaultClassification, FaultEffect, FaultLocation};
 
 // ============================================================================
 // Erasure
@@ -576,10 +571,7 @@ impl Erasure {
     ///
     /// The supplied `PhysicalQubitId` is the authoritative Quantum IR
     /// physical-qubit identity.
-    pub fn physical_qubit(
-        id: FaultId,
-        qubit: PhysicalQubitId,
-    ) -> ZqnResult<Self> {
+    pub fn physical_qubit(id: FaultId, qubit: PhysicalQubitId) -> ZqnResult<Self> {
         Self::new(id, FaultLocation::physical_qubit(qubit))
     }
 
@@ -591,10 +583,7 @@ impl Erasure {
     ///
     /// Use this for correlated or multi-resource erasures when the canonical
     /// fault semantics require a composite location.
-    pub fn composite(
-        id: FaultId,
-        locations: Vec<FaultLocation>,
-    ) -> ZqnResult<Self> {
+    pub fn composite(id: FaultId, locations: Vec<FaultLocation>) -> ZqnResult<Self> {
         Self::new(id, FaultLocation::Composite(locations))
     }
 
@@ -630,8 +619,7 @@ impl Erasure {
         let classification_is_erasure =
             matches!(fault.classification(), FaultClassification::Erasure);
 
-        let effect_is_erasure =
-            matches!(fault.effect(), FaultEffect::Erasure);
+        let effect_is_erasure = matches!(fault.effect(), FaultEffect::Erasure);
 
         if !classification_is_erasure || !effect_is_erasure {
             return Err(ZqnError::invalid_fault(
@@ -653,10 +641,7 @@ impl Erasure {
     pub fn validate(&self) -> ZqnResult<()> {
         self.fault.validate()?;
 
-        if !matches!(
-            self.fault.classification(),
-            FaultClassification::Erasure
-        ) {
+        if !matches!(self.fault.classification(), FaultClassification::Erasure) {
             return Err(ZqnError::invalid_fault(
                 "erasure fault has a non-erasure classification",
             ));
@@ -793,14 +778,8 @@ impl Erasure {
     #[must_use]
     pub fn is_erasure(&self) -> bool {
         matches!(
-            (
-                self.fault.classification(),
-                self.fault.effect()
-            ),
-            (
-                FaultClassification::Erasure,
-                FaultEffect::Erasure
-            )
+            (self.fault.classification(), self.fault.effect()),
+            (FaultClassification::Erasure, FaultEffect::Erasure)
         )
     }
 }
@@ -827,11 +806,7 @@ impl TryFrom<Fault> for Erasure {
 
 impl fmt::Display for Erasure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "erasure fault at {}",
-            self.location()
-        )
+        write!(formatter, "erasure fault at {}", self.location())
     }
 }
 
@@ -860,10 +835,7 @@ mod tests {
         assert!(erasure.is_erasure());
         assert!(erasure.is_logical_qubit_erasure());
         assert_eq!(erasure.logical_qubit_id(), Some(qubit));
-        assert_eq!(
-            erasure.classification(),
-            &FaultClassification::Erasure
-        );
+        assert_eq!(erasure.classification(), &FaultClassification::Erasure);
         assert_eq!(erasure.effect(), &FaultEffect::Erasure);
     }
 
@@ -875,8 +847,7 @@ mod tests {
 
         assert!(result.is_ok());
 
-        let erasure =
-            result.expect("physical-qubit erasure should construct");
+        let erasure = result.expect("physical-qubit erasure should construct");
 
         assert!(erasure.is_erasure());
         assert!(erasure.is_physical_qubit_erasure());
@@ -885,14 +856,12 @@ mod tests {
 
     #[test]
     fn canonical_fault_round_trip_preserves_erasure_semantics() {
-        let original =
-            Erasure::physical_qubit(fault_id(3), PhysicalQubitId::new(5))
-                .expect("erasure should construct");
+        let original = Erasure::physical_qubit(fault_id(3), PhysicalQubitId::new(5))
+            .expect("erasure should construct");
 
         let fault = original.clone().into_fault();
 
-        let restored =
-            Erasure::from_fault(fault).expect("erasure should round-trip");
+        let restored = Erasure::from_fault(fault).expect("erasure should round-trip");
 
         assert_eq!(original, restored);
         assert!(restored.is_erasure());
@@ -900,24 +869,16 @@ mod tests {
 
     #[test]
     fn try_from_fault_uses_same_validation_contract() {
-        let fault =
-            Fault::erasure(
-                fault_id(4),
-                FaultLocation::physical_qubit(
-                    PhysicalQubitId::new(13),
-                ),
-            )
-            .expect("canonical erasure should construct");
+        let fault = Fault::erasure(
+            fault_id(4),
+            FaultLocation::physical_qubit(PhysicalQubitId::new(13)),
+        )
+        .expect("canonical erasure should construct");
 
-        let erasure =
-            Erasure::try_from(fault)
-                .expect("canonical erasure should be accepted");
+        let erasure = Erasure::try_from(fault).expect("canonical erasure should be accepted");
 
         assert!(erasure.is_valid());
-        assert_eq!(
-            erasure.physical_qubit_id(),
-            Some(PhysicalQubitId::new(13))
-        );
+        assert_eq!(erasure.physical_qubit_id(), Some(PhysicalQubitId::new(13)));
     }
 
     #[test]
@@ -929,8 +890,7 @@ mod tests {
         ];
 
         let erasure =
-            Erasure::composite(fault_id(5), locations)
-                .expect("composite erasure should construct");
+            Erasure::composite(fault_id(5), locations).expect("composite erasure should construct");
 
         assert!(erasure.is_composite());
         assert_eq!(erasure.top_level_location_count(), Some(3));
@@ -940,8 +900,7 @@ mod tests {
     #[test]
     fn validation_is_deterministic() {
         let erasure =
-            Erasure::logical_qubit(fault_id(6), QubitId::new(9))
-                .expect("erasure should construct");
+            Erasure::logical_qubit(fault_id(6), QubitId::new(9)).expect("erasure should construct");
 
         assert!(erasure.validate().is_ok());
         assert!(erasure.validate().is_ok());
@@ -954,19 +913,12 @@ mod tests {
         let qubit = PhysicalQubitId::new(17);
 
         let erasure =
-            Erasure::physical_qubit(fault_id(7), qubit)
-                .expect("erasure should construct");
+            Erasure::physical_qubit(fault_id(7), qubit).expect("erasure should construct");
 
         let fault: Fault = erasure.into();
 
-        assert_eq!(
-            fault.location(),
-            &FaultLocation::PhysicalQubit(qubit)
-        );
-        assert_eq!(
-            fault.classification(),
-            &FaultClassification::Erasure
-        );
+        assert_eq!(fault.location(), &FaultLocation::PhysicalQubit(qubit));
+        assert_eq!(fault.classification(), &FaultClassification::Erasure);
         assert_eq!(fault.effect(), &FaultEffect::Erasure);
     }
 }

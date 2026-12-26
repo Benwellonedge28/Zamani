@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unused_must_use)]
 
@@ -338,13 +337,14 @@ where
     pub fn get(&self, execution_id: &K) -> DistributedResult<Option<ExecutionSnapshot<K>>> {
         let store = self.lock_store()?;
 
-        Ok(store.executions.get(execution_id).map(|record| {
-            ExecutionSnapshot {
+        Ok(store
+            .executions
+            .get(execution_id)
+            .map(|record| ExecutionSnapshot {
                 execution_id: execution_id.clone(),
                 state: record.state.clone(),
                 revision: record.revision,
-            }
-        }))
+            }))
     }
 
     /// Returns whether an execution is currently registered.
@@ -453,14 +453,13 @@ where
         // update is an infallible assignment.
         store.events.push(event.clone());
 
-        let record = store
-            .executions
-            .get_mut(execution_id)
-            .ok_or_else(|| DistributedError::InternalInvariantViolation {
+        let record = store.executions.get_mut(execution_id).ok_or_else(|| {
+            DistributedError::InternalInvariantViolation {
                 invariant: "execution_lifecycle_record".to_owned(),
                 message: "execution record disappeared while the lifecycle lock was held"
                     .to_owned(),
-            })?;
+            }
+        })?;
 
         record.state = next;
         record.revision = revision;
@@ -469,12 +468,12 @@ where
     }
 
     fn lock_store(&self) -> DistributedResult<MutexGuard<'_, LifecycleStore<K>>> {
-        self.store.lock().map_err(|_| {
-            DistributedError::InternalInvariantViolation {
+        self.store
+            .lock()
+            .map_err(|_| DistributedError::InternalInvariantViolation {
                 invariant: "execution_lifecycle_mutex".to_owned(),
                 message: "lifecycle state lock was poisoned".to_owned(),
-            }
-        })
+            })
     }
 }
 
@@ -635,7 +634,9 @@ mod tests {
         lifecycle.complete(&execution_id).unwrap();
 
         assert!(lifecycle.start(&execution_id).is_err());
-        assert!(lifecycle.confirm_cancelled(&execution_id, "late cancellation").is_err());
+        assert!(lifecycle
+            .confirm_cancelled(&execution_id, "late cancellation")
+            .is_err());
         assert!(lifecycle
             .begin_recovery(&execution_id, "late recovery")
             .is_err());
@@ -649,10 +650,8 @@ mod tests {
         lifecycle.accept(execution_id.clone()).unwrap();
         lifecycle.start(&execution_id).unwrap();
 
-        let failure = DistributedError::external_message(
-            "test-provider",
-            "provider execution failed",
-        );
+        let failure =
+            DistributedError::external_message("test-provider", "provider execution failed");
 
         lifecycle.fail(&execution_id, &failure).unwrap();
 
@@ -683,10 +682,7 @@ mod tests {
 
         let snapshot = lifecycle.get(&execution_id).unwrap().unwrap();
 
-        assert!(matches!(
-            snapshot.state,
-            ExecutionState::Cancelled { .. }
-        ));
+        assert!(matches!(snapshot.state, ExecutionState::Cancelled { .. }));
         assert!(snapshot.state.is_terminal());
     }
 
@@ -731,14 +727,8 @@ mod tests {
 
         lifecycle.start(&id("first")).unwrap();
 
-        assert_eq!(
-            lifecycle.get(&id("first")).unwrap().unwrap().revision,
-            1
-        );
-        assert_eq!(
-            lifecycle.get(&id("second")).unwrap().unwrap().revision,
-            0
-        );
+        assert_eq!(lifecycle.get(&id("first")).unwrap().unwrap().revision, 1);
+        assert_eq!(lifecycle.get(&id("second")).unwrap().unwrap().revision, 0);
     }
 
     #[test]

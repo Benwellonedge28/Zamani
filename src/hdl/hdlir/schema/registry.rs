@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -137,14 +136,9 @@ impl QualifiedName {
                 .as_bytes()
                 .first()
                 .is_some_and(|byte| byte.is_ascii_lowercase() || *byte == b'_')
-            || !first
-                .bytes()
-                .all(|byte| {
-                    byte.is_ascii_lowercase()
-                        || byte.is_ascii_digit()
-                        || byte == b'_'
-                        || byte == b'-'
-                })
+            || !first.bytes().all(|byte| {
+                byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-'
+            })
         {
             return Err(HdlirError::invalid_input(
                 "qualified_name",
@@ -156,10 +150,7 @@ impl QualifiedName {
 
         for segment in segments {
             segment_count = segment_count.checked_add(1).ok_or_else(|| {
-                HdlirError::invalid_input(
-                    "qualified_name",
-                    "segment count is not representable",
-                )
+                HdlirError::invalid_input("qualified_name", "segment count is not representable")
             })?;
 
             if segment.is_empty()
@@ -403,9 +394,7 @@ impl OperationDefinition {
         if name.namespace() != dialect.as_str() {
             return Err(HdlirError::invalid_input(
                 "operation.dialect",
-                format!(
-                    "operation `{name}` must be directly namespaced by dialect `{dialect}`"
-                ),
+                format!("operation `{name}` must be directly namespaced by dialect `{dialect}`"),
             ));
         }
 
@@ -498,9 +487,7 @@ impl TypeDefinition {
         if name.namespace() != dialect.as_str() {
             return Err(HdlirError::invalid_input(
                 "type.dialect",
-                format!(
-                    "type `{name}` must be directly namespaced by dialect `{dialect}`"
-                ),
+                format!("type `{name}` must be directly namespaced by dialect `{dialect}`"),
             ));
         }
 
@@ -579,9 +566,7 @@ impl InterfaceDefinition {
         if name.namespace() != dialect.as_str() {
             return Err(HdlirError::invalid_input(
                 "interface.dialect",
-                format!(
-                    "interface `{name}` must be directly namespaced by dialect `{dialect}`"
-                ),
+                format!("interface `{name}` must be directly namespaced by dialect `{dialect}`"),
             ));
         }
 
@@ -716,56 +701,39 @@ impl RegistrySnapshot {
 
     /// Look up an interface by qualified name.
     #[must_use]
-    pub fn interface(
-        &self,
-        name: &QualifiedName,
-    ) -> Option<&InterfaceDefinition> {
+    pub fn interface(&self, name: &QualifiedName) -> Option<&InterfaceDefinition> {
         self.interfaces.get(name)
     }
 
     /// Look up a type by qualified name.
     #[must_use]
-    pub fn type_definition(
-        &self,
-        name: &QualifiedName,
-    ) -> Option<&TypeDefinition> {
+    pub fn type_definition(&self, name: &QualifiedName) -> Option<&TypeDefinition> {
         self.types.get(name)
     }
 
     /// Look up an operation by qualified name.
     #[must_use]
-    pub fn operation(
-        &self,
-        name: &QualifiedName,
-    ) -> Option<&OperationDefinition> {
+    pub fn operation(&self, name: &QualifiedName) -> Option<&OperationDefinition> {
         self.operations.get(name)
     }
 
     /// Iterate over dialects in deterministic name order.
-    pub fn dialects(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &DialectDefinition> {
+    pub fn dialects(&self) -> impl ExactSizeIterator<Item = &DialectDefinition> {
         self.dialects.values()
     }
 
     /// Iterate over interfaces in deterministic name order.
-    pub fn interfaces(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &InterfaceDefinition> {
+    pub fn interfaces(&self) -> impl ExactSizeIterator<Item = &InterfaceDefinition> {
         self.interfaces.values()
     }
 
     /// Iterate over types in deterministic name order.
-    pub fn types(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &TypeDefinition> {
+    pub fn types(&self) -> impl ExactSizeIterator<Item = &TypeDefinition> {
         self.types.values()
     }
 
     /// Iterate over operations in deterministic name order.
-    pub fn operations(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &OperationDefinition> {
+    pub fn operations(&self) -> impl ExactSizeIterator<Item = &OperationDefinition> {
         self.operations.values()
     }
 }
@@ -852,12 +820,7 @@ impl SchemaRegistry {
         }
 
         for definition in batch.interfaces {
-            Self::check_policy(
-                definition.stability,
-                policy,
-                "interface",
-                &definition.name,
-            )?;
+            Self::check_policy(definition.stability, policy, "interface", &definition.name)?;
             Self::insert_unique(
                 &mut interfaces,
                 definition.name.clone(),
@@ -868,21 +831,11 @@ impl SchemaRegistry {
 
         for definition in batch.types {
             Self::check_policy(definition.stability, policy, "type", &definition.name)?;
-            Self::insert_unique(
-                &mut types,
-                definition.name.clone(),
-                definition,
-                "type",
-            )?;
+            Self::insert_unique(&mut types, definition.name.clone(), definition, "type")?;
         }
 
         for definition in batch.operations {
-            Self::check_policy(
-                definition.stability,
-                policy,
-                "operation",
-                &definition.name,
-            )?;
+            Self::check_policy(definition.stability, policy, "operation", &definition.name)?;
             Self::insert_unique(
                 &mut operations,
                 definition.name.clone(),
@@ -891,12 +844,7 @@ impl SchemaRegistry {
             )?;
         }
 
-        Self::validate_dependencies(
-            &dialects,
-            &interfaces,
-            &types,
-            &operations,
-        )?;
+        Self::validate_dependencies(&dialects, &interfaces, &types, &operations)?;
 
         self.dialects = dialects;
         self.interfaces = interfaces;
@@ -915,28 +863,19 @@ impl SchemaRegistry {
 
     /// Resolve an interface by qualified name.
     #[must_use]
-    pub fn interface(
-        &self,
-        name: &QualifiedName,
-    ) -> Option<&InterfaceDefinition> {
+    pub fn interface(&self, name: &QualifiedName) -> Option<&InterfaceDefinition> {
         self.interfaces.get(name)
     }
 
     /// Resolve a type by qualified name.
     #[must_use]
-    pub fn type_definition(
-        &self,
-        name: &QualifiedName,
-    ) -> Option<&TypeDefinition> {
+    pub fn type_definition(&self, name: &QualifiedName) -> Option<&TypeDefinition> {
         self.types.get(name)
     }
 
     /// Resolve an operation by qualified name.
     #[must_use]
-    pub fn operation(
-        &self,
-        name: &QualifiedName,
-    ) -> Option<&OperationDefinition> {
+    pub fn operation(&self, name: &QualifiedName) -> Option<&OperationDefinition> {
         self.operations.get(name)
     }
 
@@ -948,9 +887,7 @@ impl SchemaRegistry {
     ) -> HdlirResult<()> {
         let allowed = match policy {
             ExtensionPolicy::Disabled => stability == DefinitionStability::Core,
-            ExtensionPolicy::StableOnly => {
-                stability != DefinitionStability::Experimental
-            }
+            ExtensionPolicy::StableOnly => stability != DefinitionStability::Experimental,
             ExtensionPolicy::AllowExperimental => true,
         };
 
@@ -992,30 +929,15 @@ impl SchemaRegistry {
         operations: &BTreeMap<QualifiedName, OperationDefinition>,
     ) -> HdlirResult<()> {
         for definition in interfaces.values() {
-            Self::require_dialect(
-                dialects,
-                &definition.dialect,
-                "interface",
-                &definition.name,
-            )?;
+            Self::require_dialect(dialects, &definition.dialect, "interface", &definition.name)?;
         }
 
         for definition in types.values() {
-            Self::require_dialect(
-                dialects,
-                &definition.dialect,
-                "type",
-                &definition.name,
-            )?;
+            Self::require_dialect(dialects, &definition.dialect, "type", &definition.name)?;
         }
 
         for definition in operations.values() {
-            Self::require_dialect(
-                dialects,
-                &definition.dialect,
-                "operation",
-                &definition.name,
-            )?;
+            Self::require_dialect(dialects, &definition.dialect, "operation", &definition.name)?;
 
             for interface in &definition.interfaces {
                 let Some(interface_definition) = interfaces.get(interface) else {
@@ -1058,12 +980,9 @@ impl SchemaRegistry {
             });
         };
 
-        if dialect_definition.stability < Self::definition_stability(
-            kind,
-            definition,
-            dialects,
-            &dialect_definition.stability,
-        ) {
+        if dialect_definition.stability
+            < Self::definition_stability(kind, definition, dialects, &dialect_definition.stability)
+        {
             return Err(HdlirError::invalid_invariant(
                 "definition_dialect_stability",
                 format!(
@@ -1100,17 +1019,9 @@ mod tests {
         HdlirVersion::new(1, 0, 0)
     }
 
-    fn dialect(
-        value: &str,
-        stability: DefinitionStability,
-    ) -> DialectDefinition {
-        DialectDefinition::new(
-            name(value),
-            version(),
-            stability,
-            "test dialect",
-        )
-        .expect("test dialect should be valid")
+    fn dialect(value: &str, stability: DefinitionStability) -> DialectDefinition {
+        DialectDefinition::new(name(value), version(), stability, "test dialect")
+            .expect("test dialect should be valid")
     }
 
     fn interface(
@@ -1199,11 +1110,7 @@ mod tests {
         let mut registry = SchemaRegistry::new();
         registry
             .register_batch(
-                RegistryBatch::new()
-                    .with_dialect(dialect(
-                        "structural",
-                        DefinitionStability.Core,
-                    )),
+                RegistryBatch::new().with_dialect(dialect("structural", DefinitionStability.Core)),
                 ExtensionPolicy::StableOnly,
             )
             .expect("initial registration should succeed");
@@ -1211,14 +1118,8 @@ mod tests {
         let before = registry.snapshot();
         let result = registry.register_batch(
             RegistryBatch::new()
-                .with_dialect(dialect(
-                    "structural",
-                    DefinitionStability.Core,
-                ))
-                .with_dialect(dialect(
-                    "memory",
-                    DefinitionStability.Core,
-                )),
+                .with_dialect(dialect("structural", DefinitionStability.Core))
+                .with_dialect(dialect("memory", DefinitionStability.Core)),
             ExtensionPolicy::StableOnly,
         );
 
@@ -1256,10 +1157,7 @@ mod tests {
 
         let result = registry.register_batch(
             RegistryBatch::new()
-                .with_dialect(dialect(
-                    "structural",
-                    DefinitionStability.Core,
-                ))
+                .with_dialect(dialect("structural", DefinitionStability.Core))
                 .with_operation(operation(
                     "structural.branch",
                     "structural",
@@ -1277,10 +1175,8 @@ mod tests {
     fn extension_policy_rejects_experimental_definitions_by_default() {
         let mut registry = SchemaRegistry::new();
         let result = registry.register_batch(
-            RegistryBatch::new().with_dialect(dialect(
-                "experimental",
-                DefinitionStability::Experimental,
-            )),
+            RegistryBatch::new()
+                .with_dialect(dialect("experimental", DefinitionStability::Experimental)),
             ExtensionPolicy::StableOnly,
         );
 
@@ -1293,10 +1189,7 @@ mod tests {
         let mut registry = SchemaRegistry::new();
         registry
             .register_batch(
-                RegistryBatch::new().with_dialect(dialect(
-                    "structural",
-                    DefinitionStability.Core,
-                )),
+                RegistryBatch::new().with_dialect(dialect("structural", DefinitionStability.Core)),
                 ExtensionPolicy::StableOnly,
             )
             .expect("first registration should succeed");
@@ -1305,10 +1198,7 @@ mod tests {
 
         registry
             .register_batch(
-                RegistryBatch::new().with_dialect(dialect(
-                    "memory",
-                    DefinitionStability.Stable,
-                )),
+                RegistryBatch::new().with_dialect(dialect("memory", DefinitionStability.Stable)),
                 ExtensionPolicy::StableOnly,
             )
             .expect("second registration should succeed");

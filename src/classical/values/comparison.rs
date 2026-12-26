@@ -1,72 +1,71 @@
-
- //! Zamani — Classical Value Comparison
- //!
- //! File: src/classical/values/comparison.rs
- //! Rust edition: 2021
- //! Minimum Rust version: 1.97
- //! Safety: unsafe Rust is forbidden.
- //!
- //! STATUS
- //!   Proposed implementation. Compile and integration verification are
- //!   required before this file can be marked Verified or Integrated.
- //!
- //! PURPOSE
- //!   Provide reusable, target-independent comparison semantics for canonical
- //!   classical values.
- //!
- //! AUTHORITY AND OWNERSHIP
- //!   This file owns comparison outcomes, comparison errors, and the policy
- //!   for comparing canonical classical values.
- //!
- //!   The canonical value representations remain owned by:
- //!     crate::quantum::ir::classical::value
- //!
- //!   This file does not define a second ClassicalValue, integer, float,
- //!   complex number, symbolic parameter, AST, type system, or IR.
- //!
- //! DOES NOT OWN
- //!   - lexical or grammar rules for equality and relational operators;
- //!   - source-language type checking or implicit-conversion rules;
- //!   - canonical value representation or serialization;
- //!   - expression evaluation, runtime memory, scheduling, or hardware;
- //!   - arbitrary-precision integer arithmetic;
- //!   - symbolic algebra or theorem proving.
- //!
- //! SEMANTIC CONTRACT
- //!   - Integer comparisons are exact and support arbitrary-width canonical
- //!     signed and unsigned integers.
- //!   - Signed/unsigned integer comparisons do not narrow either operand.
- //!   - Floating-point ordering uses numeric comparison; positive and negative
- //!     zero compare numerically equal.
- //!   - Complex values support equality, not less-than/greater-than ordering.
- //!   - Symbolic parameters that cannot be proven equal are indeterminate.
- //!   - Aggregates support semantic equality but have no implicit ordering.
- //!   - No numeric promotion is performed implicitly between integers and
- //!     floats. A future mixed-numeric rule must be explicitly specified.
- //!
- //! POCO-REAF
- //!   This module introduces no fixed hardware, integer-width, collection-size,
- //!   tensor-rank, or operation-count ceiling. It does not promise infinite
- //!   resources. Comparisons use the canonical value representations and
- //!   whatever memory is available to represent the input.
- //!
- //! INTEGRATION CONTRACT
- //!   1. Declare `pub mod comparison;` in `src/classical/values/mod.rs`.
- //!   2. Re-export the public API there if consistent with the finalized
- //!      `values` module visibility policy.
- //!   3. Keep `ClassicalValue`, `BigInt`, `BigUint`, `FiniteFloat`,
- //!      `ComplexValue`, `BitVector`, and `ClassicalValueKind` owned by the
- //!      canonical IR value module.
- //!   4. Route semantic relational/equality evaluation through this API only
- //!      after semantic analysis has validated operand types and operators.
- //!   5. Reconcile `src/quantum/memory/classical.rs` with this contract in a
- //!      separate integration change; do not duplicate runtime memory here.
- //!   6. Grammar files own syntax, while the normative semantic specification
- //!      owns the meaning of comparison operators.
- //!
- //! FREEZE RULE
- //!   Changing numeric promotion, symbolic equality, aggregate equality, or
- //!   ordering rules requires an explicit semantic compatibility review.
+//! Zamani — Classical Value Comparison
+//!
+//! File: src/classical/values/comparison.rs
+//! Rust edition: 2021
+//! Minimum Rust version: 1.97
+//! Safety: unsafe Rust is forbidden.
+//!
+//! STATUS
+//!   Proposed implementation. Compile and integration verification are
+//!   required before this file can be marked Verified or Integrated.
+//!
+//! PURPOSE
+//!   Provide reusable, target-independent comparison semantics for canonical
+//!   classical values.
+//!
+//! AUTHORITY AND OWNERSHIP
+//!   This file owns comparison outcomes, comparison errors, and the policy
+//!   for comparing canonical classical values.
+//!
+//!   The canonical value representations remain owned by:
+//!     crate::quantum::ir::classical::value
+//!
+//!   This file does not define a second ClassicalValue, integer, float,
+//!   complex number, symbolic parameter, AST, type system, or IR.
+//!
+//! DOES NOT OWN
+//!   - lexical or grammar rules for equality and relational operators;
+//!   - source-language type checking or implicit-conversion rules;
+//!   - canonical value representation or serialization;
+//!   - expression evaluation, runtime memory, scheduling, or hardware;
+//!   - arbitrary-precision integer arithmetic;
+//!   - symbolic algebra or theorem proving.
+//!
+//! SEMANTIC CONTRACT
+//!   - Integer comparisons are exact and support arbitrary-width canonical
+//!     signed and unsigned integers.
+//!   - Signed/unsigned integer comparisons do not narrow either operand.
+//!   - Floating-point ordering uses numeric comparison; positive and negative
+//!     zero compare numerically equal.
+//!   - Complex values support equality, not less-than/greater-than ordering.
+//!   - Symbolic parameters that cannot be proven equal are indeterminate.
+//!   - Aggregates support semantic equality but have no implicit ordering.
+//!   - No numeric promotion is performed implicitly between integers and
+//!     floats. A future mixed-numeric rule must be explicitly specified.
+//!
+//! POCO-REAF
+//!   This module introduces no fixed hardware, integer-width, collection-size,
+//!   tensor-rank, or operation-count ceiling. It does not promise infinite
+//!   resources. Comparisons use the canonical value representations and
+//!   whatever memory is available to represent the input.
+//!
+//! INTEGRATION CONTRACT
+//!   1. Declare `pub mod comparison;` in `src/classical/values/mod.rs`.
+//!   2. Re-export the public API there if consistent with the finalized
+//!      `values` module visibility policy.
+//!   3. Keep `ClassicalValue`, `BigInt`, `BigUint`, `FiniteFloat`,
+//!      `ComplexValue`, `BitVector`, and `ClassicalValueKind` owned by the
+//!      canonical IR value module.
+//!   4. Route semantic relational/equality evaluation through this API only
+//!      after semantic analysis has validated operand types and operators.
+//!   5. Reconcile `src/quantum/memory/classical.rs` with this contract in a
+//!      separate integration change; do not duplicate runtime memory here.
+//!   6. Grammar files own syntax, while the normative semantic specification
+//!      owns the meaning of comparison operators.
+//!
+//! FREEZE RULE
+//!   Changing numeric promotion, symbolic equality, aggregate equality, or
+//!   ordering rules requires an explicit semantic compatibility review.
 
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -76,11 +75,7 @@ use core::cmp::Ordering;
 use core::fmt;
 
 use crate::quantum::ir::classical::value::{
-    BigInt,
-    BigUint,
-    ClassicalValue,
-    ClassicalValueKind,
-    Sign,
+    BigInt, BigUint, ClassicalValue, ClassicalValueKind, Sign,
 };
 
 /// Result of a relational comparison.
@@ -306,12 +301,7 @@ pub fn compare(
             // The canonical representation stores logical bit zero in the
             // least-significant bit of byte zero. Compare from the most
             // significant stored byte toward the least significant byte.
-            Some(
-                a.as_bytes()
-                    .iter()
-                    .rev()
-                    .cmp(b.as_bytes().iter().rev()),
-            )
+            Some(a.as_bytes().iter().rev().cmp(b.as_bytes().iter().rev()))
         }
 
         (V::Bool(_), V::Bool(_))
@@ -323,9 +313,7 @@ pub fn compare(
         | (V::Optional(_), V::Optional(_))
         | (V::Reference(_), V::Reference(_))
         | (V::Parameter(_), V::Parameter(_)) => {
-            return Err(ComparisonError::NotOrderable {
-                kind: left.kind(),
-            });
+            return Err(ComparisonError::NotOrderable { kind: left.kind() });
         }
 
         _ => {
@@ -363,8 +351,7 @@ pub fn semantic_equal(
 
     // Explicit work stack: deeply nested values do not recursively call this
     // function, avoiding call-stack growth proportional to aggregate depth.
-    let mut pending: Vec<(&ClassicalValue, &ClassicalValue)> =
-        vec![(left, right)];
+    let mut pending: Vec<(&ClassicalValue, &ClassicalValue)> = vec![(left, right)];
     let mut indeterminate = false;
 
     while let Some((a, b)) = pending.pop() {
@@ -427,9 +414,7 @@ pub fn semantic_equal(
 
             (V::Float(x), V::Float(y)) | (V::Angle(x), V::Angle(y)) => {
                 if !x.get().is_finite() || !y.get().is_finite() {
-                    return Err(ComparisonError::InvalidValue {
-                        kind: a.kind(),
-                    });
+                    return Err(ComparisonError::InvalidValue { kind: a.kind() });
                 }
 
                 if x.get() != y.get() {
@@ -444,9 +429,7 @@ pub fn semantic_equal(
                     });
                 }
 
-                if x.real.get() != y.real.get()
-                    || x.imaginary.get() != y.imaginary.get()
-                {
+                if x.real.get() != y.real.get() || x.imaginary.get() != y.imaginary.get() {
                     return Ok(EqualityResult::NotEqual);
                 }
             }
@@ -509,20 +492,14 @@ pub fn compare_unsigned(
 }
 
 /// Performs exact ordering for two signed arbitrary-width integers.
-pub fn compare_signed(
-    left: &BigInt,
-    right: &BigInt,
-) -> Result<ComparisonResult, ComparisonError> {
+pub fn compare_signed(left: &BigInt, right: &BigInt) -> Result<ComparisonResult, ComparisonError> {
     validate_integer(left, ClassicalValueKind::Integer)?;
     validate_integer(right, ClassicalValueKind::Integer)?;
 
     Ok(ComparisonResult::from_ordering(left.cmp(right)))
 }
 
-fn compare_signed_unsigned(
-    signed: &BigInt,
-    unsigned: &BigUint,
-) -> Ordering {
+fn compare_signed_unsigned(signed: &BigInt, unsigned: &BigUint) -> Ordering {
     if signed.is_negative() {
         Ordering::Less
     } else {
@@ -530,46 +507,32 @@ fn compare_signed_unsigned(
     }
 }
 
-fn validate_integer(
-    value: &BigInt,
-    kind: ClassicalValueKind,
-) -> Result<(), ComparisonError> {
-    value.validate().map_err(|_| ComparisonError::InvalidValue { kind })
+fn validate_integer(value: &BigInt, kind: ClassicalValueKind) -> Result<(), ComparisonError> {
+    value
+        .validate()
+        .map_err(|_| ComparisonError::InvalidValue { kind })
 }
 
-fn validate_unsigned(
-    value: &BigUint,
-    kind: ClassicalValueKind,
-) -> Result<(), ComparisonError> {
-    value.validate().map_err(|_| ComparisonError::InvalidValue { kind })
+fn validate_unsigned(value: &BigUint, kind: ClassicalValueKind) -> Result<(), ComparisonError> {
+    value
+        .validate()
+        .map_err(|_| ComparisonError::InvalidValue { kind })
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        compare,
-        compare_signed,
-        compare_unsigned,
-        semantic_equal,
-        ComparisonError,
-        ComparisonResult,
-        EqualityResult,
+        compare, compare_signed, compare_unsigned, semantic_equal, ComparisonError,
+        ComparisonResult, EqualityResult,
     };
-    use crate::quantum::ir::classical::value::{
-        BigInt,
-        BigUint,
-        ClassicalValue,
-    };
+    use crate::quantum::ir::classical::value::{BigInt, BigUint, ClassicalValue};
 
     #[test]
     fn signed_arbitrary_width_comparison_is_exact() {
         let lower = BigInt::from_i128(-900);
         let higher = BigInt::from_i128(-12);
 
-        assert_eq!(
-            compare_signed(&lower, &higher),
-            Ok(ComparisonResult::Less)
-        );
+        assert_eq!(compare_signed(&lower, &higher), Ok(ComparisonResult::Less));
         assert_eq!(
             compare_signed(&higher, &lower),
             Ok(ComparisonResult::Greater)
@@ -619,14 +582,9 @@ mod tests {
 
         assert_eq!(
             compare(&first, &same),
-            Err(ComparisonError::NotOrderable {
-                kind: first.kind(),
-            })
+            Err(ComparisonError::NotOrderable { kind: first.kind() })
         );
-        assert_eq!(
-            semantic_equal(&first, &same),
-            Ok(EqualityResult::Equal)
-        );
+        assert_eq!(semantic_equal(&first, &same), Ok(EqualityResult::Equal));
         assert_eq!(
             semantic_equal(&first, &different),
             Ok(EqualityResult::NotEqual)
@@ -651,18 +609,13 @@ mod tests {
     #[test]
     fn symbolic_parameter_equality_is_not_guessed() {
         let value = ClassicalValue::Parameter(
-            crate::quantum::ir::parameter::Parameter::new("x")
-                .expect("valid parameter"),
+            crate::quantum::ir::parameter::Parameter::new("x").expect("valid parameter"),
         );
         let other = ClassicalValue::Parameter(
-            crate::quantum::ir::parameter::Parameter::new("y")
-                .expect("valid parameter"),
+            crate::quantum::ir::parameter::Parameter::new("y").expect("valid parameter"),
         );
 
-        assert_eq!(
-            semantic_equal(&value, &value),
-            Ok(EqualityResult::Equal)
-        );
+        assert_eq!(semantic_equal(&value, &value), Ok(EqualityResult::Equal));
         assert_eq!(
             semantic_equal(&value, &other),
             Ok(EqualityResult::Indeterminate)
@@ -688,10 +641,7 @@ mod tests {
             ClassicalValue::float(2.0).expect("finite"),
         ]);
 
-        assert_eq!(
-            semantic_equal(&left, &right),
-            Ok(EqualityResult::Equal)
-        );
+        assert_eq!(semantic_equal(&left, &right), Ok(EqualityResult::Equal));
         assert!(matches!(
             compare(&left, &right),
             Err(ComparisonError::NotOrderable { .. })

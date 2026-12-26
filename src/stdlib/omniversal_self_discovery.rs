@@ -16,18 +16,45 @@ pub struct SelfDiscoveryEngine {
 
 impl SelfDiscoveryEngine {
     pub fn new() -> Self {
-        SelfDiscoveryEngine { capabilities: HashMap::new() }
+        SelfDiscoveryEngine {
+            capabilities: HashMap::new(),
+        }
     }
 
     pub fn scan_capabilities(&mut self) {
         println!("[OSD] Scanning system for active capabilities...");
-        self.capabilities.insert("Quantum_Entanglement".into(), SystemCapability { name: "Quantum_Entanglement".into(), level: 0.95, active: true });
-        self.capabilities.insert("Cognitive_Reasoning".into(), SystemCapability { name: "Cognitive_Reasoning".into(), level: 0.88, active: true });
-        self.capabilities.insert("Multiversal_Migration".into(), SystemCapability { name: "Multiversal_Migration".into(), level: 0.72, active: true });
+        self.capabilities.insert(
+            "Quantum_Entanglement".into(),
+            SystemCapability {
+                name: "Quantum_Entanglement".into(),
+                level: 0.95,
+                active: true,
+            },
+        );
+        self.capabilities.insert(
+            "Cognitive_Reasoning".into(),
+            SystemCapability {
+                name: "Cognitive_Reasoning".into(),
+                level: 0.88,
+                active: true,
+            },
+        );
+        self.capabilities.insert(
+            "Multiversal_Migration".into(),
+            SystemCapability {
+                name: "Multiversal_Migration".into(),
+                level: 0.72,
+                active: true,
+            },
+        );
     }
 
     pub fn get_active_capabilities(&self) -> Vec<String> {
-        self.capabilities.iter().filter(|(_, c)| c.active).map(|(k, _)| k.clone()).collect()
+        self.capabilities
+            .iter()
+            .filter(|(_, c)| c.active)
+            .map(|(k, _)| k.clone())
+            .collect()
     }
 }
 

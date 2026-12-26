@@ -366,11 +366,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::backend::{
-    BackendCapabilities,
-    BackendKind,
-    BackendStatus,
-    QuantumBackend,
-    WorkloadRequirements,
+    BackendCapabilities, BackendKind, BackendStatus, QuantumBackend, WorkloadRequirements,
 };
 
 // =============================================================================
@@ -603,15 +599,8 @@ impl DiscoveryQuery {
     }
 
     /// Restricts discovery to one provider.
-    pub fn with_provider(
-        mut self,
-        provider: impl Into<String>,
-    ) -> Result<Self, DiscoveryError> {
-        let provider = normalize_filter(
-            "provider",
-            provider.into(),
-            MAX_PROVIDER_FILTER_LENGTH,
-        )?;
+    pub fn with_provider(mut self, provider: impl Into<String>) -> Result<Self, DiscoveryError> {
+        let provider = normalize_filter("provider", provider.into(), MAX_PROVIDER_FILTER_LENGTH)?;
 
         self.provider = Some(provider);
         Ok(self)
@@ -633,15 +622,8 @@ impl DiscoveryQuery {
     }
 
     /// Restricts discovery to one region.
-    pub fn with_region(
-        mut self,
-        region: impl Into<String>,
-    ) -> Result<Self, DiscoveryError> {
-        let region = normalize_filter(
-            "region",
-            region.into(),
-            MAX_REGION_FILTER_LENGTH,
-        )?;
+    pub fn with_region(mut self, region: impl Into<String>) -> Result<Self, DiscoveryError> {
+        let region = normalize_filter("region", region.into(), MAX_REGION_FILTER_LENGTH)?;
 
         self.region = Some(region);
         Ok(self)
@@ -676,11 +658,7 @@ impl DiscoveryQuery {
         mut self,
         capability: impl Into<String>,
     ) -> Result<Self, DiscoveryError> {
-        let capability = normalize_filter(
-            "capability",
-            capability.into(),
-            MAX_SOURCE_NAME_LENGTH,
-        )?;
+        let capability = normalize_filter("capability", capability.into(), MAX_SOURCE_NAME_LENGTH)?;
 
         self.required_capabilities
             .insert(normalize_name(&capability));
@@ -706,10 +684,7 @@ impl DiscoveryQuery {
     }
 
     /// Requires compatibility with a workload.
-    pub fn with_workload(
-        mut self,
-        workload: WorkloadRequirements,
-    ) -> Result<Self, DiscoveryError> {
+    pub fn with_workload(mut self, workload: WorkloadRequirements) -> Result<Self, DiscoveryError> {
         workload
             .validate()
             .map_err(DiscoveryError::InvalidWorkload)?;
@@ -737,10 +712,7 @@ impl DiscoveryQuery {
     }
 
     /// Sets the maximum result count.
-    pub fn with_limit(
-        mut self,
-        limit: usize,
-    ) -> Result<Self, DiscoveryError> {
+    pub fn with_limit(mut self, limit: usize) -> Result<Self, DiscoveryError> {
         if limit == 0 {
             return Err(DiscoveryError::InvalidQuery(
                 "discovery result limit must be greater than zero".to_string(),
@@ -760,9 +732,7 @@ impl DiscoveryQuery {
 
     /// Validates the query.
     pub fn validate(&self) -> Result<(), DiscoveryError> {
-        if let (Some(minimum), Some(maximum)) =
-            (self.minimum_qubits, self.maximum_qubits)
-        {
+        if let (Some(minimum), Some(maximum)) = (self.minimum_qubits, self.maximum_qubits) {
             if minimum > maximum {
                 return Err(DiscoveryError::InvalidQuery(
                     "minimum_qubits cannot exceed maximum_qubits".to_string(),
@@ -848,9 +818,7 @@ impl DiscoveryDiagnosticCode {
             Self::AggregateLimitExceeded => "aggregate.limit_exceeded",
             Self::InvalidQuery => "query.invalid",
             Self::InvalidBackend => "backend.invalid",
-            Self::ExperimentalCapabilityPresent => {
-                "backend.experimental_capability"
-            }
+            Self::ExperimentalCapabilityPresent => "backend.experimental_capability",
             Self::UnknownBackendStatus => "backend.status.unknown",
         }
     }
@@ -908,12 +876,7 @@ impl DiscoveryDiagnostic {
 
 impl fmt::Display for DiscoveryDiagnostic {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "[{}] {}",
-            self.code,
-            self.message
-        )
+        write!(formatter, "[{}] {}", self.code, self.message)
     }
 }
 
@@ -1005,10 +968,7 @@ impl DiscoverySnapshot {
         diagnostics: Vec<DiscoveryDiagnostic>,
         provenance: DiscoveryProvenance,
     ) -> Self {
-        let backends = backends
-            .into_iter()
-            .map(Arc::new)
-            .collect();
+        let backends = backends.into_iter().map(Arc::new).collect();
 
         Self {
             backends,
@@ -1039,9 +999,9 @@ impl DiscoverySnapshot {
 
     /// Returns true when at least one blocking diagnostic exists.
     pub fn has_blocking_diagnostics(&self) -> bool {
-        self.diagnostics.iter().any(
-            DiscoveryDiagnostic::is_blocking,
-        )
+        self.diagnostics
+            .iter()
+            .any(DiscoveryDiagnostic::is_blocking)
     }
 
     /// Returns true when at least one warning/informational diagnostic exists.
@@ -1068,10 +1028,7 @@ impl DiscoverySnapshot {
     }
 
     /// Returns all backends belonging to one provider.
-    pub fn by_provider(
-        &self,
-        provider: &str,
-    ) -> Vec<Arc<QuantumBackend>> {
+    pub fn by_provider(&self, provider: &str) -> Vec<Arc<QuantumBackend>> {
         let provider = normalize_name(provider);
 
         self.backends
@@ -1375,10 +1332,7 @@ impl DiscoveryService {
     }
 
     /// Adds a discovery source.
-    pub fn with_source<S>(
-        mut self,
-        source: S,
-    ) -> Result<Self, DiscoveryError>
+    pub fn with_source<S>(mut self, source: S) -> Result<Self, DiscoveryError>
     where
         S: DiscoverySource + 'static,
     {
@@ -1396,10 +1350,7 @@ impl DiscoveryService {
     }
 
     /// Registers a discovery source.
-    pub fn add_source<S>(
-        &mut self,
-        source: S,
-    ) -> Result<(), DiscoveryError>
+    pub fn add_source<S>(&mut self, source: S) -> Result<(), DiscoveryError>
     where
         S: DiscoverySource + 'static,
     {
@@ -1422,12 +1373,12 @@ impl DiscoveryService {
 
         let source_id = source.id().to_string();
 
-        if self.sources.iter().any(|existing| {
-            existing.id() == source_id
-        }) {
-            return Err(DiscoveryError::InvalidSourceId {
-                id: source_id,
-            });
+        if self
+            .sources
+            .iter()
+            .any(|existing| existing.id() == source_id)
+        {
+            return Err(DiscoveryError::InvalidSourceId { id: source_id });
         }
 
         self.sources.push(source);
@@ -1469,10 +1420,7 @@ impl DiscoveryService {
     }
 
     /// Sets the aggregate backend safety limit.
-    pub fn set_maximum_backends(
-        &mut self,
-        maximum: usize,
-    ) -> Result<(), DiscoveryError> {
+    pub fn set_maximum_backends(&mut self, maximum: usize) -> Result<(), DiscoveryError> {
         if maximum == 0 {
             return Err(DiscoveryError::LimitExceeded {
                 requested: maximum,
@@ -1492,18 +1440,14 @@ impl DiscoveryService {
     }
 
     /// Performs discovery with the default query.
-    pub fn discover(
-        &self,
-        query: &DiscoveryQuery,
-    ) -> Result<DiscoverySnapshot, DiscoveryError> {
+    pub fn discover(&self, query: &DiscoveryQuery) -> Result<DiscoverySnapshot, DiscoveryError> {
         query.validate()?;
 
         if self.sources.is_empty() {
             return Err(DiscoveryError::NoSources);
         }
 
-        let mut raw_backends: BTreeMap<String, QuantumBackend> =
-            BTreeMap::new();
+        let mut raw_backends: BTreeMap<String, QuantumBackend> = BTreeMap::new();
 
         let mut backend_sources: BTreeMap<String, String> = BTreeMap::new();
 
@@ -1519,10 +1463,7 @@ impl DiscoveryService {
                     DiscoveryDiagnosticCode::SourceNotConfigured,
                     Some(source.id().to_string()),
                     None,
-                    format!(
-                        "discovery source '{}' is not configured",
-                        source.id()
-                    ),
+                    format!("discovery source '{}' is not configured", source.id()),
                     self.policy == DiscoveryPolicy::Strict,
                 ));
 
@@ -1539,14 +1480,12 @@ impl DiscoveryService {
 
             let discovered = match source.discover() {
                 Ok(backends) => {
-                    successful_sources =
-                        checked_increment(successful_sources)?;
+                    successful_sources = checked_increment(successful_sources)?;
                     backends
                 }
 
                 Err(error) => {
-                    failed_sources =
-                        checked_increment(failed_sources)?;
+                    failed_sources = checked_increment(failed_sources)?;
 
                     diagnostics.push(DiscoveryDiagnostic::new(
                         DiscoveryDiagnosticCode::SourceFailure,
@@ -1591,12 +1530,12 @@ impl DiscoveryService {
                 continue;
             }
 
-            raw_backend_count = raw_backend_count
-                .checked_add(discovered.len())
-                .ok_or(DiscoveryError::AggregateLimitExceeded {
+            raw_backend_count = raw_backend_count.checked_add(discovered.len()).ok_or(
+                DiscoveryError::AggregateLimitExceeded {
                     encountered: usize::MAX,
                     maximum: self.maximum_backends,
-                })?;
+                },
+            )?;
 
             if raw_backend_count > self.maximum_backends {
                 diagnostics.push(DiscoveryDiagnostic::new(
@@ -1610,33 +1549,22 @@ impl DiscoveryService {
                     true,
                 ));
 
-                return Err(
-                    DiscoveryError::AggregateLimitExceeded {
-                        encountered: raw_backend_count,
-                        maximum: self.maximum_backends,
-                    },
-                );
+                return Err(DiscoveryError::AggregateLimitExceeded {
+                    encountered: raw_backend_count,
+                    maximum: self.maximum_backends,
+                });
             }
 
             for backend in discovered {
-                validate_discovered_backend(
-                    source.id(),
-                    &backend,
-                )?;
+                validate_discovered_backend(source.id(), &backend)?;
 
                 let backend_id = backend.id().to_string();
 
                 match raw_backends.get(&backend_id) {
                     None => {
-                        backend_sources.insert(
-                            backend_id.clone(),
-                            source.id().to_string(),
-                        );
+                        backend_sources.insert(backend_id.clone(), source.id().to_string());
 
-                        raw_backends.insert(
-                            backend_id,
-                            backend,
-                        );
+                        raw_backends.insert(backend_id, backend);
                     }
 
                     Some(existing) if existing == &backend => {
@@ -1655,9 +1583,7 @@ impl DiscoveryService {
                         let first_source = backend_sources
                             .get(&backend_id)
                             .cloned()
-                            .unwrap_or_else(|| {
-                                "unknown".to_string()
-                            });
+                            .unwrap_or_else(|| "unknown".to_string());
 
                         let diagnostic =
                             DiscoveryDiagnostic::new(
@@ -1675,14 +1601,11 @@ impl DiscoveryService {
 
                         diagnostics.push(diagnostic);
 
-                        return Err(
-                            DiscoveryError::BackendIdentityCollision {
-                                backend_id,
-                                first_source,
-                                second_source:
-                                    source.id().to_string(),
-                            },
-                        );
+                        return Err(DiscoveryError::BackendIdentityCollision {
+                            backend_id,
+                            first_source,
+                            second_source: source.id().to_string(),
+                        });
                     }
                 }
             }
@@ -1697,24 +1620,20 @@ impl DiscoveryService {
             if backend_matches_query(&backend, query)? {
                 selected.push(backend);
             } else {
-                filtered_backend_count =
-                    checked_increment(filtered_backend_count)?;
+                filtered_backend_count = checked_increment(filtered_backend_count)?;
 
-                diagnostics.push(
-                    DiscoveryDiagnostic::new(
-                        DiscoveryDiagnosticCode::BackendFiltered,
-                        None,
-                        Some(backend.id().to_string()),
-                        "backend did not satisfy the discovery query",
-                        false,
-                    ),
-                );
+                diagnostics.push(DiscoveryDiagnostic::new(
+                    DiscoveryDiagnosticCode::BackendFiltered,
+                    None,
+                    Some(backend.id().to_string()),
+                    "backend did not satisfy the discovery query",
+                    false,
+                ));
             }
         }
 
         selected.sort_by(|left, right| {
-            canonical_backend_sort_key(left)
-                .cmp(&canonical_backend_sort_key(right))
+            canonical_backend_sort_key(left).cmp(&canonical_backend_sort_key(right))
         });
 
         if let Some(limit) = query.limit {
@@ -1723,15 +1642,12 @@ impl DiscoveryService {
 
                 selected.truncate(limit);
 
-                filtered_backend_count =
-                    filtered_backend_count
-                        .checked_add(discarded)
-                        .ok_or(
-                            DiscoveryError::AggregateLimitExceeded {
-                                encountered: usize::MAX,
-                                maximum: self.maximum_backends,
-                            },
-                        )?;
+                filtered_backend_count = filtered_backend_count.checked_add(discarded).ok_or(
+                    DiscoveryError::AggregateLimitExceeded {
+                        encountered: usize::MAX,
+                        maximum: self.maximum_backends,
+                    },
+                )?;
             }
         }
 
@@ -1756,11 +1672,7 @@ impl DiscoveryService {
 
         sort_diagnostics(&mut diagnostics);
 
-        Ok(DiscoverySnapshot::new(
-            selected,
-            diagnostics,
-            provenance,
-        ))
+        Ok(DiscoverySnapshot::new(selected, diagnostics, provenance))
     }
 
     /// Performs strict discovery.
@@ -1815,8 +1727,7 @@ fn backend_matches_query(
 
     if let Some(region) = &query.region {
         match backend.metadata.region.as_deref() {
-            Some(actual)
-                if normalize_name(actual) == normalize_name(region) => {}
+            Some(actual) if normalize_name(actual) == normalize_name(region) => {}
             _ => return Ok(false),
         }
     }
@@ -1833,9 +1744,7 @@ fn backend_matches_query(
         }
     }
 
-    if query.require_operational
-        && !backend.status().is_operational()
-    {
+    if query.require_operational && !backend.status().is_operational() {
         return Ok(false);
     }
 
@@ -1865,10 +1774,7 @@ fn backend_matches_query(
         return Ok(false);
     }
 
-    if !instructions_match(
-        &backend.capabilities,
-        &query.required_instructions,
-    ) {
+    if !instructions_match(&backend.capabilities, &query.required_instructions) {
         return Ok(false);
     }
 
@@ -1896,19 +1802,19 @@ fn capabilities_match(
 
         include_experimental
             && capabilities.supports_experimental(required_capability)
-            && !capabilities.stable_names().iter().any(|stable| {
-                stable == required_capability
-            })
+            && !capabilities
+                .stable_names()
+                .iter()
+                .any(|stable| stable == required_capability)
     })
 }
 
 /// Matches native instruction requirements.
-fn instructions_match(
-    capabilities: &BackendCapabilities,
-    required: &BTreeSet<String>,
-) -> bool {
+fn instructions_match(capabilities: &BackendCapabilities, required: &BTreeSet<String>) -> bool {
     required.iter().all(|instruction| {
-        capabilities.native_gates.contains(&normalize_name(instruction))
+        capabilities
+            .native_gates
+            .contains(&normalize_name(instruction))
     })
 }
 
@@ -1917,27 +1823,18 @@ fn instructions_match(
 // =============================================================================
 
 /// Validates a discovery source before registration.
-fn validate_source(
-    source: &dyn DiscoverySource,
-) -> Result<(), DiscoveryError> {
+fn validate_source(source: &dyn DiscoverySource) -> Result<(), DiscoveryError> {
     let id = source.id();
 
-    validate_safe_identifier(
-        id,
-        MAX_SOURCE_ID_LENGTH,
-    )
-    .map_err(|_| DiscoveryError::InvalidSourceId {
-        id: id.to_string(),
-    })?;
+    validate_safe_identifier(id, MAX_SOURCE_ID_LENGTH)
+        .map_err(|_| DiscoveryError::InvalidSourceId { id: id.to_string() })?;
 
     let name = source.name();
 
-    validate_safe_identifier(
-        name,
-        MAX_SOURCE_NAME_LENGTH,
-    )
-    .map_err(|_| DiscoveryError::InvalidSourceName {
-        name: name.to_string(),
+    validate_safe_identifier(name, MAX_SOURCE_NAME_LENGTH).map_err(|_| {
+        DiscoveryError::InvalidSourceName {
+            name: name.to_string(),
+        }
     })?;
 
     Ok(())
@@ -1952,32 +1849,19 @@ fn validate_discovered_backend(
     source_id: &str,
     backend: &QuantumBackend,
 ) -> Result<(), DiscoveryError> {
-    if validate_safe_identifier(
-        backend.id(),
-        512,
-    )
-    .is_err()
-    {
+    if validate_safe_identifier(backend.id(), 512).is_err() {
         return Err(DiscoveryError::InvalidBackend {
             source_id: source_id.to_string(),
             backend_id: Some(backend.id().to_string()),
-            message: "backend identifier is invalid or appears secret-bearing"
-                .to_string(),
+            message: "backend identifier is invalid or appears secret-bearing".to_string(),
         });
     }
 
-    if validate_safe_identifier(
-        backend.provider(),
-        512,
-    )
-    .is_err()
-    {
+    if validate_safe_identifier(backend.provider(), 512).is_err() {
         return Err(DiscoveryError::InvalidBackend {
             source_id: source_id.to_string(),
             backend_id: Some(backend.id().to_string()),
-            message:
-                "provider identifier is invalid or appears secret-bearing"
-                    .to_string(),
+            message: "provider identifier is invalid or appears secret-bearing".to_string(),
         });
     }
 
@@ -1990,12 +1874,7 @@ fn validate_discovered_backend(
     }
 
     if let Some(region) = &backend.metadata.region {
-        if validate_safe_identifier(
-            region,
-            256,
-        )
-        .is_err()
-        {
+        if validate_safe_identifier(region, 256).is_err() {
             return Err(DiscoveryError::InvalidBackend {
                 source_id: source_id.to_string(),
                 backend_id: Some(backend.id().to_string()),
@@ -2009,8 +1888,7 @@ fn validate_discovered_backend(
             return Err(DiscoveryError::InvalidBackend {
                 source_id: source_id.to_string(),
                 backend_id: Some(backend.id().to_string()),
-                message: "backend metadata contains an empty property"
-                    .to_string(),
+                message: "backend metadata contains an empty property".to_string(),
             });
         }
 
@@ -2018,9 +1896,7 @@ fn validate_discovered_backend(
             return Err(DiscoveryError::InvalidBackend {
                 source_id: source_id.to_string(),
                 backend_id: Some(backend.id().to_string()),
-                message:
-                    "backend metadata appears to contain secret material"
-                        .to_string(),
+                message: "backend metadata appears to contain secret material".to_string(),
             });
         }
     }
@@ -2032,15 +1908,7 @@ fn validate_discovered_backend(
 // Canonical ordering
 // =============================================================================
 
-fn canonical_backend_sort_key(
-    backend: &QuantumBackend,
-) -> (
-    &str,
-    &str,
-    &str,
-    &str,
-    BackendKind,
-) {
+fn canonical_backend_sort_key(backend: &QuantumBackend) -> (&str, &str, &str, &str, BackendKind) {
     (
         backend.provider(),
         backend.metadata.region.as_deref().unwrap_or(""),
@@ -2050,9 +1918,7 @@ fn canonical_backend_sort_key(
     )
 }
 
-fn sort_diagnostics(
-    diagnostics: &mut Vec<DiscoveryDiagnostic>,
-) {
+fn sort_diagnostics(diagnostics: &mut Vec<DiscoveryDiagnostic>) {
     diagnostics.sort_by(|left, right| {
         (
             left.code,
@@ -2088,43 +1954,26 @@ fn sort_diagnostics(
 /// It is NOT suitable as a cryptographic integrity mechanism.
 ///
 /// A cryptographic hash belongs in a future serialization/provenance layer.
-fn fingerprint_backends(
-    backends: &[QuantumBackend],
-) -> String {
+fn fingerprint_backends(backends: &[QuantumBackend]) -> String {
     let mut hash = FNV_OFFSET_BASIS;
 
     for backend in backends {
         hash_bytes(&mut hash, backend.id().as_bytes());
         hash_bytes(&mut hash, &[0]);
 
-        hash_bytes(
-            &mut hash,
-            backend.provider().as_bytes(),
-        );
+        hash_bytes(&mut hash, backend.provider().as_bytes());
         hash_bytes(&mut hash, &[0]);
 
-        hash_bytes(
-            &mut hash,
-            backend.metadata.name.as_bytes(),
-        );
+        hash_bytes(&mut hash, backend.metadata.name.as_bytes());
         hash_bytes(&mut hash, &[0]);
 
-        hash_bytes(
-            &mut hash,
-            backend.metadata.version.as_bytes(),
-        );
+        hash_bytes(&mut hash, backend.metadata.version.as_bytes());
         hash_bytes(&mut hash, &[0]);
 
-        hash_bytes(
-            &mut hash,
-            backend.kind().as_str().as_bytes(),
-        );
+        hash_bytes(&mut hash, backend.kind().as_str().as_bytes());
         hash_bytes(&mut hash, &[0]);
 
-        hash_bytes(
-            &mut hash,
-            backend.status().as_str().as_bytes(),
-        );
+        hash_bytes(&mut hash, backend.status().as_str().as_bytes());
         hash_bytes(&mut hash, &[0]);
 
         hash_usize(&mut hash, backend.qubit_count());
@@ -2198,10 +2047,7 @@ fn normalize_filter(
     Ok(normalized)
 }
 
-fn validate_safe_identifier(
-    value: &str,
-    maximum: usize,
-) -> Result<(), ()> {
+fn validate_safe_identifier(value: &str, maximum: usize) -> Result<(), ()> {
     let value = value.trim();
 
     if value.is_empty()
@@ -2288,9 +2134,7 @@ mod tests {
             self.name
         }
 
-        fn discover(
-            &self,
-        ) -> Result<Vec<QuantumBackend>, DiscoveryError> {
+        fn discover(&self) -> Result<Vec<QuantumBackend>, DiscoveryError> {
             Ok(self.backends.clone())
         }
 
@@ -2310,9 +2154,7 @@ mod tests {
             "Failing source"
         }
 
-        fn discover(
-            &self,
-        ) -> Result<Vec<QuantumBackend>, DiscoveryError> {
+        fn discover(&self) -> Result<Vec<QuantumBackend>, DiscoveryError> {
             Err(DiscoveryError::SourceFailure {
                 source_id: "failing".to_string(),
                 message: "synthetic failure".to_string(),
@@ -2327,39 +2169,19 @@ mod tests {
         status: BackendStatus,
         qubits: usize,
     ) -> QuantumBackend {
-        use super::super::backend::{
-            BackendCapabilities,
-            BackendLimits,
-            BackendMetadata,
-        };
+        use super::super::backend::{BackendCapabilities, BackendLimits, BackendMetadata};
         use super::super::topology::HardwareTopology;
 
-        let metadata = BackendMetadata::new(
-            id,
-            id,
-            provider,
-            "1.0",
-            kind,
-        );
+        let metadata = BackendMetadata::new(id, id, provider, "1.0", kind);
 
-        let capabilities =
-            BackendCapabilities::default();
+        let capabilities = BackendCapabilities::default();
 
-        let limits =
-            BackendLimits::unlimited();
+        let limits = BackendLimits::unlimited();
 
-        let topology =
-            HardwareTopology::new(qubits).expect(
-                "test topology must be valid",
-            );
+        let topology = HardwareTopology::new(qubits).expect("test topology must be valid");
 
-        let mut backend = QuantumBackend::new(
-            metadata,
-            capabilities,
-            limits,
-            topology,
-        )
-        .expect("test backend must be valid");
+        let mut backend = QuantumBackend::new(metadata, capabilities, limits, topology)
+            .expect("test backend must be valid");
 
         backend.set_status(status);
 
@@ -2399,10 +2221,7 @@ mod tests {
             .with_source(second)
             .expect("second source");
 
-        assert_eq!(
-            service.source_ids(),
-            vec!["first", "second"]
-        );
+        assert_eq!(service.source_ids(), vec!["first", "second"]);
     }
 
     #[test]
@@ -2421,8 +2240,7 @@ mod tests {
             configured: true,
         };
 
-        let mut service =
-            DiscoveryService::new();
+        let mut service = DiscoveryService::new();
 
         service
             .add_source(source_a)
@@ -2462,10 +2280,7 @@ mod tests {
 
         assert_eq!(snapshot.len(), 1);
         assert!(snapshot.has_diagnostics());
-        assert_eq!(
-            snapshot.provenance().failed_sources,
-            1
-        );
+        assert_eq!(snapshot.provenance().failed_sources, 1);
     }
 
     #[test]
@@ -2479,10 +2294,7 @@ mod tests {
             .discover(&DiscoveryQuery::default())
             .expect_err("strict discovery must fail");
 
-        assert!(matches!(
-            error,
-            DiscoveryError::SourceFailure { .. }
-        ));
+        assert!(matches!(error, DiscoveryError::SourceFailure { .. }));
     }
 
     #[test]
@@ -2516,29 +2328,14 @@ mod tests {
             .discover(&DiscoveryQuery::default())
             .expect("discovery");
 
-        assert_eq!(
-            snapshot.ids(),
-            vec!["a".to_string(), "z".to_string()]
-        );
+        assert_eq!(snapshot.ids(), vec!["a".to_string(), "z".to_string()]);
     }
 
     #[test]
     fn provider_filter_works() {
-        let a = backend(
-            "a",
-            "ibm",
-            BackendKind::Qpu,
-            BackendStatus::Available,
-            5,
-        );
+        let a = backend("a", "ibm", BackendKind::Qpu, BackendStatus::Available, 5);
 
-        let b = backend(
-            "b",
-            "ionq",
-            BackendKind::Qpu,
-            BackendStatus::Available,
-            25,
-        );
+        let b = backend("b", "ionq", BackendKind::Qpu, BackendStatus::Available, 25);
 
         let service = DiscoveryService::new()
             .with_source(StaticSource {
@@ -2553,14 +2350,10 @@ mod tests {
             .with_provider("IBM")
             .expect("provider filter");
 
-        let snapshot =
-            service.discover(&query).expect("discovery");
+        let snapshot = service.discover(&query).expect("discovery");
 
         assert_eq!(snapshot.len(), 1);
-        assert_eq!(
-            snapshot.backends()[0].provider(),
-            "ibm"
-        );
+        assert_eq!(snapshot.backends()[0].provider(), "ibm");
     }
 
     #[test]
@@ -2590,17 +2383,12 @@ mod tests {
             })
             .expect("source");
 
-        let query =
-            DiscoveryQuery::new().with_minimum_qubits(32);
+        let query = DiscoveryQuery::new().with_minimum_qubits(32);
 
-        let snapshot =
-            service.discover(&query).expect("discovery");
+        let snapshot = service.discover(&query).expect("discovery");
 
         assert_eq!(snapshot.len(), 1);
-        assert_eq!(
-            snapshot.backends()[0].id(),
-            "large"
-        );
+        assert_eq!(snapshot.backends()[0].id(), "large");
     }
 
     #[test]
@@ -2630,17 +2418,12 @@ mod tests {
             })
             .expect("source");
 
-        let query = DiscoveryQuery::new()
-            .with_status(BackendStatus::Available);
+        let query = DiscoveryQuery::new().with_status(BackendStatus::Available);
 
-        let snapshot =
-            service.discover(&query).expect("discovery");
+        let snapshot = service.discover(&query).expect("discovery");
 
         assert_eq!(snapshot.len(), 1);
-        assert_eq!(
-            snapshot.backends()[0].id(),
-            "available"
-        );
+        assert_eq!(snapshot.backends()[0].id(), "available");
     }
 
     #[test]
@@ -2670,17 +2453,12 @@ mod tests {
             })
             .expect("source");
 
-        let query =
-            DiscoveryQuery::new().usable();
+        let query = DiscoveryQuery::new().usable();
 
-        let snapshot =
-            service.discover(&query).expect("discovery");
+        let snapshot = service.discover(&query).expect("discovery");
 
         assert_eq!(snapshot.len(), 1);
-        assert_eq!(
-            snapshot.backends()[0].id(),
-            "available"
-        );
+        assert_eq!(snapshot.backends()[0].id(), "available");
     }
 
     #[test]
@@ -2714,12 +2492,10 @@ mod tests {
             .expect("discovery");
 
         assert_eq!(snapshot.len(), 1);
-        assert!(snapshot.diagnostics().iter().any(
-            |diagnostic| {
-                diagnostic.code
-                    == DiscoveryDiagnosticCode::DuplicateBackend
-            }
-        ));
+        assert!(snapshot
+            .diagnostics()
+            .iter()
+            .any(|diagnostic| { diagnostic.code == DiscoveryDiagnosticCode::DuplicateBackend }));
     }
 
     #[test]
@@ -2793,18 +2569,12 @@ mod tests {
             })
             .expect("source");
 
-        let query = DiscoveryQuery::new()
-            .with_limit(1)
-            .expect("limit");
+        let query = DiscoveryQuery::new().with_limit(1).expect("limit");
 
-        let snapshot =
-            service.discover(&query).expect("discovery");
+        let snapshot = service.discover(&query).expect("discovery");
 
         assert_eq!(snapshot.len(), 1);
-        assert_eq!(
-            snapshot.backends()[0].id(),
-            "a"
-        );
+        assert_eq!(snapshot.backends()[0].id(), "a");
     }
 
     #[test]
@@ -2834,9 +2604,9 @@ mod tests {
             })
             .expect("source");
 
-        let snapshot =
-            service.discover(&DiscoveryQuery::default())
-                .expect("discovery");
+        let snapshot = service
+            .discover(&DiscoveryQuery::default())
+            .expect("discovery");
 
         assert!(snapshot.get("a").is_some());
         assert!(snapshot.get("b").is_some());
@@ -2870,14 +2640,11 @@ mod tests {
             })
             .expect("source");
 
-        let snapshot =
-            service.discover(&DiscoveryQuery::default())
-                .expect("discovery");
+        let snapshot = service
+            .discover(&DiscoveryQuery::default())
+            .expect("discovery");
 
-        assert_eq!(
-            snapshot.by_provider("PROVIDER-A").len(),
-            1
-        );
+        assert_eq!(snapshot.by_provider("PROVIDER-A").len(), 1);
     }
 
     #[test]
@@ -2907,15 +2674,12 @@ mod tests {
             })
             .expect("source");
 
-        let snapshot =
-            service.discover(&DiscoveryQuery::default())
-                .expect("discovery");
+        let snapshot = service
+            .discover(&DiscoveryQuery::default())
+            .expect("discovery");
 
         assert_eq!(snapshot.qpus().len(), 1);
-        assert_eq!(
-            snapshot.software_backends().len(),
-            1
-        );
+        assert_eq!(snapshot.software_backends().len(), 1);
     }
 
     #[test]
@@ -2962,10 +2726,7 @@ mod tests {
             .discover(&DiscoveryQuery::default())
             .expect("discovery");
 
-        assert_eq!(
-            snapshot_a.fingerprint(),
-            snapshot_b.fingerprint()
-        );
+        assert_eq!(snapshot_a.fingerprint(), snapshot_b.fingerprint());
     }
 
     #[test]
@@ -2981,16 +2742,14 @@ mod tests {
 
     #[test]
     fn empty_filter_is_rejected() {
-        let result =
-            DiscoveryQuery::new().with_provider("");
+        let result = DiscoveryQuery::new().with_provider("");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn secret_like_filter_is_rejected() {
-        let result =
-            DiscoveryQuery::new().with_provider("api_key=secret");
+        let result = DiscoveryQuery::new().with_provider("api_key=secret");
 
         assert!(result.is_err());
     }
@@ -3006,21 +2765,16 @@ mod tests {
             })
             .expect("source");
 
-        let snapshot =
-            service.discover(&DiscoveryQuery::default())
-                .expect("best effort");
+        let snapshot = service
+            .discover(&DiscoveryQuery::default())
+            .expect("best effort");
 
         assert!(snapshot.is_empty());
-        assert_eq!(
-            snapshot.provenance().failed_sources,
-            1
-        );
-        assert!(snapshot.diagnostics().iter().any(
-            |diagnostic| {
-                diagnostic.code
-                    == DiscoveryDiagnosticCode::SourceNotConfigured
-            }
-        ));
+        assert_eq!(snapshot.provenance().failed_sources, 1);
+        assert!(snapshot
+            .diagnostics()
+            .iter()
+            .any(|diagnostic| { diagnostic.code == DiscoveryDiagnosticCode::SourceNotConfigured }));
     }
 
     #[test]
@@ -3035,49 +2789,36 @@ mod tests {
             })
             .expect("source");
 
-        let error =
-            service
-                .discover(&DiscoveryQuery::default())
-                .expect_err("strict mode must fail");
+        let error = service
+            .discover(&DiscoveryQuery::default())
+            .expect_err("strict mode must fail");
 
-        assert!(matches!(
-            error,
-            DiscoveryError::SourceFailure { .. }
-        ));
+        assert!(matches!(error, DiscoveryError::SourceFailure { .. }));
     }
 
     #[test]
     fn required_instruction_filter_is_deterministic() {
-        let mut capabilities =
-            BackendCapabilities::default();
+        let mut capabilities = BackendCapabilities::default();
 
-        capabilities.native_gates =
-            BTreeSet::from([
-                "cx".to_string(),
-                "rz".to_string(),
-            ]);
+        capabilities.native_gates = BTreeSet::from(["cx".to_string(), "rz".to_string()]);
 
-        let metadata =
-            super::super::backend::BackendMetadata::new(
-                "native",
-                "native",
-                "local",
-                "1.0",
-                BackendKind::Simulator,
-            );
+        let metadata = super::super::backend::BackendMetadata::new(
+            "native",
+            "native",
+            "local",
+            "1.0",
+            BackendKind::Simulator,
+        );
 
-        let topology =
-            super::super::topology::HardwareTopology::new(2)
-                .expect("topology");
+        let topology = super::super::topology::HardwareTopology::new(2).expect("topology");
 
-        let backend =
-            QuantumBackend::new(
-                metadata,
-                capabilities,
-                super::super::backend::BackendLimits::unlimited(),
-                topology,
-            )
-            .expect("backend");
+        let backend = QuantumBackend::new(
+            metadata,
+            capabilities,
+            super::super::backend::BackendLimits::unlimited(),
+            topology,
+        )
+        .expect("backend");
 
         let service = DiscoveryService::new()
             .with_source(StaticSource {
@@ -3092,8 +2833,7 @@ mod tests {
             .with_required_instruction("CX")
             .expect("instruction");
 
-        let snapshot =
-            service.discover(&query).expect("discovery");
+        let snapshot = service.discover(&query).expect("discovery");
 
         assert_eq!(snapshot.len(), 1);
     }

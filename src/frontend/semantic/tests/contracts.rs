@@ -118,16 +118,14 @@ use crate::frontend::semantic::contracts::invariants::{
 };
 use crate::frontend::semantic::contracts::model::{
     Contract, ContractClause, ContractExpression, ContractKind, ContractMessage,
-    ContractModelError, ObligationIdAllocator, ObligationOrigin,
-    VerificationOutcome,
+    ContractModelError, ObligationIdAllocator, ObligationOrigin, VerificationOutcome,
 };
 use crate::frontend::semantic::contracts::postconditions::{
     collect_postconditions, postcondition_count,
 };
 use crate::frontend::semantic::contracts::preconditions::{
-    analyze_preconditions, PredicateAnalysis, PredicateEffects, PredicateTruth,
-    PredicateType, PreconditionCompletion, PreconditionOptions,
-    PreconditionSemantics, PreconditionStatus,
+    analyze_preconditions, PreconditionCompletion, PreconditionOptions, PreconditionSemantics,
+    PreconditionStatus, PredicateAnalysis, PredicateEffects, PredicateTruth, PredicateType,
 };
 
 // =============================================================================
@@ -153,11 +151,7 @@ fn span() -> Span {
 }
 
 /// Construct a contract clause with explicit source and expression IDs.
-fn clause(
-    source_node: u64,
-    expression_node: u64,
-    kind: ContractKind,
-) -> ContractClause {
+fn clause(source_node: u64, expression_node: u64, kind: ContractKind) -> ContractClause {
     ContractClause::new(
         node_id(source_node),
         span(),
@@ -281,10 +275,7 @@ impl FixedSemantics {
 }
 
 impl PreconditionSemantics for FixedSemantics {
-    fn analyze_condition(
-        &self,
-        _expression: ContractExpression,
-    ) -> PredicateAnalysis {
+    fn analyze_condition(&self, _expression: ContractExpression) -> PredicateAnalysis {
         self.assessment.clone()
     }
 }
@@ -333,18 +324,9 @@ fn contract_preserves_source_identity_and_clause_order() {
     assert_eq!(contract.clause_count(), 3);
     assert!(!contract.is_empty());
 
-    assert_eq!(
-        contract.clauses()[0].kind(),
-        &ContractKind::Precondition
-    );
-    assert_eq!(
-        contract.clauses()[1].kind(),
-        &ContractKind::Postcondition
-    );
-    assert_eq!(
-        contract.clauses()[2].kind(),
-        &ContractKind::Invariant
-    );
+    assert_eq!(contract.clauses()[0].kind(), &ContractKind::Precondition);
+    assert_eq!(contract.clauses()[1].kind(), &ContractKind::Postcondition);
+    assert_eq!(contract.clauses()[2].kind(), &ContractKind::Invariant);
 
     assert_eq!(contract.clauses()[0].source_node(), node_id(2));
     assert_eq!(contract.clauses()[0].condition().node_id(), node_id(3));
@@ -447,8 +429,8 @@ fn postcondition_collection_creates_pending_obligations() {
     ]);
 
     let mut ids = ObligationIdAllocator::new();
-    let result = collect_postconditions(&contract, &mut ids)
-        .expect("postcondition collection must succeed");
+    let result =
+        collect_postconditions(&contract, &mut ids).expect("postcondition collection must succeed");
 
     assert_eq!(postcondition_count(&contract), 2);
     assert_eq!(result.len(), 2);
@@ -479,8 +461,8 @@ fn empty_postcondition_selection_does_not_consume_ids() {
     ]);
 
     let mut ids = ObligationIdAllocator::new();
-    let result = collect_postconditions(&contract, &mut ids)
-        .expect("an empty selection is successful");
+    let result =
+        collect_postconditions(&contract, &mut ids).expect("an empty selection is successful");
 
     assert!(result.is_empty());
 
@@ -506,9 +488,7 @@ fn only_explicit_proven_outcome_counts_as_proven() {
         assert!(outcome.requires_attention());
     }
 
-    assert!(
-        VerificationOutcome::Proven { evidence: None }.is_proven()
-    );
+    assert!(VerificationOutcome::Proven { evidence: None }.is_proven());
 }
 
 #[test]
@@ -516,8 +496,7 @@ fn recording_an_outcome_is_explicit_and_local_to_the_obligation() {
     let contract = contract_with(&[ContractKind::Postcondition]);
     let mut ids = ObligationIdAllocator::new();
 
-    let obligations = collect_postconditions(&contract, &mut ids)
-        .expect("collection succeeds");
+    let obligations = collect_postconditions(&contract, &mut ids).expect("collection succeeds");
 
     let mut obligation = obligations.as_slice()[0].clone();
 
@@ -567,10 +546,7 @@ fn proven_true_precondition_is_reported_as_proven() {
     assert_eq!(report.contract_node(), contract.source_node());
     assert_eq!(report.clause_node(), node_id(2));
     assert_eq!(report.condition().node_id(), node_id(3));
-    assert_eq!(
-        report.obligation().origin(),
-        ObligationOrigin::Precondition
-    );
+    assert_eq!(report.obligation().origin(), ObligationOrigin::Precondition);
     assert!(report.obligation().is_proven());
 }
 
@@ -585,10 +561,7 @@ fn proven_false_precondition_is_not_accepted() {
 
     assert!(result.is_complete());
     assert!(!result.all_preconditions_proven());
-    assert_eq!(
-        result.reports()[0].status(),
-        PreconditionStatus::Disproven
-    );
+    assert_eq!(result.reports()[0].status(), PreconditionStatus::Disproven);
     assert!(!result.reports()[0].obligation().is_proven());
 }
 
@@ -654,10 +627,7 @@ fn incomplete_precondition_assessment_is_not_proof() {
 
     assert!(result.is_complete());
     assert!(!result.all_preconditions_proven());
-    assert_eq!(
-        result.reports()[0].status(),
-        PreconditionStatus::Incomplete
-    );
+    assert_eq!(result.reports()[0].status(), PreconditionStatus::Incomplete);
     assert!(!result.reports()[0].obligation().is_proven());
 }
 
@@ -733,10 +703,7 @@ fn precondition_budget_counts_only_preconditions() {
 
 #[test]
 fn empty_precondition_selection_completes_successfully() {
-    let contract = contract_with(&[
-        ContractKind::Postcondition,
-        ContractKind::Invariant,
-    ]);
+    let contract = contract_with(&[ContractKind::Postcondition, ContractKind::Invariant]);
 
     let result = analyze(
         &contract,
@@ -777,12 +744,8 @@ fn invariant_collection_preserves_order_kind_and_source_identity() {
     ]);
 
     let mut ids = ObligationIdAllocator::new();
-    let result = collect_invariants(
-        &contract,
-        &mut ids,
-        InvariantOptions::unrestricted(),
-    )
-    .expect("invariant collection succeeds");
+    let result = collect_invariants(&contract, &mut ids, InvariantOptions::unrestricted())
+        .expect("invariant collection succeeds");
 
     assert!(result.is_complete());
     assert_eq!(result.len(), 2);
@@ -805,14 +768,8 @@ fn invariant_collection_preserves_order_kind_and_source_identity() {
     assert!(reports[1].kind().is_loop_invariant());
 
     for report in reports {
-        assert_eq!(
-            report.obligation().origin(),
-            ObligationOrigin::Invariant
-        );
-        assert_eq!(
-            report.obligation().outcome(),
-            &VerificationOutcome::Pending
-        );
+        assert_eq!(report.obligation().origin(), ObligationOrigin::Invariant);
+        assert_eq!(report.obligation().outcome(), &VerificationOutcome::Pending);
         assert!(!report.is_proven());
     }
 }
@@ -842,15 +799,15 @@ fn invariant_budget_exhaustion_is_explicit() {
             if next_clause == node_id(6)
     ));
 
-    assert_eq!(result.iter().next().map(|r| r.clause_node()), Some(node_id(2)));
+    assert_eq!(
+        result.iter().next().map(|r| r.clause_node()),
+        Some(node_id(2))
+    );
 }
 
 #[test]
 fn zero_invariant_budget_does_not_create_obligations() {
-    let contract = contract_with(&[
-        ContractKind::Invariant,
-        ContractKind::LoopInvariant,
-    ]);
+    let contract = contract_with(&[ContractKind::Invariant, ContractKind::LoopInvariant]);
 
     let mut ids = ObligationIdAllocator::new();
     let result = collect_invariants(
@@ -876,12 +833,8 @@ fn no_invariants_is_a_complete_empty_result() {
     ]);
 
     let mut ids = ObligationIdAllocator::new();
-    let result = collect_invariants(
-        &contract,
-        &mut ids,
-        InvariantOptions::unrestricted(),
-    )
-    .expect("an empty selection succeeds");
+    let result = collect_invariants(&contract, &mut ids, InvariantOptions::unrestricted())
+        .expect("an empty selection succeeds");
 
     assert!(result.is_complete());
     assert!(result.is_empty());
@@ -912,19 +865,24 @@ fn contract_analysis_passes_share_one_identity_allocator() {
     )
     .expect("precondition analysis succeeds");
 
-    let postconditions = collect_postconditions(&contract, &mut ids)
-        .expect("postcondition collection succeeds");
+    let postconditions =
+        collect_postconditions(&contract, &mut ids).expect("postcondition collection succeeds");
 
-    let invariants = collect_invariants(
-        &contract,
-        &mut ids,
-        InvariantOptions::unrestricted(),
-    )
-    .expect("invariant collection succeeds");
+    let invariants = collect_invariants(&contract, &mut ids, InvariantOptions::unrestricted())
+        .expect("invariant collection succeeds");
 
     assert_eq!(preconditions.reports()[0].obligation().id().get(), 1);
     assert_eq!(postconditions.as_slice()[0].id().get(), 2);
-    assert_eq!(invariants.iter().next().expect("one invariant").obligation().id().get(), 3);
+    assert_eq!(
+        invariants
+            .iter()
+            .next()
+            .expect("one invariant")
+            .obligation()
+            .id()
+            .get(),
+        3
+    );
 
     assert_eq!(
         preconditions.reports()[0].obligation().origin(),
@@ -935,7 +893,12 @@ fn contract_analysis_passes_share_one_identity_allocator() {
         ObligationOrigin::Postcondition
     );
     assert_eq!(
-        invariants.iter().next().expect("one invariant").obligation().origin(),
+        invariants
+            .iter()
+            .next()
+            .expect("one invariant")
+            .obligation()
+            .origin(),
         ObligationOrigin::Invariant
     );
 }
@@ -972,20 +935,14 @@ fn independent_runs_with_identical_inputs_are_deterministic() {
     assert_eq!(first_postconditions, second_postconditions);
 
     let mut first_ids = ObligationIdAllocator::new();
-    let first_invariants = collect_invariants(
-        &contract,
-        &mut first_ids,
-        InvariantOptions::unrestricted(),
-    )
-    .expect("first invariant collection");
+    let first_invariants =
+        collect_invariants(&contract, &mut first_ids, InvariantOptions::unrestricted())
+            .expect("first invariant collection");
 
     let mut second_ids = ObligationIdAllocator::new();
-    let second_invariants = collect_invariants(
-        &contract,
-        &mut second_ids,
-        InvariantOptions::unrestricted(),
-    )
-    .expect("second invariant collection");
+    let second_invariants =
+        collect_invariants(&contract, &mut second_ids, InvariantOptions::unrestricted())
+            .expect("second invariant collection");
 
     assert_eq!(first_invariants, second_invariants);
 }
@@ -997,18 +954,15 @@ fn independent_runs_with_identical_inputs_are_deterministic() {
 // Paths are relative to `src/frontend/semantic/tests/`.
 const ROOT_GRAMMAR: &str = include_str!("../../../../grammar/Zamani.g4");
 const GRAMMAR_OVERVIEW: &str = include_str!("../../../../grammar/grammar.md");
-const STATEMENT_CONTRACT_GRAMMAR: &str =
-    include_str!("../../../../grammar/statements/contract.g4");
-const FUNCTION_CONTRACT_GRAMMAR: &str =
-    include_str!("../../../../grammar/functions/contracts.g4");
+const STATEMENT_CONTRACT_GRAMMAR: &str = include_str!("../../../../grammar/statements/contract.g4");
+const FUNCTION_CONTRACT_GRAMMAR: &str = include_str!("../../../../grammar/functions/contracts.g4");
 const PRECONDITION_VALIDATION_GRAMMAR: &str =
     include_str!("../../../../grammar/validation/preconditions.g4");
 const POSTCONDITION_VALIDATION_GRAMMAR: &str =
     include_str!("../../../../grammar/validation/postconditions.g4");
 const INVARIANT_VALIDATION_GRAMMAR: &str =
     include_str!("../../../../grammar/validation/invariants.g4");
-const AST_CONTRACT_MAPPINGS: &str =
-    include_str!("../../../../grammar/contracts/ast-mappings.yaml");
+const AST_CONTRACT_MAPPINGS: &str = include_str!("../../../../grammar/contracts/ast-mappings.yaml");
 
 #[test]
 fn canonical_root_grammar_is_present_and_domain_neutral() {
@@ -1018,8 +972,7 @@ fn canonical_root_grammar_is_present_and_domain_neutral() {
     // The root orchestrates the grammar hierarchy; it must not become an
     // independent owner of every domain's source-level productions.
     assert!(
-        ROOT_GRAMMAR.contains("canonical")
-            || ROOT_GRAMMAR.contains("CANONICAL"),
+        ROOT_GRAMMAR.contains("canonical") || ROOT_GRAMMAR.contains("CANONICAL"),
         "root grammar must document its canonical authority"
     );
 }
@@ -1039,15 +992,9 @@ fn standalone_contract_syntax_has_one_canonical_owner() {
         );
     }
 
-    assert!(
-        STATEMENT_CONTRACT_GRAMMAR.contains("requiresStatement")
-    );
-    assert!(
-        STATEMENT_CONTRACT_GRAMMAR.contains("ensuresStatement")
-    );
-    assert!(
-        STATEMENT_CONTRACT_GRAMMAR.contains("invariantStatement")
-    );
+    assert!(STATEMENT_CONTRACT_GRAMMAR.contains("requiresStatement"));
+    assert!(STATEMENT_CONTRACT_GRAMMAR.contains("ensuresStatement"));
+    assert!(STATEMENT_CONTRACT_GRAMMAR.contains("invariantStatement"));
 }
 
 #[test]
@@ -1098,10 +1045,8 @@ fn contract_ast_mapping_specification_is_present() {
 #[test]
 fn contract_kinds_are_not_limited_to_a_fixed_hardware_inventory() {
     let extension = ContractKind::Extension(
-        crate::frontend::semantic::contracts::model::ContractKindId::new(
-            "future.domain-condition",
-        )
-        .expect("valid namespaced extension contract kind"),
+        crate::frontend::semantic::contracts::model::ContractKindId::new("future.domain-condition")
+            .expect("valid namespaced extension contract kind"),
     );
 
     let contract = contract_with(&[
@@ -1138,10 +1083,7 @@ fn symbolic_source_contracts_do_not_require_target_information() {
 
 #[test]
 fn analysis_budget_is_operational_not_a_proof_of_validity() {
-    let contract = contract_with(&[
-        ContractKind::Precondition,
-        ContractKind::Precondition,
-    ]);
+    let contract = contract_with(&[ContractKind::Precondition, ContractKind::Precondition]);
 
     let result = analyze(
         &contract,

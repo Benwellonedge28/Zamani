@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -94,11 +93,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
 use super::definition::{
-    ModelConnection,
-    ModelDefinition,
-    ModelDefinitionError,
-    ModelMember,
-    ModelMemberId,
+    ModelConnection, ModelDefinition, ModelDefinitionError, ModelMember, ModelMemberId,
 };
 
 // =============================================================================
@@ -138,13 +133,9 @@ impl fmt::Display for ModelGraphError {
                 write!(f, "unknown AI model member: {}", id.as_str())
             }
 
-            Self::AllocationFailed => {
-                f.write_str("unable to reserve model graph storage")
-            }
+            Self::AllocationFailed => f.write_str("unable to reserve model graph storage"),
 
-            Self::IndexOverflow => {
-                f.write_str("model graph index overflow")
-            }
+            Self::IndexOverflow => f.write_str("model graph index overflow"),
         }
     }
 }
@@ -263,9 +254,7 @@ impl<'model> ModelGraph<'model> {
     /// violates its structural invariants.
     ///
     /// Returns AllocationFailed when a fallible vector reservation fails.
-    pub fn new(
-        model: &'model ModelDefinition,
-    ) -> Result<Self, ModelGraphError> {
+    pub fn new(model: &'model ModelDefinition) -> Result<Self, ModelGraphError> {
         model.validate()?;
 
         let node_count = model.members.len();
@@ -322,18 +311,12 @@ impl<'model> ModelGraph<'model> {
         for connection in &model.connections {
             let source = node_indices
                 .get(&connection.source.member)
-                .ok_or_else(|| {
-                    ModelGraphError::UnknownMember(
-                        connection.source.member.clone(),
-                    )
-                })?;
+                .ok_or_else(|| ModelGraphError::UnknownMember(connection.source.member.clone()))?;
 
             let destination = node_indices
                 .get(&connection.destination.member)
                 .ok_or_else(|| {
-                    ModelGraphError::UnknownMember(
-                        connection.destination.member.clone(),
-                    )
+                    ModelGraphError::UnknownMember(connection.destination.member.clone())
                 })?;
 
             outgoing_counts[*source] = outgoing_counts[*source]
@@ -368,38 +351,24 @@ impl<'model> ModelGraph<'model> {
         // The original connection index is retained.
         // -----------------------------------------------------------------
 
-        for (edge_index, connection) in
-            model.connections.iter().enumerate()
-        {
+        for (edge_index, connection) in model.connections.iter().enumerate() {
             let source = node_indices
                 .get(&connection.source.member)
-                .ok_or_else(|| {
-                    ModelGraphError::UnknownMember(
-                        connection.source.member.clone(),
-                    )
-                })?;
+                .ok_or_else(|| ModelGraphError::UnknownMember(connection.source.member.clone()))?;
 
             let destination = node_indices
                 .get(&connection.destination.member)
                 .ok_or_else(|| {
-                    ModelGraphError::UnknownMember(
-                        connection.destination.member.clone(),
-                    )
+                    ModelGraphError::UnknownMember(connection.destination.member.clone())
                 })?;
 
             outgoing[*source].push(edge_index);
             incoming[*destination].push(edge_index);
         }
 
-        debug_assert_eq!(
-            outgoing.iter().map(Vec::len).sum::<usize>(),
-            edge_count
-        );
+        debug_assert_eq!(outgoing.iter().map(Vec::len).sum::<usize>(), edge_count);
 
-        debug_assert_eq!(
-            incoming.iter().map(Vec::len).sum::<usize>(),
-            edge_count
-        );
+        debug_assert_eq!(incoming.iter().map(Vec::len).sum::<usize>(), edge_count);
 
         Ok(Self {
             model,
@@ -449,26 +418,19 @@ impl<'model> ModelGraph<'model> {
 
     /// Returns a member by its canonical identity.
     #[must_use]
-    pub fn node(
-        &self,
-        id: &ModelMemberId,
-    ) -> Option<&'model ModelMember> {
+    pub fn node(&self, id: &ModelMemberId) -> Option<&'model ModelMember> {
         self.node_indices
             .get(id)
             .map(|index| &self.model.members[*index])
     }
 
     /// Returns all graph nodes in canonical model source order.
-    pub fn nodes(
-        &self,
-    ) -> impl Iterator<Item = &'model ModelMember> + '_ {
+    pub fn nodes(&self) -> impl Iterator<Item = &'model ModelMember> + '_ {
         self.model.members.iter()
     }
 
     /// Returns all node identities in canonical model source order.
-    pub fn node_ids(
-        &self,
-    ) -> impl Iterator<Item = &ModelMemberId> + '_ {
+    pub fn node_ids(&self) -> impl Iterator<Item = &ModelMemberId> + '_ {
         self.model.members.iter().map(|member| &member.id)
     }
 
@@ -478,10 +440,7 @@ impl<'model> ModelGraph<'model> {
     ///
     /// Returns None when the requested member does not exist.
     #[must_use]
-    pub fn in_degree(
-        &self,
-        id: &ModelMemberId,
-    ) -> Option<usize> {
+    pub fn in_degree(&self, id: &ModelMemberId) -> Option<usize> {
         let index = *self.node_indices.get(id)?;
         Some(self.incoming[index].len())
     }
@@ -492,10 +451,7 @@ impl<'model> ModelGraph<'model> {
     ///
     /// Returns None when the requested member does not exist.
     #[must_use]
-    pub fn out_degree(
-        &self,
-        id: &ModelMemberId,
-    ) -> Option<usize> {
+    pub fn out_degree(&self, id: &ModelMemberId) -> Option<usize> {
         let index = *self.node_indices.get(id)?;
         Some(self.outgoing[index].len())
     }
@@ -505,18 +461,13 @@ impl<'model> ModelGraph<'model> {
     // ---------------------------------------------------------------------
 
     /// Returns all canonical connections in source order.
-    pub fn edges(
-        &self,
-    ) -> impl Iterator<Item = &'model ModelConnection> + '_ {
+    pub fn edges(&self) -> impl Iterator<Item = &'model ModelConnection> + '_ {
         self.model.connections.iter()
     }
 
     /// Returns a connection by its canonical source-order index.
     #[must_use]
-    pub fn edge(
-        &self,
-        index: usize,
-    ) -> Option<&'model ModelConnection> {
+    pub fn edge(&self, index: usize) -> Option<&'model ModelConnection> {
         self.model.connections.get(index)
     }
 
@@ -529,17 +480,13 @@ impl<'model> ModelGraph<'model> {
     pub fn outgoing(
         &self,
         id: &ModelMemberId,
-    ) -> Option<
-        impl Iterator<Item = &'model ModelConnection> + '_,
-    > {
+    ) -> Option<impl Iterator<Item = &'model ModelConnection> + '_> {
         let index = *self.node_indices.get(id)?;
 
         Some(
             self.outgoing[index]
                 .iter()
-                .map(move |edge_index| {
-                    &self.model.connections[*edge_index]
-                }),
+                .map(move |edge_index| &self.model.connections[*edge_index]),
         )
     }
 
@@ -552,17 +499,13 @@ impl<'model> ModelGraph<'model> {
     pub fn incoming(
         &self,
         id: &ModelMemberId,
-    ) -> Option<
-        impl Iterator<Item = &'model ModelConnection> + '_,
-    > {
+    ) -> Option<impl Iterator<Item = &'model ModelConnection> + '_> {
         let index = *self.node_indices.get(id)?;
 
         Some(
             self.incoming[index]
                 .iter()
-                .map(move |edge_index| {
-                    &self.model.connections[*edge_index]
-                }),
+                .map(move |edge_index| &self.model.connections[*edge_index]),
         )
     }
 
@@ -621,9 +564,7 @@ impl<'model> ModelGraph<'model> {
                     .node_indices
                     .get(&connection.destination.member)
                     .ok_or_else(|| {
-                        ModelGraphError::UnknownMember(
-                            connection.destination.member.clone(),
-                        )
+                        ModelGraphError::UnknownMember(connection.destination.member.clone())
                     })?;
 
                 if !visited[next] {
@@ -685,9 +626,7 @@ impl<'model> ModelGraph<'model> {
                     .node_indices
                     .get(&connection.source.member)
                     .ok_or_else(|| {
-                        ModelGraphError::UnknownMember(
-                            connection.source.member.clone(),
-                        )
+                        ModelGraphError::UnknownMember(connection.source.member.clone())
                     })?;
 
                 if !visited[previous] {
@@ -717,9 +656,7 @@ impl<'model> ModelGraph<'model> {
     /// In that case ModelGraphCycle is returned.
     ///
     /// This method does not mutate the graph or the underlying model.
-    pub fn topological_order(
-        &self,
-    ) -> Result<Vec<&'model ModelMember>, ModelGraphCycle> {
+    pub fn topological_order(&self) -> Result<Vec<&'model ModelMember>, ModelGraphCycle> {
         let node_count = self.node_count();
 
         let mut indegree = Vec::new();
@@ -735,18 +672,13 @@ impl<'model> ModelGraph<'model> {
             });
         }
 
-        indegree.extend(
-            self.incoming.iter().map(Vec::len)
-        );
+        indegree.extend(self.incoming.iter().map(Vec::len));
 
         let mut ready = BTreeSet::new();
 
         for (index, degree) in indegree.iter().enumerate() {
             if *degree == 0 {
-                ready.insert((
-                    self.model.members[index].id.clone(),
-                    index,
-                ));
+                ready.insert((self.model.members[index].id.clone(), index));
             }
         }
 
@@ -786,10 +718,7 @@ impl<'model> ModelGraph<'model> {
                 indegree[destination] -= 1;
 
                 if indegree[destination] == 0 {
-                    ready.insert((
-                        self.model.members[destination].id.clone(),
-                        destination,
-                    ));
+                    ready.insert((self.model.members[destination].id.clone(), destination));
                 }
             }
         }
@@ -826,9 +755,7 @@ impl<'model> ModelGraph<'model> {
     /// Returns members that have no incoming connections.
     ///
     /// These are graph sources, not necessarily model input declarations.
-    pub fn sources(
-        &self,
-    ) -> impl Iterator<Item = &'model ModelMember> + '_ {
+    pub fn sources(&self) -> impl Iterator<Item = &'model ModelMember> + '_ {
         self.model
             .members
             .iter()
@@ -840,9 +767,7 @@ impl<'model> ModelGraph<'model> {
     /// Returns members that have no outgoing connections.
     ///
     /// These are graph sinks, not necessarily model output declarations.
-    pub fn sinks(
-        &self,
-    ) -> impl Iterator<Item = &'model ModelMember> + '_ {
+    pub fn sinks(&self) -> impl Iterator<Item = &'model ModelMember> + '_ {
         self.model
             .members
             .iter()
@@ -855,16 +780,10 @@ impl<'model> ModelGraph<'model> {
     ///
     /// Returns None when the requested member does not exist.
     #[must_use]
-    pub fn is_isolated(
-        &self,
-        id: &ModelMemberId,
-    ) -> Option<bool> {
+    pub fn is_isolated(&self, id: &ModelMemberId) -> Option<bool> {
         let index = *self.node_indices.get(id)?;
 
-        Some(
-            self.incoming[index].is_empty()
-                && self.outgoing[index].is_empty(),
-        )
+        Some(self.incoming[index].is_empty() && self.outgoing[index].is_empty())
     }
 }
 
@@ -876,17 +795,9 @@ impl<'model> ModelGraph<'model> {
 mod tests {
     use super::*;
 
-    use crate::ai::model::definition::{
-        ModelEndpoint,
-        ModelMemberPayload,
-        ModelMemberRole,
-    };
+    use crate::ai::model::definition::{ModelEndpoint, ModelMemberPayload, ModelMemberRole};
 
-    use crate::frontend::semantic::types::ty::{
-        QualifiedName,
-        SemanticName,
-        SemanticType,
-    };
+    use crate::frontend::semantic::types::ty::{QualifiedName, SemanticName, SemanticType};
 
     fn name(value: &str) -> SemanticName {
         SemanticName::new(value)
@@ -919,14 +830,8 @@ mod tests {
         destination_port: &str,
     ) -> ModelConnection {
         ModelConnection {
-            source: ModelEndpoint::new(
-                id(source),
-                name(source_port),
-            ),
-            destination: ModelEndpoint::new(
-                id(destination),
-                name(destination_port),
-            ),
+            source: ModelEndpoint::new(id(source), name(source_port)),
+            destination: ModelEndpoint::new(id(destination), name(destination_port)),
         }
     }
 
@@ -970,9 +875,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_model_definition() {
-        let definition = model()
-            .with_member(member("a"))
-            .with_member(member("a"));
+        let definition = model().with_member(member("a")).with_member(member("a"));
 
         assert!(matches!(
             ModelGraph::new(&definition),
@@ -1044,15 +947,9 @@ mod tests {
         let definition = chain();
         let graph = ModelGraph::new(&definition).unwrap();
 
-        assert_eq!(
-            graph.outgoing(&id("a")).unwrap().count(),
-            1
-        );
+        assert_eq!(graph.outgoing(&id("a")).unwrap().count(), 1);
 
-        assert_eq!(
-            graph.incoming(&id("c")).unwrap().count(),
-            1
-        );
+        assert_eq!(graph.incoming(&id("c")).unwrap().count(), 1);
 
         assert!(graph.outgoing(&id("missing")).is_none());
     }
@@ -1075,10 +972,7 @@ mod tests {
         assert_eq!(graph.out_degree(&id("a")), Some(2));
         assert_eq!(graph.in_degree(&id("b")), Some(2));
 
-        assert_eq!(
-            graph.outgoing(&id("a")).unwrap().count(),
-            2
-        );
+        assert_eq!(graph.outgoing(&id("a")).unwrap().count(), 2);
 
         assert!(graph.topological_order().is_ok());
     }
@@ -1107,9 +1001,7 @@ mod tests {
         let definition = chain();
         let graph = ModelGraph::new(&definition).unwrap();
 
-        let reachable = graph
-            .reachable_from(&id("b"))
-            .unwrap();
+        let reachable = graph.reachable_from(&id("b")).unwrap();
 
         assert_eq!(reachable.len(), 2);
         assert_eq!(reachable[0].id.as_str(), "b");
@@ -1253,12 +1145,7 @@ mod tests {
             .with_member(member("connected"))
             .with_member(member("destination"))
             .with_member(member("isolated"))
-            .with_connection(connection(
-                "connected",
-                "out",
-                "destination",
-                "in",
-            ));
+            .with_connection(connection("connected", "out", "destination", "in"));
 
         let graph = ModelGraph::new(&definition).unwrap();
 
@@ -1293,9 +1180,7 @@ mod tests {
         let count = 2_000usize;
 
         for index in 0..count {
-            definition = definition.with_member(member(
-                &format!("member_{index}")
-            ));
+            definition = definition.with_member(member(&format!("member_{index}")));
         }
 
         let graph = ModelGraph::new(&definition).unwrap();
@@ -1311,9 +1196,7 @@ mod tests {
         let mut definition = model();
 
         for index in 0..count {
-            definition = definition.with_member(member(
-                &format!("member_{index}")
-            ));
+            definition = definition.with_member(member(&format!("member_{index}")));
         }
 
         for index in 0..count - 1 {
@@ -1330,9 +1213,7 @@ mod tests {
         assert_eq!(graph.node_count(), count);
         assert_eq!(graph.edge_count(), count - 1);
 
-        let reachable = graph
-            .reachable_from(&id("member_0"))
-            .unwrap();
+        let reachable = graph.reachable_from(&id("member_0")).unwrap();
 
         assert_eq!(reachable.len(), count);
 

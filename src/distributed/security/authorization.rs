@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -107,22 +106,12 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::distributed::error::{
-    DistributedError,
-    DistributedResult,
-};
+use crate::distributed::error::{DistributedError, DistributedResult};
 
-use crate::distributed::security::authentication::{
-    AuthenticationService,
-    SessionId,
-};
+use crate::distributed::security::authentication::{AuthenticationService, SessionId};
 
 use crate::distributed::security::policy::{
-    PolicyAttributes,
-    PolicyEnforcer,
-    PolicyIdentifier,
-    PolicyPermit,
-    PolicyRequest,
+    PolicyAttributes, PolicyEnforcer, PolicyIdentifier, PolicyPermit, PolicyRequest,
 };
 
 /// Supplies trusted runtime attributes for authorization evaluation.
@@ -254,25 +243,17 @@ impl AuthorizationService {
 
         // Resolve the session through the authoritative authentication
         // service. Unknown, expired, or revoked sessions fail closed.
-        let subject = self
-            .authentication
-            .authenticate_session(session_id)?;
+        let subject = self.authentication.authenticate_session(session_id)?;
 
         // Obtain attributes from the configured trusted runtime provider.
         // An attribute-provider failure must never be interpreted as
         // permission.
-        let attributes = self.context_provider.attributes(
-            &subject,
-            &action,
-            &resource,
-        )?;
+        let attributes = self
+            .context_provider
+            .attributes(&subject, &action, &resource)?;
 
         // Construct the existing canonical policy request.
-        let mut request = PolicyRequest::new(
-            subject,
-            action,
-            resource,
-        );
+        let mut request = PolicyRequest::new(subject, action, resource);
 
         // Insert attributes through the policy module's validation API.
         // PolicyRequest also keeps attribute values out of Debug output.
@@ -314,11 +295,7 @@ impl AuthorizationService {
     where
         F: FnOnce(&PolicyPermit) -> DistributedResult<T>,
     {
-        let permit = self.authorize_session(
-            session_id,
-            action,
-            resource,
-        )?;
+        let permit = self.authorize_session(session_id, action, resource)?;
 
         operation(&permit)
     }
@@ -329,10 +306,7 @@ impl AuthorizationService {
     /// Authorization does not own session storage or revocation state.
     /// This method is a convenience boundary that delegates to the
     /// authoritative AuthenticationService.
-    pub fn revoke_session(
-        &self,
-        session_id: &SessionId,
-    ) -> DistributedResult<bool> {
+    pub fn revoke_session(&self, session_id: &SessionId) -> DistributedResult<bool> {
         self.authentication.revoke_session(session_id)
     }
 
@@ -349,10 +323,7 @@ impl AuthorizationService {
 }
 
 impl std::fmt::Debug for AuthorizationService {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("AuthorizationService")
             .field("authentication", &"[AUTHENTICATION SERVICE]")
@@ -369,9 +340,7 @@ impl std::fmt::Debug for AuthorizationService {
 /// data classification or secret management. The context provider remains
 /// responsible for deciding which values are safe and appropriate to
 /// disclose to a policy evaluator.
-pub fn validate_attribute_names(
-    attributes: &PolicyAttributes,
-) -> DistributedResult<()> {
+pub fn validate_attribute_names(attributes: &PolicyAttributes) -> DistributedResult<()> {
     for name in attributes.keys() {
         let normalized = name.to_ascii_lowercase();
 

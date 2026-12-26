@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -143,17 +142,9 @@
 use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
-use crate::ai::ids::{
-    AiModelId,
-    AiTrainingRunId,
-};
+use crate::ai::ids::{AiModelId, AiTrainingRunId};
 
 use crate::ai::requirements::AiRequirements;
 
@@ -163,49 +154,31 @@ use crate::ai::learning::training::TrainingValueRef;
 // VALIDATION HELPERS
 // ============================================================================
 
-fn validate_text(
-    description: &str,
-    value: &str,
-) -> AiResult<()> {
+fn validate_text(description: &str, value: &str) -> AiResult<()> {
     if value.trim().is_empty() {
-        return Err(
-            AiError::new(
-                AiErrorKind::InvalidInput,
-                format!("{description} cannot be empty"),
-            )
-            .with_phase(AiErrorPhase::Validation),
-        );
+        return Err(AiError::new(
+            AiErrorKind::InvalidInput,
+            format!("{description} cannot be empty"),
+        )
+        .with_phase(AiErrorPhase::Validation));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            AiError::new(
-                AiErrorKind::InvalidInput,
-                format!(
-                    "{description} contains control characters"
-                ),
-            )
-            .with_phase(AiErrorPhase::Validation),
-        );
+        return Err(AiError::new(
+            AiErrorKind::InvalidInput,
+            format!("{description} contains control characters"),
+        )
+        .with_phase(AiErrorPhase::Validation));
     }
 
     Ok(())
 }
 
-fn invalid_rl(
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(
-        AiErrorKind::InvalidInput,
-        message,
-    )
-    .with_phase(AiErrorPhase::Validation)
+fn invalid_rl(message: impl Into<String>) -> AiError {
+    AiError::new(AiErrorKind::InvalidInput, message).with_phase(AiErrorPhase::Validation)
 }
 
-fn validate_unique<T>(
-    values: &[T],
-    description: &str,
-) -> AiResult<()>
+fn validate_unique<T>(values: &[T], description: &str) -> AiResult<()>
 where
     T: Ord + fmt::Display,
 {
@@ -213,19 +186,14 @@ where
 
     for value in values {
         if !seen.insert(value) {
-            return Err(invalid_rl(format!(
-                "duplicate {description}: {value}"
-            )));
+            return Err(invalid_rl(format!("duplicate {description}: {value}")));
         }
     }
 
     Ok(())
 }
 
-fn validate_reference(
-    description: &str,
-    reference: &TrainingValueRef,
-) -> AiResult<()> {
+fn validate_reference(description: &str, reference: &TrainingValueRef) -> AiResult<()> {
     validate_text(description, reference.as_str())
 }
 
@@ -236,22 +204,12 @@ fn validate_reference(
 /// Identity of a reinforcement-learning environment declaration.
 ///
 /// This is a symbolic identity, not a physical simulator identity.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct EnvironmentRef(String);
 
 impl EnvironmentRef {
     /// Creates a validated environment reference.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
         validate_text("environment reference", &value)?;
@@ -267,31 +225,18 @@ impl EnvironmentRef {
 }
 
 impl fmt::Display for EnvironmentRef {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
 
 /// Identity of an individual reinforcement-learning episode.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct EpisodeId(String);
 
 impl EpisodeId {
     /// Creates an episode identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
         validate_text("episode identity", &value)?;
@@ -307,10 +252,7 @@ impl EpisodeId {
 }
 
 impl fmt::Display for EpisodeId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -439,20 +381,11 @@ impl EnvironmentContract {
 
     /// Validates the environment declaration.
     pub fn validate(&self) -> AiResult<()> {
-        validate_text(
-            "environment identity",
-            self.identity.as_str(),
-        )?;
+        validate_text("environment identity", self.identity.as_str())?;
 
-        validate_reference(
-            "environment state type",
-            &self.state_type,
-        )?;
+        validate_reference("environment state type", &self.state_type)?;
 
-        validate_reference(
-            "environment action type",
-            &self.action_type,
-        )
+        validate_reference("environment action type", &self.action_type)
     }
 }
 
@@ -472,16 +405,10 @@ pub struct StateRef {
 
 impl StateRef {
     /// Creates a state reference.
-    pub fn new(
-        value: TrainingValueRef,
-        observed: bool,
-    ) -> AiResult<Self> {
+    pub fn new(value: TrainingValueRef, observed: bool) -> AiResult<Self> {
         validate_reference("state reference", &value)?;
 
-        Ok(Self {
-            value,
-            observed,
-        })
+        Ok(Self { value, observed })
     }
 
     /// Returns the underlying symbolic value.
@@ -505,9 +432,7 @@ pub struct ActionRef {
 
 impl ActionRef {
     /// Creates an action reference.
-    pub fn new(
-        value: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn new(value: TrainingValueRef) -> AiResult<Self> {
         validate_reference("action reference", &value)?;
 
         Ok(Self { value })
@@ -554,10 +479,7 @@ pub struct RewardComponent {
 
 impl RewardComponent {
     /// Creates a reward component.
-    pub fn new(
-        identity: impl Into<String>,
-        value: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn new(identity: impl Into<String>, value: TrainingValueRef) -> AiResult<Self> {
         let identity = identity.into();
 
         validate_text("reward component identity", &identity)?;
@@ -571,10 +493,7 @@ impl RewardComponent {
     }
 
     /// Associates a symbolic objective weight.
-    pub fn with_weight(
-        mut self,
-        weight: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn with_weight(mut self, weight: TrainingValueRef) -> AiResult<Self> {
         validate_reference("reward weight", &weight)?;
 
         self.weight = Some(weight);
@@ -611,10 +530,7 @@ pub struct RewardSpecification {
 impl RewardSpecification {
     /// Creates a reward specification.
     #[must_use]
-    pub fn new(
-        aggregation: RewardAggregation,
-        components: Vec<RewardComponent>,
-    ) -> Self {
+    pub fn new(aggregation: RewardAggregation, components: Vec<RewardComponent>) -> Self {
         Self {
             aggregation,
             components,
@@ -641,26 +557,18 @@ impl RewardSpecification {
             ));
         }
 
-        let identities: Vec<&str> = self.components
+        let identities: Vec<&str> = self
+            .components
             .iter()
             .map(|component| component.identity())
             .collect();
 
-        validate_unique(
-            &identities,
-            "reward component identity",
-        )?;
+        validate_unique(&identities, "reward component identity")?;
 
         for component in &self.components {
-            validate_text(
-                "reward component identity",
-                component.identity(),
-            )?;
+            validate_text("reward component identity", component.identity())?;
 
-            validate_reference(
-                "reward component value",
-                component.value(),
-            )?;
+            validate_reference("reward component value", component.value())?;
 
             if let Some(weight) = component.weight() {
                 validate_reference("reward weight", weight)?;
@@ -775,15 +683,9 @@ impl PolicyContract {
     pub fn validate(&self) -> AiResult<()> {
         validate_reference("policy identity", &self.identity)?;
 
-        validate_reference(
-            "policy observation input",
-            &self.observation_input,
-        )?;
+        validate_reference("policy observation input", &self.observation_input)?;
 
-        validate_reference(
-            "policy action output",
-            &self.action_output,
-        )
+        validate_reference("policy action output", &self.action_output)
     }
 }
 
@@ -887,9 +789,7 @@ pub struct ExplorationStrategy {
 
 impl ExplorationStrategy {
     /// Creates an exploration strategy.
-    pub fn new(
-        identity: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn new(identity: TrainingValueRef) -> AiResult<Self> {
         validate_reference("exploration strategy", &identity)?;
 
         Ok(Self {
@@ -972,10 +872,7 @@ impl Discounting {
             }
 
             Self::Symbolic(reference) => {
-                validate_reference(
-                    "symbolic discount factor",
-                    reference,
-                )?;
+                validate_reference("symbolic discount factor", reference)?;
             }
 
             Self::Undiscounted | Self::ExtensionDefined => {}
@@ -1057,10 +954,7 @@ impl Transition {
         }
 
         for component in &reward {
-            validate_reference(
-                "transition reward",
-                component.value(),
-            )?;
+            validate_reference("transition reward", component.value())?;
         }
 
         Ok(Self {
@@ -1112,16 +1006,11 @@ impl Transition {
     /// Validates local transition invariants.
     pub fn validate(&self) -> AiResult<()> {
         if self.reward.is_empty() {
-            return Err(invalid_rl(
-                "transition has no reward components",
-            ));
+            return Err(invalid_rl("transition has no reward components"));
         }
 
         for component in &self.reward {
-            validate_reference(
-                "transition reward",
-                component.value(),
-            )?;
+            validate_reference("transition reward", component.value())?;
         }
 
         Ok(())
@@ -1146,10 +1035,7 @@ pub struct Trajectory {
 impl Trajectory {
     /// Creates an empty trajectory.
     #[must_use]
-    pub fn new(
-        episode: EpisodeId,
-        environment: EnvironmentRef,
-    ) -> Self {
+    pub fn new(episode: EpisodeId, environment: EnvironmentRef) -> Self {
         Self {
             episode,
             environment,
@@ -1161,17 +1047,12 @@ impl Trajectory {
     ///
     /// Sequence numbers must be strictly increasing.
     /// A terminal or truncated transition must be the last transition.
-    pub fn with_transition(
-        mut self,
-        transition: Transition,
-    ) -> AiResult<Self> {
+    pub fn with_transition(mut self, transition: Transition) -> AiResult<Self> {
         transition.validate()?;
 
         if let Some(previous) = self.transitions.last() {
             if transition.sequence() <= previous.sequence() {
-                return Err(invalid_rl(
-                    "trajectory transition sequence must increase",
-                ));
+                return Err(invalid_rl("trajectory transition sequence must increase"));
             }
 
             if previous.boundary() != TransitionBoundary::Continuing {
@@ -1213,40 +1094,29 @@ impl Trajectory {
     /// Returns whether the final transition terminated the environment.
     #[must_use]
     pub fn is_terminated(&self) -> bool {
-        self.transitions.last().is_some_and(
-            |transition| {
-                transition.boundary()
-                    == TransitionBoundary::Terminated
-            },
-        )
+        self.transitions
+            .last()
+            .is_some_and(|transition| transition.boundary() == TransitionBoundary::Terminated)
     }
 
     /// Returns whether the trajectory was truncated.
     #[must_use]
     pub fn is_truncated(&self) -> bool {
-        self.transitions.last().is_some_and(
-            |transition| {
-                transition.boundary()
-                    == TransitionBoundary::Truncated
-            },
-        )
+        self.transitions
+            .last()
+            .is_some_and(|transition| transition.boundary() == TransitionBoundary::Truncated)
     }
 
     /// Validates trajectory structure.
     pub fn validate(&self) -> AiResult<()> {
-        validate_text(
-            "trajectory environment",
-            self.environment.as_str(),
-        )?;
+        validate_text("trajectory environment", self.environment.as_str())?;
 
         for (index, transition) in self.transitions.iter().enumerate() {
             transition.validate()?;
 
             if let Some(next) = self.transitions.get(index + 1) {
                 if next.sequence() <= transition.sequence() {
-                    return Err(invalid_rl(
-                        "trajectory transitions are not ordered",
-                    ));
+                    return Err(invalid_rl("trajectory transitions are not ordered"));
                 }
 
                 if transition.boundary() != TransitionBoundary::Continuing {
@@ -1312,10 +1182,7 @@ pub struct LearningUpdate {
 
 impl LearningUpdate {
     /// Creates an update contract.
-    pub fn new(
-        identity: TrainingValueRef,
-        kind: LearningUpdateKind,
-    ) -> AiResult<Self> {
+    pub fn new(identity: TrainingValueRef, kind: LearningUpdateKind) -> AiResult<Self> {
         validate_reference("learning update identity", &identity)?;
 
         Ok(Self {
@@ -1328,10 +1195,7 @@ impl LearningUpdate {
     }
 
     /// Adds an update input.
-    pub fn with_input(
-        mut self,
-        input: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn with_input(mut self, input: TrainingValueRef) -> AiResult<Self> {
         validate_reference("learning update input", &input)?;
 
         self.inputs.push(input);
@@ -1340,10 +1204,7 @@ impl LearningUpdate {
     }
 
     /// Adds an update output.
-    pub fn with_output(
-        mut self,
-        output: TrainingValueRef,
-    ) -> AiResult<Self> {
+    pub fn with_output(mut self, output: TrainingValueRef) -> AiResult<Self> {
         validate_reference("learning update output", &output)?;
 
         self.outputs.push(output);
@@ -1352,14 +1213,8 @@ impl LearningUpdate {
     }
 
     /// Adds an update dependency.
-    pub fn with_dependency(
-        mut self,
-        dependency: TrainingValueRef,
-    ) -> AiResult<Self> {
-        validate_reference(
-            "learning update dependency",
-            &dependency,
-        )?;
+    pub fn with_dependency(mut self, dependency: TrainingValueRef) -> AiResult<Self> {
+        validate_reference("learning update dependency", &dependency)?;
 
         self.dependencies.push(dependency);
 
@@ -1415,10 +1270,7 @@ impl LearningUpdate {
         }
 
         for dependency in &self.dependencies {
-            validate_reference(
-                "learning update dependency",
-                dependency,
-            )?;
+            validate_reference("learning update dependency", dependency)?;
         }
 
         Ok(())
@@ -1478,29 +1330,20 @@ impl ReinforcementLearningProblem {
 
     /// Associates a canonical AI model identity.
     #[must_use]
-    pub fn with_model(
-        mut self,
-        model: AiModelId,
-    ) -> Self {
+    pub fn with_model(mut self, model: AiModelId) -> Self {
         self.model = Some(model);
         self
     }
 
     /// Associates a canonical training-run identity.
     #[must_use]
-    pub fn with_training_run(
-        mut self,
-        run: AiTrainingRunId,
-    ) -> Self {
+    pub fn with_training_run(mut self, run: AiTrainingRunId) -> Self {
         self.training_run = Some(run);
         self
     }
 
     /// Associates a value function.
-    pub fn with_value_function(
-        mut self,
-        value_function: ValueFunctionContract,
-    ) -> AiResult<Self> {
+    pub fn with_value_function(mut self, value_function: ValueFunctionContract) -> AiResult<Self> {
         value_function.validate()?;
 
         self.value_function = Some(value_function);
@@ -1510,19 +1353,13 @@ impl ReinforcementLearningProblem {
 
     /// Associates an exploration strategy.
     #[must_use]
-    pub fn with_exploration(
-        mut self,
-        exploration: ExplorationStrategy,
-    ) -> Self {
+    pub fn with_exploration(mut self, exploration: ExplorationStrategy) -> Self {
         self.exploration = Some(exploration);
         self
     }
 
     /// Sets discounting semantics.
-    pub fn with_discounting(
-        mut self,
-        discounting: Discounting,
-    ) -> AiResult<Self> {
+    pub fn with_discounting(mut self, discounting: Discounting) -> AiResult<Self> {
         discounting.validate()?;
 
         self.discounting = discounting;
@@ -1532,29 +1369,20 @@ impl ReinforcementLearningProblem {
 
     /// Sets return semantics.
     #[must_use]
-    pub fn with_return_semantics(
-        mut self,
-        semantics: ReturnSemantics,
-    ) -> Self {
+    pub fn with_return_semantics(mut self, semantics: ReturnSemantics) -> Self {
         self.return_semantics = semantics;
         self
     }
 
     /// Replaces AI computational requirements.
     #[must_use]
-    pub fn with_requirements(
-        mut self,
-        requirements: AiRequirements,
-    ) -> Self {
+    pub fn with_requirements(mut self, requirements: AiRequirements) -> Self {
         self.requirements = requirements;
         self
     }
 
     /// Adds a learning update.
-    pub fn with_update(
-        mut self,
-        update: LearningUpdate,
-    ) -> AiResult<Self> {
+    pub fn with_update(mut self, update: LearningUpdate) -> AiResult<Self> {
         update.validate()?;
 
         self.updates.push(update);
@@ -1727,9 +1555,7 @@ impl ReinforcementValidationReport {
     ///
     /// This constructor cannot claim that semantic, mathematical
     /// or execution validation has occurred.
-    pub fn structural(
-        problem: &ReinforcementLearningProblem,
-    ) -> Self {
+    pub fn structural(problem: &ReinforcementLearningProblem) -> Self {
         match problem.validate() {
             Ok(()) => Self {
                 level: ReinforcementValidationLevel::Structural,
@@ -1773,14 +1599,12 @@ mod tests {
     use super::*;
 
     fn reference(value: &str) -> TrainingValueRef {
-        TrainingValueRef::new(value)
-            .expect("valid symbolic reference")
+        TrainingValueRef::new(value).expect("valid symbolic reference")
     }
 
     fn environment() -> EnvironmentContract {
         EnvironmentContract::new(
-            EnvironmentRef::new("environment.simulation")
-                .expect("environment identity"),
+            EnvironmentRef::new("environment.simulation").expect("environment identity"),
             EnvironmentDynamics::Stochastic,
             Observability::FullyObservable,
             EpisodeSemantics::Episodic,
@@ -1804,52 +1628,21 @@ mod tests {
     fn reward() -> RewardSpecification {
         RewardSpecification::new(
             RewardAggregation::Scalar,
-            vec![
-                RewardComponent::new(
-                    "primary",
-                    reference("reward.value"),
-                )
-                .expect("valid reward"),
-            ],
+            vec![RewardComponent::new("primary", reference("reward.value")).expect("valid reward")],
         )
     }
 
     fn problem() -> ReinforcementLearningProblem {
-        ReinforcementLearningProblem::new(
-            environment(),
-            policy(),
-            reward(),
-        )
-        .expect("valid problem")
+        ReinforcementLearningProblem::new(environment(), policy(), reward()).expect("valid problem")
     }
 
-    fn transition(
-        sequence: u128,
-        boundary: TransitionBoundary,
-    ) -> Transition {
+    fn transition(sequence: u128, boundary: TransitionBoundary) -> Transition {
         Transition::new(
             sequence,
-            StateRef::new(
-                reference("state.current"),
-                true,
-            )
-            .expect("state"),
-            ActionRef::new(
-                reference("action.selected"),
-            )
-            .expect("action"),
-            vec![
-                RewardComponent::new(
-                    "reward",
-                    reference("reward.value"),
-                )
-                .expect("reward"),
-            ],
-            StateRef::new(
-                reference("state.next"),
-                true,
-            )
-            .expect("next state"),
+            StateRef::new(reference("state.current"), true).expect("state"),
+            ActionRef::new(reference("action.selected")).expect("action"),
+            vec![RewardComponent::new("reward", reference("reward.value")).expect("reward")],
+            StateRef::new(reference("state.next"), true).expect("next state"),
             boundary,
         )
         .expect("transition")
@@ -1867,10 +1660,7 @@ mod tests {
 
     #[test]
     fn empty_reward_specification_is_rejected() {
-        let result = RewardSpecification::new(
-            RewardAggregation::Scalar,
-            Vec::new(),
-        );
+        let result = RewardSpecification::new(RewardAggregation::Scalar, Vec::new());
 
         assert!(result.validate().is_err());
     }
@@ -1880,16 +1670,8 @@ mod tests {
         let result = RewardSpecification::new(
             RewardAggregation::MultiObjective,
             vec![
-                RewardComponent::new(
-                    "objective",
-                    reference("reward.first"),
-                )
-                .expect("first"),
-                RewardComponent::new(
-                    "objective",
-                    reference("reward.second"),
-                )
-                .expect("second"),
+                RewardComponent::new("objective", reference("reward.first")).expect("first"),
+                RewardComponent::new("objective", reference("reward.second")).expect("second"),
             ],
         );
 
@@ -1913,13 +1695,9 @@ mod tests {
 
     #[test]
     fn symbolic_discounting_is_supported() {
-        assert!(
-            Discounting::Symbolic(
-                reference("discount.factor")
-            )
+        assert!(Discounting::Symbolic(reference("discount.factor"))
             .validate()
-            .is_ok()
-        );
+            .is_ok());
     }
 
     #[test]
@@ -1955,16 +1733,11 @@ mod tests {
     fn trajectory_accepts_ordered_transitions() {
         let trajectory = Trajectory::new(
             EpisodeId::new("episode.one").expect("episode"),
-            EnvironmentRef::new("environment.simulation")
-                .expect("environment"),
+            EnvironmentRef::new("environment.simulation").expect("environment"),
         )
-        .with_transition(
-            transition(1, TransitionBoundary::Continuing),
-        )
+        .with_transition(transition(1, TransitionBoundary::Continuing))
         .expect("first transition")
-        .with_transition(
-            transition(2, TransitionBoundary::Terminated),
-        )
+        .with_transition(transition(2, TransitionBoundary::Terminated))
         .expect("terminal transition");
 
         assert!(trajectory.validate().is_ok());
@@ -1976,17 +1749,12 @@ mod tests {
     fn trajectory_rejects_non_increasing_sequence() {
         let trajectory = Trajectory::new(
             EpisodeId::new("episode.one").expect("episode"),
-            EnvironmentRef::new("environment.simulation")
-                .expect("environment"),
+            EnvironmentRef::new("environment.simulation").expect("environment"),
         )
-        .with_transition(
-            transition(2, TransitionBoundary::Continuing),
-        )
+        .with_transition(transition(2, TransitionBoundary::Continuing))
         .expect("first transition");
 
-        let result = trajectory.with_transition(
-            transition(1, TransitionBoundary::Continuing),
-        );
+        let result = trajectory.with_transition(transition(1, TransitionBoundary::Continuing));
 
         assert!(result.is_err());
     }
@@ -1995,17 +1763,12 @@ mod tests {
     fn trajectory_rejects_transition_after_termination() {
         let trajectory = Trajectory::new(
             EpisodeId::new("episode.one").expect("episode"),
-            EnvironmentRef::new("environment.simulation")
-                .expect("environment"),
+            EnvironmentRef::new("environment.simulation").expect("environment"),
         )
-        .with_transition(
-            transition(1, TransitionBoundary::Terminated),
-        )
+        .with_transition(transition(1, TransitionBoundary::Terminated))
         .expect("terminal transition");
 
-        let result = trajectory.with_transition(
-            transition(2, TransitionBoundary::Continuing),
-        );
+        let result = trajectory.with_transition(transition(2, TransitionBoundary::Continuing));
 
         assert!(result.is_err());
     }
@@ -2014,12 +1777,9 @@ mod tests {
     fn truncation_is_not_mistaken_for_termination() {
         let trajectory = Trajectory::new(
             EpisodeId::new("episode.truncated").expect("episode"),
-            EnvironmentRef::new("environment.simulation")
-                .expect("environment"),
+            EnvironmentRef::new("environment.simulation").expect("environment"),
         )
-        .with_transition(
-            transition(1, TransitionBoundary::Truncated),
-        )
+        .with_transition(transition(1, TransitionBoundary::Truncated))
         .expect("truncated transition");
 
         assert!(trajectory.is_truncated());
@@ -2031,9 +1791,7 @@ mod tests {
         let model = AiModelId::new(1).expect("model");
         let training = AiTrainingRunId::new(2).expect("training");
 
-        let problem = problem()
-            .with_model(model)
-            .with_training_run(training);
+        let problem = problem().with_model(model).with_training_run(training);
 
         assert_eq!(problem.model(), Some(model));
         assert_eq!(problem.training_run(), Some(training));
@@ -2041,23 +1799,18 @@ mod tests {
 
     #[test]
     fn structural_validation_does_not_claim_execution_feasibility() {
-        let report =
-            ReinforcementValidationReport::structural(&problem());
+        let report = ReinforcementValidationReport::structural(&problem());
 
         assert!(report.is_valid());
 
-        assert_eq!(
-            report.level(),
-            ReinforcementValidationLevel::Structural,
-        );
+        assert_eq!(report.level(), ReinforcementValidationLevel::Structural,);
     }
 
     #[test]
     fn requirements_are_preserved() {
         let requirements = AiRequirements::new();
 
-        let problem = problem()
-            .with_requirements(requirements.clone());
+        let problem = problem().with_requirements(requirements.clone());
 
         assert_eq!(problem.requirements(), &requirements);
     }
@@ -2065,8 +1818,7 @@ mod tests {
     #[test]
     fn extension_defined_environment_semantics_are_supported() {
         let environment = EnvironmentContract::new(
-            EnvironmentRef::new("future.environment")
-                .expect("identity"),
+            EnvironmentRef::new("future.environment").expect("identity"),
             EnvironmentDynamics::ExtensionDefined,
             Observability::ExtensionDefined,
             EpisodeSemantics::ExtensionDefined,
@@ -2079,10 +1831,7 @@ mod tests {
 
     #[test]
     fn transition_sequence_supports_large_identifiers() {
-        let transition = transition(
-            u128::MAX,
-            TransitionBoundary::Continuing,
-        );
+        let transition = transition(u128::MAX, TransitionBoundary::Continuing);
 
         assert_eq!(transition.sequence(), u128::MAX);
     }

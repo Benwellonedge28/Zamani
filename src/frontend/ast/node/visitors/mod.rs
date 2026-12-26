@@ -396,11 +396,7 @@ impl fmt::Display for VisitError {
                 ),
             },
 
-            Self::DepthLimitExceeded {
-                limit,
-                depth,
-                node,
-            } => match node {
+            Self::DepthLimitExceeded { limit, depth, node } => match node {
                 Some(node) => write!(
                     formatter,
                     "AST traversal depth limit {limit} exceeded at depth {depth} at {node}"
@@ -412,7 +408,10 @@ impl fmt::Display for VisitError {
             },
 
             Self::Structural { message, node } => match node {
-                Some(node) => write!(formatter, "AST structural traversal error at {node}: {message}"),
+                Some(node) => write!(
+                    formatter,
+                    "AST structural traversal error at {node}: {message}"
+                ),
                 None => write!(formatter, "AST structural traversal error: {message}"),
             },
         }
@@ -903,13 +902,21 @@ pub trait Visit {
     ///
     /// Returning [`VisitDecision::SkipChildren`] prevents child traversal.
     #[inline]
-    fn enter(&mut self, _node: NodeVisit<'_>, _context: &mut VisitContext) -> VisitResult<VisitDecision> {
+    fn enter(
+        &mut self,
+        _node: NodeVisit<'_>,
+        _context: &mut VisitContext,
+    ) -> VisitResult<VisitDecision> {
         Ok(VisitDecision::Continue)
     }
 
     /// Called after all children have been visited.
     #[inline]
-    fn leave(&mut self, _node: NodeVisit<'_>, _context: &mut VisitContext) -> VisitResult<VisitDecision> {
+    fn leave(
+        &mut self,
+        _node: NodeVisit<'_>,
+        _context: &mut VisitContext,
+    ) -> VisitResult<VisitDecision> {
         Ok(VisitDecision::Continue)
     }
 
@@ -999,11 +1006,7 @@ pub trait VisitMut {
 /// process arbitrarily many nodes sequentially.
 pub trait Visitable {
     /// Visits this value using a read-only visitor.
-    fn visit<V: Visit>(
-        &self,
-        visitor: &mut V,
-        context: &mut VisitContext,
-    ) -> VisitResult;
+    fn visit<V: Visit>(&self, visitor: &mut V, context: &mut VisitContext) -> VisitResult;
 
     /// Visits this value using a mutable visitor.
     fn visit_mut<V: VisitMut>(
@@ -1040,11 +1043,7 @@ impl<'a, V: Visit> NodeVisitor<'a, V> {
     /// This is intentionally limited to the node container. Child traversal
     /// belongs to concrete AST structures or the future canonical `walk`
     /// module.
-    pub fn visit_node(
-        &mut self,
-        node: &'a Node,
-        context: &mut VisitContext,
-    ) -> VisitResult {
+    pub fn visit_node(&mut self, node: &'a Node, context: &mut VisitContext) -> VisitResult {
         context.record_node(Some(node.id()))?;
 
         let visit = NodeVisit::new(node, context.depth());
@@ -1084,11 +1083,7 @@ impl<'a, V> NodeVisitorMut<'a, V> {
 
 impl<'a, V: VisitMut> NodeVisitorMut<'a, V> {
     /// Visits a single canonical node without traversing children.
-    pub fn visit_node(
-        &mut self,
-        node: &'a mut Node,
-        context: &mut VisitContext,
-    ) -> VisitResult {
+    pub fn visit_node(&mut self, node: &'a mut Node, context: &mut VisitContext) -> VisitResult {
         let id = node.id();
         context.record_node(Some(id))?;
 
@@ -1314,11 +1309,7 @@ impl VisitMut for NoopVisitorMut {}
 /// Keeping the dispatch here small prevents `mod.rs` from becoming a second
 /// AST implementation.
 #[inline]
-pub fn visit<T, V>(
-    root: &T,
-    visitor: &mut V,
-    context: &mut VisitContext,
-) -> VisitResult
+pub fn visit<T, V>(root: &T, visitor: &mut V, context: &mut VisitContext) -> VisitResult
 where
     T: Visitable + ?Sized,
     V: Visit,
@@ -1328,11 +1319,7 @@ where
 
 /// Visit all nodes using a caller-provided mutable visitor.
 #[inline]
-pub fn visit_mut<T, V>(
-    root: &mut T,
-    visitor: &mut V,
-    context: &mut VisitContext,
-) -> VisitResult
+pub fn visit_mut<T, V>(root: &mut T, visitor: &mut V, context: &mut VisitContext) -> VisitResult
 where
     T: Visitable + ?Sized,
     V: VisitMut,
@@ -1345,11 +1332,7 @@ where
 /// This helper does not invent child relationships. It is intended for
 /// foundational nodes and tests.
 #[inline]
-pub fn visit_node<V>(
-    node: &Node,
-    visitor: &mut V,
-    context: &mut VisitContext,
-) -> VisitResult
+pub fn visit_node<V>(node: &Node, visitor: &mut V, context: &mut VisitContext) -> VisitResult
 where
     V: Visit,
 {
@@ -1509,8 +1492,7 @@ mod tests {
     #[test]
     fn find_kind_finds_exact_kind() {
         let node = test_node();
-        let mut visitor =
-            FindKindVisitor::new(NodeKind::core(CoreNodeKind::Identifier));
+        let mut visitor = FindKindVisitor::new(NodeKind::core(CoreNodeKind::Identifier));
         let mut context = VisitContext::unlimited();
 
         let result = visit_node(&node, &mut visitor, &mut context);
@@ -1522,8 +1504,7 @@ mod tests {
     #[test]
     fn find_kind_does_not_match_other_kind() {
         let node = test_node();
-        let mut visitor =
-            FindKindVisitor::new(NodeKind::core(CoreNodeKind::Function));
+        let mut visitor = FindKindVisitor::new(NodeKind::core(CoreNodeKind::Function));
         let mut context = VisitContext::unlimited();
 
         let result = visit_node(&node, &mut visitor, &mut context);
@@ -1603,8 +1584,7 @@ mod tests {
         let mut context = VisitContext::unlimited();
 
         visit_node(&core_node, &mut visitor, &mut context).expect("core visit");
-        visit_node(&extension_node, &mut visitor, &mut context)
-            .expect("extension visit");
+        visit_node(&extension_node, &mut visitor, &mut context).expect("extension visit");
 
         assert_eq!(visitor.core, 1);
         assert_eq!(visitor.extension, 1);

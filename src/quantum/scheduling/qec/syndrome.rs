@@ -129,19 +129,13 @@ pub enum SyndromeSchedulingError {
     EmptyPlan,
 
     /// A required identifier was duplicated.
-    DuplicateStabilizer {
-        stabilizer: StabilizerId,
-    },
+    DuplicateStabilizer { stabilizer: StabilizerId },
 
     /// A check contains no data qubits.
-    EmptyDataQubits {
-        stabilizer: StabilizerId,
-    },
+    EmptyDataQubits { stabilizer: StabilizerId },
 
     /// A check contains no ancilla when its extraction mode requires one.
-    MissingAncilla {
-        stabilizer: StabilizerId,
-    },
+    MissingAncilla { stabilizer: StabilizerId },
 
     /// The same physical qubit was assigned more than once in a single role
     /// set where uniqueness is required.
@@ -166,9 +160,7 @@ pub enum SyndromeSchedulingError {
     },
 
     /// A check depends directly on itself.
-    SelfDependency {
-        stabilizer: StabilizerId,
-    },
+    SelfDependency { stabilizer: StabilizerId },
 
     /// The declared dependency graph contains a cycle.
     DependencyCycle,
@@ -180,24 +172,17 @@ pub enum SyndromeSchedulingError {
     },
 
     /// A classical-feedback dependency is incomplete.
-    MissingFeedbackSource {
-        stabilizer: StabilizerId,
-    },
+    MissingFeedbackSource { stabilizer: StabilizerId },
 
     /// The requested measurement mode is inconsistent with the extraction
     /// contract.
-    InvalidMeasurementConfiguration {
-        stabilizer: StabilizerId,
-    },
+    InvalidMeasurementConfiguration { stabilizer: StabilizerId },
 
     /// A plan contains a numerical value that cannot be represented safely.
     NumericOverflow,
 
     /// A caller attempted to exceed an explicitly configured capacity.
-    CapacityExceeded {
-        requested: u64,
-        capacity: u64,
-    },
+    CapacityExceeded { requested: u64, capacity: u64 },
 }
 
 impl fmt::Display for SyndromeSchedulingError {
@@ -216,10 +201,7 @@ impl fmt::Display for SyndromeSchedulingError {
                 )
             }
             Self::MissingAncilla { stabilizer } => {
-                write!(
-                    formatter,
-                    "stabilizer {stabilizer} requires an ancilla"
-                )
+                write!(formatter, "stabilizer {stabilizer} requires an ancilla")
             }
             Self::DuplicateQubit { stabilizer, qubit } => {
                 write!(
@@ -249,16 +231,10 @@ impl fmt::Display for SyndromeSchedulingError {
                 )
             }
             Self::SelfDependency { stabilizer } => {
-                write!(
-                    formatter,
-                    "stabilizer {stabilizer} depends on itself"
-                )
+                write!(formatter, "stabilizer {stabilizer} depends on itself")
             }
             Self::DependencyCycle => {
-                write!(
-                    formatter,
-                    "syndrome dependency graph contains a cycle"
-                )
+                write!(formatter, "syndrome dependency graph contains a cycle")
             }
             Self::InvalidRoundDependency {
                 predecessor,
@@ -285,7 +261,10 @@ impl fmt::Display for SyndromeSchedulingError {
                 )
             }
             Self::NumericOverflow => {
-                write!(formatter, "numeric overflow while constructing syndrome plan")
+                write!(
+                    formatter,
+                    "numeric overflow while constructing syndrome plan"
+                )
             }
             Self::CapacityExceeded {
                 requested,
@@ -592,11 +571,7 @@ pub struct SyndromeCheck {
 impl SyndromeCheck {
     /// Creates a syndrome check.
     #[must_use]
-    pub fn new(
-        stabilizer: StabilizerId,
-        round: SyndromeRound,
-        basis: SyndromeBasis,
-    ) -> Self {
+    pub fn new(stabilizer: StabilizerId, round: SyndromeRound, basis: SyndromeBasis) -> Self {
         Self {
             id: SyndromeCheckId::new(stabilizer),
             round,
@@ -672,20 +647,14 @@ impl SyndromeCheck {
 
     /// Sets the measurement mode.
     #[must_use]
-    pub fn with_measurement_mode(
-        mut self,
-        mode: SyndromeMeasurementMode,
-    ) -> Self {
+    pub fn with_measurement_mode(mut self, mode: SyndromeMeasurementMode) -> Self {
         self.measurement_mode = mode;
         self
     }
 
     /// Sets the ancilla preparation requirement.
     #[must_use]
-    pub fn with_ancilla_preparation(
-        mut self,
-        preparation: AncillaPreparation,
-    ) -> Self {
+    pub fn with_ancilla_preparation(mut self, preparation: AncillaPreparation) -> Self {
         self.ancilla_preparation = preparation;
         self
     }
@@ -785,10 +754,7 @@ impl SyndromeCheck {
                     });
                 }
             }
-        } else if !matches!(
-            self.ancilla_preparation,
-            AncillaPreparation::None
-        ) {
+        } else if !matches!(self.ancilla_preparation, AncillaPreparation::None) {
             return Err(SyndromeSchedulingError::MissingAncilla {
                 stabilizer: self.stabilizer(),
             });
@@ -952,10 +918,7 @@ impl SyndromeExtractionPlan {
     }
 
     /// Adds a complete round.
-    pub fn push_round(
-        &mut self,
-        round: SyndromeRoundPlan,
-    ) -> SyndromeResult<()> {
+    pub fn push_round(&mut self, round: SyndromeRoundPlan) -> SyndromeResult<()> {
         if self
             .rounds
             .iter()
@@ -1015,24 +978,18 @@ impl SyndromeExtractionPlan {
         for round in &self.rounds {
             for check in round.checks() {
                 for dependency in check.dependencies() {
-                    let Some(predecessor) =
-                        self.find_check(*dependency)
-                    else {
-                        return Err(
-                            SyndromeSchedulingError::UnknownDependency {
-                                stabilizer: check.stabilizer(),
-                                dependency: dependency.stabilizer(),
-                            },
-                        );
+                    let Some(predecessor) = self.find_check(*dependency) else {
+                        return Err(SyndromeSchedulingError::UnknownDependency {
+                            stabilizer: check.stabilizer(),
+                            dependency: dependency.stabilizer(),
+                        });
                     };
 
                     if predecessor.round().value() >= check.round().value() {
-                        return Err(
-                            SyndromeSchedulingError::InvalidRoundDependency {
-                                predecessor: predecessor.stabilizer(),
-                                successor: check.stabilizer(),
-                            },
-                        );
+                        return Err(SyndromeSchedulingError::InvalidRoundDependency {
+                            predecessor: predecessor.stabilizer(),
+                            successor: check.stabilizer(),
+                        });
                     }
                 }
             }
@@ -1045,10 +1002,7 @@ impl SyndromeExtractionPlan {
 
     /// Finds a syndrome check by its scheduling identifier.
     #[must_use]
-    pub fn find_check(
-        &self,
-        id: SyndromeCheckId,
-    ) -> Option<&SyndromeCheck> {
+    pub fn find_check(&self, id: SyndromeCheckId) -> Option<&SyndromeCheck> {
         self.rounds
             .iter()
             .flat_map(SyndromeRoundPlan::checks)
@@ -1104,10 +1058,7 @@ impl SyndromeExtractionPlan {
     fn validate_acyclic(&self) -> SyndromeResult<()> {
         let checks = self.checks_deterministic();
 
-        let mut state = std::collections::BTreeMap::<
-            SyndromeCheckId,
-            VisitState,
-        >::new();
+        let mut state = std::collections::BTreeMap::<SyndromeCheckId, VisitState>::new();
 
         for check in &checks {
             state.insert(check.id(), VisitState::Unvisited);
@@ -1118,8 +1069,7 @@ impl SyndromeExtractionPlan {
                 continue;
             }
 
-            let mut stack: Vec<(SyndromeCheckId, usize)> =
-                vec![(check.id(), 0)];
+            let mut stack: Vec<(SyndromeCheckId, usize)> = vec![(check.id(), 0)];
 
             while let Some((current, next_dependency)) = stack.last_mut() {
                 if *next_dependency == 0 {
@@ -1134,28 +1084,23 @@ impl SyndromeExtractionPlan {
                 };
 
                 if *next_dependency < current_check.dependencies().len() {
-                    let dependency =
-                        current_check.dependencies()[*next_dependency];
+                    let dependency = current_check.dependencies()[*next_dependency];
 
                     *next_dependency += 1;
 
                     match state.get(&dependency) {
                         Some(VisitState::Active) => {
-                            return Err(
-                                SyndromeSchedulingError::DependencyCycle
-                            );
+                            return Err(SyndromeSchedulingError::DependencyCycle);
                         }
                         Some(VisitState::Visited) => {}
                         Some(VisitState::Unvisited) => {
                             stack.push((dependency, 0));
                         }
                         None => {
-                            return Err(
-                                SyndromeSchedulingError::UnknownDependency {
-                                    stabilizer: current_check.stabilizer(),
-                                    dependency: dependency.stabilizer(),
-                                },
-                            );
+                            return Err(SyndromeSchedulingError::UnknownDependency {
+                                stabilizer: current_check.stabilizer(),
+                                dependency: dependency.stabilizer(),
+                            });
                         }
                     }
                 } else {
@@ -1215,10 +1160,7 @@ impl SyndromePlanBuilder {
     }
 
     /// Adds a round.
-    pub fn push_round(
-        &mut self,
-        round: SyndromeRoundPlan,
-    ) -> SyndromeResult<()> {
+    pub fn push_round(&mut self, round: SyndromeRoundPlan) -> SyndromeResult<()> {
         self.plan.push_round(round)
     }
 
@@ -1266,10 +1208,7 @@ pub struct SyndromeDependency {
 impl SyndromeDependency {
     /// Creates a dependency edge.
     #[must_use]
-    pub const fn new(
-        predecessor: SyndromeCheckId,
-        successor: SyndromeCheckId,
-    ) -> Self {
+    pub const fn new(predecessor: SyndromeCheckId, successor: SyndromeCheckId) -> Self {
         Self {
             predecessor,
             successor,
@@ -1299,9 +1238,7 @@ pub struct SyndromeSchedulingRequirements {
 
 impl SyndromeSchedulingRequirements {
     /// Builds scheduling requirements from a validated syndrome plan.
-    pub fn from_plan(
-        plan: &SyndromeExtractionPlan,
-    ) -> SyndromeResult<Self> {
+    pub fn from_plan(plan: &SyndromeExtractionPlan) -> SyndromeResult<Self> {
         plan.validate()?;
 
         let checks = plan
@@ -1314,19 +1251,11 @@ impl SyndromeSchedulingRequirements {
 
         for check in plan.checks_deterministic() {
             for predecessor in check.dependencies() {
-                dependencies.push(SyndromeDependency::new(
-                    *predecessor,
-                    check.id(),
-                ));
+                dependencies.push(SyndromeDependency::new(*predecessor, check.id()));
             }
         }
 
-        dependencies.sort_by_key(|dependency| {
-            (
-                dependency.predecessor(),
-                dependency.successor(),
-            )
-        });
+        dependencies.sort_by_key(|dependency| (dependency.predecessor(), dependency.successor()));
 
         Ok(Self {
             checks,
@@ -1386,11 +1315,7 @@ mod tests {
 
     #[test]
     fn check_requires_data_qubits() {
-        let check = SyndromeCheck::new(
-            stabilizer(0),
-            SyndromeRound::new(0),
-            SyndromeBasis::Z,
-        );
+        let check = SyndromeCheck::new(stabilizer(0), SyndromeRound::new(0), SyndromeBasis::Z);
 
         assert!(matches!(
             check.validate(),
@@ -1402,12 +1327,8 @@ mod tests {
     fn self_dependency_is_rejected() {
         let id = SyndromeCheckId::new(stabilizer(0));
 
-        let check = SyndromeCheck::new(
-            stabilizer(0),
-            SyndromeRound::new(0),
-            SyndromeBasis::Z,
-        )
-        .depends_on(id);
+        let check = SyndromeCheck::new(stabilizer(0), SyndromeRound::new(0), SyndromeBasis::Z)
+            .depends_on(id);
 
         assert!(matches!(
             check.validate(),
@@ -1417,13 +1338,9 @@ mod tests {
 
     #[test]
     fn required_feedback_needs_source() {
-        let feedback =
-            SyndromeFeedback::required(Vec::new());
+        let feedback = SyndromeFeedback::required(Vec::new());
 
-        assert_eq!(
-            feedback.requirement(),
-            FeedbackRequirement::Required
-        );
+        assert_eq!(feedback.requirement(), FeedbackRequirement::Required);
         assert!(feedback.sources().is_empty());
     }
 

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -189,10 +188,7 @@ impl EvaluationBudget {
 
     /// Create an explicitly bounded evaluation budget.
     #[must_use]
-    pub const fn bounded(
-        max_work_units: u64,
-        max_dependency_edges: u64,
-    ) -> Self {
+    pub const fn bounded(max_work_units: u64, max_dependency_edges: u64) -> Self {
         Self {
             max_work_units: Some(max_work_units),
             max_dependency_edges: Some(max_dependency_edges),
@@ -406,10 +402,7 @@ impl<V> EvaluationOutcome<V> {
     }
 
     /// Transform a constant value while preserving every non-constant outcome.
-    pub fn map_constant<U>(
-        self,
-        transform: impl FnOnce(V) -> U,
-    ) -> EvaluationOutcome<U> {
+    pub fn map_constant<U>(self, transform: impl FnOnce(V) -> U) -> EvaluationOutcome<U> {
         match self {
             Self::Constant(value) => EvaluationOutcome::Constant(transform(value)),
             Self::Symbolic => EvaluationOutcome::Symbolic,
@@ -531,9 +524,7 @@ impl fmt::Display for HdlExpressionError {
                      expected {expected:?}, received {actual:?}"
                 )
             }
-            Self::PolicyDenied => {
-                formatter.write_str("HDL expression evaluation denied by policy")
-            }
+            Self::PolicyDenied => formatter.write_str("HDL expression evaluation denied by policy"),
             Self::BudgetExhausted => {
                 formatter.write_str("HDL expression evaluation budget exhausted")
             }
@@ -669,10 +660,9 @@ where
 #[cfg(test)]
 mod tests {
     use super::{
-        DeferredReason, EffectKnowledge, EvaluationBudget, EvaluationMode,
-        EvaluationOutcome, EffectPolicy, HdlEvaluationRequest,
-        HdlEvaluationResult, HdlExpressionEngine, NonConstantReason,
-        evaluate_expression,
+        evaluate_expression, DeferredReason, EffectKnowledge, EffectPolicy, EvaluationBudget,
+        EvaluationMode, EvaluationOutcome, HdlEvaluationRequest, HdlEvaluationResult,
+        HdlExpressionEngine, NonConstantReason,
     };
     use crate::frontend::ast::node::node_id::NodeId;
     use crate::hdl::expressions::{HdlExpressionRole, HdlExpressionUse};
@@ -699,9 +689,7 @@ mod tests {
 
         assert_eq!(
             mapped,
-            EvaluationOutcome::<String>::Deferred(
-                DeferredReason::RequiresTypeResolution
-            )
+            EvaluationOutcome::<String>::Deferred(DeferredReason::RequiresTypeResolution)
         );
     }
 
@@ -723,8 +711,14 @@ mod tests {
 
     #[test]
     fn effect_policy_is_explicit() {
-        assert_ne!(EffectPolicy::RequirePure, EffectPolicy::AllowPermittedEffects);
-        assert_ne!(EffectPolicy::RequirePure, EffectPolicy::RejectUnknownEffects);
+        assert_ne!(
+            EffectPolicy::RequirePure,
+            EffectPolicy::AllowPermittedEffects
+        );
+        assert_ne!(
+            EffectPolicy::RequirePure,
+            EffectPolicy::RejectUnknownEffects
+        );
     }
 
     // Full engine integration tests belong beside the canonical AST graph

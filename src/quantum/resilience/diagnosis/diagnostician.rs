@@ -222,20 +222,10 @@ use core::num::NonZeroU64;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::quantum::resilience::detection::detector::{
-    DetectionClassification,
-    DetectionConfidence,
-    DetectionOutput,
-    DetectionSequence,
-    DetectionSignal,
-    DetectorIdentity,
-    ObservationId,
-    SignalId,
+    DetectionClassification, DetectionConfidence, DetectionOutput, DetectionSequence,
+    DetectionSignal, DetectorIdentity, ObservationId, SignalId,
 };
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 use crate::quantum::resilience::model::incident::Incident;
 
 // =============================================================================
@@ -243,8 +233,7 @@ use crate::quantum::resilience::model::incident::Incident;
 // =============================================================================
 
 /// Stable schema identifier for the diagnosis contract.
-pub const DIAGNOSIS_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.diagnosis.diagnostician";
+pub const DIAGNOSIS_SCHEMA_ID: &str = "zamani.quantum.resilience.diagnosis.diagnostician";
 
 /// Semantic version of the diagnosis contract.
 pub const DIAGNOSIS_SCHEMA_VERSION: u16 = 1;
@@ -321,17 +310,12 @@ impl ContributorIdentity {
     ///
     /// Empty names and versions are rejected because they cannot form a stable
     /// machine-readable identity.
-    pub fn new(
-        name: impl Into<String>,
-        version: impl Into<String>,
-    ) -> ResilienceResult<Self> {
+    pub fn new(name: impl Into<String>, version: impl Into<String>) -> ResilienceResult<Self> {
         let name = name.into();
         let version = version.into();
 
         if name.trim().is_empty() || version.trim().is_empty() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
         Ok(Self { name, version })
@@ -482,9 +466,7 @@ impl DiagnosisConfidence {
     /// Creates validated diagnosis confidence.
     pub fn new(value: f64) -> ResilienceResult<Self> {
         if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
         Ok(Self(value))
@@ -540,8 +522,7 @@ impl Eq for DiagnosisConfidence {}
 
 impl Ord for DiagnosisConfidence {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.partial_cmp(other)
-            .unwrap_or(Ordering::Equal)
+        self.partial_cmp(other).unwrap_or(Ordering::Equal)
     }
 }
 
@@ -577,10 +558,8 @@ impl EvidenceReference {
     /// for deterministic equality and ordering. No arithmetic interpretation
     /// is performed here.
     pub fn from_signal(signal: &DetectionSignal) -> ResilienceResult<Self> {
-        let detector = ContributorIdentity::new(
-            signal.detector().name(),
-            signal.detector().version(),
-        )?;
+        let detector =
+            ContributorIdentity::new(signal.detector().name(), signal.detector().version())?;
 
         Ok(Self {
             signal_id: signal.id(),
@@ -776,11 +755,7 @@ impl DiagnosisRequest {
             left.metadata()
                 .sequence()
                 .cmp(&right.metadata().sequence())
-                .then_with(|| {
-                    left.metadata()
-                        .detector()
-                        .cmp(right.metadata().detector())
-                })
+                .then_with(|| left.metadata().detector().cmp(right.metadata().detector()))
         });
 
         Self {
@@ -968,10 +943,7 @@ impl Diagnosis {
     /// This allocates a result collection and is therefore intended for callers
     /// that explicitly need materialized filtering.
     #[must_use]
-    pub fn findings_for(
-        &self,
-        category: &DiagnosisCategory,
-    ) -> Vec<&DiagnosisFinding> {
+    pub fn findings_for(&self, category: &DiagnosisCategory) -> Vec<&DiagnosisFinding> {
         self.findings
             .iter()
             .filter(|finding| finding.category() == category)
@@ -1012,10 +984,7 @@ pub trait DiagnosisContributor {
     fn identity(&self) -> &ContributorIdentity;
 
     /// Produces diagnosis findings from the supplied request.
-    fn diagnose(
-        &mut self,
-        request: &DiagnosisRequest,
-    ) -> ResilienceResult<Vec<DiagnosisFinding>>;
+    fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Vec<DiagnosisFinding>>;
 
     /// Returns whether the contributor is currently available.
     ///
@@ -1043,10 +1012,7 @@ pub trait DiagnosisContributorObject {
     fn identity(&self) -> &ContributorIdentity;
 
     /// Runs diagnosis.
-    fn diagnose(
-        &mut self,
-        request: &DiagnosisRequest,
-    ) -> ResilienceResult<Vec<DiagnosisFinding>>;
+    fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Vec<DiagnosisFinding>>;
 
     /// Returns availability.
     fn is_available(&self) -> bool {
@@ -1065,10 +1031,7 @@ where
         DiagnosisContributor::identity(self)
     }
 
-    fn diagnose(
-        &mut self,
-        request: &DiagnosisRequest,
-    ) -> ResilienceResult<Vec<DiagnosisFinding>> {
+    fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Vec<DiagnosisFinding>> {
         DiagnosisContributor::diagnose(self, request)
     }
 
@@ -1223,10 +1186,7 @@ impl Diagnostician {
     /// Registers one contributor.
     ///
     /// No fixed contributor count is imposed.
-    pub fn register(
-        &mut self,
-        contributor: Box<dyn DiagnosisContributorObject>,
-    ) {
+    pub fn register(&mut self, contributor: Box<dyn DiagnosisContributorObject>) {
         self.contributors.push(contributor);
     }
 
@@ -1271,15 +1231,11 @@ impl Diagnostician {
     ///     return immutable Diagnosis
     ///
     /// No recovery or adaptation occurs here.
-    pub fn diagnose(
-        &mut self,
-        request: &DiagnosisRequest,
-    ) -> ResilienceResult<Diagnosis> {
+    pub fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Diagnosis> {
         self.validate_request(request)?;
 
         let evidence = collect_evidence(request)?;
-        let (examined_signal_count, actionable_signal_count) =
-            signal_counts(request);
+        let (examined_signal_count, actionable_signal_count) = signal_counts(request);
 
         let mut findings = Vec::new();
         let mut contributors = BTreeSet::new();
@@ -1290,9 +1246,7 @@ impl Diagnostician {
                     continue;
                 }
 
-                return Err(ResilienceError::new(
-                    ResilienceErrorCode::DiagnosisFailed,
-                ));
+                return Err(ResilienceError::new(ResilienceErrorCode::DiagnosisFailed));
             }
 
             let contributor_identity = contributor.identity().clone();
@@ -1312,9 +1266,7 @@ impl Diagnostician {
         let conflict = detect_conflict(&findings);
 
         if conflict && self.config.reject_conflicting_findings() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::DiagnosisConflict,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::DiagnosisConflict));
         }
 
         let contributors = contributors.into_iter().collect();
@@ -1331,10 +1283,7 @@ impl Diagnostician {
         ))
     }
 
-    fn validate_request(
-        &self,
-        request: &DiagnosisRequest,
-    ) -> ResilienceResult<()> {
+    fn validate_request(&self, request: &DiagnosisRequest) -> ResilienceResult<()> {
         if self.config.reject_empty_input() && request.is_empty() {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::InsufficientEvidence,
@@ -1373,9 +1322,7 @@ impl Diagnostician {
 // Evidence collection
 // =============================================================================
 
-fn collect_evidence(
-    request: &DiagnosisRequest,
-) -> ResilienceResult<Vec<EvidenceReference>> {
+fn collect_evidence(request: &DiagnosisRequest) -> ResilienceResult<Vec<EvidenceReference>> {
     let mut evidence_by_signal = BTreeMap::<SignalId, EvidenceReference>::new();
 
     for output in request.outputs() {
@@ -1386,9 +1333,7 @@ fn collect_evidence(
 
             let evidence = EvidenceReference::from_signal(signal)?;
 
-            evidence_by_signal
-                .entry(signal.id())
-                .or_insert(evidence);
+            evidence_by_signal.entry(signal.id()).or_insert(evidence);
         }
     }
 
@@ -1422,9 +1367,7 @@ fn signal_counts(request: &DiagnosisRequest) -> (usize, usize) {
 // Finding validation
 // =============================================================================
 
-fn validate_finding(
-    finding: &DiagnosisFinding,
-) -> ResilienceResult<()> {
+fn validate_finding(finding: &DiagnosisFinding) -> ResilienceResult<()> {
     if finding.contributor().name().trim().is_empty()
         || finding.contributor().version().trim().is_empty()
     {
@@ -1508,14 +1451,10 @@ fn detect_conflict(findings: &[DiagnosisFinding]) -> bool {
 
     (has_no_condition && has_actionable)
         || (has_security
-            && findings
-                .iter()
-                .any(|finding| {
-                    !matches!(
-                        finding.category(),
-                        DiagnosisCategory::Security
-                    ) && finding.category().is_actionable()
-                }))
+            && findings.iter().any(|finding| {
+                !matches!(finding.category(), DiagnosisCategory::Security)
+                    && finding.category().is_actionable()
+            }))
 }
 
 // =============================================================================
@@ -1534,10 +1473,7 @@ pub fn diagnose_with_contributors(
     config: DiagnosticianConfig,
     contributors: &mut [Box<dyn DiagnosisContributorObject>],
 ) -> ResilienceResult<Diagnosis> {
-    let mut diagnostician = Diagnostician::new(
-        config,
-        std::mem::take(&mut contributors.to_vec()),
-    );
+    let mut diagnostician = Diagnostician::new(config, std::mem::take(&mut contributors.to_vec()));
 
     diagnostician.diagnose(request)
 }
@@ -1563,45 +1499,24 @@ pub struct DetectionClassificationContributor {
 
 impl DetectionClassificationContributor {
     /// Creates the baseline contributor.
-    pub fn new(
-        version: impl Into<String>,
-    ) -> ResilienceResult<Self> {
+    pub fn new(version: impl Into<String>) -> ResilienceResult<Self> {
         Ok(Self {
-            identity: ContributorIdentity::new(
-                "zamani.detection-classification",
-                version,
-            )?,
+            identity: ContributorIdentity::new("zamani.detection-classification", version)?,
         })
     }
 
-    fn category(
-        classification: DetectionClassification,
-    ) -> DiagnosisCategory {
+    fn category(classification: DetectionClassification) -> DiagnosisCategory {
         match classification {
-            DetectionClassification::NoCondition => {
-                DiagnosisCategory::NoCondition
-            }
+            DetectionClassification::NoCondition => DiagnosisCategory::NoCondition,
             DetectionClassification::Anomaly => DiagnosisCategory::Anomaly,
             DetectionClassification::Fault => DiagnosisCategory::Fault,
-            DetectionClassification::Degradation => {
-                DiagnosisCategory::Resource
-            }
-            DetectionClassification::Unavailability => {
-                DiagnosisCategory::Resource
-            }
-            DetectionClassification::Timeout => {
-                DiagnosisCategory::Timeout
-            }
-            DetectionClassification::ExecutionFailure => {
-                DiagnosisCategory::ExecutionFailure
-            }
+            DetectionClassification::Degradation => DiagnosisCategory::Resource,
+            DetectionClassification::Unavailability => DiagnosisCategory::Resource,
+            DetectionClassification::Timeout => DiagnosisCategory::Timeout,
+            DetectionClassification::ExecutionFailure => DiagnosisCategory::ExecutionFailure,
             DetectionClassification::QecSignal => DiagnosisCategory::Qec,
-            DetectionClassification::HardwareSignal => {
-                DiagnosisCategory::Hardware
-            }
-            DetectionClassification::Inconclusive => {
-                DiagnosisCategory::Unknown
-            }
+            DetectionClassification::HardwareSignal => DiagnosisCategory::Hardware,
+            DetectionClassification::Inconclusive => DiagnosisCategory::Unknown,
         }
     }
 }
@@ -1611,10 +1526,7 @@ impl DiagnosisContributor for DetectionClassificationContributor {
         &self.identity
     }
 
-    fn diagnose(
-        &mut self,
-        request: &DiagnosisRequest,
-    ) -> ResilienceResult<Vec<DiagnosisFinding>> {
+    fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Vec<DiagnosisFinding>> {
         let mut findings = Vec::new();
         let mut seen = BTreeSet::<SignalId>::new();
 
@@ -1628,11 +1540,9 @@ impl DiagnosisContributor for DetectionClassificationContributor {
                     continue;
                 }
 
-                let evidence =
-                    EvidenceReference::from_signal(signal)?;
+                let evidence = EvidenceReference::from_signal(signal)?;
 
-                let confidence =
-                    DiagnosisConfidence::new(signal.confidence().value())?;
+                let confidence = DiagnosisConfidence::new(signal.confidence().value())?;
 
                 findings.push(DiagnosisFinding::new(
                     Self::category(signal.classification()),
@@ -1665,17 +1575,10 @@ mod tests {
     }
 
     impl StaticContributor {
-        fn new(
-            name: &str,
-            category: DiagnosisCategory,
-            confidence: DiagnosisConfidence,
-        ) -> Self {
+        fn new(name: &str, category: DiagnosisCategory, confidence: DiagnosisConfidence) -> Self {
             Self {
-                identity: ContributorIdentity::new(
-                    name,
-                    "1",
-                )
-                .expect("test contributor identity must be valid"),
+                identity: ContributorIdentity::new(name, "1")
+                    .expect("test contributor identity must be valid"),
                 category,
                 confidence,
             }
@@ -1704,17 +1607,11 @@ mod tests {
     }
 
     fn diagnosis_id(value: u64) -> DiagnosisId {
-        DiagnosisId::new(
-            NonZeroU64::new(value)
-                .expect("test diagnosis ID must be non-zero"),
-        )
+        DiagnosisId::new(NonZeroU64::new(value).expect("test diagnosis ID must be non-zero"))
     }
 
     fn sequence(value: u64) -> DetectionSequence {
-        DetectionSequence::new(
-            NonZeroU64::new(value)
-                .expect("test sequence must be non-zero"),
-        )
+        DetectionSequence::new(NonZeroU64::new(value).expect("test sequence must be non-zero"))
     }
 
     #[test]
@@ -1745,16 +1642,12 @@ mod tests {
 
     #[test]
     fn contributor_identity_rejects_empty_name() {
-        assert!(
-            ContributorIdentity::new("", "1").is_err()
-        );
+        assert!(ContributorIdentity::new("", "1").is_err());
     }
 
     #[test]
     fn contributor_identity_rejects_empty_version() {
-        assert!(
-            ContributorIdentity::new("classifier", "").is_err()
-        );
+        assert!(ContributorIdentity::new("classifier", "").is_err());
     }
 
     #[test]
@@ -1772,11 +1665,7 @@ mod tests {
 
     #[test]
     fn configuration_is_explicit() {
-        let config = DiagnosticianConfig::new(
-            true,
-            true,
-            false,
-        );
+        let config = DiagnosticianConfig::new(true, true, false);
 
         assert!(config.reject_conflicting_findings());
         assert!(config.reject_empty_input());
@@ -1808,9 +1697,7 @@ mod tests {
 
     #[test]
     fn finding_normalizes_evidence_order() {
-        let contributor =
-            ContributorIdentity::new("test", "1")
-                .expect("valid test contributor");
+        let contributor = ContributorIdentity::new("test", "1").expect("valid test contributor");
 
         let finding = DiagnosisFinding::new(
             DiagnosisCategory::Anomaly,
@@ -1820,24 +1707,18 @@ mod tests {
             Some("  explanation  ".to_owned()),
         );
 
-        assert_eq!(
-            finding.explanation(),
-            Some("explanation")
-        );
+        assert_eq!(finding.explanation(), Some("explanation"));
 
         assert!(finding.evidence().is_empty());
     }
 
     #[test]
     fn strongest_finding_is_deterministic() {
-        let contributor =
-            ContributorIdentity::new("test", "1")
-                .expect("valid test contributor");
+        let contributor = ContributorIdentity::new("test", "1").expect("valid test contributor");
 
         let low = DiagnosisFinding::new(
             DiagnosisCategory::Anomaly,
-            DiagnosisConfidence::new(0.2)
-                .expect("valid confidence"),
+            DiagnosisConfidence::new(0.2).expect("valid confidence"),
             Vec::<EvidenceReference>::new(),
             contributor.clone(),
             None,
@@ -1845,8 +1726,7 @@ mod tests {
 
         let high = DiagnosisFinding::new(
             DiagnosisCategory::Hardware,
-            DiagnosisConfidence::new(0.9)
-                .expect("valid confidence"),
+            DiagnosisConfidence::new(0.9).expect("valid confidence"),
             Vec::<EvidenceReference>::new(),
             contributor,
             None,
@@ -1873,9 +1753,7 @@ mod tests {
 
     #[test]
     fn conflict_detection_is_conservative() {
-        let contributor =
-            ContributorIdentity::new("test", "1")
-                .expect("valid test contributor");
+        let contributor = ContributorIdentity::new("test", "1").expect("valid test contributor");
 
         let no_condition = DiagnosisFinding::new(
             DiagnosisCategory::NoCondition,
@@ -1893,16 +1771,12 @@ mod tests {
             None,
         );
 
-        assert!(detect_conflict(
-            &[no_condition, anomaly]
-        ));
+        assert!(detect_conflict(&[no_condition, anomaly]));
     }
 
     #[test]
     fn multiple_actionable_categories_are_not_automatically_conflicts() {
-        let contributor =
-            ContributorIdentity::new("test", "1")
-                .expect("valid test contributor");
+        let contributor = ContributorIdentity::new("test", "1").expect("valid test contributor");
 
         let hardware = DiagnosisFinding::new(
             DiagnosisCategory::Hardware,
@@ -1925,9 +1799,7 @@ mod tests {
 
     #[test]
     fn security_plus_other_actionable_category_is_conflict() {
-        let contributor =
-            ContributorIdentity::new("test", "1")
-                .expect("valid test contributor");
+        let contributor = ContributorIdentity::new("test", "1").expect("valid test contributor");
 
         let security = DiagnosisFinding::new(
             DiagnosisCategory::Security,

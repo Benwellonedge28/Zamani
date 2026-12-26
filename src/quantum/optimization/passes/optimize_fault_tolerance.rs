@@ -431,27 +431,14 @@
 use crate::quantum::ir::{Gate, QuantumCircuit};
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    OptimizationStage,
-    PassIdentifier,
-};
+use super::super::errors::{OptimizationError, OptimizationStage, PassIdentifier};
 use super::super::fault_tolerant::{
-    clifford_t,
+    clifford_t, t_count::analyze_t_count, t_depth::analyze_t_depth,
     t_gate_reduction::TGateReductionPass,
-    t_count::analyze_t_count,
-    t_depth::analyze_t_depth,
 };
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassComplexity,
-    PassDeterminism,
-    PassExecutionResult,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassDeterminism, PassExecutionResult,
+    PassKind, PassMetadata, PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -462,8 +449,7 @@ use super::super::pass::{
 pub const PASS_ID: &str = "passes.optimize_fault_tolerance";
 
 /// Stable human-readable name.
-pub const PASS_NAME: &str =
-    "Fault-Tolerant Quantum Circuit Optimization";
+pub const PASS_NAME: &str = "Fault-Tolerant Quantum Circuit Optimization";
 
 /// Stable public contract version.
 pub const PASS_VERSION: u32 = 1;
@@ -622,8 +608,7 @@ impl FaultTolerantOptimizationConfig {
     /// Returns whether at least one transformation is enabled.
     #[must_use]
     pub const fn transformation_enabled(self) -> bool {
-        self.max_iterations != 0
-            && (self.enable_t_gate_reduction || self.enable_clifford_t)
+        self.max_iterations != 0 && (self.enable_t_gate_reduction || self.enable_clifford_t)
     }
 }
 
@@ -648,9 +633,7 @@ pub struct FaultTolerantScore {
 
 impl FaultTolerantScore {
     /// Creates a score from a circuit.
-    pub fn from_circuit(
-        circuit: &QuantumCircuit,
-    ) -> Result<Self, OptimizationError> {
+    pub fn from_circuit(circuit: &QuantumCircuit) -> Result<Self, OptimizationError> {
         let t_count = analyze_t_count(circuit).map_err(|error| {
             OptimizationError::internal(
                 OptimizationStage::FaultTolerantOptimization,
@@ -669,10 +652,7 @@ impl FaultTolerantScore {
 
         let t_depth_value = t_depth.depth() as u128;
 
-        let operations = usize_to_u128(
-            circuit.len(),
-            "fault-tolerant operation count",
-        )?;
+        let operations = usize_to_u128(circuit.len(), "fault-tolerant operation count")?;
 
         Ok(Self {
             t_count: t_count_value,
@@ -683,11 +663,7 @@ impl FaultTolerantScore {
 
     /// Creates a score directly from structural counters.
     #[must_use]
-    pub const fn new(
-        t_count: u128,
-        t_depth: u128,
-        operations: u128,
-    ) -> Self {
+    pub const fn new(t_count: u128, t_depth: u128, operations: u128) -> Self {
         Self {
             t_count,
             t_depth,
@@ -697,31 +673,19 @@ impl FaultTolerantScore {
 
     /// Returns true if this score is strictly better under `objective`.
     #[must_use]
-    pub fn strictly_better_than(
-        self,
-        other: Self,
-        objective: FaultTolerantObjective,
-    ) -> bool {
+    pub fn strictly_better_than(self, other: Self, objective: FaultTolerantObjective) -> bool {
         self.compare(other, objective).is_lt()
     }
 
     /// Returns true if this score is equal under the supplied objective.
     #[must_use]
-    pub fn equivalent_under(
-        self,
-        other: Self,
-        objective: FaultTolerantObjective,
-    ) -> bool {
+    pub fn equivalent_under(self, other: Self, objective: FaultTolerantObjective) -> bool {
         self.compare(other, objective).is_eq()
     }
 
     /// Compares two scores using the configured objective.
     #[must_use]
-    pub fn compare(
-        self,
-        other: Self,
-        objective: FaultTolerantObjective,
-    ) -> std::cmp::Ordering {
+    pub fn compare(self, other: Self, objective: FaultTolerantObjective) -> std::cmp::Ordering {
         match objective {
             FaultTolerantObjective::TCountThenOperations
             | FaultTolerantObjective::CliffordT
@@ -730,33 +694,21 @@ impl FaultTolerantScore {
                 self.operations,
                 self.t_depth,
             )
-                .cmp(&(
-                    other.t_count,
-                    other.operations,
-                    other.t_depth,
-                )),
+                .cmp(&(other.t_count, other.operations, other.t_depth)),
 
             FaultTolerantObjective::TDepthThenTCount => (
                 self.t_depth,
                 self.t_count,
                 self.operations,
             )
-                .cmp(&(
-                    other.t_depth,
-                    other.t_count,
-                    other.operations,
-                )),
+                .cmp(&(other.t_depth, other.t_count, other.operations)),
 
             FaultTolerantObjective::OperationsThenTCount => (
                 self.operations,
                 self.t_count,
                 self.t_depth,
             )
-                .cmp(&(
-                    other.operations,
-                    other.t_count,
-                    other.t_depth,
-                )),
+                .cmp(&(other.operations, other.t_count, other.t_depth)),
         }
     }
 }
@@ -853,36 +805,30 @@ impl OptimizeFaultTolerance {
 
     /// Constructs the optimizer from explicit configuration.
     #[must_use]
-    pub fn with_config(
-        config: FaultTolerantOptimizationConfig,
-    ) -> Self {
+    pub fn with_config(config: FaultTolerantOptimizationConfig) -> Self {
         let identifier = PassIdentifier::new(PASS_ID)
             .expect("static fault-tolerant optimizer identifier is valid");
 
-        let metadata = PassMetadata::new(
-            identifier,
-            PASS_NAME,
-            PassKind::FaultTolerant,
-        )
-        .expect("fault-tolerant optimizer metadata must be valid")
-        .with_description(
-            "Composite exact fault-tolerant logical-circuit optimization \
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::FaultTolerant)
+            .expect("fault-tolerant optimizer metadata must be valid")
+            .with_description(
+                "Composite exact fault-tolerant logical-circuit optimization \
              driven by T-count, T-depth, and operation-count objectives.",
-        )
-        .with_scope(PassScope::Circuit)
-        .with_complexity(PassComplexity::TargetDependent)
-        .with_determinism(PassDeterminism::Deterministic)
-        .with_capability(PassCapability::RemovesOperations)
-        .with_capability(PassCapability::ReplacesOperations)
-        .with_capability(PassCapability::ChangesGateCount)
-        .with_capability(PassCapability::ChangesFaultTolerantCost)
-        .with_semantic_preservation(true)
-        .supports_empty_circuit(true)
-        .supports_single_operation(true)
-        .supports_large_circuits(true)
-        .requires_target(false)
-        .requires_verification(false)
-        .fixed_point_safe(true);
+            )
+            .with_scope(PassScope::Circuit)
+            .with_complexity(PassComplexity::TargetDependent)
+            .with_determinism(PassDeterminism::Deterministic)
+            .with_capability(PassCapability::RemovesOperations)
+            .with_capability(PassCapability::ReplacesOperations)
+            .with_capability(PassCapability::ChangesGateCount)
+            .with_capability(PassCapability::ChangesFaultTolerantCost)
+            .with_semantic_preservation(true)
+            .supports_empty_circuit(true)
+            .supports_single_operation(true)
+            .supports_large_circuits(true)
+            .requires_target(false)
+            .requires_verification(false)
+            .fixed_point_safe(true);
 
         Self {
             metadata,
@@ -893,16 +839,12 @@ impl OptimizeFaultTolerance {
 
     /// Returns the optimizer configuration.
     #[must_use]
-    pub const fn config(
-        &self,
-    ) -> FaultTolerantOptimizationConfig {
+    pub const fn config(&self) -> FaultTolerantOptimizationConfig {
         self.config
     }
 
     /// Returns the initial/final score of a circuit without transforming it.
-    pub fn score(
-        circuit: &QuantumCircuit,
-    ) -> Result<FaultTolerantScore, OptimizationError> {
+    pub fn score(circuit: &QuantumCircuit) -> Result<FaultTolerantScore, OptimizationError> {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
@@ -927,15 +869,12 @@ impl OptimizeFaultTolerance {
     pub fn optimize_clifford_t_operations(
         operations: &[Gate],
     ) -> Result<Vec<Gate>, OptimizationError> {
-        let (optimized, _statistics) =
-            clifford_t::optimize(operations).map_err(|error| {
-                OptimizationError::internal(
-                    OptimizationStage::FaultTolerantOptimization,
-                    format!(
-                        "Clifford+T optimization failed: {error}"
-                    ),
-                )
-            })?;
+        let (optimized, _statistics) = clifford_t::optimize(operations).map_err(|error| {
+            OptimizationError::internal(
+                OptimizationStage::FaultTolerantOptimization,
+                format!("Clifford+T optimization failed: {error}"),
+            )
+        })?;
 
         Ok(optimized)
     }
@@ -1010,30 +949,23 @@ impl OptimizeFaultTolerance {
         candidate: &mut QuantumCircuit,
         context: &mut OptimizationContext,
     ) -> Result<(), OptimizationError> {
-        self.t_gate_reduction
-            .run(candidate, context)
-            .map(|_| ())
+        self.t_gate_reduction.run(candidate, context).map(|_| ())
     }
 
     /// Generates a candidate using the standalone exact Clifford+T optimizer.
-    fn run_clifford_t(
-        candidate: &mut QuantumCircuit,
-    ) -> Result<(), OptimizationError> {
-        let optimized =
-            Self::optimize_clifford_t_operations(candidate.operations())?;
+    fn run_clifford_t(candidate: &mut QuantumCircuit) -> Result<(), OptimizationError> {
+        let optimized = Self::optimize_clifford_t_operations(candidate.operations())?;
 
         Self::commit_operations(candidate, optimized)
     }
 
     /// Copies the canonical circuit into a new circuit suitable for candidate
     /// evaluation.
-///
-/// The canonical circuit deliberately owns its resource policy. Candidate
-/// construction therefore uses the circuit's public constructor rather than
-/// reaching into private fields.
-    fn clone_circuit(
-        circuit: &QuantumCircuit,
-    ) -> Result<QuantumCircuit, OptimizationError> {
+    ///
+    /// The canonical circuit deliberately owns its resource policy. Candidate
+    /// construction therefore uses the circuit's public constructor rather than
+    /// reaching into private fields.
+    fn clone_circuit(circuit: &QuantumCircuit) -> Result<QuantumCircuit, OptimizationError> {
         /*
          * QuantumCircuit is deliberately not required to expose a mutable
          * operation slice. Candidate construction uses the public constructor
@@ -1074,9 +1006,7 @@ impl OptimizeFaultTolerance {
         candidate.validate().map_err(|error| {
             OptimizationError::internal(
                 OptimizationStage::FaultTolerantOptimization,
-                format!(
-                    "copied FT optimization candidate is invalid: {error}"
-                ),
+                format!("copied FT optimization candidate is invalid: {error}"),
             )
         })?;
 
@@ -1098,16 +1028,11 @@ impl OptimizeFaultTolerance {
             context.check_cancelled().map_err(|error| {
                 OptimizationError::internal(
                     OptimizationStage::FaultTolerantOptimization,
-                    format!(
-                        "fault-tolerant T-gate reduction cancelled: {error}"
-                    ),
+                    format!("fault-tolerant T-gate reduction cancelled: {error}"),
                 )
             })?;
 
-            self.run_t_gate_reduction(
-                &mut candidate,
-                context,
-            )?;
+            self.run_t_gate_reduction(&mut candidate, context)?;
 
             transformed = true;
         }
@@ -1135,9 +1060,7 @@ impl OptimizeFaultTolerance {
         candidate.validate().map_err(|error| {
             OptimizationError::internal(
                 OptimizationStage::FaultTolerantOptimization,
-                format!(
-                    "fault-tolerant candidate validation failed: {error}"
-                ),
+                format!("fault-tolerant candidate validation failed: {error}"),
             )
         })?;
 
@@ -1152,13 +1075,12 @@ impl OptimizeFaultTolerance {
     ) -> Result<FaultTolerantOptimizationStatistics, OptimizationError> {
         let initial_score = FaultTolerantScore::from_circuit(circuit)?;
 
-        let mut statistics =
-            FaultTolerantOptimizationStatistics {
-                initial_t_count: initial_score.t_count,
-                initial_t_depth: initial_score.t_depth,
-                initial_operations: initial_score.operations,
-                ..FaultTolerantOptimizationStatistics::default()
-            };
+        let mut statistics = FaultTolerantOptimizationStatistics {
+            initial_t_count: initial_score.t_count,
+            initial_t_depth: initial_score.t_depth,
+            initial_operations: initial_score.operations,
+            ..FaultTolerantOptimizationStatistics::default()
+        };
 
         if !self.config.transformation_enabled() {
             statistics.final_t_count = initial_score.t_count;
@@ -1174,9 +1096,7 @@ impl OptimizeFaultTolerance {
             context.check_cancelled().map_err(|error| {
                 OptimizationError::internal(
                     OptimizationStage::FaultTolerantOptimization,
-                    format!(
-                        "fault-tolerant optimization cancelled: {error}"
-                    ),
+                    format!("fault-tolerant optimization cancelled: {error}"),
                 )
             })?;
 
@@ -1192,36 +1112,29 @@ impl OptimizeFaultTolerance {
                 ))
             })?;
 
-            statistics.iterations =
-                statistics.iterations.checked_add(1).ok_or_else(|| {
-                    OptimizationError::internal(
-                        OptimizationStage::FaultTolerantOptimization,
-                        "fault-tolerant iteration counter overflow",
-                    )
-                })?;
+            statistics.iterations = statistics.iterations.checked_add(1).ok_or_else(|| {
+                OptimizationError::internal(
+                    OptimizationStage::FaultTolerantOptimization,
+                    "fault-tolerant iteration counter overflow",
+                )
+            })?;
 
-            let candidate =
-                self.generate_candidate(circuit, context)?;
+            let candidate = self.generate_candidate(circuit, context)?;
 
             let Some(candidate) = candidate else {
                 break;
             };
 
-            statistics.candidates =
-                statistics.candidates.checked_add(1).ok_or_else(|| {
-                    OptimizationError::internal(
-                        OptimizationStage::FaultTolerantOptimization,
-                        "fault-tolerant candidate counter overflow",
-                    )
-                })?;
+            statistics.candidates = statistics.candidates.checked_add(1).ok_or_else(|| {
+                OptimizationError::internal(
+                    OptimizationStage::FaultTolerantOptimization,
+                    "fault-tolerant candidate counter overflow",
+                )
+            })?;
 
-            let candidate_score =
-                FaultTolerantScore::from_circuit(&candidate)?;
+            let candidate_score = FaultTolerantScore::from_circuit(&candidate)?;
 
-            if !candidate_score.strictly_better_than(
-                current_score,
-                self.config.objective,
-            ) {
+            if !candidate_score.strictly_better_than(current_score, self.config.objective) {
                 statistics.rejected_candidates = statistics
                     .rejected_candidates
                     .checked_add(1)
@@ -1246,13 +1159,9 @@ impl OptimizeFaultTolerance {
                 )
             })?;
 
-            let candidate_operations =
-                candidate.operations().to_vec();
+            let candidate_operations = candidate.operations().to_vec();
 
-            Self::commit_operations(
-                circuit,
-                candidate_operations,
-            )?;
+            Self::commit_operations(circuit, candidate_operations)?;
 
             current_score = candidate_score;
 
@@ -1319,9 +1228,7 @@ impl OptimizationPass for OptimizeFaultTolerance {
         context.check_cancelled().map_err(|error| {
             OptimizationError::internal(
                 OptimizationStage::FaultTolerantOptimization,
-                format!(
-                    "fault-tolerant optimization cannot start: {error}"
-                ),
+                format!("fault-tolerant optimization cannot start: {error}"),
             )
         })?;
 
@@ -1342,8 +1249,7 @@ impl OptimizationPass for OptimizeFaultTolerance {
 
         let before_score = FaultTolerantScore::from_circuit(circuit)?;
 
-        let statistics =
-            self.optimize_internal(circuit, context)?;
+        let statistics = self.optimize_internal(circuit, context)?;
 
         let operations_after = usize_to_u64(
             circuit.len(),
@@ -1355,33 +1261,23 @@ impl OptimizationPass for OptimizeFaultTolerance {
             || statistics.initial_t_depth != statistics.final_t_depth;
 
         if !changed {
-            return Ok(PassOutcome::unchanged(
-                operations_before,
-                operations_after,
-            )
-            .with_message(
-                format!(
+            return Ok(
+                PassOutcome::unchanged(operations_before, operations_after).with_message(format!(
                     "fault-tolerant optimization reached a fixed point; \
                      objective={}, T-count={}, T-depth={}, operations={}",
                     self.config.objective.as_str(),
                     before_score.t_count,
                     before_score.t_depth,
                     before_score.operations,
-                ),
-            ));
+                )),
+            );
         }
 
-        let removed = operations_before
-            .saturating_sub(operations_after);
+        let removed = operations_before.saturating_sub(operations_after);
 
-        let added = operations_after
-            .saturating_sub(operations_before);
+        let added = operations_after.saturating_sub(operations_before);
 
-        Ok(
-            PassOutcome::changed(
-                operations_before,
-                operations_after,
-            )
+        Ok(PassOutcome::changed(operations_before, operations_after)
             .with_operations_removed(removed)
             .with_operations_added(added)
             .with_rewrites(statistics.accepted_candidates)
@@ -1398,8 +1294,7 @@ impl OptimizationPass for OptimizeFaultTolerance {
                 statistics.final_t_depth,
                 statistics.initial_operations,
                 statistics.final_operations,
-            )),
-        )
+            )))
     }
 }
 
@@ -1408,31 +1303,21 @@ impl OptimizationPass for OptimizeFaultTolerance {
 // =============================================================================
 
 /// Converts `usize` to `u128` without narrowing.
-fn usize_to_u128(
-    value: usize,
-    name: &'static str,
-) -> Result<u128, OptimizationError> {
+fn usize_to_u128(value: usize, name: &'static str) -> Result<u128, OptimizationError> {
     u128::try_from(value).map_err(|_| {
         OptimizationError::internal(
             OptimizationStage::FaultTolerantOptimization,
-            format!(
-                "{name} cannot be represented as u128"
-            ),
+            format!("{name} cannot be represented as u128"),
         )
     })
 }
 
 /// Converts `usize` to `u64` for the common pass-result contract.
-fn usize_to_u64(
-    value: usize,
-    name: &'static str,
-) -> Result<u64, OptimizationError> {
+fn usize_to_u64(value: usize, name: &'static str) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         OptimizationError::internal(
             OptimizationStage::FaultTolerantOptimization,
-            format!(
-                "{name} cannot be represented as u64"
-            ),
+            format!("{name} cannot be represented as u64"),
         )
     })
 }
@@ -1445,101 +1330,46 @@ fn usize_to_u64(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{
-        Gate,
-        GateKind,
-        QubitId,
-    };
+    use crate::quantum::ir::{Gate, GateKind, QubitId};
 
     fn q(index: usize) -> QubitId {
-        QubitId::new(index)
-            .expect("test qubit identifier must be valid")
+        QubitId::new(index).expect("test qubit identifier must be valid")
     }
 
-    fn gate(
-        kind: GateKind,
-        qubit: usize,
-    ) -> Gate {
-        Gate::new(
-            kind,
-            vec![q(qubit)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+    fn gate(kind: GateKind, qubit: usize) -> Gate {
+        Gate::new(kind, vec![q(qubit)], Vec::new(), None, None).expect("test gate must be valid")
     }
 
     #[test]
     fn objective_order_is_t_count_first_by_default() {
-        let better = FaultTolerantScore::new(
-            2,
-            4,
-            100,
-        );
+        let better = FaultTolerantScore::new(2, 4, 100);
 
-        let worse = FaultTolerantScore::new(
-            3,
-            1,
-            1,
-        );
+        let worse = FaultTolerantScore::new(3, 1, 1);
 
-        assert!(
-            better.strictly_better_than(
-                worse,
-                FaultTolerantObjective::TCountThenOperations,
-            )
-        );
+        assert!(better.strictly_better_than(worse, FaultTolerantObjective::TCountThenOperations,));
     }
 
     #[test]
     fn depth_objective_prefers_lower_t_depth() {
-        let better = FaultTolerantScore::new(
-            5,
-            1,
-            100,
-        );
+        let better = FaultTolerantScore::new(5, 1, 100);
 
-        let worse = FaultTolerantScore::new(
-            2,
-            2,
-            1,
-        );
+        let worse = FaultTolerantScore::new(2, 2, 1);
 
-        assert!(
-            better.strictly_better_than(
-                worse,
-                FaultTolerantObjective::TDepthThenTCount,
-            )
-        );
+        assert!(better.strictly_better_than(worse, FaultTolerantObjective::TDepthThenTCount,));
     }
 
     #[test]
     fn operations_objective_prefers_smaller_circuit() {
-        let better = FaultTolerantScore::new(
-            5,
-            2,
-            10,
-        );
+        let better = FaultTolerantScore::new(5, 2, 10);
 
-        let worse = FaultTolerantScore::new(
-            2,
-            1,
-            20,
-        );
+        let worse = FaultTolerantScore::new(2, 1, 20);
 
-        assert!(
-            better.strictly_better_than(
-                worse,
-                FaultTolerantObjective::OperationsThenTCount,
-            )
-        );
+        assert!(better.strictly_better_than(worse, FaultTolerantObjective::OperationsThenTCount,));
     }
 
     #[test]
     fn production_configuration_is_strict() {
-        let config =
-            FaultTolerantOptimizationConfig::production();
+        let config = FaultTolerantOptimizationConfig::production();
 
         assert!(config.enable_t_gate_reduction);
         assert!(!config.enable_clifford_t);
@@ -1552,33 +1382,24 @@ mod tests {
 
     #[test]
     fn disabled_configuration_disables_transformation() {
-        let config =
-            FaultTolerantOptimizationConfig::disabled();
+        let config = FaultTolerantOptimizationConfig::disabled();
 
         assert!(!config.transformation_enabled());
     }
 
     #[test]
     fn t_gate_reduction_candidate_is_not_empty_for_single_t() {
-        let mut circuit =
-            QuantumCircuit::new(
-                1,
-                0,
-                Default::default(),
-            )
+        let mut circuit = QuantumCircuit::new(1, 0, Default::default())
             .expect("test circuit must be constructible");
 
         circuit
             .push(gate(GateKind::T, 0))
             .expect("test gate must be insertable");
 
-        circuit
-            .validate()
-            .expect("test circuit must validate");
+        circuit.validate().expect("test circuit must validate");
 
         let score =
-            FaultTolerantScore::from_circuit(&circuit)
-                .expect("score calculation must succeed");
+            FaultTolerantScore::from_circuit(&circuit).expect("score calculation must succeed");
 
         assert_eq!(score.t_count, 1);
         assert_eq!(score.operations, 1);

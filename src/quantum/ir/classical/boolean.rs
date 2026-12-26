@@ -623,11 +623,7 @@ impl Boolean {
     ///
     /// This is the semantic conditional-selection primitive.
     #[must_use]
-    pub const fn select(
-        self,
-        when_true: Self,
-        when_false: Self,
-    ) -> Self {
+    pub const fn select(self, when_true: Self, when_false: Self) -> Self {
         if self.is_true() {
             when_true
         } else {
@@ -675,9 +671,7 @@ impl Boolean {
     /// Creates a Boolean from its canonical serialization byte.
     ///
     /// Only `0` and `1` are valid canonical encodings.
-    pub const fn from_canonical_byte(
-        byte: u8,
-    ) -> Result<Self, BooleanError> {
+    pub const fn from_canonical_byte(byte: u8) -> Result<Self, BooleanError> {
         match byte {
             0 => Ok(Self::False),
             1 => Ok(Self::True),
@@ -688,9 +682,7 @@ impl Boolean {
     /// Creates a Boolean from a single-byte canonical representation.
     ///
     /// The slice must contain exactly one byte.
-    pub fn from_canonical_bytes(
-        bytes: &[u8],
-    ) -> Result<Self, BooleanError> {
+    pub fn from_canonical_bytes(bytes: &[u8]) -> Result<Self, BooleanError> {
         if bytes.len() != 1 {
             return Err(BooleanError::InvalidLength {
                 expected: 1,
@@ -923,38 +915,20 @@ mod tests {
 
     #[test]
     fn and_truth_table() {
-        assert_eq!(
-            Boolean::False.and(Boolean::False),
-            Boolean::False
-        );
+        assert_eq!(Boolean::False.and(Boolean::False), Boolean::False);
 
-        assert_eq!(
-            Boolean::False.and(Boolean::True),
-            Boolean::False
-        );
+        assert_eq!(Boolean::False.and(Boolean::True), Boolean::False);
 
-        assert_eq!(
-            Boolean::True.and(Boolean::False),
-            Boolean::False
-        );
+        assert_eq!(Boolean::True.and(Boolean::False), Boolean::False);
 
-        assert_eq!(
-            Boolean::True.and(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.and(Boolean::True), Boolean::True);
     }
 
     #[test]
     fn bitand_operator_is_correct() {
-        assert_eq!(
-            Boolean::True & Boolean::True,
-            Boolean::True
-        );
+        assert_eq!(Boolean::True & Boolean::True, Boolean::True);
 
-        assert_eq!(
-            Boolean::True & Boolean::False,
-            Boolean::False
-        );
+        assert_eq!(Boolean::True & Boolean::False, Boolean::False);
     }
 
     // -------------------------------------------------------------------------
@@ -963,38 +937,20 @@ mod tests {
 
     #[test]
     fn or_truth_table() {
-        assert_eq!(
-            Boolean::False.or(Boolean::False),
-            Boolean::False
-        );
+        assert_eq!(Boolean::False.or(Boolean::False), Boolean::False);
 
-        assert_eq!(
-            Boolean::False.or(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.or(Boolean::True), Boolean::True);
 
-        assert_eq!(
-            Boolean::True.or(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.or(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::True.or(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.or(Boolean::True), Boolean::True);
     }
 
     #[test]
     fn bitor_operator_is_correct() {
-        assert_eq!(
-            Boolean::False | Boolean::False,
-            Boolean::False
-        );
+        assert_eq!(Boolean::False | Boolean::False, Boolean::False);
 
-        assert_eq!(
-            Boolean::False | Boolean::True,
-            Boolean::True
-        );
+        assert_eq!(Boolean::False | Boolean::True, Boolean::True);
     }
 
     // -------------------------------------------------------------------------
@@ -1003,38 +959,20 @@ mod tests {
 
     #[test]
     fn xor_truth_table() {
-        assert_eq!(
-            Boolean::False.xor(Boolean::False),
-            Boolean::False
-        );
+        assert_eq!(Boolean::False.xor(Boolean::False), Boolean::False);
 
-        assert_eq!(
-            Boolean::False.xor(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.xor(Boolean::True), Boolean::True);
 
-        assert_eq!(
-            Boolean::True.xor(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.xor(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::True.xor(Boolean::True),
-            Boolean::False
-        );
+        assert_eq!(Boolean::True.xor(Boolean::True), Boolean::False);
     }
 
     #[test]
     fn bitxor_operator_is_correct() {
-        assert_eq!(
-            Boolean::False ^ Boolean::True,
-            Boolean::True
-        );
+        assert_eq!(Boolean::False ^ Boolean::True, Boolean::True);
 
-        assert_eq!(
-            Boolean::True ^ Boolean::True,
-            Boolean::False
-        );
+        assert_eq!(Boolean::True ^ Boolean::True, Boolean::False);
     }
 
     // -------------------------------------------------------------------------
@@ -1043,117 +981,57 @@ mod tests {
 
     #[test]
     fn nand_is_correct() {
-        assert_eq!(
-            Boolean::False.nand(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.nand(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::False.nand(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.nand(Boolean::True), Boolean::True);
 
-        assert_eq!(
-            Boolean::True.nand(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.nand(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::True.nand(Boolean::True),
-            Boolean::False
-        );
+        assert_eq!(Boolean::True.nand(Boolean::True), Boolean::False);
     }
 
     #[test]
     fn nor_is_correct() {
-        assert_eq!(
-            Boolean::False.nor(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.nor(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::False.nor(Boolean::True),
-            Boolean::False
-        );
+        assert_eq!(Boolean::False.nor(Boolean::True), Boolean::False);
 
-        assert_eq!(
-            Boolean::True.nor(Boolean::False),
-            Boolean::False
-        );
+        assert_eq!(Boolean::True.nor(Boolean::False), Boolean::False);
 
-        assert_eq!(
-            Boolean::True.nor(Boolean::True),
-            Boolean::False
-        );
+        assert_eq!(Boolean::True.nor(Boolean::True), Boolean::False);
     }
 
     #[test]
     fn xnor_is_correct() {
-        assert_eq!(
-            Boolean::False.xnor(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.xnor(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::False.xnor(Boolean::True),
-            Boolean::False
-        );
+        assert_eq!(Boolean::False.xnor(Boolean::True), Boolean::False);
 
-        assert_eq!(
-            Boolean::True.xnor(Boolean::False),
-            Boolean::False
-        );
+        assert_eq!(Boolean::True.xnor(Boolean::False), Boolean::False);
 
-        assert_eq!(
-            Boolean::True.xnor(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.xnor(Boolean::True), Boolean::True);
     }
 
     #[test]
     fn implication_is_correct() {
-        assert_eq!(
-            Boolean::False.implies(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.implies(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::False.implies(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.implies(Boolean::True), Boolean::True);
 
-        assert_eq!(
-            Boolean::True.implies(Boolean::False),
-            Boolean::False
-        );
+        assert_eq!(Boolean::True.implies(Boolean::False), Boolean::False);
 
-        assert_eq!(
-            Boolean::True.implies(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.implies(Boolean::True), Boolean::True);
     }
 
     #[test]
     fn reverse_implication_is_correct() {
-        assert_eq!(
-            Boolean::False.implied_by(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.implied_by(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::False.implied_by(Boolean::True),
-            Boolean::False
-        );
+        assert_eq!(Boolean::False.implied_by(Boolean::True), Boolean::False);
 
-        assert_eq!(
-            Boolean::True.implied_by(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.implied_by(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::True.implied_by(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.implied_by(Boolean::True), Boolean::True);
     }
 
     // -------------------------------------------------------------------------
@@ -1189,48 +1067,24 @@ mod tests {
 
     #[test]
     fn semantic_equality_is_correct() {
-        assert_eq!(
-            Boolean::False.equals(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.equals(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::False.equals(Boolean::True),
-            Boolean::False
-        );
+        assert_eq!(Boolean::False.equals(Boolean::True), Boolean::False);
 
-        assert_eq!(
-            Boolean::True.equals(Boolean::False),
-            Boolean::False
-        );
+        assert_eq!(Boolean::True.equals(Boolean::False), Boolean::False);
 
-        assert_eq!(
-            Boolean::True.equals(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.equals(Boolean::True), Boolean::True);
     }
 
     #[test]
     fn semantic_inequality_is_correct() {
-        assert_eq!(
-            Boolean::False.not_equals(Boolean::False),
-            Boolean::False
-        );
+        assert_eq!(Boolean::False.not_equals(Boolean::False), Boolean::False);
 
-        assert_eq!(
-            Boolean::False.not_equals(Boolean::True),
-            Boolean::True
-        );
+        assert_eq!(Boolean::False.not_equals(Boolean::True), Boolean::True);
 
-        assert_eq!(
-            Boolean::True.not_equals(Boolean::False),
-            Boolean::True
-        );
+        assert_eq!(Boolean::True.not_equals(Boolean::False), Boolean::True);
 
-        assert_eq!(
-            Boolean::True.not_equals(Boolean::True),
-            Boolean::False
-        );
+        assert_eq!(Boolean::True.not_equals(Boolean::True), Boolean::False);
     }
 
     // -------------------------------------------------------------------------
@@ -1313,15 +1167,9 @@ mod tests {
 
     #[test]
     fn u8_conversion_is_checked() {
-        assert_eq!(
-            Boolean::try_from(0_u8),
-            Ok(Boolean::False)
-        );
+        assert_eq!(Boolean::try_from(0_u8), Ok(Boolean::False));
 
-        assert_eq!(
-            Boolean::try_from(1_u8),
-            Ok(Boolean::True)
-        );
+        assert_eq!(Boolean::try_from(1_u8), Ok(Boolean::True));
 
         assert_eq!(
             Boolean::try_from(2_u8),
@@ -1331,15 +1179,9 @@ mod tests {
 
     #[test]
     fn byte_slice_conversion_is_checked() {
-        assert_eq!(
-            Boolean::try_from(&[0_u8][..]),
-            Ok(Boolean::False)
-        );
+        assert_eq!(Boolean::try_from(&[0_u8][..]), Ok(Boolean::False));
 
-        assert_eq!(
-            Boolean::try_from(&[1_u8][..]),
-            Ok(Boolean::True)
-        );
+        assert_eq!(Boolean::try_from(&[1_u8][..]), Ok(Boolean::True));
 
         assert_eq!(
             Boolean::try_from(&[2_u8][..]),
@@ -1387,60 +1229,42 @@ mod tests {
     #[test]
     fn xor_with_false_is_identity() {
         for value in [Boolean::False, Boolean::True] {
-            assert_eq!(
-                value.xor(Boolean::False),
-                value
-            );
+            assert_eq!(value.xor(Boolean::False), value);
         }
     }
 
     #[test]
     fn xor_with_true_is_negation() {
         for value in [Boolean::False, Boolean::True] {
-            assert_eq!(
-                value.xor(Boolean::True),
-                value.not()
-            );
+            assert_eq!(value.xor(Boolean::True), value.not());
         }
     }
 
     #[test]
     fn and_with_true_is_identity() {
         for value in [Boolean::False, Boolean::True] {
-            assert_eq!(
-                value.and(Boolean::True),
-                value
-            );
+            assert_eq!(value.and(Boolean::True), value);
         }
     }
 
     #[test]
     fn and_with_false_is_zero() {
         for value in [Boolean::False, Boolean::True] {
-            assert_eq!(
-                value.and(Boolean::False),
-                Boolean::False
-            );
+            assert_eq!(value.and(Boolean::False), Boolean::False);
         }
     }
 
     #[test]
     fn or_with_false_is_identity() {
         for value in [Boolean::False, Boolean::True] {
-            assert_eq!(
-                value.or(Boolean::False),
-                value
-            );
+            assert_eq!(value.or(Boolean::False), value);
         }
     }
 
     #[test]
     fn or_with_true_is_one() {
         for value in [Boolean::False, Boolean::True] {
-            assert_eq!(
-                value.or(Boolean::True),
-                Boolean::True
-            );
+            assert_eq!(value.or(Boolean::True), Boolean::True);
         }
     }
 
@@ -1448,10 +1272,7 @@ mod tests {
     fn nand_is_not_and() {
         for lhs in [Boolean::False, Boolean::True] {
             for rhs in [Boolean::False, Boolean::True] {
-                assert_eq!(
-                    lhs.nand(rhs),
-                    lhs.and(rhs).not()
-                );
+                assert_eq!(lhs.nand(rhs), lhs.and(rhs).not());
             }
         }
     }
@@ -1460,10 +1281,7 @@ mod tests {
     fn nor_is_not_or() {
         for lhs in [Boolean::False, Boolean::True] {
             for rhs in [Boolean::False, Boolean::True] {
-                assert_eq!(
-                    lhs.nor(rhs),
-                    lhs.or(rhs).not()
-                );
+                assert_eq!(lhs.nor(rhs), lhs.or(rhs).not());
             }
         }
     }
@@ -1472,10 +1290,7 @@ mod tests {
     fn xnor_is_not_xor() {
         for lhs in [Boolean::False, Boolean::True] {
             for rhs in [Boolean::False, Boolean::True] {
-                assert_eq!(
-                    lhs.xnor(rhs),
-                    lhs.xor(rhs).not()
-                );
+                assert_eq!(lhs.xnor(rhs), lhs.xor(rhs).not());
             }
         }
     }

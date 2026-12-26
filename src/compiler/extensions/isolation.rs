@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -215,10 +214,7 @@ pub enum IsolationError {
 }
 
 impl fmt::Display for IsolationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
                 write!(formatter, "{field} must not be empty")
@@ -237,10 +233,7 @@ impl fmt::Display for IsolationError {
             }
 
             Self::InvalidMetadataValue { key } => {
-                write!(
-                    formatter,
-                    "invalid isolation metadata value for key: {key}"
-                )
+                write!(formatter, "invalid isolation metadata value for key: {key}")
             }
 
             Self::DuplicateMetadataKey { key } => {
@@ -251,10 +244,7 @@ impl fmt::Display for IsolationError {
                 write!(formatter, "duplicate isolation boundary: {id}")
             }
 
-            Self::BoundaryKeyMismatch {
-                key,
-                boundary_id,
-            } => {
+            Self::BoundaryKeyMismatch { key, boundary_id } => {
                 write!(
                     formatter,
                     "boundary map key {key} does not match boundary ID {boundary_id}"
@@ -269,10 +259,7 @@ impl fmt::Display for IsolationError {
             }
 
             Self::InvalidProviderIdentity { message } => {
-                write!(
-                    formatter,
-                    "invalid serialized provider identity: {message}"
-                )
+                write!(formatter, "invalid serialized provider identity: {message}")
             }
         }
     }
@@ -290,18 +277,15 @@ impl Error for IsolationError {}
 /// and control characters.
 ///
 /// No arbitrary maximum identifier length is imposed.
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> IsolationResult<()> {
+fn validate_identifier(field: &'static str, value: &str) -> IsolationResult<()> {
     if value.is_empty() {
         return Err(IsolationError::EmptyIdentifier { field });
     }
 
     if value.trim() != value
-        || value.chars().any(|character| {
-            character.is_whitespace() || character.is_control()
-        })
+        || value
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
     {
         return Err(IsolationError::InvalidIdentifier {
             field,
@@ -320,30 +304,16 @@ fn validate_identifier(
 ///
 /// This identifier is local to the compiler's extension isolation
 /// representation. It does not establish authentication or trust.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct IsolationBoundaryId(String);
 
 impl IsolationBoundaryId {
     /// Constructs a validated isolation boundary identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> IsolationResult<Self> {
+    pub fn new(value: impl Into<String>) -> IsolationResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            "isolation boundary identifier",
-            &value,
-        )?;
+        validate_identifier("isolation boundary identifier", &value)?;
 
         Ok(Self(value))
     }
@@ -362,9 +332,7 @@ impl IsolationBoundaryId {
 }
 
 impl<'de> Deserialize<'de> for IsolationBoundaryId {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -375,10 +343,7 @@ impl<'de> Deserialize<'de> for IsolationBoundaryId {
 }
 
 impl fmt::Display for IsolationBoundaryId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -405,30 +370,16 @@ impl fmt::Display for IsolationBoundaryId {
 ///
 /// The authoritative semantic and enforcement subsystems determine
 /// the meaning and enforceability of each control.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct IsolationControlId(String);
 
 impl IsolationControlId {
     /// Constructs a validated isolation control identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> IsolationResult<Self> {
+    pub fn new(value: impl Into<String>) -> IsolationResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            "isolation control identifier",
-            &value,
-        )?;
+        validate_identifier("isolation control identifier", &value)?;
 
         Ok(Self(value))
     }
@@ -447,9 +398,7 @@ impl IsolationControlId {
 }
 
 impl<'de> Deserialize<'de> for IsolationControlId {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -460,10 +409,7 @@ impl<'de> Deserialize<'de> for IsolationControlId {
 }
 
 impl fmt::Display for IsolationControlId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -477,30 +423,16 @@ impl fmt::Display for IsolationControlId {
 /// A provider may have multiple independent instances. This identity
 /// does not represent a process ID, operating-system handle, device
 /// handle or runtime allocation.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct ProviderInstanceId(String);
 
 impl ProviderInstanceId {
     /// Constructs a validated provider instance identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> IsolationResult<Self> {
+    pub fn new(value: impl Into<String>) -> IsolationResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            "provider instance identifier",
-            &value,
-        )?;
+        validate_identifier("provider instance identifier", &value)?;
 
         Ok(Self(value))
     }
@@ -513,9 +445,7 @@ impl ProviderInstanceId {
 }
 
 impl<'de> Deserialize<'de> for ProviderInstanceId {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -526,10 +456,7 @@ impl<'de> Deserialize<'de> for ProviderInstanceId {
 }
 
 impl fmt::Display for ProviderInstanceId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -578,31 +505,24 @@ enum IsolationSubjectRef<'a> {
 }
 
 impl Serialize for IsolationSubject {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         match self {
-            Self::Provider(provider_id) => {
-                IsolationSubjectRef::Provider {
-                    provider_id: provider_id.as_str(),
-                }
-                .serialize(serializer)
+            Self::Provider(provider_id) => IsolationSubjectRef::Provider {
+                provider_id: provider_id.as_str(),
             }
+            .serialize(serializer),
 
             Self::Instance {
                 provider_id,
                 instance_id,
-            } => {
-                IsolationSubjectRef::Instance {
-                    provider_id: provider_id.as_str(),
-                    instance_id: instance_id.as_str(),
-                }
-                .serialize(serializer)
+            } => IsolationSubjectRef::Instance {
+                provider_id: provider_id.as_str(),
+                instance_id: instance_id.as_str(),
             }
+            .serialize(serializer),
         }
     }
 }
@@ -621,23 +541,18 @@ enum IsolationSubjectOwned {
 }
 
 impl<'de> Deserialize<'de> for IsolationSubject {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
         let value = IsolationSubjectOwned::deserialize(deserializer)?;
 
         let make_provider_id = |value: String| {
-            ProviderId::new(value)
-                .map_err(|error| {
-                    de::Error::custom(
-                        IsolationError::InvalidProviderIdentity {
-                            message: error.to_string(),
-                        },
-                    )
+            ProviderId::new(value).map_err(|error| {
+                de::Error::custom(IsolationError::InvalidProviderIdentity {
+                    message: error.to_string(),
                 })
+            })
         };
 
         match value {
@@ -648,12 +563,10 @@ impl<'de> Deserialize<'de> for IsolationSubject {
             IsolationSubjectOwned::Instance {
                 provider_id,
                 instance_id,
-            } => {
-                Ok(Self::Instance {
-                    provider_id: make_provider_id(provider_id)?,
-                    instance_id,
-                })
-            }
+            } => Ok(Self::Instance {
+                provider_id: make_provider_id(provider_id)?,
+                instance_id,
+            }),
         }
     }
 }
@@ -665,10 +578,7 @@ impl IsolationSubject {
         match self {
             Self::Provider(provider_id) => provider_id,
 
-            Self::Instance {
-                provider_id,
-                ..
-            } => provider_id,
+            Self::Instance { provider_id, .. } => provider_id,
         }
     }
 
@@ -678,10 +588,7 @@ impl IsolationSubject {
         match self {
             Self::Provider(_) => None,
 
-            Self::Instance {
-                instance_id,
-                ..
-            } => Some(instance_id),
+            Self::Instance { instance_id, .. } => Some(instance_id),
         }
     }
 }
@@ -693,18 +600,7 @@ impl IsolationSubject {
 /// Normative strength of an isolation requirement.
 ///
 /// These values describe requirements, not enforcement outcomes.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IsolationDisposition {
     /// The realization must provide the isolation property.
@@ -729,14 +625,7 @@ pub enum IsolationDisposition {
 ///
 /// Declaration order is preserved for diagnostics and provenance.
 /// This module does not resolve conflicts or precedence.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IsolationRequirement {
     control: IsolationControlId,
 
@@ -746,10 +635,7 @@ pub struct IsolationRequirement {
 impl IsolationRequirement {
     /// Constructs an isolation requirement.
     #[must_use]
-    pub fn new(
-        control: IsolationControlId,
-        disposition: IsolationDisposition,
-    ) -> Self {
+    pub fn new(control: IsolationControlId, disposition: IsolationDisposition) -> Self {
         Self {
             control,
             disposition,
@@ -773,25 +659,19 @@ impl IsolationRequirement {
 // METADATA
 // ============================================================================
 
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> IsolationResult<()> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> IsolationResult<()> {
     for (key, value) in metadata {
         if key.is_empty()
             || key.trim() != key
-            || key.chars().any(|character| {
-                character.is_whitespace() || character.is_control()
-            })
+            || key
+                .chars()
+                .any(|character| character.is_whitespace() || character.is_control())
         {
-            return Err(IsolationError::InvalidMetadataKey {
-                key: key.clone(),
-            });
+            return Err(IsolationError::InvalidMetadataKey { key: key.clone() });
         }
 
         if value.chars().any(char::is_control) {
-            return Err(IsolationError::InvalidMetadataValue {
-                key: key.clone(),
-            });
+            return Err(IsolationError::InvalidMetadataValue { key: key.clone() });
         }
     }
 
@@ -820,10 +700,7 @@ pub struct IsolationBoundary {
 impl IsolationBoundary {
     /// Constructs an empty isolation boundary.
     #[must_use]
-    pub fn new(
-        id: IsolationBoundaryId,
-        subject: IsolationSubject,
-    ) -> Self {
+    pub fn new(id: IsolationBoundaryId, subject: IsolationSubject) -> Self {
         Self {
             id,
             subject,
@@ -860,10 +737,7 @@ impl IsolationBoundary {
     ///
     /// Repeated controls are preserved. Conflict detection belongs
     /// to the semantic and policy authorities.
-    pub fn add_requirement(
-        &mut self,
-        requirement: IsolationRequirement,
-    ) {
+    pub fn add_requirement(&mut self, requirement: IsolationRequirement) {
         self.requirements.push(requirement);
     }
 
@@ -879,9 +753,7 @@ impl IsolationBoundary {
         let value = value.into();
 
         if self.metadata.contains_key(&key) {
-            return Err(IsolationError::DuplicateMetadataKey {
-                key,
-            });
+            return Err(IsolationError::DuplicateMetadataKey { key });
         }
 
         let mut candidate = self.metadata.clone();
@@ -919,9 +791,7 @@ struct IsolationBoundaryRepr {
 }
 
 impl<'de> Deserialize<'de> for IsolationBoundary {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -963,18 +833,13 @@ impl IsolationPlan {
     /// Inserts an isolation boundary.
     ///
     /// Duplicate identities are rejected.
-    pub fn insert(
-        &mut self,
-        boundary: IsolationBoundary,
-    ) -> IsolationResult<()> {
+    pub fn insert(&mut self, boundary: IsolationBoundary) -> IsolationResult<()> {
         boundary.validate()?;
 
         let id = boundary.id.clone();
 
         if self.boundaries.contains_key(&id) {
-            return Err(IsolationError::DuplicateBoundary {
-                id,
-            });
+            return Err(IsolationError::DuplicateBoundary { id });
         }
 
         self.boundaries.insert(id, boundary);
@@ -984,27 +849,19 @@ impl IsolationPlan {
 
     /// Returns a boundary by identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: &IsolationBoundaryId,
-    ) -> Option<&IsolationBoundary> {
+    pub fn get(&self, id: &IsolationBoundaryId) -> Option<&IsolationBoundary> {
         self.boundaries.get(id)
     }
 
     /// Removes and returns a boundary.
     #[must_use]
-    pub fn remove(
-        &mut self,
-        id: &IsolationBoundaryId,
-    ) -> Option<IsolationBoundary> {
+    pub fn remove(&mut self, id: &IsolationBoundaryId) -> Option<IsolationBoundary> {
         self.boundaries.remove(id)
     }
 
     /// Returns all boundaries in deterministic identity order.
     #[must_use]
-    pub fn boundaries(
-        &self,
-    ) -> &BTreeMap<IsolationBoundaryId, IsolationBoundary> {
+    pub fn boundaries(&self) -> &BTreeMap<IsolationBoundaryId, IsolationBoundary> {
         &self.boundaries
     }
 
@@ -1044,9 +901,7 @@ struct IsolationPlanRepr {
 }
 
 impl<'de> Deserialize<'de> for IsolationPlan {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -1059,9 +914,7 @@ impl<'de> Deserialize<'de> for IsolationPlan {
 
             if plan.boundaries.contains_key(&id) {
                 return Err(de::Error::custom(
-                    IsolationError::DuplicateSerializedBoundary {
-                        id,
-                    },
+                    IsolationError::DuplicateSerializedBoundary { id },
                 ));
             }
 
@@ -1083,31 +936,19 @@ mod tests {
     use super::*;
 
     fn provider_id() -> ProviderId {
-        ProviderId::new("org.example.compiler")
-            .expect("provider ID should be valid")
+        ProviderId::new("org.example.compiler").expect("provider ID should be valid")
     }
 
-    fn boundary_id(
-        value: &str,
-    ) -> IsolationBoundaryId {
-        IsolationBoundaryId::new(value)
-            .expect("boundary ID should be valid")
+    fn boundary_id(value: &str) -> IsolationBoundaryId {
+        IsolationBoundaryId::new(value).expect("boundary ID should be valid")
     }
 
-    fn control_id(
-        value: &str,
-    ) -> IsolationControlId {
-        IsolationControlId::new(value)
-            .expect("control ID should be valid")
+    fn control_id(value: &str) -> IsolationControlId {
+        IsolationControlId::new(value).expect("control ID should be valid")
     }
 
-    fn provider_boundary(
-        id: &str,
-    ) -> IsolationBoundary {
-        IsolationBoundary::new(
-            boundary_id(id),
-            IsolationSubject::Provider(provider_id()),
-        )
+    fn provider_boundary(id: &str) -> IsolationBoundary {
+        IsolationBoundary::new(boundary_id(id), IsolationSubject::Provider(provider_id()))
     }
 
     #[test]
@@ -1130,10 +971,7 @@ mod tests {
                 .expect("instance ID should be valid"),
         };
 
-        assert_eq!(
-            subject.provider_id().as_str(),
-            "org.example.compiler",
-        );
+        assert_eq!(subject.provider_id().as_str(), "org.example.compiler",);
 
         assert_eq!(
             subject.instance_id().map(ProviderInstanceId::as_str),
@@ -1222,10 +1060,7 @@ mod tests {
             .add_metadata("purpose", "untrusted extension")
             .expect("first metadata entry should be accepted");
 
-        let result = boundary.add_metadata(
-            "purpose",
-            "replacement",
-        );
+        let result = boundary.add_metadata("purpose", "replacement");
 
         assert!(matches!(
             result,
@@ -1237,11 +1072,7 @@ mod tests {
     fn rejects_metadata_control_characters() {
         let mut boundary = provider_boundary("provider.metadata.invalid");
 
-        assert!(
-            boundary
-                .add_metadata("purpose", "invalid\nvalue")
-                .is_err()
-        );
+        assert!(boundary.add_metadata("purpose", "invalid\nvalue").is_err());
     }
 
     #[test]
@@ -1275,10 +1106,7 @@ mod tests {
             .map(IsolationBoundaryId::as_str)
             .collect();
 
-        assert_eq!(
-            ids,
-            vec!["provider.a", "provider.z"],
-        );
+        assert_eq!(ids, vec!["provider.a", "provider.z"],);
     }
 
     #[test]
@@ -1296,15 +1124,12 @@ mod tests {
             .add_metadata("purpose", "provider isolation")
             .expect("metadata should be accepted");
 
-        plan.insert(boundary)
-            .expect("boundary should be accepted");
+        plan.insert(boundary).expect("boundary should be accepted");
 
-        let serialized = serde_json::to_string(&plan)
-            .expect("plan should serialize");
+        let serialized = serde_json::to_string(&plan).expect("plan should serialize");
 
         let decoded: IsolationPlan =
-            serde_json::from_str(&serialized)
-                .expect("plan should deserialize");
+            serde_json::from_str(&serialized).expect("plan should deserialize");
 
         assert_eq!(plan, decoded);
     }
@@ -1359,8 +1184,6 @@ mod tests {
         }
         "#;
 
-        assert!(
-            serde_json::from_str::<IsolationPlan>(serialized).is_err()
-        );
+        assert!(serde_json::from_str::<IsolationPlan>(serialized).is_err());
     }
 }

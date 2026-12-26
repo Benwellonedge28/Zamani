@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Hybrid syntax and architecture conformance tests for Zamani.
@@ -112,8 +111,8 @@ fn simple_quantum_invocation_tokens() -> Vec<Token<'static>> {
 fn accepts_an_empty_hybrid_region() {
     let tokens = empty_region_tokens();
 
-    let region = parse_hybrid_region(&tokens)
-        .expect("an empty, balanced hybrid region must be accepted");
+    let region =
+        parse_hybrid_region(&tokens).expect("an empty, balanced hybrid region must be accepted");
 
     assert!(region.is_empty());
     assert!(region.elements().is_empty());
@@ -138,8 +137,7 @@ fn recognizes_a_domain_qualified_invocation() {
 fn preserves_region_and_element_source_spans() {
     let tokens = simple_quantum_invocation_tokens();
 
-    let region = parse_hybrid_region(&tokens)
-        .expect("valid source structure must parse");
+    let region = parse_hybrid_region(&tokens).expect("valid source structure must parse");
 
     let region_span = region.span();
     let element_span = region.elements()[0].span();
@@ -179,8 +177,8 @@ fn preserves_element_order_and_token_ranges() {
         punctuation("}", TokenKind::RightBrace),
     ]);
 
-    let region = parse_hybrid_region(&tokens)
-        .expect("both elements should be structurally accepted");
+    let region =
+        parse_hybrid_region(&tokens).expect("both elements should be structurally accepted");
 
     assert_eq!(region.elements().len(), 2);
     assert_eq!(region.elements()[0].kind(), HybridElementKind::Binding);
@@ -267,10 +265,7 @@ fn recognizes_a_classical_quantum_classical_dependency_sequence() {
         region.elements()[1].kind(),
         HybridElementKind::DomainInvocation
     );
-    assert_eq!(
-        region.elements()[2].kind(),
-        HybridElementKind::Binding
-    );
+    assert_eq!(region.elements()[2].kind(), HybridElementKind::Binding);
 }
 
 #[test]
@@ -292,8 +287,8 @@ fn recognizes_a_nested_block_bearing_control_construct() {
         punctuation("}", TokenKind::RightBrace),
     ]);
 
-    let region = parse_hybrid_region(&tokens)
-        .expect("balanced nested control blocks must be accepted");
+    let region =
+        parse_hybrid_region(&tokens).expect("balanced nested control blocks must be accepted");
 
     assert_eq!(region.elements().len(), 1);
     assert_eq!(region.elements()[0].kind(), HybridElementKind::Control);
@@ -315,10 +310,7 @@ fn rejects_input_without_the_hybrid_marker() {
 
 #[test]
 fn rejects_a_missing_opening_brace() {
-    let tokens = token_stream(&[
-        identifier("hybrid"),
-        punctuation(";", TokenKind::Semicolon),
-    ]);
+    let tokens = token_stream(&[identifier("hybrid"), punctuation(";", TokenKind::Semicolon)]);
 
     let error = parse_hybrid_region(&tokens)
         .expect_err("a hybrid marker must be followed by an opening brace");
@@ -367,8 +359,7 @@ fn rejects_mismatched_nested_delimiters() {
         punctuation("}", TokenKind::RightBrace),
     ]);
 
-    let error = parse_hybrid_region(&tokens)
-        .expect_err("mismatched delimiters must be rejected");
+    let error = parse_hybrid_region(&tokens).expect_err("mismatched delimiters must be rejected");
 
     assert_eq!(
         error.kind(),
@@ -388,8 +379,8 @@ fn rejects_unclosed_nested_delimiters() {
         punctuation("}", TokenKind::RightBrace),
     ]);
 
-    let error = parse_hybrid_region(&tokens)
-        .expect_err("unclosed nested delimiters must be rejected");
+    let error =
+        parse_hybrid_region(&tokens).expect_err("unclosed nested delimiters must be rejected");
 
     assert!(
         matches!(
@@ -421,15 +412,11 @@ fn rejects_trailing_non_eof_tokens_after_the_region() {
 fn ignores_trivia_channel_tokens_without_changing_region_elements() {
     let mut tokens = simple_quantum_invocation_tokens();
 
-    let trivia_span = Span::new(
-        CursorPosition::new(6, 1, 7),
-        CursorPosition::new(7, 1, 8),
-    );
+    let trivia_span = Span::new(CursorPosition::new(6, 1, 7), CursorPosition::new(7, 1, 8));
 
     tokens.insert(
         1,
-        Token::borrowed(TokenKind::Identifier, " ", trivia_span)
-            .with_channel(TokenChannel::Trivia),
+        Token::borrowed(TokenKind::Identifier, " ", trivia_span).with_channel(TokenChannel::Trivia),
     );
 
     let region = parse_hybrid_region(&tokens)
@@ -476,9 +463,10 @@ fn supports_large_configurable_element_counts_without_a_language_level_cap() {
 
     assert_eq!(region.elements().len(), element_count);
 
-    assert!(region.elements().iter().all(|element| {
-        element.kind() == HybridElementKind::DomainInvocation
-    }));
+    assert!(region
+        .elements()
+        .iter()
+        .all(|element| { element.kind() == HybridElementKind::DomainInvocation }));
 }
 
 #[test]
@@ -512,14 +500,12 @@ fn hybrid_grammar_remains_a_composition_boundary() {
     let grammar = include_str!("../../../grammar/hybrid/hybrid.g4");
 
     assert!(
-        grammar.contains("parser grammar Hybrid")
-            || grammar.contains("grammar Hybrid"),
+        grammar.contains("parser grammar Hybrid") || grammar.contains("grammar Hybrid"),
         "the hybrid grammar must declare its grammar identity"
     );
 
     assert!(
-        grammar.contains("quantum")
-            && grammar.contains("classical"),
+        grammar.contains("quantum") && grammar.contains("classical"),
         "the hybrid grammar must describe cross-domain composition"
     );
 
@@ -537,22 +523,19 @@ fn classical_quantum_grammar_keeps_its_own_authority() {
     let grammar = include_str!("../../../grammar/hybrid/classical-quantum.g4");
 
     assert!(
-        grammar.contains("quantum")
-            && grammar.contains("classical"),
+        grammar.contains("quantum") && grammar.contains("classical"),
         "the grammar must describe classical/quantum interaction"
     );
 
     assert!(
-        !grammar.contains("QuantumIR")
-            && !grammar.contains("QuantumDeclarationIR"),
+        !grammar.contains("QuantumIR") && !grammar.contains("QuantumDeclarationIR"),
         "the grammar must not define a competing quantum IR"
     );
 }
 
 #[test]
 fn quantum_classical_control_grammar_remains_a_separate_composition_component() {
-    let grammar =
-        include_str!("../../../grammar/hybrid/quantum-classical-control.g4");
+    let grammar = include_str!("../../../grammar/hybrid/quantum-classical-control.g4");
 
     assert!(
         grammar.contains("control") || grammar.contains("Control"),
@@ -567,8 +550,7 @@ fn quantum_classical_control_grammar_remains_a_separate_composition_component() 
 
 #[test]
 fn accelerator_interoperability_does_not_select_physical_hardware_in_the_test_layer() {
-    let grammar =
-        include_str!("../../../grammar/hybrid/accelerator-interoperability.g4");
+    let grammar = include_str!("../../../grammar/hybrid/accelerator-interoperability.g4");
 
     assert!(
         grammar.contains("accelerator"),

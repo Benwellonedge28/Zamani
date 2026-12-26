@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -142,22 +141,12 @@ use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::backend::registry::{
-    BackendDescriptor,
-    BackendRegistry,
-    RegistryError,
-};
+use crate::backend::registry::{BackendDescriptor, BackendRegistry, RegistryError};
 
-use crate::compiler::configuration::target::{
-    TargetDescriptor,
-};
+use crate::compiler::configuration::target::TargetDescriptor;
 
 use crate::compiler::planning::target_discovery::{
-    DiscoveryError,
-    DiscoveryProviderId,
-    DiscoveryRequest,
-    ProviderFailure,
-    TargetDiscoveryProvider,
+    DiscoveryError, DiscoveryProviderId, DiscoveryRequest, ProviderFailure, TargetDiscoveryProvider,
 };
 
 // ============================================================================
@@ -165,8 +154,7 @@ use crate::compiler::planning::target_discovery::{
 // ============================================================================
 
 /// Stable backend discovery module identity.
-pub const BACKEND_DISCOVERY_MODULE_NAME: &str =
-    "zamani.compiler.backends.discovery";
+pub const BACKEND_DISCOVERY_MODULE_NAME: &str = "zamani.compiler.backends.discovery";
 
 /// Backend discovery API version.
 pub const BACKEND_DISCOVERY_API_VERSION: u16 = 2;
@@ -202,18 +190,12 @@ impl BackendDiscoveryRequest {
     /// Restrict discovery to canonical backend identifiers.
     ///
     /// Duplicate identifiers are removed deterministically.
-    pub fn with_backend_ids<I, S>(
-        mut self,
-        identifiers: I,
-    ) -> Self
+    pub fn with_backend_ids<I, S>(mut self, identifiers: I) -> Self
     where
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
-        self.backend_ids = identifiers
-            .into_iter()
-            .map(Into::into)
-            .collect();
+        self.backend_ids = identifiers.into_iter().map(Into::into).collect();
 
         self
     }
@@ -221,18 +203,12 @@ impl BackendDiscoveryRequest {
     /// Restrict discovery to advertised output extensions.
     ///
     /// Extension matching is exact and case-sensitive.
-    pub fn with_file_extensions<I, S>(
-        mut self,
-        extensions: I,
-    ) -> Self
+    pub fn with_file_extensions<I, S>(mut self, extensions: I) -> Self
     where
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
-        self.file_extensions = extensions
-            .into_iter()
-            .map(Into::into)
-            .collect();
+        self.file_extensions = extensions.into_iter().map(Into::into).collect();
 
         self
     }
@@ -251,19 +227,12 @@ impl BackendDiscoveryRequest {
 
     /// Determine whether a descriptor satisfies every configured filter.
     #[must_use]
-    pub fn accepts(
-        &self,
-        descriptor: &BackendDescriptor,
-    ) -> bool {
+    pub fn accepts(&self, descriptor: &BackendDescriptor) -> bool {
         let identifier_matches =
-            self.backend_ids.is_empty()
-                || self.backend_ids.contains(&descriptor.id);
+            self.backend_ids.is_empty() || self.backend_ids.contains(&descriptor.id);
 
-        let extension_matches =
-            self.file_extensions.is_empty()
-                || self.file_extensions.contains(
-                    &descriptor.file_extension,
-                );
+        let extension_matches = self.file_extensions.is_empty()
+            || self.file_extensions.contains(&descriptor.file_extension);
 
         identifier_matches && extension_matches
     }
@@ -271,8 +240,7 @@ impl BackendDiscoveryRequest {
     /// Return whether the request has no restrictions.
     #[must_use]
     pub fn is_unrestricted(&self) -> bool {
-        self.backend_ids.is_empty()
-            && self.file_extensions.is_empty()
+        self.backend_ids.is_empty() && self.file_extensions.is_empty()
     }
 }
 
@@ -311,14 +279,9 @@ impl BackendDiscoveryReport {
     /// Aliases are not searched here. Use the canonical registry for
     /// alias resolution.
     #[must_use]
-    pub fn find(
-        &self,
-        identifier: &str,
-    ) -> Option<&BackendDescriptor> {
+    pub fn find(&self, identifier: &str) -> Option<&BackendDescriptor> {
         self.descriptors
-            .binary_search_by(|descriptor| {
-                descriptor.id.as_str().cmp(identifier)
-            })
+            .binary_search_by(|descriptor| descriptor.id.as_str().cmp(identifier))
             .ok()
             .map(|index| &self.descriptors[index])
     }
@@ -367,16 +330,10 @@ pub enum BackendDiscoveryError {
 }
 
 impl fmt::Display for BackendDiscoveryError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Registry(error) => {
-                write!(
-                    formatter,
-                    "backend discovery registry failure: {error}"
-                )
+                write!(formatter, "backend discovery registry failure: {error}")
             }
 
             Self::ImplementationMetadataMismatch {
@@ -458,10 +415,7 @@ impl BackendDiscovery {
     pub fn discover(
         registry: &BackendRegistry,
         request: &BackendDiscoveryRequest,
-    ) -> Result<
-        BackendDiscoveryReport,
-        BackendDiscoveryError,
-    > {
+    ) -> Result<BackendDiscoveryReport, BackendDiscoveryError> {
         let descriptors = registry.descriptors()?;
 
         let scanned = descriptors.len();
@@ -532,18 +486,14 @@ impl BackendDiscovery {
 
         let implementation = registry.create(&canonical_id)?;
 
-        let implementation_extension =
-            implementation.file_extension().to_owned();
+        let implementation_extension = implementation.file_extension().to_owned();
 
         if implementation_extension != descriptor.file_extension {
-            return Err(
-                BackendDiscoveryError::ImplementationMetadataMismatch {
-                    backend_id: descriptor.id.clone(),
-                    registered_extension:
-                        descriptor.file_extension.clone(),
-                    implementation_extension,
-                },
-            );
+            return Err(BackendDiscoveryError::ImplementationMetadataMismatch {
+                backend_id: descriptor.id.clone(),
+                registered_extension: descriptor.file_extension.clone(),
+                implementation_extension,
+            });
         }
 
         Ok(BackendProbeReport {
@@ -597,10 +547,7 @@ pub struct BackendProbeReport {
 ///
 /// It must return only target descriptors supported by evidence.
 pub type BackendTargetMapper = Arc<
-    dyn Fn(
-            &BackendDescriptor,
-            &DiscoveryRequest,
-        ) -> Result<Vec<TargetDescriptor>, String>
+    dyn Fn(&BackendDescriptor, &DiscoveryRequest) -> Result<Vec<TargetDescriptor>, String>
         + Send
         + Sync
         + 'static,
@@ -646,10 +593,7 @@ impl RegisteredBackendTargetProvider {
         mapper: F,
     ) -> Result<Self, DiscoveryError>
     where
-        F: Fn(
-                &BackendDescriptor,
-                &DiscoveryRequest,
-            ) -> Result<Vec<TargetDescriptor>, String>
+        F: Fn(&BackendDescriptor, &DiscoveryRequest) -> Result<Vec<TargetDescriptor>, String>
             + Send
             + Sync
             + 'static,
@@ -691,32 +635,28 @@ impl TargetDiscoveryProvider for RegisteredBackendTargetProvider {
         &self,
         request: &DiscoveryRequest,
     ) -> Result<Vec<TargetDescriptor>, ProviderFailure> {
-        let descriptors = self
-            .registry
-            .descriptors()
-            .map_err(|error| {
-                ProviderFailure::new(
-                    self.id.clone(),
-                    format!(
-                        "canonical backend registry inspection failed: \
+        let descriptors = self.registry.descriptors().map_err(|error| {
+            ProviderFailure::new(
+                self.id.clone(),
+                format!(
+                    "canonical backend registry inspection failed: \
                          {error}"
-                    ),
-                )
-            })?;
+                ),
+            )
+        })?;
 
         let mut targets = Vec::new();
 
         for descriptor in &descriptors {
-            let discovered = (self.mapper)(descriptor, request)
-                .map_err(|error| {
-                    ProviderFailure::new(
-                        self.id.clone(),
-                        format!(
-                            "target mapping failed for backend `{}`: {error}",
-                            descriptor.id
-                        ),
-                    )
-                })?;
+            let discovered = (self.mapper)(descriptor, request).map_err(|error| {
+                ProviderFailure::new(
+                    self.id.clone(),
+                    format!(
+                        "target mapping failed for backend `{}`: {error}",
+                        descriptor.id
+                    ),
+                )
+            })?;
 
             // Validate here as well as in the canonical target discovery
             // subsystem. This makes the adapter's output contract explicit
@@ -760,10 +700,7 @@ mod tests {
 
     #[test]
     fn api_version_is_nonzero() {
-        assert_ne!(
-            BackendDiscovery::api_version(),
-            0,
-        );
+        assert_ne!(BackendDiscovery::api_version(), 0,);
     }
 
     #[test]
@@ -777,18 +714,11 @@ mod tests {
 
     #[test]
     fn backend_identifier_filter_is_exact() {
-        let request = BackendDiscoveryRequest::all()
-            .with_backend_ids(["vendor.custom"]);
+        let request = BackendDiscoveryRequest::all().with_backend_ids(["vendor.custom"]);
 
-        let matching = BackendDescriptor::new(
-            "vendor.custom",
-            ".custom",
-        );
+        let matching = BackendDescriptor::new("vendor.custom", ".custom");
 
-        let nonmatching = BackendDescriptor::new(
-            "vendor.other",
-            ".custom",
-        );
+        let nonmatching = BackendDescriptor::new("vendor.other", ".custom");
 
         assert!(request.accepts(&matching));
         assert!(!request.accepts(&nonmatching));
@@ -796,18 +726,11 @@ mod tests {
 
     #[test]
     fn extension_filter_is_exact() {
-        let request = BackendDiscoveryRequest::all()
-            .with_file_extensions([".custom"]);
+        let request = BackendDiscoveryRequest::all().with_file_extensions([".custom"]);
 
-        let matching = BackendDescriptor::new(
-            "vendor.custom",
-            ".custom",
-        );
+        let matching = BackendDescriptor::new("vendor.custom", ".custom");
 
-        let nonmatching = BackendDescriptor::new(
-            "vendor.custom",
-            ".other",
-        );
+        let nonmatching = BackendDescriptor::new("vendor.custom", ".other");
 
         assert!(request.accepts(&matching));
         assert!(!request.accepts(&nonmatching));
@@ -819,20 +742,11 @@ mod tests {
             .with_backend_ids(["vendor.custom"])
             .with_file_extensions([".custom"]);
 
-        let matching = BackendDescriptor::new(
-            "vendor.custom",
-            ".custom",
-        );
+        let matching = BackendDescriptor::new("vendor.custom", ".custom");
 
-        let wrong_extension = BackendDescriptor::new(
-            "vendor.custom",
-            ".other",
-        );
+        let wrong_extension = BackendDescriptor::new("vendor.custom", ".other");
 
-        let wrong_identifier = BackendDescriptor::new(
-            "vendor.other",
-            ".custom",
-        );
+        let wrong_identifier = BackendDescriptor::new("vendor.other", ".custom");
 
         assert!(request.accepts(&matching));
         assert!(!request.accepts(&wrong_extension));
@@ -841,27 +755,18 @@ mod tests {
 
     #[test]
     fn duplicate_filters_are_deduplicated() {
-        let request = BackendDiscoveryRequest::all()
-            .with_backend_ids([
-                "vendor.custom",
-                "vendor.custom",
-            ]);
+        let request =
+            BackendDiscoveryRequest::all().with_backend_ids(["vendor.custom", "vendor.custom"]);
 
-        assert_eq!(
-            request.backend_ids().len(),
-            1,
-        );
+        assert_eq!(request.backend_ids().len(), 1,);
     }
 
     #[test]
     fn empty_registry_produces_valid_empty_report() {
         let registry = BackendRegistry::new();
 
-        let report = BackendDiscovery::discover(
-            &registry,
-            &BackendDiscoveryRequest::all(),
-        )
-        .expect("empty registry discovery must succeed");
+        let report = BackendDiscovery::discover(&registry, &BackendDiscoveryRequest::all())
+            .expect("empty registry discovery must succeed");
 
         assert!(report.is_empty());
         assert_eq!(report.scanned_count(), 0);
@@ -893,11 +798,8 @@ mod tests {
     fn discovery_does_not_claim_physical_availability() {
         let registry = BackendRegistry::new();
 
-        let report = BackendDiscovery::discover(
-            &registry,
-            &BackendDiscoveryRequest::all(),
-        )
-        .expect("discovery should succeed");
+        let report = BackendDiscovery::discover(&registry, &BackendDiscoveryRequest::all())
+            .expect("discovery should succeed");
 
         // No registered backend is a valid empty inventory result.
         // It does not prove that no physical hardware exists.

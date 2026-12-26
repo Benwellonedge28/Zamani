@@ -257,27 +257,19 @@ use std::error::Error;
 use std::fmt;
 
 use crate::quantum::hardware::backend::{
-    BackendCapabilities,
-    BackendDescriptor,
-    BackendKind,
-    BackendLimits,
-    BackendStatus,
+    BackendCapabilities, BackendDescriptor, BackendKind, BackendLimits, BackendStatus,
 };
 use crate::quantum::hardware::topology::HardwareTopology;
 use crate::quantum::ir::core::identity::ResourceId;
 use crate::quantum::ir::qubit::PhysicalQubitId;
-use crate::quantum::scheduling::resources::resource::{
-    ResourceCapacity,
-    ResourceKind,
-};
+use crate::quantum::scheduling::resources::resource::{ResourceCapacity, ResourceKind};
 
 // =============================================================================
 // Schema
 // =============================================================================
 
 /// Stable adapter schema identifier.
-pub const HARDWARE_ADAPTER_SCHEMA_ID: &str =
-    "zamani.quantum.scheduling.adapters.hardware";
+pub const HARDWARE_ADAPTER_SCHEMA_ID: &str = "zamani.quantum.scheduling.adapters.hardware";
 
 /// Semantic schema version.
 ///
@@ -365,10 +357,7 @@ impl fmt::Display for HardwareAdapterError {
                 write!(formatter, "invalid resource identifier: {resource_id:?}")
             }
             Self::ZeroResourceCapacity { resource_id } => {
-                write!(
-                    formatter,
-                    "resource {resource_id:?} has zero capacity"
-                )
+                write!(formatter, "resource {resource_id:?} has zero capacity")
             }
             Self::DuplicateResource { resource_id } => {
                 write!(
@@ -404,7 +393,10 @@ impl fmt::Display for HardwareAdapterError {
                 formatter.write_str("hardware topology information is unavailable")
             }
             Self::InvalidConfiguration { reason } => {
-                write!(formatter, "invalid hardware adapter configuration: {reason}")
+                write!(
+                    formatter,
+                    "invalid hardware adapter configuration: {reason}"
+                )
             }
         }
     }
@@ -531,10 +523,7 @@ impl HardwareResourceBinding {
 
     /// Creates a physical-qubit resource binding.
     #[must_use]
-    pub const fn physical_qubit(
-        resource_id: ResourceId,
-        qubit: PhysicalQubitId,
-    ) -> Self {
+    pub const fn physical_qubit(resource_id: ResourceId, qubit: PhysicalQubitId) -> Self {
         Self {
             resource_id,
             kind: ResourceKind::PhysicalQubit,
@@ -620,42 +609,31 @@ impl HardwareResourceInventory {
         I: IntoIterator<Item = HardwareResourceBinding>,
     {
         let mut inventory = Self::new();
-        let mut physical_qubits: BTreeMap<PhysicalQubitId, ResourceId> =
-            BTreeMap::new();
+        let mut physical_qubits: BTreeMap<PhysicalQubitId, ResourceId> = BTreeMap::new();
 
         for binding in bindings {
             let resource_id = binding.resource_id();
 
             if resource_id == ResourceId::new(0) {
-                return Err(HardwareAdapterError::InvalidResourceId {
-                    resource_id,
-                });
+                return Err(HardwareAdapterError::InvalidResourceId { resource_id });
             }
 
             if binding.capacity().is_zero() {
-                return Err(HardwareAdapterError::ZeroResourceCapacity {
-                    resource_id,
-                });
+                return Err(HardwareAdapterError::ZeroResourceCapacity { resource_id });
             }
 
             if inventory.resources.contains_key(&resource_id) {
-                return Err(HardwareAdapterError::DuplicateResource {
-                    resource_id,
-                });
+                return Err(HardwareAdapterError::DuplicateResource { resource_id });
             }
 
             if enforce_unique_physical_qubits {
                 if let Some(qubit) = binding.physical_qubit() {
-                    if let Some(first_resource) =
-                        physical_qubits.insert(qubit, resource_id)
-                    {
-                        return Err(
-                            HardwareAdapterError::DuplicatePhysicalQubit {
-                                qubit,
-                                first_resource,
-                                second_resource: resource_id,
-                            },
-                        );
+                    if let Some(first_resource) = physical_qubits.insert(qubit, resource_id) {
+                        return Err(HardwareAdapterError::DuplicatePhysicalQubit {
+                            qubit,
+                            first_resource,
+                            second_resource: resource_id,
+                        });
                     }
                 }
             }
@@ -680,17 +658,12 @@ impl HardwareResourceInventory {
 
     /// Returns one resource binding.
     #[must_use]
-    pub fn get(
-        &self,
-        resource_id: ResourceId,
-    ) -> Option<&HardwareResourceBinding> {
+    pub fn get(&self, resource_id: ResourceId) -> Option<&HardwareResourceBinding> {
         self.resources.get(&resource_id)
     }
 
     /// Returns all resources in deterministic identifier order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&ResourceId, &HardwareResourceBinding)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&ResourceId, &HardwareResourceBinding)> {
         self.resources.iter()
     }
 
@@ -707,18 +680,13 @@ impl HardwareResourceInventory {
     }
 
     /// Validates that every requested resource is present.
-    pub fn validate_required_resources<I>(
-        &self,
-        required: I,
-    ) -> Result<(), HardwareAdapterError>
+    pub fn validate_required_resources<I>(&self, required: I) -> Result<(), HardwareAdapterError>
     where
         I: IntoIterator<Item = ResourceId>,
     {
         for resource_id in required {
             if !self.contains(resource_id) {
-                return Err(HardwareAdapterError::MissingResource {
-                    resource_id,
-                });
+                return Err(HardwareAdapterError::MissingResource { resource_id });
             }
         }
 
@@ -824,10 +792,7 @@ impl<'a> HardwareSchedulingView<'a> {
     }
 
     /// Validates the view against adapter configuration.
-    pub fn validate(
-        &self,
-        config: HardwareAdapterConfig,
-    ) -> Result<(), HardwareAdapterError> {
+    pub fn validate(&self, config: HardwareAdapterConfig) -> Result<(), HardwareAdapterError> {
         if self.backend_id().trim().is_empty() {
             return Err(HardwareAdapterError::EmptyTargetId);
         }
@@ -839,9 +804,7 @@ impl<'a> HardwareSchedulingView<'a> {
         }
 
         if config.require_topology && self.capabilities().topology_information {
-            if self.topology_qubit_count() == 0
-                && self.topology_coupling_count() == 0
-            {
+            if self.topology_qubit_count() == 0 && self.topology_coupling_count() == 0 {
                 return Err(HardwareAdapterError::TopologyUnavailable);
             }
         }
@@ -910,10 +873,8 @@ impl HardwareSchedulingSnapshot {
     where
         I: IntoIterator<Item = HardwareResourceBinding>,
     {
-        self.resources = HardwareResourceInventory::from_bindings(
-            bindings,
-            enforce_unique_physical_qubits,
-        )?;
+        self.resources =
+            HardwareResourceInventory::from_bindings(bindings, enforce_unique_physical_qubits)?;
 
         Ok(self)
     }
@@ -979,10 +940,7 @@ impl HardwareSchedulingSnapshot {
     }
 
     /// Validates that all requested resources exist in the snapshot.
-    pub fn validate_required_resources<I>(
-        &self,
-        required: I,
-    ) -> Result<(), HardwareAdapterError>
+    pub fn validate_required_resources<I>(&self, required: I) -> Result<(), HardwareAdapterError>
     where
         I: IntoIterator<Item = ResourceId>,
     {
@@ -1019,10 +977,7 @@ impl HardwareAdapter {
 
     /// Creates an immutable borrowed scheduling view.
     #[must_use]
-    pub const fn view<'a>(
-        &self,
-        backend: &'a BackendDescriptor,
-    ) -> HardwareSchedulingView<'a> {
+    pub const fn view<'a>(&self, backend: &'a BackendDescriptor) -> HardwareSchedulingView<'a> {
         HardwareSchedulingView::new(backend)
     }
 
@@ -1047,10 +1002,7 @@ impl HardwareAdapter {
     {
         let snapshot = self.snapshot(backend, config)?;
 
-        snapshot.with_resources(
-            bindings,
-            config.enforce_unique_physical_qubits,
-        )
+        snapshot.with_resources(bindings, config.enforce_unique_physical_qubits)
     }
 
     /// Validates a backend without constructing a snapshot.
@@ -1069,9 +1021,7 @@ impl HardwareAdapter {
 
 /// Creates an immutable hardware scheduling view.
 #[must_use]
-pub const fn adapt(
-    backend: &BackendDescriptor,
-) -> HardwareSchedulingView<'_> {
+pub const fn adapt(backend: &BackendDescriptor) -> HardwareSchedulingView<'_> {
     HardwareSchedulingView::new(backend)
 }
 
@@ -1092,11 +1042,7 @@ pub fn snapshot_with_resources<I>(
 where
     I: IntoIterator<Item = HardwareResourceBinding>,
 {
-    HardwareAdapter::new().snapshot_with_resources(
-        backend,
-        config,
-        bindings,
-    )
+    HardwareAdapter::new().snapshot_with_resources(backend, config, bindings)
 }
 
 // =============================================================================
@@ -1129,10 +1075,7 @@ mod tests {
 
         assert_eq!(binding.resource_id(), resource(7));
         assert_eq!(binding.kind(), ResourceKind::ControlChannel);
-        assert_eq!(
-            binding.capacity(),
-            ResourceCapacity::Finite(2)
-        );
+        assert_eq!(binding.capacity(), ResourceCapacity::Finite(2));
         assert_eq!(binding.physical_qubit(), None);
     }
 
@@ -1140,8 +1083,7 @@ mod tests {
     fn physical_qubit_binding_uses_canonical_identity() {
         let qubit = PhysicalQubitId::new(42);
 
-        let binding =
-            HardwareResourceBinding::physical_qubit(resource(42), qubit);
+        let binding = HardwareResourceBinding::physical_qubit(resource(42), qubit);
 
         assert_eq!(binding.kind(), ResourceKind::PhysicalQubit);
         assert_eq!(binding.physical_qubit(), Some(qubit));
@@ -1162,10 +1104,7 @@ mod tests {
             ),
         ];
 
-        let result = HardwareResourceInventory::from_bindings(
-            bindings,
-            true,
-        );
+        let result = HardwareResourceInventory::from_bindings(bindings, true);
 
         assert!(matches!(
             result,
@@ -1181,10 +1120,7 @@ mod tests {
             ResourceCapacity::Finite(0),
         )];
 
-        let result = HardwareResourceInventory::from_bindings(
-            bindings,
-            true,
-        );
+        let result = HardwareResourceInventory::from_bindings(bindings, true);
 
         assert!(matches!(
             result,
@@ -1201,10 +1137,7 @@ mod tests {
             HardwareResourceBinding::physical_qubit(resource(2), qubit),
         ];
 
-        let result = HardwareResourceInventory::from_bindings(
-            bindings,
-            true,
-        );
+        let result = HardwareResourceInventory::from_bindings(bindings, true);
 
         assert!(matches!(
             result,
@@ -1221,10 +1154,7 @@ mod tests {
             HardwareResourceBinding::physical_qubit(resource(2), qubit),
         ];
 
-        let result = HardwareResourceInventory::from_bindings(
-            bindings,
-            false,
-        );
+        let result = HardwareResourceInventory::from_bindings(bindings, false);
 
         assert!(result.is_ok());
     }
@@ -1249,21 +1179,12 @@ mod tests {
             ),
         ];
 
-        let inventory =
-            HardwareResourceInventory::from_bindings(bindings, true)
-                .expect("inventory must be valid");
+        let inventory = HardwareResourceInventory::from_bindings(bindings, true)
+            .expect("inventory must be valid");
 
-        let ids: Vec<ResourceId> =
-            inventory.iter().map(|(id, _)| *id).collect();
+        let ids: Vec<ResourceId> = inventory.iter().map(|(id, _)| *id).collect();
 
-        assert_eq!(
-            ids,
-            vec![
-                resource(2),
-                resource(5),
-                resource(9)
-            ]
-        );
+        assert_eq!(ids, vec![resource(2), resource(5), resource(9)]);
     }
 
     #[test]
@@ -1274,12 +1195,10 @@ mod tests {
             ResourceCapacity::Finite(1),
         )];
 
-        let inventory =
-            HardwareResourceInventory::from_bindings(bindings, true)
-                .expect("inventory must be valid");
+        let inventory = HardwareResourceInventory::from_bindings(bindings, true)
+            .expect("inventory must be valid");
 
-        let result =
-            inventory.validate_required_resources([resource(1), resource(99)]);
+        let result = inventory.validate_required_resources([resource(1), resource(99)]);
 
         assert!(matches!(
             result,
@@ -1297,10 +1216,7 @@ mod tests {
             ResourceCapacity::Unlimited,
         );
 
-        assert_eq!(
-            binding.capacity(),
-            ResourceCapacity::Unlimited
-        );
+        assert_eq!(binding.capacity(), ResourceCapacity::Unlimited);
     }
 
     #[test]

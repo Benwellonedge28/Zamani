@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -309,10 +308,7 @@ mod tests {
     fn regression_runner_is_exposed() {
         let runner = regression::RegressionRunner::new();
 
-        assert_eq!(
-            runner.options().expected_cases(),
-            None
-        );
+        assert_eq!(runner.options().expected_cases(), None);
     }
 
     /// The scalability framework must be available through the
@@ -329,19 +325,13 @@ mod tests {
     /// identifiers through this module.
     #[test]
     fn conformance_stage_identifiers_are_available() {
-        assert_eq!(
-            conformance::stage::FRONTEND_PARSE,
-            "frontend.parse"
-        );
+        assert_eq!(conformance::stage::FRONTEND_PARSE, "frontend.parse");
 
         assert_eq!(
             conformance::stage::SEMANTIC_VALIDATION,
             "semantic.validation"
         );
 
-        assert_eq!(
-            conformance::stage::IR_VERIFICATION,
-            "ir.verification"
-        );
+        assert_eq!(conformance::stage::IR_VERIFICATION, "ir.verification");
     }
 }

@@ -224,29 +224,18 @@
 use std::fmt;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::ir::resources::mapping::{
-    MappingDomain,
-    QubitMapping,
-};
+use crate::quantum::ir::resources::mapping::{MappingDomain, QubitMapping};
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
-use crate::quantum::resilience::planning::action::{
-    ActionKind,
-    ActionScope,
-};
+use crate::quantum::resilience::planning::action::{ActionKind, ActionScope};
 
 // ============================================================================
 // Stable schema identity
 // ============================================================================
 
 /// Stable schema identifier for the remapping adaptation contract.
-pub const REMAPPING_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.adaptation.remapping";
+pub const REMAPPING_SCHEMA_ID: &str = "zamani.quantum.resilience.adaptation.remapping";
 
 /// Semantic version of the remapping contract.
 pub const REMAPPING_SCHEMA_VERSION: u16 = 1;
@@ -268,9 +257,7 @@ impl RemappingId {
         let value = value.into();
 
         if value.is_empty() || value.chars().any(char::is_whitespace) {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidIdentifier,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
         }
 
         Ok(Self(value))
@@ -314,9 +301,7 @@ impl MappingRevision {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidIdentifier,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
         }
 
         Ok(Self(value))
@@ -362,9 +347,7 @@ impl ExecutionGeneration {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidIdentifier,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
         }
 
         Ok(Self(value))
@@ -401,9 +384,7 @@ impl SemanticRevision {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidIdentifier,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
         }
 
         Ok(Self(value))
@@ -484,10 +465,8 @@ impl MappingChange {
     /// Returns whether the physical placement changed.
     #[must_use]
     pub const fn changed(self) -> bool {
-        !matches!(
-            (self.previous, self.replacement),
-            (None, None)
-        ) && self.previous != self.replacement
+        !matches!((self.previous, self.replacement), (None, None))
+            && self.previous != self.replacement
     }
 }
 
@@ -497,27 +476,15 @@ impl fmt::Display for MappingChange {
             (Some(previous), Some(replacement)) => write!(
                 formatter,
                 "{}: {} -> {}",
-                self.logical,
-                previous,
-                replacement
+                self.logical, previous, replacement
             ),
-            (None, Some(replacement)) => write!(
-                formatter,
-                "{}: unmapped -> {}",
-                self.logical,
-                replacement
-            ),
-            (Some(previous), None) => write!(
-                formatter,
-                "{}: {} -> unmapped",
-                self.logical,
-                previous
-            ),
-            (None, None) => write!(
-                formatter,
-                "{}: unmapped -> unmapped",
-                self.logical
-            ),
+            (None, Some(replacement)) => {
+                write!(formatter, "{}: unmapped -> {}", self.logical, replacement)
+            }
+            (Some(previous), None) => {
+                write!(formatter, "{}: {} -> unmapped", self.logical, previous)
+            }
+            (None, None) => write!(formatter, "{}: unmapped -> unmapped", self.logical),
         }
     }
 }
@@ -633,9 +600,8 @@ impl RemappingRequest {
             .map_err(Self::mapping_validation_error)?;
 
         if require_complete_mapping {
-            let domain = logical_domain.ok_or_else(|| {
-                ResilienceError::new(ResilienceErrorCode::InvalidConfiguration)
-            })?;
+            let domain = logical_domain
+                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
 
             current_mapping
                 .require_complete(domain)
@@ -646,11 +612,7 @@ impl RemappingRequest {
                 .map_err(Self::mapping_validation_error)?;
         }
 
-        Self::validate_logical_namespace(
-            &current_mapping,
-            &replacement_mapping,
-            logical_domain,
-        )?;
+        Self::validate_logical_namespace(&current_mapping, &replacement_mapping, logical_domain)?;
 
         Ok(Self {
             id,
@@ -1006,37 +968,26 @@ impl RemappingAdapter {
     /// - check calibration;
     /// - run routing;
     /// - mutate execution state.
-    pub fn preflight(
-        &self,
-        request: &RemappingRequest,
-    ) -> ResilienceResult<()> {
+    pub fn preflight(&self, request: &RemappingRequest) -> ResilienceResult<()> {
         request
             .current_mapping
             .validate()
-            .map_err(|_| {
-                ResilienceError::new(ResilienceErrorCode::InvalidConfiguration)
-            })?;
+            .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
 
         request
             .replacement_mapping
             .validate()
-            .map_err(|_| {
-                ResilienceError::new(ResilienceErrorCode::InvalidConfiguration)
-            })?;
+            .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
 
         if request.require_complete_mapping {
-            let domain = request.logical_domain.ok_or_else(|| {
-                ResilienceError::new(ResilienceErrorCode::InvalidConfiguration)
-            })?;
+            let domain = request
+                .logical_domain
+                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
 
             request
                 .replacement_mapping
                 .require_complete(domain)
-                .map_err(|_| {
-                    ResilienceError::new(
-                        ResilienceErrorCode::InvalidConfiguration,
-                    )
-                })?;
+                .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
         }
 
         if request.logical_domain.is_some() {
@@ -1049,10 +1000,7 @@ impl RemappingAdapter {
     /// Prepares a remapping candidate.
     ///
     /// Preparation does not commit external execution state.
-    pub fn prepare(
-        &self,
-        request: &RemappingRequest,
-    ) -> ResilienceResult<PreparedRemapping> {
+    pub fn prepare(&self, request: &RemappingRequest) -> ResilienceResult<PreparedRemapping> {
         self.preflight(request)?;
 
         Ok(PreparedRemapping::from_request(request))
@@ -1082,9 +1030,7 @@ impl RemappingAdapter {
         prepared
             .replacement_mapping
             .validate()
-            .map_err(|_| {
-                ResilienceError::new(ResilienceErrorCode::InvalidConfiguration)
-            })?;
+            .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
 
         Ok(RemappingResult {
             id: prepared.id,
@@ -1119,9 +1065,7 @@ impl RemappingAdapter {
         self.commit(prepared, context)
     }
 
-    fn validate_domain_consistency(
-        request: &RemappingRequest,
-    ) -> ResilienceResult<()> {
+    fn validate_domain_consistency(request: &RemappingRequest) -> ResilienceResult<()> {
         let domain = match request.logical_domain {
             Some(domain) => domain,
             None => return Ok(()),
@@ -1164,10 +1108,7 @@ impl RemappingAdapter {
 ///
 /// No machine-size-dependent array is allocated.
 #[must_use]
-pub fn calculate_changes(
-    current: &QubitMapping,
-    replacement: &QubitMapping,
-) -> Vec<MappingChange> {
+pub fn calculate_changes(current: &QubitMapping, replacement: &QubitMapping) -> Vec<MappingChange> {
     let mut current_iter = current.iter().peekable();
     let mut replacement_iter = replacement.iter().peekable();
     let mut changes = Vec::new();
@@ -1180,25 +1121,16 @@ pub fn calculate_changes(
                 let logical = current_entry.logical();
                 let previous = Some(current_entry.physical());
 
-                changes.push(MappingChange::new(
-                    logical,
-                    previous,
-                    None,
-                ));
+                changes.push(MappingChange::new(logical, previous, None));
 
                 current_iter.next();
             }
 
             (None, Some(replacement_entry)) => {
                 let logical = replacement_entry.logical();
-                let replacement_physical =
-                    Some(replacement_entry.physical());
+                let replacement_physical = Some(replacement_entry.physical());
 
-                changes.push(MappingChange::new(
-                    logical,
-                    None,
-                    replacement_physical,
-                ));
+                changes.push(MappingChange::new(logical, None, replacement_physical));
 
                 replacement_iter.next();
             }
@@ -1224,10 +1156,8 @@ pub fn calculate_changes(
 
                     replacement_iter.next();
                 } else {
-                    let current_physical =
-                        current_entry.physical();
-                    let replacement_physical =
-                        replacement_entry.physical();
+                    let current_physical = current_entry.physical();
+                    let replacement_physical = replacement_entry.physical();
 
                     if current_physical != replacement_physical {
                         changes.push(MappingChange::new(
@@ -1272,10 +1202,7 @@ pub struct RemappingStatistics {
 impl RemappingStatistics {
     /// Calculates statistics from two mappings.
     #[must_use]
-    pub fn from_mappings(
-        current: &QubitMapping,
-        replacement: &QubitMapping,
-    ) -> Self {
+    pub fn from_mappings(current: &QubitMapping, replacement: &QubitMapping) -> Self {
         let changes = calculate_changes(current, replacement);
 
         let mut added = 0usize;
@@ -1300,10 +1227,7 @@ impl RemappingStatistics {
         let current_len = current.len();
         let changed_logical = changes.len();
 
-        let unchanged = current_len
-            .saturating_sub(
-                removed.saturating_add(changed),
-            );
+        let unchanged = current_len.saturating_sub(removed.saturating_add(changed));
 
         Self {
             changed: changed_logical,
@@ -1361,13 +1285,13 @@ pub fn validate_replacement(
     logical_domain: Option<MappingDomain>,
     require_complete: bool,
 ) -> ResilienceResult<()> {
-    current.validate().map_err(|_| {
-        ResilienceError::new(ResilienceErrorCode::InvalidConfiguration)
-    })?;
+    current
+        .validate()
+        .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
 
-    replacement.validate().map_err(|_| {
-        ResilienceError::new(ResilienceErrorCode::InvalidConfiguration)
-    })?;
+    replacement
+        .validate()
+        .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
 
     if let Some(domain) = logical_domain {
         for entry in current.iter() {
@@ -1387,11 +1311,9 @@ pub fn validate_replacement(
         }
 
         if require_complete {
-            replacement.require_complete(domain).map_err(|_| {
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidConfiguration,
-                )
-            })?;
+            replacement
+                .require_complete(domain)
+                .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
         }
     } else if require_complete {
         return Err(ResilienceError::new(
@@ -1410,17 +1332,12 @@ pub fn validate_replacement(
 mod tests {
     use super::*;
 
-    fn mapping(
-        entries: &[(usize, usize)],
-    ) -> QubitMapping {
+    fn mapping(entries: &[(usize, usize)]) -> QubitMapping {
         let mut result = QubitMapping::new();
 
         for &(logical, physical) in entries {
             result
-                .insert(
-                    QubitId::new(logical),
-                    PhysicalQubitId::new(physical),
-                )
+                .insert(QubitId::new(logical), PhysicalQubitId::new(physical))
                 .expect("test mapping must be valid");
         }
 
@@ -1432,18 +1349,15 @@ mod tests {
     }
 
     fn semantic(value: &str) -> SemanticRevision {
-        SemanticRevision::new(value)
-            .expect("test semantic revision must be valid")
+        SemanticRevision::new(value).expect("test semantic revision must be valid")
     }
 
     fn generation(value: &str) -> ExecutionGeneration {
-        ExecutionGeneration::new(value)
-            .expect("test execution generation must be valid")
+        ExecutionGeneration::new(value).expect("test execution generation must be valid")
     }
 
     fn revision(value: &str) -> MappingRevision {
-        MappingRevision::new(value)
-            .expect("test mapping revision must be valid")
+        MappingRevision::new(value).expect("test mapping revision must be valid")
     }
 
     #[test]
@@ -1464,11 +1378,7 @@ mod tests {
 
         assert!(changes.is_empty());
 
-        let statistics =
-            RemappingStatistics::from_mappings(
-                &current,
-                &replacement,
-            );
+        let statistics = RemappingStatistics::from_mappings(&current, &replacement);
 
         assert!(statistics.is_noop());
         assert_eq!(statistics.changed(), 0);
@@ -1484,67 +1394,36 @@ mod tests {
 
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].logical(), QubitId::new(0));
-        assert_eq!(
-            changes[0].previous(),
-            Some(PhysicalQubitId::new(4))
-        );
-        assert_eq!(
-            changes[0].replacement(),
-            Some(PhysicalQubitId::new(7))
-        );
+        assert_eq!(changes[0].previous(), Some(PhysicalQubitId::new(4)));
+        assert_eq!(changes[0].replacement(), Some(PhysicalQubitId::new(7)));
     }
 
     #[test]
     fn sparse_identifiers_are_supported() {
-        let current = mapping(&[
-            (0, 100),
-            (1_000_000, 500),
-        ]);
+        let current = mapping(&[(0, 100), (1_000_000, 500)]);
 
-        let replacement = mapping(&[
-            (0, 101),
-            (1_000_000, 501),
-        ]);
+        let replacement = mapping(&[(0, 101), (1_000_000, 501)]);
 
         let changes = calculate_changes(&current, &replacement);
 
         assert_eq!(changes.len(), 2);
-        assert_eq!(
-            changes[0].logical(),
-            QubitId::new(0)
-        );
-        assert_eq!(
-            changes[1].logical(),
-            QubitId::new(1_000_000)
-        );
+        assert_eq!(changes[0].logical(), QubitId::new(0));
+        assert_eq!(changes[1].logical(), QubitId::new(1_000_000));
     }
 
     #[test]
     fn additions_and_removals_are_detected() {
-        let current = mapping(&[
-            (0, 10),
-            (1, 11),
-        ]);
+        let current = mapping(&[(0, 10), (1, 11)]);
 
-        let replacement = mapping(&[
-            (1, 12),
-            (2, 13),
-        ]);
+        let replacement = mapping(&[(1, 12), (2, 13)]);
 
-        let changes = calculate_changes(
-            &current,
-            &replacement,
-        );
+        let changes = calculate_changes(&current, &replacement);
 
         assert_eq!(changes.len(), 3);
 
         assert_eq!(
             changes[0],
-            MappingChange::new(
-                QubitId::new(0),
-                Some(PhysicalQubitId::new(10)),
-                None,
-            )
+            MappingChange::new(QubitId::new(0), Some(PhysicalQubitId::new(10)), None,)
         );
 
         assert_eq!(
@@ -1558,78 +1437,40 @@ mod tests {
 
         assert_eq!(
             changes[2],
-            MappingChange::new(
-                QubitId::new(2),
-                None,
-                Some(PhysicalQubitId::new(13)),
-            )
+            MappingChange::new(QubitId::new(2), None, Some(PhysicalQubitId::new(13)),)
         );
     }
 
     #[test]
     fn complete_domain_is_supported() {
-        let domain =
-            MappingDomain::new(QubitId::new(0), 3)
-                .expect("domain must be valid");
+        let domain = MappingDomain::new(QubitId::new(0), 3).expect("domain must be valid");
 
-        let current = mapping(&[
-            (0, 4),
-            (1, 5),
-            (2, 6),
-        ]);
+        let current = mapping(&[(0, 4), (1, 5), (2, 6)]);
 
-        let replacement = mapping(&[
-            (0, 7),
-            (1, 8),
-            (2, 9),
-        ]);
+        let replacement = mapping(&[(0, 7), (1, 8), (2, 9)]);
 
-        validate_replacement(
-            &current,
-            &replacement,
-            Some(domain),
-            true,
-        )
-        .expect("complete replacement should be valid");
+        validate_replacement(&current, &replacement, Some(domain), true)
+            .expect("complete replacement should be valid");
     }
 
     #[test]
     fn out_of_domain_mapping_is_rejected() {
-        let domain =
-            MappingDomain::new(QubitId::new(0), 2)
-                .expect("domain must be valid");
+        let domain = MappingDomain::new(QubitId::new(0), 2).expect("domain must be valid");
 
-        let current = mapping(&[
-            (0, 4),
-            (1, 5),
-        ]);
+        let current = mapping(&[(0, 4), (1, 5)]);
 
-        let replacement = mapping(&[
-            (0, 7),
-            (2, 9),
-        ]);
+        let replacement = mapping(&[(0, 7), (2, 9)]);
 
-        let result = validate_replacement(
-            &current,
-            &replacement,
-            Some(domain),
-            true,
-        );
+        let result = validate_replacement(&current, &replacement, Some(domain), true);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn prepare_does_not_commit_external_state() {
-        let current = mapping(&[
-            (0, 4),
-            (1, 5),
-        ]);
+        let current = mapping(&[(0, 4), (1, 5)]);
 
-        let replacement = mapping(&[
-            (0, 7),
-            (1, 8),
-        ]);
+        let replacement = mapping(&[(0, 7), (1, 8)]);
 
         let request = RemappingRequest::new(
             test_id("remap-test"),
@@ -1644,19 +1485,11 @@ mod tests {
 
         let adapter = RemappingAdapter::new();
 
-        let prepared = adapter
-            .prepare(&request)
-            .expect("preparation must succeed");
+        let prepared = adapter.prepare(&request).expect("preparation must succeed");
 
-        assert_eq!(
-            prepared.replacement_mapping(),
-            &replacement
-        );
+        assert_eq!(prepared.replacement_mapping(), &replacement);
 
-        assert_eq!(
-            request.current_mapping(),
-            &current
-        );
+        assert_eq!(request.current_mapping(), &current);
     }
 
     #[test]
@@ -1677,9 +1510,7 @@ mod tests {
 
         let adapter = RemappingAdapter::new();
 
-        let prepared = adapter
-            .prepare(&request)
-            .expect("preparation must succeed");
+        let prepared = adapter.prepare(&request).expect("preparation must succeed");
 
         let stale_context = RemappingCommitContext::new(
             generation("execution-2"),
@@ -1687,10 +1518,7 @@ mod tests {
             semantic("semantic-1"),
         );
 
-        let result = adapter.commit(
-            prepared,
-            &stale_context,
-        );
+        let result = adapter.commit(prepared, &stale_context);
 
         assert!(result.is_err());
     }
@@ -1713,9 +1541,7 @@ mod tests {
 
         let adapter = RemappingAdapter::new();
 
-        let prepared = adapter
-            .prepare(&request)
-            .expect("preparation must succeed");
+        let prepared = adapter.prepare(&request).expect("preparation must succeed");
 
         let stale_context = RemappingCommitContext::new(
             generation("execution-1"),
@@ -1723,11 +1549,7 @@ mod tests {
             semantic("semantic-1"),
         );
 
-        assert!(
-            adapter
-                .commit(prepared, &stale_context)
-                .is_err()
-        );
+        assert!(adapter.commit(prepared, &stale_context).is_err());
     }
 
     #[test]
@@ -1748,9 +1570,7 @@ mod tests {
 
         let adapter = RemappingAdapter::new();
 
-        let prepared = adapter
-            .prepare(&request)
-            .expect("preparation must succeed");
+        let prepared = adapter.prepare(&request).expect("preparation must succeed");
 
         let stale_context = RemappingCommitContext::new(
             generation("execution-1"),
@@ -1758,24 +1578,14 @@ mod tests {
             semantic("semantic-2"),
         );
 
-        assert!(
-            adapter
-                .commit(prepared, &stale_context)
-                .is_err()
-        );
+        assert!(adapter.commit(prepared, &stale_context).is_err());
     }
 
     #[test]
     fn successful_commit_returns_candidate_without_hidden_mutation() {
-        let current = mapping(&[
-            (0, 4),
-            (1, 5),
-        ]);
+        let current = mapping(&[(0, 4), (1, 5)]);
 
-        let replacement = mapping(&[
-            (0, 7),
-            (1, 8),
-        ]);
+        let replacement = mapping(&[(0, 7), (1, 8)]);
 
         let request = RemappingRequest::new(
             test_id("remap-success"),
@@ -1802,39 +1612,19 @@ mod tests {
 
         assert_eq!(result.mapping(), &replacement);
         assert_eq!(result.change_count(), 2);
-        assert_eq!(
-            result.previous_mapping_revision(),
-            &revision("mapping-1")
-        );
+        assert_eq!(result.previous_mapping_revision(), &revision("mapping-1"));
 
         // The source request remains immutable.
-        assert_eq!(
-            request.current_mapping(),
-            &current
-        );
+        assert_eq!(request.current_mapping(), &current);
     }
 
     #[test]
     fn statistics_are_deterministic() {
-        let current = mapping(&[
-            (0, 10),
-            (1, 11),
-            (2, 12),
-            (3, 13),
-        ]);
+        let current = mapping(&[(0, 10), (1, 11), (2, 12), (3, 13)]);
 
-        let replacement = mapping(&[
-            (0, 20),
-            (1, 11),
-            (2, 21),
-            (4, 24),
-        ]);
+        let replacement = mapping(&[(0, 20), (1, 11), (2, 21), (4, 24)]);
 
-        let statistics =
-            RemappingStatistics::from_mappings(
-                &current,
-                &replacement,
-            );
+        let statistics = RemappingStatistics::from_mappings(&current, &replacement);
 
         assert_eq!(statistics.changed(), 3);
         assert_eq!(statistics.added(), 1);
@@ -1844,34 +1634,19 @@ mod tests {
 
     #[test]
     fn no_fixed_machine_size_is_assumed() {
-        let current = mapping(&[
-            (0, 1),
-            (usize::MAX, usize::MAX - 1),
-        ]);
+        let current = mapping(&[(0, 1), (usize::MAX, usize::MAX - 1)]);
 
-        let replacement = mapping(&[
-            (0, 2),
-            (usize::MAX, usize::MAX),
-        ]);
+        let replacement = mapping(&[(0, 2), (usize::MAX, usize::MAX)]);
 
-        let changes = calculate_changes(
-            &current,
-            &replacement,
-        );
+        let changes = calculate_changes(&current, &replacement);
 
         assert_eq!(changes.len(), 2);
-        assert_eq!(
-            changes[1].logical(),
-            QubitId::new(usize::MAX)
-        );
+        assert_eq!(changes[1].logical(), QubitId::new(usize::MAX));
     }
 
     #[test]
     fn no_op_remapping_is_valid() {
-        let current = mapping(&[
-            (0, 1),
-            (1, 2),
-        ]);
+        let current = mapping(&[(0, 1), (1, 2)]);
 
         let request = RemappingRequest::new(
             test_id("noop"),

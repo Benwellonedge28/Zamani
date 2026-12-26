@@ -280,8 +280,7 @@ use crate::quantum::resilience::planning::action::RecoveryAction;
 // ============================================================================
 
 /// Stable identifier for the restart recovery contract.
-pub const RESTART_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.recovery.restart";
+pub const RESTART_SCHEMA_ID: &str = "zamani.quantum.resilience.recovery.restart";
 
 /// Semantic version of this contract.
 pub const RESTART_SCHEMA_VERSION: u16 = 1;
@@ -593,20 +592,14 @@ impl RestartRequest {
     ///
     /// This consumes the request and therefore preserves immutability.
     #[must_use]
-    pub fn with_authorization(
-        mut self,
-        authorization: RestartAuthorization,
-    ) -> Self {
+    pub fn with_authorization(mut self, authorization: RestartAuthorization) -> Self {
         self.authorization = authorization;
         self
     }
 
     /// Sets the boundary validation state.
     #[must_use]
-    pub fn with_boundary_validity(
-        mut self,
-        validity: BoundaryValidity,
-    ) -> Self {
+    pub fn with_boundary_validity(mut self, validity: BoundaryValidity) -> Self {
         self.boundary_validity = validity;
         self
     }
@@ -820,10 +813,7 @@ impl RestartExecutionResult {
 
     /// Associates a resulting execution identity.
     #[must_use]
-    pub fn with_resulting_execution_id(
-        mut self,
-        id: ExecutionId,
-    ) -> Self {
+    pub fn with_resulting_execution_id(mut self, id: ExecutionId) -> Self {
         self.resulting_execution_id = Some(id);
         self
     }
@@ -1066,10 +1056,7 @@ pub trait RestartExecutor: Send + Sync {
     ///
     /// The executor must establish the restart boundary using its authoritative
     /// runtime/execution contract.
-    fn execute(
-        &self,
-        request: &RestartRequest,
-    ) -> Result<RestartExecutionResult, RestartError>;
+    fn execute(&self, request: &RestartRequest) -> Result<RestartExecutionResult, RestartError>;
 }
 
 // ============================================================================
@@ -1161,10 +1148,7 @@ where
 {
     /// Creates a controller without telemetry observation.
     #[must_use]
-    pub fn new(
-        executor: Arc<E>,
-        verifier: Arc<V>,
-    ) -> Self {
+    pub fn new(executor: Arc<E>, verifier: Arc<V>) -> Self {
         Self {
             executor,
             verifier,
@@ -1181,11 +1165,7 @@ where
 {
     /// Creates a controller with an injected observer.
     #[must_use]
-    pub fn with_observer(
-        executor: Arc<E>,
-        verifier: Arc<V>,
-        observer: Arc<O>,
-    ) -> Self {
+    pub fn with_observer(executor: Arc<E>, verifier: Arc<V>, observer: Arc<O>) -> Self {
         Self {
             executor,
             verifier,
@@ -1199,10 +1179,7 @@ where
     ///
     /// The caller may invoke this method again only when a higher-level policy
     /// explicitly authorizes another recovery action.
-    pub fn restart(
-        &self,
-        request: &RestartRequest,
-    ) -> Result<RestartOutcome, RestartError> {
+    pub fn restart(&self, request: &RestartRequest) -> Result<RestartOutcome, RestartError> {
         validate_request(request)?;
 
         let capabilities = self.executor.capabilities();
@@ -1235,8 +1212,7 @@ where
 
         let elapsed = started_at.elapsed();
 
-        let outcome =
-            RestartOutcome::new(request, execution, verification, elapsed);
+        let outcome = RestartOutcome::new(request, execution, verification, elapsed);
 
         self.observer.on_completed(&outcome);
 
@@ -1260,9 +1236,7 @@ where
 // Request validation
 // ============================================================================
 
-fn validate_request(
-    request: &RestartRequest,
-) -> Result<(), RestartError> {
+fn validate_request(request: &RestartRequest) -> Result<(), RestartError> {
     if request.restart_id().as_str().is_empty() {
         return Err(RestartError::InvalidIdentity {
             field: "restart_id",
@@ -1403,10 +1377,7 @@ impl fmt::Display for RestartError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentity { field, reason } => {
-                write!(
-                    formatter,
-                    "invalid restart identity `{field}`: {reason}"
-                )
+                write!(formatter, "invalid restart identity `{field}`: {reason}")
             }
 
             Self::InvalidArgument(message) => {
@@ -1414,16 +1385,10 @@ impl fmt::Display for RestartError {
             }
 
             Self::InvalidAction => {
-                formatter.write_str(
-                    "restart controller received an action that is not Restart",
-                )
+                formatter.write_str("restart controller received an action that is not Restart")
             }
 
-            Self::NotAuthorized => {
-                formatter.write_str(
-                    "restart operation is not authorized",
-                )
-            }
+            Self::NotAuthorized => formatter.write_str("restart operation is not authorized"),
 
             Self::UnsupportedMode { mode } => {
                 write!(
@@ -1433,29 +1398,18 @@ impl fmt::Display for RestartError {
             }
 
             Self::InvalidBoundary { validity } => {
-                write!(
-                    formatter,
-                    "restart boundary is not valid: {validity:?}"
-                )
+                write!(formatter, "restart boundary is not valid: {validity:?}")
             }
 
             Self::ExecutionIdentityMismatch => {
-                formatter.write_str(
-                    "restart execution identity does not match the request",
-                )
+                formatter.write_str("restart execution identity does not match the request")
             }
 
             Self::BoundaryMismatch => {
-                formatter.write_str(
-                    "restart boundary does not match the request",
-                )
+                formatter.write_str("restart boundary does not match the request")
             }
 
-            Self::ExecutionDidNotStart => {
-                formatter.write_str(
-                    "restart execution did not start",
-                )
-            }
+            Self::ExecutionDidNotStart => formatter.write_str("restart execution did not start"),
 
             Self::VerificationRejected { verification } => {
                 write!(
@@ -1486,10 +1440,7 @@ mod tests {
     use super::*;
 
     use crate::quantum::resilience::planning::action::{
-        ActionId,
-        ActionKind,
-        ActionScope,
-        RecoveryAction,
+        ActionId, ActionKind, ActionScope, RecoveryAction,
     };
 
     struct TestExecutor;
@@ -1535,10 +1486,7 @@ mod tests {
     }
 
     fn restart_action() -> RecoveryAction {
-        RecoveryAction::restart(
-            ActionId::new(1),
-            ActionScope::Execution,
-        )
+        RecoveryAction::restart(ActionId::new(1), ActionScope::Execution)
     }
 
     fn request() -> RestartRequest {
@@ -1546,8 +1494,7 @@ mod tests {
             RestartId::new("restart-1").expect("valid restart id"),
             ExecutionId::new("execution-1").expect("valid execution id"),
             ProgramId::new("program-1").expect("valid program id"),
-            RestartBoundaryId::new("boundary-1")
-                .expect("valid boundary id"),
+            RestartBoundaryId::new("boundary-1").expect("valid boundary id"),
             RestartMode::ExecutionBoundary,
             restart_action(),
         )
@@ -1558,17 +1505,13 @@ mod tests {
 
     #[test]
     fn restart_requires_restart_action() {
-        let action = RecoveryAction::retry(
-            ActionId::new(2),
-            ActionScope::Execution,
-        );
+        let action = RecoveryAction::retry(ActionId::new(2), ActionScope::Execution);
 
         let result = RestartRequest::new(
             RestartId::new("restart-1").expect("valid restart id"),
             ExecutionId::new("execution-1").expect("valid execution id"),
             ProgramId::new("program-1").expect("valid program id"),
-            RestartBoundaryId::new("boundary-1")
-                .expect("valid boundary id"),
+            RestartBoundaryId::new("boundary-1").expect("valid boundary id"),
             RestartMode::ExecutionBoundary,
             action,
         );
@@ -1578,32 +1521,20 @@ mod tests {
 
     #[test]
     fn restart_requires_authorization() {
-        let controller = RestartController::new(
-            Arc::new(TestExecutor),
-            Arc::new(TestVerifier),
-        );
+        let controller = RestartController::new(Arc::new(TestExecutor), Arc::new(TestVerifier));
 
-        let result = controller.restart(
-            &request().with_authorization(
-                RestartAuthorization::NotEvaluated,
-            ),
-        );
+        let result =
+            controller.restart(&request().with_authorization(RestartAuthorization::NotEvaluated));
 
         assert_eq!(result, Err(RestartError::NotAuthorized));
     }
 
     #[test]
     fn restart_requires_valid_boundary() {
-        let controller = RestartController::new(
-            Arc::new(TestExecutor),
-            Arc::new(TestVerifier),
-        );
+        let controller = RestartController::new(Arc::new(TestExecutor), Arc::new(TestVerifier));
 
-        let result = controller.restart(
-            &request().with_boundary_validity(
-                BoundaryValidity::Unknown,
-            ),
-        );
+        let result =
+            controller.restart(&request().with_boundary_validity(BoundaryValidity::Unknown));
 
         assert_eq!(
             result,
@@ -1615,10 +1546,7 @@ mod tests {
 
     #[test]
     fn restart_executes_once_and_verifies() {
-        let controller = RestartController::new(
-            Arc::new(TestExecutor),
-            Arc::new(TestVerifier),
-        );
+        let controller = RestartController::new(Arc::new(TestExecutor), Arc::new(TestVerifier));
 
         let result = controller
             .restart(&request())
@@ -1626,10 +1554,7 @@ mod tests {
 
         assert!(result.execution().started());
         assert!(result.execution().completed());
-        assert_eq!(
-            result.verification(),
-            RestartVerification::Accepted
-        );
+        assert_eq!(result.verification(), RestartVerification::Accepted);
         assert!(result.accepted());
     }
 
@@ -1659,10 +1584,7 @@ mod tests {
             }
         }
 
-        let controller = RestartController::new(
-            Arc::new(LimitedExecutor),
-            Arc::new(TestVerifier),
-        );
+        let controller = RestartController::new(Arc::new(LimitedExecutor), Arc::new(TestVerifier));
 
         let result = controller.restart(&request());
 
@@ -1678,10 +1600,7 @@ mod tests {
     fn restart_does_not_implicitly_retry() {
         // The controller exposes exactly one executor invocation per call.
         // Retry policy belongs to recovery/retry.rs.
-        let controller = RestartController::new(
-            Arc::new(TestExecutor),
-            Arc::new(TestVerifier),
-        );
+        let controller = RestartController::new(Arc::new(TestExecutor), Arc::new(TestVerifier));
 
         let first = controller.restart(&request());
 
@@ -1690,10 +1609,7 @@ mod tests {
 
     #[test]
     fn restart_mode_has_stable_representation() {
-        assert_eq!(
-            RestartMode::ProgramStart.as_str(),
-            "program_start"
-        );
+        assert_eq!(RestartMode::ProgramStart.as_str(), "program_start");
 
         assert_eq!(
             RestartMode::CheckpointBoundary.as_str(),

@@ -250,12 +250,7 @@ use std::fmt;
 use crate::quantum::ir::core::identity::OperationId;
 
 use super::super::errors::{SchedulingError, SchedulingResult};
-use super::super::types::{
-    DependencyId,
-    DependencyKind,
-    DependencyRef,
-    OperationRef,
-};
+use super::super::types::{DependencyId, DependencyKind, DependencyRef, OperationRef};
 
 // =============================================================================
 // Graph statistics
@@ -431,10 +426,7 @@ impl DependencyGraph {
     /// "maximum dependency" policy. Capacity is merely an initial allocation
     /// hint and Rust collections remain dynamically growable.
     #[must_use]
-    pub fn with_capacity_hint(
-        node_capacity: usize,
-        dependency_capacity: usize,
-    ) -> Self {
+    pub fn with_capacity_hint(node_capacity: usize, dependency_capacity: usize) -> Self {
         let mut graph = Self::new();
 
         // BTreeMap/BTreeSet do not expose stable reserve APIs on the supported
@@ -477,7 +469,9 @@ impl DependencyGraph {
     /// Returns whether a canonical operation identity is registered.
     #[must_use]
     pub fn contains_operation_id(&self, operation: OperationId) -> bool {
-        self.nodes.iter().any(|reference| reference.id() == operation)
+        self.nodes
+            .iter()
+            .any(|reference| reference.id() == operation)
     }
 
     /// Returns whether the supplied dependency identity is registered.
@@ -493,10 +487,7 @@ impl DependencyGraph {
     /// A different `OperationRef` carrying the same canonical operation
     /// identity is rejected because one semantic operation must not have two
     /// scheduler identities in one graph.
-    pub fn add_operation(
-        &mut self,
-        operation: OperationRef,
-    ) -> SchedulingResult<bool> {
+    pub fn add_operation(&mut self, operation: OperationRef) -> SchedulingResult<bool> {
         if self.nodes.contains(&operation) {
             return Ok(false);
         }
@@ -524,10 +515,7 @@ impl DependencyGraph {
     ///
     /// The operation list may be supplied in any order. The graph's internal
     /// representation remains deterministic.
-    pub fn add_operations<I>(
-        &mut self,
-        operations: I,
-    ) -> SchedulingResult<usize>
+    pub fn add_operations<I>(&mut self, operations: I) -> SchedulingResult<usize>
     where
         I: IntoIterator<Item = OperationRef>,
     {
@@ -535,16 +523,14 @@ impl DependencyGraph {
 
         for operation in operations {
             if self.add_operation(operation)? {
-                added = added
-                    .checked_add(1)
-                    .ok_or_else(|| SchedulingError::InvalidDependencyGraph {
+                added = added.checked_add(1).ok_or_else(|| {
+                    SchedulingError::InvalidDependencyGraph {
                         dependency: None,
                         predecessor: None,
                         successor: None,
-                        reason: String::from(
-                            "operation count overflowed the host collection size",
-                        ),
-                    })?;
+                        reason: String::from("operation count overflowed the host collection size"),
+                    }
+                })?;
             }
         }
 
@@ -559,10 +545,7 @@ impl DependencyGraph {
     ///
     /// Multiple distinct dependency IDs between the same operation pair are
     /// allowed because they may represent distinct semantic reasons.
-    pub fn add_dependency(
-        &mut self,
-        dependency: DependencyRef,
-    ) -> SchedulingResult<bool> {
+    pub fn add_dependency(&mut self, dependency: DependencyRef) -> SchedulingResult<bool> {
         let predecessor = dependency.from();
         let successor = dependency.to();
         let dependency_id = dependency.id();
@@ -572,9 +555,7 @@ impl DependencyGraph {
                 dependency: Some(dependency_id),
                 predecessor: Some(predecessor.id()),
                 successor: Some(successor.id()),
-                reason: String::from(
-                    "an operation cannot depend on itself",
-                ),
+                reason: String::from("an operation cannot depend on itself"),
             });
         }
 
@@ -583,9 +564,7 @@ impl DependencyGraph {
                 dependency: Some(dependency_id),
                 predecessor: Some(predecessor.id()),
                 successor: Some(successor.id()),
-                reason: format!(
-                    "dependency predecessor `{predecessor}` is not registered"
-                ),
+                reason: format!("dependency predecessor `{predecessor}` is not registered"),
             });
         }
 
@@ -594,9 +573,7 @@ impl DependencyGraph {
                 dependency: Some(dependency_id),
                 predecessor: Some(predecessor.id()),
                 successor: Some(successor.id()),
-                reason: format!(
-                    "dependency successor `{successor}` is not registered"
-                ),
+                reason: format!("dependency successor `{successor}` is not registered"),
             });
         }
 
@@ -605,9 +582,7 @@ impl DependencyGraph {
                 dependency: Some(dependency_id),
                 predecessor: Some(predecessor.id()),
                 successor: Some(successor.id()),
-                reason: format!(
-                    "dependency identity `{dependency_id}` is already registered"
-                ),
+                reason: format!("dependency identity `{dependency_id}` is already registered"),
             });
         }
 
@@ -631,10 +606,7 @@ impl DependencyGraph {
     /// If any dependency fails validation, no rollback is attempted. Callers
     /// requiring transactional construction should construct a temporary graph
     /// and replace their working graph only after this method succeeds.
-    pub fn add_dependencies<I>(
-        &mut self,
-        dependencies: I,
-    ) -> SchedulingResult<usize>
+    pub fn add_dependencies<I>(&mut self, dependencies: I) -> SchedulingResult<usize>
     where
         I: IntoIterator<Item = DependencyRef>,
     {
@@ -642,16 +614,16 @@ impl DependencyGraph {
 
         for dependency in dependencies {
             if self.add_dependency(dependency)? {
-                added = added
-                    .checked_add(1)
-                    .ok_or_else(|| SchedulingError::InvalidDependencyGraph {
+                added = added.checked_add(1).ok_or_else(|| {
+                    SchedulingError::InvalidDependencyGraph {
                         dependency: None,
                         predecessor: None,
                         successor: None,
                         reason: String::from(
                             "dependency count overflowed the host collection size",
                         ),
-                    })?;
+                    }
+                })?;
             }
         }
 
@@ -687,25 +659,14 @@ impl DependencyGraph {
     ///
     /// This operation is intentionally explicit because removing a node changes
     /// the dependency graph semantics.
-    pub fn remove_operation(
-        &mut self,
-        operation: OperationRef,
-    ) -> SchedulingResult<bool> {
+    pub fn remove_operation(&mut self, operation: OperationRef) -> SchedulingResult<bool> {
         if !self.nodes.contains(&operation) {
             return Ok(false);
         }
 
-        let outgoing = self
-            .outgoing
-            .get(&operation)
-            .cloned()
-            .unwrap_or_default();
+        let outgoing = self.outgoing.get(&operation).cloned().unwrap_or_default();
 
-        let incoming = self
-            .incoming
-            .get(&operation)
-            .cloned()
-            .unwrap_or_default();
+        let incoming = self.incoming.get(&operation).cloned().unwrap_or_default();
 
         for dependency in outgoing {
             self.remove_dependency(dependency)?;
@@ -724,18 +685,13 @@ impl DependencyGraph {
 
     /// Returns an immutable dependency record.
     #[must_use]
-    pub fn dependency(
-        &self,
-        dependency_id: DependencyId,
-    ) -> Option<&DependencyRef> {
+    pub fn dependency(&self, dependency_id: DependencyId) -> Option<&DependencyRef> {
         self.dependencies.get(&dependency_id)
     }
 
     /// Returns all dependency records in deterministic dependency-ID order.
     #[must_use]
-    pub fn dependencies(
-        &self,
-    ) -> impl Iterator<Item = &DependencyRef> {
+    pub fn dependencies(&self) -> impl Iterator<Item = &DependencyRef> {
         self.dependencies.values()
     }
 
@@ -773,17 +729,12 @@ impl DependencyGraph {
     ///
     /// Successors are returned in deterministic order.
     #[must_use]
-    pub fn successors(
-        &self,
-        operation: OperationRef,
-    ) -> Vec<OperationRef> {
+    pub fn successors(&self, operation: OperationRef) -> Vec<OperationRef> {
         let mut successors = BTreeSet::new();
 
         if let Some(dependencies) = self.outgoing.get(&operation) {
             for dependency_id in dependencies {
-                if let Some(dependency) =
-                    self.dependencies.get(dependency_id)
-                {
+                if let Some(dependency) = self.dependencies.get(dependency_id) {
                     successors.insert(dependency.to());
                 }
             }
@@ -796,17 +747,12 @@ impl DependencyGraph {
     ///
     /// Predecessors are returned in deterministic order.
     #[must_use]
-    pub fn predecessors(
-        &self,
-        operation: OperationRef,
-    ) -> Vec<OperationRef> {
+    pub fn predecessors(&self, operation: OperationRef) -> Vec<OperationRef> {
         let mut predecessors = BTreeSet::new();
 
         if let Some(dependencies) = self.incoming.get(&operation) {
             for dependency_id in dependencies {
-                if let Some(dependency) =
-                    self.dependencies.get(dependency_id)
-                {
+                if let Some(dependency) = self.dependencies.get(dependency_id) {
                     predecessors.insert(dependency.from());
                 }
             }
@@ -818,17 +764,13 @@ impl DependencyGraph {
     /// Returns the number of immediate predecessors.
     #[must_use]
     pub fn in_degree(&self, operation: OperationRef) -> usize {
-        self.incoming
-            .get(&operation)
-            .map_or(0usize, BTreeSet::len)
+        self.incoming.get(&operation).map_or(0usize, BTreeSet::len)
     }
 
     /// Returns the number of immediate successors.
     #[must_use]
     pub fn out_degree(&self, operation: OperationRef) -> usize {
-        self.outgoing
-            .get(&operation)
-            .map_or(0usize, BTreeSet::len)
+        self.outgoing.get(&operation).map_or(0usize, BTreeSet::len)
     }
 
     /// Returns all root operations.
@@ -875,10 +817,8 @@ impl DependencyGraph {
                 leaves += 1;
             }
 
-            maximum_in_degree =
-                maximum_in_degree.max(in_degree);
-            maximum_out_degree =
-                maximum_out_degree.max(out_degree);
+            maximum_in_degree = maximum_in_degree.max(in_degree);
+            maximum_out_degree = maximum_out_degree.max(out_degree);
         }
 
         DependencyGraphStats {
@@ -899,17 +839,13 @@ impl DependencyGraph {
     ///
     /// Returns `CycleDetected` when mandatory graph ordering cannot be
     /// represented as a DAG.
-    pub fn topological_order(
-        &self,
-    ) -> SchedulingResult<Vec<OperationRef>> {
-        let mut indegree: BTreeMap<OperationRef, usize> =
-            self.nodes
-                .iter()
-                .copied()
-                .map(|operation| {
-                    (operation, self.in_degree(operation))
-                })
-                .collect();
+    pub fn topological_order(&self) -> SchedulingResult<Vec<OperationRef>> {
+        let mut indegree: BTreeMap<OperationRef, usize> = self
+            .nodes
+            .iter()
+            .copied()
+            .map(|operation| (operation, self.in_degree(operation)))
+            .collect();
 
         let mut ready = BTreeSet::new();
 
@@ -924,40 +860,28 @@ impl DependencyGraph {
         while let Some(operation) = ready.pop_first() {
             order.push(operation);
 
-            if let Some(dependencies) =
-                self.outgoing.get(&operation)
-            {
+            if let Some(dependencies) = self.outgoing.get(&operation) {
                 for dependency_id in dependencies {
-                    let Some(dependency) =
-                        self.dependencies.get(dependency_id)
-                    else {
-                        return Err(
-                            SchedulingError::InvalidDependencyGraph {
-                                dependency: Some(*dependency_id),
-                                predecessor: Some(operation.id()),
-                                successor: None,
-                                reason: String::from(
-                                    "outgoing adjacency references a missing dependency record",
-                                ),
-                            },
-                        );
+                    let Some(dependency) = self.dependencies.get(dependency_id) else {
+                        return Err(SchedulingError::InvalidDependencyGraph {
+                            dependency: Some(*dependency_id),
+                            predecessor: Some(operation.id()),
+                            successor: None,
+                            reason: String::from(
+                                "outgoing adjacency references a missing dependency record",
+                            ),
+                        });
                     };
 
                     let successor = dependency.to();
 
-                    let Some(degree) =
-                        indegree.get_mut(&successor)
-                    else {
-                        return Err(
-                            SchedulingError::InvalidDependencyGraph {
-                                dependency: Some(*dependency_id),
-                                predecessor: Some(operation.id()),
-                                successor: Some(successor.id()),
-                                reason: String::from(
-                                    "dependency references an unregistered successor",
-                                ),
-                            },
-                        );
+                    let Some(degree) = indegree.get_mut(&successor) else {
+                        return Err(SchedulingError::InvalidDependencyGraph {
+                            dependency: Some(*dependency_id),
+                            predecessor: Some(operation.id()),
+                            successor: Some(successor.id()),
+                            reason: String::from("dependency references an unregistered successor"),
+                        });
                     };
 
                     *degree = degree.checked_sub(1).ok_or_else(|| {
@@ -965,9 +889,7 @@ impl DependencyGraph {
                             dependency: Some(*dependency_id),
                             predecessor: Some(operation.id()),
                             successor: Some(successor.id()),
-                            reason: String::from(
-                                "dependency indegree underflowed",
-                            ),
+                            reason: String::from("dependency indegree underflowed"),
                         }
                     })?;
 
@@ -982,19 +904,12 @@ impl DependencyGraph {
             let cycle = self
                 .find_cycle()
                 .map(|cycle| cycle.to_string())
-                .unwrap_or_else(|| {
-                    String::from(
-                        "one or more dependency cycles exist",
-                    )
-                });
+                .unwrap_or_else(|| String::from("one or more dependency cycles exist"));
 
             return Err(SchedulingError::CycleDetected {
                 operation: None,
                 dependency: None,
-                cycle_size: Some(
-                    self.nodes.len().saturating_sub(order.len())
-                        as u128,
-                ),
+                cycle_size: Some(self.nodes.len().saturating_sub(order.len()) as u128),
             }
             .with_reason(cycle));
         }
@@ -1020,17 +935,16 @@ impl DependencyGraph {
             next_dependency_index: usize,
         }
 
-        let mut color: BTreeMap<OperationRef, u8> =
-            self.nodes
-                .iter()
-                .copied()
-                .map(|operation| (operation, 0u8))
-                .collect();
+        let mut color: BTreeMap<OperationRef, u8> = self
+            .nodes
+            .iter()
+            .copied()
+            .map(|operation| (operation, 0u8))
+            .collect();
 
         let mut stack: Vec<Frame> = Vec::new();
         let mut path: Vec<OperationRef> = Vec::new();
-        let mut path_position: BTreeMap<OperationRef, usize> =
-            BTreeMap::new();
+        let mut path_position: BTreeMap<OperationRef, usize> = BTreeMap::new();
 
         for start in self.nodes.iter().copied() {
             if color.get(&start).copied().unwrap_or(0) != 0 {
@@ -1050,9 +964,7 @@ impl DependencyGraph {
                 let dependencies: Vec<DependencyId> =
                     self.outgoing_dependencies(frame.node).collect();
 
-                if frame.next_dependency_index
-                    >= dependencies.len()
-                {
+                if frame.next_dependency_index >= dependencies.len() {
                     color.insert(frame.node, 2);
                     path_position.remove(&frame.node);
                     path.pop();
@@ -1060,14 +972,11 @@ impl DependencyGraph {
                     continue;
                 }
 
-                let dependency_id =
-                    dependencies[frame.next_dependency_index];
+                let dependency_id = dependencies[frame.next_dependency_index];
 
                 frame.next_dependency_index += 1;
 
-                let Some(dependency) =
-                    self.dependencies.get(&dependency_id)
-                else {
+                let Some(dependency) = self.dependencies.get(&dependency_id) else {
                     // A malformed graph cannot normally reach this point
                     // because all mutation methods preserve the invariant.
                     // Ignore it here; validate_structure() reports it.
@@ -1081,10 +990,7 @@ impl DependencyGraph {
                         let position = path.len();
 
                         color.insert(successor, 1);
-                        path_position.insert(
-                            successor,
-                            position,
-                        );
+                        path_position.insert(successor, position);
                         path.push(successor);
 
                         stack.push(Frame {
@@ -1094,14 +1000,11 @@ impl DependencyGraph {
                     }
 
                     1 => {
-                        let Some(&cycle_start) =
-                            path_position.get(&successor)
-                        else {
+                        let Some(&cycle_start) = path_position.get(&successor) else {
                             continue;
                         };
 
-                        let mut cycle =
-                            path[cycle_start..].to_vec();
+                        let mut cycle = path[cycle_start..].to_vec();
                         cycle.push(successor);
 
                         return DependencyCycle::new(cycle);
@@ -1120,35 +1023,25 @@ impl DependencyGraph {
     ///
     /// This should be used by deserialization and adapter boundaries before a
     /// graph is accepted by a production scheduler.
-    pub fn validate_structure(
-        &self,
-    ) -> SchedulingResult<()> {
+    pub fn validate_structure(&self) -> SchedulingResult<()> {
         // Every registered node must have both adjacency entries.
         for operation in &self.nodes {
             if !self.outgoing.contains_key(operation) {
-                return Err(
-                    SchedulingError::InvalidDependencyGraph {
-                        dependency: None,
-                        predecessor: Some(operation.id()),
-                        successor: None,
-                        reason: String::from(
-                            "registered operation has no outgoing adjacency entry",
-                        ),
-                    },
-                );
+                return Err(SchedulingError::InvalidDependencyGraph {
+                    dependency: None,
+                    predecessor: Some(operation.id()),
+                    successor: None,
+                    reason: String::from("registered operation has no outgoing adjacency entry"),
+                });
             }
 
             if !self.incoming.contains_key(operation) {
-                return Err(
-                    SchedulingError::InvalidDependencyGraph {
-                        dependency: None,
-                        predecessor: Some(operation.id()),
-                        successor: None,
-                        reason: String::from(
-                            "registered operation has no incoming adjacency entry",
-                        ),
-                    },
-                );
+                return Err(SchedulingError::InvalidDependencyGraph {
+                    dependency: None,
+                    predecessor: Some(operation.id()),
+                    successor: None,
+                    reason: String::from("registered operation has no incoming adjacency entry"),
+                });
             }
         }
 
@@ -1159,42 +1052,30 @@ impl DependencyGraph {
             let successor = dependency.to();
 
             if predecessor == successor {
-                return Err(
-                    SchedulingError::InvalidDependencyGraph {
-                        dependency: Some(*dependency_id),
-                        predecessor: Some(predecessor.id()),
-                        successor: Some(successor.id()),
-                        reason: String::from(
-                            "self-dependency violates graph invariants",
-                        ),
-                    },
-                );
+                return Err(SchedulingError::InvalidDependencyGraph {
+                    dependency: Some(*dependency_id),
+                    predecessor: Some(predecessor.id()),
+                    successor: Some(successor.id()),
+                    reason: String::from("self-dependency violates graph invariants"),
+                });
             }
 
             if !self.nodes.contains(&predecessor) {
-                return Err(
-                    SchedulingError::InvalidDependencyGraph {
-                        dependency: Some(*dependency_id),
-                        predecessor: Some(predecessor.id()),
-                        successor: Some(successor.id()),
-                        reason: String::from(
-                            "dependency predecessor is not registered",
-                        ),
-                    },
-                );
+                return Err(SchedulingError::InvalidDependencyGraph {
+                    dependency: Some(*dependency_id),
+                    predecessor: Some(predecessor.id()),
+                    successor: Some(successor.id()),
+                    reason: String::from("dependency predecessor is not registered"),
+                });
             }
 
             if !self.nodes.contains(&successor) {
-                return Err(
-                    SchedulingError::InvalidDependencyGraph {
-                        dependency: Some(*dependency_id),
-                        predecessor: Some(predecessor.id()),
-                        successor: Some(successor.id()),
-                        reason: String::from(
-                            "dependency successor is not registered",
-                        ),
-                    },
-                );
+                return Err(SchedulingError::InvalidDependencyGraph {
+                    dependency: Some(*dependency_id),
+                    predecessor: Some(predecessor.id()),
+                    successor: Some(successor.id()),
+                    reason: String::from("dependency successor is not registered"),
+                });
             }
 
             let outgoing_contains = self
@@ -1204,16 +1085,12 @@ impl DependencyGraph {
                 .unwrap_or(false);
 
             if !outgoing_contains {
-                return Err(
-                    SchedulingError::InvalidDependencyGraph {
-                        dependency: Some(*dependency_id),
-                        predecessor: Some(predecessor.id()),
-                        successor: Some(successor.id()),
-                        reason: String::from(
-                            "dependency is missing from outgoing adjacency",
-                        ),
-                    },
-                );
+                return Err(SchedulingError::InvalidDependencyGraph {
+                    dependency: Some(*dependency_id),
+                    predecessor: Some(predecessor.id()),
+                    successor: Some(successor.id()),
+                    reason: String::from("dependency is missing from outgoing adjacency"),
+                });
             }
 
             let incoming_contains = self
@@ -1223,16 +1100,12 @@ impl DependencyGraph {
                 .unwrap_or(false);
 
             if !incoming_contains {
-                return Err(
-                    SchedulingError::InvalidDependencyGraph {
-                        dependency: Some(*dependency_id),
-                        predecessor: Some(predecessor.id()),
-                        successor: Some(successor.id()),
-                        reason: String::from(
-                            "dependency is missing from incoming adjacency",
-                        ),
-                    },
-                );
+                return Err(SchedulingError::InvalidDependencyGraph {
+                    dependency: Some(*dependency_id),
+                    predecessor: Some(predecessor.id()),
+                    successor: Some(successor.id()),
+                    reason: String::from("dependency is missing from incoming adjacency"),
+                });
             }
         }
 
@@ -1240,68 +1113,48 @@ impl DependencyGraph {
         // endpoint matches the adjacency owner.
         for (operation, dependencies) in &self.outgoing {
             for dependency_id in dependencies {
-                let Some(dependency) =
-                    self.dependencies.get(dependency_id)
-                else {
-                    return Err(
-                        SchedulingError::InvalidDependencyGraph {
-                            dependency: Some(*dependency_id),
-                            predecessor: Some(operation.id()),
-                            successor: None,
-                            reason: String::from(
-                                "outgoing adjacency references an unknown dependency",
-                            ),
-                        },
-                    );
+                let Some(dependency) = self.dependencies.get(dependency_id) else {
+                    return Err(SchedulingError::InvalidDependencyGraph {
+                        dependency: Some(*dependency_id),
+                        predecessor: Some(operation.id()),
+                        successor: None,
+                        reason: String::from("outgoing adjacency references an unknown dependency"),
+                    });
                 };
 
                 if dependency.from() != *operation {
-                    return Err(
-                        SchedulingError::InvalidDependencyGraph {
-                            dependency: Some(*dependency_id),
-                            predecessor: Some(operation.id()),
-                            successor: Some(
-                                dependency.to().id(),
-                            ),
-                            reason: String::from(
-                                "outgoing adjacency endpoint does not match dependency source",
-                            ),
-                        },
-                    );
+                    return Err(SchedulingError::InvalidDependencyGraph {
+                        dependency: Some(*dependency_id),
+                        predecessor: Some(operation.id()),
+                        successor: Some(dependency.to().id()),
+                        reason: String::from(
+                            "outgoing adjacency endpoint does not match dependency source",
+                        ),
+                    });
                 }
             }
         }
 
         for (operation, dependencies) in &self.incoming {
             for dependency_id in dependencies {
-                let Some(dependency) =
-                    self.dependencies.get(dependency_id)
-                else {
-                    return Err(
-                        SchedulingError::InvalidDependencyGraph {
-                            dependency: Some(*dependency_id),
-                            predecessor: None,
-                            successor: Some(operation.id()),
-                            reason: String::from(
-                                "incoming adjacency references an unknown dependency",
-                            ),
-                        },
-                    );
+                let Some(dependency) = self.dependencies.get(dependency_id) else {
+                    return Err(SchedulingError::InvalidDependencyGraph {
+                        dependency: Some(*dependency_id),
+                        predecessor: None,
+                        successor: Some(operation.id()),
+                        reason: String::from("incoming adjacency references an unknown dependency"),
+                    });
                 };
 
                 if dependency.to() != *operation {
-                    return Err(
-                        SchedulingError::InvalidDependencyGraph {
-                            dependency: Some(*dependency_id),
-                            predecessor: Some(
-                                dependency.from().id(),
-                            ),
-                            successor: Some(operation.id()),
-                            reason: String::from(
-                                "incoming adjacency endpoint does not match dependency target",
-                            ),
-                        },
-                    );
+                    return Err(SchedulingError::InvalidDependencyGraph {
+                        dependency: Some(*dependency_id),
+                        predecessor: Some(dependency.from().id()),
+                        successor: Some(operation.id()),
+                        reason: String::from(
+                            "incoming adjacency endpoint does not match dependency target",
+                        ),
+                    });
                 }
             }
         }
@@ -1319,18 +1172,14 @@ impl DependencyGraph {
         predecessor: OperationRef,
         successor: OperationRef,
     ) -> Vec<DependencyKind> {
-        let Some(dependencies) =
-            self.outgoing.get(&predecessor)
-        else {
+        let Some(dependencies) = self.outgoing.get(&predecessor) else {
             return Vec::new();
         };
 
         let mut kinds = Vec::new();
 
         for dependency_id in dependencies {
-            let Some(dependency) =
-                self.dependencies.get(dependency_id)
-            else {
+            let Some(dependency) = self.dependencies.get(dependency_id) else {
                 continue;
             };
 
@@ -1351,17 +1200,13 @@ impl DependencyGraph {
         predecessor: OperationRef,
         successor: OperationRef,
     ) -> Vec<DependencyRef> {
-        let Some(dependencies) =
-            self.outgoing.get(&predecessor)
-        else {
+        let Some(dependencies) = self.outgoing.get(&predecessor) else {
             return Vec::new();
         };
 
         dependencies
             .iter()
-            .filter_map(|dependency_id| {
-                self.dependencies.get(dependency_id).copied()
-            })
+            .filter_map(|dependency_id| self.dependencies.get(dependency_id).copied())
             .filter(|dependency| dependency.to() == successor)
             .collect()
     }
@@ -1370,10 +1215,7 @@ impl DependencyGraph {
     ///
     /// The traversal is iterative and deterministic.
     #[must_use]
-    pub fn reachable_successors(
-        &self,
-        start: OperationRef,
-    ) -> Vec<OperationRef> {
+    pub fn reachable_successors(&self, start: OperationRef) -> Vec<OperationRef> {
         if !self.nodes.contains(&start) {
             return Vec::new();
         }
@@ -1403,10 +1245,7 @@ impl DependencyGraph {
     ///
     /// The traversal is iterative and deterministic.
     #[must_use]
-    pub fn reachable_predecessors(
-        &self,
-        start: OperationRef,
-    ) -> Vec<OperationRef> {
+    pub fn reachable_predecessors(&self, start: OperationRef) -> Vec<OperationRef> {
         if !self.nodes.contains(&start) {
             return Vec::new();
         }
@@ -1448,10 +1287,7 @@ impl DependencyGraph {
 // =============================================================================
 
 impl fmt::Display for DependencyGraph {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(
             formatter,
             "DependencyGraph(nodes={}, dependencies={})",
@@ -1462,8 +1298,7 @@ impl fmt::Display for DependencyGraph {
         for operation in &self.nodes {
             write!(formatter, "  {operation}")?;
 
-            let dependencies =
-                self.outgoing.get(operation);
+            let dependencies = self.outgoing.get(operation);
 
             if let Some(dependencies) = dependencies {
                 if !dependencies.is_empty() {
@@ -1472,9 +1307,7 @@ impl fmt::Display for DependencyGraph {
                     let mut first = true;
 
                     for dependency_id in dependencies {
-                        let Some(dependency) =
-                            self.dependencies.get(dependency_id)
-                        else {
+                        let Some(dependency) = self.dependencies.get(dependency_id) else {
                             continue;
                         };
 
@@ -1484,11 +1317,7 @@ impl fmt::Display for DependencyGraph {
 
                         first = false;
 
-                        write!(
-                            formatter,
-                            "{}",
-                            dependency.to()
-                        )?;
+                        write!(formatter, "{}", dependency.to())?;
                     }
                 }
             }
@@ -1516,10 +1345,7 @@ trait SchedulingErrorReason {
 }
 
 impl SchedulingErrorReason for SchedulingError {
-    fn with_reason(
-        self,
-        reason: String,
-    ) -> Self {
+    fn with_reason(self, reason: String) -> Self {
         match self {
             Self::CycleDetected {
                 operation,
@@ -1548,10 +1374,7 @@ trait CycleMetadata {
 }
 
 impl CycleMetadata for SchedulingError {
-    fn with_cycle_metadata(
-        self,
-        cycle_size: Option<u128>,
-    ) -> Self {
+    fn with_cycle_metadata(self, cycle_size: Option<u128>) -> Self {
         match self {
             Self::InvalidDependencyGraph {
                 dependency,
@@ -1563,9 +1386,9 @@ impl CycleMetadata for SchedulingError {
                 predecessor,
                 successor,
                 reason: match cycle_size {
-                    Some(size) => format!(
-                        "{reason}; cycle contains at least {size} unresolved node(s)"
-                    ),
+                    Some(size) => {
+                        format!("{reason}; cycle contains at least {size} unresolved node(s)")
+                    }
                     None => reason,
                 },
             },
@@ -1587,11 +1410,7 @@ mod tests {
         OperationRef::new(OperationId::new(value))
     }
 
-    fn dependency(
-        value: u64,
-        from: OperationRef,
-        to: OperationRef,
-    ) -> DependencyRef {
+    fn dependency(value: u64, from: OperationRef, to: OperationRef) -> DependencyRef {
         DependencyRef::new(
             DependencyId::new(value),
             from,
@@ -1670,15 +1489,9 @@ mod tests {
             .add_dependency(dependency(1, first, second))
             .expect("dependency must succeed");
 
-        assert_eq!(
-            graph.successors(first),
-            vec![second]
-        );
+        assert_eq!(graph.successors(first), vec![second]);
 
-        assert_eq!(
-            graph.predecessors(second),
-            vec![first]
-        );
+        assert_eq!(graph.predecessors(second), vec![first]);
 
         assert_eq!(graph.in_degree(second), 1);
         assert_eq!(graph.out_degree(first), 1);
@@ -1707,20 +1520,11 @@ mod tests {
             .add_dependency(dependency(2, first, second))
             .expect("second dependency must succeed");
 
-        assert_eq!(
-            graph.dependencies_between(first, second).len(),
-            2
-        );
+        assert_eq!(graph.dependencies_between(first, second).len(), 2);
 
-        assert_eq!(
-            graph.successors(first),
-            vec![second]
-        );
+        assert_eq!(graph.successors(first), vec![second]);
 
-        assert_eq!(
-            graph.out_degree(first),
-            2
-        );
+        assert_eq!(graph.out_degree(first), 2);
     }
 
     #[test]
@@ -1743,14 +1547,9 @@ mod tests {
             .add_dependency(dependency(2, second, third))
             .expect("dependency must succeed");
 
-        let order = graph
-            .topological_order()
-            .expect("graph must be acyclic");
+        let order = graph.topological_order().expect("graph must be acyclic");
 
-        assert_eq!(
-            order,
-            vec![first, second, third]
-        );
+        assert_eq!(order, vec![first, second, third]);
     }
 
     #[test]
@@ -1777,14 +1576,10 @@ mod tests {
             .add_dependency(dependency(3, third, first))
             .expect("dependency must succeed");
 
-        let cycle =
-            graph.find_cycle().expect("cycle must be found");
+        let cycle = graph.find_cycle().expect("cycle must be found");
 
         assert_eq!(cycle.node_count(), 3);
-        assert_eq!(
-            cycle.operations().first(),
-            cycle.operations().last()
-        );
+        assert_eq!(cycle.operations().first(), cycle.operations().last());
 
         assert!(
             graph.validate_acyclic().is_err(),
@@ -1797,9 +1592,7 @@ mod tests {
         let mut graph = DependencyGraph::new();
         let first = operation(1);
 
-        graph
-            .add_operation(first)
-            .expect("operation must register");
+        graph.add_operation(first).expect("operation must register");
 
         let error = graph
             .add_dependency(dependency(1, first, first))
@@ -1915,10 +1708,7 @@ mod tests {
             vec![second, third, fourth]
         );
 
-        assert_eq!(
-            graph.reachable_predecessors(fourth),
-            vec![first, third]
-        );
+        assert_eq!(graph.reachable_predecessors(fourth), vec![first, third]);
     }
 
     #[test]

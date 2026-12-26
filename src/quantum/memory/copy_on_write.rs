@@ -151,18 +151,9 @@ use std::sync::{Arc, RwLock};
 
 use super::errors::MemoryError;
 use super::state::{
-    ComplexAmplitude,
-    QuantumState,
-    StateCapabilities,
-    StateConsistency,
-    StateExecutionDomain,
-    StateLifecycle,
-    StateMetadata,
-    StateOperation,
-    StateOperationResult,
-    StateProbability,
-    StateResult,
-    StateStorageLocation,
+    ComplexAmplitude, QuantumState, StateCapabilities, StateConsistency, StateExecutionDomain,
+    StateLifecycle, StateMetadata, StateOperation, StateOperationResult, StateProbability,
+    StateResult, StateStorageLocation,
 };
 use super::types::{ByteCount, QubitCount, StateId};
 
@@ -260,10 +251,7 @@ impl CopyOnWriteState {
     ///
     /// The closure cannot mutate the provider and cannot retain the borrowed
     /// state beyond the call.
-    pub fn with_state<R>(
-        &self,
-        operation: impl FnOnce(&dyn QuantumState) -> R,
-    ) -> StateResult<R> {
+    pub fn with_state<R>(&self, operation: impl FnOnce(&dyn QuantumState) -> R) -> StateResult<R> {
         let guard = self.read_lock()?;
         Ok(operation(guard.state.as_ref()))
     }
@@ -314,11 +302,7 @@ impl CopyOnWriteState {
     ///
     /// This does not perform a fork.
     pub fn can_fork(&self) -> StateResult<bool> {
-        self.with_state(|state| {
-            state
-                .capabilities()
-                .contains(StateCapabilities::FORK)
-        })
+        self.with_state(|state| state.capabilities().contains(StateCapabilities::FORK))
     }
 
     /// Returns the current state lifecycle.
@@ -345,26 +329,17 @@ impl CopyOnWriteState {
     ///
     /// `Ok(None)` means the representation/provider does not expose amplitudes.
     /// It does not mean that the amplitude is zero.
-    pub fn amplitude(
-        &self,
-        basis_index: usize,
-    ) -> StateResult<Option<ComplexAmplitude>> {
+    pub fn amplitude(&self, basis_index: usize) -> StateResult<Option<ComplexAmplitude>> {
         self.with_state(|state| state.amplitude(basis_index))?
     }
 
     /// Reads a computational-basis probability when supported.
-    pub fn probability(
-        &self,
-        basis_index: usize,
-    ) -> StateResult<Option<StateProbability>> {
+    pub fn probability(&self, basis_index: usize) -> StateResult<Option<StateProbability>> {
         self.with_state(|state| state.probability(basis_index))?
     }
 
     /// Validates an operation without detaching or mutating the state.
-    pub fn validate_operation(
-        &self,
-        operation: &dyn StateOperation,
-    ) -> StateResult<()> {
+    pub fn validate_operation(&self, operation: &dyn StateOperation) -> StateResult<()> {
         self.with_state(|state| state.validate_operation(operation))?
     }
 
@@ -481,10 +456,7 @@ impl CopyOnWriteState {
 
     /// Alias for [`Self::with_state`] intended for infrastructure/diagnostic
     /// code.
-    pub fn read<R>(
-        &self,
-        operation: impl FnOnce(&dyn QuantumState) -> R,
-    ) -> StateResult<R> {
+    pub fn read<R>(&self, operation: impl FnOnce(&dyn QuantumState) -> R) -> StateResult<R> {
         self.with_state(operation)
     }
 
@@ -516,34 +488,23 @@ impl CopyOnWriteState {
 
     /// Acquires a read lock and converts poisoning into the canonical memory
     /// error model.
-    fn read_lock(
-        &self,
-    ) -> StateResult<std::sync::RwLockReadGuard<'_, SharedState>> {
+    fn read_lock(&self) -> StateResult<std::sync::RwLockReadGuard<'_, SharedState>> {
         self.inner.read().map_err(|_| {
-            MemoryError::invariant_violation(
-                "quantum memory copy-on-write state lock was poisoned",
-            )
+            MemoryError::invariant_violation("quantum memory copy-on-write state lock was poisoned")
         })
     }
 
     /// Acquires a write lock and converts poisoning into the canonical memory
     /// error model.
-    fn write_lock(
-        &self,
-    ) -> StateResult<std::sync::RwLockWriteGuard<'_, SharedState>> {
+    fn write_lock(&self) -> StateResult<std::sync::RwLockWriteGuard<'_, SharedState>> {
         self.inner.write().map_err(|_| {
-            MemoryError::invariant_violation(
-                "quantum memory copy-on-write state lock was poisoned",
-            )
+            MemoryError::invariant_violation("quantum memory copy-on-write state lock was poisoned")
         })
     }
 }
 
 impl std::fmt::Debug for CopyOnWriteState {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let handle_count = self.strong_handle_count();
 
         match self.metadata() {

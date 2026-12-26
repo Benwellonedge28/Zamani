@@ -385,16 +385,8 @@
 use core::fmt;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
-use crate::quantum::zqn::core::ids::{
-    CalibrationId,
-    NoiseParameterId,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
+use crate::quantum::zqn::core::ids::{CalibrationId, NoiseParameterId};
 
 /// Current semantic schema version for [`ReadoutCalibration`].
 ///
@@ -460,10 +452,7 @@ impl ReadoutResourceScope {
     }
 
     /// Returns a named resource scope.
-    pub fn named(
-        namespace: impl Into<String>,
-        key: impl Into<String>,
-    ) -> ZqnResult<Self> {
+    pub fn named(namespace: impl Into<String>, key: impl Into<String>) -> ZqnResult<Self> {
         let scope = Self::Named {
             namespace: namespace.into(),
             key: key.into(),
@@ -725,10 +714,7 @@ impl ReadoutAssignmentMatrix {
         true_outcomes.validate()?;
         observed_outcomes.validate()?;
 
-        let expected = checked_matrix_size(
-            true_outcomes.len(),
-            observed_outcomes.len(),
-        )?;
+        let expected = checked_matrix_size(true_outcomes.len(), observed_outcomes.len())?;
 
         if probabilities.len() != expected {
             return Err(structure_error(
@@ -763,19 +749,17 @@ impl ReadoutAssignmentMatrix {
             let position = index
                 .checked_mul(dimension)
                 .and_then(|offset| offset.checked_add(index))
-                .ok_or_else(|| structure_error(
-                    ZqnErrorCode::SizeOverflow,
-                    "readout identity matrix index overflow",
-                ))?;
+                .ok_or_else(|| {
+                    structure_error(
+                        ZqnErrorCode::SizeOverflow,
+                        "readout identity matrix index overflow",
+                    )
+                })?;
 
             probabilities[position] = 1.0;
         }
 
-        Self::new(
-            outcomes.clone(),
-            outcomes,
-            probabilities,
-        )
+        Self::new(outcomes.clone(), outcomes, probabilities)
     }
 
     /// Returns the true/prepared outcome space.
@@ -816,11 +800,7 @@ impl ReadoutAssignmentMatrix {
     ///
     ///     P(observed | true)
     #[must_use]
-    pub fn probability(
-        &self,
-        true_index: usize,
-        observed_index: usize,
-    ) -> Option<f64> {
+    pub fn probability(&self, true_index: usize, observed_index: usize) -> Option<f64> {
         if true_index >= self.true_outcome_count()
             || observed_index >= self.observed_outcome_count()
         {
@@ -836,11 +816,7 @@ impl ReadoutAssignmentMatrix {
 
     /// Returns an assignment probability by outcome labels.
     #[must_use]
-    pub fn probability_for_labels(
-        &self,
-        true_label: &str,
-        observed_label: &str,
-    ) -> Option<f64> {
+    pub fn probability_for_labels(&self, true_label: &str, observed_label: &str) -> Option<f64> {
         let true_index = self.true_outcomes.index_of(true_label)?;
         let observed_index = self.observed_outcomes.index_of(observed_label)?;
 
@@ -868,10 +844,8 @@ impl ReadoutAssignmentMatrix {
         self.true_outcomes.validate()?;
         self.observed_outcomes.validate()?;
 
-        let expected = checked_matrix_size(
-            self.true_outcome_count(),
-            self.observed_outcome_count(),
-        )?;
+        let expected =
+            checked_matrix_size(self.true_outcome_count(), self.observed_outcome_count())?;
 
         if self.probabilities.len() != expected {
             return Err(structure_error(
@@ -893,12 +867,12 @@ impl ReadoutAssignmentMatrix {
         validate_tolerance(tolerance)?;
 
         for true_index in 0..self.true_outcome_count() {
-            let row = self
-                .row(true_index)
-                .ok_or_else(|| structure_error(
+            let row = self.row(true_index).ok_or_else(|| {
+                structure_error(
                     ZqnErrorCode::ChannelDimensionMismatch,
                     "unable to access readout assignment matrix row",
-                ))?;
+                )
+            })?;
 
             let sum = compensated_sum(row);
 
@@ -913,9 +887,7 @@ impl ReadoutAssignmentMatrix {
                     ZqnErrorCode::DistributionNotNormalized,
                     format!(
                         "readout assignment row {} sums to {:.17e}, outside tolerance {:.17e}",
-                        true_index,
-                        sum,
-                        tolerance
+                        true_index, sum, tolerance
                     ),
                 ));
             }
@@ -931,12 +903,12 @@ impl ReadoutAssignmentMatrix {
         let mut maximum = 0.0_f64;
 
         for true_index in 0..self.true_outcome_count() {
-            let row = self
-                .row(true_index)
-                .ok_or_else(|| structure_error(
+            let row = self.row(true_index).ok_or_else(|| {
+                structure_error(
                     ZqnErrorCode::ChannelDimensionMismatch,
                     "unable to access readout assignment matrix row",
-                ))?;
+                )
+            })?;
 
             let sum = compensated_sum(row);
 
@@ -963,10 +935,7 @@ impl ReadoutAssignmentMatrix {
     ///     P(observed)
     ///
     /// The operation does not silently renormalize.
-    pub fn apply(
-        &self,
-        true_distribution: &[f64],
-    ) -> ZqnResult<Vec<f64>> {
+    pub fn apply(&self, true_distribution: &[f64]) -> ZqnResult<Vec<f64>> {
         self.validate_structure()?;
 
         if true_distribution.len() != self.true_outcome_count() {
@@ -988,12 +957,12 @@ impl ReadoutAssignmentMatrix {
         for true_index in 0..self.true_outcome_count() {
             let true_probability = true_distribution[true_index];
 
-            let row = self
-                .row(true_index)
-                .ok_or_else(|| structure_error(
+            let row = self.row(true_index).ok_or_else(|| {
+                structure_error(
                     ZqnErrorCode::ChannelDimensionMismatch,
                     "unable to access readout assignment row",
-                ))?;
+                )
+            })?;
 
             for observed_index in 0..observed_count {
                 let contribution = true_probability * row[observed_index];
@@ -1037,10 +1006,7 @@ pub struct ReadoutCalibrationValidity {
 
 impl ReadoutCalibrationValidity {
     /// Creates a validity interval.
-    pub fn new(
-        not_before_ns: Option<i128>,
-        not_after_ns: Option<i128>,
-    ) -> ZqnResult<Self> {
+    pub fn new(not_before_ns: Option<i128>, not_after_ns: Option<i128>) -> ZqnResult<Self> {
         if let (Some(start), Some(end)) = (not_before_ns, not_after_ns) {
             if start >= end {
                 return Err(structure_error(
@@ -1084,18 +1050,14 @@ impl ReadoutCalibrationValidity {
             .not_before_ns
             .map_or(true, |start| timestamp_ns >= start);
 
-        let before_end = self
-            .not_after_ns
-            .map_or(true, |end| timestamp_ns < end);
+        let before_end = self.not_after_ns.map_or(true, |end| timestamp_ns < end);
 
         after_start && before_end
     }
 
     /// Validates the interval.
     pub fn validate(&self) -> ZqnResult<()> {
-        if let (Some(start), Some(end)) =
-            (self.not_before_ns, self.not_after_ns)
-        {
+        if let (Some(start), Some(end)) = (self.not_before_ns, self.not_after_ns) {
             if start >= end {
                 return Err(structure_error(
                     ZqnErrorCode::InvalidCalibration,
@@ -1209,13 +1171,7 @@ impl Default for ReadoutCalibrationRevision {
 
 impl fmt::Display for ReadoutCalibrationRevision {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -1382,10 +1338,7 @@ impl ReadoutCalibration {
     }
 
     /// Returns a copy with a new validity interval.
-    pub fn with_validity(
-        mut self,
-        validity: ReadoutCalibrationValidity,
-    ) -> ZqnResult<Self> {
+    pub fn with_validity(mut self, validity: ReadoutCalibrationValidity) -> ZqnResult<Self> {
         validity.validate()?;
         self.validity = validity;
         Ok(self)
@@ -1393,20 +1346,14 @@ impl ReadoutCalibration {
 
     /// Returns a copy with a new revision.
     #[must_use]
-    pub fn with_revision(
-        mut self,
-        revision: ReadoutCalibrationRevision,
-    ) -> Self {
+    pub fn with_revision(mut self, revision: ReadoutCalibrationRevision) -> Self {
         self.revision = revision;
         self
     }
 
     /// Returns a copy with a new semantic status.
     #[must_use]
-    pub fn with_status(
-        mut self,
-        status: ReadoutCalibrationStatus,
-    ) -> Self {
+    pub fn with_status(mut self, status: ReadoutCalibrationStatus) -> Self {
         self.status = status;
         self
     }
@@ -1422,10 +1369,7 @@ impl ReadoutCalibration {
     }
 
     /// Returns a copy with a human-readable label.
-    pub fn with_label(
-        mut self,
-        label: impl Into<String>,
-    ) -> ZqnResult<Self> {
+    pub fn with_label(mut self, label: impl Into<String>) -> ZqnResult<Self> {
         let label = label.into();
 
         if label.trim().is_empty() {
@@ -1440,10 +1384,7 @@ impl ReadoutCalibration {
     }
 
     /// Returns a copy with an additional calibration/noise parameter reference.
-    pub fn with_parameter_reference(
-        mut self,
-        parameter_id: NoiseParameterId,
-    ) -> ZqnResult<Self> {
+    pub fn with_parameter_reference(mut self, parameter_id: NoiseParameterId) -> ZqnResult<Self> {
         if self.parameter_references.contains(&parameter_id) {
             return Err(structure_error(
                 ZqnErrorCode::DuplicateIdentifier,
@@ -1519,10 +1460,7 @@ impl ReadoutCalibration {
             "readout calibration observed-outcome count",
         )?;
 
-        let matrix_elements = checked_matrix_size(
-            true_outcomes,
-            observed_outcomes,
-        )?;
+        let matrix_elements = checked_matrix_size(true_outcomes, observed_outcomes)?;
 
         enforce_optional_limit(
             matrix_elements,
@@ -1536,9 +1474,7 @@ impl ReadoutCalibration {
             "readout calibration parameter-reference count",
         )?;
 
-        if self.parameter_references.len()
-            != unique_count(&self.parameter_references)
-        {
+        if self.parameter_references.len() != unique_count(&self.parameter_references) {
             return Err(structure_error(
                 ZqnErrorCode::DuplicateIdentifier,
                 "readout calibration contains duplicate parameter references",
@@ -1572,21 +1508,15 @@ impl ReadoutCalibration {
     /// status and validity at the supplied timestamp.
     #[must_use]
     pub fn is_usable_at(&self, timestamp_ns: i128) -> bool {
-        self.status == ReadoutCalibrationStatus::Valid
-            && self.validity.contains(timestamp_ns)
+        self.status == ReadoutCalibrationStatus::Valid && self.validity.contains(timestamp_ns)
     }
 
     /// Returns the assignment probability:
     ///
     ///     P(observed | true)
     #[must_use]
-    pub fn assignment_probability(
-        &self,
-        true_index: usize,
-        observed_index: usize,
-    ) -> Option<f64> {
-        self.assignment
-            .probability(true_index, observed_index)
+    pub fn assignment_probability(&self, true_index: usize, observed_index: usize) -> Option<f64> {
+        self.assignment.probability(true_index, observed_index)
     }
 
     /// Returns the assignment probability using outcome labels.
@@ -1602,10 +1532,7 @@ impl ReadoutCalibration {
 
     /// Applies the readout assignment model to a true probability
     /// distribution.
-    pub fn apply(
-        &self,
-        true_distribution: &[f64],
-    ) -> ZqnResult<Vec<f64>> {
+    pub fn apply(&self, true_distribution: &[f64]) -> ZqnResult<Vec<f64>> {
         self.assignment.apply(true_distribution)
     }
 
@@ -1637,15 +1564,8 @@ impl ReadoutCalibration {
 // HELPER FUNCTIONS
 // ============================================================================
 
-fn structure_error(
-    code: ZqnErrorCode,
-    message: impl Into<String>,
-) -> ZqnError {
-    ZqnError::new(
-        ZqnErrorKind::Calibration,
-        code,
-        message.into(),
-    )
+fn structure_error(code: ZqnErrorCode, message: impl Into<String>) -> ZqnError {
+    ZqnError::new(ZqnErrorKind::Calibration, code, message.into())
 }
 
 fn numerical_error(message: impl Into<String>) -> ZqnError {
@@ -1656,10 +1576,7 @@ fn numerical_error(message: impl Into<String>) -> ZqnError {
     )
 }
 
-fn checked_matrix_size(
-    rows: usize,
-    columns: usize,
-) -> ZqnResult<usize> {
+fn checked_matrix_size(rows: usize, columns: usize) -> ZqnResult<usize> {
     rows.checked_mul(columns).ok_or_else(|| {
         structure_error(
             ZqnErrorCode::SizeOverflow,
@@ -1708,11 +1625,7 @@ fn validate_tolerance(tolerance: f64) -> ZqnResult<()> {
     Ok(())
 }
 
-fn enforce_optional_limit(
-    actual: usize,
-    limit: Option<usize>,
-    description: &str,
-) -> ZqnResult<()> {
+fn enforce_optional_limit(actual: usize, limit: Option<usize>, description: &str) -> ZqnResult<()> {
     if let Some(limit) = limit {
         if actual > limit {
             return Err(ZqnError::new(
@@ -1720,9 +1633,7 @@ fn enforce_optional_limit(
                 ZqnErrorCode::LimitExceeded,
                 format!(
                     "{} {} exceeds configured limit {}",
-                    description,
-                    actual,
-                    limit
+                    description, actual, limit
                 ),
             ));
         }
@@ -1786,18 +1697,11 @@ mod tests {
     use super::*;
 
     fn outcomes(labels: &[&str]) -> ReadoutOutcomeSpace {
-        ReadoutOutcomeSpace::from_labels(
-            labels.iter().copied(),
-        )
-        .expect("test outcome space should be valid")
+        ReadoutOutcomeSpace::from_labels(labels.iter().copied())
+            .expect("test outcome space should be valid")
     }
 
-    fn matrix_2x2(
-        a00: f64,
-        a01: f64,
-        a10: f64,
-        a11: f64,
-    ) -> ReadoutAssignmentMatrix {
+    fn matrix_2x2(a00: f64, a01: f64, a10: f64, a11: f64) -> ReadoutAssignmentMatrix {
         ReadoutAssignmentMatrix::new(
             outcomes(&["0", "1"]),
             outcomes(&["0", "1"]),
@@ -1808,9 +1712,8 @@ mod tests {
 
     #[test]
     fn identity_assignment_is_normalized() {
-        let matrix =
-            ReadoutAssignmentMatrix::identity(outcomes(&["0", "1"]))
-                .expect("identity matrix should construct");
+        let matrix = ReadoutAssignmentMatrix::identity(outcomes(&["0", "1"]))
+            .expect("identity matrix should construct");
 
         matrix
             .validate_normalized(DEFAULT_NORMALIZATION_TOLERANCE)
@@ -1819,26 +1722,15 @@ mod tests {
 
     #[test]
     fn asymmetric_readout_is_supported() {
-        let matrix = matrix_2x2(
-            0.99,
-            0.01,
-            0.08,
-            0.92,
-        );
+        let matrix = matrix_2x2(0.99, 0.01, 0.08, 0.92);
 
         matrix
             .validate_normalized(DEFAULT_NORMALIZATION_TOLERANCE)
             .expect("asymmetric matrix should be valid");
 
-        assert_eq!(
-            matrix.probability_for_labels("0", "1"),
-            Some(0.01)
-        );
+        assert_eq!(matrix.probability_for_labels("0", "1"), Some(0.01));
 
-        assert_eq!(
-            matrix.probability_for_labels("1", "0"),
-            Some(0.08)
-        );
+        assert_eq!(matrix.probability_for_labels("1", "0"), Some(0.08));
     }
 
     #[test]
@@ -1849,11 +1741,7 @@ mod tests {
         let matrix = ReadoutAssignmentMatrix::new(
             true_space,
             observed_space,
-            vec![
-                0.98, 0.01, 0.01,
-                0.02, 0.96, 0.02,
-                0.03, 0.04, 0.93,
-            ],
+            vec![0.98, 0.01, 0.01, 0.02, 0.96, 0.02, 0.03, 0.04, 0.93],
         )
         .expect("arbitrary outcome matrix should construct");
 
@@ -1867,11 +1755,7 @@ mod tests {
         let matrix = ReadoutAssignmentMatrix::new(
             outcomes(&["0", "1", "2"]),
             outcomes(&["0", "1"]),
-            vec![
-                0.9, 0.1,
-                0.2, 0.8,
-                0.6, 0.4,
-            ],
+            vec![0.9, 0.1, 0.2, 0.8, 0.6, 0.4],
         )
         .expect("rectangular assignment matrix should construct");
 
@@ -1885,61 +1769,38 @@ mod tests {
 
     #[test]
     fn invalid_probability_is_rejected() {
-        let result = ReadoutAssignmentMatrix::new(
-            outcomes(&["0"]),
-            outcomes(&["0"]),
-            vec![f64::NAN],
-        );
+        let result =
+            ReadoutAssignmentMatrix::new(outcomes(&["0"]), outcomes(&["0"]), vec![f64::NAN]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn negative_probability_is_rejected() {
-        let result = ReadoutAssignmentMatrix::new(
-            outcomes(&["0"]),
-            outcomes(&["0"]),
-            vec![-0.1],
-        );
+        let result = ReadoutAssignmentMatrix::new(outcomes(&["0"]), outcomes(&["0"]), vec![-0.1]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn probability_above_one_is_rejected() {
-        let result = ReadoutAssignmentMatrix::new(
-            outcomes(&["0"]),
-            outcomes(&["0"]),
-            vec![1.1],
-        );
+        let result = ReadoutAssignmentMatrix::new(outcomes(&["0"]), outcomes(&["0"]), vec![1.1]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn non_normalized_matrix_is_rejected_by_full_validation() {
-        let matrix = matrix_2x2(
-            0.5,
-            0.1,
-            0.4,
-            0.4,
-        );
+        let matrix = matrix_2x2(0.5, 0.1, 0.4, 0.4);
 
-        assert!(
-            matrix
-                .validate_normalized(DEFAULT_NORMALIZATION_TOLERANCE)
-                .is_err()
-        );
+        assert!(matrix
+            .validate_normalized(DEFAULT_NORMALIZATION_TOLERANCE)
+            .is_err());
     }
 
     #[test]
     fn distribution_application_is_deterministic() {
-        let matrix = matrix_2x2(
-            0.9,
-            0.1,
-            0.2,
-            0.8,
-        );
+        let matrix = matrix_2x2(0.9, 0.1, 0.2, 0.8);
 
         let result = matrix
             .apply(&[0.25, 0.75])
@@ -1951,33 +1812,24 @@ mod tests {
 
     #[test]
     fn outcome_labels_are_unique() {
-        assert!(
-            ReadoutOutcomeSpace::from_labels(["0", "0"]).is_err()
-        );
+        assert!(ReadoutOutcomeSpace::from_labels(["0", "0"]).is_err());
     }
 
     #[test]
     fn empty_outcome_space_is_rejected() {
-        assert!(
-            ReadoutOutcomeSpace::from_labels(
-                core::iter::empty::<&str>()
-            )
-            .is_err()
-        );
+        assert!(ReadoutOutcomeSpace::from_labels(core::iter::empty::<&str>()).is_err());
     }
 
     #[test]
     fn empty_logical_scope_is_rejected() {
-        let result =
-            ReadoutResourceScope::logical_qubits(Vec::new());
+        let result = ReadoutResourceScope::logical_qubits(Vec::new());
 
         assert!(result.is_err());
     }
 
     #[test]
     fn empty_physical_scope_is_rejected() {
-        let result =
-            ReadoutResourceScope::physical_qubits(Vec::new());
+        let result = ReadoutResourceScope::physical_qubits(Vec::new());
 
         assert!(result.is_err());
     }
@@ -1987,18 +1839,12 @@ mod tests {
         let scope = ReadoutResourceScope::device_wide();
 
         assert_eq!(scope.resource_count(), 1);
-        scope
-            .validate()
-            .expect("device-wide scope should be valid");
+        scope.validate().expect("device-wide scope should be valid");
     }
 
     #[test]
     fn validity_interval_is_half_open() {
-        let validity =
-            ReadoutCalibrationValidity::new(
-                Some(100),
-                Some(200),
-            )
+        let validity = ReadoutCalibrationValidity::new(Some(100), Some(200))
             .expect("validity interval should construct");
 
         assert!(!validity.contains(99));
@@ -2009,23 +1855,12 @@ mod tests {
 
     #[test]
     fn invalid_validity_interval_is_rejected() {
-        assert!(
-            ReadoutCalibrationValidity::new(
-                Some(200),
-                Some(100),
-            )
-            .is_err()
-        );
+        assert!(ReadoutCalibrationValidity::new(Some(200), Some(100),).is_err());
     }
 
     #[test]
     fn resource_limits_are_explicit_policy() {
-        let matrix = matrix_2x2(
-            0.9,
-            0.1,
-            0.1,
-            0.9,
-        );
+        let matrix = matrix_2x2(0.9, 0.1, 0.1, 0.9);
 
         let limits = ReadoutCalibrationLimits {
             max_resources: Some(1),
@@ -2048,9 +1883,8 @@ mod tests {
 
     #[test]
     fn normalization_error_is_zero_for_identity() {
-        let matrix =
-            ReadoutAssignmentMatrix::identity(outcomes(&["0", "1", "2"]))
-                .expect("identity should construct");
+        let matrix = ReadoutAssignmentMatrix::identity(outcomes(&["0", "1", "2"]))
+            .expect("identity should construct");
 
         let error = matrix
             .normalization_error()
@@ -2077,24 +1911,17 @@ mod tests {
             .map(|index| format!("state-{index}"))
             .collect::<Vec<_>>();
 
-        let space = ReadoutOutcomeSpace::new(
-            outcomes.clone(),
-        )
-        .expect("generated outcome space should be valid");
+        let space = ReadoutOutcomeSpace::new(outcomes.clone())
+            .expect("generated outcome space should be valid");
 
-        let mut probabilities =
-            vec![0.0; dimension * dimension];
+        let mut probabilities = vec![0.0; dimension * dimension];
 
         for index in 0..dimension {
             probabilities[index * dimension + index] = 1.0;
         }
 
-        let matrix = ReadoutAssignmentMatrix::new(
-            space.clone(),
-            space,
-            probabilities,
-        )
-        .expect("generated matrix should construct");
+        let matrix = ReadoutAssignmentMatrix::new(space.clone(), space, probabilities)
+            .expect("generated matrix should construct");
 
         matrix
             .validate_normalized(DEFAULT_NORMALIZATION_TOLERANCE)
@@ -2103,11 +1930,7 @@ mod tests {
 
     #[test]
     fn resource_scope_accepts_named_future_modalities() {
-        let scope =
-            ReadoutResourceScope::named(
-                "photonic.mode",
-                "mode-0",
-            )
+        let scope = ReadoutResourceScope::named("photonic.mode", "mode-0")
             .expect("named scope should construct");
 
         assert_eq!(scope.resource_count(), 1);
@@ -2126,19 +1949,13 @@ mod tests {
 
     #[test]
     fn tolerance_must_be_finite() {
-        assert!(
-            validate_tolerance(f64::NAN).is_err()
-        );
+        assert!(validate_tolerance(f64::NAN).is_err());
 
-        assert!(
-            validate_tolerance(f64::INFINITY).is_err()
-        );
+        assert!(validate_tolerance(f64::INFINITY).is_err());
     }
 
     #[test]
     fn tolerance_must_not_be_negative() {
-        assert!(
-            validate_tolerance(-1.0).is_err()
-        );
+        assert!(validate_tolerance(-1.0).is_err());
     }
 }

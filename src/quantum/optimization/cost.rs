@@ -240,10 +240,7 @@ impl fmt::Display for CostError {
             }
 
             Self::InvalidCost { resource } => {
-                write!(
-                    f,
-                    "invalid optimization cost value for `{resource}`"
-                )
+                write!(f, "invalid optimization cost value for `{resource}`")
             }
         }
     }
@@ -348,10 +345,7 @@ impl CostMetric {
     pub const fn is_integer(self) -> bool {
         !matches!(
             self,
-            Self::Duration
-                | Self::Error
-                | Self::Energy
-                | Self::ClassicalCost
+            Self::Duration | Self::Error | Self::Energy | Self::ClassicalCost
         )
     }
 }
@@ -591,11 +585,7 @@ impl GateCost {
     /// Adds another gate cost using checked integer arithmetic.
     pub fn checked_add(self, other: Self) -> CostResult<Self> {
         Ok(Self {
-            gate_count: checked_add(
-                self.gate_count,
-                other.gate_count,
-                "gate_count",
-            )?,
+            gate_count: checked_add(self.gate_count, other.gate_count, "gate_count")?,
             single_qubit_gate_count: checked_add(
                 self.single_qubit_gate_count,
                 other.single_qubit_gate_count,
@@ -621,41 +611,17 @@ impl GateCost {
                 other.non_clifford_gate_count,
                 "non_clifford_gate_count",
             )?,
-            t_count: checked_add(
-                self.t_count,
-                other.t_count,
-                "t_count",
-            )?,
+            t_count: checked_add(self.t_count, other.t_count, "t_count")?,
             measurement_count: checked_add(
                 self.measurement_count,
                 other.measurement_count,
                 "measurement_count",
             )?,
-            reset_count: checked_add(
-                self.reset_count,
-                other.reset_count,
-                "reset_count",
-            )?,
-            barrier_count: checked_add(
-                self.barrier_count,
-                other.barrier_count,
-                "barrier_count",
-            )?,
-            duration: checked_float_add(
-                self.duration,
-                other.duration,
-                "duration",
-            )?,
-            error: checked_float_add(
-                self.error,
-                other.error,
-                "error",
-            )?,
-            energy: checked_float_add(
-                self.energy,
-                other.energy,
-                "energy",
-            )?,
+            reset_count: checked_add(self.reset_count, other.reset_count, "reset_count")?,
+            barrier_count: checked_add(self.barrier_count, other.barrier_count, "barrier_count")?,
+            duration: checked_float_add(self.duration, other.duration, "duration")?,
+            error: checked_float_add(self.error, other.error, "error")?,
+            energy: checked_float_add(self.energy, other.energy, "energy")?,
             classical_cost: checked_float_add(
                 self.classical_cost,
                 other.classical_cost,
@@ -692,19 +658,12 @@ impl GateCost {
             measurement_count: self
                 .measurement_count
                 .saturating_add(other.measurement_count),
-            reset_count: self
-                .reset_count
-                .saturating_add(other.reset_count),
-            barrier_count: self
-                .barrier_count
-                .saturating_add(other.barrier_count),
+            reset_count: self.reset_count.saturating_add(other.reset_count),
+            barrier_count: self.barrier_count.saturating_add(other.barrier_count),
             duration: saturating_float_add(self.duration, other.duration),
             error: saturating_float_add(self.error, other.error),
             energy: saturating_float_add(self.energy, other.energy),
-            classical_cost: saturating_float_add(
-                self.classical_cost,
-                other.classical_cost,
-            ),
+            classical_cost: saturating_float_add(self.classical_cost, other.classical_cost),
         }
     }
 }
@@ -911,21 +870,11 @@ impl ResourceWeights {
 
         match metric {
             CostMetric::GateCount => result.gate_count = value,
-            CostMetric::SingleQubitGateCount => {
-                result.single_qubit_gate_count = value
-            }
-            CostMetric::TwoQubitGateCount => {
-                result.two_qubit_gate_count = value
-            }
-            CostMetric::MultiQubitGateCount => {
-                result.multi_qubit_gate_count = value
-            }
-            CostMetric::CliffordGateCount => {
-                result.clifford_gate_count = value
-            }
-            CostMetric::NonCliffordGateCount => {
-                result.non_clifford_gate_count = value
-            }
+            CostMetric::SingleQubitGateCount => result.single_qubit_gate_count = value,
+            CostMetric::TwoQubitGateCount => result.two_qubit_gate_count = value,
+            CostMetric::MultiQubitGateCount => result.multi_qubit_gate_count = value,
+            CostMetric::CliffordGateCount => result.clifford_gate_count = value,
+            CostMetric::NonCliffordGateCount => result.non_clifford_gate_count = value,
             CostMetric::TCount => result.t_count = value,
             CostMetric::TDepth => result.t_depth = value,
             CostMetric::Depth => result.depth = value,
@@ -947,26 +896,11 @@ impl ResourceWeights {
     /// Validates every configured weight.
     pub fn validate(self) -> CostResult<()> {
         validate_weight("gate_count", self.gate_count)?;
-        validate_weight(
-            "single_qubit_gate_count",
-            self.single_qubit_gate_count,
-        )?;
-        validate_weight(
-            "two_qubit_gate_count",
-            self.two_qubit_gate_count,
-        )?;
-        validate_weight(
-            "multi_qubit_gate_count",
-            self.multi_qubit_gate_count,
-        )?;
-        validate_weight(
-            "clifford_gate_count",
-            self.clifford_gate_count,
-        )?;
-        validate_weight(
-            "non_clifford_gate_count",
-            self.non_clifford_gate_count,
-        )?;
+        validate_weight("single_qubit_gate_count", self.single_qubit_gate_count)?;
+        validate_weight("two_qubit_gate_count", self.two_qubit_gate_count)?;
+        validate_weight("multi_qubit_gate_count", self.multi_qubit_gate_count)?;
+        validate_weight("clifford_gate_count", self.clifford_gate_count)?;
+        validate_weight("non_clifford_gate_count", self.non_clifford_gate_count)?;
         validate_weight("t_count", self.t_count)?;
         validate_weight("t_depth", self.t_depth)?;
         validate_weight("depth", self.depth)?;
@@ -1113,53 +1047,31 @@ impl CostVector {
     pub const fn get(self, metric: CostMetric) -> CostValue {
         match metric {
             CostMetric::GateCount => CostValue::Integer(self.gate_count),
-            CostMetric::SingleQubitGateCount => {
-                CostValue::Integer(self.single_qubit_gate_count)
-            }
-            CostMetric::TwoQubitGateCount => {
-                CostValue::Integer(self.two_qubit_gate_count)
-            }
-            CostMetric::MultiQubitGateCount => {
-                CostValue::Integer(self.multi_qubit_gate_count)
-            }
-            CostMetric::CliffordGateCount => {
-                CostValue::Integer(self.clifford_gate_count)
-            }
-            CostMetric::NonCliffordGateCount => {
-                CostValue::Integer(self.non_clifford_gate_count)
-            }
+            CostMetric::SingleQubitGateCount => CostValue::Integer(self.single_qubit_gate_count),
+            CostMetric::TwoQubitGateCount => CostValue::Integer(self.two_qubit_gate_count),
+            CostMetric::MultiQubitGateCount => CostValue::Integer(self.multi_qubit_gate_count),
+            CostMetric::CliffordGateCount => CostValue::Integer(self.clifford_gate_count),
+            CostMetric::NonCliffordGateCount => CostValue::Integer(self.non_clifford_gate_count),
             CostMetric::TCount => CostValue::Integer(self.t_count),
             CostMetric::TDepth => CostValue::Integer(self.t_depth),
             CostMetric::Depth => CostValue::Integer(self.depth),
-            CostMetric::TwoQubitDepth => {
-                CostValue::Integer(self.two_qubit_depth)
-            }
-            CostMetric::MeasurementCount => {
-                CostValue::Integer(self.measurement_count)
-            }
+            CostMetric::TwoQubitDepth => CostValue::Integer(self.two_qubit_depth),
+            CostMetric::MeasurementCount => CostValue::Integer(self.measurement_count),
             CostMetric::ResetCount => CostValue::Integer(self.reset_count),
-            CostMetric::BarrierCount => {
-                CostValue::Integer(self.barrier_count)
-            }
+            CostMetric::BarrierCount => CostValue::Integer(self.barrier_count),
             CostMetric::QubitCount => CostValue::Integer(self.qubit_count),
             CostMetric::AncillaCount => CostValue::Integer(self.ancilla_count),
             CostMetric::Duration => CostValue::Floating(self.duration),
             CostMetric::Error => CostValue::Floating(self.error),
             CostMetric::Energy => CostValue::Floating(self.energy),
-            CostMetric::ClassicalCost => {
-                CostValue::Floating(self.classical_cost)
-            }
+            CostMetric::ClassicalCost => CostValue::Floating(self.classical_cost),
         }
     }
 
     /// Adds two cost vectors with overflow checking.
     pub fn checked_add(self, other: Self) -> CostResult<Self> {
         Ok(Self {
-            gate_count: checked_add(
-                self.gate_count,
-                other.gate_count,
-                "gate_count",
-            )?,
+            gate_count: checked_add(self.gate_count, other.gate_count, "gate_count")?,
             single_qubit_gate_count: checked_add(
                 self.single_qubit_gate_count,
                 other.single_qubit_gate_count,
@@ -1185,16 +1097,8 @@ impl CostVector {
                 other.non_clifford_gate_count,
                 "non_clifford_gate_count",
             )?,
-            t_count: checked_add(
-                self.t_count,
-                other.t_count,
-                "t_count",
-            )?,
-            t_depth: checked_add(
-                self.t_depth,
-                other.t_depth,
-                "t_depth",
-            )?,
+            t_count: checked_add(self.t_count, other.t_count, "t_count")?,
+            t_depth: checked_add(self.t_depth, other.t_depth, "t_depth")?,
             depth: checked_add(self.depth, other.depth, "depth")?,
             two_qubit_depth: checked_add(
                 self.two_qubit_depth,
@@ -1206,41 +1110,13 @@ impl CostVector {
                 other.measurement_count,
                 "measurement_count",
             )?,
-            reset_count: checked_add(
-                self.reset_count,
-                other.reset_count,
-                "reset_count",
-            )?,
-            barrier_count: checked_add(
-                self.barrier_count,
-                other.barrier_count,
-                "barrier_count",
-            )?,
-            qubit_count: checked_add(
-                self.qubit_count,
-                other.qubit_count,
-                "qubit_count",
-            )?,
-            ancilla_count: checked_add(
-                self.ancilla_count,
-                other.ancilla_count,
-                "ancilla_count",
-            )?,
-            duration: checked_float_add(
-                self.duration,
-                other.duration,
-                "duration",
-            )?,
-            error: checked_float_add(
-                self.error,
-                other.error,
-                "error",
-            )?,
-            energy: checked_float_add(
-                self.energy,
-                other.energy,
-                "energy",
-            )?,
+            reset_count: checked_add(self.reset_count, other.reset_count, "reset_count")?,
+            barrier_count: checked_add(self.barrier_count, other.barrier_count, "barrier_count")?,
+            qubit_count: checked_add(self.qubit_count, other.qubit_count, "qubit_count")?,
+            ancilla_count: checked_add(self.ancilla_count, other.ancilla_count, "ancilla_count")?,
+            duration: checked_float_add(self.duration, other.duration, "duration")?,
+            error: checked_float_add(self.error, other.error, "error")?,
+            energy: checked_float_add(self.energy, other.energy, "energy")?,
             classical_cost: checked_float_add(
                 self.classical_cost,
                 other.classical_cost,
@@ -1272,27 +1148,18 @@ impl CostVector {
             t_count: self.t_count.saturating_add(other.t_count),
             t_depth: self.t_depth.saturating_add(other.t_depth),
             depth: self.depth.saturating_add(other.depth),
-            two_qubit_depth: self
-                .two_qubit_depth
-                .saturating_add(other.two_qubit_depth),
+            two_qubit_depth: self.two_qubit_depth.saturating_add(other.two_qubit_depth),
             measurement_count: self
                 .measurement_count
                 .saturating_add(other.measurement_count),
             reset_count: self.reset_count.saturating_add(other.reset_count),
-            barrier_count: self
-                .barrier_count
-                .saturating_add(other.barrier_count),
+            barrier_count: self.barrier_count.saturating_add(other.barrier_count),
             qubit_count: self.qubit_count.saturating_add(other.qubit_count),
-            ancilla_count: self
-                .ancilla_count
-                .saturating_add(other.ancilla_count),
+            ancilla_count: self.ancilla_count.saturating_add(other.ancilla_count),
             duration: saturating_float_add(self.duration, other.duration),
             error: saturating_float_add(self.error, other.error),
             energy: saturating_float_add(self.energy, other.energy),
-            classical_cost: saturating_float_add(
-                self.classical_cost,
-                other.classical_cost,
-            ),
+            classical_cost: saturating_float_add(self.classical_cost, other.classical_cost),
         }
     }
 
@@ -1314,9 +1181,7 @@ impl CostVector {
             }
 
             let value = match self.get(metric) {
-                CostValue::Integer(value) => {
-                    integer_to_f64(value, metric.as_str())?
-                }
+                CostValue::Integer(value) => integer_to_f64(value, metric.as_str())?,
                 CostValue::Floating(value) => value,
             };
 
@@ -1345,10 +1210,7 @@ impl CostVector {
     #[must_use]
     pub fn delta(self, other: Self) -> CostDelta {
         CostDelta {
-            gate_count: signed_difference(
-                self.gate_count,
-                other.gate_count,
-            ),
+            gate_count: signed_difference(self.gate_count, other.gate_count),
             single_qubit_gate_count: signed_difference(
                 self.single_qubit_gate_count,
                 other.single_qubit_gate_count,
@@ -1372,30 +1234,12 @@ impl CostVector {
             t_count: signed_difference(self.t_count, other.t_count),
             t_depth: signed_difference(self.t_depth, other.t_depth),
             depth: signed_difference(self.depth, other.depth),
-            two_qubit_depth: signed_difference(
-                self.two_qubit_depth,
-                other.two_qubit_depth,
-            ),
-            measurement_count: signed_difference(
-                self.measurement_count,
-                other.measurement_count,
-            ),
-            reset_count: signed_difference(
-                self.reset_count,
-                other.reset_count,
-            ),
-            barrier_count: signed_difference(
-                self.barrier_count,
-                other.barrier_count,
-            ),
-            qubit_count: signed_difference(
-                self.qubit_count,
-                other.qubit_count,
-            ),
-            ancilla_count: signed_difference(
-                self.ancilla_count,
-                other.ancilla_count,
-            ),
+            two_qubit_depth: signed_difference(self.two_qubit_depth, other.two_qubit_depth),
+            measurement_count: signed_difference(self.measurement_count, other.measurement_count),
+            reset_count: signed_difference(self.reset_count, other.reset_count),
+            barrier_count: signed_difference(self.barrier_count, other.barrier_count),
+            qubit_count: signed_difference(self.qubit_count, other.qubit_count),
+            ancilla_count: signed_difference(self.ancilla_count, other.ancilla_count),
             duration: self.duration - other.duration,
             error: self.error - other.error,
             energy: self.energy - other.energy,
@@ -1644,9 +1488,7 @@ pub fn compare_costs(
     objective.validate()?;
 
     match objective {
-        OptimizationObjective::Minimize(metric) => {
-            Ok(compare_metric(left, right, *metric))
-        }
+        OptimizationObjective::Minimize(metric) => Ok(compare_metric(left, right, *metric)),
 
         OptimizationObjective::Lexicographic(metrics) => {
             Ok(compare_lexicographic(left, right, metrics))
@@ -1659,9 +1501,7 @@ pub fn compare_costs(
             Ok(compare_f64(left_cost, right_cost))
         }
 
-        OptimizationObjective::Pareto(metrics) => {
-            Ok(compare_pareto(left, right, metrics))
-        }
+        OptimizationObjective::Pareto(metrics) => Ok(compare_pareto(left, right, metrics)),
 
         OptimizationObjective::PrimaryThenTieBreak {
             primary,
@@ -1739,42 +1579,15 @@ impl GateCostModel {
 
     /// Validates the model.
     pub fn validate(&self) -> CostResult<()> {
-        validate_non_negative_finite(
-            "single_qubit_duration",
-            self.single_qubit_duration,
-        )?;
-        validate_non_negative_finite(
-            "two_qubit_duration",
-            self.two_qubit_duration,
-        )?;
-        validate_non_negative_finite(
-            "multi_qubit_duration",
-            self.multi_qubit_duration,
-        )?;
-        validate_non_negative_finite(
-            "single_qubit_error",
-            self.single_qubit_error,
-        )?;
-        validate_non_negative_finite(
-            "two_qubit_error",
-            self.two_qubit_error,
-        )?;
-        validate_non_negative_finite(
-            "multi_qubit_error",
-            self.multi_qubit_error,
-        )?;
-        validate_non_negative_finite(
-            "single_qubit_energy",
-            self.single_qubit_energy,
-        )?;
-        validate_non_negative_finite(
-            "two_qubit_energy",
-            self.two_qubit_energy,
-        )?;
-        validate_non_negative_finite(
-            "multi_qubit_energy",
-            self.multi_qubit_energy,
-        )?;
+        validate_non_negative_finite("single_qubit_duration", self.single_qubit_duration)?;
+        validate_non_negative_finite("two_qubit_duration", self.two_qubit_duration)?;
+        validate_non_negative_finite("multi_qubit_duration", self.multi_qubit_duration)?;
+        validate_non_negative_finite("single_qubit_error", self.single_qubit_error)?;
+        validate_non_negative_finite("two_qubit_error", self.two_qubit_error)?;
+        validate_non_negative_finite("multi_qubit_error", self.multi_qubit_error)?;
+        validate_non_negative_finite("single_qubit_energy", self.single_qubit_energy)?;
+        validate_non_negative_finite("two_qubit_energy", self.two_qubit_energy)?;
+        validate_non_negative_finite("multi_qubit_energy", self.multi_qubit_energy)?;
 
         Ok(())
     }
@@ -1932,10 +1745,7 @@ impl CostModel {
     /// This method accepts an iterator instead of a concrete circuit so that
     /// analysis code can feed it any canonical IR traversal without creating a
     /// second circuit abstraction here.
-    pub fn cost_for_gates<I>(
-        &self,
-        gates: I,
-    ) -> CostResult<CostVector>
+    pub fn cost_for_gates<I>(&self, gates: I) -> CostResult<CostVector>
     where
         I: IntoIterator<Item = GateKind>,
     {
@@ -1946,11 +1756,7 @@ impl CostModel {
         for kind in gates {
             let gate = self.cost_for_gate(kind)?;
 
-            result.gate_count = checked_add(
-                result.gate_count,
-                gate.gate_count,
-                "gate_count",
-            )?;
+            result.gate_count = checked_add(result.gate_count, gate.gate_count, "gate_count")?;
 
             result.single_qubit_gate_count = checked_add(
                 result.single_qubit_gate_count,
@@ -1982,11 +1788,7 @@ impl CostModel {
                 "non_clifford_gate_count",
             )?;
 
-            result.t_count = checked_add(
-                result.t_count,
-                gate.t_count,
-                "t_count",
-            )?;
+            result.t_count = checked_add(result.t_count, gate.t_count, "t_count")?;
 
             result.measurement_count = checked_add(
                 result.measurement_count,
@@ -1994,41 +1796,19 @@ impl CostModel {
                 "measurement_count",
             )?;
 
-            result.reset_count = checked_add(
-                result.reset_count,
-                gate.reset_count,
-                "reset_count",
-            )?;
+            result.reset_count = checked_add(result.reset_count, gate.reset_count, "reset_count")?;
 
-            result.barrier_count = checked_add(
-                result.barrier_count,
-                gate.barrier_count,
-                "barrier_count",
-            )?;
+            result.barrier_count =
+                checked_add(result.barrier_count, gate.barrier_count, "barrier_count")?;
 
-            result.duration = checked_float_add(
-                result.duration,
-                gate.duration,
-                "duration",
-            )?;
+            result.duration = checked_float_add(result.duration, gate.duration, "duration")?;
 
-            result.error = checked_float_add(
-                result.error,
-                gate.error,
-                "error",
-            )?;
+            result.error = checked_float_add(result.error, gate.error, "error")?;
 
-            result.energy = checked_float_add(
-                result.energy,
-                gate.energy,
-                "energy",
-            )?;
+            result.energy = checked_float_add(result.energy, gate.energy, "energy")?;
 
-            result.classical_cost = checked_float_add(
-                result.classical_cost,
-                gate.classical_cost,
-                "classical_cost",
-            )?;
+            result.classical_cost =
+                checked_float_add(result.classical_cost, gate.classical_cost, "classical_cost")?;
         }
 
         Ok(result)
@@ -2124,33 +1904,20 @@ impl GateKindCostExt for GateKind {
 // Internal helpers
 // =============================================================================
 
-fn checked_add(
-    left: u128,
-    right: u128,
-    resource: &'static str,
-) -> CostResult<u128> {
-    left.checked_add(right).ok_or(CostError::ArithmeticOverflow {
-        resource,
-    })
+fn checked_add(left: u128, right: u128, resource: &'static str) -> CostResult<u128> {
+    left.checked_add(right)
+        .ok_or(CostError::ArithmeticOverflow { resource })
 }
 
-fn checked_float_add(
-    left: f64,
-    right: f64,
-    resource: &'static str,
-) -> CostResult<f64> {
+fn checked_float_add(left: f64, right: f64, resource: &'static str) -> CostResult<f64> {
     if !left.is_finite() || !right.is_finite() {
-        return Err(CostError::NonFiniteValue {
-            field: resource,
-        });
+        return Err(CostError::NonFiniteValue { field: resource });
     }
 
     let result = left + right;
 
     if !result.is_finite() {
-        return Err(CostError::NonFiniteValue {
-            field: resource,
-        });
+        return Err(CostError::NonFiniteValue { field: resource });
     }
 
     Ok(result)
@@ -2186,25 +1953,17 @@ fn signed_difference(left: u128, right: u128) -> i128 {
     }
 }
 
-fn integer_to_f64(
-    value: u128,
-    resource: &'static str,
-) -> CostResult<f64> {
+fn integer_to_f64(value: u128, resource: &'static str) -> CostResult<f64> {
     let converted = value as f64;
 
     if !converted.is_finite() {
-        return Err(CostError::NonFiniteValue {
-            field: resource,
-        });
+        return Err(CostError::NonFiniteValue { field: resource });
     }
 
     Ok(converted)
 }
 
-fn validate_weight(
-    metric: &'static str,
-    value: f64,
-) -> CostResult<()> {
+fn validate_weight(metric: &'static str, value: f64) -> CostResult<()> {
     if !value.is_finite() {
         return Err(CostError::InvalidWeight { metric });
     }
@@ -2216,10 +1975,7 @@ fn validate_weight(
     Ok(())
 }
 
-fn validate_non_negative_finite(
-    field: &'static str,
-    value: f64,
-) -> CostResult<()> {
+fn validate_non_negative_finite(field: &'static str, value: f64) -> CostResult<()> {
     if !value.is_finite() {
         return Err(CostError::NonFiniteValue { field });
     }
@@ -2239,23 +1995,15 @@ fn compare_f64(left: f64, right: f64) -> CostComparison {
     }
 }
 
-fn compare_metric(
-    left: CostVector,
-    right: CostVector,
-    metric: CostMetric,
-) -> CostComparison {
+fn compare_metric(left: CostVector, right: CostVector, metric: CostMetric) -> CostComparison {
     match (left.get(metric), right.get(metric)) {
-        (CostValue::Integer(left), CostValue::Integer(right)) => {
-            match left.cmp(&right) {
-                Ordering::Less => CostComparison::Better,
-                Ordering::Equal => CostComparison::Equivalent,
-                Ordering::Greater => CostComparison::Worse,
-            }
-        }
+        (CostValue::Integer(left), CostValue::Integer(right)) => match left.cmp(&right) {
+            Ordering::Less => CostComparison::Better,
+            Ordering::Equal => CostComparison::Equivalent,
+            Ordering::Greater => CostComparison::Worse,
+        },
 
-        (CostValue::Floating(left), CostValue::Floating(right)) => {
-            compare_f64(left, right)
-        }
+        (CostValue::Floating(left), CostValue::Floating(right)) => compare_f64(left, right),
 
         // This branch can only occur if CostMetric's representation is changed
         // inconsistently. Keeping it explicit prevents accidental coercion.
@@ -2279,11 +2027,7 @@ fn compare_lexicographic(
     CostComparison::Equivalent
 }
 
-fn compare_pareto(
-    left: CostVector,
-    right: CostVector,
-    metrics: &[CostMetric],
-) -> CostComparison {
+fn compare_pareto(left: CostVector, right: CostVector, metrics: &[CostMetric]) -> CostComparison {
     let mut left_better = false;
     let mut right_better = false;
 
@@ -2291,8 +2035,7 @@ fn compare_pareto(
         match compare_metric(left, right, *metric) {
             CostComparison::Better => left_better = true,
             CostComparison::Worse => right_better = true,
-            CostComparison::Equivalent
-            | CostComparison::Incomparable => {}
+            CostComparison::Equivalent | CostComparison::Incomparable => {}
         }
     }
 
@@ -2518,10 +2261,8 @@ mod tests {
 
     #[test]
     fn pareto_detects_incomparable_costs() {
-        let objective = OptimizationObjective::Pareto(vec![
-            CostMetric::GateCount,
-            CostMetric::Depth,
-        ]);
+        let objective =
+            OptimizationObjective::Pareto(vec![CostMetric::GateCount, CostMetric::Depth]);
 
         let first = CostVector {
             gate_count: 10,
@@ -2543,10 +2284,8 @@ mod tests {
 
     #[test]
     fn pareto_detects_dominance() {
-        let objective = OptimizationObjective::Pareto(vec![
-            CostMetric::GateCount,
-            CostMetric::Depth,
-        ]);
+        let objective =
+            OptimizationObjective::Pareto(vec![CostMetric::GateCount, CostMetric::Depth]);
 
         let first = CostVector {
             gate_count: 10,
@@ -2568,19 +2307,14 @@ mod tests {
 
     #[test]
     fn zero_weight_objective_is_rejected() {
-        let objective =
-            OptimizationObjective::Weighted(ResourceWeights::zero());
+        let objective = OptimizationObjective::Weighted(ResourceWeights::zero());
 
-        assert_eq!(
-            objective.validate(),
-            Err(CostError::EmptyObjective)
-        );
+        assert_eq!(objective.validate(), Err(CostError::EmptyObjective));
     }
 
     #[test]
     fn negative_weight_is_rejected() {
-        let weights = ResourceWeights::zero()
-            .with(CostMetric::GateCount, -1.0);
+        let weights = ResourceWeights::zero().with(CostMetric::GateCount, -1.0);
 
         assert!(matches!(
             weights,
@@ -2592,8 +2326,7 @@ mod tests {
 
     #[test]
     fn nan_weight_is_rejected() {
-        let weights = ResourceWeights::zero()
-            .with(CostMetric::GateCount, f64::NAN);
+        let weights = ResourceWeights::zero().with(CostMetric::GateCount, f64::NAN);
 
         assert!(matches!(
             weights,
@@ -2605,8 +2338,7 @@ mod tests {
 
     #[test]
     fn infinite_weight_is_rejected() {
-        let weights = ResourceWeights::zero()
-            .with(CostMetric::GateCount, f64::INFINITY);
+        let weights = ResourceWeights::zero().with(CostMetric::GateCount, f64::INFINITY);
 
         assert!(matches!(
             weights,

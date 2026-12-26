@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani parser — compilation-unit grammar.
@@ -256,11 +255,9 @@ where
     loop {
         match driver.current_kind() {
             Some(TokenKind::Eof) => {
-                let eof_span = driver.current_span().ok_or_else(|| {
-                    ProgramParseError::MissingEof {
-                        span: None,
-                    }
-                })?;
+                let eof_span = driver
+                    .current_span()
+                    .ok_or_else(|| ProgramParseError::MissingEof { span: None })?;
 
                 driver
                     .advance()
@@ -277,9 +274,7 @@ where
 
             Some(_) => {
                 let before = driver.position();
-                let item = driver
-                    .parse_item()
-                    .map_err(ProgramParseError::Item)?;
+                let item = driver.parse_item().map_err(ProgramParseError::Item)?;
                 let after = driver.position();
 
                 if after <= before {

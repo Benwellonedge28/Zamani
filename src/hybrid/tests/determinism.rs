@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -62,13 +61,8 @@
 //! network services, or process-global randomness.
 
 use crate::compiler::hybrid_pipeline::{
-    ClassicalTarget,
-    HybridArtifact,
-    HybridCompilationProfile,
-    HybridPipelineError,
-    HybridPipelineOrchestrator,
-    QuantumTarget,
-    SynchronizationMode,
+    ClassicalTarget, HybridArtifact, HybridCompilationProfile, HybridPipelineError,
+    HybridPipelineOrchestrator, QuantumTarget, SynchronizationMode,
 };
 
 /// Construct an orchestrator through the existing public compiler API.
@@ -147,10 +141,7 @@ fn identical_inputs_produce_identical_artifacts_and_bytes() {
 
     assert_eq!(artifact.module_name, "main");
     assert_eq!(artifact.profile_name, "portable");
-    assert_eq!(
-        artifact.synchronization,
-        SynchronizationMode::Barrier
-    );
+    assert_eq!(artifact.synchronization, SynchronizationMode::Barrier);
     assert_eq!(artifact.format(), "zamani-hybrid-v1");
 }
 
@@ -183,21 +174,19 @@ fn independent_request_order_does_not_change_each_artifact() {
     // Record artifacts in the original request order.
     let original_results: Vec<HybridArtifact> = requests
         .iter()
-        .map(
-            |(profile, classical, quantum, synchronization, module)| {
-                let compiler = orchestrator(
-                    profile,
-                    classical,
-                    quantum,
-                    "independent deterministic request",
-                    *synchronization,
-                );
+        .map(|(profile, classical, quantum, synchronization, module)| {
+            let compiler = orchestrator(
+                profile,
+                classical,
+                quantum,
+                "independent deterministic request",
+                *synchronization,
+            );
 
-                compiler
-                    .synthesize(module)
-                    .expect("a valid request should synthesize")
-            },
-        )
+            compiler
+                .synthesize(module)
+                .expect("a valid request should synthesize")
+        })
         .collect();
 
     // Execute the same independent requests in reverse order. The resulting
@@ -229,8 +218,7 @@ fn independent_request_order_does_not_change_each_artifact() {
 
     for (index, artifact) in reversed_results {
         assert_eq!(
-            original_results[index],
-            artifact,
+            original_results[index], artifact,
             "request order must not change the artifact for request {index}"
         );
 
@@ -274,22 +262,16 @@ fn repeated_compilation_preserves_each_declared_synchronization_mode() {
             synchronization,
         );
 
-        let artifact =
-            assert_repeated_compilation_is_identical(&compiler, "main");
+        let artifact = assert_repeated_compilation_is_identical(&compiler, "main");
 
         assert_eq!(
-            artifact.synchronization,
-            synchronization,
+            artifact.synchronization, synchronization,
             "the declared synchronization mode must be preserved"
         );
 
         let expected = match synchronization {
-            SynchronizationMode::Synchronous => {
-                "synchronization=synchronous"
-            }
-            SynchronizationMode::Asynchronous => {
-                "synchronization=asynchronous"
-            }
+            SynchronizationMode::Synchronous => "synchronization=synchronous",
+            SynchronizationMode::Asynchronous => "synchronization=asynchronous",
             SynchronizationMode::Barrier => "synchronization=barrier",
         };
 
@@ -454,8 +436,7 @@ fn manifest_metadata_escaping_is_deterministic() {
         SynchronizationMode::Synchronous,
     );
 
-    let artifact =
-        assert_repeated_compilation_is_identical(&compiler, "escaped_module");
+    let artifact = assert_repeated_compilation_is_identical(&compiler, "escaped_module");
 
     assert!(
         artifact

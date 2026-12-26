@@ -278,11 +278,7 @@ impl IrVersion {
     /// The components are unsigned and therefore structurally representable.
     /// Semantic compatibility is determined by the compatibility methods.
     #[must_use]
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -316,22 +312,14 @@ impl IrVersion {
 
     /// Returns whether two versions have the same major contract.
     #[must_use]
-    pub const fn same_major(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns whether two versions are exactly identical.
     #[must_use]
-    pub const fn is_exactly(
-        self,
-        other: Self,
-    ) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+    pub const fn is_exactly(self, other: Self) -> bool {
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Returns whether this version is the current implementation version.
@@ -368,8 +356,7 @@ impl IrVersion {
     pub const fn is_supported_by_current(self) -> bool {
         self.major == Self::CURRENT.major
             && self.minor <= Self::CURRENT.minor
-            && (self.minor < Self::CURRENT.minor
-                || self.patch <= Self::CURRENT.patch)
+            && (self.minor < Self::CURRENT.minor || self.patch <= Self::CURRENT.patch)
     }
 
     /// Returns whether `other` can be consumed by an implementation whose
@@ -378,14 +365,10 @@ impl IrVersion {
     /// This method is useful when comparing arbitrary producer/consumer
     /// versions rather than always comparing against `CURRENT`.
     #[must_use]
-    pub const fn supports(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn supports(self, other: Self) -> bool {
         other.major == self.major
             && other.minor <= self.minor
-            && (other.minor < self.minor
-                || other.patch <= self.patch)
+            && (other.minor < self.minor || other.patch <= self.patch)
     }
 
     /// Returns whether the two versions belong to the same major contract.
@@ -397,29 +380,20 @@ impl IrVersion {
     /// Consumers that need an executable compatibility decision should use
     /// `supports` or `is_supported_by_current`.
     #[must_use]
-    pub const fn is_compatible_with(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn is_compatible_with(self, other: Self) -> bool {
         self.same_major(other)
     }
 
     /// Returns whether moving from `self` to `other` crosses a major boundary.
     #[must_use]
-    pub const fn requires_major_migration(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn requires_major_migration(self, other: Self) -> bool {
         self.major != other.major
     }
 
     /// Returns whether the two versions differ only within the same major
     /// contract.
     #[must_use]
-    pub const fn same_major_contract(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn same_major_contract(self, other: Self) -> bool {
         self.major == other.major
     }
 }
@@ -431,17 +405,8 @@ impl Default for IrVersion {
 }
 
 impl fmt::Display for IrVersion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -832,9 +797,7 @@ pub const fn current_ir_version() -> IrVersion {
 /// implementation under the conservative compatibility policy.
 #[must_use]
 #[inline]
-pub const fn is_supported_ir_version(
-    version: IrVersion,
-) -> bool {
+pub const fn is_supported_ir_version(version: IrVersion) -> bool {
     version.is_supported_by_current()
 }
 
@@ -844,10 +807,7 @@ pub const fn is_supported_ir_version(
 /// version. Use `IrVersion::supports` for that stronger decision.
 #[must_use]
 #[inline]
-pub const fn is_same_ir_major(
-    left: IrVersion,
-    right: IrVersion,
-) -> bool {
+pub const fn is_same_ir_major(left: IrVersion, right: IrVersion) -> bool {
     left.same_major(right)
 }
 
@@ -861,23 +821,15 @@ mod tests {
 
     #[test]
     fn current_version_is_stable() {
-        assert_eq!(
-            IrVersion::CURRENT,
-            IrVersion::new(1, 0, 0)
-        );
+        assert_eq!(IrVersion::CURRENT, IrVersion::new(1, 0, 0));
 
         assert!(IrVersion::CURRENT.is_current());
-        assert!(
-            IrVersion::CURRENT.is_supported_by_current()
-        );
+        assert!(IrVersion::CURRENT.is_supported_by_current());
     }
 
     #[test]
     fn version_display_is_deterministic() {
-        assert_eq!(
-            IrVersion::new(1, 2, 3).to_string(),
-            "1.2.3"
-        );
+        assert_eq!(IrVersion::new(1, 2, 3).to_string(), "1.2.3");
     }
 
     #[test]
@@ -922,11 +874,7 @@ mod tests {
 
     #[test]
     fn future_major_is_not_silently_supported() {
-        let future = IrVersion::new(
-            IrVersion::CURRENT.major() + 1,
-            0,
-            0,
-        );
+        let future = IrVersion::new(IrVersion::CURRENT.major() + 1, 0, 0);
 
         assert!(!future.is_supported_by_current());
     }
@@ -944,11 +892,7 @@ mod tests {
 
     #[test]
     fn older_patch_is_supported() {
-        let older = IrVersion::new(
-            IrVersion::CURRENT.major(),
-            IrVersion::CURRENT.minor(),
-            0,
-        );
+        let older = IrVersion::new(IrVersion::CURRENT.major(), IrVersion::CURRENT.minor(), 0);
 
         assert!(older.is_supported_by_current());
     }
@@ -961,10 +905,7 @@ mod tests {
         assert_eq!(operation.value(), 42);
         assert_eq!(region.value(), 42);
 
-        assert_ne!(
-            operation.to_string(),
-            region.to_string()
-        );
+        assert_ne!(operation.to_string(), region.to_string());
     }
 
     #[test]
@@ -980,58 +921,34 @@ mod tests {
 
     #[test]
     fn identity_display_is_deterministic() {
-        assert_eq!(
-            ProgramId::new(0).to_string(),
-            "program:0"
-        );
+        assert_eq!(ProgramId::new(0).to_string(), "program:0");
 
-        assert_eq!(
-            OperationId::new(42).to_string(),
-            "op:42"
-        );
+        assert_eq!(OperationId::new(42).to_string(), "op:42");
 
-        assert_eq!(
-            RegionId::new(9001).to_string(),
-            "region:9001"
-        );
+        assert_eq!(RegionId::new(9001).to_string(), "region:9001");
     }
 
     #[test]
     fn identity_prefix_is_stable() {
-        assert_eq!(
-            ProgramId::prefix(),
-            "program:"
-        );
+        assert_eq!(ProgramId::prefix(), "program:");
 
-        assert_eq!(
-            OperationId::prefix(),
-            "op:"
-        );
+        assert_eq!(OperationId::prefix(), "op:");
 
-        assert_eq!(
-            CapabilityId::prefix(),
-            "capability:"
-        );
+        assert_eq!(CapabilityId::prefix(), "capability:");
     }
 
     #[test]
     fn checked_next_handles_normal_values() {
         let identity = OperationId::new(41);
 
-        assert_eq!(
-            identity.checked_next(),
-            Some(OperationId::new(42))
-        );
+        assert_eq!(identity.checked_next(), Some(OperationId::new(42)));
     }
 
     #[test]
     fn checked_next_rejects_overflow() {
         let identity = OperationId::new(u64::MAX);
 
-        assert_eq!(
-            identity.checked_next(),
-            None
-        );
+        assert_eq!(identity.checked_next(), None);
     }
 
     #[test]
@@ -1087,39 +1004,22 @@ mod tests {
     fn maximum_u64_identity_is_valid() {
         let identity = OperationId::new(u64::MAX);
 
-        assert_eq!(
-            identity.value(),
-            u64::MAX
-        );
+        assert_eq!(identity.value(), u64::MAX);
 
-        assert_eq!(
-            u64::from(identity),
-            u64::MAX
-        );
+        assert_eq!(u64::from(identity), u64::MAX);
     }
 
     #[test]
     fn utility_version_functions_match_type_methods() {
         let version = IrVersion::CURRENT;
 
-        assert_eq!(
-            current_ir_version(),
-            version
-        );
+        assert_eq!(current_ir_version(), version);
 
-        assert!(
-            is_supported_ir_version(version)
-        );
+        assert!(is_supported_ir_version(version));
 
-        assert!(
-            is_same_ir_major(
-                version,
-                IrVersion::new(
-                    version.major(),
-                    version.minor() + 1,
-                    0,
-                )
-            )
-        );
+        assert!(is_same_ir_major(
+            version,
+            IrVersion::new(version.major(), version.minor() + 1, 0,)
+        ));
     }
 }

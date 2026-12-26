@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -123,21 +122,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::provider::{
-    ContributionKind,
-    ExtensionPointId,
-    ProviderApiCompatibility,
-    ProviderDependency,
-    ProviderDescriptor,
-    ProviderError,
-    ProviderId,
-    ProviderVersion,
+    validate_provider_compatibility, ContributionKind, ExtensionPointId, ProviderApiCompatibility,
+    ProviderDependency, ProviderDescriptor, ProviderError, ProviderId, ProviderVersion,
     ProviderVersionRequirement,
-    validate_provider_compatibility,
 };
 
 /// Stable module identity.
-pub const MANIFEST_MODULE_NAME: &str =
-    "zamani.compiler.extensions.manifest";
+pub const MANIFEST_MODULE_NAME: &str = "zamani.compiler.extensions.manifest";
 
 /// Current manifest format major version.
 pub const MANIFEST_FORMAT_MAJOR: u32 = 1;
@@ -162,17 +153,7 @@ pub const MANIFEST_FILE_NAME: &str = "zamani-extension.toml";
 /// - ZUIR schema version.
 /// - Backend API version.
 /// - Runtime version.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 pub struct ManifestFormatVersion {
     /// Major schema version.
     pub major: u32,
@@ -197,8 +178,7 @@ impl ManifestFormatVersion {
     /// Check whether this implementation supports the format.
     #[must_use]
     pub const fn is_supported(self) -> bool {
-        self.major == MANIFEST_FORMAT_MAJOR
-            && self.minor <= MANIFEST_FORMAT_MINOR
+        self.major == MANIFEST_FORMAT_MAJOR && self.minor <= MANIFEST_FORMAT_MINOR
     }
 }
 
@@ -263,39 +243,16 @@ impl ManifestInputBudget {
         Ok(())
     }
 
-    fn validate_input_size(
-        &self,
-        input: &str,
-    ) -> Result<(), ManifestError> {
-        Self::check_limit(
-            input.len(),
-            self.maximum_input_bytes,
-            "input_bytes",
-        )
+    fn validate_input_size(&self, input: &str) -> Result<(), ManifestError> {
+        Self::check_limit(input.len(), self.maximum_input_bytes, "input_bytes")
     }
 
-    fn validate_text(
-        &self,
-        value: &str,
-        field: &'static str,
-    ) -> Result<(), ManifestError> {
-        Self::check_limit(
-            value.len(),
-            self.maximum_text_bytes,
-            field,
-        )
+    fn validate_text(&self, value: &str, field: &'static str) -> Result<(), ManifestError> {
+        Self::check_limit(value.len(), self.maximum_text_bytes, field)
     }
 
-    fn validate_collection(
-        &self,
-        length: usize,
-        field: &'static str,
-    ) -> Result<(), ManifestError> {
-        Self::check_limit(
-            length,
-            self.maximum_collection_items,
-            field,
-        )
+    fn validate_collection(&self, length: usize, field: &'static str) -> Result<(), ManifestError> {
+        Self::check_limit(length, self.maximum_collection_items, field)
     }
 }
 
@@ -324,15 +281,9 @@ pub struct ManifestApiCompatibility {
 
 impl ManifestApiCompatibility {
     /// Convert into the canonical provider API compatibility type.
-    pub fn to_provider_compatibility(
-        &self,
-    ) -> Result<ProviderApiCompatibility, ManifestError> {
-        ProviderApiCompatibility::new(
-            self.major,
-            self.minimum_minor,
-            self.maximum_minor,
-        )
-        .map_err(ManifestError::Provider)
+    pub fn to_provider_compatibility(&self) -> Result<ProviderApiCompatibility, ManifestError> {
+        ProviderApiCompatibility::new(self.major, self.minimum_minor, self.maximum_minor)
+            .map_err(ManifestError::Provider)
     }
 
     /// Validate the declaration.
@@ -367,15 +318,10 @@ pub struct ManifestDependency {
 
 impl ManifestDependency {
     /// Convert the declaration into the canonical provider dependency.
-    pub fn to_provider_dependency(
-        &self,
-    ) -> Result<ProviderDependency, ManifestError> {
-        let id = ProviderId::new(self.provider_id.clone())
-            .map_err(ManifestError::Provider)?;
+    pub fn to_provider_dependency(&self) -> Result<ProviderDependency, ManifestError> {
+        let id = ProviderId::new(self.provider_id.clone()).map_err(ManifestError::Provider)?;
 
-        let minimum = parse_provider_version(
-            &self.minimum_version,
-        )?;
+        let minimum = parse_provider_version(&self.minimum_version)?;
 
         let maximum = self
             .maximum_version_exclusive
@@ -383,11 +329,8 @@ impl ManifestDependency {
             .map(parse_provider_version)
             .transpose()?;
 
-        let requirement = ProviderVersionRequirement::new(
-            minimum,
-            maximum,
-        )
-        .map_err(ManifestError::Provider)?;
+        let requirement =
+            ProviderVersionRequirement::new(minimum, maximum).map_err(ManifestError::Provider)?;
 
         Ok(ProviderDependency::new(id, requirement))
     }
@@ -512,10 +455,7 @@ impl ExtensionManifest {
 
     /// Add a description.
     #[must_use]
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = description.into();
         self
     }
@@ -542,21 +482,14 @@ impl ExtensionManifest {
 
     /// Add authors.
     #[must_use]
-    pub fn with_authors(
-        mut self,
-        authors: impl IntoIterator<Item = String>,
-    ) -> Self {
+    pub fn with_authors(mut self, authors: impl IntoIterator<Item = String>) -> Self {
         self.authors.extend(authors);
         self
     }
 
     /// Add namespaced descriptive metadata.
     #[must_use]
-    pub fn with_metadata(
-        mut self,
-        key: impl Into<String>,
-        value: Value,
-    ) -> Self {
+    pub fn with_metadata(mut self, key: impl Into<String>, value: Value) -> Self {
         self.metadata.insert(key.into(), value);
         self
     }
@@ -568,11 +501,10 @@ impl ExtensionManifest {
     ) -> Result<Self, ManifestError> {
         budget.validate_input_size(input)?;
 
-        let manifest: Self = toml::from_str(input)
-            .map_err(|error| ManifestError::Parse {
-                format: "TOML",
-                message: error.to_string(),
-            })?;
+        let manifest: Self = toml::from_str(input).map_err(|error| ManifestError::Parse {
+            format: "TOML",
+            message: error.to_string(),
+        })?;
 
         manifest.validate_with_budget(budget)?;
 
@@ -583,13 +515,8 @@ impl ExtensionManifest {
     ///
     /// Callers processing untrusted packages should prefer
     /// `from_toml_with_budget`.
-    pub fn from_toml(
-        input: &str,
-    ) -> Result<Self, ManifestError> {
-        Self::from_toml_with_budget(
-            input,
-            &ManifestInputBudget::unlimited(),
-        )
+    pub fn from_toml(input: &str) -> Result<Self, ManifestError> {
+        Self::from_toml_with_budget(input, &ManifestInputBudget::unlimited())
     }
 
     /// Parse a JSON manifest using caller-supplied operational budgets.
@@ -599,11 +526,10 @@ impl ExtensionManifest {
     ) -> Result<Self, ManifestError> {
         budget.validate_input_size(input)?;
 
-        let manifest: Self = serde_json::from_str(input)
-            .map_err(|error| ManifestError::Parse {
-                format: "JSON",
-                message: error.to_string(),
-            })?;
+        let manifest: Self = serde_json::from_str(input).map_err(|error| ManifestError::Parse {
+            format: "JSON",
+            message: error.to_string(),
+        })?;
 
         manifest.validate_with_budget(budget)?;
 
@@ -611,35 +537,28 @@ impl ExtensionManifest {
     }
 
     /// Parse JSON without imposing additional local input budgets.
-    pub fn from_json(
-        input: &str,
-    ) -> Result<Self, ManifestError> {
-        Self::from_json_with_budget(
-            input,
-            &ManifestInputBudget::unlimited(),
-        )
+    pub fn from_json(input: &str) -> Result<Self, ManifestError> {
+        Self::from_json_with_budget(input, &ManifestInputBudget::unlimited())
     }
 
     /// Serialize the manifest to TOML.
     pub fn to_toml(&self) -> Result<String, ManifestError> {
         self.validate()?;
 
-        toml::to_string_pretty(self)
-            .map_err(|error| ManifestError::Serialization {
-                format: "TOML",
-                message: error.to_string(),
-            })
+        toml::to_string_pretty(self).map_err(|error| ManifestError::Serialization {
+            format: "TOML",
+            message: error.to_string(),
+        })
     }
 
     /// Serialize the manifest to JSON.
     pub fn to_json(&self) -> Result<String, ManifestError> {
         self.validate()?;
 
-        serde_json::to_string_pretty(self)
-            .map_err(|error| ManifestError::Serialization {
-                format: "JSON",
-                message: error.to_string(),
-            })
+        serde_json::to_string_pretty(self).map_err(|error| ManifestError::Serialization {
+            format: "JSON",
+            message: error.to_string(),
+        })
     }
 
     /// Validate the manifest's structural and provider declarations.
@@ -648,16 +567,11 @@ impl ExtensionManifest {
     /// dependencies against an installed registry, or authorize
     /// executable provider code.
     pub fn validate(&self) -> Result<(), ManifestError> {
-        self.validate_with_budget(
-            &ManifestInputBudget::unlimited(),
-        )
+        self.validate_with_budget(&ManifestInputBudget::unlimited())
     }
 
     /// Validate using explicit operational budgets.
-    pub fn validate_with_budget(
-        &self,
-        budget: &ManifestInputBudget,
-    ) -> Result<(), ManifestError> {
+    pub fn validate_with_budget(&self, budget: &ManifestInputBudget) -> Result<(), ManifestError> {
         if !self.format.is_supported() {
             return Err(ManifestError::UnsupportedFormat {
                 found: self.format,
@@ -677,8 +591,7 @@ impl ExtensionManifest {
             });
         }
 
-        if self.name.chars().any(char::is_control)
-            || self.description.chars().any(char::is_control)
+        if self.name.chars().any(char::is_control) || self.description.chars().any(char::is_control)
         {
             return Err(ManifestError::InvalidField {
                 field: "metadata",
@@ -686,55 +599,27 @@ impl ExtensionManifest {
             });
         }
 
-        let _id = ProviderId::new(self.id.clone())
-            .map_err(ManifestError::Provider)?;
+        let _id = ProviderId::new(self.id.clone()).map_err(ManifestError::Provider)?;
 
         parse_provider_version(&self.version)?;
 
         self.api.validate()?;
 
-        budget.validate_collection(
-            self.contributions.len(),
-            "contributions",
-        )?;
+        budget.validate_collection(self.contributions.len(), "contributions")?;
 
-        budget.validate_collection(
-            self.extension_points.len(),
-            "extension_points",
-        )?;
+        budget.validate_collection(self.extension_points.len(), "extension_points")?;
 
-        budget.validate_collection(
-            self.dependencies.len(),
-            "dependencies",
-        )?;
+        budget.validate_collection(self.dependencies.len(), "dependencies")?;
 
-        budget.validate_collection(
-            self.authors.len(),
-            "authors",
-        )?;
+        budget.validate_collection(self.authors.len(), "authors")?;
 
-        budget.validate_collection(
-            self.metadata.len(),
-            "metadata",
-        )?;
+        budget.validate_collection(self.metadata.len(), "metadata")?;
 
-        validate_unique_strings(
-            &self.contributions,
-            "contributions",
-            budget,
-        )?;
+        validate_unique_strings(&self.contributions, "contributions", budget)?;
 
-        validate_unique_strings(
-            &self.extension_points,
-            "extension_points",
-            budget,
-        )?;
+        validate_unique_strings(&self.extension_points, "extension_points", budget)?;
 
-        validate_unique_strings(
-            &self.authors,
-            "authors",
-            budget,
-        )?;
+        validate_unique_strings(&self.authors, "authors", budget)?;
 
         if self.contributions.is_empty() {
             return Err(ManifestError::InvalidField {
@@ -744,31 +629,21 @@ impl ExtensionManifest {
         }
 
         for contribution in &self.contributions {
-            budget.validate_text(
-                contribution,
-                "contribution",
-            )?;
+            budget.validate_text(contribution, "contribution")?;
 
-            ContributionKind::new(contribution.clone())
-                .map_err(ManifestError::Provider)?;
+            ContributionKind::new(contribution.clone()).map_err(ManifestError::Provider)?;
         }
 
         for extension_point in &self.extension_points {
-            budget.validate_text(
-                extension_point,
-                "extension_point",
-            )?;
+            budget.validate_text(extension_point, "extension_point")?;
 
-            ExtensionPointId::new(extension_point.clone())
-                .map_err(ManifestError::Provider)?;
+            ExtensionPointId::new(extension_point.clone()).map_err(ManifestError::Provider)?;
         }
 
         for author in &self.authors {
             budget.validate_text(author, "author")?;
 
-            if author.trim().is_empty()
-                || author.chars().any(char::is_control)
-            {
+            if author.trim().is_empty() || author.chars().any(char::is_control) {
                 return Err(ManifestError::InvalidField {
                     field: "authors",
                     reason: "author entries must be non-empty and contain no control characters",
@@ -779,9 +654,7 @@ impl ExtensionManifest {
         if let Some(license) = &self.license {
             budget.validate_text(license, "license")?;
 
-            if license.trim().is_empty()
-                || license.chars().any(char::is_control)
-            {
+            if license.trim().is_empty() || license.chars().any(char::is_control) {
                 return Err(ManifestError::InvalidField {
                     field: "license",
                     reason: "license identifier must be non-empty",
@@ -791,15 +664,9 @@ impl ExtensionManifest {
 
         validate_dependencies(&self.id, &self.dependencies, budget)?;
 
-        validate_metadata(
-            &self.metadata,
-            budget,
-        )?;
+        validate_metadata(&self.metadata, budget)?;
 
-        validate_metadata(
-            &self.extensions,
-            budget,
-        )?;
+        validate_metadata(&self.extensions, budget)?;
 
         Ok(())
     }
@@ -809,13 +676,10 @@ impl ExtensionManifest {
     /// This operation validates the manifest before conversion.
     ///
     /// It does not register or initialize the provider.
-    pub fn to_provider_descriptor(
-        &self,
-    ) -> Result<ProviderDescriptor, ManifestError> {
+    pub fn to_provider_descriptor(&self) -> Result<ProviderDescriptor, ManifestError> {
         self.validate()?;
 
-        let id = ProviderId::new(self.id.clone())
-            .map_err(ManifestError::Provider)?;
+        let id = ProviderId::new(self.id.clone()).map_err(ManifestError::Provider)?;
 
         let version = parse_provider_version(&self.version)?;
 
@@ -824,10 +688,7 @@ impl ExtensionManifest {
         let contributions = self
             .contributions
             .iter()
-            .map(|value| {
-                ContributionKind::new(value.clone())
-                    .map_err(ManifestError::Provider)
-            })
+            .map(|value| ContributionKind::new(value.clone()).map_err(ManifestError::Provider))
             .collect::<Result<Vec<_>, _>>()?;
 
         let mut descriptor = ProviderDescriptor::new(
@@ -843,19 +704,14 @@ impl ExtensionManifest {
         let points = self
             .extension_points
             .iter()
-            .map(|value| {
-                ExtensionPointId::new(value.clone())
-                    .map_err(ManifestError::Provider)
-            })
+            .map(|value| ExtensionPointId::new(value.clone()).map_err(ManifestError::Provider))
             .collect::<Result<Vec<_>, _>>()?;
 
         descriptor = descriptor.with_extension_points(points);
 
         for dependency in &self.dependencies {
             descriptor = descriptor
-                .requiring(
-                    dependency.to_provider_dependency()?,
-                )
+                .requiring(dependency.to_provider_dependency()?)
                 .map_err(ManifestError::Provider)?;
         }
 
@@ -873,12 +729,8 @@ impl ExtensionManifest {
     ) -> Result<ProviderDescriptor, ManifestError> {
         let descriptor = self.to_provider_descriptor()?;
 
-        validate_provider_compatibility(
-            &descriptor,
-            host_api_major,
-            host_api_minor,
-        )
-        .map_err(ManifestError::Provider)?;
+        validate_provider_compatibility(&descriptor, host_api_major, host_api_minor)
+            .map_err(ManifestError::Provider)?;
 
         Ok(descriptor)
     }
@@ -888,22 +740,14 @@ impl ExtensionManifest {
 // VALIDATION HELPERS
 // ============================================================================
 
-fn parse_provider_version(
-    value: &str,
-) -> Result<ProviderVersion, ManifestError> {
+fn parse_provider_version(value: &str) -> Result<ProviderVersion, ManifestError> {
     let mut components = value.split('.');
 
-    let major = parse_version_component(
-        components.next(),
-    )?;
+    let major = parse_version_component(components.next())?;
 
-    let minor = parse_version_component(
-        components.next(),
-    )?;
+    let minor = parse_version_component(components.next())?;
 
-    let patch = parse_version_component(
-        components.next(),
-    )?;
+    let patch = parse_version_component(components.next())?;
 
     if components.next().is_some() {
         return Err(ManifestError::InvalidField {
@@ -915,29 +759,25 @@ fn parse_provider_version(
     Ok(ProviderVersion::new(major, minor, patch))
 }
 
-fn parse_version_component(
-    value: Option<&str>,
-) -> Result<u64, ManifestError> {
+fn parse_version_component(value: Option<&str>) -> Result<u64, ManifestError> {
     let value = value.ok_or(ManifestError::InvalidField {
         field: "version",
         reason: "missing version component",
     })?;
 
-    if value.is_empty()
-        || !value.bytes().all(|byte| byte.is_ascii_digit())
-    {
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(ManifestError::InvalidField {
             field: "version",
             reason: "version components must contain decimal digits",
         });
     }
 
-    value.parse::<u64>().map_err(|_| {
-        ManifestError::InvalidField {
+    value
+        .parse::<u64>()
+        .map_err(|_| ManifestError::InvalidField {
             field: "version",
             reason: "version component exceeds its numeric representation",
-        }
-    })
+        })
 }
 
 fn validate_unique_strings(
@@ -950,9 +790,7 @@ fn validate_unique_strings(
     for value in values {
         budget.validate_text(value, field)?;
 
-        if value.trim().is_empty()
-            || value.chars().any(char::is_control)
-        {
+        if value.trim().is_empty() || value.chars().any(char::is_control) {
             return Err(ManifestError::InvalidField {
                 field,
                 reason: "entries must be non-empty and contain no control characters",
@@ -977,25 +815,15 @@ fn validate_dependencies(
 ) -> Result<(), ManifestError> {
     let mut identities = BTreeSet::new();
 
-    let owner = ProviderId::new(owner_id.to_owned())
-        .map_err(ManifestError::Provider)?;
+    let owner = ProviderId::new(owner_id.to_owned()).map_err(ManifestError::Provider)?;
 
     for dependency in dependencies {
-        budget.validate_text(
-            &dependency.provider_id,
-            "dependency.provider_id",
-        )?;
+        budget.validate_text(&dependency.provider_id, "dependency.provider_id")?;
 
-        budget.validate_text(
-            &dependency.minimum_version,
-            "dependency.minimum_version",
-        )?;
+        budget.validate_text(&dependency.minimum_version, "dependency.minimum_version")?;
 
         if let Some(maximum) = &dependency.maximum_version_exclusive {
-            budget.validate_text(
-                maximum,
-                "dependency.maximum_version_exclusive",
-            )?;
+            budget.validate_text(maximum, "dependency.maximum_version_exclusive")?;
         }
 
         let converted = dependency.to_provider_dependency()?;
@@ -1006,9 +834,7 @@ fn validate_dependencies(
             });
         }
 
-        if !identities.insert(
-            converted.provider_id().clone(),
-        ) {
+        if !identities.insert(converted.provider_id().clone()) {
             return Err(ManifestError::DuplicateEntry {
                 field: "dependencies",
                 value: dependency.provider_id.clone(),
@@ -1023,29 +849,18 @@ fn validate_metadata(
     metadata: &BTreeMap<String, Value>,
     budget: &ManifestInputBudget,
 ) -> Result<(), ManifestError> {
-    let mut pending: Vec<(&Value, usize)> = metadata
-        .values()
-        .map(|value| (value, 0))
-        .collect();
+    let mut pending: Vec<(&Value, usize)> = metadata.values().map(|value| (value, 0)).collect();
 
     let mut visited = 0usize;
 
     while let Some((value, depth)) = pending.pop() {
-        visited = visited.checked_add(1).ok_or(
-            ManifestError::CounterOverflow,
-        )?;
+        visited = visited
+            .checked_add(1)
+            .ok_or(ManifestError::CounterOverflow)?;
 
-        ManifestInputBudget::check_limit(
-            visited,
-            budget.maximum_metadata_nodes,
-            "metadata_nodes",
-        )?;
+        ManifestInputBudget::check_limit(visited, budget.maximum_metadata_nodes, "metadata_nodes")?;
 
-        ManifestInputBudget::check_limit(
-            depth,
-            budget.maximum_metadata_depth,
-            "metadata_depth",
-        )?;
+        ManifestInputBudget::check_limit(depth, budget.maximum_metadata_depth, "metadata_depth")?;
 
         match value {
             Value::Array(values) => {
@@ -1146,35 +961,20 @@ pub enum ManifestError {
 }
 
 impl fmt::Display for ManifestError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnsupportedFormat {
-                found,
-                supported,
-            } => write!(
+            Self::UnsupportedFormat { found, supported } => write!(
                 formatter,
                 "unsupported manifest format {}.{}; supported format is {}.{}",
-                found.major,
-                found.minor,
-                supported.major,
-                supported.minor
+                found.major, found.minor, supported.major, supported.minor
             ),
 
             Self::InvalidField { field, reason } => {
-                write!(
-                    formatter,
-                    "invalid manifest field `{field}`: {reason}"
-                )
+                write!(formatter, "invalid manifest field `{field}`: {reason}")
             }
 
             Self::DuplicateEntry { field, value } => {
-                write!(
-                    formatter,
-                    "duplicate manifest entry in `{field}`: {value}"
-                )
+                write!(formatter, "duplicate manifest entry in `{field}`: {value}")
             }
 
             Self::SelfDependency { provider_id } => {
@@ -1193,9 +993,7 @@ impl fmt::Display for ManifestError {
                 "manifest operational budget `{field}` exceeded: {actual} > {maximum}"
             ),
 
-            Self::CounterOverflow => {
-                formatter.write_str("manifest validation counter overflow")
-            }
+            Self::CounterOverflow => formatter.write_str("manifest validation counter overflow"),
 
             Self::Parse { format, message } => {
                 write!(
@@ -1258,32 +1056,23 @@ mod tests {
             "1.0.0",
             api(),
             "Example Compiler Provider",
-            vec![
-                "compiler.pass".to_owned(),
-            ],
+            vec!["compiler.pass".to_owned()],
         )
     }
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.extensions.manifest"
-        );
+        assert_eq!(module_name(), "zamani.compiler.extensions.manifest");
     }
 
     #[test]
     fn current_manifest_version_is_supported() {
-        assert!(
-            ManifestFormatVersion::CURRENT.is_supported()
-        );
+        assert!(ManifestFormatVersion::CURRENT.is_supported());
     }
 
     #[test]
     fn rejects_unsupported_major_version() {
-        assert!(
-            !ManifestFormatVersion::new(2, 0).is_supported()
-        );
+        assert!(!ManifestFormatVersion::new(2, 0).is_supported());
     }
 
     #[test]
@@ -1311,34 +1100,28 @@ mod tests {
     fn rejects_duplicate_contributions() {
         let mut value = manifest();
 
-        value.contributions = vec![
-            "compiler.pass".to_owned(),
-            "compiler.pass".to_owned(),
-        ];
+        value.contributions = vec!["compiler.pass".to_owned(), "compiler.pass".to_owned()];
 
         assert!(value.validate().is_err());
     }
 
     #[test]
     fn rejects_duplicate_extension_points() {
-        let value = manifest()
-            .with_extension_points([
-                "quantum::operation".to_owned(),
-                "quantum::operation".to_owned(),
-            ]);
+        let value = manifest().with_extension_points([
+            "quantum::operation".to_owned(),
+            "quantum::operation".to_owned(),
+        ]);
 
         assert!(value.validate().is_err());
     }
 
     #[test]
     fn rejects_self_dependency() {
-        let value = manifest().with_dependencies([
-            ManifestDependency {
-                provider_id: "example.compiler".to_owned(),
-                minimum_version: "1.0.0".to_owned(),
-                maximum_version_exclusive: None,
-            },
-        ]);
+        let value = manifest().with_dependencies([ManifestDependency {
+            provider_id: "example.compiler".to_owned(),
+            minimum_version: "1.0.0".to_owned(),
+            maximum_version_exclusive: None,
+        }]);
 
         assert!(value.validate().is_err());
     }
@@ -1351,135 +1134,94 @@ mod tests {
             maximum_version_exclusive: None,
         };
 
-        let value = manifest().with_dependencies([
-            dependency.clone(),
-            dependency,
-        ]);
+        let value = manifest().with_dependencies([dependency.clone(), dependency]);
 
         assert!(value.validate().is_err());
     }
 
     #[test]
     fn rejects_reversed_dependency_ranges() {
-        let value = manifest().with_dependencies([
-            ManifestDependency {
-                provider_id: "example.foundation".to_owned(),
-                minimum_version: "2.0.0".to_owned(),
-                maximum_version_exclusive: Some(
-                    "1.0.0".to_owned(),
-                ),
-            },
-        ]);
+        let value = manifest().with_dependencies([ManifestDependency {
+            provider_id: "example.foundation".to_owned(),
+            minimum_version: "2.0.0".to_owned(),
+            maximum_version_exclusive: Some("1.0.0".to_owned()),
+        }]);
 
         assert!(value.validate().is_err());
     }
 
     #[test]
     fn converts_to_canonical_provider_descriptor() {
-        let value = manifest()
-            .with_extension_points([
-                "classical::optimization".to_owned(),
-                "quantum::operation".to_owned(),
-                "hdl::synthesis".to_owned(),
-                "distributed::transport".to_owned(),
-                "future::computing::extension".to_owned(),
-            ]);
+        let value = manifest().with_extension_points([
+            "classical::optimization".to_owned(),
+            "quantum::operation".to_owned(),
+            "hdl::synthesis".to_owned(),
+            "distributed::transport".to_owned(),
+            "future::computing::extension".to_owned(),
+        ]);
 
         let descriptor = value
             .to_provider_descriptor()
             .expect("valid provider descriptor");
 
-        assert_eq!(
-            descriptor.id().as_str(),
-            "example.compiler"
-        );
+        assert_eq!(descriptor.id().as_str(), "example.compiler");
 
-        assert_eq!(
-            descriptor.version(),
-            ProviderVersion::new(1, 0, 0)
-        );
+        assert_eq!(descriptor.version(), ProviderVersion::new(1, 0, 0));
     }
 
     #[test]
     fn validates_actual_host_api_compatibility() {
         let value = manifest();
 
-        assert!(
-            value
-                .validate_for_host(
-                    super::super::provider::PROVIDER_API_MAJOR,
-                    super::super::provider::PROVIDER_API_MINOR,
-                )
-                .is_ok()
-        );
+        assert!(value
+            .validate_for_host(
+                super::super::provider::PROVIDER_API_MAJOR,
+                super::super::provider::PROVIDER_API_MINOR,
+            )
+            .is_ok());
     }
 
     #[test]
     fn rejects_incompatible_host_api() {
         let value = manifest();
 
-        assert!(
-            value
-                .validate_for_host(
-                    super::super::provider::PROVIDER_API_MAJOR + 1,
-                    0,
-                )
-                .is_err()
-        );
+        assert!(value
+            .validate_for_host(super::super::provider::PROVIDER_API_MAJOR + 1, 0,)
+            .is_err());
     }
 
     #[test]
     fn serializes_and_parses_json() {
-        let original = manifest()
-            .with_description("Example provider");
+        let original = manifest().with_description("Example provider");
 
-        let serialized = original
-            .to_json()
-            .expect("JSON serialization");
+        let serialized = original.to_json().expect("JSON serialization");
 
-        let restored = ExtensionManifest::from_json(
-            &serialized,
-        )
-        .expect("JSON parsing");
+        let restored = ExtensionManifest::from_json(&serialized).expect("JSON parsing");
 
         assert_eq!(original, restored);
     }
 
     #[test]
     fn serializes_and_parses_toml() {
-        let original = manifest()
-            .with_description("Example provider");
+        let original = manifest().with_description("Example provider");
 
-        let serialized = original
-            .to_toml()
-            .expect("TOML serialization");
+        let serialized = original.to_toml().expect("TOML serialization");
 
-        let restored = ExtensionManifest::from_toml(
-            &serialized,
-        )
-        .expect("TOML parsing");
+        let restored = ExtensionManifest::from_toml(&serialized).expect("TOML parsing");
 
         assert_eq!(original, restored);
     }
 
     #[test]
     fn enforces_configured_input_budget() {
-        let input = manifest()
-            .to_json()
-            .expect("JSON serialization");
+        let input = manifest().to_json().expect("JSON serialization");
 
         let budget = ManifestInputBudget {
             maximum_input_bytes: Some(1),
             ..ManifestInputBudget::default()
         };
 
-        assert!(
-            ExtensionManifest::from_json_with_budget(
-                &input,
-                &budget,
-            )
-            .is_err()
-        );
+        assert!(ExtensionManifest::from_json_with_budget(&input, &budget,).is_err());
     }
 
     #[test]
@@ -1493,8 +1235,7 @@ mod tests {
 
         let serialized = value.to_json().unwrap();
 
-        let restored =
-            ExtensionManifest::from_json(&serialized).unwrap();
+        let restored = ExtensionManifest::from_json(&serialized).unwrap();
 
         assert_eq!(value, restored);
     }

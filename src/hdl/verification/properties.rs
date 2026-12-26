@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -220,10 +219,7 @@ impl TemporalRange {
     /// Creates an inclusive range whose minimum does not exceed its maximum.
     pub fn new(minimum: u128, maximum: u128) -> Result<Self, PropertyError> {
         if minimum > maximum {
-            return Err(PropertyError::InvalidTemporalRange {
-                minimum,
-                maximum,
-            });
+            return Err(PropertyError::InvalidTemporalRange { minimum, maximum });
         }
 
         Ok(Self { minimum, maximum })
@@ -258,10 +254,7 @@ pub enum TemporalBound {
 
 impl TemporalBound {
     /// Constructs a bounded temporal interval.
-    pub fn bounded(
-        minimum: u128,
-        maximum: u128,
-    ) -> Result<Self, PropertyError> {
+    pub fn bounded(minimum: u128, maximum: u128) -> Result<Self, PropertyError> {
         Ok(Self::Bounded(TemporalRange::new(minimum, maximum)?))
     }
 
@@ -429,11 +422,7 @@ impl TemporalFormula {
 
     /// Creates an until temporal formula.
     #[must_use]
-    pub fn until(
-        bound: TemporalBound,
-        left: Self,
-        right: Self,
-    ) -> Self {
+    pub fn until(bound: TemporalBound, left: Self, right: Self) -> Self {
         Self::Until {
             bound,
             left: Box::new(left),
@@ -456,12 +445,8 @@ impl TemporalFormula {
 
             match formula {
                 Self::Atom(_) => {}
-                Self::Not(child)
-                | Self::Always(child)
-                | Self::Next(child) => pending.push(child),
-                Self::And(left, right)
-                | Self::Or(left, right)
-                | Self::Implies(left, right) => {
+                Self::Not(child) | Self::Always(child) | Self::Next(child) => pending.push(child),
+                Self::And(left, right) | Self::Or(left, right) | Self::Implies(left, right) => {
                     pending.push(right);
                     pending.push(left);
                 }
@@ -494,12 +479,8 @@ impl TemporalFormula {
                         });
                     }
                 }
-                Self::Not(child)
-                | Self::Always(child)
-                | Self::Next(child) => pending.push(child),
-                Self::And(left, right)
-                | Self::Or(left, right)
-                | Self::Implies(left, right) => {
+                Self::Not(child) | Self::Always(child) | Self::Next(child) => pending.push(child),
+                Self::And(left, right) | Self::Or(left, right) | Self::Implies(left, right) => {
                     pending.push(right);
                     pending.push(left);
                 }
@@ -870,10 +851,7 @@ mod tests {
 
     #[test]
     fn accepts_equal_temporal_bounds() {
-        assert_eq!(
-            TemporalRange::new(7, 7),
-            Ok(TemporalRange::exact(7))
-        );
+        assert_eq!(TemporalRange::new(7, 7), Ok(TemporalRange::exact(7)));
     }
 
     #[test]

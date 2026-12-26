@@ -357,10 +357,7 @@ impl OptimizationStatus {
     /// Returns true when the result is known to contain a circuit change.
     #[must_use]
     pub const fn changed(self) -> bool {
-        matches!(
-            self,
-            Self::Optimized | Self::PartiallyOptimized
-        )
+        matches!(self, Self::Optimized | Self::PartiallyOptimized)
     }
 
     /// Returns true for normal successful completion.
@@ -372,19 +369,13 @@ impl OptimizationStatus {
     /// Returns true for hard failure states.
     #[must_use]
     pub const fn is_failure(self) -> bool {
-        matches!(
-            self,
-            Self::VerificationFailed | Self::Failed
-        )
+        matches!(self, Self::VerificationFailed | Self::Failed)
     }
 
     /// Returns true when optimization stopped because of a budget.
     #[must_use]
     pub const fn stopped_by_limit(self) -> bool {
-        matches!(
-            self,
-            Self::LimitReached | Self::PartiallyOptimized
-        )
+        matches!(self, Self::LimitReached | Self::PartiallyOptimized)
     }
 }
 
@@ -448,8 +439,7 @@ impl OptimizationSummary {
     /// Returns operations removed, saturating at zero.
     #[must_use]
     pub const fn operations_removed(&self) -> u128 {
-        self.operations_before
-            .saturating_sub(self.operations_after)
+        self.operations_before.saturating_sub(self.operations_after)
     }
 
     /// Returns two-qubit operations removed.
@@ -462,8 +452,7 @@ impl OptimizationSummary {
     /// Returns logical-depth reduction.
     #[must_use]
     pub const fn depth_reduction(&self) -> u128 {
-        self.depth_before
-            .saturating_sub(self.depth_after)
+        self.depth_before.saturating_sub(self.depth_after)
     }
 }
 
@@ -521,15 +510,13 @@ impl OptimizationMetrics {
     /// Returns logical-depth reduction.
     #[must_use]
     pub const fn depth_reduction(&self) -> u128 {
-        self.depth_before
-            .saturating_sub(self.depth_after)
+        self.depth_before.saturating_sub(self.depth_after)
     }
 
     /// Returns T-depth reduction.
     #[must_use]
     pub const fn t_depth_reduction(&self) -> u128 {
-        self.t_depth_before
-            .saturating_sub(self.t_depth_after)
+        self.t_depth_before.saturating_sub(self.t_depth_after)
     }
 
     /// Returns whether at least one resource dimension improved.
@@ -623,9 +610,7 @@ impl OptimizationCostSnapshot {
     pub fn has_comparable_totals(&self) -> bool {
         self.initial_total
             .zip(self.final_total)
-            .is_some_and(|(initial, final_cost)| {
-                initial.is_finite() && final_cost.is_finite()
-            })
+            .is_some_and(|(initial, final_cost)| initial.is_finite() && final_cost.is_finite())
     }
 
     /// Returns `final - initial` when both totals exist.
@@ -770,11 +755,7 @@ pub struct PassResult {
 impl PassResult {
     /// Creates a pass record.
     #[must_use]
-    pub fn new(
-        pass_id: impl Into<String>,
-        phase: PassPhase,
-        outcome: PassOutcome,
-    ) -> Self {
+    pub fn new(pass_id: impl Into<String>, phase: PassPhase, outcome: PassOutcome) -> Self {
         Self {
             pass_id: pass_id.into(),
             phase,
@@ -824,10 +805,7 @@ impl PassOutcome {
     /// Returns true if this pass changed the circuit.
     #[must_use]
     pub const fn changed(self) -> bool {
-        matches!(
-            self,
-            Self::Changed | Self::PartiallyCompleted
-        )
+        matches!(self, Self::Changed | Self::PartiallyCompleted)
     }
 }
 
@@ -925,10 +903,7 @@ pub struct ProvenanceSnapshot {
 
 /// Creates an optimization result from a canonical circuit and final status.
 #[must_use]
-pub fn from_circuit(
-    circuit: QuantumCircuit,
-    status: OptimizationStatus,
-) -> OptimizationResult {
+pub fn from_circuit(circuit: QuantumCircuit, status: OptimizationStatus) -> OptimizationResult {
     let mut result = OptimizationResult::new(circuit);
     result.set_status(status);
     result
@@ -1008,19 +983,12 @@ mod tests {
 
         assert!(!verification.is_successful());
         assert!(!verification.failed());
-        assert_eq!(
-            verification.status,
-            VerificationStatus::NotPerformed
-        );
+        assert_eq!(verification.status, VerificationStatus::NotPerformed);
     }
 
     #[test]
     fn pass_result_is_explicit() {
-        let pass = PassResult::new(
-            "local.cancellation",
-            PassPhase::Local,
-            PassOutcome::Changed,
-        );
+        let pass = PassResult::new("local.cancellation", PassPhase::Local, PassOutcome::Changed);
 
         assert_eq!(pass.pass_id, "local.cancellation");
         assert!(pass.outcome.changed());

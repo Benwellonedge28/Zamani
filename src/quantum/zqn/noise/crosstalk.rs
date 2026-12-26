@@ -432,12 +432,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
 
 // ============================================================================
 // Public constants
@@ -1002,20 +997,14 @@ impl CrosstalkRelation {
     }
 
     /// Changes the source-operation selector.
-    pub fn with_source_selector(
-        mut self,
-        selector: CrosstalkSelector,
-    ) -> ZqnResult<Self> {
+    pub fn with_source_selector(mut self, selector: CrosstalkSelector) -> ZqnResult<Self> {
         selector.validate()?;
         self.source_selector = selector;
         Ok(self)
     }
 
     /// Changes the victim-operation selector.
-    pub fn with_victim_selector(
-        mut self,
-        selector: CrosstalkSelector,
-    ) -> ZqnResult<Self> {
+    pub fn with_victim_selector(mut self, selector: CrosstalkSelector) -> ZqnResult<Self> {
         selector.validate()?;
         self.victim_selector = selector;
         Ok(self)
@@ -1220,14 +1209,11 @@ impl CrosstalkModel {
             .iter()
             .any(|existing| existing.canonical_key() == key)
         {
-            return Err(invalid_model(
-                "duplicate semantic crosstalk relationship",
-            ));
+            return Err(invalid_model("duplicate semantic crosstalk relationship"));
         }
 
         self.relations.push(relation);
-        self.relations
-            .sort_by_key(CrosstalkRelation::canonical_key);
+        self.relations.sort_by_key(CrosstalkRelation::canonical_key);
 
         Ok(())
     }
@@ -1243,9 +1229,7 @@ impl CrosstalkModel {
         let key = key.into();
 
         if key.trim().is_empty() {
-            return Err(invalid_identifier(
-                "crosstalk metadata key cannot be empty",
-            ));
+            return Err(invalid_identifier("crosstalk metadata key cannot be empty"));
         }
 
         if self.metadata.contains_key(&key) {
@@ -1302,10 +1286,7 @@ impl CrosstalkModel {
 
     /// Returns all relations that can be activated by a source resource.
     #[must_use]
-    pub fn relations_from(
-        &self,
-        source: &CrosstalkResource,
-    ) -> Vec<&CrosstalkRelation> {
+    pub fn relations_from(&self, source: &CrosstalkResource) -> Vec<&CrosstalkRelation> {
         self.relations
             .iter()
             .filter(|relation| relation.activated_by(source))
@@ -1314,10 +1295,7 @@ impl CrosstalkModel {
 
     /// Returns all relations that can influence a victim resource.
     #[must_use]
-    pub fn relations_to(
-        &self,
-        victim: &CrosstalkResource,
-    ) -> Vec<&CrosstalkRelation> {
+    pub fn relations_to(&self, victim: &CrosstalkResource) -> Vec<&CrosstalkRelation> {
         self.relations
             .iter()
             .filter(|relation| relation.influences(victim))
@@ -1326,10 +1304,7 @@ impl CrosstalkModel {
 
     /// Returns all victims influenced by a source.
     #[must_use]
-    pub fn victims_of(
-        &self,
-        source: &CrosstalkResource,
-    ) -> BTreeSet<CrosstalkResource> {
+    pub fn victims_of(&self, source: &CrosstalkResource) -> BTreeSet<CrosstalkResource> {
         let mut result = BTreeSet::new();
 
         for relation in self.relations_from(source) {
@@ -1341,10 +1316,7 @@ impl CrosstalkModel {
 
     /// Returns all sources capable of influencing a victim.
     #[must_use]
-    pub fn sources_of(
-        &self,
-        victim: &CrosstalkResource,
-    ) -> BTreeSet<CrosstalkResource> {
+    pub fn sources_of(&self, victim: &CrosstalkResource) -> BTreeSet<CrosstalkResource> {
         let mut result = BTreeSet::new();
 
         for relation in self.relations_to(victim) {
@@ -1356,14 +1328,10 @@ impl CrosstalkModel {
 
     /// Returns whether a source can influence a victim.
     #[must_use]
-    pub fn can_influence(
-        &self,
-        source: &CrosstalkResource,
-        victim: &CrosstalkResource,
-    ) -> bool {
-        self.relations.iter().any(|relation| {
-            relation.activated_by(source) && relation.influences(victim)
-        })
+    pub fn can_influence(&self, source: &CrosstalkResource, victim: &CrosstalkResource) -> bool {
+        self.relations
+            .iter()
+            .any(|relation| relation.activated_by(source) && relation.influences(victim))
     }
 
     /// Returns the relations between the supplied source and victim.
@@ -1375,9 +1343,7 @@ impl CrosstalkModel {
     ) -> Vec<&CrosstalkRelation> {
         self.relations
             .iter()
-            .filter(|relation| {
-                relation.activated_by(source) && relation.influences(victim)
-            })
+            .filter(|relation| relation.activated_by(source) && relation.influences(victim))
             .collect()
     }
 
@@ -1397,9 +1363,7 @@ impl CrosstalkModel {
 
         for key in self.metadata.keys() {
             if key.trim().is_empty() {
-                return Err(invalid_identifier(
-                    "crosstalk metadata key cannot be empty",
-                ));
+                return Err(invalid_identifier("crosstalk metadata key cannot be empty"));
             }
         }
 
@@ -1417,16 +1381,12 @@ impl CrosstalkModel {
             directed_relations: self
                 .relations
                 .iter()
-                .filter(|relation| {
-                    relation.direction() == CrosstalkDirection::Directed
-                })
+                .filter(|relation| relation.direction() == CrosstalkDirection::Directed)
                 .count(),
             symmetric_relations: self
                 .relations
                 .iter()
-                .filter(|relation| {
-                    relation.direction() == CrosstalkDirection::Symmetric
-                })
+                .filter(|relation| relation.direction() == CrosstalkDirection::Symmetric)
                 .count(),
         }
     }
@@ -1519,9 +1479,7 @@ impl CrosstalkBuilder {
             .iter()
             .any(|existing| existing.canonical_key() == relation.canonical_key())
         {
-            return Err(invalid_model(
-                "duplicate semantic crosstalk relationship",
-            ));
+            return Err(invalid_model("duplicate semantic crosstalk relationship"));
         }
 
         self.relations.push(relation);
@@ -1537,9 +1495,7 @@ impl CrosstalkBuilder {
         let key = key.into();
 
         if key.trim().is_empty() {
-            return Err(invalid_identifier(
-                "crosstalk metadata key cannot be empty",
-            ));
+            return Err(invalid_identifier("crosstalk metadata key cannot be empty"));
         }
 
         if self.metadata.contains_key(&key) {
@@ -1560,7 +1516,9 @@ impl CrosstalkBuilder {
             metadata: self.metadata,
         };
 
-        model.relations.sort_by_key(CrosstalkRelation::canonical_key);
+        model
+            .relations
+            .sort_by_key(CrosstalkRelation::canonical_key);
         model.validate()?;
 
         Ok(model)
@@ -1583,10 +1541,7 @@ pub struct CrosstalkContext {
 
 impl CrosstalkContext {
     /// Creates a context from active resources.
-    pub fn new<I, J>(
-        active_sources: I,
-        active_victims: J,
-    ) -> ZqnResult<Self>
+    pub fn new<I, J>(active_sources: I, active_victims: J) -> ZqnResult<Self>
     where
         I: IntoIterator<Item = CrosstalkResource>,
         J: IntoIterator<Item = CrosstalkResource>,
@@ -1765,10 +1720,7 @@ impl CrosstalkModel {
     /// - access hardware;
     /// - perform routing;
     /// - perform scheduling.
-    pub fn evaluate(
-        &self,
-        context: &CrosstalkContext,
-    ) -> ZqnResult<CrosstalkEvaluation> {
+    pub fn evaluate(&self, context: &CrosstalkContext) -> ZqnResult<CrosstalkEvaluation> {
         let mut contributions = Vec::new();
 
         for (relation_index, relation) in self.relations.iter().enumerate() {
@@ -1832,15 +1784,11 @@ fn validate_resource(resource: &CrosstalkResource) -> ZqnResult<()> {
 
 fn validate_relation(relation: &CrosstalkRelation) -> ZqnResult<()> {
     if relation.sources().is_empty() {
-        return Err(invalid_model(
-            "crosstalk relation has no source resources",
-        ));
+        return Err(invalid_model("crosstalk relation has no source resources"));
     }
 
     if relation.victims().is_empty() {
-        return Err(invalid_model(
-            "crosstalk relation has no victim resources",
-        ));
+        return Err(invalid_model("crosstalk relation has no victim resources"));
     }
 
     for resource in relation.sources() {
@@ -1877,21 +1825,15 @@ fn validate_relation(relation: &CrosstalkRelation) -> ZqnResult<()> {
     Ok(())
 }
 
-fn condition_is_active(
-    condition: &CrosstalkCondition,
-    context: &CrosstalkContext,
-) -> bool {
+fn condition_is_active(condition: &CrosstalkCondition, context: &CrosstalkContext) -> bool {
     match condition {
         CrosstalkCondition::Always => true,
 
         CrosstalkCondition::Simultaneous => {
-            !context.active_sources().is_empty()
-                && !context.active_victims().is_empty()
+            !context.active_sources().is_empty() && !context.active_victims().is_empty()
         }
 
-        CrosstalkCondition::SourceActive => {
-            !context.active_sources().is_empty()
-        }
+        CrosstalkCondition::SourceActive => !context.active_sources().is_empty(),
 
         CrosstalkCondition::Context(expected) => {
             context.id().is_some_and(|actual| actual == expected)
@@ -2016,16 +1958,8 @@ impl CrosstalkModel {
             .relations
             .iter()
             .map(|relation| CrosstalkRelationDescriptor {
-                sources: relation
-                    .sources()
-                    .iter()
-                    .map(resource_descriptor)
-                    .collect(),
-                victims: relation
-                    .victims()
-                    .iter()
-                    .map(resource_descriptor)
-                    .collect(),
+                sources: relation.sources().iter().map(resource_descriptor).collect(),
+                victims: relation.victims().iter().map(resource_descriptor).collect(),
                 direction: relation.direction(),
                 law: relation.law().clone(),
                 strength_bits: relation.strength().value().to_bits(),
@@ -2044,9 +1978,7 @@ impl CrosstalkModel {
     }
 }
 
-fn resource_descriptor(
-    resource: &CrosstalkResource,
-) -> CrosstalkResourceDescriptor {
+fn resource_descriptor(resource: &CrosstalkResource) -> CrosstalkResourceDescriptor {
     match resource {
         CrosstalkResource::LogicalQubit(id) => {
             CrosstalkResourceDescriptor::Logical(format!("{id:?}"))
@@ -2054,9 +1986,7 @@ fn resource_descriptor(
         CrosstalkResource::PhysicalQubit(id) => {
             CrosstalkResourceDescriptor::Physical(format!("{id:?}"))
         }
-        CrosstalkResource::External(value) => {
-            CrosstalkResourceDescriptor::External(value.clone())
-        }
+        CrosstalkResource::External(value) => CrosstalkResourceDescriptor::External(value.clone()),
     }
 }
 
@@ -2205,9 +2135,8 @@ mod tests {
 
     #[test]
     fn directional_relationship_is_not_reciprocal() {
-        let model =
-            CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
-                .expect("valid model");
+        let model = CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
+            .expect("valid model");
 
         assert!(model.can_influence(&logical(0), &logical(1)));
         assert!(!model.can_influence(&logical(1), &logical(0)));
@@ -2215,13 +2144,10 @@ mod tests {
 
     #[test]
     fn evaluation_selects_active_context() {
-        let model =
-            CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
-                .expect("valid model");
+        let model = CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
+            .expect("valid model");
 
-        let context =
-            CrosstalkContext::new([logical(0)], [logical(1)])
-                .expect("valid context");
+        let context = CrosstalkContext::new([logical(0)], [logical(1)]).expect("valid context");
 
         let evaluation = model.evaluate(&context).expect("valid evaluation");
 
@@ -2231,13 +2157,10 @@ mod tests {
 
     #[test]
     fn evaluation_ignores_inactive_source() {
-        let model =
-            CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
-                .expect("valid model");
+        let model = CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
+            .expect("valid model");
 
-        let context =
-            CrosstalkContext::new([logical(2)], [logical(1)])
-                .expect("valid context");
+        let context = CrosstalkContext::new([logical(2)], [logical(1)]).expect("valid context");
 
         let evaluation = model.evaluate(&context).expect("valid evaluation");
 
@@ -2246,13 +2169,10 @@ mod tests {
 
     #[test]
     fn evaluation_ignores_inactive_victim() {
-        let model =
-            CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
-                .expect("valid model");
+        let model = CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
+            .expect("valid model");
 
-        let context =
-            CrosstalkContext::new([logical(0)], [logical(2)])
-                .expect("valid context");
+        let context = CrosstalkContext::new([logical(0)], [logical(2)]).expect("valid context");
 
         let evaluation = model.evaluate(&context).expect("valid evaluation");
 
@@ -2272,16 +2192,12 @@ mod tests {
         .with_condition(CrosstalkCondition::Simultaneous)
         .expect("valid condition");
 
-        let model =
-            CrosstalkModel::from_relations([relation]).expect("valid model");
+        let model = CrosstalkModel::from_relations([relation]).expect("valid model");
 
-        let active =
-            CrosstalkContext::new([logical(0)], [logical(1)])
-                .expect("valid context");
+        let active = CrosstalkContext::new([logical(0)], [logical(1)]).expect("valid context");
 
         let inactive =
-            CrosstalkContext::new([logical(0)], std::iter::empty())
-                .expect("valid context");
+            CrosstalkContext::new([logical(0)], std::iter::empty()).expect("valid context");
 
         assert_eq!(model.evaluate(&active).expect("valid").len(), 1);
         assert_eq!(model.evaluate(&inactive).expect("valid").len(), 0);
@@ -2293,26 +2209,20 @@ mod tests {
             .with_condition(CrosstalkCondition::Context("cycle-A".to_owned()))
             .expect("valid condition");
 
-        let model =
-            CrosstalkModel::from_relations([relation]).expect("valid model");
+        let model = CrosstalkModel::from_relations([relation]).expect("valid model");
 
-        let matching =
-            CrosstalkContext::new([logical(0)], [logical(1)])
-                .expect("valid context")
-                .with_id("cycle-A")
-                .expect("valid ID");
+        let matching = CrosstalkContext::new([logical(0)], [logical(1)])
+            .expect("valid context")
+            .with_id("cycle-A")
+            .expect("valid ID");
 
-        let non_matching =
-            CrosstalkContext::new([logical(0)], [logical(1)])
-                .expect("valid context")
-                .with_id("cycle-B")
-                .expect("valid ID");
+        let non_matching = CrosstalkContext::new([logical(0)], [logical(1)])
+            .expect("valid context")
+            .with_id("cycle-B")
+            .expect("valid ID");
 
         assert_eq!(model.evaluate(&matching).expect("valid").len(), 1);
-        assert_eq!(
-            model.evaluate(&non_matching).expect("valid").len(),
-            0
-        );
+        assert_eq!(model.evaluate(&non_matching).expect("valid").len(), 0);
     }
 
     #[test]
@@ -2321,12 +2231,9 @@ mod tests {
             .with_condition(CrosstalkCondition::Custom("future-rule".to_owned()))
             .expect("valid condition");
 
-        let model =
-            CrosstalkModel::from_relations([relation]).expect("valid model");
+        let model = CrosstalkModel::from_relations([relation]).expect("valid model");
 
-        let context =
-            CrosstalkContext::new([logical(0)], [logical(1)])
-                .expect("valid context");
+        let context = CrosstalkContext::new([logical(0)], [logical(1)]).expect("valid context");
 
         assert!(model.evaluate(&context).expect("valid").is_empty());
     }
@@ -2340,14 +2247,12 @@ mod tests {
         .expect("valid model");
 
         let context =
-            CrosstalkContext::new([logical(0), logical(1)], [logical(2)])
-                .expect("valid context");
+            CrosstalkContext::new([logical(0), logical(1)], [logical(2)]).expect("valid context");
 
         let evaluation = model.evaluate(&context).expect("valid evaluation");
 
         let total =
-            aggregate_additive_influence(&evaluation, &logical(2))
-                .expect("valid aggregation");
+            aggregate_additive_influence(&evaluation, &logical(2)).expect("valid aggregation");
 
         assert!((total - 0.3).abs() < 1.0e-12);
     }
@@ -2362,34 +2267,24 @@ mod tests {
 
     #[test]
     fn model_identity_is_deterministic() {
-        let model_a =
-            CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
-                .expect("valid model");
+        let model_a = CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
+            .expect("valid model");
 
-        let model_b =
-            CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
-                .expect("valid model");
+        let model_b = CrosstalkModel::from_relations([relation(logical(0), logical(1), 0.1)])
+            .expect("valid model");
 
-        assert_eq!(
-            model_a.identity_descriptor(),
-            model_b.identity_descriptor()
-        );
+        assert_eq!(model_a.identity_descriptor(), model_b.identity_descriptor());
     }
 
     #[test]
     fn relation_order_does_not_change_canonical_model_order() {
-        let first =
-            relation(logical(0), logical(1), 0.1);
-        let second =
-            relation(logical(1), logical(2), 0.2);
+        let first = relation(logical(0), logical(1), 0.1);
+        let second = relation(logical(1), logical(2), 0.2);
 
         let model_a =
-            CrosstalkModel::from_relations([first.clone(), second.clone()])
-                .expect("valid model");
+            CrosstalkModel::from_relations([first.clone(), second.clone()]).expect("valid model");
 
-        let model_b =
-            CrosstalkModel::from_relations([second, first])
-                .expect("valid model");
+        let model_b = CrosstalkModel::from_relations([second, first]).expect("valid model");
 
         assert_eq!(model_a, model_b);
     }
@@ -2402,27 +2297,17 @@ mod tests {
 
     #[test]
     fn parameter_requires_finite_value() {
-        assert!(
-            CrosstalkParameter::new("coupling", f64::NAN, None::<String>)
-                .is_err()
-        );
+        assert!(CrosstalkParameter::new("coupling", f64::NAN, None::<String>).is_err());
 
-        assert!(
-            CrosstalkParameter::new("coupling", 0.5, Some("dimensionless"))
-                .is_ok()
-        );
+        assert!(CrosstalkParameter::new("coupling", 0.5, Some("dimensionless")).is_ok());
     }
 
     #[test]
     fn custom_selector_requires_name() {
         let relation = relation(logical(0), logical(1), 0.1);
 
-        assert!(
-            relation
-                .with_source_selector(CrosstalkSelector::Custom(
-                    String::new()
-                ))
-                .is_err()
-        );
+        assert!(relation
+            .with_source_selector(CrosstalkSelector::Custom(String::new()))
+            .is_err());
     }
 }

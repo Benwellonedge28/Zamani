@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -124,16 +123,10 @@ impl fmt::Display for ValidationIssueKind {
             Self::NonMonotonicTokenSpans => "token spans are not ordered",
             Self::InvalidTokenSpan => "invalid token source range",
             Self::SpanOutOfBounds => "token source range exceeds source length",
-            Self::InvalidUtf8Boundary => {
-                "token source range is not on a UTF-8 boundary"
-            }
+            Self::InvalidUtf8Boundary => "token source range is not on a UTF-8 boundary",
             Self::InvalidToken => "invalid lexical token",
-            Self::UnexpectedClosingDelimiter => {
-                "closing delimiter has no matching opener"
-            }
-            Self::MismatchedDelimiter => {
-                "closing delimiter does not match its opener"
-            }
+            Self::UnexpectedClosingDelimiter => "closing delimiter has no matching opener",
+            Self::MismatchedDelimiter => "closing delimiter does not match its opener",
             Self::UnclosedDelimiter => "opening delimiter is not closed",
             Self::TrailingInput => "input remains after the parsed construct",
             Self::InvalidConsumptionPosition => {
@@ -205,11 +198,7 @@ impl ValidationIssue {
         }
     }
 
-    fn with_delimiters(
-        mut self,
-        expected: impl Into<String>,
-        found: impl Into<String>,
-    ) -> Self {
+    fn with_delimiters(mut self, expected: impl Into<String>, found: impl Into<String>) -> Self {
         self.expected = Some(expected.into());
         self.found = Some(found.into());
         self
@@ -459,8 +448,7 @@ pub fn validate_token_stream(
                 );
             } else if policy.check_utf8_boundaries
                 && end <= source_text.len()
-                && ( !source_text.is_char_boundary(start)
-                    || !source_text.is_char_boundary(end))
+                && (!source_text.is_char_boundary(start) || !source_text.is_char_boundary(end))
             {
                 report.push(
                     ValidationIssue::at_token(
@@ -496,9 +484,7 @@ pub fn validate_token_stream(
                         index,
                         start,
                         end,
-                        format!(
-                            "EOF token at index {index} follows EOF at index {first_eof}"
-                        ),
+                        format!("EOF token at index {index} follows EOF at index {first_eof}"),
                     ),
                     policy.max_issues,
                 );
@@ -593,9 +579,7 @@ pub fn validate_token_stream(
                 report.push(
                     ValidationIssue::stream(
                         ValidationIssueKind::TokensAfterEof,
-                        format!(
-                            "EOF at token index {index} is not the final token"
-                        ),
+                        format!("EOF at token index {index} is not the final token"),
                     ),
                     policy.max_issues,
                 );
@@ -730,8 +714,8 @@ mod tests {
     fn token(kind: TokenKind, lexeme: &str, start: usize, end: usize) -> Token<'_> {
         let start_position = CursorPosition::new(start, 1, start.saturating_add(1));
         let end_position = CursorPosition::new(end, 1, end.saturating_add(1));
-        let span = Span::try_new(start_position, end_position)
-            .expect("test token span should be valid");
+        let span =
+            Span::try_new(start_position, end_position).expect("test token span should be valid");
 
         Token::borrowed(kind, lexeme, span)
     }
@@ -750,8 +734,7 @@ mod tests {
     #[test]
     fn eof_at_end_is_valid_for_stream_integrity() {
         let tokens = [token(TokenKind::Eof, "", 0, 0)];
-        let report =
-            validate_token_stream(&tokens, Some(""), &ValidationPolicy::default());
+        let report = validate_token_stream(&tokens, Some(""), &ValidationPolicy::default());
 
         assert!(report.is_valid(), "{:?}", report.issues());
     }
@@ -763,8 +746,7 @@ mod tests {
             token(TokenKind::Eof, "", 0, 0),
         ];
 
-        let report =
-            validate_token_stream(&tokens, Some(""), &ValidationPolicy::default());
+        let report = validate_token_stream(&tokens, Some(""), &ValidationPolicy::default());
 
         assert!(report
             .issues()
@@ -780,11 +762,7 @@ mod tests {
             token(TokenKind::Eof, "", 2, 2),
         ];
 
-        let report = validate_token_stream(
-            &tokens,
-            Some("()}"),
-            &ValidationPolicy::default(),
-        );
+        let report = validate_token_stream(&tokens, Some("()}"), &ValidationPolicy::default());
 
         assert!(report
             .issues()
@@ -799,11 +777,7 @@ mod tests {
             token(TokenKind::Eof, "", 1, 1),
         ];
 
-        let report = validate_token_stream(
-            &tokens,
-            Some("["),
-            &ValidationPolicy::default(),
-        );
+        let report = validate_token_stream(&tokens, Some("["), &ValidationPolicy::default());
 
         assert!(report
             .issues()
@@ -818,15 +792,12 @@ mod tests {
             token(TokenKind::Eof, "", 1, 1),
         ];
 
-        let report = validate_token_stream(
-            &tokens,
-            Some(")"),
-            &ValidationPolicy::default(),
-        );
+        let report = validate_token_stream(&tokens, Some(")"), &ValidationPolicy::default());
 
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind == ValidationIssueKind::UnexpectedClosingDelimiter
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind == ValidationIssueKind::UnexpectedClosingDelimiter }));
     }
 
     #[test]
@@ -836,11 +807,7 @@ mod tests {
             token(TokenKind::Eof, "", 4, 4),
         ];
 
-        let report = validate_token_stream(
-            &tokens,
-            Some("abc"),
-            &ValidationPolicy::default(),
-        );
+        let report = validate_token_stream(&tokens, Some("abc"), &ValidationPolicy::default());
 
         assert!(report
             .issues()

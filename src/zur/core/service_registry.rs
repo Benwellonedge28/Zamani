@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -130,22 +129,11 @@ use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::zur::config::ServiceKey;
 
-use crate::zur::contracts::service::{
-    DependencyRequirement,
-    ServiceDescriptor,
-    ServiceDependency,
-};
+use crate::zur::contracts::service::{DependencyRequirement, ServiceDependency, ServiceDescriptor};
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
-use crate::zur::ids::{
-    IdAllocator,
-    IdNamespace,
-    ServiceInstanceId,
-};
+use crate::zur::ids::{IdAllocator, IdNamespace, ServiceInstanceId};
 
 use crate::zur::version::ServiceContractVersion;
 
@@ -174,10 +162,7 @@ impl RegisteredService {
     ///
     /// This constructor is private because registration must be
     /// performed through ServiceRegistry.
-    fn new(
-        instance_id: ServiceInstanceId,
-        descriptor: ServiceDescriptor,
-    ) -> Self {
+    fn new(instance_id: ServiceInstanceId, descriptor: ServiceDescriptor) -> Self {
         Self {
             instance_id,
             descriptor,
@@ -220,73 +205,41 @@ fn registry_error(
     operation: &'static str,
 ) -> ZurError {
     let error_kind = match kind {
-        RegistryErrorKind::InvalidDescriptor => {
-            crate::zur::error::ErrorKind::Validation
-        }
+        RegistryErrorKind::InvalidDescriptor => crate::zur::error::ErrorKind::Validation,
 
-        RegistryErrorKind::Duplicate => {
-            crate::zur::error::ErrorKind::InvalidInput
-        }
+        RegistryErrorKind::Duplicate => crate::zur::error::ErrorKind::InvalidInput,
 
-        RegistryErrorKind::NotFound => {
-            crate::zur::error::ErrorKind::ServiceUnavailable
-        }
+        RegistryErrorKind::NotFound => crate::zur::error::ErrorKind::ServiceUnavailable,
 
-        RegistryErrorKind::Dependency => {
-            crate::zur::error::ErrorKind::Dependency
-        }
+        RegistryErrorKind::Dependency => crate::zur::error::ErrorKind::Dependency,
 
-        RegistryErrorKind::Cycle => {
-            crate::zur::error::ErrorKind::Dependency
-        }
+        RegistryErrorKind::Cycle => crate::zur::error::ErrorKind::Dependency,
 
-        RegistryErrorKind::LockPoisoned => {
-            crate::zur::error::ErrorKind::Concurrency
-        }
+        RegistryErrorKind::LockPoisoned => crate::zur::error::ErrorKind::Concurrency,
 
-        RegistryErrorKind::IdentityAllocation => {
-            crate::zur::error::ErrorKind::ResourceUnavailable
-        }
+        RegistryErrorKind::IdentityAllocation => crate::zur::error::ErrorKind::ResourceUnavailable,
     };
 
     ZurError::with_code(
         error_kind,
         match kind {
-            RegistryErrorKind::InvalidDescriptor => {
-                "zur.registry.invalid_descriptor"
-            }
+            RegistryErrorKind::InvalidDescriptor => "zur.registry.invalid_descriptor",
 
-            RegistryErrorKind::Duplicate => {
-                "zur.registry.duplicate"
-            }
+            RegistryErrorKind::Duplicate => "zur.registry.duplicate",
 
-            RegistryErrorKind::NotFound => {
-                "zur.registry.not_found"
-            }
+            RegistryErrorKind::NotFound => "zur.registry.not_found",
 
-            RegistryErrorKind::Dependency => {
-                "zur.registry.dependency"
-            }
+            RegistryErrorKind::Dependency => "zur.registry.dependency",
 
-            RegistryErrorKind::Cycle => {
-                "zur.registry.dependency_cycle"
-            }
+            RegistryErrorKind::Cycle => "zur.registry.dependency_cycle",
 
-            RegistryErrorKind::LockPoisoned => {
-                "zur.registry.lock_poisoned"
-            }
+            RegistryErrorKind::LockPoisoned => "zur.registry.lock_poisoned",
 
-            RegistryErrorKind::IdentityAllocation => {
-                "zur.registry.identity_allocation"
-            }
+            RegistryErrorKind::IdentityAllocation => "zur.registry.identity_allocation",
         },
         message,
     )
-    .unwrap_or_else(|_| {
-        ZurError::invalid_data(
-            "failed to construct a registry error",
-        )
-    })
+    .unwrap_or_else(|_| ZurError::invalid_data("failed to construct a registry error"))
     .with_component("zur.core.service_registry")
     .with_operation(operation)
 }
@@ -319,22 +272,12 @@ enum RegistryErrorKind {
 /// may coexist as separate registrations.
 #[derive(Debug, Default)]
 struct RegistryState {
-    services:
-        BTreeMap<
-            ServiceKey,
-            BTreeMap<
-                ServiceContractVersion,
-                RegisteredService,
-            >,
-        >,
+    services: BTreeMap<ServiceKey, BTreeMap<ServiceContractVersion, RegisteredService>>,
 }
 
 impl RegistryState {
     fn service_count(&self) -> usize {
-        self.services
-            .values()
-            .map(BTreeMap::len)
-            .sum()
+        self.services.values().map(BTreeMap::len).sum()
     }
 
     fn is_empty(&self) -> bool {
@@ -346,9 +289,7 @@ impl RegistryState {
         identity: &ServiceKey,
         version: &ServiceContractVersion,
     ) -> Option<&RegisteredService> {
-        self.services
-            .get(identity)?
-            .get(version)
+        self.services.get(identity)?.get(version)
     }
 
     fn find_compatible(
@@ -360,9 +301,7 @@ impl RegistryState {
             .get(identity)?
             .iter()
             .rev()
-            .find(|(version, _)| {
-                dependency.accepts_version(version)
-            })
+            .find(|(version, _)| dependency.accepts_version(version))
             .map(|(_, service)| service)
     }
 }
@@ -396,9 +335,7 @@ impl ResolvedServiceGraph {
     ///
     /// The final entry is the root service.
     #[must_use]
-    pub fn initialization_order(
-        &self,
-    ) -> &[RegisteredService] {
+    pub fn initialization_order(&self) -> &[RegisteredService] {
         &self.initialization_order
     }
 
@@ -468,9 +405,7 @@ impl ServiceRegistry {
     /// Construction performs no service discovery, registration,
     /// initialization, hardware inspection or resource allocation.
     #[must_use]
-    pub fn new(
-        identity_namespace: IdNamespace,
-    ) -> Self {
+    pub fn new(identity_namespace: IdNamespace) -> Self {
         Self {
             state: RwLock::new(RegistryState::default()),
             instance_ids: IdAllocator::new(identity_namespace),
@@ -482,17 +417,12 @@ impl ServiceRegistry {
     /// # Errors
     ///
     /// Returns a configuration error when the namespace is invalid.
-    pub fn with_namespace(
-        namespace: impl AsRef<str>,
-    ) -> ZurResult<Self> {
-        let namespace = IdNamespace::new(namespace.as_ref())
-            .map_err(|error| {
-                ZurError::configuration(error.to_string())
-                    .with_component(
-                        "zur.core.service_registry",
-                    )
-                    .with_operation("with_namespace")
-            })?;
+    pub fn with_namespace(namespace: impl AsRef<str>) -> ZurResult<Self> {
+        let namespace = IdNamespace::new(namespace.as_ref()).map_err(|error| {
+            ZurError::configuration(error.to_string())
+                .with_component("zur.core.service_registry")
+                .with_operation("with_namespace")
+        })?;
 
         Ok(Self::new(namespace))
     }
@@ -501,10 +431,7 @@ impl ServiceRegistry {
     // INTERNAL LOCK ACCESS
     // ------------------------------------------------------------------------
 
-    fn read_state(
-        &self,
-        operation: &'static str,
-    ) -> ZurResult<RwLockReadGuard<'_, RegistryState>> {
+    fn read_state(&self, operation: &'static str) -> ZurResult<RwLockReadGuard<'_, RegistryState>> {
         self.state.read().map_err(|_| {
             registry_error(
                 RegistryErrorKind::LockPoisoned,
@@ -561,16 +488,11 @@ impl ServiceRegistry {
     /// - An allocation failure.
     /// - A circular dependency introduced by the registration.
     /// - A poisoned registry lock.
-    pub fn register(
-        &self,
-        descriptor: ServiceDescriptor,
-    ) -> ZurResult<RegisteredService> {
+    pub fn register(&self, descriptor: ServiceDescriptor) -> ZurResult<RegisteredService> {
         descriptor.validate().map_err(|error| {
             registry_error(
                 RegistryErrorKind::InvalidDescriptor,
-                format!(
-                    "invalid service descriptor: {error}"
-                ),
+                format!("invalid service descriptor: {error}"),
                 "register",
             )
         })?;
@@ -593,22 +515,15 @@ impl ServiceRegistry {
         }
 
         // Identity allocation is explicit and scoped to this registry.
-        let instance_id = self.instance_ids.try_next().map_err(
-            |error| {
-                registry_error(
-                    RegistryErrorKind::IdentityAllocation,
-                    format!(
-                        "unable to allocate service instance identity: {error}"
-                    ),
-                    "register",
-                )
-            },
-        )?;
+        let instance_id = self.instance_ids.try_next().map_err(|error| {
+            registry_error(
+                RegistryErrorKind::IdentityAllocation,
+                format!("unable to allocate service instance identity: {error}"),
+                "register",
+            )
+        })?;
 
-        let registered = RegisteredService::new(
-            instance_id,
-            descriptor,
-        );
+        let registered = RegisteredService::new(instance_id, descriptor);
 
         state
             .services
@@ -650,9 +565,7 @@ impl ServiceRegistry {
     ) -> ZurResult<Option<RegisteredService>> {
         let state = self.read_state("get")?;
 
-        Ok(state
-            .find(identity, version)
-            .cloned())
+        Ok(state.find(identity, version).cloned())
     }
 
     /// Looks up a registered service by instance identity.
@@ -681,10 +594,7 @@ impl ServiceRegistry {
     ///
     /// It does not establish that the version is compatible with
     /// a particular executable artifact or provider.
-    pub fn latest(
-        &self,
-        identity: &ServiceKey,
-    ) -> ZurResult<Option<RegisteredService>> {
+    pub fn latest(&self, identity: &ServiceKey) -> ZurResult<Option<RegisteredService>> {
         let state = self.read_state("latest")?;
 
         Ok(state
@@ -697,18 +607,13 @@ impl ServiceRegistry {
     /// Returns all registered versions of a service.
     ///
     /// Versions are returned in deterministic ascending order.
-    pub fn versions(
-        &self,
-        identity: &ServiceKey,
-    ) -> ZurResult<Vec<RegisteredService>> {
+    pub fn versions(&self, identity: &ServiceKey) -> ZurResult<Vec<RegisteredService>> {
         let state = self.read_state("versions")?;
 
         Ok(state
             .services
             .get(identity)
-            .map(|versions| {
-                versions.values().cloned().collect()
-            })
+            .map(|versions| versions.values().cloned().collect())
             .unwrap_or_default())
     }
 
@@ -724,10 +629,7 @@ impl ServiceRegistry {
     }
 
     /// Returns whether a service identity has any registered versions.
-    pub fn contains_identity(
-        &self,
-        identity: &ServiceKey,
-    ) -> ZurResult<bool> {
+    pub fn contains_identity(&self, identity: &ServiceKey) -> ZurResult<bool> {
         let state = self.read_state("contains_identity")?;
 
         Ok(state.services.contains_key(identity))
@@ -765,31 +667,22 @@ impl ServiceRegistry {
     ) -> ZurResult<ResolvedServiceGraph> {
         let state = self.read_state("resolve")?;
 
-        let root = state
-            .find(identity, version)
-            .cloned()
-            .ok_or_else(|| {
-                registry_error(
-                    RegistryErrorKind::NotFound,
-                    format!(
-                        "service `{identity}` version `{version}` \
+        let root = state.find(identity, version).cloned().ok_or_else(|| {
+            registry_error(
+                RegistryErrorKind::NotFound,
+                format!(
+                    "service `{identity}` version `{version}` \
                          is not registered"
-                    ),
-                    "resolve",
-                )
-            })?;
+                ),
+                "resolve",
+            )
+        })?;
 
         let mut visiting = BTreeSet::new();
         let mut visited = BTreeSet::new();
         let mut order = Vec::new();
 
-        resolve_visit(
-            &state,
-            &root,
-            &mut visiting,
-            &mut visited,
-            &mut order,
-        )?;
+        resolve_visit(&state, &root, &mut visiting, &mut visited, &mut order)?;
 
         Ok(ResolvedServiceGraph {
             root,
@@ -802,26 +695,16 @@ impl ServiceRegistry {
     /// The selected root is the highest version currently registered.
     /// Dependency compatibility is then evaluated against the
     /// descriptors of the selected dependency graph.
-    pub fn resolve_latest(
-        &self,
-        identity: &ServiceKey,
-    ) -> ZurResult<ResolvedServiceGraph> {
-        let service = self
-            .latest(identity)?
-            .ok_or_else(|| {
-                registry_error(
-                    RegistryErrorKind::NotFound,
-                    format!(
-                        "service `{identity}` has no registered versions"
-                    ),
-                    "resolve_latest",
-                )
-            })?;
+    pub fn resolve_latest(&self, identity: &ServiceKey) -> ZurResult<ResolvedServiceGraph> {
+        let service = self.latest(identity)?.ok_or_else(|| {
+            registry_error(
+                RegistryErrorKind::NotFound,
+                format!("service `{identity}` has no registered versions"),
+                "resolve_latest",
+            )
+        })?;
 
-        self.resolve(
-            service.identity(),
-            service.version(),
-        )
+        self.resolve(service.identity(), service.version())
     }
 
     // ------------------------------------------------------------------------
@@ -855,32 +738,23 @@ impl ServiceRegistry {
         // Preserve the integrity of all required dependency declarations.
         for (dependent_identity, versions) in &state.services {
             for dependent in versions.values() {
-                for (dependency_identity, dependency)
-                    in dependent.descriptor().dependencies()
-                {
+                for (dependency_identity, dependency) in dependent.descriptor().dependencies() {
                     if dependency_identity != identity {
                         continue;
                     }
 
-                    if dependency.requirement()
-                        != DependencyRequirement::Required
-                    {
+                    if dependency.requirement() != DependencyRequirement::Required {
                         continue;
                     }
 
-                    let removed_version_is_accepted =
-                        dependency.accepts_version(version);
+                    let removed_version_is_accepted = dependency.accepts_version(version);
 
                     if !removed_version_is_accepted {
                         continue;
                     }
 
-                    let alternative_exists = versions_for_dependency(
-                        &state,
-                        identity,
-                        dependency,
-                        Some(version),
-                    );
+                    let alternative_exists =
+                        versions_for_dependency(&state, identity, dependency, Some(version));
 
                     if !alternative_exists {
                         return Err(registry_error(
@@ -971,14 +845,8 @@ impl ServiceRegistry {
 fn resolve_visit(
     state: &RegistryState,
     service: &RegisteredService,
-    visiting: &mut BTreeSet<(
-        ServiceKey,
-        ServiceContractVersion,
-    )>,
-    visited: &mut BTreeSet<(
-        ServiceKey,
-        ServiceContractVersion,
-    )>,
+    visiting: &mut BTreeSet<(ServiceKey, ServiceContractVersion)>,
+    visited: &mut BTreeSet<(ServiceKey, ServiceContractVersion)>,
     order: &mut Vec<RegisteredService>,
 ) -> ZurResult<()> {
     let identity = service.identity().clone();
@@ -1001,29 +869,16 @@ fn resolve_visit(
         ));
     }
 
-    for (dependency_identity, dependency)
-        in service.descriptor().dependencies()
-    {
-        let selected = state.find_compatible(
-            dependency_identity,
-            dependency,
-        );
+    for (dependency_identity, dependency) in service.descriptor().dependencies() {
+        let selected = state.find_compatible(dependency_identity, dependency);
 
         match selected {
             Some(dependency_service) => {
-                resolve_visit(
-                    state,
-                    dependency_service,
-                    visiting,
-                    visited,
-                    order,
-                )?;
+                resolve_visit(state, dependency_service, visiting, visited, order)?;
             }
 
             None => {
-                if dependency.requirement()
-                    == DependencyRequirement::Required
-                {
+                if dependency.requirement() == DependencyRequirement::Required {
                     visiting.remove(&key);
 
                     return Err(registry_error(
@@ -1062,20 +917,13 @@ fn resolve_visit(
 /// in subsequent cycle validation.
 ///
 /// Required dependency completeness is checked during resolve().
-fn validate_dependency_cycles(
-    state: &RegistryState,
-) -> ZurResult<()> {
+fn validate_dependency_cycles(state: &RegistryState) -> ZurResult<()> {
     let mut visiting = BTreeSet::new();
     let mut visited = BTreeSet::new();
 
     for versions in state.services.values() {
         for service in versions.values() {
-            validate_cycle_visit(
-                state,
-                service,
-                &mut visiting,
-                &mut visited,
-            )?;
+            validate_cycle_visit(state, service, &mut visiting, &mut visited)?;
         }
     }
 
@@ -1086,19 +934,10 @@ fn validate_dependency_cycles(
 fn validate_cycle_visit(
     state: &RegistryState,
     service: &RegisteredService,
-    visiting: &mut BTreeSet<(
-        ServiceKey,
-        ServiceContractVersion,
-    )>,
-    visited: &mut BTreeSet<(
-        ServiceKey,
-        ServiceContractVersion,
-    )>,
+    visiting: &mut BTreeSet<(ServiceKey, ServiceContractVersion)>,
+    visited: &mut BTreeSet<(ServiceKey, ServiceContractVersion)>,
 ) -> ZurResult<()> {
-    let key = (
-        service.identity().clone(),
-        service.version().clone(),
-    );
+    let key = (service.identity().clone(), service.version().clone());
 
     if visited.contains(&key) {
         return Ok(());
@@ -1117,21 +956,9 @@ fn validate_cycle_visit(
         ));
     }
 
-    for (dependency_identity, dependency)
-        in service.descriptor().dependencies()
-    {
-        if let Some(dependency_service) =
-            state.find_compatible(
-                dependency_identity,
-                dependency,
-            )
-        {
-            validate_cycle_visit(
-                state,
-                dependency_service,
-                visiting,
-                visited,
-            )?;
+    for (dependency_identity, dependency) in service.descriptor().dependencies() {
+        if let Some(dependency_service) = state.find_compatible(dependency_identity, dependency) {
+            validate_cycle_visit(state, dependency_service, visiting, visited)?;
         }
     }
 
@@ -1158,8 +985,7 @@ fn versions_for_dependency(
         .get(identity)
         .map(|versions| {
             versions.iter().any(|(version, _)| {
-                excluded != Some(version)
-                    && dependency.accepts_version(version)
+                excluded != Some(version) && dependency.accepts_version(version)
             })
         })
         .unwrap_or(false)
@@ -1170,42 +996,20 @@ fn versions_for_dependency(
 // ============================================================================
 
 impl fmt::Debug for ServiceRegistry {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.state.read() {
-            Ok(state) => {
-                formatter
-                    .debug_struct("ServiceRegistry")
-                    .field(
-                        "identity_namespace",
-                        self.instance_ids.namespace(),
-                    )
-                    .field(
-                        "identity_count",
-                        &state.services.len(),
-                    )
-                    .field(
-                        "service_count",
-                        &state.service_count(),
-                    )
-                    .finish()
-            }
+            Ok(state) => formatter
+                .debug_struct("ServiceRegistry")
+                .field("identity_namespace", self.instance_ids.namespace())
+                .field("identity_count", &state.services.len())
+                .field("service_count", &state.service_count())
+                .finish(),
 
-            Err(_) => {
-                formatter
-                    .debug_struct("ServiceRegistry")
-                    .field(
-                        "identity_namespace",
-                        self.instance_ids.namespace(),
-                    )
-                    .field(
-                        "state",
-                        &"poisoned",
-                    )
-                    .finish()
-            }
+            Err(_) => formatter
+                .debug_struct("ServiceRegistry")
+                .field("identity_namespace", self.instance_ids.namespace())
+                .field("state", &"poisoned")
+                .finish(),
         }
     }
 }
@@ -1220,15 +1024,10 @@ mod tests {
 
     use std::str::FromStr;
 
-    use crate::zur::contracts::service::{
-        ServiceDependency,
-    };
+    use crate::zur::contracts::service::ServiceDependency;
 
     fn namespace() -> IdNamespace {
-        IdNamespace::new(
-            "zamani.test.runtime.service.instance",
-        )
-        .expect("valid namespace")
+        IdNamespace::new("zamani.test.runtime.service.instance").expect("valid namespace")
     }
 
     fn registry() -> ServiceRegistry {
@@ -1236,36 +1035,23 @@ mod tests {
     }
 
     fn key(value: &str) -> ServiceKey {
-        ServiceKey::new(value)
-            .expect("valid service identity")
+        ServiceKey::new(value).expect("valid service identity")
     }
 
     fn version(value: &str) -> ServiceContractVersion {
-        ServiceContractVersion::from_str(value)
-            .expect("valid service version")
+        ServiceContractVersion::from_str(value).expect("valid service version")
     }
 
-    fn descriptor(
-        identity: &str,
-        contract_version: &str,
-    ) -> ServiceDescriptor {
-        ServiceDescriptor::new(
-            key(identity),
-            version(contract_version),
-        )
+    fn descriptor(identity: &str, contract_version: &str) -> ServiceDescriptor {
+        ServiceDescriptor::new(key(identity), version(contract_version))
     }
 
     fn range(
         minimum: &str,
         maximum: &str,
-    ) -> crate::zur::version::VersionRange<
-        ServiceContractVersion,
-    > {
-        crate::zur::version::VersionRange::new(
-            version(minimum),
-            version(maximum),
-        )
-        .expect("valid version range")
+    ) -> crate::zur::version::VersionRange<ServiceContractVersion> {
+        crate::zur::version::VersionRange::new(version(minimum), version(maximum))
+            .expect("valid version range")
     }
 
     // ------------------------------------------------------------------------
@@ -1283,20 +1069,14 @@ mod tests {
 
     #[test]
     fn accepts_valid_namespace_string() {
-        let registry = ServiceRegistry::with_namespace(
-            "zamani.test.registry.instance",
-        )
-        .unwrap();
+        let registry = ServiceRegistry::with_namespace("zamani.test.registry.instance").unwrap();
 
         assert!(registry.is_empty().unwrap());
     }
 
     #[test]
     fn rejects_invalid_namespace_string() {
-        assert!(
-            ServiceRegistry::with_namespace("")
-                .is_err()
-        );
+        assert!(ServiceRegistry::with_namespace("").is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -1308,21 +1088,12 @@ mod tests {
         let registry = registry();
 
         let registered = registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "1.0.0"))
             .unwrap();
 
-        assert_eq!(
-            registered.identity().as_str(),
-            "zamani.test.executor",
-        );
+        assert_eq!(registered.identity().as_str(), "zamani.test.executor",);
 
-        assert_eq!(
-            registered.version().to_string(),
-            "1.0.0",
-        );
+        assert_eq!(registered.version().to_string(), "1.0.0",);
 
         assert_eq!(registry.service_count().unwrap(), 1);
     }
@@ -1332,23 +1103,14 @@ mod tests {
         let registry = registry();
 
         let first = registry
-            .register(descriptor(
-                "zamani.test.first",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.first", "1.0.0"))
             .unwrap();
 
         let second = registry
-            .register(descriptor(
-                "zamani.test.second",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.second", "1.0.0"))
             .unwrap();
 
-        assert_ne!(
-            first.instance_id(),
-            second.instance_id(),
-        );
+        assert_ne!(first.instance_id(), second.instance_id(),);
     }
 
     #[test]
@@ -1356,20 +1118,12 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "1.0.0"))
             .unwrap();
 
-        assert!(
-            registry.register(
-                descriptor(
-                    "zamani.test.executor",
-                    "1.0.0",
-                )
-            ).is_err()
-        );
+        assert!(registry
+            .register(descriptor("zamani.test.executor", "1.0.0",))
+            .is_err());
 
         assert_eq!(registry.service_count().unwrap(), 1);
     }
@@ -1379,17 +1133,11 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "1.0.0"))
             .unwrap();
 
         registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "2.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "2.0.0"))
             .unwrap();
 
         assert_eq!(registry.identity_count().unwrap(), 1);
@@ -1405,17 +1153,11 @@ mod tests {
         let registry = registry();
 
         let registered = registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "1.0.0"))
             .unwrap();
 
         let retrieved = registry
-            .get(
-                registered.identity(),
-                registered.version(),
-            )
+            .get(registered.identity(), registered.version())
             .unwrap()
             .unwrap();
 
@@ -1427,16 +1169,11 @@ mod tests {
         let registry = registry();
 
         let registered = registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "1.0.0"))
             .unwrap();
 
         let retrieved = registry
-            .get_by_instance_id(
-                registered.instance_id(),
-            )
+            .get_by_instance_id(registered.instance_id())
             .unwrap()
             .unwrap();
 
@@ -1447,15 +1184,10 @@ mod tests {
     fn missing_service_lookup_returns_none() {
         let registry = registry();
 
-        assert!(
-            registry
-                .get(
-                    &key("zamani.test.executor"),
-                    &version("1.0.0"),
-                )
-                .unwrap()
-                .is_none()
-        );
+        assert!(registry
+            .get(&key("zamani.test.executor"), &version("1.0.0"),)
+            .unwrap()
+            .is_none());
     }
 
     #[test]
@@ -1463,17 +1195,11 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "1.0.0"))
             .unwrap();
 
         registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "2.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "2.0.0"))
             .unwrap();
 
         assert_eq!(
@@ -1495,40 +1221,26 @@ mod tests {
     fn permits_forward_dependency_registration() {
         let registry = registry();
 
-        let dependent = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.core.memory"),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let dependent = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                key("zamani.core.memory"),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         registry.register(dependent).unwrap();
 
-        assert!(
-            registry.resolve(
-                &key("zamani.test.executor"),
-                &version("1.0.0"),
-            ).is_err()
-        );
+        assert!(registry
+            .resolve(&key("zamani.test.executor"), &version("1.0.0"),)
+            .is_err());
 
         registry
-            .register(descriptor(
-                "zamani.core.memory",
-                "1.5.0",
-            ))
+            .register(descriptor("zamani.core.memory", "1.5.0"))
             .unwrap();
 
-        assert!(
-            registry.resolve(
-                &key("zamani.test.executor"),
-                &version("1.0.0"),
-            ).is_ok()
-        );
+        assert!(registry
+            .resolve(&key("zamani.test.executor"), &version("1.0.0"),)
+            .is_ok());
     }
 
     #[test]
@@ -1536,46 +1248,31 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.core.memory",
-                "1.5.0",
-            ))
+            .register(descriptor("zamani.core.memory", "1.5.0"))
             .unwrap();
 
-        let executor = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.core.memory"),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let executor = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                key("zamani.core.memory"),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         registry.register(executor).unwrap();
 
         let graph = registry
-            .resolve(
-                &key("zamani.test.executor"),
-                &version("1.0.0"),
-            )
+            .resolve(&key("zamani.test.executor"), &version("1.0.0"))
             .unwrap();
 
         assert_eq!(graph.len(), 2);
 
         assert_eq!(
-            graph.initialization_order()[0]
-                .identity()
-                .as_str(),
+            graph.initialization_order()[0].identity().as_str(),
             "zamani.core.memory",
         );
 
         assert_eq!(
-            graph.initialization_order()[1]
-                .identity()
-                .as_str(),
+            graph.initialization_order()[1].identity().as_str(),
             "zamani.test.executor",
         );
     }
@@ -1584,25 +1281,17 @@ mod tests {
     fn optional_missing_dependency_is_permitted() {
         let registry = registry();
 
-        let service = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.optional.metrics"),
-            ServiceDependency::optional(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let service = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                key("zamani.optional.metrics"),
+                ServiceDependency::optional(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         registry.register(service).unwrap();
 
         let graph = registry
-            .resolve(
-                &key("zamani.test.executor"),
-                &version("1.0.0"),
-            )
+            .resolve(&key("zamani.test.executor"), &version("1.0.0"))
             .unwrap();
 
         assert_eq!(graph.len(), 1);
@@ -1613,31 +1302,20 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.optional.metrics",
-                "1.5.0",
-            ))
+            .register(descriptor("zamani.optional.metrics", "1.5.0"))
             .unwrap();
 
-        let service = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.optional.metrics"),
-            ServiceDependency::optional(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let service = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                key("zamani.optional.metrics"),
+                ServiceDependency::optional(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         registry.register(service).unwrap();
 
         let graph = registry
-            .resolve(
-                &key("zamani.test.executor"),
-                &version("1.0.0"),
-            )
+            .resolve(&key("zamani.test.executor"), &version("1.0.0"))
             .unwrap();
 
         assert_eq!(graph.len(), 2);
@@ -1648,44 +1326,28 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.core.memory",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.core.memory", "1.0.0"))
             .unwrap();
 
         registry
-            .register(descriptor(
-                "zamani.core.memory",
-                "1.8.0",
-            ))
+            .register(descriptor("zamani.core.memory", "1.8.0"))
             .unwrap();
 
-        let executor = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.core.memory"),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let executor = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                key("zamani.core.memory"),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         registry.register(executor).unwrap();
 
         let graph = registry
-            .resolve(
-                &key("zamani.test.executor"),
-                &version("1.0.0"),
-            )
+            .resolve(&key("zamani.test.executor"), &version("1.0.0"))
             .unwrap();
 
         assert_eq!(
-            graph.initialization_order()[0]
-                .version()
-                .to_string(),
+            graph.initialization_order()[0].version().to_string(),
             "1.8.0",
         );
     }
@@ -1698,76 +1360,50 @@ mod tests {
     fn rejects_circular_dependencies() {
         let registry = registry();
 
-        let first = descriptor(
-            "zamani.test.first",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.test.second"),
-            ServiceDependency::required(
-                range("1.0.0", "1.0.0"),
-            ),
-        )
-        .unwrap();
+        let first = descriptor("zamani.test.first", "1.0.0")
+            .with_dependency(
+                key("zamani.test.second"),
+                ServiceDependency::required(range("1.0.0", "1.0.0")),
+            )
+            .unwrap();
 
         registry.register(first).unwrap();
 
-        let second = descriptor(
-            "zamani.test.second",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.test.first"),
-            ServiceDependency::required(
-                range("1.0.0", "1.0.0"),
-            ),
-        )
-        .unwrap();
+        let second = descriptor("zamani.test.second", "1.0.0")
+            .with_dependency(
+                key("zamani.test.first"),
+                ServiceDependency::required(range("1.0.0", "1.0.0")),
+            )
+            .unwrap();
 
-        assert!(
-            registry.register(second).is_err()
-        );
+        assert!(registry.register(second).is_err());
 
-        assert!(
-            !registry.contains_identity(
-                &key("zamani.test.second"),
-            ).unwrap()
-        );
+        assert!(!registry
+            .contains_identity(&key("zamani.test.second"),)
+            .unwrap());
     }
 
     #[test]
     fn detects_optional_dependency_cycles_too() {
         let registry = registry();
 
-        let first = descriptor(
-            "zamani.test.first",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.test.second"),
-            ServiceDependency::optional(
-                range("1.0.0", "1.0.0"),
-            ),
-        )
-        .unwrap();
+        let first = descriptor("zamani.test.first", "1.0.0")
+            .with_dependency(
+                key("zamani.test.second"),
+                ServiceDependency::optional(range("1.0.0", "1.0.0")),
+            )
+            .unwrap();
 
         registry.register(first).unwrap();
 
-        let second = descriptor(
-            "zamani.test.second",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.test.first"),
-            ServiceDependency::optional(
-                range("1.0.0", "1.0.0"),
-            ),
-        )
-        .unwrap();
+        let second = descriptor("zamani.test.second", "1.0.0")
+            .with_dependency(
+                key("zamani.test.first"),
+                ServiceDependency::optional(range("1.0.0", "1.0.0")),
+            )
+            .unwrap();
 
-        assert!(
-            registry.register(second).is_err()
-        );
+        assert!(registry.register(second).is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -1779,17 +1415,11 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "1.0.0"))
             .unwrap();
 
         let removed = registry
-            .remove(
-                &key("zamani.test.executor"),
-                &version("1.0.0"),
-            )
+            .remove(&key("zamani.test.executor"), &version("1.0.0"))
             .unwrap();
 
         assert!(removed.is_some());
@@ -1801,32 +1431,21 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.core.memory",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.core.memory", "1.0.0"))
             .unwrap();
 
-        let executor = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.core.memory"),
-            ServiceDependency::required(
-                range("1.0.0", "1.0.0"),
-            ),
-        )
-        .unwrap();
+        let executor = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                key("zamani.core.memory"),
+                ServiceDependency::required(range("1.0.0", "1.0.0")),
+            )
+            .unwrap();
 
         registry.register(executor).unwrap();
 
-        assert!(
-            registry.remove(
-                &key("zamani.core.memory"),
-                &version("1.0.0"),
-            ).is_err()
-        );
+        assert!(registry
+            .remove(&key("zamani.core.memory"), &version("1.0.0"),)
+            .is_err());
     }
 
     #[test]
@@ -1834,51 +1453,36 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.core.memory",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.core.memory", "1.0.0"))
             .unwrap();
 
         registry
-            .register(descriptor(
-                "zamani.core.memory",
-                "1.5.0",
-            ))
+            .register(descriptor("zamani.core.memory", "1.5.0"))
             .unwrap();
 
-        let executor = descriptor(
-            "zamani.test.executor",
-            "1.0.0",
-        )
-        .with_dependency(
-            key("zamani.core.memory"),
-            ServiceDependency::required(
-                range("1.0.0", "2.0.0"),
-            ),
-        )
-        .unwrap();
+        let executor = descriptor("zamani.test.executor", "1.0.0")
+            .with_dependency(
+                key("zamani.core.memory"),
+                ServiceDependency::required(range("1.0.0", "2.0.0")),
+            )
+            .unwrap();
 
         registry.register(executor).unwrap();
 
-        assert!(
-            registry.remove(
-                &key("zamani.core.memory"),
-                &version("1.0.0"),
-            ).unwrap().is_some()
-        );
+        assert!(registry
+            .remove(&key("zamani.core.memory"), &version("1.0.0"),)
+            .unwrap()
+            .is_some());
     }
 
     #[test]
     fn absent_removal_returns_none() {
         let registry = registry();
 
-        assert!(
-            registry.remove(
-                &key("zamani.test.missing"),
-                &version("1.0.0"),
-            ).unwrap().is_none()
-        );
+        assert!(registry
+            .remove(&key("zamani.test.missing"), &version("1.0.0"),)
+            .unwrap()
+            .is_none());
     }
 
     // ------------------------------------------------------------------------
@@ -1890,24 +1494,15 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "1.0.0"))
             .unwrap();
 
         registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "2.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "2.0.0"))
             .unwrap();
 
         registry
-            .register(descriptor(
-                "zamani.core.memory",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.core.memory", "1.0.0"))
             .unwrap();
 
         assert_eq!(registry.identity_count().unwrap(), 2);
@@ -1919,30 +1514,18 @@ mod tests {
         let registry = registry();
 
         registry
-            .register(descriptor(
-                "zamani.test.zeta",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.zeta", "1.0.0"))
             .unwrap();
 
         registry
-            .register(descriptor(
-                "zamani.test.alpha",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.alpha", "1.0.0"))
             .unwrap();
 
         let all = registry.all().unwrap();
 
-        assert_eq!(
-            all[0].identity().as_str(),
-            "zamani.test.alpha",
-        );
+        assert_eq!(all[0].identity().as_str(), "zamani.test.alpha",);
 
-        assert_eq!(
-            all[1].identity().as_str(),
-            "zamani.test.zeta",
-        );
+        assert_eq!(all[1].identity().as_str(), "zamani.test.zeta",);
     }
 
     // ------------------------------------------------------------------------
@@ -1957,10 +1540,7 @@ mod tests {
         let registry = Arc::new(registry());
 
         registry
-            .register(descriptor(
-                "zamani.test.executor",
-                "1.0.0",
-            ))
+            .register(descriptor("zamani.test.executor", "1.0.0"))
             .unwrap();
 
         let handles: Vec<_> = (0..16)
@@ -1969,10 +1549,7 @@ mod tests {
 
                 thread::spawn(move || {
                     registry
-                        .get(
-                            &key("zamani.test.executor"),
-                            &version("1.0.0"),
-                        )
+                        .get(&key("zamani.test.executor"), &version("1.0.0"))
                         .unwrap()
                         .is_some()
                 })
@@ -1997,16 +1574,9 @@ mod tests {
                 let registry = Arc::clone(&registry);
 
                 thread::spawn(move || {
-                    let service = descriptor(
-                        &format!(
-                            "zamani.test.service{index}"
-                        ),
-                        "1.0.0",
-                    );
+                    let service = descriptor(&format!("zamani.test.service{index}"), "1.0.0");
 
-                    registry
-                        .register(service)
-                        .unwrap()
+                    registry.register(service).unwrap()
                 })
             })
             .collect();
@@ -2016,11 +1586,7 @@ mod tests {
         for handle in handles {
             let registered = handle.join().unwrap();
 
-            assert!(
-                identities.insert(
-                    registered.instance_id().clone()
-                )
-            );
+            assert!(identities.insert(registered.instance_id().clone()));
         }
 
         assert_eq!(registry.service_count().unwrap(), 16);

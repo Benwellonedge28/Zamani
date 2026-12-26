@@ -440,11 +440,7 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::zqn::core::context::ZqnContext;
 use crate::quantum::zqn::core::ids::NoiseApplicationId;
 use crate::quantum::zqn::noise::application::NoiseApplication;
-use crate::quantum::zqn::noise::model::{
-    NoiseApplicationRequest,
-    NoiseModel,
-    NoiseTarget,
-};
+use crate::quantum::zqn::noise::model::{NoiseApplicationRequest, NoiseModel, NoiseTarget};
 
 // ============================================================================
 // Errors
@@ -481,28 +477,19 @@ impl fmt::Display for MeasurementNoiseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingOperationId => {
-                formatter.write_str(
-                    "measurement noise requires a canonical operation identity",
-                )
+                formatter.write_str("measurement noise requires a canonical operation identity")
             }
 
             Self::EmptyTargets => {
-                formatter.write_str(
-                    "measurement noise requires at least one measurement target",
-                )
+                formatter.write_str("measurement noise requires at least one measurement target")
             }
 
             Self::DuplicateTarget => {
-                formatter.write_str(
-                    "measurement noise contains a duplicate measurement target",
-                )
+                formatter.write_str("measurement noise contains a duplicate measurement target")
             }
 
-            Self::MixedTargetDomains => {
-                formatter.write_str(
-                    "measurement noise cannot mix logical and physical target domains",
-                )
-            }
+            Self::MixedTargetDomains => formatter
+                .write_str("measurement noise cannot mix logical and physical target domains"),
 
             Self::InvalidScope { reason } => {
                 write!(formatter, "invalid measurement noise scope: {reason}")
@@ -911,17 +898,13 @@ impl MeasurementNoiseBinding {
     /// Returns whether all targets are logical.
     #[must_use]
     pub fn is_logical(&self) -> bool {
-        self.targets
-            .iter()
-            .all(MeasurementNoiseTarget::is_logical)
+        self.targets.iter().all(MeasurementNoiseTarget::is_logical)
     }
 
     /// Returns whether all targets are physical.
     #[must_use]
     pub fn is_physical(&self) -> bool {
-        self.targets
-            .iter()
-            .all(MeasurementNoiseTarget::is_physical)
+        self.targets.iter().all(MeasurementNoiseTarget::is_physical)
     }
 
     /// Returns whether this binding describes readout/assignment noise.
@@ -956,8 +939,7 @@ impl MeasurementNoiseBinding {
     pub fn to_request(&self) -> MeasurementNoiseResult<NoiseApplicationRequest> {
         self.validate()?;
 
-        let mut request =
-            NoiseApplicationRequest::new().with_operation(self.operation_id);
+        let mut request = NoiseApplicationRequest::new().with_operation(self.operation_id);
 
         for target in &self.targets {
             request = request.with_target(target.as_noise_target());
@@ -987,12 +969,7 @@ impl MeasurementNoiseBinding {
             )
         })?;
 
-        NoiseApplication::from_model(
-            application_id,
-            model,
-            request,
-            context,
-        )
+        NoiseApplication::from_model(application_id, model, request, context)
     }
 }
 
@@ -1012,20 +989,14 @@ impl MeasurementNoiseBinding {
 /// Mixing logical and physical resources is rejected because it makes the
 /// semantic scope ambiguous: routing may not yet have happened, or a caller
 /// may accidentally have combined pre- and post-routing identities.
-fn validate_targets(
-    targets: &[MeasurementNoiseTarget],
-) -> MeasurementNoiseResult<()> {
+fn validate_targets(targets: &[MeasurementNoiseTarget]) -> MeasurementNoiseResult<()> {
     if targets.is_empty() {
         return Err(MeasurementNoiseError::EmptyTargets);
     }
 
-    let logical = targets
-        .iter()
-        .any(MeasurementNoiseTarget::is_logical);
+    let logical = targets.iter().any(MeasurementNoiseTarget::is_logical);
 
-    let physical = targets
-        .iter()
-        .any(MeasurementNoiseTarget::is_physical);
+    let physical = targets.iter().any(MeasurementNoiseTarget::is_physical);
 
     if logical && physical {
         return Err(MeasurementNoiseError::MixedTargetDomains);
@@ -1070,11 +1041,7 @@ mod tests {
     fn logical_binding_preserves_target_order() {
         let binding = MeasurementNoiseBinding::logical(
             OperationId::new(10),
-            vec![
-                QubitId::new(7),
-                QubitId::new(2),
-                QubitId::new(19),
-            ],
+            vec![QubitId::new(7), QubitId::new(2), QubitId::new(19)],
         )
         .expect("valid measurement binding");
 
@@ -1092,10 +1059,7 @@ mod tests {
     fn physical_binding_uses_canonical_physical_identity() {
         let binding = MeasurementNoiseBinding::physical(
             OperationId::new(11),
-            vec![
-                PhysicalQubitId::new(4),
-                PhysicalQubitId::new(8),
-            ],
+            vec![PhysicalQubitId::new(4), PhysicalQubitId::new(8)],
         )
         .expect("valid measurement binding");
 
@@ -1108,45 +1072,27 @@ mod tests {
     fn duplicate_logical_targets_are_rejected() {
         let result = MeasurementNoiseBinding::logical(
             OperationId::new(12),
-            vec![
-                QubitId::new(1),
-                QubitId::new(1),
-            ],
+            vec![QubitId::new(1), QubitId::new(1)],
         );
 
-        assert_eq!(
-            result,
-            Err(MeasurementNoiseError::DuplicateTarget)
-        );
+        assert_eq!(result, Err(MeasurementNoiseError::DuplicateTarget));
     }
 
     #[test]
     fn duplicate_physical_targets_are_rejected() {
         let result = MeasurementNoiseBinding::physical(
             OperationId::new(13),
-            vec![
-                PhysicalQubitId::new(3),
-                PhysicalQubitId::new(3),
-            ],
+            vec![PhysicalQubitId::new(3), PhysicalQubitId::new(3)],
         );
 
-        assert_eq!(
-            result,
-            Err(MeasurementNoiseError::DuplicateTarget)
-        );
+        assert_eq!(result, Err(MeasurementNoiseError::DuplicateTarget));
     }
 
     #[test]
     fn empty_targets_are_rejected() {
-        let result = MeasurementNoiseBinding::new(
-            OperationId::new(14),
-            Vec::new(),
-        );
+        let result = MeasurementNoiseBinding::new(OperationId::new(14), Vec::new());
 
-        assert_eq!(
-            result,
-            Err(MeasurementNoiseError::EmptyTargets)
-        );
+        assert_eq!(result, Err(MeasurementNoiseError::EmptyTargets));
     }
 
     #[test]
@@ -1155,34 +1101,21 @@ mod tests {
             OperationId::new(15),
             vec![
                 MeasurementNoiseTarget::Logical(QubitId::new(1)),
-                MeasurementNoiseTarget::Physical(
-                    PhysicalQubitId::new(1),
-                ),
+                MeasurementNoiseTarget::Physical(PhysicalQubitId::new(1)),
             ],
         );
 
-        assert_eq!(
-            result,
-            Err(MeasurementNoiseError::MixedTargetDomains)
-        );
+        assert_eq!(result, Err(MeasurementNoiseError::MixedTargetDomains));
     }
 
     #[test]
     fn readout_scope_has_readout_phase() {
-        let binding = MeasurementNoiseBinding::logical_readout(
-            OperationId::new(16),
-            vec![QubitId::new(0)],
-        )
-        .expect("valid readout binding");
+        let binding =
+            MeasurementNoiseBinding::logical_readout(OperationId::new(16), vec![QubitId::new(0)])
+                .expect("valid readout binding");
 
-        assert_eq!(
-            binding.scope(),
-            MeasurementNoiseScope::Readout
-        );
-        assert_eq!(
-            binding.phase(),
-            MeasurementNoisePhase::Readout
-        );
+        assert_eq!(binding.scope(), MeasurementNoiseScope::Readout);
+        assert_eq!(binding.phase(), MeasurementNoisePhase::Readout);
         assert!(binding.is_readout_noise());
     }
 
@@ -1190,9 +1123,7 @@ mod tests {
     fn measurement_process_scope_is_distinct_from_readout() {
         let binding = MeasurementNoiseBinding::with_scope(
             OperationId::new(17),
-            vec![MeasurementNoiseTarget::Logical(
-                QubitId::new(0),
-            )],
+            vec![MeasurementNoiseTarget::Logical(QubitId::new(0))],
             MeasurementNoiseScope::MeasurementProcess,
             MeasurementNoisePhase::During,
         )
@@ -1206,10 +1137,7 @@ mod tests {
     fn request_contains_canonical_operation_and_targets() {
         let binding = MeasurementNoiseBinding::logical(
             OperationId::new(18),
-            vec![
-                QubitId::new(3),
-                QubitId::new(8),
-            ],
+            vec![QubitId::new(3), QubitId::new(8)],
         )
         .expect("valid measurement binding");
 
@@ -1217,10 +1145,7 @@ mod tests {
             .to_request()
             .expect("request construction must succeed");
 
-        assert_eq!(
-            request.operation(),
-            Some(OperationId::new(18))
-        );
+        assert_eq!(request.operation(), Some(OperationId::new(18)));
 
         assert_eq!(request.targets().len(), 2);
     }

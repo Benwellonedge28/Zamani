@@ -306,22 +306,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::quantum::resilience::adaptation::adapter::{
-    AdaptationAdapter,
-    AdaptationCandidate,
-    AdaptationCapabilities,
-    AdaptationOperation,
-    AdaptationRequest,
-    AdaptationResult,
-    AdaptationStatus,
-    AdapterId,
-    AdapterVersion,
+    AdaptationAdapter, AdaptationCandidate, AdaptationCapabilities, AdaptationOperation,
+    AdaptationRequest, AdaptationResult, AdaptationStatus, AdapterId, AdapterVersion,
 };
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 use crate::quantum::resilience::planning::action::ActionKind;
 
@@ -330,16 +319,13 @@ use crate::quantum::resilience::planning::action::ActionKind;
 // ============================================================================
 
 /// Stable semantic identifier for the QEC adaptation adapter.
-pub const QEC_ADAPTATION_ADAPTER_ID: &str =
-    "zamani.quantum.resilience.adaptation.qec";
+pub const QEC_ADAPTATION_ADAPTER_ID: &str = "zamani.quantum.resilience.adaptation.qec";
 
 /// Implementation version of this adapter.
-pub const QEC_ADAPTATION_ADAPTER_VERSION: AdapterVersion =
-    AdapterVersion::new(1, 0, 0);
+pub const QEC_ADAPTATION_ADAPTER_VERSION: AdapterVersion = AdapterVersion::new(1, 0, 0);
 
 /// Stable schema identifier for the QEC adaptation boundary.
-pub const QEC_ADAPTATION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.adaptation.qec";
+pub const QEC_ADAPTATION_SCHEMA_ID: &str = "zamani.quantum.resilience.adaptation.qec";
 
 /// Semantic schema version.
 pub const QEC_ADAPTATION_SCHEMA_VERSION: u16 = 1;
@@ -383,9 +369,7 @@ impl QecAdaptationCandidateId {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidIdentifier,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
         }
 
         Ok(Self(value))
@@ -466,18 +450,12 @@ impl fmt::Display for QecAdaptationCandidateId {
 /// capability subsystem and the surrounding resilience security policy.
 pub trait QecAdaptationService: Send + Sync + fmt::Debug {
     /// Validate the QEC adaptation request without changing committed state.
-    fn preflight(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()>;
+    fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()>;
 
     /// Prepare an immutable QEC adaptation candidate.
     ///
     /// Preparation MUST NOT commit the candidate.
-    fn prepare(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<QecAdaptationCandidateId>;
+    fn prepare(&self, request: &AdaptationRequest) -> ResilienceResult<QecAdaptationCandidateId>;
 
     /// Commit a previously prepared QEC candidate.
     ///
@@ -561,9 +539,9 @@ where
         let id = AdapterId::new(QEC_ADAPTATION_ADAPTER_ID)?;
 
         let capabilities = AdaptationCapabilities::new(
-            true,  // prepare
-            true,  // commit
-            true,  // preflight
+            true, // prepare
+            true, // commit
+            true, // preflight
             qec.deterministic(),
             true,  // scoped
             true,  // partial
@@ -590,30 +568,17 @@ where
     }
 
     /// Validates that a request targets QEC adaptation.
-    fn validate_request(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()> {
+    fn validate_request(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         if request.action_kind() != ActionKind::AdaptQec {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
-        if request.generation().is_empty()
-            || request.semantic_revision().is_empty()
-        {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+        if request.generation().is_empty() || request.semantic_revision().is_empty() {
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
-        if !self.capabilities.deterministic()
-            && request.requires_determinism()
-        {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+        if !self.capabilities.deterministic() && request.requires_determinism() {
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
         Ok(())
@@ -626,35 +591,25 @@ where
         candidate: &AdaptationCandidate,
     ) -> ResilienceResult<()> {
         if candidate.adapter() != &self.id {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
         if candidate.action_kind() != ActionKind::AdaptQec {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
         }
 
         if candidate.generation() != request.generation() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::StaleExecution,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::StaleExecution));
         }
 
-        if candidate.semantic_revision()
-            != request.semantic_revision()
-        {
+        if candidate.semantic_revision() != request.semantic_revision() {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::StaleSemanticRevision,
             ));
         }
 
         if candidate.identity().is_empty() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::InvalidIdentifier,
-            ));
+            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
         }
 
         Ok(())
@@ -702,8 +657,7 @@ where
                 self.qec.preflight(request)?;
 
                 let candidate = self.qec.prepare(request)?;
-                let candidate =
-                    self.make_candidate(request, candidate)?;
+                let candidate = self.make_candidate(request, candidate)?;
 
                 Ok(AdaptationResult::new(
                     self.id.clone(),
@@ -717,18 +671,12 @@ where
             AdaptationOperation::Commit { candidate } => {
                 self.validate_candidate(request, candidate)?;
 
-                let candidate_id =
-                    QecAdaptationCandidateId::new(
-                        candidate.identity().to_owned(),
-                    )?;
+                let candidate_id = QecAdaptationCandidateId::new(candidate.identity().to_owned())?;
 
-                let committed =
-                    self.qec.commit(request, &candidate_id)?;
+                let committed = self.qec.commit(request, &candidate_id)?;
 
                 if !committed {
-                    return Err(ResilienceError::new(
-                        ResilienceErrorCode::CommitFailed,
-                    ));
+                    return Err(ResilienceError::new(ResilienceErrorCode::CommitFailed));
                 }
 
                 Ok(AdaptationResult::new(
@@ -743,13 +691,9 @@ where
             AdaptationOperation::Verify { candidate } => {
                 self.validate_candidate(request, candidate)?;
 
-                let candidate_id =
-                    QecAdaptationCandidateId::new(
-                        candidate.identity().to_owned(),
-                    )?;
+                let candidate_id = QecAdaptationCandidateId::new(candidate.identity().to_owned())?;
 
-                let verified =
-                    self.qec.verify(request, &candidate_id)?;
+                let verified = self.qec.verify(request, &candidate_id)?;
 
                 if !verified {
                     return Err(ResilienceError::new(
@@ -834,9 +778,7 @@ where
 /// Creates a thread-safe QEC adaptation adapter handle.
 ///
 /// The returned handle can be registered with the adaptation registry.
-pub fn qec_adaptation_adapter<Q>(
-    qec: Arc<Q>,
-) -> ResilienceResult<Arc<dyn AdaptationAdapter>>
+pub fn qec_adaptation_adapter<Q>(qec: Arc<Q>) -> ResilienceResult<Arc<dyn AdaptationAdapter>>
 where
     Q: QecAdaptationService + 'static,
 {
@@ -855,14 +797,9 @@ mod tests {
     struct TestQecService;
 
     impl QecAdaptationService for TestQecService {
-        fn preflight(
-            &self,
-            request: &AdaptationRequest,
-        ) -> ResilienceResult<()> {
+        fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
             if request.action_kind() != ActionKind::AdaptQec {
-                return Err(ResilienceError::new(
-                    ResilienceErrorCode::InvalidArgument,
-                ));
+                return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
             }
 
             Ok(())
@@ -917,15 +854,9 @@ mod tests {
 
         let adapter = adapter.expect("adapter construction must succeed");
 
-        assert_eq!(
-            adapter.id().as_str(),
-            QEC_ADAPTATION_ADAPTER_ID
-        );
+        assert_eq!(adapter.id().as_str(), QEC_ADAPTATION_ADAPTER_ID);
 
-        assert_eq!(
-            adapter.supported(),
-            &[ActionKind::AdaptQec]
-        );
+        assert_eq!(adapter.supported(), &[ActionKind::AdaptQec]);
 
         assert!(adapter.capabilities().supports_prepare());
         assert!(adapter.capabilities().supports_commit());

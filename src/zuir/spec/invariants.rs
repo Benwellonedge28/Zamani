@@ -208,8 +208,7 @@ pub mod id {
     pub const PROVENANCE_CONSISTENCY: &str = "zuir.provenance_consistency";
 
     /// Transformations must preserve required program semantics.
-    pub const TRANSFORMATION_PRESERVATION: &str =
-        "zuir.transformation_preservation";
+    pub const TRANSFORMATION_PRESERVATION: &str = "zuir.transformation_preservation";
 
     /// Lowering must preserve meaning or explicitly reject unsupported mappings.
     pub const LOWERING_PRESERVATION: &str = "zuir.lowering_preservation";
@@ -688,10 +687,7 @@ impl ExtensionInvariantId {
             .ok_or(ExtensionInvariantIdError::InvalidNamespace)?;
 
         // Exactly two segments are required by this initial public contract.
-        if segments.next().is_some()
-            || namespace.is_empty()
-            || invariant_name.is_empty()
-        {
+        if segments.next().is_some() || namespace.is_empty() || invariant_name.is_empty() {
             return Err(ExtensionInvariantIdError::InvalidNamespace);
         }
 
@@ -734,9 +730,7 @@ fn valid_segment(segment: &str) -> bool {
     }
 
     chars.all(|character| {
-        character.is_ascii_lowercase()
-            || character.is_ascii_digit()
-            || character == '_'
+        character.is_ascii_lowercase() || character.is_ascii_digit() || character == '_'
     })
 }
 
@@ -792,20 +786,13 @@ mod tests {
         let definition = find_core_invariant(id::SSA_SINGLE_DEFINITION)
             .expect("SSA definition invariant exists");
 
-        let legality = find_core_invariant(id::SSA_USE_LEGALITY)
-            .expect("SSA use invariant exists");
+        let legality = find_core_invariant(id::SSA_USE_LEGALITY).expect("SSA use invariant exists");
 
         assert_eq!(definition.class, InvariantClass::Conditional);
-        assert_eq!(
-            definition.applicability,
-            Applicability::WhenSsaIsEnabled
-        );
+        assert_eq!(definition.applicability, Applicability::WhenSsaIsEnabled);
 
         assert_eq!(legality.class, InvariantClass::Conditional);
-        assert_eq!(
-            legality.applicability,
-            Applicability::WhenSsaIsEnabled
-        );
+        assert_eq!(legality.applicability, Applicability::WhenSsaIsEnabled);
     }
 
     #[test]
@@ -814,10 +801,7 @@ mod tests {
             .expect("valid extension invariant ID");
 
         assert_eq!(identifier.as_str(), "quantum.measurement_valid");
-        assert_eq!(
-            identifier.to_string(),
-            "quantum.measurement_valid"
-        );
+        assert_eq!(identifier.to_string(), "quantum.measurement_valid");
     }
 
     #[test]
@@ -888,8 +872,8 @@ mod tests {
     #[test]
     fn extension_ids_round_trip_without_normalization() {
         let input = String::from("tensor.symbolic_shape_valid");
-        let identifier = ExtensionInvariantId::try_new(input.clone())
-            .expect("valid extension invariant ID");
+        let identifier =
+            ExtensionInvariantId::try_new(input.clone()).expect("valid extension invariant ID");
 
         assert_eq!(identifier.as_str(), input);
         assert_eq!(identifier.into_string(), input);

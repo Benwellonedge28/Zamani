@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Domain grammar extension composition for Zamani.
@@ -89,11 +88,7 @@ use std::sync::Arc;
 use crate::frontend::lexer::token_kind::TokenKind;
 
 use super::extensions::{
-    ExtensionError,
-    ExtensionErrorKind,
-    ExtensionId,
-    ExtensionParseContext,
-    ExtensionPoint,
+    ExtensionError, ExtensionErrorKind, ExtensionId, ExtensionParseContext, ExtensionPoint,
     GrammarExtension,
 };
 
@@ -145,13 +140,11 @@ impl<N> DomainExtensionSet<N> {
         let id = handler.descriptor().id().clone();
 
         if self.handlers.contains_key(&id) {
-            return Err(
-                ExtensionError::new(
-                    ExtensionErrorKind::DuplicateExtension,
-                    format!("domain extension {id} is already registered"),
-                )
-                .with_extension(id),
-            );
+            return Err(ExtensionError::new(
+                ExtensionErrorKind::DuplicateExtension,
+                format!("domain extension {id} is already registered"),
+            )
+            .with_extension(id));
         }
 
         self.handlers.insert(id, handler);
@@ -179,9 +172,7 @@ impl<N> DomainExtensionSet<N> {
     /// Iterate over handlers in deterministic extension-ID order.
     ///
     /// The returned iterator does not permit mutation of the collection.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &Arc<dyn GrammarExtension<N>>> {
+    pub fn iter(&self) -> impl Iterator<Item = &Arc<dyn GrammarExtension<N>>> {
         self.handlers.values()
     }
 
@@ -191,9 +182,7 @@ impl<N> DomainExtensionSet<N> {
     /// The returned list can be passed directly to
     /// `super::grammar::dispatch_extension`.
     #[must_use]
-    pub fn handlers_for_dispatch(
-        &self,
-    ) -> Vec<Arc<dyn GrammarExtension<N>>> {
+    pub fn handlers_for_dispatch(&self) -> Vec<Arc<dyn GrammarExtension<N>>> {
         self.handlers.values().cloned().collect()
     }
 
@@ -252,15 +241,8 @@ mod tests {
     use crate::frontend::lexer::token_kind::TokenKind;
 
     use super::super::extensions::{
-        ExtensionApiCompatibility,
-        ExtensionDescriptor,
-        ExtensionError,
-        ExtensionId,
-        ExtensionMatch,
-        ExtensionParseContext,
-        ExtensionPoint,
-        ExtensionVersion,
-        GrammarExtension,
+        ExtensionApiCompatibility, ExtensionDescriptor, ExtensionError, ExtensionId,
+        ExtensionMatch, ExtensionParseContext, ExtensionPoint, ExtensionVersion, GrammarExtension,
     };
 
     struct TestExtension {
@@ -269,12 +251,10 @@ mod tests {
 
     impl TestExtension {
         fn new(id: &str) -> Self {
-            let extension_id =
-                ExtensionId::new(id).expect("test extension ID should be valid");
+            let extension_id = ExtensionId::new(id).expect("test extension ID should be valid");
 
-            let compatibility =
-                ExtensionApiCompatibility::new(1, 0, None)
-                    .expect("test compatibility should be valid");
+            let compatibility = ExtensionApiCompatibility::new(1, 0, None)
+                .expect("test compatibility should be valid");
 
             let descriptor = ExtensionDescriptor::new(
                 extension_id,
@@ -293,14 +273,8 @@ mod tests {
             &self.descriptor
         }
 
-        fn probe(
-            &self,
-            point: ExtensionPoint,
-            lookahead: &[TokenKind],
-        ) -> ExtensionMatch {
-            if point == ExtensionPoint::Item
-                && lookahead.first() == Some(&TokenKind::Identifier)
-            {
+        fn probe(&self, point: ExtensionPoint, lookahead: &[TokenKind]) -> ExtensionMatch {
+            if point == ExtensionPoint::Item && lookahead.first() == Some(&TokenKind::Identifier) {
                 ExtensionMatch::Match
             } else {
                 ExtensionMatch::NoMatch
@@ -406,11 +380,7 @@ mod tests {
 
         assert_eq!(
             ids,
-            [
-                "domain.classical",
-                "domain.quantum",
-                "vendor.example",
-            ]
+            ["domain.classical", "domain.quantum", "vendor.example",]
         );
     }
 

@@ -66,9 +66,8 @@
 
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::semantic::incremental::{
-    invalidate_changed, CacheError, CacheState, DependencyGraph,
-    DependencyGraphError, InvalidationError, InvalidationPlan,
-    IncrementalError, SemanticCache,
+    invalidate_changed, CacheError, CacheState, DependencyGraph, DependencyGraphError,
+    IncrementalError, InvalidationError, InvalidationPlan, SemanticCache,
 };
 
 use std::collections::BTreeSet;
@@ -127,9 +126,7 @@ fn seeded_cache(nodes: impl IntoIterator<Item = NodeId>) -> SemanticCache<String
 }
 
 /// Collect node IDs without changing their observed ordering.
-fn ordered_nodes(
-    nodes: impl IntoIterator<Item = NodeId>,
-) -> Vec<NodeId> {
+fn ordered_nodes(nodes: impl IntoIterator<Item = NodeId>) -> Vec<NodeId> {
     nodes.into_iter().collect()
 }
 
@@ -158,12 +155,8 @@ fn empty_invalidation_is_a_no_op() {
     let cache_before = cache.clone();
     let graph_before = graph.clone();
 
-    let (plan, report) = invalidate_changed(
-        &graph,
-        &mut cache,
-        std::iter::empty::<NodeId>(),
-    )
-    .expect("an empty change set should produce a valid empty plan");
+    let (plan, report) = invalidate_changed(&graph, &mut cache, std::iter::empty::<NodeId>())
+        .expect("an empty change set should produce a valid empty plan");
 
     assert!(plan.is_empty());
     assert_eq!(plan.changed_count(), 0);
@@ -186,12 +179,8 @@ fn one_changed_prerequisite_invalidates_all_transitive_dependents() {
     let graph = chain_graph();
     let mut cache = seeded_cache([node(1), node(2), node(3), node(4)]);
 
-    let (plan, report) = invalidate_changed(
-        &graph,
-        &mut cache,
-        [node(1)],
-    )
-    .expect("the transitive invalidation plan should succeed");
+    let (plan, report) = invalidate_changed(&graph, &mut cache, [node(1)])
+        .expect("the transitive invalidation plan should succeed");
 
     assert_eq!(
         plan.recompute_order(),
@@ -222,12 +211,8 @@ fn changing_a_dependent_does_not_invalidate_its_prerequisites() {
     let graph = chain_graph();
     let mut cache = seeded_cache([node(1), node(2), node(3), node(4)]);
 
-    let (plan, _) = invalidate_changed(
-        &graph,
-        &mut cache,
-        [node(4)],
-    )
-    .expect("the invalidation plan should succeed");
+    let (plan, _) = invalidate_changed(&graph, &mut cache, [node(4)])
+        .expect("the invalidation plan should succeed");
 
     assert_eq!(plan.recompute_order(), &[node(4)]);
 
@@ -254,10 +239,7 @@ fn duplicate_changed_nodes_are_deduplicated() {
     )
     .expect("duplicate change notifications should be harmless");
 
-    assert_eq!(
-        plan.changed_nodes(),
-        &BTreeSet::from([node(1), node(2)])
-    );
+    assert_eq!(plan.changed_nodes(), &BTreeSet::from([node(1), node(2)]));
 
     assert_eq!(
         plan.recompute_order(),
@@ -282,15 +264,10 @@ fn multiple_independent_changes_produce_a_complete_order() {
         .add_dependency(node(4), node(2))
         .expect("edge should be valid");
 
-    let mut cache =
-        seeded_cache([node(1), node(2), node(3), node(4), node(5)]);
+    let mut cache = seeded_cache([node(1), node(2), node(3), node(4), node(5)]);
 
-    let (plan, report) = invalidate_changed(
-        &graph,
-        &mut cache,
-        [node(2), node(1)],
-    )
-    .expect("multiple changed roots should be supported");
+    let (plan, report) = invalidate_changed(&graph, &mut cache, [node(2), node(1)])
+        .expect("multiple changed roots should be supported");
 
     assert_eq!(
         plan.recompute_order(),
@@ -302,7 +279,10 @@ fn multiple_independent_changes_produce_a_complete_order() {
     assert_eq!(report.retained_values, 4);
 
     assert_eq!(cache.state(node(5)), Some(CacheState::Valid));
-    assert_eq!(cache.get(node(5)).map(String::as_str), Some("semantic-fact-5"));
+    assert_eq!(
+        cache.get(node(5)).map(String::as_str),
+        Some("semantic-fact-5")
+    );
 }
 
 #[test]
@@ -310,12 +290,8 @@ fn an_untracked_changed_node_is_still_included_in_the_plan() {
     let graph = DependencyGraph::new();
     let mut cache = SemanticCache::<String>::new();
 
-    let (plan, report) = invalidate_changed(
-        &graph,
-        &mut cache,
-        [node(99)],
-    )
-    .expect("an untracked changed node should be representable");
+    let (plan, report) = invalidate_changed(&graph, &mut cache, [node(99)])
+        .expect("an untracked changed node should be representable");
 
     assert_eq!(plan.changed_count(), 1);
     assert_eq!(plan.affected_count(), 1);
@@ -337,8 +313,7 @@ fn dependency_graph_is_unchanged_by_invalidation_planning_and_application() {
     let before = graph.clone();
     let mut cache = seeded_cache([node(1), node(2), node(3), node(4)]);
 
-    invalidate_changed(&graph, &mut cache, [node(2)])
-        .expect("invalidation should succeed");
+    invalidate_changed(&graph, &mut cache, [node(2)]).expect("invalidation should succeed");
 
     assert_eq!(graph, before);
     graph
@@ -369,9 +344,7 @@ fn duplicate_dependency_edges_are_idempotent() {
     assert_eq!(graph, before);
     assert_eq!(graph.edge_count(), 1);
 
-    graph
-        .validate()
-        .expect("the graph should remain valid");
+    graph.validate().expect("the graph should remain valid");
 }
 
 #[test]
@@ -437,11 +410,7 @@ fn graph_topological_order_places_prerequisites_before_dependents() {
         .map(|(position, id)| (id, position))
         .collect();
 
-    for (dependent, prerequisite) in [
-        (node(2), node(1)),
-        (node(3), node(2)),
-        (node(4), node(3)),
-    ] {
+    for (dependent, prerequisite) in [(node(2), node(1)), (node(3), node(2)), (node(4), node(3))] {
         assert!(
             positions[&prerequisite] < positions[&dependent],
             "prerequisite {prerequisite} must precede dependent {dependent}"
@@ -457,17 +426,11 @@ fn graph_topological_order_places_prerequisites_before_dependents() {
 fn equivalent_change_sets_produce_identical_plans() {
     let graph = chain_graph();
 
-    let first = InvalidationPlan::build(
-        &graph,
-        [node(3), node(1), node(2), node(1)],
-    )
-    .expect("first plan should succeed");
+    let first = InvalidationPlan::build(&graph, [node(3), node(1), node(2), node(1)])
+        .expect("first plan should succeed");
 
-    let second = InvalidationPlan::build(
-        &graph,
-        [node(2), node(1), node(3)],
-    )
-    .expect("second plan should succeed");
+    let second = InvalidationPlan::build(&graph, [node(2), node(1), node(3)])
+        .expect("second plan should succeed");
 
     assert_eq!(first, second);
     assert_eq!(
@@ -480,15 +443,10 @@ fn equivalent_change_sets_produce_identical_plans() {
 fn repeated_independent_runs_produce_identical_invalidation_results() {
     fn run_once() -> (InvalidationPlan, Vec<Option<CacheState>>, Vec<NodeId>) {
         let graph = chain_graph();
-        let mut cache =
-            seeded_cache([node(1), node(2), node(3), node(4)]);
+        let mut cache = seeded_cache([node(1), node(2), node(3), node(4)]);
 
-        let (plan, _) = invalidate_changed(
-            &graph,
-            &mut cache,
-            [node(1), node(3)],
-        )
-        .expect("invalidation should succeed");
+        let (plan, _) = invalidate_changed(&graph, &mut cache, [node(1), node(3)])
+            .expect("invalidation should succeed");
 
         let states = [node(1), node(2), node(3), node(4)]
             .into_iter()
@@ -531,8 +489,7 @@ fn invalidated_values_are_not_visible_as_current_semantic_facts() {
     let graph = chain_graph();
     let mut cache = seeded_cache([node(1), node(2), node(3), node(4)]);
 
-    invalidate_changed(&graph, &mut cache, [node(2)])
-        .expect("invalidation should succeed");
+    invalidate_changed(&graph, &mut cache, [node(2)]).expect("invalidation should succeed");
 
     for id in [node(2), node(3), node(4)] {
         assert_eq!(cache.get(id), None);
@@ -542,7 +499,10 @@ fn invalidated_values_are_not_visible_as_current_semantic_facts() {
         );
     }
 
-    assert_eq!(cache.get(node(1)).map(String::as_str), Some("semantic-fact-1"));
+    assert_eq!(
+        cache.get(node(1)).map(String::as_str),
+        Some("semantic-fact-1")
+    );
 }
 
 #[test]
@@ -550,8 +510,7 @@ fn recomputation_publishes_a_new_valid_value() {
     let graph = chain_graph();
     let mut cache = seeded_cache([node(1), node(2), node(3), node(4)]);
 
-    invalidate_changed(&graph, &mut cache, [node(2)])
-        .expect("invalidation should succeed");
+    invalidate_changed(&graph, &mut cache, [node(2)]).expect("invalidation should succeed");
 
     cache
         .begin_recompute(node(2))
@@ -576,8 +535,7 @@ fn failed_recomputation_never_exposes_a_stale_value_as_valid() {
     let graph = chain_graph();
     let mut cache = seeded_cache([node(1), node(2), node(3), node(4)]);
 
-    invalidate_changed(&graph, &mut cache, [node(2)])
-        .expect("invalidation should succeed");
+    invalidate_changed(&graph, &mut cache, [node(2)]).expect("invalidation should succeed");
 
     cache
         .begin_recompute(node(2))
@@ -631,10 +589,7 @@ fn invalid_cache_state_transitions_are_rejected() {
         .begin_recompute(node(1))
         .expect_err("a valid entry must be invalidated before recomputation");
 
-    assert!(matches!(
-        begin_error,
-        CacheError::InvalidTransition { .. }
-    ));
+    assert!(matches!(begin_error, CacheError::InvalidTransition { .. }));
 
     let publish_error = cache
         .publish(node(99), String::from("invalid"))
@@ -649,10 +604,7 @@ fn invalid_cache_state_transitions_are_rejected() {
         .mark_failed(node(99))
         .expect_err("a missing, non-computing entry cannot be marked failed");
 
-    assert!(matches!(
-        failed_error,
-        CacheError::InvalidTransition { .. }
-    ));
+    assert!(matches!(failed_error, CacheError::InvalidTransition { .. }));
 }
 
 #[test]
@@ -664,12 +616,8 @@ fn invalidation_of_an_uncached_dependent_creates_an_invalid_entry() {
         .insert_valid(node(1), String::from("prerequisite"))
         .expect("seeding should succeed");
 
-    let (_, report) = invalidate_changed(
-        &graph,
-        &mut cache,
-        [node(1)],
-    )
-    .expect("invalidation should succeed");
+    let (_, report) =
+        invalidate_changed(&graph, &mut cache, [node(1)]).expect("invalidation should succeed");
 
     assert_eq!(report.affected_entries, 4);
     assert_eq!(report.retained_values, 1);
@@ -743,12 +691,8 @@ fn large_representable_node_ids_are_not_treated_as_hardware_limits() {
         .insert_valid(large_id, String::from("large-id-fact"))
         .expect("a representable node ID should be cacheable");
 
-    let (plan, report) = invalidate_changed(
-        &graph,
-        &mut cache,
-        [large_id],
-    )
-    .expect("large IDs should participate in ordinary invalidation");
+    let (plan, report) = invalidate_changed(&graph, &mut cache, [large_id])
+        .expect("large IDs should participate in ordinary invalidation");
 
     assert_eq!(plan.changed_count(), 1);
     assert_eq!(plan.affected_count(), 1);
@@ -774,12 +718,8 @@ fn incremental_infrastructure_handles_a_growing_dependency_chain() {
 
     let mut cache = seeded_cache((1..=count).map(node));
 
-    let (plan, report) = invalidate_changed(
-        &graph,
-        &mut cache,
-        [node(1)],
-    )
-    .expect("the full chain should be invalidated");
+    let (plan, report) = invalidate_changed(&graph, &mut cache, [node(1)])
+        .expect("the full chain should be invalidated");
 
     assert_eq!(plan.affected_count(), count as usize);
     assert_eq!(plan.recompute_order().len(), count as usize);
@@ -791,10 +731,7 @@ fn incremental_infrastructure_handles_a_growing_dependency_chain() {
 
     for id in 1..=count {
         assert_eq!(cache.get(node(id)), None);
-        assert_eq!(
-            cache.state(node(id)),
-            Some(CacheState::Invalidated)
-        );
+        assert_eq!(cache.state(node(id)), Some(CacheState::Invalidated));
     }
 }
 
@@ -864,9 +801,7 @@ fn cache_revisions_advance_on_successful_mutations() {
     // A rejected transition must not advance the revision.
     assert_eq!(cache.revision(), after_insert);
 
-    cache
-        .remove(node(1))
-        .expect("removal should succeed");
+    cache.remove(node(1)).expect("removal should succeed");
 
     assert!(cache.revision() > after_insert);
 }
@@ -874,20 +809,10 @@ fn cache_revisions_advance_on_successful_mutations() {
 #[test]
 fn invalidation_does_not_make_unaffected_cache_entries_stale() {
     let graph = chain_graph();
-    let mut cache = seeded_cache([
-        node(1),
-        node(2),
-        node(3),
-        node(4),
-        node(100),
-    ]);
+    let mut cache = seeded_cache([node(1), node(2), node(3), node(4), node(100)]);
 
-    let (_, report) = invalidate_changed(
-        &graph,
-        &mut cache,
-        [node(3)],
-    )
-    .expect("invalidation should succeed");
+    let (_, report) =
+        invalidate_changed(&graph, &mut cache, [node(3)]).expect("invalidation should succeed");
 
     assert_eq!(report.affected_entries, 2);
     assert_eq!(report.retained_values, 2);
@@ -898,7 +823,16 @@ fn invalidation_does_not_make_unaffected_cache_entries_stale() {
     assert_eq!(cache.state(node(4)), Some(CacheState::Invalidated));
     assert_eq!(cache.state(node(100)), Some(CacheState::Valid));
 
-    assert_eq!(cache.get(node(1)).map(String::as_str), Some("semantic-fact-1"));
-    assert_eq!(cache.get(node(2)).map(String::as_str), Some("semantic-fact-2"));
-    assert_eq!(cache.get(node(100)).map(String::as_str), Some("semantic-fact-100"));
+    assert_eq!(
+        cache.get(node(1)).map(String::as_str),
+        Some("semantic-fact-1")
+    );
+    assert_eq!(
+        cache.get(node(2)).map(String::as_str),
+        Some("semantic-fact-2")
+    );
+    assert_eq!(
+        cache.get(node(100)).map(String::as_str),
+        Some("semantic-fact-100")
+    );
 }

@@ -472,9 +472,7 @@ impl fmt::Display for MatchValidationError {
             }
 
             Self::SelfReferentialScrutinee => {
-                formatter.write_str(
-                    "match expression cannot use itself as its scrutinee",
-                )
+                formatter.write_str("match expression cannot use itself as its scrutinee")
             }
 
             Self::SelfReferentialArm { arm_index } => {
@@ -555,11 +553,7 @@ impl MatchExpression {
     /// This constructor does not rewrite the supplied node kind.
     /// [`Self::validate_structure`] can therefore be used to validate it.
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        scrutinee: NodeId,
-        arms: Vec<MatchArm>,
-    ) -> Self {
+    pub fn from_node(node: Node, scrutinee: NodeId, arms: Vec<MatchArm>) -> Self {
         Self {
             node,
             scrutinee,
@@ -666,20 +660,20 @@ impl MatchExpression {
     ///
     /// No AST graph lookup is performed.
     pub fn child_ids(&self) -> impl Iterator<Item = NodeId> + '_ {
-        self.arms.iter().flat_map(|arm| {
-            core::iter::once(arm.pattern())
-                .chain(arm.guard())
-                .chain(core::iter::once(arm.body()))
-        })
-        .chain(core::iter::once(self.scrutinee))
+        self.arms
+            .iter()
+            .flat_map(|arm| {
+                core::iter::once(arm.pattern())
+                    .chain(arm.guard())
+                    .chain(core::iter::once(arm.body()))
+            })
+            .chain(core::iter::once(self.scrutinee))
     }
 
     /// Validates invariants that can be checked without access to the complete
     /// AST graph or semantic environment.
     pub fn validate_structure(&self) -> Result<(), MatchValidationError> {
-        if self.node.kind()
-            != NodeKind::Core(CoreNodeKind::MatchExpression)
-        {
+        if self.node.kind() != NodeKind::Core(CoreNodeKind::MatchExpression) {
             return Err(MatchValidationError::InvalidMatchNodeKind {
                 actual: self.node.kind().clone(),
             });
@@ -691,9 +685,7 @@ impl MatchExpression {
 
         for (arm_index, arm) in self.arms.iter().enumerate() {
             if arm.id() == self.id() {
-                return Err(MatchValidationError::MatchNodeUsedAsArm {
-                    arm_index,
-                });
+                return Err(MatchValidationError::MatchNodeUsedAsArm { arm_index });
             }
 
             if arm.node.kind() != NodeKind::Core(CoreNodeKind::MatchArm) {
@@ -704,23 +696,17 @@ impl MatchExpression {
             }
 
             if arm.pattern == arm.id() {
-                return Err(MatchValidationError::SelfReferentialPattern {
-                    arm_index,
-                });
+                return Err(MatchValidationError::SelfReferentialPattern { arm_index });
             }
 
             if let Some(guard) = arm.guard {
                 if guard == arm.id() {
-                    return Err(MatchValidationError::SelfReferentialGuard {
-                        arm_index,
-                    });
+                    return Err(MatchValidationError::SelfReferentialGuard { arm_index });
                 }
             }
 
             if arm.body == arm.id() {
-                return Err(MatchValidationError::SelfReferentialBody {
-                    arm_index,
-                });
+                return Err(MatchValidationError::SelfReferentialBody { arm_index });
             }
 
             if let Some(guard) = arm.guard {
@@ -748,12 +734,7 @@ impl MatchExpression {
         }
 
         for (first_index, first) in self.arms.iter().enumerate() {
-            for (second_index, second) in self
-                .arms
-                .iter()
-                .enumerate()
-                .skip(first_index + 1)
-            {
+            for (second_index, second) in self.arms.iter().enumerate().skip(first_index + 1) {
                 if first.id() == second.id() {
                     return Err(MatchValidationError::DuplicateArmId {
                         first_index,
@@ -777,12 +758,7 @@ impl AstNode for MatchExpression {
 impl MatchArm {
     /// Creates a match arm from an existing common AST node.
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        pattern: NodeId,
-        guard: Option<NodeId>,
-        body: NodeId,
-    ) -> Self {
+    pub fn from_node(node: Node, pattern: NodeId, guard: Option<NodeId>, body: NodeId) -> Self {
         Self {
             node,
             pattern,
@@ -802,12 +778,7 @@ impl MatchArm {
         body: NodeId,
     ) -> Self {
         Self {
-            node: Node::new(
-                id,
-                NodeKind::Core(CoreNodeKind::MatchArm),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, NodeKind::Core(CoreNodeKind::MatchArm), span, metadata),
             pattern,
             guard,
             body,
@@ -879,16 +850,12 @@ impl MatchArm {
         }
 
         if self.pattern == self.id() {
-            return Err(MatchValidationError::SelfReferentialPattern {
-                arm_index: 0,
-            });
+            return Err(MatchValidationError::SelfReferentialPattern { arm_index: 0 });
         }
 
         if let Some(guard) = self.guard {
             if guard == self.id() {
-                return Err(MatchValidationError::SelfReferentialGuard {
-                    arm_index: 0,
-                });
+                return Err(MatchValidationError::SelfReferentialGuard { arm_index: 0 });
             }
 
             if guard == self.pattern {
@@ -907,9 +874,7 @@ impl MatchArm {
         }
 
         if self.body == self.id() {
-            return Err(MatchValidationError::SelfReferentialBody {
-                arm_index: 0,
-            });
+            return Err(MatchValidationError::SelfReferentialBody { arm_index: 0 });
         }
 
         if self.pattern == self.body {
@@ -947,13 +912,8 @@ mod tests {
 
     #[test]
     fn match_expression_uses_match_node_kind() {
-        let expression = MatchExpression::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(2),
-            Vec::new(),
-        );
+        let expression =
+            MatchExpression::new(node_id(1), span(), metadata(), node_id(2), Vec::new());
 
         assert_eq!(
             expression.node().kind(),
@@ -963,30 +923,15 @@ mod tests {
 
     #[test]
     fn match_arm_uses_match_arm_node_kind() {
-        let arm = MatchArm::new(
-            node_id(2),
-            span(),
-            metadata(),
-            node_id(3),
-            None,
-            node_id(4),
-        );
+        let arm = MatchArm::new(node_id(2), span(), metadata(), node_id(3), None, node_id(4));
 
-        assert_eq!(
-            arm.node().kind(),
-            NodeKind::Core(CoreNodeKind::MatchArm)
-        );
+        assert_eq!(arm.node().kind(), NodeKind::Core(CoreNodeKind::MatchArm));
     }
 
     #[test]
     fn empty_match_is_structurally_valid() {
-        let expression = MatchExpression::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(2),
-            Vec::new(),
-        );
+        let expression =
+            MatchExpression::new(node_id(1), span(), metadata(), node_id(2), Vec::new());
 
         assert!(expression.validate_structure().is_ok());
     }
@@ -1002,26 +947,16 @@ mod tests {
             node_id(5),
         );
 
-        let expression = MatchExpression::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(6),
-            vec![arm],
-        );
+        let expression =
+            MatchExpression::new(node_id(1), span(), metadata(), node_id(6), vec![arm]);
 
         assert!(expression.validate_structure().is_ok());
     }
 
     #[test]
     fn self_referential_scrutinee_is_rejected() {
-        let expression = MatchExpression::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(1),
-            Vec::new(),
-        );
+        let expression =
+            MatchExpression::new(node_id(1), span(), metadata(), node_id(1), Vec::new());
 
         assert_eq!(
             expression.validate_structure(),
@@ -1031,30 +966,16 @@ mod tests {
 
     #[test]
     fn self_referential_arm_is_rejected() {
-        let arm = MatchArm::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(2),
-            None,
-            node_id(3),
-        );
+        let arm = MatchArm::new(node_id(1), span(), metadata(), node_id(2), None, node_id(3));
 
-        let expression = MatchExpression::new(
-            node_id(4),
-            span(),
-            metadata(),
-            node_id(5),
-            vec![arm],
-        );
+        let expression =
+            MatchExpression::new(node_id(4), span(), metadata(), node_id(5), vec![arm]);
 
         let result = expression.validate_structure();
 
         assert_eq!(
             result,
-            Err(MatchValidationError::MatchNodeUsedAsArm {
-                arm_index: 0
-            })
+            Err(MatchValidationError::MatchNodeUsedAsArm { arm_index: 0 })
         );
     }
 
@@ -1069,13 +990,8 @@ mod tests {
             node_id(4),
         );
 
-        let expression = MatchExpression::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(5),
-            vec![arm],
-        );
+        let expression =
+            MatchExpression::new(node_id(1), span(), metadata(), node_id(5), vec![arm]);
 
         assert_eq!(
             expression.validate_structure(),
@@ -1088,22 +1004,10 @@ mod tests {
 
     #[test]
     fn pattern_body_alias_is_rejected() {
-        let arm = MatchArm::new(
-            node_id(2),
-            span(),
-            metadata(),
-            node_id(3),
-            None,
-            node_id(3),
-        );
+        let arm = MatchArm::new(node_id(2), span(), metadata(), node_id(3), None, node_id(3));
 
-        let expression = MatchExpression::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(5),
-            vec![arm],
-        );
+        let expression =
+            MatchExpression::new(node_id(1), span(), metadata(), node_id(5), vec![arm]);
 
         assert_eq!(
             expression.validate_structure(),
@@ -1125,14 +1029,7 @@ mod tests {
             node_id(5),
         );
 
-        let second = MatchArm::new(
-            node_id(6),
-            span(),
-            metadata(),
-            node_id(7),
-            None,
-            node_id(8),
-        );
+        let second = MatchArm::new(node_id(6), span(), metadata(), node_id(7), None, node_id(8));
 
         let expression = MatchExpression::new(
             node_id(1),
@@ -1168,20 +1065,12 @@ mod tests {
             node_id(5),
         );
 
-        let original = MatchExpression::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(6),
-            vec![arm],
-        );
+        let original = MatchExpression::new(node_id(1), span(), metadata(), node_id(6), vec![arm]);
 
-        let encoded =
-            serde_json::to_string(&original).expect("serialization must succeed");
+        let encoded = serde_json::to_string(&original).expect("serialization must succeed");
 
         let decoded: MatchExpression =
-            serde_json::from_str(&encoded)
-                .expect("deserialization must succeed");
+            serde_json::from_str(&encoded).expect("deserialization must succeed");
 
         assert_eq!(original, decoded);
     }

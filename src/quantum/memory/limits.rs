@@ -173,26 +173,22 @@ pub const DEFAULT_MAX_DEVICE_BYTES: u64 = 64 * 1024 * 1024 * 1024;
 /// Default maximum temporary device/GPU memory.
 ///
 /// 16 GiB.
-pub const DEFAULT_MAX_TEMPORARY_DEVICE_BYTES: u64 =
-    16 * 1024 * 1024 * 1024;
+pub const DEFAULT_MAX_TEMPORARY_DEVICE_BYTES: u64 = 16 * 1024 * 1024 * 1024;
 
 /// Default maximum distributed memory represented by one memory domain.
 ///
 /// 1 TiB.
-pub const DEFAULT_MAX_DISTRIBUTED_BYTES: u64 =
-    1024 * 1024 * 1024 * 1024;
+pub const DEFAULT_MAX_DISTRIBUTED_BYTES: u64 = 1024 * 1024 * 1024 * 1024;
 
 /// Default maximum bytes in one quantum-state allocation.
 ///
 /// 64 GiB.
-pub const DEFAULT_MAX_STATE_BYTES: u64 =
-    64 * 1024 * 1024 * 1024;
+pub const DEFAULT_MAX_STATE_BYTES: u64 = 64 * 1024 * 1024 * 1024;
 
 /// Default maximum bytes in one temporary state allocation.
 ///
 /// 16 GiB.
-pub const DEFAULT_MAX_TEMPORARY_STATE_BYTES: u64 =
-    16 * 1024 * 1024 * 1024;
+pub const DEFAULT_MAX_TEMPORARY_STATE_BYTES: u64 = 16 * 1024 * 1024 * 1024;
 
 /// Default maximum number of state amplitudes/elements.
 pub const DEFAULT_MAX_STATE_ELEMENTS: u64 = 1u64 << 36;
@@ -200,14 +196,12 @@ pub const DEFAULT_MAX_STATE_ELEMENTS: u64 = 1u64 << 36;
 /// Default maximum snapshot size.
 ///
 /// 64 GiB.
-pub const DEFAULT_MAX_SNAPSHOT_BYTES: u64 =
-    64 * 1024 * 1024 * 1024;
+pub const DEFAULT_MAX_SNAPSHOT_BYTES: u64 = 64 * 1024 * 1024 * 1024;
 
 /// Default maximum checkpoint size.
 ///
 /// 64 GiB.
-pub const DEFAULT_MAX_CHECKPOINT_BYTES: u64 =
-    64 * 1024 * 1024 * 1024;
+pub const DEFAULT_MAX_CHECKPOINT_BYTES: u64 = 64 * 1024 * 1024 * 1024;
 
 /// Default maximum tensor rank.
 pub const DEFAULT_MAX_TENSOR_RANK: u64 = 64;
@@ -227,8 +221,7 @@ pub const DEFAULT_MAX_TENSORS: u64 = 1_000_000;
 pub const DEFAULT_MAX_DISTRIBUTED_PARTITIONS: u64 = 1_000_000;
 
 /// Default maximum bytes in one distributed partition.
-pub const DEFAULT_MAX_DISTRIBUTED_PARTITION_BYTES: u64 =
-    64 * 1024 * 1024 * 1024;
+pub const DEFAULT_MAX_DISTRIBUTED_PARTITION_BYTES: u64 = 64 * 1024 * 1024 * 1024;
 
 /// Default maximum number of qubits per dense state-vector allocation.
 ///
@@ -398,64 +391,34 @@ pub enum MemoryLimitConfigError {
     },
 
     /// Temporary host memory exceeds total host memory.
-    TemporaryHostExceedsHost {
-        temporary: u64,
-        host: u64,
-    },
+    TemporaryHostExceedsHost { temporary: u64, host: u64 },
 
     /// Persistent host memory exceeds total host memory.
-    PersistentHostExceedsHost {
-        persistent: u64,
-        host: u64,
-    },
+    PersistentHostExceedsHost { persistent: u64, host: u64 },
 
     /// Temporary device memory exceeds total device memory.
-    TemporaryDeviceExceedsDevice {
-        temporary: u64,
-        device: u64,
-    },
+    TemporaryDeviceExceedsDevice { temporary: u64, device: u64 },
 
     /// Temporary state memory exceeds total state memory.
-    TemporaryStateExceedsState {
-        temporary: u64,
-        state: u64,
-    },
+    TemporaryStateExceedsState { temporary: u64, state: u64 },
 
     /// State memory exceeds host memory.
-    StateExceedsHost {
-        state: u64,
-        host: u64,
-    },
+    StateExceedsHost { state: u64, host: u64 },
 
     /// State-vector qubit policy exceeds the global qubit policy.
-    StateVectorQubitsExceedGlobal {
-        state_vector: u64,
-        qubits: u64,
-    },
+    StateVectorQubitsExceedGlobal { state_vector: u64, qubits: u64 },
 
     /// Density-matrix qubit policy exceeds the global qubit policy.
-    DensityMatrixQubitsExceedGlobal {
-        density_matrix: u64,
-        qubits: u64,
-    },
+    DensityMatrixQubitsExceedGlobal { density_matrix: u64, qubits: u64 },
 
     /// Tensor-network qubit policy exceeds the global qubit policy.
-    TensorNetworkQubitsExceedGlobal {
-        tensor_network: u64,
-        qubits: u64,
-    },
+    TensorNetworkQubitsExceedGlobal { tensor_network: u64, qubits: u64 },
 
     /// Distributed partition bytes exceeds distributed capacity.
-    PartitionExceedsDistributed {
-        partition: u64,
-        distributed: u64,
-    },
+    PartitionExceedsDistributed { partition: u64, distributed: u64 },
 
     /// A tensor dimension exceeds the total tensor element safety boundary.
-    TensorDimensionExceedsElementLimit {
-        dimension: u64,
-        max_elements: u64,
-    },
+    TensorDimensionExceedsElementLimit { dimension: u64, max_elements: u64 },
 }
 
 impl fmt::Display for MemoryLimitConfigError {
@@ -465,10 +428,7 @@ impl fmt::Display for MemoryLimitConfigError {
                 write!(f, "memory limit `{field}` must be greater than zero")
             }
 
-            Self::TemporaryHostExceedsHost {
-                temporary,
-                host,
-            } => {
+            Self::TemporaryHostExceedsHost { temporary, host } => {
                 write!(
                     f,
                     "temporary host memory limit {temporary} exceeds \
@@ -476,10 +436,7 @@ impl fmt::Display for MemoryLimitConfigError {
                 )
             }
 
-            Self::PersistentHostExceedsHost {
-                persistent,
-                host,
-            } => {
+            Self::PersistentHostExceedsHost { persistent, host } => {
                 write!(
                     f,
                     "persistent host memory limit {persistent} exceeds \
@@ -487,10 +444,7 @@ impl fmt::Display for MemoryLimitConfigError {
                 )
             }
 
-            Self::TemporaryDeviceExceedsDevice {
-                temporary,
-                device,
-            } => {
+            Self::TemporaryDeviceExceedsDevice { temporary, device } => {
                 write!(
                     f,
                     "temporary device memory limit {temporary} exceeds \
@@ -498,10 +452,7 @@ impl fmt::Display for MemoryLimitConfigError {
                 )
             }
 
-            Self::TemporaryStateExceedsState {
-                temporary,
-                state,
-            } => {
+            Self::TemporaryStateExceedsState { temporary, state } => {
                 write!(
                     f,
                     "temporary state memory limit {temporary} exceeds \
@@ -591,11 +542,7 @@ pub struct MemoryLimitViolation {
 impl MemoryLimitViolation {
     /// Creates a new resource-limit violation.
     #[must_use]
-    pub const fn new(
-        kind: MemoryLimitKind,
-        requested: u64,
-        maximum: u64,
-    ) -> Self {
+    pub const fn new(kind: MemoryLimitKind, requested: u64, maximum: u64) -> Self {
         Self {
             kind,
             requested,
@@ -687,9 +634,7 @@ impl fmt::Display for MemoryEstimateError {
                 f.write_str("memory element-count calculation overflowed")
             }
 
-            Self::ByteCountOverflow => {
-                f.write_str("memory byte-count calculation overflowed")
-            }
+            Self::ByteCountOverflow => f.write_str("memory byte-count calculation overflowed"),
 
             Self::PlatformSizeOverflow { bytes } => {
                 write!(
@@ -699,18 +644,16 @@ impl fmt::Display for MemoryEstimateError {
                 )
             }
 
-            Self::InvalidTensorRank => {
-                f.write_str("tensor rank must be greater than zero")
-            }
+            Self::InvalidTensorRank => f.write_str("tensor rank must be greater than zero"),
 
             Self::InvalidTensorDimension => {
                 f.write_str("tensor dimension must be greater than zero")
             }
 
-            Self::InvalidBondDimension => {
-                f.write_str("tensor-network bond dimension must be greater \
-                             than zero")
-            }
+            Self::InvalidBondDimension => f.write_str(
+                "tensor-network bond dimension must be greater \
+                             than zero",
+            ),
         }
     }
 }
@@ -793,9 +736,7 @@ impl MemoryEstimate {
     /// Converts the byte count to `usize` after an explicit checked test.
     pub fn bytes_as_usize(self) -> Result<usize, MemoryEstimateError> {
         usize::try_from(self.bytes)
-            .map_err(|_| MemoryEstimateError::PlatformSizeOverflow {
-                bytes: self.bytes,
-            })
+            .map_err(|_| MemoryEstimateError::PlatformSizeOverflow { bytes: self.bytes })
     }
 }
 
@@ -969,10 +910,7 @@ impl MemoryRequirement {
 
     /// Sets distributed partition size.
     #[must_use]
-    pub const fn with_distributed_partition_bytes(
-        mut self,
-        value: u64,
-    ) -> Self {
+    pub const fn with_distributed_partition_bytes(mut self, value: u64) -> Self {
         self.distributed_partition_bytes = value;
         self
     }
@@ -1208,17 +1146,12 @@ impl MemoryRequirement {
     /// Adds two requirements using checked arithmetic.
     ///
     /// This is used by reservation planning and composite state construction.
-    pub const fn checked_add(
-        self,
-        other: Self,
-    ) -> Result<Self, MemoryEstimateError> {
+    pub const fn checked_add(self, other: Self) -> Result<Self, MemoryEstimateError> {
         macro_rules! add {
             ($left:expr, $right:expr) => {
                 match $left.checked_add($right) {
                     Some(value) => value,
-                    None => {
-                        return Err(MemoryEstimateError::ElementCountOverflow)
-                    }
+                    None => return Err(MemoryEstimateError::ElementCountOverflow),
                 }
             };
         }
@@ -1229,80 +1162,35 @@ impl MemoryRequirement {
             allocations: add!(self.allocations, other.allocations),
 
             host_bytes: add!(self.host_bytes, other.host_bytes),
-            temporary_host_bytes: add!(
-                self.temporary_host_bytes,
-                other.temporary_host_bytes
-            ),
-            persistent_host_bytes: add!(
-                self.persistent_host_bytes,
-                other.persistent_host_bytes
-            ),
-            pinned_host_bytes: add!(
-                self.pinned_host_bytes,
-                other.pinned_host_bytes
-            ),
+            temporary_host_bytes: add!(self.temporary_host_bytes, other.temporary_host_bytes),
+            persistent_host_bytes: add!(self.persistent_host_bytes, other.persistent_host_bytes),
+            pinned_host_bytes: add!(self.pinned_host_bytes, other.pinned_host_bytes),
 
             device_bytes: add!(self.device_bytes, other.device_bytes),
-            temporary_device_bytes: add!(
-                self.temporary_device_bytes,
-                other.temporary_device_bytes
-            ),
+            temporary_device_bytes: add!(self.temporary_device_bytes, other.temporary_device_bytes),
 
-            distributed_bytes: add!(
-                self.distributed_bytes,
-                other.distributed_bytes
-            ),
-            distributed_partitions: add!(
-                self.distributed_partitions,
-                other.distributed_partitions
-            ),
+            distributed_bytes: add!(self.distributed_bytes, other.distributed_bytes),
+            distributed_partitions: add!(self.distributed_partitions, other.distributed_partitions),
             distributed_partition_bytes: add!(
                 self.distributed_partition_bytes,
                 other.distributed_partition_bytes
             ),
 
             state_bytes: add!(self.state_bytes, other.state_bytes),
-            temporary_state_bytes: add!(
-                self.temporary_state_bytes,
-                other.temporary_state_bytes
-            ),
-            state_elements: add!(
-                self.state_elements,
-                other.state_elements
-            ),
+            temporary_state_bytes: add!(self.temporary_state_bytes, other.temporary_state_bytes),
+            state_elements: add!(self.state_elements, other.state_elements),
 
-            snapshot_bytes: add!(
-                self.snapshot_bytes,
-                other.snapshot_bytes
-            ),
-            checkpoint_bytes: add!(
-                self.checkpoint_bytes,
-                other.checkpoint_bytes
-            ),
+            snapshot_bytes: add!(self.snapshot_bytes, other.snapshot_bytes),
+            checkpoint_bytes: add!(self.checkpoint_bytes, other.checkpoint_bytes),
 
             tensor_rank: add!(self.tensor_rank, other.tensor_rank),
-            tensor_dimension: add!(
-                self.tensor_dimension,
-                other.tensor_dimension
-            ),
-            bond_dimension: add!(
-                self.bond_dimension,
-                other.bond_dimension
-            ),
+            tensor_dimension: add!(self.tensor_dimension, other.tensor_dimension),
+            bond_dimension: add!(self.bond_dimension, other.bond_dimension),
             tensors: add!(self.tensors, other.tensors),
 
-            measurement_results: add!(
-                self.measurement_results,
-                other.measurement_results
-            ),
-            metadata_bytes: add!(
-                self.metadata_bytes,
-                other.metadata_bytes
-            ),
-            planning_work: add!(
-                self.planning_work,
-                other.planning_work
-            ),
+            measurement_results: add!(self.measurement_results, other.measurement_results),
+            metadata_bytes: add!(self.metadata_bytes, other.metadata_bytes),
+            planning_work: add!(self.planning_work, other.planning_work),
         })
     }
 }
@@ -1376,23 +1264,18 @@ impl MemoryLimits {
 
             max_host_bytes: DEFAULT_MAX_HOST_BYTES,
             max_temporary_host_bytes: DEFAULT_MAX_TEMPORARY_HOST_BYTES,
-            max_persistent_host_bytes:
-                DEFAULT_MAX_PERSISTENT_HOST_BYTES,
+            max_persistent_host_bytes: DEFAULT_MAX_PERSISTENT_HOST_BYTES,
             max_pinned_host_bytes: DEFAULT_MAX_PINNED_HOST_BYTES,
 
             max_device_bytes: DEFAULT_MAX_DEVICE_BYTES,
-            max_temporary_device_bytes:
-                DEFAULT_MAX_TEMPORARY_DEVICE_BYTES,
+            max_temporary_device_bytes: DEFAULT_MAX_TEMPORARY_DEVICE_BYTES,
 
             max_distributed_bytes: DEFAULT_MAX_DISTRIBUTED_BYTES,
-            max_distributed_partitions:
-                DEFAULT_MAX_DISTRIBUTED_PARTITIONS,
-            max_distributed_partition_bytes:
-                DEFAULT_MAX_DISTRIBUTED_PARTITION_BYTES,
+            max_distributed_partitions: DEFAULT_MAX_DISTRIBUTED_PARTITIONS,
+            max_distributed_partition_bytes: DEFAULT_MAX_DISTRIBUTED_PARTITION_BYTES,
 
             max_state_bytes: DEFAULT_MAX_STATE_BYTES,
-            max_temporary_state_bytes:
-                DEFAULT_MAX_TEMPORARY_STATE_BYTES,
+            max_temporary_state_bytes: DEFAULT_MAX_TEMPORARY_STATE_BYTES,
             max_state_elements: DEFAULT_MAX_STATE_ELEMENTS,
 
             max_snapshot_bytes: DEFAULT_MAX_SNAPSHOT_BYTES,
@@ -1403,15 +1286,11 @@ impl MemoryLimits {
             max_bond_dimension: DEFAULT_MAX_BOND_DIMENSION,
             max_tensors: DEFAULT_MAX_TENSORS,
 
-            max_state_vector_qubits:
-                DEFAULT_MAX_STATE_VECTOR_QUBITS,
-            max_density_matrix_qubits:
-                DEFAULT_MAX_DENSITY_MATRIX_QUBITS,
-            max_tensor_network_qubits:
-                DEFAULT_MAX_TENSOR_NETWORK_QUBITS,
+            max_state_vector_qubits: DEFAULT_MAX_STATE_VECTOR_QUBITS,
+            max_density_matrix_qubits: DEFAULT_MAX_DENSITY_MATRIX_QUBITS,
+            max_tensor_network_qubits: DEFAULT_MAX_TENSOR_NETWORK_QUBITS,
 
-            max_measurement_results:
-                DEFAULT_MAX_MEASUREMENT_RESULTS,
+            max_measurement_results: DEFAULT_MAX_MEASUREMENT_RESULTS,
             max_metadata_bytes: DEFAULT_MAX_METADATA_BYTES,
             max_planning_work: DEFAULT_MAX_PLANNING_WORK,
         }
@@ -1427,34 +1306,23 @@ impl MemoryLimits {
             max_allocations: 100_000,
 
             max_host_bytes: 4 * 1024 * 1024 * 1024,
-            max_temporary_host_bytes:
-                1024 * 1024 * 1024,
-            max_persistent_host_bytes:
-                4 * 1024 * 1024 * 1024,
-            max_pinned_host_bytes:
-                512 * 1024 * 1024,
+            max_temporary_host_bytes: 1024 * 1024 * 1024,
+            max_persistent_host_bytes: 4 * 1024 * 1024 * 1024,
+            max_pinned_host_bytes: 512 * 1024 * 1024,
 
-            max_device_bytes:
-                4 * 1024 * 1024 * 1024,
-            max_temporary_device_bytes:
-                1024 * 1024 * 1024,
+            max_device_bytes: 4 * 1024 * 1024 * 1024,
+            max_temporary_device_bytes: 1024 * 1024 * 1024,
 
-            max_distributed_bytes:
-                64 * 1024 * 1024 * 1024,
+            max_distributed_bytes: 64 * 1024 * 1024 * 1024,
             max_distributed_partitions: 4096,
-            max_distributed_partition_bytes:
-                4 * 1024 * 1024 * 1024,
+            max_distributed_partition_bytes: 4 * 1024 * 1024 * 1024,
 
-            max_state_bytes:
-                4 * 1024 * 1024 * 1024,
-            max_temporary_state_bytes:
-                1024 * 1024 * 1024,
+            max_state_bytes: 4 * 1024 * 1024 * 1024,
+            max_temporary_state_bytes: 1024 * 1024 * 1024,
             max_state_elements: 1u64 << 32,
 
-            max_snapshot_bytes:
-                4 * 1024 * 1024 * 1024,
-            max_checkpoint_bytes:
-                4 * 1024 * 1024 * 1024,
+            max_snapshot_bytes: 4 * 1024 * 1024 * 1024,
+            max_checkpoint_bytes: 4 * 1024 * 1024 * 1024,
 
             max_tensor_rank: 32,
             max_tensor_dimension: 65_536,
@@ -1528,39 +1396,31 @@ impl MemoryLimits {
     /// Zero values are allowed. They mean that a resource is disabled.
     pub const fn validate(&self) -> Result<(), MemoryLimitConfigError> {
         if self.max_temporary_host_bytes > self.max_host_bytes {
-            return Err(
-                MemoryLimitConfigError::TemporaryHostExceedsHost {
-                    temporary: self.max_temporary_host_bytes,
-                    host: self.max_host_bytes,
-                },
-            );
+            return Err(MemoryLimitConfigError::TemporaryHostExceedsHost {
+                temporary: self.max_temporary_host_bytes,
+                host: self.max_host_bytes,
+            });
         }
 
         if self.max_persistent_host_bytes > self.max_host_bytes {
-            return Err(
-                MemoryLimitConfigError::PersistentHostExceedsHost {
-                    persistent: self.max_persistent_host_bytes,
-                    host: self.max_host_bytes,
-                },
-            );
+            return Err(MemoryLimitConfigError::PersistentHostExceedsHost {
+                persistent: self.max_persistent_host_bytes,
+                host: self.max_host_bytes,
+            });
         }
 
         if self.max_temporary_device_bytes > self.max_device_bytes {
-            return Err(
-                MemoryLimitConfigError::TemporaryDeviceExceedsDevice {
-                    temporary: self.max_temporary_device_bytes,
-                    device: self.max_device_bytes,
-                },
-            );
+            return Err(MemoryLimitConfigError::TemporaryDeviceExceedsDevice {
+                temporary: self.max_temporary_device_bytes,
+                device: self.max_device_bytes,
+            });
         }
 
         if self.max_temporary_state_bytes > self.max_state_bytes {
-            return Err(
-                MemoryLimitConfigError::TemporaryStateExceedsState {
-                    temporary: self.max_temporary_state_bytes,
-                    state: self.max_state_bytes,
-                },
-            );
+            return Err(MemoryLimitConfigError::TemporaryStateExceedsState {
+                temporary: self.max_temporary_state_bytes,
+                state: self.max_state_bytes,
+            });
         }
 
         if self.max_state_bytes > self.max_host_bytes {
@@ -1571,41 +1431,31 @@ impl MemoryLimits {
         }
 
         if self.max_state_vector_qubits > self.max_qubits {
-            return Err(
-                MemoryLimitConfigError::StateVectorQubitsExceedGlobal {
-                    state_vector: self.max_state_vector_qubits,
-                    qubits: self.max_qubits,
-                },
-            );
+            return Err(MemoryLimitConfigError::StateVectorQubitsExceedGlobal {
+                state_vector: self.max_state_vector_qubits,
+                qubits: self.max_qubits,
+            });
         }
 
         if self.max_density_matrix_qubits > self.max_qubits {
-            return Err(
-                MemoryLimitConfigError::DensityMatrixQubitsExceedGlobal {
-                    density_matrix: self.max_density_matrix_qubits,
-                    qubits: self.max_qubits,
-                },
-            );
+            return Err(MemoryLimitConfigError::DensityMatrixQubitsExceedGlobal {
+                density_matrix: self.max_density_matrix_qubits,
+                qubits: self.max_qubits,
+            });
         }
 
         if self.max_tensor_network_qubits > self.max_qubits {
-            return Err(
-                MemoryLimitConfigError::TensorNetworkQubitsExceedGlobal {
-                    tensor_network: self.max_tensor_network_qubits,
-                    qubits: self.max_qubits,
-                },
-            );
+            return Err(MemoryLimitConfigError::TensorNetworkQubitsExceedGlobal {
+                tensor_network: self.max_tensor_network_qubits,
+                qubits: self.max_qubits,
+            });
         }
 
-        if self.max_distributed_partition_bytes
-            > self.max_distributed_bytes
-        {
-            return Err(
-                MemoryLimitConfigError::PartitionExceedsDistributed {
-                    partition: self.max_distributed_partition_bytes,
-                    distributed: self.max_distributed_bytes,
-                },
-            );
+        if self.max_distributed_partition_bytes > self.max_distributed_bytes {
+            return Err(MemoryLimitConfigError::PartitionExceedsDistributed {
+                partition: self.max_distributed_partition_bytes,
+                distributed: self.max_distributed_bytes,
+            });
         }
 
         Ok(())
@@ -1790,29 +1640,17 @@ impl MemoryLimits {
         if requested <= maximum {
             Ok(())
         } else {
-            Err(MemoryLimitViolation::new(
-                kind, requested, maximum,
-            ))
+            Err(MemoryLimitViolation::new(kind, requested, maximum))
         }
     }
 
     /// Checks logical/physical qubits.
-    pub const fn check_qubits(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
-        Self::check(
-            MemoryLimitKind::Qubits,
-            requested,
-            self.max_qubits,
-        )
+    pub const fn check_qubits(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
+        Self::check(MemoryLimitKind::Qubits, requested, self.max_qubits)
     }
 
     /// Checks classical bits.
-    pub const fn check_classical_bits(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_classical_bits(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::ClassicalBits,
             requested,
@@ -1821,10 +1659,7 @@ impl MemoryLimits {
     }
 
     /// Checks allocation count.
-    pub const fn check_allocations(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_allocations(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::Allocations,
             requested,
@@ -1833,15 +1668,8 @@ impl MemoryLimits {
     }
 
     /// Checks host memory.
-    pub const fn check_host_bytes(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
-        Self::check(
-            MemoryLimitKind::HostBytes,
-            requested,
-            self.max_host_bytes,
-        )
+    pub const fn check_host_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
+        Self::check(MemoryLimitKind::HostBytes, requested, self.max_host_bytes)
     }
 
     /// Checks temporary host memory.
@@ -1881,10 +1709,7 @@ impl MemoryLimits {
     }
 
     /// Checks device memory.
-    pub const fn check_device_bytes(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_device_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::DeviceBytes,
             requested,
@@ -1941,15 +1766,8 @@ impl MemoryLimits {
     }
 
     /// Checks one state allocation.
-    pub const fn check_state_bytes(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
-        Self::check(
-            MemoryLimitKind::StateBytes,
-            requested,
-            self.max_state_bytes,
-        )
+    pub const fn check_state_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
+        Self::check(MemoryLimitKind::StateBytes, requested, self.max_state_bytes)
     }
 
     /// Checks temporary state memory.
@@ -1965,10 +1783,7 @@ impl MemoryLimits {
     }
 
     /// Checks state element count.
-    pub const fn check_state_elements(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_state_elements(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::StateElements,
             requested,
@@ -1977,10 +1792,7 @@ impl MemoryLimits {
     }
 
     /// Checks snapshot size.
-    pub const fn check_snapshot_bytes(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_snapshot_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::SnapshotBytes,
             requested,
@@ -1989,10 +1801,7 @@ impl MemoryLimits {
     }
 
     /// Checks checkpoint size.
-    pub const fn check_checkpoint_bytes(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_checkpoint_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::CheckpointBytes,
             requested,
@@ -2001,22 +1810,12 @@ impl MemoryLimits {
     }
 
     /// Checks tensor rank.
-    pub const fn check_tensor_rank(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
-        Self::check(
-            MemoryLimitKind::TensorRank,
-            requested,
-            self.max_tensor_rank,
-        )
+    pub const fn check_tensor_rank(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
+        Self::check(MemoryLimitKind::TensorRank, requested, self.max_tensor_rank)
     }
 
     /// Checks tensor dimension.
-    pub const fn check_tensor_dimension(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_tensor_dimension(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::TensorDimension,
             requested,
@@ -2025,10 +1824,7 @@ impl MemoryLimits {
     }
 
     /// Checks bond dimension.
-    pub const fn check_bond_dimension(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_bond_dimension(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::BondDimension,
             requested,
@@ -2037,15 +1833,8 @@ impl MemoryLimits {
     }
 
     /// Checks tensor count.
-    pub const fn check_tensors(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
-        Self::check(
-            MemoryLimitKind::Tensors,
-            requested,
-            self.max_tensors,
-        )
+    pub const fn check_tensors(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
+        Self::check(MemoryLimitKind::Tensors, requested, self.max_tensors)
     }
 
     /// Checks state-vector qubit count.
@@ -2097,10 +1886,7 @@ impl MemoryLimits {
     }
 
     /// Checks metadata bytes.
-    pub const fn check_metadata_bytes(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_metadata_bytes(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::MetadataBytes,
             requested,
@@ -2109,10 +1895,7 @@ impl MemoryLimits {
     }
 
     /// Checks deterministic planning work.
-    pub const fn check_planning_work(
-        &self,
-        requested: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_planning_work(&self, requested: u64) -> Result<(), MemoryLimitViolation> {
         Self::check(
             MemoryLimitKind::PlanningWork,
             requested,
@@ -2136,57 +1919,31 @@ impl MemoryLimits {
         self.check_allocations(requirement.allocations())?;
 
         self.check_host_bytes(requirement.host_bytes())?;
-        self.check_temporary_host_bytes(
-            requirement.temporary_host_bytes(),
-        )?;
-        self.check_persistent_host_bytes(
-            requirement.persistent_host_bytes(),
-        )?;
-        self.check_pinned_host_bytes(
-            requirement.pinned_host_bytes(),
-        )?;
+        self.check_temporary_host_bytes(requirement.temporary_host_bytes())?;
+        self.check_persistent_host_bytes(requirement.persistent_host_bytes())?;
+        self.check_pinned_host_bytes(requirement.pinned_host_bytes())?;
 
         self.check_device_bytes(requirement.device_bytes())?;
-        self.check_temporary_device_bytes(
-            requirement.temporary_device_bytes(),
-        )?;
+        self.check_temporary_device_bytes(requirement.temporary_device_bytes())?;
 
-        self.check_distributed_bytes(
-            requirement.distributed_bytes(),
-        )?;
-        self.check_distributed_partitions(
-            requirement.distributed_partitions(),
-        )?;
-        self.check_distributed_partition_bytes(
-            requirement.distributed_partition_bytes(),
-        )?;
+        self.check_distributed_bytes(requirement.distributed_bytes())?;
+        self.check_distributed_partitions(requirement.distributed_partitions())?;
+        self.check_distributed_partition_bytes(requirement.distributed_partition_bytes())?;
 
         self.check_state_bytes(requirement.state_bytes())?;
-        self.check_temporary_state_bytes(
-            requirement.temporary_state_bytes(),
-        )?;
-        self.check_state_elements(
-            requirement.state_elements(),
-        )?;
+        self.check_temporary_state_bytes(requirement.temporary_state_bytes())?;
+        self.check_state_elements(requirement.state_elements())?;
 
         self.check_snapshot_bytes(requirement.snapshot_bytes())?;
-        self.check_checkpoint_bytes(
-            requirement.checkpoint_bytes(),
-        )?;
+        self.check_checkpoint_bytes(requirement.checkpoint_bytes())?;
 
         self.check_tensor_rank(requirement.tensor_rank())?;
-        self.check_tensor_dimension(
-            requirement.tensor_dimension(),
-        )?;
+        self.check_tensor_dimension(requirement.tensor_dimension())?;
         self.check_bond_dimension(requirement.bond_dimension())?;
         self.check_tensors(requirement.tensors())?;
 
-        self.check_measurement_results(
-            requirement.measurement_results(),
-        )?;
-        self.check_metadata_bytes(
-            requirement.metadata_bytes(),
-        )?;
+        self.check_measurement_results(requirement.measurement_results())?;
+        self.check_metadata_bytes(requirement.metadata_bytes())?;
         self.check_planning_work(requirement.planning_work())?;
 
         Ok(())
@@ -2197,10 +1954,7 @@ impl MemoryLimits {
     // -------------------------------------------------------------------------
 
     /// Computes `base^exponent` with checked arithmetic.
-    pub const fn checked_pow_u64(
-        base: u64,
-        exponent: u64,
-    ) -> Result<u64, MemoryEstimateError> {
+    pub const fn checked_pow_u64(base: u64, exponent: u64) -> Result<u64, MemoryEstimateError> {
         let mut result = 1u64;
         let mut power = base;
         let mut remaining = exponent;
@@ -2209,14 +1963,7 @@ impl MemoryLimits {
             if remaining & 1 == 1 {
                 result = match result.checked_mul(power) {
                     Some(value) => value,
-                    None => {
-                        return Err(
-                            MemoryEstimateError::ExponentOverflow {
-                                base,
-                                exponent,
-                            },
-                        )
-                    }
+                    None => return Err(MemoryEstimateError::ExponentOverflow { base, exponent }),
                 };
             }
 
@@ -2225,14 +1972,7 @@ impl MemoryLimits {
             if remaining > 0 {
                 power = match power.checked_mul(power) {
                     Some(value) => value,
-                    None => {
-                        return Err(
-                            MemoryEstimateError::ExponentOverflow {
-                                base,
-                                exponent,
-                            },
-                        )
-                    }
+                    None => return Err(MemoryEstimateError::ExponentOverflow { base, exponent }),
                 };
             }
         }
@@ -2243,18 +1983,14 @@ impl MemoryLimits {
     /// Calculates the number of basis states for `qubits`.
     ///
     /// Equivalent to `2^qubits`, but always checked.
-    pub const fn basis_state_count(
-        qubits: u64,
-    ) -> Result<u64, MemoryEstimateError> {
+    pub const fn basis_state_count(qubits: u64) -> Result<u64, MemoryEstimateError> {
         Self::checked_pow_u64(2, qubits)
     }
 
     /// Calculates the number of elements in a dense density matrix.
     ///
     /// Equivalent to `4^qubits`.
-    pub const fn density_matrix_element_count(
-        qubits: u64,
-    ) -> Result<u64, MemoryEstimateError> {
+    pub const fn density_matrix_element_count(qubits: u64) -> Result<u64, MemoryEstimateError> {
         Self::checked_pow_u64(4, qubits)
     }
 
@@ -2280,11 +2016,7 @@ impl MemoryLimits {
         self.check_state_elements(elements)
             .map_err(|_| MemoryEstimateError::ElementCountOverflow)?;
 
-        let estimate = MemoryEstimate::new(
-            qubits,
-            elements,
-            bytes_per_element,
-        )?;
+        let estimate = MemoryEstimate::new(qubits, elements, bytes_per_element)?;
 
         self.check_state_bytes(estimate.bytes())
             .map_err(|_| MemoryEstimateError::ByteCountOverflow)?;
@@ -2327,17 +2059,12 @@ impl MemoryLimits {
         self.check_density_matrix_qubits(qubits)
             .map_err(|_| MemoryEstimateError::ElementCountOverflow)?;
 
-        let elements =
-            Self::density_matrix_element_count(qubits)?;
+        let elements = Self::density_matrix_element_count(qubits)?;
 
         self.check_state_elements(elements)
             .map_err(|_| MemoryEstimateError::ElementCountOverflow)?;
 
-        let estimate = MemoryEstimate::new(
-            qubits,
-            elements,
-            bytes_per_element,
-        )?;
+        let estimate = MemoryEstimate::new(qubits, elements, bytes_per_element)?;
 
         self.check_state_bytes(estimate.bytes())
             .map_err(|_| MemoryEstimateError::ByteCountOverflow)?;
@@ -2397,12 +2124,9 @@ impl MemoryLimits {
             .map_err(|_| MemoryEstimateError::InvalidTensorRank)?;
 
         self.check_tensor_dimension(dimension)
-            .map_err(|_| {
-                MemoryEstimateError::InvalidTensorDimension
-            })?;
+            .map_err(|_| MemoryEstimateError::InvalidTensorDimension)?;
 
-        let elements =
-            Self::tensor_element_count(rank, dimension)?;
+        let elements = Self::tensor_element_count(rank, dimension)?;
 
         self.check_state_elements(elements)
             .map_err(|_| MemoryEstimateError::ElementCountOverflow)?;
@@ -2435,14 +2159,10 @@ impl MemoryLimits {
             .map_err(|_| MemoryEstimateError::ElementCountOverflow)?;
 
         self.check_tensor_dimension(physical_dimension)
-            .map_err(|_| {
-                MemoryEstimateError::InvalidTensorDimension
-            })?;
+            .map_err(|_| MemoryEstimateError::InvalidTensorDimension)?;
 
         self.check_bond_dimension(bond_dimension)
-            .map_err(|_| {
-                MemoryEstimateError::InvalidBondDimension
-            })?;
+            .map_err(|_| MemoryEstimateError::InvalidBondDimension)?;
 
         if bond_dimension == 0 {
             return Err(MemoryEstimateError::InvalidBondDimension);
@@ -2464,11 +2184,7 @@ impl MemoryLimits {
         self.check_state_elements(elements)
             .map_err(|_| MemoryEstimateError::ElementCountOverflow)?;
 
-        MemoryEstimate::new(
-            qubits,
-            elements,
-            bytes_per_element,
-        )
+        MemoryEstimate::new(qubits, elements, bytes_per_element)
     }
 
     // -------------------------------------------------------------------------
@@ -2506,18 +2222,12 @@ impl MemoryLimits {
     // -------------------------------------------------------------------------
 
     /// Checks a snapshot before serialization.
-    pub const fn check_snapshot(
-        &self,
-        bytes: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_snapshot(&self, bytes: u64) -> Result<(), MemoryLimitViolation> {
         self.check_snapshot_bytes(bytes)
     }
 
     /// Checks a checkpoint before serialization.
-    pub const fn check_checkpoint(
-        &self,
-        bytes: u64,
-    ) -> Result<(), MemoryLimitViolation> {
+    pub const fn check_checkpoint(&self, bytes: u64) -> Result<(), MemoryLimitViolation> {
         self.check_checkpoint_bytes(bytes)
     }
 
@@ -2527,13 +2237,8 @@ impl MemoryLimits {
 
     /// Checks whether a byte requirement can be represented as a platform
     /// `usize`.
-    pub fn check_platform_bytes(
-        bytes: u64,
-    ) -> Result<usize, MemoryEstimateError> {
-        usize::try_from(bytes)
-            .map_err(|_| MemoryEstimateError::PlatformSizeOverflow {
-                bytes,
-            })
+    pub fn check_platform_bytes(bytes: u64) -> Result<usize, MemoryEstimateError> {
+        usize::try_from(bytes).map_err(|_| MemoryEstimateError::PlatformSizeOverflow { bytes })
     }
 }
 
@@ -2562,46 +2267,27 @@ mod tests {
 
     #[test]
     fn basis_state_count_is_checked() {
-        assert_eq!(
-            MemoryLimits::basis_state_count(0).unwrap(),
-            1
-        );
+        assert_eq!(MemoryLimits::basis_state_count(0).unwrap(), 1);
 
-        assert_eq!(
-            MemoryLimits::basis_state_count(1).unwrap(),
-            2
-        );
+        assert_eq!(MemoryLimits::basis_state_count(1).unwrap(), 2);
 
-        assert_eq!(
-            MemoryLimits::basis_state_count(10).unwrap(),
-            1024
-        );
+        assert_eq!(MemoryLimits::basis_state_count(10).unwrap(), 1024);
     }
 
     #[test]
     fn density_matrix_count_is_checked() {
-        assert_eq!(
-            MemoryLimits::density_matrix_element_count(0).unwrap(),
-            1
-        );
+        assert_eq!(MemoryLimits::density_matrix_element_count(0).unwrap(), 1);
 
-        assert_eq!(
-            MemoryLimits::density_matrix_element_count(1).unwrap(),
-            4
-        );
+        assert_eq!(MemoryLimits::density_matrix_element_count(1).unwrap(), 4);
 
-        assert_eq!(
-            MemoryLimits::density_matrix_element_count(2).unwrap(),
-            16
-        );
+        assert_eq!(MemoryLimits::density_matrix_element_count(2).unwrap(), 16);
     }
 
     #[test]
     fn state_vector_complex_f64_estimate_is_correct() {
         let limits = MemoryLimits::production();
 
-        let estimate =
-            limits.estimate_state_vector_complex_f64(10).unwrap();
+        let estimate = limits.estimate_state_vector_complex_f64(10).unwrap();
 
         assert_eq!(estimate.qubits(), 10);
         assert_eq!(estimate.elements(), 1024);
@@ -2613,8 +2299,7 @@ mod tests {
     fn state_vector_complex_f32_estimate_is_correct() {
         let limits = MemoryLimits::production();
 
-        let estimate =
-            limits.estimate_state_vector_complex_f32(10).unwrap();
+        let estimate = limits.estimate_state_vector_complex_f32(10).unwrap();
 
         assert_eq!(estimate.elements(), 1024);
         assert_eq!(estimate.bytes_per_element(), 8);
@@ -2625,8 +2310,7 @@ mod tests {
     fn density_matrix_complex_f64_estimate_is_correct() {
         let limits = MemoryLimits::production();
 
-        let estimate =
-            limits.estimate_density_matrix_complex_f64(4).unwrap();
+        let estimate = limits.estimate_density_matrix_complex_f64(4).unwrap();
 
         assert_eq!(estimate.elements(), 256);
         assert_eq!(estimate.bytes_per_element(), 16);
@@ -2637,40 +2321,29 @@ mod tests {
     fn state_vector_memory_is_exponential() {
         let limits = MemoryLimits::production();
 
-        let small =
-            limits.estimate_state_vector_complex_f64(10).unwrap();
+        let small = limits.estimate_state_vector_complex_f64(10).unwrap();
 
-        let larger =
-            limits.estimate_state_vector_complex_f64(20).unwrap();
+        let larger = limits.estimate_state_vector_complex_f64(20).unwrap();
 
-        assert_eq!(
-            larger.bytes(),
-            small.bytes() * 1024
-        );
+        assert_eq!(larger.bytes(), small.bytes() * 1024);
     }
 
     #[test]
     fn density_matrix_memory_is_four_to_the_n() {
         let limits = MemoryLimits::production();
 
-        let small =
-            limits.estimate_density_matrix_complex_f64(4).unwrap();
+        let small = limits.estimate_density_matrix_complex_f64(4).unwrap();
 
-        let larger =
-            limits.estimate_density_matrix_complex_f64(5).unwrap();
+        let larger = limits.estimate_density_matrix_complex_f64(5).unwrap();
 
-        assert_eq!(
-            larger.bytes(),
-            small.bytes() * 4
-        );
+        assert_eq!(larger.bytes(), small.bytes() * 4);
     }
 
     #[test]
     fn state_vector_limit_is_enforced() {
         let limits = MemoryLimits::strict();
 
-        let result =
-            limits.estimate_state_vector_complex_f64(29);
+        let result = limits.estimate_state_vector_complex_f64(29);
 
         assert!(result.is_err());
     }
@@ -2679,8 +2352,7 @@ mod tests {
     fn density_matrix_limit_is_enforced() {
         let limits = MemoryLimits::strict();
 
-        let result =
-            limits.estimate_density_matrix_complex_f64(15);
+        let result = limits.estimate_density_matrix_complex_f64(15);
 
         assert!(result.is_err());
     }
@@ -2710,24 +2382,18 @@ mod tests {
     fn requirement_rejects_excessive_state_memory() {
         let limits = MemoryLimits::strict();
 
-        let requirement = MemoryRequirement::empty()
-            .with_state_bytes(limits.max_state_bytes() + 1);
+        let requirement = MemoryRequirement::empty().with_state_bytes(limits.max_state_bytes() + 1);
 
         let result = limits.check_requirement(requirement);
 
-        assert_eq!(
-            result.unwrap_err().kind(),
-            MemoryLimitKind::StateBytes
-        );
+        assert_eq!(result.unwrap_err().kind(), MemoryLimitKind::StateBytes);
     }
 
     #[test]
     fn requirement_addition_is_checked() {
-        let left = MemoryRequirement::empty()
-            .with_host_bytes(100);
+        let left = MemoryRequirement::empty().with_host_bytes(100);
 
-        let right = MemoryRequirement::empty()
-            .with_host_bytes(200);
+        let right = MemoryRequirement::empty().with_host_bytes(200);
 
         let combined = left.checked_add(right).unwrap();
 
@@ -2736,11 +2402,9 @@ mod tests {
 
     #[test]
     fn requirement_addition_detects_overflow() {
-        let left = MemoryRequirement::empty()
-            .with_host_bytes(u64::MAX);
+        let left = MemoryRequirement::empty().with_host_bytes(u64::MAX);
 
-        let right = MemoryRequirement::empty()
-            .with_host_bytes(1);
+        let right = MemoryRequirement::empty().with_host_bytes(1);
 
         assert!(left.checked_add(right).is_err());
     }
@@ -2749,68 +2413,44 @@ mod tests {
     fn distributed_partition_is_checked_independently() {
         let limits = MemoryLimits::strict();
 
-        assert!(
-            limits
-                .check_distributed_partition(
-                    limits.max_distributed_partition_bytes()
-                )
-                .is_ok()
-        );
+        assert!(limits
+            .check_distributed_partition(limits.max_distributed_partition_bytes())
+            .is_ok());
 
-        assert!(
-            limits
-                .check_distributed_partition(
-                    limits.max_distributed_partition_bytes() + 1
-                )
-                .is_err()
-        );
+        assert!(limits
+            .check_distributed_partition(limits.max_distributed_partition_bytes() + 1)
+            .is_err());
     }
 
     #[test]
     fn snapshot_limit_is_checked_before_serialization() {
         let limits = MemoryLimits::strict();
 
-        assert!(
-            limits
-                .check_snapshot(limits.max_snapshot_bytes())
-                .is_ok()
-        );
+        assert!(limits.check_snapshot(limits.max_snapshot_bytes()).is_ok());
 
-        assert!(
-            limits
-                .check_snapshot(limits.max_snapshot_bytes() + 1)
-                .is_err()
-        );
+        assert!(limits
+            .check_snapshot(limits.max_snapshot_bytes() + 1)
+            .is_err());
     }
 
     #[test]
     fn checkpoint_limit_is_checked_before_serialization() {
         let limits = MemoryLimits::strict();
 
-        assert!(
-            limits
-                .check_checkpoint(limits.max_checkpoint_bytes())
-                .is_ok()
-        );
+        assert!(limits
+            .check_checkpoint(limits.max_checkpoint_bytes())
+            .is_ok());
 
-        assert!(
-            limits
-                .check_checkpoint(limits.max_checkpoint_bytes() + 1)
-                .is_err()
-        );
+        assert!(limits
+            .check_checkpoint(limits.max_checkpoint_bytes() + 1)
+            .is_err());
     }
 
     #[test]
     fn tensor_element_count_is_checked() {
-        assert_eq!(
-            MemoryLimits::tensor_element_count(2, 4).unwrap(),
-            16
-        );
+        assert_eq!(MemoryLimits::tensor_element_count(2, 4).unwrap(), 16);
 
-        assert_eq!(
-            MemoryLimits::tensor_element_count(3, 2).unwrap(),
-            8
-        );
+        assert_eq!(MemoryLimits::tensor_element_count(3, 2).unwrap(), 8);
     }
 
     #[test]
@@ -2833,14 +2473,7 @@ mod tests {
     fn tensor_network_estimate_is_checked() {
         let limits = MemoryLimits::strict();
 
-        let estimate = limits
-            .estimate_tensor_network(
-                10,
-                2,
-                4,
-                16,
-            )
-            .unwrap();
+        let estimate = limits.estimate_tensor_network(10, 2, 4, 16).unwrap();
 
         assert_eq!(estimate.qubits(), 10);
 
@@ -2861,18 +2494,11 @@ mod tests {
     fn violation_contains_machine_readable_identity() {
         let limits = MemoryLimits::strict();
 
-        let violation =
-            limits.check_qubits(limits.max_qubits() + 1).unwrap_err();
+        let violation = limits.check_qubits(limits.max_qubits() + 1).unwrap_err();
 
         assert_eq!(violation.kind(), MemoryLimitKind::Qubits);
-        assert_eq!(
-            violation.requested(),
-            limits.max_qubits() + 1
-        );
-        assert_eq!(
-            violation.maximum(),
-            limits.max_qubits()
-        );
+        assert_eq!(violation.requested(), limits.max_qubits() + 1);
+        assert_eq!(violation.maximum(), limits.max_qubits());
     }
 
     #[test]
@@ -2890,13 +2516,9 @@ mod tests {
     fn estimate_knows_platform_capacity() {
         let limits = MemoryLimits::production();
 
-        let estimate =
-            limits.estimate_state_vector_complex_f64(10).unwrap();
+        let estimate = limits.estimate_state_vector_complex_f64(10).unwrap();
 
         assert!(estimate.fits_platform_usize());
-        assert_eq!(
-            estimate.bytes_as_usize().unwrap(),
-            16_384usize
-        );
+        assert_eq!(estimate.bytes_as_usize().unwrap(), 16_384usize);
     }
 }

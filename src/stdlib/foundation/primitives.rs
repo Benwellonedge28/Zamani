@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -252,13 +251,7 @@ impl Primitive for char {
 /// This trait describes concrete implementation arithmetic. It does not
 /// define Zamani's source-language overflow policy.
 pub trait PrimitiveInteger:
-    Primitive
-    + Copy
-    + PartialEq
-    + PartialOrd
-    + Send
-    + Sync
-    + 'static
+    Primitive + Copy + PartialEq + PartialOrd + Send + Sync + 'static
 {
     /// Returns the checked sum.
     ///
@@ -369,23 +362,9 @@ macro_rules! impl_unsigned_integer {
     };
 }
 
-impl_signed_integer!(
-    i8,
-    i16,
-    i32,
-    i64,
-    i128,
-    isize,
-);
+impl_signed_integer!(i8, i16, i32, i64, i128, isize,);
 
-impl_unsigned_integer!(
-    u8,
-    u16,
-    u32,
-    u64,
-    u128,
-    usize,
-);
+impl_unsigned_integer!(u8, u16, u32, u64, u128, usize,);
 
 // =============================================================================
 // Floating-point classification
@@ -399,13 +378,7 @@ impl_unsigned_integer!(
 /// Implementations must preserve the classification semantics of their
 /// underlying floating-point representation.
 pub trait PrimitiveFloat:
-    Primitive
-    + Copy
-    + PartialEq
-    + PartialOrd
-    + Send
-    + Sync
-    + 'static
+    Primitive + Copy + PartialEq + PartialOrd + Send + Sync + 'static
 {
     /// Returns whether the value is finite.
     fn is_finite(self) -> bool;
@@ -448,10 +421,7 @@ macro_rules! impl_float {
     };
 }
 
-impl_float!(
-    f32,
-    f64,
-);
+impl_float!(f32, f64,);
 
 // =============================================================================
 // Tests
@@ -459,11 +429,7 @@ impl_float!(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Primitive,
-        PrimitiveFloat,
-        PrimitiveInteger,
-    };
+    use super::{Primitive, PrimitiveFloat, PrimitiveInteger};
 
     // ---------------------------------------------------------------------
     // Primitive metadata
@@ -661,15 +627,9 @@ mod tests {
 
     #[test]
     fn external_primitive_metadata_can_be_added_without_editing_this_file() {
-        assert_eq!(
-            ApplicationScalar::NAME,
-            "ApplicationScalar"
-        );
+        assert_eq!(ApplicationScalar::NAME, "ApplicationScalar");
 
-        assert_eq!(
-            ApplicationScalar::CATEGORY,
-            "application-defined-scalar"
-        );
+        assert_eq!(ApplicationScalar::CATEGORY, "application-defined-scalar");
 
         assert!(ApplicationScalar::IS_NUMERIC);
     }

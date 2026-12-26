@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -123,18 +122,8 @@
 /// addresses, or stable cross-compilation content fingerprints.
 pub mod ids {
     pub use crate::zuir::ids::{
-        BlockId,
-        FunctionId,
-        IdAllocator,
-        IdSpaceExhausted,
-        ModuleId,
-        OperationId,
-        ProgramId,
-        RegionId,
-        SymbolId,
-        TypeId,
-        TypedId,
-        ValueId,
+        BlockId, FunctionId, IdAllocator, IdSpaceExhausted, ModuleId, OperationId, ProgramId,
+        RegionId, SymbolId, TypeId, TypedId, ValueId,
     };
 }
 
@@ -144,10 +133,7 @@ pub mod ids {
 /// metadata, module membership, and dialect requirements.
 pub mod program {
     pub use crate::zuir::ir::program::{
-        DialectName,
-        DialectRequirement,
-        ProgramError,
-        ZuirProgram,
+        DialectName, DialectRequirement, ProgramError, ZuirProgram,
     };
 
     /// ZCIR-facing name for the canonical ZUIR program container.
@@ -159,11 +145,7 @@ pub mod program {
 /// The function payload remains generic because the canonical ZUIR module
 /// container is generic over its function representation.
 pub mod module {
-    pub use crate::zuir::ir::module::{
-        ModuleError,
-        ModuleName,
-        ZuirModule,
-    };
+    pub use crate::zuir::ir::module::{ModuleError, ModuleName, ZuirModule};
 
     /// ZCIR-facing name for the canonical ZUIR module container.
     pub type ZcirModule<F> = ZuirModule<F>;
@@ -172,11 +154,7 @@ pub mod module {
 /// Canonical function declarations, signatures, and bodies.
 pub mod function {
     pub use crate::zuir::ir::function::{
-        FunctionBody,
-        FunctionError,
-        FunctionLinkage,
-        FunctionParameter,
-        FunctionSignature,
+        FunctionBody, FunctionError, FunctionLinkage, FunctionParameter, FunctionSignature,
         ZuirFunction,
     };
 
@@ -193,12 +171,7 @@ pub mod function {
 /// Canonical basic blocks, block arguments, and terminators.
 pub mod block {
     pub use crate::zuir::ir::block::{
-        BlockArgument,
-        BlockError,
-        BlockResult,
-        BlockTerminator,
-        SwitchCase,
-        ZuirBlock,
+        BlockArgument, BlockError, BlockResult, BlockTerminator, SwitchCase, ZuirBlock,
     };
 
     /// ZCIR-facing name for the canonical basic block.
@@ -219,17 +192,10 @@ pub mod block {
 
 /// Canonical operations, operands, results, and operation-local errors.
 pub mod operation {
-    pub use crate::zuir::ir::operand::{
-        OperandError,
-        OperandResult,
-        OperationOperand,
-    };
+    pub use crate::zuir::ir::operand::{OperandError, OperandResult, OperationOperand};
 
     pub use crate::zuir::ir::operation::{
-        OpaqueOperationPayload,
-        OperationError,
-        OperationResultType,
-        ZuirOperation,
+        OpaqueOperationPayload, OperationError, OperationResultType, ZuirOperation,
     };
 
     pub use crate::zuir::ir::result::OperationValueResult;
@@ -256,13 +222,7 @@ pub mod value {
     pub use crate::zuir::ir::result::OperationValueResult;
 
     pub use crate::zuir::ir::use_def::{
-        DefinitionKind,
-        UseDefError,
-        UseDefIndex,
-        UseDefResult,
-        UseSite,
-        ValueDefinition,
-        ValueUse,
+        DefinitionKind, UseDefError, UseDefIndex, UseDefResult, UseSite, ValueDefinition, ValueUse,
     };
 
     /// ZCIR-facing name for a canonical operation-result record.
@@ -281,12 +241,7 @@ pub mod value {
 /// Canonical regions, ownership, isolation, and captures.
 pub mod region {
     pub use crate::zuir::ir::region::{
-        CaptureMode,
-        RegionError,
-        RegionIsolation,
-        RegionKind,
-        RegionOwner,
-        RegionResult,
+        CaptureMode, RegionError, RegionIsolation, RegionKind, RegionOwner, RegionResult,
         ZuirRegion,
     };
 
@@ -305,16 +260,9 @@ pub mod region {
 
 /// Canonical control-flow edges and successor errors.
 pub mod control_flow {
-    pub use crate::zuir::ir::successor::{
-        Successor,
-        SuccessorError,
-        SuccessorResult,
-    };
+    pub use crate::zuir::ir::successor::{Successor, SuccessorError, SuccessorResult};
 
-    pub use crate::zuir::ir::block::{
-        BlockTerminator,
-        SwitchCase,
-    };
+    pub use crate::zuir::ir::block::{BlockTerminator, SwitchCase};
 
     /// ZCIR-facing name for a canonical control-flow successor edge.
     pub type ZcirSuccessor = Successor;
@@ -339,16 +287,8 @@ pub mod control_flow {
 /// unknown effects must not be silently treated as harmless.
 pub mod effects {
     pub use crate::zuir::ir::effects::{
-        declared_operation_effects,
-        validate_operation_effects,
-        EffectClass,
-        EffectCompleteness,
-        EffectDefinition,
-        EffectError,
-        EffectPolicy,
-        EffectProperties,
-        EffectResult,
-        EffectSet,
+        declared_operation_effects, validate_operation_effects, EffectClass, EffectCompleteness,
+        EffectDefinition, EffectError, EffectPolicy, EffectProperties, EffectResult, EffectSet,
         EffectSummary,
     };
 
@@ -380,99 +320,43 @@ pub mod effects {
 // above. They refer to canonical definitions; they do not create new types.
 
 pub use crate::zuir::ir::block::{
-    BlockArgument,
-    BlockError,
-    BlockResult,
-    BlockTerminator,
-    SwitchCase,
-    ZuirBlock,
+    BlockArgument, BlockError, BlockResult, BlockTerminator, SwitchCase, ZuirBlock,
 };
 
 pub use crate::zuir::ir::effects::{
-    EffectClass,
-    EffectCompleteness,
-    EffectDefinition,
-    EffectError,
-    EffectPolicy,
-    EffectProperties,
-    EffectResult,
-    EffectSet,
-    EffectSummary,
+    EffectClass, EffectCompleteness, EffectDefinition, EffectError, EffectPolicy, EffectProperties,
+    EffectResult, EffectSet, EffectSummary,
 };
 
 pub use crate::zuir::ir::function::{
-    FunctionBody,
-    FunctionError,
-    FunctionLinkage,
-    FunctionParameter,
-    FunctionSignature,
+    FunctionBody, FunctionError, FunctionLinkage, FunctionParameter, FunctionSignature,
     ZuirFunction,
 };
 
-pub use crate::zuir::ir::module::{
-    ModuleError,
-    ModuleName,
-    ZuirModule,
-};
+pub use crate::zuir::ir::module::{ModuleError, ModuleName, ZuirModule};
 
-pub use crate::zuir::ir::operand::{
-    OperandError,
-    OperandResult,
-    OperationOperand,
-};
+pub use crate::zuir::ir::operand::{OperandError, OperandResult, OperationOperand};
 
 pub use crate::zuir::ir::operation::{
-    OpaqueOperationPayload,
-    OperationError,
-    OperationResultType,
-    ZuirOperation,
+    OpaqueOperationPayload, OperationError, OperationResultType, ZuirOperation,
 };
 
-pub use crate::zuir::ir::program::{
-    DialectName,
-    DialectRequirement,
-    ProgramError,
-    ZuirProgram,
-};
+pub use crate::zuir::ir::program::{DialectName, DialectRequirement, ProgramError, ZuirProgram};
 
 pub use crate::zuir::ir::region::{
-    CaptureMode,
-    RegionError,
-    RegionIsolation,
-    RegionKind,
-    RegionOwner,
-    RegionResult,
-    ZuirRegion,
+    CaptureMode, RegionError, RegionIsolation, RegionKind, RegionOwner, RegionResult, ZuirRegion,
 };
 
 pub use crate::zuir::ir::result::OperationValueResult;
 
-pub use crate::zuir::ir::successor::{
-    Successor,
-    SuccessorError,
-    SuccessorResult,
-};
+pub use crate::zuir::ir::successor::{Successor, SuccessorError, SuccessorResult};
 
 pub use crate::zuir::ir::use_def::{
-    DefinitionKind,
-    UseDefError,
-    UseDefIndex,
-    UseDefResult,
-    UseSite,
-    ValueDefinition,
-    ValueUse,
+    DefinitionKind, UseDefError, UseDefIndex, UseDefResult, UseSite, ValueDefinition, ValueUse,
 };
 
 // Canonical typed IDs are available from both `ir::ids` and the canonical
 // `crate::zuir::ids` module. They are intentionally not redefined here.
 pub use crate::zuir::ids::{
-    BlockId,
-    FunctionId,
-    ModuleId,
-    OperationId,
-    ProgramId,
-    RegionId,
-    SymbolId,
-    TypeId,
-    ValueId,
+    BlockId, FunctionId, ModuleId, OperationId, ProgramId, RegionId, SymbolId, TypeId, ValueId,
 };

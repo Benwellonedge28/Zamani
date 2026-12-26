@@ -370,30 +370,11 @@ use std::ops::Index;
 
 use super::super::classical::ClassicalBitId;
 use super::super::identity::{
-    AttributeId,
-    BlockId,
-    CapabilityId,
-    ChannelId,
-    ExtensionId,
-    FrameId,
-    FunctionId,
-    ModuleId,
-    NamespaceId,
-    OperationId,
-    ParameterId,
-    ProgramId,
-    PulseId,
-    RegionId,
-    ResourceId,
-    ScheduleId,
-    TypeId,
-    ValueId,
-    WaveformId,
+    AttributeId, BlockId, CapabilityId, ChannelId, ExtensionId, FrameId, FunctionId, ModuleId,
+    NamespaceId, OperationId, ParameterId, ProgramId, PulseId, RegionId, ResourceId, ScheduleId,
+    TypeId, ValueId, WaveformId,
 };
-use super::super::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
+use super::super::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Operand result
@@ -518,19 +499,13 @@ impl OperandKind {
     /// Returns whether this operand identifies a quantum resource.
     #[must_use]
     pub const fn is_quantum(self) -> bool {
-        matches!(
-            self,
-            Self::LogicalQubit | Self::PhysicalQubit
-        )
+        matches!(self, Self::LogicalQubit | Self::PhysicalQubit)
     }
 
     /// Returns whether this operand identifies a classical resource/value.
     #[must_use]
     pub const fn is_classical(self) -> bool {
-        matches!(
-            self,
-            Self::ClassicalBit | Self::Value | Self::Parameter
-        )
+        matches!(self, Self::ClassicalBit | Self::Value | Self::Parameter)
     }
 
     /// Returns whether this operand identifies a control/resource object.
@@ -538,11 +513,7 @@ impl OperandKind {
     pub const fn is_resource_related(self) -> bool {
         matches!(
             self,
-            Self::Channel
-                | Self::Frame
-                | Self::Schedule
-                | Self::Resource
-                | Self::Capability
+            Self::Channel | Self::Frame | Self::Schedule | Self::Resource | Self::Capability
         )
     }
 
@@ -938,10 +909,7 @@ impl Operand {
     ///
     /// This is useful when validating operation-reference graphs.
     #[must_use]
-    pub const fn references_operation(
-        self,
-        operation: OperationId,
-    ) -> bool {
+    pub const fn references_operation(self, operation: OperationId) -> bool {
         match self {
             Self::Operation(candidate) => candidate.value() == operation.value(),
             _ => false,
@@ -1090,10 +1058,7 @@ impl From<AttributeId> for Operand {
 // =============================================================================
 
 impl fmt::Display for Operand {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::LogicalQubit(id) => write!(formatter, "{id}"),
             Self::PhysicalQubit(id) => write!(formatter, "{id}"),
@@ -1133,43 +1098,27 @@ pub enum OperandError {
 
     /// A duplicate operand was found where uniqueness was explicitly
     /// required.
-    DuplicateOperand {
-        operand: Operand,
-    },
+    DuplicateOperand { operand: Operand },
 
     /// A duplicate logical qubit was found.
-    DuplicateLogicalQubit {
-        qubit: QubitId,
-    },
+    DuplicateLogicalQubit { qubit: QubitId },
 
     /// A duplicate physical qubit was found.
-    DuplicatePhysicalQubit {
-        qubit: PhysicalQubitId,
-    },
+    DuplicatePhysicalQubit { qubit: PhysicalQubitId },
 
     /// A duplicate classical bit was found.
-    DuplicateClassicalBit {
-        bit: ClassicalBitId,
-    },
+    DuplicateClassicalBit { bit: ClassicalBitId },
 
     /// An operation referenced itself in a context that forbids
     /// self-reference.
-    SelfReferentialOperation {
-        operation: OperationId,
-    },
+    SelfReferentialOperation { operation: OperationId },
 
     /// The requested index is outside the operand list.
-    IndexOutOfBounds {
-        index: usize,
-        len: usize,
-    },
+    IndexOutOfBounds { index: usize, len: usize },
 }
 
 impl fmt::Display for OperandError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CollectionSizeOverflow => {
                 write!(
@@ -1179,31 +1128,19 @@ impl fmt::Display for OperandError {
             }
 
             Self::DuplicateOperand { operand } => {
-                write!(
-                    formatter,
-                    "duplicate operand {operand}"
-                )
+                write!(formatter, "duplicate operand {operand}")
             }
 
             Self::DuplicateLogicalQubit { qubit } => {
-                write!(
-                    formatter,
-                    "duplicate logical qubit operand {qubit}"
-                )
+                write!(formatter, "duplicate logical qubit operand {qubit}")
             }
 
             Self::DuplicatePhysicalQubit { qubit } => {
-                write!(
-                    formatter,
-                    "duplicate physical qubit operand {qubit}"
-                )
+                write!(formatter, "duplicate physical qubit operand {qubit}")
             }
 
             Self::DuplicateClassicalBit { bit } => {
-                write!(
-                    formatter,
-                    "duplicate classical bit operand {bit}"
-                )
+                write!(formatter, "duplicate classical bit operand {bit}")
             }
 
             Self::SelfReferentialOperation { operation } => {
@@ -1296,18 +1233,12 @@ impl OperandList {
 
     /// Returns the operand at `index`.
     #[must_use]
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> Option<&Operand> {
+    pub fn get(&self, index: usize) -> Option<&Operand> {
         self.operands.get(index)
     }
 
     /// Returns the operand at `index` as a copied value.
-    pub fn get_copy(
-        &self,
-        index: usize,
-    ) -> OperandResult<Operand> {
+    pub fn get_copy(&self, index: usize) -> OperandResult<Operand> {
         self.get(index)
             .copied()
             .ok_or(OperandError::IndexOutOfBounds {
@@ -1335,9 +1266,7 @@ impl OperandList {
     }
 
     /// Returns an iterator over operands in semantic order.
-    pub fn iter(
-        &self,
-    ) -> std::slice::Iter<'_, Operand> {
+    pub fn iter(&self) -> std::slice::Iter<'_, Operand> {
         self.operands.iter()
     }
 
@@ -1345,9 +1274,7 @@ impl OperandList {
     ///
     /// Mutation is intentionally exposed only through an explicit mutable
     /// borrow of the collection.
-    pub fn iter_mut(
-        &mut self,
-    ) -> std::slice::IterMut<'_, Operand> {
+    pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, Operand> {
         self.operands.iter_mut()
     }
 
@@ -1357,10 +1284,7 @@ impl OperandList {
     /// legitimately reference the same semantic resource multiple times.
     ///
     /// Operation-specific validation determines whether duplicates are legal.
-    pub fn push(
-        &mut self,
-        operand: Operand,
-    ) {
+    pub fn push(&mut self, operand: Operand) {
         self.operands.push(operand);
     }
 
@@ -1368,10 +1292,7 @@ impl OperandList {
     /// host vector can grow.
     ///
     /// This method is useful at hostile/untrusted input boundaries.
-    pub fn try_push(
-        &mut self,
-        operand: Operand,
-    ) -> OperandResult<()> {
+    pub fn try_push(&mut self, operand: Operand) -> OperandResult<()> {
         if self.operands.len() == self.operands.capacity() {
             // `Vec::try_reserve` is stable and avoids treating allocation
             // failure as an implicit semantic condition.
@@ -1388,10 +1309,7 @@ impl OperandList {
     /// Appends many operands after reserving their required capacity.
     ///
     /// No fixed maximum is imposed.
-    pub fn try_extend<I>(
-        &mut self,
-        operands: I,
-    ) -> OperandResult<()>
+    pub fn try_extend<I>(&mut self, operands: I) -> OperandResult<()>
     where
         I: IntoIterator<Item = Operand>,
     {
@@ -1418,11 +1336,7 @@ impl OperandList {
     ///
     /// This operation may shift later operands and should therefore be used
     /// only by transformations that intentionally change operand ordering.
-    pub fn insert(
-        &mut self,
-        index: usize,
-        operand: Operand,
-    ) -> OperandResult<()> {
+    pub fn insert(&mut self, index: usize, operand: Operand) -> OperandResult<()> {
         if index > self.operands.len() {
             return Err(OperandError::IndexOutOfBounds {
                 index,
@@ -1442,10 +1356,7 @@ impl OperandList {
     }
 
     /// Removes an operand at `index`.
-    pub fn remove(
-        &mut self,
-        index: usize,
-    ) -> OperandResult<Operand> {
+    pub fn remove(&mut self, index: usize) -> OperandResult<Operand> {
         if index >= self.operands.len() {
             return Err(OperandError::IndexOutOfBounds {
                 index,
@@ -1457,11 +1368,7 @@ impl OperandList {
     }
 
     /// Replaces the operand at `index`.
-    pub fn replace(
-        &mut self,
-        index: usize,
-        operand: Operand,
-    ) -> OperandResult<Operand> {
+    pub fn replace(&mut self, index: usize, operand: Operand) -> OperandResult<Operand> {
         if index >= self.operands.len() {
             return Err(OperandError::IndexOutOfBounds {
                 index,
@@ -1469,10 +1376,7 @@ impl OperandList {
             });
         }
 
-        Ok(std::mem::replace(
-            &mut self.operands[index],
-            operand,
-        ))
+        Ok(std::mem::replace(&mut self.operands[index], operand))
     }
 
     /// Clears all operands.
@@ -1519,9 +1423,9 @@ impl OperandList {
     /// Returns the first logical qubit operand.
     #[must_use]
     pub fn first_logical_qubit(&self) -> Option<QubitId> {
-        self.operands.iter().find_map(|operand| {
-            operand.logical_qubit()
-        })
+        self.operands
+            .iter()
+            .find_map(|operand| operand.logical_qubit())
     }
 
     /// Returns all logical qubits in operand order.
@@ -1547,19 +1451,13 @@ impl OperandList {
 
     /// Returns whether the list contains the supplied operand.
     #[must_use]
-    pub fn contains(
-        &self,
-        operand: Operand,
-    ) -> bool {
+    pub fn contains(&self, operand: Operand) -> bool {
         self.operands.contains(&operand)
     }
 
     /// Returns the number of occurrences of an operand.
     #[must_use]
-    pub fn count(
-        &self,
-        operand: Operand,
-    ) -> usize {
+    pub fn count(&self, operand: Operand) -> usize {
         self.operands
             .iter()
             .filter(|candidate| **candidate == operand)
@@ -1575,22 +1473,16 @@ impl OperandList {
     pub fn has_unique_operands(&self) -> bool {
         let mut seen = BTreeSet::new();
 
-        self.operands
-            .iter()
-            .all(|operand| seen.insert(*operand))
+        self.operands.iter().all(|operand| seen.insert(*operand))
     }
 
     /// Validates that no operand occurs more than once.
-    pub fn validate_unique_operands(
-        &self,
-    ) -> OperandResult<()> {
+    pub fn validate_unique_operands(&self) -> OperandResult<()> {
         let mut seen = BTreeSet::new();
 
         for operand in &self.operands {
             if !seen.insert(*operand) {
-                return Err(OperandError::DuplicateOperand {
-                    operand: *operand,
-                });
+                return Err(OperandError::DuplicateOperand { operand: *operand });
             }
         }
 
@@ -1600,17 +1492,13 @@ impl OperandList {
     /// Validates that logical qubits occur at most once.
     ///
     /// Non-qubit operands are ignored.
-    pub fn validate_unique_logical_qubits(
-        &self,
-    ) -> OperandResult<()> {
+    pub fn validate_unique_logical_qubits(&self) -> OperandResult<()> {
         let mut seen = BTreeSet::new();
 
         for operand in &self.operands {
             if let Some(qubit) = operand.logical_qubit() {
                 if !seen.insert(qubit) {
-                    return Err(
-                        OperandError::DuplicateLogicalQubit { qubit },
-                    );
+                    return Err(OperandError::DuplicateLogicalQubit { qubit });
                 }
             }
         }
@@ -1621,17 +1509,13 @@ impl OperandList {
     /// Validates that physical qubits occur at most once.
     ///
     /// Non-physical-qubit operands are ignored.
-    pub fn validate_unique_physical_qubits(
-        &self,
-    ) -> OperandResult<()> {
+    pub fn validate_unique_physical_qubits(&self) -> OperandResult<()> {
         let mut seen = BTreeSet::new();
 
         for operand in &self.operands {
             if let Some(qubit) = operand.physical_qubit() {
                 if !seen.insert(qubit) {
-                    return Err(
-                        OperandError::DuplicatePhysicalQubit { qubit },
-                    );
+                    return Err(OperandError::DuplicatePhysicalQubit { qubit });
                 }
             }
         }
@@ -1642,17 +1526,13 @@ impl OperandList {
     /// Validates that classical-bit operands occur at most once.
     ///
     /// Non-classical-bit operands are ignored.
-    pub fn validate_unique_classical_bits(
-        &self,
-    ) -> OperandResult<()> {
+    pub fn validate_unique_classical_bits(&self) -> OperandResult<()> {
         let mut seen = BTreeSet::new();
 
         for operand in &self.operands {
             if let Some(bit) = operand.classical_bit() {
                 if !seen.insert(bit) {
-                    return Err(
-                        OperandError::DuplicateClassicalBit { bit },
-                    );
+                    return Err(OperandError::DuplicateClassicalBit { bit });
                 }
             }
         }
@@ -1662,18 +1542,13 @@ impl OperandList {
 
     /// Validates that no operand contains the supplied operation as a
     /// self-reference.
-    pub fn validate_no_self_reference(
-        &self,
-        operation: OperationId,
-    ) -> OperandResult<()> {
+    pub fn validate_no_self_reference(&self, operation: OperationId) -> OperandResult<()> {
         if self
             .operands
             .iter()
             .any(|operand| operand.references_operation(operation))
         {
-            return Err(
-                OperandError::SelfReferentialOperation { operation },
-            );
+            return Err(OperandError::SelfReferentialOperation { operation });
         }
 
         Ok(())
@@ -1691,52 +1566,40 @@ impl OperandList {
     }
 
     /// Returns an iterator over only logical-qubit operands.
-    pub fn logical_qubit_iter(
-        &self,
-    ) -> impl Iterator<Item = QubitId> + '_ {
+    pub fn logical_qubit_iter(&self) -> impl Iterator<Item = QubitId> + '_ {
         self.operands
             .iter()
             .filter_map(|operand| operand.logical_qubit())
     }
 
     /// Returns an iterator over only classical-bit operands.
-    pub fn classical_bit_iter(
-        &self,
-    ) -> impl Iterator<Item = ClassicalBitId> + '_ {
+    pub fn classical_bit_iter(&self) -> impl Iterator<Item = ClassicalBitId> + '_ {
         self.operands
             .iter()
             .filter_map(|operand| operand.classical_bit())
     }
 
     /// Returns an iterator over only value operands.
-    pub fn value_iter(
-        &self,
-    ) -> impl Iterator<Item = ValueId> + '_ {
+    pub fn value_iter(&self) -> impl Iterator<Item = ValueId> + '_ {
         self.operands.iter().filter_map(|operand| operand.value())
     }
 
     /// Returns an iterator over only parameter operands.
-    pub fn parameter_iter(
-        &self,
-    ) -> impl Iterator<Item = ParameterId> + '_ {
+    pub fn parameter_iter(&self) -> impl Iterator<Item = ParameterId> + '_ {
         self.operands
             .iter()
             .filter_map(|operand| operand.parameter())
     }
 
     /// Returns an iterator over only operation operands.
-    pub fn operation_iter(
-        &self,
-    ) -> impl Iterator<Item = OperationId> + '_ {
+    pub fn operation_iter(&self) -> impl Iterator<Item = OperationId> + '_ {
         self.operands
             .iter()
             .filter_map(|operand| operand.operation())
     }
 
     /// Returns an iterator over all quantum operands.
-    pub fn quantum_iter(
-        &self,
-    ) -> impl Iterator<Item = Operand> + '_ {
+    pub fn quantum_iter(&self) -> impl Iterator<Item = Operand> + '_ {
         self.operands
             .iter()
             .copied()
@@ -1744,9 +1607,7 @@ impl OperandList {
     }
 
     /// Returns an iterator over all resource-related operands.
-    pub fn resource_iter(
-        &self,
-    ) -> impl Iterator<Item = Operand> + '_ {
+    pub fn resource_iter(&self) -> impl Iterator<Item = Operand> + '_ {
         self.operands
             .iter()
             .copied()
@@ -1775,10 +1636,7 @@ impl AsRef<[Operand]> for OperandList {
 impl Index<usize> for OperandList {
     type Output = Operand;
 
-    fn index(
-        &self,
-        index: usize,
-    ) -> &Self::Output {
+    fn index(&self, index: usize) -> &Self::Output {
         &self.operands[index]
     }
 }
@@ -1817,9 +1675,7 @@ impl<'a> IntoIterator for &'a mut OperandList {
 impl OperandList {
     /// Creates an operand list containing one logical qubit.
     #[must_use]
-    pub fn single_qubit(
-        qubit: QubitId,
-    ) -> Self {
+    pub fn single_qubit(qubit: QubitId) -> Self {
         Self::from_iter([Operand::LogicalQubit(qubit)])
     }
 
@@ -1828,71 +1684,43 @@ impl OperandList {
     /// This is a convenience constructor only; it is NOT a universal
     /// two-qubit assumption.
     #[must_use]
-    pub fn two_qubits(
-        first: QubitId,
-        second: QubitId,
-    ) -> Self {
-        Self::from_iter([
-            Operand::LogicalQubit(first),
-            Operand::LogicalQubit(second),
-        ])
+    pub fn two_qubits(first: QubitId, second: QubitId) -> Self {
+        Self::from_iter([Operand::LogicalQubit(first), Operand::LogicalQubit(second)])
     }
 
     /// Creates an operand list from logical qubits.
     ///
     /// The number of qubits is determined by the iterator and is not
     /// artificially bounded.
-    pub fn from_qubits<I>(
-        qubits: I,
-    ) -> Self
+    pub fn from_qubits<I>(qubits: I) -> Self
     where
         I: IntoIterator<Item = QubitId>,
     {
-        Self::from_iter(
-            qubits
-                .into_iter()
-                .map(Operand::LogicalQubit),
-        )
+        Self::from_iter(qubits.into_iter().map(Operand::LogicalQubit))
     }
 
     /// Creates an operand list from classical bits.
-    pub fn from_classical_bits<I>(
-        bits: I,
-    ) -> Self
+    pub fn from_classical_bits<I>(bits: I) -> Self
     where
         I: IntoIterator<Item = ClassicalBitId>,
     {
-        Self::from_iter(
-            bits.into_iter()
-                .map(Operand::ClassicalBit),
-        )
+        Self::from_iter(bits.into_iter().map(Operand::ClassicalBit))
     }
 
     /// Creates an operand list from IR values.
-    pub fn from_values<I>(
-        values: I,
-    ) -> Self
+    pub fn from_values<I>(values: I) -> Self
     where
         I: IntoIterator<Item = ValueId>,
     {
-        Self::from_iter(
-            values.into_iter()
-                .map(Operand::Value),
-        )
+        Self::from_iter(values.into_iter().map(Operand::Value))
     }
 
     /// Creates an operand list from symbolic parameters.
-    pub fn from_parameters<I>(
-        parameters: I,
-    ) -> Self
+    pub fn from_parameters<I>(parameters: I) -> Self
     where
         I: IntoIterator<Item = ParameterId>,
     {
-        Self::from_iter(
-            parameters
-                .into_iter()
-                .map(Operand::Parameter),
-        )
+        Self::from_iter(parameters.into_iter().map(Operand::Parameter))
     }
 }
 
@@ -1906,9 +1734,7 @@ impl OperandList {
 /// of logical qubits.
 ///
 /// It does not impose a maximum number of qubits.
-pub fn validate_unique_logical_qubit_operands(
-    operands: &OperandList,
-) -> OperandResult<()> {
+pub fn validate_unique_logical_qubit_operands(operands: &OperandList) -> OperandResult<()> {
     let mut seen = BTreeSet::new();
 
     for operand in operands {
@@ -1917,9 +1743,7 @@ pub fn validate_unique_logical_qubit_operands(
         };
 
         if !seen.insert(qubit) {
-            return Err(
-                OperandError::DuplicateLogicalQubit { qubit },
-            );
+            return Err(OperandError::DuplicateLogicalQubit { qubit });
         }
     }
 
@@ -1929,14 +1753,10 @@ pub fn validate_unique_logical_qubit_operands(
 /// Validates that every operand is a logical qubit.
 ///
 /// Empty lists are accepted because arity is an operation-level concern.
-pub fn validate_logical_qubit_operands(
-    operands: &OperandList,
-) -> OperandResult<()> {
+pub fn validate_logical_qubit_operands(operands: &OperandList) -> OperandResult<()> {
     for operand in operands {
         if !operand.is_logical_qubit() {
-            return Err(OperandError::DuplicateOperand {
-                operand: *operand,
-            });
+            return Err(OperandError::DuplicateOperand { operand: *operand });
         }
     }
 
@@ -1948,44 +1768,32 @@ pub fn validate_logical_qubit_operands(
 /// Duplicate qubits are retained because this function is a projection, not
 /// a uniqueness validator.
 #[must_use]
-pub fn logical_qubits(
-    operands: &OperandList,
-) -> Vec<QubitId> {
+pub fn logical_qubits(operands: &OperandList) -> Vec<QubitId> {
     operands.logical_qubits()
 }
 
 /// Returns all classical bits referenced by an operand list in operand order.
 #[must_use]
-pub fn classical_bits(
-    operands: &OperandList,
-) -> Vec<ClassicalBitId> {
-    operands
-        .classical_bit_iter()
-        .collect()
+pub fn classical_bits(operands: &OperandList) -> Vec<ClassicalBitId> {
+    operands.classical_bit_iter().collect()
 }
 
 /// Returns all IR values referenced by an operand list in operand order.
 #[must_use]
-pub fn values(
-    operands: &OperandList,
-) -> Vec<ValueId> {
+pub fn values(operands: &OperandList) -> Vec<ValueId> {
     operands.value_iter().collect()
 }
 
 /// Returns all symbolic parameters referenced by an operand list in operand
 /// order.
 #[must_use]
-pub fn parameters(
-    operands: &OperandList,
-) -> Vec<ParameterId> {
+pub fn parameters(operands: &OperandList) -> Vec<ParameterId> {
     operands.parameter_iter().collect()
 }
 
 /// Returns all referenced operations in operand order.
 #[must_use]
-pub fn operations(
-    operands: &OperandList,
-) -> Vec<OperationId> {
+pub fn operations(operands: &OperandList) -> Vec<OperationId> {
     operands.operation_iter().collect()
 }
 
@@ -2002,15 +1810,9 @@ mod tests {
         let qubit = QubitId::new(42);
         let operand = Operand::from(qubit);
 
-        assert_eq!(
-            operand.kind(),
-            OperandKind::LogicalQubit
-        );
+        assert_eq!(operand.kind(), OperandKind::LogicalQubit);
 
-        assert_eq!(
-            operand.logical_qubit(),
-            Some(qubit)
-        );
+        assert_eq!(operand.logical_qubit(), Some(qubit));
     }
 
     #[test]
@@ -2030,10 +1832,7 @@ mod tests {
 
         let operands = OperandList::from_qubits([q1, q0]);
 
-        assert_eq!(
-            operands.logical_qubits(),
-            vec![q1, q0]
-        );
+        assert_eq!(operands.logical_qubits(), vec![q1, q0]);
     }
 
     #[test]
@@ -2068,9 +1867,7 @@ mod tests {
     fn operation_self_reference_is_detectable() {
         let operation = OperationId::new(10);
 
-        let operands = OperandList::from_iter([
-            Operand::Operation(operation),
-        ]);
+        let operands = OperandList::from_iter([Operand::Operation(operation)]);
 
         assert!(matches!(
             operands.validate_no_self_reference(operation),
@@ -2087,15 +1884,9 @@ mod tests {
         let operation = OperationId::new(10);
         let other = OperationId::new(11);
 
-        let operands = OperandList::from_iter([
-            Operand::Operation(other),
-        ]);
+        let operands = OperandList::from_iter([Operand::Operation(other)]);
 
-        assert!(
-            operands
-                .validate_no_self_reference(operation)
-                .is_ok()
-        );
+        assert!(operands.validate_no_self_reference(operation).is_ok());
     }
 
     #[test]
@@ -2106,82 +1897,42 @@ mod tests {
             Operand::from(QubitId::new(2)),
         ]);
 
-        assert!(
-            operands
-                .validate_unique_operands()
-                .is_ok()
-        );
+        assert!(operands.validate_unique_operands().is_ok());
     }
 
     #[test]
     fn resource_categories_are_classified() {
-        assert!(
-            Operand::from(ChannelId::new(1))
-                .is_resource_related()
-        );
+        assert!(Operand::from(ChannelId::new(1)).is_resource_related());
 
-        assert!(
-            Operand::from(FrameId::new(1))
-                .is_resource_related()
-        );
+        assert!(Operand::from(FrameId::new(1)).is_resource_related());
 
-        assert!(
-            Operand::from(ResourceId::new(1))
-                .is_resource_related()
-        );
+        assert!(Operand::from(ResourceId::new(1)).is_resource_related());
 
-        assert!(
-            Operand::from(CapabilityId::new(1))
-                .is_resource_related()
-        );
+        assert!(Operand::from(CapabilityId::new(1)).is_resource_related());
     }
 
     #[test]
     fn structural_categories_are_classified() {
-        assert!(
-            Operand::from(ProgramId::new(1))
-                .is_structural()
-        );
+        assert!(Operand::from(ProgramId::new(1)).is_structural());
 
-        assert!(
-            Operand::from(ModuleId::new(1))
-                .is_structural()
-        );
+        assert!(Operand::from(ModuleId::new(1)).is_structural());
 
-        assert!(
-            Operand::from(RegionId::new(1))
-                .is_structural()
-        );
+        assert!(Operand::from(RegionId::new(1)).is_structural());
 
-        assert!(
-            Operand::from(BlockId::new(1))
-                .is_structural()
-        );
+        assert!(Operand::from(BlockId::new(1)).is_structural());
     }
 
     #[test]
     fn typed_accessors_return_only_matching_namespace() {
         let operand = Operand::from(QubitId::new(5));
 
-        assert_eq!(
-            operand.logical_qubit(),
-            Some(QubitId::new(5))
-        );
+        assert_eq!(operand.logical_qubit(), Some(QubitId::new(5)));
 
-        assert_eq!(
-            operand.classical_bit(),
-            None
-        );
+        assert_eq!(operand.classical_bit(), None);
 
-        assert_eq!(
-            operand.value(),
-            None
-        );
+        assert_eq!(operand.value(), None);
 
-        assert_eq!(
-            operand.parameter(),
-            None
-        );
+        assert_eq!(operand.parameter(), None);
     }
 
     #[test]
@@ -2190,10 +1941,7 @@ mod tests {
 
         let operands = OperandList::single_qubit(large_id);
 
-        assert_eq!(
-            operands.first_logical_qubit(),
-            Some(large_id)
-        );
+        assert_eq!(operands.first_logical_qubit(), Some(large_id));
     }
 
     #[test]
@@ -2202,20 +1950,13 @@ mod tests {
         let q1 = QubitId::new(1);
         let q2 = QubitId::new(2);
 
-        let mut operands =
-            OperandList::from_qubits([q0, q2]);
+        let mut operands = OperandList::from_qubits([q0, q2]);
 
         operands
-            .insert(
-                1,
-                Operand::from(q1),
-            )
+            .insert(1, Operand::from(q1))
             .expect("valid insertion index");
 
-        assert_eq!(
-            operands.logical_qubits(),
-            vec![q0, q1, q2]
-        );
+        assert_eq!(operands.logical_qubits(), vec![q0, q1, q2]);
     }
 
     #[test]
@@ -2223,25 +1964,15 @@ mod tests {
         let q0 = QubitId::new(0);
         let q1 = QubitId::new(1);
 
-        let mut operands =
-            OperandList::single_qubit(q0);
+        let mut operands = OperandList::single_qubit(q0);
 
         let previous = operands
-            .replace(
-                0,
-                Operand::from(q1),
-            )
+            .replace(0, Operand::from(q1))
             .expect("valid operand index");
 
-        assert_eq!(
-            previous,
-            Operand::from(q0)
-        );
+        assert_eq!(previous, Operand::from(q0));
 
-        assert_eq!(
-            operands[0],
-            Operand::from(q1)
-        );
+        assert_eq!(operands[0], Operand::from(q1));
     }
 
     #[test]
@@ -2259,50 +1990,26 @@ mod tests {
 
         let operands = OperandList::from_qubits([q0, q0]);
 
-        assert_eq!(
-            operands.count(Operand::from(q0)),
-            2
-        );
+        assert_eq!(operands.count(Operand::from(q0)), 2);
     }
 
     #[test]
     fn display_is_stable() {
-        assert_eq!(
-            Operand::from(QubitId::new(3)).to_string(),
-            "q3"
-        );
+        assert_eq!(Operand::from(QubitId::new(3)).to_string(), "q3");
 
-        assert_eq!(
-            Operand::from(ClassicalBitId::new(4)).to_string(),
-            "c4"
-        );
+        assert_eq!(Operand::from(ClassicalBitId::new(4)).to_string(), "c4");
 
-        assert_eq!(
-            Operand::from(ValueId::new(5)).to_string(),
-            "value5"
-        );
+        assert_eq!(Operand::from(ValueId::new(5)).to_string(), "value5");
 
-        assert_eq!(
-            Operand::from(OperationId::new(6)).to_string(),
-            "op6"
-        );
+        assert_eq!(Operand::from(OperationId::new(6)).to_string(), "op6");
     }
 
     #[test]
     fn classification_names_are_stable() {
-        assert_eq!(
-            OperandKind::LogicalQubit.as_str(),
-            "logical_qubit"
-        );
+        assert_eq!(OperandKind::LogicalQubit.as_str(), "logical_qubit");
 
-        assert_eq!(
-            OperandKind::PhysicalQubit.as_str(),
-            "physical_qubit"
-        );
+        assert_eq!(OperandKind::PhysicalQubit.as_str(), "physical_qubit");
 
-        assert_eq!(
-            OperandKind::ClassicalBit.as_str(),
-            "classical_bit"
-        );
+        assert_eq!(OperandKind::ClassicalBit.as_str(), "classical_bit");
     }
 }

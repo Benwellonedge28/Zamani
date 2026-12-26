@@ -469,11 +469,7 @@ impl CapabilityVersion {
 
 impl fmt::Display for CapabilityVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -530,9 +526,7 @@ impl CapabilityVersionConstraint {
             Self::Exact(required) => version == required,
             Self::AtLeast(required) => version >= required,
             Self::AtMost(required) => version <= required,
-            Self::Between { minimum, maximum } => {
-                version >= minimum && version <= maximum
-            }
+            Self::Between { minimum, maximum } => version >= minimum && version <= maximum,
         }
     }
 }
@@ -700,12 +694,7 @@ impl Capability {
         validate_component(&name, CapabilityComponent::Name)?;
         validate_version_constraint(version)?;
 
-        let node = Node::new(
-            id,
-            NodeKind::core(CoreNodeKind::Capability),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, NodeKind::core(CoreNodeKind::Capability), span, metadata);
 
         Ok(Self {
             node,
@@ -722,13 +711,7 @@ impl Capability {
         namespace: impl Into<String>,
         name: impl Into<String>,
     ) -> Result<Self, CapabilityError> {
-        Self::new(
-            id,
-            span,
-            NodeMetadata::default(),
-            namespace,
-            name,
-        )
+        Self::new(id, span, NodeMetadata::default(), namespace, name)
     }
 
     /// Creates a capability with default metadata and an explicit version
@@ -740,14 +723,7 @@ impl Capability {
         name: impl Into<String>,
         version: CapabilityVersionConstraint,
     ) -> Result<Self, CapabilityError> {
-        Self::with_version(
-            id,
-            span,
-            NodeMetadata::default(),
-            namespace,
-            name,
-            version,
-        )
+        Self::with_version(id, span, NodeMetadata::default(), namespace, name, version)
     }
 
     /// Creates a capability from an already-existing common AST node.
@@ -762,12 +738,7 @@ impl Capability {
         namespace: impl Into<String>,
         name: impl Into<String>,
     ) -> Result<Self, CapabilityError> {
-        Self::from_node_with_version(
-            node,
-            namespace,
-            name,
-            CapabilityVersionConstraint::Any,
-        )
+        Self::from_node_with_version(node, namespace, name, CapabilityVersionConstraint::Any)
     }
 
     /// Creates a capability from an existing node and explicit version
@@ -827,8 +798,7 @@ impl Capability {
     /// backend identifier and must not be interpreted as one.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut qualified =
-            String::with_capacity(self.namespace.len() + 1 + self.name.len());
+        let mut qualified = String::with_capacity(self.namespace.len() + 1 + self.name.len());
 
         qualified.push_str(&self.namespace);
         qualified.push('.');
@@ -896,15 +866,9 @@ impl Capability {
             }
         }
 
-        validate_component(
-            &self.namespace,
-            CapabilityComponent::Namespace,
-        )?;
+        validate_component(&self.namespace, CapabilityComponent::Namespace)?;
 
-        validate_component(
-            &self.name,
-            CapabilityComponent::Name,
-        )?;
+        validate_component(&self.name, CapabilityComponent::Name)?;
 
         validate_version_constraint(self.version)?;
 
@@ -954,30 +918,18 @@ impl Capability {
     ) -> Result<String, CapabilityError> {
         let namespace = namespace.into();
 
-        validate_component(
-            &namespace,
-            CapabilityComponent::Namespace,
-        )?;
+        validate_component(&namespace, CapabilityComponent::Namespace)?;
 
-        Ok(std::mem::replace(
-            &mut self.namespace,
-            namespace,
-        ))
+        Ok(std::mem::replace(&mut self.namespace, namespace))
     }
 
     /// Replaces the capability name.
     ///
     /// The replacement is validated before the AST is modified.
-    pub fn replace_name(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<String, CapabilityError> {
+    pub fn replace_name(&mut self, name: impl Into<String>) -> Result<String, CapabilityError> {
         let name = name.into();
 
-        validate_component(
-            &name,
-            CapabilityComponent::Name,
-        )?;
+        validate_component(&name, CapabilityComponent::Name)?;
 
         Ok(std::mem::replace(&mut self.name, name))
     }
@@ -1002,10 +954,7 @@ impl fmt::Display for Capability {
                 write!(formatter, " <= {version}")
             }
 
-            CapabilityVersionConstraint::Between {
-                minimum,
-                maximum,
-            } => {
+            CapabilityVersionConstraint::Between { minimum, maximum } => {
                 write!(formatter, " in [{minimum}, {maximum}]")
             }
         }
@@ -1037,15 +986,10 @@ impl AstNode for Capability {
 /// Unicode letters, digits, punctuation and namespace conventions remain
 /// available to the language grammar without an arbitrary ASCII-only
 /// restriction.
-fn validate_component(
-    value: &str,
-    component: CapabilityComponent,
-) -> Result<(), CapabilityError> {
+fn validate_component(value: &str, component: CapabilityComponent) -> Result<(), CapabilityError> {
     if value.is_empty() {
         return Err(match component {
-            CapabilityComponent::Namespace => {
-                CapabilityError::EmptyNamespace
-            }
+            CapabilityComponent::Namespace => CapabilityError::EmptyNamespace,
             CapabilityComponent::Name => CapabilityError::EmptyName,
         });
     }
@@ -1062,10 +1006,7 @@ fn validate_version_constraint(
     constraint: CapabilityVersionConstraint,
 ) -> Result<(), CapabilityError> {
     match constraint {
-        CapabilityVersionConstraint::Between {
-            minimum,
-            maximum,
-        } if minimum > maximum => {
+        CapabilityVersionConstraint::Between { minimum, maximum } if minimum > maximum => {
             Err(CapabilityError::InvalidVersionRange)
         }
         _ => Ok(()),
@@ -1090,20 +1031,11 @@ mod tests {
     fn constructs_canonical_capability() {
         let capability = capability();
 
-        assert_eq!(
-            capability.kind().as_core(),
-            Some(CoreNodeKind::Capability)
-        );
+        assert_eq!(capability.kind().as_core(), Some(CoreNodeKind::Capability));
 
-        assert_eq!(
-            capability.namespace(),
-            "zamani.quantum"
-        );
+        assert_eq!(capability.namespace(), "zamani.quantum");
 
-        assert_eq!(
-            capability.name(),
-            "dynamic_control"
-        );
+        assert_eq!(capability.name(), "dynamic_control");
 
         assert_eq!(
             capability.qualified_name(),
@@ -1119,20 +1051,14 @@ mod tests {
 
         assert!(capability.is_leaf());
         assert_eq!(capability.child_count(), 0);
-        assert_eq!(
-            capability.child_node_ids().count(),
-            0
-        );
+        assert_eq!(capability.child_node_ids().count(), 0);
     }
 
     #[test]
     fn ast_node_identity_is_preserved() {
         let capability = capability();
 
-        assert_eq!(
-            capability.id(),
-            NodeId::new(1)
-        );
+        assert_eq!(capability.id(), NodeId::new(1));
 
         assert_eq!(
             capability.node().kind().as_core(),
@@ -1142,32 +1068,18 @@ mod tests {
 
     #[test]
     fn rejects_empty_namespace() {
-        let result = Capability::without_metadata(
-            NodeId::new(1),
-            Span::default(),
-            "",
-            "dynamic_control",
-        );
+        let result =
+            Capability::without_metadata(NodeId::new(1), Span::default(), "", "dynamic_control");
 
-        assert_eq!(
-            result,
-            Err(CapabilityError::EmptyNamespace)
-        );
+        assert_eq!(result, Err(CapabilityError::EmptyNamespace));
     }
 
     #[test]
     fn rejects_empty_name() {
-        let result = Capability::without_metadata(
-            NodeId::new(1),
-            Span::default(),
-            "zamani.quantum",
-            "",
-        );
+        let result =
+            Capability::without_metadata(NodeId::new(1), Span::default(), "zamani.quantum", "");
 
-        assert_eq!(
-            result,
-            Err(CapabilityError::EmptyName)
-        );
+        assert_eq!(result, Err(CapabilityError::EmptyName));
     }
 
     #[test]
@@ -1189,33 +1101,25 @@ mod tests {
 
     #[test]
     fn supports_unicode_capability_names() {
-        let capability = Capability::without_metadata(
-            NodeId::new(1),
-            Span::default(),
-            "future.计算",
-            "能力",
-        )
-        .expect("unicode capability should be representable");
+        let capability =
+            Capability::without_metadata(NodeId::new(1), Span::default(), "future.计算", "能力")
+                .expect("unicode capability should be representable");
 
-        assert_eq!(
-            capability.qualified_name(),
-            "future.计算.能力"
-        );
+        assert_eq!(capability.qualified_name(), "future.计算.能力");
     }
 
     #[test]
     fn supports_version_constraints() {
         let version = CapabilityVersion::new(2, 4, 1);
 
-        let capability =
-            Capability::without_metadata_with_version(
-                NodeId::new(1),
-                Span::default(),
-                "zamani.quantum",
-                "dynamic_control",
-                CapabilityVersionConstraint::AtLeast(version),
-            )
-            .expect("valid capability");
+        let capability = Capability::without_metadata_with_version(
+            NodeId::new(1),
+            Span::default(),
+            "zamani.quantum",
+            "dynamic_control",
+            CapabilityVersionConstraint::AtLeast(version),
+        )
+        .expect("valid capability");
 
         assert_eq!(
             capability.version_constraint(),
@@ -1223,13 +1127,11 @@ mod tests {
         );
 
         assert!(
-            CapabilityVersionConstraint::AtLeast(version)
-                .matches(CapabilityVersion::new(3, 0, 0))
+            CapabilityVersionConstraint::AtLeast(version).matches(CapabilityVersion::new(3, 0, 0))
         );
 
         assert!(
-            !CapabilityVersionConstraint::AtLeast(version)
-                .matches(CapabilityVersion::new(2, 3, 9))
+            !CapabilityVersionConstraint::AtLeast(version).matches(CapabilityVersion::new(2, 3, 9))
         );
     }
 
@@ -1238,25 +1140,16 @@ mod tests {
         let minimum = CapabilityVersion::new(2, 0, 0);
         let maximum = CapabilityVersion::new(1, 9, 9);
 
-        let result =
-            CapabilityVersionConstraint::between(
-                minimum,
-                maximum,
-            );
+        let result = CapabilityVersionConstraint::between(minimum, maximum);
 
-        assert_eq!(
-            result,
-            Err(CapabilityError::InvalidVersionRange)
-        );
+        assert_eq!(result, Err(CapabilityError::InvalidVersionRange));
     }
 
     #[test]
     fn validates_canonical_node_kind() {
         let capability = capability();
 
-        assert!(
-            capability.validate_structure().is_ok()
-        );
+        assert!(capability.validate_structure().is_ok());
     }
 
     #[test]
@@ -1265,16 +1158,12 @@ mod tests {
 
         capability
             .node_mut()
-            .replace_kind(
-                NodeKind::core(CoreNodeKind::Identifier)
-            );
+            .replace_kind(NodeKind::core(CoreNodeKind::Identifier));
 
         assert_eq!(
             capability.validate_structure(),
             Err(CapabilityError::InvalidNodeKind {
-                actual: NodeKind::core(
-                    CoreNodeKind::Identifier
-                ),
+                actual: NodeKind::core(CoreNodeKind::Identifier),
             })
         );
     }
@@ -1283,62 +1172,38 @@ mod tests {
     fn namespace_replacement_is_atomic_on_error() {
         let mut capability = capability();
 
-        let result =
-            capability.replace_namespace("");
+        let result = capability.replace_namespace("");
 
-        assert_eq!(
-            result,
-            Err(CapabilityError::EmptyNamespace)
-        );
+        assert_eq!(result, Err(CapabilityError::EmptyNamespace));
 
-        assert_eq!(
-            capability.namespace(),
-            "zamani.quantum"
-        );
+        assert_eq!(capability.namespace(), "zamani.quantum");
     }
 
     #[test]
     fn name_replacement_is_atomic_on_error() {
         let mut capability = capability();
 
-        let result =
-            capability.replace_name("");
+        let result = capability.replace_name("");
 
-        assert_eq!(
-            result,
-            Err(CapabilityError::EmptyName)
-        );
+        assert_eq!(result, Err(CapabilityError::EmptyName));
 
-        assert_eq!(
-            capability.name(),
-            "dynamic_control"
-        );
+        assert_eq!(capability.name(), "dynamic_control");
     }
 
     #[test]
     fn version_replacement_is_atomic_on_error() {
         let mut capability = capability();
 
-        let original =
-            capability.version_constraint();
+        let original = capability.version_constraint();
 
-        let result =
-            capability.replace_version_constraint(
-                CapabilityVersionConstraint::Between {
-                    minimum: CapabilityVersion::new(2, 0, 0),
-                    maximum: CapabilityVersion::new(1, 0, 0),
-                },
-            );
+        let result = capability.replace_version_constraint(CapabilityVersionConstraint::Between {
+            minimum: CapabilityVersion::new(2, 0, 0),
+            maximum: CapabilityVersion::new(1, 0, 0),
+        });
 
-        assert_eq!(
-            result,
-            Err(CapabilityError::InvalidVersionRange)
-        );
+        assert_eq!(result, Err(CapabilityError::InvalidVersionRange));
 
-        assert_eq!(
-            capability.version_constraint(),
-            original
-        );
+        assert_eq!(capability.version_constraint(), original);
     }
 
     #[test]
@@ -1347,25 +1212,19 @@ mod tests {
         let second = capability();
 
         assert_eq!(first, second);
-        assert_eq!(
-            first.qualified_name(),
-            second.qualified_name()
-        );
+        assert_eq!(first.qualified_name(), second.qualified_name());
     }
 
     #[test]
     fn display_is_source_level() {
-        let capability =
-            Capability::without_metadata_with_version(
-                NodeId::new(1),
-                Span::default(),
-                "zamani.quantum",
-                "dynamic_control",
-                CapabilityVersionConstraint::Exact(
-                    CapabilityVersion::new(1, 2, 3),
-                ),
-            )
-            .expect("valid capability");
+        let capability = Capability::without_metadata_with_version(
+            NodeId::new(1),
+            Span::default(),
+            "zamani.quantum",
+            "dynamic_control",
+            CapabilityVersionConstraint::Exact(CapabilityVersion::new(1, 2, 3)),
+        )
+        .expect("valid capability");
 
         assert_eq!(
             capability.to_string(),

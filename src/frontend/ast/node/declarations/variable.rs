@@ -331,18 +331,7 @@ use super::super::source::Span;
 /// `#[non_exhaustive]` deliberately prevents downstream code from assuming
 /// that the three currently defined forms are the permanent universe of
 /// Zamani binding forms.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum VariableBindingKind {
     /// `let` binding.
@@ -491,20 +480,9 @@ impl VariableDeclaration {
         type_annotation: Option<NodeId>,
         initializer: Option<NodeId>,
     ) -> Self {
-        let node = Node::new(
-            id,
-            NodeKind::core(CoreNodeKind::Variable),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, NodeKind::core(CoreNodeKind::Variable), span, metadata);
 
-        Self::from_node(
-            node,
-            binding_kind,
-            name,
-            type_annotation,
-            initializer,
-        )
+        Self::from_node(node, binding_kind, name, type_annotation, initializer)
     }
 
     /// Creates a variable declaration with default metadata.
@@ -568,10 +546,7 @@ impl VariableDeclaration {
     ///
     /// Empty identifiers are rejected because a variable declaration cannot
     /// structurally represent a named binding without a name.
-    pub fn set_name(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<(), VariableValidationError> {
+    pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), VariableValidationError> {
         let name = name.into();
 
         if name.is_empty() {
@@ -733,21 +708,14 @@ pub enum VariableValidationError {
 }
 
 impl core::fmt::Display for VariableValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut core::fmt::Formatter<'_>,
-    ) -> core::fmt::Result {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::EmptyName => {
-                formatter.write_str(
-                    "variable declaration must contain a non-empty identifier",
-                )
+                formatter.write_str("variable declaration must contain a non-empty identifier")
             }
 
             Self::InvalidNodeKind => {
-                formatter.write_str(
-                    "variable declaration has an invalid AST node kind",
-                )
+                formatter.write_str("variable declaration has an invalid AST node kind")
             }
         }
     }
@@ -771,9 +739,9 @@ impl AstNode for VariableDeclaration {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::node_id::NodeIdAllocator;
     use super::super::super::source::{SourceId, SourceOffset};
+    use super::*;
 
     fn test_span() -> Span {
         Span::new(
@@ -899,12 +867,7 @@ mod tests {
 
         assert_eq!(
             children,
-            vec![
-                type_id,
-                expression_id,
-                attribute_id,
-                annotation_id,
-            ]
+            vec![type_id, expression_id, attribute_id, annotation_id,]
         );
     }
 
@@ -981,10 +944,7 @@ mod tests {
         );
 
         assert_eq!(variable.id(), id);
-        assert_eq!(
-            variable.kind(),
-            &NodeKind::Core(CoreNodeKind::Variable)
-        );
+        assert_eq!(variable.kind(), &NodeKind::Core(CoreNodeKind::Variable));
     }
 
     #[test]
@@ -1020,9 +980,6 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            variable.diagnostic_description(),
-            "let answer"
-        );
+        assert_eq!(variable.diagnostic_description(), "let answer");
     }
 }

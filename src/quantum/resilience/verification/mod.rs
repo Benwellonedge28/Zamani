@@ -797,21 +797,10 @@ pub mod verifier;
 // to depend on the physical file layout of the verification subsystem.
 
 pub use verifier::{
-    ExecutionIdentity,
-    ResilienceVerifier,
-    SemanticFingerprint,
-    VerificationConfidence,
-    VerificationDecision,
-    VerificationPolicy,
-    VerificationReport,
-    VerificationRequest,
-    VerificationResourceScope,
-    VerificationStage,
-    VerificationStageResult,
-    VerificationState,
-    VerificationViolation,
-    VerificationViolationKind,
-    RESILIENCE_VERIFIER_SCHEMA_ID,
+    ExecutionIdentity, ResilienceVerifier, SemanticFingerprint, VerificationConfidence,
+    VerificationDecision, VerificationPolicy, VerificationReport, VerificationRequest,
+    VerificationResourceScope, VerificationStage, VerificationStageResult, VerificationState,
+    VerificationViolation, VerificationViolationKind, RESILIENCE_VERIFIER_SCHEMA_ID,
     RESILIENCE_VERIFIER_SCHEMA_VERSION,
 };
 
@@ -825,11 +814,7 @@ pub use verifier::{
 // - recovery can react to Repeat/Escalate without forging acceptance.
 
 pub use acceptance::{
-    AcceptanceEvaluator,
-    AcceptanceMode,
-    AcceptanceOutcome,
-    AcceptanceReason,
-    ACCEPTANCE_SCHEMA_ID,
+    AcceptanceEvaluator, AcceptanceMode, AcceptanceOutcome, AcceptanceReason, ACCEPTANCE_SCHEMA_ID,
     ACCEPTANCE_SCHEMA_VERSION,
 };
 
@@ -841,11 +826,7 @@ pub use acceptance::{
 // They do not replace canonical quantum IR types.
 
 pub use invariant::{
-    InvariantId,
-    InvariantMode,
-    InvariantPolicy,
-    InvariantResult,
-    InvariantSeverity,
+    InvariantId, InvariantMode, InvariantPolicy, InvariantResult, InvariantSeverity,
 };
 
 // -----------------------------------------------------------------------------

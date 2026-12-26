@@ -559,23 +559,10 @@ pub mod dependencies;
 // Specialized consumers should use the child module path directly.
 
 pub use analysis::{
-    analyze,
-    analyze_with_limits,
-    basic_statistics,
-    basic_statistics_with_limits,
-    qubit_usage,
-    qubit_usage_with_limits,
-    classical_bit_usage,
-    classical_bit_usage_with_limits,
-    arity_histogram,
-    gate_histogram,
-    logical_depth,
-    CircuitStatistics,
-    BasicCircuitStatistics,
-    ArityCount,
-    GateKindCount,
-    QubitUsage,
-    ClassicalBitUsage,
+    analyze, analyze_with_limits, arity_histogram, basic_statistics, basic_statistics_with_limits,
+    classical_bit_usage, classical_bit_usage_with_limits, gate_histogram, logical_depth,
+    qubit_usage, qubit_usage_with_limits, ArityCount, BasicCircuitStatistics, CircuitStatistics,
+    ClassicalBitUsage, GateKindCount, QubitUsage,
 };
 
 // Dependency analysis remains available through:

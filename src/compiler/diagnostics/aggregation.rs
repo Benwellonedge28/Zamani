@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -93,11 +92,7 @@ use core::num::NonZeroUsize;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
 
-use crate::frontend::semantic::diagnostics::{
-    compare_diagnostics,
-    sort_diagnostics,
-    Diagnostic,
-};
+use crate::frontend::semantic::diagnostics::{compare_diagnostics, sort_diagnostics, Diagnostic};
 
 /// Immutable policy for one compiler diagnostic aggregation operation.
 ///
@@ -139,9 +134,7 @@ impl AggregationPolicy {
 
     /// Create a policy with an explicit retention budget.
     #[must_use]
-    pub const fn with_limit(
-        max_diagnostics: NonZeroUsize,
-    ) -> Self {
+    pub const fn with_limit(max_diagnostics: NonZeroUsize) -> Self {
         Self {
             max_diagnostics: Some(max_diagnostics),
             deduplicate: true,
@@ -150,10 +143,7 @@ impl AggregationPolicy {
 
     /// Enable or disable duplicate collapsing.
     #[must_use]
-    pub const fn with_deduplication(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_deduplication(mut self, enabled: bool) -> Self {
         self.deduplicate = enabled;
         self
     }
@@ -245,17 +235,10 @@ pub enum AllocationCollection {
 }
 
 impl fmt::Display for AllocationCollection {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Diagnostics => {
-                formatter.write_str("diagnostic collection")
-            }
-            Self::IdentityIndex => {
-                formatter.write_str("diagnostic identity index")
-            }
+            Self::Diagnostics => formatter.write_str("diagnostic collection"),
+            Self::IdentityIndex => formatter.write_str("diagnostic identity index"),
         }
     }
 }
@@ -265,21 +248,14 @@ impl fmt::Display for AllocationCollection {
 #[non_exhaustive]
 pub enum AggregationError {
     /// A statistics counter exceeded its representation.
-    CounterOverflow {
-        counter: &'static str,
-    },
+    CounterOverflow { counter: &'static str },
 
     /// Memory reservation failed.
-    AllocationFailure {
-        collection: AllocationCollection,
-    },
+    AllocationFailure { collection: AllocationCollection },
 }
 
 impl fmt::Display for AggregationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CounterOverflow { counter } => {
                 write!(
@@ -289,10 +265,7 @@ impl fmt::Display for AggregationError {
             }
 
             Self::AllocationFailure { collection } => {
-                write!(
-                    formatter,
-                    "unable to reserve memory for {collection}"
-                )
+                write!(formatter, "unable to reserve memory for {collection}")
             }
         }
     }
@@ -311,9 +284,7 @@ impl std::error::Error for AggregationError {}
 ///
 /// The hash is not serialized and is not part of the public API.
 /// Its value is not required to remain stable across Rust versions.
-fn report_identity_hash(
-    diagnostic: &Diagnostic,
-) -> u64 {
+fn report_identity_hash(diagnostic: &Diagnostic) -> u64 {
     let mut hasher = DefaultHasher::new();
 
     diagnostic.code().hash(&mut hasher);
@@ -421,10 +392,7 @@ impl DiagnosticAggregator {
     ///
     /// A future lossless supplemental-information merge requires a
     /// corresponding canonical Diagnostic API change.
-    pub fn push(
-        &mut self,
-        diagnostic: Diagnostic,
-    ) -> Result<InsertOutcome, AggregationError> {
+    pub fn push(&mut self, diagnostic: Diagnostic) -> Result<InsertOutcome, AggregationError> {
         self.increment_submitted()?;
 
         if self.policy.deduplicate {
@@ -440,10 +408,7 @@ impl DiagnosticAggregator {
     ///
     /// Previously accepted diagnostics remain in the aggregate.
     /// The caller must preserve the returned infrastructure error.
-    pub fn extend<I>(
-        &mut self,
-        diagnostics: I,
-    ) -> Result<(), AggregationError>
+    pub fn extend<I>(&mut self, diagnostics: I) -> Result<(), AggregationError>
     where
         I: IntoIterator<Item = Diagnostic>,
     {
@@ -460,9 +425,7 @@ impl DiagnosticAggregator {
     ///
     /// This operation does not decide compilation success.
     #[must_use]
-    pub fn finish(
-        mut self,
-    ) -> AggregatedDiagnostics {
+    pub fn finish(mut self) -> AggregatedDiagnostics {
         sort_diagnostics(&mut self.diagnostics);
 
         self.statistics.retained = self.diagnostics.len();
@@ -481,20 +444,15 @@ impl DiagnosticAggregator {
         let identity_hash = report_identity_hash(&diagnostic);
 
         if let Some(indices) = self.identities.get(&identity_hash) {
-            if let Some(&existing_index) = indices.iter().find(
-                |&&index| {
-                    self.diagnostics[index]
-                        .same_report_identity(&diagnostic)
-                },
-            ) {
+            if let Some(&existing_index) = indices
+                .iter()
+                .find(|&&index| self.diagnostics[index].same_report_identity(&diagnostic))
+            {
                 self.increment_duplicates()?;
 
                 let existing = &self.diagnostics[existing_index];
 
-                if compare_diagnostics(
-                    &diagnostic,
-                    existing,
-                ).is_lt() {
+                if compare_diagnostics(&diagnostic, existing).is_lt() {
                     self.diagnostics[existing_index] = diagnostic;
                 }
 
@@ -581,14 +539,10 @@ impl DiagnosticAggregator {
     fn at_retention_limit(&self) -> bool {
         self.policy
             .max_diagnostics
-            .is_some_and(|limit| {
-                self.diagnostics.len() >= limit.get()
-            })
+            .is_some_and(|limit| self.diagnostics.len() >= limit.get())
     }
 
-    fn reserve_diagnostic_capacity(
-        &mut self,
-    ) -> Result<(), AggregationError> {
+    fn reserve_diagnostic_capacity(&mut self) -> Result<(), AggregationError> {
         if self.diagnostics.try_reserve(1).is_err() {
             self.status = AggregationStatus::Incomplete;
             self.record_drop()?;
@@ -601,9 +555,7 @@ impl DiagnosticAggregator {
         Ok(())
     }
 
-    fn increment_submitted(
-        &mut self,
-    ) -> Result<(), AggregationError> {
+    fn increment_submitted(&mut self) -> Result<(), AggregationError> {
         match self.statistics.submitted.checked_add(1) {
             Some(value) => {
                 self.statistics.submitted = value;
@@ -620,9 +572,7 @@ impl DiagnosticAggregator {
         }
     }
 
-    fn increment_duplicates(
-        &mut self,
-    ) -> Result<(), AggregationError> {
+    fn increment_duplicates(&mut self) -> Result<(), AggregationError> {
         match self.statistics.duplicates.checked_add(1) {
             Some(value) => {
                 self.statistics.duplicates = value;
@@ -639,9 +589,7 @@ impl DiagnosticAggregator {
         }
     }
 
-    fn record_drop(
-        &mut self,
-    ) -> Result<(), AggregationError> {
+    fn record_drop(&mut self) -> Result<(), AggregationError> {
         self.status = AggregationStatus::Incomplete;
 
         match self.statistics.dropped.checked_add(1) {
@@ -650,9 +598,7 @@ impl DiagnosticAggregator {
                 Ok(())
             }
 
-            None => Err(AggregationError::CounterOverflow {
-                counter: "dropped",
-            }),
+            None => Err(AggregationError::CounterOverflow { counter: "dropped" }),
         }
     }
 }
@@ -701,17 +647,13 @@ impl AggregatedDiagnostics {
     /// This does not establish compilation validity.
     #[must_use]
     pub fn has_errors(&self) -> bool {
-        self.diagnostics
-            .iter()
-            .any(Diagnostic::is_error)
+        self.diagnostics.iter().any(Diagnostic::is_error)
     }
 
     /// Whether at least one retained diagnostic has fatal severity.
     #[must_use]
     pub fn has_fatal_errors(&self) -> bool {
-        self.diagnostics
-            .iter()
-            .any(Diagnostic::is_fatal)
+        self.diagnostics.iter().any(Diagnostic::is_fatal)
     }
 
     /// Whether the aggregate contains no retained diagnostics.
@@ -727,9 +669,7 @@ impl AggregatedDiagnostics {
     }
 
     /// Iterate over retained diagnostics.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &Diagnostic> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &Diagnostic> {
         self.diagnostics.iter()
     }
 }
@@ -739,15 +679,10 @@ mod tests {
     use super::*;
 
     use crate::frontend::semantic::diagnostics::{
-        DiagnosticCategory,
-        DiagnosticPhase,
-        DiagnosticSeverity,
+        DiagnosticCategory, DiagnosticPhase, DiagnosticSeverity,
     };
 
-    fn diagnostic(
-        code: &str,
-        message: &str,
-    ) -> Diagnostic {
+    fn diagnostic(code: &str, message: &str) -> Diagnostic {
         Diagnostic::new(
             code,
             DiagnosticPhase::TypeAnalysis,
@@ -790,9 +725,7 @@ mod tests {
 
     #[test]
     fn configured_budget_marks_result_incomplete() {
-        let policy = AggregationPolicy::with_limit(
-            NonZeroUsize::new(2).expect("two is nonzero"),
-        );
+        let policy = AggregationPolicy::with_limit(NonZeroUsize::new(2).expect("two is nonzero"));
 
         let mut aggregator = DiagnosticAggregator::new(policy);
 
@@ -823,22 +756,13 @@ mod tests {
     fn duplicate_reports_are_collapsed() {
         let mut aggregator = DiagnosticAggregator::default();
 
-        let first = diagnostic(
-            "test.duplicate",
-            "same report",
-        );
+        let first = diagnostic("test.duplicate", "same report");
 
         let second = first.clone();
 
-        assert_eq!(
-            aggregator.push(first),
-            Ok(InsertOutcome::Retained),
-        );
+        assert_eq!(aggregator.push(first), Ok(InsertOutcome::Retained),);
 
-        assert_eq!(
-            aggregator.push(second),
-            Ok(InsertOutcome::DuplicateMerged),
-        );
+        assert_eq!(aggregator.push(second), Ok(InsertOutcome::DuplicateMerged),);
 
         let result = aggregator.finish();
 
@@ -850,22 +774,15 @@ mod tests {
 
     #[test]
     fn duplicate_detection_works_when_budget_is_full() {
-        let policy = AggregationPolicy::with_limit(
-            NonZeroUsize::new(1).expect("one is nonzero"),
-        );
+        let policy = AggregationPolicy::with_limit(NonZeroUsize::new(1).expect("one is nonzero"));
 
         let mut aggregator = DiagnosticAggregator::new(policy);
 
         let item = diagnostic("test.same", "same report");
 
-        aggregator
-            .push(item.clone())
-            .expect("first report");
+        aggregator.push(item.clone()).expect("first report");
 
-        assert_eq!(
-            aggregator.push(item),
-            Ok(InsertOutcome::DuplicateMerged),
-        );
+        assert_eq!(aggregator.push(item), Ok(InsertOutcome::DuplicateMerged),);
 
         let result = aggregator.finish();
 
@@ -907,10 +824,7 @@ mod tests {
             .map(|item| item.code().as_str())
             .collect();
 
-        assert_eq!(
-            codes,
-            vec!["test.a", "test.m", "test.z"],
-        );
+        assert_eq!(codes, vec!["test.a", "test.m", "test.z"],);
     }
 
     #[test]
@@ -929,8 +843,7 @@ mod tests {
 
     #[test]
     fn disabling_deduplication_preserves_repeated_reports() {
-        let policy = AggregationPolicy::unlimited()
-            .with_deduplication(false);
+        let policy = AggregationPolicy::unlimited().with_deduplication(false);
 
         let mut aggregator = DiagnosticAggregator::new(policy);
 
@@ -950,15 +863,11 @@ mod tests {
         let mut aggregator = DiagnosticAggregator::default();
 
         aggregator
-            .extend(vec![
-                diagnostic("frontend.example", "frontend finding"),
-            ])
+            .extend(vec![diagnostic("frontend.example", "frontend finding")])
             .unwrap();
 
         aggregator
-            .extend(vec![
-                diagnostic("backend.example", "backend finding"),
-            ])
+            .extend(vec![diagnostic("backend.example", "backend finding")])
             .unwrap();
 
         let result = aggregator.finish();

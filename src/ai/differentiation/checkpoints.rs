@@ -120,26 +120,14 @@ use std::error::Error;
 /// or execution-trace adapter. This module does not allocate identities.
 ///
 /// `Ord` is required to make plan ordering and diagnostics deterministic.
-pub trait CheckpointValueId:
-    Clone + Eq + Ord + fmt::Debug + fmt::Display
-{
-}
+pub trait CheckpointValueId: Clone + Eq + Ord + fmt::Debug + fmt::Display {}
 
-impl<T> CheckpointValueId for T where
-    T: Clone + Eq + Ord + fmt::Debug + fmt::Display
-{
-}
+impl<T> CheckpointValueId for T where T: Clone + Eq + Ord + fmt::Debug + fmt::Display {}
 
 /// Identifies a logical operation that may be recomputed.
-pub trait CheckpointOperationId:
-    Clone + Eq + Ord + fmt::Debug + fmt::Display
-{
-}
+pub trait CheckpointOperationId: Clone + Eq + Ord + fmt::Debug + fmt::Display {}
 
-impl<T> CheckpointOperationId for T where
-    T: Clone + Eq + Ord + fmt::Debug + fmt::Display
-{
-}
+impl<T> CheckpointOperationId for T where T: Clone + Eq + Ord + fmt::Debug + fmt::Display {}
 
 // ============================================================================
 // ERRORS
@@ -316,8 +304,7 @@ impl CheckpointPolicy {
                     .is_some_and(|value| value.trim().is_empty())
                 {
                     return Err(CheckpointError::InvalidPolicy {
-                        reason: "extension version must not be empty when supplied"
-                            .to_owned(),
+                        reason: "extension version must not be empty when supplied".to_owned(),
                     });
                 }
 
@@ -472,8 +459,7 @@ impl RecomputeEligibility {
                 .is_none_or(|reason| reason.trim().is_empty())
         {
             return Err(CheckpointError::InvalidPlan {
-                reason: "ineligible recomputation operation must provide a reason"
-                    .to_owned(),
+                reason: "ineligible recomputation operation must provide a reason".to_owned(),
             });
         }
 
@@ -610,10 +596,7 @@ where
     ///
     /// Duplicate value identities are rejected. No existing plan state is
     /// changed when registration fails.
-    pub fn add_value(
-        &mut self,
-        value: CheckpointValue<ValueId>,
-    ) -> Result<(), CheckpointError> {
+    pub fn add_value(&mut self, value: CheckpointValue<ValueId>) -> Result<(), CheckpointError> {
         value.eligibility.validate()?;
 
         if self.values.contains_key(&value.id) {
@@ -637,10 +620,7 @@ where
 
         if self.operations.contains_key(&operation.id) {
             return Err(CheckpointError::InvalidPlan {
-                reason: format!(
-                    "operation {} was registered more than once",
-                    operation.id
-                ),
+                reason: format!("operation {} was registered more than once", operation.id),
             });
         }
 
@@ -676,8 +656,7 @@ where
             }
             CheckpointAction::Deferred { provider } if provider.trim().is_empty() => {
                 return Err(CheckpointError::InvalidPlan {
-                    reason: "deferred checkpoint action requires a provider identifier"
-                        .to_owned(),
+                    reason: "deferred checkpoint action requires a provider identifier".to_owned(),
                 });
             }
             _ => {}
@@ -703,12 +682,12 @@ where
         recompute: bool,
         reason: Option<String>,
     ) -> Result<(), CheckpointError> {
-        let descriptor = self
-            .operations
-            .get(&operation)
-            .ok_or_else(|| CheckpointError::UnknownOperation {
-                operation: operation.to_string(),
-            })?;
+        let descriptor =
+            self.operations
+                .get(&operation)
+                .ok_or_else(|| CheckpointError::UnknownOperation {
+                    operation: operation.to_string(),
+                })?;
 
         if recompute && !descriptor.eligibility.eligible {
             return Err(CheckpointError::RecomputeNotEligible {
@@ -759,10 +738,7 @@ where
 
     /// Returns an operation descriptor, if registered.
     #[must_use]
-    pub fn operation(
-        &self,
-        id: &OperationId,
-    ) -> Option<&CheckpointOperation<OperationId>> {
+    pub fn operation(&self, id: &OperationId) -> Option<&CheckpointOperation<OperationId>> {
         self.operations.get(id)
     }
 
@@ -782,23 +758,17 @@ where
     }
 
     /// Returns all registered values in deterministic identity order.
-    pub fn values(
-        &self,
-    ) -> impl Iterator<Item = &CheckpointValue<ValueId>> {
+    pub fn values(&self) -> impl Iterator<Item = &CheckpointValue<ValueId>> {
         self.values.values()
     }
 
     /// Returns all registered operations in deterministic identity order.
-    pub fn operations(
-        &self,
-    ) -> impl Iterator<Item = &CheckpointOperation<OperationId>> {
+    pub fn operations(&self) -> impl Iterator<Item = &CheckpointOperation<OperationId>> {
         self.operations.values()
     }
 
     /// Returns all value decisions in deterministic identity order.
-    pub fn value_decisions(
-        &self,
-    ) -> impl Iterator<Item = (&ValueId, &CheckpointAction)> {
+    pub fn value_decisions(&self) -> impl Iterator<Item = (&ValueId, &CheckpointAction)> {
         self.value_decisions.iter()
     }
 
@@ -815,16 +785,14 @@ where
         self.policy.validate()?;
 
         for (value_id, action) in &self.value_decisions {
-            let descriptor = self
-                .values
-                .get(value_id)
-                .ok_or_else(|| CheckpointError::UnknownValue {
-                    value: value_id.to_string(),
-                })?;
+            let descriptor =
+                self.values
+                    .get(value_id)
+                    .ok_or_else(|| CheckpointError::UnknownValue {
+                        value: value_id.to_string(),
+                    })?;
 
-            if matches!(action, CheckpointAction::Retain)
-                && !descriptor.eligibility.eligible
-            {
+            if matches!(action, CheckpointAction::Retain) && !descriptor.eligibility.eligible {
                 return Err(CheckpointError::CheckpointNotEligible {
                     value: value_id.to_string(),
                     reason: descriptor
@@ -845,12 +813,11 @@ where
         }
 
         for (operation_id, decision) in &self.operation_decisions {
-            let descriptor = self
-                .operations
-                .get(operation_id)
-                .ok_or_else(|| CheckpointError::UnknownOperation {
+            let descriptor = self.operations.get(operation_id).ok_or_else(|| {
+                CheckpointError::UnknownOperation {
                     operation: operation_id.to_string(),
-                })?;
+                }
+            })?;
 
             if decision.recompute && !descriptor.eligibility.eligible {
                 return Err(CheckpointError::RecomputeNotEligible {
@@ -865,8 +832,7 @@ where
 
             if &decision.operation != operation_id {
                 return Err(CheckpointError::InvalidPlan {
-                    reason: "operation decision key does not match its operation id"
-                        .to_owned(),
+                    reason: "operation decision key does not match its operation id".to_owned(),
                 });
             }
         }
@@ -982,9 +948,8 @@ mod tests {
 
     #[test]
     fn accepts_empty_plan() {
-        let plan =
-            CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
-                .expect("policy is valid");
+        let plan = CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
+            .expect("policy is valid");
 
         assert!(plan.validate().is_ok());
         assert_eq!(plan.retained_value_count(), 0);
@@ -999,17 +964,13 @@ mod tests {
         }
         .validate();
 
-        assert!(matches!(
-            result,
-            Err(CheckpointError::InvalidPolicy { .. })
-        ));
+        assert!(matches!(result, Err(CheckpointError::InvalidPolicy { .. })));
     }
 
     #[test]
     fn registers_and_retains_eligible_value() {
-        let mut plan =
-            CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
-                .expect("policy is valid");
+        let mut plan = CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
+            .expect("policy is valid");
 
         let id = ValueId("v");
         plan.add_value(value("v", Some(128)))
@@ -1024,9 +985,8 @@ mod tests {
 
     #[test]
     fn rejects_retaining_ineligible_value() {
-        let mut plan =
-            CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
-                .expect("policy is valid");
+        let mut plan = CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
+            .expect("policy is valid");
 
         plan.add_value(CheckpointValue {
             id: ValueId("v"),
@@ -1034,8 +994,7 @@ mod tests {
         })
         .expect("descriptor is valid");
 
-        let result =
-            plan.set_value_action(ValueId("v"), CheckpointAction::Retain);
+        let result = plan.set_value_action(ValueId("v"), CheckpointAction::Retain);
 
         assert!(matches!(
             result,
@@ -1046,21 +1005,16 @@ mod tests {
     #[test]
     fn rejects_recomputing_ineligible_operation() {
         let mut plan =
-            CheckpointPlan::<ValueId, OperationId>::new(
-                CheckpointPolicy::RecomputeWhenPossible,
-            )
-            .expect("policy is valid");
+            CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RecomputeWhenPossible)
+                .expect("policy is valid");
 
         plan.add_operation(CheckpointOperation {
             id: OperationId("op"),
-            eligibility: RecomputeEligibility::ineligible(
-                "operation has a non-replayable effect",
-            ),
+            eligibility: RecomputeEligibility::ineligible("operation has a non-replayable effect"),
         })
         .expect("descriptor is valid");
 
-        let result =
-            plan.set_operation_recompute(OperationId("op"), true, None);
+        let result = plan.set_operation_recompute(OperationId("op"), true, None);
 
         assert!(matches!(
             result,
@@ -1070,9 +1024,8 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_value_action() {
-        let mut plan =
-            CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
-                .expect("policy is valid");
+        let mut plan = CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
+            .expect("policy is valid");
 
         plan.add_value(value("v", Some(4)))
             .expect("registration succeeds");
@@ -1080,8 +1033,7 @@ mod tests {
         plan.set_value_action(ValueId("v"), CheckpointAction::Retain)
             .expect("first action succeeds");
 
-        let result =
-            plan.set_value_action(ValueId("v"), CheckpointAction::External);
+        let result = plan.set_value_action(ValueId("v"), CheckpointAction::External);
 
         assert!(matches!(
             result,
@@ -1091,24 +1043,18 @@ mod tests {
 
     #[test]
     fn unknown_value_is_rejected() {
-        let mut plan =
-            CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
-                .expect("policy is valid");
+        let mut plan = CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
+            .expect("policy is valid");
 
-        let result =
-            plan.set_value_action(ValueId("missing"), CheckpointAction::External);
+        let result = plan.set_value_action(ValueId("missing"), CheckpointAction::External);
 
-        assert!(matches!(
-            result,
-            Err(CheckpointError::UnknownValue { .. })
-        ));
+        assert!(matches!(result, Err(CheckpointError::UnknownValue { .. })));
     }
 
     #[test]
     fn retained_size_is_unknown_when_any_retained_size_is_unknown() {
-        let mut plan =
-            CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
-                .expect("policy is valid");
+        let mut plan = CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
+            .expect("policy is valid");
 
         plan.add_value(value("known", Some(10)))
             .expect("registration succeeds");
@@ -1125,9 +1071,8 @@ mod tests {
 
     #[test]
     fn detects_retained_size_overflow_without_panicking() {
-        let mut plan =
-            CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
-                .expect("policy is valid");
+        let mut plan = CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
+            .expect("policy is valid");
 
         plan.add_value(value("a", Some(u128::MAX)))
             .expect("registration succeeds");
@@ -1144,9 +1089,8 @@ mod tests {
 
     #[test]
     fn returns_values_in_deterministic_identity_order() {
-        let mut plan =
-            CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
-                .expect("policy is valid");
+        let mut plan = CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RetainAll)
+            .expect("policy is valid");
 
         plan.add_value(value("z", Some(1)))
             .expect("registration succeeds");
@@ -1172,10 +1116,8 @@ mod tests {
     #[test]
     fn validates_operation_decision_consistency() {
         let mut plan =
-            CheckpointPlan::<ValueId, OperationId>::new(
-                CheckpointPolicy::RecomputeWhenPossible,
-            )
-            .expect("policy is valid");
+            CheckpointPlan::<ValueId, OperationId>::new(CheckpointPolicy::RecomputeWhenPossible)
+                .expect("policy is valid");
 
         plan.add_operation(operation("op", Some(3)))
             .expect("registration succeeds");

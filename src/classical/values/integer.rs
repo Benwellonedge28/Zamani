@@ -1,4 +1,3 @@
-
 // src/classical/values/integer.rs
 //
 // Contract: Classical integer API and compatibility boundary
@@ -44,10 +43,7 @@
 // Re-export the canonical arbitrary-width implementation.
 // Do not duplicate these definitions in the classical subsystem.
 pub use crate::quantum::ir::classical::integer::{
-    IntegerError,
-    IntegerValue,
-    SignedInteger,
-    UnsignedInteger,
+    IntegerError, IntegerValue, SignedInteger, UnsignedInteger,
 };
 
 #[cfg(test)]
@@ -77,10 +73,9 @@ mod tests {
     fn arbitrary_width_unsigned_values_are_preserved() {
         // A 256-bit value, deliberately larger than primitive integer widths.
         let bytes = [
-            0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
-            0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80,
-            0x90, 0xa0, 0xb0, 0xc0, 0xd0, 0xe0, 0xf0, 0x01,
-            0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xff,
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60,
+            0x70, 0x80, 0x90, 0xa0, 0xb0, 0xc0, 0xd0, 0xe0, 0xf0, 0x01, 0x12, 0x34, 0x56, 0x78,
+            0x9a, 0xbc, 0xde, 0xff,
         ];
 
         let value = UnsignedInteger::from_be_bytes(&bytes);
@@ -104,10 +99,7 @@ mod tests {
     fn negative_unsigned_conversion_fails_explicitly() {
         let value = IntegerValue::Signed(SignedInteger::from_i64(-1));
 
-        assert_eq!(
-            value.to_unsigned(),
-            Err(IntegerError::NegativeToUnsigned)
-        );
+        assert_eq!(value.to_unsigned(), Err(IntegerError::NegativeToUnsigned));
     }
 
     #[test]

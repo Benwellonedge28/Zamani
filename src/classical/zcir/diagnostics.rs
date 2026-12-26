@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -117,18 +116,9 @@ use crate::zuir::source_map::SourceSpan;
 // Re-export the canonical diagnostic API rather than defining a competing
 // ZCIR diagnostic model.
 pub use crate::zuir::diagnostics::{
-    Diagnostic,
-    DiagnosticBag,
-    DiagnosticBuildError,
-    DiagnosticCode,
-    DiagnosticFix,
-    DiagnosticLabel,
-    DiagnosticPhase,
-    DiagnosticSeverity,
-    DiagnosticSuggestion,
-    DiagnosticValidationError,
-    InsertOutcome,
-    SuggestionApplicability,
+    Diagnostic, DiagnosticBag, DiagnosticBuildError, DiagnosticCode, DiagnosticFix,
+    DiagnosticLabel, DiagnosticPhase, DiagnosticSeverity, DiagnosticSuggestion,
+    DiagnosticValidationError, InsertOutcome, SuggestionApplicability,
 };
 
 // Re-export the canonical source-map types used by ZCIR diagnostic callers.
@@ -138,8 +128,7 @@ pub use crate::zuir::source_map::{SourceMap, SourceMapError};
 ///
 /// The underlying diagnostic validation and construction errors are owned
 /// by the canonical ZUIR diagnostic implementation.
-pub type ZcirDiagnosticResult<T> =
-    Result<T, DiagnosticBuildError>;
+pub type ZcirDiagnosticResult<T> = Result<T, DiagnosticBuildError>;
 
 /// Convert a ZCIR error to a canonical diagnostic.
 ///
@@ -150,10 +139,7 @@ pub type ZcirDiagnosticResult<T> =
 /// Call [`diagnostic_from_error_at_phase`] when the caller knows the precise
 /// phase and wants to avoid the default mapping.
 #[must_use]
-pub fn diagnostic_from_error(
-    error: &ZcirError,
-    primary_span: Option<SourceSpan>,
-) -> Diagnostic {
+pub fn diagnostic_from_error(error: &ZcirError, primary_span: Option<SourceSpan>) -> Diagnostic {
     let phase = diagnostic_phase_for_error(error.context().phase());
 
     Diagnostic::from_zui_error(error, phase, primary_span)
@@ -213,9 +199,7 @@ pub fn validated_diagnostic_from_error(
 /// An explicit phase supplied by a caller takes precedence through
 /// [`diagnostic_from_error_at_phase`].
 #[must_use]
-pub fn diagnostic_phase_for_error(
-    phase: Option<ErrorPhase>,
-) -> DiagnosticPhase {
+pub fn diagnostic_phase_for_error(phase: Option<ErrorPhase>) -> DiagnosticPhase {
     match phase {
         Some(ErrorPhase::Construction) => DiagnosticPhase::IrGeneration,
         Some(ErrorPhase::Verification) => DiagnosticPhase::IrVerification,
@@ -253,18 +237,12 @@ mod tests {
 
         let diagnostic = diagnostic_from_error(&error, None);
 
-        assert_eq!(
-            diagnostic.code().as_str(),
-            error.code().as_str()
-        );
+        assert_eq!(diagnostic.code().as_str(), error.code().as_str());
         assert_eq!(
             diagnostic.message(),
             "the classical representation failed verification"
         );
-        assert_eq!(
-            diagnostic.phase().as_str(),
-            "ir_verification"
-        );
+        assert_eq!(diagnostic.phase().as_str(), "ir_verification");
         assert_eq!(diagnostic.severity(), DiagnosticSeverity::Error);
     }
 
@@ -275,11 +253,7 @@ mod tests {
             "the selected target cannot realize this operation",
         );
 
-        let diagnostic = diagnostic_from_error_at_phase(
-            &error,
-            DiagnosticPhase::Target,
-            None,
-        );
+        let diagnostic = diagnostic_from_error_at_phase(&error, DiagnosticPhase::Target, None);
 
         assert_eq!(diagnostic.phase().as_str(), "target");
     }
@@ -306,10 +280,7 @@ mod tests {
             diagnostic_phase_for_error(Some(ErrorPhase::Lowering)).as_str(),
             "target"
         );
-        assert_eq!(
-            diagnostic_phase_for_error(None).as_str(),
-            "ir_verification"
-        );
+        assert_eq!(diagnostic_phase_for_error(None).as_str(), "ir_verification");
     }
 
     #[test]
@@ -330,11 +301,8 @@ mod tests {
 
     #[test]
     fn recording_uses_canonical_duplicate_detection() {
-        let error = ZcirError::new(
-            ZuirErrorKind::VerificationFailed,
-            "verification failed",
-        )
-        .with_phase(ErrorPhase::Verification);
+        let error = ZcirError::new(ZuirErrorKind::VerificationFailed, "verification failed")
+            .with_phase(ErrorPhase::Verification);
 
         let mut bag = DiagnosticBag::unbounded();
 
@@ -351,10 +319,7 @@ mod tests {
 
     #[test]
     fn configured_retention_budget_is_not_a_language_limit() {
-        let error = ZcirError::new(
-            ZuirErrorKind::VerificationFailed,
-            "verification failed",
-        );
+        let error = ZcirError::new(ZuirErrorKind::VerificationFailed, "verification failed");
 
         let mut bag = DiagnosticBag::with_limit(0);
 

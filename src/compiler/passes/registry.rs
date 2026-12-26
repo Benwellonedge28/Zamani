@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -134,13 +133,9 @@ pub use crate::zuir::pass::registry::PassRegistry;
 /// A subsequent migration must make manager, registry, and contracts
 /// share the canonical definitions before removing these aliases.
 pub use crate::zuir::pass::manager::{
-    Pass as RegisteredPass,
-    PassDescriptor as RegisteredPassDescriptor,
-    PassError as RegistryError,
-    PassErrorKind as RegistryErrorKind,
-    PassId as RegistryPassId,
-    PassOutcome as RegisteredPassOutcome,
-    PassVersion as RegistryPassVersion,
+    Pass as RegisteredPass, PassDescriptor as RegisteredPassDescriptor, PassError as RegistryError,
+    PassErrorKind as RegistryErrorKind, PassId as RegistryPassId,
+    PassOutcome as RegisteredPassOutcome, PassVersion as RegistryPassVersion,
 };
 
 /// Canonical, implementation-independent pass identity.
@@ -175,11 +170,8 @@ mod tests {
     use super::*;
 
     use crate::zuir::pass::manager::{
-        Pass as OperationalPass,
-        PassContext,
-        PassDescriptor as OperationalDescriptor,
-        PassError as OperationalError,
-        PassOutcome as OperationalOutcome,
+        Pass as OperationalPass, PassContext, PassDescriptor as OperationalDescriptor,
+        PassError as OperationalError, PassOutcome as OperationalOutcome,
         PassVersion as OperationalVersion,
     };
 
@@ -203,8 +195,7 @@ mod tests {
     }
 
     fn test_pass(name: &str) -> TestPass {
-        let id = RegistryPassId::new(name)
-            .expect("test pass ID must be valid");
+        let id = RegistryPassId::new(name).expect("test pass ID must be valid");
 
         TestPass {
             descriptor: OperationalDescriptor::new(
@@ -217,8 +208,7 @@ mod tests {
 
     #[test]
     fn compiler_registry_uses_canonical_registry() {
-        let registry: CompilerPassRegistry<u64> =
-            CompilerPassRegistry::new();
+        let registry: CompilerPassRegistry<u64> = CompilerPassRegistry::new();
 
         assert!(registry.is_empty());
     }
@@ -231,15 +221,12 @@ mod tests {
             .register(test_pass("classical.test"))
             .expect("registration should succeed");
 
-        let id = RegistryPassId::new("classical.test")
-            .expect("ID must be valid");
+        let id = RegistryPassId::new("classical.test").expect("ID must be valid");
 
         assert!(registry.contains(&id));
         assert_eq!(registry.len(), 1);
 
-        registry
-            .validate()
-            .expect("registry invariants must hold");
+        registry.validate().expect("registry invariants must hold");
     }
 
     #[test]
@@ -250,9 +237,7 @@ mod tests {
             .register(test_pass("classical.test"))
             .expect("first registration should succeed");
 
-        let result = registry.register(
-            test_pass("classical.test")
-        );
+        let result = registry.register(test_pass("classical.test"));
 
         assert!(result.is_err());
         assert_eq!(registry.len(), 1);
@@ -266,28 +251,17 @@ mod tests {
     fn preserves_explicit_registration_order() {
         let mut registry = CompilerPassRegistry::<u64>::new();
 
-        for name in [
-            "quantum.optimize",
-            "classical.optimize",
-            "hdl.optimize",
-        ] {
+        for name in ["quantum.optimize", "classical.optimize", "hdl.optimize"] {
             registry
                 .register(test_pass(name))
                 .expect("registration should succeed");
         }
 
-        let registered: Vec<&str> = registry
-            .ordered_ids()
-            .map(|id| id.as_str())
-            .collect();
+        let registered: Vec<&str> = registry.ordered_ids().map(|id| id.as_str()).collect();
 
         assert_eq!(
             registered,
-            vec![
-                "quantum.optimize",
-                "classical.optimize",
-                "hdl.optimize",
-            ]
+            vec!["quantum.optimize", "classical.optimize", "hdl.optimize",]
         );
     }
 
@@ -299,22 +273,15 @@ mod tests {
             .register(test_pass("tensor.optimize"))
             .expect("registration should succeed");
 
-        let id = RegistryPassId::new("tensor.optimize")
-            .expect("ID must be valid");
+        let id = RegistryPassId::new("tensor.optimize").expect("ID must be valid");
 
         let descriptor = registry
             .descriptor(&id)
             .expect("registered descriptor must exist");
 
-        assert_eq!(
-            descriptor.id.as_str(),
-            "tensor.optimize"
-        );
+        assert_eq!(descriptor.id.as_str(), "tensor.optimize");
 
-        assert_eq!(
-            descriptor.version,
-            OperationalVersion::new(1, 0, 0)
-        );
+        assert_eq!(descriptor.version, OperationalVersion::new(1, 0, 0));
     }
 
     #[test]
@@ -325,15 +292,12 @@ mod tests {
             .register(test_pass("core.existing"))
             .expect("initial registration should succeed");
 
-        let result = registry.register(
-            test_pass("core.existing")
-        );
+        let result = registry.register(test_pass("core.existing"));
 
         assert!(result.is_err());
         assert_eq!(registry.len(), 1);
 
-        let id = RegistryPassId::new("core.existing")
-            .expect("ID must be valid");
+        let id = RegistryPassId::new("core.existing").expect("ID must be valid");
 
         assert!(registry.get(&id).is_some());
     }
@@ -350,30 +314,12 @@ mod tests {
             .register(test_pass("a_domain.first"))
             .expect("registration should succeed");
 
-        let ordered: Vec<&str> = registry
-            .ordered_ids()
-            .map(|id| id.as_str())
-            .collect();
+        let ordered: Vec<&str> = registry.ordered_ids().map(|id| id.as_str()).collect();
 
-        assert_eq!(
-            ordered,
-            vec![
-                "z_domain.last",
-                "a_domain.first",
-            ]
-        );
+        assert_eq!(ordered, vec!["z_domain.last", "a_domain.first",]);
 
-        let lexical: Vec<&str> = registry
-            .registered_ids()
-            .map(|id| id.as_str())
-            .collect();
+        let lexical: Vec<&str> = registry.registered_ids().map(|id| id.as_str()).collect();
 
-        assert_eq!(
-            lexical,
-            vec![
-                "a_domain.first",
-                "z_domain.last",
-            ]
-        );
+        assert_eq!(lexical, vec!["a_domain.first", "z_domain.last",]);
     }
 }

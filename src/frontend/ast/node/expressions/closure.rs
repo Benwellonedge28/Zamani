@@ -493,9 +493,7 @@
 // Keeping the re-export list explicit prevents accidental leakage of private
 // implementation details from lambda.rs and makes this module's API stable.
 pub use super::lambda::{
-    LambdaExpression,
-    LambdaExpressionError,
-    LAMBDA_EXPRESSION_KIND_NAME,
+    LambdaExpression, LambdaExpressionError, LAMBDA_EXPRESSION_KIND_NAME,
     LAMBDA_EXPRESSION_SCHEMA_VERSION,
 };
 
@@ -568,8 +566,7 @@ mod tests {
     fn closure_error_is_canonical_lambda_error() {
         fn accepts_lambda_error(_: LambdaExpressionError) {}
 
-        let closure_error: ClosureExpressionError =
-            LambdaExpressionError::MissingBody;
+        let closure_error: ClosureExpressionError = LambdaExpressionError::MissingBody;
 
         accepts_lambda_error(closure_error);
     }
@@ -584,14 +581,8 @@ mod tests {
 
     #[test]
     fn closure_kind_name_matches_lambda_kind_name() {
-        assert_eq!(
-            CLOSURE_EXPRESSION_KIND_NAME,
-            LAMBDA_EXPRESSION_KIND_NAME
-        );
-        assert_eq!(
-            CLOSURE_EXPRESSION_KIND_NAME,
-            "zamani:lambda-expression"
-        );
+        assert_eq!(CLOSURE_EXPRESSION_KIND_NAME, LAMBDA_EXPRESSION_KIND_NAME);
+        assert_eq!(CLOSURE_EXPRESSION_KIND_NAME, "zamani:lambda-expression");
     }
 
     /// This function is never executed.

@@ -1,8 +1,8 @@
 #![allow(unused_imports, dead_code, unused_variables)]
 //! Zamani — symmetric encryption module implementation
 
-use aes_gcm::{Aes256Gcm, Key, Nonce};
 use aes_gcm::aead::{Aead, AeadCore, KeyInit};
+use aes_gcm::{Aes256Gcm, Key, Nonce};
 use rand::RngCore;
 
 pub fn init_symmetric_encryption() {
@@ -25,7 +25,11 @@ pub fn aes_256_gcm_encrypt(key: &[u8; 32], plaintext: &[u8]) -> Result<(Vec<u8>,
     }
 }
 
-pub fn aes_256_gcm_decrypt(key: &[u8; 32], ciphertext: &[u8], nonce_bytes: &[u8]) -> Result<Vec<u8>, String> {
+pub fn aes_256_gcm_decrypt(
+    key: &[u8; 32],
+    ciphertext: &[u8],
+    nonce_bytes: &[u8],
+) -> Result<Vec<u8>, String> {
     let cipher_key = Key::<Aes256Gcm>::from_slice(key);
     let cipher = Aes256Gcm::new(cipher_key);
     if nonce_bytes.len() != 12 {

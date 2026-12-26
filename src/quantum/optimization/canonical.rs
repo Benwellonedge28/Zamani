@@ -168,12 +168,7 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{
-    Gate,
-    GateKind,
-    Parameter,
-    QuantumCircuit,
-};
+use crate::quantum::ir::{Gate, GateKind, Parameter, QuantumCircuit};
 
 use crate::quantum::ir::parameter::ParameterExpression;
 
@@ -185,8 +180,7 @@ use crate::quantum::ir::parameter::ParameterExpression;
 ///
 /// This identifier is intended for pass registries, diagnostics, provenance,
 /// and future serialized optimization reports.
-pub const CANONICALIZATION_ID: &str =
-    "quantum.optimization.canonical";
+pub const CANONICALIZATION_ID: &str = "quantum.optimization.canonical";
 
 /// Semantic version of the canonicalization contract.
 ///
@@ -338,23 +332,16 @@ impl CanonicalizationChangeKind {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::ParameterExpression => {
-                "parameter_expression"
-            }
+            Self::ParameterExpression => "parameter_expression",
             Self::ConstantFold => "constant_fold",
             Self::SignedZero => "signed_zero",
-            Self::SymmetricOperandOrder => {
-                "symmetric_operand_order"
-            }
+            Self::SymmetricOperandOrder => "symmetric_operand_order",
         }
     }
 }
 
 impl fmt::Display for CanonicalizationChangeKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -421,9 +408,7 @@ impl CanonicalizationReport {
 
     /// Returns the number of symmetric operand normalizations.
     #[must_use]
-    pub const fn symmetric_operands_normalized(
-        self,
-    ) -> usize {
+    pub const fn symmetric_operands_normalized(self) -> usize {
         self.symmetric_operands_normalized
     }
 
@@ -435,9 +420,7 @@ impl CanonicalizationReport {
 
     /// Returns the number of normalized expressions.
     #[must_use]
-    pub const fn parameter_expressions_normalized(
-        self,
-    ) -> usize {
+    pub const fn parameter_expressions_normalized(self) -> usize {
         self.parameter_expressions_normalized
     }
 
@@ -449,9 +432,7 @@ impl CanonicalizationReport {
 
     /// Returns the number of signed-zero normalizations.
     #[must_use]
-    pub const fn signed_zero_normalized(
-        self,
-    ) -> usize {
+    pub const fn signed_zero_normalized(self) -> usize {
         self.signed_zero_normalized
     }
 
@@ -468,56 +449,38 @@ impl CanonicalizationReport {
     #[must_use]
     pub fn total_changes(self) -> Option<usize> {
         self.symmetric_operands_normalized
-            .checked_add(
-                self.parameter_expressions_normalized,
-            )?
+            .checked_add(self.parameter_expressions_normalized)?
             .checked_add(self.constants_folded)?
             .checked_add(self.signed_zero_normalized)
     }
 
-    fn record_operation(
-        &mut self,
-        changed: bool,
-    ) {
-        self.operations_seen =
-            self.operations_seen.saturating_add(1);
+    fn record_operation(&mut self, changed: bool) {
+        self.operations_seen = self.operations_seen.saturating_add(1);
 
         if changed {
-            self.operations_changed =
-                self.operations_changed.saturating_add(1);
+            self.operations_changed = self.operations_changed.saturating_add(1);
         }
     }
 
     fn record_parameter(&mut self) {
-        self.parameters_seen =
-            self.parameters_seen.saturating_add(1);
+        self.parameters_seen = self.parameters_seen.saturating_add(1);
     }
 
-    fn record_symmetric_operand_normalization(
-        &mut self,
-    ) {
-        self.symmetric_operands_normalized =
-            self.symmetric_operands_normalized
-                .saturating_add(1);
+    fn record_symmetric_operand_normalization(&mut self) {
+        self.symmetric_operands_normalized = self.symmetric_operands_normalized.saturating_add(1);
     }
 
-    fn record_parameter_expression(
-        &mut self,
-    ) {
+    fn record_parameter_expression(&mut self) {
         self.parameter_expressions_normalized =
-            self.parameter_expressions_normalized
-                .saturating_add(1);
+            self.parameter_expressions_normalized.saturating_add(1);
     }
 
     fn record_constant_fold(&mut self) {
-        self.constants_folded =
-            self.constants_folded.saturating_add(1);
+        self.constants_folded = self.constants_folded.saturating_add(1);
     }
 
     fn record_signed_zero(&mut self) {
-        self.signed_zero_normalized =
-            self.signed_zero_normalized
-                .saturating_add(1);
+        self.signed_zero_normalized = self.signed_zero_normalized.saturating_add(1);
     }
 }
 
@@ -573,10 +536,7 @@ pub enum CanonicalizationError {
 }
 
 impl fmt::Display for CanonicalizationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInputCircuit { message } => {
                 write!(
@@ -585,10 +545,7 @@ impl fmt::Display for CanonicalizationError {
                 )
             }
 
-            Self::InvalidCanonicalGate {
-                operation,
-                message,
-            } => {
+            Self::InvalidCanonicalGate { operation, message } => {
                 write!(
                     formatter,
                     "canonicalization produced an invalid gate at operation {operation}: {message}"
@@ -602,9 +559,7 @@ impl fmt::Display for CanonicalizationError {
                 )
             }
 
-            Self::ArithmeticOverflow {
-                calculation,
-            } => {
+            Self::ArithmeticOverflow { calculation } => {
                 write!(
                     formatter,
                     "arithmetic overflow during canonicalization: {calculation}"
@@ -674,9 +629,7 @@ impl CanonicalGate {
 
     /// Returns the number of parameter-expression changes.
     #[must_use]
-    pub const fn parameter_expression_changes(
-        &self,
-    ) -> usize {
+    pub const fn parameter_expression_changes(&self) -> usize {
         self.parameter_expression_changes
     }
 
@@ -694,9 +647,7 @@ impl CanonicalGate {
 
     /// Returns whether symmetric operands changed order.
     #[must_use]
-    pub const fn symmetric_operands_changed(
-        &self,
-    ) -> bool {
+    pub const fn symmetric_operands_changed(&self) -> bool {
         self.symmetric_operands_changed
     }
 }
@@ -714,14 +665,8 @@ pub struct CanonicalizationResult {
 impl CanonicalizationResult {
     /// Creates a canonicalization result.
     #[must_use]
-    pub const fn new(
-        circuit: QuantumCircuit,
-        report: CanonicalizationReport,
-    ) -> Self {
-        Self {
-            circuit,
-            report,
-        }
+    pub const fn new(circuit: QuantumCircuit, report: CanonicalizationReport) -> Self {
+        Self { circuit, report }
     }
 
     /// Returns the canonical circuit.
@@ -732,9 +677,7 @@ impl CanonicalizationResult {
 
     /// Returns the report.
     #[must_use]
-    pub const fn report(
-        &self,
-    ) -> CanonicalizationReport {
+    pub const fn report(&self) -> CanonicalizationReport {
         self.report
     }
 
@@ -746,9 +689,7 @@ impl CanonicalizationResult {
 
     /// Consumes the result and returns both circuit and report.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (QuantumCircuit, CanonicalizationReport) {
+    pub fn into_parts(self) -> (QuantumCircuit, CanonicalizationReport) {
         (self.circuit, self.report)
     }
 }
@@ -762,13 +703,8 @@ impl CanonicalizationResult {
 /// This function does not know anything about the surrounding circuit and
 /// therefore cannot validate namespace membership. The enclosing circuit
 /// validation remains responsible for namespace correctness.
-pub fn canonicalize_gate(
-    gate: &Gate,
-) -> Result<CanonicalGate, CanonicalizationError> {
-    canonicalize_gate_with_policy(
-        gate,
-        CanonicalizationPolicy::production(),
-    )
+pub fn canonicalize_gate(gate: &Gate) -> Result<CanonicalGate, CanonicalizationError> {
+    canonicalize_gate_with_policy(gate, CanonicalizationPolicy::production())
 }
 
 /// Canonicalizes one gate with an explicit policy.
@@ -776,12 +712,7 @@ pub fn canonicalize_gate_with_policy(
     gate: &Gate,
     policy: CanonicalizationPolicy,
 ) -> Result<CanonicalGate, CanonicalizationError> {
-    canonicalize_gate_internal(
-        gate,
-        policy,
-        0,
-        None,
-    )
+    canonicalize_gate_internal(gate, policy, 0, None)
 }
 
 /// Canonicalizes one gate with an explicit operation index.
@@ -793,12 +724,7 @@ pub fn canonicalize_gate_at(
     operation: usize,
     policy: CanonicalizationPolicy,
 ) -> Result<CanonicalGate, CanonicalizationError> {
-    canonicalize_gate_internal(
-        gate,
-        policy,
-        operation,
-        None,
-    )
+    canonicalize_gate_internal(gate, policy, operation, None)
 }
 
 // =============================================================================
@@ -811,10 +737,7 @@ pub fn canonicalize_gate_at(
 pub fn canonicalize_circuit(
     circuit: &QuantumCircuit,
 ) -> Result<CanonicalizationResult, CanonicalizationError> {
-    canonicalize_circuit_with_policy(
-        circuit,
-        CanonicalizationPolicy::production(),
-    )
+    canonicalize_circuit_with_policy(circuit, CanonicalizationPolicy::production())
 }
 
 /// Canonicalizes a complete Quantum IR circuit using an explicit policy.
@@ -836,10 +759,8 @@ pub fn canonicalize_circuit_with_policy(
     if policy.validate_input() {
         circuit
             .validate()
-            .map_err(|error| {
-                CanonicalizationError::InvalidInputCircuit {
-                    message: error.to_string(),
-                }
+            .map_err(|error| CanonicalizationError::InvalidInputCircuit {
+                message: error.to_string(),
             })?;
     }
 
@@ -848,90 +769,67 @@ pub fn canonicalize_circuit_with_policy(
     let mut operations = Vec::with_capacity(operation_count);
     let mut report = CanonicalizationReport::new();
 
-    for (index, gate) in
-        circuit.operations().iter().enumerate()
-    {
-        let canonical = canonicalize_gate_internal(
-            gate,
-            policy,
-            index,
-            Some(&mut report),
-        )?;
+    for (index, gate) in circuit.operations().iter().enumerate() {
+        let canonical = canonicalize_gate_internal(gate, policy, index, Some(&mut report))?;
 
         if policy.validate_output_gates() {
-            canonical.gate.validate().map_err(
-                |error| {
-                    CanonicalizationError::InvalidCanonicalGate {
-                        operation: index,
-                        message: error.to_string(),
-                    }
-                },
-            )?;
+            canonical.gate.validate().map_err(|error| {
+                CanonicalizationError::InvalidCanonicalGate {
+                    operation: index,
+                    message: error.to_string(),
+                }
+            })?;
         }
 
         operations.push(canonical.gate);
     }
 
-    let mut output =
-        QuantumCircuit::from_operations_with_limits(
-            circuit.num_qubits(),
-            circuit.num_classical_bits(),
-            operations,
-            *circuit.limits(),
-        )
-        .map_err(|error| {
-            CanonicalizationError::InvalidCanonicalCircuit {
-                message: error.to_string(),
-            }
-        })?;
+    let mut output = QuantumCircuit::from_operations_with_limits(
+        circuit.num_qubits(),
+        circuit.num_classical_bits(),
+        operations,
+        *circuit.limits(),
+    )
+    .map_err(|error| CanonicalizationError::InvalidCanonicalCircuit {
+        message: error.to_string(),
+    })?;
 
     //
     // Preserve compiler-visible circuit identity and IR version.
     //
     output.set_id(circuit.id());
 
-    output
-        .set_version(circuit.version())
-        .map_err(|error| {
-            CanonicalizationError::InvalidCanonicalCircuit {
-                message: error.to_string(),
-            }
-        })?;
+    output.set_version(circuit.version()).map_err(|error| {
+        CanonicalizationError::InvalidCanonicalCircuit {
+            message: error.to_string(),
+        }
+    })?;
 
     //
     // Preserve metadata exactly.
     //
     output
         .set_metadata(circuit.metadata().clone())
-        .map_err(|error| {
-            CanonicalizationError::InvalidCanonicalCircuit {
-                message: error.to_string(),
-            }
+        .map_err(|error| CanonicalizationError::InvalidCanonicalCircuit {
+            message: error.to_string(),
         })?;
 
     if policy.validate_output_circuit() {
         output
             .validate()
-            .map_err(|error| {
-                CanonicalizationError::InvalidCanonicalCircuit {
-                    message: error.to_string(),
-                }
+            .map_err(|error| CanonicalizationError::InvalidCanonicalCircuit {
+                message: error.to_string(),
             })?;
     }
 
-    Ok(CanonicalizationResult::new(
-        output,
-        report,
-    ))
+    Ok(CanonicalizationResult::new(output, report))
 }
 
 /// Returns whether a circuit is already canonical under the production
 /// canonicalization policy.
 ///
 /// This performs canonicalization and therefore validates the input.
-pub fn is_canonical(
-    circuit: &QuantumCircuit,
-) -> Result<bool, CanonicalizationError> {
+pub fn is_canonical(circuit: &QuantumCircuit) -> Result<bool, CanonicalizationError> {
     let result = canonicalize_circuit(circuit)?;
 
     Ok(result.report().is_unchanged())
@@ -941,9 +839,7 @@ pub fn is_canonical(
 ///
 /// This is the convenience API intended for pipeline code that does not need
 /// the detailed report.
-pub fn canonicalize(
-    circuit: &QuantumCircuit,
-) -> Result<QuantumCircuit, CanonicalizationError> {
+pub fn canonicalize(circuit: &QuantumCircuit) -> Result<QuantumCircuit, CanonicalizationError> {
     Ok(canonicalize_circuit(circuit)?.into_circuit())
 }
 
@@ -958,19 +854,16 @@ fn canonicalize_gate_internal(
     mut report: Option<&mut CanonicalizationReport>,
 ) -> Result<CanonicalGate, CanonicalizationError> {
     if policy.validate_input() {
-        gate.validate().map_err(|error| {
-            CanonicalizationError::InvalidCanonicalGate {
+        gate.validate()
+            .map_err(|error| CanonicalizationError::InvalidCanonicalGate {
                 operation,
                 message: error.to_string(),
-            }
-        })?;
+            })?;
     }
 
-    let mut qubits =
-        gate.qubits().to_vec();
+    let mut qubits = gate.qubits().to_vec();
 
-    let mut parameters =
-        Vec::with_capacity(gate.parameters().len());
+    let mut parameters = Vec::with_capacity(gate.parameters().len());
 
     let mut changed = false;
 
@@ -981,9 +874,7 @@ fn canonicalize_gate_internal(
     //
     // Parameters
     //
-    for (parameter_index, parameter) in
-        gate.parameters().iter().enumerate()
-    {
+    for (parameter_index, parameter) in gate.parameters().iter().enumerate() {
         if let Some(report) = report.as_deref_mut() {
             report.record_parameter();
         }
@@ -993,50 +884,29 @@ fn canonicalize_gate_internal(
             continue;
         }
 
-        let normalized =
-            normalize_parameter(
-                parameter,
-                policy,
-                operation,
-                parameter_index,
-            )?;
+        let normalized = normalize_parameter(parameter, policy, operation, parameter_index)?;
 
         if normalized.parameter != *parameter {
             changed = true;
         }
 
-        parameter_expression_changes =
-            parameter_expression_changes
-                .checked_add(
-                    normalized.expression_changes,
-                )
-                .ok_or(
-                    CanonicalizationError::ArithmeticOverflow {
-                        calculation:
-                            "parameter-expression change count",
-                    },
-                )?;
+        parameter_expression_changes = parameter_expression_changes
+            .checked_add(normalized.expression_changes)
+            .ok_or(CanonicalizationError::ArithmeticOverflow {
+                calculation: "parameter-expression change count",
+            })?;
 
         constant_folds = constant_folds
             .checked_add(normalized.constant_folds)
-            .ok_or(
-                CanonicalizationError::ArithmeticOverflow {
-                    calculation:
-                        "constant-fold count",
-                },
-            )?;
+            .ok_or(CanonicalizationError::ArithmeticOverflow {
+                calculation: "constant-fold count",
+            })?;
 
-        signed_zero_changes =
-            signed_zero_changes
-                .checked_add(
-                    normalized.signed_zero_changes,
-                )
-                .ok_or(
-                    CanonicalizationError::ArithmeticOverflow {
-                        calculation:
-                            "signed-zero change count",
-                    },
-                )?;
+        signed_zero_changes = signed_zero_changes
+            .checked_add(normalized.signed_zero_changes)
+            .ok_or(CanonicalizationError::ArithmeticOverflow {
+                calculation: "signed-zero change count",
+            })?;
 
         parameters.push(normalized.parameter);
     }
@@ -1044,16 +914,10 @@ fn canonicalize_gate_internal(
     //
     // Symmetric operand normalization
     //
-    let mut symmetric_operands_changed =
-        false;
+    let mut symmetric_operands_changed = false;
 
-    if policy.normalize_symmetric_operands()
-        && is_symmetric_operand_gate(gate.kind())
-    {
-        symmetric_operands_changed =
-            canonicalize_symmetric_operands(
-                &mut qubits,
-            );
+    if policy.normalize_symmetric_operands() && is_symmetric_operand_gate(gate.kind()) {
+        symmetric_operands_changed = canonicalize_symmetric_operands(&mut qubits);
 
         if symmetric_operands_changed {
             changed = true;
@@ -1063,27 +927,23 @@ fn canonicalize_gate_internal(
     //
     // Build the canonical gate through the authoritative IR constructor.
     //
-    let canonical =
-        Gate::new(
-            gate.kind(),
-            qubits,
-            parameters,
-            gate.classical_target(),
-            gate.measurement().cloned(),
-        )
-        .map_err(|error| {
-            CanonicalizationError::InvalidCanonicalGate {
-                operation,
-                message: error.to_string(),
-            }
-        })?;
+    let canonical = Gate::new(
+        gate.kind(),
+        qubits,
+        parameters,
+        gate.classical_target(),
+        gate.measurement().cloned(),
+    )
+    .map_err(|error| CanonicalizationError::InvalidCanonicalGate {
+        operation,
+        message: error.to_string(),
+    })?;
 
     if let Some(report) = report.as_deref_mut() {
         report.record_operation(changed);
 
         if symmetric_operands_changed {
-            report
-                .record_symmetric_operand_normalization();
+            report.record_symmetric_operand_normalization();
         }
 
         for _ in 0..parameter_expression_changes {
@@ -1121,15 +981,8 @@ fn canonicalize_gate_internal(
 ///
 /// This list is intentionally conservative.
 #[must_use]
-pub const fn is_symmetric_operand_gate(
-    kind: GateKind,
-) -> bool {
-    matches!(
-        kind,
-        GateKind::CZ
-            | GateKind::SWAP
-            | GateKind::ISWAP
-    )
+pub const fn is_symmetric_operand_gate(kind: GateKind) -> bool {
+    matches!(kind, GateKind::CZ | GateKind::SWAP | GateKind::ISWAP)
 }
 
 /// Canonically orders operands of a symmetric gate.
@@ -1138,9 +991,7 @@ pub const fn is_symmetric_operand_gate(
 /// therefore deterministic and does not depend on hashing.
 ///
 /// Returns true when the operand sequence changed.
-fn canonicalize_symmetric_operands(
-    qubits: &mut [crate::quantum::ir::QubitId],
-) -> bool {
+fn canonicalize_symmetric_operands(qubits: &mut [crate::quantum::ir::QubitId]) -> bool {
     if qubits.len() < 2 {
         return false;
     }
@@ -1172,32 +1023,22 @@ fn normalize_parameter(
     match parameter {
         Parameter::Constant(value) => {
             if !value.is_finite() {
-                return Err(
-                    CanonicalizationError::InvalidParameterExpression {
-                        operation,
-                        parameter: parameter_index,
-                        message:
-                            "non-finite constant parameter"
-                                .to_string(),
-                    },
-                );
+                return Err(CanonicalizationError::InvalidParameterExpression {
+                    operation,
+                    parameter: parameter_index,
+                    message: "non-finite constant parameter".to_string(),
+                });
             }
 
-            if policy.normalize_signed_zero()
-                && *value == 0.0
-                && value.is_sign_negative()
-            {
-                let normalized =
-                    Parameter::Constant(0.0);
+            if policy.normalize_signed_zero() && *value == 0.0 && value.is_sign_negative() {
+                let normalized = Parameter::Constant(0.0);
 
-                return Ok(
-                    NormalizedParameter {
-                        parameter: normalized,
-                        expression_changes: 0,
-                        constant_folds: 0,
-                        signed_zero_changes: 1,
-                    },
-                );
+                return Ok(NormalizedParameter {
+                    parameter: normalized,
+                    expression_changes: 0,
+                    constant_folds: 0,
+                    signed_zero_changes: 1,
+                });
             }
 
             Ok(NormalizedParameter {
@@ -1208,45 +1049,30 @@ fn normalize_parameter(
             })
         }
 
-        Parameter::Symbol(_) => Ok(
-            NormalizedParameter {
-                parameter: parameter.clone(),
-                expression_changes: 0,
-                constant_folds: 0,
-                signed_zero_changes: 0,
-            },
-        ),
+        Parameter::Symbol(_) => Ok(NormalizedParameter {
+            parameter: parameter.clone(),
+            expression_changes: 0,
+            constant_folds: 0,
+            signed_zero_changes: 0,
+        }),
 
         Parameter::Expression(expression) => {
             if !policy.normalize_parameters() {
-                return Ok(
-                    NormalizedParameter {
-                        parameter: parameter.clone(),
-                        expression_changes: 0,
-                        constant_folds: 0,
-                        signed_zero_changes: 0,
-                    },
-                );
+                return Ok(NormalizedParameter {
+                    parameter: parameter.clone(),
+                    expression_changes: 0,
+                    constant_folds: 0,
+                    signed_zero_changes: 0,
+                });
             }
 
-            let normalized =
-                normalize_expression(
-                    expression,
-                    policy,
-                    operation,
-                    parameter_index,
-                )?;
+            let normalized = normalize_expression(expression, policy, operation, parameter_index)?;
 
             Ok(NormalizedParameter {
-                parameter: Parameter::Expression(
-                    Box::new(normalized.expression),
-                ),
-                expression_changes:
-                    normalized.expression_changes,
-                constant_folds:
-                    normalized.constant_folds,
-                signed_zero_changes:
-                    normalized.signed_zero_changes,
+                parameter: Parameter::Expression(Box::new(normalized.expression)),
+                expression_changes: normalized.expression_changes,
+                constant_folds: normalized.constant_folds,
+                signed_zero_changes: normalized.signed_zero_changes,
             })
         }
     }
@@ -1270,121 +1096,75 @@ fn normalize_expression(
     parameter_index: usize,
 ) -> Result<NormalizedExpression, CanonicalizationError> {
     match expression {
-        ParameterExpression::Add(left, right) => {
-            normalize_binary_expression(
-                BinaryOperator::Add,
-                left,
-                right,
-                policy,
-                operation,
-                parameter_index,
-            )
-        }
+        ParameterExpression::Add(left, right) => normalize_binary_expression(
+            BinaryOperator::Add,
+            left,
+            right,
+            policy,
+            operation,
+            parameter_index,
+        ),
 
-        ParameterExpression::Subtract(left, right) => {
-            normalize_binary_expression(
-                BinaryOperator::Subtract,
-                left,
-                right,
-                policy,
-                operation,
-                parameter_index,
-            )
-        }
+        ParameterExpression::Subtract(left, right) => normalize_binary_expression(
+            BinaryOperator::Subtract,
+            left,
+            right,
+            policy,
+            operation,
+            parameter_index,
+        ),
 
-        ParameterExpression::Multiply(left, right) => {
-            normalize_binary_expression(
-                BinaryOperator::Multiply,
-                left,
-                right,
-                policy,
-                operation,
-                parameter_index,
-            )
-        }
+        ParameterExpression::Multiply(left, right) => normalize_binary_expression(
+            BinaryOperator::Multiply,
+            left,
+            right,
+            policy,
+            operation,
+            parameter_index,
+        ),
 
-        ParameterExpression::Divide(left, right) => {
-            normalize_binary_expression(
-                BinaryOperator::Divide,
-                left,
-                right,
-                policy,
-                operation,
-                parameter_index,
-            )
-        }
+        ParameterExpression::Divide(left, right) => normalize_binary_expression(
+            BinaryOperator::Divide,
+            left,
+            right,
+            policy,
+            operation,
+            parameter_index,
+        ),
 
         ParameterExpression::Negate(value) => {
-            let child =
-                normalize_parameter_node(
-                    value,
-                    policy,
-                    operation,
-                    parameter_index,
-                )?;
+            let child = normalize_parameter_node(value, policy, operation, parameter_index)?;
 
             if policy.fold_constants() {
-                if let Some(value) =
-                    constant_parameter_value(
-                        &child.parameter,
-                    )
-                {
+                if let Some(value) = constant_parameter_value(&child.parameter) {
                     let result = -value;
 
                     if !result.is_finite() {
-                        return Err(
-                            CanonicalizationError::InvalidParameterExpression {
-                                operation,
-                                parameter: parameter_index,
-                                message:
-                                    "constant negation produced a non-finite value"
-                                        .to_string(),
-                            },
-                        );
+                        return Err(CanonicalizationError::InvalidParameterExpression {
+                            operation,
+                            parameter: parameter_index,
+                            message: "constant negation produced a non-finite value".to_string(),
+                        });
                     }
 
-                    let result =
-                        normalize_finite_constant(
-                            result,
-                            policy,
-                        );
+                    let result = normalize_finite_constant(result, policy);
 
-                    return Ok(
-                        NormalizedExpression {
-                            expression:
-                                ParameterExpression::Negate(
-                                    Box::new(
-                                        result.parameter,
-                                    ),
-                                ),
-                            expression_changes:
-                                child.expression_changes
-                                    .saturating_add(1),
-                            constant_folds:
-                                child.constant_folds
-                                    .saturating_add(1),
-                            signed_zero_changes:
-                                child.signed_zero_changes
-                                    .saturating_add(
-                                        result.signed_zero_changed
-                                            as usize,
-                                    ),
-                        },
-                    );
+                    return Ok(NormalizedExpression {
+                        expression: ParameterExpression::Negate(Box::new(result.parameter)),
+                        expression_changes: child.expression_changes.saturating_add(1),
+                        constant_folds: child.constant_folds.saturating_add(1),
+                        signed_zero_changes: child
+                            .signed_zero_changes
+                            .saturating_add(result.signed_zero_changed as usize),
+                    });
                 }
             }
 
             Ok(NormalizedExpression {
-                expression:
-                    ParameterExpression::Negate(
-                        Box::new(child.parameter),
-                    ),
-                expression_changes:
-                    child.expression_changes,
-                constant_folds:
-                    child.constant_folds,
-                signed_zero_changes:
-                    child.signed_zero_changes,
+                expression: ParameterExpression::Negate(Box::new(child.parameter)),
+                expression_changes: child.expression_changes,
+                constant_folds: child.constant_folds,
+                signed_zero_changes: child.signed_zero_changes,
             })
         }
     }
@@ -1414,66 +1194,38 @@ fn normalize_parameter_node(
     match parameter {
         Parameter::Constant(value) => {
             if !value.is_finite() {
-                return Err(
-                    CanonicalizationError::InvalidParameterExpression {
-                        operation,
-                        parameter: parameter_index,
-                        message:
-                            "non-finite parameter constant"
-                                .to_string(),
-                    },
-                );
+                return Err(CanonicalizationError::InvalidParameterExpression {
+                    operation,
+                    parameter: parameter_index,
+                    message: "non-finite parameter constant".to_string(),
+                });
             }
 
-            let normalized =
-                normalize_finite_constant(
-                    *value,
-                    policy,
-                );
+            let normalized = normalize_finite_constant(*value, policy);
 
             Ok(NormalizedNode {
-                parameter:
-                    normalized.parameter,
+                parameter: normalized.parameter,
                 expression_changes: 0,
                 constant_folds: 0,
-                signed_zero_changes:
-                    normalized.signed_zero_changed
-                        as usize,
+                signed_zero_changes: normalized.signed_zero_changed as usize,
             })
         }
 
-        Parameter::Symbol(_) => Ok(
-            NormalizedNode {
-                parameter: parameter.clone(),
-                expression_changes: 0,
-                constant_folds: 0,
-                signed_zero_changes: 0,
-            },
-        ),
+        Parameter::Symbol(_) => Ok(NormalizedNode {
+            parameter: parameter.clone(),
+            expression_changes: 0,
+            constant_folds: 0,
+            signed_zero_changes: 0,
+        }),
 
         Parameter::Expression(expression) => {
-            let normalized =
-                normalize_expression(
-                    expression,
-                    policy,
-                    operation,
-                    parameter_index,
-                )?;
+            let normalized = normalize_expression(expression, policy, operation, parameter_index)?;
 
             Ok(NormalizedNode {
-                parameter:
-                    Parameter::Expression(
-                        Box::new(
-                            normalized.expression,
-                        ),
-                    ),
-                expression_changes:
-                    normalized.expression_changes
-                        .saturating_add(1),
-                constant_folds:
-                    normalized.constant_folds,
-                signed_zero_changes:
-                    normalized.signed_zero_changes,
+                parameter: Parameter::Expression(Box::new(normalized.expression)),
+                expression_changes: normalized.expression_changes.saturating_add(1),
+                constant_folds: normalized.constant_folds,
+                signed_zero_changes: normalized.signed_zero_changes,
             })
         }
     }
@@ -1487,76 +1239,39 @@ fn normalize_binary_expression(
     operation: usize,
     parameter_index: usize,
 ) -> Result<NormalizedExpression, CanonicalizationError> {
-    let left =
-        normalize_parameter_node(
-            left,
-            policy,
-            operation,
-            parameter_index,
-        )?;
+    let left = normalize_parameter_node(left, policy, operation, parameter_index)?;
 
-    let right =
-        normalize_parameter_node(
-            right,
-            policy,
-            operation,
-            parameter_index,
-        )?;
+    let right = normalize_parameter_node(right, policy, operation, parameter_index)?;
 
-    let mut expression_changes =
-        left.expression_changes
-            .saturating_add(
-                right.expression_changes,
-            );
+    let mut expression_changes = left
+        .expression_changes
+        .saturating_add(right.expression_changes);
 
-    let mut constant_folds =
-        left.constant_folds
-            .saturating_add(
-                right.constant_folds,
-            );
+    let mut constant_folds = left.constant_folds.saturating_add(right.constant_folds);
 
-    let mut signed_zero_changes =
-        left.signed_zero_changes
-            .saturating_add(
-                right.signed_zero_changes,
-            );
+    let mut signed_zero_changes = left
+        .signed_zero_changes
+        .saturating_add(right.signed_zero_changes);
 
     if policy.fold_constants() {
-        if let (
-            Some(left_value),
-            Some(right_value),
-        ) = (
-            constant_parameter_value(
-                &left.parameter,
-            ),
-            constant_parameter_value(
-                &right.parameter,
-            ),
+        if let (Some(left_value), Some(right_value)) = (
+            constant_parameter_value(&left.parameter),
+            constant_parameter_value(&right.parameter),
         ) {
             let value = match operator {
-                BinaryOperator::Add => {
-                    left_value + right_value
-                }
+                BinaryOperator::Add => left_value + right_value,
 
-                BinaryOperator::Subtract => {
-                    left_value - right_value
-                }
+                BinaryOperator::Subtract => left_value - right_value,
 
-                BinaryOperator::Multiply => {
-                    left_value * right_value
-                }
+                BinaryOperator::Multiply => left_value * right_value,
 
                 BinaryOperator::Divide => {
                     if right_value == 0.0 {
-                        return Err(
-                            CanonicalizationError::InvalidParameterExpression {
-                                operation,
-                                parameter: parameter_index,
-                                message:
-                                    "constant division by zero"
-                                        .to_string(),
-                            },
-                        );
+                        return Err(CanonicalizationError::InvalidParameterExpression {
+                            operation,
+                            parameter: parameter_index,
+                            message: "constant division by zero".to_string(),
+                        });
                     }
 
                     left_value / right_value
@@ -1564,42 +1279,21 @@ fn normalize_binary_expression(
             };
 
             if !value.is_finite() {
-                return Err(
-                    CanonicalizationError::InvalidParameterExpression {
-                        operation,
-                        parameter: parameter_index,
-                        message:
-                            "constant expression produced a non-finite value"
-                                .to_string(),
-                    },
-                );
+                return Err(CanonicalizationError::InvalidParameterExpression {
+                    operation,
+                    parameter: parameter_index,
+                    message: "constant expression produced a non-finite value".to_string(),
+                });
             }
 
-            let normalized =
-                normalize_finite_constant(
-                    value,
-                    policy,
-                );
+            let normalized = normalize_finite_constant(value, policy);
 
             return Ok(NormalizedExpression {
-                expression:
-                    ParameterExpression::Negate(
-                        Box::new(
-                            normalized.parameter,
-                        ),
-                    ),
-                expression_changes:
-                    expression_changes
-                        .saturating_add(1),
-                constant_folds:
-                    constant_folds.saturating_add(1),
-                signed_zero_changes:
-                    signed_zero_changes
-                        .saturating_add(
-                            normalized
-                                .signed_zero_changed
-                                as usize,
-                        ),
+                expression: ParameterExpression::Negate(Box::new(normalized.parameter)),
+                expression_changes: expression_changes.saturating_add(1),
+                constant_folds: constant_folds.saturating_add(1),
+                signed_zero_changes: signed_zero_changes
+                    .saturating_add(normalized.signed_zero_changed as usize),
             });
         }
     }
@@ -1612,160 +1306,91 @@ fn normalize_binary_expression(
     match operator {
         BinaryOperator::Add => {
             if is_exact_zero(&right.parameter) {
-                return Ok(
-                    NormalizedExpression {
-                        expression:
-                            parameter_as_expression(
-                                left.parameter,
-                            ),
-                        expression_changes:
-                            expression_changes
-                                .saturating_add(1),
-                        constant_folds,
-                        signed_zero_changes,
-                    },
-                );
+                return Ok(NormalizedExpression {
+                    expression: parameter_as_expression(left.parameter),
+                    expression_changes: expression_changes.saturating_add(1),
+                    constant_folds,
+                    signed_zero_changes,
+                });
             }
 
             if is_exact_zero(&left.parameter) {
-                return Ok(
-                    NormalizedExpression {
-                        expression:
-                            parameter_as_expression(
-                                right.parameter,
-                            ),
-                        expression_changes:
-                            expression_changes
-                                .saturating_add(1),
-                        constant_folds,
-                        signed_zero_changes,
-                    },
-                );
+                return Ok(NormalizedExpression {
+                    expression: parameter_as_expression(right.parameter),
+                    expression_changes: expression_changes.saturating_add(1),
+                    constant_folds,
+                    signed_zero_changes,
+                });
             }
         }
 
         BinaryOperator::Subtract => {
             if is_exact_zero(&right.parameter) {
-                return Ok(
-                    NormalizedExpression {
-                        expression:
-                            parameter_as_expression(
-                                left.parameter,
-                            ),
-                        expression_changes:
-                            expression_changes
-                                .saturating_add(1),
-                        constant_folds,
-                        signed_zero_changes,
-                    },
-                );
+                return Ok(NormalizedExpression {
+                    expression: parameter_as_expression(left.parameter),
+                    expression_changes: expression_changes.saturating_add(1),
+                    constant_folds,
+                    signed_zero_changes,
+                });
             }
         }
 
         BinaryOperator::Multiply => {
-            if is_exact_zero(&left.parameter)
-                || is_exact_zero(&right.parameter)
-            {
-                return Ok(
-                    NormalizedExpression {
-                        expression:
-                            ParameterExpression::Negate(
-                                Box::new(
-                                    Parameter::Constant(
-                                        0.0,
-                                    ),
-                                ),
-                            ),
-                        expression_changes:
-                            expression_changes
-                                .saturating_add(1),
-                        constant_folds:
-                            constant_folds
-                                .saturating_add(1),
-                        signed_zero_changes,
-                    },
-                );
+            if is_exact_zero(&left.parameter) || is_exact_zero(&right.parameter) {
+                return Ok(NormalizedExpression {
+                    expression: ParameterExpression::Negate(Box::new(Parameter::Constant(0.0))),
+                    expression_changes: expression_changes.saturating_add(1),
+                    constant_folds: constant_folds.saturating_add(1),
+                    signed_zero_changes,
+                });
             }
 
             if is_exact_one(&left.parameter) {
-                return Ok(
-                    NormalizedExpression {
-                        expression:
-                            parameter_as_expression(
-                                right.parameter,
-                            ),
-                        expression_changes:
-                            expression_changes
-                                .saturating_add(1),
-                        constant_folds,
-                        signed_zero_changes,
-                    },
-                );
+                return Ok(NormalizedExpression {
+                    expression: parameter_as_expression(right.parameter),
+                    expression_changes: expression_changes.saturating_add(1),
+                    constant_folds,
+                    signed_zero_changes,
+                });
             }
 
             if is_exact_one(&right.parameter) {
-                return Ok(
-                    NormalizedExpression {
-                        expression:
-                            parameter_as_expression(
-                                left.parameter,
-                            ),
-                        expression_changes:
-                            expression_changes
-                                .saturating_add(1),
-                        constant_folds,
-                        signed_zero_changes,
-                    },
-                );
+                return Ok(NormalizedExpression {
+                    expression: parameter_as_expression(left.parameter),
+                    expression_changes: expression_changes.saturating_add(1),
+                    constant_folds,
+                    signed_zero_changes,
+                });
             }
         }
 
         BinaryOperator::Divide => {
             if is_exact_one(&right.parameter) {
-                return Ok(
-                    NormalizedExpression {
-                        expression:
-                            parameter_as_expression(
-                                left.parameter,
-                            ),
-                        expression_changes:
-                            expression_changes
-                                .saturating_add(1),
-                        constant_folds,
-                        signed_zero_changes,
-                    },
-                );
+                return Ok(NormalizedExpression {
+                    expression: parameter_as_expression(left.parameter),
+                    expression_changes: expression_changes.saturating_add(1),
+                    constant_folds,
+                    signed_zero_changes,
+                });
             }
         }
     }
 
     let expression = match operator {
         BinaryOperator::Add => {
-            ParameterExpression::Add(
-                Box::new(left.parameter),
-                Box::new(right.parameter),
-            )
+            ParameterExpression::Add(Box::new(left.parameter), Box::new(right.parameter))
         }
 
         BinaryOperator::Subtract => {
-            ParameterExpression::Subtract(
-                Box::new(left.parameter),
-                Box::new(right.parameter),
-            )
+            ParameterExpression::Subtract(Box::new(left.parameter), Box::new(right.parameter))
         }
 
         BinaryOperator::Multiply => {
-            ParameterExpression::Multiply(
-                Box::new(left.parameter),
-                Box::new(right.parameter),
-            )
+            ParameterExpression::Multiply(Box::new(left.parameter), Box::new(right.parameter))
         }
 
         BinaryOperator::Divide => {
-            ParameterExpression::Divide(
-                Box::new(left.parameter),
-                Box::new(right.parameter),
-            )
+            ParameterExpression::Divide(Box::new(left.parameter), Box::new(right.parameter))
         }
     };
 
@@ -1781,9 +1406,7 @@ fn normalize_binary_expression(
 // Parameter helpers
 // =============================================================================
 
-fn constant_parameter_value(
-    parameter: &Parameter,
-) -> Option<f64> {
+fn constant_parameter_value(parameter: &Parameter) -> Option<f64> {
     match parameter {
         Parameter::Constant(value) => Some(*value),
 
@@ -1793,9 +1416,7 @@ fn constant_parameter_value(
     }
 }
 
-fn is_exact_zero(
-    parameter: &Parameter,
-) -> bool {
+fn is_exact_zero(parameter: &Parameter) -> bool {
     matches!(
         parameter,
         Parameter::Constant(value)
@@ -1803,9 +1424,7 @@ fn is_exact_zero(
     )
 }
 
-fn is_exact_one(
-    parameter: &Parameter,
-) -> bool {
+fn is_exact_one(parameter: &Parameter) -> bool {
     matches!(
         parameter,
         Parameter::Constant(value)
@@ -1813,12 +1432,8 @@ fn is_exact_one(
     )
 }
 
-fn parameter_as_expression(
-    parameter: Parameter,
-) -> ParameterExpression {
-    ParameterExpression::Negate(
-        Box::new(parameter),
-    )
+fn parameter_as_expression(parameter: Parameter) -> ParameterExpression {
+    ParameterExpression::Negate(Box::new(parameter))
 }
 
 struct NormalizedConstant {
@@ -1826,23 +1441,15 @@ struct NormalizedConstant {
     signed_zero_changed: bool,
 }
 
-fn normalize_finite_constant(
-    value: f64,
-    policy: CanonicalizationPolicy,
-) -> NormalizedConstant {
-    if policy.normalize_signed_zero()
-        && value == 0.0
-        && value.is_sign_negative()
-    {
+fn normalize_finite_constant(value: f64, policy: CanonicalizationPolicy) -> NormalizedConstant {
+    if policy.normalize_signed_zero() && value == 0.0 && value.is_sign_negative() {
         NormalizedConstant {
             parameter: Parameter::Constant(0.0),
             signed_zero_changed: true,
         }
     } else {
         NormalizedConstant {
-            parameter: Parameter::Constant(
-                value,
-            ),
+            parameter: Parameter::Constant(value),
             signed_zero_changed: false,
         }
     }
@@ -1860,16 +1467,10 @@ fn normalize_finite_constant(
 /// `QuantumCircuit`.
 ///
 /// This helper is primarily intended for tests and verification.
-pub fn verify_idempotence(
-    circuit: &QuantumCircuit,
-) -> Result<bool, CanonicalizationError> {
-    let first =
-        canonicalize_circuit(circuit)?
-            .into_circuit();
+pub fn verify_idempotence(circuit: &QuantumCircuit) -> Result<bool, CanonicalizationError> {
+    let first = canonicalize_circuit(circuit)?.into_circuit();
 
-    let second =
-        canonicalize_circuit(&first)?
-            .into_circuit();
+    let second = canonicalize_circuit(&first)?.into_circuit();
 
     Ok(first == second)
 }
@@ -1897,56 +1498,38 @@ pub fn verify_idempotence(
 /// Circuit metadata and circuit identity are intentionally excluded because
 /// canonicalization must not consider compiler provenance to be circuit
 /// semantics.
-pub fn structural_fingerprint(
-    circuit: &QuantumCircuit,
-) -> Result<String, CanonicalizationError> {
+pub fn structural_fingerprint(circuit: &QuantumCircuit) -> Result<String, CanonicalizationError> {
     circuit
         .validate()
-        .map_err(|error| {
-            CanonicalizationError::InvalidInputCircuit {
-                message: error.to_string(),
-            }
+        .map_err(|error| CanonicalizationError::InvalidInputCircuit {
+            message: error.to_string(),
         })?;
 
     let mut result = String::new();
 
     result.push_str("q=");
-    result.push_str(
-        &circuit.num_qubits().to_string(),
-    );
+    result.push_str(&circuit.num_qubits().to_string());
 
     result.push_str(";c=");
-    result.push_str(
-        &circuit
-            .num_classical_bits()
-            .to_string(),
-    );
+    result.push_str(&circuit.num_classical_bits().to_string());
 
     result.push_str(";ops=");
 
-    for (index, gate) in
-        circuit.operations().iter().enumerate()
-    {
+    for (index, gate) in circuit.operations().iter().enumerate() {
         if index != 0 {
             result.push('|');
         }
 
-        result.push_str(
-            gate_kind_name(gate.kind()),
-        );
+        result.push_str(gate_kind_name(gate.kind()));
 
         result.push('[');
 
-        for (qubit_index, qubit) in
-            gate.qubits().iter().enumerate()
-        {
+        for (qubit_index, qubit) in gate.qubits().iter().enumerate() {
             if qubit_index != 0 {
                 result.push(',');
             }
 
-            result.push_str(
-                &qubit.index().to_string(),
-            );
+            result.push_str(&qubit.index().to_string());
         }
 
         result.push(']');
@@ -1954,30 +1537,20 @@ pub fn structural_fingerprint(
         if !gate.parameters().is_empty() {
             result.push('(');
 
-            for (
-                parameter_index,
-                parameter,
-            ) in gate.parameters().iter().enumerate()
-            {
+            for (parameter_index, parameter) in gate.parameters().iter().enumerate() {
                 if parameter_index != 0 {
                     result.push(',');
                 }
 
-                result.push_str(
-                    &parameter.to_string(),
-                );
+                result.push_str(&parameter.to_string());
             }
 
             result.push(')');
         }
 
-        if let Some(bit) =
-            gate.classical_target()
-        {
+        if let Some(bit) = gate.classical_target() {
             result.push_str(";m=");
-            result.push_str(
-                &bit.to_string(),
-            );
+            result.push_str(&bit.to_string());
         }
     }
 
@@ -1988,9 +1561,7 @@ pub fn structural_fingerprint(
 ///
 /// This avoids relying on Rust's `Debug` formatting as a serialized contract.
 #[must_use]
-pub const fn gate_kind_name(
-    kind: GateKind,
-) -> &'static str {
+pub const fn gate_kind_name(kind: GateKind) -> &'static str {
     match kind {
         GateKind::I => "i",
         GateKind::X => "x",
@@ -2041,139 +1612,72 @@ pub const fn gate_kind_name(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::parameter::{
-        Parameter,
-        ParameterExpression,
-    };
+    use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
 
     #[test]
     fn production_policy_is_conservative() {
-        let policy =
-            CanonicalizationPolicy::production();
+        let policy = CanonicalizationPolicy::production();
 
         assert!(policy.normalize_parameters());
         assert!(policy.fold_constants());
-        assert!(
-            policy.normalize_signed_zero()
-        );
-        assert!(
-            policy.normalize_symmetric_operands()
-        );
+        assert!(policy.normalize_signed_zero());
+        assert!(policy.normalize_symmetric_operands());
         assert!(policy.validate_input());
-        assert!(
-            policy.validate_output_gates()
-        );
-        assert!(
-            policy.validate_output_circuit()
-        );
+        assert!(policy.validate_output_gates());
+        assert!(policy.validate_output_circuit());
     }
 
     #[test]
     fn symmetric_gate_classification_is_conservative() {
-        assert!(
-            is_symmetric_operand_gate(
-                GateKind::CZ
-            )
-        );
+        assert!(is_symmetric_operand_gate(GateKind::CZ));
 
-        assert!(
-            is_symmetric_operand_gate(
-                GateKind::SWAP
-            )
-        );
+        assert!(is_symmetric_operand_gate(GateKind::SWAP));
 
-        assert!(
-            is_symmetric_operand_gate(
-                GateKind::ISWAP
-            )
-        );
+        assert!(is_symmetric_operand_gate(GateKind::ISWAP));
 
-        assert!(
-            !is_symmetric_operand_gate(
-                GateKind::CX
-            )
-        );
+        assert!(!is_symmetric_operand_gate(GateKind::CX));
 
-        assert!(
-            !is_symmetric_operand_gate(
-                GateKind::CY
-            )
-        );
+        assert!(!is_symmetric_operand_gate(GateKind::CY));
     }
 
     #[test]
     fn signed_zero_is_normalized() {
-        let parameter =
-            Parameter::Constant(-0.0);
+        let parameter = Parameter::Constant(-0.0);
 
         let normalized =
-            normalize_parameter(
-                &parameter,
-                CanonicalizationPolicy::production(),
-                0,
-                0,
-            )
-            .expect("normalization");
+            normalize_parameter(&parameter, CanonicalizationPolicy::production(), 0, 0)
+                .expect("normalization");
 
-        assert_eq!(
-            normalized.parameter,
-            Parameter::Constant(0.0)
-        );
+        assert_eq!(normalized.parameter, Parameter::Constant(0.0));
 
-        assert_eq!(
-            normalized.signed_zero_changes,
-            1
-        );
+        assert_eq!(normalized.signed_zero_changes, 1);
     }
 
     #[test]
     fn finite_constant_expression_is_folded() {
-        let expression =
-            ParameterExpression::Add(
-                Box::new(
-                    Parameter::Constant(1.0),
-                ),
-                Box::new(
-                    Parameter::Constant(2.0),
-                ),
-            );
+        let expression = ParameterExpression::Add(
+            Box::new(Parameter::Constant(1.0)),
+            Box::new(Parameter::Constant(2.0)),
+        );
 
         let normalized =
-            normalize_expression(
-                &expression,
-                CanonicalizationPolicy::production(),
-                0,
-                0,
-            )
-            .expect("normalization");
+            normalize_expression(&expression, CanonicalizationPolicy::production(), 0, 0)
+                .expect("normalization");
 
         //
         // The representation remains an expression node because this function
         // preserves the ParameterExpression type at this level. The parent
         // Parameter layer is responsible for wrapping it.
         //
-        assert!(
-            normalized
-                .constant_folds
-                > 0
-        );
+        assert!(normalized.constant_folds > 0);
     }
 
     #[test]
     fn gate_kind_names_are_stable() {
-        assert_eq!(
-            gate_kind_name(GateKind::H),
-            "h"
-        );
+        assert_eq!(gate_kind_name(GateKind::H), "h");
 
-        assert_eq!(
-            gate_kind_name(GateKind::CX),
-            "cx"
-        );
+        assert_eq!(gate_kind_name(GateKind::CX), "cx");
 
-        assert_eq!(
-            gate_kind_name(GateKind::Measure),
-            "measure"
-        );
+        assert_eq!(gate_kind_name(GateKind::Measure), "measure");
     }
 }

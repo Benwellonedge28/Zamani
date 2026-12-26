@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -92,14 +91,8 @@ use thiserror::Error;
 use crate::zuir::ids::{BlockId, OperationId, RegionId, ValueId};
 
 use super::ownership::{
-    BorrowMutability,
-    OwnershipContract,
-    OwnershipError,
-    OwnershipIndex,
-    OwnershipKind,
-    OwnershipResult,
-    OwnershipUse,
-    OwnershipUseKind,
+    BorrowMutability, OwnershipContract, OwnershipError, OwnershipIndex, OwnershipKind,
+    OwnershipResult, OwnershipUse, OwnershipUseKind,
 };
 
 /// Result type for borrowing-contract operations.
@@ -121,9 +114,7 @@ pub enum BorrowError {
     SelfBorrow,
 
     /// The source ownership contract does not permit the requested mode.
-    #[error(
-        "source value {value:?} does not permit a {mutability:?} borrow"
-    )]
+    #[error("source value {value:?} does not permit a {mutability:?} borrow")]
     SourceNotBorrowable {
         value: ValueId,
         mutability: BorrowMutability,
@@ -155,9 +146,7 @@ pub enum BorrowError {
     DuplicateBorrow(ValueId),
 
     /// The borrow index contains an entry inconsistent with its key.
-    #[error(
-        "borrow index key {key:?} does not match reference {record_reference:?}"
-    )]
+    #[error("borrow index key {key:?} does not match reference {record_reference:?}")]
     ReferenceKeyMismatch {
         key: ValueId,
         record_reference: ValueId,
@@ -238,10 +227,7 @@ impl BorrowRecord {
     ///
     /// This checks local contract consistency only. It does not perform
     /// alias analysis, control-flow analysis or lifetime inference.
-    pub fn validate_against(
-        &self,
-        ownership: &OwnershipIndex,
-    ) -> BorrowResult<()> {
+    pub fn validate_against(&self, ownership: &OwnershipIndex) -> BorrowResult<()> {
         if self.source == self.reference {
             return Err(BorrowError::SelfBorrow);
         }
@@ -292,9 +278,7 @@ fn validate_source_capability(
 ) -> BorrowResult<()> {
     let permitted = match mutability {
         BorrowMutability::Shared => contract.capabilities.may_borrow_shared,
-        BorrowMutability::Exclusive => {
-            contract.capabilities.may_borrow_exclusive
-        }
+        BorrowMutability::Exclusive => contract.capabilities.may_borrow_exclusive,
     };
 
     if !permitted {
@@ -406,10 +390,7 @@ impl BorrowIndex {
     ///
     /// This is useful after deserialization or when validating a completed
     /// semantic model. It does not prove whole-program borrow safety.
-    pub fn validate_against(
-        &self,
-        ownership: &OwnershipIndex,
-    ) -> BorrowResult<()> {
+    pub fn validate_against(&self, ownership: &OwnershipIndex) -> BorrowResult<()> {
         for (key, record) in &self.records {
             if *key != record.reference {
                 return Err(BorrowError::ReferenceKeyMismatch {
@@ -430,10 +411,7 @@ impl BorrowIndex {
     /// event, because OwnershipIndex intentionally has no event-removal API.
     /// Use this only when rebuilding the indexes together or discarding the
     /// whole analysis result.
-    pub fn remove_local(
-        &mut self,
-        reference: ValueId,
-    ) -> Option<BorrowRecord> {
+    pub fn remove_local(&mut self, reference: ValueId) -> Option<BorrowRecord> {
         self.records.remove(&reference)
     }
 
@@ -452,11 +430,7 @@ mod tests {
 
     use crate::zuir::ids::{BlockId, OperationId};
 
-    use super::super::ownership::{
-        exclusive_borrow,
-        move_only,
-        shared_borrow,
-    };
+    use super::super::ownership::{exclusive_borrow, move_only, shared_borrow};
 
     fn value(raw: u128) -> ValueId {
         ValueId::new(raw).expect("test value ID must be nonzero")
@@ -486,10 +460,7 @@ mod tests {
             .expect("source declaration succeeds");
 
         ownership
-            .declare(
-                shared_borrow(reference, scope)
-                    .expect("valid borrowed reference contract"),
-            )
+            .declare(shared_borrow(reference, scope).expect("valid borrowed reference contract"))
             .expect("reference declaration succeeds");
 
         ownership
@@ -574,9 +545,7 @@ mod tests {
             .expect("source declaration");
 
         ownership
-            .declare(
-                exclusive_borrow(reference, None).expect("reference contract"),
-            )
+            .declare(exclusive_borrow(reference, None).expect("reference contract"))
             .expect("reference declaration");
 
         let mut borrows = BorrowIndex::new();
@@ -608,9 +577,7 @@ mod tests {
         let mut ownership = OwnershipIndex::new();
 
         ownership
-            .declare(
-                shared_borrow(reference, None).expect("reference contract"),
-            )
+            .declare(shared_borrow(reference, None).expect("reference contract"))
             .expect("reference declaration");
 
         let mut borrows = BorrowIndex::new();
@@ -644,9 +611,7 @@ mod tests {
             .expect("source declaration");
 
         ownership
-            .declare(
-                exclusive_borrow(reference, None).expect("exclusive contract"),
-            )
+            .declare(exclusive_borrow(reference, None).expect("exclusive contract"))
             .expect("reference declaration");
 
         let mut borrows = BorrowIndex::new();
@@ -676,8 +641,7 @@ mod tests {
         let reference = value(51);
         let declared_region = region(52);
         let other_region = region(53);
-        let mut ownership =
-            setup_shared_borrow(source, reference, Some(declared_region));
+        let mut ownership = setup_shared_borrow(source, reference, Some(declared_region));
         let mut borrows = BorrowIndex::new();
 
         let record = BorrowRecord::new(
@@ -766,11 +730,19 @@ mod tests {
             .expect("record B"),
         ];
 
-        first.records.insert(records[0].reference, records[0].clone());
-        first.records.insert(records[1].reference, records[1].clone());
+        first
+            .records
+            .insert(records[0].reference, records[0].clone());
+        first
+            .records
+            .insert(records[1].reference, records[1].clone());
 
-        second.records.insert(records[1].reference, records[1].clone());
-        second.records.insert(records[0].reference, records[0].clone());
+        second
+            .records
+            .insert(records[1].reference, records[1].clone());
+        second
+            .records
+            .insert(records[0].reference, records[0].clone());
 
         assert_eq!(
             first.iter().map(|(id, _)| *id).collect::<Vec<_>>(),

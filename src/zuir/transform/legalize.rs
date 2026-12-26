@@ -78,8 +78,7 @@ use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
 use crate::zuir::pass::manager::{
-    Pass, PassContext, PassDescriptor, PassError, PassErrorKind, PassId,
-    PassOutcome, PassVersion,
+    Pass, PassContext, PassDescriptor, PassError, PassErrorKind, PassId, PassOutcome, PassVersion,
 };
 
 /// Stable, namespaced identifier of this pass.
@@ -189,10 +188,7 @@ pub enum LegalizeError {
 
     /// The configured local attempt budget was exhausted before reaching
     /// a fixed point. Earlier successful rewrites may remain committed.
-    RewriteBudgetExceeded {
-        attempts: usize,
-        rewrites: usize,
-    },
+    RewriteBudgetExceeded { attempts: usize, rewrites: usize },
 
     /// A checked attempt or rewrite counter overflowed.
     CounterOverflow,
@@ -223,27 +219,22 @@ pub enum LegalizeError {
 impl fmt::Display for LegalizeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnverifiedInput => {
-                f.write_str("legalization requires verified input")
-            }
+            Self::UnverifiedInput => f.write_str("legalization requires verified input"),
             Self::RewriteBudgetExceeded { attempts, rewrites } => write!(
                 f,
                 "legalization rewrite budget exhausted after {attempts} \
                  attempts and {rewrites} rewrites; fixed point not established"
             ),
-            Self::CounterOverflow => {
-                f.write_str("legalization counter overflow")
-            }
+            Self::CounterOverflow => f.write_str("legalization counter overflow"),
             Self::VerificationFailed(message) => {
                 write!(f, "legalization verification failed: {message}")
             }
             Self::InvalidRewrite(message) => {
                 write!(f, "invalid legalization rewrite: {message}")
             }
-            Self::SemanticContractUnavailable(message) => write!(
-                f,
-                "legalization semantic contract unavailable: {message}"
-            ),
+            Self::SemanticContractUnavailable(message) => {
+                write!(f, "legalization semantic contract unavailable: {message}")
+            }
             Self::PassContextFailure { message, .. } => {
                 write!(f, "legalization pass context failed: {message}")
             }
@@ -349,30 +340,27 @@ impl Legalizer {
             return Err(LegalizeError::UnverifiedInput);
         }
 
-        context.check_budget().map_err(|error| {
-            LegalizeError::PassContextFailure {
+        context
+            .check_budget()
+            .map_err(|error| LegalizeError::PassContextFailure {
                 kind: error.kind.clone(),
                 message: error.to_string(),
-            }
-        })?;
+            })?;
 
         let mut attempts = 0usize;
         let mut rewrites = 0usize;
 
         loop {
-            context.check_budget().map_err(|error| {
-                LegalizeError::PassContextFailure {
+            context
+                .check_budget()
+                .map_err(|error| LegalizeError::PassContextFailure {
                     kind: error.kind.clone(),
                     message: error.to_string(),
-                }
-            })?;
+                })?;
 
             if let Some(limit) = self.config.max_rewrite_attempts {
                 if attempts >= limit.get() {
-                    return Err(LegalizeError::RewriteBudgetExceeded {
-                        attempts,
-                        rewrites,
-                    });
+                    return Err(LegalizeError::RewriteBudgetExceeded { attempts, rewrites });
                 }
             }
 
@@ -442,8 +430,7 @@ where
 {
     fn descriptor(&self) -> PassDescriptor {
         // This constant is a valid namespaced built-in pass identifier.
-        let id = PassId::new(LEGALIZE_PASS_ID)
-            .expect("the built-in legalization pass ID is valid");
+        let id = PassId::new(LEGALIZE_PASS_ID).expect("the built-in legalization pass ID is valid");
 
         let mut descriptor = PassDescriptor::new(
             id,
@@ -451,8 +438,7 @@ where
             "Legalize ZUIR using registered semantics-preserving conversions",
         );
 
-        descriptor.requires_verified_input =
-            self.legalizer.config.require_verified_input;
+        descriptor.requires_verified_input = self.legalizer.config.require_verified_input;
 
         // The driver always verifies final output before returning success.
         descriptor.verifies_output = true;
@@ -466,15 +452,10 @@ where
         descriptor
     }
 
-    fn run(
-        &mut self,
-        ir: &mut A,
-        context: &mut PassContext,
-    ) -> Result<PassOutcome, PassError> {
+    fn run(&mut self, ir: &mut A, context: &mut PassContext) -> Result<PassOutcome, PassError> {
         let report = self.legalizer.run(ir, context).map_err(|error| {
             let kind = match &error {
-                LegalizeError::UnverifiedInput
-                | LegalizeError::VerificationFailed(_) => {
+                LegalizeError::UnverifiedInput | LegalizeError::VerificationFailed(_) => {
                     PassErrorKind::VerificationFailed
                 }
                 LegalizeError::RewriteBudgetExceeded { .. } => {
@@ -484,15 +465,12 @@ where
                 LegalizeError::CounterOverflow
                 | LegalizeError::InvalidRewrite(_)
                 | LegalizeError::SemanticContractUnavailable(_)
-                | LegalizeError::TransformationFailed(_) => {
-                    PassErrorKind::PassFailed
-                }
+                | LegalizeError::TransformationFailed(_) => PassErrorKind::PassFailed,
             };
 
             PassError::for_pass(
                 kind,
-                PassId::new(LEGALIZE_PASS_ID)
-                    .expect("the built-in legalization pass ID is valid"),
+                PassId::new(LEGALIZE_PASS_ID).expect("the built-in legalization pass ID is valid"),
                 error.to_string(),
             )
         })?;
@@ -526,10 +504,7 @@ mod tests {
             verify_after_each_rewrite: true,
         };
 
-        assert_eq!(
-            config.max_rewrite_attempts.map(NonZeroUsize::get),
-            Some(64)
-        );
+        assert_eq!(config.max_rewrite_attempts.map(NonZeroUsize::get), Some(64));
     }
 
     #[test]

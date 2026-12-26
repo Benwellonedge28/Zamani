@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -117,24 +116,13 @@
 use core::fmt;
 use std::collections::BTreeSet;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiResult};
 
 use crate::ai::requirements::{
-    NumericalFormat,
-    PrecisionRequirement,
-    RequirementKey,
-    RoundingRequirement,
+    NumericalFormat, PrecisionRequirement, RequirementKey, RoundingRequirement,
 };
 
-use crate::ai::tensor::dtypes::{
-    DType,
-    NumericCategory,
-};
-
+use crate::ai::tensor::dtypes::{DType, NumericCategory};
 
 // ============================================================================
 // FORMAT IDENTITY
@@ -161,16 +149,10 @@ impl PrecisionFormat {
     /// Creates a precision format.
     ///
     /// The dtype remains owned by the canonical AI tensor type subsystem.
-    pub fn new(
-        identity: NumericalFormat,
-        dtype: DType,
-    ) -> AiResult<Self> {
+    pub fn new(identity: NumericalFormat, dtype: DType) -> AiResult<Self> {
         validate_dtype(&dtype)?;
 
-        Ok(Self {
-            identity,
-            dtype,
-        })
+        Ok(Self { identity, dtype })
     }
 
     /// Returns the numerical format identity.
@@ -194,15 +176,10 @@ impl PrecisionFormat {
     /// Returns whether two precision formats have identical
     /// declared numerical semantics.
     #[must_use]
-    pub fn has_identical_semantics(
-        &self,
-        other: &Self,
-    ) -> bool {
-        self.identity == other.identity
-            && self.dtype == other.dtype
+    pub fn has_identical_semantics(&self, other: &Self) -> bool {
+        self.identity == other.identity && self.dtype == other.dtype
     }
 }
-
 
 // ============================================================================
 // NUMERICAL FORMAT VALIDATION
@@ -214,18 +191,14 @@ fn validate_dtype(dtype: &DType) -> AiResult<()> {
 
         DType::Integer(integer) => {
             if integer.value_bits == 0 {
-                return Err(invalid_precision(
-                    "Integer precision must be nonzero.",
-                ));
+                return Err(invalid_precision("Integer precision must be nonzero."));
             }
 
             Ok(())
         }
 
         DType::Float(float) => {
-            if float.exponent_bits == 0
-                || float.fraction_bits == 0
-            {
+            if float.exponent_bits == 0 || float.fraction_bits == 0 {
                 return Err(invalid_precision(
                     "Floating-point exponent and fraction widths must be nonzero.",
                 ));
@@ -235,12 +208,8 @@ fn validate_dtype(dtype: &DType) -> AiResult<()> {
         }
 
         DType::Complex(complex) => {
-            if complex.component.exponent_bits == 0
-                || complex.component.fraction_bits == 0
-            {
-                return Err(invalid_precision(
-                    "Complex component precision is invalid.",
-                ));
+            if complex.component.exponent_bits == 0 || complex.component.fraction_bits == 0 {
+                return Err(invalid_precision("Complex component precision is invalid."));
             }
 
             Ok(())
@@ -248,18 +217,14 @@ fn validate_dtype(dtype: &DType) -> AiResult<()> {
 
         DType::Quantized(quantized) => {
             if quantized.value_bits == 0 {
-                return Err(invalid_precision(
-                    "Quantized precision must be nonzero.",
-                ));
+                return Err(invalid_precision("Quantized precision must be nonzero."));
             }
 
             Ok(())
         }
 
         DType::Custom(custom) => {
-            if custom.namespace.trim().is_empty()
-                || custom.name.trim().is_empty()
-            {
+            if custom.namespace.trim().is_empty() || custom.name.trim().is_empty() {
                 return Err(invalid_precision(
                     "Custom numerical type identity is invalid.",
                 ));
@@ -277,7 +242,6 @@ fn validate_dtype(dtype: &DType) -> AiResult<()> {
         }
     }
 }
-
 
 // ============================================================================
 // ROUNDING
@@ -319,7 +283,6 @@ impl RoundingPolicy {
     }
 }
 
-
 // ============================================================================
 // OVERFLOW
 // ============================================================================
@@ -344,7 +307,6 @@ pub enum OverflowPolicy {
     ProviderDefined(RequirementKey),
 }
 
-
 // ============================================================================
 // UNDERFLOW
 // ============================================================================
@@ -368,7 +330,6 @@ pub enum UnderflowPolicy {
     /// Use a named provider contract.
     ProviderDefined(RequirementKey),
 }
-
 
 // ============================================================================
 // SPECIAL VALUES
@@ -433,7 +394,6 @@ impl SpecialValuePolicy {
     }
 }
 
-
 // ============================================================================
 // TRANSFORMATION KIND
 // ============================================================================
@@ -463,7 +423,6 @@ pub enum PrecisionTransformationKind {
         provider: RequirementKey,
     },
 }
-
 
 // ============================================================================
 // NUMERICAL ERROR EVIDENCE
@@ -497,10 +456,7 @@ pub struct PrecisionProof {
 
 impl PrecisionProof {
     /// Creates numerical proof evidence.
-    pub fn new(
-        status: ProofStatus,
-        evidence_reference: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(status: ProofStatus, evidence_reference: impl Into<String>) -> AiResult<Self> {
         let evidence_reference = evidence_reference.into();
 
         if evidence_reference.trim().is_empty() {
@@ -533,7 +489,6 @@ impl PrecisionProof {
         &self.evidence_reference
     }
 }
-
 
 // ============================================================================
 // VALIDATION EVIDENCE
@@ -571,9 +526,7 @@ impl PrecisionValidationEvidence {
         let mut evidence_references = BTreeSet::new();
 
         for reference in additional_references {
-            if reference.trim().is_empty()
-                || reference.chars().any(char::is_control)
-            {
+            if reference.trim().is_empty() || reference.chars().any(char::is_control) {
                 return Err(invalid_precision(
                     "Additional precision evidence reference is invalid.",
                 ));
@@ -591,9 +544,7 @@ impl PrecisionValidationEvidence {
             &reproducibility,
             &operation_semantics,
         ] {
-            evidence_references.insert(
-                proof.evidence_reference.clone(),
-            );
+            evidence_references.insert(proof.evidence_reference.clone());
         }
 
         Ok(Self {
@@ -639,7 +590,6 @@ impl PrecisionValidationEvidence {
     }
 }
 
-
 // ============================================================================
 // PRECISION TRANSFORMATION
 // ============================================================================
@@ -673,10 +623,7 @@ impl PrecisionTransformation {
         special_values: SpecialValuePolicy,
     ) -> AiResult<Self> {
         if source.has_identical_semantics(&destination)
-            && !matches!(
-                kind,
-                PrecisionTransformationKind::Exact
-            )
+            && !matches!(kind, PrecisionTransformationKind::Exact)
         {
             return Err(invalid_precision(
                 "An identical-format transformation must use the exact transformation kind.",
@@ -755,13 +702,9 @@ impl PrecisionTransformation {
     /// Returns whether the transformation explicitly permits approximation.
     #[must_use]
     pub fn is_approximate(&self) -> bool {
-        matches!(
-            self.kind,
-            PrecisionTransformationKind::Approximate { .. }
-        )
+        matches!(self.kind, PrecisionTransformationKind::Approximate { .. })
     }
 }
-
 
 // ============================================================================
 // LEGALITY CONTEXT
@@ -814,13 +757,10 @@ impl PrecisionLegalityContext {
 
     /// Returns the reproducibility requirement.
     #[must_use]
-    pub const fn reproducibility(
-        &self,
-    ) -> ReproducibilityRequirementLevel {
+    pub const fn reproducibility(&self) -> ReproducibilityRequirementLevel {
         self.reproducibility
     }
 }
-
 
 // ============================================================================
 // LEGALITY OUTCOME
@@ -869,7 +809,6 @@ impl PrecisionLegality {
     }
 }
 
-
 // ============================================================================
 // LEGALITY VALIDATOR
 // ============================================================================
@@ -908,12 +847,9 @@ impl PrecisionValidator {
         // Required destination format
         // ------------------------------------------------------------
 
-        if transformation.destination.key()
-            != requirement.format().key()
-        {
+        if transformation.destination.key() != requirement.format().key() {
             reasons.push(
-                "Destination format does not satisfy the required numerical format."
-                    .to_string(),
+                "Destination format does not satisfy the required numerical format.".to_string(),
             );
         }
 
@@ -921,20 +857,15 @@ impl PrecisionValidator {
         // Required rounding
         // ------------------------------------------------------------
 
-        if let RoundingRequirement::Named(required) =
-            requirement.rounding()
-        {
+        if let RoundingRequirement::Named(required) = requirement.rounding() {
             match transformation.rounding.key() {
                 Some(actual) if actual == required => {}
 
-                Some(_) => reasons.push(
-                    "Transformation uses a different named rounding policy."
-                        .to_string(),
-                ),
+                Some(_) => reasons
+                    .push("Transformation uses a different named rounding policy.".to_string()),
 
                 None => reasons.push(
-                    "Transformation does not identify the required rounding policy."
-                        .to_string(),
+                    "Transformation does not identify the required rounding policy.".to_string(),
                 ),
             }
         }
@@ -943,12 +874,9 @@ impl PrecisionValidator {
         // Approximation policy
         // ------------------------------------------------------------
 
-        if transformation.is_approximate()
-            && !requirement.allows_lossy_conversion()
-        {
+        if transformation.is_approximate() && !requirement.allows_lossy_conversion() {
             reasons.push(
-                "The canonical precision requirement prohibits lossy conversion."
-                    .to_string(),
+                "The canonical precision requirement prohibits lossy conversion.".to_string(),
             );
         }
 
@@ -956,8 +884,7 @@ impl PrecisionValidator {
         // Exact reproducibility
         // ------------------------------------------------------------
 
-        if context.reproducibility()
-            == ReproducibilityRequirementLevel::Bitwise
+        if context.reproducibility() == ReproducibilityRequirementLevel::Bitwise
             && transformation.changes_format()
         {
             reasons.push(
@@ -980,24 +907,15 @@ impl PrecisionValidator {
             );
         }
 
-        if matches!(
-            transformation.overflow,
-            OverflowPolicy::ProviderDefined(_)
-        ) {
-            unresolved.push(
-                "Provider-defined overflow semantics require validation."
-                    .to_string(),
-            );
+        if matches!(transformation.overflow, OverflowPolicy::ProviderDefined(_)) {
+            unresolved.push("Provider-defined overflow semantics require validation.".to_string());
         }
 
         if matches!(
             transformation.underflow,
             UnderflowPolicy::ProviderDefined(_)
         ) {
-            unresolved.push(
-                "Provider-defined underflow semantics require validation."
-                    .to_string(),
-            );
+            unresolved.push("Provider-defined underflow semantics require validation.".to_string());
         }
 
         // ------------------------------------------------------------
@@ -1005,26 +923,19 @@ impl PrecisionValidator {
         // ------------------------------------------------------------
 
         let identical = !transformation.changes_format()
-            && matches!(
-                transformation.kind,
-                PrecisionTransformationKind::Exact
-            );
+            && matches!(transformation.kind, PrecisionTransformationKind::Exact);
 
         let mut evidence_references = BTreeSet::new();
 
         if !identical || !reasons.is_empty() {
             match evidence {
                 None => {
-                    unresolved.push(
-                        "Numerical preservation evidence has not been supplied."
-                            .to_string(),
-                    );
+                    unresolved
+                        .push("Numerical preservation evidence has not been supplied.".to_string());
                 }
 
                 Some(evidence) => {
-                    evidence_references.extend(
-                        evidence.evidence_references.iter().cloned(),
-                    );
+                    evidence_references.extend(evidence.evidence_references.iter().cloned());
 
                     for (name, proof) in [
                         ("numerical error", &evidence.numerical_error),
@@ -1039,17 +950,12 @@ impl PrecisionValidator {
                             ProofStatus::Proven => {}
 
                             ProofStatus::Disproven => {
-                                reasons.push(format!(
-                                    "{} preservation was disproven.",
-                                    name,
-                                ));
+                                reasons.push(format!("{} preservation was disproven.", name,));
                             }
 
                             ProofStatus::Unknown => {
-                                unresolved.push(format!(
-                                    "{} preservation remains unverified.",
-                                    name,
-                                ));
+                                unresolved
+                                    .push(format!("{} preservation remains unverified.", name,));
                             }
                         }
                     }
@@ -1062,15 +968,11 @@ impl PrecisionValidator {
         // ------------------------------------------------------------
 
         if !reasons.is_empty() {
-            return Ok(PrecisionLegality::Illegal {
-                reasons,
-            });
+            return Ok(PrecisionLegality::Illegal { reasons });
         }
 
         if !unresolved.is_empty() {
-            return Ok(PrecisionLegality::Indeterminate {
-                unresolved,
-            });
+            return Ok(PrecisionLegality::Indeterminate { unresolved });
         }
 
         Ok(PrecisionLegality::Legal {
@@ -1080,10 +982,7 @@ impl PrecisionValidator {
 
     /// Validates that a precision requirement and a proposed transformation
     /// have internally valid format descriptors.
-    pub fn validate_structure(
-        &self,
-        transformation: &PrecisionTransformation,
-    ) -> AiResult<()> {
+    pub fn validate_structure(&self, transformation: &PrecisionTransformation) -> AiResult<()> {
         validate_dtype(transformation.source.dtype())?;
         validate_dtype(transformation.destination.dtype())?;
 
@@ -1098,7 +997,6 @@ impl PrecisionValidator {
         Ok(())
     }
 }
-
 
 // ============================================================================
 // OPTIMIZATION RESULT
@@ -1148,32 +1046,22 @@ impl ValidatedPrecisionTransformation {
     }
 }
 
-
 // ============================================================================
 // ERRORS
 // ============================================================================
 
 fn invalid_precision(message: &'static str) -> AiError {
-    AiError::new(
-        AiErrorKind::InvalidInput,
-        message,
-    )
+    AiError::new(AiErrorKind::InvalidInput, message)
 }
-
 
 // ============================================================================
 // DISPLAY
 // ============================================================================
 
 impl fmt::Display for PrecisionLegality {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Legal { .. } => {
-                formatter.write_str("precision transformation is legal")
-            }
+            Self::Legal { .. } => formatter.write_str("precision transformation is legal"),
 
             Self::Illegal { reasons } => {
                 write!(
@@ -1194,7 +1082,6 @@ impl fmt::Display for PrecisionLegality {
     }
 }
 
-
 // ============================================================================
 // TESTS
 // ============================================================================
@@ -1203,40 +1090,22 @@ impl fmt::Display for PrecisionLegality {
 mod tests {
     use super::*;
 
-    use crate::ai::tensor::dtypes::{
-        binary_float,
-        signed_integer,
-    };
+    use crate::ai::tensor::dtypes::{binary_float, signed_integer};
 
     use crate::ai::requirements::{
-        NumericalFormat,
-        PrecisionRequirement,
-        RequirementKey,
-        RoundingRequirement,
+        NumericalFormat, PrecisionRequirement, RequirementKey, RoundingRequirement,
     };
 
     fn key(name: &str) -> RequirementKey {
-        RequirementKey::new(
-            "zamani.test",
-            name,
-        )
-        .expect("valid requirement identity")
+        RequirementKey::new("zamani.test", name).expect("valid requirement identity")
     }
 
-    fn format(
-        name: &str,
-        dtype: DType,
-    ) -> PrecisionFormat {
-        PrecisionFormat::new(
-            NumericalFormat::new(key(name)),
-            dtype,
-        )
-        .expect("valid precision format")
+    fn format(name: &str, dtype: DType) -> PrecisionFormat {
+        PrecisionFormat::new(NumericalFormat::new(key(name)), dtype)
+            .expect("valid precision format")
     }
 
-    fn exact_context(
-        destination: &PrecisionFormat,
-    ) -> PrecisionLegalityContext {
+    fn exact_context(destination: &PrecisionFormat) -> PrecisionLegalityContext {
         PrecisionLegalityContext::new(
             PrecisionRequirement::new(
                 destination.identity().clone(),
@@ -1267,11 +1136,7 @@ mod tests {
 
     fn proven_evidence() -> PrecisionValidationEvidence {
         let proof = || {
-            PrecisionProof::new(
-                ProofStatus::Proven,
-                "test:precision-proof",
-            )
-            .expect("valid proof")
+            PrecisionProof::new(ProofStatus::Proven, "test:precision-proof").expect("valid proof")
         };
 
         PrecisionValidationEvidence::new(
@@ -1289,23 +1154,15 @@ mod tests {
 
     #[test]
     fn identical_exact_format_is_legal_without_approximation_evidence() {
-        let dtype = binary_float(8, 23)
-            .expect("valid float");
+        let dtype = binary_float(8, 23).expect("valid float");
 
         let source = format("binary32", dtype.clone());
         let destination = format("binary32", dtype);
 
-        let transformation = exact_transformation(
-            source,
-            destination.clone(),
-        );
+        let transformation = exact_transformation(source, destination.clone());
 
         let result = PrecisionValidator::new()
-            .validate(
-                &transformation,
-                &exact_context(&destination),
-                None,
-            )
+            .validate(&transformation, &exact_context(&destination), None)
             .expect("validation succeeds");
 
         assert!(result.is_legal());
@@ -1313,27 +1170,14 @@ mod tests {
 
     #[test]
     fn changed_format_without_evidence_is_indeterminate() {
-        let source = format(
-            "wide",
-            binary_float(11, 52).expect("valid float"),
-        );
+        let source = format("wide", binary_float(11, 52).expect("valid float"));
 
-        let destination = format(
-            "narrow",
-            binary_float(8, 23).expect("valid float"),
-        );
+        let destination = format("narrow", binary_float(8, 23).expect("valid float"));
 
-        let transformation = exact_transformation(
-            source,
-            destination.clone(),
-        );
+        let transformation = exact_transformation(source, destination.clone());
 
         let result = PrecisionValidator::new()
-            .validate(
-                &transformation,
-                &exact_context(&destination),
-                None,
-            )
+            .validate(&transformation, &exact_context(&destination), None)
             .expect("validation succeeds");
 
         assert!(result.is_indeterminate());
@@ -1341,28 +1185,16 @@ mod tests {
 
     #[test]
     fn disproven_numerical_preservation_is_illegal() {
-        let source = format(
-            "wide",
-            binary_float(11, 52).expect("valid float"),
-        );
+        let source = format("wide", binary_float(11, 52).expect("valid float"));
 
-        let destination = format(
-            "narrow",
-            binary_float(8, 23).expect("valid float"),
-        );
+        let destination = format("narrow", binary_float(8, 23).expect("valid float"));
 
-        let transformation = exact_transformation(
-            source,
-            destination.clone(),
-        );
+        let transformation = exact_transformation(source, destination.clone());
 
         let proven = proven_evidence();
 
-        let disproven = PrecisionProof::new(
-            ProofStatus::Disproven,
-            "test:failed-error-bound",
-        )
-        .expect("valid evidence");
+        let disproven = PrecisionProof::new(ProofStatus::Disproven, "test:failed-error-bound")
+            .expect("valid evidence");
 
         let evidence = PrecisionValidationEvidence::new(
             disproven,
@@ -1389,15 +1221,9 @@ mod tests {
 
     #[test]
     fn lossy_conversion_is_rejected_when_requirement_disallows_it() {
-        let source = format(
-            "wide",
-            binary_float(11, 52).expect("valid float"),
-        );
+        let source = format("wide", binary_float(11, 52).expect("valid float"));
 
-        let destination = format(
-            "narrow",
-            binary_float(8, 23).expect("valid float"),
-        );
+        let destination = format("narrow", binary_float(8, 23).expect("valid float"));
 
         let transformation = PrecisionTransformation::new(
             key("lossy"),
@@ -1426,20 +1252,11 @@ mod tests {
 
     #[test]
     fn bitwise_reproducibility_rejects_unproven_format_changes() {
-        let source = format(
-            "wide",
-            binary_float(11, 52).expect("valid float"),
-        );
+        let source = format("wide", binary_float(11, 52).expect("valid float"));
 
-        let destination = format(
-            "narrow",
-            binary_float(8, 23).expect("valid float"),
-        );
+        let destination = format("narrow", binary_float(8, 23).expect("valid float"));
 
-        let transformation = exact_transformation(
-            source,
-            destination.clone(),
-        );
+        let transformation = exact_transformation(source, destination.clone());
 
         let context = PrecisionLegalityContext::new(
             PrecisionRequirement::new(
@@ -1452,11 +1269,7 @@ mod tests {
         );
 
         let result = PrecisionValidator::new()
-            .validate(
-                &transformation,
-                &context,
-                Some(&proven_evidence()),
-            )
+            .validate(&transformation, &context, Some(&proven_evidence()))
             .expect("validation succeeds");
 
         assert!(result.is_illegal());
@@ -1464,15 +1277,9 @@ mod tests {
 
     #[test]
     fn named_rounding_requirement_must_match() {
-        let source = format(
-            "source",
-            signed_integer(32).expect("valid integer"),
-        );
+        let source = format("source", signed_integer(32).expect("valid integer"));
 
-        let destination = format(
-            "destination",
-            signed_integer(64).expect("valid integer"),
-        );
+        let destination = format("destination", signed_integer(64).expect("valid integer"));
 
         let transformation = PrecisionTransformation::new(
             key("rounding_test"),
@@ -1497,11 +1304,7 @@ mod tests {
         );
 
         let result = PrecisionValidator::new()
-            .validate(
-                &transformation,
-                &context,
-                Some(&proven_evidence()),
-            )
+            .validate(&transformation, &context, Some(&proven_evidence()))
             .expect("validation succeeds");
 
         assert!(result.is_illegal());
@@ -1509,18 +1312,11 @@ mod tests {
 
     #[test]
     fn arbitrary_integer_widths_are_supported_as_descriptors() {
-        let dtype = signed_integer(1024)
-            .expect("valid integer width");
+        let dtype = signed_integer(1024).expect("valid integer width");
 
-        let numerical_format = format(
-            "wide_integer",
-            dtype,
-        );
+        let numerical_format = format("wide_integer", dtype);
 
-        assert_eq!(
-            numerical_format.dtype().bit_width(),
-            Some(1024),
-        );
+        assert_eq!(numerical_format.dtype().bit_width(), Some(1024),);
     }
 
     #[test]
@@ -1535,75 +1331,43 @@ mod tests {
             .expect("valid custom dtype"),
         );
 
-        let numerical_format = format(
-            "extension_number",
-            custom,
-        );
+        let numerical_format = format("extension_number", custom);
 
-        assert_eq!(
-            numerical_format.dtype().category(),
-            NumericCategory::Custom,
-        );
+        assert_eq!(numerical_format.dtype().category(), NumericCategory::Custom,);
 
-        assert_eq!(
-            numerical_format.dtype().bit_width(),
-            None,
-        );
+        assert_eq!(numerical_format.dtype().bit_width(), None,);
     }
 
     #[test]
     fn indeterminate_transformations_cannot_be_marked_validated() {
-        let source = format(
-            "source",
-            binary_float(11, 52).expect("valid float"),
-        );
+        let source = format("source", binary_float(11, 52).expect("valid float"));
 
-        let destination = format(
-            "destination",
-            binary_float(8, 23).expect("valid float"),
-        );
+        let destination = format("destination", binary_float(8, 23).expect("valid float"));
 
-        let transformation = exact_transformation(
-            source,
-            destination.clone(),
-        );
+        let transformation = exact_transformation(source, destination.clone());
 
         let result = PrecisionLegality::Indeterminate {
-            unresolved: vec![
-                "numerical preservation is unknown".to_string(),
-            ],
+            unresolved: vec!["numerical preservation is unknown".to_string()],
         };
 
-        assert!(
-            ValidatedPrecisionTransformation::new(
-                transformation,
-                result,
-            )
-            .is_err()
-        );
+        assert!(ValidatedPrecisionTransformation::new(transformation, result,).is_err());
     }
 
     #[test]
     fn legality_results_are_explicit() {
-        assert!(
-            PrecisionLegality::Legal {
-                evidence_references: BTreeSet::new(),
-            }
-            .is_legal()
-        );
+        assert!(PrecisionLegality::Legal {
+            evidence_references: BTreeSet::new(),
+        }
+        .is_legal());
 
-        assert!(
-            PrecisionLegality::Indeterminate {
-                unresolved: Vec::new(),
-            }
-            .is_indeterminate()
-        );
+        assert!(PrecisionLegality::Indeterminate {
+            unresolved: Vec::new(),
+        }
+        .is_indeterminate());
 
-        assert!(
-            PrecisionLegality::Illegal {
-                reasons: Vec::new(),
-            }
-            .is_illegal()
-        );
+        assert!(PrecisionLegality::Illegal {
+            reasons: Vec::new(),
+        }
+        .is_illegal());
     }
 }

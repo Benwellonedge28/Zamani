@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -608,8 +607,8 @@ fn detect_unit_end(
         return current.map(|_| (index, next_index + 1));
     }
 
-    if let Some(mut end_kind) = VhdlUnitKind::from_keyword(&next.text)
-        .filter(|_| next.kind == TokenKind::Word)
+    if let Some(mut end_kind) =
+        VhdlUnitKind::from_keyword(&next.text).filter(|_| next.kind == TokenKind::Word)
     {
         let mut cursor = next_index + 1;
 
@@ -723,12 +722,13 @@ fn lex(source: &str) -> Result<Vec<Token>, VhdlError> {
                 } else if bytes[index].is_ascii() {
                     index += 1;
                 } else {
-                    let tail = source.get(index..).ok_or(
-                        VhdlError::InvalidSourceBoundary { offset: index },
-                    )?;
-                    let ch = tail.chars().next().ok_or(
-                        VhdlError::InvalidSourceBoundary { offset: index },
-                    )?;
+                    let tail = source
+                        .get(index..)
+                        .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
+                    let ch = tail
+                        .chars()
+                        .next()
+                        .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
                     index += ch.len_utf8();
                 }
             }
@@ -755,12 +755,13 @@ fn lex(source: &str) -> Result<Vec<Token>, VhdlError> {
                 if bytes[index].is_ascii() {
                     index += 1;
                 } else {
-                    let tail = source.get(index..).ok_or(
-                        VhdlError::InvalidSourceBoundary { offset: index },
-                    )?;
-                    let ch = tail.chars().next().ok_or(
-                        VhdlError::InvalidSourceBoundary { offset: index },
-                    )?;
+                    let tail = source
+                        .get(index..)
+                        .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
+                    let ch = tail
+                        .chars()
+                        .next()
+                        .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
                     index += ch.len_utf8();
                 }
             }
@@ -808,12 +809,13 @@ fn lex(source: &str) -> Result<Vec<Token>, VhdlError> {
         if byte.is_ascii() {
             index += 1;
         } else {
-            let tail = source.get(index..).ok_or(
-                VhdlError::InvalidSourceBoundary { offset: index },
-            )?;
-            let ch = tail.chars().next().ok_or(
-                VhdlError::InvalidSourceBoundary { offset: index },
-            )?;
+            let tail = source
+                .get(index..)
+                .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
+            let ch = tail
+                .chars()
+                .next()
+                .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
             index += ch.len_utf8();
         }
 
@@ -905,9 +907,7 @@ mod tests {
 
     #[test]
     fn accepts_case_insensitive_basic_unit_names() {
-        let document = scan(
-            "ENTITY Counter IS END ENTITY counter;",
-        );
+        let document = scan("ENTITY Counter IS END ENTITY counter;");
 
         assert_eq!(document.units.len(), 1);
         assert!(document.units[0].is_closed());
@@ -919,9 +919,10 @@ mod tests {
 
         assert_eq!(document.units.len(), 1);
         assert!(!document.units[0].is_closed());
-        assert!(document.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == VhdlDiagnosticCode::UnclosedDesignUnit
-        }));
+        assert!(document
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == VhdlDiagnosticCode::UnclosedDesignUnit }));
     }
 
     #[test]
@@ -956,11 +957,8 @@ mod tests {
 
     #[test]
     fn rejects_unterminated_extended_identifiers() {
-        let error = scan_vhdl(
-            r"entity \extended_name is",
-            &VhdlScanConfig::default(),
-        )
-        .expect_err("unterminated extended identifier must fail");
+        let error = scan_vhdl(r"entity \extended_name is", &VhdlScanConfig::default())
+            .expect_err("unterminated extended identifier must fail");
 
         assert!(matches!(
             error,
@@ -975,8 +973,7 @@ mod tests {
             ..VhdlScanConfig::default()
         };
 
-        let error = scan_vhdl("entity", &config)
-            .expect_err("source budget must be enforced");
+        let error = scan_vhdl("entity", &config).expect_err("source budget must be enforced");
 
         assert!(matches!(
             error,

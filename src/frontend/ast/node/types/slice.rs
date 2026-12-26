@@ -444,10 +444,7 @@ impl SliceType {
     }
 
     /// Validates the wrapped type using an explicit policy.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -614,25 +611,16 @@ mod tests {
         let inner = SliceType::new(named("Element"));
         let outer = SliceType::new(inner.into_type_expr());
 
-        assert!(matches!(
-            outer.element(),
-            TypeExpr::Slice(_)
-        ));
+        assert!(matches!(outer.element(), TypeExpr::Slice(_)));
     }
 
     #[test]
     fn supports_generic_element_types() {
-        let element = TypeExpr::generic(
-            named("Container"),
-            vec![named("Element")],
-        );
+        let element = TypeExpr::generic(named("Container"), vec![named("Element")]);
 
         let slice = SliceType::new(element);
 
-        assert!(matches!(
-            slice.element(),
-            TypeExpr::Generic { .. }
-        ));
+        assert!(matches!(slice.element(), TypeExpr::Generic { .. }));
     }
 
     #[test]
@@ -668,8 +656,8 @@ mod tests {
 
     #[test]
     fn try_new_validates_element() {
-        let slice = SliceType::try_new(named("Element"))
-            .expect("valid element type should construct");
+        let slice =
+            SliceType::try_new(named("Element")).expect("valid element type should construct");
 
         assert_eq!(slice.element(), &named("Element"));
     }
@@ -691,10 +679,7 @@ mod tests {
     fn display_delegates_to_canonical_formatter() {
         let slice = SliceType::new(named("Element"));
 
-        assert_eq!(
-            slice.to_string(),
-            slice.to_source_string()
-        );
+        assert_eq!(slice.to_string(), slice.to_source_string());
     }
 
     #[test]
@@ -708,8 +693,7 @@ mod tests {
     fn serialization_round_trip_preserves_structure() {
         let slice = SliceType::new(TypeExpr::optional(named("Element")));
 
-        let encoded =
-            serde_json::to_string(&slice).expect("slice serialization must succeed");
+        let encoded = serde_json::to_string(&slice).expect("slice serialization must succeed");
 
         let decoded: SliceType =
             serde_json::from_str(&encoded).expect("slice deserialization must succeed");
@@ -721,9 +705,6 @@ mod tests {
     fn remains_domain_neutral() {
         let slice = SliceType::new(named("Element"));
 
-        assert_eq!(
-            slice.as_type_expr().variant_name(),
-            "Slice"
-        );
+        assert_eq!(slice.as_type_expr().variant_name(), "Slice");
     }
 }

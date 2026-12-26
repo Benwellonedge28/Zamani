@@ -183,8 +183,7 @@ use std::fmt;
 // =============================================================================
 
 /// Stable identifier for the serialization envelope.
-pub const SERIALIZATION_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.serialization";
+pub const SERIALIZATION_SCHEMA_ID: &str = "zamani.quantum.hardware.serialization";
 
 /// Version of the serialization envelope.
 pub const SERIALIZATION_SCHEMA_VERSION: u16 = 1;
@@ -312,10 +311,7 @@ pub enum SerializationError {
     EmptySchemaId,
 
     /// Schema identifier is too long.
-    SchemaIdTooLong {
-        length: usize,
-        maximum: usize,
-    },
+    SchemaIdTooLong { length: usize, maximum: usize },
 
     /// Schema identifier contains unsupported characters.
     InvalidSchemaId,
@@ -324,21 +320,13 @@ pub enum SerializationError {
     InvalidFormat,
 
     /// Schema version is invalid.
-    InvalidSchemaVersion {
-        version: u16,
-    },
+    InvalidSchemaVersion { version: u16 },
 
     /// Serialized input/output exceeds the configured limit.
-    DocumentTooLarge {
-        size: usize,
-        maximum: usize,
-    },
+    DocumentTooLarge { size: usize, maximum: usize },
 
     /// A configured limit is zero.
-    InvalidLimit {
-        field: &'static str,
-        value: usize,
-    },
+    InvalidLimit { field: &'static str, value: usize },
 
     /// A configured limit exceeds the production ceiling.
     LimitTooLarge {
@@ -348,25 +336,16 @@ pub enum SerializationError {
     },
 
     /// Serde serialization failed.
-    Serialize {
-        message: String,
-    },
+    Serialize { message: String },
 
     /// Serde deserialization failed.
-    Deserialize {
-        message: String,
-    },
+    Deserialize { message: String },
 
     /// The envelope structure is invalid.
-    InvalidEnvelope {
-        message: String,
-    },
+    InvalidEnvelope { message: String },
 
     /// Expected and actual schema identifiers differ.
-    SchemaMismatch {
-        expected: String,
-        actual: String,
-    },
+    SchemaMismatch { expected: String, actual: String },
 
     /// Expected and actual semantic schema versions differ.
     UnsupportedSchemaVersion {
@@ -376,20 +355,13 @@ pub enum SerializationError {
     },
 
     /// Payload fingerprint does not match.
-    FingerprintMismatch {
-        expected: String,
-        actual: String,
-    },
+    FingerprintMismatch { expected: String, actual: String },
 
     /// Fingerprint representation is malformed.
-    InvalidFingerprint {
-        fingerprint: String,
-    },
+    InvalidFingerprint { fingerprint: String },
 
     /// JSON nesting exceeds the configured maximum.
-    JsonDepthExceeded {
-        maximum: usize,
-    },
+    JsonDepthExceeded { maximum: usize },
 
     /// A required envelope root is not a JSON object.
     RootMustBeObject,
@@ -405,9 +377,7 @@ impl fmt::Display for SerializationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptySchemaId => {
-                formatter.write_str(
-                    "serialization schema identifier cannot be empty",
-                )
+                formatter.write_str("serialization schema identifier cannot be empty")
             }
 
             Self::SchemaIdTooLong { length, maximum } => {
@@ -418,20 +388,13 @@ impl fmt::Display for SerializationError {
             }
 
             Self::InvalidSchemaId => {
-                formatter.write_str(
-                    "serialization schema identifier contains invalid characters",
-                )
+                formatter.write_str("serialization schema identifier contains invalid characters")
             }
 
-            Self::InvalidFormat => {
-                formatter.write_str("unsupported serialization format")
-            }
+            Self::InvalidFormat => formatter.write_str("unsupported serialization format"),
 
             Self::InvalidSchemaVersion { version } => {
-                write!(
-                    formatter,
-                    "invalid serialization schema version {version}"
-                )
+                write!(formatter, "invalid serialization schema version {version}")
             }
 
             Self::DocumentTooLarge { size, maximum } => {
@@ -442,10 +405,7 @@ impl fmt::Display for SerializationError {
             }
 
             Self::InvalidLimit { field, value } => {
-                write!(
-                    formatter,
-                    "{field} must be greater than zero, got {value}"
-                )
+                write!(formatter, "{field} must be greater than zero, got {value}")
             }
 
             Self::LimitTooLarge {
@@ -453,10 +413,7 @@ impl fmt::Display for SerializationError {
                 value,
                 maximum,
             } => {
-                write!(
-                    formatter,
-                    "{field} is {value}; maximum is {maximum}"
-                )
+                write!(formatter, "{field} is {value}; maximum is {maximum}")
             }
 
             Self::Serialize { message } => {
@@ -468,10 +425,7 @@ impl fmt::Display for SerializationError {
             }
 
             Self::InvalidEnvelope { message } => {
-                write!(
-                    formatter,
-                    "invalid serialization envelope: {message}"
-                )
+                write!(formatter, "invalid serialization envelope: {message}")
             }
 
             Self::SchemaMismatch { expected, actual } => {
@@ -502,30 +456,19 @@ impl fmt::Display for SerializationError {
             }
 
             Self::InvalidFingerprint { fingerprint } => {
-                write!(
-                    formatter,
-                    "invalid fingerprint: {fingerprint}"
-                )
+                write!(formatter, "invalid fingerprint: {fingerprint}")
             }
 
             Self::JsonDepthExceeded { maximum } => {
-                write!(
-                    formatter,
-                    "JSON nesting exceeds maximum depth {maximum}"
-                )
+                write!(formatter, "JSON nesting exceeds maximum depth {maximum}")
             }
 
             Self::RootMustBeObject => {
-                formatter.write_str(
-                    "serialization envelope root must be a JSON object",
-                )
+                formatter.write_str("serialization envelope root must be a JSON object")
             }
 
             Self::InvalidField { field, message } => {
-                write!(
-                    formatter,
-                    "invalid envelope field {field}: {message}"
-                )
+                write!(formatter, "invalid envelope field {field}: {message}")
             }
         }
     }
@@ -599,10 +542,7 @@ impl DocumentEnvelope {
             fingerprint,
         };
 
-        envelope.validate(
-            Some(document_schema_id),
-            DEFAULT_MAX_JSON_DEPTH,
-        )?;
+        envelope.validate(Some(document_schema_id), DEFAULT_MAX_JSON_DEPTH)?;
 
         Ok(envelope)
     }
@@ -634,9 +574,7 @@ impl DocumentEnvelope {
         if self.format.len() > MAX_FORMAT_ID_LENGTH {
             return Err(SerializationError::InvalidField {
                 field: "format",
-                message: format!(
-                    "format identifier exceeds {MAX_FORMAT_ID_LENGTH} bytes"
-                ),
+                message: format!("format identifier exceeds {MAX_FORMAT_ID_LENGTH} bytes"),
             });
         }
 
@@ -677,12 +615,10 @@ impl DocumentEnvelope {
             let actual = fingerprint_value(&self.payload)?;
 
             if !fingerprint.eq_ignore_ascii_case(&actual) {
-                return Err(
-                    SerializationError::FingerprintMismatch {
-                        expected: fingerprint.clone(),
-                        actual,
-                    },
-                );
+                return Err(SerializationError::FingerprintMismatch {
+                    expected: fingerprint.clone(),
+                    actual,
+                });
             }
         }
 
@@ -730,12 +666,8 @@ impl SerializedDocument {
 
     /// Return the serialized document as UTF-8 text.
     pub fn as_str(&self) -> Result<&str, SerializationError> {
-        std::str::from_utf8(&self.bytes).map_err(|error| {
-            SerializationError::Deserialize {
-                message: format!(
-                    "serialized document is not valid UTF-8: {error}"
-                ),
-            }
+        std::str::from_utf8(&self.bytes).map_err(|error| SerializationError::Deserialize {
+            message: format!("serialized document is not valid UTF-8: {error}"),
         })
     }
 
@@ -792,13 +724,8 @@ pub fn serialize_document_with_options<T: Serialize>(
     value: &T,
     options: SerializationOptions,
 ) -> Result<Vec<u8>, SerializationError> {
-    serialize_document_internal(
-        document_schema_id,
-        document_schema_version,
-        value,
-        options,
-    )
-    .map(SerializedDocument::into_bytes)
+    serialize_document_internal(document_schema_id, document_schema_version, value, options)
+        .map(SerializedDocument::into_bytes)
 }
 
 /// Serialize a value and retain metadata about the resulting document.
@@ -861,25 +788,18 @@ pub fn deserialize_document_with_options<T: DeserializeOwned>(
 
     let envelope = envelope_from_value(value)?;
 
-    envelope.validate(
-        Some(expected_document_schema_id),
-        options.max_json_depth,
-    )?;
+    envelope.validate(Some(expected_document_schema_id), options.max_json_depth)?;
 
     if envelope.document_schema_version != expected_document_schema_version {
-        return Err(
-            SerializationError::UnsupportedSchemaVersion {
-                schema_id: expected_document_schema_id.to_owned(),
-                expected: expected_document_schema_version,
-                actual: envelope.document_schema_version,
-            },
-        );
+        return Err(SerializationError::UnsupportedSchemaVersion {
+            schema_id: expected_document_schema_id.to_owned(),
+            expected: expected_document_schema_version,
+            actual: envelope.document_schema_version,
+        });
     }
 
-    serde_json::from_value(envelope.payload).map_err(|error| {
-        SerializationError::Deserialize {
-            message: error.to_string(),
-        }
+    serde_json::from_value(envelope.payload).map_err(|error| SerializationError::Deserialize {
+        message: error.to_string(),
     })
 }
 
@@ -914,13 +834,8 @@ pub fn deserialize_envelope(
 /// Canonicalize JSON using the production nesting limit.
 ///
 /// Object keys are recursively sorted. Array order is preserved.
-pub fn canonicalize_json(
-    value: &Value,
-) -> Result<Vec<u8>, SerializationError> {
-    canonicalize_json_with_depth(
-        value,
-        DEFAULT_MAX_JSON_DEPTH,
-    )
+pub fn canonicalize_json(value: &Value) -> Result<Vec<u8>, SerializationError> {
+    canonicalize_json_with_depth(value, DEFAULT_MAX_JSON_DEPTH)
 }
 
 /// Canonicalize JSON with an explicit maximum nesting depth.
@@ -939,10 +854,8 @@ pub fn canonicalize_json_with_depth(
 
     let canonical = canonicalize_value(value);
 
-    serde_json::to_vec(&canonical).map_err(|error| {
-        SerializationError::Serialize {
-            message: error.to_string(),
-        }
+    serde_json::to_vec(&canonical).map_err(|error| SerializationError::Serialize {
+        message: error.to_string(),
     })
 }
 
@@ -954,9 +867,7 @@ pub fn canonicalize_json_with_depth(
 pub fn fingerprint_bytes(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
 
-    let mut output = String::with_capacity(
-        FINGERPRINT_HEX_LENGTH,
-    );
+    let mut output = String::with_capacity(FINGERPRINT_HEX_LENGTH);
 
     for byte in digest {
         use fmt::Write as _;
@@ -974,9 +885,7 @@ pub fn fingerprint_str(value: &str) -> String {
 }
 
 /// Calculate a fingerprint over canonical JSON.
-pub fn fingerprint_json(
-    value: &Value,
-) -> Result<String, SerializationError> {
+pub fn fingerprint_json(value: &Value) -> Result<String, SerializationError> {
     let canonical = canonicalize_json(value)?;
     Ok(fingerprint_bytes(&canonical))
 }
@@ -1015,22 +924,13 @@ fn serialize_document_internal<T: Serialize>(
     validate_schema_id(document_schema_id)?;
     validate_schema_version(document_schema_version)?;
 
-    let payload = serde_json::to_value(value).map_err(|error| {
-        SerializationError::Serialize {
-            message: error.to_string(),
-        }
+    let payload = serde_json::to_value(value).map_err(|error| SerializationError::Serialize {
+        message: error.to_string(),
     })?;
 
-    validate_json_depth(
-        &payload,
-        options.max_json_depth,
-    )?;
+    validate_json_depth(&payload, options.max_json_depth)?;
 
-    let canonical_payload =
-        canonicalize_json_with_depth(
-            &payload,
-            options.max_json_depth,
-        )?;
+    let canonical_payload = canonicalize_json_with_depth(&payload, options.max_json_depth)?;
 
     let fingerprint = if options.include_fingerprint {
         Some(fingerprint_bytes(&canonical_payload))
@@ -1049,22 +949,14 @@ fn serialize_document_internal<T: Serialize>(
         fingerprint: fingerprint.clone(),
     };
 
-    envelope.validate(
-        Some(document_schema_id),
-        options.max_json_depth,
-    )?;
+    envelope.validate(Some(document_schema_id), options.max_json_depth)?;
 
     let envelope_value =
-        serde_json::to_value(&envelope).map_err(|error| {
-            SerializationError::Serialize {
-                message: error.to_string(),
-            }
+        serde_json::to_value(&envelope).map_err(|error| SerializationError::Serialize {
+            message: error.to_string(),
         })?;
 
-    let bytes = canonicalize_json_with_depth(
-        &envelope_value,
-        options.max_json_depth,
-    )?;
+    let bytes = canonicalize_json_with_depth(&envelope_value, options.max_json_depth)?;
 
     if bytes.len() > options.max_document_bytes {
         return Err(SerializationError::DocumentTooLarge {
@@ -1086,24 +978,18 @@ fn serialize_document_internal<T: Serialize>(
 // =============================================================================
 
 fn parse_json(bytes: &[u8]) -> Result<Value, SerializationError> {
-    serde_json::from_slice(bytes).map_err(|error| {
-        SerializationError::Deserialize {
-            message: error.to_string(),
-        }
+    serde_json::from_slice(bytes).map_err(|error| SerializationError::Deserialize {
+        message: error.to_string(),
     })
 }
 
-fn envelope_from_value(
-    value: Value,
-) -> Result<DocumentEnvelope, SerializationError> {
+fn envelope_from_value(value: Value) -> Result<DocumentEnvelope, SerializationError> {
     if !value.is_object() {
         return Err(SerializationError::RootMustBeObject);
     }
 
-    serde_json::from_value(value).map_err(|error| {
-        SerializationError::InvalidEnvelope {
-            message: error.to_string(),
-        }
+    serde_json::from_value(value).map_err(|error| SerializationError::InvalidEnvelope {
+        message: error.to_string(),
     })
 }
 
@@ -1111,9 +997,7 @@ fn envelope_from_value(
 // Validation
 // =============================================================================
 
-fn validate_schema_id(
-    schema_id: &str,
-) -> Result<(), SerializationError> {
+fn validate_schema_id(schema_id: &str) -> Result<(), SerializationError> {
     if schema_id.is_empty() {
         return Err(SerializationError::EmptySchemaId);
     }
@@ -1140,46 +1024,31 @@ fn validate_schema_id(
      * - logs;
      * - configuration.
      */
-    if !schema_id.bytes().all(|byte| {
-        byte.is_ascii_alphanumeric()
-            || matches!(
-                byte,
-                b'.' | b'-' | b'_' | b'/'
-            )
-    }) {
+    if !schema_id
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_' | b'/'))
+    {
         return Err(SerializationError::InvalidSchemaId);
     }
 
     Ok(())
 }
 
-fn validate_schema_version(
-    version: u16,
-) -> Result<(), SerializationError> {
+fn validate_schema_version(version: u16) -> Result<(), SerializationError> {
     if version == 0 || version > MAX_SCHEMA_VERSION {
-        return Err(
-            SerializationError::InvalidSchemaVersion {
-                version,
-            },
-        );
+        return Err(SerializationError::InvalidSchemaVersion { version });
     }
 
     Ok(())
 }
 
-fn validate_fingerprint(
-    fingerprint: &str,
-) -> Result<(), SerializationError> {
+fn validate_fingerprint(fingerprint: &str) -> Result<(), SerializationError> {
     if fingerprint.len() != FINGERPRINT_HEX_LENGTH
-        || !fingerprint
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit())
+        || !fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit())
     {
-        return Err(
-            SerializationError::InvalidFingerprint {
-                fingerprint: fingerprint.to_owned(),
-            },
-        );
+        return Err(SerializationError::InvalidFingerprint {
+            fingerprint: fingerprint.to_owned(),
+        });
     }
 
     Ok(())
@@ -1189,10 +1058,7 @@ fn validate_fingerprint(
 // JSON depth validation
 // =============================================================================
 
-fn validate_json_depth(
-    value: &Value,
-    maximum: usize,
-) -> Result<(), SerializationError> {
+fn validate_json_depth(value: &Value, maximum: usize) -> Result<(), SerializationError> {
     if maximum == 0 {
         return Err(SerializationError::InvalidLimit {
             field: "max_json_depth",
@@ -1200,11 +1066,7 @@ fn validate_json_depth(
         });
     }
 
-    fn visit(
-        value: &Value,
-        depth: usize,
-        maximum: usize,
-    ) -> bool {
+    fn visit(value: &Value, depth: usize, maximum: usize) -> bool {
         if depth > maximum {
             return false;
         }
@@ -1212,39 +1074,18 @@ fn validate_json_depth(
         match value {
             Value::Object(values) => values
                 .values()
-                .all(|value| {
-                    visit(
-                        value,
-                        depth + 1,
-                        maximum,
-                    )
-                }),
+                .all(|value| visit(value, depth + 1, maximum)),
 
-            Value::Array(values) => values
-                .iter()
-                .all(|value| {
-                    visit(
-                        value,
-                        depth + 1,
-                        maximum,
-                    )
-                }),
+            Value::Array(values) => values.iter().all(|value| visit(value, depth + 1, maximum)),
 
-            Value::Null
-            | Value::Bool(_)
-            | Value::Number(_)
-            | Value::String(_) => true,
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => true,
         }
     }
 
     if visit(value, 1, maximum) {
         Ok(())
     } else {
-        Err(
-            SerializationError::JsonDepthExceeded {
-                maximum,
-            },
-        )
+        Err(SerializationError::JsonDepthExceeded { maximum })
     }
 }
 
@@ -1259,10 +1100,7 @@ fn validate_json_depth(
 ///
 /// This is intentionally stricter than attempting to recover malformed JSON.
 /// The actual JSON parser remains authoritative for JSON syntax.
-fn preflight_json_depth(
-    bytes: &[u8],
-    maximum: usize,
-) -> Result<(), SerializationError> {
+fn preflight_json_depth(bytes: &[u8], maximum: usize) -> Result<(), SerializationError> {
     if maximum == 0 {
         return Err(SerializationError::InvalidLimit {
             field: "max_json_depth",
@@ -1302,11 +1140,7 @@ fn preflight_json_depth(
                 depth = depth.saturating_add(1);
 
                 if depth > maximum {
-                    return Err(
-                        SerializationError::JsonDepthExceeded {
-                            maximum,
-                        },
-                    );
+                    return Err(SerializationError::JsonDepthExceeded { maximum });
                 }
             }
 
@@ -1334,51 +1168,32 @@ fn preflight_json_depth(
 fn canonicalize_value(value: &Value) -> Value {
     match value {
         Value::Object(object) => {
-            let mut entries: Vec<(&String, &Value)> =
-                object.iter().collect();
+            let mut entries: Vec<(&String, &Value)> = object.iter().collect();
 
-            entries.sort_by(|left, right| {
-                left.0.cmp(right.0)
-            });
+            entries.sort_by(|left, right| left.0.cmp(right.0));
 
             let mut result = Map::new();
 
             for (key, child) in entries {
-                result.insert(
-                    key.clone(),
-                    canonicalize_value(child),
-                );
+                result.insert(key.clone(), canonicalize_value(child));
             }
 
             Value::Object(result)
         }
 
-        Value::Array(values) => {
-            Value::Array(
-                values
-                    .iter()
-                    .map(canonicalize_value)
-                    .collect(),
-            )
-        }
+        Value::Array(values) => Value::Array(values.iter().map(canonicalize_value).collect()),
 
         Value::Null => Value::Null,
 
         Value::Bool(value) => Value::Bool(*value),
 
-        Value::Number(value) => {
-            Value::Number(value.clone())
-        }
+        Value::Number(value) => Value::Number(value.clone()),
 
-        Value::String(value) => {
-            Value::String(value.clone())
-        }
+        Value::String(value) => Value::String(value.clone()),
     }
 }
 
-fn fingerprint_value(
-    value: &Value,
-) -> Result<String, SerializationError> {
+fn fingerprint_value(value: &Value) -> Result<String, SerializationError> {
     let canonical = canonicalize_json(value)?;
     Ok(fingerprint_bytes(&canonical))
 }
@@ -1418,19 +1233,10 @@ mod tests {
     fn round_trip_is_lossless() {
         let value = example();
 
-        let encoded = serialize_document(
-            "zamani.quantum.hardware.test",
-            1,
-            &value,
-        )
-        .expect("serialization should succeed");
+        let encoded = serialize_document("zamani.quantum.hardware.test", 1, &value)
+            .expect("serialization should succeed");
 
-        let decoded: Example =
-            deserialize_document(
-                "zamani.quantum.hardware.test",
-                1,
-                &encoded,
-            )
+        let decoded: Example = deserialize_document("zamani.quantum.hardware.test", 1, &encoded)
             .expect("deserialization should succeed");
 
         assert_eq!(value, decoded);
@@ -1452,11 +1258,9 @@ mod tests {
             ]
         });
 
-        let bytes = canonicalize_json(&value)
-            .expect("canonicalization should succeed");
+        let bytes = canonicalize_json(&value).expect("canonicalization should succeed");
 
-        let text = String::from_utf8(bytes)
-            .expect("canonical JSON must be UTF-8");
+        let text = String::from_utf8(bytes).expect("canonical JSON must be UTF-8");
 
         assert_eq!(
             text,
@@ -1468,13 +1272,9 @@ mod tests {
     fn arrays_preserve_semantic_order() {
         let value = json!([3, 1, 2]);
 
-        let bytes = canonicalize_json(&value)
-            .expect("canonicalization should succeed");
+        let bytes = canonicalize_json(&value).expect("canonicalization should succeed");
 
-        assert_eq!(
-            bytes,
-            br#"[3,1,2]"#
-        );
+        assert_eq!(bytes, br#"[3,1,2]"#);
     }
 
     #[test]
@@ -1490,25 +1290,15 @@ mod tests {
         let bytes = b"zamani";
         let fingerprint = fingerprint_bytes(bytes);
 
-        verify_fingerprint(
-            &fingerprint,
-            bytes,
-        )
-        .expect("fingerprint must verify");
+        verify_fingerprint(&fingerprint, bytes).expect("fingerprint must verify");
     }
 
     #[test]
     fn tampered_fingerprint_is_rejected() {
-        let fingerprint =
-            fingerprint_bytes(b"zamani");
+        let fingerprint = fingerprint_bytes(b"zamani");
 
-        let error = verify_fingerprint(
-            &fingerprint,
-            b"tampered",
-        )
-        .expect_err(
-            "tampered content must be rejected",
-        );
+        let error = verify_fingerprint(&fingerprint, b"tampered")
+            .expect_err("tampered content must be rejected");
 
         assert!(matches!(
             error,
@@ -1518,13 +1308,8 @@ mod tests {
 
     #[test]
     fn malformed_fingerprint_is_rejected() {
-        let error = verify_fingerprint(
-            "not-a-fingerprint",
-            b"zamani",
-        )
-        .expect_err(
-            "invalid fingerprint must be rejected",
-        );
+        let error = verify_fingerprint("not-a-fingerprint", b"zamani")
+            .expect_err("invalid fingerprint must be rejected");
 
         assert!(matches!(
             error,
@@ -1534,47 +1319,22 @@ mod tests {
 
     #[test]
     fn wrong_schema_is_rejected() {
-        let encoded = serialize_document(
-            "zamani.quantum.hardware.test",
-            1,
-            &example(),
-        )
-        .expect("serialization should succeed");
+        let encoded = serialize_document("zamani.quantum.hardware.test", 1, &example())
+            .expect("serialization should succeed");
 
-        let error =
-            deserialize_document::<Example>(
-                "zamani.quantum.hardware.other",
-                1,
-                &encoded,
-            )
-            .expect_err(
-                "wrong schema must fail",
-            );
+        let error = deserialize_document::<Example>("zamani.quantum.hardware.other", 1, &encoded)
+            .expect_err("wrong schema must fail");
 
-        assert!(matches!(
-            error,
-            SerializationError::SchemaMismatch { .. }
-        ));
+        assert!(matches!(error, SerializationError::SchemaMismatch { .. }));
     }
 
     #[test]
     fn wrong_semantic_version_is_rejected() {
-        let encoded = serialize_document(
-            "zamani.quantum.hardware.test",
-            1,
-            &example(),
-        )
-        .expect("serialization should succeed");
+        let encoded = serialize_document("zamani.quantum.hardware.test", 1, &example())
+            .expect("serialization should succeed");
 
-        let error =
-            deserialize_document::<Example>(
-                "zamani.quantum.hardware.test",
-                2,
-                &encoded,
-            )
-            .expect_err(
-                "wrong semantic version must fail",
-            );
+        let error = deserialize_document::<Example>("zamani.quantum.hardware.test", 2, &encoded)
+            .expect_err("wrong semantic version must fail");
 
         assert!(matches!(
             error,
@@ -1584,48 +1344,24 @@ mod tests {
 
     #[test]
     fn invalid_schema_identifier_is_rejected() {
-        let error = serialize_document(
-            "zamani quantum hardware",
-            1,
-            &example(),
-        )
-        .expect_err(
-            "invalid schema identifier must fail",
-        );
+        let error = serialize_document("zamani quantum hardware", 1, &example())
+            .expect_err("invalid schema identifier must fail");
 
-        assert!(matches!(
-            error,
-            SerializationError::InvalidSchemaId
-        ));
+        assert!(matches!(error, SerializationError::InvalidSchemaId));
     }
 
     #[test]
     fn empty_schema_identifier_is_rejected() {
-        let error = serialize_document(
-            "",
-            1,
-            &example(),
-        )
-        .expect_err(
-            "empty schema identifier must fail",
-        );
+        let error =
+            serialize_document("", 1, &example()).expect_err("empty schema identifier must fail");
 
-        assert!(matches!(
-            error,
-            SerializationError::EmptySchemaId
-        ));
+        assert!(matches!(error, SerializationError::EmptySchemaId));
     }
 
     #[test]
     fn zero_schema_version_is_rejected() {
-        let error = serialize_document(
-            "zamani.quantum.hardware.test",
-            0,
-            &example(),
-        )
-        .expect_err(
-            "zero schema version must fail",
-        );
+        let error = serialize_document("zamani.quantum.hardware.test", 0, &example())
+            .expect_err("zero schema version must fail");
 
         assert!(matches!(
             error,
@@ -1641,55 +1377,34 @@ mod tests {
             include_fingerprint: true,
         };
 
-        let error =
-            deserialize_document_with_options::<Example>(
-                "zamani.quantum.hardware.test",
-                1,
-                br#"{"schema_id":"too-large"}"#,
-                options,
-            )
-            .expect_err(
-                "oversized input must fail before parsing",
-            );
+        let error = deserialize_document_with_options::<Example>(
+            "zamani.quantum.hardware.test",
+            1,
+            br#"{"schema_id":"too-large"}"#,
+            options,
+        )
+        .expect_err("oversized input must fail before parsing");
 
-        assert!(matches!(
-            error,
-            SerializationError::DocumentTooLarge { .. }
-        ));
+        assert!(matches!(error, SerializationError::DocumentTooLarge { .. }));
     }
 
     #[test]
     fn malformed_json_is_rejected() {
-        let error =
-            deserialize_envelope(
-                br#"{"schema_id":"broken""#,
-                SerializationOptions::production(),
-            )
-            .expect_err(
-                "malformed JSON must fail",
-            );
+        let error = deserialize_envelope(
+            br#"{"schema_id":"broken""#,
+            SerializationOptions::production(),
+        )
+        .expect_err("malformed JSON must fail");
 
-        assert!(matches!(
-            error,
-            SerializationError::Deserialize { .. }
-        ));
+        assert!(matches!(error, SerializationError::Deserialize { .. }));
     }
 
     #[test]
     fn non_object_envelope_is_rejected() {
-        let error =
-            deserialize_envelope(
-                br#"[]"#,
-                SerializationOptions::production(),
-            )
-            .expect_err(
-                "array cannot be an envelope",
-            );
+        let error = deserialize_envelope(br#"[]"#, SerializationOptions::production())
+            .expect_err("array cannot be an envelope");
 
-        assert!(matches!(
-            error,
-            SerializationError::RootMustBeObject
-        ));
+        assert!(matches!(error, SerializationError::RootMustBeObject));
     }
 
     #[test]
@@ -1698,23 +1413,12 @@ mod tests {
             "not_an_envelope": true
         });
 
-        let bytes =
-            serde_json::to_vec(&value)
-                .expect("test JSON must serialize");
+        let bytes = serde_json::to_vec(&value).expect("test JSON must serialize");
 
-        let error =
-            deserialize_envelope(
-                &bytes,
-                SerializationOptions::production(),
-            )
-            .expect_err(
-                "malformed envelope must fail",
-            );
+        let error = deserialize_envelope(&bytes, SerializationOptions::production())
+            .expect_err("malformed envelope must fail");
 
-        assert!(matches!(
-            error,
-            SerializationError::InvalidEnvelope { .. }
-        ));
+        assert!(matches!(error, SerializationError::InvalidEnvelope { .. }));
     }
 
     #[test]
@@ -1733,23 +1437,12 @@ mod tests {
             }
         });
 
-        let bytes =
-            serde_json::to_vec(&value)
-                .expect("test JSON must serialize");
+        let bytes = serde_json::to_vec(&value).expect("test JSON must serialize");
 
-        let error =
-            deserialize_envelope(
-                &bytes,
-                SerializationOptions::production(),
-            )
-            .expect_err(
-                "unknown envelope schema must fail",
-            );
+        let error = deserialize_envelope(&bytes, SerializationOptions::production())
+            .expect_err("unknown envelope schema must fail");
 
-        assert!(matches!(
-            error,
-            SerializationError::SchemaMismatch { .. }
-        ));
+        assert!(matches!(error, SerializationError::SchemaMismatch { .. }));
     }
 
     #[test]
@@ -1771,18 +1464,10 @@ mod tests {
             "fingerprint": "invalid"
         });
 
-        let bytes =
-            serde_json::to_vec(&value)
-                .expect("test JSON must serialize");
+        let bytes = serde_json::to_vec(&value).expect("test JSON must serialize");
 
-        let error =
-            deserialize_envelope(
-                &bytes,
-                SerializationOptions::production(),
-            )
-            .expect_err(
-                "invalid fingerprint must fail",
-            );
+        let error = deserialize_envelope(&bytes, SerializationOptions::production())
+            .expect_err("invalid fingerprint must fail");
 
         assert!(matches!(
             error,
@@ -1810,18 +1495,10 @@ mod tests {
                 "0000000000000000000000000000000000000000000000000000000000000000"
         });
 
-        let bytes =
-            serde_json::to_vec(&value)
-                .expect("test JSON must serialize");
+        let bytes = serde_json::to_vec(&value).expect("test JSON must serialize");
 
-        let error =
-            deserialize_envelope(
-                &bytes,
-                SerializationOptions::production(),
-            )
-            .expect_err(
-                "incorrect fingerprint must fail",
-            );
+        let error = deserialize_envelope(&bytes, SerializationOptions::production())
+            .expect_err("incorrect fingerprint must fail");
 
         assert!(matches!(
             error,
@@ -1839,14 +1516,8 @@ mod tests {
             }
         });
 
-        let error =
-            canonicalize_json_with_depth(
-                &value,
-                2,
-            )
-            .expect_err(
-                "depth three must not fit depth two",
-            );
+        let error = canonicalize_json_with_depth(&value, 2)
+            .expect_err("depth three must not fit depth two");
 
         assert!(matches!(
             error,
@@ -1856,22 +1527,17 @@ mod tests {
 
     #[test]
     fn depth_limit_is_enforced_before_parsing() {
-        let bytes =
-            br#"{"a":{"b":{"c":{"d":true}}}}"#;
+        let bytes = br#"{"a":{"b":{"c":{"d":true}}}}"#;
 
-        let error =
-            deserialize_envelope(
-                bytes,
-                SerializationOptions {
-                    max_document_bytes:
-                        MAX_SERIALIZED_DOCUMENT_BYTES,
-                    max_json_depth: 2,
-                    include_fingerprint: true,
-                },
-            )
-            .expect_err(
-                "excessive input nesting must fail",
-            );
+        let error = deserialize_envelope(
+            bytes,
+            SerializationOptions {
+                max_document_bytes: MAX_SERIALIZED_DOCUMENT_BYTES,
+                max_json_depth: 2,
+                include_fingerprint: true,
+            },
+        )
+        .expect_err("excessive input nesting must fail");
 
         assert!(matches!(
             error,
@@ -1881,14 +1547,9 @@ mod tests {
 
     #[test]
     fn braces_inside_strings_do_not_increase_depth() {
-        let bytes =
-            br#"{"text":"{{{{[[[[}}}}]]]]"}"#;
+        let bytes = br#"{"text":"{{{{[[[[}}}}]]]]"}"#;
 
-        let result =
-            preflight_json_depth(
-                bytes,
-                2,
-            );
+        let result = preflight_json_depth(bytes, 2);
 
         assert!(
             result.is_ok(),
@@ -1898,163 +1559,81 @@ mod tests {
 
     #[test]
     fn serialized_metadata_is_available() {
-        let document =
-            serialize_document_metadata(
-                "zamani.quantum.hardware.test",
-                1,
-                &example(),
-            )
-            .expect(
-                "serialization should succeed",
-            );
+        let document = serialize_document_metadata("zamani.quantum.hardware.test", 1, &example())
+            .expect("serialization should succeed");
 
         assert_eq!(
             document.document_schema_id(),
             "zamani.quantum.hardware.test"
         );
 
-        assert_eq!(
-            document.document_schema_version(),
-            1
-        );
+        assert_eq!(document.document_schema_version(), 1);
 
-        assert!(
-            document.fingerprint().is_some()
-        );
+        assert!(document.fingerprint().is_some());
 
-        assert!(
-            !document.is_empty()
-        );
+        assert!(!document.is_empty());
 
-        assert_eq!(
-            document.len(),
-            document.as_bytes().len()
-        );
+        assert_eq!(document.len(), document.as_bytes().len());
 
-        document
-            .as_str()
-            .expect(
-                "serialized JSON must be UTF-8"
-            );
+        document.as_str().expect("serialized JSON must be UTF-8");
     }
 
     #[test]
     fn fingerprint_is_payload_fingerprint_not_envelope_fingerprint() {
         let value = example();
 
-        let payload =
-            serde_json::to_value(&value)
-                .expect(
-                    "example must serialize"
-                );
+        let payload = serde_json::to_value(&value).expect("example must serialize");
 
-        let expected =
-            fingerprint_json(&payload)
-                .expect(
-                    "payload fingerprint must succeed"
-                );
+        let expected = fingerprint_json(&payload).expect("payload fingerprint must succeed");
 
-        let document =
-            serialize_document_metadata(
-                "zamani.quantum.hardware.test",
-                1,
-                &value,
-            )
-            .expect(
-                "serialization should succeed"
-            );
+        let document = serialize_document_metadata("zamani.quantum.hardware.test", 1, &value)
+            .expect("serialization should succeed");
 
-        assert_eq!(
-            document.fingerprint(),
-            Some(expected.as_str())
-        );
+        assert_eq!(document.fingerprint(), Some(expected.as_str()));
     }
 
     #[test]
     fn serialization_is_deterministic() {
         let value = example();
 
-        let first =
-            serialize_document(
-                "zamani.quantum.hardware.test",
-                1,
-                &value,
-            )
-            .expect(
-                "first serialization should succeed"
-            );
+        let first = serialize_document("zamani.quantum.hardware.test", 1, &value)
+            .expect("first serialization should succeed");
 
-        let second =
-            serialize_document(
-                "zamani.quantum.hardware.test",
-                1,
-                &value,
-            )
-            .expect(
-                "second serialization should succeed"
-            );
+        let second = serialize_document("zamani.quantum.hardware.test", 1, &value)
+            .expect("second serialization should succeed");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn no_fingerprint_option_is_supported() {
         let options = SerializationOptions {
-            max_document_bytes:
-                MAX_SERIALIZED_DOCUMENT_BYTES,
-            max_json_depth:
-                DEFAULT_MAX_JSON_DEPTH,
+            max_document_bytes: MAX_SERIALIZED_DOCUMENT_BYTES,
+            max_json_depth: DEFAULT_MAX_JSON_DEPTH,
             include_fingerprint: false,
         };
 
         let bytes =
-            serialize_document_with_options(
-                "zamani.quantum.hardware.test",
-                1,
-                &example(),
-                options,
-            )
-            .expect(
-                "serialization without fingerprint should succeed"
-            );
+            serialize_document_with_options("zamani.quantum.hardware.test", 1, &example(), options)
+                .expect("serialization without fingerprint should succeed");
 
-        let envelope =
-            deserialize_envelope(
-                &bytes,
-                options,
-            )
-            .expect(
-                "envelope should remain valid"
-            );
+        let envelope = deserialize_envelope(&bytes, options).expect("envelope should remain valid");
 
-        assert!(
-            envelope.fingerprint.is_none()
-        );
+        assert!(envelope.fingerprint.is_none());
     }
 
     #[test]
     fn production_limit_cannot_be_raised_by_options() {
         let options = SerializationOptions {
-            max_document_bytes:
-                MAX_SERIALIZED_DOCUMENT_BYTES + 1,
-            max_json_depth:
-                DEFAULT_MAX_JSON_DEPTH,
+            max_document_bytes: MAX_SERIALIZED_DOCUMENT_BYTES + 1,
+            max_json_depth: DEFAULT_MAX_JSON_DEPTH,
             include_fingerprint: true,
         };
 
-        let error =
-            options
-                .validate()
-                .expect_err(
-                    "production maximum must be enforced"
-                );
+        let error = options
+            .validate()
+            .expect_err("production maximum must be enforced");
 
-        assert!(matches!(
-            error,
-            SerializationError::LimitTooLarge { .. }
-        ));
+        assert!(matches!(error, SerializationError::LimitTooLarge { .. }));
     }
 }

@@ -82,21 +82,15 @@
 //! canonical inputs and passing the report to downstream realization layers.
 
 use crate::hybrid::config::{BudgetKind, HybridConfig};
-use crate::hybrid::domain::interface::{
-    DomainInterface,
-    PortabilityLevel,
-};
+use crate::hybrid::domain::interface::{DomainInterface, PortabilityLevel};
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::planning::validation::PlanValidationReport;
 use crate::hybrid::resources::feasibility::{
-    FeasibilityFindingKind,
-    FeasibilityStatus,
-    HybridFeasibilityReport,
+    FeasibilityFindingKind, FeasibilityStatus, HybridFeasibilityReport,
 };
 
 /// Stable identity for the portability-assessment contract.
-pub const HYBRID_PORTABILITY_MODULE_NAME: &str =
-    "zamani.hybrid.planning.portability";
+pub const HYBRID_PORTABILITY_MODULE_NAME: &str = "zamani.hybrid.planning.portability";
 
 /// Version of this in-memory report contract.
 ///
@@ -273,10 +267,7 @@ impl PortabilityReport {
     /// Return whether realization requires additional declared conditions.
     #[must_use]
     pub const fn is_conditionally_realizable(&self) -> bool {
-        matches!(
-            self.status,
-            PortabilityStatus::ConditionallyRealizable
-        )
+        matches!(self.status, PortabilityStatus::ConditionallyRealizable)
     }
 
     /// Return whether the supplied evidence establishes infeasibility.
@@ -343,9 +334,8 @@ impl HybridPortabilityAssessor {
         config: &HybridConfig,
     ) -> Result<PortabilityReport, HybridError> {
         let interface_count = interfaces.len() as u128;
-        let feasibility_findings = feasibility.map_or(0_u128, |report| {
-            report.findings().len() as u128
-        });
+        let feasibility_findings =
+            feasibility.map_or(0_u128, |report| report.findings().len() as u128);
 
         // Every interface and every supplied feasibility finding is inspected
         // at most once by this assessor. Checked arithmetic prevents a
@@ -424,12 +414,10 @@ impl HybridPortabilityAssessor {
                     // than general resource/constraint infeasibility. Keep
                     // that distinction visible to callers.
                     if report.findings().iter().any(|finding| {
-                        finding.kind()
-                            == FeasibilityFindingKind::RequiredCapabilityUnsupported
+                        finding.kind() == FeasibilityFindingKind::RequiredCapabilityUnsupported
                     }) {
                         for finding in report.findings().iter().filter(|finding| {
-                            finding.kind()
-                                == FeasibilityFindingKind::RequiredCapabilityUnsupported
+                            finding.kind() == FeasibilityFindingKind::RequiredCapabilityUnsupported
                         }) {
                             findings.push(PortabilityFinding::new(
                                 PortabilityFindingKind::RequiredCapabilityUnsupported,
@@ -441,8 +429,7 @@ impl HybridPortabilityAssessor {
                         PortabilityStatus::Unsupported
                     } else {
                         for finding in report.findings().iter().filter(|finding| {
-                            finding.kind()
-                                == FeasibilityFindingKind::BindingResourceViolation
+                            finding.kind() == FeasibilityFindingKind::BindingResourceViolation
                         }) {
                             findings.push(PortabilityFinding::new(
                                 PortabilityFindingKind::BindingConstraintUnsatisfied,
@@ -467,9 +454,7 @@ impl HybridPortabilityAssessor {
                 FeasibilityStatus::Feasible => {
                     if !semantic_complete {
                         PortabilityStatus::Indeterminate
-                    } else if has_conditional_interface
-                        || has_implementation_specific_interface
-                    {
+                    } else if has_conditional_interface || has_implementation_specific_interface {
                         findings.push(PortabilityFinding::new(
                             PortabilityFindingKind::ConditionalRealizationRequired,
                             None,

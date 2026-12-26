@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -106,13 +105,9 @@
 
 use core::fmt;
 
-use crate::frontend::semantic::domains::hdl::{
-    HdlSignedness, HdlValueType, HdlWidth,
-};
+use crate::frontend::semantic::domains::hdl::{HdlSignedness, HdlValueType, HdlWidth};
 
-use super::bit_width::{
-    BitWidth, WidthEvaluationError, WidthSymbol,
-};
+use super::bit_width::{BitWidth, WidthEvaluationError, WidthSymbol};
 
 /// The logic-state model permitted by an HDLIR logic type.
 ///
@@ -238,15 +233,13 @@ pub enum LogicTypeError {
 impl fmt::Display for LogicTypeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ZeroWidth => {
-                formatter.write_str("HDLIR logic width must be positive")
+            Self::ZeroWidth => formatter.write_str("HDLIR logic width must be positive"),
+            Self::UnsupportedSemanticType => {
+                formatter.write_str("semantic type is not an ordinary HDL bit or bit vector")
             }
-            Self::UnsupportedSemanticType => formatter.write_str(
-                "semantic type is not an ordinary HDL bit or bit vector",
-            ),
-            Self::NotApplicableSignedness => formatter.write_str(
-                "source type has no applicable logic-vector signedness",
-            ),
+            Self::NotApplicableSignedness => {
+                formatter.write_str("source type has no applicable logic-vector signedness")
+            }
             Self::WidthConversion(error) => {
                 write!(formatter, "cannot convert HDLIR logic width: {error}")
             }
@@ -367,10 +360,7 @@ impl LogicType {
     #[must_use]
     pub fn bit() -> Self {
         Self {
-            width: BitWidth::Known(
-                core::num::NonZeroU128::new(1)
-                    .expect("one is non-zero"),
-            ),
+            width: BitWidth::Known(core::num::NonZeroU128::new(1).expect("one is non-zero")),
             signedness: LogicSignedness::Unsigned,
             state_model: LogicStateModel::TwoState,
         }
@@ -427,10 +417,7 @@ impl LogicType {
         match value_type {
             HdlValueType::Bit => Ok(Self::bit_with_state_model(state_model)),
 
-            HdlValueType::BitVector {
-                width,
-                signedness,
-            } => {
+            HdlValueType::BitVector { width, signedness } => {
                 let width = convert_semantic_width(width, budget)?;
                 let signedness = match signedness {
                     HdlSignedness::Unsigned => LogicSignedness::Unsigned,
@@ -443,9 +430,7 @@ impl LogicType {
                 Self::new(width, signedness, state_model)
             }
 
-            HdlValueType::Clock
-            | HdlValueType::Reset
-            | HdlValueType::Named(_) => {
+            HdlValueType::Clock | HdlValueType::Reset | HdlValueType::Named(_) => {
                 Err(LogicTypeError::UnsupportedSemanticType)
             }
         }
@@ -503,24 +488,15 @@ impl LogicType {
     /// identity. Different symbolic expressions are indeterminate unless
     /// a separate analysis resolves or proves their relationship.
     #[must_use]
-    pub fn compatibility_with(
-        &self,
-        other: &Self,
-    ) -> LogicTypeCompatibility {
-        if self.signedness != other.signedness
-            || self.state_model != other.state_model
-        {
+    pub fn compatibility_with(&self, other: &Self) -> LogicTypeCompatibility {
+        if self.signedness != other.signedness || self.state_model != other.state_model {
             return LogicTypeCompatibility::Incompatible;
         }
 
         match (&self.width, &other.width) {
-            (left, right) if left == right => {
-                LogicTypeCompatibility::Compatible
-            }
+            (left, right) if left == right => LogicTypeCompatibility::Compatible,
             (left, right) => match (left.as_known(), right.as_known()) {
-                (Some(left), Some(right)) if left != right => {
-                    LogicTypeCompatibility::Incompatible
-                }
+                (Some(left), Some(right)) if left != right => LogicTypeCompatibility::Incompatible,
                 _ => LogicTypeCompatibility::Indeterminate,
             },
         }
@@ -530,10 +506,7 @@ impl LogicType {
     ///
     /// Indeterminate symbolic width compatibility is returned as an error,
     /// not treated as successful verification.
-    pub fn require_compatible_with(
-        &self,
-        other: &Self,
-    ) -> Result<(), LogicTypeError> {
+    pub fn require_compatible_with(&self, other: &Self) -> Result<(), LogicTypeError> {
         if self.signedness != other.signedness {
             return Err(LogicTypeError::SignednessMismatch {
                 expected: self.signedness,
@@ -551,10 +524,7 @@ impl LogicType {
         match (&self.width, &other.width) {
             (expected, actual) if expected == actual => Ok(()),
 
-            (expected, actual) => match (
-                expected.as_known(),
-                actual.as_known(),
-            ) {
+            (expected, actual) => match (expected.as_known(), actual.as_known()) {
                 (Some(_), Some(_)) => Err(LogicTypeError::WidthMismatch {
                     expected: expected.clone(),
                     actual: actual.clone(),
@@ -585,8 +555,7 @@ fn validate_width(width: &BitWidth) -> Result<(), LogicTypeError> {
 
             BitWidth::Known(_) | BitWidth::Symbol(_) | BitWidth::Unresolved(_) => {}
 
-            BitWidth::Add(left, right)
-            | BitWidth::Multiply(left, right) => {
+            BitWidth::Add(left, right) | BitWidth::Multiply(left, right) => {
                 pending.push(right);
                 pending.push(left);
             }
@@ -611,20 +580,19 @@ fn convert_semantic_width(
 
     while let Some((node, operands_ready)) = pending.pop() {
         if !operands_ready {
-            visited = visited.checked_add(1).ok_or(
-                LogicTypeError::WidthConversionBudgetExceeded {
-                    limit: budget.max_nodes,
-                    visited: usize::MAX,
-                },
-            )?;
+            visited =
+                visited
+                    .checked_add(1)
+                    .ok_or(LogicTypeError::WidthConversionBudgetExceeded {
+                        limit: budget.max_nodes,
+                        visited: usize::MAX,
+                    })?;
 
             if visited > budget.max_nodes {
-                return Err(
-                    LogicTypeError::WidthConversionBudgetExceeded {
-                        limit: budget.max_nodes,
-                        visited,
-                    },
-                );
+                return Err(LogicTypeError::WidthConversionBudgetExceeded {
+                    limit: budget.max_nodes,
+                    visited,
+                });
             }
 
             match node {
@@ -633,10 +601,8 @@ fn convert_semantic_width(
                         return Err(LogicTypeError::ZeroWidth);
                     }
 
-                    converted.push(
-                        BitWidth::known(*value)
-                            .map_err(LogicTypeError::WidthConversion)?,
-                    );
+                    converted
+                        .push(BitWidth::known(*value).map_err(LogicTypeError::WidthConversion)?);
                 }
 
                 HdlWidth::Symbol(symbol) => {
@@ -653,8 +619,7 @@ fn convert_semantic_width(
                     converted.push(BitWidth::Unresolved(symbol));
                 }
 
-                HdlWidth::Add(left, right)
-                | HdlWidth::Multiply(left, right) => {
+                HdlWidth::Add(left, right) | HdlWidth::Multiply(left, right) => {
                     pending.push((node, true));
                     pending.push((right, false));
                     pending.push((left, false));
@@ -662,24 +627,18 @@ fn convert_semantic_width(
             }
         } else {
             let right = converted.pop().ok_or_else(|| {
-                LogicTypeError::WidthConversion(
-                    WidthEvaluationError::InvalidEvaluationState,
-                )
+                LogicTypeError::WidthConversion(WidthEvaluationError::InvalidEvaluationState)
             })?;
 
             let left = converted.pop().ok_or_else(|| {
-                LogicTypeError::WidthConversion(
-                    WidthEvaluationError::InvalidEvaluationState,
-                )
+                LogicTypeError::WidthConversion(WidthEvaluationError::InvalidEvaluationState)
             })?;
 
             let result = match node {
                 HdlWidth::Add(_, _) => BitWidth::add(left, right),
                 HdlWidth::Multiply(_, _) => BitWidth::multiply(left, right),
 
-                HdlWidth::Known(_)
-                | HdlWidth::Symbol(_)
-                | HdlWidth::Unresolved(_) => {
+                HdlWidth::Known(_) | HdlWidth::Symbol(_) | HdlWidth::Unresolved(_) => {
                     return Err(LogicTypeError::WidthConversion(
                         WidthEvaluationError::InvalidEvaluationState,
                     ));
@@ -697,9 +656,7 @@ fn convert_semantic_width(
     }
 
     converted.pop().ok_or_else(|| {
-        LogicTypeError::WidthConversion(
-            WidthEvaluationError::InvalidEvaluationState,
-        )
+        LogicTypeError::WidthConversion(WidthEvaluationError::InvalidEvaluationState)
     })
 }
 
@@ -717,8 +674,7 @@ mod tests {
         signedness: LogicSignedness,
         state_model: LogicStateModel,
     ) -> LogicType {
-        LogicType::vector(width, signedness, state_model)
-            .expect("test logic type must be valid")
+        LogicType::vector(width, signedness, state_model).expect("test logic type must be valid")
     }
 
     #[test]
@@ -735,9 +691,7 @@ mod tests {
 
     #[test]
     fn four_state_bit_preserves_its_state_model() {
-        let ty = LogicType::bit_with_state_model(
-            LogicStateModel::FourState,
-        );
+        let ty = LogicType::bit_with_state_model(LogicStateModel::FourState);
 
         assert!(ty.is_concrete_bit());
         assert!(ty.supports_unknown());
@@ -746,8 +700,7 @@ mod tests {
 
     #[test]
     fn symbolic_width_is_preserved() {
-        let width = BitWidth::symbol("BUS_WIDTH")
-            .expect("symbol must be valid");
+        let width = BitWidth::symbol("BUS_WIDTH").expect("symbol must be valid");
 
         let ty = vector(
             width.clone(),
@@ -767,21 +720,15 @@ mod tests {
         };
 
         assert_eq!(
-            LogicType::from_semantic_type(
-                &source,
-                LogicStateModel::TwoState,
-            ),
+            LogicType::from_semantic_type(&source, LogicStateModel::TwoState,),
             Err(LogicTypeError::ZeroWidth)
         );
     }
 
     #[test]
     fn semantic_bit_maps_to_unsigned_one_bit() {
-        let ty = LogicType::from_semantic_type(
-            &HdlValueType::Bit,
-            LogicStateModel::FourState,
-        )
-        .expect("bit type should convert");
+        let ty = LogicType::from_semantic_type(&HdlValueType::Bit, LogicStateModel::FourState)
+            .expect("bit type should convert");
 
         assert!(ty.is_concrete_bit());
         assert_eq!(ty.signedness(), LogicSignedness::Unsigned);
@@ -800,11 +747,8 @@ mod tests {
             signedness: HdlSignedness::Signed,
         };
 
-        let ty = LogicType::from_semantic_type(
-            &source,
-            LogicStateModel::TwoState,
-        )
-        .expect("symbolic vector should convert");
+        let ty = LogicType::from_semantic_type(&source, LogicStateModel::TwoState)
+            .expect("symbolic vector should convert");
 
         assert_eq!(ty.signedness(), LogicSignedness::Signed);
         assert_eq!(
@@ -823,11 +767,8 @@ mod tests {
             signedness: HdlSignedness::Unsigned,
         };
 
-        let ty = LogicType::from_semantic_type(
-            &source,
-            LogicStateModel::TwoState,
-        )
-        .expect("unresolved width should be preserved");
+        let ty = LogicType::from_semantic_type(&source, LogicStateModel::TwoState)
+            .expect("unresolved width should be preserved");
 
         assert!(ty.width().is_unresolved());
     }
@@ -840,10 +781,7 @@ mod tests {
             HdlValueType::Named(source_id("CustomType")),
         ] {
             assert_eq!(
-                LogicType::from_semantic_type(
-                    &source,
-                    LogicStateModel::TwoState,
-                ),
+                LogicType::from_semantic_type(&source, LogicStateModel::TwoState,),
                 Err(LogicTypeError::UnsupportedSemanticType)
             );
         }
@@ -857,10 +795,7 @@ mod tests {
         };
 
         assert_eq!(
-            LogicType::from_semantic_type(
-                &source,
-                LogicStateModel::TwoState,
-            ),
+            LogicType::from_semantic_type(&source, LogicStateModel::TwoState,),
             Err(LogicTypeError::NotApplicableSignedness)
         );
     }
@@ -958,9 +893,7 @@ mod tests {
     #[test]
     fn state_model_mismatch_is_not_silently_coerced() {
         let two_state = LogicType::bit();
-        let four_state = LogicType::bit_with_state_model(
-            LogicStateModel::FourState,
-        );
+        let four_state = LogicType::bit_with_state_model(LogicStateModel::FourState);
 
         assert_eq!(
             two_state.compatibility_with(&four_state),
@@ -976,10 +909,7 @@ mod tests {
     #[test]
     fn width_conversion_budget_exhaustion_is_explicit() {
         let source = HdlValueType::BitVector {
-            width: HdlWidth::Add(
-                Box::new(HdlWidth::Known(4)),
-                Box::new(HdlWidth::Known(4)),
-            ),
+            width: HdlWidth::Add(Box::new(HdlWidth::Known(4)), Box::new(HdlWidth::Known(4))),
             signedness: HdlSignedness::Unsigned,
         };
 
@@ -991,10 +921,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(LogicTypeError::WidthConversionBudgetExceeded {
-                limit: 1,
-                ..
-            })
+            Err(LogicTypeError::WidthConversionBudgetExceeded { limit: 1, .. })
         ));
     }
 

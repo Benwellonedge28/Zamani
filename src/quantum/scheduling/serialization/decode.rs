@@ -256,11 +256,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::schema::{
-    DIGEST_LENGTH,
-    FORMAT_MAGIC,
-    FORMAT_VERSION_MAJOR,
-    FORMAT_VERSION_MINOR,
-    HEADER_LENGTH,
+    DIGEST_LENGTH, FORMAT_MAGIC, FORMAT_VERSION_MAJOR, FORMAT_VERSION_MINOR, HEADER_LENGTH,
 };
 
 // =============================================================================
@@ -691,10 +687,12 @@ impl From<io::Error> for DecodeError {
 ///
 /// Returns an error when the input does not contain a complete, valid header.
 pub fn inspect_frame(bytes: &[u8]) -> Result<FrameMetadata, DecodeError> {
-    let header = bytes.get(..HEADER_LENGTH).ok_or(DecodeError::TruncatedHeader {
-        actual: bytes.len(),
-        required: HEADER_LENGTH,
-    })?;
+    let header = bytes
+        .get(..HEADER_LENGTH)
+        .ok_or(DecodeError::TruncatedHeader {
+            actual: bytes.len(),
+            required: HEADER_LENGTH,
+        })?;
 
     parse_header(header)
 }
@@ -738,18 +736,19 @@ where
 
     validate_payload_limit(frame.payload_length, options.max_payload_bytes)?;
 
-    let payload_length = usize::try_from(frame.payload_length)
-        .map_err(|_| DecodeError::PayloadLengthOverflow {
+    let payload_length =
+        usize::try_from(frame.payload_length).map_err(|_| DecodeError::PayloadLengthOverflow {
             length: frame.payload_length,
         })?;
 
     let payload_start = HEADER_LENGTH;
 
-    let payload_end = payload_start
-        .checked_add(payload_length)
-        .ok_or(DecodeError::PayloadLengthOverflow {
-            length: frame.payload_length,
-        })?;
+    let payload_end =
+        payload_start
+            .checked_add(payload_length)
+            .ok_or(DecodeError::PayloadLengthOverflow {
+                length: frame.payload_length,
+            })?;
 
     if bytes.len() < payload_end {
         return Err(DecodeError::TruncatedPayload {
@@ -822,9 +821,7 @@ where
 ///
 /// For network protocols where waiting for EOF is inappropriate, callers
 /// should use `reject_trailing_bytes = false` and rely on the framing length.
-pub fn decode_from_reader<R, T>(
-    reader: &mut R,
-) -> Result<DecodedArtifact<T>, DecodeError>
+pub fn decode_from_reader<R, T>(reader: &mut R) -> Result<DecodedArtifact<T>, DecodeError>
 where
     R: Read,
     T: DeserializeOwned,
@@ -850,8 +847,8 @@ where
 
     validate_payload_limit(frame.payload_length, options.max_payload_bytes)?;
 
-    let payload_length = usize::try_from(frame.payload_length)
-        .map_err(|_| DecodeError::PayloadLengthOverflow {
+    let payload_length =
+        usize::try_from(frame.payload_length).map_err(|_| DecodeError::PayloadLengthOverflow {
             length: frame.payload_length,
         })?;
 
@@ -964,14 +961,12 @@ fn parse_header(header: &[u8]) -> Result<FrameMetadata, DecodeError> {
     let digest_start = 20;
     let digest_end = digest_start + DIGEST_LENGTH;
 
-    payload_digest.copy_from_slice(
-        header
-            .get(digest_start..digest_end)
-            .ok_or(DecodeError::TruncatedHeader {
-                actual: header.len(),
-                required: HEADER_LENGTH,
-            })?,
-    );
+    payload_digest.copy_from_slice(header.get(digest_start..digest_end).ok_or(
+        DecodeError::TruncatedHeader {
+            actual: header.len(),
+            required: HEADER_LENGTH,
+        },
+    )?);
 
     Ok(FrameMetadata {
         format_major,
@@ -997,9 +992,7 @@ fn validate_format_version(
         });
     }
 
-    if frame.format_minor > FORMAT_VERSION_MINOR
-        && !options.allow_future_format_minor
-    {
+    if frame.format_minor > FORMAT_VERSION_MINOR && !options.allow_future_format_minor {
         return Err(DecodeError::UnsupportedFutureFormatMinor {
             supported: FORMAT_VERSION_MINOR,
             actual: frame.format_minor,
@@ -1013,10 +1006,7 @@ fn validate_format_version(
 // Payload limit validation
 // =============================================================================
 
-fn validate_payload_limit(
-    payload_length: u64,
-    maximum: Option<u64>,
-) -> Result<(), DecodeError> {
+fn validate_payload_limit(payload_length: u64, maximum: Option<u64>) -> Result<(), DecodeError> {
     if let Some(maximum) = maximum {
         if payload_length > maximum {
             return Err(DecodeError::PayloadLimitExceeded {
@@ -1033,10 +1023,7 @@ fn validate_payload_limit(
 // Digest validation
 // =============================================================================
 
-fn verify_digest(
-    payload: &[u8],
-    frame: &FrameMetadata,
-) -> Result<(), DecodeError> {
+fn verify_digest(payload: &[u8], frame: &FrameMetadata) -> Result<(), DecodeError> {
     let actual = sha256(payload);
 
     if actual != frame.payload_digest {
@@ -1053,10 +1040,7 @@ fn verify_digest(
 // JSON deserialization
 // =============================================================================
 
-fn deserialize_payload<T>(
-    payload: &[u8],
-    require_canonical_json: bool,
-) -> Result<T, DecodeError>
+fn deserialize_payload<T>(payload: &[u8], require_canonical_json: bool) -> Result<T, DecodeError>
 where
     T: DeserializeOwned,
 {
@@ -1068,11 +1052,9 @@ where
      * encoding can be compared.
      */
     if require_canonical_json {
-        let value: Value =
-            serde_json::from_slice(payload).map_err(DecodeError::Json)?;
+        let value: Value = serde_json::from_slice(payload).map_err(DecodeError::Json)?;
 
-        let canonical =
-            serde_json::to_vec(&value).map_err(DecodeError::Json)?;
+        let canonical = serde_json::to_vec(&value).map_err(DecodeError::Json)?;
 
         if canonical.as_slice() != payload {
             return Err(DecodeError::NonCanonicalJson);
@@ -1094,10 +1076,7 @@ where
 // Exact header reading
 // =============================================================================
 
-fn read_exact_header<R>(
-    reader: &mut R,
-    header: &mut [u8; HEADER_LENGTH],
-) -> Result<(), DecodeError>
+fn read_exact_header<R>(reader: &mut R, header: &mut [u8; HEADER_LENGTH]) -> Result<(), DecodeError>
 where
     R: Read,
 {
@@ -1143,12 +1122,10 @@ where
 // =============================================================================
 
 fn read_u16_le(bytes: &[u8], offset: usize) -> Result<u16, DecodeError> {
-    let end = offset
-        .checked_add(2)
-        .ok_or(DecodeError::TruncatedHeader {
-            actual: bytes.len(),
-            required: HEADER_LENGTH,
-        })?;
+    let end = offset.checked_add(2).ok_or(DecodeError::TruncatedHeader {
+        actual: bytes.len(),
+        required: HEADER_LENGTH,
+    })?;
 
     let field = bytes.get(offset..end).ok_or(DecodeError::TruncatedHeader {
         actual: bytes.len(),
@@ -1162,12 +1139,10 @@ fn read_u16_le(bytes: &[u8], offset: usize) -> Result<u16, DecodeError> {
 }
 
 fn read_u64_le(bytes: &[u8], offset: usize) -> Result<u64, DecodeError> {
-    let end = offset
-        .checked_add(8)
-        .ok_or(DecodeError::TruncatedHeader {
-            actual: bytes.len(),
-            required: HEADER_LENGTH,
-        })?;
+    let end = offset.checked_add(8).ok_or(DecodeError::TruncatedHeader {
+        actual: bytes.len(),
+        required: HEADER_LENGTH,
+    })?;
 
     let field = bytes.get(offset..end).ok_or(DecodeError::TruncatedHeader {
         actual: bytes.len(),
@@ -1278,8 +1253,7 @@ mod tests {
          */
         let payload = br#"{"operations":[0,1,2,3],"name":"test"}"#;
 
-        let result: Result<TestDocument, DecodeError> =
-            decode_canonical_json(payload);
+        let result: Result<TestDocument, DecodeError> = decode_canonical_json(payload);
 
         assert!(matches!(result, Err(DecodeError::NonCanonicalJson)));
     }
@@ -1288,8 +1262,7 @@ mod tests {
     fn accepts_non_canonical_json_with_explicit_interchange_api() {
         let payload = br#"{"operations":[0,1,2,3],"name":"test"}"#;
 
-        let decoded: TestDocument =
-            decode_json(payload).expect("valid JSON must decode");
+        let decoded: TestDocument = decode_json(payload).expect("valid JSON must decode");
 
         assert_eq!(decoded, test_document());
     }
@@ -1299,14 +1272,10 @@ mod tests {
         let payload = br#"{"name":"test","operations":[0,1,2,3]}"#;
         let frame = frame_for(payload);
 
-        let decoded: DecodedArtifact<TestDocument> =
-            decode(&frame).expect("frame must decode");
+        let decoded: DecodedArtifact<TestDocument> = decode(&frame).expect("frame must decode");
 
         assert_eq!(decoded.value, test_document());
-        assert_eq!(
-            decoded.frame.payload_length,
-            payload.len() as u64
-        );
+        assert_eq!(decoded.frame.payload_length, payload.len() as u64);
     }
 
     #[test]
@@ -1314,21 +1283,11 @@ mod tests {
         let payload = br#"{"name":"test","operations":[0,1,2,3]}"#;
         let frame = frame_for(payload);
 
-        let metadata =
-            inspect_frame(&frame).expect("header must decode");
+        let metadata = inspect_frame(&frame).expect("header must decode");
 
-        assert_eq!(
-            metadata.payload_length,
-            payload.len() as u64
-        );
-        assert_eq!(
-            metadata.format_major,
-            FORMAT_VERSION_MAJOR
-        );
-        assert_eq!(
-            metadata.format_minor,
-            FORMAT_VERSION_MINOR
-        );
+        assert_eq!(metadata.payload_length, payload.len() as u64);
+        assert_eq!(metadata.format_major, FORMAT_VERSION_MAJOR);
+        assert_eq!(metadata.format_minor, FORMAT_VERSION_MINOR);
     }
 
     #[test]
@@ -1338,13 +1297,9 @@ mod tests {
 
         frame[0] ^= 0xff;
 
-        let result: Result<DecodedArtifact<TestDocument>, DecodeError> =
-            decode(&frame);
+        let result: Result<DecodedArtifact<TestDocument>, DecodeError> = decode(&frame);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::InvalidMagic { .. })
-        ));
+        assert!(matches!(result, Err(DecodeError::InvalidMagic { .. })));
     }
 
     #[test]
@@ -1352,12 +1307,9 @@ mod tests {
         let payload = br#"{"name":"test","operations":[0,1,2,3]}"#;
         let mut frame = frame_for(payload);
 
-        frame[8..10].copy_from_slice(
-            &FORMAT_VERSION_MAJOR.saturating_add(1).to_le_bytes()
-        );
+        frame[8..10].copy_from_slice(&FORMAT_VERSION_MAJOR.saturating_add(1).to_le_bytes());
 
-        let result: Result<DecodedArtifact<TestDocument>, DecodeError> =
-            decode(&frame);
+        let result: Result<DecodedArtifact<TestDocument>, DecodeError> = decode(&frame);
 
         assert!(matches!(
             result,
@@ -1370,12 +1322,9 @@ mod tests {
         let payload = br#"{"name":"test","operations":[0,1,2,3]}"#;
         let mut frame = frame_for(payload);
 
-        frame[10..12].copy_from_slice(
-            &FORMAT_VERSION_MINOR.saturating_add(1).to_le_bytes()
-        );
+        frame[10..12].copy_from_slice(&FORMAT_VERSION_MINOR.saturating_add(1).to_le_bytes());
 
-        let result: Result<DecodedArtifact<TestDocument>, DecodeError> =
-            decode(&frame);
+        let result: Result<DecodedArtifact<TestDocument>, DecodeError> = decode(&frame);
 
         assert!(matches!(
             result,
@@ -1388,17 +1337,12 @@ mod tests {
         let payload = br#"{"name":"test","operations":[0,1,2,3]}"#;
         let mut frame = frame_for(payload);
 
-        frame[10..12].copy_from_slice(
-            &FORMAT_VERSION_MINOR.saturating_add(1).to_le_bytes()
-        );
+        frame[10..12].copy_from_slice(&FORMAT_VERSION_MINOR.saturating_add(1).to_le_bytes());
 
-        let options =
-            DecodeOptions::production()
-                .with_future_format_minor_allowed(true);
+        let options = DecodeOptions::production().with_future_format_minor_allowed(true);
 
         let decoded: DecodedArtifact<TestDocument> =
-            decode_with_options(&frame, options)
-                .expect("explicit future-minor opt-in must work");
+            decode_with_options(&frame, options).expect("explicit future-minor opt-in must work");
 
         assert_eq!(decoded.value, test_document());
     }
@@ -1407,13 +1351,9 @@ mod tests {
     fn rejects_truncated_header() {
         let frame = vec![0_u8; HEADER_LENGTH - 1];
 
-        let result: Result<DecodedArtifact<TestDocument>, DecodeError> =
-            decode(&frame);
+        let result: Result<DecodedArtifact<TestDocument>, DecodeError> = decode(&frame);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::TruncatedHeader { .. })
-        ));
+        assert!(matches!(result, Err(DecodeError::TruncatedHeader { .. })));
     }
 
     #[test]
@@ -1423,13 +1363,9 @@ mod tests {
 
         frame.pop();
 
-        let result: Result<DecodedArtifact<TestDocument>, DecodeError> =
-            decode(&frame);
+        let result: Result<DecodedArtifact<TestDocument>, DecodeError> = decode(&frame);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::TruncatedPayload { .. })
-        ));
+        assert!(matches!(result, Err(DecodeError::TruncatedPayload { .. })));
     }
 
     #[test]
@@ -1439,13 +1375,9 @@ mod tests {
 
         frame.extend_from_slice(b"extra");
 
-        let result: Result<DecodedArtifact<TestDocument>, DecodeError> =
-            decode(&frame);
+        let result: Result<DecodedArtifact<TestDocument>, DecodeError> = decode(&frame);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::TrailingBytes { .. })
-        ));
+        assert!(matches!(result, Err(DecodeError::TrailingBytes { .. })));
     }
 
     #[test]
@@ -1459,13 +1391,10 @@ mod tests {
          */
         frame.extend_from_slice(b"extra");
 
-        let options =
-            DecodeOptions::production()
-                .with_trailing_bytes_rejected(false);
+        let options = DecodeOptions::production().with_trailing_bytes_rejected(false);
 
-        let decoded: DecodedArtifact<TestDocument> =
-            decode_with_options(&frame, options)
-                .expect("trailing bytes should be allowed explicitly");
+        let decoded: DecodedArtifact<TestDocument> = decode_with_options(&frame, options)
+            .expect("trailing bytes should be allowed explicitly");
 
         assert_eq!(decoded.value, test_document());
     }
@@ -1478,13 +1407,9 @@ mod tests {
         let digest_offset = 20;
         frame[digest_offset] ^= 0xff;
 
-        let result: Result<DecodedArtifact<TestDocument>, DecodeError> =
-            decode(&frame);
+        let result: Result<DecodedArtifact<TestDocument>, DecodeError> = decode(&frame);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::DigestMismatch { .. })
-        ));
+        assert!(matches!(result, Err(DecodeError::DigestMismatch { .. })));
     }
 
     #[test]
@@ -1495,13 +1420,9 @@ mod tests {
         let payload_offset = HEADER_LENGTH;
         frame[payload_offset] ^= 0xff;
 
-        let result: Result<DecodedArtifact<TestDocument>, DecodeError> =
-            decode(&frame);
+        let result: Result<DecodedArtifact<TestDocument>, DecodeError> = decode(&frame);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::DigestMismatch { .. })
-        ));
+        assert!(matches!(result, Err(DecodeError::DigestMismatch { .. })));
     }
 
     #[test]
@@ -1510,9 +1431,7 @@ mod tests {
         let frame = frame_for(payload);
 
         let options =
-            DecodeOptions::with_max_payload_bytes(
-                (payload.len() as u64).saturating_sub(1)
-            );
+            DecodeOptions::with_max_payload_bytes((payload.len() as u64).saturating_sub(1));
 
         let result: Result<DecodedArtifact<TestDocument>, DecodeError> =
             decode_with_options(&frame, options);
@@ -1534,8 +1453,7 @@ mod tests {
         let mut reader = Cursor::new(frame);
 
         let actual: DecodedArtifact<TestDocument> =
-            decode_from_reader(&mut reader)
-                .expect("reader decode must work");
+            decode_from_reader(&mut reader).expect("reader decode must work");
 
         assert_eq!(actual, expected);
     }
@@ -1548,10 +1466,7 @@ mod tests {
         }
 
         impl Read for FragmentedReader {
-            fn read(
-                &mut self,
-                buffer: &mut [u8],
-            ) -> io::Result<usize> {
+            fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
                 if self.current >= self.chunks.len() {
                     return Ok(0);
                 }
@@ -1565,8 +1480,7 @@ mod tests {
                 if amount == chunk.len() {
                     self.current += 1;
                 } else {
-                    self.chunks[self.current] =
-                        chunk[amount..].to_vec();
+                    self.chunks[self.current] = chunk[amount..].to_vec();
                 }
 
                 Ok(amount)
@@ -1581,14 +1495,10 @@ mod tests {
             .map(|chunk| chunk.to_vec())
             .collect::<Vec<_>>();
 
-        let mut reader = FragmentedReader {
-            chunks,
-            current: 0,
-        };
+        let mut reader = FragmentedReader { chunks, current: 0 };
 
         let decoded: DecodedArtifact<TestDocument> =
-            decode_from_reader(&mut reader)
-                .expect("fragmented input must decode");
+            decode_from_reader(&mut reader).expect("fragmented input must decode");
 
         assert_eq!(decoded.value, test_document());
     }
@@ -1597,10 +1507,7 @@ mod tests {
     fn digest_hex_is_stable() {
         let digest = [0xab_u8, 0xcd_u8, 0x00_u8, 0xff_u8];
 
-        assert_eq!(
-            bytes_to_lower_hex(&digest),
-            "abcd00ff"
-        );
+        assert_eq!(bytes_to_lower_hex(&digest), "abcd00ff");
     }
 
     #[test]
@@ -1612,9 +1519,6 @@ mod tests {
             payload_digest: [0_u8; DIGEST_LENGTH],
         };
 
-        assert_eq!(
-            metadata.total_length(),
-            Some(HEADER_LENGTH + 10)
-        );
+        assert_eq!(metadata.total_length(), Some(HEADER_LENGTH + 10));
     }
 }

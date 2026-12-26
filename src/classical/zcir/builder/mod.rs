@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -136,13 +135,6 @@ pub mod operation_builder;
 // Stable public builder API
 // ---------------------------------------------------------------------------
 
-pub use module_builder::{
-    BuiltZcirModule,
-    ModuleBuilder,
-    ModuleBuilderError,
-};
+pub use module_builder::{BuiltZcirModule, ModuleBuilder, ModuleBuilderError};
 
-pub use operation_builder::{
-    BuiltZcirOperation,
-    ZcirOperationBuilder,
-};
+pub use operation_builder::{BuiltZcirOperation, ZcirOperationBuilder};

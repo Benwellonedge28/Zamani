@@ -336,83 +336,49 @@ pub enum VendorError {
 }
 
 impl fmt::Display for VendorError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { kind } => {
                 write!(formatter, "{kind} cannot be empty")
             }
 
             Self::InvalidIdentifier { kind, value } => {
-                write!(
-                    formatter,
-                    "invalid {kind} identifier: {value:?}"
-                )
+                write!(formatter, "invalid {kind} identifier: {value:?}")
             }
 
             Self::InvalidNamespace { value } => {
-                write!(
-                    formatter,
-                    "invalid vendor namespace: {value:?}"
-                )
+                write!(formatter, "invalid vendor namespace: {value:?}")
             }
 
-            Self::InvalidVersion => {
-                formatter.write_str("invalid vendor dialect version")
-            }
+            Self::InvalidVersion => formatter.write_str("invalid vendor dialect version"),
 
             Self::DuplicateOperation { name } => {
-                write!(
-                    formatter,
-                    "duplicate vendor operation: {name:?}"
-                )
+                write!(formatter, "duplicate vendor operation: {name:?}")
             }
 
             Self::DuplicateAttribute { name } => {
-                write!(
-                    formatter,
-                    "duplicate vendor attribute: {name:?}"
-                )
+                write!(formatter, "duplicate vendor attribute: {name:?}")
             }
 
             Self::DuplicateResource { name } => {
-                write!(
-                    formatter,
-                    "duplicate vendor resource: {name:?}"
-                )
+                write!(formatter, "duplicate vendor resource: {name:?}")
             }
 
             Self::DuplicateDeclaration { name } => {
-                write!(
-                    formatter,
-                    "duplicate vendor declaration: {name:?}"
-                )
+                write!(formatter, "duplicate vendor declaration: {name:?}")
             }
 
             Self::InvalidOperation { reason } => {
-                write!(
-                    formatter,
-                    "invalid vendor operation: {reason}"
-                )
+                write!(formatter, "invalid vendor operation: {reason}")
             }
 
             Self::InvalidDialect { reason } => {
-                write!(
-                    formatter,
-                    "invalid vendor dialect: {reason}"
-                )
+                write!(formatter, "invalid vendor dialect: {reason}")
             }
 
-            Self::MissingVendorName => {
-                formatter.write_str("vendor name is required")
-            }
+            Self::MissingVendorName => formatter.write_str("vendor name is required"),
 
-            Self::IncompatibleVersion {
-                producer,
-                consumer,
-            } => {
+            Self::IncompatibleVersion { producer, consumer } => {
                 write!(
                     formatter,
                     "vendor dialect version {producer} is incompatible with consumer version {consumer}"
@@ -442,11 +408,7 @@ pub struct VendorVersion {
 impl VendorVersion {
     /// Creates a vendor dialect version.
     #[must_use]
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -474,33 +436,23 @@ impl VendorVersion {
 
     /// Returns whether this is exactly the same version.
     #[must_use]
-    pub const fn is_exactly(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn is_exactly(self, other: Self) -> bool {
         self == other
     }
 
     /// Returns whether both versions belong to the same major contract.
     #[must_use]
-    pub const fn same_major(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns whether this version can consume `other` under the
     /// conservative compatibility policy.
     #[must_use]
-    pub const fn supports(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn supports(self, other: Self) -> bool {
         other.major == self.major
             && other.minor <= self.minor
-            && !(other.minor == self.minor
-                && other.patch > self.patch)
+            && !(other.minor == self.minor && other.patch > self.patch)
     }
 }
 
@@ -511,17 +463,8 @@ impl Default for VendorVersion {
 }
 
 impl fmt::Display for VendorVersion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -538,18 +481,13 @@ pub struct VendorId(String);
 
 impl VendorId {
     /// Creates a validated vendor identifier.
-    pub fn new<S>(
-        value: S,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "vendor",
-        )?;
+        validate_identifier(&value, "vendor")?;
 
         Ok(Self(value))
     }
@@ -568,10 +506,7 @@ impl VendorId {
 }
 
 impl fmt::Display for VendorId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -596,9 +531,7 @@ pub struct VendorNamespace(String);
 
 impl VendorNamespace {
     /// Creates a vendor namespace.
-    pub fn new<S>(
-        value: S,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
@@ -610,13 +543,8 @@ impl VendorNamespace {
     }
 
     /// Creates a canonical namespace from a vendor identifier.
-    pub fn from_vendor(
-        vendor: &VendorId,
-    ) -> Result<Self, VendorError> {
-        Self::new(format!(
-            "{VENDOR_NAMESPACE_PREFIX}.{}",
-            vendor.as_str()
-        ))
+    pub fn from_vendor(vendor: &VendorId) -> Result<Self, VendorError> {
+        Self::new(format!("{VENDOR_NAMESPACE_PREFIX}.{}", vendor.as_str()))
     }
 
     /// Returns the namespace.
@@ -633,10 +561,7 @@ impl VendorNamespace {
 }
 
 impl fmt::Display for VendorNamespace {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -651,18 +576,13 @@ pub struct VendorOperationName(String);
 
 impl VendorOperationName {
     /// Creates an operation name.
-    pub fn new<S>(
-        value: S,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "vendor operation",
-        )?;
+        validate_identifier(&value, "vendor operation")?;
 
         Ok(Self(value))
     }
@@ -675,10 +595,7 @@ impl VendorOperationName {
 }
 
 impl fmt::Display for VendorOperationName {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -693,18 +610,13 @@ pub struct VendorAttributeName(String);
 
 impl VendorAttributeName {
     /// Creates an attribute name.
-    pub fn new<S>(
-        value: S,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "vendor attribute",
-        )?;
+        validate_identifier(&value, "vendor attribute")?;
 
         Ok(Self(value))
     }
@@ -717,10 +629,7 @@ impl VendorAttributeName {
 }
 
 impl fmt::Display for VendorAttributeName {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -735,18 +644,13 @@ pub struct VendorResourceName(String);
 
 impl VendorResourceName {
     /// Creates a resource name.
-    pub fn new<S>(
-        value: S,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "vendor resource",
-        )?;
+        validate_identifier(&value, "vendor resource")?;
 
         Ok(Self(value))
     }
@@ -759,10 +663,7 @@ impl VendorResourceName {
 }
 
 impl fmt::Display for VendorResourceName {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -777,18 +678,13 @@ pub struct VendorDeclarationName(String);
 
 impl VendorDeclarationName {
     /// Creates a declaration name.
-    pub fn new<S>(
-        value: S,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "vendor declaration",
-        )?;
+        validate_identifier(&value, "vendor declaration")?;
 
         Ok(Self(value))
     }
@@ -801,10 +697,7 @@ impl VendorDeclarationName {
 }
 
 impl fmt::Display for VendorDeclarationName {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -823,12 +716,8 @@ pub struct VendorDialectId {
 
 impl VendorDialectId {
     /// Creates a vendor dialect identifier.
-    pub fn new(
-        vendor: VendorId,
-        version: VendorVersion,
-    ) -> Result<Self, VendorError> {
-        let namespace =
-            VendorNamespace::from_vendor(&vendor)?;
+    pub fn new(vendor: VendorId, version: VendorVersion) -> Result<Self, VendorError> {
+        let namespace = VendorNamespace::from_vendor(&vendor)?;
 
         Ok(Self {
             vendor,
@@ -858,25 +747,13 @@ impl VendorDialectId {
     /// Returns the canonical textual identity.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        format!(
-            "{}@{}",
-            self.namespace,
-            self.version
-        )
+        format!("{}@{}", self.namespace, self.version)
     }
 }
 
 impl fmt::Display for VendorDialectId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}@{}",
-            self.namespace,
-            self.version
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}@{}", self.namespace, self.version)
     }
 }
 
@@ -945,10 +822,7 @@ pub enum VendorValue {
 impl Eq for VendorValue {}
 
 impl Hash for VendorValue {
-    fn hash<H: Hasher>(
-        &self,
-        state: &mut H,
-    ) {
+    fn hash<H: Hasher>(&self, state: &mut H) {
         match self {
             Self::Null => {
                 0u8.hash(state);
@@ -1013,10 +887,7 @@ impl Hash for VendorValue {
                 value.hash(state);
             }
 
-            Self::Opaque {
-                type_name,
-                data,
-            } => {
+            Self::Opaque { type_name, data } => {
                 12u8.hash(state);
                 type_name.hash(state);
                 data.hash(state);
@@ -1041,10 +912,7 @@ impl VendorValue {
     /// Returns whether this value contains a canonical qubit reference.
     #[must_use]
     pub const fn contains_qubit_reference(&self) -> bool {
-        matches!(
-            self,
-            Self::Qubit(_) | Self::PhysicalQubit(_)
-        )
+        matches!(self, Self::Qubit(_) | Self::PhysicalQubit(_))
     }
 }
 
@@ -1064,10 +932,7 @@ pub struct VendorAttribute {
 
 impl VendorAttribute {
     /// Creates an attribute.
-    pub fn new<S>(
-        name: S,
-        value: VendorValue,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(name: S, value: VendorValue) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
@@ -1126,9 +991,7 @@ pub struct VendorResult {
 
 impl VendorResult {
     /// Creates an unnamed result.
-    pub fn unnamed<S>(
-        type_name: S,
-    ) -> Result<Self, VendorError>
+    pub fn unnamed<S>(type_name: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
@@ -1136,10 +999,7 @@ impl VendorResult {
     }
 
     /// Creates a named result.
-    pub fn named<N, T>(
-        name: N,
-        type_name: T,
-    ) -> Result<Self, VendorError>
+    pub fn named<N, T>(name: N, type_name: T) -> Result<Self, VendorError>
     where
         N: Into<String>,
         T: Into<String>,
@@ -1147,28 +1007,16 @@ impl VendorResult {
         Self::new(Some(name.into()), type_name)
     }
 
-    fn new(
-        name: Option<String>,
-        type_name: impl Into<String>,
-    ) -> Result<Self, VendorError> {
+    fn new(name: Option<String>, type_name: impl Into<String>) -> Result<Self, VendorError> {
         let type_name = type_name.into();
 
-        validate_identifier(
-            &type_name,
-            "vendor result type",
-        )?;
+        validate_identifier(&type_name, "vendor result type")?;
 
         if let Some(name) = &name {
-            validate_identifier(
-                name,
-                "vendor result",
-            )?;
+            validate_identifier(name, "vendor result")?;
         }
 
-        Ok(Self {
-            name,
-            type_name,
-        })
+        Ok(Self { name, type_name })
     }
 
     /// Returns the optional result name.
@@ -1205,9 +1053,7 @@ pub struct VendorOperation {
 
 impl VendorOperation {
     /// Creates an operation with no operands, results, attributes or payload.
-    pub fn new<S>(
-        name: S,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(name: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
@@ -1241,17 +1087,13 @@ impl VendorOperation {
 
     /// Returns vendor attributes.
     #[must_use]
-    pub fn attributes(
-        &self,
-    ) -> &BTreeMap<VendorAttributeName, VendorValue> {
+    pub fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
         &self.attributes
     }
 
     /// Returns required vendor resources.
     #[must_use]
-    pub fn resources(
-        &self,
-    ) -> &BTreeSet<VendorResourceName> {
+    pub fn resources(&self) -> &BTreeSet<VendorResourceName> {
         &self.resources
     }
 
@@ -1262,18 +1104,12 @@ impl VendorOperation {
     }
 
     /// Adds an operand.
-    pub fn push_operand(
-        &mut self,
-        operand: VendorOperand,
-    ) {
+    pub fn push_operand(&mut self, operand: VendorOperand) {
         self.operands.push(operand);
     }
 
     /// Adds a result.
-    pub fn push_result(
-        &mut self,
-        result: VendorResult,
-    ) {
+    pub fn push_result(&mut self, result: VendorResult) {
         self.results.push(result);
     }
 
@@ -1281,27 +1117,17 @@ impl VendorOperation {
     ///
     /// Replacement is explicit and deterministic. The operation's attribute
     /// map remains structurally unique by name.
-    pub fn set_attribute(
-        &mut self,
-        name: VendorAttributeName,
-        value: VendorValue,
-    ) {
+    pub fn set_attribute(&mut self, name: VendorAttributeName, value: VendorValue) {
         self.attributes.insert(name, value);
     }
 
     /// Adds a required vendor resource.
-    pub fn require_resource(
-        &mut self,
-        resource: VendorResourceName,
-    ) {
+    pub fn require_resource(&mut self, resource: VendorResourceName) {
         self.resources.insert(resource);
     }
 
     /// Sets an opaque vendor payload.
-    pub fn set_opaque_payload(
-        &mut self,
-        payload: Vec<u8>,
-    ) {
+    pub fn set_opaque_payload(&mut self, payload: Vec<u8>) {
         self.opaque_payload = Some(payload);
     }
 
@@ -1314,24 +1140,15 @@ impl VendorOperation {
         }
 
         for result in &self.results {
-            validate_identifier(
-                result.type_name(),
-                "vendor result type",
-            )?;
+            validate_identifier(result.type_name(), "vendor result type")?;
         }
 
         for name in self.attributes.keys() {
-            validate_identifier(
-                name.as_str(),
-                "vendor attribute",
-            )?;
+            validate_identifier(name.as_str(), "vendor attribute")?;
         }
 
         for resource in &self.resources {
-            validate_identifier(
-                resource.as_str(),
-                "vendor resource",
-            )?;
+            validate_identifier(resource.as_str(), "vendor resource")?;
         }
 
         Ok(())
@@ -1352,9 +1169,7 @@ pub struct VendorResource {
 
 impl VendorResource {
     /// Creates a resource declaration.
-    pub fn new<S>(
-        name: S,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(name: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
@@ -1373,9 +1188,7 @@ impl VendorResource {
 
     /// Returns resource attributes.
     #[must_use]
-    pub fn attributes(
-        &self,
-    ) -> &BTreeMap<VendorAttributeName, VendorValue> {
+    pub fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
         &self.attributes
     }
 
@@ -1386,19 +1199,12 @@ impl VendorResource {
     }
 
     /// Sets a resource attribute.
-    pub fn set_attribute(
-        &mut self,
-        name: VendorAttributeName,
-        value: VendorValue,
-    ) {
+    pub fn set_attribute(&mut self, name: VendorAttributeName, value: VendorValue) {
         self.attributes.insert(name, value);
     }
 
     /// Sets an opaque resource payload.
-    pub fn set_opaque_payload(
-        &mut self,
-        payload: Vec<u8>,
-    ) {
+    pub fn set_opaque_payload(&mut self, payload: Vec<u8>) {
         self.opaque_payload = Some(payload);
     }
 }
@@ -1421,20 +1227,14 @@ pub struct VendorDeclaration {
 
 impl VendorDeclaration {
     /// Creates a declaration.
-    pub fn new<N, T>(
-        name: N,
-        type_name: T,
-    ) -> Result<Self, VendorError>
+    pub fn new<N, T>(name: N, type_name: T) -> Result<Self, VendorError>
     where
         N: Into<String>,
         T: Into<String>,
     {
         let type_name = type_name.into();
 
-        validate_identifier(
-            &type_name,
-            "vendor declaration type",
-        )?;
+        validate_identifier(&type_name, "vendor declaration type")?;
 
         Ok(Self {
             name: VendorDeclarationName::new(name)?,
@@ -1458,9 +1258,7 @@ impl VendorDeclaration {
 
     /// Returns attributes.
     #[must_use]
-    pub fn attributes(
-        &self,
-    ) -> &BTreeMap<VendorAttributeName, VendorValue> {
+    pub fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
         &self.attributes
     }
 
@@ -1471,19 +1269,12 @@ impl VendorDeclaration {
     }
 
     /// Sets an attribute.
-    pub fn set_attribute(
-        &mut self,
-        name: VendorAttributeName,
-        value: VendorValue,
-    ) {
+    pub fn set_attribute(&mut self, name: VendorAttributeName, value: VendorValue) {
         self.attributes.insert(name, value);
     }
 
     /// Sets opaque declaration data.
-    pub fn set_opaque_payload(
-        &mut self,
-        payload: Vec<u8>,
-    ) {
+    pub fn set_opaque_payload(&mut self, payload: Vec<u8>) {
         self.opaque_payload = Some(payload);
     }
 }
@@ -1510,8 +1301,7 @@ pub struct VendorDialect {
     resources: BTreeMap<VendorResourceName, VendorResource>,
 
     /// Vendor declarations.
-    declarations:
-        BTreeMap<VendorDeclarationName, VendorDeclaration>,
+    declarations: BTreeMap<VendorDeclarationName, VendorDeclaration>,
 
     /// Dialect-level attributes.
     attributes: BTreeMap<VendorAttributeName, VendorValue>,
@@ -1522,15 +1312,9 @@ pub struct VendorDialect {
 
 impl VendorDialect {
     /// Creates an empty vendor dialect.
-    pub fn new(
-        vendor: VendorId,
-        version: VendorVersion,
-    ) -> Result<Self, VendorError> {
+    pub fn new(vendor: VendorId, version: VendorVersion) -> Result<Self, VendorError> {
         Ok(Self {
-            id: VendorDialectId::new(
-                vendor,
-                version,
-            )?,
+            id: VendorDialectId::new(vendor, version)?,
             description: None,
             operations: BTreeMap::new(),
             resources: BTreeMap::new(),
@@ -1571,10 +1355,8 @@ impl VendorDialect {
     }
 
     /// Sets the description.
-    pub fn set_description<S>(
-        &mut self,
-        description: S,
-    ) where
+    pub fn set_description<S>(&mut self, description: S)
+    where
         S: Into<String>,
     {
         self.description = Some(description.into());
@@ -1582,36 +1364,25 @@ impl VendorDialect {
 
     /// Returns all operations.
     #[must_use]
-    pub fn operations(
-        &self,
-    ) -> &BTreeMap<VendorOperationName, VendorOperation> {
+    pub fn operations(&self) -> &BTreeMap<VendorOperationName, VendorOperation> {
         &self.operations
     }
 
     /// Returns all resources.
     #[must_use]
-    pub fn resources(
-        &self,
-    ) -> &BTreeMap<VendorResourceName, VendorResource> {
+    pub fn resources(&self) -> &BTreeMap<VendorResourceName, VendorResource> {
         &self.resources
     }
 
     /// Returns all declarations.
     #[must_use]
-    pub fn declarations(
-        &self,
-    ) -> &BTreeMap<
-        VendorDeclarationName,
-        VendorDeclaration,
-    > {
+    pub fn declarations(&self) -> &BTreeMap<VendorDeclarationName, VendorDeclaration> {
         &self.declarations
     }
 
     /// Returns dialect-level attributes.
     #[must_use]
-    pub fn attributes(
-        &self,
-    ) -> &BTreeMap<VendorAttributeName, VendorValue> {
+    pub fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
         &self.attributes
     }
 
@@ -1625,72 +1396,48 @@ impl VendorDialect {
     ///
     /// Duplicate operation names are rejected instead of silently replacing
     /// semantic definitions.
-    pub fn add_operation(
-        &mut self,
-        operation: VendorOperation,
-    ) -> Result<(), VendorError> {
+    pub fn add_operation(&mut self, operation: VendorOperation) -> Result<(), VendorError> {
         operation.validate()?;
 
         let name = operation.name.clone();
 
         if self.operations.contains_key(&name) {
-            return Err(
-                VendorError::DuplicateOperation {
-                    name: name.to_string(),
-                },
-            );
+            return Err(VendorError::DuplicateOperation {
+                name: name.to_string(),
+            });
         }
 
-        self.operations.insert(
-            name,
-            operation,
-        );
+        self.operations.insert(name, operation);
 
         Ok(())
     }
 
     /// Adds a vendor resource.
-    pub fn add_resource(
-        &mut self,
-        resource: VendorResource,
-    ) -> Result<(), VendorError> {
+    pub fn add_resource(&mut self, resource: VendorResource) -> Result<(), VendorError> {
         let name = resource.name.clone();
 
         if self.resources.contains_key(&name) {
-            return Err(
-                VendorError::DuplicateResource {
-                    name: name.to_string(),
-                },
-            );
+            return Err(VendorError::DuplicateResource {
+                name: name.to_string(),
+            });
         }
 
-        self.resources.insert(
-            name,
-            resource,
-        );
+        self.resources.insert(name, resource);
 
         Ok(())
     }
 
     /// Adds a vendor declaration.
-    pub fn add_declaration(
-        &mut self,
-        declaration: VendorDeclaration,
-    ) -> Result<(), VendorError> {
+    pub fn add_declaration(&mut self, declaration: VendorDeclaration) -> Result<(), VendorError> {
         let name = declaration.name.clone();
 
         if self.declarations.contains_key(&name) {
-            return Err(
-                VendorError::DuplicateDeclaration {
-                    name: name.to_string(),
-                },
-            );
+            return Err(VendorError::DuplicateDeclaration {
+                name: name.to_string(),
+            });
         }
 
-        self.declarations.insert(
-            name,
-            declaration,
-        );
+        self.declarations.insert(name, declaration);
 
         Ok(())
     }
@@ -1698,70 +1445,44 @@ impl VendorDialect {
     /// Adds a dialect-level attribute.
     ///
     /// Duplicate attributes are rejected.
-    pub fn add_attribute(
-        &mut self,
-        attribute: VendorAttribute,
-    ) -> Result<(), VendorError> {
+    pub fn add_attribute(&mut self, attribute: VendorAttribute) -> Result<(), VendorError> {
         let name = attribute.name.clone();
 
         if self.attributes.contains_key(&name) {
-            return Err(
-                VendorError::DuplicateAttribute {
-                    name: name.to_string(),
-                },
-            );
+            return Err(VendorError::DuplicateAttribute {
+                name: name.to_string(),
+            });
         }
 
-        self.attributes.insert(
-            name,
-            attribute.value.clone(),
-        );
+        self.attributes.insert(name, attribute.value.clone());
 
         Ok(())
     }
 
     /// Sets an opaque future/vendor payload.
-    pub fn set_opaque_payload(
-        &mut self,
-        payload: Vec<u8>,
-    ) {
+    pub fn set_opaque_payload(&mut self, payload: Vec<u8>) {
         self.opaque_payload = Some(payload);
     }
 
     /// Validates the complete dialect structurally.
     pub fn validate(&self) -> Result<(), VendorError> {
-        validate_identifier(
-            self.vendor().as_str(),
-            "vendor",
-        )?;
+        validate_identifier(self.vendor().as_str(), "vendor")?;
 
         for operation in self.operations.values() {
             operation.validate()?;
         }
 
         for resource in self.resources.values() {
-            validate_identifier(
-                resource.name().as_str(),
-                "vendor resource",
-            )?;
+            validate_identifier(resource.name().as_str(), "vendor resource")?;
         }
 
         for declaration in self.declarations.values() {
-            validate_identifier(
-                declaration.name().as_str(),
-                "vendor declaration",
-            )?;
-            validate_identifier(
-                declaration.type_name(),
-                "vendor declaration type",
-            )?;
+            validate_identifier(declaration.name().as_str(), "vendor declaration")?;
+            validate_identifier(declaration.type_name(), "vendor declaration type")?;
         }
 
         for name in self.attributes.keys() {
-            validate_identifier(
-                name.as_str(),
-                "vendor attribute",
-            )?;
+            validate_identifier(name.as_str(), "vendor attribute")?;
         }
 
         Ok(())
@@ -1770,27 +1491,19 @@ impl VendorDialect {
     /// Returns whether this dialect can be consumed by a consumer supporting
     /// the supplied version.
     #[must_use]
-    pub fn is_compatible_with(
-        &self,
-        consumer: VendorVersion,
-    ) -> bool {
+    pub fn is_compatible_with(&self, consumer: VendorVersion) -> bool {
         consumer.supports(self.version())
     }
 
     /// Validates compatibility and returns a useful error on failure.
-    pub fn require_compatible_with(
-        &self,
-        consumer: VendorVersion,
-    ) -> Result<(), VendorError> {
+    pub fn require_compatible_with(&self, consumer: VendorVersion) -> Result<(), VendorError> {
         if self.is_compatible_with(consumer) {
             Ok(())
         } else {
-            Err(
-                VendorError::IncompatibleVersion {
-                    producer: self.version(),
-                    consumer,
-                },
-            )
+            Err(VendorError::IncompatibleVersion {
+                producer: self.version(),
+                consumer,
+            })
         }
     }
 }
@@ -1805,10 +1518,7 @@ impl VendorDialect {
 /// coexist in one IR artifact.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct VendorDialectSet {
-    dialects: BTreeMap<
-        VendorDialectId,
-        VendorDialect,
-    >,
+    dialects: BTreeMap<VendorDialectId, VendorDialect>,
 }
 
 impl VendorDialectSet {
@@ -1820,47 +1530,32 @@ impl VendorDialectSet {
 
     /// Returns the dialects.
     #[must_use]
-    pub fn dialects(
-        &self,
-    ) -> &BTreeMap<VendorDialectId, VendorDialect> {
+    pub fn dialects(&self) -> &BTreeMap<VendorDialectId, VendorDialect> {
         &self.dialects
     }
 
     /// Inserts a dialect.
     ///
     /// A duplicate dialect identity is rejected.
-    pub fn insert(
-        &mut self,
-        dialect: VendorDialect,
-    ) -> Result<(), VendorError> {
+    pub fn insert(&mut self, dialect: VendorDialect) -> Result<(), VendorError> {
         dialect.validate()?;
 
         let id = dialect.id.clone();
 
         if self.dialects.contains_key(&id) {
-            return Err(
-                VendorError::InvalidDialect {
-                    reason: format!(
-                        "dialect {id} already exists"
-                    ),
-                },
-            );
+            return Err(VendorError::InvalidDialect {
+                reason: format!("dialect {id} already exists"),
+            });
         }
 
-        self.dialects.insert(
-            id,
-            dialect,
-        );
+        self.dialects.insert(id, dialect);
 
         Ok(())
     }
 
     /// Returns a dialect by identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: &VendorDialectId,
-    ) -> Option<&VendorDialect> {
+    pub fn get(&self, id: &VendorDialectId) -> Option<&VendorDialect> {
         self.dialects.get(id)
     }
 
@@ -1903,18 +1598,13 @@ pub struct VendorOperationRef {
 
 impl VendorOperationRef {
     /// Creates an operation reference.
-    pub fn new<S>(
-        dialect: VendorDialectId,
-        operation: S,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(dialect: VendorDialectId, operation: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
         Ok(Self {
             dialect,
-            operation: VendorOperationName::new(
-                operation,
-            )?,
+            operation: VendorOperationName::new(operation)?,
         })
     }
 
@@ -1933,11 +1623,7 @@ impl VendorOperationRef {
     /// Returns a deterministic qualified operation name.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        format!(
-            "{}::{}",
-            self.dialect,
-            self.operation
-        )
+        format!("{}::{}", self.dialect, self.operation)
     }
 }
 
@@ -1954,18 +1640,13 @@ pub struct VendorResourceRef {
 
 impl VendorResourceRef {
     /// Creates a resource reference.
-    pub fn new<S>(
-        dialect: VendorDialectId,
-        resource: S,
-    ) -> Result<Self, VendorError>
+    pub fn new<S>(dialect: VendorDialectId, resource: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
     {
         Ok(Self {
             dialect,
-            resource: VendorResourceName::new(
-                resource,
-            )?,
+            resource: VendorResourceName::new(resource)?,
         })
     }
 
@@ -1984,11 +1665,7 @@ impl VendorResourceRef {
     /// Returns a deterministic qualified resource name.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        format!(
-            "{}::{}",
-            self.dialect,
-            self.resource
-        )
+        format!("{}::{}", self.dialect, self.resource)
     }
 }
 
@@ -1996,82 +1673,54 @@ impl VendorResourceRef {
 // Structural helper functions
 // =============================================================================
 
-fn validate_identifier(
-    value: &str,
-    kind: &'static str,
-) -> Result<(), VendorError> {
+fn validate_identifier(value: &str, kind: &'static str) -> Result<(), VendorError> {
     if value.is_empty() {
-        return Err(
-            VendorError::EmptyIdentifier { kind },
-        );
+        return Err(VendorError::EmptyIdentifier { kind });
     }
 
-    let mut characters =
-        value.chars();
+    let mut characters = value.chars();
 
-    let first =
-        match characters.next() {
-            Some(value) => value,
-            None => {
-                return Err(
-                    VendorError::EmptyIdentifier {
-                        kind,
-                    },
-                );
-            }
-        };
+    let first = match characters.next() {
+        Some(value) => value,
+        None => {
+            return Err(VendorError::EmptyIdentifier { kind });
+        }
+    };
 
-    if !(first == '_'
-        || first.is_ascii_alphabetic())
+    if !(first == '_' || first.is_ascii_alphabetic()) {
+        return Err(VendorError::InvalidIdentifier {
+            kind,
+            value: value.to_owned(),
+        });
+    }
+
+    if !characters
+        .all(|character| character == '_' || character == '-' || character.is_ascii_alphanumeric())
     {
-        return Err(
-            VendorError::InvalidIdentifier {
-                kind,
-                value: value.to_owned(),
-            },
-        );
-    }
-
-    if !characters.all(|character| {
-        character == '_'
-            || character == '-'
-            || character.is_ascii_alphanumeric()
-    }) {
-        return Err(
-            VendorError::InvalidIdentifier {
-                kind,
-                value: value.to_owned(),
-            },
-        );
+        return Err(VendorError::InvalidIdentifier {
+            kind,
+            value: value.to_owned(),
+        });
     }
 
     Ok(())
 }
 
-fn validate_namespace(
-    value: &str,
-) -> Result<(), VendorError> {
+fn validate_namespace(value: &str) -> Result<(), VendorError> {
     if value.is_empty() {
-        return Err(
-            VendorError::InvalidNamespace {
-                value: value.to_owned(),
-            },
-        );
+        return Err(VendorError::InvalidNamespace {
+            value: value.to_owned(),
+        });
     }
 
     for segment in value.split('.') {
         if segment.is_empty() {
-            return Err(
-                VendorError::InvalidNamespace {
-                    value: value.to_owned(),
-                },
-            );
+            return Err(VendorError::InvalidNamespace {
+                value: value.to_owned(),
+            });
         }
 
-        validate_identifier(
-            segment,
-            "vendor namespace segment",
-        )?;
+        validate_identifier(segment, "vendor namespace segment")?;
     }
 
     Ok(())
@@ -2087,204 +1736,109 @@ mod tests {
 
     #[test]
     fn version_compatibility_is_conservative() {
-        let consumer =
-            VendorVersion::new(2, 3, 4);
+        let consumer = VendorVersion::new(2, 3, 4);
 
-        assert!(
-            consumer.supports(
-                VendorVersion::new(2, 3, 4)
-            )
-        );
+        assert!(consumer.supports(VendorVersion::new(2, 3, 4)));
 
-        assert!(
-            consumer.supports(
-                VendorVersion::new(2, 2, 9)
-            )
-        );
+        assert!(consumer.supports(VendorVersion::new(2, 2, 9)));
 
-        assert!(
-            !consumer.supports(
-                VendorVersion::new(3, 0, 0)
-            )
-        );
+        assert!(!consumer.supports(VendorVersion::new(3, 0, 0)));
 
-        assert!(
-            !consumer.supports(
-                VendorVersion::new(2, 4, 0)
-            )
-        );
+        assert!(!consumer.supports(VendorVersion::new(2, 4, 0)));
 
-        assert!(
-            !consumer.supports(
-                VendorVersion::new(2, 3, 5)
-            )
-        );
+        assert!(!consumer.supports(VendorVersion::new(2, 3, 5)));
     }
 
     #[test]
     fn vendor_namespace_is_deterministic() {
-        let vendor =
-            VendorId::new("example")
-                .expect("valid vendor");
+        let vendor = VendorId::new("example").expect("valid vendor");
 
-        let namespace =
-            VendorNamespace::from_vendor(
-                &vendor
-            )
-            .expect("valid namespace");
+        let namespace = VendorNamespace::from_vendor(&vendor).expect("valid namespace");
 
-        assert_eq!(
-            namespace.as_str(),
-            "vendor.example"
-        );
+        assert_eq!(namespace.as_str(), "vendor.example");
     }
 
     #[test]
     fn vendor_dialect_accepts_arbitrary_vendor_names() {
-        let vendor =
-            VendorId::new("future_quantum_provider")
-                .expect("valid vendor");
+        let vendor = VendorId::new("future_quantum_provider").expect("valid vendor");
 
-        let dialect =
-            VendorDialect::new(
-                vendor,
-                VendorVersion::default(),
-            )
-            .expect("valid dialect");
+        let dialect = VendorDialect::new(vendor, VendorVersion::default()).expect("valid dialect");
 
-        assert_eq!(
-            dialect.vendor().as_str(),
-            "future_quantum_provider"
-        );
+        assert_eq!(dialect.vendor().as_str(), "future_quantum_provider");
     }
 
     #[test]
     fn duplicate_operations_are_rejected() {
-        let vendor =
-            VendorId::new("example")
-                .expect("valid vendor");
+        let vendor = VendorId::new("example").expect("valid vendor");
 
         let mut dialect =
-            VendorDialect::new(
-                vendor,
-                VendorVersion::default(),
-            )
-            .expect("valid dialect");
+            VendorDialect::new(vendor, VendorVersion::default()).expect("valid dialect");
 
         dialect
-            .add_operation(
-                VendorOperation::new(
-                    "native_gate"
-                )
-                .expect("valid operation"),
-            )
+            .add_operation(VendorOperation::new("native_gate").expect("valid operation"))
             .expect("first operation");
 
         let result =
-            dialect.add_operation(
-                VendorOperation::new(
-                    "native_gate"
-                )
-                .expect("valid operation"),
-            );
+            dialect.add_operation(VendorOperation::new("native_gate").expect("valid operation"));
 
         assert!(matches!(
             result,
-            Err(
-                VendorError::DuplicateOperation { .. }
-            )
+            Err(VendorError::DuplicateOperation { .. })
         ));
     }
 
     #[test]
     fn unknown_payload_is_preserved_structurally() {
-        let value =
-            VendorValue::Opaque {
-                type_name:
-                    "future.vendor.value"
-                        .to_owned(),
-                data: vec![
-                    1, 2, 3, 4,
-                ],
-            };
+        let value = VendorValue::Opaque {
+            type_name: "future.vendor.value".to_owned(),
+            data: vec![1, 2, 3, 4],
+        };
 
         assert!(value.is_opaque());
     }
 
     #[test]
     fn logical_qubits_use_canonical_qubit_id() {
-        fn accepts_qubit(
-            _qubit: QubitId,
-        ) {
-        }
+        fn accepts_qubit(_qubit: QubitId) {}
 
         let _ = accepts_qubit;
     }
 
     #[test]
     fn physical_qubits_use_canonical_qubit_id() {
-        fn accepts_physical_qubit(
-            _qubit: PhysicalQubitId,
-        ) {
-        }
+        fn accepts_physical_qubit(_qubit: PhysicalQubitId) {}
 
         let _ = accepts_physical_qubit;
     }
 
     #[test]
     fn dialect_set_is_deterministic() {
-        let first =
-            VendorId::new("first")
-                .expect("valid vendor");
+        let first = VendorId::new("first").expect("valid vendor");
 
-        let second =
-            VendorId::new("second")
-                .expect("valid vendor");
+        let second = VendorId::new("second").expect("valid vendor");
 
         let first_dialect =
-            VendorDialect::new(
-                first,
-                VendorVersion::default(),
-            )
-            .expect("valid dialect");
+            VendorDialect::new(first, VendorVersion::default()).expect("valid dialect");
 
         let second_dialect =
-            VendorDialect::new(
-                second,
-                VendorVersion::default(),
-            )
-            .expect("valid dialect");
+            VendorDialect::new(second, VendorVersion::default()).expect("valid dialect");
 
-        let mut set =
-            VendorDialectSet::new();
+        let mut set = VendorDialectSet::new();
 
-        set.insert(second_dialect)
-            .expect("insert second");
+        set.insert(second_dialect).expect("insert second");
 
-        set.insert(first_dialect)
-            .expect("insert first");
+        set.insert(first_dialect).expect("insert first");
 
         assert_eq!(set.len(), 2);
     }
 
     #[test]
     fn operation_reference_is_deterministic() {
-        let vendor =
-            VendorId::new("example")
-                .expect("valid vendor");
+        let vendor = VendorId::new("example").expect("valid vendor");
 
-        let dialect =
-            VendorDialect::new(
-                vendor,
-                VendorVersion::default(),
-            )
-            .expect("valid dialect");
+        let dialect = VendorDialect::new(vendor, VendorVersion::default()).expect("valid dialect");
 
-        let reference =
-            VendorOperationRef::new(
-                dialect.id().clone(),
-                "native_operation",
-            )
+        let reference = VendorOperationRef::new(dialect.id().clone(), "native_operation")
             .expect("valid reference");
 
         assert_eq!(

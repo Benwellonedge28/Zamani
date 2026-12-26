@@ -86,19 +86,8 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use super::cancellation::CancellationToken;
-use super::decoding_graph::{
-    BoundaryId,
-    DecodingGraph,
-    GraphEdge,
-    GraphEndpoint,
-    NodeId,
-};
-use super::errors::{
-    DecoderKind,
-    QecError,
-    QecResult,
-    ResourceKind as QecResourceKind,
-};
+use super::decoding_graph::{BoundaryId, DecodingGraph, GraphEdge, GraphEndpoint, NodeId};
+use super::errors::{DecoderKind, QecError, QecResult, ResourceKind as QecResourceKind};
 use super::limits::QecLimits;
 use super::resources::ResourceManager;
 
@@ -149,9 +138,7 @@ impl DecoderBudget {
     /// Derives a conservative budget from the central decoder iteration
     /// limit.
     #[must_use]
-    pub const fn from_limits(
-        limits: QecLimits,
-    ) -> Self {
+    pub const fn from_limits(limits: QecLimits) -> Self {
         let iterations = limits.max_decoder_iterations;
 
         Self {
@@ -191,14 +178,8 @@ pub struct UnionFindConfig {
 impl UnionFindConfig {
     /// Creates a configuration.
     #[must_use]
-    pub const fn new(
-        limits: QecLimits,
-        budget: DecoderBudget,
-    ) -> Self {
-        Self {
-            limits,
-            budget,
-        }
+    pub const fn new(limits: QecLimits, budget: DecoderBudget) -> Self {
+        Self { limits, budget }
     }
 
     /// Creates a production configuration.
@@ -226,10 +207,7 @@ impl UnionFindConfig {
 
     /// Replaces the central limits and derives a matching decoder budget.
     #[must_use]
-    pub const fn with_limits(
-        self,
-        limits: QecLimits,
-    ) -> Self {
+    pub const fn with_limits(self, limits: QecLimits) -> Self {
         Self {
             limits,
             budget: DecoderBudget::from_limits(limits),
@@ -240,14 +218,8 @@ impl UnionFindConfig {
     ///
     /// The supplied budget is still subordinate to `QecLimits`.
     #[must_use]
-    pub const fn with_budget(
-        self,
-        budget: DecoderBudget,
-    ) -> Self {
-        Self {
-            budget,
-            ..self
-        }
+    pub const fn with_budget(self, budget: DecoderBudget) -> Self {
+        Self { budget, ..self }
     }
 }
 
@@ -274,17 +246,11 @@ impl Correction {
     /// Creates an empty correction.
     #[must_use]
     pub const fn empty() -> Self {
-        Self {
-            edges: Vec::new(),
-        }
+        Self { edges: Vec::new() }
     }
 
-    fn new(
-        edges: Vec<GraphEdge>,
-    ) -> Self {
-        Self {
-            edges,
-        }
+    fn new(edges: Vec<GraphEdge>) -> Self {
+        Self { edges }
     }
 
     /// Returns the selected correction edges.
@@ -306,9 +272,7 @@ impl Correction {
     }
 
     /// Iterates over correction edges.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &GraphEdge> {
+    pub fn iter(&self) -> impl Iterator<Item = &GraphEdge> {
         self.edges.iter()
     }
 }
@@ -422,8 +386,7 @@ impl DecodeResult {
     pub const fn is_complete(&self) -> bool {
         matches!(
             self.termination,
-            TerminationReason::Completed
-                | TerminationReason::EmptyGraph
+            TerminationReason::Completed | TerminationReason::EmptyGraph
         )
     }
 }
@@ -442,10 +405,7 @@ struct Cluster {
 }
 
 impl Cluster {
-    fn new(
-        index: usize,
-        parity: bool,
-    ) -> Self {
+    fn new(index: usize, parity: bool) -> Self {
         Self {
             parent: index,
             rank: 0,
@@ -466,30 +426,21 @@ struct UnionFindState {
 }
 
 impl UnionFindState {
-    fn from_graph(
-        graph: &DecodingGraph,
-    ) -> Result<Self, UnionFindError> {
-        let nodes: Vec<NodeId> = graph
-            .nodes()
-            .map(|node| node.id())
-            .collect();
+    fn from_graph(graph: &DecodingGraph) -> Result<Self, UnionFindError> {
+        let nodes: Vec<NodeId> = graph.nodes().map(|node| node.id()).collect();
 
         let mut indices = BTreeMap::new();
 
         for (index, node) in nodes.iter().copied().enumerate() {
             if indices.insert(node, index).is_some() {
-                return Err(
-                    UnionFindError::DuplicateNode { node },
-                );
+                return Err(UnionFindError::DuplicateNode { node });
             }
         }
 
         let clusters = nodes
             .iter()
             .enumerate()
-            .map(|(index, _)| {
-                Cluster::new(index, true)
-            })
+            .map(|(index, _)| Cluster::new(index, true))
             .collect();
 
         Ok(Self {
@@ -499,37 +450,25 @@ impl UnionFindState {
         })
     }
 
-    fn index_of(
-        &self,
-        node: NodeId,
-    ) -> Result<usize, UnionFindError> {
+    fn index_of(&self, node: NodeId) -> Result<usize, UnionFindError> {
         self.indices
             .get(&node)
             .copied()
-            .ok_or(
-                UnionFindError::UnknownNode { node },
-            )
+            .ok_or(UnionFindError::UnknownNode { node })
     }
 
     /// Iterative root lookup with path compression.
     ///
     /// This deliberately avoids recursive traversal so malformed or
     /// unexpectedly deep parent chains cannot overflow the call stack.
-    fn find(
-        &mut self,
-        index: usize,
-    ) -> Result<usize, UnionFindError> {
+    fn find(&mut self, index: usize) -> Result<usize, UnionFindError> {
         let mut current = index;
 
         loop {
             let parent = self
                 .clusters
                 .get(current)
-                .ok_or(
-                    UnionFindError::InternalIndexOutOfRange {
-                        index: current,
-                    },
-                )?
+                .ok_or(UnionFindError::InternalIndexOutOfRange { index: current })?
                 .parent;
 
             if parent == current {
@@ -546,11 +485,7 @@ impl UnionFindState {
             let parent = self
                 .clusters
                 .get(current)
-                .ok_or(
-                    UnionFindError::InternalIndexOutOfRange {
-                        index: current,
-                    },
-                )?
+                .ok_or(UnionFindError::InternalIndexOutOfRange { index: current })?
                 .parent;
 
             if parent == current {
@@ -559,11 +494,7 @@ impl UnionFindState {
 
             self.clusters
                 .get_mut(current)
-                .ok_or(
-                    UnionFindError::InternalIndexOutOfRange {
-                        index: current,
-                    },
-                )?
+                .ok_or(UnionFindError::InternalIndexOutOfRange { index: current })?
                 .parent = root;
 
             current = parent;
@@ -572,11 +503,7 @@ impl UnionFindState {
         Ok(root)
     }
 
-    fn union(
-        &mut self,
-        left: usize,
-        right: usize,
-    ) -> Result<bool, UnionFindError> {
+    fn union(&mut self, left: usize, right: usize) -> Result<bool, UnionFindError> {
         let mut left_root = self.find(left)?;
         let mut right_root = self.find(right)?;
 
@@ -587,123 +514,73 @@ impl UnionFindState {
         let left_rank = self
             .clusters
             .get(left_root)
-            .ok_or(
-                UnionFindError::InternalIndexOutOfRange {
-                    index: left_root,
-                },
-            )?
+            .ok_or(UnionFindError::InternalIndexOutOfRange { index: left_root })?
             .rank;
 
         let right_rank = self
             .clusters
             .get(right_root)
-            .ok_or(
-                UnionFindError::InternalIndexOutOfRange {
-                    index: right_root,
-                },
-            )?
+            .ok_or(UnionFindError::InternalIndexOutOfRange { index: right_root })?
             .rank;
 
         // Union by rank. On equal rank, the lower root index wins.
-        if left_rank < right_rank
-            || (left_rank == right_rank
-                && left_root > right_root)
-        {
-            std::mem::swap(
-                &mut left_root,
-                &mut right_root,
-            );
+        if left_rank < right_rank || (left_rank == right_rank && left_root > right_root) {
+            std::mem::swap(&mut left_root, &mut right_root);
         }
 
         let right_state = self
             .clusters
             .get(right_root)
-            .ok_or(
-                UnionFindError::InternalIndexOutOfRange {
-                    index: right_root,
-                },
-            )?
+            .ok_or(UnionFindError::InternalIndexOutOfRange { index: right_root })?
             .clone();
 
         {
             let left_state = self
                 .clusters
                 .get_mut(left_root)
-                .ok_or(
-                    UnionFindError::InternalIndexOutOfRange {
-                        index: left_root,
-                    },
-                )?;
+                .ok_or(UnionFindError::InternalIndexOutOfRange { index: left_root })?;
 
             left_state.parity ^= right_state.parity;
-            left_state.has_boundary |=
-                right_state.has_boundary;
+            left_state.has_boundary |= right_state.has_boundary;
         }
 
         self.clusters
             .get_mut(right_root)
-            .ok_or(
-                UnionFindError::InternalIndexOutOfRange {
-                    index: right_root,
-                },
-            )?
+            .ok_or(UnionFindError::InternalIndexOutOfRange { index: right_root })?
             .parent = left_root;
 
         if left_rank == right_rank {
             self.clusters
                 .get_mut(left_root)
-                .ok_or(
-                    UnionFindError::InternalIndexOutOfRange {
-                        index: left_root,
-                    },
-                )?
+                .ok_or(UnionFindError::InternalIndexOutOfRange { index: left_root })?
                 .rank = left_rank
                 .checked_add(1)
-                .ok_or(
-                    UnionFindError::ArithmeticOverflow,
-                )?;
+                .ok_or(UnionFindError::ArithmeticOverflow)?;
         }
 
         Ok(true)
     }
 
-    fn attach_boundary(
-        &mut self,
-        node: usize,
-    ) -> Result<(), UnionFindError> {
+    fn attach_boundary(&mut self, node: usize) -> Result<(), UnionFindError> {
         let root = self.find(node)?;
 
         self.clusters
             .get_mut(root)
-            .ok_or(
-                UnionFindError::InternalIndexOutOfRange {
-                    index: root,
-                },
-            )?
+            .ok_or(UnionFindError::InternalIndexOutOfRange { index: root })?
             .has_boundary = true;
 
         Ok(())
     }
 
-    fn state(
-        &mut self,
-        node: usize,
-    ) -> Result<(bool, bool), UnionFindError> {
+    fn state(&mut self, node: usize) -> Result<(bool, bool), UnionFindError> {
         let root = self.find(node)?;
 
         let cluster = self
             .clusters
             .get(root)
-            .ok_or(
-                UnionFindError::InternalIndexOutOfRange {
-                    index: root,
-                },
-            )?;
+            .ok_or(UnionFindError::InternalIndexOutOfRange { index: root })?;
 
-        Ok((
-            cluster.parity,
-            cluster.has_boundary,
-        ))
+        Ok((cluster.parity, cluster.has_boundary))
     }
 
     fn cluster_count(&mut self) -> Result<usize, UnionFindError> {
@@ -731,12 +608,8 @@ pub struct UnionFindDecoder {
 impl UnionFindDecoder {
     /// Creates a decoder with the supplied configuration.
     #[must_use]
-    pub const fn new(
-        config: UnionFindConfig,
-    ) -> Self {
-        Self {
-            config,
-        }
+    pub const fn new(config: UnionFindConfig) -> Self {
+        Self { config }
     }
 
     /// Creates a production decoder.
@@ -768,18 +641,13 @@ impl UnionFindDecoder {
 
         self.preflight(graph)?;
 
-        cancellation
-            .check()
-            .map_err(QecError::from)?;
+        cancellation.check().map_err(QecError::from)?;
 
-        let detection_nodes =
-            graph.nodes().count();
+        let detection_nodes = graph.nodes().count();
 
-        let boundary_nodes =
-            graph.boundaries().count();
+        let boundary_nodes = graph.boundaries().count();
 
-        let graph_edges =
-            graph.edges().count();
+        let graph_edges = graph.edges().count();
 
         if detection_nodes == 0 {
             return Ok(DecodeResult {
@@ -792,27 +660,17 @@ impl UnionFindDecoder {
                     detection_nodes: 0,
                     boundary_nodes,
                     graph_edges,
-                    elapsed_nanos: elapsed_nanos(
-                        started.elapsed(),
-                    ),
+                    elapsed_nanos: elapsed_nanos(started.elapsed()),
                 },
-                termination:
-                    TerminationReason::EmptyGraph,
+                termination: TerminationReason::EmptyGraph,
             });
         }
 
-        self.reserve_decoder_memory(
-            detection_nodes,
-            graph_edges,
-            resources,
-        )?;
+        self.reserve_decoder_memory(detection_nodes, graph_edges, resources)?;
 
-        let mut state =
-            UnionFindState::from_graph(graph)
-                .map_err(QecError::from)?;
+        let mut state = UnionFindState::from_graph(graph).map_err(QecError::from)?;
 
-        let ordered_edges =
-            self.ordered_edges(graph)?;
+        let ordered_edges = self.ordered_edges(graph)?;
 
         let mut growth_operations = 0_usize;
         let mut union_operations = 0_usize;
@@ -826,79 +684,44 @@ impl UnionFindDecoder {
          * reached a decoding boundary.
          */
         for edge in &ordered_edges {
-            cancellation
-                .check()
-                .map_err(QecError::from)?;
+            cancellation.check().map_err(QecError::from)?;
 
-            growth_operations =
-                checked_increment(
-                    growth_operations,
-                    self.config
-                        .budget
-                        .max_growth_operations,
-                    UnionFindError::GrowthBudgetExceeded,
-                )?;
-
-            self.record_iteration(
-                resources,
-                cancellation,
+            growth_operations = checked_increment(
+                growth_operations,
+                self.config.budget.max_growth_operations,
+                UnionFindError::GrowthBudgetExceeded,
             )?;
 
-            let endpoints =
-                edge.endpoints();
+            self.record_iteration(resources, cancellation)?;
+
+            let endpoints = edge.endpoints();
 
             match endpoints {
-                (
-                    GraphEndpoint::Detection(left),
-                    GraphEndpoint::Detection(right),
-                ) => {
-                    let left_index =
-                        state.index_of(left)
-                            .map_err(QecError::from)?;
+                (GraphEndpoint::Detection(left), GraphEndpoint::Detection(right)) => {
+                    let left_index = state.index_of(left).map_err(QecError::from)?;
 
-                    let right_index =
-                        state.index_of(right)
-                            .map_err(QecError::from)?;
+                    let right_index = state.index_of(right).map_err(QecError::from)?;
 
                     if state
-                        .union(
-                            left_index,
-                            right_index,
-                        )
+                        .union(left_index, right_index)
                         .map_err(QecError::from)?
                     {
-                        union_operations =
-                            checked_increment(
-                                union_operations,
-                                self.config
-                                    .budget
-                                    .max_union_operations,
-                                UnionFindError::UnionBudgetExceeded,
-                            )?;
+                        union_operations = checked_increment(
+                            union_operations,
+                            self.config.budget.max_union_operations,
+                            UnionFindError::UnionBudgetExceeded,
+                        )?;
                     }
                 }
 
-                (
-                    GraphEndpoint::Detection(node),
-                    GraphEndpoint::Boundary(_),
-                )
-                | (
-                    GraphEndpoint::Boundary(_),
-                    GraphEndpoint::Detection(node),
-                ) => {
-                    let index =
-                        state.index_of(node)
-                            .map_err(QecError::from)?;
+                (GraphEndpoint::Detection(node), GraphEndpoint::Boundary(_))
+                | (GraphEndpoint::Boundary(_), GraphEndpoint::Detection(node)) => {
+                    let index = state.index_of(node).map_err(QecError::from)?;
 
-                    state
-                        .attach_boundary(index)
-                        .map_err(QecError::from)?;
+                    state.attach_boundary(index).map_err(QecError::from)?;
                 }
 
-                (
-                    GraphEndpoint::Boundary(_),
-                    GraphEndpoint::Boundary(_),
-                ) => {
+                (GraphEndpoint::Boundary(_), GraphEndpoint::Boundary(_)) => {
                     // Boundary-to-boundary edges do not alter syndrome
                     // cluster parity and therefore do not participate in the
                     // Union-Find forest.
@@ -915,71 +738,44 @@ impl UnionFindDecoder {
          * Importantly, this does not replay or mutate graph growth. The
          * correction decision is based on the final Union-Find state.
          */
-        let mut correction_edges =
-            Vec::new();
+        let mut correction_edges = Vec::new();
 
         for edge in &ordered_edges {
-            cancellation
-                .check()
-                .map_err(QecError::from)?;
+            cancellation.check().map_err(QecError::from)?;
 
-            let should_emit =
-                self.edge_belongs_to_resolved_cluster(
-                    edge,
-                    &mut state,
-                )?;
+            let should_emit = self.edge_belongs_to_resolved_cluster(edge, &mut state)?;
 
             if should_emit {
-                self.reserve_correction_capacity(
+                self.reserve_correction_capacity(correction_edges.len(), resources)?;
+
+                let next_len = checked_increment(
                     correction_edges.len(),
-                    resources,
+                    self.config.budget.max_peel_operations,
+                    UnionFindError::PeelBudgetExceeded,
                 )?;
 
-                let next_len =
-                    checked_increment(
-                        correction_edges.len(),
-                        self.config
-                            .budget
-                            .max_peel_operations,
-                        UnionFindError::PeelBudgetExceeded,
-                    )?;
+                correction_edges.push(edge.clone());
 
-                correction_edges
-                    .push(edge.clone());
-
-                debug_assert_eq!(
-                    correction_edges.len(),
-                    next_len
-                );
+                debug_assert_eq!(correction_edges.len(), next_len);
             }
         }
 
-        correction_edges.sort_by(
-            canonical_edge_cmp,
-        );
+        correction_edges.sort_by(canonical_edge_cmp);
 
         correction_edges.dedup();
 
-        let peel_operations =
-            correction_edges.len();
+        let peel_operations = correction_edges.len();
 
-        let clusters =
-            state.cluster_count()
-                .map_err(QecError::from)?;
+        let clusters = state.cluster_count().map_err(QecError::from)?;
 
         /*
          * A completed Union-Find decode must not silently leave an odd,
          * boundary-less cluster unresolved.
          */
-        self.verify_terminal_state(
-            &mut state,
-            cancellation,
-        )?;
+        self.verify_terminal_state(&mut state, cancellation)?;
 
         Ok(DecodeResult {
-            correction: Correction::new(
-                correction_edges,
-            ),
+            correction: Correction::new(correction_edges),
             statistics: DecodeStatistics {
                 growth_operations,
                 union_operations,
@@ -988,73 +784,46 @@ impl UnionFindDecoder {
                 detection_nodes,
                 boundary_nodes,
                 graph_edges,
-                elapsed_nanos: elapsed_nanos(
-                    started.elapsed(),
-                ),
+                elapsed_nanos: elapsed_nanos(started.elapsed()),
             },
-            termination:
-                TerminationReason::Completed,
+            termination: TerminationReason::Completed,
         })
     }
 
     /// Validates graph/resource admission before decoder-state allocation.
-    fn preflight(
-        &self,
-        graph: &DecodingGraph,
-    ) -> QecResult<()> {
-        graph
-            .validate()
-            .map_err(QecError::from)?;
+    fn preflight(&self, graph: &DecodingGraph) -> QecResult<()> {
+        graph.validate().map_err(QecError::from)?;
 
         let limits = self.config.limits();
 
-        let nodes =
-            graph.nodes().count();
+        let nodes = graph.nodes().count();
 
-        let boundaries =
-            graph.boundaries().count();
+        let boundaries = graph.boundaries().count();
 
-        let edges =
-            graph.edges().count();
+        let edges = graph.edges().count();
 
         if nodes > limits.max_graph_nodes {
-            return Err(
-                QecError::ResourceLimitExceeded {
-                    resource:
-                        QecResourceKind::GraphNodes,
-                    requested: nodes as u64,
-                    limit:
-                        limits.max_graph_nodes
-                            as u64,
-                },
-            );
+            return Err(QecError::ResourceLimitExceeded {
+                resource: QecResourceKind::GraphNodes,
+                requested: nodes as u64,
+                limit: limits.max_graph_nodes as u64,
+            });
         }
 
         if edges > limits.max_graph_edges {
-            return Err(
-                QecError::ResourceLimitExceeded {
-                    resource:
-                        QecResourceKind::GraphEdges,
-                    requested: edges as u64,
-                    limit:
-                        limits.max_graph_edges
-                            as u64,
-                },
-            );
+            return Err(QecError::ResourceLimitExceeded {
+                resource: QecResourceKind::GraphEdges,
+                requested: edges as u64,
+                limit: limits.max_graph_edges as u64,
+            });
         }
 
         if boundaries > limits.max_graph_nodes {
-            return Err(
-                QecError::ResourceLimitExceeded {
-                    resource:
-                        QecResourceKind::GraphNodes,
-                    requested:
-                        boundaries as u64,
-                    limit:
-                        limits.max_graph_nodes
-                            as u64,
-                },
-            );
+            return Err(QecError::ResourceLimitExceeded {
+                resource: QecResourceKind::GraphNodes,
+                requested: boundaries as u64,
+                limit: limits.max_graph_nodes as u64,
+            });
         }
 
         Ok(())
@@ -1070,44 +839,22 @@ impl UnionFindDecoder {
         edges: usize,
         resources: &ResourceManager,
     ) -> QecResult<()> {
-        let cluster_bytes =
-            nodes
-                .checked_mul(
-                    std::mem::size_of::<Cluster>(),
-                )
-                .ok_or(
-                    UnionFindError::ArithmeticOverflow,
-                )?;
+        let cluster_bytes = nodes
+            .checked_mul(std::mem::size_of::<Cluster>())
+            .ok_or(UnionFindError::ArithmeticOverflow)?;
 
-        let node_bytes =
-            nodes
-                .checked_mul(
-                    std::mem::size_of::<NodeId>(),
-                )
-                .ok_or(
-                    UnionFindError::ArithmeticOverflow,
-                )?;
+        let node_bytes = nodes
+            .checked_mul(std::mem::size_of::<NodeId>())
+            .ok_or(UnionFindError::ArithmeticOverflow)?;
 
-        let edge_index_bytes =
-            edges
-                .checked_mul(
-                    std::mem::size_of::<GraphEdge>(),
-                )
-                .ok_or(
-                    UnionFindError::ArithmeticOverflow,
-                )?;
+        let edge_index_bytes = edges
+            .checked_mul(std::mem::size_of::<GraphEdge>())
+            .ok_or(UnionFindError::ArithmeticOverflow)?;
 
-        let bytes =
-            cluster_bytes
-                .checked_add(node_bytes)
-                .and_then(|value| {
-                    value.checked_add(
-                        edge_index_bytes,
-                    )
-                })
-                .ok_or(
-                    UnionFindError::ArithmeticOverflow,
-                )?;
+        let bytes = cluster_bytes
+            .checked_add(node_bytes)
+            .and_then(|value| value.checked_add(edge_index_bytes))
+            .ok_or(UnionFindError::ArithmeticOverflow)?;
 
         resources
             .reserve_memory(bytes as u64)
@@ -1120,36 +867,23 @@ impl UnionFindDecoder {
         current: usize,
         resources: &ResourceManager,
     ) -> QecResult<()> {
-        let element_size =
-            std::mem::size_of::<GraphEdge>();
+        let element_size = std::mem::size_of::<GraphEdge>();
 
-        let next =
-            current
-                .checked_add(1)
-                .ok_or(
-                    UnionFindError::ArithmeticOverflow,
-                )?;
+        let next = current
+            .checked_add(1)
+            .ok_or(UnionFindError::ArithmeticOverflow)?;
 
-        let current_bytes =
-            current
-                .checked_mul(element_size)
-                .ok_or(
-                    UnionFindError::ArithmeticOverflow,
-                )?;
+        let current_bytes = current
+            .checked_mul(element_size)
+            .ok_or(UnionFindError::ArithmeticOverflow)?;
 
-        let next_bytes =
-            next
-                .checked_mul(element_size)
-                .ok_or(
-                    UnionFindError::ArithmeticOverflow,
-                )?;
+        let next_bytes = next
+            .checked_mul(element_size)
+            .ok_or(UnionFindError::ArithmeticOverflow)?;
 
-        let additional =
-            next_bytes
-                .checked_sub(current_bytes)
-                .ok_or(
-                    UnionFindError::ArithmeticOverflow,
-                )?;
+        let additional = next_bytes
+            .checked_sub(current_bytes)
+            .ok_or(UnionFindError::ArithmeticOverflow)?;
 
         resources
             .reserve_memory(additional as u64)
@@ -1162,22 +896,14 @@ impl UnionFindDecoder {
         resources: &ResourceManager,
         cancellation: &CancellationToken,
     ) -> QecResult<()> {
-        cancellation
-            .check()
-            .map_err(QecError::from)?;
+        cancellation.check().map_err(QecError::from)?;
 
-        resources
-            .record_decoder_iteration()
-            .map_err(QecError::from)
+        resources.record_decoder_iteration().map_err(QecError::from)
     }
 
     /// Returns graph edges in deterministic canonical order.
-    fn ordered_edges(
-        &self,
-        graph: &DecodingGraph,
-    ) -> QecResult<Vec<GraphEdge>> {
-        let mut edges =
-            graph.edges().cloned().collect::<Vec<_>>();
+    fn ordered_edges(&self, graph: &DecodingGraph) -> QecResult<Vec<GraphEdge>> {
+        let mut edges = graph.edges().cloned().collect::<Vec<_>>();
 
         edges.sort_by(canonical_edge_cmp);
 
@@ -1193,58 +919,31 @@ impl UnionFindDecoder {
         edge: &GraphEdge,
         state: &mut UnionFindState,
     ) -> QecResult<bool> {
-        let (
-            left,
-            right,
-        ) = edge.endpoints();
+        let (left, right) = edge.endpoints();
 
         match (left, right) {
-            (
-                GraphEndpoint::Detection(left),
-                GraphEndpoint::Detection(right),
-            ) => {
-                let left_index =
-                    state.index_of(left)
-                        .map_err(QecError::from)?;
+            (GraphEndpoint::Detection(left), GraphEndpoint::Detection(right)) => {
+                let left_index = state.index_of(left).map_err(QecError::from)?;
 
-                let right_index =
-                    state.index_of(right)
-                        .map_err(QecError::from)?;
+                let right_index = state.index_of(right).map_err(QecError::from)?;
 
-                let left_root =
-                    state.find(left_index)
-                        .map_err(QecError::from)?;
+                let left_root = state.find(left_index).map_err(QecError::from)?;
 
-                let right_root =
-                    state.find(right_index)
-                        .map_err(QecError::from)?;
+                let right_root = state.find(right_index).map_err(QecError::from)?;
 
                 Ok(left_root == right_root)
             }
 
-            (
-                GraphEndpoint::Detection(node),
-                GraphEndpoint::Boundary(_),
-            )
-            | (
-                GraphEndpoint::Boundary(_),
-                GraphEndpoint::Detection(node),
-            ) => {
-                let index =
-                    state.index_of(node)
-                        .map_err(QecError::from)?;
+            (GraphEndpoint::Detection(node), GraphEndpoint::Boundary(_))
+            | (GraphEndpoint::Boundary(_), GraphEndpoint::Detection(node)) => {
+                let index = state.index_of(node).map_err(QecError::from)?;
 
-                let (_, has_boundary) =
-                    state.state(index)
-                        .map_err(QecError::from)?;
+                let (_, has_boundary) = state.state(index).map_err(QecError::from)?;
 
                 Ok(has_boundary)
             }
 
-            (
-                GraphEndpoint::Boundary(_),
-                GraphEndpoint::Boundary(_),
-            ) => Ok(false),
+            (GraphEndpoint::Boundary(_), GraphEndpoint::Boundary(_)) => Ok(false),
         }
     }
 
@@ -1255,41 +954,28 @@ impl UnionFindDecoder {
         cancellation: &CancellationToken,
     ) -> QecResult<()> {
         for index in 0..state.nodes.len() {
-            cancellation
-                .check()
-                .map_err(QecError::from)?;
+            cancellation.check().map_err(QecError::from)?;
 
-            let root =
-                state.find(index)
-                    .map_err(QecError::from)?;
+            let root = state.find(index).map_err(QecError::from)?;
 
             if root != index {
                 continue;
             }
 
             let cluster =
-                state.clusters
+                state
+                    .clusters
                     .get(root)
-                    .ok_or_else(|| {
-                        QecError::InternalInvariantViolation {
-                            message:
-                                "Union-Find root disappeared during terminal validation"
-                                    .to_owned(),
-                        }
+                    .ok_or_else(|| QecError::InternalInvariantViolation {
+                        message: "Union-Find root disappeared during terminal validation"
+                            .to_owned(),
                     })?;
 
-            if cluster.parity
-                && !cluster.has_boundary
-            {
-                return Err(
-                    QecError::DecoderFailure {
-                        decoder:
-                            DecoderKind::UnionFind,
-                        message:
-                            "Union-Find left an odd cluster without a boundary"
-                                .to_owned(),
-                    },
-                );
+            if cluster.parity && !cluster.has_boundary {
+                return Err(QecError::DecoderFailure {
+                    decoder: DecoderKind::UnionFind,
+                    message: "Union-Find left an odd cluster without a boundary".to_owned(),
+                });
             }
         }
 
@@ -1307,26 +993,12 @@ impl Default for UnionFindDecoder {
 // Deterministic edge ordering
 // ============================================================================
 
-fn canonical_edge_cmp(
-    left: &GraphEdge,
-    right: &GraphEdge,
-) -> std::cmp::Ordering {
+fn canonical_edge_cmp(left: &GraphEdge, right: &GraphEdge) -> std::cmp::Ordering {
     left.weight()
         .cmp(&right.weight())
-        .then_with(|| {
-            left.endpoints()
-                .0
-                .cmp(&right.endpoints().0)
-        })
-        .then_with(|| {
-            left.endpoints()
-                .1
-                .cmp(&right.endpoints().1)
-        })
-        .then_with(|| {
-            left.kind()
-                .cmp(&right.kind())
-        })
+        .then_with(|| left.endpoints().0.cmp(&right.endpoints().0))
+        .then_with(|| left.endpoints().1.cmp(&right.endpoints().1))
+        .then_with(|| left.kind().cmp(&right.kind()))
 }
 
 // ============================================================================
@@ -1338,12 +1010,9 @@ fn checked_increment(
     limit: usize,
     error: UnionFindError,
 ) -> Result<usize, UnionFindError> {
-    let next =
-        current
-            .checked_add(1)
-            .ok_or(
-                UnionFindError::ArithmeticOverflow,
-            )?;
+    let next = current
+        .checked_add(1)
+        .ok_or(UnionFindError::ArithmeticOverflow)?;
 
     if next > limit {
         return Err(error);
@@ -1356,13 +1025,8 @@ fn checked_increment(
 // Time conversion
 // ============================================================================
 
-fn elapsed_nanos(
-    duration: std::time::Duration,
-) -> u64 {
-    duration
-        .as_nanos()
-        .try_into()
-        .unwrap_or(u64::MAX)
+fn elapsed_nanos(duration: std::time::Duration) -> u64 {
+    duration.as_nanos().try_into().unwrap_or(u64::MAX)
 }
 
 // ============================================================================
@@ -1375,17 +1039,11 @@ fn elapsed_nanos(
 /// canonical QEC error type.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum UnionFindError {
-    UnknownNode {
-        node: NodeId,
-    },
+    UnknownNode { node: NodeId },
 
-    DuplicateNode {
-        node: NodeId,
-    },
+    DuplicateNode { node: NodeId },
 
-    InternalIndexOutOfRange {
-        index: usize,
-    },
+    InternalIndexOutOfRange { index: usize },
 
     ArithmeticOverflow,
 
@@ -1397,65 +1055,42 @@ enum UnionFindError {
 }
 
 impl fmt::Display for UnionFindError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnknownNode { node } => {
-                write!(
-                    formatter,
-                    "unknown decoding-graph node {node}"
-                )
+                write!(formatter, "unknown decoding-graph node {node}")
             }
 
             Self::DuplicateNode { node } => {
-                write!(
-                    formatter,
-                    "duplicate decoding-graph node {node}"
-                )
+                write!(formatter, "duplicate decoding-graph node {node}")
             }
 
-            Self::InternalIndexOutOfRange {
-                index,
-            } => {
+            Self::InternalIndexOutOfRange { index } => {
                 write!(
                     formatter,
                     "Union-Find internal index {index} is out of range"
                 )
             }
 
-            Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "Union-Find arithmetic overflow",
-                )
-            }
+            Self::ArithmeticOverflow => formatter.write_str("Union-Find arithmetic overflow"),
 
             Self::GrowthBudgetExceeded => {
-                formatter.write_str(
-                    "Union-Find growth-operation budget exceeded",
-                )
+                formatter.write_str("Union-Find growth-operation budget exceeded")
             }
 
             Self::UnionBudgetExceeded => {
-                formatter.write_str(
-                    "Union-Find union-operation budget exceeded",
-                )
+                formatter.write_str("Union-Find union-operation budget exceeded")
             }
 
             Self::PeelBudgetExceeded => {
-                formatter.write_str(
-                    "Union-Find correction-extraction budget exceeded",
-                )
+                formatter.write_str("Union-Find correction-extraction budget exceeded")
             }
         }
     }
 }
 
 impl From<UnionFindError> for QecError {
-    fn from(
-        error: UnionFindError,
-    ) -> Self {
+    fn from(error: UnionFindError) -> Self {
         match error {
             UnionFindError::UnknownNode { .. }
             | UnionFindError::DuplicateNode { .. }
@@ -1465,24 +1100,18 @@ impl From<UnionFindError> for QecError {
                 }
             }
 
-            UnionFindError::ArithmeticOverflow => {
-                QecError::NumericalFailure {
-                    operation:
-                        "union-find arithmetic",
-                    message: error.to_string(),
-                }
-            }
+            UnionFindError::ArithmeticOverflow => QecError::NumericalFailure {
+                operation: "union-find arithmetic",
+                message: error.to_string(),
+            },
 
             UnionFindError::GrowthBudgetExceeded
             | UnionFindError::UnionBudgetExceeded
-            | UnionFindError::PeelBudgetExceeded => {
-                QecError::ResourceLimitExceeded {
-                    resource:
-                        QecResourceKind::DecoderIterations,
-                    requested: 1,
-                    limit: 0,
-                }
-            }
+            | UnionFindError::PeelBudgetExceeded => QecError::ResourceLimitExceeded {
+                resource: QecResourceKind::DecoderIterations,
+                requested: 1,
+                limit: 0,
+            },
         }
     }
 }
@@ -1498,53 +1127,31 @@ mod tests {
     #[test]
     fn decoder_budget_from_limits_is_centralized() {
         let limits = QecLimits::new();
-        let budget =
-            DecoderBudget::from_limits(limits);
+        let budget = DecoderBudget::from_limits(limits);
 
-        assert_eq!(
-            budget.max_growth_operations,
-            limits.max_decoder_iterations
-        );
+        assert_eq!(budget.max_growth_operations, limits.max_decoder_iterations);
 
-        assert_eq!(
-            budget.max_union_operations,
-            limits.max_decoder_iterations
-        );
+        assert_eq!(budget.max_union_operations, limits.max_decoder_iterations);
 
-        assert_eq!(
-            budget.max_peel_operations,
-            limits.max_decoder_iterations
-        );
+        assert_eq!(budget.max_peel_operations, limits.max_decoder_iterations);
     }
 
     #[test]
     fn configuration_with_limits_rebuilds_budget() {
-        let config =
-            UnionFindConfig::production();
+        let config = UnionFindConfig::production();
 
-        let limits =
-            QecLimits::new();
+        let limits = QecLimits::new();
 
-        let updated =
-            config.with_limits(limits);
+        let updated = config.with_limits(limits);
 
-        assert_eq!(
-            updated.limits(),
-            limits
-        );
+        assert_eq!(updated.limits(), limits);
 
-        assert_eq!(
-            updated.budget(),
-            DecoderBudget::from_limits(
-                limits
-            )
-        );
+        assert_eq!(updated.budget(), DecoderBudget::from_limits(limits));
     }
 
     #[test]
     fn correction_is_empty_by_default() {
-        let correction =
-            Correction::empty();
+        let correction = Correction::empty();
 
         assert!(correction.is_empty());
         assert_eq!(correction.len(), 0);
@@ -1553,134 +1160,75 @@ mod tests {
 
     #[test]
     fn union_find_is_deterministic_for_equal_rank() {
-        let mut state =
-            UnionFindState {
-                nodes: vec![
-                    NodeId::new(0),
-                    NodeId::new(1),
-                ],
-                indices: {
-                    let mut map =
-                        BTreeMap::new();
+        let mut state = UnionFindState {
+            nodes: vec![NodeId::new(0), NodeId::new(1)],
+            indices: {
+                let mut map = BTreeMap::new();
 
-                    map.insert(
-                        NodeId::new(0),
-                        0,
-                    );
+                map.insert(NodeId::new(0), 0);
 
-                    map.insert(
-                        NodeId::new(1),
-                        1,
-                    );
+                map.insert(NodeId::new(1), 1);
 
-                    map
-                },
-                clusters: vec![
-                    Cluster::new(0, true),
-                    Cluster::new(1, true),
-                ],
-            };
+                map
+            },
+            clusters: vec![Cluster::new(0, true), Cluster::new(1, true)],
+        };
 
-        assert!(
-            state.union(0, 1).is_ok()
-        );
+        assert!(state.union(0, 1).is_ok());
 
-        assert_eq!(
-            state.find(0).ok(),
-            Some(0)
-        );
+        assert_eq!(state.find(0).ok(), Some(0));
 
-        assert_eq!(
-            state.find(1).ok(),
-            Some(0)
-        );
+        assert_eq!(state.find(1).ok(), Some(0));
     }
 
     #[test]
     fn path_compression_is_iterative() {
-        let mut state =
-            UnionFindState {
-                nodes: vec![
-                    NodeId::new(0),
-                    NodeId::new(1),
-                    NodeId::new(2),
-                ],
-                indices: {
-                    let mut map =
-                        BTreeMap::new();
+        let mut state = UnionFindState {
+            nodes: vec![NodeId::new(0), NodeId::new(1), NodeId::new(2)],
+            indices: {
+                let mut map = BTreeMap::new();
 
-                    map.insert(
-                        NodeId::new(0),
-                        0,
-                    );
+                map.insert(NodeId::new(0), 0);
 
-                    map.insert(
-                        NodeId::new(1),
-                        1,
-                    );
+                map.insert(NodeId::new(1), 1);
 
-                    map.insert(
-                        NodeId::new(2),
-                        2,
-                    );
+                map.insert(NodeId::new(2), 2);
 
-                    map
-                },
-                clusters: vec![
-                    Cluster::new(0, true),
-                    Cluster::new(1, true),
-                    Cluster::new(2, true),
-                ],
-            };
+                map
+            },
+            clusters: vec![
+                Cluster::new(0, true),
+                Cluster::new(1, true),
+                Cluster::new(2, true),
+            ],
+        };
 
         state.clusters[1].parent = 0;
         state.clusters[2].parent = 1;
 
-        assert_eq!(
-            state.find(2).ok(),
-            Some(0)
-        );
+        assert_eq!(state.find(2).ok(), Some(0));
 
-        assert_eq!(
-            state.clusters[2].parent,
-            0
-        );
+        assert_eq!(state.clusters[2].parent, 0);
     }
 
     #[test]
     fn checked_increment_accepts_value_inside_limit() {
         assert_eq!(
-            checked_increment(
-                4,
-                5,
-                UnionFindError::GrowthBudgetExceeded
-            )
-            .ok(),
+            checked_increment(4, 5, UnionFindError::GrowthBudgetExceeded).ok(),
             Some(5)
         );
     }
 
     #[test]
     fn checked_increment_rejects_limit() {
-        assert!(
-            checked_increment(
-                5,
-                5,
-                UnionFindError::GrowthBudgetExceeded
-            )
-            .is_err()
-        );
+        assert!(checked_increment(5, 5, UnionFindError::GrowthBudgetExceeded).is_err());
     }
 
     #[test]
     fn checked_increment_rejects_overflow() {
         assert!(
-            checked_increment(
-                usize::MAX,
-                usize::MAX,
-                UnionFindError::GrowthBudgetExceeded
-            )
-            .is_err()
+            checked_increment(usize::MAX, usize::MAX, UnionFindError::GrowthBudgetExceeded)
+                .is_err()
         );
     }
 
@@ -1688,14 +1236,8 @@ mod tests {
     fn canonical_edge_ordering_is_stable() {
         // The ordering helper intentionally depends only on canonical graph
         // edge fields and never on hash-map iteration.
-        fn ordering_is_reflexive(
-            edge: &GraphEdge,
-        ) -> bool {
-            canonical_edge_cmp(
-                edge,
-                edge,
-            )
-            == std::cmp::Ordering::Equal
+        fn ordering_is_reflexive(edge: &GraphEdge) -> bool {
+            canonical_edge_cmp(edge, edge) == std::cmp::Ordering::Equal
         }
 
         let _ = ordering_is_reflexive;
@@ -1703,14 +1245,8 @@ mod tests {
 
     #[test]
     fn elapsed_nanoseconds_is_non_panicking() {
-        let duration =
-            std::time::Duration::from_nanos(
-                123,
-            );
+        let duration = std::time::Duration::from_nanos(123);
 
-        assert_eq!(
-            elapsed_nanos(duration),
-            123
-        );
+        assert_eq!(elapsed_nanos(duration), 123);
     }
 }

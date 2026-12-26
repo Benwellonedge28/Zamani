@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani classical concurrency: task contracts and lifecycle semantics.
@@ -336,10 +335,7 @@ impl fmt::Display for TaskError {
                 task_id,
                 dependency_id,
             } => {
-                write!(
-                    f,
-                    "{task_id} refers to missing dependency {dependency_id}"
-                )
+                write!(f, "{task_id} refers to missing dependency {dependency_id}")
             }
             Self::DependencyCycle { task_ids } => {
                 write!(f, "task dependency graph contains a cycle: {task_ids:?}")
@@ -392,8 +388,7 @@ impl TaskDescriptor {
 ///
 /// `Send` does not imply that the captured data is safe for arbitrary shared
 /// mutation; Rust's ownership and synchronization rules still apply.
-type TaskBody<T> =
-    Box<dyn FnOnce(TaskContext) -> Result<T, TaskError> + Send + 'static>;
+type TaskBody<T> = Box<dyn FnOnce(TaskContext) -> Result<T, TaskError> + Send + 'static>;
 
 /// A task definition ready to be consumed by an executor.
 ///
@@ -414,11 +409,7 @@ impl<T> fmt::Debug for TaskDefinition<T> {
 
 impl<T> TaskDefinition<T> {
     /// Create a task with explicit identity, metadata, and an owned body.
-    pub fn new<F>(
-        id: TaskId,
-        options: TaskOptions,
-        body: F,
-    ) -> Result<Self, TaskError>
+    pub fn new<F>(id: TaskId, options: TaskOptions, body: F) -> Result<Self, TaskError>
     where
         F: FnOnce(TaskContext) -> Result<T, TaskError> + Send + 'static,
     {
@@ -488,9 +479,7 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
 /// This function describes dependency validity only. It does not decide
 /// scheduling priority, resource placement, parallelism, or execution order
 /// among independent tasks beyond the deterministic order it returns.
-pub fn validate_task_graph(
-    tasks: &[TaskDescriptor],
-) -> Result<Vec<TaskId>, TaskError> {
+pub fn validate_task_graph(tasks: &[TaskDescriptor]) -> Result<Vec<TaskId>, TaskError> {
     let mut by_id = BTreeMap::new();
 
     for task in tasks {
@@ -503,8 +492,7 @@ pub fn validate_task_graph(
         }
     }
 
-    let mut indegree: BTreeMap<TaskId, usize> =
-        by_id.keys().copied().map(|id| (id, 0)).collect();
+    let mut indegree: BTreeMap<TaskId, usize> = by_id.keys().copied().map(|id| (id, 0)).collect();
 
     let mut dependents: BTreeMap<TaskId, Vec<TaskId>> = BTreeMap::new();
 
@@ -521,11 +509,11 @@ pub fn validate_task_graph(
                 .get_mut(&task.id)
                 .expect("every descriptor identity was inserted above");
 
-            *degree = degree.checked_add(1).ok_or_else(|| {
-                TaskError::ExecutionFailed {
+            *degree = degree
+                .checked_add(1)
+                .ok_or_else(|| TaskError::ExecutionFailed {
                     message: "dependency count exceeds host representation".into(),
-                }
-            })?;
+                })?;
 
             dependents
                 .entry(dependency.task_id)
@@ -589,11 +577,8 @@ mod tests {
         task_id: TaskId,
         dependencies: impl IntoIterator<Item = TaskDependency>,
     ) -> TaskDescriptor {
-        TaskDescriptor::new(
-            task_id,
-            TaskOptions::new().with_dependencies(dependencies),
-        )
-        .expect("test descriptor should be valid")
+        TaskDescriptor::new(task_id, TaskOptions::new().with_dependencies(dependencies))
+            .expect("test descriptor should be valid")
     }
 
     #[test]
@@ -636,10 +621,8 @@ mod tests {
 
     #[test]
     fn task_rejects_mismatched_context_identity() {
-        let task = TaskDefinition::new(id(1), TaskOptions::new(), |_| {
-            Ok::<_, TaskError>(())
-        })
-        .expect("task construction should succeed");
+        let task = TaskDefinition::new(id(1), TaskOptions::new(), |_| Ok::<_, TaskError>(()))
+            .expect("task construction should succeed");
 
         let error = task
             .execute(TaskContext::new(id(2), CancellationToken::new()))
@@ -715,10 +698,7 @@ mod tests {
     fn self_dependency_is_rejected() {
         let result = TaskDescriptor::new(
             id(1),
-            TaskOptions::new().with_dependency(TaskDependency::new(
-                id(1),
-                DependencyKind::Success,
-            )),
+            TaskOptions::new().with_dependency(TaskDependency::new(id(1), DependencyKind::Success)),
         );
 
         assert_eq!(result, Err(TaskError::SelfDependency { task_id: id(1) }));
@@ -729,14 +709,8 @@ mod tests {
         let result = TaskDescriptor::new(
             id(1),
             TaskOptions::new()
-                .with_dependency(TaskDependency::new(
-                    id(2),
-                    DependencyKind::Success,
-                ))
-                .with_dependency(TaskDependency::new(
-                    id(2),
-                    DependencyKind::Completion,
-                )),
+                .with_dependency(TaskDependency::new(id(2), DependencyKind::Success))
+                .with_dependency(TaskDependency::new(id(2), DependencyKind::Completion)),
         );
 
         assert_eq!(
@@ -751,15 +725,9 @@ mod tests {
     #[test]
     fn graph_orders_dependencies_before_dependents() {
         let tasks = vec![
-            descriptor(
-                id(3),
-                [TaskDependency::new(id(2), DependencyKind::Success)],
-            ),
+            descriptor(id(3), [TaskDependency::new(id(2), DependencyKind::Success)]),
             descriptor(id(1), []),
-            descriptor(
-                id(2),
-                [TaskDependency::new(id(1), DependencyKind::Success)],
-            ),
+            descriptor(id(2), [TaskDependency::new(id(1), DependencyKind::Success)]),
         ];
 
         let order = validate_task_graph(&tasks).expect("graph should be valid");
@@ -794,14 +762,8 @@ mod tests {
     #[test]
     fn graph_rejects_cycles() {
         let tasks = vec![
-            descriptor(
-                id(1),
-                [TaskDependency::new(id(2), DependencyKind::Success)],
-            ),
-            descriptor(
-                id(2),
-                [TaskDependency::new(id(1), DependencyKind::Success)],
-            ),
+            descriptor(id(1), [TaskDependency::new(id(2), DependencyKind::Success)]),
+            descriptor(id(2), [TaskDependency::new(id(1), DependencyKind::Success)]),
         ];
 
         assert_eq!(

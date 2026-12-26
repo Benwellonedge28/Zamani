@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -137,12 +136,7 @@ use std::error::Error;
 use std::time::Duration;
 
 use super::fixtures::{
-    ExpectedDisposition,
-    Fixture,
-    FixtureCatalog,
-    FixtureError,
-    FixtureExpectation,
-    FixtureSelector,
+    ExpectedDisposition, Fixture, FixtureCatalog, FixtureError, FixtureExpectation, FixtureSelector,
 };
 
 // ============================================================================
@@ -218,12 +212,8 @@ impl fmt::Display for ObservedDisposition {
             Self::Accepted => formatter.write_str("accepted"),
             Self::Rejected => formatter.write_str("rejected"),
             Self::Incomplete => formatter.write_str("incomplete"),
-            Self::TargetDependent => {
-                formatter.write_str("target-dependent")
-            }
-            Self::NotEvaluated => {
-                formatter.write_str("not evaluated")
-            }
+            Self::TargetDependent => formatter.write_str("target-dependent"),
+            Self::NotEvaluated => formatter.write_str("not evaluated"),
         }
     }
 }
@@ -289,20 +279,14 @@ impl StageObservation {
 
     /// Adds an explanatory message.
     #[must_use]
-    pub fn with_message(
-        mut self,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn with_message(mut self, message: impl Into<String>) -> Self {
         self.message = Some(message.into());
         self
     }
 
     /// Adds measured stage duration.
     #[must_use]
-    pub fn with_duration(
-        mut self,
-        duration: Duration,
-    ) -> Self {
+    pub fn with_duration(mut self, duration: Duration) -> Self {
         self.duration = Some(duration);
         self
     }
@@ -359,30 +343,21 @@ impl ExecutionObservation {
 
     /// Adds a stage observation.
     #[must_use]
-    pub fn with_stage(
-        mut self,
-        observation: StageObservation,
-    ) -> Self {
+    pub fn with_stage(mut self, observation: StageObservation) -> Self {
         self.stages.push(observation);
         self
     }
 
     /// Adds a diagnostic.
     #[must_use]
-    pub fn with_diagnostic(
-        mut self,
-        diagnostic: impl Into<String>,
-    ) -> Self {
+    pub fn with_diagnostic(mut self, diagnostic: impl Into<String>) -> Self {
         self.diagnostics.push(diagnostic.into());
         self
     }
 
     /// Adds execution duration.
     #[must_use]
-    pub fn with_duration(
-        mut self,
-        duration: Duration,
-    ) -> Self {
+    pub fn with_duration(mut self, duration: Duration) -> Self {
         self.duration = Some(duration);
         self
     }
@@ -468,10 +443,7 @@ impl Error for ExecutorError {}
 /// The executor owns its own implementation and resource-management policy.
 pub trait ConformanceExecutor {
     /// Executes one fixture and returns its actual observations.
-    fn execute(
-        &mut self,
-        fixture: &Fixture,
-    ) -> Result<ExecutionObservation, ExecutorError>;
+    fn execute(&mut self, fixture: &Fixture) -> Result<ExecutionObservation, ExecutorError>;
 }
 
 // ============================================================================
@@ -517,9 +489,7 @@ pub enum ConformanceFailure {
     },
 
     /// A required stage was not reported.
-    MissingRequiredStage {
-        identifier: String,
-    },
+    MissingRequiredStage { identifier: String },
 
     /// A required stage did not pass.
     RequiredStageFailed {
@@ -528,20 +498,13 @@ pub enum ConformanceFailure {
     },
 
     /// The expected rejection occurred at a different stage.
-    RejectionStageMismatch {
-        expected: String,
-        observed: String,
-    },
+    RejectionStageMismatch { expected: String, observed: String },
 
     /// The executor returned an error.
-    ExecutorFailure {
-        message: String,
-    },
+    ExecutorFailure { message: String },
 
     /// The executor returned contradictory stage observations.
-    DuplicateStageObservation {
-        identifier: String,
-    },
+    DuplicateStageObservation { identifier: String },
 
     /// An expected incomplete analysis was not reported correctly.
     IncompleteAnalysisMismatch,
@@ -550,21 +513,12 @@ pub enum ConformanceFailure {
 impl fmt::Display for ConformanceFailure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::DispositionMismatch {
-                expected,
-                observed,
-            } => {
-                write!(
-                    formatter,
-                    "expected {expected:?}, observed {observed}"
-                )
+            Self::DispositionMismatch { expected, observed } => {
+                write!(formatter, "expected {expected:?}, observed {observed}")
             }
 
             Self::MissingRequiredStage { identifier } => {
-                write!(
-                    formatter,
-                    "required stage was not observed: {identifier}"
-                )
+                write!(formatter, "required stage was not observed: {identifier}")
             }
 
             Self::RequiredStageFailed {
@@ -577,10 +531,7 @@ impl fmt::Display for ConformanceFailure {
                 )
             }
 
-            Self::RejectionStageMismatch {
-                expected,
-                observed,
-            } => {
+            Self::RejectionStageMismatch { expected, observed } => {
                 write!(
                     formatter,
                     "expected rejection at {expected}, observed rejection at {observed}"
@@ -592,17 +543,11 @@ impl fmt::Display for ConformanceFailure {
             }
 
             Self::DuplicateStageObservation { identifier } => {
-                write!(
-                    formatter,
-                    "stage was reported more than once: {identifier}"
-                )
+                write!(formatter, "stage was reported more than once: {identifier}")
             }
 
-            Self::IncompleteAnalysisMismatch => {
-                formatter.write_str(
-                    "expected incomplete analysis but the executor did not report it",
-                )
-            }
+            Self::IncompleteAnalysisMismatch => formatter
+                .write_str("expected incomplete analysis but the executor did not report it"),
         }
     }
 }
@@ -682,13 +627,11 @@ pub struct ConformanceStatistics {
 }
 
 impl ConformanceStatistics {
-    fn record(
-        &mut self,
-        status: ConformanceStatus,
-    ) -> Result<(), ConformanceError> {
-        self.total = self.total.checked_add(1).ok_or(
-            ConformanceError::CounterOverflow,
-        )?;
+    fn record(&mut self, status: ConformanceStatus) -> Result<(), ConformanceError> {
+        self.total = self
+            .total
+            .checked_add(1)
+            .ok_or(ConformanceError::CounterOverflow)?;
 
         let counter = match status {
             ConformanceStatus::Passed => &mut self.passed,
@@ -696,9 +639,9 @@ impl ConformanceStatistics {
             ConformanceStatus::Skipped => &mut self.skipped,
         };
 
-        *counter = counter.checked_add(1).ok_or(
-            ConformanceError::CounterOverflow,
-        )?;
+        *counter = counter
+            .checked_add(1)
+            .ok_or(ConformanceError::CounterOverflow)?;
 
         Ok(())
     }
@@ -732,9 +675,7 @@ impl ConformanceStatistics {
     /// An empty suite is not considered evidence of conformance.
     #[must_use]
     pub const fn is_successful(&self) -> bool {
-        self.total > 0
-            && self.failed == 0
-            && self.skipped == 0
+        self.total > 0 && self.failed == 0 && self.skipped == 0
     }
 
     /// Returns whether at least one fixture failed.
@@ -784,17 +725,13 @@ impl ConformanceReport {
 #[non_exhaustive]
 pub enum ConformanceError {
     /// A required identifier was invalid.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// A statistics counter could not be incremented.
     CounterOverflow,
 
     /// Fixture catalog construction failed.
-    FixtureCatalog {
-        message: String,
-    },
+    FixtureCatalog { message: String },
 }
 
 impl fmt::Display for ConformanceError {
@@ -804,11 +741,7 @@ impl fmt::Display for ConformanceError {
                 write!(formatter, "invalid {field}")
             }
 
-            Self::CounterOverflow => {
-                formatter.write_str(
-                    "conformance statistics counter overflow",
-                )
-            }
+            Self::CounterOverflow => formatter.write_str("conformance statistics counter overflow"),
 
             Self::FixtureCatalog { message } => {
                 write!(formatter, "fixture catalog error: {message}")
@@ -831,16 +764,9 @@ impl From<FixtureError> for ConformanceError {
 // IDENTIFIER VALIDATION
 // ============================================================================
 
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> Result<(), ConformanceError> {
-    if value.trim().is_empty()
-        || value.chars().any(char::is_control)
-    {
-        return Err(ConformanceError::InvalidIdentifier {
-            field,
-        });
+fn validate_identifier(value: &str, field: &'static str) -> Result<(), ConformanceError> {
+    if value.trim().is_empty() || value.chars().any(char::is_control) {
+        return Err(ConformanceError::InvalidIdentifier { field });
     }
 
     Ok(())
@@ -856,12 +782,8 @@ fn evaluate_observation(
 ) -> Result<(), ConformanceFailure> {
     // A target-dependent fixture cannot be declared portable merely
     // because the host frontend accepted its source.
-    if fixture.expectation().disposition()
-        == ExpectedDisposition::TargetDependent
-    {
-        if observation.disposition()
-            == ObservedDisposition::TargetDependent
-        {
+    if fixture.expectation().disposition() == ExpectedDisposition::TargetDependent {
+        if observation.disposition() == ObservedDisposition::TargetDependent {
             return Ok(());
         }
 
@@ -876,15 +798,11 @@ fn evaluate_observation(
     for (index, stage) in observation.stages().iter().enumerate() {
         if observation.stages()[..index]
             .iter()
-            .any(|previous| {
-                previous.identifier() == stage.identifier()
-            })
+            .any(|previous| previous.identifier() == stage.identifier())
         {
-            return Err(
-                ConformanceFailure::DuplicateStageObservation {
-                    identifier: stage.identifier().to_owned(),
-                },
-            );
+            return Err(ConformanceFailure::DuplicateStageObservation {
+                identifier: stage.identifier().to_owned(),
+            });
         }
     }
 
@@ -897,34 +815,26 @@ fn evaluate_observation(
             .find(|stage| stage.identifier() == required);
 
         let Some(observed) = observed else {
-            return Err(
-                ConformanceFailure::MissingRequiredStage {
-                    identifier: required.clone(),
-                },
-            );
+            return Err(ConformanceFailure::MissingRequiredStage {
+                identifier: required.clone(),
+            });
         };
 
         if observed.status() == StageStatus::Skipped {
-            return Err(
-                ConformanceFailure::RequiredStageFailed {
-                    identifier: required.clone(),
-                    observed: observed.status(),
-                },
-            );
+            return Err(ConformanceFailure::RequiredStageFailed {
+                identifier: required.clone(),
+                observed: observed.status(),
+            });
         }
     }
 
     match fixture.expectation().disposition() {
         ExpectedDisposition::Accept => {
-            if observation.disposition()
-                != ObservedDisposition::Accepted
-            {
-                return Err(
-                    ConformanceFailure::DispositionMismatch {
-                        expected: ExpectedDisposition::Accept,
-                        observed: observation.disposition(),
-                    },
-                );
+            if observation.disposition() != ObservedDisposition::Accepted {
+                return Err(ConformanceFailure::DispositionMismatch {
+                    expected: ExpectedDisposition::Accept,
+                    observed: observation.disposition(),
+                });
             }
 
             // Acceptance must not conceal incomplete required stages.
@@ -936,59 +846,41 @@ fn evaluate_observation(
                     .expect("required stage checked above");
 
                 if stage.status() != StageStatus::Passed {
-                    return Err(
-                        ConformanceFailure::RequiredStageFailed {
-                            identifier: required.clone(),
-                            observed: stage.status(),
-                        },
-                    );
+                    return Err(ConformanceFailure::RequiredStageFailed {
+                        identifier: required.clone(),
+                        observed: stage.status(),
+                    });
                 }
             }
         }
 
         ExpectedDisposition::Reject => {
-            if observation.disposition()
-                != ObservedDisposition::Rejected
-            {
-                return Err(
-                    ConformanceFailure::DispositionMismatch {
-                        expected: ExpectedDisposition::Reject,
-                        observed: observation.disposition(),
-                    },
-                );
+            if observation.disposition() != ObservedDisposition::Rejected {
+                return Err(ConformanceFailure::DispositionMismatch {
+                    expected: ExpectedDisposition::Reject,
+                    observed: observation.disposition(),
+                });
             }
 
-            if let Some(expected_stage) =
-                fixture.expectation().stage()
-            {
+            if let Some(expected_stage) = fixture.expectation().stage() {
                 let actual_stage = observation
                     .stages()
                     .iter()
-                    .find(|stage| {
-                        stage.status() == StageStatus::Failed
-                    })
+                    .find(|stage| stage.status() == StageStatus::Failed)
                     .map(StageObservation::identifier);
 
                 if actual_stage != Some(expected_stage) {
-                    return Err(
-                        ConformanceFailure::RejectionStageMismatch {
-                            expected: expected_stage.to_owned(),
-                            observed: actual_stage
-                                .unwrap_or("unknown")
-                                .to_owned(),
-                        },
-                    );
+                    return Err(ConformanceFailure::RejectionStageMismatch {
+                        expected: expected_stage.to_owned(),
+                        observed: actual_stage.unwrap_or("unknown").to_owned(),
+                    });
                 }
             }
         }
 
         ExpectedDisposition::Incomplete => {
-            if observation.disposition()
-                != ObservedDisposition::Incomplete
-            {
-                return Err(
-                    ConformanceFailure::IncompleteAnalysisMismatch,
-                );
+            if observation.disposition() != ObservedDisposition::Incomplete {
+                return Err(ConformanceFailure::IncompleteAnalysisMismatch);
             }
         }
 
@@ -1030,17 +922,12 @@ impl ConformanceRunner {
         let mut statistics = ConformanceStatistics::default();
         let mut results = Vec::new();
 
-        self.run_streaming(
-            catalog,
-            &FixtureSelector::new(),
-            executor,
-            |result| {
-                statistics
-                    .record(result.status())
-                    .expect("statistics overflow");
-                results.push(result.clone());
-            },
-        )?;
+        self.run_streaming(catalog, &FixtureSelector::new(), executor, |result| {
+            statistics
+                .record(result.status())
+                .expect("statistics overflow");
+            results.push(result.clone());
+        })?;
 
         Ok(ConformanceReport {
             statistics,
@@ -1060,17 +947,12 @@ impl ConformanceRunner {
         let mut statistics = ConformanceStatistics::default();
         let mut results = Vec::new();
 
-        self.run_streaming(
-            catalog,
-            selector,
-            executor,
-            |result| {
-                statistics
-                    .record(result.status())
-                    .expect("statistics overflow");
-                results.push(result.clone());
-            },
-        )?;
+        self.run_streaming(catalog, selector, executor, |result| {
+            statistics
+                .record(result.status())
+                .expect("statistics overflow");
+            results.push(result.clone());
+        })?;
 
         Ok(ConformanceReport {
             statistics,
@@ -1124,10 +1006,8 @@ fn execute_fixture<E: ConformanceExecutor>(
             // Target-dependent tests require a genuine target-aware
             // executor. They must not be marked successful by a
             // frontend-only test.
-            if fixture.expectation().disposition()
-                == ExpectedDisposition::TargetDependent
-                && observation.disposition()
-                    != ObservedDisposition::TargetDependent
+            if fixture.expectation().disposition() == ExpectedDisposition::TargetDependent
+                && observation.disposition() != ObservedDisposition::TargetDependent
             {
                 return FixtureConformanceResult::new(
                     fixture,
@@ -1138,36 +1018,30 @@ fn execute_fixture<E: ConformanceExecutor>(
             }
 
             match evaluate_observation(fixture, &observation) {
-                Ok(()) => {
-                    FixtureConformanceResult::new(
-                        fixture,
-                        ConformanceStatus::Passed,
-                        Some(observation),
-                        None,
-                    )
-                }
+                Ok(()) => FixtureConformanceResult::new(
+                    fixture,
+                    ConformanceStatus::Passed,
+                    Some(observation),
+                    None,
+                ),
 
-                Err(failure) => {
-                    FixtureConformanceResult::new(
-                        fixture,
-                        ConformanceStatus::Failed,
-                        Some(observation),
-                        Some(failure),
-                    )
-                }
+                Err(failure) => FixtureConformanceResult::new(
+                    fixture,
+                    ConformanceStatus::Failed,
+                    Some(observation),
+                    Some(failure),
+                ),
             }
         }
 
-        Err(error) => {
-            FixtureConformanceResult::new(
-                fixture,
-                ConformanceStatus::Failed,
-                None,
-                Some(ConformanceFailure::ExecutorFailure {
-                    message: error.to_string(),
-                }),
-            )
-        }
+        Err(error) => FixtureConformanceResult::new(
+            fixture,
+            ConformanceStatus::Failed,
+            None,
+            Some(ConformanceFailure::ExecutorFailure {
+                message: error.to_string(),
+            }),
+        ),
     }
 }
 
@@ -1211,9 +1085,7 @@ impl RepositoryCompilerExecutor {
         Self
     }
 
-    fn classify_diagnostics(
-        diagnostics: &[String],
-    ) -> (String, String) {
+    fn classify_diagnostics(diagnostics: &[String]) -> (String, String) {
         let message = diagnostics.join("\n");
 
         let stage_identifier = if diagnostics
@@ -1235,26 +1107,15 @@ impl RepositoryCompilerExecutor {
 }
 
 impl ConformanceExecutor for RepositoryCompilerExecutor {
-    fn execute(
-        &mut self,
-        fixture: &Fixture,
-    ) -> Result<ExecutionObservation, ExecutorError> {
+    fn execute(&mut self, fixture: &Fixture) -> Result<ExecutionObservation, ExecutorError> {
         let started = std::time::Instant::now();
 
         // A target-dependent expectation cannot be established by
         // the target-independent frontend compilation API.
-        if fixture.expectation().disposition()
-            == ExpectedDisposition::TargetDependent
-        {
-            return Ok(
-                ExecutionObservation::new(
-                    ObservedDisposition::NotEvaluated,
-                )
-                .with_diagnostic(
-                    "Target realization requires a target-aware executor.",
-                )
-                .with_duration(started.elapsed()),
-            );
+        if fixture.expectation().disposition() == ExpectedDisposition::TargetDependent {
+            return Ok(ExecutionObservation::new(ObservedDisposition::NotEvaluated)
+                .with_diagnostic("Target realization requires a target-aware executor.")
+                .with_duration(started.elapsed()));
         }
 
         match crate::compile(fixture.source()) {
@@ -1262,72 +1123,42 @@ impl ConformanceExecutor for RepositoryCompilerExecutor {
                 // The current public compiler function runs these
                 // operations in this order. It does not yet expose
                 // independent stage-verification tokens.
-                let observation = ExecutionObservation::new(
-                    ObservedDisposition::Accepted,
-                )
-                .with_stage(
-                    StageObservation::new(
-                        stage::FRONTEND_PARSE,
-                        StageStatus::Passed,
+                let observation = ExecutionObservation::new(ObservedDisposition::Accepted)
+                    .with_stage(
+                        StageObservation::new(stage::FRONTEND_PARSE, StageStatus::Passed)
+                            .map_err(|error| ExecutorError::new(error.to_string()))?,
                     )
-                    .map_err(|error| {
-                        ExecutorError::new(error.to_string())
-                    })?,
-                )
-                .with_stage(
-                    StageObservation::new(
-                        stage::SEMANTIC_VALIDATION,
-                        StageStatus::Passed,
+                    .with_stage(
+                        StageObservation::new(stage::SEMANTIC_VALIDATION, StageStatus::Passed)
+                            .map_err(|error| ExecutorError::new(error.to_string()))?,
                     )
-                    .map_err(|error| {
-                        ExecutorError::new(error.to_string())
-                    })?,
-                )
-                .with_stage(
-                    StageObservation::new(
-                        stage::IR_GENERATION,
-                        StageStatus::Passed,
+                    .with_stage(
+                        StageObservation::new(stage::IR_GENERATION, StageStatus::Passed)
+                            .map_err(|error| ExecutorError::new(error.to_string()))?,
                     )
-                    .map_err(|error| {
-                        ExecutorError::new(error.to_string())
-                    })?,
-                )
-                .with_duration(started.elapsed());
+                    .with_duration(started.elapsed());
 
                 Ok(observation)
             }
 
             Err(diagnostics) => {
-                let (failed_stage, message) =
-                    Self::classify_diagnostics(&diagnostics);
+                let (failed_stage, message) = Self::classify_diagnostics(&diagnostics);
 
-                let mut observation = ExecutionObservation::new(
-                    ObservedDisposition::Rejected,
-                )
-                .with_diagnostic(message.clone())
-                .with_duration(started.elapsed());
+                let mut observation = ExecutionObservation::new(ObservedDisposition::Rejected)
+                    .with_diagnostic(message.clone())
+                    .with_duration(started.elapsed());
 
                 if failed_stage != stage::FRONTEND_PARSE {
                     observation = observation.with_stage(
-                        StageObservation::new(
-                            stage::FRONTEND_PARSE,
-                            StageStatus::Passed,
-                        )
-                        .map_err(|error| {
-                            ExecutorError::new(error.to_string())
-                        })?,
+                        StageObservation::new(stage::FRONTEND_PARSE, StageStatus::Passed)
+                            .map_err(|error| ExecutorError::new(error.to_string()))?,
                     );
                 }
 
                 observation = observation.with_stage(
-                    StageObservation::new(
-                        failed_stage,
-                        StageStatus::Failed,
-                    )
-                    .map_err(|error| {
-                        ExecutorError::new(error.to_string())
-                    })?
-                    .with_message(message),
+                    StageObservation::new(failed_stage, StageStatus::Failed)
+                        .map_err(|error| ExecutorError::new(error.to_string()))?
+                        .with_message(message),
                 );
 
                 Ok(observation)
@@ -1344,17 +1175,9 @@ impl ConformanceExecutor for RepositoryCompilerExecutor {
 mod tests {
     use super::*;
 
-    use crate::compiler::testing::fixtures::{
-        FixtureCategory,
-        FixtureExpectation,
-        FixtureId,
-    };
+    use crate::compiler::testing::fixtures::{FixtureCategory, FixtureExpectation, FixtureId};
 
-    fn fixture(
-        id: &str,
-        source: &str,
-        expectation: FixtureExpectation,
-    ) -> Fixture {
+    fn fixture(id: &str, source: &str, expectation: FixtureExpectation) -> Fixture {
         Fixture::new(
             FixtureId::new(id).expect("valid fixture ID"),
             id,
@@ -1378,20 +1201,11 @@ mod tests {
     struct AcceptingExecutor;
 
     impl ConformanceExecutor for AcceptingExecutor {
-        fn execute(
-            &mut self,
-            _fixture: &Fixture,
-        ) -> Result<ExecutionObservation, ExecutorError> {
+        fn execute(&mut self, _fixture: &Fixture) -> Result<ExecutionObservation, ExecutorError> {
             Ok(
-                ExecutionObservation::new(
-                    ObservedDisposition::Accepted,
-                )
-                .with_stage(
-                    StageObservation::new(
-                        stage::FRONTEND_PARSE,
-                        StageStatus::Passed,
-                    )
-                    .expect("valid stage"),
+                ExecutionObservation::new(ObservedDisposition::Accepted).with_stage(
+                    StageObservation::new(stage::FRONTEND_PARSE, StageStatus::Passed)
+                        .expect("valid stage"),
                 ),
             )
         }
@@ -1401,20 +1215,11 @@ mod tests {
     struct RejectingExecutor;
 
     impl ConformanceExecutor for RejectingExecutor {
-        fn execute(
-            &mut self,
-            _fixture: &Fixture,
-        ) -> Result<ExecutionObservation, ExecutorError> {
+        fn execute(&mut self, _fixture: &Fixture) -> Result<ExecutionObservation, ExecutorError> {
             Ok(
-                ExecutionObservation::new(
-                    ObservedDisposition::Rejected,
-                )
-                .with_stage(
-                    StageObservation::new(
-                        stage::FRONTEND_PARSE,
-                        StageStatus::Failed,
-                    )
-                    .expect("valid stage"),
+                ExecutionObservation::new(ObservedDisposition::Rejected).with_stage(
+                    StageObservation::new(stage::FRONTEND_PARSE, StageStatus::Failed)
+                        .expect("valid stage"),
                 ),
             )
         }
@@ -1424,20 +1229,11 @@ mod tests {
     struct IncompleteExecutor;
 
     impl ConformanceExecutor for IncompleteExecutor {
-        fn execute(
-            &mut self,
-            _fixture: &Fixture,
-        ) -> Result<ExecutionObservation, ExecutorError> {
+        fn execute(&mut self, _fixture: &Fixture) -> Result<ExecutionObservation, ExecutorError> {
             Ok(
-                ExecutionObservation::new(
-                    ObservedDisposition::Incomplete,
-                )
-                .with_stage(
-                    StageObservation::new(
-                        stage::FRONTEND_PARSE,
-                        StageStatus::Incomplete,
-                    )
-                    .expect("valid stage"),
+                ExecutionObservation::new(ObservedDisposition::Incomplete).with_stage(
+                    StageObservation::new(stage::FRONTEND_PARSE, StageStatus::Incomplete)
+                        .expect("valid stage"),
                 ),
             )
         }
@@ -1445,13 +1241,9 @@ mod tests {
 
     #[test]
     fn accepting_fixture_passes() {
-        let fixture = fixture(
-            "test.accept",
-            "fn main() {}",
-            FixtureExpectation::accept(),
-        )
-        .with_required_stage(stage::FRONTEND_PARSE)
-        .expect("required stage");
+        let fixture = fixture("test.accept", "fn main() {}", FixtureExpectation::accept())
+            .with_required_stage(stage::FRONTEND_PARSE)
+            .expect("required stage");
 
         let catalog = catalog_with(fixture);
 
@@ -1469,19 +1261,13 @@ mod tests {
 
     #[test]
     fn expected_rejection_passes() {
-        let expectation = FixtureExpectation::reject(
-            stage::FRONTEND_PARSE,
-            "Malformed source must be rejected.",
-        )
-        .expect("expectation");
+        let expectation =
+            FixtureExpectation::reject(stage::FRONTEND_PARSE, "Malformed source must be rejected.")
+                .expect("expectation");
 
-        let fixture = fixture(
-            "test.reject",
-            "fn main( {",
-            expectation,
-        )
-        .with_required_stage(stage::FRONTEND_PARSE)
-        .expect("required stage");
+        let fixture = fixture("test.reject", "fn main( {", expectation)
+            .with_required_stage(stage::FRONTEND_PARSE)
+            .expect("required stage");
 
         let catalog = catalog_with(fixture);
 
@@ -1551,13 +1337,9 @@ mod tests {
         )
         .expect("expectation");
 
-        let fixture = fixture(
-            "test.incomplete",
-            "incomplete",
-            expectation,
-        )
-        .with_required_stage(stage::FRONTEND_PARSE)
-        .expect("required stage");
+        let fixture = fixture("test.incomplete", "incomplete", expectation)
+            .with_required_stage(stage::FRONTEND_PARSE)
+            .expect("required stage");
 
         let catalog = catalog_with(fixture);
 
@@ -1573,16 +1355,11 @@ mod tests {
 
     #[test]
     fn target_dependent_test_is_skipped_without_target_executor() {
-        let expectation = FixtureExpectation::target_dependent(
-            "Requires an actual compatible execution target.",
-        )
-        .expect("expectation");
+        let expectation =
+            FixtureExpectation::target_dependent("Requires an actual compatible execution target.")
+                .expect("expectation");
 
-        let fixture = fixture(
-            "test.target",
-            "fn main() {}",
-            expectation,
-        );
+        let fixture = fixture("test.target", "fn main() {}", expectation);
 
         let catalog = catalog_with(fixture);
 
@@ -1600,34 +1377,23 @@ mod tests {
     fn streaming_does_not_require_result_collection() {
         let mut catalog = FixtureCatalog::new();
 
-        for identifier in [
-            "test.a",
-            "test.b",
-            "test.c",
-        ] {
-            catalog.register(
-                fixture(
-                    identifier,
-                    "fn main() {}",
-                    FixtureExpectation::accept(),
+        for identifier in ["test.a", "test.b", "test.c"] {
+            catalog
+                .register(
+                    fixture(identifier, "fn main() {}", FixtureExpectation::accept())
+                        .with_required_stage(stage::FRONTEND_PARSE)
+                        .expect("required stage"),
                 )
-                .with_required_stage(stage::FRONTEND_PARSE)
-                .expect("required stage"),
-            ).expect("registration");
+                .expect("registration");
         }
 
         let mut executor = AcceptingExecutor;
         let mut delivered = 0usize;
 
         let statistics = ConformanceRunner::new()
-            .run_streaming(
-                &catalog,
-                &FixtureSelector::new(),
-                &mut executor,
-                |_| {
-                    delivered += 1;
-                },
-            )
+            .run_streaming(&catalog, &FixtureSelector::new(), &mut executor, |_| {
+                delivered += 1;
+            })
             .expect("streaming run");
 
         assert_eq!(statistics.total(), 3);
@@ -1645,23 +1411,13 @@ mod tests {
         .with_required_stage(stage::FRONTEND_PARSE)
         .expect("required stage");
 
-        let observation = ExecutionObservation::new(
-            ObservedDisposition::Accepted,
-        )
-        .with_stage(
-            StageObservation::new(
-                stage::FRONTEND_PARSE,
-                StageStatus::Passed,
+        let observation = ExecutionObservation::new(ObservedDisposition::Accepted)
+            .with_stage(
+                StageObservation::new(stage::FRONTEND_PARSE, StageStatus::Passed).expect("stage"),
             )
-            .expect("stage"),
-        )
-        .with_stage(
-            StageObservation::new(
-                stage::FRONTEND_PARSE,
-                StageStatus::Passed,
-            )
-            .expect("stage"),
-        );
+            .with_stage(
+                StageObservation::new(stage::FRONTEND_PARSE, StageStatus::Passed).expect("stage"),
+            );
 
         assert!(matches!(
             evaluate_observation(&fixture, &observation),
@@ -1685,9 +1441,7 @@ mod tests {
 
         let mut executor = RepositoryCompilerExecutor::new();
 
-        let observation = executor
-            .execute(&fixture)
-            .expect("repository executor");
+        let observation = executor.execute(&fixture).expect("repository executor");
 
         // This checks that the adapter reports an actual compiler
         // observation. It does not presume every repository fixture

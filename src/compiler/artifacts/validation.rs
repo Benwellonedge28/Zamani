@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -159,27 +158,14 @@
 use std::error::Error;
 use std::fmt;
 
-use super::artifact::{
-    Artifact,
-    ArtifactId,
-    ArtifactMetadata,
-};
+use super::artifact::{Artifact, ArtifactId, ArtifactMetadata};
 
-use super::manifest::{
-    ArtifactManifest,
-};
+use super::manifest::ArtifactManifest;
 
-use super::metadata::{
-    validate_metadata,
-    MetadataIssueSeverity,
-    MetadataValidationPolicy,
-};
+use super::metadata::{validate_metadata, MetadataIssueSeverity, MetadataValidationPolicy};
 
 use super::portability::{
-    assess_artifact,
-    assess_manifest,
-    ManifestPortabilityInputs,
-    PortabilityClass,
+    assess_artifact, assess_manifest, ManifestPortabilityInputs, PortabilityClass,
     PortabilityPolicy,
 };
 
@@ -188,8 +174,7 @@ use super::portability::{
 // ============================================================================
 
 /// Stable identifier for the artifact validation contract.
-pub const ARTIFACT_VALIDATION_CONTRACT_ID: &str =
-    "zamani.compiler.artifact.validation";
+pub const ARTIFACT_VALIDATION_CONTRACT_ID: &str = "zamani.compiler.artifact.validation";
 
 /// Major version of the artifact validation contract.
 pub const ARTIFACT_VALIDATION_CONTRACT_MAJOR: u32 = 1;
@@ -289,9 +274,7 @@ impl fmt::Display for ValidationSubject {
                 write!(f, "manifest '{id}'")
             }
 
-            Self::Validation => {
-                f.write_str("artifact validation")
-            }
+            Self::Validation => f.write_str("artifact validation"),
         }
     }
 }
@@ -444,17 +427,17 @@ impl ValidationReport {
     /// Returns true when at least one known validation error exists.
     #[must_use]
     pub fn has_errors(&self) -> bool {
-        self.issues.iter().any(|issue| {
-            issue.severity() == ValidationSeverity::Error
-        })
+        self.issues
+            .iter()
+            .any(|issue| issue.severity() == ValidationSeverity::Error)
     }
 
     /// Returns true when at least one required check was deferred.
     #[must_use]
     pub fn is_incomplete(&self) -> bool {
-        self.issues.iter().any(|issue| {
-            issue.severity() == ValidationSeverity::Deferred
-        })
+        self.issues
+            .iter()
+            .any(|issue| issue.severity() == ValidationSeverity::Deferred)
     }
 
     /// Returns all findings in deterministic traversal order.
@@ -483,10 +466,7 @@ impl ValidationReport {
 
     /// Counts findings of a particular severity.
     #[must_use]
-    pub fn count(
-        &self,
-        severity: ValidationSeverity,
-    ) -> usize {
+    pub fn count(&self, severity: ValidationSeverity) -> usize {
         self.issues
             .iter()
             .filter(|issue| issue.severity() == severity)
@@ -518,40 +498,27 @@ impl ValidationReport {
         self.metadata_entries_checked
     }
 
-    fn push(
-        &mut self,
-        issue: ValidationIssue,
-    ) {
+    fn push(&mut self, issue: ValidationIssue) {
         self.issues.push(issue);
     }
 
     fn record_artifact(&mut self) {
-        self.artifacts_checked =
-            self.artifacts_checked.saturating_add(1);
+        self.artifacts_checked = self.artifacts_checked.saturating_add(1);
     }
 
     fn record_verified_payload(&mut self) {
-        self.payloads_verified =
-            self.payloads_verified.saturating_add(1);
+        self.payloads_verified = self.payloads_verified.saturating_add(1);
     }
 
     fn record_external_deferred(&mut self) {
-        self.external_payloads_deferred =
-            self.external_payloads_deferred.saturating_add(1);
+        self.external_payloads_deferred = self.external_payloads_deferred.saturating_add(1);
     }
 
-    fn record_metadata_entries(
-        &mut self,
-        count: usize,
-    ) {
-        self.metadata_entries_checked =
-            self.metadata_entries_checked.saturating_add(count);
+    fn record_metadata_entries(&mut self, count: usize) {
+        self.metadata_entries_checked = self.metadata_entries_checked.saturating_add(count);
     }
 
-    fn extend(
-        &mut self,
-        other: ValidationReport,
-    ) {
+    fn extend(&mut self, other: ValidationReport) {
         self.issues.extend(other.issues);
 
         self.artifacts_checked = self
@@ -607,10 +574,7 @@ impl ArtifactValidationPolicy {
 
     /// Replaces the metadata validation policy.
     #[must_use]
-    pub fn with_metadata_policy(
-        mut self,
-        policy: MetadataValidationPolicy,
-    ) -> Self {
+    pub fn with_metadata_policy(mut self, policy: MetadataValidationPolicy) -> Self {
         self.metadata = policy;
         self
     }
@@ -623,10 +587,7 @@ impl ArtifactValidationPolicy {
     /// When disabled, an external payload is reported as deferred rather
     /// than incorrectly reported as verified.
     #[must_use]
-    pub fn requiring_inline_payload(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub fn requiring_inline_payload(mut self, required: bool) -> Self {
         self.require_inline_payload = required;
         self
     }
@@ -634,10 +595,7 @@ impl ArtifactValidationPolicy {
     /// Controls whether an artifact must contain a source fingerprint
     /// in its canonical provenance record.
     #[must_use]
-    pub fn requiring_source_fingerprint(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub fn requiring_source_fingerprint(mut self, required: bool) -> Self {
         self.require_source_fingerprint = required;
         self
     }
@@ -672,9 +630,7 @@ pub struct ManifestValidationPolicy {
 
 impl ManifestValidationPolicy {
     /// Creates a manifest policy using the supplied artifact policy.
-    pub fn new(
-        artifact: ArtifactValidationPolicy,
-    ) -> Self {
+    pub fn new(artifact: ArtifactValidationPolicy) -> Self {
         Self { artifact }
     }
 
@@ -693,14 +649,10 @@ impl ManifestValidationPolicy {
 #[non_exhaustive]
 pub enum ValidationError {
     /// A portability assessment could not be completed.
-    Portability {
-        message: String,
-    },
+    Portability { message: String },
 
     /// The requested portability policy rejected the assessment.
-    PortabilityRejected {
-        message: String,
-    },
+    PortabilityRejected { message: String },
 }
 
 impl fmt::Display for ValidationError {
@@ -735,10 +687,7 @@ fn validate_artifact_metadata(
 ) {
     report.record_metadata_entries(metadata.len());
 
-    let metadata_report = validate_metadata(
-        metadata,
-        policy.metadata_policy(),
-    );
+    let metadata_report = validate_metadata(metadata, policy.metadata_policy());
 
     for issue in metadata_report.issues() {
         let (severity, kind, code) = match issue.severity() {
@@ -796,9 +745,7 @@ pub fn validate_artifact(
 
     report.record_artifact();
 
-    let subject = ValidationSubject::Artifact(
-        artifact.id().clone(),
-    );
+    let subject = ValidationSubject::Artifact(artifact.id().clone());
 
     // 1. Validate canonical metadata.
     validate_artifact_metadata(
@@ -906,17 +853,12 @@ pub fn validate_artifact_with_portability(
 ) -> ValidationResult<ValidationReport> {
     let mut report = validate_artifact(artifact, policy);
 
-    let subject = ValidationSubject::Artifact(
-        artifact.id().clone(),
-    );
+    let subject = ValidationSubject::Artifact(artifact.id().clone());
 
-    let assessment = assess_artifact(
-        artifact,
-        declaration,
-        evidence,
-    )
-    .map_err(|error| ValidationError::Portability {
-        message: error.to_string(),
+    let assessment = assess_artifact(artifact, declaration, evidence).map_err(|error| {
+        ValidationError::Portability {
+            message: error.to_string(),
+        }
     })?;
 
     if let Err(error) = portability_policy.evaluate_artifact(&assessment) {
@@ -951,9 +893,7 @@ pub fn validate_manifest(
 ) -> ValidationReport {
     let mut report = ValidationReport::new();
 
-    let manifest_subject = ValidationSubject::Manifest(
-        manifest.id().to_string(),
-    );
+    let manifest_subject = ValidationSubject::Manifest(manifest.id().to_string());
 
     // 1. Validate manifest structure.
     if let Err(error) = manifest.validate() {
@@ -976,10 +916,7 @@ pub fn validate_manifest(
 
     // 3. Validate every contained artifact in canonical manifest order.
     for (_, artifact) in manifest.artifacts() {
-        let artifact_report = validate_artifact(
-            artifact,
-            policy.artifact_policy(),
-        );
+        let artifact_report = validate_artifact(artifact, policy.artifact_policy());
 
         report.extend(artifact_report);
     }
@@ -1009,26 +946,17 @@ pub fn validate_manifest_with_portability(
 ) -> ValidationResult<ValidationReport> {
     let mut report = validate_manifest(manifest, policy);
 
-    let subject = ValidationSubject::Manifest(
-        manifest.id().to_string(),
-    );
+    let subject = ValidationSubject::Manifest(manifest.id().to_string());
 
-    let portability_report = assess_manifest(
-        manifest,
-        inputs,
-    )
-    .map_err(|error| ValidationError::Portability {
-        message: error.to_string(),
-    })?;
+    let portability_report =
+        assess_manifest(manifest, inputs).map_err(|error| ValidationError::Portability {
+            message: error.to_string(),
+        })?;
 
     for assessment in portability_report.assessments() {
-        if let Err(error) =
-            portability_policy.evaluate_artifact(assessment)
-        {
+        if let Err(error) = portability_policy.evaluate_artifact(assessment) {
             report.push(ValidationIssue::new(
-                ValidationSubject::Artifact(
-                    assessment.artifact().clone(),
-                ),
+                ValidationSubject::Artifact(assessment.artifact().clone()),
                 ValidationSeverity::Error,
                 ValidationIssueKind::PortabilityPolicyRejected,
                 "artifact.manifest.artifact_portability_rejected",
@@ -1067,37 +995,21 @@ mod tests {
     use super::*;
 
     use crate::compiler::artifacts::artifact::{
-        ArtifactDescriptor,
-        ArtifactFormatId,
-        ArtifactId,
-        ArtifactKindId,
-        ArtifactProducerId,
-        ArtifactProvenance,
-        ArtifactTargetRef,
-        ArtifactPayloadRef,
-        ArtifactStoreId,
-        ArtifactContentId,
-        ArtifactDigest,
+        ArtifactContentId, ArtifactDescriptor, ArtifactDigest, ArtifactFormatId, ArtifactId,
+        ArtifactKindId, ArtifactPayloadRef, ArtifactProducerId, ArtifactProvenance,
+        ArtifactStoreId, ArtifactTargetRef,
     };
 
-    use crate::compiler::manifest::{
-        ArtifactManifest,
-        ManifestId,
-    };
+    use crate::compiler::manifest::{ArtifactManifest, ManifestId};
 
-    fn make_artifact(
-        id: &str,
-        bytes: Vec<u8>,
-    ) -> Artifact {
-        let provenance = ArtifactProvenance::new(
-            ArtifactProducerId::new("zamani.test").expect("producer"),
-        );
+    fn make_artifact(id: &str, bytes: Vec<u8>) -> Artifact {
+        let provenance =
+            ArtifactProvenance::new(ArtifactProducerId::new("zamani.test").expect("producer"));
 
         let descriptor = ArtifactDescriptor::new(
             ArtifactId::new(id).expect("artifact ID"),
             ArtifactKindId::new("portable-ir").expect("artifact kind"),
-            ArtifactFormatId::new("application/x-zamani-test")
-                .expect("artifact format"),
+            ArtifactFormatId::new("application/x-zamani-test").expect("artifact format"),
             provenance,
         );
 
@@ -1107,24 +1019,15 @@ mod tests {
     fn make_manifest() -> ArtifactManifest {
         ArtifactManifest::new(
             ManifestId::new("manifest.test").expect("manifest ID"),
-            ArtifactProvenance::new(
-                ArtifactProducerId::new("zamani.test")
-                    .expect("producer"),
-            ),
+            ArtifactProvenance::new(ArtifactProducerId::new("zamani.test").expect("producer")),
         )
     }
 
     #[test]
     fn valid_inline_artifact_passes_integrity_validation() {
-        let artifact = make_artifact(
-            "artifact.valid",
-            b"valid payload".to_vec(),
-        );
+        let artifact = make_artifact("artifact.valid", b"valid payload".to_vec());
 
-        let report = validate_artifact(
-            &artifact,
-            &ArtifactValidationPolicy::default(),
-        );
+        let report = validate_artifact(&artifact, &ArtifactValidationPolicy::default());
 
         assert_eq!(report.status(), ValidationStatus::Valid);
         assert_eq!(report.artifacts_checked(), 1);
@@ -1134,15 +1037,13 @@ mod tests {
 
     #[test]
     fn external_payload_is_not_reported_as_verified() {
-        let provenance = ArtifactProvenance::new(
-            ArtifactProducerId::new("zamani.test").expect("producer"),
-        );
+        let provenance =
+            ArtifactProvenance::new(ArtifactProducerId::new("zamani.test").expect("producer"));
 
         let descriptor = ArtifactDescriptor::new(
             ArtifactId::new("artifact.external").expect("artifact ID"),
             ArtifactKindId::new("portable-ir").expect("artifact kind"),
-            ArtifactFormatId::new("application/x-zamani-test")
-                .expect("artifact format"),
+            ArtifactFormatId::new("application/x-zamani-test").expect("artifact format"),
             provenance,
         );
 
@@ -1159,10 +1060,7 @@ mod tests {
         )
         .expect("external artifact");
 
-        let report = validate_artifact(
-            &artifact,
-            &ArtifactValidationPolicy::default(),
-        );
+        let report = validate_artifact(&artifact, &ArtifactValidationPolicy::default());
 
         assert_eq!(report.status(), ValidationStatus::Incomplete);
         assert_eq!(report.payloads_verified(), 0);
@@ -1172,16 +1070,13 @@ mod tests {
 
     #[test]
     fn policy_can_require_inline_payloads() {
-        let provenance = ArtifactProvenance::new(
-            ArtifactProducerId::new("zamani.test").expect("producer"),
-        );
+        let provenance =
+            ArtifactProvenance::new(ArtifactProducerId::new("zamani.test").expect("producer"));
 
         let descriptor = ArtifactDescriptor::new(
-            ArtifactId::new("artifact.external.required")
-                .expect("artifact ID"),
+            ArtifactId::new("artifact.external.required").expect("artifact ID"),
             ArtifactKindId::new("portable-ir").expect("artifact kind"),
-            ArtifactFormatId::new("application/x-zamani-test")
-                .expect("artifact format"),
+            ArtifactFormatId::new("application/x-zamani-test").expect("artifact format"),
             provenance,
         );
 
@@ -1191,15 +1086,11 @@ mod tests {
             None,
         );
 
-        let artifact = Artifact::new_external(
-            descriptor,
-            reference,
-            ArtifactDigest::sha256(b"content"),
-        )
-        .expect("external artifact");
+        let artifact =
+            Artifact::new_external(descriptor, reference, ArtifactDigest::sha256(b"content"))
+                .expect("external artifact");
 
-        let policy = ArtifactValidationPolicy::default()
-            .requiring_inline_payload(true);
+        let policy = ArtifactValidationPolicy::default().requiring_inline_payload(true);
 
         let report = validate_artifact(&artifact, &policy);
 
@@ -1209,21 +1100,17 @@ mod tests {
 
     #[test]
     fn required_source_fingerprint_is_enforced() {
-        let artifact = make_artifact(
-            "artifact.no-source-fingerprint",
-            b"payload".to_vec(),
-        );
+        let artifact = make_artifact("artifact.no-source-fingerprint", b"payload".to_vec());
 
-        let policy = ArtifactValidationPolicy::default()
-            .requiring_source_fingerprint(true);
+        let policy = ArtifactValidationPolicy::default().requiring_source_fingerprint(true);
 
         let report = validate_artifact(&artifact, &policy);
 
         assert_eq!(report.status(), ValidationStatus::Invalid);
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind()
-                == &ValidationIssueKind::MissingSourceProvenance
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == &ValidationIssueKind::MissingSourceProvenance }));
     }
 
     #[test]
@@ -1231,23 +1118,14 @@ mod tests {
         let mut manifest = make_manifest();
 
         manifest
-            .insert_artifact(make_artifact(
-                "artifact.one",
-                b"one".to_vec(),
-            ))
+            .insert_artifact(make_artifact("artifact.one", b"one".to_vec()))
             .expect("insert first artifact");
 
         manifest
-            .insert_artifact(make_artifact(
-                "artifact.two",
-                b"two".to_vec(),
-            ))
+            .insert_artifact(make_artifact("artifact.two", b"two".to_vec()))
             .expect("insert second artifact");
 
-        let report = validate_manifest(
-            &manifest,
-            &ManifestValidationPolicy::default(),
-        );
+        let report = validate_manifest(&manifest, &ManifestValidationPolicy::default());
 
         assert_eq!(report.status(), ValidationStatus::Valid);
         assert_eq!(report.artifacts_checked(), 2);
@@ -1258,10 +1136,7 @@ mod tests {
     fn empty_manifest_is_structurally_valid() {
         let manifest = make_manifest();
 
-        let report = validate_manifest(
-            &manifest,
-            &ManifestValidationPolicy::default(),
-        );
+        let report = validate_manifest(&manifest, &ManifestValidationPolicy::default());
 
         assert_eq!(report.status(), ValidationStatus::Valid);
         assert_eq!(report.artifacts_checked(), 0);
@@ -1269,16 +1144,12 @@ mod tests {
 
     #[test]
     fn metadata_policy_is_applied_to_artifact_metadata() {
-        let artifact = make_artifact(
-            "artifact.metadata",
-            b"payload".to_vec(),
-        );
+        let artifact = make_artifact("artifact.metadata", b"payload".to_vec());
 
-        let metadata_policy = MetadataValidationPolicy::unrestricted()
-            .requiring_namespaced_keys(true);
+        let metadata_policy =
+            MetadataValidationPolicy::unrestricted().requiring_namespaced_keys(true);
 
-        let policy = ArtifactValidationPolicy::default()
-            .with_metadata_policy(metadata_policy);
+        let policy = ArtifactValidationPolicy::default().with_metadata_policy(metadata_policy);
 
         let report = validate_artifact(&artifact, &policy);
 
@@ -1294,12 +1165,11 @@ mod tests {
             .insert("legacy-key", "legacy-value")
             .expect("metadata insertion");
 
-        let metadata_policy = MetadataValidationPolicy::unrestricted()
-            .requiring_namespaced_keys(true);
+        let metadata_policy =
+            MetadataValidationPolicy::unrestricted().requiring_namespaced_keys(true);
 
         let policy = ManifestValidationPolicy::new(
-            ArtifactValidationPolicy::default()
-                .with_metadata_policy(metadata_policy),
+            ArtifactValidationPolicy::default().with_metadata_policy(metadata_policy),
         );
 
         let report = validate_manifest(&manifest, &policy);
@@ -1310,10 +1180,7 @@ mod tests {
 
     #[test]
     fn validation_does_not_claim_portability_without_evidence() {
-        let artifact = make_artifact(
-            "artifact.unknown-portability",
-            b"payload".to_vec(),
-        );
+        let artifact = make_artifact("artifact.unknown-portability", b"payload".to_vec());
 
         let portability_policy = PortabilityPolicy::default();
 
@@ -1328,25 +1195,19 @@ mod tests {
         let report = result.expect("assessment operation succeeds");
 
         assert_eq!(report.status(), ValidationStatus::Invalid);
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind()
-                == &ValidationIssueKind::PortabilityPolicyRejected
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == &ValidationIssueKind::PortabilityPolicyRejected }));
     }
 
     #[test]
     fn no_fixed_payload_or_artifact_count_ceiling_is_introduced() {
         let payload = vec![0_u8; 1024 * 1024];
 
-        let artifact = make_artifact(
-            "artifact.large",
-            payload,
-        );
+        let artifact = make_artifact("artifact.large", payload);
 
-        let report = validate_artifact(
-            &artifact,
-            &ArtifactValidationPolicy::default(),
-        );
+        let report = validate_artifact(&artifact, &ArtifactValidationPolicy::default());
 
         assert_eq!(report.status(), ValidationStatus::Valid);
         assert_eq!(report.payloads_verified(), 1);

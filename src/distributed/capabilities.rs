@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -75,10 +74,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use crate::frontend::semantic::capabilities::evidence::{
-    CapabilityEvidence,
-    CapabilityEvidenceError,
-    CapabilityEvidenceResult,
-    CapabilityEvidenceSet,
+    CapabilityEvidence, CapabilityEvidenceError, CapabilityEvidenceResult, CapabilityEvidenceSet,
     EvidenceSubject,
 };
 use crate::frontend::semantic::capabilities::model::CapabilityRequirement;
@@ -113,10 +109,8 @@ pub trait CapabilityProvider: Send + Sync {
     ///
     /// Returns the provider's original error when discovery fails. The
     /// catalog preserves this error in the corresponding provider result.
-    fn discover(
-        &self,
-        subject: &EvidenceSubject,
-    ) -> Result<Vec<CapabilityEvidence>, ProviderError>;
+    fn discover(&self, subject: &EvidenceSubject)
+        -> Result<Vec<CapabilityEvidence>, ProviderError>;
 }
 
 /// Errors produced while registering or replacing providers.
@@ -257,8 +251,7 @@ impl ProviderResult {
     #[must_use]
     pub fn provider_id(&self) -> &str {
         match self {
-            Self::Succeeded { provider_id, .. }
-            | Self::Failed { provider_id, .. } => provider_id,
+            Self::Succeeded { provider_id, .. } | Self::Failed { provider_id, .. } => provider_id,
         }
     }
 
@@ -341,7 +334,9 @@ impl CapabilityDiscoveryReport {
     /// Returns whether any provider query failed.
     #[must_use]
     pub fn has_failures(&self) -> bool {
-        self.provider_results.iter().any(|result| !result.is_success())
+        self.provider_results
+            .iter()
+            .any(|result| !result.is_success())
     }
 
     /// Evaluates a requirement using the canonical evidence semantics.
@@ -350,10 +345,7 @@ impl CapabilityDiscoveryReport {
     /// indeterminate evidence, and contradictory claims. It does not by itself
     /// decide whether a distributed plan is feasible.
     #[must_use]
-    pub fn evaluate(
-        &self,
-        requirement: &CapabilityRequirement,
-    ) -> CapabilityEvidenceResult {
+    pub fn evaluate(&self, requirement: &CapabilityRequirement) -> CapabilityEvidenceResult {
         self.evidence.evaluate(&self.subject, requirement)
     }
 }
@@ -486,10 +478,7 @@ impl CapabilityCatalog {
     /// This method validates the evidence model's local invariants. It does
     /// not authenticate providers, verify signatures, or authorize execution.
     #[must_use]
-    pub fn discover(
-        &self,
-        subject: &EvidenceSubject,
-    ) -> CapabilityDiscoveryReport {
+    pub fn discover(&self, subject: &EvidenceSubject) -> CapabilityDiscoveryReport {
         let mut evidence = CapabilityEvidenceSet::new();
         let mut provider_results = Vec::with_capacity(self.providers.len());
         let registered_provider_count = self.providers.len();
@@ -508,16 +497,12 @@ impl CapabilityCatalog {
 
             let record_count = records.len();
 
-            if let Some(record) = records
-                .iter()
-                .find(|record| record.subject() != subject)
-            {
-                let source: ProviderError =
-                    Box::new(CapabilityDiscoveryError::ScopeMismatch {
-                        provider_id: provider_id.clone(),
-                        expected_subject: subject.to_string(),
-                        actual_subject: record.subject().to_string(),
-                    });
+            if let Some(record) = records.iter().find(|record| record.subject() != subject) {
+                let source: ProviderError = Box::new(CapabilityDiscoveryError::ScopeMismatch {
+                    provider_id: provider_id.clone(),
+                    expected_subject: subject.to_string(),
+                    actual_subject: record.subject().to_string(),
+                });
 
                 provider_results.push(ProviderResult::Failed {
                     provider_id: provider_id.clone(),
@@ -529,11 +514,10 @@ impl CapabilityCatalog {
             let mut next_evidence = evidence.clone();
 
             if let Err(error) = next_evidence.extend(records) {
-                let source: ProviderError =
-                    Box::new(CapabilityDiscoveryError::InvalidEvidence {
-                        provider_id: provider_id.clone(),
-                        source: error,
-                    });
+                let source: ProviderError = Box::new(CapabilityDiscoveryError::InvalidEvidence {
+                    provider_id: provider_id.clone(),
+                    source: error,
+                });
 
                 provider_results.push(ProviderResult::Failed {
                     provider_id: provider_id.clone(),
@@ -559,12 +543,8 @@ impl CapabilityCatalog {
     }
 }
 
-fn validate_provider_id(
-    provider_id: &str,
-) -> Result<(), CapabilityRegistryError> {
-    if provider_id.trim().is_empty()
-        || provider_id.chars().any(char::is_control)
-    {
+fn validate_provider_id(provider_id: &str) -> Result<(), CapabilityRegistryError> {
+    if provider_id.trim().is_empty() || provider_id.chars().any(char::is_control) {
         return Err(CapabilityRegistryError::InvalidProviderId {
             provider_id: provider_id.to_owned(),
         });
@@ -620,20 +600,17 @@ mod tests {
 
     fn evidence(subject: &EvidenceSubject) -> CapabilityEvidence {
         use crate::frontend::semantic::capabilities::evidence::{
-            CapabilityEvidenceStatus,
-            EvidenceOrigin,
+            CapabilityEvidenceStatus, EvidenceOrigin,
         };
         use crate::frontend::semantic::capabilities::model::CapabilityId;
 
         CapabilityEvidence::new(
-            CapabilityId::new("test.domain", "test.capability")
-                .expect("valid capability ID"),
+            CapabilityId::new("test.domain", "test.capability").expect("valid capability ID"),
             subject.clone(),
             CapabilityEvidenceStatus::Supported,
             None,
             BTreeMap::new(),
-            EvidenceOrigin::new("test", "unit-test", None)
-                .expect("valid evidence origin"),
+            EvidenceOrigin::new("test", "unit-test", None).expect("valid evidence origin"),
         )
         .expect("valid evidence")
     }

@@ -586,8 +586,8 @@ pub mod literal;
 // -----------------------------------------------------------------------------
 
 pub mod binary;
-pub mod unary;
 pub mod cast;
+pub mod unary;
 
 // -----------------------------------------------------------------------------
 // Access / mutation expressions
@@ -647,24 +647,8 @@ mod tests {
         // public module tree remains stable without flattening all expression
         // symbols into one namespace.
         use super::{
-            access,
-            assignment,
-            binary,
-            block,
-            call,
-            cast,
-            closure,
-            conditional,
-            expression,
-            identifier,
-            indexing,
-            lambda,
-            literal,
-            r#async,
-            r#await,
-            r#macro,
-            r#match_expr,
-            spawn,
+            access, assignment, binary, block, call, cast, closure, conditional, expression,
+            identifier, indexing, lambda, literal, r#async, r#await, r#macro, r#match_expr, spawn,
             unary,
         };
 

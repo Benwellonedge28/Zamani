@@ -616,9 +616,7 @@ impl fmt::Display for PersistenceError {
             Self::DeletionRejected(key) => {
                 write!(formatter, "deletion rejected for persisted state: {key}")
             }
-            Self::Synchronization => {
-                formatter.write_str("persistence synchronization failed")
-            }
+            Self::Synchronization => formatter.write_str("persistence synchronization failed"),
             Self::Unavailable(message) => {
                 write!(formatter, "persistence backend unavailable: {message}")
             }
@@ -685,10 +683,7 @@ pub trait StatePersistence: Send + Sync {
     ///
     /// Results must be deterministic. Implementations should avoid loading
     /// payloads for this operation.
-    fn list(
-        &self,
-        namespace: &StateNamespace,
-    ) -> Result<Vec<StateMetadata>, PersistenceError>;
+    fn list(&self, namespace: &StateNamespace) -> Result<Vec<StateMetadata>, PersistenceError>;
 }
 
 /// Shared persistence handle used by resilience controllers and state owners.
@@ -837,10 +832,7 @@ impl StatePersistence for InMemoryStatePersistence {
         Ok(())
     }
 
-    fn list(
-        &self,
-        namespace: &StateNamespace,
-    ) -> Result<Vec<StateMetadata>, PersistenceError> {
+    fn list(&self, namespace: &StateNamespace) -> Result<Vec<StateMetadata>, PersistenceError> {
         let guard = self
             .objects
             .read()
@@ -1099,14 +1091,8 @@ mod tests {
             .expect("load succeeds")
             .expect("object exists");
 
-        let receipt = replace(
-            &store,
-            &current,
-            SchemaVersion::new(1, 1),
-            payload(2),
-            None,
-        )
-        .expect("replacement succeeds");
+        let receipt = replace(&store, &current, SchemaVersion::new(1, 1), payload(2), None)
+            .expect("replacement succeeds");
 
         assert_eq!(receipt.revision(), PersistenceRevision::from_u64(2));
 
@@ -1138,22 +1124,10 @@ mod tests {
             .expect("load succeeds")
             .expect("object exists");
 
-        replace(
-            &store,
-            &stale,
-            SchemaVersion::new(1, 1),
-            payload(2),
-            None,
-        )
-        .expect("first replacement succeeds");
+        replace(&store, &stale, SchemaVersion::new(1, 1), payload(2), None)
+            .expect("first replacement succeeds");
 
-        let result = replace(
-            &store,
-            &stale,
-            SchemaVersion::new(1, 2),
-            payload(3),
-            None,
-        );
+        let result = replace(&store, &stale, SchemaVersion::new(1, 2), payload(3), None);
 
         assert!(matches!(
             result,
@@ -1179,8 +1153,7 @@ mod tests {
         )
         .expect("creation succeeds");
 
-        let mut transaction =
-            begin_transaction(&store, &object_key).expect("transaction begins");
+        let mut transaction = begin_transaction(&store, &object_key).expect("transaction begins");
 
         assert!(!transaction.is_dirty());
 
@@ -1216,12 +1189,7 @@ mod tests {
 
         delete(&store, &current).expect("delete succeeds");
 
-        assert!(
-            store
-                .load(&object_key)
-                .expect("load succeeds")
-                .is_none()
-        );
+        assert!(store.load(&object_key).expect("load succeeds").is_none());
     }
 
     #[test]
@@ -1243,14 +1211,8 @@ mod tests {
             .expect("load succeeds")
             .expect("object exists");
 
-        replace(
-            &store,
-            &stale,
-            SchemaVersion::new(1, 1),
-            payload(2),
-            None,
-        )
-        .expect("replacement succeeds");
+        replace(&store, &stale, SchemaVersion::new(1, 1), payload(2), None)
+            .expect("replacement succeeds");
 
         let result = delete(&store, &stale);
 
@@ -1263,8 +1225,7 @@ mod tests {
 
         let first = StateKey::new(namespace(), PersistenceId::from_u128(1));
         let second = StateKey::new(namespace(), PersistenceId::from_u128(2));
-        let other_namespace =
-            StateNamespace::new("other.state").expect("valid namespace");
+        let other_namespace = StateNamespace::new("other.state").expect("valid namespace");
         let third = StateKey::new(other_namespace, PersistenceId::from_u128(3));
 
         create(
@@ -1285,18 +1246,10 @@ mod tests {
         )
         .expect("creation succeeds");
 
-        create(
-            &store,
-            third,
-            SchemaVersion::new(1, 0),
-            payload(3),
-            None,
-        )
-        .expect("creation succeeds");
+        create(&store, third, SchemaVersion::new(1, 0), payload(3), None)
+            .expect("creation succeeds");
 
-        let entries = store
-            .list(&namespace())
-            .expect("listing succeeds");
+        let entries = store.list(&namespace()).expect("listing succeeds");
 
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].key().id(), PersistenceId::from_u128(1));
@@ -1320,8 +1273,7 @@ mod tests {
 
     #[test]
     fn integrity_metadata_requires_a_digest() {
-        let algorithm =
-            IntegrityAlgorithm::new("test-digest").expect("valid algorithm");
+        let algorithm = IntegrityAlgorithm::new("test-digest").expect("valid algorithm");
 
         let result = IntegrityMetadata::new(algorithm, Vec::<u8>::new());
 
@@ -1334,11 +1286,9 @@ mod tests {
     #[test]
     fn integrity_metadata_is_preserved() {
         let store = InMemoryStatePersistence::new();
-        let algorithm =
-            IntegrityAlgorithm::new("test-digest").expect("valid algorithm");
+        let algorithm = IntegrityAlgorithm::new("test-digest").expect("valid algorithm");
 
-        let integrity =
-            IntegrityMetadata::new(algorithm, vec![1, 2, 3]).expect("valid integrity");
+        let integrity = IntegrityMetadata::new(algorithm, vec![1, 2, 3]).expect("valid integrity");
 
         let object_key = key(1);
 
@@ -1384,22 +1334,10 @@ mod tests {
             .expect("load succeeds")
             .expect("object exists");
 
-        replace(
-            &store,
-            &first,
-            SchemaVersion::new(1, 1),
-            payload(2),
-            None,
-        )
-        .expect("first writer succeeds");
+        replace(&store, &first, SchemaVersion::new(1, 1), payload(2), None)
+            .expect("first writer succeeds");
 
-        let result = replace(
-            &store,
-            &second,
-            SchemaVersion::new(1, 2),
-            payload(3),
-            None,
-        );
+        let result = replace(&store, &second, SchemaVersion::new(1, 2), payload(3), None);
 
         assert!(matches!(result, Err(PersistenceError::Conflict { .. })));
     }
@@ -1408,9 +1346,6 @@ mod tests {
     fn persistence_id_display_is_fixed_width_hex() {
         let id = PersistenceId::from_u128(0xab);
 
-        assert_eq!(
-            id.to_string(),
-            "000000000000000000000000000000ab"
-        );
+        assert_eq!(id.to_string(), "000000000000000000000000000000ab");
     }
 }

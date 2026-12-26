@@ -98,10 +98,7 @@ use std::collections::BTreeSet;
 use std::error::Error;
 
 use crate::classical::types::scalar::{
-    ScalarKind,
-    ScalarTypeDescriptor,
-    ScalarTypeError,
-    ScalarWidth,
+    ScalarKind, ScalarTypeDescriptor, ScalarTypeError, ScalarWidth,
 };
 
 /// Result type for scalar lowering operations.
@@ -225,9 +222,7 @@ impl ScalarLoweringPlan {
     ///
     /// Returns an error if the descriptor fails its canonical local
     /// validation contract.
-    pub fn from_descriptor(
-        descriptor: &ScalarTypeDescriptor,
-    ) -> ScalarLoweringResult<Self> {
+    pub fn from_descriptor(descriptor: &ScalarTypeDescriptor) -> ScalarLoweringResult<Self> {
         descriptor
             .validate()
             .map_err(ScalarLoweringError::InvalidDescriptor)?;
@@ -260,9 +255,8 @@ impl ScalarLoweringPlan {
                 obligations.insert(LoweringObligation::RationalSemanticsRequired);
             }
             ScalarKind::Extension(name) => {
-                obligations.insert(LoweringObligation::ExtensionAdapterRequired {
-                    name: name.clone(),
-                });
+                obligations
+                    .insert(LoweringObligation::ExtensionAdapterRequired { name: name.clone() });
             }
             _ => {}
         }
@@ -374,15 +368,11 @@ impl Error for ScalarLoweringError {
 mod tests {
     use super::*;
 
-    fn plan(
-        kind: ScalarKind,
-        width: ScalarWidth,
-    ) -> ScalarLoweringPlan {
-        let descriptor = ScalarTypeDescriptor::new(kind, width)
-            .expect("test descriptor must be valid");
+    fn plan(kind: ScalarKind, width: ScalarWidth) -> ScalarLoweringPlan {
+        let descriptor =
+            ScalarTypeDescriptor::new(kind, width).expect("test descriptor must be valid");
 
-        ScalarLoweringPlan::from_descriptor(&descriptor)
-            .expect("test lowering plan must be valid")
+        ScalarLoweringPlan::from_descriptor(&descriptor).expect("test lowering plan must be valid")
     }
 
     #[test]
@@ -396,10 +386,7 @@ mod tests {
             lowering.representation(),
             &ScalarRepresentation::SignedInteger
         );
-        assert_eq!(
-            lowering.descriptor().width().as_fixed(),
-            Some(257)
-        );
+        assert_eq!(lowering.descriptor().width().as_fixed(), Some(257));
         assert!(lowering
             .obligations()
             .contains(&LoweringObligation::CheckTargetRepresentation));
@@ -411,76 +398,55 @@ mod tests {
         let expression = "width_of(input) * 3".to_owned();
         let lowering = plan(
             ScalarKind::UnsignedInteger,
-            ScalarWidth::symbolic(expression.clone())
-                .expect("non-empty symbolic expression"),
+            ScalarWidth::symbolic(expression.clone()).expect("non-empty symbolic expression"),
         );
 
         assert!(lowering.has_symbolic_width());
-        assert!(lowering.obligations().contains(
-            &LoweringObligation::ResolveSymbolicWidth {
-                expression,
-            }
-        ));
+        assert!(lowering
+            .obligations()
+            .contains(&LoweringObligation::ResolveSymbolicWidth { expression }));
         assert!(lowering.validate().is_ok());
     }
 
     #[test]
     fn arbitrary_width_is_not_replaced_with_host_width() {
-        let lowering = plan(
-            ScalarKind::UnsignedInteger,
-            ScalarWidth::Arbitrary,
-        );
+        let lowering = plan(ScalarKind::UnsignedInteger, ScalarWidth::Arbitrary);
 
         assert!(lowering.requires_arbitrary_width());
-        assert!(lowering.obligations().contains(
-            &LoweringObligation::PreserveArbitraryWidth
-        ));
-        assert_eq!(
-            lowering.descriptor().width(),
-            &ScalarWidth::Arbitrary
-        );
+        assert!(lowering
+            .obligations()
+            .contains(&LoweringObligation::PreserveArbitraryWidth));
+        assert_eq!(lowering.descriptor().width(), &ScalarWidth::Arbitrary);
     }
 
     #[test]
     fn unspecified_width_differs_from_arbitrary_width() {
-        let unspecified = plan(
-            ScalarKind::SignedInteger,
-            ScalarWidth::Unspecified,
-        );
-        let arbitrary = plan(
-            ScalarKind::SignedInteger,
-            ScalarWidth::Arbitrary,
-        );
+        let unspecified = plan(ScalarKind::SignedInteger, ScalarWidth::Unspecified);
+        let arbitrary = plan(ScalarKind::SignedInteger, ScalarWidth::Arbitrary);
 
         assert_ne!(
             unspecified.descriptor().width(),
             arbitrary.descriptor().width()
         );
-        assert!(unspecified.obligations().contains(
-            &LoweringObligation::ResolveUnspecifiedWidth
-        ));
-        assert!(arbitrary.obligations().contains(
-            &LoweringObligation::PreserveArbitraryWidth
-        ));
+        assert!(unspecified
+            .obligations()
+            .contains(&LoweringObligation::ResolveUnspecifiedWidth));
+        assert!(arbitrary
+            .obligations()
+            .contains(&LoweringObligation::PreserveArbitraryWidth));
     }
 
     #[test]
     fn decimal_and_rational_keep_their_semantic_obligations() {
-        let decimal = plan(
-            ScalarKind::Decimal,
-            ScalarWidth::Unspecified,
-        );
-        let rational = plan(
-            ScalarKind::Rational,
-            ScalarWidth::Unspecified,
-        );
+        let decimal = plan(ScalarKind::Decimal, ScalarWidth::Unspecified);
+        let rational = plan(ScalarKind::Rational, ScalarWidth::Unspecified);
 
-        assert!(decimal.obligations().contains(
-            &LoweringObligation::DecimalSemanticsRequired
-        ));
-        assert!(rational.obligations().contains(
-            &LoweringObligation::RationalSemanticsRequired
-        ));
+        assert!(decimal
+            .obligations()
+            .contains(&LoweringObligation::DecimalSemanticsRequired));
+        assert!(rational
+            .obligations()
+            .contains(&LoweringObligation::RationalSemanticsRequired));
     }
 
     #[test]
@@ -495,9 +461,9 @@ mod tests {
             lowering.representation(),
             &ScalarRepresentation::Extension(name.clone())
         );
-        assert!(lowering.obligations().contains(
-            &LoweringObligation::ExtensionAdapterRequired { name }
-        ));
+        assert!(lowering
+            .obligations()
+            .contains(&LoweringObligation::ExtensionAdapterRequired { name }));
     }
 
     #[test]
@@ -507,9 +473,9 @@ mod tests {
             ScalarWidth::fixed(128).expect("positive width"),
         );
 
-        assert!(lowering.obligations().contains(
-            &LoweringObligation::CheckTargetRepresentation
-        ));
+        assert!(lowering
+            .obligations()
+            .contains(&LoweringObligation::CheckTargetRepresentation));
         assert!(lowering.has_obligations());
     }
 
@@ -526,10 +492,7 @@ mod tests {
                 ScalarKind::UnsignedInteger,
                 ScalarRepresentation::UnsignedInteger,
             ),
-            (
-                ScalarKind::BinaryFloat,
-                ScalarRepresentation::BinaryFloat,
-            ),
+            (ScalarKind::BinaryFloat, ScalarRepresentation::BinaryFloat),
             (ScalarKind::Decimal, ScalarRepresentation::Decimal),
             (ScalarKind::Rational, ScalarRepresentation::Rational),
             (ScalarKind::Complex, ScalarRepresentation::Complex),
@@ -554,8 +517,7 @@ mod tests {
         )
         .expect("valid descriptor");
 
-        let mut lowering = ScalarLoweringPlan::from_descriptor(&descriptor)
-            .expect("valid plan");
+        let mut lowering = ScalarLoweringPlan::from_descriptor(&descriptor).expect("valid plan");
 
         lowering.obligations.clear();
 
@@ -570,22 +532,20 @@ mod tests {
         let mut plans = Vec::new();
 
         for index in 1_usize..=2_000 {
-            let descriptor = ScalarTypeDescriptor::fixed_integer(
-                index % 2 == 0,
-                index,
-            )
-            .expect("positive width");
+            let descriptor =
+                ScalarTypeDescriptor::fixed_integer(index % 2 == 0, index).expect("positive width");
 
-            plans.push(
-                ScalarLoweringPlan::from_descriptor(&descriptor)
-                    .expect("valid plan"),
-            );
+            plans.push(ScalarLoweringPlan::from_descriptor(&descriptor).expect("valid plan"));
         }
 
         assert_eq!(plans.len(), 2_000);
         assert_eq!(
-            plans.last().expect("plans are not empty")
-                .descriptor().width().as_fixed(),
+            plans
+                .last()
+                .expect("plans are not empty")
+                .descriptor()
+                .width()
+                .as_fixed(),
             Some(2_000)
         );
     }

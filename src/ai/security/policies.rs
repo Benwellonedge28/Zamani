@@ -171,18 +171,12 @@ use std::error::Error;
 use std::fmt;
 
 use crate::ai::agents::policies::{
-    AgentPolicyArgument,
-    AgentPolicyError,
-    AgentPolicyExpressionReference,
-    AgentPolicyReference,
+    AgentPolicyArgument, AgentPolicyError, AgentPolicyExpressionReference, AgentPolicyReference,
 };
 
 use crate::ai::security::authorization::AiAuthorizationAction;
 
-use crate::ai::security::identity::{
-    AiIdentityRef,
-    AiPrincipalRef,
-};
+use crate::ai::security::identity::{AiIdentityRef, AiPrincipalRef};
 
 // ============================================================================
 // PUBLIC POLICY REFERENCE
@@ -194,16 +188,14 @@ use crate::ai::security::identity::{
 /// integration module.
 ///
 /// This re-export avoids introducing a competing policy-reference type.
-pub use crate::ai::agents::policies::AgentPolicyReference
-    as AiSecurityPolicyReference;
+pub use crate::ai::agents::policies::AgentPolicyReference as AiSecurityPolicyReference;
 
 // ============================================================================
 // RESULT
 // ============================================================================
 
 /// Result returned by AI security policy operations.
-pub type AiSecurityPolicyResult<T> =
-    Result<T, AiSecurityPolicyError>;
+pub type AiSecurityPolicyResult<T> = Result<T, AiSecurityPolicyError>;
 
 // ============================================================================
 // VALIDATION
@@ -215,10 +207,7 @@ pub type AiSecurityPolicyResult<T> =
 /// and contain no whitespace or control characters.
 ///
 /// No arbitrary maximum length is imposed.
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> AiSecurityPolicyResult<()> {
+fn validate_identifier(field: &'static str, value: &str) -> AiSecurityPolicyResult<()> {
     if value.is_empty()
         || value.trim() != value
         || value.chars().any(char::is_whitespace)
@@ -243,9 +232,7 @@ fn validate_expression_reference(
         || value.as_str().trim() != value.as_str()
         || value.as_str().chars().any(char::is_control)
     {
-        return Err(
-            AiSecurityPolicyError::InvalidExpressionReference,
-        );
+        return Err(AiSecurityPolicyError::InvalidExpressionReference);
     }
 
     Ok(())
@@ -255,18 +242,12 @@ fn validate_expression_reference(
 ///
 /// Metadata is descriptive and must not silently become executable
 /// policy semantics.
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> AiSecurityPolicyResult<()> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> AiSecurityPolicyResult<()> {
     for (key, value) in metadata {
         validate_identifier("metadata key", key)?;
 
         if value.chars().any(char::is_control) {
-            return Err(
-                AiSecurityPolicyError::InvalidMetadataValue {
-                    key: key.clone(),
-                },
-            );
+            return Err(AiSecurityPolicyError::InvalidMetadataValue { key: key.clone() });
         }
     }
 
@@ -283,31 +264,16 @@ fn validate_metadata(
 ///
 /// It is not a globally unique identifier and does not replace
 /// canonical ZUIR identifiers.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct AiSecurityPolicyBindingId(String);
 
 impl AiSecurityPolicyBindingId {
     /// Construct a validated policy binding identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiSecurityPolicyResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiSecurityPolicyResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            "AI security policy binding identity",
-            &value,
-        )?;
+        validate_identifier("AI security policy binding identity", &value)?;
 
         Ok(Self(value))
     }
@@ -340,10 +306,7 @@ impl From<AiSecurityPolicyBindingId> for String {
 }
 
 impl fmt::Display for AiSecurityPolicyBindingId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -360,17 +323,7 @@ impl fmt::Display for AiSecurityPolicyBindingId {
 ///
 /// These variants describe applicability only. They do not establish
 /// authentication or authorization.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiSecurityPolicySubject {
     /// Apply to one explicitly identified AI security principal.
@@ -392,14 +345,7 @@ pub enum AiSecurityPolicySubject {
 /// Targets identify logical AI operations and resources.
 ///
 /// They do not select physical hardware or execution placement.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiSecurityPolicyTarget {
     /// Apply to a particular AI authorization action.
@@ -431,9 +377,7 @@ pub enum AiSecurityPolicyTarget {
 
 impl AiSecurityPolicyTarget {
     /// Construct an action target.
-    pub fn action(
-        action: impl Into<String>,
-    ) -> AiSecurityPolicyResult<Self> {
+    pub fn action(action: impl Into<String>) -> AiSecurityPolicyResult<Self> {
         let action = action.into();
 
         validate_ai_action(&action)?;
@@ -456,10 +400,7 @@ impl AiSecurityPolicyTarget {
 
         validate_ai_action(&action)?;
 
-        Ok(Self::ActionOnResource {
-            action,
-            resource,
-        })
+        Ok(Self::ActionOnResource { action, resource })
     }
 
     /// Construct an explicit broad AI-operation target.
@@ -473,15 +414,11 @@ impl AiSecurityPolicyTarget {
     /// This does not establish that the action or resource exists.
     pub fn validate(&self) -> AiSecurityPolicyResult<()> {
         match self {
-            Self::Action { action } => {
-                validate_ai_action(action)
-            }
+            Self::Action { action } => validate_ai_action(action),
 
             Self::Resource { .. } => Ok(()),
 
-            Self::ActionOnResource { action, .. } => {
-                validate_ai_action(action)
-            }
+            Self::ActionOnResource { action, .. } => validate_ai_action(action),
 
             Self::AllAiOperations => Ok(()),
         }
@@ -492,15 +429,11 @@ impl AiSecurityPolicyTarget {
 ///
 /// This deliberately reuses the authorization boundary's action
 /// validation instead of introducing another action namespace.
-fn validate_ai_action(
-    action: &str,
-) -> AiSecurityPolicyResult<()> {
+fn validate_ai_action(action: &str) -> AiSecurityPolicyResult<()> {
     AiAuthorizationAction::new(action.to_owned())
         .map(|_| ())
-        .map_err(|_| {
-            AiSecurityPolicyError::InvalidAction {
-                value: action.to_owned(),
-            }
+        .map_err(|_| AiSecurityPolicyError::InvalidAction {
+            value: action.to_owned(),
         })
 }
 
@@ -514,14 +447,7 @@ fn validate_ai_action(
 ///
 /// A broad subject does not imply a broad target, and a broad target
 /// does not imply a broad subject.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AiSecurityPolicyScope {
     subject: AiSecurityPolicySubject,
     target: AiSecurityPolicyTarget,
@@ -533,10 +459,7 @@ impl AiSecurityPolicyScope {
         subject: AiSecurityPolicySubject,
         target: AiSecurityPolicyTarget,
     ) -> AiSecurityPolicyResult<Self> {
-        let scope = Self {
-            subject,
-            target,
-        };
+        let scope = Self { subject, target };
 
         scope.validate()?;
 
@@ -571,13 +494,7 @@ impl AiSecurityPolicyScope {
 /// policy's rules, expressions, precedence, inheritance, or meaning.
 ///
 /// It does not grant permission.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AiSecurityPolicyBinding {
     id: AiSecurityPolicyBindingId,
 
@@ -613,15 +530,11 @@ struct AiSecurityPolicyBindingData {
 }
 
 impl<'de> Deserialize<'de> for AiSecurityPolicyBinding {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        let data = AiSecurityPolicyBindingData::deserialize(
-            deserializer,
-        )?;
+        let data = AiSecurityPolicyBindingData::deserialize(deserializer)?;
 
         let binding = Self {
             id: data.id,
@@ -679,29 +592,18 @@ impl AiSecurityPolicyBinding {
     /// Argument expressions remain owned by the canonical frontend.
     ///
     /// Duplicate names are rejected.
-    pub fn add_argument(
-        &mut self,
-        argument: AgentPolicyArgument,
-    ) -> AiSecurityPolicyResult<()> {
-        validate_identifier(
-            "policy argument name",
-            argument.name(),
-        )?;
+    pub fn add_argument(&mut self, argument: AgentPolicyArgument) -> AiSecurityPolicyResult<()> {
+        validate_identifier("policy argument name", argument.name())?;
 
         validate_expression_reference(argument.value())?;
 
         if self.arguments.contains_key(argument.name()) {
-            return Err(
-                AiSecurityPolicyError::DuplicateArgument {
-                    name: argument.name().to_owned(),
-                },
-            );
+            return Err(AiSecurityPolicyError::DuplicateArgument {
+                name: argument.name().to_owned(),
+            });
         }
 
-        self.arguments.insert(
-            argument.name().to_owned(),
-            argument,
-        );
+        self.arguments.insert(argument.name().to_owned(), argument);
 
         Ok(())
     }
@@ -722,19 +624,11 @@ impl AiSecurityPolicyBinding {
         validate_identifier("metadata key", &key)?;
 
         if value.chars().any(char::is_control) {
-            return Err(
-                AiSecurityPolicyError::InvalidMetadataValue {
-                    key,
-                },
-            );
+            return Err(AiSecurityPolicyError::InvalidMetadataValue { key });
         }
 
         if self.metadata.contains_key(&key) {
-            return Err(
-                AiSecurityPolicyError::DuplicateMetadata {
-                    key,
-                },
-            );
+            return Err(AiSecurityPolicyError::DuplicateMetadata { key });
         }
 
         self.metadata.insert(key, value);
@@ -762,17 +656,13 @@ impl AiSecurityPolicyBinding {
 
     /// Return the optional condition reference.
     #[must_use]
-    pub fn condition(
-        &self,
-    ) -> Option<&AgentPolicyExpressionReference> {
+    pub fn condition(&self) -> Option<&AgentPolicyExpressionReference> {
         self.condition.as_ref()
     }
 
     /// Return all named arguments in deterministic key order.
     #[must_use]
-    pub fn arguments(
-        &self,
-    ) -> &BTreeMap<String, AgentPolicyArgument> {
+    pub fn arguments(&self) -> &BTreeMap<String, AgentPolicyArgument> {
         &self.arguments
     }
 
@@ -792,33 +682,22 @@ impl AiSecurityPolicyBinding {
 
         self.scope.validate()?;
 
-        validate_identifier(
-            "AI security policy binding identity",
-            self.id.as_str(),
-        )?;
+        validate_identifier("AI security policy binding identity", self.id.as_str())?;
 
         if let Some(condition) = &self.condition {
             validate_expression_reference(condition)?;
         }
 
         for (key, argument) in &self.arguments {
-            validate_identifier(
-                "policy argument key",
-                key,
-            )?;
+            validate_identifier("policy argument key", key)?;
 
-            validate_identifier(
-                "policy argument name",
-                argument.name(),
-            )?;
+            validate_identifier("policy argument name", argument.name())?;
 
             if key != argument.name() {
-                return Err(
-                    AiSecurityPolicyError::ArgumentKeyMismatch {
-                        key: key.clone(),
-                        argument: argument.name().to_owned(),
-                    },
-                );
+                return Err(AiSecurityPolicyError::ArgumentKeyMismatch {
+                    key: key.clone(),
+                    argument: argument.name().to_owned(),
+                });
             }
 
             validate_expression_reference(argument.value())?;
@@ -842,41 +721,24 @@ impl AiSecurityPolicyBinding {
 ///
 /// It does not resolve policy conflicts, precedence, inheritance,
 /// or authorization decisions.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    PartialEq,
-    Eq,
-    Serialize,
-)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct AiSecurityPolicySet {
-    bindings: BTreeMap<
-        AiSecurityPolicyBindingId,
-        AiSecurityPolicyBinding,
-    >,
+    bindings: BTreeMap<AiSecurityPolicyBindingId, AiSecurityPolicyBinding>,
 }
 
 /// Deserialization representation for an AI security policy set.
 #[derive(Deserialize)]
 struct AiSecurityPolicySetData {
     #[serde(default)]
-    bindings: BTreeMap<
-        AiSecurityPolicyBindingId,
-        AiSecurityPolicyBinding,
-    >,
+    bindings: BTreeMap<AiSecurityPolicyBindingId, AiSecurityPolicyBinding>,
 }
 
 impl<'de> Deserialize<'de> for AiSecurityPolicySet {
-    fn deserialize<D>(
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        let data = AiSecurityPolicySetData::deserialize(
-            deserializer,
-        )?;
+        let data = AiSecurityPolicySetData::deserialize(deserializer)?;
 
         let set = Self {
             bindings: data.bindings,
@@ -911,20 +773,13 @@ impl AiSecurityPolicySet {
     /// Attach one policy binding.
     ///
     /// An existing binding identity cannot be silently replaced.
-    pub fn attach(
-        &mut self,
-        binding: AiSecurityPolicyBinding,
-    ) -> AiSecurityPolicyResult<()> {
+    pub fn attach(&mut self, binding: AiSecurityPolicyBinding) -> AiSecurityPolicyResult<()> {
         binding.validate()?;
 
         let id = binding.id().clone();
 
         if self.bindings.contains_key(&id) {
-            return Err(
-                AiSecurityPolicyError::DuplicateBinding {
-                    id: id.to_string(),
-                },
-            );
+            return Err(AiSecurityPolicyError::DuplicateBinding { id: id.to_string() });
         }
 
         self.bindings.insert(id, binding);
@@ -935,27 +790,19 @@ impl AiSecurityPolicySet {
     /// Detach a policy binding by identity.
     ///
     /// Returns the removed binding if it existed.
-    pub fn detach(
-        &mut self,
-        id: &AiSecurityPolicyBindingId,
-    ) -> Option<AiSecurityPolicyBinding> {
+    pub fn detach(&mut self, id: &AiSecurityPolicyBindingId) -> Option<AiSecurityPolicyBinding> {
         self.bindings.remove(id)
     }
 
     /// Retrieve a binding by identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: &AiSecurityPolicyBindingId,
-    ) -> Option<&AiSecurityPolicyBinding> {
+    pub fn get(&self, id: &AiSecurityPolicyBindingId) -> Option<&AiSecurityPolicyBinding> {
         self.bindings.get(id)
     }
 
     /// Iterate over bindings in deterministic identity order.
     #[must_use]
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &AiSecurityPolicyBinding> {
+    pub fn iter(&self) -> impl Iterator<Item = &AiSecurityPolicyBinding> {
         self.bindings.values()
     }
 
@@ -977,12 +824,10 @@ impl AiSecurityPolicySet {
             binding.validate()?;
 
             if key != binding.id() {
-                return Err(
-                    AiSecurityPolicyError::BindingKeyMismatch {
-                        key: key.to_string(),
-                        binding: binding.id().to_string(),
-                    },
-                );
+                return Err(AiSecurityPolicyError::BindingKeyMismatch {
+                    key: key.to_string(),
+                    binding: binding.id().to_string(),
+                });
             }
         }
 
@@ -995,12 +840,7 @@ impl AiSecurityPolicySet {
 // ============================================================================
 
 /// Errors produced by AI security policy attachment operations.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AiSecurityPolicyError {
     /// An identifier is empty or malformed.
     InvalidIdentifier {
@@ -1067,43 +907,26 @@ pub enum AiSecurityPolicyError {
 }
 
 impl fmt::Display for AiSecurityPolicyError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { field, value } => {
-                write!(
-                    formatter,
-                    "invalid {field}: {value:?}"
-                )
+                write!(formatter, "invalid {field}: {value:?}")
             }
 
             Self::InvalidAction { value } => {
-                write!(
-                    formatter,
-                    "invalid AI security action: {value:?}"
-                )
+                write!(formatter, "invalid AI security action: {value:?}")
             }
 
             Self::InvalidExpressionReference => {
-                formatter.write_str(
-                    "invalid AI security policy expression reference",
-                )
+                formatter.write_str("invalid AI security policy expression reference")
             }
 
             Self::DuplicateArgument { name } => {
-                write!(
-                    formatter,
-                    "duplicate AI security policy argument: {name}"
-                )
+                write!(formatter, "duplicate AI security policy argument: {name}")
             }
 
             Self::DuplicateBinding { id } => {
-                write!(
-                    formatter,
-                    "duplicate AI security policy binding: {id}"
-                )
+                write!(formatter, "duplicate AI security policy binding: {id}")
             }
 
             Self::DuplicateMetadata { key } => {
@@ -1135,10 +958,7 @@ impl fmt::Display for AiSecurityPolicyError {
             }
 
             Self::AgentPolicy(error) => {
-                write!(
-                    formatter,
-                    "canonical agent policy reference error: {error}"
-                )
+                write!(formatter, "canonical agent policy reference error: {error}")
             }
         }
     }
@@ -1163,44 +983,31 @@ mod tests {
 
     use crate::ai::ids::AiAgentId;
 
-    use crate::ai::security::identity::{
-        IdentityAuthority,
-    };
+    use crate::ai::security::identity::IdentityAuthority;
 
     fn policy() -> AgentPolicyReference {
-        AgentPolicyReference::new(
-            "zamani.ai.security",
-            "execution",
-        )
-        .expect("valid policy reference")
+        AgentPolicyReference::new("zamani.ai.security", "execution")
+            .expect("valid policy reference")
     }
 
     fn principal() -> AiPrincipalRef {
         AiPrincipalRef::agent(
-            IdentityAuthority::new("zamani::agents")
-                .expect("valid authority"),
-            AiAgentId::new(17)
-                .expect("valid agent identity"),
+            IdentityAuthority::new("zamani::agents").expect("valid authority"),
+            AiAgentId::new(17).expect("valid agent identity"),
         )
     }
 
     fn scope() -> AiSecurityPolicyScope {
         AiSecurityPolicyScope::new(
             AiSecurityPolicySubject::Principal(principal()),
-            AiSecurityPolicyTarget::action(
-                "ai.agent.execute",
-            )
-            .expect("valid AI action"),
+            AiSecurityPolicyTarget::action("ai.agent.execute").expect("valid AI action"),
         )
         .expect("valid policy scope")
     }
 
-    fn binding(
-        id: &str,
-    ) -> AiSecurityPolicyBinding {
+    fn binding(id: &str) -> AiSecurityPolicyBinding {
         AiSecurityPolicyBinding::new(
-            AiSecurityPolicyBindingId::new(id)
-                .expect("valid binding ID"),
+            AiSecurityPolicyBindingId::new(id).expect("valid binding ID"),
             policy(),
             scope(),
         )
@@ -1209,73 +1016,42 @@ mod tests {
 
     #[test]
     fn binding_id_rejects_empty_values() {
-        assert!(
-            AiSecurityPolicyBindingId::new("").is_err()
-        );
+        assert!(AiSecurityPolicyBindingId::new("").is_err());
     }
 
     #[test]
     fn binding_id_rejects_whitespace() {
-        assert!(
-            AiSecurityPolicyBindingId::new("invalid id").is_err()
-        );
+        assert!(AiSecurityPolicyBindingId::new("invalid id").is_err());
 
-        assert!(
-            AiSecurityPolicyBindingId::new(" id").is_err()
-        );
+        assert!(AiSecurityPolicyBindingId::new(" id").is_err());
     }
 
     #[test]
     fn binding_id_has_no_arbitrary_length_limit() {
         let value = "a".repeat(4096);
 
-        assert!(
-            AiSecurityPolicyBindingId::new(value).is_ok()
-        );
+        assert!(AiSecurityPolicyBindingId::new(value).is_ok());
     }
 
     #[test]
     fn action_target_requires_ai_namespace() {
-        assert!(
-            AiSecurityPolicyTarget::action(
-                "ai.model.infer",
-            )
-            .is_ok()
-        );
+        assert!(AiSecurityPolicyTarget::action("ai.model.infer",).is_ok());
 
-        assert!(
-            AiSecurityPolicyTarget::action(
-                "distributed.execute",
-            )
-            .is_err()
-        );
+        assert!(AiSecurityPolicyTarget::action("distributed.execute",).is_err());
     }
 
     #[test]
     fn action_target_rejects_empty_namespace_segments() {
-        assert!(
-            AiSecurityPolicyTarget::action(
-                "ai..model.infer",
-            )
-            .is_err()
-        );
+        assert!(AiSecurityPolicyTarget::action("ai..model.infer",).is_err());
 
-        assert!(
-            AiSecurityPolicyTarget::action(
-                "ai.model.",
-            )
-            .is_err()
-        );
+        assert!(AiSecurityPolicyTarget::action("ai.model.",).is_err());
     }
 
     #[test]
     fn broad_subject_must_be_explicit() {
         let broad = AiSecurityPolicyScope::new(
             AiSecurityPolicySubject::AllPrincipals,
-            AiSecurityPolicyTarget::action(
-                "ai.model.infer",
-            )
-            .expect("valid action"),
+            AiSecurityPolicyTarget::action("ai.model.infer").expect("valid action"),
         );
 
         assert!(broad.is_ok());
@@ -1294,8 +1070,7 @@ mod tests {
     #[test]
     fn binding_validates_canonical_policy_reference() {
         let result = AiSecurityPolicyBinding::new(
-            AiSecurityPolicyBindingId::new("binding.one")
-                .unwrap(),
+            AiSecurityPolicyBindingId::new("binding.one").unwrap(),
             policy(),
             scope(),
         );
@@ -1306,17 +1081,14 @@ mod tests {
     #[test]
     fn binding_rejects_invalid_policy_action() {
         let invalid_scope = AiSecurityPolicyScope {
-            subject: AiSecurityPolicySubject::Principal(
-                principal(),
-            ),
+            subject: AiSecurityPolicySubject::Principal(principal()),
             target: AiSecurityPolicyTarget::Action {
                 action: "distributed.execute".to_owned(),
             },
         };
 
         let result = AiSecurityPolicyBinding::new(
-            AiSecurityPolicyBindingId::new("binding.invalid")
-                .unwrap(),
+            AiSecurityPolicyBindingId::new("binding.invalid").unwrap(),
             policy(),
             invalid_scope,
         );
@@ -1328,49 +1100,34 @@ mod tests {
     fn policy_set_rejects_duplicate_binding_ids() {
         let mut set = AiSecurityPolicySet::new();
 
-        set.attach(binding("binding.one"))
-            .expect("first binding");
+        set.attach(binding("binding.one")).expect("first binding");
 
-        assert!(
-            matches!(
-                set.attach(binding("binding.one")),
-                Err(AiSecurityPolicyError::DuplicateBinding { .. })
-            )
-        );
+        assert!(matches!(
+            set.attach(binding("binding.one")),
+            Err(AiSecurityPolicyError::DuplicateBinding { .. })
+        ));
     }
 
     #[test]
     fn policy_set_uses_deterministic_identity_order() {
         let mut set = AiSecurityPolicySet::new();
 
-        set.attach(binding("binding.z"))
-            .expect("binding z");
+        set.attach(binding("binding.z")).expect("binding z");
 
-        set.attach(binding("binding.a"))
-            .expect("binding a");
+        set.attach(binding("binding.a")).expect("binding a");
 
-        let ids: Vec<&str> = set
-            .iter()
-            .map(|binding| binding.id().as_str())
-            .collect();
+        let ids: Vec<&str> = set.iter().map(|binding| binding.id().as_str()).collect();
 
-        assert_eq!(
-            ids,
-            vec!["binding.a", "binding.z"]
-        );
+        assert_eq!(ids, vec!["binding.a", "binding.z"]);
     }
 
     #[test]
     fn policy_set_can_detach_bindings() {
         let mut set = AiSecurityPolicySet::new();
 
-        let id = AiSecurityPolicyBindingId::new(
-            "binding.one",
-        )
-        .unwrap();
+        let id = AiSecurityPolicyBindingId::new("binding.one").unwrap();
 
-        set.attach(binding("binding.one"))
-            .expect("binding");
+        set.attach(binding("binding.one")).expect("binding");
 
         assert!(set.detach(&id).is_some());
         assert!(set.is_empty());
@@ -1380,12 +1137,10 @@ mod tests {
     fn policy_binding_serialization_round_trip() {
         let original = binding("binding.serialized");
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialize binding");
+        let encoded = serde_json::to_string(&original).expect("serialize binding");
 
         let decoded: AiSecurityPolicyBinding =
-            serde_json::from_str(&encoded)
-                .expect("deserialize binding");
+            serde_json::from_str(&encoded).expect("deserialize binding");
 
         assert_eq!(original, decoded);
     }
@@ -1398,21 +1153,17 @@ mod tests {
             .attach(binding("binding.serialized"))
             .expect("attach binding");
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialize policy set");
+        let encoded = serde_json::to_string(&original).expect("serialize policy set");
 
         let decoded: AiSecurityPolicySet =
-            serde_json::from_str(&encoded)
-                .expect("deserialize policy set");
+            serde_json::from_str(&encoded).expect("deserialize policy set");
 
         assert_eq!(original, decoded);
     }
 
     #[test]
     fn malformed_binding_id_is_rejected_during_deserialization() {
-        let result = serde_json::from_str::<
-            AiSecurityPolicyBindingId,
-        >("\"invalid binding id\"");
+        let result = serde_json::from_str::<AiSecurityPolicyBindingId>("\"invalid binding id\"");
 
         assert!(result.is_err());
     }

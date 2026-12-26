@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -218,19 +217,9 @@ pub fn verify_control_flow(input: &ControlFlowInput<'_>) -> ControlFlowReport {
     let regions_by_id = index_regions(input.regions, &mut report);
     let blocks_by_id = index_blocks(input.blocks, &mut report);
 
-    verify_region_membership(
-        input.regions,
-        &regions_by_id,
-        &blocks_by_id,
-        &mut report,
-    );
+    verify_region_membership(input.regions, &regions_by_id, &blocks_by_id, &mut report);
 
-    verify_block_terminators_and_edges(
-        input.regions,
-        &regions_by_id,
-        &blocks_by_id,
-        &mut report,
-    );
+    verify_block_terminators_and_edges(input.regions, &regions_by_id, &blocks_by_id, &mut report);
 
     report
 }
@@ -249,10 +238,7 @@ fn index_regions<'a>(
         if index.contains_key(&region.id()) {
             report.push(
                 "ZUIR-CFG-DUPLICATE-REGION-ID",
-                format!(
-                    "region identity {} occurs more than once",
-                    region.id()
-                ),
+                format!("region identity {} occurs more than once", region.id()),
             );
             continue;
         }
@@ -262,10 +248,7 @@ fn index_regions<'a>(
         if let Err(error) = region.validate() {
             report.push(
                 "ZUIR-CFG-INVALID-REGION",
-                format!(
-                    "region {} failed local validation: {error}",
-                    region.id()
-                ),
+                format!("region {} failed local validation: {error}", region.id()),
             );
         }
     }
@@ -283,10 +266,7 @@ fn index_blocks<'a>(
         if index.contains_key(&block.id()) {
             report.push(
                 "ZUIR-CFG-DUPLICATE-BLOCK-ID",
-                format!(
-                    "block identity {} occurs more than once",
-                    block.id()
-                ),
+                format!("block identity {} occurs more than once", block.id()),
             );
             continue;
         }
@@ -296,10 +276,7 @@ fn index_blocks<'a>(
         if let Err(error) = block.validate() {
             report.push(
                 "ZUIR-CFG-INVALID-BLOCK",
-                format!(
-                    "block {} failed local validation: {error}",
-                    block.id()
-                ),
+                format!("block {} failed local validation: {error}", block.id()),
             );
         }
     }
@@ -372,9 +349,7 @@ fn verify_region_membership(
                         ),
                     }
 
-                    if let Some(previous_region) =
-                        claimed_by.insert(block_id, region.id())
-                    {
+                    if let Some(previous_region) = claimed_by.insert(block_id, region.id()) {
                         if previous_region != region.id() {
                             report.push(
                                 "ZUIR-CFG-BLOCK-MULTIPLE-REGIONS",
@@ -520,10 +495,7 @@ fn verify_block_terminators_and_edges(
     }
 }
 
-fn verify_terminator(
-    block: &ZuirBlock,
-    report: &mut ControlFlowReport,
-) {
+fn verify_terminator(block: &ZuirBlock, report: &mut ControlFlowReport) {
     let terminator = block.terminator();
 
     if terminator.is_open() {
@@ -540,10 +512,7 @@ fn verify_terminator(
     if let Err(error) = terminator.validate() {
         report.push(
             "ZUIR-CFG-INVALID-TERMINATOR",
-            format!(
-                "block {} has an invalid terminator: {error}",
-                block.id()
-            ),
+            format!("block {} has an invalid terminator: {error}", block.id()),
         );
     }
 

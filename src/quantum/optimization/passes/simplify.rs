@@ -466,31 +466,14 @@
 use crate::quantum::ir::QuantumCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    PassIdentifier,
-};
+use super::super::errors::{OptimizationError, PassIdentifier};
 use super::super::local::{
-    CancellationPass,
-    CommutationPass,
-    GateFusionPass,
-    IdentityPass,
-    InversePass,
-    LocalOptimizationPass,
-    PeepholePass,
-    RotationPass,
-    TemplatePass,
+    CancellationPass, CommutationPass, GateFusionPass, IdentityPass, InversePass,
+    LocalOptimizationPass, PeepholePass, RotationPass, TemplatePass,
 };
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassComplexity,
-    PassDeterminism,
-    PassExecutionPolicy,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassDeterminism, PassExecutionPolicy,
+    PassKind, PassMetadata, PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -606,23 +589,19 @@ impl Simplify {
     /// Creates a simplification pass using an explicit strategy.
     #[must_use]
     pub fn with_strategy(strategy: SimplificationStrategy) -> Self {
-        let identifier = PassIdentifier::new(PASS_ID)
-            .expect("passes.simplify has a valid static identifier");
+        let identifier =
+            PassIdentifier::new(PASS_ID).expect("passes.simplify has a valid static identifier");
 
-        let metadata = PassMetadata::new(
-            identifier,
-            PASS_NAME,
-            PassKind::Composite,
-        )
-        .expect("simplify pass metadata must be valid")
-        .with_scope(PassScope::Circuit)
-        .with_complexity(PassComplexity::TargetDependent)
-        .with_capability(PassCapability::RemovesOperations)
-        .with_capability(PassCapability::ChangesGateCount)
-        .with_capability(PassCapability::ChangesOperationOrder)
-        .with_capability(PassCapability::ChangesParameters)
-        .with_determinism(PassDeterminism::Deterministic)
-        .with_execution_policy(PassExecutionPolicy::Sequential);
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::Composite)
+            .expect("simplify pass metadata must be valid")
+            .with_scope(PassScope::Circuit)
+            .with_complexity(PassComplexity::TargetDependent)
+            .with_capability(PassCapability::RemovesOperations)
+            .with_capability(PassCapability::ChangesGateCount)
+            .with_capability(PassCapability::ChangesOperationOrder)
+            .with_capability(PassCapability::ChangesParameters)
+            .with_determinism(PassDeterminism::Deterministic)
+            .with_execution_policy(PassExecutionPolicy::Sequential);
 
         Self {
             metadata,
@@ -688,69 +667,26 @@ impl Simplify {
         // Conservative core
         // ---------------------------------------------------------------------
 
-        self.execute_child(
-            &self.identity,
-            circuit,
-            context,
-            &mut last_outcome,
-        )?;
+        self.execute_child(&self.identity, circuit, context, &mut last_outcome)?;
 
-        self.execute_child(
-            &self.inverse,
-            circuit,
-            context,
-            &mut last_outcome,
-        )?;
+        self.execute_child(&self.inverse, circuit, context, &mut last_outcome)?;
 
-        self.execute_child(
-            &self.cancellation,
-            circuit,
-            context,
-            &mut last_outcome,
-        )?;
+        self.execute_child(&self.cancellation, circuit, context, &mut last_outcome)?;
 
-        self.execute_child(
-            &self.rotation,
-            circuit,
-            context,
-            &mut last_outcome,
-        )?;
+        self.execute_child(&self.rotation, circuit, context, &mut last_outcome)?;
 
         // ---------------------------------------------------------------------
         // Balanced/aggressive extensions
         // ---------------------------------------------------------------------
 
-        if !matches!(
-            self.strategy,
-            SimplificationStrategy::Conservative
-        ) {
-            self.execute_child(
-                &self.commutation,
-                circuit,
-                context,
-                &mut last_outcome,
-            )?;
+        if !matches!(self.strategy, SimplificationStrategy::Conservative) {
+            self.execute_child(&self.commutation, circuit, context, &mut last_outcome)?;
 
-            self.execute_child(
-                &self.peephole,
-                circuit,
-                context,
-                &mut last_outcome,
-            )?;
+            self.execute_child(&self.peephole, circuit, context, &mut last_outcome)?;
 
-            self.execute_child(
-                &self.templates,
-                circuit,
-                context,
-                &mut last_outcome,
-            )?;
+            self.execute_child(&self.templates, circuit, context, &mut last_outcome)?;
 
-            self.execute_child(
-                &self.gate_fusion,
-                circuit,
-                context,
-                &mut last_outcome,
-            )?;
+            self.execute_child(&self.gate_fusion, circuit, context, &mut last_outcome)?;
         }
 
         context.check_limits().map_err(|error| {
@@ -773,9 +709,7 @@ impl Simplify {
         circuit.validate().map_err(|error| {
             OptimizationError::pass_failure(
                 PASS_ID,
-                format!(
-                    "simplification produced an invalid Quantum IR: {error}"
-                ),
+                format!("simplification produced an invalid Quantum IR: {error}"),
             )
         })?;
 
@@ -808,16 +742,12 @@ impl Simplify {
         // pass as the composite pass. The pipeline/provenance layer owns the
         // final pass identity; this object is already executing as
         // `passes.simplify`.
-        outcome
-            .set_pass_id(PASS_ID)
-            .map_err(|error| {
-                OptimizationError::pass_failure(
-                    PASS_ID,
-                    format!(
-                        "failed to attach composite pass identifier: {error}"
-                    ),
-                )
-            })?;
+        outcome.set_pass_id(PASS_ID).map_err(|error| {
+            OptimizationError::pass_failure(
+                PASS_ID,
+                format!("failed to attach composite pass identifier: {error}"),
+            )
+        })?;
 
         Ok(outcome)
     }
@@ -897,9 +827,7 @@ impl OptimizationPass for Simplify {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 super::super::errors::OptimizationStage::InputValidation,
-                format!(
-                    "{PASS_ID}: input Quantum IR validation failed: {error}"
-                ),
+                format!("{PASS_ID}: input Quantum IR validation failed: {error}"),
             )
         })?;
 
@@ -920,9 +848,7 @@ impl OptimizationPass for Simplify {
         circuit.validate().map_err(|error| {
             OptimizationError::pass_failure(
                 PASS_ID,
-                format!(
-                    "{PASS_ID}: final Quantum IR validation failed: {error}"
-                ),
+                format!("{PASS_ID}: final Quantum IR validation failed: {error}"),
             )
         })?;
 
@@ -936,13 +862,7 @@ impl OptimizationPass for Simplify {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        SimplificationStrategy,
-        PASS_ALIAS,
-        PASS_ID,
-        PASS_NAME,
-        PASS_VERSION,
-    };
+    use super::{SimplificationStrategy, PASS_ALIAS, PASS_ID, PASS_NAME, PASS_VERSION};
 
     #[test]
     fn stable_identity_is_correct() {
@@ -1004,14 +924,8 @@ mod tests {
             "conservative"
         );
 
-        assert_eq!(
-            SimplificationStrategy::Balanced.as_str(),
-            "balanced"
-        );
+        assert_eq!(SimplificationStrategy::Balanced.as_str(), "balanced");
 
-        assert_eq!(
-            SimplificationStrategy::Aggressive.as_str(),
-            "aggressive"
-        );
+        assert_eq!(SimplificationStrategy::Aggressive.as_str(), "aggressive");
     }
 }

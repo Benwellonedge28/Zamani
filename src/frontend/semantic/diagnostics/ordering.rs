@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -88,9 +87,7 @@
 use core::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use super::diagnostic::{
-    Diagnostic, DiagnosticValue, FixIt, FixItEdit,
-};
+use super::diagnostic::{Diagnostic, DiagnosticValue, FixIt, FixItEdit};
 use crate::frontend::ast::node::source::Span;
 
 /// Compare two diagnostics using the canonical reporting order.
@@ -202,8 +199,7 @@ fn compare_labels(
     right: &[super::diagnostic::DiagnosticLabel],
 ) -> Ordering {
     compare_slices(left, right, |left, right| {
-        compare_span(left.span(), right.span())
-            .then_with(|| left.message().cmp(right.message()))
+        compare_span(left.span(), right.span()).then_with(|| left.message().cmp(right.message()))
     })
 }
 
@@ -258,9 +254,7 @@ fn compare_metadata(
 /// compare lexicographically. Object values compare by their ordered keys and
 /// corresponding values.
 fn compare_values(left: &DiagnosticValue, right: &DiagnosticValue) -> Ordering {
-    use DiagnosticValue::{
-        Boolean, Integer, Null, Object, Sequence, Text, Unsigned,
-    };
+    use DiagnosticValue::{Boolean, Integer, Null, Object, Sequence, Text, Unsigned};
 
     match (left, right) {
         (Null, Null) => Ordering::Equal,
@@ -283,9 +277,7 @@ fn compare_values(left: &DiagnosticValue, right: &DiagnosticValue) -> Ordering {
         (Text(_), _) => Ordering::Less,
         (_, Text(_)) => Ordering::Greater,
 
-        (Sequence(left), Sequence(right)) => {
-            compare_slices(left, right, compare_values)
-        }
+        (Sequence(left), Sequence(right)) => compare_slices(left, right, compare_values),
         (Sequence(_), _) => Ordering::Less,
         (_, Sequence(_)) => Ordering::Greater,
 
@@ -311,11 +303,7 @@ mod tests {
         .expect("test span must be valid")
     }
 
-    fn diagnostic(
-        code: &str,
-        message: &str,
-        location: Option<Span>,
-    ) -> Diagnostic {
+    fn diagnostic(code: &str, message: &str, location: Option<Span>) -> Diagnostic {
         Diagnostic::new(
             code,
             DiagnosticPhase::TypeAnalysis,
@@ -349,8 +337,7 @@ mod tests {
 
         sort_diagnostics(&mut diagnostics);
 
-        let messages: Vec<&str> =
-            diagnostics.iter().map(Diagnostic::message).collect();
+        let messages: Vec<&str> = diagnostics.iter().map(Diagnostic::message).collect();
 
         assert_eq!(
             messages,
@@ -360,11 +347,7 @@ mod tests {
 
     #[test]
     fn identical_headline_keys_use_structured_tie_breakers() {
-        let base = diagnostic(
-            "ZM-SEM-TYPE-001",
-            "mismatch",
-            Some(span(1, 4, 8)),
-        );
+        let base = diagnostic("ZM-SEM-TYPE-001", "mismatch", Some(span(1, 4, 8)));
 
         let with_note = base.clone().with_note("additional context");
         let with_help = base.clone().with_help("consider an explicit conversion");
@@ -380,19 +363,11 @@ mod tests {
 
     #[test]
     fn metadata_is_a_deterministic_tie_breaker() {
-        let low = diagnostic(
-            "ZM-SEM-TYPE-001",
-            "mismatch",
-            Some(span(1, 4, 8)),
-        )
-        .with_metadata("constraint", "alpha");
+        let low = diagnostic("ZM-SEM-TYPE-001", "mismatch", Some(span(1, 4, 8)))
+            .with_metadata("constraint", "alpha");
 
-        let high = diagnostic(
-            "ZM-SEM-TYPE-001",
-            "mismatch",
-            Some(span(1, 4, 8)),
-        )
-        .with_metadata("constraint", "beta");
+        let high = diagnostic("ZM-SEM-TYPE-001", "mismatch", Some(span(1, 4, 8)))
+            .with_metadata("constraint", "beta");
 
         let mut first = vec![high.clone(), low.clone()];
         let mut second = vec![low, high];
@@ -405,60 +380,32 @@ mod tests {
 
     #[test]
     fn deduplication_preserves_distinct_locations_and_messages() {
-        let same = diagnostic(
-            "ZM-SEM-TYPE-001",
-            "mismatch",
-            Some(span(1, 4, 8)),
-        );
+        let same = diagnostic("ZM-SEM-TYPE-001", "mismatch", Some(span(1, 4, 8)));
 
-        let different_location = diagnostic(
-            "ZM-SEM-TYPE-001",
-            "mismatch",
-            Some(span(1, 9, 10)),
-        );
+        let different_location = diagnostic("ZM-SEM-TYPE-001", "mismatch", Some(span(1, 9, 10)));
 
-        let different_message = diagnostic(
-            "ZM-SEM-TYPE-001",
-            "different mismatch",
-            Some(span(1, 4, 8)),
-        );
+        let different_message =
+            diagnostic("ZM-SEM-TYPE-001", "different mismatch", Some(span(1, 4, 8)));
 
-        let mut diagnostics = vec![
-            same.clone(),
-            different_location,
-            same,
-            different_message,
-        ];
+        let mut diagnostics = vec![same.clone(), different_location, same, different_message];
 
         deduplicate_diagnostics(&mut diagnostics);
 
         assert_eq!(diagnostics.len(), 3);
-        assert!(diagnostics.windows(2).all(|pair| {
-            !pair[0].same_report_identity(&pair[1])
-        }));
+        assert!(diagnostics
+            .windows(2)
+            .all(|pair| { !pair[0].same_report_identity(&pair[1]) }));
     }
 
     #[test]
     fn deduplication_is_independent_of_input_order() {
-        let first = diagnostic(
-            "ZM-SEM-TYPE-001",
-            "mismatch",
-            Some(span(1, 2, 3)),
-        )
-        .with_note("first supplemental note");
+        let first = diagnostic("ZM-SEM-TYPE-001", "mismatch", Some(span(1, 2, 3)))
+            .with_note("first supplemental note");
 
-        let same_identity = diagnostic(
-            "ZM-SEM-TYPE-001",
-            "mismatch",
-            Some(span(1, 2, 3)),
-        )
-        .with_note("second supplemental note");
+        let same_identity = diagnostic("ZM-SEM-TYPE-001", "mismatch", Some(span(1, 2, 3)))
+            .with_note("second supplemental note");
 
-        let other = diagnostic(
-            "ZM-SEM-NAME-001",
-            "unresolved name",
-            Some(span(1, 8, 9)),
-        );
+        let other = diagnostic("ZM-SEM-NAME-001", "unresolved name", Some(span(1, 8, 9)));
 
         let mut left = vec![first.clone(), other.clone(), same_identity.clone()];
         let mut right = vec![same_identity, first, other];
@@ -501,10 +448,7 @@ mod tests {
                     if compare_diagnostics(left, right) != Ordering::Greater
                         && compare_diagnostics(right, third) != Ordering::Greater
                     {
-                        assert_ne!(
-                            compare_diagnostics(left, third),
-                            Ordering::Greater
-                        );
+                        assert_ne!(compare_diagnostics(left, third), Ordering::Greater);
                     }
                 }
             }

@@ -48,10 +48,7 @@ pub enum OwnershipError {
     InvalidCapabilities(String),
 
     #[error("ownership kind {kind} conflicts with its capabilities: {reason}")]
-    InvalidKindCapabilities {
-        kind: String,
-        reason: String,
-    },
+    InvalidKindCapabilities { kind: String, reason: String },
 
     #[error("invalid ownership extension name: {0}")]
     InvalidExtensionName(String),
@@ -69,14 +66,9 @@ pub enum OwnershipError {
         "ownership index inconsistency: use-index key {key:?} \
          does not match use value {use_value:?}"
     )]
-    UseKeyMismatch {
-        key: ValueId,
-        use_value: ValueId,
-    },
+    UseKeyMismatch { key: ValueId, use_value: ValueId },
 
-    #[error(
-        "ownership index contains uses for undeclared value {0:?}"
-    )]
+    #[error("ownership index contains uses for undeclared value {0:?}")]
     UsesWithoutContract(ValueId),
 }
 
@@ -118,9 +110,7 @@ pub enum OwnershipKind {
     Affine,
 
     /// A borrowed reference with an explicit access mode.
-    Borrowed {
-        mutability: BorrowMutability,
-    },
+    Borrowed { mutability: BorrowMutability },
 
     /// An ownership kind defined by an extension or dialect.
     Extension(QualifiedName),
@@ -273,25 +263,18 @@ fn validate_kind_capabilities(
             }
 
             if capabilities.must_consume {
-                return Err(invalid(
-                    "copy ownership cannot require linear consumption",
-                ));
+                return Err(invalid("copy ownership cannot require linear consumption"));
             }
         }
 
         OwnershipKind::MoveOnly => {
             if capabilities.may_copy {
-                return Err(invalid(
-                    "move-only ownership must prohibit copying",
-                ));
+                return Err(invalid("move-only ownership must prohibit copying"));
             }
         }
 
         OwnershipKind::Linear => {
-            if capabilities.may_copy
-                || !capabilities.must_consume
-                || capabilities.may_drop
-            {
+            if capabilities.may_copy || !capabilities.must_consume || capabilities.may_drop {
                 return Err(invalid(
                     "linear ownership must prohibit copying, require \
                      consumption, and prohibit implicit dropping",
@@ -318,9 +301,7 @@ fn validate_kind_capabilities(
 
             match mutability {
                 BorrowMutability::Shared => {
-                    if !capabilities.may_borrow_shared
-                        || capabilities.may_borrow_exclusive
-                    {
+                    if !capabilities.may_borrow_shared || capabilities.may_borrow_exclusive {
                         return Err(invalid(
                             "shared borrows must permit shared access and \
                              prohibit exclusive borrowing",
@@ -329,9 +310,7 @@ fn validate_kind_capabilities(
                 }
 
                 BorrowMutability::Exclusive => {
-                    if capabilities.may_borrow_shared
-                        || !capabilities.may_borrow_exclusive
-                    {
+                    if capabilities.may_borrow_shared || !capabilities.may_borrow_exclusive {
                         return Err(invalid(
                             "exclusive borrows must permit exclusive access \
                              and prohibit shared borrowing",
@@ -342,9 +321,8 @@ fn validate_kind_capabilities(
         }
 
         OwnershipKind::Extension(name) => {
-            name.validate().map_err(|error| {
-                OwnershipError::InvalidExtensionName(format!("{error:?}"))
-            })?;
+            name.validate()
+                .map_err(|error| OwnershipError::InvalidExtensionName(format!("{error:?}")))?;
         }
     }
 
@@ -398,9 +376,8 @@ impl OwnershipContract {
 /// Validate kind-specific metadata.
 fn validate_kind(kind: &OwnershipKind) -> OwnershipResult<()> {
     if let OwnershipKind::Extension(name) = kind {
-        name.validate().map_err(|error| {
-            OwnershipError::InvalidExtensionName(format!("{error:?}"))
-        })?;
+        name.validate()
+            .map_err(|error| OwnershipError::InvalidExtensionName(format!("{error:?}")))?;
     }
 
     Ok(())
@@ -440,9 +417,8 @@ pub enum OwnershipUseKind {
 impl OwnershipUseKind {
     fn validate(&self) -> OwnershipResult<()> {
         if let Self::Extension(name) = self {
-            name.validate().map_err(|error| {
-                OwnershipError::InvalidExtensionName(format!("{error:?}"))
-            })?;
+            name.validate()
+                .map_err(|error| OwnershipError::InvalidExtensionName(format!("{error:?}")))?;
         }
 
         Ok(())
@@ -507,10 +483,7 @@ impl OwnershipIndex {
     /// Declare an ownership contract.
     ///
     /// A failed declaration leaves the index unchanged.
-    pub fn declare(
-        &mut self,
-        contract: OwnershipContract,
-    ) -> OwnershipResult<()> {
+    pub fn declare(&mut self, contract: OwnershipContract) -> OwnershipResult<()> {
         contract.validate()?;
 
         if self.contracts.contains_key(&contract.value) {
@@ -536,16 +509,11 @@ impl OwnershipIndex {
         entries.push(usage);
 
         entries.sort_by(|left, right| {
-            (
-                left.block,
-                left.operation,
-                format!("{:?}", left.kind),
-            )
-                .cmp(&(
-                    right.block,
-                    right.operation,
-                    format!("{:?}", right.kind),
-                ))
+            (left.block, left.operation, format!("{:?}", left.kind)).cmp(&(
+                right.block,
+                right.operation,
+                format!("{:?}", right.kind),
+            ))
         });
 
         Ok(())
@@ -557,9 +525,7 @@ impl OwnershipIndex {
     }
 
     /// Iterate over all declared contracts in deterministic key order.
-    pub fn contracts(
-        &self,
-    ) -> impl Iterator<Item = (&ValueId, &OwnershipContract)> {
+    pub fn contracts(&self) -> impl Iterator<Item = (&ValueId, &OwnershipContract)> {
         self.contracts.iter()
     }
 
@@ -571,9 +537,7 @@ impl OwnershipIndex {
     }
 
     /// Iterate over all use lists in deterministic value-key order.
-    pub fn all_uses(
-        &self,
-    ) -> impl Iterator<Item = (&ValueId, &[OwnershipUse])> {
+    pub fn all_uses(&self) -> impl Iterator<Item = (&ValueId, &[OwnershipUse])> {
         self.uses
             .iter()
             .map(|(value, uses)| (value, uses.as_slice()))
@@ -717,12 +681,7 @@ mod tests {
         let mut capabilities = OwnershipCapabilities::linear();
         capabilities.may_drop = true;
 
-        let result = OwnershipContract::new(
-            value_id(1),
-            OwnershipKind::Linear,
-            capabilities,
-            None,
-        );
+        let result = OwnershipContract::new(value_id(1), OwnershipKind::Linear, capabilities, None);
 
         assert!(matches!(
             result,
@@ -737,12 +696,7 @@ mod tests {
         capabilities.must_consume = true;
         capabilities.may_drop = false;
 
-        let result = OwnershipContract::new(
-            value_id(1),
-            OwnershipKind::Affine,
-            capabilities,
-            None,
-        );
+        let result = OwnershipContract::new(value_id(1), OwnershipKind::Affine, capabilities, None);
 
         assert!(matches!(
             result,
@@ -778,10 +732,7 @@ mod tests {
 
         let result = index.declare(shared_contract(value));
 
-        assert_eq!(
-            result,
-            Err(OwnershipError::DuplicateContract(value))
-        );
+        assert_eq!(result, Err(OwnershipError::DuplicateContract(value)));
     }
 
     #[test]
@@ -813,13 +764,8 @@ mod tests {
 
         index
             .record_use(
-                OwnershipUse::new(
-                    value,
-                    operation_id(2),
-                    block_id(1),
-                    OwnershipUseKind::Read,
-                )
-                .expect("use should be valid"),
+                OwnershipUse::new(value, operation_id(2), block_id(1), OwnershipUseKind::Read)
+                    .expect("use should be valid"),
             )
             .expect("recording should succeed");
 
@@ -839,13 +785,8 @@ mod tests {
         for operation in [operation_id(3), operation_id(1), operation_id(2)] {
             index
                 .record_use(
-                    OwnershipUse::new(
-                        value,
-                        operation,
-                        block_id(1),
-                        OwnershipUseKind::Read,
-                    )
-                    .expect("use should be valid"),
+                    OwnershipUse::new(value, operation, block_id(1), OwnershipUseKind::Read)
+                        .expect("use should be valid"),
                 )
                 .expect("recording should succeed");
         }
@@ -873,13 +814,8 @@ mod tests {
 
         index
             .record_use(
-                OwnershipUse::new(
-                    value,
-                    operation_id(1),
-                    block_id(1),
-                    OwnershipUseKind::Read,
-                )
-                .expect("use should be valid"),
+                OwnershipUse::new(value, operation_id(1), block_id(1), OwnershipUseKind::Read)
+                    .expect("use should be valid"),
             )
             .expect("recording should succeed");
 

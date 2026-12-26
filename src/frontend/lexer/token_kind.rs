@@ -78,7 +78,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // General lexical categories
     // ------------------------------------------------------------------
-
     /// An identifier not classified as a reserved keyword.
     Identifier,
 
@@ -145,7 +144,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Delimiters
     // ------------------------------------------------------------------
-
     LeftParen,
     RightParen,
     LeftBrace,
@@ -156,7 +154,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Punctuation
     // ------------------------------------------------------------------
-
     Comma,
     Dot,
     Semicolon,
@@ -171,7 +168,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Arithmetic operators
     // ------------------------------------------------------------------
-
     Plus,
     Minus,
     Star,
@@ -181,7 +177,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Assignment operators
     // ------------------------------------------------------------------
-
     Assign,
     PlusAssign,
     MinusAssign,
@@ -192,7 +187,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Equality and comparison operators
     // ------------------------------------------------------------------
-
     Equals,
     NotEquals,
     LessThan,
@@ -203,7 +197,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Boolean, bitwise, and shift operators
     // ------------------------------------------------------------------
-
     LogicalAnd,
     LogicalOr,
     LogicalNot,
@@ -219,7 +212,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Ranges and arrows
     // ------------------------------------------------------------------
-
     /// Exclusive range operator, such as `..`.
     Range,
 
@@ -235,7 +227,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Core language keywords
     // ------------------------------------------------------------------
-
     KeywordLet,
     KeywordVar,
     KeywordMut,
@@ -267,7 +258,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Modules, declarations, and types
     // ------------------------------------------------------------------
-
     KeywordModule,
     KeywordImport,
     KeywordExport,
@@ -303,7 +293,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Concurrency, effects, and control flow
     // ------------------------------------------------------------------
-
     KeywordAsync,
     KeywordAwait,
     KeywordSpawn,
@@ -323,7 +312,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Quantum and hybrid constructs
     // ------------------------------------------------------------------
-
     KeywordQuantum,
     KeywordQubit,
     KeywordCircuit,
@@ -339,7 +327,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Nano, agent, and knowledge constructs
     // ------------------------------------------------------------------
-
     KeywordNano,
     KeywordAgent,
 
@@ -354,7 +341,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Ownership and type-system constructs
     // ------------------------------------------------------------------
-
     KeywordAffine,
     KeywordLinear,
 
@@ -365,7 +351,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Built-in types and utilities
     // ------------------------------------------------------------------
-
     KeywordVoid,
     KeywordInt,
     KeywordFloat,
@@ -384,7 +369,6 @@ pub enum TokenKind {
     // ------------------------------------------------------------------
     // Language and compatibility declarations
     // ------------------------------------------------------------------
-
     KeywordLanguage,
     KeywordMts,
     KeywordSigma,
@@ -404,7 +388,6 @@ pub enum TokenKind {
     //
     // Application-specific constructs should normally be provided by
     // libraries, dialects, capabilities, policies, or ordinary identifiers.
-
     KeywordOmniversal,
     KeywordSimulate,
     KeywordSynthesize,
@@ -585,10 +568,7 @@ impl TokenKind {
     pub const fn is_trivia(self) -> bool {
         matches!(
             self,
-            Self::Whitespace
-                | Self::Newline
-                | Self::LineComment
-                | Self::BlockComment
+            Self::Whitespace | Self::Newline | Self::LineComment | Self::BlockComment
         )
     }
 
@@ -866,38 +846,14 @@ mod tests {
 
     #[test]
     fn general_categories_are_correct() {
-        assert_eq!(
-            TokenKind::Identifier.category(),
-            TokenCategory::Identifier
-        );
-        assert_eq!(
-            TokenKind::IntegerLiteral.category(),
-            TokenCategory::Literal
-        );
-        assert_eq!(
-            TokenKind::QuantumLiteral.category(),
-            TokenCategory::Literal
-        );
-        assert_eq!(
-            TokenKind::KeywordQuantum.category(),
-            TokenCategory::Keyword
-        );
-        assert_eq!(
-            TokenKind::LeftParen.category(),
-            TokenCategory::Delimiter
-        );
-        assert_eq!(
-            TokenKind::Plus.category(),
-            TokenCategory::Operator
-        );
-        assert_eq!(
-            TokenKind::Eof.category(),
-            TokenCategory::EndOfInput
-        );
-        assert_eq!(
-            TokenKind::Invalid.category(),
-            TokenCategory::Invalid
-        );
+        assert_eq!(TokenKind::Identifier.category(), TokenCategory::Identifier);
+        assert_eq!(TokenKind::IntegerLiteral.category(), TokenCategory::Literal);
+        assert_eq!(TokenKind::QuantumLiteral.category(), TokenCategory::Literal);
+        assert_eq!(TokenKind::KeywordQuantum.category(), TokenCategory::Keyword);
+        assert_eq!(TokenKind::LeftParen.category(), TokenCategory::Delimiter);
+        assert_eq!(TokenKind::Plus.category(), TokenCategory::Operator);
+        assert_eq!(TokenKind::Eof.category(), TokenCategory::EndOfInput);
+        assert_eq!(TokenKind::Invalid.category(), TokenCategory::Invalid);
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -76,8 +75,8 @@ use std::error::Error;
 use std::fmt;
 
 use crate::frontend::ast::node::types::type_expr::{
-    LifetimeName, TypeAttribute, TypeExpr, TypeExtension, TypeName, TypeParameterName,
-    TypePath, TypeValueExpr, TypeValueExtension,
+    LifetimeName, TypeAttribute, TypeExpr, TypeExtension, TypeName, TypeParameterName, TypePath,
+    TypeValueExpr, TypeValueExtension,
 };
 
 /// A validated source-level type-alias declaration.
@@ -98,11 +97,7 @@ impl TypeAliasDefinition {
     /// Structural validation is performed by [`TypeAliasResolver::register`],
     /// where the configured expansion policy is available.
     #[must_use]
-    pub fn new(
-        path: TypePath,
-        parameters: Vec<TypeParameterName>,
-        body: TypeExpr,
-    ) -> Self {
+    pub fn new(path: TypePath, parameters: Vec<TypeParameterName>, body: TypeExpr) -> Self {
         Self {
             path,
             parameters,
@@ -171,36 +166,22 @@ impl Default for AliasExpansionPolicy {
 #[non_exhaustive]
 pub enum AliasError {
     /// An alias path contains no segments or an empty segment.
-    InvalidPath {
-        path: String,
-    },
+    InvalidPath { path: String },
 
     /// An alias name is already registered.
-    DuplicateAlias {
-        path: String,
-    },
+    DuplicateAlias { path: String },
 
     /// A generic parameter name is empty.
-    EmptyParameter {
-        alias: String,
-    },
+    EmptyParameter { alias: String },
 
     /// A generic parameter occurs more than once in one alias declaration.
-    DuplicateParameter {
-        alias: String,
-        parameter: String,
-    },
+    DuplicateParameter { alias: String, parameter: String },
 
     /// The canonical AST rejected the alias body.
-    InvalidTypeExpression {
-        alias: String,
-        reason: String,
-    },
+    InvalidTypeExpression { alias: String, reason: String },
 
     /// A referenced alias was not registered in this resolver.
-    UnknownAlias {
-        path: String,
-    },
+    UnknownAlias { path: String },
 
     /// The number of arguments does not match the declaration.
     ArityMismatch {
@@ -216,19 +197,13 @@ pub enum AliasError {
     },
 
     /// An operational depth budget was exceeded.
-    DepthLimitExceeded {
-        limit: usize,
-    },
+    DepthLimitExceeded { limit: usize },
 
     /// An operational work budget was exceeded.
-    WorkLimitExceeded {
-        limit: usize,
-    },
+    WorkLimitExceeded { limit: usize },
 
     /// The alias registry or expansion state is internally inconsistent.
-    InternalInvariant {
-        message: String,
-    },
+    InternalInvariant { message: String },
 }
 
 impl fmt::Display for AliasError {
@@ -267,10 +242,16 @@ impl fmt::Display for AliasError {
                 write!(f, "cyclic type alias: {}", path.join(" -> "))
             }
             Self::DepthLimitExceeded { limit } => {
-                write!(f, "type-alias expansion exceeded the configured depth budget of {limit}")
+                write!(
+                    f,
+                    "type-alias expansion exceeded the configured depth budget of {limit}"
+                )
             }
             Self::WorkLimitExceeded { limit } => {
-                write!(f, "type-alias expansion exceeded the configured work budget of {limit}")
+                write!(
+                    f,
+                    "type-alias expansion exceeded the configured work budget of {limit}"
+                )
             }
             Self::InternalInvariant { message } => {
                 write!(f, "type-alias resolver invariant failed: {message}")
@@ -334,10 +315,7 @@ impl TypeAliasResolver {
     ///
     /// Registration is atomic: invalid declarations do not modify the
     /// registry. Duplicate names are errors rather than implicit replacement.
-    pub fn register(
-        &mut self,
-        definition: TypeAliasDefinition,
-    ) -> Result<(), AliasError> {
+    pub fn register(&mut self, definition: TypeAliasDefinition) -> Result<(), AliasError> {
         let path = definition.path.to_source_string();
 
         validate_path(&definition.path)?;
@@ -362,12 +340,13 @@ impl TypeAliasResolver {
         }
 
         if self.policy.validate_ast {
-            definition.body.validate().map_err(|error| {
-                AliasError::InvalidTypeExpression {
+            definition
+                .body
+                .validate()
+                .map_err(|error| AliasError::InvalidTypeExpression {
                     alias: definition.path.to_source_string(),
                     reason: error.to_string(),
-                }
-            })?;
+                })?;
         }
 
         if self.aliases.contains_key(&path) {
@@ -448,9 +427,7 @@ impl TypeAliasResolver {
                 }
 
                 match self.aliases.get(&key) {
-                    Some(definition) => {
-                        self.expand_definition(definition, &[], state, depth + 1)
-                    }
+                    Some(definition) => self.expand_definition(definition, &[], state, depth + 1),
                     None => Ok(expression.clone()),
                 }
             }
@@ -460,23 +437,15 @@ impl TypeAliasResolver {
                     let key = canonical_key(path)?;
 
                     if let Some(definition) = self.aliases.get(&key) {
-                        return self.expand_definition(
-                            definition,
-                            arguments,
-                            state,
-                            depth + 1,
-                        );
+                        return self.expand_definition(definition, arguments, state, depth + 1);
                     }
                 }
 
-                let expanded_base =
-                    self.expand_inner(base, substitutions, state, depth + 1)?;
+                let expanded_base = self.expand_inner(base, substitutions, state, depth + 1)?;
 
                 let expanded_arguments = arguments
                     .iter()
-                    .map(|argument| {
-                        self.expand_inner(argument, substitutions, state, depth + 1)
-                    })
+                    .map(|argument| self.expand_inner(argument, substitutions, state, depth + 1))
                     .collect::<Result<Vec<_>, _>>()?;
 
                 Ok(TypeExpr::Generic {
@@ -485,39 +454,33 @@ impl TypeAliasResolver {
                 })
             }
 
-            TypeExpr::GenericParameter(parameter) => {
-                match substitutions.get(parameter.as_str()) {
-                    Some(replacement) => {
-                        self.expand_inner(replacement, substitutions, state, depth + 1)
-                    }
-                    None => Ok(expression.clone()),
+            TypeExpr::GenericParameter(parameter) => match substitutions.get(parameter.as_str()) {
+                Some(replacement) => {
+                    self.expand_inner(replacement, substitutions, state, depth + 1)
                 }
-            }
+                None => Ok(expression.clone()),
+            },
 
             TypeExpr::Tuple(items) => Ok(TypeExpr::Tuple(
                 items
                     .iter()
-                    .map(|item| {
-                        self.expand_inner(item, substitutions, state, depth + 1)
-                    })
+                    .map(|item| self.expand_inner(item, substitutions, state, depth + 1))
                     .collect::<Result<Vec<_>, _>>()?,
             )),
 
             TypeExpr::Array { element, length } => Ok(TypeExpr::Array {
-                element: Box::new(self.expand_inner(
-                    element,
-                    substitutions,
-                    state,
-                    depth + 1,
-                )?),
+                element: Box::new(self.expand_inner(element, substitutions, state, depth + 1)?),
                 // Cardinalities remain symbolic. Type-level value evaluation
                 // is owned by the constant/dependent-type subsystem.
                 length: length.clone(),
             }),
 
-            TypeExpr::Slice(inner) => Ok(TypeExpr::Slice(Box::new(
-                self.expand_inner(inner, substitutions, state, depth + 1)?,
-            ))),
+            TypeExpr::Slice(inner) => Ok(TypeExpr::Slice(Box::new(self.expand_inner(
+                inner,
+                substitutions,
+                state,
+                depth + 1,
+            )?))),
 
             TypeExpr::Function {
                 parameters,
@@ -525,9 +488,7 @@ impl TypeAliasResolver {
             } => Ok(TypeExpr::Function {
                 parameters: parameters
                     .iter()
-                    .map(|parameter| {
-                        self.expand_inner(parameter, substitutions, state, depth + 1)
-                    })
+                    .map(|parameter| self.expand_inner(parameter, substitutions, state, depth + 1))
                     .collect::<Result<Vec<_>, _>>()?,
                 return_type: Box::new(self.expand_inner(
                     return_type,
@@ -544,63 +505,42 @@ impl TypeAliasResolver {
             } => Ok(TypeExpr::Reference {
                 mutable: *mutable,
                 lifetime: lifetime.clone(),
-                inner: Box::new(self.expand_inner(
-                    inner,
-                    substitutions,
-                    state,
-                    depth + 1,
-                )?),
+                inner: Box::new(self.expand_inner(inner, substitutions, state, depth + 1)?),
             }),
 
             TypeExpr::Pointer { mutable, inner } => Ok(TypeExpr::Pointer {
                 mutable: *mutable,
-                inner: Box::new(self.expand_inner(
-                    inner,
-                    substitutions,
-                    state,
-                    depth + 1,
-                )?),
+                inner: Box::new(self.expand_inner(inner, substitutions, state, depth + 1)?),
             }),
 
-            TypeExpr::Optional(inner) => Ok(TypeExpr::Optional(Box::new(
-                self.expand_inner(inner, substitutions, state, depth + 1)?,
-            ))),
+            TypeExpr::Optional(inner) => Ok(TypeExpr::Optional(Box::new(self.expand_inner(
+                inner,
+                substitutions,
+                state,
+                depth + 1,
+            )?))),
 
             TypeExpr::Result { ok, error } => Ok(TypeExpr::Result {
                 ok: Box::new(self.expand_inner(ok, substitutions, state, depth + 1)?),
-                error: Box::new(self.expand_inner(
-                    error,
-                    substitutions,
-                    state,
-                    depth + 1,
-                )?),
+                error: Box::new(self.expand_inner(error, substitutions, state, depth + 1)?),
             }),
 
             TypeExpr::Union(items) => Ok(TypeExpr::Union(
                 items
                     .iter()
-                    .map(|item| {
-                        self.expand_inner(item, substitutions, state, depth + 1)
-                    })
+                    .map(|item| self.expand_inner(item, substitutions, state, depth + 1))
                     .collect::<Result<Vec<_>, _>>()?,
             )),
 
             TypeExpr::Intersection(items) => Ok(TypeExpr::Intersection(
                 items
                     .iter()
-                    .map(|item| {
-                        self.expand_inner(item, substitutions, state, depth + 1)
-                    })
+                    .map(|item| self.expand_inner(item, substitutions, state, depth + 1))
                     .collect::<Result<Vec<_>, _>>()?,
             )),
 
             TypeExpr::Associated { base, member } => Ok(TypeExpr::Associated {
-                base: Box::new(self.expand_inner(
-                    base,
-                    substitutions,
-                    state,
-                    depth + 1,
-                )?),
+                base: Box::new(self.expand_inner(base, substitutions, state, depth + 1)?),
                 member: member.clone(),
             }),
 
@@ -616,27 +556,37 @@ impl TypeAliasResolver {
                 )?),
                 arguments: arguments
                     .iter()
-                    .map(|argument| {
-                        self.expand_inner(argument, substitutions, state, depth + 1)
-                    })
+                    .map(|argument| self.expand_inner(argument, substitutions, state, depth + 1))
                     .collect::<Result<Vec<_>, _>>()?,
             }),
 
-            TypeExpr::Quantum(inner) => Ok(TypeExpr::Quantum(Box::new(
-                self.expand_inner(inner, substitutions, state, depth + 1)?,
-            ))),
+            TypeExpr::Quantum(inner) => Ok(TypeExpr::Quantum(Box::new(self.expand_inner(
+                inner,
+                substitutions,
+                state,
+                depth + 1,
+            )?))),
 
-            TypeExpr::Linear(inner) => Ok(TypeExpr::Linear(Box::new(
-                self.expand_inner(inner, substitutions, state, depth + 1)?,
-            ))),
+            TypeExpr::Linear(inner) => Ok(TypeExpr::Linear(Box::new(self.expand_inner(
+                inner,
+                substitutions,
+                state,
+                depth + 1,
+            )?))),
 
-            TypeExpr::Affine(inner) => Ok(TypeExpr::Affine(Box::new(
-                self.expand_inner(inner, substitutions, state, depth + 1)?,
-            ))),
+            TypeExpr::Affine(inner) => Ok(TypeExpr::Affine(Box::new(self.expand_inner(
+                inner,
+                substitutions,
+                state,
+                depth + 1,
+            )?))),
 
-            TypeExpr::Temporal(inner) => Ok(TypeExpr::Temporal(Box::new(
-                self.expand_inner(inner, substitutions, state, depth + 1)?,
-            ))),
+            TypeExpr::Temporal(inner) => Ok(TypeExpr::Temporal(Box::new(self.expand_inner(
+                inner,
+                substitutions,
+                state,
+                depth + 1,
+            )?))),
 
             TypeExpr::Pi {
                 parameter,
@@ -654,12 +604,7 @@ impl TypeAliasResolver {
                         state,
                         depth + 1,
                     )?),
-                    body: Box::new(self.expand_inner(
-                        body,
-                        &nested,
-                        state,
-                        depth + 1,
-                    )?),
+                    body: Box::new(self.expand_inner(body, &nested, state, depth + 1)?),
                 })
             }
 
@@ -679,28 +624,13 @@ impl TypeAliasResolver {
                         state,
                         depth + 1,
                     )?),
-                    body: Box::new(self.expand_inner(
-                        body,
-                        &nested,
-                        state,
-                        depth + 1,
-                    )?),
+                    body: Box::new(self.expand_inner(body, &nested, state, depth + 1)?),
                 })
             }
 
             TypeExpr::Identity { left, right } => Ok(TypeExpr::Identity {
-                left: Box::new(self.expand_inner(
-                    left,
-                    substitutions,
-                    state,
-                    depth + 1,
-                )?),
-                right: Box::new(self.expand_inner(
-                    right,
-                    substitutions,
-                    state,
-                    depth + 1,
-                )?),
+                left: Box::new(self.expand_inner(left, substitutions, state, depth + 1)?),
+                right: Box::new(self.expand_inner(right, substitutions, state, depth + 1)?),
             }),
 
             TypeExpr::Hkt {
@@ -708,21 +638,14 @@ impl TypeAliasResolver {
                 argument,
             } => Ok(TypeExpr::Hkt {
                 constructor: constructor.clone(),
-                argument: Box::new(self.expand_inner(
-                    argument,
-                    substitutions,
-                    state,
-                    depth + 1,
-                )?),
+                argument: Box::new(self.expand_inner(argument, substitutions, state, depth + 1)?),
             }),
 
             TypeExpr::Extension(extension) => {
                 let arguments = extension
                     .arguments()
                     .iter()
-                    .map(|argument| {
-                        self.expand_inner(argument, substitutions, state, depth + 1)
-                    })
+                    .map(|argument| self.expand_inner(argument, substitutions, state, depth + 1))
                     .collect::<Result<Vec<_>, _>>()?;
 
                 let attributes = extension
@@ -747,10 +670,9 @@ impl TypeAliasResolver {
 
             // These forms have no child type expressions requiring alias
             // substitution. Their semantics remain with later passes.
-            TypeExpr::Never
-            | TypeExpr::Unit
-            | TypeExpr::SelfType
-            | TypeExpr::Infer => Ok(expression.clone()),
+            TypeExpr::Never | TypeExpr::Unit | TypeExpr::SelfType | TypeExpr::Infer => {
+                Ok(expression.clone())
+            }
         }
     }
 
@@ -805,33 +727,25 @@ impl TypeAliasResolver {
 
         state.stack.push(key);
 
-        let result = self.expand_inner(
-            &definition.body,
-            &substitutions,
-            state,
-            depth + 1,
-        );
+        let result = self.expand_inner(&definition.body, &substitutions, state, depth + 1);
 
         state.stack.pop();
         result
     }
 
-    fn visit(
-        &self,
-        state: &mut ExpansionState,
-        depth: usize,
-    ) -> Result<(), AliasError> {
+    fn visit(&self, state: &mut ExpansionState, depth: usize) -> Result<(), AliasError> {
         if let Some(limit) = self.policy.max_depth {
             if depth > limit {
                 return Err(AliasError::DepthLimitExceeded { limit });
             }
         }
 
-        state.work = state.work.checked_add(1).ok_or_else(|| {
-            AliasError::InternalInvariant {
+        state.work = state
+            .work
+            .checked_add(1)
+            .ok_or_else(|| AliasError::InternalInvariant {
                 message: "expansion work counter overflowed".to_owned(),
-            }
-        })?;
+            })?;
 
         if let Some(limit) = self.policy.max_work {
             if state.work > limit {
@@ -854,7 +768,12 @@ fn validate_path(path: &TypePath) -> Result<(), AliasError> {
 }
 
 fn canonical_key(path: &TypePath) -> Result<String, AliasError> {
-    if path.is_empty() || path.segments().iter().any(|part| part.as_str().trim().is_empty()) {
+    if path.is_empty()
+        || path
+            .segments()
+            .iter()
+            .any(|part| part.as_str().trim().is_empty())
+    {
         return Err(AliasError::InvalidPath {
             path: path.to_source_string(),
         });
@@ -910,10 +829,7 @@ mod tests {
         aliases
             .register(TypeAliasDefinition::new(
                 path("example::Pair"),
-                vec![
-                    TypeParameterName::from("A"),
-                    TypeParameterName::from("B"),
-                ],
+                vec![TypeParameterName::from("A"), TypeParameterName::from("B")],
                 TypeExpr::Tuple(vec![
                     TypeExpr::GenericParameter(TypeParameterName::from("A")),
                     TypeExpr::GenericParameter(TypeParameterName::from("B")),
@@ -942,9 +858,7 @@ mod tests {
                 vec![TypeParameterName::from("T")],
                 TypeExpr::Generic {
                     base: Box::new(named("Container")),
-                    arguments: vec![TypeExpr::GenericParameter(
-                        TypeParameterName::from("T"),
-                    )],
+                    arguments: vec![TypeExpr::GenericParameter(TypeParameterName::from("T"))],
                 },
             ))
             .expect("registration succeeds");
@@ -1010,9 +924,7 @@ mod tests {
                 path("example::Register"),
                 vec![TypeParameterName::from("T")],
                 TypeExpr::Array {
-                    element: Box::new(TypeExpr::GenericParameter(
-                        TypeParameterName::from("T"),
-                    )),
+                    element: Box::new(TypeExpr::GenericParameter(TypeParameterName::from("T"))),
                     length: Some(TypeValueExpr::Generic(TypeParameterName::from("N"))),
                 },
             ))
@@ -1045,11 +957,7 @@ mod tests {
     #[test]
     fn rejects_duplicate_alias_registration() {
         let mut aliases = resolver();
-        let definition = TypeAliasDefinition::new(
-            path("example::Value"),
-            vec![],
-            named("Int"),
-        );
+        let definition = TypeAliasDefinition::new(path("example::Value"), vec![], named("Int"));
 
         aliases
             .register(definition.clone())

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -50,7 +49,7 @@
 use core::fmt;
 
 use crate::frontend::ast::node::types::type_expr::{
-    LifetimeName, TypeExpr, TypeName, TypePath, TypeParameterName, TypeValueExpr,
+    LifetimeName, TypeExpr, TypeName, TypeParameterName, TypePath, TypeValueExpr,
 };
 use crate::frontend::lexer::span::Span;
 use crate::frontend::lexer::token_kind::TokenKind;
@@ -156,15 +155,11 @@ impl fmt::Display for TypeParseError {
             TypeParseErrorKind::MissingTypeArgument => {
                 f.write_str("expected a generic type argument")
             }
-            TypeParseErrorKind::MissingTupleElement => {
-                f.write_str("expected a tuple element type")
-            }
+            TypeParseErrorKind::MissingTupleElement => f.write_str("expected a tuple element type"),
             TypeParseErrorKind::MissingArrayElement => {
                 f.write_str("expected an array element type")
             }
-            TypeParseErrorKind::MissingArrayLength => {
-                f.write_str("expected an array length")
-            }
+            TypeParseErrorKind::MissingArrayLength => f.write_str("expected an array length"),
             TypeParseErrorKind::MissingFunctionReturnType => {
                 f.write_str("expected a function return type after `->`")
             }
@@ -234,11 +229,7 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
         }
     }
 
-    fn expect(
-        &mut self,
-        expected: TokenKind,
-        label: &'static str,
-    ) -> Result<(), TypeParseError> {
+    fn expect(&mut self, expected: TokenKind, label: &'static str) -> Result<(), TypeParseError> {
         if self.at(expected) {
             self.bump();
             Ok(())
@@ -253,9 +244,7 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
     fn enter(&mut self) -> Result<(), TypeParseError> {
         if let Some(maximum) = self.options.max_nesting_depth {
             if self.depth >= maximum {
-                return Err(self.error(
-                    TypeParseErrorKind::NestingBudgetExceeded { maximum },
-                ));
+                return Err(self.error(TypeParseErrorKind::NestingBudgetExceeded { maximum }));
             }
         }
 
@@ -375,9 +364,7 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
                         self.bump();
                         let inner = self.parse_union()?;
                         if !self.cursor.consume_type_closer() {
-                            return self.finish_error(
-                                TypeParseErrorKind::MissingTypeCloser,
-                            );
+                            return self.finish_error(TypeParseErrorKind::MissingTypeCloser);
                         }
                         Ok(TypeExpr::quantum(inner))
                     } else {
@@ -393,10 +380,7 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
         result
     }
 
-    fn finish_error<T>(
-        &mut self,
-        kind: TypeParseErrorKind,
-    ) -> Result<T, TypeParseError> {
+    fn finish_error<T>(&mut self, kind: TypeParseErrorKind) -> Result<T, TypeParseError> {
         self.leave();
         Err(self.error(kind))
     }
@@ -539,9 +523,9 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
 
             if self.at(TokenKind::ThinArrow) {
                 self.bump();
-                let return_type = self.parse_union().map_err(|_| {
-                    self.error(TypeParseErrorKind::MissingFunctionReturnType)
-                })?;
+                let return_type = self
+                    .parse_union()
+                    .map_err(|_| self.error(TypeParseErrorKind::MissingFunctionReturnType))?;
                 return Ok(TypeExpr::function(Vec::new(), return_type));
             }
 
@@ -555,9 +539,9 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
 
             if self.at(TokenKind::ThinArrow) {
                 self.bump();
-                let return_type = self.parse_union().map_err(|_| {
-                    self.error(TypeParseErrorKind::MissingFunctionReturnType)
-                })?;
+                let return_type = self
+                    .parse_union()
+                    .map_err(|_| self.error(TypeParseErrorKind::MissingFunctionReturnType))?;
                 return Ok(TypeExpr::function(vec![first], return_type));
             }
 
@@ -585,14 +569,12 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
 
         if self.at(TokenKind::ThinArrow) {
             self.bump();
-            let return_type = self.parse_union().map_err(|_| {
-                self.error(TypeParseErrorKind::MissingFunctionReturnType)
-            })?;
+            let return_type = self
+                .parse_union()
+                .map_err(|_| self.error(TypeParseErrorKind::MissingFunctionReturnType))?;
 
             match tuple {
-                TypeExpr::Tuple(parameters) => {
-                    Ok(TypeExpr::function(parameters, return_type))
-                }
+                TypeExpr::Tuple(parameters) => Ok(TypeExpr::function(parameters, return_type)),
                 other => Ok(TypeExpr::function(vec![other], return_type)),
             }
         } else {

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -207,10 +206,7 @@ const COMPONENT: &str = "zur.testing.portability";
 /// # Errors
 ///
 /// Returns a structured error for malformed identities.
-pub fn validate_portability_identity(
-    value: &str,
-) -> Result<(), PortabilityError> {
-
+pub fn validate_portability_identity(value: &str) -> Result<(), PortabilityError> {
     if value.is_empty() {
         return Err(PortabilityError::invalid_identity(
             "identity cannot be empty",
@@ -224,18 +220,16 @@ pub fn validate_portability_identity(
     }
 
     for segment in value.split('.') {
-
         if segment.is_empty() {
             return Err(PortabilityError::invalid_identity(
                 "identity contains an empty namespace segment",
             ));
         }
 
-        if !segment.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || byte == b'_'
-                || byte == b'-'
-        }) {
+        if !segment
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+        {
             return Err(PortabilityError::invalid_identity(
                 "identity contains unsupported characters",
             ));
@@ -258,7 +252,6 @@ pub fn validate_portability_identity(
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PortabilityError {
-
     /// An identity is invalid.
     InvalidIdentity {
         /// Diagnostic description.
@@ -309,13 +302,9 @@ pub enum PortabilityError {
 }
 
 impl PortabilityError {
-
     /// Creates an invalid-identity error.
     #[must_use]
-    pub fn invalid_identity(
-        reason: impl Into<String>,
-    ) -> Self {
-
+    pub fn invalid_identity(reason: impl Into<String>) -> Self {
         Self::InvalidIdentity {
             reason: reason.into(),
         }
@@ -323,10 +312,7 @@ impl PortabilityError {
 
     /// Creates an invalid-report error.
     #[must_use]
-    pub fn invalid_report(
-        reason: impl Into<String>,
-    ) -> Self {
-
+    pub fn invalid_report(reason: impl Into<String>) -> Self {
         Self::InvalidReport {
             reason: reason.into(),
         }
@@ -334,68 +320,38 @@ impl PortabilityError {
 }
 
 impl fmt::Display for PortabilityError {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-
             Self::InvalidIdentity { reason } => {
-                write!(
-                    formatter,
-                    "invalid portability identity: {reason}"
-                )
+                write!(formatter, "invalid portability identity: {reason}")
             }
 
             Self::DuplicateEnvironment { environment } => {
-                write!(
-                    formatter,
-                    "duplicate environment: {environment}"
-                )
+                write!(formatter, "duplicate environment: {environment}")
             }
 
             Self::DuplicateTestCase { test_case } => {
-                write!(
-                    formatter,
-                    "duplicate portability test case: {test_case}"
-                )
+                write!(formatter, "duplicate portability test case: {test_case}")
             }
 
             Self::UnknownEnvironment { environment } => {
-                write!(
-                    formatter,
-                    "unknown execution environment: {environment}"
-                )
+                write!(formatter, "unknown execution environment: {environment}")
             }
 
             Self::EnvironmentAlreadyRegistered { environment } => {
-                write!(
-                    formatter,
-                    "environment already registered: {environment}"
-                )
+                write!(formatter, "environment already registered: {environment}")
             }
 
             Self::ComparisonRejected { reason } => {
-                write!(
-                    formatter,
-                    "portability comparison rejected: {reason}"
-                )
+                write!(formatter, "portability comparison rejected: {reason}")
             }
 
             Self::InvalidReport { reason } => {
-                write!(
-                    formatter,
-                    "invalid portability report: {reason}"
-                )
+                write!(formatter, "invalid portability report: {reason}")
             }
 
             Self::InsufficientEvidence { reason } => {
-                write!(
-                    formatter,
-                    "insufficient portability evidence: {reason}"
-                )
+                write!(formatter, "insufficient portability evidence: {reason}")
             }
         }
     }
@@ -404,8 +360,7 @@ impl fmt::Display for PortabilityError {
 impl std::error::Error for PortabilityError {}
 
 /// Result type for portability testing.
-pub type PortabilityResult<T> =
-    Result<T, PortabilityError>;
+pub type PortabilityResult<T> = Result<T, PortabilityError>;
 
 // ============================================================================
 // ENVIRONMENT IDENTITY
@@ -425,24 +380,12 @@ pub type PortabilityResult<T> =
 /// - `hybrid.execution`
 /// - `distributed.cluster`
 /// - `future.photonics.execution`
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PortabilityEnvironmentId(String);
 
 impl PortabilityEnvironmentId {
-
     /// Creates a validated environment identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> PortabilityResult<Self> {
-
+    pub fn new(value: impl Into<String>) -> PortabilityResult<Self> {
         let value = value.into();
 
         validate_portability_identity(&value)?;
@@ -458,12 +401,7 @@ impl PortabilityEnvironmentId {
 }
 
 impl fmt::Display for PortabilityEnvironmentId {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -483,7 +421,6 @@ impl fmt::Display for PortabilityEnvironmentId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PortabilityExecutionMode {
-
     /// Native or freestanding execution without a required ZUR runtime.
     RuntimeFree,
 
@@ -498,14 +435,8 @@ pub enum PortabilityExecutionMode {
 }
 
 impl fmt::Display for PortabilityExecutionMode {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-
             Self::RuntimeFree => "runtime_free",
 
             Self::RuntimeEnabled => "runtime_enabled",
@@ -543,7 +474,6 @@ impl fmt::Display for PortabilityExecutionMode {
 /// Values remain descriptive metadata, not proof of availability.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortabilityEnvironment {
-
     id: PortabilityEnvironmentId,
 
     mode: PortabilityExecutionMode,
@@ -552,13 +482,8 @@ pub struct PortabilityEnvironment {
 }
 
 impl PortabilityEnvironment {
-
     /// Creates an execution environment description.
-    pub fn new(
-        id: PortabilityEnvironmentId,
-        mode: PortabilityExecutionMode,
-    ) -> Self {
-
+    pub fn new(id: PortabilityEnvironmentId, mode: PortabilityExecutionMode) -> Self {
         Self {
             id,
             mode,
@@ -575,33 +500,21 @@ impl PortabilityEnvironment {
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> PortabilityResult<Self> {
-
         let key = key.into();
         let value = value.into();
 
         validate_portability_identity(&key)?;
 
         if value.chars().any(char::is_control) {
-
-            return Err(
-                PortabilityError::invalid_identity(
-                    "environment attribute contains control characters",
-                )
-            );
+            return Err(PortabilityError::invalid_identity(
+                "environment attribute contains control characters",
+            ));
         }
 
-        if self.attributes.insert(
-            key.clone(),
-            value,
-        ).is_some() {
-
-            return Err(
-                PortabilityError::invalid_identity(
-                    format!(
-                        "duplicate environment attribute: {key}"
-                    ),
-                )
-            );
+        if self.attributes.insert(key.clone(), value).is_some() {
+            return Err(PortabilityError::invalid_identity(format!(
+                "duplicate environment attribute: {key}"
+            )));
         }
 
         Ok(self)
@@ -627,14 +540,8 @@ impl PortabilityEnvironment {
 
     /// Returns one environment attribute.
     #[must_use]
-    pub fn attribute(
-        &self,
-        key: &str,
-    ) -> Option<&str> {
-
-        self.attributes
-            .get(key)
-            .map(String::as_str)
+    pub fn attribute(&self, key: &str) -> Option<&str> {
+        self.attributes.get(key).map(String::as_str)
     }
 }
 
@@ -646,24 +553,12 @@ impl PortabilityEnvironment {
 ///
 /// The identity is independent of source-language syntax and
 /// computational domain.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PortabilityTestCaseId(String);
 
 impl PortabilityTestCaseId {
-
     /// Creates a validated test case identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> PortabilityResult<Self> {
-
+    pub fn new(value: impl Into<String>) -> PortabilityResult<Self> {
         let value = value.into();
 
         validate_portability_identity(&value)?;
@@ -679,12 +574,7 @@ impl PortabilityTestCaseId {
 }
 
 impl fmt::Display for PortabilityTestCaseId {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -703,7 +593,6 @@ impl fmt::Display for PortabilityTestCaseId {
 /// execution implementation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortabilityTestCase {
-
     id: PortabilityTestCaseId,
 
     program_identity: String,
@@ -714,7 +603,6 @@ pub struct PortabilityTestCase {
 }
 
 impl PortabilityTestCase {
-
     /// Constructs a portability test case.
     pub fn new(
         id: PortabilityTestCaseId,
@@ -722,7 +610,6 @@ impl PortabilityTestCase {
         contract_identity: impl Into<String>,
         input: Vec<u8>,
     ) -> PortabilityResult<Self> {
-
         let program_identity = program_identity.into();
         let contract_identity = contract_identity.into();
 
@@ -771,7 +658,6 @@ impl PortabilityTestCase {
 /// The request is immutable and contains no hardware-selection decision.
 #[derive(Debug, Clone)]
 pub struct PortabilityExecutionRequest {
-
     case_id: PortabilityTestCaseId,
 
     program_identity: String,
@@ -784,14 +670,9 @@ pub struct PortabilityExecutionRequest {
 }
 
 impl PortabilityExecutionRequest {
-
     /// Creates a request from a test case and execution mode.
     #[must_use]
-    pub fn new(
-        test_case: &PortabilityTestCase,
-        mode: PortabilityExecutionMode,
-    ) -> Self {
-
+    pub fn new(test_case: &PortabilityTestCase, mode: PortabilityExecutionMode) -> Self {
         Self {
             case_id: test_case.id.clone(),
             program_identity: test_case.program_identity.clone(),
@@ -843,7 +724,6 @@ impl PortabilityExecutionRequest {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PortabilityExecutionStatus {
-
     /// Execution completed successfully.
     Completed,
 
@@ -867,7 +747,6 @@ pub enum PortabilityExecutionStatus {
 }
 
 impl PortabilityExecutionStatus {
-
     /// Returns whether execution completed fully.
     #[must_use]
     pub const fn is_completed(self) -> bool {
@@ -882,14 +761,8 @@ impl PortabilityExecutionStatus {
 }
 
 impl fmt::Display for PortabilityExecutionStatus {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-
             Self::Completed => "completed",
 
             Self::PartiallyCompleted => "partially_completed",
@@ -918,7 +791,6 @@ impl fmt::Display for PortabilityExecutionStatus {
 /// for output validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortabilityObservation {
-
     status: PortabilityExecutionStatus,
 
     output: Vec<u8>,
@@ -929,7 +801,6 @@ pub struct PortabilityObservation {
 }
 
 impl PortabilityObservation {
-
     /// Creates an observation from an actual execution outcome.
     pub fn new(
         status: PortabilityExecutionStatus,
@@ -937,20 +808,15 @@ impl PortabilityObservation {
         diagnostic: Option<String>,
         evidence_reference: Option<String>,
     ) -> PortabilityResult<Self> {
-
         if let Some(reference) = &evidence_reference {
             validate_portability_identity(reference)?;
         }
 
         if let Some(message) = &diagnostic {
-
             if message.chars().any(char::is_control) {
-
-                return Err(
-                    PortabilityError::invalid_identity(
-                        "execution diagnostic contains control characters",
-                    )
-                );
+                return Err(PortabilityError::invalid_identity(
+                    "execution diagnostic contains control characters",
+                ));
             }
         }
 
@@ -958,11 +824,9 @@ impl PortabilityObservation {
             && !output.is_empty()
             && status == PortabilityExecutionStatus::Unsupported
         {
-            return Err(
-                PortabilityError::invalid_identity(
-                    "unsupported execution cannot provide a completed output",
-                )
-            );
+            return Err(PortabilityError::invalid_identity(
+                "unsupported execution cannot provide a completed output",
+            ));
         }
 
         Ok(Self {
@@ -1025,7 +889,6 @@ impl PortabilityObservation {
 ///
 /// It must preserve the semantic contract supplied in the request.
 pub trait PortabilityExecutionAdapter: Send + Sync {
-
     /// Executes one portability test request.
     ///
     /// An error indicates that the adapter could not produce a
@@ -1047,7 +910,6 @@ pub trait PortabilityExecutionAdapter: Send + Sync {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum PortabilityComparison {
-
     /// Observations satisfy the declared semantic equivalence policy.
     Equivalent,
 
@@ -1059,14 +921,8 @@ pub enum PortabilityComparison {
 }
 
 impl fmt::Display for PortabilityComparison {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-
             Self::Equivalent => "equivalent",
 
             Self::Different => "different",
@@ -1094,7 +950,6 @@ impl fmt::Display for PortabilityComparison {
 ///
 /// It must not silently weaken program guarantees.
 pub trait PortabilityComparisonPolicy: Send + Sync {
-
     /// Returns a stable comparison policy identity.
     fn id(&self) -> &str;
 
@@ -1116,7 +971,6 @@ pub trait PortabilityComparisonPolicy: Send + Sync {
 pub struct ExactOutputComparison;
 
 impl PortabilityComparisonPolicy for ExactOutputComparison {
-
     fn id(&self) -> &str {
         "zamani.portability.exact_output"
     }
@@ -1126,20 +980,15 @@ impl PortabilityComparisonPolicy for ExactOutputComparison {
         left: &PortabilityObservation,
         right: &PortabilityObservation,
     ) -> PortabilityResult<PortabilityComparison> {
-
-        if !left.status().permits_comparison()
-            || !right.status().permits_comparison()
-        {
+        if !left.status().permits_comparison() || !right.status().permits_comparison() {
             return Ok(PortabilityComparison::Inconclusive);
         }
 
-        Ok(
-            if left.output() == right.output() {
-                PortabilityComparison::Equivalent
-            } else {
-                PortabilityComparison::Different
-            }
-        )
+        Ok(if left.output() == right.output() {
+            PortabilityComparison::Equivalent
+        } else {
+            PortabilityComparison::Different
+        })
     }
 }
 
@@ -1153,7 +1002,6 @@ impl PortabilityComparisonPolicy for ExactOutputComparison {
 ///
 /// No global cancellation state is used.
 pub trait PortabilityCancellation: Send + Sync {
-
     /// Returns whether the current test should stop.
     fn is_cancelled(&self) -> bool;
 }
@@ -1163,7 +1011,6 @@ pub trait PortabilityCancellation: Send + Sync {
 pub struct NeverCancelled;
 
 impl PortabilityCancellation for NeverCancelled {
-
     fn is_cancelled(&self) -> bool {
         false
     }
@@ -1176,7 +1023,6 @@ impl PortabilityCancellation for NeverCancelled {
 /// Recorded execution in one environment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortabilityExecutionRecord {
-
     environment: PortabilityEnvironmentId,
 
     case_id: PortabilityTestCaseId,
@@ -1189,7 +1035,6 @@ pub struct PortabilityExecutionRecord {
 }
 
 impl PortabilityExecutionRecord {
-
     /// Returns the environment identity.
     #[must_use]
     pub fn environment(&self) -> &PortabilityEnvironmentId {
@@ -1228,7 +1073,6 @@ impl PortabilityExecutionRecord {
 /// Result of comparing two execution environments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortabilityFinding {
-
     case_id: PortabilityTestCaseId,
 
     left: PortabilityEnvironmentId,
@@ -1241,7 +1085,6 @@ pub struct PortabilityFinding {
 }
 
 impl PortabilityFinding {
-
     /// Returns the test case identity.
     #[must_use]
     pub fn case_id(&self) -> &PortabilityTestCaseId {
@@ -1291,7 +1134,6 @@ impl PortabilityFinding {
 /// An empty report never establishes portability.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PortabilityReport {
-
     policy_identity: String,
 
     executions: Vec<PortabilityExecutionRecord>,
@@ -1304,7 +1146,6 @@ pub struct PortabilityReport {
 }
 
 impl PortabilityReport {
-
     /// Creates an empty report.
     ///
     /// An empty report is not portable.
@@ -1346,90 +1187,63 @@ impl PortabilityReport {
     /// Returns the number of successful executions.
     #[must_use]
     pub fn completed_execution_count(&self) -> usize {
-
         self.executions
             .iter()
-            .filter(|record| {
-                record.status().is_completed()
-            })
+            .filter(|record| record.status().is_completed())
             .count()
     }
 
     /// Returns the number of failed executions.
     #[must_use]
     pub fn failed_execution_count(&self) -> usize {
-
         self.executions
             .iter()
-            .filter(|record| {
-                record.status()
-                    == PortabilityExecutionStatus::Failed
-            })
+            .filter(|record| record.status() == PortabilityExecutionStatus::Failed)
             .count()
     }
 
     /// Returns the number of unsupported executions.
     #[must_use]
     pub fn unsupported_execution_count(&self) -> usize {
-
         self.executions
             .iter()
-            .filter(|record| {
-                record.status()
-                    == PortabilityExecutionStatus::Unsupported
-            })
+            .filter(|record| record.status() == PortabilityExecutionStatus::Unsupported)
             .count()
     }
 
     /// Returns the number of cancelled executions.
     #[must_use]
     pub fn cancelled_execution_count(&self) -> usize {
-
         self.executions
             .iter()
-            .filter(|record| {
-                record.status()
-                    == PortabilityExecutionStatus::Cancelled
-            })
+            .filter(|record| record.status() == PortabilityExecutionStatus::Cancelled)
             .count()
     }
 
     /// Returns the number of equivalent comparisons.
     #[must_use]
     pub fn equivalent_count(&self) -> usize {
-
         self.findings
             .iter()
-            .filter(|finding| {
-                finding.comparison()
-                    == PortabilityComparison::Equivalent
-            })
+            .filter(|finding| finding.comparison() == PortabilityComparison::Equivalent)
             .count()
     }
 
     /// Returns the number of different comparisons.
     #[must_use]
     pub fn different_count(&self) -> usize {
-
         self.findings
             .iter()
-            .filter(|finding| {
-                finding.comparison()
-                    == PortabilityComparison::Different
-            })
+            .filter(|finding| finding.comparison() == PortabilityComparison::Different)
             .count()
     }
 
     /// Returns the number of inconclusive comparisons.
     #[must_use]
     pub fn inconclusive_count(&self) -> usize {
-
         self.findings
             .iter()
-            .filter(|finding| {
-                finding.comparison()
-                    == PortabilityComparison::Inconclusive
-            })
+            .filter(|finding| finding.comparison() == PortabilityComparison::Inconclusive)
             .count()
     }
 
@@ -1438,16 +1252,13 @@ impl PortabilityReport {
     /// This method deliberately rejects incomplete evidence.
     #[must_use]
     pub fn is_portable(&self) -> bool {
-
-        if self.required_environments < 2
-            || self.required_test_cases == 0
-        {
+        if self.required_environments < 2 || self.required_test_cases == 0 {
             return false;
         }
 
-        let expected_executions =
-            self.required_environments
-                .checked_mul(self.required_test_cases);
+        let expected_executions = self
+            .required_environments
+            .checked_mul(self.required_test_cases);
 
         let Some(expected_executions) = expected_executions else {
             return false;
@@ -1457,18 +1268,18 @@ impl PortabilityReport {
             return false;
         }
 
-        if self.executions.iter().any(|record| {
-            !record.status().is_completed()
-                || record.observation().is_none()
-        }) {
+        if self
+            .executions
+            .iter()
+            .any(|record| !record.status().is_completed() || record.observation().is_none())
+        {
             return false;
         }
 
-        self.findings.iter().all(|finding| {
-            finding.comparison()
-                == PortabilityComparison::Equivalent
-        }) && self.findings.len()
-            == self.expected_comparison_count()
+        self.findings
+            .iter()
+            .all(|finding| finding.comparison() == PortabilityComparison::Equivalent)
+            && self.findings.len() == self.expected_comparison_count()
     }
 
     /// Returns whether any comparison established a semantic difference.
@@ -1480,13 +1291,13 @@ impl PortabilityReport {
     /// Returns whether evidence is incomplete.
     #[must_use]
     pub fn has_incomplete_evidence(&self) -> bool {
-
-        self.executions.iter().any(|record| {
-            !record.status().is_completed()
-        }) || self.findings.iter().any(|finding| {
-            finding.comparison()
-                == PortabilityComparison::Inconclusive
-        })
+        self.executions
+            .iter()
+            .any(|record| !record.status().is_completed())
+            || self
+                .findings
+                .iter()
+                .any(|finding| finding.comparison() == PortabilityComparison::Inconclusive)
     }
 
     /// Returns the expected number of pairwise comparisons.
@@ -1494,15 +1305,10 @@ impl PortabilityReport {
     /// The calculation uses checked arithmetic.
     #[must_use]
     pub fn expected_comparison_count(&self) -> usize {
-
         self.required_environments
-            .checked_mul(
-                self.required_environments.saturating_sub(1)
-            )
+            .checked_mul(self.required_environments.saturating_sub(1))
             .and_then(|value| value.checked_div(2))
-            .and_then(|pairs| {
-                pairs.checked_mul(self.required_test_cases)
-            })
+            .and_then(|pairs| pairs.checked_mul(self.required_test_cases))
             .unwrap_or(usize::MAX)
     }
 
@@ -1513,34 +1319,24 @@ impl PortabilityReport {
     /// Returns an error when report records contain inconsistent
     /// identities or duplicated execution entries.
     pub fn validate(&self) -> PortabilityResult<()> {
-
         let mut executions = std::collections::BTreeSet::new();
 
         for record in &self.executions {
-
-            if !executions.insert((
-                record.environment().clone(),
-                record.case_id().clone(),
-            )) {
-                return Err(
-                    PortabilityError::invalid_report(
-                        "duplicate environment/test-case execution",
-                    )
-                );
+            if !executions.insert((record.environment().clone(), record.case_id().clone())) {
+                return Err(PortabilityError::invalid_report(
+                    "duplicate environment/test-case execution",
+                ));
             }
 
             if record.status().is_completed()
-                != record.observation()
-                    .map(|observation| {
-                        observation.status().is_completed()
-                    })
+                != record
+                    .observation()
+                    .map(|observation| observation.status().is_completed())
                     .unwrap_or(false)
             {
-                return Err(
-                    PortabilityError::invalid_report(
-                        "execution record and observation status disagree",
-                    )
-                );
+                return Err(PortabilityError::invalid_report(
+                    "execution record and observation status disagree",
+                ));
             }
         }
 
@@ -1564,15 +1360,10 @@ impl PortabilityReport {
 /// The tester does not own provider lifecycle.
 #[derive(Debug, Default)]
 pub struct PortabilityTester {
-
-    environments: BTreeMap<
-        PortabilityEnvironmentId,
-        PortabilityEnvironment,
-    >,
+    environments: BTreeMap<PortabilityEnvironmentId, PortabilityEnvironment>,
 }
 
 impl PortabilityTester {
-
     /// Creates an empty portability tester.
     #[must_use]
     pub fn new() -> Self {
@@ -1586,16 +1377,12 @@ impl PortabilityTester {
         &mut self,
         environment: PortabilityEnvironment,
     ) -> PortabilityResult<()> {
-
         let id = environment.id().clone();
 
         if self.environments.contains_key(&id) {
-
-            return Err(
-                PortabilityError::DuplicateEnvironment {
-                    environment: id.to_string(),
-                }
-            );
+            return Err(PortabilityError::DuplicateEnvironment {
+                environment: id.to_string(),
+            });
         }
 
         self.environments.insert(id, environment);
@@ -1605,10 +1392,7 @@ impl PortabilityTester {
 
     /// Returns registered environments in deterministic order.
     #[must_use]
-    pub fn environments(
-        &self,
-    ) -> impl Iterator<Item = &PortabilityEnvironment> {
-
+    pub fn environments(&self) -> impl Iterator<Item = &PortabilityEnvironment> {
         self.environments.values()
     }
 
@@ -1640,66 +1424,45 @@ impl PortabilityTester {
     pub fn run<P>(
         &self,
         test_cases: &[PortabilityTestCase],
-        adapters: &BTreeMap<
-            PortabilityEnvironmentId,
-            &dyn PortabilityExecutionAdapter,
-        >,
+        adapters: &BTreeMap<PortabilityEnvironmentId, &dyn PortabilityExecutionAdapter>,
         policy: &P,
         cancellation: &dyn PortabilityCancellation,
     ) -> PortabilityResult<PortabilityReport>
     where
         P: PortabilityComparisonPolicy + ?Sized,
     {
-
         if self.environments.len() < 2 {
-
-            return Err(
-                PortabilityError::InsufficientEvidence {
-                    reason: String::from(
-                        "at least two distinct execution environments \
+            return Err(PortabilityError::InsufficientEvidence {
+                reason: String::from(
+                    "at least two distinct execution environments \
                          are required",
-                    ),
-                }
-            );
+                ),
+            });
         }
 
         if test_cases.is_empty() {
-
-            return Err(
-                PortabilityError::InsufficientEvidence {
-                    reason: String::from(
-                        "at least one portability test case is required",
-                    ),
-                }
-            );
+            return Err(PortabilityError::InsufficientEvidence {
+                reason: String::from("at least one portability test case is required"),
+            });
         }
 
         validate_portability_identity(policy.id())?;
 
-        let mut case_ids =
-            std::collections::BTreeSet::new();
+        let mut case_ids = std::collections::BTreeSet::new();
 
         for test_case in test_cases {
-
             if !case_ids.insert(test_case.id().clone()) {
-
-                return Err(
-                    PortabilityError::DuplicateTestCase {
-                        test_case: test_case.id().to_string(),
-                    }
-                );
+                return Err(PortabilityError::DuplicateTestCase {
+                    test_case: test_case.id().to_string(),
+                });
             }
         }
 
         for environment in self.environments.values() {
-
             if !adapters.contains_key(environment.id()) {
-
-                return Err(
-                    PortabilityError::UnknownEnvironment {
-                        environment: environment.id().to_string(),
-                    }
-                );
+                return Err(PortabilityError::UnknownEnvironment {
+                    environment: environment.id().to_string(),
+                });
             }
         }
 
@@ -1716,84 +1479,61 @@ impl PortabilityTester {
         // --------------------------------------------------------------------
 
         for test_case in test_cases {
-
-            let mut observations = BTreeMap::<
-                PortabilityEnvironmentId,
-                PortabilityObservation,
-            >::new();
+            let mut observations =
+                BTreeMap::<PortabilityEnvironmentId, PortabilityObservation>::new();
 
             for environment in self.environments.values() {
-
                 if cancellation.is_cancelled() {
-
-                    report.executions.push(
-                        PortabilityExecutionRecord {
-                            environment: environment.id().clone(),
-                            case_id: test_case.id().clone(),
-                            mode: environment.mode(),
-                            observation: None,
-                            status: PortabilityExecutionStatus::Cancelled,
-                        }
-                    );
+                    report.executions.push(PortabilityExecutionRecord {
+                        environment: environment.id().clone(),
+                        case_id: test_case.id().clone(),
+                        mode: environment.mode(),
+                        observation: None,
+                        status: PortabilityExecutionStatus::Cancelled,
+                    });
 
                     continue;
                 }
 
-                let adapter = adapters
-                    .get(environment.id())
-                    .ok_or_else(|| {
-                        PortabilityError::UnknownEnvironment {
-                            environment: environment.id().to_string(),
-                        }
-                    })?;
+                let adapter = adapters.get(environment.id()).ok_or_else(|| {
+                    PortabilityError::UnknownEnvironment {
+                        environment: environment.id().to_string(),
+                    }
+                })?;
 
-                let request = PortabilityExecutionRequest::new(
-                    test_case,
-                    environment.mode(),
-                );
+                let request = PortabilityExecutionRequest::new(test_case, environment.mode());
 
                 // Catch adapter panics when unwinding is enabled.
                 //
                 // A panic is never converted into successful execution.
 
-                let execution = catch_unwind(
-                    AssertUnwindSafe(|| {
-                        adapter.execute(&request)
-                    })
-                );
+                let execution = catch_unwind(AssertUnwindSafe(|| adapter.execute(&request)));
 
                 let observation = match execution {
-
                     Ok(Ok(observation)) => observation,
 
                     Ok(Err(error)) => {
-
                         let _ = error;
 
-                        report.executions.push(
-                            PortabilityExecutionRecord {
-                                environment: environment.id().clone(),
-                                case_id: test_case.id().clone(),
-                                mode: environment.mode(),
-                                observation: None,
-                                status: PortabilityExecutionStatus::Failed,
-                            }
-                        );
+                        report.executions.push(PortabilityExecutionRecord {
+                            environment: environment.id().clone(),
+                            case_id: test_case.id().clone(),
+                            mode: environment.mode(),
+                            observation: None,
+                            status: PortabilityExecutionStatus::Failed,
+                        });
 
                         continue;
                     }
 
                     Err(_) => {
-
-                        report.executions.push(
-                            PortabilityExecutionRecord {
-                                environment: environment.id().clone(),
-                                case_id: test_case.id().clone(),
-                                mode: environment.mode(),
-                                observation: None,
-                                status: PortabilityExecutionStatus::Failed,
-                            }
-                        );
+                        report.executions.push(PortabilityExecutionRecord {
+                            environment: environment.id().clone(),
+                            case_id: test_case.id().clone(),
+                            mode: environment.mode(),
+                            observation: None,
+                            status: PortabilityExecutionStatus::Failed,
+                        });
 
                         continue;
                     }
@@ -1802,22 +1542,16 @@ impl PortabilityTester {
                 let status = observation.status();
 
                 if status.is_completed() {
-
-                    observations.insert(
-                        environment.id().clone(),
-                        observation.clone(),
-                    );
+                    observations.insert(environment.id().clone(), observation.clone());
                 }
 
-                report.executions.push(
-                    PortabilityExecutionRecord {
-                        environment: environment.id().clone(),
-                        case_id: test_case.id().clone(),
-                        mode: environment.mode(),
-                        observation: Some(observation),
-                        status,
-                    }
-                );
+                report.executions.push(PortabilityExecutionRecord {
+                    environment: environment.id().clone(),
+                    case_id: test_case.id().clone(),
+                    mode: environment.mode(),
+                    observation: Some(observation),
+                    status,
+                });
             }
 
             // ----------------------------------------------------------------
@@ -1830,48 +1564,39 @@ impl PortabilityTester {
 
             let mut previous = completed_iter.next();
 
-            while let Some((right_id, right_observation)) =
-                completed_iter.next()
-            {
-
+            while let Some((right_id, right_observation)) = completed_iter.next() {
                 let Some((left_id, left_observation)) = previous else {
                     previous = Some((right_id, right_observation));
                     continue;
                 };
 
-                let comparison = catch_unwind(
-                    AssertUnwindSafe(|| {
-                        policy.compare(
-                            left_observation,
-                            right_observation,
-                        )
-                    })
-                );
+                let comparison = catch_unwind(AssertUnwindSafe(|| {
+                    policy.compare(left_observation, right_observation)
+                }));
 
                 let (result, message) = match comparison {
-
                     Ok(Ok(result)) => {
-
                         let message = match result {
-
-                            PortabilityComparison::Equivalent =>
+                            PortabilityComparison::Equivalent => {
                                 "observations satisfy the declared \
-                                 semantic equivalence policy",
+                                 semantic equivalence policy"
+                            }
 
-                            PortabilityComparison::Different =>
+                            PortabilityComparison::Different => {
                                 "observations differ under the declared \
-                                 semantic equivalence policy",
+                                 semantic equivalence policy"
+                            }
 
-                            PortabilityComparison::Inconclusive =>
+                            PortabilityComparison::Inconclusive => {
                                 "available evidence cannot establish \
-                                 semantic equivalence",
+                                 semantic equivalence"
+                            }
                         };
 
                         (result, message.to_owned())
                     }
 
                     Ok(Err(error)) => {
-
                         let _ = error;
 
                         (
@@ -1883,26 +1608,19 @@ impl PortabilityTester {
                         )
                     }
 
-                    Err(_) => {
-
-                        (
-                            PortabilityComparison::Inconclusive,
-                            String::from(
-                                "comparison policy terminated unexpectedly",
-                            ),
-                        )
-                    }
+                    Err(_) => (
+                        PortabilityComparison::Inconclusive,
+                        String::from("comparison policy terminated unexpectedly"),
+                    ),
                 };
 
-                report.findings.push(
-                    PortabilityFinding {
-                        case_id: test_case.id().clone(),
-                        left: left_id.clone(),
-                        right: right_id.clone(),
-                        comparison: result,
-                        message,
-                    }
-                );
+                report.findings.push(PortabilityFinding {
+                    case_id: test_case.id().clone(),
+                    left: left_id.clone(),
+                    right: right_id.clone(),
+                    comparison: result,
+                    message,
+                });
 
                 previous = Some((right_id, right_observation));
             }
@@ -1925,56 +1643,37 @@ impl PortabilityTester {
         report.findings.clear();
 
         for test_case in test_cases {
-
-            let completed: Vec<_> = report.executions
+            let completed: Vec<_> = report
+                .executions
                 .iter()
                 .filter(|record| {
-                    record.case_id() == test_case.id()
-                        && record.status().is_completed()
+                    record.case_id() == test_case.id() && record.status().is_completed()
                 })
                 .filter_map(|record| {
-                    record.observation().map(|observation| {
-                        (
-                            record.environment().clone(),
-                            observation,
-                        )
-                    })
+                    record
+                        .observation()
+                        .map(|observation| (record.environment().clone(), observation))
                 })
                 .collect();
 
             for left_index in 0..completed.len() {
-
                 for right_index in (left_index + 1)..completed.len() {
+                    let (left_id, left_observation) = &completed[left_index];
 
-                    let (left_id, left_observation) =
-                        &completed[left_index];
+                    let (right_id, right_observation) = &completed[right_index];
 
-                    let (right_id, right_observation) =
-                        &completed[right_index];
-
-                    let comparison = catch_unwind(
-                        AssertUnwindSafe(|| {
-                            policy.compare(
-                                left_observation,
-                                right_observation,
-                            )
-                        })
-                    );
+                    let comparison = catch_unwind(AssertUnwindSafe(|| {
+                        policy.compare(left_observation, right_observation)
+                    }));
 
                     let (result, message) = match comparison {
-
                         Ok(Ok(result)) => {
-
                             let message = match result {
+                                PortabilityComparison::Equivalent => "observations are equivalent",
 
-                                PortabilityComparison::Equivalent =>
-                                    "observations are equivalent",
+                                PortabilityComparison::Different => "observations are different",
 
-                                PortabilityComparison::Different =>
-                                    "observations are different",
-
-                                PortabilityComparison::Inconclusive =>
-                                    "comparison is inconclusive",
+                                PortabilityComparison::Inconclusive => "comparison is inconclusive",
                             };
 
                             (result, message.to_owned())
@@ -1982,28 +1681,22 @@ impl PortabilityTester {
 
                         Ok(Err(_)) => (
                             PortabilityComparison::Inconclusive,
-                            String::from(
-                                "comparison policy returned an error",
-                            ),
+                            String::from("comparison policy returned an error"),
                         ),
 
                         Err(_) => (
                             PortabilityComparison::Inconclusive,
-                            String::from(
-                                "comparison policy panicked",
-                            ),
+                            String::from("comparison policy panicked"),
                         ),
                     };
 
-                    report.findings.push(
-                        PortabilityFinding {
-                            case_id: test_case.id().clone(),
-                            left: left_id.clone(),
-                            right: right_id.clone(),
-                            comparison: result,
-                            message,
-                        }
-                    );
+                    report.findings.push(PortabilityFinding {
+                        case_id: test_case.id().clone(),
+                        left: left_id.clone(),
+                        right: right_id.clone(),
+                        comparison: result,
+                        message,
+                    });
                 }
             }
         }
@@ -2029,55 +1722,37 @@ mod tests {
     }
 
     impl PortabilityExecutionAdapter for StaticAdapter {
-
         fn execute(
             &self,
             _request: &PortabilityExecutionRequest,
         ) -> PortabilityResult<PortabilityObservation> {
-
-            PortabilityObservation::new(
-                self.status,
-                self.output.clone(),
-                None,
-                None,
-            )
+            PortabilityObservation::new(self.status, self.output.clone(), None, None)
         }
     }
 
     struct FailingAdapter;
 
     impl PortabilityExecutionAdapter for FailingAdapter {
-
         fn execute(
             &self,
             _request: &PortabilityExecutionRequest,
         ) -> PortabilityResult<PortabilityObservation> {
-
-            Err(
-                PortabilityError::invalid_identity(
-                    "test execution failed",
-                )
-            )
+            Err(PortabilityError::invalid_identity("test execution failed"))
         }
     }
 
     struct PanickingAdapter;
 
     impl PortabilityExecutionAdapter for PanickingAdapter {
-
         fn execute(
             &self,
             _request: &PortabilityExecutionRequest,
         ) -> PortabilityResult<PortabilityObservation> {
-
             panic!("simulated adapter failure");
         }
     }
 
-    fn environment(
-        name: &str,
-    ) -> PortabilityEnvironment {
-
+    fn environment(name: &str) -> PortabilityEnvironment {
         PortabilityEnvironment::new(
             PortabilityEnvironmentId::new(name).unwrap(),
             PortabilityExecutionMode::RuntimeFree,
@@ -2085,12 +1760,8 @@ mod tests {
     }
 
     fn test_case() -> PortabilityTestCase {
-
         PortabilityTestCase::new(
-            PortabilityTestCaseId::new(
-                "classical.basic",
-            )
-            .unwrap(),
+            PortabilityTestCaseId::new("classical.basic").unwrap(),
             "program.example",
             "semantic.contract.v1",
             vec![1, 2, 3],
@@ -2100,49 +1771,27 @@ mod tests {
 
     #[test]
     fn environment_identity_is_open_world() {
+        let id = PortabilityEnvironmentId::new("future.photonics.execution").unwrap();
 
-        let id = PortabilityEnvironmentId::new(
-            "future.photonics.execution",
-        )
-        .unwrap();
-
-        assert_eq!(
-            id.as_str(),
-            "future.photonics.execution",
-        );
+        assert_eq!(id.as_str(), "future.photonics.execution",);
     }
 
     #[test]
     fn invalid_environment_identity_is_rejected() {
+        assert!(PortabilityEnvironmentId::new("").is_err());
 
-        assert!(
-            PortabilityEnvironmentId::new("").is_err()
-        );
+        assert!(PortabilityEnvironmentId::new(".provider").is_err());
 
-        assert!(
-            PortabilityEnvironmentId::new(".provider").is_err()
-        );
+        assert!(PortabilityEnvironmentId::new("provider.").is_err());
 
-        assert!(
-            PortabilityEnvironmentId::new("provider.").is_err()
-        );
-
-        assert!(
-            PortabilityEnvironmentId::new("provider..execution").is_err()
-        );
+        assert!(PortabilityEnvironmentId::new("provider..execution").is_err());
     }
 
     #[test]
     fn environment_metadata_is_extensible() {
-
-        let environment = environment(
-            "classical.local",
-        )
-        .with_attribute(
-            "platform.architecture",
-            "test-architecture",
-        )
-        .unwrap();
+        let environment = environment("classical.local")
+            .with_attribute("platform.architecture", "test-architecture")
+            .unwrap();
 
         assert_eq!(
             environment.attribute("platform.architecture"),
@@ -2152,134 +1801,92 @@ mod tests {
 
     #[test]
     fn duplicate_environment_attribute_is_rejected() {
-
-        let result = environment(
-            "classical.local",
-        )
-        .with_attribute(
-            "platform.architecture",
-            "first",
-        )
-        .unwrap()
-        .with_attribute(
-            "platform.architecture",
-            "second",
-        );
+        let result = environment("classical.local")
+            .with_attribute("platform.architecture", "first")
+            .unwrap()
+            .with_attribute("platform.architecture", "second");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn empty_tester_does_not_claim_portability() {
-
         let tester = PortabilityTester::new();
 
-        assert_eq!(
-            tester.environment_count(),
-            0,
-        );
+        assert_eq!(tester.environment_count(), 0,);
 
-        assert!(
-            !PortabilityReport::new().is_portable()
-        );
+        assert!(!PortabilityReport::new().is_portable());
     }
 
     #[test]
     fn duplicate_environment_registration_is_rejected() {
-
         let mut tester = PortabilityTester::new();
 
-        tester.register_environment(
-            environment("classical.local"),
-        ).unwrap();
+        tester
+            .register_environment(environment("classical.local"))
+            .unwrap();
 
-        assert!(
-            tester.register_environment(
-                environment("classical.local"),
-            ).is_err()
-        );
+        assert!(tester
+            .register_environment(environment("classical.local"),)
+            .is_err());
     }
 
     #[test]
     fn exact_comparison_accepts_equal_outputs() {
-
         let left = PortabilityObservation::new(
             PortabilityExecutionStatus::Completed,
             vec![1, 2, 3],
             None,
             None,
-        ).unwrap();
+        )
+        .unwrap();
 
         let right = left.clone();
 
-        let result = ExactOutputComparison.compare(
-            &left,
-            &right,
-        ).unwrap();
+        let result = ExactOutputComparison.compare(&left, &right).unwrap();
 
-        assert_eq!(
-            result,
-            PortabilityComparison::Equivalent,
-        );
+        assert_eq!(result, PortabilityComparison::Equivalent,);
     }
 
     #[test]
     fn exact_comparison_rejects_different_outputs() {
+        let left =
+            PortabilityObservation::new(PortabilityExecutionStatus::Completed, vec![1], None, None)
+                .unwrap();
 
-        let left = PortabilityObservation::new(
-            PortabilityExecutionStatus::Completed,
-            vec![1],
-            None,
-            None,
-        ).unwrap();
+        let right =
+            PortabilityObservation::new(PortabilityExecutionStatus::Completed, vec![2], None, None)
+                .unwrap();
 
-        let right = PortabilityObservation::new(
-            PortabilityExecutionStatus::Completed,
-            vec![2],
-            None,
-            None,
-        ).unwrap();
+        let result = ExactOutputComparison.compare(&left, &right).unwrap();
 
-        let result = ExactOutputComparison.compare(
-            &left,
-            &right,
-        ).unwrap();
-
-        assert_eq!(
-            result,
-            PortabilityComparison::Different,
-        );
+        assert_eq!(result, PortabilityComparison::Different,);
     }
 
     #[test]
     fn unsupported_execution_is_not_comparable() {
-
         let unsupported = PortabilityObservation::new(
             PortabilityExecutionStatus::Unsupported,
             Vec::new(),
             Some(String::from("not supported")),
             None,
-        ).unwrap();
+        )
+        .unwrap();
 
-        let completed = PortabilityObservation::new(
-            PortabilityExecutionStatus::Completed,
-            vec![1],
-            None,
-            None,
-        ).unwrap();
+        let completed =
+            PortabilityObservation::new(PortabilityExecutionStatus::Completed, vec![1], None, None)
+                .unwrap();
 
         assert_eq!(
-            ExactOutputComparison.compare(
-                &unsupported,
-                &completed,
-            ).unwrap(),
+            ExactOutputComparison
+                .compare(&unsupported, &completed,)
+                .unwrap(),
             PortabilityComparison::Inconclusive,
         );
     }
 
     #[test]
     fn successful_cross_environment_execution_establishes_portability() {
-
         let mut tester = PortabilityTester::new();
 
         let first = environment("classical.local");
@@ -2310,29 +1917,24 @@ mod tests {
             &second_adapter as &dyn PortabilityExecutionAdapter,
         );
 
-        let report = tester.run(
-            &[test_case()],
-            &adapters,
-            &ExactOutputComparison,
-            &NeverCancelled,
-        ).unwrap();
+        let report = tester
+            .run(
+                &[test_case()],
+                &adapters,
+                &ExactOutputComparison,
+                &NeverCancelled,
+            )
+            .unwrap();
 
         assert!(report.is_portable());
 
-        assert_eq!(
-            report.completed_execution_count(),
-            2,
-        );
+        assert_eq!(report.completed_execution_count(), 2,);
 
-        assert_eq!(
-            report.equivalent_count(),
-            1,
-        );
+        assert_eq!(report.equivalent_count(), 1,);
     }
 
     #[test]
     fn different_outputs_do_not_establish_portability() {
-
         let mut tester = PortabilityTester::new();
 
         let first = environment("classical.local");
@@ -2363,24 +1965,22 @@ mod tests {
             &second_adapter as &dyn PortabilityExecutionAdapter,
         );
 
-        let report = tester.run(
-            &[test_case()],
-            &adapters,
-            &ExactOutputComparison,
-            &NeverCancelled,
-        ).unwrap();
+        let report = tester
+            .run(
+                &[test_case()],
+                &adapters,
+                &ExactOutputComparison,
+                &NeverCancelled,
+            )
+            .unwrap();
 
         assert!(!report.is_portable());
 
-        assert_eq!(
-            report.different_count(),
-            1,
-        );
+        assert_eq!(report.different_count(), 1,);
     }
 
     #[test]
     fn failed_execution_does_not_claim_portability() {
-
         let mut tester = PortabilityTester::new();
 
         let first = environment("classical.local");
@@ -2408,24 +2008,22 @@ mod tests {
             &second_adapter as &dyn PortabilityExecutionAdapter,
         );
 
-        let report = tester.run(
-            &[test_case()],
-            &adapters,
-            &ExactOutputComparison,
-            &NeverCancelled,
-        ).unwrap();
+        let report = tester
+            .run(
+                &[test_case()],
+                &adapters,
+                &ExactOutputComparison,
+                &NeverCancelled,
+            )
+            .unwrap();
 
         assert!(!report.is_portable());
 
-        assert_eq!(
-            report.failed_execution_count(),
-            1,
-        );
+        assert_eq!(report.failed_execution_count(), 1,);
     }
 
     #[test]
     fn adapter_panic_does_not_claim_success() {
-
         let mut tester = PortabilityTester::new();
 
         let first = environment("classical.local");
@@ -2453,28 +2051,25 @@ mod tests {
             &second_adapter as &dyn PortabilityExecutionAdapter,
         );
 
-        let report = tester.run(
-            &[test_case()],
-            &adapters,
-            &ExactOutputComparison,
-            &NeverCancelled,
-        ).unwrap();
+        let report = tester
+            .run(
+                &[test_case()],
+                &adapters,
+                &ExactOutputComparison,
+                &NeverCancelled,
+            )
+            .unwrap();
 
         assert!(!report.is_portable());
 
-        assert_eq!(
-            report.failed_execution_count(),
-            1,
-        );
+        assert_eq!(report.failed_execution_count(), 1,);
     }
 
     #[test]
     fn cancellation_does_not_claim_portability() {
-
         struct CancelImmediately;
 
         impl PortabilityCancellation for CancelImmediately {
-
             fn is_cancelled(&self) -> bool {
                 true
             }
@@ -2510,24 +2105,22 @@ mod tests {
             &second_adapter as &dyn PortabilityExecutionAdapter,
         );
 
-        let report = tester.run(
-            &[test_case()],
-            &adapters,
-            &ExactOutputComparison,
-            &CancelImmediately,
-        ).unwrap();
+        let report = tester
+            .run(
+                &[test_case()],
+                &adapters,
+                &ExactOutputComparison,
+                &CancelImmediately,
+            )
+            .unwrap();
 
         assert!(!report.is_portable());
 
-        assert_eq!(
-            report.cancelled_execution_count(),
-            2,
-        );
+        assert_eq!(report.cancelled_execution_count(), 2,);
     }
 
     #[test]
     fn multiple_environment_comparisons_are_pairwise() {
-
         let mut tester = PortabilityTester::new();
 
         let environments = [
@@ -2553,12 +2146,8 @@ mod tests {
 
         let mut adapters = BTreeMap::new();
 
-        for (environment, adapter) in
-            environments.iter().zip(adapters_owned.iter())
-        {
-            tester.register_environment(
-                environment.clone(),
-            ).unwrap();
+        for (environment, adapter) in environments.iter().zip(adapters_owned.iter()) {
+            tester.register_environment(environment.clone()).unwrap();
 
             adapters.insert(
                 environment.id().clone(),
@@ -2566,42 +2155,33 @@ mod tests {
             );
         }
 
-        let report = tester.run(
-            &[test_case()],
-            &adapters,
-            &ExactOutputComparison,
-            &NeverCancelled,
-        ).unwrap();
+        let report = tester
+            .run(
+                &[test_case()],
+                &adapters,
+                &ExactOutputComparison,
+                &NeverCancelled,
+            )
+            .unwrap();
 
-        assert_eq!(
-            report.findings().len(),
-            3,
-        );
+        assert_eq!(report.findings().len(), 3,);
 
-        assert_eq!(
-            report.equivalent_count(),
-            3,
-        );
+        assert_eq!(report.equivalent_count(), 3,);
 
         assert!(report.is_portable());
     }
 
     #[test]
     fn different_execution_modes_can_be_compared() {
-
         let mut tester = PortabilityTester::new();
 
         let first = PortabilityEnvironment::new(
-            PortabilityEnvironmentId::new(
-                "classical.native",
-            ).unwrap(),
+            PortabilityEnvironmentId::new("classical.native").unwrap(),
             PortabilityExecutionMode::RuntimeFree,
         );
 
         let second = PortabilityEnvironment::new(
-            PortabilityEnvironmentId::new(
-                "classical.managed",
-            ).unwrap(),
+            PortabilityEnvironmentId::new("classical.managed").unwrap(),
             PortabilityExecutionMode::RuntimeEnabled,
         );
 
@@ -2630,19 +2210,20 @@ mod tests {
             &second_adapter as &dyn PortabilityExecutionAdapter,
         );
 
-        let report = tester.run(
-            &[test_case()],
-            &adapters,
-            &ExactOutputComparison,
-            &NeverCancelled,
-        ).unwrap();
+        let report = tester
+            .run(
+                &[test_case()],
+                &adapters,
+                &ExactOutputComparison,
+                &NeverCancelled,
+            )
+            .unwrap();
 
         assert!(report.is_portable());
     }
 
     #[test]
     fn report_validation_rejects_nothing_for_empty_report() {
-
         let report = PortabilityReport::new();
 
         assert!(report.validate().is_ok());
@@ -2652,16 +2233,12 @@ mod tests {
 
     #[test]
     fn execution_modes_are_not_domain_identifiers() {
-
         assert_ne!(
             PortabilityExecutionMode::RuntimeFree,
             PortabilityExecutionMode::RuntimeEnabled,
         );
 
-        let future_domain =
-            PortabilityEnvironmentId::new(
-                "future.photonics.execution",
-            );
+        let future_domain = PortabilityEnvironmentId::new("future.photonics.execution");
 
         assert!(future_domain.is_ok());
     }

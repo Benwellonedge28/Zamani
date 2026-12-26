@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Character-literal recognition for the Zamani frontend.
@@ -174,21 +173,15 @@ impl fmt::Display for CharacterErrorKind {
             Self::IncompleteEscape => {
                 f.write_str("incomplete escape sequence in character literal")
             }
-            Self::InvalidEscape => {
-                f.write_str("unsupported escape sequence in character literal")
-            }
+            Self::InvalidEscape => f.write_str("unsupported escape sequence in character literal"),
             Self::InvalidUnicodeEscape => {
                 f.write_str("malformed Unicode escape in character literal")
             }
-            Self::InvalidRawCharacter => {
-                f.write_str("unescaped line break in character literal")
-            }
+            Self::InvalidRawCharacter => f.write_str("unescaped line break in character literal"),
             Self::LiteralBudgetExceeded => {
                 f.write_str("character literal exceeds the configured byte budget")
             }
-            Self::CounterOverflow => {
-                f.write_str("character literal byte counter overflowed")
-            }
+            Self::CounterOverflow => f.write_str("character literal byte counter overflowed"),
         }
     }
 }
@@ -267,10 +260,7 @@ impl fmt::Display for CharacterError {
         write!(
             f,
             "{} at {} (bytes {}..{})",
-            self.kind,
-            self.start,
-            self.byte_range.start,
-            self.byte_range.end
+            self.kind, self.start, self.byte_range.start, self.byte_range.end
         )
     }
 }
@@ -336,11 +326,7 @@ fn scan_inner<'src>(
     consume_checked(cursor, start, limit)?;
 
     match cursor.peek() {
-        None => return Err(make_error(
-            cursor,
-            start,
-            CharacterErrorKind::Unterminated,
-        )),
+        None => return Err(make_error(cursor, start, CharacterErrorKind::Unterminated)),
         Some('\'') => {
             consume_checked(cursor, start, limit)?;
             return Err(make_error(cursor, start, CharacterErrorKind::Empty));
@@ -369,11 +355,7 @@ fn scan_inner<'src>(
             consume_checked(cursor, start, limit)?;
         }
         None => {
-            return Err(make_error(
-                cursor,
-                start,
-                CharacterErrorKind::Unterminated,
-            ));
+            return Err(make_error(cursor, start, CharacterErrorKind::Unterminated));
         }
         Some('\r' | '\n') => {
             consume_checked(cursor, start, limit)?;
@@ -432,11 +414,7 @@ fn scan_escape(
         // Keep this set aligned with character-literals.g4.
         '\'' | '"' | '\\' | 'b' | 'f' | 'n' | 'r' | 't' | 'v' | '0' => Ok(()),
         'u' => scan_unicode_escape(cursor, start, limit),
-        _ => Err(make_error(
-            cursor,
-            start,
-            CharacterErrorKind::InvalidEscape,
-        )),
+        _ => Err(make_error(cursor, start, CharacterErrorKind::InvalidEscape)),
     }
 }
 
@@ -514,9 +492,9 @@ fn consume_checked(
     start: CursorPosition,
     limit: ResourceLimit,
 ) -> Result<char, CharacterError> {
-    let ch = cursor.consume().ok_or_else(|| {
-        make_error(cursor, start, CharacterErrorKind::Unterminated)
-    })?;
+    let ch = cursor
+        .consume()
+        .ok_or_else(|| make_error(cursor, start, CharacterErrorKind::Unterminated))?;
 
     let observed = cursor
         .byte_offset()
@@ -576,15 +554,7 @@ mod tests {
     #[test]
     fn recognizes_documented_simple_escapes() {
         for source in [
-            r"'\''",
-            r#"'\"'"#,
-            r"'\\'",
-            r"'\b'",
-            r"'\f'",
-            r"'\n'",
-            r"'\r'",
-            r"'\t'",
-            r"'\v'",
+            r"'\''", r#"'\"'"#, r"'\\'", r"'\b'", r"'\f'", r"'\n'", r"'\r'", r"'\t'", r"'\v'",
             r"'\0'",
         ] {
             let literal = scan(source).expect("valid escape").expect("literal found");
@@ -605,7 +575,9 @@ mod tests {
             r"'\u{1F600}'",
             r"'\u{00000000000000000000000041}'",
         ] {
-            let literal = scan(source).expect("valid Unicode syntax").expect("literal found");
+            let literal = scan(source)
+                .expect("valid Unicode syntax")
+                .expect("literal found");
             assert_eq!(literal.spelling(), source);
             assert!(literal.uses_escape());
         }
@@ -616,7 +588,9 @@ mod tests {
         let mut cursor = Cursor::new("value");
         let before = cursor.checkpoint();
 
-        assert!(scan_character(&mut cursor).expect("not a literal").is_none());
+        assert!(scan_character(&mut cursor)
+            .expect("not a literal")
+            .is_none());
         assert_eq!(cursor.byte_offset(), before.byte_offset());
         assert_eq!(cursor.position(), before.position());
     }

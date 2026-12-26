@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -89,17 +88,8 @@
 use serde_json::{json, Value};
 
 use crate::classical::zcir::ir::block::ZcirBlock;
-use crate::classical::zcir::lowering::from_zuir::{
-    as_zcir,
-    as_zcir_mut,
-    from_zuir,
-};
-use crate::classical::zcir::lowering::to_zuir::{
-    as_zuir,
-    as_zuir_mut,
-    to_zuir,
-    ZuirCanonical,
-};
+use crate::classical::zcir::lowering::from_zuir::{as_zcir, as_zcir_mut, from_zuir};
+use crate::classical::zcir::lowering::to_zuir::{as_zuir, as_zuir_mut, to_zuir, ZuirCanonical};
 use crate::classical::zcir::serialization::canonical as zcir_canonical;
 use crate::zuir::ids::BlockId;
 use crate::zuir::ir::ZuirBlock;
@@ -251,17 +241,13 @@ fn zcir_and_zuir_canonical_serializers_emit_identical_bytes() {
         }
     });
 
-    let zcir_bytes = zcir_canonical::canonical_json_bytes(
-        &value,
-        zcir_canonical::CanonicalOptions::default(),
-    )
-    .expect("ZCIR canonical serialization should succeed");
+    let zcir_bytes =
+        zcir_canonical::canonical_json_bytes(&value, zcir_canonical::CanonicalOptions::default())
+            .expect("ZCIR canonical serialization should succeed");
 
-    let zuir_bytes = zuir_canonical::canonical_json_bytes(
-        &value,
-        zuir_canonical::CanonicalOptions::default(),
-    )
-    .expect("ZUIR canonical serialization should succeed");
+    let zuir_bytes =
+        zuir_canonical::canonical_json_bytes(&value, zuir_canonical::CanonicalOptions::default())
+            .expect("ZUIR canonical serialization should succeed");
 
     assert_eq!(zcir_bytes, zuir_bytes);
 }
@@ -276,22 +262,18 @@ fn canonical_serializer_adapters_preserve_nested_data_and_array_order() {
         }
     });
 
-    let zcir_text = zcir_canonical::canonical_json_string(
-        &value,
-        zcir_canonical::CanonicalOptions::default(),
-    )
-    .expect("ZCIR canonical serialization should succeed");
+    let zcir_text =
+        zcir_canonical::canonical_json_string(&value, zcir_canonical::CanonicalOptions::default())
+            .expect("ZCIR canonical serialization should succeed");
 
-    let zuir_text = zuir_canonical::canonical_json_string(
-        &value,
-        zuir_canonical::CanonicalOptions::default(),
-    )
-    .expect("ZUIR canonical serialization should succeed");
+    let zuir_text =
+        zuir_canonical::canonical_json_string(&value, zuir_canonical::CanonicalOptions::default())
+            .expect("ZUIR canonical serialization should succeed");
 
     assert_eq!(zcir_text, zuir_text);
 
-    let decoded: Value = serde_json::from_str(&zcir_text)
-        .expect("canonical JSON should remain valid JSON");
+    let decoded: Value =
+        serde_json::from_str(&zcir_text).expect("canonical JSON should remain valid JSON");
 
     assert_eq!(decoded, value);
     assert!(
@@ -316,17 +298,13 @@ fn canonical_serialization_is_repeatable_across_adapter_calls() {
         }
     });
 
-    let first = zcir_canonical::canonical_json_bytes(
-        &value,
-        zcir_canonical::CanonicalOptions::default(),
-    )
-    .expect("first serialization should succeed");
+    let first =
+        zcir_canonical::canonical_json_bytes(&value, zcir_canonical::CanonicalOptions::default())
+            .expect("first serialization should succeed");
 
-    let second = zcir_canonical::canonical_json_bytes(
-        &value,
-        zcir_canonical::CanonicalOptions::default(),
-    )
-    .expect("second serialization should succeed");
+    let second =
+        zcir_canonical::canonical_json_bytes(&value, zcir_canonical::CanonicalOptions::default())
+            .expect("second serialization should succeed");
 
     assert_eq!(first, second);
 }
@@ -339,15 +317,12 @@ fn zcir_adapter_preserves_canonical_output_budget_errors() {
 
     let result = zcir_canonical::canonical_json_bytes(
         &value,
-        zcir_canonical::CanonicalOptions::default()
-            .with_max_output_bytes(Some(2)),
+        zcir_canonical::CanonicalOptions::default().with_max_output_bytes(Some(2)),
     );
 
     assert!(matches!(
         result,
-        Err(zcir_canonical::CanonicalError::OutputLimitExceeded {
-            limit: 2
-        })
+        Err(zcir_canonical::CanonicalError::OutputLimitExceeded { limit: 2 })
     ));
 }
 
@@ -362,9 +337,7 @@ fn zcir_adapter_preserves_canonical_node_budget_errors() {
 
     assert!(matches!(
         result,
-        Err(zcir_canonical::CanonicalError::NodeLimitExceeded {
-            limit: 2
-        })
+        Err(zcir_canonical::CanonicalError::NodeLimitExceeded { limit: 2 })
     ));
 }
 
@@ -397,11 +370,9 @@ fn canonical_output_budgets_are_not_silent_data_truncation() {
         "status": "complete"
     });
 
-    let complete = zcir_canonical::canonical_json_bytes(
-        &value,
-        zcir_canonical::CanonicalOptions::default(),
-    )
-    .expect("unbudgeted test serialization should succeed");
+    let complete =
+        zcir_canonical::canonical_json_bytes(&value, zcir_canonical::CanonicalOptions::default())
+            .expect("unbudgeted test serialization should succeed");
 
     let restricted = zcir_canonical::canonical_json_bytes(
         &value,

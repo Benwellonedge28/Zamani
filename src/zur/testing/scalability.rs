@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -273,10 +272,7 @@ use std::time::{Duration, Instant};
 
 use crate::stdlib::context::OperationContext;
 
-use crate::zur::error::{
-    ErrorKind,
-    ZurError,
-};
+use crate::zur::error::{ErrorKind, ZurError};
 
 // ============================================================================
 // COMPONENT IDENTITY
@@ -356,47 +352,38 @@ impl ScaleAxis {
 
         if value.is_empty() {
             return Err(
-                ZurError::invalid_input(
-                    "scale-axis identity cannot be empty",
-                )
-                .with_component(COMPONENT)
-                .with_operation("create_scale_axis"),
+                ZurError::invalid_input("scale-axis identity cannot be empty")
+                    .with_component(COMPONENT)
+                    .with_operation("create_scale_axis"),
             );
         }
 
         if value.trim() != value {
-            return Err(
-                ZurError::invalid_input(
-                    "scale-axis identity cannot contain surrounding whitespace",
-                )
-                .with_component(COMPONENT)
-                .with_operation("create_scale_axis"),
-            );
+            return Err(ZurError::invalid_input(
+                "scale-axis identity cannot contain surrounding whitespace",
+            )
+            .with_component(COMPONENT)
+            .with_operation("create_scale_axis"));
         }
 
         for segment in value.split('.') {
             if segment.is_empty() {
-                return Err(
-                    ZurError::invalid_input(
-                        "scale-axis identity contains an empty namespace segment",
-                    )
-                    .with_component(COMPONENT)
-                    .with_operation("create_scale_axis"),
-                );
+                return Err(ZurError::invalid_input(
+                    "scale-axis identity contains an empty namespace segment",
+                )
+                .with_component(COMPONENT)
+                .with_operation("create_scale_axis"));
             }
 
-            if !segment.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || byte == b'_'
-                    || byte == b'-'
-            }) {
-                return Err(
-                    ZurError::invalid_input(
-                        "scale-axis identity contains unsupported characters",
-                    )
-                    .with_component(COMPONENT)
-                    .with_operation("create_scale_axis"),
-                );
+            if !segment
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+            {
+                return Err(ZurError::invalid_input(
+                    "scale-axis identity contains unsupported characters",
+                )
+                .with_component(COMPONENT)
+                .with_operation("create_scale_axis"));
             }
         }
 
@@ -558,10 +545,7 @@ impl ScaleObservation {
     ///
     /// `completed_units` must represent work that actually completed.
     #[must_use]
-    pub const fn new(
-        observed_scale: u128,
-        completed_units: u128,
-    ) -> Self {
+    pub const fn new(observed_scale: u128, completed_units: u128) -> Self {
         Self {
             observed_scale,
             completed_units,
@@ -657,10 +641,7 @@ impl ScalabilityRunOptions {
 
     /// Configures whether execution continues after an inconclusive case.
     #[must_use]
-    pub const fn with_continue_after_inconclusive(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_continue_after_inconclusive(mut self, enabled: bool) -> Self {
         self.continue_after_inconclusive = enabled;
         self
     }
@@ -725,11 +706,7 @@ pub struct ScaleFailure {
 }
 
 impl ScaleFailure {
-    fn from_error(
-        phase: ScaleFailurePhase,
-        error: ZurError,
-        point: Option<&ScalePoint>,
-    ) -> Self {
+    fn from_error(phase: ScaleFailurePhase, error: ZurError, point: Option<&ScalePoint>) -> Self {
         Self {
             phase,
             kind: error.kind(),
@@ -1038,21 +1015,17 @@ impl ScalabilityHarness {
             if context.is_cancelled() {
                 let reason = context
                     .cancellation_reason()
-                    .unwrap_or_else(|| {
-                        "scalability testing was cancelled".to_owned()
-                    });
+                    .unwrap_or_else(|| "scalability testing was cancelled".to_owned());
 
                 let error = ZurError::cancelled(reason)
                     .with_component(COMPONENT)
                     .with_operation("run_streaming");
 
-                report.failure = Some(
-                    ScaleFailure::from_error(
-                        ScaleFailurePhase::Cancellation,
-                        error,
-                        Some(&point),
-                    ),
-                );
+                report.failure = Some(ScaleFailure::from_error(
+                    ScaleFailurePhase::Cancellation,
+                    error,
+                    Some(&point),
+                ));
 
                 report.termination = ScaleRunTermination::Cancelled;
 
@@ -1063,14 +1036,8 @@ impl ScalabilityHarness {
             // CASE ACCOUNTING
             // ------------------------------------------------------------
 
-            let Some(next_considered) =
-                report.considered_cases.checked_add(1)
-            else {
-                Self::accounting_failure(
-                    &mut report,
-                    &point,
-                    "considered-case counter overflow",
-                );
+            let Some(next_considered) = report.considered_cases.checked_add(1) else {
+                Self::accounting_failure(&mut report, &point, "considered-case counter overflow");
 
                 break;
             };
@@ -1082,31 +1049,24 @@ impl ScalabilityHarness {
             // ------------------------------------------------------------
 
             if let Err(error) = admit(&point) {
-                report.not_run_cases =
-                    match report.not_run_cases.checked_add(1) {
-                        Some(value) => value,
-                        None => {
-                            Self::accounting_failure(
-                                &mut report,
-                                &point,
-                                "not-run counter overflow",
-                            );
+                report.not_run_cases = match report.not_run_cases.checked_add(1) {
+                    Some(value) => value,
+                    None => {
+                        Self::accounting_failure(&mut report, &point, "not-run counter overflow");
 
-                            break;
-                        }
-                    };
+                        break;
+                    }
+                };
 
-                report.failure = Some(
-                    ScaleFailure::from_error(
-                        ScaleFailurePhase::Admission,
-                        error.with_component(COMPONENT)
-                            .with_operation("admit_scale_point"),
-                        Some(&point),
-                    ),
-                );
+                report.failure = Some(ScaleFailure::from_error(
+                    ScaleFailurePhase::Admission,
+                    error
+                        .with_component(COMPONENT)
+                        .with_operation("admit_scale_point"),
+                    Some(&point),
+                ));
 
-                report.termination =
-                    ScaleRunTermination::AdmissionRejected;
+                report.termination = ScaleRunTermination::AdmissionRejected;
 
                 break;
             }
@@ -1115,14 +1075,8 @@ impl ScalabilityHarness {
             // EXECUTION ACCOUNTING
             // ------------------------------------------------------------
 
-            let Some(next_executed) =
-                report.executed_cases.checked_add(1)
-            else {
-                Self::accounting_failure(
-                    &mut report,
-                    &point,
-                    "executed-case counter overflow",
-                );
+            let Some(next_executed) = report.executed_cases.checked_add(1) else {
+                Self::accounting_failure(&mut report, &point, "executed-case counter overflow");
 
                 break;
             };
@@ -1137,31 +1091,28 @@ impl ScalabilityHarness {
                 Ok(value) => value,
 
                 Err(error) => {
-                    report.failed_cases =
-                        match report.failed_cases.checked_add(1) {
-                            Some(value) => value,
-                            None => {
-                                Self::accounting_failure(
-                                    &mut report,
-                                    &point,
-                                    "failed-case counter overflow",
-                                );
+                    report.failed_cases = match report.failed_cases.checked_add(1) {
+                        Some(value) => value,
+                        None => {
+                            Self::accounting_failure(
+                                &mut report,
+                                &point,
+                                "failed-case counter overflow",
+                            );
 
-                                break;
-                            }
-                        };
+                            break;
+                        }
+                    };
 
-                    report.failure = Some(
-                        ScaleFailure::from_error(
-                            ScaleFailurePhase::Execution,
-                            error.with_component(COMPONENT)
-                                .with_operation("execute_scale_point"),
-                            Some(&point),
-                        ),
-                    );
+                    report.failure = Some(ScaleFailure::from_error(
+                        ScaleFailurePhase::Execution,
+                        error
+                            .with_component(COMPONENT)
+                            .with_operation("execute_scale_point"),
+                        Some(&point),
+                    ));
 
-                    report.termination =
-                        ScaleRunTermination::ExecutionFailed;
+                    report.termination = ScaleRunTermination::ExecutionFailed;
 
                     break;
                 }
@@ -1178,43 +1129,35 @@ impl ScalabilityHarness {
                     // The actual observation must correspond to
                     // the requested scalability point.
 
-                    if observation.observed_scale()
-                        != point.scale()
-                    {
-                        report.failed_cases =
-                            match report.failed_cases.checked_add(1) {
-                                Some(value) => value,
-                                None => {
-                                    Self::accounting_failure(
-                                        &mut report,
-                                        &point,
-                                        "failed-case counter overflow",
-                                    );
+                    if observation.observed_scale() != point.scale() {
+                        report.failed_cases = match report.failed_cases.checked_add(1) {
+                            Some(value) => value,
+                            None => {
+                                Self::accounting_failure(
+                                    &mut report,
+                                    &point,
+                                    "failed-case counter overflow",
+                                );
 
-                                    break;
-                                }
-                            };
+                                break;
+                            }
+                        };
 
-                        let error = ZurError::invalid_data(
-                            format!(
-                                "scale observation mismatch: requested {}, observed {}",
-                                point.scale(),
-                                observation.observed_scale(),
-                            ),
-                        )
+                        let error = ZurError::invalid_data(format!(
+                            "scale observation mismatch: requested {}, observed {}",
+                            point.scale(),
+                            observation.observed_scale(),
+                        ))
                         .with_component(COMPONENT)
                         .with_operation("validate_scale_observation");
 
-                        report.failure = Some(
-                            ScaleFailure::from_error(
-                                ScaleFailurePhase::ObservationValidation,
-                                error,
-                                Some(&point),
-                            ),
-                        );
+                        report.failure = Some(ScaleFailure::from_error(
+                            ScaleFailurePhase::ObservationValidation,
+                            error,
+                            Some(&point),
+                        ));
 
-                        report.termination =
-                            ScaleRunTermination::ExecutionFailed;
+                        report.termination = ScaleRunTermination::ExecutionFailed;
 
                         break;
                     }
@@ -1223,9 +1166,7 @@ impl ScalabilityHarness {
                     //
                     // Never wrap or silently saturate counters.
 
-                    let Some(next_verified) =
-                        report.verified_cases.checked_add(1)
-                    else {
+                    let Some(next_verified) = report.verified_cases.checked_add(1) else {
                         Self::accounting_failure(
                             &mut report,
                             &point,
@@ -1235,10 +1176,9 @@ impl ScalabilityHarness {
                         break;
                     };
 
-                    let Some(next_units) =
-                        report.completed_units.checked_add(
-                            observation.completed_units(),
-                        )
+                    let Some(next_units) = report
+                        .completed_units
+                        .checked_add(observation.completed_units())
                     else {
                         Self::accounting_failure(
                             &mut report,
@@ -1254,9 +1194,7 @@ impl ScalabilityHarness {
                 }
 
                 ScaleAssessment::Inconclusive { reason } => {
-                    let Some(next_inconclusive) =
-                        report.inconclusive_cases.checked_add(1)
-                    else {
+                    let Some(next_inconclusive) = report.inconclusive_cases.checked_add(1) else {
                         Self::accounting_failure(
                             &mut report,
                             &point,
@@ -1269,19 +1207,16 @@ impl ScalabilityHarness {
                     report.inconclusive_cases = next_inconclusive;
 
                     if !options.continues_after_inconclusive() {
-                        report.failure = Some(
-                            ScaleFailure {
-                                phase: ScaleFailurePhase::ObservationValidation,
-                                kind: ErrorKind::Other,
-                                code: "zur.scalability.inconclusive".to_owned(),
-                                message: reason,
-                                axis: Some(point.axis().clone()),
-                                requested_scale: Some(point.scale()),
-                            },
-                        );
+                        report.failure = Some(ScaleFailure {
+                            phase: ScaleFailurePhase::ObservationValidation,
+                            kind: ErrorKind::Other,
+                            code: "zur.scalability.inconclusive".to_owned(),
+                            message: reason,
+                            axis: Some(point.axis().clone()),
+                            requested_scale: Some(point.scale()),
+                        });
 
-                        report.termination =
-                            ScaleRunTermination::Inconclusive;
+                        report.termination = ScaleRunTermination::Inconclusive;
 
                         break;
                     }
@@ -1296,26 +1231,20 @@ impl ScalabilityHarness {
         if report.termination == ScaleRunTermination::Completed {
             if let Some(expected) = options.expected_cases() {
                 if report.considered_cases != expected {
-                    let error = ZurError::invalid_data(
-                        format!(
-                            "scalability workload count mismatch: expected {}, considered {}",
-                            expected,
-                            report.considered_cases,
-                        ),
-                    )
+                    let error = ZurError::invalid_data(format!(
+                        "scalability workload count mismatch: expected {}, considered {}",
+                        expected, report.considered_cases,
+                    ))
                     .with_component(COMPONENT)
                     .with_operation("validate_completion");
 
-                    report.failure = Some(
-                        ScaleFailure::from_error(
-                            ScaleFailurePhase::CompletionValidation,
-                            error,
-                            None,
-                        ),
-                    );
+                    report.failure = Some(ScaleFailure::from_error(
+                        ScaleFailurePhase::CompletionValidation,
+                        error,
+                        None,
+                    ));
 
-                    report.termination =
-                        ScaleRunTermination::ExpectedCountMismatch;
+                    report.termination = ScaleRunTermination::ExpectedCountMismatch;
                 }
             }
         }
@@ -1329,25 +1258,18 @@ impl ScalabilityHarness {
     // INTERNAL ACCOUNTING FAILURE
     // ====================================================================
 
-    fn accounting_failure(
-        report: &mut ScalabilityReport,
-        point: &ScalePoint,
-        message: &str,
-    ) {
+    fn accounting_failure(report: &mut ScalabilityReport, point: &ScalePoint, message: &str) {
         let error = ZurError::internal(message)
             .with_component(COMPONENT)
             .with_operation("accounting");
 
-        report.failure = Some(
-            ScaleFailure::from_error(
-                ScaleFailurePhase::Accounting,
-                error,
-                Some(point),
-            ),
-        );
+        report.failure = Some(ScaleFailure::from_error(
+            ScaleFailurePhase::Accounting,
+            error,
+            Some(point),
+        ));
 
-        report.termination =
-            ScaleRunTermination::AccountingFailed;
+        report.termination = ScaleRunTermination::AccountingFailed;
     }
 }
 
@@ -1371,52 +1293,31 @@ mod tests {
     }
 
     fn verified(point: &ScalePoint) -> ScaleAssessment {
-        ScaleAssessment::verified(
-            ScaleObservation::new(
-                point.scale(),
-                point.scale(),
-            ),
-        )
+        ScaleAssessment::verified(ScaleObservation::new(point.scale(), point.scale()))
     }
 
     #[test]
     fn api_version_is_available() {
-        assert_ne!(
-            SCALABILITY_TESTING_API_VERSION,
-            0,
-        );
+        assert_ne!(SCALABILITY_TESTING_API_VERSION, 0,);
     }
 
     #[test]
     fn scale_axis_accepts_open_world_namespaces() {
-        let axis = ScaleAxis::new(
-            "future.photonic.optical_resources",
-        )
-        .expect("valid extensible axis");
+        let axis =
+            ScaleAxis::new("future.photonic.optical_resources").expect("valid extensible axis");
 
-        assert_eq!(
-            axis.as_str(),
-            "future.photonic.optical_resources",
-        );
+        assert_eq!(axis.as_str(), "future.photonic.optical_resources",);
     }
 
     #[test]
     fn scale_axis_rejects_invalid_namespaces() {
-        assert!(
-            ScaleAxis::new("").is_err()
-        );
+        assert!(ScaleAxis::new("").is_err());
 
-        assert!(
-            ScaleAxis::new("alpha..beta").is_err()
-        );
+        assert!(ScaleAxis::new("alpha..beta").is_err());
 
-        assert!(
-            ScaleAxis::new(" alpha.beta").is_err()
-        );
+        assert!(ScaleAxis::new(" alpha.beta").is_err());
 
-        assert!(
-            ScaleAxis::new("alpha/beta").is_err()
-        );
+        assert!(ScaleAxis::new("alpha/beta").is_err());
     }
 
     #[test]
@@ -1427,12 +1328,8 @@ mod tests {
 
         let report = harness.run_streaming(
             &context,
-            [ScalePoint::new(
-                ScaleAxis::program_units(),
-                0,
-            )],
-            ScalabilityRunOptions::new()
-                .with_expected_cases(1),
+            [ScalePoint::new(ScaleAxis::program_units(), 0)],
+            ScalabilityRunOptions::new().with_expected_cases(1),
             |_| Ok(()),
             verified,
         );
@@ -1450,8 +1347,7 @@ mod tests {
         let report = ScalabilityHarness::new().run_streaming(
             &context,
             std::iter::empty::<ScalePoint>(),
-            ScalabilityRunOptions::new()
-                .with_expected_cases(0),
+            ScalabilityRunOptions::new().with_expected_cases(0),
             |_| Ok(()),
             verified,
         );
@@ -1466,28 +1362,16 @@ mod tests {
 
         let executed = Cell::new(0_u128);
 
-        let scales = [
-            1_u128,
-            2,
-            4,
-            8,
-            16,
-            32,
-            64,
-        ];
+        let scales = [1_u128, 2, 4, 8, 16, 32, 64];
 
-        let workload = scales.into_iter().map(|scale| {
-            ScalePoint::new(
-                ScaleAxis::task_instances(),
-                scale,
-            )
-        });
+        let workload = scales
+            .into_iter()
+            .map(|scale| ScalePoint::new(ScaleAxis::task_instances(), scale));
 
         let report = ScalabilityHarness::new().run_streaming(
             &context,
             workload,
-            ScalabilityRunOptions::new()
-                .with_expected_cases(scales.len() as u128),
+            ScalabilityRunOptions::new().with_expected_cases(scales.len() as u128),
             |_| Ok(()),
             |point| {
                 executed.set(executed.get() + 1);
@@ -1496,15 +1380,9 @@ mod tests {
             },
         );
 
-        assert_eq!(
-            executed.get(),
-            scales.len() as u128,
-        );
+        assert_eq!(executed.get(), scales.len() as u128,);
 
-        assert_eq!(
-            report.verified_cases(),
-            scales.len() as u128,
-        );
+        assert_eq!(report.verified_cases(), scales.len() as u128,);
 
         assert!(report.is_successful());
     }
@@ -1513,26 +1391,18 @@ mod tests {
     fn largest_representable_scale_is_not_artificially_rejected() {
         let context = operation_context();
 
-        let point = ScalePoint::new(
-            ScaleAxis::memory_bytes(),
-            u128::MAX,
-        );
+        let point = ScalePoint::new(ScaleAxis::memory_bytes(), u128::MAX);
 
         let report = ScalabilityHarness::new().run_streaming(
             &context,
             std::iter::once(point),
-            ScalabilityRunOptions::new()
-                .with_expected_cases(1),
+            ScalabilityRunOptions::new().with_expected_cases(1),
             |_| Ok(()),
             |point| {
-                Ok(
-                    ScaleAssessment::verified(
-                        ScaleObservation::new(
-                            point.scale(),
-                            1,
-                        ),
-                    ),
-                )
+                Ok(ScaleAssessment::verified(ScaleObservation::new(
+                    point.scale(),
+                    1,
+                )))
             },
         );
 
@@ -1544,24 +1414,18 @@ mod tests {
     fn workload_order_is_preserved() {
         let context = operation_context();
 
-        let observed = std::cell::RefCell::new(
-            Vec::<u128>::new(),
-        );
+        let observed = std::cell::RefCell::new(Vec::<u128>::new());
 
         let scales = [9_u128, 2, 7, 1, 5];
 
-        let workload = scales.into_iter().map(|scale| {
-            ScalePoint::new(
-                ScaleAxis::data_units(),
-                scale,
-            )
-        });
+        let workload = scales
+            .into_iter()
+            .map(|scale| ScalePoint::new(ScaleAxis::data_units(), scale));
 
         let report = ScalabilityHarness::new().run_streaming(
             &context,
             workload,
-            ScalabilityRunOptions::new()
-                .with_expected_cases(5),
+            ScalabilityRunOptions::new().with_expected_cases(5),
             |_| Ok(()),
             |point| {
                 observed.borrow_mut().push(point.scale());
@@ -1570,10 +1434,7 @@ mod tests {
             },
         );
 
-        assert_eq!(
-            *observed.borrow(),
-            scales.to_vec(),
-        );
+        assert_eq!(*observed.borrow(), scales.to_vec(),);
 
         assert!(report.is_successful());
     }
@@ -1584,12 +1445,8 @@ mod tests {
 
         let executed = Cell::new(0_u128);
 
-        let workload = (0_u128..10).map(|scale| {
-            ScalePoint::new(
-                ScaleAxis::task_instances(),
-                scale,
-            )
-        });
+        let workload =
+            (0_u128..10).map(|scale| ScalePoint::new(ScaleAxis::task_instances(), scale));
 
         let report = ScalabilityHarness::new().run_streaming(
             &context,
@@ -1600,11 +1457,9 @@ mod tests {
                 executed.set(executed.get() + 1);
 
                 if point.scale() == 3 {
-                    return Err(
-                        ZurError::resource_unavailable(
-                            "test resource became unavailable",
-                        ),
-                    );
+                    return Err(ZurError::resource_unavailable(
+                        "test resource became unavailable",
+                    ));
                 }
 
                 Ok(verified(point))
@@ -1613,10 +1468,7 @@ mod tests {
 
         assert_eq!(executed.get(), 4);
 
-        assert_eq!(
-            report.termination(),
-            ScaleRunTermination::ExecutionFailed,
-        );
+        assert_eq!(report.termination(), ScaleRunTermination::ExecutionFailed,);
 
         assert_eq!(report.verified_cases(), 3);
         assert_eq!(report.failed_cases(), 1);
@@ -1637,23 +1489,15 @@ mod tests {
         let report = ScalabilityHarness::new().run_streaming(
             &context,
             [
-                ScalePoint::new(
-                    ScaleAxis::device_instances(),
-                    1,
-                ),
-                ScalePoint::new(
-                    ScaleAxis::device_instances(),
-                    2,
-                ),
+                ScalePoint::new(ScaleAxis::device_instances(), 1),
+                ScalePoint::new(ScaleAxis::device_instances(), 2),
             ],
             ScalabilityRunOptions::new(),
             |point| {
                 if point.scale() == 2 {
-                    return Err(
-                        ZurError::budget_exhausted(
-                            "test admission budget exhausted",
-                        ),
-                    );
+                    return Err(ZurError::budget_exhausted(
+                        "test admission budget exhausted",
+                    ));
                 }
 
                 Ok(())
@@ -1669,10 +1513,7 @@ mod tests {
         assert_eq!(report.verified_cases(), 1);
         assert_eq!(report.not_run_cases(), 1);
 
-        assert_eq!(
-            report.termination(),
-            ScaleRunTermination::AdmissionRejected,
-        );
+        assert_eq!(report.termination(), ScaleRunTermination::AdmissionRejected,);
 
         assert!(!report.is_successful());
     }
@@ -1683,28 +1524,13 @@ mod tests {
 
         let report = ScalabilityHarness::new().run_streaming(
             &context,
-            [ScalePoint::new(
-                ScaleAxis::program_units(),
-                100,
-            )],
+            [ScalePoint::new(ScaleAxis::program_units(), 100)],
             ScalabilityRunOptions::new(),
             |_| Ok(()),
-            |_| {
-                Ok(
-                    ScaleAssessment::verified(
-                        ScaleObservation::new(
-                            50,
-                            50,
-                        ),
-                    ),
-                )
-            },
+            |_| Ok(ScaleAssessment::verified(ScaleObservation::new(50, 50))),
         );
 
-        assert_eq!(
-            report.termination(),
-            ScaleRunTermination::ExecutionFailed,
-        );
+        assert_eq!(report.termination(), ScaleRunTermination::ExecutionFailed,);
 
         assert_eq!(report.failed_cases(), 1);
         assert!(!report.is_successful());
@@ -1721,20 +1547,13 @@ mod tests {
 
         let report = ScalabilityHarness::new().run_streaming(
             &context,
-            [
-                ScalePoint::new(
-                    ScaleAxis::provider_instances(),
-                    1,
-                ),
-            ],
+            [ScalePoint::new(ScaleAxis::provider_instances(), 1)],
             ScalabilityRunOptions::new(),
             |_| Ok(()),
             |_| {
-                Ok(
-                    ScaleAssessment::inconclusive(
-                        "provider execution evidence unavailable",
-                    ),
-                )
+                Ok(ScaleAssessment::inconclusive(
+                    "provider execution evidence unavailable",
+                ))
             },
         );
 
@@ -1750,32 +1569,21 @@ mod tests {
 
         let report = ScalabilityHarness::new().run_streaming(
             &context,
-            (0_u128..5).map(|scale| {
-                ScalePoint::new(
-                    ScaleAxis::session_instances(),
-                    scale,
-                )
-            }),
-            ScalabilityRunOptions::new()
-                .with_continue_after_inconclusive(false),
+            (0_u128..5).map(|scale| ScalePoint::new(ScaleAxis::session_instances(), scale)),
+            ScalabilityRunOptions::new().with_continue_after_inconclusive(false),
             |_| Ok(()),
             |_| {
                 executed.set(executed.get() + 1);
 
-                Ok(
-                    ScaleAssessment::inconclusive(
-                        "insufficient execution evidence",
-                    ),
-                )
+                Ok(ScaleAssessment::inconclusive(
+                    "insufficient execution evidence",
+                ))
             },
         );
 
         assert_eq!(executed.get(), 1);
 
-        assert_eq!(
-            report.termination(),
-            ScaleRunTermination::Inconclusive,
-        );
+        assert_eq!(report.termination(), ScaleRunTermination::Inconclusive,);
 
         assert!(!report.is_successful());
     }
@@ -1787,24 +1595,14 @@ mod tests {
         let report = ScalabilityHarness::new().run_streaming(
             &context,
             [
-                ScalePoint::new(
-                    ScaleAxis::domain_compositions(),
-                    1,
-                ),
-                ScalePoint::new(
-                    ScaleAxis::domain_compositions(),
-                    2,
-                ),
+                ScalePoint::new(ScaleAxis::domain_compositions(), 1),
+                ScalePoint::new(ScaleAxis::domain_compositions(), 2),
             ],
             ScalabilityRunOptions::new(),
             |_| Ok(()),
             |point| {
                 if point.scale() == 1 {
-                    return Ok(
-                        ScaleAssessment::inconclusive(
-                            "test evidence unavailable",
-                        ),
-                    );
+                    return Ok(ScaleAssessment::inconclusive("test evidence unavailable"));
                 }
 
                 Ok(verified(point))
@@ -1821,15 +1619,9 @@ mod tests {
         let context = operation_context();
 
         let report = ScalabilityHarness::new().run_streaming(
-            [
-                ScalePoint::new(
-                    ScaleAxis::program_units(),
-                    1,
-                ),
-            ],
+            [ScalePoint::new(ScaleAxis::program_units(), 1)],
             &context,
-            ScalabilityRunOptions::new()
-                .with_expected_cases(2),
+            ScalabilityRunOptions::new().with_expected_cases(2),
             |_| Ok(()),
             verified,
         );

@@ -186,23 +186,9 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use super::model::{
-    assess_compatibility,
-    validate_finite,
-    validate_probability,
-    ModelCompatibility,
-    ModelError,
-    ModelHandle,
-    ModelId,
-    ModelKind,
-    ModelRequirements,
-    ModelResult,
-    ModelSchemaId,
-    ModelState,
-    Prediction,
-    PredictionContext,
-    PredictionInput,
-    PredictionOutput,
-    PredictionTarget,
+    assess_compatibility, validate_finite, validate_probability, ModelCompatibility, ModelError,
+    ModelHandle, ModelId, ModelKind, ModelRequirements, ModelResult, ModelSchemaId, ModelState,
+    Prediction, PredictionContext, PredictionInput, PredictionOutput, PredictionTarget,
     PredictionTask,
 };
 
@@ -661,8 +647,10 @@ impl Predictor {
                 })?;
         }
 
-        let inputs: Vec<PredictionInput> =
-            requests.iter().map(|request| request.input.clone()).collect();
+        let inputs: Vec<PredictionInput> = requests
+            .iter()
+            .map(|request| request.input.clone())
+            .collect();
 
         let predictions = self.model.predict_batch(&inputs)?;
 
@@ -679,10 +667,8 @@ impl Predictor {
 
         let mut results = Vec::with_capacity(predictions.len());
 
-        for (index, (request, prediction)) in requests
-            .iter()
-            .zip(predictions.into_iter())
-            .enumerate()
+        for (index, (request, prediction)) in
+            requests.iter().zip(predictions.into_iter()).enumerate()
         {
             self.validate_prediction(request, &prediction)
                 .map_err(|error| PredictorError::InvalidBatch {
@@ -747,8 +733,7 @@ impl Predictor {
         requirements: ModelRequirements,
         outputs: impl IntoIterator<Item = impl Into<String>>,
     ) -> PredictorResult<PredictionResult> {
-        let request =
-            PredictionRequest::new(input, requirements).with_required_outputs(outputs);
+        let request = PredictionRequest::new(input, requirements).with_required_outputs(outputs);
 
         self.predict(&request)
     }
@@ -848,8 +833,7 @@ pub fn validate_model_contract(model: &ModelHandle) -> PredictorResult<()> {
         && !metadata.capabilities.versioned
     {
         return Err(PredictorError::InvalidPrediction {
-            reason: "incremental deterministic models must expose versioned metadata"
-                .to_owned(),
+            reason: "incremental deterministic models must expose versioned metadata".to_owned(),
         });
     }
 
@@ -878,10 +862,11 @@ pub fn validate_request_structure(request: &PredictionRequest) -> PredictorResul
 /// Validates feature values before they enter a model.
 pub fn validate_feature_values(values: &[f64]) -> PredictorResult<()> {
     for (index, value) in values.iter().copied().enumerate() {
-        validate_finite(value, &format!("feature at index {index}"))
-            .map_err(|error| PredictorError::InvalidInput {
+        validate_finite(value, &format!("feature at index {index}")).map_err(|error| {
+            PredictorError::InvalidInput {
                 reason: error.to_string(),
-            })?;
+            }
+        })?;
     }
 
     Ok(())
@@ -1016,11 +1001,11 @@ pub fn validate_prediction_structure(prediction: &Prediction) -> PredictorResult
         })?;
 
         if let Some(confidence) = output.confidence {
-            validate_probability(confidence, "prediction output confidence").map_err(
-                |error| PredictorError::InvalidPrediction {
+            validate_probability(confidence, "prediction output confidence").map_err(|error| {
+                PredictorError::InvalidPrediction {
                     reason: error.to_string(),
-                },
-            )?;
+                }
+            })?;
         }
     }
 
@@ -1076,15 +1061,13 @@ pub fn validate_prediction_provenance(
 
     if provenance.deterministic != context.deterministic {
         return Err(PredictorError::InvalidPrediction {
-            reason: "prediction provenance deterministic flag does not match request"
-                .to_owned(),
+            reason: "prediction provenance deterministic flag does not match request".to_owned(),
         });
     }
 
     if provenance.random_seed != context.random_seed {
         return Err(PredictorError::InvalidPrediction {
-            reason: "prediction provenance random seed does not match request"
-                .to_owned(),
+            reason: "prediction provenance random seed does not match request".to_owned(),
         });
     }
 
@@ -1166,15 +1149,13 @@ pub fn output_value<'a>(
 
 /// Extracts a probability output after verifying that its semantic target is
 /// actually `PredictionTarget::Probability`.
-pub fn probability_output(
-    prediction: &Prediction,
-    output_name: &str,
-) -> PredictorResult<f64> {
-    let output = prediction
-        .output(output_name)
-        .ok_or_else(|| PredictorError::InvalidPrediction {
-            reason: format!("prediction output `{output_name}` is missing"),
-        })?;
+pub fn probability_output(prediction: &Prediction, output_name: &str) -> PredictorResult<f64> {
+    let output =
+        prediction
+            .output(output_name)
+            .ok_or_else(|| PredictorError::InvalidPrediction {
+                reason: format!("prediction output `{output_name}` is missing"),
+            })?;
 
     if output.target != PredictionTarget::Probability {
         return Err(PredictorError::TargetMismatch {
@@ -1202,10 +1183,7 @@ pub fn prediction_confidence(prediction: &Prediction) -> Option<f64> {
 
 /// Extracts output-specific confidence without manufacturing a confidence
 /// value.
-pub fn output_confidence(
-    prediction: &Prediction,
-    output_name: &str,
-) -> Option<f64> {
+pub fn output_confidence(prediction: &Prediction, output_name: &str) -> Option<f64> {
     prediction
         .output(output_name)
         .and_then(|output| output.confidence)
@@ -1219,10 +1197,7 @@ pub fn output_confidence(
 ///
 /// This helper is intentionally advisory. It does not rank models and does not
 /// authorize any resilience action.
-pub fn validate_task(
-    model: &ModelHandle,
-    expected_task: &PredictionTask,
-) -> PredictorResult<()> {
+pub fn validate_task(model: &ModelHandle, expected_task: &PredictionTask) -> PredictorResult<()> {
     if model.metadata().task != *expected_task {
         return Err(PredictorError::TaskMismatch {
             expected: expected_task.clone(),
@@ -1265,11 +1240,7 @@ pub fn requirements_for_task(
 mod tests {
     use super::*;
     use crate::quantum::resilience::learning::model::{
-        FeatureVector,
-        ModelCapabilities,
-        ModelMetadata,
-        ModelSchemaId,
-        ModelVersion,
+        FeatureVector, ModelCapabilities, ModelMetadata, ModelSchemaId, ModelVersion,
     };
 
     fn schema(value: &str) -> ModelSchemaId {
@@ -1324,18 +1295,10 @@ mod tests {
                 });
             }
 
-            let value = input
-                .features
-                .values
-                .first()
-                .copied()
-                .unwrap_or(0.0);
+            let value = input.features.values.first().copied().unwrap_or(0.0);
 
-            let output = PredictionOutput::new(
-                "failure_probability",
-                value,
-                PredictionTarget::Probability,
-            )?;
+            let output =
+                PredictionOutput::new("failure_probability", value, PredictionTarget::Probability)?;
 
             Prediction::new(
                 vec![output],
@@ -1358,17 +1321,13 @@ mod tests {
 
     fn input(value: f64) -> PredictionInput {
         PredictionInput::new(
-            FeatureVector::new(schema("features.v1"), vec![value])
-                .expect("valid features"),
+            FeatureVector::new(schema("features.v1"), vec![value]).expect("valid features"),
             PredictionContext::default(),
         )
     }
 
     fn requirements() -> ModelRequirements {
-        ModelRequirements::new(
-            schema("features.v1"),
-            schema("prediction.failure.v1"),
-        )
+        ModelRequirements::new(schema("features.v1"), schema("prediction.failure.v1"))
     }
 
     #[test]
@@ -1378,8 +1337,7 @@ mod tests {
             state: ModelState::Unavailable,
         };
 
-        let predictor =
-            Predictor::new(ModelHandle::new(model)).expect("metadata is valid");
+        let predictor = Predictor::new(ModelHandle::new(model)).expect("metadata is valid");
 
         let request = PredictionRequest::new(input(0.2), requirements());
 
@@ -1408,8 +1366,7 @@ mod tests {
         let predictor = predictor();
 
         let bad_input = PredictionInput::new(
-            FeatureVector::new(schema("features.v2"), vec![0.2])
-                .expect("valid features"),
+            FeatureVector::new(schema("features.v2"), vec![0.2]).expect("valid features"),
             PredictionContext::default(),
         );
 
@@ -1427,8 +1384,7 @@ mod tests {
 
         let request = PredictionRequest::new(
             PredictionInput::new(
-                FeatureVector::new(schema("features.v1"), vec![0.2])
-                    .expect("valid features"),
+                FeatureVector::new(schema("features.v1"), vec![0.2]).expect("valid features"),
                 context,
             ),
             requirements().require_deterministic(),
@@ -1437,17 +1393,14 @@ mod tests {
         let result = predictor.predict(&request);
 
         assert!(result.is_ok());
-        assert!(result
-            .expect("prediction")
-            .deterministic_requested);
+        assert!(result.expect("prediction").deterministic_requested);
     }
 
     #[test]
     fn predictor_rejects_non_finite_feature() {
         let predictor = predictor();
 
-        let bad_features =
-            FeatureVector::new(schema("features.v1"), vec![f64::NAN]);
+        let bad_features = FeatureVector::new(schema("features.v1"), vec![f64::NAN]);
 
         assert!(bad_features.is_err());
 
@@ -1494,36 +1447,25 @@ mod tests {
             PredictionRequest::new(input(0.3), requirements()),
         ];
 
-        let result = predictor
-            .predict_batch(&requests)
-            .expect("batch succeeds");
+        let result = predictor.predict_batch(&requests).expect("batch succeeds");
 
         assert_eq!(result.len(), 3);
 
         assert_eq!(
-            probability_output(
-                &result.results[0].prediction,
-                "failure_probability"
-            )
-            .expect("probability"),
+            probability_output(&result.results[0].prediction, "failure_probability")
+                .expect("probability"),
             0.1
         );
 
         assert_eq!(
-            probability_output(
-                &result.results[1].prediction,
-                "failure_probability"
-            )
-            .expect("probability"),
+            probability_output(&result.results[1].prediction, "failure_probability")
+                .expect("probability"),
             0.2
         );
 
         assert_eq!(
-            probability_output(
-                &result.results[2].prediction,
-                "failure_probability"
-            )
-            .expect("probability"),
+            probability_output(&result.results[2].prediction, "failure_probability")
+                .expect("probability"),
             0.3
         );
     }
@@ -1532,19 +1474,14 @@ mod tests {
     fn empty_batch_is_valid() {
         let predictor = predictor();
 
-        let result = predictor
-            .predict_batch(&[])
-            .expect("empty batch is valid");
+        let result = predictor.predict_batch(&[]).expect("empty batch is valid");
 
         assert!(result.is_empty());
     }
 
     #[test]
     fn duplicate_required_outputs_are_rejected() {
-        let result = validate_required_output_names(&[
-            "failure".to_owned(),
-            "failure".to_owned(),
-        ]);
+        let result = validate_required_output_names(&["failure".to_owned(), "failure".to_owned()]);
 
         assert!(result.is_err());
     }
@@ -1562,12 +1499,8 @@ mod tests {
 
     #[test]
     fn probability_helper_rejects_wrong_target() {
-        let output = PredictionOutput::new(
-            "score",
-            0.5,
-            PredictionTarget::RankingScore,
-        )
-        .expect("valid output");
+        let output = PredictionOutput::new("score", 0.5, PredictionTarget::RankingScore)
+            .expect("valid output");
 
         let prediction = Prediction::new(
             vec![output],

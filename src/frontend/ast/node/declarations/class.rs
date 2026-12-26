@@ -433,12 +433,7 @@ impl ClassDeclaration {
         validate_name(&name)?;
 
         Ok(Self {
-            node: Node::new(
-                id,
-                NodeKind::core(CoreNodeKind::Class),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, NodeKind::core(CoreNodeKind::Class), span, metadata),
             name,
             generic_parameters,
             extends,
@@ -570,14 +565,8 @@ impl ClassDeclaration {
     /// Replaces generic-parameter references.
     ///
     /// Returns the previous collection.
-    pub fn replace_generic_parameters(
-        &mut self,
-        generic_parameters: Vec<NodeId>,
-    ) -> Vec<NodeId> {
-        core::mem::replace(
-            &mut self.generic_parameters,
-            generic_parameters,
-        )
+    pub fn replace_generic_parameters(&mut self, generic_parameters: Vec<NodeId>) -> Vec<NodeId> {
+        core::mem::replace(&mut self.generic_parameters, generic_parameters)
     }
 
     /// Returns the number of generic parameters.
@@ -648,10 +637,7 @@ impl ClassDeclaration {
     /// Replaces `implements` references.
     ///
     /// Returns the previous collection.
-    pub fn replace_implements(
-        &mut self,
-        implements: Vec<NodeId>,
-    ) -> Vec<NodeId> {
+    pub fn replace_implements(&mut self, implements: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.implements, implements)
     }
 
@@ -748,9 +734,7 @@ impl ClassDeclaration {
     #[inline]
     #[must_use]
     pub fn has_relationships(&self) -> bool {
-        !self.extends.is_empty()
-            || !self.implements.is_empty()
-            || !self.permits.is_empty()
+        !self.extends.is_empty() || !self.implements.is_empty() || !self.permits.is_empty()
     }
 
     /// Returns the declaration schema version.
@@ -896,27 +880,15 @@ impl fmt::Display for ClassDeclaration {
         }
 
         if !self.extends.is_empty() {
-            write!(
-                formatter,
-                " extends {}",
-                self.extends.len()
-            )?;
+            write!(formatter, " extends {}", self.extends.len())?;
         }
 
         if !self.implements.is_empty() {
-            write!(
-                formatter,
-                " implements {}",
-                self.implements.len()
-            )?;
+            write!(formatter, " implements {}", self.implements.len())?;
         }
 
         if !self.permits.is_empty() {
-            write!(
-                formatter,
-                " permits {}",
-                self.permits.len()
-            )?;
+            write!(formatter, " permits {}", self.permits.len())?;
         }
 
         write!(formatter, " {{ {} member(s) }}", self.members.len())
@@ -942,9 +914,7 @@ pub enum ClassDeclarationError {
 impl fmt::Display for ClassDeclarationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str("class declaration name must not be empty")
-            }
+            Self::EmptyName => formatter.write_str("class declaration name must not be empty"),
 
             Self::InvalidNodeKind { expected, actual } => {
                 write!(
@@ -975,9 +945,9 @@ fn validate_name(name: &str) -> Result<(), ClassDeclarationError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::node_id::NodeId;
     use super::super::super::source::SourceId;
+    use super::*;
 
     fn node_id(value: u64) -> NodeId {
         NodeId::new(value).expect("test node ID must be non-zero")
@@ -1060,13 +1030,7 @@ mod tests {
 
         assert_eq!(
             visited,
-            vec![
-                node_id(2),
-                node_id(3),
-                node_id(4),
-                node_id(5),
-                node_id(6),
-            ]
+            vec![node_id(2), node_id(3), node_id(4), node_id(5), node_id(6),]
         );
     }
 
@@ -1100,10 +1064,7 @@ mod tests {
             Vec::new(),
         );
 
-        assert_eq!(
-            result,
-            Err(ClassDeclarationError::EmptyName)
-        );
+        assert_eq!(result, Err(ClassDeclarationError::EmptyName));
     }
 
     #[test]
@@ -1158,10 +1119,7 @@ mod tests {
     #[test]
     fn schema_contract_is_stable() {
         assert_eq!(ClassDeclaration::schema_version(), 1);
-        assert_eq!(
-            ClassDeclaration::stable_kind_name(),
-            "zamani:class"
-        );
+        assert_eq!(ClassDeclaration::stable_kind_name(), "zamani:class");
     }
 
     #[test]
@@ -1204,10 +1162,7 @@ mod tests {
         )
         .expect("class declaration should be valid");
 
-        assert_eq!(
-            AstNode::id(&declaration),
-            node_id(1)
-        );
+        assert_eq!(AstNode::id(&declaration), node_id(1));
 
         assert_eq!(
             AstNode::kind(&declaration).as_core(),

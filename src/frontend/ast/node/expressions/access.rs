@@ -707,13 +707,7 @@ impl MemberAccessExpression {
         receiver: NodeId,
         member: MemberName,
     ) -> MemberAccessResult<Self> {
-        Self::new(
-            id,
-            span,
-            NodeMetadata::default(),
-            receiver,
-            member,
-        )
+        Self::new(id, span, NodeMetadata::default(), receiver, member)
     }
 
     /// Returns the common AST node.
@@ -826,10 +820,7 @@ impl MemberAccessExpression {
             let actual = self.member.len_bytes();
 
             if actual > maximum {
-                return Err(MemberAccessError::MemberNameTooLong {
-                    actual,
-                    maximum,
-                });
+                return Err(MemberAccessError::MemberNameTooLong { actual, maximum });
             }
         }
 
@@ -877,9 +868,7 @@ impl fmt::Display for MemberAccessDiagnosticSummary {
         write!(
             formatter,
             "member access {}.{} at {}",
-            self.receiver,
-            self.member,
-            self.span
+            self.receiver, self.member, self.span
         )
     }
 }
@@ -972,13 +961,9 @@ mod tests {
     fn preserves_member_name_as_source_text() {
         let member = MemberName::new("π_value").expect("valid UTF-8 member");
 
-        let expression = MemberAccessExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            member,
-        )
-        .expect("valid member access");
+        let expression =
+            MemberAccessExpression::without_metadata(node_id(1), span(), node_id(2), member)
+                .expect("valid member access");
 
         assert_eq!(expression.member_name(), "π_value");
     }
@@ -1027,11 +1012,9 @@ mod tests {
         )
         .expect("valid member access");
 
-        let result = expression.validate_structure(
-            MemberAccessValidationPolicy {
-                max_member_name_bytes: Some(4),
-            },
-        );
+        let result = expression.validate_structure(MemberAccessValidationPolicy {
+            max_member_name_bytes: Some(4),
+        });
 
         assert_eq!(
             result,

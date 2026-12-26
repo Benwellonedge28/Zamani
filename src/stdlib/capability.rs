@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -205,10 +204,7 @@ impl CapabilityId {
     /// Returns the final identifier component.
     #[must_use]
     pub fn name(&self) -> &str {
-        self.0
-            .rsplit('.')
-            .next()
-            .unwrap_or(self.0.as_str())
+        self.0.rsplit('.').next().unwrap_or(self.0.as_str())
     }
 }
 
@@ -604,10 +600,7 @@ impl CapabilityState {
     /// An unknown state is valid and should be used when the source cannot
     /// establish availability.
     #[must_use]
-    pub fn new(
-        capability: Capability,
-        status: CapabilityStatus,
-    ) -> Self {
+    pub fn new(capability: Capability, status: CapabilityStatus) -> Self {
         Self {
             capability,
             status,
@@ -700,10 +693,7 @@ impl CapabilitySnapshot {
     ///
     /// Returns [`CapabilityError::DuplicateCapability`] when the identity
     /// already exists.
-    pub fn insert(
-        &mut self,
-        state: CapabilityState,
-    ) -> Result<(), CapabilityError> {
+    pub fn insert(&mut self, state: CapabilityState) -> Result<(), CapabilityError> {
         let id = state.id().clone();
 
         if self.entries.contains_key(&id) {
@@ -777,9 +767,7 @@ impl CapabilitySnapshot {
     /// Returns deterministic iteration over capability states.
     ///
     /// Iteration is ordered by capability identity.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&CapabilityId, &CapabilityState)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&CapabilityId, &CapabilityState)> {
         self.entries.iter()
     }
 
@@ -846,9 +834,7 @@ impl fmt::Display for CapabilityError {
             }
 
             Self::EmptyEvidenceDescription => {
-                formatter.write_str(
-                    "capability evidence description must not be empty",
-                )
+                formatter.write_str("capability evidence description must not be empty")
             }
 
             Self::DuplicateCapability(id) => {
@@ -870,10 +856,7 @@ impl std::error::Error for CapabilityError {}
 /// domain or vendor.
 ///
 /// No arbitrary identifier length limit is imposed here.
-fn validate_qualified_identifier(
-    value: &str,
-    field: &'static str,
-) -> Result<(), CapabilityError> {
+fn validate_qualified_identifier(value: &str, field: &'static str) -> Result<(), CapabilityError> {
     if value.is_empty() {
         return Err(CapabilityError::EmptyIdentifier { field });
     }
@@ -890,10 +873,7 @@ fn validate_qualified_identifier(
         }
 
         bytes.all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'_'
-                || byte == b'-'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-'
         })
     });
 
@@ -938,10 +918,7 @@ mod tests {
         ];
 
         for example in examples {
-            assert_eq!(
-                CapabilityId::new(example).unwrap().as_str(),
-                example
-            );
+            assert_eq!(CapabilityId::new(example).unwrap().as_str(), example);
         }
     }
 
@@ -993,8 +970,7 @@ mod tests {
 
     #[test]
     fn capability_description_preserves_contract_metadata() {
-        let version = super::super::version::Version::from_str("1.2.3")
-            .expect("valid version");
+        let version = super::super::version::Version::from_str("1.2.3").expect("valid version");
 
         let capability = capability("quantum.computation", "computation")
             .with_description("Portable quantum computation")
@@ -1002,36 +978,24 @@ mod tests {
             .with_attribute("execution.model", "gate-based")
             .unwrap();
 
-        assert_eq!(
-            capability.id().as_str(),
-            "quantum.computation"
-        );
+        assert_eq!(capability.id().as_str(), "quantum.computation");
 
-        assert_eq!(
-            capability.kind().as_str(),
-            "computation"
-        );
+        assert_eq!(capability.kind().as_str(), "computation");
 
         assert_eq!(
             capability.description(),
             Some("Portable quantum computation")
         );
 
-        assert_eq!(
-            capability.version().unwrap().to_string(),
-            "1.2.3"
-        );
+        assert_eq!(capability.version().unwrap().to_string(), "1.2.3");
 
-        assert_eq!(
-            capability.attribute("execution.model"),
-            Some("gate-based")
-        );
+        assert_eq!(capability.attribute("execution.model"), Some("gate-based"));
     }
 
     #[test]
     fn rejects_invalid_attribute_names() {
-        let result = capability("quantum.computation", "computation")
-            .with_attribute("invalid key", "value");
+        let result =
+            capability("quantum.computation", "computation").with_attribute("invalid key", "value");
 
         assert!(matches!(
             result,
@@ -1041,60 +1005,36 @@ mod tests {
 
     #[test]
     fn empty_description_is_normalized() {
-        let capability = capability("classical.integer", "computation")
-            .with_description("   ");
+        let capability = capability("classical.integer", "computation").with_description("   ");
 
         assert_eq!(capability.description(), None);
     }
 
     #[test]
     fn availability_states_remain_distinct() {
-        assert_eq!(
-            CapabilityStatus::Available.availability(),
-            Some(true)
-        );
+        assert_eq!(CapabilityStatus::Available.availability(), Some(true));
 
-        assert_eq!(
-            CapabilityStatus::Unavailable.availability(),
-            Some(false)
-        );
+        assert_eq!(CapabilityStatus::Unavailable.availability(), Some(false));
 
-        assert_eq!(
-            CapabilityStatus::Conditional.availability(),
-            None
-        );
+        assert_eq!(CapabilityStatus::Conditional.availability(), None);
 
-        assert_eq!(
-            CapabilityStatus::Unknown.availability(),
-            None
-        );
+        assert_eq!(CapabilityStatus::Unknown.availability(), None);
     }
 
     #[test]
     fn evidence_requires_source_and_description() {
-        assert!(CapabilityEvidence::new(
-            "",
-            "Capability probe succeeded"
-        ).is_err());
+        assert!(CapabilityEvidence::new("", "Capability probe succeeded").is_err());
 
-        assert!(CapabilityEvidence::new(
-            "runtime.probe",
-            ""
-        ).is_err());
+        assert!(CapabilityEvidence::new("runtime.probe", "").is_err());
 
-        assert!(CapabilityEvidence::new(
-            "runtime.probe",
-            "Capability probe succeeded"
-        ).is_ok());
+        assert!(CapabilityEvidence::new("runtime.probe", "Capability probe succeeded").is_ok());
     }
 
     #[test]
     fn capability_state_preserves_evidence() {
-        let evidence = CapabilityEvidence::new(
-            "runtime.probe",
-            "The execution environment reports support",
-        )
-        .unwrap();
+        let evidence =
+            CapabilityEvidence::new("runtime.probe", "The execution environment reports support")
+                .unwrap();
 
         let state = CapabilityState::new(
             capability("quantum.computation", "computation"),
@@ -1104,10 +1044,7 @@ mod tests {
 
         assert!(state.is_available());
         assert_eq!(state.evidence().len(), 1);
-        assert_eq!(
-            state.evidence()[0].source(),
-            "runtime.probe"
-        );
+        assert_eq!(state.evidence()[0].source(), "runtime.probe");
     }
 
     #[test]
@@ -1152,9 +1089,7 @@ mod tests {
 
         assert_eq!(snapshot.len(), 1);
         assert_eq!(
-            snapshot.status(
-                &CapabilityId::new("quantum.computation").unwrap()
-            ),
+            snapshot.status(&CapabilityId::new("quantum.computation").unwrap()),
             CapabilityStatus::Available
         );
     }
@@ -1164,10 +1099,7 @@ mod tests {
         let snapshot = CapabilitySnapshot::new();
         let id = CapabilityId::new("future.computation").unwrap();
 
-        assert_eq!(
-            snapshot.status(&id),
-            CapabilityStatus::Unknown
-        );
+        assert_eq!(snapshot.status(&id), CapabilityStatus::Unknown);
 
         assert!(!snapshot.establishes_availability(&id));
         assert!(snapshot.get(&id).is_none());
@@ -1192,10 +1124,7 @@ mod tests {
 
         let id = CapabilityId::new("distributed.execution").unwrap();
 
-        assert_eq!(
-            snapshot.status(&id),
-            CapabilityStatus::Conditional
-        );
+        assert_eq!(snapshot.status(&id), CapabilityStatus::Conditional);
 
         assert!(!snapshot.establishes_availability(&id));
     }
@@ -1217,10 +1146,7 @@ mod tests {
                 .unwrap();
         }
 
-        let ids: Vec<&str> = snapshot
-            .ids()
-            .map(CapabilityId::as_str)
-            .collect();
+        let ids: Vec<&str> = snapshot.ids().map(CapabilityId::as_str).collect();
 
         assert_eq!(
             ids,
@@ -1264,10 +1190,7 @@ mod tests {
         let second = CapabilityId::new("quantum.computation").unwrap();
 
         assert_eq!(first, second);
-        assert_eq!(
-            std::collections::BTreeSet::from([first, second]).len(),
-            1
-        );
+        assert_eq!(std::collections::BTreeSet::from([first, second]).len(), 1);
     }
 
     #[test]
@@ -1278,11 +1201,7 @@ mod tests {
             .with_attribute("alpha.property", "first")
             .unwrap();
 
-        let keys: Vec<&str> = capability
-            .attributes()
-            .keys()
-            .map(String::as_str)
-            .collect();
+        let keys: Vec<&str> = capability.attributes().keys().map(String::as_str).collect();
 
         assert_eq!(keys, vec!["alpha.property", "zeta.property"]);
     }

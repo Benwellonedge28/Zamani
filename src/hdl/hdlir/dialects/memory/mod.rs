@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -114,9 +113,7 @@
 
 use crate::hdl::hdlir::config::ExtensionPolicy;
 use crate::hdl::hdlir::errors::HdlirResult;
-use crate::hdl::hdlir::ids::{
-    HdlirClockDomainId, HdlirModuleId, HdlirSignalId, HdlirValueId,
-};
+use crate::hdl::hdlir::ids::{HdlirClockDomainId, HdlirModuleId, HdlirSignalId, HdlirValueId};
 use crate::hdl::hdlir::ir::memories::HdlirMemoryTable;
 use crate::hdl::hdlir::schema::registry::{
     DefinitionStability, DialectDefinition, QualifiedName, RegistryBatch, SchemaRegistry,
@@ -274,11 +271,7 @@ impl MemoryDialect {
 
         memories.validate_module_references(module_exists)?;
 
-        memories.validate_endpoint_references(
-            signal_exists,
-            value_exists,
-            clock_domain_exists,
-        )?;
+        memories.validate_endpoint_references(signal_exists, value_exists, clock_domain_exists)?;
 
         Ok(())
     }
@@ -302,11 +295,8 @@ mod tests {
     fn registration_adds_the_dialect_to_the_shared_registry() {
         let mut registry = SchemaRegistry::new();
 
-        let generation = MemoryDialect::register(
-            &mut registry,
-            ExtensionPolicy::StableOnly,
-        )
-        .expect("built-in memory dialect should register");
+        let generation = MemoryDialect::register(&mut registry, ExtensionPolicy::StableOnly)
+            .expect("built-in memory dialect should register");
 
         assert_eq!(generation, 1);
 
@@ -323,9 +313,7 @@ mod tests {
 
         let generation_before = registry.generation();
 
-        assert!(
-            MemoryDialect::register(&mut registry, ExtensionPolicy::StableOnly).is_err()
-        );
+        assert!(MemoryDialect::register(&mut registry, ExtensionPolicy::StableOnly).is_err());
         assert_eq!(registry.generation(), generation_before);
     }
 
@@ -333,29 +321,25 @@ mod tests {
     fn empty_memory_table_is_structurally_valid() {
         let memories = HdlirMemoryTable::new();
 
-        assert!(
-            MemoryDialect::verify_declarations(
-                &memories,
-                MemoryPortBindingPolicy::RequireDeclaredPorts,
-            )
-            .is_ok()
-        );
+        assert!(MemoryDialect::verify_declarations(
+            &memories,
+            MemoryPortBindingPolicy::RequireDeclaredPorts,
+        )
+        .is_ok());
     }
 
     #[test]
     fn empty_table_passes_reference_validation() {
         let memories = HdlirMemoryTable::new();
 
-        assert!(
-            MemoryDialect::verify_references(
-                &memories,
-                MemoryPortBindingPolicy::RequireDeclaredPorts,
-                |_| false,
-                |_| false,
-                |_| false,
-                |_| false,
-            )
-            .is_ok()
-        );
+        assert!(MemoryDialect::verify_references(
+            &memories,
+            MemoryPortBindingPolicy::RequireDeclaredPorts,
+            |_| false,
+            |_| false,
+            |_| false,
+            |_| false,
+        )
+        .is_ok());
     }
 }

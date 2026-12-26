@@ -540,14 +540,8 @@ pub mod planner;
 
 // Action contract.
 pub use action::{
-    ActionKind,
-    ActionPriority,
-    ActionPrecondition,
-    ActionScope,
-    ExpectedEffect,
-    RecoveryAction,
-    RecoveryActionKind,
-    ResourceId,
+    ActionKind, ActionPrecondition, ActionPriority, ActionScope, ExpectedEffect, RecoveryAction,
+    RecoveryActionKind, ResourceId,
 };
 
 // Cost contract.
@@ -555,55 +549,29 @@ pub use action::{
 // Re-export only types that are part of the actual cost module's public
 // contract. The concrete module remains authoritative if additional cost
 // dimensions are added later.
-pub use cost::{
-    CostModel,
-    CostVector,
-};
+pub use cost::{CostModel, CostVector};
 
 // Feasibility contract.
-pub use feasibility::{
-    FeasibilityChecker,
-    FeasibilityResult,
-    FeasibilityStatus,
-};
+pub use feasibility::{FeasibilityChecker, FeasibilityResult, FeasibilityStatus};
 
 // Ranking contract.
 //
 // The ranking module deliberately owns candidate/ranking types so plan.rs does
 // not become coupled to the ranking implementation.
 pub use ranking::{
-    CandidateId,
-    FeasibilityClass,
-    FixedScore,
-    RankedCandidate,
-    RankingCandidate,
-    RankingEngine,
-    RankingError,
-    RankingObjective,
-    RankingPolicy,
+    CandidateId, FeasibilityClass, FixedScore, RankedCandidate, RankingCandidate, RankingEngine,
+    RankingError, RankingObjective, RankingPolicy,
 };
 
 // Plan contract.
-pub use plan::{
-    PlanId,
-    PlanState,
-    PlanVersion,
-    RecoveryPlan,
-};
+pub use plan::{PlanId, PlanState, PlanVersion, RecoveryPlan};
 
 // Planner state contract.
-pub use planner_state::{
-    PlannerState,
-};
+pub use planner_state::PlannerState;
 
 // Planner orchestration contract.
 pub use planner::{
-    Planner,
-    PlannerConfig,
-    PlannerError,
-    PlannerErrorKind,
-    PlannerInput,
-    PlannerOutcome,
+    Planner, PlannerConfig, PlannerError, PlannerErrorKind, PlannerInput, PlannerOutcome,
     PlannerReason,
 };
 
@@ -615,8 +583,7 @@ pub use planner::{
 ///
 /// This is intentionally a namespace-level identifier and is not a replacement
 /// for the schema identifiers owned by action/cost/ranking/plan/state modules.
-pub const PLANNING_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.planning";
+pub const PLANNING_SCHEMA_ID: &str = "zamani.quantum.resilience.planning";
 
 /// Current semantic version of the planning namespace.
 ///

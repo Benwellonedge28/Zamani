@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -332,8 +331,7 @@ impl DependencyKind {
             | Self::Synchronization => false,
 
             Self::Custom {
-                requires_ordering,
-                ..
+                requires_ordering, ..
             } => *requires_ordering,
         }
     }
@@ -388,9 +386,7 @@ impl DependencyEdge {
         }
 
         if dependent == dependency && kind.requires_ordering() {
-            return Err(DependencyGraphError::SelfOrderingDependency {
-                unit: dependent,
-            });
+            return Err(DependencyGraphError::SelfOrderingDependency { unit: dependent });
         }
 
         Ok(Self {
@@ -472,37 +468,23 @@ pub enum DependencyGraphError {
 impl fmt::Display for DependencyGraphError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyIdentifier => {
-                formatter.write_str("compilation-unit identifier is empty")
-            }
+            Self::EmptyIdentifier => formatter.write_str("compilation-unit identifier is empty"),
             Self::InvalidIdentifier => {
-                formatter.write_str(
-                    "compilation-unit identifier contains control characters",
-                )
+                formatter.write_str("compilation-unit identifier contains control characters")
             }
-            Self::EmptyUnitKind => {
-                formatter.write_str("compilation-unit kind is empty")
-            }
+            Self::EmptyUnitKind => formatter.write_str("compilation-unit kind is empty"),
             Self::InvalidUnitKind => {
-                formatter.write_str(
-                    "compilation-unit kind contains control characters",
-                )
+                formatter.write_str("compilation-unit kind contains control characters")
             }
-            Self::EmptyLogicalName => {
-                formatter.write_str("compilation-unit logical name is empty")
-            }
+            Self::EmptyLogicalName => formatter.write_str("compilation-unit logical name is empty"),
             Self::InvalidLogicalName => {
-                formatter.write_str(
-                    "compilation-unit logical name contains control characters",
-                )
+                formatter.write_str("compilation-unit logical name contains control characters")
             }
             Self::EmptyRelationshipIdentifier => {
                 formatter.write_str("custom relationship identifier is empty")
             }
             Self::InvalidRelationshipIdentifier => {
-                formatter.write_str(
-                    "custom relationship identifier contains control characters",
-                )
+                formatter.write_str("custom relationship identifier contains control characters")
             }
             Self::DuplicateUnit { unit } => {
                 write!(formatter, "duplicate compilation unit: {unit}")
@@ -565,21 +547,16 @@ struct DependencyGraphData {
 
     /// Direct compile-order dependencies:
     /// dependent -> dependencies.
-    ordering_dependencies:
-        BTreeMap<CompilationUnitId, BTreeSet<CompilationUnitId>>,
+    ordering_dependencies: BTreeMap<CompilationUnitId, BTreeSet<CompilationUnitId>>,
 
     /// Reverse compile-order relationships:
     /// dependency -> dependents.
-    ordering_dependents:
-        BTreeMap<CompilationUnitId, BTreeSet<CompilationUnitId>>,
+    ordering_dependents: BTreeMap<CompilationUnitId, BTreeSet<CompilationUnitId>>,
 
     /// Relationships indexed by (dependent, dependency).
     ///
     /// This avoids scanning the entire edge set for a pair query.
-    relationships: BTreeMap<
-        (CompilationUnitId, CompilationUnitId),
-        BTreeSet<DependencyKind>,
-    >,
+    relationships: BTreeMap<(CompilationUnitId, CompilationUnitId), BTreeSet<DependencyKind>>,
 }
 
 impl DependencyGraphData {
@@ -674,10 +651,7 @@ impl DependencyContext {
     /// All relationship kinds are included. `None` means the requested
     /// compilation unit is not present in this graph.
     #[must_use]
-    pub fn dependencies_of(
-        &self,
-        id: &CompilationUnitId,
-    ) -> Option<Vec<CompilationUnitId>> {
+    pub fn dependencies_of(&self, id: &CompilationUnitId) -> Option<Vec<CompilationUnitId>> {
         self.data
             .dependencies
             .get(id)
@@ -689,10 +663,7 @@ impl DependencyContext {
     /// All relationship kinds are included. `None` means the requested
     /// compilation unit is not present in this graph.
     #[must_use]
-    pub fn dependents_of(
-        &self,
-        id: &CompilationUnitId,
-    ) -> Option<Vec<CompilationUnitId>> {
+    pub fn dependents_of(&self, id: &CompilationUnitId) -> Option<Vec<CompilationUnitId>> {
         self.data
             .dependents
             .get(id)
@@ -713,10 +684,7 @@ impl DependencyContext {
 
     /// Returns direct compile-order dependents.
     #[must_use]
-    pub fn ordering_dependents_of(
-        &self,
-        id: &CompilationUnitId,
-    ) -> Option<Vec<CompilationUnitId>> {
+    pub fn ordering_dependents_of(&self, id: &CompilationUnitId) -> Option<Vec<CompilationUnitId>> {
         self.data
             .ordering_dependents
             .get(id)
@@ -761,10 +729,7 @@ impl DependencyContext {
             return None;
         }
 
-        Some(self.transitive_closure(
-            id,
-            &self.data.dependencies,
-        ))
+        Some(self.transitive_closure(id, &self.data.dependencies))
     }
 
     /// Returns all transitive dependents of a unit.
@@ -781,10 +746,7 @@ impl DependencyContext {
             return None;
         }
 
-        Some(self.transitive_closure(
-            id,
-            &self.data.dependents,
-        ))
+        Some(self.transitive_closure(id, &self.data.dependents))
     }
 
     /// Returns transitive compile-order dependencies.
@@ -798,10 +760,7 @@ impl DependencyContext {
             return None;
         }
 
-        Some(self.transitive_closure(
-            id,
-            &self.data.ordering_dependencies,
-        ))
+        Some(self.transitive_closure(id, &self.data.ordering_dependencies))
     }
 
     /// Returns transitive compile-order dependents.
@@ -815,19 +774,13 @@ impl DependencyContext {
             return None;
         }
 
-        Some(self.transitive_closure(
-            id,
-            &self.data.ordering_dependents,
-        ))
+        Some(self.transitive_closure(id, &self.data.ordering_dependents))
     }
 
     fn transitive_closure(
         &self,
         start: &CompilationUnitId,
-        adjacency: &BTreeMap<
-            CompilationUnitId,
-            BTreeSet<CompilationUnitId>,
-        >,
+        adjacency: &BTreeMap<CompilationUnitId, BTreeSet<CompilationUnitId>>,
     ) -> Vec<CompilationUnitId> {
         let mut visited = BTreeSet::new();
         let mut pending = Vec::new();
@@ -858,9 +811,7 @@ impl DependencyContext {
     /// to dependency depth.
     ///
     /// Independent units are selected by stable identifier order.
-    pub fn dependency_first_order(
-        &self,
-    ) -> Result<Vec<CompilationUnitId>, DependencyGraphError> {
+    pub fn dependency_first_order(&self) -> Result<Vec<CompilationUnitId>, DependencyGraphError> {
         let mut remaining_dependencies = BTreeMap::new();
         let mut ready = BTreeSet::new();
 
@@ -883,13 +834,9 @@ impl DependencyContext {
         while let Some(next) = ready.pop_first() {
             order.push(next.clone());
 
-            if let Some(dependents) =
-                self.data.ordering_dependents.get(&next)
-            {
+            if let Some(dependents) = self.data.ordering_dependents.get(&next) {
                 for dependent in dependents {
-                    let Some(remaining) =
-                        remaining_dependencies.get_mut(dependent)
-                    else {
+                    let Some(remaining) = remaining_dependencies.get_mut(dependent) else {
                         continue;
                     };
 
@@ -909,14 +856,10 @@ impl DependencyContext {
         if order.len() != self.data.units.len() {
             let blocked_units = remaining_dependencies
                 .into_iter()
-                .filter_map(|(id, remaining)| {
-                    (remaining != 0).then_some(id)
-                })
+                .filter_map(|(id, remaining)| (remaining != 0).then_some(id))
                 .collect();
 
-            return Err(DependencyGraphError::OrderingCycle {
-                blocked_units,
-            });
+            return Err(DependencyGraphError::OrderingCycle { blocked_units });
         }
 
         Ok(order)
@@ -989,10 +932,7 @@ impl DependencyContextBuilder {
     ///
     /// Duplicate identities are rejected; existing metadata is never
     /// silently overwritten.
-    pub fn add_unit(
-        &mut self,
-        unit: CompilationUnit,
-    ) -> Result<(), DependencyGraphError> {
+    pub fn add_unit(&mut self, unit: CompilationUnit) -> Result<(), DependencyGraphError> {
         let id = unit.id.clone();
 
         if self.units.contains_key(&id) {
@@ -1012,11 +952,7 @@ impl DependencyContextBuilder {
         dependency: CompilationUnitId,
         kind: DependencyKind,
     ) -> Result<(), DependencyGraphError> {
-        let edge = DependencyEdge::new(
-            dependent,
-            dependency,
-            kind,
-        )?;
+        let edge = DependencyEdge::new(dependent, dependency, kind)?;
 
         self.add_edge(edge)
     }
@@ -1024,10 +960,7 @@ impl DependencyContextBuilder {
     /// Registers a preconstructed edge.
     ///
     /// Endpoint validation is performed before insertion.
-    pub fn add_edge(
-        &mut self,
-        edge: DependencyEdge,
-    ) -> Result<(), DependencyGraphError> {
+    pub fn add_edge(&mut self, edge: DependencyEdge) -> Result<(), DependencyGraphError> {
         if !self.units.contains_key(&edge.dependent) {
             return Err(DependencyGraphError::UnknownDependent {
                 unit: edge.dependent,
@@ -1075,9 +1008,7 @@ impl DependencyContextBuilder {
         }
 
         for edge in &self.edges {
-            let Some(unit_dependencies) =
-                dependencies.get_mut(&edge.dependent)
-            else {
+            let Some(unit_dependencies) = dependencies.get_mut(&edge.dependent) else {
                 return Err(DependencyGraphError::UnknownDependent {
                     unit: edge.dependent.clone(),
                 });
@@ -1085,9 +1016,7 @@ impl DependencyContextBuilder {
 
             unit_dependencies.insert(edge.dependency.clone());
 
-            let Some(unit_dependents) =
-                dependents.get_mut(&edge.dependency)
-            else {
+            let Some(unit_dependents) = dependents.get_mut(&edge.dependency) else {
                 return Err(DependencyGraphError::UnknownDependency {
                     dependent: edge.dependent.clone(),
                     dependency: edge.dependency.clone(),
@@ -1097,9 +1026,7 @@ impl DependencyContextBuilder {
             unit_dependents.insert(edge.dependent.clone());
 
             if edge.requires_ordering() {
-                let Some(items) =
-                    ordering_dependencies.get_mut(&edge.dependent)
-                else {
+                let Some(items) = ordering_dependencies.get_mut(&edge.dependent) else {
                     return Err(DependencyGraphError::UnknownDependent {
                         unit: edge.dependent.clone(),
                     });
@@ -1107,9 +1034,7 @@ impl DependencyContextBuilder {
 
                 items.insert(edge.dependency.clone());
 
-                let Some(items) =
-                    ordering_dependents.get_mut(&edge.dependency)
-                else {
+                let Some(items) = ordering_dependents.get_mut(&edge.dependency) else {
                     return Err(DependencyGraphError::UnknownDependency {
                         dependent: edge.dependent.clone(),
                         dependency: edge.dependency.clone(),
@@ -1120,10 +1045,7 @@ impl DependencyContextBuilder {
             }
 
             relationships
-                .entry((
-                    edge.dependent.clone(),
-                    edge.dependency.clone(),
-                ))
+                .entry((edge.dependent.clone(), edge.dependency.clone()))
                 .or_insert_with(BTreeSet::new)
                 .insert(edge.kind.clone());
         }
@@ -1162,17 +1084,10 @@ mod tests {
     }
 
     fn unit(value: &str) -> CompilationUnit {
-        CompilationUnit::new(
-            id(value),
-            kind("source"),
-            value,
-        )
-        .expect("valid unit")
+        CompilationUnit::new(id(value), kind("source"), value).expect("valid unit")
     }
 
-    fn graph_with_units(
-        identifiers: &[&str],
-    ) -> DependencyContextBuilder {
+    fn graph_with_units(identifiers: &[&str]) -> DependencyContextBuilder {
         let mut builder = DependencyContextBuilder::new();
 
         for identifier in identifiers {
@@ -1240,18 +1155,11 @@ mod tests {
     fn extensible_unit_kinds_are_supported() {
         let extension_kind = kind("plugin:future-computing-domain");
 
-        let item = CompilationUnit::new(
-            id("future-unit"),
-            extension_kind.clone(),
-            "future-unit",
-        )
-        .expect("unit");
+        let item = CompilationUnit::new(id("future-unit"), extension_kind.clone(), "future-unit")
+            .expect("unit");
 
         assert_eq!(item.kind(), &extension_kind);
-        assert_eq!(
-            item.kind().as_str(),
-            "plugin:future-computing-domain"
-        );
+        assert_eq!(item.kind().as_str(), "plugin:future-computing-domain");
     }
 
     #[test]
@@ -1262,9 +1170,7 @@ mod tests {
 
         assert_eq!(
             builder.add_unit(unit("module")),
-            Err(DependencyGraphError::DuplicateUnit {
-                unit: id("module"),
-            })
+            Err(DependencyGraphError::DuplicateUnit { unit: id("module") })
         );
     }
 
@@ -1303,8 +1209,7 @@ mod tests {
 
     #[test]
     fn dependency_direction_is_dependent_to_dependency() {
-        let mut builder =
-            graph_with_units(&["application", "library"]);
+        let mut builder = graph_with_units(&["application", "library"]);
 
         builder
             .add_dependency(
@@ -1329,8 +1234,7 @@ mod tests {
 
     #[test]
     fn compilation_order_is_dependency_first() {
-        let mut builder =
-            graph_with_units(&["application", "library", "foundation"]);
+        let mut builder = graph_with_units(&["application", "library", "foundation"]);
 
         builder
             .add_dependency(
@@ -1352,18 +1256,13 @@ mod tests {
 
         assert_eq!(
             context.dependency_first_order().expect("order"),
-            vec![
-                id("foundation"),
-                id("library"),
-                id("application"),
-            ]
+            vec![id("foundation"), id("library"), id("application"),]
         );
     }
 
     #[test]
     fn independent_units_have_deterministic_order() {
-        let mut builder =
-            graph_with_units(&["zeta", "alpha", "middle"]);
+        let mut builder = graph_with_units(&["zeta", "alpha", "middle"]);
 
         let context = builder.build().expect("context");
 
@@ -1378,19 +1277,11 @@ mod tests {
         let mut builder = graph_with_units(&["first", "second"]);
 
         builder
-            .add_dependency(
-                id("first"),
-                id("second"),
-                DependencyKind::ModuleImport,
-            )
+            .add_dependency(id("first"), id("second"), DependencyKind::ModuleImport)
             .expect("first edge");
 
         builder
-            .add_dependency(
-                id("second"),
-                id("first"),
-                DependencyKind::ModuleImport,
-            )
+            .add_dependency(id("second"), id("first"), DependencyKind::ModuleImport)
             .expect("second edge");
 
         assert!(matches!(
@@ -1404,14 +1295,8 @@ mod tests {
         let mut builder = graph_with_units(&["module"]);
 
         assert_eq!(
-            builder.add_dependency(
-                id("module"),
-                id("module"),
-                DependencyKind::CompileTime,
-            ),
-            Err(DependencyGraphError::SelfOrderingDependency {
-                unit: id("module"),
-            })
+            builder.add_dependency(id("module"), id("module"), DependencyKind::CompileTime,),
+            Err(DependencyGraphError::SelfOrderingDependency { unit: id("module") })
         );
     }
 
@@ -1420,11 +1305,7 @@ mod tests {
         let mut builder = graph_with_units(&["unit"]);
 
         builder
-            .add_dependency(
-                id("unit"),
-                id("unit"),
-                DependencyKind::Feedback,
-            )
+            .add_dependency(id("unit"), id("unit"), DependencyKind::Feedback)
             .expect("feedback relationship");
 
         let context = builder.build().expect("valid non-ordering graph");
@@ -1438,45 +1319,28 @@ mod tests {
 
     #[test]
     fn feedback_cycle_does_not_create_ordering_cycle() {
-        let mut builder =
-            graph_with_units(&["controller", "processor"]);
+        let mut builder = graph_with_units(&["controller", "processor"]);
 
         builder
-            .add_dependency(
-                id("controller"),
-                id("processor"),
-                DependencyKind::Feedback,
-            )
+            .add_dependency(id("controller"), id("processor"), DependencyKind::Feedback)
             .expect("feedback edge");
 
         builder
-            .add_dependency(
-                id("processor"),
-                id("controller"),
-                DependencyKind::Feedback,
-            )
+            .add_dependency(id("processor"), id("controller"), DependencyKind::Feedback)
             .expect("reverse feedback edge");
 
         let context = builder.build().expect("feedback graph");
 
         assert_eq!(context.edge_count(), 2);
-        assert_eq!(
-            context.dependency_first_order().expect("order").len(),
-            2
-        );
+        assert_eq!(context.dependency_first_order().expect("order").len(), 2);
     }
 
     #[test]
     fn data_flow_does_not_impose_compilation_order() {
-        let mut builder =
-            graph_with_units(&["producer", "consumer"]);
+        let mut builder = graph_with_units(&["producer", "consumer"]);
 
         builder
-            .add_dependency(
-                id("consumer"),
-                id("producer"),
-                DependencyKind::DataFlow,
-            )
+            .add_dependency(id("consumer"), id("producer"), DependencyKind::DataFlow)
             .expect("data-flow edge");
 
         let context = builder.build().expect("context");
@@ -1491,8 +1355,7 @@ mod tests {
 
     #[test]
     fn custom_ordering_relationship_is_supported() {
-        let mut builder =
-            graph_with_units(&["application", "provider"]);
+        let mut builder = graph_with_units(&["application", "provider"]);
 
         builder
             .add_dependency(
@@ -1515,8 +1378,7 @@ mod tests {
 
     #[test]
     fn invalid_custom_relationship_identifiers_are_rejected() {
-        let mut builder =
-            graph_with_units(&["application", "provider"]);
+        let mut builder = graph_with_units(&["application", "provider"]);
 
         assert_eq!(
             builder.add_dependency(
@@ -1533,8 +1395,7 @@ mod tests {
 
     #[test]
     fn duplicate_identical_edges_are_idempotent() {
-        let mut builder =
-            graph_with_units(&["application", "library"]);
+        let mut builder = graph_with_units(&["application", "library"]);
 
         for _ in 0..2 {
             builder
@@ -1551,8 +1412,7 @@ mod tests {
 
     #[test]
     fn distinct_relationships_between_same_units_are_preserved() {
-        let mut builder =
-            graph_with_units(&["application", "library"]);
+        let mut builder = graph_with_units(&["application", "library"]);
 
         builder
             .add_dependency(
@@ -1563,32 +1423,21 @@ mod tests {
             .expect("module import");
 
         builder
-            .add_dependency(
-                id("application"),
-                id("library"),
-                DependencyKind::Interface,
-            )
+            .add_dependency(id("application"), id("library"), DependencyKind::Interface)
             .expect("interface");
 
         let context = builder.build().expect("context");
 
         assert_eq!(context.edge_count(), 2);
         assert_eq!(
-            context.relationships_between(
-                &id("application"),
-                &id("library"),
-            ),
-            vec![
-                DependencyKind::Interface,
-                DependencyKind::ModuleImport,
-            ]
+            context.relationships_between(&id("application"), &id("library"),),
+            vec![DependencyKind::Interface, DependencyKind::ModuleImport,]
         );
     }
 
     #[test]
     fn relationship_lookup_uses_the_pair_index() {
-        let mut builder =
-            graph_with_units(&["application", "library", "other"]);
+        let mut builder = graph_with_units(&["application", "library", "other"]);
 
         builder
             .add_dependency(
@@ -1601,27 +1450,19 @@ mod tests {
         let context = builder.build().expect("context");
 
         assert_eq!(
-            context.relationships_between(
-                &id("application"),
-                &id("library"),
-            ),
+            context.relationships_between(&id("application"), &id("library"),),
             vec![DependencyKind::ModuleImport]
         );
 
-        assert!(context.relationships_between(
-            &id("application"),
-            &id("other"),
-        ).is_empty());
+        assert!(context
+            .relationships_between(&id("application"), &id("other"),)
+            .is_empty());
     }
 
     #[test]
     fn transitive_dependencies_are_deterministic_and_unique() {
-        let mut builder = graph_with_units(&[
-            "application",
-            "library-a",
-            "library-b",
-            "foundation",
-        ]);
+        let mut builder =
+            graph_with_units(&["application", "library-a", "library-b", "foundation"]);
 
         builder
             .add_dependency(
@@ -1659,21 +1500,13 @@ mod tests {
 
         assert_eq!(
             context.transitive_dependencies_of(&id("application")),
-            Some(vec![
-                id("foundation"),
-                id("library-a"),
-                id("library-b"),
-            ])
+            Some(vec![id("foundation"), id("library-a"), id("library-b"),])
         );
     }
 
     #[test]
     fn transitive_dependents_support_impact_analysis() {
-        let mut builder = graph_with_units(&[
-            "application",
-            "library",
-            "foundation",
-        ]);
+        let mut builder = graph_with_units(&["application", "library", "foundation"]);
 
         builder
             .add_dependency(
@@ -1703,15 +1536,9 @@ mod tests {
     fn unknown_unit_queries_return_none() {
         let context = DependencyContext::new();
 
-        assert_eq!(
-            context.transitive_dependencies_of(&id("missing")),
-            None
-        );
+        assert_eq!(context.transitive_dependencies_of(&id("missing")), None);
 
-        assert_eq!(
-            context.transitive_dependents_of(&id("missing")),
-            None
-        );
+        assert_eq!(context.transitive_dependents_of(&id("missing")), None);
     }
 
     #[test]
@@ -1727,9 +1554,7 @@ mod tests {
 
     #[test]
     fn builder_from_context_does_not_mutate_original() {
-        let original = graph_with_units(&["first"])
-            .build()
-            .expect("original");
+        let original = graph_with_units(&["first"]).build().expect("original");
 
         let mut modified_builder = original.to_builder();
 
@@ -1751,9 +1576,7 @@ mod tests {
         for index in 0..count {
             let identifier = format!("unit-{index:08}");
 
-            builder
-                .add_unit(unit(&identifier))
-                .expect("unit");
+            builder.add_unit(unit(&identifier)).expect("unit");
         }
 
         for index in 1..count {
@@ -1761,11 +1584,7 @@ mod tests {
             let dependency = format!("unit-{:08}", index - 1);
 
             builder
-                .add_dependency(
-                    id(&dependent),
-                    id(&dependency),
-                    DependencyKind::CompileTime,
-                )
+                .add_dependency(id(&dependent), id(&dependency), DependencyKind::CompileTime)
                 .expect("edge");
         }
 
@@ -1782,19 +1601,11 @@ mod tests {
         let mut builder = graph_with_units(&["first", "second"]);
 
         builder
-            .add_dependency(
-                id("first"),
-                id("second"),
-                DependencyKind::Feedback,
-            )
+            .add_dependency(id("first"), id("second"), DependencyKind::Feedback)
             .expect("edge");
 
         builder
-            .add_dependency(
-                id("second"),
-                id("first"),
-                DependencyKind::Feedback,
-            )
+            .add_dependency(id("second"), id("first"), DependencyKind::Feedback)
             .expect("edge");
 
         let context = builder.build().expect("context");

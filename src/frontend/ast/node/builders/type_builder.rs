@@ -323,13 +323,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use super::super::types::{
-    FloatType,
-    IntegerType,
-    LifetimeName,
-    PrimitiveType,
-    TypeExpr,
-    TypeName,
-    TypeParameterName,
+    FloatType, IntegerType, LifetimeName, PrimitiveType, TypeExpr, TypeName, TypeParameterName,
     TypePath,
 };
 
@@ -636,10 +630,7 @@ impl TypeBuilder {
     ///
     /// No generic-arity limit is imposed here.
     #[must_use]
-    pub fn generic(
-        base: TypeExpr,
-        arguments: Vec<TypeExpr>,
-    ) -> TypeExpr {
+    pub fn generic(base: TypeExpr, arguments: Vec<TypeExpr>) -> TypeExpr {
         TypeExpr::Generic {
             base: Box::new(base),
             arguments,
@@ -654,10 +645,7 @@ impl TypeBuilder {
     /// Vec<Int>
     /// ```
     #[must_use]
-    pub fn generic_named<S>(
-        name: S,
-        arguments: Vec<TypeExpr>,
-    ) -> TypeExpr
+    pub fn generic_named<S>(name: S, arguments: Vec<TypeExpr>) -> TypeExpr
     where
         S: Into<TypeName>,
     {
@@ -706,11 +694,7 @@ impl TypeBuilder {
     ///
     /// Lifetime and mutability remain source-level information.
     #[must_use]
-    pub fn reference(
-        lifetime: Option<LifetimeName>,
-        inner: TypeExpr,
-        mutable: bool,
-    ) -> TypeExpr {
+    pub fn reference(lifetime: Option<LifetimeName>, inner: TypeExpr, mutable: bool) -> TypeExpr {
         TypeExpr::Reference {
             lifetime,
             inner: Box::new(inner),
@@ -720,17 +704,13 @@ impl TypeBuilder {
 
     /// Constructs an immutable reference.
     #[must_use]
-    pub fn shared_reference(
-        inner: TypeExpr,
-    ) -> TypeExpr {
+    pub fn shared_reference(inner: TypeExpr) -> TypeExpr {
         Self::reference(None, inner, false)
     }
 
     /// Constructs a mutable reference.
     #[must_use]
-    pub fn mutable_reference(
-        inner: TypeExpr,
-    ) -> TypeExpr {
+    pub fn mutable_reference(inner: TypeExpr) -> TypeExpr {
         Self::reference(None, inner, true)
     }
 
@@ -739,10 +719,7 @@ impl TypeBuilder {
     /// The AST records source intent only. It does not imply a particular
     /// physical pointer width or target ABI.
     #[must_use]
-    pub fn pointer(
-        inner: TypeExpr,
-        mutable: bool,
-    ) -> TypeExpr {
+    pub fn pointer(inner: TypeExpr, mutable: bool) -> TypeExpr {
         TypeExpr::Pointer {
             inner: Box::new(inner),
             mutable,
@@ -759,10 +736,7 @@ impl TypeBuilder {
 
     /// Constructs a result type.
     #[must_use]
-    pub fn result(
-        success: TypeExpr,
-        error: TypeExpr,
-    ) -> TypeExpr {
+    pub fn result(success: TypeExpr, error: TypeExpr) -> TypeExpr {
         TypeExpr::Result {
             ok: Box::new(success),
             err: Box::new(error),
@@ -780,10 +754,7 @@ impl TypeBuilder {
     /// Parameter order is preserved and the parameter collection is not
     /// subject to a builder-defined limit.
     #[must_use]
-    pub fn function(
-        parameters: Vec<TypeExpr>,
-        return_type: TypeExpr,
-    ) -> TypeExpr {
+    pub fn function(parameters: Vec<TypeExpr>, return_type: TypeExpr) -> TypeExpr {
         TypeExpr::Function {
             parameters,
             return_type: Box::new(return_type),
@@ -800,9 +771,7 @@ impl TypeBuilder {
     /// representation. The builder does not enumerate future domains,
     /// quantum technologies or hardware vendors.
     #[must_use]
-    pub fn extension(
-        extension: super::super::types::TypeExtension,
-    ) -> TypeExpr {
+    pub fn extension(extension: super::super::types::TypeExtension) -> TypeExpr {
         TypeExpr::Extension(extension)
     }
 
@@ -845,18 +814,11 @@ mod tests {
 
     #[test]
     fn named_type_preserves_path_order() {
-        let path = TypeBuilder::path([
-            "quantum",
-            "resources",
-            "Qubit",
-        ]);
+        let path = TypeBuilder::path(["quantum", "resources", "Qubit"]);
 
         let ty = TypeBuilder::named_path(path.clone());
 
-        assert_eq!(
-            ty,
-            TypeExpr::Identifier(path)
-        );
+        assert_eq!(ty, TypeExpr::Identifier(path));
     }
 
     #[test]
@@ -871,14 +833,8 @@ mod tests {
         );
 
         match ty {
-            TypeExpr::Generic {
-                base,
-                arguments,
-            } => {
-                assert_eq!(
-                    *base,
-                    TypeBuilder::named("Pair")
-                );
+            TypeExpr::Generic { base, arguments } => {
+                assert_eq!(*base, TypeBuilder::named("Pair"));
 
                 assert_eq!(
                     arguments,
@@ -890,9 +846,7 @@ mod tests {
                 );
             }
 
-            other => panic!(
-                "expected generic type, got {other:?}"
-            ),
+            other => panic!("expected generic type, got {other:?}"),
         }
     }
 
@@ -913,16 +867,12 @@ mod tests {
     fn target_dependent_integer_width_is_not_host_dependent() {
         assert_eq!(
             TypeBuilder::usize(),
-            TypeExpr::Primitive(
-                PrimitiveType::UInt(IntegerType::Size)
-            )
+            TypeExpr::Primitive(PrimitiveType::UInt(IntegerType::Size))
         );
 
         assert_eq!(
             TypeBuilder::isize(),
-            TypeExpr::Primitive(
-                PrimitiveType::Int(IntegerType::Size)
-            )
+            TypeExpr::Primitive(PrimitiveType::Int(IntegerType::Size))
         );
     }
 
@@ -934,38 +884,25 @@ mod tests {
             ty = TypeBuilder::optional(ty);
         }
 
-        assert!(matches!(
-            ty,
-            TypeExpr::Optional { .. }
-        ));
+        assert!(matches!(ty, TypeExpr::Optional { .. }));
     }
 
     #[test]
     fn array_cardinality_remains_source_level() {
-        let length = super::super::types::TypeValueExpr::from_source(
-            "N"
-        );
+        let length = super::super::types::TypeValueExpr::from_source("N");
 
-        let ty = TypeBuilder::array(
-            TypeBuilder::named("Qubit"),
-            Some(length.clone()),
-        );
+        let ty = TypeBuilder::array(TypeBuilder::named("Qubit"), Some(length.clone()));
 
         match ty {
             TypeExpr::Array {
                 element,
                 length: actual,
             } => {
-                assert_eq!(
-                    *element,
-                    TypeBuilder::named("Qubit")
-                );
+                assert_eq!(*element, TypeBuilder::named("Qubit"));
                 assert_eq!(actual, Some(length));
             }
 
-            other => panic!(
-                "expected array type, got {other:?}"
-            ),
+            other => panic!("expected array type, got {other:?}"),
         }
     }
 
@@ -977,10 +914,7 @@ mod tests {
             TypeBuilder::named("Q"),
         ];
 
-        let ty = TypeBuilder::function(
-            parameters.clone(),
-            TypeBuilder::unit(),
-        );
+        let ty = TypeBuilder::function(parameters.clone(), TypeBuilder::unit());
 
         match ty {
             TypeExpr::Function {
@@ -991,17 +925,13 @@ mod tests {
                 assert_eq!(*return_type, TypeBuilder::unit());
             }
 
-            other => panic!(
-                "expected function type, got {other:?}"
-            ),
+            other => panic!("expected function type, got {other:?}"),
         }
     }
 
     #[test]
     fn references_do_not_encode_machine_information() {
-        let ty = TypeBuilder::shared_reference(
-            TypeBuilder::named("T")
-        );
+        let ty = TypeBuilder::shared_reference(TypeBuilder::named("T"));
 
         match ty {
             TypeExpr::Reference {
@@ -1011,52 +941,28 @@ mod tests {
             } => {
                 assert_eq!(lifetime, None);
                 assert!(!mutable);
-                assert_eq!(
-                    *inner,
-                    TypeBuilder::named("T")
-                );
+                assert_eq!(*inner, TypeBuilder::named("T"));
             }
 
-            other => panic!(
-                "expected reference type, got {other:?}"
-            ),
+            other => panic!("expected reference type, got {other:?}"),
         }
     }
 
     #[test]
     fn pointer_does_not_encode_pointer_width() {
-        let ty = TypeBuilder::pointer(
-            TypeBuilder::u64(),
-            false,
-        );
+        let ty = TypeBuilder::pointer(TypeBuilder::u64(), false);
 
-        assert!(matches!(
-            ty,
-            TypeExpr::Pointer {
-                mutable: false,
-                ..
-            }
-        ));
+        assert!(matches!(ty, TypeExpr::Pointer { mutable: false, .. }));
     }
 
     #[test]
     fn optional_and_result_are_source_level() {
-        let optional =
-            TypeBuilder::optional(TypeBuilder::named("Q"));
+        let optional = TypeBuilder::optional(TypeBuilder::named("Q"));
 
-        let result = TypeBuilder::result(
-            TypeBuilder::named("State"),
-            TypeBuilder::named("Error"),
-        );
+        let result = TypeBuilder::result(TypeBuilder::named("State"), TypeBuilder::named("Error"));
 
-        assert!(matches!(
-            optional,
-            TypeExpr::Optional { .. }
-        ));
+        assert!(matches!(optional, TypeExpr::Optional { .. }));
 
-        assert!(matches!(
-            result,
-            TypeExpr::Result { .. }
-        ));
+        assert!(matches!(result, TypeExpr::Result { .. }));
     }
 }

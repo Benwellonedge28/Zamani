@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -311,18 +310,12 @@ impl InvariantAnalysisResult {
         complete: bool,
     ) -> Self {
         diagnostics.sort_by(|left, right| {
-            (
-                left.contract_id,
-                left.code,
-                left.severity,
-                &left.message,
-            )
-                .cmp(&(
-                    right.contract_id,
-                    right.code,
-                    right.severity,
-                    &right.message,
-                ))
+            (left.contract_id, left.code, left.severity, &left.message).cmp(&(
+                right.contract_id,
+                right.code,
+                right.severity,
+                &right.message,
+            ))
         });
 
         let incomplete = !complete
@@ -334,9 +327,9 @@ impl InvariantAnalysisResult {
                 )
             });
 
-        let invalid = diagnostics.iter().any(|diagnostic| {
-            diagnostic.severity == InvariantDiagnosticSeverity::Error
-        });
+        let invalid = diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.severity == InvariantDiagnosticSeverity::Error);
 
         let status = if incomplete {
             InvariantAnalysisStatus::Incomplete
@@ -474,8 +467,7 @@ pub fn analyze_invariants(
     // Index assessments without allowing a later duplicate to overwrite an
     // earlier one. An identity with multiple assessments is ambiguous and
     // cannot be considered verified.
-    let mut assessments_by_id =
-        BTreeMap::<ContractId, &HdlContractAssessment>::new();
+    let mut assessments_by_id = BTreeMap::<ContractId, &HdlContractAssessment>::new();
     let mut duplicate_assessment_ids = BTreeSet::<ContractId>::new();
 
     for assessment in assessments {
@@ -485,9 +477,7 @@ pub fn analyze_invariants(
             diagnostics.push(InvariantDiagnostic::error(
                 InvariantDiagnosticCode::UnknownContractAssessment,
                 Some(id),
-                format!(
-                    "assessment references unknown or non-invariant contract `{id}`"
-                ),
+                format!("assessment references unknown or non-invariant contract `{id}`"),
             ));
             continue;
         }
@@ -621,12 +611,10 @@ impl std::error::Error for InvariantInputError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::ast::node::NodeId;
     use crate::frontend::ast::node::source::Span;
+    use crate::frontend::ast::node::NodeId;
     use crate::frontend::semantic::model::ContractId;
-    use crate::hdl::contract::{
-        HdlContract, HdlContractCheckability, HdlContractExpression,
-    };
+    use crate::hdl::contract::{HdlContract, HdlContractCheckability, HdlContractExpression};
 
     fn contract(id: u64, name: &str) -> HdlContract {
         HdlContract::new(
@@ -634,10 +622,7 @@ mod tests {
             name,
             HdlContractKind::Invariant,
             None,
-            HdlContractExpression::new(
-                NodeId::new(id).expect("non-zero test node identity"),
-                None,
-            ),
+            HdlContractExpression::new(NodeId::new(id).expect("non-zero test node identity"), None),
             HdlContractCheckability::Unproven,
             None,
         )
@@ -708,9 +693,10 @@ mod tests {
 
         assert_eq!(result.status, InvariantAnalysisStatus::Inconclusive);
         assert_eq!(result.summary.missing_assessment, 1);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == InvariantDiagnosticCode::MissingAssessment
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == InvariantDiagnosticCode::MissingAssessment }));
     }
 
     #[test]
@@ -740,9 +726,10 @@ mod tests {
         let result = analyze_invariants(&contracts, &assessments, &unlimited());
 
         assert_eq!(result.status, InvariantAnalysisStatus::Invalid);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == InvariantDiagnosticCode::MissingEvidence
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == InvariantDiagnosticCode::MissingEvidence }));
     }
 
     #[test]
@@ -784,9 +771,10 @@ mod tests {
         let result = analyze_invariants(&contracts, &assessments, &unlimited());
 
         assert_eq!(result.status, InvariantAnalysisStatus::Invalid);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == InvariantDiagnosticCode::DuplicateAssessment
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == InvariantDiagnosticCode::DuplicateAssessment }));
     }
 
     #[test]

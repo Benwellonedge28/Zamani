@@ -85,9 +85,9 @@
 
 use std::error::Error;
 
+use super::span::Span;
 use super::token::Token;
 use super::token_kind::TokenKind;
-use super::span::Span;
 
 pub use super::token::TokenChannel;
 

@@ -531,16 +531,8 @@ impl BreakStatement {
     /// The constructor deliberately does not resolve labels, validate loop
     /// context, infer types, or perform any target-specific analysis.
     #[must_use]
-    pub fn new(
-        node: Node,
-        label: Option<NodeId>,
-        value: Option<NodeId>,
-    ) -> Self {
-        Self {
-            node,
-            label,
-            value,
-        }
+    pub fn new(node: Node, label: Option<NodeId>, value: Option<NodeId>) -> Self {
+        Self { node, label, value }
     }
 
     /// Returns the embedded canonical AST node.
@@ -606,35 +598,23 @@ impl BreakStatement {
     /// - the embedded node is not a `BreakStatement`;
     /// - the label references the statement itself;
     /// - the value references the statement itself.
-    pub fn validate_structure(
-        &self,
-    ) -> Result<(), BreakStatementValidationError> {
+    pub fn validate_structure(&self) -> Result<(), BreakStatementValidationError> {
         let expected = NodeKind::core(CoreNodeKind::BreakStatement);
 
         if self.node.node_kind() != expected {
-            return Err(
-                BreakStatementValidationError::InvalidNodeKind {
-                    actual: self.node.node_kind(),
-                },
-            );
+            return Err(BreakStatementValidationError::InvalidNodeKind {
+                actual: self.node.node_kind(),
+            });
         }
 
         let statement_id = self.node.id();
 
         if self.label == Some(statement_id) {
-            return Err(
-                BreakStatementValidationError::SelfReference {
-                    field: "label",
-                },
-            );
+            return Err(BreakStatementValidationError::SelfReference { field: "label" });
         }
 
         if self.value == Some(statement_id) {
-            return Err(
-                BreakStatementValidationError::SelfReference {
-                    field: "value",
-                },
-            );
+            return Err(BreakStatementValidationError::SelfReference { field: "value" });
         }
 
         Ok(())
@@ -702,41 +682,26 @@ mod tests {
 
     #[test]
     fn kind_name_is_stable() {
-        assert_eq!(
-            BreakStatement::kind_name(),
-            "zamani:break-statement"
-        );
+        assert_eq!(BreakStatement::kind_name(), "zamani:break-statement");
     }
 
     #[test]
     fn child_count_tracks_optional_children() {
-        let statement = BreakStatement::new(
-            node(1),
-            None,
-            None,
-        );
+        let statement = BreakStatement::new(node(1), None, None);
 
         assert_eq!(statement.child_count(), 0);
     }
 
     #[test]
     fn child_count_with_label() {
-        let statement = BreakStatement::new(
-            node(1),
-            Some(NodeId::from_u64(2)),
-            None,
-        );
+        let statement = BreakStatement::new(node(1), Some(NodeId::from_u64(2)), None);
 
         assert_eq!(statement.child_count(), 1);
     }
 
     #[test]
     fn child_count_with_value() {
-        let statement = BreakStatement::new(
-            node(1),
-            None,
-            Some(NodeId::from_u64(2)),
-        );
+        let statement = BreakStatement::new(node(1), None, Some(NodeId::from_u64(2)));
 
         assert_eq!(statement.child_count(), 1);
     }
@@ -746,11 +711,7 @@ mod tests {
         let label = NodeId::from_u64(2);
         let value = NodeId::from_u64(3);
 
-        let statement = BreakStatement::new(
-            node(1),
-            Some(label),
-            Some(value),
-        );
+        let statement = BreakStatement::new(node(1), Some(label), Some(value));
 
         let children: Vec<NodeId> = statement.children().collect();
 
@@ -762,11 +723,7 @@ mod tests {
         let label = NodeId::from_u64(20);
         let value = NodeId::from_u64(30);
 
-        let statement = BreakStatement::new(
-            node(10),
-            Some(label),
-            Some(value),
-        );
+        let statement = BreakStatement::new(node(10), Some(label), Some(value));
 
         let mut children = statement.children();
 
@@ -780,11 +737,7 @@ mod tests {
         let label = NodeId::from_u64(2);
         let value = NodeId::from_u64(3);
 
-        let statement = BreakStatement::new(
-            node(1),
-            Some(label),
-            Some(value),
-        );
+        let statement = BreakStatement::new(node(1), Some(label), Some(value));
 
         assert_eq!(statement.label(), Some(label));
         assert_eq!(statement.value(), Some(value));
@@ -794,11 +747,7 @@ mod tests {
 
     #[test]
     fn no_children_is_valid() {
-        let statement = BreakStatement::new(
-            node(1),
-            None,
-            None,
-        );
+        let statement = BreakStatement::new(node(1), None, None);
 
         assert!(statement.validate_structure().is_ok());
     }
@@ -817,11 +766,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                BreakStatementValidationError::SelfReference {
-                    field: "label"
-                }
-            )
+            Err(BreakStatementValidationError::SelfReference { field: "label" })
         ));
     }
 
@@ -839,11 +784,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                BreakStatementValidationError::SelfReference {
-                    field: "value"
-                }
-            )
+            Err(BreakStatementValidationError::SelfReference { field: "value" })
         ));
     }
 }

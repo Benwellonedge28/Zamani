@@ -1,28 +1,27 @@
-
- //! Deterministic, extensible registry for parser grammar extensions.
- //!
- //! # Responsibilities
- //! - Associate stable extension identities with extension handlers.
- //! - Route namespaced syntax dispatch keys to registered handlers.
- //! - Validate registry API compatibility and registration conflicts.
- //! - Provide deterministic iteration and immutable lookup after construction.
- //!
- //! # Non-responsibilities
- //! - Parsing tokens or source text.
- //! - Defining the canonical AST or source-span representation.
- //! - Resolving types, effects, capabilities, or resource requirements.
- //! - Selecting hardware, allocating devices, or lowering operations.
- //!
- //! # Integration
- //! Use `GrammarRegistry<dyn GrammarExtension>` when `extensions.rs` defines
- //! the repository's canonical `GrammarExtension` trait. The registry deliberately
- //! does not define that trait itself.
- //!
- //! Build the registry before parsing begins, validate all registrations, then
- //! share it immutably through `context.rs`. Each parse session should own its
- //! mutable parsing state independently.
- //!
- //! This module uses safe Rust only.
+//! Deterministic, extensible registry for parser grammar extensions.
+//!
+//! # Responsibilities
+//! - Associate stable extension identities with extension handlers.
+//! - Route namespaced syntax dispatch keys to registered handlers.
+//! - Validate registry API compatibility and registration conflicts.
+//! - Provide deterministic iteration and immutable lookup after construction.
+//!
+//! # Non-responsibilities
+//! - Parsing tokens or source text.
+//! - Defining the canonical AST or source-span representation.
+//! - Resolving types, effects, capabilities, or resource requirements.
+//! - Selecting hardware, allocating devices, or lowering operations.
+//!
+//! # Integration
+//! Use `GrammarRegistry<dyn GrammarExtension>` when `extensions.rs` defines
+//! the repository's canonical `GrammarExtension` trait. The registry deliberately
+//! does not define that trait itself.
+//!
+//! Build the registry before parsing begins, validate all registrations, then
+//! share it immutably through `context.rs`. Each parse session should own its
+//! mutable parsing state independently.
+//!
+//! This module uses safe Rust only.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -111,7 +110,11 @@ pub struct ExtensionVersion {
 
 impl ExtensionVersion {
     pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
-        Self { major, minor, patch }
+        Self {
+            major,
+            minor,
+            patch,
+        }
     }
 }
 
@@ -129,11 +132,7 @@ pub struct ExtensionMetadata {
 }
 
 impl ExtensionMetadata {
-    pub fn new(
-        id: ExtensionId,
-        version: ExtensionVersion,
-        registry_api_major: u32,
-    ) -> Self {
+    pub fn new(id: ExtensionId, version: ExtensionVersion, registry_api_major: u32) -> Self {
         Self {
             id,
             version,
@@ -180,7 +179,11 @@ pub enum RegistryError {
 impl fmt::Display for RegistryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidIdentifier { kind, value, reason } => {
+            Self::InvalidIdentifier {
+                kind,
+                value,
+                reason,
+            } => {
                 write!(f, "invalid {kind} {value:?}: {reason}")
             }
             Self::EmptyDispatchKeys { extension } => {
@@ -467,17 +470,12 @@ impl<E: ?Sized> GrammarRegistry<E> {
     }
 
     /// Iterates dispatch mappings in deterministic key order.
-    pub fn dispatch_entries(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&DispatchKey, &ExtensionId)> {
+    pub fn dispatch_entries(&self) -> impl ExactSizeIterator<Item = (&DispatchKey, &ExtensionId)> {
         self.dispatch.iter()
     }
 }
 
-fn validate_identifier(
-    kind: &'static str,
-    value: &str,
-) -> Result<(), RegistryError> {
+fn validate_identifier(kind: &'static str, value: &str) -> Result<(), RegistryError> {
     let reason = if value.is_empty() {
         Some("must not be empty")
     } else if value.trim() != value {
@@ -515,11 +513,7 @@ mod tests {
     }
 
     fn metadata(extension_id: &str) -> ExtensionMetadata {
-        ExtensionMetadata::new(
-            id(extension_id),
-            ExtensionVersion::new(1, 0, 0),
-            1,
-        )
+        ExtensionMetadata::new(id(extension_id), ExtensionVersion::new(1, 0, 0), 1)
     }
 
     #[test]
@@ -610,10 +604,7 @@ mod tests {
 
         let result = builder.register(
             metadata("zamani.quantum"),
-            [
-                key("quantum", "operation"),
-                key("core", "item"),
-            ],
+            [key("quantum", "operation"), key("core", "item")],
             Arc::new(String::from("quantum")),
         );
 
@@ -623,12 +614,8 @@ mod tests {
         ));
         assert_eq!(builder.extensions.len(), 1);
         assert_eq!(builder.dispatch.len(), 1);
-        assert!(!builder
-            .extensions
-            .contains_key(&id("zamani.quantum")));
-        assert!(!builder
-            .dispatch
-            .contains_key(&key("quantum", "operation")));
+        assert!(!builder.extensions.contains_key(&id("zamani.quantum")));
+        assert!(!builder.dispatch.contains_key(&key("quantum", "operation")));
     }
 
     #[test]
@@ -749,11 +736,7 @@ mod tests {
         let mut builder = GrammarRegistry::<dyn TestHandler>::builder(1);
 
         builder
-            .register(
-                metadata("test.handler"),
-                [key("test", "entry")],
-                handler,
-            )
+            .register(metadata("test.handler"), [key("test", "entry")], handler)
             .expect("trait-object registration succeeds");
 
         let registry = builder.build().expect("registry is valid");

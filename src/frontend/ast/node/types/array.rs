@@ -559,10 +559,7 @@ impl ArrayType {
 
     /// Performs canonical structural validation using an explicit compiler
     /// policy.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -639,10 +636,7 @@ impl fmt::Display for ArrayTypeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotArray { variant } => {
-                write!(
-                    formatter,
-                    "expected array type expression, found {variant}"
-                )
+                write!(formatter, "expected array type expression, found {variant}")
             }
             Self::InvalidType(error) => error.fmt(formatter),
         }
@@ -749,16 +743,10 @@ mod tests {
 
     #[test]
     fn constructs_array_with_symbolic_length() {
-        let array = ArrayType::new(
-            named("Qubit"),
-            Some(TypeValueExpr::Generic("N".into())),
-        );
+        let array = ArrayType::new(named("Qubit"), Some(TypeValueExpr::Generic("N".into())));
 
         assert!(array.has_length());
-        assert_eq!(
-            array.length(),
-            Some(&TypeValueExpr::Generic("N".into()))
-        );
+        assert_eq!(array.length(), Some(&TypeValueExpr::Generic("N".into())));
     }
 
     #[test]
@@ -851,10 +839,7 @@ mod tests {
 
     #[test]
     fn canonical_conversion_is_lossless() {
-        let original = TypeExpr::array(
-            named("Element"),
-            Some(TypeValueExpr::Generic("N".into())),
-        );
+        let original = TypeExpr::array(named("Element"), Some(TypeValueExpr::Generic("N".into())));
 
         let façade = ArrayType::try_from_type_expr(original.clone()).expect("array");
         let recovered = façade.into_type_expr();
@@ -866,10 +851,7 @@ mod tests {
     fn non_array_expression_is_rejected() {
         let result = ArrayType::try_from_type_expr(named("NotArray"));
 
-        assert!(matches!(
-            result,
-            Err(ArrayTypeError::NotArray { .. })
-        ));
+        assert!(matches!(result, Err(ArrayTypeError::NotArray { .. })));
     }
 
     #[test]
@@ -895,10 +877,7 @@ mod tests {
 
     #[test]
     fn source_formatting_is_canonical() {
-        let array = ArrayType::new(
-            named("Element"),
-            Some(TypeValueExpr::Generic("N".into())),
-        );
+        let array = ArrayType::new(named("Element"), Some(TypeValueExpr::Generic("N".into())));
 
         assert_eq!(array.to_source_string(), "[Element; N]");
         assert_eq!(array.to_string(), "[Element; N]");

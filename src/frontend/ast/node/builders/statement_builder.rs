@@ -413,11 +413,7 @@ use super::super::node::Node;
 use super::super::node_id::{NodeId, NodeIdAllocationError, NodeIdAllocator};
 use super::super::node_kind::{NodeKind, NodeKindError};
 use super::super::statements::statement::{
-    Statement,
-    StatementError,
-    StatementKind,
-    StatementResult,
-    StatementValidationPolicy,
+    Statement, StatementError, StatementKind, StatementResult, StatementValidationPolicy,
 };
 
 /// Result type for statement-builder operations.
@@ -459,10 +455,7 @@ impl fmt::Display for StatementBuilderError {
             }
 
             Self::Statement(error) => {
-                write!(
-                    formatter,
-                    "statement construction failed: {error}"
-                )
+                write!(formatter, "statement construction failed: {error}")
             }
         }
     }
@@ -566,14 +559,10 @@ impl<'a> StatementBuilder<'a> {
         let node_kind = if kind.is_extension() {
             let (namespace, name) = match &kind {
                 StatementKind::Extension {
-                    namespace,
-                    name,
-                    ..
+                    namespace, name, ..
                 } => (namespace, name),
 
-                _ => unreachable!(
-                    "extension classification must correspond to Extension"
-                ),
+                _ => unreachable!("extension classification must correspond to Extension"),
             };
 
             NodeKind::extension(namespace.clone(), name.clone())?
@@ -581,12 +570,7 @@ impl<'a> StatementBuilder<'a> {
             NodeKind::core(kind.core_node_kind())
         };
 
-        let node = Node::new(
-            id,
-            node_kind,
-            span,
-            metadata,
-        );
+        let node = Node::new(id, node_kind, span, metadata);
 
         Ok(Statement::from_node(node, kind)?)
     }
@@ -598,11 +582,7 @@ impl<'a> StatementBuilder<'a> {
         span: super::super::source::Span,
         metadata: super::super::metadata::NodeMetadata,
     ) -> StatementBuilderResult<Statement> {
-        self.build(
-            StatementKind::Expression { expression },
-            span,
-            metadata,
-        )
+        self.build(StatementKind::Expression { expression }, span, metadata)
     }
 
     /// Constructs a `let` statement.
@@ -652,11 +632,7 @@ impl<'a> StatementBuilder<'a> {
         span: super::super::source::Span,
         metadata: super::super::metadata::NodeMetadata,
     ) -> StatementBuilderResult<Statement> {
-        self.build(
-            StatementKind::Return { value },
-            span,
-            metadata,
-        )
+        self.build(StatementKind::Return { value }, span, metadata)
     }
 
     /// Constructs a `break` statement.
@@ -667,14 +643,7 @@ impl<'a> StatementBuilder<'a> {
         span: super::super::source::Span,
         metadata: super::super::metadata::NodeMetadata,
     ) -> StatementBuilderResult<Statement> {
-        self.build(
-            StatementKind::Break {
-                label,
-                value,
-            },
-            span,
-            metadata,
-        )
+        self.build(StatementKind::Break { label, value }, span, metadata)
     }
 
     /// Constructs a `continue` statement.
@@ -684,11 +653,7 @@ impl<'a> StatementBuilder<'a> {
         span: super::super::source::Span,
         metadata: super::super::metadata::NodeMetadata,
     ) -> StatementBuilderResult<Statement> {
-        self.build(
-            StatementKind::Continue { label },
-            span,
-            metadata,
-        )
+        self.build(StatementKind::Continue { label }, span, metadata)
     }
 
     /// Constructs an `if` statement.
@@ -719,14 +684,7 @@ impl<'a> StatementBuilder<'a> {
         span: super::super::source::Span,
         metadata: super::super::metadata::NodeMetadata,
     ) -> StatementBuilderResult<Statement> {
-        self.build(
-            StatementKind::While {
-                condition,
-                body,
-            },
-            span,
-            metadata,
-        )
+        self.build(StatementKind::While { condition, body }, span, metadata)
     }
 
     /// Constructs a `for` statement.
@@ -760,11 +718,7 @@ impl<'a> StatementBuilder<'a> {
         span: super::super::source::Span,
         metadata: super::super::metadata::NodeMetadata,
     ) -> StatementBuilderResult<Statement> {
-        self.build(
-            StatementKind::Block { statements },
-            span,
-            metadata,
-        )
+        self.build(StatementKind::Block { statements }, span, metadata)
     }
 
     /// Constructs a match statement.
@@ -777,14 +731,7 @@ impl<'a> StatementBuilder<'a> {
         span: super::super::source::Span,
         metadata: super::super::metadata::NodeMetadata,
     ) -> StatementBuilderResult<Statement> {
-        self.build(
-            StatementKind::Match {
-                scrutinee,
-                arms,
-            },
-            span,
-            metadata,
-        )
+        self.build(StatementKind::Match { scrutinee, arms }, span, metadata)
     }
 
     /// Constructs a declaration-in-statement-position.
@@ -794,11 +741,7 @@ impl<'a> StatementBuilder<'a> {
         span: super::super::source::Span,
         metadata: super::super::metadata::NodeMetadata,
     ) -> StatementBuilderResult<Statement> {
-        self.build(
-            StatementKind::Declaration { declaration },
-            span,
-            metadata,
-        )
+        self.build(StatementKind::Declaration { declaration }, span, metadata)
     }
 
     /// Constructs a parser-recovery/error statement.
@@ -811,11 +754,7 @@ impl<'a> StatementBuilder<'a> {
         span: super::super::source::Span,
         metadata: super::super::metadata::NodeMetadata,
     ) -> StatementBuilderResult<Statement> {
-        self.build(
-            StatementKind::Error { recovered },
-            span,
-            metadata,
-        )
+        self.build(StatementKind::Error { recovered }, span, metadata)
     }
 
     /// Constructs an extensible source-level statement.
@@ -854,11 +793,7 @@ impl<'a> StatementBuilder<'a> {
         metadata: super::super::metadata::NodeMetadata,
         policy: StatementValidationPolicy,
     ) -> StatementBuilderResult<Statement> {
-        let statement = self.build(
-            kind,
-            span,
-            metadata,
-        )?;
+        let statement = self.build(kind, span, metadata)?;
 
         statement.validate_structure(policy)?;
 
@@ -897,10 +832,7 @@ mod tests {
         super::super::metadata::NodeMetadata::default()
     }
 
-    fn child_ids(
-        allocator: &mut NodeIdAllocator,
-        count: usize,
-    ) -> Vec<NodeId> {
+    fn child_ids(allocator: &mut NodeIdAllocator, count: usize) -> Vec<NodeId> {
         (0..count)
             .map(|_| allocator.allocate().expect("child ID allocation"))
             .collect()
@@ -910,25 +842,16 @@ mod tests {
     fn builds_expression_statement() {
         let mut allocator = NodeIdAllocator::new();
 
-        let expression = allocator
-            .allocate()
-            .expect("expression ID");
+        let expression = allocator.allocate().expect("expression ID");
 
         let mut builder = StatementBuilder::new(&mut allocator);
 
         let statement = builder
-            .expression(
-                expression,
-                span(),
-                metadata(),
-            )
+            .expression(expression, span(), metadata())
             .expect("expression statement");
 
         assert_eq!(statement.id().get(), 2);
-        assert_eq!(
-            statement.kind(),
-            &StatementKind::Expression { expression }
-        );
+        assert_eq!(statement.kind(), &StatementKind::Expression { expression });
     }
 
     #[test]
@@ -944,110 +867,51 @@ mod tests {
             .expect("expression");
 
         let _ = builder
-            .let_binding(
-                ids[0],
-                Some(ids[1]),
-                Some(ids[2]),
-                span(),
-                metadata(),
-            )
+            .let_binding(ids[0], Some(ids[1]), Some(ids[2]), span(), metadata())
             .expect("let");
 
         let _ = builder
-            .const_binding(
-                ids[0],
-                Some(ids[1]),
-                ids[2],
-                span(),
-                metadata(),
-            )
+            .const_binding(ids[0], Some(ids[1]), ids[2], span(), metadata())
             .expect("const");
 
         let _ = builder
-            .return_statement(
-                Some(ids[0]),
-                span(),
-                metadata(),
-            )
+            .return_statement(Some(ids[0]), span(), metadata())
             .expect("return");
 
         let _ = builder
-            .break_statement(
-                Some(ids[0]),
-                Some(ids[1]),
-                span(),
-                metadata(),
-            )
+            .break_statement(Some(ids[0]), Some(ids[1]), span(), metadata())
             .expect("break");
 
         let _ = builder
-            .continue_statement(
-                Some(ids[0]),
-                span(),
-                metadata(),
-            )
+            .continue_statement(Some(ids[0]), span(), metadata())
             .expect("continue");
 
         let _ = builder
-            .if_statement(
-                ids[0],
-                ids[1],
-                Some(ids[2]),
-                span(),
-                metadata(),
-            )
+            .if_statement(ids[0], ids[1], Some(ids[2]), span(), metadata())
             .expect("if");
 
         let _ = builder
-            .while_statement(
-                ids[0],
-                ids[1],
-                span(),
-                metadata(),
-            )
+            .while_statement(ids[0], ids[1], span(), metadata())
             .expect("while");
 
         let _ = builder
-            .for_statement(
-                ids[0],
-                ids[1],
-                ids[2],
-                span(),
-                metadata(),
-            )
+            .for_statement(ids[0], ids[1], ids[2], span(), metadata())
             .expect("for");
 
         let _ = builder
-            .block(
-                vec![ids[0], ids[1], ids[2]],
-                span(),
-                metadata(),
-            )
+            .block(vec![ids[0], ids[1], ids[2]], span(), metadata())
             .expect("block");
 
         let _ = builder
-            .match_statement(
-                ids[0],
-                vec![ids[1], ids[2]],
-                span(),
-                metadata(),
-            )
+            .match_statement(ids[0], vec![ids[1], ids[2]], span(), metadata())
             .expect("match");
 
         let _ = builder
-            .declaration(
-                ids[0],
-                span(),
-                metadata(),
-            )
+            .declaration(ids[0], span(), metadata())
             .expect("declaration");
 
         let _ = builder
-            .error(
-                Some(ids[0]),
-                span(),
-                metadata(),
-            )
+            .error(Some(ids[0]), span(), metadata())
             .expect("error");
 
         let _ = builder
@@ -1068,19 +932,11 @@ mod tests {
         let mut builder = StatementBuilder::new(&mut allocator);
 
         let first = builder
-            .return_statement(
-                None,
-                span(),
-                metadata(),
-            )
+            .return_statement(None, span(), metadata())
             .expect("first statement");
 
         let second = builder
-            .return_statement(
-                None,
-                span(),
-                metadata(),
-            )
+            .return_statement(None, span(), metadata())
             .expect("second statement");
 
         assert_eq!(first.id().get(), 1);
@@ -1116,11 +972,7 @@ mod tests {
         let mut builder = StatementBuilder::new(&mut allocator);
 
         let statement = builder
-            .block(
-                Vec::new(),
-                span(),
-                metadata(),
-            )
+            .block(Vec::new(), span(), metadata())
             .expect("empty block");
 
         assert!(statement.child_node_ids().is_empty());
@@ -1134,28 +986,15 @@ mod tests {
         let mut builder = StatementBuilder::new(&mut allocator);
 
         let return_statement = builder
-            .return_statement(
-                None,
-                span(),
-                metadata(),
-            )
+            .return_statement(None, span(), metadata())
             .expect("return");
 
         let break_statement = builder
-            .break_statement(
-                None,
-                None,
-                span(),
-                metadata(),
-            )
+            .break_statement(None, None, span(), metadata())
             .expect("break");
 
         let continue_statement = builder
-            .continue_statement(
-                None,
-                span(),
-                metadata(),
-            )
+            .continue_statement(None, span(), metadata())
             .expect("continue");
 
         assert_eq!(return_statement.child_count(), 0);
@@ -1167,9 +1006,7 @@ mod tests {
     fn supports_extension_statements_without_core_changes() {
         let mut allocator = NodeIdAllocator::new();
 
-        let child = allocator
-            .allocate()
-            .expect("child ID");
+        let child = allocator.allocate().expect("child ID");
 
         let mut builder = StatementBuilder::new(&mut allocator);
 
@@ -1184,10 +1021,7 @@ mod tests {
             .expect("extension statement");
 
         assert!(statement.is_extension());
-        assert_eq!(
-            statement.child_node_ids(),
-            vec![child]
-        );
+        assert_eq!(statement.child_node_ids(), vec![child]);
     }
 
     #[test]
@@ -1196,13 +1030,7 @@ mod tests {
 
         let mut builder = StatementBuilder::new(&mut allocator);
 
-        let result = builder.extension(
-            "",
-            "operation",
-            Vec::new(),
-            span(),
-            metadata(),
-        );
+        let result = builder.extension("", "operation", Vec::new(), span(), metadata());
 
         assert!(result.is_err());
     }
@@ -1213,13 +1041,7 @@ mod tests {
 
         let mut builder = StatementBuilder::new(&mut allocator);
 
-        let result = builder.extension(
-            "zamani.example",
-            "",
-            Vec::new(),
-            span(),
-            metadata(),
-        );
+        let result = builder.extension("zamani.example", "", Vec::new(), span(), metadata());
 
         assert!(result.is_err());
     }
@@ -1228,9 +1050,7 @@ mod tests {
     fn explicit_id_does_not_consume_allocator() {
         let mut allocator = NodeIdAllocator::new();
 
-        let supplied_id = allocator
-            .allocate()
-            .expect("supplied ID");
+        let supplied_id = allocator.allocate().expect("supplied ID");
 
         let builder = StatementBuilder::new(&mut allocator);
 
@@ -1244,10 +1064,7 @@ mod tests {
             .expect("statement");
 
         assert_eq!(statement.id(), supplied_id);
-        assert_eq!(
-            builder.next_node_id().map(NodeId::get),
-            Some(2)
-        );
+        assert_eq!(builder.next_node_id().map(NodeId::get), Some(2));
     }
 
     #[test]
@@ -1312,17 +1129,11 @@ mod tests {
             let mut builder = StatementBuilder::new(&mut allocator);
 
             builder
-                .return_statement(
-                    None,
-                    span(),
-                    metadata(),
-                )
+                .return_statement(None, span(), metadata())
                 .expect("statement");
         }
 
-        let next = allocator
-            .allocate()
-            .expect("allocator remains usable");
+        let next = allocator.allocate().expect("allocator remains usable");
 
         assert_eq!(next.get(), 2);
     }
@@ -1331,24 +1142,15 @@ mod tests {
     fn explicit_child_ids_are_not_reallocated() {
         let mut allocator = NodeIdAllocator::new();
 
-        let child = allocator
-            .allocate()
-            .expect("child ID");
+        let child = allocator.allocate().expect("child ID");
 
         let mut builder = StatementBuilder::new(&mut allocator);
 
         let statement = builder
-            .expression(
-                child,
-                span(),
-                metadata(),
-            )
+            .expression(child, span(), metadata())
             .expect("statement");
 
-        assert_eq!(
-            statement.child_node_ids(),
-            vec![child]
-        );
+        assert_eq!(statement.child_node_ids(), vec![child]);
 
         // Root statement gets the next ID; the child ID is never silently
         // replaced with a new identity.

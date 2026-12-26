@@ -363,19 +363,14 @@ impl BlochAxis {
             ));
         }
 
-        let norm_squared = x
-            .mul_add(x, y.mul_add(y, z * z));
+        let norm_squared = x.mul_add(x, y.mul_add(y, z * z));
 
         if !norm_squared.is_finite() {
-            return Err(invalid_measurement(
-                "measurement axis norm is non-finite",
-            ));
+            return Err(invalid_measurement("measurement axis norm is non-finite"));
         }
 
         if (norm_squared - 1.0).abs() > DEFAULT_PROBABILITY_TOLERANCE {
-            return Err(invalid_measurement(
-                "measurement axis must be normalized",
-            ));
+            return Err(invalid_measurement("measurement axis must be normalized"));
         }
 
         Ok(Self { x, y, z })
@@ -441,15 +436,8 @@ impl MeasurementObservable {
         match self {
             Self::Standard(_) | Self::BlochAxis(_) => Ok(()),
 
-            Self::ProviderDefined {
-                name,
-                parameters,
-            } => {
-                validate_text(
-                    name,
-                    MAX_BASIS_NAME_LENGTH,
-                    "measurement basis name",
-                )?;
+            Self::ProviderDefined { name, parameters } => {
+                validate_text(name, MAX_BASIS_NAME_LENGTH, "measurement basis name")?;
 
                 if parameters.len() > MAX_BASIS_PARAMETERS {
                     return Err(invalid_measurement(
@@ -603,10 +591,7 @@ pub struct MeasurementRequest {
 
 impl MeasurementRequest {
     /// Creates a computational-basis measurement request.
-    pub fn new(
-        qubits: Vec<QubitId>,
-        shots: NonZeroU64,
-    ) -> MeasurementResult<Self> {
+    pub fn new(qubits: Vec<QubitId>, shots: NonZeroU64) -> MeasurementResult<Self> {
         let request = Self {
             qubits,
             physical_qubits: Vec::new(),
@@ -645,9 +630,7 @@ impl MeasurementRequest {
             ));
         }
 
-        if !self.physical_qubits.is_empty()
-            && self.physical_qubits.len() != self.qubits.len()
-        {
+        if !self.physical_qubits.is_empty() && self.physical_qubits.len() != self.qubits.len() {
             return Err(invalid_measurement(
                 "physical-qubit mapping must have exactly one entry per logical qubit",
             ));
@@ -669,17 +652,11 @@ impl MeasurementRequest {
             ));
         }
 
-        validate_destinations(
-            &self.qubits,
-            &self.classical_destinations,
-        )?;
+        validate_destinations(&self.qubits, &self.classical_destinations)?;
 
         match self.mode {
             MeasurementMode::Destructive => {
-                if matches!(
-                    self.collapse,
-                    CollapsePolicy::PreserveIfSupported
-                ) {
+                if matches!(self.collapse, CollapsePolicy::PreserveIfSupported) {
                     return Err(invalid_measurement(
                         "destructive measurement cannot request state preservation",
                     ));
@@ -736,9 +713,7 @@ impl MeasurementBit {
         match value {
             0 => Ok(Self::Zero),
             1 => Ok(Self::One),
-            _ => Err(invalid_measurement(
-                "measurement bit must be zero or one",
-            )),
+            _ => Err(invalid_measurement("measurement bit must be zero or one")),
         }
     }
 }
@@ -891,9 +866,7 @@ impl MeasurementShot {
         state_collapsed: bool,
     ) -> MeasurementResult<Self> {
         if classical_values.len() > MAX_CLASSICAL_DESTINATIONS {
-            return Err(invalid_measurement(
-                "too many classical measurement values",
-            ));
+            return Err(invalid_measurement("too many classical measurement values"));
         }
 
         Ok(Self {
@@ -922,13 +895,8 @@ impl MeasurementHistogram {
     }
 
     /// Adds one occurrence.
-    pub fn record(
-        &mut self,
-        outcome: MeasurementBitString,
-    ) -> MeasurementResult<()> {
-        if !self.counts.contains_key(&outcome)
-            && self.counts.len() >= MAX_HISTOGRAM_OUTCOMES
-        {
+    pub fn record(&mut self, outcome: MeasurementBitString) -> MeasurementResult<()> {
+        if !self.counts.contains_key(&outcome) && self.counts.len() >= MAX_HISTOGRAM_OUTCOMES {
             return Err(invalid_measurement(
                 "measurement histogram exceeds the maximum outcome count",
             ));
@@ -936,15 +904,16 @@ impl MeasurementHistogram {
 
         let current = self.counts.get(&outcome).copied().unwrap_or(0);
 
-        let next = current.checked_add(1).ok_or_else(|| {
-            invalid_measurement("measurement histogram count overflow")
-        })?;
+        let next = current
+            .checked_add(1)
+            .ok_or_else(|| invalid_measurement("measurement histogram count overflow"))?;
 
         self.counts.insert(outcome, next);
 
-        self.total_shots = self.total_shots.checked_add(1).ok_or_else(|| {
-            invalid_measurement("measurement histogram shot count overflow")
-        })?;
+        self.total_shots = self
+            .total_shots
+            .checked_add(1)
+            .ok_or_else(|| invalid_measurement("measurement histogram shot count overflow"))?;
 
         Ok(())
     }
@@ -959,9 +928,7 @@ impl MeasurementHistogram {
             return Ok(());
         }
 
-        if !self.counts.contains_key(&outcome)
-            && self.counts.len() >= MAX_HISTOGRAM_OUTCOMES
-        {
+        if !self.counts.contains_key(&outcome) && self.counts.len() >= MAX_HISTOGRAM_OUTCOMES {
             return Err(invalid_measurement(
                 "measurement histogram exceeds the maximum outcome count",
             ));
@@ -969,15 +936,16 @@ impl MeasurementHistogram {
 
         let current = self.counts.get(&outcome).copied().unwrap_or(0);
 
-        let next = current.checked_add(count).ok_or_else(|| {
-            invalid_measurement("measurement histogram count overflow")
-        })?;
+        let next = current
+            .checked_add(count)
+            .ok_or_else(|| invalid_measurement("measurement histogram count overflow"))?;
 
         self.counts.insert(outcome, next);
 
-        self.total_shots = self.total_shots.checked_add(count).ok_or_else(|| {
-            invalid_measurement("measurement histogram shot count overflow")
-        })?;
+        self.total_shots = self
+            .total_shots
+            .checked_add(count)
+            .ok_or_else(|| invalid_measurement("measurement histogram shot count overflow"))?;
 
         Ok(())
     }
@@ -998,16 +966,12 @@ impl MeasurementHistogram {
     }
 
     /// Iterates over outcomes and counts.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&MeasurementBitString, &u64)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&MeasurementBitString, &u64)> {
         self.counts.iter()
     }
 
     /// Returns a probability distribution.
-    pub fn probabilities(
-        &self,
-    ) -> MeasurementResult<MeasurementDistribution> {
+    pub fn probabilities(&self) -> MeasurementResult<MeasurementDistribution> {
         if self.total_shots == 0 {
             return Err(invalid_measurement(
                 "cannot construct probabilities from zero shots",
@@ -1017,10 +981,7 @@ impl MeasurementHistogram {
         let mut probabilities = BTreeMap::new();
 
         for (outcome, count) in &self.counts {
-            probabilities.insert(
-                outcome.clone(),
-                (*count as f64) / (self.total_shots as f64),
-            );
+            probabilities.insert(outcome.clone(), (*count as f64) / (self.total_shots as f64));
         }
 
         MeasurementDistribution::new(probabilities)
@@ -1031,9 +992,9 @@ impl MeasurementHistogram {
         let mut total = 0u64;
 
         for count in self.counts.values() {
-            total = total.checked_add(*count).ok_or_else(|| {
-                invalid_measurement("measurement histogram total overflow")
-            })?;
+            total = total
+                .checked_add(*count)
+                .ok_or_else(|| invalid_measurement("measurement histogram total overflow"))?;
         }
 
         if total != self.total_shots {
@@ -1058,9 +1019,7 @@ pub struct MeasurementDistribution {
 
 impl MeasurementDistribution {
     /// Creates and validates a distribution.
-    pub fn new(
-        probabilities: BTreeMap<MeasurementBitString, f64>,
-    ) -> MeasurementResult<Self> {
+    pub fn new(probabilities: BTreeMap<MeasurementBitString, f64>) -> MeasurementResult<Self> {
         if probabilities.is_empty() {
             return Err(invalid_measurement(
                 "measurement probability distribution cannot be empty",
@@ -1070,10 +1029,7 @@ impl MeasurementDistribution {
         let mut total = 0.0f64;
 
         for probability in probabilities.values() {
-            if !probability.is_finite()
-                || *probability < 0.0
-                || *probability > 1.0
-            {
+            if !probability.is_finite() || *probability < 0.0 || *probability > 1.0 {
                 return Err(invalid_measurement(
                     "measurement probability must be finite and within [0, 1]",
                 ));
@@ -1082,9 +1038,7 @@ impl MeasurementDistribution {
             total += *probability;
         }
 
-        if !total.is_finite()
-            || (total - 1.0).abs() > DEFAULT_PROBABILITY_TOLERANCE
-        {
+        if !total.is_finite() || (total - 1.0).abs() > DEFAULT_PROBABILITY_TOLERANCE {
             return Err(invalid_measurement(
                 "measurement probabilities must sum to one",
             ));
@@ -1095,16 +1049,11 @@ impl MeasurementDistribution {
 
     /// Returns the probability of an outcome.
     pub fn probability(&self, outcome: &MeasurementBitString) -> f64 {
-        self.probabilities
-            .get(outcome)
-            .copied()
-            .unwrap_or(0.0)
+        self.probabilities.get(outcome).copied().unwrap_or(0.0)
     }
 
     /// Iterates over the distribution.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&MeasurementBitString, &f64)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&MeasurementBitString, &f64)> {
         self.probabilities.iter()
     }
 
@@ -1248,9 +1197,7 @@ impl MeasurementProviderMetadata {
     }
 
     /// Iterates over metadata.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&String, &String)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&String, &String)> {
         self.entries.iter()
     }
 }
@@ -1307,10 +1254,7 @@ impl MeasurementExecution {
     }
 
     /// Validates the execution against the request.
-    pub fn validate(
-        &self,
-        request: &MeasurementRequest,
-    ) -> MeasurementResult<()> {
+    pub fn validate(&self, request: &MeasurementRequest) -> MeasurementResult<()> {
         if self.schema_id != MEASUREMENT_SCHEMA_ID {
             return Err(invalid_measurement(
                 "measurement execution schema identifier is incompatible",
@@ -1363,9 +1307,7 @@ impl MeasurementExecution {
                     ));
                 }
 
-                if shot.classical_values.len()
-                    != request.classical_destinations.len()
-                {
+                if shot.classical_values.len() != request.classical_destinations.len() {
                     return Err(invalid_measurement(
                         "raw classical measurement result width does not match request",
                     ));
@@ -1379,14 +1321,11 @@ impl MeasurementExecution {
     }
 
     /// Converts raw shots into a histogram.
-    pub fn histogram_from_shots(
-        &self,
-    ) -> MeasurementResult<MeasurementHistogram> {
-        let shots = self.shots.as_ref().ok_or_else(|| {
-            invalid_measurement(
-                "raw measurement shots are unavailable",
-            )
-        })?;
+    pub fn histogram_from_shots(&self) -> MeasurementResult<MeasurementHistogram> {
+        let shots = self
+            .shots
+            .as_ref()
+            .ok_or_else(|| invalid_measurement("raw measurement shots are unavailable"))?;
 
         let mut histogram = MeasurementHistogram::new();
 
@@ -1398,9 +1337,7 @@ impl MeasurementExecution {
     }
 
     /// Returns a histogram from either provider counts or raw shots.
-    pub fn effective_histogram(
-        &self,
-    ) -> MeasurementResult<MeasurementHistogram> {
+    pub fn effective_histogram(&self) -> MeasurementResult<MeasurementHistogram> {
         if let Some(histogram) = &self.histogram {
             return Ok(histogram.clone());
         }
@@ -1532,8 +1469,7 @@ impl FinalMeasurementResult {
 
             let eigenvalue = if parity == 0 { 1.0 } else { -1.0 };
 
-            expectation +=
-                eigenvalue * (*count as f64 / self.shots() as f64);
+            expectation += eigenvalue * (*count as f64 / self.shots() as f64);
         }
 
         if !expectation.is_finite() {
@@ -1548,10 +1484,7 @@ impl FinalMeasurementResult {
     /// Computes the expectation value of a single measured qubit.
     ///
     /// Bit `0` is treated as eigenvalue `+1`, bit `1` as eigenvalue `-1`.
-    pub fn single_qubit_expectation(
-        &self,
-        qubit_index: usize,
-    ) -> MeasurementResult<f64> {
+    pub fn single_qubit_expectation(&self, qubit_index: usize) -> MeasurementResult<f64> {
         if qubit_index >= self.request.qubit_count() {
             return Err(invalid_measurement(
                 "requested expectation-value qubit is out of range",
@@ -1567,19 +1500,17 @@ impl FinalMeasurementResult {
         let mut expectation = 0.0f64;
 
         for (outcome, count) in self.histogram.iter() {
-            let bit = outcome
-                .get(qubit_index)
-                .ok_or_else(|| {
-                    invalid_measurement(
-                        "measurement outcome does not contain requested qubit",
-                    )
-                })?;
+            let bit = outcome.get(qubit_index).ok_or_else(|| {
+                invalid_measurement("measurement outcome does not contain requested qubit")
+            })?;
 
-            let eigenvalue =
-                if bit == MeasurementBit::Zero { 1.0 } else { -1.0 };
+            let eigenvalue = if bit == MeasurementBit::Zero {
+                1.0
+            } else {
+                -1.0
+            };
 
-            expectation +=
-                eigenvalue * (*count as f64 / self.shots() as f64);
+            expectation += eigenvalue * (*count as f64 / self.shots() as f64);
         }
 
         if !expectation.is_finite() {
@@ -1803,9 +1734,7 @@ pub fn sample_distribution(
         }
 
         let selected = selected.ok_or_else(|| {
-            invalid_measurement(
-                "measurement distribution failed to select an outcome",
-            )
+            invalid_measurement("measurement distribution failed to select an outcome")
         })?;
 
         histogram.record(selected)?;
@@ -1842,10 +1771,7 @@ pub trait MeasurementProvider: Send + Sync {
     fn capabilities(&self) -> MeasurementCapabilities;
 
     /// Executes a measurement request.
-    fn measure(
-        &mut self,
-        request: &MeasurementRequest,
-    ) -> MeasurementResult<MeasurementExecution>;
+    fn measure(&mut self, request: &MeasurementRequest) -> MeasurementResult<MeasurementExecution>;
 
     /// Optional provider name.
     fn provider_name(&self) -> Option<&str> {
@@ -1853,10 +1779,7 @@ pub trait MeasurementProvider: Send + Sync {
     }
 
     /// Validates whether the provider can execute a request.
-    fn supports_request(
-        &self,
-        request: &MeasurementRequest,
-    ) -> MeasurementResult<()> {
+    fn supports_request(&self, request: &MeasurementRequest) -> MeasurementResult<()> {
         request.validate()?;
 
         let capabilities = self.capabilities();
@@ -1875,10 +1798,7 @@ pub trait MeasurementProvider: Send + Sync {
 
         let execution = self.measure(&request)?;
 
-        FinalMeasurementResult::from_execution(
-            request,
-            execution,
-        )
+        FinalMeasurementResult::from_execution(request, execution)
     }
 }
 
@@ -1892,25 +1812,15 @@ pub fn validate_capabilities(
     capabilities: MeasurementCapabilities,
 ) -> MeasurementResult<()> {
     let observable_capability = match &request.observable {
-        MeasurementObservable::Standard(MeasurementBasis::Z) => {
-            MeasurementCapabilities::Z_BASIS
-        }
+        MeasurementObservable::Standard(MeasurementBasis::Z) => MeasurementCapabilities::Z_BASIS,
 
-        MeasurementObservable::Standard(MeasurementBasis::X) => {
-            MeasurementCapabilities::X_BASIS
-        }
+        MeasurementObservable::Standard(MeasurementBasis::X) => MeasurementCapabilities::X_BASIS,
 
-        MeasurementObservable::Standard(MeasurementBasis::Y) => {
-            MeasurementCapabilities::Y_BASIS
-        }
+        MeasurementObservable::Standard(MeasurementBasis::Y) => MeasurementCapabilities::Y_BASIS,
 
-        MeasurementObservable::BlochAxis(_) => {
-            MeasurementCapabilities::ARBITRARY_PROJECTIVE
-        }
+        MeasurementObservable::BlochAxis(_) => MeasurementCapabilities::ARBITRARY_PROJECTIVE,
 
-        MeasurementObservable::ProviderDefined { .. } => {
-            MeasurementCapabilities::PROVIDER_DEFINED
-        }
+        MeasurementObservable::ProviderDefined { .. } => MeasurementCapabilities::PROVIDER_DEFINED,
     };
 
     if !capabilities.contains(observable_capability) {
@@ -1920,9 +1830,7 @@ pub fn validate_capabilities(
         ));
     }
 
-    if request.qubits.len() > 1
-        && !capabilities.contains(MeasurementCapabilities::MULTI_QUBIT)
-    {
+    if request.qubits.len() > 1 && !capabilities.contains(MeasurementCapabilities::MULTI_QUBIT) {
         return Err(MemoryError::unsupported_operation(
             "multi-qubit measurement",
             "measurement provider",
@@ -1957,9 +1865,7 @@ pub fn validate_capabilities(
     }
 
     if !request.classical_destinations.is_empty()
-        && !capabilities.contains(
-            MeasurementCapabilities::CLASSICAL_DESTINATION,
-        )
+        && !capabilities.contains(MeasurementCapabilities::CLASSICAL_DESTINATION)
     {
         return Err(MemoryError::unsupported_operation(
             "classical measurement destinations",
@@ -1967,18 +1873,14 @@ pub fn validate_capabilities(
         ));
     }
 
-    if request.retain_shots
-        && !capabilities.contains(MeasurementCapabilities::RAW_SHOTS)
-    {
+    if request.retain_shots && !capabilities.contains(MeasurementCapabilities::RAW_SHOTS) {
         return Err(MemoryError::unsupported_operation(
             "raw measurement shots",
             "measurement provider",
         ));
     }
 
-    if request.retain_counts
-        && !capabilities.contains(MeasurementCapabilities::HISTOGRAM)
-    {
+    if request.retain_counts && !capabilities.contains(MeasurementCapabilities::HISTOGRAM) {
         return Err(MemoryError::unsupported_operation(
             "measurement histogram",
             "measurement provider",
@@ -1997,9 +1899,7 @@ pub fn validate_capabilities(
     }
 
     if request.requires_deterministic_sampling()
-        && !capabilities.contains(
-            MeasurementCapabilities::DETERMINISTIC_SAMPLING,
-        )
+        && !capabilities.contains(MeasurementCapabilities::DETERMINISTIC_SAMPLING)
     {
         return Err(MemoryError::unsupported_operation(
             "deterministic measurement sampling",
@@ -2014,9 +1914,7 @@ pub fn validate_capabilities(
 // Validation helpers
 // =============================================================================
 
-fn validate_unique_qubits(
-    qubits: &[QubitId],
-) -> MeasurementResult<()> {
+fn validate_unique_qubits(qubits: &[QubitId]) -> MeasurementResult<()> {
     let mut unique = BTreeSet::new();
 
     for qubit in qubits {
@@ -2034,8 +1932,7 @@ fn validate_destinations(
     qubits: &[QubitId],
     destinations: &[ClassicalDestination],
 ) -> MeasurementResult<()> {
-    let measured: BTreeSet<QubitId> =
-        qubits.iter().copied().collect();
+    let measured: BTreeSet<QubitId> = qubits.iter().copied().collect();
 
     let mut classical = BTreeSet::new();
 
@@ -2056,11 +1953,7 @@ fn validate_destinations(
     Ok(())
 }
 
-fn validate_text(
-    value: &str,
-    maximum: usize,
-    field: &str,
-) -> MeasurementResult<()> {
+fn validate_text(value: &str, maximum: usize, field: &str) -> MeasurementResult<()> {
     if value.is_empty() {
         return Err(invalid_measurement(
             "measurement text field cannot be empty",
@@ -2068,9 +1961,7 @@ fn validate_text(
     }
 
     if value.len() > maximum {
-        return Err(invalid_measurement(
-            field,
-        ));
+        return Err(invalid_measurement(field));
     }
 
     if value.trim() != value {
@@ -2130,21 +2021,15 @@ mod tests {
 
             let mut histogram = MeasurementHistogram::new();
 
-            let zero =
-                MeasurementBitString::zeros(request.qubit_count())?;
+            let zero = MeasurementBitString::zeros(request.qubit_count())?;
 
-            histogram.record_count(
-                zero,
-                request.shot_count(),
-            )?;
+            histogram.record_count(zero, request.shot_count())?;
 
             let mut execution = MeasurementExecution::empty();
 
             execution.histogram = Some(histogram);
-            execution.state_collapsed =
-                matches!(request.collapse, CollapsePolicy::Collapse);
-            execution.destructive =
-                request.mode == MeasurementMode::Destructive;
+            execution.state_collapsed = matches!(request.collapse, CollapsePolicy::Collapse);
+            execution.destructive = request.mode == MeasurementMode::Destructive;
 
             Ok(execution)
         }
@@ -2155,11 +2040,9 @@ mod tests {
         let q0 = QubitId::from(0usize);
         let q1 = QubitId::from(1usize);
 
-        let request = MeasurementRequest::new(
-            vec![q0, q1],
-            NonZeroU64::new(100).expect("non-zero"),
-        )
-        .expect("valid request");
+        let request =
+            MeasurementRequest::new(vec![q0, q1], NonZeroU64::new(100).expect("non-zero"))
+                .expect("valid request");
 
         assert_eq!(request.qubit_count(), 2);
         assert_eq!(request.shot_count(), 100);
@@ -2169,10 +2052,7 @@ mod tests {
     fn duplicate_qubits_are_rejected() {
         let q0 = QubitId::from(0usize);
 
-        let result = MeasurementRequest::new(
-            vec![q0, q0],
-            NonZeroU64::new(1).expect("non-zero"),
-        );
+        let result = MeasurementRequest::new(vec![q0, q0], NonZeroU64::new(1).expect("non-zero"));
 
         assert!(result.is_err());
     }
@@ -2186,20 +2066,14 @@ mod tests {
 
     #[test]
     fn histogram_counts_are_correct() {
-        let zero =
-            MeasurementBitString::new(vec![0]).expect("valid");
-        let one =
-            MeasurementBitString::new(vec![1]).expect("valid");
+        let zero = MeasurementBitString::new(vec![0]).expect("valid");
+        let one = MeasurementBitString::new(vec![1]).expect("valid");
 
         let mut histogram = MeasurementHistogram::new();
 
-        histogram
-            .record_count(zero.clone(), 60)
-            .expect("record");
+        histogram.record_count(zero.clone(), 60).expect("record");
 
-        histogram
-            .record_count(one.clone(), 40)
-            .expect("record");
+        histogram.record_count(one.clone(), 40).expect("record");
 
         assert_eq!(histogram.total_shots(), 100);
         assert_eq!(histogram.count(&zero), 60);
@@ -2208,23 +2082,16 @@ mod tests {
 
     #[test]
     fn histogram_probabilities_are_normalized() {
-        let zero =
-            MeasurementBitString::new(vec![0]).expect("valid");
-        let one =
-            MeasurementBitString::new(vec![1]).expect("valid");
+        let zero = MeasurementBitString::new(vec![0]).expect("valid");
+        let one = MeasurementBitString::new(vec![1]).expect("valid");
 
         let mut histogram = MeasurementHistogram::new();
 
-        histogram
-            .record_count(zero.clone(), 50)
-            .expect("record");
+        histogram.record_count(zero.clone(), 50).expect("record");
 
-        histogram
-            .record_count(one.clone(), 50)
-            .expect("record");
+        histogram.record_count(one.clone(), 50).expect("record");
 
-        let distribution =
-            histogram.probabilities().expect("probabilities");
+        let distribution = histogram.probabilities().expect("probabilities");
 
         assert!((distribution.probability(&zero) - 0.5).abs() < 1.0e-12);
         assert!((distribution.probability(&one) - 0.5).abs() < 1.0e-12);
@@ -2232,24 +2099,18 @@ mod tests {
 
     #[test]
     fn deterministic_sampling_is_reproducible() {
-        let zero =
-            MeasurementBitString::new(vec![0]).expect("valid");
-        let one =
-            MeasurementBitString::new(vec![1]).expect("valid");
+        let zero = MeasurementBitString::new(vec![0]).expect("valid");
+        let one = MeasurementBitString::new(vec![1]).expect("valid");
 
         let mut probabilities = BTreeMap::new();
         probabilities.insert(zero, 0.5);
         probabilities.insert(one, 0.5);
 
-        let distribution =
-            MeasurementDistribution::new(probabilities)
-                .expect("valid distribution");
+        let distribution = MeasurementDistribution::new(probabilities).expect("valid distribution");
 
-        let mut rng_a =
-            DeterministicMeasurementRng::new(1234);
+        let mut rng_a = DeterministicMeasurementRng::new(1234);
 
-        let mut rng_b =
-            DeterministicMeasurementRng::new(1234);
+        let mut rng_b = DeterministicMeasurementRng::new(1234);
 
         let a = sample_distribution(
             &distribution,
@@ -2273,21 +2134,15 @@ mod tests {
         let q0 = QubitId::from(0usize);
         let q1 = QubitId::from(1usize);
 
-        let request = MeasurementRequest::new(
-            vec![q0, q1],
-            NonZeroU64::new(100).expect("non-zero"),
-        )
-        .expect("request");
+        let request =
+            MeasurementRequest::new(vec![q0, q1], NonZeroU64::new(100).expect("non-zero"))
+                .expect("request");
 
-        let outcome =
-            MeasurementBitString::new(vec![0, 0])
-                .expect("outcome");
+        let outcome = MeasurementBitString::new(vec![0, 0]).expect("outcome");
 
         let mut histogram = MeasurementHistogram::new();
 
-        histogram
-            .record_count(outcome, 100)
-            .expect("record");
+        histogram.record_count(outcome, 100).expect("record");
 
         let execution = MeasurementExecution {
             schema_id: MEASUREMENT_SCHEMA_ID,
@@ -2301,16 +2156,10 @@ mod tests {
             provider_metadata: MeasurementProviderMetadata::new(),
         };
 
-        let result =
-            FinalMeasurementResult::from_execution(
-                request,
-                execution,
-            )
-            .expect("result");
+        let result = FinalMeasurementResult::from_execution(request, execution).expect("result");
 
         assert!(
-            (result.parity_expectation().expect("expectation") - 1.0)
-                .abs()
+            (result.parity_expectation().expect("expectation") - 1.0).abs()
                 < DEFAULT_EXPECTATION_TOLERANCE
         );
     }
@@ -2319,48 +2168,33 @@ mod tests {
     fn provider_capability_validation_rejects_unsupported_basis() {
         let q0 = QubitId::from(0usize);
 
-        let mut request = MeasurementRequest::new(
-            vec![q0],
-            NonZeroU64::new(1).expect("non-zero"),
-        )
-        .expect("request");
+        let mut request = MeasurementRequest::new(vec![q0], NonZeroU64::new(1).expect("non-zero"))
+            .expect("request");
 
-        request.observable =
-            MeasurementObservable::Standard(MeasurementBasis::X);
+        request.observable = MeasurementObservable::Standard(MeasurementBasis::X);
 
-        let capabilities =
-            MeasurementCapabilities::Z_BASIS
-                | MeasurementCapabilities::HISTOGRAM
-                | MeasurementCapabilities::COLLAPSE;
+        let capabilities = MeasurementCapabilities::Z_BASIS
+            | MeasurementCapabilities::HISTOGRAM
+            | MeasurementCapabilities::COLLAPSE;
 
-        assert!(
-            validate_capabilities(&request, capabilities)
-                .is_err()
-        );
+        assert!(validate_capabilities(&request, capabilities).is_err());
     }
 
     #[test]
     fn provider_can_execute_final_measurement() {
         let q0 = QubitId::from(0usize);
 
-        let request = MeasurementRequest::new(
-            vec![q0],
-            NonZeroU64::new(10).expect("non-zero"),
-        )
-        .expect("request");
+        let request = MeasurementRequest::new(vec![q0], NonZeroU64::new(10).expect("non-zero"))
+            .expect("request");
 
-        let capabilities =
-            MeasurementCapabilities::Z_BASIS
-                | MeasurementCapabilities::COLLAPSE
-                | MeasurementCapabilities::HISTOGRAM
-                | MeasurementCapabilities::PROBABILITIES;
+        let capabilities = MeasurementCapabilities::Z_BASIS
+            | MeasurementCapabilities::COLLAPSE
+            | MeasurementCapabilities::HISTOGRAM
+            | MeasurementCapabilities::PROBABILITIES;
 
-        let mut provider =
-            FixedProvider { capabilities };
+        let mut provider = FixedProvider { capabilities };
 
-        let result =
-            provider.measure_final(request)
-                .expect("measurement");
+        let result = provider.measure_final(request).expect("measurement");
 
         assert_eq!(result.shots(), 10);
         assert!(result.probabilities.is_some());
@@ -2369,45 +2203,27 @@ mod tests {
 
     #[test]
     fn sensitive_provider_metadata_is_rejected() {
-        let mut metadata =
-            MeasurementProviderMetadata::new();
+        let mut metadata = MeasurementProviderMetadata::new();
 
-        assert!(
-            metadata
-                .insert("api_key", "secret")
-                .is_err()
-        );
+        assert!(metadata.insert("api_key", "secret").is_err());
     }
 
     #[test]
     fn measurement_bit_string_rejects_invalid_bits() {
-        assert!(
-            MeasurementBitString::new(vec![0, 1, 2]).is_err()
-        );
+        assert!(MeasurementBitString::new(vec![0, 1, 2]).is_err());
     }
 
     #[test]
     fn raw_shots_can_be_converted_to_histogram() {
-        let outcome =
-            MeasurementBitString::new(vec![1])
-                .expect("outcome");
+        let outcome = MeasurementBitString::new(vec![1]).expect("outcome");
 
-        let shot =
-            MeasurementShot::new(
-                outcome.clone(),
-                Vec::new(),
-                true,
-            )
-            .expect("shot");
+        let shot = MeasurementShot::new(outcome.clone(), Vec::new(), true).expect("shot");
 
         let execution = MeasurementExecution {
             schema_id: MEASUREMENT_SCHEMA_ID,
             schema_version: MEASUREMENT_SCHEMA_VERSION,
             histogram: None,
-            shots: Some(vec![
-                shot.clone(),
-                shot,
-            ]),
+            shots: Some(vec![shot.clone(), shot]),
             readout: ReadoutMetadata::default(),
             state_collapsed: true,
             destructive: true,
@@ -2415,10 +2231,7 @@ mod tests {
             provider_metadata: MeasurementProviderMetadata::new(),
         };
 
-        let histogram =
-            execution
-                .histogram_from_shots()
-                .expect("histogram");
+        let histogram = execution.histogram_from_shots().expect("histogram");
 
         assert_eq!(histogram.total_shots(), 2);
         assert_eq!(histogram.count(&outcome), 2);

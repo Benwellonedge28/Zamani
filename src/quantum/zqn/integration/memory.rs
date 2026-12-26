@@ -509,14 +509,18 @@ impl fmt::Display for MemoryIntegrationError {
                 f.write_str("an operation identity is required for this request")
             }
             Self::UnsupportedOperation { operation } => {
-                write!(f, "memory provider does not support operation `{operation}`")
+                write!(
+                    f,
+                    "memory provider does not support operation `{operation}`"
+                )
             }
             Self::CapabilityUnavailable { capability } => {
-                write!(f, "required memory capability `{capability}` is unavailable")
+                write!(
+                    f,
+                    "required memory capability `{capability}` is unavailable"
+                )
             }
-            Self::Cancelled => {
-                f.write_str("memory integration request was cancelled")
-            }
+            Self::Cancelled => f.write_str("memory integration request was cancelled"),
             Self::ResourceLimitExceeded { resource } => {
                 write!(f, "memory integration resource policy exceeded: {resource}")
             }
@@ -742,17 +746,12 @@ impl LogicalPhysicalMapping {
 
         for (logical, physical) in &self.mappings {
             if !logical.is_valid() {
-                return Err(MemoryIntegrationError::InvalidLogicalMapping {
-                    logical: *logical,
-                });
+                return Err(MemoryIntegrationError::InvalidLogicalMapping { logical: *logical });
             }
 
             if !physical.is_valid() {
                 return Err(MemoryIntegrationError::InconsistentRequest {
-                    reason: format!(
-                        "physical qubit {} is invalid",
-                        physical.index()
-                    ),
+                    reason: format!("physical qubit {} is invalid", physical.index()),
                 });
             }
 
@@ -790,19 +789,14 @@ impl MemoryExecutionScope {
     {
         let logical_resources = logical_resources.into_iter().collect::<Vec<_>>();
 
-        if logical_resources
-            .iter()
-            .any(|qubit| !qubit.is_valid())
-        {
+        if logical_resources.iter().any(|qubit| !qubit.is_valid()) {
             let invalid = logical_resources
                 .iter()
                 .copied()
                 .find(|qubit| !qubit.is_valid())
                 .unwrap_or_else(|| QubitId::new(0));
 
-            return Err(MemoryIntegrationError::InvalidLogicalMapping {
-                logical: invalid,
-            });
+            return Err(MemoryIntegrationError::InvalidLogicalMapping { logical: invalid });
         }
 
         Ok(Self {
@@ -844,9 +838,7 @@ impl MemoryExecutionScope {
 
         for logical in &self.logical_resources {
             if !logical.is_valid() {
-                return Err(MemoryIntegrationError::InvalidLogicalMapping {
-                    logical: *logical,
-                });
+                return Err(MemoryIntegrationError::InvalidLogicalMapping { logical: *logical });
             }
 
             if seen.insert(*logical, ()).is_some() {
@@ -1205,10 +1197,7 @@ impl MemoryInteractionResult {
 pub trait MemoryNoiseAdapter {
     /// Validates the requested interaction against the provider's current
     /// capabilities.
-    fn validate_noise_request(
-        &self,
-        request: &MemoryNoiseRequest,
-    ) -> MemoryIntegrationResult<()>;
+    fn validate_noise_request(&self, request: &MemoryNoiseRequest) -> MemoryIntegrationResult<()>;
 
     /// Applies an already-selected ZQN semantic interaction.
     ///
@@ -1344,10 +1333,7 @@ impl MemoryResourceBindings {
 ///
 /// This is deliberately a conservative syntactic validation policy and is not
 /// a semantic machine-size restriction.
-fn validate_identifier(
-    value: &str,
-    kind: &'static str,
-) -> MemoryIntegrationResult<()> {
+fn validate_identifier(value: &str, kind: &'static str) -> MemoryIntegrationResult<()> {
     if value.is_empty() {
         return Err(MemoryIntegrationError::EmptyIdentifier { kind });
     }
@@ -1407,8 +1393,7 @@ mod tests {
             .insert(QubitId::new(0), PhysicalQubitId::new(4))
             .expect("first mapping should be valid");
 
-        let result =
-            mapping.insert(QubitId::new(1), PhysicalQubitId::new(4));
+        let result = mapping.insert(QubitId::new(1), PhysicalQubitId::new(4));
 
         assert!(matches!(
             result,
@@ -1459,15 +1444,10 @@ mod tests {
 
     #[test]
     fn channel_request_requires_operation_identity() {
-        let scope =
-            MemoryExecutionScope::new([QubitId::new(0)]).expect("scope");
+        let scope = MemoryExecutionScope::new([QubitId::new(0)]).expect("scope");
 
-        let noise = NoiseSemanticRef::new(
-            "zqn.channel",
-            "example",
-            MemoryInteractionKind::Channel,
-        )
-        .expect("noise reference");
+        let noise = NoiseSemanticRef::new("zqn.channel", "example", MemoryInteractionKind::Channel)
+            .expect("noise reference");
 
         let request = MemoryNoiseRequest::new(None, scope, noise);
 
@@ -1479,8 +1459,7 @@ mod tests {
 
     #[test]
     fn annotation_request_can_be_operation_independent() {
-        let scope =
-            MemoryExecutionScope::new([QubitId::new(0)]).expect("scope");
+        let scope = MemoryExecutionScope::new([QubitId::new(0)]).expect("scope");
 
         let noise = NoiseSemanticRef::new(
             "zqn.annotation",
@@ -1489,19 +1468,16 @@ mod tests {
         )
         .expect("noise reference");
 
-        let request =
-            MemoryNoiseRequest::new(None, scope, noise);
+        let request = MemoryNoiseRequest::new(None, scope, noise);
 
         assert!(request.is_ok());
     }
 
     #[test]
     fn capabilities_are_sorted_and_deduplicated() {
-        let first =
-            MemoryCapability::new("zqn.channel").expect("capability");
+        let first = MemoryCapability::new("zqn.channel").expect("capability");
 
-        let second =
-            MemoryCapability::new("state.observable").expect("capability");
+        let second = MemoryCapability::new("state.observable").expect("capability");
 
         let mut capabilities = MemoryCapabilities::new();
 
@@ -1509,13 +1485,9 @@ mod tests {
         capabilities.insert(second.clone());
         capabilities.insert(first.clone());
 
-        let names: Vec<&str> =
-            capabilities.iter().map(MemoryCapability::as_str).collect();
+        let names: Vec<&str> = capabilities.iter().map(MemoryCapability::as_str).collect();
 
-        assert_eq!(
-            names,
-            vec!["state.observable", "zqn.channel"]
-        );
+        assert_eq!(names, vec!["state.observable", "zqn.channel"]);
 
         assert_eq!(capabilities.len(), 2);
     }
@@ -1529,9 +1501,7 @@ mod tests {
 
     #[test]
     fn resource_bindings_do_not_expose_addresses() {
-        let binding = MemoryResourceBinding::new(
-            MemoryResourceRef::LogicalQubit(QubitId::new(3)),
-        );
+        let binding = MemoryResourceBinding::new(MemoryResourceRef::LogicalQubit(QubitId::new(3)));
 
         assert_eq!(
             binding.resource(),
@@ -1557,10 +1527,7 @@ mod tests {
         // than asserting a production maximum.
         for index in 0_u64..256_u64 {
             mapping
-                .insert(
-                    QubitId::new(index),
-                    PhysicalQubitId::new(index),
-                )
+                .insert(QubitId::new(index), PhysicalQubitId::new(index))
                 .expect("generated mapping should be valid");
         }
 
@@ -1570,10 +1537,7 @@ mod tests {
 
     #[test]
     fn scope_rejects_duplicate_logical_resources() {
-        let result = MemoryExecutionScope::new([
-            QubitId::new(1),
-            QubitId::new(1),
-        ]);
+        let result = MemoryExecutionScope::new([QubitId::new(1), QubitId::new(1)]);
 
         let scope = result.expect("construction itself permits validation");
 
@@ -1585,22 +1549,13 @@ mod tests {
 
     #[test]
     fn request_validation_is_repeatable() {
-        let scope =
-            MemoryExecutionScope::new([QubitId::new(0)]).expect("scope");
+        let scope = MemoryExecutionScope::new([QubitId::new(0)]).expect("scope");
 
-        let noise = NoiseSemanticRef::new(
-            "zqn.channel",
-            "channel",
-            MemoryInteractionKind::Channel,
-        )
-        .expect("noise");
+        let noise = NoiseSemanticRef::new("zqn.channel", "channel", MemoryInteractionKind::Channel)
+            .expect("noise");
 
-        let request = MemoryNoiseRequest::new(
-            Some(OperationIdentity::new(17)),
-            scope,
-            noise,
-        )
-        .expect("request");
+        let request = MemoryNoiseRequest::new(Some(OperationIdentity::new(17)), scope, noise)
+            .expect("request");
 
         assert!(request.validate().is_ok());
         assert!(request.validate().is_ok());

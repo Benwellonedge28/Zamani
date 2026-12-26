@@ -501,9 +501,7 @@ impl Ewma {
         };
 
         if !next.is_finite() {
-            return Err(StatisticalError::NumericFailure(
-                "EWMA became non-finite",
-            ));
+            return Err(StatisticalError::NumericFailure("EWMA became non-finite"));
         }
 
         self.value = Some(next);
@@ -840,9 +838,7 @@ impl StatisticalDetector for StandardScoreDetector {
 
         let previous_active = self.active;
 
-        let score = self
-            .statistics
-            .z_score_against_current(observation.value);
+        let score = self.statistics.z_score_against_current(observation.value);
 
         let (kind, active) = match score {
             None => (StatisticalEventKind::InsufficientEvidence, false),
@@ -1385,9 +1381,7 @@ mod tests {
         assert_eq!(statistics.count(), 3);
         assert!((statistics.mean() - 2.0).abs() < 1e-12);
 
-        let variance = statistics
-            .sample_variance()
-            .expect("variance should exist");
+        let variance = statistics.sample_variance().expect("variance should exist");
 
         assert!((variance - 1.0).abs() < 1e-12);
     }
@@ -1430,8 +1424,7 @@ mod tests {
 
     #[test]
     fn cusum_detects_increase() {
-        let config =
-            CusumConfig::new(0.0, 0.0, 3.0, CusumDirection::Increase).expect("valid");
+        let config = CusumConfig::new(0.0, 0.0, 3.0, CusumDirection::Increase).expect("valid");
 
         let mut cusum = Cusum::new(config);
 
@@ -1453,8 +1446,7 @@ mod tests {
 
     #[test]
     fn cusum_detects_decrease() {
-        let config =
-            CusumConfig::new(0.0, 0.0, 3.0, CusumDirection::Decrease).expect("valid");
+        let config = CusumConfig::new(0.0, 0.0, 3.0, CusumDirection::Decrease).expect("valid");
 
         let mut cusum = Cusum::new(config);
 
@@ -1478,8 +1470,7 @@ mod tests {
     fn standard_detector_requires_baseline() {
         let minimum = NonZeroU64::new(2).expect("non-zero");
 
-        let config =
-            StandardScoreConfig::new(3.0, minimum, true).expect("valid");
+        let config = StandardScoreConfig::new(3.0, minimum, true).expect("valid");
 
         let mut detector = StandardScoreDetector::new(
             detector_id(),
@@ -1488,9 +1479,7 @@ mod tests {
             SequencePolicy::StrictlyIncreasing,
         );
 
-        let first = detector
-            .observe(observation(1.0, 1))
-            .expect("valid");
+        let first = detector.observe(observation(1.0, 1)).expect("valid");
 
         assert_eq!(first.kind, StatisticalEventKind::InsufficientEvidence);
     }
@@ -1499,8 +1488,7 @@ mod tests {
     fn standard_detector_detects_outlier() {
         let minimum = NonZeroU64::new(2).expect("non-zero");
 
-        let config =
-            StandardScoreConfig::new(2.0, minimum, true).expect("valid");
+        let config = StandardScoreConfig::new(2.0, minimum, true).expect("valid");
 
         let mut detector = StandardScoreDetector::new(
             detector_id(),
@@ -1509,17 +1497,11 @@ mod tests {
             SequencePolicy::StrictlyIncreasing,
         );
 
-        detector
-            .observe(observation(10.0, 1))
-            .expect("valid");
+        detector.observe(observation(10.0, 1)).expect("valid");
 
-        detector
-            .observe(observation(10.0, 2))
-            .expect("valid");
+        detector.observe(observation(10.0, 2)).expect("valid");
 
-        let evidence = detector
-            .observe(observation(20.0, 3))
-            .expect("valid");
+        let evidence = detector.observe(observation(20.0, 3)).expect("valid");
 
         assert_eq!(evidence.kind, StatisticalEventKind::Anomaly);
         assert!(evidence.active);
@@ -1529,8 +1511,7 @@ mod tests {
     fn standard_detector_rejects_sequence_regression() {
         let minimum = NonZeroU64::new(1).expect("non-zero");
 
-        let config =
-            StandardScoreConfig::new(2.0, minimum, true).expect("valid");
+        let config = StandardScoreConfig::new(2.0, minimum, true).expect("valid");
 
         let mut detector = StandardScoreDetector::new(
             detector_id(),
@@ -1539,9 +1520,7 @@ mod tests {
             SequencePolicy::StrictlyIncreasing,
         );
 
-        detector
-            .observe(observation(1.0, 10))
-            .expect("valid");
+        detector.observe(observation(1.0, 10)).expect("valid");
 
         assert!(matches!(
             detector.observe(observation(1.0, 9)),
@@ -1556,8 +1535,7 @@ mod tests {
     fn non_decreasing_sequence_accepts_replay() {
         let minimum = NonZeroU64::new(1).expect("non-zero");
 
-        let config =
-            StandardScoreConfig::new(2.0, minimum, true).expect("valid");
+        let config = StandardScoreConfig::new(2.0, minimum, true).expect("valid");
 
         let mut detector = StandardScoreDetector::new(
             detector_id(),
@@ -1566,9 +1544,7 @@ mod tests {
             SequencePolicy::NonDecreasing,
         );
 
-        detector
-            .observe(observation(1.0, 10))
-            .expect("valid");
+        detector.observe(observation(1.0, 10)).expect("valid");
 
         assert!(detector.observe(observation(1.0, 10)).is_ok());
     }
@@ -1590,9 +1566,7 @@ mod tests {
         )
         .expect("valid");
 
-        let evidence = detector
-            .observe(observation(20.0, 1))
-            .expect("valid");
+        let evidence = detector.observe(observation(20.0, 1)).expect("valid");
 
         assert_eq!(evidence.kind, StatisticalEventKind::Anomaly);
     }
@@ -1606,23 +1580,20 @@ mod tests {
             minimum_samples: NonZeroU64::new(1).expect("non-zero"),
         };
 
-        assert!(
-            EwmaDetector::new(
-                detector_id(),
-                metric_id(),
-                config,
-                SequencePolicy::StrictlyIncreasing,
-            )
-            .is_err()
-        );
+        assert!(EwmaDetector::new(
+            detector_id(),
+            metric_id(),
+            config,
+            SequencePolicy::StrictlyIncreasing,
+        )
+        .is_err());
     }
 
     #[test]
     fn consecutive_requirement_is_bounded() {
         let required = NonZeroU64::new(3).expect("non-zero");
 
-        let mut tracker =
-            ConsecutiveTracker::new(ConsecutiveRequirement::Require(required));
+        let mut tracker = ConsecutiveTracker::new(ConsecutiveRequirement::Require(required));
 
         assert!(!tracker.positive().expect("valid"));
         assert!(!tracker.positive().expect("valid"));
@@ -1637,8 +1608,7 @@ mod tests {
     fn detector_reset_is_complete() {
         let minimum = NonZeroU64::new(1).expect("non-zero");
 
-        let config =
-            StandardScoreConfig::new(2.0, minimum, true).expect("valid");
+        let config = StandardScoreConfig::new(2.0, minimum, true).expect("valid");
 
         let mut detector = StandardScoreDetector::new(
             detector_id(),
@@ -1647,9 +1617,7 @@ mod tests {
             SequencePolicy::StrictlyIncreasing,
         );
 
-        detector
-            .observe(observation(10.0, 1))
-            .expect("valid");
+        detector.observe(observation(10.0, 1)).expect("valid");
 
         detector.reset();
 
@@ -1671,8 +1639,7 @@ mod tests {
 
     #[test]
     fn metric_identity_is_preserved() {
-        let metric = StatisticalMetricId::new("quantum.logical_error_rate")
-            .expect("valid");
+        let metric = StatisticalMetricId::new("quantum.logical_error_rate").expect("valid");
 
         assert_eq!(metric.as_str(), "quantum.logical_error_rate");
         assert_eq!(metric.to_string(), "quantum.logical_error_rate");

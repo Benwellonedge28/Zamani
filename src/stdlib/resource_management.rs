@@ -45,7 +45,10 @@ impl ResourceManager {
         }
     }
     pub fn optimize_thermal(&mut self, current_temp: f32) {
-        println!("[Resource] Optimizing thermal profile. Current temp: {}C", current_temp);
+        println!(
+            "[Resource] Optimizing thermal profile. Current temp: {}C",
+            current_temp
+        );
         if current_temp > 85.0 {
             println!("  -> Thermal throttling ACTIVATED.");
             self.thermal_throttling = true;

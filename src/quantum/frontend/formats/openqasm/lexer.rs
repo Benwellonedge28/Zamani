@@ -77,16 +77,8 @@ pub struct Token<'src> {
 impl<'src> Token<'src> {
     /// Creates a token.
     #[must_use]
-    pub const fn new(
-        kind: TokenKind,
-        span: Span,
-        lexeme: &'src str,
-    ) -> Self {
-        Self {
-            kind,
-            span,
-            lexeme,
-        }
+    pub const fn new(kind: TokenKind, span: Span, lexeme: &'src str) -> Self {
+        Self { kind, span, lexeme }
     }
 
     /// Returns the token kind.
@@ -165,7 +157,6 @@ pub enum TokenKind {
     // -------------------------------------------------------------------------
     // Special
     // -------------------------------------------------------------------------
-
     Eof,
     Identifier,
     HardwareQubit,
@@ -204,7 +195,6 @@ pub enum TokenKind {
     // -------------------------------------------------------------------------
     // Language keywords
     // -------------------------------------------------------------------------
-
     KwOpenQasm,
     KwInclude,
     KwDefcalGrammar,
@@ -235,7 +225,6 @@ pub enum TokenKind {
     // -------------------------------------------------------------------------
     // Declarations / types
     // -------------------------------------------------------------------------
-
     KwInput,
     KwOutput,
     KwConst,
@@ -262,7 +251,6 @@ pub enum TokenKind {
     // -------------------------------------------------------------------------
     // Built-ins / quantum operations
     // -------------------------------------------------------------------------
-
     KwGphase,
     KwInv,
     KwPow,
@@ -290,7 +278,6 @@ pub enum TokenKind {
     // -------------------------------------------------------------------------
     // Delimiters
     // -------------------------------------------------------------------------
-
     LParen,
     RParen,
     LBracket,
@@ -306,7 +293,6 @@ pub enum TokenKind {
     // -------------------------------------------------------------------------
     // Operators
     // -------------------------------------------------------------------------
-
     Plus,
     Increment,
 
@@ -450,10 +436,7 @@ impl TokenKind {
     /// Returns whether this token is identifier-like.
     #[must_use]
     pub const fn is_identifier_like(self) -> bool {
-        matches!(
-            self,
-            Self::Identifier | Self::HardwareQubit
-        )
+        matches!(self, Self::Identifier | Self::HardwareQubit)
     }
 
     /// Returns whether this token is a literal.
@@ -687,11 +670,7 @@ pub struct LexError {
 }
 
 impl LexError {
-    fn new(
-        kind: LexErrorKind,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
+    fn new(kind: LexErrorKind, span: Span, message: impl Into<String>) -> Self {
         Self {
             kind,
             span,
@@ -781,10 +760,7 @@ impl<'src> OpenQasmLexer<'src> {
     }
 
     /// Creates a lexer with explicit configuration.
-    pub fn with_config(
-        source: &'src str,
-        config: LexerConfig,
-    ) -> LexerResult<Self> {
+    pub fn with_config(source: &'src str, config: LexerConfig) -> LexerResult<Self> {
         if source.len() > config.limits.max_source_bytes {
             return Err(LexError::new(
                 LexErrorKind::SourceTooLarge,
@@ -878,10 +854,7 @@ impl<'src> OpenQasmLexer<'src> {
                         self.mode = LexerMode::CalibrationBlock;
                         self.calibration_depth = 1;
 
-                        return self.make_token(
-                            start,
-                            TokenKind::LBrace,
-                        );
+                        return self.make_token(start, TokenKind::LBrace);
                     }
 
                     return self.next_default_token();
@@ -921,13 +894,9 @@ impl<'src> OpenQasmLexer<'src> {
         let kind = match ch {
             '$' => self.lex_hardware_qubit(start)?,
 
-            c if is_identifier_start(c) => {
-                self.lex_identifier(start)?
-            }
+            c if is_identifier_start(c) => self.lex_identifier(start)?,
 
-            c if c.is_ascii_digit() => {
-                self.lex_number(start)?
-            }
+            c if c.is_ascii_digit() => self.lex_number(start)?,
 
             '.' => self.lex_dot_or_float(start)?,
 
@@ -962,8 +931,7 @@ impl<'src> OpenQasmLexer<'src> {
                 self.advance_char();
 
                 if self.mode == LexerMode::CalibrationBlock {
-                    self.calibration_depth =
-                        self.calibration_depth.saturating_sub(1);
+                    self.calibration_depth = self.calibration_depth.saturating_sub(1);
 
                     if self.calibration_depth == 0 {
                         self.mode = LexerMode::Default;
@@ -1033,16 +1001,12 @@ impl<'src> OpenQasmLexer<'src> {
                 continue;
             }
 
-            if ch == '/'
-                && self.peek_char() == Some('/')
-            {
+            if ch == '/' && self.peek_char() == Some('/') {
                 self.skip_line_comment()?;
                 continue;
             }
 
-            if ch == '/'
-                && self.peek_char() == Some('*')
-            {
+            if ch == '/' && self.peek_char() == Some('*') {
                 self.skip_block_comment()?;
                 continue;
             }
@@ -1064,9 +1028,7 @@ impl<'src> OpenQasmLexer<'src> {
 
             self.advance_char();
 
-            if self.offset.saturating_sub(start)
-                > self.config.limits.max_comment_bytes
-            {
+            if self.offset.saturating_sub(start) > self.config.limits.max_comment_bytes {
                 return Err(LexError::new(
                     LexErrorKind::CommentTooLarge,
                     Span::new(start, self.offset),
@@ -1093,9 +1055,7 @@ impl<'src> OpenQasmLexer<'src> {
                 ));
             };
 
-            if self.offset.saturating_sub(start)
-                > self.config.limits.max_comment_bytes
-            {
+            if self.offset.saturating_sub(start) > self.config.limits.max_comment_bytes {
                 return Err(LexError::new(
                     LexErrorKind::CommentTooLarge,
                     Span::new(start, self.offset),
@@ -1103,9 +1063,7 @@ impl<'src> OpenQasmLexer<'src> {
                 ));
             }
 
-            if ch == '*'
-                && self.peek_char() == Some('/')
-            {
+            if ch == '*' && self.peek_char() == Some('/') {
                 self.advance_char();
                 self.advance_char();
                 return Ok(());
@@ -1207,8 +1165,7 @@ impl<'src> OpenQasmLexer<'src> {
             }
 
             if ch == quote {
-                let content_len =
-                    self.offset.saturating_sub(content_start);
+                let content_len = self.offset.saturating_sub(content_start);
 
                 if content_len == 0 {
                     return Err(LexError::new(
@@ -1221,17 +1178,12 @@ impl<'src> OpenQasmLexer<'src> {
                 self.advance_char();
                 self.mode = LexerMode::Default;
 
-                return self.make_token(
-                    start,
-                    TokenKind::StringLiteral,
-                );
+                return self.make_token(start, TokenKind::StringLiteral);
             }
 
             self.advance_char();
 
-            if self.offset.saturating_sub(content_start)
-                > self.config.limits.max_string_bytes
-            {
+            if self.offset.saturating_sub(content_start) > self.config.limits.max_string_bytes {
                 return Err(LexError::new(
                     LexErrorKind::StringTooLarge,
                     Span::new(start, self.offset),
@@ -1245,15 +1197,10 @@ impl<'src> OpenQasmLexer<'src> {
     // Annotation / pragma line mode
     // =========================================================================
 
-    fn lex_annotation(
-        &mut self,
-        start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_annotation(&mut self, start: usize) -> LexerResult<TokenKind> {
         self.advance_char(); // @
 
-        if !is_identifier_start(
-            self.current_char().unwrap_or('\0'),
-        ) {
+        if !is_identifier_start(self.current_char().unwrap_or('\0')) {
             return Err(LexError::new(
                 LexErrorKind::InvalidAnnotation,
                 Span::new(start, self.offset),
@@ -1262,9 +1209,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
 
         while let Some(ch) = self.current_char() {
-            if is_identifier_continue(ch)
-                || ch == '.'
-            {
+            if is_identifier_continue(ch) || ch == '.' {
                 self.advance_char();
             } else {
                 break;
@@ -1278,21 +1223,13 @@ impl<'src> OpenQasmLexer<'src> {
         Ok(TokenKind::Annotation)
     }
 
-    fn lex_hash(
-        &mut self,
-        start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_hash(&mut self, start: usize) -> LexerResult<TokenKind> {
         if self.source[start..].starts_with("#dim") {
             let after = start + 4;
 
-            let boundary = self
-                .source
-                .get(after..)
-                .and_then(|s| s.chars().next());
+            let boundary = self.source.get(after..).and_then(|s| s.chars().next());
 
-            if boundary
-                .is_none_or(|c| !is_identifier_continue(c))
-            {
+            if boundary.is_none_or(|c| !is_identifier_continue(c)) {
                 self.offset = after;
                 return Ok(TokenKind::KwDim);
             }
@@ -1303,10 +1240,7 @@ impl<'src> OpenQasmLexer<'src> {
         if rest.starts_with("#pragma") {
             let after = start + "#pragma".len();
 
-            let boundary = self
-                .source
-                .get(after..)
-                .and_then(|s| s.chars().next());
+            let boundary = self.source.get(after..).and_then(|s| s.chars().next());
 
             if boundary.is_none_or(|c| c.is_whitespace()) {
                 self.offset = after;
@@ -1326,10 +1260,7 @@ impl<'src> OpenQasmLexer<'src> {
     }
 
     fn lex_remaining_line(&mut self) -> LexerResult<Token<'src>> {
-        while matches!(
-            self.current_char(),
-            Some(' ' | '\t')
-        ) {
+        while matches!(self.current_char(), Some(' ' | '\t')) {
             self.advance_char();
         }
 
@@ -1342,9 +1273,7 @@ impl<'src> OpenQasmLexer<'src> {
 
             self.advance_char();
 
-            if self.offset.saturating_sub(start)
-                > self.config.limits.max_directive_bytes
-            {
+            if self.offset.saturating_sub(start) > self.config.limits.max_directive_bytes {
                 return Err(LexError::new(
                     LexErrorKind::DirectiveTooLarge,
                     Span::new(start, self.offset),
@@ -1357,30 +1286,21 @@ impl<'src> OpenQasmLexer<'src> {
 
         if start == self.offset {
             if self.config.preserve_empty_directives {
-                return self.make_token(
-                    start,
-                    TokenKind::RemainingLineContent,
-                );
+                return self.make_token(start, TokenKind::RemainingLineContent);
             }
 
             self.skip_newline();
             return self.next_token();
         }
 
-        self.make_token(
-            start,
-            TokenKind::RemainingLineContent,
-        )
+        self.make_token(start, TokenKind::RemainingLineContent)
     }
 
     // =========================================================================
     // Identifier
     // =========================================================================
 
-    fn lex_identifier(
-        &mut self,
-        start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_identifier(&mut self, start: usize) -> LexerResult<TokenKind> {
         let mut scalar_count = 0usize;
 
         while let Some(ch) = self.current_char() {
@@ -1388,19 +1308,15 @@ impl<'src> OpenQasmLexer<'src> {
                 break;
             }
 
-            scalar_count = scalar_count
-                .checked_add(1)
-                .ok_or_else(|| {
-                    LexError::new(
-                        LexErrorKind::IdentifierTooLong,
-                        Span::new(start, self.offset),
-                        "identifier scalar counter overflow",
-                    )
-                })?;
+            scalar_count = scalar_count.checked_add(1).ok_or_else(|| {
+                LexError::new(
+                    LexErrorKind::IdentifierTooLong,
+                    Span::new(start, self.offset),
+                    "identifier scalar counter overflow",
+                )
+            })?;
 
-            if scalar_count
-                > self.config.limits.max_identifier_scalars
-            {
+            if scalar_count > self.config.limits.max_identifier_scalars {
                 return Err(LexError::new(
                     LexErrorKind::IdentifierTooLong,
                     Span::new(start, self.offset),
@@ -1415,29 +1331,21 @@ impl<'src> OpenQasmLexer<'src> {
 
         self.check_lexeme_size(start, end)?;
 
-        let lexeme = self
-            .source
-            .get(start..end)
-            .ok_or_else(|| {
-                LexError::new(
-                    LexErrorKind::InvalidSourceBoundary,
-                    Span::new(start, end),
-                    "identifier is not aligned to UTF-8 boundaries",
-                )
-            })?;
+        let lexeme = self.source.get(start..end).ok_or_else(|| {
+            LexError::new(
+                LexErrorKind::InvalidSourceBoundary,
+                Span::new(start, end),
+                "identifier is not aligned to UTF-8 boundaries",
+            )
+        })?;
 
-        let kind = TokenKind::keyword(lexeme)
-            .unwrap_or(TokenKind::Identifier);
+        let kind = TokenKind::keyword(lexeme).unwrap_or(TokenKind::Identifier);
 
         if kind == TokenKind::KwOpenQasm {
             self.mode = LexerMode::Version;
-        } else if kind == TokenKind::KwInclude
-            || kind == TokenKind::KwDefcalGrammar
-        {
+        } else if kind == TokenKind::KwInclude || kind == TokenKind::KwDefcalGrammar {
             self.mode = LexerMode::ArbitraryString;
-        } else if kind == TokenKind::KwCal
-            || kind == TokenKind::KwDefcal
-        {
+        } else if kind == TokenKind::KwCal || kind == TokenKind::KwDefcal {
             self.mode = LexerMode::CalibrationPrelude;
         }
 
@@ -1448,10 +1356,7 @@ impl<'src> OpenQasmLexer<'src> {
     // Hardware qubits
     // =========================================================================
 
-    fn lex_hardware_qubit(
-        &mut self,
-        start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_hardware_qubit(&mut self, start: usize) -> LexerResult<TokenKind> {
         self.advance_char(); // $
 
         let digit_start = self.offset;
@@ -1472,20 +1377,15 @@ impl<'src> OpenQasmLexer<'src> {
             ));
         }
 
-        let digits = self
-            .source
-            .get(digit_start..self.offset)
-            .ok_or_else(|| {
-                LexError::new(
-                    LexErrorKind::InvalidSourceBoundary,
-                    Span::new(digit_start, self.offset),
-                    "hardware-qubit digits are not valid UTF-8",
-                )
-            })?;
+        let digits = self.source.get(digit_start..self.offset).ok_or_else(|| {
+            LexError::new(
+                LexErrorKind::InvalidSourceBoundary,
+                Span::new(digit_start, self.offset),
+                "hardware-qubit digits are not valid UTF-8",
+            )
+        })?;
 
-        if digits.len()
-            > self.config.limits.max_numeric_digits
-        {
+        if digits.len() > self.config.limits.max_numeric_digits {
             return Err(LexError::new(
                 LexErrorKind::NumericLiteralTooLong,
                 Span::new(digit_start, self.offset),
@@ -1500,10 +1400,7 @@ impl<'src> OpenQasmLexer<'src> {
     // Numbers
     // =========================================================================
 
-    fn lex_number(
-        &mut self,
-        start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_number(&mut self, start: usize) -> LexerResult<TokenKind> {
         if self.current_char() == Some('0') {
             match self.peek_char() {
                 Some('b') | Some('B') => {
@@ -1531,11 +1428,7 @@ impl<'src> OpenQasmLexer<'src> {
         self.lex_decimal_or_float(start)
     }
 
-    fn lex_based_integer(
-        &mut self,
-        start: usize,
-        radix: u32,
-    ) -> LexerResult<TokenKind> {
+    fn lex_based_integer(&mut self, start: usize, radix: u32) -> LexerResult<TokenKind> {
         let digits_start = self.offset;
         let mut digits = 0usize;
         let mut previous_was_digit = false;
@@ -1558,9 +1451,7 @@ impl<'src> OpenQasmLexer<'src> {
             }
 
             if ch == '_' {
-                if !previous_was_digit
-                    || previous_was_underscore
-                {
+                if !previous_was_digit || previous_was_underscore {
                     return Err(LexError::new(
                         LexErrorKind::InvalidNumericSeparator,
                         Span::new(start, self.offset + 1),
@@ -1597,10 +1488,7 @@ impl<'src> OpenQasmLexer<'src> {
         Ok(TokenKind::IntegerLiteral)
     }
 
-    fn lex_decimal_or_float(
-        &mut self,
-        start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_decimal_or_float(&mut self, start: usize) -> LexerResult<TokenKind> {
         let mut saw_digit = false;
         let mut previous_was_digit = false;
         let mut previous_was_underscore = false;
@@ -1615,9 +1503,7 @@ impl<'src> OpenQasmLexer<'src> {
             }
 
             if ch == '_' {
-                if !previous_was_digit
-                    || previous_was_underscore
-                {
+                if !previous_was_digit || previous_was_underscore {
                     return Err(LexError::new(
                         LexErrorKind::InvalidNumericSeparator,
                         Span::new(start, self.offset + 1),
@@ -1654,8 +1540,7 @@ impl<'src> OpenQasmLexer<'src> {
 
             while let Some(ch) = self.current_char() {
                 if ch.is_ascii_digit() {
-                    fraction_digits =
-                        fraction_digits.saturating_add(1);
+                    fraction_digits = fraction_digits.saturating_add(1);
                     previous_digit = true;
                     previous_underscore = false;
                     self.advance_char();
@@ -1663,9 +1548,7 @@ impl<'src> OpenQasmLexer<'src> {
                 }
 
                 if ch == '_' {
-                    if !previous_digit
-                        || previous_underscore
-                    {
+                    if !previous_digit || previous_underscore {
                         return Err(LexError::new(
                             LexErrorKind::InvalidNumericSeparator,
                             Span::new(start, self.offset + 1),
@@ -1694,17 +1577,11 @@ impl<'src> OpenQasmLexer<'src> {
         }
 
         // Exponent.
-        if matches!(
-            self.current_char(),
-            Some('e' | 'E')
-        ) {
+        if matches!(self.current_char(), Some('e' | 'E')) {
             is_float = true;
             self.advance_char();
 
-            if matches!(
-                self.current_char(),
-                Some('+' | '-')
-            ) {
+            if matches!(self.current_char(), Some('+' | '-')) {
                 self.advance_char();
             }
 
@@ -1715,8 +1592,7 @@ impl<'src> OpenQasmLexer<'src> {
 
             while let Some(ch) = self.current_char() {
                 if ch.is_ascii_digit() {
-                    exponent_digits =
-                        exponent_digits.saturating_add(1);
+                    exponent_digits = exponent_digits.saturating_add(1);
                     previous_digit = true;
                     previous_underscore = false;
                     self.advance_char();
@@ -1724,9 +1600,7 @@ impl<'src> OpenQasmLexer<'src> {
                 }
 
                 if ch == '_' {
-                    if !previous_digit
-                        || previous_underscore
-                    {
+                    if !previous_digit || previous_underscore {
                         return Err(LexError::new(
                             LexErrorKind::InvalidNumericSeparator,
                             Span::new(start, self.offset + 1),
@@ -1742,10 +1616,7 @@ impl<'src> OpenQasmLexer<'src> {
                 break;
             }
 
-            if exponent_digits == 0
-                || previous_underscore
-                || self.offset == exponent_start
-            {
+            if exponent_digits == 0 || previous_underscore || self.offset == exponent_start {
                 return Err(LexError::new(
                     LexErrorKind::InvalidNumber,
                     Span::new(start, self.offset),
@@ -1760,10 +1631,7 @@ impl<'src> OpenQasmLexer<'src> {
         if self.source[self.offset..].starts_with("im") {
             let after = self.offset + 2;
 
-            let boundary = self
-                .source
-                .get(after..)
-                .and_then(|s| s.chars().next());
+            let boundary = self.source.get(after..).and_then(|s| s.chars().next());
 
             if boundary.is_none_or(|c| !is_identifier_continue(c)) {
                 self.offset = after;
@@ -1782,35 +1650,22 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_duration(
-        &mut self,
-        start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_duration(&mut self, start: usize) -> LexerResult<TokenKind> {
         let suffix_start = self.offset;
 
-        let suffix = if self.source[suffix_start..]
-            .starts_with("µs")
-        {
+        let suffix = if self.source[suffix_start..].starts_with("µs") {
             self.offset += "µs".len();
             "µs"
-        } else if self.source[suffix_start..]
-            .starts_with("dt")
-        {
+        } else if self.source[suffix_start..].starts_with("dt") {
             self.offset += 2;
             "dt"
-        } else if self.source[suffix_start..]
-            .starts_with("ns")
-        {
+        } else if self.source[suffix_start..].starts_with("ns") {
             self.offset += 2;
             "ns"
-        } else if self.source[suffix_start..]
-            .starts_with("us")
-        {
+        } else if self.source[suffix_start..].starts_with("us") {
             self.offset += 2;
             "us"
-        } else if self.source[suffix_start..]
-            .starts_with("ms")
-        {
+        } else if self.source[suffix_start..].starts_with("ms") {
             self.offset += 2;
             "ms"
         } else if self.current_char() == Some('s') {
@@ -1831,25 +1686,16 @@ impl<'src> OpenQasmLexer<'src> {
         Ok(TokenKind::DurationLiteral)
     }
 
-    fn validate_numeric_length(
-        &self,
-        start: usize,
-    ) -> LexerResult<()> {
-        let text = self
-            .source
-            .get(start..self.offset)
-            .ok_or_else(|| {
-                LexError::new(
-                    LexErrorKind::InvalidSourceBoundary,
-                    Span::new(start, self.offset),
-                    "numeric literal has invalid source boundaries",
-                )
-            })?;
+    fn validate_numeric_length(&self, start: usize) -> LexerResult<()> {
+        let text = self.source.get(start..self.offset).ok_or_else(|| {
+            LexError::new(
+                LexErrorKind::InvalidSourceBoundary,
+                Span::new(start, self.offset),
+                "numeric literal has invalid source boundaries",
+            )
+        })?;
 
-        let digits = text
-            .chars()
-            .filter(char::is_ascii_digit)
-            .count();
+        let digits = text.chars().filter(char::is_ascii_digit).count();
 
         if digits > self.config.limits.max_numeric_digits {
             return Err(LexError::new(
@@ -1866,10 +1712,7 @@ impl<'src> OpenQasmLexer<'src> {
     // Bitstring
     // =========================================================================
 
-    fn lex_bitstring(
-        &mut self,
-        start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_bitstring(&mut self, start: usize) -> LexerResult<TokenKind> {
         self.advance_char(); // "
 
         let content_start = self.offset;
@@ -1904,12 +1747,9 @@ impl<'src> OpenQasmLexer<'src> {
 
                 self.advance_char();
 
-                let size =
-                    self.offset.saturating_sub(start);
+                let size = self.offset.saturating_sub(start);
 
-                if size
-                    > self.config.limits.max_bitstring_bytes
-                {
+                if size > self.config.limits.max_bitstring_bytes {
                     return Err(LexError::new(
                         LexErrorKind::BitstringTooLarge,
                         Span::new(start, self.offset),
@@ -1917,19 +1757,14 @@ impl<'src> OpenQasmLexer<'src> {
                     ));
                 }
 
-                return self.make_token(
-                    start,
-                    TokenKind::BitstringLiteral,
-                );
+                return self.make_token(start, TokenKind::BitstringLiteral);
             }
 
             match ch {
                 '0' | '1' => {
                     bit_count = bit_count.saturating_add(1);
 
-                    if bit_count
-                        > self.config.limits.max_bitstring_bytes
-                    {
+                    if bit_count > self.config.limits.max_bitstring_bytes {
                         return Err(LexError::new(
                             LexErrorKind::BitstringTooLarge,
                             Span::new(start, self.offset),
@@ -1969,14 +1804,8 @@ impl<'src> OpenQasmLexer<'src> {
     // Operators
     // =========================================================================
 
-    fn lex_dot_or_float(
-        &mut self,
-        start: usize,
-    ) -> LexerResult<TokenKind> {
-        if !self
-            .peek_char()
-            .is_some_and(|c| c.is_ascii_digit())
-        {
+    fn lex_dot_or_float(&mut self, start: usize) -> LexerResult<TokenKind> {
+        if !self.peek_char().is_some_and(|c| c.is_ascii_digit()) {
             self.advance_char();
             return Ok(TokenKind::Dot);
         }
@@ -1991,16 +1820,10 @@ impl<'src> OpenQasmLexer<'src> {
             }
         }
 
-        if matches!(
-            self.current_char(),
-            Some('e' | 'E')
-        ) {
+        if matches!(self.current_char(), Some('e' | 'E')) {
             self.advance_char();
 
-            if matches!(
-                self.current_char(),
-                Some('+' | '-')
-            ) {
+            if matches!(self.current_char(), Some('+' | '-')) {
                 self.advance_char();
             }
 
@@ -2033,10 +1856,7 @@ impl<'src> OpenQasmLexer<'src> {
         Ok(TokenKind::FloatLiteral)
     }
 
-    fn lex_plus(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_plus(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         match self.current_char() {
@@ -2054,10 +1874,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_minus(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_minus(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         match self.current_char() {
@@ -2080,10 +1897,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_star(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_star(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         match self.current_char() {
@@ -2107,10 +1921,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_slash(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_slash(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         if self.current_char() == Some('=') {
@@ -2121,10 +1932,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_percent(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_percent(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         if self.current_char() == Some('=') {
@@ -2135,10 +1943,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_ampersand(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_ampersand(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         match self.current_char() {
@@ -2156,10 +1961,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_pipe(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_pipe(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         match self.current_char() {
@@ -2177,10 +1979,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_caret(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_caret(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         if self.current_char() == Some('=') {
@@ -2191,10 +1990,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_tilde(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_tilde(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         if self.current_char() == Some('=') {
@@ -2205,10 +2001,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_bang(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_bang(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         if self.current_char() == Some('=') {
@@ -2219,10 +2012,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_equal(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_equal(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         if self.current_char() == Some('=') {
@@ -2233,10 +2023,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_less(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_less(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         match self.current_char() {
@@ -2260,10 +2047,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn lex_greater(
-        &mut self,
-        _start: usize,
-    ) -> LexerResult<TokenKind> {
+    fn lex_greater(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
         match self.current_char() {
@@ -2291,9 +2075,7 @@ impl<'src> OpenQasmLexer<'src> {
     // Calibration block
     // =========================================================================
 
-    fn lex_calibration_block(
-        &mut self,
-    ) -> LexerResult<Token<'src>> {
+    fn lex_calibration_block(&mut self) -> LexerResult<Token<'src>> {
         let start = self.offset;
 
         let mut depth = 0usize;
@@ -2328,35 +2110,27 @@ impl<'src> OpenQasmLexer<'src> {
                 continue;
             }
 
-            if ch == '/'
-                && self.peek_char() == Some('/')
-            {
+            if ch == '/' && self.peek_char() == Some('/') {
                 self.skip_line_comment()?;
                 continue;
             }
 
-            if ch == '/'
-                && self.peek_char() == Some('*')
-            {
+            if ch == '/' && self.peek_char() == Some('*') {
                 self.skip_block_comment()?;
                 continue;
             }
 
             match ch {
                 '{' => {
-                    depth = depth
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            LexError::new(
-                                LexErrorKind::CalibrationNestingTooDeep,
-                                Span::new(start, self.offset),
-                                "calibration nesting counter overflow",
-                            )
-                        })?;
+                    depth = depth.checked_add(1).ok_or_else(|| {
+                        LexError::new(
+                            LexErrorKind::CalibrationNestingTooDeep,
+                            Span::new(start, self.offset),
+                            "calibration nesting counter overflow",
+                        )
+                    })?;
 
-                    if depth
-                        > self.config.limits.max_calibration_nesting
-                    {
+                    if depth > self.config.limits.max_calibration_nesting {
                         return Err(LexError::new(
                             LexErrorKind::CalibrationNestingTooDeep,
                             Span::new(start, self.offset),
@@ -2378,10 +2152,7 @@ impl<'src> OpenQasmLexer<'src> {
                     if depth == 0 {
                         self.mode = LexerMode::Default;
 
-                        return self.make_token(
-                            start,
-                            TokenKind::CalibrationBlock,
-                        );
+                        return self.make_token(start, TokenKind::CalibrationBlock);
                     }
                 }
 
@@ -2390,9 +2161,7 @@ impl<'src> OpenQasmLexer<'src> {
                 }
             }
 
-            if self.offset.saturating_sub(start)
-                > self.config.limits.max_calibration_bytes
-            {
+            if self.offset.saturating_sub(start) > self.config.limits.max_calibration_bytes {
                 return Err(LexError::new(
                     LexErrorKind::CalibrationTooLarge,
                     Span::new(start, self.offset),
@@ -2412,38 +2181,28 @@ impl<'src> OpenQasmLexer<'src> {
     // Token creation / limits
     // =========================================================================
 
-    fn make_token(
-        &mut self,
-        start: usize,
-        kind: TokenKind,
-    ) -> LexerResult<Token<'src>> {
+    fn make_token(&mut self, start: usize, kind: TokenKind) -> LexerResult<Token<'src>> {
         let end = self.offset;
 
         self.check_lexeme_size(start, end)?;
 
-        let lexeme = self
-            .source
-            .get(start..end)
-            .ok_or_else(|| {
-                LexError::new(
-                    LexErrorKind::InvalidSourceBoundary,
-                    Span::new(start, end),
-                    "token boundaries do not align with UTF-8",
-                )
-            })?;
+        let lexeme = self.source.get(start..end).ok_or_else(|| {
+            LexError::new(
+                LexErrorKind::InvalidSourceBoundary,
+                Span::new(start, end),
+                "token boundaries do not align with UTF-8",
+            )
+        })?;
 
-        self.token_count =
-            self.token_count.checked_add(1).ok_or_else(|| {
-                LexError::new(
-                    LexErrorKind::TokenLimitExceeded,
-                    Span::new(start, end),
-                    "token counter overflow",
-                )
-            })?;
+        self.token_count = self.token_count.checked_add(1).ok_or_else(|| {
+            LexError::new(
+                LexErrorKind::TokenLimitExceeded,
+                Span::new(start, end),
+                "token counter overflow",
+            )
+        })?;
 
-        if self.token_count
-            > self.config.limits.max_tokens
-        {
+        if self.token_count > self.config.limits.max_tokens {
             return Err(LexError::new(
                 LexErrorKind::TokenLimitExceeded,
                 Span::new(start, end),
@@ -2454,28 +2213,19 @@ impl<'src> OpenQasmLexer<'src> {
             ));
         }
 
-        Ok(Token::new(
-            kind,
-            Span::new(start, end),
-            lexeme,
-        ))
+        Ok(Token::new(kind, Span::new(start, end), lexeme))
     }
 
     fn eof_token(&self) -> LexerResult<Token<'src>> {
         Ok(Token::new(
             TokenKind::Eof,
-            Span::new(
-                self.source.len(),
-                self.source.len(),
-            ),
+            Span::new(self.source.len(), self.source.len()),
             "",
         ))
     }
 
     fn ensure_token_capacity(&self) -> LexerResult<()> {
-        if self.token_count
-            >= self.config.limits.max_tokens
-        {
+        if self.token_count >= self.config.limits.max_tokens {
             return Err(LexError::new(
                 LexErrorKind::TokenLimitExceeded,
                 Span::new(self.offset, self.offset),
@@ -2486,16 +2236,10 @@ impl<'src> OpenQasmLexer<'src> {
         Ok(())
     }
 
-    fn check_lexeme_size(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> LexerResult<()> {
+    fn check_lexeme_size(&self, start: usize, end: usize) -> LexerResult<()> {
         let size = end.saturating_sub(start);
 
-        if size
-            > self.config.limits.max_lexeme_bytes
-        {
+        if size > self.config.limits.max_lexeme_bytes {
             return Err(LexError::new(
                 LexErrorKind::LexemeTooLarge,
                 Span::new(start, end),
@@ -2506,13 +2250,8 @@ impl<'src> OpenQasmLexer<'src> {
         Ok(())
     }
 
-    fn check_directive_size(
-        &self,
-        start: usize,
-    ) -> LexerResult<()> {
-        if self.offset.saturating_sub(start)
-            > self.config.limits.max_directive_bytes
-        {
+    fn check_directive_size(&self, start: usize) -> LexerResult<()> {
+        if self.offset.saturating_sub(start) > self.config.limits.max_directive_bytes {
             return Err(LexError::new(
                 LexErrorKind::DirectiveTooLarge,
                 Span::new(start, self.offset),
@@ -2528,23 +2267,15 @@ impl<'src> OpenQasmLexer<'src> {
     // =========================================================================
 
     fn current_char(&self) -> Option<char> {
-        self.source
-            .get(self.offset..)?
-            .chars()
-            .next()
+        self.source.get(self.offset..)?.chars().next()
     }
 
     fn peek_char(&self) -> Option<char> {
         let current = self.current_char()?;
 
-        let next = self
-            .offset
-            .checked_add(current.len_utf8())?;
+        let next = self.offset.checked_add(current.len_utf8())?;
 
-        self.source
-            .get(next..)?
-            .chars()
-            .next()
+        self.source.get(next..)?.chars().next()
     }
 
     fn advance_char(&mut self) {
@@ -2553,9 +2284,7 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
-    fn skip_horizontal_and_newline_whitespace(
-        &mut self,
-    ) -> LexerResult<()> {
+    fn skip_horizontal_and_newline_whitespace(&mut self) -> LexerResult<()> {
         while let Some(ch) = self.current_char() {
             if ch.is_whitespace() {
                 self.advance_char();
@@ -2589,9 +2318,7 @@ impl<'src> OpenQasmLexer<'src> {
 /// The specification permits `_`, ASCII letters, and Unicode letters in the
 /// Unicode categories used by its `ValidUnicode` fragment.
 fn is_identifier_start(ch: char) -> bool {
-    ch == '_'
-        || ch.is_alphabetic()
-        || is_unicode_number_letter(ch)
+    ch == '_' || ch.is_alphabetic() || is_unicode_number_letter(ch)
 }
 
 /// OpenQASM identifier continuation.
@@ -2614,10 +2341,7 @@ fn is_unicode_number_letter(ch: char) -> bool {
 }
 
 fn is_duration_start(ch: char) -> bool {
-    matches!(
-        ch,
-        'd' | 'n' | 'u' | 'm' | 's' | 'µ'
-    )
+    matches!(ch, 'd' | 'n' | 'u' | 'm' | 's' | 'µ')
 }
 
 fn is_valid_version(value: &str) -> bool {
@@ -2627,17 +2351,13 @@ fn is_valid_version(value: &str) -> bool {
         return false;
     };
 
-    if major.is_empty()
-        || !major.chars().all(|c| c.is_ascii_digit())
-    {
+    if major.is_empty() || !major.chars().all(|c| c.is_ascii_digit()) {
         return false;
     }
 
     match parts.next() {
         Some(minor) => {
-            !minor.is_empty()
-                && minor.chars().all(|c| c.is_ascii_digit())
-                && parts.next().is_none()
+            !minor.is_empty() && minor.chars().all(|c| c.is_ascii_digit()) && parts.next().is_none()
         }
 
         None => true,
@@ -2660,45 +2380,28 @@ mod tests {
     }
 
     fn kinds(source: &str) -> Vec<TokenKind> {
-        lex(source)
-            .into_iter()
-            .map(Token::kind)
-            .collect()
+        lex(source).into_iter().map(Token::kind).collect()
     }
 
     #[test]
     fn empty_source() {
-        assert_eq!(
-            kinds(""),
-            vec![TokenKind::Eof]
-        );
+        assert_eq!(kinds(""), vec![TokenKind::Eof]);
     }
 
     #[test]
     fn openqasm_version_is_one_token() {
         let tokens = lex("OPENQASM 3.0;");
 
-        assert_eq!(
-            tokens[0].kind(),
-            TokenKind::KwOpenQasm
-        );
+        assert_eq!(tokens[0].kind(), TokenKind::KwOpenQasm);
 
-        assert_eq!(
-            tokens[1].kind(),
-            TokenKind::IntegerLiteral
-        );
+        assert_eq!(tokens[1].kind(), TokenKind::IntegerLiteral);
 
-        assert_eq!(
-            tokens[1].lexeme(),
-            "3.0"
-        );
+        assert_eq!(tokens[1].lexeme(), "3.0");
     }
 
     #[test]
     fn rejects_invalid_version() {
-        let result =
-            OpenQasmLexer::new("OPENQASM 3.;")
-                .and_then(OpenQasmLexer::tokenize);
+        let result = OpenQasmLexer::new("OPENQASM 3.;").and_then(OpenQasmLexer::tokenize);
 
         assert!(matches!(
             result,
@@ -2711,51 +2414,32 @@ mod tests {
 
     #[test]
     fn include_uses_arbitrary_string_mode() {
-        let tokens =
-            lex(r#"include "stdgates.inc";"#);
+        let tokens = lex(r#"include "stdgates.inc";"#);
 
-        assert_eq!(
-            tokens[0].kind(),
-            TokenKind::KwInclude
-        );
+        assert_eq!(tokens[0].kind(), TokenKind::KwInclude);
 
-        assert_eq!(
-            tokens[1].kind(),
-            TokenKind::StringLiteral
-        );
+        assert_eq!(tokens[1].kind(), TokenKind::StringLiteral);
 
-        assert_eq!(
-            tokens[1].lexeme(),
-            r#""stdgates.inc""#
-        );
+        assert_eq!(tokens[1].lexeme(), r#""stdgates.inc""#);
     }
 
     #[test]
     fn include_accepts_single_quotes() {
-        let tokens =
-            lex("include 'stdgates.inc';");
+        let tokens = lex("include 'stdgates.inc';");
 
-        assert_eq!(
-            tokens[1].kind(),
-            TokenKind::StringLiteral
-        );
+        assert_eq!(tokens[1].kind(), TokenKind::StringLiteral);
     }
 
     #[test]
     fn default_quotes_are_bitstrings() {
         let tokens = lex(r#""0101_0011""#);
 
-        assert_eq!(
-            tokens[0].kind(),
-            TokenKind::BitstringLiteral
-        );
+        assert_eq!(tokens[0].kind(), TokenKind::BitstringLiteral);
     }
 
     #[test]
     fn rejects_invalid_bitstring() {
-        let result =
-            OpenQasmLexer::new(r#""012""#)
-                .and_then(OpenQasmLexer::tokenize);
+        let result = OpenQasmLexer::new(r#""012""#).and_then(OpenQasmLexer::tokenize);
 
         assert!(matches!(
             result,
@@ -2770,11 +2454,7 @@ mod tests {
     fn identifiers_are_case_sensitive() {
         assert_eq!(
             kinds("qubit QUBIT"),
-            vec![
-                TokenKind::KwQubit,
-                TokenKind::Identifier,
-                TokenKind::Eof,
-            ]
+            vec![TokenKind::KwQubit, TokenKind::Identifier, TokenKind::Eof,]
         );
     }
 
@@ -2782,15 +2462,9 @@ mod tests {
     fn unicode_identifier() {
         let tokens = lex("αβγ");
 
-        assert_eq!(
-            tokens[0].kind(),
-            TokenKind::Identifier
-        );
+        assert_eq!(tokens[0].kind(), TokenKind::Identifier);
 
-        assert_eq!(
-            tokens[0].lexeme(),
-            "αβγ"
-        );
+        assert_eq!(tokens[0].lexeme(), "αβγ");
     }
 
     #[test]
@@ -2808,9 +2482,7 @@ mod tests {
 
     #[test]
     fn rejects_bare_hardware_qubit() {
-        let result =
-            OpenQasmLexer::new("$")
-                .and_then(OpenQasmLexer::tokenize);
+        let result = OpenQasmLexer::new("$").and_then(OpenQasmLexer::tokenize);
 
         assert!(matches!(
             result,
@@ -2960,9 +2632,7 @@ mod tests {
 
     #[test]
     fn unterminated_block_comment() {
-        let result =
-            OpenQasmLexer::new("/*")
-                .and_then(OpenQasmLexer::tokenize);
+        let result = OpenQasmLexer::new("/*").and_then(OpenQasmLexer::tokenize);
 
         assert!(matches!(
             result,
@@ -2975,60 +2645,31 @@ mod tests {
 
     #[test]
     fn annotation_and_remaining_line() {
-        let tokens =
-            lex("@foo.bar hello world\nqubit q;");
+        let tokens = lex("@foo.bar hello world\nqubit q;");
 
-        assert_eq!(
-            tokens[0].kind(),
-            TokenKind::Annotation
-        );
+        assert_eq!(tokens[0].kind(), TokenKind::Annotation);
 
-        assert_eq!(
-            tokens[1].kind(),
-            TokenKind::RemainingLineContent
-        );
+        assert_eq!(tokens[1].kind(), TokenKind::RemainingLineContent);
 
-        assert_eq!(
-            tokens[1].lexeme(),
-            "hello world"
-        );
+        assert_eq!(tokens[1].lexeme(), "hello world");
 
-        assert_eq!(
-            tokens[2].kind(),
-            TokenKind::KwQubit
-        );
+        assert_eq!(tokens[2].kind(), TokenKind::KwQubit);
     }
 
     #[test]
     fn pragma_and_remaining_line() {
-        let tokens =
-            lex("#pragma optimize foo\nqubit q;");
+        let tokens = lex("#pragma optimize foo\nqubit q;");
 
-        assert_eq!(
-            tokens[0].kind(),
-            TokenKind::Pragma
-        );
+        assert_eq!(tokens[0].kind(), TokenKind::Pragma);
 
-        assert_eq!(
-            tokens[1].kind(),
-            TokenKind::RemainingLineContent
-        );
+        assert_eq!(tokens[1].kind(), TokenKind::RemainingLineContent);
 
-        assert_eq!(
-            tokens[1].lexeme(),
-            "optimize foo"
-        );
+        assert_eq!(tokens[1].lexeme(), "optimize foo");
     }
 
     #[test]
     fn hash_dim() {
-        assert_eq!(
-            kinds("#dim"),
-            vec![
-                TokenKind::KwDim,
-                TokenKind::Eof,
-            ]
-        );
+        assert_eq!(kinds("#dim"), vec![TokenKind::KwDim, TokenKind::Eof,]);
     }
 
     #[test]
@@ -3091,9 +2732,7 @@ mod tests {
 
     #[test]
     fn malformed_numeric_separator_is_rejected() {
-        let result =
-            OpenQasmLexer::new("1__2")
-                .and_then(OpenQasmLexer::tokenize);
+        let result = OpenQasmLexer::new("1__2").and_then(OpenQasmLexer::tokenize);
 
         assert!(matches!(
             result,
@@ -3106,9 +2745,7 @@ mod tests {
 
     #[test]
     fn trailing_numeric_separator_is_rejected() {
-        let result =
-            OpenQasmLexer::new("123_")
-                .and_then(OpenQasmLexer::tokenize);
+        let result = OpenQasmLexer::new("123_").and_then(OpenQasmLexer::tokenize);
 
         assert!(matches!(
             result,
@@ -3129,8 +2766,7 @@ mod tests {
             ..LexerConfig::default()
         };
 
-        let result =
-            OpenQasmLexer::with_config("123", config);
+        let result = OpenQasmLexer::with_config("123", config);
 
         assert!(matches!(
             result,
@@ -3152,11 +2788,7 @@ mod tests {
         };
 
         let result =
-            OpenQasmLexer::with_config(
-                "qubit q;",
-                config,
-            )
-            .and_then(OpenQasmLexer::tokenize);
+            OpenQasmLexer::with_config("qubit q;", config).and_then(OpenQasmLexer::tokenize);
 
         assert!(matches!(
             result,
@@ -3171,20 +2803,11 @@ mod tests {
     fn token_spans_are_byte_accurate() {
         let tokens = lex("α q;");
 
-        assert_eq!(
-            tokens[0].span(),
-            Span::new(0, 2)
-        );
+        assert_eq!(tokens[0].span(), Span::new(0, 2));
 
-        assert_eq!(
-            tokens[0].lexeme(),
-            "α"
-        );
+        assert_eq!(tokens[0].lexeme(), "α");
 
-        assert_eq!(
-            tokens[1].span(),
-            Span::new(3, 4)
-        );
+        assert_eq!(tokens[1].span(), Span::new(3, 4));
     }
 
     #[test]
@@ -3193,13 +2816,7 @@ mod tests {
         let tokens = lex(source);
         let eof = tokens.last().expect("EOF");
 
-        assert_eq!(
-            eof.span(),
-            Span::new(
-                source.len(),
-                source.len()
-            )
-        );
+        assert_eq!(eof.span(), Span::new(source.len(), source.len()));
     }
 
     #[test]
@@ -3207,10 +2824,7 @@ mod tests {
         // Architectural test: construction/tokenization requires only source
         // bytes and configuration.
         let result =
-            OpenQasmLexer::new(
-                "OPENQASM 3.0;\nqubit q;"
-            )
-            .and_then(OpenQasmLexer::tokenize);
+            OpenQasmLexer::new("OPENQASM 3.0;\nqubit q;").and_then(OpenQasmLexer::tokenize);
 
         assert!(result.is_ok());
     }

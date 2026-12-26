@@ -407,10 +407,7 @@ impl DetectorIdentity {
     ///
     /// Empty names or versions are rejected because they cannot provide a
     /// stable machine-readable identity.
-    pub fn new(
-        name: impl Into<String>,
-        version: impl Into<String>,
-    ) -> ResilienceResult<Self> {
+    pub fn new(name: impl Into<String>, version: impl Into<String>) -> ResilienceResult<Self> {
         let name = name.into();
         let version = version.into();
 
@@ -1126,10 +1123,7 @@ impl DetectionSignal {
     /// Returns whether this signal represents a no-condition result.
     #[must_use]
     pub const fn is_no_condition(&self) -> bool {
-        matches!(
-            self.classification,
-            DetectionClassification::NoCondition
-        )
+        matches!(self.classification, DetectionClassification::NoCondition)
     }
 
     /// Returns whether this signal is an actionable candidate.
@@ -1288,10 +1282,7 @@ pub trait Detector {
     /// The input iterator is single-pass. Implementations that require
     /// multiple passes must explicitly buffer or summarize the observations
     /// according to their own resource policy.
-    fn detect<'a, I>(
-        &mut self,
-        input: DetectionInput<'a, I>,
-    ) -> ResilienceResult<DetectionOutput>
+    fn detect<'a, I>(&mut self, input: DetectionInput<'a, I>) -> ResilienceResult<DetectionOutput>
     where
         I: Iterator<Item = &'a DetectionObservation>;
 
@@ -1453,17 +1444,13 @@ where
             ));
         }
 
-        if context.require_verified_observations()
-            && !observation.trust().is_verified()
-        {
+        if context.require_verified_observations() && !observation.trust().is_verified() {
             return Err(crate::quantum::resilience::errors::ResilienceError::new(
                 crate::quantum::resilience::errors::ResilienceErrorCode::UntrustedObservation,
             ));
         }
 
-        if !context.allow_stale_observations()
-            && observation.freshness().is_stale()
-        {
+        if !context.allow_stale_observations() && observation.freshness().is_stale() {
             return Err(crate::quantum::resilience::errors::ResilienceError::new(
                 crate::quantum::resilience::errors::ResilienceErrorCode::DetectionDataStale,
             ));
@@ -1511,21 +1498,15 @@ mod tests {
     use core::num::NonZeroU64;
 
     fn observation_id(value: u64) -> ObservationId {
-        ObservationId::new(
-            NonZeroU64::new(value).expect("test observation ID must be non-zero"),
-        )
+        ObservationId::new(NonZeroU64::new(value).expect("test observation ID must be non-zero"))
     }
 
     fn sequence(value: u64) -> DetectionSequence {
-        DetectionSequence::new(
-            NonZeroU64::new(value).expect("test sequence must be non-zero"),
-        )
+        DetectionSequence::new(NonZeroU64::new(value).expect("test sequence must be non-zero"))
     }
 
     fn signal_id(value: u64) -> SignalId {
-        SignalId::new(
-            NonZeroU64::new(value).expect("test signal ID must be non-zero"),
-        )
+        SignalId::new(NonZeroU64::new(value).expect("test signal ID must be non-zero"))
     }
 
     fn detector_identity() -> DetectorIdentity {
@@ -1675,9 +1656,7 @@ mod tests {
         let first = observation(1, 1, ObservationPayload::Marker);
         let second = observation(1, 1, ObservationPayload::Marker);
 
-        assert!(
-            validate_observations(&context, [first, second].iter()).is_err()
-        );
+        assert!(validate_observations(&context, [first, second].iter()).is_err());
     }
 
     #[test]
@@ -1700,10 +1679,7 @@ mod tests {
 
     #[test]
     fn signal_classification_is_provider_neutral() {
-        assert_eq!(
-            DetectionClassification::Fault.as_str(),
-            "fault"
-        );
+        assert_eq!(DetectionClassification::Fault.as_str(), "fault");
 
         assert!(DetectionClassification::Fault.is_actionable_candidate());
         assert!(!DetectionClassification::NoCondition.is_actionable_candidate());

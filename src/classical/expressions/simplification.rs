@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -73,10 +72,7 @@ use std::error::Error as StdError;
 use std::fmt;
 
 use crate::frontend::ast::node::expressions::expression::{
-    Expression,
-    ExpressionError,
-    ExpressionKind,
-    ExpressionValidationPolicy,
+    Expression, ExpressionError, ExpressionKind, ExpressionValidationPolicy,
 };
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -271,10 +267,7 @@ impl SimplificationBudget {
     /// Returns `WorkBudgetExceeded` when another unit would exceed the
     /// configured budget, or `WorkCounterOverflow` if the counter cannot
     /// represent the additional unit.
-    pub fn consume(
-        self,
-        consumed: &mut usize,
-    ) -> Result<(), SimplificationBudgetError> {
+    pub fn consume(self, consumed: &mut usize) -> Result<(), SimplificationBudgetError> {
         if let Some(maximum) = self.max_work_units {
             if *consumed >= maximum {
                 return Err(SimplificationBudgetError::WorkBudgetExceeded {
@@ -316,9 +309,7 @@ impl fmt::Display for SimplificationBudgetError {
                 "simplification work budget exceeded: consumed {consumed}, \
                  budget {budget}"
             ),
-            Self::WorkCounterOverflow => {
-                f.write_str("simplification work counter overflow")
-            }
+            Self::WorkCounterOverflow => f.write_str("simplification work counter overflow"),
         }
     }
 }
@@ -471,9 +462,7 @@ impl<E: fmt::Display> fmt::Display for SimplificationError<E> {
                 "simplification work budget exceeded: consumed {consumed}, \
                  budget {budget}"
             ),
-            Self::WorkCounterOverflow => {
-                f.write_str("simplification work counter overflow")
-            }
+            Self::WorkCounterOverflow => f.write_str("simplification work counter overflow"),
             Self::InvalidReplacement {
                 expression,
                 replacement,
@@ -500,25 +489,16 @@ enum VisitState {
 
 #[derive(Clone, Copy, Debug)]
 enum WorkItem {
-    Enter {
-        id: NodeId,
-        parent: Option<NodeId>,
-    },
-    Exit {
-        id: NodeId,
-    },
+    Enter { id: NodeId, parent: Option<NodeId> },
+    Exit { id: NodeId },
 }
 
-fn budget_error<E>(
-    error: SimplificationBudgetError,
-) -> SimplificationError<E> {
+fn budget_error<E>(error: SimplificationBudgetError) -> SimplificationError<E> {
     match error {
         SimplificationBudgetError::WorkBudgetExceeded { consumed, budget } => {
             SimplificationError::WorkBudgetExceeded { consumed, budget }
         }
-        SimplificationBudgetError::WorkCounterOverflow => {
-            SimplificationError::WorkCounterOverflow
-        }
+        SimplificationBudgetError::WorkCounterOverflow => SimplificationError::WorkCounterOverflow,
     }
 }
 
@@ -598,9 +578,8 @@ where
                     .consume(&mut consumed)
                     .map_err(budget_error::<Semantics::Error>)?;
 
-                let resolved = resolve(id).ok_or(
-                    SimplificationError::MissingNode { parent, id },
-                )?;
+                let resolved =
+                    resolve(id).ok_or(SimplificationError::MissingNode { parent, id })?;
 
                 match resolved {
                     ResolvedSimplificationNode::Other => {
@@ -617,14 +596,10 @@ where
 
                     ResolvedSimplificationNode::Expression(expression) => {
                         expression
-                            .validate_structure(
-                                ExpressionValidationPolicy::unrestricted(),
-                            )
-                            .map_err(|source| {
-                                SimplificationError::InvalidExpression {
-                                    id,
-                                    source,
-                                }
+                            .validate_structure(ExpressionValidationPolicy::unrestricted())
+                            .map_err(|source| SimplificationError::InvalidExpression {
+                                id,
+                                source,
                             })?;
 
                         states.insert(id, VisitState::Active);
@@ -647,14 +622,9 @@ where
 
             WorkItem::Exit { id } => {
                 let expression = match resolve(id) {
-                    Some(ResolvedSimplificationNode::Expression(expression)) => {
-                        expression
-                    }
+                    Some(ResolvedSimplificationNode::Expression(expression)) => expression,
                     Some(ResolvedSimplificationNode::Other) | None => {
-                        return Err(SimplificationError::MissingNode {
-                            parent: None,
-                            id,
-                        });
+                        return Err(SimplificationError::MissingNode { parent: None, id });
                     }
                 };
 
@@ -662,12 +632,13 @@ where
                 let mut children = Vec::with_capacity(child_ids.len());
 
                 for child_id in child_ids {
-                    let record = records.get(&child_id).ok_or(
-                        SimplificationError::MissingNode {
-                            parent: Some(id),
-                            id: child_id,
-                        },
-                    )?;
+                    let record =
+                        records
+                            .get(&child_id)
+                            .ok_or(SimplificationError::MissingNode {
+                                parent: Some(id),
+                                id: child_id,
+                            })?;
 
                     children.push(SimplifiedChild {
                         original: child_id,
@@ -800,11 +771,9 @@ mod tests {
     fn unrestricted_budget_accounts_for_work() {
         let mut consumed = 0;
 
-        assert!(
-            SimplificationBudget::unrestricted()
-                .consume(&mut consumed)
-                .is_ok()
-        );
+        assert!(SimplificationBudget::unrestricted()
+            .consume(&mut consumed)
+            .is_ok());
         assert_eq!(consumed, 1);
     }
 

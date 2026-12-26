@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -54,11 +53,7 @@
 //! latency depends on how frequently providers check the control and on
 //! whether their underlying operations support interruption.
 
-use crate::distributed::error::{
-    DeliveryState,
-    DistributedError,
-    DistributedResult,
-};
+use crate::distributed::error::{DeliveryState, DistributedError, DistributedResult};
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -291,10 +286,7 @@ impl ExecutionControl {
     /// This permits integration with existing runtime cancellation
     /// authorities without introducing another global state mechanism.
     #[must_use]
-    pub fn with_cancellation(
-        mut self,
-        cancellation: Arc<dyn CancellationSignal>,
-    ) -> Self {
+    pub fn with_cancellation(mut self, cancellation: Arc<dyn CancellationSignal>) -> Self {
         self.cancellation = cancellation;
         self
     }
@@ -317,13 +309,11 @@ impl ExecutionControl {
     /// Returns InvalidInput if the duration cannot be represented by
     /// the platform's monotonic clock.
     pub fn with_timeout(self, timeout: Duration) -> DistributedResult<Self> {
-        let deadline = Instant::now()
-            .checked_add(timeout)
-            .ok_or_else(|| {
-                DistributedError::invalid_input(
-                    "execution timeout exceeds the supported monotonic clock range",
-                )
-            })?;
+        let deadline = Instant::now().checked_add(timeout).ok_or_else(|| {
+            DistributedError::invalid_input(
+                "execution timeout exceeds the supported monotonic clock range",
+            )
+        })?;
 
         Ok(self.with_deadline(deadline))
     }
@@ -404,10 +394,7 @@ impl ExecutionControl {
     ///
     /// Returns a typed cancellation or deadline error containing the
     /// supplied operation identifier.
-    pub fn check_operation(
-        &self,
-        operation: impl Into<String>,
-    ) -> DistributedResult<()> {
+    pub fn check_operation(&self, operation: impl Into<String>) -> DistributedResult<()> {
         let operation = operation.into();
 
         if self.is_cancelled() {
@@ -484,10 +471,7 @@ mod tests {
 
         assert!(token.cancel("requested by caller"));
         assert!(clone.is_cancelled());
-        assert_eq!(
-            clone.reason().as_deref(),
-            Some("requested by caller")
-        );
+        assert_eq!(clone.reason().as_deref(), Some("requested by caller"));
     }
 
     #[test]
@@ -503,8 +487,7 @@ mod tests {
     #[test]
     fn child_observes_parent_cancellation() {
         let parent = CancellationToken::new();
-        let parent_signal: Arc<dyn CancellationSignal> =
-            Arc::new(parent.clone());
+        let parent_signal: Arc<dyn CancellationSignal> = Arc::new(parent.clone());
 
         let child = CancellationToken::linked_to(parent_signal);
 
@@ -513,17 +496,13 @@ mod tests {
         assert!(parent.cancel("parent shutdown"));
 
         assert!(child.is_cancelled());
-        assert_eq!(
-            child.reason().as_deref(),
-            Some("parent shutdown")
-        );
+        assert_eq!(child.reason().as_deref(), Some("parent shutdown"));
     }
 
     #[test]
     fn child_can_be_cancelled_without_cancelling_parent() {
         let parent = CancellationToken::new();
-        let parent_signal: Arc<dyn CancellationSignal> =
-            Arc::new(parent.clone());
+        let parent_signal: Arc<dyn CancellationSignal> = Arc::new(parent.clone());
 
         let child = CancellationToken::linked_to(parent_signal);
 
@@ -560,8 +539,8 @@ mod tests {
 
     #[test]
     fn control_reports_expired_deadline() {
-        let control = ExecutionControl::new()
-            .with_deadline(Instant::now() - Duration::from_millis(1));
+        let control =
+            ExecutionControl::new().with_deadline(Instant::now() - Duration::from_millis(1));
 
         let error = control.check().expect_err("deadline must expire");
 
@@ -623,17 +602,13 @@ mod tests {
     #[test]
     fn parent_cancellation_reason_is_inherited() {
         let parent = CancellationToken::new();
-        let parent_signal: Arc<dyn CancellationSignal> =
-            Arc::new(parent.clone());
+        let parent_signal: Arc<dyn CancellationSignal> = Arc::new(parent.clone());
 
         let child = CancellationToken::linked_to(parent_signal);
 
         parent.cancel("runtime shutdown");
 
-        assert_eq!(
-            child.reason().as_deref(),
-            Some("runtime shutdown")
-        );
+        assert_eq!(child.reason().as_deref(), Some("runtime shutdown"));
     }
 
     #[test]
@@ -649,10 +624,7 @@ mod tests {
 
         match error {
             DistributedError::Cancelled { operation, reason } => {
-                assert_eq!(
-                    operation.as_deref(),
-                    Some("distributed.task.execute")
-                );
+                assert_eq!(operation.as_deref(), Some("distributed.task.execute"));
                 assert_eq!(reason, "operator requested cancellation");
             }
             other => panic!("unexpected error: {other}"),

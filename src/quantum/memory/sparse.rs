@@ -214,8 +214,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use std::collections::btree_map::{BTreeMap, Entry};
 use std::collections::btree_map::Iter as BTreeIter;
+use std::collections::btree_map::{BTreeMap, Entry};
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -374,10 +374,7 @@ impl<C: ComplexScalar> SparseState<C> {
     /// Non-finite amplitudes are rejected.
     ///
     /// No normalization is performed.
-    pub fn from_entries<I>(
-        qubits: usize,
-        entries: I,
-    ) -> Result<Self, MemoryError>
+    pub fn from_entries<I>(qubits: usize, entries: I) -> Result<Self, MemoryError>
     where
         I: IntoIterator<Item = (usize, C)>,
     {
@@ -400,10 +397,7 @@ impl<C: ComplexScalar> SparseState<C> {
     ///
     /// The supplied basis index must be representable by the declared qubit
     /// count.
-    pub fn basis_state(
-        qubits: usize,
-        basis: usize,
-    ) -> Result<Self, MemoryError> {
+    pub fn basis_state(qubits: usize, basis: usize) -> Result<Self, MemoryError> {
         Self::validate_qubit_count(qubits)?;
         Self::validate_basis_index(qubits, basis)?;
 
@@ -418,11 +412,7 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Creates a single-amplitude sparse state.
-    pub fn from_amplitude(
-        qubits: usize,
-        basis: usize,
-        amplitude: C,
-    ) -> Result<Self, MemoryError> {
+    pub fn from_amplitude(qubits: usize, basis: usize, amplitude: C) -> Result<Self, MemoryError> {
         Self::validate_qubit_count(qubits)?;
         Self::validate_basis_index(qubits, basis)?;
         Self::validate_amplitude(basis, amplitude)?;
@@ -487,12 +477,11 @@ impl<C: ComplexScalar> SparseState<C> {
                 operation: "sparse-state entry size".to_string(),
             })?;
 
-        let bytes = self
-            .support_len()
-            .checked_mul(entry_size)
-            .ok_or_else(|| MemoryError::ArithmeticOverflow {
+        let bytes = self.support_len().checked_mul(entry_size).ok_or_else(|| {
+            MemoryError::ArithmeticOverflow {
                 operation: "sparse-state storage size".to_string(),
-            })?;
+            }
+        })?;
 
         u64::try_from(bytes).map_err(|_| MemoryError::ArithmeticOverflow {
             operation: "sparse-state storage bytes conversion".to_string(),
@@ -519,11 +508,7 @@ impl<C: ComplexScalar> SparseState<C> {
     /// An absent basis state is mathematically zero.
     pub fn amplitude(&self, basis: usize) -> Result<C, MemoryError> {
         Self::validate_basis_index(self.qubits(), basis)?;
-        Ok(self
-            .amplitudes
-            .get(&basis)
-            .copied()
-            .unwrap_or_else(C::zero))
+        Ok(self.amplitudes.get(&basis).copied().unwrap_or_else(C::zero))
     }
 
     /// Returns an iterator over `(basis_index, amplitude)` pairs.
@@ -534,16 +519,12 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Returns an iterator over basis indices.
-    pub fn basis_indices(
-        &self,
-    ) -> impl Iterator<Item = &usize> {
+    pub fn basis_indices(&self) -> impl Iterator<Item = &usize> {
         self.amplitudes.keys()
     }
 
     /// Returns an iterator over amplitudes.
-    pub fn amplitudes(
-        &self,
-    ) -> impl Iterator<Item = &C> {
+    pub fn amplitudes(&self) -> impl Iterator<Item = &C> {
         self.amplitudes.values()
     }
 
@@ -564,9 +545,7 @@ impl<C: ComplexScalar> SparseState<C> {
     ///
     /// Only non-zero stored entries are returned. Missing basis states have
     /// zero probability and are therefore omitted.
-    pub fn probabilities(
-        &self,
-    ) -> Result<Vec<(usize, f64)>, MemoryError>
+    pub fn probabilities(&self) -> Result<Vec<(usize, f64)>, MemoryError>
     where
         C::Real: Into<f64>,
     {
@@ -652,11 +631,7 @@ impl<C: ComplexScalar> SparseState<C> {
     /// Setting an amplitude to zero removes that basis state.
     ///
     /// No normalization is performed.
-    pub fn set_amplitude(
-        &mut self,
-        basis: usize,
-        amplitude: C,
-    ) -> Result<(), MemoryError> {
+    pub fn set_amplitude(&mut self, basis: usize, amplitude: C) -> Result<(), MemoryError> {
         Self::validate_basis_index(self.qubits(), basis)?;
         Self::validate_amplitude(basis, amplitude)?;
 
@@ -673,11 +648,7 @@ impl<C: ComplexScalar> SparseState<C> {
     ///
     /// This is useful when combining sparse states or applying linear
     /// transformations.
-    pub fn add_amplitude(
-        &mut self,
-        basis: usize,
-        amplitude: C,
-    ) -> Result<(), MemoryError> {
+    pub fn add_amplitude(&mut self, basis: usize, amplitude: C) -> Result<(), MemoryError> {
         Self::validate_basis_index(self.qubits(), basis)?;
         Self::validate_amplitude(basis, amplitude)?;
 
@@ -706,10 +677,7 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Removes a basis state and returns its amplitude.
-    pub fn remove_amplitude(
-        &mut self,
-        basis: usize,
-    ) -> Result<Option<C>, MemoryError> {
+    pub fn remove_amplitude(&mut self, basis: usize) -> Result<Option<C>, MemoryError> {
         Self::validate_basis_index(self.qubits(), basis)?;
         Ok(self.amplitudes.remove(&basis))
     }
@@ -741,8 +709,7 @@ impl<C: ComplexScalar> SparseState<C> {
 
         if !norm.is_finite() {
             return Err(MemoryError::InvalidState {
-                reason: "cannot normalize a sparse state with a non-finite norm"
-                    .to_string(),
+                reason: "cannot normalize a sparse state with a non-finite norm".to_string(),
             });
         }
 
@@ -854,11 +821,12 @@ impl<C: ComplexScalar> SparseState<C> {
 
         for (&basis, &amplitude) in &self.amplitudes {
             if basis & mask == 0 {
-                let partner = basis
-                    .checked_add(mask)
-                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                        operation: "single-qubit partner basis".to_string(),
-                    })?;
+                let partner =
+                    basis
+                        .checked_add(mask)
+                        .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                            operation: "single-qubit partner basis".to_string(),
+                        })?;
 
                 let partner_amplitude = self
                     .amplitudes
@@ -878,11 +846,11 @@ impl<C: ComplexScalar> SparseState<C> {
 
             Self::validate_amplitude(base, new0)?;
 
-            let partner = base
-                .checked_add(mask)
-                .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                    operation: "single-qubit output basis".to_string(),
-                })?;
+            let partner =
+                base.checked_add(mask)
+                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                        operation: "single-qubit output basis".to_string(),
+                    })?;
 
             Self::validate_amplitude(partner, new1)?;
 
@@ -939,32 +907,35 @@ impl<C: ComplexScalar> SparseState<C> {
         let mask_a = Self::checked_bit_mask(qubit_a)?;
         let mask_b = Self::checked_bit_mask(qubit_b)?;
 
-        let combined_mask = mask_a
-            .checked_add(mask_b)
-            .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                operation: "two-qubit combined mask".to_string(),
-            })?;
+        let combined_mask =
+            mask_a
+                .checked_add(mask_b)
+                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                    operation: "two-qubit combined mask".to_string(),
+                })?;
 
         let mut blocks = Vec::<(usize, [C; 4])>::new();
 
         for (&basis, _) in &self.amplitudes {
             if basis & combined_mask == 0 {
                 let i0 = basis;
-                let i1 = basis
-                    .checked_add(mask_b)
-                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                        operation: "two-qubit |01> basis".to_string(),
-                    })?;
-                let i2 = basis
-                    .checked_add(mask_a)
-                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                        operation: "two-qubit |10> basis".to_string(),
-                    })?;
-                let i3 = basis
-                    .checked_add(combined_mask)
-                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                let i1 =
+                    basis
+                        .checked_add(mask_b)
+                        .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                            operation: "two-qubit |01> basis".to_string(),
+                        })?;
+                let i2 =
+                    basis
+                        .checked_add(mask_a)
+                        .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                            operation: "two-qubit |10> basis".to_string(),
+                        })?;
+                let i3 = basis.checked_add(combined_mask).ok_or_else(|| {
+                    MemoryError::ArithmeticOverflow {
                         operation: "two-qubit |11> basis".to_string(),
-                    })?;
+                    }
+                })?;
 
                 let amplitudes = [
                     self.amplitudes.get(&i0).copied().unwrap_or_else(C::zero),
@@ -995,21 +966,18 @@ impl<C: ComplexScalar> SparseState<C> {
 
             let indices = [
                 base,
-                base.checked_add(mask_b).ok_or_else(|| {
-                    MemoryError::ArithmeticOverflow {
+                base.checked_add(mask_b)
+                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
                         operation: "two-qubit output |01> basis".to_string(),
-                    }
-                })?,
-                base.checked_add(mask_a).ok_or_else(|| {
-                    MemoryError::ArithmeticOverflow {
+                    })?,
+                base.checked_add(mask_a)
+                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
                         operation: "two-qubit output |10> basis".to_string(),
-                    }
-                })?,
-                base.checked_add(combined_mask).ok_or_else(|| {
-                    MemoryError::ArithmeticOverflow {
+                    })?,
+                base.checked_add(combined_mask)
+                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
                         operation: "two-qubit output |11> basis".to_string(),
-                    }
-                })?,
+                    })?,
             ];
 
             for index in 0..4 {
@@ -1039,11 +1007,7 @@ impl<C: ComplexScalar> SparseState<C> {
     ///
     /// The resulting state is not automatically normalized. Call
     /// [`SparseState::normalize`] after obtaining the conditional state.
-    pub fn project_qubit(
-        &mut self,
-        qubit: usize,
-        value: bool,
-    ) -> Result<(), MemoryError> {
+    pub fn project_qubit(&mut self, qubit: usize, value: bool) -> Result<(), MemoryError> {
         self.validate_qubit_position(qubit)?;
 
         let mask = Self::checked_bit_mask(qubit)?;
@@ -1082,11 +1046,7 @@ impl<C: ComplexScalar> SparseState<C> {
     /// `qubits` contains representation-local bit positions.
     ///
     /// `values` contains the desired corresponding bit values.
-    pub fn project_qubits(
-        &mut self,
-        qubits: &[usize],
-        values: &[bool],
-    ) -> Result<(), MemoryError> {
+    pub fn project_qubits(&mut self, qubits: &[usize], values: &[bool]) -> Result<(), MemoryError> {
         if qubits.len() != values.len() {
             return Err(MemoryError::StateDimensionMismatch {
                 expected: qubits.len() as u64,
@@ -1139,10 +1099,7 @@ impl<C: ComplexScalar> SparseState<C> {
     /// probability mass.
     ///
     /// No renormalization is performed.
-    pub fn prune_below(
-        &mut self,
-        probability_threshold: f64,
-    ) -> Result<PruneReport, MemoryError>
+    pub fn prune_below(&mut self, probability_threshold: f64) -> Result<PruneReport, MemoryError>
     where
         C::Real: Into<f64>,
     {
@@ -1184,10 +1141,7 @@ impl<C: ComplexScalar> SparseState<C> {
     /// Both states must have the same qubit count.
     ///
     /// The operation is linear and does not normalize.
-    pub fn add_state(
-        &mut self,
-        other: &Self,
-    ) -> Result<(), MemoryError> {
+    pub fn add_state(&mut self, other: &Self) -> Result<(), MemoryError> {
         if self.qubits != other.qubits {
             return Err(MemoryError::StateDimensionMismatch {
                 expected: self.qubits() as u64,
@@ -1203,10 +1157,7 @@ impl<C: ComplexScalar> SparseState<C> {
     }
 
     /// Returns the inner product `<self|other>`.
-    pub fn inner_product(
-        &self,
-        other: &Self,
-    ) -> Result<C, MemoryError> {
+    pub fn inner_product(&self, other: &Self) -> Result<C, MemoryError> {
         if self.qubits != other.qubits {
             return Err(MemoryError::StateDimensionMismatch {
                 expected: self.qubits() as u64,
@@ -1246,10 +1197,7 @@ impl<C: ComplexScalar> SparseState<C> {
     /// For normalized pure states this is:
     ///
     /// `F = |<psi|phi>|²`
-    pub fn fidelity(
-        &self,
-        other: &Self,
-    ) -> Result<f64, MemoryError>
+    pub fn fidelity(&self, other: &Self) -> Result<f64, MemoryError>
     where
         C::Real: Into<f64>,
     {
@@ -1278,10 +1226,7 @@ impl<C: ComplexScalar> SparseState<C> {
         Ok(())
     }
 
-    fn validate_basis_index(
-        qubits: usize,
-        basis: usize,
-    ) -> Result<(), MemoryError> {
+    fn validate_basis_index(qubits: usize, basis: usize) -> Result<(), MemoryError> {
         Self::validate_qubit_count(qubits)?;
 
         if qubits == 0 {
@@ -1296,11 +1241,12 @@ impl<C: ComplexScalar> SparseState<C> {
             return Ok(());
         }
 
-        let dimension = 1usize
-            .checked_shl(qubits as u32)
-            .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                operation: "sparse-state Hilbert-space dimension".to_string(),
-            })?;
+        let dimension =
+            1usize
+                .checked_shl(qubits as u32)
+                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                    operation: "sparse-state Hilbert-space dimension".to_string(),
+                })?;
 
         if basis >= dimension {
             return Err(MemoryError::OutOfBounds {
@@ -1313,10 +1259,7 @@ impl<C: ComplexScalar> SparseState<C> {
         Ok(())
     }
 
-    fn validate_qubit_position(
-        &self,
-        qubit: usize,
-    ) -> Result<(), MemoryError> {
+    fn validate_qubit_position(&self, qubit: usize) -> Result<(), MemoryError> {
         if qubit >= self.qubits() {
             return Err(MemoryError::OutOfBounds {
                 index: qubit as u64,
@@ -1342,10 +1285,7 @@ impl<C: ComplexScalar> SparseState<C> {
             })
     }
 
-    fn validate_amplitude(
-        basis: usize,
-        amplitude: C,
-    ) -> Result<(), MemoryError> {
+    fn validate_amplitude(basis: usize, amplitude: C) -> Result<(), MemoryError> {
         if !amplitude.is_finite() {
             return Err(MemoryError::NonFiniteValue {
                 index: basis as u64,
@@ -1355,9 +1295,7 @@ impl<C: ComplexScalar> SparseState<C> {
         Ok(())
     }
 
-    fn validate_matrix(
-        matrix: &[C],
-    ) -> Result<(), MemoryError> {
+    fn validate_matrix(matrix: &[C]) -> Result<(), MemoryError> {
         for (index, &value) in matrix.iter().enumerate() {
             Self::validate_amplitude(index, value)?;
         }
@@ -1365,9 +1303,7 @@ impl<C: ComplexScalar> SparseState<C> {
         Ok(())
     }
 
-    fn validate_probability(
-        probability: f64,
-    ) -> Result<(), MemoryError> {
+    fn validate_probability(probability: f64) -> Result<(), MemoryError> {
         if !probability.is_finite() {
             return Err(MemoryError::InvalidProbability {
                 probability,
@@ -1385,9 +1321,7 @@ impl<C: ComplexScalar> SparseState<C> {
         Ok(())
     }
 
-    fn validate_tolerance(
-        tolerance: f64,
-    ) -> Result<(), MemoryError> {
+    fn validate_tolerance(tolerance: f64) -> Result<(), MemoryError> {
         if !tolerance.is_finite() || tolerance < 0.0 {
             return Err(MemoryError::InvalidArgument {
                 argument: "tolerance".to_string(),
@@ -1398,9 +1332,7 @@ impl<C: ComplexScalar> SparseState<C> {
         Ok(())
     }
 
-    fn validate_probability_threshold(
-        threshold: f64,
-    ) -> Result<(), MemoryError> {
+    fn validate_probability_threshold(threshold: f64) -> Result<(), MemoryError> {
         if !threshold.is_finite() || threshold < 0.0 {
             return Err(MemoryError::InvalidArgument {
                 argument: "probability_threshold".to_string(),
@@ -1415,10 +1347,7 @@ impl<C: ComplexScalar> SparseState<C> {
     // implementations can provide precision-correct construction without
     // introducing an external numeric dependency into this foundational
     // module.
-    fn scale_by_real_impl(
-        &mut self,
-        factor: f64,
-    ) -> Result<(), MemoryError>
+    fn scale_by_real_impl(&mut self, factor: f64) -> Result<(), MemoryError>
     where
         C::Real: Into<f64>,
     {
@@ -1429,9 +1358,7 @@ impl<C: ComplexScalar> SparseState<C> {
 
         Err(MemoryError::UnsupportedOperation {
             operation: "generic sparse-state real scaling".to_string(),
-            reason:
-                "use the canonical Complex32 or Complex64 implementation"
-                    .to_string(),
+            reason: "use the canonical Complex32 or Complex64 implementation".to_string(),
         })
     }
 }
@@ -1447,8 +1374,7 @@ impl SparseState<Complex64> {
 
         if !norm.is_finite() {
             return Err(MemoryError::InvalidState {
-                reason: "cannot normalize a sparse state with a non-finite norm"
-                    .to_string(),
+                reason: "cannot normalize a sparse state with a non-finite norm".to_string(),
             });
         }
 
@@ -1475,10 +1401,7 @@ impl SparseState<Complex64> {
     }
 
     /// Scales the state by a real double-precision value.
-    pub fn scale_real_f64(
-        &mut self,
-        factor: f64,
-    ) -> Result<(), MemoryError> {
+    pub fn scale_real_f64(&mut self, factor: f64) -> Result<(), MemoryError> {
         if !factor.is_finite() {
             return Err(MemoryError::InvalidArgument {
                 argument: "factor".to_string(),
@@ -1501,8 +1424,7 @@ impl SparseState<Complex32> {
 
         if !norm.is_finite() {
             return Err(MemoryError::InvalidState {
-                reason: "cannot normalize a sparse state with a non-finite norm"
-                    .to_string(),
+                reason: "cannot normalize a sparse state with a non-finite norm".to_string(),
             });
         }
 
@@ -1529,10 +1451,7 @@ impl SparseState<Complex32> {
     }
 
     /// Scales the state by a real single-precision value.
-    pub fn scale_real_f32(
-        &mut self,
-        factor: f32,
-    ) -> Result<(), MemoryError> {
+    pub fn scale_real_f32(&mut self, factor: f32) -> Result<(), MemoryError> {
         if !factor.is_finite() {
             return Err(MemoryError::InvalidArgument {
                 argument: "factor".to_string(),
@@ -1566,10 +1485,7 @@ mod tests {
         let state = SparseState::<Complex64>::basis_state(20, 1 << 19).unwrap();
 
         assert_eq!(state.support_len(), 1);
-        assert_eq!(
-            state.amplitude(1 << 19).unwrap(),
-            Complex64::ONE
-        );
+        assert_eq!(state.amplitude(1 << 19).unwrap(), Complex64::ONE);
     }
 
     #[test]
@@ -1577,12 +1493,7 @@ mod tests {
         let a = Complex64::new(0.5, 0.0);
         let b = Complex64::new(0.5, 0.0);
 
-        let state =
-            SparseState::<Complex64>::from_entries(
-                2,
-                [(0, a), (0, b)],
-            )
-            .unwrap();
+        let state = SparseState::<Complex64>::from_entries(2, [(0, a), (0, b)]).unwrap();
 
         assert_eq!(state.support_len(), 1);
         assert_eq!(state.amplitude(0).unwrap(), Complex64::ONE);
@@ -1590,65 +1501,45 @@ mod tests {
 
     #[test]
     fn zero_amplitudes_are_not_stored() {
-        let state =
-            SparseState::<Complex64>::from_entries(
-                3,
-                [(0, Complex64::ZERO)],
-            )
-            .unwrap();
+        let state = SparseState::<Complex64>::from_entries(3, [(0, Complex64::ZERO)]).unwrap();
 
         assert_eq!(state.support_len(), 0);
     }
 
     #[test]
     fn invalid_basis_is_rejected() {
-        let result =
-            SparseState::<Complex64>::basis_state(2, 4);
+        let result = SparseState::<Complex64>::basis_state(2, 4);
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::OutOfBounds { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::OutOfBounds { .. })));
     }
 
     #[test]
     fn non_finite_amplitude_is_rejected() {
-        let result =
-            SparseState::<Complex64>::from_amplitude(
-                2,
-                0,
-                Complex64::new(f64::NAN, 0.0),
-            );
+        let result = SparseState::<Complex64>::from_amplitude(2, 0, Complex64::new(f64::NAN, 0.0));
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::NonFiniteValue { .. })));
     }
 
     #[test]
     fn support_iteration_is_deterministic() {
-        let state =
-            SparseState::<Complex64>::from_entries(
-                3,
-                [
-                    (7, Complex64::ONE),
-                    (1, Complex64::ONE),
-                    (3, Complex64::ONE),
-                ],
-            )
-            .unwrap();
+        let state = SparseState::<Complex64>::from_entries(
+            3,
+            [
+                (7, Complex64::ONE),
+                (1, Complex64::ONE),
+                (3, Complex64::ONE),
+            ],
+        )
+        .unwrap();
 
-        let indices: Vec<usize> =
-            state.basis_indices().copied().collect();
+        let indices: Vec<usize> = state.basis_indices().copied().collect();
 
         assert_eq!(indices, vec![1, 3, 7]);
     }
 
     #[test]
     fn single_qubit_x_moves_zero_to_one() {
-        let mut state =
-            SparseState::<Complex64>::zero(1).unwrap();
+        let mut state = SparseState::<Complex64>::zero(1).unwrap();
 
         let x = [
             Complex64::ZERO,
@@ -1659,20 +1550,13 @@ mod tests {
 
         state.apply_single_qubit_matrix(0, x).unwrap();
 
-        assert_eq!(
-            state.amplitude(0).unwrap(),
-            Complex64::ZERO
-        );
-        assert_eq!(
-            state.amplitude(1).unwrap(),
-            Complex64::ONE
-        );
+        assert_eq!(state.amplitude(0).unwrap(), Complex64::ZERO);
+        assert_eq!(state.amplitude(1).unwrap(), Complex64::ONE);
     }
 
     #[test]
     fn single_qubit_h_creates_two_support_entries() {
-        let mut state =
-            SparseState::<Complex64>::zero(1).unwrap();
+        let mut state = SparseState::<Complex64>::zero(1).unwrap();
 
         let inv_sqrt_2 = 1.0 / 2.0_f64.sqrt();
 
@@ -1692,8 +1576,7 @@ mod tests {
 
     #[test]
     fn two_qubit_cnot_transforms_10_to_11() {
-        let mut state =
-            SparseState::<Complex64>::basis_state(2, 2).unwrap();
+        let mut state = SparseState::<Complex64>::basis_state(2, 2).unwrap();
 
         let cnot = [
             Complex64::ONE,
@@ -1718,26 +1601,23 @@ mod tests {
         // for this representation-local matrix. The test verifies that the
         // storage transformation itself is deterministic; higher layers are
         // responsible for gate-specific control/target semantics.
-        state
-            .apply_two_qubit_matrix(0, 1, cnot)
-            .unwrap();
+        state.apply_two_qubit_matrix(0, 1, cnot).unwrap();
 
         assert_eq!(state.support_len(), 1);
     }
 
     #[test]
     fn projection_removes_incompatible_basis_states() {
-        let mut state =
-            SparseState::<Complex64>::from_entries(
-                2,
-                [
-                    (0, Complex64::ONE),
-                    (1, Complex64::ONE),
-                    (2, Complex64::ONE),
-                    (3, Complex64::ONE),
-                ],
-            )
-            .unwrap();
+        let mut state = SparseState::<Complex64>::from_entries(
+            2,
+            [
+                (0, Complex64::ONE),
+                (1, Complex64::ONE),
+                (2, Complex64::ONE),
+                (3, Complex64::ONE),
+            ],
+        )
+        .unwrap();
 
         state.project_qubit(0, true).unwrap();
 
@@ -1752,14 +1632,7 @@ mod tests {
         let small = Complex64::new(1.0e-8, 0.0);
 
         let mut state =
-            SparseState::<Complex64>::from_entries(
-                1,
-                [
-                    (0, Complex64::ONE),
-                    (1, small),
-                ],
-            )
-            .unwrap();
+            SparseState::<Complex64>::from_entries(1, [(0, Complex64::ONE), (1, small)]).unwrap();
 
         let report = state.prune_below(1.0e-12).unwrap();
 
@@ -1773,15 +1646,14 @@ mod tests {
     fn normalization_preserves_support() {
         let value = 1.0 / 2.0_f64.sqrt();
 
-        let mut state =
-            SparseState::<Complex64>::from_entries(
-                1,
-                [
-                    (0, Complex64::new(value, 0.0)),
-                    (1, Complex64::new(value, 0.0)),
-                ],
-            )
-            .unwrap();
+        let mut state = SparseState::<Complex64>::from_entries(
+            1,
+            [
+                (0, Complex64::new(value, 0.0)),
+                (1, Complex64::new(value, 0.0)),
+            ],
+        )
+        .unwrap();
 
         state.normalize_f64().unwrap();
 
@@ -1793,30 +1665,24 @@ mod tests {
     fn inner_product_of_identical_normalized_state_is_one() {
         let value = 1.0 / 2.0_f64.sqrt();
 
-        let state =
-            SparseState::<Complex64>::from_entries(
-                1,
-                [
-                    (0, Complex64::new(value, 0.0)),
-                    (1, Complex64::new(value, 0.0)),
-                ],
-            )
-            .unwrap();
+        let state = SparseState::<Complex64>::from_entries(
+            1,
+            [
+                (0, Complex64::new(value, 0.0)),
+                (1, Complex64::new(value, 0.0)),
+            ],
+        )
+        .unwrap();
 
         let overlap = state.inner_product(&state).unwrap();
 
-        assert!(
-            (overlap.real() - 1.0).abs() < 1.0e-12
-        );
-        assert!(
-            overlap.imaginary().abs() < 1.0e-12
-        );
+        assert!((overlap.real() - 1.0).abs() < 1.0e-12);
+        assert!(overlap.imaginary().abs() < 1.0e-12);
     }
 
     #[test]
     fn fidelity_of_identical_state_is_one() {
-        let state =
-            SparseState::<Complex64>::basis_state(4, 7).unwrap();
+        let state = SparseState::<Complex64>::basis_state(4, 7).unwrap();
 
         let fidelity = state.fidelity(&state).unwrap();
 
@@ -1825,8 +1691,7 @@ mod tests {
 
     #[test]
     fn storage_size_is_finite() {
-        let state =
-            SparseState::<Complex64>::basis_state(10, 7).unwrap();
+        let state = SparseState::<Complex64>::basis_state(10, 7).unwrap();
 
         assert!(state.storage_bytes().unwrap() > 0);
     }
@@ -1834,14 +1699,8 @@ mod tests {
     #[test]
     fn validation_accepts_valid_sparse_state() {
         let state =
-            SparseState::<Complex64>::from_entries(
-                3,
-                [
-                    (0, Complex64::ONE),
-                    (7, Complex64::I),
-                ],
-            )
-            .unwrap();
+            SparseState::<Complex64>::from_entries(3, [(0, Complex64::ONE), (7, Complex64::I)])
+                .unwrap();
 
         assert!(state.validate().is_ok());
     }
@@ -1852,9 +1711,6 @@ mod tests {
 
         assert_eq!(state.qubits(), 0);
         assert_eq!(state.support_len(), 1);
-        assert_eq!(
-            state.amplitude(0).unwrap(),
-            Complex64::ONE
-        );
+        assert_eq!(state.amplitude(0).unwrap(), Complex64::ONE);
     }
 }

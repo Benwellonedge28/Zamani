@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! AST construction adapter for the Zamani frontend parser.
@@ -51,16 +50,13 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::frontend::ast::node::{
-    validate_node, CoreNodeKind, Node, NodeId, NodeIdAllocationError,
-    NodeIdAllocator, NodeKind, NodeKindError, NodeMetadata, SourceId,
-    SourceOffset, Span, SpanError,
-};
 use crate::frontend::ast::node::expressions::expression::{
     Expression, ExpressionError, ExpressionKind, ExpressionValidationPolicy,
 };
-use crate::frontend::ast::node::statements::statement::{
-    Statement, StatementError, StatementKind,
+use crate::frontend::ast::node::statements::statement::{Statement, StatementError, StatementKind};
+use crate::frontend::ast::node::{
+    validate_node, CoreNodeKind, Node, NodeId, NodeIdAllocationError, NodeIdAllocator, NodeKind,
+    NodeKindError, NodeMetadata, SourceId, SourceOffset, Span, SpanError,
 };
 
 /// Errors that can occur while adapting parser output into the canonical AST.
@@ -184,10 +180,7 @@ impl AstAdapter {
     /// Use this when the parser/session owns ID allocation policy or when
     /// independent AST fragments have been assigned distinct ID ranges.
     #[must_use]
-    pub const fn with_allocator(
-        source_id: SourceId,
-        ids: NodeIdAllocator,
-    ) -> Self {
+    pub const fn with_allocator(source_id: SourceId, ids: NodeIdAllocator) -> Self {
         Self { source_id, ids }
     }
 
@@ -221,22 +214,13 @@ impl AstAdapter {
     /// # Errors
     ///
     /// Returns an error if the offsets cannot be represented or if `end < start`.
-    pub fn span_from_range(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> Result<Span, AstAdapterError> {
-        Span::from_usize(self.source_id, start, end)
-            .map_err(AstAdapterError::from)
+    pub fn span_from_range(&self, start: usize, end: usize) -> Result<Span, AstAdapterError> {
+        Span::from_usize(self.source_id, start, end).map_err(AstAdapterError::from)
     }
 
     /// Creates a zero-width canonical span, typically for an insertion point.
-    pub fn point_span(
-        &self,
-        offset: usize,
-    ) -> Result<Span, AstAdapterError> {
-        Span::point_usize(self.source_id, offset)
-            .map_err(AstAdapterError::from)
+    pub fn point_span(&self, offset: usize) -> Result<Span, AstAdapterError> {
+        Span::point_usize(self.source_id, offset).map_err(AstAdapterError::from)
     }
 
     /// Converts the existing lexer span to the canonical AST span.
@@ -267,9 +251,7 @@ impl AstAdapter {
         let id = self.allocate_node_id()?;
         let node = Node::new(id, kind, span, metadata);
 
-        validate_node(&node).map_err(|error| {
-            AstAdapterError::InvalidNode(error.to_string())
-        })?;
+        validate_node(&node).map_err(|error| AstAdapterError::InvalidNode(error.to_string()))?;
 
         Ok(node)
     }
@@ -320,9 +302,8 @@ impl AstAdapter {
             .validate_structure(ExpressionValidationPolicy::unrestricted())
             .map_err(AstAdapterError::from)?;
 
-        validate_node(expression.node()).map_err(|error| {
-            AstAdapterError::InvalidNode(error.to_string())
-        })?;
+        validate_node(expression.node())
+            .map_err(|error| AstAdapterError::InvalidNode(error.to_string()))?;
 
         Ok(expression)
     }
@@ -350,9 +331,7 @@ impl AstAdapter {
         let id = self.allocate_node_id()?;
         let node = Node::new(id, node_kind, span, metadata);
 
-        validate_node(&node).map_err(|error| {
-            AstAdapterError::InvalidNode(error.to_string())
-        })?;
+        validate_node(&node).map_err(|error| AstAdapterError::InvalidNode(error.to_string()))?;
 
         Statement::from_node(node, kind).map_err(AstAdapterError::from)
     }
@@ -422,19 +401,11 @@ mod tests {
         let span = adapter.span_from_range(0, 4).expect("valid span");
 
         let first = adapter
-            .build_core_node(
-                CoreNodeKind::Identifier,
-                span,
-                NodeMetadata::new(),
-            )
+            .build_core_node(CoreNodeKind::Identifier, span, NodeMetadata::new())
             .expect("first node");
 
         let second = adapter
-            .build_core_node(
-                CoreNodeKind::Literal,
-                span,
-                NodeMetadata::new(),
-            )
+            .build_core_node(CoreNodeKind::Literal, span, NodeMetadata::new())
             .expect("second node");
 
         assert_ne!(first.id(), second.id());
@@ -466,32 +437,20 @@ mod tests {
     #[test]
     fn spans_from_another_source_are_rejected() {
         let mut adapter = adapter();
-        let foreign_span = Span::from_usize(
-            SourceId::from_raw(99),
-            0,
-            1,
-        )
-        .expect("valid foreign span");
+        let foreign_span =
+            Span::from_usize(SourceId::from_raw(99), 0, 1).expect("valid foreign span");
 
-        let result = adapter.build_core_node(
-            CoreNodeKind::Identifier,
-            foreign_span,
-            NodeMetadata::new(),
-        );
+        let result =
+            adapter.build_core_node(CoreNodeKind::Identifier, foreign_span, NodeMetadata::new());
 
-        assert!(matches!(
-            result,
-            Err(AstAdapterError::InvalidNode(_))
-        ));
+        assert!(matches!(result, Err(AstAdapterError::InvalidNode(_))));
     }
 
     #[test]
     fn allocator_exposes_the_next_identity_without_consuming_it() {
         let mut adapter = adapter();
         let before = adapter.next_node_id().expect("initial identity");
-        let allocated = adapter
-            .allocate_node_id()
-            .expect("allocate identity");
+        let allocated = adapter.allocate_node_id().expect("allocate identity");
 
         assert_eq!(before, allocated);
         assert_ne!(adapter.next_node_id(), Some(allocated));

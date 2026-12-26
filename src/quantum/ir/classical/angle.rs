@@ -362,10 +362,7 @@ use std::fmt;
 use std::ops::{Add, Neg, Sub};
 
 use super::super::core::parameter::{
-    Parameter,
-    ParameterBindings,
-    ParameterError,
-    ParameterValidationPolicy,
+    Parameter, ParameterBindings, ParameterError, ParameterValidationPolicy,
 };
 
 // =============================================================================
@@ -424,43 +421,29 @@ pub enum AngleError {
 impl fmt::Display for AngleError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NonFiniteRadians => {
-                formatter.write_str("angle in radians must be finite")
-            }
+            Self::NonFiniteRadians => formatter.write_str("angle in radians must be finite"),
 
-            Self::NonFiniteDegrees => {
-                formatter.write_str("angle in degrees must be finite")
-            }
+            Self::NonFiniteDegrees => formatter.write_str("angle in degrees must be finite"),
 
-            Self::NonFiniteTurns => {
-                formatter.write_str("angle in turns must be finite")
-            }
+            Self::NonFiniteTurns => formatter.write_str("angle in turns must be finite"),
 
-            Self::NonFiniteScale => {
-                formatter.write_str("angle scale must be finite")
-            }
+            Self::NonFiniteScale => formatter.write_str("angle scale must be finite"),
 
-            Self::DivisionByZero => {
-                formatter.write_str("angle division by zero is invalid")
-            }
+            Self::DivisionByZero => formatter.write_str("angle division by zero is invalid"),
 
             Self::Parameter(error) => {
                 write!(formatter, "angle parameter error: {error}")
             }
 
             Self::EvaluationNonFinite => {
-                formatter.write_str(
-                    "angle evaluation produced a non-finite value",
-                )
+                formatter.write_str("angle evaluation produced a non-finite value")
             }
         }
     }
 }
 
 impl std::error::Error for AngleError {
-    fn source(
-        &self,
-    ) -> Option<&(dyn std::error::Error + 'static)> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Parameter(error) => Some(error),
             _ => None,
@@ -523,9 +506,7 @@ impl Angle {
     /// The parameter remains owned by the canonical parameter subsystem.
     ///
     /// This constructor does not normalize the angle modulo `2*pi`.
-    pub fn from_parameter(
-        parameter: Parameter,
-    ) -> AngleResult<Self> {
+    pub fn from_parameter(parameter: Parameter) -> AngleResult<Self> {
         parameter.validate()?;
 
         Ok(Self { parameter })
@@ -582,9 +563,7 @@ impl Angle {
     /// Creates a symbolic angle from a parameter name.
     ///
     /// The name is interpreted as an angle-valued symbol by the consumer.
-    pub fn symbol<S: Into<String>>(
-        name: S,
-    ) -> AngleResult<Self> {
+    pub fn symbol<S: Into<String>>(name: S) -> AngleResult<Self> {
         Ok(Self {
             parameter: Parameter::symbol(name)?,
         })
@@ -674,10 +653,7 @@ impl Angle {
     /// ```
     #[must_use]
     pub fn canonical_string(&self) -> String {
-        format!(
-            "angle({})",
-            self.parameter.canonical_string()
-        )
+        format!("angle({})", self.parameter.canonical_string())
     }
 
     /// Returns all distinct symbolic parameters in deterministic order.
@@ -700,10 +676,7 @@ impl Angle {
     /// resource/security policy.
     ///
     /// This policy is not an architectural limit on Zamani.
-    pub fn validate_with_policy(
-        &self,
-        policy: ParameterValidationPolicy,
-    ) -> AngleResult<()> {
+    pub fn validate_with_policy(&self, policy: ParameterValidationPolicy) -> AngleResult<()> {
         self.parameter.validate_with_policy(policy)?;
         Ok(())
     }
@@ -748,10 +721,7 @@ impl Angle {
     /// ```
     ///
     /// No global mutable state is consulted.
-    pub fn evaluate(
-        &self,
-        bindings: &ParameterBindings,
-    ) -> AngleResult<f64> {
+    pub fn evaluate(&self, bindings: &ParameterBindings) -> AngleResult<f64> {
         self.evaluate_with_resolver(&|name| bindings.get(name))
     }
 
@@ -759,20 +729,15 @@ impl Angle {
     ///
     /// `pi` and `tau` are reserved semantic angle constants and are resolved
     /// by this method before consulting the caller's resolver.
-    pub fn evaluate_with_resolver<F>(
-        &self,
-        resolver: &F,
-    ) -> AngleResult<f64>
+    pub fn evaluate_with_resolver<F>(&self, resolver: &F) -> AngleResult<f64>
     where
         F: Fn(&str) -> Option<f64>,
     {
-        let value = self
-            .parameter
-            .evaluate_with_resolver(&|name| match name {
-                "pi" => Some(PI_RADIANS),
-                "tau" => Some(TAU_RADIANS),
-                _ => resolver(name),
-            })?;
+        let value = self.parameter.evaluate_with_resolver(&|name| match name {
+            "pi" => Some(PI_RADIANS),
+            "tau" => Some(TAU_RADIANS),
+            _ => resolver(name),
+        })?;
 
         if !value.is_finite() {
             return Err(AngleError::EvaluationNonFinite);
@@ -783,20 +748,14 @@ impl Angle {
 
     /// Evaluates an angle and normalizes the resulting concrete value into
     /// `[0, 2*pi)`.
-    pub fn evaluate_normalized(
-        &self,
-        bindings: &ParameterBindings,
-    ) -> AngleResult<f64> {
+    pub fn evaluate_normalized(&self, bindings: &ParameterBindings) -> AngleResult<f64> {
         let value = self.evaluate(bindings)?;
         Self::normalize_radians(value)
     }
 
     /// Evaluates an angle using an explicit resolver and normalizes it into
     /// `[0, 2*pi)`.
-    pub fn evaluate_normalized_with_resolver<F>(
-        &self,
-        resolver: &F,
-    ) -> AngleResult<f64>
+    pub fn evaluate_normalized_with_resolver<F>(&self, resolver: &F) -> AngleResult<f64>
     where
         F: Fn(&str) -> Option<f64>,
     {
@@ -817,9 +776,7 @@ impl Angle {
     /// but the implementation below intentionally uses `%` plus a correction
     /// to keep the operation straightforward and compatible with the
     /// canonical floating-point semantics.
-    pub fn normalize_radians(
-        value: f64,
-    ) -> AngleResult<f64> {
+    pub fn normalize_radians(value: f64) -> AngleResult<f64> {
         if !value.is_finite() {
             return Err(AngleError::NonFiniteRadians);
         }
@@ -852,10 +809,7 @@ impl Angle {
     /// This method deliberately does not use an arbitrary tolerance.
     /// Approximate numerical equality is a policy decision and must not be
     /// silently introduced into semantic IR equality.
-    pub fn equivalent_modulo_tau(
-        lhs: f64,
-        rhs: f64,
-    ) -> AngleResult<bool> {
+    pub fn equivalent_modulo_tau(lhs: f64, rhs: f64) -> AngleResult<bool> {
         let lhs = Self::normalize_radians(lhs)?;
         let rhs = Self::normalize_radians(rhs)?;
 
@@ -895,10 +849,7 @@ impl Angle {
     }
 
     /// Multiplies an angle by a finite scalar.
-    pub fn scaled(
-        &self,
-        factor: f64,
-    ) -> AngleResult<Self> {
+    pub fn scaled(&self, factor: f64) -> AngleResult<Self> {
         if !factor.is_finite() {
             return Err(AngleError::NonFiniteScale);
         }
@@ -909,10 +860,7 @@ impl Angle {
     }
 
     /// Divides an angle by a finite, non-zero scalar.
-    pub fn divided_by(
-        &self,
-        divisor: f64,
-    ) -> AngleResult<Self> {
+    pub fn divided_by(&self, divisor: f64) -> AngleResult<Self> {
         if !divisor.is_finite() {
             return Err(AngleError::NonFiniteScale);
         }
@@ -922,8 +870,7 @@ impl Angle {
         }
 
         Ok(Self {
-            parameter: self.parameter.clone()
-                / Parameter::from(divisor),
+            parameter: self.parameter.clone() / Parameter::from(divisor),
         })
     }
 
@@ -944,8 +891,7 @@ impl Angle {
         debug_assert!(divisor != 0.0);
 
         Self {
-            parameter: self.parameter.clone()
-                / Parameter::from(divisor),
+            parameter: self.parameter.clone() / Parameter::from(divisor),
         }
     }
 }
@@ -985,10 +931,7 @@ impl Neg for Angle {
 }
 
 impl fmt::Display for Angle {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.canonical_string())
     }
 }
@@ -1042,9 +985,7 @@ mod tests {
     fn degrees_convert_to_radians() {
         let angle = Angle::degrees(180.0).expect("180 degrees is valid");
 
-        let radians = angle
-            .as_radians()
-            .expect("degree conversion is concrete");
+        let radians = angle.as_radians().expect("degree conversion is concrete");
 
         assert!((radians - PI_RADIANS).abs() <= f64::EPSILON);
     }
@@ -1053,9 +994,7 @@ mod tests {
     fn turns_convert_to_radians() {
         let angle = Angle::turns(1.0).expect("one turn is valid");
 
-        let radians = angle
-            .as_radians()
-            .expect("turn conversion is concrete");
+        let radians = angle.as_radians().expect("turn conversion is concrete");
 
         assert!((radians - TAU_RADIANS).abs() <= f64::EPSILON);
     }
@@ -1095,10 +1034,7 @@ mod tests {
         let angle = Angle::pi();
 
         assert!(angle.is_symbolic());
-        assert_eq!(
-            angle.parameter_canonical_string(),
-            "pi"
-        );
+        assert_eq!(angle.parameter_canonical_string(), "pi");
     }
 
     #[test]
@@ -1106,10 +1042,7 @@ mod tests {
         let angle = Angle::tau();
 
         assert!(angle.is_symbolic());
-        assert_eq!(
-            angle.parameter_canonical_string(),
-            "tau"
-        );
+        assert_eq!(angle.parameter_canonical_string(), "tau");
     }
 
     #[test]
@@ -1117,9 +1050,7 @@ mod tests {
         let angle = Angle::pi();
         let bindings = ParameterBindings::new();
 
-        let value = angle
-            .evaluate(&bindings)
-            .expect("pi must evaluate");
+        let value = angle.evaluate(&bindings).expect("pi must evaluate");
 
         assert_eq!(value, PI_RADIANS);
     }
@@ -1129,9 +1060,7 @@ mod tests {
         let angle = Angle::tau();
         let bindings = ParameterBindings::new();
 
-        let value = angle
-            .evaluate(&bindings)
-            .expect("tau must evaluate");
+        let value = angle.evaluate(&bindings).expect("tau must evaluate");
 
         assert_eq!(value, TAU_RADIANS);
     }
@@ -1141,9 +1070,7 @@ mod tests {
         let angle = Angle::half_pi();
         let bindings = ParameterBindings::new();
 
-        let value = angle
-            .evaluate(&bindings)
-            .expect("pi/2 must evaluate");
+        let value = angle.evaluate(&bindings).expect("pi/2 must evaluate");
 
         assert!((value - PI_RADIANS / 2.0).abs() <= f64::EPSILON);
     }
@@ -1153,9 +1080,7 @@ mod tests {
         let angle = Angle::quarter_pi();
         let bindings = ParameterBindings::new();
 
-        let value = angle
-            .evaluate(&bindings)
-            .expect("pi/4 must evaluate");
+        let value = angle.evaluate(&bindings).expect("pi/4 must evaluate");
 
         assert!((value - PI_RADIANS / 4.0).abs() <= f64::EPSILON);
     }
@@ -1166,24 +1091,16 @@ mod tests {
 
     #[test]
     fn symbolic_angle_is_preserved() {
-        let angle =
-            Angle::symbol("theta").expect("valid symbol");
+        let angle = Angle::symbol("theta").expect("valid symbol");
 
         assert!(angle.is_symbolic());
-        assert_eq!(
-            angle.parameter_canonical_string(),
-            "theta"
-        );
-        assert_eq!(
-            angle.symbols(),
-            vec!["theta".to_owned()]
-        );
+        assert_eq!(angle.parameter_canonical_string(), "theta");
+        assert_eq!(angle.symbols(), vec!["theta".to_owned()]);
     }
 
     #[test]
     fn symbolic_angle_evaluates_with_binding() {
-        let angle =
-            Angle::symbol("theta").expect("valid symbol");
+        let angle = Angle::symbol("theta").expect("valid symbol");
 
         let mut bindings = ParameterBindings::new();
 
@@ -1191,17 +1108,14 @@ mod tests {
             .insert("theta", PI_RADIANS / 2.0)
             .expect("finite binding");
 
-        let value = angle
-            .evaluate(&bindings)
-            .expect("theta must be bound");
+        let value = angle.evaluate(&bindings).expect("theta must be bound");
 
         assert!((value - PI_RADIANS / 2.0).abs() <= f64::EPSILON);
     }
 
     #[test]
     fn missing_symbol_is_reported() {
-        let angle =
-            Angle::symbol("theta").expect("valid symbol");
+        let angle = Angle::symbol("theta").expect("valid symbol");
 
         let bindings = ParameterBindings::new();
 
@@ -1214,11 +1128,9 @@ mod tests {
 
     #[test]
     fn angle_addition_preserves_concrete_values() {
-        let lhs =
-            Angle::radians(1.0).expect("finite angle");
+        let lhs = Angle::radians(1.0).expect("finite angle");
 
-        let rhs =
-            Angle::radians(2.0).expect("finite angle");
+        let rhs = Angle::radians(2.0).expect("finite angle");
 
         let result = lhs + rhs;
 
@@ -1227,11 +1139,9 @@ mod tests {
 
     #[test]
     fn angle_subtraction_preserves_concrete_values() {
-        let lhs =
-            Angle::radians(1.0).expect("finite angle");
+        let lhs = Angle::radians(1.0).expect("finite angle");
 
-        let rhs =
-            Angle::radians(2.0).expect("finite angle");
+        let rhs = Angle::radians(2.0).expect("finite angle");
 
         let result = lhs - rhs;
 
@@ -1240,8 +1150,7 @@ mod tests {
 
     #[test]
     fn angle_negation_preserves_semantics() {
-        let angle =
-            Angle::radians(1.5).expect("finite angle");
+        let angle = Angle::radians(1.5).expect("finite angle");
 
         let result = -angle;
 
@@ -1250,8 +1159,7 @@ mod tests {
 
     #[test]
     fn symbolic_addition_remains_symbolic() {
-        let theta =
-            Angle::symbol("theta").expect("valid symbol");
+        let theta = Angle::symbol("theta").expect("valid symbol");
 
         let result = theta.add(&Angle::pi());
 
@@ -1300,11 +1208,9 @@ mod tests {
 
     #[test]
     fn symbolic_scaling_remains_symbolic() {
-        let theta =
-            Angle::symbol("theta").expect("valid symbol");
+        let theta = Angle::symbol("theta").expect("valid symbol");
 
-        let result =
-            theta.scaled(2.0).expect("finite scale");
+        let result = theta.scaled(2.0).expect("finite scale");
 
         assert!(result.is_symbolic());
     }
@@ -1315,36 +1221,27 @@ mod tests {
 
     #[test]
     fn normalize_zero() {
-        assert_eq!(
-            Angle::normalize_radians(0.0)
-                .expect("zero is valid"),
-            0.0
-        );
+        assert_eq!(Angle::normalize_radians(0.0).expect("zero is valid"), 0.0);
     }
 
     #[test]
     fn normalize_tau_to_zero() {
         assert_eq!(
-            Angle::normalize_radians(TAU_RADIANS)
-                .expect("tau is valid"),
+            Angle::normalize_radians(TAU_RADIANS).expect("tau is valid"),
             0.0
         );
     }
 
     #[test]
     fn normalize_negative_pi_to_pi() {
-        let value =
-            Angle::normalize_radians(-PI_RADIANS)
-                .expect("negative pi is valid");
+        let value = Angle::normalize_radians(-PI_RADIANS).expect("negative pi is valid");
 
         assert!((value - PI_RADIANS).abs() <= f64::EPSILON);
     }
 
     #[test]
     fn normalize_three_pi_to_pi() {
-        let value =
-            Angle::normalize_radians(3.0 * PI_RADIANS)
-                .expect("3pi is valid");
+        let value = Angle::normalize_radians(3.0 * PI_RADIANS).expect("3pi is valid");
 
         assert!((value - PI_RADIANS).abs() <= f64::EPSILON);
     }
@@ -1353,32 +1250,18 @@ mod tests {
     fn normalize_rejects_non_finite_values() {
         assert!(Angle::normalize_radians(f64::NAN).is_err());
         assert!(Angle::normalize_radians(f64::INFINITY).is_err());
-        assert!(
-            Angle::normalize_radians(f64::NEG_INFINITY)
-                .is_err()
-        );
+        assert!(Angle::normalize_radians(f64::NEG_INFINITY).is_err());
     }
 
     #[test]
     fn equivalent_modulo_tau_recognizes_zero_and_tau() {
-        assert!(
-            Angle::equivalent_modulo_tau(
-                0.0,
-                TAU_RADIANS
-            )
-            .expect("both values are finite")
-        );
+        assert!(Angle::equivalent_modulo_tau(0.0, TAU_RADIANS).expect("both values are finite"));
     }
 
     #[test]
     fn equivalent_modulo_tau_recognizes_pi_and_three_pi() {
-        assert!(
-            Angle::equivalent_modulo_tau(
-                PI_RADIANS,
-                3.0 * PI_RADIANS
-            )
-            .expect("both values are finite")
-        );
+        assert!(Angle::equivalent_modulo_tau(PI_RADIANS, 3.0 * PI_RADIANS)
+            .expect("both values are finite"));
     }
 
     #[test]
@@ -1386,10 +1269,7 @@ mod tests {
         let lhs = 1.0;
         let rhs = 1.0 + 4.0 * f64::EPSILON;
 
-        assert!(
-            !Angle::equivalent_modulo_tau(lhs, rhs)
-                .expect("both values are finite")
-        );
+        assert!(!Angle::equivalent_modulo_tau(lhs, rhs).expect("both values are finite"));
     }
 
     // -------------------------------------------------------------------------
@@ -1398,21 +1278,14 @@ mod tests {
 
     #[test]
     fn canonical_string_is_deterministic() {
-        let angle =
-            Angle::symbol("theta").expect("valid symbol");
+        let angle = Angle::symbol("theta").expect("valid symbol");
 
-        assert_eq!(
-            angle.canonical_string(),
-            "angle(theta)"
-        );
+        assert_eq!(angle.canonical_string(), "angle(theta)");
     }
 
     #[test]
     fn pi_canonical_string_is_deterministic() {
-        assert_eq!(
-            Angle::pi().canonical_string(),
-            "angle(pi)"
-        );
+        assert_eq!(Angle::pi().canonical_string(), "angle(pi)");
     }
 
     // -------------------------------------------------------------------------
@@ -1421,16 +1294,14 @@ mod tests {
 
     #[test]
     fn concrete_angle_validates() {
-        let angle =
-            Angle::radians(1.0).expect("finite angle");
+        let angle = Angle::radians(1.0).expect("finite angle");
 
         angle.validate().expect("valid angle");
     }
 
     #[test]
     fn symbolic_angle_validates() {
-        let angle =
-            Angle::symbol("theta").expect("valid symbol");
+        let angle = Angle::symbol("theta").expect("valid symbol");
 
         angle.validate().expect("valid symbolic angle");
     }
@@ -1441,17 +1312,15 @@ mod tests {
 
     #[test]
     fn evaluation_has_no_global_mutable_state() {
-        let angle =
-            Angle::symbol("theta").expect("valid symbol");
+        let angle = Angle::symbol("theta").expect("valid symbol");
 
-        let resolver =
-            |name: &str| {
-                if name == "theta" {
-                    Some(0.75)
-                } else {
-                    None
-                }
-            };
+        let resolver = |name: &str| {
+            if name == "theta" {
+                Some(0.75)
+            } else {
+                None
+            }
+        };
 
         let value = angle
             .evaluate_with_resolver(&resolver)
@@ -1462,28 +1331,22 @@ mod tests {
 
     #[test]
     fn built_in_pi_is_resolved_without_binding() {
-        let angle =
-            Angle::symbol("pi").expect("valid symbol");
+        let angle = Angle::symbol("pi").expect("valid symbol");
 
         let bindings = ParameterBindings::new();
 
-        let value = angle
-            .evaluate(&bindings)
-            .expect("pi is built in");
+        let value = angle.evaluate(&bindings).expect("pi is built in");
 
         assert_eq!(value, PI_RADIANS);
     }
 
     #[test]
     fn built_in_tau_is_resolved_without_binding() {
-        let angle =
-            Angle::symbol("tau").expect("valid symbol");
+        let angle = Angle::symbol("tau").expect("valid symbol");
 
         let bindings = ParameterBindings::new();
 
-        let value = angle
-            .evaluate(&bindings)
-            .expect("tau is built in");
+        let value = angle.evaluate(&bindings).expect("tau is built in");
 
         assert_eq!(value, TAU_RADIANS);
     }

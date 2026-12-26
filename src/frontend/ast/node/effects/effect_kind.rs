@@ -614,13 +614,9 @@ pub enum EffectKindError {
 impl fmt::Display for EffectKindError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyNamespace => {
-                formatter.write_str("effect kind namespace must not be empty")
-            }
+            Self::EmptyNamespace => formatter.write_str("effect kind namespace must not be empty"),
 
-            Self::EmptyName => {
-                formatter.write_str("effect kind name must not be empty")
-            }
+            Self::EmptyName => formatter.write_str("effect kind name must not be empty"),
 
             Self::InvalidCharacter {
                 component,
@@ -631,11 +627,8 @@ impl fmt::Display for EffectKindError {
                 component, character
             ),
 
-            Self::MultipleSeparators => {
-                formatter.write_str(
-                    "effect kind qualified name must contain exactly one ':' separator",
-                )
-            }
+            Self::MultipleSeparators => formatter
+                .write_str("effect kind qualified name must contain exactly one ':' separator"),
         }
     }
 }
@@ -656,10 +649,7 @@ impl std::error::Error for EffectKindError {}
 /// - `/`;
 /// - `\`;
 /// - `:`.
-fn validate_component(
-    component: &'static str,
-    value: &str,
-) -> Result<(), EffectKindError> {
+fn validate_component(component: &'static str, value: &str) -> Result<(), EffectKindError> {
     if value.is_empty() {
         return Err(match component {
             "namespace" => EffectKindError::EmptyNamespace,
@@ -690,9 +680,7 @@ fn validate_component(
 /// It intentionally returns a `Result` because even a compiler-defined name
 /// must pass the same structural validation as an extension-defined name.
 #[must_use]
-pub fn zamani_effect_kind(
-    name: impl Into<String>,
-) -> Result<EffectKind, EffectKindError> {
+pub fn zamani_effect_kind(name: impl Into<String>) -> Result<EffectKind, EffectKindError> {
     EffectKind::zamani(name)
 }
 
@@ -701,9 +689,7 @@ pub fn zamani_effect_kind(
 /// This is an extension-namespace convenience function, not a declaration
 /// that the native AST owns quantum semantics.
 #[must_use]
-pub fn quantum_effect_kind(
-    name: impl Into<String>,
-) -> Result<EffectKind, EffectKindError> {
+pub fn quantum_effect_kind(name: impl Into<String>) -> Result<EffectKind, EffectKindError> {
     EffectKind::quantum(name)
 }
 
@@ -876,9 +862,6 @@ mod tests {
 
     #[test]
     fn schema_version_is_stable() {
-        assert_eq!(
-            EffectKind::schema_version(),
-            EFFECT_KIND_AST_SCHEMA_VERSION
-        );
+        assert_eq!(EffectKind::schema_version(), EFFECT_KIND_AST_SCHEMA_VERSION);
     }
 }

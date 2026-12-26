@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -109,10 +108,7 @@ use std::time::{Duration, Instant};
 
 use crate::distributed::ids::ParticipantId;
 use crate::distributed::membership::registry::{
-    MembershipRegistry,
-    MembershipRegistryError,
-    MembershipState,
-    ParticipantRecord,
+    MembershipRegistry, MembershipRegistryError, MembershipState, ParticipantRecord,
 };
 use crate::distributed::transport::traits::AuthenticatedPeer;
 
@@ -298,10 +294,7 @@ impl HealthPolicy {
     /// # Errors
     ///
     /// Rejects a zero suspicion interval and a zero recovery threshold.
-    pub fn new(
-        suspect_after: Duration,
-        recovery_heartbeats: usize,
-    ) -> HealthResult<Self> {
+    pub fn new(suspect_after: Duration, recovery_heartbeats: usize) -> HealthResult<Self> {
         if suspect_after.is_zero() {
             return Err(HealthMonitorError::InvalidPolicy {
                 reason: "suspect_after must be greater than zero".to_owned(),
@@ -558,10 +551,7 @@ impl HealthMonitor {
     /// The registry is cloned as a shared handle. This does not create a
     /// second registry.
     #[must_use]
-    pub fn new(
-        registry: MembershipRegistry,
-        policy: HealthPolicy,
-    ) -> Self {
+    pub fn new(registry: MembershipRegistry, policy: HealthPolicy) -> Self {
         Self {
             registry,
             policy,
@@ -609,27 +599,18 @@ impl HealthMonitor {
         let record = self
             .registry
             .get(participant_id)?
-            .ok_or(HealthMonitorError::UnknownParticipant {
-                participant_id,
-            })?;
+            .ok_or(HealthMonitorError::UnknownParticipant { participant_id })?;
 
         if record.state() == MembershipState::Leaving {
-            return Err(HealthMonitorError::ParticipantLeaving {
-                participant_id,
-            });
+            return Err(HealthMonitorError::ParticipantLeaving { participant_id });
         }
 
         if record.state() != MembershipState::Suspected {
-            self.registry.mark_suspected(
-                participant_id,
-                record.generation(),
-            )?;
+            self.registry
+                .mark_suspected(participant_id, record.generation())?;
         }
 
-        sessions.insert(
-            participant_id,
-            PeerSession::new(session_id, Instant::now()),
-        );
+        sessions.insert(participant_id, PeerSession::new(session_id, Instant::now()));
 
         Ok(())
     }
@@ -668,20 +649,13 @@ impl HealthMonitor {
 
         let session = sessions
             .get_mut(&participant_id)
-            .ok_or(HealthMonitorError::SessionNotEstablished {
-                participant_id,
-            })?;
+            .ok_or(HealthMonitorError::SessionNotEstablished { participant_id })?;
 
         if &session.session_id != session_id {
-            return Err(HealthMonitorError::StaleSession {
-                participant_id,
-            });
+            return Err(HealthMonitorError::StaleSession { participant_id });
         }
 
-        if session
-            .last_sequence
-            .is_some_and(|last| sequence <= last)
-        {
+        if session.last_sequence.is_some_and(|last| sequence <= last) {
             return Err(HealthMonitorError::StaleHeartbeat {
                 participant_id,
                 last_accepted: session.last_sequence,
@@ -692,30 +666,21 @@ impl HealthMonitor {
         let mut record = self
             .registry
             .get(participant_id)?
-            .ok_or(HealthMonitorError::UnknownParticipant {
-                participant_id,
-            })?;
+            .ok_or(HealthMonitorError::UnknownParticipant { participant_id })?;
 
         if record.state() == MembershipState::Leaving {
-            return Err(HealthMonitorError::ParticipantLeaving {
-                participant_id,
-            });
+            return Err(HealthMonitorError::ParticipantLeaving { participant_id });
         }
 
         // Detect a missed-heartbeat interval even if evaluate() has not
         // yet been called by the runtime.
-        let previous_age = now.saturating_duration_since(
-            session.last_observation(),
-        );
+        let previous_age = now.saturating_duration_since(session.last_observation());
 
-        if !session.suspected
-            && previous_age >= self.policy.suspect_after
-        {
+        if !session.suspected && previous_age >= self.policy.suspect_after {
             if record.state() != MembershipState::Suspected {
-                record = self.registry.mark_suspected(
-                    participant_id,
-                    record.generation(),
-                )?;
+                record = self
+                    .registry
+                    .mark_suspected(participant_id, record.generation())?;
             }
 
             session.suspected = true;
@@ -731,21 +696,18 @@ impl HealthMonitor {
             self.policy.recovery_heartbeats
         };
 
-        let recovery_complete =
-            next_count >= self.policy.recovery_heartbeats;
+        let recovery_complete = next_count >= self.policy.recovery_heartbeats;
 
         // During recovery, do not renew the registry lease until the
         // recovery threshold is reached. This prevents a single heartbeat
         // from prematurely making an unavailable participant Active.
         if recovery_complete {
-            record = self.registry.heartbeat(
-                participant_id,
-                record.generation(),
-            )?;
+            record = self
+                .registry
+                .heartbeat(participant_id, record.generation())?;
 
             session.suspected = false;
-            session.consecutive_heartbeats =
-                self.policy.recovery_heartbeats;
+            session.consecutive_heartbeats = self.policy.recovery_heartbeats;
         } else {
             session.consecutive_heartbeats = next_count;
         }
@@ -800,10 +762,7 @@ impl HealthMonitor {
     /// monotonic clock domain as the registry records.
     ///
     /// Remote wall-clock timestamps must never be supplied here.
-    pub fn evaluate_at(
-        &self,
-        now: Instant,
-    ) -> HealthResult<Vec<HealthObservation>> {
+    pub fn evaluate_at(&self, now: Instant) -> HealthResult<Vec<HealthObservation>> {
         let records = self.registry.snapshot()?;
         let mut sessions = self.sessions.lock()?;
         let mut observations = Vec::with_capacity(records.len());
@@ -839,9 +798,7 @@ impl HealthMonitor {
                     membership_state: MembershipState::Leaving,
                     membership_generation: record.generation(),
                     last_heartbeat: session.last_heartbeat,
-                    observation_age: now.saturating_duration_since(
-                        session.last_observation(),
-                    ),
+                    observation_age: now.saturating_duration_since(session.last_observation()),
                     last_sequence: session.last_sequence,
                     consecutive_heartbeats: session.consecutive_heartbeats,
                 });
@@ -849,18 +806,15 @@ impl HealthMonitor {
                 continue;
             }
 
-            let age = now.saturating_duration_since(
-                session.last_observation(),
-            );
+            let age = now.saturating_duration_since(session.last_observation());
 
             // A previously healthy participant becomes suspected after
             // missing its configured heartbeat interval.
             if !session.suspected && age >= self.policy.suspect_after {
                 if record.state() != MembershipState::Suspected {
-                    record = self.registry.mark_suspected(
-                        participant_id,
-                        record.generation(),
-                    )?;
+                    record = self
+                        .registry
+                        .mark_suspected(participant_id, record.generation())?;
                 }
 
                 session.suspected = true;
@@ -897,9 +851,7 @@ impl HealthMonitor {
 
         // Registry snapshots are already deterministic, but retain this
         // ordering guarantee at the health API boundary.
-        observations.sort_by_key(|observation| {
-            observation.participant_id.to_string()
-        });
+        observations.sort_by_key(|observation| observation.participant_id.to_string());
 
         Ok(observations)
     }
@@ -915,9 +867,7 @@ impl HealthMonitor {
 
         Ok(observations
             .into_iter()
-            .find(|observation| {
-                observation.participant_id == participant_id
-            }))
+            .find(|observation| observation.participant_id == participant_id))
     }
 
     /// Remove local session-tracking state for a participant.
@@ -927,10 +877,7 @@ impl HealthMonitor {
     ///
     /// It is intended for transport-session teardown and controlled runtime
     /// cleanup. A later session must be explicitly authenticated and begun.
-    pub fn forget_session(
-        &self,
-        participant_id: ParticipantId,
-    ) -> HealthResult<bool> {
+    pub fn forget_session(&self, participant_id: ParticipantId) -> HealthResult<bool> {
         Ok(self.sessions.lock()?.remove(&participant_id).is_some())
     }
 
@@ -952,14 +899,8 @@ mod tests {
     use std::sync::Arc;
 
     use crate::distributed::ids::IdAllocator;
-    use crate::distributed::membership::registry::{
-        ParticipantEndpoint,
-        ParticipantRegistration,
-    };
-    use crate::distributed::model::participant::{
-        Participant,
-        ParticipantRole,
-    };
+    use crate::distributed::membership::registry::{ParticipantEndpoint, ParticipantRegistration};
+    use crate::distributed::model::participant::{Participant, ParticipantRole};
     use crate::distributed::transport::messages::ProtocolVersion;
 
     fn setup(
@@ -975,16 +916,10 @@ mod tests {
         let allocator = IdAllocator::new();
         let participant_id = allocator.participant_id().unwrap();
 
-        let participant = Participant::new(
-            participant_id,
-            ParticipantRole::new("worker").unwrap(),
-        );
+        let participant = Participant::new(participant_id, ParticipantRole::new("worker").unwrap());
 
-        let endpoint = ParticipantEndpoint::new(
-            "memory://local/health-test",
-            "test-provider",
-        )
-        .unwrap();
+        let endpoint =
+            ParticipantEndpoint::new("memory://local/health-test", "test-provider").unwrap();
 
         let registration = ParticipantRegistration::new(
             participant,
@@ -999,12 +934,7 @@ mod tests {
 
         registry.register(registration).unwrap();
 
-        let peer = AuthenticatedPeer::new(
-            participant_id,
-            "test-authentication",
-            None,
-        )
-        .unwrap();
+        let peer = AuthenticatedPeer::new(participant_id, "test-authentication", None).unwrap();
 
         let session_id = PeerSessionId::new("test-session-1").unwrap();
         let monitor = HealthMonitor::new(registry.clone(), policy);
@@ -1019,71 +949,47 @@ mod tests {
 
     #[test]
     fn rejects_zero_recovery_threshold() {
-        assert!(
-            HealthPolicy::new(Duration::from_secs(1), 0).is_err()
-        );
+        assert!(HealthPolicy::new(Duration::from_secs(1), 0).is_err());
     }
 
     #[test]
     fn session_starts_suspected_and_requires_recovery() {
-        let policy = HealthPolicy::new(
-            Duration::from_secs(5),
-            2,
-        )
-        .unwrap();
+        let policy = HealthPolicy::new(Duration::from_secs(5), 2).unwrap();
 
-        let (registry, monitor, peer, session_id) =
-            setup(Duration::from_secs(30), policy);
+        let (registry, monitor, peer, session_id) = setup(Duration::from_secs(30), policy);
 
         monitor
             .begin_authenticated_session(&peer, session_id.clone())
             .unwrap();
 
-        let first = monitor
-            .observe_heartbeat(&peer, &session_id, 1)
-            .unwrap();
+        let first = monitor.observe_heartbeat(&peer, &session_id, 1).unwrap();
 
         assert_eq!(first.status(), HealthStatus::Recovering);
 
-        let record = registry
-            .get(peer.participant())
-            .unwrap()
-            .unwrap();
+        let record = registry.get(peer.participant()).unwrap().unwrap();
 
         assert_eq!(record.state(), MembershipState::Suspected);
 
-        let second = monitor
-            .observe_heartbeat(&peer, &session_id, 2)
-            .unwrap();
+        let second = monitor.observe_heartbeat(&peer, &session_id, 2).unwrap();
 
         assert_eq!(second.status(), HealthStatus::Healthy);
 
-        let record = registry
-            .get(peer.participant())
-            .unwrap()
-            .unwrap();
+        let record = registry.get(peer.participant()).unwrap().unwrap();
 
         assert_eq!(record.state(), MembershipState::Active);
     }
 
     #[test]
     fn rejects_replayed_heartbeat_sequence() {
-        let policy = HealthPolicy::new(
-            Duration::from_secs(5),
-            1,
-        )
-        .unwrap();
+        let policy = HealthPolicy::new(Duration::from_secs(5), 1).unwrap();
 
-        let (_, monitor, peer, session_id) =
-            setup(Duration::from_secs(30), policy);
+        let (_, monitor, peer, session_id) = setup(Duration::from_secs(30), policy);
 
         monitor
             .begin_authenticated_session(&peer, session_id.clone())
             .unwrap();
 
-        monitor
-            .observe_heartbeat(&peer, &session_id, 10)
-            .unwrap();
+        monitor.observe_heartbeat(&peer, &session_id, 10).unwrap();
 
         assert!(matches!(
             monitor.observe_heartbeat(&peer, &session_id, 10),
@@ -1093,22 +999,15 @@ mod tests {
 
     #[test]
     fn rejects_out_of_order_heartbeat_sequence() {
-        let policy = HealthPolicy::new(
-            Duration::from_secs(5),
-            1,
-        )
-        .unwrap();
+        let policy = HealthPolicy::new(Duration::from_secs(5), 1).unwrap();
 
-        let (_, monitor, peer, session_id) =
-            setup(Duration::from_secs(30), policy);
+        let (_, monitor, peer, session_id) = setup(Duration::from_secs(30), policy);
 
         monitor
             .begin_authenticated_session(&peer, session_id.clone())
             .unwrap();
 
-        monitor
-            .observe_heartbeat(&peer, &session_id, 20)
-            .unwrap();
+        monitor.observe_heartbeat(&peer, &session_id, 20).unwrap();
 
         assert!(matches!(
             monitor.observe_heartbeat(&peer, &session_id, 19),
@@ -1118,21 +1017,15 @@ mod tests {
 
     #[test]
     fn rejects_heartbeat_from_previous_session() {
-        let policy = HealthPolicy::new(
-            Duration::from_secs(5),
-            1,
-        )
-        .unwrap();
+        let policy = HealthPolicy::new(Duration::from_secs(5), 1).unwrap();
 
-        let (_, monitor, peer, first_session) =
-            setup(Duration::from_secs(30), policy);
+        let (_, monitor, peer, first_session) = setup(Duration::from_secs(30), policy);
 
         monitor
             .begin_authenticated_session(&peer, first_session.clone())
             .unwrap();
 
-        let second_session =
-            PeerSessionId::new("test-session-2").unwrap();
+        let second_session = PeerSessionId::new("test-session-2").unwrap();
 
         monitor
             .begin_authenticated_session(&peer, second_session.clone())
@@ -1143,33 +1036,22 @@ mod tests {
             Err(HealthMonitorError::StaleSession { .. })
         ));
 
-        assert!(monitor
-            .observe_heartbeat(&peer, &second_session, 1)
-            .is_ok());
+        assert!(monitor.observe_heartbeat(&peer, &second_session, 1).is_ok());
     }
 
     #[test]
     fn missed_heartbeat_marks_participant_suspected() {
-        let policy = HealthPolicy::new(
-            Duration::from_secs(5),
-            1,
-        )
-        .unwrap();
+        let policy = HealthPolicy::new(Duration::from_secs(5), 1).unwrap();
 
-        let (registry, monitor, peer, session_id) =
-            setup(Duration::from_secs(30), policy);
+        let (registry, monitor, peer, session_id) = setup(Duration::from_secs(30), policy);
 
         monitor
             .begin_authenticated_session(&peer, session_id.clone())
             .unwrap();
 
-        monitor
-            .observe_heartbeat(&peer, &session_id, 1)
-            .unwrap();
+        monitor.observe_heartbeat(&peer, &session_id, 1).unwrap();
 
-        let future = Instant::now()
-            .checked_add(Duration::from_secs(6))
-            .unwrap();
+        let future = Instant::now().checked_add(Duration::from_secs(6)).unwrap();
 
         let observations = monitor.evaluate_at(future).unwrap();
 
@@ -1180,32 +1062,22 @@ mod tests {
 
         assert_eq!(observation.status(), HealthStatus::Suspected);
 
-        let record = registry
-            .get(peer.participant())
-            .unwrap()
-            .unwrap();
+        let record = registry.get(peer.participant()).unwrap().unwrap();
 
         assert_eq!(record.state(), MembershipState::Suspected);
     }
 
     #[test]
     fn expired_membership_lease_is_unavailable() {
-        let policy = HealthPolicy::new(
-            Duration::from_secs(2),
-            1,
-        )
-        .unwrap();
+        let policy = HealthPolicy::new(Duration::from_secs(2), 1).unwrap();
 
-        let (registry, monitor, peer, session_id) =
-            setup(Duration::from_secs(5), policy);
+        let (registry, monitor, peer, session_id) = setup(Duration::from_secs(5), policy);
 
         monitor
             .begin_authenticated_session(&peer, session_id)
             .unwrap();
 
-        let future = Instant::now()
-            .checked_add(Duration::from_secs(10))
-            .unwrap();
+        let future = Instant::now().checked_add(Duration::from_secs(10)).unwrap();
 
         let observations = monitor.evaluate_at(future).unwrap();
 
@@ -1216,10 +1088,7 @@ mod tests {
 
         assert_eq!(observation.status(), HealthStatus::Unavailable);
 
-        let record = registry
-            .get(peer.participant())
-            .unwrap()
-            .unwrap();
+        let record = registry.get(peer.participant()).unwrap().unwrap();
 
         assert_eq!(
             record.effective_state_at(future),
@@ -1229,27 +1098,17 @@ mod tests {
 
     #[test]
     fn forgetting_session_does_not_remove_membership() {
-        let policy = HealthPolicy::new(
-            Duration::from_secs(5),
-            1,
-        )
-        .unwrap();
+        let policy = HealthPolicy::new(Duration::from_secs(5), 1).unwrap();
 
-        let (registry, monitor, peer, session_id) =
-            setup(Duration::from_secs(30), policy);
+        let (registry, monitor, peer, session_id) = setup(Duration::from_secs(30), policy);
 
         monitor
             .begin_authenticated_session(&peer, session_id)
             .unwrap();
 
-        assert!(monitor
-            .forget_session(peer.participant())
-            .unwrap());
+        assert!(monitor.forget_session(peer.participant()).unwrap());
 
-        assert!(registry
-            .get(peer.participant())
-            .unwrap()
-            .is_some());
+        assert!(registry.get(peer.participant()).unwrap().is_some());
 
         assert_eq!(monitor.tracked_session_count().unwrap(), 0);
     }

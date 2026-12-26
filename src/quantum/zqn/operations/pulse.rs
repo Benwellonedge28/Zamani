@@ -392,11 +392,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::quantum::ir::identity::{
-    CalibrationId,
-    ChannelId,
-    PulseId,
-};
+use crate::quantum::ir::identity::{CalibrationId, ChannelId, PulseId};
 
 use crate::quantum::ir::pulse::Pulse;
 
@@ -473,20 +469,14 @@ pub enum PulseNoiseAccuracy {
 impl PulseNoiseAccuracy {
     /// Creates an approximate accuracy contract.
     pub fn approximate(tolerance: f64) -> PulseNoiseResult<Self> {
-        validate_non_negative_finite(
-            tolerance,
-            "approximation tolerance",
-        )?;
+        validate_non_negative_finite(tolerance, "approximation tolerance")?;
 
         Ok(Self::Approximate { tolerance })
     }
 
     /// Creates a bounded accuracy contract.
     pub fn bounded(error_bound: f64) -> PulseNoiseResult<Self> {
-        validate_non_negative_finite(
-            error_bound,
-            "approximation error bound",
-        )?;
+        validate_non_negative_finite(error_bound, "approximation error bound")?;
 
         Ok(Self::Bounded { error_bound })
     }
@@ -500,9 +490,7 @@ impl PulseNoiseAccuracy {
         }
 
         if !(0.0 < confidence && confidence < 1.0) {
-            return Err(PulseNoiseError::InvalidConfidence {
-                confidence,
-            });
+            return Err(PulseNoiseError::InvalidConfidence { confidence });
         }
 
         Ok(Self::Statistical { confidence })
@@ -514,17 +502,11 @@ impl PulseNoiseAccuracy {
             Self::Exact | Self::Unsupported => Ok(()),
 
             Self::Approximate { tolerance } => {
-                validate_non_negative_finite(
-                    *tolerance,
-                    "approximation tolerance",
-                )
+                validate_non_negative_finite(*tolerance, "approximation tolerance")
             }
 
             Self::Bounded { error_bound } => {
-                validate_non_negative_finite(
-                    *error_bound,
-                    "approximation error bound",
-                )
+                validate_non_negative_finite(*error_bound, "approximation error bound")
             }
 
             Self::Statistical { confidence } => {
@@ -556,9 +538,7 @@ impl PulseNoiseAccuracy {
     pub const fn permits_approximation(self) -> bool {
         matches!(
             self,
-            Self::Approximate { .. }
-                | Self::Bounded { .. }
-                | Self::Statistical { .. }
+            Self::Approximate { .. } | Self::Bounded { .. } | Self::Statistical { .. }
         )
     }
 }
@@ -605,10 +585,7 @@ impl PulseNoisePhase {
     /// Returns whether this phase can depend on pulse duration.
     #[must_use]
     pub const fn may_depend_on_duration(self) -> bool {
-        matches!(
-            self,
-            Self::During | Self::WholeOperation
-        )
+        matches!(self, Self::During | Self::WholeOperation)
     }
 
     /// Returns whether this phase occurs before pulse execution.
@@ -685,9 +662,7 @@ impl PulseNoiseTarget {
     ///
     /// Duplicate qubits are rejected because this type describes a resource
     /// scope rather than an ordered gate operand list.
-    pub fn explicit<I>(
-        qubits: I,
-    ) -> PulseNoiseResult<Self>
+    pub fn explicit<I>(qubits: I) -> PulseNoiseResult<Self>
     where
         I: IntoIterator<Item = QubitId>,
     {
@@ -699,9 +674,7 @@ impl PulseNoiseTarget {
 
         for pair in qubits.windows(2) {
             if pair[0] == pair[1] {
-                return Err(PulseNoiseError::DuplicateTarget {
-                    qubit: pair[0],
-                });
+                return Err(PulseNoiseError::DuplicateTarget { qubit: pair[0] });
             }
         }
 
@@ -709,9 +682,7 @@ impl PulseNoiseTarget {
 
         for qubit in &qubits {
             if !seen.insert(*qubit) {
-                return Err(PulseNoiseError::DuplicateTarget {
-                    qubit: *qubit,
-                });
+                return Err(PulseNoiseError::DuplicateTarget { qubit: *qubit });
             }
         }
 
@@ -768,9 +739,7 @@ impl PulseNoiseTarget {
 
                 for qubit in qubits.iter() {
                     if !seen.insert(*qubit) {
-                        return Err(PulseNoiseError::DuplicateTarget {
-                            qubit: *qubit,
-                        });
+                        return Err(PulseNoiseError::DuplicateTarget { qubit: *qubit });
                     }
                 }
 
@@ -924,14 +893,10 @@ impl PulseNoiseMetadata {
     }
 
     /// Returns deterministic metadata iteration.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&str, &str)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
         self.values
             .iter()
-            .map(|(key, value)| {
-                (key.as_str(), value.as_str())
-            })
+            .map(|(key, value)| (key.as_str(), value.as_str()))
     }
 }
 
@@ -1004,21 +969,13 @@ pub enum PulseNoiseError {
 }
 
 impl fmt::Display for PulseNoiseError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingPulseId => {
-                formatter.write_str(
-                    "pulse-noise binding requires a canonical PulseId",
-                )
+                formatter.write_str("pulse-noise binding requires a canonical PulseId")
             }
 
-            Self::PulseIdMismatch {
-                binding,
-                canonical,
-            } => {
+            Self::PulseIdMismatch { binding, canonical } => {
                 write!(
                     formatter,
                     "pulse-noise binding targets pulse {binding}, \
@@ -1027,36 +984,23 @@ impl fmt::Display for PulseNoiseError {
             }
 
             Self::MissingNoiseSource => {
-                formatter.write_str(
-                    "pulse-noise binding requires a noise source",
-                )
+                formatter.write_str("pulse-noise binding requires a noise source")
             }
 
             Self::EmptyTargetSet => {
-                formatter.write_str(
-                    "explicit pulse-noise target set must not be empty",
-                )
+                formatter.write_str("explicit pulse-noise target set must not be empty")
             }
 
             Self::DuplicateTarget { qubit } => {
-                write!(
-                    formatter,
-                    "duplicate logical pulse-noise target {qubit}"
-                )
+                write!(formatter, "duplicate logical pulse-noise target {qubit}")
             }
 
             Self::NonFiniteValue { field } => {
-                write!(
-                    formatter,
-                    "{field} must be finite"
-                )
+                write!(formatter, "{field} must be finite")
             }
 
             Self::NegativeAccuracyBound { field } => {
-                write!(
-                    formatter,
-                    "{field} must not be negative"
-                )
+                write!(formatter, "{field} must not be negative")
             }
 
             Self::InvalidConfidence { confidence } => {
@@ -1067,29 +1011,19 @@ impl fmt::Display for PulseNoiseError {
             }
 
             Self::InvalidMetadataKey => {
-                formatter.write_str(
-                    "pulse-noise metadata key must not be empty",
-                )
+                formatter.write_str("pulse-noise metadata key must not be empty")
             }
 
             Self::EmptyMetadataValue => {
-                formatter.write_str(
-                    "pulse-noise metadata value must not be empty",
-                )
+                formatter.write_str("pulse-noise metadata value must not be empty")
             }
 
             Self::UnsupportedCombination { reason } => {
-                write!(
-                    formatter,
-                    "unsupported pulse-noise combination: {reason}"
-                )
+                write!(formatter, "unsupported pulse-noise combination: {reason}")
             }
 
             Self::InvalidStructure { reason } => {
-                write!(
-                    formatter,
-                    "invalid pulse-noise structure: {reason}"
-                )
+                write!(formatter, "invalid pulse-noise structure: {reason}")
             }
         }
     }
@@ -1129,10 +1063,7 @@ impl PulseNoiseBinding {
     ///
     /// The canonical pulse must be supplied separately when the binding is
     /// validated or executed.
-    pub fn new(
-        pulse_id: PulseId,
-        source: PulseNoiseSource,
-    ) -> PulseNoiseResult<Self> {
+    pub fn new(pulse_id: PulseId, source: PulseNoiseSource) -> PulseNoiseResult<Self> {
         let binding = Self {
             pulse_id,
             phase: PulseNoisePhase::WholeOperation,
@@ -1152,28 +1083,19 @@ impl PulseNoiseBinding {
     ///
     /// Only its identity is retained. The canonical Pulse remains the source
     /// of truth for pulse semantics.
-    pub fn from_pulse(
-        pulse: &Pulse,
-        source: PulseNoiseSource,
-    ) -> PulseNoiseResult<Self> {
+    pub fn from_pulse(pulse: &Pulse, source: PulseNoiseSource) -> PulseNoiseResult<Self> {
         Self::new(pulse.id(), source)
     }
 
     /// Sets the semantic noise phase.
     #[must_use]
-    pub const fn with_phase(
-        mut self,
-        phase: PulseNoisePhase,
-    ) -> Self {
+    pub const fn with_phase(mut self, phase: PulseNoisePhase) -> Self {
         self.phase = phase;
         self
     }
 
     /// Sets the target scope.
-    pub fn with_target(
-        mut self,
-        target: PulseNoiseTarget,
-    ) -> PulseNoiseResult<Self> {
+    pub fn with_target(mut self, target: PulseNoiseTarget) -> PulseNoiseResult<Self> {
         target.validate()?;
         self.target = target;
         self.validate()?;
@@ -1182,19 +1104,13 @@ impl PulseNoiseBinding {
 
     /// Sets an explicit calibration identity.
     #[must_use]
-    pub const fn with_calibration(
-        mut self,
-        calibration: CalibrationId,
-    ) -> Self {
+    pub const fn with_calibration(mut self, calibration: CalibrationId) -> Self {
         self.calibration = Some(calibration);
         self
     }
 
     /// Sets the accuracy contract.
-    pub fn with_accuracy(
-        mut self,
-        accuracy: PulseNoiseAccuracy,
-    ) -> PulseNoiseResult<Self> {
+    pub fn with_accuracy(mut self, accuracy: PulseNoiseAccuracy) -> PulseNoiseResult<Self> {
         accuracy.validate()?;
         self.accuracy = accuracy;
         self.validate()?;
@@ -1280,10 +1196,7 @@ impl PulseNoiseBinding {
     ///
     /// Pulse semantics such as duration, target, waveform, frame and kind are
     /// resolved from the canonical Pulse by the consuming integration layer.
-    pub fn validate_against(
-        &self,
-        pulse: &Pulse,
-    ) -> PulseNoiseResult<()> {
+    pub fn validate_against(&self, pulse: &Pulse) -> PulseNoiseResult<()> {
         if self.pulse_id != pulse.id() {
             return Err(PulseNoiseError::PulseIdMismatch {
                 binding: self.pulse_id,
@@ -1322,25 +1235,13 @@ impl PulseNoiseBinding {
 
 impl PulseNoiseBinding {
     /// Creates channel noise covering the whole canonical pulse operation.
-    pub fn channel(
-        pulse: &Pulse,
-        channel: ChannelId,
-    ) -> PulseNoiseResult<Self> {
-        Self::from_pulse(
-            pulse,
-            PulseNoiseSource::channel(channel),
-        )
+    pub fn channel(pulse: &Pulse, channel: ChannelId) -> PulseNoiseResult<Self> {
+        Self::from_pulse(pulse, PulseNoiseSource::channel(channel))
     }
 
     /// Creates model-driven noise covering the whole canonical pulse.
-    pub fn model(
-        pulse: &Pulse,
-        model: NoiseModelId,
-    ) -> PulseNoiseResult<Self> {
-        Self::from_pulse(
-            pulse,
-            PulseNoiseSource::model(model),
-        )
+    pub fn model(pulse: &Pulse, model: NoiseModelId) -> PulseNoiseResult<Self> {
+        Self::from_pulse(pulse, PulseNoiseSource::model(model))
     }
 
     /// Creates channel noise explicitly scoped to logical qubits.
@@ -1354,8 +1255,7 @@ impl PulseNoiseBinding {
     {
         let target = PulseNoiseTarget::explicit(qubits)?;
 
-        Self::channel(pulse, channel)?
-            .with_target(target)
+        Self::channel(pulse, channel)?.with_target(target)
     }
 
     /// Creates model-driven noise explicitly scoped to logical qubits.
@@ -1369,8 +1269,7 @@ impl PulseNoiseBinding {
     {
         let target = PulseNoiseTarget::explicit(qubits)?;
 
-        Self::model(pulse, model)?
-            .with_target(target)
+        Self::model(pulse, model)?.with_target(target)
     }
 }
 
@@ -1392,16 +1291,10 @@ pub struct PulseNoiseView<'a> {
 
 impl<'a> PulseNoiseView<'a> {
     /// Creates a validated integration view.
-    pub fn new(
-        pulse: &'a Pulse,
-        binding: &'a PulseNoiseBinding,
-    ) -> PulseNoiseResult<Self> {
+    pub fn new(pulse: &'a Pulse, binding: &'a PulseNoiseBinding) -> PulseNoiseResult<Self> {
         binding.validate_against(pulse)?;
 
-        Ok(Self {
-            pulse,
-            binding,
-        })
+        Ok(Self { pulse, binding })
     }
 
     /// Returns the canonical pulse.
@@ -1457,20 +1350,13 @@ impl<'a> PulseNoiseView<'a> {
 // Validation helpers
 // ============================================================================
 
-fn validate_non_negative_finite(
-    value: f64,
-    field: &'static str,
-) -> PulseNoiseResult<()> {
+fn validate_non_negative_finite(value: f64, field: &'static str) -> PulseNoiseResult<()> {
     if !value.is_finite() {
-        return Err(PulseNoiseError::NonFiniteValue {
-            field,
-        });
+        return Err(PulseNoiseError::NonFiniteValue { field });
     }
 
     if value < 0.0 {
-        return Err(PulseNoiseError::NegativeAccuracyBound {
-            field,
-        });
+        return Err(PulseNoiseError::NegativeAccuracyBound { field });
     }
 
     Ok(())
@@ -1484,122 +1370,67 @@ fn validate_non_negative_finite(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::identity::{
-        ChannelId,
-        NoiseModelId,
-        PulseId,
-    };
+    use crate::quantum::ir::identity::{ChannelId, NoiseModelId, PulseId};
 
-    use crate::quantum::ir::pulse::{
-        Pulse,
-        PulseKind,
-        PulseTarget,
-    };
+    use crate::quantum::ir::pulse::{Pulse, PulseKind, PulseTarget};
 
     use crate::quantum::ir::qubit::QubitId;
 
     fn pulse() -> Pulse {
-        Pulse::new(
-            PulseId::new(1),
-            PulseKind::Barrier,
-        )
+        Pulse::new(PulseId::new(1), PulseKind::Barrier)
     }
 
     #[test]
     fn module_is_no_unsafe() {
-        let binding = PulseNoiseBinding::channel(
-            &pulse(),
-            ChannelId::new(1),
-        )
-        .expect("channel binding must be valid");
+        let binding = PulseNoiseBinding::channel(&pulse(), ChannelId::new(1))
+            .expect("channel binding must be valid");
 
-        assert_eq!(
-            binding.pulse_id(),
-            PulseId::new(1),
-        );
+        assert_eq!(binding.pulse_id(), PulseId::new(1),);
     }
 
     #[test]
     fn schema_is_stable() {
-        assert_eq!(
-            PULSE_NOISE_SCHEMA_ID,
-            "zamani.quantum.zqn.operations.pulse",
-        );
+        assert_eq!(PULSE_NOISE_SCHEMA_ID, "zamani.quantum.zqn.operations.pulse",);
 
-        assert_eq!(
-            PULSE_NOISE_SCHEMA_MAJOR,
-            1,
-        );
+        assert_eq!(PULSE_NOISE_SCHEMA_MAJOR, 1,);
 
-        assert_eq!(
-            PULSE_NOISE_SCHEMA_MINOR,
-            0,
-        );
+        assert_eq!(PULSE_NOISE_SCHEMA_MINOR, 0,);
 
-        assert_eq!(
-            PULSE_NOISE_SCHEMA_PATCH,
-            0,
-        );
+        assert_eq!(PULSE_NOISE_SCHEMA_PATCH, 0,);
     }
 
     #[test]
     fn channel_source_is_distinguishable() {
-        let source =
-            PulseNoiseSource::channel(
-                ChannelId::new(7),
-            );
+        let source = PulseNoiseSource::channel(ChannelId::new(7));
 
         assert!(source.is_channel());
         assert!(!source.is_model());
 
-        assert_eq!(
-            source.channel_id(),
-            Some(ChannelId::new(7)),
-        );
+        assert_eq!(source.channel_id(), Some(ChannelId::new(7)),);
 
-        assert_eq!(
-            source.model_id(),
-            None,
-        );
+        assert_eq!(source.model_id(), None,);
     }
 
     #[test]
     fn model_source_is_distinguishable() {
-        let source =
-            PulseNoiseSource::model(
-                NoiseModelId::new(7),
-            );
+        let source = PulseNoiseSource::model(NoiseModelId::new(7));
 
         assert!(source.is_model());
         assert!(!source.is_channel());
 
-        assert_eq!(
-            source.model_id(),
-            Some(NoiseModelId::new(7)),
-        );
+        assert_eq!(source.model_id(), Some(NoiseModelId::new(7)),);
 
-        assert_eq!(
-            source.channel_id(),
-            None,
-        );
+        assert_eq!(source.channel_id(), None,);
     }
 
     #[test]
     fn inherited_target_is_default() {
-        let binding = PulseNoiseBinding::channel(
-            &pulse(),
-            ChannelId::new(1),
-        )
-        .expect("binding must be valid");
+        let binding =
+            PulseNoiseBinding::channel(&pulse(), ChannelId::new(1)).expect("binding must be valid");
 
-        assert!(
-            binding.target().is_inherited()
-        );
+        assert!(binding.target().is_inherited());
 
-        assert_eq!(
-            binding.explicit_qubits(),
-            &[],
-        );
+        assert_eq!(binding.explicit_qubits(), &[],);
     }
 
     #[test]
@@ -1607,16 +1438,9 @@ mod tests {
         let q0 = QubitId::new(0);
         let q3 = QubitId::new(3);
 
-        let target =
-            PulseNoiseTarget::explicit(
-                [q0, q3],
-            )
-            .expect("unique targets must be valid");
+        let target = PulseNoiseTarget::explicit([q0, q3]).expect("unique targets must be valid");
 
-        assert_eq!(
-            target.explicit_qubits(),
-            &[q0, q3],
-        );
+        assert_eq!(target.explicit_qubits(), &[q0, q3],);
     }
 
     #[test]
@@ -1624,277 +1448,145 @@ mod tests {
         let q4 = QubitId::new(4);
         let q1 = QubitId::new(1);
 
-        let target =
-            PulseNoiseTarget::explicit(
-                [q4, q1],
-            )
-            .expect("unique targets must be valid");
+        let target = PulseNoiseTarget::explicit([q4, q1]).expect("unique targets must be valid");
 
-        assert_eq!(
-            target.explicit_qubits(),
-            &[q4, q1],
-        );
+        assert_eq!(target.explicit_qubits(), &[q4, q1],);
     }
 
     #[test]
     fn duplicate_targets_are_rejected() {
         let q0 = QubitId::new(0);
 
-        let result =
-            PulseNoiseTarget::explicit(
-                [q0, q0],
-            );
+        let result = PulseNoiseTarget::explicit([q0, q0]);
 
-        assert_eq!(
-            result,
-            Err(
-                PulseNoiseError::DuplicateTarget {
-                    qubit: q0,
-                },
-            ),
-        );
+        assert_eq!(result, Err(PulseNoiseError::DuplicateTarget { qubit: q0 },),);
     }
 
     #[test]
     fn empty_explicit_targets_are_rejected() {
-        let result =
-            PulseNoiseTarget::explicit(
-                std::iter::empty::<QubitId>(),
-            );
+        let result = PulseNoiseTarget::explicit(std::iter::empty::<QubitId>());
 
-        assert_eq!(
-            result,
-            Err(
-                PulseNoiseError::EmptyTargetSet,
-            ),
-        );
+        assert_eq!(result, Err(PulseNoiseError::EmptyTargetSet,),);
     }
 
     #[test]
     fn canonical_pulse_identity_is_validated() {
         let canonical = pulse();
 
-        let binding =
-            PulseNoiseBinding::channel(
-                &canonical,
-                ChannelId::new(2),
-            )
+        let binding = PulseNoiseBinding::channel(&canonical, ChannelId::new(2))
             .expect("binding must be valid");
 
-        assert!(
-            binding
-                .validate_against(&canonical)
-                .is_ok()
-        );
+        assert!(binding.validate_against(&canonical).is_ok());
     }
 
     #[test]
     fn mismatched_pulse_identity_is_rejected() {
         let canonical = pulse();
 
-        let binding =
-            PulseNoiseBinding::new(
-                PulseId::new(999),
-                PulseNoiseSource::channel(
-                    ChannelId::new(2),
-                ),
-            )
-            .expect("binding itself is structurally valid");
+        let binding = PulseNoiseBinding::new(
+            PulseId::new(999),
+            PulseNoiseSource::channel(ChannelId::new(2)),
+        )
+        .expect("binding itself is structurally valid");
 
-        let result =
-            binding.validate_against(
-                &canonical,
-            );
+        let result = binding.validate_against(&canonical);
 
         assert!(matches!(
             result,
-            Err(
-                PulseNoiseError::PulseIdMismatch {
-                    ..
-                }
-            )
+            Err(PulseNoiseError::PulseIdMismatch { .. })
         ));
     }
 
     #[test]
     fn default_phase_is_whole_operation() {
         let binding =
-            PulseNoiseBinding::channel(
-                &pulse(),
-                ChannelId::new(1),
-            )
-            .expect("binding must be valid");
+            PulseNoiseBinding::channel(&pulse(), ChannelId::new(1)).expect("binding must be valid");
 
-        assert_eq!(
-            binding.phase(),
-            PulseNoisePhase::WholeOperation,
-        );
+        assert_eq!(binding.phase(), PulseNoisePhase::WholeOperation,);
     }
 
     #[test]
     fn phase_can_be_changed_without_mutating_pulse() {
         let canonical = pulse();
 
-        let binding =
-            PulseNoiseBinding::channel(
-                &canonical,
-                ChannelId::new(1),
-            )
+        let binding = PulseNoiseBinding::channel(&canonical, ChannelId::new(1))
             .expect("binding must be valid")
-            .with_phase(
-                PulseNoisePhase::During,
-            );
+            .with_phase(PulseNoisePhase::During);
 
-        assert_eq!(
-            binding.phase(),
-            PulseNoisePhase::During,
-        );
+        assert_eq!(binding.phase(), PulseNoisePhase::During,);
 
-        assert_eq!(
-            canonical.id(),
-            PulseId::new(1),
-        );
+        assert_eq!(canonical.id(), PulseId::new(1),);
     }
 
     #[test]
     fn exact_accuracy_is_default() {
         let binding =
-            PulseNoiseBinding::channel(
-                &pulse(),
-                ChannelId::new(1),
-            )
-            .expect("binding must be valid");
+            PulseNoiseBinding::channel(&pulse(), ChannelId::new(1)).expect("binding must be valid");
 
-        assert!(
-            binding
-                .accuracy()
-                .is_exact()
-        );
+        assert!(binding.accuracy().is_exact());
 
-        assert!(
-            binding
-                .requires_exact_realization()
-        );
+        assert!(binding.requires_exact_realization());
 
-        assert!(
-            !binding
-                .permits_approximation()
-        );
+        assert!(!binding.permits_approximation());
     }
 
     #[test]
     fn negative_tolerance_is_rejected() {
-        let result =
-            PulseNoiseAccuracy::approximate(
-                -1.0,
-            );
+        let result = PulseNoiseAccuracy::approximate(-1.0);
 
         assert!(matches!(
             result,
-            Err(
-                PulseNoiseError::NegativeAccuracyBound {
-                    ..
-                }
-            )
+            Err(PulseNoiseError::NegativeAccuracyBound { .. })
         ));
     }
 
     #[test]
     fn nan_tolerance_is_rejected() {
-        let result =
-            PulseNoiseAccuracy::approximate(
-                f64::NAN,
-            );
+        let result = PulseNoiseAccuracy::approximate(f64::NAN);
 
         assert!(matches!(
             result,
-            Err(
-                PulseNoiseError::NonFiniteValue {
-                    ..
-                }
-            )
+            Err(PulseNoiseError::NonFiniteValue { .. })
         ));
     }
 
     #[test]
     fn infinite_tolerance_is_rejected() {
-        let result =
-            PulseNoiseAccuracy::approximate(
-                f64::INFINITY,
-            );
+        let result = PulseNoiseAccuracy::approximate(f64::INFINITY);
 
         assert!(matches!(
             result,
-            Err(
-                PulseNoiseError::NonFiniteValue {
-                    ..
-                }
-            )
+            Err(PulseNoiseError::NonFiniteValue { .. })
         ));
     }
 
     #[test]
     fn zero_tolerance_is_allowed() {
-        let result =
-            PulseNoiseAccuracy::approximate(
-                0.0,
-            )
-            .expect(
-                "zero tolerance is finite and non-negative",
-            );
+        let result = PulseNoiseAccuracy::approximate(0.0)
+            .expect("zero tolerance is finite and non-negative");
 
-        assert_eq!(
-            result,
-            PulseNoiseAccuracy::Approximate {
-                tolerance: 0.0,
-            },
-        );
+        assert_eq!(result, PulseNoiseAccuracy::Approximate { tolerance: 0.0 },);
     }
 
     #[test]
     fn invalid_confidence_is_rejected() {
-        assert!(
-            PulseNoiseAccuracy::statistical(
-                0.0,
-            )
-            .is_err()
-        );
+        assert!(PulseNoiseAccuracy::statistical(0.0,).is_err());
 
-        assert!(
-            PulseNoiseAccuracy::statistical(
-                1.0,
-            )
-            .is_err()
-        );
+        assert!(PulseNoiseAccuracy::statistical(1.0,).is_err());
 
-        assert!(
-            PulseNoiseAccuracy::statistical(
-                f64::NAN,
-            )
-            .is_err()
-        );
+        assert!(PulseNoiseAccuracy::statistical(f64::NAN,).is_err());
     }
 
     #[test]
     fn valid_statistical_accuracy_is_accepted() {
-        let accuracy =
-            PulseNoiseAccuracy::statistical(
-                0.99,
-            )
-            .expect(
-                "0.99 is a valid confidence",
-            );
+        let accuracy = PulseNoiseAccuracy::statistical(0.99).expect("0.99 is a valid confidence");
 
-        assert!(
-            accuracy
-                .permits_approximation()
-        );
+        assert!(accuracy.permits_approximation());
     }
 
     #[test]
     fn metadata_is_deterministic() {
-        let mut metadata =
-            PulseNoiseMetadata::new();
+        let mut metadata = PulseNoiseMetadata::new();
 
         metadata
             .insert("z", "last")
@@ -1904,98 +1596,57 @@ mod tests {
             .insert("a", "first")
             .expect("metadata must be valid");
 
-        let keys: Vec<&str> =
-            metadata
-                .iter()
-                .map(|(key, _)| key)
-                .collect();
+        let keys: Vec<&str> = metadata.iter().map(|(key, _)| key).collect();
 
-        assert_eq!(
-            keys,
-            vec!["a", "z"],
-        );
+        assert_eq!(keys, vec!["a", "z"],);
     }
 
     #[test]
     fn empty_metadata_key_is_rejected() {
-        let mut metadata =
-            PulseNoiseMetadata::new();
+        let mut metadata = PulseNoiseMetadata::new();
 
-        let result =
-            metadata.insert("   ", "value");
+        let result = metadata.insert("   ", "value");
 
-        assert_eq!(
-            result,
-            Err(
-                PulseNoiseError::InvalidMetadataKey,
-            ),
-        );
+        assert_eq!(result, Err(PulseNoiseError::InvalidMetadataKey,),);
     }
 
     #[test]
     fn empty_metadata_value_is_rejected() {
-        let mut metadata =
-            PulseNoiseMetadata::new();
+        let mut metadata = PulseNoiseMetadata::new();
 
-        let result =
-            metadata.insert("key", "   ");
+        let result = metadata.insert("key", "   ");
 
-        assert_eq!(
-            result,
-            Err(
-                PulseNoiseError::EmptyMetadataValue,
-            ),
-        );
+        assert_eq!(result, Err(PulseNoiseError::EmptyMetadataValue,),);
     }
 
     #[test]
     fn metadata_replacement_is_explicit() {
-        let mut metadata =
-            PulseNoiseMetadata::new();
+        let mut metadata = PulseNoiseMetadata::new();
+
+        assert_eq!(metadata.insert("key", "first").expect("first insert"), None,);
 
         assert_eq!(
-            metadata
-                .insert("key", "first")
-                .expect("first insert"),
-            None,
-        );
-
-        assert_eq!(
-            metadata
-                .insert("key", "second")
-                .expect("replacement"),
+            metadata.insert("key", "second").expect("replacement"),
             Some("first".to_owned()),
         );
 
-        assert_eq!(
-            metadata.get("key"),
-            Some("second"),
-        );
+        assert_eq!(metadata.get("key"), Some("second"),);
     }
 
     #[test]
     fn binding_can_use_explicit_targets() {
         let canonical = pulse();
 
-        let binding =
-            PulseNoiseBinding::channel_on_qubits(
-                &canonical,
-                ChannelId::new(3),
-                [
-                    QubitId::new(1),
-                    QubitId::new(4),
-                ],
-            )
-            .expect(
-                "explicit target binding must be valid",
-            );
+        let binding = PulseNoiseBinding::channel_on_qubits(
+            &canonical,
+            ChannelId::new(3),
+            [QubitId::new(1), QubitId::new(4)],
+        )
+        .expect("explicit target binding must be valid");
 
         assert_eq!(
             binding.explicit_qubits(),
-            &[
-                QubitId::new(1),
-                QubitId::new(4),
-            ],
+            &[QubitId::new(1), QubitId::new(4),],
         );
     }
 
@@ -2003,14 +1654,8 @@ mod tests {
     fn binding_can_use_model_noise() {
         let canonical = pulse();
 
-        let binding =
-            PulseNoiseBinding::model(
-                &canonical,
-                NoiseModelId::new(5),
-            )
-            .expect(
-                "model binding must be valid",
-            );
+        let binding = PulseNoiseBinding::model(&canonical, NoiseModelId::new(5))
+            .expect("model binding must be valid");
 
         assert!(binding.source().is_model());
     }
@@ -2019,96 +1664,52 @@ mod tests {
     fn binding_can_reference_calibration() {
         let canonical = pulse();
 
-        let binding =
-            PulseNoiseBinding::channel(
-                &canonical,
-                ChannelId::new(3),
-            )
+        let binding = PulseNoiseBinding::channel(&canonical, ChannelId::new(3))
             .expect("binding must be valid")
-            .with_calibration(
-                CalibrationId::new(9),
-            );
+            .with_calibration(CalibrationId::new(9));
 
-        assert_eq!(
-            binding.calibration(),
-            Some(CalibrationId::new(9)),
-        );
+        assert_eq!(binding.calibration(), Some(CalibrationId::new(9)),);
     }
 
     #[test]
     fn binding_can_declare_approximation() {
         let canonical = pulse();
 
-        let binding =
-            PulseNoiseBinding::channel(
-                &canonical,
-                ChannelId::new(3),
-            )
+        let binding = PulseNoiseBinding::channel(&canonical, ChannelId::new(3))
             .expect("binding must be valid")
             .with_accuracy(
-                PulseNoiseAccuracy::approximate(
-                    1.0e-9,
-                )
-                .expect(
-                    "positive finite tolerance",
-                ),
+                PulseNoiseAccuracy::approximate(1.0e-9).expect("positive finite tolerance"),
             )
-            .expect(
-                "accuracy contract must be valid",
-            );
+            .expect("accuracy contract must be valid");
 
-        assert!(
-            binding.permits_approximation()
-        );
+        assert!(binding.permits_approximation());
 
-        assert!(
-            !binding.requires_exact_realization()
-        );
+        assert!(!binding.requires_exact_realization());
     }
 
     #[test]
     fn integration_view_validates_identity() {
         let canonical = pulse();
 
-        let binding =
-            PulseNoiseBinding::channel(
-                &canonical,
-                ChannelId::new(3),
-            )
+        let binding = PulseNoiseBinding::channel(&canonical, ChannelId::new(3))
             .expect("binding must be valid");
 
-        let view =
-            PulseNoiseView::new(
-                &canonical,
-                &binding,
-            )
-            .expect(
-                "matching pulse and binding must validate",
-            );
+        let view = PulseNoiseView::new(&canonical, &binding)
+            .expect("matching pulse and binding must validate");
 
-        assert_eq!(
-            view.pulse_id(),
-            canonical.id(),
-        );
+        assert_eq!(view.pulse_id(), canonical.id(),);
 
-        assert_eq!(
-            view.source().channel_id(),
-            Some(ChannelId::new(3)),
-        );
+        assert_eq!(view.source().channel_id(), Some(ChannelId::new(3)),);
     }
 
     #[test]
     fn pulse_target_can_remain_independent() {
-        let target =
-            PulseNoiseTarget::global();
+        let target = PulseNoiseTarget::global();
 
         assert!(target.is_global());
 
-        let canonical_target =
-            PulseTarget::global();
+        let canonical_target = PulseTarget::global();
 
-        assert!(
-            canonical_target.is_global()
-        );
+        assert!(canonical_target.is_global());
     }
 }

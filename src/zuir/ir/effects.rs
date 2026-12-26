@@ -276,43 +276,27 @@ impl EffectDefinition {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EffectError {
     /// An effect name is malformed.
-    InvalidEffectName {
-        name: String,
-        reason: String,
-    },
+    InvalidEffectName { name: String, reason: String },
 
     /// A deserialized effect set contains an invalid name.
-    InvalidEffectSet {
-        name: String,
-        reason: String,
-    },
+    InvalidEffectSet { name: String, reason: String },
 
     /// A policy explicitly forbids a declared effect.
-    ForbiddenEffect {
-        effect: String,
-    },
+    ForbiddenEffect { effect: String },
 
     /// The policy requires an effect to be present.
-    MissingRequiredEffect {
-        effect: String,
-    },
+    MissingRequiredEffect { effect: String },
 
     /// The policy rejects effect names not present in its allow-list.
-    EffectNotAllowed {
-        effect: String,
-    },
+    EffectNotAllowed { effect: String },
 
     /// An effect was required to be registered, but no definition was
     /// available to the caller's registry or policy.
-    UnknownEffect {
-        effect: String,
-    },
+    UnknownEffect { effect: String },
 
     /// The effect summary is not sufficiently complete for the requested
     /// operation, such as proving that a computation is pure.
-    IncompleteEffectInformation {
-        context: String,
-    },
+    IncompleteEffectInformation { context: String },
 }
 
 impl fmt::Display for EffectError {
@@ -539,10 +523,7 @@ pub struct EffectSummary {
 impl EffectSummary {
     /// Construct a summary from a set and completeness state.
     #[must_use]
-    pub const fn new(
-        effects: EffectSet,
-        completeness: EffectCompleteness,
-    ) -> Self {
+    pub const fn new(effects: EffectSet, completeness: EffectCompleteness) -> Self {
         Self {
             effects,
             completeness,
@@ -727,7 +708,8 @@ impl EffectPolicy {
             return Err(EffectError::IncompleteEffectInformation {
                 context: "this policy requires registry-backed validation; \
                           call validate_with_registry with an authoritative \
-                          definition lookup".to_owned(),
+                          definition lookup"
+                    .to_owned(),
             });
         }
 
@@ -740,11 +722,7 @@ impl EffectPolicy {
     /// `lookup` should query the authoritative dialect/effect registry.
     /// The closure is intentionally passed in rather than storing executable
     /// callbacks in a serializable policy.
-    pub fn validate_with_registry<F>(
-        &self,
-        effects: &EffectSet,
-        mut lookup: F,
-    ) -> EffectResult<()>
+    pub fn validate_with_registry<F>(&self, effects: &EffectSet, mut lookup: F) -> EffectResult<()>
     where
         F: FnMut(&QualifiedName) -> Option<EffectDefinition>,
     {
@@ -768,10 +746,9 @@ impl EffectPolicy {
                 }
             }
 
-            let definition =
-                lookup(effect).ok_or_else(|| EffectError::UnknownEffect {
-                    effect: effect.to_string(),
-                })?;
+            let definition = lookup(effect).ok_or_else(|| EffectError::UnknownEffect {
+                effect: effect.to_string(),
+            })?;
 
             definition.validate()?;
 
@@ -803,9 +780,7 @@ impl EffectPolicy {
 ///
 /// This does not verify the operation's actual semantics, dialect contract,
 /// or whole-program effect completeness.
-pub fn validate_operation_effects(
-    operation: &ZuirOperation,
-) -> EffectResult<()> {
+pub fn validate_operation_effects(operation: &ZuirOperation) -> EffectResult<()> {
     EffectSet::from_operation(operation).map(|_| ())
 }
 
@@ -813,9 +788,7 @@ pub fn validate_operation_effects(
 ///
 /// A declaration is not a whole-program effect analysis. The returned summary
 /// therefore does not claim completeness or prove purity.
-pub fn declared_operation_effects(
-    operation: &ZuirOperation,
-) -> EffectResult<EffectSummary> {
+pub fn declared_operation_effects(operation: &ZuirOperation) -> EffectResult<EffectSummary> {
     let effects = EffectSet::from_operation(operation)?;
     Ok(EffectSummary::new(effects, EffectCompleteness::Partial))
 }
@@ -847,19 +820,14 @@ mod tests {
         let first = effect(&["core", "memory_read"]);
         let second = effect(&["core", "io"]);
 
-        let set = EffectSet::from_names([
-            first.clone(),
-            second.clone(),
-            first.clone(),
-        ])
-        .expect("valid names should be accepted");
+        let set = EffectSet::from_names([first.clone(), second.clone(), first.clone()])
+            .expect("valid names should be accepted");
 
         assert_eq!(set.len(), 2);
         assert!(set.contains(&first));
         assert!(set.contains(&second));
 
-        let ordered: Vec<String> =
-            set.iter().map(ToString::to_string).collect();
+        let ordered: Vec<String> = set.iter().map(ToString::to_string).collect();
 
         let mut sorted = ordered.clone();
         sorted.sort();
@@ -895,17 +863,13 @@ mod tests {
 
     #[test]
     fn allow_list_rejects_unlisted_effects() {
-        let allowed = EffectSet::from_names([
-            effect(&["core", "memory_read"]),
-        ])
-        .expect("valid effect names");
+        let allowed =
+            EffectSet::from_names([effect(&["core", "memory_read"])]).expect("valid effect names");
 
         let policy = EffectPolicy::allow_only(allowed);
 
-        let declared = EffectSet::from_names([
-            effect(&["core", "io"]),
-        ])
-        .expect("valid effect names");
+        let declared =
+            EffectSet::from_names([effect(&["core", "io"])]).expect("valid effect names");
 
         assert!(matches!(
             policy.validate(&declared),
@@ -918,12 +882,9 @@ mod tests {
         let mut policy = EffectPolicy::permissive();
         let forbidden = effect(&["core", "io"]);
 
-        policy
-            .forbid(forbidden.clone())
-            .expect("valid effect name");
+        policy.forbid(forbidden.clone()).expect("valid effect name");
 
-        let declared =
-            EffectSet::from_names([forbidden]).expect("valid effect name");
+        let declared = EffectSet::from_names([forbidden]).expect("valid effect name");
 
         assert!(matches!(
             policy.validate(&declared),
@@ -947,19 +908,14 @@ mod tests {
 
     #[test]
     fn registry_validation_rejects_unknown_effects() {
-        let declared = EffectSet::from_names([
-            effect(&["example", "custom_effect"]),
-        ])
-        .expect("valid effect name");
+        let declared = EffectSet::from_names([effect(&["example", "custom_effect"])])
+            .expect("valid effect name");
 
         let policy = EffectPolicy::permissive();
 
         let result = policy.validate_with_registry(&declared, |_| None);
 
-        assert!(matches!(
-            result,
-            Err(EffectError::UnknownEffect { .. })
-        ));
+        assert!(matches!(result, Err(EffectError::UnknownEffect { .. })));
     }
 
     #[test]
@@ -973,8 +929,7 @@ mod tests {
         )
         .expect("valid definition");
 
-        let declared =
-            EffectSet::from_names([custom]).expect("valid effect name");
+        let declared = EffectSet::from_names([custom]).expect("valid effect name");
 
         let policy = EffectPolicy::permissive();
 
@@ -987,16 +942,12 @@ mod tests {
 
     #[test]
     fn union_combines_sets_without_duplicate_effects() {
-        let left = EffectSet::from_names([
-            effect(&["core", "memory_read"]),
-        ])
-        .expect("valid effect name");
+        let left =
+            EffectSet::from_names([effect(&["core", "memory_read"])]).expect("valid effect name");
 
-        let right = EffectSet::from_names([
-            effect(&["core", "memory_read"]),
-            effect(&["core", "io"]),
-        ])
-        .expect("valid effect names");
+        let right =
+            EffectSet::from_names([effect(&["core", "memory_read"]), effect(&["core", "io"])])
+                .expect("valid effect names");
 
         let combined = left.union(&right);
 

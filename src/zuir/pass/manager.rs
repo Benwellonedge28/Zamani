@@ -97,7 +97,11 @@ pub struct PassVersion {
 
 impl PassVersion {
     pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
-        Self { major, minor, patch }
+        Self {
+            major,
+            minor,
+            patch,
+        }
     }
 }
 
@@ -116,11 +120,7 @@ pub struct PassDescriptor {
 }
 
 impl PassDescriptor {
-    pub fn new(
-        id: PassId,
-        version: PassVersion,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn new(id: PassId, version: PassVersion, description: impl Into<String>) -> Self {
         Self {
             id,
             version,
@@ -175,11 +175,7 @@ impl PassError {
         }
     }
 
-    pub fn for_pass(
-        kind: PassErrorKind,
-        pass: PassId,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn for_pass(kind: PassErrorKind, pass: PassId, message: impl Into<String>) -> Self {
         Self {
             kind,
             pass: Some(pass),
@@ -339,10 +335,7 @@ impl PassOutcome {
         }
     }
 
-    pub fn preserving(
-        changed: bool,
-        analyses: impl IntoIterator<Item = String>,
-    ) -> Self {
+    pub fn preserving(changed: bool, analyses: impl IntoIterator<Item = String>) -> Self {
         Self {
             changed,
             preserved_analyses: analyses.into_iter().collect(),
@@ -442,11 +435,7 @@ impl PassContext {
 pub trait Pass<I>: Send {
     fn descriptor(&self) -> PassDescriptor;
 
-    fn run(
-        &mut self,
-        ir: &mut I,
-        context: &mut PassContext,
-    ) -> Result<PassOutcome, PassError>;
+    fn run(&mut self, ir: &mut I, context: &mut PassContext) -> Result<PassOutcome, PassError>;
 }
 
 // -----------------------------------------------------------------------------
@@ -542,10 +531,7 @@ impl<I> PassManager<I> {
     ///
     /// The caller must only register an analysis after its provider has
     /// actually computed and stored a valid result for this exact IR state.
-    pub fn with_initial_analyses(
-        mut self,
-        analyses: impl IntoIterator<Item = String>,
-    ) -> Self {
+    pub fn with_initial_analyses(mut self, analyses: impl IntoIterator<Item = String>) -> Self {
         for analysis in analyses {
             self.initial_analyses.mark_available(analysis);
         }
@@ -572,10 +558,7 @@ impl<I> PassManager<I> {
     ///
     /// Registration order defines execution order. If a future pipeline format
     /// is persisted, it must store pass IDs and versions, not vector positions.
-    pub fn add_pass(
-        &mut self,
-        pass: impl Pass<I> + 'static,
-    ) -> Result<(), PassError> {
+    pub fn add_pass(&mut self, pass: impl Pass<I> + 'static) -> Result<(), PassError> {
         let descriptor = pass.descriptor();
 
         if descriptor.description.trim().is_empty() {
@@ -650,9 +633,7 @@ impl<I> PassManager<I> {
 
             let must_verify_before = match self.config.verification {
                 VerificationPolicy::Disabled => false,
-                VerificationPolicy::BeforeRequiredPasses => {
-                    descriptor.requires_verified_input
-                }
+                VerificationPolicy::BeforeRequiredPasses => descriptor.requires_verified_input,
                 VerificationPolicy::BeforeAndAfterEachPass => true,
             };
 
@@ -679,9 +660,7 @@ impl<I> PassManager<I> {
 
             let must_verify_after = match self.config.verification {
                 VerificationPolicy::Disabled => false,
-                VerificationPolicy::BeforeRequiredPasses => {
-                    descriptor.verifies_output
-                }
+                VerificationPolicy::BeforeRequiredPasses => descriptor.verifies_output,
                 VerificationPolicy::BeforeAndAfterEachPass => true,
             };
 
@@ -697,8 +676,7 @@ impl<I> PassManager<I> {
                 let before = analyses.available().clone();
 
                 for analysis in before {
-                    let explicitly_preserved =
-                        outcome.preserved_analyses.contains(&analysis);
+                    let explicitly_preserved = outcome.preserved_analyses.contains(&analysis);
 
                     let explicitly_invalidated =
                         descriptor.invalidated_analyses.contains(&analysis);
@@ -767,14 +745,12 @@ impl<I> PassManager<I> {
             )
         })?;
 
-        verifier
-            .verify(ir)
-            .map_err(|error| {
-                PassError::for_pass(
-                    PassErrorKind::VerificationFailed,
-                    pass.clone(),
-                    error.to_string(),
-                )
-            })
+        verifier.verify(ir).map_err(|error| {
+            PassError::for_pass(
+                PassErrorKind::VerificationFailed,
+                pass.clone(),
+                error.to_string(),
+            )
+        })
     }
 }

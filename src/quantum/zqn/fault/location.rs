@@ -529,14 +529,13 @@ impl FaultLocation {
 
         resources.sort_unstable();
 
-        if let Some((duplicate, _)) = resources
-            .windows(2)
-            .find_map(|window| match window {
-                [left, right] if left == right => Some((*left, *right)),
-                _ => None,
-            })
-        {
-            return Err(FaultLocationError::DuplicateResource { resource: duplicate });
+        if let Some((duplicate, _)) = resources.windows(2).find_map(|window| match window {
+            [left, right] if left == right => Some((*left, *right)),
+            _ => None,
+        }) {
+            return Err(FaultLocationError::DuplicateResource {
+                resource: duplicate,
+            });
         }
 
         if resources.len() == 1 {
@@ -641,9 +640,7 @@ impl FaultLocation {
         match self {
             Self::Qubit(QubitRef::Logical(_)) => true,
             Self::Qubit(QubitRef::Physical(_)) => false,
-            Self::Qubits(resources) => resources
-                .iter()
-                .all(|resource| resource.is_logical()),
+            Self::Qubits(resources) => resources.iter().all(|resource| resource.is_logical()),
             Self::Global => false,
         }
     }
@@ -657,9 +654,7 @@ impl FaultLocation {
         match self {
             Self::Qubit(QubitRef::Physical(_)) => true,
             Self::Qubit(QubitRef::Logical(_)) => false,
-            Self::Qubits(resources) => resources
-                .iter()
-                .all(|resource| resource.is_physical()),
+            Self::Qubits(resources) => resources.iter().all(|resource| resource.is_physical()),
             Self::Global => false,
         }
     }
@@ -995,7 +990,10 @@ impl fmt::Display for FaultLocationError {
                 write!(formatter, "fault location resource set must not be empty")
             }
             Self::DuplicateResource { resource } => {
-                write!(formatter, "fault location contains duplicate resource {resource}")
+                write!(
+                    formatter,
+                    "fault location contains duplicate resource {resource}"
+                )
             }
             Self::NonCanonicalOrder => {
                 write!(
@@ -1121,13 +1119,8 @@ mod tests {
 
     #[test]
     fn multi_resource_location_is_sorted_deterministically() {
-        let location = FaultLocation::qubits([
-            logical(9),
-            logical(2),
-            logical(5),
-            logical(1),
-        ])
-        .expect("location should be valid");
+        let location = FaultLocation::qubits([logical(9), logical(2), logical(5), logical(1)])
+            .expect("location should be valid");
 
         let resources: Vec<_> = location.resources().collect();
 
@@ -1163,11 +1156,7 @@ mod tests {
 
     #[test]
     fn duplicate_resource_is_rejected() {
-        let result = FaultLocation::qubits([
-            logical(1),
-            logical(2),
-            logical(1),
-        ]);
+        let result = FaultLocation::qubits([logical(1), logical(2), logical(1)]);
 
         assert_eq!(
             result,
@@ -1179,10 +1168,7 @@ mod tests {
 
     #[test]
     fn physical_duplicate_is_rejected() {
-        let result = FaultLocation::qubits([
-            physical(3),
-            physical(3),
-        ]);
+        let result = FaultLocation::qubits([physical(3), physical(3)]);
 
         assert_eq!(
             result,
@@ -1210,9 +1196,8 @@ mod tests {
 
     #[test]
     fn membership_is_deterministic() {
-        let location =
-            FaultLocation::qubits([physical(9), physical(1), physical(7)])
-                .expect("location should be valid");
+        let location = FaultLocation::qubits([physical(9), physical(1), physical(7)])
+            .expect("location should be valid");
 
         assert!(location.contains_physical_qubit(PhysicalQubitId::new(1)));
         assert!(location.contains_physical_qubit(PhysicalQubitId::new(7)));
@@ -1225,21 +1210,13 @@ mod tests {
 
     #[test]
     fn logical_and_physical_iterators_are_non_allocating_views() {
-        let location = FaultLocation::qubits([
-            logical(1),
-            physical(2),
-            logical(3),
-            physical(4),
-        ])
-        .expect("mixed location should be valid");
+        let location = FaultLocation::qubits([logical(1), physical(2), logical(3), physical(4)])
+            .expect("mixed location should be valid");
 
         let logicals: Vec<_> = location.logical_resources().collect();
         let physicals: Vec<_> = location.physical_resources().collect();
 
-        assert_eq!(
-            logicals,
-            vec![QubitId::new(1), QubitId::new(3)]
-        );
+        assert_eq!(logicals, vec![QubitId::new(1), QubitId::new(3)]);
         assert_eq!(
             physicals,
             vec![PhysicalQubitId::new(2), PhysicalQubitId::new(4)]
@@ -1248,9 +1225,8 @@ mod tests {
 
     #[test]
     fn first_and_last_resource_follow_canonical_order() {
-        let location =
-            FaultLocation::qubits([logical(8), logical(2), logical(5)])
-                .expect("location should be valid");
+        let location = FaultLocation::qubits([logical(8), logical(2), logical(5)])
+            .expect("location should be valid");
 
         assert_eq!(location.first_resource(), Some(logical(2)));
         assert_eq!(location.last_resource(), Some(logical(8)));
@@ -1268,25 +1244,20 @@ mod tests {
 
     #[test]
     fn canonical_multi_resource_slice_is_available_without_copy() {
-        let location =
-            FaultLocation::qubits([logical(7), logical(3), logical(9)])
-                .expect("location should be valid");
+        let location = FaultLocation::qubits([logical(7), logical(3), logical(9)])
+            .expect("location should be valid");
 
         let slice = location
             .resource_slice()
             .expect("multi-resource location has a slice");
 
-        assert_eq!(
-            slice,
-            &[logical(3), logical(7), logical(9)]
-        );
+        assert_eq!(slice, &[logical(3), logical(7), logical(9)]);
     }
 
     #[test]
     fn normalized_location_is_idempotent() {
-        let original =
-            FaultLocation::qubits([logical(8), logical(1), logical(4)])
-                .expect("location should be valid");
+        let original = FaultLocation::qubits([logical(8), logical(1), logical(4)])
+            .expect("location should be valid");
 
         let normalized = original
             .normalized()
@@ -1297,9 +1268,8 @@ mod tests {
 
     #[test]
     fn resource_iterator_is_exact_size() {
-        let location =
-            FaultLocation::qubits([logical(1), logical(2), logical(3)])
-                .expect("location should be valid");
+        let location = FaultLocation::qubits([logical(1), logical(2), logical(3)])
+            .expect("location should be valid");
 
         let mut iter = location.resources();
 
@@ -1342,12 +1312,8 @@ mod tests {
 
     #[test]
     fn vec_conversion_is_normalized() {
-        let location = FaultLocation::try_from(vec![
-            logical(6),
-            logical(1),
-            logical(4),
-        ])
-        .expect("vector should produce a valid location");
+        let location = FaultLocation::try_from(vec![logical(6), logical(1), logical(4)])
+            .expect("vector should produce a valid location");
 
         assert_eq!(
             location.resources().collect::<Vec<_>>(),
@@ -1371,8 +1337,7 @@ mod tests {
     #[test]
     fn boundary_identifier_values_are_supported() {
         let logical_location = FaultLocation::logical(QubitId::new(usize::MAX));
-        let physical_location =
-            FaultLocation::physical(PhysicalQubitId::new(usize::MAX));
+        let physical_location = FaultLocation::physical(PhysicalQubitId::new(usize::MAX));
 
         assert_eq!(
             logical_location.single_resource(),
@@ -1386,11 +1351,8 @@ mod tests {
 
     #[test]
     fn boundary_identifiers_do_not_overflow_location_logic() {
-        let location = FaultLocation::qubits([
-            logical(usize::MAX - 1),
-            logical(usize::MAX),
-        ])
-        .expect("maximum representable identifiers should be valid");
+        let location = FaultLocation::qubits([logical(usize::MAX - 1), logical(usize::MAX)])
+            .expect("maximum representable identifiers should be valid");
 
         assert_eq!(location.resource_count(), 2);
         assert!(location.contains_logical_qubit(QubitId::new(usize::MAX)));
@@ -1399,13 +1361,10 @@ mod tests {
 
     #[test]
     fn ordering_is_canonical() {
-        let a =
-            FaultLocation::qubits([logical(1), physical(2)])
-                .expect("location should be valid");
+        let a = FaultLocation::qubits([logical(1), physical(2)]).expect("location should be valid");
 
         let b =
-            FaultLocation::qubits([physical(2), logical(1)])
-                .expect("location should normalize");
+            FaultLocation::qubits([physical(2), logical(1)]).expect("location should normalize");
 
         assert_eq!(a, b);
         assert_eq!(a.cmp(&b), std::cmp::Ordering::Equal);
@@ -1418,10 +1377,7 @@ mod tests {
             Err(FaultLocationError::EmptyResourceSet)
         );
 
-        assert_ne!(
-            FaultLocation::global(),
-            FaultLocation::qubit(logical(0))
-        );
+        assert_ne!(FaultLocation::global(), FaultLocation::qubit(logical(0)));
     }
 
     #[test]
@@ -1443,9 +1399,7 @@ mod tests {
     #[test]
     fn from_iterator_contract_works() {
         let result: Result<FaultLocation, FaultLocationError> =
-            [logical(5), logical(1), logical(3)]
-                .into_iter()
-                .collect();
+            [logical(5), logical(1), logical(3)].into_iter().collect();
 
         let location = result.expect("iterator should construct a location");
 

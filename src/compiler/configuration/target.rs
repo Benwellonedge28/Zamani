@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -76,10 +75,7 @@ pub const TARGET_DESCRIPTOR_API_VERSION: u16 = 2;
 // VALIDATION
 // ============================================================================
 
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), TargetError> {
+fn validate_text(field: &'static str, value: &str) -> Result<(), TargetError> {
     if value.trim().is_empty() {
         return Err(TargetError::EmptyField { field });
     }
@@ -109,10 +105,7 @@ fn validate_identifier(value: &str) -> Result<(), TargetError> {
     if !value.bytes().all(|byte| {
         byte.is_ascii_lowercase()
             || byte.is_ascii_digit()
-            || matches!(
-                byte,
-                b'-' | b'_' | b'.' | b':' | b'/' | b'+'
-            )
+            || matches!(byte, b'-' | b'_' | b'.' | b':' | b'/' | b'+')
     }) {
         return Err(TargetError::InvalidIdentifier {
             value: value.to_owned(),
@@ -123,10 +116,7 @@ fn validate_identifier(value: &str) -> Result<(), TargetError> {
     Ok(())
 }
 
-fn validate_optional_text(
-    field: &'static str,
-    value: Option<&str>,
-) -> Result<(), TargetError> {
+fn validate_optional_text(field: &'static str, value: Option<&str>) -> Result<(), TargetError> {
     if let Some(value) = value {
         validate_text(field, value)?;
     }
@@ -153,19 +143,13 @@ fn validate_decimal(value: &str) -> Result<(), TargetError> {
     let integer = parts.next().unwrap_or_default();
     let fraction = parts.next();
 
-    let valid_integer =
-        !integer.is_empty()
-            && integer.bytes().all(|b| b.is_ascii_digit());
+    let valid_integer = !integer.is_empty() && integer.bytes().all(|b| b.is_ascii_digit());
 
     let valid_fraction = fraction.is_none_or(|fraction| {
-        !fraction.is_empty()
-            && fraction.bytes().all(|b| b.is_ascii_digit())
+        !fraction.is_empty() && fraction.bytes().all(|b| b.is_ascii_digit())
     });
 
-    if parts.next().is_some()
-        || !valid_integer
-        || !valid_fraction
-    {
+    if parts.next().is_some() || !valid_integer || !valid_fraction {
         return Err(TargetError::InvalidDecimal {
             value: value.to_owned(),
         });
@@ -362,13 +346,9 @@ impl TargetProperty {
 
             Self::Decimal(value) => validate_decimal(value),
 
-            Self::Identifier(value) => {
-                validate_identifier(value)
-            }
+            Self::Identifier(value) => validate_identifier(value),
 
-            Self::Boolean(_)
-            | Self::Integer(_)
-            | Self::Unsigned(_) => Ok(()),
+            Self::Boolean(_) | Self::Integer(_) | Self::Unsigned(_) => Ok(()),
 
             Self::List(values) => {
                 for value in values {
@@ -433,10 +413,7 @@ pub struct TargetDescriptor {
 
 impl TargetDescriptor {
     /// Starts construction of an immutable target descriptor.
-    pub fn builder(
-        id: TargetId,
-        display_name: impl Into<String>,
-    ) -> TargetDescriptorBuilder {
+    pub fn builder(id: TargetId, display_name: impl Into<String>) -> TargetDescriptorBuilder {
         TargetDescriptorBuilder::new(id, display_name)
     }
 
@@ -516,10 +493,7 @@ impl TargetDescriptor {
     }
 
     #[must_use]
-    pub fn declares_artifact_format(
-        &self,
-        format: &ArtifactFormat,
-    ) -> bool {
+    pub fn declares_artifact_format(&self, format: &ArtifactFormat) -> bool {
         self.artifact_formats.contains(format)
     }
 
@@ -562,9 +536,7 @@ impl TargetDescriptor {
             validate_identifier(key)?;
 
             if !key.contains(':') {
-                return Err(TargetError::UnqualifiedExtension {
-                    key: key.clone(),
-                });
+                return Err(TargetError::UnqualifiedExtension { key: key.clone() });
             }
 
             value.validate()?;
@@ -577,83 +549,48 @@ impl TargetDescriptor {
     ///
     /// This is a compatibility adapter, not an authoritative target
     /// registry or backend capability declaration.
-    pub fn from_legacy(
-        target: &CompilationTarget,
-    ) -> Result<Self, TargetError> {
+    pub fn from_legacy(target: &CompilationTarget) -> Result<Self, TargetError> {
         let builder = match target {
             CompilationTarget::X86_64Linux => {
-                Self::builder(
-                    TargetId::new("x86_64-linux")?,
-                    "x86-64 Linux",
-                )
-                .architecture("x86_64")
-                .operating_system("linux")
+                Self::builder(TargetId::new("x86_64-linux")?, "x86-64 Linux")
+                    .architecture("x86_64")
+                    .operating_system("linux")
             }
 
             CompilationTarget::Arm64 => {
-                Self::builder(
-                    TargetId::new("aarch64")?,
-                    "AArch64",
-                )
-                .architecture("aarch64")
+                Self::builder(TargetId::new("aarch64")?, "AArch64").architecture("aarch64")
             }
 
             CompilationTarget::Wasm32 => {
-                Self::builder(
-                    TargetId::new("wasm32")?,
-                    "WebAssembly 32-bit",
-                )
-                .architecture("wasm32")
-                .artifact_format(ArtifactFormat::new("wasm")?)
+                Self::builder(TargetId::new("wasm32")?, "WebAssembly 32-bit")
+                    .architecture("wasm32")
+                    .artifact_format(ArtifactFormat::new("wasm")?)
             }
 
             CompilationTarget::RiscV => {
-                Self::builder(
-                    TargetId::new("riscv")?,
-                    "RISC-V",
-                )
-                .architecture("riscv")
+                Self::builder(TargetId::new("riscv")?, "RISC-V").architecture("riscv")
             }
 
-            CompilationTarget::QASM => {
-                Self::builder(
-                    TargetId::new("qasm")?,
-                    "OpenQASM",
-                )
+            CompilationTarget::QASM => Self::builder(TargetId::new("qasm")?, "OpenQASM")
                 .role(TargetRole::new("quantum")?)
-                .artifact_format(ArtifactFormat::new("qasm")?)
-            }
+                .artifact_format(ArtifactFormat::new("qasm")?),
 
             CompilationTarget::NanoControl => {
-                Self::builder(
-                    TargetId::new("nano-control")?,
-                    "NanoControl",
-                )
+                Self::builder(TargetId::new("nano-control")?, "NanoControl")
             }
 
             CompilationTarget::MTSBytecode => {
-                Self::builder(
-                    TargetId::new("mts-bytecode")?,
-                    "MTS Bytecode",
-                )
-                .role(
-                    TargetRole::new("intermediate-representation")?,
-                )
-                .artifact_format(
-                    ArtifactFormat::new("mts-bytecode")?,
-                )
+                Self::builder(TargetId::new("mts-bytecode")?, "MTS Bytecode")
+                    .role(TargetRole::new("intermediate-representation")?)
+                    .artifact_format(ArtifactFormat::new("mts-bytecode")?)
             }
 
-            CompilationTarget::LLVMIR => {
-                Self::builder(
-                    TargetId::new("llvm-ir")?,
-                    "LLVM Intermediate Representation",
-                )
-                .role(
-                    TargetRole::new("intermediate-representation")?,
-                )
-                .artifact_format(ArtifactFormat::new("llvm-ir")?)
-            }
+            CompilationTarget::LLVMIR => Self::builder(
+                TargetId::new("llvm-ir")?,
+                "LLVM Intermediate Representation",
+            )
+            .role(TargetRole::new("intermediate-representation")?)
+            .artifact_format(ArtifactFormat::new("llvm-ir")?),
 
             CompilationTarget::UniversalIRExport(name) => {
                 let normalized = name.trim().to_ascii_lowercase();
@@ -668,12 +605,8 @@ impl TargetDescriptor {
                     TargetId::new(format!("ir-export:{normalized}"))?,
                     format!("Universal IR Export: {name}"),
                 )
-                .role(
-                    TargetRole::new("intermediate-representation")?,
-                )
-                .artifact_format(
-                    ArtifactFormat::new(&normalized)?,
-                )
+                .role(TargetRole::new("intermediate-representation")?)
+                .artifact_format(ArtifactFormat::new(&normalized)?)
             }
         };
 
@@ -710,10 +643,7 @@ pub struct TargetDescriptorBuilder {
 }
 
 impl TargetDescriptorBuilder {
-    pub fn new(
-        id: TargetId,
-        display_name: impl Into<String>,
-    ) -> Self {
+    pub fn new(id: TargetId, display_name: impl Into<String>) -> Self {
         Self {
             id,
             display_name: display_name.into(),
@@ -747,84 +677,52 @@ impl TargetDescriptorBuilder {
         self
     }
 
-    pub fn architecture(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn architecture(mut self, value: impl Into<String>) -> Self {
         self.architecture = Some(value.into());
         self
     }
 
-    pub fn vendor(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn vendor(mut self, value: impl Into<String>) -> Self {
         self.vendor = Some(value.into());
         self
     }
 
-    pub fn operating_system(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn operating_system(mut self, value: impl Into<String>) -> Self {
         self.operating_system = Some(value.into());
         self
     }
 
-    pub fn environment(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn environment(mut self, value: impl Into<String>) -> Self {
         self.environment = Some(value.into());
         self
     }
 
-    pub fn abi(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn abi(mut self, value: impl Into<String>) -> Self {
         self.abi = Some(value.into());
         self
     }
 
-    pub fn target_triple(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn target_triple(mut self, value: impl Into<String>) -> Self {
         self.target_triple = Some(value.into());
         self
     }
 
-    pub fn data_layout(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn data_layout(mut self, value: impl Into<String>) -> Self {
         self.data_layout = Some(value.into());
         self
     }
 
-    pub fn artifact_format(
-        mut self,
-        format: ArtifactFormat,
-    ) -> Self {
+    pub fn artifact_format(mut self, format: ArtifactFormat) -> Self {
         self.artifact_formats.push(format);
         self
     }
 
-    pub fn property(
-        mut self,
-        key: impl Into<String>,
-        value: TargetProperty,
-    ) -> Self {
+    pub fn property(mut self, key: impl Into<String>, value: TargetProperty) -> Self {
         self.properties.push((key.into(), value));
         self
     }
 
-    pub fn extension(
-        mut self,
-        key: impl Into<String>,
-        value: TargetProperty,
-    ) -> Self {
+    pub fn extension(mut self, key: impl Into<String>, value: TargetProperty) -> Self {
         self.extensions.push((key.into(), value));
         self
     }
@@ -897,43 +795,23 @@ fn collect_unique_properties(
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TargetError {
-    EmptyField {
-        field: &'static str,
-    },
+    EmptyField { field: &'static str },
 
-    ControlCharacter {
-        field: &'static str,
-    },
+    ControlCharacter { field: &'static str },
 
-    InvalidIdentifier {
-        value: String,
-        reason: String,
-    },
+    InvalidIdentifier { value: String, reason: String },
 
-    InvalidDecimal {
-        value: String,
-    },
+    InvalidDecimal { value: String },
 
-    InvalidTargetTriple {
-        value: String,
-    },
+    InvalidTargetTriple { value: String },
 
-    DuplicateProperty {
-        key: String,
-    },
+    DuplicateProperty { key: String },
 
-    UnqualifiedExtension {
-        key: String,
-    },
+    UnqualifiedExtension { key: String },
 
-    UnsupportedApiVersion {
-        supplied: u16,
-        supported: u16,
-    },
+    UnsupportedApiVersion { supplied: u16, supported: u16 },
 
-    InvalidLegacyTarget {
-        reason: String,
-    },
+    InvalidLegacyTarget { reason: String },
 }
 
 impl fmt::Display for TargetError {
@@ -1028,20 +906,17 @@ mod tests {
 
     #[test]
     fn target_role_is_extensible() {
-        let role = TargetRole::new("future-computation-model")
-            .expect("valid role");
+        let role = TargetRole::new("future-computation-model").expect("valid role");
 
         assert_eq!(role.as_str(), "future-computation-model");
     }
 
     #[test]
     fn descriptor_preserves_unknown_information() {
-        let descriptor = TargetDescriptor::builder(
-            TargetId::new("future:target").unwrap(),
-            "Future Target",
-        )
-        .build()
-        .unwrap();
+        let descriptor =
+            TargetDescriptor::builder(TargetId::new("future:target").unwrap(), "Future Target")
+                .build()
+                .unwrap();
 
         assert_eq!(descriptor.architecture(), None);
         assert_eq!(descriptor.vendor(), None);
@@ -1052,14 +927,12 @@ mod tests {
 
     #[test]
     fn descriptor_separates_architecture_and_operating_system() {
-        let descriptor = TargetDescriptor::builder(
-            TargetId::new("aarch64-linux").unwrap(),
-            "AArch64 Linux",
-        )
-        .architecture("aarch64")
-        .operating_system("linux")
-        .build()
-        .unwrap();
+        let descriptor =
+            TargetDescriptor::builder(TargetId::new("aarch64-linux").unwrap(), "AArch64 Linux")
+                .architecture("aarch64")
+                .operating_system("linux")
+                .build()
+                .unwrap();
 
         assert_eq!(descriptor.architecture(), Some("aarch64"));
         assert_eq!(descriptor.operating_system(), Some("linux"));
@@ -1067,15 +940,11 @@ mod tests {
 
     #[test]
     fn descriptor_supports_future_artifact_formats() {
-        let descriptor = TargetDescriptor::builder(
-            TargetId::new("future-target").unwrap(),
-            "Future Target",
-        )
-        .artifact_format(
-            ArtifactFormat::new("future:artifact").unwrap(),
-        )
-        .build()
-        .unwrap();
+        let descriptor =
+            TargetDescriptor::builder(TargetId::new("future-target").unwrap(), "Future Target")
+                .artifact_format(ArtifactFormat::new("future:artifact").unwrap())
+                .build()
+                .unwrap();
 
         assert_eq!(descriptor.artifact_formats().len(), 1);
     }
@@ -1084,42 +953,31 @@ mod tests {
     fn duplicate_artifact_formats_are_deduplicated() {
         let format = ArtifactFormat::new("wasm").unwrap();
 
-        let descriptor = TargetDescriptor::builder(
-            TargetId::new("wasm-target").unwrap(),
-            "WebAssembly",
-        )
-        .artifact_format(format.clone())
-        .artifact_format(format)
-        .build()
-        .unwrap();
+        let descriptor =
+            TargetDescriptor::builder(TargetId::new("wasm-target").unwrap(), "WebAssembly")
+                .artifact_format(format.clone())
+                .artifact_format(format)
+                .build()
+                .unwrap();
 
         assert_eq!(descriptor.artifact_formats().len(), 1);
     }
 
     #[test]
     fn duplicate_properties_are_rejected() {
-        let result = TargetDescriptor::builder(
-            TargetId::new("test-target").unwrap(),
-            "Test",
-        )
-        .property("architecture", TargetProperty::Text("a".into()))
-        .property("architecture", TargetProperty::Text("b".into()))
-        .build();
+        let result = TargetDescriptor::builder(TargetId::new("test-target").unwrap(), "Test")
+            .property("architecture", TargetProperty::Text("a".into()))
+            .property("architecture", TargetProperty::Text("b".into()))
+            .build();
 
-        assert!(matches!(
-            result,
-            Err(TargetError::DuplicateProperty { .. })
-        ));
+        assert!(matches!(result, Err(TargetError::DuplicateProperty { .. })));
     }
 
     #[test]
     fn extension_properties_require_namespaces() {
-        let result = TargetDescriptor::builder(
-            TargetId::new("test-target").unwrap(),
-            "Test",
-        )
-        .extension("revision", TargetProperty::Text("1".into()))
-        .build();
+        let result = TargetDescriptor::builder(TargetId::new("test-target").unwrap(), "Test")
+            .extension("revision", TargetProperty::Text("1".into()))
+            .build();
 
         assert!(matches!(
             result,
@@ -1129,15 +987,17 @@ mod tests {
 
     #[test]
     fn arbitrary_precision_decimal_metadata_is_validated() {
-        assert!(TargetProperty::Decimal(
-            "999999999999999999999999999999999999999999".into()
-        )
-        .validate()
-        .is_ok());
+        assert!(
+            TargetProperty::Decimal("999999999999999999999999999999999999999999".into())
+                .validate()
+                .is_ok()
+        );
 
         assert!(TargetProperty::Decimal("12.75".into()).validate().is_ok());
 
-        assert!(TargetProperty::Decimal("12.invalid".into()).validate().is_err());
+        assert!(TargetProperty::Decimal("12.invalid".into())
+            .validate()
+            .is_err());
     }
 
     #[test]
@@ -1156,12 +1016,9 @@ mod tests {
 
     #[test]
     fn invalid_api_versions_are_rejected() {
-        let result = TargetDescriptor::builder(
-            TargetId::new("test-target").unwrap(),
-            "Test",
-        )
-        .api_version(999)
-        .build();
+        let result = TargetDescriptor::builder(TargetId::new("test-target").unwrap(), "Test")
+            .api_version(999)
+            .build();
 
         assert!(matches!(
             result,
@@ -1171,12 +1028,9 @@ mod tests {
 
     #[test]
     fn target_triples_reject_whitespace() {
-        let result = TargetDescriptor::builder(
-            TargetId::new("test-target").unwrap(),
-            "Test",
-        )
-        .target_triple("invalid target triple")
-        .build();
+        let result = TargetDescriptor::builder(TargetId::new("test-target").unwrap(), "Test")
+            .target_triple("invalid target triple")
+            .build();
 
         assert!(matches!(
             result,

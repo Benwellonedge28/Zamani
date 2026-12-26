@@ -345,9 +345,7 @@ pub struct ListAlgorithmConfig {
 
 impl Default for ListAlgorithmConfig {
     fn default() -> Self {
-        Self {
-            allow_empty: true,
-        }
+        Self { allow_empty: true }
     }
 }
 
@@ -355,17 +353,12 @@ impl ListAlgorithmConfig {
     /// Creates production-default algorithm configuration.
     #[must_use]
     pub const fn production() -> Self {
-        Self {
-            allow_empty: true,
-        }
+        Self { allow_empty: true }
     }
 
     /// Sets whether an empty scheduling problem is accepted.
     #[must_use]
-    pub const fn with_allow_empty(
-        mut self,
-        allow_empty: bool,
-    ) -> Self {
+    pub const fn with_allow_empty(mut self, allow_empty: bool) -> Self {
         self.allow_empty = allow_empty;
         self
     }
@@ -405,17 +398,13 @@ impl ListAlgorithm {
 
     /// Creates the algorithm with explicit configuration.
     #[must_use]
-    pub const fn with_config(
-        config: ListAlgorithmConfig,
-    ) -> Self {
+    pub const fn with_config(config: ListAlgorithmConfig) -> Self {
         Self { config }
     }
 
     /// Returns the algorithm configuration.
     #[must_use]
-    pub const fn config(
-        &self,
-    ) -> ListAlgorithmConfig {
+    pub const fn config(&self) -> ListAlgorithmConfig {
         self.config
     }
 
@@ -496,10 +485,7 @@ impl ListAlgorithm {
     /// Once that bridge is present, this method is the stable public entry point
     /// and should delegate to the registered list planner without changing this
     /// algorithm's public identity.
-    pub fn schedule(
-        &self,
-        _context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact> {
+    pub fn schedule(&self, _context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         Err(
             crate::quantum::scheduling::errors::SchedulingError::Unsupported(
                 "list scheduling requires the canonical SchedulingContext-to-list-planner adapter to be registered"
@@ -511,9 +497,7 @@ impl ListAlgorithm {
     /// Convenience entry point using production defaults.
     ///
     /// This has the same integration requirements as [`Self::schedule`].
-    pub fn run(
-        context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact> {
+    pub fn run(context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         Self::new().schedule(context)
     }
 }
@@ -621,29 +605,18 @@ mod tests {
 
     #[test]
     fn identity_is_stable() {
-        assert_eq!(
-            ListAlgorithm::id(),
-            "scheduling.list"
-        );
+        assert_eq!(ListAlgorithm::id(), "scheduling.list");
 
-        assert_eq!(
-            ListAlgorithm::name(),
-            "resource-aware-list"
-        );
+        assert_eq!(ListAlgorithm::name(), "resource-aware-list");
 
-        assert_eq!(
-            ListAlgorithm::version(),
-            1
-        );
+        assert_eq!(ListAlgorithm::version(), 1);
     }
 
     #[test]
     fn default_configuration_is_production_safe() {
         let algorithm = ListAlgorithm::new();
 
-        assert!(
-            algorithm.config().allow_empty
-        );
+        assert!(algorithm.config().allow_empty);
     }
 
     #[test]
@@ -653,57 +626,36 @@ mod tests {
             core::mem::size_of::<ListAlgorithmConfig>()
         );
 
-        assert!(
-            !ListAlgorithm::has_machine_size_limit()
-        );
+        assert!(!ListAlgorithm::has_machine_size_limit());
 
-        assert!(
-            !ListAlgorithm::uses_unsafe()
-        );
+        assert!(!ListAlgorithm::uses_unsafe());
     }
 
     #[test]
     fn algorithm_is_deterministic() {
-        assert!(
-            ListAlgorithm::deterministic()
-        );
+        assert!(ListAlgorithm::deterministic());
     }
 
     #[test]
     fn capabilities_are_resource_and_dependency_aware() {
-        let capabilities =
-            ListAlgorithmCapabilities::production();
+        let capabilities = ListAlgorithmCapabilities::production();
 
-        assert!(
-            capabilities.dependency_aware
-        );
+        assert!(capabilities.dependency_aware);
 
-        assert!(
-            capabilities.resource_aware
-        );
+        assert!(capabilities.resource_aware);
 
-        assert!(
-            capabilities.timing_aware
-        );
+        assert!(capabilities.timing_aware);
 
-        assert!(
-            capabilities.deterministic
-        );
+        assert!(capabilities.deterministic);
     }
 
     #[test]
     fn strategy_metadata_is_stable() {
         let algorithm = ListAlgorithm::new();
 
-        assert_eq!(
-            algorithm.algorithm_id(),
-            LIST_ALGORITHM_ID
-        );
+        assert_eq!(algorithm.algorithm_id(), LIST_ALGORITHM_ID);
 
-        assert_eq!(
-            algorithm.algorithm_version(),
-            LIST_ALGORITHM_VERSION
-        );
+        assert_eq!(algorithm.algorithm_version(), LIST_ALGORITHM_VERSION);
 
         assert_eq!(
             algorithm.capabilities(),

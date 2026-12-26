@@ -298,17 +298,7 @@ use std::fmt;
 /// The exact crate path in the example depends on the public crate name and
 /// frontend module re-exports.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 #[repr(transparent)]
 pub struct SourceId(u64);
@@ -467,9 +457,7 @@ impl fmt::Display for SourceIdConversionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UsizeOverflow => {
-                formatter.write_str(
-                    "source ID cannot be represented by the platform usize type",
-                )
+                formatter.write_str("source ID cannot be represented by the platform usize type")
             }
         }
     }
@@ -529,10 +517,7 @@ mod tests {
 
     #[test]
     fn display_is_stable() {
-        assert_eq!(
-            SourceId::from_raw(42).to_string(),
-            "source#42"
-        );
+        assert_eq!(SourceId::from_raw(42).to_string(), "source#42");
     }
 
     #[test]
@@ -548,8 +533,7 @@ mod tests {
     fn usize_conversion_round_trips_when_representable() {
         let value = 123usize;
 
-        let id = SourceId::try_from_usize(value)
-            .expect("small usize must fit in u64");
+        let id = SourceId::try_from_usize(value).expect("small usize must fit in u64");
 
         let recovered = id
             .try_as_usize()
@@ -569,11 +553,9 @@ mod tests {
     fn serde_round_trip_preserves_identity() {
         let id = SourceId::from_raw(987_654_321);
 
-        let encoded =
-            serde_json::to_string(&id).expect("SourceId must serialize");
+        let encoded = serde_json::to_string(&id).expect("SourceId must serialize");
 
-        let decoded: SourceId =
-            serde_json::from_str(&encoded).expect("SourceId must deserialize");
+        let decoded: SourceId = serde_json::from_str(&encoded).expect("SourceId must deserialize");
 
         assert_eq!(decoded, id);
     }

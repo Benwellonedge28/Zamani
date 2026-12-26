@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -101,11 +100,7 @@ use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::graph::edges::{EdgeKind, HybridEdgeSet};
 use crate::hybrid::graph::model::{CanonicalIrRef, HybridGraph};
 use crate::hybrid::ids::{
-    DomainInstanceId,
-    HybridDependencyId,
-    HybridEdgeId,
-    HybridGraphId,
-    HybridNodeId,
+    DomainInstanceId, HybridDependencyId, HybridEdgeId, HybridGraphId, HybridNodeId,
 };
 
 /// A plan-local reference to a node in the canonical hybrid graph.
@@ -348,24 +343,16 @@ impl HybridPlan {
             .map_err(|error| error.in_component("hybrid plan input dependencies"))?;
 
         // Budget checks are operational safeguards, not semantic limits.
-        config.check_budget(
-            BudgetKind::GraphNodes,
-            graph.node_count() as u128,
-        )?;
+        config.check_budget(BudgetKind::GraphNodes, graph.node_count() as u128)?;
 
-        config.check_budget(
-            BudgetKind::GraphEdges,
-            edges.len() as u128,
-        )?;
+        config.check_budget(BudgetKind::GraphEdges, edges.len() as u128)?;
 
         // Each node and each edge contributes at least one planning work
         // unit. Use checked arithmetic so overflow never silently wraps.
         let planning_work = (graph.node_count() as u128)
             .checked_add(edges.len() as u128)
             .ok_or_else(|| {
-                HybridError::invalid_representation(
-                    "hybrid planning-work accounting overflowed",
-                )
+                HybridError::invalid_representation("hybrid planning-work accounting overflowed")
             })?;
 
         config.check_budget(BudgetKind::PlanningSteps, planning_work)?;
@@ -378,19 +365,16 @@ impl HybridPlan {
         let mut nodes = graph
             .nodes()
             .iter()
-            .map(|node| {
-                PlanNode::new(
-                    node.id(),
-                    node.domain_instance(),
-                    node.operation().clone(),
-                )
-            })
+            .map(|node| PlanNode::new(node.id(), node.domain_instance(), node.operation().clone()))
             .collect::<Result<Vec<_>, _>>()?;
 
         nodes.sort_by_key(PlanNode::node_id);
 
-        let mut dependencies: Vec<PlanDependency> =
-            edges.edges().iter().map(PlanDependency::from_edge).collect();
+        let mut dependencies: Vec<PlanDependency> = edges
+            .edges()
+            .iter()
+            .map(PlanDependency::from_edge)
+            .collect();
 
         dependencies.sort_by_key(PlanDependency::edge_id);
 
@@ -464,10 +448,7 @@ impl HybridPlan {
             if !node_ids.insert(node.node_id()) {
                 return Err(HybridError::new(
                     HybridErrorCode::DuplicateIdentity,
-                    format!(
-                        "plan contains duplicate node identity {}",
-                        node.node_id()
-                    ),
+                    format!("plan contains duplicate node identity {}", node.node_id()),
                 ));
             }
         }
@@ -480,8 +461,7 @@ impl HybridPlan {
                 .validate(self.graph_id)
                 .map_err(|error| error.in_component("hybrid plan"))?;
 
-            if !node_ids.contains(&dependency.source())
-                || !node_ids.contains(&dependency.target())
+            if !node_ids.contains(&dependency.source()) || !node_ids.contains(&dependency.target())
             {
                 return Err(HybridError::invalid_reference(format!(
                     "dependency {} references a node absent from the plan",
@@ -627,12 +607,8 @@ mod tests {
         // assuming that numeric components alone establish graph ownership.
         use crate::hybrid::ids::{GraphScopedId, IdComponent};
 
-        let graph_a = HybridGraphId::new(
-            IdComponent::new(1).expect("non-zero component"),
-        );
-        let graph_b = HybridGraphId::new(
-            IdComponent::new(2).expect("non-zero component"),
-        );
+        let graph_a = HybridGraphId::new(IdComponent::new(1).expect("non-zero component"));
+        let graph_b = HybridGraphId::new(IdComponent::new(2).expect("non-zero component"));
 
         let node_id = HybridNodeId::new(GraphScopedId::new(
             graph_a,
@@ -643,8 +619,8 @@ mod tests {
             IdComponent::new(4).expect("non-zero component"),
         ));
 
-        let operation = CanonicalIrRef::new("classical.ir", "operation")
-            .expect("valid canonical IR reference");
+        let operation =
+            CanonicalIrRef::new("classical.ir", "operation").expect("valid canonical IR reference");
 
         assert!(PlanNode::new(node_id, domain_id, operation).is_err());
     }
@@ -654,9 +630,7 @@ mod tests {
         use crate::hybrid::graph::edges::EdgeKind;
         use crate::hybrid::ids::{GraphScopedId, IdComponent};
 
-        let graph_id = HybridGraphId::new(
-            IdComponent::new(1).expect("non-zero component"),
-        );
+        let graph_id = HybridGraphId::new(IdComponent::new(1).expect("non-zero component"));
 
         let source = HybridNodeId::new(GraphScopedId::new(
             graph_id,
@@ -692,9 +666,7 @@ mod tests {
     fn empty_plan_is_a_valid_intermediate_representation() {
         use crate::hybrid::ids::IdComponent;
 
-        let graph_id = HybridGraphId::new(
-            IdComponent::new(1).expect("non-zero component"),
-        );
+        let graph_id = HybridGraphId::new(IdComponent::new(1).expect("non-zero component"));
 
         let plan = HybridPlan::new(graph_id, Vec::new(), Vec::new())
             .expect("empty plans are permitted as intermediate representations");

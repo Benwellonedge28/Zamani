@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -75,14 +74,8 @@ use std::collections::HashSet;
 use std::fmt;
 
 pub use crate::frontend::ast::node::expressions::expression::{
-    Expression,
-    ExpressionError,
-    ExpressionExtension,
-    ExpressionKind,
-    ExpressionResult,
-    ExpressionValidationPolicy,
-    OperatorRef,
-    EXPRESSION_SCHEMA_VERSION,
+    Expression, ExpressionError, ExpressionExtension, ExpressionKind, ExpressionResult,
+    ExpressionValidationPolicy, OperatorRef, EXPRESSION_SCHEMA_VERSION,
 };
 
 pub use crate::frontend::ast::node::node_id::NodeId;
@@ -112,10 +105,7 @@ impl fmt::Display for ExpressionWalkError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingNode { id } => {
-                write!(
-                    formatter,
-                    "expression graph references missing node {id:?}"
-                )
+                write!(formatter, "expression graph references missing node {id:?}")
             }
 
             Self::InvalidExpression { id, source } => {
@@ -209,15 +199,11 @@ where
             continue;
         }
 
-        let expression = resolve(id)
-            .ok_or(ExpressionWalkError::MissingNode { id })?;
+        let expression = resolve(id).ok_or(ExpressionWalkError::MissingNode { id })?;
 
         expression
             .validate_structure(ExpressionValidationPolicy::unrestricted())
-            .map_err(|source| ExpressionWalkError::InvalidExpression {
-                id,
-                source,
-            })?;
+            .map_err(|source| ExpressionWalkError::InvalidExpression { id, source })?;
 
         if let ControlFlow::Break(value) = visitor(expression) {
             return Ok(ControlFlow::Break(value));

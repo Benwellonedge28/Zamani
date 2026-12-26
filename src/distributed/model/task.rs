@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -203,10 +202,7 @@ impl TaskPorts {
     ///
     /// Returns [`TaskValidationError::DuplicatePort`] if the name is already
     /// present in this collection.
-    pub fn insert(
-        &mut self,
-        name: TaskPortName,
-    ) -> Result<(), TaskValidationError> {
+    pub fn insert(&mut self, name: TaskPortName) -> Result<(), TaskValidationError> {
         if self.contains(name.as_str()) {
             return Err(TaskValidationError::DuplicatePort {
                 name: name.as_str().to_owned(),
@@ -368,10 +364,7 @@ enum TextField {
     PolicyName,
 }
 
-fn validate_text(
-    value: &str,
-    field: TextField,
-) -> Result<(), TaskValidationError> {
+fn validate_text(value: &str, field: TextField) -> Result<(), TaskValidationError> {
     if value.trim().is_empty() {
         return Err(match field {
             TextField::Label => TaskValidationError::EmptyLabel,
@@ -439,9 +432,7 @@ pub enum TaskValidationError {
 impl fmt::Display for TaskValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyLabel => {
-                f.write_str("task label must not be empty or whitespace-only")
-            }
+            Self::EmptyLabel => f.write_str("task label must not be empty or whitespace-only"),
             Self::EmptyPortName => {
                 f.write_str("task port name must not be empty or whitespace-only")
             }
@@ -552,10 +543,7 @@ impl Task {
     ///
     /// Returns [`TaskValidationError::DuplicatePort`] if the input has
     /// already been declared.
-    pub fn declare_input(
-        &mut self,
-        name: TaskPortName,
-    ) -> Result<(), TaskValidationError> {
+    pub fn declare_input(&mut self, name: TaskPortName) -> Result<(), TaskValidationError> {
         self.inputs.insert(name)
     }
 
@@ -570,10 +558,7 @@ impl Task {
     ///
     /// Returns [`TaskValidationError::DuplicatePort`] if the output has
     /// already been declared.
-    pub fn declare_output(
-        &mut self,
-        name: TaskPortName,
-    ) -> Result<(), TaskValidationError> {
+    pub fn declare_output(&mut self, name: TaskPortName) -> Result<(), TaskValidationError> {
         self.outputs.insert(name)
     }
 
@@ -696,7 +681,9 @@ mod tests {
     fn task() -> Task {
         let allocator = IdAllocator::new();
         Task::new(
-            allocator.task_id().expect("task ID allocation should succeed"),
+            allocator
+                .task_id()
+                .expect("task ID allocation should succeed"),
             DistributedRequirements::new(),
         )
     }
@@ -720,7 +707,9 @@ mod tests {
     fn duplicate_input_ports_are_rejected() {
         let mut value = task();
 
-        value.declare_input(port("left")).expect("first input succeeds");
+        value
+            .declare_input(port("left"))
+            .expect("first input succeeds");
 
         assert!(matches!(
             value.declare_input(port("left")),
@@ -732,7 +721,9 @@ mod tests {
     fn duplicate_output_ports_are_rejected() {
         let mut value = task();
 
-        value.declare_output(port("result")).expect("first output succeeds");
+        value
+            .declare_output(port("result"))
+            .expect("first output succeeds");
 
         assert!(matches!(
             value.declare_output(port("result")),
@@ -745,7 +736,9 @@ mod tests {
         let mut value = task();
 
         value.declare_input(port("state")).expect("input succeeds");
-        value.declare_output(port("state")).expect("output succeeds");
+        value
+            .declare_output(port("state"))
+            .expect("output succeeds");
 
         assert!(value.inputs().contains("state"));
         assert!(value.outputs().contains("state"));
@@ -789,13 +782,13 @@ mod tests {
 
     #[test]
     fn failure_policy_reference_is_open_world() {
-        let policy = FailurePolicyRef::new(
-            "future.runtime",
-            "recover_after_reconnect",
-        )
-        .expect("namespaced policy reference should be valid");
+        let policy = FailurePolicyRef::new("future.runtime", "recover_after_reconnect")
+            .expect("namespaced policy reference should be valid");
 
-        assert_eq!(policy.qualified_name(), "future.runtime:recover_after_reconnect");
+        assert_eq!(
+            policy.qualified_name(),
+            "future.runtime:recover_after_reconnect"
+        );
     }
 
     #[test]

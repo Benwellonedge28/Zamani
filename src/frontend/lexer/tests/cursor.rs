@@ -60,10 +60,7 @@ fn empty_source_starts_at_origin_and_is_at_eof() {
     assert_eq!(cursor.byte_offset(), 0);
     assert_eq!(cursor.line(), 1);
     assert_eq!(cursor.column(), 1);
-    assert_eq!(
-        cursor.position(),
-        CursorPosition::new(0, 1, 1)
-    );
+    assert_eq!(cursor.position(), CursorPosition::new(0, 1, 1));
 }
 
 #[test]
@@ -247,10 +244,7 @@ fn consume_while_returns_unicode_scalar_count_not_byte_count() {
 
     assert_eq!(consumed, 3);
     assert_eq!(cursor.remaining(), "!");
-    assert_eq!(
-        cursor.position(),
-        CursorPosition::new("λλ界".len(), 1, 4)
-    );
+    assert_eq!(cursor.position(), CursorPosition::new("λλ界".len(), 1, 4));
 }
 
 #[test]
@@ -464,7 +458,9 @@ fn checkpoint_and_restore_recover_the_complete_position() {
 
     assert!(cursor.is_eof());
 
-    cursor.restore(checkpoint).expect("checkpoint should be valid");
+    cursor
+        .restore(checkpoint)
+        .expect("checkpoint should be valid");
 
     assert_eq!(cursor.position(), saved_position);
     assert_eq!(cursor.remaining(), "b\r\nλz");

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -92,23 +91,14 @@ use crate::compiler::planning::capability_matching::CapabilityMatchReport;
 use crate::compiler::planning::resource_planning::ResourcePlanningReport;
 
 use crate::distributed::planning::partition::{
-    partition_workload,
-    Dependency,
-    PartitionBudget,
-    PartitionError,
-    PartitionId,
-    PartitionPlan,
-    PartitionPolicy,
-    WorkEstimate,
-    WorkUnit,
-    WorkloadGraph,
+    partition_workload, Dependency, PartitionBudget, PartitionError, PartitionId, PartitionPlan,
+    PartitionPolicy, WorkEstimate, WorkUnit, WorkloadGraph,
 };
 
 use crate::zuir::ids::OperationId;
 
 /// Stable architectural identity.
-pub const PARTITIONING_MODULE_NAME: &str =
-    "zamani.compiler.planning.partitioning";
+pub const PARTITIONING_MODULE_NAME: &str = "zamani.compiler.planning.partitioning";
 
 /// Public API version.
 pub const PARTITIONING_API_VERSION: u16 = 2;
@@ -152,10 +142,7 @@ impl WorkItem {
     /// Affinity is a grouping preference. It is not a physical
     /// placement instruction.
     #[must_use]
-    pub fn with_affinity(
-        mut self,
-        affinity: impl Into<String>,
-    ) -> Self {
+    pub fn with_affinity(mut self, affinity: impl Into<String>) -> Self {
         self.affinity = Some(affinity.into());
         self
     }
@@ -201,10 +188,7 @@ pub struct PartitioningWorkload {
 impl PartitioningWorkload {
     /// Creates a workload.
     #[must_use]
-    pub fn new(
-        work_items: Vec<WorkItem>,
-        dependencies: Vec<Dependency<OperationId>>,
-    ) -> Self {
+    pub fn new(work_items: Vec<WorkItem>, dependencies: Vec<Dependency<OperationId>>) -> Self {
         Self {
             work_items,
             dependencies,
@@ -244,10 +228,7 @@ pub struct PartitioningOptions {
 impl PartitioningOptions {
     /// Creates partitioning options.
     #[must_use]
-    pub const fn new(
-        policy: PartitionPolicy,
-        budget: PartitionBudget,
-    ) -> Self {
+    pub const fn new(policy: PartitionPolicy, budget: PartitionBudget) -> Self {
         Self { policy, budget }
     }
 
@@ -293,10 +274,7 @@ pub struct PartitionSegmentId {
 impl PartitionSegmentId {
     /// Creates an identity.
     #[must_use]
-    pub const fn new(
-        base_partition: PartitionId,
-        ordinal: usize,
-    ) -> Self {
+    pub const fn new(base_partition: PartitionId, ordinal: usize) -> Self {
         Self {
             base_partition,
             ordinal,
@@ -317,16 +295,8 @@ impl PartitionSegmentId {
 }
 
 impl fmt::Display for PartitionSegmentId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}",
-            self.base_partition,
-            self.ordinal
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}", self.base_partition, self.ordinal)
     }
 }
 
@@ -400,19 +370,13 @@ pub enum UnassignedReason {
 }
 
 impl fmt::Display for UnassignedReason {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::NoOperationCapabilityCandidate =>
-                "no operation-level capability candidate",
+            Self::NoOperationCapabilityCandidate => "no operation-level capability candidate",
 
-            Self::NoGloballyEligibleTarget =>
-                "no globally capability-eligible target",
+            Self::NoGloballyEligibleTarget => "no globally capability-eligible target",
 
-            Self::NoResourceFeasibleTarget =>
-                "no target with proven resource feasibility",
+            Self::NoResourceFeasibleTarget => "no target with proven resource feasibility",
         })
     }
 }
@@ -551,10 +515,7 @@ impl PartitioningDisposition {
     /// Whether all operations are represented in assigned segments.
     #[must_use]
     pub const fn all_work_assigned(self) -> bool {
-        matches!(
-            self,
-            Self::Complete | Self::IncompleteInventory
-        )
+        matches!(self, Self::Complete | Self::IncompleteInventory)
     }
 
     /// Conservative disposition-only completeness indication.
@@ -643,8 +604,7 @@ impl PartitioningReport {
     /// Returns whether all work is assigned exactly once.
     #[must_use]
     pub fn is_fully_assigned(&self) -> bool {
-        self.unassigned.is_empty()
-            && self.assigned_count() == self.work_item_count
+        self.unassigned.is_empty() && self.assigned_count() == self.work_item_count
     }
 
     /// Returns the number of assigned operations.
@@ -718,10 +678,7 @@ pub enum PartitioningError {
 }
 
 impl fmt::Display for PartitioningError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DistributedPartitioning(error) => {
                 write!(formatter, "distributed partitioning failed: {error}")
@@ -735,9 +692,7 @@ impl fmt::Display for PartitioningError {
                 write!(formatter, "missing operation metadata: {operation:?}")
             }
 
-            Self::ArithmeticOverflow => {
-                formatter.write_str("partitioning arithmetic overflow")
-            }
+            Self::ArithmeticOverflow => formatter.write_str("partitioning arithmetic overflow"),
 
             Self::InvalidPartitionResult(reason) => {
                 write!(formatter, "invalid partition result: {reason}")
@@ -802,15 +757,9 @@ impl SegmentBuilder {
         Ok(())
     }
 
-    fn finish(
-        self,
-        base_partition: PartitionId,
-    ) -> PartitionSegment {
+    fn finish(self, base_partition: PartitionId) -> PartitionSegment {
         PartitionSegment {
-            id: PartitionSegmentId::new(
-                base_partition,
-                self.ordinal,
-            ),
+            id: PartitionSegmentId::new(base_partition, self.ordinal),
             work_items: self.work_items,
             candidate_targets: self.candidate_targets,
             estimated_work: self.estimated_work,
@@ -855,11 +804,10 @@ impl Partitioner {
                 .collect::<BTreeSet<_>>()
         });
 
-        let inventory_complete =
-            capability_report.discovery_is_complete()
-                && resource_report
-                    .map(ResourcePlanningReport::discovery_is_complete)
-                    .unwrap_or(true);
+        let inventory_complete = capability_report.discovery_is_complete()
+            && resource_report
+                .map(ResourcePlanningReport::discovery_is_complete)
+                .unwrap_or(true);
 
         self.partition_with_target_evidence(
             workload,
@@ -886,15 +834,8 @@ impl Partitioner {
         let mut metadata = BTreeMap::new();
 
         for item in &workload.work_items {
-            if metadata
-                .insert(item.operation, item)
-                .is_some()
-            {
-                return Err(
-                    PartitioningError::DuplicateWorkItemMetadata(
-                        item.operation,
-                    ),
-                );
+            if metadata.insert(item.operation, item).is_some() {
+                return Err(PartitioningError::DuplicateWorkItemMetadata(item.operation));
             }
         }
 
@@ -905,26 +846,13 @@ impl Partitioner {
         let units = workload
             .work_items
             .iter()
-            .map(|item| {
-                WorkUnit::new(
-                    item.operation,
-                    item.estimated_work,
-                    item.affinity.clone(),
-                )
-            })
+            .map(|item| WorkUnit::new(item.operation, item.estimated_work, item.affinity.clone()))
             .collect();
 
-        let graph = WorkloadGraph::new(
-            units,
-            workload.dependencies.clone(),
-        );
+        let graph = WorkloadGraph::new(units, workload.dependencies.clone());
 
         // Delegate structural validation and generic partitioning.
-        let base_plan = partition_workload(
-            &graph,
-            options.policy(),
-            options.budget(),
-        )?;
+        let base_plan = partition_workload(&graph, options.policy(), options.budget())?;
 
         // ------------------------------------------------------------
         // Compatibility refinement.
@@ -940,22 +868,16 @@ impl Partitioner {
         let mut segments = Vec::new();
         let mut unassigned = Vec::new();
 
-        let mut segment_by_operation =
-            BTreeMap::<OperationId, PartitionSegmentId>::new();
+        let mut segment_by_operation = BTreeMap::<OperationId, PartitionSegmentId>::new();
 
         for base_partition in base_plan.partitions() {
-            let mut groups =
-                BTreeMap::<BTreeSet<TargetId>, SegmentBuilder>::new();
+            let mut groups = BTreeMap::<BTreeSet<TargetId>, SegmentBuilder>::new();
 
             for operation in base_partition.units() {
                 let item = metadata
                     .get(operation)
                     .copied()
-                    .ok_or(
-                        PartitioningError::MissingWorkItemMetadata(
-                            *operation,
-                        ),
-                    )?;
+                    .ok_or(PartitioningError::MissingWorkItemMetadata(*operation))?;
 
                 let eligible = eligible_targets_for_item(
                     item,
@@ -977,21 +899,13 @@ impl Partitioner {
                 }
 
                 if let Some(builder) = groups.get_mut(&eligible) {
-                    builder.add(
-                        *operation,
-                        item.estimated_work,
-                    )?;
+                    builder.add(*operation, item.estimated_work)?;
                 } else {
                     let ordinal = groups.len();
 
                     groups.insert(
                         eligible.clone(),
-                        SegmentBuilder::new(
-                            ordinal,
-                            *operation,
-                            eligible,
-                            item.estimated_work,
-                        ),
+                        SegmentBuilder::new(ordinal, *operation, eligible, item.estimated_work),
                     );
                 }
             }
@@ -1004,11 +918,7 @@ impl Partitioner {
                         .insert(*operation, segment.id)
                         .is_some()
                     {
-                        return Err(
-                            PartitioningError::DuplicateWorkItemMetadata(
-                                *operation,
-                            ),
-                        );
+                        return Err(PartitioningError::DuplicateWorkItemMetadata(*operation));
                     }
                 }
 
@@ -1027,11 +937,9 @@ impl Partitioner {
             let source = *dependency.source();
             let destination = *dependency.destination();
 
-            let source_segment =
-                segment_by_operation.get(&source).copied();
+            let source_segment = segment_by_operation.get(&source).copied();
 
-            let destination_segment =
-                segment_by_operation.get(&destination).copied();
+            let destination_segment = segment_by_operation.get(&destination).copied();
 
             match (source_segment, destination_segment) {
                 (Some(left), Some(right)) if left != right => {
@@ -1040,8 +948,7 @@ impl Partitioner {
                         destination,
                         source_segment: left,
                         destination_segment: right,
-                        communication_cost:
-                            dependency.communication_cost(),
+                        communication_cost: dependency.communication_cost(),
                     });
                 }
 
@@ -1050,17 +957,13 @@ impl Partitioner {
                 }
 
                 _ => {
-                    unresolved_dependencies.push(
-                        UnresolvedDependency {
-                            source,
-                            destination,
-                            source_assigned: source_segment.is_some(),
-                            destination_assigned:
-                                destination_segment.is_some(),
-                            communication_cost:
-                                dependency.communication_cost(),
-                        },
-                    );
+                    unresolved_dependencies.push(UnresolvedDependency {
+                        source,
+                        destination,
+                        source_assigned: source_segment.is_some(),
+                        destination_assigned: destination_segment.is_some(),
+                        communication_cost: dependency.communication_cost(),
+                    });
                 }
             }
         }
@@ -1076,40 +979,26 @@ impl Partitioner {
             .ok_or(PartitioningError::ArithmeticOverflow)?;
 
         if accounted != workload.work_items.len() {
-            return Err(
-                PartitioningError::InvalidPartitionResult(
-                    format!(
-                        "expected {} operations, accounted for {}",
-                        workload.work_items.len(),
-                        accounted,
-                    ),
-                ),
-            );
+            return Err(PartitioningError::InvalidPartitionResult(format!(
+                "expected {} operations, accounted for {}",
+                workload.work_items.len(),
+                accounted,
+            )));
         }
 
         // Verify unique assignment and segment membership.
         for segment in &segments {
-            if segment.work_items.is_empty()
-                || segment.candidate_targets.is_empty()
-            {
-                return Err(
-                    PartitioningError::InvalidPartitionResult(
-                        "empty or incompatible segment".to_owned(),
-                    ),
-                );
+            if segment.work_items.is_empty() || segment.candidate_targets.is_empty() {
+                return Err(PartitioningError::InvalidPartitionResult(
+                    "empty or incompatible segment".to_owned(),
+                ));
             }
 
             for operation in &segment.work_items {
-                if segment_by_operation.get(operation)
-                    != Some(&segment.id)
-                {
-                    return Err(
-                        PartitioningError::InvalidPartitionResult(
-                            format!(
-                                "inconsistent membership for {operation:?}"
-                            ),
-                        ),
-                    );
+                if segment_by_operation.get(operation) != Some(&segment.id) {
+                    return Err(PartitioningError::InvalidPartitionResult(format!(
+                        "inconsistent membership for {operation:?}"
+                    )));
                 }
             }
         }

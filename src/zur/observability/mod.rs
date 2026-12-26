@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -617,20 +616,12 @@ mod tests {
     #[test]
     fn all_observability_components_are_available() {
         let _logging: fn() -> LogLevel = || LogLevel::Info;
-        let _metrics: fn() -> ZurMetricsConfig =
-            ZurMetricsConfig::unlimited;
-        let _tracing_version: fn() -> &'static str = || {
-            RUNTIME_OPERATION_ATTRIBUTE
-        };
-        let _profiling_version: fn() -> u16 = || {
-            RUNTIME_PROFILING_API_VERSION
-        };
+        let _metrics: fn() -> ZurMetricsConfig = ZurMetricsConfig::unlimited;
+        let _tracing_version: fn() -> &'static str = || RUNTIME_OPERATION_ATTRIBUTE;
+        let _profiling_version: fn() -> u16 = || RUNTIME_PROFILING_API_VERSION;
 
         assert_eq!(RUNTIME_PROFILING_API_VERSION, 1);
-        assert_eq!(
-            RUNTIME_OPERATION_ATTRIBUTE,
-            "zamani.runtime.operation.id"
-        );
+        assert_eq!(RUNTIME_OPERATION_ATTRIBUTE, "zamani.runtime.operation.id");
     }
 
     /// Confirms that the canonical submodule paths remain

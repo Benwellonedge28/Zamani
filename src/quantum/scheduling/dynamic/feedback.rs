@@ -144,11 +144,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use super::classical::{
-    ClassicalEventId,
-    ClassicalLatency,
-    ClassicalNodeId,
-    ClassicalSignalId,
-    ClassicalValue,
+    ClassicalEventId, ClassicalLatency, ClassicalNodeId, ClassicalSignalId, ClassicalValue,
     PredicateId,
 };
 
@@ -389,8 +385,9 @@ impl FeedbackCondition {
     #[must_use]
     pub fn referenced_signals(&self) -> Vec<ClassicalSignalId> {
         match self {
-            Self::SignalEquals { signal, .. }
-            | Self::SignalNotEquals { signal, .. } => vec![*signal],
+            Self::SignalEquals { signal, .. } | Self::SignalNotEquals { signal, .. } => {
+                vec![*signal]
+            }
             Self::AllSignals
             | Self::AnySignal
             | Self::Predicate(_)
@@ -923,9 +920,7 @@ impl FeedbackRequest {
             dependency.validate()?;
 
             if !seen.insert(dependency.signal()) {
-                return Err(FeedbackError::DuplicateDependency(
-                    dependency.signal(),
-                ));
+                return Err(FeedbackError::DuplicateDependency(dependency.signal()));
             }
         }
 
@@ -1066,8 +1061,7 @@ impl FeedbackState {
         self.readiness.unresolved_signals.remove(&signal);
         self.readiness.refresh(&required);
 
-        if self.readiness.missing_signals.is_empty()
-            && self.readiness.unresolved_signals.is_empty()
+        if self.readiness.missing_signals.is_empty() && self.readiness.unresolved_signals.is_empty()
         {
             self.phase = FeedbackPhase::ProcessingReady;
         }
@@ -1100,10 +1094,7 @@ impl FeedbackState {
     }
 
     /// Records completion of a producer runtime event.
-    pub fn complete_event(
-        &mut self,
-        event: ClassicalEventId,
-    ) -> Result<(), FeedbackError> {
+    pub fn complete_event(&mut self, event: ClassicalEventId) -> Result<(), FeedbackError> {
         self.ensure_mutable()?;
 
         if event.value() == 0 {
@@ -1139,9 +1130,7 @@ impl FeedbackState {
     pub fn processing_completed(&mut self) -> Result<FeedbackEvent, FeedbackError> {
         self.ensure_mutable()?;
 
-        if self.phase != FeedbackPhase::Processing
-            && self.phase != FeedbackPhase::ProcessingReady
-        {
+        if self.phase != FeedbackPhase::Processing && self.phase != FeedbackPhase::ProcessingReady {
             return Err(FeedbackError::InvalidPhaseTransition {
                 from: self.phase,
                 to: FeedbackPhase::AwaitingPredicate,
@@ -1175,10 +1164,7 @@ impl FeedbackState {
     }
 
     /// Resolves the feedback condition from the currently known values.
-    pub fn resolve(
-        &mut self,
-        outcome: FeedbackOutcome,
-    ) -> Result<FeedbackEvent, FeedbackError> {
+    pub fn resolve(&mut self, outcome: FeedbackOutcome) -> Result<FeedbackEvent, FeedbackError> {
         self.ensure_mutable()?;
 
         match outcome {
@@ -1333,10 +1319,7 @@ impl FeedbackGraph {
 
     /// Returns feedback states waiting on a signal.
     #[must_use]
-    pub fn waiting_on(
-        &self,
-        signal: ClassicalSignalId,
-    ) -> impl Iterator<Item = &FeedbackState> {
+    pub fn waiting_on(&self, signal: ClassicalSignalId) -> impl Iterator<Item = &FeedbackState> {
         self.signals
             .get(&signal)
             .into_iter()
@@ -1600,19 +1583,30 @@ impl fmt::Display for FeedbackError {
                 write!(formatter, "unexpected classical signal: {}", signal)
             }
             Self::DuplicateSignalValue(signal) => {
-                write!(formatter, "classical signal already has a value: {}", signal)
+                write!(
+                    formatter,
+                    "classical signal already has a value: {}",
+                    signal
+                )
             }
             Self::UnexpectedPredicate(predicate) => {
                 write!(formatter, "unexpected predicate: {}", predicate.value())
             }
             Self::PredicateNotRequired => {
-                write!(formatter, "feedback request does not require predicate evaluation")
+                write!(
+                    formatter,
+                    "feedback request does not require predicate evaluation"
+                )
             }
             Self::RuntimeResolutionForbidden => {
                 write!(formatter, "runtime feedback resolution is not permitted")
             }
             Self::InvalidPhaseTransition { from, to } => {
-                write!(formatter, "invalid feedback phase transition: {:?} -> {:?}", from, to)
+                write!(
+                    formatter,
+                    "invalid feedback phase transition: {:?} -> {:?}",
+                    from, to
+                )
             }
             Self::NotReady { reason } => write!(formatter, "feedback is not ready: {}", reason),
             Self::RuntimeValueUnavailable => {
@@ -1625,19 +1619,31 @@ impl fmt::Display for FeedbackError {
             Self::InvalidOutcome => write!(formatter, "feedback outcome is not resolvable"),
             Self::GenerationOverflow => write!(formatter, "feedback generation overflow"),
             Self::EmptyMeasurementQubitSet => {
-                write!(formatter, "measurement feedback must reference at least one logical qubit")
+                write!(
+                    formatter,
+                    "measurement feedback must reference at least one logical qubit"
+                )
             }
             Self::DuplicateLogicalQubit => {
-                write!(formatter, "measurement feedback contains duplicate logical qubits")
+                write!(
+                    formatter,
+                    "measurement feedback contains duplicate logical qubits"
+                )
             }
             Self::DuplicatePhysicalQubit => {
-                write!(formatter, "measurement feedback contains duplicate physical qubits")
+                write!(
+                    formatter,
+                    "measurement feedback contains duplicate physical qubits"
+                )
             }
             Self::EmptyDistributedSource => {
                 write!(formatter, "distributed feedback source must not be empty")
             }
             Self::EmptyDistributedDestination => {
-                write!(formatter, "distributed feedback destination must not be empty")
+                write!(
+                    formatter,
+                    "distributed feedback destination must not be empty"
+                )
             }
             Self::GraphIdentityMismatch => {
                 write!(formatter, "feedback graph contains an identity mismatch")
@@ -1679,13 +1685,8 @@ mod tests {
 
     #[test]
     fn feedback_request_collects_dependency_signals() {
-        let dependency = FeedbackDependency::new(
-            signal(1),
-            None,
-            None,
-            ClassicalLatency::Immediate,
-            false,
-        );
+        let dependency =
+            FeedbackDependency::new(signal(1), None, None, ClassicalLatency::Immediate, false);
 
         let request = FeedbackRequest::new(
             feedback(1),
@@ -1708,13 +1709,8 @@ mod tests {
 
     #[test]
     fn feedback_waits_for_required_signal() {
-        let dependency = FeedbackDependency::new(
-            signal(1),
-            None,
-            None,
-            ClassicalLatency::Immediate,
-            false,
-        );
+        let dependency =
+            FeedbackDependency::new(signal(1), None, None, ClassicalLatency::Immediate, false);
 
         let request = FeedbackRequest::new(
             feedback(1),
@@ -1734,13 +1730,8 @@ mod tests {
 
     #[test]
     fn providing_required_signal_makes_processing_ready() {
-        let dependency = FeedbackDependency::new(
-            signal(1),
-            None,
-            None,
-            ClassicalLatency::Immediate,
-            false,
-        );
+        let dependency =
+            FeedbackDependency::new(signal(1), None, None, ClassicalLatency::Immediate, false);
 
         let request = FeedbackRequest::new(
             feedback(1),
@@ -1764,13 +1755,8 @@ mod tests {
 
     #[test]
     fn runtime_unresolved_feedback_is_deferred() {
-        let dependency = FeedbackDependency::new(
-            signal(1),
-            None,
-            None,
-            ClassicalLatency::Runtime,
-            false,
-        );
+        let dependency =
+            FeedbackDependency::new(signal(1), None, None, ClassicalLatency::Runtime, false);
 
         let request = FeedbackRequest::new(
             feedback(1),
@@ -1794,13 +1780,8 @@ mod tests {
 
     #[test]
     fn graph_routes_signal_to_waiting_feedback() {
-        let dependency = FeedbackDependency::new(
-            signal(1),
-            None,
-            None,
-            ClassicalLatency::Immediate,
-            false,
-        );
+        let dependency =
+            FeedbackDependency::new(signal(1), None, None, ClassicalLatency::Immediate, false);
 
         let request = FeedbackRequest::new(
             feedback(1),
@@ -1852,29 +1833,16 @@ mod tests {
     fn generation_is_checked_for_overflow() {
         let generation = FeedbackGeneration::new(u64::MAX);
 
-        assert_eq!(
-            generation.next(),
-            Err(FeedbackError::GenerationOverflow)
-        );
+        assert_eq!(generation.next(), Err(FeedbackError::GenerationOverflow));
     }
 
     #[test]
     fn duplicate_dependencies_are_rejected() {
-        let dependency_a = FeedbackDependency::new(
-            signal(1),
-            None,
-            None,
-            ClassicalLatency::Immediate,
-            false,
-        );
+        let dependency_a =
+            FeedbackDependency::new(signal(1), None, None, ClassicalLatency::Immediate, false);
 
-        let dependency_b = FeedbackDependency::new(
-            signal(1),
-            None,
-            None,
-            ClassicalLatency::Immediate,
-            false,
-        );
+        let dependency_b =
+            FeedbackDependency::new(signal(1), None, None, ClassicalLatency::Immediate, false);
 
         let request = FeedbackRequest::new(
             feedback(1),

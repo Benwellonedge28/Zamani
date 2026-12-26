@@ -194,13 +194,8 @@
 // Reuse the canonical ZUIR implementation without wrapping or changing
 // its envelope, format version, error semantics, or output-budget behavior.
 pub use crate::zuir::serialization::encode::{
-    encode,
-    encode_to_writer,
-    encode_to_writer_with_options,
-    encode_with_options,
-    EncodeError,
-    EncodeOptions,
-    EncodedArtifact,
+    encode, encode_to_writer, encode_to_writer_with_options, encode_with_options, EncodeError,
+    EncodeOptions, EncodedArtifact,
 };
 
 #[cfg(test)]
@@ -221,12 +216,10 @@ mod tests {
             operands: vec![1, 2, 3],
         };
 
-        let artifact = encode(&payload)
-            .expect("a serializable classical payload should encode");
+        let artifact = encode(&payload).expect("a serializable classical payload should encode");
 
-        let document: serde_json::Value =
-            serde_json::from_slice(artifact.as_bytes())
-                .expect("the canonical encoder must produce valid JSON");
+        let document: serde_json::Value = serde_json::from_slice(artifact.as_bytes())
+            .expect("the canonical encoder must produce valid JSON");
 
         assert_eq!(
             document.get("schema_id").and_then(|value| value.as_str()),
@@ -259,10 +252,8 @@ mod tests {
             operands: vec![3, 2, 1],
         };
 
-        let first = encode(&payload)
-            .expect("first encoding should succeed");
-        let second = encode(&payload)
-            .expect("second encoding should succeed");
+        let first = encode(&payload).expect("first encoding should succeed");
+        let second = encode(&payload).expect("second encoding should succeed");
 
         assert_eq!(first.as_bytes(), second.as_bytes());
     }
@@ -274,8 +265,7 @@ mod tests {
             operands: vec![1],
         };
 
-        let options = EncodeOptions::default()
-            .with_max_output_bytes(Some(0));
+        let options = EncodeOptions::default().with_max_output_bytes(Some(0));
 
         let result = encode_with_options(&payload, &options);
 
@@ -292,8 +282,7 @@ mod tests {
             operands: vec![7, 11],
         };
 
-        let artifact = encode(&payload)
-            .expect("encoding should succeed");
+        let artifact = encode(&payload).expect("encoding should succeed");
 
         let mut output = Vec::new();
         encode_to_writer(&payload, &mut output)

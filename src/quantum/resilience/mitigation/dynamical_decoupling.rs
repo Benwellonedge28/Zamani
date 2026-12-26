@@ -204,10 +204,9 @@ use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::qubit::QubitId;
 
 use super::strategy::{
-    Applicability, ExpectedOverhead, MitigationScope, MitigationStrategy,
-    OverheadDimension, OverheadLevel, StrategyContext, StrategyDescriptor,
-    StrategyEvaluation, StrategyFamily, StrategyId, StrategyPhase,
-    StrategyRequirement, StrategyVersion,
+    Applicability, ExpectedOverhead, MitigationScope, MitigationStrategy, OverheadDimension,
+    OverheadLevel, StrategyContext, StrategyDescriptor, StrategyEvaluation, StrategyFamily,
+    StrategyId, StrategyPhase, StrategyRequirement, StrategyVersion,
 };
 
 // ============================================================================
@@ -218,8 +217,7 @@ use super::strategy::{
 pub const DYNAMICAL_DECOUPLING_STRATEGY_ID: &str = "dynamical_decoupling";
 
 /// Stable semantic version of the DD strategy.
-pub const DYNAMICAL_DECOUPLING_STRATEGY_VERSION: StrategyVersion =
-    StrategyVersion::new(1, 0, 0);
+pub const DYNAMICAL_DECOUPLING_STRATEGY_VERSION: StrategyVersion = StrategyVersion::new(1, 0, 0);
 
 /// Stable configuration schema identifier.
 pub const DYNAMICAL_DECOUPLING_SCHEMA_ID: &str =
@@ -501,12 +499,7 @@ impl DynamicalDecouplingSequence {
     pub const fn gate_kinds(self) -> &'static [GateKind] {
         match self {
             Self::XX | Self::XpXm => &[GateKind::X, GateKind::X],
-            Self::XY4 => &[
-                GateKind::X,
-                GateKind::Y,
-                GateKind::X,
-                GateKind::Y,
-            ],
+            Self::XY4 => &[GateKind::X, GateKind::Y, GateKind::X, GateKind::Y],
         }
     }
 
@@ -598,10 +591,7 @@ pub struct DdPlacement {
 
 impl DdPlacement {
     /// Creates a placement after validation.
-    fn new(
-        gaps: Vec<DdGap>,
-        pulse_duration: u64,
-    ) -> DynamicalDecouplingResult<Self> {
+    fn new(gaps: Vec<DdGap>, pulse_duration: u64) -> DynamicalDecouplingResult<Self> {
         let mut total_duration = pulse_duration;
 
         for gap in &gaps {
@@ -734,11 +724,7 @@ pub struct IdleWindow {
 
 impl IdleWindow {
     /// Creates an idle window.
-    pub fn new(
-        qubit: QubitId,
-        start: u64,
-        duration: u64,
-    ) -> DynamicalDecouplingResult<Self> {
+    pub fn new(qubit: QubitId, start: u64, duration: u64) -> DynamicalDecouplingResult<Self> {
         if duration == 0 {
             return Err(DynamicalDecouplingError::ZeroDuration);
         }
@@ -835,10 +821,7 @@ impl DynamicalDecouplingConfig {
 
     /// Sets the DD sequence.
     #[must_use]
-    pub fn with_sequence(
-        mut self,
-        sequence: DynamicalDecouplingSequence,
-    ) -> Self {
+    pub fn with_sequence(mut self, sequence: DynamicalDecouplingSequence) -> Self {
         self.sequence = sequence;
         self
     }
@@ -859,10 +842,7 @@ impl DynamicalDecouplingConfig {
 
     /// Sets the minimum idle-window ratio.
     #[must_use]
-    pub fn with_minimum_window_ratio(
-        mut self,
-        ratio: Rational,
-    ) -> DynamicalDecouplingResult<Self> {
+    pub fn with_minimum_window_ratio(mut self, ratio: Rational) -> DynamicalDecouplingResult<Self> {
         ratio.validate()?;
         if ratio.numerator == 0 {
             return Err(DynamicalDecouplingError::InvalidConfiguration);
@@ -1224,10 +1204,7 @@ impl DynamicalDecouplingStrategy {
                 config.multiple_cycles(),
             )?;
 
-            let gates = canonical_sequence_for_qubit(
-                config.sequence(),
-                window.qubit(),
-            )?;
+            let gates = canonical_sequence_for_qubit(config.sequence(), window.qubit())?;
 
             insertions.push(DynamicalDecouplingInsertion {
                 qubit: window.qubit(),
@@ -1254,10 +1231,7 @@ impl MitigationStrategy for DynamicalDecouplingStrategy {
     }
 
     fn evaluate(&self, context: &StrategyContext) -> StrategyEvaluation {
-        let evaluation = <Self as MitigationStrategy>::evaluate_default(
-            self,
-            context,
-        );
+        let evaluation = <Self as MitigationStrategy>::evaluate_default(self, context);
 
         evaluation
     }
@@ -1277,9 +1251,7 @@ fn evaluate_strategy(
 ) -> StrategyEvaluation {
     let descriptor = strategy.descriptor();
 
-    if descriptor.requires_explicit_authorization
-        && !context.policy_authorized
-    {
+    if descriptor.requires_explicit_authorization && !context.policy_authorized {
         return StrategyEvaluation::new(
             descriptor,
             Applicability::RequiresPolicyValidation,
@@ -1291,12 +1263,8 @@ fn evaluate_strategy(
 
     for requirement in descriptor.requirements.iter() {
         let satisfied = match requirement {
-            StrategyRequirement::ScheduleControl => {
-                context.schedule_control_available
-            }
-            StrategyRequirement::TimingInformation => {
-                context.timing_information_available
-            }
+            StrategyRequirement::ScheduleControl => context.schedule_control_available,
+            StrategyRequirement::TimingInformation => context.timing_information_available,
             StrategyRequirement::ScopedExecution => true,
             StrategyRequirement::Provenance => context.provenance_available,
             _ => true,
@@ -1315,11 +1283,7 @@ fn evaluate_strategy(
         );
     }
 
-    StrategyEvaluation::new(
-        descriptor,
-        Applicability::Applicable,
-        Vec::new(),
-    )
+    StrategyEvaluation::new(descriptor, Applicability::Applicable, Vec::new())
 }
 
 // ============================================================================
@@ -1362,12 +1326,10 @@ fn validate_timing_for_sequence(
     let timing_entries = timing.pulse_durations().len();
 
     if operations != timing_entries {
-        return Err(
-            DynamicalDecouplingError::TimingSequenceMismatch {
-                operations,
-                timing_entries,
-            },
-        );
+        return Err(DynamicalDecouplingError::TimingSequenceMismatch {
+            operations,
+            timing_entries,
+        });
     }
 
     if !sequence.is_identity() {
@@ -1381,10 +1343,7 @@ fn validate_timing_for_sequence(
 // Scope validation
 // ============================================================================
 
-fn scope_contains_qubit(
-    scope: &MitigationScope,
-    qubit: QubitId,
-) -> bool {
+fn scope_contains_qubit(scope: &MitigationScope, qubit: QubitId) -> bool {
     match scope {
         MitigationScope::Program | MitigationScope::Execution => true,
 
@@ -1428,9 +1387,7 @@ fn calculate_placement(
 
     if let Some(ratio) = minimum_ratio {
         if ratio.less_than(idle_duration, pulse_duration)? {
-            return Err(
-                DynamicalDecouplingError::ResourceConstraintViolation,
-            );
+            return Err(DynamicalDecouplingError::ResourceConstraintViolation);
         }
     }
 
@@ -1468,8 +1425,7 @@ fn calculate_placement(
         .checked_add(1)
         .ok_or(DynamicalDecouplingError::TimingOverflow)?;
 
-    let gap_weights =
-        spacing_weights(gaps_per_cycle, spacing)?;
+    let gap_weights = spacing_weights(gaps_per_cycle, spacing)?;
 
     let gaps = distribute_slack(slack, &gap_weights)?;
 
@@ -1480,10 +1436,7 @@ fn calculate_placement(
 // Spacing
 // ============================================================================
 
-fn spacing_weights(
-    count: usize,
-    policy: &SpacingPolicy,
-) -> DynamicalDecouplingResult<Vec<u64>> {
+fn spacing_weights(count: usize, policy: &SpacingPolicy) -> DynamicalDecouplingResult<Vec<u64>> {
     if count == 0 {
         return Err(DynamicalDecouplingError::InvalidSpacing);
     }
@@ -1505,12 +1458,10 @@ fn spacing_weights(
 
         SpacingPolicy::Explicit(weights) => {
             if weights.len() != count {
-                return Err(
-                    DynamicalDecouplingError::InvalidSpacingCount {
-                        expected: count,
-                        actual: weights.len(),
-                    },
-                );
+                return Err(DynamicalDecouplingError::InvalidSpacingCount {
+                    expected: count,
+                    actual: weights.len(),
+                });
             }
 
             if weights.iter().all(|weight| *weight == 0) {
@@ -1526,10 +1477,7 @@ fn spacing_weights(
 ///
 /// Any remainder is distributed deterministically from the first gap onward.
 /// Therefore identical input always produces identical output.
-fn distribute_slack(
-    slack: u64,
-    weights: &[u64],
-) -> DynamicalDecouplingResult<Vec<DdGap>> {
+fn distribute_slack(slack: u64, weights: &[u64]) -> DynamicalDecouplingResult<Vec<DdGap>> {
     if weights.is_empty() {
         return Err(DynamicalDecouplingError::InvalidSpacing);
     }
@@ -1600,16 +1548,12 @@ fn distribute_slack(
 /// This is useful to scheduling/lowering code that wants to inspect the
 /// sequence without constructing a complete strategy object.
 #[must_use]
-pub fn sequence_gate_kinds(
-    sequence: DynamicalDecouplingSequence,
-) -> &'static [GateKind] {
+pub fn sequence_gate_kinds(sequence: DynamicalDecouplingSequence) -> &'static [GateKind] {
     sequence.gate_kinds()
 }
 
 /// Validates that a sequence is logically identity-preserving.
-pub fn validate_identity(
-    sequence: DynamicalDecouplingSequence,
-) -> DynamicalDecouplingResult<()> {
+pub fn validate_identity(sequence: DynamicalDecouplingSequence) -> DynamicalDecouplingResult<()> {
     if sequence.is_identity() {
         Ok(())
     } else {
@@ -1618,9 +1562,7 @@ pub fn validate_identity(
 }
 
 /// Returns the number of timing gaps required around a DD sequence.
-pub fn gap_count(
-    sequence: DynamicalDecouplingSequence,
-) -> DynamicalDecouplingResult<usize> {
+pub fn gap_count(sequence: DynamicalDecouplingSequence) -> DynamicalDecouplingResult<usize> {
     sequence
         .operation_count()
         .checked_add(1)
@@ -1641,56 +1583,32 @@ mod tests {
 
     #[test]
     fn sequence_counts_are_stable() {
-        assert_eq!(
-            DynamicalDecouplingSequence::XX.operation_count(),
-            2
-        );
-        assert_eq!(
-            DynamicalDecouplingSequence::XpXm.operation_count(),
-            2
-        );
-        assert_eq!(
-            DynamicalDecouplingSequence::XY4.operation_count(),
-            4
-        );
+        assert_eq!(DynamicalDecouplingSequence::XX.operation_count(), 2);
+        assert_eq!(DynamicalDecouplingSequence::XpXm.operation_count(), 2);
+        assert_eq!(DynamicalDecouplingSequence::XY4.operation_count(), 4);
     }
 
     #[test]
     fn all_standard_sequences_are_identity_preserving() {
-        assert!(validate_identity(
-            DynamicalDecouplingSequence::XX
-        )
-        .is_ok());
+        assert!(validate_identity(DynamicalDecouplingSequence::XX).is_ok());
 
-        assert!(validate_identity(
-            DynamicalDecouplingSequence::XpXm
-        )
-        .is_ok());
+        assert!(validate_identity(DynamicalDecouplingSequence::XpXm).is_ok());
 
-        assert!(validate_identity(
-            DynamicalDecouplingSequence::XY4
-        )
-        .is_ok());
+        assert!(validate_identity(DynamicalDecouplingSequence::XY4).is_ok());
     }
 
     #[test]
     fn canonical_xx_sequence_uses_canonical_qubit_identity() {
-        let gates = canonical_sequence_for_qubit(
-            DynamicalDecouplingSequence::XX,
-            q(7),
-        )
-        .expect("XX should construct");
+        let gates = canonical_sequence_for_qubit(DynamicalDecouplingSequence::XX, q(7))
+            .expect("XX should construct");
 
         assert_eq!(gates.len(), 2);
     }
 
     #[test]
     fn canonical_xy4_sequence_has_four_operations() {
-        let gates = canonical_sequence_for_qubit(
-            DynamicalDecouplingSequence::XY4,
-            q(3),
-        )
-        .expect("XY4 should construct");
+        let gates = canonical_sequence_for_qubit(DynamicalDecouplingSequence::XY4, q(3))
+            .expect("XY4 should construct");
 
         assert_eq!(gates.len(), 4);
     }
@@ -1698,34 +1616,23 @@ mod tests {
     #[test]
     fn balanced_spacing_preserves_total_slack() {
         let weights =
-            spacing_weights(3, &SpacingPolicy::Balanced)
-                .expect("weights should construct");
+            spacing_weights(3, &SpacingPolicy::Balanced).expect("weights should construct");
 
-        let gaps =
-            distribute_slack(10, &weights)
-                .expect("slack should distribute");
+        let gaps = distribute_slack(10, &weights).expect("slack should distribute");
 
-        let total: u64 =
-            gaps.iter().map(|gap| gap.duration()).sum();
+        let total: u64 = gaps.iter().map(|gap| gap.duration()).sum();
 
         assert_eq!(total, 10);
     }
 
     #[test]
     fn explicit_spacing_is_deterministic() {
-        let weights = spacing_weights(
-            3,
-            &SpacingPolicy::Explicit(Arc::from([1, 2, 1])),
-        )
-        .expect("weights should construct");
+        let weights = spacing_weights(3, &SpacingPolicy::Explicit(Arc::from([1, 2, 1])))
+            .expect("weights should construct");
 
-        let first =
-            distribute_slack(40, &weights)
-                .expect("first distribution");
+        let first = distribute_slack(40, &weights).expect("first distribution");
 
-        let second =
-            distribute_slack(40, &weights)
-                .expect("second distribution");
+        let second = distribute_slack(40, &weights).expect("second distribution");
 
         assert_eq!(first, second);
     }
@@ -1733,30 +1640,23 @@ mod tests {
     #[test]
     fn timing_must_match_sequence_length() {
         let timing =
-            SequenceTiming::new(Arc::from([10_u64]), None)
-                .expect("timing should be valid");
+            SequenceTiming::new(Arc::from([10_u64]), None).expect("timing should be valid");
 
-        let result = validate_timing_for_sequence(
-            DynamicalDecouplingSequence::XX,
-            &timing,
-        );
+        let result = validate_timing_for_sequence(DynamicalDecouplingSequence::XX, &timing);
 
         assert!(matches!(
             result,
-            Err(
-                DynamicalDecouplingError::TimingSequenceMismatch {
-                    operations: 2,
-                    timing_entries: 1
-                }
-            )
+            Err(DynamicalDecouplingError::TimingSequenceMismatch {
+                operations: 2,
+                timing_entries: 1
+            })
         ));
     }
 
     #[test]
     fn sequence_must_fit_idle_window() {
         let timing =
-            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None)
-                .expect("timing should be valid");
+            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None).expect("timing should be valid");
 
         let result = calculate_placement(
             DynamicalDecouplingSequence::XX,
@@ -1779,8 +1679,7 @@ mod tests {
     #[test]
     fn placement_consumes_exact_idle_duration() {
         let timing =
-            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None)
-                .expect("timing should be valid");
+            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None).expect("timing should be valid");
 
         let placement = calculate_placement(
             DynamicalDecouplingSequence::XX,
@@ -1795,36 +1694,26 @@ mod tests {
         assert_eq!(placement.total_duration(), 100);
         assert_eq!(placement.pulse_duration(), 20);
 
-        let gap_total: u64 = placement
-            .gaps()
-            .iter()
-            .map(|gap| gap.duration())
-            .sum();
+        let gap_total: u64 = placement.gaps().iter().map(|gap| gap.duration()).sum();
 
         assert_eq!(gap_total, 80);
     }
 
     #[test]
     fn logical_scope_is_enforced() {
-        let config = DynamicalDecouplingConfig::new()
-            .with_scope(MitigationScope::logical_qubits([q(1)]));
+        let config =
+            DynamicalDecouplingConfig::new().with_scope(MitigationScope::logical_qubits([q(1)]));
 
         let strategy = DynamicalDecouplingStrategy::new();
 
         let timing =
-            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None)
-                .expect("timing should be valid");
+            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None).expect("timing should be valid");
 
-        let window = IdleWindow::new(q(2), 0, 100)
-            .expect("window should be valid");
+        let window = IdleWindow::new(q(2), 0, 100).expect("window should be valid");
 
-        let result =
-            strategy.plan(config, &[window], &timing);
+        let result = strategy.plan(config, &[window], &timing);
 
-        assert_eq!(
-            result,
-            Err(DynamicalDecouplingError::ScopeMismatch)
-        );
+        assert_eq!(result, Err(DynamicalDecouplingError::ScopeMismatch));
     }
 
     #[test]
@@ -1834,16 +1723,14 @@ mod tests {
         let strategy = DynamicalDecouplingStrategy::new();
 
         let timing =
-            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None)
-                .expect("timing should be valid");
+            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None).expect("timing should be valid");
 
         let window =
-            IdleWindow::new(q(u64::MAX), 0, 100)
-                .expect("representable logical identity is valid");
+            IdleWindow::new(q(u64::MAX), 0, 100).expect("representable logical identity is valid");
 
-        let plan =
-            strategy.plan(config, &[window], &timing)
-                .expect("plan should be valid");
+        let plan = strategy
+            .plan(config, &[window], &timing)
+            .expect("plan should be valid");
 
         assert_eq!(plan.len(), 1);
         assert_eq!(plan.insertions()[0].qubit(), q(u64::MAX));
@@ -1852,8 +1739,7 @@ mod tests {
     #[test]
     fn multiple_cycles_are_resource_driven() {
         let timing =
-            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None)
-                .expect("timing should be valid");
+            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None).expect("timing should be valid");
 
         let placement = calculate_placement(
             DynamicalDecouplingSequence::XX,
@@ -1872,8 +1758,7 @@ mod tests {
     #[test]
     fn minimum_ratio_is_checked_exactly() {
         let timing =
-            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None)
-                .expect("timing should be valid");
+            SequenceTiming::new(Arc::from([10_u64, 10_u64]), None).expect("timing should be valid");
 
         let ratio = Rational::new(5, 1);
 
@@ -1888,9 +1773,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                DynamicalDecouplingError::ResourceConstraintViolation
-            )
+            Err(DynamicalDecouplingError::ResourceConstraintViolation)
         ));
     }
 
@@ -1908,17 +1791,13 @@ mod tests {
             StrategyFamily::DynamicalDecoupling
         );
 
-        assert!(
-            strategy
-                .descriptor()
-                .requires(StrategyRequirement::ScheduleControl)
-        );
+        assert!(strategy
+            .descriptor()
+            .requires(StrategyRequirement::ScheduleControl));
 
-        assert!(
-            strategy
-                .descriptor()
-                .requires(StrategyRequirement::TimingInformation)
-        );
+        assert!(strategy
+            .descriptor()
+            .requires(StrategyRequirement::TimingInformation));
     }
 
     #[test]
@@ -1927,33 +1806,22 @@ mod tests {
 
         let context = StrategyContext::default();
 
-        let evaluation =
-            evaluate_strategy(&strategy, &context);
+        let evaluation = evaluate_strategy(&strategy, &context);
 
         assert_eq!(
             evaluation.applicability,
             Applicability::RequiresCapabilityValidation
         );
 
-        assert!(
-            evaluation
-                .missing_requirements
-                .iter()
-                .any(|requirement| {
-                    *requirement
-                        == StrategyRequirement::ScheduleControl
-                })
-        );
+        assert!(evaluation
+            .missing_requirements
+            .iter()
+            .any(|requirement| { *requirement == StrategyRequirement::ScheduleControl }));
 
-        assert!(
-            evaluation
-                .missing_requirements
-                .iter()
-                .any(|requirement| {
-                    *requirement
-                        == StrategyRequirement::TimingInformation
-                })
-        );
+        assert!(evaluation
+            .missing_requirements
+            .iter()
+            .any(|requirement| { *requirement == StrategyRequirement::TimingInformation }));
     }
 
     #[test]
@@ -1968,13 +1836,9 @@ mod tests {
             ..StrategyContext::default()
         };
 
-        let evaluation =
-            evaluate_strategy(&strategy, &context);
+        let evaluation = evaluate_strategy(&strategy, &context);
 
-        assert_eq!(
-            evaluation.applicability,
-            Applicability::Applicable
-        );
+        assert_eq!(evaluation.applicability, Applicability::Applicable);
         assert!(evaluation.missing_requirements.is_empty());
     }
 }

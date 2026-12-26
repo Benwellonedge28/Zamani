@@ -140,33 +140,15 @@ pub mod export;
 
 /// Public format and negotiation contracts.
 pub use self::format::{
-    negotiate_exact,
-    CapabilityId,
-    FormatCapabilities,
-    FormatDescriptor,
-    FormatError,
-    FormatId,
-    FormatRequirement,
-    FormatVersion,
-    InterchangeFormat,
+    negotiate_exact, CapabilityId, FormatCapabilities, FormatDescriptor, FormatError, FormatId,
+    FormatRequirement, FormatVersion, InterchangeFormat,
 };
 
 /// Public import API.
-pub use self::import::{
-    ImportAdapter,
-    ImportContext,
-    ImportError,
-    ImportRegistry,
-    ImportResult,
-};
+pub use self::import::{ImportAdapter, ImportContext, ImportError, ImportRegistry, ImportResult};
 
 /// Public export API.
-pub use self::export::{
-    ExportAdapter,
-    ExportContext,
-    ExportError,
-    ExportRegistry,
-};
+pub use self::export::{ExportAdapter, ExportContext, ExportError, ExportRegistry};
 
 // =============================================================================
 // Module-boundary tests
@@ -178,16 +160,13 @@ mod tests {
 
     #[test]
     fn public_format_contracts_are_available_from_the_module_boundary() {
-        let format_id =
-            FormatId::new("zamani.zuir").expect("valid format identifier");
+        let format_id = FormatId::new("zamani.zuir").expect("valid format identifier");
 
         let version = FormatVersion::new(1, 0, 0);
 
-        let descriptor =
-            FormatDescriptor::new(format_id.clone(), version);
+        let descriptor = FormatDescriptor::new(format_id.clone(), version);
 
-        let requirement =
-            FormatRequirement::new(format_id.clone(), version);
+        let requirement = FormatRequirement::new(format_id.clone(), version);
 
         requirement
             .matches_exact(&descriptor)
@@ -209,8 +188,7 @@ mod tests {
     #[test]
     fn format_capabilities_are_extensible() {
         let capability =
-            CapabilityId::new("semantics.quantum")
-                .expect("valid capability identifier");
+            CapabilityId::new("semantics.quantum").expect("valid capability identifier");
 
         let mut capabilities = FormatCapabilities::new();
 
@@ -221,18 +199,14 @@ mod tests {
 
     #[test]
     fn format_negotiation_does_not_infer_an_unregistered_version() {
-        let format_id =
-            FormatId::new("zamani.zuir").expect("valid format identifier");
+        let format_id = FormatId::new("zamani.zuir").expect("valid format identifier");
 
         let requested_version = FormatVersion::new(2, 0, 0);
         let available_version = FormatVersion::new(1, 0, 0);
 
-        let requirement =
-            FormatRequirement::new(format_id.clone(), requested_version);
+        let requirement = FormatRequirement::new(format_id.clone(), requested_version);
 
-        let candidates = vec![
-            FormatDescriptor::new(format_id, available_version),
-        ];
+        let candidates = vec![FormatDescriptor::new(format_id, available_version)];
 
         assert!(matches!(
             negotiate_exact(&requirement, &candidates),

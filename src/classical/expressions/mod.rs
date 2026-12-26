@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -125,19 +124,9 @@
 pub mod expression;
 
 pub use expression::{
-    validate_expression,
-    walk_expression_graph,
-    Expression,
-    ExpressionError,
-    ExpressionExtension,
-    ExpressionKind,
-    ExpressionResult,
-    ExpressionValidationPolicy,
-    ExpressionWalkError,
-    ExpressionWalkResult,
-    NodeId,
-    OperatorRef,
-    EXPRESSION_SCHEMA_VERSION,
+    validate_expression, walk_expression_graph, Expression, ExpressionError, ExpressionExtension,
+    ExpressionKind, ExpressionResult, ExpressionValidationPolicy, ExpressionWalkError,
+    ExpressionWalkResult, NodeId, OperatorRef, EXPRESSION_SCHEMA_VERSION,
 };
 
 // ---------------------------------------------------------------------------
@@ -147,10 +136,7 @@ pub use expression::{
 pub mod operators;
 
 pub use operators::{
-    OperatorFixity,
-    OperatorRegistry,
-    OperatorRegistryError,
-    OperatorRegistryResult,
+    OperatorFixity, OperatorRegistry, OperatorRegistryError, OperatorRegistryResult,
 };
 
 // ---------------------------------------------------------------------------
@@ -160,13 +146,8 @@ pub use operators::{
 pub mod evaluation_order;
 
 pub use evaluation_order::{
-    plan_expression,
-    requires_extension_evaluation_contract,
-    BinaryEvaluation,
-    DeferredKind,
-    EvaluationPlan,
-    ShortCircuitClassifier,
-    ShortCircuitKind,
+    plan_expression, requires_extension_evaluation_contract, BinaryEvaluation, DeferredKind,
+    EvaluationPlan, ShortCircuitClassifier, ShortCircuitKind,
 };
 
 // ---------------------------------------------------------------------------
@@ -176,13 +157,8 @@ pub use evaluation_order::{
 pub mod constant;
 
 pub use constant::{
-    analyze_constant_expression,
-    ConstantAnalysis,
-    ConstantAnalysisError,
-    ConstantAnalysisResult,
-    ConstantIssue,
-    ConstantSemantics,
-    ResolvedConstantNode,
+    analyze_constant_expression, ConstantAnalysis, ConstantAnalysisError, ConstantAnalysisResult,
+    ConstantIssue, ConstantSemantics, ResolvedConstantNode,
 };
 
 // ---------------------------------------------------------------------------
@@ -192,16 +168,8 @@ pub use constant::{
 pub mod folding;
 
 pub use folding::{
-    fold_one,
-    ConstantFoldSemantics,
-    DeferredReason,
-    FoldBudget,
-    FoldError,
-    FoldOutcome,
-    FoldResult,
-    FoldSite,
-    FoldValueTable,
-    NotConstantReason,
+    fold_one, ConstantFoldSemantics, DeferredReason, FoldBudget, FoldError, FoldOutcome,
+    FoldResult, FoldSite, FoldValueTable, NotConstantReason,
 };
 
 // ---------------------------------------------------------------------------
@@ -211,17 +179,9 @@ pub use folding::{
 pub mod simplification;
 
 pub use simplification::{
-    simplify_expression_graph,
-    ResolvedSimplificationNode,
-    SimplificationBudget,
-    SimplificationBudgetError,
-    SimplificationError,
-    SimplificationReason,
-    SimplificationRecord,
-    SimplificationReport,
-    SimplificationResult,
-    SimplificationSemantics,
-    SimplifiedChild,
+    simplify_expression_graph, ResolvedSimplificationNode, SimplificationBudget,
+    SimplificationBudgetError, SimplificationError, SimplificationReason, SimplificationRecord,
+    SimplificationReport, SimplificationResult, SimplificationSemantics, SimplifiedChild,
 };
 
 // ---------------------------------------------------------------------------

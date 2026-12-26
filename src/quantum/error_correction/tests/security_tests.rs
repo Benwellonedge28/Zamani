@@ -62,36 +62,19 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::Duration;
 
-use crate::quantum::error_correction::arithmetic::{
-    ArithmeticError,
-    FiniteF64,
-};
+use crate::quantum::error_correction::arithmetic::{ArithmeticError, FiniteF64};
 
 use crate::quantum::error_correction::capabilities::{
-    Capability,
-    CapabilityId,
-    ExecutionBackend,
-    QpuOperation,
-    ResourceLimits,
-    ResourceRequest,
+    Capability, CapabilityId, ExecutionBackend, QpuOperation, ResourceLimits, ResourceRequest,
 };
 
 use crate::quantum::error_correction::errors::{
-    DecoderKind,
-    NumericalOperation,
-    QecError,
-    QecErrorKind,
-    ResourceKind,
+    DecoderKind, NumericalOperation, QecError, QecErrorKind, ResourceKind,
 };
 
-use crate::quantum::error_correction::validation::{
-    ValidationLimits,
-};
+use crate::quantum::error_correction::validation::ValidationLimits;
 
-use crate::quantum::error_correction::{
-    ExecutionEnvironment,
-    QpuAccess,
-};
+use crate::quantum::error_correction::{ExecutionEnvironment, QpuAccess};
 
 // ============================================================================
 // Test helpers
@@ -101,11 +84,8 @@ use crate::quantum::error_correction::{
 ///
 /// Security-sensitive validation boundaries must convert malformed input into
 /// controlled errors rather than crashing the process.
-fn assert_does_not_panic<T>(
-    operation: impl FnOnce() -> T,
-) -> T {
-    catch_unwind(AssertUnwindSafe(operation))
-        .expect("security boundary panicked")
+fn assert_does_not_panic<T>(operation: impl FnOnce() -> T) -> T {
+    catch_unwind(AssertUnwindSafe(operation)).expect("security boundary panicked")
 }
 
 /// Construct a deliberately tiny resource policy suitable for adversarial
@@ -368,10 +348,7 @@ fn cpu_does_not_require_hardware_capability() {
 #[test]
 fn distributed_execution_is_not_qpu_execution() {
     assert!(!ExecutionBackend::Distributed.is_qpu());
-    assert_eq!(
-        ExecutionBackend::Distributed.name(),
-        "distributed"
-    );
+    assert_eq!(ExecutionBackend::Distributed.name(), "distributed");
 }
 
 // ============================================================================
@@ -508,8 +485,7 @@ fn excessive_execution_time_is_rejected() {
     let limits = tiny_limits();
 
     let mut request = permitted_tiny_request();
-    request.execution_time =
-        limits.max_execution_time + Duration::from_nanos(1);
+    request.execution_time = limits.max_execution_time + Duration::from_nanos(1);
 
     assert!(!limits.permits(&request));
 }
@@ -529,8 +505,7 @@ fn excessive_checkpoint_size_is_rejected() {
     let limits = tiny_limits();
 
     let mut request = permitted_tiny_request();
-    request.checkpoint_bytes =
-        limits.max_checkpoint_bytes + 1;
+    request.checkpoint_bytes = limits.max_checkpoint_bytes + 1;
 
     assert!(!limits.permits(&request));
 }
@@ -621,27 +596,21 @@ fn validation_limits_are_valid_by_default() {
 
 #[test]
 fn finite_wrapper_rejects_nan() {
-    let result = assert_does_not_panic(|| {
-        FiniteF64::new(f64::NAN)
-    });
+    let result = assert_does_not_panic(|| FiniteF64::new(f64::NAN));
 
     assert_eq!(result, Err(ArithmeticError::NaN));
 }
 
 #[test]
 fn finite_wrapper_rejects_positive_infinity() {
-    let result = assert_does_not_panic(|| {
-        FiniteF64::new(f64::INFINITY)
-    });
+    let result = assert_does_not_panic(|| FiniteF64::new(f64::INFINITY));
 
     assert_eq!(result, Err(ArithmeticError::Infinite));
 }
 
 #[test]
 fn finite_wrapper_rejects_negative_infinity() {
-    let result = assert_does_not_panic(|| {
-        FiniteF64::new(f64::NEG_INFINITY)
-    });
+    let result = assert_does_not_panic(|| FiniteF64::new(f64::NEG_INFINITY));
 
     assert_eq!(result, Err(ArithmeticError::Infinite));
 }
@@ -659,9 +628,7 @@ fn finite_wrapper_accepts_finite_extreme_values() {
     ];
 
     for value in values {
-        let result = assert_does_not_panic(|| {
-            FiniteF64::new(value)
-        });
+        let result = assert_does_not_panic(|| FiniteF64::new(value));
 
         assert!(
             result.is_ok(),
@@ -685,9 +652,7 @@ fn numerical_poisoning_never_panics() {
     ];
 
     for value in hostile_values {
-        let result = assert_does_not_panic(|| {
-            FiniteF64::new(value)
-        });
+        let result = assert_does_not_panic(|| FiniteF64::new(value));
 
         if !value.is_finite() {
             assert!(result.is_err());
@@ -701,14 +666,9 @@ fn numerical_poisoning_never_panics() {
 
 #[test]
 fn invalid_input_is_classified_as_input_error() {
-    let error = QecError::invalid_input(
-        "attacker-controlled malformed QEC object",
-    );
+    let error = QecError::invalid_input("attacker-controlled malformed QEC object");
 
-    assert_eq!(
-        error.kind(),
-        QecErrorKind::InvalidInput
-    );
+    assert_eq!(error.kind(), QecErrorKind::InvalidInput);
 
     assert!(error.is_input_error());
     assert!(!error.is_internal());
@@ -725,10 +685,7 @@ fn resource_failure_is_classified_as_resource_error() {
         "graph node limit exceeded",
     );
 
-    assert_eq!(
-        error.kind(),
-        QecErrorKind::ResourceLimitExceeded
-    );
+    assert_eq!(error.kind(), QecErrorKind::ResourceLimitExceeded);
 
     assert!(error.is_resource_error());
     assert!(!error.is_input_error());
@@ -737,62 +694,37 @@ fn resource_failure_is_classified_as_resource_error() {
 
 #[test]
 fn memory_failure_is_classified_as_resource_error() {
-    let error = QecError::memory_limit(
-        u64::MAX,
-        1024,
-        "memory budget exceeded",
-    );
+    let error = QecError::memory_limit(u64::MAX, 1024, "memory budget exceeded");
 
     assert!(error.is_resource_error());
-    assert_eq!(
-        error.kind(),
-        QecErrorKind::MemoryLimitExceeded
-    );
+    assert_eq!(error.kind(), QecErrorKind::MemoryLimitExceeded);
 }
 
 #[test]
 fn time_failure_is_classified_as_resource_error() {
-    let error = QecError::time_limit(
-        u64::MAX,
-        100,
-        "decoder deadline exceeded",
-    );
+    let error = QecError::time_limit(u64::MAX, 100, "decoder deadline exceeded");
 
     assert!(error.is_resource_error());
-    assert_eq!(
-        error.kind(),
-        QecErrorKind::TimeLimitExceeded
-    );
+    assert_eq!(error.kind(), QecErrorKind::TimeLimitExceeded);
 }
 
 #[test]
 fn cancellation_is_distinguished_from_failure() {
-    let error = QecError::cancelled(
-        "operation cancelled by caller",
-    );
+    let error = QecError::cancelled("operation cancelled by caller");
 
     assert!(error.is_cancellation());
     assert!(!error.is_resource_error());
     assert!(!error.is_internal());
-    assert_eq!(
-        error.kind(),
-        QecErrorKind::CancellationRequested
-    );
+    assert_eq!(error.kind(), QecErrorKind::CancellationRequested);
 }
 
 #[test]
 fn internal_invariant_is_not_misclassified_as_input() {
-    let error = QecError::invariant(
-        "stabilizer_commutation",
-        "internal invariant violated",
-    );
+    let error = QecError::invariant("stabilizer_commutation", "internal invariant violated");
 
     assert!(error.is_internal());
     assert!(!error.is_input_error());
-    assert_eq!(
-        error.kind(),
-        QecErrorKind::InternalInvariantViolation
-    );
+    assert_eq!(error.kind(), QecErrorKind::InternalInvariantViolation);
 }
 
 #[test]
@@ -802,10 +734,7 @@ fn numerical_failure_has_explicit_classification() {
         "invalid numerical state",
     );
 
-    assert_eq!(
-        error.kind(),
-        QecErrorKind::NumericalFailure
-    );
+    assert_eq!(error.kind(), QecErrorKind::NumericalFailure);
 
     assert!(!error.is_input_error());
     assert!(!error.is_resource_error());
@@ -822,10 +751,7 @@ fn decoder_failure_is_not_silently_treated_as_success() {
         "adversarial graph exceeded decoder policy",
     );
 
-    assert_eq!(
-        error.kind(),
-        QecErrorKind::DecoderFailure
-    );
+    assert_eq!(error.kind(), QecErrorKind::DecoderFailure);
 
     assert!(!error.is_internal());
 }
@@ -836,15 +762,9 @@ fn decoder_failure_is_not_silently_treated_as_success() {
 
 #[test]
 fn capability_ids_are_exactly_representable() {
-    let id = CapabilityId::from_parts(
-        u64::MAX,
-        u64::MAX,
-    );
+    let id = CapabilityId::from_parts(u64::MAX, u64::MAX);
 
-    assert_eq!(
-        id.raw(),
-        u128::MAX
-    );
+    assert_eq!(id.raw(), u128::MAX);
 }
 
 #[test]
@@ -932,10 +852,7 @@ fn resource_authorization_is_deterministic() {
     let first = limits.permits(&request);
 
     for _ in 0..1_000 {
-        assert_eq!(
-            limits.permits(&request),
-            first
-        );
+        assert_eq!(limits.permits(&request), first);
     }
 }
 
@@ -981,14 +898,10 @@ fn capability_classification_is_deterministic() {
 fn qpu_security_boundary_can_be_tested_without_hardware() {
     assert!(!QpuAccess::Denied.is_authorized());
 
-    assert!(
-        Capability::QpuSubmit
-            .can_execute_hardware()
-    );
+    assert!(Capability::QpuSubmit.can_execute_hardware());
 
     assert_eq!(
-        QpuOperation::SubmitCircuit
-            .required_capability(),
+        QpuOperation::SubmitCircuit.required_capability(),
         Capability::QpuSubmit
     );
 
@@ -999,31 +912,23 @@ fn qpu_security_boundary_can_be_tested_without_hardware() {
 #[test]
 fn qpu_error_correction_requires_explicit_qpu_capability() {
     assert_eq!(
-        QpuOperation::ErrorCorrection
-            .required_capability(),
+        QpuOperation::ErrorCorrection.required_capability(),
         Capability::QpuErrorCorrection
     );
 
-    assert!(
-        QpuOperation::ErrorCorrection
-            .required_capability()
-            .is_qpu()
-    );
+    assert!(QpuOperation::ErrorCorrection.required_capability().is_qpu());
 }
 
 #[test]
 fn qpu_syndrome_extraction_requires_explicit_qpu_capability() {
     assert_eq!(
-        QpuOperation::SyndromeExtraction
-            .required_capability(),
+        QpuOperation::SyndromeExtraction.required_capability(),
         Capability::QpuSyndromeExtraction
     );
 
-    assert!(
-        QpuOperation::SyndromeExtraction
-            .required_capability()
-            .is_qpu()
-    );
+    assert!(QpuOperation::SyndromeExtraction
+        .required_capability()
+        .is_qpu());
 }
 
 // ============================================================================
@@ -1151,32 +1056,19 @@ fn security_regression_resource_boundaries() {
 /// No category should silently become successful execution.
 #[test]
 fn production_qec_security_contract_is_explicit() {
-    let input_error =
-        QecError::invalid_input("malformed input");
+    let input_error = QecError::invalid_input("malformed input");
 
     let resource_error =
-        QecError::resource_limit(
-            ResourceKind::Qubits,
-            u128::MAX,
-            1024,
-            "too many qubits",
-        );
+        QecError::resource_limit(ResourceKind::Qubits, u128::MAX, 1024, "too many qubits");
 
     let numerical_error =
-        QecError::numerical_failure(
-            NumericalOperation::ProbabilityValidation,
-            "NaN probability",
-        );
+        QecError::numerical_failure(NumericalOperation::ProbabilityValidation, "NaN probability");
 
-    let cancellation_error =
-        QecError::cancelled("cancelled");
+    let cancellation_error = QecError::cancelled("cancelled");
 
     assert!(input_error.is_input_error());
     assert!(resource_error.is_resource_error());
-    assert_eq!(
-        numerical_error.kind(),
-        QecErrorKind::NumericalFailure
-    );
+    assert_eq!(numerical_error.kind(), QecErrorKind::NumericalFailure);
     assert!(cancellation_error.is_cancellation());
 
     assert!(!QpuAccess::Denied.is_authorized());

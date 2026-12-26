@@ -67,23 +67,12 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::Duration;
 
 use crate::quantum::error_correction::{
-    api_version,
-    capabilities,
-    self_check,
-    supported_execution_environments,
-    ExecutionEnvironment,
-    QpuAccess,
-    QEC_API_VERSION,
-    QEC_ARCHITECTURE,
-    QEC_SUBSYSTEM_NAME,
+    api_version, capabilities, self_check, supported_execution_environments, ExecutionEnvironment,
+    QpuAccess, QEC_API_VERSION, QEC_ARCHITECTURE, QEC_SUBSYSTEM_NAME,
 };
 
 use crate::quantum::error_correction::capabilities::{
-    Capability,
-    ExecutionBackend,
-    QpuOperation,
-    ResourceLimits,
-    ResourceRequest,
+    Capability, ExecutionBackend, QpuOperation, ResourceLimits, ResourceRequest,
 };
 
 // ============================================================================
@@ -95,9 +84,7 @@ use crate::quantum::error_correction::capabilities::{
 ///
 /// A regression in malformed-input handling must become a controlled error,
 /// not a process-level panic.
-fn assert_no_panic<T>(
-    operation: impl FnOnce() -> T,
-) -> T {
+fn assert_no_panic<T>(operation: impl FnOnce() -> T) -> T {
     catch_unwind(AssertUnwindSafe(operation))
         .expect("QEC regression boundary unexpectedly panicked")
 }
@@ -164,10 +151,7 @@ fn qec_api_version_is_stable() {
 /// Regression guard for the subsystem identifier.
 #[test]
 fn qec_subsystem_identity_is_stable() {
-    assert_eq!(
-        QEC_SUBSYSTEM_NAME,
-        "zamani.quantum.error_correction"
-    );
+    assert_eq!(QEC_SUBSYSTEM_NAME, "zamani.quantum.error_correction");
 
     assert!(
         !QEC_SUBSYSTEM_NAME.is_empty(),
@@ -178,10 +162,7 @@ fn qec_subsystem_identity_is_stable() {
 /// Regression guard for the architectural identity.
 #[test]
 fn qec_architecture_identity_is_stable() {
-    assert_eq!(
-        QEC_ARCHITECTURE,
-        "resource-safe-scalable-qec"
-    );
+    assert_eq!(QEC_ARCHITECTURE, "resource-safe-scalable-qec");
 }
 
 // ============================================================================
@@ -212,8 +193,7 @@ fn qec_self_check_is_deterministic() {
         let current = assert_no_panic(self_check);
 
         assert_eq!(
-            current,
-            first,
+            current, first,
             "QEC self-check result changed between identical executions"
         );
     }
@@ -312,30 +292,15 @@ fn qpu_capability_ids_remain_stable() {
 /// Stable QPU capability names.
 #[test]
 fn qpu_capability_names_remain_stable() {
-    assert_eq!(
-        Capability::QpuAccess.name(),
-        "qec.qpu_access"
-    );
+    assert_eq!(Capability::QpuAccess.name(), "qec.qpu_access");
 
-    assert_eq!(
-        Capability::QpuInspect.name(),
-        "qec.qpu_inspect"
-    );
+    assert_eq!(Capability::QpuInspect.name(), "qec.qpu_inspect");
 
-    assert_eq!(
-        Capability::QpuSubmit.name(),
-        "qec.qpu_submit"
-    );
+    assert_eq!(Capability::QpuSubmit.name(), "qec.qpu_submit");
 
-    assert_eq!(
-        Capability::QpuReadResults.name(),
-        "qec.qpu_read_results"
-    );
+    assert_eq!(Capability::QpuReadResults.name(), "qec.qpu_read_results");
 
-    assert_eq!(
-        Capability::QpuCalibration.name(),
-        "qec.qpu_calibration"
-    );
+    assert_eq!(Capability::QpuCalibration.name(), "qec.qpu_calibration");
 
     assert_eq!(
         Capability::QpuErrorCorrection.name(),
@@ -508,10 +473,7 @@ fn qpu_backend_remains_explicit() {
         ExecutionBackend::Qpu.requires_hardware_capability(),
         "QPU backend must require explicit hardware authorization"
     );
-    assert_eq!(
-        ExecutionBackend::Qpu.name(),
-        "qpu"
-    );
+    assert_eq!(ExecutionBackend::Qpu.name(), "qpu");
 }
 
 #[test]
@@ -534,23 +496,15 @@ fn cpu_backend_does_not_require_hardware_capability() {
 
 #[test]
 fn parallel_cpu_backend_does_not_require_hardware_capability() {
-    assert!(
-        !ExecutionBackend::ParallelCpu
-            .requires_hardware_capability()
-    );
+    assert!(!ExecutionBackend::ParallelCpu.requires_hardware_capability());
 
-    assert!(
-        !ExecutionBackend::ParallelCpu.is_qpu()
-    );
+    assert!(!ExecutionBackend::ParallelCpu.is_qpu());
 }
 
 #[test]
 fn distributed_backend_does_not_become_qpu_backend() {
     assert!(!ExecutionBackend::Distributed.is_qpu());
-    assert_eq!(
-        ExecutionBackend::Distributed.name(),
-        "distributed"
-    );
+    assert_eq!(ExecutionBackend::Distributed.name(), "distributed");
 }
 
 // ============================================================================
@@ -1026,36 +980,21 @@ fn simulation_does_not_imply_physical_execution() {
 fn capability_identity_is_stable_across_repeated_calls() {
     for _ in 0..1_000 {
         assert_eq!(Capability::QpuSubmit.id(), 16);
-        assert_eq!(
-            Capability::QpuSubmit.name(),
-            "qec.qpu_submit"
-        );
+        assert_eq!(Capability::QpuSubmit.name(), "qec.qpu_submit");
 
-        assert_eq!(
-            Capability::QpuErrorCorrection.id(),
-            19
-        );
+        assert_eq!(Capability::QpuErrorCorrection.id(), 19);
 
-        assert_eq!(
-            Capability::QpuSyndromeExtraction.id(),
-            20
-        );
+        assert_eq!(Capability::QpuSyndromeExtraction.id(), 20);
     }
 }
 
 #[test]
 fn backend_identity_is_stable_across_repeated_calls() {
     for _ in 0..1_000 {
-        assert_eq!(
-            ExecutionBackend::Qpu.name(),
-            "qpu"
-        );
+        assert_eq!(ExecutionBackend::Qpu.name(), "qpu");
 
         assert!(ExecutionBackend::Qpu.is_qpu());
-        assert!(
-            ExecutionBackend::Qpu
-                .requires_hardware_capability()
-        );
+        assert!(ExecutionBackend::Qpu.requires_hardware_capability());
     }
 }
 
@@ -1112,9 +1051,7 @@ fn resource_authorization_does_not_panic_on_extreme_values() {
         checkpoint_bytes: u64::MAX,
     };
 
-    let result = assert_no_panic(|| {
-        limits.permits(&request)
-    });
+    let result = assert_no_panic(|| limits.permits(&request));
 
     assert!(
         !result,
@@ -1140,33 +1077,15 @@ fn qpu_environment_remains_supported_by_current_capabilities() {
 fn classical_environments_remain_supported_by_current_capabilities() {
     let caps = capabilities();
 
-    assert!(
-        caps.supports_execution(ExecutionEnvironment::Cpu)
-    );
+    assert!(caps.supports_execution(ExecutionEnvironment::Cpu));
 
-    assert!(
-        caps.supports_execution(
-            ExecutionEnvironment::ParallelCpu
-        )
-    );
+    assert!(caps.supports_execution(ExecutionEnvironment::ParallelCpu));
 
-    assert!(
-        caps.supports_execution(
-            ExecutionEnvironment::Gpu
-        )
-    );
+    assert!(caps.supports_execution(ExecutionEnvironment::Gpu));
 
-    assert!(
-        caps.supports_execution(
-            ExecutionEnvironment::Accelerator
-        )
-    );
+    assert!(caps.supports_execution(ExecutionEnvironment::Accelerator));
 
-    assert!(
-        caps.supports_execution(
-            ExecutionEnvironment::Distributed
-        )
-    );
+    assert!(caps.supports_execution(ExecutionEnvironment::Distributed));
 }
 
 // ============================================================================
@@ -1205,8 +1124,7 @@ fn simulation_and_qpu_resource_policies_remain_distinct() {
     assert!(qpu.validate().is_ok());
 
     assert_ne!(
-        simulation,
-        qpu,
+        simulation, qpu,
         "simulation and QPU resource policies must not collapse into one policy"
     );
 }
@@ -1217,23 +1135,14 @@ fn simulation_and_qpu_resource_policies_remain_distinct() {
 
 #[test]
 fn qpu_submit_does_not_equal_qpu_calibration() {
-    assert_ne!(
-        Capability::QpuSubmit,
-        Capability::QpuCalibration
-    );
+    assert_ne!(Capability::QpuSubmit, Capability::QpuCalibration);
 
-    assert_ne!(
-        Capability::QpuSubmit.id(),
-        Capability::QpuCalibration.id()
-    );
+    assert_ne!(Capability::QpuSubmit.id(), Capability::QpuCalibration.id());
 }
 
 #[test]
 fn qpu_error_correction_does_not_equal_qpu_inspection() {
-    assert_ne!(
-        Capability::QpuErrorCorrection,
-        Capability::QpuInspect
-    );
+    assert_ne!(Capability::QpuErrorCorrection, Capability::QpuInspect);
 }
 
 #[test]
@@ -1331,15 +1240,9 @@ fn qpu_authorization_is_explicitly_opt_in() {
 
 #[test]
 fn qpu_deny_and_capability_required_are_not_authorized() {
-    assert_ne!(
-        QpuAccess::Denied,
-        QpuAccess::Authorized
-    );
+    assert_ne!(QpuAccess::Denied, QpuAccess::Authorized);
 
-    assert_ne!(
-        QpuAccess::RequiresCapability,
-        QpuAccess::Authorized
-    );
+    assert_ne!(QpuAccess::RequiresCapability, QpuAccess::Authorized);
 }
 
 // ============================================================================
@@ -1348,35 +1251,17 @@ fn qpu_deny_and_capability_required_are_not_authorized() {
 
 #[test]
 fn backend_names_remain_stable() {
-    assert_eq!(
-        ExecutionBackend::Cpu.name(),
-        "cpu"
-    );
+    assert_eq!(ExecutionBackend::Cpu.name(), "cpu");
 
-    assert_eq!(
-        ExecutionBackend::ParallelCpu.name(),
-        "parallel-cpu"
-    );
+    assert_eq!(ExecutionBackend::ParallelCpu.name(), "parallel-cpu");
 
-    assert_eq!(
-        ExecutionBackend::Gpu.name(),
-        "gpu"
-    );
+    assert_eq!(ExecutionBackend::Gpu.name(), "gpu");
 
-    assert_eq!(
-        ExecutionBackend::Accelerator.name(),
-        "accelerator"
-    );
+    assert_eq!(ExecutionBackend::Accelerator.name(), "accelerator");
 
-    assert_eq!(
-        ExecutionBackend::Distributed.name(),
-        "distributed"
-    );
+    assert_eq!(ExecutionBackend::Distributed.name(), "distributed");
 
-    assert_eq!(
-        ExecutionBackend::Qpu.name(),
-        "qpu"
-    );
+    assert_eq!(ExecutionBackend::Qpu.name(), "qpu");
 }
 
 // ============================================================================
@@ -1385,39 +1270,23 @@ fn backend_names_remain_stable() {
 
 #[test]
 fn decode_does_not_inherit_qpu_submit_privilege() {
-    assert_ne!(
-        Capability::Decode,
-        Capability::QpuSubmit
-    );
+    assert_ne!(Capability::Decode, Capability::QpuSubmit);
 
-    assert!(
-        !Capability::Decode.can_execute_hardware()
-    );
+    assert!(!Capability::Decode.can_execute_hardware());
 }
 
 #[test]
 fn simulation_does_not_inherit_qpu_submit_privilege() {
-    assert_ne!(
-        Capability::Simulate,
-        Capability::QpuSubmit
-    );
+    assert_ne!(Capability::Simulate, Capability::QpuSubmit);
 
-    assert!(
-        !Capability::Simulate.can_execute_hardware()
-    );
+    assert!(!Capability::Simulate.can_execute_hardware());
 }
 
 #[test]
 fn topology_inspection_does_not_inherit_qpu_submit_privilege() {
-    assert_ne!(
-        Capability::InspectTopology,
-        Capability::QpuSubmit
-    );
+    assert_ne!(Capability::InspectTopology, Capability::QpuSubmit);
 
-    assert!(
-        !Capability::InspectTopology
-            .can_execute_hardware()
-    );
+    assert!(!Capability::InspectTopology.can_execute_hardware());
 }
 
 // ============================================================================

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -138,9 +137,7 @@ pub enum RegionScopeError {
     },
 
     /// An index key does not match the identity stored in its scope.
-    #[error(
-        "region index key {key:?} does not match scope identity {scope:?}"
-    )]
+    #[error("region index key {key:?} does not match scope identity {scope:?}")]
     ScopeKeyMismatch {
         /// Identity used as the map key.
         key: RegionId,
@@ -236,10 +233,7 @@ impl RegionScopeIndex {
     /// # Errors
     ///
     /// Returns `DuplicateRegion` if this identity already exists.
-    pub fn declare_root(
-        &mut self,
-        id: RegionId,
-    ) -> RegionScopeResult<()> {
+    pub fn declare_root(&mut self, id: RegionId) -> RegionScopeResult<()> {
         self.insert_scope(RegionScope { id, parent: None })
     }
 
@@ -252,20 +246,13 @@ impl RegionScopeIndex {
     ///
     /// Returns `DuplicateRegion` if the child identity already exists.
     /// Returns `MissingParent` if the parent has not been declared.
-    pub fn declare_child(
-        &mut self,
-        id: RegionId,
-        parent: RegionId,
-    ) -> RegionScopeResult<()> {
+    pub fn declare_child(&mut self, id: RegionId, parent: RegionId) -> RegionScopeResult<()> {
         if self.scopes.contains_key(&id) {
             return Err(RegionScopeError::DuplicateRegion(id));
         }
 
         if !self.scopes.contains_key(&parent) {
-            return Err(RegionScopeError::MissingParent {
-                child: id,
-                parent,
-            });
+            return Err(RegionScopeError::MissingParent { child: id, parent });
         }
 
         self.insert_scope(RegionScope {
@@ -299,19 +286,14 @@ impl RegionScopeIndex {
     }
 
     /// Iterate over scopes in deterministic identity order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&RegionId, &RegionScope)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&RegionId, &RegionScope)> {
         self.scopes.iter()
     }
 
     /// Return the direct parent of a declared scope.
     ///
     /// Returns `Ok(None)` for a root scope and an error for an unknown scope.
-    pub fn parent_of(
-        &self,
-        id: RegionId,
-    ) -> RegionScopeResult<Option<RegionId>> {
+    pub fn parent_of(&self, id: RegionId) -> RegionScopeResult<Option<RegionId>> {
         self.scopes
             .get(&id)
             .map(|scope| scope.parent)
@@ -373,11 +355,7 @@ impl RegionScopeIndex {
     /// `Ok(false)` means that the recorded scope relationship does not
     /// establish the requested outliving relation. It is not a substitute
     /// for complete lifetime or borrow verification.
-    pub fn outlives(
-        &self,
-        longer: RegionId,
-        shorter: RegionId,
-    ) -> RegionScopeResult<bool> {
+    pub fn outlives(&self, longer: RegionId, shorter: RegionId) -> RegionScopeResult<bool> {
         self.is_ancestor_or_self(longer, shorter)
     }
 
@@ -453,10 +431,7 @@ impl RegionScopeIndex {
         }
     }
 
-    fn insert_scope(
-        &mut self,
-        scope: RegionScope,
-    ) -> RegionScopeResult<()> {
+    fn insert_scope(&mut self, scope: RegionScope) -> RegionScopeResult<()> {
         if self.scopes.contains_key(&scope.id) {
             return Err(RegionScopeError::DuplicateRegion(scope.id));
         }
@@ -493,9 +468,7 @@ mod tests {
 
         let mut index = RegionScopeIndex::new();
         index.declare_root(root).expect("root declaration");
-        index
-            .declare_child(child, root)
-            .expect("child declaration");
+        index.declare_child(child, root).expect("child declaration");
         index
             .declare_child(grandchild, child)
             .expect("grandchild declaration");
@@ -516,9 +489,7 @@ mod tests {
         let mut index = RegionScopeIndex::new();
         index.declare_root(root).expect("root");
         index.declare_child(child, root).expect("child");
-        index
-            .declare_child(grandchild, child)
-            .expect("grandchild");
+        index.declare_child(grandchild, child).expect("grandchild");
 
         assert_eq!(index.outlives(root, root), Ok(true));
         assert_eq!(index.outlives(root, child), Ok(true));
@@ -640,8 +611,7 @@ mod tests {
         index.declare_root(first).expect("first");
         index.declare_root(second).expect("second");
 
-        let ids: Vec<RegionId> =
-            index.iter().map(|(id, _)| *id).collect();
+        let ids: Vec<RegionId> = index.iter().map(|(id, _)| *id).collect();
 
         assert_eq!(ids, vec![first, second, third]);
     }
@@ -655,10 +625,8 @@ mod tests {
         index.declare_root(root).expect("root");
         index.declare_child(child, root).expect("child");
 
-        let encoded =
-            serde_json::to_string(&index).expect("serialize index");
-        let decoded: RegionScopeIndex =
-            serde_json::from_str(&encoded).expect("deserialize index");
+        let encoded = serde_json::to_string(&index).expect("serialize index");
+        let decoded: RegionScopeIndex = serde_json::from_str(&encoded).expect("deserialize index");
 
         assert_eq!(decoded, index);
         assert_eq!(decoded.outlives(root, child), Ok(true));

@@ -260,9 +260,7 @@ pub enum ConstantValue {
     ///
     /// The expression is an opaque reference to an expression owned by the
     /// expression subsystem. This module does not parse or evaluate it.
-    Symbolic {
-        expression: String,
-    },
+    Symbolic { expression: String },
 
     /// A namespaced value defined by a registered extension.
     ///
@@ -576,7 +574,9 @@ impl fmt::Display for ConstantValidationError {
             Self::InvalidDecimal => "exact decimal representation is invalid",
             Self::InvalidByteEncoding => "byte sequence is not canonical lowercase hexadecimal",
             Self::InvalidExtensionIdentity => "extension constant identity is incomplete",
-            Self::InvalidExtensionPayload => "extension payload is not canonical lowercase hexadecimal",
+            Self::InvalidExtensionPayload => {
+                "extension payload is not canonical lowercase hexadecimal"
+            }
             Self::InvalidVariantName => "variant name is empty",
             Self::EmptySymbolicExpression => "symbolic expression reference is empty",
             Self::EmptyRecordFieldName => "record field name is empty",
@@ -670,19 +670,11 @@ impl ConstantValue {
                 }
 
                 Self::String(text) => {
-                    add_text_bytes(
-                        &mut visited_text_bytes,
-                        text.len(),
-                        budget.max_text_bytes,
-                    )?;
+                    add_text_bytes(&mut visited_text_bytes, text.len(), budget.max_text_bytes)?;
                 }
 
                 Self::BytesHex(bytes) => {
-                    add_text_bytes(
-                        &mut visited_text_bytes,
-                        bytes.len(),
-                        budget.max_text_bytes,
-                    )?;
+                    add_text_bytes(&mut visited_text_bytes, bytes.len(), budget.max_text_bytes)?;
 
                     if !is_lowercase_hex(bytes) {
                         return Err(ConstantValidationError::InvalidByteEncoding);
@@ -695,11 +687,7 @@ impl ConstantValue {
 
                 Self::Record(fields) => {
                     for (name, field_value) in fields {
-                        add_text_bytes(
-                            &mut visited_text_bytes,
-                            name.len(),
-                            budget.max_text_bytes,
-                        )?;
+                        add_text_bytes(&mut visited_text_bytes, name.len(), budget.max_text_bytes)?;
 
                         if name.trim().is_empty() {
                             return Err(ConstantValidationError::EmptyRecordFieldName);
@@ -710,11 +698,7 @@ impl ConstantValue {
                 }
 
                 Self::Variant { name, fields } => {
-                    add_text_bytes(
-                        &mut visited_text_bytes,
-                        name.len(),
-                        budget.max_text_bytes,
-                    )?;
+                    add_text_bytes(&mut visited_text_bytes, name.len(), budget.max_text_bytes)?;
 
                     if name.trim().is_empty() {
                         return Err(ConstantValidationError::InvalidVariantName);
@@ -830,7 +814,14 @@ mod tests {
 
     #[test]
     fn arbitrary_integer_accepts_canonical_values() {
-        for value in ["0", "1", "42", "-1", "-42", "123456789012345678901234567890"] {
+        for value in [
+            "0",
+            "1",
+            "42",
+            "-1",
+            "-42",
+            "123456789012345678901234567890",
+        ] {
             assert_eq!(ArbitraryInteger::new(value).unwrap().as_str(), value);
         }
     }
@@ -848,8 +839,7 @@ mod tests {
     #[test]
     fn deserialized_integer_representation_is_revalidated() {
         // Public fields and deserialization can bypass checked constructors.
-        let malformed: ArbitraryInteger =
-            serde_json::from_str(r#""0007""#).unwrap();
+        let malformed: ArbitraryInteger = serde_json::from_str(r#""0007""#).unwrap();
 
         assert_eq!(
             malformed.validate(),
@@ -874,8 +864,7 @@ mod tests {
 
     #[test]
     fn exact_decimal_accepts_arbitrary_width_components() {
-        let coefficient =
-            ArbitraryInteger::new("123456789012345678901234567890").unwrap();
+        let coefficient = ArbitraryInteger::new("123456789012345678901234567890").unwrap();
         let exponent = ArbitraryInteger::new("-100000000000000000000").unwrap();
 
         let decimal = ExactDecimal::new(coefficient, exponent).unwrap();
@@ -964,23 +953,12 @@ mod tests {
 
     #[test]
     fn extension_payload_is_opaque_but_encoding_is_checked() {
-        let extension = ExtensionConstant::new(
-            "org.example.numeric",
-            "wide_integer",
-            "1",
-            "00ff",
-        )
-        .unwrap();
+        let extension =
+            ExtensionConstant::new("org.example.numeric", "wide_integer", "1", "00ff").unwrap();
 
         assert!(ConstantValue::Extension(extension).validate().is_ok());
 
-        assert!(ExtensionConstant::new(
-            "org.example.numeric",
-            "wide_integer",
-            "1",
-            "0F",
-        )
-        .is_err());
+        assert!(ExtensionConstant::new("org.example.numeric", "wide_integer", "1", "0F",).is_err());
     }
 
     #[test]

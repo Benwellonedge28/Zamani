@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -248,29 +247,24 @@ pub mod recovery;
 pub const MODULE_ID: &str = "zamani.zur.reliability";
 
 /// Stable identifier for the reliability composition boundary.
-pub const COMPOSITION_BOUNDARY_ID: &str =
-    "zamani.zur.reliability.composition";
+pub const COMPOSITION_BOUNDARY_ID: &str = "zamani.zur.reliability.composition";
 
 /// Reliability architecture's scalability policy.
 ///
 /// This is descriptive metadata, not a numerical capacity limit.
-pub const SCALABILITY_POLICY: &str =
-    "resource-bounded-by-available-capabilities";
+pub const SCALABILITY_POLICY: &str = "resource-bounded-by-available-capabilities";
 
 /// Reliability architecture's safety policy.
 pub const SAFETY_POLICY: &str = "safe-rust-no-unsafe";
 
 /// Reliability architecture's recovery verification policy.
-pub const RECOVERY_VERIFICATION_POLICY: &str =
-    "authoritative-verification-required";
+pub const RECOVERY_VERIFICATION_POLICY: &str = "authoritative-verification-required";
 
 /// Reliability architecture's retry policy.
-pub const RETRY_POLICY: &str =
-    "explicit-idempotency-and-reconciliation-required";
+pub const RETRY_POLICY: &str = "explicit-idempotency-and-reconciliation-required";
 
 /// Reliability architecture's failure reporting policy.
-pub const FAILURE_REPORTING_POLICY: &str =
-    "preserve-primary-and-secondary-failures";
+pub const FAILURE_REPORTING_POLICY: &str = "preserve-primary-and-secondary-failures";
 
 // ============================================================================
 // NAMESPACE ACCESSORS
@@ -363,10 +357,7 @@ mod tests {
 
     #[test]
     fn reliability_namespace_has_stable_identity() {
-        assert_eq!(
-            module_id(),
-            "zamani.zur.reliability"
-        );
+        assert_eq!(module_id(), "zamani.zur.reliability");
 
         assert_eq!(
             composition_boundary_id(),
@@ -376,10 +367,7 @@ mod tests {
 
     #[test]
     fn reliability_requires_safe_rust() {
-        assert_eq!(
-            safety_policy(),
-            "safe-rust-no-unsafe"
-        );
+        assert_eq!(safety_policy(), "safe-rust-no-unsafe");
     }
 
     #[test]
@@ -416,37 +404,21 @@ mod tests {
 
     #[test]
     fn existing_reliability_namespaces_are_available() {
-        let _faults = core::any::type_name::<
-            faults::FaultCategory
-        >();
+        let _faults = core::any::type_name::<faults::FaultCategory>();
 
-        let _checkpoint = core::any::type_name::<
-            checkpoint::ZurCheckpointAdapter
-        >();
+        let _checkpoint = core::any::type_name::<checkpoint::ZurCheckpointAdapter>();
 
-        let _recovery = core::any::type_name::<
-            recovery::ZurRecoveryCoordinator
-        >();
+        let _recovery = core::any::type_name::<recovery::ZurRecoveryCoordinator>();
     }
 
     #[test]
     fn prelude_preserves_independent_module_namespaces() {
-        use super::prelude::{
-            checkpoint,
-            faults,
-            recovery,
-        };
+        use super::prelude::{checkpoint, faults, recovery};
 
-        let _ = core::any::type_name::<
-            faults::FaultCategory
-        >();
+        let _ = core::any::type_name::<faults::FaultCategory>();
 
-        let _ = core::any::type_name::<
-            checkpoint::ZurCheckpointAdapter
-        >();
+        let _ = core::any::type_name::<checkpoint::ZurCheckpointAdapter>();
 
-        let _ = core::any::type_name::<
-            recovery::ZurRecoveryCoordinator
-        >();
+        let _ = core::any::type_name::<recovery::ZurRecoveryCoordinator>();
     }
 }

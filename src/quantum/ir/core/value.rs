@@ -228,16 +228,7 @@ pub const ATTOSECONDS_PER_MILLISECOND: u128 = 1_000_000_000_000_000;
 /// `ValueKind` is intentionally smaller than the eventual full canonical IR
 /// type system. The future `types.rs` module can provide richer types while
 /// `ValueKind` remains useful for lightweight classification.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ValueKind {
     /// Boolean.
     Bool,
@@ -392,55 +383,31 @@ pub enum ValueError {
 impl fmt::Display for ValueError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NonFiniteFloat => {
-                formatter.write_str("floating-point value must be finite")
-            }
+            Self::NonFiniteFloat => formatter.write_str("floating-point value must be finite"),
 
-            Self::NumericOverflow => {
-                formatter.write_str("numeric operation overflowed")
-            }
+            Self::NumericOverflow => formatter.write_str("numeric operation overflowed"),
 
-            Self::NumericUnderflow => {
-                formatter.write_str("numeric operation underflowed")
-            }
+            Self::NumericUnderflow => formatter.write_str("numeric operation underflowed"),
 
             Self::NumericLossOfPrecision => {
-                formatter.write_str(
-                    "numeric conversion would lose information",
-                )
+                formatter.write_str("numeric conversion would lose information")
             }
 
-            Self::DivisionByZero => {
-                formatter.write_str("division by zero")
-            }
+            Self::DivisionByZero => formatter.write_str("division by zero"),
 
-            Self::InvalidDuration => {
-                formatter.write_str("invalid duration")
-            }
+            Self::InvalidDuration => formatter.write_str("invalid duration"),
 
-            Self::InvalidFrequency => {
-                formatter.write_str("invalid frequency")
-            }
+            Self::InvalidFrequency => formatter.write_str("invalid frequency"),
 
-            Self::InvalidAngle => {
-                formatter.write_str("invalid angle")
-            }
+            Self::InvalidAngle => formatter.write_str("invalid angle"),
 
-            Self::InvalidAmplitude => {
-                formatter.write_str("invalid amplitude")
-            }
+            Self::InvalidAmplitude => formatter.write_str("invalid amplitude"),
 
-            Self::InvalidPhase => {
-                formatter.write_str("invalid phase")
-            }
+            Self::InvalidPhase => formatter.write_str("invalid phase"),
 
-            Self::InvalidStructure => {
-                formatter.write_str("invalid value structure")
-            }
+            Self::InvalidStructure => formatter.write_str("invalid value structure"),
 
-            Self::CollectionSizeOverflow => {
-                formatter.write_str("collection size overflowed")
-            }
+            Self::CollectionSizeOverflow => formatter.write_str("collection size overflowed"),
 
             Self::TypeMismatch { expected, actual } => {
                 write!(
@@ -450,15 +417,10 @@ impl fmt::Display for ValueError {
             }
 
             Self::UnsupportedConversion { from, to } => {
-                write!(
-                    formatter,
-                    "unsupported value conversion: {from} -> {to}"
-                )
+                write!(formatter, "unsupported value conversion: {from} -> {to}")
             }
 
-            Self::TraversalLimitExceeded => {
-                formatter.write_str("value traversal limit exceeded")
-            }
+            Self::TraversalLimitExceeded => formatter.write_str("value traversal limit exceeded"),
         }
     }
 }
@@ -501,10 +463,7 @@ impl ValueTraversalPolicy {
 
     /// Creates an explicit traversal policy.
     #[must_use]
-    pub const fn new(
-        max_nodes: Option<usize>,
-        max_depth: Option<usize>,
-    ) -> Self {
+    pub const fn new(max_nodes: Option<usize>, max_depth: Option<usize>) -> Self {
         Self {
             max_nodes,
             max_depth,
@@ -512,11 +471,7 @@ impl ValueTraversalPolicy {
     }
 
     /// Checks whether a node is permitted.
-    fn check_node(
-        self,
-        nodes: usize,
-        depth: usize,
-    ) -> Result<(), ValueError> {
+    fn check_node(self, nodes: usize, depth: usize) -> Result<(), ValueError> {
         if let Some(limit) = self.max_nodes {
             if nodes > limit {
                 return Err(ValueError::TraversalLimitExceeded);
@@ -609,8 +564,7 @@ impl PartialOrd for FiniteFloat {
 
 impl Ord for FiniteFloat {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.partial_cmp(other)
-            .unwrap_or(Ordering::Equal)
+        self.partial_cmp(other).unwrap_or(Ordering::Equal)
     }
 }
 
@@ -633,10 +587,7 @@ pub struct ComplexValue {
 
 impl ComplexValue {
     /// Creates a finite complex value.
-    pub fn new(
-        real: f64,
-        imaginary: f64,
-    ) -> Result<Self, ValueError> {
+    pub fn new(real: f64, imaginary: f64) -> Result<Self, ValueError> {
         Ok(Self {
             real: FiniteFloat::new(real)?,
             imaginary: FiniteFloat::new(imaginary)?,
@@ -645,10 +596,7 @@ impl ComplexValue {
 
     /// Creates a complex value from already validated components.
     #[must_use]
-    pub const fn from_finite(
-        real: FiniteFloat,
-        imaginary: FiniteFloat,
-    ) -> Self {
+    pub const fn from_finite(real: FiniteFloat, imaginary: FiniteFloat) -> Self {
         Self { real, imaginary }
     }
 
@@ -666,9 +614,7 @@ impl ComplexValue {
 
     /// Returns `(real, imaginary)`.
     #[must_use]
-    pub const fn components(
-        self,
-    ) -> (FiniteFloat, FiniteFloat) {
+    pub const fn components(self) -> (FiniteFloat, FiniteFloat) {
         (self.real, self.imaginary)
     }
 }
@@ -676,19 +622,9 @@ impl ComplexValue {
 impl fmt::Display for ComplexValue {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.imaginary.get().is_sign_negative() {
-            write!(
-                formatter,
-                "{}{}i",
-                self.real,
-                self.imaginary
-            )
+            write!(formatter, "{}{}i", self.real, self.imaginary)
         } else {
-            write!(
-                formatter,
-                "{}+{}i",
-                self.real,
-                self.imaginary
-            )
+            write!(formatter, "{}+{}i", self.real, self.imaginary)
         }
     }
 }
@@ -916,10 +852,7 @@ impl Duration {
     }
 
     /// Adds durations with overflow checking.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_add(self, other: Self) -> Result<Self, ValueError> {
         self.0
             .checked_add(other.0)
             .map(Self)
@@ -927,10 +860,7 @@ impl Duration {
     }
 
     /// Subtracts durations with underflow checking.
-    pub fn checked_sub(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_sub(self, other: Self) -> Result<Self, ValueError> {
         self.0
             .checked_sub(other.0)
             .map(Self)
@@ -938,10 +868,7 @@ impl Duration {
     }
 
     /// Multiplies by an unsigned scalar.
-    pub fn checked_mul(
-        self,
-        multiplier: u128,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_mul(self, multiplier: u128) -> Result<Self, ValueError> {
         self.0
             .checked_mul(multiplier)
             .map(Self)
@@ -961,23 +888,11 @@ impl Duration {
 impl fmt::Display for Duration {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.0 % ATTOSECONDS_PER_NANOSECOND == 0 {
-            write!(
-                formatter,
-                "{}ns",
-                self.0 / ATTOSECONDS_PER_NANOSECOND
-            )
+            write!(formatter, "{}ns", self.0 / ATTOSECONDS_PER_NANOSECOND)
         } else if self.0 % ATTOSECONDS_PER_PICOSECOND == 0 {
-            write!(
-                formatter,
-                "{}ps",
-                self.0 / ATTOSECONDS_PER_PICOSECOND
-            )
+            write!(formatter, "{}ps", self.0 / ATTOSECONDS_PER_PICOSECOND)
         } else if self.0 % ATTOSECONDS_PER_FEMTOSECOND == 0 {
-            write!(
-                formatter,
-                "{}fs",
-                self.0 / ATTOSECONDS_PER_FEMTOSECOND
-            )
+            write!(formatter, "{}fs", self.0 / ATTOSECONDS_PER_FEMTOSECOND)
         } else {
             write!(formatter, "{}as", self.0)
         }
@@ -1047,10 +962,7 @@ impl Frequency {
     }
 
     /// Adds frequencies with overflow checking.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_add(self, other: Self) -> Result<Self, ValueError> {
         self.0
             .checked_add(other.0)
             .map(Self)
@@ -1058,10 +970,7 @@ impl Frequency {
     }
 
     /// Subtracts frequencies with underflow checking.
-    pub fn checked_sub(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_sub(self, other: Self) -> Result<Self, ValueError> {
         self.0
             .checked_sub(other.0)
             .map(Self)
@@ -1072,29 +981,13 @@ impl Frequency {
 impl fmt::Display for Frequency {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.0 % FEMTOHERTZ_PER_GHZ == 0 {
-            write!(
-                formatter,
-                "{}GHz",
-                self.0 / FEMTOHERTZ_PER_GHZ
-            )
+            write!(formatter, "{}GHz", self.0 / FEMTOHERTZ_PER_GHZ)
         } else if self.0 % FEMTOHERTZ_PER_MHZ == 0 {
-            write!(
-                formatter,
-                "{}MHz",
-                self.0 / FEMTOHERTZ_PER_MHZ
-            )
+            write!(formatter, "{}MHz", self.0 / FEMTOHERTZ_PER_MHZ)
         } else if self.0 % FEMTOHERTZ_PER_KHZ == 0 {
-            write!(
-                formatter,
-                "{}kHz",
-                self.0 / FEMTOHERTZ_PER_KHZ
-            )
+            write!(formatter, "{}kHz", self.0 / FEMTOHERTZ_PER_KHZ)
         } else if self.0 % FEMTOHERTZ_PER_HERTZ == 0 {
-            write!(
-                formatter,
-                "{}Hz",
-                self.0 / FEMTOHERTZ_PER_HERTZ
-            )
+            write!(formatter, "{}Hz", self.0 / FEMTOHERTZ_PER_HERTZ)
         } else {
             write!(formatter, "{}fHz", self.0)
         }
@@ -1106,16 +999,7 @@ impl fmt::Display for Frequency {
 // =============================================================================
 
 /// Platform-independent signed semantic integer.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Integer(i128);
 
 impl Integer {
@@ -1132,10 +1016,7 @@ impl Integer {
     }
 
     /// Checked addition.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_add(self, other: Self) -> Result<Self, ValueError> {
         self.0
             .checked_add(other.0)
             .map(Self)
@@ -1143,10 +1024,7 @@ impl Integer {
     }
 
     /// Checked subtraction.
-    pub fn checked_sub(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_sub(self, other: Self) -> Result<Self, ValueError> {
         self.0
             .checked_sub(other.0)
             .map(Self)
@@ -1154,10 +1032,7 @@ impl Integer {
     }
 
     /// Checked multiplication.
-    pub fn checked_mul(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_mul(self, other: Self) -> Result<Self, ValueError> {
         self.0
             .checked_mul(other.0)
             .map(Self)
@@ -1165,10 +1040,7 @@ impl Integer {
     }
 
     /// Checked division.
-    pub fn checked_div(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_div(self, other: Self) -> Result<Self, ValueError> {
         if other.0 == 0 {
             return Err(ValueError::DivisionByZero);
         }
@@ -1180,10 +1052,7 @@ impl Integer {
     }
 
     /// Checked remainder.
-    pub fn checked_rem(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_rem(self, other: Self) -> Result<Self, ValueError> {
         if other.0 == 0 {
             return Err(ValueError::DivisionByZero);
         }
@@ -1214,16 +1083,7 @@ impl fmt::Display for Integer {
 // =============================================================================
 
 /// Platform-independent unsigned semantic integer.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct UnsignedInteger(u128);
 
 impl UnsignedInteger {
@@ -1240,10 +1100,7 @@ impl UnsignedInteger {
     }
 
     /// Checked addition.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_add(self, other: Self) -> Result<Self, ValueError> {
         self.0
             .checked_add(other.0)
             .map(Self)
@@ -1251,10 +1108,7 @@ impl UnsignedInteger {
     }
 
     /// Checked subtraction.
-    pub fn checked_sub(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_sub(self, other: Self) -> Result<Self, ValueError> {
         self.0
             .checked_sub(other.0)
             .map(Self)
@@ -1262,10 +1116,7 @@ impl UnsignedInteger {
     }
 
     /// Checked multiplication.
-    pub fn checked_mul(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_mul(self, other: Self) -> Result<Self, ValueError> {
         self.0
             .checked_mul(other.0)
             .map(Self)
@@ -1273,10 +1124,7 @@ impl UnsignedInteger {
     }
 
     /// Checked division.
-    pub fn checked_div(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_div(self, other: Self) -> Result<Self, ValueError> {
         if other.0 == 0 {
             return Err(ValueError::DivisionByZero);
         }
@@ -1288,10 +1136,7 @@ impl UnsignedInteger {
     }
 
     /// Checked remainder.
-    pub fn checked_rem(
-        self,
-        other: Self,
-    ) -> Result<Self, ValueError> {
+    pub fn checked_rem(self, other: Self) -> Result<Self, ValueError> {
         if other.0 == 0 {
             return Err(ValueError::DivisionByZero);
         }
@@ -1339,9 +1184,7 @@ impl ValueArray {
     ///
     /// An empty input is represented as a `Unit`-typed empty array. Callers
     /// that require a different empty-array type should use [`Self::with_kind`].
-    pub fn new(
-        elements: Vec<Value>,
-    ) -> Result<Self, ValueError> {
+    pub fn new(elements: Vec<Value>) -> Result<Self, ValueError> {
         let element_kind = match elements.first() {
             Some(value) => value.kind(),
             None => ValueKind::Unit,
@@ -1351,10 +1194,7 @@ impl ValueArray {
     }
 
     /// Creates a homogeneous array with an explicit element kind.
-    pub fn with_kind(
-        element_kind: ValueKind,
-        elements: Vec<Value>,
-    ) -> Result<Self, ValueError> {
+    pub fn with_kind(element_kind: ValueKind, elements: Vec<Value>) -> Result<Self, ValueError> {
         for element in &elements {
             if element.kind() != element_kind {
                 return Err(ValueError::TypeMismatch {
@@ -1406,10 +1246,7 @@ impl ValueArray {
     }
 
     /// Appends an element after checking its semantic kind.
-    pub fn push(
-        &mut self,
-        value: Value,
-    ) -> Result<(), ValueError> {
+    pub fn push(&mut self, value: Value) -> Result<(), ValueError> {
         if value.kind() != self.element_kind {
             return Err(ValueError::TypeMismatch {
                 expected: self.element_kind,
@@ -1649,136 +1486,84 @@ impl Value {
     }
 
     /// Creates a finite complex value.
-    pub fn complex(
-        real: f64,
-        imaginary: f64,
-    ) -> Result<Self, ValueError> {
-        Ok(Self::Complex(ComplexValue::new(
-            real,
-            imaginary,
-        )?))
+    pub fn complex(real: f64, imaginary: f64) -> Result<Self, ValueError> {
+        Ok(Self::Complex(ComplexValue::new(real, imaginary)?))
     }
 
     /// Creates an angle in radians.
-    pub fn angle_radians(
-        value: f64,
-    ) -> Result<Self, ValueError> {
+    pub fn angle_radians(value: f64) -> Result<Self, ValueError> {
         Ok(Self::Angle(Angle::radians(value)?))
     }
 
     /// Creates an exact duration from attoseconds.
     #[must_use]
-    pub const fn duration_attoseconds(
-        value: u128,
-    ) -> Self {
+    pub const fn duration_attoseconds(value: u128) -> Self {
         Self::Duration(Duration::attoseconds(value))
     }
 
     /// Creates a duration from femtoseconds.
-    pub fn duration_femtoseconds(
-        value: u128,
-    ) -> Result<Self, ValueError> {
-        Ok(Self::Duration(Duration::femtoseconds(
-            value,
-        )?))
+    pub fn duration_femtoseconds(value: u128) -> Result<Self, ValueError> {
+        Ok(Self::Duration(Duration::femtoseconds(value)?))
     }
 
     /// Creates a duration from picoseconds.
-    pub fn duration_picoseconds(
-        value: u128,
-    ) -> Result<Self, ValueError> {
-        Ok(Self::Duration(Duration::picoseconds(
-            value,
-        )?))
+    pub fn duration_picoseconds(value: u128) -> Result<Self, ValueError> {
+        Ok(Self::Duration(Duration::picoseconds(value)?))
     }
 
     /// Creates a duration from nanoseconds.
-    pub fn duration_nanoseconds(
-        value: u128,
-    ) -> Result<Self, ValueError> {
-        Ok(Self::Duration(Duration::nanoseconds(
-            value,
-        )?))
+    pub fn duration_nanoseconds(value: u128) -> Result<Self, ValueError> {
+        Ok(Self::Duration(Duration::nanoseconds(value)?))
     }
 
     /// Creates a duration from microseconds.
-    pub fn duration_microseconds(
-        value: u128,
-    ) -> Result<Self, ValueError> {
-        Ok(Self::Duration(Duration::microseconds(
-            value,
-        )?))
+    pub fn duration_microseconds(value: u128) -> Result<Self, ValueError> {
+        Ok(Self::Duration(Duration::microseconds(value)?))
     }
 
     /// Creates a duration from milliseconds.
-    pub fn duration_milliseconds(
-        value: u128,
-    ) -> Result<Self, ValueError> {
-        Ok(Self::Duration(Duration::milliseconds(
-            value,
-        )?))
+    pub fn duration_milliseconds(value: u128) -> Result<Self, ValueError> {
+        Ok(Self::Duration(Duration::milliseconds(value)?))
     }
 
     /// Creates a duration from seconds.
-    pub fn duration_seconds(
-        value: u128,
-    ) -> Result<Self, ValueError> {
+    pub fn duration_seconds(value: u128) -> Result<Self, ValueError> {
         Ok(Self::Duration(Duration::seconds(value)?))
     }
 
     /// Creates a frequency from femtohertz.
     #[must_use]
-    pub const fn frequency_femtohertz(
-        value: u128,
-    ) -> Self {
+    pub const fn frequency_femtohertz(value: u128) -> Self {
         Self::Frequency(Frequency::femtohertz(value))
     }
 
     /// Creates a frequency from hertz.
-    pub fn frequency_hertz(
-        value: u128,
-    ) -> Result<Self, ValueError> {
+    pub fn frequency_hertz(value: u128) -> Result<Self, ValueError> {
         Ok(Self::Frequency(Frequency::hertz(value)?))
     }
 
     /// Creates a frequency from kilohertz.
-    pub fn frequency_kilohertz(
-        value: u128,
-    ) -> Result<Self, ValueError> {
-        Ok(Self::Frequency(Frequency::kilohertz(
-            value,
-        )?))
+    pub fn frequency_kilohertz(value: u128) -> Result<Self, ValueError> {
+        Ok(Self::Frequency(Frequency::kilohertz(value)?))
     }
 
     /// Creates a frequency from megahertz.
-    pub fn frequency_megahertz(
-        value: u128,
-    ) -> Result<Self, ValueError> {
-        Ok(Self::Frequency(Frequency::megahertz(
-            value,
-        )?))
+    pub fn frequency_megahertz(value: u128) -> Result<Self, ValueError> {
+        Ok(Self::Frequency(Frequency::megahertz(value)?))
     }
 
     /// Creates a frequency from gigahertz.
-    pub fn frequency_gigahertz(
-        value: u128,
-    ) -> Result<Self, ValueError> {
-        Ok(Self::Frequency(Frequency::gigahertz(
-            value,
-        )?))
+    pub fn frequency_gigahertz(value: u128) -> Result<Self, ValueError> {
+        Ok(Self::Frequency(Frequency::gigahertz(value)?))
     }
 
     /// Creates an amplitude.
-    pub fn amplitude(
-        value: f64,
-    ) -> Result<Self, ValueError> {
+    pub fn amplitude(value: f64) -> Result<Self, ValueError> {
         Ok(Self::Amplitude(Amplitude::new(value)?))
     }
 
     /// Creates a phase in radians.
-    pub fn phase_radians(
-        value: f64,
-    ) -> Result<Self, ValueError> {
+    pub fn phase_radians(value: f64) -> Result<Self, ValueError> {
         Ok(Self::Phase(Phase::radians(value)?))
     }
 
@@ -1790,9 +1575,7 @@ impl Value {
 
     /// Creates a physical-qubit value.
     #[must_use]
-    pub const fn physical_qubit(
-        qubit: PhysicalQubitId,
-    ) -> Self {
+    pub const fn physical_qubit(qubit: PhysicalQubitId) -> Self {
         Self::PhysicalQubit(qubit)
     }
 
@@ -1815,21 +1598,13 @@ impl Value {
     }
 
     /// Creates a homogeneous array.
-    pub fn array(
-        elements: Vec<Value>,
-    ) -> Result<Self, ValueError> {
+    pub fn array(elements: Vec<Value>) -> Result<Self, ValueError> {
         Ok(Self::Array(ValueArray::new(elements)?))
     }
 
     /// Creates a homogeneous array with an explicit kind.
-    pub fn array_with_kind(
-        kind: ValueKind,
-        elements: Vec<Value>,
-    ) -> Result<Self, ValueError> {
-        Ok(Self::Array(ValueArray::with_kind(
-            kind,
-            elements,
-        )?))
+    pub fn array_with_kind(kind: ValueKind, elements: Vec<Value>) -> Result<Self, ValueError> {
+        Ok(Self::Array(ValueArray::with_kind(kind, elements)?))
     }
 
     /// Creates a tuple.
@@ -1906,10 +1681,7 @@ impl Value {
     /// Returns whether this is a quantum-resource reference.
     #[must_use]
     pub const fn is_qubit_reference(&self) -> bool {
-        matches!(
-            self,
-            Self::Qubit(_) | Self::PhysicalQubit(_)
-        )
+        matches!(self, Self::Qubit(_) | Self::PhysicalQubit(_))
     }
 
     /// Returns whether the value is symbolic.
@@ -1956,8 +1728,7 @@ impl Value {
     ///
     /// A reference is not concrete because it depends on another IR value.
     pub fn is_concrete(&self) -> bool {
-        !self.is_symbolic()
-            && !matches!(self, Self::Reference(_))
+        !self.is_symbolic() && !matches!(self, Self::Reference(_))
     }
 
     // =========================================================================
@@ -1984,9 +1755,7 @@ impl Value {
 
     /// Returns an unsigned integer.
     #[must_use]
-    pub const fn as_unsigned_integer(
-        &self,
-    ) -> Option<u128> {
+    pub const fn as_unsigned_integer(&self) -> Option<u128> {
         match self {
             Self::UnsignedInteger(value) => Some(value.value()),
             _ => None,
@@ -2004,9 +1773,7 @@ impl Value {
 
     /// Returns a complex value.
     #[must_use]
-    pub const fn as_complex(
-        &self,
-    ) -> Option<ComplexValue> {
+    pub const fn as_complex(&self) -> Option<ComplexValue> {
         match self {
             Self::Complex(value) => Some(*value),
             _ => None,
@@ -2024,9 +1791,7 @@ impl Value {
 
     /// Returns a duration.
     #[must_use]
-    pub const fn as_duration(
-        &self,
-    ) -> Option<Duration> {
+    pub const fn as_duration(&self) -> Option<Duration> {
         match self {
             Self::Duration(value) => Some(*value),
             _ => None,
@@ -2035,9 +1800,7 @@ impl Value {
 
     /// Returns a frequency.
     #[must_use]
-    pub const fn as_frequency(
-        &self,
-    ) -> Option<Frequency> {
+    pub const fn as_frequency(&self) -> Option<Frequency> {
         match self {
             Self::Frequency(value) => Some(*value),
             _ => None,
@@ -2046,9 +1809,7 @@ impl Value {
 
     /// Returns an amplitude.
     #[must_use]
-    pub const fn as_amplitude(
-        &self,
-    ) -> Option<Amplitude> {
+    pub const fn as_amplitude(&self) -> Option<Amplitude> {
         match self {
             Self::Amplitude(value) => Some(*value),
             _ => None,
@@ -2057,9 +1818,7 @@ impl Value {
 
     /// Returns a phase.
     #[must_use]
-    pub const fn as_phase(
-        &self,
-    ) -> Option<Phase> {
+    pub const fn as_phase(&self) -> Option<Phase> {
         match self {
             Self::Phase(value) => Some(*value),
             _ => None,
@@ -2068,9 +1827,7 @@ impl Value {
 
     /// Returns a logical qubit.
     #[must_use]
-    pub const fn as_qubit(
-        &self,
-    ) -> Option<QubitId> {
+    pub const fn as_qubit(&self) -> Option<QubitId> {
         match self {
             Self::Qubit(value) => Some(*value),
             _ => None,
@@ -2079,9 +1836,7 @@ impl Value {
 
     /// Returns a physical qubit.
     #[must_use]
-    pub const fn as_physical_qubit(
-        &self,
-    ) -> Option<PhysicalQubitId> {
+    pub const fn as_physical_qubit(&self) -> Option<PhysicalQubitId> {
         match self {
             Self::PhysicalQubit(value) => Some(*value),
             _ => None,
@@ -2090,9 +1845,7 @@ impl Value {
 
     /// Returns the embedded parameter.
     #[must_use]
-    pub fn as_parameter(
-        &self,
-    ) -> Option<&Parameter> {
+    pub fn as_parameter(&self) -> Option<&Parameter> {
         match self {
             Self::Parameter(value) => Some(value),
             _ => None,
@@ -2101,9 +1854,7 @@ impl Value {
 
     /// Returns the referenced value identity.
     #[must_use]
-    pub const fn as_reference(
-        &self,
-    ) -> Option<ValueId> {
+    pub const fn as_reference(&self) -> Option<ValueId> {
         match self {
             Self::Reference(value) => Some(*value),
             _ => None,
@@ -2112,9 +1863,7 @@ impl Value {
 
     /// Returns the array.
     #[must_use]
-    pub fn as_array(
-        &self,
-    ) -> Option<&ValueArray> {
+    pub fn as_array(&self) -> Option<&ValueArray> {
         match self {
             Self::Array(value) => Some(value),
             _ => None,
@@ -2123,9 +1872,7 @@ impl Value {
 
     /// Returns the tuple.
     #[must_use]
-    pub fn as_tuple(
-        &self,
-    ) -> Option<&ValueTuple> {
+    pub fn as_tuple(&self) -> Option<&ValueTuple> {
         match self {
             Self::Tuple(value) => Some(value),
             _ => None,
@@ -2134,9 +1881,7 @@ impl Value {
 
     /// Returns the optional value.
     #[must_use]
-    pub fn as_optional(
-        &self,
-    ) -> Option<&OptionalValue> {
+    pub fn as_optional(&self) -> Option<&OptionalValue> {
         match self {
             Self::Optional(value) => Some(value),
             _ => None,
@@ -2145,25 +1890,19 @@ impl Value {
 
     /// Returns the referenced value ID.
     #[must_use]
-    pub const fn referenced_value_id(
-        &self,
-    ) -> Option<ValueId> {
+    pub const fn referenced_value_id(&self) -> Option<ValueId> {
         self.as_reference()
     }
 
     /// Returns the logical qubit ID.
     #[must_use]
-    pub const fn logical_qubit_id(
-        &self,
-    ) -> Option<QubitId> {
+    pub const fn logical_qubit_id(&self) -> Option<QubitId> {
         self.as_qubit()
     }
 
     /// Returns the physical qubit ID.
     #[must_use]
-    pub const fn physical_qubit_id(
-        &self,
-    ) -> Option<PhysicalQubitId> {
+    pub const fn physical_qubit_id(&self) -> Option<PhysicalQubitId> {
         self.as_physical_qubit()
     }
 
@@ -2182,10 +1921,7 @@ impl Value {
     /// Validates the complete value tree under an explicit resource policy.
     ///
     /// Traversal itself is iterative.
-    pub fn validate_with_policy(
-        &self,
-        policy: ValueTraversalPolicy,
-    ) -> Result<(), ValueError> {
+    pub fn validate_with_policy(&self, policy: ValueTraversalPolicy) -> Result<(), ValueError> {
         let mut stack: Vec<(&Value, usize)> = Vec::new();
         stack.push((self, 0));
 
@@ -2214,9 +1950,7 @@ impl Value {
                 }
 
                 Self::Complex(value) => {
-                    if !value.real().get().is_finite()
-                        || !value.imaginary().get().is_finite()
-                    {
+                    if !value.real().get().is_finite() || !value.imaginary().get().is_finite() {
                         return Err(ValueError::NonFiniteFloat);
                     }
                 }
@@ -2260,9 +1994,9 @@ impl Value {
 
                         stack.push((
                             child,
-                            depth.checked_add(1).ok_or(
-                                ValueError::CollectionSizeOverflow,
-                            )?,
+                            depth
+                                .checked_add(1)
+                                .ok_or(ValueError::CollectionSizeOverflow)?,
                         ));
                     }
                 }
@@ -2271,9 +2005,9 @@ impl Value {
                     for child in tuple.iter() {
                         stack.push((
                             child,
-                            depth.checked_add(1).ok_or(
-                                ValueError::CollectionSizeOverflow,
-                            )?,
+                            depth
+                                .checked_add(1)
+                                .ok_or(ValueError::CollectionSizeOverflow)?,
                         ));
                     }
                 }
@@ -2282,9 +2016,9 @@ impl Value {
                     if let Some(child) = optional.as_ref() {
                         stack.push((
                             child,
-                            depth.checked_add(1).ok_or(
-                                ValueError::CollectionSizeOverflow,
-                            )?,
+                            depth
+                                .checked_add(1)
+                                .ok_or(ValueError::CollectionSizeOverflow)?,
                         ));
                     }
                 }
@@ -2430,19 +2164,13 @@ impl Value {
     }
 
     /// Requires a particular kind.
-    pub fn require_kind(
-        &self,
-        expected: ValueKind,
-    ) -> Result<(), ValueError> {
+    pub fn require_kind(&self, expected: ValueKind) -> Result<(), ValueError> {
         let actual = self.kind();
 
         if actual == expected {
             Ok(())
         } else {
-            Err(ValueError::TypeMismatch {
-                expected,
-                actual,
-            })
+            Err(ValueError::TypeMismatch { expected, actual })
         }
     }
 
@@ -2456,8 +2184,7 @@ impl Value {
             Self::Integer(value) => Ok(value.value()),
 
             Self::UnsignedInteger(value) => {
-                i128::try_from(value.value())
-                    .map_err(|_| ValueError::NumericOverflow)
+                i128::try_from(value.value()).map_err(|_| ValueError::NumericOverflow)
             }
 
             _ => Err(ValueError::UnsupportedConversion {
@@ -2473,8 +2200,7 @@ impl Value {
             Self::UnsignedInteger(value) => Ok(value.value()),
 
             Self::Integer(value) => {
-                u128::try_from(value.value())
-                    .map_err(|_| ValueError::NumericOverflow)
+                u128::try_from(value.value()).map_err(|_| ValueError::NumericOverflow)
             }
 
             _ => Err(ValueError::UnsupportedConversion {
@@ -2550,10 +2276,7 @@ impl Value {
     /// Serialization infrastructure should eventually replace that textual
     /// fallback with the canonical parameter encoder once the parameter schema
     /// is frozen.
-    pub fn canonical_hash<H: Hasher>(
-        &self,
-        state: &mut H,
-    ) {
+    pub fn canonical_hash<H: Hasher>(&self, state: &mut H) {
         let mut stack = vec![HashFrame::Value(self)];
 
         while let Some(frame) = stack.pop() {
@@ -2646,20 +2369,16 @@ impl Value {
                             }
                         }
 
-                        Self::Optional(optional) => {
-                            match optional {
-                                OptionalValue::None => {
-                                    0u8.hash(state);
-                                }
-
-                                OptionalValue::Some(child) => {
-                                    1u8.hash(state);
-                                    stack.push(
-                                        HashFrame::Value(child.as_ref()),
-                                    );
-                                }
+                        Self::Optional(optional) => match optional {
+                            OptionalValue::None => {
+                                0u8.hash(state);
                             }
-                        }
+
+                            OptionalValue::Some(child) => {
+                                1u8.hash(state);
+                                stack.push(HashFrame::Value(child.as_ref()));
+                            }
+                        },
 
                         Self::Unit => {}
                     }
@@ -2687,10 +2406,7 @@ enum HashFrame<'a> {
 // =============================================================================
 
 impl fmt::Display for Value {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Bool(value) => {
                 write!(formatter, "{value}")
@@ -2776,17 +2492,13 @@ impl fmt::Display for Value {
                 formatter.write_str(")")
             }
 
-            Self::Optional(OptionalValue::None) => {
-                formatter.write_str("None")
-            }
+            Self::Optional(OptionalValue::None) => formatter.write_str("None"),
 
             Self::Optional(OptionalValue::Some(value)) => {
                 write!(formatter, "Some({value})")
             }
 
-            Self::Unit => {
-                formatter.write_str("()")
-            }
+            Self::Unit => formatter.write_str("()"),
         }
     }
 }
@@ -2907,10 +2619,7 @@ mod tests {
 
     #[test]
     fn finite_float_rejects_nan() {
-        assert_eq!(
-            FiniteFloat::new(f64::NAN),
-            Err(ValueError::NonFiniteFloat)
-        );
+        assert_eq!(FiniteFloat::new(f64::NAN), Err(ValueError::NonFiniteFloat));
     }
 
     #[test]
@@ -2931,11 +2640,9 @@ mod tests {
 
     #[test]
     fn finite_float_preserves_signed_zero() {
-        let positive =
-            FiniteFloat::new(0.0).expect("valid finite float");
+        let positive = FiniteFloat::new(0.0).expect("valid finite float");
 
-        let negative =
-            FiniteFloat::new(-0.0).expect("valid finite float");
+        let negative = FiniteFloat::new(-0.0).expect("valid finite float");
 
         assert_ne!(positive, negative);
         assert_ne!(positive.bits(), negative.bits());
@@ -2943,13 +2650,9 @@ mod tests {
 
     #[test]
     fn duration_nanoseconds_are_exact() {
-        let duration =
-            Duration::nanoseconds(20).expect("valid duration");
+        let duration = Duration::nanoseconds(20).expect("valid duration");
 
-        assert_eq!(
-            duration.as_attoseconds(),
-            20_000_000_000
-        );
+        assert_eq!(duration.as_attoseconds(), 20_000_000_000);
     }
 
     #[test]
@@ -2965,10 +2668,7 @@ mod tests {
         let left = Duration::attoseconds(u128::MAX);
         let right = Duration::attoseconds(1);
 
-        assert_eq!(
-            left.checked_add(right),
-            Err(ValueError::NumericOverflow)
-        );
+        assert_eq!(left.checked_add(right), Err(ValueError::NumericOverflow));
     }
 
     #[test]
@@ -2976,32 +2676,21 @@ mod tests {
         let left = Duration::attoseconds(1);
         let right = Duration::attoseconds(2);
 
-        assert_eq!(
-            left.checked_sub(right),
-            Err(ValueError::NumericUnderflow)
-        );
+        assert_eq!(left.checked_sub(right), Err(ValueError::NumericUnderflow));
     }
 
     #[test]
     fn frequency_conversion_is_exact() {
-        let frequency =
-            Frequency::gigahertz(5).expect("valid frequency");
+        let frequency = Frequency::gigahertz(5).expect("valid frequency");
 
-        assert_eq!(
-            frequency.as_femtohertz(),
-            5_000_000_000_000_000_000
-        );
+        assert_eq!(frequency.as_femtohertz(), 5_000_000_000_000_000_000);
     }
 
     #[test]
     fn frequency_kilohertz_is_exact() {
-        let frequency =
-            Frequency::kilohertz(1).expect("valid frequency");
+        let frequency = Frequency::kilohertz(1).expect("valid frequency");
 
-        assert_eq!(
-            frequency.as_femtohertz(),
-            FEMTOHERTZ_PER_KHZ
-        );
+        assert_eq!(frequency.as_femtohertz(), FEMTOHERTZ_PER_KHZ);
     }
 
     #[test]
@@ -3044,47 +2733,30 @@ mod tests {
     #[test]
     fn unsigned_subtraction_underflow_is_rejected() {
         assert_eq!(
-            UnsignedInteger::new(1)
-                .checked_sub(UnsignedInteger::new(2)),
+            UnsignedInteger::new(1).checked_sub(UnsignedInteger::new(2)),
             Err(ValueError::NumericUnderflow)
         );
     }
 
     #[test]
     fn value_kind_is_stable() {
-        assert_eq!(
-            Value::integer(42).kind(),
-            ValueKind::Integer
-        );
+        assert_eq!(Value::integer(42).kind(), ValueKind::Integer);
 
         assert_eq!(
             Value::unsigned_integer(42).kind(),
             ValueKind::UnsignedInteger
         );
 
-        assert_eq!(
-            Value::bool(true).kind(),
-            ValueKind::Bool
-        );
+        assert_eq!(Value::bool(true).kind(), ValueKind::Bool);
 
-        assert_eq!(
-            Value::unit().kind(),
-            ValueKind::Unit
-        );
+        assert_eq!(Value::unit().kind(), ValueKind::Unit);
     }
 
     #[test]
     fn amplitude_accepts_finite_values() {
-        let value =
-            Value::amplitude(0.3).expect("valid amplitude");
+        let value = Value::amplitude(0.3).expect("valid amplitude");
 
-        assert_eq!(
-            value
-                .as_amplitude()
-                .expect("amplitude")
-                .as_f64(),
-            0.3
-        );
+        assert_eq!(value.as_amplitude().expect("amplitude").as_f64(), 0.3);
     }
 
     #[test]
@@ -3097,9 +2769,7 @@ mod tests {
 
     #[test]
     fn angle_accepts_finite_values() {
-        let value =
-            Value::angle_radians(3.141592653589793)
-                .expect("valid angle");
+        let value = Value::angle_radians(3.141592653589793).expect("valid angle");
 
         assert!(value.as_angle().is_some());
     }
@@ -3119,10 +2789,7 @@ mod tests {
 
         let value = Value::physical_qubit(qubit);
 
-        assert_eq!(
-            value.as_physical_qubit(),
-            Some(qubit)
-        );
+        assert_eq!(value.as_physical_qubit(), Some(qubit));
     }
 
     #[test]
@@ -3134,21 +2801,12 @@ mod tests {
         ])
         .expect("homogeneous array");
 
-        assert_eq!(
-            array
-                .as_array()
-                .expect("array")
-                .len(),
-            3
-        );
+        assert_eq!(array.as_array().expect("array").len(), 3);
     }
 
     #[test]
     fn arrays_reject_mixed_types() {
-        let result = Value::array(vec![
-            Value::integer(1),
-            Value::bool(true),
-        ]);
+        let result = Value::array(vec![Value::integer(1), Value::bool(true)]);
 
         assert!(matches!(
             result,
@@ -3161,40 +2819,21 @@ mod tests {
 
     #[test]
     fn explicitly_typed_empty_arrays_are_supported() {
-        let value =
-            Value::empty_array(ValueKind::Qubit);
+        let value = Value::empty_array(ValueKind::Qubit);
 
         assert_eq!(
-            value
-                .as_array()
-                .expect("array")
-                .element_kind(),
+            value.as_array().expect("array").element_kind(),
             ValueKind::Qubit
         );
 
-        assert!(
-            value
-                .as_array()
-                .expect("array")
-                .is_empty()
-        );
+        assert!(value.as_array().expect("array").is_empty());
     }
 
     #[test]
     fn tuple_allows_mixed_types() {
-        let tuple = Value::tuple(vec![
-            Value::integer(1),
-            Value::bool(true),
-            Value::unit(),
-        ]);
+        let tuple = Value::tuple(vec![Value::integer(1), Value::bool(true), Value::unit()]);
 
-        assert_eq!(
-            tuple
-                .as_tuple()
-                .expect("tuple")
-                .len(),
-            3
-        );
+        assert_eq!(tuple.as_tuple().expect("tuple").len(), 3);
     }
 
     #[test]
@@ -3202,17 +2841,9 @@ mod tests {
         let some = Value::some(Value::integer(7));
         let none = Value::none();
 
-        assert!(
-            some.as_optional()
-                .expect("optional")
-                .is_some()
-        );
+        assert!(some.as_optional().expect("optional").is_some());
 
-        assert!(
-            none.as_optional()
-                .expect("optional")
-                .is_none()
-        );
+        assert!(none.as_optional().expect("optional").is_none());
     }
 
     #[test]
@@ -3235,10 +2866,7 @@ mod tests {
             value = Value::tuple(vec![value]);
         }
 
-        let policy = ValueTraversalPolicy::new(
-            None,
-            Some(8),
-        );
+        let policy = ValueTraversalPolicy::new(None, Some(8));
 
         assert_eq!(
             value.validate_with_policy(policy),
@@ -3250,10 +2878,7 @@ mod tests {
     fn structural_metrics_are_iterative() {
         let value = Value::tuple(vec![
             Value::integer(1),
-            Value::tuple(vec![
-                Value::integer(2),
-                Value::integer(3),
-            ]),
+            Value::tuple(vec![Value::integer(2), Value::integer(3)]),
         ]);
 
         assert_eq!(value.node_count(), 5);
@@ -3262,22 +2887,14 @@ mod tests {
 
     #[test]
     fn symbols_are_deterministic_and_unique() {
-        let first =
-            Parameter::symbol("z").expect("valid symbol");
-        let second =
-            Parameter::symbol("a").expect("valid symbol");
+        let first = Parameter::symbol("z").expect("valid symbol");
+        let second = Parameter::symbol("a").expect("valid symbol");
 
-        let value = Value::tuple(vec![
-            Value::parameter(first),
-            Value::parameter(second),
-        ]);
+        let value = Value::tuple(vec![Value::parameter(first), Value::parameter(second)]);
 
         assert_eq!(
             value.collect_symbols(),
-            vec![
-                "a".to_string(),
-                "z".to_string(),
-            ]
+            vec!["a".to_string(), "z".to_string(),]
         );
     }
 
@@ -3285,16 +2902,12 @@ mod tests {
     fn exact_integer_to_float_conversion_works() {
         let value = Value::integer(42);
 
-        assert_eq!(
-            value.to_f64_exact().expect("exact conversion"),
-            42.0
-        );
+        assert_eq!(value.to_f64_exact().expect("exact conversion"), 42.0);
     }
 
     #[test]
     fn inexact_integer_to_float_conversion_is_rejected() {
-        let value =
-            Value::unsigned_integer((1u128 << 53) + 1);
+        let value = Value::unsigned_integer((1u128 << 53) + 1);
 
         assert_eq!(
             value.to_f64_exact(),
@@ -3306,10 +2919,7 @@ mod tests {
     fn negative_integer_cannot_become_unsigned() {
         let value = Value::integer(-1);
 
-        assert_eq!(
-            value.to_u128(),
-            Err(ValueError::NumericOverflow)
-        );
+        assert_eq!(value.to_u128(), Err(ValueError::NumericOverflow));
     }
 
     #[test]
@@ -3319,8 +2929,7 @@ mod tests {
         let value = Value::tuple(vec![
             Value::integer(42),
             Value::bool(true),
-            Value::duration_nanoseconds(20)
-                .expect("valid duration"),
+            Value::duration_nanoseconds(20).expect("valid duration"),
         ]);
 
         let mut first = DefaultHasher::new();
@@ -3329,23 +2938,14 @@ mod tests {
         let mut second = DefaultHasher::new();
         value.canonical_hash(&mut second);
 
-        assert_eq!(
-            first.finish(),
-            second.finish()
-        );
+        assert_eq!(first.finish(), second.finish());
     }
 
     #[test]
     fn value_equality_is_structural() {
-        let left = Value::tuple(vec![
-            Value::integer(1),
-            Value::bool(false),
-        ]);
+        let left = Value::tuple(vec![Value::integer(1), Value::bool(false)]);
 
-        let right = Value::tuple(vec![
-            Value::integer(1),
-            Value::bool(false),
-        ]);
+        let right = Value::tuple(vec![Value::integer(1), Value::bool(false)]);
 
         assert_eq!(left, right);
     }
@@ -3357,13 +2957,9 @@ mod tests {
 
     #[test]
     fn qubit_references_are_distinguished_from_physical_qubits() {
-        let logical =
-            Value::qubit(QubitId::new(7));
+        let logical = Value::qubit(QubitId::new(7));
 
-        let physical =
-            Value::physical_qubit(
-                PhysicalQubitId::new(7),
-            );
+        let physical = Value::physical_qubit(PhysicalQubitId::new(7));
 
         assert_ne!(logical.kind(), physical.kind());
         assert_ne!(logical, physical);

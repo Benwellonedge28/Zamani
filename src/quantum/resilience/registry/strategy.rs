@@ -116,13 +116,8 @@ use std::sync::Arc;
 use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 use crate::quantum::resilience::mitigation::strategy::{
-    Applicability,
-    MitigationStrategy,
-    StrategyDescriptor,
-    StrategyId,
-    StrategyVersion,
-    StrategyContext,
-    StrategyEvaluation,
+    Applicability, MitigationStrategy, StrategyContext, StrategyDescriptor, StrategyEvaluation,
+    StrategyId, StrategyVersion,
 };
 
 // ============================================================================
@@ -130,8 +125,7 @@ use crate::quantum::resilience::mitigation::strategy::{
 // ============================================================================
 
 /// Stable schema identifier for the strategy registry.
-pub const STRATEGY_REGISTRY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.registry.strategy";
+pub const STRATEGY_REGISTRY_SCHEMA_ID: &str = "zamani.quantum.resilience.registry.strategy";
 
 /// Semantic version of the registry contract.
 ///
@@ -358,10 +352,7 @@ impl StrategyRegistry {
     /// The registry validates the currently stored descriptor before removal
     /// so an implementation whose identity has unexpectedly drifted cannot be
     /// silently removed under a false identity.
-    pub fn remove(
-        &mut self,
-        key: &StrategyKey,
-    ) -> ResilienceResult<Arc<dyn MitigationStrategy>> {
+    pub fn remove(&mut self, key: &StrategyKey) -> ResilienceResult<Arc<dyn MitigationStrategy>> {
         match self.strategies.get(key) {
             Some(strategy) => {
                 Self::ensure_identity(key, strategy.as_ref())?;
@@ -400,10 +391,7 @@ impl StrategyRegistry {
     ///
     /// The returned `Arc` is a cheap shared handle and does not expose mutable
     /// strategy state.
-    pub fn get(
-        &self,
-        key: &StrategyKey,
-    ) -> ResilienceResult<Arc<dyn MitigationStrategy>> {
+    pub fn get(&self, key: &StrategyKey) -> ResilienceResult<Arc<dyn MitigationStrategy>> {
         let strategy = self
             .strategies
             .get(key)
@@ -440,10 +428,7 @@ impl StrategyRegistry {
     /// Streams descriptors without constructing one large descriptor vector.
     ///
     /// This is the preferred API when the registry is large.
-    pub fn for_each_descriptor<F>(
-        &self,
-        mut consumer: F,
-    ) -> ResilienceResult<()>
+    pub fn for_each_descriptor<F>(&self, mut consumer: F) -> ResilienceResult<()>
     where
         F: FnMut(&StrategyKey, &StrategyDescriptor) -> ResilienceResult<()>,
     {
@@ -459,9 +444,7 @@ impl StrategyRegistry {
     /// Returns an immutable iterator over registered strategies.
     ///
     /// Iteration order is deterministic.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&StrategyKey, &Arc<dyn MitigationStrategy>)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&StrategyKey, &Arc<dyn MitigationStrategy>)> {
         self.strategies.iter()
     }
 
@@ -469,9 +452,7 @@ impl StrategyRegistry {
     ///
     /// This is exposed primarily for internal composition and advanced
     /// registry tooling.
-    pub(crate) fn iter_internal(
-        &self,
-    ) -> Iter<'_, StrategyKey, Arc<dyn MitigationStrategy>> {
+    pub(crate) fn iter_internal(&self) -> Iter<'_, StrategyKey, Arc<dyn MitigationStrategy>> {
         self.strategies.iter()
     }
 
@@ -530,11 +511,7 @@ impl StrategyRegistry {
         mut consumer: F,
     ) -> ResilienceResult<()>
     where
-        F: FnMut(
-            &StrategyKey,
-            &StrategyDescriptor,
-            &StrategyEvaluation,
-        ) -> ResilienceResult<()>,
+        F: FnMut(&StrategyKey, &StrategyDescriptor, &StrategyEvaluation) -> ResilienceResult<()>,
     {
         for (key, strategy) in &self.strategies {
             Self::ensure_identity(key, strategy.as_ref())?;
@@ -656,9 +633,7 @@ impl StrategyRegistry {
     // Internal validation
     // ------------------------------------------------------------------------
 
-    fn validated_key(
-        descriptor: &StrategyDescriptor,
-    ) -> ResilienceResult<StrategyKey> {
+    fn validated_key(descriptor: &StrategyDescriptor) -> ResilienceResult<StrategyKey> {
         let id = descriptor.id.as_str();
 
         if id.is_empty() {
@@ -687,16 +662,14 @@ impl StrategyRegistry {
         let actual_key = StrategyKey::from_descriptor(actual);
 
         if actual_key != *expected {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::StateConflict,
-                    format!(
-                        "registered strategy identity changed from '{}' to '{}'",
-                        expected, actual_key
-                    ),
-                )
-                .with_context("strategy registry identity validation"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::StateConflict,
+                format!(
+                    "registered strategy identity changed from '{}' to '{}'",
+                    expected, actual_key
+                ),
+            )
+            .with_context("strategy registry identity validation"));
         }
 
         Ok(())
@@ -717,10 +690,7 @@ impl StrategyRegistry {
     }
 
     fn validation_error(message: impl Into<String>) -> ResilienceError {
-        ResilienceError::new(
-            ResilienceErrorCode::Validation,
-            message,
-        )
+        ResilienceError::new(ResilienceErrorCode::Validation, message)
     }
 }
 
@@ -749,11 +719,7 @@ mod tests {
     use std::sync::Arc;
 
     use crate::quantum::resilience::mitigation::strategy::{
-        ExpectedOverhead,
-        OverheadDimension,
-        OverheadLevel,
-        StrategyFamily,
-        StrategyPhase,
+        ExpectedOverhead, OverheadDimension, OverheadLevel, StrategyFamily, StrategyPhase,
         StrategyRequirement,
     };
 
@@ -763,11 +729,7 @@ mod tests {
     }
 
     impl TestStrategy {
-        fn new(
-            id: &str,
-            version: StrategyVersion,
-            family: StrategyFamily,
-        ) -> Self {
+        fn new(id: &str, version: StrategyVersion, family: StrategyFamily) -> Self {
             let id = StrategyId::new(id).expect("test strategy id must be valid");
 
             Self {
@@ -778,14 +740,12 @@ mod tests {
                     phase: StrategyPhase::PostExecution,
                     description: Arc::from("registry test strategy"),
                     requirements: Arc::from(Vec::<StrategyRequirement>::new()),
-                    expected_overhead: Arc::from(
-                        Vec::<ExpectedOverhead>::from([
-                            ExpectedOverhead::new(
-                                OverheadDimension::ClassicalComputation,
-                                OverheadLevel::Low,
-                            ),
-                        ]),
-                    ),
+                    expected_overhead: Arc::from(Vec::<ExpectedOverhead>::from([
+                        ExpectedOverhead::new(
+                            OverheadDimension::ClassicalComputation,
+                            OverheadLevel::Low,
+                        ),
+                    ])),
                     deterministic: true,
                     requires_explicit_authorization: false,
                 },
@@ -817,7 +777,9 @@ mod tests {
             StrategyFamily::Custom,
         );
 
-        let key = registry.register(strategy).expect("registration must succeed");
+        let key = registry
+            .register(strategy)
+            .expect("registration must succeed");
 
         assert_eq!(key.id_str(), "test.strategy");
         assert_eq!(key.version(), StrategyVersion::new(1, 0, 0));
@@ -937,10 +899,7 @@ mod tests {
         let strategy = registry.get(&key).expect("lookup");
 
         assert_eq!(strategy.descriptor().id.as_str(), "test.strategy");
-        assert_eq!(
-            strategy.descriptor().version,
-            StrategyVersion::new(1, 0, 0)
-        );
+        assert_eq!(strategy.descriptor().version, StrategyVersion::new(1, 0, 0));
     }
 
     #[test]

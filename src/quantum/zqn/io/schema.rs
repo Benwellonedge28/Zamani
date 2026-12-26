@@ -359,14 +359,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::quantum::zqn::core::version::{
-    Compatibility,
-    VersionError,
-    VersionRequirement,
-    ZqnCompatibilityVersion,
-    ZqnSchemaVersion,
-    ZqnVersion,
-    ZqnVersionMetadata,
-    ZQN_VERSION_METADATA,
+    Compatibility, VersionError, VersionRequirement, ZqnCompatibilityVersion, ZqnSchemaVersion,
+    ZqnVersion, ZqnVersionMetadata, ZQN_VERSION_METADATA,
 };
 
 // =============================================================================
@@ -470,16 +464,7 @@ pub const FIELD_METADATA_EXTENSIONS: &str = "extensions";
 /// breaking downstream exhaustive matches.
 ///
 /// Serialization is explicit and stable through Serde's `snake_case` names.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum ZqnDocumentKind {
@@ -558,17 +543,7 @@ impl fmt::Display for ZqnDocumentKind {
 /// PhysicalQubitId
 /// OperationId
 /// ```
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ZqnDocumentId(String);
 
@@ -660,11 +635,7 @@ impl ZqnDocumentMetadata {
     /// Adds or replaces a label.
     ///
     /// Returns the previous value, if one existed.
-    pub fn insert_label(
-        &mut self,
-        key: impl Into<String>,
-        value: Value,
-    ) -> Option<Value> {
+    pub fn insert_label(&mut self, key: impl Into<String>, value: Value) -> Option<Value> {
         self.labels.insert(key.into(), value)
     }
 
@@ -673,11 +644,7 @@ impl ZqnDocumentMetadata {
     /// Returns the previous value, if one existed.
     ///
     /// Extension values are intentionally opaque to this layer.
-    pub fn insert_extension(
-        &mut self,
-        key: impl Into<String>,
-        value: Value,
-    ) -> Option<Value> {
+    pub fn insert_extension(&mut self, key: impl Into<String>, value: Value) -> Option<Value> {
         self.extensions.insert(key.into(), value)
     }
 
@@ -709,10 +676,7 @@ impl ZqnDocumentMetadata {
         }
 
         validate_metadata_keys(&self.labels, FIELD_METADATA_LABELS)?;
-        validate_metadata_keys(
-            &self.extensions,
-            FIELD_METADATA_EXTENSIONS,
-        )?;
+        validate_metadata_keys(&self.extensions, FIELD_METADATA_EXTENSIONS)?;
 
         Ok(())
     }
@@ -902,9 +866,7 @@ impl ZqnDocument {
 
     /// Returns the compatibility version.
     #[must_use]
-    pub const fn compatibility_version(
-        &self,
-    ) -> ZqnCompatibilityVersion {
+    pub const fn compatibility_version(&self) -> ZqnCompatibilityVersion {
         self.compatibility_version
     }
 
@@ -957,10 +919,7 @@ impl ZqnDocument {
     ///
     /// This is the preferred entry point for deserialization because the
     /// consumer may support a deliberately selected range of schemas.
-    pub fn validate_against(
-        &self,
-        expectation: SchemaExpectation,
-    ) -> Result<(), SchemaError> {
+    pub fn validate_against(&self, expectation: SchemaExpectation) -> Result<(), SchemaError> {
         validate_document(self, expectation)
     }
 }
@@ -1004,10 +963,7 @@ impl SchemaExpectation {
 
     /// Requires a particular semantic version relationship.
     #[must_use]
-    pub const fn with_semantic_requirement(
-        mut self,
-        requirement: VersionRequirement,
-    ) -> Self {
+    pub const fn with_semantic_requirement(mut self, requirement: VersionRequirement) -> Self {
         self.semantic_requirement = Some(requirement);
         self
     }
@@ -1046,10 +1002,7 @@ pub fn validate_document(
         });
     }
 
-    validate_schema_version(
-        document.schema_version,
-        expectation.schema_version,
-    )?;
+    validate_schema_version(document.schema_version, expectation.schema_version)?;
 
     if let Some(requirement) = expectation.semantic_requirement {
         if !requirement.matches(document.semantic_version) {
@@ -1159,9 +1112,7 @@ pub fn validate_payload_shape(
 /// It does NOT produce bytes.
 ///
 /// The returned object is a structured data model only.
-pub fn document_to_value(
-    document: &ZqnDocument,
-) -> Result<Value, SchemaError> {
+pub fn document_to_value(document: &ZqnDocument) -> Result<Value, SchemaError> {
     document.validate()?;
 
     let mut root = Map::new();
@@ -1196,8 +1147,8 @@ pub fn document_to_value(
         Value::String(document.document_id.as_str().to_owned()),
     );
 
-    let metadata = serde_json::to_value(&document.metadata)
-        .map_err(SchemaError::MetadataEncoding)?;
+    let metadata =
+        serde_json::to_value(&document.metadata).map_err(SchemaError::MetadataEncoding)?;
 
     root.insert(FIELD_METADATA.to_owned(), metadata);
 
@@ -1219,9 +1170,7 @@ pub fn document_to_value(
 ///
 /// Forward-compatible extension document kinds should use `extension` until a
 /// concrete enum variant is added under an explicit schema-version change.
-pub fn parse_document_kind(
-    value: &str,
-) -> Result<ZqnDocumentKind, SchemaError> {
+pub fn parse_document_kind(value: &str) -> Result<ZqnDocumentKind, SchemaError> {
     match value {
         "noise_model" => Ok(ZqnDocumentKind::NoiseModel),
         "channel" => Ok(ZqnDocumentKind::Channel),
@@ -1257,19 +1206,13 @@ impl FromStr for ZqnDocumentKind {
 ///
 /// This façade exists so deserialization code can depend on the schema module
 /// without duplicating parsing policy.
-pub fn parse_semantic_version(
-    value: &str,
-) -> Result<ZqnVersion, SchemaError> {
-    value
-        .parse::<ZqnVersion>()
-        .map_err(SchemaError::Version)
+pub fn parse_semantic_version(value: &str) -> Result<ZqnVersion, SchemaError> {
+    value.parse::<ZqnVersion>().map_err(SchemaError::Version)
 }
 
 /// Parses a persisted schema version through the authoritative core version
 /// implementation.
-pub fn parse_schema_version(
-    value: &str,
-) -> Result<ZqnSchemaVersion, SchemaError> {
+pub fn parse_schema_version(value: &str) -> Result<ZqnSchemaVersion, SchemaError> {
     value
         .parse::<ZqnSchemaVersion>()
         .map_err(SchemaError::Version)
@@ -1277,9 +1220,7 @@ pub fn parse_schema_version(
 
 /// Parses a compatibility version through the authoritative core version
 /// implementation.
-pub fn parse_compatibility_version(
-    value: &str,
-) -> Result<ZqnCompatibilityVersion, SchemaError> {
+pub fn parse_compatibility_version(value: &str) -> Result<ZqnCompatibilityVersion, SchemaError> {
     value
         .parse::<ZqnCompatibilityVersion>()
         .map_err(SchemaError::Version)
@@ -1396,9 +1337,7 @@ pub enum SchemaError {
 impl fmt::Display for SchemaError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptySchemaId => {
-                formatter.write_str("ZQN schema identifier must not be empty")
-            }
+            Self::EmptySchemaId => formatter.write_str("ZQN schema identifier must not be empty"),
 
             Self::EmptyDocumentId => {
                 formatter.write_str("ZQN document identifier must not be empty")
@@ -1451,24 +1390,15 @@ impl fmt::Display for SchemaError {
             }
 
             Self::UnknownDocumentKind { value } => {
-                write!(
-                    formatter,
-                    "unknown ZQN document kind `{value}`"
-                )
+                write!(formatter, "unknown ZQN document kind `{value}`")
             }
 
             Self::NullPayload { kind } => {
-                write!(
-                    formatter,
-                    "ZQN `{kind}` document payload must not be null"
-                )
+                write!(formatter, "ZQN `{kind}` document payload must not be null")
             }
 
             Self::PayloadMustBeObject { kind } => {
-                write!(
-                    formatter,
-                    "ZQN `{kind}` document payload must be an object"
-                )
+                write!(formatter, "ZQN `{kind}` document payload must be an object")
             }
 
             Self::Version(error) => {
@@ -1504,15 +1434,11 @@ mod tests {
     use super::*;
 
     fn document() -> ZqnDocument {
-        let id = ZqnDocumentId::new("test-document")
-            .expect("test identifier must be valid");
+        let id = ZqnDocumentId::new("test-document").expect("test identifier must be valid");
 
         let mut metadata = ZqnDocumentMetadata::new();
 
-        metadata.insert_label(
-            "purpose",
-            Value::String("schema-test".to_owned()),
-        );
+        metadata.insert_label("purpose", Value::String("schema-test".to_owned()));
 
         ZqnDocument::new(
             id,
@@ -1527,30 +1453,18 @@ mod tests {
 
     #[test]
     fn schema_identifier_is_stable() {
-        assert_eq!(
-            ZQN_DOCUMENT_SCHEMA_ID,
-            "zamani.quantum.zqn"
-        );
+        assert_eq!(ZQN_DOCUMENT_SCHEMA_ID, "zamani.quantum.zqn");
     }
 
     #[test]
     fn current_document_uses_current_schema() {
         let value = document();
 
-        assert_eq!(
-            value.schema_id,
-            ZQN_DOCUMENT_SCHEMA_ID
-        );
+        assert_eq!(value.schema_id, ZQN_DOCUMENT_SCHEMA_ID);
 
-        assert_eq!(
-            value.schema_version,
-            ZQN_DOCUMENT_SCHEMA_VERSION
-        );
+        assert_eq!(value.schema_version, ZQN_DOCUMENT_SCHEMA_VERSION);
 
-        assert_eq!(
-            value.semantic_version,
-            ZQN_DOCUMENT_SEMANTIC_VERSION
-        );
+        assert_eq!(value.semantic_version, ZQN_DOCUMENT_SEMANTIC_VERSION);
 
         assert_eq!(
             value.compatibility_version,
@@ -1560,20 +1474,11 @@ mod tests {
 
     #[test]
     fn document_kind_has_stable_identifier() {
-        assert_eq!(
-            ZqnDocumentKind::NoiseModel.as_str(),
-            "noise_model"
-        );
+        assert_eq!(ZqnDocumentKind::NoiseModel.as_str(), "noise_model");
 
-        assert_eq!(
-            ZqnDocumentKind::Channel.as_str(),
-            "channel"
-        );
+        assert_eq!(ZqnDocumentKind::Channel.as_str(), "channel");
 
-        assert_eq!(
-            ZqnDocumentKind::Extension.as_str(),
-            "extension"
-        );
+        assert_eq!(ZqnDocumentKind::Extension.as_str(), "extension");
     }
 
     #[test]
@@ -1604,10 +1509,7 @@ mod tests {
     fn empty_document_id_is_rejected() {
         let result = ZqnDocumentId::new("");
 
-        assert!(matches!(
-            result,
-            Err(SchemaError::EmptyDocumentId)
-        ));
+        assert!(matches!(result, Err(SchemaError::EmptyDocumentId)));
     }
 
     #[test]
@@ -1618,10 +1520,7 @@ mod tests {
 
         let result = value.validate();
 
-        assert!(matches!(
-            result,
-            Err(SchemaError::EmptySchemaId)
-        ));
+        assert!(matches!(result, Err(SchemaError::EmptySchemaId)));
     }
 
     #[test]
@@ -1632,20 +1531,15 @@ mod tests {
 
         let result = value.validate();
 
-        assert!(matches!(
-            result,
-            Err(SchemaError::SchemaIdMismatch { .. })
-        ));
+        assert!(matches!(result, Err(SchemaError::SchemaIdMismatch { .. })));
     }
 
     #[test]
     fn incompatible_schema_version_is_rejected() {
         let mut value = document();
 
-        value.schema_version = ZqnSchemaVersion::new(
-            value.schema_version.major().saturating_add(1),
-            0,
-        );
+        value.schema_version =
+            ZqnSchemaVersion::new(value.schema_version.major().saturating_add(1), 0);
 
         let result = value.validate();
 
@@ -1659,10 +1553,7 @@ mod tests {
     fn compatible_lower_minor_schema_is_accepted() {
         let mut value = document();
 
-        value.schema_version = ZqnSchemaVersion::new(
-            ZQN_DOCUMENT_SCHEMA_VERSION.major(),
-            0,
-        );
+        value.schema_version = ZqnSchemaVersion::new(ZQN_DOCUMENT_SCHEMA_VERSION.major(), 0);
 
         assert!(value.validate().is_ok());
     }
@@ -1672,10 +1563,7 @@ mod tests {
         let mut value = document();
 
         value.compatibility_version =
-            ZqnCompatibilityVersion::new(
-                value.compatibility_version.major().saturating_add(1),
-                0,
-            );
+            ZqnCompatibilityVersion::new(value.compatibility_version.major().saturating_add(1), 0);
 
         let result = value.validate();
 
@@ -1704,9 +1592,7 @@ mod tests {
     fn scalar_known_payload_is_rejected() {
         let result = validate_payload_shape(
             ZqnDocumentKind::Channel,
-            &ZqnDocumentPayload::new(Value::String(
-                "invalid".to_owned(),
-            )),
+            &ZqnDocumentPayload::new(Value::String("invalid".to_owned())),
         );
 
         assert!(matches!(
@@ -1719,23 +1605,17 @@ mod tests {
 
     #[test]
     fn extension_payload_can_have_arbitrary_shape() {
-        assert!(
-            validate_payload_shape(
-                ZqnDocumentKind::Extension,
-                &ZqnDocumentPayload::new(
-                    Value::String("extension".to_owned())
-                ),
-            )
-            .is_ok()
-        );
+        assert!(validate_payload_shape(
+            ZqnDocumentKind::Extension,
+            &ZqnDocumentPayload::new(Value::String("extension".to_owned())),
+        )
+        .is_ok());
 
-        assert!(
-            validate_payload_shape(
-                ZqnDocumentKind::Extension,
-                &ZqnDocumentPayload::new(Value::Null),
-            )
-            .is_ok()
-        );
+        assert!(validate_payload_shape(
+            ZqnDocumentKind::Extension,
+            &ZqnDocumentPayload::new(Value::Null),
+        )
+        .is_ok());
     }
 
     #[test]
@@ -1771,8 +1651,7 @@ mod tests {
             }),
         );
 
-        let value = serde_json::to_value(&metadata)
-            .expect("metadata should serialize");
+        let value = serde_json::to_value(&metadata).expect("metadata should serialize");
 
         assert_eq!(
             value["extensions"]["future_field"]["version"],
@@ -1782,12 +1661,10 @@ mod tests {
 
     #[test]
     fn document_to_value_contains_required_envelope_fields() {
-        let value = document_to_value(&document())
-            .expect("document must convert to structured value");
+        let value =
+            document_to_value(&document()).expect("document must convert to structured value");
 
-        let object = value
-            .as_object()
-            .expect("document must be an object");
+        let object = value.as_object().expect("document must be an object");
 
         assert!(object.contains_key(FIELD_SCHEMA_ID));
         assert!(object.contains_key(FIELD_SCHEMA_VERSION));
@@ -1801,28 +1678,19 @@ mod tests {
 
     #[test]
     fn document_to_value_preserves_payload() {
-        let value = document_to_value(&document())
-            .expect("document must convert to structured value");
+        let value =
+            document_to_value(&document()).expect("document must convert to structured value");
 
-        assert_eq!(
-            value["payload"]["model"],
-            Value::String("test".to_owned())
-        );
+        assert_eq!(value["payload"]["model"], Value::String("test".to_owned()));
     }
 
     #[test]
     fn schema_expectation_is_current() {
         let expectation = SchemaExpectation::current();
 
-        assert_eq!(
-            expectation.schema_id,
-            ZQN_DOCUMENT_SCHEMA_ID
-        );
+        assert_eq!(expectation.schema_id, ZQN_DOCUMENT_SCHEMA_ID);
 
-        assert_eq!(
-            expectation.schema_version,
-            ZQN_DOCUMENT_SCHEMA_VERSION
-        );
+        assert_eq!(expectation.schema_version, ZQN_DOCUMENT_SCHEMA_VERSION);
 
         assert_eq!(
             expectation.compatibility_version,
@@ -1832,24 +1700,15 @@ mod tests {
 
     #[test]
     fn semantic_requirement_can_be_applied() {
-        let expectation =
-            SchemaExpectation::current().with_semantic_requirement(
-                VersionRequirement::AtLeast(ZqnVersion::new(
-                    1, 0, 0,
-                )),
-            );
+        let expectation = SchemaExpectation::current()
+            .with_semantic_requirement(VersionRequirement::AtLeast(ZqnVersion::new(1, 0, 0)));
 
-        assert!(
-            document()
-                .validate_against(expectation)
-                .is_ok()
-        );
+        assert!(document().validate_against(expectation).is_ok());
     }
 
     #[test]
     fn unknown_document_kind_is_rejected() {
-        let result =
-            "future_unknown_kind".parse::<ZqnDocumentKind>();
+        let result = "future_unknown_kind".parse::<ZqnDocumentKind>();
 
         assert!(matches!(
             result,
@@ -1859,8 +1718,7 @@ mod tests {
 
     #[test]
     fn document_identity_is_not_quantum_resource_identity() {
-        let id = ZqnDocumentId::new("document-1")
-            .expect("identifier must be valid");
+        let id = ZqnDocumentId::new("document-1").expect("identifier must be valid");
 
         assert_eq!(id.as_str(), "document-1");
     }
@@ -1889,8 +1747,7 @@ mod tests {
 
         let encoded = version.to_string();
 
-        let decoded = parse_schema_version(&encoded)
-            .expect("schema version must parse");
+        let decoded = parse_schema_version(&encoded).expect("schema version must parse");
 
         assert_eq!(decoded, version);
     }
@@ -1901,8 +1758,7 @@ mod tests {
 
         let encoded = version.to_string();
 
-        let decoded = parse_semantic_version(&encoded)
-            .expect("semantic version must parse");
+        let decoded = parse_semantic_version(&encoded).expect("semantic version must parse");
 
         assert_eq!(decoded, version);
     }
@@ -1913,30 +1769,24 @@ mod tests {
 
         let encoded = version.to_string();
 
-        let decoded = parse_compatibility_version(&encoded)
-            .expect("compatibility version must parse");
+        let decoded =
+            parse_compatibility_version(&encoded).expect("compatibility version must parse");
 
         assert_eq!(decoded, version);
     }
 
     #[test]
     fn malformed_schema_version_returns_error() {
-        assert!(
-            parse_schema_version("not-a-version").is_err()
-        );
+        assert!(parse_schema_version("not-a-version").is_err());
     }
 
     #[test]
     fn malformed_semantic_version_returns_error() {
-        assert!(
-            parse_semantic_version("not-a-version").is_err()
-        );
+        assert!(parse_semantic_version("not-a-version").is_err());
     }
 
     #[test]
     fn malformed_compatibility_version_returns_error() {
-        assert!(
-            parse_compatibility_version("not-a-version").is_err()
-        );
+        assert!(parse_compatibility_version("not-a-version").is_err());
     }
 }

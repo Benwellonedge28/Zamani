@@ -180,10 +180,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use super::super::classical::predicate::{
-    ClassicalPredicate,
-    PredicateOperand,
-};
+use super::super::classical::predicate::{ClassicalPredicate, PredicateOperand};
 
 // =============================================================================
 // Result
@@ -342,9 +339,7 @@ impl Condition {
         match self {
             Self::Always => Self::Never,
             Self::Never => Self::Always,
-            Self::Predicate(predicate) => {
-                Self::predicate(ClassicalPredicate::not(predicate))
-            }
+            Self::Predicate(predicate) => Self::predicate(ClassicalPredicate::not(predicate)),
         }
     }
 
@@ -352,15 +347,11 @@ impl Condition {
     ///
     /// Constant folding is performed without attempting arbitrary Boolean
     /// theorem proving.
-    pub fn and(
-        self,
-        other: Self,
-    ) -> ConditionResult<Self> {
+    pub fn and(self, other: Self) -> ConditionResult<Self> {
         match (self, other) {
             (Self::Never, _) | (_, Self::Never) => Ok(Self::Never),
 
-            (Self::Always, condition)
-            | (condition, Self::Always) => Ok(condition),
+            (Self::Always, condition) | (condition, Self::Always) => Ok(condition),
 
             (Self::Predicate(left), Self::Predicate(right)) => {
                 let predicate = ClassicalPredicate::and(vec![left, right])
@@ -375,19 +366,15 @@ impl Condition {
     ///
     /// Constant folding is performed without attempting arbitrary Boolean
     /// theorem proving.
-    pub fn or(
-        self,
-        other: Self,
-    ) -> ConditionResult<Self> {
+    pub fn or(self, other: Self) -> ConditionResult<Self> {
         match (self, other) {
             (Self::Always, _) | (_, Self::Always) => Ok(Self::Always),
 
-            (Self::Never, condition)
-            | (condition, Self::Never) => Ok(condition),
+            (Self::Never, condition) | (condition, Self::Never) => Ok(condition),
 
             (Self::Predicate(left), Self::Predicate(right)) => {
-                let predicate = ClassicalPredicate::or(vec![left, right])
-                    .map_err(ConditionError::Predicate)?;
+                let predicate =
+                    ClassicalPredicate::or(vec![left, right]).map_err(ConditionError::Predicate)?;
 
                 Ok(Self::predicate(predicate))
             }
@@ -398,16 +385,11 @@ impl Condition {
     ///
     /// This operation is intentionally delegated to the canonical predicate
     /// layer rather than implementing a second XOR AST here.
-    pub fn xor(
-        self,
-        other: Self,
-    ) -> ConditionResult<Self> {
+    pub fn xor(self, other: Self) -> ConditionResult<Self> {
         match (self, other) {
-            (Self::Always, Self::Always)
-            | (Self::Never, Self::Never) => Ok(Self::Never),
+            (Self::Always, Self::Always) | (Self::Never, Self::Never) => Ok(Self::Never),
 
-            (Self::Always, Self::Never)
-            | (Self::Never, Self::Always) => Ok(Self::Always),
+            (Self::Always, Self::Never) | (Self::Never, Self::Always) => Ok(Self::Always),
 
             (Self::Predicate(left), Self::Predicate(right)) => {
                 let predicate = ClassicalPredicate::xor(vec![left, right])
@@ -423,10 +405,7 @@ impl Condition {
     /// The predicate layer remains the canonical owner of implication
     /// semantics.
     #[must_use]
-    pub fn implies(
-        self,
-        other: Self,
-    ) -> Self {
+    pub fn implies(self, other: Self) -> Self {
         match (self, other) {
             (Self::Never, _) => Self::Always,
             (Self::Always, condition) => condition,
@@ -441,27 +420,18 @@ impl Condition {
 
     /// Returns logical equivalence.
     #[must_use]
-    pub fn equivalent(
-        self,
-        other: Self,
-    ) -> Self {
+    pub fn equivalent(self, other: Self) -> Self {
         match (self, other) {
-            (Self::Always, Self::Always)
-            | (Self::Never, Self::Never) => Self::Always,
+            (Self::Always, Self::Always) | (Self::Never, Self::Never) => Self::Always,
 
-            (Self::Always, Self::Never)
-            | (Self::Never, Self::Always) => Self::Never,
+            (Self::Always, Self::Never) | (Self::Never, Self::Always) => Self::Never,
 
-            (Self::Always, condition)
-            | (condition, Self::Always) => condition,
+            (Self::Always, condition) | (condition, Self::Always) => condition,
 
-            (Self::Never, condition)
-            | (condition, Self::Never) => condition.not(),
+            (Self::Never, condition) | (condition, Self::Never) => condition.not(),
 
             (Self::Predicate(left), Self::Predicate(right)) => {
-                Self::predicate(
-                    ClassicalPredicate::equivalent(left, right),
-                )
+                Self::predicate(ClassicalPredicate::equivalent(left, right))
             }
         }
     }
@@ -535,9 +505,7 @@ impl Condition {
     /// values must dominate the conditional use without coupling this file to
     /// the operation/value implementation.
     #[must_use]
-    pub fn value_dependencies(
-        &self,
-    ) -> BTreeSet<super::super::identity::ValueId> {
+    pub fn value_dependencies(&self) -> BTreeSet<super::super::identity::ValueId> {
         let mut dependencies = BTreeSet::new();
 
         if let Self::Predicate(predicate) = self {
@@ -566,16 +534,11 @@ impl Condition {
     /// Validates the condition using the supplied explicit policy.
     ///
     /// This validation is structural. It does not inspect hardware.
-    pub fn validate(
-        &self,
-        limits: &ConditionValidationLimits,
-    ) -> ConditionResult<()> {
+    pub fn validate(&self, limits: &ConditionValidationLimits) -> ConditionResult<()> {
         match self {
             Self::Always | Self::Never => Ok(()),
 
-            Self::Predicate(predicate) => {
-                validate_predicate(predicate, limits)
-            }
+            Self::Predicate(predicate) => validate_predicate(predicate, limits),
         }
     }
 
@@ -597,9 +560,7 @@ impl Condition {
         match self {
             Self::Always => "always".to_owned(),
             Self::Never => "never".to_owned(),
-            Self::Predicate(predicate) => {
-                canonical_predicate_string(predicate)
-            }
+            Self::Predicate(predicate) => canonical_predicate_string(predicate),
         }
     }
 }
@@ -617,10 +578,7 @@ impl From<ClassicalPredicate> for Condition {
 }
 
 impl fmt::Display for Condition {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.canonical_string())
     }
 }
@@ -643,10 +601,7 @@ pub enum ConditionKind {
 }
 
 impl fmt::Display for ConditionKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Self::Always => "always",
             Self::Never => "never",
@@ -756,19 +711,13 @@ impl ConditionValidationLimits {
 
     /// Returns whether a classical dependency count is permitted.
     #[must_use]
-    pub const fn allows_classical_dependencies(
-        &self,
-        count: usize,
-    ) -> bool {
+    pub const fn allows_classical_dependencies(&self, count: usize) -> bool {
         count <= self.max_classical_dependencies
     }
 
     /// Returns whether a value dependency count is permitted.
     #[must_use]
-    pub const fn allows_value_dependencies(
-        &self,
-        count: usize,
-    ) -> bool {
+    pub const fn allows_value_dependencies(&self, count: usize) -> bool {
         count <= self.max_value_dependencies
     }
 }
@@ -849,19 +798,13 @@ pub enum ConditionError {
 }
 
 impl fmt::Display for ConditionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Predicate(error) => {
                 write!(formatter, "predicate construction error: {error}")
             }
 
-            Self::DepthLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::DepthLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "condition depth limit exceeded: requested \
@@ -869,10 +812,7 @@ impl fmt::Display for ConditionError {
                 )
             }
 
-            Self::NodeLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::NodeLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "condition node limit exceeded: requested \
@@ -880,10 +820,7 @@ impl fmt::Display for ConditionError {
                 )
             }
 
-            Self::TermLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::TermLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "condition term limit exceeded: requested \
@@ -891,10 +828,7 @@ impl fmt::Display for ConditionError {
                 )
             }
 
-            Self::ClassicalDependencyLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ClassicalDependencyLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "condition classical-dependency limit exceeded: \
@@ -902,10 +836,7 @@ impl fmt::Display for ConditionError {
                 )
             }
 
-            Self::ValueDependencyLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ValueDependencyLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "condition value-dependency limit exceeded: \
@@ -922,10 +853,7 @@ impl fmt::Display for ConditionError {
             }
 
             Self::InvalidPredicate { reason } => {
-                write!(
-                    formatter,
-                    "invalid condition predicate: {reason}"
-                )
+                write!(formatter, "invalid condition predicate: {reason}")
             }
         }
     }
@@ -956,11 +884,11 @@ fn validate_predicate(
     let mut value_dependencies = BTreeSet::new();
 
     while let Some((predicate, depth)) = stack.pop() {
-        nodes = nodes.checked_add(1).ok_or(
-            ConditionError::ArithmeticOverflow {
+        nodes = nodes
+            .checked_add(1)
+            .ok_or(ConditionError::ArithmeticOverflow {
                 calculation: "predicate node count",
-            },
-        )?;
+            })?;
 
         if !limits.allows_nodes(nodes) {
             return Err(ConditionError::NodeLimitExceeded {
@@ -1002,11 +930,12 @@ fn validate_predicate(
             }
 
             ClassicalPredicate::Not(child) => {
-                let child_depth = depth.checked_add(1).ok_or(
-                    ConditionError::ArithmeticOverflow {
-                        calculation: "predicate depth",
-                    },
-                )?;
+                let child_depth =
+                    depth
+                        .checked_add(1)
+                        .ok_or(ConditionError::ArithmeticOverflow {
+                            calculation: "predicate depth",
+                        })?;
 
                 stack.push((child, child_depth));
             }
@@ -1016,8 +945,7 @@ fn validate_predicate(
             | ClassicalPredicate::Xor(children) => {
                 if children.is_empty() {
                     return Err(ConditionError::InvalidPredicate {
-                        reason:
-                            "logical predicate contains no child terms",
+                        reason: "logical predicate contains no child terms",
                     });
                 }
 
@@ -1034,11 +962,12 @@ fn validate_predicate(
                     });
                 }
 
-                let child_depth = depth.checked_add(1).ok_or(
-                    ConditionError::ArithmeticOverflow {
-                        calculation: "predicate depth",
-                    },
-                )?;
+                let child_depth =
+                    depth
+                        .checked_add(1)
+                        .ok_or(ConditionError::ArithmeticOverflow {
+                            calculation: "predicate depth",
+                        })?;
 
                 for child in children.iter().rev() {
                     stack.push((child, child_depth));
@@ -1049,22 +978,24 @@ fn validate_predicate(
                 antecedent,
                 consequent,
             } => {
-                let child_depth = depth.checked_add(1).ok_or(
-                    ConditionError::ArithmeticOverflow {
-                        calculation: "predicate depth",
-                    },
-                )?;
+                let child_depth =
+                    depth
+                        .checked_add(1)
+                        .ok_or(ConditionError::ArithmeticOverflow {
+                            calculation: "predicate depth",
+                        })?;
 
                 stack.push((consequent, child_depth));
                 stack.push((antecedent, child_depth));
             }
 
             ClassicalPredicate::Equivalent { left, right } => {
-                let child_depth = depth.checked_add(1).ok_or(
-                    ConditionError::ArithmeticOverflow {
-                        calculation: "predicate depth",
-                    },
-                )?;
+                let child_depth =
+                    depth
+                        .checked_add(1)
+                        .ok_or(ConditionError::ArithmeticOverflow {
+                            calculation: "predicate depth",
+                        })?;
 
                 stack.push((right, child_depth));
                 stack.push((left, child_depth));
@@ -1073,8 +1004,7 @@ fn validate_predicate(
             ClassicalPredicate::InSet { value, candidates } => {
                 if candidates.is_empty() {
                     return Err(ConditionError::InvalidPredicate {
-                        reason:
-                            "membership predicate contains no candidates",
+                        reason: "membership predicate contains no candidates",
                     });
                 }
 
@@ -1107,15 +1037,11 @@ fn validate_predicate(
             }
         }
 
-        if !limits.allows_classical_dependencies(
-            classical_dependencies.len(),
-        ) {
-            return Err(
-                ConditionError::ClassicalDependencyLimitExceeded {
-                    requested: classical_dependencies.len(),
-                    maximum: limits.max_classical_dependencies,
-                },
-            );
+        if !limits.allows_classical_dependencies(classical_dependencies.len()) {
+            return Err(ConditionError::ClassicalDependencyLimitExceeded {
+                requested: classical_dependencies.len(),
+                maximum: limits.max_classical_dependencies,
+            });
         }
 
         if !limits.allows_value_dependencies(value_dependencies.len()) {
@@ -1141,9 +1067,7 @@ fn validate_predicate(
 /// maliciously deep input.
 fn collect_classical_dependencies(
     root: &ClassicalPredicate,
-    output: &mut BTreeSet<
-        super::super::classical::bit::ClassicalBitId,
-    >,
+    output: &mut BTreeSet<super::super::classical::bit::ClassicalBitId>,
 ) {
     let mut stack = Vec::new();
     stack.push(root);
@@ -1190,10 +1114,7 @@ fn collect_classical_dependencies(
                 collect_operand_classical_dependencies(value, output);
 
                 for candidate in candidates {
-                    collect_operand_classical_dependencies(
-                        candidate,
-                        output,
-                    );
+                    collect_operand_classical_dependencies(candidate, output);
                 }
             }
         }
@@ -1248,10 +1169,7 @@ fn collect_value_dependencies(
                 collect_operand_value_dependencies(value, output);
 
                 for candidate in candidates {
-                    collect_operand_value_dependencies(
-                        candidate,
-                        output,
-                    );
+                    collect_operand_value_dependencies(candidate, output);
                 }
             }
         }
@@ -1261,9 +1179,7 @@ fn collect_value_dependencies(
 /// Collects classical dependencies from one predicate operand.
 fn collect_operand_classical_dependencies(
     operand: &PredicateOperand,
-    output: &mut BTreeSet<
-        super::super::classical::bit::ClassicalBitId,
-    >,
+    output: &mut BTreeSet<super::super::classical::bit::ClassicalBitId>,
 ) {
     if let Some(bit) = operand.classical_bit_id() {
         output.insert(bit);
@@ -1283,22 +1199,12 @@ fn collect_operand_value_dependencies(
 /// Collects both classes of dependencies.
 fn collect_operand_dependencies(
     operand: &PredicateOperand,
-    classical_dependencies: &mut BTreeSet<
-        super::super::classical::bit::ClassicalBitId,
-    >,
-    value_dependencies: &mut BTreeSet<
-        super::super::identity::ValueId,
-    >,
+    classical_dependencies: &mut BTreeSet<super::super::classical::bit::ClassicalBitId>,
+    value_dependencies: &mut BTreeSet<super::super::identity::ValueId>,
 ) {
-    collect_operand_classical_dependencies(
-        operand,
-        classical_dependencies,
-    );
+    collect_operand_classical_dependencies(operand, classical_dependencies);
 
-    collect_operand_value_dependencies(
-        operand,
-        value_dependencies,
-    );
+    collect_operand_value_dependencies(operand, value_dependencies);
 }
 
 // =============================================================================
@@ -1309,9 +1215,7 @@ fn collect_operand_dependencies(
 ///
 /// This deliberately does not use `Debug`, because debug formatting is an
 /// implementation detail and must not become a serialization/hash contract.
-fn canonical_predicate_string(
-    predicate: &ClassicalPredicate,
-) -> String {
+fn canonical_predicate_string(predicate: &ClassicalPredicate) -> String {
     match predicate {
         ClassicalPredicate::Constant(value) => {
             if value.as_bool() {
@@ -1321,9 +1225,7 @@ fn canonical_predicate_string(
             }
         }
 
-        ClassicalPredicate::Bit(bit) => {
-            bit.to_string()
-        }
+        ClassicalPredicate::Bit(bit) => bit.to_string(),
 
         ClassicalPredicate::Compare {
             left,
@@ -1339,23 +1241,14 @@ fn canonical_predicate_string(
         }
 
         ClassicalPredicate::Not(child) => {
-            format!(
-                "not({})",
-                canonical_predicate_string(child)
-            )
+            format!("not({})", canonical_predicate_string(child))
         }
 
-        ClassicalPredicate::And(children) => {
-            canonical_nary_predicate("and", children)
-        }
+        ClassicalPredicate::And(children) => canonical_nary_predicate("and", children),
 
-        ClassicalPredicate::Or(children) => {
-            canonical_nary_predicate("or", children)
-        }
+        ClassicalPredicate::Or(children) => canonical_nary_predicate("or", children),
 
-        ClassicalPredicate::Xor(children) => {
-            canonical_nary_predicate("xor", children)
-        }
+        ClassicalPredicate::Xor(children) => canonical_nary_predicate("xor", children),
 
         ClassicalPredicate::Implies {
             antecedent,
@@ -1399,10 +1292,7 @@ fn canonical_predicate_string(
 }
 
 /// Produces canonical text for an n-ary predicate.
-fn canonical_nary_predicate(
-    operator: &str,
-    children: &[ClassicalPredicate],
-) -> String {
+fn canonical_nary_predicate(operator: &str, children: &[ClassicalPredicate]) -> String {
     let mut result = String::new();
 
     result.push_str(operator);
@@ -1422,9 +1312,7 @@ fn canonical_nary_predicate(
 }
 
 /// Produces deterministic text for a predicate operand.
-fn canonical_operand_string(
-    operand: &PredicateOperand,
-) -> String {
+fn canonical_operand_string(operand: &PredicateOperand) -> String {
     match operand {
         PredicateOperand::Bool(value) => {
             if value.as_bool() {
@@ -1434,21 +1322,15 @@ fn canonical_operand_string(
             }
         }
 
-        PredicateOperand::SignedInteger(value) => {
-            value.to_string()
-        }
+        PredicateOperand::SignedInteger(value) => value.to_string(),
 
-        PredicateOperand::UnsignedInteger(value) => {
-            value.to_string()
-        }
+        PredicateOperand::UnsignedInteger(value) => value.to_string(),
 
         PredicateOperand::Float(value) => {
             format!("float:{}", value.bits())
         }
 
-        PredicateOperand::ClassicalBit(bit) => {
-            bit.to_string()
-        }
+        PredicateOperand::ClassicalBit(bit) => bit.to_string(),
 
         PredicateOperand::BitVector(bits) => {
             let mut result = String::new();
@@ -1477,10 +1359,7 @@ mod tests {
     use super::*;
 
     use super::super::super::classical::bit::ClassicalBitId;
-    use super::super::super::classical::predicate::{
-        ComparisonOperator,
-        PredicateOperand,
-    };
+    use super::super::super::classical::predicate::{ComparisonOperator, PredicateOperand};
 
     #[test]
     fn always_is_unconditional() {
@@ -1510,11 +1389,9 @@ mod tests {
 
     #[test]
     fn constant_predicates_are_normalized() {
-        let true_condition =
-            Condition::predicate(ClassicalPredicate::always());
+        let true_condition = Condition::predicate(ClassicalPredicate::always());
 
-        let false_condition =
-            Condition::predicate(ClassicalPredicate::never());
+        let false_condition = Condition::predicate(ClassicalPredicate::never());
 
         assert!(true_condition.is_always());
         assert!(false_condition.is_never());
@@ -1522,8 +1399,7 @@ mod tests {
 
     #[test]
     fn bit_predicate_is_preserved() {
-        let predicate =
-            ClassicalPredicate::bit(ClassicalBitId::new(7));
+        let predicate = ClassicalPredicate::bit(ClassicalBitId::new(7));
 
         let condition = Condition::predicate(predicate);
 
@@ -1531,32 +1407,25 @@ mod tests {
 
         let dependencies = condition.classical_dependencies();
 
-        assert_eq!(
-            dependencies.len(),
-            1
-        );
+        assert_eq!(dependencies.len(), 1);
 
-        assert!(
-            dependencies.contains(&ClassicalBitId::new(7))
-        );
+        assert!(dependencies.contains(&ClassicalBitId::new(7)));
     }
 
     #[test]
     fn and_performs_constant_folding() {
-        let condition =
-            Condition::always()
-                .and(Condition::never())
-                .expect("AND construction must succeed");
+        let condition = Condition::always()
+            .and(Condition::never())
+            .expect("AND construction must succeed");
 
         assert!(condition.is_never());
     }
 
     #[test]
     fn or_performs_constant_folding() {
-        let condition =
-            Condition::always()
-                .or(Condition::never())
-                .expect("OR construction must succeed");
+        let condition = Condition::always()
+            .or(Condition::never())
+            .expect("OR construction must succeed");
 
         assert!(condition.is_always());
     }
@@ -1569,70 +1438,50 @@ mod tests {
 
     #[test]
     fn xor_constant_folding_is_correct() {
-        assert!(
-            Condition::always()
-                .xor(Condition::never())
-                .expect("XOR construction must succeed")
-                .is_always()
-        );
+        assert!(Condition::always()
+            .xor(Condition::never())
+            .expect("XOR construction must succeed")
+            .is_always());
 
-        assert!(
-            Condition::always()
-                .xor(Condition::always())
-                .expect("XOR construction must succeed")
-                .is_never()
-        );
+        assert!(Condition::always()
+            .xor(Condition::always())
+            .expect("XOR construction must succeed")
+            .is_never());
     }
 
     #[test]
     fn dependencies_are_deterministic() {
-        let predicate =
-            ClassicalPredicate::compare(
-                PredicateOperand::classical_bit(
-                    ClassicalBitId::new(9),
-                ),
-                ComparisonOperator::Equal,
-                PredicateOperand::classical_bit(
-                    ClassicalBitId::new(2),
-                ),
-            )
-            .expect("comparison must be valid");
+        let predicate = ClassicalPredicate::compare(
+            PredicateOperand::classical_bit(ClassicalBitId::new(9)),
+            ComparisonOperator::Equal,
+            PredicateOperand::classical_bit(ClassicalBitId::new(2)),
+        )
+        .expect("comparison must be valid");
 
         let condition = Condition::predicate(predicate);
 
-        let dependencies =
-            condition.classical_dependencies();
+        let dependencies = condition.classical_dependencies();
 
-        let collected: Vec<_> =
-            dependencies.iter().copied().collect();
+        let collected: Vec<_> = dependencies.iter().copied().collect();
 
         assert_eq!(
             collected,
-            vec![
-                ClassicalBitId::new(2),
-                ClassicalBitId::new(9),
-            ]
+            vec![ClassicalBitId::new(2), ClassicalBitId::new(9),]
         );
     }
 
     #[test]
     fn validation_accepts_valid_condition() {
-        let predicate =
-            ClassicalPredicate::bit(ClassicalBitId::new(0));
+        let predicate = ClassicalPredicate::bit(ClassicalBitId::new(0));
 
         let condition = Condition::predicate(predicate);
 
-        assert!(
-            condition
-                .validate_production()
-                .is_ok()
-        );
+        assert!(condition.validate_production().is_ok());
     }
 
     #[test]
     fn validation_rejects_excessive_depth() {
-        let mut predicate =
-            ClassicalPredicate::bit(ClassicalBitId::new(0));
+        let mut predicate = ClassicalPredicate::bit(ClassicalBitId::new(0));
 
         for _ in 0..8 {
             predicate = ClassicalPredicate::not(predicate);
@@ -1640,14 +1489,7 @@ mod tests {
 
         let condition = Condition::predicate(predicate);
 
-        let limits =
-            ConditionValidationLimits::new(
-                4,
-                100,
-                100,
-                100,
-                100,
-            );
+        let limits = ConditionValidationLimits::new(4, 100, 100, 100, 100);
 
         let result = condition.validate(&limits);
 
@@ -1659,47 +1501,30 @@ mod tests {
 
     #[test]
     fn value_dependencies_are_collected() {
-        let left =
-            PredicateOperand::value(
-                super::super::super::identity::ValueId::new(1),
-            );
+        let left = PredicateOperand::value(super::super::super::identity::ValueId::new(1));
 
-        let right =
-            PredicateOperand::value(
-                super::super::super::identity::ValueId::new(2),
-            );
+        let right = PredicateOperand::value(super::super::super::identity::ValueId::new(2));
 
-        let predicate =
-            ClassicalPredicate::equal(left, right)
-                .expect("comparison must be valid");
+        let predicate = ClassicalPredicate::equal(left, right).expect("comparison must be valid");
 
-        let condition =
-            Condition::predicate(predicate);
+        let condition = Condition::predicate(predicate);
 
-        let dependencies =
-            condition.value_dependencies();
+        let dependencies = condition.value_dependencies();
 
         assert_eq!(dependencies.len(), 2);
     }
 
     #[test]
     fn canonical_format_is_stable() {
-        let predicate =
-            ClassicalPredicate::equal(
-                PredicateOperand::classical_bit(
-                    ClassicalBitId::new(0),
-                ),
-                PredicateOperand::bool(true),
-            )
-            .expect("comparison must be valid");
+        let predicate = ClassicalPredicate::equal(
+            PredicateOperand::classical_bit(ClassicalBitId::new(0)),
+            PredicateOperand::bool(true),
+        )
+        .expect("comparison must be valid");
 
-        let condition =
-            Condition::predicate(predicate);
+        let condition = Condition::predicate(predicate);
 
-        assert_eq!(
-            condition.canonical_string(),
-            "c0 == true"
-        );
+        assert_eq!(condition.canonical_string(), "c0 == true");
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -124,17 +123,11 @@ use std::error::Error;
 use std::fmt;
 
 use super::edges::{
-    CompilationGraphEdge,
-    CompilationGraphEdgeId,
-    CompilationGraphEdgeSet,
-    GraphEdgesError,
+    CompilationGraphEdge, CompilationGraphEdgeId, CompilationGraphEdgeSet, GraphEdgesError,
 };
 
 use super::model::{
-    CompilationGraph,
-    CompilationGraphId,
-    CompilationGraphNode,
-    CompilationGraphNodeId,
+    CompilationGraph, CompilationGraphId, CompilationGraphNode, CompilationGraphNodeId,
     GraphModelError,
 };
 
@@ -150,8 +143,7 @@ pub const COMPILATION_GRAPH_TRANSFORMATION_API_VERSION: u16 = 1;
 // ============================================================================
 
 /// Result returned by graph transformation operations.
-pub type GraphTransformationResult<T> =
-    Result<T, GraphTransformationError>;
+pub type GraphTransformationResult<T> = Result<T, GraphTransformationError>;
 
 // ============================================================================
 // ERRORS
@@ -162,56 +154,33 @@ pub type GraphTransformationResult<T> =
 #[non_exhaustive]
 pub enum GraphTransformationError {
     /// The graph and edge set do not identify the same graph.
-    GraphIdentityMismatch {
-        expected: String,
-        actual: String,
-    },
+    GraphIdentityMismatch { expected: String, actual: String },
 
     /// The graph schema differs from the schema used to create
     /// the transformation.
-    GraphSchemaMismatch {
-        expected: u16,
-        actual: u16,
-    },
+    GraphSchemaMismatch { expected: u16, actual: u16 },
 
     /// The edge schema differs from the schema used to create
     /// the transformation.
-    EdgeSchemaMismatch {
-        expected: u16,
-        actual: u16,
-    },
+    EdgeSchemaMismatch { expected: u16, actual: u16 },
 
     /// A node already exists when an addition is requested.
-    DuplicateNode {
-        node_id: String,
-    },
+    DuplicateNode { node_id: String },
 
     /// A node does not exist when replacement or removal is requested.
-    MissingNode {
-        node_id: String,
-    },
+    MissingNode { node_id: String },
 
     /// An edge already exists when an addition is requested.
-    DuplicateEdge {
-        edge_id: String,
-    },
+    DuplicateEdge { edge_id: String },
 
     /// An edge does not exist when replacement or removal is requested.
-    MissingEdge {
-        edge_id: String,
-    },
+    MissingEdge { edge_id: String },
 
     /// A replacement node attempted to change its identity.
-    ReplacementNodeIdentityMismatch {
-        expected: String,
-        actual: String,
-    },
+    ReplacementNodeIdentityMismatch { expected: String, actual: String },
 
     /// A replacement edge attempted to change its identity.
-    ReplacementEdgeIdentityMismatch {
-        expected: String,
-        actual: String,
-    },
+    ReplacementEdgeIdentityMismatch { expected: String, actual: String },
 
     /// A node cannot be removed while retained edges reference it.
     NodeHasIncidentEdges {
@@ -227,15 +196,9 @@ pub enum GraphTransformationError {
 }
 
 impl fmt::Display for GraphTransformationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::GraphIdentityMismatch {
-                expected,
-                actual,
-            } => {
+            Self::GraphIdentityMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "graph identity mismatch: expected \
@@ -243,10 +206,7 @@ impl fmt::Display for GraphTransformationError {
                 )
             }
 
-            Self::GraphSchemaMismatch {
-                expected,
-                actual,
-            } => {
+            Self::GraphSchemaMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "graph schema mismatch: expected \
@@ -254,10 +214,7 @@ impl fmt::Display for GraphTransformationError {
                 )
             }
 
-            Self::EdgeSchemaMismatch {
-                expected,
-                actual,
-            } => {
+            Self::EdgeSchemaMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "edge schema mismatch: expected \
@@ -266,37 +223,22 @@ impl fmt::Display for GraphTransformationError {
             }
 
             Self::DuplicateNode { node_id } => {
-                write!(
-                    formatter,
-                    "cannot add existing graph node '{node_id}'"
-                )
+                write!(formatter, "cannot add existing graph node '{node_id}'")
             }
 
             Self::MissingNode { node_id } => {
-                write!(
-                    formatter,
-                    "graph node '{node_id}' does not exist"
-                )
+                write!(formatter, "graph node '{node_id}' does not exist")
             }
 
             Self::DuplicateEdge { edge_id } => {
-                write!(
-                    formatter,
-                    "cannot add existing graph edge '{edge_id}'"
-                )
+                write!(formatter, "cannot add existing graph edge '{edge_id}'")
             }
 
             Self::MissingEdge { edge_id } => {
-                write!(
-                    formatter,
-                    "graph edge '{edge_id}' does not exist"
-                )
+                write!(formatter, "graph edge '{edge_id}' does not exist")
             }
 
-            Self::ReplacementNodeIdentityMismatch {
-                expected,
-                actual,
-            } => {
+            Self::ReplacementNodeIdentityMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "replacement node identity mismatch: \
@@ -304,10 +246,7 @@ impl fmt::Display for GraphTransformationError {
                 )
             }
 
-            Self::ReplacementEdgeIdentityMismatch {
-                expected,
-                actual,
-            } => {
+            Self::ReplacementEdgeIdentityMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "replacement edge identity mismatch: \
@@ -315,10 +254,7 @@ impl fmt::Display for GraphTransformationError {
                 )
             }
 
-            Self::NodeHasIncidentEdges {
-                node_id,
-                edge_ids,
-            } => {
+            Self::NodeHasIncidentEdges { node_id, edge_ids } => {
                 write!(
                     formatter,
                     "cannot remove node '{node_id}': \
@@ -328,17 +264,11 @@ impl fmt::Display for GraphTransformationError {
             }
 
             Self::GraphModel(error) => {
-                write!(
-                    formatter,
-                    "graph model validation failed: {error}"
-                )
+                write!(formatter, "graph model validation failed: {error}")
             }
 
             Self::GraphEdges(error) => {
-                write!(
-                    formatter,
-                    "graph edge validation failed: {error}"
-                )
+                write!(formatter, "graph edge validation failed: {error}")
             }
         }
     }
@@ -370,9 +300,7 @@ impl From<GraphEdgesError> for GraphTransformationError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GraphEdit {
     /// Add a new node.
-    AddNode {
-        node: CompilationGraphNode,
-    },
+    AddNode { node: CompilationGraphNode },
 
     /// Replace an existing node without changing its identity.
     ReplaceNode {
@@ -384,14 +312,10 @@ pub enum GraphEdit {
     ///
     /// All incident edges must be explicitly removed in the same
     /// transformation before the final graph can be produced.
-    RemoveNode {
-        node_id: CompilationGraphNodeId,
-    },
+    RemoveNode { node_id: CompilationGraphNodeId },
 
     /// Add a new edge.
-    AddEdge {
-        edge: CompilationGraphEdge,
-    },
+    AddEdge { edge: CompilationGraphEdge },
 
     /// Replace an existing edge without changing its identity.
     ReplaceEdge {
@@ -400,9 +324,7 @@ pub enum GraphEdit {
     },
 
     /// Remove an existing edge.
-    RemoveEdge {
-        edge_id: CompilationGraphEdgeId,
-    },
+    RemoveEdge { edge_id: CompilationGraphEdgeId },
 }
 
 // ============================================================================
@@ -489,10 +411,7 @@ impl GraphTransformation {
     }
 
     /// Append an addition of a graph node.
-    pub fn add_node(
-        &mut self,
-        node: CompilationGraphNode,
-    ) -> &mut Self {
+    pub fn add_node(&mut self, node: CompilationGraphNode) -> &mut Self {
         self.edits.push(GraphEdit::AddNode { node });
         self
     }
@@ -503,33 +422,23 @@ impl GraphTransformation {
         node_id: CompilationGraphNodeId,
         replacement: CompilationGraphNode,
     ) -> &mut Self {
-        self.edits.push(
-            GraphEdit::ReplaceNode {
-                node_id,
-                replacement,
-            },
-        );
+        self.edits.push(GraphEdit::ReplaceNode {
+            node_id,
+            replacement,
+        });
         self
     }
 
     /// Append removal of an existing graph node.
     ///
     /// Any incident edges must also be explicitly removed.
-    pub fn remove_node(
-        &mut self,
-        node_id: CompilationGraphNodeId,
-    ) -> &mut Self {
-        self.edits.push(
-            GraphEdit::RemoveNode { node_id },
-        );
+    pub fn remove_node(&mut self, node_id: CompilationGraphNodeId) -> &mut Self {
+        self.edits.push(GraphEdit::RemoveNode { node_id });
         self
     }
 
     /// Append addition of a graph edge.
-    pub fn add_edge(
-        &mut self,
-        edge: CompilationGraphEdge,
-    ) -> &mut Self {
+    pub fn add_edge(&mut self, edge: CompilationGraphEdge) -> &mut Self {
         self.edits.push(GraphEdit::AddEdge { edge });
         self
     }
@@ -540,23 +449,16 @@ impl GraphTransformation {
         edge_id: CompilationGraphEdgeId,
         replacement: CompilationGraphEdge,
     ) -> &mut Self {
-        self.edits.push(
-            GraphEdit::ReplaceEdge {
-                edge_id,
-                replacement,
-            },
-        );
+        self.edits.push(GraphEdit::ReplaceEdge {
+            edge_id,
+            replacement,
+        });
         self
     }
 
     /// Append removal of an existing graph edge.
-    pub fn remove_edge(
-        &mut self,
-        edge_id: CompilationGraphEdgeId,
-    ) -> &mut Self {
-        self.edits.push(
-            GraphEdit::RemoveEdge { edge_id },
-        );
+    pub fn remove_edge(&mut self, edge_id: CompilationGraphEdgeId) -> &mut Self {
+        self.edits.push(GraphEdit::RemoveEdge { edge_id });
         self
     }
 
@@ -579,13 +481,9 @@ impl GraphTransformation {
 
         // Ordered indexes provide identity lookup without making
         // declaration order depend on map iteration.
-        let mut nodes: BTreeMap<
-            CompilationGraphNodeId,
-            CompilationGraphNode,
-        > = BTreeMap::new();
+        let mut nodes: BTreeMap<CompilationGraphNodeId, CompilationGraphNode> = BTreeMap::new();
 
-        let mut node_order: Vec<CompilationGraphNodeId> =
-            Vec::with_capacity(graph.node_count());
+        let mut node_order: Vec<CompilationGraphNodeId> = Vec::with_capacity(graph.node_count());
 
         for node in graph.nodes() {
             let id = node.id().clone();
@@ -594,13 +492,9 @@ impl GraphTransformation {
             node_order.push(id);
         }
 
-        let mut edge_map: BTreeMap<
-            CompilationGraphEdgeId,
-            CompilationGraphEdge,
-        > = BTreeMap::new();
+        let mut edge_map: BTreeMap<CompilationGraphEdgeId, CompilationGraphEdge> = BTreeMap::new();
 
-        let mut edge_order: Vec<CompilationGraphEdgeId> =
-            Vec::with_capacity(edges.edge_count());
+        let mut edge_order: Vec<CompilationGraphEdgeId> = Vec::with_capacity(edges.edge_count());
 
         for edge in edges.edges() {
             let id = edge.id().clone();
@@ -618,11 +512,9 @@ impl GraphTransformation {
                     let id = node.id().clone();
 
                     if nodes.contains_key(&id) {
-                        return Err(
-                            GraphTransformationError::DuplicateNode {
-                                node_id: id.to_string(),
-                            },
-                        );
+                        return Err(GraphTransformationError::DuplicateNode {
+                            node_id: id.to_string(),
+                        });
                     }
 
                     nodes.insert(id.clone(), node.clone());
@@ -636,36 +528,26 @@ impl GraphTransformation {
                     replacement.validate()?;
 
                     if replacement.id() != node_id {
-                        return Err(
-                            GraphTransformationError::
-                                ReplacementNodeIdentityMismatch {
-                                    expected: node_id.to_string(),
-                                    actual: replacement.id().to_string(),
-                                },
-                        );
+                        return Err(GraphTransformationError::ReplacementNodeIdentityMismatch {
+                            expected: node_id.to_string(),
+                            actual: replacement.id().to_string(),
+                        });
                     }
 
                     if !nodes.contains_key(node_id) {
-                        return Err(
-                            GraphTransformationError::MissingNode {
-                                node_id: node_id.to_string(),
-                            },
-                        );
+                        return Err(GraphTransformationError::MissingNode {
+                            node_id: node_id.to_string(),
+                        });
                     }
 
-                    nodes.insert(
-                        node_id.clone(),
-                        replacement.clone(),
-                    );
+                    nodes.insert(node_id.clone(), replacement.clone());
                 }
 
                 GraphEdit::RemoveNode { node_id } => {
                     if nodes.remove(node_id).is_none() {
-                        return Err(
-                            GraphTransformationError::MissingNode {
-                                node_id: node_id.to_string(),
-                            },
-                        );
+                        return Err(GraphTransformationError::MissingNode {
+                            node_id: node_id.to_string(),
+                        });
                     }
 
                     node_order.retain(|id| id != node_id);
@@ -677,11 +559,9 @@ impl GraphTransformation {
                     let id = edge.id().clone();
 
                     if edge_map.contains_key(&id) {
-                        return Err(
-                            GraphTransformationError::DuplicateEdge {
-                                edge_id: id.to_string(),
-                            },
-                        );
+                        return Err(GraphTransformationError::DuplicateEdge {
+                            edge_id: id.to_string(),
+                        });
                     }
 
                     edge_map.insert(id.clone(), edge.clone());
@@ -695,36 +575,26 @@ impl GraphTransformation {
                     replacement.validate()?;
 
                     if replacement.id() != edge_id {
-                        return Err(
-                            GraphTransformationError::
-                                ReplacementEdgeIdentityMismatch {
-                                    expected: edge_id.to_string(),
-                                    actual: replacement.id().to_string(),
-                                },
-                        );
+                        return Err(GraphTransformationError::ReplacementEdgeIdentityMismatch {
+                            expected: edge_id.to_string(),
+                            actual: replacement.id().to_string(),
+                        });
                     }
 
                     if !edge_map.contains_key(edge_id) {
-                        return Err(
-                            GraphTransformationError::MissingEdge {
-                                edge_id: edge_id.to_string(),
-                            },
-                        );
+                        return Err(GraphTransformationError::MissingEdge {
+                            edge_id: edge_id.to_string(),
+                        });
                     }
 
-                    edge_map.insert(
-                        edge_id.clone(),
-                        replacement.clone(),
-                    );
+                    edge_map.insert(edge_id.clone(), replacement.clone());
                 }
 
                 GraphEdit::RemoveEdge { edge_id } => {
                     if edge_map.remove(edge_id).is_none() {
-                        return Err(
-                            GraphTransformationError::MissingEdge {
-                                edge_id: edge_id.to_string(),
-                            },
-                        );
+                        return Err(GraphTransformationError::MissingEdge {
+                            edge_id: edge_id.to_string(),
+                        });
                     }
 
                     edge_order.retain(|id| id != edge_id);
@@ -738,10 +608,8 @@ impl GraphTransformation {
         for id in &node_order {
             let node = nodes
                 .get(id)
-                .ok_or_else(|| {
-                    GraphTransformationError::MissingNode {
-                        node_id: id.to_string(),
-                    }
+                .ok_or_else(|| GraphTransformationError::MissingNode {
+                    node_id: id.to_string(),
                 })?;
 
             final_nodes.push(node.clone());
@@ -753,10 +621,8 @@ impl GraphTransformation {
         for id in &edge_order {
             let edge = edge_map
                 .get(id)
-                .ok_or_else(|| {
-                    GraphTransformationError::MissingEdge {
-                        edge_id: id.to_string(),
-                    }
+                .ok_or_else(|| GraphTransformationError::MissingEdge {
+                    edge_id: id.to_string(),
                 })?;
 
             final_edges.push(edge.clone());
@@ -764,10 +630,7 @@ impl GraphTransformation {
 
         // Give a precise error when a removed node still has
         // retained incident edges.
-        Self::validate_no_dangling_edges(
-            &nodes,
-            &final_edges,
-        )?;
+        Self::validate_no_dangling_edges(&nodes, &final_edges)?;
 
         // Reconstruct the canonical graph through its validated API.
         let transformed_graph = CompilationGraph::new_with_schema_version(
@@ -805,30 +668,24 @@ impl GraphTransformation {
         edges.validate_against(graph)?;
 
         if graph.id() != &self.graph_id {
-            return Err(
-                GraphTransformationError::GraphIdentityMismatch {
-                    expected: self.graph_id.to_string(),
-                    actual: graph.id().to_string(),
-                },
-            );
+            return Err(GraphTransformationError::GraphIdentityMismatch {
+                expected: self.graph_id.to_string(),
+                actual: graph.id().to_string(),
+            });
         }
 
         if graph.schema_version() != self.graph_schema_version {
-            return Err(
-                GraphTransformationError::GraphSchemaMismatch {
-                    expected: self.graph_schema_version,
-                    actual: graph.schema_version(),
-                },
-            );
+            return Err(GraphTransformationError::GraphSchemaMismatch {
+                expected: self.graph_schema_version,
+                actual: graph.schema_version(),
+            });
         }
 
         if edges.schema_version() != self.edge_schema_version {
-            return Err(
-                GraphTransformationError::EdgeSchemaMismatch {
-                    expected: self.edge_schema_version,
-                    actual: edges.schema_version(),
-                },
-            );
+            return Err(GraphTransformationError::EdgeSchemaMismatch {
+                expected: self.edge_schema_version,
+                actual: edges.schema_version(),
+            });
         }
 
         Ok(())
@@ -836,10 +693,7 @@ impl GraphTransformation {
 
     /// Ensure that every retained edge references retained nodes.
     fn validate_no_dangling_edges(
-        nodes: &BTreeMap<
-            CompilationGraphNodeId,
-            CompilationGraphNode,
-        >,
+        nodes: &BTreeMap<CompilationGraphNodeId, CompilationGraphNode>,
         edges: &[CompilationGraphEdge],
     ) -> GraphTransformationResult<()> {
         for edge in edges {
@@ -859,20 +713,17 @@ impl GraphTransformation {
             let mut incident_edge_ids = edges
                 .iter()
                 .filter(|candidate| {
-                    candidate.source() == missing_node
-                        || candidate.target() == missing_node
+                    candidate.source() == missing_node || candidate.target() == missing_node
                 })
                 .map(|candidate| candidate.id().to_string())
                 .collect::<Vec<_>>();
 
             incident_edge_ids.sort();
 
-            return Err(
-                GraphTransformationError::NodeHasIncidentEdges {
-                    node_id: missing_node.to_string(),
-                    edge_ids: incident_edge_ids,
-                },
-            );
+            return Err(GraphTransformationError::NodeHasIncidentEdges {
+                node_id: missing_node.to_string(),
+                edge_ids: incident_edge_ids,
+            });
         }
 
         Ok(())
@@ -909,9 +760,7 @@ impl TransformedCompilationGraph {
 
     /// Consume the result and return its canonical parts.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (CompilationGraph, CompilationGraphEdgeSet) {
+    pub fn into_parts(self) -> (CompilationGraph, CompilationGraphEdgeSet) {
         (self.graph, self.edges)
     }
 
@@ -945,25 +794,14 @@ mod tests {
 
     use std::collections::BTreeMap;
 
-    use super::super::edges::{
-        CompilationGraphEdge,
-        CompilationGraphEdgeKind,
-    };
+    use super::super::edges::{CompilationGraphEdge, CompilationGraphEdgeKind};
 
-    use super::super::model::{
-        CanonicalEntityRef,
-        CompilationGraphNodeKind,
-    };
+    use super::super::model::{CanonicalEntityRef, CompilationGraphNodeKind};
 
     fn graph() -> CompilationGraph {
         CompilationGraph::new(
-            CompilationGraphId::new("test.graph")
-                .expect("valid graph identity"),
-            vec![
-                node("a"),
-                node("b"),
-                node("c"),
-            ],
+            CompilationGraphId::new("test.graph").expect("valid graph identity"),
+            vec![node("a"), node("b"), node("c")],
             BTreeMap::new(),
         )
         .expect("valid graph")
@@ -971,62 +809,32 @@ mod tests {
 
     fn node(id: &str) -> CompilationGraphNode {
         CompilationGraphNode::new(
-            CompilationGraphNodeId::new(id)
-                .expect("valid node identity"),
-            CompilationGraphNodeKind::new(
-                "compiler.test.node",
-            )
-            .expect("valid node kind"),
-            CanonicalEntityRef::new(
-                "compiler.test",
-                "node",
-                id,
-            )
-            .expect("valid entity reference"),
+            CompilationGraphNodeId::new(id).expect("valid node identity"),
+            CompilationGraphNodeKind::new("compiler.test.node").expect("valid node kind"),
+            CanonicalEntityRef::new("compiler.test", "node", id).expect("valid entity reference"),
             None,
             BTreeMap::new(),
         )
         .expect("valid node")
     }
 
-    fn edge(
-        id: &str,
-        kind: &str,
-        source: &str,
-        target: &str,
-    ) -> CompilationGraphEdge {
+    fn edge(id: &str, kind: &str, source: &str, target: &str) -> CompilationGraphEdge {
         CompilationGraphEdge::new(
-            CompilationGraphEdgeId::new(id)
-                .expect("valid edge identity"),
-            CompilationGraphEdgeKind::new(kind)
-                .expect("valid edge kind"),
-            CompilationGraphNodeId::new(source)
-                .expect("valid source"),
-            CompilationGraphNodeId::new(target)
-                .expect("valid target"),
+            CompilationGraphEdgeId::new(id).expect("valid edge identity"),
+            CompilationGraphEdgeKind::new(kind).expect("valid edge kind"),
+            CompilationGraphNodeId::new(source).expect("valid source"),
+            CompilationGraphNodeId::new(target).expect("valid target"),
             BTreeMap::new(),
         )
         .expect("valid edge")
     }
 
-    fn edge_set(
-        graph: &CompilationGraph,
-    ) -> CompilationGraphEdgeSet {
+    fn edge_set(graph: &CompilationGraph) -> CompilationGraphEdgeSet {
         CompilationGraphEdgeSet::new(
             graph,
             vec![
-                edge(
-                    "edge.ab",
-                    "dependency.data",
-                    "a",
-                    "b",
-                ),
-                edge(
-                    "edge.bc",
-                    "dependency.control",
-                    "b",
-                    "c",
-                ),
+                edge("edge.ab", "dependency.data", "a", "b"),
+                edge("edge.bc", "dependency.control", "b", "c"),
             ],
             BTreeMap::new(),
         )
@@ -1034,13 +842,11 @@ mod tests {
     }
 
     fn node_id(value: &str) -> CompilationGraphNodeId {
-        CompilationGraphNodeId::new(value)
-            .expect("valid node identity")
+        CompilationGraphNodeId::new(value).expect("valid node identity")
     }
 
     fn edge_id(value: &str) -> CompilationGraphEdgeId {
-        CompilationGraphEdgeId::new(value)
-            .expect("valid edge identity")
+        CompilationGraphEdgeId::new(value).expect("valid edge identity")
     }
 
     #[test]
@@ -1049,8 +855,7 @@ mod tests {
         let edges = edge_set(&graph);
 
         let transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
         let result = transformation
             .apply(&graph, &edges)
@@ -1066,8 +871,7 @@ mod tests {
         let edges = edge_set(&graph);
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
         transformation.add_node(node("d"));
 
@@ -1092,29 +896,17 @@ mod tests {
 
         let replacement = CompilationGraphNode::new(
             node_id("b"),
-            CompilationGraphNodeKind::new(
-                "compiler.test.replacement",
-            )
-            .expect("valid kind"),
-            CanonicalEntityRef::new(
-                "compiler.test",
-                "replacement",
-                "b",
-            )
-            .expect("valid entity"),
+            CompilationGraphNodeKind::new("compiler.test.replacement").expect("valid kind"),
+            CanonicalEntityRef::new("compiler.test", "replacement", "b").expect("valid entity"),
             Some("replacement".to_string()),
             BTreeMap::new(),
         )
         .expect("valid replacement");
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
-        transformation.replace_node(
-            node_id("b"),
-            replacement,
-        );
+        transformation.replace_node(node_id("b"), replacement);
 
         let result = transformation
             .apply(&graph, &edges)
@@ -1132,8 +924,7 @@ mod tests {
         let edges = edge_set(&graph);
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
         transformation.remove_node(node_id("b"));
 
@@ -1141,11 +932,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                GraphTransformationError::NodeHasIncidentEdges {
-                    ..
-                }
-            )
+            Err(GraphTransformationError::NodeHasIncidentEdges { .. })
         ));
     }
 
@@ -1155,8 +942,7 @@ mod tests {
         let edges = edge_set(&graph);
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
         transformation
             .remove_edge(edge_id("edge.ab"))
@@ -1178,17 +964,9 @@ mod tests {
         let edges = edge_set(&graph);
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
-        transformation.add_edge(
-            edge(
-                "edge.ac",
-                "dependency.data",
-                "a",
-                "c",
-            ),
-        );
+        transformation.add_edge(edge("edge.ac", "dependency.data", "a", "c"));
 
         let result = transformation
             .apply(&graph, &edges)
@@ -1203,19 +981,11 @@ mod tests {
         let edges = edge_set(&graph);
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
         transformation
             .add_node(node("d"))
-            .add_edge(
-                edge(
-                    "edge.cd",
-                    "dependency.data",
-                    "c",
-                    "d",
-                ),
-            );
+            .add_edge(edge("edge.cd", "dependency.data", "c", "d"));
 
         let result = transformation
             .apply(&graph, &edges)
@@ -1231,8 +1001,7 @@ mod tests {
         let edges = edge_set(&graph);
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
         transformation.add_node(node("a"));
 
@@ -1248,17 +1017,9 @@ mod tests {
         let edges = edge_set(&graph);
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
-        transformation.add_edge(
-            edge(
-                "edge.ab",
-                "dependency.data",
-                "a",
-                "b",
-            ),
-        );
+        transformation.add_edge(edge("edge.ab", "dependency.data", "a", "b"));
 
         assert!(matches!(
             transformation.apply(&graph, &edges),
@@ -1272,13 +1033,9 @@ mod tests {
         let edges = edge_set(&graph);
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
-        transformation.replace_node(
-            node_id("missing"),
-            node("missing"),
-        );
+        transformation.replace_node(node_id("missing"), node("missing"));
 
         assert!(matches!(
             transformation.apply(&graph, &edges),
@@ -1292,8 +1049,7 @@ mod tests {
         let edges = edge_set(&graph);
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
         transformation.remove_edge(edge_id("missing"));
 
@@ -1312,12 +1068,9 @@ mod tests {
         let original_edges = edges.clone();
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
-        transformation
-            .add_node(node("d"))
-            .add_node(node("d"));
+        transformation.add_node(node("d")).add_node(node("d"));
 
         assert!(transformation.apply(&graph, &edges).is_err());
 
@@ -1340,17 +1093,9 @@ mod tests {
         .expect("parallel edges are valid");
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
-        transformation.add_edge(
-            edge(
-                "edge.three",
-                "dependency.feedback",
-                "b",
-                "a",
-            ),
-        );
+        transformation.add_edge(edge("edge.three", "dependency.feedback", "b", "a"));
 
         let result = transformation
             .apply(&graph, &edges)
@@ -1365,8 +1110,7 @@ mod tests {
         let edges = edge_set(&graph);
 
         let transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
         let result = transformation
             .apply(&graph, &edges)
@@ -1381,19 +1125,11 @@ mod tests {
         let edges = edge_set(&graph);
 
         let mut transformation =
-            GraphTransformation::new(&graph, &edges)
-                .expect("valid transformation");
+            GraphTransformation::new(&graph, &edges).expect("valid transformation");
 
         transformation
             .add_node(node("d"))
-            .add_edge(
-                edge(
-                    "edge.cd",
-                    "dependency.data",
-                    "c",
-                    "d",
-                ),
-            );
+            .add_edge(edge("edge.cd", "dependency.data", "c", "d"));
 
         let result = transformation
             .apply(&graph, &edges)

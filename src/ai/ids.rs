@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -139,22 +138,8 @@ use std::num::NonZeroU128;
 // ZUIR remains the authoritative owner of universal computational identity.
 
 pub use crate::zuir::ids::{
-    BlockId,
-    DialectId,
-    ExtensionId,
-    FunctionId,
-    IdAllocator,
-    IdSpaceExhausted,
-    InvalidIdValue,
-    ModuleId,
-    OperationId,
-    ProgramId,
-    RegionId,
-    SourceId,
-    SymbolId,
-    TypeId,
-    TypedId,
-    ValueId,
+    BlockId, DialectId, ExtensionId, FunctionId, IdAllocator, IdSpaceExhausted, InvalidIdValue,
+    ModuleId, OperationId, ProgramId, RegionId, SourceId, SymbolId, TypeId, TypedId, ValueId,
 };
 
 // ============================================================================
@@ -369,20 +354,11 @@ mod tests {
 
     #[test]
     fn zero_is_rejected() {
-        assert_eq!(
-            AiModelId::new(0),
-            Err(InvalidIdValue::Zero)
-        );
+        assert_eq!(AiModelId::new(0), Err(InvalidIdValue::Zero));
 
-        assert_eq!(
-            AiDatasetId::new(0),
-            Err(InvalidIdValue::Zero)
-        );
+        assert_eq!(AiDatasetId::new(0), Err(InvalidIdValue::Zero));
 
-        assert_eq!(
-            AiAgentId::try_from(0),
-            Err(InvalidIdValue::Zero)
-        );
+        assert_eq!(AiAgentId::try_from(0), Err(InvalidIdValue::Zero));
     }
 
     #[test]
@@ -397,8 +373,7 @@ mod tests {
 
     #[test]
     fn maximum_nonzero_value_is_supported() {
-        let id = AiModelId::new(u128::MAX)
-            .expect("maximum u128 is nonzero");
+        let id = AiModelId::new(u128::MAX).expect("maximum u128 is nonzero");
 
         assert_eq!(id.get(), u128::MAX);
     }
@@ -510,10 +485,7 @@ mod tests {
                 let mut local = Vec::new();
 
                 for _ in 0..1_000 {
-                    local.push(
-                        allocator.try_next()
-                            .expect("allocator has capacity")
-                    );
+                    local.push(allocator.try_next().expect("allocator has capacity"));
                 }
 
                 local
@@ -523,9 +495,7 @@ mod tests {
         let mut collected = Vec::new();
 
         for handle in handles {
-            collected.extend(
-                handle.join().expect("worker must finish")
-            );
+            collected.extend(handle.join().expect("worker must finish"));
         }
 
         let unique: HashSet<_> = collected.iter().copied().collect();
@@ -535,14 +505,11 @@ mod tests {
 
     #[test]
     fn serde_round_trip_preserves_identifier() {
-        let original = AiModelId::new(123)
-            .expect("valid identifier");
+        let original = AiModelId::new(123).expect("valid identifier");
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialization");
+        let encoded = serde_json::to_string(&original).expect("serialization");
 
-        let decoded: AiModelId = serde_json::from_str(&encoded)
-            .expect("deserialization");
+        let decoded: AiModelId = serde_json::from_str(&encoded).expect("deserialization");
 
         assert_eq!(decoded, original);
         assert_eq!(decoded.get(), 123);
@@ -557,28 +524,22 @@ mod tests {
 
     #[test]
     fn serde_preserves_ai_identifier_value() {
-        let original = AiDatasetId::new(99)
-            .expect("valid identifier");
+        let original = AiDatasetId::new(99).expect("valid identifier");
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialization");
+        let encoded = serde_json::to_string(&original).expect("serialization");
 
-        let decoded: AiDatasetId = serde_json::from_str(&encoded)
-            .expect("deserialization");
+        let decoded: AiDatasetId = serde_json::from_str(&encoded).expect("deserialization");
 
         assert_eq!(decoded, original);
     }
 
     #[test]
     fn universal_zuir_identifiers_remain_available() {
-        let program = ProgramId::new(1)
-            .expect("valid program ID");
+        let program = ProgramId::new(1).expect("valid program ID");
 
-        let operation = OperationId::new(1)
-            .expect("valid operation ID");
+        let operation = OperationId::new(1).expect("valid operation ID");
 
-        let value = ValueId::new(1)
-            .expect("valid value ID");
+        let value = ValueId::new(1).expect("valid value ID");
 
         assert_eq!(program.get(), operation.get());
         assert_eq!(operation.get(), value.get());
@@ -588,8 +549,7 @@ mod tests {
     fn ai_identifiers_use_canonical_allocator_contract() {
         let allocator = IdAllocator::<AiTrainingRunId>::new();
 
-        let id = allocator.try_next()
-            .expect("training run ID");
+        let id = allocator.try_next().expect("training run ID");
 
         assert_eq!(id.get(), 1);
         assert!(!allocator.is_exhausted());

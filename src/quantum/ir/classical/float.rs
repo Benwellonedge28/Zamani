@@ -366,64 +366,41 @@ pub enum ClassicalFloatError {
 impl fmt::Display for ClassicalFloatError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NonFinite => {
-                formatter.write_str(
-                    "classical floating-point value must be finite",
-                )
-            }
+            Self::NonFinite => formatter.write_str("classical floating-point value must be finite"),
 
             Self::DivisionByZero => {
-                formatter.write_str(
-                    "classical floating-point division by zero",
-                )
+                formatter.write_str("classical floating-point division by zero")
             }
 
             Self::NegativeSquareRoot => {
-                formatter.write_str(
-                    "square root domain requires a non-negative value",
-                )
+                formatter.write_str("square root domain requires a non-negative value")
             }
 
             Self::InvalidLogarithmDomain => {
-                formatter.write_str(
-                    "logarithm domain requires a positive value",
-                )
+                formatter.write_str("logarithm domain requires a positive value")
             }
 
             Self::InvalidLog10Domain => {
-                formatter.write_str(
-                    "base-10 logarithm domain requires a positive value",
-                )
+                formatter.write_str("base-10 logarithm domain requires a positive value")
             }
 
             Self::NonFiniteResult => {
-                formatter.write_str(
-                    "floating-point operation produced a non-finite result",
-                )
+                formatter.write_str("floating-point operation produced a non-finite result")
             }
 
-            Self::InvalidTolerance => {
-                formatter.write_str(
-                    "floating-point comparison tolerance must be finite and non-negative",
-                )
-            }
+            Self::InvalidTolerance => formatter
+                .write_str("floating-point comparison tolerance must be finite and non-negative"),
 
-            Self::IntegerOverflow => {
-                formatter.write_str(
-                    "floating-point value cannot be represented by the requested integer type",
-                )
-            }
+            Self::IntegerOverflow => formatter.write_str(
+                "floating-point value cannot be represented by the requested integer type",
+            ),
 
             Self::FractionalValue => {
-                formatter.write_str(
-                    "floating-point value contains a fractional component",
-                )
+                formatter.write_str("floating-point value contains a fractional component")
             }
 
             Self::UnsupportedConversion => {
-                formatter.write_str(
-                    "requested floating-point conversion is unsupported",
-                )
+                formatter.write_str("requested floating-point conversion is unsupported")
             }
         }
     }
@@ -674,26 +651,17 @@ impl ClassicalFloat {
     }
 
     /// Adds two finite floating-point values.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> Result<Self, ClassicalFloatError> {
+    pub fn checked_add(self, other: Self) -> Result<Self, ClassicalFloatError> {
         Self::checked_result(self.get() + other.get())
     }
 
     /// Subtracts two finite floating-point values.
-    pub fn checked_sub(
-        self,
-        other: Self,
-    ) -> Result<Self, ClassicalFloatError> {
+    pub fn checked_sub(self, other: Self) -> Result<Self, ClassicalFloatError> {
         Self::checked_result(self.get() - other.get())
     }
 
     /// Multiplies two finite floating-point values.
-    pub fn checked_mul(
-        self,
-        other: Self,
-    ) -> Result<Self, ClassicalFloatError> {
+    pub fn checked_mul(self, other: Self) -> Result<Self, ClassicalFloatError> {
         Self::checked_result(self.get() * other.get())
     }
 
@@ -701,10 +669,7 @@ impl ClassicalFloat {
     ///
     /// Division by zero is rejected explicitly instead of allowing IEEE
     /// infinity or NaN to enter the semantic IR.
-    pub fn checked_div(
-        self,
-        other: Self,
-    ) -> Result<Self, ClassicalFloatError> {
+    pub fn checked_div(self, other: Self) -> Result<Self, ClassicalFloatError> {
         if other.is_zero() {
             return Err(ClassicalFloatError::DivisionByZero);
         }
@@ -713,10 +678,7 @@ impl ClassicalFloat {
     }
 
     /// Computes the remainder.
-    pub fn checked_rem(
-        self,
-        other: Self,
-    ) -> Result<Self, ClassicalFloatError> {
+    pub fn checked_rem(self, other: Self) -> Result<Self, ClassicalFloatError> {
         if other.is_zero() {
             return Err(ClassicalFloatError::DivisionByZero);
         }
@@ -725,18 +687,12 @@ impl ClassicalFloat {
     }
 
     /// Raises this value to a floating-point exponent.
-    pub fn checked_powf(
-        self,
-        exponent: Self,
-    ) -> Result<Self, ClassicalFloatError> {
+    pub fn checked_powf(self, exponent: Self) -> Result<Self, ClassicalFloatError> {
         Self::checked_result(self.get().powf(exponent.get()))
     }
 
     /// Raises this value to an integer exponent.
-    pub fn checked_powi(
-        self,
-        exponent: i32,
-    ) -> Result<Self, ClassicalFloatError> {
+    pub fn checked_powi(self, exponent: i32) -> Result<Self, ClassicalFloatError> {
         Self::checked_result(self.get().powi(exponent))
     }
 
@@ -753,11 +709,7 @@ impl ClassicalFloat {
     ///
     /// This operation is intentionally explicit. It never changes `Eq`,
     /// `Ord`, or `Hash`.
-    pub fn approx_eq(
-        self,
-        other: Self,
-        tolerance: f64,
-    ) -> Result<bool, ClassicalFloatError> {
+    pub fn approx_eq(self, other: Self, tolerance: f64) -> Result<bool, ClassicalFloatError> {
         if !tolerance.is_finite() || tolerance < 0.0 {
             return Err(ClassicalFloatError::InvalidTolerance);
         }
@@ -941,11 +893,7 @@ impl ClassicalFloat {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        ClassicalFloat,
-        ClassicalFloatError,
-        FloatFormat,
-    };
+    use super::{ClassicalFloat, ClassicalFloatError, FloatFormat};
 
     #[test]
     fn finite_values_are_accepted() {
@@ -960,30 +908,21 @@ mod tests {
     fn nan_is_rejected() {
         let result = ClassicalFloat::new(f64::NAN);
 
-        assert_eq!(
-            result,
-            Err(ClassicalFloatError::NonFinite)
-        );
+        assert_eq!(result, Err(ClassicalFloatError::NonFinite));
     }
 
     #[test]
     fn positive_infinity_is_rejected() {
         let result = ClassicalFloat::new(f64::INFINITY);
 
-        assert_eq!(
-            result,
-            Err(ClassicalFloatError::NonFinite)
-        );
+        assert_eq!(result, Err(ClassicalFloatError::NonFinite));
     }
 
     #[test]
     fn negative_infinity_is_rejected() {
         let result = ClassicalFloat::new(f64::NEG_INFINITY);
 
-        assert_eq!(
-            result,
-            Err(ClassicalFloatError::NonFinite)
-        );
+        assert_eq!(result, Err(ClassicalFloatError::NonFinite));
     }
 
     #[test]
@@ -1008,8 +947,7 @@ mod tests {
     fn bits_round_trip() {
         let original = ClassicalFloat::new(-12.5).expect("finite");
 
-        let reconstructed =
-            ClassicalFloat::from_bits(original.bits()).expect("finite bits");
+        let reconstructed = ClassicalFloat::from_bits(original.bits()).expect("finite bits");
 
         assert_eq!(original, reconstructed);
         assert_eq!(original.canonical_bytes(), reconstructed.canonical_bytes());
@@ -1038,10 +976,8 @@ mod tests {
 
     #[test]
     fn overflowing_division_is_rejected() {
-        let numerator =
-            ClassicalFloat::new(f64::MAX).expect("finite");
-        let denominator =
-            ClassicalFloat::new(0.5).expect("finite");
+        let numerator = ClassicalFloat::new(f64::MAX).expect("finite");
+        let denominator = ClassicalFloat::new(0.5).expect("finite");
 
         assert_eq!(
             numerator.checked_div(denominator),
@@ -1051,36 +987,24 @@ mod tests {
 
     #[test]
     fn negative_square_root_is_rejected() {
-        let value =
-            ClassicalFloat::new(-1.0).expect("finite");
+        let value = ClassicalFloat::new(-1.0).expect("finite");
 
-        assert_eq!(
-            value.sqrt(),
-            Err(ClassicalFloatError::NegativeSquareRoot)
-        );
+        assert_eq!(value.sqrt(), Err(ClassicalFloatError::NegativeSquareRoot));
     }
 
     #[test]
     fn logarithm_domain_is_checked() {
         let zero = ClassicalFloat::zero();
 
-        assert_eq!(
-            zero.ln(),
-            Err(ClassicalFloatError::InvalidLogarithmDomain)
-        );
+        assert_eq!(zero.ln(), Err(ClassicalFloatError::InvalidLogarithmDomain));
     }
 
     #[test]
     fn approximate_equality_is_explicit() {
-        let left =
-            ClassicalFloat::new(1.0).expect("finite");
-        let right =
-            ClassicalFloat::new(1.000_000_1).expect("finite");
+        let left = ClassicalFloat::new(1.0).expect("finite");
+        let right = ClassicalFloat::new(1.000_000_1).expect("finite");
 
-        assert!(
-            left.approx_eq(right, 0.000_001)
-                .expect("valid tolerance")
-        );
+        assert!(left.approx_eq(right, 0.000_001).expect("valid tolerance"));
     }
 
     #[test]
@@ -1100,8 +1024,7 @@ mod tests {
 
     #[test]
     fn integral_conversion_is_checked() {
-        let value =
-            ClassicalFloat::new(42.0).expect("finite");
+        let value = ClassicalFloat::new(42.0).expect("finite");
 
         assert_eq!(value.to_u64().expect("integral"), 42);
         assert_eq!(value.to_i64().expect("integral"), 42);
@@ -1109,13 +1032,9 @@ mod tests {
 
     #[test]
     fn fractional_conversion_is_rejected() {
-        let value =
-            ClassicalFloat::new(42.5).expect("finite");
+        let value = ClassicalFloat::new(42.5).expect("finite");
 
-        assert_eq!(
-            value.to_u64(),
-            Err(ClassicalFloatError::FractionalValue)
-        );
+        assert_eq!(value.to_u64(), Err(ClassicalFloatError::FractionalValue));
     }
 
     #[test]
@@ -1124,14 +1043,8 @@ mod tests {
         let negative = ClassicalFloat::negative_zero();
 
         assert_ne!(positive, negative);
-        assert_eq!(
-            positive.partial_cmp(&negative),
-            Some(Ordering::Equal)
-        );
-        assert_eq!(
-            positive.cmp(&negative),
-            Ordering::Greater
-        );
+        assert_eq!(positive.partial_cmp(&negative), Some(Ordering::Equal));
+        assert_eq!(positive.cmp(&negative), Ordering::Greater);
     }
 
     #[test]
@@ -1146,8 +1059,7 @@ mod tests {
 
     #[test]
     fn validation_accepts_valid_values() {
-        let value =
-            ClassicalFloat::new(123.456).expect("finite");
+        let value = ClassicalFloat::new(123.456).expect("finite");
 
         assert_eq!(value.validate(), Ok(()));
     }

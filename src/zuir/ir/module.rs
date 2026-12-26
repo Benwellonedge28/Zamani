@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -251,10 +250,7 @@ impl std::error::Error for ModuleError {}
 /// resolution, visibility, linkage, and cross-module compatibility are
 /// checked by the symbol resolver and authoritative verifier.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(bound(
-    serialize = "F: Serialize",
-    deserialize = "F: Deserialize<'de>"
-))]
+#[serde(bound(serialize = "F: Serialize", deserialize = "F: Deserialize<'de>"))]
 pub struct ZuirModule<F> {
     id: ModuleId,
     name: ModuleName,
@@ -277,10 +273,7 @@ impl<F> ZuirModule<F> {
     ///
     /// The caller owns identity allocation and must ensure that the ID is
     /// unique in the containing program's identity scope.
-    pub fn new(
-        id: ModuleId,
-        name: ModuleName,
-    ) -> Self {
+    pub fn new(id: ModuleId, name: ModuleName) -> Self {
         Self {
             id,
             name,
@@ -292,10 +285,7 @@ impl<F> ZuirModule<F> {
     }
 
     /// Construct a module after validating a string name.
-    pub fn named(
-        id: ModuleId,
-        name: impl Into<String>,
-    ) -> Result<Self, ModuleError> {
+    pub fn named(id: ModuleId, name: impl Into<String>) -> Result<Self, ModuleError> {
         Ok(Self::new(id, ModuleName::new(name)?))
     }
 
@@ -333,11 +323,7 @@ impl<F> ZuirModule<F> {
     ///
     /// On duplicate identity, return both the error and the original incoming
     /// value so callers can recover it without cloning potentially large IR.
-    pub fn insert_function(
-        &mut self,
-        id: FunctionId,
-        function: F,
-    ) -> Result<(), (ModuleError, F)> {
+    pub fn insert_function(&mut self, id: FunctionId, function: F) -> Result<(), (ModuleError, F)> {
         if self.functions.contains_key(&id) {
             return Err((ModuleError::DuplicateFunction(id), function));
         }
@@ -367,12 +353,8 @@ impl<F> ZuirModule<F> {
     }
 
     /// Iterate over functions in deterministic FunctionId order.
-    pub fn functions(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (FunctionId, &F)> + '_ {
-        self.functions
-            .iter()
-            .map(|(id, function)| (*id, function))
+    pub fn functions(&self) -> impl ExactSizeIterator<Item = (FunctionId, &F)> + '_ {
+        self.functions.iter().map(|(id, function)| (*id, function))
     }
 
     /// Return the read-only function map for verification and serialization.
@@ -470,9 +452,7 @@ impl<F> ZuirModule<F> {
     }
 
     /// Iterate over metadata in deterministic key order.
-    pub fn metadata_entries(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&str, &str)> + '_ {
+    pub fn metadata_entries(&self) -> impl ExactSizeIterator<Item = (&str, &str)> + '_ {
         self.metadata
             .iter()
             .map(|(key, value)| (key.as_str(), value.as_str()))
@@ -526,8 +506,8 @@ mod tests {
 
     #[test]
     fn constructs_valid_module_name() {
-        let module = ZuirModule::<String>::named(module_id(1), "math.linear")
-            .expect("valid module name");
+        let module =
+            ZuirModule::<String>::named(module_id(1), "math.linear").expect("valid module name");
 
         assert_eq!(module.name().as_str(), "math.linear");
         assert_eq!(module.id(), module_id(1));
@@ -555,8 +535,7 @@ mod tests {
 
     #[test]
     fn function_insertion_never_replaces_existing_function() {
-        let mut module =
-            ZuirModule::named(module_id(1), "main").expect("valid module");
+        let mut module = ZuirModule::named(module_id(1), "main").expect("valid module");
 
         module
             .insert_function(function_id(1), "first".to_owned())
@@ -568,13 +547,15 @@ mod tests {
 
         assert_eq!(error.0, ModuleError::DuplicateFunction(function_id(1)));
         assert_eq!(error.1, "second");
-        assert_eq!(module.function(function_id(1)).map(String::as_str), Some("first"));
+        assert_eq!(
+            module.function(function_id(1)).map(String::as_str),
+            Some("first")
+        );
     }
 
     #[test]
     fn removal_returns_function_ownership() {
-        let mut module =
-            ZuirModule::named(module_id(1), "main").expect("valid module");
+        let mut module = ZuirModule::named(module_id(1), "main").expect("valid module");
 
         module
             .insert_function(function_id(1), "body".to_owned())
@@ -589,8 +570,7 @@ mod tests {
 
     #[test]
     fn imports_and_exports_are_unique_and_deterministic() {
-        let mut module =
-            ZuirModule::<()>::named(module_id(1), "main").expect("valid module");
+        let mut module = ZuirModule::<()>::named(module_id(1), "main").expect("valid module");
 
         assert!(module.add_import(symbol_id(2)));
         assert!(!module.add_import(symbol_id(2)));
@@ -608,8 +588,7 @@ mod tests {
 
     #[test]
     fn metadata_is_validated_and_replace_is_explicit_in_result() {
-        let mut module =
-            ZuirModule::<()>::named(module_id(1), "main").expect("valid module");
+        let mut module = ZuirModule::<()>::named(module_id(1), "main").expect("valid module");
 
         assert!(module.set_metadata(" ", "value").is_err());
         assert_eq!(module.set_metadata("owner", "compiler").unwrap(), None);
@@ -622,16 +601,14 @@ mod tests {
 
     #[test]
     fn validation_accepts_well_formed_module() {
-        let module =
-            ZuirModule::<()>::named(module_id(1), "main").expect("valid module");
+        let module = ZuirModule::<()>::named(module_id(1), "main").expect("valid module");
 
         assert!(module.validate().is_ok());
     }
 
     #[test]
     fn serialized_module_round_trip_preserves_contents() {
-        let mut module =
-            ZuirModule::named(module_id(1), "main").expect("valid module");
+        let mut module = ZuirModule::named(module_id(1), "main").expect("valid module");
 
         module
             .insert_function(function_id(1), "body".to_owned())
@@ -641,8 +618,7 @@ mod tests {
         module.set_metadata("purpose", "test").expect("metadata");
 
         let encoded = serde_json::to_string(&module).expect("serialize");
-        let decoded: ZuirModule<String> =
-            serde_json::from_str(&encoded).expect("deserialize");
+        let decoded: ZuirModule<String> = serde_json::from_str(&encoded).expect("deserialize");
 
         decoded.validate().expect("validate decoded module");
         assert_eq!(module, decoded);

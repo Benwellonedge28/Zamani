@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -86,9 +85,7 @@ impl PathComponent {
     #[must_use]
     pub const fn span(&self) -> Span {
         match self {
-            Self::Named { span, .. }
-            | Self::Current { span }
-            | Self::Parent { span } => *span,
+            Self::Named { span, .. } | Self::Current { span } | Self::Parent { span } => *span,
         }
     }
 }
@@ -195,10 +192,7 @@ pub struct LogicalPathList {
 pub fn can_start_path(kind: TokenKind) -> bool {
     matches!(
         kind,
-        TokenKind::Identifier
-            | TokenKind::Slash
-            | TokenKind::Dot
-            | TokenKind::Range
+        TokenKind::Identifier | TokenKind::Slash | TokenKind::Dot | TokenKind::Range
     )
 }
 
@@ -287,20 +281,14 @@ pub fn parse_path_list(
         consume_expected(cursor, budget, TokenKind::Comma, ",")?;
 
         if cursor.is_eof() {
-            return Err(expected_error(
-                cursor,
-                "logical path after ','",
-            ));
+            return Err(expected_error(cursor, "logical path after ','"));
         }
 
         let path = parse_path(cursor, budget)?;
         push_fallible(&mut paths, path, cursor.span())?;
     }
 
-    let end_span = paths
-        .last()
-        .map(|path| path.span)
-        .unwrap_or(first_span);
+    let end_span = paths.last().map(|path| path.span).unwrap_or(first_span);
 
     Ok(LogicalPathList {
         paths,
@@ -446,12 +434,7 @@ fn parse_named_component(
     let span = cursor.span();
     let name = cursor.peek().lexeme().to_owned();
 
-    consume_expected(
-        cursor,
-        budget,
-        TokenKind::Identifier,
-        "identifier",
-    )?;
+    consume_expected(cursor, budget, TokenKind::Identifier, "identifier")?;
 
     Ok(PathComponent::Named { name, span })
 }
@@ -470,35 +453,22 @@ fn consume_expected(
     Err(expected_error(cursor, expected_label))
 }
 
-fn expected_error(
-    cursor: &TokenCursor<'_, '_>,
-    expected: &'static str,
-) -> ParseError {
+fn expected_error(cursor: &TokenCursor<'_, '_>, expected: &'static str) -> ParseError {
     let token = cursor.peek();
     let span = cursor.span();
 
     if cursor.is_eof() {
         ParseError::unexpected_eof(span, [expected])
     } else {
-        ParseError::unexpected_token(
-            span,
-            token.lexeme(),
-            [expected],
-        )
+        ParseError::unexpected_token(span, token.lexeme(), [expected])
     }
 }
 
-fn push_fallible<T>(
-    values: &mut Vec<T>,
-    value: T,
-    span: Span,
-) -> Result<(), ParseError> {
+fn push_fallible<T>(values: &mut Vec<T>, value: T, span: Span) -> Result<(), ParseError> {
     values.try_reserve(1).map_err(|error| {
         ParseError::new(
             ParseErrorKind::InternalInvariant {
-                message: format!(
-                    "unable to reserve storage for logical-path syntax: {error}"
-                ),
+                message: format!("unable to reserve storage for logical-path syntax: {error}"),
             },
             ParseErrorClass::Fatal,
         )

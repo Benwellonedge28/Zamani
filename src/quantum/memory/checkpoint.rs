@@ -239,17 +239,10 @@ pub type CheckpointResult<T> = Result<T, CheckpointError>;
 #[derive(Debug)]
 pub enum CheckpointError {
     /// The checkpoint magic header is invalid.
-    InvalidMagic {
-        expected: [u8; 4],
-        actual: [u8; 4],
-    },
+    InvalidMagic { expected: [u8; 4], actual: [u8; 4] },
 
     /// The checkpoint format version is unsupported.
-    UnsupportedFormatVersion {
-        major: u16,
-        minor: u16,
-        patch: u16,
-    },
+    UnsupportedFormatVersion { major: u16, minor: u16, patch: u16 },
 
     /// Serialized input is malformed.
     InvalidEncoding(String),
@@ -261,10 +254,7 @@ pub enum CheckpointError {
     Deserialization(String),
 
     /// A required field is invalid.
-    InvalidField {
-        field: &'static str,
-        reason: String,
-    },
+    InvalidField { field: &'static str, reason: String },
 
     /// A configured limit was exceeded.
     LimitExceeded {
@@ -274,10 +264,7 @@ pub enum CheckpointError {
     },
 
     /// The checkpoint integrity digest does not match its contents.
-    IntegrityMismatch {
-        expected: String,
-        actual: String,
-    },
+    IntegrityMismatch { expected: String, actual: String },
 
     /// The checkpoint has no usable restore capability.
     RestoreUnavailable(String),
@@ -289,20 +276,13 @@ pub enum CheckpointError {
     },
 
     /// The target environment is incompatible with the checkpoint.
-    IncompatibleTarget {
-        reason: String,
-    },
+    IncompatibleTarget { reason: String },
 
     /// The checkpoint was created by a newer incompatible schema.
-    SchemaMismatch {
-        expected: String,
-        actual: String,
-    },
+    SchemaMismatch { expected: String, actual: String },
 
     /// A checkpoint contains forbidden secret-like metadata.
-    SecretMaterialRejected {
-        field: String,
-    },
+    SecretMaterialRejected { field: String },
 }
 
 impl fmt::Display for CheckpointError {
@@ -376,7 +356,10 @@ impl fmt::Display for CheckpointError {
             ),
 
             Self::SecretMaterialRejected { field } => {
-                write!(f, "secret material is not permitted in checkpoint field `{field}`")
+                write!(
+                    f,
+                    "secret material is not permitted in checkpoint field `{field}`"
+                )
             }
         }
     }
@@ -420,8 +403,7 @@ impl CheckpointFormatVersion {
 
     /// Returns whether this version can be decoded by the current reader.
     pub const fn is_compatible_with_current(self) -> bool {
-        self.major == CHECKPOINT_FORMAT_MAJOR
-            && self.minor <= CHECKPOINT_FORMAT_MINOR
+        self.major == CHECKPOINT_FORMAT_MAJOR && self.minor <= CHECKPOINT_FORMAT_MINOR
     }
 }
 
@@ -471,10 +453,7 @@ pub enum RestoreCapability {
 impl RestoreCapability {
     /// Returns whether the capability contains quantum-memory restoration.
     pub const fn includes_quantum_memory(self) -> bool {
-        matches!(
-            self,
-            Self::FullMemory | Self::QuantumMemory
-        )
+        matches!(self, Self::FullMemory | Self::QuantumMemory)
     }
 
     /// Returns whether the capability contains classical-state restoration.
@@ -528,13 +507,9 @@ impl RestoreMode {
                 matches!(capability, RestoreCapability::FullMemory)
             }
 
-            Self::RequireClassicalOnly => {
-                capability.includes_classical_memory()
-            }
+            Self::RequireClassicalOnly => capability.includes_classical_memory(),
 
-            Self::RequireBackendContinuation => {
-                capability.includes_backend_continuation()
-            }
+            Self::RequireBackendContinuation => capability.includes_backend_continuation(),
         }
     }
 }
@@ -773,10 +748,7 @@ pub struct RngState {
 
 impl RngState {
     /// Creates RNG state.
-    pub fn new(
-        algorithm: impl Into<String>,
-        state: Vec<u8>,
-    ) -> CheckpointResult<Self> {
+    pub fn new(algorithm: impl Into<String>, state: Vec<u8>) -> CheckpointResult<Self> {
         let algorithm = algorithm.into();
 
         validate_identifier("rng_algorithm", &algorithm)?;
@@ -822,10 +794,7 @@ pub struct ExecutionCursor {
 
 impl ExecutionCursor {
     /// Creates an execution cursor.
-    pub fn new(
-        workload_id: impl Into<String>,
-        operation_index: u64,
-    ) -> CheckpointResult<Self> {
+    pub fn new(workload_id: impl Into<String>, operation_index: u64) -> CheckpointResult<Self> {
         let workload_id = workload_id.into();
 
         validate_identifier("workload_id", &workload_id)?;
@@ -840,10 +809,7 @@ impl ExecutionCursor {
     }
 
     /// Sets an execution region.
-    pub fn with_region(
-        mut self,
-        region_id: impl Into<String>,
-    ) -> CheckpointResult<Self> {
+    pub fn with_region(mut self, region_id: impl Into<String>) -> CheckpointResult<Self> {
         let region_id = region_id.into();
 
         validate_identifier("region_id", &region_id)?;
@@ -860,10 +826,7 @@ impl ExecutionCursor {
     }
 
     /// Sets a dynamic-circuit branch identifier.
-    pub fn with_branch(
-        mut self,
-        branch_id: impl Into<String>,
-    ) -> CheckpointResult<Self> {
+    pub fn with_branch(mut self, branch_id: impl Into<String>) -> CheckpointResult<Self> {
         let branch_id = branch_id.into();
 
         validate_identifier("branch_id", &branch_id)?;
@@ -912,10 +875,7 @@ impl WorkloadIdentity {
     }
 
     /// Attaches a workload digest.
-    pub fn with_digest(
-        mut self,
-        digest: impl Into<String>,
-    ) -> CheckpointResult<Self> {
+    pub fn with_digest(mut self, digest: impl Into<String>) -> CheckpointResult<Self> {
         let digest = digest.into();
 
         validate_sha256_hex("workload_digest_sha256", &digest)?;
@@ -926,10 +886,7 @@ impl WorkloadIdentity {
     }
 
     /// Attaches a module identifier.
-    pub fn with_module(
-        mut self,
-        module_id: impl Into<String>,
-    ) -> CheckpointResult<Self> {
+    pub fn with_module(mut self, module_id: impl Into<String>) -> CheckpointResult<Self> {
         let module_id = module_id.into();
 
         validate_identifier("module_id", &module_id)?;
@@ -940,10 +897,7 @@ impl WorkloadIdentity {
     }
 
     /// Attaches an IR schema identifier.
-    pub fn with_ir_schema(
-        mut self,
-        ir_schema: impl Into<String>,
-    ) -> CheckpointResult<Self> {
+    pub fn with_ir_schema(mut self, ir_schema: impl Into<String>) -> CheckpointResult<Self> {
         let ir_schema = ir_schema.into();
 
         validate_identifier("ir_schema", &ir_schema)?;
@@ -986,28 +940,28 @@ pub struct HardwareProvenance {
     /// Physical technology identifier.
     ///
     /// Examples:
-///
-/// - `superconducting`
-/// - `trapped_ion`
-/// - `neutral_atom`
-/// - `photonic`
-/// - `spin`
-/// - `topological`
-/// - `analog`
-/// - `annealing`
-/// - `simulator`
+    ///
+    /// - `superconducting`
+    /// - `trapped_ion`
+    /// - `neutral_atom`
+    /// - `photonic`
+    /// - `spin`
+    /// - `topological`
+    /// - `analog`
+    /// - `annealing`
+    /// - `simulator`
     pub technology: Option<String>,
 
     /// Execution model.
     ///
     /// Examples:
-///
-/// - `gate`
-/// - `dynamic_circuit`
-/// - `pulse`
-/// - `analog`
-/// - `annealing`
-/// - `logical`
+    ///
+    /// - `gate`
+    /// - `dynamic_circuit`
+    /// - `pulse`
+    /// - `analog`
+    /// - `annealing`
+    /// - `logical`
     pub execution_model: Option<String>,
 
     /// Hardware revision.
@@ -1068,45 +1022,21 @@ impl HardwareProvenance {
         validate_optional_identifier("backend_id", self.backend_id.as_deref())?;
         validate_optional_identifier("device_id", self.device_id.as_deref())?;
         validate_optional_identifier("technology", self.technology.as_deref())?;
-        validate_optional_identifier(
-            "execution_model",
-            self.execution_model.as_deref(),
-        )?;
-        validate_optional_identifier(
-            "hardware_revision",
-            self.hardware_revision.as_deref(),
-        )?;
-        validate_optional_identifier(
-            "firmware_version",
-            self.firmware_version.as_deref(),
-        )?;
+        validate_optional_identifier("execution_model", self.execution_model.as_deref())?;
+        validate_optional_identifier("hardware_revision", self.hardware_revision.as_deref())?;
+        validate_optional_identifier("firmware_version", self.firmware_version.as_deref())?;
         validate_optional_identifier(
             "instruction_set_version",
             self.instruction_set_version.as_deref(),
         )?;
-        validate_optional_identifier(
-            "adapter_version",
-            self.adapter_version.as_deref(),
-        )?;
-        validate_optional_identifier(
-            "provider_api_version",
-            self.provider_api_version.as_deref(),
-        )?;
-        validate_optional_identifier(
-            "calibration_id",
-            self.calibration_id.as_deref(),
-        )?;
-        validate_optional_identifier(
-            "topology_version",
-            self.topology_version.as_deref(),
-        )?;
+        validate_optional_identifier("adapter_version", self.adapter_version.as_deref())?;
+        validate_optional_identifier("provider_api_version", self.provider_api_version.as_deref())?;
+        validate_optional_identifier("calibration_id", self.calibration_id.as_deref())?;
+        validate_optional_identifier("topology_version", self.topology_version.as_deref())?;
 
         if let Some(reference) = self.continuation_reference.as_deref() {
             validate_identifier("continuation_reference", reference)?;
-            reject_secret_like_value(
-                "continuation_reference",
-                reference,
-            )?;
+            reject_secret_like_value("continuation_reference", reference)?;
         }
 
         Ok(())
@@ -1115,9 +1045,7 @@ impl HardwareProvenance {
     /// Returns whether the provenance identifies a real hardware/backend
     /// execution environment.
     pub fn identifies_execution_target(&self) -> bool {
-        self.backend_id.is_some()
-            || self.device_id.is_some()
-            || self.provider_id.is_some()
+        self.backend_id.is_some() || self.device_id.is_some() || self.provider_id.is_some()
     }
 }
 
@@ -1238,15 +1166,9 @@ impl CheckpointMetadata {
         validate_identifier("schema_id", &self.schema_id)?;
         validate_identifier("zamani_version", &self.zamani_version)?;
 
-        validate_optional_identifier(
-            "language_version",
-            self.language_version.as_deref(),
-        )?;
+        validate_optional_identifier("language_version", self.language_version.as_deref())?;
 
-        validate_optional_identifier(
-            "runtime_version",
-            self.runtime_version.as_deref(),
-        )?;
+        validate_optional_identifier("runtime_version", self.runtime_version.as_deref())?;
 
         if let Some(label) = self.label.as_deref() {
             if label.as_bytes().len() > DEFAULT_MAX_IDENTIFIER_BYTES {
@@ -1349,9 +1271,7 @@ impl CheckpointPayload {
 
         validate_optional_provider_state(self.provider_state.as_ref())?;
 
-        if self.execution_attributes.len()
-            > DEFAULT_MAX_EXECUTION_METADATA_ENTRIES
-        {
+        if self.execution_attributes.len() > DEFAULT_MAX_EXECUTION_METADATA_ENTRIES {
             return Err(CheckpointError::LimitExceeded {
                 resource: "execution_metadata_entries",
                 actual: self.execution_attributes.len() as u128,
@@ -1442,10 +1362,7 @@ impl ProviderStateReference {
     }
 
     /// Sets the backend identifier.
-    pub fn with_backend(
-        mut self,
-        backend_id: impl Into<String>,
-    ) -> CheckpointResult<Self> {
+    pub fn with_backend(mut self, backend_id: impl Into<String>) -> CheckpointResult<Self> {
         let backend_id = backend_id.into();
 
         validate_identifier("backend_id", &backend_id)?;
@@ -1456,10 +1373,7 @@ impl ProviderStateReference {
     }
 
     /// Sets the provider state schema version.
-    pub fn with_schema_version(
-        mut self,
-        version: impl Into<String>,
-    ) -> CheckpointResult<Self> {
+    pub fn with_schema_version(mut self, version: impl Into<String>) -> CheckpointResult<Self> {
         let version = version.into();
 
         validate_identifier("provider_state_schema_version", &version)?;
@@ -1656,10 +1570,7 @@ impl QuantumCheckpoint {
 
     /// Checks whether a requested restore mode can be satisfied by this
     /// checkpoint's declared semantics.
-    pub fn check_restore_mode(
-        &self,
-        mode: RestoreMode,
-    ) -> CheckpointResult<()> {
+    pub fn check_restore_mode(&self, mode: RestoreMode) -> CheckpointResult<()> {
         self.validate()?;
 
         if mode.is_satisfied_by(self.restore_capability()) {
@@ -1676,18 +1587,12 @@ impl QuantumCheckpoint {
     ///
     /// This does not inspect hardware SDK objects. The target environment
     /// supplies provider-neutral descriptors.
-    pub fn check_target(
-        &self,
-        target: &RestoreTarget,
-    ) -> CheckpointResult<()> {
+    pub fn check_target(&self, target: &RestoreTarget) -> CheckpointResult<()> {
         self.validate()?;
 
         validate_restore_target(target)?;
 
-        check_requirements(
-            &self.payload,
-            target,
-        )
+        check_requirements(&self.payload, target)
     }
 }
 
@@ -1793,17 +1698,13 @@ pub struct CheckpointLimits {
 impl Default for CheckpointLimits {
     fn default() -> Self {
         Self {
-            max_serialized_bytes:
-                DEFAULT_MAX_SERIALIZED_CHECKPOINT_BYTES,
+            max_serialized_bytes: DEFAULT_MAX_SERIALIZED_CHECKPOINT_BYTES,
             max_metadata_entries: DEFAULT_MAX_METADATA_ENTRIES,
             max_metadata_key_bytes: DEFAULT_MAX_METADATA_KEY_BYTES,
-            max_metadata_value_bytes:
-                DEFAULT_MAX_METADATA_VALUE_BYTES,
-            max_classical_memory_bytes:
-                DEFAULT_MAX_CLASSICAL_MEMORY_BYTES,
+            max_metadata_value_bytes: DEFAULT_MAX_METADATA_VALUE_BYTES,
+            max_classical_memory_bytes: DEFAULT_MAX_CLASSICAL_MEMORY_BYTES,
             max_rng_state_bytes: DEFAULT_MAX_RNG_STATE_BYTES,
-            max_provider_state_bytes:
-                DEFAULT_MAX_PROVIDER_STATE_BYTES,
+            max_provider_state_bytes: DEFAULT_MAX_PROVIDER_STATE_BYTES,
             max_qubits: DEFAULT_MAX_QUBITS,
             max_classical_bits: DEFAULT_MAX_CLASSICAL_BITS,
         }
@@ -1890,19 +1791,13 @@ impl CheckpointBuilder {
     }
 
     /// Sets quantum-memory image.
-    pub fn quantum_memory(
-        mut self,
-        image: QuantumMemoryImage,
-    ) -> Self {
+    pub fn quantum_memory(mut self, image: QuantumMemoryImage) -> Self {
         self.quantum_memory = Some(image);
         self
     }
 
     /// Sets classical-memory image.
-    pub fn classical_memory(
-        mut self,
-        image: ClassicalMemoryImage,
-    ) -> Self {
+    pub fn classical_memory(mut self, image: ClassicalMemoryImage) -> Self {
         self.classical_memory = Some(image);
         self
     }
@@ -1914,37 +1809,25 @@ impl CheckpointBuilder {
     }
 
     /// Sets hardware provenance.
-    pub fn hardware(
-        mut self,
-        hardware: HardwareProvenance,
-    ) -> Self {
+    pub fn hardware(mut self, hardware: HardwareProvenance) -> Self {
         self.hardware = hardware;
         self
     }
 
     /// Sets restoration capability.
-    pub fn restore_capability(
-        mut self,
-        capability: RestoreCapability,
-    ) -> Self {
+    pub fn restore_capability(mut self, capability: RestoreCapability) -> Self {
         self.restore_capability = Some(capability);
         self
     }
 
     /// Sets provider-native continuation state.
-    pub fn provider_state(
-        mut self,
-        provider_state: ProviderStateReference,
-    ) -> Self {
+    pub fn provider_state(mut self, provider_state: ProviderStateReference) -> Self {
         self.provider_state = Some(provider_state);
         self
     }
 
     /// Sets restoration requirements.
-    pub fn restore_requirements(
-        mut self,
-        requirements: RestoreRequirements,
-    ) -> Self {
+    pub fn restore_requirements(mut self, requirements: RestoreRequirements) -> Self {
         self.restore_requirements = requirements;
         self
     }
@@ -1977,8 +1860,9 @@ impl CheckpointBuilder {
             reason: "execution cursor is required".to_owned(),
         })?;
 
-        let capability =
-            self.restore_capability.ok_or(CheckpointError::InvalidField {
+        let capability = self
+            .restore_capability
+            .ok_or(CheckpointError::InvalidField {
                 field: "restore_capability",
                 reason: "restore capability is required".to_owned(),
             })?;
@@ -2038,19 +1922,13 @@ pub trait CheckpointRng {
 /// This trait deliberately returns metadata, not provider SDK types.
 pub trait CheckpointHardware {
     /// Returns provider-neutral hardware provenance.
-    fn checkpoint_hardware_provenance(
-        &self,
-    ) -> CheckpointResult<HardwareProvenance>;
+    fn checkpoint_hardware_provenance(&self) -> CheckpointResult<HardwareProvenance>;
 
     /// Returns provider-native continuation state where supported.
-    fn checkpoint_provider_state(
-        &self,
-    ) -> CheckpointResult<Option<ProviderStateReference>>;
+    fn checkpoint_provider_state(&self) -> CheckpointResult<Option<ProviderStateReference>>;
 
     /// Returns what kind of restoration the backend can support.
-    fn checkpoint_restore_capability(
-        &self,
-    ) -> CheckpointResult<RestoreCapability>;
+    fn checkpoint_restore_capability(&self) -> CheckpointResult<RestoreCapability>;
 }
 
 /// Trait implemented by a runtime/executor capable of creating checkpoints.
@@ -2091,10 +1969,7 @@ fn validate_magic(magic: &str) -> CheckpointResult<()> {
     Ok(())
 }
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> CheckpointResult<()> {
+fn validate_identifier(field: &'static str, value: &str) -> CheckpointResult<()> {
     let bytes = value.as_bytes();
 
     if bytes.is_empty() {
@@ -2122,10 +1997,7 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_optional_identifier(
-    field: &'static str,
-    value: Option<&str>,
-) -> CheckpointResult<()> {
+fn validate_optional_identifier(field: &'static str, value: Option<&str>) -> CheckpointResult<()> {
     if let Some(value) = value {
         validate_identifier(field, value)?;
     }
@@ -2133,80 +2005,49 @@ fn validate_optional_identifier(
     Ok(())
 }
 
-fn validate_sha256_hex(
-    field: &'static str,
-    value: &str,
-) -> CheckpointResult<()> {
+fn validate_sha256_hex(field: &'static str, value: &str) -> CheckpointResult<()> {
     if value.len() != 64 {
         return Err(CheckpointError::InvalidField {
             field,
-            reason: "SHA-256 digest must contain exactly 64 hexadecimal characters"
-                .to_owned(),
+            reason: "SHA-256 digest must contain exactly 64 hexadecimal characters".to_owned(),
         });
     }
 
-    if !value
-        .bytes()
-        .all(|byte| byte.is_ascii_hexdigit())
-    {
+    if !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(CheckpointError::InvalidField {
             field,
-            reason: "SHA-256 digest contains non-hexadecimal characters"
-                .to_owned(),
+            reason: "SHA-256 digest contains non-hexadecimal characters".to_owned(),
         });
     }
 
     Ok(())
 }
 
-fn validate_workload(
-    workload: &WorkloadIdentity,
-) -> CheckpointResult<()> {
+fn validate_workload(workload: &WorkloadIdentity) -> CheckpointResult<()> {
     validate_identifier("workload_id", &workload.workload_id)?;
 
-    if let Some(digest) =
-        workload.workload_digest_sha256.as_deref()
-    {
-        validate_sha256_hex(
-            "workload_digest_sha256",
-            digest,
-        )?;
+    if let Some(digest) = workload.workload_digest_sha256.as_deref() {
+        validate_sha256_hex("workload_digest_sha256", digest)?;
     }
 
-    validate_optional_identifier(
-        "module_id",
-        workload.module_id.as_deref(),
-    )?;
+    validate_optional_identifier("module_id", workload.module_id.as_deref())?;
 
-    validate_optional_identifier(
-        "ir_schema",
-        workload.ir_schema.as_deref(),
-    )?;
+    validate_optional_identifier("ir_schema", workload.ir_schema.as_deref())?;
 
     Ok(())
 }
 
-fn validate_execution_cursor(
-    cursor: &ExecutionCursor,
-) -> CheckpointResult<()> {
+fn validate_execution_cursor(cursor: &ExecutionCursor) -> CheckpointResult<()> {
     validate_identifier("workload_id", &cursor.workload_id)?;
 
-    validate_optional_identifier(
-        "region_id",
-        cursor.region_id.as_deref(),
-    )?;
+    validate_optional_identifier("region_id", cursor.region_id.as_deref())?;
 
-    validate_optional_identifier(
-        "branch_id",
-        cursor.branch_id.as_deref(),
-    )?;
+    validate_optional_identifier("branch_id", cursor.branch_id.as_deref())?;
 
     Ok(())
 }
 
-fn validate_quantum_memory_image(
-    image: &QuantumMemoryImage,
-) -> CheckpointResult<()> {
+fn validate_quantum_memory_image(image: &QuantumMemoryImage) -> CheckpointResult<()> {
     validate_identifier(
         "quantum_memory.representation",
         image.representation.as_str(),
@@ -2225,17 +2066,12 @@ fn validate_quantum_memory_image(
         });
     }
 
-    validate_optional_identifier(
-        "quantum_memory.layout_id",
-        image.layout_id.as_deref(),
-    )?;
+    validate_optional_identifier("quantum_memory.layout_id", image.layout_id.as_deref())?;
 
     Ok(())
 }
 
-fn validate_classical_memory_image(
-    image: &ClassicalMemoryImage,
-) -> CheckpointResult<()> {
+fn validate_classical_memory_image(image: &ClassicalMemoryImage) -> CheckpointResult<()> {
     if image.bit_count > DEFAULT_MAX_CLASSICAL_BITS {
         return Err(CheckpointError::LimitExceeded {
             resource: "classical_memory.bit_count",
@@ -2252,21 +2088,13 @@ fn validate_classical_memory_image(
         });
     }
 
-    validate_optional_identifier(
-        "classical_memory.format_id",
-        image.format_id.as_deref(),
-    )?;
+    validate_optional_identifier("classical_memory.format_id", image.format_id.as_deref())?;
 
     Ok(())
 }
 
-fn validate_rng_state(
-    rng: &RngState,
-) -> CheckpointResult<()> {
-    validate_identifier(
-        "rng_algorithm",
-        &rng.algorithm,
-    )?;
+fn validate_rng_state(rng: &RngState) -> CheckpointResult<()> {
+    validate_identifier("rng_algorithm", &rng.algorithm)?;
 
     if rng.state.len() > DEFAULT_MAX_RNG_STATE_BYTES {
         return Err(CheckpointError::LimitExceeded {
@@ -2286,20 +2114,11 @@ fn validate_optional_provider_state(
         return Ok(());
     };
 
-    validate_identifier(
-        "provider_state.provider_id",
-        &state.provider_id,
-    )?;
+    validate_identifier("provider_state.provider_id", &state.provider_id)?;
 
-    validate_identifier(
-        "provider_state.state_kind",
-        &state.state_kind,
-    )?;
+    validate_identifier("provider_state.state_kind", &state.state_kind)?;
 
-    validate_optional_identifier(
-        "provider_state.backend_id",
-        state.backend_id.as_deref(),
-    )?;
+    validate_optional_identifier("provider_state.backend_id", state.backend_id.as_deref())?;
 
     validate_optional_identifier(
         "provider_state.schema_version",
@@ -2317,26 +2136,20 @@ fn validate_optional_provider_state(
     Ok(())
 }
 
-fn validate_restore_capability_consistency(
-    payload: &CheckpointPayload,
-) -> CheckpointResult<()> {
+fn validate_restore_capability_consistency(payload: &CheckpointPayload) -> CheckpointResult<()> {
     match payload.restore_capability {
         RestoreCapability::FullMemory => {
             if payload.quantum_memory.is_none() {
                 return Err(CheckpointError::InvalidField {
                     field: "quantum_memory",
-                    reason:
-                        "FullMemory requires a quantum-memory image"
-                            .to_owned(),
+                    reason: "FullMemory requires a quantum-memory image".to_owned(),
                 });
             }
 
             if payload.classical_memory.is_none() {
                 return Err(CheckpointError::InvalidField {
                     field: "classical_memory",
-                    reason:
-                        "FullMemory requires classical memory"
-                            .to_owned(),
+                    reason: "FullMemory requires classical memory".to_owned(),
                 });
             }
         }
@@ -2345,9 +2158,7 @@ fn validate_restore_capability_consistency(
             if payload.quantum_memory.is_none() {
                 return Err(CheckpointError::InvalidField {
                     field: "quantum_memory",
-                    reason:
-                        "QuantumMemory capability requires a quantum-memory image"
-                            .to_owned(),
+                    reason: "QuantumMemory capability requires a quantum-memory image".to_owned(),
                 });
             }
         }
@@ -2356,9 +2167,7 @@ fn validate_restore_capability_consistency(
             if payload.provider_state.is_none() {
                 return Err(CheckpointError::InvalidField {
                     field: "provider_state",
-                    reason:
-                        "BackendContinuation requires provider state"
-                            .to_owned(),
+                    reason: "BackendContinuation requires provider state".to_owned(),
                 });
             }
         }
@@ -2371,43 +2180,23 @@ fn validate_restore_capability_consistency(
     Ok(())
 }
 
-fn validate_restore_target(
-    target: &RestoreTarget,
-) -> CheckpointResult<()> {
-    validate_optional_identifier(
-        "target.provider_id",
-        target.provider_id.as_deref(),
-    )?;
+fn validate_restore_target(target: &RestoreTarget) -> CheckpointResult<()> {
+    validate_optional_identifier("target.provider_id", target.provider_id.as_deref())?;
 
-    validate_optional_identifier(
-        "target.backend_id",
-        target.backend_id.as_deref(),
-    )?;
+    validate_optional_identifier("target.backend_id", target.backend_id.as_deref())?;
 
-    validate_optional_identifier(
-        "target.device_id",
-        target.device_id.as_deref(),
-    )?;
+    validate_optional_identifier("target.device_id", target.device_id.as_deref())?;
 
-    validate_optional_identifier(
-        "target.technology",
-        target.technology.as_deref(),
-    )?;
+    validate_optional_identifier("target.technology", target.technology.as_deref())?;
 
-    validate_optional_identifier(
-        "target.execution_model",
-        target.execution_model.as_deref(),
-    )?;
+    validate_optional_identifier("target.execution_model", target.execution_model.as_deref())?;
 
     validate_optional_identifier(
         "target.hardware_revision",
         target.hardware_revision.as_deref(),
     )?;
 
-    validate_optional_identifier(
-        "target.calibration_id",
-        target.calibration_id.as_deref(),
-    )?;
+    validate_optional_identifier("target.calibration_id", target.calibration_id.as_deref())?;
 
     validate_optional_identifier(
         "target.topology_version",
@@ -2417,21 +2206,17 @@ fn validate_restore_target(
     Ok(())
 }
 
-fn check_requirements(
-    payload: &CheckpointPayload,
-    target: &RestoreTarget,
-) -> CheckpointResult<()> {
+fn check_requirements(payload: &CheckpointPayload, target: &RestoreTarget) -> CheckpointResult<()> {
     let requirements = &payload.restore_requirements;
 
     if let Some(required) = &requirements.representation {
-        let actual = target
-            .representation
-            .as_ref()
-            .ok_or_else(|| CheckpointError::IncompatibleTarget {
-                reason:
-                    "target does not declare a state representation"
-                        .to_owned(),
-            })?;
+        let actual =
+            target
+                .representation
+                .as_ref()
+                .ok_or_else(|| CheckpointError::IncompatibleTarget {
+                    reason: "target does not declare a state representation".to_owned(),
+                })?;
 
         if required != actual {
             return Err(CheckpointError::IncompatibleTarget {
@@ -2443,14 +2228,11 @@ fn check_requirements(
     }
 
     if let Some(required) = &requirements.storage_location {
-        let actual = target
-            .storage_location
-            .as_ref()
-            .ok_or_else(|| CheckpointError::IncompatibleTarget {
-                reason:
-                    "target does not declare a storage location"
-                        .to_owned(),
-            })?;
+        let actual = target.storage_location.as_ref().ok_or_else(|| {
+            CheckpointError::IncompatibleTarget {
+                reason: "target does not declare a storage location".to_owned(),
+            }
+        })?;
 
         if required != actual {
             return Err(CheckpointError::IncompatibleTarget {
@@ -2465,34 +2247,27 @@ fn check_requirements(
         let actual = target
             .qubit_count
             .ok_or_else(|| CheckpointError::IncompatibleTarget {
-                reason:
-                    "target does not declare qubit capacity"
-                        .to_owned(),
+                reason: "target does not declare qubit capacity".to_owned(),
             })?;
 
         if actual < required {
             return Err(CheckpointError::IncompatibleTarget {
-                reason: format!(
-                    "target has {actual} qubits but {required} are required"
-                ),
+                reason: format!("target has {actual} qubits but {required} are required"),
             });
         }
     }
 
     if let Some(required) = requirements.classical_bit_count {
-        let actual = target
-            .classical_bit_count
-            .ok_or_else(|| CheckpointError::IncompatibleTarget {
-                reason:
-                    "target does not declare classical-memory capacity"
-                        .to_owned(),
-            })?;
+        let actual =
+            target
+                .classical_bit_count
+                .ok_or_else(|| CheckpointError::IncompatibleTarget {
+                    reason: "target does not declare classical-memory capacity".to_owned(),
+                })?;
 
         if actual < required {
             return Err(CheckpointError::IncompatibleTarget {
-                reason: format!(
-                    "target has {actual} classical bits but {required} are required"
-                ),
+                reason: format!("target has {actual} classical bits but {required} are required"),
             });
         }
     }
@@ -2564,16 +2339,12 @@ fn check_optional_equal_identifier(
     };
 
     let actual = actual.ok_or_else(|| CheckpointError::IncompatibleTarget {
-        reason: format!(
-            "target does not provide required `{field}`"
-        ),
+        reason: format!("target does not provide required `{field}`"),
     })?;
 
     if required != actual {
         return Err(CheckpointError::IncompatibleTarget {
-            reason: format!(
-                "`{field}` mismatch: required `{required}`, got `{actual}`"
-            ),
+            reason: format!("`{field}` mismatch: required `{required}`, got `{actual}`"),
         });
     }
 
@@ -2584,10 +2355,7 @@ fn check_optional_equal_identifier(
 ///
 /// This is intentionally conservative. A false positive should cause the
 /// caller to rename the metadata key rather than risk persisting credentials.
-fn reject_secret_like_value(
-    field: &str,
-    value: &str,
-) -> CheckpointResult<()> {
+fn reject_secret_like_value(field: &str, value: &str) -> CheckpointResult<()> {
     let normalized = field.to_ascii_lowercase();
 
     const FORBIDDEN_FIELD_TERMS: &[&str] = &[
@@ -2635,11 +2403,8 @@ fn reject_secret_like_value(
 /// Serializes the payload in a deterministic struct-field order.
 ///
 /// `BTreeMap` is used for free-form attributes, so map ordering is stable.
-fn canonical_payload_bytes(
-    payload: &CheckpointPayload,
-) -> CheckpointResult<Vec<u8>> {
-    serde_json::to_vec(payload)
-        .map_err(|error| CheckpointError::Serialization(error.to_string()))
+fn canonical_payload_bytes(payload: &CheckpointPayload) -> CheckpointResult<Vec<u8>> {
+    serde_json::to_vec(payload).map_err(|error| CheckpointError::Serialization(error.to_string()))
 }
 
 // =============================================================================
@@ -2647,30 +2412,22 @@ fn canonical_payload_bytes(
 // =============================================================================
 
 /// Creates a checkpoint from a payload.
-pub fn create_checkpoint(
-    payload: CheckpointPayload,
-) -> CheckpointResult<QuantumCheckpoint> {
+pub fn create_checkpoint(payload: CheckpointPayload) -> CheckpointResult<QuantumCheckpoint> {
     QuantumCheckpoint::new(payload)
 }
 
 /// Serializes a checkpoint.
-pub fn serialize_checkpoint(
-    checkpoint: &QuantumCheckpoint,
-) -> CheckpointResult<Vec<u8>> {
+pub fn serialize_checkpoint(checkpoint: &QuantumCheckpoint) -> CheckpointResult<Vec<u8>> {
     checkpoint.to_bytes()
 }
 
 /// Deserializes and validates a checkpoint.
-pub fn deserialize_checkpoint(
-    bytes: &[u8],
-) -> CheckpointResult<QuantumCheckpoint> {
+pub fn deserialize_checkpoint(bytes: &[u8]) -> CheckpointResult<QuantumCheckpoint> {
     QuantumCheckpoint::from_bytes(bytes)
 }
 
 /// Verifies a serialized checkpoint without exposing its payload to callers.
-pub fn verify_checkpoint_bytes(
-    bytes: &[u8],
-) -> CheckpointResult<()> {
+pub fn verify_checkpoint_bytes(bytes: &[u8]) -> CheckpointResult<()> {
     QuantumCheckpoint::from_bytes(bytes).map(|_| ())
 }
 
@@ -2683,21 +2440,17 @@ mod tests {
     use super::*;
 
     fn basic_workload() -> WorkloadIdentity {
-        WorkloadIdentity::new("test-workload")
-            .expect("valid workload")
+        WorkloadIdentity::new("test-workload").expect("valid workload")
     }
 
     fn basic_cursor() -> ExecutionCursor {
-        ExecutionCursor::new("test-workload", 12)
-            .expect("valid cursor")
+        ExecutionCursor::new("test-workload", 12).expect("valid cursor")
     }
 
     fn state_image() -> QuantumMemoryImage {
         QuantumMemoryImage::new(
-            RepresentationId::new("state_vector")
-                .expect("valid representation"),
-            StorageLocationId::new("host")
-                .expect("valid location"),
+            RepresentationId::new("state_vector").expect("valid representation"),
+            StorageLocationId::new("host").expect("valid location"),
             NumericPrecision::F64,
             3,
             Some("little_endian_contiguous".to_owned()),
@@ -2707,12 +2460,8 @@ mod tests {
     }
 
     fn classical_image() -> ClassicalMemoryImage {
-        ClassicalMemoryImage::new(
-            8,
-            vec![0; 1],
-            Some("zamani.classical.v1".to_owned()),
-        )
-        .expect("valid classical image")
+        ClassicalMemoryImage::new(8, vec![0; 1], Some("zamani.classical.v1".to_owned()))
+            .expect("valid classical image")
     }
 
     fn full_checkpoint() -> QuantumCheckpoint {
@@ -2728,10 +2477,7 @@ mod tests {
 
     #[test]
     fn current_format_is_compatible() {
-        assert!(
-            CheckpointFormatVersion::CURRENT
-                .is_compatible_with_current()
-        );
+        assert!(CheckpointFormatVersion::CURRENT.is_compatible_with_current());
     }
 
     #[test]
@@ -2751,13 +2497,9 @@ mod tests {
     fn round_trip_preserves_checkpoint() {
         let checkpoint = full_checkpoint();
 
-        let bytes = checkpoint
-            .to_bytes()
-            .expect("serialization must succeed");
+        let bytes = checkpoint.to_bytes().expect("serialization must succeed");
 
-        let restored =
-            QuantumCheckpoint::from_bytes(&bytes)
-                .expect("deserialization must succeed");
+        let restored = QuantumCheckpoint::from_bytes(&bytes).expect("deserialization must succeed");
 
         assert_eq!(checkpoint, restored);
     }
@@ -2766,10 +2508,7 @@ mod tests {
     fn integrity_detects_modified_payload() {
         let mut checkpoint = full_checkpoint();
 
-        checkpoint
-            .payload
-            .cursor
-            .operation_index = 13;
+        checkpoint.payload.cursor.operation_index = 13;
 
         let result = checkpoint.validate();
 
@@ -2787,10 +2526,7 @@ mod tests {
 
         let result = checkpoint.validate();
 
-        assert!(matches!(
-            result,
-            Err(CheckpointError::InvalidMagic { .. })
-        ));
+        assert!(matches!(result, Err(CheckpointError::InvalidMagic { .. })));
     }
 
     #[test]
@@ -2875,27 +2611,20 @@ mod tests {
 
     #[test]
     fn backend_continuation_can_be_created() {
-        let provider_state = ProviderStateReference::new(
-            "example-provider",
-            "job-continuation",
-            vec![1, 2, 3],
-        )
-        .expect("valid provider state");
+        let provider_state =
+            ProviderStateReference::new("example-provider", "job-continuation", vec![1, 2, 3])
+                .expect("valid provider state");
 
         let checkpoint = CheckpointBuilder::new()
             .workload(basic_workload())
             .cursor(basic_cursor())
             .provider_state(provider_state)
-            .restore_capability(
-                RestoreCapability::BackendContinuation,
-            )
+            .restore_capability(RestoreCapability::BackendContinuation)
             .build()
             .expect("valid backend continuation");
 
         checkpoint
-            .check_restore_mode(
-                RestoreMode::RequireBackendContinuation,
-            )
+            .check_restore_mode(RestoreMode::RequireBackendContinuation)
             .expect("continuation should be supported");
     }
 
@@ -2905,10 +2634,7 @@ mod tests {
             .workload(basic_workload())
             .cursor(basic_cursor())
             .restore_capability(RestoreCapability::MetadataOnly)
-            .execution_attribute(
-                "api_key",
-                "must-never-be-stored",
-            );
+            .execution_attribute("api_key", "must-never-be-stored");
 
         assert!(matches!(
             result,
@@ -2922,10 +2648,7 @@ mod tests {
             .workload(basic_workload())
             .cursor(basic_cursor())
             .restore_capability(RestoreCapability::MetadataOnly)
-            .execution_attribute(
-                "provider_reference",
-                "Bearer abcdefghijklmnopqrstuvwxyz",
-            );
+            .execution_attribute("provider_reference", "Bearer abcdefghijklmnopqrstuvwxyz");
 
         assert!(matches!(
             result,
@@ -2937,11 +2660,9 @@ mod tests {
     fn restore_requirements_are_checked() {
         let mut requirements = RestoreRequirements::default();
 
-        requirements.representation =
-            Some(RepresentationId::new("state_vector").unwrap());
+        requirements.representation = Some(RepresentationId::new("state_vector").unwrap());
 
-        requirements.storage_location =
-            Some(StorageLocationId::new("host").unwrap());
+        requirements.storage_location = Some(StorageLocationId::new("host").unwrap());
 
         requirements.qubit_count = Some(3);
 
@@ -2955,12 +2676,8 @@ mod tests {
             .expect("valid checkpoint");
 
         let target = RestoreTarget {
-            representation: Some(
-                RepresentationId::new("state_vector").unwrap(),
-            ),
-            storage_location: Some(
-                StorageLocationId::new("host").unwrap(),
-            ),
+            representation: Some(RepresentationId::new("state_vector").unwrap()),
+            storage_location: Some(StorageLocationId::new("host").unwrap()),
             qubit_count: Some(8),
             ..RestoreTarget::default()
         };
@@ -2974,8 +2691,7 @@ mod tests {
     fn restore_requirements_reject_wrong_representation() {
         let mut requirements = RestoreRequirements::default();
 
-        requirements.representation =
-            Some(RepresentationId::new("state_vector").unwrap());
+        requirements.representation = Some(RepresentationId::new("state_vector").unwrap());
 
         let checkpoint = CheckpointBuilder::new()
             .workload(basic_workload())
@@ -2987,9 +2703,7 @@ mod tests {
             .expect("valid checkpoint");
 
         let target = RestoreTarget {
-            representation: Some(
-                RepresentationId::new("density_matrix").unwrap(),
-            ),
+            representation: Some(RepresentationId::new("density_matrix").unwrap()),
             ..RestoreTarget::default()
         };
 
@@ -3012,9 +2726,7 @@ mod tests {
             calibration_id: Some("cal-2026-08-29".to_owned()),
             calibration_timestamp_unix_ns: Some(1_000),
             topology_version: Some("topology-3".to_owned()),
-            continuation_reference: Some(
-                "opaque-continuation-id".to_owned(),
-            ),
+            continuation_reference: Some("opaque-continuation-id".to_owned()),
         };
 
         hardware
@@ -3024,11 +2736,7 @@ mod tests {
 
     #[test]
     fn rng_state_round_trip() {
-        let rng = RngState::new(
-            "zamani-rng-v1",
-            vec![10, 20, 30, 40],
-        )
-        .expect("valid RNG state");
+        let rng = RngState::new("zamani-rng-v1", vec![10, 20, 30, 40]).expect("valid RNG state");
 
         let checkpoint = CheckpointBuilder::new()
             .workload(basic_workload())
@@ -3038,18 +2746,12 @@ mod tests {
             .build()
             .expect("valid checkpoint");
 
-        let bytes = checkpoint
-            .to_bytes()
-            .expect("serialize");
+        let bytes = checkpoint.to_bytes().expect("serialize");
 
-        let restored =
-            QuantumCheckpoint::from_bytes(&bytes)
-                .expect("deserialize");
+        let restored = QuantumCheckpoint::from_bytes(&bytes).expect("deserialize");
 
         assert_eq!(
-            restored.payload.rng_state
-                .expect("rng state")
-                .state,
+            restored.payload.rng_state.expect("rng state").state,
             vec![10, 20, 30, 40]
         );
     }
@@ -3058,17 +2760,11 @@ mod tests {
     fn metadata_order_is_deterministic() {
         let mut metadata = CheckpointMetadata::default();
 
-        metadata
-            .attributes
-            .insert("z".to_owned(), "3".to_owned());
+        metadata.attributes.insert("z".to_owned(), "3".to_owned());
 
-        metadata
-            .attributes
-            .insert("a".to_owned(), "1".to_owned());
+        metadata.attributes.insert("a".to_owned(), "1".to_owned());
 
-        metadata
-            .attributes
-            .insert("m".to_owned(), "2".to_owned());
+        metadata.attributes.insert("m".to_owned(), "2".to_owned());
 
         let payload = CheckpointPayload {
             metadata,
@@ -3084,13 +2780,9 @@ mod tests {
             execution_attributes: BTreeMap::new(),
         };
 
-        let first =
-            canonical_payload_bytes(&payload)
-                .expect("serialization");
+        let first = canonical_payload_bytes(&payload).expect("serialization");
 
-        let second =
-            canonical_payload_bytes(&payload)
-                .expect("serialization");
+        let second = canonical_payload_bytes(&payload).expect("serialization");
 
         assert_eq!(first, second);
     }
@@ -3120,9 +2812,6 @@ mod tests {
             .with_branch("branch-7")
             .unwrap();
 
-        assert_eq!(
-            cursor.branch_id.as_deref(),
-            Some("branch-7")
-        );
+        assert_eq!(cursor.branch_id.as_deref(), Some("branch-7"));
     }
 }

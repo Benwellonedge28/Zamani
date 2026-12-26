@@ -200,10 +200,7 @@ impl DomainAnnotation {
     /// Creates a marker annotation.
     ///
     /// A marker has an identity but no explicit value.
-    pub fn new<N, S>(
-        namespace: N,
-        name: S,
-    ) -> Result<Self, DomainAnnotationError>
+    pub fn new<N, S>(namespace: N, name: S) -> Result<Self, DomainAnnotationError>
     where
         N: Into<String>,
         S: Into<String>,
@@ -320,9 +317,7 @@ impl DomainAnnotation {
 
     /// Consumes the annotation and returns its components.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (DomainAnnotationId, Option<DomainAnnotationValue>) {
+    pub fn into_parts(self) -> (DomainAnnotationId, Option<DomainAnnotationValue>) {
         (self.identity, self.value)
     }
 }
@@ -370,10 +365,7 @@ pub struct DomainAnnotationId {
 
 impl DomainAnnotationId {
     /// Creates and validates a domain annotation identity.
-    pub fn new<N, S>(
-        namespace: N,
-        name: S,
-    ) -> Result<Self, DomainAnnotationError>
+    pub fn new<N, S>(namespace: N, name: S) -> Result<Self, DomainAnnotationError>
     where
         N: Into<String>,
         S: Into<String>,
@@ -402,8 +394,7 @@ impl DomainAnnotationId {
     /// Returns the canonical `namespace::name` representation.
     #[must_use]
     pub fn canonical_name(&self) -> String {
-        let mut result =
-            String::with_capacity(self.namespace.len() + 2 + self.name.len());
+        let mut result = String::with_capacity(self.namespace.len() + 2 + self.name.len());
 
         result.push_str(&self.namespace);
         result.push_str("::");
@@ -424,15 +415,9 @@ impl DomainAnnotationId {
     /// Extension-specific grammar belongs to the corresponding parser or
     /// semantic registry.
     pub fn validate(&self) -> Result<(), DomainAnnotationError> {
-        validate_identity_component(
-            AnnotationComponent::Namespace,
-            &self.namespace,
-        )?;
+        validate_identity_component(AnnotationComponent::Namespace, &self.namespace)?;
 
-        validate_identity_component(
-            AnnotationComponent::Name,
-            &self.name,
-        )?;
+        validate_identity_component(AnnotationComponent::Name, &self.name)?;
 
         Ok(())
     }
@@ -572,12 +557,7 @@ impl DomainAnnotationValue {
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
-        Self::Path(
-            segments
-                .into_iter()
-                .map(Into::into)
-                .collect(),
-        )
+        Self::Path(segments.into_iter().map(Into::into).collect())
     }
 
     /// Creates an ordered list.
@@ -638,45 +618,27 @@ impl DomainAnnotationValue {
 
         while let Some(value) = stack.pop() {
             match value {
-                Self::Unit
-                | Self::Bool(_)
-                | Self::Char(_)
-                | Self::Expression(_) => {}
+                Self::Unit | Self::Bool(_) | Self::Char(_) | Self::Expression(_) => {}
 
                 Self::Integer(text) => {
-                    validate_value_text(
-                        AnnotationValueComponent::Integer,
-                        text,
-                    )?;
+                    validate_value_text(AnnotationValueComponent::Integer, text)?;
                 }
 
                 Self::Real(text) => {
-                    validate_value_text(
-                        AnnotationValueComponent::Real,
-                        text,
-                    )?;
+                    validate_value_text(AnnotationValueComponent::Real, text)?;
                 }
 
                 Self::String(text) => {
-                    validate_value_text(
-                        AnnotationValueComponent::String,
-                        text,
-                    )?;
+                    validate_value_text(AnnotationValueComponent::String, text)?;
                 }
 
                 Self::Symbol(text) => {
-                    validate_value_text(
-                        AnnotationValueComponent::Symbol,
-                        text,
-                    )?;
+                    validate_value_text(AnnotationValueComponent::Symbol, text)?;
                 }
 
                 Self::Path(segments) => {
                     for segment in segments {
-                        validate_value_text(
-                            AnnotationValueComponent::PathSegment,
-                            segment,
-                        )?;
+                        validate_value_text(AnnotationValueComponent::PathSegment, segment)?;
                     }
                 }
 
@@ -745,10 +707,7 @@ impl DomainAnnotationField {
 
     /// Validates the field.
     pub fn validate(&self) -> Result<(), DomainAnnotationError> {
-        validate_value_text(
-            AnnotationValueComponent::ObjectField,
-            &self.name,
-        )?;
+        validate_value_text(AnnotationValueComponent::ObjectField, &self.name)?;
 
         self.value.validate()
     }
@@ -928,10 +887,7 @@ impl fmt::Display for DomainAnnotationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentityComponent { component } => {
-                write!(
-                    formatter,
-                    "domain annotation {component} cannot be empty"
-                )
+                write!(formatter, "domain annotation {component} cannot be empty")
             }
 
             Self::IdentityBoundaryWhitespace { component } => {
@@ -968,22 +924,15 @@ impl fmt::Display for DomainAnnotationError {
                 )
             }
 
-            Self::MissingSeparator => {
-                formatter.write_str(
-                    "domain annotation identity must contain a `::` namespace separator",
-                )
-            }
+            Self::MissingSeparator => formatter
+                .write_str("domain annotation identity must contain a `::` namespace separator"),
 
             Self::EmptyPathSegment => {
-                formatter.write_str(
-                    "domain annotation path cannot contain an empty segment",
-                )
+                formatter.write_str("domain annotation path cannot contain an empty segment")
             }
 
             Self::EmptyObjectField => {
-                formatter.write_str(
-                    "domain annotation object field name cannot be empty",
-                )
+                formatter.write_str("domain annotation object field name cannot be empty")
             }
 
             Self::DuplicateObjectField { name } => {
@@ -1003,25 +952,19 @@ fn validate_identity_component(
     value: &str,
 ) -> Result<(), DomainAnnotationError> {
     if value.is_empty() {
-        return Err(
-            DomainAnnotationError::EmptyIdentityComponent { component },
-        );
+        return Err(DomainAnnotationError::EmptyIdentityComponent { component });
     }
 
     if value.trim() != value {
-        return Err(
-            DomainAnnotationError::IdentityBoundaryWhitespace { component },
-        );
+        return Err(DomainAnnotationError::IdentityBoundaryWhitespace { component });
     }
 
     for (byte_index, character) in value.char_indices() {
         if character.is_control() {
-            return Err(
-                DomainAnnotationError::IdentityControlCharacter {
-                    component,
-                    byte_index,
-                },
-            );
+            return Err(DomainAnnotationError::IdentityControlCharacter {
+                component,
+                byte_index,
+            });
         }
     }
 
@@ -1033,19 +976,15 @@ fn validate_value_text(
     value: &str,
 ) -> Result<(), DomainAnnotationError> {
     if value.trim() != value {
-        return Err(
-            DomainAnnotationError::ValueBoundaryWhitespace { component },
-        );
+        return Err(DomainAnnotationError::ValueBoundaryWhitespace { component });
     }
 
     for (byte_index, character) in value.char_indices() {
         if character.is_control() {
-            return Err(
-                DomainAnnotationError::ValueControlCharacter {
-                    component,
-                    byte_index,
-                },
-            );
+            return Err(DomainAnnotationError::ValueControlCharacter {
+                component,
+                byte_index,
+            });
         }
     }
 
@@ -1063,17 +1002,13 @@ mod tests {
     #[test]
     fn creates_marker_annotation() {
         let annotation =
-            DomainAnnotation::new("quantum", "resource_independent")
-                .expect("valid annotation");
+            DomainAnnotation::new("quantum", "resource_independent").expect("valid annotation");
 
         assert_eq!(annotation.namespace(), "quantum");
         assert_eq!(annotation.name(), "resource_independent");
         assert!(annotation.is_marker());
         assert!(!annotation.has_value());
-        assert_eq!(
-            annotation.canonical_name(),
-            "quantum::resource_independent"
-        );
+        assert_eq!(annotation.canonical_name(), "quantum::resource_independent");
     }
 
     #[test]
@@ -1088,23 +1023,19 @@ mod tests {
         assert!(annotation.has_value());
         assert_eq!(
             annotation.value(),
-            Some(&DomainAnnotationValue::Integer(
-                "N".to_owned()
-            ))
+            Some(&DomainAnnotationValue::Integer("N".to_owned()))
         );
     }
 
     #[test]
     fn preserves_arbitrary_precision_integer_lexically() {
-        let value = DomainAnnotationValue::integer(
-            "999999999999999999999999999999999999999999999999",
-        );
+        let value =
+            DomainAnnotationValue::integer("999999999999999999999999999999999999999999999999");
 
         assert_eq!(
             value,
             DomainAnnotationValue::Integer(
-                "999999999999999999999999999999999999999999999999"
-                    .to_owned()
+                "999999999999999999999999999999999999999999999999".to_owned()
             )
         );
 
@@ -1113,14 +1044,11 @@ mod tests {
 
     #[test]
     fn preserves_symbolic_resource_size() {
-        let value =
-            DomainAnnotationValue::symbol("logical_qubits");
+        let value = DomainAnnotationValue::symbol("logical_qubits");
 
         assert_eq!(
             value,
-            DomainAnnotationValue::Symbol(
-                "logical_qubits".to_owned()
-            )
+            DomainAnnotationValue::Symbol("logical_qubits".to_owned())
         );
     }
 
@@ -1140,16 +1068,10 @@ mod tests {
     #[test]
     fn supports_arbitrary_object_fields() {
         let value = DomainAnnotationValue::object(vec![
-            DomainAnnotationField::new(
-                "domain",
-                DomainAnnotationValue::symbol("quantum"),
-            )
-            .expect("valid field"),
-            DomainAnnotationField::new(
-                "scale",
-                DomainAnnotationValue::symbol("N"),
-            )
-            .expect("valid field"),
+            DomainAnnotationField::new("domain", DomainAnnotationValue::symbol("quantum"))
+                .expect("valid field"),
+            DomainAnnotationField::new("scale", DomainAnnotationValue::symbol("N"))
+                .expect("valid field"),
         ]);
 
         assert_eq!(value.child_count(), 2);
@@ -1159,16 +1081,10 @@ mod tests {
     #[test]
     fn rejects_duplicate_object_fields() {
         let fields = vec![
-            DomainAnnotationField::new(
-                "mode",
-                DomainAnnotationValue::symbol("adaptive"),
-            )
-            .expect("valid field"),
-            DomainAnnotationField::new(
-                "mode",
-                DomainAnnotationValue::symbol("static"),
-            )
-            .expect("valid field"),
+            DomainAnnotationField::new("mode", DomainAnnotationValue::symbol("adaptive"))
+                .expect("valid field"),
+            DomainAnnotationField::new("mode", DomainAnnotationValue::symbol("static"))
+                .expect("valid field"),
         ];
 
         let mut seen = Vec::<&str>::new();
@@ -1191,25 +1107,16 @@ mod tests {
             .parse()
             .expect("valid identity");
 
-        assert_eq!(
-            identity.namespace(),
-            "quantum.execution"
-        );
+        assert_eq!(identity.namespace(), "quantum.execution");
         assert_eq!(identity.name(), "adaptive");
-        assert_eq!(
-            identity.canonical_name(),
-            "quantum.execution::adaptive"
-        );
+        assert_eq!(identity.canonical_name(), "quantum.execution::adaptive");
     }
 
     #[test]
     fn rejects_missing_identity_separator() {
         let result = "quantum.adaptive".parse::<DomainAnnotationId>();
 
-        assert_eq!(
-            result,
-            Err(DomainAnnotationError::MissingSeparator)
-        );
+        assert_eq!(result, Err(DomainAnnotationError::MissingSeparator));
     }
 
     #[test]
@@ -1238,8 +1145,7 @@ mod tests {
 
     #[test]
     fn rejects_identity_boundary_whitespace() {
-        let result =
-            DomainAnnotationId::new(" quantum", "adaptive");
+        let result = DomainAnnotationId::new(" quantum", "adaptive");
 
         assert!(matches!(
             result,
@@ -1251,8 +1157,7 @@ mod tests {
 
     #[test]
     fn rejects_control_characters() {
-        let result =
-            DomainAnnotationId::new("quantum\n", "adaptive");
+        let result = DomainAnnotationId::new("quantum\n", "adaptive");
 
         assert!(matches!(
             result,
@@ -1266,8 +1171,7 @@ mod tests {
     #[test]
     fn supports_unicode_domain_annotations() {
         let annotation =
-            DomainAnnotation::new("未来", "計算")
-                .expect("unicode annotation should be valid");
+            DomainAnnotation::new("未来", "計算").expect("unicode annotation should be valid");
 
         assert_eq!(annotation.namespace(), "未来");
         assert_eq!(annotation.name(), "計算");
@@ -1279,34 +1183,23 @@ mod tests {
 
         assert_eq!(reference.get(), 42);
         assert_eq!(u64::from(reference), 42);
-        assert_eq!(
-            DomainAnnotationNodeRef::from(42_u64),
-            reference
-        );
+        assert_eq!(DomainAnnotationNodeRef::from(42_u64), reference);
     }
 
     #[test]
     fn expression_reference_is_stable() {
-        let value = DomainAnnotationValue::expression(
-            DomainAnnotationNodeRef::new(123),
-        );
+        let value = DomainAnnotationValue::expression(DomainAnnotationNodeRef::new(123));
 
         assert_eq!(
             value,
-            DomainAnnotationValue::Expression(
-                DomainAnnotationNodeRef::new(123)
-            )
+            DomainAnnotationValue::Expression(DomainAnnotationNodeRef::new(123))
         );
     }
 
     #[test]
     fn deterministic_ordering_is_available() {
-        let a =
-            DomainAnnotationId::new("quantum", "adaptive")
-                .expect("valid identity");
-        let b =
-            DomainAnnotationId::new("quantum", "resource")
-                .expect("valid identity");
+        let a = DomainAnnotationId::new("quantum", "adaptive").expect("valid identity");
+        let b = DomainAnnotationId::new("quantum", "resource").expect("valid identity");
 
         assert!(a < b);
     }
@@ -1320,21 +1213,13 @@ mod tests {
         )
         .expect("valid annotation");
 
-        assert_eq!(
-            annotation.to_string(),
-            "quantum::mode=adaptive"
-        );
+        assert_eq!(annotation.to_string(), "quantum::mode=adaptive");
     }
 
     #[test]
     fn marker_display_contains_only_identity() {
-        let annotation =
-            DomainAnnotation::new("quantum", "adaptive")
-                .expect("valid annotation");
+        let annotation = DomainAnnotation::new("quantum", "adaptive").expect("valid annotation");
 
-        assert_eq!(
-            annotation.to_string(),
-            "quantum::adaptive"
-        );
+        assert_eq!(annotation.to_string(), "quantum::adaptive");
     }
 }

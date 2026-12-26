@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -79,10 +78,7 @@
 use core::fmt;
 
 use super::array::{
-    ClassicalArray,
-    ClassicalArrayError,
-    ClassicalArrayShape,
-    ClassicalArrayStorage,
+    ClassicalArray, ClassicalArrayError, ClassicalArrayShape, ClassicalArrayStorage,
     ClassicalArrayStorageKind,
 };
 
@@ -197,10 +193,7 @@ impl<T> ClassicalMatrix<T> {
     ///
     /// This allocates shape metadata only. It does not allocate `rows ×
     /// columns` element storage.
-    pub fn unmaterialized(
-        rows: usize,
-        columns: usize,
-    ) -> Result<Self, ClassicalMatrixError> {
+    pub fn unmaterialized(rows: usize, columns: usize) -> Result<Self, ClassicalMatrixError> {
         let shape = Self::make_shape(rows, columns)?;
         Ok(Self {
             array: ClassicalArray::unmaterialized(shape),
@@ -211,10 +204,7 @@ impl<T> ClassicalMatrix<T> {
     ///
     /// Only explicitly inserted values are stored. Missing sparse entries
     /// return `None`; this abstraction does not invent default values.
-    pub fn sparse(
-        rows: usize,
-        columns: usize,
-    ) -> Result<Self, ClassicalMatrixError> {
+    pub fn sparse(rows: usize, columns: usize) -> Result<Self, ClassicalMatrixError> {
         let shape = Self::make_shape(rows, columns)?;
         Ok(Self {
             array: ClassicalArray::sparse(shape),
@@ -261,9 +251,7 @@ impl<T> ClassicalMatrix<T> {
     /// shape `0 × 0`, because no column count can be inferred from its input.
     ///
     /// The element vector is reserved fallibly before row contents are moved.
-    pub fn try_from_rows(
-        values: Vec<Vec<T>>,
-    ) -> Result<Self, ClassicalMatrixError> {
+    pub fn try_from_rows(values: Vec<Vec<T>>) -> Result<Self, ClassicalMatrixError> {
         let rows = values.len();
         let columns = values.first().map_or(0, Vec::len);
 
@@ -281,9 +269,8 @@ impl<T> ClassicalMatrix<T> {
         let expected = shape.logical_size()?;
 
         let mut flat = Vec::new();
-        flat.try_reserve_exact(expected).map_err(|_| {
-            ClassicalMatrixError::AllocationFailed { elements: expected }
-        })?;
+        flat.try_reserve_exact(expected)
+            .map_err(|_| ClassicalMatrixError::AllocationFailed { elements: expected })?;
 
         for row in values {
             flat.extend(row);
@@ -297,9 +284,7 @@ impl<T> ClassicalMatrix<T> {
     /// dimensions.
     ///
     /// The array's shape and storage strategy are preserved.
-    pub fn try_from_array(
-        array: ClassicalArray<T>,
-    ) -> Result<Self, ClassicalMatrixError> {
+    pub fn try_from_array(array: ClassicalArray<T>) -> Result<Self, ClassicalMatrixError> {
         if array.shape().rank() != 2 {
             return Err(ClassicalMatrixError::Array(
                 ClassicalArrayError::RankMismatch {
@@ -396,11 +381,7 @@ impl<T> ClassicalMatrix<T> {
     ///
     /// Returns `Ok(None)` for a missing sparse entry or an unmaterialized
     /// matrix. Invalid coordinates return a structured error.
-    pub fn get(
-        &self,
-        row: usize,
-        column: usize,
-    ) -> Result<Option<&T>, ClassicalMatrixError> {
+    pub fn get(&self, row: usize, column: usize) -> Result<Option<&T>, ClassicalMatrixError> {
         self.validate_coordinates(row, column)?;
         Ok(self.array.get(&[row, column])?)
     }
@@ -435,30 +416,19 @@ impl<T> ClassicalMatrix<T> {
     }
 
     /// Reads an element by row-major flat index.
-    pub fn get_flat(
-        &self,
-        index: usize,
-    ) -> Result<Option<&T>, ClassicalMatrixError> {
+    pub fn get_flat(&self, index: usize) -> Result<Option<&T>, ClassicalMatrixError> {
         Ok(self.array.get_flat(index)?)
     }
 
     /// Inserts or replaces an element by row-major flat index.
-    pub fn set_flat(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> Result<Option<T>, ClassicalMatrixError> {
+    pub fn set_flat(&mut self, index: usize, value: T) -> Result<Option<T>, ClassicalMatrixError> {
         Ok(self.array.set_flat(index, value)?)
     }
 
     /// Returns the row-major flat index for valid matrix coordinates.
     ///
     /// This delegates overflow and coordinate checks to the canonical shape.
-    pub fn flat_index(
-        &self,
-        row: usize,
-        column: usize,
-    ) -> Result<usize, ClassicalMatrixError> {
+    pub fn flat_index(&self, row: usize, column: usize) -> Result<usize, ClassicalMatrixError> {
         self.validate_coordinates(row, column)?;
         Ok(self.array.shape().flatten(&[row, column])?)
     }
@@ -472,10 +442,7 @@ impl<T> ClassicalMatrix<T> {
     /// Each item is `None` if the matrix is sparse and that coordinate is
     /// absent, or if the matrix is unmaterialized. The result has one item
     /// per column and reserves its output storage fallibly.
-    pub fn try_row(
-        &self,
-        row: usize,
-    ) -> Result<Vec<Option<&T>>, ClassicalMatrixError> {
+    pub fn try_row(&self, row: usize) -> Result<Vec<Option<&T>>, ClassicalMatrixError> {
         if row >= self.rows() {
             return Err(ClassicalMatrixError::RowOutOfBounds {
                 row,
@@ -486,9 +453,9 @@ impl<T> ClassicalMatrix<T> {
         let columns = self.columns();
         let mut result = Vec::new();
 
-        result.try_reserve_exact(columns).map_err(|_| {
-            ClassicalMatrixError::AllocationFailed { elements: columns }
-        })?;
+        result
+            .try_reserve_exact(columns)
+            .map_err(|_| ClassicalMatrixError::AllocationFailed { elements: columns })?;
 
         for column in 0..columns {
             result.push(self.array.get(&[row, column])?);
@@ -502,10 +469,7 @@ impl<T> ClassicalMatrix<T> {
     /// Each item is `None` for an absent sparse entry or unmaterialized
     /// storage. The result has one item per row and reserves its output
     /// storage fallibly.
-    pub fn try_column(
-        &self,
-        column: usize,
-    ) -> Result<Vec<Option<&T>>, ClassicalMatrixError> {
+    pub fn try_column(&self, column: usize) -> Result<Vec<Option<&T>>, ClassicalMatrixError> {
         if column >= self.columns() {
             return Err(ClassicalMatrixError::ColumnOutOfBounds {
                 column,
@@ -516,9 +480,9 @@ impl<T> ClassicalMatrix<T> {
         let rows = self.rows();
         let mut result = Vec::new();
 
-        result.try_reserve_exact(rows).map_err(|_| {
-            ClassicalMatrixError::AllocationFailed { elements: rows }
-        })?;
+        result
+            .try_reserve_exact(rows)
+            .map_err(|_| ClassicalMatrixError::AllocationFailed { elements: rows })?;
 
         for row in 0..rows {
             result.push(self.array.get(&[row, column])?);
@@ -546,16 +510,12 @@ impl<T> ClassicalMatrix<T> {
                     ClassicalArrayError::StorageNotMaterialized,
                 ))
             }
-            ClassicalArrayStorage::Sparse(_) => {
-                Err(ClassicalMatrixError::Array(
-                    ClassicalArrayError::StorageNotMaterialized,
-                ))
-            }
-            ClassicalArrayStorage::Unmaterialized => {
-                Err(ClassicalMatrixError::Array(
-                    ClassicalArrayError::StorageNotMaterialized,
-                ))
-            }
+            ClassicalArrayStorage::Sparse(_) => Err(ClassicalMatrixError::Array(
+                ClassicalArrayError::StorageNotMaterialized,
+            )),
+            ClassicalArrayStorage::Unmaterialized => Err(ClassicalMatrixError::Array(
+                ClassicalArrayError::StorageNotMaterialized,
+            )),
         }
     }
 
@@ -571,9 +531,9 @@ impl<T> ClassicalMatrix<T> {
         // subsequent dimension and indexing semantics.
         let mut dimensions = Vec::new();
 
-        dimensions.try_reserve_exact(2).map_err(|_| {
-            ClassicalMatrixError::AllocationFailed { elements: 2 }
-        })?;
+        dimensions
+            .try_reserve_exact(2)
+            .map_err(|_| ClassicalMatrixError::AllocationFailed { elements: 2 })?;
 
         dimensions.push(rows);
         dimensions.push(columns);
@@ -581,11 +541,7 @@ impl<T> ClassicalMatrix<T> {
         Ok(ClassicalArrayShape::new(dimensions)?)
     }
 
-    fn validate_coordinates(
-        &self,
-        row: usize,
-        column: usize,
-    ) -> Result<(), ClassicalMatrixError> {
+    fn validate_coordinates(&self, row: usize, column: usize) -> Result<(), ClassicalMatrixError> {
         if row >= self.rows() {
             return Err(ClassicalMatrixError::RowOutOfBounds {
                 row,
@@ -627,9 +583,7 @@ mod tests {
 
     #[test]
     fn constructs_and_indexes_dense_matrix() {
-        let matrix =
-            ClassicalMatrix::from_row_major(2, 3, vec![1, 2, 3, 4, 5, 6])
-                .unwrap();
+        let matrix = ClassicalMatrix::from_row_major(2, 3, vec![1, 2, 3, 4, 5, 6]).unwrap();
 
         assert_eq!(matrix.shape(), (2, 3));
         assert_eq!(matrix.logical_size(), Ok(6));
@@ -655,8 +609,7 @@ mod tests {
 
     #[test]
     fn reports_row_and_column_bounds() {
-        let matrix =
-            ClassicalMatrix::from_row_major(2, 2, vec![1, 2, 3, 4]).unwrap();
+        let matrix = ClassicalMatrix::from_row_major(2, 2, vec![1, 2, 3, 4]).unwrap();
 
         assert!(matches!(
             matrix.get(2, 0),
@@ -699,9 +652,7 @@ mod tests {
 
     #[test]
     fn constructs_from_rows() {
-        let matrix =
-            ClassicalMatrix::try_from_rows(vec![vec![1, 2], vec![3, 4]])
-                .unwrap();
+        let matrix = ClassicalMatrix::try_from_rows(vec![vec![1, 2], vec![3, 4]]).unwrap();
 
         assert_eq!(matrix.shape(), (2, 2));
         assert_eq!(matrix.get(1, 0), Ok(Some(&3)));
@@ -709,8 +660,7 @@ mod tests {
 
     #[test]
     fn rejects_ragged_rows() {
-        let result =
-            ClassicalMatrix::try_from_rows(vec![vec![1, 2], vec![3]]);
+        let result = ClassicalMatrix::try_from_rows(vec![vec![1, 2], vec![3]]);
 
         assert!(matches!(
             result,
@@ -739,11 +689,9 @@ mod tests {
         let matrix = ClassicalMatrix::try_from_array(array).unwrap();
         assert_eq!(matrix.shape(), (2, 2));
 
-        let one_dimensional_shape =
-            ClassicalArrayShape::new(vec![4]).unwrap();
+        let one_dimensional_shape = ClassicalArrayShape::new(vec![4]).unwrap();
         let one_dimensional =
-            ClassicalArray::from_dense(one_dimensional_shape, vec![1, 2, 3, 4])
-                .unwrap();
+            ClassicalArray::from_dense(one_dimensional_shape, vec![1, 2, 3, 4]).unwrap();
 
         assert!(matches!(
             ClassicalMatrix::try_from_array(one_dimensional),
@@ -758,8 +706,7 @@ mod tests {
 
     #[test]
     fn dense_constructor_uses_row_major_indices() {
-        let matrix =
-            ClassicalMatrix::try_dense_with(2, 3, |index| index).unwrap();
+        let matrix = ClassicalMatrix::try_dense_with(2, 3, |index| index).unwrap();
 
         assert_eq!(matrix.get(0, 0), Ok(Some(&0)));
         assert_eq!(matrix.get(0, 2), Ok(Some(&2)));
@@ -778,8 +725,7 @@ mod tests {
 
     #[test]
     fn can_round_trip_through_the_array_boundary() {
-        let matrix =
-            ClassicalMatrix::from_row_major(1, 2, vec![8, 13]).unwrap();
+        let matrix = ClassicalMatrix::from_row_major(1, 2, vec![8, 13]).unwrap();
 
         let array = matrix.into_array();
         let matrix = ClassicalMatrix::try_from_array(array).unwrap();

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -77,21 +76,11 @@ use crate::hybrid::config::{BudgetKind, HybridConfig};
 use crate::hybrid::domain::composition::DomainComposition;
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::ids::{
-    DomainInstanceId,
-    HybridDependencyId,
-    HybridEdgeId,
-    HybridGraphId,
-    HybridNodeId,
-    IdAllocator,
+    DomainInstanceId, HybridDependencyId, HybridEdgeId, HybridGraphId, HybridNodeId, IdAllocator,
     IdError,
 };
 
-use super::edges::{
-    EdgeKind,
-    EdgeValidationReport,
-    HybridEdge,
-    HybridEdgeSet,
-};
+use super::edges::{EdgeKind, EdgeValidationReport, HybridEdge, HybridEdgeSet};
 use super::model::{CanonicalIrRef, HybridGraph, HybridNode};
 
 /// A validated graph and its separately owned dependency edges.
@@ -141,9 +130,7 @@ impl BuiltHybridGraph {
 
     /// Consume the result and return all constructed parts.
     #[must_use]
-    pub fn into_parts_with_report(
-        self,
-    ) -> (HybridGraph, HybridEdgeSet, EdgeValidationReport) {
+    pub fn into_parts_with_report(self) -> (HybridGraph, HybridEdgeSet, EdgeValidationReport) {
         (self.graph, self.edges, self.edge_validation)
     }
 }
@@ -287,14 +274,8 @@ impl HybridGraphBuilder {
         self.reserve_work(1)?;
 
         let id = self.allocate_node_id()?;
-        let node = HybridNode::new(
-            id,
-            domain_instance,
-            operation,
-            label,
-            metadata,
-        )
-        .map_err(|error| error.in_component("hybrid graph builder add_node"))?;
+        let node = HybridNode::new(id, domain_instance, operation, label, metadata)
+            .map_err(|error| error.in_component("hybrid graph builder add_node"))?;
 
         self.insert_node_after_checks(node)
     }
@@ -306,10 +287,7 @@ impl HybridGraphBuilder {
     ///
     /// This method preserves the caller's identity. It does not allocate a
     /// replacement ID or silently repair an invalid reference.
-    pub fn insert_node(
-        &mut self,
-        node: HybridNode,
-    ) -> Result<HybridNodeId, HybridError> {
+    pub fn insert_node(&mut self, node: HybridNode) -> Result<HybridNodeId, HybridError> {
         self.check_node_budget(self.nodes.len().saturating_add(1))?;
         self.reserve_work(1)?;
         self.insert_node_after_checks(node)
@@ -337,15 +315,8 @@ impl HybridGraphBuilder {
         let edge_id = self.allocate_edge_id()?;
         let dependency_id = self.allocate_dependency_id()?;
 
-        let edge = HybridEdge::new(
-            edge_id,
-            dependency_id,
-            source,
-            target,
-            kind,
-            metadata,
-        )
-        .map_err(|error| error.in_component("hybrid graph builder add_edge"))?;
+        let edge = HybridEdge::new(edge_id, dependency_id, source, target, kind, metadata)
+            .map_err(|error| error.in_component("hybrid graph builder add_edge"))?;
 
         self.insert_edge_after_checks(edge)
     }
@@ -354,10 +325,7 @@ impl HybridGraphBuilder {
     ///
     /// Endpoints must already exist in this builder. Duplicate edge and
     /// dependency identities are rejected.
-    pub fn insert_edge(
-        &mut self,
-        edge: HybridEdge,
-    ) -> Result<HybridEdgeId, HybridError> {
+    pub fn insert_edge(&mut self, edge: HybridEdge) -> Result<HybridEdgeId, HybridError> {
         self.check_edge_budget(self.edges.len().saturating_add(1))?;
         self.reserve_work(1)?;
         self.check_edge_endpoints(edge.source(), edge.target())?;
@@ -403,10 +371,7 @@ impl HybridGraphBuilder {
         })
     }
 
-    fn insert_node_after_checks(
-        &mut self,
-        node: HybridNode,
-    ) -> Result<HybridNodeId, HybridError> {
+    fn insert_node_after_checks(&mut self, node: HybridNode) -> Result<HybridNodeId, HybridError> {
         node.validate()
             .map_err(|error| error.in_component("hybrid graph builder node validation"))?;
 
@@ -440,10 +405,7 @@ impl HybridGraphBuilder {
         Ok(id)
     }
 
-    fn insert_edge_after_checks(
-        &mut self,
-        edge: HybridEdge,
-    ) -> Result<HybridEdgeId, HybridError> {
+    fn insert_edge_after_checks(&mut self, edge: HybridEdge) -> Result<HybridEdgeId, HybridError> {
         edge.validate()
             .map_err(|error| error.in_component("hybrid graph builder edge validation"))?;
 
@@ -625,8 +587,8 @@ mod tests {
         )
         .expect("valid domain instance");
 
-        let composition = DomainComposition::new(graph_id, vec![instance])
-            .expect("valid composition");
+        let composition =
+            DomainComposition::new(graph_id, vec![instance]).expect("valid composition");
 
         (graph_id, composition, instance_id)
     }
@@ -639,12 +601,8 @@ mod tests {
         let allocator = IdAllocator::new();
         let (_, composition, domain_instance) = composition(&allocator);
 
-        let builder = HybridGraphBuilder::new(
-            composition,
-            allocator,
-            HybridConfig::default(),
-        )
-        .expect("valid builder");
+        let builder = HybridGraphBuilder::new(composition, allocator, HybridConfig::default())
+            .expect("valid builder");
 
         (builder, domain_instance)
     }
@@ -711,12 +669,7 @@ mod tests {
             crate::hybrid::ids::IdComponent::new(999).expect("non-zero ID"),
         ));
 
-        let result = builder.add_edge(
-            source,
-            unknown,
-            EdgeKind::Control,
-            BTreeMap::new(),
-        );
+        let result = builder.add_edge(source, unknown, EdgeKind::Control, BTreeMap::new());
 
         assert!(result.is_err());
         assert_eq!(builder.edge_count(), 0);
@@ -762,8 +715,7 @@ mod tests {
         };
 
         let mut builder =
-            HybridGraphBuilder::new(composition, allocator, config)
-                .expect("valid builder");
+            HybridGraphBuilder::new(composition, allocator, config).expect("valid builder");
 
         builder
             .add_node(domain_instance, operation("one"), None, BTreeMap::new())
@@ -797,12 +749,8 @@ mod tests {
     fn graph_metadata_is_deterministic() {
         let (mut builder, _) = builder();
 
-        builder
-            .set_metadata("z-key", "last")
-            .expect("metadata");
-        builder
-            .set_metadata("a-key", "first")
-            .expect("metadata");
+        builder.set_metadata("z-key", "last").expect("metadata");
+        builder.set_metadata("a-key", "first").expect("metadata");
 
         let built = builder.build().expect("valid graph");
 
@@ -818,27 +766,25 @@ mod tests {
             crate::hybrid::ids::IdComponent::new(77).expect("non-zero ID"),
         ));
 
-        assert!(
-            builder
-                .insert_edge(
-                    HybridEdge::new(
-                        crate::hybrid::ids::HybridEdgeId::new(GraphScopedId::new(
-                            builder.graph_id(),
-                            crate::hybrid::ids::IdComponent::new(78).expect("non-zero ID"),
-                        )),
-                        crate::hybrid::ids::HybridDependencyId::new(GraphScopedId::new(
-                            builder.graph_id(),
-                            crate::hybrid::ids::IdComponent::new(79).expect("non-zero ID"),
-                        )),
-                        invalid,
-                        invalid,
-                        EdgeKind::Control,
-                        BTreeMap::new(),
-                    )
-                    .expect("edge-local validation"),
+        assert!(builder
+            .insert_edge(
+                HybridEdge::new(
+                    crate::hybrid::ids::HybridEdgeId::new(GraphScopedId::new(
+                        builder.graph_id(),
+                        crate::hybrid::ids::IdComponent::new(78).expect("non-zero ID"),
+                    )),
+                    crate::hybrid::ids::HybridDependencyId::new(GraphScopedId::new(
+                        builder.graph_id(),
+                        crate::hybrid::ids::IdComponent::new(79).expect("non-zero ID"),
+                    )),
+                    invalid,
+                    invalid,
+                    EdgeKind::Control,
+                    BTreeMap::new(),
                 )
-                .is_err()
-        );
+                .expect("edge-local validation"),
+            )
+            .is_err());
         assert_eq!(builder.edge_count(), 0);
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -79,8 +78,7 @@ use std::collections::BTreeSet;
 use std::error::Error;
 
 use crate::classical::types::aggregate::{
-    AggregateField, AggregateKind, AggregateMemberType, AggregateTypeDescriptor,
-    AggregateVariant,
+    AggregateField, AggregateKind, AggregateMemberType, AggregateTypeDescriptor, AggregateVariant,
 };
 use crate::classical::types::scalar::ScalarTypeDescriptor;
 
@@ -252,11 +250,11 @@ impl AggregateLoweringPlan {
         descriptor: &AggregateTypeDescriptor,
         options: &AggregateLoweringOptions,
     ) -> AggregateLoweringResult<Self> {
-        descriptor
-            .validate()
-            .map_err(|error| AggregateLoweringError::InvalidAggregateDescriptor {
+        descriptor.validate().map_err(|error| {
+            AggregateLoweringError::InvalidAggregateDescriptor {
                 message: error.to_string(),
-            })?;
+            }
+        })?;
 
         let mut plan = Self {
             root: 0,
@@ -322,19 +320,16 @@ impl AggregateLoweringPlan {
             }
 
             if let AggregateKind::Extension(name) = &node.kind {
-                plan.obligations.insert(
-                    AggregateLoweringObligation::ResolveExtensionSemantics {
+                plan.obligations
+                    .insert(AggregateLoweringObligation::ResolveExtensionSemantics {
                         name: name.clone(),
-                    },
-                );
+                    });
             }
 
             let destination = plan
                 .nodes
                 .get_mut(item.node)
-                .ok_or(AggregateLoweringError::InvalidPlanNodeIndex {
-                    index: item.node,
-                })?;
+                .ok_or(AggregateLoweringError::InvalidPlanNodeIndex { index: item.node })?;
 
             *destination = node;
         }
@@ -390,9 +385,7 @@ impl AggregateLoweringPlan {
         let root = self
             .nodes
             .get(self.root)
-            .ok_or(AggregateLoweringError::InvalidPlanNodeIndex {
-                index: self.root,
-            })?;
+            .ok_or(AggregateLoweringError::InvalidPlanNodeIndex { index: self.root })?;
 
         if self.nodes.is_empty() {
             return Err(AggregateLoweringError::EmptyPlan);
@@ -417,16 +410,11 @@ impl AggregateLoweringPlan {
         Ok(())
     }
 
-    fn validate_member(
-        &self,
-        member: &AggregateMemberPlan,
-    ) -> AggregateLoweringResult<()> {
+    fn validate_member(&self, member: &AggregateMemberPlan) -> AggregateLoweringResult<()> {
         match member {
             AggregateMemberPlan::Nested { node } => {
                 if self.nodes.get(*node).is_none() {
-                    return Err(AggregateLoweringError::InvalidPlanNodeIndex {
-                        index: *node,
-                    });
+                    return Err(AggregateLoweringError::InvalidPlanNodeIndex { index: *node });
                 }
             }
             AggregateMemberPlan::Scalar(scalar) => {
@@ -504,11 +492,8 @@ impl AggregateLoweringPlan {
                     return Err(AggregateLoweringError::InvalidNamedTypeReference);
                 }
 
-                self.obligations.insert(
-                    AggregateLoweringObligation::ResolveNamedType {
-                        name: name.clone(),
-                    },
-                );
+                self.obligations
+                    .insert(AggregateLoweringObligation::ResolveNamedType { name: name.clone() });
 
                 Ok(AggregateMemberPlan::Named { name: name.clone() })
             }
@@ -548,11 +533,7 @@ impl AggregateLoweringPlan {
         }
     }
 
-    fn charge_work(
-        &mut self,
-        requested: u64,
-        budget: Option<u64>,
-    ) -> AggregateLoweringResult<()> {
+    fn charge_work(&mut self, requested: u64, budget: Option<u64>) -> AggregateLoweringResult<()> {
         let next = self
             .charged_work
             .checked_add(requested)
@@ -635,9 +616,7 @@ impl fmt::Display for AggregateLoweringError {
             Self::InvalidNamedTypeReference => {
                 formatter.write_str("aggregate contains an empty named type reference")
             }
-            Self::EmptyPlan => {
-                formatter.write_str("aggregate lowering plan has no root node")
-            }
+            Self::EmptyPlan => formatter.write_str("aggregate lowering plan has no root node"),
             Self::InvalidPlanNodeIndex { index } => {
                 write!(formatter, "aggregate plan node index {index} is invalid")
             }
@@ -668,9 +647,7 @@ mod tests {
     use crate::classical::types::aggregate::{
         AggregateField, AggregateMemberType, AggregateTypeDescriptor, AggregateVariant,
     };
-    use crate::classical::types::scalar::{
-        ScalarKind, ScalarTypeDescriptor, ScalarWidth,
-    };
+    use crate::classical::types::scalar::{ScalarKind, ScalarTypeDescriptor, ScalarWidth};
 
     fn scalar() -> AggregateMemberType {
         AggregateMemberType::Scalar(
@@ -689,14 +666,10 @@ mod tests {
 
     #[test]
     fn empty_tuple_is_preserved() {
-        let descriptor =
-            AggregateTypeDescriptor::tuple(Vec::new()).expect("empty tuple is valid");
+        let descriptor = AggregateTypeDescriptor::tuple(Vec::new()).expect("empty tuple is valid");
 
-        let plan = AggregateLoweringPlan::build(
-            &descriptor,
-            &AggregateLoweringOptions::default(),
-        )
-        .expect("plan construction");
+        let plan = AggregateLoweringPlan::build(&descriptor, &AggregateLoweringOptions::default())
+            .expect("plan construction");
 
         assert_eq!(plan.root(), 0);
         assert_eq!(plan.nodes().len(), 1);
@@ -711,11 +684,8 @@ mod tests {
         ])
         .expect("valid structure");
 
-        let plan = AggregateLoweringPlan::build(
-            &descriptor,
-            &AggregateLoweringOptions::default(),
-        )
-        .expect("plan construction");
+        let plan = AggregateLoweringPlan::build(&descriptor, &AggregateLoweringOptions::default())
+            .expect("plan construction");
 
         let root = plan.node(plan.root()).expect("root");
         assert_eq!(root.fields().len(), 2);
@@ -725,41 +695,34 @@ mod tests {
 
     #[test]
     fn named_types_are_retained_as_obligations() {
-        let descriptor = AggregateTypeDescriptor::tuple(vec![
-            AggregateField::positional(named("package::Record")),
-        ])
+        let descriptor = AggregateTypeDescriptor::tuple(vec![AggregateField::positional(named(
+            "package::Record",
+        ))])
         .expect("valid tuple");
 
-        let plan = AggregateLoweringPlan::build(
-            &descriptor,
-            &AggregateLoweringOptions::default(),
-        )
-        .expect("plan construction");
+        let plan = AggregateLoweringPlan::build(&descriptor, &AggregateLoweringOptions::default())
+            .expect("plan construction");
 
-        assert!(plan.obligations().contains(
-            &AggregateLoweringObligation::ResolveNamedType {
+        assert!(plan
+            .obligations()
+            .contains(&AggregateLoweringObligation::ResolveNamedType {
                 name: "package::Record".to_owned(),
-            }
-        ));
+            }));
     }
 
     #[test]
     fn nested_aggregate_is_flattened_without_losing_its_kind() {
-        let inner = AggregateTypeDescriptor::tuple(vec![
-            AggregateField::positional(scalar()),
-        ])
-        .expect("inner tuple");
+        let inner = AggregateTypeDescriptor::tuple(vec![AggregateField::positional(scalar())])
+            .expect("inner tuple");
 
-        let outer = AggregateTypeDescriptor::structure(vec![
-            field("payload", AggregateMemberType::aggregate(inner.clone())),
-        ])
+        let outer = AggregateTypeDescriptor::structure(vec![field(
+            "payload",
+            AggregateMemberType::aggregate(inner.clone()),
+        )])
         .expect("outer structure");
 
-        let plan = AggregateLoweringPlan::build(
-            &outer,
-            &AggregateLoweringOptions::default(),
-        )
-        .expect("plan construction");
+        let plan = AggregateLoweringPlan::build(&outer, &AggregateLoweringOptions::default())
+            .expect("plan construction");
 
         assert_eq!(plan.nodes().len(), 2);
 
@@ -775,21 +738,15 @@ mod tests {
     fn variants_and_payload_order_are_preserved() {
         let variant = AggregateVariant::new(
             "Present",
-            vec![
-                field("left", scalar()),
-                field("right", named("RightType")),
-            ],
+            vec![field("left", scalar()), field("right", named("RightType"))],
         )
         .expect("valid variant");
 
         let descriptor =
             AggregateTypeDescriptor::tagged_union(vec![variant]).expect("tagged union");
 
-        let plan = AggregateLoweringPlan::build(
-            &descriptor,
-            &AggregateLoweringOptions::default(),
-        )
-        .expect("plan construction");
+        let plan = AggregateLoweringPlan::build(&descriptor, &AggregateLoweringOptions::default())
+            .expect("plan construction");
 
         let root = plan.node(plan.root()).expect("root");
         assert_eq!(root.variants()[0].name(), "Present");
@@ -805,11 +762,8 @@ mod tests {
         ])
         .expect("valid union");
 
-        let plan = AggregateLoweringPlan::build(
-            &descriptor,
-            &AggregateLoweringOptions::default(),
-        )
-        .expect("plan construction");
+        let plan = AggregateLoweringPlan::build(&descriptor, &AggregateLoweringOptions::default())
+            .expect("plan construction");
 
         assert!(plan
             .obligations()
@@ -825,11 +779,8 @@ mod tests {
         )
         .expect("extension descriptor");
 
-        let plan = AggregateLoweringPlan::build(
-            &descriptor,
-            &AggregateLoweringOptions::default(),
-        )
-        .expect("plan construction");
+        let plan = AggregateLoweringPlan::build(&descriptor, &AggregateLoweringOptions::default())
+            .expect("plan construction");
 
         assert!(plan.obligations().contains(
             &AggregateLoweringObligation::ResolveExtensionSemantics {
@@ -876,18 +827,14 @@ mod tests {
 
     #[test]
     fn plan_validation_checks_nested_indices() {
-        let descriptor =
-            AggregateTypeDescriptor::tuple(vec![AggregateField::positional(scalar())])
-                .expect("valid tuple");
+        let descriptor = AggregateTypeDescriptor::tuple(vec![AggregateField::positional(scalar())])
+            .expect("valid tuple");
 
-        let mut plan = AggregateLoweringPlan::build(
-            &descriptor,
-            &AggregateLoweringOptions::default(),
-        )
-        .expect("plan construction");
+        let mut plan =
+            AggregateLoweringPlan::build(&descriptor, &AggregateLoweringOptions::default())
+                .expect("plan construction");
 
-        plan.nodes[0].fields[0].member =
-            AggregateMemberPlan::Nested { node: usize::MAX };
+        plan.nodes[0].fields[0].member = AggregateMemberPlan::Nested { node: usize::MAX };
 
         assert!(matches!(
             plan.validate(),
@@ -897,15 +844,11 @@ mod tests {
 
     #[test]
     fn layout_remains_an_explicit_follow_up() {
-        let descriptor =
-            AggregateTypeDescriptor::tuple(vec![AggregateField::positional(scalar())])
-                .expect("valid tuple");
+        let descriptor = AggregateTypeDescriptor::tuple(vec![AggregateField::positional(scalar())])
+            .expect("valid tuple");
 
-        let plan = AggregateLoweringPlan::build(
-            &descriptor,
-            &AggregateLoweringOptions::default(),
-        )
-        .expect("plan construction");
+        let plan = AggregateLoweringPlan::build(&descriptor, &AggregateLoweringOptions::default())
+            .expect("plan construction");
 
         assert!(plan
             .obligations()

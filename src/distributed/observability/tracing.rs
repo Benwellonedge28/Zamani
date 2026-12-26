@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -79,20 +78,11 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
-use crate::distributed::ids::{
-    CorrelationId,
-    IdAllocator,
-    IdError,
-    SpanId,
-};
+use crate::distributed::ids::{CorrelationId, IdAllocator, IdError, SpanId};
 
-use crate::distributed::observability::events::{
-    EventTimestamp,
-};
+use crate::distributed::observability::events::EventTimestamp;
 
-use crate::distributed::transport::messages::{
-    MessageExtensions,
-};
+use crate::distributed::transport::messages::MessageExtensions;
 
 /// Namespaced transport extension key used to propagate trace context.
 pub const TRACE_CONTEXT_EXTENSION: &str = "zamani.tracing.context";
@@ -144,13 +134,9 @@ impl TraceErrorKind {
             Self::InvalidMetadata => "tracing.invalid_metadata",
             Self::IdentityAllocation => "tracing.identity_allocation",
             Self::ClockUnavailable => "tracing.clock_unavailable",
-            Self::PropagationBudgetExceeded => {
-                "tracing.propagation_budget_exceeded"
-            }
+            Self::PropagationBudgetExceeded => "tracing.propagation_budget_exceeded",
             Self::Serialization => "tracing.serialization",
-            Self::ExporterRegistryUnavailable => {
-                "tracing.exporter_registry_unavailable"
-            }
+            Self::ExporterRegistryUnavailable => "tracing.exporter_registry_unavailable",
             Self::ExportFailure => "tracing.export_failure",
             Self::SpanAlreadyEnded => "tracing.span_already_ended",
             Self::SamplingFailure => "tracing.sampling_failure",
@@ -173,17 +159,11 @@ impl TraceError {
     /// Construct an error without additional provider-specific information.
     #[must_use]
     pub const fn new(kind: TraceErrorKind) -> Self {
-        Self {
-            kind,
-            code: None,
-        }
+        Self { kind, code: None }
     }
 
     /// Construct an error with a non-sensitive machine-readable code.
-    pub fn with_code(
-        kind: TraceErrorKind,
-        code: impl Into<String>,
-    ) -> TraceResult<Self> {
+    pub fn with_code(kind: TraceErrorKind, code: impl Into<String>) -> TraceResult<Self> {
         let code = code.into();
 
         if !valid_identifier(&code) {
@@ -236,8 +216,7 @@ impl From<serde_json::Error> for TraceError {
 }
 
 fn valid_identifier(value: &str) -> bool {
-    !value.trim().is_empty()
-        && !value.chars().any(char::is_control)
+    !value.trim().is_empty() && !value.chars().any(char::is_control)
 }
 
 // =============================================================================
@@ -347,14 +326,9 @@ impl TraceContext {
     ///
     /// `maximum_bytes` is supplied by the caller's operational policy.
     /// It is not a universal language or protocol ceiling.
-    pub fn decode(
-        bytes: &[u8],
-        maximum_bytes: Option<usize>,
-    ) -> TraceResult<Self> {
+    pub fn decode(bytes: &[u8], maximum_bytes: Option<usize>) -> TraceResult<Self> {
         if maximum_bytes.is_some_and(|limit| bytes.len() > limit) {
-            return Err(TraceError::new(
-                TraceErrorKind::PropagationBudgetExceeded,
-            ));
+            return Err(TraceError::new(TraceErrorKind::PropagationBudgetExceeded));
         }
 
         let context: Self = serde_json::from_slice(bytes)?;
@@ -378,10 +352,7 @@ pub fn inject_context(
 ) -> TraceResult<()> {
     context.validate()?;
 
-    extensions.insert(
-        TRACE_CONTEXT_EXTENSION.to_owned(),
-        context.encode()?,
-    );
+    extensions.insert(TRACE_CONTEXT_EXTENSION.to_owned(), context.encode()?);
 
     Ok(())
 }
@@ -395,10 +366,7 @@ pub fn extract_context(
     maximum_bytes: Option<usize>,
 ) -> TraceResult<Option<TraceContext>> {
     match extensions.get(TRACE_CONTEXT_EXTENSION) {
-        Some(bytes) => Ok(Some(TraceContext::decode(
-            bytes,
-            maximum_bytes,
-        )?)),
+        Some(bytes) => Ok(Some(TraceContext::decode(bytes, maximum_bytes)?)),
         None => Ok(None),
     }
 }
@@ -541,11 +509,7 @@ pub enum SamplingDecision {
 /// placement, retries, or distributed correctness.
 pub trait SpanSampler: Send + Sync + fmt::Debug {
     /// Decide how a new span should be instrumented.
-    fn decide(
-        &self,
-        name: &str,
-        parent: Option<&TraceContext>,
-    ) -> TraceResult<SamplingDecision>;
+    fn decide(&self, name: &str, parent: Option<&TraceContext>) -> TraceResult<SamplingDecision>;
 }
 
 /// Sampling policy that records every span.
@@ -553,11 +517,7 @@ pub trait SpanSampler: Send + Sync + fmt::Debug {
 pub struct AlwaysRecord;
 
 impl SpanSampler for AlwaysRecord {
-    fn decide(
-        &self,
-        _name: &str,
-        _parent: Option<&TraceContext>,
-    ) -> TraceResult<SamplingDecision> {
+    fn decide(&self, _name: &str, _parent: Option<&TraceContext>) -> TraceResult<SamplingDecision> {
         Ok(SamplingDecision::Record)
     }
 }
@@ -567,11 +527,7 @@ impl SpanSampler for AlwaysRecord {
 pub struct PropagateOnly;
 
 impl SpanSampler for PropagateOnly {
-    fn decide(
-        &self,
-        _name: &str,
-        _parent: Option<&TraceContext>,
-    ) -> TraceResult<SamplingDecision> {
+    fn decide(&self, _name: &str, _parent: Option<&TraceContext>) -> TraceResult<SamplingDecision> {
         Ok(SamplingDecision::PropagateOnly)
     }
 }
@@ -648,10 +604,7 @@ impl Tracer {
     /// An explicit allocator allows the application to control namespace
     /// assignment and coordinate identity policy across its processes.
     #[must_use]
-    pub fn new(
-        ids: IdAllocator,
-        sampler: Arc<dyn SpanSampler>,
-    ) -> Self {
+    pub fn new(ids: IdAllocator, sampler: Arc<dyn SpanSampler>) -> Self {
         Self {
             inner: Arc::new(TracerInner {
                 ids,
@@ -666,9 +619,7 @@ impl Tracer {
     /// The allocator namespace is probabilistically unique. Applications
     /// requiring coordinated identity allocation should use `new`.
     #[must_use]
-    pub fn with_fresh_namespace(
-        sampler: Arc<dyn SpanSampler>,
-    ) -> Self {
+    pub fn with_fresh_namespace(sampler: Arc<dyn SpanSampler>) -> Self {
         Self::new(IdAllocator::new(), sampler)
     }
 
@@ -676,13 +627,12 @@ impl Tracer {
     ///
     /// Exporters are called outside the registry lock. An exporter may
     /// therefore interact with the registry without holding its lock.
-    pub fn register_exporter(
-        &self,
-        exporter: Arc<dyn SpanExporter>,
-    ) -> TraceResult<()> {
-        let mut exporters = self.inner.exporters.write().map_err(|_| {
-            TraceError::new(TraceErrorKind::ExporterRegistryUnavailable)
-        })?;
+    pub fn register_exporter(&self, exporter: Arc<dyn SpanExporter>) -> TraceResult<()> {
+        let mut exporters = self
+            .inner
+            .exporters
+            .write()
+            .map_err(|_| TraceError::new(TraceErrorKind::ExporterRegistryUnavailable))?;
 
         exporters.push(exporter);
         Ok(())
@@ -690,18 +640,17 @@ impl Tracer {
 
     /// Return the current number of registered exporters.
     pub fn exporter_count(&self) -> TraceResult<usize> {
-        let exporters = self.inner.exporters.read().map_err(|_| {
-            TraceError::new(TraceErrorKind::ExporterRegistryUnavailable)
-        })?;
+        let exporters = self
+            .inner
+            .exporters
+            .read()
+            .map_err(|_| TraceError::new(TraceErrorKind::ExporterRegistryUnavailable))?;
 
         Ok(exporters.len())
     }
 
     /// Start a root span with a newly allocated trace identity.
-    pub fn start_root(
-        &self,
-        name: impl Into<String>,
-    ) -> TraceResult<SpanStart> {
+    pub fn start_root(&self, name: impl Into<String>) -> TraceResult<SpanStart> {
         self.start_span(name, None)
     }
 
@@ -738,21 +687,13 @@ impl Tracer {
 
         let span_id = self.inner.ids.span_id()?;
 
-        let flags = TraceFlags::new(matches!(
-            decision,
-            SamplingDecision::Record
-        ));
+        let flags = TraceFlags::new(matches!(decision, SamplingDecision::Record));
 
-        let context = TraceContext::new(
-            trace_id,
-            span_id,
-            parent.map(TraceContext::span_id),
-            flags,
-        );
+        let context =
+            TraceContext::new(trace_id, span_id, parent.map(TraceContext::span_id), flags);
 
-        let started_at = EventTimestamp::now().map_err(|_| {
-            TraceError::new(TraceErrorKind::ClockUnavailable)
-        })?;
+        let started_at =
+            EventTimestamp::now().map_err(|_| TraceError::new(TraceErrorKind::ClockUnavailable))?;
 
         let start = Instant::now();
 
@@ -767,9 +708,11 @@ impl Tracer {
     }
 
     fn export(&self, span: &CompletedSpan) -> TraceResult<()> {
-        let exporters = self.inner.exporters.read().map_err(|_| {
-            TraceError::new(TraceErrorKind::ExporterRegistryUnavailable)
-        })?;
+        let exporters = self
+            .inner
+            .exporters
+            .read()
+            .map_err(|_| TraceError::new(TraceErrorKind::ExporterRegistryUnavailable))?;
 
         // Clone handles while locked, then release the lock before invoking
         // provider-controlled code.
@@ -835,12 +778,10 @@ impl SpanStart {
         status: SpanStatus,
         attributes: TraceAttributes,
     ) -> TraceResult<Option<CompletedSpan>> {
-        let ended_at = EventTimestamp::now().map_err(|_| {
-            TraceError::new(TraceErrorKind::ClockUnavailable)
-        })?;
+        let ended_at =
+            EventTimestamp::now().map_err(|_| TraceError::new(TraceErrorKind::ClockUnavailable))?;
 
-        let duration_nanoseconds =
-            self.monotonic_start.elapsed().as_nanos();
+        let duration_nanoseconds = self.monotonic_start.elapsed().as_nanos();
 
         if self.decision != SamplingDecision::Record {
             return Ok(None);
@@ -888,10 +829,7 @@ pub fn insert_attribute(
 ) -> TraceResult<()> {
     let key = key.into();
 
-    if !valid_identifier(&key)
-        || !key.contains('.')
-        || key.chars().any(char::is_whitespace)
-    {
+    if !valid_identifier(&key) || !key.contains('.') || key.chars().any(char::is_whitespace) {
         return Err(TraceError::new(TraceErrorKind::InvalidMetadata));
     }
 
@@ -941,9 +879,7 @@ mod tests {
         let tracer = tracer();
         let exporter = Arc::new(CountingExporter::default());
 
-        tracer
-            .register_exporter(exporter.clone())
-            .unwrap();
+        tracer.register_exporter(exporter.clone()).unwrap();
 
         let span = tracer.start_root("zamani.execution.root").unwrap();
 
@@ -966,10 +902,7 @@ mod tests {
             .start_child("zamani.execution.remote", &parent_context)
             .unwrap();
 
-        assert_eq!(
-            child.context().trace_id(),
-            parent_context.trace_id()
-        );
+        assert_eq!(child.context().trace_id(), parent_context.trace_id());
 
         assert_eq!(
             child.context().parent_span_id(),
@@ -984,8 +917,7 @@ mod tests {
 
         let encoded = span.context().encode().unwrap();
 
-        let decoded = TraceContext::decode(&encoded, Some(encoded.len()))
-            .unwrap();
+        let decoded = TraceContext::decode(&encoded, Some(encoded.len())).unwrap();
 
         assert_eq!(&decoded, span.context());
     }
@@ -999,9 +931,7 @@ mod tests {
 
         inject_context(&mut extensions, span.context()).unwrap();
 
-        let extracted = extract_context(&extensions, None)
-            .unwrap()
-            .unwrap();
+        let extracted = extract_context(&extensions, None).unwrap().unwrap();
 
         assert_eq!(&extracted, span.context());
     }
@@ -1017,30 +947,21 @@ mod tests {
 
         let error = extract_context(&extensions, Some(1)).unwrap_err();
 
-        assert_eq!(
-            error.kind(),
-            TraceErrorKind::PropagationBudgetExceeded
-        );
+        assert_eq!(error.kind(), TraceErrorKind::PropagationBudgetExceeded);
     }
 
     #[test]
     fn missing_propagation_context_is_not_an_error() {
         let extensions = MessageExtensions::new();
 
-        assert!(
-            extract_context(&extensions, None)
-                .unwrap()
-                .is_none()
-        );
+        assert!(extract_context(&extensions, None).unwrap().is_none());
     }
 
     #[test]
     fn exporter_failure_is_reported() {
         let tracer = tracer();
 
-        tracer
-            .register_exporter(Arc::new(FailingExporter))
-            .unwrap();
+        tracer.register_exporter(Arc::new(FailingExporter)).unwrap();
 
         let span = tracer.start_root("zamani.execution.root").unwrap();
 
@@ -1058,16 +979,11 @@ mod tests {
 
         let exporter = Arc::new(CountingExporter::default());
 
-        tracer
-            .register_exporter(exporter.clone())
-            .unwrap();
+        tracer.register_exporter(exporter.clone()).unwrap();
 
         let span = tracer.start_root("zamani.execution.root").unwrap();
 
-        assert_eq!(
-            span.sampling_decision(),
-            SamplingDecision::PropagateOnly
-        );
+        assert_eq!(span.sampling_decision(), SamplingDecision::PropagateOnly);
 
         assert!(span.end_ok().unwrap().is_none());
 
@@ -1092,14 +1008,12 @@ mod tests {
     fn unqualified_attributes_are_rejected() {
         let mut attributes = TraceAttributes::new();
 
-        assert!(
-            insert_attribute(
-                &mut attributes,
-                "password",
-                TraceValue::Text("not-recorded".to_owned()),
-            )
-            .is_err()
-        );
+        assert!(insert_attribute(
+            &mut attributes,
+            "password",
+            TraceValue::Text("not-recorded".to_owned()),
+        )
+        .is_err());
     }
 
     #[test]

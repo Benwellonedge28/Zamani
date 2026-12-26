@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -145,20 +144,19 @@ pub mod semantics;
 // ---------------------------------------------------------------------------
 
 pub use access::{
-    analyze_collision, validate_access, AccessCertainty, AddressOverlap,
-    DimensionAddressCheck, IndeterminateReason, MemoryAccessAssessment,
-    MemoryAccessError, MemoryAccessOperation, MemoryAccessRequest,
-    MemoryAddressTerm, MemoryCollisionAssessment, MemoryCollisionKind,
+    analyze_collision, validate_access, AccessCertainty, AddressOverlap, DimensionAddressCheck,
+    IndeterminateReason, MemoryAccessAssessment, MemoryAccessError, MemoryAccessOperation,
+    MemoryAccessRequest, MemoryAddressTerm, MemoryCollisionAssessment, MemoryCollisionKind,
 };
 
 pub use model::{
-    HdlMemory, MemoryId, MemoryInitialization, MemoryMetadata,
-    MemoryMetadataKind, MemoryModelError, MemoryPort, MemoryPortAccess,
-    MemoryPortDirection, MemoryPortId, HDL_MEMORY_MODEL_SCHEMA_VERSION,
+    HdlMemory, MemoryId, MemoryInitialization, MemoryMetadata, MemoryMetadataKind,
+    MemoryModelError, MemoryPort, MemoryPortAccess, MemoryPortDirection, MemoryPortId,
+    HDL_MEMORY_MODEL_SCHEMA_VERSION,
 };
 
 pub use semantics::{
-    CollisionEffect, HDL_MEMORY_SEMANTICS_SCHEMA_VERSION, InitializationContract,
-    MemoryLatency, MemorySemantics, MemorySemanticsError,
+    CollisionEffect, InitializationContract, MemoryLatency, MemorySemantics, MemorySemanticsError,
     ReadDuringWritePolicy, SimultaneousAccessAssessment, WriteCollisionPolicy,
+    HDL_MEMORY_SEMANTICS_SCHEMA_VERSION,
 };

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -507,8 +506,7 @@ mod tests {
 
     #[test]
     fn report_matches_accounted_work() {
-        let mut context =
-            CanonicalizationContext::new(CanonicalizationBudget::unlimited());
+        let mut context = CanonicalizationContext::new(CanonicalizationBudget::unlimited());
 
         context.charge_work(4).expect("unlimited budget");
         context.record_entity().expect("entity counter fits");
@@ -524,8 +522,7 @@ mod tests {
 
     #[test]
     fn inconsistent_work_report_is_rejected() {
-        let context =
-            CanonicalizationContext::new(CanonicalizationBudget::unlimited());
+        let context = CanonicalizationContext::new(CanonicalizationBudget::unlimited());
 
         let error = context
             .validate_report(CanonicalizationReport {
@@ -546,8 +543,7 @@ mod tests {
 
     #[test]
     fn changes_are_counted_only_when_explicitly_recorded() {
-        let mut context =
-            CanonicalizationContext::new(CanonicalizationBudget::unlimited());
+        let mut context = CanonicalizationContext::new(CanonicalizationBudget::unlimited());
 
         context.record_entity().expect("entity counter fits");
 
@@ -557,10 +553,8 @@ mod tests {
 
     #[test]
     fn context_is_independent_per_invocation() {
-        let mut first =
-            CanonicalizationContext::new(CanonicalizationBudget::unlimited());
-        let second =
-            CanonicalizationContext::new(CanonicalizationBudget::unlimited());
+        let mut first = CanonicalizationContext::new(CanonicalizationBudget::unlimited());
+        let second = CanonicalizationContext::new(CanonicalizationBudget::unlimited());
 
         first.charge_work(5).expect("first context accepts work");
 

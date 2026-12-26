@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -117,11 +116,7 @@ use serde::{Deserialize, Serialize};
 use crate::hybrid::config::{BudgetKind, HybridConfig};
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::ids::{
-    CrossDomainValueId,
-    HybridDependencyId,
-    HybridEdgeId,
-    HybridGraphId,
-    HybridNodeId,
+    CrossDomainValueId, HybridDependencyId, HybridEdgeId, HybridGraphId, HybridNodeId,
     SynchronizationEventId,
 };
 
@@ -143,9 +138,7 @@ pub enum EdgeKind {
     /// value. Absence does not mean that a data dependency can be ignored:
     /// the canonical IR adapter must still establish the dependency's
     /// actual value semantics.
-    Data {
-        value: Option<CrossDomainValueId>,
-    },
+    Data { value: Option<CrossDomainValueId> },
 
     /// The target's execution or behavior depends on a control decision
     /// associated with the source.
@@ -228,9 +221,7 @@ impl EdgeKind {
                     "cross-domain value {value} does not belong to graph {graph_id}"
                 )))
             }
-            Self::Completion { event: Some(event) }
-                if event.graph() != graph_id =>
-            {
+            Self::Completion { event: Some(event) } if event.graph() != graph_id => {
                 Err(HybridError::invalid_reference(format!(
                     "synchronization event {event} does not belong to graph {graph_id}"
                 )))
@@ -293,12 +284,7 @@ impl TryFrom<ExtensionEdgeKindWire> for ExtensionEdgeKind {
     type Error = HybridError;
 
     fn try_from(value: ExtensionEdgeKindWire) -> Result<Self, Self::Error> {
-        Self::new(
-            value.namespace,
-            value.name,
-            value.version,
-            value.required,
-        )
+        Self::new(value.namespace, value.name, value.version, value.required)
     }
 }
 
@@ -561,10 +547,7 @@ impl HybridEdgeSet {
     ///
     /// This method does not prove that endpoint nodes exist. Call
     /// `validate_against` before treating the set as a valid graph edge set.
-    pub fn new(
-        graph_id: HybridGraphId,
-        edges: Vec<HybridEdge>,
-    ) -> Result<Self, HybridError> {
+    pub fn new(graph_id: HybridGraphId, edges: Vec<HybridEdge>) -> Result<Self, HybridError> {
         let value = Self { graph_id, edges };
         value.validate_local()?;
         Ok(value)
@@ -743,8 +726,7 @@ impl HybridEdgeSet {
                         )));
                     }
 
-                    report.domain_boundary_edges =
-                        report.domain_boundary_edges.saturating_add(1);
+                    report.domain_boundary_edges = report.domain_boundary_edges.saturating_add(1);
                 }
                 EdgeKind::Extension(extension) if extension.is_required() => {
                     return Err(HybridError::new(
@@ -790,10 +772,7 @@ impl HybridEdgeSet {
         let mut metadata_bytes = 0_u128;
 
         for edge in &self.edges {
-            metadata_bytes = checked_add(
-                metadata_bytes,
-                edge.estimated_metadata_bytes()?,
-            )?;
+            metadata_bytes = checked_add(metadata_bytes, edge.estimated_metadata_bytes()?)?;
         }
 
         config
@@ -836,9 +815,7 @@ impl EdgeValidationReport {
     }
 }
 
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> Result<(), HybridError> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> Result<(), HybridError> {
     for (key, value) in metadata {
         validate_identifier("edge metadata key", key)?;
 
@@ -852,10 +829,7 @@ fn validate_metadata(
     Ok(())
 }
 
-fn validate_identifier(
-    field: &str,
-    value: &str,
-) -> Result<(), HybridError> {
+fn validate_identifier(field: &str, value: &str) -> Result<(), HybridError> {
     if value.trim().is_empty() {
         return Err(HybridError::invalid_representation(format!(
             "{field} must not be empty"
@@ -871,9 +845,7 @@ fn validate_identifier(
     Ok(())
 }
 
-fn estimated_map_bytes(
-    metadata: &BTreeMap<String, String>,
-) -> Result<u128, HybridError> {
+fn estimated_map_bytes(metadata: &BTreeMap<String, String>) -> Result<u128, HybridError> {
     let mut total = 0_u128;
 
     for (key, value) in metadata {
@@ -1017,10 +989,7 @@ mod tests {
 
     #[test]
     fn edge_kind_builtin_names_are_stable() {
-        assert_eq!(
-            EdgeKind::Data { value: None }.builtin_name(),
-            Some("data")
-        );
+        assert_eq!(EdgeKind::Data { value: None }.builtin_name(), Some("data"));
         assert_eq!(EdgeKind::Control.builtin_name(), Some("control"));
         assert_eq!(
             EdgeKind::Completion { event: None }.builtin_name(),

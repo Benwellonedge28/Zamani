@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -106,9 +105,7 @@ impl OperationEffectKnowledge {
     /// # Errors
     ///
     /// Returns an error when `effects` is empty.
-    pub fn effectful(
-        effects: impl IntoIterator<Item = OperationEffect>,
-    ) -> HdlirResult<Self> {
+    pub fn effectful(effects: impl IntoIterator<Item = OperationEffect>) -> HdlirResult<Self> {
         let effects: BTreeSet<_> = effects.into_iter().collect();
 
         if effects.is_empty() {
@@ -392,14 +389,13 @@ impl DeadCodePlan {
     }
 }
 
-fn checked_increment(
-    current: u64,
-    operation: &'static str,
-) -> HdlirResult<u64> {
-    current.checked_add(1).ok_or_else(|| HdlirError::ArithmeticOverflow {
-        operation,
-        context: Some("dead-code planning counter".to_owned()),
-    })
+fn checked_increment(current: u64, operation: &'static str) -> HdlirResult<u64> {
+    current
+        .checked_add(1)
+        .ok_or_else(|| HdlirError::ArithmeticOverflow {
+            operation,
+            context: Some("dead-code planning counter".to_owned()),
+        })
 }
 
 fn check_budget(
@@ -455,26 +451,19 @@ fn check_budget(
 /// This function does not mutate the IR, validate source semantics, prove
 /// equivalence, or certify target feasibility. A successful result means
 /// only that the plan was completed using the facts supplied by the adapter.
-pub fn plan_dead_code<I>(
-    operations: I,
-    config: DeadCodeConfig,
-) -> HdlirResult<DeadCodePlan>
+pub fn plan_dead_code<I>(operations: I, config: DeadCodeConfig) -> HdlirResult<DeadCodePlan>
 where
     I: IntoIterator<Item = OperationFacts>,
 {
-    let mut facts_by_id: BTreeMap<HdlirOperationId, OperationFacts> =
-        BTreeMap::new();
-    let mut producer_by_value: BTreeMap<HdlirValueId, HdlirOperationId> =
-        BTreeMap::new();
+    let mut facts_by_id: BTreeMap<HdlirOperationId, OperationFacts> = BTreeMap::new();
+    let mut producer_by_value: BTreeMap<HdlirValueId, HdlirOperationId> = BTreeMap::new();
 
     let mut operations_analyzed = 0_u64;
     let mut edge_references_analyzed = 0_u64;
 
     for facts in operations {
-        let next_count = checked_increment(
-            operations_analyzed,
-            "counting dead-code operation records",
-        )?;
+        let next_count =
+            checked_increment(operations_analyzed, "counting dead-code operation records")?;
         check_budget(
             config.max_operations,
             next_count,
@@ -545,10 +534,8 @@ where
 
     // Build a complete dependency map only after all definitions have been
     // indexed. This allows operation records to arrive in any order.
-    let mut dependencies_by_operation: BTreeMap<
-        HdlirOperationId,
-        BTreeSet<HdlirOperationId>,
-    > = BTreeMap::new();
+    let mut dependencies_by_operation: BTreeMap<HdlirOperationId, BTreeSet<HdlirOperationId>> =
+        BTreeMap::new();
 
     let mut live_operations = BTreeSet::new();
     let mut unknown_effects_retained = BTreeSet::new();
@@ -581,31 +568,20 @@ where
 
         dependencies_by_operation.insert(facts.id, dependencies);
 
-        let has_effect = matches!(
-            facts.effects,
-            OperationEffectKnowledge::Effectful(_)
-        );
-        let has_unknown_effects =
-            matches!(facts.effects, OperationEffectKnowledge::Unknown);
+        let has_effect = matches!(facts.effects, OperationEffectKnowledge::Effectful(_));
+        let has_unknown_effects = matches!(facts.effects, OperationEffectKnowledge::Unknown);
 
-        let is_root = facts.observable
-            || facts.preservation_required
-            || has_effect
-            || has_unknown_effects;
+        let is_root =
+            facts.observable || facts.preservation_required || has_effect || has_unknown_effects;
 
         if is_root {
-            root_count = checked_increment(
-                root_count,
-                "counting dead-code liveness roots",
-            )?;
+            root_count = checked_increment(root_count, "counting dead-code liveness roots")?;
             live_operations.insert(facts.id);
         }
 
         if has_unknown_effects {
-            unknown_count = checked_increment(
-                unknown_count,
-                "counting operations with unknown effects",
-            )?;
+            unknown_count =
+                checked_increment(unknown_count, "counting operations with unknown effects")?;
             unknown_effects_retained.insert(facts.id);
         }
 
@@ -616,8 +592,7 @@ where
 
     // Iterative traversal avoids recursion-depth dependence on the size or
     // shape of a hardware design.
-    let mut worklist: Vec<HdlirOperationId> =
-        live_operations.iter().copied().collect();
+    let mut worklist: Vec<HdlirOperationId> = live_operations.iter().copied().collect();
 
     while let Some(operation) = worklist.pop() {
         if let Some(dependencies) = dependencies_by_operation.get(&operation) {
@@ -631,10 +606,7 @@ where
             // validated operation set. Treat it as an invariant failure.
             return Err(HdlirError::invalid_invariant(
                 "dead_code.dependency_map_complete",
-                format!(
-                    "dependency map has no entry for operation {}",
-                    operation
-                ),
+                format!("dependency map has no entry for operation {}", operation),
             ));
         }
     }
@@ -651,8 +623,8 @@ where
         }
     }
 
-    let removable_count = u64::try_from(removable_operations.len())
-        .map_err(|_| HdlirError::ArithmeticOverflow {
+    let removable_count =
+        u64::try_from(removable_operations.len()).map_err(|_| HdlirError::ArithmeticOverflow {
             operation: "counting removable operations",
             context: Some("dead-code plan statistics".to_owned()),
         })?;
@@ -684,11 +656,7 @@ mod tests {
         HdlirValueId::new(value).expect("test ID must be non-zero")
     }
 
-    fn pure(
-        id: u128,
-        results: &[u128],
-        operands: &[u128],
-    ) -> OperationFacts {
+    fn pure(id: u128, results: &[u128], operands: &[u128]) -> OperationFacts {
         OperationFacts::new(
             operation_id(id),
             results.iter().copied().map(value_id).collect(),
@@ -704,20 +672,15 @@ mod tests {
             Vec::new(),
             Vec::new(),
             Vec::new(),
-            OperationEffectKnowledge::effectful([
-                OperationEffect::Observable,
-            ])
-            .expect("a non-empty effect set must be valid"),
+            OperationEffectKnowledge::effectful([OperationEffect::Observable])
+                .expect("a non-empty effect set must be valid"),
         )
     }
 
     #[test]
     fn removes_unused_pure_operations() {
         let plan = plan_dead_code(
-            [
-                pure(1, &[10], &[]),
-                pure(2, &[20], &[]),
-            ],
+            [pure(1, &[10], &[]), pure(2, &[20], &[])],
             DeadCodeConfig::unlimited(),
         )
         .expect("planning must succeed");
@@ -731,11 +694,8 @@ mod tests {
 
     #[test]
     fn retains_effectful_operations_without_results() {
-        let plan = plan_dead_code(
-            [effectful(1)],
-            DeadCodeConfig::unlimited(),
-        )
-        .expect("planning must succeed");
+        let plan = plan_dead_code([effectful(1)], DeadCodeConfig::unlimited())
+            .expect("planning must succeed");
 
         assert!(plan.live_operations().contains(&operation_id(1)));
         assert!(plan.removable_operations().is_empty());
@@ -751,17 +711,11 @@ mod tests {
             OperationEffectKnowledge::unknown(),
         );
 
-        let plan = plan_dead_code(
-            [unknown],
-            DeadCodeConfig::unlimited(),
-        )
-        .expect("unknown effects must be retained");
+        let plan = plan_dead_code([unknown], DeadCodeConfig::unlimited())
+            .expect("unknown effects must be retained");
 
         assert!(plan.live_operations().contains(&operation_id(1)));
-        assert!(
-            plan.unknown_effects_retained()
-                .contains(&operation_id(1))
-        );
+        assert!(plan.unknown_effects_retained().contains(&operation_id(1)));
         assert!(plan.removable_operations().is_empty());
     }
 
@@ -771,18 +725,13 @@ mod tests {
         let consumer = pure(2, &[20], &[10]).with_observable(true);
         let unrelated = pure(3, &[30], &[]);
 
-        let plan = plan_dead_code(
-            [producer, consumer, unrelated],
-            DeadCodeConfig::unlimited(),
-        )
-        .expect("planning must succeed");
+        let plan = plan_dead_code([producer, consumer, unrelated], DeadCodeConfig::unlimited())
+            .expect("planning must succeed");
 
         assert!(plan.live_operations().contains(&operation_id(1)));
         assert!(plan.live_operations().contains(&operation_id(2)));
         assert!(!plan.live_operations().contains(&operation_id(3)));
-        assert!(
-            plan.removable_operations().contains(&operation_id(3))
-        );
+        assert!(plan.removable_operations().contains(&operation_id(3)));
     }
 
     #[test]
@@ -797,28 +746,20 @@ mod tests {
         )
         .with_preservation_required(true);
 
-        let plan = plan_dead_code(
-            [clocked, dependent],
-            DeadCodeConfig::unlimited(),
-        )
-        .expect("planning must succeed");
+        let plan = plan_dead_code([clocked, dependent], DeadCodeConfig::unlimited())
+            .expect("planning must succeed");
 
         assert!(plan.live_operations().contains(&operation_id(1)));
         assert!(plan.live_operations().contains(&operation_id(2)));
-        assert!(
-            plan.preservation_roots().contains(&operation_id(2))
-        );
+        assert!(plan.preservation_roots().contains(&operation_id(2)));
     }
 
     #[test]
     fn permits_external_operand_values() {
         let operation = pure(1, &[10], &[999]);
 
-        let plan = plan_dead_code(
-            [operation],
-            DeadCodeConfig::unlimited(),
-        )
-        .expect("external values may be block arguments or ports");
+        let plan = plan_dead_code([operation], DeadCodeConfig::unlimited())
+            .expect("external values may be block arguments or ports");
 
         assert!(plan.removable_operations().contains(&operation_id(1)));
     }
@@ -853,10 +794,7 @@ mod tests {
             OperationEffectKnowledge::pure(),
         );
 
-        let result = plan_dead_code(
-            [operation],
-            DeadCodeConfig::unlimited(),
-        );
+        let result = plan_dead_code([operation], DeadCodeConfig::unlimited());
 
         assert!(result.is_err());
     }
@@ -896,17 +834,11 @@ mod tests {
         let a = pure(1, &[10], &[]);
         let b = pure(2, &[20], &[10]).with_observable(true);
 
-        let first = plan_dead_code(
-            [a.clone(), b.clone()],
-            DeadCodeConfig::unlimited(),
-        )
-        .expect("first plan must succeed");
+        let first = plan_dead_code([a.clone(), b.clone()], DeadCodeConfig::unlimited())
+            .expect("first plan must succeed");
 
-        let second = plan_dead_code(
-            [b, a],
-            DeadCodeConfig::unlimited(),
-        )
-        .expect("second plan must succeed");
+        let second =
+            plan_dead_code([b, a], DeadCodeConfig::unlimited()).expect("second plan must succeed");
 
         assert_eq!(first, second);
     }
@@ -925,11 +857,8 @@ mod tests {
             .expect("declared effects must be non-empty"),
         );
 
-        let plan = plan_dead_code(
-            [read],
-            DeadCodeConfig::unlimited(),
-        )
-        .expect("planning must succeed");
+        let plan =
+            plan_dead_code([read], DeadCodeConfig::unlimited()).expect("planning must succeed");
 
         assert!(plan.live_operations().contains(&operation_id(1)));
         assert!(plan.removable_operations().is_empty());

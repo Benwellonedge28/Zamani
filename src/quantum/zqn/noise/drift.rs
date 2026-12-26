@@ -659,9 +659,10 @@ impl DriftLaw {
         match self {
             Self::Constant => Ok(0.0),
 
-            Self::Linear { rate_per_second } => {
-                finite_result("linear drift multiplication", rate_per_second * elapsed_seconds)
-            }
+            Self::Linear { rate_per_second } => finite_result(
+                "linear drift multiplication",
+                rate_per_second * elapsed_seconds,
+            ),
 
             Self::Polynomial { coefficients } => {
                 // Horner's method:
@@ -732,15 +733,14 @@ impl DriftLaw {
                 finite_result("sinusoidal drift evaluation", amplitude * argument.sin())
             }
 
-            Self::PiecewiseLinear { samples } => evaluate_piecewise_linear(samples, elapsed_seconds),
+            Self::PiecewiseLinear { samples } => {
+                evaluate_piecewise_linear(samples, elapsed_seconds)
+            }
         }
     }
 }
 
-fn evaluate_piecewise_linear(
-    samples: &[(f64, f64)],
-    time: f64,
-) -> TemporalNoiseResult<f64> {
+fn evaluate_piecewise_linear(samples: &[(f64, f64)], time: f64) -> TemporalNoiseResult<f64> {
     debug_assert!(!samples.is_empty());
 
     if samples.len() == 1 {
@@ -825,11 +825,7 @@ pub enum DriftEffect {
 
 impl DriftEffect {
     /// Applies this effect to a baseline.
-    pub fn apply(
-        self,
-        baseline: f64,
-        evaluated: f64,
-    ) -> TemporalNoiseResult<f64> {
+    pub fn apply(self, baseline: f64, evaluated: f64) -> TemporalNoiseResult<f64> {
         finite("baseline", baseline)?;
         finite("evaluated drift", evaluated)?;
 
@@ -917,10 +913,7 @@ impl DriftModel {
 
     /// Sets the extrapolation policy.
     #[must_use]
-    pub const fn with_extrapolation(
-        mut self,
-        policy: ExtrapolationPolicy,
-    ) -> Self {
+    pub const fn with_extrapolation(mut self, policy: ExtrapolationPolicy) -> Self {
         self.extrapolation = policy;
         self
     }
@@ -1001,25 +994,18 @@ impl DriftModel {
         self.value_at_seconds(time.seconds())
     }
 
-    fn resolve_evaluation_time(
-        &self,
-        requested_seconds: f64,
-    ) -> TemporalNoiseResult<f64> {
+    fn resolve_evaluation_time(&self, requested_seconds: f64) -> TemporalNoiseResult<f64> {
         match self.validity {
             None => Ok(requested_seconds),
 
-            Some(interval) if interval.contains(requested_seconds) => {
-                Ok(requested_seconds)
-            }
+            Some(interval) if interval.contains(requested_seconds) => Ok(requested_seconds),
 
             Some(interval) => match self.extrapolation {
-                ExtrapolationPolicy::Reject => Err(
-                    TemporalNoiseError::OutOfDomain {
-                        time: requested_seconds,
-                        start: interval.start_seconds(),
-                        end: interval.end_seconds(),
-                    },
-                ),
+                ExtrapolationPolicy::Reject => Err(TemporalNoiseError::OutOfDomain {
+                    time: requested_seconds,
+                    start: interval.start_seconds(),
+                    end: interval.end_seconds(),
+                }),
 
                 ExtrapolationPolicy::Allow => Ok(requested_seconds),
 
@@ -1132,14 +1118,10 @@ pub struct DriftObservation {
 
 impl DriftObservation {
     /// Evaluates a model and records the resolved evaluation coordinate.
-    pub fn capture(
-        model: &DriftModel,
-        requested_time_seconds: f64,
-    ) -> TemporalNoiseResult<Self> {
+    pub fn capture(model: &DriftModel, requested_time_seconds: f64) -> TemporalNoiseResult<Self> {
         finite("requested_time_seconds", requested_time_seconds)?;
 
-        let evaluated_time =
-            model.resolve_evaluation_time(requested_time_seconds)?;
+        let evaluated_time = model.resolve_evaluation_time(requested_time_seconds)?;
 
         let value = model.value_at_seconds(requested_time_seconds)?;
 
@@ -1205,10 +1187,7 @@ pub struct DriftModelBuilder {
 
 impl DriftModelBuilder {
     /// Creates a builder with a global scope and constant drift.
-    pub fn new(
-        parameter: impl Into<String>,
-        baseline: f64,
-    ) -> TemporalNoiseResult<Self> {
+    pub fn new(parameter: impl Into<String>, baseline: f64) -> TemporalNoiseResult<Self> {
         let parameter = parameter.into();
 
         if parameter.is_empty() {
@@ -1239,30 +1218,21 @@ impl DriftModelBuilder {
     }
 
     /// Sets the reference time.
-    pub fn reference_time_seconds(
-        mut self,
-        seconds: f64,
-    ) -> TemporalNoiseResult<Self> {
+    pub fn reference_time_seconds(mut self, seconds: f64) -> TemporalNoiseResult<Self> {
         finite("reference_time_seconds", seconds)?;
         self.reference_time_seconds = seconds;
         Ok(self)
     }
 
     /// Sets an additive linear drift.
-    pub fn linear(
-        mut self,
-        rate_per_second: f64,
-    ) -> TemporalNoiseResult<Self> {
+    pub fn linear(mut self, rate_per_second: f64) -> TemporalNoiseResult<Self> {
         self.law = DriftLaw::linear(rate_per_second)?;
         self.effect = DriftEffect::Additive;
         Ok(self)
     }
 
     /// Sets a multiplicative exponential drift.
-    pub fn exponential_factor(
-        mut self,
-        rate_per_second: f64,
-    ) -> TemporalNoiseResult<Self> {
+    pub fn exponential_factor(mut self, rate_per_second: f64) -> TemporalNoiseResult<Self> {
         self.law = DriftLaw::exponential_factor(rate_per_second)?;
         self.effect = DriftEffect::Multiplicative;
         Ok(self)
@@ -1275,17 +1245,13 @@ impl DriftModelBuilder {
         target: f64,
         rate_per_second: f64,
     ) -> TemporalNoiseResult<Self> {
-        self.law =
-            DriftLaw::exponential_relaxation(initial, target, rate_per_second)?;
+        self.law = DriftLaw::exponential_relaxation(initial, target, rate_per_second)?;
         self.effect = DriftEffect::Absolute;
         Ok(self)
     }
 
     /// Sets an arbitrary polynomial drift.
-    pub fn polynomial(
-        mut self,
-        coefficients: Vec<f64>,
-    ) -> TemporalNoiseResult<Self> {
+    pub fn polynomial(mut self, coefficients: Vec<f64>) -> TemporalNoiseResult<Self> {
         self.law = DriftLaw::polynomial(coefficients)?;
         self.effect = DriftEffect::Additive;
         Ok(self)
@@ -1298,17 +1264,13 @@ impl DriftModelBuilder {
         angular_frequency: f64,
         phase: f64,
     ) -> TemporalNoiseResult<Self> {
-        self.law =
-            DriftLaw::sinusoidal(amplitude, angular_frequency, phase)?;
+        self.law = DriftLaw::sinusoidal(amplitude, angular_frequency, phase)?;
         self.effect = DriftEffect::Additive;
         Ok(self)
     }
 
     /// Sets piecewise-linear additive drift.
-    pub fn piecewise_linear(
-        mut self,
-        samples: Vec<(f64, f64)>,
-    ) -> TemporalNoiseResult<Self> {
+    pub fn piecewise_linear(mut self, samples: Vec<(f64, f64)>) -> TemporalNoiseResult<Self> {
         self.law = DriftLaw::piecewise_linear(samples)?;
         self.effect = DriftEffect::Additive;
         Ok(self)
@@ -1330,10 +1292,7 @@ impl DriftModelBuilder {
 
     /// Sets the extrapolation policy.
     #[must_use]
-    pub const fn extrapolation(
-        mut self,
-        policy: ExtrapolationPolicy,
-    ) -> Self {
+    pub const fn extrapolation(mut self, policy: ExtrapolationPolicy) -> Self {
         self.extrapolation = policy;
         self
     }
@@ -1411,11 +1370,7 @@ pub fn exponential_relaxation(
         parameter,
         initial,
         reference_time_seconds,
-        DriftLaw::exponential_relaxation(
-            initial,
-            target,
-            rate_per_second,
-        )?,
+        DriftLaw::exponential_relaxation(initial, target, rate_per_second)?,
         DriftEffect::Absolute,
     )
 }
@@ -1449,14 +1404,8 @@ mod tests {
 
     #[test]
     fn linear_drift_is_deterministic() {
-        let model = linear(
-            DriftScope::Global,
-            "gate_error_rate",
-            0.01,
-            0.0,
-            0.001,
-        )
-        .expect("valid model");
+        let model =
+            linear(DriftScope::Global, "gate_error_rate", 0.01, 0.0, 0.001).expect("valid model");
 
         let first = model.value_at_seconds(10.0).expect("valid evaluation");
         let second = model.value_at_seconds(10.0).expect("valid evaluation");
@@ -1467,14 +1416,7 @@ mod tests {
 
     #[test]
     fn linear_drift_respects_reference_time() {
-        let model = linear(
-            DriftScope::Global,
-            "parameter",
-            2.0,
-            5.0,
-            0.5,
-        )
-        .expect("valid model");
+        let model = linear(DriftScope::Global, "parameter", 2.0, 5.0, 0.5).expect("valid model");
 
         let value = model.value_at_seconds(7.0).expect("valid evaluation");
 
@@ -1483,15 +1425,8 @@ mod tests {
 
     #[test]
     fn exponential_relaxation_reaches_initial_value_at_reference() {
-        let model = exponential_relaxation(
-            DriftScope::Global,
-            "t1",
-            10.0,
-            20.0,
-            0.0,
-            1.0,
-        )
-        .expect("valid model");
+        let model = exponential_relaxation(DriftScope::Global, "t1", 10.0, 20.0, 0.0, 1.0)
+            .expect("valid model");
 
         let value = model.value_at_seconds(0.0).expect("valid evaluation");
 
@@ -1500,15 +1435,8 @@ mod tests {
 
     #[test]
     fn exponential_relaxation_moves_toward_target() {
-        let model = exponential_relaxation(
-            DriftScope::Global,
-            "t1",
-            10.0,
-            20.0,
-            0.0,
-            1.0,
-        )
-        .expect("valid model");
+        let model = exponential_relaxation(DriftScope::Global, "t1", 10.0, 20.0, 0.0, 1.0)
+            .expect("valid model");
 
         let value = model.value_at_seconds(1.0).expect("valid evaluation");
 
@@ -1518,8 +1446,7 @@ mod tests {
 
     #[test]
     fn polynomial_uses_horner_evaluation() {
-        let law = DriftLaw::polynomial(vec![1.0, 2.0, 3.0])
-            .expect("valid polynomial");
+        let law = DriftLaw::polynomial(vec![1.0, 2.0, 3.0]).expect("valid polynomial");
 
         let value = law.evaluate(2.0).expect("valid evaluation");
 
@@ -1529,12 +1456,8 @@ mod tests {
 
     #[test]
     fn piecewise_linear_interpolates() {
-        let law = DriftLaw::piecewise_linear(vec![
-            (0.0, 0.0),
-            (10.0, 10.0),
-            (20.0, 0.0),
-        ])
-        .expect("valid samples");
+        let law = DriftLaw::piecewise_linear(vec![(0.0, 0.0), (10.0, 10.0), (20.0, 0.0)])
+            .expect("valid samples");
 
         let value = law.evaluate(5.0).expect("valid evaluation");
 
@@ -1543,11 +1466,7 @@ mod tests {
 
     #[test]
     fn piecewise_linear_is_bounded_at_edges() {
-        let law = DriftLaw::piecewise_linear(vec![
-            (0.0, 1.0),
-            (10.0, 3.0),
-        ])
-        .expect("valid samples");
+        let law = DriftLaw::piecewise_linear(vec![(0.0, 1.0), (10.0, 3.0)]).expect("valid samples");
 
         assert_eq!(law.evaluate(0.0).expect("valid"), 1.0);
         assert_eq!(law.evaluate(10.0).expect("valid"), 3.0);
@@ -1556,45 +1475,30 @@ mod tests {
 
     #[test]
     fn invalid_sample_order_is_rejected() {
-        let result =
-            DriftLaw::piecewise_linear(vec![(0.0, 0.0), (0.0, 1.0)]);
+        let result = DriftLaw::piecewise_linear(vec![(0.0, 0.0), (0.0, 1.0)]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn validity_rejects_outside_evaluation_by_default() {
-        let validity =
-            ValidityInterval::new(0.0, 10.0).expect("valid interval");
+        let validity = ValidityInterval::new(0.0, 10.0).expect("valid interval");
 
-        let model = linear(
-            DriftScope::Global,
-            "parameter",
-            1.0,
-            0.0,
-            0.1,
-        )
-        .expect("valid model")
-        .with_validity(validity);
+        let model = linear(DriftScope::Global, "parameter", 1.0, 0.0, 0.1)
+            .expect("valid model")
+            .with_validity(validity);
 
         assert!(model.value_at_seconds(11.0).is_err());
     }
 
     #[test]
     fn validity_can_clamp() {
-        let validity =
-            ValidityInterval::new(0.0, 10.0).expect("valid interval");
+        let validity = ValidityInterval::new(0.0, 10.0).expect("valid interval");
 
-        let model = linear(
-            DriftScope::Global,
-            "parameter",
-            1.0,
-            0.0,
-            0.1,
-        )
-        .expect("valid model")
-        .with_validity(validity)
-        .with_extrapolation(ExtrapolationPolicy::Clamp);
+        let model = linear(DriftScope::Global, "parameter", 1.0, 0.0, 0.1)
+            .expect("valid model")
+            .with_validity(validity)
+            .with_extrapolation(ExtrapolationPolicy::Clamp);
 
         let value = model.value_at_seconds(100.0).expect("valid evaluation");
 
@@ -1603,19 +1507,12 @@ mod tests {
 
     #[test]
     fn validity_can_allow_extrapolation() {
-        let validity =
-            ValidityInterval::new(0.0, 10.0).expect("valid interval");
+        let validity = ValidityInterval::new(0.0, 10.0).expect("valid interval");
 
-        let model = linear(
-            DriftScope::Global,
-            "parameter",
-            1.0,
-            0.0,
-            0.1,
-        )
-        .expect("valid model")
-        .with_validity(validity)
-        .with_extrapolation(ExtrapolationPolicy::Allow);
+        let model = linear(DriftScope::Global, "parameter", 1.0, 0.0, 0.1)
+            .expect("valid model")
+            .with_validity(validity)
+            .with_extrapolation(ExtrapolationPolicy::Allow);
 
         let value = model.value_at_seconds(20.0).expect("valid evaluation");
 
@@ -1645,13 +1542,7 @@ mod tests {
     fn canonical_physical_qubit_scope_is_supported() {
         let qubit = PhysicalQubitId::new(42);
 
-        let model = linear(
-            DriftScope::PhysicalQubit(qubit),
-            "t1",
-            100.0,
-            0.0,
-            -0.5,
-        );
+        let model = linear(DriftScope::PhysicalQubit(qubit), "t1", 100.0, 0.0, -0.5);
 
         // Negative drift rate is rejected by the generic linear constructor
         // because the current linear-law contract describes a non-negative
@@ -1662,25 +1553,16 @@ mod tests {
 
     #[test]
     fn named_resource_scope_is_supported() {
-        let scope =
-            DriftScope::named_resource("mode-17").expect("valid scope");
+        let scope = DriftScope::named_resource("mode-17").expect("valid scope");
 
         assert!(matches!(scope, DriftScope::NamedResource(_)));
     }
 
     #[test]
     fn observations_capture_evaluation_metadata() {
-        let model = linear(
-            DriftScope::Global,
-            "gate_error",
-            0.1,
-            0.0,
-            0.01,
-        )
-        .expect("valid model");
+        let model = linear(DriftScope::Global, "gate_error", 0.1, 0.0, 0.01).expect("valid model");
 
-        let observation =
-            DriftObservation::capture(&model, 5.0).expect("valid observation");
+        let observation = DriftObservation::capture(&model, 5.0).expect("valid observation");
 
         assert_eq!(observation.parameter(), "gate_error");
         assert_eq!(observation.requested_time_seconds(), 5.0);
@@ -1691,22 +1573,14 @@ mod tests {
 
     #[test]
     fn additive_composition_is_deterministic() {
-        let first =
-            linear(DriftScope::Global, "a", 1.0, 0.0, 0.1)
-                .expect("valid model");
+        let first = linear(DriftScope::Global, "a", 1.0, 0.0, 0.1).expect("valid model");
 
-        let second =
-            linear(DriftScope::Global, "b", 2.0, 0.0, 0.2)
-                .expect("valid model");
+        let second = linear(DriftScope::Global, "b", 2.0, 0.0, 0.2).expect("valid model");
 
         let models = [&first, &second];
 
-        let value = evaluate_many(
-            models,
-            5.0,
-            DriftComposition::Additive,
-        )
-        .expect("valid composition");
+        let value =
+            evaluate_many(models, 5.0, DriftComposition::Additive).expect("valid composition");
 
         // (1 + 0.5) + (2 + 1.0) = 4.5
         approx_equal(value, 4.5, 1.0e-15);
@@ -1714,14 +1588,8 @@ mod tests {
 
     #[test]
     fn builder_produces_same_semantics_as_direct_constructor() {
-        let direct = linear(
-            DriftScope::Global,
-            "parameter",
-            1.0,
-            0.0,
-            0.1,
-        )
-        .expect("valid direct model");
+        let direct =
+            linear(DriftScope::Global, "parameter", 1.0, 0.0, 0.1).expect("valid direct model");
 
         let built = DriftModelBuilder::new("parameter", 1.0)
             .expect("valid builder")
@@ -1735,9 +1603,7 @@ mod tests {
 
     #[test]
     fn time_adapter_is_deterministic() {
-        let model =
-            linear(DriftScope::Global, "parameter", 1.0, 0.0, 0.5)
-                .expect("valid model");
+        let model = linear(DriftScope::Global, "parameter", 1.0, 0.0, 0.5).expect("valid model");
 
         let time = Time::new(4.0).expect("valid time");
 
@@ -1748,9 +1614,7 @@ mod tests {
 
     #[test]
     fn no_hidden_clock_is_used() {
-        let model =
-            linear(DriftScope::Global, "parameter", 1.0, 0.0, 0.5)
-                .expect("valid model");
+        let model = linear(DriftScope::Global, "parameter", 1.0, 0.0, 0.5).expect("valid model");
 
         let first = model.value_at_seconds(4.0).expect("valid");
         let second = model.value_at_seconds(4.0).expect("valid");
@@ -1769,14 +1633,8 @@ mod tests {
 
         assert_ne!(first, large_index);
 
-        let first_model = linear(
-            DriftScope::LogicalQubit(first),
-            "parameter",
-            1.0,
-            0.0,
-            0.1,
-        )
-        .expect("valid model");
+        let first_model = linear(DriftScope::LogicalQubit(first), "parameter", 1.0, 0.0, 0.1)
+            .expect("valid model");
 
         let large_model = linear(
             DriftScope::LogicalQubit(large_index),

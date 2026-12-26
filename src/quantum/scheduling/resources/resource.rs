@@ -340,10 +340,7 @@ impl ResourceKind {
     pub const fn is_classical(self) -> bool {
         matches!(
             self,
-            Self::ClassicalProcessor
-                | Self::ClassicalMemory
-                | Self::Compute
-                | Self::Memory
+            Self::ClassicalProcessor | Self::ClassicalMemory | Self::Compute | Self::Memory
         )
     }
 }
@@ -513,12 +510,10 @@ impl ResourceCapacity {
     pub const fn checked_add(self, other: Self) -> Option<Self> {
         match (self, other) {
             (Self::Unlimited, _) | (_, Self::Unlimited) => Some(Self::Unlimited),
-            (Self::Finite(left), Self::Finite(right)) => {
-                match left.checked_add(right) {
-                    Some(value) => Some(Self::Finite(value)),
-                    None => None,
-                }
-            }
+            (Self::Finite(left), Self::Finite(right)) => match left.checked_add(right) {
+                Some(value) => Some(Self::Finite(value)),
+                None => None,
+            },
         }
     }
 
@@ -1017,10 +1012,7 @@ impl ResourceRequirement {
 
     /// Creates an exclusive requirement with an explicit quantity.
     #[must_use]
-    pub const fn exclusive_units(
-        resource: ResourceRef,
-        quantity: ResourceQuantity,
-    ) -> Self {
+    pub const fn exclusive_units(resource: ResourceRef, quantity: ResourceQuantity) -> Self {
         Self {
             resource,
             quantity,
@@ -1030,10 +1022,7 @@ impl ResourceRequirement {
 
     /// Creates a shared requirement.
     #[must_use]
-    pub const fn shared(
-        resource: ResourceRef,
-        quantity: ResourceQuantity,
-    ) -> Self {
+    pub const fn shared(resource: ResourceRef, quantity: ResourceQuantity) -> Self {
         Self {
             resource,
             quantity,
@@ -1043,10 +1032,7 @@ impl ResourceRequirement {
 
     /// Creates a consumable requirement.
     #[must_use]
-    pub const fn consumable(
-        resource: ResourceRef,
-        quantity: ResourceQuantity,
-    ) -> Self {
+    pub const fn consumable(resource: ResourceRef, quantity: ResourceQuantity) -> Self {
         Self {
             resource,
             quantity,
@@ -1267,15 +1253,13 @@ impl Resource {
     /// Returns whether this resource is bound to a logical qubit.
     #[must_use]
     pub const fn is_logical_qubit_resource(&self) -> bool {
-        matches!(self.kind, ResourceKind::LogicalQubit)
-            && self.affinity.is_logical_qubit()
+        matches!(self.kind, ResourceKind::LogicalQubit) && self.affinity.is_logical_qubit()
     }
 
     /// Returns whether this resource is bound to a physical qubit.
     #[must_use]
     pub const fn is_physical_qubit_resource(&self) -> bool {
-        matches!(self.kind, ResourceKind::PhysicalQubit)
-            && self.affinity.is_physical_qubit()
+        matches!(self.kind, ResourceKind::PhysicalQubit) && self.affinity.is_physical_qubit()
     }
 }
 
@@ -1498,12 +1482,8 @@ impl fmt::Display for ResourceValidationError {
             Self::MissingPhysicalQubitAffinity => {
                 "physical-qubit resource requires physical-qubit affinity"
             }
-            Self::MismatchedQubitAffinity => {
-                "qubit resource has mismatched qubit affinity"
-            }
-            Self::ZeroConsumableCapacity => {
-                "consumable resource cannot have zero capacity"
-            }
+            Self::MismatchedQubitAffinity => "qubit resource has mismatched qubit affinity",
+            Self::ZeroConsumableCapacity => "consumable resource cannot have zero capacity",
             Self::InvalidExclusiveCapacity => {
                 "exclusive resource must have capacity one or unlimited capacity"
             }
@@ -1527,17 +1507,13 @@ impl Resource {
         match self.kind {
             ResourceKind::LogicalQubit => {
                 if !self.affinity.is_logical_qubit() {
-                    return Err(
-                        ResourceValidationError::MissingLogicalQubitAffinity,
-                    );
+                    return Err(ResourceValidationError::MissingLogicalQubitAffinity);
                 }
             }
 
             ResourceKind::PhysicalQubit => {
                 if !self.affinity.is_physical_qubit() {
-                    return Err(
-                        ResourceValidationError::MissingPhysicalQubitAffinity,
-                    );
+                    return Err(ResourceValidationError::MissingPhysicalQubitAffinity);
                 }
             }
 
@@ -1545,9 +1521,7 @@ impl Resource {
                 if self.affinity.is_logical_qubit()
                     && !matches!(self.kind, ResourceKind::QuantumMemory)
                 {
-                    return Err(
-                        ResourceValidationError::MismatchedQubitAffinity,
-                    );
+                    return Err(ResourceValidationError::MismatchedQubitAffinity);
                 }
 
                 if self.affinity.is_physical_qubit()
@@ -1562,25 +1536,19 @@ impl Resource {
                             | ResourceKind::Ancilla
                     )
                 {
-                    return Err(
-                        ResourceValidationError::MismatchedQubitAffinity,
-                    );
+                    return Err(ResourceValidationError::MismatchedQubitAffinity);
                 }
             }
         }
 
-        if matches!(self.sharing, ResourceSharing::Consumable)
-            && self.capacity.is_zero()
-        {
+        if matches!(self.sharing, ResourceSharing::Consumable) && self.capacity.is_zero() {
             return Err(ResourceValidationError::ZeroConsumableCapacity);
         }
 
         if matches!(self.sharing, ResourceSharing::Exclusive) {
             if let ResourceCapacity::Finite(capacity) = self.capacity {
                 if capacity != 1 {
-                    return Err(
-                        ResourceValidationError::InvalidExclusiveCapacity,
-                    );
+                    return Err(ResourceValidationError::InvalidExclusiveCapacity);
                 }
             }
         }
@@ -1661,15 +1629,11 @@ impl Resource {
             return ResourceRelation::Same;
         }
 
-        if self.affinity == other.affinity
-            && !self.affinity.is_none()
-        {
+        if self.affinity == other.affinity && !self.affinity.is_none() {
             return ResourceRelation::Aliased;
         }
 
-        if self.kind == other.kind
-            && self.scope == other.scope
-            && self.ownership == other.ownership
+        if self.kind == other.kind && self.scope == other.scope && self.ownership == other.ownership
         {
             return ResourceRelation::Independent;
         }
@@ -1693,9 +1657,7 @@ pub const fn resource_id(resource: &Resource) -> ResourceId {
 
 /// Returns the canonical resource identity from a requirement.
 #[must_use]
-pub const fn requirement_resource_id(
-    requirement: ResourceRequirement,
-) -> ResourceId {
+pub const fn requirement_resource_id(requirement: ResourceRequirement) -> ResourceId {
     requirement.resource().id()
 }
 
@@ -1739,83 +1701,52 @@ mod tests {
         let left = ResourceCapacity::unlimited();
         let right = ResourceCapacity::finite(u128::MAX);
 
-        assert_eq!(
-            left.checked_add(right),
-            Some(ResourceCapacity::Unlimited)
-        );
+        assert_eq!(left.checked_add(right), Some(ResourceCapacity::Unlimited));
     }
 
     #[test]
     fn quantity_checked_arithmetic_does_not_wrap() {
         let value = ResourceQuantity::new(u128::MAX);
 
-        assert_eq!(
-            value.checked_add(ResourceQuantity::ONE),
-            None
-        );
+        assert_eq!(value.checked_add(ResourceQuantity::ONE), None);
     }
 
     #[test]
     fn exclusive_unit_resource_is_valid() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::ControlChannel,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::ControlChannel);
 
-        assert_eq!(
-            resource.capacity(),
-            ResourceCapacity::Finite(1)
-        );
+        assert_eq!(resource.capacity(), ResourceCapacity::Finite(1));
 
-        assert_eq!(
-            resource.sharing(),
-            ResourceSharing::Exclusive
-        );
+        assert_eq!(resource.sharing(), ResourceSharing::Exclusive);
 
         assert!(resource.validate().is_ok());
     }
 
     #[test]
     fn logical_qubit_resource_requires_logical_affinity() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::LogicalQubit,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::LogicalQubit);
 
         assert_eq!(
             resource.validate(),
-            Err(
-                ResourceValidationError::MissingLogicalQubitAffinity
-            )
+            Err(ResourceValidationError::MissingLogicalQubitAffinity)
         );
     }
 
     #[test]
     fn physical_qubit_resource_requires_physical_affinity() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::PhysicalQubit,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::PhysicalQubit);
 
         assert_eq!(
             resource.validate(),
-            Err(
-                ResourceValidationError::MissingPhysicalQubitAffinity
-            )
+            Err(ResourceValidationError::MissingPhysicalQubitAffinity)
         );
     }
 
     #[test]
     fn observation_does_not_require_capacity() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::MeasurementChannel,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::MeasurementChannel);
 
-        let requirement =
-            ResourceRequirement::observe(ResourceRef::new(
-                resource.id(),
-            ));
+        let requirement = ResourceRequirement::observe(ResourceRef::new(resource.id()));
 
         assert!(requirement.validate().is_ok());
         assert!(!requirement.consumes_capacity());
@@ -1824,18 +1755,13 @@ mod tests {
 
     #[test]
     fn shared_resource_can_expose_multiple_units() {
-        let resource = ResourceBuilder::new(
-            ResourceId::new(7),
-            ResourceKind::MeasurementChannel,
-        )
-        .finite_capacity(8)
-        .sharing(ResourceSharing::Shared)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(7), ResourceKind::MeasurementChannel)
+            .finite_capacity(8)
+            .sharing(ResourceSharing::Shared)
+            .build();
 
-        let requirement = ResourceRequirement::shared(
-            ResourceRef::new(resource.id()),
-            ResourceQuantity::new(4),
-        );
+        let requirement =
+            ResourceRequirement::shared(ResourceRef::new(resource.id()), ResourceQuantity::new(4));
 
         assert!(resource.validate().is_ok());
         assert!(requirement.validate().is_ok());
@@ -1845,18 +1771,13 @@ mod tests {
 
     #[test]
     fn too_large_requirement_is_rejected_by_static_capacity() {
-        let resource = ResourceBuilder::new(
-            ResourceId::new(7),
-            ResourceKind::MeasurementChannel,
-        )
-        .finite_capacity(4)
-        .sharing(ResourceSharing::Shared)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(7), ResourceKind::MeasurementChannel)
+            .finite_capacity(4)
+            .sharing(ResourceSharing::Shared)
+            .build();
 
-        let requirement = ResourceRequirement::shared(
-            ResourceRef::new(resource.id()),
-            ResourceQuantity::new(5),
-        );
+        let requirement =
+            ResourceRequirement::shared(ResourceRef::new(resource.id()), ResourceQuantity::new(5));
 
         assert!(!resource.can_satisfy(requirement));
     }
@@ -1865,93 +1786,58 @@ mod tests {
     fn physical_qubit_affinity_is_canonical() {
         let qubit = PhysicalQubitId::new(11);
 
-        let resource = ResourceBuilder::new(
-            ResourceId::new(100),
-            ResourceKind::PhysicalQubit,
-        )
-        .physical_qubit(qubit)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(100), ResourceKind::PhysicalQubit)
+            .physical_qubit(qubit)
+            .build();
 
         assert!(resource.validate().is_ok());
-        assert_eq!(
-            resource.affinity().physical_qubit(),
-            Some(qubit)
-        );
+        assert_eq!(resource.affinity().physical_qubit(), Some(qubit));
     }
 
     #[test]
     fn logical_qubit_affinity_is_canonical() {
         let qubit = QubitId::new(11);
 
-        let resource = ResourceBuilder::new(
-            ResourceId::new(100),
-            ResourceKind::LogicalQubit,
-        )
-        .logical_qubit(qubit)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(100), ResourceKind::LogicalQubit)
+            .logical_qubit(qubit)
+            .build();
 
         assert!(resource.validate().is_ok());
-        assert_eq!(
-            resource.affinity().logical_qubit(),
-            Some(qubit)
-        );
+        assert_eq!(resource.affinity().logical_qubit(), Some(qubit));
     }
 
     #[test]
     fn same_resource_has_same_relation() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::ControlChannel,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::ControlChannel);
 
-        assert_eq!(
-            resource.relation_to(&resource),
-            ResourceRelation::Same
-        );
+        assert_eq!(resource.relation_to(&resource), ResourceRelation::Same);
     }
 
     #[test]
     fn different_resources_are_not_identical() {
-        let left = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::ControlChannel,
-        );
+        let left = Resource::unit(ResourceId::new(1), ResourceKind::ControlChannel);
 
-        let right = Resource::unit(
-            ResourceId::new(2),
-            ResourceKind::ControlChannel,
-        );
+        let right = Resource::unit(ResourceId::new(2), ResourceKind::ControlChannel);
 
-        assert_eq!(
-            left.relation_to(&right),
-            ResourceRelation::Independent
-        );
+        assert_eq!(left.relation_to(&right), ResourceRelation::Independent);
     }
 
     #[test]
     fn resource_requirement_uses_canonical_resource_id() {
         let resource_id = ResourceId::new(42);
-        let requirement =
-            ResourceRequirement::exclusive(ResourceRef::new(resource_id));
+        let requirement = ResourceRequirement::exclusive(ResourceRef::new(resource_id));
 
-        assert_eq!(
-            requirement_resource_id(requirement),
-            resource_id
-        );
+        assert_eq!(requirement_resource_id(requirement), resource_id);
     }
 
     #[test]
     fn capability_is_derived_without_global_state() {
-        let resource = ResourceBuilder::new(
-            ResourceId::new(1),
-            ResourceKind::MeasurementChannel,
-        )
-        .finite_capacity(8)
-        .sharing(ResourceSharing::Shared)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(1), ResourceKind::MeasurementChannel)
+            .finite_capacity(8)
+            .sharing(ResourceSharing::Shared)
+            .build();
 
-        let capability =
-            ResourceCapability::from_resource(&resource);
+        let capability = ResourceCapability::from_resource(&resource);
 
         assert!(capability.concurrent);
         assert!(capability.divisible);
@@ -1961,10 +1847,7 @@ mod tests {
 
     #[test]
     fn resource_state_available_is_detected() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::ControlChannel,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::ControlChannel);
 
         assert!(resource.is_available());
         assert!(!resource.state().is_unavailable());
@@ -1972,19 +1855,14 @@ mod tests {
 
     #[test]
     fn zero_capacity_is_valid_for_non_consumable_resource() {
-        let resource = ResourceBuilder::new(
-            ResourceId::new(1),
-            ResourceKind::ControlChannel,
-        )
-        .finite_capacity(0)
-        .sharing(ResourceSharing::Shared)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(1), ResourceKind::ControlChannel)
+            .finite_capacity(0)
+            .sharing(ResourceSharing::Shared)
+            .build();
 
         assert!(resource.validate().is_ok());
 
-        let requirement = ResourceRequirement::observe(
-            ResourceRef::new(resource.id()),
-        );
+        let requirement = ResourceRequirement::observe(ResourceRef::new(resource.id()));
 
         assert!(resource.can_satisfy(requirement));
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -103,12 +102,7 @@
 //! - Repository compilation, formatting, and relevant tests pass.
 
 use crate::zuir::source_map::{
-    OriginKind,
-    SourceEntity,
-    SourceMap,
-    SourceMapError,
-    SourceOrigin,
-    SourceSpan,
+    OriginKind, SourceEntity, SourceMap, SourceMapError, SourceOrigin, SourceSpan,
 };
 
 /// Result of recording a classical entity's source origin.
@@ -168,19 +162,14 @@ mod tests {
     use super::*;
 
     use crate::zuir::ids::{OperationId, SourceId};
-    use crate::zuir::source_map::{
-        SourceDocument,
-        SourceDocumentKind,
-    };
+    use crate::zuir::source_map::{SourceDocument, SourceDocumentKind};
 
     fn source_id(raw: u128) -> SourceId {
         SourceId::new(raw).expect("test source ID must be nonzero")
     }
 
     fn operation_entity(raw: u128) -> SourceEntity {
-        SourceEntity::Operation(
-            OperationId::new(raw).expect("test operation ID must be nonzero"),
-        )
+        SourceEntity::Operation(OperationId::new(raw).expect("test operation ID must be nonzero"))
     }
 
     fn source_map_with_length(length: u64) -> (SourceMap, SourceId) {
@@ -229,14 +218,8 @@ mod tests {
 
         let origin = origins.iter().next().expect("one origin should exist");
         assert_eq!(origin.kind(), OriginKind::Direct);
-        assert_eq!(
-            origin.primary_span().map(SourceSpan::start_byte),
-            Some(4)
-        );
-        assert_eq!(
-            origin.primary_span().map(SourceSpan::end_byte),
-            Some(12)
-        );
+        assert_eq!(origin.primary_span().map(SourceSpan::start_byte), Some(4));
+        assert_eq!(origin.primary_span().map(SourceSpan::end_byte), Some(12));
         assert_eq!(origin.label(), Some("authored classical operation"));
     }
 
@@ -303,12 +286,11 @@ mod tests {
             .expect("entity should retain both origins");
 
         assert_eq!(origins.len(), 2);
+        assert!(origins
+            .iter()
+            .any(|origin| { origin.kind() == OriginKind::Direct }));
         assert!(origins.iter().any(|origin| {
-            origin.kind() == OriginKind::Direct
-        }));
-        assert!(origins.iter().any(|origin| {
-            origin.kind() == OriginKind::Transformed
-                && origin.related_spans().len() == 1
+            origin.kind() == OriginKind::Transformed && origin.related_spans().len() == 1
         }));
     }
 

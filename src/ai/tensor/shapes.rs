@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -137,10 +136,7 @@
 
 use std::fmt;
 
-pub use crate::frontend::semantic::domains::ai::{
-    DimensionExpr,
-    TensorShape,
-};
+pub use crate::frontend::semantic::domains::ai::{DimensionExpr, TensorShape};
 
 // ============================================================================
 // SHAPE CONSTRAINTS
@@ -161,9 +157,9 @@ pub enum ShapeConstraint {
     },
 
     /// The dimensions must be compatible under broadcasting.
-///
-/// Broadcasting is valid when the dimensions are equal or when at
-/// least one dimension is mathematically equal to one.
+    ///
+    /// Broadcasting is valid when the dimensions are equal or when at
+    /// least one dimension is mathematically equal to one.
     Broadcastable {
         left: DimensionExpr,
         right: DimensionExpr,
@@ -253,22 +249,13 @@ impl ShapeCompatibility {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ShapeIncompatibility {
     /// Their ranks differ.
-    RankMismatch {
-        left_rank: usize,
-        right_rank: usize,
-    },
+    RankMismatch { left_rank: usize, right_rank: usize },
 
     /// Two known dimensions have different values.
-    DimensionMismatch {
-        left: u128,
-        right: u128,
-    },
+    DimensionMismatch { left: u128, right: u128 },
 
     /// A broadcasting relationship cannot be satisfied.
-    BroadcastingMismatch {
-        left: u128,
-        right: u128,
-    },
+    BroadcastingMismatch { left: u128, right: u128 },
 }
 
 // ============================================================================
@@ -300,29 +287,19 @@ impl ShapeAnalysis {
 
     /// Creates an analysis requiring further constraint resolution.
     #[must_use]
-    pub fn unresolved(
-        constraints: Vec<ShapeConstraint>,
-    ) -> Self {
+    pub fn unresolved(constraints: Vec<ShapeConstraint>) -> Self {
         Self {
             shape: None,
-            compatibility: ShapeCompatibility::RequiresResolution {
-                constraints,
-            },
+            compatibility: ShapeCompatibility::RequiresResolution { constraints },
         }
     }
 
     /// Creates a definitively incompatible analysis.
     #[must_use]
-    pub fn incompatible(
-        axis: Option<usize>,
-        reason: ShapeIncompatibility,
-    ) -> Self {
+    pub fn incompatible(axis: Option<usize>, reason: ShapeIncompatibility) -> Self {
         Self {
             shape: None,
-            compatibility: ShapeCompatibility::Incompatible {
-                axis,
-                reason,
-            },
+            compatibility: ShapeCompatibility::Incompatible { axis, reason },
         }
     }
 
@@ -347,21 +324,14 @@ impl ShapeAnalysis {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ShapeError {
     /// A required dimension is missing.
-    MissingDimension {
-        axis: usize,
-    },
+    MissingDimension { axis: usize },
 
     /// A shape contains an invalid constant dimension.
-    InvalidDimension {
-        axis: usize,
-    },
+    InvalidDimension { axis: usize },
 
     /// A concrete dimension cannot be represented by the requested
     /// host indexing representation.
-    DimensionNotRepresentable {
-        axis: usize,
-        value: u128,
-    },
+    DimensionNotRepresentable { axis: usize, value: u128 },
 
     /// Shape compatibility has not been established.
     UnresolvedCompatibility,
@@ -385,23 +355,15 @@ impl fmt::Display for ShapeError {
             }
 
             Self::DimensionNotRepresentable { axis, value } => {
-                write!(
-                    f,
-                    "dimension {value} at axis {axis} cannot be represented"
-                )
+                write!(f, "dimension {value} at axis {axis} cannot be represented")
             }
 
             Self::UnresolvedCompatibility => {
-                f.write_str(
-                    "tensor shape compatibility requires further resolution"
-                )
+                f.write_str("tensor shape compatibility requires further resolution")
             }
 
             Self::Incompatible { axis, reason } => {
-                write!(
-                    f,
-                    "incompatible tensor shapes at axis {axis:?}: {reason:?}"
-                )
+                write!(f, "incompatible tensor shapes at axis {axis:?}: {reason:?}")
             }
         }
     }
@@ -436,19 +398,12 @@ pub enum DimensionKnowledge {
 /// constraint and constant-evaluation services.
 pub trait DimensionResolver {
     /// Resolves the available knowledge about a dimension.
-    fn resolve_dimension(
-        &self,
-        dimension: &DimensionExpr,
-    ) -> DimensionKnowledge;
+    fn resolve_dimension(&self, dimension: &DimensionExpr) -> DimensionKnowledge;
 
     /// Establishes whether two dimensions are mathematically equal.
     ///
     /// `None` means that equality cannot currently be established.
-    fn prove_equal(
-        &self,
-        left: &DimensionExpr,
-        right: &DimensionExpr,
-    ) -> Option<bool>;
+    fn prove_equal(&self, left: &DimensionExpr, right: &DimensionExpr) -> Option<bool>;
 }
 
 // ============================================================================
@@ -466,17 +421,13 @@ impl ShapeBuilder {
     ///
     /// This operation does not allocate tensor elements.
     #[must_use]
-    pub fn from_dimensions(
-        dimensions: Vec<DimensionExpr>,
-    ) -> TensorShape {
+    pub fn from_dimensions(dimensions: Vec<DimensionExpr>) -> TensorShape {
         TensorShape::new(dimensions)
     }
 
     /// Constructs a shape containing known constant dimensions.
     #[must_use]
-    pub fn from_constants(
-        dimensions: Vec<u128>,
-    ) -> TensorShape {
+    pub fn from_constants(dimensions: Vec<u128>) -> TensorShape {
         TensorShape::new(
             dimensions
                 .into_iter()
@@ -567,72 +518,46 @@ impl ShapeCompatibilityAnalyzer {
             let right_value = resolver.resolve_dimension(right_dim);
 
             match (left_value, right_value) {
-                (
-                    DimensionKnowledge::Invalid,
-                    _,
-                )
-                | (
-                    _,
-                    DimensionKnowledge::Invalid,
-                ) => {
+                (DimensionKnowledge::Invalid, _) | (_, DimensionKnowledge::Invalid) => {
                     return ShapeCompatibility::Incompatible {
                         axis: Some(axis),
-                        reason: ShapeIncompatibility::DimensionMismatch {
-                            left: 0,
-                            right: 0,
-                        },
+                        reason: ShapeIncompatibility::DimensionMismatch { left: 0, right: 0 },
                     };
                 }
 
-                (
-                    DimensionKnowledge::Known(a),
-                    DimensionKnowledge::Known(b),
-                ) if a != b => {
+                (DimensionKnowledge::Known(a), DimensionKnowledge::Known(b)) if a != b => {
                     return ShapeCompatibility::Incompatible {
                         axis: Some(axis),
-                        reason: ShapeIncompatibility::DimensionMismatch {
-                            left: a,
-                            right: b,
-                        },
+                        reason: ShapeIncompatibility::DimensionMismatch { left: a, right: b },
                     };
                 }
 
-                (
-                    DimensionKnowledge::Known(a),
-                    DimensionKnowledge::Known(b),
-                ) if a == b => {}
+                (DimensionKnowledge::Known(a), DimensionKnowledge::Known(b)) if a == b => {}
 
-                _ => {
-                    match resolver.prove_equal(left_dim, right_dim) {
-                        Some(true) => {}
+                _ => match resolver.prove_equal(left_dim, right_dim) {
+                    Some(true) => {}
 
-                        Some(false) => {
-                            return ShapeCompatibility::Incompatible {
-                                axis: Some(axis),
-                                reason: ShapeIncompatibility::DimensionMismatch {
-                                    left: 0,
-                                    right: 0,
-                                },
-                            };
-                        }
-
-                        None => {
-                            constraints.push(ShapeConstraint::Equal {
-                                left: left_dim.clone(),
-                                right: right_dim.clone(),
-                            });
-                        }
+                    Some(false) => {
+                        return ShapeCompatibility::Incompatible {
+                            axis: Some(axis),
+                            reason: ShapeIncompatibility::DimensionMismatch { left: 0, right: 0 },
+                        };
                     }
-                }
+
+                    None => {
+                        constraints.push(ShapeConstraint::Equal {
+                            left: left_dim.clone(),
+                            right: right_dim.clone(),
+                        });
+                    }
+                },
             }
         }
 
         if constraints.is_empty() {
             ShapeCompatibility::Compatible
         } else {
-            ShapeCompatibility::RequiresResolution {
-                constraints,
-            }
+            ShapeCompatibility::RequiresResolution { constraints }
         }
     }
 
@@ -655,10 +580,7 @@ impl ShapeCompatibilityAnalyzer {
 
         let mut result_dimensions = Vec::new();
 
-        if result_dimensions
-            .try_reserve_exact(result_rank)
-            .is_err()
-        {
+        if result_dimensions.try_reserve_exact(result_rank).is_err() {
             return ShapeAnalysis::unresolved(Vec::new());
         }
 
@@ -673,18 +595,10 @@ impl ShapeCompatibilityAnalyzer {
 
             let output = match (left_dim, right_dim) {
                 (Some(a), Some(b)) => {
-                    Self::broadcast_dimension(
-                        a,
-                        b,
-                        axis,
-                        resolver,
-                        &mut constraints,
-                    )
+                    Self::broadcast_dimension(a, b, axis, resolver, &mut constraints)
                 }
 
-                (Some(a), None) | (None, Some(a)) => {
-                    Some(a.clone())
-                }
+                (Some(a), None) | (None, Some(a)) => Some(a.clone()),
 
                 (None, None) => None,
             };
@@ -696,10 +610,7 @@ impl ShapeCompatibilityAnalyzer {
                     if constraints.is_empty() {
                         return ShapeAnalysis::incompatible(
                             Some(axis),
-                            ShapeIncompatibility::BroadcastingMismatch {
-                                left: 0,
-                                right: 0,
-                            },
+                            ShapeIncompatibility::BroadcastingMismatch { left: 0, right: 0 },
                         );
                     }
                 }
@@ -712,9 +623,7 @@ impl ShapeCompatibilityAnalyzer {
 
         result_dimensions.reverse();
 
-        ShapeAnalysis::compatible(
-            TensorShape::new(result_dimensions)
-        )
+        ShapeAnalysis::compatible(TensorShape::new(result_dimensions))
     }
 
     fn broadcast_dimension<R: DimensionResolver>(
@@ -732,83 +641,54 @@ impl ShapeCompatibilityAnalyzer {
         let right_value = resolver.resolve_dimension(right);
 
         match (left_value, right_value) {
-            (
-                DimensionKnowledge::Invalid,
-                _,
-            )
-            | (
-                _,
-                DimensionKnowledge::Invalid,
-            ) => None,
+            (DimensionKnowledge::Invalid, _) | (_, DimensionKnowledge::Invalid) => None,
 
-            (
-                DimensionKnowledge::Known(1),
-                _,
-            ) => Some(right.clone()),
+            (DimensionKnowledge::Known(1), _) => Some(right.clone()),
 
-            (
-                _,
-                DimensionKnowledge::Known(1),
-            ) => Some(left.clone()),
+            (_, DimensionKnowledge::Known(1)) => Some(left.clone()),
 
-            (
-                DimensionKnowledge::Known(a),
-                DimensionKnowledge::Known(b),
-            ) if a == b => Some(left.clone()),
+            (DimensionKnowledge::Known(a), DimensionKnowledge::Known(b)) if a == b => {
+                Some(left.clone())
+            }
 
-            (
-                DimensionKnowledge::Known(a),
-                DimensionKnowledge::Known(b),
-            ) => {
+            (DimensionKnowledge::Known(a), DimensionKnowledge::Known(b)) => {
                 let _ = axis;
                 let _ = a;
                 let _ = b;
                 None
             }
 
-            _ => {
-                match resolver.prove_equal(left, right) {
-                    Some(true) => Some(left.clone()),
+            _ => match resolver.prove_equal(left, right) {
+                Some(true) => Some(left.clone()),
 
-                    Some(false) => {
-                        let left_is_one = matches!(
-                            left_value,
-                            DimensionKnowledge::Known(1)
-                        );
+                Some(false) => {
+                    let left_is_one = matches!(left_value, DimensionKnowledge::Known(1));
 
-                        let right_is_one = matches!(
-                            right_value,
-                            DimensionKnowledge::Known(1)
-                        );
+                    let right_is_one = matches!(right_value, DimensionKnowledge::Known(1));
 
-                        if left_is_one {
-                            Some(right.clone())
-                        } else if right_is_one {
-                            Some(left.clone())
-                        } else {
-                            constraints.push(
-                                ShapeConstraint::Broadcastable {
-                                    left: left.clone(),
-                                    right: right.clone(),
-                                },
-                            );
-
-                            None
-                        }
-                    }
-
-                    None => {
-                        constraints.push(
-                            ShapeConstraint::Broadcastable {
-                                left: left.clone(),
-                                right: right.clone(),
-                            },
-                        );
+                    if left_is_one {
+                        Some(right.clone())
+                    } else if right_is_one {
+                        Some(left.clone())
+                    } else {
+                        constraints.push(ShapeConstraint::Broadcastable {
+                            left: left.clone(),
+                            right: right.clone(),
+                        });
 
                         None
                     }
                 }
-            }
+
+                None => {
+                    constraints.push(ShapeConstraint::Broadcastable {
+                        left: left.clone(),
+                        right: right.clone(),
+                    });
+
+                    None
+                }
+            },
         }
     }
 }
@@ -865,12 +745,7 @@ impl ShapeValidator {
             match resolver.resolve_dimension(dimension) {
                 DimensionKnowledge::Known(value) => {
                     let concrete = usize::try_from(value)
-                        .map_err(|_| {
-                            ShapeError::DimensionNotRepresentable {
-                                axis,
-                                value,
-                            }
-                        })?;
+                        .map_err(|_| ShapeError::DimensionNotRepresentable { axis, value })?;
 
                     dimensions.push(concrete);
                 }
@@ -880,9 +755,7 @@ impl ShapeValidator {
                 }
 
                 DimensionKnowledge::Invalid => {
-                    return Err(ShapeError::InvalidDimension {
-                        axis,
-                    });
+                    return Err(ShapeError::InvalidDimension { axis });
                 }
             }
         }
@@ -903,10 +776,7 @@ mod tests {
 
     struct TestResolver {
         values: BTreeMap<DimensionExpr, DimensionKnowledge>,
-        equalities: BTreeMap<
-            (DimensionExpr, DimensionExpr),
-            bool,
-        >,
+        equalities: BTreeMap<(DimensionExpr, DimensionExpr), bool>,
     }
 
     impl TestResolver {
@@ -917,60 +787,35 @@ mod tests {
             }
         }
 
-        fn with_value(
-            mut self,
-            expression: DimensionExpr,
-            value: DimensionKnowledge,
-        ) -> Self {
+        fn with_value(mut self, expression: DimensionExpr, value: DimensionKnowledge) -> Self {
             self.values.insert(expression, value);
             self
         }
 
-        fn with_equality(
-            mut self,
-            left: DimensionExpr,
-            right: DimensionExpr,
-            equal: bool,
-        ) -> Self {
-            self.equalities.insert(
-                (left.clone(), right.clone()),
-                equal,
-            );
+        fn with_equality(mut self, left: DimensionExpr, right: DimensionExpr, equal: bool) -> Self {
+            self.equalities.insert((left.clone(), right.clone()), equal);
 
-            self.equalities.insert(
-                (right, left),
-                equal,
-            );
+            self.equalities.insert((right, left), equal);
 
             self
         }
     }
 
     impl DimensionResolver for TestResolver {
-        fn resolve_dimension(
-            &self,
-            dimension: &DimensionExpr,
-        ) -> DimensionKnowledge {
+        fn resolve_dimension(&self, dimension: &DimensionExpr) -> DimensionKnowledge {
             match dimension {
-                DimensionExpr::Constant(value) => {
-                    DimensionKnowledge::Known(*value)
-                }
+                DimensionExpr::Constant(value) => DimensionKnowledge::Known(*value),
 
-                _ => self.values
+                _ => self
+                    .values
                     .get(dimension)
                     .copied()
                     .unwrap_or(DimensionKnowledge::Unknown),
             }
         }
 
-        fn prove_equal(
-            &self,
-            left: &DimensionExpr,
-            right: &DimensionExpr,
-        ) -> Option<bool> {
-            self.equalities
-                .get(&(left.clone(), right.clone()))
-                .copied()
+        fn prove_equal(&self, left: &DimensionExpr, right: &DimensionExpr) -> Option<bool> {
+            self.equalities.get(&(left.clone(), right.clone())).copied()
         }
     }
 
@@ -1003,23 +848,16 @@ mod tests {
 
     #[test]
     fn identifies_static_shape() {
-        assert!(ShapeBuilder::is_fully_static(
-            &shape(&[2, 3, 4])
-        ));
+        assert!(ShapeBuilder::is_fully_static(&shape(&[2, 3, 4])));
     }
 
     #[test]
     fn identifies_symbolic_shape() {
         let expression = DimensionExpr::Symbol(
-            crate::frontend::semantic::domains::ai::AiId::new(
-                "batch"
-            ).unwrap()
+            crate::frontend::semantic::domains::ai::AiId::new("batch").unwrap(),
         );
 
-        let shape = ShapeBuilder::from_dimensions(vec![
-            DimensionExpr::Constant(16),
-            expression,
-        ]);
+        let shape = ShapeBuilder::from_dimensions(vec![DimensionExpr::Constant(16), expression]);
 
         assert!(ShapeBuilder::is_symbolic(&shape));
     }
@@ -1032,12 +870,7 @@ mod tests {
     fn equal_static_shapes_are_compatible() {
         let resolver = TestResolver::new();
 
-        let result =
-            ShapeCompatibilityAnalyzer::equal(
-                &shape(&[2, 3]),
-                &shape(&[2, 3]),
-                &resolver,
-            );
+        let result = ShapeCompatibilityAnalyzer::equal(&shape(&[2, 3]), &shape(&[2, 3]), &resolver);
 
         assert!(result.is_compatible());
     }
@@ -1047,11 +880,7 @@ mod tests {
         let resolver = TestResolver::new();
 
         let result =
-            ShapeCompatibilityAnalyzer::equal(
-                &shape(&[2, 3]),
-                &shape(&[2, 3, 4]),
-                &resolver,
-            );
+            ShapeCompatibilityAnalyzer::equal(&shape(&[2, 3]), &shape(&[2, 3, 4]), &resolver);
 
         assert!(result.is_incompatible());
     }
@@ -1060,65 +889,45 @@ mod tests {
     fn different_known_dimensions_are_incompatible() {
         let resolver = TestResolver::new();
 
-        let result =
-            ShapeCompatibilityAnalyzer::equal(
-                &shape(&[2, 3]),
-                &shape(&[2, 4]),
-                &resolver,
-            );
+        let result = ShapeCompatibilityAnalyzer::equal(&shape(&[2, 3]), &shape(&[2, 4]), &resolver);
 
         assert!(result.is_incompatible());
     }
 
     #[test]
     fn symbolic_equality_remains_unresolved() {
-        let a = DimensionExpr::Symbol(
-            crate::frontend::semantic::domains::ai::AiId::new(
-                "a"
-            ).unwrap()
-        );
+        let a =
+            DimensionExpr::Symbol(crate::frontend::semantic::domains::ai::AiId::new("a").unwrap());
 
-        let b = DimensionExpr::Symbol(
-            crate::frontend::semantic::domains::ai::AiId::new(
-                "b"
-            ).unwrap()
-        );
+        let b =
+            DimensionExpr::Symbol(crate::frontend::semantic::domains::ai::AiId::new("b").unwrap());
 
         let resolver = TestResolver::new();
 
-        let result =
-            ShapeCompatibilityAnalyzer::equal(
-                &TensorShape::new(vec![a]),
-                &TensorShape::new(vec![b]),
-                &resolver,
-            );
+        let result = ShapeCompatibilityAnalyzer::equal(
+            &TensorShape::new(vec![a]),
+            &TensorShape::new(vec![b]),
+            &resolver,
+        );
 
         assert!(result.requires_resolution());
     }
 
     #[test]
     fn resolved_symbolic_equality_is_compatible() {
-        let a = DimensionExpr::Symbol(
-            crate::frontend::semantic::domains::ai::AiId::new(
-                "a"
-            ).unwrap()
+        let a =
+            DimensionExpr::Symbol(crate::frontend::semantic::domains::ai::AiId::new("a").unwrap());
+
+        let b =
+            DimensionExpr::Symbol(crate::frontend::semantic::domains::ai::AiId::new("b").unwrap());
+
+        let resolver = TestResolver::new().with_equality(a.clone(), b.clone(), true);
+
+        let result = ShapeCompatibilityAnalyzer::equal(
+            &TensorShape::new(vec![a]),
+            &TensorShape::new(vec![b]),
+            &resolver,
         );
-
-        let b = DimensionExpr::Symbol(
-            crate::frontend::semantic::domains::ai::AiId::new(
-                "b"
-            ).unwrap()
-        );
-
-        let resolver = TestResolver::new()
-            .with_equality(a.clone(), b.clone(), true);
-
-        let result =
-            ShapeCompatibilityAnalyzer::equal(
-                &TensorShape::new(vec![a]),
-                &TensorShape::new(vec![b]),
-                &resolver,
-            );
 
         assert!(result.is_compatible());
     }
@@ -1132,11 +941,7 @@ mod tests {
         let resolver = TestResolver::new();
 
         let result =
-            ShapeCompatibilityAnalyzer::broadcast(
-                &shape(&[2, 3]),
-                &shape(&[2, 3]),
-                &resolver,
-            );
+            ShapeCompatibilityAnalyzer::broadcast(&shape(&[2, 3]), &shape(&[2, 3]), &resolver);
 
         assert!(result.is_valid());
         assert_eq!(result.shape, Some(shape(&[2, 3])));
@@ -1147,11 +952,7 @@ mod tests {
         let resolver = TestResolver::new();
 
         let result =
-            ShapeCompatibilityAnalyzer::broadcast(
-                &shape(&[1, 3]),
-                &shape(&[2, 3]),
-                &resolver,
-            );
+            ShapeCompatibilityAnalyzer::broadcast(&shape(&[1, 3]), &shape(&[2, 3]), &resolver);
 
         assert!(result.is_valid());
         assert_eq!(result.shape, Some(shape(&[2, 3])));
@@ -1162,11 +963,7 @@ mod tests {
         let resolver = TestResolver::new();
 
         let result =
-            ShapeCompatibilityAnalyzer::broadcast(
-                &shape(&[3]),
-                &shape(&[2, 3]),
-                &resolver,
-            );
+            ShapeCompatibilityAnalyzer::broadcast(&shape(&[3]), &shape(&[2, 3]), &resolver);
 
         assert!(result.is_valid());
         assert_eq!(result.shape, Some(shape(&[2, 3])));
@@ -1177,37 +974,26 @@ mod tests {
         let resolver = TestResolver::new();
 
         let result =
-            ShapeCompatibilityAnalyzer::broadcast(
-                &shape(&[2, 3]),
-                &shape(&[4, 5]),
-                &resolver,
-            );
+            ShapeCompatibilityAnalyzer::broadcast(&shape(&[2, 3]), &shape(&[4, 5]), &resolver);
 
         assert!(result.compatibility.is_incompatible());
     }
 
     #[test]
     fn symbolic_broadcast_requires_resolution() {
-        let a = DimensionExpr::Symbol(
-            crate::frontend::semantic::domains::ai::AiId::new(
-                "a"
-            ).unwrap()
-        );
+        let a =
+            DimensionExpr::Symbol(crate::frontend::semantic::domains::ai::AiId::new("a").unwrap());
 
-        let b = DimensionExpr::Symbol(
-            crate::frontend::semantic::domains::ai::AiId::new(
-                "b"
-            ).unwrap()
-        );
+        let b =
+            DimensionExpr::Symbol(crate::frontend::semantic::domains::ai::AiId::new("b").unwrap());
 
         let resolver = TestResolver::new();
 
-        let result =
-            ShapeCompatibilityAnalyzer::broadcast(
-                &TensorShape::new(vec![a]),
-                &TensorShape::new(vec![b]),
-                &resolver,
-            );
+        let result = ShapeCompatibilityAnalyzer::broadcast(
+            &TensorShape::new(vec![a]),
+            &TensorShape::new(vec![b]),
+            &resolver,
+        );
 
         assert!(result.compatibility.requires_resolution());
     }
@@ -1220,11 +1006,7 @@ mod tests {
     fn converts_concrete_dimensions() {
         let resolver = TestResolver::new();
 
-        let result =
-            ShapeValidator::concrete_dimensions(
-                &shape(&[2, 3, 4]),
-                &resolver,
-            ).unwrap();
+        let result = ShapeValidator::concrete_dimensions(&shape(&[2, 3, 4]), &resolver).unwrap();
 
         assert_eq!(result, vec![2, 3, 4]);
     }
@@ -1232,23 +1014,15 @@ mod tests {
     #[test]
     fn rejects_unresolved_concrete_dimensions() {
         let symbol = DimensionExpr::Symbol(
-            crate::frontend::semantic::domains::ai::AiId::new(
-                "batch"
-            ).unwrap()
+            crate::frontend::semantic::domains::ai::AiId::new("batch").unwrap(),
         );
 
         let resolver = TestResolver::new();
 
         let result =
-            ShapeValidator::concrete_dimensions(
-                &TensorShape::new(vec![symbol]),
-                &resolver,
-            );
+            ShapeValidator::concrete_dimensions(&TensorShape::new(vec![symbol]), &resolver);
 
-        assert_eq!(
-            result,
-            Err(ShapeError::UnresolvedCompatibility)
-        );
+        assert_eq!(result, Err(ShapeError::UnresolvedCompatibility));
     }
 
     #[test]
@@ -1257,11 +1031,6 @@ mod tests {
 
         let tensor_shape = shape(&[0, 3]);
 
-        assert!(
-            ShapeValidator::validate(
-                &tensor_shape,
-                &resolver,
-            ).is_ok()
-        );
+        assert!(ShapeValidator::validate(&tensor_shape, &resolver,).is_ok());
     }
 }

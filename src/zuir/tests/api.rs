@@ -81,17 +81,8 @@
 // ---------------------------------------------------------------------------
 
 use crate::zuir::api::{
-    validate_config,
-    validate_operation_label,
-    CompatibilityPolicy,
-    ErrorPhase,
-    ExtensionPolicy,
-    VerificationPolicy,
-    ZuirApi,
-    ZuirConfig,
-    ZuirError,
-    ZuirErrorKind,
-    ZuirResult,
+    validate_config, validate_operation_label, CompatibilityPolicy, ErrorPhase, ExtensionPolicy,
+    VerificationPolicy, ZuirApi, ZuirConfig, ZuirError, ZuirErrorKind, ZuirResult,
 };
 
 // ---------------------------------------------------------------------------
@@ -168,8 +159,7 @@ fn standalone_configuration_validation_uses_the_canonical_contract() {
 
 #[test]
 fn configuration_conversion_preserves_the_configuration() {
-    let config = ZuirConfig::default()
-        .with_verification_policy(VerificationPolicy::Thorough);
+    let config = ZuirConfig::default().with_verification_policy(VerificationPolicy::Thorough);
 
     let expected = config.clone();
     let api = ZuirApi::from(config);
@@ -224,14 +214,7 @@ fn operation_label_validation_accepts_nonempty_labels() {
 
 #[test]
 fn operation_label_validation_rejects_empty_and_whitespace_labels() {
-    let labels = [
-        "",
-        " ",
-        "\t",
-        "\n",
-        "\r\n",
-        " \t\n ",
-    ];
+    let labels = ["", " ", "\t", "\n", "\r\n", " \t\n "];
 
     for label in labels {
         let result = validate_operation_label(label);
@@ -244,10 +227,7 @@ fn operation_label_validation_rejects_empty_and_whitespace_labels() {
         let error = result.expect_err("invalid labels must produce an error");
 
         assert_eq!(error.kind(), ZuirErrorKind::InvalidInput);
-        assert_eq!(
-            error.context().phase(),
-            Some(ErrorPhase::Configuration)
-        );
+        assert_eq!(error.context().phase(), Some(ErrorPhase::Configuration));
     }
 }
 
@@ -270,19 +250,14 @@ fn request_validation_rejects_invalid_label_before_work_starts() {
     let error = result.expect_err("invalid label must fail");
 
     assert_eq!(error.kind(), ZuirErrorKind::InvalidInput);
-    assert_eq!(
-        error.context().phase(),
-        Some(ErrorPhase::Configuration)
-    );
+    assert_eq!(error.context().phase(), Some(ErrorPhase::Configuration));
 }
 
 #[test]
 fn direct_request_validation_accepts_a_valid_label() {
     let api = default_api();
 
-    assert!(
-        api.validate_request("tests.api.request").is_ok()
-    );
+    assert!(api.validate_request("tests.api.request").is_ok());
 }
 
 // ---------------------------------------------------------------------------
@@ -291,26 +266,18 @@ fn direct_request_validation_accepts_a_valid_label() {
 
 #[test]
 fn run_passes_the_configured_configuration_to_the_closure() {
-    let config = ZuirConfig::default()
-        .with_verification_policy(VerificationPolicy::Thorough);
+    let config = ZuirConfig::default().with_verification_policy(VerificationPolicy::Thorough);
 
-    let api = ZuirApi::with_config(config.clone())
-        .expect("configuration must be valid");
+    let api = ZuirApi::with_config(config.clone()).expect("configuration must be valid");
 
     let result = api.run("tests.api.inspect_config", |received| {
         assert_eq!(received, &config);
-        assert_eq!(
-            received.verification_policy(),
-            VerificationPolicy::Thorough
-        );
+        assert_eq!(received.verification_policy(), VerificationPolicy::Thorough);
 
         Ok(73_u64)
     });
 
-    assert_eq!(
-        result.expect("delegated operation should succeed"),
-        73
-    );
+    assert_eq!(result.expect("delegated operation should succeed"), 73);
 }
 
 #[test]
@@ -334,9 +301,7 @@ fn run_returns_the_success_value_unchanged() {
     let expected = String::from("ZUIR public API result");
 
     let actual = api
-        .run("tests.api.return_value", |_config| {
-            Ok(expected.clone())
-        })
+        .run("tests.api.return_value", |_config| Ok(expected.clone()))
         .expect("delegated operation should succeed");
 
     assert_eq!(actual, expected);
@@ -346,15 +311,12 @@ fn run_returns_the_success_value_unchanged() {
 fn run_propagates_the_original_error_kind() {
     let api = default_api();
 
-    let result: ZuirResult<()> = api.run(
-        "tests.api.expected_failure",
-        |_config| {
-            Err(ZuirError::new(
-                ZuirErrorKind::UnsupportedOperation,
-                "no supported implementation is registered",
-            ))
-        },
-    );
+    let result: ZuirResult<()> = api.run("tests.api.expected_failure", |_config| {
+        Err(ZuirError::new(
+            ZuirErrorKind::UnsupportedOperation,
+            "no supported implementation is registered",
+        ))
+    });
 
     let error = result.expect_err("the delegated failure must propagate");
 
@@ -412,10 +374,7 @@ fn run_in_phase_adds_a_fallback_phase_when_none_exists() {
     let error = result.expect_err("the verification failure must propagate");
 
     assert_eq!(error.kind(), ZuirErrorKind::VerificationFailed);
-    assert_eq!(
-        error.context().phase(),
-        Some(ErrorPhase::Verification)
-    );
+    assert_eq!(error.context().phase(), Some(ErrorPhase::Verification));
 }
 
 #[test]
@@ -427,11 +386,8 @@ fn run_in_phase_preserves_an_existing_more_specific_phase() {
         "tests.api.phase_preservation",
         |_config| {
             Err(
-                ZuirError::new(
-                    ZuirErrorKind::InvalidInput,
-                    "invalid configuration input",
-                )
-                .with_phase(ErrorPhase::Configuration),
+                ZuirError::new(ZuirErrorKind::InvalidInput, "invalid configuration input")
+                    .with_phase(ErrorPhase::Configuration),
             )
         },
     );
@@ -451,14 +407,10 @@ fn run_in_phase_rejects_invalid_requests_before_invocation() {
     let api = default_api();
     let mut invoked = false;
 
-    let result = api.run_in_phase(
-        ErrorPhase::Verification,
-        "",
-        |_config| {
-            invoked = true;
-            Ok(())
-        },
-    );
+    let result = api.run_in_phase(ErrorPhase::Verification, "", |_config| {
+        invoked = true;
+        Ok(())
+    });
 
     assert!(result.is_err());
     assert!(
@@ -480,10 +432,7 @@ fn invalid_request_error_has_a_stable_machine_readable_category() {
         .expect_err("an empty label must be rejected");
 
     assert_eq!(error.kind(), ZuirErrorKind::InvalidInput);
-    assert_eq!(
-        error.context().phase(),
-        Some(ErrorPhase::Configuration)
-    );
+    assert_eq!(error.context().phase(), Some(ErrorPhase::Configuration));
 }
 
 #[test]

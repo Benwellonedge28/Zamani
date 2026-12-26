@@ -87,16 +87,10 @@ use std::error::Error;
 use std::hash::Hash;
 
 use crate::ai::differentiation::graph::{
-    DifferentiationGraph,
-    DifferentiationNodeId,
-    DifferentiationOperationId,
-    DifferentiationNodeKind,
-    DifferentiationGraphError,
+    DifferentiationGraph, DifferentiationGraphError, DifferentiationNodeId,
+    DifferentiationNodeKind, DifferentiationOperationId,
 };
-use crate::ai::differentiation::rules::{
-    DifferentiableOperationId,
-    DifferentiationMode,
-};
+use crate::ai::differentiation::rules::{DifferentiableOperationId, DifferentiationMode};
 use crate::ai::learning::gradients::GradientResultKind;
 
 // ============================================================================
@@ -152,16 +146,7 @@ impl Default for DifferentiationValidationPolicy {
 // ============================================================================
 
 /// Stable machine-readable differentiation validation issue code.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[non_exhaustive]
 pub enum DifferentiationValidationCode {
     /// The graph contains a structural error.
@@ -239,16 +224,7 @@ impl fmt::Display for DifferentiationValidationCode {
 // ============================================================================
 
 /// Severity of a differentiation validation issue.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum DifferentiationValidationSeverity {
     /// The request cannot be considered valid.
     Error,
@@ -292,11 +268,7 @@ impl DifferentiationValidationIssue {
 
     /// Adds deterministic structured detail to the issue.
     #[must_use]
-    pub fn with_detail(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_detail(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.details.insert(key.into(), value.into());
         self
     }
@@ -337,16 +309,7 @@ impl DifferentiationValidationIssue {
 // ============================================================================
 
 /// Completeness state of a differentiation validation run.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[non_exhaustive]
 pub enum DifferentiationValidationCompleteness {
     /// All requested checks completed with the available information.
@@ -375,9 +338,7 @@ pub struct DifferentiationValidationReport {
 impl DifferentiationValidationReport {
     /// Returns the validation completeness state.
     #[must_use]
-    pub const fn completeness(
-        &self,
-    ) -> DifferentiationValidationCompleteness {
+    pub const fn completeness(&self) -> DifferentiationValidationCompleteness {
         self.completeness
     }
 
@@ -395,9 +356,10 @@ impl DifferentiationValidationReport {
     #[must_use]
     pub fn is_valid(&self) -> bool {
         self.completeness == DifferentiationValidationCompleteness::Complete
-            && !self.issues.iter().any(|issue| {
-                issue.severity == DifferentiationValidationSeverity::Error
-            })
+            && !self
+                .issues
+                .iter()
+                .any(|issue| issue.severity == DifferentiationValidationSeverity::Error)
     }
 
     /// Returns whether validation completed.
@@ -579,10 +541,16 @@ impl fmt::Display for DifferentiationValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Graph(message) => {
-                write!(formatter, "differentiation graph validation failed: {message}")
+                write!(
+                    formatter,
+                    "differentiation graph validation failed: {message}"
+                )
             }
             Self::InvalidInput(message) => {
-                write!(formatter, "invalid differentiation validation input: {message}")
+                write!(
+                    formatter,
+                    "invalid differentiation validation input: {message}"
+                )
             }
             Self::CounterOverflow => {
                 formatter.write_str("differentiation validation counter overflow")
@@ -639,9 +607,7 @@ impl DifferentiationValidator {
     {
         let structural = graph
             .validate()
-            .map_err(|error| {
-                DifferentiationValidationError::Graph(error.to_string())
-            })?;
+            .map_err(|error| DifferentiationValidationError::Graph(error.to_string()))?;
 
         let mut state = ValidationState::new(&self.policy);
 
@@ -696,9 +662,7 @@ impl<'a> ValidationState<'a> {
         }
     }
 
-    fn consume_work(
-        &mut self,
-    ) -> Result<(), DifferentiationValidationError> {
+    fn consume_work(&mut self) -> Result<(), DifferentiationValidationError> {
         self.work_consumed = self
             .work_consumed
             .checked_add(1)
@@ -706,23 +670,18 @@ impl<'a> ValidationState<'a> {
 
         if let Some(budget) = self.policy.work_budget {
             if self.work_consumed > budget {
-                self.completeness =
-                    DifferentiationValidationCompleteness::BudgetExhausted;
+                self.completeness = DifferentiationValidationCompleteness::BudgetExhausted;
 
-                self.issues.push(
-                    DifferentiationValidationIssue::new(
-                        DifferentiationValidationCode::BudgetExhausted,
-                        DifferentiationValidationSeverity::Incomplete,
-                        None,
-                        "Differentiation validation exhausted its configured work budget",
-                    ),
-                );
+                self.issues.push(DifferentiationValidationIssue::new(
+                    DifferentiationValidationCode::BudgetExhausted,
+                    DifferentiationValidationSeverity::Incomplete,
+                    None,
+                    "Differentiation validation exhausted its configured work budget",
+                ));
 
-                return Err(
-                    DifferentiationValidationError::InvalidInput(
-                        "validation budget exhausted".to_owned(),
-                    ),
-                );
+                return Err(DifferentiationValidationError::InvalidInput(
+                    "validation budget exhausted".to_owned(),
+                ));
             }
         }
 
@@ -799,9 +758,7 @@ impl<'a> ValidationState<'a> {
         }
 
         if let Some(order) = &request.derivative_order {
-            if order.trim().is_empty()
-                || order.chars().any(char::is_control)
-            {
+            if order.trim().is_empty() || order.chars().any(char::is_control) {
                 self.push_error(
                     DifferentiationValidationCode::InvalidRequest,
                     None,
@@ -810,9 +767,10 @@ impl<'a> ValidationState<'a> {
             }
         }
 
-        request.result_kind.validate().map_err(|error| {
-            DifferentiationValidationError::InvalidInput(error.to_string())
-        })?;
+        request
+            .result_kind
+            .validate()
+            .map_err(|error| DifferentiationValidationError::InvalidInput(error.to_string()))?;
 
         Ok(())
     }
@@ -822,8 +780,7 @@ impl<'a> ValidationState<'a> {
         operation: &OperationId,
         resolver: &Resolver,
         mode: &DifferentiationMode,
-    )
-    where
+    ) where
         OperationId: DifferentiationOperationId,
         Resolver: DifferentiationOperationResolver<OperationId>,
     {
@@ -832,15 +789,12 @@ impl<'a> ValidationState<'a> {
         match info.differentiability {
             OperationDifferentiability::Differentiable
             | OperationDifferentiability::Generalized => {
-                if self.policy.require_derivative_rules
-                    && !info.derivative_rule_available
-                {
+                if self.policy.require_derivative_rules && !info.derivative_rule_available {
                     self.push_error(
                         DifferentiationValidationCode::MissingDerivativeRule,
                         Some(operation.to_string()),
                         info.explanation.unwrap_or_else(|| {
-                            "No derivative rule is available for this operation and mode"
-                                .to_owned()
+                            "No derivative rule is available for this operation and mode".to_owned()
                         }),
                     );
                 }
@@ -860,9 +814,7 @@ impl<'a> ValidationState<'a> {
                     );
                 }
 
-                if self.policy.require_derivative_rules
-                    && !info.derivative_rule_available
-                {
+                if self.policy.require_derivative_rules && !info.derivative_rule_available {
                     self.push_error(
                         DifferentiationValidationCode::MissingDerivativeRule,
                         Some(operation.to_string()),
@@ -888,8 +840,7 @@ impl<'a> ValidationState<'a> {
                         DifferentiationValidationCode::UnresolvedOperation,
                         Some(operation.to_string()),
                         info.explanation.unwrap_or_else(|| {
-                            "The operation's differentiability semantics are unresolved"
-                                .to_owned()
+                            "The operation's differentiability semantics are unresolved".to_owned()
                         }),
                     );
                 } else {
@@ -897,8 +848,7 @@ impl<'a> ValidationState<'a> {
                         DifferentiationValidationCode::UnresolvedOperation,
                         Some(operation.to_string()),
                         info.explanation.unwrap_or_else(|| {
-                            "The operation's differentiability semantics are unresolved"
-                                .to_owned()
+                            "The operation's differentiability semantics are unresolved".to_owned()
                         }),
                     );
                 }
@@ -912,14 +862,12 @@ impl<'a> ValidationState<'a> {
         subject: Option<String>,
         message: impl Into<String>,
     ) {
-        self.issues.push(
-            DifferentiationValidationIssue::new(
-                code,
-                DifferentiationValidationSeverity::Error,
-                subject,
-                message,
-            ),
-        );
+        self.issues.push(DifferentiationValidationIssue::new(
+            code,
+            DifferentiationValidationSeverity::Error,
+            subject,
+            message,
+        ));
     }
 
     fn push_incomplete(
@@ -930,14 +878,12 @@ impl<'a> ValidationState<'a> {
     ) {
         self.completeness = DifferentiationValidationCompleteness::Incomplete;
 
-        self.issues.push(
-            DifferentiationValidationIssue::new(
-                code,
-                DifferentiationValidationSeverity::Incomplete,
-                subject,
-                message,
-            ),
-        );
+        self.issues.push(DifferentiationValidationIssue::new(
+            code,
+            DifferentiationValidationSeverity::Incomplete,
+            subject,
+            message,
+        ));
     }
 
     fn finish(mut self) -> DifferentiationValidationReport {
@@ -962,9 +908,7 @@ mod tests {
     use super::*;
 
     use crate::ai::differentiation::graph::{
-        DifferentiationDependencyKind,
-        DifferentiationEdge,
-        DifferentiationNode,
+        DifferentiationDependencyKind, DifferentiationEdge, DifferentiationNode,
     };
 
     #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -999,31 +943,30 @@ mod tests {
         }
     }
 
-    fn sample_graph(
-    ) -> DifferentiationGraph<TestNodeId, TestOperationId> {
+    fn sample_graph() -> DifferentiationGraph<TestNodeId, TestOperationId> {
         let mut graph = DifferentiationGraph::new();
 
-        graph.add_node(
-            DifferentiationNode::new(
+        graph
+            .add_node(DifferentiationNode::new(
                 TestNodeId("x"),
                 DifferentiationNodeKind::Input,
-            ),
-        ).expect("insert input");
+            ))
+            .expect("insert input");
 
-        graph.add_node(
-            DifferentiationNode::new(
+        graph
+            .add_node(DifferentiationNode::new(
                 TestNodeId("y"),
-                DifferentiationNodeKind::Operation(
-                    TestOperationId("op.multiply"),
-                ),
-            ),
-        ).expect("insert operation");
+                DifferentiationNodeKind::Operation(TestOperationId("op.multiply")),
+            ))
+            .expect("insert operation");
 
-        graph.add_dependency(
-            TestNodeId("x"),
-            TestNodeId("y"),
-            DifferentiationDependencyKind::Value,
-        ).expect("insert dependency");
+        graph
+            .add_dependency(
+                TestNodeId("x"),
+                TestNodeId("y"),
+                DifferentiationDependencyKind::Value,
+            )
+            .expect("insert dependency");
 
         graph
     }
@@ -1032,18 +975,14 @@ mod tests {
         DifferentiationValidationInput {
             mode: DifferentiationMode::Reverse,
             result_kind: GradientResultKind::Gradient,
-            variables: vec![
-                DifferentiationVariable {
-                    node: TestNodeId("x"),
-                    semantic_identity: None,
-                },
-            ],
-            outputs: vec![
-                DifferentiationOutput {
-                    node: TestNodeId("y"),
-                    semantic_identity: None,
-                },
-            ],
+            variables: vec![DifferentiationVariable {
+                node: TestNodeId("x"),
+                semantic_identity: None,
+            }],
+            outputs: vec![DifferentiationOutput {
+                node: TestNodeId("y"),
+                semantic_identity: None,
+            }],
             derivative_order: Some("1".to_owned()),
         }
     }
@@ -1052,9 +991,7 @@ mod tests {
     fn validates_differentiable_graph() {
         let validator = DifferentiationValidator::default();
         let resolver = TestResolver {
-            info: OperationDifferentiabilityInfo::differentiable(
-                "rule.multiply.reverse",
-            ),
+            info: OperationDifferentiabilityInfo::differentiable("rule.multiply.reverse"),
         };
 
         let report = validator
@@ -1069,9 +1006,7 @@ mod tests {
     fn unresolved_operation_is_incomplete_not_valid() {
         let validator = DifferentiationValidator::default();
         let resolver = TestResolver {
-            info: OperationDifferentiabilityInfo::unknown(
-                "operation semantics unavailable",
-            ),
+            info: OperationDifferentiabilityInfo::unknown("operation semantics unavailable"),
         };
 
         let report = validator
@@ -1099,18 +1034,17 @@ mod tests {
             .expect("validation report");
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.code() == DifferentiationValidationCode::MissingDerivativeRule
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.code() == DifferentiationValidationCode::MissingDerivativeRule }));
     }
 
     #[test]
     fn empty_variable_set_is_rejected() {
         let validator = DifferentiationValidator::default();
         let resolver = TestResolver {
-            info: OperationDifferentiabilityInfo::differentiable(
-                "rule.multiply.reverse",
-            ),
+            info: OperationDifferentiabilityInfo::differentiable("rule.multiply.reverse"),
         };
 
         let mut request = sample_request();
@@ -1126,9 +1060,7 @@ mod tests {
     #[test]
     fn operation_resolver_is_not_hardware_selection() {
         let resolver = TestResolver {
-            info: OperationDifferentiabilityInfo::differentiable(
-                "rule.multiply.reverse",
-            ),
+            info: OperationDifferentiabilityInfo::differentiable("rule.multiply.reverse"),
         };
 
         let info = resolver.resolve(

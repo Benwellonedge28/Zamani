@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -96,15 +95,9 @@ use core::fmt;
 use std::collections::BTreeMap;
 
 use crate::frontend::ast::node::node_id::NodeId;
-use crate::frontend::semantic::domains::hdl::{
-    HdlId, HdlValueType,
-};
-use crate::hdl::design::signal::{
-    HdlSignal, SignalDeclarationKind, SignalMutability,
-};
-use crate::hdl::expressions::{
-    HdlExpressionRole, HdlExpressionUse,
-};
+use crate::frontend::semantic::domains::hdl::{HdlId, HdlValueType};
+use crate::hdl::design::signal::{HdlSignal, SignalDeclarationKind, SignalMutability};
+use crate::hdl::expressions::{HdlExpressionRole, HdlExpressionUse};
 
 /// Version of the public assignment contract.
 ///
@@ -214,12 +207,12 @@ pub enum AssignmentError {
 impl fmt::Display for AssignmentError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::WrongExpressionRole => formatter.write_str(
-                "assignment expression does not have the AssignmentValue role",
-            ),
-            Self::AliasTargetNotResolved => formatter.write_str(
-                "assignment target alias must be resolved before validation",
-            ),
+            Self::WrongExpressionRole => {
+                formatter.write_str("assignment expression does not have the AssignmentValue role")
+            }
+            Self::AliasTargetNotResolved => {
+                formatter.write_str("assignment target alias must be resolved before validation")
+            }
             Self::ImmutableTarget { target, context } => {
                 write!(
                     formatter,
@@ -391,10 +384,8 @@ impl HdlAssignment {
             });
         }
 
-        let compatibility = checker.check_assignment(
-            signal.value_type(),
-            self.value.expression(),
-        )?;
+        let compatibility =
+            checker.check_assignment(signal.value_type(), self.value.expression())?;
 
         match compatibility {
             AssignmentCompatibility::Compatible => Ok(AssignmentValidation {
@@ -402,11 +393,9 @@ impl HdlAssignment {
                 compatibility,
                 target_is_writable: true,
             }),
-            AssignmentCompatibility::Incompatible => {
-                Err(AssignmentError::IncompatibleTypes {
-                    target: self.target.clone(),
-                })
-            }
+            AssignmentCompatibility::Incompatible => Err(AssignmentError::IncompatibleTypes {
+                target: self.target.clone(),
+            }),
             AssignmentCompatibility::Indeterminate => {
                 Err(AssignmentError::IndeterminateCompatibility {
                     target: self.target.clone(),
@@ -504,10 +493,7 @@ impl DriverRegistry {
 
         if let Some(existing) = drivers.get(&driver) {
             if *existing != kind {
-                return Err(AssignmentError::ConflictingDriverKind {
-                    target,
-                    driver,
-                });
+                return Err(AssignmentError::ConflictingDriverKind { target, driver });
             }
 
             return Ok(());
@@ -580,9 +566,7 @@ impl DriverRegistry {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        AssignmentError, DriverKind, DriverRegistry,
-    };
+    use super::{AssignmentError, DriverKind, DriverRegistry};
     use crate::frontend::semantic::domains::hdl::HdlId;
 
     fn id(value: &str) -> HdlId {
@@ -604,11 +588,7 @@ mod tests {
             .expect("first registration succeeds");
 
         registry
-            .register(
-                target.clone(),
-                process,
-                DriverKind::CombinationalProcess,
-            )
+            .register(target.clone(), process, DriverKind::CombinationalProcess)
             .expect("duplicate registration is idempotent");
 
         assert!(!registry.has_multiple_drivers(&target));
@@ -662,10 +642,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(AssignmentError::ConflictingDriverKind {
-                target,
-                driver,
-            })
+            Err(AssignmentError::ConflictingDriverKind { target, driver })
         );
     }
 

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -217,11 +216,7 @@ use crate::stdlib::context::OperationContext;
 
 use crate::zur::contracts::provider::ZurProviderFuture;
 
-use crate::zur::error::{
-    ErrorKind,
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ErrorKind, ZurError, ZurResult};
 
 // =============================================================================
 // COMPONENT IDENTITY
@@ -288,17 +283,12 @@ pub use crate::stdlib::io::streams::copy_stream as copy_sync_stream;
 ///
 /// The original standard-library cancellation error is preserved
 /// as the causal source of the ZUR error.
-fn check_cancelled(
-    context: &OperationContext,
-    operation: &'static str,
-) -> ZurResult<()> {
+fn check_cancelled(context: &OperationContext, operation: &'static str) -> ZurResult<()> {
     context.check_cancelled().map_err(|source| {
-        ZurError::cancelled(
-            "stream operation cancelled before execution",
-        )
-        .with_component(COMPONENT)
-        .with_operation(operation)
-        .with_source(source)
+        ZurError::cancelled("stream operation cancelled before execution")
+            .with_component(COMPONENT)
+            .with_operation(operation)
+            .with_source(source)
     })
 }
 
@@ -307,24 +297,17 @@ fn check_cancelled(
 // =============================================================================
 
 /// Creates an error for a provider that violates the byte-stream contract.
-fn provider_contract_error(
-    message: impl Into<String>,
-    operation: &'static str,
-) -> ZurError {
+fn provider_contract_error(message: impl Into<String>, operation: &'static str) -> ZurError {
     ZurError::new(
         ErrorKind::ContractViolation,
-        crate::zur::error::ErrorCode::new(
-            "zur.io.stream.provider_contract_violation",
-        )
-        .unwrap_or_else(|_| {
-            // The literal above is a valid, reviewed error identifier.
-            // This fallback keeps the function total if that invariant
-            // is accidentally changed in a future edit.
-            crate::zur::error::ErrorCode::new(
-                "zur.io.stream.invalid",
-            )
-            .unwrap_or_else(|_| unreachable!())
-        }),
+        crate::zur::error::ErrorCode::new("zur.io.stream.provider_contract_violation")
+            .unwrap_or_else(|_| {
+                // The literal above is a valid, reviewed error identifier.
+                // This fallback keeps the function total if that invariant
+                // is accidentally changed in a future edit.
+                crate::zur::error::ErrorCode::new("zur.io.stream.invalid")
+                    .unwrap_or_else(|_| unreachable!())
+            }),
         message,
     )
     .with_component(COMPONENT)
@@ -448,10 +431,7 @@ pub trait AsyncByteSource: Send {
     /// Performs the actual provider-specific close operation.
     ///
     /// Closing is permitted after cancellation.
-    fn close<'a>(
-        &'a mut self,
-        context: &'a OperationContext,
-    ) -> ZurProviderFuture<'a, ()>;
+    fn close<'a>(&'a mut self, context: &'a OperationContext) -> ZurProviderFuture<'a, ()>;
 }
 
 // =============================================================================
@@ -494,18 +474,12 @@ pub trait AsyncByteSink: Send {
     /// Flushes accepted output.
     ///
     /// This operation is deliberately allowed after cancellation.
-    fn flush<'a>(
-        &'a mut self,
-        context: &'a OperationContext,
-    ) -> ZurProviderFuture<'a, ()>;
+    fn flush<'a>(&'a mut self, context: &'a OperationContext) -> ZurProviderFuture<'a, ()>;
 
     /// Performs the actual provider-specific close operation.
     ///
     /// Cleanup must remain possible after cancellation.
-    fn close<'a>(
-        &'a mut self,
-        context: &'a OperationContext,
-    ) -> ZurProviderFuture<'a, ()>;
+    fn close<'a>(&'a mut self, context: &'a OperationContext) -> ZurProviderFuture<'a, ()>;
 }
 
 // =============================================================================
@@ -541,18 +515,12 @@ where
     /// Creates an asynchronous reader with a default operation context.
     #[must_use]
     pub fn new(inner: S) -> Self {
-        Self::with_context(
-            inner,
-            OperationContext::builder().build(),
-        )
+        Self::with_context(inner, OperationContext::builder().build())
     }
 
     /// Creates an asynchronous reader with an explicit context.
     #[must_use]
-    pub fn with_context(
-        inner: S,
-        context: OperationContext,
-    ) -> Self {
+    pub fn with_context(inner: S, context: OperationContext) -> Self {
         Self {
             inner,
             context,
@@ -570,10 +538,7 @@ where
     /// - Cancellation is requested before the operation.
     /// - The provider fails.
     /// - The provider violates its transfer contract.
-    pub async fn read(
-        &mut self,
-        destination: &mut [u8],
-    ) -> ZurResult<usize> {
+    pub async fn read(&mut self, destination: &mut [u8]) -> ZurResult<usize> {
         if destination.is_empty() {
             return Ok(0);
         }
@@ -582,18 +547,9 @@ where
             return Ok(0);
         }
 
-        check_cancelled(
-            &self.context,
-            READ_OPERATION,
-        )?;
+        check_cancelled(&self.context, READ_OPERATION)?;
 
-        let amount = self
-            .inner
-            .read(
-                destination,
-                &self.context,
-            )
-            .await?;
+        let amount = self.inner.read(destination, &self.context).await?;
 
         if amount > destination.len() {
             return Err(provider_contract_error(
@@ -620,10 +576,7 @@ where
     /// Returns whether EOF has been observed.
     #[must_use]
     pub const fn is_eof(&self) -> bool {
-        matches!(
-            self.state,
-            ReaderState::EndOfStream
-        )
+        matches!(self.state, ReaderState::EndOfStream)
     }
 
     /// Returns asynchronous transfer statistics.
@@ -659,14 +612,11 @@ where
     ///
     /// Returns the actual provider close failure.
     pub async fn close(mut self) -> ZurResult<()> {
-        self.inner
-            .close(&self.context)
-            .await
-            .map_err(|error| {
-                error
-                    .with_component(COMPONENT)
-                    .with_operation(CLOSE_OPERATION)
-            })
+        self.inner.close(&self.context).await.map_err(|error| {
+            error
+                .with_component(COMPONENT)
+                .with_operation(CLOSE_OPERATION)
+        })
     }
 
     /// Consumes the reader and returns its underlying provider.
@@ -679,10 +629,7 @@ where
 }
 
 impl<S> fmt::Debug for AsyncStreamReader<S> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("AsyncStreamReader")
             .field("state", &self.state)
@@ -717,18 +664,12 @@ where
     /// Creates an asynchronous writer with a default operation context.
     #[must_use]
     pub fn new(inner: W) -> Self {
-        Self::with_context(
-            inner,
-            OperationContext::builder().build(),
-        )
+        Self::with_context(inner, OperationContext::builder().build())
     }
 
     /// Creates an asynchronous writer with an explicit context.
     #[must_use]
-    pub fn with_context(
-        inner: W,
-        context: OperationContext,
-    ) -> Self {
+    pub fn with_context(inner: W, context: OperationContext) -> Self {
         Self {
             inner,
             context,
@@ -746,26 +687,14 @@ where
     ///
     /// Returns a structured error on cancellation, provider failure
     /// or provider contract violation.
-    pub async fn write(
-        &mut self,
-        source: &[u8],
-    ) -> ZurResult<usize> {
+    pub async fn write(&mut self, source: &[u8]) -> ZurResult<usize> {
         if source.is_empty() {
             return Ok(0);
         }
 
-        check_cancelled(
-            &self.context,
-            WRITE_OPERATION,
-        )?;
+        check_cancelled(&self.context, WRITE_OPERATION)?;
 
-        let amount = self
-            .inner
-            .write(
-                source,
-                &self.context,
-            )
-            .await?;
+        let amount = self.inner.write(source, &self.context).await?;
 
         if amount > source.len() {
             return Err(provider_contract_error(
@@ -785,15 +714,9 @@ where
     ///
     /// A provider that makes no progress while bytes remain
     /// produces an explicit contract error instead of an infinite loop.
-    pub async fn write_all(
-        &mut self,
-        mut remaining: &[u8],
-    ) -> ZurResult<()> {
+    pub async fn write_all(&mut self, mut remaining: &[u8]) -> ZurResult<()> {
         while !remaining.is_empty() {
-            check_cancelled(
-                &self.context,
-                WRITE_OPERATION,
-            )?;
+            check_cancelled(&self.context, WRITE_OPERATION)?;
 
             let amount = self.write(remaining).await?;
 
@@ -816,14 +739,11 @@ where
     ///
     /// It does not independently guarantee durable persistence.
     pub async fn flush(&mut self) -> ZurResult<()> {
-        self.inner
-            .flush(&self.context)
-            .await
-            .map_err(|error| {
-                error
-                    .with_component(COMPONENT)
-                    .with_operation(FLUSH_OPERATION)
-            })
+        self.inner.flush(&self.context).await.map_err(|error| {
+            error
+                .with_component(COMPONENT)
+                .with_operation(FLUSH_OPERATION)
+        })
     }
 
     /// Completes the stream.
@@ -840,20 +760,14 @@ where
     ///
     /// It does not establish durable persistence unless the
     /// provider explicitly guarantees it.
-    pub async fn finish(
-        mut self,
-    ) -> ZurResult<W> {
+    pub async fn finish(mut self) -> ZurResult<W> {
         let flush_result = self.flush().await;
 
-        let close_result = self
-            .inner
-            .close(&self.context)
-            .await
-            .map_err(|error| {
-                error
-                    .with_component(COMPONENT)
-                    .with_operation(CLOSE_OPERATION)
-            });
+        let close_result = self.inner.close(&self.context).await.map_err(|error| {
+            error
+                .with_component(COMPONENT)
+                .with_operation(CLOSE_OPERATION)
+        });
 
         match (flush_result, close_result) {
             (Err(error), _) => Err(error),
@@ -865,9 +779,7 @@ where
     }
 
     /// Flushes, closes and drops the underlying provider.
-    pub async fn close(
-        self,
-    ) -> ZurResult<()> {
+    pub async fn close(self) -> ZurResult<()> {
         drop(self.finish().await?);
         Ok(())
     }
@@ -899,10 +811,7 @@ where
 }
 
 impl<W> fmt::Debug for AsyncStreamWriter<W> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("AsyncStreamWriter")
             .field("stats", &self.stats)
@@ -931,7 +840,7 @@ impl<W> fmt::Debug for AsyncStreamWriter<W> {
 /// * `reader` - Actual asynchronous source.
 /// * `writer` - Actual asynchronous destination.
 /// * `buffer` - Caller-owned transfer buffer.
-/// 
+///
 /// # Returns
 ///
 /// The number of bytes read from the source, subject to the
@@ -962,11 +871,9 @@ where
 {
     if buffer.is_empty() {
         return Err(
-            ZurError::invalid_input(
-                "asynchronous stream-copy buffer must not be empty",
-            )
-            .with_component(COMPONENT)
-            .with_operation(COPY_OPERATION),
+            ZurError::invalid_input("asynchronous stream-copy buffer must not be empty")
+                .with_component(COMPONENT)
+                .with_operation(COPY_OPERATION),
         );
     }
 
@@ -976,10 +883,7 @@ where
     let mut saturated = false;
 
     loop {
-        check_cancelled(
-            reader.context(),
-            COPY_OPERATION,
-        )?;
+        check_cancelled(reader.context(), COPY_OPERATION)?;
 
         let amount = reader.read(buffer).await?;
 
@@ -1009,10 +913,7 @@ where
     }
 
     if !saturated {
-        let observed = reader
-            .stats()
-            .bytes()
-            .saturating_sub(initial_read);
+        let observed = reader.stats().bytes().saturating_sub(initial_read);
 
         if observed != transferred {
             return Err(provider_contract_error(
@@ -1055,10 +956,7 @@ mod tests {
     use core::task::{Wake, Waker};
 
     use std::io::{Cursor, Read};
-    use std::sync::atomic::{
-        AtomicBool,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     // ------------------------------------------------------------------------
     // TEST FUTURE DRIVER
@@ -1108,9 +1006,7 @@ mod tests {
             _context: &'a OperationContext,
         ) -> ZurProviderFuture<'a, usize> {
             Box::pin(async move {
-                let length = destination
-                    .len()
-                    .min(self.maximum_read);
+                let length = destination.len().min(self.maximum_read);
 
                 self.input
                     .read(&mut destination[..length])
@@ -1118,10 +1014,7 @@ mod tests {
             })
         }
 
-        fn close<'a>(
-            &'a mut self,
-            _context: &'a OperationContext,
-        ) -> ZurProviderFuture<'a, ()> {
+        fn close<'a>(&'a mut self, _context: &'a OperationContext) -> ZurProviderFuture<'a, ()> {
             Box::pin(async move {
                 self.closed = true;
                 Ok(())
@@ -1144,32 +1037,22 @@ mod tests {
             _context: &'a OperationContext,
         ) -> ZurProviderFuture<'a, usize> {
             Box::pin(async move {
-                let amount = source
-                    .len()
-                    .min(self.maximum_write);
+                let amount = source.len().min(self.maximum_write);
 
-                self.output.extend_from_slice(
-                    &source[..amount],
-                );
+                self.output.extend_from_slice(&source[..amount]);
 
                 Ok(amount)
             })
         }
 
-        fn flush<'a>(
-            &'a mut self,
-            _context: &'a OperationContext,
-        ) -> ZurProviderFuture<'a, ()> {
+        fn flush<'a>(&'a mut self, _context: &'a OperationContext) -> ZurProviderFuture<'a, ()> {
             Box::pin(async move {
                 self.flushes += 1;
                 Ok(())
             })
         }
 
-        fn close<'a>(
-            &'a mut self,
-            _context: &'a OperationContext,
-        ) -> ZurProviderFuture<'a, ()> {
+        fn close<'a>(&'a mut self, _context: &'a OperationContext) -> ZurProviderFuture<'a, ()> {
             Box::pin(async move {
                 self.closed = true;
                 Ok(())
@@ -1185,9 +1068,7 @@ mod tests {
         cancelled: AtomicBool,
     }
 
-    impl crate::stdlib::context::CancellationSignal
-        for TestCancellation
-    {
+    impl crate::stdlib::context::CancellationSignal for TestCancellation {
         fn is_cancelled(&self) -> bool {
             self.cancelled.load(Ordering::Acquire)
         }
@@ -1228,18 +1109,12 @@ mod tests {
 
     #[test]
     fn exposes_component_identity() {
-        assert_eq!(
-            component_name(),
-            "zur.io.streams",
-        );
+        assert_eq!(component_name(), "zur.io.streams",);
     }
 
     #[test]
     fn exposes_integration_generation() {
-        assert_eq!(
-            integration_generation(),
-            1,
-        );
+        assert_eq!(integration_generation(), 1,);
     }
 
     // ------------------------------------------------------------------------
@@ -1260,16 +1135,11 @@ mod tests {
 
     #[test]
     fn reader_returns_actual_input() {
-        let mut reader = AsyncStreamReader::new(
-            source(b"Zamani", 6),
-        );
+        let mut reader = AsyncStreamReader::new(source(b"Zamani", 6));
 
         let mut buffer = [0_u8; 6];
 
-        let amount = poll_ready(
-            reader.read(&mut buffer),
-        )
-        .unwrap();
+        let amount = poll_ready(reader.read(&mut buffer)).unwrap();
 
         assert_eq!(amount, 6);
         assert_eq!(&buffer, b"Zamani");
@@ -1278,27 +1148,20 @@ mod tests {
 
     #[test]
     fn reader_supports_partial_reads() {
-        let mut reader = AsyncStreamReader::new(
-            source(b"abcdef", 2),
-        );
+        let mut reader = AsyncStreamReader::new(source(b"abcdef", 2));
 
         let mut output = Vec::new();
 
         let mut buffer = [0_u8; 4];
 
         loop {
-            let amount = poll_ready(
-                reader.read(&mut buffer),
-            )
-            .unwrap();
+            let amount = poll_ready(reader.read(&mut buffer)).unwrap();
 
             if amount == 0 {
                 break;
             }
 
-            output.extend_from_slice(
-                &buffer[..amount],
-            );
+            output.extend_from_slice(&buffer[..amount]);
         }
 
         assert_eq!(output, b"abcdef");
@@ -1306,16 +1169,11 @@ mod tests {
 
     #[test]
     fn reader_detects_eof() {
-        let mut reader = AsyncStreamReader::new(
-            source(b"", 4),
-        );
+        let mut reader = AsyncStreamReader::new(source(b"", 4));
 
         let mut buffer = [0_u8; 4];
 
-        let amount = poll_ready(
-            reader.read(&mut buffer),
-        )
-        .unwrap();
+        let amount = poll_ready(reader.read(&mut buffer)).unwrap();
 
         assert_eq!(amount, 0);
         assert!(reader.is_eof());
@@ -1323,40 +1181,24 @@ mod tests {
 
     #[test]
     fn empty_read_does_not_establish_eof() {
-        let mut reader = AsyncStreamReader::new(
-            source(b"data", 4),
-        );
+        let mut reader = AsyncStreamReader::new(source(b"data", 4));
 
         let mut buffer = [];
 
-        assert_eq!(
-            poll_ready(reader.read(&mut buffer)).unwrap(),
-            0,
-        );
+        assert_eq!(poll_ready(reader.read(&mut buffer)).unwrap(), 0,);
 
-        assert_eq!(
-            reader.state(),
-            ReaderState::Open,
-        );
+        assert_eq!(reader.state(), ReaderState::Open,);
     }
 
     #[test]
     fn eof_is_stable() {
-        let mut reader = AsyncStreamReader::new(
-            source(b"", 4),
-        );
+        let mut reader = AsyncStreamReader::new(source(b"", 4));
 
         let mut buffer = [0_u8; 4];
 
-        assert_eq!(
-            poll_ready(reader.read(&mut buffer)).unwrap(),
-            0,
-        );
+        assert_eq!(poll_ready(reader.read(&mut buffer)).unwrap(), 0,);
 
-        assert_eq!(
-            poll_ready(reader.read(&mut buffer)).unwrap(),
-            0,
-        );
+        assert_eq!(poll_ready(reader.read(&mut buffer)).unwrap(), 0,);
 
         assert!(reader.is_eof());
     }
@@ -1367,19 +1209,11 @@ mod tests {
 
     #[test]
     fn writer_accepts_real_output() {
-        let mut writer = AsyncStreamWriter::new(
-            sink(8),
-        );
+        let mut writer = AsyncStreamWriter::new(sink(8));
 
-        poll_ready(
-            writer.write_all(b"Zamani"),
-        )
-        .unwrap();
+        poll_ready(writer.write_all(b"Zamani")).unwrap();
 
-        let provider = poll_ready(
-            writer.finish(),
-        )
-        .unwrap();
+        let provider = poll_ready(writer.finish()).unwrap();
 
         assert_eq!(provider.output, b"Zamani");
         assert!(provider.closed);
@@ -1388,46 +1222,24 @@ mod tests {
 
     #[test]
     fn writer_handles_partial_writes() {
-        let mut writer = AsyncStreamWriter::new(
-            sink(2),
-        );
+        let mut writer = AsyncStreamWriter::new(sink(2));
 
-        poll_ready(
-            writer.write_all(b"partial transfer"),
-        )
-        .unwrap();
+        poll_ready(writer.write_all(b"partial transfer")).unwrap();
 
-        assert_eq!(
-            writer.stats().bytes(),
-            16,
-        );
+        assert_eq!(writer.stats().bytes(), 16,);
 
-        let provider = poll_ready(
-            writer.finish(),
-        )
-        .unwrap();
+        let provider = poll_ready(writer.finish()).unwrap();
 
-        assert_eq!(
-            provider.output,
-            b"partial transfer",
-        );
+        assert_eq!(provider.output, b"partial transfer",);
     }
 
     #[test]
     fn empty_write_does_not_modify_accounting() {
-        let mut writer = AsyncStreamWriter::new(
-            sink(4),
-        );
+        let mut writer = AsyncStreamWriter::new(sink(4));
 
-        assert_eq!(
-            poll_ready(writer.write(&[])).unwrap(),
-            0,
-        );
+        assert_eq!(poll_ready(writer.write(&[])).unwrap(), 0,);
 
-        assert_eq!(
-            writer.stats().bytes(),
-            0,
-        );
+        assert_eq!(writer.stats().bytes(), 0,);
     }
 
     // ------------------------------------------------------------------------
@@ -1436,57 +1248,31 @@ mod tests {
 
     #[test]
     fn asynchronous_copy_transfers_actual_bytes() {
-        let mut reader = AsyncStreamReader::new(
-            source(b"streaming across providers", 3),
-        );
+        let mut reader = AsyncStreamReader::new(source(b"streaming across providers", 3));
 
-        let mut writer = AsyncStreamWriter::new(
-            sink(2),
-        );
+        let mut writer = AsyncStreamWriter::new(sink(2));
 
         let mut buffer = [0_u8; 5];
 
-        let transferred = poll_ready(
-            copy_async_stream(
-                &mut reader,
-                &mut writer,
-                &mut buffer,
-            ),
-        )
-        .unwrap();
+        let transferred =
+            poll_ready(copy_async_stream(&mut reader, &mut writer, &mut buffer)).unwrap();
 
         assert_eq!(transferred, 27);
 
-        let provider = poll_ready(
-            writer.finish(),
-        )
-        .unwrap();
+        let provider = poll_ready(writer.finish()).unwrap();
 
-        assert_eq!(
-            provider.output,
-            b"streaming across providers",
-        );
+        assert_eq!(provider.output, b"streaming across providers",);
     }
 
     #[test]
     fn asynchronous_copy_rejects_empty_buffer() {
-        let mut reader = AsyncStreamReader::new(
-            source(b"data", 2),
-        );
+        let mut reader = AsyncStreamReader::new(source(b"data", 2));
 
-        let mut writer = AsyncStreamWriter::new(
-            sink(2),
-        );
+        let mut writer = AsyncStreamWriter::new(sink(2));
 
         let mut buffer = [];
 
-        let result = poll_ready(
-            copy_async_stream(
-                &mut reader,
-                &mut writer,
-                &mut buffer,
-            ),
-        );
+        let result = poll_ready(copy_async_stream(&mut reader, &mut writer, &mut buffer));
 
         assert!(result.is_err());
     }
@@ -1497,42 +1283,26 @@ mod tests {
 
     #[test]
     fn reader_rejects_pre_cancelled_operation() {
-        let mut reader = AsyncStreamReader::with_context(
-            source(b"data", 4),
-            cancelled_context(),
-        );
+        let mut reader = AsyncStreamReader::with_context(source(b"data", 4), cancelled_context());
 
         let mut buffer = [0_u8; 4];
 
-        let result = poll_ready(
-            reader.read(&mut buffer),
-        );
+        let result = poll_ready(reader.read(&mut buffer));
 
         assert!(result.is_err());
 
-        assert_eq!(
-            reader.stats().bytes(),
-            0,
-        );
+        assert_eq!(reader.stats().bytes(), 0,);
     }
 
     #[test]
     fn writer_rejects_pre_cancelled_operation() {
-        let mut writer = AsyncStreamWriter::with_context(
-            sink(4),
-            cancelled_context(),
-        );
+        let mut writer = AsyncStreamWriter::with_context(sink(4), cancelled_context());
 
-        let result = poll_ready(
-            writer.write_all(b"data"),
-        );
+        let result = poll_ready(writer.write_all(b"data"));
 
         assert!(result.is_err());
 
-        assert_eq!(
-            writer.stats().bytes(),
-            0,
-        );
+        assert_eq!(writer.stats().bytes(), 0,);
     }
 
     // ------------------------------------------------------------------------
@@ -1541,27 +1311,18 @@ mod tests {
 
     #[test]
     fn reader_closes_actual_provider() {
-        let reader = AsyncStreamReader::new(
-            source(b"data", 4),
-        );
+        let reader = AsyncStreamReader::new(source(b"data", 4));
 
-        let provider = poll_ready(
-            reader.close(),
-        );
+        let provider = poll_ready(reader.close());
 
         assert!(provider.is_ok());
     }
 
     #[test]
     fn writer_flushes_and_closes_provider() {
-        let writer = AsyncStreamWriter::new(
-            sink(4),
-        );
+        let writer = AsyncStreamWriter::new(sink(4));
 
-        let provider = poll_ready(
-            writer.finish(),
-        )
-        .unwrap();
+        let provider = poll_ready(writer.finish()).unwrap();
 
         assert!(provider.closed);
         assert_eq!(provider.flushes, 1);
@@ -1579,32 +1340,21 @@ mod tests {
             _destination: &'a mut [u8],
             _context: &'a OperationContext,
         ) -> ZurProviderFuture<'a, usize> {
-            Box::pin(async {
-                Ok(100)
-            })
+            Box::pin(async { Ok(100) })
         }
 
-        fn close<'a>(
-            &'a mut self,
-            _context: &'a OperationContext,
-        ) -> ZurProviderFuture<'a, ()> {
-            Box::pin(async {
-                Ok(())
-            })
+        fn close<'a>(&'a mut self, _context: &'a OperationContext) -> ZurProviderFuture<'a, ()> {
+            Box::pin(async { Ok(()) })
         }
     }
 
     #[test]
     fn reader_rejects_invalid_provider_transfer_count() {
-        let mut reader = AsyncStreamReader::new(
-            InvalidSource,
-        );
+        let mut reader = AsyncStreamReader::new(InvalidSource);
 
         let mut buffer = [0_u8; 4];
 
-        let result = poll_ready(
-            reader.read(&mut buffer),
-        );
+        let result = poll_ready(reader.read(&mut buffer));
 
         assert!(result.is_err());
     }
@@ -1617,39 +1367,23 @@ mod tests {
             _source: &'a [u8],
             _context: &'a OperationContext,
         ) -> ZurProviderFuture<'a, usize> {
-            Box::pin(async {
-                Ok(0)
-            })
+            Box::pin(async { Ok(0) })
         }
 
-        fn flush<'a>(
-            &'a mut self,
-            _context: &'a OperationContext,
-        ) -> ZurProviderFuture<'a, ()> {
-            Box::pin(async {
-                Ok(())
-            })
+        fn flush<'a>(&'a mut self, _context: &'a OperationContext) -> ZurProviderFuture<'a, ()> {
+            Box::pin(async { Ok(()) })
         }
 
-        fn close<'a>(
-            &'a mut self,
-            _context: &'a OperationContext,
-        ) -> ZurProviderFuture<'a, ()> {
-            Box::pin(async {
-                Ok(())
-            })
+        fn close<'a>(&'a mut self, _context: &'a OperationContext) -> ZurProviderFuture<'a, ()> {
+            Box::pin(async { Ok(()) })
         }
     }
 
     #[test]
     fn writer_rejects_no_progress() {
-        let mut writer = AsyncStreamWriter::new(
-            NoProgressSink,
-        );
+        let mut writer = AsyncStreamWriter::new(NoProgressSink);
 
-        let result = poll_ready(
-            writer.write_all(b"data"),
-        );
+        let result = poll_ready(writer.write_all(b"data"));
 
         assert!(result.is_err());
     }

@@ -1,5 +1,3 @@
-
-
 //! Shared grammar facade and deterministic extension dispatcher for Zamani.
 //!
 //! # Purpose
@@ -57,11 +55,7 @@ use std::sync::Arc;
 use crate::frontend::lexer::token_kind::TokenKind;
 
 use crate::frontend::parser::extensions::{
-    ExtensionError,
-    ExtensionErrorKind,
-    ExtensionPoint,
-    GrammarExtension,
-    ExtensionParseContext,
+    ExtensionError, ExtensionErrorKind, ExtensionParseContext, ExtensionPoint, GrammarExtension,
 };
 
 /// Dispatch an extension at a declared grammar point.
@@ -122,23 +116,23 @@ pub fn dispatch_extension<N>(
         // parser API. Catch this here even if registry validation should have
         // rejected it earlier.
         if !descriptor.supports_parser_api(parser_api.0, parser_api.1) {
-            return Err(
-                ExtensionError::new(
-                    ExtensionErrorKind::IncompatibleParserApi,
-                    format!(
-                        "extension {} does not support parser API {}.{}",
-                        descriptor.id(),
-                        parser_api.0,
-                        parser_api.1
-                    ),
-                )
-                .with_extension(descriptor.id().clone()),
-            );
+            return Err(ExtensionError::new(
+                ExtensionErrorKind::IncompatibleParserApi,
+                format!(
+                    "extension {} does not support parser API {}.{}",
+                    descriptor.id(),
+                    parser_api.0,
+                    parser_api.1
+                ),
+            )
+            .with_extension(descriptor.id().clone()));
         }
 
         match extension.probe(point, lookahead) {
             crate::frontend::parser::extensions::ExtensionMatch::NoMatch => {}
-            crate::frontend::parser::extensions::ExtensionMatch::Match => matches.push(extension.as_ref()),
+            crate::frontend::parser::extensions::ExtensionMatch::Match => {
+                matches.push(extension.as_ref())
+            }
         }
     }
 
@@ -168,18 +162,16 @@ pub fn dispatch_extension<N>(
         if winner_descriptor.conflicts_with(candidate_descriptor.id())
             || candidate_descriptor.conflicts_with(winner_descriptor.id())
         {
-            return Err(
-                ExtensionError::new(
-                    ExtensionErrorKind::ConflictingExtensions,
-                    format!(
-                        "extensions {} and {} both claim {:?} and declare a conflict",
-                        winner_descriptor.id(),
-                        candidate_descriptor.id(),
-                        point
-                    ),
-                )
-                .with_extension(winner_descriptor.id().clone()),
-            );
+            return Err(ExtensionError::new(
+                ExtensionErrorKind::ConflictingExtensions,
+                format!(
+                    "extensions {} and {} both claim {:?} and declare a conflict",
+                    winner_descriptor.id(),
+                    candidate_descriptor.id(),
+                    point
+                ),
+            )
+            .with_extension(winner_descriptor.id().clone()));
         }
     }
 
@@ -194,23 +186,19 @@ pub fn dispatch_extension<N>(
     {
         let competing_ids = matches
             .iter()
-            .take_while(|candidate| {
-                candidate.descriptor().priority() == winner_priority
-            })
+            .take_while(|candidate| candidate.descriptor().priority() == winner_priority)
             .map(|candidate| candidate.descriptor().id().to_string())
             .collect::<Vec<_>>()
             .join(", ");
 
-        return Err(
-            ExtensionError::new(
-                ExtensionErrorKind::AmbiguousMatch,
-                format!(
-                    "multiple extensions with priority {winner_priority} claim \
+        return Err(ExtensionError::new(
+            ExtensionErrorKind::AmbiguousMatch,
+            format!(
+                "multiple extensions with priority {winner_priority} claim \
                      grammar point {point:?}: {competing_ids}"
-                ),
-            )
-            .with_extension(winner_descriptor.id().clone()),
-        );
+            ),
+        )
+        .with_extension(winner_descriptor.id().clone()));
     }
 
     let start_position = context.position();
@@ -218,17 +206,15 @@ pub fn dispatch_extension<N>(
     let end_position = context.position();
 
     if end_position <= start_position {
-        return Err(
-            ExtensionError::new(
-                ExtensionErrorKind::NoProgress,
-                format!(
-                    "extension {} reported success at {:?} without consuming input",
-                    winner_descriptor.id(),
-                    point
-                ),
-            )
-            .with_extension(winner_descriptor.id().clone()),
-        );
+        return Err(ExtensionError::new(
+            ExtensionErrorKind::NoProgress,
+            format!(
+                "extension {} reported success at {:?} without consuming input",
+                winner_descriptor.id(),
+                point
+            ),
+        )
+        .with_extension(winner_descriptor.id().clone()));
     }
 
     Ok(Some(node))
@@ -288,7 +274,10 @@ mod tests {
         let outcome = ProductionOutcome::Handled(21_u32);
 
         assert!(outcome.is_handled());
-        assert_eq!(outcome.map(|value| value * 2), ProductionOutcome::Handled(42));
+        assert_eq!(
+            outcome.map(|value| value * 2),
+            ProductionOutcome::Handled(42)
+        );
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -205,26 +204,10 @@ pub const fn module_name() -> &'static str {
 // ============================================================================
 
 pub use self::policy::{
-    AttributePath,
-    AttributeValue,
-    CombiningAlgorithm,
-    ComparisonOperator,
-    Condition,
-    EvaluationIssue,
-    Policy,
-    PolicyAttributes,
-    PolicyDecision,
-    PolicyDecisionKind,
-    PolicyEffect,
-    PolicyError,
-    PolicyEvaluationLimits,
-    PolicyEvaluator,
-    PolicyId,
-    PolicyRequest,
-    PolicyRule,
-    PolicySet,
-    RuleId,
-    Selector,
+    AttributePath, AttributeValue, CombiningAlgorithm, ComparisonOperator, Condition,
+    EvaluationIssue, Policy, PolicyAttributes, PolicyDecision, PolicyDecisionKind, PolicyEffect,
+    PolicyError, PolicyEvaluationLimits, PolicyEvaluator, PolicyId, PolicyRequest, PolicyRule,
+    PolicySet, RuleId, Selector,
 };
 
 // ============================================================================
@@ -232,32 +215,12 @@ pub use self::policy::{
 // ============================================================================
 
 pub use self::verification::{
-    CheckId,
-    CheckOutcome,
-    CheckRequirement,
-    CheckResult,
-    EvidenceId,
-    VerificationBudget,
-    VerificationCancellation,
-    VerificationCheck,
-    VerificationCoordinator,
-    VerificationDecision,
-    VerificationDomain,
-    VerificationError,
-    VerificationEvidence,
-    VerificationObserver,
-    VerificationPlan,
-    VerificationPolicy,
-    VerificationProvider,
-    VerificationReference,
-    VerificationReport,
-    VerificationRequest,
-    VerificationResult,
-    VerificationRunId,
-    VerificationSubject,
-    VerificationSummary,
-    ProviderId,
-    SubjectId,
+    CheckId, CheckOutcome, CheckRequirement, CheckResult, EvidenceId, ProviderId, SubjectId,
+    VerificationBudget, VerificationCancellation, VerificationCheck, VerificationCoordinator,
+    VerificationDecision, VerificationDomain, VerificationError, VerificationEvidence,
+    VerificationObserver, VerificationPlan, VerificationPolicy, VerificationProvider,
+    VerificationReference, VerificationReport, VerificationRequest, VerificationResult,
+    VerificationRunId, VerificationSubject, VerificationSummary,
 };
 
 // ============================================================================
@@ -265,27 +228,11 @@ pub use self::verification::{
 // ============================================================================
 
 pub use self::supply_chain::{
-    AttestationEnvelope,
-    FindingSeverity as SupplyChainFindingSeverity,
-    PackageContentVerifier,
-    PackageDependency,
-    PackageId,
-    PackageRecord,
-    PackageSignatureVerifier,
-    PackageSource,
-    ProviderVerdict,
-    SignatureEnvelope,
-    SupplyChainBudget,
-    SupplyChainError,
-    SupplyChainFinding,
-    SupplyChainPolicy,
-    SupplyChainProviders,
-    SupplyChainReport,
-    SupplyChainResult,
-    SupplyChainStatus,
-    SupplyChainVerifier,
-    VulnerabilityFinding,
-    VulnerabilityProvider,
+    AttestationEnvelope, FindingSeverity as SupplyChainFindingSeverity, PackageContentVerifier,
+    PackageDependency, PackageId, PackageRecord, PackageSignatureVerifier, PackageSource,
+    ProviderVerdict, SignatureEnvelope, SupplyChainBudget, SupplyChainError, SupplyChainFinding,
+    SupplyChainPolicy, SupplyChainProviders, SupplyChainReport, SupplyChainResult,
+    SupplyChainStatus, SupplyChainVerifier, VulnerabilityFinding, VulnerabilityProvider,
     VulnerabilitySeverity,
 };
 
@@ -294,40 +241,12 @@ pub use self::supply_chain::{
 // ============================================================================
 
 pub use self::audit::{
-    ArtifactReference,
-    AuditAnalyzer,
-    AuditBudget,
-    AuditCategory,
-    AuditDecision,
-    AuditDurability,
-    AuditError,
-    AuditEvent,
-    AuditEventId,
-    AuditEvidence,
-    AuditFinding,
-    AuditFindingId,
-    AuditInput,
-    AuditObservation,
-    AuditObservationId,
-    AuditOutcome,
-    AuditReceipt,
-    AuditReport,
-    AuditReportReceipt,
-    AuditReportSink,
-    AuditResult,
-    AuditService,
-    AuditSeverity,
-    AuditSink,
-    AuditStageId,
-    AuditStatus,
-    AuditSubject,
-    AuditTimestamp,
-    EvidenceStatus as AuditEvidenceStatus,
-    EvidenceType,
-    FindingOrigin,
-    ProvenanceReference,
-    RequiredEvidence,
-    SourceReference,
+    ArtifactReference, AuditAnalyzer, AuditBudget, AuditCategory, AuditDecision, AuditDurability,
+    AuditError, AuditEvent, AuditEventId, AuditEvidence, AuditFinding, AuditFindingId, AuditInput,
+    AuditObservation, AuditObservationId, AuditOutcome, AuditReceipt, AuditReport,
+    AuditReportReceipt, AuditReportSink, AuditResult, AuditService, AuditSeverity, AuditSink,
+    AuditStageId, AuditStatus, AuditSubject, AuditTimestamp, EvidenceStatus as AuditEvidenceStatus,
+    EvidenceType, FindingOrigin, ProvenanceReference, RequiredEvidence, SourceReference,
 };
 
 // ============================================================================
@@ -341,45 +260,35 @@ mod tests {
     #[test]
     fn security_api_version_is_stable() {
         assert_eq!(api_version(), 1);
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.security"
-        );
+        assert_eq!(module_name(), "zamani.compiler.security");
     }
 
     #[test]
     fn policy_api_is_available() {
-        let id = PolicyId::new("test.policy")
-            .expect("valid policy identifier");
+        let id = PolicyId::new("test.policy").expect("valid policy identifier");
 
         assert_eq!(id.as_str(), "test.policy");
     }
 
     #[test]
     fn verification_api_is_available() {
-        let id = CheckId::new("security.integrity")
-            .expect("valid check identifier");
+        let id = CheckId::new("security.integrity").expect("valid check identifier");
 
         assert_eq!(id.as_str(), "security.integrity");
     }
 
     #[test]
     fn supply_chain_api_is_available() {
-        let id = PackageId::new("zamani.core")
-            .expect("valid package identifier");
+        let id = PackageId::new("zamani.core").expect("valid package identifier");
 
         assert_eq!(id.as_str(), "zamani.core");
     }
 
     #[test]
     fn audit_api_is_available() {
-        let timestamp =
-            AuditTimestamp::from_unix_nanoseconds(0);
+        let timestamp = AuditTimestamp::from_unix_nanoseconds(0);
 
-        assert_eq!(
-            timestamp.unix_nanoseconds(),
-            0
-        );
+        assert_eq!(timestamp.unix_nanoseconds(), 0);
     }
 
     #[test]

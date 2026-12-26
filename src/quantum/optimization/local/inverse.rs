@@ -246,11 +246,7 @@ use std::fmt;
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
 
-use super::super::operation::{
-    inverse_kind,
-    InverseKind,
-    OperationView,
-};
+use super::super::operation::{inverse_kind, InverseKind, OperationView};
 
 // =============================================================================
 // Public identifiers
@@ -344,9 +340,7 @@ impl fmt::Display for InverseCancellationError {
                 )
             }
 
-            Self::CapacityOverflow {
-                input_operations,
-            } => {
+            Self::CapacityOverflow { input_operations } => {
                 write!(
                     formatter,
                     "cannot allocate optimizer output for {input_operations} \
@@ -405,10 +399,7 @@ impl InverseCancellationStatistics {
     /// Returns `None` only if subtraction would underflow, which cannot happen
     /// for statistics produced by this pass.
     #[must_use]
-    pub const fn output_operations(
-        self,
-        input_operations: usize,
-    ) -> Option<usize> {
+    pub const fn output_operations(self, input_operations: usize) -> Option<usize> {
         input_operations.checked_sub(self.operations_removed)
     }
 }
@@ -569,9 +560,7 @@ impl InverseCancellationPass {
 
     /// Creates a pass with an explicit configuration.
     #[must_use]
-    pub const fn with_config(
-        config: InverseCancellationConfig,
-    ) -> Self {
+    pub const fn with_config(config: InverseCancellationConfig) -> Self {
         Self { config }
     }
 
@@ -604,29 +593,18 @@ impl InverseCancellationPass {
     pub fn optimize(
         &self,
         operations: &[Gate],
-    ) -> Result<
-        (
-            Vec<Gate>,
-            InverseCancellationStatistics,
-        ),
-        InverseCancellationError,
-    > {
+    ) -> Result<(Vec<Gate>, InverseCancellationStatistics), InverseCancellationError> {
         if self.config.validate_input {
             self.validate_operations(operations)?;
         } else {
             self.validate_parameter_arity(operations)?;
         }
 
-        let mut output = Vec::with_capacity(
-            operations
-                .len()
-                .checked_add(0)
-                .ok_or(
-                    InverseCancellationError::CapacityOverflow {
-                        input_operations: operations.len(),
-                    },
-                )?,
-        );
+        let mut output = Vec::with_capacity(operations.len().checked_add(0).ok_or(
+            InverseCancellationError::CapacityOverflow {
+                input_operations: operations.len(),
+            },
+        )?);
 
         let mut statistics = InverseCancellationStatistics {
             operations_inspected: operations.len(),
@@ -637,10 +615,7 @@ impl InverseCancellationPass {
             if let Some(previous) = output.last() {
                 statistics.candidate_pairs_examined += 1;
 
-                if let Some(reason) = self.classify_pair(
-                    previous,
-                    operation,
-                ) {
+                if let Some(reason) = self.classify_pair(previous, operation) {
                     output.pop();
 
                     statistics.pairs_cancelled += 1;
@@ -690,16 +665,8 @@ impl InverseCancellationPass {
     pub fn optimize_validated(
         &self,
         operations: &[Gate],
-    ) -> Result<
-        (
-            Vec<Gate>,
-            InverseCancellationStatistics,
-        ),
-        InverseCancellationError,
-    > {
-        let trusted = Self::with_config(
-            InverseCancellationConfig::trusted_ir(),
-        );
+    ) -> Result<(Vec<Gate>, InverseCancellationStatistics), InverseCancellationError> {
+        let trusted = Self::with_config(InverseCancellationConfig::trusted_ir());
 
         trusted.optimize(operations)
     }
@@ -708,11 +675,7 @@ impl InverseCancellationPass {
     ///
     /// This function does not perform any mutation.
     #[must_use]
-    pub fn is_inverse_pair(
-        &self,
-        first: &Gate,
-        second: &Gate,
-    ) -> bool {
+    pub fn is_inverse_pair(&self, first: &Gate, second: &Gate) -> bool {
         self.classify_pair(first, second).is_some()
     }
 
@@ -720,11 +683,7 @@ impl InverseCancellationPass {
     ///
     /// The returned reason is sufficient for statistics and provenance.
     #[must_use]
-    pub fn classify_pair(
-        &self,
-        first: &Gate,
-        second: &Gate,
-    ) -> Option<CancellationReason> {
+    pub fn classify_pair(&self, first: &Gate, second: &Gate) -> Option<CancellationReason> {
         // Both gates must be unitary.
         //
         // This excludes measurement, reset and barrier operations even if a
@@ -751,9 +710,7 @@ impl InverseCancellationPass {
         // Canonical unitary operations must not carry classical destinations.
         // Keep this check explicit so the optimizer remains conservative if
         // the IR is extended in the future.
-        if first.classical_target().is_some()
-            || second.classical_target().is_some()
-        {
+        if first.classical_target().is_some() || second.classical_target().is_some() {
             return None;
         }
 
@@ -799,12 +756,7 @@ impl InverseCancellationPass {
         // ---------------------------------------------------------------------
 
         if self.config.cancel_parameterized_inverse
-            && parameterized_inverse_pair(
-                first,
-                second,
-                first_inverse,
-                second_inverse,
-            )
+            && parameterized_inverse_pair(first, second, first_inverse, second_inverse)
         {
             return Some(CancellationReason::ParameterizedInverse);
         }
@@ -816,30 +768,21 @@ impl InverseCancellationPass {
     // Validation
     // =========================================================================
 
-    fn validate_operations(
-        &self,
-        operations: &[Gate],
-    ) -> Result<(), InverseCancellationError> {
+    fn validate_operations(&self, operations: &[Gate]) -> Result<(), InverseCancellationError> {
         for (index, operation) in operations.iter().enumerate() {
             operation
                 .validate()
-                .map_err(|error| {
-                    InverseCancellationError::InvalidGate {
-                        index,
-                        message: error.to_string(),
-                    }
+                .map_err(|error| InverseCancellationError::InvalidGate {
+                    index,
+                    message: error.to_string(),
                 })?;
 
-            if operation.parameters().len()
-                > MAX_PARAMETERS_PER_GATE
-            {
-                return Err(
-                    InverseCancellationError::ParameterArityExceeded {
-                        index,
-                        actual: operation.parameters().len(),
-                        maximum: MAX_PARAMETERS_PER_GATE,
-                    },
-                );
+            if operation.parameters().len() > MAX_PARAMETERS_PER_GATE {
+                return Err(InverseCancellationError::ParameterArityExceeded {
+                    index,
+                    actual: operation.parameters().len(),
+                    maximum: MAX_PARAMETERS_PER_GATE,
+                });
             }
         }
 
@@ -851,16 +794,12 @@ impl InverseCancellationPass {
         operations: &[Gate],
     ) -> Result<(), InverseCancellationError> {
         for (index, operation) in operations.iter().enumerate() {
-            if operation.parameters().len()
-                > MAX_PARAMETERS_PER_GATE
-            {
-                return Err(
-                    InverseCancellationError::ParameterArityExceeded {
-                        index,
-                        actual: operation.parameters().len(),
-                        maximum: MAX_PARAMETERS_PER_GATE,
-                    },
-                );
+            if operation.parameters().len() > MAX_PARAMETERS_PER_GATE {
+                return Err(InverseCancellationError::ParameterArityExceeded {
+                    index,
+                    actual: operation.parameters().len(),
+                    maximum: MAX_PARAMETERS_PER_GATE,
+                });
             }
         }
 
@@ -885,17 +824,13 @@ fn fixed_inverse_pair(
     first_inverse: InverseKind,
     second_inverse: InverseKind,
 ) -> bool {
-    if !first_parameters.is_empty()
-        || !second_parameters.is_empty()
-    {
+    if !first_parameters.is_empty() || !second_parameters.is_empty() {
         return false;
     }
 
     match (first_inverse, second_inverse) {
         (InverseKind::Fixed(a), InverseKind::Fixed(b)) => {
-            a == second_kind
-                && b == first_kind
-                && first_kind != second_kind
+            a == second_kind && b == first_kind && first_kind != second_kind
         }
 
         (InverseKind::Fixed(a), InverseKind::SelfInverse) => {
@@ -942,41 +877,29 @@ fn parameterized_inverse_pair(
         return false;
     }
 
-    if !first.kind().is_parameterized()
-        || !second.kind().is_parameterized()
-    {
+    if !first.kind().is_parameterized() || !second.kind().is_parameterized() {
         return false;
     }
 
-    if !matches!(
-        first_inverse,
-        InverseKind::NegateParameters
-    ) {
+    if !matches!(first_inverse, InverseKind::NegateParameters) {
         return false;
     }
 
-    if !matches!(
-        second_inverse,
-        InverseKind::NegateParameters
-    ) {
+    if !matches!(second_inverse, InverseKind::NegateParameters) {
         return false;
     }
 
     let first_parameters = first.parameters();
     let second_parameters = second.parameters();
 
-    if first_parameters.len() != second_parameters.len()
-        || first_parameters.is_empty()
-    {
+    if first_parameters.len() != second_parameters.len() || first_parameters.is_empty() {
         return false;
     }
 
     first_parameters
         .iter()
         .zip(second_parameters.iter())
-        .all(|(first, second)| {
-            parameters_are_exact_negations(first, second)
-        })
+        .all(|(first, second)| parameters_are_exact_negations(first, second))
 }
 
 // =============================================================================
@@ -1010,19 +933,13 @@ fn parameterized_inverse_pair(
 /// explicit.
 ///
 /// Such normalization belongs to `parameter::simplification`.
-fn parameters_are_exact_negations(
-    first: &Parameter,
-    second: &Parameter,
-) -> bool {
+fn parameters_are_exact_negations(first: &Parameter, second: &Parameter) -> bool {
     // -------------------------------------------------------------------------
     // Concrete constants
     // -------------------------------------------------------------------------
     //
     // Exact zero-sum comparison is intentional. No epsilon is used.
-    if let (Some(first_value), Some(second_value)) = (
-        first.as_constant(),
-        second.as_constant(),
-    ) {
+    if let (Some(first_value), Some(second_value)) = (first.as_constant(), second.as_constant()) {
         return first_value + second_value == 0.0;
     }
 
@@ -1032,9 +949,7 @@ fn parameters_are_exact_negations(
     //
     // first == -(second)
     if let Parameter::Expression(expression) = second {
-        if let ParameterExpression::Negate(inner) =
-            expression.as_ref()
-        {
+        if let ParameterExpression::Negate(inner) = expression.as_ref() {
             if inner.as_ref() == first {
                 return true;
             }
@@ -1043,9 +958,7 @@ fn parameters_are_exact_negations(
 
     // second == -(first)
     if let Parameter::Expression(expression) = first {
-        if let ParameterExpression::Negate(inner) =
-            expression.as_ref()
-        {
+        if let ParameterExpression::Negate(inner) = expression.as_ref() {
             if inner.as_ref() == second {
                 return true;
             }
@@ -1076,13 +989,7 @@ fn parameters_are_exact_negations(
 /// object.
 pub fn optimize(
     operations: &[Gate],
-) -> Result<
-    (
-        Vec<Gate>,
-        InverseCancellationStatistics,
-    ),
-    InverseCancellationError,
-> {
+) -> Result<(Vec<Gate>, InverseCancellationStatistics), InverseCancellationError> {
     InverseCancellationPass::new().optimize(operations)
 }
 
@@ -1091,24 +998,16 @@ pub fn optimize(
 ///
 /// This function performs no mutation.
 #[must_use]
-pub fn is_inverse_pair(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
-    InverseCancellationPass::new()
-        .is_inverse_pair(first, second)
+pub fn is_inverse_pair(first: &Gate, second: &Gate) -> bool {
+    InverseCancellationPass::new().is_inverse_pair(first, second)
 }
 
 /// Classifies an adjacent inverse pair under the production rules.
 ///
 /// Returns `None` when the operations are not exact adjacent inverses.
 #[must_use]
-pub fn classify_inverse_pair(
-    first: &Gate,
-    second: &Gate,
-) -> Option<CancellationReason> {
-    InverseCancellationPass::new()
-        .classify_pair(first, second)
+pub fn classify_inverse_pair(first: &Gate, second: &Gate) -> Option<CancellationReason> {
+    InverseCancellationPass::new().classify_pair(first, second)
 }
 
 // =============================================================================
@@ -1122,22 +1021,15 @@ mod tests {
     use std::f64::consts::PI;
 
     use crate::quantum::ir::gate::Gate;
-    use crate::quantum::ir::parameter::{
-        Parameter,
-        ParameterExpression,
-    };
+    use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
     use crate::quantum::ir::qubits::QubitId;
 
     fn q(index: usize) -> QubitId {
         QubitId::new(index)
     }
 
-    fn assert_optimized_len(
-        operations: &[Gate],
-        expected: usize,
-    ) {
-        let (optimized, _) = optimize(operations)
-            .expect("inverse optimization should succeed");
+    fn assert_optimized_len(operations: &[Gate], expected: usize) {
+        let (optimized, _) = optimize(operations).expect("inverse optimization should succeed");
 
         assert_eq!(optimized.len(), expected);
     }
@@ -1239,10 +1131,8 @@ mod tests {
     #[test]
     fn cancels_ccx_ccx() {
         let circuit = vec![
-            Gate::ccx(q(0), q(1), q(2))
-                .expect("valid CCX"),
-            Gate::ccx(q(0), q(1), q(2))
-                .expect("valid CCX"),
+            Gate::ccx(q(0), q(1), q(2)).expect("valid CCX"),
+            Gate::ccx(q(0), q(1), q(2)).expect("valid CCX"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1251,10 +1141,8 @@ mod tests {
     #[test]
     fn cancels_cswap_cswap() {
         let circuit = vec![
-            Gate::cswap(q(0), q(1), q(2))
-                .expect("valid CSWAP"),
-            Gate::cswap(q(0), q(1), q(2))
-                .expect("valid CSWAP"),
+            Gate::cswap(q(0), q(1), q(2)).expect("valid CSWAP"),
+            Gate::cswap(q(0), q(1), q(2)).expect("valid CSWAP"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1331,10 +1219,8 @@ mod tests {
     #[test]
     fn cancels_rx_theta_rx_negative_theta() {
         let circuit = vec![
-            Gate::rx(q(0), PI / 4.0)
-                .expect("valid RX"),
-            Gate::rx(q(0), -PI / 4.0)
-                .expect("valid RX"),
+            Gate::rx(q(0), PI / 4.0).expect("valid RX"),
+            Gate::rx(q(0), -PI / 4.0).expect("valid RX"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1343,10 +1229,8 @@ mod tests {
     #[test]
     fn cancels_ry_theta_ry_negative_theta() {
         let circuit = vec![
-            Gate::ry(q(0), PI / 3.0)
-                .expect("valid RY"),
-            Gate::ry(q(0), -PI / 3.0)
-                .expect("valid RY"),
+            Gate::ry(q(0), PI / 3.0).expect("valid RY"),
+            Gate::ry(q(0), -PI / 3.0).expect("valid RY"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1355,10 +1239,8 @@ mod tests {
     #[test]
     fn cancels_rz_theta_rz_negative_theta() {
         let circuit = vec![
-            Gate::rz(q(0), PI / 5.0)
-                .expect("valid RZ"),
-            Gate::rz(q(0), -PI / 5.0)
-                .expect("valid RZ"),
+            Gate::rz(q(0), PI / 5.0).expect("valid RZ"),
+            Gate::rz(q(0), -PI / 5.0).expect("valid RZ"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1367,10 +1249,8 @@ mod tests {
     #[test]
     fn cancels_phase_theta_phase_negative_theta() {
         let circuit = vec![
-            Gate::phase(q(0), PI / 7.0)
-                .expect("valid phase"),
-            Gate::phase(q(0), -PI / 7.0)
-                .expect("valid phase"),
+            Gate::phase(q(0), PI / 7.0).expect("valid phase"),
+            Gate::phase(q(0), -PI / 7.0).expect("valid phase"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1379,10 +1259,8 @@ mod tests {
     #[test]
     fn cancels_u1_theta_u1_negative_theta() {
         let circuit = vec![
-            Gate::u1(q(0), PI / 9.0)
-                .expect("valid U1"),
-            Gate::u1(q(0), -PI / 9.0)
-                .expect("valid U1"),
+            Gate::u1(q(0), PI / 9.0).expect("valid U1"),
+            Gate::u1(q(0), -PI / 9.0).expect("valid U1"),
         ];
 
         assert_optimized_len(&circuit, 0);
@@ -1394,58 +1272,32 @@ mod tests {
 
     #[test]
     fn cancels_symbolic_explicit_negation() {
-        let theta =
-            Parameter::symbol("theta")
-                .expect("valid symbol");
+        let theta = Parameter::symbol("theta").expect("valid symbol");
 
         let negative_theta =
-            Parameter::expression(
-                ParameterExpression::Negate(
-                    Box::new(theta.clone()),
-                ),
-            )
-            .expect("valid negation");
+            Parameter::expression(ParameterExpression::Negate(Box::new(theta.clone())))
+                .expect("valid negation");
 
-        let first = Gate::parameterized(
-            GateKind::RX,
-            vec![q(0)],
-            vec![theta],
-        )
-        .expect("valid symbolic RX");
+        let first =
+            Gate::parameterized(GateKind::RX, vec![q(0)], vec![theta]).expect("valid symbolic RX");
 
-        let second = Gate::parameterized(
-            GateKind::RX,
-            vec![q(0)],
-            vec![negative_theta],
-        )
-        .expect("valid symbolic RX");
+        let second = Gate::parameterized(GateKind::RX, vec![q(0)], vec![negative_theta])
+            .expect("valid symbolic RX");
 
         assert!(is_inverse_pair(&first, &second));
     }
 
     #[test]
     fn does_not_cancel_unrelated_symbols() {
-        let theta =
-            Parameter::symbol("theta")
-                .expect("valid symbol");
+        let theta = Parameter::symbol("theta").expect("valid symbol");
 
-        let phi =
-            Parameter::symbol("phi")
-                .expect("valid symbol");
+        let phi = Parameter::symbol("phi").expect("valid symbol");
 
-        let first = Gate::parameterized(
-            GateKind::RX,
-            vec![q(0)],
-            vec![theta],
-        )
-        .expect("valid symbolic RX");
+        let first =
+            Gate::parameterized(GateKind::RX, vec![q(0)], vec![theta]).expect("valid symbolic RX");
 
-        let second = Gate::parameterized(
-            GateKind::RX,
-            vec![q(0)],
-            vec![phi],
-        )
-        .expect("valid symbolic RX");
+        let second =
+            Gate::parameterized(GateKind::RX, vec![q(0)], vec![phi]).expect("valid symbolic RX");
 
         assert!(!is_inverse_pair(&first, &second));
     }
@@ -1490,11 +1342,7 @@ mod tests {
 
     #[test]
     fn does_not_cancel_across_measurement() {
-        let measure = Gate::measure(
-            q(0),
-            0,
-        )
-        .expect("valid measurement");
+        let measure = Gate::measure(q(0), 0).expect("valid measurement");
 
         let circuit = vec![
             Gate::x(q(0)).expect("valid X"),
@@ -1507,8 +1355,7 @@ mod tests {
 
     #[test]
     fn does_not_cancel_across_reset() {
-        let reset =
-            Gate::reset(q(0)).expect("valid reset");
+        let reset = Gate::reset(q(0)).expect("valid reset");
 
         let circuit = vec![
             Gate::x(q(0)).expect("valid X"),
@@ -1521,9 +1368,7 @@ mod tests {
 
     #[test]
     fn does_not_cancel_across_barrier() {
-        let barrier =
-            Gate::barrier(vec![q(0)])
-                .expect("valid barrier");
+        let barrier = Gate::barrier(vec![q(0)]).expect("valid barrier");
 
         let circuit = vec![
             Gate::x(q(0)).expect("valid X"),
@@ -1547,9 +1392,7 @@ mod tests {
             Gate::h(q(0)).expect("valid H"),
         ];
 
-        let (optimized, statistics) =
-            optimize(&circuit)
-                .expect("optimization should succeed");
+        let (optimized, statistics) = optimize(&circuit).expect("optimization should succeed");
 
         assert!(optimized.is_empty());
         assert_eq!(statistics.pairs_cancelled, 2);
@@ -1561,17 +1404,11 @@ mod tests {
         let mut circuit = Vec::with_capacity(10_000);
 
         for _ in 0..5_000 {
-            circuit.push(
-                Gate::x(q(0)).expect("valid X"),
-            );
-            circuit.push(
-                Gate::x(q(0)).expect("valid X"),
-            );
+            circuit.push(Gate::x(q(0)).expect("valid X"));
+            circuit.push(Gate::x(q(0)).expect("valid X"));
         }
 
-        let (optimized, statistics) =
-            optimize(&circuit)
-                .expect("optimization should succeed");
+        let (optimized, statistics) = optimize(&circuit).expect("optimization should succeed");
 
         assert!(optimized.is_empty());
         assert_eq!(statistics.pairs_cancelled, 5_000);
@@ -1595,10 +1432,8 @@ mod tests {
     #[test]
     fn does_not_cancel_iswap_pair() {
         let circuit = vec![
-            Gate::iswap(q(0), q(1))
-                .expect("valid iSWAP"),
-            Gate::iswap(q(0), q(1))
-                .expect("valid iSWAP"),
+            Gate::iswap(q(0), q(1)).expect("valid iSWAP"),
+            Gate::iswap(q(0), q(1)).expect("valid iSWAP"),
         ];
 
         assert_optimized_len(&circuit, 2);
@@ -1615,17 +1450,16 @@ mod tests {
             ..InverseCancellationConfig::production()
         };
 
-        let pass =
-            InverseCancellationPass::with_config(config);
+        let pass = InverseCancellationPass::with_config(config);
 
         let circuit = vec![
             Gate::x(q(0)).expect("valid X"),
             Gate::x(q(0)).expect("valid X"),
         ];
 
-        let (optimized, _) =
-            pass.optimize(&circuit)
-                .expect("optimization should succeed");
+        let (optimized, _) = pass
+            .optimize(&circuit)
+            .expect("optimization should succeed");
 
         assert_eq!(optimized.len(), 2);
     }
@@ -1637,17 +1471,16 @@ mod tests {
             ..InverseCancellationConfig::production()
         };
 
-        let pass =
-            InverseCancellationPass::with_config(config);
+        let pass = InverseCancellationPass::with_config(config);
 
         let circuit = vec![
             Gate::s(q(0)).expect("valid S"),
             Gate::sdg(q(0)).expect("valid Sdg"),
         ];
 
-        let (optimized, _) =
-            pass.optimize(&circuit)
-                .expect("optimization should succeed");
+        let (optimized, _) = pass
+            .optimize(&circuit)
+            .expect("optimization should succeed");
 
         assert_eq!(optimized.len(), 2);
     }
@@ -1659,19 +1492,16 @@ mod tests {
             ..InverseCancellationConfig::production()
         };
 
-        let pass =
-            InverseCancellationPass::with_config(config);
+        let pass = InverseCancellationPass::with_config(config);
 
         let circuit = vec![
-            Gate::rx(q(0), PI / 4.0)
-                .expect("valid RX"),
-            Gate::rx(q(0), -PI / 4.0)
-                .expect("valid RX"),
+            Gate::rx(q(0), PI / 4.0).expect("valid RX"),
+            Gate::rx(q(0), -PI / 4.0).expect("valid RX"),
         ];
 
-        let (optimized, _) =
-            pass.optimize(&circuit)
-                .expect("optimization should succeed");
+        let (optimized, _) = pass
+            .optimize(&circuit)
+            .expect("optimization should succeed");
 
         assert_eq!(optimized.len(), 2);
     }
@@ -1683,10 +1513,8 @@ mod tests {
     #[test]
     fn does_not_use_approximate_parameter_equality() {
         let circuit = vec![
-            Gate::rx(q(0), 1.0)
-                .expect("valid RX"),
-            Gate::rx(q(0), -1.0 + 1.0e-15)
-                .expect("valid RX"),
+            Gate::rx(q(0), 1.0).expect("valid RX"),
+            Gate::rx(q(0), -1.0 + 1.0e-15).expect("valid RX"),
         ];
 
         assert_optimized_len(&circuit, 2);
@@ -1698,8 +1526,7 @@ mod tests {
 
     #[test]
     fn production_path_validates_input() {
-        let valid = Gate::x(q(0))
-            .expect("valid gate");
+        let valid = Gate::x(q(0)).expect("valid gate");
 
         let pass = InverseCancellationPass::new();
 

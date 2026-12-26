@@ -363,9 +363,7 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> Result<(), QpuMemoryError> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> Result<(), QpuMemoryError> {
     if metadata.len() > MAX_METADATA_ENTRIES {
         return Err(QpuMemoryError::MetadataLimitExceeded {
             maximum: MAX_METADATA_ENTRIES,
@@ -575,37 +573,24 @@ impl fmt::Display for QpuMemoryError {
             Self::SecretMaterialRejected => {
                 formatter.write_str("potential secret material was rejected")
             }
-            Self::TooManyResources { maximum } => write!(
-                formatter,
-                "too many quantum resources: maximum {maximum}"
-            ),
+            Self::TooManyResources { maximum } => {
+                write!(formatter, "too many quantum resources: maximum {maximum}")
+            }
             Self::TooManyRegions { maximum } => {
                 write!(formatter, "too many memory regions: maximum {maximum}")
             }
             Self::UnsupportedResourceKind { kind } => {
                 write!(formatter, "unsupported resource kind: {kind}")
             }
-            Self::AllocationNotFound => {
-                formatter.write_str("QPU allocation was not found")
-            }
-            Self::RegionNotFound => {
-                formatter.write_str("QPU memory region was not found")
-            }
-            Self::ReservationInvalid => {
-                formatter.write_str("QPU reservation is invalid")
-            }
-            Self::AlreadyReleased => {
-                formatter.write_str("QPU allocation was already released")
-            }
-            Self::InsufficientCapacity => {
-                formatter.write_str("QPU has insufficient capacity")
-            }
+            Self::AllocationNotFound => formatter.write_str("QPU allocation was not found"),
+            Self::RegionNotFound => formatter.write_str("QPU memory region was not found"),
+            Self::ReservationInvalid => formatter.write_str("QPU reservation is invalid"),
+            Self::AlreadyReleased => formatter.write_str("QPU allocation was already released"),
+            Self::InsufficientCapacity => formatter.write_str("QPU has insufficient capacity"),
             Self::ProviderRejected { reason } => {
                 write!(formatter, "provider rejected request: {reason}")
             }
-            Self::ProviderUnavailable => {
-                formatter.write_str("QPU provider is unavailable")
-            }
+            Self::ProviderUnavailable => formatter.write_str("QPU provider is unavailable"),
             Self::InvalidProviderHandle => {
                 formatter.write_str("provider returned an invalid handle")
             }
@@ -640,11 +625,7 @@ impl QpuDeviceId {
     pub fn new(value: impl Into<String>) -> Result<Self, QpuMemoryError> {
         let value = value.into();
 
-        validate_identifier(
-            "qpu_device_id",
-            &value,
-            MAX_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier("qpu_device_id", &value, MAX_IDENTIFIER_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -657,10 +638,7 @@ impl QpuDeviceId {
 
 impl fmt::Debug for QpuDeviceId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_tuple("QpuDeviceId")
-            .field(&self.0)
-            .finish()
+        formatter.debug_tuple("QpuDeviceId").field(&self.0).finish()
     }
 }
 
@@ -679,11 +657,7 @@ impl QpuAllocationId {
     pub fn new(value: impl Into<String>) -> Result<Self, QpuMemoryError> {
         let value = value.into();
 
-        validate_identifier(
-            "qpu_allocation_id",
-            &value,
-            MAX_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier("qpu_allocation_id", &value, MAX_IDENTIFIER_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -718,11 +692,7 @@ impl QpuResourceId {
     pub fn new(value: impl Into<String>) -> Result<Self, QpuMemoryError> {
         let value = value.into();
 
-        validate_identifier(
-            "qpu_resource_id",
-            &value,
-            MAX_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier("qpu_resource_id", &value, MAX_IDENTIFIER_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -757,11 +727,7 @@ impl QpuRegionId {
     pub fn new(value: impl Into<String>) -> Result<Self, QpuMemoryError> {
         let value = value.into();
 
-        validate_identifier(
-            "qpu_region_id",
-            &value,
-            MAX_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier("qpu_region_id", &value, MAX_IDENTIFIER_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -774,10 +740,7 @@ impl QpuRegionId {
 
 impl fmt::Debug for QpuRegionId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_tuple("QpuRegionId")
-            .field(&self.0)
-            .finish()
+        formatter.debug_tuple("QpuRegionId").field(&self.0).finish()
     }
 }
 
@@ -801,11 +764,7 @@ impl QpuProviderHandle {
     pub fn new(value: impl Into<String>) -> Result<Self, QpuMemoryError> {
         let value = value.into();
 
-        validate_identifier(
-            "provider_handle",
-            &value,
-            MAX_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier("provider_handle", &value, MAX_IDENTIFIER_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -1383,11 +1342,7 @@ impl QpuDeviceDescriptor {
         let provider_id = provider_id.into();
         let name = name.into();
 
-        validate_identifier(
-            "provider_id",
-            &provider_id,
-            MAX_PROVIDER_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier("provider_id", &provider_id, MAX_PROVIDER_IDENTIFIER_LENGTH)?;
 
         validate_identifier("device_name", &name, MAX_IDENTIFIER_LENGTH)?;
 
@@ -1450,10 +1405,7 @@ impl QpuDeviceDescriptor {
     }
 
     /// Sets the logical-resource count.
-    pub fn with_logical_resource_count(
-        mut self,
-        count: u64,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn with_logical_resource_count(mut self, count: u64) -> Result<Self, QpuMemoryError> {
         if count > MAX_QUANTUM_RESOURCES {
             return Err(QpuMemoryError::LimitExceeded {
                 resource: "logical quantum resources",
@@ -1467,10 +1419,7 @@ impl QpuDeviceDescriptor {
     }
 
     /// Sets the classical memory capacity.
-    pub fn with_classical_memory_bytes(
-        mut self,
-        bytes: u64,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn with_classical_memory_bytes(mut self, bytes: u64) -> Result<Self, QpuMemoryError> {
         if bytes > MAX_BUFFER_BYTES {
             return Err(QpuMemoryError::LimitExceeded {
                 resource: "classical memory bytes",
@@ -1484,10 +1433,7 @@ impl QpuDeviceDescriptor {
     }
 
     /// Sets the result memory capacity.
-    pub fn with_result_memory_bytes(
-        mut self,
-        bytes: u64,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn with_result_memory_bytes(mut self, bytes: u64) -> Result<Self, QpuMemoryError> {
         if bytes > MAX_BUFFER_BYTES {
             return Err(QpuMemoryError::LimitExceeded {
                 resource: "result memory bytes",
@@ -1536,10 +1482,7 @@ pub struct QpuResourceSpec {
 
 impl QpuResourceSpec {
     /// Creates a resource specification.
-    pub fn new(
-        kind: QuantumResourceKind,
-        count: u64,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn new(kind: QuantumResourceKind, count: u64) -> Result<Self, QpuMemoryError> {
         if count > MAX_QUANTUM_RESOURCES {
             return Err(QpuMemoryError::LimitExceeded {
                 resource: "quantum resources",
@@ -1564,10 +1507,7 @@ impl QpuResourceSpec {
     }
 
     /// Adds a preferred physical/logical resource.
-    pub fn prefer_resource(
-        mut self,
-        resource: QpuResourceId,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn prefer_resource(mut self, resource: QpuResourceId) -> Result<Self, QpuMemoryError> {
         if self.preferred_ids.len() >= MAX_RESOURCE_IDENTIFIERS {
             return Err(QpuMemoryError::TooManyResources {
                 maximum: MAX_RESOURCE_IDENTIFIERS,
@@ -1644,10 +1584,7 @@ impl QpuBufferSpec {
     }
 
     /// Sets an alignment requirement.
-    pub fn with_alignment(
-        mut self,
-        alignment_bytes: u64,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn with_alignment(mut self, alignment_bytes: u64) -> Result<Self, QpuMemoryError> {
         if alignment_bytes == 0 || !alignment_bytes.is_power_of_two() {
             return Err(QpuMemoryError::IncompatibleRequest {
                 reason: "buffer alignment must be a non-zero power of two",
@@ -1721,10 +1658,7 @@ impl QpuAllocationRequest {
     }
 
     /// Adds a buffer requirement.
-    pub fn with_buffer(
-        mut self,
-        buffer: QpuBufferSpec,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn with_buffer(mut self, buffer: QpuBufferSpec) -> Result<Self, QpuMemoryError> {
         if self.buffers.len() >= MAX_MEMORY_REGIONS {
             return Err(QpuMemoryError::TooManyRegions {
                 maximum: MAX_MEMORY_REGIONS,
@@ -1788,13 +1722,13 @@ impl QpuAllocationRequest {
     /// Returns the total requested byte capacity.
     pub fn total_buffer_bytes(&self) -> Result<u64, QpuMemoryError> {
         self.buffers.iter().try_fold(0u64, |total, buffer| {
-            total.checked_add(buffer.bytes).ok_or(
-                QpuMemoryError::LimitExceeded {
+            total
+                .checked_add(buffer.bytes)
+                .ok_or(QpuMemoryError::LimitExceeded {
                     resource: "total QPU buffer bytes",
                     maximum: MAX_BUFFER_BYTES,
                     requested: u64::MAX,
-                },
-            )
+                })
         })
     }
 
@@ -1803,13 +1737,13 @@ impl QpuAllocationRequest {
         self.quantum_resources
             .iter()
             .try_fold(0u64, |total, resource| {
-                total.checked_add(resource.count).ok_or(
-                    QpuMemoryError::LimitExceeded {
+                total
+                    .checked_add(resource.count)
+                    .ok_or(QpuMemoryError::LimitExceeded {
                         resource: "total quantum resources",
                         maximum: MAX_QUANTUM_RESOURCES,
                         requested: u64::MAX,
-                    },
-                )
+                    })
             })
     }
 }
@@ -1919,10 +1853,7 @@ pub struct QpuAllocation {
 
 impl QpuAllocation {
     /// Finds a region by identifier.
-    pub fn region(
-        &self,
-        region_id: &QpuRegionId,
-    ) -> Result<&QpuMemoryRegion, QpuMemoryError> {
+    pub fn region(&self, region_id: &QpuRegionId) -> Result<&QpuMemoryRegion, QpuMemoryError> {
         self.regions
             .iter()
             .find(|region| &region.region_id == region_id)
@@ -2006,10 +1937,7 @@ impl QpuResultBuffer {
     }
 
     /// Sets the number of classical bits per shot.
-    pub fn with_classical_bits_per_shot(
-        mut self,
-        bits: u64,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn with_classical_bits_per_shot(mut self, bits: u64) -> Result<Self, QpuMemoryError> {
         if bits > MAX_CLASSICAL_BITS {
             return Err(QpuMemoryError::LimitExceeded {
                 resource: "classical bits per shot",
@@ -2054,10 +1982,7 @@ pub struct QpuResourceAvailability {
 
 impl QpuResourceAvailability {
     /// Returns whether the requested allocation fits the advertised capacity.
-    pub fn can_satisfy(
-        &self,
-        request: &QpuAllocationRequest,
-    ) -> Result<bool, QpuMemoryError> {
+    pub fn can_satisfy(&self, request: &QpuAllocationRequest) -> Result<bool, QpuMemoryError> {
         request.validate()?;
 
         let quantum = request.total_quantum_resources()?;
@@ -2072,9 +1997,7 @@ impl QpuResourceAvailability {
             return Ok(true);
         }
 
-        let available_classical = self
-            .available_classical_bytes
-            .unwrap_or(u64::MAX);
+        let available_classical = self.available_classical_bytes.unwrap_or(u64::MAX);
 
         let available_result = self.available_result_bytes.unwrap_or(u64::MAX);
 
@@ -2109,18 +2032,13 @@ pub trait QpuMemoryProvider: Send + Sync {
     ///
     /// This may be a cached provider report. The contract does not require a
     /// network request.
-    fn availability(
-        &self,
-    ) -> Result<QpuResourceAvailability, QpuMemoryError>;
+    fn availability(&self) -> Result<QpuResourceAvailability, QpuMemoryError>;
 
     /// Reserves/allocates QPU resources.
     ///
     /// Providers must validate the entire request before committing any
     /// externally visible partial allocation.
-    fn allocate(
-        &self,
-        request: &QpuAllocationRequest,
-    ) -> Result<QpuAllocation, QpuMemoryError>;
+    fn allocate(&self, request: &QpuAllocationRequest) -> Result<QpuAllocation, QpuMemoryError>;
 
     /// Releases an allocation.
     ///
@@ -2128,17 +2046,11 @@ pub trait QpuMemoryProvider: Send + Sync {
     /// permits it. If the provider cannot make release idempotent, the
     /// implementation must return a deterministic error rather than silently
     /// treating a failed release as successful.
-    fn release(
-        &self,
-        allocation: &QpuAllocation,
-    ) -> Result<(), QpuMemoryError>;
+    fn release(&self, allocation: &QpuAllocation) -> Result<(), QpuMemoryError>;
 
     /// Synchronizes an allocation when the provider exposes synchronization
     /// semantics.
-    fn synchronize(
-        &self,
-        allocation: &QpuAllocation,
-    ) -> Result<(), QpuMemoryError> {
+    fn synchronize(&self, allocation: &QpuAllocation) -> Result<(), QpuMemoryError> {
         let _ = allocation;
 
         Err(QpuMemoryError::SynchronizationUnavailable)
@@ -2175,9 +2087,7 @@ impl QpuMemoryValidator {
             && request
                 .quantum_resources
                 .iter()
-                .all(|resource| {
-                    resource.kind != QuantumResourceKind::LogicalQubit
-                })
+                .all(|resource| resource.kind != QuantumResourceKind::LogicalQubit)
         {
             return Err(QpuMemoryError::InsufficientCapacity);
         }
@@ -2189,13 +2099,10 @@ impl QpuMemoryValidator {
                 .filter(|buffer| {
                     matches!(
                         buffer.kind,
-                        QpuMemoryKind::ClassicalInput
-                            | QpuMemoryKind::ClassicalControl
+                        QpuMemoryKind::ClassicalInput | QpuMemoryKind::ClassicalControl
                     )
                 })
-                .try_fold(0u64, |total, buffer| {
-                    total.checked_add(buffer.bytes)
-                })
+                .try_fold(0u64, |total, buffer| total.checked_add(buffer.bytes))
                 .ok_or(QpuMemoryError::LimitExceeded {
                     resource: "classical memory bytes",
                     maximum: classical_capacity,
@@ -2211,12 +2118,8 @@ impl QpuMemoryValidator {
             let requested = request
                 .buffers
                 .iter()
-                .filter(|buffer| {
-                    matches!(buffer.kind, QpuMemoryKind::MeasurementResult)
-                })
-                .try_fold(0u64, |total, buffer| {
-                    total.checked_add(buffer.bytes)
-                })
+                .filter(|buffer| matches!(buffer.kind, QpuMemoryKind::MeasurementResult))
+                .try_fold(0u64, |total, buffer| total.checked_add(buffer.bytes))
                 .ok_or(QpuMemoryError::LimitExceeded {
                     resource: "result memory bytes",
                     maximum: result_capacity,
@@ -2228,13 +2131,9 @@ impl QpuMemoryValidator {
             }
         }
 
-        if request.exclusive
-            && !descriptor.supports(&QpuCapability::ResourceReservation)
-        {
+        if request.exclusive && !descriptor.supports(&QpuCapability::ResourceReservation) {
             return Err(QpuMemoryError::CapabilityUnavailable {
-                capability: QpuCapability::ResourceReservation
-                    .as_str()
-                    .to_owned(),
+                capability: QpuCapability::ResourceReservation.as_str().to_owned(),
             });
         }
 
@@ -2278,10 +2177,7 @@ impl QpuMemoryRequirement {
     }
 
     /// Requires a capability.
-    pub fn require_capability(
-        mut self,
-        capability: QpuCapability,
-    ) -> Self {
+    pub fn require_capability(mut self, capability: QpuCapability) -> Self {
         self.required_capabilities.insert(capability);
         self
     }
@@ -2293,10 +2189,7 @@ impl QpuMemoryRequirement {
     }
 
     /// Requires a minimum number of quantum resources.
-    pub fn require_quantum_resources(
-        mut self,
-        count: u64,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn require_quantum_resources(mut self, count: u64) -> Result<Self, QpuMemoryError> {
         if count > MAX_QUANTUM_RESOURCES {
             return Err(QpuMemoryError::LimitExceeded {
                 resource: "required quantum resources",
@@ -2310,10 +2203,7 @@ impl QpuMemoryRequirement {
     }
 
     /// Requires classical memory.
-    pub fn require_classical_bytes(
-        mut self,
-        bytes: u64,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn require_classical_bytes(mut self, bytes: u64) -> Result<Self, QpuMemoryError> {
         if bytes > MAX_BUFFER_BYTES {
             return Err(QpuMemoryError::LimitExceeded {
                 resource: "required classical bytes",
@@ -2327,10 +2217,7 @@ impl QpuMemoryRequirement {
     }
 
     /// Requires result memory.
-    pub fn require_result_bytes(
-        mut self,
-        bytes: u64,
-    ) -> Result<Self, QpuMemoryError> {
+    pub fn require_result_bytes(mut self, bytes: u64) -> Result<Self, QpuMemoryError> {
         if bytes > MAX_BUFFER_BYTES {
             return Err(QpuMemoryError::LimitExceeded {
                 resource: "required result bytes",
@@ -2344,10 +2231,7 @@ impl QpuMemoryRequirement {
     }
 
     /// Tests whether a device satisfies this requirement.
-    pub fn is_satisfied_by(
-        &self,
-        descriptor: &QpuDeviceDescriptor,
-    ) -> bool {
+    pub fn is_satisfied_by(&self, descriptor: &QpuDeviceDescriptor) -> bool {
         if self
             .required_capabilities
             .iter()
@@ -2364,9 +2248,7 @@ impl QpuMemoryRequirement {
             return false;
         }
 
-        if descriptor.physical_resource_count
-            < self.minimum_quantum_resources
-        {
+        if descriptor.physical_resource_count < self.minimum_quantum_resources {
             return false;
         }
 
@@ -2462,11 +2344,7 @@ impl QpuResourceMapping {
     ) -> Result<Self, QpuMemoryError> {
         let logical = logical.into();
 
-        validate_identifier(
-            "logical_resource",
-            &logical,
-            MAX_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier("logical_resource", &logical, MAX_IDENTIFIER_LENGTH)?;
 
         Ok(Self {
             logical,
@@ -2489,12 +2367,8 @@ impl QpuResourceMap {
     }
 
     /// Inserts a mapping.
-    pub fn insert(
-        &mut self,
-        mapping: QpuResourceMapping,
-    ) -> Option<QpuResourceMapping> {
-        self.mappings
-            .insert(mapping.logical.clone(), mapping)
+    pub fn insert(&mut self, mapping: QpuResourceMapping) -> Option<QpuResourceMapping> {
+        self.mappings.insert(mapping.logical.clone(), mapping)
     }
 
     /// Returns a mapping.
@@ -2513,9 +2387,7 @@ impl QpuResourceMap {
     }
 
     /// Returns all mappings in deterministic order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&String, &QpuResourceMapping)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&String, &QpuResourceMapping)> {
         self.mappings.iter()
     }
 }
@@ -2540,8 +2412,7 @@ mod tests {
 
     #[test]
     fn provider_handle_debug_does_not_expose_value() {
-        let handle =
-            QpuProviderHandle::new("provider-secret-handle").unwrap();
+        let handle = QpuProviderHandle::new("provider-secret-handle").unwrap();
 
         let debug = format!("{handle:?}");
 
@@ -2573,38 +2444,23 @@ mod tests {
     fn quantum_resource_request_counts_correctly() {
         let request = QpuAllocationRequest::new()
             .with_quantum_resources(
-                QpuResourceSpec::new(
-                    QuantumResourceKind::PhysicalQubit,
-                    10,
-                )
-                .unwrap(),
+                QpuResourceSpec::new(QuantumResourceKind::PhysicalQubit, 10).unwrap(),
             )
             .unwrap()
             .with_quantum_resources(
-                QpuResourceSpec::new(
-                    QuantumResourceKind::PhysicalQubit,
-                    20,
-                )
-                .unwrap(),
+                QpuResourceSpec::new(QuantumResourceKind::PhysicalQubit, 20).unwrap(),
             )
             .unwrap();
 
-        assert_eq!(
-            request.total_quantum_resources().unwrap(),
-            30
-        );
+        assert_eq!(request.total_quantum_resources().unwrap(), 30);
     }
 
     #[test]
     fn buffer_request_counts_correctly() {
         let request = QpuAllocationRequest::new()
             .with_buffer(
-                QpuBufferSpec::new(
-                    QpuMemoryKind::ClassicalInput,
-                    1024,
-                    QpuAccessMode::ReadOnly,
-                )
-                .unwrap(),
+                QpuBufferSpec::new(QpuMemoryKind::ClassicalInput, 1024, QpuAccessMode::ReadOnly)
+                    .unwrap(),
             )
             .unwrap()
             .with_buffer(
@@ -2617,18 +2473,14 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(
-            request.total_buffer_bytes().unwrap(),
-            3072
-        );
+        assert_eq!(request.total_buffer_bytes().unwrap(), 3072);
     }
 
     #[test]
     fn result_buffer_rejects_excessive_shots() {
         let region = QpuRegionId::new("results").unwrap();
 
-        let result =
-            QpuResultBuffer::new(region, MAX_SHOTS + 1, "counts");
+        let result = QpuResultBuffer::new(region, MAX_SHOTS + 1, "counts");
 
         assert!(result.is_err());
     }
@@ -2672,8 +2524,8 @@ mod tests {
         .unwrap()
         .with_paradigm(QpuParadigm::GateBased);
 
-        let requirement = QpuMemoryRequirement::new()
-            .require_capability(QpuCapability::DynamicCircuits);
+        let requirement =
+            QpuMemoryRequirement::new().require_capability(QpuCapability::DynamicCircuits);
 
         assert!(!requirement.is_satisfied_by(&descriptor));
     }
@@ -2703,12 +2555,8 @@ mod tests {
         let physical = QpuResourceId::new("q17").unwrap();
 
         let mapping =
-            QpuResourceMapping::new(
-                "logical_q0",
-                physical,
-                QuantumResourceKind::PhysicalQubit,
-            )
-            .unwrap();
+            QpuResourceMapping::new("logical_q0", physical, QuantumResourceKind::PhysicalQubit)
+                .unwrap();
 
         let mut map = QpuResourceMap::new();
 
@@ -2747,13 +2595,9 @@ mod tests {
 
     #[test]
     fn quantum_resource_is_not_a_byte_buffer() {
-        assert!(
-            !QpuMemoryKind::QuantumResource.is_byte_buffer()
-        );
+        assert!(!QpuMemoryKind::QuantumResource.is_byte_buffer());
 
-        assert!(
-            QpuMemoryKind::MeasurementResult.is_byte_buffer()
-        );
+        assert!(QpuMemoryKind::MeasurementResult.is_byte_buffer());
     }
 
     #[test]
@@ -2764,17 +2608,12 @@ mod tests {
             device_id,
             "future-provider",
             "Future Quantum Processor",
-            QuantumTechnology::Other(
-                "future_architecture".to_owned(),
-            ),
+            QuantumTechnology::Other("future_architecture".to_owned()),
             100,
         )
         .unwrap();
 
-        assert_eq!(
-            descriptor.technology.as_str(),
-            "future_architecture"
-        );
+        assert_eq!(descriptor.technology.as_str(), "future_architecture");
     }
 
     #[test]
@@ -2793,11 +2632,7 @@ mod tests {
 
         let request = QpuAllocationRequest::new()
             .with_quantum_resources(
-                QpuResourceSpec::new(
-                    QuantumResourceKind::PhysicalQubit,
-                    5,
-                )
-                .unwrap(),
+                QpuResourceSpec::new(QuantumResourceKind::PhysicalQubit, 5).unwrap(),
             )
             .unwrap();
 
@@ -2819,16 +2654,11 @@ mod tests {
 
         let request = QpuAllocationRequest::new()
             .with_quantum_resources(
-                QpuResourceSpec::new(
-                    QuantumResourceKind::PhysicalQubit,
-                    2,
-                )
-                .unwrap(),
+                QpuResourceSpec::new(QuantumResourceKind::PhysicalQubit, 2).unwrap(),
             )
             .unwrap();
 
-        let result =
-            QpuMemoryValidator::validate(&descriptor, &request);
+        let result = QpuMemoryValidator::validate(&descriptor, &request);
 
         assert!(matches!(
             result,

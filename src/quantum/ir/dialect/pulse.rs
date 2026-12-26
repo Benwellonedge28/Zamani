@@ -355,8 +355,7 @@ use super::super::pulse::PulseKind;
 pub const PULSE_DIALECT_NAME: &str = "zamani.pulse";
 
 /// Stable dialect schema identifier.
-pub const PULSE_DIALECT_SCHEMA_ID: &str =
-    "zamani.quantum.ir.dialect.pulse";
+pub const PULSE_DIALECT_SCHEMA_ID: &str = "zamani.quantum.ir.dialect.pulse";
 
 /// Current Pulse Dialect major version.
 pub const PULSE_DIALECT_MAJOR: u16 = 1;
@@ -368,12 +367,11 @@ pub const PULSE_DIALECT_MINOR: u16 = 0;
 pub const PULSE_DIALECT_PATCH: u16 = 0;
 
 /// Current Pulse Dialect version.
-pub const CURRENT_PULSE_DIALECT_VERSION: PulseDialectVersion =
-    PulseDialectVersion::new(
-        PULSE_DIALECT_MAJOR,
-        PULSE_DIALECT_MINOR,
-        PULSE_DIALECT_PATCH,
-    );
+pub const CURRENT_PULSE_DIALECT_VERSION: PulseDialectVersion = PulseDialectVersion::new(
+    PULSE_DIALECT_MAJOR,
+    PULSE_DIALECT_MINOR,
+    PULSE_DIALECT_PATCH,
+);
 
 // ============================================================================
 // Version
@@ -389,16 +387,7 @@ pub const CURRENT_PULSE_DIALECT_VERSION: PulseDialectVersion =
 /// - provider version;
 /// - calibration version;
 /// - Pulse semantic object version.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PulseDialectVersion {
     major: u16,
     minor: u16,
@@ -408,11 +397,7 @@ pub struct PulseDialectVersion {
 impl PulseDialectVersion {
     /// Creates a dialect version.
     #[must_use]
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -456,18 +441,12 @@ impl PulseDialectVersion {
     pub const fn supports(self, other: Self) -> bool {
         other.major == self.major
             && other.minor <= self.minor
-            && (
-                other.minor < self.minor
-                    || other.patch <= self.patch
-            )
+            && (other.minor < self.minor || other.patch <= self.patch)
     }
 
     /// Returns whether a major migration is required.
     #[must_use]
-    pub const fn requires_major_migration(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn requires_major_migration(self, other: Self) -> bool {
         self.major != other.major
     }
 }
@@ -479,17 +458,8 @@ impl Default for PulseDialectVersion {
 }
 
 impl fmt::Display for PulseDialectVersion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -502,16 +472,7 @@ impl fmt::Display for PulseDialectVersion {
 /// These names identify semantic intent.
 ///
 /// They do not identify vendor instructions.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PulseStandardOperation {
     /// Emit/play a waveform or envelope.
     Play,
@@ -593,15 +554,7 @@ impl PulseStandardOperation {
 }
 
 /// Fully qualified Pulse Dialect operation name.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PulseOperationName {
     /// Standard Zamani Pulse Dialect operation.
     Standard(PulseStandardOperation),
@@ -613,17 +566,13 @@ pub enum PulseOperationName {
 impl PulseOperationName {
     /// Creates a standard operation name.
     #[must_use]
-    pub const fn standard(
-        operation: PulseStandardOperation,
-    ) -> Self {
+    pub const fn standard(operation: PulseStandardOperation) -> Self {
         Self::Standard(operation)
     }
 
     /// Creates an extension operation name.
     #[must_use]
-    pub const fn extension(
-        extension: ExtensionId,
-    ) -> Self {
+    pub const fn extension(extension: ExtensionId) -> Self {
         Self::Extension(extension)
     }
 
@@ -634,17 +583,11 @@ impl PulseOperationName {
     #[must_use]
     pub fn as_str(&self) -> String {
         match self {
-            Self::Standard(operation) => format!(
-                "{}.{}",
-                PULSE_DIALECT_NAME,
-                operation.as_str()
-            ),
+            Self::Standard(operation) => format!("{}.{}", PULSE_DIALECT_NAME, operation.as_str()),
 
-            Self::Extension(extension) => format!(
-                "{}.extension.{}",
-                PULSE_DIALECT_NAME,
-                extension.value()
-            ),
+            Self::Extension(extension) => {
+                format!("{}.extension.{}", PULSE_DIALECT_NAME, extension.value())
+            }
         }
     }
 
@@ -662,10 +605,7 @@ impl PulseOperationName {
 }
 
 impl fmt::Display for PulseOperationName {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.as_str())
     }
 }
@@ -677,16 +617,7 @@ impl fmt::Display for PulseOperationName {
 /// Semantic role of an operand consumed by a pulse operation.
 ///
 /// These roles describe meaning, not physical placement.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PulseOperandRole {
     /// Logical quantum target.
     Target,
@@ -747,16 +678,7 @@ impl PulseOperandRole {
 // ============================================================================
 
 /// Semantic role of a pulse operation result.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PulseResultRole {
     /// Captured analog/sample data.
     CaptureData,
@@ -797,15 +719,7 @@ impl PulseResultRole {
 /// This is deliberately abstract.
 ///
 /// It does not identify a provider or machine.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PulseRequirement {
     /// Operation requires waveform playback.
     WaveformPlayback,
@@ -840,41 +754,23 @@ impl PulseRequirement {
     #[must_use]
     pub const fn as_str(&self) -> &'static str {
         match self {
-            Self::WaveformPlayback => {
-                "pulse.waveform_playback"
-            }
+            Self::WaveformPlayback => "pulse.waveform_playback",
 
-            Self::AnalogCapture => {
-                "pulse.analog_capture"
-            }
+            Self::AnalogCapture => "pulse.analog_capture",
 
-            Self::MeasurementAcquisition => {
-                "pulse.measurement_acquisition"
-            }
+            Self::MeasurementAcquisition => "pulse.measurement_acquisition",
 
-            Self::FrameFrequencyControl => {
-                "pulse.frame_frequency_control"
-            }
+            Self::FrameFrequencyControl => "pulse.frame_frequency_control",
 
-            Self::FramePhaseControl => {
-                "pulse.frame_phase_control"
-            }
+            Self::FramePhaseControl => "pulse.frame_phase_control",
 
-            Self::Calibration => {
-                "pulse.calibration"
-            }
+            Self::Calibration => "pulse.calibration",
 
-            Self::Timing => {
-                "pulse.timing"
-            }
+            Self::Timing => "pulse.timing",
 
-            Self::DynamicControl => {
-                "pulse.dynamic_control"
-            }
+            Self::DynamicControl => "pulse.dynamic_control",
 
-            Self::Extension(_) => {
-                "pulse.extension"
-            }
+            Self::Extension(_) => "pulse.extension",
         }
     }
 }
@@ -887,16 +783,7 @@ impl PulseRequirement {
 ///
 /// Attribute values themselves remain owned by the canonical IR attribute
 /// system; this enum only defines stable names.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PulseAttributeKey {
     /// Pulse duration.
     Duration,
@@ -962,11 +849,7 @@ impl PulseAttributeKey {
     /// Returns the fully qualified attribute namespace.
     #[must_use]
     pub fn qualified_name(self) -> String {
-        format!(
-            "{}.{}",
-            PULSE_DIALECT_NAME,
-            self.as_str()
-        )
+        format!("{}.{}", PULSE_DIALECT_NAME, self.as_str())
     }
 }
 
@@ -988,12 +871,7 @@ impl PulseAttributeKey {
 /// - an abstract resource.
 ///
 /// Cardinality is therefore described by [`PulseCardinality`].
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PulseOperationSchema {
     name: PulseOperationName,
     cardinality: PulseCardinality,
@@ -1013,9 +891,7 @@ impl PulseOperationSchema {
         cardinality: PulseCardinality,
     ) -> PulseDialectResult<Self> {
         if let PulseCardinality::Fixed(0) = cardinality {
-            return Err(
-                PulseDialectError::InvalidCardinality
-            );
+            return Err(PulseDialectError::InvalidCardinality);
         }
 
         Ok(Self {
@@ -1087,30 +963,21 @@ impl PulseOperationSchema {
 
     /// Adds an operand role.
     #[must_use]
-    pub fn with_operand(
-        mut self,
-        role: PulseOperandRole,
-    ) -> Self {
+    pub fn with_operand(mut self, role: PulseOperandRole) -> Self {
         self.operands.push(role);
         self
     }
 
     /// Adds a result role.
     #[must_use]
-    pub fn with_result(
-        mut self,
-        role: PulseResultRole,
-    ) -> Self {
+    pub fn with_result(mut self, role: PulseResultRole) -> Self {
         self.results.push(role);
         self
     }
 
     /// Adds a requirement.
     #[must_use]
-    pub fn with_requirement(
-        mut self,
-        requirement: PulseRequirement,
-    ) -> Self {
+    pub fn with_requirement(mut self, requirement: PulseRequirement) -> Self {
         if !self.requirements.contains(&requirement) {
             self.requirements.push(requirement);
         }
@@ -1120,36 +987,28 @@ impl PulseOperationSchema {
 
     /// Marks timing as required.
     #[must_use]
-    pub const fn requiring_timing(
-        mut self,
-    ) -> Self {
+    pub const fn requiring_timing(mut self) -> Self {
         self.timing_required = true;
         self
     }
 
     /// Marks waveform as required.
     #[must_use]
-    pub const fn requiring_waveform(
-        mut self,
-    ) -> Self {
+    pub const fn requiring_waveform(mut self) -> Self {
         self.waveform_required = true;
         self
     }
 
     /// Marks frame support.
     #[must_use]
-    pub const fn supporting_frame(
-        mut self,
-    ) -> Self {
+    pub const fn supporting_frame(mut self) -> Self {
         self.frame_supported = true;
         self
     }
 
     /// Marks calibration support.
     #[must_use]
-    pub const fn supporting_calibration(
-        mut self,
-    ) -> Self {
+    pub const fn supporting_calibration(mut self) -> Self {
         self.calibration_supported = true;
         self
     }
@@ -1163,43 +1022,29 @@ impl PulseOperationSchema {
                 .contains(&PulseRequirement::WaveformPlayback)
             && matches!(
                 self.name,
-                PulseOperationName::Standard(
-                    PulseStandardOperation::Play
-                )
+                PulseOperationName::Standard(PulseStandardOperation::Play)
             )
         {
-            return Err(
-                PulseDialectError::InvalidSchema {
-                    operation: self.name.as_str(),
-                    reason:
-                        "play schema declares a waveform operand without waveform semantics",
-                },
-            );
+            return Err(PulseDialectError::InvalidSchema {
+                operation: self.name.as_str(),
+                reason: "play schema declares a waveform operand without waveform semantics",
+            });
         }
 
-        if self
-            .results
-            .contains(&PulseResultRole::Measurement)
+        if self.results.contains(&PulseResultRole::Measurement)
             && !matches!(
                 self.name,
-                PulseOperationName::Standard(
-                    PulseStandardOperation::Acquire
-                )
+                PulseOperationName::Standard(PulseStandardOperation::Acquire)
             )
             && !matches!(
                 self.name,
-                PulseOperationName::Standard(
-                    PulseStandardOperation::Capture
-                )
+                PulseOperationName::Standard(PulseStandardOperation::Capture)
             )
         {
-            return Err(
-                PulseDialectError::InvalidSchema {
-                    operation: self.name.as_str(),
-                    reason:
-                        "measurement result is only valid for capture/acquire schemas",
-                },
-            );
+            return Err(PulseDialectError::InvalidSchema {
+                operation: self.name.as_str(),
+                reason: "measurement result is only valid for capture/acquire schemas",
+            });
         }
 
         Ok(())
@@ -1213,16 +1058,7 @@ impl PulseOperationSchema {
 /// Target cardinality for a pulse operation.
 ///
 /// This is intentionally semantic rather than hardware-specific.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PulseCardinality {
     /// Exactly one target.
     Fixed(u64),
@@ -1265,12 +1101,7 @@ impl PulseCardinality {
 ///
 /// The descriptor does not contain executable code and does not authorize
 /// hardware access.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PulseExtension {
     id: ExtensionId,
     name: String,
@@ -1320,24 +1151,17 @@ impl PulseExtension {
     }
 
     /// Adds an operation schema.
-    pub fn add_operation(
-        &mut self,
-        operation: PulseOperationSchema,
-    ) -> PulseDialectResult<()> {
+    pub fn add_operation(&mut self, operation: PulseOperationSchema) -> PulseDialectResult<()> {
         operation.validate()?;
 
         if self
             .operations
             .iter()
-            .any(|existing| {
-                existing.name() == operation.name()
-            })
+            .any(|existing| existing.name() == operation.name())
         {
-            return Err(
-                PulseDialectError::DuplicateOperation(
-                    operation.name().as_str()
-                ),
-            );
+            return Err(PulseDialectError::DuplicateOperation(
+                operation.name().as_str(),
+            ));
         }
 
         self.operations.push(operation);
@@ -1356,13 +1180,7 @@ impl PulseExtension {
 ///
 /// This registry is local to a compilation context. It is not global mutable
 /// process state.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Default,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PulseExtensionRegistry {
     extensions: BTreeMap<ExtensionId, PulseExtension>,
 }
@@ -1375,47 +1193,31 @@ impl PulseExtensionRegistry {
     }
 
     /// Registers an extension.
-    pub fn register(
-        &mut self,
-        extension: PulseExtension,
-    ) -> PulseDialectResult<()> {
+    pub fn register(&mut self, extension: PulseExtension) -> PulseDialectResult<()> {
         if self.extensions.contains_key(&extension.id()) {
-            return Err(
-                PulseDialectError::DuplicateExtension(
-                    extension.id()
-                ),
-            );
+            return Err(PulseDialectError::DuplicateExtension(extension.id()));
         }
 
-        self.extensions
-            .insert(extension.id(), extension);
+        self.extensions.insert(extension.id(), extension);
 
         Ok(())
     }
 
     /// Gets an extension by identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: ExtensionId,
-    ) -> Option<&PulseExtension> {
+    pub fn get(&self, id: ExtensionId) -> Option<&PulseExtension> {
         self.extensions.get(&id)
     }
 
     /// Returns deterministic extension entries.
     #[must_use]
-    pub fn entries(
-        &self,
-    ) -> &BTreeMap<ExtensionId, PulseExtension> {
+    pub fn entries(&self) -> &BTreeMap<ExtensionId, PulseExtension> {
         &self.extensions
     }
 
     /// Returns whether an extension exists.
     #[must_use]
-    pub fn contains(
-        &self,
-        id: ExtensionId,
-    ) -> bool {
+    pub fn contains(&self, id: ExtensionId) -> bool {
         self.extensions.contains_key(&id)
     }
 
@@ -1443,16 +1245,10 @@ impl PulseExtensionRegistry {
 /// Extension registration is explicit and scoped to the descriptor instance.
 ///
 /// No global registry is used.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PulseDialect {
     version: PulseDialectVersion,
-    standard_operations:
-        BTreeMap<PulseStandardOperation, PulseOperationSchema>,
+    standard_operations: BTreeMap<PulseStandardOperation, PulseOperationSchema>,
     extensions: PulseExtensionRegistry,
 }
 
@@ -1503,39 +1299,26 @@ impl PulseDialect {
 
     /// Returns the standard operation schema.
     #[must_use]
-    pub fn operation(
-        &self,
-        operation: PulseStandardOperation,
-    ) -> Option<&PulseOperationSchema> {
+    pub fn operation(&self, operation: PulseStandardOperation) -> Option<&PulseOperationSchema> {
         self.standard_operations.get(&operation)
     }
 
     /// Returns an operation schema by fully qualified name.
     #[must_use]
-    pub fn operation_by_name(
-        &self,
-        name: &str,
-    ) -> Option<&PulseOperationSchema> {
+    pub fn operation_by_name(&self, name: &str) -> Option<&PulseOperationSchema> {
         self.standard_operations
             .values()
-            .find(|schema| {
-                schema.name().as_str() == name
-            })
+            .find(|schema| schema.name().as_str() == name)
     }
 
     /// Returns the extension registry.
     #[must_use]
-    pub fn extensions(
-        &self,
-    ) -> &PulseExtensionRegistry {
+    pub fn extensions(&self) -> &PulseExtensionRegistry {
         &self.extensions
     }
 
     /// Registers an extension.
-    pub fn register_extension(
-        &mut self,
-        extension: PulseExtension,
-    ) -> PulseDialectResult<()> {
+    pub fn register_extension(&mut self, extension: PulseExtension) -> PulseDialectResult<()> {
         self.extensions.register(extension)?;
         self.validate()
     }
@@ -1543,9 +1326,7 @@ impl PulseDialect {
     /// Validates the complete dialect.
     pub fn validate(&self) -> PulseDialectResult<()> {
         if self.version.major == 0 {
-            return Err(
-                PulseDialectError::InvalidVersion
-            );
+            return Err(PulseDialectError::InvalidVersion);
         }
 
         for schema in self.standard_operations.values() {
@@ -1563,242 +1344,132 @@ impl PulseDialect {
 
     /// Returns all standard operation schemas in deterministic order.
     #[must_use]
-    pub fn standard_operations(
-        &self,
-    ) -> &BTreeMap<
-        PulseStandardOperation,
-        PulseOperationSchema,
-    > {
+    pub fn standard_operations(&self) -> &BTreeMap<PulseStandardOperation, PulseOperationSchema> {
         &self.standard_operations
     }
 
-    fn register_standard_operations(
-        &mut self,
-    ) -> PulseDialectResult<()> {
+    fn register_standard_operations(&mut self) -> PulseDialectResult<()> {
         let schemas = [
             (
                 PulseStandardOperation::Play,
                 PulseOperationSchema::new(
-                    PulseOperationName::standard(
-                        PulseStandardOperation::Play
-                    ),
+                    PulseOperationName::standard(PulseStandardOperation::Play),
                     PulseCardinality::AtLeastOne,
                 )?
-                .with_operand(
-                    PulseOperandRole::Target
-                )
-                .with_operand(
-                    PulseOperandRole::Waveform
-                )
-                .with_operand(
-                    PulseOperandRole::Channel
-                )
-                .with_operand(
-                    PulseOperandRole::Frame
-                )
-                .with_operand(
-                    PulseOperandRole::Amplitude
-                )
-                .with_operand(
-                    PulseOperandRole::Phase
-                )
+                .with_operand(PulseOperandRole::Target)
+                .with_operand(PulseOperandRole::Waveform)
+                .with_operand(PulseOperandRole::Channel)
+                .with_operand(PulseOperandRole::Frame)
+                .with_operand(PulseOperandRole::Amplitude)
+                .with_operand(PulseOperandRole::Phase)
                 .requiring_waveform()
-                .with_requirement(
-                    PulseRequirement::WaveformPlayback
-                )
-                .with_requirement(
-                    PulseRequirement::Timing
-                )
+                .with_requirement(PulseRequirement::WaveformPlayback)
+                .with_requirement(PulseRequirement::Timing)
                 .supporting_frame(),
             ),
             (
                 PulseStandardOperation::Capture,
                 PulseOperationSchema::new(
-                    PulseOperationName::standard(
-                        PulseStandardOperation::Capture
-                    ),
+                    PulseOperationName::standard(PulseStandardOperation::Capture),
                     PulseCardinality::AtLeastOne,
                 )?
-                .with_operand(
-                    PulseOperandRole::Target
-                )
-                .with_operand(
-                    PulseOperandRole::Waveform
-                )
-                .with_operand(
-                    PulseOperandRole::Channel
-                )
-                .with_operand(
-                    PulseOperandRole::Frame
-                )
-                .with_result(
-                    PulseResultRole::CaptureData
-                )
+                .with_operand(PulseOperandRole::Target)
+                .with_operand(PulseOperandRole::Waveform)
+                .with_operand(PulseOperandRole::Channel)
+                .with_operand(PulseOperandRole::Frame)
+                .with_result(PulseResultRole::CaptureData)
                 .requiring_waveform()
-                .with_requirement(
-                    PulseRequirement::AnalogCapture
-                )
-                .with_requirement(
-                    PulseRequirement::Timing
-                )
+                .with_requirement(PulseRequirement::AnalogCapture)
+                .with_requirement(PulseRequirement::Timing)
                 .supporting_frame(),
             ),
             (
                 PulseStandardOperation::Acquire,
                 PulseOperationSchema::new(
-                    PulseOperationName::standard(
-                        PulseStandardOperation::Acquire
-                    ),
+                    PulseOperationName::standard(PulseStandardOperation::Acquire),
                     PulseCardinality::AtLeastOne,
                 )?
-                .with_operand(
-                    PulseOperandRole::Target
-                )
-                .with_operand(
-                    PulseOperandRole::Channel
-                )
-                .with_operand(
-                    PulseOperandRole::Frame
-                )
-                .with_result(
-                    PulseResultRole::Measurement
-                )
-                .with_result(
-                    PulseResultRole::DiscriminatedValue
-                )
-                .with_requirement(
-                    PulseRequirement::MeasurementAcquisition
-                )
-                .with_requirement(
-                    PulseRequirement::Timing
-                )
+                .with_operand(PulseOperandRole::Target)
+                .with_operand(PulseOperandRole::Channel)
+                .with_operand(PulseOperandRole::Frame)
+                .with_result(PulseResultRole::Measurement)
+                .with_result(PulseResultRole::DiscriminatedValue)
+                .with_requirement(PulseRequirement::MeasurementAcquisition)
+                .with_requirement(PulseRequirement::Timing)
                 .supporting_frame(),
             ),
             (
                 PulseStandardOperation::Delay,
                 PulseOperationSchema::new(
-                    PulseOperationName::standard(
-                        PulseStandardOperation::Delay
-                    ),
+                    PulseOperationName::standard(PulseStandardOperation::Delay),
                     PulseCardinality::AtLeastOne,
                 )?
-                .with_operand(
-                    PulseOperandRole::Target
-                )
-                .with_operand(
-                    PulseOperandRole::Duration
-                )
-                .with_requirement(
-                    PulseRequirement::Timing
-                )
+                .with_operand(PulseOperandRole::Target)
+                .with_operand(PulseOperandRole::Duration)
+                .with_requirement(PulseRequirement::Timing)
                 .requiring_timing(),
             ),
             (
                 PulseStandardOperation::Barrier,
                 PulseOperationSchema::new(
-                    PulseOperationName::standard(
-                        PulseStandardOperation::Barrier
-                    ),
+                    PulseOperationName::standard(PulseStandardOperation::Barrier),
                     PulseCardinality::Variadic,
                 )?
-                .with_operand(
-                    PulseOperandRole::Target
-                )
-                .with_requirement(
-                    PulseRequirement::Timing
-                )
+                .with_operand(PulseOperandRole::Target)
+                .with_requirement(PulseRequirement::Timing)
                 .requiring_timing(),
             ),
             (
                 PulseStandardOperation::SetFrequency,
                 PulseOperationSchema::new(
-                    PulseOperationName::standard(
-                        PulseStandardOperation::SetFrequency
-                    ),
+                    PulseOperationName::standard(PulseStandardOperation::SetFrequency),
                     PulseCardinality::AtLeastOne,
                 )?
-                .with_operand(
-                    PulseOperandRole::Target
-                )
-                .with_operand(
-                    PulseOperandRole::Frame
-                )
-                .with_operand(
-                    PulseOperandRole::Frequency
-                )
-                .with_requirement(
-                    PulseRequirement::FrameFrequencyControl
-                )
+                .with_operand(PulseOperandRole::Target)
+                .with_operand(PulseOperandRole::Frame)
+                .with_operand(PulseOperandRole::Frequency)
+                .with_requirement(PulseRequirement::FrameFrequencyControl)
                 .supporting_frame(),
             ),
             (
                 PulseStandardOperation::SetPhase,
                 PulseOperationSchema::new(
-                    PulseOperationName::standard(
-                        PulseStandardOperation::SetPhase
-                    ),
+                    PulseOperationName::standard(PulseStandardOperation::SetPhase),
                     PulseCardinality::AtLeastOne,
                 )?
-                .with_operand(
-                    PulseOperandRole::Target
-                )
-                .with_operand(
-                    PulseOperandRole::Frame
-                )
-                .with_operand(
-                    PulseOperandRole::Phase
-                )
-                .with_requirement(
-                    PulseRequirement::FramePhaseControl
-                )
+                .with_operand(PulseOperandRole::Target)
+                .with_operand(PulseOperandRole::Frame)
+                .with_operand(PulseOperandRole::Phase)
+                .with_requirement(PulseRequirement::FramePhaseControl)
                 .supporting_frame(),
             ),
             (
                 PulseStandardOperation::ShiftPhase,
                 PulseOperationSchema::new(
-                    PulseOperationName::standard(
-                        PulseStandardOperation::ShiftPhase
-                    ),
+                    PulseOperationName::standard(PulseStandardOperation::ShiftPhase),
                     PulseCardinality::AtLeastOne,
                 )?
-                .with_operand(
-                    PulseOperandRole::Target
-                )
-                .with_operand(
-                    PulseOperandRole::Frame
-                )
-                .with_operand(
-                    PulseOperandRole::Phase
-                )
-                .with_requirement(
-                    PulseRequirement::FramePhaseControl
-                )
+                .with_operand(PulseOperandRole::Target)
+                .with_operand(PulseOperandRole::Frame)
+                .with_operand(PulseOperandRole::Phase)
+                .with_requirement(PulseRequirement::FramePhaseControl)
                 .supporting_frame(),
             ),
             (
                 PulseStandardOperation::Calibration,
                 PulseOperationSchema::new(
-                    PulseOperationName::standard(
-                        PulseStandardOperation::Calibration
-                    ),
+                    PulseOperationName::standard(PulseStandardOperation::Calibration),
                     PulseCardinality::AtLeastOne,
                 )?
-                .with_operand(
-                    PulseOperandRole::Target
-                )
-                .with_operand(
-                    PulseOperandRole::Calibration
-                )
-                .with_requirement(
-                    PulseRequirement::Calibration
-                )
+                .with_operand(PulseOperandRole::Target)
+                .with_operand(PulseOperandRole::Calibration)
+                .with_requirement(PulseRequirement::Calibration)
                 .supporting_calibration(),
             ),
         ];
 
         for (operation, schema) in schemas {
-            self.standard_operations
-                .insert(operation, schema);
+            self.standard_operations.insert(operation, schema);
         }
 
         Ok(())
@@ -1807,10 +1478,7 @@ impl PulseDialect {
 
 impl Default for PulseDialect {
     fn default() -> Self {
-        Self::new()
-            .expect(
-                "the built-in Zamani Pulse Dialect must be valid",
-            )
+        Self::new().expect("the built-in Zamani Pulse Dialect must be valid")
     }
 }
 
@@ -1824,12 +1492,7 @@ impl Default for PulseDialect {
 /// the dialect contract.
 ///
 /// It does not contain physical hardware information.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PulseOperationValidation {
     name: PulseOperationName,
     explicit_target_count: u64,
@@ -1843,10 +1506,7 @@ pub struct PulseOperationValidation {
 impl PulseOperationValidation {
     /// Creates validation information for an operation.
     #[must_use]
-    pub const fn new(
-        name: PulseOperationName,
-        explicit_target_count: u64,
-    ) -> Self {
+    pub const fn new(name: PulseOperationName, explicit_target_count: u64) -> Self {
         Self {
             name,
             explicit_target_count,
@@ -1860,45 +1520,35 @@ impl PulseOperationValidation {
 
     /// Marks waveform presence.
     #[must_use]
-    pub const fn with_waveform(
-        mut self,
-    ) -> Self {
+    pub const fn with_waveform(mut self) -> Self {
         self.has_waveform = true;
         self
     }
 
     /// Marks channel presence.
     #[must_use]
-    pub const fn with_channel(
-        mut self,
-    ) -> Self {
+    pub const fn with_channel(mut self) -> Self {
         self.has_channel = true;
         self
     }
 
     /// Marks frame presence.
     #[must_use]
-    pub const fn with_frame(
-        mut self,
-    ) -> Self {
+    pub const fn with_frame(mut self) -> Self {
         self.has_frame = true;
         self
     }
 
     /// Marks calibration presence.
     #[must_use]
-    pub const fn with_calibration(
-        mut self,
-    ) -> Self {
+    pub const fn with_calibration(mut self) -> Self {
         self.has_calibration = true;
         self
     }
 
     /// Marks duration presence.
     #[must_use]
-    pub const fn with_duration(
-        mut self,
-    ) -> Self {
+    pub const fn with_duration(mut self) -> Self {
         self.has_duration = true;
         self
     }
@@ -1910,68 +1560,42 @@ impl PulseOperationValidation {
     }
 
     /// Validates the operation against the supplied dialect.
-    pub fn validate(
-        &self,
-        dialect: &PulseDialect,
-    ) -> PulseDialectResult<()> {
+    pub fn validate(&self, dialect: &PulseDialect) -> PulseDialectResult<()> {
         let schema = match &self.name {
-            PulseOperationName::Standard(operation) => {
-                dialect.operation(*operation)
-            }
+            PulseOperationName::Standard(operation) => dialect.operation(*operation),
 
             PulseOperationName::Extension(extension) => {
-                dialect
-                    .extensions()
-                    .get(*extension)
-                    .and_then(|extension| {
-                        extension.operations().iter().find(
-                            |schema| {
-                                schema.name()
-                                    == &self.name
-                            },
-                        )
-                    })
+                dialect.extensions().get(*extension).and_then(|extension| {
+                    extension
+                        .operations()
+                        .iter()
+                        .find(|schema| schema.name() == &self.name)
+                })
             }
         };
 
-        let schema = schema.ok_or_else(|| {
-            PulseDialectError::UnknownOperation(
-                self.name.as_str(),
-            )
-        })?;
+        let schema =
+            schema.ok_or_else(|| PulseDialectError::UnknownOperation(self.name.as_str()))?;
 
-        if !schema
-            .cardinality()
-            .accepts(self.explicit_target_count)
-        {
-            return Err(
-                PulseDialectError::TargetCardinalityMismatch {
-                    operation: self.name.as_str(),
-                    actual: self.explicit_target_count,
-                },
-            );
+        if !schema.cardinality().accepts(self.explicit_target_count) {
+            return Err(PulseDialectError::TargetCardinalityMismatch {
+                operation: self.name.as_str(),
+                actual: self.explicit_target_count,
+            });
         }
 
-        if schema.waveform_required
-            && !self.has_waveform
-        {
-            return Err(
-                PulseDialectError::MissingRequiredOperand {
-                    operation: self.name.as_str(),
-                    role: PulseOperandRole::Waveform,
-                },
-            );
+        if schema.waveform_required && !self.has_waveform {
+            return Err(PulseDialectError::MissingRequiredOperand {
+                operation: self.name.as_str(),
+                role: PulseOperandRole::Waveform,
+            });
         }
 
-        if schema.timing_required
-            && !self.has_duration
-        {
-            return Err(
-                PulseDialectError::MissingRequiredOperand {
-                    operation: self.name.as_str(),
-                    role: PulseOperandRole::Duration,
-                },
-            );
+        if schema.timing_required && !self.has_duration {
+            return Err(PulseDialectError::MissingRequiredOperand {
+                operation: self.name.as_str(),
+                role: PulseOperandRole::Duration,
+            });
         }
 
         if schema.frame_supported
@@ -1985,29 +1609,23 @@ impl PulseOperationValidation {
             )
             && !self.has_frame
         {
-            return Err(
-                PulseDialectError::MissingRequiredOperand {
-                    operation: self.name.as_str(),
-                    role: PulseOperandRole::Frame,
-                },
-            );
+            return Err(PulseDialectError::MissingRequiredOperand {
+                operation: self.name.as_str(),
+                role: PulseOperandRole::Frame,
+            });
         }
 
         if schema.calibration_supported
             && matches!(
                 schema.name(),
-                PulseOperationName::Standard(
-                    PulseStandardOperation::Calibration
-                )
+                PulseOperationName::Standard(PulseStandardOperation::Calibration)
             )
             && !self.has_calibration
         {
-            return Err(
-                PulseDialectError::MissingRequiredOperand {
-                    operation: self.name.as_str(),
-                    role: PulseOperandRole::Calibration,
-                },
-            );
+            return Err(PulseDialectError::MissingRequiredOperand {
+                operation: self.name.as_str(),
+                role: PulseOperandRole::Calibration,
+            });
         }
 
         Ok(())
@@ -2019,12 +1637,7 @@ impl PulseOperationValidation {
 // ============================================================================
 
 /// Errors produced by the Pulse Dialect contract.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PulseDialectError {
     /// A dialect version is structurally invalid.
     InvalidVersion,
@@ -2076,21 +1689,11 @@ pub enum PulseDialectError {
 }
 
 impl fmt::Display for PulseDialectError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidVersion => {
-                formatter.write_str(
-                    "invalid Pulse Dialect version",
-                )
-            }
+            Self::InvalidVersion => formatter.write_str("invalid Pulse Dialect version"),
 
-            Self::InvalidSchema {
-                operation,
-                reason,
-            } => {
+            Self::InvalidSchema { operation, reason } => {
                 write!(
                     formatter,
                     "invalid Pulse Dialect schema {operation}: {reason}"
@@ -2098,36 +1701,22 @@ impl fmt::Display for PulseDialectError {
             }
 
             Self::InvalidCardinality => {
-                formatter.write_str(
-                    "pulse operation cardinality is invalid",
-                )
+                formatter.write_str("pulse operation cardinality is invalid")
             }
 
             Self::UnknownOperation(operation) => {
-                write!(
-                    formatter,
-                    "unknown Pulse Dialect operation {operation}"
-                )
+                write!(formatter, "unknown Pulse Dialect operation {operation}")
             }
 
             Self::DuplicateExtension(id) => {
-                write!(
-                    formatter,
-                    "duplicate Pulse Dialect extension {id}"
-                )
+                write!(formatter, "duplicate Pulse Dialect extension {id}")
             }
 
             Self::DuplicateOperation(operation) => {
-                write!(
-                    formatter,
-                    "duplicate Pulse Dialect operation {operation}"
-                )
+                write!(formatter, "duplicate Pulse Dialect operation {operation}")
             }
 
-            Self::MissingRequiredOperand {
-                operation,
-                role,
-            } => {
+            Self::MissingRequiredOperand { operation, role } => {
                 write!(
                     formatter,
                     "Pulse Dialect operation {operation} is missing required operand {}",
@@ -2135,10 +1724,7 @@ impl fmt::Display for PulseDialectError {
                 )
             }
 
-            Self::TargetCardinalityMismatch {
-                operation,
-                actual,
-            } => {
+            Self::TargetCardinalityMismatch { operation, actual } => {
                 write!(
                     formatter,
                     "Pulse Dialect operation {operation} does not accept {actual} explicit targets"
@@ -2146,10 +1732,7 @@ impl fmt::Display for PulseDialectError {
             }
 
             Self::InvalidExtensionName { reason } => {
-                write!(
-                    formatter,
-                    "invalid Pulse Dialect extension name: {reason}"
-                )
+                write!(formatter, "invalid Pulse Dialect extension name: {reason}")
             }
         }
     }
@@ -2158,43 +1741,29 @@ impl fmt::Display for PulseDialectError {
 impl std::error::Error for PulseDialectError {}
 
 /// Result type for Pulse Dialect operations.
-pub type PulseDialectResult<T> =
-    Result<T, PulseDialectError>;
+pub type PulseDialectResult<T> = Result<T, PulseDialectError>;
 
 // ============================================================================
 // Validation helpers
 // ============================================================================
 
-fn validate_extension_name(
-    value: &str,
-) -> PulseDialectResult<()> {
+fn validate_extension_name(value: &str) -> PulseDialectResult<()> {
     if value.is_empty() {
-        return Err(
-            PulseDialectError::InvalidExtensionName {
-                reason: "name cannot be empty",
-            },
-        );
+        return Err(PulseDialectError::InvalidExtensionName {
+            reason: "name cannot be empty",
+        });
     }
 
-    if value
-        .chars()
-        .any(char::is_control)
-    {
-        return Err(
-            PulseDialectError::InvalidExtensionName {
-                reason:
-                    "name cannot contain control characters",
-            },
-        );
+    if value.chars().any(char::is_control) {
+        return Err(PulseDialectError::InvalidExtensionName {
+            reason: "name cannot contain control characters",
+        });
     }
 
     if value.len() > 1024 {
-        return Err(
-            PulseDialectError::InvalidExtensionName {
-                reason:
-                    "name exceeds the explicit dialect metadata policy",
-            },
-        );
+        return Err(PulseDialectError::InvalidExtensionName {
+            reason: "name exceeds the explicit dialect metadata policy",
+        });
     }
 
     Ok(())
@@ -2210,84 +1779,44 @@ mod tests {
 
     #[test]
     fn current_version_is_valid() {
-        let version =
-            PulseDialectVersion::current();
+        let version = PulseDialectVersion::current();
 
-        assert_eq!(
-            version.major(),
-            PULSE_DIALECT_MAJOR
-        );
+        assert_eq!(version.major(), PULSE_DIALECT_MAJOR);
 
-        assert_eq!(
-            version.minor(),
-            PULSE_DIALECT_MINOR
-        );
+        assert_eq!(version.minor(), PULSE_DIALECT_MINOR);
 
-        assert_eq!(
-            version.patch(),
-            PULSE_DIALECT_PATCH
-        );
+        assert_eq!(version.patch(), PULSE_DIALECT_PATCH);
     }
 
     #[test]
     fn current_version_supports_itself() {
-        let version =
-            PulseDialectVersion::current();
+        let version = PulseDialectVersion::current();
 
-        assert!(
-            version.supports(version)
-        );
+        assert!(version.supports(version));
     }
 
     #[test]
     fn future_major_requires_migration() {
-        let current =
-            PulseDialectVersion::current();
+        let current = PulseDialectVersion::current();
 
-        let future =
-            PulseDialectVersion::new(
-                current.major() + 1,
-                0,
-                0,
-            );
+        let future = PulseDialectVersion::new(current.major() + 1, 0, 0);
 
-        assert!(
-            current.requires_major_migration(
-                future
-            )
-        );
+        assert!(current.requires_major_migration(future));
 
-        assert!(
-            !current.supports(future)
-        );
+        assert!(!current.supports(future));
     }
 
     #[test]
     fn standard_operation_names_are_stable() {
-        assert_eq!(
-            PulseStandardOperation::Play.as_str(),
-            "play"
-        );
+        assert_eq!(PulseStandardOperation::Play.as_str(), "play");
 
-        assert_eq!(
-            PulseStandardOperation::Capture.as_str(),
-            "capture"
-        );
+        assert_eq!(PulseStandardOperation::Capture.as_str(), "capture");
 
-        assert_eq!(
-            PulseStandardOperation::Acquire.as_str(),
-            "acquire"
-        );
+        assert_eq!(PulseStandardOperation::Acquire.as_str(), "acquire");
 
-        assert_eq!(
-            PulseStandardOperation::Delay.as_str(),
-            "delay"
-        );
+        assert_eq!(PulseStandardOperation::Delay.as_str(), "delay");
 
-        assert_eq!(
-            PulseStandardOperation::Barrier.as_str(),
-            "barrier"
-        );
+        assert_eq!(PulseStandardOperation::Barrier.as_str(), "barrier");
     }
 
     #[test]
@@ -2306,9 +1835,7 @@ mod tests {
 
         for operation in operations {
             assert_eq!(
-                PulseStandardOperation::parse(
-                    operation.as_str()
-                ),
+                PulseStandardOperation::parse(operation.as_str()),
                 Some(operation)
             );
         }
@@ -2316,10 +1843,7 @@ mod tests {
 
     #[test]
     fn standard_operations_map_to_canonical_pulse_kinds() {
-        assert_eq!(
-            PulseStandardOperation::Play.pulse_kind(),
-            PulseKind::Play
-        );
+        assert_eq!(PulseStandardOperation::Play.pulse_kind(), PulseKind::Play);
 
         assert_eq!(
             PulseStandardOperation::Capture.pulse_kind(),
@@ -2331,21 +1855,14 @@ mod tests {
             PulseKind::Acquire
         );
 
-        assert_eq!(
-            PulseStandardOperation::Delay.pulse_kind(),
-            PulseKind::Delay
-        );
+        assert_eq!(PulseStandardOperation::Delay.pulse_kind(), PulseKind::Delay);
     }
 
     #[test]
     fn dialect_contains_all_standard_operations() {
-        let dialect =
-            PulseDialect::new().unwrap();
+        let dialect = PulseDialect::new().unwrap();
 
-        assert_eq!(
-            dialect.standard_operations().len(),
-            9
-        );
+        assert_eq!(dialect.standard_operations().len(), 9);
 
         for operation in [
             PulseStandardOperation::Play,
@@ -2368,209 +1885,152 @@ mod tests {
 
     #[test]
     fn play_requires_waveform() {
-        let dialect =
-            PulseDialect::new().unwrap();
+        let dialect = PulseDialect::new().unwrap();
 
-        let validation =
-            PulseOperationValidation::new(
-                PulseOperationName::standard(
-                    PulseStandardOperation::Play
-                ),
-                1,
-            )
-            .with_duration();
+        let validation = PulseOperationValidation::new(
+            PulseOperationName::standard(PulseStandardOperation::Play),
+            1,
+        )
+        .with_duration();
 
         assert!(matches!(
             validation.validate(&dialect),
-            Err(
-                PulseDialectError::MissingRequiredOperand {
-                    role: PulseOperandRole::Waveform,
-                    ..
-                }
-            )
+            Err(PulseDialectError::MissingRequiredOperand {
+                role: PulseOperandRole::Waveform,
+                ..
+            })
         ));
     }
 
     #[test]
     fn play_with_waveform_is_valid() {
-        let dialect =
-            PulseDialect::new().unwrap();
+        let dialect = PulseDialect::new().unwrap();
 
-        let validation =
-            PulseOperationValidation::new(
-                PulseOperationName::standard(
-                    PulseStandardOperation::Play
-                ),
-                1,
-            )
-            .with_waveform()
-            .with_duration();
+        let validation = PulseOperationValidation::new(
+            PulseOperationName::standard(PulseStandardOperation::Play),
+            1,
+        )
+        .with_waveform()
+        .with_duration();
 
-        assert!(
-            validation.validate(&dialect).is_ok()
-        );
+        assert!(validation.validate(&dialect).is_ok());
     }
 
     #[test]
     fn delay_requires_duration() {
-        let dialect =
-            PulseDialect::new().unwrap();
+        let dialect = PulseDialect::new().unwrap();
 
-        let validation =
-            PulseOperationValidation::new(
-                PulseOperationName::standard(
-                    PulseStandardOperation::Delay
-                ),
-                1,
-            );
+        let validation = PulseOperationValidation::new(
+            PulseOperationName::standard(PulseStandardOperation::Delay),
+            1,
+        );
 
         assert!(matches!(
             validation.validate(&dialect),
-            Err(
-                PulseDialectError::MissingRequiredOperand {
-                    role: PulseOperandRole::Duration,
-                    ..
-                }
-            )
+            Err(PulseDialectError::MissingRequiredOperand {
+                role: PulseOperandRole::Duration,
+                ..
+            })
         ));
     }
 
     #[test]
     fn delay_with_duration_is_valid() {
-        let dialect =
-            PulseDialect::new().unwrap();
+        let dialect = PulseDialect::new().unwrap();
 
-        let validation =
-            PulseOperationValidation::new(
-                PulseOperationName::standard(
-                    PulseStandardOperation::Delay
-                ),
-                1,
-            )
-            .with_duration();
+        let validation = PulseOperationValidation::new(
+            PulseOperationName::standard(PulseStandardOperation::Delay),
+            1,
+        )
+        .with_duration();
 
-        assert!(
-            validation.validate(&dialect).is_ok()
-        );
+        assert!(validation.validate(&dialect).is_ok());
     }
 
     #[test]
     fn frame_operations_require_frame() {
-        let dialect =
-            PulseDialect::new().unwrap();
+        let dialect = PulseDialect::new().unwrap();
 
-        let validation =
-            PulseOperationValidation::new(
-                PulseOperationName::standard(
-                    PulseStandardOperation::SetPhase
-                ),
-                1,
-            );
+        let validation = PulseOperationValidation::new(
+            PulseOperationName::standard(PulseStandardOperation::SetPhase),
+            1,
+        );
 
         assert!(matches!(
             validation.validate(&dialect),
-            Err(
-                PulseDialectError::MissingRequiredOperand {
-                    role: PulseOperandRole::Frame,
-                    ..
-                }
-            )
+            Err(PulseDialectError::MissingRequiredOperand {
+                role: PulseOperandRole::Frame,
+                ..
+            })
         ));
     }
 
     #[test]
     fn frame_operation_with_frame_is_valid() {
-        let dialect =
-            PulseDialect::new().unwrap();
+        let dialect = PulseDialect::new().unwrap();
 
-        let validation =
-            PulseOperationValidation::new(
-                PulseOperationName::standard(
-                    PulseStandardOperation::SetPhase
-                ),
-                1,
-            )
-            .with_frame();
+        let validation = PulseOperationValidation::new(
+            PulseOperationName::standard(PulseStandardOperation::SetPhase),
+            1,
+        )
+        .with_frame();
 
-        assert!(
-            validation.validate(&dialect).is_ok()
-        );
+        assert!(validation.validate(&dialect).is_ok());
     }
 
     #[test]
     fn calibration_requires_calibration_reference() {
-        let dialect =
-            PulseDialect::new().unwrap();
+        let dialect = PulseDialect::new().unwrap();
 
-        let validation =
-            PulseOperationValidation::new(
-                PulseOperationName::standard(
-                    PulseStandardOperation::Calibration
-                ),
-                1,
-            );
+        let validation = PulseOperationValidation::new(
+            PulseOperationName::standard(PulseStandardOperation::Calibration),
+            1,
+        );
 
         assert!(matches!(
             validation.validate(&dialect),
-            Err(
-                PulseDialectError::MissingRequiredOperand {
-                    role: PulseOperandRole::Calibration,
-                    ..
-                }
-            )
+            Err(PulseDialectError::MissingRequiredOperand {
+                role: PulseOperandRole::Calibration,
+                ..
+            })
         ));
     }
 
     #[test]
     fn extension_registry_is_deterministic() {
-        let mut registry =
-            PulseExtensionRegistry::new();
+        let mut registry = PulseExtensionRegistry::new();
 
-        let extension =
-            PulseExtension::new(
-                ExtensionId::new(10),
-                "example".to_owned(),
-                PulseDialectVersion::current(),
-            )
-            .unwrap();
+        let extension = PulseExtension::new(
+            ExtensionId::new(10),
+            "example".to_owned(),
+            PulseDialectVersion::current(),
+        )
+        .unwrap();
 
-        registry
-            .register(extension)
-            .unwrap();
+        registry.register(extension).unwrap();
 
-        assert_eq!(
-            registry.len(),
-            1
-        );
+        assert_eq!(registry.len(), 1);
 
-        assert!(
-            registry.contains(
-                ExtensionId::new(10)
-            )
-        );
+        assert!(registry.contains(ExtensionId::new(10)));
     }
 
     #[test]
     fn extension_names_reject_control_characters() {
-        let result =
-            PulseExtension::new(
-                ExtensionId::new(1),
-                "bad\nname".to_owned(),
-                PulseDialectVersion::current(),
-            );
+        let result = PulseExtension::new(
+            ExtensionId::new(1),
+            "bad\nname".to_owned(),
+            PulseDialectVersion::current(),
+        );
 
         assert!(matches!(
             result,
-            Err(
-                PulseDialectError::InvalidExtensionName { .. }
-            )
+            Err(PulseDialectError::InvalidExtensionName { .. })
         ));
     }
 
     #[test]
     fn operation_cardinality_is_not_hardware_sized() {
-        let cardinality =
-            PulseCardinality::AtLeastOne;
+        let cardinality = PulseCardinality::AtLeastOne;
 
         assert!(cardinality.accepts(1));
         assert!(cardinality.accepts(2));
@@ -2579,54 +2039,37 @@ mod tests {
 
     #[test]
     fn global_cardinality_is_distinct() {
-        assert!(
-            PulseCardinality::Global.accepts(0)
-        );
+        assert!(PulseCardinality::Global.accepts(0));
 
-        assert!(
-            !PulseCardinality::Global.accepts(1)
-        );
+        assert!(!PulseCardinality::Global.accepts(1));
     }
 
     #[test]
     fn operation_name_is_fully_qualified() {
-        let name =
-            PulseOperationName::standard(
-                PulseStandardOperation::Play
-            );
+        let name = PulseOperationName::standard(PulseStandardOperation::Play);
 
-        assert_eq!(
-            name.as_str(),
-            "zamani.pulse.play"
-        );
+        assert_eq!(name.as_str(), "zamani.pulse.play");
     }
 
     #[test]
     fn attribute_names_are_namespaced() {
         assert_eq!(
-            PulseAttributeKey::Waveform
-                .qualified_name(),
+            PulseAttributeKey::Waveform.qualified_name(),
             "zamani.pulse.waveform"
         );
 
         assert_eq!(
-            PulseAttributeKey::Duration
-                .qualified_name(),
+            PulseAttributeKey::Duration.qualified_name(),
             "zamani.pulse.duration"
         );
     }
 
     #[test]
     fn dialect_validation_is_deterministic() {
-        let first =
-            PulseDialect::new().unwrap();
+        let first = PulseDialect::new().unwrap();
 
-        let second =
-            PulseDialect::new().unwrap();
+        let second = PulseDialect::new().unwrap();
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 }

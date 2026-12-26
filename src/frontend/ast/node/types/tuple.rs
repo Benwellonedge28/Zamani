@@ -574,10 +574,7 @@ impl TupleType {
     ///
     /// Any collection limit is supplied by the caller and is therefore not
     /// embedded in the Zamani language semantics.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -740,20 +737,14 @@ mod tests {
         assert_eq!(tuple.first().and_then(TypeExpr::name), Some("First"));
         assert_eq!(tuple.last().and_then(TypeExpr::name), Some("Third"));
 
-        let names: Vec<&str> = tuple
-            .iter()
-            .filter_map(TypeExpr::name)
-            .collect();
+        let names: Vec<&str> = tuple.iter().filter_map(TypeExpr::name).collect();
 
         assert_eq!(names, vec!["First", "Second", "Third"]);
     }
 
     #[test]
     fn indexed_access_is_non_panicking() {
-        let tuple = TupleType::new(vec![
-            TypeExpr::name("A"),
-            TypeExpr::name("B"),
-        ]);
+        let tuple = TupleType::new(vec![TypeExpr::name("A"), TypeExpr::name("B")]);
 
         assert_eq!(tuple.get(0).and_then(TypeExpr::name), Some("A"));
         assert_eq!(tuple.get(1).and_then(TypeExpr::name), Some("B"));
@@ -771,23 +762,14 @@ mod tests {
 
     #[test]
     fn preserves_canonical_type_expr_representation() {
-        let tuple = TupleType::new(vec![
-            TypeExpr::name("Left"),
-            TypeExpr::name("Right"),
-        ]);
+        let tuple = TupleType::new(vec![TypeExpr::name("Left"), TypeExpr::name("Right")]);
 
-        assert!(matches!(
-            tuple.as_type_expr(),
-            TypeExpr::Tuple(_)
-        ));
+        assert!(matches!(tuple.as_type_expr(), TypeExpr::Tuple(_)));
     }
 
     #[test]
     fn conversion_to_type_expr_is_lossless() {
-        let tuple = TupleType::new(vec![
-            TypeExpr::name("Left"),
-            TypeExpr::name("Right"),
-        ]);
+        let tuple = TupleType::new(vec![TypeExpr::name("Left"), TypeExpr::name("Right")]);
 
         let expression = tuple.clone().into_type_expr();
 
@@ -809,20 +791,11 @@ mod tests {
 
     #[test]
     fn accepts_nested_tuple_types() {
-        let inner = TypeExpr::tuple(vec![
-            TypeExpr::name("InnerA"),
-            TypeExpr::name("InnerB"),
-        ]);
+        let inner = TypeExpr::tuple(vec![TypeExpr::name("InnerA"), TypeExpr::name("InnerB")]);
 
-        let outer = TupleType::new(vec![
-            TypeExpr::name("Outer"),
-            inner,
-        ]);
+        let outer = TupleType::new(vec![TypeExpr::name("Outer"), inner]);
 
-        assert_eq!(
-            outer.to_source_string(),
-            "(Outer, (InnerA, InnerB))"
-        );
+        assert_eq!(outer.to_source_string(), "(Outer, (InnerA, InnerB))");
     }
 
     #[test]
@@ -832,10 +805,7 @@ mod tests {
             TypeExpr::quantum(TypeExpr::name("Q")),
             TypeExpr::optional(TypeExpr::name("Maybe")),
             TypeExpr::array(TypeExpr::name("Element"), None),
-            TypeExpr::function(
-                vec![TypeExpr::name("Input")],
-                TypeExpr::name("Output"),
-            ),
+            TypeExpr::function(vec![TypeExpr::name("Input")], TypeExpr::name("Output")),
         ]);
 
         assert_eq!(tuple.element_count(), 5);
@@ -897,20 +867,14 @@ mod tests {
             TypeExpr::name("C"),
         ]);
 
-        let names: Vec<&str> = (&tuple)
-            .into_iter()
-            .filter_map(TypeExpr::name)
-            .collect();
+        let names: Vec<&str> = (&tuple).into_iter().filter_map(TypeExpr::name).collect();
 
         assert_eq!(names, vec!["A", "B", "C"]);
     }
 
     #[test]
     fn display_uses_canonical_type_expression_formatting() {
-        let tuple = TupleType::new(vec![
-            TypeExpr::name("A"),
-            TypeExpr::name("B"),
-        ]);
+        let tuple = TupleType::new(vec![TypeExpr::name("A"), TypeExpr::name("B")]);
 
         assert_eq!(tuple.to_string(), "(A, B)");
     }

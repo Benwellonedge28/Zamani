@@ -110,7 +110,7 @@
 //!
 //! The repository's scheduling IR explicitly establishes that boundary and
 //! prohibits creation of a competing scheduler-local qubit identity domain.
-//! 
+//!
 //!
 //! # Canonical quantum IR rule
 //!
@@ -141,7 +141,7 @@
 //!
 //! `unit.rs` is intended to validate independently testable scheduler
 //! contracts. Its own contract explicitly identifies `tests/mod.rs` as its
-//! parent module. 
+//! parent module.
 //!
 //! `integration.rs` validates subsystem boundaries including:
 //
@@ -157,7 +157,7 @@
 //! scheduling result
 //! ```
 //!
-//! 
+//!
 //!
 //! # Why these modules are siblings
 //!
@@ -227,7 +227,7 @@
 //! ```
 //!
 //! It also verifies canonical logical and physical qubit identity boundaries.
-//! 
+//!
 //!
 //! Integration tests must not silently become end-to-end hardware tests.
 //! Physical-QPU tests belong in a separately controlled hardware integration
@@ -519,7 +519,7 @@
 //! It must not import an alternative scheduler-local identity.
 //
 //! The existing scheduler IR explicitly establishes this ownership boundary.
-//! 
+//!
 //!
 //! # Operation identity policy
 //!
@@ -777,7 +777,7 @@
 //! src/quantum/scheduling/tests/integration.rs
 //! ```
 //
-//! 
+//!
 //!
 //! Therefore this composition root integrates with the files already present
 //! without inventing another test layout.
@@ -844,10 +844,10 @@
 // `mod.rs` is a composition root. It does not re-export test implementation
 // details into the production scheduling API.
 
-mod unit;
 mod integration;
 mod property;
 mod regression;
+mod unit;
 
 // =============================================================================
 // Future test-suite extension points

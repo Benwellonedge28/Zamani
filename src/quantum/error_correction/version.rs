@@ -152,8 +152,7 @@ pub const CURRENT_QPU_EXECUTION_VERSION: Version = Version::new(2, 0, 0);
 ///
 /// Kept as an explicit alias for callers that distinguish decoder output from
 /// the persisted decoder-result schema.
-pub const CURRENT_DECODER_OUTPUT_VERSION: Version =
-    CURRENT_DECODER_RESULT_VERSION;
+pub const CURRENT_DECODER_OUTPUT_VERSION: Version = CURRENT_DECODER_RESULT_VERSION;
 
 /// Current replay artifact schema.
 pub const CURRENT_REPLAY_VERSION: Version = Version::new(1, 0, 0);
@@ -221,9 +220,7 @@ impl Version {
 
     /// Returns true when the version is exactly equal.
     pub const fn is_exact(self, other: Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Returns true when this version is older.
@@ -240,28 +237,18 @@ impl Version {
     ///
     /// This is intended for comparison/hash material, not textual encoding.
     pub const fn packed(self) -> u64 {
-        ((self.major as u64) << 32)
-            | ((self.minor as u64) << 16)
-            | self.patch as u64
+        ((self.major as u64) << 32) | ((self.minor as u64) << 16) | self.patch as u64
     }
 
     /// Determines whether `self` may be used by an implementation supporting
     /// `supported`, under the default same-major policy.
     pub fn is_compatible_with(self, supported: Self) -> bool {
-        check_version_pair(self, supported, CompatibilityPolicy::SameMajor)
-            .is_compatible()
+        check_version_pair(self, supported, CompatibilityPolicy::SameMajor).is_compatible()
     }
 
     /// Requires compatibility under the default same-major policy.
-    pub fn require_compatible(
-        self,
-        supported: Self,
-    ) -> Result<(), VersionError> {
-        require_version_compatible(
-            self,
-            supported,
-            CompatibilityPolicy::SameMajor,
-        )
+    pub fn require_compatible(self, supported: Self) -> Result<(), VersionError> {
+        require_version_compatible(self, supported, CompatibilityPolicy::SameMajor)
     }
 }
 
@@ -325,10 +312,7 @@ pub fn parse_version(value: &str) -> Result<Version, VersionError> {
     Ok(Version::new(major, minor, patch))
 }
 
-fn parse_component(
-    value: Option<&str>,
-    name: &'static str,
-) -> Result<u16, VersionError> {
+fn parse_component(value: Option<&str>, name: &'static str) -> Result<u16, VersionError> {
     let value = value.ok_or(VersionError::MissingComponent(name))?;
 
     if value.is_empty() {
@@ -494,9 +478,7 @@ impl ExecutionTarget {
     pub const fn requires_qpu(self) -> bool {
         matches!(
             self,
-            Self::Qpu
-                | Self::HybridCpuQpu
-                | Self::HybridAcceleratorQpu
+            Self::Qpu | Self::HybridCpuQpu | Self::HybridAcceleratorQpu
         )
     }
 
@@ -642,9 +624,7 @@ impl Compatibility {
     pub const fn is_compatible(self) -> bool {
         matches!(
             self,
-            Self::Exact
-                | Self::Compatible
-                | Self::LegacyCompatible
+            Self::Exact | Self::Compatible | Self::LegacyCompatible
         )
     }
 
@@ -714,9 +694,7 @@ impl VersionManifest {
 
         if matches!(
             target,
-            ExecutionTarget::ParallelCpu
-                | ExecutionTarget::Gpu
-                | ExecutionTarget::Accelerator
+            ExecutionTarget::ParallelCpu | ExecutionTarget::Gpu | ExecutionTarget::Accelerator
         ) {
             features = features.with(FeatureFlags::STREAMING);
         }
@@ -814,9 +792,7 @@ impl VersionManifest {
             }
 
             if !self.features.contains(FeatureFlags::QPU) {
-                return Err(VersionError::MissingRequiredFeature(
-                    "qpu",
-                ));
+                return Err(VersionError::MissingRequiredFeature("qpu"));
             }
         }
 
@@ -843,10 +819,7 @@ impl VersionManifest {
             return report;
         }
 
-        if !self
-            .target
-            .compatible_with(supported.target)
-        {
+        if !self.target.compatible_with(supported.target) {
             report.compatibility = Compatibility::TargetMismatch;
             report.reason = CompatibilityReason::ExecutionTargetMismatch;
             return report;
@@ -884,14 +857,12 @@ impl VersionManifest {
             let artifact = self.version_of(kind);
             let current = supported.version_of(kind);
 
-            let compatibility =
-                check_version_pair(artifact, current, policy);
+            let compatibility = check_version_pair(artifact, current, policy);
 
             if !compatibility.is_compatible() {
                 report.compatibility = compatibility;
                 report.failed_artifact = Some(kind);
-                report.reason =
-                    CompatibilityReason::ArtifactVersionMismatch;
+                report.reason = CompatibilityReason::ArtifactVersionMismatch;
                 return report;
             }
 
@@ -960,10 +931,7 @@ pub struct ArtifactHeader {
 
 impl ArtifactHeader {
     /// Creates a header using the current version for an artifact.
-    pub const fn current(
-        kind: ArtifactKind,
-        target: ExecutionTarget,
-    ) -> Self {
+    pub const fn current(kind: ArtifactKind, target: ExecutionTarget) -> Self {
         let manifest = VersionManifest::current(target);
 
         Self {
@@ -993,46 +961,27 @@ impl ArtifactHeader {
         }
 
         if self.version == Version::zero() {
-            return Err(VersionError::InvalidArtifactVersion(
-                self.kind,
-            ));
+            return Err(VersionError::InvalidArtifactVersion(self.kind));
         }
 
-        if self.target.requires_qpu()
-            && !self.features.contains(FeatureFlags::QPU)
-        {
-            return Err(VersionError::MissingRequiredFeature(
-                "qpu",
-            ));
+        if self.target.requires_qpu() && !self.features.contains(FeatureFlags::QPU) {
+            return Err(VersionError::MissingRequiredFeature("qpu"));
         }
 
         Ok(())
     }
 
     /// Compares the header against the current implementation.
-    pub fn compatibility(
-        &self,
-        policy: CompatibilityPolicy,
-    ) -> Compatibility {
-        if self
-            .validate()
-            .is_err()
-        {
+    pub fn compatibility(&self, policy: CompatibilityPolicy) -> Compatibility {
+        if self.validate().is_err() {
             return Compatibility::Incompatible;
         }
 
-        check_version_pair(
-            self.version,
-            self.kind.current_version(),
-            policy,
-        )
+        check_version_pair(self.version, self.kind.current_version(), policy)
     }
 
     /// Requires this header to be compatible with the current implementation.
-    pub fn require_compatible(
-        &self,
-        policy: CompatibilityPolicy,
-    ) -> Result<(), VersionError> {
+    pub fn require_compatible(&self, policy: CompatibilityPolicy) -> Result<(), VersionError> {
         self.validate()?;
 
         let compatibility = self.compatibility(policy);
@@ -1169,8 +1118,7 @@ pub fn is_compatible_with(
     supported: Version,
     policy: CompatibilityPolicy,
 ) -> bool {
-    check_version_pair(artifact, supported, policy)
-        .is_compatible()
+    check_version_pair(artifact, supported, policy).is_compatible()
 }
 
 /// Requires compatibility using an explicit policy.
@@ -1188,8 +1136,7 @@ pub fn require_version_compatible(
     supported: Version,
     policy: CompatibilityPolicy,
 ) -> Result<(), VersionError> {
-    let compatibility =
-        check_version_pair(artifact, supported, policy);
+    let compatibility = check_version_pair(artifact, supported, policy);
 
     if compatibility.is_compatible() {
         Ok(())
@@ -1231,10 +1178,7 @@ impl VersionRequirement {
     }
 
     /// Validates an artifact header against this requirement.
-    pub fn validate(
-        &self,
-        header: &ArtifactHeader,
-    ) -> Result<(), VersionError> {
+    pub fn validate(&self, header: &ArtifactHeader) -> Result<(), VersionError> {
         header.validate()?;
 
         if header.kind != self.artifact {
@@ -1287,41 +1231,22 @@ impl VersionRequirement {
 ///
 /// Identifiers are deliberately conservative because they may appear in
 /// checkpoint, cache, distributed, telemetry or QPU metadata.
-pub fn validate_artifact_identifier(
-    value: &str,
-) -> Result<(), VersionError> {
-    validate_identifier(
-        value,
-        MAX_ARTIFACT_ID_LENGTH,
-        "artifact identifier",
-    )
+pub fn validate_artifact_identifier(value: &str) -> Result<(), VersionError> {
+    validate_identifier(value, MAX_ARTIFACT_ID_LENGTH, "artifact identifier")
 }
 
 /// Validates an externally supplied provider/device identifier.
-pub fn validate_provider_identifier(
-    value: &str,
-) -> Result<(), VersionError> {
-    validate_identifier(
-        value,
-        MAX_IDENTIFIER_LENGTH,
-        "provider/device identifier",
-    )
+pub fn validate_provider_identifier(value: &str) -> Result<(), VersionError> {
+    validate_identifier(value, MAX_IDENTIFIER_LENGTH, "provider/device identifier")
 }
 
-fn validate_identifier(
-    value: &str,
-    max: usize,
-    name: &'static str,
-) -> Result<(), VersionError> {
+fn validate_identifier(value: &str, max: usize, name: &'static str) -> Result<(), VersionError> {
     if value.is_empty() {
         return Err(VersionError::EmptyIdentifier(name));
     }
 
     if value.len() > max {
-        return Err(VersionError::IdentifierTooLong {
-            name,
-            max,
-        });
+        return Err(VersionError::IdentifierTooLong { name, max });
     }
 
     if !value.is_ascii() {
@@ -1330,13 +1255,7 @@ fn validate_identifier(
 
     if !value
         .bytes()
-        .all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(
-                    byte,
-                    b'-' | b'_' | b'.' | b':'
-                )
-        })
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
     {
         return Err(VersionError::InvalidIdentifier(name));
     }
@@ -1449,51 +1368,27 @@ pub enum VersionError {
 impl fmt::Display for VersionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Empty => {
-                f.write_str("version is empty")
-            }
+            Self::Empty => f.write_str("version is empty"),
 
             Self::TooLong { max } => {
-                write!(
-                    f,
-                    "version exceeds maximum length of {}",
-                    max
-                )
+                write!(f, "version exceeds maximum length of {}", max)
             }
 
-            Self::InvalidFormat => {
-                f.write_str(
-                    "version must use MAJOR.MINOR.PATCH format",
-                )
-            }
+            Self::InvalidFormat => f.write_str("version must use MAJOR.MINOR.PATCH format"),
 
             Self::MissingComponent(name) => {
-                write!(
-                    f,
-                    "version is missing {} component",
-                    name
-                )
+                write!(f, "version is missing {} component", name)
             }
 
             Self::InvalidComponent(name) => {
-                write!(
-                    f,
-                    "version contains invalid {} component",
-                    name
-                )
+                write!(f, "version contains invalid {} component", name)
             }
 
             Self::ComponentOverflow(name) => {
-                write!(
-                    f,
-                    "{} version component exceeds u16",
-                    name
-                )
+                write!(f, "{} version component exceeds u16", name)
             }
 
-            Self::InvalidProtocolVersion => {
-                f.write_str("invalid versioning protocol")
-            }
+            Self::InvalidProtocolVersion => f.write_str("invalid versioning protocol"),
 
             Self::ProtocolMismatch {
                 expected_major,
@@ -1503,71 +1398,44 @@ impl fmt::Display for VersionError {
                     f,
                     "versioning protocol major mismatch: \
                      expected {}, found {}",
-                    expected_major,
-                    found_major
+                    expected_major, found_major
                 )
             }
 
-            Self::NewerProtocolMinor {
-                supported,
-                found,
-            } => {
+            Self::NewerProtocolMinor { supported, found } => {
                 write!(
                     f,
                     "versioning protocol minor {} is newer \
                      than supported {}",
-                    found,
-                    supported
+                    found, supported
                 )
             }
 
-            Self::InvalidQpuVersion => {
-                f.write_str("invalid QPU version metadata")
-            }
+            Self::InvalidQpuVersion => f.write_str("invalid QPU version metadata"),
 
             Self::InvalidArtifactVersion(kind) => {
-                write!(
-                    f,
-                    "invalid version for artifact {}",
-                    kind
-                )
+                write!(f, "invalid version for artifact {}", kind)
             }
 
             Self::MissingRequiredFeature(feature) => {
-                write!(
-                    f,
-                    "required feature '{}' is missing",
-                    feature
-                )
+                write!(f, "required feature '{}' is missing", feature)
             }
 
-            Self::MissingFeatures => {
-                f.write_str(
-                    "artifact requires unsupported feature flags",
-                )
-            }
+            Self::MissingFeatures => f.write_str("artifact requires unsupported feature flags"),
 
-            Self::ArtifactKindMismatch {
-                expected,
-                found,
-            } => {
+            Self::ArtifactKindMismatch { expected, found } => {
                 write!(
                     f,
                     "artifact kind mismatch: expected {}, found {}",
-                    expected,
-                    found
+                    expected, found
                 )
             }
 
-            Self::ExecutionTargetMismatch {
-                expected,
-                found,
-            } => {
+            Self::ExecutionTargetMismatch { expected, found } => {
                 write!(
                     f,
                     "execution target mismatch: expected {}, found {}",
-                    expected,
-                    found
+                    expected, found
                 )
             }
 
@@ -1579,9 +1447,7 @@ impl fmt::Display for VersionError {
                 write!(
                     f,
                     "{} version {} is below required minimum {}",
-                    artifact,
-                    found,
-                    minimum
+                    artifact, found, minimum
                 )
             }
 
@@ -1593,9 +1459,7 @@ impl fmt::Display for VersionError {
                 write!(
                     f,
                     "{} version {} exceeds maximum {}",
-                    artifact,
-                    found,
-                    maximum
+                    artifact, found, maximum
                 )
             }
 
@@ -1607,9 +1471,7 @@ impl fmt::Display for VersionError {
                 write!(
                     f,
                     "version {} is incompatible with supported {} ({:?})",
-                    artifact,
-                    supported,
-                    compatibility
+                    artifact, supported, compatibility
                 )
             }
 
@@ -1623,52 +1485,33 @@ impl fmt::Display for VersionError {
                     f,
                     "{} artifact version {} is incompatible \
                      with supported {} ({:?})",
-                    kind,
-                    found,
-                    supported,
-                    compatibility
+                    kind, found, supported, compatibility
                 )
             }
 
             Self::ManifestIncompatible {
                 artifact,
                 compatibility,
-            } => {
-                match artifact {
-                    Some(kind) => write!(
-                        f,
-                        "version manifest incompatible at {} ({:?})",
-                        kind,
-                        compatibility
-                    ),
+            } => match artifact {
+                Some(kind) => write!(
+                    f,
+                    "version manifest incompatible at {} ({:?})",
+                    kind, compatibility
+                ),
 
-                    None => write!(
-                        f,
-                        "version manifest incompatible ({:?})",
-                        compatibility
-                    ),
-                }
-            }
+                None => write!(f, "version manifest incompatible ({:?})", compatibility),
+            },
 
             Self::EmptyIdentifier(name) => {
                 write!(f, "{} is empty", name)
             }
 
             Self::IdentifierTooLong { name, max } => {
-                write!(
-                    f,
-                    "{} exceeds maximum length {}",
-                    name,
-                    max
-                )
+                write!(f, "{} exceeds maximum length {}", name, max)
             }
 
             Self::InvalidIdentifier(name) => {
-                write!(
-                    f,
-                    "{} contains invalid characters",
-                    name
-                )
+                write!(f, "{} contains invalid characters", name)
             }
         }
     }
@@ -1688,10 +1531,7 @@ mod tests {
         let text = version.to_string();
 
         assert_eq!(text, "12.34.56");
-        assert_eq!(
-            text.parse::<Version>().unwrap(),
-            version
-        );
+        assert_eq!(text.parse::<Version>().unwrap(), version);
     }
 
     #[test]
@@ -1709,11 +1549,7 @@ mod tests {
         let version = Version::new(2, 0, 0);
 
         assert_eq!(
-            check_version_pair(
-                version,
-                version,
-                CompatibilityPolicy::Exact
-            ),
+            check_version_pair(version, version, CompatibilityPolicy::Exact),
             Compatibility::Exact
         );
     }
@@ -1781,50 +1617,35 @@ mod tests {
             .with(FeatureFlags::QPU)
             .with(FeatureFlags::DETERMINISTIC);
 
-        let required = FeatureFlags::NONE
-            .with(FeatureFlags::QPU);
+        let required = FeatureFlags::NONE.with(FeatureFlags::QPU);
 
         assert!(supported.supports(required));
 
-        let missing = FeatureFlags::NONE
-            .with(FeatureFlags::GPU);
+        let missing = FeatureFlags::NONE.with(FeatureFlags::GPU);
 
         assert!(!supported.supports(missing));
     }
 
     #[test]
     fn current_manifest_validates() {
-        let manifest =
-            VersionManifest::current(
-                ExecutionTarget::ClassicalCpu,
-            );
+        let manifest = VersionManifest::current(ExecutionTarget::ClassicalCpu);
 
         assert!(manifest.validate().is_ok());
     }
 
     #[test]
     fn current_qpu_manifest_contains_qpu_feature() {
-        let manifest =
-            VersionManifest::current(ExecutionTarget::Qpu);
+        let manifest = VersionManifest::current(ExecutionTarget::Qpu);
 
         assert!(manifest.validate().is_ok());
-        assert!(
-            manifest
-                .features
-                .contains(FeatureFlags::QPU)
-        );
+        assert!(manifest.features.contains(FeatureFlags::QPU));
     }
 
     #[test]
     fn qpu_header_requires_qpu_feature() {
-        let mut header =
-            ArtifactHeader::current(
-                ArtifactKind::QpuExecution,
-                ExecutionTarget::Qpu,
-            );
+        let mut header = ArtifactHeader::current(ArtifactKind::QpuExecution, ExecutionTarget::Qpu);
 
-        header.features =
-            FeatureFlags::NONE;
+        header.features = FeatureFlags::NONE;
 
         assert!(header.validate().is_err());
     }
@@ -1832,128 +1653,64 @@ mod tests {
     #[test]
     fn artifact_header_uses_current_version() {
         let header =
-            ArtifactHeader::current(
-                ArtifactKind::Checkpoint,
-                ExecutionTarget::ClassicalCpu,
-            );
+            ArtifactHeader::current(ArtifactKind::Checkpoint, ExecutionTarget::ClassicalCpu);
 
-        assert_eq!(
-            header.version,
-            CURRENT_CHECKPOINT_VERSION
-        );
+        assert_eq!(header.version, CURRENT_CHECKPOINT_VERSION);
 
-        assert!(
-            header
-                .require_compatible(
-                    CompatibilityPolicy::SameMajor
-                )
-                .is_ok()
-        );
+        assert!(header
+            .require_compatible(CompatibilityPolicy::SameMajor)
+            .is_ok());
     }
 
     #[test]
     fn requirement_rejects_wrong_kind() {
-        let requirement =
-            VersionRequirement::current(
-                ArtifactKind::Checkpoint,
-            );
+        let requirement = VersionRequirement::current(ArtifactKind::Checkpoint);
 
-        let header =
-            ArtifactHeader::current(
-                ArtifactKind::Syndrome,
-                ExecutionTarget::ClassicalCpu,
-            );
+        let header = ArtifactHeader::current(ArtifactKind::Syndrome, ExecutionTarget::ClassicalCpu);
 
         assert!(requirement.validate(&header).is_err());
     }
 
     #[test]
     fn identifiers_are_conservative() {
-        assert!(
-            validate_artifact_identifier(
-                "checkpoint-v3"
-            )
-            .is_ok()
-        );
+        assert!(validate_artifact_identifier("checkpoint-v3").is_ok());
 
-        assert!(
-            validate_provider_identifier(
-                "provider:device_v1"
-            )
-            .is_ok()
-        );
+        assert!(validate_provider_identifier("provider:device_v1").is_ok());
 
-        assert!(
-            validate_artifact_identifier(
-                "invalid identifier"
-            )
-            .is_err()
-        );
+        assert!(validate_artifact_identifier("invalid identifier").is_err());
     }
 
     #[test]
     fn target_compatibility_is_explicit() {
-        assert!(
-            ExecutionTarget::ClassicalCpu
-                .compatible_with(
-                    ExecutionTarget::ParallelCpu
-                )
-        );
+        assert!(ExecutionTarget::ClassicalCpu.compatible_with(ExecutionTarget::ParallelCpu));
 
-        assert!(
-            !ExecutionTarget::Qpu
-                .compatible_with(
-                    ExecutionTarget::Gpu
-                )
-        );
+        assert!(!ExecutionTarget::Qpu.compatible_with(ExecutionTarget::Gpu));
     }
 
     #[test]
     fn manifest_comparison_is_exact_for_current_manifests() {
-        let a =
-            VersionManifest::current(
-                ExecutionTarget::ClassicalCpu,
-            );
+        let a = VersionManifest::current(ExecutionTarget::ClassicalCpu);
 
         let b = a.clone();
 
-        let report = a.compatibility_with(
-            &b,
-            CompatibilityPolicy::SameMajor,
-        );
+        let report = a.compatibility_with(&b, CompatibilityPolicy::SameMajor);
 
-        assert_eq!(
-            report.compatibility,
-            Compatibility::Exact
-        );
+        assert_eq!(report.compatibility, Compatibility::Exact);
 
         assert!(report.is_compatible());
     }
 
     #[test]
     fn manifest_rejects_newer_protocol() {
-        let mut artifact =
-            VersionManifest::current(
-                ExecutionTarget::ClassicalCpu,
-            );
+        let mut artifact = VersionManifest::current(ExecutionTarget::ClassicalCpu);
 
-        artifact.protocol_minor =
-            VERSION_PROTOCOL_MINOR + 1;
+        artifact.protocol_minor = VERSION_PROTOCOL_MINOR + 1;
 
-        let supported =
-            VersionManifest::current(
-                ExecutionTarget::ClassicalCpu,
-            );
+        let supported = VersionManifest::current(ExecutionTarget::ClassicalCpu);
 
-        let report = artifact.compatibility_with(
-            &supported,
-            CompatibilityPolicy::SameMajor,
-        );
+        let report = artifact.compatibility_with(&supported, CompatibilityPolicy::SameMajor);
 
-        assert_eq!(
-            report.compatibility,
-            Compatibility::NewerThanSupported
-        );
+        assert_eq!(report.compatibility, Compatibility::NewerThanSupported);
     }
 
     #[test]

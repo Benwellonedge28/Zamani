@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -276,25 +275,11 @@ use std::error::Error;
 use crate::classical::zcir::lowering::legacy_adapter;
 
 use crate::backend::compatibility::{
-    CapabilityId,
-    CapabilityRequirement,
-    CapabilitySupport,
-    CompatibilityError as BackendCompatibilityError,
-    CompatibilityEvaluator,
-    CompatibilityIssue,
-    CompatibilityIssueCode,
-    CompatibilityPolicy,
-    CompatibilityReport,
-    CompatibilityRequest,
-    CompatibilitySeverity,
-    CompatibilityStatus,
-    DecimalInteger,
-    InventoryCompleteness,
-    RequirementStrength,
-    ResourceAvailability,
-    ResourceId,
-    ResourceRequirement,
-    SupportLevel,
+    CapabilityId, CapabilityRequirement, CapabilitySupport,
+    CompatibilityError as BackendCompatibilityError, CompatibilityEvaluator, CompatibilityIssue,
+    CompatibilityIssueCode, CompatibilityPolicy, CompatibilityReport, CompatibilityRequest,
+    CompatibilitySeverity, CompatibilityStatus, DecimalInteger, InventoryCompleteness,
+    RequirementStrength, ResourceAvailability, ResourceId, ResourceRequirement, SupportLevel,
     TargetCapabilityProfile,
 };
 
@@ -370,20 +355,17 @@ pub use crate::backend::compatibility::ResourceId as TargetResourceId;
 /// Canonical target capability profile.
 ///
 /// This is not a backend provider identity or a physical allocation.
-pub use crate::backend::compatibility::TargetCapabilityProfile
-    as CompatibilityTargetProfile;
+pub use crate::backend::compatibility::TargetCapabilityProfile as CompatibilityTargetProfile;
 
 /// Canonical compatibility request.
 ///
 /// The backend compatibility subsystem owns its interpretation.
-pub use crate::backend::compatibility::CompatibilityRequest
-    as TargetCompatibilityRequest;
+pub use crate::backend::compatibility::CompatibilityRequest as TargetCompatibilityRequest;
 
 /// Canonical compatibility report.
 ///
 /// The original report and its findings are preserved.
-pub use crate::backend::compatibility::CompatibilityReport
-    as TargetCompatibilityReport;
+pub use crate::backend::compatibility::CompatibilityReport as TargetCompatibilityReport;
 
 // =============================================================================
 // LEGACY IR COMPATIBILITY
@@ -413,9 +395,7 @@ pub use crate::backend::compatibility::CompatibilityReport
 ///
 /// The canonical legacy compatibility assessment.
 #[must_use]
-pub fn assess_legacy_ir(
-    module: &crate::ir_gen::IrModule,
-) -> CompatibilityAssessment {
+pub fn assess_legacy_ir(module: &crate::ir_gen::IrModule) -> CompatibilityAssessment {
     legacy_adapter::assess_legacy_module(module)
 }
 
@@ -426,9 +406,7 @@ pub fn assess_legacy_ir(
 ///
 /// No independent conversion policy is introduced here.
 #[must_use]
-pub const fn permits_automatic_legacy_conversion(
-    assessment: &CompatibilityAssessment,
-) -> bool {
+pub const fn permits_automatic_legacy_conversion(assessment: &CompatibilityAssessment) -> bool {
     assessment.permits_automatic_conversion()
 }
 
@@ -483,17 +461,12 @@ pub fn evaluate_compatibility(
 ///
 /// This function does not mutate the request.
 #[must_use]
-pub fn has_hard_requirements(
-    request: &CompatibilityRequest,
-) -> bool {
+pub fn has_hard_requirements(request: &CompatibilityRequest) -> bool {
     request
         .capabilities
         .iter()
         .any(|item| item.strength.is_hard())
-        || request
-            .resources
-            .iter()
-            .any(|item| item.strength.is_hard())
+        || request.resources.iter().any(|item| item.strength.is_hard())
 }
 
 /// Determine whether a compatibility report permits proceeding
@@ -506,9 +479,7 @@ pub fn has_hard_requirements(
 /// The caller must separately establish that the request contains
 /// meaningful hard requirements.
 #[must_use]
-pub fn report_permits_compilation(
-    report: &CompatibilityReport,
-) -> bool {
+pub fn report_permits_compilation(report: &CompatibilityReport) -> bool {
     report.is_compatible()
 }
 
@@ -575,14 +546,8 @@ pub struct CompatibilityGateError {
 
 impl CompatibilityGateError {
     /// Create an admission error while retaining the canonical report.
-    fn new(
-        failure: CompatibilityGateFailure,
-        report: CompatibilityReport,
-    ) -> Self {
-        Self {
-            failure,
-            report,
-        }
+    fn new(failure: CompatibilityGateFailure, report: CompatibilityReport) -> Self {
+        Self { failure, report }
     }
 
     /// Return the reason admission failed.
@@ -605,10 +570,7 @@ impl CompatibilityGateError {
 }
 
 impl fmt::Display for CompatibilityGateError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.failure {
             CompatibilityGateFailure::NoHardRequirements => {
                 write!(
@@ -681,22 +643,17 @@ pub fn ensure_compatible(
     }
 
     match report.status {
-        CompatibilityStatus::Compatible
-        | CompatibilityStatus::CompatibleWithWarnings => Ok(report),
+        CompatibilityStatus::Compatible | CompatibilityStatus::CompatibleWithWarnings => Ok(report),
 
-        CompatibilityStatus::Indeterminate => {
-            Err(CompatibilityGateError::new(
-                CompatibilityGateFailure::Indeterminate,
-                report,
-            ))
-        }
+        CompatibilityStatus::Indeterminate => Err(CompatibilityGateError::new(
+            CompatibilityGateFailure::Indeterminate,
+            report,
+        )),
 
-        CompatibilityStatus::Incompatible => {
-            Err(CompatibilityGateError::new(
-                CompatibilityGateFailure::Incompatible,
-                report,
-            ))
-        }
+        CompatibilityStatus::Incompatible => Err(CompatibilityGateError::new(
+            CompatibilityGateFailure::Incompatible,
+            report,
+        )),
     }
 }
 
@@ -739,8 +696,7 @@ mod tests {
     }
 
     fn target() -> TargetCapabilityProfile {
-        TargetCapabilityProfile::new("test-target")
-            .expect("valid target")
+        TargetCapabilityProfile::new("test-target").expect("valid target")
     }
 
     fn supported_target() -> TargetCapabilityProfile {
@@ -757,11 +713,8 @@ mod tests {
     }
 
     fn required_request() -> CompatibilityRequest {
-        CompatibilityRequest::new().with_capability(
-            CapabilityRequirement::required(
-                capability("cpu.integer"),
-            ),
-        )
+        CompatibilityRequest::new()
+            .with_capability(CapabilityRequirement::required(capability("cpu.integer")))
     }
 
     #[test]
@@ -790,30 +743,20 @@ mod tests {
         let request = required_request();
         let target = supported_target();
 
-        let report = ensure_compatible(&request, &target)
-            .expect("supported target");
+        let report = ensure_compatible(&request, &target).expect("supported target");
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::Compatible
-        );
+        assert_eq!(report.status, CompatibilityStatus::Compatible);
     }
 
     #[test]
     fn unknown_hard_requirement_is_not_admitted() {
-        let request = CompatibilityRequest::new()
-            .with_capability(
-                CapabilityRequirement::required(
-                    capability("quantum.measurement"),
-                ),
-            );
+        let request = CompatibilityRequest::new().with_capability(CapabilityRequirement::required(
+            capability("quantum.measurement"),
+        ));
 
         let report = evaluate_compatibility(&request, &target());
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::Indeterminate
-        );
+        assert_eq!(report.status, CompatibilityStatus::Indeterminate);
 
         assert!(!permits_compilation(&request, &target()));
     }
@@ -828,10 +771,7 @@ mod tests {
         // Preserve the canonical backend evaluator's mathematical
         // result. The compiler admission gate applies the stricter
         // meaningful-requirement policy.
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::Compatible
-        );
+        assert_eq!(report.status, CompatibilityStatus::Compatible);
 
         assert!(!permits_compilation(&request, &target));
 
@@ -846,13 +786,10 @@ mod tests {
 
     #[test]
     fn preferences_alone_do_not_establish_admission() {
-        let request = CompatibilityRequest::new()
-            .with_capability(
-                CapabilityRequirement::new(
-                    capability("gpu.compute"),
-                    RequirementStrength::Preference,
-                ),
-            );
+        let request = CompatibilityRequest::new().with_capability(CapabilityRequirement::new(
+            capability("gpu.compute"),
+            RequirementStrength::Preference,
+        ));
 
         assert!(!has_hard_requirements(&request));
         assert!(!permits_compilation(&request, &target()));
@@ -869,13 +806,10 @@ mod tests {
             ))
             .expect("unique capability");
 
-        let error = ensure_compatible(&required_request(), &target)
-            .expect_err("unsupported capability");
+        let error =
+            ensure_compatible(&required_request(), &target).expect_err("unsupported capability");
 
-        assert_eq!(
-            error.failure(),
-            CompatibilityGateFailure::Incompatible
-        );
+        assert_eq!(error.failure(), CompatibilityGateFailure::Incompatible);
 
         assert!(!error.report().issues.is_empty());
     }
@@ -891,10 +825,7 @@ mod tests {
             ))
             .expect("unique capability");
 
-        assert!(!permits_compilation(
-            &required_request(),
-            &target
-        ));
+        assert!(!permits_compilation(&required_request(), &target));
     }
 
     #[test]
@@ -909,30 +840,18 @@ mod tests {
             .expect("unique capability");
 
         let request = CompatibilityRequest::new()
-            .with_capability(
-                CapabilityRequirement::required(
-                    capability("gpu.compute"),
-                ),
-            );
+            .with_capability(CapabilityRequirement::required(capability("gpu.compute")));
 
         assert!(!permits_compilation(&request, &target));
 
-        let permitted_request = request.with_policy(
-            CompatibilityPolicy {
-                allow_experimental_for_hard_requirements: true,
-            },
-        );
+        let permitted_request = request.with_policy(CompatibilityPolicy {
+            allow_experimental_for_hard_requirements: true,
+        });
 
-        let report = ensure_compatible(
-            &permitted_request,
-            &target,
-        )
-        .expect("explicit experimental permission");
+        let report = ensure_compatible(&permitted_request, &target)
+            .expect("explicit experimental permission");
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::CompatibleWithWarnings
-        );
+        assert_eq!(report.status, CompatibilityStatus::CompatibleWithWarnings);
     }
 
     #[test]
@@ -949,22 +868,14 @@ mod tests {
             )
             .expect("unique resource");
 
-        let request = CompatibilityRequest::new()
-            .with_resource(
-                ResourceRequirement::required(
-                    resource("memory.bytes"),
-                    DecimalInteger::new("99999999999999999999")
-                        .expect("valid quantity"),
-                ),
-            );
+        let request = CompatibilityRequest::new().with_resource(ResourceRequirement::required(
+            resource("memory.bytes"),
+            DecimalInteger::new("99999999999999999999").expect("valid quantity"),
+        ));
 
-        let report = ensure_compatible(&request, &target)
-            .expect("sufficient resource capacity");
+        let report = ensure_compatible(&request, &target).expect("sufficient resource capacity");
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::Compatible
-        );
+        assert_eq!(report.status, CompatibilityStatus::Compatible);
     }
 
     #[test]
@@ -974,21 +885,14 @@ mod tests {
         target
             .declare_resource(
                 resource("memory.bytes"),
-                ResourceAvailability::known(
-                    DecimalInteger::new("100")
-                        .expect("valid quantity"),
-                ),
+                ResourceAvailability::known(DecimalInteger::new("100").expect("valid quantity")),
             )
             .expect("unique resource");
 
-        let request = CompatibilityRequest::new()
-            .with_resource(
-                ResourceRequirement::required(
-                    resource("memory.bytes"),
-                    DecimalInteger::new("101")
-                        .expect("valid quantity"),
-                ),
-            );
+        let request = CompatibilityRequest::new().with_resource(ResourceRequirement::required(
+            resource("memory.bytes"),
+            DecimalInteger::new("101").expect("valid quantity"),
+        ));
 
         assert!(!permits_compilation(&request, &target));
     }
@@ -998,45 +902,28 @@ mod tests {
         let request = required_request();
         let target = target();
 
-        let error = ensure_compatible(&request, &target)
-            .expect_err("unknown capability");
+        let error = ensure_compatible(&request, &target).expect_err("unknown capability");
 
-        assert_eq!(
-            error.failure(),
-            CompatibilityGateFailure::Indeterminate
-        );
+        assert_eq!(error.failure(), CompatibilityGateFailure::Indeterminate);
 
-        assert_eq!(
-            error.report().status,
-            CompatibilityStatus::Indeterminate
-        );
+        assert_eq!(error.report().status, CompatibilityStatus::Indeterminate);
 
         let report = error.into_report();
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::Indeterminate
-        );
+        assert_eq!(report.status, CompatibilityStatus::Indeterminate);
     }
 
     #[test]
     fn backend_and_target_identity_are_not_reinterpreted() {
-        let target = TargetCapabilityProfile::new(
-            "provider:device:architecture",
-        )
-        .expect("valid target identifier");
+        let target = TargetCapabilityProfile::new("provider:device:architecture")
+            .expect("valid target identifier");
 
-        assert_eq!(
-            target.target_id,
-            "provider:device:architecture"
-        );
+        assert_eq!(target.target_id, "provider:device:architecture");
     }
 
     #[test]
     fn legacy_conversion_permission_remains_delegated() {
-        fn check(
-            assessment: &CompatibilityAssessment,
-        ) -> bool {
+        fn check(assessment: &CompatibilityAssessment) -> bool {
             permits_automatic_legacy_conversion(assessment)
         }
 
@@ -1046,21 +933,13 @@ mod tests {
     #[test]
     fn hard_requirement_detection_handles_both_requirement_families() {
         let capability_request = CompatibilityRequest::new()
-            .with_capability(
-                CapabilityRequirement::required(
-                    capability("cpu.integer"),
-                ),
-            );
+            .with_capability(CapabilityRequirement::required(capability("cpu.integer")));
 
         assert!(has_hard_requirements(&capability_request));
 
-        let resource_request = CompatibilityRequest::new()
-            .with_resource(
-                ResourceRequirement::required(
-                    resource("memory.bytes"),
-                    DecimalInteger::zero(),
-                ),
-            );
+        let resource_request = CompatibilityRequest::new().with_resource(
+            ResourceRequirement::required(resource("memory.bytes"), DecimalInteger::zero()),
+        );
 
         assert!(has_hard_requirements(&resource_request));
     }

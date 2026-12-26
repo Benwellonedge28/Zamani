@@ -656,10 +656,7 @@ pub struct BudgetAllocation {
 
 impl BudgetAllocation {
     /// Creates an enforced allocation.
-    pub fn enforced(
-        dimension: BudgetDimension,
-        tolerance: ErrorTolerance,
-    ) -> Self {
+    pub fn enforced(dimension: BudgetDimension, tolerance: ErrorTolerance) -> Self {
         Self {
             dimension,
             tolerance,
@@ -668,10 +665,7 @@ impl BudgetAllocation {
     }
 
     /// Creates an informational allocation.
-    pub fn informational(
-        dimension: BudgetDimension,
-        tolerance: ErrorTolerance,
-    ) -> Self {
+    pub fn informational(dimension: BudgetDimension, tolerance: ErrorTolerance) -> Self {
         Self {
             dimension,
             tolerance,
@@ -707,10 +701,7 @@ pub struct BudgetConsumption {
 
 impl BudgetConsumption {
     /// Creates a consumption record.
-    pub fn new(
-        dimension: BudgetDimension,
-        consumed: ErrorQuantity,
-    ) -> Self {
+    pub fn new(dimension: BudgetDimension, consumed: ErrorQuantity) -> Self {
         Self {
             dimension,
             consumed,
@@ -752,9 +743,7 @@ impl BudgetStatus {
     #[must_use]
     pub const fn is_compliant(self) -> bool {
         match self {
-            Self::WithinBudget
-            | Self::AtLimit
-            | Self::Informational => true,
+            Self::WithinBudget | Self::AtLimit | Self::Informational => true,
 
             Self::Exceeded => false,
         }
@@ -927,10 +916,7 @@ impl ErrorBudget {
 
     /// Creates an error budget with a selected aggregation rule.
     #[must_use]
-    pub fn with_aggregation(
-        identity: ErrorBudgetIdentity,
-        aggregation: Aggregation,
-    ) -> Self {
+    pub fn with_aggregation(identity: ErrorBudgetIdentity, aggregation: Aggregation) -> Self {
         Self {
             schema_version: ERROR_BUDGET_SCHEMA_VERSION,
             identity,
@@ -986,10 +972,7 @@ impl ErrorBudget {
     ///
     /// Duplicate dimensions are rejected instead of silently replacing an
     /// existing policy.
-    pub fn add_allocation(
-        &mut self,
-        allocation: BudgetAllocation,
-    ) -> ErrorBudgetResult<()> {
+    pub fn add_allocation(&mut self, allocation: BudgetAllocation) -> ErrorBudgetResult<()> {
         let dimension = allocation.dimension.clone();
 
         if self.allocations.contains_key(&dimension) {
@@ -1006,10 +989,7 @@ impl ErrorBudget {
         dimension: BudgetDimension,
         tolerance: ErrorTolerance,
     ) -> ErrorBudgetResult<()> {
-        self.add_allocation(BudgetAllocation::enforced(
-            dimension,
-            tolerance,
-        ))
+        self.add_allocation(BudgetAllocation::enforced(dimension, tolerance))
     }
 
     /// Adds an informational dimension directly.
@@ -1018,18 +998,12 @@ impl ErrorBudget {
         dimension: BudgetDimension,
         tolerance: ErrorTolerance,
     ) -> ErrorBudgetResult<()> {
-        self.add_allocation(BudgetAllocation::informational(
-            dimension,
-            tolerance,
-        ))
+        self.add_allocation(BudgetAllocation::informational(dimension, tolerance))
     }
 
     /// Looks up an allocation.
     #[must_use]
-    pub fn allocation(
-        &self,
-        dimension: &BudgetDimension,
-    ) -> Option<&BudgetAllocation> {
+    pub fn allocation(&self, dimension: &BudgetDimension) -> Option<&BudgetAllocation> {
         self.allocations.get(dimension)
     }
 
@@ -1047,10 +1021,7 @@ impl ErrorBudget {
                 return Err(ErrorBudgetError::InconsistentDimensionKey);
             }
 
-            validate_finite_non_negative(
-                "allocation tolerance",
-                allocation.tolerance().value(),
-            )?;
+            validate_finite_non_negative("allocation tolerance", allocation.tolerance().value())?;
         }
 
         Ok(())
@@ -1061,10 +1032,7 @@ impl ErrorBudget {
     /// Unknown dimensions are rejected rather than silently ignored. This is
     /// important because silently ignoring an unexpected metric can turn an
     /// apparently compliant computation into a false compliance result.
-    pub fn evaluate<I>(
-        &self,
-        consumptions: I,
-    ) -> ErrorBudgetResult<ErrorBudgetEvaluation>
+    pub fn evaluate<I>(&self, consumptions: I) -> ErrorBudgetResult<ErrorBudgetEvaluation>
     where
         I: IntoIterator<Item = BudgetConsumption>,
     {
@@ -1092,25 +1060,18 @@ impl ErrorBudget {
         let mut compliant = true;
 
         for (dimension, allocation) in &self.allocations {
-            let consumed = aggregated
-                .get(dimension)
-                .copied()
-                .unwrap_or_default();
+            let consumed = aggregated.get(dimension).copied().unwrap_or_default();
 
             let tolerance = allocation.tolerance();
 
             let status = match allocation.enforcement() {
-                BudgetEnforcement::Informational => {
-                    BudgetStatus::Informational
-                }
+                BudgetEnforcement::Informational => BudgetStatus::Informational,
 
                 BudgetEnforcement::Enforced if consumed.value() < tolerance.value() => {
                     BudgetStatus::WithinBudget
                 }
 
-                BudgetEnforcement::Enforced
-                    if consumed.value() == tolerance.value() =>
-                {
+                BudgetEnforcement::Enforced if consumed.value() == tolerance.value() => {
                     BudgetStatus::AtLimit
                 }
 
@@ -1154,24 +1115,20 @@ impl ErrorBudget {
         dimension: &BudgetDimension,
         consumed: ErrorQuantity,
     ) -> ErrorBudgetResult<BudgetEvaluation> {
-        let allocation = self
-            .allocation(dimension)
-            .ok_or_else(|| ErrorBudgetError::UnknownDimension {
-                dimension: dimension.clone(),
-            })?;
+        let allocation =
+            self.allocation(dimension)
+                .ok_or_else(|| ErrorBudgetError::UnknownDimension {
+                    dimension: dimension.clone(),
+                })?;
 
         let status = match allocation.enforcement() {
             BudgetEnforcement::Informational => BudgetStatus::Informational,
 
-            BudgetEnforcement::Enforced
-                if consumed.value() < allocation.tolerance().value() =>
-            {
+            BudgetEnforcement::Enforced if consumed.value() < allocation.tolerance().value() => {
                 BudgetStatus::WithinBudget
             }
 
-            BudgetEnforcement::Enforced
-                if consumed.value() == allocation.tolerance().value() =>
-            {
+            BudgetEnforcement::Enforced if consumed.value() == allocation.tolerance().value() => {
                 BudgetStatus::AtLimit
             }
 
@@ -1218,18 +1175,11 @@ impl ErrorBudget {
     ///
     /// Dimensions must not collide because silently combining two independently
     /// defined tolerances is ambiguous.
-    pub fn compose(
-        &self,
-        other: &Self,
-        policy: BudgetComposition,
-    ) -> ErrorBudgetResult<Self> {
+    pub fn compose(&self, other: &Self, policy: BudgetComposition) -> ErrorBudgetResult<Self> {
         self.validate()?;
         other.validate()?;
 
-        let mut result = Self::with_aggregation(
-            self.identity,
-            self.aggregation,
-        );
+        let mut result = Self::with_aggregation(self.identity, self.aggregation);
 
         for allocation in self.allocations.values() {
             result.add_allocation(allocation.clone())?;
@@ -1237,11 +1187,8 @@ impl ErrorBudget {
 
         for allocation in other.allocations.values() {
             if let Some(existing) = result.allocations.get_mut(allocation.dimension()) {
-                let tolerance = compose_tolerance(
-                    existing.tolerance(),
-                    allocation.tolerance(),
-                    policy,
-                )?;
+                let tolerance =
+                    compose_tolerance(existing.tolerance(), allocation.tolerance(), policy)?;
 
                 *existing = BudgetAllocation {
                     dimension: existing.dimension.clone(),
@@ -1268,11 +1215,11 @@ impl ErrorBudget {
         child: BudgetDimension,
         tolerance: ErrorTolerance,
     ) -> ErrorBudgetResult<BudgetAllocation> {
-        let parent_allocation = self
-            .allocation(parent)
-            .ok_or_else(|| ErrorBudgetError::UnknownDimension {
-                dimension: parent.clone(),
-            })?;
+        let parent_allocation =
+            self.allocation(parent)
+                .ok_or_else(|| ErrorBudgetError::UnknownDimension {
+                    dimension: parent.clone(),
+                })?;
 
         if tolerance.value() > parent_allocation.tolerance().value() {
             return Err(ErrorBudgetError::ChildBudgetExceedsParent {
@@ -1315,20 +1262,13 @@ fn compose_tolerance(
     let value = match policy {
         BudgetComposition::Add => left.value() + right.value(),
 
-        BudgetComposition::Minimum => {
-            left.value().min(right.value())
-        }
+        BudgetComposition::Minimum => left.value().min(right.value()),
 
-        BudgetComposition::Maximum => {
-            left.value().max(right.value())
-        }
+        BudgetComposition::Maximum => left.value().max(right.value()),
 
         BudgetComposition::RequireEqual => {
             if left.value() != right.value() {
-                return Err(ErrorBudgetError::IncompatibleTolerance {
-                    left,
-                    right,
-                });
+                return Err(ErrorBudgetError::IncompatibleTolerance { left, right });
             }
 
             left.value()
@@ -1338,18 +1278,15 @@ fn compose_tolerance(
     ErrorTolerance::new(value)
 }
 
-fn compose_enforcement(
-    left: BudgetEnforcement,
-    right: BudgetEnforcement,
-) -> BudgetEnforcement {
+fn compose_enforcement(left: BudgetEnforcement, right: BudgetEnforcement) -> BudgetEnforcement {
     match (left, right) {
-        (BudgetEnforcement::Enforced, _)
-        | (_, BudgetEnforcement::Enforced) => BudgetEnforcement::Enforced,
+        (BudgetEnforcement::Enforced, _) | (_, BudgetEnforcement::Enforced) => {
+            BudgetEnforcement::Enforced
+        }
 
-        (
-            BudgetEnforcement::Informational,
-            BudgetEnforcement::Informational,
-        ) => BudgetEnforcement::Informational,
+        (BudgetEnforcement::Informational, BudgetEnforcement::Informational) => {
+            BudgetEnforcement::Informational
+        }
     }
 }
 
@@ -1357,10 +1294,7 @@ fn compose_enforcement(
 ///
 /// This is the reusable numerical primitive intended for
 /// `propagation::accumulation`.
-pub fn aggregate<I>(
-    values: I,
-    aggregation: Aggregation,
-) -> ErrorBudgetResult<ErrorQuantity>
+pub fn aggregate<I>(values: I, aggregation: Aggregation) -> ErrorBudgetResult<ErrorQuantity>
 where
     I: IntoIterator<Item = ErrorQuantity>,
 {
@@ -1375,9 +1309,7 @@ where
     }
 }
 
-fn aggregate_sum<I>(
-    values: I,
-) -> ErrorBudgetResult<ErrorQuantity>
+fn aggregate_sum<I>(values: I) -> ErrorBudgetResult<ErrorQuantity>
 where
     I: IntoIterator<Item = ErrorQuantity>,
 {
@@ -1390,9 +1322,7 @@ where
     Ok(total)
 }
 
-fn aggregate_maximum<I>(
-    values: I,
-) -> ErrorBudgetResult<ErrorQuantity>
+fn aggregate_maximum<I>(values: I) -> ErrorBudgetResult<ErrorQuantity>
 where
     I: IntoIterator<Item = ErrorQuantity>,
 {
@@ -1407,9 +1337,7 @@ where
     Ok(maximum)
 }
 
-fn aggregate_root_sum_square<I>(
-    values: I,
-) -> ErrorBudgetResult<ErrorQuantity>
+fn aggregate_root_sum_square<I>(values: I) -> ErrorBudgetResult<ErrorQuantity>
 where
     I: IntoIterator<Item = ErrorQuantity>,
 {
@@ -1438,10 +1366,7 @@ where
     ErrorQuantity::new(result)
 }
 
-fn validate_finite_non_negative(
-    field: &'static str,
-    value: f64,
-) -> ErrorBudgetResult<()> {
+fn validate_finite_non_negative(field: &'static str, value: f64) -> ErrorBudgetResult<()> {
     if !value.is_finite() {
         return Err(ErrorBudgetError::NonFiniteValue { field });
     }
@@ -1536,27 +1461,16 @@ pub enum ErrorBudgetError {
 }
 
 impl fmt::Display for ErrorBudgetError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyDimension => {
-                formatter.write_str("error-budget dimension cannot be empty")
-            }
+            Self::EmptyDimension => formatter.write_str("error-budget dimension cannot be empty"),
 
             Self::InvalidDimension { reason } => {
-                write!(
-                    formatter,
-                    "invalid error-budget dimension: {reason}"
-                )
+                write!(formatter, "invalid error-budget dimension: {reason}")
             }
 
             Self::DuplicateDimension { dimension } => {
-                write!(
-                    formatter,
-                    "duplicate error-budget dimension `{dimension}`"
-                )
+                write!(formatter, "duplicate error-budget dimension `{dimension}`")
             }
 
             Self::UnknownDimension { dimension } => {
@@ -1568,24 +1482,15 @@ impl fmt::Display for ErrorBudgetError {
             }
 
             Self::NonFiniteValue { field } => {
-                write!(
-                    formatter,
-                    "`{field}` must be finite"
-                )
+                write!(formatter, "`{field}` must be finite")
             }
 
             Self::NegativeValue { field } => {
-                write!(
-                    formatter,
-                    "`{field}` must be non-negative"
-                )
+                write!(formatter, "`{field}` must be non-negative")
             }
 
             Self::NumericalOverflow { operation } => {
-                write!(
-                    formatter,
-                    "numerical overflow during {operation}"
-                )
+                write!(formatter, "numerical overflow during {operation}")
             }
 
             Self::UnsupportedSchemaVersion { expected, actual } => {
@@ -1596,12 +1501,10 @@ impl fmt::Display for ErrorBudgetError {
                 )
             }
 
-            Self::InconsistentDimensionKey => {
-                formatter.write_str(
-                    "error-budget dimension map key is inconsistent \
+            Self::InconsistentDimensionKey => formatter.write_str(
+                "error-budget dimension map key is inconsistent \
                      with its allocation",
-                )
-            }
+            ),
 
             Self::ChildBudgetExceedsParent {
                 parent,
@@ -1624,12 +1527,10 @@ impl fmt::Display for ErrorBudgetError {
                 )
             }
 
-            Self::CustomAggregationRequired => {
-                formatter.write_str(
-                    "custom aggregation requires a higher-level \
+            Self::CustomAggregationRequired => formatter.write_str(
+                "custom aggregation requires a higher-level \
                      propagation implementation",
-                )
-            }
+            ),
         }
     }
 }
@@ -1638,10 +1539,7 @@ impl std::error::Error for ErrorBudgetError {}
 
 /// Converts a budget status into a simple boolean compliance result.
 #[must_use]
-pub const fn is_within_budget(
-    tolerance: ErrorTolerance,
-    consumed: ErrorQuantity,
-) -> bool {
+pub const fn is_within_budget(tolerance: ErrorTolerance, consumed: ErrorQuantity) -> bool {
     consumed.value() <= tolerance.value()
 }
 
@@ -1715,34 +1613,25 @@ mod tests {
 
     #[test]
     fn duplicate_dimensions_are_rejected() {
-        let mut budget =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut budget = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         budget
             .allocate(dimension("gate"), tolerance(0.1))
             .expect("first allocation");
 
-        assert!(
-            budget
-                .allocate(dimension("gate"), tolerance(0.2))
-                .is_err()
-        );
+        assert!(budget.allocate(dimension("gate"), tolerance(0.2)).is_err());
     }
 
     #[test]
     fn budget_is_compliant_below_limit() {
-        let mut budget =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut budget = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         budget
             .allocate(dimension("gate"), tolerance(1.0))
             .expect("allocation");
 
         let evaluation = budget
-            .evaluate([BudgetConsumption::new(
-                dimension("gate"),
-                quantity(0.25),
-            )])
+            .evaluate([BudgetConsumption::new(dimension("gate"), quantity(0.25))])
             .expect("evaluation");
 
         assert!(evaluation.is_compliant());
@@ -1758,18 +1647,14 @@ mod tests {
 
     #[test]
     fn exact_limit_is_compliant() {
-        let mut budget =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut budget = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         budget
             .allocate(dimension("gate"), tolerance(1.0))
             .expect("allocation");
 
         let evaluation = budget
-            .evaluate([BudgetConsumption::new(
-                dimension("gate"),
-                quantity(1.0),
-            )])
+            .evaluate([BudgetConsumption::new(dimension("gate"), quantity(1.0))])
             .expect("evaluation");
 
         assert!(evaluation.is_compliant());
@@ -1786,18 +1671,14 @@ mod tests {
 
     #[test]
     fn exceeding_limit_is_non_compliant() {
-        let mut budget =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut budget = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         budget
             .allocate(dimension("gate"), tolerance(1.0))
             .expect("allocation");
 
         let evaluation = budget
-            .evaluate([BudgetConsumption::new(
-                dimension("gate"),
-                quantity(1.1),
-            )])
+            .evaluate([BudgetConsumption::new(dimension("gate"), quantity(1.1))])
             .expect("evaluation");
 
         assert!(!evaluation.is_compliant());
@@ -1813,8 +1694,7 @@ mod tests {
 
     #[test]
     fn informational_dimension_never_breaks_compliance() {
-        let mut budget =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut budget = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         budget
             .observe(dimension("diagnostic"), tolerance(1.0))
@@ -1841,8 +1721,7 @@ mod tests {
 
     #[test]
     fn unknown_dimensions_are_rejected() {
-        let mut budget =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut budget = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         budget
             .allocate(dimension("gate"), tolerance(1.0))
@@ -1861,8 +1740,7 @@ mod tests {
 
     #[test]
     fn repeated_consumptions_are_aggregated() {
-        let mut budget =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut budget = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         budget
             .allocate(dimension("gate"), tolerance(1.0))
@@ -1870,14 +1748,8 @@ mod tests {
 
         let evaluation = budget
             .evaluate([
-                BudgetConsumption::new(
-                    dimension("gate"),
-                    quantity(0.4),
-                ),
-                BudgetConsumption::new(
-                    dimension("gate"),
-                    quantity(0.3),
-                ),
+                BudgetConsumption::new(dimension("gate"), quantity(0.4)),
+                BudgetConsumption::new(dimension("gate"), quantity(0.3)),
             ])
             .expect("evaluation");
 
@@ -1893,11 +1765,7 @@ mod tests {
     #[test]
     fn sum_aggregation_is_correct() {
         let result = aggregate(
-            [
-                quantity(0.2),
-                quantity(0.3),
-                quantity(0.5),
-            ],
+            [quantity(0.2), quantity(0.3), quantity(0.5)],
             Aggregation::Sum,
         )
         .expect("aggregation");
@@ -1908,11 +1776,7 @@ mod tests {
     #[test]
     fn maximum_aggregation_is_correct() {
         let result = aggregate(
-            [
-                quantity(0.2),
-                quantity(0.8),
-                quantity(0.5),
-            ],
+            [quantity(0.2), quantity(0.8), quantity(0.5)],
             Aggregation::Maximum,
         )
         .expect("aggregation");
@@ -1922,22 +1786,15 @@ mod tests {
 
     #[test]
     fn root_sum_square_is_correct() {
-        let result = aggregate(
-            [
-                quantity(3.0),
-                quantity(4.0),
-            ],
-            Aggregation::RootSumSquare,
-        )
-        .expect("aggregation");
+        let result = aggregate([quantity(3.0), quantity(4.0)], Aggregation::RootSumSquare)
+            .expect("aggregation");
 
         assert!((result.value() - 5.0).abs() < f64::EPSILON);
     }
 
     #[test]
     fn custom_aggregation_is_explicitly_rejected() {
-        let result =
-            aggregate([quantity(1.0)], Aggregation::Custom);
+        let result = aggregate([quantity(1.0)], Aggregation::Custom);
 
         assert!(matches!(
             result,
@@ -1947,23 +1804,19 @@ mod tests {
 
     #[test]
     fn remaining_budget_never_goes_negative() {
-        let remaining =
-            remaining_budget(tolerance(1.0), quantity(2.0))
-                .expect("remaining");
+        let remaining = remaining_budget(tolerance(1.0), quantity(2.0)).expect("remaining");
 
         assert_eq!(remaining.value(), 0.0);
     }
 
     #[test]
     fn composition_adds_tolerances_when_requested() {
-        let mut left =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut left = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         left.allocate(dimension("gate"), tolerance(0.2))
             .expect("left");
 
-        let mut right =
-            ErrorBudget::new(ErrorBudgetIdentity::new(2));
+        let mut right = ErrorBudget::new(ErrorBudgetIdentity::new(2));
 
         right
             .allocate(dimension("gate"), tolerance(0.3))
@@ -1985,14 +1838,12 @@ mod tests {
 
     #[test]
     fn composition_can_select_stricter_tolerance() {
-        let mut left =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut left = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         left.allocate(dimension("gate"), tolerance(0.2))
             .expect("left");
 
-        let mut right =
-            ErrorBudget::new(ErrorBudgetIdentity::new(2));
+        let mut right = ErrorBudget::new(ErrorBudgetIdentity::new(2));
 
         right
             .allocate(dimension("gate"), tolerance(0.3))
@@ -2014,21 +1865,18 @@ mod tests {
 
     #[test]
     fn equal_tolerance_policy_rejects_conflicts() {
-        let mut left =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut left = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         left.allocate(dimension("gate"), tolerance(0.2))
             .expect("left");
 
-        let mut right =
-            ErrorBudget::new(ErrorBudgetIdentity::new(2));
+        let mut right = ErrorBudget::new(ErrorBudgetIdentity::new(2));
 
         right
             .allocate(dimension("gate"), tolerance(0.3))
             .expect("right");
 
-        let result =
-            left.compose(&right, BudgetComposition::RequireEqual);
+        let result = left.compose(&right, BudgetComposition::RequireEqual);
 
         assert!(matches!(
             result,
@@ -2038,42 +1886,26 @@ mod tests {
 
     #[test]
     fn child_budget_cannot_exceed_parent() {
-        let mut budget =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let mut budget = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
         budget
             .allocate(dimension("total"), tolerance(1.0))
             .expect("parent");
 
-        assert!(
-            budget
-                .child_allocation(
-                    &dimension("total"),
-                    dimension("gate"),
-                    tolerance(0.5),
-                )
-                .is_ok()
-        );
+        assert!(budget
+            .child_allocation(&dimension("total"), dimension("gate"), tolerance(0.5),)
+            .is_ok());
 
-        assert!(
-            budget
-                .child_allocation(
-                    &dimension("total"),
-                    dimension("gate"),
-                    tolerance(1.1),
-                )
-                .is_err()
-        );
+        assert!(budget
+            .child_allocation(&dimension("total"), dimension("gate"), tolerance(1.1),)
+            .is_err());
     }
 
     #[test]
     fn empty_budget_is_compliant() {
-        let budget =
-            ErrorBudget::new(ErrorBudgetIdentity::new(1));
+        let budget = ErrorBudget::new(ErrorBudgetIdentity::new(1));
 
-        let evaluation =
-            budget.evaluate(std::iter::empty())
-                .expect("evaluation");
+        let evaluation = budget.evaluate(std::iter::empty()).expect("evaluation");
 
         assert!(evaluation.is_compliant());
         assert!(evaluation.is_empty());
@@ -2081,8 +1913,7 @@ mod tests {
 
     #[test]
     fn validation_is_deterministic() {
-        let mut first =
-            ErrorBudget::new(ErrorBudgetIdentity::new(7));
+        let mut first = ErrorBudget::new(ErrorBudgetIdentity::new(7));
 
         first
             .allocate(dimension("z"), tolerance(0.3))
@@ -2092,8 +1923,7 @@ mod tests {
             .allocate(dimension("a"), tolerance(0.1))
             .expect("allocation");
 
-        let mut second =
-            ErrorBudget::new(ErrorBudgetIdentity::new(7));
+        let mut second = ErrorBudget::new(ErrorBudgetIdentity::new(7));
 
         second
             .allocate(dimension("a"), tolerance(0.1))
@@ -2110,21 +1940,13 @@ mod tests {
     #[test]
     fn aggregation_is_order_independent_for_normal_values() {
         let first = aggregate(
-            [
-                quantity(0.1),
-                quantity(0.2),
-                quantity(0.3),
-            ],
+            [quantity(0.1), quantity(0.2), quantity(0.3)],
             Aggregation::Sum,
         )
         .expect("first");
 
         let second = aggregate(
-            [
-                quantity(0.3),
-                quantity(0.1),
-                quantity(0.2),
-            ],
+            [quantity(0.3), quantity(0.1), quantity(0.2)],
             Aggregation::Sum,
         )
         .expect("second");
@@ -2146,10 +1968,7 @@ mod tests {
         let mut budget = ErrorBudget::new(identity);
 
         budget
-            .allocate(
-                dimension("arbitrary_metric"),
-                tolerance(1.0),
-            )
+            .allocate(dimension("arbitrary_metric"), tolerance(1.0))
             .expect("allocation");
 
         assert_eq!(budget.identity().value(), u64::MAX);
@@ -2157,20 +1976,15 @@ mod tests {
 
     #[test]
     fn serde_round_trip_preserves_semantics() {
-        let mut budget =
-            ErrorBudget::new(ErrorBudgetIdentity::new(42));
+        let mut budget = ErrorBudget::new(ErrorBudgetIdentity::new(42));
 
         budget
             .allocate(dimension("gate"), tolerance(0.01))
             .expect("allocation");
 
-        let encoded =
-            serde_json::to_string(&budget)
-                .expect("serialize");
+        let encoded = serde_json::to_string(&budget).expect("serialize");
 
-        let decoded: ErrorBudget =
-            serde_json::from_str(&encoded)
-                .expect("deserialize");
+        let decoded: ErrorBudget = serde_json::from_str(&encoded).expect("deserialize");
 
         assert_eq!(budget, decoded);
     }

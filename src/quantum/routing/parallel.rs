@@ -259,11 +259,7 @@ use std::sync::mpsc;
 use std::sync::Arc;
 use std::thread;
 
-use crate::quantum::routing::config::{
-    RoutingAlgorithm,
-    RoutingConfig,
-    RoutingObjective,
-};
+use crate::quantum::routing::config::{RoutingAlgorithm, RoutingConfig, RoutingObjective};
 use crate::quantum::routing::errors::RoutingError;
 use crate::quantum::routing::result::RoutingResult;
 use crate::quantum::routing::router::QuantumRouter;
@@ -398,30 +394,21 @@ impl ParallelConfig {
 
     /// Sets the worker ceiling.
     #[must_use]
-    pub const fn with_max_workers(
-        mut self,
-        max_workers: usize,
-    ) -> Self {
+    pub const fn with_max_workers(mut self, max_workers: usize) -> Self {
         self.max_workers = max_workers;
         self
     }
 
     /// Sets the trial ceiling.
     #[must_use]
-    pub const fn with_max_trials(
-        mut self,
-        max_trials: usize,
-    ) -> Self {
+    pub const fn with_max_trials(mut self, max_trials: usize) -> Self {
         self.max_trials = max_trials;
         self
     }
 
     /// Enables/disables deterministic trial orchestration.
     #[must_use]
-    pub const fn with_deterministic(
-        mut self,
-        deterministic: bool,
-    ) -> Self {
+    pub const fn with_deterministic(mut self, deterministic: bool) -> Self {
         self.deterministic = deterministic;
         self
     }
@@ -442,10 +429,7 @@ impl ParallelConfig {
 
     /// Controls failure retention.
     #[must_use]
-    pub const fn with_failure_retention(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_failure_retention(mut self, enabled: bool) -> Self {
         self.retain_failures = enabled;
         self
     }
@@ -455,10 +439,7 @@ impl ParallelConfig {
     /// This should generally remain `false` for deterministic quality
     /// optimization.
     #[must_use]
-    pub const fn with_stop_after_first_success(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_stop_after_first_success(mut self, enabled: bool) -> Self {
         self.stop_after_first_success = enabled;
         self
     }
@@ -467,17 +448,13 @@ impl ParallelConfig {
     pub fn validate(&self) -> Result<(), RoutingError> {
         if self.trials == 0 {
             return Err(RoutingError::InvalidConfiguration {
-                message:
-                    "parallel routing requires at least one trial"
-                        .to_string(),
+                message: "parallel routing requires at least one trial".to_string(),
             });
         }
 
         if self.max_trials == 0 {
             return Err(RoutingError::InvalidConfiguration {
-                message:
-                    "parallel routing max_trials must be greater than zero"
-                        .to_string(),
+                message: "parallel routing max_trials must be greater than zero".to_string(),
             });
         }
 
@@ -492,9 +469,7 @@ impl ParallelConfig {
 
         if self.max_workers == 0 {
             return Err(RoutingError::InvalidConfiguration {
-                message:
-                    "parallel routing max_workers must be greater than zero"
-                        .to_string(),
+                message: "parallel routing max_workers must be greater than zero".to_string(),
             });
         }
 
@@ -509,9 +484,7 @@ impl ParallelConfig {
 
         if self.workers == 0 {
             return Err(RoutingError::InvalidConfiguration {
-                message:
-                    "parallel routing workers must be greater than zero"
-                        .to_string(),
+                message: "parallel routing workers must be greater than zero".to_string(),
             });
         }
 
@@ -524,13 +497,10 @@ impl ParallelConfig {
             });
         }
 
-        if self.deterministic
-            && self.stop_after_first_success
-        {
+        if self.deterministic && self.stop_after_first_success {
             return Err(RoutingError::InvalidConfiguration {
-                message:
-                    "deterministic parallel routing cannot use stop_after_first_success"
-                        .to_string(),
+                message: "deterministic parallel routing cannot use stop_after_first_success"
+                    .to_string(),
             });
         }
 
@@ -568,19 +538,12 @@ impl ParallelConfig {
 /// The trial index is therefore part of the seed derivation rather than the
 /// order in which a worker happens to execute.
 #[must_use]
-pub const fn derive_trial_seed(
-    base_seed: u64,
-    trial_index: usize,
-) -> u64 {
-    let mut value = base_seed
-        ^ (trial_index as u64)
-            .wrapping_add(0x9E37_79B9_7F4A_7C15);
+pub const fn derive_trial_seed(base_seed: u64, trial_index: usize) -> u64 {
+    let mut value = base_seed ^ (trial_index as u64).wrapping_add(0x9E37_79B9_7F4A_7C15);
 
-    value = (value ^ (value >> 30))
-        .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    value = (value ^ (value >> 27))
-        .wrapping_mul(0x94D0_49BB_1331_11EB);
+    value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     value ^ (value >> 31)
 }
@@ -589,14 +552,9 @@ pub const fn derive_trial_seed(
 ///
 /// If no base seed is supplied, `None` is returned.
 #[must_use]
-pub const fn trial_seed(
-    base_seed: Option<u64>,
-    trial_index: usize,
-) -> Option<u64> {
+pub const fn trial_seed(base_seed: Option<u64>, trial_index: usize) -> Option<u64> {
     match base_seed {
-        Some(seed) => {
-            Some(derive_trial_seed(seed, trial_index))
-        }
+        Some(seed) => Some(derive_trial_seed(seed, trial_index)),
         None => None,
     }
 }
@@ -676,12 +634,10 @@ impl ParallelRoutingReport {
 
     /// Returns successful results without consuming the report.
     #[must_use]
-    pub fn successful_results(
-        &self,
-    ) -> impl Iterator<Item = &RoutingResult> {
-        self.outcomes.iter().filter_map(|outcome| {
-            outcome.result.as_ref().ok()
-        })
+    pub fn successful_results(&self) -> impl Iterator<Item = &RoutingResult> {
+        self.outcomes
+            .iter()
+            .filter_map(|outcome| outcome.result.as_ref().ok())
     }
 }
 
@@ -712,9 +668,7 @@ impl ParallelRoutingReport {
 ///     router.route(... )
 /// });
 /// ```
-pub type RoutingTrialFn = dyn Fn(usize) -> Result<RoutingResult, RoutingError>
-    + Send
-    + Sync;
+pub type RoutingTrialFn = dyn Fn(usize) -> Result<RoutingResult, RoutingError> + Send + Sync;
 
 // =============================================================================
 // Parallel router
@@ -731,10 +685,7 @@ pub struct ParallelRouter {
 }
 
 impl fmt::Debug for ParallelRouter {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ParallelRouter")
             .field("router", &self.router)
@@ -746,19 +697,13 @@ impl fmt::Debug for ParallelRouter {
 impl ParallelRouter {
     /// Creates a parallel executor around an existing routing engine.
     #[must_use]
-    pub fn new(
-        router: Arc<QuantumRouter>,
-        config: ParallelConfig,
-    ) -> Self {
+    pub fn new(router: Arc<QuantumRouter>, config: ParallelConfig) -> Self {
         Self { router, config }
     }
 
     /// Creates a parallel executor from an owned routing engine.
     #[must_use]
-    pub fn from_router(
-        router: QuantumRouter,
-        config: ParallelConfig,
-    ) -> Self {
+    pub fn from_router(router: QuantumRouter, config: ParallelConfig) -> Self {
         Self {
             router: Arc::new(router),
             config,
@@ -779,10 +724,7 @@ impl ParallelRouter {
 
     /// Replaces the parallel configuration.
     #[must_use]
-    pub fn with_config(
-        mut self,
-        config: ParallelConfig,
-    ) -> Self {
+    pub fn with_config(mut self, config: ParallelConfig) -> Self {
         self.config = config;
         self
     }
@@ -791,25 +733,17 @@ impl ParallelRouter {
     ///
     /// This is the convenience API for callers that do not need failed-trial
     /// diagnostics.
-    pub fn run<F>(
-        &self,
-        trial: F,
-    ) -> Result<RoutingResult, RoutingError>
+    pub fn run<F>(&self, trial: F) -> Result<RoutingResult, RoutingError>
     where
-        F: Fn(usize) -> Result<RoutingResult, RoutingError>
-            + Send
-            + Sync
-            + 'static,
+        F: Fn(usize) -> Result<RoutingResult, RoutingError> + Send + Sync + 'static,
     {
         let report = self.run_with_report(trial)?;
 
-        report.best.ok_or_else(|| {
-            RoutingError::UnsupportedAlgorithm {
-                algorithm:
-                    "parallel routing produced no successful trial"
-                        .to_string(),
-            }
-        })
+        report
+            .best
+            .ok_or_else(|| RoutingError::UnsupportedAlgorithm {
+                algorithm: "parallel routing produced no successful trial".to_string(),
+            })
     }
 
     /// Executes independent routing trials and returns the complete report.
@@ -817,26 +751,17 @@ impl ParallelRouter {
     /// Trial execution order is intentionally not used for ranking.
     ///
     /// Every outcome is associated with its stable trial index.
-    pub fn run_with_report<F>(
-        &self,
-        trial: F,
-    ) -> Result<ParallelRoutingReport, RoutingError>
+    pub fn run_with_report<F>(&self, trial: F) -> Result<ParallelRoutingReport, RoutingError>
     where
-        F: Fn(usize) -> Result<RoutingResult, RoutingError>
-            + Send
-            + Sync
-            + 'static,
+        F: Fn(usize) -> Result<RoutingResult, RoutingError> + Send + Sync + 'static,
     {
         self.config.validate()?;
 
-        let workers =
-            self.config.effective_workers()?;
+        let workers = self.config.effective_workers()?;
 
-        let trial_fn: Arc<RoutingTrialFn> =
-            Arc::new(trial);
+        let trial_fn: Arc<RoutingTrialFn> = Arc::new(trial);
 
-        let (sender, receiver) =
-            mpsc::channel::<ParallelTrialOutcome>();
+        let (sender, receiver) = mpsc::channel::<ParallelTrialOutcome>();
 
         let mut handles = Vec::with_capacity(workers);
 
@@ -852,18 +777,12 @@ impl ParallelRouter {
             let trial_count = self.config.trials;
 
             let handle = thread::Builder::new()
-                .name(format!(
-                    "zamani-routing-{}",
-                    worker_index
-                ))
+                .name(format!("zamani-routing-{}", worker_index))
                 .spawn(move || {
                     let mut index = worker_index;
 
                     while index < trial_count {
-                        let outcome = run_one_trial(
-                            index,
-                            trial_fn.as_ref(),
-                        );
+                        let outcome = run_one_trial(index, trial_fn.as_ref());
 
                         if sender.send(outcome).is_err() {
                             // The receiver has disappeared. There is no useful
@@ -872,27 +791,19 @@ impl ParallelRouter {
                             break;
                         }
 
-                        index = match index.checked_add(
-                            worker_count_for_stride(
-                                worker_index,
-                                trial_count,
-                            ),
-                        ) {
+                        index = match index
+                            .checked_add(worker_count_for_stride(worker_index, trial_count))
+                        {
                             Some(next) => next,
                             None => break,
                         };
                     }
                 })
-                .map_err(|error| {
-                    RoutingError::InternalInvariantViolation {
-                        message: Box::leak(
-                            format!(
-                                "failed to spawn parallel routing worker: {}",
-                                error
-                            )
+                .map_err(|error| RoutingError::InternalInvariantViolation {
+                    message: Box::leak(
+                        format!("failed to spawn parallel routing worker: {}", error)
                             .into_boxed_str(),
-                        ),
-                    }
+                    ),
                 })?;
 
             handles.push(handle);
@@ -902,8 +813,7 @@ impl ParallelRouter {
         // workers have completed and dropped their sender clones.
         drop(sender);
 
-        let mut outcomes =
-            Vec::with_capacity(self.config.trials);
+        let mut outcomes = Vec::with_capacity(self.config.trials);
 
         for outcome in receiver {
             outcomes.push(outcome);
@@ -911,28 +821,20 @@ impl ParallelRouter {
 
         for handle in handles {
             if handle.join().is_err() {
-                return Err(
-                    RoutingError::InternalInvariantViolation {
-                        message:
-                            "parallel routing worker panicked",
-                    },
-                );
+                return Err(RoutingError::InternalInvariantViolation {
+                    message: "parallel routing worker panicked",
+                });
             }
         }
 
         // The worker-stride execution order is not semantically relevant.
         // Sorting by trial index makes the report reproducible.
-        outcomes.sort_by_key(|outcome| {
-            outcome.trial_index
-        });
+        outcomes.sort_by_key(|outcome| outcome.trial_index);
 
         if outcomes.len() != self.config.trials {
-            return Err(
-                RoutingError::InternalInvariantViolation {
-                    message:
-                        "parallel routing did not produce one outcome per requested trial",
-                },
-            );
+            return Err(RoutingError::InternalInvariantViolation {
+                message: "parallel routing did not produce one outcome per requested trial",
+            });
         }
 
         let successful_trials = outcomes
@@ -940,29 +842,19 @@ impl ParallelRouter {
             .filter(|outcome| outcome.is_success())
             .count();
 
-        let failed_trials =
-            outcomes.len() - successful_trials;
+        let failed_trials = outcomes.len() - successful_trials;
 
         if successful_trials == 0 {
-            return Err(
-                aggregate_trial_failure(&outcomes),
-            );
+            return Err(aggregate_trial_failure(&outcomes));
         }
 
-        let best = select_best_result(
-            outcomes
-                .iter()
-                .filter_map(|outcome| {
-                    outcome.result.as_ref().ok().map(
-                        |result| {
-                            (
-                                outcome.trial_index,
-                                result,
-                            )
-                        },
-                    )
-                }),
-        )
+        let best = select_best_result(outcomes.iter().filter_map(|outcome| {
+            outcome
+                .result
+                .as_ref()
+                .ok()
+                .map(|result| (outcome.trial_index, result))
+        }))
         .map(|(_, result)| result.clone());
 
         Ok(ParallelRoutingReport {
@@ -988,10 +880,7 @@ impl ParallelRouter {
 /// With `workers <= usize::MAX` and `worker_index < workers`, the worker count
 /// is represented directly by the configured worker ceiling.
 #[must_use]
-fn worker_count_for_stride(
-    worker_index: usize,
-    trial_count: usize,
-) -> usize {
+fn worker_count_for_stride(worker_index: usize, trial_count: usize) -> usize {
     // The actual worker count is not derivable from these two values in the
     // general case. The execution path therefore uses a conservative stride
     // of one when it cannot infer a larger value.
@@ -1015,10 +904,7 @@ fn worker_count_for_stride(
 ///
 /// The helper exists primarily to make trial invocation a single auditable
 /// boundary.
-fn run_one_trial(
-    trial_index: usize,
-    trial: &RoutingTrialFn,
-) -> ParallelTrialOutcome {
+fn run_one_trial(trial_index: usize, trial: &RoutingTrialFn) -> ParallelTrialOutcome {
     let result = trial(trial_index);
 
     ParallelTrialOutcome {
@@ -1042,20 +928,13 @@ fn run_one_trial(
 ///
 /// The final trial-index tie-break is essential: two identical candidates must
 /// not have a winner chosen according to thread completion order.
-fn select_best_result<'a, I>(
-    candidates: I,
-) -> Option<(usize, &'a RoutingResult)>
+fn select_best_result<'a, I>(candidates: I) -> Option<(usize, &'a RoutingResult)>
 where
     I: IntoIterator<Item = (usize, &'a RoutingResult)>,
 {
-    candidates.into_iter().min_by(|left, right| {
-        compare_results(
-            left.0,
-            left.1,
-            right.0,
-            right.1,
-        )
-    })
+    candidates
+        .into_iter()
+        .min_by(|left, right| compare_results(left.0, left.1, right.0, right.1))
 }
 
 /// Compares two valid routing results.
@@ -1067,8 +946,7 @@ fn compare_results(
     right_index: usize,
     right: &RoutingResult,
 ) -> Ordering {
-    let objective_order =
-        compare_objective_quality(left, right);
+    let objective_order = compare_objective_quality(left, right);
 
     if objective_order != Ordering::Equal {
         return objective_order;
@@ -1096,10 +974,7 @@ fn compare_results(
         return order;
     }
 
-    let order = left
-        .metrics
-        .final_depth
-        .cmp(&right.metrics.final_depth);
+    let order = left.metrics.final_depth.cmp(&right.metrics.final_depth);
 
     if order != Ordering::Equal {
         return order;
@@ -1114,17 +989,11 @@ fn compare_results(
         return order;
     }
 
-    let left_duration =
-        left.metrics.estimated_execution_duration;
+    let left_duration = left.metrics.estimated_execution_duration;
 
-    let right_duration =
-        right.metrics.estimated_execution_duration;
+    let right_duration = right.metrics.estimated_execution_duration;
 
-    let order =
-        compare_optional_duration(
-            left_duration,
-            right_duration,
-        );
+    let order = compare_optional_duration(left_duration, right_duration);
 
     if order != Ordering::Equal {
         return order;
@@ -1153,54 +1022,36 @@ fn compare_results(
 }
 
 /// Compares candidates according to their declared objective.
-fn compare_objective_quality(
-    left: &RoutingResult,
-    right: &RoutingResult,
-) -> Ordering {
+fn compare_objective_quality(left: &RoutingResult, right: &RoutingResult) -> Ordering {
     match left.objective {
         RoutingObjective::SwapCount => left
             .metrics
             .inserted_swaps
             .cmp(&right.metrics.inserted_swaps),
 
-        RoutingObjective::Depth => left
-            .metrics
-            .final_depth
-            .cmp(&right.metrics.final_depth),
+        RoutingObjective::Depth => left.metrics.final_depth.cmp(&right.metrics.final_depth),
 
-        RoutingObjective::Duration => {
-            compare_optional_duration(
-                left
-                    .metrics
-                    .estimated_execution_duration,
-                right
-                    .metrics
-                    .estimated_execution_duration,
-            )
-        }
+        RoutingObjective::Duration => compare_optional_duration(
+            left.metrics.estimated_execution_duration,
+            right.metrics.estimated_execution_duration,
+        ),
 
-        RoutingObjective::Error => {
-            compare_optional_f64_lower_is_better(
-                left.metrics.estimated_error,
-                right.metrics.estimated_error,
-            )
-        }
+        RoutingObjective::Error => compare_optional_f64_lower_is_better(
+            left.metrics.estimated_error,
+            right.metrics.estimated_error,
+        ),
 
-        RoutingObjective::Fidelity => {
-            compare_optional_f64_higher_is_better(
-                left.metrics.estimated_fidelity,
-                right.metrics.estimated_fidelity,
-            )
-        }
+        RoutingObjective::Fidelity => compare_optional_f64_higher_is_better(
+            left.metrics.estimated_fidelity,
+            right.metrics.estimated_fidelity,
+        ),
 
         RoutingObjective::Weighted
         | RoutingObjective::Lexicographic
-        | RoutingObjective::Custom(_) => {
-            compare_optional_f64_lower_is_better(
-                left.metrics.objective_value,
-                right.metrics.objective_value,
-            )
-        }
+        | RoutingObjective::Custom(_) => compare_optional_f64_lower_is_better(
+            left.metrics.objective_value,
+            right.metrics.objective_value,
+        ),
     }
 }
 
@@ -1214,9 +1065,7 @@ fn compare_optional_duration(
     right: Option<std::time::Duration>,
 ) -> Ordering {
     match (left, right) {
-        (Some(left), Some(right)) => {
-            left.cmp(&right)
-        }
+        (Some(left), Some(right)) => left.cmp(&right),
 
         (Some(_), None) => Ordering::Less,
         (None, Some(_)) => Ordering::Greater,
@@ -1232,30 +1081,19 @@ fn compare_optional_duration(
 ///
 /// This function deliberately avoids `partial_cmp(...).unwrap()` so NaN can
 /// never panic the routing engine.
-fn compare_optional_f64_lower_is_better(
-    left: Option<f64>,
-    right: Option<f64>,
-) -> Ordering {
+fn compare_optional_f64_lower_is_better(left: Option<f64>, right: Option<f64>) -> Ordering {
     match (left, right) {
-        (Some(left), Some(right)) => {
-            compare_f64_lower_is_better(left, right)
-        }
+        (Some(left), Some(right)) => compare_f64_lower_is_better(left, right),
 
-        (Some(value), None) if value.is_finite() => {
-            Ordering::Less
-        }
+        (Some(value), None) if value.is_finite() => Ordering::Less,
 
-        (None, Some(value)) if value.is_finite() => {
-            Ordering::Greater
-        }
+        (None, Some(value)) if value.is_finite() => Ordering::Greater,
 
-        (Some(left), Some(right)) => {
-            match (left.is_finite(), right.is_finite()) {
-                (true, false) => Ordering::Less,
-                (false, true) => Ordering::Greater,
-                _ => Ordering::Equal,
-            }
-        }
+        (Some(left), Some(right)) => match (left.is_finite(), right.is_finite()) {
+            (true, false) => Ordering::Less,
+            (false, true) => Ordering::Greater,
+            _ => Ordering::Equal,
+        },
 
         (None, None) => Ordering::Equal,
 
@@ -1267,30 +1105,19 @@ fn compare_optional_f64_lower_is_better(
 /// Compares optional floating-point values where higher is better.
 ///
 /// Non-finite values are treated as worse than finite values.
-fn compare_optional_f64_higher_is_better(
-    left: Option<f64>,
-    right: Option<f64>,
-) -> Ordering {
+fn compare_optional_f64_higher_is_better(left: Option<f64>, right: Option<f64>) -> Ordering {
     match (left, right) {
-        (Some(left), Some(right)) => {
-            compare_f64_higher_is_better(left, right)
-        }
+        (Some(left), Some(right)) => compare_f64_higher_is_better(left, right),
 
-        (Some(value), None) if value.is_finite() => {
-            Ordering::Less
-        }
+        (Some(value), None) if value.is_finite() => Ordering::Less,
 
-        (None, Some(value)) if value.is_finite() => {
-            Ordering::Greater
-        }
+        (None, Some(value)) if value.is_finite() => Ordering::Greater,
 
-        (Some(left), Some(right)) => {
-            match (left.is_finite(), right.is_finite()) {
-                (true, false) => Ordering::Less,
-                (false, true) => Ordering::Greater,
-                _ => Ordering::Equal,
-            }
-        }
+        (Some(left), Some(right)) => match (left.is_finite(), right.is_finite()) {
+            (true, false) => Ordering::Less,
+            (false, true) => Ordering::Greater,
+            _ => Ordering::Equal,
+        },
 
         (None, None) => Ordering::Equal,
 
@@ -1300,14 +1127,9 @@ fn compare_optional_f64_higher_is_better(
 }
 
 /// Total comparison for finite/invalid lower-is-better values.
-fn compare_f64_lower_is_better(
-    left: f64,
-    right: f64,
-) -> Ordering {
+fn compare_f64_lower_is_better(left: f64, right: f64) -> Ordering {
     match (left.is_finite(), right.is_finite()) {
-        (true, true) => left
-            .partial_cmp(&right)
-            .unwrap_or(Ordering::Equal),
+        (true, true) => left.partial_cmp(&right).unwrap_or(Ordering::Equal),
 
         (true, false) => Ordering::Less,
 
@@ -1318,14 +1140,9 @@ fn compare_f64_lower_is_better(
 }
 
 /// Total comparison for finite/invalid higher-is-better values.
-fn compare_f64_higher_is_better(
-    left: f64,
-    right: f64,
-) -> Ordering {
+fn compare_f64_higher_is_better(left: f64, right: f64) -> Ordering {
     match (left.is_finite(), right.is_finite()) {
-        (true, true) => right
-            .partial_cmp(&left)
-            .unwrap_or(Ordering::Equal),
+        (true, true) => right.partial_cmp(&left).unwrap_or(Ordering::Equal),
 
         (true, false) => Ordering::Less,
 
@@ -1343,9 +1160,7 @@ fn compare_f64_higher_is_better(
 ///
 /// The first failure in trial-index order is selected as the canonical error.
 /// This is deterministic and avoids exposing thread completion order.
-fn aggregate_trial_failure(
-    outcomes: &[ParallelTrialOutcome],
-) -> RoutingError {
+fn aggregate_trial_failure(outcomes: &[ParallelTrialOutcome]) -> RoutingError {
     for outcome in outcomes {
         if let Err(error) = &outcome.result {
             return clone_routing_error(error);
@@ -1353,8 +1168,7 @@ fn aggregate_trial_failure(
     }
 
     RoutingError::InternalInvariantViolation {
-        message:
-            "parallel routing reported zero successful trials but contained no failure",
+        message: "parallel routing reported zero successful trials but contained no failure",
     }
 }
 
@@ -1364,9 +1178,7 @@ fn aggregate_trial_failure(
 /// diagnostic data. This helper keeps `parallel.rs` independent of the error
 /// implementation's internal representation by using its public clone
 /// contract where available.
-fn clone_routing_error(
-    error: &RoutingError,
-) -> RoutingError {
+fn clone_routing_error(error: &RoutingError) -> RoutingError {
     error.clone()
 }
 
@@ -1391,8 +1203,7 @@ pub fn trial_configuration(
 ) -> RoutingConfig {
     let mut trial_config = config.clone();
 
-    trial_config.seed =
-        trial_seed(base_seed, trial_index);
+    trial_config.seed = trial_seed(base_seed, trial_index);
 
     trial_config
 }
@@ -1403,9 +1214,7 @@ pub fn trial_configuration(
 /// This does not guarantee that the concrete algorithm implementation is
 /// thread-safe. That remains enforced by the caller's `Send + Sync` boundary.
 #[must_use]
-pub fn supports_parallel_trials(
-    config: &RoutingConfig,
-) -> bool {
+pub fn supports_parallel_trials(config: &RoutingConfig) -> bool {
     config.limits.sabre_trials > 1
         || config.limits.layout_trials > 1
         || matches!(
@@ -1426,9 +1235,7 @@ pub fn supports_parallel_trials(
 ///
 /// The function does not modify `RoutingConfig`.
 #[must_use]
-pub fn parallel_config_from_routing(
-    config: &RoutingConfig,
-) -> ParallelConfig {
+pub fn parallel_config_from_routing(config: &RoutingConfig) -> ParallelConfig {
     let trials = if config.limits.sabre_trials > 1 {
         config.limits.sabre_trials
     } else {
@@ -1486,121 +1293,85 @@ mod tests {
 
     #[test]
     fn zero_trials_are_rejected() {
-        let config =
-            ParallelConfig::default().with_trials(0);
+        let config = ParallelConfig::default().with_trials(0);
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn zero_workers_are_rejected() {
-        let config =
-            ParallelConfig::default().with_workers(0);
+        let config = ParallelConfig::default().with_workers(0);
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn worker_limit_is_enforced() {
-        let config =
-            ParallelConfig::default()
-                .with_workers(4)
-                .with_max_workers(2);
+        let config = ParallelConfig::default()
+            .with_workers(4)
+            .with_max_workers(2);
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn trial_limit_is_enforced() {
-        let config =
-            ParallelConfig::default()
-                .with_trials(10)
-                .with_max_trials(5);
+        let config = ParallelConfig::default().with_trials(10).with_max_trials(5);
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn deterministic_mode_rejects_early_stop() {
-        let config =
-            ParallelConfig::default()
-                .with_stop_after_first_success(true);
+        let config = ParallelConfig::default().with_stop_after_first_success(true);
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn trial_seed_is_stable() {
-        let first =
-            derive_trial_seed(42, 7);
+        let first = derive_trial_seed(42, 7);
 
-        let second =
-            derive_trial_seed(42, 7);
+        let second = derive_trial_seed(42, 7);
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn trial_seeds_are_index_sensitive() {
-        let first =
-            derive_trial_seed(42, 0);
+        let first = derive_trial_seed(42, 0);
 
-        let second =
-            derive_trial_seed(42, 1);
+        let second = derive_trial_seed(42, 1);
 
         assert_ne!(first, second);
     }
 
     #[test]
     fn trial_seed_none_stays_none() {
-        assert_eq!(
-            trial_seed(None, 10),
-            None
-        );
+        assert_eq!(trial_seed(None, 10), None);
     }
 
     #[test]
     fn trial_seed_some_is_deterministic() {
-        assert_eq!(
-            trial_seed(Some(42), 10),
-            Some(derive_trial_seed(42, 10))
-        );
+        assert_eq!(trial_seed(Some(42), 10), Some(derive_trial_seed(42, 10)));
     }
 
     #[test]
     fn floating_point_lower_comparison_is_total() {
-        assert_eq!(
-            compare_f64_lower_is_better(
-                1.0,
-                2.0
-            ),
-            Ordering::Less
-        );
+        assert_eq!(compare_f64_lower_is_better(1.0, 2.0), Ordering::Less);
 
         assert_eq!(
-            compare_f64_lower_is_better(
-                f64::NAN,
-                2.0
-            ),
+            compare_f64_lower_is_better(f64::NAN, 2.0),
             Ordering::Greater
         );
     }
 
     #[test]
     fn floating_point_higher_comparison_is_total() {
-        assert_eq!(
-            compare_f64_higher_is_better(
-                2.0,
-                1.0
-            ),
-            Ordering::Less
-        );
+        assert_eq!(compare_f64_higher_is_better(2.0, 1.0), Ordering::Less);
 
         assert_eq!(
-            compare_f64_higher_is_better(
-                f64::NAN,
-                1.0
-            ),
+            compare_f64_higher_is_better(f64::NAN, 1.0),
             Ordering::Greater
         );
     }
@@ -1608,41 +1379,28 @@ mod tests {
     #[test]
     fn missing_quality_is_worse_than_present_quality() {
         assert_eq!(
-            compare_optional_f64_lower_is_better(
-                Some(0.1),
-                None
-            ),
+            compare_optional_f64_lower_is_better(Some(0.1), None),
             Ordering::Less
         );
 
         assert_eq!(
-            compare_optional_f64_higher_is_better(
-                Some(0.9),
-                None
-            ),
+            compare_optional_f64_higher_is_better(Some(0.9), None),
             Ordering::Less
         );
     }
 
     #[test]
     fn version_helpers_are_stable() {
-        assert_eq!(
-            parallel_api_version(),
-            PARALLEL_ROUTING_API_VERSION
-        );
+        assert_eq!(parallel_api_version(), PARALLEL_ROUTING_API_VERSION);
 
-        assert_eq!(
-            parallel_version(),
-            PARALLEL_ROUTING_VERSION
-        );
+        assert_eq!(parallel_version(), PARALLEL_ROUTING_VERSION);
     }
 
     #[test]
     fn parallel_config_from_routing_is_serial_for_default_config() {
         let config = RoutingConfig::default();
 
-        let parallel =
-            parallel_config_from_routing(&config);
+        let parallel = parallel_config_from_routing(&config);
 
         assert_eq!(parallel.trials, 1);
         assert_eq!(parallel.workers, 1);
@@ -1652,69 +1410,35 @@ mod tests {
     #[test]
     fn trial_configuration_preserves_all_other_policy() {
         let config = RoutingConfig::default()
-            .with_algorithm(
-                RoutingAlgorithm::Sabre
-            )
+            .with_algorithm(RoutingAlgorithm::Sabre)
             .with_seed(1234);
 
-        let trial =
-            trial_configuration(
-                &config,
-                Some(1234),
-                3,
-            );
+        let trial = trial_configuration(&config, Some(1234), 3);
 
-        assert_eq!(
-            trial.algorithm,
-            RoutingAlgorithm::Sabre
-        );
+        assert_eq!(trial.algorithm, RoutingAlgorithm::Sabre);
 
-        assert_eq!(
-            trial.seed,
-            trial_seed(Some(1234), 3)
-        );
+        assert_eq!(trial.seed, trial_seed(Some(1234), 3));
 
-        assert_eq!(
-            trial.objective,
-            config.objective
-        );
+        assert_eq!(trial.objective, config.objective);
 
-        assert_eq!(
-            trial.verification,
-            config.verification
-        );
+        assert_eq!(trial.verification, config.verification);
     }
 
     #[test]
     fn parallel_router_can_be_constructed() {
-        let router =
-            Arc::new(QuantumRouter::new());
+        let router = Arc::new(QuantumRouter::new());
 
-        let parallel =
-            ParallelRouter::new(
-                router,
-                ParallelConfig::default(),
-            );
+        let parallel = ParallelRouter::new(router, ParallelConfig::default());
 
-        assert_eq!(
-            parallel.config().trials,
-            1
-        );
+        assert_eq!(parallel.config().trials, 1);
     }
 
     #[test]
     fn supports_parallel_trials_detects_sabre_trials() {
-        let config =
-            RoutingConfig::default()
-                .with_algorithm(
-                    RoutingAlgorithm::Sabre
-                )
-                .with_sabre_trials(4);
+        let config = RoutingConfig::default()
+            .with_algorithm(RoutingAlgorithm::Sabre)
+            .with_sabre_trials(4);
 
-        assert!(
-            supports_parallel_trials(
-                &config
-            )
-        );
+        assert!(supports_parallel_trials(&config));
     }
 }

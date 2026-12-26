@@ -365,15 +365,9 @@ mod tests {
 
     #[test]
     fn all_serialization_boundaries_are_reachable() {
-        assert_eq!(
-            config::CONFIG_SCHEMA,
-            "zamani.quantum.optimization.config"
-        );
+        assert_eq!(config::CONFIG_SCHEMA, "zamani.quantum.optimization.config");
 
-        assert_eq!(
-            report::REPORT_SCHEMA,
-            "zamani.quantum.optimization.report"
-        );
+        assert_eq!(report::REPORT_SCHEMA, "zamani.quantum.optimization.report");
 
         assert_eq!(
             provenance::PROVENANCE_SCHEMA,

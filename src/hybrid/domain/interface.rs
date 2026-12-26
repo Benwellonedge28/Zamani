@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -79,14 +78,8 @@ use serde::{Deserialize, Serialize};
 
 use super::identity::{DomainId, DomainIdError};
 use crate::hybrid::config::{BudgetKind, HybridConfig};
-use crate::hybrid::contract::{
-    DomainContract,
-    DomainInterfaceRef,
-};
-use crate::hybrid::errors::{
-    HybridError,
-    HybridErrorCode,
-};
+use crate::hybrid::contract::{DomainContract, DomainInterfaceRef};
+use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::version::DomainContractVersion;
 
 /// The strength of a capability requirement.
@@ -164,10 +157,7 @@ impl CapabilityRequirement {
 
     /// Validate this declaration, including after deserialization.
     pub fn validate(&self) -> Result<(), HybridError> {
-        validate_namespaced_identifier(
-            "capability",
-            &self.capability,
-        )?;
+        validate_namespaced_identifier("capability", &self.capability)?;
 
         if let Some(rationale) = &self.rationale {
             validate_nonempty_text("capability rationale", rationale)?;
@@ -192,9 +182,7 @@ pub struct EffectRef {
 
 impl EffectRef {
     /// Construct an effect reference.
-    pub fn new(
-        identifier: impl Into<String>,
-    ) -> Result<Self, HybridError> {
+    pub fn new(identifier: impl Into<String>) -> Result<Self, HybridError> {
         let value = Self {
             identifier: identifier.into(),
         };
@@ -289,10 +277,7 @@ pub struct PortabilityDeclaration {
 
 impl PortabilityDeclaration {
     /// Construct portability metadata.
-    pub fn new(
-        level: PortabilityLevel,
-        rationale: Option<String>,
-    ) -> Result<Self, HybridError> {
+    pub fn new(level: PortabilityLevel, rationale: Option<String>) -> Result<Self, HybridError> {
         let value = Self { level, rationale };
         value.validate()?;
         Ok(value)
@@ -360,9 +345,7 @@ impl VersionCompatibilityPolicy {
                     && requested.minor() == offered.minor()
                     && requested.patch() == offered.patch()
             }
-            Self::SameMajorRequiresValidation => {
-                requested.major() == offered.major()
-            }
+            Self::SameMajorRequiresValidation => requested.major() == offered.major(),
             Self::ExplicitAdapterRequired => {
                 requested.major() == offered.major()
                     && requested.minor() == offered.minor()
@@ -409,8 +392,7 @@ impl DomainInterface {
         version_policy: VersionCompatibilityPolicy,
         portability: PortabilityDeclaration,
     ) -> Result<Self, HybridError> {
-        let domain = DomainId::new(contract.interface().domain())
-            .map_err(domain_id_error)?;
+        let domain = DomainId::new(contract.interface().domain()).map_err(domain_id_error)?;
 
         let value = Self {
             contract,
@@ -494,10 +476,8 @@ impl DomainInterface {
         self.contract.validate()?;
         self.portability.validate()?;
 
-        let canonical_domain = DomainId::new(
-            self.contract.interface().domain(),
-        )
-        .map_err(domain_id_error)?;
+        let canonical_domain =
+            DomainId::new(self.contract.interface().domain()).map_err(domain_id_error)?;
 
         if canonical_domain != self.domain {
             return Err(invalid_contract(
@@ -524,10 +504,7 @@ impl DomainInterface {
     /// The metadata budget accounts for the underlying contract and the
     /// additional interface metadata. It is an accounting estimate, not an
     /// exact heap-size or serialized-size measurement.
-    pub fn validate_with_config(
-        &self,
-        config: &HybridConfig,
-    ) -> Result<(), HybridError> {
+    pub fn validate_with_config(&self, config: &HybridConfig) -> Result<(), HybridError> {
         self.validate()?;
 
         let mut bytes = self.contract.estimated_metadata_bytes()?;
@@ -572,9 +549,7 @@ impl DomainInterface {
     ///
     /// The returned iterator preserves declaration order. It does not
     /// resolve capability availability.
-    pub fn required_capabilities(
-        &self,
-    ) -> impl Iterator<Item = &str> {
+    pub fn required_capabilities(&self) -> impl Iterator<Item = &str> {
         self.capabilities
             .iter()
             .filter(|item| item.is_required())
@@ -582,9 +557,7 @@ impl DomainInterface {
     }
 }
 
-fn validate_unique_capabilities(
-    capabilities: &[CapabilityRequirement],
-) -> Result<(), HybridError> {
+fn validate_unique_capabilities(capabilities: &[CapabilityRequirement]) -> Result<(), HybridError> {
     for (index, capability) in capabilities.iter().enumerate() {
         if capabilities[..index]
             .iter()
@@ -600,9 +573,7 @@ fn validate_unique_capabilities(
     Ok(())
 }
 
-fn validate_unique_effects(
-    effects: &[EffectRef],
-) -> Result<(), HybridError> {
+fn validate_unique_effects(effects: &[EffectRef]) -> Result<(), HybridError> {
     for (index, effect) in effects.iter().enumerate() {
         if effects[..index]
             .iter()
@@ -618,21 +589,13 @@ fn validate_unique_effects(
     Ok(())
 }
 
-fn validate_namespaced_identifier(
-    kind: &str,
-    value: &str,
-) -> Result<(), HybridError> {
-    DomainId::new(value).map(|_| ()).map_err(|error| {
-        invalid_contract(format!(
-            "invalid {kind} identifier: {error}"
-        ))
-    })
+fn validate_namespaced_identifier(kind: &str, value: &str) -> Result<(), HybridError> {
+    DomainId::new(value)
+        .map(|_| ())
+        .map_err(|error| invalid_contract(format!("invalid {kind} identifier: {error}")))
 }
 
-fn validate_nonempty_text(
-    kind: &str,
-    value: &str,
-) -> Result<(), HybridError> {
+fn validate_nonempty_text(kind: &str, value: &str) -> Result<(), HybridError> {
     if value.trim().is_empty() {
         return Err(invalid_contract(format!(
             "{kind} must not be empty or whitespace-only"
@@ -651,15 +614,10 @@ fn invalid_contract(message: impl Into<String>) -> HybridError {
         .in_component("hybrid domain interface")
 }
 
-fn add_metadata_bytes(
-    total: &mut u128,
-    amount: usize,
-) -> Result<(), HybridError> {
+fn add_metadata_bytes(total: &mut u128, amount: usize) -> Result<(), HybridError> {
     *total = total
         .checked_add(amount as u128)
-        .ok_or_else(|| {
-            invalid_contract("interface metadata byte estimate overflowed")
-        })?;
+        .ok_or_else(|| invalid_contract("interface metadata byte estimate overflowed"))?;
 
     Ok(())
 }
@@ -669,24 +627,15 @@ mod tests {
     use super::*;
 
     use crate::hybrid::contract::{
-        DependencyDeclaration,
-        DomainContract,
-        DomainInterfaceRef,
-        InputExpectation,
-        OutputGuarantee,
-        OwnershipExpectation,
-        SemanticGuarantee,
-        GuaranteeStrength,
+        DependencyDeclaration, DomainContract, DomainInterfaceRef, GuaranteeStrength,
+        InputExpectation, OutputGuarantee, OwnershipExpectation, SemanticGuarantee,
     };
     use crate::hybrid::version::DomainContractVersion;
 
     fn sample_contract() -> DomainContract {
-        let reference = DomainInterfaceRef::new(
-            "quantum",
-            "execute",
-            DomainContractVersion::new(1, 0, 0),
-        )
-        .expect("valid interface reference");
+        let reference =
+            DomainInterfaceRef::new("quantum", "execute", DomainContractVersion::new(1, 0, 0))
+                .expect("valid interface reference");
 
         let input = InputExpectation::new(
             "input",
@@ -700,14 +649,12 @@ mod tests {
             "result",
             "zamani.result",
             OwnershipExpectation::Owned,
-            vec![
-                SemanticGuarantee::new(
-                    "quantum.measurement.result",
-                    GuaranteeStrength::Required,
-                    None,
-                )
-                .expect("valid guarantee"),
-            ],
+            vec![SemanticGuarantee::new(
+                "quantum.measurement.result",
+                GuaranteeStrength::Required,
+                None,
+            )
+            .expect("valid guarantee")],
         )
         .expect("valid output");
 
@@ -724,18 +671,13 @@ mod tests {
     fn sample_interface() -> DomainInterface {
         DomainInterface::new(
             sample_contract(),
-            vec![
-                CapabilityRequirement::new(
-                    "quantum.measurement",
-                    CapabilityStrength::Required,
-                    Some("Measurement is part of this operation".to_owned()),
-                )
-                .expect("valid capability"),
-            ],
-            vec![
-                EffectRef::new("quantum.measurement")
-                    .expect("valid effect"),
-            ],
+            vec![CapabilityRequirement::new(
+                "quantum.measurement",
+                CapabilityStrength::Required,
+                Some("Measurement is part of this operation".to_owned()),
+            )
+            .expect("valid capability")],
+            vec![EffectRef::new("quantum.measurement").expect("valid effect")],
             CompletionBehavior::ExplicitCompletionContract,
             FailureBehavior::Propagate,
             VersionCompatibilityPolicy::Exact,
@@ -761,22 +703,19 @@ mod tests {
     fn exposes_required_capabilities_without_claiming_availability() {
         let interface = sample_interface();
 
-        let required: Vec<_> =
-            interface.required_capabilities().collect();
+        let required: Vec<_> = interface.required_capabilities().collect();
 
         assert_eq!(required, vec!["quantum.measurement"]);
     }
 
     #[test]
     fn rejects_invalid_capability_identifiers() {
-        assert!(
-            CapabilityRequirement::new(
-                "Quantum Measurement",
-                CapabilityStrength::Required,
-                None,
-            )
-            .is_err()
-        );
+        assert!(CapabilityRequirement::new(
+            "Quantum Measurement",
+            CapabilityStrength::Required,
+            None,
+        )
+        .is_err());
     }
 
     #[test]
@@ -801,11 +740,8 @@ mod tests {
             CompletionBehavior::CompleteOnReturn,
             FailureBehavior::Propagate,
             VersionCompatibilityPolicy::Exact,
-            PortabilityDeclaration::new(
-                PortabilityLevel::TargetIndependent,
-                None,
-            )
-            .expect("valid portability"),
+            PortabilityDeclaration::new(PortabilityLevel::TargetIndependent, None)
+                .expect("valid portability"),
         );
 
         assert!(result.is_err());

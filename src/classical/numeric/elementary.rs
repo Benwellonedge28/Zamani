@@ -1,4 +1,3 @@
-
 //! Zamani classical numeric elementary functions.
 //!
 //! File: src/classical/numeric/elementary.rs
@@ -67,10 +66,7 @@
 
 use core::fmt;
 
-use crate::quantum::ir::classical::float::{
-    ClassicalFloat,
-    ClassicalFloatError,
-};
+use crate::quantum::ir::classical::float::{ClassicalFloat, ClassicalFloatError};
 
 /// Elementary unary mathematical functions.
 ///
@@ -242,33 +238,19 @@ pub fn evaluate_unary(
 
         ElementaryFunction::Signum => Ok(value.signum()),
 
-        ElementaryFunction::Sqrt => {
-            value.sqrt().map_err(ElementaryError::Float)
-        }
+        ElementaryFunction::Sqrt => value.sqrt().map_err(ElementaryError::Float),
 
-        ElementaryFunction::Exp => {
-            value.exp().map_err(ElementaryError::Float)
-        }
+        ElementaryFunction::Exp => value.exp().map_err(ElementaryError::Float),
 
-        ElementaryFunction::Ln => {
-            value.ln().map_err(ElementaryError::Float)
-        }
+        ElementaryFunction::Ln => value.ln().map_err(ElementaryError::Float),
 
-        ElementaryFunction::Log10 => {
-            value.log10().map_err(ElementaryError::Float)
-        }
+        ElementaryFunction::Log10 => value.log10().map_err(ElementaryError::Float),
 
-        ElementaryFunction::Sin => {
-            value.sin().map_err(ElementaryError::Float)
-        }
+        ElementaryFunction::Sin => value.sin().map_err(ElementaryError::Float),
 
-        ElementaryFunction::Cos => {
-            value.cos().map_err(ElementaryError::Float)
-        }
+        ElementaryFunction::Cos => value.cos().map_err(ElementaryError::Float),
 
-        ElementaryFunction::Tan => {
-            value.tan().map_err(ElementaryError::Float)
-        }
+        ElementaryFunction::Tan => value.tan().map_err(ElementaryError::Float),
 
         ElementaryFunction::Asin => {
             if !(-1.0..=1.0).contains(&raw) {
@@ -286,9 +268,7 @@ pub fn evaluate_unary(
             value.acos().map_err(ElementaryError::Float)
         }
 
-        ElementaryFunction::Atan => {
-            value.atan().map_err(ElementaryError::Float)
-        }
+        ElementaryFunction::Atan => value.atan().map_err(ElementaryError::Float),
 
         ElementaryFunction::Floor => Ok(value.floor()),
 
@@ -323,25 +303,15 @@ pub fn evaluate_unary(
             checked_result(raw.ln_1p())
         }
 
-        ElementaryFunction::Expm1 => {
-            checked_result(raw.exp_m1())
-        }
+        ElementaryFunction::Expm1 => checked_result(raw.exp_m1()),
 
-        ElementaryFunction::Sinh => {
-            checked_result(raw.sinh())
-        }
+        ElementaryFunction::Sinh => checked_result(raw.sinh()),
 
-        ElementaryFunction::Cosh => {
-            checked_result(raw.cosh())
-        }
+        ElementaryFunction::Cosh => checked_result(raw.cosh()),
 
-        ElementaryFunction::Tanh => {
-            checked_result(raw.tanh())
-        }
+        ElementaryFunction::Tanh => checked_result(raw.tanh()),
 
-        ElementaryFunction::Asinh => {
-            checked_result(raw.asinh())
-        }
+        ElementaryFunction::Asinh => checked_result(raw.asinh()),
 
         ElementaryFunction::Acosh => {
             if raw < 1.0 {
@@ -381,17 +351,11 @@ pub fn evaluate_binary(
 
         BinaryElementaryFunction::Max => Ok(lhs.max(rhs)),
 
-        BinaryElementaryFunction::Pow => {
-            lhs.checked_powf(rhs).map_err(ElementaryError::Float)
-        }
+        BinaryElementaryFunction::Pow => lhs.checked_powf(rhs).map_err(ElementaryError::Float),
 
-        BinaryElementaryFunction::Atan2 => {
-            checked_result(left.atan2(right))
-        }
+        BinaryElementaryFunction::Atan2 => checked_result(left.atan2(right)),
 
-        BinaryElementaryFunction::Hypot => {
-            checked_result(left.hypot(right))
-        }
+        BinaryElementaryFunction::Hypot => checked_result(left.hypot(right)),
     }
 }
 
@@ -405,9 +369,7 @@ fn checked_result(value: f64) -> ElementaryResult<ClassicalFloat> {
         Ok(value) => Ok(value),
 
         Err(ClassicalFloatError::NonFinite) => {
-            Err(ElementaryError::Float(
-                ClassicalFloatError::NonFiniteResult,
-            ))
+            Err(ElementaryError::Float(ClassicalFloatError::NonFiniteResult))
         }
 
         Err(error) => Err(ElementaryError::Float(error)),
@@ -421,26 +383,17 @@ fn domain_error(function: ElementaryFunction) -> ElementaryError {
 #[cfg(test)]
 mod tests {
     use super::{
-        evaluate_binary,
-        evaluate_unary,
-        BinaryElementaryFunction,
-        ElementaryError,
+        evaluate_binary, evaluate_unary, BinaryElementaryFunction, ElementaryError,
         ElementaryFunction,
     };
 
-    use crate::quantum::ir::classical::float::{
-        ClassicalFloat,
-        ClassicalFloatError,
-    };
+    use crate::quantum::ir::classical::float::{ClassicalFloat, ClassicalFloatError};
 
     fn float(value: f64) -> ClassicalFloat {
         ClassicalFloat::new(value).expect("test input must be finite")
     }
 
-    fn result(
-        function: ElementaryFunction,
-        input: f64,
-    ) -> f64 {
+    fn result(function: ElementaryFunction, input: f64) -> f64 {
         evaluate_unary(function, float(input))
             .expect("expected finite result")
             .get()
@@ -486,25 +439,12 @@ mod tests {
     fn trigonometric_functions_use_radians() {
         let tolerance = 1.0e-12;
 
-        assert!(
-            (result(ElementaryFunction::Sin, 0.0)).abs() <= tolerance
-        );
+        assert!((result(ElementaryFunction::Sin, 0.0)).abs() <= tolerance);
+
+        assert!((result(ElementaryFunction::Cos, core::f64::consts::PI) + 1.0).abs() <= tolerance);
 
         assert!(
-            (result(
-                ElementaryFunction::Cos,
-                core::f64::consts::PI
-            ) + 1.0)
-                .abs()
-                <= tolerance
-        );
-
-        assert!(
-            (result(
-                ElementaryFunction::Atan,
-                1.0
-            ) - core::f64::consts::FRAC_PI_4)
-                .abs()
+            (result(ElementaryFunction::Atan, 1.0) - core::f64::consts::FRAC_PI_4).abs()
                 <= tolerance
         );
     }
@@ -549,9 +489,7 @@ mod tests {
     fn exponential_overflow_is_rejected() {
         assert_eq!(
             evaluate_unary(ElementaryFunction::Exp, float(1000.0)),
-            Err(ElementaryError::Float(
-                ClassicalFloatError::NonFiniteResult
-            ))
+            Err(ElementaryError::Float(ClassicalFloatError::NonFiniteResult))
         );
     }
 
@@ -579,57 +517,37 @@ mod tests {
     #[test]
     fn binary_functions_are_checked() {
         assert_eq!(
-            evaluate_binary(
-                BinaryElementaryFunction::Min,
-                float(3.0),
-                float(2.0),
-            )
-            .expect("finite result")
-            .get(),
+            evaluate_binary(BinaryElementaryFunction::Min, float(3.0), float(2.0),)
+                .expect("finite result")
+                .get(),
             2.0
         );
 
         assert_eq!(
-            evaluate_binary(
-                BinaryElementaryFunction::Max,
-                float(3.0),
-                float(2.0),
-            )
-            .expect("finite result")
-            .get(),
+            evaluate_binary(BinaryElementaryFunction::Max, float(3.0), float(2.0),)
+                .expect("finite result")
+                .get(),
             3.0
         );
 
         assert_eq!(
-            evaluate_binary(
-                BinaryElementaryFunction::Atan2,
-                float(1.0),
-                float(1.0),
-            )
-            .expect("finite result")
-            .get(),
+            evaluate_binary(BinaryElementaryFunction::Atan2, float(1.0), float(1.0),)
+                .expect("finite result")
+                .get(),
             core::f64::consts::FRAC_PI_4
         );
 
         assert_eq!(
-            evaluate_binary(
-                BinaryElementaryFunction::Hypot,
-                float(3.0),
-                float(4.0),
-            )
-            .expect("finite result")
-            .get(),
+            evaluate_binary(BinaryElementaryFunction::Hypot, float(3.0), float(4.0),)
+                .expect("finite result")
+                .get(),
             5.0
         );
 
         assert_eq!(
-            evaluate_binary(
-                BinaryElementaryFunction::Pow,
-                float(2.0),
-                float(10.0),
-            )
-            .expect("finite result")
-            .get(),
+            evaluate_binary(BinaryElementaryFunction::Pow, float(2.0), float(10.0),)
+                .expect("finite result")
+                .get(),
             1024.0
         );
     }
@@ -642,9 +560,7 @@ mod tests {
                 float(f64::MAX),
                 float(f64::MAX),
             ),
-            Err(ElementaryError::Float(
-                ClassicalFloatError::NonFiniteResult
-            ))
+            Err(ElementaryError::Float(ClassicalFloatError::NonFiniteResult))
         );
     }
 
@@ -652,19 +568,12 @@ mod tests {
     fn signed_zero_is_preserved_by_canonical_operations() {
         let negative_zero = ClassicalFloat::negative_zero();
 
-        let absolute = evaluate_unary(
-            ElementaryFunction::Abs,
-            negative_zero,
-        )
-        .expect("absolute value");
+        let absolute =
+            evaluate_unary(ElementaryFunction::Abs, negative_zero).expect("absolute value");
 
         assert!(absolute.is_positive_zero());
 
-        let signum = evaluate_unary(
-            ElementaryFunction::Signum,
-            negative_zero,
-        )
-        .expect("signum");
+        let signum = evaluate_unary(ElementaryFunction::Signum, negative_zero).expect("signum");
 
         assert!(signum.is_negative_zero());
     }

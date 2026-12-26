@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -284,10 +283,7 @@ pub struct DiagnosticLabel {
 
 impl DiagnosticLabel {
     /// Construct a source label.
-    pub fn new(
-        span: SourceSpan,
-        message: impl Into<String>,
-    ) -> Result<Self, DiagnosticBuildError> {
+    pub fn new(span: SourceSpan, message: impl Into<String>) -> Result<Self, DiagnosticBuildError> {
         let message = message.into();
         if message.trim().is_empty() {
             return Err(DiagnosticBuildError::EmptyLabelMessage);
@@ -511,11 +507,10 @@ impl Diagnostic {
         // ZuirError::new creates its code from the canonical standard registry.
         // Validation should therefore succeed; retain a safe fallback should
         // an incompatible future error implementation violate that contract.
-        let code = DiagnosticCode::new(error.code().as_str())
-            .unwrap_or_else(|_| {
-                DiagnosticCode::new("ZMN-IR-INTERNAL-DIAGNOSTIC-CODE")
-                    .expect("the built-in diagnostic code is valid")
-            });
+        let code = DiagnosticCode::new(error.code().as_str()).unwrap_or_else(|_| {
+            DiagnosticCode::new("ZMN-IR-INTERNAL-DIAGNOSTIC-CODE")
+                .expect("the built-in diagnostic code is valid")
+        });
 
         let mut diagnostic = Self {
             primary_span,
@@ -537,9 +532,7 @@ impl Diagnostic {
         }
 
         for subject in error.context().related_subjects() {
-            diagnostic
-                .notes
-                .push(format!("Related entity: {subject}"));
+            diagnostic.notes.push(format!("Related entity: {subject}"));
         }
 
         for note in error.context().notes() {
@@ -614,10 +607,7 @@ impl Diagnostic {
     }
 
     /// Add a contextual note.
-    pub fn with_note(
-        mut self,
-        note: impl Into<String>,
-    ) -> Result<Self, DiagnosticBuildError> {
+    pub fn with_note(mut self, note: impl Into<String>) -> Result<Self, DiagnosticBuildError> {
         let note = note.into();
         if note.trim().is_empty() {
             return Err(DiagnosticBuildError::EmptyNote);
@@ -628,10 +618,7 @@ impl Diagnostic {
     }
 
     /// Add remediation guidance.
-    pub fn with_help(
-        mut self,
-        help: impl Into<String>,
-    ) -> Result<Self, DiagnosticBuildError> {
+    pub fn with_help(mut self, help: impl Into<String>) -> Result<Self, DiagnosticBuildError> {
         let help = help.into();
         if help.trim().is_empty() {
             return Err(DiagnosticBuildError::EmptyHelp);
@@ -1007,7 +994,7 @@ mod tests {
     use super::*;
     use crate::zuir::ids::SourceId;
     use crate::zuir::source_map::{
-        SourceDocument, SourceDocumentKind, SourceMap, SourcePosition, SourceSpan, ColumnUnit,
+        ColumnUnit, SourceDocument, SourceDocumentKind, SourceMap, SourcePosition, SourceSpan,
     };
 
     fn source_map_with_document(length: Option<u64>) -> (SourceMap, SourceId) {
@@ -1020,8 +1007,7 @@ mod tests {
         .expect("valid source document");
 
         let mut map = SourceMap::new();
-        map.register_source(id, document)
-            .expect("register source");
+        map.register_source(id, document).expect("register source");
         (map, id)
     }
 
@@ -1029,12 +1015,7 @@ mod tests {
         SourceSpan::new(source_id, start, end, None, None).expect("valid span")
     }
 
-    fn diagnostic(
-        source_id: SourceId,
-        start: u64,
-        end: u64,
-        message: &str,
-    ) -> Diagnostic {
+    fn diagnostic(source_id: SourceId, start: u64, end: u64, message: &str) -> Diagnostic {
         Diagnostic::new(
             "ZMN-IR-TEST-DIAGNOSTIC",
             DiagnosticSeverity::Error,
@@ -1066,7 +1047,9 @@ mod tests {
     #[test]
     fn validates_spans_against_source_map() {
         let (map, source_id) = source_map_with_document(Some(8));
-        assert!(diagnostic(source_id, 2, 8, "valid").validate_against(&map).is_ok());
+        assert!(diagnostic(source_id, 2, 8, "valid")
+            .validate_against(&map)
+            .is_ok());
 
         let out_of_bounds = diagnostic(source_id, 2, 9, "invalid");
         assert!(matches!(
@@ -1099,14 +1082,8 @@ mod tests {
         assert!(bag.validate_against(&map).is_ok());
 
         let items = bag.into_vec();
-        assert_eq!(
-            items[0].primary_span().expect("span").start_byte(),
-            1
-        );
-        assert_eq!(
-            items[1].primary_span().expect("span").start_byte(),
-            10
-        );
+        assert_eq!(items[0].primary_span().expect("span").start_byte(), 1);
+        assert_eq!(items[1].primary_span().expect("span").start_byte(), 10);
     }
 
     #[test]
@@ -1158,8 +1135,8 @@ mod tests {
 
     #[test]
     fn source_positions_preserve_explicit_column_units() {
-        let position = SourcePosition::new(2, 4, ColumnUnit::UnicodeScalar)
-            .expect("valid one-based position");
+        let position =
+            SourcePosition::new(2, 4, ColumnUnit::UnicodeScalar).expect("valid one-based position");
         let json = position_to_json(position);
         assert_eq!(json["line"], 2);
         assert_eq!(json["column"], 4);

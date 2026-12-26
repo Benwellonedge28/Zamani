@@ -238,34 +238,12 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 
 use super::identity::{
-    AttributeId,
-    BlockId,
-    CalibrationId,
-    CapabilityId,
-    ChannelId,
-    CircuitId,
-    ExtensionId,
-    FrameId,
-    FunctionId,
-    ModuleId,
-    NamespaceId,
-    OperationId,
-    ParameterId,
-    ProgramId,
-    ProvenanceId,
-    PulseId,
-    RegionId,
-    ResourceId,
-    ScheduleId,
-    TypeId,
-    ValueId,
-    WaveformId,
+    AttributeId, BlockId, CalibrationId, CapabilityId, ChannelId, CircuitId, ExtensionId, FrameId,
+    FunctionId, ModuleId, NamespaceId, OperationId, ParameterId, ProgramId, ProvenanceId, PulseId,
+    RegionId, ResourceId, ScheduleId, TypeId, ValueId, WaveformId,
 };
 
-use crate::quantum::ir::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Namespace constants
@@ -468,10 +446,7 @@ pub struct AttributeKey {
 
 impl AttributeKey {
     /// Creates a validated attribute key.
-    pub fn new<N, S>(
-        namespace: N,
-        name: S,
-    ) -> Result<Self, AttributeError>
+    pub fn new<N, S>(namespace: N, name: S) -> Result<Self, AttributeError>
     where
         N: Into<String>,
         S: Into<String>,
@@ -505,11 +480,8 @@ impl AttributeKey {
     /// Returns the fully qualified name.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut result = String::with_capacity(
-            self.namespace.as_str().len()
-                + 1
-                + self.name.as_str().len(),
-        );
+        let mut result =
+            String::with_capacity(self.namespace.as_str().len() + 1 + self.name.as_str().len());
 
         result.push_str(self.namespace.as_str());
         result.push('.');
@@ -521,12 +493,7 @@ impl AttributeKey {
 
 impl fmt::Display for AttributeKey {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}",
-            self.namespace,
-            self.name
-        )
+        write!(formatter, "{}.{}", self.namespace, self.name)
     }
 }
 
@@ -592,19 +559,13 @@ impl Hash for FiniteAttributeFloat {
 }
 
 impl PartialOrd for FiniteAttributeFloat {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl Ord for FiniteAttributeFloat {
-    fn cmp(
-        &self,
-        other: &Self,
-    ) -> std::cmp::Ordering {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.0.to_bits().cmp(&other.0.to_bits())
     }
 }
@@ -825,10 +786,7 @@ impl AttributeValue {
     pub const fn is_scalar(&self) -> bool {
         !matches!(
             self,
-            Self::Array(_)
-                | Self::Tuple(_)
-                | Self::Optional(_)
-                | Self::Map(_)
+            Self::Array(_) | Self::Tuple(_) | Self::Optional(_) | Self::Map(_)
         )
     }
 
@@ -922,17 +880,13 @@ impl AttributeValue {
                 Self::UnsignedInteger(_) => 16_u64,
                 Self::Float(_) => 8_u64,
 
-                Self::String(value) => {
-                    checked_usize_to_u64(value.len())?
-                        .checked_add(8)
-                        .ok_or(AttributeError::SizeOverflow)?
-                }
+                Self::String(value) => checked_usize_to_u64(value.len())?
+                    .checked_add(8)
+                    .ok_or(AttributeError::SizeOverflow)?,
 
-                Self::Bytes(value) => {
-                    checked_usize_to_u64(value.len())?
-                        .checked_add(8)
-                        .ok_or(AttributeError::SizeOverflow)?
-                }
+                Self::Bytes(value) => checked_usize_to_u64(value.len())?
+                    .checked_add(8)
+                    .ok_or(AttributeError::SizeOverflow)?,
 
                 Self::Parameter(_)
                 | Self::Value(_)
@@ -985,8 +939,7 @@ impl AttributeValue {
                     let length = checked_usize_to_u64(values.len())?;
 
                     for (key, child) in values {
-                        let key_size =
-                            checked_usize_to_u64(key.len())?;
+                        let key_size = checked_usize_to_u64(key.len())?;
 
                         total = total
                             .checked_add(key_size)
@@ -1030,10 +983,7 @@ impl AttributeValue {
                 }
 
                 CanonicalTask::Value(value) => {
-                    push_canonical_value_tasks(
-                        value,
-                        &mut stack,
-                    );
+                    push_canonical_value_tasks(value, &mut stack);
                 }
 
                 CanonicalTask::MapEntrySeparator => {
@@ -1045,10 +995,7 @@ impl AttributeValue {
                 }
 
                 CanonicalTask::MapKey(key) => {
-                    write_escaped_string_to(
-                        &mut output,
-                        key,
-                    );
+                    write_escaped_string_to(&mut output, key);
                 }
             }
         }
@@ -1302,16 +1249,7 @@ impl From<ProvenanceId> for AttributeValue {
 // =============================================================================
 
 /// Broad category of an [`AttributeValue`].
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AttributeValueKind {
     Bool,
     Integer,
@@ -1351,10 +1289,7 @@ pub enum AttributeValueKind {
 }
 
 impl fmt::Display for AttributeValueKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
             Self::Bool => "bool",
             Self::Integer => "integer",
@@ -1422,50 +1357,29 @@ impl Attribute {
     ) -> Result<Self, AttributeError> {
         value.validate()?;
 
-        Ok(Self {
-            id,
-            key,
-            value,
-        })
+        Ok(Self { id, key, value })
     }
 
     /// Creates a marker attribute whose value is [`AttributeValue::Unit`].
-    pub fn marker(
-        id: AttributeId,
-        key: AttributeKey,
-    ) -> Result<Self, AttributeError> {
+    pub fn marker(id: AttributeId, key: AttributeKey) -> Result<Self, AttributeError> {
         Self::new(id, key, AttributeValue::Unit)
     }
 
     /// Creates a marker in the Zamani namespace.
-    pub fn zamani_marker<S>(
-        id: AttributeId,
-        name: S,
-    ) -> Result<Self, AttributeError>
+    pub fn zamani_marker<S>(id: AttributeId, name: S) -> Result<Self, AttributeError>
     where
         S: Into<String>,
     {
-        Self::marker(
-            id,
-            AttributeKey::zamani(name)?,
-        )
+        Self::marker(id, AttributeKey::zamani(name)?)
     }
 
     /// Creates a valued Zamani attribute.
-    pub fn zamani<S, V>(
-        id: AttributeId,
-        name: S,
-        value: V,
-    ) -> Result<Self, AttributeError>
+    pub fn zamani<S, V>(id: AttributeId, name: S, value: V) -> Result<Self, AttributeError>
     where
         S: Into<String>,
         V: Into<AttributeValue>,
     {
-        Self::new(
-            id,
-            AttributeKey::zamani(name)?,
-            value.into(),
-        )
+        Self::new(id, AttributeKey::zamani(name)?, value.into())
     }
 
     /// Returns the occurrence identity.
@@ -1523,11 +1437,9 @@ impl Attribute {
 
     /// Returns deterministic metadata-size accounting.
     pub fn estimated_size(&self) -> Result<u64, AttributeError> {
-        let namespace =
-            checked_usize_to_u64(self.namespace().as_str().len())?;
+        let namespace = checked_usize_to_u64(self.namespace().as_str().len())?;
 
-        let name =
-            checked_usize_to_u64(self.name().as_str().len())?;
+        let name = checked_usize_to_u64(self.name().as_str().len())?;
 
         let value = self.value.estimated_size()?;
 
@@ -1542,30 +1454,15 @@ impl Attribute {
     pub fn canonical_string(&self) -> Result<String, AttributeError> {
         let value = self.value.canonical_string()?;
 
-        Ok(format!(
-            "@{} = {}",
-            self.key,
-            value
-        ))
+        Ok(format!("@{} = {}", self.key, value))
     }
 }
 
 impl fmt::Display for Attribute {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        let value = self
-            .value
-            .canonical_string()
-            .map_err(|_| fmt::Error)?;
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let value = self.value.canonical_string().map_err(|_| fmt::Error)?;
 
-        write!(
-            formatter,
-            "@{} = {}",
-            self.key,
-            value
-        )
+        write!(formatter, "@{} = {}", self.key, value)
     }
 }
 
@@ -1631,10 +1528,7 @@ impl Attributes {
     /// - new key => inserted.
     ///
     /// No implicit overwrite is permitted.
-    pub fn insert(
-        &mut self,
-        attribute: Attribute,
-    ) -> Result<Option<Attribute>, AttributeError> {
+    pub fn insert(&mut self, attribute: Attribute) -> Result<Option<Attribute>, AttributeError> {
         attribute.validate()?;
 
         let key = attribute.key().clone();
@@ -1644,11 +1538,7 @@ impl Attributes {
                 return Ok(None);
             }
 
-            return Err(
-                AttributeError::ConflictingAttribute {
-                    key,
-                },
-            );
+            return Err(AttributeError::ConflictingAttribute { key });
         }
 
         Ok(self.values.insert(key, attribute))
@@ -1691,17 +1581,12 @@ impl Attributes {
                 Ok(SemanticInsertResult::AlreadyPresent)
             }
 
-            Some(_) => {
-                Err(AttributeError::ConflictingAttribute { key })
-            }
+            Some(_) => Err(AttributeError::ConflictingAttribute { key }),
         }
     }
 
     /// Removes an attribute by semantic key.
-    pub fn remove(
-        &mut self,
-        key: &AttributeKey,
-    ) -> Option<Attribute> {
+    pub fn remove(&mut self, key: &AttributeKey) -> Option<Attribute> {
         self.values.remove(key)
     }
 
@@ -1717,10 +1602,7 @@ impl Attributes {
 
     /// Returns an attribute by semantic key.
     #[must_use]
-    pub fn get(
-        &self,
-        key: &AttributeKey,
-    ) -> Option<&Attribute> {
+    pub fn get(&self, key: &AttributeKey) -> Option<&Attribute> {
         self.values.get(key)
     }
 
@@ -1735,65 +1617,45 @@ impl Attributes {
     }
 
     /// Returns a Zamani attribute.
-    pub fn get_zamani(
-        &self,
-        name: &str,
-    ) -> Result<Option<&Attribute>, AttributeError> {
+    pub fn get_zamani(&self, name: &str) -> Result<Option<&Attribute>, AttributeError> {
         self.get_by_name(ZAMANI_NAMESPACE, name)
     }
 
     /// Returns whether a semantic key exists.
     #[must_use]
-    pub fn contains_key(
-        &self,
-        key: &AttributeKey,
-    ) -> bool {
+    pub fn contains_key(&self, key: &AttributeKey) -> bool {
         self.values.contains_key(key)
     }
 
     /// Returns whether a namespace/name exists.
-    pub fn contains_name(
-        &self,
-        namespace: &str,
-        name: &str,
-    ) -> Result<bool, AttributeError> {
+    pub fn contains_name(&self, namespace: &str, name: &str) -> Result<bool, AttributeError> {
         Ok(self.get_by_name(namespace, name)?.is_some())
     }
 
     /// Returns attributes in deterministic key order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &Attribute> {
+    pub fn iter(&self) -> impl Iterator<Item = &Attribute> {
         self.values.values()
     }
 
     /// Returns semantic keys in deterministic order.
-    pub fn keys(
-        &self,
-    ) -> impl Iterator<Item = &AttributeKey> {
+    pub fn keys(&self) -> impl Iterator<Item = &AttributeKey> {
         self.values.keys()
     }
 
     /// Returns keyed entries in deterministic order.
-    pub fn iter_keyed(
-        &self,
-    ) -> impl Iterator<Item = (&AttributeKey, &Attribute)> {
+    pub fn iter_keyed(&self) -> impl Iterator<Item = (&AttributeKey, &Attribute)> {
         self.values.iter()
     }
 
     /// Returns the deterministic underlying map.
     #[must_use]
-    pub fn as_map(
-        &self,
-    ) -> &BTreeMap<AttributeKey, Attribute> {
+    pub fn as_map(&self) -> &BTreeMap<AttributeKey, Attribute> {
         &self.values
     }
 
     /// Consumes this collection into its deterministic map.
     #[must_use]
-    pub fn into_map(
-        self,
-    ) -> BTreeMap<AttributeKey, Attribute> {
+    pub fn into_map(self) -> BTreeMap<AttributeKey, Attribute> {
         self.values
     }
 
@@ -1814,10 +1676,7 @@ impl Attributes {
     /// Merges another collection conservatively.
     ///
     /// Existing semantic conflicts are rejected.
-    pub fn merge(
-        &mut self,
-        other: &Self,
-    ) -> Result<(), AttributeError> {
+    pub fn merge(&mut self, other: &Self) -> Result<(), AttributeError> {
         for attribute in other.iter() {
             self.insert_semantic(attribute.clone())?;
         }
@@ -1826,10 +1685,7 @@ impl Attributes {
     }
 
     /// Merges another collection with explicit replacement semantics.
-    pub fn merge_replace(
-        &mut self,
-        other: &Self,
-    ) -> Result<(), AttributeError> {
+    pub fn merge_replace(&mut self, other: &Self) -> Result<(), AttributeError> {
         for attribute in other.iter() {
             self.insert_or_replace(attribute.clone())?;
         }
@@ -1851,9 +1707,7 @@ impl Attributes {
     }
 
     /// Creates a collection from an iterator.
-    pub fn try_from_iter<I>(
-        attributes: I,
-    ) -> Result<Self, AttributeError>
+    pub fn try_from_iter<I>(attributes: I) -> Result<Self, AttributeError>
     where
         I: IntoIterator<Item = Attribute>,
     {
@@ -1870,12 +1724,7 @@ impl Attributes {
 impl<'a> IntoIterator for &'a Attributes {
     type Item = &'a Attribute;
 
-    type IntoIter =
-        std::collections::btree_map::Values<
-            'a,
-            AttributeKey,
-            Attribute,
-        >;
+    type IntoIter = std::collections::btree_map::Values<'a, AttributeKey, Attribute>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.values.values()
@@ -1885,11 +1734,7 @@ impl<'a> IntoIterator for &'a Attributes {
 impl IntoIterator for Attributes {
     type Item = Attribute;
 
-    type IntoIter =
-        std::collections::btree_map::IntoValues<
-            AttributeKey,
-            Attribute,
-        >;
+    type IntoIter = std::collections::btree_map::IntoValues<AttributeKey, Attribute>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.values.into_values()
@@ -1958,66 +1803,38 @@ pub enum AttributeError {
 }
 
 impl fmt::Display for AttributeError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyNamespace => {
-                formatter.write_str(
-                    "attribute namespace must not be empty",
-                )
-            }
+            Self::EmptyNamespace => formatter.write_str("attribute namespace must not be empty"),
 
-            Self::EmptyName => {
-                formatter.write_str(
-                    "attribute name must not be empty",
-                )
-            }
+            Self::EmptyName => formatter.write_str("attribute name must not be empty"),
 
             Self::EmptyNamespaceSegment => {
-                formatter.write_str(
-                    "attribute namespace contains an empty segment",
-                )
+                formatter.write_str("attribute namespace contains an empty segment")
             }
 
             Self::InvalidName { kind, value } => {
-                write!(
-                    formatter,
-                    "invalid {kind}: {value}"
-                )
+                write!(formatter, "invalid {kind}: {value}")
             }
 
             Self::InvalidNamespaceSegment { segment } => {
-                write!(
-                    formatter,
-                    "invalid attribute namespace segment: {segment}"
-                )
+                write!(formatter, "invalid attribute namespace segment: {segment}")
             }
 
             Self::EmptyMapKey => {
-                formatter.write_str(
-                    "attribute metadata map key must not be empty",
-                )
+                formatter.write_str("attribute metadata map key must not be empty")
             }
 
             Self::NonFiniteFloat => {
-                formatter.write_str(
-                    "attribute floating-point metadata must be finite",
-                )
+                formatter.write_str("attribute floating-point metadata must be finite")
             }
 
             Self::ConflictingAttribute { key } => {
-                write!(
-                    formatter,
-                    "conflicting attributes for semantic key {key}"
-                )
+                write!(formatter, "conflicting attributes for semantic key {key}")
             }
 
             Self::SizeOverflow => {
-                formatter.write_str(
-                    "attribute metadata size accounting overflowed",
-                )
+                formatter.write_str("attribute metadata size accounting overflowed")
             }
         }
     }
@@ -2043,10 +1860,7 @@ enum CanonicalTask<'a> {
 
 /// Pushes rendering tasks in reverse order so that the resulting output is
 /// deterministic and correctly ordered.
-fn push_canonical_value_tasks<'a>(
-    value: &'a AttributeValue,
-    stack: &mut Vec<CanonicalTask<'a>>,
-) {
+fn push_canonical_value_tasks<'a>(value: &'a AttributeValue, stack: &mut Vec<CanonicalTask<'a>>) {
     match value {
         AttributeValue::Bool(value) => {
             stack.push(if *value {
@@ -2057,32 +1871,25 @@ fn push_canonical_value_tasks<'a>(
         }
 
         AttributeValue::Integer(value) => {
-            stack.push(CanonicalTask::Text(
-                Box::leak(value.to_string().into_boxed_str()),
-            ));
+            stack.push(CanonicalTask::Text(Box::leak(
+                value.to_string().into_boxed_str(),
+            )));
         }
 
         AttributeValue::UnsignedInteger(value) => {
             let text = format!("{value}u");
-            stack.push(CanonicalTask::Text(
-                Box::leak(text.into_boxed_str()),
-            ));
+            stack.push(CanonicalTask::Text(Box::leak(text.into_boxed_str())));
         }
 
         AttributeValue::Float(value) => {
-            let text =
-                format!("float_bits(0x{:016x})", value.bits());
+            let text = format!("float_bits(0x{:016x})", value.bits());
 
-            stack.push(CanonicalTask::Text(
-                Box::leak(text.into_boxed_str()),
-            ));
+            stack.push(CanonicalTask::Text(Box::leak(text.into_boxed_str())));
         }
 
         AttributeValue::String(value) => {
             let text = canonical_escaped_string(value);
-            stack.push(CanonicalTask::Text(
-                Box::leak(text.into_boxed_str()),
-            ));
+            stack.push(CanonicalTask::Text(Box::leak(text.into_boxed_str())));
         }
 
         AttributeValue::Bytes(value) => {
@@ -2091,233 +1898,108 @@ fn push_canonical_value_tasks<'a>(
             for byte in value {
                 use std::fmt::Write;
 
-                let _ = write!(
-                    &mut text,
-                    "{byte:02x}"
-                );
+                let _ = write!(&mut text, "{byte:02x}");
             }
 
             text.push(')');
 
-            stack.push(CanonicalTask::Text(
-                Box::leak(text.into_boxed_str()),
-            ));
+            stack.push(CanonicalTask::Text(Box::leak(text.into_boxed_str())));
         }
 
         AttributeValue::Parameter(value) => {
-            push_identity_text(
-                stack,
-                "parameter(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "parameter(", value, ")");
         }
 
         AttributeValue::Value(value) => {
-            push_identity_text(
-                stack,
-                "value(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "value(", value, ")");
         }
 
         AttributeValue::Qubit(value) => {
-            push_identity_text(
-                stack,
-                "qubit(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "qubit(", value, ")");
         }
 
         AttributeValue::PhysicalQubit(value) => {
-            push_identity_text(
-                stack,
-                "physical_qubit(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "physical_qubit(", value, ")");
         }
 
         AttributeValue::Type(value) => {
-            push_identity_text(
-                stack,
-                "type(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "type(", value, ")");
         }
 
         AttributeValue::Attribute(value) => {
-            push_identity_text(
-                stack,
-                "attribute(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "attribute(", value, ")");
         }
 
         AttributeValue::Program(value) => {
-            push_identity_text(
-                stack,
-                "program(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "program(", value, ")");
         }
 
         AttributeValue::Circuit(value) => {
-            push_identity_text(
-                stack,
-                "circuit(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "circuit(", value, ")");
         }
 
         AttributeValue::Module(value) => {
-            push_identity_text(
-                stack,
-                "module(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "module(", value, ")");
         }
 
         AttributeValue::Namespace(value) => {
-            push_identity_text(
-                stack,
-                "namespace(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "namespace(", value, ")");
         }
 
         AttributeValue::Region(value) => {
-            push_identity_text(
-                stack,
-                "region(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "region(", value, ")");
         }
 
         AttributeValue::Block(value) => {
-            push_identity_text(
-                stack,
-                "block(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "block(", value, ")");
         }
 
         AttributeValue::Operation(value) => {
-            push_identity_text(
-                stack,
-                "operation(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "operation(", value, ")");
         }
 
         AttributeValue::Pulse(value) => {
-            push_identity_text(
-                stack,
-                "pulse(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "pulse(", value, ")");
         }
 
         AttributeValue::Waveform(value) => {
-            push_identity_text(
-                stack,
-                "waveform(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "waveform(", value, ")");
         }
 
         AttributeValue::Channel(value) => {
-            push_identity_text(
-                stack,
-                "channel(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "channel(", value, ")");
         }
 
         AttributeValue::Frame(value) => {
-            push_identity_text(
-                stack,
-                "frame(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "frame(", value, ")");
         }
 
         AttributeValue::Schedule(value) => {
-            push_identity_text(
-                stack,
-                "schedule(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "schedule(", value, ")");
         }
 
         AttributeValue::Resource(value) => {
-            push_identity_text(
-                stack,
-                "resource(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "resource(", value, ")");
         }
 
         AttributeValue::Capability(value) => {
-            push_identity_text(
-                stack,
-                "capability(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "capability(", value, ")");
         }
 
         AttributeValue::Calibration(value) => {
-            push_identity_text(
-                stack,
-                "calibration(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "calibration(", value, ")");
         }
 
         AttributeValue::Function(value) => {
-            push_identity_text(
-                stack,
-                "function(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "function(", value, ")");
         }
 
         AttributeValue::Extension(value) => {
-            push_identity_text(
-                stack,
-                "extension(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "extension(", value, ")");
         }
 
         AttributeValue::Provenance(value) => {
-            push_identity_text(
-                stack,
-                "provenance(",
-                value,
-                ")",
-            );
+            push_identity_text(stack, "provenance(", value, ")");
         }
 
         AttributeValue::Unit => {
@@ -2325,21 +2007,11 @@ fn push_canonical_value_tasks<'a>(
         }
 
         AttributeValue::Array(values) => {
-            push_sequence_tasks(
-                values,
-                '[',
-                ']',
-                stack,
-            );
+            push_sequence_tasks(values, '[', ']', stack);
         }
 
         AttributeValue::Tuple(values) => {
-            push_sequence_tasks(
-                values,
-                '(',
-                ')',
-                stack,
-            );
+            push_sequence_tasks(values, '(', ')', stack);
         }
 
         AttributeValue::Optional(None) => {
@@ -2355,18 +2027,13 @@ fn push_canonical_value_tasks<'a>(
         AttributeValue::Map(values) => {
             stack.push(CanonicalTask::Text("}"));
 
-            let mut entries =
-                values.iter().collect::<Vec<_>>();
+            let mut entries = values.iter().collect::<Vec<_>>();
 
             entries.reverse();
 
-            for (index, (key, value)) in
-                entries.into_iter().enumerate()
-            {
+            for (index, (key, value)) in entries.into_iter().enumerate() {
                 if index != 0 {
-                    stack.push(
-                        CanonicalTask::MapEntrySeparator,
-                    );
+                    stack.push(CanonicalTask::MapEntrySeparator);
                 }
 
                 stack.push(CanonicalTask::Value(value));
@@ -2423,36 +2090,24 @@ fn push_identity_text<T>(
 ) where
     T: fmt::Display,
 {
-    let text = format!(
-        "{prefix}{value}{suffix}"
-    );
+    let text = format!("{prefix}{value}{suffix}");
 
-    stack.push(CanonicalTask::Text(
-        Box::leak(text.into_boxed_str()),
-    ));
+    stack.push(CanonicalTask::Text(Box::leak(text.into_boxed_str())));
 }
 
 /// Produces a canonical escaped string.
 ///
 /// Escaping is deterministic and UTF-8 preserving.
 fn canonical_escaped_string(value: &str) -> String {
-    let mut result = String::with_capacity(
-        value.len() + 2,
-    );
+    let mut result = String::with_capacity(value.len() + 2);
 
-    write_escaped_string_to(
-        &mut result,
-        value,
-    );
+    write_escaped_string_to(&mut result, value);
 
     result
 }
 
 /// Appends an escaped string to a destination.
-fn write_escaped_string_to(
-    destination: &mut String,
-    value: &str,
-) {
+fn write_escaped_string_to(destination: &mut String, value: &str) {
     use std::fmt::Write;
 
     destination.push('"');
@@ -2466,11 +2121,7 @@ fn write_escaped_string_to(
             '\t' => destination.push_str("\\t"),
 
             character if character.is_control() => {
-                let _ = write!(
-                    destination,
-                    "\\u{{{:x}}}",
-                    character as u32
-                );
+                let _ = write!(destination, "\\u{{{:x}}}", character as u32);
             }
 
             character => destination.push(character),
@@ -2485,38 +2136,28 @@ fn write_escaped_string_to(
 // =============================================================================
 
 /// Validates a local attribute identifier.
-fn validate_local_name(
-    value: &str,
-) -> Result<(), AttributeError> {
+fn validate_local_name(value: &str) -> Result<(), AttributeError> {
     if value.is_empty() {
         return Err(AttributeError::EmptyName);
     }
 
-    let mut characters =
-        value.as_bytes().iter().copied();
+    let mut characters = value.as_bytes().iter().copied();
 
-    let first =
-        characters.next().ok_or(
-            AttributeError::EmptyName,
-        )?;
+    let first = characters.next().ok_or(AttributeError::EmptyName)?;
 
     if !is_identifier_start(first) {
-        return Err(
-            AttributeError::InvalidName {
-                kind: "attribute name",
-                value: value.to_owned(),
-            },
-        );
+        return Err(AttributeError::InvalidName {
+            kind: "attribute name",
+            value: value.to_owned(),
+        });
     }
 
     for byte in characters {
         if !is_identifier_continue(byte) {
-            return Err(
-                AttributeError::InvalidName {
-                    kind: "attribute name",
-                    value: value.to_owned(),
-                },
-            );
+            return Err(AttributeError::InvalidName {
+                kind: "attribute name",
+                value: value.to_owned(),
+            });
         }
     }
 
@@ -2524,41 +2165,31 @@ fn validate_local_name(
 }
 
 /// Validates a dot-qualified namespace.
-fn validate_namespace(
-    value: &str,
-) -> Result<(), AttributeError> {
+fn validate_namespace(value: &str) -> Result<(), AttributeError> {
     if value.is_empty() {
         return Err(AttributeError::EmptyNamespace);
     }
 
     for segment in value.split('.') {
         if segment.is_empty() {
-            return Err(
-                AttributeError::EmptyNamespaceSegment,
-            );
+            return Err(AttributeError::EmptyNamespaceSegment);
         }
 
-        let bytes =
-            segment.as_bytes();
+        let bytes = segment.as_bytes();
 
-        let first =
-            bytes[0];
+        let first = bytes[0];
 
         if !is_identifier_start(first) {
-            return Err(
-                AttributeError::InvalidNamespaceSegment {
-                    segment: segment.to_owned(),
-                },
-            );
+            return Err(AttributeError::InvalidNamespaceSegment {
+                segment: segment.to_owned(),
+            });
         }
 
         for byte in bytes.iter().copied().skip(1) {
             if !is_identifier_continue(byte) {
-                return Err(
-                    AttributeError::InvalidNamespaceSegment {
-                        segment: segment.to_owned(),
-                    },
-                );
+                return Err(AttributeError::InvalidNamespaceSegment {
+                    segment: segment.to_owned(),
+                });
             }
         }
     }
@@ -2568,9 +2199,7 @@ fn validate_namespace(
 
 /// ASCII identifier start.
 #[inline]
-const fn is_identifier_start(
-    byte: u8,
-) -> bool {
+const fn is_identifier_start(byte: u8) -> bool {
     matches!(
         byte,
         b'a'..=b'z'
@@ -2581,24 +2210,14 @@ const fn is_identifier_start(
 
 /// ASCII identifier continuation.
 #[inline]
-const fn is_identifier_continue(
-    byte: u8,
-) -> bool {
-    is_identifier_start(byte)
-        || matches!(
-            byte,
-            b'0'..=b'9'
-                | b'-'
-        )
+const fn is_identifier_continue(byte: u8) -> bool {
+    is_identifier_start(byte) || matches!(byte, b'0'..=b'9' | b'-')
 }
 
 /// Checked conversion from `usize` to `u64`.
 #[inline]
-fn checked_usize_to_u64(
-    value: usize,
-) -> Result<u64, AttributeError> {
-    u64::try_from(value)
-        .map_err(|_| AttributeError::SizeOverflow)
+fn checked_usize_to_u64(value: usize) -> Result<u64, AttributeError> {
+    u64::try_from(value).map_err(|_| AttributeError::SizeOverflow)
 }
 
 // =============================================================================
@@ -2611,246 +2230,134 @@ mod tests {
 
     #[test]
     fn zamani_namespace_is_canonical() {
-        let namespace =
-            AttributeNamespace::zamani();
+        let namespace = AttributeNamespace::zamani();
 
-        assert_eq!(
-            namespace.as_str(),
-            "zamani"
-        );
+        assert_eq!(namespace.as_str(), "zamani");
 
         assert!(namespace.is_zamani());
     }
 
     #[test]
     fn qualified_namespace_is_valid() {
-        let namespace =
-            AttributeNamespace::new(
-                "compiler.optimization",
-            )
-            .expect("valid namespace");
+        let namespace = AttributeNamespace::new("compiler.optimization").expect("valid namespace");
 
-        assert_eq!(
-            namespace.as_str(),
-            "compiler.optimization"
-        );
+        assert_eq!(namespace.as_str(), "compiler.optimization");
     }
 
     #[test]
     fn namespace_rejects_empty_segment() {
         assert_eq!(
-            AttributeNamespace::new(
-                "compiler..optimization",
-            ),
-            Err(
-                AttributeError::EmptyNamespaceSegment
-            )
+            AttributeNamespace::new("compiler..optimization",),
+            Err(AttributeError::EmptyNamespaceSegment)
         );
     }
 
     #[test]
     fn namespace_rejects_invalid_segment() {
         assert!(matches!(
-            AttributeNamespace::new(
-                "compiler.123optimization",
-            ),
-            Err(
-                AttributeError::InvalidNamespaceSegment { .. }
-            )
+            AttributeNamespace::new("compiler.123optimization",),
+            Err(AttributeError::InvalidNamespaceSegment { .. })
         ));
     }
 
     #[test]
     fn attribute_name_accepts_hyphen_and_underscore() {
-        assert!(
-            AttributeName::new(
-                "target-hint",
-            )
-            .is_ok()
-        );
+        assert!(AttributeName::new("target-hint",).is_ok());
 
-        assert!(
-            AttributeName::new(
-                "optimization_level",
-            )
-            .is_ok()
-        );
+        assert!(AttributeName::new("optimization_level",).is_ok());
     }
 
     #[test]
     fn attribute_name_rejects_leading_digit() {
         assert!(matches!(
-            AttributeName::new(
-                "123invalid",
-            ),
-            Err(
-                AttributeError::InvalidName { .. }
-            )
+            AttributeName::new("123invalid",),
+            Err(AttributeError::InvalidName { .. })
         ));
     }
 
     #[test]
     fn attribute_key_is_deterministic() {
-        let key =
-            AttributeKey::new(
-                "compiler.optimization",
-                "level",
-            )
-            .expect("valid key");
+        let key = AttributeKey::new("compiler.optimization", "level").expect("valid key");
 
-        assert_eq!(
-            key.qualified_name(),
-            "compiler.optimization.level"
-        );
+        assert_eq!(key.qualified_name(), "compiler.optimization.level");
     }
 
     #[test]
     fn marker_attribute_is_supported() {
         let attribute =
-            Attribute::zamani_marker(
-                AttributeId::new(1),
-                "native",
-            )
-            .expect("valid attribute");
+            Attribute::zamani_marker(AttributeId::new(1), "native").expect("valid attribute");
 
         assert!(attribute.is_marker());
-        assert_eq!(
-            attribute.value_kind(),
-            AttributeValueKind::Unit
-        );
+        assert_eq!(attribute.value_kind(), AttributeValueKind::Unit);
 
-        assert_eq!(
-            attribute.to_string(),
-            "@zamani.native = unit"
-        );
+        assert_eq!(attribute.to_string(), "@zamani.native = unit");
     }
 
     #[test]
     fn finite_float_is_supported() {
-        let value =
-            AttributeValue::float(0.3)
-                .expect("finite");
+        let value = AttributeValue::float(0.3).expect("finite");
 
-        assert_eq!(
-            value.kind(),
-            AttributeValueKind::Float
-        );
+        assert_eq!(value.kind(), AttributeValueKind::Float);
     }
 
     #[test]
     fn non_finite_float_is_rejected() {
         assert_eq!(
             AttributeValue::float(f64::NAN),
-            Err(
-                AttributeError::NonFiniteFloat
-            )
+            Err(AttributeError::NonFiniteFloat)
         );
 
         assert_eq!(
-            AttributeValue::float(
-                f64::INFINITY,
-            ),
-            Err(
-                AttributeError::NonFiniteFloat
-            )
+            AttributeValue::float(f64::INFINITY,),
+            Err(AttributeError::NonFiniteFloat)
         );
 
         assert_eq!(
-            AttributeValue::float(
-                f64::NEG_INFINITY,
-            ),
-            Err(
-                AttributeError::NonFiniteFloat
-            )
+            AttributeValue::float(f64::NEG_INFINITY,),
+            Err(AttributeError::NonFiniteFloat)
         );
     }
 
     #[test]
     fn float_zero_sign_is_deterministic() {
-        let positive =
-            FiniteAttributeFloat::new(
-                0.0,
-            )
-            .expect("finite");
+        let positive = FiniteAttributeFloat::new(0.0).expect("finite");
 
-        let negative =
-            FiniteAttributeFloat::new(
-                -0.0,
-            )
-            .expect("finite");
+        let negative = FiniteAttributeFloat::new(-0.0).expect("finite");
 
-        assert_ne!(
-            positive,
-            negative
-        );
+        assert_ne!(positive, negative);
     }
 
     #[test]
     fn quantum_references_use_canonical_qubit_types() {
-        let logical =
-            AttributeValue::Qubit(
-                QubitId::new(17),
-            );
+        let logical = AttributeValue::Qubit(QubitId::new(17));
 
-        let physical =
-            AttributeValue::PhysicalQubit(
-                PhysicalQubitId::new(42),
-            );
+        let physical = AttributeValue::PhysicalQubit(PhysicalQubitId::new(42));
 
-        assert_eq!(
-            logical.kind(),
-            AttributeValueKind::Qubit
-        );
+        assert_eq!(logical.kind(), AttributeValueKind::Qubit);
+
+        assert_eq!(physical.kind(), AttributeValueKind::PhysicalQubit);
+
+        assert_eq!(logical.canonical_string().expect("canonical"), "qubit(q17)");
 
         assert_eq!(
-            physical.kind(),
-            AttributeValueKind::PhysicalQubit
-        );
-
-        assert_eq!(
-            logical.canonical_string()
-                .expect("canonical"),
-            "qubit(q17)"
-        );
-
-        assert_eq!(
-            physical.canonical_string()
-                .expect("canonical"),
+            physical.canonical_string().expect("canonical"),
             "physical_qubit(p42)"
         );
     }
 
     #[test]
     fn attributes_are_keyed_by_semantic_identity() {
-        let key =
-            AttributeKey::zamani(
-                "native",
-            )
-            .expect("valid key");
+        let key = AttributeKey::zamani("native").expect("valid key");
 
         let first =
-            Attribute::new(
-                AttributeId::new(1),
-                key.clone(),
-                AttributeValue::Unit,
-            )
-            .expect("valid");
+            Attribute::new(AttributeId::new(1), key.clone(), AttributeValue::Unit).expect("valid");
 
-        let second =
-            Attribute::new(
-                AttributeId::new(2),
-                key,
-                AttributeValue::Unit,
-            )
-            .expect("valid");
+        let second = Attribute::new(AttributeId::new(2), key, AttributeValue::Unit).expect("valid");
 
-        let mut attributes =
-            Attributes::new();
+        let mut attributes = Attributes::new();
 
         assert_eq!(
-            attributes
-                .insert_semantic(first)
-                .expect("insert"),
+            attributes.insert_semantic(first).expect("insert"),
             SemanticInsertResult::Inserted
         );
 
@@ -2861,266 +2368,154 @@ mod tests {
             SemanticInsertResult::AlreadyPresent
         );
 
-        assert_eq!(
-            attributes.len(),
-            1
-        );
+        assert_eq!(attributes.len(), 1);
     }
 
     #[test]
     fn conflicting_values_are_rejected() {
-        let key =
-            AttributeKey::zamani(
-                "native",
-            )
-            .expect("valid key");
+        let key = AttributeKey::zamani("native").expect("valid key");
 
-        let first =
-            Attribute::new(
-                AttributeId::new(1),
-                key.clone(),
-                AttributeValue::Bool(true),
-            )
+        let first = Attribute::new(AttributeId::new(1), key.clone(), AttributeValue::Bool(true))
             .expect("valid");
 
         let second =
-            Attribute::new(
-                AttributeId::new(2),
-                key,
-                AttributeValue::Bool(false),
-            )
-            .expect("valid");
+            Attribute::new(AttributeId::new(2), key, AttributeValue::Bool(false)).expect("valid");
 
-        let mut attributes =
-            Attributes::new();
+        let mut attributes = Attributes::new();
 
-        attributes
-            .insert_semantic(first)
-            .expect("insert");
+        attributes.insert_semantic(first).expect("insert");
 
         assert!(matches!(
             attributes.insert_semantic(second),
-            Err(
-                AttributeError::ConflictingAttribute { .. }
-            )
+            Err(AttributeError::ConflictingAttribute { .. })
         ));
     }
 
     #[test]
     fn explicit_replacement_is_available() {
-        let key =
-            AttributeKey::zamani(
-                "optimization_level",
-            )
-            .expect("valid key");
+        let key = AttributeKey::zamani("optimization_level").expect("valid key");
 
-        let first =
-            Attribute::new(
-                AttributeId::new(1),
-                key.clone(),
-                AttributeValue::UnsignedInteger(1),
-            )
+        let first = Attribute::new(
+            AttributeId::new(1),
+            key.clone(),
+            AttributeValue::UnsignedInteger(1),
+        )
+        .expect("valid");
+
+        let second = Attribute::new(AttributeId::new(2), key, AttributeValue::UnsignedInteger(2))
             .expect("valid");
 
-        let second =
-            Attribute::new(
-                AttributeId::new(2),
-                key,
-                AttributeValue::UnsignedInteger(2),
-            )
-            .expect("valid");
+        let mut attributes = Attributes::new();
 
-        let mut attributes =
-            Attributes::new();
+        attributes.insert(first).expect("insert");
 
-        attributes
-            .insert(first)
-            .expect("insert");
-
-        let replaced =
-            attributes
-                .insert_or_replace(second)
-                .expect("replace");
+        let replaced = attributes.insert_or_replace(second).expect("replace");
 
         assert!(replaced.is_some());
 
         assert_eq!(
-            attributes
-                .iter()
-                .next()
-                .expect("attribute")
-                .value(),
+            attributes.iter().next().expect("attribute").value(),
             &AttributeValue::UnsignedInteger(2)
         );
     }
 
     #[test]
     fn nested_metadata_is_validated() {
-        let value =
-            AttributeValue::array(vec![
-                AttributeValue::Bool(true),
-                AttributeValue::tuple(vec![
-                    AttributeValue::Integer(-1),
-                    AttributeValue::UnsignedInteger(2),
-                ]),
-                AttributeValue::optional(
-                    Some(
-                        AttributeValue::string(
-                            "ok",
-                        ),
-                    ),
-                ),
-            ]);
+        let value = AttributeValue::array(vec![
+            AttributeValue::Bool(true),
+            AttributeValue::tuple(vec![
+                AttributeValue::Integer(-1),
+                AttributeValue::UnsignedInteger(2),
+            ]),
+            AttributeValue::optional(Some(AttributeValue::string("ok"))),
+        ]);
 
-        assert!(
-            value.validate().is_ok()
-        );
+        assert!(value.validate().is_ok());
     }
 
     #[test]
     fn map_is_deterministically_ordered() {
-        let mut map =
-            BTreeMap::new();
+        let mut map = BTreeMap::new();
 
-        map.insert(
-            "z".to_owned(),
-            AttributeValue::Bool(true),
-        );
+        map.insert("z".to_owned(), AttributeValue::Bool(true));
 
-        map.insert(
-            "a".to_owned(),
-            AttributeValue::Bool(false),
-        );
+        map.insert("a".to_owned(), AttributeValue::Bool(false));
 
-        let value =
-            AttributeValue::Map(map);
+        let value = AttributeValue::Map(map);
 
         assert_eq!(
-            value.canonical_string()
-                .expect("canonical"),
+            value.canonical_string().expect("canonical"),
             "{\"a\":false,\"z\":true}"
         );
     }
 
     #[test]
     fn canonical_nested_rendering_is_stable() {
-        let value =
-            AttributeValue::array(vec![
-                AttributeValue::Integer(1),
-                AttributeValue::optional(
-                    Some(
-                        AttributeValue::string(
-                            "x",
-                        ),
-                    ),
-                ),
-                AttributeValue::Map({
-                    let mut map =
-                        BTreeMap::new();
+        let value = AttributeValue::array(vec![
+            AttributeValue::Integer(1),
+            AttributeValue::optional(Some(AttributeValue::string("x"))),
+            AttributeValue::Map({
+                let mut map = BTreeMap::new();
 
-                    map.insert(
-                        "b".to_owned(),
-                        AttributeValue::Bool(true),
-                    );
+                map.insert("b".to_owned(), AttributeValue::Bool(true));
 
-                    map.insert(
-                        "a".to_owned(),
-                        AttributeValue::Bool(false),
-                    );
+                map.insert("a".to_owned(), AttributeValue::Bool(false));
 
-                    map
-                }),
-            ]);
+                map
+            }),
+        ]);
 
         assert_eq!(
-            value.canonical_string()
-                .expect("canonical"),
+            value.canonical_string().expect("canonical"),
             "[1,some(\"x\"),{\"a\":false,\"b\":true}]"
         );
     }
 
     #[test]
     fn opaque_bytes_are_deterministic() {
-        let value =
-            AttributeValue::bytes(vec![
-                0x00,
-                0x01,
-                0xab,
-                0xff,
-            ]);
+        let value = AttributeValue::bytes(vec![0x00, 0x01, 0xab, 0xff]);
 
         assert_eq!(
-            value.canonical_string()
-                .expect("canonical"),
+            value.canonical_string().expect("canonical"),
             "bytes(0001abff)"
         );
     }
 
     #[test]
     fn estimated_size_is_checked() {
-        let value =
-            AttributeValue::array(vec![
-                AttributeValue::string(
-                    "pulse",
-                ),
-                AttributeValue::UnsignedInteger(
-                    20,
-                ),
-            ]);
+        let value = AttributeValue::array(vec![
+            AttributeValue::string("pulse"),
+            AttributeValue::UnsignedInteger(20),
+        ]);
 
-        assert!(
-            value.estimated_size().is_ok()
-        );
+        assert!(value.estimated_size().is_ok());
     }
 
     #[test]
     fn attribute_display_is_canonical() {
-        let attribute =
-            Attribute::zamani(
-                AttributeId::new(7),
-                "unit",
-                "radians",
-            )
-            .expect("valid");
+        let attribute = Attribute::zamani(AttributeId::new(7), "unit", "radians").expect("valid");
 
-        assert_eq!(
-            attribute.to_string(),
-            "@zamani.unit = \"radians\""
-        );
+        assert_eq!(attribute.to_string(), "@zamani.unit = \"radians\"");
     }
 
     #[test]
     fn attribute_collection_hash_is_deterministic() {
         use std::collections::hash_map::DefaultHasher;
 
-        let attribute =
-            Attribute::zamani(
-                AttributeId::new(1),
-                "native",
-                true,
-            )
-            .expect("valid");
+        let attribute = Attribute::zamani(AttributeId::new(1), "native", true).expect("valid");
 
-        let mut attributes =
-            Attributes::new();
+        let mut attributes = Attributes::new();
 
-        attributes
-            .insert(attribute)
-            .expect("insert");
+        attributes.insert(attribute).expect("insert");
 
-        let mut first =
-            DefaultHasher::new();
+        let mut first = DefaultHasher::new();
 
         attributes.hash(&mut first);
 
-        let mut second =
-            DefaultHasher::new();
+        let mut second = DefaultHasher::new();
 
         attributes.hash(&mut second);
 
-        assert_eq!(
-            first.finish(),
-            second.finish()
-        );
+        assert_eq!(first.finish(), second.finish());
     }
 }

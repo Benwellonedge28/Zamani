@@ -318,16 +318,8 @@ pub mod unit;
 /// `TypeExpr` is the authoritative representation consumed by the rest of the
 /// frontend AST. Specialised modules provide focused APIs over this type.
 pub use type_expr::{
-    LifetimeName,
-    TypeExpr,
-    TypeExprError,
-    TypeExtension,
-    TypeName,
-    TypeParameterName,
-    TypePath,
-    TypeValidationPolicy,
-    TypeValueExtension,
-    TypeValueExpr,
+    LifetimeName, TypeExpr, TypeExprError, TypeExtension, TypeName, TypeParameterName, TypePath,
+    TypeValidationPolicy, TypeValueExpr, TypeValueExtension,
 };
 
 // =============================================================================

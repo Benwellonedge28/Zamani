@@ -427,27 +427,13 @@
 use crate::quantum::ir::QuantumCircuit;
 
 use super::super::analysis::width::{
-    analyze_width_with_config,
-    WidthAnalysis,
-    WidthAnalysisConfig,
+    analyze_width_with_config, WidthAnalysis, WidthAnalysisConfig,
 };
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    OptimizationStage,
-    PassIdentifier,
-};
+use super::super::errors::{OptimizationError, OptimizationStage, PassIdentifier};
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassComplexity,
-    PassDeterminism,
-    PassExecutionPolicy,
-    PassKind,
-    PassMetadata,
-    PassMetadataError,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassDeterminism, PassExecutionPolicy,
+    PassKind, PassMetadata, PassMetadataError, PassOutcome, PassScope,
 };
 
 /// Stable machine-readable identifier.
@@ -529,30 +515,22 @@ impl WidthOptimizationConfig {
 
     /// Sets the optional unused-qubit materialization budget.
     #[must_use]
-    pub const fn with_max_materialized_unused_qubits(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_materialized_unused_qubits(mut self, maximum: usize) -> Self {
         self.max_materialized_unused_qubits = maximum;
         self
     }
 
     /// Enables or disables collection of peak operation positions.
     #[must_use]
-    pub const fn with_peak_operations(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_peak_operations(mut self, enabled: bool) -> Self {
         self.collect_peak_operations = enabled;
         self
     }
 
     fn analysis_config(self) -> WidthAnalysisConfig {
         WidthAnalysisConfig {
-            max_materialized_unused_qubits:
-                self.max_materialized_unused_qubits,
-            collect_peak_operations:
-                self.collect_peak_operations,
+            max_materialized_unused_qubits: self.max_materialized_unused_qubits,
+            collect_peak_operations: self.collect_peak_operations,
         }
     }
 }
@@ -649,41 +627,30 @@ impl OptimizeWidth {
     }
 
     /// Constructs the pass with explicit width-analysis configuration.
-    pub fn with_config(
-        config: WidthOptimizationConfig,
-    ) -> Result<Self, PassMetadataError> {
+    pub fn with_config(config: WidthOptimizationConfig) -> Result<Self, PassMetadataError> {
         let identifier = PassIdentifier::from_static(PASS_ID)?;
 
-        let metadata = PassMetadata::new(
-            identifier,
-            PASS_NAME,
-            PassKind::Analysis,
-        )?
-        .with_description(
-            "Analyzes logical circuit width and determines safe width \
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::Analysis)?
+            .with_description(
+                "Analyzes logical circuit width and determines safe width \
              optimization opportunities without changing canonical logical \
              namespace semantics.",
-        )?
-        .with_scope(PassScope::Circuit)
-        .with_complexity(PassComplexity::Linearithmic)
-        .with_determinism(PassDeterminism::Deterministic)
-        .with_capabilities([
-            PassCapability::AnalysisOnly,
-        ])
-        .with_semantic_preservation(true)
-        .supports_empty_circuit(true)
-        .supports_single_operation(true)
-        .supports_large_circuits(true)
-        .requires_target(false)
-        .requires_verification(false)
-        .fixed_point_safe(true);
+            )?
+            .with_scope(PassScope::Circuit)
+            .with_complexity(PassComplexity::Linearithmic)
+            .with_determinism(PassDeterminism::Deterministic)
+            .with_capabilities([PassCapability::AnalysisOnly])
+            .with_semantic_preservation(true)
+            .supports_empty_circuit(true)
+            .supports_single_operation(true)
+            .supports_large_circuits(true)
+            .requires_target(false)
+            .requires_verification(false)
+            .fixed_point_safe(true);
 
         metadata.validate()?;
 
-        Ok(Self {
-            metadata,
-            config,
-        })
+        Ok(Self { metadata, config })
     }
 
     /// Returns the stable pass identifier.
@@ -721,29 +688,18 @@ impl OptimizeWidth {
     /// This method is useful to planners, diagnostics, cost models and tests
     /// that need the complete immutable analysis object rather than the coarse
     /// `PassOutcome`.
-    pub fn analyze(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Result<WidthAnalysis, OptimizationError> {
+    pub fn analyze(&self, circuit: &QuantumCircuit) -> Result<WidthAnalysis, OptimizationError> {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
-                format!(
-                    "{PASS_ID}: input Quantum IR validation failed: {error}"
-                ),
+                format!("{PASS_ID}: input Quantum IR validation failed: {error}"),
             )
         })?;
 
-        analyze_width_with_config(
-            circuit,
-            self.config.analysis_config(),
-        )
-        .map_err(|error| {
+        analyze_width_with_config(circuit, self.config.analysis_config()).map_err(|error| {
             OptimizationError::internal(
                 OptimizationStage::Analysis,
-                format!(
-                    "{PASS_ID}: logical width analysis failed: {error}"
-                ),
+                format!("{PASS_ID}: logical width analysis failed: {error}"),
             )
         })
     }
@@ -759,24 +715,18 @@ impl OptimizeWidth {
     }
 
     /// Converts an immutable width analysis into pass statistics.
-    fn statistics_from_analysis(
-        analysis: &WidthAnalysis,
-    ) -> WidthOptimizationStatistics {
+    fn statistics_from_analysis(analysis: &WidthAnalysis) -> WidthOptimizationStatistics {
         WidthOptimizationStatistics {
             width_before: analysis.width(),
             width_after: analysis.width(),
             used_width: analysis.used_width(),
             unused_width: analysis.unused_width(),
             peak_operand_width: analysis.peak_operand_width(),
-            peak_use_span_width:
-                analysis.peak_use_span_width(),
+            peak_use_span_width: analysis.peak_use_span_width(),
             operation_count: analysis.operation_count(),
-            total_operand_uses:
-                analysis.total_operand_uses(),
-            maximum_operation_arity:
-                analysis.maximum_operation_arity(),
-            compaction_opportunity:
-                analysis.unused_width() != 0,
+            total_operand_uses: analysis.total_operand_uses(),
+            maximum_operation_arity: analysis.maximum_operation_arity(),
+            compaction_opportunity: analysis.unused_width() != 0,
         }
     }
 
@@ -784,10 +734,7 @@ impl OptimizeWidth {
     ///
     /// Production compiler pipelines should normally call `run()` so the
     /// caller's shared cancellation and resource policy is respected.
-    pub fn optimize(
-        &self,
-        circuit: &mut QuantumCircuit,
-    ) -> Result<PassOutcome, OptimizationError> {
+    pub fn optimize(&self, circuit: &mut QuantumCircuit) -> Result<PassOutcome, OptimizationError> {
         let mut context = OptimizationContext::standalone();
 
         self.run(circuit, &mut context)
@@ -800,19 +747,11 @@ impl OptimizeWidth {
         &self,
         circuit: &QuantumCircuit,
         context: &mut OptimizationContext,
-    ) -> Result<
-        (
-            PassOutcome,
-            WidthOptimizationStatistics,
-        ),
-        OptimizationError,
-    > {
+    ) -> Result<(PassOutcome, WidthOptimizationStatistics), OptimizationError> {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
-                format!(
-                    "{PASS_ID}: input Quantum IR validation failed: {error}"
-                ),
+                format!("{PASS_ID}: input Quantum IR validation failed: {error}"),
             )
         })?;
 
@@ -826,16 +765,15 @@ impl OptimizeWidth {
             )
         })?;
 
-        let operations_before =
-            u64::try_from(circuit.len()).map_err(|_| {
-                OptimizationError::internal(
-                    OptimizationStage::Analysis,
-                    format!(
-                        "{PASS_ID}: operation count cannot be represented \
+        let operations_before = u64::try_from(circuit.len()).map_err(|_| {
+            OptimizationError::internal(
+                OptimizationStage::Analysis,
+                format!(
+                    "{PASS_ID}: operation count cannot be represented \
                          by optimizer accounting"
-                    ),
-                )
-            })?;
+                ),
+            )
+        })?;
 
         let analysis = self.analyze(circuit)?;
 
@@ -849,8 +787,7 @@ impl OptimizeWidth {
             )
         })?;
 
-        let statistics =
-            Self::statistics_from_analysis(&analysis);
+        let statistics = Self::statistics_from_analysis(&analysis);
 
         // ---------------------------------------------------------------------
         // IMPORTANT:
@@ -868,11 +805,7 @@ impl OptimizeWidth {
         // opportunity and leave the canonical circuit unchanged.
         // ---------------------------------------------------------------------
 
-        let outcome =
-            PassOutcome::unchanged(
-                operations_before,
-                operations_before,
-            );
+        let outcome = PassOutcome::unchanged(operations_before, operations_before);
 
         Ok((outcome, statistics))
     }
@@ -888,8 +821,7 @@ impl OptimizationPass for OptimizeWidth {
         circuit: &mut QuantumCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
-        let (outcome, _) =
-            self.run_impl(circuit, context)?;
+        let (outcome, _) = self.run_impl(circuit, context)?;
 
         Ok(outcome)
     }
@@ -901,11 +833,10 @@ impl OptimizationPass for OptimizeWidth {
 
 impl Default for OptimizeWidth {
     fn default() -> Self {
-        Self::new()
-            .expect(
-                "production width optimization metadata \
+        Self::new().expect(
+            "production width optimization metadata \
                  must be valid",
-            )
+        )
     }
 }
 
@@ -913,10 +844,7 @@ impl Default for OptimizeWidth {
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::gate::{
-        Gate,
-        GateKind,
-    };
+    use crate::quantum::ir::gate::{Gate, GateKind};
     use crate::quantum::ir::qubits::QubitId;
 
     fn x(qubit: usize) -> Gate {
@@ -930,16 +858,10 @@ mod tests {
         .expect("X gate should be valid")
     }
 
-    fn cx(
-        control: usize,
-        target: usize,
-    ) -> Gate {
+    fn cx(control: usize, target: usize) -> Gate {
         Gate::new(
             GateKind::CX,
-            vec![
-                QubitId::new(control),
-                QubitId::new(target),
-            ],
+            vec![QubitId::new(control), QubitId::new(target)],
             Vec::new(),
             None,
             None,
@@ -949,275 +871,146 @@ mod tests {
 
     #[test]
     fn production_configuration_is_sparse() {
-        let config =
-            WidthOptimizationConfig::production();
+        let config = WidthOptimizationConfig::production();
 
-        assert_eq!(
-            config.max_materialized_unused_qubits,
-            1_000_000
-        );
+        assert_eq!(config.max_materialized_unused_qubits, 1_000_000);
 
         assert!(!config.collect_peak_operations);
     }
 
     #[test]
     fn sparse_configuration_never_materializes_unused_qubits() {
-        let config =
-            WidthOptimizationConfig::sparse();
+        let config = WidthOptimizationConfig::sparse();
 
-        assert_eq!(
-            config.max_materialized_unused_qubits,
-            0
-        );
+        assert_eq!(config.max_materialized_unused_qubits, 0);
 
         assert!(!config.collect_peak_operations);
     }
 
     #[test]
     fn exhaustive_configuration_allows_materialization() {
-        let config =
-            WidthOptimizationConfig::exhaustive();
+        let config = WidthOptimizationConfig::exhaustive();
 
-        assert_eq!(
-            config.max_materialized_unused_qubits,
-            usize::MAX
-        );
+        assert_eq!(config.max_materialized_unused_qubits, usize::MAX);
 
         assert!(config.collect_peak_operations);
     }
 
     #[test]
     fn statistics_report_unused_namespace_without_claiming_reduction() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                8,
-                0,
-                vec![
-                    x(0),
-                    cx(0, 1),
-                    x(1),
-                ],
-            )
+        let circuit = QuantumCircuit::from_operations(8, 0, vec![x(0), cx(0, 1), x(1)])
             .expect("circuit should be valid");
 
-        let pass =
-            OptimizeWidth::default();
+        let pass = OptimizeWidth::default();
 
-        let statistics =
-            pass.statistics(&circuit)
-                .expect("width analysis should succeed");
+        let statistics = pass
+            .statistics(&circuit)
+            .expect("width analysis should succeed");
 
-        assert_eq!(
-            statistics.width_before,
-            8
-        );
+        assert_eq!(statistics.width_before, 8);
 
-        assert_eq!(
-            statistics.width_after,
-            8
-        );
+        assert_eq!(statistics.width_after, 8);
 
-        assert_eq!(
-            statistics.used_width,
-            2
-        );
+        assert_eq!(statistics.used_width, 2);
 
-        assert_eq!(
-            statistics.unused_width,
-            6
-        );
+        assert_eq!(statistics.unused_width, 6);
 
-        assert!(
-            statistics.compaction_opportunity
-        );
+        assert!(statistics.compaction_opportunity);
 
         assert!(!statistics.changed());
 
-        assert_eq!(
-            statistics.width_reduction(),
-            0
-        );
+        assert_eq!(statistics.width_reduction(), 0);
 
-        assert_eq!(
-            statistics.removable_namespace_candidates(),
-            6
-        );
+        assert_eq!(statistics.removable_namespace_candidates(), 6);
     }
 
     #[test]
     fn empty_circuit_is_supported() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                0,
-                0,
-                Vec::new(),
-            )
+        let circuit = QuantumCircuit::from_operations(0, 0, Vec::new())
             .expect("empty circuit should be valid");
 
-        let pass =
-            OptimizeWidth::default();
+        let pass = OptimizeWidth::default();
 
-        let statistics =
-            pass.statistics(&circuit)
-                .expect("empty circuit should analyze");
+        let statistics = pass
+            .statistics(&circuit)
+            .expect("empty circuit should analyze");
 
-        assert_eq!(
-            statistics.width_before,
-            0
-        );
+        assert_eq!(statistics.width_before, 0);
 
-        assert_eq!(
-            statistics.used_width,
-            0
-        );
+        assert_eq!(statistics.used_width, 0);
 
-        assert_eq!(
-            statistics.unused_width,
-            0
-        );
+        assert_eq!(statistics.unused_width, 0);
 
-        assert_eq!(
-            statistics.operation_count,
-            0
-        );
+        assert_eq!(statistics.operation_count, 0);
 
-        assert!(
-            !statistics.compaction_opportunity
-        );
+        assert!(!statistics.compaction_opportunity);
     }
 
     #[test]
     fn width_analysis_does_not_mutate_the_circuit() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                4,
-                0,
-                vec![
-                    x(0),
-                    cx(0, 2),
-                ],
-            )
+        let circuit = QuantumCircuit::from_operations(4, 0, vec![x(0), cx(0, 2)])
             .expect("circuit should be valid");
 
         let before = circuit.clone();
 
-        let pass =
-            OptimizeWidth::default();
+        let pass = OptimizeWidth::default();
 
-        let mut candidate =
-            circuit.clone();
+        let mut candidate = circuit.clone();
 
-        let mut context =
-            OptimizationContext::standalone();
+        let mut context = OptimizationContext::standalone();
 
-        let outcome =
-            pass.run(
-                &mut candidate,
-                &mut context,
-            )
+        let outcome = pass
+            .run(&mut candidate, &mut context)
             .expect("width pass should succeed");
 
-        assert_eq!(
-            candidate,
-            before
-        );
+        assert_eq!(candidate, before);
 
-        assert!(
-            !outcome.changed()
-        );
+        assert!(!outcome.changed());
     }
 
     #[test]
     fn sparse_analysis_scales_with_used_qubits_not_declared_namespace() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                1_000_000,
-                0,
-                vec![
-                    x(0),
-                    x(999_999),
-                ],
-            )
+        let circuit = QuantumCircuit::from_operations(1_000_000, 0, vec![x(0), x(999_999)])
             .expect("sparse circuit should be valid");
 
-        let pass =
-            OptimizeWidth::with_config(
-                WidthOptimizationConfig::sparse(),
-            )
+        let pass = OptimizeWidth::with_config(WidthOptimizationConfig::sparse())
             .expect("metadata should be valid");
 
-        let analysis =
-            pass.analyze(&circuit)
-                .expect("analysis should succeed");
+        let analysis = pass.analyze(&circuit).expect("analysis should succeed");
 
-        assert_eq!(
-            analysis.width(),
-            1_000_000
-        );
+        assert_eq!(analysis.width(), 1_000_000);
 
-        assert_eq!(
-            analysis.used_width(),
-            2
-        );
+        assert_eq!(analysis.used_width(), 2);
 
-        assert_eq!(
-            analysis.unused_width(),
-            999_998
-        );
+        assert_eq!(analysis.unused_width(), 999_998);
 
-        assert!(
-            analysis.unused_qubits().is_none()
-        );
+        assert!(analysis.unused_qubits().is_none());
     }
 
     #[test]
     fn production_analysis_is_deterministic() {
-        let circuit =
-            QuantumCircuit::from_operations(
-                16,
-                0,
-                vec![
-                    x(3),
-                    cx(3, 7),
-                    x(7),
-                    cx(7, 11),
-                ],
-            )
+        let circuit = QuantumCircuit::from_operations(16, 0, vec![x(3), cx(3, 7), x(7), cx(7, 11)])
             .expect("circuit should be valid");
 
-        let pass =
-            OptimizeWidth::default();
+        let pass = OptimizeWidth::default();
 
-        let first =
-            pass.statistics(&circuit)
-                .expect("first analysis");
+        let first = pass.statistics(&circuit).expect("first analysis");
 
-        let second =
-            pass.statistics(&circuit)
-                .expect("second analysis");
+        let second = pass.statistics(&circuit).expect("second analysis");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn pass_identity_is_stable() {
-        assert_eq!(
-            OptimizeWidth::pass_id(),
-            "passes.optimize_width"
-        );
+        assert_eq!(OptimizeWidth::pass_id(), "passes.optimize_width");
 
         assert_eq!(
             OptimizeWidth::pass_name(),
             "Logical Circuit Width Optimization"
         );
 
-        assert_eq!(
-            OptimizeWidth::pass_version(),
-            1
-        );
+        assert_eq!(OptimizeWidth::pass_version(), 1);
 
         assert_eq!(
             OptimizeWidth::width_analysis_id(),

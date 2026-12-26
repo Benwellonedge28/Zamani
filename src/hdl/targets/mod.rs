@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -242,11 +241,8 @@ mod tests {
     #[test]
     fn registered_modules_publish_schema_versions() {
         let _model_version = model::HDL_TARGET_MODEL_SCHEMA_VERSION;
-        let _capabilities_version =
-            capabilities::HDL_TARGET_CAPABILITIES_SCHEMA_VERSION;
-        let _constraints_version =
-            constraints::HDL_TARGET_CONSTRAINTS_SCHEMA_VERSION;
-        let _feasibility_version =
-            feasibility::HDL_TARGET_FEASIBILITY_SCHEMA_VERSION;
+        let _capabilities_version = capabilities::HDL_TARGET_CAPABILITIES_SCHEMA_VERSION;
+        let _constraints_version = constraints::HDL_TARGET_CONSTRAINTS_SCHEMA_VERSION;
+        let _feasibility_version = feasibility::HDL_TARGET_FEASIBILITY_SCHEMA_VERSION;
     }
 }

@@ -135,10 +135,7 @@ impl SymbolicValue {
     /// that its dependencies are semantically valid. Those checks belong
     /// to the frontend and semantic layer.
     #[must_use]
-    pub fn new(
-        expression: HdlId,
-        dependencies: impl IntoIterator<Item = HdlId>,
-    ) -> Self {
+    pub fn new(expression: HdlId, dependencies: impl IntoIterator<Item = HdlId>) -> Self {
         let dependencies: BTreeSet<HdlId> = dependencies.into_iter().collect();
 
         Self {
@@ -342,18 +339,12 @@ impl<T> SymbolicEnvironment<T> {
     /// A symbol with an existing symbolic definition cannot be bound
     /// directly. Resolve the definition first, then explicitly construct
     /// the desired concrete environment.
-    pub fn bind(
-        &mut self,
-        id: HdlId,
-        value: T,
-    ) -> Result<(), SymbolicEnvironmentError>
+    pub fn bind(&mut self, id: HdlId, value: T) -> Result<(), SymbolicEnvironmentError>
     where
         T: PartialEq,
     {
         if self.definitions.contains_key(&id) {
-            return Err(
-                SymbolicEnvironmentError::DefinitionConflictsWithBinding { id },
-            );
+            return Err(SymbolicEnvironmentError::DefinitionConflictsWithBinding { id });
         }
 
         match self.bindings.get(&id) {
@@ -382,9 +373,7 @@ impl<T> SymbolicEnvironment<T> {
         definition: SymbolicValue,
     ) -> Result<(), SymbolicEnvironmentError> {
         if self.bindings.contains_key(&id) {
-            return Err(
-                SymbolicEnvironmentError::DefinitionConflictsWithBinding { id },
-            );
+            return Err(SymbolicEnvironmentError::DefinitionConflictsWithBinding { id });
         }
 
         if self.definitions.contains_key(&id) {
@@ -483,9 +472,7 @@ impl<T: Clone> SymbolicEnvironment<T> {
         }
 
         if !self.definitions.contains_key(target) {
-            return Err(SymbolicResolutionError::Unresolved {
-                id: target.clone(),
-            });
+            return Err(SymbolicResolutionError::Unresolved { id: target.clone() });
         }
 
         // Iterative depth-first traversal. The active path detects cycles;
@@ -521,19 +508,14 @@ impl<T: Clone> SymbolicEnvironment<T> {
             let definition = self
                 .definitions
                 .get(&id)
-                .ok_or_else(|| SymbolicResolutionError::Unresolved {
-                    id: id.clone(),
-                })?;
+                .ok_or_else(|| SymbolicResolutionError::Unresolved { id: id.clone() })?;
 
             if frame.next_dependency < definition.dependencies.len() {
-                let dependency =
-                    definition.dependencies[frame.next_dependency].clone();
+                let dependency = definition.dependencies[frame.next_dependency].clone();
 
                 frame.next_dependency += 1;
 
-                if self.bindings.contains_key(&dependency)
-                    || completed.contains(&dependency)
-                {
+                if self.bindings.contains_key(&dependency) || completed.contains(&dependency) {
                     continue;
                 }
 
@@ -546,15 +528,11 @@ impl<T: Clone> SymbolicEnvironment<T> {
 
                     path.push(dependency);
 
-                    return Err(
-                        SymbolicResolutionError::DependencyCycle { path },
-                    );
+                    return Err(SymbolicResolutionError::DependencyCycle { path });
                 }
 
                 if !self.definitions.contains_key(&dependency) {
-                    return Err(SymbolicResolutionError::Unresolved {
-                        id: dependency,
-                    });
+                    return Err(SymbolicResolutionError::Unresolved { id: dependency });
                 }
 
                 active.insert(dependency.clone(), frames.len());
@@ -565,9 +543,7 @@ impl<T: Clone> SymbolicEnvironment<T> {
             } else {
                 let finished = frames
                     .pop()
-                    .ok_or(
-                        SymbolicResolutionError::InternalInvariantViolation,
-                    )?;
+                    .ok_or(SymbolicResolutionError::InternalInvariantViolation)?;
 
                 active.remove(&finished.id);
                 completed.insert(finished.id.clone());
@@ -590,9 +566,7 @@ impl<T: Clone> SymbolicEnvironment<T> {
             let definition = self
                 .definitions
                 .get(&id)
-                .ok_or(
-                    SymbolicResolutionError::InternalInvariantViolation,
-                )?;
+                .ok_or(SymbolicResolutionError::InternalInvariantViolation)?;
 
             let mut dependency_values = BTreeMap::<HdlId, T>::new();
 
@@ -601,23 +575,18 @@ impl<T: Clone> SymbolicEnvironment<T> {
                     .bindings
                     .get(dependency)
                     .or_else(|| resolved.get(dependency))
-                    .ok_or_else(|| {
-                        SymbolicResolutionError::InternalInvariantViolation
-                    })?;
+                    .ok_or_else(|| SymbolicResolutionError::InternalInvariantViolation)?;
 
                 dependency_values.insert(dependency.clone(), value.clone());
             }
 
-            let value = evaluate(
-                definition.expression(),
-                &dependency_values,
-            )
-            .map_err(|source| {
-                SymbolicResolutionError::EvaluationFailed {
-                    expression: definition.expression().clone(),
-                    source,
-                }
-            })?;
+            let value =
+                evaluate(definition.expression(), &dependency_values).map_err(|source| {
+                    SymbolicResolutionError::EvaluationFailed {
+                        expression: definition.expression().clone(),
+                        source,
+                    }
+                })?;
 
             resolved.insert(id, value);
         }
@@ -636,14 +605,8 @@ mod tests {
         HdlId::new(name).expect("test identity must be valid")
     }
 
-    fn definition(
-        expression: &str,
-        dependencies: &[&str],
-    ) -> SymbolicValue {
-        SymbolicValue::new(
-            id(expression),
-            dependencies.iter().map(|name| id(name)),
-        )
+    fn definition(expression: &str, dependencies: &[&str]) -> SymbolicValue {
+        SymbolicValue::new(id(expression), dependencies.iter().map(|name| id(name)))
     }
 
     fn evaluate_sum(
@@ -702,9 +665,7 @@ mod tests {
 
         assert_eq!(
             environment.bind(id("WIDTH"), 64_u64),
-            Err(SymbolicEnvironmentError::ConflictingBinding {
-                id: id("WIDTH"),
-            })
+            Err(SymbolicEnvironmentError::ConflictingBinding { id: id("WIDTH") })
         );
 
         assert_eq!(environment.get(&id("WIDTH")), Some(&32));
@@ -717,15 +678,8 @@ mod tests {
         environment.bind(id("WIDTH"), 32_u64).unwrap();
 
         assert_eq!(
-            environment.define(
-                id("WIDTH"),
-                definition("constant", &[])
-            ),
-            Err(
-                SymbolicEnvironmentError::DefinitionConflictsWithBinding {
-                    id: id("WIDTH"),
-                }
-            )
+            environment.define(id("WIDTH"), definition("constant", &[])),
+            Err(SymbolicEnvironmentError::DefinitionConflictsWithBinding { id: id("WIDTH") })
         );
     }
 
@@ -733,15 +687,11 @@ mod tests {
     fn duplicate_definition_is_rejected() {
         let mut environment = SymbolicEnvironment::new();
 
-        environment
-            .define(id("A"), definition("one", &[]))
-            .unwrap();
+        environment.define(id("A"), definition("one", &[])).unwrap();
 
         assert_eq!(
             environment.define(id("A"), definition("two", &[])),
-            Err(SymbolicEnvironmentError::DuplicateDefinition {
-                id: id("A"),
-            })
+            Err(SymbolicEnvironmentError::DuplicateDefinition { id: id("A") })
         );
     }
 
@@ -751,10 +701,7 @@ mod tests {
 
         environment.bind(id("WIDTH"), 128_u64).unwrap();
 
-        assert_eq!(
-            environment.resolve(&id("WIDTH"), evaluate_sum),
-            Ok(128)
-        );
+        assert_eq!(environment.resolve(&id("WIDTH"), evaluate_sum), Ok(128));
     }
 
     #[test]
@@ -765,10 +712,7 @@ mod tests {
             .define(id("VALUE"), definition("constant", &[]))
             .unwrap();
 
-        assert_eq!(
-            environment.resolve(&id("VALUE"), evaluate_sum),
-            Ok(42)
-        );
+        assert_eq!(environment.resolve(&id("VALUE"), evaluate_sum), Ok(42));
     }
 
     #[test]
@@ -785,10 +729,7 @@ mod tests {
             .define(id("RESULT"), definition("double", &["DOUBLE"]))
             .unwrap();
 
-        assert_eq!(
-            environment.resolve(&id("RESULT"), evaluate_sum),
-            Ok(32)
-        );
+        assert_eq!(environment.resolve(&id("RESULT"), evaluate_sum), Ok(32));
     }
 
     #[test]
@@ -803,16 +744,10 @@ mod tests {
             .unwrap();
 
         // Duplicate dependency A is removed by the constructor.
-        assert_eq!(
-            environment.resolve(&id("TOTAL"), evaluate_sum),
-            Ok(30)
-        );
+        assert_eq!(environment.resolve(&id("TOTAL"), evaluate_sum), Ok(30));
 
         assert_eq!(
-            environment
-                .definition(&id("TOTAL"))
-                .unwrap()
-                .dependencies(),
+            environment.definition(&id("TOTAL")).unwrap().dependencies(),
             &[id("A"), id("B")]
         );
     }
@@ -827,9 +762,7 @@ mod tests {
 
         assert_eq!(
             environment.resolve(&id("RESULT"), evaluate_sum),
-            Err(SymbolicResolutionError::Unresolved {
-                id: id("MISSING"),
-            })
+            Err(SymbolicResolutionError::Unresolved { id: id("MISSING") })
         );
     }
 
@@ -927,13 +860,10 @@ mod tests {
 
         let mut calls = BTreeMap::<HdlId, usize>::new();
 
-        let result = environment.resolve(
-            &id("ROOT"),
-            |expression, dependencies| {
-                *calls.entry(expression.clone()).or_default() += 1;
-                evaluate_sum(expression, dependencies)
-            },
-        );
+        let result = environment.resolve(&id("ROOT"), |expression, dependencies| {
+            *calls.entry(expression.clone()).or_default() += 1;
+            evaluate_sum(expression, dependencies)
+        });
 
         assert_eq!(result, Ok(168));
         assert_eq!(calls.get(&id("constant")), Some(&1));
@@ -992,9 +922,7 @@ mod tests {
 
         assert_eq!(
             environment.resolve(&id("UNKNOWN"), evaluate_sum),
-            Err(SymbolicResolutionError::Unresolved {
-                id: id("UNKNOWN"),
-            })
+            Err(SymbolicResolutionError::Unresolved { id: id("UNKNOWN") })
         );
     }
 

@@ -315,21 +315,16 @@ use crate::quantum::zqn::core::ids::{
 };
 
 /// Result type for process characterization.
-pub type ProcessCharacterizationResult<T> =
-    Result<T, ProcessCharacterizationError>;
+pub type ProcessCharacterizationResult<T> = Result<T, ProcessCharacterizationError>;
 
 /// Errors produced by process characterization.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProcessCharacterizationError {
     /// Required identifier is missing.
-    MissingIdentifier {
-        field: &'static str,
-    },
+    MissingIdentifier { field: &'static str },
 
     /// An identifier was malformed.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// A process scope is invalid.
     InvalidScope,
@@ -341,22 +336,16 @@ pub enum ProcessCharacterizationError {
     InvalidDimension,
 
     /// A numerical value is NaN or infinite.
-    NonFiniteValue {
-        field: &'static str,
-    },
+    NonFiniteValue { field: &'static str },
 
     /// A numerical value violates a declared range.
-    InvalidNumericValue {
-        field: &'static str,
-    },
+    InvalidNumericValue { field: &'static str },
 
     /// An observation has an invalid count.
     InvalidCount,
 
     /// Integer arithmetic overflow occurred.
-    ArithmeticOverflow {
-        operation: &'static str,
-    },
+    ArithmeticOverflow { operation: &'static str },
 
     /// The process cannot be identified from the supplied observations.
     NonIdentifiable,
@@ -368,19 +357,13 @@ pub enum ProcessCharacterizationError {
     IncompatibleObservation,
 
     /// The supplied characterization configuration is inconsistent.
-    InvalidConfiguration {
-        reason: &'static str,
-    },
+    InvalidConfiguration { reason: &'static str },
 
     /// A caller-selected resource limit was exceeded.
-    ResourceLimitExceeded {
-        resource: &'static str,
-    },
+    ResourceLimitExceeded { resource: &'static str },
 
     /// The requested characterization method is unsupported.
-    UnsupportedMethod {
-        method: &'static str,
-    },
+    UnsupportedMethod { method: &'static str },
 
     /// A result requires an approximation that was not explicitly allowed.
     ApproximationRequired,
@@ -389,9 +372,7 @@ pub enum ProcessCharacterizationError {
     ExactResultUnavailable,
 
     /// A process result failed validation.
-    ValidationFailure {
-        reason: &'static str,
-    },
+    ValidationFailure { reason: &'static str },
 
     /// Two accumulators cannot be merged.
     IncompatibleAccumulator,
@@ -404,17 +385,19 @@ impl fmt::Display for ProcessCharacterizationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingIdentifier { field } => {
-                write!(formatter, "missing process-characterization identifier: {field}")
+                write!(
+                    formatter,
+                    "missing process-characterization identifier: {field}"
+                )
             }
             Self::InvalidIdentifier { field } => {
-                write!(formatter, "invalid process-characterization identifier: {field}")
+                write!(
+                    formatter,
+                    "invalid process-characterization identifier: {field}"
+                )
             }
-            Self::InvalidScope => {
-                formatter.write_str("invalid process-characterization scope")
-            }
-            Self::InvalidSetting => {
-                formatter.write_str("invalid process-characterization setting")
-            }
+            Self::InvalidScope => formatter.write_str("invalid process-characterization scope"),
+            Self::InvalidSetting => formatter.write_str("invalid process-characterization setting"),
             Self::InvalidDimension => {
                 formatter.write_str("invalid process-characterization dimension")
             }
@@ -424,9 +407,7 @@ impl fmt::Display for ProcessCharacterizationError {
             Self::InvalidNumericValue { field } => {
                 write!(formatter, "invalid numerical value for {field}")
             }
-            Self::InvalidCount => {
-                formatter.write_str("invalid process-characterization count")
-            }
+            Self::InvalidCount => formatter.write_str("invalid process-characterization count"),
             Self::ArithmeticOverflow { operation } => {
                 write!(formatter, "arithmetic overflow during {operation}")
             }
@@ -440,22 +421,32 @@ impl fmt::Display for ProcessCharacterizationError {
                 formatter.write_str("observation is incompatible with the process contract")
             }
             Self::InvalidConfiguration { reason } => {
-                write!(formatter, "invalid process-characterization configuration: {reason}")
+                write!(
+                    formatter,
+                    "invalid process-characterization configuration: {reason}"
+                )
             }
             Self::ResourceLimitExceeded { resource } => {
-                write!(formatter, "process-characterization resource limit exceeded: {resource}")
+                write!(
+                    formatter,
+                    "process-characterization resource limit exceeded: {resource}"
+                )
             }
             Self::UnsupportedMethod { method } => {
-                write!(formatter, "unsupported process-characterization method: {method}")
+                write!(
+                    formatter,
+                    "unsupported process-characterization method: {method}"
+                )
             }
-            Self::ApproximationRequired => {
-                formatter.write_str("the requested characterization requires explicit approximation")
-            }
-            Self::ExactResultUnavailable => {
-                formatter.write_str("the selected characterization method cannot provide an exact result")
-            }
+            Self::ApproximationRequired => formatter
+                .write_str("the requested characterization requires explicit approximation"),
+            Self::ExactResultUnavailable => formatter
+                .write_str("the selected characterization method cannot provide an exact result"),
             Self::ValidationFailure { reason } => {
-                write!(formatter, "process-characterization validation failed: {reason}")
+                write!(
+                    formatter,
+                    "process-characterization validation failed: {reason}"
+                )
             }
             Self::IncompatibleAccumulator => {
                 formatter.write_str("incompatible process-characterization accumulators")
@@ -469,20 +460,17 @@ impl fmt::Display for ProcessCharacterizationError {
 
 impl std::error::Error for ProcessCharacterizationError {}
 
-
 // ============================================================================
 // Stable schema identity
 // ============================================================================
 
 /// Semantic schema identifier.
-pub const PROCESS_CHARACTERIZATION_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.characterization.process";
+pub const PROCESS_CHARACTERIZATION_SCHEMA_ID: &str = "zamani.quantum.zqn.characterization.process";
 
 /// Semantic schema version.
 ///
 /// This is independent of the global ZQN version and serialization version.
 pub const PROCESS_CHARACTERIZATION_SCHEMA_VERSION: u32 = 1;
-
 
 // ============================================================================
 // Process modality
@@ -521,7 +509,6 @@ pub enum ProcessKind {
     /// A target-defined process not covered by the built-in categories.
     Custom,
 }
-
 
 // ============================================================================
 // Characterization method
@@ -571,7 +558,6 @@ impl ProcessCharacterizationMethod {
         Ok(())
     }
 }
-
 
 // ============================================================================
 // Approximation contract
@@ -632,7 +618,6 @@ impl ApproximationPolicy {
     }
 }
 
-
 // ============================================================================
 // Process resource
 // ============================================================================
@@ -672,7 +657,6 @@ impl ProcessResource {
         }
     }
 }
-
 
 // ============================================================================
 // Process scope
@@ -762,7 +746,6 @@ impl ProcessScope {
     }
 }
 
-
 // ============================================================================
 // Process setting
 // ============================================================================
@@ -787,10 +770,7 @@ pub struct ProcessSetting {
 
 impl ProcessSetting {
     /// Creates a process setting.
-    pub fn new(
-        index: u64,
-        parameters: Vec<f64>,
-    ) -> ProcessCharacterizationResult<Self> {
+    pub fn new(index: u64, parameters: Vec<f64>) -> ProcessCharacterizationResult<Self> {
         for value in &parameters {
             if !value.is_finite() {
                 return Err(ProcessCharacterizationError::NonFiniteValue {
@@ -825,7 +805,6 @@ impl ProcessSetting {
     }
 }
 
-
 // ============================================================================
 // Process observation
 // ============================================================================
@@ -850,23 +829,23 @@ pub struct ProcessObservation {
     pub shots: u64,
 
     /// Scalar response associated with the process.
-///
-/// The meaning is protocol-defined. Examples:
-/// - probability;
-/// - expectation value;
-/// - survival fraction;
-/// - transition frequency;
-/// - correlation;
-/// - measured process feature.
+    ///
+    /// The meaning is protocol-defined. Examples:
+    /// - probability;
+    /// - expectation value;
+    /// - survival fraction;
+    /// - transition frequency;
+    /// - correlation;
+    /// - measured process feature.
     pub response: f64,
 
     /// Optional variance supplied by the estimator/execution layer.
     pub variance: Option<f64>,
 
     /// Optional weight.
-///
-/// If omitted, the characterization implementation chooses its documented
-/// weighting rule.
+    ///
+    /// If omitted, the characterization implementation chooses its documented
+    /// weighting rule.
     pub weight: Option<f64>,
 }
 
@@ -902,7 +881,6 @@ impl ProcessObservation {
         Ok(())
     }
 }
-
 
 // ============================================================================
 // Process parameter estimate
@@ -968,10 +946,7 @@ impl ProcessParameterEstimate {
     }
 
     /// Adds a standard error.
-    pub fn with_standard_error(
-        mut self,
-        value: f64,
-    ) -> ProcessCharacterizationResult<Self> {
+    pub fn with_standard_error(mut self, value: f64) -> ProcessCharacterizationResult<Self> {
         if !value.is_finite() || value < 0.0 {
             return Err(ProcessCharacterizationError::InvalidNumericValue {
                 field: "standard error",
@@ -983,11 +958,7 @@ impl ProcessParameterEstimate {
     }
 
     /// Adds an interval.
-    pub fn with_bounds(
-        mut self,
-        lower: f64,
-        upper: f64,
-    ) -> ProcessCharacterizationResult<Self> {
+    pub fn with_bounds(mut self, lower: f64, upper: f64) -> ProcessCharacterizationResult<Self> {
         if !lower.is_finite() || !upper.is_finite() || lower > upper {
             return Err(ProcessCharacterizationError::InvalidNumericValue {
                 field: "parameter bounds",
@@ -1006,7 +977,6 @@ impl ProcessParameterEstimate {
         Ok(self)
     }
 }
-
 
 // ============================================================================
 // Quality diagnostics
@@ -1036,7 +1006,6 @@ pub enum ProcessQuality {
     /// Validation could not establish physical validity.
     ValidationIncomplete,
 }
-
 
 /// Numerical diagnostics attached to a process result.
 #[derive(Clone, Debug, PartialEq)]
@@ -1081,7 +1050,6 @@ impl Default for ProcessDiagnostics {
     }
 }
 
-
 // ============================================================================
 // Result representation reference
 // ============================================================================
@@ -1114,7 +1082,6 @@ impl Default for ProcessRepresentation {
         Self::None
     }
 }
-
 
 // ============================================================================
 // Provenance
@@ -1149,7 +1116,6 @@ pub struct ProcessCharacterizationProvenance {
     /// Optional canonical configuration identity.
     pub configuration_identity: Option<String>,
 }
-
 
 // ============================================================================
 // Resource limits
@@ -1201,7 +1167,6 @@ impl ProcessCharacterizationLimits {
         Ok(())
     }
 }
-
 
 // ============================================================================
 // Process characterization specification
@@ -1277,7 +1242,6 @@ impl ProcessCharacterizationSpec {
     }
 }
 
-
 // ============================================================================
 // Streaming accumulator
 // ============================================================================
@@ -1316,9 +1280,7 @@ pub struct ProcessAccumulator {
 
 impl ProcessAccumulator {
     /// Creates an empty accumulator.
-    pub fn new(
-        limits: ProcessCharacterizationLimits,
-    ) -> Self {
+    pub fn new(limits: ProcessCharacterizationLimits) -> Self {
         Self {
             observations: 0,
             shots: 0,
@@ -1330,25 +1292,20 @@ impl ProcessAccumulator {
     }
 
     /// Adds one observation.
-    pub fn push(
-        &mut self,
-        observation: &ProcessObservation,
-    ) -> ProcessCharacterizationResult<()> {
+    pub fn push(&mut self, observation: &ProcessObservation) -> ProcessCharacterizationResult<()> {
         observation.validate()?;
 
-        let next_observations = self
-            .observations
-            .checked_add(1)
-            .ok_or(ProcessCharacterizationError::ArithmeticOverflow {
+        let next_observations = self.observations.checked_add(1).ok_or(
+            ProcessCharacterizationError::ArithmeticOverflow {
                 operation: "observation count",
-            })?;
+            },
+        )?;
 
-        let next_shots = self
-            .shots
-            .checked_add(observation.shots)
-            .ok_or(ProcessCharacterizationError::ArithmeticOverflow {
+        let next_shots = self.shots.checked_add(observation.shots).ok_or(
+            ProcessCharacterizationError::ArithmeticOverflow {
                 operation: "shot count",
-            })?;
+            },
+        )?;
 
         self.limits.check_observations(next_observations)?;
         self.limits.check_shots(next_shots)?;
@@ -1381,8 +1338,7 @@ impl ProcessAccumulator {
 
         let next_weight_sum = self.weight_sum + weight;
         let next_response_sum = self.weighted_response_sum + weighted_response;
-        let next_squared_sum =
-            self.weighted_response_squared_sum + weighted_squared;
+        let next_squared_sum = self.weighted_response_squared_sum + weighted_squared;
 
         if !next_weight_sum.is_finite()
             || !next_response_sum.is_finite()
@@ -1406,38 +1362,27 @@ impl ProcessAccumulator {
     ///
     /// The caller controls merge order. This method performs no parallel
     /// scheduling itself.
-    pub fn merge(
-        &mut self,
-        other: &Self,
-    ) -> ProcessCharacterizationResult<()> {
-        let observations = self
-            .observations
-            .checked_add(other.observations)
-            .ok_or(ProcessCharacterizationError::ArithmeticOverflow {
+    pub fn merge(&mut self, other: &Self) -> ProcessCharacterizationResult<()> {
+        let observations = self.observations.checked_add(other.observations).ok_or(
+            ProcessCharacterizationError::ArithmeticOverflow {
                 operation: "merged observation count",
-            })?;
+            },
+        )?;
 
-        let shots = self
-            .shots
-            .checked_add(other.shots)
-            .ok_or(ProcessCharacterizationError::ArithmeticOverflow {
+        let shots = self.shots.checked_add(other.shots).ok_or(
+            ProcessCharacterizationError::ArithmeticOverflow {
                 operation: "merged shot count",
-            })?;
+            },
+        )?;
 
         self.limits.check_observations(observations)?;
         self.limits.check_shots(shots)?;
 
         let weight_sum = self.weight_sum + other.weight_sum;
-        let response_sum =
-            self.weighted_response_sum + other.weighted_response_sum;
-        let squared_sum =
-            self.weighted_response_squared_sum
-                + other.weighted_response_squared_sum;
+        let response_sum = self.weighted_response_sum + other.weighted_response_sum;
+        let squared_sum = self.weighted_response_squared_sum + other.weighted_response_squared_sum;
 
-        if !weight_sum.is_finite()
-            || !response_sum.is_finite()
-            || !squared_sum.is_finite()
-        {
+        if !weight_sum.is_finite() || !response_sum.is_finite() || !squared_sum.is_finite() {
             return Err(ProcessCharacterizationError::NonFiniteValue {
                 field: "merged process accumulator",
             });
@@ -1492,8 +1437,7 @@ impl ProcessAccumulator {
 
         let mean = self.mean()?;
 
-        let raw_second_moment =
-            self.weighted_response_squared_sum / self.weight_sum;
+        let raw_second_moment = self.weighted_response_squared_sum / self.weight_sum;
 
         let variance = raw_second_moment - mean * mean;
 
@@ -1510,8 +1454,7 @@ impl ProcessAccumulator {
         // fixed machine-specific constant.
         let scale = raw_second_moment.abs().max(mean.abs() * mean.abs());
 
-        let numerical_tolerance =
-            64.0 * f64::EPSILON * scale.max(1.0);
+        let numerical_tolerance = 64.0 * f64::EPSILON * scale.max(1.0);
 
         if variance < 0.0 {
             if variance >= -numerical_tolerance {
@@ -1550,7 +1493,6 @@ impl ProcessAccumulator {
         })
     }
 }
-
 
 // ============================================================================
 // Result
@@ -1645,7 +1587,6 @@ impl ProcessCharacterizationResultData {
     }
 }
 
-
 // ============================================================================
 // Builder
 // ============================================================================
@@ -1665,15 +1606,11 @@ pub struct ProcessCharacterizationBuilder {
 
 impl ProcessCharacterizationBuilder {
     /// Creates a builder.
-    pub fn new(
-        specification: ProcessCharacterizationSpec,
-    ) -> ProcessCharacterizationResult<Self> {
+    pub fn new(specification: ProcessCharacterizationSpec) -> ProcessCharacterizationResult<Self> {
         specification.validate()?;
 
         Ok(Self {
-            accumulator: ProcessAccumulator::new(
-                specification.limits.clone(),
-            ),
+            accumulator: ProcessAccumulator::new(specification.limits.clone()),
             specification,
             parameters: Vec::new(),
             representation: ProcessRepresentation::None,
@@ -1683,19 +1620,13 @@ impl ProcessCharacterizationBuilder {
     }
 
     /// Assigns the characterization identity.
-    pub fn with_characterization_id(
-        mut self,
-        id: CharacterizationId,
-    ) -> Self {
+    pub fn with_characterization_id(mut self, id: CharacterizationId) -> Self {
         self.characterization_id = Some(id);
         self
     }
 
     /// Assigns provenance.
-    pub fn with_provenance(
-        mut self,
-        provenance: ProcessCharacterizationProvenance,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: ProcessCharacterizationProvenance) -> Self {
         self.provenance = provenance;
         self
     }
@@ -1719,11 +1650,12 @@ impl ProcessCharacterizationBuilder {
             }
         })?;
 
-        let next = current.checked_add(1).ok_or(
-            ProcessCharacterizationError::ArithmeticOverflow {
-                operation: "parameter count",
-            },
-        )?;
+        let next =
+            current
+                .checked_add(1)
+                .ok_or(ProcessCharacterizationError::ArithmeticOverflow {
+                    operation: "parameter count",
+                })?;
 
         if let Some(limit) = self.specification.limits.max_parameters {
             if next > limit {
@@ -1739,10 +1671,7 @@ impl ProcessCharacterizationBuilder {
     }
 
     /// Attaches a reconstructed representation reference.
-    pub fn with_representation(
-        mut self,
-        representation: ProcessRepresentation,
-    ) -> Self {
+    pub fn with_representation(mut self, representation: ProcessRepresentation) -> Self {
         self.representation = representation;
         self
     }
@@ -1753,25 +1682,18 @@ impl ProcessCharacterizationBuilder {
     }
 
     /// Consumes the builder and produces a validated result.
-    pub fn finish(
-        mut self,
-    ) -> ProcessCharacterizationResult<ProcessCharacterizationResultData> {
+    pub fn finish(mut self) -> ProcessCharacterizationResult<ProcessCharacterizationResultData> {
         let characterization_id =
-            self.characterization_id.ok_or(
-                ProcessCharacterizationError::MissingIdentifier {
+            self.characterization_id
+                .ok_or(ProcessCharacterizationError::MissingIdentifier {
                     field: "characterization_id",
-                },
-            )?;
+                })?;
 
         let mut diagnostics = self.accumulator.diagnostics()?;
 
-        let identifiable =
-            self.accumulator.observations() > 0
-                && (!self.parameters.is_empty()
-                    || !matches!(
-                        self.representation,
-                        ProcessRepresentation::None
-                    ));
+        let identifiable = self.accumulator.observations() > 0
+            && (!self.parameters.is_empty()
+                || !matches!(self.representation, ProcessRepresentation::None));
 
         diagnostics.identifiable = identifiable;
 
@@ -1785,13 +1707,9 @@ impl ProcessCharacterizationBuilder {
 
                 ApproximationPolicy::AbsoluteTolerance(_)
                 | ApproximationPolicy::RelativeTolerance(_)
-                | ApproximationPolicy::BoundedError(_) => {
-                    ProcessQuality::Approximate
-                }
+                | ApproximationPolicy::BoundedError(_) => ProcessQuality::Approximate,
 
-                ApproximationPolicy::StatisticalConfidence(_) => {
-                    ProcessQuality::Statistical
-                }
+                ApproximationPolicy::StatisticalConfidence(_) => ProcessQuality::Statistical,
             }
         };
 
@@ -1813,7 +1731,6 @@ impl ProcessCharacterizationBuilder {
         Ok(result)
     }
 }
-
 
 // ============================================================================
 // Streaming source contract
@@ -1837,11 +1754,8 @@ pub trait ProcessObservationSource {
     /// Returns the next process observation.
     ///
     /// `Ok(None)` indicates end-of-stream.
-    fn next_observation(
-        &mut self,
-    ) -> ProcessCharacterizationResult<Option<ProcessObservation>>;
+    fn next_observation(&mut self) -> ProcessCharacterizationResult<Option<ProcessObservation>>;
 }
-
 
 /// Characterizes a stream without materializing the entire observation set.
 pub fn characterize_stream<S>(
@@ -1852,9 +1766,8 @@ pub fn characterize_stream<S>(
 where
     S: ProcessObservationSource,
 {
-    let mut builder =
-        ProcessCharacterizationBuilder::new(specification)?
-            .with_characterization_id(characterization_id);
+    let mut builder = ProcessCharacterizationBuilder::new(specification)?
+        .with_characterization_id(characterization_id);
 
     while let Some(observation) = source.next_observation()? {
         builder.push_observation(&observation)?;
@@ -1862,7 +1775,6 @@ where
 
     builder.finish()
 }
-
 
 // ============================================================================
 // Process-characterization contract
@@ -1893,7 +1805,6 @@ pub trait ProcessCharacterizer: Send + Sync {
     where
         S: ProcessObservationSource;
 }
-
 
 // ============================================================================
 // Simple streaming characterizer
@@ -1935,33 +1846,22 @@ impl ProcessCharacterizer for StreamingProcessCharacterizer {
     {
         self.validate(specification)?;
 
-        characterize_stream(
-            specification.clone(),
-            characterization_id,
-            source,
-        )
+        characterize_stream(specification.clone(), characterization_id, source)
     }
 }
-
 
 // ============================================================================
 // Validation helpers
 // ============================================================================
 
 /// Validates a finite floating-point value.
-pub fn validate_finite(
-    value: f64,
-    field: &'static str,
-) -> ProcessCharacterizationResult<()> {
+pub fn validate_finite(value: f64, field: &'static str) -> ProcessCharacterizationResult<()> {
     if !value.is_finite() {
-        return Err(ProcessCharacterizationError::NonFiniteValue {
-            field,
-        });
+        return Err(ProcessCharacterizationError::NonFiniteValue { field });
     }
 
     Ok(())
 }
-
 
 // ============================================================================
 // Tests
@@ -2036,8 +1936,7 @@ mod tests {
 
     #[test]
     fn accumulator_is_streaming() {
-        let mut accumulator =
-            ProcessAccumulator::new(ProcessCharacterizationLimits::default());
+        let mut accumulator = ProcessAccumulator::new(ProcessCharacterizationLimits::default());
 
         let observation = ProcessObservation {
             observation_id: unsafe_placeholder_observation_id(),
@@ -2057,8 +1956,7 @@ mod tests {
 
     #[test]
     fn weighted_mean_is_correct() {
-        let mut accumulator =
-            ProcessAccumulator::new(ProcessCharacterizationLimits::default());
+        let mut accumulator = ProcessAccumulator::new(ProcessCharacterizationLimits::default());
 
         let first = ProcessObservation {
             observation_id: unsafe_placeholder_observation_id(),
@@ -2090,8 +1988,7 @@ mod tests {
 
     #[test]
     fn accumulator_rejects_non_finite_response() {
-        let mut accumulator =
-            ProcessAccumulator::new(ProcessCharacterizationLimits::default());
+        let mut accumulator = ProcessAccumulator::new(ProcessCharacterizationLimits::default());
 
         let observation = ProcessObservation {
             observation_id: unsafe_placeholder_observation_id(),

@@ -419,9 +419,7 @@ impl FromStr for CapabilityCategory {
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match normalize_identifier(value)?.as_str() {
             "measurement" => Ok(Self::Measurement),
-            "state_preparation" | "state_preparation_and_reset" => {
-                Ok(Self::StatePreparation)
-            }
+            "state_preparation" | "state_preparation_and_reset" => Ok(Self::StatePreparation),
             "gate_model" | "gates" | "gate" => Ok(Self::GateModel),
             "classical_control" | "control_flow" => Ok(Self::ClassicalControl),
             "parameterization" | "parameters" => Ok(Self::Parameterization),
@@ -429,23 +427,15 @@ impl FromStr for CapabilityCategory {
             "pulse_control" | "pulse" => Ok(Self::PulseControl),
             "analog" | "analog_computing" => Ok(Self::Analog),
             "annealing" | "quantum_annealing" => Ok(Self::Annealing),
-            "photonic" | "bosonic" | "continuous_variable" => {
-                Ok(Self::Photonic)
-            }
-            "fault_tolerance" | "fault_tolerant" | "logical" => {
-                Ok(Self::FaultTolerance)
-            }
-            "error_correction" | "error_mitigation" => {
-                Ok(Self::ErrorCorrection)
-            }
+            "photonic" | "bosonic" | "continuous_variable" => Ok(Self::Photonic),
+            "fault_tolerance" | "fault_tolerant" | "logical" => Ok(Self::FaultTolerance),
+            "error_correction" | "error_mitigation" => Ok(Self::ErrorCorrection),
             "concurrency" | "parallelism" => Ok(Self::Concurrency),
             "execution" => Ok(Self::Execution),
             "results" | "result" | "data_access" => Ok(Self::Results),
             "calibration" => Ok(Self::Calibration),
             "topology" | "connectivity" => Ok(Self::Topology),
-            "simulation" | "simulator" | "emulation" => {
-                Ok(Self::Simulation)
-            }
+            "simulation" | "simulator" | "emulation" => Ok(Self::Simulation),
             "distributed" | "network" | "networked" => Ok(Self::Distributed),
             "custom" | "provider_defined" => Ok(Self::Custom),
             _ => Err(CapabilityParseError::UnknownCategory {
@@ -473,7 +463,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Measurement
     // -------------------------------------------------------------------------
-
     /// Terminal measurement.
     Measurement,
 
@@ -504,7 +493,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // State preparation / reset
     // -------------------------------------------------------------------------
-
     /// Explicit qubit/resource reset.
     Reset,
 
@@ -532,7 +520,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Gate model
     // -------------------------------------------------------------------------
-
     /// Single-qubit gates.
     SingleQubitGates,
 
@@ -569,7 +556,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Classical control / dynamic circuits
     // -------------------------------------------------------------------------
-
     /// Classical control of quantum operations.
     ClassicalControl,
 
@@ -597,7 +583,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Parameterization / variational execution
     // -------------------------------------------------------------------------
-
     /// Parameterized workload submission.
     ParameterizedExecution,
 
@@ -616,7 +601,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Timing
     // -------------------------------------------------------------------------
-
     /// Hardware-native timing information.
     TimingInformation,
 
@@ -641,7 +625,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Pulse control
     // -------------------------------------------------------------------------
-
     /// Pulse-level execution.
     PulseLevelControl,
 
@@ -672,7 +655,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Analog quantum computing
     // -------------------------------------------------------------------------
-
     /// Analog quantum execution.
     AnalogExecution,
 
@@ -694,7 +676,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Annealing
     // -------------------------------------------------------------------------
-
     /// Quantum annealing execution.
     QuantumAnnealing,
 
@@ -719,7 +700,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Photonic / bosonic / CV
     // -------------------------------------------------------------------------
-
     /// Photonic mode computation.
     PhotonicModes,
 
@@ -750,7 +730,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Error correction / fault tolerance
     // -------------------------------------------------------------------------
-
     /// Logical qubits.
     LogicalQubits,
 
@@ -787,7 +766,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Error mitigation / characterization
     // -------------------------------------------------------------------------
-
     /// Noise-model exposure.
     NoiseModel,
 
@@ -815,7 +793,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Concurrency / resource sharing
     // -------------------------------------------------------------------------
-
     /// Parallel quantum operations.
     ParallelOperations,
 
@@ -843,7 +820,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Execution lifecycle
     // -------------------------------------------------------------------------
-
     /// Asynchronous execution.
     AsynchronousExecution,
 
@@ -871,7 +847,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Results
     // -------------------------------------------------------------------------
-
     /// Bitstring/count results.
     Counts,
 
@@ -908,7 +883,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Calibration
     // -------------------------------------------------------------------------
-
     /// Calibration data access.
     CalibrationData,
 
@@ -927,7 +901,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Topology
     // -------------------------------------------------------------------------
-
     /// Topology information.
     TopologyInformation,
 
@@ -946,7 +919,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Simulation / emulation
     // -------------------------------------------------------------------------
-
     /// State-vector simulation.
     StateVectorSimulation,
 
@@ -980,7 +952,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Distributed quantum
     // -------------------------------------------------------------------------
-
     /// Distributed quantum execution.
     DistributedExecution,
 
@@ -1002,7 +973,6 @@ pub enum QuantumCapability {
     // -------------------------------------------------------------------------
     // Provider / custom
     // -------------------------------------------------------------------------
-
     /// Provider-specific extension capability.
     ProviderExtension,
 }
@@ -1726,10 +1696,7 @@ impl CapabilityDescriptor {
     }
 
     /// Set an external non-secret identifier.
-    pub fn with_external_identifier(
-        mut self,
-        identifier: impl Into<String>,
-    ) -> Self {
+    pub fn with_external_identifier(mut self, identifier: impl Into<String>) -> Self {
         self.external_identifier = Some(identifier.into());
         self
     }
@@ -1835,9 +1802,7 @@ impl<'de> Deserialize<'de> for CapabilityPolicy {
             "stable_and_experimental" => Ok(Self::StableAndExperimental),
             "include_deprecated" => Ok(Self::IncludeDeprecated),
             "all_supported" => Ok(Self::AllSupported),
-            _ => Err(serde::de::Error::custom(
-                "unknown capability policy",
-            )),
+            _ => Err(serde::de::Error::custom("unknown capability policy")),
         }
     }
 }
@@ -1898,16 +1863,13 @@ impl CapabilitySet {
 
     /// Insert an explicit descriptor.
     pub fn insert_descriptor(&mut self, descriptor: CapabilityDescriptor) {
-        self.capabilities
-            .insert(descriptor.capability, descriptor);
+        self.capabilities.insert(descriptor.capability, descriptor);
     }
 
     /// Insert an experimental capability.
     pub fn insert_experimental(&mut self, capability: QuantumCapability) {
-        self.capabilities.insert(
-            capability,
-            CapabilityDescriptor::experimental(capability),
-        );
+        self.capabilities
+            .insert(capability, CapabilityDescriptor::experimental(capability));
     }
 
     /// Remove a capability.
@@ -1921,11 +1883,7 @@ impl CapabilitySet {
     }
 
     /// Returns whether a capability satisfies the supplied policy.
-    pub fn supports(
-        &self,
-        capability: QuantumCapability,
-        policy: CapabilityPolicy,
-    ) -> bool {
+    pub fn supports(&self, capability: QuantumCapability, policy: CapabilityPolicy) -> bool {
         self.capabilities
             .get(&capability)
             .map(|descriptor| policy.accepts(descriptor.status))
@@ -1933,10 +1891,7 @@ impl CapabilitySet {
     }
 
     /// Returns the descriptor for a capability.
-    pub fn descriptor(
-        &self,
-        capability: QuantumCapability,
-    ) -> Option<&CapabilityDescriptor> {
+    pub fn descriptor(&self, capability: QuantumCapability) -> Option<&CapabilityDescriptor> {
         self.capabilities.get(&capability)
     }
 
@@ -1951,9 +1906,7 @@ impl CapabilitySet {
     }
 
     /// Iterate over descriptors in deterministic order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&QuantumCapability, &CapabilityDescriptor)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&QuantumCapability, &CapabilityDescriptor)> {
         self.capabilities.iter()
     }
 
@@ -1968,10 +1921,7 @@ impl CapabilitySet {
     }
 
     /// Return all capabilities in one category.
-    pub fn by_category(
-        &self,
-        category: CapabilityCategory,
-    ) -> Vec<QuantumCapability> {
+    pub fn by_category(&self, category: CapabilityCategory) -> Vec<QuantumCapability> {
         self.capabilities
             .keys()
             .copied()
@@ -1980,16 +1930,11 @@ impl CapabilitySet {
     }
 
     /// Return all capabilities accepted by a policy.
-    pub fn supported(
-        &self,
-        policy: CapabilityPolicy,
-    ) -> Vec<QuantumCapability> {
+    pub fn supported(&self, policy: CapabilityPolicy) -> Vec<QuantumCapability> {
         self.capabilities
             .iter()
             .filter_map(|(capability, descriptor)| {
-                policy
-                    .accepts(descriptor.status)
-                    .then_some(*capability)
+                policy.accepts(descriptor.status).then_some(*capability)
             })
             .collect()
     }
@@ -2051,9 +1996,7 @@ impl CapabilitySet {
 
         for capability in requirements.preferred.iter().copied() {
             if !self.supports(capability, policy) {
-                warnings.push(CapabilityWarning::PreferredUnavailable {
-                    capability,
-                });
+                warnings.push(CapabilityWarning::PreferredUnavailable { capability });
             }
         }
 
@@ -2064,9 +2007,7 @@ impl CapabilitySet {
         {
             for capability in requirements.required.iter().copied() {
                 if capability.requires_explicit_opt_in() {
-                    warnings.push(CapabilityWarning::ExplicitOptInRequired {
-                        capability,
-                    });
+                    warnings.push(CapabilityWarning::ExplicitOptInRequired { capability });
                 }
             }
         }
@@ -2145,10 +2086,7 @@ impl CapabilityRequirements {
     }
 
     /// Require multiple capabilities.
-    pub fn require_all<I>(
-        mut self,
-        capabilities: I,
-    ) -> Self
+    pub fn require_all<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = QuantumCapability>,
     {
@@ -2163,10 +2101,7 @@ impl CapabilityRequirements {
     }
 
     /// Prefer multiple capabilities.
-    pub fn prefer_all<I>(
-        mut self,
-        capabilities: I,
-    ) -> Self
+    pub fn prefer_all<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = QuantumCapability>,
     {
@@ -2204,41 +2139,29 @@ impl CapabilityRequirements {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CapabilityWarning {
     /// A preferred capability is unavailable.
-    PreferredUnavailable {
-        capability: QuantumCapability,
-    },
+    PreferredUnavailable { capability: QuantumCapability },
 
     /// A capability needs explicit execution opt-in.
-    ExplicitOptInRequired {
-        capability: QuantumCapability,
-    },
+    ExplicitOptInRequired { capability: QuantumCapability },
 
     /// The backend exposes a deprecated capability.
-    DeprecatedCapability {
-        capability: QuantumCapability,
-    },
+    DeprecatedCapability { capability: QuantumCapability },
 }
 
 impl fmt::Display for CapabilityWarning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::PreferredUnavailable { capability } => write!(
-                f,
-                "preferred capability '{}' is unavailable",
-                capability
-            ),
+            Self::PreferredUnavailable { capability } => {
+                write!(f, "preferred capability '{}' is unavailable", capability)
+            }
 
-            Self::ExplicitOptInRequired { capability } => write!(
-                f,
-                "capability '{}' requires explicit opt-in",
-                capability
-            ),
+            Self::ExplicitOptInRequired { capability } => {
+                write!(f, "capability '{}' requires explicit opt-in", capability)
+            }
 
-            Self::DeprecatedCapability { capability } => write!(
-                f,
-                "capability '{}' is deprecated",
-                capability
-            ),
+            Self::DeprecatedCapability { capability } => {
+                write!(f, "capability '{}' is deprecated", capability)
+            }
         }
     }
 }
@@ -2531,10 +2454,7 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "observable_measurement",
         QuantumCapability::ObservableMeasurement,
     ),
-    (
-        "expectation_values",
-        QuantumCapability::ExpectationValues,
-    ),
+    ("expectation_values", QuantumCapability::ExpectationValues),
     ("sampling", QuantumCapability::Sampling),
     (
         "probability_distributions",
@@ -2549,32 +2469,17 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "arbitrary_state_preparation",
         QuantumCapability::ArbitraryStatePreparation,
     ),
-    (
-        "leakage_detection",
-        QuantumCapability::LeakageDetection,
-    ),
-    (
-        "leakage_reduction",
-        QuantumCapability::LeakageReduction,
-    ),
-    (
-        "single_qubit_gates",
-        QuantumCapability::SingleQubitGates,
-    ),
+    ("leakage_detection", QuantumCapability::LeakageDetection),
+    ("leakage_reduction", QuantumCapability::LeakageReduction),
+    ("single_qubit_gates", QuantumCapability::SingleQubitGates),
     ("two_qubit_gates", QuantumCapability::TwoQubitGates),
     ("three_qubit_gates", QuantumCapability::ThreeQubitGates),
-    (
-        "multi_qubit_gates",
-        QuantumCapability::MultiQubitGates,
-    ),
+    ("multi_qubit_gates", QuantumCapability::MultiQubitGates),
     (
         "arbitrary_single_qubit_rotations",
         QuantumCapability::ArbitrarySingleQubitRotations,
     ),
-    (
-        "parameterized_gates",
-        QuantumCapability::ParameterizedGates,
-    ),
+    ("parameterized_gates", QuantumCapability::ParameterizedGates),
     (
         "native_gate_execution",
         QuantumCapability::NativeGateExecution,
@@ -2583,10 +2488,7 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "controlled_operations",
         QuantumCapability::ControlledOperations,
     ),
-    (
-        "adjoint_operations",
-        QuantumCapability::AdjointOperations,
-    ),
+    ("adjoint_operations", QuantumCapability::AdjointOperations),
     (
         "reversible_operations",
         QuantumCapability::ReversibleOperations,
@@ -2595,34 +2497,19 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "non_unitary_operations",
         QuantumCapability::NonUnitaryOperations,
     ),
-    (
-        "classical_control",
-        QuantumCapability::ClassicalControl,
-    ),
+    ("classical_control", QuantumCapability::ClassicalControl),
     (
         "conditional_operations",
         QuantumCapability::ConditionalOperations,
     ),
-    (
-        "dynamic_circuits",
-        QuantumCapability::DynamicCircuits,
-    ),
+    ("dynamic_circuits", QuantumCapability::DynamicCircuits),
     (
         "classical_feed_forward",
         QuantumCapability::ClassicalFeedForward,
     ),
-    (
-        "fast_feed_forward",
-        QuantumCapability::FastFeedForward,
-    ),
-    (
-        "runtime_branching",
-        QuantumCapability::RuntimeBranching,
-    ),
-    (
-        "runtime_loops",
-        QuantumCapability::RuntimeLoops,
-    ),
+    ("fast_feed_forward", QuantumCapability::FastFeedForward),
+    ("runtime_branching", QuantumCapability::RuntimeBranching),
+    ("runtime_loops", QuantumCapability::RuntimeLoops),
     (
         "runtime_classical_expressions",
         QuantumCapability::RuntimeClassicalExpressions,
@@ -2644,15 +2531,9 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "variational_execution",
         QuantumCapability::VariationalExecution,
     ),
-    (
-        "timing_information",
-        QuantumCapability::TimingInformation,
-    ),
+    ("timing_information", QuantumCapability::TimingInformation),
     ("delays", QuantumCapability::Delays),
-    (
-        "timing_alignment",
-        QuantumCapability::TimingAlignment,
-    ),
+    ("timing_alignment", QuantumCapability::TimingAlignment),
     ("cycle_timing", QuantumCapability::CycleTiming),
     ("synchronization", QuantumCapability::Synchronization),
     (
@@ -2660,25 +2541,16 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         QuantumCapability::InstructionDurations,
     ),
     ("hardware_clock", QuantumCapability::HardwareClock),
-    (
-        "pulse_level_control",
-        QuantumCapability::PulseLevelControl,
-    ),
+    ("pulse_level_control", QuantumCapability::PulseLevelControl),
     ("custom_waveforms", QuantumCapability::CustomWaveforms),
     ("drive_channels", QuantumCapability::DriveChannels),
     ("measure_channels", QuantumCapability::MeasureChannels),
     ("acquire_channels", QuantumCapability::AcquireChannels),
     ("control_channels", QuantumCapability::ControlChannels),
-    (
-        "pulse_calibrations",
-        QuantumCapability::PulseCalibrations,
-    ),
+    ("pulse_calibrations", QuantumCapability::PulseCalibrations),
     ("frames", QuantumCapability::Frames),
     ("pulse_schedules", QuantumCapability::PulseSchedules),
-    (
-        "analog_execution",
-        QuantumCapability::AnalogExecution,
-    ),
+    ("analog_execution", QuantumCapability::AnalogExecution),
     (
         "time_dependent_hamiltonians",
         QuantumCapability::TimeDependentHamiltonians,
@@ -2691,44 +2563,20 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "analog_control_fields",
         QuantumCapability::AnalogControlFields,
     ),
-    (
-        "analog_observables",
-        QuantumCapability::AnalogObservables,
-    ),
+    ("analog_observables", QuantumCapability::AnalogObservables),
     (
         "analog_program_submission",
         QuantumCapability::AnalogProgramSubmission,
     ),
-    (
-        "quantum_annealing",
-        QuantumCapability::QuantumAnnealing,
-    ),
+    ("quantum_annealing", QuantumCapability::QuantumAnnealing),
     ("ising_models", QuantumCapability::IsingModels),
     ("qubo", QuantumCapability::Qubo),
-    (
-        "annealing_schedules",
-        QuantumCapability::AnnealingSchedules,
-    ),
-    (
-        "reverse_annealing",
-        QuantumCapability::ReverseAnnealing,
-    ),
-    (
-        "annealing_pauses",
-        QuantumCapability::AnnealingPauses,
-    ),
-    (
-        "annealing_gauges",
-        QuantumCapability::AnnealingGauges,
-    ),
-    (
-        "photonic_modes",
-        QuantumCapability::PhotonicModes,
-    ),
-    (
-        "bosonic_operations",
-        QuantumCapability::BosonicOperations,
-    ),
+    ("annealing_schedules", QuantumCapability::AnnealingSchedules),
+    ("reverse_annealing", QuantumCapability::ReverseAnnealing),
+    ("annealing_pauses", QuantumCapability::AnnealingPauses),
+    ("annealing_gauges", QuantumCapability::AnnealingGauges),
+    ("photonic_modes", QuantumCapability::PhotonicModes),
+    ("bosonic_operations", QuantumCapability::BosonicOperations),
     (
         "continuous_variable_operations",
         QuantumCapability::ContinuousVariableOperations,
@@ -2737,10 +2585,7 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "fock_state_operations",
         QuantumCapability::FockStateOperations,
     ),
-    (
-        "gaussian_operations",
-        QuantumCapability::GaussianOperations,
-    ),
+    ("gaussian_operations", QuantumCapability::GaussianOperations),
     (
         "non_gaussian_operations",
         QuantumCapability::NonGaussianOperations,
@@ -2767,14 +2612,8 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "error_correction_codes",
         QuantumCapability::ErrorCorrectionCodes,
     ),
-    (
-        "syndrome_extraction",
-        QuantumCapability::SyndromeExtraction,
-    ),
-    (
-        "decoder_execution",
-        QuantumCapability::DecoderExecution,
-    ),
+    ("syndrome_extraction", QuantumCapability::SyndromeExtraction),
+    ("decoder_execution", QuantumCapability::DecoderExecution),
     (
         "fault_tolerant_operations",
         QuantumCapability::FaultTolerantOperations,
@@ -2783,15 +2622,9 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "transversal_operations",
         QuantumCapability::TransversalOperations,
     ),
-    (
-        "magic_state_support",
-        QuantumCapability::MagicStateSupport,
-    ),
+    ("magic_state_support", QuantumCapability::MagicStateSupport),
     ("logical_reset", QuantumCapability::LogicalReset),
-    (
-        "logical_error_rates",
-        QuantumCapability::LogicalErrorRates,
-    ),
+    ("logical_error_rates", QuantumCapability::LogicalErrorRates),
     ("noise_model", QuantumCapability::NoiseModel),
     (
         "readout_error_characterization",
@@ -2821,31 +2654,16 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "error_rate_estimation",
         QuantumCapability::ErrorRateEstimation,
     ),
-    (
-        "parallel_operations",
-        QuantumCapability::ParallelOperations,
-    ),
+    ("parallel_operations", QuantumCapability::ParallelOperations),
     (
         "concurrent_execution",
         QuantumCapability::ConcurrentExecution,
     ),
-    (
-        "batch_execution",
-        QuantumCapability::BatchExecution,
-    ),
-    (
-        "streaming_execution",
-        QuantumCapability::StreamingExecution,
-    ),
-    (
-        "circuit_batching",
-        QuantumCapability::CircuitBatching,
-    ),
+    ("batch_execution", QuantumCapability::BatchExecution),
+    ("streaming_execution", QuantumCapability::StreamingExecution),
+    ("circuit_batching", QuantumCapability::CircuitBatching),
     ("job_priorities", QuantumCapability::JobPriorities),
-    (
-        "queue_information",
-        QuantumCapability::QueueInformation,
-    ),
+    ("queue_information", QuantumCapability::QueueInformation),
     ("reservations", QuantumCapability::Reservations),
     (
         "asynchronous_execution",
@@ -2856,19 +2674,10 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         QuantumCapability::SynchronousExecution,
     ),
     ("job_status", QuantumCapability::JobStatus),
-    (
-        "job_cancellation",
-        QuantumCapability::JobCancellation,
-    ),
+    ("job_cancellation", QuantumCapability::JobCancellation),
     ("job_timeout", QuantumCapability::JobTimeout),
-    (
-        "retryable_execution",
-        QuantumCapability::RetryableExecution,
-    ),
-    (
-        "execution_metadata",
-        QuantumCapability::ExecutionMetadata,
-    ),
+    ("retryable_execution", QuantumCapability::RetryableExecution),
+    ("execution_metadata", QuantumCapability::ExecutionMetadata),
     ("cost_estimation", QuantumCapability::CostEstimation),
     ("counts", QuantumCapability::Counts),
     ("raw_samples", QuantumCapability::RawSamples),
@@ -2876,10 +2685,7 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
     ("density_matrix", QuantumCapability::DensityMatrix),
     ("amplitudes", QuantumCapability::Amplitudes),
     ("wavefunction", QuantumCapability::Wavefunction),
-    (
-        "classical_registers",
-        QuantumCapability::ClassicalRegisters,
-    ),
+    ("classical_registers", QuantumCapability::ClassicalRegisters),
     (
         "raw_measurement_records",
         QuantumCapability::RawMeasurementRecords,
@@ -2888,18 +2694,9 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "analog_result_acquisition",
         QuantumCapability::AnalogResultAcquisition,
     ),
-    (
-        "annealing_results",
-        QuantumCapability::AnnealingResults,
-    ),
-    (
-        "logical_results",
-        QuantumCapability::LogicalResults,
-    ),
-    (
-        "calibration_data",
-        QuantumCapability::CalibrationData,
-    ),
+    ("annealing_results", QuantumCapability::AnnealingResults),
+    ("logical_results", QuantumCapability::LogicalResults),
+    ("calibration_data", QuantumCapability::CalibrationData),
     (
         "calibration_snapshots",
         QuantumCapability::CalibrationSnapshots,
@@ -2924,14 +2721,8 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "connectivity_information",
         QuantumCapability::ConnectivityInformation,
     ),
-    (
-        "directed_coupling",
-        QuantumCapability::DirectedCoupling,
-    ),
-    (
-        "modular_topology",
-        QuantumCapability::ModularTopology,
-    ),
+    ("directed_coupling", QuantumCapability::DirectedCoupling),
+    ("modular_topology", QuantumCapability::ModularTopology),
     (
         "inter_module_connectivity",
         QuantumCapability::InterModuleConnectivity,
@@ -2956,18 +2747,12 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "trajectory_simulation",
         QuantumCapability::TrajectorySimulation,
     ),
-    (
-        "noisy_simulation",
-        QuantumCapability::NoisySimulation,
-    ),
+    ("noisy_simulation", QuantumCapability::NoisySimulation),
     (
         "deterministic_simulation",
         QuantumCapability::DeterministicSimulation,
     ),
-    (
-        "hardware_emulation",
-        QuantumCapability::HardwareEmulation,
-    ),
+    ("hardware_emulation", QuantumCapability::HardwareEmulation),
     ("fault_injection", QuantumCapability::FaultInjection),
     (
         "deterministic_seeding",
@@ -2989,15 +2774,9 @@ static CAPABILITY_TABLE: &[(&str, QuantumCapability)] = &[
         "entanglement_resources",
         QuantumCapability::EntanglementResources,
     ),
-    (
-        "remote_operations",
-        QuantumCapability::RemoteOperations,
-    ),
+    ("remote_operations", QuantumCapability::RemoteOperations),
     ("teleportation", QuantumCapability::Teleportation),
-    (
-        "provider_extension",
-        QuantumCapability::ProviderExtension,
-    ),
+    ("provider_extension", QuantumCapability::ProviderExtension),
 ];
 
 // =============================================================================
@@ -3143,29 +2922,18 @@ mod tests {
 
     #[test]
     fn status_policy_is_conservative_by_default() {
-        assert!(CapabilityPolicy::StableOnly.accepts(
-            CapabilityStatus::Stable
-        ));
+        assert!(CapabilityPolicy::StableOnly.accepts(CapabilityStatus::Stable));
 
-        assert!(!CapabilityPolicy::StableOnly.accepts(
-            CapabilityStatus::Experimental
-        ));
+        assert!(!CapabilityPolicy::StableOnly.accepts(CapabilityStatus::Experimental));
 
-        assert!(!CapabilityPolicy::StableOnly.accepts(
-            CapabilityStatus::Deprecated
-        ));
+        assert!(!CapabilityPolicy::StableOnly.accepts(CapabilityStatus::Deprecated));
 
-        assert!(!CapabilityPolicy::StableOnly.accepts(
-            CapabilityStatus::Unavailable
-        ));
+        assert!(!CapabilityPolicy::StableOnly.accepts(CapabilityStatus::Unavailable));
     }
 
     #[test]
     fn experimental_policy_accepts_experimental_capabilities() {
-        assert!(
-            CapabilityPolicy::StableAndExperimental
-                .accepts(CapabilityStatus::Experimental)
-        );
+        assert!(CapabilityPolicy::StableAndExperimental.accepts(CapabilityStatus::Experimental));
     }
 
     #[test]
@@ -3195,10 +2963,7 @@ mod tests {
             QuantumCapability::Reset,
         ]);
 
-        assert!(set.supports(
-            QuantumCapability::Measurement,
-            CapabilityPolicy::StableOnly
-        ));
+        assert!(set.supports(QuantumCapability::Measurement, CapabilityPolicy::StableOnly));
 
         assert!(!set.supports(
             QuantumCapability::DynamicCircuits,
@@ -3234,34 +2999,22 @@ mod tests {
             .require(QuantumCapability::Measurement)
             .require(QuantumCapability::DynamicCircuits);
 
-        let result = hardware.check(
-            &requirements,
-            CapabilityPolicy::StableOnly,
-        );
+        let result = hardware.check(&requirements, CapabilityPolicy::StableOnly);
 
         assert!(!result.compatible);
-        assert!(result
-            .missing
-            .contains(&QuantumCapability::DynamicCircuits));
-        assert!(result
-            .missing
-            .contains(&QuantumCapability::DynamicCircuits));
+        assert!(result.missing.contains(&QuantumCapability::DynamicCircuits));
+        assert!(result.missing.contains(&QuantumCapability::DynamicCircuits));
     }
 
     #[test]
     fn preferred_capability_generates_warning_not_failure() {
-        let hardware = CapabilitySet::from_capabilities([
-            QuantumCapability::Measurement,
-        ]);
+        let hardware = CapabilitySet::from_capabilities([QuantumCapability::Measurement]);
 
         let requirements = CapabilityRequirements::new()
             .require(QuantumCapability::Measurement)
             .prefer(QuantumCapability::DynamicCircuits);
 
-        let result = hardware.check(
-            &requirements,
-            CapabilityPolicy::StableOnly,
-        );
+        let result = hardware.check(&requirements, CapabilityPolicy::StableOnly);
 
         assert!(result.compatible);
         assert!(result.has_warnings());
@@ -3274,19 +3027,16 @@ mod tests {
 
         hardware.insert_experimental(QuantumCapability::DynamicCircuits);
 
-        let requirements = CapabilityRequirements::new()
-            .require(QuantumCapability::DynamicCircuits);
+        let requirements =
+            CapabilityRequirements::new().require(QuantumCapability::DynamicCircuits);
 
-        let result = hardware.check(
-            &requirements,
-            CapabilityPolicy::StableOnly,
-        );
+        let result = hardware.check(&requirements, CapabilityPolicy::StableOnly);
 
         assert!(!result.compatible);
         assert_eq!(
-            result.rejected_status.get(
-                &QuantumCapability::DynamicCircuits
-            ),
+            result
+                .rejected_status
+                .get(&QuantumCapability::DynamicCircuits),
             Some(&CapabilityStatus::Experimental)
         );
     }
@@ -3297,13 +3047,10 @@ mod tests {
 
         hardware.insert_experimental(QuantumCapability::DynamicCircuits);
 
-        let requirements = CapabilityRequirements::new()
-            .require(QuantumCapability::DynamicCircuits);
+        let requirements =
+            CapabilityRequirements::new().require(QuantumCapability::DynamicCircuits);
 
-        let result = hardware.check(
-            &requirements,
-            CapabilityPolicy::StableAndExperimental,
-        );
+        let result = hardware.check(&requirements, CapabilityPolicy::StableAndExperimental);
 
         assert!(result.compatible);
     }
@@ -3316,129 +3063,80 @@ mod tests {
         assert!(gate_model.contains(QuantumCapability::Reset));
         assert!(gate_model.contains(QuantumCapability::TwoQubitGates));
 
-        assert!(
-            !gate_model.contains(
-                QuantumCapability::PulseLevelControl
-            )
-        );
+        assert!(!gate_model.contains(QuantumCapability::PulseLevelControl));
     }
 
     #[test]
     fn dynamic_profile_extends_gate_model() {
         let dynamic = CapabilityProfile::DynamicCircuit.capabilities();
 
-        assert!(dynamic.contains(
-            QuantumCapability::MidCircuitMeasurement
-        ));
+        assert!(dynamic.contains(QuantumCapability::MidCircuitMeasurement));
 
-        assert!(dynamic.contains(
-            QuantumCapability::ClassicalFeedForward
-        ));
+        assert!(dynamic.contains(QuantumCapability::ClassicalFeedForward));
 
-        assert!(dynamic.contains(
-            QuantumCapability::DynamicCircuits
-        ));
+        assert!(dynamic.contains(QuantumCapability::DynamicCircuits));
     }
 
     #[test]
     fn pulse_profile_contains_timing_and_pulse_capabilities() {
         let pulse = CapabilityProfile::Pulse.capabilities();
 
-        assert!(pulse.contains(
-            QuantumCapability::TimingInformation
-        ));
+        assert!(pulse.contains(QuantumCapability::TimingInformation));
 
-        assert!(pulse.contains(
-            QuantumCapability::PulseLevelControl
-        ));
+        assert!(pulse.contains(QuantumCapability::PulseLevelControl));
 
-        assert!(pulse.contains(
-            QuantumCapability::CustomWaveforms
-        ));
+        assert!(pulse.contains(QuantumCapability::CustomWaveforms));
     }
 
     #[test]
     fn analog_profile_is_not_a_gate_model_profile() {
         let analog = CapabilityProfile::Analog.capabilities();
 
-        assert!(analog.contains(
-            QuantumCapability::AnalogExecution
-        ));
+        assert!(analog.contains(QuantumCapability::AnalogExecution));
 
-        assert!(!analog.contains(
-            QuantumCapability::TwoQubitGates
-        ));
+        assert!(!analog.contains(QuantumCapability::TwoQubitGates));
     }
 
     #[test]
     fn annealing_profile_contains_qubo_and_ising() {
         let annealing = CapabilityProfile::Annealing.capabilities();
 
-        assert!(annealing.contains(
-            QuantumCapability::QuantumAnnealing
-        ));
+        assert!(annealing.contains(QuantumCapability::QuantumAnnealing));
 
-        assert!(annealing.contains(
-            QuantumCapability::Qubo
-        ));
+        assert!(annealing.contains(QuantumCapability::Qubo));
 
-        assert!(annealing.contains(
-            QuantumCapability::IsingModels
-        ));
+        assert!(annealing.contains(QuantumCapability::IsingModels));
     }
 
     #[test]
     fn simulator_profile_exposes_state_vector() {
-        let simulator =
-            CapabilityProfile::StateVectorSimulator.capabilities();
+        let simulator = CapabilityProfile::StateVectorSimulator.capabilities();
 
-        assert!(simulator.contains(
-            QuantumCapability::StateVector
-        ));
+        assert!(simulator.contains(QuantumCapability::StateVector));
 
-        assert!(simulator.contains(
-            QuantumCapability::StateVectorSimulation
-        ));
+        assert!(simulator.contains(QuantumCapability::StateVectorSimulation));
 
-        assert!(simulator.contains(
-            QuantumCapability::DeterministicSeeding
-        ));
+        assert!(simulator.contains(QuantumCapability::DeterministicSeeding));
     }
 
     #[test]
     fn distributed_profile_contains_network_capabilities() {
-        let distributed =
-            CapabilityProfile::Distributed.capabilities();
+        let distributed = CapabilityProfile::Distributed.capabilities();
 
-        assert!(distributed.contains(
-            QuantumCapability::DistributedExecution
-        ));
+        assert!(distributed.contains(QuantumCapability::DistributedExecution));
 
-        assert!(distributed.contains(
-            QuantumCapability::EntanglementResources
-        ));
+        assert!(distributed.contains(QuantumCapability::EntanglementResources));
     }
 
     #[test]
     fn serialization_uses_stable_strings() {
-        let capability =
-            serde_json::to_string(
-                &QuantumCapability::MidCircuitMeasurement
-            )
-            .unwrap();
+        let capability = serde_json::to_string(&QuantumCapability::MidCircuitMeasurement).unwrap();
 
-        assert_eq!(
-            capability,
-            "\"mid_circuit_measurement\""
-        );
+        assert_eq!(capability, "\"mid_circuit_measurement\"");
 
-        let decoded: QuantumCapability =
-            serde_json::from_str(&capability).unwrap();
+        let decoded: QuantumCapability = serde_json::from_str(&capability).unwrap();
 
-        assert_eq!(
-            decoded,
-            QuantumCapability::MidCircuitMeasurement
-        );
+        assert_eq!(decoded, QuantumCapability::MidCircuitMeasurement);
     }
 
     #[test]
@@ -3457,13 +3155,9 @@ mod tests {
 
     #[test]
     fn capability_set_merge_is_explicit() {
-        let mut first = CapabilitySet::from_capabilities([
-            QuantumCapability::Measurement,
-        ]);
+        let mut first = CapabilitySet::from_capabilities([QuantumCapability::Measurement]);
 
-        let second = CapabilitySet::from_capabilities([
-            QuantumCapability::Reset,
-        ]);
+        let second = CapabilitySet::from_capabilities([QuantumCapability::Reset]);
 
         first.merge(&second);
 
@@ -3473,38 +3167,23 @@ mod tests {
 
     #[test]
     fn explicit_opt_in_capabilities_are_marked() {
-        assert!(
-            QuantumCapability::PulseLevelControl
-                .requires_explicit_opt_in()
-        );
+        assert!(QuantumCapability::PulseLevelControl.requires_explicit_opt_in());
 
-        assert!(
-            QuantumCapability::AnalogExecution
-                .requires_explicit_opt_in()
-        );
+        assert!(QuantumCapability::AnalogExecution.requires_explicit_opt_in());
 
-        assert!(
-            !QuantumCapability::Measurement
-                .requires_explicit_opt_in()
-        );
+        assert!(!QuantumCapability::Measurement.requires_explicit_opt_in());
     }
 
     #[test]
     fn status_serialization_is_stable() {
-        let value =
-            serde_json::to_string(&CapabilityStatus::Experimental)
-                .unwrap();
+        let value = serde_json::to_string(&CapabilityStatus::Experimental).unwrap();
 
         assert_eq!(value, "\"experimental\"");
     }
 
     #[test]
     fn policy_serialization_is_stable() {
-        let value =
-            serde_json::to_string(
-                &CapabilityPolicy::StableAndExperimental,
-            )
-            .unwrap();
+        let value = serde_json::to_string(&CapabilityPolicy::StableAndExperimental).unwrap();
 
         assert_eq!(value, "\"stable_and_experimental\"");
     }

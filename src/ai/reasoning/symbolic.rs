@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -194,11 +193,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase};
 
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -209,12 +204,8 @@ pub type SymbolicResult<T> = Result<T, AiError>;
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn symbolic_error(
-    kind: AiErrorKind,
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(kind, message)
-        .with_phase(AiErrorPhase::Reasoning)
+fn symbolic_error(kind: AiErrorKind, message: impl Into<String>) -> AiError {
+    AiError::new(kind, message).with_phase(AiErrorPhase::Reasoning)
 }
 
 // ============================================================================
@@ -235,15 +226,7 @@ fn symbolic_error(
 ///
 /// Its semantics must be established by the appropriate semantic registry
 /// or downstream implementation.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SymbolicName {
     namespace: String,
     name: String,
@@ -255,20 +238,14 @@ impl SymbolicName {
     /// Names must be nonempty and must not contain control characters.
     ///
     /// Whitespace is not silently normalized.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> SymbolicResult<Self> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> SymbolicResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
         validate_name_component("namespace", &namespace)?;
         validate_name_component("name", &name)?;
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Return the namespace.
@@ -290,16 +267,11 @@ impl SymbolicName {
     }
 }
 
-fn validate_name_component(
-    component: &'static str,
-    value: &str,
-) -> SymbolicResult<()> {
+fn validate_name_component(component: &'static str, value: &str) -> SymbolicResult<()> {
     if value.is_empty() || value.chars().any(char::is_control) {
         return Err(symbolic_error(
             AiErrorKind::InvalidInput,
-            format!(
-                "symbolic {component} must be nonempty and contain no control characters"
-            ),
+            format!("symbolic {component} must be nonempty and contain no control characters"),
         ));
     }
 
@@ -307,16 +279,8 @@ fn validate_name_component(
 }
 
 impl fmt::Display for SymbolicName {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}",
-            self.namespace,
-            self.name
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}", self.namespace, self.name)
     }
 }
 
@@ -333,16 +297,7 @@ impl fmt::Display for SymbolicName {
 ///
 /// Node identity does not prove that the referenced node is an expression.
 /// That must be checked through `SymbolicNodeResolver`.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SymbolicExpressionRef {
     node_id: NodeId,
 }
@@ -353,9 +308,7 @@ impl SymbolicExpressionRef {
     /// Actual node existence and node category are checked during validation.
     #[must_use]
     pub const fn new(node_id: NodeId) -> Self {
-        Self {
-            node_id,
-        }
+        Self { node_id }
     }
 
     /// Return the canonical AST node identity.
@@ -415,9 +368,7 @@ impl SymbolicDeclaration {
     }
 
     #[must_use]
-    pub const fn initializer(
-        &self,
-    ) -> Option<SymbolicExpressionRef> {
+    pub const fn initializer(&self) -> Option<SymbolicExpressionRef> {
         self.initializer
     }
 }
@@ -436,9 +387,7 @@ pub struct SymbolicArgument {
 impl SymbolicArgument {
     /// Construct a positional argument.
     #[must_use]
-    pub const fn positional(
-        expression: SymbolicExpressionRef,
-    ) -> Self {
+    pub const fn positional(expression: SymbolicExpressionRef) -> Self {
         Self {
             expression,
             name: None,
@@ -447,10 +396,7 @@ impl SymbolicArgument {
 
     /// Construct a named argument.
     #[must_use]
-    pub fn named(
-        name: SymbolicName,
-        expression: SymbolicExpressionRef,
-    ) -> Self {
+    pub fn named(name: SymbolicName, expression: SymbolicExpressionRef) -> Self {
         Self {
             expression,
             name: Some(name),
@@ -458,9 +404,7 @@ impl SymbolicArgument {
     }
 
     #[must_use]
-    pub const fn expression(
-        &self,
-    ) -> SymbolicExpressionRef {
+    pub const fn expression(&self) -> SymbolicExpressionRef {
         self.expression
     }
 
@@ -508,10 +452,7 @@ impl SymbolicOperationRequest {
 
     /// Attach an extensible semantic clause.
     #[must_use]
-    pub fn with_clause(
-        mut self,
-        clause: SymbolicClause,
-    ) -> Self {
+    pub fn with_clause(mut self, clause: SymbolicClause) -> Self {
         self.clauses.push(clause);
         self
     }
@@ -550,14 +491,8 @@ pub struct SymbolicClause {
 
 impl SymbolicClause {
     #[must_use]
-    pub fn new(
-        name: SymbolicName,
-        value: SymbolicExpressionRef,
-    ) -> Self {
-        Self {
-            name,
-            value,
-        }
+    pub fn new(name: SymbolicName, value: SymbolicExpressionRef) -> Self {
+        Self { name, value }
     }
 
     #[must_use]
@@ -566,9 +501,7 @@ impl SymbolicClause {
     }
 
     #[must_use]
-    pub const fn value(
-        &self,
-    ) -> SymbolicExpressionRef {
+    pub const fn value(&self) -> SymbolicExpressionRef {
         self.value
     }
 }
@@ -664,9 +597,7 @@ impl SymbolicAssumption {
     }
 
     #[must_use]
-    pub const fn expression(
-        &self,
-    ) -> SymbolicExpressionRef {
+    pub const fn expression(&self) -> SymbolicExpressionRef {
         self.expression
     }
 
@@ -711,16 +642,12 @@ impl SymbolicSubstitution {
     }
 
     #[must_use]
-    pub const fn target(
-        &self,
-    ) -> SymbolicExpressionRef {
+    pub const fn target(&self) -> SymbolicExpressionRef {
         self.target
     }
 
     #[must_use]
-    pub const fn replacement(
-        &self,
-    ) -> SymbolicExpressionRef {
+    pub const fn replacement(&self) -> SymbolicExpressionRef {
         self.replacement
     }
 }
@@ -855,9 +782,7 @@ impl SymbolicObligation {
     }
 
     #[must_use]
-    pub const fn expression(
-        &self,
-    ) -> SymbolicExpressionRef {
+    pub const fn expression(&self) -> SymbolicExpressionRef {
         self.expression
     }
 }
@@ -915,9 +840,7 @@ impl SymbolicGoal {
     }
 
     #[must_use]
-    pub const fn expression(
-        &self,
-    ) -> SymbolicExpressionRef {
+    pub const fn expression(&self) -> SymbolicExpressionRef {
         self.expression
     }
 }
@@ -941,11 +864,7 @@ pub struct SymbolicRegion {
 
 impl SymbolicRegion {
     #[must_use]
-    pub const fn new(
-        source_node: NodeId,
-        name: SymbolicName,
-        parent: Option<NodeId>,
-    ) -> Self {
+    pub const fn new(source_node: NodeId, name: SymbolicName, parent: Option<NodeId>) -> Self {
         Self {
             source_node,
             name,
@@ -982,17 +901,11 @@ impl SymbolicRegion {
 pub trait SymbolicNodeResolver {
     /// Return true only if the node exists in the current AST and represents
     /// a canonical expression node.
-    fn is_expression_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_expression_node(&self, node_id: NodeId) -> bool;
 
     /// Return true only if the node exists and represents a canonical
     /// symbolic construct or declaration.
-    fn is_symbolic_construct_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_symbolic_construct_node(&self, node_id: NodeId) -> bool;
 }
 
 // ============================================================================
@@ -1072,74 +985,47 @@ impl SymbolicProgram {
     }
 
     /// Add a symbolic declaration.
-    pub fn add_declaration(
-        &mut self,
-        declaration: SymbolicDeclaration,
-    ) {
+    pub fn add_declaration(&mut self, declaration: SymbolicDeclaration) {
         self.declarations.push(declaration);
     }
 
     /// Add a symbolic operation request.
-    pub fn add_operation(
-        &mut self,
-        operation: SymbolicOperationRequest,
-    ) {
+    pub fn add_operation(&mut self, operation: SymbolicOperationRequest) {
         self.operations.push(operation);
     }
 
     /// Add a symbolic relation.
-    pub fn add_relation(
-        &mut self,
-        relation: SymbolicRelation,
-    ) {
+    pub fn add_relation(&mut self, relation: SymbolicRelation) {
         self.relations.push(relation);
     }
 
     /// Add an assumption.
-    pub fn add_assumption(
-        &mut self,
-        assumption: SymbolicAssumption,
-    ) {
+    pub fn add_assumption(&mut self, assumption: SymbolicAssumption) {
         self.assumptions.push(assumption);
     }
 
     /// Add a substitution request.
-    pub fn add_substitution(
-        &mut self,
-        substitution: SymbolicSubstitution,
-    ) {
+    pub fn add_substitution(&mut self, substitution: SymbolicSubstitution) {
         self.substitutions.push(substitution);
     }
 
     /// Add a rewrite rule.
-    pub fn add_rewrite_rule(
-        &mut self,
-        rule: SymbolicRewriteRule,
-    ) {
+    pub fn add_rewrite_rule(&mut self, rule: SymbolicRewriteRule) {
         self.rewrite_rules.push(rule);
     }
 
     /// Add a symbolic obligation.
-    pub fn add_obligation(
-        &mut self,
-        obligation: SymbolicObligation,
-    ) {
+    pub fn add_obligation(&mut self, obligation: SymbolicObligation) {
         self.obligations.push(obligation);
     }
 
     /// Add a symbolic goal.
-    pub fn add_goal(
-        &mut self,
-        goal: SymbolicGoal,
-    ) {
+    pub fn add_goal(&mut self, goal: SymbolicGoal) {
         self.goals.push(goal);
     }
 
     /// Add a symbolic region.
-    pub fn add_region(
-        &mut self,
-        region: SymbolicRegion,
-    ) {
+    pub fn add_region(&mut self, region: SymbolicRegion) {
         self.regions.push(region);
     }
 
@@ -1170,22 +1056,12 @@ impl SymbolicProgram {
         // -----------------------------------------------------------------
 
         for declaration in &self.declarations {
-            register_construct(
-                &mut construct_ids,
-                declaration.source_node,
-            )?;
+            register_construct(&mut construct_ids, declaration.source_node)?;
 
-            validate_construct_node(
-                resolver,
-                declaration.source_node,
-            )?;
+            validate_construct_node(resolver, declaration.source_node)?;
 
             if let Some(expression) = declaration.initializer {
-                validate_expression(
-                    resolver,
-                    expression,
-                    &mut report,
-                )?;
+                validate_expression(resolver, expression, &mut report)?;
             }
 
             report.record_construct()?;
@@ -1196,30 +1072,16 @@ impl SymbolicProgram {
         // -----------------------------------------------------------------
 
         for operation in &self.operations {
-            register_construct(
-                &mut construct_ids,
-                operation.source_node,
-            )?;
+            register_construct(&mut construct_ids, operation.source_node)?;
 
-            validate_construct_node(
-                resolver,
-                operation.source_node,
-            )?;
+            validate_construct_node(resolver, operation.source_node)?;
 
             for argument in &operation.arguments {
-                validate_expression(
-                    resolver,
-                    argument.expression,
-                    &mut report,
-                )?;
+                validate_expression(resolver, argument.expression, &mut report)?;
             }
 
             for clause in &operation.clauses {
-                validate_expression(
-                    resolver,
-                    clause.value,
-                    &mut report,
-                )?;
+                validate_expression(resolver, clause.value, &mut report)?;
             }
 
             report.record_construct()?;
@@ -1230,22 +1092,12 @@ impl SymbolicProgram {
         // -----------------------------------------------------------------
 
         for relation in &self.relations {
-            register_construct(
-                &mut construct_ids,
-                relation.source_node,
-            )?;
+            register_construct(&mut construct_ids, relation.source_node)?;
 
-            validate_construct_node(
-                resolver,
-                relation.source_node,
-            )?;
+            validate_construct_node(resolver, relation.source_node)?;
 
             for operand in &relation.operands {
-                validate_expression(
-                    resolver,
-                    *operand,
-                    &mut report,
-                )?;
+                validate_expression(resolver, *operand, &mut report)?;
             }
 
             if relation.operands.is_empty() {
@@ -1263,21 +1115,11 @@ impl SymbolicProgram {
         // -----------------------------------------------------------------
 
         for assumption in &self.assumptions {
-            register_construct(
-                &mut construct_ids,
-                assumption.source_node,
-            )?;
+            register_construct(&mut construct_ids, assumption.source_node)?;
 
-            validate_construct_node(
-                resolver,
-                assumption.source_node,
-            )?;
+            validate_construct_node(resolver, assumption.source_node)?;
 
-            validate_expression(
-                resolver,
-                assumption.expression,
-                &mut report,
-            )?;
+            validate_expression(resolver, assumption.expression, &mut report)?;
 
             report.record_construct()?;
         }
@@ -1287,27 +1129,13 @@ impl SymbolicProgram {
         // -----------------------------------------------------------------
 
         for substitution in &self.substitutions {
-            register_construct(
-                &mut construct_ids,
-                substitution.source_node,
-            )?;
+            register_construct(&mut construct_ids, substitution.source_node)?;
 
-            validate_construct_node(
-                resolver,
-                substitution.source_node,
-            )?;
+            validate_construct_node(resolver, substitution.source_node)?;
 
-            validate_expression(
-                resolver,
-                substitution.target,
-                &mut report,
-            )?;
+            validate_expression(resolver, substitution.target, &mut report)?;
 
-            validate_expression(
-                resolver,
-                substitution.replacement,
-                &mut report,
-            )?;
+            validate_expression(resolver, substitution.replacement, &mut report)?;
 
             report.record_construct()?;
         }
@@ -1317,27 +1145,13 @@ impl SymbolicProgram {
         // -----------------------------------------------------------------
 
         for rule in &self.rewrite_rules {
-            register_construct(
-                &mut construct_ids,
-                rule.source_node,
-            )?;
+            register_construct(&mut construct_ids, rule.source_node)?;
 
-            validate_construct_node(
-                resolver,
-                rule.source_node,
-            )?;
+            validate_construct_node(resolver, rule.source_node)?;
 
-            validate_expression(
-                resolver,
-                rule.left,
-                &mut report,
-            )?;
+            validate_expression(resolver, rule.left, &mut report)?;
 
-            validate_expression(
-                resolver,
-                rule.right,
-                &mut report,
-            )?;
+            validate_expression(resolver, rule.right, &mut report)?;
 
             report.record_construct()?;
         }
@@ -1347,21 +1161,11 @@ impl SymbolicProgram {
         // -----------------------------------------------------------------
 
         for obligation in &self.obligations {
-            register_construct(
-                &mut construct_ids,
-                obligation.source_node,
-            )?;
+            register_construct(&mut construct_ids, obligation.source_node)?;
 
-            validate_construct_node(
-                resolver,
-                obligation.source_node,
-            )?;
+            validate_construct_node(resolver, obligation.source_node)?;
 
-            validate_expression(
-                resolver,
-                obligation.expression,
-                &mut report,
-            )?;
+            validate_expression(resolver, obligation.expression, &mut report)?;
 
             report.record_construct()?;
         }
@@ -1371,21 +1175,11 @@ impl SymbolicProgram {
         // -----------------------------------------------------------------
 
         for goal in &self.goals {
-            register_construct(
-                &mut construct_ids,
-                goal.source_node,
-            )?;
+            register_construct(&mut construct_ids, goal.source_node)?;
 
-            validate_construct_node(
-                resolver,
-                goal.source_node,
-            )?;
+            validate_construct_node(resolver, goal.source_node)?;
 
-            validate_expression(
-                resolver,
-                goal.expression,
-                &mut report,
-            )?;
+            validate_expression(resolver, goal.expression, &mut report)?;
 
             report.record_construct()?;
         }
@@ -1395,15 +1189,9 @@ impl SymbolicProgram {
         // -----------------------------------------------------------------
 
         for region in &self.regions {
-            register_construct(
-                &mut construct_ids,
-                region.source_node,
-            )?;
+            register_construct(&mut construct_ids, region.source_node)?;
 
-            validate_construct_node(
-                resolver,
-                region.source_node,
-            )?;
+            validate_construct_node(resolver, region.source_node)?;
 
             if !region_ids.insert(region.source_node) {
                 return Err(symbolic_error(
@@ -1414,9 +1202,10 @@ impl SymbolicProgram {
 
             if let Some(parent) = region.parent {
                 if !region_ids.contains(&parent)
-                    && !self.regions.iter().any(
-                        |candidate| candidate.source_node == parent
-                    )
+                    && !self
+                        .regions
+                        .iter()
+                        .any(|candidate| candidate.source_node == parent)
                 {
                     return Err(symbolic_error(
                         AiErrorKind::NotFound,
@@ -1440,10 +1229,7 @@ impl SymbolicProgram {
 // STRUCTURAL VALIDATION HELPERS
 // ============================================================================
 
-fn register_construct(
-    identities: &mut BTreeSet<NodeId>,
-    node_id: NodeId,
-) -> SymbolicResult<()> {
+fn register_construct(identities: &mut BTreeSet<NodeId>, node_id: NodeId) -> SymbolicResult<()> {
     if !identities.insert(node_id) {
         return Err(symbolic_error(
             AiErrorKind::Conflict,
@@ -1488,18 +1274,13 @@ fn validate_expression<R: SymbolicNodeResolver>(
 /// Validate parent relationships without recursive traversal.
 ///
 /// This prevents deep region nesting from consuming the Rust call stack.
-fn validate_region_cycles(
-    regions: &[SymbolicRegion],
-) -> SymbolicResult<()> {
+fn validate_region_cycles(regions: &[SymbolicRegion]) -> SymbolicResult<()> {
     use std::collections::BTreeMap;
 
     let mut parents = BTreeMap::new();
 
     for region in regions {
-        parents.insert(
-            region.source_node,
-            region.parent,
-        );
+        parents.insert(region.source_node, region.parent);
     }
 
     let mut completed = BTreeSet::new();
@@ -1552,30 +1333,26 @@ pub struct SymbolicValidationReport {
 
 impl SymbolicValidationReport {
     fn record_construct(&mut self) -> SymbolicResult<()> {
-        self.constructs_checked = self.constructs_checked
-            .checked_add(1)
-            .ok_or_else(|| {
-                symbolic_error(
-                    AiErrorKind::ResourceExhausted,
-                    "symbolic validation counter exhausted its representation",
-                )
-            })?;
+        self.constructs_checked = self.constructs_checked.checked_add(1).ok_or_else(|| {
+            symbolic_error(
+                AiErrorKind::ResourceExhausted,
+                "symbolic validation counter exhausted its representation",
+            )
+        })?;
 
         Ok(())
     }
 
-    fn record_expression_reference(
-        &mut self,
-    ) -> SymbolicResult<()> {
-        self.expression_references_checked =
-            self.expression_references_checked
-                .checked_add(1)
-                .ok_or_else(|| {
-                    symbolic_error(
-                        AiErrorKind::ResourceExhausted,
-                        "symbolic expression reference counter exhausted its representation",
-                    )
-                })?;
+    fn record_expression_reference(&mut self) -> SymbolicResult<()> {
+        self.expression_references_checked = self
+            .expression_references_checked
+            .checked_add(1)
+            .ok_or_else(|| {
+                symbolic_error(
+                    AiErrorKind::ResourceExhausted,
+                    "symbolic expression reference counter exhausted its representation",
+                )
+            })?;
 
         Ok(())
     }
@@ -1586,9 +1363,7 @@ impl SymbolicValidationReport {
     }
 
     #[must_use]
-    pub const fn expression_references_checked(
-        &self,
-    ) -> usize {
+    pub const fn expression_references_checked(&self) -> usize {
         self.expression_references_checked
     }
 
@@ -1622,8 +1397,7 @@ mod tests {
         }
 
         fn expression(&mut self, id: u64) -> NodeId {
-            let id = NodeId::new(id)
-                .expect("test AST node identity must be nonzero");
+            let id = NodeId::new(id).expect("test AST node identity must be nonzero");
 
             self.expressions.insert(id);
 
@@ -1631,8 +1405,7 @@ mod tests {
         }
 
         fn construct(&mut self, id: u64) -> NodeId {
-            let id = NodeId::new(id)
-                .expect("test AST node identity must be nonzero");
+            let id = NodeId::new(id).expect("test AST node identity must be nonzero");
 
             self.constructs.insert(id);
 
@@ -1641,40 +1414,26 @@ mod tests {
     }
 
     impl SymbolicNodeResolver for TestResolver {
-        fn is_expression_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_expression_node(&self, node_id: NodeId) -> bool {
             self.expressions.contains(&node_id)
         }
 
-        fn is_symbolic_construct_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_symbolic_construct_node(&self, node_id: NodeId) -> bool {
             self.constructs.contains(&node_id)
         }
     }
 
-    fn name(
-        namespace: &str,
-        name: &str,
-    ) -> SymbolicName {
+    fn name(namespace: &str, name: &str) -> SymbolicName {
         SymbolicName::new(namespace, name).unwrap()
     }
 
-    fn expression(
-        id: NodeId,
-    ) -> SymbolicExpressionRef {
+    fn expression(id: NodeId) -> SymbolicExpressionRef {
         SymbolicExpressionRef::new(id)
     }
 
     #[test]
     fn accepts_extensible_symbolic_names() {
-        let operation = name(
-            "custom.mathematics",
-            "arbitrary_operation",
-        );
+        let operation = name("custom.mathematics", "arbitrary_operation");
 
         assert_eq!(
             operation.qualified(),
@@ -1684,23 +1443,14 @@ mod tests {
 
     #[test]
     fn rejects_empty_symbolic_names() {
-        assert!(
-            SymbolicName::new("", "operation").is_err()
-        );
+        assert!(SymbolicName::new("", "operation").is_err());
 
-        assert!(
-            SymbolicName::new("namespace", "").is_err()
-        );
+        assert!(SymbolicName::new("namespace", "").is_err());
     }
 
     #[test]
     fn rejects_control_characters_in_names() {
-        assert!(
-            SymbolicName::new(
-                "namespace",
-                "invalid\nname"
-            ).is_err()
-        );
+        assert!(SymbolicName::new("namespace", "invalid\nname").is_err());
     }
 
     #[test]
@@ -1713,11 +1463,7 @@ mod tests {
         let operation = SymbolicOperationRequest::new(
             source,
             name("mathematics", "simplify"),
-            vec![
-                SymbolicArgument::positional(
-                    expression(input)
-                ),
-            ],
+            vec![SymbolicArgument::positional(expression(input))],
         );
 
         let mut program = SymbolicProgram::new();
@@ -1730,10 +1476,7 @@ mod tests {
 
         assert_eq!(report.constructs_checked(), 1);
 
-        assert_eq!(
-            report.expression_references_checked(),
-            1
-        );
+        assert_eq!(report.expression_references_checked(), 1);
     }
 
     #[test]
@@ -1745,13 +1488,11 @@ mod tests {
 
         let mut program = SymbolicProgram::new();
 
-        program.add_assumption(
-            SymbolicAssumption::new(
-                source,
-                expression(condition),
-                AssumptionPolarity::Assume,
-            ),
-        );
+        program.add_assumption(SymbolicAssumption::new(
+            source,
+            expression(condition),
+            AssumptionPolarity::Assume,
+        ));
 
         let report = program.validate(&resolver).unwrap();
 
@@ -1768,13 +1509,11 @@ mod tests {
 
         let mut program = SymbolicProgram::new();
 
-        program.add_assumption(
-            SymbolicAssumption::new(
-                source,
-                expression(missing),
-                AssumptionPolarity::Assume,
-            ),
-        );
+        program.add_assumption(SymbolicAssumption::new(
+            source,
+            expression(missing),
+            AssumptionPolarity::Assume,
+        ));
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1787,14 +1526,12 @@ mod tests {
 
         let mut program = SymbolicProgram::new();
 
-        program.add_declaration(
-            SymbolicDeclaration::new(
-                source,
-                name("symbolic", "variable"),
-                name("user", "x"),
-                None,
-            ),
-        );
+        program.add_declaration(SymbolicDeclaration::new(
+            source,
+            name("symbolic", "variable"),
+            name("user", "x"),
+            None,
+        ));
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1807,23 +1544,19 @@ mod tests {
 
         let mut program = SymbolicProgram::new();
 
-        program.add_declaration(
-            SymbolicDeclaration::new(
-                source,
-                name("symbolic", "variable"),
-                name("user", "x"),
-                None,
-            ),
-        );
+        program.add_declaration(SymbolicDeclaration::new(
+            source,
+            name("symbolic", "variable"),
+            name("user", "x"),
+            None,
+        ));
 
-        program.add_declaration(
-            SymbolicDeclaration::new(
-                source,
-                name("symbolic", "variable"),
-                name("user", "y"),
-                None,
-            ),
-        );
+        program.add_declaration(SymbolicDeclaration::new(
+            source,
+            name("symbolic", "variable"),
+            name("user", "y"),
+            None,
+        ));
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1836,13 +1569,11 @@ mod tests {
 
         let mut program = SymbolicProgram::new();
 
-        program.add_relation(
-            SymbolicRelation::new(
-                source,
-                name("logic", "equal"),
-                Vec::new(),
-            ),
-        );
+        program.add_relation(SymbolicRelation::new(
+            source,
+            name("logic", "equal"),
+            Vec::new(),
+        ));
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1857,17 +1588,13 @@ mod tests {
 
         let mut program = SymbolicProgram::new();
 
-        program.add_substitution(
-            SymbolicSubstitution::new(
-                source,
-                expression(target),
-                expression(replacement),
-            ),
-        );
+        program.add_substitution(SymbolicSubstitution::new(
+            source,
+            expression(target),
+            expression(replacement),
+        ));
 
-        assert!(
-            program.validate(&resolver).unwrap().is_complete()
-        );
+        assert!(program.validate(&resolver).unwrap().is_complete());
     }
 
     #[test]
@@ -1880,19 +1607,15 @@ mod tests {
 
         let mut program = SymbolicProgram::new();
 
-        program.add_rewrite_rule(
-            SymbolicRewriteRule::new(
-                source,
-                name("algebra", "identity"),
-                expression(left),
-                expression(right),
-                RewriteDirection::Bidirectional,
-            ),
-        );
+        program.add_rewrite_rule(SymbolicRewriteRule::new(
+            source,
+            name("algebra", "identity"),
+            expression(left),
+            expression(right),
+            RewriteDirection::Bidirectional,
+        ));
 
-        assert!(
-            program.validate(&resolver).unwrap().is_complete()
-        );
+        assert!(program.validate(&resolver).unwrap().is_complete());
     }
 
     #[test]
@@ -1904,31 +1627,20 @@ mod tests {
 
         let mut program = SymbolicProgram::new();
 
-        program.add_goal(
-            SymbolicGoal::new(
-                source,
-                SymbolicGoalKind::Prove,
-                expression(target),
-            ),
-        );
+        program.add_goal(SymbolicGoal::new(
+            source,
+            SymbolicGoalKind::Prove,
+            expression(target),
+        ));
 
-        assert!(
-            program.validate(&resolver).unwrap().is_complete()
-        );
+        assert!(program.validate(&resolver).unwrap().is_complete());
     }
 
     #[test]
     fn accepts_extensible_custom_goals() {
-        let custom = SymbolicGoalKind::Custom(
-            name("custom.reasoning", "establish_invariant")
-        );
+        let custom = SymbolicGoalKind::Custom(name("custom.reasoning", "establish_invariant"));
 
-        assert!(
-            matches!(
-                custom,
-                SymbolicGoalKind::Custom(_)
-            )
-        );
+        assert!(matches!(custom, SymbolicGoalKind::Custom(_)));
     }
 
     #[test]
@@ -1940,21 +1652,17 @@ mod tests {
 
         let mut program = SymbolicProgram::new();
 
-        program.add_region(
-            SymbolicRegion::new(
-                first,
-                name("symbolic", "first"),
-                Some(second),
-            ),
-        );
+        program.add_region(SymbolicRegion::new(
+            first,
+            name("symbolic", "first"),
+            Some(second),
+        ));
 
-        program.add_region(
-            SymbolicRegion::new(
-                second,
-                name("symbolic", "second"),
-                Some(first),
-            ),
-        );
+        program.add_region(SymbolicRegion::new(
+            second,
+            name("symbolic", "second"),
+            Some(first),
+        ));
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1968,27 +1676,19 @@ mod tests {
         for index in 1_u64..=1024 {
             let source = resolver.construct(index);
 
-            let declaration_name = SymbolicName::new(
-                "user",
-                format!("symbol_{index}"),
-            ).unwrap();
+            let declaration_name = SymbolicName::new("user", format!("symbol_{index}")).unwrap();
 
-            program.add_declaration(
-                SymbolicDeclaration::new(
-                    source,
-                    name("symbolic", "variable"),
-                    declaration_name,
-                    None,
-                ),
-            );
+            program.add_declaration(SymbolicDeclaration::new(
+                source,
+                name("symbolic", "variable"),
+                declaration_name,
+                None,
+            ));
         }
 
         let report = program.validate(&resolver).unwrap();
 
-        assert_eq!(
-            report.constructs_checked(),
-            1024
-        );
+        assert_eq!(report.constructs_checked(), 1024);
 
         assert!(report.is_complete());
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -137,12 +136,8 @@ pub mod specialize;
 // -----------------------------------------------------------------------------
 
 pub use canonicalize::{
-    run_canonicalization,
-    Canonicalizable,
-    CanonicalizationBudget,
-    CanonicalizationContext,
-    CanonicalizationError,
-    CanonicalizationReport,
+    run_canonicalization, Canonicalizable, CanonicalizationBudget, CanonicalizationContext,
+    CanonicalizationError, CanonicalizationReport,
 };
 
 // -----------------------------------------------------------------------------
@@ -150,11 +145,7 @@ pub use canonicalize::{
 // -----------------------------------------------------------------------------
 
 pub use simplify::{
-    simplify_expressions,
-    SimplifiedExpressions,
-    SimplifyError,
-    SimplifyResult,
-    SimplifyStats,
+    simplify_expressions, SimplifiedExpressions, SimplifyError, SimplifyResult, SimplifyStats,
 };
 
 // -----------------------------------------------------------------------------
@@ -162,11 +153,7 @@ pub use simplify::{
 // -----------------------------------------------------------------------------
 
 pub use dead_code::{
-    plan_dead_code,
-    DeadCodeConfig,
-    DeadCodePlan,
-    DeadCodeStats,
-    OperationEffectKnowledge,
+    plan_dead_code, DeadCodeConfig, DeadCodePlan, DeadCodeStats, OperationEffectKnowledge,
     OperationFacts,
 };
 
@@ -175,10 +162,7 @@ pub use dead_code::{
 // -----------------------------------------------------------------------------
 
 pub use specialize::{
-    plan_specialization,
-    SpecializationConfig,
-    SpecializationError,
-    SpecializationPlan,
+    plan_specialization, SpecializationConfig, SpecializationError, SpecializationPlan,
     SpecializationStats,
 };
 
@@ -211,11 +195,8 @@ mod tests {
     fn canonicalization_composition_entry_point_is_callable() {
         let mut design = TestCanonicalizable;
 
-        let report = run_canonicalization(
-            &mut design,
-            CanonicalizationBudget::unlimited(),
-        )
-        .expect("the empty test canonicalization should succeed");
+        let report = run_canonicalization(&mut design, CanonicalizationBudget::unlimited())
+            .expect("the empty test canonicalization should succeed");
 
         assert_eq!(report.work_used, 0);
     }

@@ -288,8 +288,7 @@ use std::time::Duration;
 // =============================================================================
 
 /// Stable schema identifier for retry execution records.
-pub const RETRY_EXECUTION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.recovery.retry";
+pub const RETRY_EXECUTION_SCHEMA_ID: &str = "zamani.quantum.resilience.recovery.retry";
 
 /// Schema version.
 ///
@@ -394,10 +393,7 @@ impl PreviousAttemptState {
     /// Returns whether the state is safe to submit again without reconciliation.
     #[must_use]
     pub const fn permits_blind_retry(self) -> bool {
-        matches!(
-            self,
-            Self::NotSubmitted | Self::RejectedBeforeExecution
-        )
+        matches!(self, Self::NotSubmitted | Self::RejectedBeforeExecution)
     }
 
     /// Returns whether the state indicates that quantum execution may have
@@ -676,10 +672,8 @@ impl RetryRequest {
             return RetryDecision::Reject;
         }
 
-        if matches!(
-            self.previous_state,
-            PreviousAttemptState::PartiallyExecuted
-        ) && !self.allow_partial_execution
+        if matches!(self.previous_state, PreviousAttemptState::PartiallyExecuted)
+            && !self.allow_partial_execution
         {
             return RetryDecision::Reject;
         }
@@ -689,10 +683,7 @@ impl RetryRequest {
         }
 
         if !self.previous_state.permits_blind_retry()
-            && matches!(
-                self.previous_state,
-                PreviousAttemptState::CompletedFailure
-            )
+            && matches!(self.previous_state, PreviousAttemptState::CompletedFailure)
             && !self.allow_partial_execution
         {
             return RetryDecision::Reject;
@@ -722,10 +713,7 @@ pub struct RetryRequestBuilder {
 
 impl RetryRequestBuilder {
     /// Creates a builder.
-    pub fn new(
-        execution_id: impl Into<String>,
-        operation_id: impl Into<String>,
-    ) -> Self {
+    pub fn new(execution_id: impl Into<String>, operation_id: impl Into<String>) -> Self {
         Self {
             execution_id: execution_id.into(),
             operation_id: operation_id.into(),
@@ -752,10 +740,7 @@ impl RetryRequestBuilder {
 
     /// Sets the previous attempt state.
     #[must_use]
-    pub const fn previous_state(
-        mut self,
-        state: PreviousAttemptState,
-    ) -> Self {
+    pub const fn previous_state(mut self, state: PreviousAttemptState) -> Self {
         self.previous_state = state;
         self
     }
@@ -838,11 +823,7 @@ impl RetryRequestBuilder {
             });
         }
 
-        if self
-            .idempotency_key
-            .as_deref()
-            .is_some_and(str::is_empty)
-        {
+        if self.idempotency_key.as_deref().is_some_and(str::is_empty) {
             return Err(RetryError::EmptyIdempotencyKey);
         }
 
@@ -960,10 +941,7 @@ pub struct RetryExecutionResult {
 impl RetryExecutionResult {
     /// Creates a successful result.
     #[must_use]
-    pub fn success(
-        request: &RetryRequest,
-        backend_execution_id: Option<String>,
-    ) -> Self {
+    pub fn success(request: &RetryRequest, backend_execution_id: Option<String>) -> Self {
         Self {
             execution_id: request.execution_id.clone(),
             operation_id: request.operation_id.clone(),
@@ -978,10 +956,7 @@ impl RetryExecutionResult {
 
     /// Creates a failed result.
     #[must_use]
-    pub fn failure(
-        request: &RetryRequest,
-        backend_execution_id: Option<String>,
-    ) -> Self {
+    pub fn failure(request: &RetryRequest, backend_execution_id: Option<String>) -> Self {
         Self {
             execution_id: request.execution_id.clone(),
             operation_id: request.operation_id.clone(),
@@ -996,10 +971,7 @@ impl RetryExecutionResult {
 
     /// Creates an in-progress result.
     #[must_use]
-    pub fn in_progress(
-        request: &RetryRequest,
-        backend_execution_id: Option<String>,
-    ) -> Self {
+    pub fn in_progress(request: &RetryRequest, backend_execution_id: Option<String>) -> Self {
         Self {
             execution_id: request.execution_id.clone(),
             operation_id: request.operation_id.clone(),
@@ -1194,10 +1166,7 @@ where
     /// Creates a retry executor with an explicit observer.
     #[must_use]
     pub const fn with_observer(boundary: B, observer: O) -> Self {
-        Self {
-            boundary,
-            observer,
-        }
+        Self { boundary, observer }
     }
 
     /// Returns a reference to the execution boundary.
@@ -1225,26 +1194,17 @@ where
     ///
     /// The caller is responsible for waiting according to the returned
     /// execution status and, if necessary, asking the planner for a new plan.
-    pub fn execute(
-        &self,
-        request: &RetryRequest,
-    ) -> Result<RetryExecutionResult, RetryError> {
+    pub fn execute(&self, request: &RetryRequest) -> Result<RetryExecutionResult, RetryError> {
         validate_request(request)?;
 
         let decision = request.decision();
 
         if !decision.permits_submission() {
             let error = match decision {
-                RetryDecision::AlreadySuccessful => {
-                    RetryError::PreviousAttemptAlreadySucceeded
-                }
-                RetryDecision::ReconcileFirst => {
-                    RetryError::ExecutionOutcomeUnknown
-                }
+                RetryDecision::AlreadySuccessful => RetryError::PreviousAttemptAlreadySucceeded,
+                RetryDecision::ReconcileFirst => RetryError::ExecutionOutcomeUnknown,
                 RetryDecision::Reject => RetryError::RetryNotAuthorized,
-                RetryDecision::Execute => unreachable!(
-                    "execute decision must permit submission"
-                ),
+                RetryDecision::Execute => unreachable!("execute decision must permit submission"),
             };
 
             self.observer.retry_rejected(request, &error);
@@ -1260,17 +1220,11 @@ where
             .map_err(RetryError::Boundary)?;
 
         let result = match boundary_result {
-            RetryBoundaryOutcome::Succeeded(_) => {
-                RetryExecutionResult::success(request, None)
-            }
+            RetryBoundaryOutcome::Succeeded(_) => RetryExecutionResult::success(request, None),
 
-            RetryBoundaryOutcome::Failed(_) => {
-                RetryExecutionResult::failure(request, None)
-            }
+            RetryBoundaryOutcome::Failed(_) => RetryExecutionResult::failure(request, None),
 
-            RetryBoundaryOutcome::InProgress(_) => {
-                RetryExecutionResult::in_progress(request, None)
-            }
+            RetryBoundaryOutcome::InProgress(_) => RetryExecutionResult::in_progress(request, None),
 
             RetryBoundaryOutcome::Rejected => RetryExecutionResult {
                 execution_id: request.execution_id.clone(),
@@ -1579,10 +1533,7 @@ mod tests {
     fn safe_retry_is_executable() {
         let request = authorized_request();
 
-        assert_eq!(
-            request.decision(),
-            RetryDecision::Execute
-        );
+        assert_eq!(request.decision(), RetryDecision::Execute);
     }
 
     #[test]
@@ -1598,10 +1549,7 @@ mod tests {
             .build()
             .expect("request structure is valid");
 
-        assert_eq!(
-            request.decision(),
-            RetryDecision::AlreadySuccessful
-        );
+        assert_eq!(request.decision(), RetryDecision::AlreadySuccessful);
 
         let executor = RetryExecutor::new(SuccessfulBoundary);
 
@@ -1624,10 +1572,7 @@ mod tests {
             .build()
             .expect("request structure is valid");
 
-        assert_eq!(
-            request.decision(),
-            RetryDecision::ReconcileFirst
-        );
+        assert_eq!(request.decision(), RetryDecision::ReconcileFirst);
 
         let executor = RetryExecutor::new(UnknownBoundary);
 
@@ -1650,10 +1595,7 @@ mod tests {
             .build()
             .expect("request structure is valid");
 
-        assert_eq!(
-            request.decision(),
-            RetryDecision::Reject
-        );
+        assert_eq!(request.decision(), RetryDecision::Reject);
     }
 
     #[test]
@@ -1669,10 +1611,7 @@ mod tests {
             .build()
             .expect("request structure is valid");
 
-        assert_eq!(
-            request.decision(),
-            RetryDecision::Reject
-        );
+        assert_eq!(request.decision(), RetryDecision::Reject);
     }
 
     #[test]
@@ -1688,10 +1627,7 @@ mod tests {
             .build()
             .expect("request structure is valid");
 
-        assert_eq!(
-            request.decision(),
-            RetryDecision::Reject
-        );
+        assert_eq!(request.decision(), RetryDecision::Reject);
     }
 
     #[test]
@@ -1707,10 +1643,7 @@ mod tests {
             .build()
             .expect("request structure is valid");
 
-        assert_eq!(
-            request.decision(),
-            RetryDecision::Reject
-        );
+        assert_eq!(request.decision(), RetryDecision::Reject);
     }
 
     #[test]
@@ -1726,10 +1659,7 @@ mod tests {
             .build()
             .expect("request structure is valid");
 
-        assert_eq!(
-            request.decision(),
-            RetryDecision::Reject
-        );
+        assert_eq!(request.decision(), RetryDecision::Reject);
     }
 
     #[test]
@@ -1746,10 +1676,7 @@ mod tests {
             .build()
             .expect("request structure is valid");
 
-        assert_eq!(
-            request.decision(),
-            RetryDecision::Reject
-        );
+        assert_eq!(request.decision(), RetryDecision::Reject);
     }
 
     #[test]
@@ -1757,14 +1684,9 @@ mod tests {
         let executor = RetryExecutor::new(SuccessfulBoundary);
         let request = authorized_request();
 
-        let result = executor
-            .execute(&request)
-            .expect("retry should execute");
+        let result = executor.execute(&request).expect("retry should execute");
 
-        assert_eq!(
-            result.status(),
-            &RetryExecutionStatus::Succeeded
-        );
+        assert_eq!(result.status(), &RetryExecutionStatus::Succeeded);
 
         assert_eq!(result.attempt(), RetryAttempt::new(1));
         assert!(result.submission_accepted());
@@ -1780,10 +1702,7 @@ mod tests {
             .execute(&request)
             .expect("boundary result is valid");
 
-        assert_eq!(
-            result.status(),
-            &RetryExecutionStatus::OutcomeUnknown
-        );
+        assert_eq!(result.status(), &RetryExecutionStatus::OutcomeUnknown);
 
         assert!(result.submission_accepted());
         assert!(result.verification_required());

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -192,7 +191,6 @@
 //! They must not introduce another allocation handle with competing
 //! ownership or release behavior.
 
-
 // =============================================================================
 // CANONICAL MEMORY HANDLE
 // =============================================================================
@@ -215,7 +213,6 @@
 /// The handle does not expose raw pointers or assume that every
 /// memory space is host-addressable.
 pub use crate::classical::memory::allocation::MemoryAllocation;
-
 
 // =============================================================================
 // ZUR PUBLIC HANDLE NAME
@@ -260,7 +257,6 @@ pub use crate::classical::memory::allocation::MemoryAllocation;
 /// This alias does not provide another allocator or backend.
 pub type MemoryHandle = MemoryAllocation;
 
-
 // =============================================================================
 // CONTRACT TESTS
 // =============================================================================
@@ -269,17 +265,12 @@ pub type MemoryHandle = MemoryAllocation;
 mod tests {
     use super::*;
 
-    use crate::zur::memory::allocator::{
-        AllocationLimits,
-        AllocationRequest,
-        MemoryAllocator,
-    };
+    use crate::zur::memory::allocator::{AllocationLimits, AllocationRequest, MemoryAllocator};
 
     /// Confirms that ZUR uses the canonical allocation handle.
     #[test]
     fn zur_handle_uses_canonical_allocation_implementation() {
-        let allocator =
-            MemoryAllocator::host(AllocationLimits::unbounded());
+        let allocator = MemoryAllocator::host(AllocationLimits::unbounded());
 
         let handle: MemoryHandle = allocator
             .allocate(AllocationRequest::host(64))
@@ -309,8 +300,7 @@ mod tests {
     /// Confirms that dropping a ZUR handle releases its allocation.
     #[test]
     fn dropping_handle_releases_canonical_storage() {
-        let allocator =
-            MemoryAllocator::host(AllocationLimits::unbounded());
+        let allocator = MemoryAllocator::host(AllocationLimits::unbounded());
 
         {
             let handle = allocator
@@ -338,14 +328,11 @@ mod tests {
     /// Confirms that an explicitly configured budget is preserved.
     #[test]
     fn handle_respects_canonical_allocation_budget() {
-        let limits = AllocationLimits::unbounded()
-            .with_max_live_bytes(32);
+        let limits = AllocationLimits::unbounded().with_max_live_bytes(32);
 
         let allocator = MemoryAllocator::host(limits);
 
-        let result = allocator.allocate(
-            AllocationRequest::host(64),
-        );
+        let result = allocator.allocate(AllocationRequest::host(64));
 
         assert!(matches!(
             result,
@@ -371,8 +358,7 @@ mod tests {
     fn zur_handle_and_canonical_handle_are_identical_types() {
         fn accepts_zur_handle(_: MemoryHandle) {}
 
-        let allocator =
-            MemoryAllocator::host(AllocationLimits::unbounded());
+        let allocator = MemoryAllocator::host(AllocationLimits::unbounded());
 
         let canonical: MemoryAllocation = allocator
             .allocate(AllocationRequest::host(16))
@@ -385,8 +371,7 @@ mod tests {
     /// the ZUR handle facade when the canonical backend accepts it.
     #[test]
     fn zero_byte_handle_preserves_canonical_behavior() {
-        let allocator =
-            MemoryAllocator::host(AllocationLimits::unbounded());
+        let allocator = MemoryAllocator::host(AllocationLimits::unbounded());
 
         let handle = allocator
             .allocate(AllocationRequest::host(0))

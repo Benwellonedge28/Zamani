@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani classical data-parallel computation.
@@ -171,11 +170,7 @@ pub struct DataParallelPlan {
 }
 
 impl DataParallelPlan {
-    pub const fn new(
-        domain: IndexDomain,
-        grain: PartitionGrain,
-        hint: DataParallelHint,
-    ) -> Self {
+    pub const fn new(domain: IndexDomain, grain: PartitionGrain, hint: DataParallelHint) -> Self {
         Self {
             domain,
             grain,
@@ -320,14 +315,9 @@ impl FusedIterator for PartitionIter {}
 /// Failures in domain validation or reference algorithms.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DataParallelError {
-    InvalidDomain {
-        start: u128,
-        end: u128,
-    },
+    InvalidDomain { start: u128, end: u128 },
     ZeroPartitionGrain,
-    DomainTooLargeForHost {
-        length: u128,
-    },
+    DomainTooLargeForHost { length: u128 },
 }
 
 impl fmt::Display for DataParallelError {
@@ -363,10 +353,7 @@ impl Error for DataParallelError {}
 ///
 /// The caller is responsible for ensuring that the operation is valid under
 /// Zamani's effect, ownership, and determinism rules.
-pub fn map_sequential<I, F, O>(
-    input: I,
-    operation: F,
-) -> Vec<O>
+pub fn map_sequential<I, F, O>(input: I, operation: F) -> Vec<O>
 where
     I: IntoIterator,
     F: FnMut(I::Item) -> O,
@@ -379,10 +366,7 @@ where
 /// The result preserves input order. Partial results are not returned on
 /// failure; callers that require streaming or incremental commitment should
 /// use a dedicated execution API with an explicit partial-result contract.
-pub fn try_map_sequential<I, F, O, E>(
-    input: I,
-    operation: F,
-) -> Result<Vec<O>, E>
+pub fn try_map_sequential<I, F, O, E>(input: I, operation: F) -> Result<Vec<O>, E>
 where
     I: IntoIterator,
     F: FnMut(I::Item) -> Result<O, E>,
@@ -399,10 +383,7 @@ where
 /// A parallel reduction may change the grouping of operations only when
 /// semantic analysis has established that reassociation is legal under the
 /// program's numerical and effect contracts.
-pub fn reduce_ordered<I, F>(
-    input: I,
-    mut operation: F,
-) -> Option<I::Item>
+pub fn reduce_ordered<I, F>(input: I, mut operation: F) -> Option<I::Item>
 where
     I: IntoIterator,
     F: FnMut(I::Item, I::Item) -> I::Item,
@@ -410,9 +391,7 @@ where
     let mut iterator = input.into_iter();
     let first = iterator.next()?;
 
-    Some(iterator.fold(first, |accumulator, item| {
-        operation(accumulator, item)
-    }))
+    Some(iterator.fold(first, |accumulator, item| operation(accumulator, item)))
 }
 
 /// Compute a checked host-sized length for APIs that must materialize a
@@ -420,13 +399,9 @@ where
 ///
 /// Do not use this conversion when a symbolic or streaming representation
 /// suffices. Failure is explicit rather than silently truncating the domain.
-pub fn materializable_length(
-    domain: IndexDomain,
-) -> Result<usize, DataParallelError> {
-    usize::try_from(domain.len()).map_err(|_| {
-        DataParallelError::DomainTooLargeForHost {
-            length: domain.len(),
-        }
+pub fn materializable_length(domain: IndexDomain) -> Result<usize, DataParallelError> {
+    usize::try_from(domain.len()).map_err(|_| DataParallelError::DomainTooLargeForHost {
+        length: domain.len(),
     })
 }
 
@@ -466,10 +441,7 @@ mod tests {
     fn rejects_reversed_domain() {
         assert_eq!(
             IndexDomain::new(9, 2),
-            Err(DataParallelError::InvalidDomain {
-                start: 9,
-                end: 2,
-            })
+            Err(DataParallelError::InvalidDomain { start: 9, end: 2 })
         );
     }
 
@@ -480,11 +452,7 @@ mod tests {
         assert!(domain.is_empty());
         assert_eq!(domain.len(), 0);
 
-        let plan = DataParallelPlan::new(
-            domain,
-            grain(3),
-            DataParallelHint::Auto,
-        );
+        let plan = DataParallelPlan::new(domain, grain(3), DataParallelHint::Auto);
 
         assert_eq!(plan.partition_count(), 0);
         assert_eq!(plan.partitions().count(), 0);
@@ -500,11 +468,8 @@ mod tests {
 
     #[test]
     fn partitions_cover_domain_without_gaps_or_overlap() {
-        let plan = DataParallelPlan::new(
-            domain(10, 23),
-            grain(4),
-            DataParallelHint::PreferParallel,
-        );
+        let plan =
+            DataParallelPlan::new(domain(10, 23), grain(4), DataParallelHint::PreferParallel);
 
         let partitions: Vec<_> = plan.partitions().collect();
 
@@ -522,11 +487,7 @@ mod tests {
 
     #[test]
     fn partition_count_uses_ceiling_division() {
-        let plan = DataParallelPlan::new(
-            domain(0, 10),
-            grain(3),
-            DataParallelHint::Auto,
-        );
+        let plan = DataParallelPlan::new(domain(0, 10), grain(3), DataParallelHint::Auto);
 
         assert_eq!(plan.partition_count(), 4);
         assert_eq!(plan.partitions().count(), 4);
@@ -534,11 +495,7 @@ mod tests {
 
     #[test]
     fn singleton_domain_has_one_partition() {
-        let plan = DataParallelPlan::new(
-            domain(8, 9),
-            grain(10),
-            DataParallelHint::Auto,
-        );
+        let plan = DataParallelPlan::new(domain(8, 9), grain(10), DataParallelHint::Auto);
 
         assert_eq!(plan.partition_count(), 1);
 
@@ -560,19 +517,12 @@ mod tests {
         let partitions: Vec<_> = plan.partitions().collect();
 
         assert_eq!(partitions.len(), 1);
-        assert_eq!(
-            partitions[0].range(),
-            (u128::MAX - 2)..u128::MAX
-        );
+        assert_eq!(partitions[0].range(), (u128::MAX - 2)..u128::MAX);
     }
 
     #[test]
     fn huge_domain_is_planned_without_materializing_partitions() {
-        let plan = DataParallelPlan::new(
-            domain(0, u128::MAX),
-            grain(1),
-            DataParallelHint::Auto,
-        );
+        let plan = DataParallelPlan::new(domain(0, u128::MAX), grain(1), DataParallelHint::Auto);
 
         assert_eq!(plan.partition_count(), u128::MAX);
 
@@ -587,11 +537,7 @@ mod tests {
 
     #[test]
     fn lazy_partition_iteration_is_deterministic() {
-        let plan = DataParallelPlan::new(
-            domain(3, 29),
-            grain(5),
-            DataParallelHint::Auto,
-        );
+        let plan = DataParallelPlan::new(domain(3, 29), grain(5), DataParallelHint::Auto);
 
         assert_eq!(
             plan.partitions().collect::<Vec<_>>(),
@@ -621,19 +567,14 @@ mod tests {
 
     #[test]
     fn ordered_reduction_preserves_input_order() {
-        let result = reduce_ordered(["a", "b", "c"], |left, right| {
-            format!("({left}+{right})")
-        });
+        let result = reduce_ordered(["a", "b", "c"], |left, right| format!("({left}+{right})"));
 
         assert_eq!(result.as_deref(), Some("((a+b)+c)"));
     }
 
     #[test]
     fn empty_reduction_returns_none() {
-        let result = reduce_ordered(
-            std::iter::empty::<u64>(),
-            |left, right| left + right,
-        );
+        let result = reduce_ordered(std::iter::empty::<u64>(), |left, right| left + right);
 
         assert_eq!(result, None);
     }
@@ -657,16 +598,8 @@ mod tests {
         let domain = domain(0, 20);
         let grain = grain(3);
 
-        let automatic = DataParallelPlan::new(
-            domain,
-            grain,
-            DataParallelHint::Auto,
-        );
-        let required = DataParallelPlan::new(
-            domain,
-            grain,
-            DataParallelHint::RequireParallel,
-        );
+        let automatic = DataParallelPlan::new(domain, grain, DataParallelHint::Auto);
+        let required = DataParallelPlan::new(domain, grain, DataParallelHint::RequireParallel);
 
         assert_eq!(automatic.partition_count(), required.partition_count());
         assert_eq!(

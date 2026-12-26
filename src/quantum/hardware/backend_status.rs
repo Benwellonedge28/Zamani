@@ -274,8 +274,7 @@ use std::fmt;
 // ============================================================================
 
 /// Stable schema identifier for backend status data.
-pub const BACKEND_STATUS_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.backend_status";
+pub const BACKEND_STATUS_SCHEMA_ID: &str = "zamani.quantum.hardware.backend_status";
 
 /// Serialized schema version.
 ///
@@ -332,18 +331,7 @@ pub const MAX_CONFIDENCE_SCORE: u16 = 100;
 ///
 /// The enum represents the primary state only. Additional simultaneous
 /// conditions belong in [`StatusCondition`].
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum BackendStatus {
     /// No trustworthy operational observation exists.
@@ -407,10 +395,7 @@ impl BackendStatus {
     pub const fn is_operational(self) -> bool {
         matches!(
             self,
-            Self::Available
-                | Self::Busy
-                | Self::Maintenance
-                | Self::Degraded
+            Self::Available | Self::Busy | Self::Maintenance | Self::Degraded
         )
     }
 
@@ -435,20 +420,14 @@ impl BackendStatus {
 
     /// Returns whether the state normally permits queue placement.
     pub const fn may_accept_queue_submission(self) -> bool {
-        matches!(
-            self,
-            Self::Available | Self::Busy | Self::Degraded
-        )
+        matches!(self, Self::Available | Self::Busy | Self::Degraded)
     }
 
     /// Returns whether the status represents an abnormal condition.
     pub const fn is_abnormal(self) -> bool {
         matches!(
             self,
-            Self::Degraded
-                | Self::Unavailable
-                | Self::Offline
-                | Self::Error
+            Self::Degraded | Self::Unavailable | Self::Offline | Self::Error
         )
     }
 
@@ -589,18 +568,7 @@ impl fmt::Display for BackendStatus {
 // ============================================================================
 
 /// Provider-neutral status severity.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum StatusSeverity {
     /// No trustworthy severity has been established.
     Unknown,
@@ -637,10 +605,7 @@ impl StatusSeverity {
 
     /// Returns true if this severity indicates a problem.
     pub const fn is_problematic(self) -> bool {
-        matches!(
-            self,
-            Self::Warning | Self::Error | Self::Critical
-        )
+        matches!(self, Self::Warning | Self::Error | Self::Critical)
     }
 
     /// Returns a numeric ordering suitable for deterministic comparisons.
@@ -667,18 +632,7 @@ impl fmt::Display for StatusSeverity {
 // ============================================================================
 
 /// Standardized operational condition attached to a backend status.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum StatusConditionKind {
     /// Queue is currently non-empty.
@@ -788,18 +742,7 @@ impl fmt::Display for StatusConditionKind {
 ///
 /// Nanoseconds are used so status ordering remains deterministic even when
 /// multiple observations occur within the same second.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct StatusTimestamp(u64);
 
 impl StatusTimestamp {
@@ -878,17 +821,11 @@ impl QueueStatus {
 
         if let (Some(depth), Some(position)) = (self.depth, self.position) {
             if depth == 0 && position > 0 {
-                return Err(BackendStatusError::InvalidQueuePosition {
-                    depth,
-                    position,
-                });
+                return Err(BackendStatusError::InvalidQueuePosition { depth, position });
             }
 
             if depth > 0 && position > depth {
-                return Err(BackendStatusError::InvalidQueuePosition {
-                    depth,
-                    position,
-                });
+                return Err(BackendStatusError::InvalidQueuePosition { depth, position });
             }
         }
 
@@ -897,9 +834,7 @@ impl QueueStatus {
 
     /// Returns true if at least one queue field is known.
     pub const fn is_known(&self) -> bool {
-        self.depth.is_some()
-            || self.position.is_some()
-            || self.estimated_wait_ms.is_some()
+        self.depth.is_some() || self.position.is_some() || self.estimated_wait_ms.is_some()
     }
 }
 
@@ -934,10 +869,7 @@ pub struct StatusCondition {
 
 impl StatusCondition {
     /// Creates an active condition.
-    pub fn active(
-        kind: StatusConditionKind,
-        severity: StatusSeverity,
-    ) -> Self {
+    pub fn active(kind: StatusConditionKind, severity: StatusSeverity) -> Self {
         Self {
             kind,
             severity,
@@ -948,10 +880,7 @@ impl StatusCondition {
     }
 
     /// Creates an inactive condition.
-    pub fn inactive(
-        kind: StatusConditionKind,
-        severity: StatusSeverity,
-    ) -> Self {
+    pub fn inactive(kind: StatusConditionKind, severity: StatusSeverity) -> Self {
         Self {
             kind,
             severity,
@@ -979,10 +908,7 @@ impl StatusCondition {
     }
 
     /// Adds a sanitized message.
-    pub fn with_message(
-        mut self,
-        message: impl Into<String>,
-    ) -> Result<Self, BackendStatusError> {
+    pub fn with_message(mut self, message: impl Into<String>) -> Result<Self, BackendStatusError> {
         let message = message.into();
 
         if message.len() > MAX_STATUS_MESSAGE_LENGTH {
@@ -1003,11 +929,7 @@ impl StatusCondition {
     /// Validates this condition.
     pub fn validate(&self) -> Result<(), BackendStatusError> {
         if let Some(condition_id) = &self.condition_id {
-            validate_identifier(
-                "condition_id",
-                condition_id,
-                MAX_STATUS_METADATA_KEY_LENGTH,
-            )?;
+            validate_identifier("condition_id", condition_id, MAX_STATUS_METADATA_KEY_LENGTH)?;
         }
 
         if let Some(message) = &self.message {
@@ -1092,11 +1014,7 @@ impl BackendStatusSnapshot {
     ) -> Result<Self, BackendStatusError> {
         let backend_id = backend_id.into();
 
-        validate_identifier(
-            "backend_id",
-            &backend_id,
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        validate_identifier("backend_id", &backend_id, MAX_BACKEND_ID_LENGTH)?;
 
         Ok(Self {
             schema_id: BACKEND_STATUS_SCHEMA_ID.to_owned(),
@@ -1124,11 +1042,7 @@ impl BackendStatusSnapshot {
     ) -> Result<Self, BackendStatusError> {
         let provider_id = provider_id.into();
 
-        validate_identifier(
-            "provider_id",
-            &provider_id,
-            MAX_PROVIDER_ID_LENGTH,
-        )?;
+        validate_identifier("provider_id", &provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
         self.provider_id = Some(provider_id);
         Ok(self)
@@ -1141,21 +1055,14 @@ impl BackendStatusSnapshot {
     ) -> Result<Self, BackendStatusError> {
         let device_id = device_id.into();
 
-        validate_identifier(
-            "device_id",
-            &device_id,
-            MAX_DEVICE_ID_LENGTH,
-        )?;
+        validate_identifier("device_id", &device_id, MAX_DEVICE_ID_LENGTH)?;
 
         self.device_id = Some(device_id);
         Ok(self)
     }
 
     /// Sets an explicit source timestamp.
-    pub fn with_source_timestamp(
-        mut self,
-        timestamp: StatusTimestamp,
-    ) -> Self {
+    pub fn with_source_timestamp(mut self, timestamp: StatusTimestamp) -> Self {
         self.source_timestamp = Some(timestamp);
         self
     }
@@ -1167,41 +1074,26 @@ impl BackendStatusSnapshot {
     }
 
     /// Adds a source identifier.
-    pub fn with_source(
-        mut self,
-        source: impl Into<String>,
-    ) -> Result<Self, BackendStatusError> {
+    pub fn with_source(mut self, source: impl Into<String>) -> Result<Self, BackendStatusError> {
         let source = source.into();
 
-        validate_identifier(
-            "source",
-            &source,
-            MAX_STATUS_METADATA_KEY_LENGTH,
-        )?;
+        validate_identifier("source", &source, MAX_STATUS_METADATA_KEY_LENGTH)?;
 
         self.source = Some(source);
         Ok(self)
     }
 
     /// Sets queue information.
-    pub fn with_queue(
-        mut self,
-        queue: QueueStatus,
-    ) -> Result<Self, BackendStatusError> {
+    pub fn with_queue(mut self, queue: QueueStatus) -> Result<Self, BackendStatusError> {
         queue.validate()?;
         self.queue = queue;
         Ok(self)
     }
 
     /// Sets health score.
-    pub fn with_health_score(
-        mut self,
-        score: u16,
-    ) -> Result<Self, BackendStatusError> {
+    pub fn with_health_score(mut self, score: u16) -> Result<Self, BackendStatusError> {
         if score > MAX_HEALTH_SCORE {
-            return Err(BackendStatusError::HealthScoreOutOfRange {
-                value: score,
-            });
+            return Err(BackendStatusError::HealthScoreOutOfRange { value: score });
         }
 
         self.health_score = Some(score);
@@ -1209,14 +1101,9 @@ impl BackendStatusSnapshot {
     }
 
     /// Sets observation confidence.
-    pub fn with_confidence(
-        mut self,
-        confidence: u16,
-    ) -> Result<Self, BackendStatusError> {
+    pub fn with_confidence(mut self, confidence: u16) -> Result<Self, BackendStatusError> {
         if confidence > MAX_CONFIDENCE_SCORE {
-            return Err(BackendStatusError::ConfidenceOutOfRange {
-                value: confidence,
-            });
+            return Err(BackendStatusError::ConfidenceOutOfRange { value: confidence });
         }
 
         self.confidence = confidence;
@@ -1278,43 +1165,25 @@ impl BackendStatusSnapshot {
             });
         }
 
-        validate_identifier(
-            "backend_id",
-            &self.backend_id,
-            MAX_BACKEND_ID_LENGTH,
-        )?;
+        validate_identifier("backend_id", &self.backend_id, MAX_BACKEND_ID_LENGTH)?;
 
         if let Some(provider_id) = &self.provider_id {
-            validate_identifier(
-                "provider_id",
-                provider_id,
-                MAX_PROVIDER_ID_LENGTH,
-            )?;
+            validate_identifier("provider_id", provider_id, MAX_PROVIDER_ID_LENGTH)?;
         }
 
         if let Some(device_id) = &self.device_id {
-            validate_identifier(
-                "device_id",
-                device_id,
-                MAX_DEVICE_ID_LENGTH,
-            )?;
+            validate_identifier("device_id", device_id, MAX_DEVICE_ID_LENGTH)?;
         }
 
         if let Some(source) = &self.source {
-            validate_identifier(
-                "source",
-                source,
-                MAX_STATUS_METADATA_KEY_LENGTH,
-            )?;
+            validate_identifier("source", source, MAX_STATUS_METADATA_KEY_LENGTH)?;
         }
 
         self.queue.validate()?;
 
         if let Some(score) = self.health_score {
             if score > MAX_HEALTH_SCORE {
-                return Err(BackendStatusError::HealthScoreOutOfRange {
-                    value: score,
-                });
+                return Err(BackendStatusError::HealthScoreOutOfRange { value: score });
             }
         }
 
@@ -1364,10 +1233,7 @@ impl BackendStatusSnapshot {
 
     /// Returns true if the snapshot contains an active condition of the
     /// requested type.
-    pub fn has_active_condition(
-        &self,
-        kind: StatusConditionKind,
-    ) -> bool {
+    pub fn has_active_condition(&self, kind: StatusConditionKind) -> bool {
         self.conditions
             .iter()
             .any(|condition| condition.kind == kind && condition.active)
@@ -1393,8 +1259,7 @@ impl BackendStatusSnapshot {
     ///
     /// This is intentionally conservative.
     pub fn requires_attention(&self) -> bool {
-        self.effective_severity().is_problematic()
-            || self.confidence < 50
+        self.effective_severity().is_problematic() || self.confidence < 50
     }
 
     /// Returns the status age in nanoseconds relative to another observation
@@ -1402,10 +1267,7 @@ impl BackendStatusSnapshot {
     ///
     /// If `now` precedes the observation timestamp, an error is returned
     /// instead of silently producing an invalid age.
-    pub fn age_at(
-        &self,
-        now: StatusTimestamp,
-    ) -> Result<u64, BackendStatusError> {
+    pub fn age_at(&self, now: StatusTimestamp) -> Result<u64, BackendStatusError> {
         now.as_unix_nanos()
             .checked_sub(self.observed_at.as_unix_nanos())
             .ok_or(BackendStatusError::FutureObservation)
@@ -1515,9 +1377,7 @@ impl BackendStatusSnapshot {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BackendStatusError {
     /// Required identifier is empty.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// Identifier exceeds its maximum length.
     IdentifierTooLong {
@@ -1527,65 +1387,40 @@ pub enum BackendStatusError {
     },
 
     /// Identifier contains unsupported characters.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// Message exceeds its maximum length.
-    MessageTooLong {
-        length: usize,
-        maximum: usize,
-    },
+    MessageTooLong { length: usize, maximum: usize },
 
     /// Sensitive information was detected in a status field.
     SensitiveInformation,
 
     /// Too many conditions were supplied.
-    ConditionLimitExceeded {
-        maximum: usize,
-    },
+    ConditionLimitExceeded { maximum: usize },
 
     /// Too many metadata fields were supplied.
-    MetadataLimitExceeded {
-        maximum: usize,
-    },
+    MetadataLimitExceeded { maximum: usize },
 
     /// Metadata key is invalid.
     InvalidMetadataKey,
 
     /// Metadata value is too large.
-    MetadataValueTooLong {
-        length: usize,
-        maximum: usize,
-    },
+    MetadataValueTooLong { length: usize, maximum: usize },
 
     /// Queue depth is beyond the normalized limit.
-    QueueDepthTooLarge {
-        value: u64,
-        maximum: u64,
-    },
+    QueueDepthTooLarge { value: u64, maximum: u64 },
 
     /// Queue position is beyond the normalized limit.
-    QueuePositionTooLarge {
-        value: u64,
-        maximum: u64,
-    },
+    QueuePositionTooLarge { value: u64, maximum: u64 },
 
     /// Queue position is inconsistent with queue depth.
-    InvalidQueuePosition {
-        depth: u64,
-        position: u64,
-    },
+    InvalidQueuePosition { depth: u64, position: u64 },
 
     /// Health score is greater than 100.
-    HealthScoreOutOfRange {
-        value: u16,
-    },
+    HealthScoreOutOfRange { value: u16 },
 
     /// Confidence is greater than 100.
-    ConfidenceOutOfRange {
-        value: u16,
-    },
+    ConfidenceOutOfRange { value: u16 },
 
     /// Source timestamp is later than the observation timestamp.
     FutureSourceTimestamp,
@@ -1606,21 +1441,13 @@ pub enum BackendStatusError {
     FutureObservation,
 
     /// Status is older than the permitted age.
-    StaleStatus {
-        age_ns: u64,
-        maximum_age_ns: u64,
-    },
+    StaleStatus { age_ns: u64, maximum_age_ns: u64 },
 
     /// Schema identifier does not match this module.
-    InvalidSchemaId {
-        expected: String,
-        actual: String,
-    },
+    InvalidSchemaId { expected: String, actual: String },
 
     /// Serialized schema version is unsupported.
-    UnsupportedSchemaVersion {
-        version: u16,
-    },
+    UnsupportedSchemaVersion { version: u16 },
 }
 
 impl fmt::Display for BackendStatusError {
@@ -1652,11 +1479,8 @@ impl fmt::Display for BackendStatusError {
                 )
             }
 
-            Self::SensitiveInformation => {
-                formatter.write_str(
-                    "status data appears to contain sensitive credential information",
-                )
-            }
+            Self::SensitiveInformation => formatter
+                .write_str("status data appears to contain sensitive credential information"),
 
             Self::ConditionLimitExceeded { maximum } => {
                 write!(
@@ -1672,9 +1496,7 @@ impl fmt::Display for BackendStatusError {
                 )
             }
 
-            Self::InvalidMetadataKey => {
-                formatter.write_str("invalid status metadata key")
-            }
+            Self::InvalidMetadataKey => formatter.write_str("invalid status metadata key"),
 
             Self::MetadataValueTooLong { length, maximum } => {
                 write!(
@@ -1684,10 +1506,7 @@ impl fmt::Display for BackendStatusError {
             }
 
             Self::QueueDepthTooLarge { value, maximum } => {
-                write!(
-                    formatter,
-                    "queue depth {value} exceeds maximum {maximum}"
-                )
+                write!(formatter, "queue depth {value} exceeds maximum {maximum}")
             }
 
             Self::QueuePositionTooLarge { value, maximum } => {
@@ -1712,16 +1531,11 @@ impl fmt::Display for BackendStatusError {
             }
 
             Self::ConfidenceOutOfRange { value } => {
-                write!(
-                    formatter,
-                    "confidence {value} is outside the range 0..=100"
-                )
+                write!(formatter, "confidence {value} is outside the range 0..=100")
             }
 
             Self::FutureSourceTimestamp => {
-                formatter.write_str(
-                    "source timestamp is later than observation timestamp",
-                )
+                formatter.write_str("source timestamp is later than observation timestamp")
             }
 
             Self::NonMonotonicTimestamp { previous, current } => {
@@ -1739,9 +1553,7 @@ impl fmt::Display for BackendStatusError {
             }
 
             Self::FutureObservation => {
-                formatter.write_str(
-                    "status observation occurs after the supplied reference time",
-                )
+                formatter.write_str("status observation occurs after the supplied reference time")
             }
 
             Self::StaleStatus {
@@ -1809,10 +1621,7 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_metadata(
-    key: &str,
-    value: &str,
-) -> Result<(), BackendStatusError> {
+fn validate_metadata(key: &str, value: &str) -> Result<(), BackendStatusError> {
     if key.is_empty() {
         return Err(BackendStatusError::InvalidMetadataKey);
     }
@@ -1836,9 +1645,7 @@ fn validate_metadata(
         return Err(BackendStatusError::SensitiveInformation);
     }
 
-    if contains_secret_like_content(key)
-        || contains_secret_like_content(value)
-    {
+    if contains_secret_like_content(key) || contains_secret_like_content(value) {
         return Err(BackendStatusError::SensitiveInformation);
     }
 
@@ -1893,21 +1700,12 @@ mod tests {
     #[test]
     fn status_strings_are_stable() {
         assert_eq!(BackendStatus::Unknown.as_str(), "unknown");
-        assert_eq!(
-            BackendStatus::Initializing.as_str(),
-            "initializing"
-        );
+        assert_eq!(BackendStatus::Initializing.as_str(), "initializing");
         assert_eq!(BackendStatus::Available.as_str(), "available");
         assert_eq!(BackendStatus::Busy.as_str(), "busy");
-        assert_eq!(
-            BackendStatus::Maintenance.as_str(),
-            "maintenance"
-        );
+        assert_eq!(BackendStatus::Maintenance.as_str(), "maintenance");
         assert_eq!(BackendStatus::Degraded.as_str(), "degraded");
-        assert_eq!(
-            BackendStatus::Unavailable.as_str(),
-            "unavailable"
-        );
+        assert_eq!(BackendStatus::Unavailable.as_str(), "unavailable");
         assert_eq!(BackendStatus::Offline.as_str(), "offline");
         assert_eq!(BackendStatus::Error.as_str(), "error");
         assert_eq!(BackendStatus::Retired.as_str(), "retired");
@@ -1942,42 +1740,26 @@ mod tests {
     #[test]
     fn retired_is_terminal() {
         assert!(BackendStatus::Retired.is_retired());
-        assert!(!BackendStatus::Retired.can_transition_to(
-            BackendStatus::Available
-        ));
-        assert!(!BackendStatus::Retired.can_transition_to(
-            BackendStatus::Unknown
-        ));
+        assert!(!BackendStatus::Retired.can_transition_to(BackendStatus::Available));
+        assert!(!BackendStatus::Retired.can_transition_to(BackendStatus::Unknown));
     }
 
     #[test]
     fn ordinary_lifecycle_transition_is_allowed() {
-        assert!(BackendStatus::Unknown.can_transition_to(
-            BackendStatus::Initializing
-        ));
+        assert!(BackendStatus::Unknown.can_transition_to(BackendStatus::Initializing));
 
-        assert!(BackendStatus::Initializing.can_transition_to(
-            BackendStatus::Available
-        ));
+        assert!(BackendStatus::Initializing.can_transition_to(BackendStatus::Available));
 
-        assert!(BackendStatus::Available.can_transition_to(
-            BackendStatus::Busy
-        ));
+        assert!(BackendStatus::Available.can_transition_to(BackendStatus::Busy));
 
-        assert!(BackendStatus::Busy.can_transition_to(
-            BackendStatus::Available
-        ));
+        assert!(BackendStatus::Busy.can_transition_to(BackendStatus::Available));
     }
 
     #[test]
     fn invalid_lifecycle_transition_is_rejected() {
-        assert!(!BackendStatus::Available.can_transition_to(
-            BackendStatus::Initializing
-        ));
+        assert!(!BackendStatus::Available.can_transition_to(BackendStatus::Initializing));
 
-        assert!(!BackendStatus::Available.can_transition_to(
-            BackendStatus::Unknown
-        ));
+        assert!(!BackendStatus::Available.can_transition_to(BackendStatus::Unknown));
     }
 
     #[test]
@@ -2020,11 +1802,7 @@ mod tests {
 
     #[test]
     fn empty_backend_id_is_rejected() {
-        let result = BackendStatusSnapshot::new(
-            "",
-            BackendStatus::Unknown,
-            T0,
-        );
+        let result = BackendStatusSnapshot::new("", BackendStatus::Unknown, T0);
 
         assert!(matches!(
             result,
@@ -2036,11 +1814,7 @@ mod tests {
 
     #[test]
     fn whitespace_backend_id_is_rejected() {
-        let result = BackendStatusSnapshot::new(
-            " backend ",
-            BackendStatus::Unknown,
-            T0,
-        );
+        let result = BackendStatusSnapshot::new(" backend ", BackendStatus::Unknown, T0);
 
         assert!(matches!(
             result,
@@ -2052,11 +1826,7 @@ mod tests {
 
     #[test]
     fn control_character_in_identifier_is_rejected() {
-        let result = BackendStatusSnapshot::new(
-            "backend\n1",
-            BackendStatus::Unknown,
-            T0,
-        );
+        let result = BackendStatusSnapshot::new("backend\n1", BackendStatus::Unknown, T0);
 
         assert!(matches!(
             result,
@@ -2068,11 +1838,7 @@ mod tests {
 
     #[test]
     fn credential_like_backend_id_is_rejected() {
-        let result = BackendStatusSnapshot::new(
-            "api_key_backend",
-            BackendStatus::Available,
-            T0,
-        );
+        let result = BackendStatusSnapshot::new("api_key_backend", BackendStatus::Available, T0);
 
         assert!(matches!(
             result,
@@ -2082,12 +1848,8 @@ mod tests {
 
     #[test]
     fn snapshot_defaults_are_conservative() {
-        let snapshot = BackendStatusSnapshot::new(
-            "local:test",
-            BackendStatus::Unknown,
-            T0,
-        )
-        .expect("valid backend ID");
+        let snapshot = BackendStatusSnapshot::new("local:test", BackendStatus::Unknown, T0)
+            .expect("valid backend ID");
 
         assert_eq!(snapshot.status, BackendStatus::Unknown);
         assert!(!snapshot.authoritative);
@@ -2099,14 +1861,12 @@ mod tests {
 
     #[test]
     fn snapshot_can_be_fully_validated() {
-        let condition = StatusCondition::active(
-            StatusConditionKind::QueueActive,
-            StatusSeverity::Info,
-        )
-        .with_condition_id("queue-active")
-        .expect("valid condition ID")
-        .with_message("backend queue contains pending work")
-        .expect("safe message");
+        let condition =
+            StatusCondition::active(StatusConditionKind::QueueActive, StatusSeverity::Info)
+                .with_condition_id("queue-active")
+                .expect("valid condition ID")
+                .with_message("backend queue contains pending work")
+                .expect("safe message");
 
         let queue = QueueStatus {
             depth: Some(10),
@@ -2115,36 +1875,29 @@ mod tests {
             authoritative: true,
         };
 
-        let snapshot = BackendStatusSnapshot::new(
-            "local:test",
-            BackendStatus::Busy,
-            T0,
-        )
-        .expect("valid backend")
-        .with_provider_id("local")
-        .expect("valid provider")
-        .with_device_id("simulator-0")
-        .expect("valid device")
-        .with_authoritative(true)
-        .with_source("local-adapter")
-        .expect("valid source")
-        .with_queue(queue)
-        .expect("valid queue")
-        .with_health_score(100)
-        .expect("valid health")
-        .with_confidence(100)
-        .expect("valid confidence")
-        .with_condition(condition)
-        .expect("valid condition")
-        .with_metadata("environment", "test")
-        .expect("valid metadata");
+        let snapshot = BackendStatusSnapshot::new("local:test", BackendStatus::Busy, T0)
+            .expect("valid backend")
+            .with_provider_id("local")
+            .expect("valid provider")
+            .with_device_id("simulator-0")
+            .expect("valid device")
+            .with_authoritative(true)
+            .with_source("local-adapter")
+            .expect("valid source")
+            .with_queue(queue)
+            .expect("valid queue")
+            .with_health_score(100)
+            .expect("valid health")
+            .with_confidence(100)
+            .expect("valid confidence")
+            .with_condition(condition)
+            .expect("valid condition")
+            .with_metadata("environment", "test")
+            .expect("valid metadata");
 
         assert!(snapshot.validate().is_ok());
         assert!(!snapshot.is_submission_eligible());
-        assert_eq!(
-            snapshot.effective_severity(),
-            StatusSeverity::Normal
-        );
+        assert_eq!(snapshot.effective_severity(), StatusSeverity::Normal);
     }
 
     #[test]
@@ -2154,68 +1907,37 @@ mod tests {
             StatusSeverity::Warning,
         );
 
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend")
-        .with_condition(condition)
-        .expect("valid condition");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend")
+            .with_condition(condition)
+            .expect("valid condition");
 
-        assert_eq!(
-            snapshot.effective_severity(),
-            StatusSeverity::Warning
-        );
+        assert_eq!(snapshot.effective_severity(), StatusSeverity::Warning);
         assert!(snapshot.requires_attention());
     }
 
     #[test]
     fn stale_status_is_detected() {
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend");
 
-        assert!(
-            snapshot
-                .is_stale_at(T2, 1_000)
-                .expect("valid age")
-        );
+        assert!(snapshot.is_stale_at(T2, 1_000).expect("valid age"));
 
-        assert!(
-            snapshot
-                .is_stale_at(T1, 1_000)
-                .expect("valid age")
-        );
+        assert!(snapshot.is_stale_at(T1, 1_000).expect("valid age"));
     }
 
     #[test]
     fn fresh_status_is_accepted() {
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T1,
-        )
-        .expect("valid backend");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T1)
+            .expect("valid backend");
 
-        assert!(
-            snapshot
-                .require_fresh_at(T2, 1_000)
-                .is_ok()
-        );
+        assert!(snapshot.require_fresh_at(T2, 1_000).is_ok());
     }
 
     #[test]
     fn future_reference_is_rejected() {
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T2,
-        )
-        .expect("valid backend");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T2)
+            .expect("valid backend");
 
         assert!(matches!(
             snapshot.age_at(T1),
@@ -2225,16 +1947,12 @@ mod tests {
 
     #[test]
     fn transition_preserves_identity() {
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend")
-        .with_provider_id("provider")
-        .expect("valid provider")
-        .with_device_id("device")
-        .expect("valid device");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend")
+            .with_provider_id("provider")
+            .expect("valid provider")
+            .with_device_id("device")
+            .expect("valid device");
 
         let next = snapshot
             .transition(BackendStatus::Busy, T1)
@@ -2249,17 +1967,10 @@ mod tests {
 
     #[test]
     fn transition_rejects_backwards_time() {
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T1,
-        )
-        .expect("valid backend");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T1)
+            .expect("valid backend");
 
-        let result = snapshot.transition(
-            BackendStatus::Busy,
-            T0,
-        );
+        let result = snapshot.transition(BackendStatus::Busy, T0);
 
         assert!(matches!(
             result,
@@ -2272,17 +1983,10 @@ mod tests {
 
     #[test]
     fn transition_rejects_invalid_lifecycle_change() {
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend");
 
-        let result = snapshot.transition(
-            BackendStatus::Initializing,
-            T1,
-        );
+        let result = snapshot.transition(BackendStatus::Initializing, T1);
 
         assert!(matches!(
             result,
@@ -2302,14 +2006,10 @@ mod tests {
             authoritative: true,
         };
 
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend")
-        .with_queue(queue)
-        .expect("valid queue");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend")
+            .with_queue(queue)
+            .expect("valid queue");
 
         let next = snapshot
             .transition(BackendStatus::Busy, T1)
@@ -2320,38 +2020,27 @@ mod tests {
 
     #[test]
     fn metadata_is_deterministically_ordered() {
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend")
-        .with_metadata("z", "3")
-        .expect("valid metadata")
-        .with_metadata("a", "1")
-        .expect("valid metadata")
-        .with_metadata("m", "2")
-        .expect("valid metadata");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend")
+            .with_metadata("z", "3")
+            .expect("valid metadata")
+            .with_metadata("a", "1")
+            .expect("valid metadata")
+            .with_metadata("m", "2")
+            .expect("valid metadata");
 
         let keys: Vec<&String> = snapshot.metadata.keys().collect();
 
         assert_eq!(
             keys,
-            vec![
-                &"a".to_owned(),
-                &"m".to_owned(),
-                &"z".to_owned()
-            ]
+            vec![&"a".to_owned(), &"m".to_owned(), &"z".to_owned()]
         );
     }
 
     #[test]
     fn status_condition_message_rejects_secret_marker() {
-        let result = StatusCondition::active(
-            StatusConditionKind::Other,
-            StatusSeverity::Warning,
-        )
-        .with_message("api_key=secret");
+        let result = StatusCondition::active(StatusConditionKind::Other, StatusSeverity::Warning)
+            .with_message("api_key=secret");
 
         assert!(matches!(
             result,
@@ -2361,13 +2050,9 @@ mod tests {
 
     #[test]
     fn metadata_rejects_secret_marker() {
-        let result = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend")
-        .with_metadata("api_key", "secret");
+        let result = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend")
+            .with_metadata("api_key", "secret");
 
         assert!(matches!(
             result,
@@ -2377,13 +2062,9 @@ mod tests {
 
     #[test]
     fn source_timestamp_cannot_be_after_observation() {
-        let result = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend")
-        .with_source_timestamp(T1);
+        let result = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend")
+            .with_source_timestamp(T1);
 
         assert!(matches!(
             result.validate(),
@@ -2393,95 +2074,57 @@ mod tests {
 
     #[test]
     fn health_score_must_be_within_range() {
-        let result = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend")
-        .with_health_score(101);
+        let result = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend")
+            .with_health_score(101);
 
         assert!(matches!(
             result,
-            Err(BackendStatusError::HealthScoreOutOfRange {
-                value: 101
-            })
+            Err(BackendStatusError::HealthScoreOutOfRange { value: 101 })
         ));
     }
 
     #[test]
     fn confidence_must_be_within_range() {
-        let result = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend")
-        .with_confidence(101);
+        let result = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend")
+            .with_confidence(101);
 
         assert!(matches!(
             result,
-            Err(BackendStatusError::ConfidenceOutOfRange {
-                value: 101
-            })
+            Err(BackendStatusError::ConfidenceOutOfRange { value: 101 })
         ));
     }
 
     #[test]
     fn schema_is_stable() {
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend");
 
-        assert_eq!(
-            snapshot.schema_id,
-            BACKEND_STATUS_SCHEMA_ID
-        );
+        assert_eq!(snapshot.schema_id, BACKEND_STATUS_SCHEMA_ID);
 
-        assert_eq!(
-            snapshot.schema_version,
-            BACKEND_STATUS_SCHEMA_VERSION
-        );
+        assert_eq!(snapshot.schema_version, BACKEND_STATUS_SCHEMA_VERSION);
     }
 
     #[test]
     fn canonical_summary_is_deterministic() {
-        let first = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend");
+        let first = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend");
 
-        let second = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend");
+        let second = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend");
 
-        assert_eq!(
-            first.canonical_summary(),
-            second.canonical_summary()
-        );
+        assert_eq!(first.canonical_summary(), second.canonical_summary());
     }
 
     #[test]
     fn serde_round_trip_is_supported() {
-        let snapshot = BackendStatusSnapshot::new(
-            "backend",
-            BackendStatus::Available,
-            T0,
-        )
-        .expect("valid backend")
-        .with_metadata("region", "local")
-        .expect("valid metadata");
+        let snapshot = BackendStatusSnapshot::new("backend", BackendStatus::Available, T0)
+            .expect("valid backend")
+            .with_metadata("region", "local")
+            .expect("valid metadata");
 
-        let serialized =
-            serde_json::to_string(&snapshot).expect("serialize");
+        let serialized = serde_json::to_string(&snapshot).expect("serialize");
 
         let decoded: BackendStatusSnapshot =
             serde_json::from_str(&serialized).expect("deserialize");

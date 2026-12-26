@@ -238,8 +238,7 @@ use super::super::backend::BackendError;
 // =============================================================================
 
 /// Stable schema identifier for the generic adapter layer.
-pub const GENERIC_ADAPTER_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.adapters.generic";
+pub const GENERIC_ADAPTER_SCHEMA_ID: &str = "zamani.quantum.hardware.adapters.generic";
 
 /// Semantic schema version.
 ///
@@ -373,17 +372,9 @@ impl AdapterIdentity {
         let provider_id = provider_id.into();
         let adapter_version = adapter_version.into();
 
-        validate_identifier(
-            "adapter_id",
-            &adapter_id,
-            MAX_ADAPTER_ID_LENGTH,
-        )?;
+        validate_identifier("adapter_id", &adapter_id, MAX_ADAPTER_ID_LENGTH)?;
 
-        validate_identifier(
-            "provider_id",
-            &provider_id,
-            MAX_PROVIDER_ID_LENGTH,
-        )?;
+        validate_identifier("provider_id", &provider_id, MAX_PROVIDER_ID_LENGTH)?;
 
         validate_identifier(
             "adapter_version",
@@ -462,11 +453,7 @@ impl AdapterMetadata {
     ) -> Result<Self, GenericAdapterError> {
         let display_name = display_name.into();
 
-        validate_identifier(
-            "display_name",
-            &display_name,
-            MAX_ADAPTER_ID_LENGTH,
-        )?;
+        validate_identifier("display_name", &display_name, MAX_ADAPTER_ID_LENGTH)?;
 
         Ok(Self {
             identity,
@@ -478,17 +465,10 @@ impl AdapterMetadata {
     }
 
     /// Adds a supported program format.
-    pub fn with_format(
-        mut self,
-        format: impl Into<String>,
-    ) -> Result<Self, GenericAdapterError> {
+    pub fn with_format(mut self, format: impl Into<String>) -> Result<Self, GenericAdapterError> {
         let format = normalize_identifier(format.into());
 
-        validate_identifier(
-            "format",
-            &format,
-            MAX_FORMAT_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier("format", &format, MAX_FORMAT_IDENTIFIER_LENGTH)?;
 
         if self.supported_formats.len() >= MAX_SUPPORTED_FORMATS
             && !self.supported_formats.contains(&format)
@@ -511,15 +491,9 @@ impl AdapterMetadata {
     ) -> Result<Self, GenericAdapterError> {
         let capability = normalize_identifier(capability.into());
 
-        validate_identifier(
-            "capability",
-            &capability,
-            MAX_CAPABILITY_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier("capability", &capability, MAX_CAPABILITY_IDENTIFIER_LENGTH)?;
 
-        if self.capabilities.len() >= MAX_CAPABILITIES
-            && !self.capabilities.contains(&capability)
-        {
+        if self.capabilities.len() >= MAX_CAPABILITIES && !self.capabilities.contains(&capability) {
             return Err(GenericAdapterError::LimitExceeded {
                 field: "capabilities",
                 maximum: MAX_CAPABILITIES,
@@ -545,15 +519,11 @@ impl AdapterMetadata {
         validate_metadata_key(&key)?;
         validate_metadata_value(&value)?;
 
-        if contains_secret_marker(&key)
-            || contains_secret_marker(&value)
-        {
+        if contains_secret_marker(&key) || contains_secret_marker(&value) {
             return Err(GenericAdapterError::SecretMaterialRejected);
         }
 
-        if self.metadata.len() >= MAX_HEADERS
-            && !self.metadata.contains_key(&key)
-        {
+        if self.metadata.len() >= MAX_HEADERS && !self.metadata.contains_key(&key) {
             return Err(GenericAdapterError::LimitExceeded {
                 field: "metadata",
                 maximum: MAX_HEADERS,
@@ -614,10 +584,7 @@ impl TransportMethod {
     /// Provider semantics may override this through an explicit operation
     /// policy. `Post` is intentionally not treated as idempotent.
     pub const fn is_normally_idempotent(self) -> bool {
-        matches!(
-            self,
-            Self::Get | Self::Put | Self::Delete
-        )
+        matches!(self, Self::Get | Self::Put | Self::Delete)
     }
 }
 
@@ -708,10 +675,7 @@ impl ProviderOperation {
 
     /// Returns whether this operation may create or mutate remote state.
     pub const fn is_mutating(self) -> bool {
-        matches!(
-            self,
-            Self::Submit | Self::Cancel | Self::Custom
-        )
+        matches!(self, Self::Submit | Self::Cancel | Self::Custom)
     }
 }
 
@@ -753,9 +717,7 @@ impl ProviderHeaders {
             return Err(GenericAdapterError::SecretMaterialRejected);
         }
 
-        if self.values.len() >= MAX_HEADERS
-            && !self.values.contains_key(&name)
-        {
+        if self.values.len() >= MAX_HEADERS && !self.values.contains_key(&name) {
             return Err(GenericAdapterError::LimitExceeded {
                 field: "headers",
                 maximum: MAX_HEADERS,
@@ -795,9 +757,7 @@ impl ProviderHeaders {
     ///
     /// Values are replaced with `<redacted>`.
     pub fn redacted(&self) -> impl Iterator<Item = (&str, &'static str)> {
-        self.values
-            .keys()
-            .map(|name| (name.as_str(), "<redacted>"))
+        self.values.keys().map(|name| (name.as_str(), "<redacted>"))
     }
 }
 
@@ -838,21 +798,11 @@ impl ProviderQuery {
         let name = name.into();
         let value = value.into();
 
-        validate_bounded_string(
-            "query_name",
-            &name,
-            MAX_QUERY_NAME_LENGTH,
-        )?;
+        validate_bounded_string("query_name", &name, MAX_QUERY_NAME_LENGTH)?;
 
-        validate_bounded_string(
-            "query_value",
-            &value,
-            MAX_QUERY_VALUE_LENGTH,
-        )?;
+        validate_bounded_string("query_value", &value, MAX_QUERY_VALUE_LENGTH)?;
 
-        if self.values.len() >= MAX_QUERY_PARAMETERS
-            && !self.values.contains_key(&name)
-        {
+        if self.values.len() >= MAX_QUERY_PARAMETERS && !self.values.contains_key(&name) {
             return Err(GenericAdapterError::LimitExceeded {
                 field: "query_parameters",
                 maximum: MAX_QUERY_PARAMETERS,
@@ -946,24 +896,12 @@ impl ProviderRequest {
 
     /// Validates the complete request.
     pub fn validate(&self) -> Result<(), GenericAdapterError> {
-        validate_bounded_string(
-            "target",
-            &self.target,
-            MAX_ENDPOINT_LENGTH,
-        )?;
+        validate_bounded_string("target", &self.target, MAX_ENDPOINT_LENGTH)?;
 
-        validate_identifier(
-            "request_id",
-            &self.request_id,
-            MAX_REQUEST_ID_LENGTH,
-        )?;
+        validate_identifier("request_id", &self.request_id, MAX_REQUEST_ID_LENGTH)?;
 
         if let Some(key) = &self.idempotency_key {
-            validate_identifier(
-                "idempotency_key",
-                key,
-                MAX_IDEMPOTENCY_KEY_LENGTH,
-            )?;
+            validate_identifier("idempotency_key", key, MAX_IDEMPOTENCY_KEY_LENGTH)?;
         }
 
         if let Some(body) = &self.body {
@@ -1043,10 +981,7 @@ impl ProviderRequestBuilder {
     }
 
     /// Sets the request body.
-    pub fn body(
-        mut self,
-        body: impl Into<Vec<u8>>,
-    ) -> Result<Self, GenericAdapterError> {
+    pub fn body(mut self, body: impl Into<Vec<u8>>) -> Result<Self, GenericAdapterError> {
         let body = body.into();
 
         if body.len() > MAX_REQUEST_BODY_BYTES {
@@ -1068,17 +1003,10 @@ impl ProviderRequestBuilder {
     }
 
     /// Sets an idempotency key.
-    pub fn idempotency_key(
-        mut self,
-        key: impl Into<String>,
-    ) -> Result<Self, GenericAdapterError> {
+    pub fn idempotency_key(mut self, key: impl Into<String>) -> Result<Self, GenericAdapterError> {
         let key = key.into();
 
-        validate_identifier(
-            "idempotency_key",
-            &key,
-            MAX_IDEMPOTENCY_KEY_LENGTH,
-        )?;
+        validate_identifier("idempotency_key", &key, MAX_IDEMPOTENCY_KEY_LENGTH)?;
 
         self.idempotency_key = Some(key);
 
@@ -1115,8 +1043,8 @@ impl ProviderRequestBuilder {
 #[derive(Clone, PartialEq, Eq)]
 pub struct ProviderResponse {
     /// Transport status code.
-///
-/// For non-HTTP transports this may be a provider-defined normalized code.
+    ///
+    /// For non-HTTP transports this may be a provider-defined normalized code.
     pub status_code: u16,
 
     /// Response headers.
@@ -1153,11 +1081,7 @@ impl ProviderResponse {
         }
 
         if let Some(request_id) = &request_id {
-            validate_identifier(
-                "response_request_id",
-                request_id,
-                MAX_REQUEST_ID_LENGTH,
-            )?;
+            validate_identifier("response_request_id", request_id, MAX_REQUEST_ID_LENGTH)?;
         }
 
         if let Some(version) = &provider_api_version {
@@ -1276,16 +1200,10 @@ impl Pagination {
     }
 
     /// Creates a page with a validated continuation token.
-    pub fn next(
-        token: impl Into<String>,
-    ) -> Result<Self, GenericAdapterError> {
+    pub fn next(token: impl Into<String>) -> Result<Self, GenericAdapterError> {
         let token = token.into();
 
-        validate_bounded_string(
-            "page_token",
-            &token,
-            MAX_PAGE_TOKEN_LENGTH,
-        )?;
+        validate_bounded_string("page_token", &token, MAX_PAGE_TOKEN_LENGTH)?;
 
         if token.is_empty() {
             return Err(GenericAdapterError::EmptyPayload {
@@ -1485,11 +1403,7 @@ impl ProviderError {
     ) -> Result<Self, GenericAdapterError> {
         let code = code.into();
 
-        validate_bounded_string(
-            "provider_error_code",
-            &code,
-            MAX_PROVIDER_ERROR_CODE_LENGTH,
-        )?;
+        validate_bounded_string("provider_error_code", &code, MAX_PROVIDER_ERROR_CODE_LENGTH)?;
 
         if contains_secret_marker(&code) {
             return Err(GenericAdapterError::SecretMaterialRejected);
@@ -1539,9 +1453,7 @@ impl ProviderError {
             MAX_PROVIDER_ERROR_CONTEXT_VALUE_LENGTH,
         )?;
 
-        if contains_secret_marker(&key)
-            || contains_secret_marker(&value)
-        {
+        if contains_secret_marker(&key) || contains_secret_marker(&value) {
             return Err(GenericAdapterError::SecretMaterialRejected);
         }
 
@@ -1577,12 +1489,7 @@ impl fmt::Debug for ProviderError {
 
 impl fmt::Display for ProviderError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}: {}",
-            self.category,
-            self.message
-        )?;
+        write!(formatter, "{}: {}", self.category, self.message)?;
 
         if let Some(code) = &self.provider_code {
             write!(formatter, " (provider_code={})", code)?;
@@ -1654,44 +1561,26 @@ impl fmt::Display for GenericAdapterError {
                 write!(
                     formatter,
                     "{} exceeds maximum allowed size {}",
-                    field,
-                    maximum
+                    field, maximum
                 )
             }
 
             Self::InvalidIdentifier { field, reason } => {
-                write!(
-                    formatter,
-                    "invalid {}: {}",
-                    field,
-                    reason
-                )
+                write!(formatter, "invalid {}: {}", field, reason)
             }
 
             Self::SecretMaterialRejected => {
-                formatter.write_str(
-                    "value rejected because it appears to contain secret material",
-                )
+                formatter.write_str("value rejected because it appears to contain secret material")
             }
 
             Self::InvalidOperation => {
-                formatter.write_str(
-                    "transport operation is invalid for the requested operation",
-                )
+                formatter.write_str("transport operation is invalid for the requested operation")
             }
 
-            Self::NonRetryableRequest => {
-                formatter.write_str(
-                    "request is not safely retryable",
-                )
-            }
+            Self::NonRetryableRequest => formatter.write_str("request is not safely retryable"),
 
             Self::InvalidResponse { reason } => {
-                write!(
-                    formatter,
-                    "invalid provider response: {}",
-                    reason
-                )
+                write!(formatter, "invalid provider response: {}", reason)
             }
         }
     }
@@ -1746,13 +1635,9 @@ impl fmt::Display for TransportError {
                 write!(formatter, "transport unavailable: {}", message)
             }
 
-            Self::Timeout => {
-                formatter.write_str("transport timeout")
-            }
+            Self::Timeout => formatter.write_str("transport timeout"),
 
-            Self::Cancelled => {
-                formatter.write_str("transport cancelled")
-            }
+            Self::Cancelled => formatter.write_str("transport cancelled"),
 
             Self::Security { message } => {
                 write!(formatter, "transport security failure: {}", message)
@@ -1802,10 +1687,7 @@ impl Error for TransportError {}
 /// The generic layer never reads credentials.
 pub trait ProviderTransport: Send + Sync {
     /// Sends one validated provider request.
-    fn send(
-        &self,
-        request: &ProviderRequest,
-    ) -> Result<ProviderResponse, TransportError>;
+    fn send(&self, request: &ProviderRequest) -> Result<ProviderResponse, TransportError>;
 
     /// Returns a stable transport implementation identifier.
     fn transport_id(&self) -> &str;
@@ -1832,86 +1714,70 @@ pub fn send_request<T>(
 where
     T: ProviderTransport + ?Sized,
 {
-    request
-        .validate()
-        .map_err(|error| {
-            ProviderError::new(
-                ProviderFailureCategory::InvalidRequest,
-                error.to_string(),
-                RetryClass::DoNotRetry,
-            )
-            .expect("static generic error message is valid")
-        })?;
+    request.validate().map_err(|error| {
+        ProviderError::new(
+            ProviderFailureCategory::InvalidRequest,
+            error.to_string(),
+            RetryClass::DoNotRetry,
+        )
+        .expect("static generic error message is valid")
+    })?;
 
     match transport.send(request) {
         Ok(response) => {
             if response.status_code == 0 {
-                return Err(
-                    ProviderError::new(
-                        ProviderFailureCategory::InvalidResponse,
-                        "transport returned status code zero",
-                        RetryClass::DoNotRetry,
-                    )
-                    .expect("static provider error is valid"),
-                );
+                return Err(ProviderError::new(
+                    ProviderFailureCategory::InvalidResponse,
+                    "transport returned status code zero",
+                    RetryClass::DoNotRetry,
+                )
+                .expect("static provider error is valid"));
             }
 
             Ok(response)
         }
 
-        Err(TransportError::Timeout) => Err(
-            ProviderError::new(
-                ProviderFailureCategory::Timeout,
-                "provider transport timed out",
-                retry_class_for_operation(request.operation),
-            )
-            .expect("static provider error is valid"),
-        ),
+        Err(TransportError::Timeout) => Err(ProviderError::new(
+            ProviderFailureCategory::Timeout,
+            "provider transport timed out",
+            retry_class_for_operation(request.operation),
+        )
+        .expect("static provider error is valid")),
 
-        Err(TransportError::Cancelled) => Err(
-            ProviderError::new(
-                ProviderFailureCategory::Transport,
-                "provider transport was cancelled",
-                RetryClass::Conditional,
-            )
-            .expect("static provider error is valid"),
-        ),
+        Err(TransportError::Cancelled) => Err(ProviderError::new(
+            ProviderFailureCategory::Transport,
+            "provider transport was cancelled",
+            RetryClass::Conditional,
+        )
+        .expect("static provider error is valid")),
 
-        Err(TransportError::Unavailable { message }) => Err(
-            ProviderError::new(
-                ProviderFailureCategory::Unavailable,
-                message,
-                RetryClass::Conditional,
-            )
-            .expect("validated transport message should be valid"),
-        ),
+        Err(TransportError::Unavailable { message }) => Err(ProviderError::new(
+            ProviderFailureCategory::Unavailable,
+            message,
+            RetryClass::Conditional,
+        )
+        .expect("validated transport message should be valid")),
 
-        Err(TransportError::Security { message }) => Err(
-            ProviderError::new(
-                ProviderFailureCategory::Transport,
-                message,
-                RetryClass::DoNotRetry,
-            )
-            .expect("validated transport message should be valid"),
-        ),
+        Err(TransportError::Security { message }) => Err(ProviderError::new(
+            ProviderFailureCategory::Transport,
+            message,
+            RetryClass::DoNotRetry,
+        )
+        .expect("validated transport message should be valid")),
 
-        Err(TransportError::InvalidResponse { message }) => Err(
-            ProviderError::new(
-                ProviderFailureCategory::InvalidResponse,
-                message,
-                RetryClass::DoNotRetry,
-            )
-            .expect("validated transport message should be valid"),
-        ),
+        Err(TransportError::InvalidResponse { message }) => Err(ProviderError::new(
+            ProviderFailureCategory::InvalidResponse,
+            message,
+            RetryClass::DoNotRetry,
+        )
+        .expect("validated transport message should be valid")),
 
-        Err(TransportError::Other { message }) => Err(
-            ProviderError::new(
-                ProviderFailureCategory::Transport,
-                message,
-                retry_class_for_operation(request.operation),
-            )
-            .expect("validated transport message should be valid"),
-        ),
+        Err(TransportError::Other { message }) => Err(ProviderError::new(
+            ProviderFailureCategory::Transport,
+            message,
+            retry_class_for_operation(request.operation),
+        )
+        .expect("validated transport message should be valid")),
     }
 }
 
@@ -1947,10 +1813,7 @@ pub fn classify_response(
         _ => ProviderFailureCategory::Unknown,
     };
 
-    let retry = retry_class_for_status(
-        operation,
-        response.status_code,
-    );
+    let retry = retry_class_for_status(operation, response.status_code);
 
     let message = format!(
         "provider operation '{}' failed with transport status {}",
@@ -1958,12 +1821,8 @@ pub fn classify_response(
         response.status_code
     );
 
-    let mut error = ProviderError::new(
-        category,
-        message,
-        retry,
-    )
-    .expect("generated provider error is valid");
+    let mut error =
+        ProviderError::new(category, message, retry).expect("generated provider error is valid");
 
     error.status_code = Some(response.status_code);
 
@@ -1979,9 +1838,7 @@ pub fn classify_response(
 // =============================================================================
 
 /// Determines the conservative retry classification for an operation.
-pub const fn retry_class_for_operation(
-    operation: ProviderOperation,
-) -> RetryClass {
+pub const fn retry_class_for_operation(operation: ProviderOperation) -> RetryClass {
     match operation {
         ProviderOperation::Discovery
         | ProviderOperation::DescribeBackend
@@ -2001,28 +1858,19 @@ pub const fn retry_class_for_operation(
 }
 
 /// Determines retry classification from a transport status.
-pub const fn retry_class_for_status(
-    operation: ProviderOperation,
-    status_code: u16,
-) -> RetryClass {
+pub const fn retry_class_for_status(operation: ProviderOperation, status_code: u16) -> RetryClass {
     match status_code {
-        408 | 429 | 500 | 502 | 503 | 504 => {
-            match operation {
-                ProviderOperation::Submit
-                | ProviderOperation::Cancel
-                | ProviderOperation::Custom => {
-                    RetryClass::Conditional
-                }
-
-                _ => RetryClass::Safe,
+        408 | 429 | 500 | 502 | 503 | 504 => match operation {
+            ProviderOperation::Submit | ProviderOperation::Cancel | ProviderOperation::Custom => {
+                RetryClass::Conditional
             }
-        }
+
+            _ => RetryClass::Safe,
+        },
 
         400 | 401 | 403 | 404 | 409 => RetryClass::DoNotRetry,
 
-        _ if status_code >= 500 => {
-            retry_class_for_operation(operation)
-        }
+        _ if status_code >= 500 => retry_class_for_operation(operation),
 
         _ => RetryClass::DoNotRetry,
     }
@@ -2064,11 +1912,7 @@ pub fn negotiate_format(
 ) -> Result<FormatNegotiation, GenericAdapterError> {
     let requested = normalize_identifier(requested.to_owned());
 
-    validate_identifier(
-        "requested_format",
-        &requested,
-        MAX_FORMAT_IDENTIFIER_LENGTH,
-    )?;
+    validate_identifier("requested_format", &requested, MAX_FORMAT_IDENTIFIER_LENGTH)?;
 
     if supported.contains(&requested) {
         return Ok(FormatNegotiation::Direct);
@@ -2119,11 +1963,7 @@ pub fn negotiate_capabilities(
     for capability in requested {
         let normalized = normalize_identifier(capability.clone());
 
-        validate_identifier(
-            "capability",
-            &normalized,
-            MAX_CAPABILITY_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier("capability", &normalized, MAX_CAPABILITY_IDENTIFIER_LENGTH)?;
 
         if supported.contains(&normalized) {
             satisfied.insert(normalized);
@@ -2132,10 +1972,7 @@ pub fn negotiate_capabilities(
         }
     }
 
-    Ok(CapabilityNegotiation {
-        satisfied,
-        missing,
-    })
+    Ok(CapabilityNegotiation { satisfied, missing })
 }
 
 // =============================================================================
@@ -2146,12 +1983,8 @@ pub fn negotiate_capabilities(
 ///
 /// `Submit` requires an explicit idempotency key because blindly repeating a
 /// quantum submission could create duplicate physical executions.
-pub fn validate_retry_safety(
-    request: &ProviderRequest,
-) -> Result<(), GenericAdapterError> {
-    if retry_class_for_operation(request.operation)
-        == RetryClass::Safe
-    {
+pub fn validate_retry_safety(request: &ProviderRequest) -> Result<(), GenericAdapterError> {
+    if retry_class_for_operation(request.operation) == RetryClass::Safe {
         return Ok(());
     }
 
@@ -2200,10 +2033,7 @@ pub trait GenericAdapter: Send + Sync {
     fn transport(&self) -> &dyn ProviderTransport;
 
     /// Performs one generic provider request.
-    fn request(
-        &self,
-        request: &ProviderRequest,
-    ) -> Result<ProviderResponse, ProviderError> {
+    fn request(&self, request: &ProviderRequest) -> Result<ProviderResponse, ProviderError> {
         send_request(self.transport(), request)
     }
 }
@@ -2220,16 +2050,12 @@ pub trait GenericAdapter: Send + Sync {
 ///
 /// This function deliberately maps only to semantics that are already exposed
 /// by the repository's current backend contract.
-pub fn provider_error_to_backend_error(
-    error: &ProviderError,
-) -> BackendError {
+pub fn provider_error_to_backend_error(error: &ProviderError) -> BackendError {
     match error.category {
         ProviderFailureCategory::Unsupported
         | ProviderFailureCategory::InvalidRequest
         | ProviderFailureCategory::Conflict
-        | ProviderFailureCategory::InvalidResponse => {
-            BackendError::ExecutionUnavailable
-        }
+        | ProviderFailureCategory::InvalidResponse => BackendError::ExecutionUnavailable,
 
         ProviderFailureCategory::Authentication
         | ProviderFailureCategory::Authorization
@@ -2240,9 +2066,7 @@ pub fn provider_error_to_backend_error(
         | ProviderFailureCategory::Execution
         | ProviderFailureCategory::Transport
         | ProviderFailureCategory::Timeout
-        | ProviderFailureCategory::Unknown => {
-            BackendError::ExecutionUnavailable
-        }
+        | ProviderFailureCategory::Unknown => BackendError::ExecutionUnavailable,
     }
 }
 
@@ -2282,9 +2106,7 @@ fn contains_secret_marker(value: &str) -> bool {
         "sessiontoken",
     ];
 
-    MARKERS
-        .iter()
-        .any(|marker| normalized.contains(marker))
+    MARKERS.iter().any(|marker| normalized.contains(marker))
 }
 
 // =============================================================================
@@ -2301,10 +2123,7 @@ fn validate_identifier(
     }
 
     if value.len() > maximum {
-        return Err(GenericAdapterError::LimitExceeded {
-            field,
-            maximum,
-        });
+        return Err(GenericAdapterError::LimitExceeded { field, maximum });
     }
 
     if value.chars().any(char::is_control) {
@@ -2334,10 +2153,7 @@ fn validate_bounded_string(
     maximum: usize,
 ) -> Result<(), GenericAdapterError> {
     if value.len() > maximum {
-        return Err(GenericAdapterError::LimitExceeded {
-            field,
-            maximum,
-        });
+        return Err(GenericAdapterError::LimitExceeded { field, maximum });
     }
 
     if value.chars().any(char::is_control) {
@@ -2350,14 +2166,8 @@ fn validate_bounded_string(
     Ok(())
 }
 
-fn validate_header_name(
-    name: &str,
-) -> Result<(), GenericAdapterError> {
-    validate_bounded_string(
-        "header_name",
-        name,
-        MAX_HEADER_NAME_LENGTH,
-    )?;
+fn validate_header_name(name: &str) -> Result<(), GenericAdapterError> {
+    validate_bounded_string("header_name", name, MAX_HEADER_NAME_LENGTH)?;
 
     if name.is_empty() {
         return Err(GenericAdapterError::EmptyPayload {
@@ -2368,24 +2178,12 @@ fn validate_header_name(
     Ok(())
 }
 
-fn validate_header_value(
-    value: &str,
-) -> Result<(), GenericAdapterError> {
-    validate_bounded_string(
-        "header_value",
-        value,
-        MAX_HEADER_VALUE_LENGTH,
-    )
+fn validate_header_value(value: &str) -> Result<(), GenericAdapterError> {
+    validate_bounded_string("header_value", value, MAX_HEADER_VALUE_LENGTH)
 }
 
-fn validate_metadata_key(
-    key: &str,
-) -> Result<(), GenericAdapterError> {
-    validate_bounded_string(
-        "metadata_key",
-        key,
-        MAX_HEADER_NAME_LENGTH,
-    )?;
+fn validate_metadata_key(key: &str) -> Result<(), GenericAdapterError> {
+    validate_bounded_string("metadata_key", key, MAX_HEADER_NAME_LENGTH)?;
 
     if key.is_empty() {
         return Err(GenericAdapterError::EmptyPayload {
@@ -2396,14 +2194,8 @@ fn validate_metadata_key(
     Ok(())
 }
 
-fn validate_metadata_value(
-    value: &str,
-) -> Result<(), GenericAdapterError> {
-    validate_bounded_string(
-        "metadata_value",
-        value,
-        MAX_PROVIDER_ERROR_MESSAGE_LENGTH,
-    )
+fn validate_metadata_value(value: &str) -> Result<(), GenericAdapterError> {
+    validate_bounded_string("metadata_value", value, MAX_PROVIDER_ERROR_MESSAGE_LENGTH)
 }
 
 fn normalize_identifier(value: String) -> String {
@@ -2425,14 +2217,8 @@ mod tests {
     struct TestTransport;
 
     impl ProviderTransport for TestTransport {
-        fn send(
-            &self,
-            request: &ProviderRequest,
-        ) -> Result<ProviderResponse, TransportError> {
-            assert_eq!(
-                request.operation,
-                ProviderOperation::Discovery
-            );
+        fn send(&self, request: &ProviderRequest) -> Result<ProviderResponse, TransportError> {
+            assert_eq!(request.operation, ProviderOperation::Discovery);
 
             ProviderResponse::new(
                 200,
@@ -2459,10 +2245,7 @@ mod tests {
     struct FailingTransport;
 
     impl ProviderTransport for FailingTransport {
-        fn send(
-            &self,
-            _request: &ProviderRequest,
-        ) -> Result<ProviderResponse, TransportError> {
+        fn send(&self, _request: &ProviderRequest) -> Result<ProviderResponse, TransportError> {
             Err(TransportError::Timeout)
         }
 
@@ -2485,51 +2268,29 @@ mod tests {
         )
         .expect("identity must be valid");
 
-        assert_eq!(
-            identity.adapter_id(),
-            "zamani.hardware.test"
-        );
+        assert_eq!(identity.adapter_id(), "zamani.hardware.test");
         assert_eq!(identity.provider_id(), "test");
         assert_eq!(identity.adapter_version(), "1.0.0");
-        assert_eq!(
-            identity.provider_api_version(),
-            Some("v1")
-        );
+        assert_eq!(identity.provider_api_version(), Some("v1"));
     }
 
     #[test]
     fn adapter_metadata_is_deterministic() {
-        let identity = AdapterIdentity::new(
-            "zamani.hardware.test",
-            "test",
-            "1.0.0",
-            None,
-        )
-        .expect("identity must be valid");
+        let identity = AdapterIdentity::new("zamani.hardware.test", "test", "1.0.0", None)
+            .expect("identity must be valid");
 
-        let metadata = AdapterMetadata::new(
-            identity,
-            "Test Adapter",
-        )
-        .expect("metadata must be valid")
-        .with_format("openqasm-3.1")
-        .expect("format must be valid")
-        .with_format("qir")
-        .expect("format must be valid")
-        .with_capability("dynamic_circuits")
-        .expect("capability must be valid");
+        let metadata = AdapterMetadata::new(identity, "Test Adapter")
+            .expect("metadata must be valid")
+            .with_format("openqasm-3.1")
+            .expect("format must be valid")
+            .with_format("qir")
+            .expect("format must be valid")
+            .with_capability("dynamic_circuits")
+            .expect("capability must be valid");
 
         assert!(metadata.supported_formats.contains("qir"));
-        assert!(
-            metadata
-                .supported_formats
-                .contains("openqasm-3.1")
-        );
-        assert!(
-            metadata
-                .capabilities
-                .contains("dynamic_circuits")
-        );
+        assert!(metadata.supported_formats.contains("openqasm-3.1"));
+        assert!(metadata.capabilities.contains("dynamic_circuits"));
     }
 
     #[test]
@@ -2550,10 +2311,7 @@ mod tests {
         .build()
         .expect("request should be valid");
 
-        assert_eq!(
-            request.operation,
-            ProviderOperation::Submit
-        );
+        assert_eq!(request.operation, ProviderOperation::Submit);
         assert_eq!(request.method, TransportMethod::Post);
         assert_eq!(request.body_len(), 2);
         assert_eq!(
@@ -2585,41 +2343,21 @@ mod tests {
     fn secret_headers_are_rejected() {
         let mut headers = ProviderHeaders::new();
 
-        let result = headers.insert(
-            "Authorization",
-            "Bearer secret",
-        );
+        let result = headers.insert("Authorization", "Bearer secret");
 
-        assert_eq!(
-            result,
-            Err(GenericAdapterError::SecretMaterialRejected)
-        );
+        assert_eq!(result, Err(GenericAdapterError::SecretMaterialRejected));
     }
 
     #[test]
     fn secret_metadata_is_rejected() {
-        let identity = AdapterIdentity::new(
-            "zamani.hardware.test",
-            "test",
-            "1.0.0",
-            None,
-        )
-        .expect("identity must be valid");
+        let identity = AdapterIdentity::new("zamani.hardware.test", "test", "1.0.0", None)
+            .expect("identity must be valid");
 
-        let metadata = AdapterMetadata::new(
-            identity,
-            "Test",
-        )
-        .expect("metadata must be valid")
-        .with_metadata(
-            "api_key",
-            "do-not-store",
-        );
+        let metadata = AdapterMetadata::new(identity, "Test")
+            .expect("metadata must be valid")
+            .with_metadata("api_key", "do-not-store");
 
-        assert_eq!(
-            metadata,
-            Err(GenericAdapterError::SecretMaterialRejected)
-        );
+        assert_eq!(metadata, Err(GenericAdapterError::SecretMaterialRejected));
     }
 
     #[test]
@@ -2628,46 +2366,28 @@ mod tests {
         supported.insert("qir".to_owned());
 
         assert_eq!(
-            negotiate_format("qir", &supported)
-                .expect("negotiation must succeed"),
+            negotiate_format("qir", &supported).expect("negotiation must succeed"),
             FormatNegotiation::Direct
         );
 
         assert_eq!(
-            negotiate_format("openqasm-3.1", &supported)
-                .expect("negotiation must succeed"),
+            negotiate_format("openqasm-3.1", &supported).expect("negotiation must succeed"),
             FormatNegotiation::Unsupported
         );
     }
 
     #[test]
     fn capability_negotiation_reports_missing_capabilities() {
-        let requested = BTreeSet::from([
-            "measurement".to_owned(),
-            "dynamic_circuits".to_owned(),
-        ]);
+        let requested = BTreeSet::from(["measurement".to_owned(), "dynamic_circuits".to_owned()]);
 
-        let supported = BTreeSet::from([
-            "measurement".to_owned(),
-        ]);
+        let supported = BTreeSet::from(["measurement".to_owned()]);
 
-        let result = negotiate_capabilities(
-            &requested,
-            &supported,
-        )
-        .expect("negotiation must succeed");
+        let result =
+            negotiate_capabilities(&requested, &supported).expect("negotiation must succeed");
 
-        assert!(
-            result
-                .satisfied
-                .contains("measurement")
-        );
+        assert!(result.satisfied.contains("measurement"));
 
-        assert!(
-            result
-                .missing
-                .contains("dynamic_circuits")
-        );
+        assert!(result.missing.contains("dynamic_circuits"));
 
         assert!(!result.is_compatible());
     }
@@ -2675,16 +2395,12 @@ mod tests {
     #[test]
     fn read_operations_are_safe_to_retry() {
         assert_eq!(
-            retry_class_for_operation(
-                ProviderOperation::GetHealth
-            ),
+            retry_class_for_operation(ProviderOperation::GetHealth),
             RetryClass::Safe
         );
 
         assert_eq!(
-            retry_class_for_operation(
-                ProviderOperation::GetResult
-            ),
+            retry_class_for_operation(ProviderOperation::GetResult),
             RetryClass::Safe
         );
     }
@@ -2723,10 +2439,7 @@ mod tests {
         .build()
         .expect("request should be valid");
 
-        assert_eq!(
-            validate_retry_safety(&request),
-            Ok(())
-        );
+        assert_eq!(validate_retry_safety(&request), Ok(()));
     }
 
     #[test]
@@ -2740,11 +2453,7 @@ mod tests {
         .build()
         .expect("request should be valid");
 
-        let response = send_request(
-            &TestTransport,
-            &request,
-        )
-        .expect("transport should succeed");
+        let response = send_request(&TestTransport, &request).expect("transport should succeed");
 
         assert_eq!(response.status_code, 200);
         assert!(response.is_success());
@@ -2761,21 +2470,11 @@ mod tests {
         .build()
         .expect("request should be valid");
 
-        let error = send_request(
-            &FailingTransport,
-            &request,
-        )
-        .expect_err("transport must fail");
+        let error = send_request(&FailingTransport, &request).expect_err("transport must fail");
 
-        assert_eq!(
-            error.category,
-            ProviderFailureCategory::Timeout
-        );
+        assert_eq!(error.category, ProviderFailureCategory::Timeout);
 
-        assert_eq!(
-            error.retry,
-            RetryClass::Safe
-        );
+        assert_eq!(error.retry, RetryClass::Safe);
     }
 
     #[test]
@@ -2797,24 +2496,17 @@ mod tests {
         assert!(response.is_client_error());
         assert!(!response.is_success());
 
-        let error = classify_response(
-            ProviderOperation::GetHealth,
-            &response,
-        );
+        let error = classify_response(ProviderOperation::GetHealth, &response);
 
         assert!(error.is_err());
     }
 
     #[test]
     fn pagination_is_deterministic() {
-        let page = Pagination::next("cursor-001")
-            .expect("cursor should be valid");
+        let page = Pagination::next("cursor-001").expect("cursor should be valid");
 
         assert!(page.has_more);
-        assert_eq!(
-            page.next_token.as_deref(),
-            Some("cursor-001")
-        );
+        assert_eq!(page.next_token.as_deref(), Some("cursor-001"));
 
         assert_eq!(
             Pagination::complete(),
@@ -2834,15 +2526,9 @@ mod tests {
         )
         .expect("error should be valid");
 
-        let result = error.with_context(
-            "access_token",
-            "secret",
-        );
+        let result = error.with_context("access_token", "secret");
 
-        assert_eq!(
-            result,
-            Err(GenericAdapterError::SecretMaterialRejected)
-        );
+        assert_eq!(result, Err(GenericAdapterError::SecretMaterialRejected));
     }
 
     #[test]
@@ -2854,23 +2540,15 @@ mod tests {
         )
         .expect("error should be valid");
 
-        let backend_error =
-            provider_error_to_backend_error(&error);
+        let backend_error = provider_error_to_backend_error(&error);
 
-        assert_eq!(
-            backend_error,
-            BackendError::ExecutionUnavailable
-        );
+        assert_eq!(backend_error, BackendError::ExecutionUnavailable);
     }
 
     #[test]
     fn transport_is_object_safe() {
-        let transport: Box<dyn ProviderTransport> =
-            Box::new(TestTransport);
+        let transport: Box<dyn ProviderTransport> = Box::new(TestTransport);
 
-        assert_eq!(
-            transport.transport_id(),
-            "test"
-        );
+        assert_eq!(transport.transport_id(), "test");
     }
 }

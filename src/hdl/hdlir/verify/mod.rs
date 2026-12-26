@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -201,61 +200,42 @@ pub mod resources;
 // Structural verification.
 
 pub use self::structure::{
-    verify_structure,
-    StructureIssue,
-    StructureIssueKind,
-    StructureVerificationOptions,
+    verify_structure, StructureIssue, StructureIssueKind, StructureVerificationOptions,
     StructureVerificationReport,
 };
 
 // Type verification.
 
 pub use self::types::{
-    verify_types,
-    HdlirTypeContext,
-    TypeVerificationBudget,
-    TypeVerificationReport,
+    verify_types, HdlirTypeContext, TypeVerificationBudget, TypeVerificationReport,
 };
 
 // Connectivity verification.
 
 pub use self::connectivity::{
-    verify_connectivity,
-    ConnectivityContext,
-    ConnectivityEndpointInfo,
-    ConnectivityTypeCompatibility,
-    ConnectivityVerificationBudget,
-    ConnectivityVerificationReport,
+    verify_connectivity, ConnectivityContext, ConnectivityEndpointInfo,
+    ConnectivityTypeCompatibility, ConnectivityVerificationBudget, ConnectivityVerificationReport,
 };
 
 // Process verification.
 
 pub use self::processes::{
-    verify_processes,
-    ProcessVerificationBudget,
-    ProcessVerificationContext,
+    verify_processes, ProcessVerificationBudget, ProcessVerificationContext,
     ProcessVerificationReport,
 };
 
 // Clock and reset verification.
 
 pub use self::clocks::{
-    verify_clocks,
-    ClockSourceRole,
-    ClockVerificationBudget,
-    ClockVerificationContext,
+    verify_clocks, ClockSourceRole, ClockVerificationBudget, ClockVerificationContext,
     ClockVerificationReport,
 };
 
 // Resource-contract verification.
 
 pub use self::resources::{
-    verify_resources,
-    HdlirResourceVerificationContext,
-    ResourceSubjectReport,
-    ResourceVerificationBudget,
-    ResourceVerificationReport,
-    ResourceWorkMeter,
+    verify_resources, HdlirResourceVerificationContext, ResourceSubjectReport,
+    ResourceVerificationBudget, ResourceVerificationReport, ResourceWorkMeter,
 };
 
 // -----------------------------------------------------------------------------

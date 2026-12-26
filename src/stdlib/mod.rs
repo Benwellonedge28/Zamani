@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -1145,10 +1144,7 @@ mod tests {
 
     #[test]
     fn standard_library_namespace_is_stable() {
-        assert_eq!(
-            stdlib_namespace(),
-            "zamani.stdlib"
-        );
+        assert_eq!(stdlib_namespace(), "zamani.stdlib");
     }
 
     #[test]
@@ -1162,24 +1158,22 @@ mod tests {
 
         assert!(!invariants.is_empty());
 
-        assert!(invariants.iter().any(|item| {
-            item.contains("grammar owns source syntax")
-        }));
+        assert!(invariants
+            .iter()
+            .any(|item| { item.contains("grammar owns source syntax") }));
 
-        assert!(invariants.iter().any(|item| {
-            item.contains("semantic subsystem owns source meaning")
-        }));
+        assert!(invariants
+            .iter()
+            .any(|item| { item.contains("semantic subsystem owns source meaning") }));
 
-        assert!(invariants.iter().any(|item| {
-            item.contains("no arbitrary universal hardware ceilings")
-        }));
+        assert!(invariants
+            .iter()
+            .any(|item| { item.contains("no arbitrary universal hardware ceilings") }));
     }
 
     #[test]
     fn standard_library_foundation_is_exposed() {
-        fn accepts_collection<T>(
-            _: foundation::collections::List<T>
-        ) {}
+        fn accepts_collection<T>(_: foundation::collections::List<T>) {}
 
         let _ = accepts_collection::<u64>;
     }

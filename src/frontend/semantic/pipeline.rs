@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -122,8 +121,7 @@ use std::sync::Arc;
 use super::config::{SemanticConfig, WorkBudget};
 use super::context::SemanticContext;
 use super::session::{
-    SemanticSession, SemanticSessionContext, SessionError, SessionPolicySnapshot,
-    SessionStatus,
+    SemanticSession, SemanticSessionContext, SessionError, SessionPolicySnapshot, SessionStatus,
 };
 
 /// Connect the immutable semantic context to the session's policy contract.
@@ -406,10 +404,7 @@ impl<A, S, D> SemanticPipeline<A, S, D> {
     /// # Errors
     ///
     /// Returns a `PipelineBuildError` when the pass contract is inconsistent.
-    pub fn register_pass<P>(
-        &mut self,
-        pass: P,
-    ) -> Result<(), PipelineBuildError>
+    pub fn register_pass<P>(&mut self, pass: P) -> Result<(), PipelineBuildError>
     where
         P: SemanticPass<A, S, D> + 'static,
     {
@@ -522,13 +517,9 @@ impl<A, S, D> SemanticPipeline<A, S, D> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::semantic::config::{
-        SemanticConfig, SemanticLimits,
-    };
+    use crate::frontend::semantic::config::{SemanticConfig, SemanticLimits};
     use crate::frontend::semantic::context::SemanticContext;
-    use crate::frontend::semantic::session::{
-        SemanticSession, SessionPolicySnapshot,
-    };
+    use crate::frontend::semantic::session::{SemanticSession, SessionPolicySnapshot};
     use core::num::NonZeroUsize;
 
     struct RecordingPass {
@@ -564,17 +555,13 @@ mod tests {
         )
     }
 
-    fn session(
-        context: Arc<SemanticContext>,
-    ) -> SemanticSession<SemanticContext, (), String> {
-        SemanticSession::new(context)
-            .expect("session should be constructed")
+    fn session(context: Arc<SemanticContext>) -> SemanticSession<SemanticContext, (), String> {
+        SemanticSession::new(context).expect("session should be constructed")
     }
 
     #[test]
     fn registration_order_is_execution_order() {
-        let mut pipeline =
-            SemanticPipeline::<u8, Vec<&'static str>, String>::new();
+        let mut pipeline = SemanticPipeline::<u8, Vec<&'static str>, String>::new();
 
         pipeline
             .register_pass(RecordingPass {
@@ -607,8 +594,7 @@ mod tests {
 
     #[test]
     fn registration_rejects_duplicate_ids() {
-        let mut pipeline =
-            SemanticPipeline::<u8, Vec<&'static str>, String>::new();
+        let mut pipeline = SemanticPipeline::<u8, Vec<&'static str>, String>::new();
 
         for _ in 0..2 {
             let result = pipeline.register_pass(RecordingPass {
@@ -621,9 +607,7 @@ mod tests {
             } else {
                 assert_eq!(
                     result,
-                    Err(PipelineBuildError::DuplicatePassId {
-                        pass_id: "same"
-                    })
+                    Err(PipelineBuildError::DuplicatePassId { pass_id: "same" })
                 );
             }
         }
@@ -631,8 +615,7 @@ mod tests {
 
     #[test]
     fn registration_rejects_missing_dependencies() {
-        let mut pipeline =
-            SemanticPipeline::<u8, Vec<&'static str>, String>::new();
+        let mut pipeline = SemanticPipeline::<u8, Vec<&'static str>, String>::new();
 
         let result = pipeline.register_pass(RecordingPass {
             id: "resolution",
@@ -651,19 +634,14 @@ mod tests {
     #[test]
     fn budget_exhaustion_never_completes_the_session() {
         let limits = SemanticLimits::unlimited()
-            .with_total_work(
-                WorkBudget::from_usize(1)
-                    .expect("a positive work budget is valid"),
-            );
+            .with_total_work(WorkBudget::from_usize(1).expect("a positive work budget is valid"));
 
         let config = SemanticConfig::default().with_limits(limits);
         let context = Arc::new(
-            SemanticContext::without_extensions(config)
-                .expect("configuration should be valid"),
+            SemanticContext::without_extensions(config).expect("configuration should be valid"),
         );
 
-        let mut pipeline =
-            SemanticPipeline::<u8, Vec<&'static str>, String>::new();
+        let mut pipeline = SemanticPipeline::<u8, Vec<&'static str>, String>::new();
 
         pipeline
             .register_pass(RecordingPass {
@@ -682,8 +660,7 @@ mod tests {
         let mut session = session(Arc::clone(&context));
         let mut state = Vec::new();
 
-        let result =
-            pipeline.execute(&0, &context, &mut state, &mut session);
+        let result = pipeline.execute(&0, &context, &mut state, &mut session);
 
         assert!(matches!(result, Err(PipelineError::Session { .. })));
         assert_eq!(state, vec!["first"]);
@@ -730,13 +707,12 @@ mod tests {
     #[test]
     fn recursion_budget_becomes_session_scope_budget() {
         let limits = SemanticLimits::unlimited().with_recursion_depth(
-            WorkBudget::from_usize(12)
-                .expect("a positive recursion budget is valid"),
+            WorkBudget::from_usize(12).expect("a positive recursion budget is valid"),
         );
 
         let config = SemanticConfig::default().with_limits(limits);
-        let context = SemanticContext::without_extensions(config)
-            .expect("configuration should be valid");
+        let context =
+            SemanticContext::without_extensions(config).expect("configuration should be valid");
 
         let policy = context.session_policy();
 
@@ -745,14 +721,9 @@ mod tests {
 
     #[test]
     fn default_context_uses_unlimited_session_budgets() {
-        let context = SemanticContext::without_extensions(
-            SemanticConfig::default(),
-        )
-        .expect("default configuration should be valid");
+        let context = SemanticContext::without_extensions(SemanticConfig::default())
+            .expect("default configuration should be valid");
 
-        assert_eq!(
-            context.session_policy(),
-            SessionPolicySnapshot::unlimited()
-        );
+        assert_eq!(context.session_policy(), SessionPolicySnapshot::unlimited());
     }
 }

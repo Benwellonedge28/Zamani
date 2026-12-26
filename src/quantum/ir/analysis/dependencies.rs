@@ -508,10 +508,7 @@ impl DependencyEdge {
         }
 
         if reasons.is_empty() {
-            return Err(DependencyError::EmptyReason {
-                source,
-                target,
-            });
+            return Err(DependencyError::EmptyReason { source, target });
         }
 
         Ok(Self {
@@ -660,10 +657,7 @@ impl DependencyGraph {
     ///
     /// The returned slice is ordered by deterministic edge insertion order.
     #[must_use]
-    pub fn predecessors(
-        &self,
-        operation: OperationId,
-    ) -> Option<Vec<DependencyEdge>> {
+    pub fn predecessors(&self, operation: OperationId) -> Option<Vec<DependencyEdge>> {
         let index = self.node_index.get(&operation).copied()?;
 
         let result = self.incoming[index]
@@ -678,10 +672,7 @@ impl DependencyGraph {
     ///
     /// The returned slice is ordered by deterministic edge insertion order.
     #[must_use]
-    pub fn successors(
-        &self,
-        operation: OperationId,
-    ) -> Option<Vec<DependencyEdge>> {
+    pub fn successors(&self, operation: OperationId) -> Option<Vec<DependencyEdge>> {
         let index = self.node_index.get(&operation).copied()?;
 
         let result = self.outgoing[index]
@@ -766,10 +757,7 @@ impl DependencyGraph {
     ///
     /// The returned vector contains references into graph-owned edge storage.
     #[must_use]
-    pub fn edges_with_reason(
-        &self,
-        reason: DependencyKind,
-    ) -> Vec<DependencyEdge> {
+    pub fn edges_with_reason(&self, reason: DependencyKind) -> Vec<DependencyEdge> {
         self.edges
             .iter()
             .copied()
@@ -779,11 +767,7 @@ impl DependencyGraph {
 
     /// Returns whether a direct dependency exists.
     #[must_use]
-    pub fn depends_directly_on(
-        &self,
-        target: OperationId,
-        source: OperationId,
-    ) -> bool {
+    pub fn depends_directly_on(&self, target: OperationId, source: OperationId) -> bool {
         self.node_index
             .get(&target)
             .and_then(|index| self.incoming.get(*index))
@@ -801,11 +785,7 @@ impl DependencyGraph {
     ///
     /// This performs an iterative traversal and therefore does not recurse
     /// through the graph.
-    pub fn depends_transitively_on(
-        &self,
-        target: OperationId,
-        source: OperationId,
-    ) -> bool {
+    pub fn depends_transitively_on(&self, target: OperationId, source: OperationId) -> bool {
         if target == source {
             return false;
         }
@@ -836,9 +816,7 @@ impl DependencyGraph {
 
             for edge_index in &self.incoming[current] {
                 if let Some(edge) = self.edges.get(*edge_index) {
-                    if let Some(predecessor) =
-                        self.node_index.get(&edge.source).copied()
-                    {
+                    if let Some(predecessor) = self.node_index.get(&edge.source).copied() {
                         stack.push(predecessor);
                     }
                 }
@@ -848,10 +826,7 @@ impl DependencyGraph {
         false
     }
 
-    fn add_node(
-        &mut self,
-        id: OperationId,
-    ) -> Result<usize, DependencyError> {
+    fn add_node(&mut self, id: OperationId) -> Result<usize, DependencyError> {
         if self.node_index.contains_key(&id) {
             return Err(DependencyError::DuplicateOperationId { id });
         }
@@ -874,9 +849,7 @@ impl DependencyGraph {
         reasons: DependencyReasonSet,
     ) -> Result<(), DependencyError> {
         if source == target {
-            return Err(DependencyError::SelfDependency {
-                operation: source,
-            });
+            return Err(DependencyError::SelfDependency { operation: source });
         }
 
         let source_index = self
@@ -892,10 +865,7 @@ impl DependencyGraph {
             .ok_or(DependencyError::UnknownOperation { operation: target })?;
 
         if source_index >= target_index {
-            return Err(DependencyError::BackwardDependency {
-                source,
-                target,
-            });
+            return Err(DependencyError::BackwardDependency { source, target });
         }
 
         if let Some(edge_index) = self.outgoing[source_index]
@@ -1055,27 +1025,19 @@ impl fmt::Display for DependencyError {
             }
 
             Self::DepthOverflow => {
-                formatter.write_str(
-                    "dependency graph logical depth overflowed usize",
-                )
+                formatter.write_str("dependency graph logical depth overflowed usize")
             }
 
             Self::InternalGraphCorruption => {
-                formatter.write_str(
-                    "internal dependency graph invariant was violated",
-                )
+                formatter.write_str("internal dependency graph invariant was violated")
             }
 
             Self::ResourceIndexOverflow => {
-                formatter.write_str(
-                    "dependency resource index arithmetic overflowed",
-                )
+                formatter.write_str("dependency resource index arithmetic overflowed")
             }
 
             Self::OperationCountOverflow => {
-                formatter.write_str(
-                    "dependency operation count overflowed",
-                )
+                formatter.write_str("dependency operation count overflowed")
             }
         }
     }
@@ -1166,18 +1128,11 @@ struct LastUse {
 }
 
 impl LastUse {
-    fn previous(
-        &self,
-        resource: ResourceKey,
-    ) -> Option<OperationId> {
+    fn previous(&self, resource: ResourceKey) -> Option<OperationId> {
         self.resources.get(&resource).copied()
     }
 
-    fn update(
-        &mut self,
-        resource: ResourceKey,
-        operation: OperationId,
-    ) {
+    fn update(&mut self, resource: ResourceKey, operation: OperationId) {
         self.resources.insert(resource, operation);
     }
 }
@@ -1197,9 +1152,7 @@ impl LastUse {
 /// ```
 ///
 /// The function does not mutate the operation slice.
-pub fn analyze_operations(
-    operations: &[Operation],
-) -> Result<DependencyAnalysis, DependencyError> {
+pub fn analyze_operations(operations: &[Operation]) -> Result<DependencyAnalysis, DependencyError> {
     let mut graph = DependencyGraph::new();
 
     // -------------------------------------------------------------------------
@@ -1237,8 +1190,7 @@ pub fn analyze_operations(
         //
         //     op1 -> op2 [q0, c0]
         //
-        let mut predecessors =
-            BTreeMap::<OperationId, DependencyReasonSet>::new();
+        let mut predecessors = BTreeMap::<OperationId, DependencyReasonSet>::new();
 
         // ---------------------------------------------------------------------
         // Quantum dependencies.
@@ -1254,8 +1206,7 @@ pub fn analyze_operations(
             let resource = ResourceKey::Qubit(qubit);
 
             if let Some(previous) = last_use.previous(resource) {
-                let reasons =
-                    predecessors.entry(previous).or_default();
+                let reasons = predecessors.entry(previous).or_default();
 
                 reasons.insert(DependencyKind::QubitOrder);
             }
@@ -1274,8 +1225,7 @@ pub fn analyze_operations(
             let resource = ResourceKey::Classical(*bit);
 
             if let Some(previous) = last_use.previous(resource) {
-                let reasons =
-                    predecessors.entry(previous).or_default();
+                let reasons = predecessors.entry(previous).or_default();
 
                 reasons.insert(DependencyKind::ClassicalData);
             }
@@ -1302,8 +1252,7 @@ pub fn analyze_operations(
             let resource = ResourceKey::Classical(bit);
 
             if let Some(previous) = last_use.previous(resource) {
-                let reasons =
-                    predecessors.entry(previous).or_default();
+                let reasons = predecessors.entry(previous).or_default();
 
                 reasons.insert(DependencyKind::MeasurementFeedback);
             }
@@ -1314,11 +1263,7 @@ pub fn analyze_operations(
         // ---------------------------------------------------------------------
 
         for (source, reasons) in predecessors {
-            graph.add_or_merge_edge(
-                source,
-                operation_id,
-                reasons,
-            )?;
+            graph.add_or_merge_edge(source, operation_id, reasons)?;
         }
 
         // ---------------------------------------------------------------------
@@ -1330,26 +1275,17 @@ pub fn analyze_operations(
         //
 
         for qubit in operation.body().qubits_vec() {
-            last_use.update(
-                ResourceKey::Qubit(qubit),
-                operation_id,
-            );
+            last_use.update(ResourceKey::Qubit(qubit), operation_id);
         }
 
         for bit in operation.classical_bits() {
-            last_use.update(
-                ResourceKey::Classical(*bit),
-                operation_id,
-            );
+            last_use.update(ResourceKey::Classical(*bit), operation_id);
         }
 
         if let Some(condition) = operation.condition() {
             let bit = condition.bit().index();
 
-            last_use.update(
-                ResourceKey::Classical(bit),
-                operation_id,
-            );
+            last_use.update(ResourceKey::Classical(bit), operation_id);
         }
     }
 
@@ -1395,10 +1331,7 @@ pub fn predecessors(
 
 /// Returns all direct successors of an operation.
 #[must_use]
-pub fn successors(
-    graph: &DependencyGraph,
-    operation: OperationId,
-) -> Option<Vec<DependencyEdge>> {
+pub fn successors(graph: &DependencyGraph, operation: OperationId) -> Option<Vec<DependencyEdge>> {
     graph.successors(operation)
 }
 
@@ -1424,18 +1357,13 @@ pub fn depends_transitively_on(
 
 /// Computes the logical dependency depth of an operation.
 #[must_use]
-pub fn dependency_depth(
-    graph: &DependencyGraph,
-    operation: OperationId,
-) -> Option<usize> {
+pub fn dependency_depth(graph: &DependencyGraph, operation: OperationId) -> Option<usize> {
     graph.depth_of(operation)
 }
 
 /// Computes the maximum logical dependency depth.
 #[must_use]
-pub fn dependency_depth_of_graph(
-    graph: &DependencyGraph,
-) -> usize {
+pub fn dependency_depth_of_graph(graph: &DependencyGraph) -> usize {
     graph.depth()
 }
 
@@ -1458,11 +1386,7 @@ pub fn add_program_order_dependency(
     let mut reasons = DependencyReasonSet::new();
     reasons.insert(DependencyKind::ProgramOrder);
 
-    graph.add_or_merge_edge(
-        source,
-        target,
-        reasons,
-    )
+    graph.add_or_merge_edge(source, target, reasons)
 }
 
 // =============================================================================
@@ -1492,8 +1416,7 @@ mod tests {
         reasons.insert(DependencyKind::MeasurementFeedback);
         reasons.insert(DependencyKind::QubitOrder);
 
-        let values: Vec<DependencyKind> =
-            reasons.iter().collect();
+        let values: Vec<DependencyKind> = reasons.iter().collect();
 
         assert_eq!(
             values,
@@ -1520,8 +1443,7 @@ mod tests {
         let mut reasons = DependencyReasonSet::new();
         reasons.insert(DependencyKind::QubitOrder);
 
-        let result =
-            DependencyEdge::new(id(1), id(1), reasons);
+        let result = DependencyEdge::new(id(1), id(1), reasons);
 
         assert!(matches!(
             result,
@@ -1533,12 +1455,7 @@ mod tests {
 
     #[test]
     fn empty_edge_reason_is_rejected() {
-        let result =
-            DependencyEdge::new(
-                id(1),
-                id(2),
-                DependencyReasonSet::new(),
-            );
+        let result = DependencyEdge::new(id(1), id(2), DependencyReasonSet::new());
 
         assert!(matches!(
             result,
@@ -1557,10 +1474,7 @@ mod tests {
         graph.add_node(id(20)).unwrap();
         graph.add_node(id(30)).unwrap();
 
-        assert_eq!(
-            graph.nodes(),
-            &[id(10), id(20), id(30)]
-        );
+        assert_eq!(graph.nodes(), &[id(10), id(20), id(30)]);
     }
 
     #[test]
@@ -1588,12 +1502,7 @@ mod tests {
         let mut reasons = DependencyReasonSet::new();
         reasons.insert(DependencyKind::QubitOrder);
 
-        let result =
-            graph.add_or_merge_edge(
-                id(20),
-                id(10),
-                reasons,
-            );
+        let result = graph.add_or_merge_edge(id(20), id(10), reasons);
 
         assert!(matches!(
             result,
@@ -1617,33 +1526,19 @@ mod tests {
         let mut classical_reason = DependencyReasonSet::new();
         classical_reason.insert(DependencyKind::ClassicalData);
 
-        graph
-            .add_or_merge_edge(
-                id(1),
-                id(2),
-                qubit_reason,
-            )
-            .unwrap();
+        graph.add_or_merge_edge(id(1), id(2), qubit_reason).unwrap();
 
         graph
-            .add_or_merge_edge(
-                id(1),
-                id(2),
-                classical_reason,
-            )
+            .add_or_merge_edge(id(1), id(2), classical_reason)
             .unwrap();
 
         assert_eq!(graph.edge_count(), 1);
 
         let edge = graph.edges()[0];
 
-        assert!(edge.has_reason(
-            DependencyKind::QubitOrder
-        ));
+        assert!(edge.has_reason(DependencyKind::QubitOrder));
 
-        assert!(edge.has_reason(
-            DependencyKind::ClassicalData
-        ));
+        assert!(edge.has_reason(DependencyKind::ClassicalData));
 
         assert_eq!(edge.reasons().len(), 2);
     }
@@ -1659,21 +1554,9 @@ mod tests {
         let mut reasons = DependencyReasonSet::new();
         reasons.insert(DependencyKind::QubitOrder);
 
-        graph
-            .add_or_merge_edge(
-                id(1),
-                id(2),
-                reasons,
-            )
-            .unwrap();
+        graph.add_or_merge_edge(id(1), id(2), reasons).unwrap();
 
-        graph
-            .add_or_merge_edge(
-                id(2),
-                id(3),
-                reasons,
-            )
-            .unwrap();
+        graph.add_or_merge_edge(id(2), id(3), reasons).unwrap();
 
         assert_eq!(graph.depth_of(id(1)), Some(0));
         assert_eq!(graph.depth_of(id(2)), Some(1));
@@ -1692,30 +1575,11 @@ mod tests {
         let mut reasons = DependencyReasonSet::new();
         reasons.insert(DependencyKind::QubitOrder);
 
-        graph
-            .add_or_merge_edge(
-                id(1),
-                id(3),
-                reasons,
-            )
-            .unwrap();
+        graph.add_or_merge_edge(id(1), id(3), reasons).unwrap();
 
-        graph
-            .add_or_merge_edge(
-                id(2),
-                id(3),
-                reasons,
-            )
-            .unwrap();
+        graph.add_or_merge_edge(id(2), id(3), reasons).unwrap();
 
-        assert_eq!(
-            graph.topological_order(),
-            Some(vec![
-                id(1),
-                id(2),
-                id(3)
-            ])
-        );
+        assert_eq!(graph.topological_order(), Some(vec![id(1), id(2), id(3)]));
     }
 
     #[test]
@@ -1728,27 +1592,11 @@ mod tests {
         let mut reasons = DependencyReasonSet::new();
         reasons.insert(DependencyKind::QubitOrder);
 
-        graph
-            .add_or_merge_edge(
-                id(1),
-                id(2),
-                reasons,
-            )
-            .unwrap();
+        graph.add_or_merge_edge(id(1), id(2), reasons).unwrap();
 
-        assert!(
-            graph.depends_directly_on(
-                id(2),
-                id(1)
-            )
-        );
+        assert!(graph.depends_directly_on(id(2), id(1)));
 
-        assert!(
-            !graph.depends_directly_on(
-                id(1),
-                id(2)
-            )
-        );
+        assert!(!graph.depends_directly_on(id(1), id(2)));
     }
 
     #[test]
@@ -1762,44 +1610,20 @@ mod tests {
         let mut reasons = DependencyReasonSet::new();
         reasons.insert(DependencyKind::QubitOrder);
 
-        graph
-            .add_or_merge_edge(
-                id(1),
-                id(2),
-                reasons,
-            )
-            .unwrap();
+        graph.add_or_merge_edge(id(1), id(2), reasons).unwrap();
 
-        graph
-            .add_or_merge_edge(
-                id(2),
-                id(3),
-                reasons,
-            )
-            .unwrap();
+        graph.add_or_merge_edge(id(2), id(3), reasons).unwrap();
 
-        assert!(
-            graph.depends_transitively_on(
-                id(3),
-                id(1)
-            )
-        );
+        assert!(graph.depends_transitively_on(id(3), id(1)));
 
-        assert!(
-            !graph.depends_transitively_on(
-                id(1),
-                id(3)
-            )
-        );
+        assert!(!graph.depends_transitively_on(id(1), id(3)));
     }
 
     #[test]
     fn resource_namespaces_do_not_collide() {
-        let q =
-            ResourceKey::Qubit(QubitId::new(0));
+        let q = ResourceKey::Qubit(QubitId::new(0));
 
-        let c =
-            ResourceKey::Classical(0);
+        let c = ResourceKey::Classical(0);
 
         assert_ne!(q, c);
     }
@@ -1811,20 +1635,10 @@ mod tests {
         graph.add_node(id(1)).unwrap();
         graph.add_node(id(2)).unwrap();
 
-        add_program_order_dependency(
-            &mut graph,
-            id(1),
-            id(2),
-        )
-        .unwrap();
+        add_program_order_dependency(&mut graph, id(1), id(2)).unwrap();
 
         assert_eq!(graph.edge_count(), 1);
-        assert!(
-            graph.edges()[0]
-                .has_reason(
-                    DependencyKind::ProgramOrder
-                )
-        );
+        assert!(graph.edges()[0].has_reason(DependencyKind::ProgramOrder));
     }
 
     #[test]
@@ -1834,9 +1648,6 @@ mod tests {
         assert!(graph.is_empty());
         assert!(graph.is_acyclic());
         assert_eq!(graph.depth(), 0);
-        assert_eq!(
-            graph.topological_order(),
-            Some(Vec::new())
-        );
+        assert_eq!(graph.topological_order(), Some(Vec::new()));
     }
 }

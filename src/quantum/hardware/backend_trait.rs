@@ -270,16 +270,11 @@ use std::fmt;
 use std::time::Duration;
 
 use super::backend::{
-    BackendError,
-    BackendStatus,
-    ExecutionRequest,
-    ExecutionResult,
-    QuantumBackend,
+    BackendError, BackendStatus, ExecutionRequest, ExecutionResult, QuantumBackend,
 };
 
 /// Stable schema identifier for this execution contract.
-pub const BACKEND_TRAIT_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.backend_trait";
+pub const BACKEND_TRAIT_SCHEMA_ID: &str = "zamani.quantum.hardware.backend_trait";
 
 /// Semantic version of this contract.
 pub const BACKEND_TRAIT_SCHEMA_VERSION: u16 = 1;
@@ -338,10 +333,7 @@ pub struct BackendProgram {
 
 impl BackendProgram {
     /// Creates a validated immutable program payload.
-    pub fn new(
-        format: impl Into<String>,
-        bytes: impl Into<Vec<u8>>,
-    ) -> Result<Self, BackendError> {
+    pub fn new(format: impl Into<String>, bytes: impl Into<Vec<u8>>) -> Result<Self, BackendError> {
         let format = format.into();
         let bytes = bytes.into();
 
@@ -415,11 +407,7 @@ impl BackendJobId {
     pub fn new(value: impl Into<String>) -> Result<Self, BackendError> {
         let value = value.into();
 
-        validate_identifier(
-            "job_id",
-            &value,
-            MAX_JOB_ID_LENGTH,
-        )?;
+        validate_identifier("job_id", &value, MAX_JOB_ID_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -488,11 +476,7 @@ impl BackendJobState {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Cancelled
-                | Self::Completed
-                | Self::Failed
-                | Self::Expired
-                | Self::TimedOut
+            Self::Cancelled | Self::Completed | Self::Failed | Self::Expired | Self::TimedOut
         )
     }
 
@@ -500,10 +484,7 @@ impl BackendJobState {
     pub const fn is_active(self) -> bool {
         matches!(
             self,
-            Self::Created
-                | Self::Queued
-                | Self::Running
-                | Self::Cancelling
+            Self::Created | Self::Queued | Self::Running | Self::Cancelling
         )
     }
 
@@ -556,18 +537,10 @@ impl BackendJob {
     ) -> Result<Self, BackendError> {
         let backend_id = backend_id.into();
 
-        validate_identifier(
-            "backend_id",
-            &backend_id,
-            512,
-        )?;
+        validate_identifier("backend_id", &backend_id, 512)?;
 
         if let Some(request_id) = &request_id {
-            validate_identifier(
-                "request_id",
-                request_id,
-                MAX_REQUEST_ID_LENGTH,
-            )?;
+            validate_identifier("request_id", request_id, MAX_REQUEST_ID_LENGTH)?;
         }
 
         Ok(Self {
@@ -603,17 +576,14 @@ pub struct BackendJobStatus {
 impl BackendJobStatus {
     /// Returns true when a result may safely be requested.
     pub const fn can_retrieve_result(&self) -> bool {
-        self.result_available
-            && matches!(self.job.state, BackendJobState::Completed)
+        self.result_available && matches!(self.job.state, BackendJobState::Completed)
     }
 
     /// Returns true when cancellation may still be meaningful.
     pub const fn can_request_cancellation(&self) -> bool {
         matches!(
             self.job.state,
-            BackendJobState::Created
-                | BackendJobState::Queued
-                | BackendJobState::Running
+            BackendJobState::Created | BackendJobState::Queued | BackendJobState::Running
         )
     }
 }
@@ -764,11 +734,7 @@ impl BackendAdapterInfo {
         let adapter_id = adapter_id.into();
         let adapter_version = adapter_version.into();
 
-        validate_identifier(
-            "adapter_id",
-            &adapter_id,
-            MAX_ADAPTER_ID_LENGTH,
-        )?;
+        validate_identifier("adapter_id", &adapter_id, MAX_ADAPTER_ID_LENGTH)?;
 
         validate_identifier(
             "adapter_version",
@@ -868,25 +834,16 @@ pub trait QuantumBackendAdapter: Send + Sync {
     ) -> Result<BackendJob, BackendError>;
 
     /// Retrieves normalized lifecycle state for a submitted job.
-    fn status(
-        &self,
-        job: &BackendJobId,
-    ) -> Result<BackendJobStatus, BackendError>;
+    fn status(&self, job: &BackendJobId) -> Result<BackendJobStatus, BackendError>;
 
     /// Retrieves the completed normalized result.
     ///
     /// Implementations MUST NOT return `Ok(ExecutionResult)` while the job is
     /// still running or while its result is not complete.
-    fn result(
-        &self,
-        job: &BackendJobId,
-    ) -> Result<ExecutionResult, BackendError>;
+    fn result(&self, job: &BackendJobId) -> Result<ExecutionResult, BackendError>;
 
     /// Requests provider-side cancellation.
-    fn cancel(
-        &self,
-        job: &BackendJobId,
-    ) -> Result<BackendCancellation, BackendError>;
+    fn cancel(&self, job: &BackendJobId) -> Result<BackendCancellation, BackendError>;
 
     /// Returns queue information if supported.
     ///
@@ -977,11 +934,7 @@ fn validate_format(format: &str) -> Result<(), BackendError> {
     Ok(())
 }
 
-fn validate_identifier(
-    field: &str,
-    value: &str,
-    maximum: usize,
-) -> Result<(), BackendError> {
+fn validate_identifier(field: &str, value: &str, maximum: usize) -> Result<(), BackendError> {
     if field.trim().is_empty()
         || value.trim().is_empty()
         || value.len() > maximum
@@ -1004,11 +957,7 @@ mod tests {
     #[test]
     fn program_accepts_non_empty_payload() {
         let program =
-            BackendProgram::new(
-                "openqasm-3.1",
-                b"OPENQASM 3.0;".to_vec(),
-            )
-            .expect("valid program");
+            BackendProgram::new("openqasm-3.1", b"OPENQASM 3.0;".to_vec()).expect("valid program");
 
         assert_eq!(program.format(), "openqasm-3.1");
         assert_eq!(program.len(), 13);
@@ -1018,22 +967,12 @@ mod tests {
 
     #[test]
     fn program_rejects_empty_payload() {
-        assert!(
-            BackendProgram::new(
-                "openqasm-3.1",
-                Vec::<u8>::new()
-            )
-            .is_err()
-        );
+        assert!(BackendProgram::new("openqasm-3.1", Vec::<u8>::new()).is_err());
     }
 
     #[test]
     fn program_debug_does_not_expose_program_bytes() {
-        let program =
-            BackendProgram::new(
-                "openqasm-3.1",
-                b"SECRET_PROGRAM_PAYLOAD".to_vec(),
-            )
+        let program = BackendProgram::new("openqasm-3.1", b"SECRET_PROGRAM_PAYLOAD".to_vec())
             .expect("valid program");
 
         let debug = format!("{program:?}");
@@ -1045,9 +984,7 @@ mod tests {
 
     #[test]
     fn job_id_is_deterministic() {
-        let id =
-            BackendJobId::new("provider-task-001")
-                .expect("valid job id");
+        let id = BackendJobId::new("provider-task-001").expect("valid job id");
 
         assert_eq!(id.as_str(), "provider-task-001");
         assert_eq!(id.to_string(), "provider-task-001");
@@ -1078,15 +1015,13 @@ mod tests {
 
     #[test]
     fn completed_job_can_report_result_availability() {
-        let job =
-            BackendJob::new(
-                BackendJobId::new("job-1")
-                    .expect("valid job"),
-                "local/simulator",
-                None,
-                BackendJobState::Completed,
-            )
-            .expect("valid backend job");
+        let job = BackendJob::new(
+            BackendJobId::new("job-1").expect("valid job"),
+            "local/simulator",
+            None,
+            BackendJobState::Completed,
+        )
+        .expect("valid backend job");
 
         let status = BackendJobStatus {
             job,
@@ -1102,15 +1037,13 @@ mod tests {
 
     #[test]
     fn running_job_can_be_cancelled() {
-        let job =
-            BackendJob::new(
-                BackendJobId::new("job-2")
-                    .expect("valid job"),
-                "provider/qpu",
-                None,
-                BackendJobState::Running,
-            )
-            .expect("valid backend job");
+        let job = BackendJob::new(
+            BackendJobId::new("job-2").expect("valid job"),
+            "provider/qpu",
+            None,
+            BackendJobState::Running,
+        )
+        .expect("valid backend job");
 
         let status = BackendJobStatus {
             job,
@@ -1126,41 +1059,20 @@ mod tests {
 
     #[test]
     fn health_is_conservative() {
-        assert!(
-            BackendHealthState::Healthy
-                .permits_execution()
-        );
+        assert!(BackendHealthState::Healthy.permits_execution());
 
-        assert!(
-            BackendHealthState::Degraded
-                .permits_execution()
-        );
+        assert!(BackendHealthState::Degraded.permits_execution());
 
-        assert!(
-            !BackendHealthState::Unknown
-                .permits_execution()
-        );
+        assert!(!BackendHealthState::Unknown.permits_execution());
 
-        assert!(
-            !BackendHealthState::Unhealthy
-                .permits_execution()
-        );
+        assert!(!BackendHealthState::Unhealthy.permits_execution());
 
-        assert!(
-            !BackendHealthState::Unreachable
-                .permits_execution()
-        );
+        assert!(!BackendHealthState::Unreachable.permits_execution());
     }
 
     #[test]
     fn adapter_info_validates_identity() {
-        let info =
-            BackendAdapterInfo::new(
-                "local",
-                "1.0.0",
-                true,
-            )
-            .expect("valid adapter info");
+        let info = BackendAdapterInfo::new("local", "1.0.0", true).expect("valid adapter info");
 
         assert_eq!(info.adapter_id, "local");
         assert_eq!(info.adapter_version, "1.0.0");
@@ -1169,10 +1081,7 @@ mod tests {
 
     #[test]
     fn adapter_trait_is_object_safe() {
-        fn accepts_object(
-            _: &dyn QuantumBackendAdapter,
-        ) {
-        }
+        fn accepts_object(_: &dyn QuantumBackendAdapter) {}
 
         let _ = accepts_object;
     }

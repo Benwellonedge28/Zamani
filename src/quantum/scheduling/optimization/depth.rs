@@ -376,10 +376,7 @@ pub struct OperationDepth {
 impl OperationDepth {
     /// Creates an operation-depth record.
     #[must_use]
-    pub const fn new(
-        operation: OperationId,
-        depth: ScheduleDepth,
-    ) -> Self {
+    pub const fn new(operation: OperationId, depth: ScheduleDepth) -> Self {
         Self { operation, depth }
     }
 
@@ -457,30 +454,21 @@ impl DepthAnalysis {
 
     /// Returns the depth of one operation.
     #[must_use]
-    pub fn operation_depth(
-        &self,
-        operation: OperationId,
-    ) -> Option<ScheduleDepth> {
+    pub fn operation_depth(&self, operation: OperationId) -> Option<ScheduleDepth> {
         self.operation_depths.get(&operation).copied()
     }
 
     /// Returns all per-operation depths in deterministic operation-ID order.
     #[must_use]
-    pub fn operation_depths(
-        &self,
-    ) -> &BTreeMap<OperationId, ScheduleDepth> {
+    pub fn operation_depths(&self) -> &BTreeMap<OperationId, ScheduleDepth> {
         &self.operation_depths
     }
 
     /// Returns an iterator over per-operation depth records.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = OperationDepth> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = OperationDepth> + '_ {
         self.operation_depths
             .iter()
-            .map(|(&operation, &depth)| {
-                OperationDepth::new(operation, depth)
-            })
+            .map(|(&operation, &depth)| OperationDepth::new(operation, depth))
     }
 }
 
@@ -573,20 +561,14 @@ impl DepthObjective {
     ///
     /// Returns `DepthError::DepthOverflow` if the semantic depth exceeds the
     /// representable `u128` range.
-    pub fn analyze(
-        &self,
-        result: &SchedulingResult,
-    ) -> Result<DepthAnalysis, DepthError> {
+    pub fn analyze(&self, result: &SchedulingResult) -> Result<DepthAnalysis, DepthError> {
         analyze_operations(result.operations())
     }
 
     /// Evaluates a complete scheduling result and returns its objective score.
     ///
     /// Lower scores are better.
-    pub fn evaluate(
-        &self,
-        result: &SchedulingResult,
-    ) -> Result<DepthScore, DepthError> {
+    pub fn evaluate(&self, result: &SchedulingResult) -> Result<DepthScore, DepthError> {
         Ok(DepthScore::new(self.analyze(result)?.depth()))
     }
 
@@ -641,9 +623,7 @@ impl DepthObjective {
 /// time and `O(V + E)` storage.
 ///
 /// The operation records are not cloned.
-fn analyze_operations(
-    operations: &[ScheduledOperation],
-) -> Result<DepthAnalysis, DepthError> {
+fn analyze_operations(operations: &[ScheduledOperation]) -> Result<DepthAnalysis, DepthError> {
     if operations.is_empty() {
         return Ok(DepthAnalysis::new(
             ScheduleDepth::ZERO,
@@ -664,16 +644,12 @@ fn analyze_operations(
     //
     // BTreeMap gives deterministic iteration and lookup behavior.
 
-    let mut operation_index =
-        BTreeMap::<OperationId, &ScheduledOperation>::new();
+    let mut operation_index = BTreeMap::<OperationId, &ScheduledOperation>::new();
 
     for operation in operations {
         let operation_id = operation.operation_id();
 
-        if operation_index
-            .insert(operation_id, operation)
-            .is_some()
-        {
+        if operation_index.insert(operation_id, operation).is_some() {
             return Err(DepthError::InconsistentAnalysis {
                 message: format!(
                     "duplicate operation `{operation_id}` encountered during depth analysis"
@@ -692,14 +668,11 @@ fn analyze_operations(
     // We intentionally construct adjacency here instead of scanning every
     // operation for every predecessor. This preserves O(V + E) behavior.
 
-    let mut successors =
-        BTreeMap::<OperationId, Vec<OperationId>>::new();
+    let mut successors = BTreeMap::<OperationId, Vec<OperationId>>::new();
 
-    let mut indegree =
-        BTreeMap::<OperationId, u128>::new();
+    let mut indegree = BTreeMap::<OperationId, u128>::new();
 
-    let mut depths =
-        BTreeMap::<OperationId, ScheduleDepth>::new();
+    let mut depths = BTreeMap::<OperationId, ScheduleDepth>::new();
 
     let mut root_count = 0u128;
 
@@ -713,9 +686,7 @@ fn analyze_operations(
         let operation_id = operation.operation_id();
 
         if operation.predecessors().is_empty() {
-            root_count = root_count
-                .checked_add(1)
-                .ok_or(DepthError::DepthOverflow)?;
+            root_count = root_count.checked_add(1).ok_or(DepthError::DepthOverflow)?;
         }
 
         for predecessor in operation.predecessors() {
@@ -726,33 +697,27 @@ fn analyze_operations(
                 });
             }
 
-            let successor_list = successors
-                .get_mut(predecessor)
-                .ok_or_else(|| {
-                    DepthError::InconsistentAnalysis {
-                        message: format!(
-                            "predecessor `{predecessor}` was indexed but \
+            let successor_list = successors.get_mut(predecessor).ok_or_else(|| {
+                DepthError::InconsistentAnalysis {
+                    message: format!(
+                        "predecessor `{predecessor}` was indexed but \
                              has no successor entry"
-                        ),
-                    }
-                })?;
+                    ),
+                }
+            })?;
 
             successor_list.push(operation_id);
 
-            let degree = indegree
-                .get_mut(&operation_id)
-                .ok_or_else(|| {
-                    DepthError::InconsistentAnalysis {
-                        message: format!(
-                            "operation `{operation_id}` was indexed but \
+            let degree = indegree.get_mut(&operation_id).ok_or_else(|| {
+                DepthError::InconsistentAnalysis {
+                    message: format!(
+                        "operation `{operation_id}` was indexed but \
                              has no indegree entry"
-                        ),
-                    }
-                })?;
+                    ),
+                }
+            })?;
 
-            *degree = degree
-                .checked_add(1)
-                .ok_or(DepthError::DepthOverflow)?;
+            *degree = degree.checked_add(1).ok_or(DepthError::DepthOverflow)?;
         }
     }
 
@@ -799,21 +764,14 @@ fn analyze_operations(
     let mut maximum_depth = ScheduleDepth::ZERO;
 
     while let Some(operation_id) = ready.pop_first() {
-        processed = processed
-            .checked_add(1)
-            .ok_or(DepthError::DepthOverflow)?;
+        processed = processed.checked_add(1).ok_or(DepthError::DepthOverflow)?;
 
         let current_depth = {
-            let value = depths
-                .get(&operation_id)
-                .copied()
-                .ok_or_else(|| {
-                    DepthError::InconsistentAnalysis {
-                        message: format!(
-                            "operation `{operation_id}` has no depth entry"
-                        ),
-                    }
-                })?;
+            let value = depths.get(&operation_id).copied().ok_or_else(|| {
+                DepthError::InconsistentAnalysis {
+                    message: format!("operation `{operation_id}` has no depth entry"),
+                }
+            })?;
 
             // Root operations begin at depth one.
             //
@@ -830,9 +788,7 @@ fn analyze_operations(
             *entry = current_depth;
         } else {
             return Err(DepthError::InconsistentAnalysis {
-                message: format!(
-                    "operation `{operation_id}` has no mutable depth entry"
-                ),
+                message: format!("operation `{operation_id}` has no mutable depth entry"),
             });
         }
 
@@ -841,12 +797,8 @@ fn analyze_operations(
         let dependent_operations =
             successors
                 .get(&operation_id)
-                .ok_or_else(|| {
-                    DepthError::InconsistentAnalysis {
-                        message: format!(
-                            "operation `{operation_id}` has no successor entry"
-                        ),
-                    }
+                .ok_or_else(|| DepthError::InconsistentAnalysis {
+                    message: format!("operation `{operation_id}` has no successor entry"),
                 })?;
 
         for &successor in dependent_operations {
@@ -859,37 +811,24 @@ fn analyze_operations(
             let successor_depth =
                 depths
                     .get_mut(&successor)
-                    .ok_or_else(|| {
-                        DepthError::InconsistentAnalysis {
-                            message: format!(
-                                "successor `{successor}` has no depth entry"
-                            ),
-                        }
+                    .ok_or_else(|| DepthError::InconsistentAnalysis {
+                        message: format!("successor `{successor}` has no depth entry"),
                     })?;
 
-            *successor_depth =
-                successor_depth.max(candidate_depth);
+            *successor_depth = successor_depth.max(candidate_depth);
 
             let successor_indegree =
                 indegree
                     .get_mut(&successor)
-                    .ok_or_else(|| {
-                        DepthError::InconsistentAnalysis {
-                            message: format!(
-                                "successor `{successor}` has no indegree entry"
-                            ),
-                        }
+                    .ok_or_else(|| DepthError::InconsistentAnalysis {
+                        message: format!("successor `{successor}` has no indegree entry"),
                     })?;
 
-            *successor_indegree = successor_indegree
-                .checked_sub(1)
-                .ok_or_else(|| {
-                    DepthError::InconsistentAnalysis {
-                        message: format!(
-                            "indegree underflow for successor `{successor}`"
-                        ),
-                    }
-                })?;
+            *successor_indegree = successor_indegree.checked_sub(1).ok_or_else(|| {
+                DepthError::InconsistentAnalysis {
+                    message: format!("indegree underflow for successor `{successor}`"),
+                }
+            })?;
 
             if *successor_indegree == 0 {
                 ready.insert(successor);
@@ -908,9 +847,7 @@ fn analyze_operations(
     let operation_count = operation_index.len() as u128;
 
     if processed != operation_count {
-        let remaining = operation_index
-            .len()
-            .saturating_sub(processed as usize);
+        let remaining = operation_index.len().saturating_sub(processed as usize);
 
         return Err(DepthError::DependencyCycle {
             remaining_operations: remaining,
@@ -947,19 +884,17 @@ fn analyze_operations(
 /// Calculates schedule dependency depth.
 ///
 /// This is the convenience API for callers that only need the depth value.
-pub fn calculate_depth(
-    result: &SchedulingResult,
-) -> Result<ScheduleDepth, DepthError> {
-    DepthObjective::new().evaluate(result).map(DepthScore::depth)
+pub fn calculate_depth(result: &SchedulingResult) -> Result<ScheduleDepth, DepthError> {
+    DepthObjective::new()
+        .evaluate(result)
+        .map(DepthScore::depth)
 }
 
 /// Performs complete depth analysis.
 ///
 /// This is useful to diagnostics, benchmarking, and multi-objective
 /// optimization consumers that need more than the scalar objective.
-pub fn analyze_depth(
-    result: &SchedulingResult,
-) -> Result<DepthAnalysis, DepthError> {
+pub fn analyze_depth(result: &SchedulingResult) -> Result<DepthAnalysis, DepthError> {
     DepthObjective::new().analyze(result)
 }
 
@@ -973,21 +908,11 @@ mod tests {
 
     use crate::quantum::ir::core::identity::OperationId;
     use crate::quantum::scheduling::result::{
-        ResultProvenance,
-        ScheduledOperation,
-        SchedulingResultBuilder,
-        VerificationSummary,
+        ResultProvenance, ScheduledOperation, SchedulingResultBuilder, VerificationSummary,
     };
-    use crate::quantum::scheduling::types::{
-        EpochId,
-        IrVersion,
-        ScheduleId,
-        SchedulerSessionId,
-    };
+    use crate::quantum::scheduling::types::{EpochId, IrVersion, ScheduleId, SchedulerSessionId};
 
-    fn operation(
-        id: u64,
-    ) -> ScheduledOperation {
+    fn operation(id: u64) -> ScheduledOperation {
         ScheduledOperation::new(
             OperationId::new(id),
             crate::quantum::scheduling::types::TimePoint::ZERO,
@@ -996,10 +921,7 @@ mod tests {
         .expect("test operation must be valid")
     }
 
-    fn operation_with_predecessor(
-        id: u64,
-        predecessor: u64,
-    ) -> ScheduledOperation {
+    fn operation_with_predecessor(id: u64, predecessor: u64) -> ScheduledOperation {
         let mut value = operation(id);
 
         value.add_predecessor(OperationId::new(predecessor));
@@ -1021,11 +943,8 @@ mod tests {
         )
     }
 
-    fn result(
-        operations: Vec<ScheduledOperation>,
-    ) -> SchedulingResult {
-        let mut builder = SchedulingResultBuilder::new()
-            .with_provenance(provenance());
+    fn result(operations: Vec<ScheduledOperation>) -> SchedulingResult {
+        let mut builder = SchedulingResultBuilder::new().with_provenance(provenance());
 
         for operation in operations {
             builder
@@ -1033,24 +952,20 @@ mod tests {
                 .expect("test operation must be accepted");
         }
 
-        builder
-            .set_verification(VerificationSummary::default());
+        builder.set_verification(VerificationSummary::default());
 
         builder
             .mark_analysis_only()
             .expect("analysis-only transition must succeed");
 
-        builder
-            .build()
-            .expect("test result must build")
+        builder.build().expect("test result must build")
     }
 
     #[test]
     fn empty_schedule_has_zero_depth() {
         let value = result(Vec::new());
 
-        let analysis =
-            analyze_depth(&value).expect("empty schedule must analyze");
+        let analysis = analyze_depth(&value).expect("empty schedule must analyze");
 
         assert_eq!(analysis.depth(), ScheduleDepth::ZERO);
         assert_eq!(analysis.operation_count(), 0);
@@ -1062,8 +977,7 @@ mod tests {
     fn single_operation_has_depth_one() {
         let value = result(vec![operation(1)]);
 
-        let analysis =
-            analyze_depth(&value).expect("single operation must analyze");
+        let analysis = analyze_depth(&value).expect("single operation must analyze");
 
         assert_eq!(analysis.depth(), ScheduleDepth::new(1));
         assert_eq!(analysis.operation_count(), 1);
@@ -1073,15 +987,9 @@ mod tests {
 
     #[test]
     fn independent_operations_share_one_layer() {
-        let value = result(vec![
-            operation(1),
-            operation(2),
-            operation(3),
-        ]);
+        let value = result(vec![operation(1), operation(2), operation(3)]);
 
-        let analysis =
-            analyze_depth(&value)
-                .expect("parallel operations must analyze");
+        let analysis = analyze_depth(&value).expect("parallel operations must analyze");
 
         assert_eq!(analysis.depth(), ScheduleDepth::new(1));
         assert_eq!(analysis.root_operation_count(), 3);
@@ -1097,9 +1005,7 @@ mod tests {
             operation_with_predecessor(4, 3),
         ]);
 
-        let analysis =
-            analyze_depth(&value)
-                .expect("sequential chain must analyze");
+        let analysis = analyze_depth(&value).expect("sequential chain must analyze");
 
         assert_eq!(analysis.depth(), ScheduleDepth::new(4));
         assert_eq!(
@@ -1130,9 +1036,7 @@ mod tests {
             operation_with_predecessor(4, 3),
         ]);
 
-        let analysis =
-            analyze_depth(&value)
-                .expect("diamond graph must analyze");
+        let analysis = analyze_depth(&value).expect("diamond graph must analyze");
 
         assert_eq!(analysis.depth(), ScheduleDepth::new(3));
         assert_eq!(analysis.root_operation_count(), 1);
@@ -1141,13 +1045,9 @@ mod tests {
 
     #[test]
     fn missing_predecessor_is_rejected() {
-        let value = result(vec![
-            operation_with_predecessor(2, 99),
-        ]);
+        let value = result(vec![operation_with_predecessor(2, 99)]);
 
-        let error =
-            analyze_depth(&value)
-                .expect_err("missing predecessor must fail");
+        let error = analyze_depth(&value).expect_err("missing predecessor must fail");
 
         assert_eq!(
             error,
@@ -1167,40 +1067,28 @@ mod tests {
             operation(2),
         ]);
 
-        let first =
-            analyze_depth(&value).expect("first analysis must succeed");
+        let first = analyze_depth(&value).expect("first analysis must succeed");
 
-        let second =
-            analyze_depth(&value).expect("second analysis must succeed");
+        let second = analyze_depth(&value).expect("second analysis must succeed");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn objective_prefers_lower_depth() {
-        let shallow = result(vec![
-            operation(1),
-            operation(2),
-        ]);
+        let shallow = result(vec![operation(1), operation(2)]);
 
-        let deep = result(vec![
-            operation(1),
-            operation_with_predecessor(2, 1),
-        ]);
+        let deep = result(vec![operation(1), operation_with_predecessor(2, 1)]);
 
         let objective = DepthObjective::new();
 
-        assert!(
-            objective
-                .is_better(&shallow, &deep)
-                .expect("comparison must succeed")
-        );
+        assert!(objective
+            .is_better(&shallow, &deep)
+            .expect("comparison must succeed"));
 
-        assert!(
-            !objective
-                .is_better(&deep, &shallow)
-                .expect("comparison must succeed")
-        );
+        assert!(!objective
+            .is_better(&deep, &shallow)
+            .expect("comparison must succeed"));
     }
 
     #[test]
@@ -1217,8 +1105,7 @@ mod tests {
     fn zero_depth_is_only_empty_in_normal_analysis() {
         let value = result(Vec::new());
 
-        let analysis =
-            analyze_depth(&value).expect("empty result must analyze");
+        let analysis = analyze_depth(&value).expect("empty result must analyze");
 
         assert!(analysis.depth().is_zero());
     }

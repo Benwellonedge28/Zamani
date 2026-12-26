@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -449,10 +448,7 @@ impl SemanticLimits {
 
     /// Set the constant-evaluation-step budget.
     #[must_use]
-    pub const fn with_constant_evaluation_steps(
-        mut self,
-        budget: WorkBudget,
-    ) -> Self {
+    pub const fn with_constant_evaluation_steps(mut self, budget: WorkBudget) -> Self {
         self.constant_evaluation_steps = budget;
         self
     }
@@ -466,10 +462,7 @@ impl SemanticLimits {
 
     /// Set the extension-contribution budget.
     #[must_use]
-    pub const fn with_extension_contributions(
-        mut self,
-        budget: WorkBudget,
-    ) -> Self {
+    pub const fn with_extension_contributions(mut self, budget: WorkBudget) -> Self {
         self.extension_contributions = budget;
         self
     }
@@ -557,30 +550,21 @@ impl SemanticConfig {
 
     /// Select the language-version compatibility policy.
     #[must_use]
-    pub const fn with_compatibility_policy(
-        mut self,
-        policy: CompatibilityPolicy,
-    ) -> Self {
+    pub const fn with_compatibility_policy(mut self, policy: CompatibilityPolicy) -> Self {
         self.compatibility_policy = policy;
         self
     }
 
     /// Select the extension activation policy.
     #[must_use]
-    pub const fn with_extension_policy(
-        mut self,
-        policy: ExtensionPolicy,
-    ) -> Self {
+    pub const fn with_extension_policy(mut self, policy: ExtensionPolicy) -> Self {
         self.extension_policy = policy;
         self
     }
 
     /// Select diagnostic-retention behavior.
     #[must_use]
-    pub const fn with_diagnostic_policy(
-        mut self,
-        policy: DiagnosticPolicy,
-    ) -> Self {
+    pub const fn with_diagnostic_policy(mut self, policy: DiagnosticPolicy) -> Self {
         self.diagnostic_policy = policy;
         self
     }
@@ -634,14 +618,10 @@ impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ExperimentalExtensionsNotEnabled => {
-                f.write_str(
-                    "experimental extensions were requested but are not enabled",
-                )
+                f.write_str("experimental extensions were requested but are not enabled")
             }
             Self::PartialResultsNotPermitted => {
-                f.write_str(
-                    "partial semantic results are not permitted by this configuration",
-                )
+                f.write_str("partial semantic results are not permitted by this configuration")
             }
         }
     }
@@ -687,10 +667,7 @@ mod tests {
 
         assert_eq!(config.language_version(), LanguageVersion::new(1, 0, 0));
         assert_eq!(config.analysis_mode(), AnalysisMode::Recovery);
-        assert_eq!(
-            config.compatibility_policy(),
-            CompatibilityPolicy::Exact
-        );
+        assert_eq!(config.compatibility_policy(), CompatibilityPolicy::Exact);
         assert_eq!(config.extension_policy(), ExtensionPolicy::StableOnly);
         assert_eq!(
             config.diagnostic_policy(),
@@ -728,14 +705,13 @@ mod tests {
     #[test]
     fn finite_budgets_are_opt_in_and_composable() {
         let limits = SemanticLimits::unlimited()
-            .with_total_work(
-                WorkBudget::from_usize(50_000).expect("positive budget"),
-            )
-            .with_dependency_edges(
-                WorkBudget::from_usize(10_000).expect("positive budget"),
-            );
+            .with_total_work(WorkBudget::from_usize(50_000).expect("positive budget"))
+            .with_dependency_edges(WorkBudget::from_usize(10_000).expect("positive budget"));
 
-        assert_eq!(limits.total_work().limit().map(NonZeroUsize::get), Some(50_000));
+        assert_eq!(
+            limits.total_work().limit().map(NonZeroUsize::get),
+            Some(50_000)
+        );
         assert_eq!(
             limits.dependency_edges().limit().map(NonZeroUsize::get),
             Some(10_000)
@@ -761,10 +737,7 @@ mod tests {
             config.extension_policy(),
             ExtensionPolicy::AllowExperimental
         );
-        assert_eq!(
-            config.diagnostic_policy(),
-            DiagnosticPolicy::FailOnLimit
-        );
+        assert_eq!(config.diagnostic_policy(), DiagnosticPolicy::FailOnLimit);
         assert!(config.limits().total_work().is_unlimited());
     }
 
@@ -793,10 +766,8 @@ mod tests {
 
     #[test]
     fn analysis_modes_do_not_change_the_language_version() {
-        let strict = SemanticConfig::default()
-            .with_analysis_mode(AnalysisMode::Strict);
-        let recovery = SemanticConfig::default()
-            .with_analysis_mode(AnalysisMode::Recovery);
+        let strict = SemanticConfig::default().with_analysis_mode(AnalysisMode::Strict);
+        let recovery = SemanticConfig::default().with_analysis_mode(AnalysisMode::Recovery);
 
         assert_eq!(strict.language_version(), recovery.language_version());
         assert_ne!(strict.analysis_mode(), recovery.analysis_mode());

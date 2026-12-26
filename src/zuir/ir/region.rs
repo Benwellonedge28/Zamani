@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -85,9 +84,7 @@ pub type RegionResult<T> = Result<T, RegionError>;
 ///
 /// The full verifier checks that the owner references this region and that
 /// the region's declared owner agrees with that reference.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "id", rename_all = "snake_case")]
 pub enum RegionOwner {
     /// Region owned by a function.
@@ -101,9 +98,7 @@ pub enum RegionOwner {
 ///
 /// This is intentionally not a list of computational operations. Domain
 /// behavior belongs to dialect contracts and registered extensions.
-#[derive(
-    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "extension", rename_all = "snake_case")]
 pub enum RegionKind {
     /// Structure interpreted by the containing construct.
@@ -123,9 +118,8 @@ impl RegionKind {
     /// Validate invariants owned by the region-kind declaration.
     pub fn validate(&self) -> RegionResult<()> {
         if let Self::Extension(name) = self {
-            name.validate().map_err(|error| {
-                RegionError::InvalidExtensionName(error.to_string())
-            })?;
+            name.validate()
+                .map_err(|error| RegionError::InvalidExtensionName(error.to_string()))?;
         }
 
         Ok(())
@@ -133,9 +127,7 @@ impl RegionKind {
 }
 
 /// Whether a region may declare captures from an enclosing scope.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RegionIsolation {
     /// Enclosing values may be captured explicitly.
@@ -152,9 +144,7 @@ pub enum RegionIsolation {
 ///
 /// The full verifier determines whether the declared mode is legal for the
 /// captured value's type, ownership, lifetime, and execution domain.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CaptureMode {
     /// Read the value without declaring mutation.
@@ -184,10 +174,7 @@ pub enum RegionError {
     DuplicateBlock(BlockId),
 
     /// A block insertion position exceeds the current block count.
-    InvalidBlockIndex {
-        index: usize,
-        block_count: usize,
-    },
+    InvalidBlockIndex { index: usize, block_count: usize },
 
     /// A captured value is declared more than once.
     DuplicateCapture(ValueId),
@@ -202,9 +189,7 @@ pub enum RegionError {
     InvalidAttributeKey(String),
 
     /// Capacity reservation for the block vector failed.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 }
 
 impl fmt::Display for RegionError {
@@ -484,11 +469,7 @@ impl ZuirRegion {
     /// Declare an enclosing-scope capture.
     ///
     /// Duplicate declarations are rejected even if their modes are equal.
-    pub fn add_capture(
-        &mut self,
-        value: ValueId,
-        mode: CaptureMode,
-    ) -> RegionResult<()> {
+    pub fn add_capture(&mut self, value: ValueId, mode: CaptureMode) -> RegionResult<()> {
         if self.isolation == RegionIsolation::Isolated {
             return Err(RegionError::CaptureInIsolatedRegion(value));
         }
@@ -504,11 +485,7 @@ impl ZuirRegion {
     /// Change the mode of an existing capture.
     ///
     /// This does not add a capture. Returns `false` when the value is absent.
-    pub fn set_capture_mode(
-        &mut self,
-        value: ValueId,
-        mode: CaptureMode,
-    ) -> RegionResult<bool> {
+    pub fn set_capture_mode(&mut self, value: ValueId, mode: CaptureMode) -> RegionResult<bool> {
         if self.isolation == RegionIsolation::Isolated {
             return Err(RegionError::CaptureInIsolatedRegion(value));
         }
@@ -559,9 +536,8 @@ impl ZuirRegion {
         key: AttributeKey,
         value: AttributeValue,
     ) -> RegionResult<Option<AttributeValue>> {
-        key.validate().map_err(|error| {
-            RegionError::InvalidAttributeKey(error.to_string())
-        })?;
+        key.validate()
+            .map_err(|error| RegionError::InvalidAttributeKey(error.to_string()))?;
 
         Ok(self.attributes.insert(key, value))
     }
@@ -615,9 +591,8 @@ impl ZuirRegion {
         }
 
         for key in self.attributes.keys() {
-            key.validate().map_err(|error| {
-                RegionError::InvalidAttributeKey(error.to_string())
-            })?;
+            key.validate()
+                .map_err(|error| RegionError::InvalidAttributeKey(error.to_string()))?;
         }
 
         Ok(())
@@ -710,12 +685,11 @@ mod tests {
         let mut region = structured_region();
 
         region.add_block(block_id(4)).expect("unique block");
-        region.insert_block(1, block_id(5)).expect("valid insertion");
+        region
+            .insert_block(1, block_id(5))
+            .expect("valid insertion");
 
-        assert_eq!(
-            region.blocks(),
-            &[block_id(3), block_id(5), block_id(4)]
-        );
+        assert_eq!(region.blocks(), &[block_id(3), block_id(5), block_id(4)]);
     }
 
     #[test]
@@ -757,7 +731,9 @@ mod tests {
     fn captures_iterate_in_deterministic_order() {
         let mut region = structured_region();
 
-        region.add_capture(value_id(8), CaptureMode::Read).expect("capture");
+        region
+            .add_capture(value_id(8), CaptureMode::Read)
+            .expect("capture");
         region
             .add_capture(value_id(4), CaptureMode::BorrowShared)
             .expect("capture");
@@ -774,7 +750,9 @@ mod tests {
     #[test]
     fn rejects_duplicate_captures() {
         let mut region = structured_region();
-        region.add_capture(value_id(8), CaptureMode::Read).expect("first");
+        region
+            .add_capture(value_id(8), CaptureMode::Read)
+            .expect("first");
 
         assert_eq!(
             region.add_capture(value_id(8), CaptureMode::Move),
@@ -802,7 +780,9 @@ mod tests {
     #[test]
     fn cannot_enable_isolation_while_captures_exist() {
         let mut region = structured_region();
-        region.add_capture(value_id(4), CaptureMode::Read).expect("capture");
+        region
+            .add_capture(value_id(4), CaptureMode::Read)
+            .expect("capture");
 
         assert_eq!(
             region.set_isolation(RegionIsolation::Isolated),
@@ -821,7 +801,9 @@ mod tests {
             false
         );
 
-        region.add_capture(value_id(4), CaptureMode::Read).expect("capture");
+        region
+            .add_capture(value_id(4), CaptureMode::Read)
+            .expect("capture");
 
         assert_eq!(
             region

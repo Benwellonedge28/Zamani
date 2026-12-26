@@ -931,11 +931,7 @@ impl PassFamily {
     pub const fn is_objective_optimizer(self) -> bool {
         matches!(
             self,
-            Self::Depth
-                | Self::Width
-                | Self::GateCount
-                | Self::TwoQubit
-                | Self::FaultTolerance
+            Self::Depth | Self::Width | Self::GateCount | Self::TwoQubit | Self::FaultTolerance
         )
     }
 }
@@ -967,22 +963,10 @@ mod tests {
     fn pass_family_identifiers_are_stable() {
         assert_eq!(PassFamily::Normalize.id(), "normalize");
         assert_eq!(PassFamily::Simplify.id(), "simplify");
-        assert_eq!(
-            PassFamily::Depth.id(),
-            "passes.optimize_depth"
-        );
-        assert_eq!(
-            PassFamily::Width.id(),
-            "passes.optimize_width"
-        );
-        assert_eq!(
-            PassFamily::GateCount.id(),
-            "passes.optimize_gate_count"
-        );
-        assert_eq!(
-            PassFamily::TwoQubit.id(),
-            "passes.optimize_two_qubit"
-        );
+        assert_eq!(PassFamily::Depth.id(), "passes.optimize_depth");
+        assert_eq!(PassFamily::Width.id(), "passes.optimize_width");
+        assert_eq!(PassFamily::GateCount.id(), "passes.optimize_gate_count");
+        assert_eq!(PassFamily::TwoQubit.id(), "passes.optimize_two_qubit");
         assert_eq!(
             PassFamily::FaultTolerance.id(),
             "passes.optimize_fault_tolerance"
@@ -991,30 +975,12 @@ mod tests {
 
     #[test]
     fn module_paths_are_stable() {
-        assert_eq!(
-            PassFamily::Normalize.module_path(),
-            "normalize"
-        );
-        assert_eq!(
-            PassFamily::Simplify.module_path(),
-            "simplify"
-        );
-        assert_eq!(
-            PassFamily::Depth.module_path(),
-            "optimize_depth"
-        );
-        assert_eq!(
-            PassFamily::Width.module_path(),
-            "optimize_width"
-        );
-        assert_eq!(
-            PassFamily::GateCount.module_path(),
-            "optimize_gate_count"
-        );
-        assert_eq!(
-            PassFamily::TwoQubit.module_path(),
-            "optimize_two_qubit"
-        );
+        assert_eq!(PassFamily::Normalize.module_path(), "normalize");
+        assert_eq!(PassFamily::Simplify.module_path(), "simplify");
+        assert_eq!(PassFamily::Depth.module_path(), "optimize_depth");
+        assert_eq!(PassFamily::Width.module_path(), "optimize_width");
+        assert_eq!(PassFamily::GateCount.module_path(), "optimize_gate_count");
+        assert_eq!(PassFamily::TwoQubit.module_path(), "optimize_two_qubit");
         assert_eq!(
             PassFamily::FaultTolerance.module_path(),
             "optimize_fault_tolerance"

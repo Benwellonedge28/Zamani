@@ -176,7 +176,7 @@
 //!
 //! This follows the ZQN context contract that physical time must be explicit
 //! rather than implicitly captured during construction. The context layer
-//! likewise deliberately avoids automatic wall-clock capture. 
+//! likewise deliberately avoids automatic wall-clock capture.
 //!
 //! # Validity interval
 //!
@@ -248,7 +248,7 @@
 //!
 //! The existing ZQN provenance layer explicitly separates provenance from
 //! calibration payload ownership and prohibits duplicate hashing contracts.
-//! 
+//!
 //!
 //! # Metadata
 //!
@@ -461,10 +461,7 @@ impl CalibrationTime {
     /// Creates an explicit calibration time.
     ///
     /// The nanosecond component must be less than one second.
-    pub const fn new(
-        seconds: i64,
-        nanoseconds: u32,
-    ) -> Result<Self, SnapshotError> {
+    pub const fn new(seconds: i64, nanoseconds: u32) -> Result<Self, SnapshotError> {
         if nanoseconds >= Self::NANOS_PER_SECOND {
             return Err(SnapshotError::InvalidTimestamp {
                 seconds,
@@ -507,12 +504,7 @@ impl CalibrationTime {
 
 impl fmt::Display for CalibrationTime {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{:09}s",
-            self.seconds,
-            self.nanoseconds
-        )
+        write!(formatter, "{}.{:09}s", self.seconds, self.nanoseconds)
     }
 }
 
@@ -588,9 +580,7 @@ impl CalibrationValidity {
     #[must_use]
     pub const fn overlaps(self, other: Self) -> bool {
         match (self.valid_until, other.valid_until) {
-            (Some(a_end), Some(b_end)) => {
-                self.valid_from < b_end && other.valid_from < a_end
-            }
+            (Some(a_end), Some(b_end)) => self.valid_from < b_end && other.valid_from < a_end,
 
             (Some(a_end), None) => other.valid_from < a_end,
 
@@ -837,32 +827,22 @@ pub enum SnapshotError {
 impl fmt::Display for SnapshotError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidSnapshotId => {
-                formatter.write_str("invalid calibration snapshot ID")
-            }
+            Self::InvalidSnapshotId => formatter.write_str("invalid calibration snapshot ID"),
 
             Self::EmptySchemaIdentifier => {
-                formatter.write_str(
-                    "calibration snapshot schema identifier must not be empty",
-                )
+                formatter.write_str("calibration snapshot schema identifier must not be empty")
             }
 
             Self::EmptyTargetIdentifier => {
-                formatter.write_str(
-                    "calibration snapshot target identifier must not be empty",
-                )
+                formatter.write_str("calibration snapshot target identifier must not be empty")
             }
 
             Self::EmptyRevisionLabel => {
-                formatter.write_str(
-                    "calibration snapshot revision label must not be empty",
-                )
+                formatter.write_str("calibration snapshot revision label must not be empty")
             }
 
             Self::InvalidValidityInterval => {
-                formatter.write_str(
-                    "calibration snapshot validity interval is invalid",
-                )
+                formatter.write_str("calibration snapshot validity interval is invalid")
             }
 
             Self::InvalidTimestamp {
@@ -872,8 +852,7 @@ impl fmt::Display for SnapshotError {
                 write!(
                     formatter,
                     "invalid calibration timestamp {}.{:09}s",
-                    seconds,
-                    nanoseconds
+                    seconds, nanoseconds
                 )
             }
 
@@ -914,21 +893,14 @@ impl fmt::Display for SnapshotError {
             }
 
             Self::SelfLineage => {
-                formatter.write_str(
-                    "calibration snapshot cannot reference itself as lineage",
-                )
+                formatter.write_str("calibration snapshot cannot reference itself as lineage")
             }
 
             Self::InvalidLineage => {
-                formatter.write_str(
-                    "calibration snapshot contains an invalid lineage reference",
-                )
+                formatter.write_str("calibration snapshot contains an invalid lineage reference")
             }
 
-            Self::UnsupportedSchemaVersion {
-                found,
-                supported,
-            } => {
+            Self::UnsupportedSchemaVersion { found, supported } => {
                 write!(
                     formatter,
                     "unsupported calibration snapshot schema version \
@@ -1017,21 +989,12 @@ impl CalibrationSnapshot {
         let target_id = target_id.into();
         let calibration_schema = calibration_schema.into();
 
-        validate_non_empty(
-            &target_id,
-            SnapshotField::TargetIdentifier,
-        )?;
+        validate_non_empty(&target_id, SnapshotField::TargetIdentifier)?;
 
-        validate_non_empty(
-            &calibration_schema,
-            SnapshotField::SchemaIdentifier,
-        )?;
+        validate_non_empty(&calibration_schema, SnapshotField::SchemaIdentifier)?;
 
         if let Some(revision_value) = revision.as_ref() {
-            validate_non_empty(
-                revision_value,
-                SnapshotField::RevisionLabel,
-            )?;
+            validate_non_empty(revision_value, SnapshotField::RevisionLabel)?;
         }
 
         // Deterministic canonical ordering is part of the snapshot contract.
@@ -1126,10 +1089,7 @@ impl CalibrationSnapshot {
     /// Returns whether the snapshot is temporally valid at the supplied
     /// explicit time.
     #[must_use]
-    pub const fn is_temporally_valid_at(
-        &self,
-        time: CalibrationTime,
-    ) -> bool {
+    pub const fn is_temporally_valid_at(&self, time: CalibrationTime) -> bool {
         self.validity.contains(time)
     }
 
@@ -1154,10 +1114,7 @@ impl CalibrationSnapshot {
 
     /// Returns whether the snapshot covers a canonical physical qubit.
     #[must_use]
-    pub fn covers_physical_qubit(
-        &self,
-        qubit: PhysicalQubitId,
-    ) -> bool {
+    pub fn covers_physical_qubit(&self, qubit: PhysicalQubitId) -> bool {
         self.covers_resource(CalibrationResource::PhysicalQubit(qubit))
     }
 
@@ -1197,10 +1154,7 @@ impl CalibrationSnapshot {
     /// - the calibration is current;
     /// - the caller is authorized;
     /// - the target supports the calibration.
-    pub fn validate(
-        &self,
-        limits: SnapshotValidationLimits,
-    ) -> Result<(), SnapshotError> {
+    pub fn validate(&self, limits: SnapshotValidationLimits) -> Result<(), SnapshotError> {
         if self.schema_version > CALIBRATION_SNAPSHOT_SCHEMA_VERSION {
             return Err(SnapshotError::UnsupportedSchemaVersion {
                 found: self.schema_version,
@@ -1208,15 +1162,9 @@ impl CalibrationSnapshot {
             });
         }
 
-        validate_non_empty(
-            &self.target_id,
-            SnapshotField::TargetIdentifier,
-        )?;
+        validate_non_empty(&self.target_id, SnapshotField::TargetIdentifier)?;
 
-        validate_non_empty(
-            &self.calibration_schema,
-            SnapshotField::SchemaIdentifier,
-        )?;
+        validate_non_empty(&self.calibration_schema, SnapshotField::SchemaIdentifier)?;
 
         if let Some(revision) = self.revision.as_ref() {
             validate_non_empty(revision, SnapshotField::RevisionLabel)?;
@@ -1235,21 +1183,14 @@ impl CalibrationSnapshot {
         )?;
 
         if let Some(revision) = self.revision.as_ref() {
-            validate_optional_string_limit(
-                "revision",
-                revision,
-                limits.max_revision_label_bytes,
-            )?;
+            validate_optional_string_limit("revision", revision, limits.max_revision_label_bytes)?;
         }
 
         if let Some(maximum) = limits.max_resources {
             let actual = self.resources.len() as u64;
 
             if actual > maximum {
-                return Err(SnapshotError::ResourceCountExceeded {
-                    actual,
-                    maximum,
-                });
+                return Err(SnapshotError::ResourceCountExceeded { actual, maximum });
             }
         }
 
@@ -1257,10 +1198,7 @@ impl CalibrationSnapshot {
             let actual = u64::from(self.lineage.is_some());
 
             if actual > maximum {
-                return Err(SnapshotError::LineageCountExceeded {
-                    actual,
-                    maximum,
-                });
+                return Err(SnapshotError::LineageCountExceeded { actual, maximum });
             }
         }
 
@@ -1286,10 +1224,7 @@ impl CalibrationSnapshot {
     /// Valid → Superseded
     /// Valid → Invalidated
     /// ```
-    pub fn with_status(
-        &self,
-        status: CalibrationSnapshotStatus,
-    ) -> Self {
+    pub fn with_status(&self, status: CalibrationSnapshotStatus) -> Self {
         let mut replacement = self.clone();
         replacement.status = status;
         replacement
@@ -1298,10 +1233,7 @@ impl CalibrationSnapshot {
     /// Creates a new snapshot with a replacement revision.
     ///
     /// The original snapshot remains unchanged.
-    pub fn with_revision(
-        &self,
-        revision: Option<String>,
-    ) -> Result<Self, SnapshotError> {
+    pub fn with_revision(&self, revision: Option<String>) -> Result<Self, SnapshotError> {
         if let Some(value) = revision.as_ref() {
             validate_non_empty(value, SnapshotField::RevisionLabel)?;
         }
@@ -1314,10 +1246,7 @@ impl CalibrationSnapshot {
     /// Creates a new snapshot with a replacement validity interval.
     ///
     /// The original snapshot remains unchanged.
-    pub fn with_validity(
-        &self,
-        validity: CalibrationValidity,
-    ) -> Self {
+    pub fn with_validity(&self, validity: CalibrationValidity) -> Self {
         let mut replacement = self.clone();
         replacement.validity = validity;
         replacement
@@ -1330,9 +1259,7 @@ impl CalibrationSnapshot {
     ///
     /// The key is useful for deterministic ordering/caching at a higher layer.
     #[must_use]
-    pub fn canonical_identity_components(
-        &self,
-    ) -> CalibrationSnapshotIdentity<'_> {
+    pub fn canonical_identity_components(&self) -> CalibrationSnapshotIdentity<'_> {
         CalibrationSnapshotIdentity {
             id: self.id,
             schema_version: self.schema_version,
@@ -1405,25 +1332,16 @@ enum SnapshotField {
 impl SnapshotField {
     const fn error(self) -> SnapshotError {
         match self {
-            Self::TargetIdentifier => {
-                SnapshotError::EmptyTargetIdentifier
-            }
+            Self::TargetIdentifier => SnapshotError::EmptyTargetIdentifier,
 
-            Self::SchemaIdentifier => {
-                SnapshotError::EmptySchemaIdentifier
-            }
+            Self::SchemaIdentifier => SnapshotError::EmptySchemaIdentifier,
 
-            Self::RevisionLabel => {
-                SnapshotError::EmptyRevisionLabel
-            }
+            Self::RevisionLabel => SnapshotError::EmptyRevisionLabel,
         }
     }
 }
 
-fn validate_non_empty(
-    value: &str,
-    field: SnapshotField,
-) -> Result<(), SnapshotError> {
+fn validate_non_empty(value: &str, field: SnapshotField) -> Result<(), SnapshotError> {
     if value.trim().is_empty() {
         return Err(field.error());
     }
@@ -1451,9 +1369,7 @@ fn validate_optional_string_limit(
     Ok(())
 }
 
-fn ensure_unique_resources(
-    resources: &[CalibrationResource],
-) -> Result<(), SnapshotError> {
+fn ensure_unique_resources(resources: &[CalibrationResource]) -> Result<(), SnapshotError> {
     if resources.len() < 2 {
         return Ok(());
     }
@@ -1469,10 +1385,7 @@ fn ensure_unique_resources(
     Ok(())
 }
 
-fn lineage_value_references(
-    lineage: &CalibrationLineage,
-    id: &CalibrationId,
-) -> bool {
+fn lineage_value_references(lineage: &CalibrationLineage, id: &CalibrationId) -> bool {
     match lineage {
         CalibrationLineage::Supersedes(reference)
         | CalibrationLineage::DerivedFrom(reference)
@@ -1494,10 +1407,7 @@ mod tests {
 
     #[test]
     fn calibration_time_rejects_invalid_nanoseconds() {
-        let result = CalibrationTime::new(
-            0,
-            CalibrationTime::NANOS_PER_SECOND,
-        );
+        let result = CalibrationTime::new(0, CalibrationTime::NANOS_PER_SECOND);
 
         assert!(matches!(
             result,
@@ -1510,8 +1420,7 @@ mod tests {
         let start = CalibrationTime::from_seconds(10);
         let end = CalibrationTime::from_seconds(20);
 
-        let validity =
-            CalibrationValidity::finite(start, end).expect("valid interval");
+        let validity = CalibrationValidity::finite(start, end).expect("valid interval");
 
         assert!(validity.contains(start));
         assert!(validity.contains(CalibrationTime::from_seconds(19)));
@@ -1541,20 +1450,12 @@ mod tests {
 
     #[test]
     fn resource_scope_is_sorted_deterministically() {
-        let validity = CalibrationValidity::open_ended(
-            CalibrationTime::from_seconds(0),
-        );
+        let validity = CalibrationValidity::open_ended(CalibrationTime::from_seconds(0));
 
         let resources = vec![
-            CalibrationResource::PhysicalQubit(
-                PhysicalQubitId::new(8),
-            ),
-            CalibrationResource::PhysicalQubit(
-                PhysicalQubitId::new(2),
-            ),
-            CalibrationResource::PhysicalQubit(
-                PhysicalQubitId::new(5),
-            ),
+            CalibrationResource::PhysicalQubit(PhysicalQubitId::new(8)),
+            CalibrationResource::PhysicalQubit(PhysicalQubitId::new(2)),
+            CalibrationResource::PhysicalQubit(PhysicalQubitId::new(5)),
         ];
 
         let snapshot = CalibrationSnapshot::new(
@@ -1573,28 +1474,18 @@ mod tests {
         assert_eq!(
             snapshot.resources(),
             &[
-                CalibrationResource::PhysicalQubit(
-                    PhysicalQubitId::new(2)
-                ),
-                CalibrationResource::PhysicalQubit(
-                    PhysicalQubitId::new(5)
-                ),
-                CalibrationResource::PhysicalQubit(
-                    PhysicalQubitId::new(8)
-                ),
+                CalibrationResource::PhysicalQubit(PhysicalQubitId::new(2)),
+                CalibrationResource::PhysicalQubit(PhysicalQubitId::new(5)),
+                CalibrationResource::PhysicalQubit(PhysicalQubitId::new(8)),
             ]
         );
     }
 
     #[test]
     fn duplicate_resources_are_rejected() {
-        let validity = CalibrationValidity::open_ended(
-            CalibrationTime::from_seconds(0),
-        );
+        let validity = CalibrationValidity::open_ended(CalibrationTime::from_seconds(0));
 
-        let resource = CalibrationResource::PhysicalQubit(
-            PhysicalQubitId::new(3),
-        );
+        let resource = CalibrationResource::PhysicalQubit(PhysicalQubitId::new(3));
 
         let result = CalibrationSnapshot::new(
             calibration_id(1),
@@ -1616,16 +1507,10 @@ mod tests {
 
     #[test]
     fn snapshot_does_not_depend_on_machine_size() {
-        let validity = CalibrationValidity::open_ended(
-            CalibrationTime::from_seconds(0),
-        );
+        let validity = CalibrationValidity::open_ended(CalibrationTime::from_seconds(0));
 
         let resources = (0usize..10_000)
-            .map(|index| {
-                CalibrationResource::PhysicalQubit(
-                    PhysicalQubitId::new(index),
-                )
-            })
+            .map(|index| CalibrationResource::PhysicalQubit(PhysicalQubitId::new(index)))
             .collect::<Vec<_>>();
 
         let snapshot = CalibrationSnapshot::new(
@@ -1670,8 +1555,7 @@ mod tests {
         let start = CalibrationTime::from_seconds(10);
         let end = CalibrationTime::from_seconds(20);
 
-        let validity =
-            CalibrationValidity::finite(start, end).expect("interval");
+        let validity = CalibrationValidity::finite(start, end).expect("interval");
 
         let snapshot = CalibrationSnapshot::new(
             calibration_id(1),
@@ -1686,18 +1570,14 @@ mod tests {
         )
         .expect("snapshot should construct");
 
-        assert!(snapshot.is_usable_at(
-            CalibrationTime::from_seconds(15)
-        ));
+        assert!(snapshot.is_usable_at(CalibrationTime::from_seconds(15)));
 
         assert!(!snapshot.is_usable_at(end));
     }
 
     #[test]
     fn physical_qubit_scope_uses_canonical_ir_identity() {
-        let validity = CalibrationValidity::open_ended(
-            CalibrationTime::from_seconds(0),
-        );
+        let validity = CalibrationValidity::open_ended(CalibrationTime::from_seconds(0));
 
         let qubit = PhysicalQubitId::new(7);
 
@@ -1719,9 +1599,7 @@ mod tests {
 
     #[test]
     fn logical_qubit_scope_uses_canonical_ir_identity() {
-        let validity = CalibrationValidity::open_ended(
-            CalibrationTime::from_seconds(0),
-        );
+        let validity = CalibrationValidity::open_ended(CalibrationTime::from_seconds(0));
 
         let qubit = QubitId::new(4);
 
@@ -1745,9 +1623,7 @@ mod tests {
     fn self_lineage_is_rejected() {
         let id = calibration_id(42);
 
-        let validity = CalibrationValidity::open_ended(
-            CalibrationTime::from_seconds(0),
-        );
+        let validity = CalibrationValidity::open_ended(CalibrationTime::from_seconds(0));
 
         let result = CalibrationSnapshot::new(
             id,
@@ -1761,17 +1637,12 @@ mod tests {
             Some(CalibrationLineage::DerivedFrom(id)),
         );
 
-        assert!(matches!(
-            result,
-            Err(SnapshotError::SelfLineage)
-        ));
+        assert!(matches!(result, Err(SnapshotError::SelfLineage)));
     }
 
     #[test]
     fn status_transition_does_not_mutate_original() {
-        let validity = CalibrationValidity::open_ended(
-            CalibrationTime::from_seconds(0),
-        );
+        let validity = CalibrationValidity::open_ended(CalibrationTime::from_seconds(0));
 
         let original = CalibrationSnapshot::new(
             calibration_id(1),
@@ -1786,25 +1657,16 @@ mod tests {
         )
         .expect("snapshot should construct");
 
-        let superseded =
-            original.with_status(CalibrationSnapshotStatus::Superseded);
+        let superseded = original.with_status(CalibrationSnapshotStatus::Superseded);
 
-        assert_eq!(
-            original.status(),
-            CalibrationSnapshotStatus::Valid
-        );
+        assert_eq!(original.status(), CalibrationSnapshotStatus::Valid);
 
-        assert_eq!(
-            superseded.status(),
-            CalibrationSnapshotStatus::Superseded
-        );
+        assert_eq!(superseded.status(), CalibrationSnapshotStatus::Superseded);
     }
 
     #[test]
     fn validation_policy_is_explicit() {
-        let validity = CalibrationValidity::open_ended(
-            CalibrationTime::from_seconds(0),
-        );
+        let validity = CalibrationValidity::open_ended(CalibrationTime::from_seconds(0));
 
         let snapshot = CalibrationSnapshot::new(
             calibration_id(1),
@@ -1826,9 +1688,7 @@ mod tests {
 
     #[test]
     fn canonical_identity_view_is_stable() {
-        let validity = CalibrationValidity::open_ended(
-            CalibrationTime::from_seconds(0),
-        );
+        let validity = CalibrationValidity::open_ended(CalibrationTime::from_seconds(0));
 
         let snapshot = CalibrationSnapshot::new(
             calibration_id(9),

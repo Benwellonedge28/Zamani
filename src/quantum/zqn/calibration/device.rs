@@ -316,12 +316,7 @@ use std::collections::{btree_map, BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::quantum::ir::qubit::PhysicalQubitId;
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
 use crate::quantum::zqn::core::ids::CalibrationId;
 
 // ============================================================================
@@ -331,8 +326,7 @@ use crate::quantum::zqn::core::ids::CalibrationId;
 /// Logical namespace used by this module for diagnostic messages.
 ///
 /// This is a semantic namespace, not a hardware/provider identifier.
-pub const CALIBRATION_DEVICE_COMPONENT: &str =
-    "zqn.calibration.device";
+pub const CALIBRATION_DEVICE_COMPONENT: &str = "zqn.calibration.device";
 
 /// Default policy used only for maximum UTF-8 byte length of a device
 /// reference.
@@ -462,10 +456,7 @@ impl CalibrationScope {
     /// An empty instruction name or empty operand list is rejected during
     /// validation.
     #[must_use]
-    pub fn instruction<I>(
-        name: impl Into<String>,
-        qubits: I,
-    ) -> Self
+    pub fn instruction<I>(name: impl Into<String>, qubits: I) -> Self
     where
         I: IntoIterator<Item = PhysicalQubitId>,
     {
@@ -477,10 +468,7 @@ impl CalibrationScope {
 
     /// Creates a named non-qubit resource scope.
     #[must_use]
-    pub fn named_resource(
-        namespace: impl Into<String>,
-        key: impl Into<String>,
-    ) -> Self {
+    pub fn named_resource(namespace: impl Into<String>, key: impl Into<String>) -> Self {
         Self::NamedResource {
             namespace: namespace.into(),
             key: key.into(),
@@ -507,10 +495,7 @@ impl CalibrationScope {
     /// Returns true if this scope explicitly references the supplied physical
     /// qubit.
     #[must_use]
-    pub fn references_physical_qubit(
-        &self,
-        qubit: PhysicalQubitId,
-    ) -> bool {
+    pub fn references_physical_qubit(&self, qubit: PhysicalQubitId) -> bool {
         match self {
             Self::Device | Self::NamedResource { .. } => false,
 
@@ -518,9 +503,7 @@ impl CalibrationScope {
 
             Self::PhysicalQubits(qubits) => qubits.contains(&qubit),
 
-            Self::Instruction { qubits, .. } => {
-                qubits.contains(&qubit)
-            }
+            Self::Instruction { qubits, .. } => qubits.contains(&qubit),
         }
     }
 
@@ -528,10 +511,7 @@ impl CalibrationScope {
     ///
     /// This method does not validate whether a physical qubit actually exists
     /// on a target. Existence belongs to hardware capabilities/topology.
-    pub fn validate(
-        &self,
-        limits: &DeviceCalibrationLimits,
-    ) -> ZqnResult<()> {
+    pub fn validate(&self, limits: &DeviceCalibrationLimits) -> ZqnResult<()> {
         match self {
             Self::Device => Ok(()),
 
@@ -545,9 +525,7 @@ impl CalibrationScope {
                     ));
                 }
 
-                if let Some(maximum) =
-                    limits.max_scope_physical_qubits
-                {
+                if let Some(maximum) = limits.max_scope_physical_qubits {
                     if qubits.len() > maximum {
                         return Err(limit_exceeded(format!(
                             "physical-qubit scope contains {} resources; \
@@ -575,9 +553,7 @@ impl CalibrationScope {
                     ));
                 }
 
-                if let Some(maximum) =
-                    limits.max_instruction_physical_qubits
-                {
+                if let Some(maximum) = limits.max_instruction_physical_qubits {
                     if qubits.len() > maximum {
                         return Err(limit_exceeded(format!(
                             "instruction calibration scope contains {} \
@@ -636,17 +612,11 @@ impl CalibrationScope {
             }
 
             Self::PhysicalQubits(qubits) => {
-                format!(
-                    "physical-qubits:{}",
-                    qubits.len()
-                )
+                format!("physical-qubits:{}", qubits.len())
             }
 
             Self::Instruction { name, qubits } => {
-                format!(
-                    "instruction:{name}[{}]",
-                    qubits.len()
-                )
+                format!("instruction:{name}[{}]", qubits.len())
             }
 
             Self::NamedResource { namespace, key } => {
@@ -737,11 +707,9 @@ impl DeviceCalibrationLimits {
     #[must_use]
     pub const fn conservative() -> Self {
         Self {
-            max_device_reference_bytes:
-                Some(DEFAULT_DEVICE_REFERENCE_MAX_BYTES),
+            max_device_reference_bytes: Some(DEFAULT_DEVICE_REFERENCE_MAX_BYTES),
 
-            max_provider_reference_bytes:
-                Some(DEFAULT_PROVIDER_REFERENCE_MAX_BYTES),
+            max_provider_reference_bytes: Some(DEFAULT_PROVIDER_REFERENCE_MAX_BYTES),
 
             max_records: None,
 
@@ -751,23 +719,17 @@ impl DeviceCalibrationLimits {
 
             max_instruction_physical_qubits: None,
 
-            max_instruction_name_bytes:
-                Some(DEFAULT_INSTRUCTION_NAME_MAX_BYTES),
+            max_instruction_name_bytes: Some(DEFAULT_INSTRUCTION_NAME_MAX_BYTES),
 
-            max_resource_namespace_bytes:
-                Some(DEFAULT_RESOURCE_NAMESPACE_MAX_BYTES),
+            max_resource_namespace_bytes: Some(DEFAULT_RESOURCE_NAMESPACE_MAX_BYTES),
 
-            max_resource_key_bytes:
-                Some(DEFAULT_RESOURCE_KEY_MAX_BYTES),
+            max_resource_key_bytes: Some(DEFAULT_RESOURCE_KEY_MAX_BYTES),
         }
     }
 
     /// Returns the number of records allowed by the policy.
     #[must_use]
-    pub fn allows_record_count(
-        &self,
-        count: usize,
-    ) -> bool {
+    pub fn allows_record_count(&self, count: usize) -> bool {
         match self.max_records {
             Some(maximum) => count <= maximum,
             None => true,
@@ -776,10 +738,7 @@ impl DeviceCalibrationLimits {
 
     /// Returns the number of physical qubits allowed by the policy.
     #[must_use]
-    pub fn allows_physical_qubit_count(
-        &self,
-        count: usize,
-    ) -> bool {
+    pub fn allows_physical_qubit_count(&self, count: usize) -> bool {
         match self.max_physical_qubits {
             Some(maximum) => count <= maximum,
             None => true,
@@ -823,10 +782,7 @@ impl CalibrationBinding {
     ) -> ZqnResult<Self> {
         scope.validate(limits)?;
 
-        Ok(Self {
-            calibration,
-            scope,
-        })
+        Ok(Self { calibration, scope })
     }
 
     /// Returns the calibration identity.
@@ -843,10 +799,7 @@ impl CalibrationBinding {
 
     /// Returns true when this binding explicitly references a physical qubit.
     #[must_use]
-    pub fn references_physical_qubit(
-        &self,
-        qubit: PhysicalQubitId,
-    ) -> bool {
+    pub fn references_physical_qubit(&self, qubit: PhysicalQubitId) -> bool {
         self.scope.references_physical_qubit(qubit)
     }
 }
@@ -918,15 +871,10 @@ impl DeviceCalibration {
     /// Creates an empty device-calibration index.
     ///
     /// No hardware existence check occurs here.
-    pub fn new(
-        device_reference: impl Into<String>,
-    ) -> ZqnResult<Self> {
+    pub fn new(device_reference: impl Into<String>) -> ZqnResult<Self> {
         let limits = DeviceCalibrationLimits::conservative();
 
-        Self::with_limits(
-            device_reference,
-            limits,
-        )
+        Self::with_limits(device_reference, limits)
     }
 
     /// Creates an empty device-calibration index using an explicit resource
@@ -967,8 +915,7 @@ impl DeviceCalibration {
         provider_reference: impl Into<String>,
         limits: &DeviceCalibrationLimits,
     ) -> ZqnResult<Self> {
-        let provider_reference =
-            provider_reference.into();
+        let provider_reference = provider_reference.into();
 
         validate_text(
             "provider reference",
@@ -976,8 +923,7 @@ impl DeviceCalibration {
             limits.max_provider_reference_bytes,
         )?;
 
-        self.provider_reference =
-            Some(provider_reference);
+        self.provider_reference = Some(provider_reference);
 
         Ok(self)
     }
@@ -988,10 +934,7 @@ impl DeviceCalibration {
     ///
     /// This method does not derive the revision from wall-clock time.
     #[must_use]
-    pub const fn with_revision(
-        mut self,
-        revision: u64,
-    ) -> Self {
+    pub const fn with_revision(mut self, revision: u64) -> Self {
         self.revision = revision;
         self
     }
@@ -1033,19 +976,13 @@ impl DeviceCalibration {
     ) -> ZqnResult<()> {
         scope.validate(limits)?;
 
-        let prospective_len =
-            self.bindings
-                .len()
-                .checked_add(1)
-                .ok_or_else(|| {
-                    limit_exceeded(
-                        "calibration record count overflow",
-                    )
-                })?;
+        let prospective_len = self
+            .bindings
+            .len()
+            .checked_add(1)
+            .ok_or_else(|| limit_exceeded("calibration record count overflow"))?;
 
-        if !limits.allows_record_count(
-            prospective_len,
-        ) {
+        if !limits.allows_record_count(prospective_len) {
             return Err(limit_exceeded(format!(
                 "adding calibration binding would create \
                  {prospective_len} records, exceeding the \
@@ -1056,17 +993,11 @@ impl DeviceCalibration {
         if self.bindings.contains_key(&scope) {
             return Err(invalid_calibration(
                 ZqnErrorCode::DuplicateIdentifier,
-                format!(
-                    "calibration scope `{}` is already bound",
-                    scope.describe()
-                ),
+                format!("calibration scope `{}` is already bound", scope.describe()),
             ));
         }
 
-        self.bindings.insert(
-            scope,
-            calibration,
-        );
+        self.bindings.insert(scope, calibration);
 
         Ok(())
     }
@@ -1111,19 +1042,13 @@ impl DeviceCalibration {
     ) -> ZqnResult<Option<CalibrationId>> {
         scope.validate(limits)?;
 
-        if let Some(existing) =
-            self.bindings.get_mut(&scope)
-        {
+        if let Some(existing) = self.bindings.get_mut(&scope) {
             let previous = *existing;
             *existing = calibration;
             return Ok(Some(previous));
         }
 
-        self.insert(
-            scope,
-            calibration,
-            limits,
-        )?;
+        self.insert(scope, calibration, limits)?;
 
         Ok(None)
     }
@@ -1131,10 +1056,7 @@ impl DeviceCalibration {
     /// Removes an exact calibration scope.
     ///
     /// No fallback resolution is performed.
-    pub fn remove(
-        &mut self,
-        scope: &CalibrationScope,
-    ) -> Option<CalibrationId> {
+    pub fn remove(&mut self, scope: &CalibrationScope) -> Option<CalibrationId> {
         self.bindings.remove(scope)
     }
 
@@ -1148,10 +1070,7 @@ impl DeviceCalibration {
     /// Such fallback would be a semantic decision and belongs to the
     /// calibration-resolution policy layer.
     #[must_use]
-    pub fn calibration_for(
-        &self,
-        scope: &CalibrationScope,
-    ) -> Option<CalibrationId> {
+    pub fn calibration_for(&self, scope: &CalibrationScope) -> Option<CalibrationId> {
         self.bindings.get(scope).copied()
     }
 
@@ -1161,25 +1080,17 @@ impl DeviceCalibration {
     pub fn calibrations_for_physical_qubit(
         &self,
         qubit: PhysicalQubitId,
-    ) -> impl Iterator<
-        Item = (&CalibrationScope, &CalibrationId),
-    > {
-        self.bindings.iter().filter(
-            move |(scope, _)| {
-                scope.references_physical_qubit(qubit)
-            },
-        )
+    ) -> impl Iterator<Item = (&CalibrationScope, &CalibrationId)> {
+        self.bindings
+            .iter()
+            .filter(move |(scope, _)| scope.references_physical_qubit(qubit))
     }
 
     /// Returns all bindings.
     ///
     /// Iteration is deterministic because the underlying map is a
     /// `BTreeMap`.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<
-        Item = (&CalibrationScope, &CalibrationId),
-    > {
+    pub fn iter(&self) -> impl Iterator<Item = (&CalibrationScope, &CalibrationId)> {
         self.bindings.iter()
     }
 
@@ -1187,26 +1098,17 @@ impl DeviceCalibration {
     ///
     /// This is equivalent to [`Self::iter`] and is provided as a semantic
     /// convenience for integration code.
-    pub fn bindings(
-        &self,
-    ) -> impl Iterator<
-        Item = (&CalibrationScope, &CalibrationId),
-    > {
+    pub fn bindings(&self) -> impl Iterator<Item = (&CalibrationScope, &CalibrationId)> {
         self.bindings.iter()
     }
 
     /// Returns the calibration IDs associated with a physical qubit.
     ///
     /// The result is deterministic and contains no duplicate calibration IDs.
-    pub fn calibration_ids_for_physical_qubit(
-        &self,
-        qubit: PhysicalQubitId,
-    ) -> Vec<CalibrationId> {
+    pub fn calibration_ids_for_physical_qubit(&self, qubit: PhysicalQubitId) -> Vec<CalibrationId> {
         let mut result = BTreeSet::new();
 
-        for (_, calibration) in
-            self.calibrations_for_physical_qubit(qubit)
-        {
+        for (_, calibration) in self.calibrations_for_physical_qubit(qubit) {
             result.insert(*calibration);
         }
 
@@ -1218,34 +1120,22 @@ impl DeviceCalibration {
     /// Device-wide and arbitrary named scopes do not imply any particular
     /// physical qubits.
     #[must_use]
-    pub fn physical_qubits(
-        &self,
-    ) -> BTreeSet<PhysicalQubitId> {
+    pub fn physical_qubits(&self) -> BTreeSet<PhysicalQubitId> {
         let mut result = BTreeSet::new();
 
         for scope in self.bindings.keys() {
             match scope {
-                CalibrationScope::Device
-                | CalibrationScope::NamedResource {
-                    ..
-                } => {}
+                CalibrationScope::Device | CalibrationScope::NamedResource { .. } => {}
 
-                CalibrationScope::PhysicalQubit(
-                    qubit,
-                ) => {
+                CalibrationScope::PhysicalQubit(qubit) => {
                     result.insert(*qubit);
                 }
 
-                CalibrationScope::PhysicalQubits(
-                    qubits,
-                ) => {
+                CalibrationScope::PhysicalQubits(qubits) => {
                     result.extend(qubits.iter().copied());
                 }
 
-                CalibrationScope::Instruction {
-                    qubits,
-                    ..
-                } => {
+                CalibrationScope::Instruction { qubits, .. } => {
                     result.extend(qubits.iter().copied());
                 }
             }
@@ -1258,19 +1148,14 @@ impl DeviceCalibration {
     ///
     /// This validates the ZQN index itself. It does not prove that the
     /// referenced device or physical qubits exist.
-    pub fn validate(
-        &self,
-        limits: &DeviceCalibrationLimits,
-    ) -> ZqnResult<()> {
+    pub fn validate(&self, limits: &DeviceCalibrationLimits) -> ZqnResult<()> {
         validate_text(
             "device reference",
             &self.device_reference,
             limits.max_device_reference_bytes,
         )?;
 
-        if let Some(provider) =
-            &self.provider_reference
-        {
+        if let Some(provider) = &self.provider_reference {
             validate_text(
                 "provider reference",
                 provider,
@@ -1278,9 +1163,7 @@ impl DeviceCalibration {
             )?;
         }
 
-        if !limits.allows_record_count(
-            self.bindings.len(),
-        ) {
+        if !limits.allows_record_count(self.bindings.len()) {
             return Err(limit_exceeded(format!(
                 "device calibration contains {} \
                  records, exceeding the configured maximum",
@@ -1292,12 +1175,9 @@ impl DeviceCalibration {
             scope.validate(limits)?;
         }
 
-        let physical_qubit_count =
-            self.physical_qubits().len();
+        let physical_qubit_count = self.physical_qubits().len();
 
-        if !limits.allows_physical_qubit_count(
-            physical_qubit_count,
-        ) {
+        if !limits.allows_physical_qubit_count(physical_qubit_count) {
             return Err(limit_exceeded(format!(
                 "device calibration references {} \
                  distinct physical qubits, exceeding \
@@ -1314,14 +1194,8 @@ impl DeviceCalibration {
     /// Conflicting scopes are rejected.
     ///
     /// The original indexes remain unchanged.
-    pub fn merged(
-        &self,
-        other: &Self,
-        limits: &DeviceCalibrationLimits,
-    ) -> ZqnResult<Self> {
-        if self.device_reference
-            != other.device_reference
-        {
+    pub fn merged(&self, other: &Self, limits: &DeviceCalibrationLimits) -> ZqnResult<Self> {
+        if self.device_reference != other.device_reference {
             return Err(ZqnError::new(
                 ZqnErrorKind::Calibration,
                 ZqnErrorCode::CalibrationResourceMismatch,
@@ -1330,10 +1204,7 @@ impl DeviceCalibration {
             ));
         }
 
-        if let (
-            Some(left),
-            Some(right),
-        ) = (
+        if let (Some(left), Some(right)) = (
             self.provider_reference.as_deref(),
             other.provider_reference.as_deref(),
         ) {
@@ -1347,63 +1218,36 @@ impl DeviceCalibration {
             }
         }
 
-        let mut merged =
-            Self::with_limits(
-                self.device_reference.clone(),
-                limits.clone(),
-            )?;
+        let mut merged = Self::with_limits(self.device_reference.clone(), limits.clone())?;
 
-        merged.provider_reference =
-            self.provider_reference
-                .clone()
-                .or_else(|| {
-                    other.provider_reference.clone()
-                });
+        merged.provider_reference = self
+            .provider_reference
+            .clone()
+            .or_else(|| other.provider_reference.clone());
 
-        merged.revision =
-            self.revision.max(other.revision);
+        merged.revision = self.revision.max(other.revision);
 
-        for (
-            scope,
-            calibration,
-        ) in &self.bindings
-        {
-            merged.insert(
-                scope.clone(),
-                *calibration,
-                limits,
-            )?;
+        for (scope, calibration) in &self.bindings {
+            merged.insert(scope.clone(), *calibration, limits)?;
         }
 
-        for (
-            scope,
-            calibration,
-        ) in &other.bindings
-        {
-            if let Some(existing) =
-                merged.bindings.get(scope)
-            {
+        for (scope, calibration) in &other.bindings {
+            if let Some(existing) = merged.bindings.get(scope) {
                 if existing != calibration {
-                    return Err(
-                        invalid_calibration(
-                            ZqnErrorCode::DuplicateIdentifier,
-                            format!(
-                                "conflicting calibration identities \
+                    return Err(invalid_calibration(
+                        ZqnErrorCode::DuplicateIdentifier,
+                        format!(
+                            "conflicting calibration identities \
                                  for scope `{}`",
-                                scope.describe()
-                            ),
+                            scope.describe()
                         ),
-                    );
+                    ));
                 }
 
                 continue;
             }
 
-            merged.insert(
-                scope.clone(),
-                *calibration,
-                limits,
-            )?;
+            merged.insert(scope.clone(), *calibration, limits)?;
         }
 
         merged.validate(limits)?;
@@ -1415,29 +1259,15 @@ impl DeviceCalibration {
     ///
     /// The returned map cannot mutate the index.
     #[must_use]
-    pub fn as_map(
-        &self,
-    ) -> &BTreeMap<CalibrationScope, CalibrationId> {
+    pub fn as_map(&self) -> &BTreeMap<CalibrationScope, CalibrationId> {
         &self.bindings
     }
 }
 
-impl<'a>
-    IntoIterator
-    for &'a DeviceCalibration
-{
-    type Item =
-        (
-            &'a CalibrationScope,
-            &'a CalibrationId,
-        );
+impl<'a> IntoIterator for &'a DeviceCalibration {
+    type Item = (&'a CalibrationScope, &'a CalibrationId);
 
-    type IntoIter =
-        btree_map::Iter<
-            'a,
-            CalibrationScope,
-            CalibrationId,
-        >;
+    type IntoIter = btree_map::Iter<'a, CalibrationScope, CalibrationId>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.bindings.iter()
@@ -1449,26 +1279,18 @@ impl<'a>
 // ============================================================================
 
 /// Validates a textual identifier under an optional byte-size policy.
-fn validate_text(
-    field: &'static str,
-    value: &str,
-    maximum: Option<usize>,
-) -> ZqnResult<()> {
+fn validate_text(field: &'static str, value: &str, maximum: Option<usize>) -> ZqnResult<()> {
     if value.is_empty() {
         return Err(invalid_calibration(
             ZqnErrorCode::InvalidIdentifier,
-            format!(
-                "{field} cannot be empty"
-            ),
+            format!("{field} cannot be empty"),
         ));
     }
 
     if value.chars().any(char::is_control) {
         return Err(invalid_calibration(
             ZqnErrorCode::InvalidIdentifier,
-            format!(
-                "{field} contains control characters"
-            ),
+            format!("{field} contains control characters"),
         ));
     }
 
@@ -1487,21 +1309,12 @@ fn validate_text(
 }
 
 /// Constructs a canonical ZQN calibration error.
-fn invalid_calibration(
-    code: ZqnErrorCode,
-    message: impl Into<String>,
-) -> ZqnError {
-    ZqnError::new(
-        ZqnErrorKind::Calibration,
-        code,
-        message.into(),
-    )
+fn invalid_calibration(code: ZqnErrorCode, message: impl Into<String>) -> ZqnError {
+    ZqnError::new(ZqnErrorKind::Calibration, code, message.into())
 }
 
 /// Constructs a canonical ZQN resource-limit error.
-fn limit_exceeded(
-    message: impl Into<String>,
-) -> ZqnError {
+fn limit_exceeded(message: impl Into<String>) -> ZqnError {
     ZqnError::new(
         ZqnErrorKind::Limits,
         ZqnErrorCode::LimitExceeded,
@@ -1531,25 +1344,16 @@ mod tests {
         }
     }
 
-    fn calibration_id(
-        value: u64,
-    ) -> CalibrationId {
+    fn calibration_id(value: u64) -> CalibrationId {
         CalibrationId::new(value)
     }
 
     #[test]
     fn creates_empty_device_calibration() {
         let device =
-            DeviceCalibration::with_limits(
-                "target-A",
-                limits(),
-            )
-            .expect("valid device reference");
+            DeviceCalibration::with_limits("target-A", limits()).expect("valid device reference");
 
-        assert_eq!(
-            device.device_reference(),
-            "target-A"
-        );
+        assert_eq!(device.device_reference(), "target-A");
 
         assert_eq!(device.len(), 0);
         assert!(device.is_empty());
@@ -1557,29 +1361,18 @@ mod tests {
 
     #[test]
     fn rejects_empty_device_reference() {
-        let result =
-            DeviceCalibration::with_limits(
-                "",
-                limits(),
-            );
+        let result = DeviceCalibration::with_limits("", limits());
 
         assert!(result.is_err());
     }
 
     #[test]
     fn accepts_non_contiguous_physical_qubit_ids() {
-        let mut device =
-            DeviceCalibration::with_limits(
-                "target-A",
-                limits(),
-            )
-            .expect("device");
+        let mut device = DeviceCalibration::with_limits("target-A", limits()).expect("device");
 
         device
             .insert(
-                CalibrationScope::physical_qubit(
-                    PhysicalQubitId::new(17),
-                ),
+                CalibrationScope::physical_qubit(PhysicalQubitId::new(17)),
                 calibration_id(1),
                 &limits(),
             )
@@ -1587,9 +1380,7 @@ mod tests {
 
         device
             .insert(
-                CalibrationScope::physical_qubit(
-                    PhysicalQubitId::new(3),
-                ),
+                CalibrationScope::physical_qubit(PhysicalQubitId::new(3)),
                 calibration_id(2),
                 &limits(),
             )
@@ -1597,191 +1388,103 @@ mod tests {
 
         device
             .insert(
-                CalibrationScope::physical_qubit(
-                    PhysicalQubitId::new(42),
-                ),
+                CalibrationScope::physical_qubit(PhysicalQubitId::new(42)),
                 calibration_id(3),
                 &limits(),
             )
             .expect("insert");
 
-        assert_eq!(
-            device.physical_qubits().len(),
-            3
-        );
+        assert_eq!(device.physical_qubits().len(), 3);
     }
 
     #[test]
     fn uses_canonical_physical_qubit_identity() {
-        let qubit =
-            PhysicalQubitId::new(11);
+        let qubit = PhysicalQubitId::new(11);
 
-        let scope =
-            CalibrationScope::physical_qubit(
-                qubit,
-            );
+        let scope = CalibrationScope::physical_qubit(qubit);
 
-        assert!(scope.references_physical_qubit(
-            qubit
-        ));
+        assert!(scope.references_physical_qubit(qubit));
     }
 
     #[test]
     fn rejects_duplicate_scope_insertion() {
-        let mut device =
-            DeviceCalibration::with_limits(
-                "target-A",
-                limits(),
-            )
-            .expect("device");
+        let mut device = DeviceCalibration::with_limits("target-A", limits()).expect("device");
 
-        let scope =
-            CalibrationScope::physical_qubit(
-                PhysicalQubitId::new(1),
-            );
+        let scope = CalibrationScope::physical_qubit(PhysicalQubitId::new(1));
 
         device
-            .insert(
-                scope.clone(),
-                calibration_id(1),
-                &limits(),
-            )
+            .insert(scope.clone(), calibration_id(1), &limits())
             .expect("first insert");
 
-        let result = device.insert(
-            scope,
-            calibration_id(2),
-            &limits(),
-        );
+        let result = device.insert(scope, calibration_id(2), &limits());
 
         assert!(result.is_err());
     }
 
     #[test]
     fn replacement_is_explicit() {
-        let mut device =
-            DeviceCalibration::with_limits(
-                "target-A",
-                limits(),
-            )
-            .expect("device");
+        let mut device = DeviceCalibration::with_limits("target-A", limits()).expect("device");
 
-        let scope =
-            CalibrationScope::physical_qubit(
-                PhysicalQubitId::new(1),
-            );
+        let scope = CalibrationScope::physical_qubit(PhysicalQubitId::new(1));
 
         device
-            .insert(
-                scope.clone(),
-                calibration_id(1),
-                &limits(),
-            )
+            .insert(scope.clone(), calibration_id(1), &limits())
             .expect("insert");
 
         let previous = device
-            .replace(
-                scope.clone(),
-                calibration_id(2),
-                &limits(),
-            )
+            .replace(scope.clone(), calibration_id(2), &limits())
             .expect("replace");
 
-        assert_eq!(
-            previous,
-            calibration_id(1)
-        );
+        assert_eq!(previous, calibration_id(1));
 
-        assert_eq!(
-            device.calibration_for(&scope),
-            Some(calibration_id(2))
-        );
+        assert_eq!(device.calibration_for(&scope), Some(calibration_id(2)));
     }
 
     #[test]
     fn instruction_scope_rejects_duplicate_qubits() {
         let scope =
-            CalibrationScope::instruction(
-                "cx",
-                [
-                    PhysicalQubitId::new(1),
-                    PhysicalQubitId::new(1),
-                ],
-            );
+            CalibrationScope::instruction("cx", [PhysicalQubitId::new(1), PhysicalQubitId::new(1)]);
 
-        let result =
-            scope.validate(&limits());
+        let result = scope.validate(&limits());
 
         assert!(result.is_err());
     }
 
     #[test]
     fn physical_qubit_set_is_canonicalized() {
-        let scope =
-            CalibrationScope::physical_qubits(
-                [
-                    PhysicalQubitId::new(42),
-                    PhysicalQubitId::new(3),
-                    PhysicalQubitId::new(42),
-                    PhysicalQubitId::new(17),
-                ],
-            );
+        let scope = CalibrationScope::physical_qubits([
+            PhysicalQubitId::new(42),
+            PhysicalQubitId::new(3),
+            PhysicalQubitId::new(42),
+            PhysicalQubitId::new(17),
+        ]);
 
-        assert_eq!(
-            scope.physical_qubit_count(),
-            3
-        );
+        assert_eq!(scope.physical_qubit_count(), 3);
     }
 
     #[test]
     fn exact_lookup_does_not_apply_device_fallback() {
-        let mut device =
-            DeviceCalibration::with_limits(
-                "target-A",
-                limits(),
-            )
-            .expect("device");
+        let mut device = DeviceCalibration::with_limits("target-A", limits()).expect("device");
 
         device
-            .insert(
-                CalibrationScope::Device,
-                calibration_id(1),
-                &limits(),
-            )
+            .insert(CalibrationScope::Device, calibration_id(1), &limits())
             .expect("insert");
 
-        let qubit_scope =
-            CalibrationScope::physical_qubit(
-                PhysicalQubitId::new(7),
-            );
+        let qubit_scope = CalibrationScope::physical_qubit(PhysicalQubitId::new(7));
 
-        assert_eq!(
-            device.calibration_for(
-                &qubit_scope
-            ),
-            None
-        );
+        assert_eq!(device.calibration_for(&qubit_scope), None);
     }
 
     #[test]
     fn finds_all_calibrations_for_a_qubit() {
-        let mut device =
-            DeviceCalibration::with_limits(
-                "target-A",
-                limits(),
-            )
-            .expect("device");
+        let mut device = DeviceCalibration::with_limits("target-A", limits()).expect("device");
 
-        let q7 =
-            PhysicalQubitId::new(7);
-        let q9 =
-            PhysicalQubitId::new(9);
+        let q7 = PhysicalQubitId::new(7);
+        let q9 = PhysicalQubitId::new(9);
 
         device
             .insert(
-                CalibrationScope::physical_qubit(
-                    q7,
-                ),
+                CalibrationScope::physical_qubit(q7),
                 calibration_id(1),
                 &limits(),
             )
@@ -1789,9 +1492,7 @@ mod tests {
 
         device
             .insert(
-                CalibrationScope::physical_qubits(
-                    [q7, q9],
-                ),
+                CalibrationScope::physical_qubits([q7, q9]),
                 calibration_id(2),
                 &limits(),
             )
@@ -1799,178 +1500,105 @@ mod tests {
 
         device
             .insert(
-                CalibrationScope::instruction(
-                    "cx",
-                    [q7, q9],
-                ),
+                CalibrationScope::instruction("cx", [q7, q9]),
                 calibration_id(3),
                 &limits(),
             )
             .expect("insert");
 
-        let ids =
-            device.calibration_ids_for_physical_qubit(
-                q7,
-            );
+        let ids = device.calibration_ids_for_physical_qubit(q7);
 
         assert_eq!(
             ids,
-            vec![
-                calibration_id(1),
-                calibration_id(2),
-                calibration_id(3),
-            ]
+            vec![calibration_id(1), calibration_id(2), calibration_id(3),]
         );
     }
 
     #[test]
     fn named_resources_support_non_qubit_technologies() {
-        let scope =
-            CalibrationScope::named_resource(
-                "bosonic.mode",
-                "mode-7",
-            );
+        let scope = CalibrationScope::named_resource("bosonic.mode", "mode-7");
 
-        scope
-            .validate(&limits())
-            .expect("valid resource");
+        scope.validate(&limits()).expect("valid resource");
 
-        assert_eq!(
-            scope.physical_qubit_count(),
-            0
-        );
+        assert_eq!(scope.physical_qubit_count(), 0);
     }
 
     #[test]
     fn merge_accepts_identical_bindings() {
         let policy = limits();
 
-        let mut left =
-            DeviceCalibration::with_limits(
-                "target-A",
-                policy.clone(),
-            )
-            .expect("device");
+        let mut left = DeviceCalibration::with_limits("target-A", policy.clone()).expect("device");
 
         left.insert(
-            CalibrationScope::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
+            CalibrationScope::physical_qubit(PhysicalQubitId::new(1)),
             calibration_id(1),
             &policy,
         )
         .expect("insert");
 
-        let mut right =
-            DeviceCalibration::with_limits(
-                "target-A",
-                policy.clone(),
-            )
-            .expect("device");
+        let mut right = DeviceCalibration::with_limits("target-A", policy.clone()).expect("device");
 
-        right.insert(
-            CalibrationScope::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
-            calibration_id(1),
-            &policy,
-        )
-        .expect("insert");
-
-        let merged =
-            left.merged(
-                &right,
+        right
+            .insert(
+                CalibrationScope::physical_qubit(PhysicalQubitId::new(1)),
+                calibration_id(1),
                 &policy,
             )
-            .expect("merge");
+            .expect("insert");
 
-        assert_eq!(
-            merged.len(),
-            1
-        );
+        let merged = left.merged(&right, &policy).expect("merge");
+
+        assert_eq!(merged.len(), 1);
     }
 
     #[test]
     fn merge_rejects_conflicting_bindings() {
         let policy = limits();
 
-        let mut left =
-            DeviceCalibration::with_limits(
-                "target-A",
-                policy.clone(),
-            )
-            .expect("device");
+        let mut left = DeviceCalibration::with_limits("target-A", policy.clone()).expect("device");
 
         left.insert(
-            CalibrationScope::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
+            CalibrationScope::physical_qubit(PhysicalQubitId::new(1)),
             calibration_id(1),
             &policy,
         )
         .expect("insert");
 
-        let mut right =
-            DeviceCalibration::with_limits(
-                "target-A",
-                policy.clone(),
-            )
-            .expect("device");
+        let mut right = DeviceCalibration::with_limits("target-A", policy.clone()).expect("device");
 
-        right.insert(
-            CalibrationScope::physical_qubit(
-                PhysicalQubitId::new(1),
-            ),
-            calibration_id(2),
-            &policy,
-        )
-        .expect("insert");
-
-        let result =
-            left.merged(
-                &right,
+        right
+            .insert(
+                CalibrationScope::physical_qubit(PhysicalQubitId::new(1)),
+                calibration_id(2),
                 &policy,
-            );
+            )
+            .expect("insert");
+
+        let result = left.merged(&right, &policy);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn resource_limits_are_policy_not_semantic_limits() {
-        let policy =
-            DeviceCalibrationLimits {
-                max_device_reference_bytes:
-                    Some(128),
-                max_provider_reference_bytes:
-                    Some(128),
-                max_records: Some(1),
-                max_physical_qubits: None,
-                max_scope_physical_qubits:
-                    None,
-                max_instruction_physical_qubits:
-                    None,
-                max_instruction_name_bytes:
-                    Some(128),
-                max_resource_namespace_bytes:
-                    Some(128),
-                max_resource_key_bytes:
-                    Some(128),
-            };
+        let policy = DeviceCalibrationLimits {
+            max_device_reference_bytes: Some(128),
+            max_provider_reference_bytes: Some(128),
+            max_records: Some(1),
+            max_physical_qubits: None,
+            max_scope_physical_qubits: None,
+            max_instruction_physical_qubits: None,
+            max_instruction_name_bytes: Some(128),
+            max_resource_namespace_bytes: Some(128),
+            max_resource_key_bytes: Some(128),
+        };
 
         let mut device =
-            DeviceCalibration::with_limits(
-                "target-A",
-                policy.clone(),
-            )
-            .expect("device");
+            DeviceCalibration::with_limits("target-A", policy.clone()).expect("device");
 
         device
             .insert(
-                CalibrationScope::physical_qubit(
-                    PhysicalQubitId::new(
-                        usize::MAX,
-                    ),
-                ),
+                CalibrationScope::physical_qubit(PhysicalQubitId::new(usize::MAX)),
                 calibration_id(1),
                 &policy,
             )
@@ -1985,17 +1613,11 @@ mod tests {
         let policy = limits();
 
         let mut device =
-            DeviceCalibration::with_limits(
-                "target-A",
-                policy.clone(),
-            )
-            .expect("device");
+            DeviceCalibration::with_limits("target-A", policy.clone()).expect("device");
 
         device
             .insert(
-                CalibrationScope::physical_qubit(
-                    PhysicalQubitId::new(42),
-                ),
+                CalibrationScope::physical_qubit(PhysicalQubitId::new(42)),
                 calibration_id(42),
                 &policy,
             )
@@ -2003,9 +1625,7 @@ mod tests {
 
         device
             .insert(
-                CalibrationScope::physical_qubit(
-                    PhysicalQubitId::new(3),
-                ),
+                CalibrationScope::physical_qubit(PhysicalQubitId::new(3)),
                 calibration_id(3),
                 &policy,
             )
@@ -2013,39 +1633,22 @@ mod tests {
 
         device
             .insert(
-                CalibrationScope::physical_qubit(
-                    PhysicalQubitId::new(17),
-                ),
+                CalibrationScope::physical_qubit(PhysicalQubitId::new(17)),
                 calibration_id(17),
                 &policy,
             )
             .expect("insert");
 
-        let first: Vec<_> =
-            device
-                .iter()
-                .map(|(scope, calibration)| {
-                    (
-                        scope.clone(),
-                        *calibration,
-                    )
-                })
-                .collect();
+        let first: Vec<_> = device
+            .iter()
+            .map(|(scope, calibration)| (scope.clone(), *calibration))
+            .collect();
 
-        let second: Vec<_> =
-            device
-                .iter()
-                .map(|(scope, calibration)| {
-                    (
-                        scope.clone(),
-                        *calibration,
-                    )
-                })
-                .collect();
+        let second: Vec<_> = device
+            .iter()
+            .map(|(scope, calibration)| (scope.clone(), *calibration))
+            .collect();
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 }

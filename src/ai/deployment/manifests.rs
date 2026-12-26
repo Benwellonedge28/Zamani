@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -97,25 +96,14 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::ai::deployment::artifacts::{
-    AiArtifact,
-    AiArtifactError,
-    AiArtifactKind,
-    AiArtifactMetadata,
+    AiArtifact, AiArtifactError, AiArtifactKind, AiArtifactMetadata,
 };
 
-use crate::ai::ids::{
-    AiArtifactId,
-    AiModelId,
-};
+use crate::ai::ids::{AiArtifactId, AiModelId};
 
 use crate::ai::version::{
-    AiApiVersion,
-    AiArtifactFormatVersion,
-    AiModelSchemaVersion,
-    AiSemanticVersion,
-    INITIAL_AI_API_VERSION,
-    INITIAL_AI_ARTIFACT_FORMAT_VERSION,
-    INITIAL_AI_SEMANTIC_VERSION,
+    AiApiVersion, AiArtifactFormatVersion, AiModelSchemaVersion, AiSemanticVersion,
+    INITIAL_AI_API_VERSION, INITIAL_AI_ARTIFACT_FORMAT_VERSION, INITIAL_AI_SEMANTIC_VERSION,
 };
 
 use crate::backend::artifact::OutputArtifact;
@@ -127,8 +115,7 @@ use crate::backend::ids::ArtifactId;
 use crate::backend::manifest::ArtifactManifest;
 
 /// Canonical AI deployment manifest schema identifier.
-pub const AI_DEPLOYMENT_MANIFEST_SCHEMA: &str =
-    "zamani.ai.deployment.manifest";
+pub const AI_DEPLOYMENT_MANIFEST_SCHEMA: &str = "zamani.ai.deployment.manifest";
 
 /// Current AI deployment manifest schema version.
 ///
@@ -184,16 +171,12 @@ impl AiDeploymentArtifactRecord {
     /// Construct a deployment record from an existing AI artifact.
     ///
     /// The canonical backend artifact remains the owner of the payload.
-    pub fn from_artifact(
-        artifact: &AiArtifact,
-    ) -> Result<Self, AiDeploymentManifestError> {
+    pub fn from_artifact(artifact: &AiArtifact) -> Result<Self, AiDeploymentManifestError> {
         artifact.validate()?;
 
         let record = Self {
             artifact_id: artifact.id().get(),
-            backend_artifact_id: artifact
-                .backend_artifact_id()
-                .to_string(),
+            backend_artifact_id: artifact.backend_artifact_id().to_string(),
             kind: artifact.kind().as_str().to_owned(),
             format_version: artifact.format_version(),
             model_id: artifact.model_id().map(AiModelId::get),
@@ -212,28 +195,17 @@ impl AiDeploymentArtifactRecord {
     }
 
     /// Return the strongly typed AI artifact identity.
-    pub fn ai_id(
-        &self,
-    ) -> Result<AiArtifactId, AiDeploymentManifestError> {
+    pub fn ai_id(&self) -> Result<AiArtifactId, AiDeploymentManifestError> {
         AiArtifactId::new(self.artifact_id)
-            .map_err(|_| {
-                AiDeploymentManifestError::InvalidArtifactIdentity(
-                    self.artifact_id,
-                )
-            })
+            .map_err(|_| AiDeploymentManifestError::InvalidArtifactIdentity(self.artifact_id))
     }
 
     /// Return the strongly typed AI model identity.
-    pub fn ai_model_id(
-        &self,
-    ) -> Result<Option<AiModelId>, AiDeploymentManifestError> {
+    pub fn ai_model_id(&self) -> Result<Option<AiModelId>, AiDeploymentManifestError> {
         self.model_id
             .map(|value| {
-                AiModelId::new(value).map_err(|_| {
-                    AiDeploymentManifestError::InvalidModelIdentity(
-                        value,
-                    )
-                })
+                AiModelId::new(value)
+                    .map_err(|_| AiDeploymentManifestError::InvalidModelIdentity(value))
             })
             .transpose()
     }
@@ -241,49 +213,33 @@ impl AiDeploymentArtifactRecord {
     /// Return the canonical backend artifact identity.
     ///
     /// Parsing is delegated to the canonical backend identity type.
-    pub fn backend_id(
-        &self,
-    ) -> Result<ArtifactId, AiDeploymentManifestError> {
+    pub fn backend_id(&self) -> Result<ArtifactId, AiDeploymentManifestError> {
         ArtifactId::parse(&self.backend_artifact_id)
-            .map_err(|error| {
-                AiDeploymentManifestError::InvalidBackendIdentity(
-                    error.to_string(),
-                )
-            })
+            .map_err(|error| AiDeploymentManifestError::InvalidBackendIdentity(error.to_string()))
     }
 
     /// Validate AI-specific record invariants.
-    pub fn validate(
-        &self,
-    ) -> Result<(), AiDeploymentManifestError> {
+    pub fn validate(&self) -> Result<(), AiDeploymentManifestError> {
         self.ai_id()?;
         self.backend_id()?;
         self.ai_model_id()?;
 
         AiArtifactKind::new(self.kind.clone())?;
 
-        if self.model_id.is_none()
-            && self.model_schema_version.is_some()
-        {
-            return Err(
-                AiDeploymentManifestError::ModelSchemaWithoutModel,
-            );
+        if self.model_id.is_none() && self.model_schema_version.is_some() {
+            return Err(AiDeploymentManifestError::ModelSchemaWithoutModel);
         }
 
-        if self.model_id.is_some()
-            && self.model_schema_version.is_none()
-        {
-            return Err(
-                AiDeploymentManifestError::ModelWithoutSchemaVersion,
-            );
+        if self.model_id.is_some() && self.model_schema_version.is_none() {
+            return Err(AiDeploymentManifestError::ModelWithoutSchemaVersion);
         }
 
-        if self.provenance_id.as_ref().is_some_and(
-            |value| value.trim().is_empty()
-        ) {
-            return Err(
-                AiDeploymentManifestError::InvalidProvenanceIdentity,
-            );
+        if self
+            .provenance_id
+            .as_ref()
+            .is_some_and(|value| value.trim().is_empty())
+        {
+            return Err(AiDeploymentManifestError::InvalidProvenanceIdentity);
         }
 
         let mut metadata = AiArtifactMetadata::new();
@@ -298,25 +254,17 @@ impl AiDeploymentArtifactRecord {
 
         for dependency in &self.dependencies {
             if *dependency == self.artifact_id {
-                return Err(
-                    AiDeploymentManifestError::SelfDependency(
-                        self.artifact_id,
-                    ),
-                );
+                return Err(AiDeploymentManifestError::SelfDependency(self.artifact_id));
             }
 
             if *dependency == 0 {
-                return Err(
-                    AiDeploymentManifestError::InvalidDependencyIdentity(
-                        *dependency,
-                    ),
-                );
+                return Err(AiDeploymentManifestError::InvalidDependencyIdentity(
+                    *dependency,
+                ));
             }
 
             if previous.is_some_and(|value| value >= *dependency) {
-                return Err(
-                    AiDeploymentManifestError::NonCanonicalDependencies,
-                );
+                return Err(AiDeploymentManifestError::NonCanonicalDependencies);
             }
 
             previous = Some(*dependency);
@@ -391,8 +339,7 @@ impl AiDeploymentManifest {
             schema_version: AI_DEPLOYMENT_MANIFEST_SCHEMA_VERSION,
             api_version: INITIAL_AI_API_VERSION,
             semantic_version: INITIAL_AI_SEMANTIC_VERSION,
-            artifact_format_version:
-                INITIAL_AI_ARTIFACT_FORMAT_VERSION,
+            artifact_format_version: INITIAL_AI_ARTIFACT_FORMAT_VERSION,
             build_id: None,
             producer: None,
             producer_version: None,
@@ -408,9 +355,7 @@ impl AiDeploymentManifest {
     /// backend manifest implementation.
     ///
     /// Duplicate AI identities and backend identities are rejected.
-    pub fn from_artifacts(
-        artifacts: &[AiArtifact],
-    ) -> Result<Self, AiDeploymentManifestError> {
+    pub fn from_artifacts(artifacts: &[AiArtifact]) -> Result<Self, AiDeploymentManifestError> {
         let mut manifest = Self::new();
 
         for artifact in artifacts {
@@ -426,52 +371,44 @@ impl AiDeploymentManifest {
     ///
     /// The operation is atomic: the original manifest remains unchanged
     /// if validation or backend registration fails.
-    pub fn add_artifact(
-        &mut self,
-        artifact: &AiArtifact,
-    ) -> Result<(), AiDeploymentManifestError> {
+    pub fn add_artifact(&mut self, artifact: &AiArtifact) -> Result<(), AiDeploymentManifestError> {
         let mut candidate = self.clone();
 
         candidate.ensure_current_schema()?;
 
         artifact.validate()?;
 
-        let record =
-            AiDeploymentArtifactRecord::from_artifact(artifact)?;
+        let record = AiDeploymentArtifactRecord::from_artifact(artifact)?;
 
-        if candidate.artifacts.iter().any(
-            |existing| existing.artifact_id == record.artifact_id
-        ) {
-            return Err(
-                AiDeploymentManifestError::DuplicateAiArtifact(
-                    record.artifact_id,
-                ),
-            );
+        if candidate
+            .artifacts
+            .iter()
+            .any(|existing| existing.artifact_id == record.artifact_id)
+        {
+            return Err(AiDeploymentManifestError::DuplicateAiArtifact(
+                record.artifact_id,
+            ));
         }
 
         let backend_id = artifact.backend_artifact_id();
 
-        if candidate.artifacts.iter().any(
-            |existing| {
-                existing.backend_artifact_id == backend_id.to_string()
-            }
-        ) {
-            return Err(
-                AiDeploymentManifestError::DuplicateBackendArtifact(
-                    backend_id.to_string(),
-                ),
-            );
+        if candidate
+            .artifacts
+            .iter()
+            .any(|existing| existing.backend_artifact_id == backend_id.to_string())
+        {
+            return Err(AiDeploymentManifestError::DuplicateBackendArtifact(
+                backend_id.to_string(),
+            ));
         }
 
-        candidate.backend_manifest.add_artifact(
-            artifact.backend_artifact(),
-        )?;
+        candidate
+            .backend_manifest
+            .add_artifact(artifact.backend_artifact())?;
 
         candidate.artifacts.push(record);
 
-        candidate.artifacts.sort_by_key(
-            |entry| entry.artifact_id
-        );
+        candidate.artifacts.sort_by_key(|entry| entry.artifact_id);
 
         candidate.validate()?;
 
@@ -496,53 +433,45 @@ impl AiDeploymentManifest {
         candidate.ensure_current_schema()?;
 
         if artifact_id == dependency_id {
-            return Err(
-                AiDeploymentManifestError::SelfDependency(
-                    artifact_id.get(),
-                ),
-            );
+            return Err(AiDeploymentManifestError::SelfDependency(artifact_id.get()));
         }
 
-        let owner_index = candidate.artifacts.iter().position(
-            |entry| entry.artifact_id == artifact_id.get()
-        ).ok_or(
-            AiDeploymentManifestError::MissingArtifact(
+        let owner_index = candidate
+            .artifacts
+            .iter()
+            .position(|entry| entry.artifact_id == artifact_id.get())
+            .ok_or(AiDeploymentManifestError::MissingArtifact(
                 artifact_id.get(),
-            )
-        )?;
+            ))?;
 
-        let dependency = candidate.artifacts.iter().find(
-            |entry| entry.artifact_id == dependency_id.get()
-        ).ok_or(
-            AiDeploymentManifestError::MissingArtifact(
+        let dependency = candidate
+            .artifacts
+            .iter()
+            .find(|entry| entry.artifact_id == dependency_id.get())
+            .ok_or(AiDeploymentManifestError::MissingArtifact(
                 dependency_id.get(),
-            )
-        )?;
+            ))?;
 
-        let owner_backend = candidate.artifacts[owner_index]
-            .backend_id()?;
+        let owner_backend = candidate.artifacts[owner_index].backend_id()?;
 
         let dependency_backend = dependency.backend_id()?;
 
         let owner = &mut candidate.artifacts[owner_index];
 
         if owner.dependencies.contains(&dependency_id.get()) {
-            return Err(
-                AiDeploymentManifestError::DuplicateDependency(
-                    artifact_id.get(),
-                    dependency_id.get(),
-                ),
-            );
+            return Err(AiDeploymentManifestError::DuplicateDependency(
+                artifact_id.get(),
+                dependency_id.get(),
+            ));
         }
 
         owner.dependencies.push(dependency_id.get());
 
         owner.dependencies.sort_unstable();
 
-        candidate.backend_manifest.add_dependency(
-            &owner_backend,
-            &dependency_backend,
-        )?;
+        candidate
+            .backend_manifest
+            .add_dependency(&owner_backend, &dependency_backend)?;
 
         candidate.validate()?;
 
@@ -575,10 +504,7 @@ impl AiDeploymentManifest {
 
         validate_optional_text("producer", Some(&producer))?;
 
-        validate_optional_text(
-            "producer version",
-            version.as_deref(),
-        )?;
+        validate_optional_text("producer version", version.as_deref())?;
 
         self.producer = Some(producer);
         self.producer_version = version;
@@ -643,25 +569,14 @@ impl AiDeploymentManifest {
     /// - Payload authenticity.
     /// - Successful model verification.
     /// - Deployment success.
-    pub fn validate(
-        &self,
-    ) -> Result<(), AiDeploymentManifestError> {
+    pub fn validate(&self) -> Result<(), AiDeploymentManifestError> {
         self.ensure_current_schema()?;
 
-        validate_optional_text(
-            "build ID",
-            self.build_id.as_deref(),
-        )?;
+        validate_optional_text("build ID", self.build_id.as_deref())?;
 
-        validate_optional_text(
-            "producer",
-            self.producer.as_deref(),
-        )?;
+        validate_optional_text("producer", self.producer.as_deref())?;
 
-        validate_optional_text(
-            "producer version",
-            self.producer_version.as_deref(),
-        )?;
+        validate_optional_text("producer version", self.producer_version.as_deref())?;
 
         for (key, value) in &self.metadata {
             validate_metadata_entry(key, value)?;
@@ -678,31 +593,21 @@ impl AiDeploymentManifest {
             record.validate()?;
 
             if !ai_ids.insert(record.artifact_id) {
-                return Err(
-                    AiDeploymentManifestError::DuplicateAiArtifact(
-                        record.artifact_id,
-                    ),
-                );
+                return Err(AiDeploymentManifestError::DuplicateAiArtifact(
+                    record.artifact_id,
+                ));
             }
 
-            if previous_id.is_some_and(
-                |previous| previous >= record.artifact_id
-            ) {
-                return Err(
-                    AiDeploymentManifestError::NonCanonicalArtifactOrder,
-                );
+            if previous_id.is_some_and(|previous| previous >= record.artifact_id) {
+                return Err(AiDeploymentManifestError::NonCanonicalArtifactOrder);
             }
 
             previous_id = Some(record.artifact_id);
 
-            if !backend_ids.insert(
-                record.backend_artifact_id.as_str()
-            ) {
-                return Err(
-                    AiDeploymentManifestError::DuplicateBackendArtifact(
-                        record.backend_artifact_id.clone(),
-                    ),
-                );
+            if !backend_ids.insert(record.backend_artifact_id.as_str()) {
+                return Err(AiDeploymentManifestError::DuplicateBackendArtifact(
+                    record.backend_artifact_id.clone(),
+                ));
             }
         }
 
@@ -713,58 +618,46 @@ impl AiDeploymentManifest {
         let backend_records = &self.backend_manifest.artifacts;
 
         if backend_records.len() != self.artifacts.len() {
-            return Err(
-                AiDeploymentManifestError::ArtifactAssociationMismatch,
-            );
+            return Err(AiDeploymentManifestError::ArtifactAssociationMismatch);
         }
 
         let backend_index: BTreeMap<&str, &crate::backend::manifest::ManifestArtifact> =
-            backend_records.iter().map(
-                |record| (record.artifact_id.as_str(), record)
-            ).collect();
+            backend_records
+                .iter()
+                .map(|record| (record.artifact_id.as_str(), record))
+                .collect();
 
-        let ai_index: BTreeMap<u128, &AiDeploymentArtifactRecord> =
-            self.artifacts.iter().map(
-                |record| (record.artifact_id, record)
-            ).collect();
+        let ai_index: BTreeMap<u128, &AiDeploymentArtifactRecord> = self
+            .artifacts
+            .iter()
+            .map(|record| (record.artifact_id, record))
+            .collect();
 
         for record in &self.artifacts {
-            let backend = backend_index.get(
-                record.backend_artifact_id.as_str()
-            ).ok_or(
-                AiDeploymentManifestError::MissingBackendArtifact(
+            let backend = backend_index
+                .get(record.backend_artifact_id.as_str())
+                .ok_or(AiDeploymentManifestError::MissingBackendArtifact(
                     record.backend_artifact_id.clone(),
-                )
-            )?;
+                ))?;
 
             let mut expected_dependencies = Vec::new();
 
             for dependency_id in &record.dependencies {
                 if !ai_index.contains_key(dependency_id) {
-                    return Err(
-                        AiDeploymentManifestError::MissingArtifact(
-                            *dependency_id,
-                        ),
-                    );
+                    return Err(AiDeploymentManifestError::MissingArtifact(*dependency_id));
                 }
 
-                let dependency = ai_index.get(dependency_id).ok_or(
-                    AiDeploymentManifestError::MissingArtifact(
-                        *dependency_id,
-                    )
-                )?;
+                let dependency = ai_index
+                    .get(dependency_id)
+                    .ok_or(AiDeploymentManifestError::MissingArtifact(*dependency_id))?;
 
-                expected_dependencies.push(
-                    dependency.backend_artifact_id.clone()
-                );
+                expected_dependencies.push(dependency.backend_artifact_id.clone());
             }
 
             expected_dependencies.sort();
 
             if backend.dependencies != expected_dependencies {
-                return Err(
-                    AiDeploymentManifestError::ArtifactAssociationMismatch,
-                );
+                return Err(AiDeploymentManifestError::ArtifactAssociationMismatch);
             }
         }
 
@@ -772,18 +665,14 @@ impl AiDeploymentManifest {
     }
 
     /// Serialize the validated manifest to deterministic compact JSON.
-    pub fn to_json(
-        &self,
-    ) -> Result<String, AiDeploymentManifestError> {
+    pub fn to_json(&self) -> Result<String, AiDeploymentManifestError> {
         self.validate()?;
 
         Ok(serde_json::to_string(self)?)
     }
 
     /// Serialize the validated manifest to readable JSON.
-    pub fn to_pretty_json(
-        &self,
-    ) -> Result<String, AiDeploymentManifestError> {
+    pub fn to_pretty_json(&self) -> Result<String, AiDeploymentManifestError> {
         self.validate()?;
 
         Ok(serde_json::to_string_pretty(self)?)
@@ -793,9 +682,7 @@ impl AiDeploymentManifest {
     ///
     /// Parsing never establishes that referenced payloads are physically
     /// present or that deployment is feasible.
-    pub fn from_json(
-        json: &str,
-    ) -> Result<Self, AiDeploymentManifestError> {
+    pub fn from_json(json: &str) -> Result<Self, AiDeploymentManifestError> {
         let manifest: Self = serde_json::from_str(json)?;
 
         manifest.validate()?;
@@ -808,40 +695,27 @@ impl AiDeploymentManifest {
     /// This includes both AI metadata and the backend artifact manifest.
     ///
     /// It is not a digital signature.
-    pub fn sha256_digest(
-        &self,
-    ) -> Result<String, AiDeploymentManifestError> {
+    pub fn sha256_digest(&self) -> Result<String, AiDeploymentManifestError> {
         let serialized = self.to_json()?;
 
         let digest = Sha256::digest(serialized.as_bytes());
 
-        Ok(format!(
-            "sha256:{}",
-            hex::encode(digest)
-        ))
+        Ok(format!("sha256:{}", hex::encode(digest)))
     }
 
     /// Validate the manifest's schema identity and version.
-    fn ensure_current_schema(
-        &self,
-    ) -> Result<(), AiDeploymentManifestError> {
+    fn ensure_current_schema(&self) -> Result<(), AiDeploymentManifestError> {
         if self.schema != AI_DEPLOYMENT_MANIFEST_SCHEMA {
-            return Err(
-                AiDeploymentManifestError::UnsupportedSchema(
-                    self.schema.clone(),
-                ),
-            );
+            return Err(AiDeploymentManifestError::UnsupportedSchema(
+                self.schema.clone(),
+            ));
         }
 
-        if self.schema_version !=
-            AI_DEPLOYMENT_MANIFEST_SCHEMA_VERSION
-        {
-            return Err(
-                AiDeploymentManifestError::UnsupportedSchemaVersion {
-                    supplied: self.schema_version,
-                    supported: AI_DEPLOYMENT_MANIFEST_SCHEMA_VERSION,
-                },
-            );
+        if self.schema_version != AI_DEPLOYMENT_MANIFEST_SCHEMA_VERSION {
+            return Err(AiDeploymentManifestError::UnsupportedSchemaVersion {
+                supplied: self.schema_version,
+                supported: AI_DEPLOYMENT_MANIFEST_SCHEMA_VERSION,
+            });
         }
 
         Ok(())
@@ -852,30 +726,20 @@ fn validate_optional_text(
     field: &'static str,
     value: Option<&str>,
 ) -> Result<(), AiDeploymentManifestError> {
-    if value.is_some_and(
-        |value| value.trim().is_empty()
-            || value.chars().any(char::is_control)
-    ) {
-        return Err(
-            AiDeploymentManifestError::InvalidTextField(field),
-        );
+    if value.is_some_and(|value| value.trim().is_empty() || value.chars().any(char::is_control)) {
+        return Err(AiDeploymentManifestError::InvalidTextField(field));
     }
 
     Ok(())
 }
 
-fn validate_metadata_entry(
-    key: &str,
-    value: &str,
-) -> Result<(), AiDeploymentManifestError> {
+fn validate_metadata_entry(key: &str, value: &str) -> Result<(), AiDeploymentManifestError> {
     if key.trim().is_empty()
         || key.chars().any(char::is_control)
         || value.trim().is_empty()
         || value.chars().any(char::is_control)
     {
-        return Err(
-            AiDeploymentManifestError::InvalidMetadata,
-        );
+        return Err(AiDeploymentManifestError::InvalidMetadata);
     }
 
     Ok(())
@@ -962,10 +826,7 @@ pub enum AiDeploymentManifestError {
 }
 
 impl fmt::Display for AiDeploymentManifestError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidArtifactIdentity(value) =>
                 write!(formatter, "invalid AI artifact identity: {value}"),
@@ -1074,13 +935,9 @@ mod tests {
 
     use crate::ai::deployment::artifacts::AiArtifactKind;
 
-    use crate::backend::artifact::{
-        ArtifactPayload,
-    };
+    use crate::backend::artifact::ArtifactPayload;
 
-    use crate::backend::ids::{
-        IdNamespace,
-    };
+    use crate::backend::ids::IdNamespace;
 
     fn ai_id(value: u128) -> AiArtifactId {
         AiArtifactId::new(value).expect("valid AI ID")
@@ -1088,17 +945,13 @@ mod tests {
 
     fn backend_id(value: u128) -> ArtifactId {
         ArtifactId::new(
-            IdNamespace::new("zamani.ai.deployment")
-                .expect("valid namespace"),
+            IdNamespace::new("zamani.ai.deployment").expect("valid namespace"),
             value,
         )
         .expect("valid backend ID")
     }
 
-    fn sample_artifact(
-        ai: u128,
-        backend: u128,
-    ) -> AiArtifact {
+    fn sample_artifact(ai: u128, backend: u128) -> AiArtifact {
         let output = OutputArtifact::new(
             backend_id(backend),
             "portable",
@@ -1107,12 +960,7 @@ mod tests {
         )
         .expect("valid backend artifact");
 
-        AiArtifact::new(
-            ai_id(ai),
-            AiArtifactKind::model(),
-            output,
-        )
-        .expect("valid AI artifact")
+        AiArtifact::new(ai_id(ai), AiArtifactKind::model(), output).expect("valid AI artifact")
     }
 
     #[test]
@@ -1127,14 +975,10 @@ mod tests {
 
     #[test]
     fn creates_manifest_from_ai_artifacts() {
-        let artifacts = vec![
-            sample_artifact(2, 20),
-            sample_artifact(1, 10),
-        ];
+        let artifacts = vec![sample_artifact(2, 20), sample_artifact(1, 10)];
 
-        let manifest = AiDeploymentManifest::from_artifacts(
-            &artifacts,
-        ).expect("manifest construction");
+        let manifest =
+            AiDeploymentManifest::from_artifacts(&artifacts).expect("manifest construction");
 
         assert_eq!(manifest.artifact_count(), 2);
 
@@ -1146,78 +990,46 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_ai_identities() {
-        let artifacts = vec![
-            sample_artifact(1, 10),
-            sample_artifact(1, 20),
-        ];
+        let artifacts = vec![sample_artifact(1, 10), sample_artifact(1, 20)];
 
-        assert!(
-            AiDeploymentManifest::from_artifacts(
-                &artifacts
-            ).is_err()
-        );
+        assert!(AiDeploymentManifest::from_artifacts(&artifacts).is_err());
     }
 
     #[test]
     fn rejects_duplicate_backend_identities() {
-        let artifacts = vec![
-            sample_artifact(1, 10),
-            sample_artifact(2, 10),
-        ];
+        let artifacts = vec![sample_artifact(1, 10), sample_artifact(2, 10)];
 
-        assert!(
-            AiDeploymentManifest::from_artifacts(
-                &artifacts
-            ).is_err()
-        );
+        assert!(AiDeploymentManifest::from_artifacts(&artifacts).is_err());
     }
 
     #[test]
     fn supports_atomic_dependency_registration() {
-        let artifacts = vec![
-            sample_artifact(1, 10),
-            sample_artifact(2, 20),
-        ];
+        let artifacts = vec![sample_artifact(1, 10), sample_artifact(2, 20)];
 
-        let mut manifest = AiDeploymentManifest::from_artifacts(
-            &artifacts,
-        ).expect("manifest construction");
+        let mut manifest =
+            AiDeploymentManifest::from_artifacts(&artifacts).expect("manifest construction");
 
-        manifest.add_dependency(
-            ai_id(2),
-            ai_id(1),
-        ).expect("valid dependency");
+        manifest
+            .add_dependency(ai_id(2), ai_id(1))
+            .expect("valid dependency");
 
         manifest.validate().expect("valid dependency graph");
 
-        assert_eq!(
-            manifest.artifacts()[1].dependencies,
-            vec![1]
-        );
+        assert_eq!(manifest.artifacts()[1].dependencies, vec![1]);
     }
 
     #[test]
     fn rejects_dependency_cycles() {
-        let artifacts = vec![
-            sample_artifact(1, 10),
-            sample_artifact(2, 20),
-        ];
+        let artifacts = vec![sample_artifact(1, 10), sample_artifact(2, 20)];
 
-        let mut manifest = AiDeploymentManifest::from_artifacts(
-            &artifacts,
-        ).expect("manifest construction");
+        let mut manifest =
+            AiDeploymentManifest::from_artifacts(&artifacts).expect("manifest construction");
 
-        manifest.add_dependency(
-            ai_id(1),
-            ai_id(2),
-        ).expect("first dependency");
+        manifest
+            .add_dependency(ai_id(1), ai_id(2))
+            .expect("first dependency");
 
-        assert!(
-            manifest.add_dependency(
-                ai_id(2),
-                ai_id(1),
-            ).is_err()
-        );
+        assert!(manifest.add_dependency(ai_id(2), ai_id(1),).is_err());
 
         // The failed second operation must leave the original
         // manifest unchanged.
@@ -1226,30 +1038,21 @@ mod tests {
 
     #[test]
     fn rejects_missing_dependencies() {
-        let artifacts = vec![
-            sample_artifact(1, 10),
-        ];
+        let artifacts = vec![sample_artifact(1, 10)];
 
-        let mut manifest = AiDeploymentManifest::from_artifacts(
-            &artifacts,
-        ).expect("manifest construction");
+        let mut manifest =
+            AiDeploymentManifest::from_artifacts(&artifacts).expect("manifest construction");
 
-        assert!(
-            manifest.add_dependency(
-                ai_id(1),
-                ai_id(99),
-            ).is_err()
-        );
+        assert!(manifest.add_dependency(ai_id(1), ai_id(99),).is_err());
     }
 
     #[test]
     fn supports_metadata() {
         let mut manifest = AiDeploymentManifest::new();
 
-        manifest.insert_metadata(
-            "ai.deployment.environment",
-            "portable",
-        ).expect("metadata insertion");
+        manifest
+            .insert_metadata("ai.deployment.environment", "portable")
+            .expect("metadata insertion");
 
         assert_eq!(
             manifest.metadata("ai.deployment.environment"),
@@ -1261,30 +1064,19 @@ mod tests {
     fn rejects_empty_metadata() {
         let mut manifest = AiDeploymentManifest::new();
 
-        assert!(
-            manifest.insert_metadata(
-                "ai.environment",
-                "",
-            ).is_err()
-        );
+        assert!(manifest.insert_metadata("ai.environment", "",).is_err());
     }
 
     #[test]
     fn serializes_and_deserializes_deterministically() {
-        let artifacts = vec![
-            sample_artifact(2, 20),
-            sample_artifact(1, 10),
-        ];
+        let artifacts = vec![sample_artifact(2, 20), sample_artifact(1, 10)];
 
-        let manifest = AiDeploymentManifest::from_artifacts(
-            &artifacts,
-        ).expect("manifest construction");
+        let manifest =
+            AiDeploymentManifest::from_artifacts(&artifacts).expect("manifest construction");
 
         let json = manifest.to_json().expect("JSON serialization");
 
-        let restored = AiDeploymentManifest::from_json(
-            &json,
-        ).expect("JSON deserialization");
+        let restored = AiDeploymentManifest::from_json(&json).expect("JSON deserialization");
 
         assert_eq!(manifest, restored);
 
@@ -1296,13 +1088,10 @@ mod tests {
 
     #[test]
     fn produces_stable_fingerprints() {
-        let artifacts = vec![
-            sample_artifact(1, 10),
-        ];
+        let artifacts = vec![sample_artifact(1, 10)];
 
-        let manifest = AiDeploymentManifest::from_artifacts(
-            &artifacts,
-        ).expect("manifest construction");
+        let manifest =
+            AiDeploymentManifest::from_artifacts(&artifacts).expect("manifest construction");
 
         assert_eq!(
             manifest.sha256_digest().expect("digest"),
@@ -1314,8 +1103,7 @@ mod tests {
     fn rejects_unknown_schema_versions() {
         let mut manifest = AiDeploymentManifest::new();
 
-        manifest.schema_version =
-            AI_DEPLOYMENT_MANIFEST_SCHEMA_VERSION + 1;
+        manifest.schema_version = AI_DEPLOYMENT_MANIFEST_SCHEMA_VERSION + 1;
 
         assert!(manifest.validate().is_err());
         assert!(manifest.to_json().is_err());
@@ -1325,9 +1113,8 @@ mod tests {
     fn preserves_binary_payload_integrity() {
         let artifact = sample_artifact(1, 10);
 
-        let manifest = AiDeploymentManifest::from_artifacts(
-            &[artifact],
-        ).expect("manifest construction");
+        let manifest =
+            AiDeploymentManifest::from_artifacts(&[artifact]).expect("manifest construction");
 
         let backend = manifest.backend_manifest();
 
@@ -1340,18 +1127,11 @@ mod tests {
     fn supports_large_numeric_identities_without_machine_limits() {
         let large_id = u128::MAX;
 
-        let artifact = sample_artifact(
-            large_id,
-            100,
-        );
+        let artifact = sample_artifact(large_id, 100);
 
-        let manifest = AiDeploymentManifest::from_artifacts(
-            &[artifact],
-        ).expect("large identity must be representable");
+        let manifest = AiDeploymentManifest::from_artifacts(&[artifact])
+            .expect("large identity must be representable");
 
-        assert_eq!(
-            manifest.artifacts()[0].artifact_id,
-            large_id
-        );
+        assert_eq!(manifest.artifacts()[0].artifact_id, large_id);
     }
 }

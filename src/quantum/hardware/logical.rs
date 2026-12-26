@@ -230,8 +230,7 @@ use serde::{Deserialize, Serialize};
 // =============================================================================
 
 /// Stable logical-hardware schema identifier.
-pub const LOGICAL_HARDWARE_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.logical";
+pub const LOGICAL_HARDWARE_SCHEMA_ID: &str = "zamani.quantum.hardware.logical";
 
 /// Current logical-hardware schema version.
 pub const LOGICAL_HARDWARE_SCHEMA_VERSION: u16 = 1;
@@ -289,17 +288,7 @@ pub const MAX_OPERATION_NAME_LENGTH: usize = 256;
 /// logical://provider/backend/q0
 /// logical://provider/backend/logical-0001
 /// ```
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct LogicalQubitId(String);
 
@@ -308,11 +297,7 @@ impl LogicalQubitId {
     pub fn new(value: impl Into<String>) -> Result<Self, LogicalHardwareError> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            MAX_LOGICAL_ID_LENGTH,
-            "logical qubit identifier",
-        )?;
+        validate_identifier(&value, MAX_LOGICAL_ID_LENGTH, "logical qubit identifier")?;
 
         Ok(Self(value))
     }
@@ -357,17 +342,7 @@ impl TryFrom<&str> for LogicalQubitId {
 /// This is deliberately not coupled to `backend.rs::BackendId` so this file
 /// remains independently buildable. Conversion can be added at the integration
 /// boundary without changing this type.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct HardwareReference(String);
 
@@ -376,11 +351,7 @@ impl HardwareReference {
     pub fn new(value: impl Into<String>) -> Result<Self, LogicalHardwareError> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            MAX_REFERENCE_LENGTH,
-            "hardware reference",
-        )?;
+        validate_identifier(&value, MAX_REFERENCE_LENGTH, "hardware reference")?;
 
         Ok(Self(value))
     }
@@ -403,15 +374,7 @@ impl fmt::Display for HardwareReference {
 // =============================================================================
 
 /// A probability in the closed interval `[0, 1]`.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Probability(f64);
 
@@ -439,15 +402,7 @@ impl fmt::Display for Probability {
 ///
 /// This is represented separately from `Probability` to make the semantic
 /// meaning explicit to callers.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct LogicalErrorRate(f64);
 
@@ -478,17 +433,7 @@ impl fmt::Display for LogicalErrorRate {
 }
 
 /// A positive or zero physical-resource count.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct PhysicalQubitCount(u64);
 
@@ -496,13 +441,11 @@ impl PhysicalQubitCount {
     /// Creates a validated physical-qubit count.
     pub fn new(value: u64) -> Result<Self, LogicalHardwareError> {
         if value > MAX_PHYSICAL_QUBITS {
-            return Err(
-                LogicalHardwareError::ResourceLimitExceeded {
-                    resource: "physical qubits",
-                    value,
-                    maximum: MAX_PHYSICAL_QUBITS,
-                },
-            );
+            return Err(LogicalHardwareError::ResourceLimitExceeded {
+                resource: "physical qubits",
+                value,
+                maximum: MAX_PHYSICAL_QUBITS,
+            });
         }
 
         Ok(Self(value))
@@ -516,17 +459,7 @@ impl PhysicalQubitCount {
 }
 
 /// A positive or zero logical-resource count.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct LogicalQubitCount(u64);
 
@@ -534,13 +467,11 @@ impl LogicalQubitCount {
     /// Creates a validated logical-qubit count.
     pub fn new(value: u64) -> Result<Self, LogicalHardwareError> {
         if value > MAX_LOGICAL_QUBITS {
-            return Err(
-                LogicalHardwareError::ResourceLimitExceeded {
-                    resource: "logical qubits",
-                    value,
-                    maximum: MAX_LOGICAL_QUBITS,
-                },
-            );
+            return Err(LogicalHardwareError::ResourceLimitExceeded {
+                resource: "logical qubits",
+                value,
+                maximum: MAX_LOGICAL_QUBITS,
+            });
         }
 
         Ok(Self(value))
@@ -556,17 +487,7 @@ impl LogicalQubitCount {
 /// Positive code distance.
 ///
 /// A distance of zero is never a valid error-correcting code distance.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct CodeDistance(u32);
 
@@ -574,20 +495,14 @@ impl CodeDistance {
     /// Creates a validated code distance.
     pub fn new(value: u32) -> Result<Self, LogicalHardwareError> {
         if value == 0 {
-            return Err(
-                LogicalHardwareError::InvalidCodeDistance {
-                    value,
-                },
-            );
+            return Err(LogicalHardwareError::InvalidCodeDistance { value });
         }
 
         if value > MAX_CODE_DISTANCE {
-            return Err(
-                LogicalHardwareError::CodeDistanceLimitExceeded {
-                    value,
-                    maximum: MAX_CODE_DISTANCE,
-                },
-            );
+            return Err(LogicalHardwareError::CodeDistanceLimitExceeded {
+                value,
+                maximum: MAX_CODE_DISTANCE,
+            });
         }
 
         Ok(Self(value))
@@ -607,18 +522,7 @@ impl CodeDistance {
 /// Fault-tolerant/error-correction code family represented by a backend.
 ///
 /// This enum describes the code architecture, not its decoder algorithm.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum LogicalCodeFamily {
     /// Surface code.
     SurfaceCode,
@@ -685,18 +589,7 @@ impl fmt::Display for LogicalCodeFamily {
 // =============================================================================
 
 /// Physical representation of a logical quantum resource.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum LogicalEncoding {
     /// Encoded qubit constructed from physical qubits.
     QubitCode,
@@ -727,18 +620,7 @@ impl LogicalEncoding {
 // =============================================================================
 
 /// Semantic category of a logical operation.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum LogicalOperationKind {
     /// Logical identity.
     Identity,
@@ -882,14 +764,7 @@ impl fmt::Display for LogicalOperationKind {
 // =============================================================================
 
 /// Provider-neutral description of one logical operation supported by hardware.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalOperation {
     /// Stable operation name.
     name: String,
@@ -931,23 +806,19 @@ impl LogicalOperation {
         )?;
 
         if arity == 0 {
-            return Err(
-                LogicalHardwareError::InvalidArity {
-                    operation: name,
-                    arity,
-                },
-            );
+            return Err(LogicalHardwareError::InvalidArity {
+                operation: name,
+                arity,
+            });
         }
 
         if arity < kind.minimum_arity() {
-            return Err(
-                LogicalHardwareError::ArityTooSmall {
-                    operation: name,
-                    kind,
-                    minimum: kind.minimum_arity(),
-                    actual: arity,
-                },
-            );
+            return Err(LogicalHardwareError::ArityTooSmall {
+                operation: name,
+                kind,
+                minimum: kind.minimum_arity(),
+                actual: arity,
+            });
         }
 
         Ok(Self {
@@ -964,49 +835,34 @@ impl LogicalOperation {
 
     /// Sets fault-tolerant execution metadata.
     #[must_use]
-    pub const fn with_fault_tolerance(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_fault_tolerance(mut self, value: bool) -> Self {
         self.fault_tolerant = value;
         self
     }
 
     /// Sets transversal-operation metadata.
     #[must_use]
-    pub const fn with_transversal(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_transversal(mut self, value: bool) -> Self {
         self.transversal = value;
         self
     }
 
     /// Sets magic-state dependency metadata.
     #[must_use]
-    pub const fn with_magic_state(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_magic_state(mut self, value: bool) -> Self {
         self.requires_magic_state = value;
         self
     }
 
     /// Sets decoder-assistance metadata.
     #[must_use]
-    pub const fn with_decoder_assistance(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_decoder_assistance(mut self, value: bool) -> Self {
         self.decoder_assisted = value;
         self
     }
 
     /// Sets the estimated logical error rate.
-    pub fn with_error_rate(
-        mut self,
-        rate: LogicalErrorRate,
-    ) -> Self {
+    pub fn with_error_rate(mut self, rate: LogicalErrorRate) -> Self {
         self.logical_error_rate = Some(rate);
         self
     }
@@ -1055,9 +911,7 @@ impl LogicalOperation {
 
     /// Returns the advertised logical error rate.
     #[must_use]
-    pub const fn logical_error_rate(
-        &self,
-    ) -> Option<LogicalErrorRate> {
+    pub const fn logical_error_rate(&self) -> Option<LogicalErrorRate> {
         self.logical_error_rate
     }
 }
@@ -1067,14 +921,7 @@ impl LogicalOperation {
 // =============================================================================
 
 /// Provider-neutral description of an encoding/error-correction code.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalCodeDescriptor {
     /// Code family.
     family: LogicalCodeFamily,
@@ -1122,15 +969,11 @@ impl LogicalCodeDescriptor {
         physical_resources_per_block: PhysicalQubitCount,
     ) -> Result<Self, LogicalHardwareError> {
         if logical_qubits_per_block.get() == 0 {
-            return Err(
-                LogicalHardwareError::ZeroLogicalCapacity,
-            );
+            return Err(LogicalHardwareError::ZeroLogicalCapacity);
         }
 
         if physical_resources_per_block.get() == 0 {
-            return Err(
-                LogicalHardwareError::ZeroPhysicalCapacity,
-            );
+            return Err(LogicalHardwareError::ZeroPhysicalCapacity);
         }
 
         Ok(Self {
@@ -1151,70 +994,49 @@ impl LogicalCodeDescriptor {
 
     /// Sets code distance.
     #[must_use]
-    pub fn with_distance(
-        mut self,
-        distance: CodeDistance,
-    ) -> Self {
+    pub fn with_distance(mut self, distance: CodeDistance) -> Self {
         self.distance = Some(distance);
         self
     }
 
     /// Sets fault-tolerance metadata.
     #[must_use]
-    pub const fn with_fault_tolerance(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_fault_tolerance(mut self, value: bool) -> Self {
         self.fault_tolerant = value;
         self
     }
 
     /// Sets active error-correction metadata.
     #[must_use]
-    pub const fn with_active_correction(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_active_correction(mut self, value: bool) -> Self {
         self.active_correction = value;
         self
     }
 
     /// Sets syndrome-extraction metadata.
     #[must_use]
-    pub const fn with_syndrome_extraction(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_syndrome_extraction(mut self, value: bool) -> Self {
         self.syndrome_extraction = value;
         self
     }
 
     /// Sets decoder requirement metadata.
     #[must_use]
-    pub const fn with_decoder_required(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_decoder_required(mut self, value: bool) -> Self {
         self.decoder_required = value;
         self
     }
 
     /// Sets native logical-operation metadata.
     #[must_use]
-    pub const fn with_native_logical_operations(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_native_logical_operations(mut self, value: bool) -> Self {
         self.native_logical_operations = value;
         self
     }
 
     /// Sets the logical error rate.
     #[must_use]
-    pub fn with_logical_error_rate(
-        mut self,
-        rate: LogicalErrorRate,
-    ) -> Self {
+    pub fn with_logical_error_rate(mut self, rate: LogicalErrorRate) -> Self {
         self.logical_error_rate = Some(rate);
         self
     }
@@ -1225,11 +1047,7 @@ impl LogicalCodeDescriptor {
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, LogicalHardwareError> {
-        let key = normalize_name(
-            &key.into(),
-            MAX_METADATA_KEY_LENGTH,
-            "code parameter key",
-        )?;
+        let key = normalize_name(&key.into(), MAX_METADATA_KEY_LENGTH, "code parameter key")?;
 
         let value = normalize_name(
             &value.into(),
@@ -1237,14 +1055,10 @@ impl LogicalCodeDescriptor {
             "code parameter value",
         )?;
 
-        if self.parameters.len() >= MAX_CODE_PARAMETERS
-            && !self.parameters.contains_key(&key)
-        {
-            return Err(
-                LogicalHardwareError::MetadataLimitExceeded {
-                    maximum: MAX_CODE_PARAMETERS,
-                },
-            );
+        if self.parameters.len() >= MAX_CODE_PARAMETERS && !self.parameters.contains_key(&key) {
+            return Err(LogicalHardwareError::MetadataLimitExceeded {
+                maximum: MAX_CODE_PARAMETERS,
+            });
         }
 
         self.parameters.insert(key, value);
@@ -1265,81 +1079,61 @@ impl LogicalCodeDescriptor {
 
     /// Returns logical qubits per code block.
     #[must_use]
-    pub const fn logical_qubits_per_block(
-        &self,
-    ) -> LogicalQubitCount {
+    pub const fn logical_qubits_per_block(&self) -> LogicalQubitCount {
         self.logical_qubits_per_block
     }
 
     /// Returns physical resources per code block.
     #[must_use]
-    pub const fn physical_resources_per_block(
-        &self,
-    ) -> PhysicalQubitCount {
+    pub const fn physical_resources_per_block(&self) -> PhysicalQubitCount {
         self.physical_resources_per_block
     }
 
     /// Returns the code distance.
     #[must_use]
-    pub const fn distance(
-        &self,
-    ) -> Option<CodeDistance> {
+    pub const fn distance(&self) -> Option<CodeDistance> {
         self.distance
     }
 
     /// Returns whether the code is fault tolerant.
     #[must_use]
-    pub const fn is_fault_tolerant(
-        &self,
-    ) -> bool {
+    pub const fn is_fault_tolerant(&self) -> bool {
         self.fault_tolerant
     }
 
     /// Returns whether active correction is required.
     #[must_use]
-    pub const fn active_correction(
-        &self,
-    ) -> bool {
+    pub const fn active_correction(&self) -> bool {
         self.active_correction
     }
 
     /// Returns whether syndrome extraction is required.
     #[must_use]
-    pub const fn syndrome_extraction(
-        &self,
-    ) -> bool {
+    pub const fn syndrome_extraction(&self) -> bool {
         self.syndrome_extraction
     }
 
     /// Returns whether a decoder is required.
     #[must_use]
-    pub const fn decoder_required(
-        &self,
-    ) -> bool {
+    pub const fn decoder_required(&self) -> bool {
         self.decoder_required
     }
 
     /// Returns whether native logical operations are available.
     #[must_use]
-    pub const fn native_logical_operations(
-        &self,
-    ) -> bool {
+    pub const fn native_logical_operations(&self) -> bool {
         self.native_logical_operations
     }
 
     /// Returns the logical error rate.
     #[must_use]
-    pub const fn logical_error_rate(
-        &self,
-    ) -> Option<LogicalErrorRate> {
+    pub const fn logical_error_rate(&self) -> Option<LogicalErrorRate> {
         self.logical_error_rate
     }
 
     /// Returns code parameters.
     #[must_use]
-    pub fn parameters(
-        &self,
-    ) -> &BTreeMap<String, String> {
+    pub fn parameters(&self) -> &BTreeMap<String, String> {
         &self.parameters
     }
 }
@@ -1349,14 +1143,7 @@ impl LogicalCodeDescriptor {
 // =============================================================================
 
 /// Complete logical/fault-tolerant capability advertisement of one backend.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalHardwareCapabilities {
     /// Whether the backend exposes logical qubits.
     logical_qubits: bool,
@@ -1462,13 +1249,9 @@ impl LogicalHardwareCapabilities {
     }
 
     /// Creates a capability profile for a logical backend.
-    pub fn with_capacity(
-        capacity: LogicalQubitCount,
-    ) -> Result<Self, LogicalHardwareError> {
+    pub fn with_capacity(capacity: LogicalQubitCount) -> Result<Self, LogicalHardwareError> {
         if capacity.get() == 0 {
-            return Err(
-                LogicalHardwareError::ZeroLogicalCapacity,
-            );
+            return Err(LogicalHardwareError::ZeroLogicalCapacity);
         }
 
         let mut result = Self::default();
@@ -1479,195 +1262,134 @@ impl LogicalHardwareCapabilities {
 
     /// Enables logical measurement.
     #[must_use]
-    pub const fn with_logical_measurement(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_logical_measurement(mut self, value: bool) -> Self {
         self.logical_measurement = value;
         self
     }
 
     /// Enables logical reset.
     #[must_use]
-    pub const fn with_logical_reset(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_logical_reset(mut self, value: bool) -> Self {
         self.logical_reset = value;
         self
     }
 
     /// Enables native logical operations.
     #[must_use]
-    pub const fn with_native_logical_operations(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_native_logical_operations(mut self, value: bool) -> Self {
         self.native_logical_operations = value;
         self
     }
 
     /// Enables fault tolerance.
     #[must_use]
-    pub const fn with_fault_tolerance(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_fault_tolerance(mut self, value: bool) -> Self {
         self.fault_tolerance = value;
         self
     }
 
     /// Enables syndrome measurement.
     #[must_use]
-    pub const fn with_syndrome_measurement(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_syndrome_measurement(mut self, value: bool) -> Self {
         self.syndrome_measurement = value;
         self
     }
 
     /// Enables decoder execution.
     #[must_use]
-    pub const fn with_decoder_execution(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_decoder_execution(mut self, value: bool) -> Self {
         self.decoder_execution = value;
         self
     }
 
     /// Enables logical error-rate reporting.
     #[must_use]
-    pub const fn with_logical_error_rates(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_logical_error_rates(mut self, value: bool) -> Self {
         self.logical_error_rates = value;
         self
     }
 
     /// Enables logical mapping information.
     #[must_use]
-    pub const fn with_logical_mapping(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_logical_mapping(mut self, value: bool) -> Self {
         self.logical_mapping = value;
         self
     }
 
     /// Enables parallel logical operations.
     #[must_use]
-    pub const fn with_parallel_operations(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_parallel_operations(mut self, value: bool) -> Self {
         self.parallel_logical_operations = value;
         self
     }
 
     /// Enables mid-circuit logical measurement.
     #[must_use]
-    pub const fn with_mid_circuit_measurement(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_mid_circuit_measurement(mut self, value: bool) -> Self {
         self.mid_circuit_logical_measurement = value;
         self
     }
 
     /// Enables logical classical control/feed-forward.
     #[must_use]
-    pub const fn with_classical_control(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_classical_control(mut self, value: bool) -> Self {
         self.logical_classical_control = value;
         self
     }
 
     /// Enables logical state preparation.
     #[must_use]
-    pub const fn with_state_preparation(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_state_preparation(mut self, value: bool) -> Self {
         self.logical_state_preparation = value;
         self
     }
 
     /// Enables fault-tolerant logical operations.
     #[must_use]
-    pub const fn with_fault_tolerant_operations(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_fault_tolerant_operations(mut self, value: bool) -> Self {
         self.fault_tolerant_logical_operations = value;
         self
     }
 
     /// Enables magic-state support.
     #[must_use]
-    pub const fn with_magic_state_support(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_magic_state_support(mut self, value: bool) -> Self {
         self.magic_state_support = value;
         self
     }
 
     /// Enables logical T operations.
     #[must_use]
-    pub const fn with_logical_t(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_logical_t(mut self, value: bool) -> Self {
         self.logical_t = value;
         self
     }
 
     /// Enables logical Clifford operations.
     #[must_use]
-    pub const fn with_logical_clifford(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_logical_clifford(mut self, value: bool) -> Self {
         self.logical_clifford = value;
         self
     }
 
     /// Enables logical non-Clifford operations.
     #[must_use]
-    pub const fn with_logical_non_clifford(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_logical_non_clifford(mut self, value: bool) -> Self {
         self.logical_non_clifford = value;
         self
     }
 
     /// Marks logical-resource metadata as versioned.
     #[must_use]
-    pub const fn with_versioned_resources(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_versioned_resources(mut self, value: bool) -> Self {
         self.versioned_logical_resources = value;
         self
     }
 
     /// Adds a code descriptor.
-    pub fn add_code(
-        &mut self,
-        code: LogicalCodeDescriptor,
-    ) -> Result<(), LogicalHardwareError> {
+    pub fn add_code(&mut self, code: LogicalCodeDescriptor) -> Result<(), LogicalHardwareError> {
         if self.codes.len() >= 1024 {
-            return Err(
-                LogicalHardwareError::CodeDescriptorLimitExceeded {
-                    maximum: 1024,
-                },
-            );
+            return Err(LogicalHardwareError::CodeDescriptorLimitExceeded { maximum: 1024 });
         }
 
         self.codes.push(code);
@@ -1682,21 +1404,15 @@ impl LogicalHardwareCapabilities {
         if self.operations.len() >= MAX_LOGICAL_OPERATIONS
             && !self.operations.contains_key(operation.name())
         {
-            return Err(
-                LogicalHardwareError::OperationLimitExceeded {
-                    maximum: MAX_LOGICAL_OPERATIONS,
-                },
-            );
+            return Err(LogicalHardwareError::OperationLimitExceeded {
+                maximum: MAX_LOGICAL_OPERATIONS,
+            });
         }
 
         let name = operation.name().to_owned();
 
         if self.operations.contains_key(&name) {
-            return Err(
-                LogicalHardwareError::DuplicateOperation {
-                    name,
-                },
-            );
+            return Err(LogicalHardwareError::DuplicateOperation { name });
         }
 
         self.operations.insert(name, operation);
@@ -1711,9 +1427,7 @@ impl LogicalHardwareCapabilities {
 
     /// Returns logical capacity.
     #[must_use]
-    pub const fn logical_qubit_capacity(
-        &self,
-    ) -> LogicalQubitCount {
+    pub const fn logical_qubit_capacity(&self) -> LogicalQubitCount {
         self.logical_qubit_capacity
     }
 
@@ -1731,9 +1445,7 @@ impl LogicalHardwareCapabilities {
 
     /// Returns whether native logical operations are supported.
     #[must_use]
-    pub const fn native_logical_operations(
-        &self,
-    ) -> bool {
+    pub const fn native_logical_operations(&self) -> bool {
         self.native_logical_operations
     }
 
@@ -1769,49 +1481,37 @@ impl LogicalHardwareCapabilities {
 
     /// Returns whether parallel logical operations are supported.
     #[must_use]
-    pub const fn parallel_logical_operations(
-        &self,
-    ) -> bool {
+    pub const fn parallel_logical_operations(&self) -> bool {
         self.parallel_logical_operations
     }
 
     /// Returns whether mid-circuit logical measurement is supported.
     #[must_use]
-    pub const fn mid_circuit_logical_measurement(
-        &self,
-    ) -> bool {
+    pub const fn mid_circuit_logical_measurement(&self) -> bool {
         self.mid_circuit_logical_measurement
     }
 
     /// Returns whether logical classical control is supported.
     #[must_use]
-    pub const fn logical_classical_control(
-        &self,
-    ) -> bool {
+    pub const fn logical_classical_control(&self) -> bool {
         self.logical_classical_control
     }
 
     /// Returns whether logical state preparation is supported.
     #[must_use]
-    pub const fn logical_state_preparation(
-        &self,
-    ) -> bool {
+    pub const fn logical_state_preparation(&self) -> bool {
         self.logical_state_preparation
     }
 
     /// Returns whether fault-tolerant logical operations are supported.
     #[must_use]
-    pub const fn fault_tolerant_logical_operations(
-        &self,
-    ) -> bool {
+    pub const fn fault_tolerant_logical_operations(&self) -> bool {
         self.fault_tolerant_logical_operations
     }
 
     /// Returns whether magic-state support is available.
     #[must_use]
-    pub const fn magic_state_support(
-        &self,
-    ) -> bool {
+    pub const fn magic_state_support(&self) -> bool {
         self.magic_state_support
     }
 
@@ -1829,17 +1529,13 @@ impl LogicalHardwareCapabilities {
 
     /// Returns whether logical non-Clifford operations are supported.
     #[must_use]
-    pub const fn logical_non_clifford(
-        &self,
-    ) -> bool {
+    pub const fn logical_non_clifford(&self) -> bool {
         self.logical_non_clifford
     }
 
     /// Returns whether resource metadata is versioned.
     #[must_use]
-    pub const fn versioned_logical_resources(
-        &self,
-    ) -> bool {
+    pub const fn versioned_logical_resources(&self) -> bool {
         self.versioned_logical_resources
     }
 
@@ -1851,120 +1547,83 @@ impl LogicalHardwareCapabilities {
 
     /// Returns advertised logical operations.
     #[must_use]
-    pub fn operations(
-        &self,
-    ) -> &BTreeMap<String, LogicalOperation> {
+    pub fn operations(&self) -> &BTreeMap<String, LogicalOperation> {
         &self.operations
     }
 
     /// Finds an operation by stable name.
     #[must_use]
-    pub fn operation(
-        &self,
-        name: &str,
-    ) -> Option<&LogicalOperation> {
+    pub fn operation(&self, name: &str) -> Option<&LogicalOperation> {
         self.operations.get(name)
     }
 
     /// Validates the entire capability advertisement.
     pub fn validate(&self) -> Result<(), LogicalHardwareError> {
-        if self.logical_qubits
-            && self.logical_qubit_capacity.get() == 0
-        {
-            return Err(
-                LogicalHardwareError::CapabilityContradiction {
-                    field: "logical_qubit_capacity",
-                    reason: "logical_qubits is true but capacity is zero",
-                },
-            );
+        if self.logical_qubits && self.logical_qubit_capacity.get() == 0 {
+            return Err(LogicalHardwareError::CapabilityContradiction {
+                field: "logical_qubit_capacity",
+                reason: "logical_qubits is true but capacity is zero",
+            });
         }
 
-        if self.fault_tolerance
-            && self.codes.is_empty()
-        {
-            return Err(
-                LogicalHardwareError::CapabilityContradiction {
-                    field: "codes",
-                    reason: "fault tolerance is advertised without a code descriptor",
-                },
-            );
+        if self.fault_tolerance && self.codes.is_empty() {
+            return Err(LogicalHardwareError::CapabilityContradiction {
+                field: "codes",
+                reason: "fault tolerance is advertised without a code descriptor",
+            });
         }
 
-        if self.decoder_execution
-            && !self.syndrome_measurement
-        {
-            return Err(
-                LogicalHardwareError::CapabilityContradiction {
-                    field: "decoder_execution",
-                    reason: "decoder execution requires syndrome measurement capability",
-                },
-            );
+        if self.decoder_execution && !self.syndrome_measurement {
+            return Err(LogicalHardwareError::CapabilityContradiction {
+                field: "decoder_execution",
+                reason: "decoder execution requires syndrome measurement capability",
+            });
         }
 
-        if self.logical_t
-            && !self.logical_non_clifford
-        {
-            return Err(
-                LogicalHardwareError::CapabilityContradiction {
-                    field: "logical_t",
-                    reason: "logical T requires logical non-Clifford capability",
-                },
-            );
+        if self.logical_t && !self.logical_non_clifford {
+            return Err(LogicalHardwareError::CapabilityContradiction {
+                field: "logical_t",
+                reason: "logical T requires logical non-Clifford capability",
+            });
         }
 
-        if self.fault_tolerant_logical_operations
-            && !self.fault_tolerance
-        {
-            return Err(
-                LogicalHardwareError::CapabilityContradiction {
-                    field: "fault_tolerant_logical_operations",
-                    reason: "fault-tolerant logical operations require fault tolerance",
-                },
-            );
+        if self.fault_tolerant_logical_operations && !self.fault_tolerance {
+            return Err(LogicalHardwareError::CapabilityContradiction {
+                field: "fault_tolerant_logical_operations",
+                reason: "fault-tolerant logical operations require fault tolerance",
+            });
         }
 
         for code in &self.codes {
             if code.logical_qubits_per_block().get() == 0
                 || code.physical_resources_per_block().get() == 0
             {
-                return Err(
-                    LogicalHardwareError::InvalidCodeDescriptor,
-                );
+                return Err(LogicalHardwareError::InvalidCodeDescriptor);
             }
         }
 
         for operation in self.operations.values() {
             if operation.arity() == 0 {
-                return Err(
-                    LogicalHardwareError::InvalidArity {
-                        operation: operation.name().to_owned(),
-                        arity: 0,
-                    },
-                );
+                return Err(LogicalHardwareError::InvalidArity {
+                    operation: operation.name().to_owned(),
+                    arity: 0,
+                });
             }
 
-            if operation.is_fault_tolerant()
-                && !self.fault_tolerance
-            {
-                return Err(
-                    LogicalHardwareError::CapabilityContradiction {
-                        field: "operations",
-                        reason:
-                            "a fault-tolerant operation is advertised without backend fault tolerance",
-                    },
-                );
+            if operation.is_fault_tolerant() && !self.fault_tolerance {
+                return Err(LogicalHardwareError::CapabilityContradiction {
+                    field: "operations",
+                    reason:
+                        "a fault-tolerant operation is advertised without backend fault tolerance",
+                });
             }
 
-            if operation.requires_magic_state()
-                && !self.magic_state_support
-            {
-                return Err(
-                    LogicalHardwareError::CapabilityContradiction {
-                        field: "operations",
-                        reason:
-                            "an operation requires magic states but magic-state support is disabled",
-                    },
-                );
+            if operation.requires_magic_state() && !self.magic_state_support {
+                return Err(LogicalHardwareError::CapabilityContradiction {
+                    field: "operations",
+                    reason:
+                        "an operation requires magic states but magic-state support is disabled",
+                });
             }
         }
 
@@ -1977,14 +1636,7 @@ impl LogicalHardwareCapabilities {
 // =============================================================================
 
 /// A concrete logical-qubit resource exposed by a backend.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalQubitResource {
     /// Stable logical-qubit identity.
     id: LogicalQubitId,
@@ -2021,8 +1673,7 @@ impl LogicalQubitResource {
         hardware: HardwareReference,
         code: LogicalCodeDescriptor,
     ) -> Result<Self, LogicalHardwareError> {
-        let physical_count =
-            code.physical_resources_per_block();
+        let physical_count = code.physical_resources_per_block();
 
         Ok(Self {
             id,
@@ -2045,27 +1696,17 @@ impl LogicalQubitResource {
         mut self,
         ids: Vec<String>,
     ) -> Result<Self, LogicalHardwareError> {
-        if ids.len() as u64
-            != self.physical_resource_count.get()
-        {
-            return Err(
-                LogicalHardwareError::PhysicalResourceCountMismatch {
-                    expected: self
-                        .physical_resource_count
-                        .get(),
-                    actual: ids.len() as u64,
-                },
-            );
+        if ids.len() as u64 != self.physical_resource_count.get() {
+            return Err(LogicalHardwareError::PhysicalResourceCountMismatch {
+                expected: self.physical_resource_count.get(),
+                actual: ids.len() as u64,
+            });
         }
 
         let mut normalized = Vec::with_capacity(ids.len());
 
         for id in ids {
-            let id = normalize_name(
-                &id,
-                MAX_REFERENCE_LENGTH,
-                "physical resource identifier",
-            )?;
+            let id = normalize_name(&id, MAX_REFERENCE_LENGTH, "physical resource identifier")?;
 
             normalized.push(id);
         }
@@ -2076,30 +1717,21 @@ impl LogicalQubitResource {
 
     /// Sets the current logical error rate.
     #[must_use]
-    pub fn with_error_rate(
-        mut self,
-        rate: LogicalErrorRate,
-    ) -> Self {
+    pub fn with_error_rate(mut self, rate: LogicalErrorRate) -> Self {
         self.logical_error_rate = Some(rate);
         self
     }
 
     /// Sets availability.
     #[must_use]
-    pub const fn with_available(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_available(mut self, value: bool) -> Self {
         self.available = value;
         self
     }
 
     /// Sets reservation state.
     #[must_use]
-    pub const fn with_reserved(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_reserved(mut self, value: bool) -> Self {
         self.reserved = value;
         self
     }
@@ -2124,25 +1756,19 @@ impl LogicalQubitResource {
 
     /// Returns the physical resource count.
     #[must_use]
-    pub const fn physical_resource_count(
-        &self,
-    ) -> PhysicalQubitCount {
+    pub const fn physical_resource_count(&self) -> PhysicalQubitCount {
         self.physical_resource_count
     }
 
     /// Returns physical resource identifiers.
     #[must_use]
-    pub fn physical_resource_ids(
-        &self,
-    ) -> &[String] {
+    pub fn physical_resource_ids(&self) -> &[String] {
         &self.physical_resource_ids
     }
 
     /// Returns the logical error rate.
     #[must_use]
-    pub const fn logical_error_rate(
-        &self,
-    ) -> Option<LogicalErrorRate> {
+    pub const fn logical_error_rate(&self) -> Option<LogicalErrorRate> {
         self.logical_error_rate
     }
 
@@ -2167,31 +1793,20 @@ impl LogicalQubitResource {
     /// Validates the complete resource.
     pub fn validate(&self) -> Result<(), LogicalHardwareError> {
         if self.code.logical_qubits_per_block().get() == 0 {
-            return Err(
-                LogicalHardwareError::ZeroLogicalCapacity,
-            );
+            return Err(LogicalHardwareError::ZeroLogicalCapacity);
         }
 
         if self.physical_resource_count.get() == 0 {
-            return Err(
-                LogicalHardwareError::ZeroPhysicalCapacity,
-            );
+            return Err(LogicalHardwareError::ZeroPhysicalCapacity);
         }
 
         if !self.physical_resource_ids.is_empty()
-            && self.physical_resource_ids.len() as u64
-                != self.physical_resource_count.get()
+            && self.physical_resource_ids.len() as u64 != self.physical_resource_count.get()
         {
-            return Err(
-                LogicalHardwareError::PhysicalResourceCountMismatch {
-                    expected: self
-                        .physical_resource_count
-                        .get(),
-                    actual: self
-                        .physical_resource_ids
-                        .len() as u64,
-                },
-            );
+            return Err(LogicalHardwareError::PhysicalResourceCountMismatch {
+                expected: self.physical_resource_count.get(),
+                actual: self.physical_resource_ids.len() as u64,
+            });
         }
 
         if self.reserved && !self.available {
@@ -2208,14 +1823,7 @@ impl LogicalQubitResource {
 // =============================================================================
 
 /// Resource estimate for executing a logical workload.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalResourceEstimate {
     /// Required logical qubits.
     required_logical_qubits: LogicalQubitCount,
@@ -2251,15 +1859,11 @@ impl LogicalResourceEstimate {
         )?;
 
         if required_logical_qubits.get() == 0 {
-            return Err(
-                LogicalHardwareError::ZeroLogicalCapacity,
-            );
+            return Err(LogicalHardwareError::ZeroLogicalCapacity);
         }
 
         if estimated_physical_resources.get() == 0 {
-            return Err(
-                LogicalHardwareError::ZeroPhysicalCapacity,
-            );
+            return Err(LogicalHardwareError::ZeroPhysicalCapacity);
         }
 
         Ok(Self {
@@ -2274,53 +1878,39 @@ impl LogicalResourceEstimate {
 
     /// Adds code-distance information.
     #[must_use]
-    pub fn with_code_distance(
-        mut self,
-        distance: CodeDistance,
-    ) -> Self {
+    pub fn with_code_distance(mut self, distance: CodeDistance) -> Self {
         self.code_distance = Some(distance);
         self
     }
 
     /// Adds an estimated logical error rate.
     #[must_use]
-    pub fn with_error_rate(
-        mut self,
-        rate: LogicalErrorRate,
-    ) -> Self {
+    pub fn with_error_rate(mut self, rate: LogicalErrorRate) -> Self {
         self.estimated_logical_error_rate = Some(rate);
         self
     }
 
     /// Returns required logical qubits.
     #[must_use]
-    pub const fn required_logical_qubits(
-        &self,
-    ) -> LogicalQubitCount {
+    pub const fn required_logical_qubits(&self) -> LogicalQubitCount {
         self.required_logical_qubits
     }
 
     /// Returns estimated physical resources.
     #[must_use]
-    pub const fn estimated_physical_resources(
-        &self,
-    ) -> PhysicalQubitCount {
+    pub const fn estimated_physical_resources(&self) -> PhysicalQubitCount {
         self.estimated_physical_resources
     }
 
     /// Returns code distance.
     #[must_use]
-    pub const fn code_distance(
-        &self,
-    ) -> Option<CodeDistance> {
+    pub const fn code_distance(&self) -> Option<CodeDistance> {
         self.code_distance
     }
 
     /// Returns estimated logical error rate.
     #[must_use]
-    pub const fn estimated_logical_error_rate(
-        &self,
-    ) -> Option<LogicalErrorRate> {
+    pub const fn estimated_logical_error_rate(&self) -> Option<LogicalErrorRate> {
         self.estimated_logical_error_rate
     }
 
@@ -2344,14 +1934,7 @@ impl LogicalResourceEstimate {
 /// Requirements imposed by a logical quantum workload.
 ///
 /// This type is deliberately independent of any backend implementation.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalWorkloadRequirements {
     /// Required logical qubit count.
     logical_qubits: LogicalQubitCount,
@@ -2404,13 +1987,9 @@ pub struct LogicalWorkloadRequirements {
 
 impl LogicalWorkloadRequirements {
     /// Creates requirements for a logical workload.
-    pub fn new(
-        logical_qubits: LogicalQubitCount,
-    ) -> Result<Self, LogicalHardwareError> {
+    pub fn new(logical_qubits: LogicalQubitCount) -> Result<Self, LogicalHardwareError> {
         if logical_qubits.get() == 0 {
-            return Err(
-                LogicalHardwareError::ZeroLogicalCapacity,
-            );
+            return Err(LogicalHardwareError::ZeroLogicalCapacity);
         }
 
         Ok(Self {
@@ -2435,130 +2014,91 @@ impl LogicalWorkloadRequirements {
 
     /// Requires a particular code family.
     #[must_use]
-    pub const fn with_code_family(
-        mut self,
-        family: LogicalCodeFamily,
-    ) -> Self {
+    pub const fn with_code_family(mut self, family: LogicalCodeFamily) -> Self {
         self.required_code_family = Some(family);
         self
     }
 
     /// Requires a minimum code distance.
     #[must_use]
-    pub const fn with_minimum_distance(
-        mut self,
-        distance: CodeDistance,
-    ) -> Self {
+    pub const fn with_minimum_distance(mut self, distance: CodeDistance) -> Self {
         self.minimum_code_distance = Some(distance);
         self
     }
 
     /// Requires fault tolerance.
     #[must_use]
-    pub const fn with_fault_tolerance(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_fault_tolerance(mut self, value: bool) -> Self {
         self.fault_tolerant = value;
         self
     }
 
     /// Requires logical measurement.
     #[must_use]
-    pub const fn with_measurement(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_measurement(mut self, value: bool) -> Self {
         self.logical_measurement = value;
         self
     }
 
     /// Requires logical reset.
     #[must_use]
-    pub const fn with_reset(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_reset(mut self, value: bool) -> Self {
         self.logical_reset = value;
         self
     }
 
     /// Requires mid-circuit measurement.
     #[must_use]
-    pub const fn with_mid_circuit_measurement(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_mid_circuit_measurement(mut self, value: bool) -> Self {
         self.mid_circuit_measurement = value;
         self
     }
 
     /// Requires classical feed-forward.
     #[must_use]
-    pub const fn with_classical_control(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_classical_control(mut self, value: bool) -> Self {
         self.classical_control = value;
         self
     }
 
     /// Requires decoder execution.
     #[must_use]
-    pub const fn with_decoder_execution(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_decoder_execution(mut self, value: bool) -> Self {
         self.decoder_execution = value;
         self
     }
 
     /// Requires syndrome measurement.
     #[must_use]
-    pub const fn with_syndrome_measurement(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_syndrome_measurement(mut self, value: bool) -> Self {
         self.syndrome_measurement = value;
         self
     }
 
     /// Requires magic-state support.
     #[must_use]
-    pub const fn with_magic_state_support(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_magic_state_support(mut self, value: bool) -> Self {
         self.magic_state_support = value;
         self
     }
 
     /// Requires logical T.
     #[must_use]
-    pub const fn with_logical_t(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_logical_t(mut self, value: bool) -> Self {
         self.logical_t = value;
         self
     }
 
     /// Requires logical Clifford operations.
     #[must_use]
-    pub const fn with_logical_clifford(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_logical_clifford(mut self, value: bool) -> Self {
         self.logical_clifford = value;
         self
     }
 
     /// Requires logical non-Clifford operations.
     #[must_use]
-    pub const fn with_logical_non_clifford(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_logical_non_clifford(mut self, value: bool) -> Self {
         self.logical_non_clifford = value;
         self
     }
@@ -2574,15 +2114,12 @@ impl LogicalWorkloadRequirements {
             "required logical operation",
         )?;
 
-        if self.required_operations.len()
-            >= MAX_LOGICAL_OPERATIONS
+        if self.required_operations.len() >= MAX_LOGICAL_OPERATIONS
             && !self.required_operations.contains(&name)
         {
-            return Err(
-                LogicalHardwareError::OperationLimitExceeded {
-                    maximum: MAX_LOGICAL_OPERATIONS,
-                },
-            );
+            return Err(LogicalHardwareError::OperationLimitExceeded {
+                maximum: MAX_LOGICAL_OPERATIONS,
+            });
         }
 
         if !self.required_operations.contains(&name) {
@@ -2595,139 +2132,104 @@ impl LogicalWorkloadRequirements {
 
     /// Sets the maximum tolerated logical error rate.
     #[must_use]
-    pub const fn with_maximum_error_rate(
-        mut self,
-        rate: LogicalErrorRate,
-    ) -> Self {
+    pub const fn with_maximum_error_rate(mut self, rate: LogicalErrorRate) -> Self {
         self.maximum_logical_error_rate = Some(rate);
         self
     }
 
     /// Returns required logical qubits.
     #[must_use]
-    pub const fn logical_qubits(
-        &self,
-    ) -> LogicalQubitCount {
+    pub const fn logical_qubits(&self) -> LogicalQubitCount {
         self.logical_qubits
     }
 
     /// Returns required code family.
     #[must_use]
-    pub const fn required_code_family(
-        &self,
-    ) -> Option<LogicalCodeFamily> {
+    pub const fn required_code_family(&self) -> Option<LogicalCodeFamily> {
         self.required_code_family
     }
 
     /// Returns minimum code distance.
     #[must_use]
-    pub const fn minimum_code_distance(
-        &self,
-    ) -> Option<CodeDistance> {
+    pub const fn minimum_code_distance(&self) -> Option<CodeDistance> {
         self.minimum_code_distance
     }
 
     /// Returns whether fault tolerance is required.
     #[must_use]
-    pub const fn fault_tolerant(
-        &self,
-    ) -> bool {
+    pub const fn fault_tolerant(&self) -> bool {
         self.fault_tolerant
     }
 
     /// Returns whether logical measurement is required.
     #[must_use]
-    pub const fn logical_measurement(
-        &self,
-    ) -> bool {
+    pub const fn logical_measurement(&self) -> bool {
         self.logical_measurement
     }
 
     /// Returns whether logical reset is required.
     #[must_use]
-    pub const fn logical_reset(
-        &self,
-    ) -> bool {
+    pub const fn logical_reset(&self) -> bool {
         self.logical_reset
     }
 
     /// Returns whether mid-circuit logical measurement is required.
     #[must_use]
-    pub const fn mid_circuit_measurement(
-        &self,
-    ) -> bool {
+    pub const fn mid_circuit_measurement(&self) -> bool {
         self.mid_circuit_measurement
     }
 
     /// Returns whether classical control is required.
     #[must_use]
-    pub const fn classical_control(
-        &self,
-    ) -> bool {
+    pub const fn classical_control(&self) -> bool {
         self.classical_control
     }
 
     /// Returns whether decoder execution is required.
     #[must_use]
-    pub const fn decoder_execution(
-        &self,
-    ) -> bool {
+    pub const fn decoder_execution(&self) -> bool {
         self.decoder_execution
     }
 
     /// Returns whether syndrome measurement is required.
     #[must_use]
-    pub const fn syndrome_measurement(
-        &self,
-    ) -> bool {
+    pub const fn syndrome_measurement(&self) -> bool {
         self.syndrome_measurement
     }
 
     /// Returns whether magic-state support is required.
     #[must_use]
-    pub const fn magic_state_support(
-        &self,
-    ) -> bool {
+    pub const fn magic_state_support(&self) -> bool {
         self.magic_state_support
     }
 
     /// Returns whether logical T is required.
     #[must_use]
-    pub const fn logical_t(
-        &self,
-    ) -> bool {
+    pub const fn logical_t(&self) -> bool {
         self.logical_t
     }
 
     /// Returns whether logical Clifford support is required.
     #[must_use]
-    pub const fn logical_clifford(
-        &self,
-    ) -> bool {
+    pub const fn logical_clifford(&self) -> bool {
         self.logical_clifford
     }
 
     /// Returns whether logical non-Clifford support is required.
     #[must_use]
-    pub const fn logical_non_clifford(
-        &self,
-    ) -> bool {
+    pub const fn logical_non_clifford(&self) -> bool {
         self.logical_non_clifford
     }
 
     /// Returns required operations in deterministic order.
     #[must_use]
-    pub fn required_operations(
-        &self,
-    ) -> &[String] {
+    pub fn required_operations(&self) -> &[String] {
         &self.required_operations
     }
 
     /// Returns the maximum tolerated logical error rate.
     #[must_use]
-    pub const fn maximum_logical_error_rate(
-        &self,
-    ) -> Option<LogicalErrorRate> {
+    pub const fn maximum_logical_error_rate(&self) -> Option<LogicalErrorRate> {
         self.maximum_logical_error_rate
     }
 }
@@ -2737,14 +2239,7 @@ impl LogicalWorkloadRequirements {
 // =============================================================================
 
 /// Result of comparing logical workload requirements with hardware.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LogicalCompatibility {
     /// Hardware satisfies all requirements.
     Compatible,
@@ -2762,45 +2257,25 @@ pub enum LogicalCompatibility {
 impl LogicalCompatibility {
     /// Returns whether execution is directly possible.
     #[must_use]
-    pub const fn is_compatible(
-        self,
-    ) -> bool {
-        matches!(
-            self,
-            Self::Compatible
-                | Self::CompatibleWithWarnings
-        )
+    pub const fn is_compatible(self) -> bool {
+        matches!(self, Self::Compatible | Self::CompatibleWithWarnings)
     }
 
     /// Returns whether transformation is required.
     #[must_use]
-    pub const fn requires_transformation(
-        self,
-    ) -> bool {
-        matches!(
-            self,
-            Self::RequiresTransformation
-        )
+    pub const fn requires_transformation(self) -> bool {
+        matches!(self, Self::RequiresTransformation)
     }
 
     /// Returns whether execution is impossible under the supplied contract.
     #[must_use]
-    pub const fn is_incompatible(
-        self,
-    ) -> bool {
+    pub const fn is_incompatible(self) -> bool {
         matches!(self, Self::Incompatible)
     }
 }
 
 /// One compatibility diagnostic.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalCompatibilityDiagnostic {
     /// Stable diagnostic code.
     pub code: &'static str,
@@ -2813,10 +2288,7 @@ pub struct LogicalCompatibilityDiagnostic {
 }
 
 impl LogicalCompatibilityDiagnostic {
-    fn blocking(
-        code: &'static str,
-        message: impl Into<String>,
-    ) -> Self {
+    fn blocking(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
@@ -2824,10 +2296,7 @@ impl LogicalCompatibilityDiagnostic {
         }
     }
 
-    fn warning(
-        code: &'static str,
-        message: impl Into<String>,
-    ) -> Self {
+    fn warning(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
@@ -2837,14 +2306,7 @@ impl LogicalCompatibilityDiagnostic {
 }
 
 /// Complete compatibility report.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalCompatibilityReport {
     /// Final compatibility classification.
     pub status: LogicalCompatibility,
@@ -2858,16 +2320,12 @@ impl LogicalCompatibilityReport {
     #[must_use]
     pub fn new(
         status: LogicalCompatibility,
-        mut diagnostics: Vec<
-            LogicalCompatibilityDiagnostic,
-        >,
+        mut diagnostics: Vec<LogicalCompatibilityDiagnostic>,
     ) -> Self {
         diagnostics.sort_by(|left, right| {
             left.code
                 .cmp(right.code)
-                .then_with(|| {
-                    left.message.cmp(&right.message)
-                })
+                .then_with(|| left.message.cmp(&right.message))
         });
 
         Self {
@@ -2878,9 +2336,7 @@ impl LogicalCompatibilityReport {
 
     /// Returns whether the workload is executable without transformation.
     #[must_use]
-    pub const fn is_compatible(
-        &self,
-    ) -> bool {
+    pub const fn is_compatible(&self) -> bool {
         self.status.is_compatible()
     }
 }
@@ -2894,237 +2350,152 @@ pub fn check_compatibility(
     let mut diagnostics = Vec::new();
 
     if let Err(error) = capabilities.validate() {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-HARDWARE-INVALID",
-                error.to_string(),
-            ),
-        );
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-HARDWARE-INVALID",
+            error.to_string(),
+        ));
 
-        return LogicalCompatibilityReport::new(
-            LogicalCompatibility::Incompatible,
-            diagnostics,
-        );
+        return LogicalCompatibilityReport::new(LogicalCompatibility::Incompatible, diagnostics);
     }
 
-    if capabilities.logical_qubit_capacity().get()
-        < requirements.logical_qubits().get()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-QUBIT-CAPACITY",
+    if capabilities.logical_qubit_capacity().get() < requirements.logical_qubits().get() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-QUBIT-CAPACITY",
+            format!(
+                "workload requires {} logical qubits but backend exposes {}",
+                requirements.logical_qubits().get(),
+                capabilities.logical_qubit_capacity().get()
+            ),
+        ));
+    }
+
+    if requirements.logical_measurement() && !capabilities.logical_measurement() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-MEASUREMENT",
+            "logical measurement is required but unsupported",
+        ));
+    }
+
+    if requirements.logical_reset() && !capabilities.logical_reset() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-RESET",
+            "logical reset is required but unsupported",
+        ));
+    }
+
+    if requirements.mid_circuit_measurement() && !capabilities.mid_circuit_logical_measurement() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-MID-CIRCUIT-MEASUREMENT",
+            "mid-circuit logical measurement is required but unsupported",
+        ));
+    }
+
+    if requirements.classical_control() && !capabilities.logical_classical_control() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-CLASSICAL-CONTROL",
+            "logical classical feed-forward is required but unsupported",
+        ));
+    }
+
+    if requirements.decoder_execution() && !capabilities.decoder_execution() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-DECODER",
+            "decoder execution is required but unsupported",
+        ));
+    }
+
+    if requirements.syndrome_measurement() && !capabilities.syndrome_measurement() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-SYNDROME",
+            "syndrome measurement is required but unsupported",
+        ));
+    }
+
+    if requirements.fault_tolerant() && !capabilities.fault_tolerance() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "FAULT-TOLERANCE",
+            "fault-tolerant execution is required but unsupported",
+        ));
+    }
+
+    if requirements.magic_state_support() && !capabilities.magic_state_support() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "MAGIC-STATE",
+            "magic-state support is required but unsupported",
+        ));
+    }
+
+    if requirements.logical_t() && !capabilities.logical_t() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-T",
+            "logical T operation is required but unsupported",
+        ));
+    }
+
+    if requirements.logical_clifford() && !capabilities.logical_clifford() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-CLIFFORD",
+            "logical Clifford operations are required but unsupported",
+        ));
+    }
+
+    if requirements.logical_non_clifford() && !capabilities.logical_non_clifford() {
+        diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+            "LOGICAL-NON-CLIFFORD",
+            "logical non-Clifford operations are required but unsupported",
+        ));
+    }
+
+    if let Some(required_family) = requirements.required_code_family() {
+        let found = capabilities
+            .codes()
+            .iter()
+            .any(|code| code.family() == required_family);
+
+        if !found {
+            diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+                "LOGICAL-CODE-FAMILY",
                 format!(
-                    "workload requires {} logical qubits but backend exposes {}",
-                    requirements.logical_qubits().get(),
-                    capabilities
-                        .logical_qubit_capacity()
-                        .get()
+                    "required code family '{}' is not advertised",
+                    required_family
                 ),
-            ),
-        );
-    }
-
-    if requirements.logical_measurement()
-        && !capabilities.logical_measurement()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-MEASUREMENT",
-                "logical measurement is required but unsupported",
-            ),
-        );
-    }
-
-    if requirements.logical_reset()
-        && !capabilities.logical_reset()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-RESET",
-                "logical reset is required but unsupported",
-            ),
-        );
-    }
-
-    if requirements.mid_circuit_measurement()
-        && !capabilities
-            .mid_circuit_logical_measurement()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-MID-CIRCUIT-MEASUREMENT",
-                "mid-circuit logical measurement is required but unsupported",
-            ),
-        );
-    }
-
-    if requirements.classical_control()
-        && !capabilities.logical_classical_control()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-CLASSICAL-CONTROL",
-                "logical classical feed-forward is required but unsupported",
-            ),
-        );
-    }
-
-    if requirements.decoder_execution()
-        && !capabilities.decoder_execution()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-DECODER",
-                "decoder execution is required but unsupported",
-            ),
-        );
-    }
-
-    if requirements.syndrome_measurement()
-        && !capabilities.syndrome_measurement()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-SYNDROME",
-                "syndrome measurement is required but unsupported",
-            ),
-        );
-    }
-
-    if requirements.fault_tolerant()
-        && !capabilities.fault_tolerance()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "FAULT-TOLERANCE",
-                "fault-tolerant execution is required but unsupported",
-            ),
-        );
-    }
-
-    if requirements.magic_state_support()
-        && !capabilities.magic_state_support()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "MAGIC-STATE",
-                "magic-state support is required but unsupported",
-            ),
-        );
-    }
-
-    if requirements.logical_t()
-        && !capabilities.logical_t()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-T",
-                "logical T operation is required but unsupported",
-            ),
-        );
-    }
-
-    if requirements.logical_clifford()
-        && !capabilities.logical_clifford()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-CLIFFORD",
-                "logical Clifford operations are required but unsupported",
-            ),
-        );
-    }
-
-    if requirements.logical_non_clifford()
-        && !capabilities.logical_non_clifford()
-    {
-        diagnostics.push(
-            LogicalCompatibilityDiagnostic::blocking(
-                "LOGICAL-NON-CLIFFORD",
-                "logical non-Clifford operations are required but unsupported",
-            ),
-        );
-    }
-
-    if let Some(required_family) =
-        requirements.required_code_family()
-    {
-        let found = capabilities
-            .codes()
-            .iter()
-            .any(|code| {
-                code.family() == required_family
-            });
-
-        if !found {
-            diagnostics.push(
-                LogicalCompatibilityDiagnostic::blocking(
-                    "LOGICAL-CODE-FAMILY",
-                    format!(
-                        "required code family '{}' is not advertised",
-                        required_family
-                    ),
-                ),
-            );
+            ));
         }
     }
 
-    if let Some(required_distance) =
-        requirements.minimum_code_distance()
-    {
-        let found = capabilities
-            .codes()
-            .iter()
-            .any(|code| {
-                code.distance()
-                    .map(|distance| {
-                        distance.get()
-                            >= required_distance.get()
-                    })
-                    .unwrap_or(false)
-            });
+    if let Some(required_distance) = requirements.minimum_code_distance() {
+        let found = capabilities.codes().iter().any(|code| {
+            code.distance()
+                .map(|distance| distance.get() >= required_distance.get())
+                .unwrap_or(false)
+        });
 
         if !found {
-            diagnostics.push(
-                LogicalCompatibilityDiagnostic::blocking(
-                    "LOGICAL-CODE-DISTANCE",
-                    format!(
-                        "no advertised code satisfies minimum distance {}",
-                        required_distance.get()
-                    ),
+            diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+                "LOGICAL-CODE-DISTANCE",
+                format!(
+                    "no advertised code satisfies minimum distance {}",
+                    required_distance.get()
                 ),
-            );
+            ));
         }
     }
 
-    for operation in
-        requirements.required_operations()
-    {
+    for operation in requirements.required_operations() {
         match capabilities.operation(operation) {
             Some(_) => {}
-            None => diagnostics.push(
-                LogicalCompatibilityDiagnostic::blocking(
-                    "LOGICAL-OPERATION",
-                    format!(
-                        "required logical operation '{}' is unsupported",
-                        operation
-                    ),
-                ),
-            ),
+            None => diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+                "LOGICAL-OPERATION",
+                format!("required logical operation '{}' is unsupported", operation),
+            )),
         }
     }
 
-    if let Some(maximum) =
-        requirements.maximum_logical_error_rate()
-    {
-        let advertised_rates: Vec<
-            LogicalErrorRate,
-        > = capabilities
+    if let Some(maximum) = requirements.maximum_logical_error_rate() {
+        let advertised_rates: Vec<LogicalErrorRate> = capabilities
             .codes()
             .iter()
-            .filter_map(|code| {
-                code.logical_error_rate()
-            })
+            .filter_map(|code| code.logical_error_rate())
             .collect();
 
         if advertised_rates.is_empty() {
@@ -3138,25 +2509,19 @@ pub fn check_compatibility(
             .iter()
             .any(|rate| rate.get() <= maximum.get())
         {
-            diagnostics.push(
-                LogicalCompatibilityDiagnostic::blocking(
-                    "LOGICAL-ERROR-RATE",
-                    format!(
-                        "no advertised logical resource satisfies maximum logical error rate {}",
-                        maximum.get()
-                    ),
+            diagnostics.push(LogicalCompatibilityDiagnostic::blocking(
+                "LOGICAL-ERROR-RATE",
+                format!(
+                    "no advertised logical resource satisfies maximum logical error rate {}",
+                    maximum.get()
                 ),
-            );
+            ));
         }
     }
 
-    let has_blocking = diagnostics
-        .iter()
-        .any(|diagnostic| diagnostic.blocking);
+    let has_blocking = diagnostics.iter().any(|diagnostic| diagnostic.blocking);
 
-    let has_warning = diagnostics
-        .iter()
-        .any(|diagnostic| !diagnostic.blocking);
+    let has_warning = diagnostics.iter().any(|diagnostic| !diagnostic.blocking);
 
     let status = if has_blocking {
         LogicalCompatibility::Incompatible
@@ -3166,10 +2531,7 @@ pub fn check_compatibility(
         LogicalCompatibility::Compatible
     };
 
-    LogicalCompatibilityReport::new(
-        status,
-        diagnostics,
-    )
+    LogicalCompatibilityReport::new(status, diagnostics)
 }
 
 // =============================================================================
@@ -3177,14 +2539,7 @@ pub fn check_compatibility(
 // =============================================================================
 
 /// Provider-neutral request to execute a logical workload.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalExecutionRequest {
     /// Target hardware.
     hardware: HardwareReference,
@@ -3204,10 +2559,7 @@ pub struct LogicalExecutionRequest {
 
 impl LogicalExecutionRequest {
     /// Creates a request.
-    pub fn new(
-        hardware: HardwareReference,
-        requirements: LogicalWorkloadRequirements,
-    ) -> Self {
+    pub fn new(hardware: HardwareReference, requirements: LogicalWorkloadRequirements) -> Self {
         Self {
             hardware,
             requirements,
@@ -3222,16 +2574,13 @@ impl LogicalExecutionRequest {
         mut self,
         ids: Vec<LogicalQubitId>,
     ) -> Result<Self, LogicalHardwareError> {
-        let required =
-            self.requirements.logical_qubits().get();
+        let required = self.requirements.logical_qubits().get();
 
         if ids.len() as u64 != required {
-            return Err(
-                LogicalHardwareError::LogicalAllocationMismatch {
-                    expected: required,
-                    actual: ids.len() as u64,
-                },
-            );
+            return Err(LogicalHardwareError::LogicalAllocationMismatch {
+                expected: required,
+                actual: ids.len() as u64,
+            });
         }
 
         self.logical_qubits = ids;
@@ -3242,20 +2591,14 @@ impl LogicalExecutionRequest {
 
     /// Controls automatic allocation.
     #[must_use]
-    pub const fn with_automatic_allocation(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_automatic_allocation(mut self, value: bool) -> Self {
         self.automatic_allocation = value;
         self
     }
 
     /// Controls mandatory pre-execution validation.
     #[must_use]
-    pub const fn with_validation(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_validation(mut self, value: bool) -> Self {
         self.require_validation = value;
         self
     }
@@ -3268,64 +2611,43 @@ impl LogicalExecutionRequest {
 
     /// Returns requirements.
     #[must_use]
-    pub fn requirements(
-        &self,
-    ) -> &LogicalWorkloadRequirements {
+    pub fn requirements(&self) -> &LogicalWorkloadRequirements {
         &self.requirements
     }
 
     /// Returns explicit logical-qubit allocation.
     #[must_use]
-    pub fn logical_qubits(
-        &self,
-    ) -> &[LogicalQubitId] {
+    pub fn logical_qubits(&self) -> &[LogicalQubitId] {
         &self.logical_qubits
     }
 
     /// Returns whether automatic allocation is allowed.
     #[must_use]
-    pub const fn automatic_allocation(
-        &self,
-    ) -> bool {
+    pub const fn automatic_allocation(&self) -> bool {
         self.automatic_allocation
     }
 
     /// Returns whether validation is required.
     #[must_use]
-    pub const fn require_validation(
-        &self,
-    ) -> bool {
+    pub const fn require_validation(&self) -> bool {
         self.require_validation
     }
 
     /// Validates request-level invariants.
     pub fn validate(&self) -> Result<(), LogicalHardwareError> {
         if self.hardware.as_str().is_empty() {
-            return Err(
-                LogicalHardwareError::EmptyIdentifier {
-                    field: "hardware reference",
-                },
-            );
+            return Err(LogicalHardwareError::EmptyIdentifier {
+                field: "hardware reference",
+            });
         }
 
         if !self.automatic_allocation
-            && self.logical_qubits.len() as u64
-                != self
-                    .requirements
-                    .logical_qubits()
-                    .get()
+            && self.logical_qubits.len() as u64 != self.requirements.logical_qubits().get()
         {
-            return Err(
-                LogicalHardwareError::LogicalAllocationMismatch {
-                    expected: self
-                        .requirements
-                        .logical_qubits()
-                        .get(),
-                    actual: self
-                        .logical_qubits
-                        .len() as u64,
-                },
-            );
+            return Err(LogicalHardwareError::LogicalAllocationMismatch {
+                expected: self.requirements.logical_qubits().get(),
+                actual: self.logical_qubits.len() as u64,
+            });
         }
 
         Ok(())
@@ -3337,14 +2659,7 @@ impl LogicalExecutionRequest {
 // =============================================================================
 
 /// Complete logical-resource inventory exposed by one hardware target.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalHardwareInventory {
     /// Schema identifier.
     schema_id: String,
@@ -3371,10 +2686,8 @@ impl LogicalHardwareInventory {
         capabilities.validate()?;
 
         Ok(Self {
-            schema_id:
-                LOGICAL_HARDWARE_SCHEMA_ID.to_owned(),
-            schema_version:
-                LOGICAL_HARDWARE_SCHEMA_VERSION,
+            schema_id: LOGICAL_HARDWARE_SCHEMA_ID.to_owned(),
+            schema_version: LOGICAL_HARDWARE_SCHEMA_VERSION,
             hardware,
             capabilities,
             resources: BTreeMap::new(),
@@ -3389,37 +2702,22 @@ impl LogicalHardwareInventory {
         resource.validate()?;
 
         if resource.hardware() != &self.hardware {
-            return Err(
-                LogicalHardwareError::HardwareReferenceMismatch,
-            );
+            return Err(LogicalHardwareError::HardwareReferenceMismatch);
         }
 
         if self.resources.contains_key(resource.id()) {
-            return Err(
-                LogicalHardwareError::DuplicateLogicalResource {
-                    id: resource.id().to_string(),
-                },
-            );
+            return Err(LogicalHardwareError::DuplicateLogicalResource {
+                id: resource.id().to_string(),
+            });
         }
 
-        if self.resources.len() as u64
-            >= self
-                .capabilities
-                .logical_qubit_capacity()
-                .get()
-        {
-            return Err(
-                LogicalHardwareError::LogicalCapacityExceeded {
-                    capacity: self
-                        .capabilities
-                        .logical_qubit_capacity()
-                        .get(),
-                },
-            );
+        if self.resources.len() as u64 >= self.capabilities.logical_qubit_capacity().get() {
+            return Err(LogicalHardwareError::LogicalCapacityExceeded {
+                capacity: self.capabilities.logical_qubit_capacity().get(),
+            });
         }
 
-        self.resources
-            .insert(resource.id().clone(), resource);
+        self.resources.insert(resource.id().clone(), resource);
 
         Ok(())
     }
@@ -3444,29 +2742,19 @@ impl LogicalHardwareInventory {
 
     /// Returns logical capabilities.
     #[must_use]
-    pub fn capabilities(
-        &self,
-    ) -> &LogicalHardwareCapabilities {
+    pub fn capabilities(&self) -> &LogicalHardwareCapabilities {
         &self.capabilities
     }
 
     /// Returns all resources in deterministic ID order.
     #[must_use]
-    pub fn resources(
-        &self,
-    ) -> &BTreeMap<
-        LogicalQubitId,
-        LogicalQubitResource,
-    > {
+    pub fn resources(&self) -> &BTreeMap<LogicalQubitId, LogicalQubitResource> {
         &self.resources
     }
 
     /// Returns one logical resource.
     #[must_use]
-    pub fn resource(
-        &self,
-        id: &LogicalQubitId,
-    ) -> Option<&LogicalQubitResource> {
+    pub fn resource(&self, id: &LogicalQubitId) -> Option<&LogicalQubitResource> {
         self.resources.get(id)
     }
 
@@ -3475,52 +2763,31 @@ impl LogicalHardwareInventory {
     pub fn allocatable_count(&self) -> u64 {
         self.resources
             .values()
-            .filter(|resource| {
-                resource.is_allocatable()
-            })
+            .filter(|resource| resource.is_allocatable())
             .count() as u64
     }
 
     /// Validates the inventory.
     pub fn validate(&self) -> Result<(), LogicalHardwareError> {
-        if self.schema_id
-            != LOGICAL_HARDWARE_SCHEMA_ID
-        {
-            return Err(
-                LogicalHardwareError::SchemaMismatch {
-                    expected:
-                        LOGICAL_HARDWARE_SCHEMA_ID,
-                    actual: self.schema_id.clone(),
-                },
-            );
+        if self.schema_id != LOGICAL_HARDWARE_SCHEMA_ID {
+            return Err(LogicalHardwareError::SchemaMismatch {
+                expected: LOGICAL_HARDWARE_SCHEMA_ID,
+                actual: self.schema_id.clone(),
+            });
         }
 
-        if self.schema_version
-            != LOGICAL_HARDWARE_SCHEMA_VERSION
-        {
-            return Err(
-                LogicalHardwareError::UnsupportedSchemaVersion {
-                    version: self.schema_version,
-                },
-            );
+        if self.schema_version != LOGICAL_HARDWARE_SCHEMA_VERSION {
+            return Err(LogicalHardwareError::UnsupportedSchemaVersion {
+                version: self.schema_version,
+            });
         }
 
         self.capabilities.validate()?;
 
-        if self.resources.len() as u64
-            > self
-                .capabilities
-                .logical_qubit_capacity()
-                .get()
-        {
-            return Err(
-                LogicalHardwareError::LogicalCapacityExceeded {
-                    capacity: self
-                        .capabilities
-                        .logical_qubit_capacity()
-                        .get(),
-                },
-            );
+        if self.resources.len() as u64 > self.capabilities.logical_qubit_capacity().get() {
+            return Err(LogicalHardwareError::LogicalCapacityExceeded {
+                capacity: self.capabilities.logical_qubit_capacity().get(),
+            });
         }
 
         for resource in self.resources.values() {
@@ -3536,10 +2803,7 @@ impl LogicalHardwareInventory {
         &self,
         requirements: &LogicalWorkloadRequirements,
     ) -> LogicalCompatibilityReport {
-        check_compatibility(
-            requirements,
-            &self.capabilities,
-        )
+        check_compatibility(requirements, &self.capabilities)
     }
 }
 
@@ -3553,44 +2817,26 @@ pub fn estimate_resources(
     code: &LogicalCodeDescriptor,
 ) -> Result<LogicalResourceEstimate, LogicalHardwareError> {
     if requirements.logical_qubits().get() == 0 {
-        return Err(
-            LogicalHardwareError::ZeroLogicalCapacity,
-        );
+        return Err(LogicalHardwareError::ZeroLogicalCapacity);
     }
 
     if code.logical_qubits_per_block().get() == 0 {
-        return Err(
-            LogicalHardwareError::ZeroLogicalCapacity,
-        );
+        return Err(LogicalHardwareError::ZeroLogicalCapacity);
     }
 
-    if code.physical_resources_per_block().get()
-        == 0
-    {
-        return Err(
-            LogicalHardwareError::ZeroPhysicalCapacity,
-        );
+    if code.physical_resources_per_block().get() == 0 {
+        return Err(LogicalHardwareError::ZeroPhysicalCapacity);
     }
 
-    let logical_per_block =
-        code.logical_qubits_per_block().get();
+    let logical_per_block = code.logical_qubits_per_block().get();
 
-    let blocks = ceil_div(
-        requirements.logical_qubits().get(),
-        logical_per_block,
-    )?;
+    let blocks = ceil_div(requirements.logical_qubits().get(), logical_per_block)?;
 
-    let physical_per_block =
-        code.physical_resources_per_block().get();
+    let physical_per_block = code.physical_resources_per_block().get();
 
-    let physical = checked_mul(
-        blocks,
-        physical_per_block,
-        "estimated physical resources",
-    )?;
+    let physical = checked_mul(blocks, physical_per_block, "estimated physical resources")?;
 
-    let physical_resources =
-        PhysicalQubitCount::new(physical)?;
+    let physical_resources = PhysicalQubitCount::new(physical)?;
 
     let mut estimate = LogicalResourceEstimate::new(
         requirements.logical_qubits(),
@@ -3599,18 +2845,12 @@ pub fn estimate_resources(
         "computed from logical workload capacity and advertised code-block resource ratio",
     )?;
 
-    if let Some(distance) =
-        code.distance()
-    {
-        estimate =
-            estimate.with_code_distance(distance);
+    if let Some(distance) = code.distance() {
+        estimate = estimate.with_code_distance(distance);
     }
 
-    if let Some(rate) =
-        code.logical_error_rate()
-    {
-        estimate =
-            estimate.with_error_rate(rate);
+    if let Some(rate) = code.logical_error_rate() {
+        estimate = estimate.with_error_rate(rate);
     }
 
     Ok(estimate)
@@ -3621,12 +2861,7 @@ pub fn estimate_resources(
 // =============================================================================
 
 /// Structured error boundary for logical hardware operations.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LogicalHardwareError {
     /// An identifier is empty.
     EmptyIdentifier {
@@ -3828,16 +3063,10 @@ pub enum LogicalHardwareError {
 }
 
 impl fmt::Display for LogicalHardwareError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
-                write!(
-                    formatter,
-                    "{field} must not be empty"
-                )
+                write!(formatter, "{field} must not be empty")
             }
 
             Self::IdentifierTooLong {
@@ -3851,13 +3080,8 @@ impl fmt::Display for LogicalHardwareError {
                 )
             }
 
-            Self::InvalidIdentifierWhitespace {
-                field,
-            } => {
-                write!(
-                    formatter,
-                    "{field} contains forbidden whitespace"
-                )
+            Self::InvalidIdentifierWhitespace { field } => {
+                write!(formatter, "{field} contains forbidden whitespace")
             }
 
             Self::ValueTooLong {
@@ -3872,20 +3096,11 @@ impl fmt::Display for LogicalHardwareError {
             }
 
             Self::NonFiniteValue { field } => {
-                write!(
-                    formatter,
-                    "{field} must be finite"
-                )
+                write!(formatter, "{field} must be finite")
             }
 
-            Self::InvalidProbability {
-                field,
-                value,
-            } => {
-                write!(
-                    formatter,
-                    "{field}={value} is outside [0, 1]"
-                )
+            Self::InvalidProbability { field, value } => {
+                write!(formatter, "{field}={value} is outside [0, 1]")
             }
 
             Self::ResourceLimitExceeded {
@@ -3906,32 +3121,19 @@ impl fmt::Display for LogicalHardwareError {
                 )
             }
 
-            Self::CodeDistanceLimitExceeded {
-                value,
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "code distance {value} exceeds maximum {maximum}"
-                )
+            Self::CodeDistanceLimitExceeded { value, maximum } => {
+                write!(formatter, "code distance {value} exceeds maximum {maximum}")
             }
 
             Self::ZeroLogicalCapacity => {
-                formatter.write_str(
-                    "logical capacity must be greater than zero",
-                )
+                formatter.write_str("logical capacity must be greater than zero")
             }
 
             Self::ZeroPhysicalCapacity => {
-                formatter.write_str(
-                    "physical resource capacity must be greater than zero",
-                )
+                formatter.write_str("physical resource capacity must be greater than zero")
             }
 
-            Self::InvalidArity {
-                operation,
-                arity,
-            } => {
+            Self::InvalidArity { operation, arity } => {
                 write!(
                     formatter,
                     "logical operation '{operation}' has invalid arity {arity}"
@@ -3950,22 +3152,12 @@ impl fmt::Display for LogicalHardwareError {
                 )
             }
 
-            Self::MetadataLimitExceeded {
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "metadata limit of {maximum} entries exceeded"
-                )
+            Self::MetadataLimitExceeded { maximum } => {
+                write!(formatter, "metadata limit of {maximum} entries exceeded")
             }
 
-            Self::OperationLimitExceeded {
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "logical operation limit of {maximum} exceeded"
-                )
+            Self::OperationLimitExceeded { maximum } => {
+                write!(formatter, "logical operation limit of {maximum} exceeded")
             }
 
             Self::DuplicateOperation { name } => {
@@ -3976,35 +3168,21 @@ impl fmt::Display for LogicalHardwareError {
             }
 
             Self::DuplicateLogicalResource { id } => {
-                write!(
-                    formatter,
-                    "logical resource '{id}' is already registered"
-                )
+                write!(formatter, "logical resource '{id}' is already registered")
             }
 
-            Self::LogicalCapacityExceeded {
-                capacity,
-            } => {
-                write!(
-                    formatter,
-                    "logical resource capacity {capacity} exceeded"
-                )
+            Self::LogicalCapacityExceeded { capacity } => {
+                write!(formatter, "logical resource capacity {capacity} exceeded")
             }
 
-            Self::PhysicalResourceCountMismatch {
-                expected,
-                actual,
-            } => {
+            Self::PhysicalResourceCountMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "physical resource count mismatch: expected {expected}, got {actual}"
                 )
             }
 
-            Self::LogicalAllocationMismatch {
-                expected,
-                actual,
-            } => {
+            Self::LogicalAllocationMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "logical allocation mismatch: expected {expected}, got {actual}"
@@ -4012,58 +3190,36 @@ impl fmt::Display for LogicalHardwareError {
             }
 
             Self::HardwareReferenceMismatch => {
-                formatter.write_str(
-                    "logical resource belongs to a different hardware reference",
-                )
+                formatter.write_str("logical resource belongs to a different hardware reference")
             }
 
-            Self::CapabilityContradiction {
-                field,
-                reason,
-            } => {
-                write!(
-                    formatter,
-                    "capability contradiction in {field}: {reason}"
-                )
+            Self::CapabilityContradiction { field, reason } => {
+                write!(formatter, "capability contradiction in {field}: {reason}")
             }
 
             Self::InvalidCodeDescriptor => {
-                formatter.write_str(
-                    "logical code descriptor is invalid",
-                )
+                formatter.write_str("logical code descriptor is invalid")
             }
 
-            Self::CodeDescriptorLimitExceeded {
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "code descriptor limit of {maximum} exceeded"
-                )
+            Self::CodeDescriptorLimitExceeded { maximum } => {
+                write!(formatter, "code descriptor limit of {maximum} exceeded")
             }
 
-            Self::SchemaMismatch {
-                expected,
-                actual,
-            } => {
+            Self::SchemaMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "logical hardware schema mismatch: expected {expected}, got {actual}"
                 )
             }
 
-            Self::UnsupportedSchemaVersion {
-                version,
-            } => {
+            Self::UnsupportedSchemaVersion { version } => {
                 write!(
                     formatter,
                     "unsupported logical hardware schema version {version}"
                 )
             }
 
-            Self::ArithmeticOverflow {
-                operation,
-            } => {
+            Self::ArithmeticOverflow { operation } => {
                 write!(
                     formatter,
                     "arithmetic overflow while performing {operation}"
@@ -4085,29 +3241,19 @@ fn validate_identifier(
     field: &'static str,
 ) -> Result<(), LogicalHardwareError> {
     if value.is_empty() {
-        return Err(
-            LogicalHardwareError::EmptyIdentifier {
-                field,
-            },
-        );
+        return Err(LogicalHardwareError::EmptyIdentifier { field });
     }
 
     if value.len() > maximum {
-        return Err(
-            LogicalHardwareError::IdentifierTooLong {
-                field,
-                length: value.len(),
-                maximum,
-            },
-        );
+        return Err(LogicalHardwareError::IdentifierTooLong {
+            field,
+            length: value.len(),
+            maximum,
+        });
     }
 
     if value.chars().any(char::is_whitespace) {
-        return Err(
-            LogicalHardwareError::InvalidIdentifierWhitespace {
-                field,
-            },
-        );
+        return Err(LogicalHardwareError::InvalidIdentifierWhitespace { field });
     }
 
     Ok(())
@@ -4119,95 +3265,59 @@ fn normalize_name(
     field: &'static str,
 ) -> Result<String, LogicalHardwareError> {
     if value.is_empty() {
-        return Err(
-            LogicalHardwareError::EmptyIdentifier {
-                field,
-            },
-        );
+        return Err(LogicalHardwareError::EmptyIdentifier { field });
     }
 
     if value.len() > maximum {
-        return Err(
-            LogicalHardwareError::ValueTooLong {
-                field,
-                length: value.len(),
-                maximum,
-            },
-        );
+        return Err(LogicalHardwareError::ValueTooLong {
+            field,
+            length: value.len(),
+            maximum,
+        });
     }
 
     let normalized = value.trim();
 
     if normalized.is_empty() {
-        return Err(
-            LogicalHardwareError::EmptyIdentifier {
-                field,
-            },
-        );
+        return Err(LogicalHardwareError::EmptyIdentifier { field });
     }
 
     if normalized.chars().any(char::is_control) {
-        return Err(
-            LogicalHardwareError::InvalidIdentifierWhitespace {
-                field,
-            },
-        );
+        return Err(LogicalHardwareError::InvalidIdentifierWhitespace { field });
     }
 
     Ok(normalized.to_owned())
 }
 
-fn normalize_instruction_name(
-    value: &str,
-) -> String {
-    value
-        .trim()
-        .to_ascii_lowercase()
+fn normalize_instruction_name(value: &str) -> String {
+    value.trim().to_ascii_lowercase()
 }
 
-fn validate_probability(
-    value: f64,
-    field: &'static str,
-) -> Result<(), LogicalHardwareError> {
+fn validate_probability(value: f64, field: &'static str) -> Result<(), LogicalHardwareError> {
     if !value.is_finite() {
-        return Err(
-            LogicalHardwareError::NonFiniteValue {
-                field,
-            },
-        );
+        return Err(LogicalHardwareError::NonFiniteValue { field });
     }
 
     if !(0.0..=1.0).contains(&value) {
-        return Err(
-            LogicalHardwareError::InvalidProbability {
-                field,
-                value,
-            },
-        );
+        return Err(LogicalHardwareError::InvalidProbability { field, value });
     }
 
     Ok(())
 }
 
-fn ceil_div(
-    numerator: u64,
-    denominator: u64,
-) -> Result<u64, LogicalHardwareError> {
+fn ceil_div(numerator: u64, denominator: u64) -> Result<u64, LogicalHardwareError> {
     if denominator == 0 {
-        return Err(
-            LogicalHardwareError::ArithmeticOverflow {
-                operation: "division by zero",
-            },
-        );
+        return Err(LogicalHardwareError::ArithmeticOverflow {
+            operation: "division by zero",
+        });
     }
 
-    let adjusted = numerator
-        .checked_add(denominator - 1)
-        .ok_or(
-            LogicalHardwareError::ArithmeticOverflow {
+    let adjusted =
+        numerator
+            .checked_add(denominator - 1)
+            .ok_or(LogicalHardwareError::ArithmeticOverflow {
                 operation: "ceil division",
-            },
-        )?;
+            })?;
 
     Ok(adjusted / denominator)
 }
@@ -4217,11 +3327,8 @@ fn checked_mul(
     right: u64,
     operation: &'static str,
 ) -> Result<u64, LogicalHardwareError> {
-    left.checked_mul(right).ok_or(
-        LogicalHardwareError::ArithmeticOverflow {
-            operation,
-        },
-    )
+    left.checked_mul(right)
+        .ok_or(LogicalHardwareError::ArithmeticOverflow { operation })
 }
 
 // =============================================================================
@@ -4233,26 +3340,19 @@ mod tests {
     use super::*;
 
     fn hardware() -> HardwareReference {
-        HardwareReference::new(
-            "provider://example/backend/logical",
-        )
-        .expect("valid hardware reference")
+        HardwareReference::new("provider://example/backend/logical")
+            .expect("valid hardware reference")
     }
 
     fn code() -> LogicalCodeDescriptor {
         LogicalCodeDescriptor::new(
             LogicalCodeFamily::SurfaceCode,
             LogicalEncoding::QubitCode,
-            LogicalQubitCount::new(1)
-                .expect("valid logical count"),
-            PhysicalQubitCount::new(49)
-                .expect("valid physical count"),
+            LogicalQubitCount::new(1).expect("valid logical count"),
+            PhysicalQubitCount::new(49).expect("valid physical count"),
         )
         .expect("valid code")
-        .with_distance(
-            CodeDistance::new(7)
-                .expect("valid distance"),
-        )
+        .with_distance(CodeDistance::new(7).expect("valid distance"))
         .with_fault_tolerance(true)
         .with_active_correction(true)
         .with_syndrome_extraction(true)
@@ -4266,290 +3366,68 @@ mod tests {
 
     #[test]
     fn logical_id_rejects_whitespace() {
-        assert!(
-            LogicalQubitId::new("logical qubit").is_err()
-        );
+        assert!(LogicalQubitId::new("logical qubit").is_err());
     }
 
     #[test]
     fn logical_id_accepts_canonical_identifier() {
-        let id = LogicalQubitId::new(
-            "logical://example/q0",
-        )
-        .expect("valid identifier");
+        let id = LogicalQubitId::new("logical://example/q0").expect("valid identifier");
 
-        assert_eq!(
-            id.as_str(),
-            "logical://example/q0"
-        );
+        assert_eq!(id.as_str(), "logical://example/q0");
     }
 
     #[test]
     fn probability_rejects_nan() {
-        assert!(
-            Probability::new(f64::NAN).is_err()
-        );
+        assert!(Probability::new(f64::NAN).is_err());
     }
 
     #[test]
     fn probability_rejects_infinity() {
-        assert!(
-            Probability::new(f64::INFINITY).is_err()
-        );
+        assert!(Probability::new(f64::INFINITY).is_err());
     }
 
     #[test]
     fn probability_rejects_out_of_range() {
-        assert!(
-            Probability::new(1.1).is_err()
-        );
+        assert!(Probability::new(1.1).is_err());
     }
 
     #[test]
     fn probability_accepts_boundaries() {
-        assert!(
-            Probability::new(0.0).is_ok()
-        );
-        assert!(
-            Probability::new(1.0).is_ok()
-        );
+        assert!(Probability::new(0.0).is_ok());
+        assert!(Probability::new(1.0).is_ok());
     }
 
     #[test]
     fn zero_code_distance_is_rejected() {
-        assert!(
-            CodeDistance::new(0).is_err()
-        );
+        assert!(CodeDistance::new(0).is_err());
     }
 
     #[test]
     fn logical_operation_enforces_minimum_arity() {
-        assert!(
-            LogicalOperation::new(
-                "cx",
-                LogicalOperationKind::ControlledNot,
-                1,
-            )
-            .is_err()
-        );
+        assert!(LogicalOperation::new("cx", LogicalOperationKind::ControlledNot, 1,).is_err());
 
-        assert!(
-            LogicalOperation::new(
-                "cx",
-                LogicalOperationKind::ControlledNot,
-                2,
-            )
-            .is_ok()
-        );
+        assert!(LogicalOperation::new("cx", LogicalOperationKind::ControlledNot, 2,).is_ok());
     }
 
     #[test]
     fn code_descriptor_is_constructible() {
         let descriptor = code();
 
-        assert_eq!(
-            descriptor.family(),
-            LogicalCodeFamily::SurfaceCode
-        );
+        assert_eq!(descriptor.family(), LogicalCodeFamily::SurfaceCode);
 
-        assert_eq!(
-            descriptor.distance()
-                .expect("distance")
-                .get(),
-            7
-        );
+        assert_eq!(descriptor.distance().expect("distance").get(), 7);
 
-        assert!(
-            descriptor.is_fault_tolerant()
-        );
+        assert!(descriptor.is_fault_tolerant());
     }
 
     #[test]
     fn capabilities_validate() {
-        let mut capabilities =
-            LogicalHardwareCapabilities::with_capacity(
-                LogicalQubitCount::new(4)
-                    .expect("capacity"),
-            )
-            .expect("capabilities");
+        let mut capabilities = LogicalHardwareCapabilities::with_capacity(
+            LogicalQubitCount::new(4).expect("capacity"),
+        )
+        .expect("capabilities");
 
-        capabilities =
-            capabilities
-                .with_fault_tolerance(true)
-                .with_syndrome_measurement(true)
-                .with_decoder_execution(true)
-                .with_logical_measurement(true)
-                .with_logical_reset(true)
-                .with_native_logical_operations(true);
-
-        capabilities
-            .add_code(code())
-            .expect("add code");
-
-        capabilities
-            .add_operation(
-                LogicalOperation::new(
-                    "h",
-                    LogicalOperationKind::Hadamard,
-                    1,
-                )
-                .expect("operation"),
-            )
-            .expect("add operation");
-
-        assert!(
-            capabilities.validate().is_ok()
-        );
-    }
-
-    #[test]
-    fn decoder_requires_syndrome_measurement() {
-        let capabilities =
-            LogicalHardwareCapabilities::with_capacity(
-                LogicalQubitCount::new(1)
-                    .expect("capacity"),
-            )
-            .expect("capabilities")
-            .with_decoder_execution(true);
-
-        assert!(
-            capabilities.validate().is_err()
-        );
-    }
-
-    #[test]
-    fn logical_t_requires_non_clifford_capability() {
-        let capabilities =
-            LogicalHardwareCapabilities::with_capacity(
-                LogicalQubitCount::new(1)
-                    .expect("capacity"),
-            )
-            .expect("capabilities")
-            .with_logical_t(true);
-
-        assert!(
-            capabilities.validate().is_err()
-        );
-    }
-
-    #[test]
-    fn capability_contradiction_is_rejected() {
-        let capabilities =
-            LogicalHardwareCapabilities::with_capacity(
-                LogicalQubitCount::new(1)
-                    .expect("capacity"),
-            )
-            .expect("capabilities")
-            .with_fault_tolerant_operations(true);
-
-        assert!(
-            capabilities.validate().is_err()
-        );
-    }
-
-    #[test]
-    fn resource_requires_matching_physical_count() {
-        let resource =
-            LogicalQubitResource::new(
-                LogicalQubitId::new(
-                    "logical://example/q0",
-                )
-                .expect("id"),
-                hardware(),
-                code(),
-            )
-            .expect("resource");
-
-        let result =
-            resource.with_physical_resource_ids(
-                vec!["p0".to_owned()],
-            );
-
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn resource_accepts_matching_physical_count() {
-        let resource =
-            LogicalQubitResource::new(
-                LogicalQubitId::new(
-                    "logical://example/q0",
-                )
-                .expect("id"),
-                hardware(),
-                code(),
-            )
-            .expect("resource");
-
-        let physical_ids =
-            (0..49)
-                .map(|index| {
-                    format!("physical://q{index}")
-                })
-                .collect();
-
-        let resource =
-            resource
-                .with_physical_resource_ids(
-                    physical_ids,
-                )
-                .expect("matching resources");
-
-        assert_eq!(
-            resource.physical_resource_ids()
-                .len(),
-            49
-        );
-    }
-
-    #[test]
-    fn inventory_rejects_wrong_hardware_reference() {
-        let capabilities =
-            LogicalHardwareCapabilities::with_capacity(
-                LogicalQubitCount::new(1)
-                    .expect("capacity"),
-            )
-            .expect("capabilities");
-
-        let mut inventory =
-            LogicalHardwareInventory::new(
-                hardware(),
-                capabilities,
-            )
-            .expect("inventory");
-
-        let other_hardware =
-            HardwareReference::new(
-                "provider://other/backend",
-            )
-            .expect("hardware");
-
-        let resource =
-            LogicalQubitResource::new(
-                LogicalQubitId::new(
-                    "logical://other/q0",
-                )
-                .expect("id"),
-                other_hardware,
-                code(),
-            )
-            .expect("resource");
-
-        assert!(
-            inventory
-                .add_resource(resource)
-                .is_err()
-        );
-    }
-
-    #[test]
-    fn compatibility_accepts_matching_workload() {
-        let mut capabilities =
-            LogicalHardwareCapabilities::with_capacity(
-                LogicalQubitCount::new(4)
-                    .expect("capacity"),
-            )
-            .expect("capabilities")
+        capabilities = capabilities
             .with_fault_tolerance(true)
             .with_syndrome_measurement(true)
             .with_decoder_execution(true)
@@ -4557,264 +3435,261 @@ mod tests {
             .with_logical_reset(true)
             .with_native_logical_operations(true);
 
-        capabilities
-            .add_code(code())
-            .expect("code");
+        capabilities.add_code(code()).expect("add code");
 
         capabilities
             .add_operation(
-                LogicalOperation::new(
-                    "h",
-                    LogicalOperationKind::Hadamard,
-                    1,
-                )
-                .expect("h"),
+                LogicalOperation::new("h", LogicalOperationKind::Hadamard, 1).expect("operation"),
+            )
+            .expect("add operation");
+
+        assert!(capabilities.validate().is_ok());
+    }
+
+    #[test]
+    fn decoder_requires_syndrome_measurement() {
+        let capabilities = LogicalHardwareCapabilities::with_capacity(
+            LogicalQubitCount::new(1).expect("capacity"),
+        )
+        .expect("capabilities")
+        .with_decoder_execution(true);
+
+        assert!(capabilities.validate().is_err());
+    }
+
+    #[test]
+    fn logical_t_requires_non_clifford_capability() {
+        let capabilities = LogicalHardwareCapabilities::with_capacity(
+            LogicalQubitCount::new(1).expect("capacity"),
+        )
+        .expect("capabilities")
+        .with_logical_t(true);
+
+        assert!(capabilities.validate().is_err());
+    }
+
+    #[test]
+    fn capability_contradiction_is_rejected() {
+        let capabilities = LogicalHardwareCapabilities::with_capacity(
+            LogicalQubitCount::new(1).expect("capacity"),
+        )
+        .expect("capabilities")
+        .with_fault_tolerant_operations(true);
+
+        assert!(capabilities.validate().is_err());
+    }
+
+    #[test]
+    fn resource_requires_matching_physical_count() {
+        let resource = LogicalQubitResource::new(
+            LogicalQubitId::new("logical://example/q0").expect("id"),
+            hardware(),
+            code(),
+        )
+        .expect("resource");
+
+        let result = resource.with_physical_resource_ids(vec!["p0".to_owned()]);
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn resource_accepts_matching_physical_count() {
+        let resource = LogicalQubitResource::new(
+            LogicalQubitId::new("logical://example/q0").expect("id"),
+            hardware(),
+            code(),
+        )
+        .expect("resource");
+
+        let physical_ids = (0..49)
+            .map(|index| format!("physical://q{index}"))
+            .collect();
+
+        let resource = resource
+            .with_physical_resource_ids(physical_ids)
+            .expect("matching resources");
+
+        assert_eq!(resource.physical_resource_ids().len(), 49);
+    }
+
+    #[test]
+    fn inventory_rejects_wrong_hardware_reference() {
+        let capabilities = LogicalHardwareCapabilities::with_capacity(
+            LogicalQubitCount::new(1).expect("capacity"),
+        )
+        .expect("capabilities");
+
+        let mut inventory =
+            LogicalHardwareInventory::new(hardware(), capabilities).expect("inventory");
+
+        let other_hardware = HardwareReference::new("provider://other/backend").expect("hardware");
+
+        let resource = LogicalQubitResource::new(
+            LogicalQubitId::new("logical://other/q0").expect("id"),
+            other_hardware,
+            code(),
+        )
+        .expect("resource");
+
+        assert!(inventory.add_resource(resource).is_err());
+    }
+
+    #[test]
+    fn compatibility_accepts_matching_workload() {
+        let mut capabilities = LogicalHardwareCapabilities::with_capacity(
+            LogicalQubitCount::new(4).expect("capacity"),
+        )
+        .expect("capabilities")
+        .with_fault_tolerance(true)
+        .with_syndrome_measurement(true)
+        .with_decoder_execution(true)
+        .with_logical_measurement(true)
+        .with_logical_reset(true)
+        .with_native_logical_operations(true);
+
+        capabilities.add_code(code()).expect("code");
+
+        capabilities
+            .add_operation(
+                LogicalOperation::new("h", LogicalOperationKind::Hadamard, 1).expect("h"),
             )
             .expect("operation");
 
         let requirements =
-            LogicalWorkloadRequirements::new(
-                LogicalQubitCount::new(2)
-                    .expect("logical qubits"),
-            )
-            .expect("requirements")
-            .with_fault_tolerance(true)
-            .with_measurement(true)
-            .with_syndrome_measurement(true)
-            .with_decoder_execution(true)
-            .with_code_family(
-                LogicalCodeFamily::SurfaceCode,
-            )
-            .with_minimum_distance(
-                CodeDistance::new(5)
-                    .expect("distance"),
-            );
+            LogicalWorkloadRequirements::new(LogicalQubitCount::new(2).expect("logical qubits"))
+                .expect("requirements")
+                .with_fault_tolerance(true)
+                .with_measurement(true)
+                .with_syndrome_measurement(true)
+                .with_decoder_execution(true)
+                .with_code_family(LogicalCodeFamily::SurfaceCode)
+                .with_minimum_distance(CodeDistance::new(5).expect("distance"));
 
-        let report =
-            check_compatibility(
-                &requirements,
-                &capabilities,
-            );
+        let report = check_compatibility(&requirements, &capabilities);
 
-        assert!(
-            report.is_compatible()
-        );
+        assert!(report.is_compatible());
     }
 
     #[test]
     fn compatibility_rejects_insufficient_capacity() {
-        let capabilities =
-            LogicalHardwareCapabilities::with_capacity(
-                LogicalQubitCount::new(1)
-                    .expect("capacity"),
-            )
-            .expect("capabilities");
+        let capabilities = LogicalHardwareCapabilities::with_capacity(
+            LogicalQubitCount::new(1).expect("capacity"),
+        )
+        .expect("capabilities");
 
         let requirements =
-            LogicalWorkloadRequirements::new(
-                LogicalQubitCount::new(2)
-                    .expect("logical qubits"),
-            )
-            .expect("requirements");
+            LogicalWorkloadRequirements::new(LogicalQubitCount::new(2).expect("logical qubits"))
+                .expect("requirements");
 
-        let report =
-            check_compatibility(
-                &requirements,
-                &capabilities,
-            );
+        let report = check_compatibility(&requirements, &capabilities);
 
-        assert!(
-            report.status.is_incompatible()
-        );
+        assert!(report.status.is_incompatible());
     }
 
     #[test]
     fn explicit_logical_allocation_must_match_requirement() {
         let requirements =
-            LogicalWorkloadRequirements::new(
-                LogicalQubitCount::new(2)
-                    .expect("count"),
-            )
-            .expect("requirements");
+            LogicalWorkloadRequirements::new(LogicalQubitCount::new(2).expect("count"))
+                .expect("requirements");
 
-        let request =
-            LogicalExecutionRequest::new(
-                hardware(),
-                requirements,
-            );
+        let request = LogicalExecutionRequest::new(hardware(), requirements);
 
-        let ids = vec![
-            LogicalQubitId::new(
-                "logical://example/q0",
-            )
-            .expect("id"),
-        ];
+        let ids = vec![LogicalQubitId::new("logical://example/q0").expect("id")];
 
-        assert!(
-            request
-                .with_logical_qubits(ids)
-                .is_err()
-        );
+        assert!(request.with_logical_qubits(ids).is_err());
     }
 
     #[test]
     fn resource_estimation_uses_code_block_ratio() {
         let requirements =
-            LogicalWorkloadRequirements::new(
-                LogicalQubitCount::new(3)
-                    .expect("logical count"),
-            )
-            .expect("requirements");
+            LogicalWorkloadRequirements::new(LogicalQubitCount::new(3).expect("logical count"))
+                .expect("requirements");
 
-        let estimate =
-            estimate_resources(
-                &requirements,
-                &code(),
-            )
-            .expect("estimate");
+        let estimate = estimate_resources(&requirements, &code()).expect("estimate");
 
-        assert_eq!(
-            estimate
-                .required_logical_qubits()
-                .get(),
-            3
-        );
+        assert_eq!(estimate.required_logical_qubits().get(), 3);
 
-        assert_eq!(
-            estimate
-                .estimated_physical_resources()
-                .get(),
-            147
-        );
+        assert_eq!(estimate.estimated_physical_resources().get(), 147);
     }
 
     #[test]
     fn resource_estimation_ceil_division_is_correct() {
         let requirements =
-            LogicalWorkloadRequirements::new(
-                LogicalQubitCount::new(2)
-                    .expect("logical count"),
-            )
-            .expect("requirements");
+            LogicalWorkloadRequirements::new(LogicalQubitCount::new(2).expect("logical count"))
+                .expect("requirements");
 
         let code = LogicalCodeDescriptor::new(
             LogicalCodeFamily::Repetition,
             LogicalEncoding::QubitCode,
-            LogicalQubitCount::new(1)
-                .expect("logical count"),
-            PhysicalQubitCount::new(3)
-                .expect("physical count"),
+            LogicalQubitCount::new(1).expect("logical count"),
+            PhysicalQubitCount::new(3).expect("physical count"),
         )
         .expect("code");
 
-        let estimate =
-            estimate_resources(
-                &requirements,
-                &code,
-            )
-            .expect("estimate");
+        let estimate = estimate_resources(&requirements, &code).expect("estimate");
 
-        assert_eq!(
-            estimate
-                .estimated_physical_resources()
-                .get(),
-            6
-        );
+        assert_eq!(estimate.estimated_physical_resources().get(), 6);
     }
 
     #[test]
     fn inventory_is_deterministically_ordered() {
-        let capabilities =
-            LogicalHardwareCapabilities::with_capacity(
-                LogicalQubitCount::new(2)
-                    .expect("capacity"),
-            )
-            .expect("capabilities");
+        let capabilities = LogicalHardwareCapabilities::with_capacity(
+            LogicalQubitCount::new(2).expect("capacity"),
+        )
+        .expect("capabilities");
 
         let mut inventory =
-            LogicalHardwareInventory::new(
-                hardware(),
-                capabilities,
-            )
-            .expect("inventory");
+            LogicalHardwareInventory::new(hardware(), capabilities).expect("inventory");
 
-        let resource_a =
-            LogicalQubitResource::new(
-                LogicalQubitId::new(
-                    "logical://example/q1",
-                )
-                .expect("id"),
-                hardware(),
-                code(),
-            )
-            .expect("resource");
+        let resource_a = LogicalQubitResource::new(
+            LogicalQubitId::new("logical://example/q1").expect("id"),
+            hardware(),
+            code(),
+        )
+        .expect("resource");
 
-        let resource_b =
-            LogicalQubitResource::new(
-                LogicalQubitId::new(
-                    "logical://example/q0",
-                )
-                .expect("id"),
-                hardware(),
-                code(),
-            )
-            .expect("resource");
+        let resource_b = LogicalQubitResource::new(
+            LogicalQubitId::new("logical://example/q0").expect("id"),
+            hardware(),
+            code(),
+        )
+        .expect("resource");
 
-        inventory
-            .add_resource(resource_a)
-            .expect("add");
+        inventory.add_resource(resource_a).expect("add");
 
-        inventory
-            .add_resource(resource_b)
-            .expect("add");
+        inventory.add_resource(resource_b).expect("add");
 
-        let ids: Vec<String> =
-            inventory
-                .resources()
-                .keys()
-                .map(ToString::to_string)
-                .collect();
+        let ids: Vec<String> = inventory
+            .resources()
+            .keys()
+            .map(ToString::to_string)
+            .collect();
 
         assert_eq!(
             ids,
             vec![
-                "logical://example/q0"
-                    .to_owned(),
-                "logical://example/q1"
-                    .to_owned(),
+                "logical://example/q0".to_owned(),
+                "logical://example/q1".to_owned(),
             ]
         );
     }
 
     #[test]
     fn serde_round_trip_is_supported() {
-        let capabilities =
-            LogicalHardwareCapabilities::with_capacity(
-                LogicalQubitCount::new(2)
-                    .expect("capacity"),
-            )
-            .expect("capabilities");
+        let capabilities = LogicalHardwareCapabilities::with_capacity(
+            LogicalQubitCount::new(2).expect("capacity"),
+        )
+        .expect("capabilities");
 
-        let inventory =
-            LogicalHardwareInventory::new(
-                hardware(),
-                capabilities,
-            )
-            .expect("inventory");
+        let inventory = LogicalHardwareInventory::new(hardware(), capabilities).expect("inventory");
 
-        let encoded =
-            serde_json::to_string(&inventory)
-                .expect("serialize");
+        let encoded = serde_json::to_string(&inventory).expect("serialize");
 
-        let decoded:
-            LogicalHardwareInventory =
-            serde_json::from_str(&encoded)
-                .expect("deserialize");
+        let decoded: LogicalHardwareInventory =
+            serde_json::from_str(&encoded).expect("deserialize");
 
-        assert_eq!(
-            inventory,
-            decoded
-        );
+        assert_eq!(inventory, decoded);
     }
 
     #[test]
@@ -4824,50 +3699,28 @@ mod tests {
             "zamani.quantum.hardware.logical"
         );
 
-        assert_eq!(
-            LOGICAL_HARDWARE_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(LOGICAL_HARDWARE_SCHEMA_VERSION, 1);
     }
 
     #[test]
     fn no_provider_specific_types_are_required() {
-        let reference =
-            HardwareReference::new(
-                "provider://example/backend",
-            )
-            .expect("reference");
+        let reference = HardwareReference::new("provider://example/backend").expect("reference");
 
-        assert_eq!(
-            reference.as_str(),
-            "provider://example/backend"
-        );
+        assert_eq!(reference.as_str(), "provider://example/backend");
     }
 
     #[test]
     fn logical_operation_names_are_normalized_for_lookup() {
         let operation =
-            LogicalOperation::new(
-                "h",
-                LogicalOperationKind::Hadamard,
-                1,
-            )
-            .expect("operation");
+            LogicalOperation::new("h", LogicalOperationKind::Hadamard, 1).expect("operation");
 
-        let mut capabilities =
-            LogicalHardwareCapabilities::with_capacity(
-                LogicalQubitCount::new(1)
-                    .expect("capacity"),
-            )
-            .expect("capabilities");
+        let mut capabilities = LogicalHardwareCapabilities::with_capacity(
+            LogicalQubitCount::new(1).expect("capacity"),
+        )
+        .expect("capabilities");
 
-        capabilities
-            .add_operation(operation)
-            .expect("operation");
+        capabilities.add_operation(operation).expect("operation");
 
-        assert!(
-            capabilities.operation("h")
-                .is_some()
-        );
+        assert!(capabilities.operation("h").is_some());
     }
 }

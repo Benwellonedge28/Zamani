@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -72,21 +71,12 @@ use std::sync::Arc;
 
 use crate::compiler::context::compilation_context::CompilationContext;
 
-use crate::compiler::context::compilation_state::{
-    CompilationStateError,
-    CompilationStateTracker,
-};
+use crate::compiler::context::compilation_state::{CompilationStateError, CompilationStateTracker};
 
 use crate::compiler::pipeline::ordering::StageOrdering;
 
 use crate::compiler::pipeline::stage::{
-    Stage,
-    StageError,
-    StageErrorKind,
-    StageId,
-    StageInput,
-    StageOutcome,
-    StageOutput,
+    Stage, StageError, StageErrorKind, StageId, StageInput, StageOutcome, StageOutput,
 };
 
 // ============================================================================
@@ -137,18 +127,13 @@ impl StageInputs {
 
     /// Returns a direct prerequisite's completed output.
     #[must_use]
-    pub fn dependency_output(
-        &self,
-        dependency: &StageId,
-    ) -> Option<&StageOutput> {
+    pub fn dependency_output(&self, dependency: &StageId) -> Option<&StageOutput> {
         self.dependency_outputs.get(dependency)
     }
 
     /// Returns all direct prerequisite outputs.
     #[must_use]
-    pub fn dependency_outputs(
-        &self,
-    ) -> &BTreeMap<StageId, StageOutput> {
+    pub fn dependency_outputs(&self) -> &BTreeMap<StageId, StageOutput> {
         &self.dependency_outputs
     }
 
@@ -209,10 +194,7 @@ impl StageExecutionRecord {
         }
     }
 
-    fn skipped(
-        stage_id: StageId,
-        reason: impl Into<Arc<str>>,
-    ) -> Self {
+    fn skipped(stage_id: StageId, reason: impl Into<Arc<str>>) -> Self {
         Self {
             stage_id,
             status: StageExecutionStatus::Skipped,
@@ -221,11 +203,7 @@ impl StageExecutionRecord {
         }
     }
 
-    fn blocked(
-        stage_id: StageId,
-        dependency: StageId,
-        reason: impl Into<Arc<str>>,
-    ) -> Self {
+    fn blocked(stage_id: StageId, dependency: StageId, reason: impl Into<Arc<str>>) -> Self {
         Self {
             stage_id,
             status: StageExecutionStatus::Blocked,
@@ -261,10 +239,7 @@ impl StageExecutionRecord {
     /// Returns whether this stage completed successfully.
     #[must_use]
     pub const fn is_completed(&self) -> bool {
-        matches!(
-            self.status,
-            StageExecutionStatus::Completed
-        )
+        matches!(self.status, StageExecutionStatus::Completed)
     }
 }
 
@@ -298,35 +273,19 @@ impl ExecutionReport {
         }
     }
 
-    fn record_completed(
-        &mut self,
-        stage_id: StageId,
-        output: StageOutput,
-    ) {
+    fn record_completed(&mut self, stage_id: StageId, output: StageOutput) {
         self.last_output = Some(output.clone());
 
-        self.outputs.insert(
-            stage_id.clone(),
-            output,
-        );
+        self.outputs.insert(stage_id.clone(), output);
 
-        self.records.insert(
-            stage_id.clone(),
-            StageExecutionRecord::completed(stage_id),
-        );
+        self.records
+            .insert(stage_id.clone(), StageExecutionRecord::completed(stage_id));
     }
 
-    fn record_skipped(
-        &mut self,
-        stage_id: StageId,
-        reason: impl Into<Arc<str>>,
-    ) {
+    fn record_skipped(&mut self, stage_id: StageId, reason: impl Into<Arc<str>>) {
         self.records.insert(
             stage_id.clone(),
-            StageExecutionRecord::skipped(
-                stage_id,
-                reason,
-            ),
+            StageExecutionRecord::skipped(stage_id, reason),
         );
     }
 
@@ -338,45 +297,31 @@ impl ExecutionReport {
     ) {
         self.records.insert(
             stage_id.clone(),
-            StageExecutionRecord::blocked(
-                stage_id,
-                dependency,
-                reason,
-            ),
+            StageExecutionRecord::blocked(stage_id, dependency, reason),
         );
     }
 
     /// Returns all execution records.
     #[must_use]
-    pub fn records(
-        &self,
-    ) -> &BTreeMap<StageId, StageExecutionRecord> {
+    pub fn records(&self) -> &BTreeMap<StageId, StageExecutionRecord> {
         &self.records
     }
 
     /// Returns one execution record.
     #[must_use]
-    pub fn record(
-        &self,
-        stage_id: &StageId,
-    ) -> Option<&StageExecutionRecord> {
+    pub fn record(&self, stage_id: &StageId) -> Option<&StageExecutionRecord> {
         self.records.get(stage_id)
     }
 
     /// Returns the output of a completed stage.
     #[must_use]
-    pub fn output_of(
-        &self,
-        stage_id: &StageId,
-    ) -> Option<&StageOutput> {
+    pub fn output_of(&self, stage_id: &StageId) -> Option<&StageOutput> {
         self.outputs.get(stage_id)
     }
 
     /// Returns every retained completed-stage output.
     #[must_use]
-    pub fn outputs(
-        &self,
-    ) -> &BTreeMap<StageId, StageOutput> {
+    pub fn outputs(&self) -> &BTreeMap<StageId, StageOutput> {
         &self.outputs
     }
 
@@ -412,9 +357,7 @@ impl ExecutionReport {
     pub fn skipped_count(&self) -> usize {
         self.records
             .values()
-            .filter(|record| {
-                record.status() == StageExecutionStatus::Skipped
-            })
+            .filter(|record| record.status() == StageExecutionStatus::Skipped)
             .count()
     }
 
@@ -423,9 +366,7 @@ impl ExecutionReport {
     pub fn blocked_count(&self) -> usize {
         self.records
             .values()
-            .filter(|record| {
-                record.status() == StageExecutionStatus::Blocked
-            })
+            .filter(|record| record.status() == StageExecutionStatus::Blocked)
             .count()
     }
 
@@ -505,11 +446,7 @@ impl ExecutionError {
         }
     }
 
-    fn from_stage(
-        stage: StageId,
-        cause: StageError,
-        partial_report: ExecutionReport,
-    ) -> Self {
+    fn from_stage(stage: StageId, cause: StageError, partial_report: ExecutionReport) -> Self {
         let kind = if cause.kind() == StageErrorKind::Cancelled {
             ExecutionErrorKind::Cancelled
         } else {
@@ -530,21 +467,13 @@ impl ExecutionError {
         cause: CompilationStateError,
         partial_report: ExecutionReport,
     ) -> Self {
-        let kind = if matches!(
-            cause,
-            CompilationStateError::CancellationRequested
-        ) {
+        let kind = if matches!(cause, CompilationStateError::CancellationRequested) {
             ExecutionErrorKind::Cancelled
         } else {
             ExecutionErrorKind::StateTracking
         };
 
-        Self::new(
-            kind,
-            stage,
-            cause.to_string(),
-            partial_report,
-        )
+        Self::new(kind, stage, cause.to_string(), partial_report)
     }
 
     /// Returns the failure classification.
@@ -585,24 +514,18 @@ impl ExecutionError {
 }
 
 impl fmt::Display for ExecutionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.stage {
             Some(stage) => write!(
                 formatter,
                 "pipeline execution failed ({:?}) at stage `{}`: {}",
-                self.kind,
-                stage,
-                self.message,
+                self.kind, stage, self.message,
             ),
 
             None => write!(
                 formatter,
                 "pipeline execution failed ({:?}): {}",
-                self.kind,
-                self.message,
+                self.kind, self.message,
             ),
         }
     }
@@ -660,46 +583,26 @@ impl PipelineExecutor {
         initial_input: StageInput,
         required_stages: &BTreeSet<StageId>,
     ) -> Result<ExecutionReport, ExecutionError> {
-        let mut report = ExecutionReport::new(
-            required_stages.clone(),
-        );
+        let mut report = ExecutionReport::new(required_stages.clone());
 
         // Validate everything before executing the first stage.
-        let stage_map = self.validate_registry(
-            ordering,
-            stages,
-            required_stages,
-            &report,
-        )?;
+        let stage_map = self.validate_registry(ordering, stages, required_stages, &report)?;
 
-        self.check_active(
-            compilation,
-            state,
-            None,
-            &report,
-        )?;
+        self.check_active(compilation, state, None, &report)?;
 
         // Use the canonical complete topological order.
         // StageOrdering guarantees deterministic ordering.
         for stage_id in ordering.ordered_stages() {
-            self.check_active(
-                compilation,
-                state,
-                Some(stage_id.clone()),
-                &report,
-            )?;
+            self.check_active(compilation, state, Some(stage_id.clone()), &report)?;
 
-            let stage = stage_map
-                .get(stage_id)
-                .copied()
-                .ok_or_else(|| {
-                    ExecutionError::new(
-                        ExecutionErrorKind::InternalInvariant,
-                        Some(stage_id.clone()),
-                        "validated stage implementation disappeared",
-                        report.clone(),
-                    )
-                })?;
+            let stage = stage_map.get(stage_id).copied().ok_or_else(|| {
+                ExecutionError::new(
+                    ExecutionErrorKind::InternalInvariant,
+                    Some(stage_id.clone()),
+                    "validated stage implementation disappeared",
+                    report.clone(),
+                )
+            })?;
 
             let descriptor = stage.descriptor();
 
@@ -707,63 +610,50 @@ impl PipelineExecutor {
             // Resolve direct dependency outputs.
             // ------------------------------------------------------------
 
-            let dependencies = ordering
-                .dependencies_of(stage_id)
-                .ok_or_else(|| {
-                    ExecutionError::new(
-                        ExecutionErrorKind::InternalInvariant,
-                        Some(stage_id.clone()),
-                        "ordered stage has no dependency entry",
-                        report.clone(),
-                    )
-                })?;
+            let dependencies = ordering.dependencies_of(stage_id).ok_or_else(|| {
+                ExecutionError::new(
+                    ExecutionErrorKind::InternalInvariant,
+                    Some(stage_id.clone()),
+                    "ordered stage has no dependency entry",
+                    report.clone(),
+                )
+            })?;
 
-            let mut dependency_outputs =
-                BTreeMap::<StageId, StageOutput>::new();
+            let mut dependency_outputs = BTreeMap::<StageId, StageOutput>::new();
 
             let mut incomplete_dependency = None;
 
             for dependency in dependencies {
                 match report.record(dependency) {
-                    Some(record)
-                        if record.is_completed() =>
-                    {
-                        let output = report
-                            .output_of(dependency)
-                            .ok_or_else(|| {
-                                ExecutionError::new(
-                                    ExecutionErrorKind::InternalInvariant,
-                                    Some(stage_id.clone()),
-                                    "completed dependency has no output",
-                                    report.clone(),
-                                )
-                            })?;
+                    Some(record) if record.is_completed() => {
+                        let output = report.output_of(dependency).ok_or_else(|| {
+                            ExecutionError::new(
+                                ExecutionErrorKind::InternalInvariant,
+                                Some(stage_id.clone()),
+                                "completed dependency has no output",
+                                report.clone(),
+                            )
+                        })?;
 
-                        dependency_outputs.insert(
-                            dependency.clone(),
-                            output.clone(),
-                        );
+                        dependency_outputs.insert(dependency.clone(), output.clone());
                     }
 
                     Some(_) => {
-                        incomplete_dependency =
-                            Some(dependency.clone());
+                        incomplete_dependency = Some(dependency.clone());
 
                         break;
                     }
 
                     None => {
-                        return Err(
-                            ExecutionError::new(
-                                ExecutionErrorKind::InternalInvariant,
-                                Some(stage_id.clone()),
-                                format!(
-                                    "dependency `{dependency}` \
+                        return Err(ExecutionError::new(
+                            ExecutionErrorKind::InternalInvariant,
+                            Some(stage_id.clone()),
+                            format!(
+                                "dependency `{dependency}` \
                                      was not processed before its dependent"
-                                ),
-                                report,
                             ),
-                        );
+                            report,
+                        ));
                     }
                 }
             }
@@ -777,21 +667,15 @@ impl PipelineExecutor {
                     "prerequisite `{dependency}` did not complete successfully"
                 ));
 
-                report.record_blocked(
-                    stage_id.clone(),
-                    dependency.clone(),
-                    reason.clone(),
-                );
+                report.record_blocked(stage_id.clone(), dependency.clone(), reason.clone());
 
                 if required_stages.contains(stage_id) {
-                    return Err(
-                        ExecutionError::new(
-                            ExecutionErrorKind::DependencyNotCompleted,
-                            Some(stage_id.clone()),
-                            reason,
-                            report,
-                        ),
-                    );
+                    return Err(ExecutionError::new(
+                        ExecutionErrorKind::DependencyNotCompleted,
+                        Some(stage_id.clone()),
+                        reason,
+                        report,
+                    ));
                 }
 
                 continue;
@@ -802,33 +686,24 @@ impl PipelineExecutor {
             // ------------------------------------------------------------
 
             let progress_result = match descriptor.phase() {
-                Some(phase) => {
-                    state.advance(phase, descriptor.name())
-                }
+                Some(phase) => state.advance(phase, descriptor.name()),
 
-                None => {
-                    state.set_stage(descriptor.name())
-                }
+                None => state.set_stage(descriptor.name()),
             };
 
             if let Err(error) = progress_result {
-                return Err(
-                    ExecutionError::from_state(
-                        Some(stage_id.clone()),
-                        error,
-                        report,
-                    ),
-                );
+                return Err(ExecutionError::from_state(
+                    Some(stage_id.clone()),
+                    error,
+                    report,
+                ));
             }
 
             // ------------------------------------------------------------
             // Construct dependency-aware input.
             // ------------------------------------------------------------
 
-            let inputs = StageInputs::new(
-                initial_input.clone(),
-                dependency_outputs,
-            );
+            let inputs = StageInputs::new(initial_input.clone(), dependency_outputs);
 
             let stage_input = StageInput::new(inputs);
 
@@ -845,41 +720,24 @@ impl PipelineExecutor {
             // unwinding through the compiler orchestration boundary.
             // ------------------------------------------------------------
 
-            let invocation = catch_unwind(
-                AssertUnwindSafe(|| {
-                    stage.run(
-                        compilation,
-                        stage_input,
-                    )
-                }),
-            );
+            let invocation = catch_unwind(AssertUnwindSafe(|| stage.run(compilation, stage_input)));
 
             let outcome = match invocation {
                 Ok(Ok(outcome)) => outcome,
 
                 Ok(Err(error)) => {
-                    return Err(
-                        ExecutionError::from_stage(
-                            stage_id.clone(),
-                            error,
-                            report,
-                        ),
-                    );
+                    return Err(ExecutionError::from_stage(stage_id.clone(), error, report));
                 }
 
                 Err(payload) => {
                     let message = panic_message(payload.as_ref());
 
-                    return Err(
-                        ExecutionError::new(
-                            ExecutionErrorKind::StageFailed,
-                            Some(stage_id.clone()),
-                            format!(
-                                "stage panicked: {message}"
-                            ),
-                            report,
-                        ),
-                    );
+                    return Err(ExecutionError::new(
+                        ExecutionErrorKind::StageFailed,
+                        Some(stage_id.clone()),
+                        format!("stage panicked: {message}"),
+                        report,
+                    ));
                 }
             };
 
@@ -887,12 +745,7 @@ impl PipelineExecutor {
             // Check cancellation before publishing successful output.
             // ------------------------------------------------------------
 
-            self.check_active(
-                compilation,
-                state,
-                Some(stage_id.clone()),
-                &report,
-            )?;
+            self.check_active(compilation, state, Some(stage_id.clone()), &report)?;
 
             // ------------------------------------------------------------
             // Record the exact stage outcome.
@@ -900,27 +753,19 @@ impl PipelineExecutor {
 
             match outcome {
                 StageOutcome::Completed(output) => {
-                    report.record_completed(
-                        stage_id.clone(),
-                        output,
-                    );
+                    report.record_completed(stage_id.clone(), output);
                 }
 
                 StageOutcome::Skipped { reason } => {
-                    report.record_skipped(
-                        stage_id.clone(),
-                        reason.clone(),
-                    );
+                    report.record_skipped(stage_id.clone(), reason.clone());
 
                     if required_stages.contains(stage_id) {
-                        return Err(
-                            ExecutionError::new(
-                                ExecutionErrorKind::RequiredStageSkipped,
-                                Some(stage_id.clone()),
-                                reason,
-                                report,
-                            ),
-                        );
+                        return Err(ExecutionError::new(
+                            ExecutionErrorKind::RequiredStageSkipped,
+                            Some(stage_id.clone()),
+                            reason,
+                            report,
+                        ));
                     }
                 }
 
@@ -928,14 +773,12 @@ impl PipelineExecutor {
                 // Future outcome types must never be interpreted
                 // as successful execution without an explicit contract.
                 _ => {
-                    return Err(
-                        ExecutionError::new(
-                            ExecutionErrorKind::InternalInvariant,
-                            Some(stage_id.clone()),
-                            "stage returned an unsupported outcome",
-                            report,
-                        ),
-                    );
+                    return Err(ExecutionError::new(
+                        ExecutionErrorKind::InternalInvariant,
+                        Some(stage_id.clone()),
+                        "stage returned an unsupported outcome",
+                        report,
+                    ));
                 }
             }
         }
@@ -949,14 +792,12 @@ impl PipelineExecutor {
                 .record(required_stage)
                 .is_some_and(StageExecutionRecord::is_completed)
             {
-                return Err(
-                    ExecutionError::new(
-                        ExecutionErrorKind::RequiredStageSkipped,
-                        Some(required_stage.clone()),
-                        "required stage did not complete successfully",
-                        report,
-                    ),
-                );
+                return Err(ExecutionError::new(
+                    ExecutionErrorKind::RequiredStageSkipped,
+                    Some(required_stage.clone()),
+                    "required stage did not complete successfully",
+                    report,
+                ));
             }
         }
 
@@ -964,12 +805,7 @@ impl PipelineExecutor {
         // Final cancellation and lifecycle validation.
         // ------------------------------------------------------------
 
-        self.check_active(
-            compilation,
-            state,
-            None,
-            &report,
-        )?;
+        self.check_active(compilation, state, None, &report)?;
 
         Ok(report)
     }
@@ -985,8 +821,7 @@ impl PipelineExecutor {
         required_stages: &BTreeSet<StageId>,
         report: &ExecutionReport,
     ) -> Result<BTreeMap<StageId, &'a dyn Stage>, ExecutionError> {
-        let mut stage_map =
-            BTreeMap::<StageId, &'a dyn Stage>::new();
+        let mut stage_map = BTreeMap::<StageId, &'a dyn Stage>::new();
 
         // Validate every implementation before any execution.
         for stage in stages {
@@ -995,160 +830,119 @@ impl PipelineExecutor {
             let stage_id = descriptor.id().clone();
 
             if let Err(error) = descriptor.validate() {
-                return Err(
-                    ExecutionError::new(
-                        ExecutionErrorKind::OrderingMismatch,
-                        Some(stage_id),
-                        format!(
-                            "invalid stage descriptor: {error}"
-                        ),
-                        report.clone(),
-                    ),
-                );
+                return Err(ExecutionError::new(
+                    ExecutionErrorKind::OrderingMismatch,
+                    Some(stage_id),
+                    format!("invalid stage descriptor: {error}"),
+                    report.clone(),
+                ));
             }
 
-            if stage_map
-                .insert(stage_id.clone(), stage.as_ref())
-                .is_some()
-            {
-                return Err(
-                    ExecutionError::new(
-                        ExecutionErrorKind::DuplicateStageImplementation,
-                        Some(stage_id.clone()),
-                        format!(
-                            "multiple implementations registered \
+            if stage_map.insert(stage_id.clone(), stage.as_ref()).is_some() {
+                return Err(ExecutionError::new(
+                    ExecutionErrorKind::DuplicateStageImplementation,
+                    Some(stage_id.clone()),
+                    format!(
+                        "multiple implementations registered \
                              for stage `{stage_id}`"
-                        ),
-                        report.clone(),
                     ),
-                );
+                    report.clone(),
+                ));
             }
         }
 
         // Verify exact registry/ordering agreement.
         if stage_map.len() != ordering.stage_count() {
-            return Err(
-                ExecutionError::new(
-                    ExecutionErrorKind::OrderingMismatch,
-                    None,
-                    "stage registry and dependency ordering \
+            return Err(ExecutionError::new(
+                ExecutionErrorKind::OrderingMismatch,
+                None,
+                "stage registry and dependency ordering \
                      contain different numbers of stages",
-                    report.clone(),
-                ),
-            );
+                report.clone(),
+            ));
         }
 
-        let mut positions =
-            BTreeMap::<StageId, usize>::new();
+        let mut positions = BTreeMap::<StageId, usize>::new();
 
-        for (position, stage_id) in
-            ordering.ordered_stages().iter().enumerate()
-        {
-            if positions
-                .insert(stage_id.clone(), position)
-                .is_some()
-            {
-                return Err(
-                    ExecutionError::new(
-                        ExecutionErrorKind::OrderingMismatch,
-                        Some(stage_id.clone()),
-                        "dependency ordering contains duplicate stages",
-                        report.clone(),
-                    ),
-                );
+        for (position, stage_id) in ordering.ordered_stages().iter().enumerate() {
+            if positions.insert(stage_id.clone(), position).is_some() {
+                return Err(ExecutionError::new(
+                    ExecutionErrorKind::OrderingMismatch,
+                    Some(stage_id.clone()),
+                    "dependency ordering contains duplicate stages",
+                    report.clone(),
+                ));
             }
 
-            let stage = stage_map
-                .get(stage_id)
-                .ok_or_else(|| {
-                    ExecutionError::new(
-                        ExecutionErrorKind::MissingStageImplementation,
-                        Some(stage_id.clone()),
-                        format!(
-                            "ordered stage `{stage_id}` \
+            let stage = stage_map.get(stage_id).ok_or_else(|| {
+                ExecutionError::new(
+                    ExecutionErrorKind::MissingStageImplementation,
+                    Some(stage_id.clone()),
+                    format!(
+                        "ordered stage `{stage_id}` \
                              has no registered implementation"
-                        ),
-                        report.clone(),
-                    )
-                })?;
+                    ),
+                    report.clone(),
+                )
+            })?;
 
-            let mut declared_dependencies =
-                stage.descriptor().dependencies().to_vec();
+            let mut declared_dependencies = stage.descriptor().dependencies().to_vec();
 
             declared_dependencies.sort_unstable();
 
-            let ordered_dependencies = ordering
-                .dependencies_of(stage_id)
-                .ok_or_else(|| {
-                    ExecutionError::new(
-                        ExecutionErrorKind::OrderingMismatch,
-                        Some(stage_id.clone()),
-                        "ordering has no dependency entry",
-                        report.clone(),
-                    )
-                })?;
+            let ordered_dependencies = ordering.dependencies_of(stage_id).ok_or_else(|| {
+                ExecutionError::new(
+                    ExecutionErrorKind::OrderingMismatch,
+                    Some(stage_id.clone()),
+                    "ordering has no dependency entry",
+                    report.clone(),
+                )
+            })?;
 
-            if declared_dependencies.as_slice()
-                != ordered_dependencies
-            {
-                return Err(
-                    ExecutionError::new(
-                        ExecutionErrorKind::OrderingMismatch,
-                        Some(stage_id.clone()),
-                        format!(
-                            "descriptor dependencies disagree \
+            if declared_dependencies.as_slice() != ordered_dependencies {
+                return Err(ExecutionError::new(
+                    ExecutionErrorKind::OrderingMismatch,
+                    Some(stage_id.clone()),
+                    format!(
+                        "descriptor dependencies disagree \
                              with ordering for `{stage_id}`"
-                        ),
-                        report.clone(),
                     ),
-                );
+                    report.clone(),
+                ));
             }
         }
 
         // Verify that every prerequisite precedes its dependent.
         for stage_id in ordering.ordered_stages() {
-            let position = positions
-                .get(stage_id)
-                .copied()
-                .ok_or_else(|| {
+            let position = positions.get(stage_id).copied().ok_or_else(|| {
+                ExecutionError::new(
+                    ExecutionErrorKind::InternalInvariant,
+                    Some(stage_id.clone()),
+                    "stage position is missing",
+                    report.clone(),
+                )
+            })?;
+
+            for dependency in ordering.dependencies_of(stage_id).unwrap_or_default() {
+                let dependency_position = positions.get(dependency).copied().ok_or_else(|| {
                     ExecutionError::new(
-                        ExecutionErrorKind::InternalInvariant,
+                        ExecutionErrorKind::OrderingMismatch,
                         Some(stage_id.clone()),
-                        "stage position is missing",
+                        format!("dependency `{dependency}` is not ordered"),
                         report.clone(),
                     )
                 })?;
 
-            for dependency in ordering
-                .dependencies_of(stage_id)
-                .unwrap_or_default()
-            {
-                let dependency_position = positions
-                    .get(dependency)
-                    .copied()
-                    .ok_or_else(|| {
-                        ExecutionError::new(
-                            ExecutionErrorKind::OrderingMismatch,
-                            Some(stage_id.clone()),
-                            format!(
-                                "dependency `{dependency}` is not ordered"
-                            ),
-                            report.clone(),
-                        )
-                    })?;
-
                 if dependency_position >= position {
-                    return Err(
-                        ExecutionError::new(
-                            ExecutionErrorKind::OrderingMismatch,
-                            Some(stage_id.clone()),
-                            format!(
-                                "dependency `{dependency}` does not \
+                    return Err(ExecutionError::new(
+                        ExecutionErrorKind::OrderingMismatch,
+                        Some(stage_id.clone()),
+                        format!(
+                            "dependency `{dependency}` does not \
                                  precede `{stage_id}`"
-                            ),
-                            report.clone(),
                         ),
-                    );
+                        report.clone(),
+                    ));
                 }
             }
         }
@@ -1156,36 +950,30 @@ impl PipelineExecutor {
         // Reject implementations absent from the canonical ordering.
         for stage_id in stage_map.keys() {
             if !ordering.contains(stage_id) {
-                return Err(
-                    ExecutionError::new(
-                        ExecutionErrorKind::UnexpectedStageImplementation,
-                        Some(stage_id.clone()),
-                        format!(
-                            "stage `{stage_id}` is not present \
+                return Err(ExecutionError::new(
+                    ExecutionErrorKind::UnexpectedStageImplementation,
+                    Some(stage_id.clone()),
+                    format!(
+                        "stage `{stage_id}` is not present \
                              in StageOrdering"
-                        ),
-                        report.clone(),
                     ),
-                );
+                    report.clone(),
+                ));
             }
         }
 
         // Validate mandatory stages before execution.
         for required_stage in required_stages {
-            if !ordering.contains(required_stage)
-                || !stage_map.contains_key(required_stage)
-            {
-                return Err(
-                    ExecutionError::new(
-                        ExecutionErrorKind::MissingRequiredStage,
-                        Some(required_stage.clone()),
-                        format!(
-                            "required stage `{required_stage}` \
+            if !ordering.contains(required_stage) || !stage_map.contains_key(required_stage) {
+                return Err(ExecutionError::new(
+                    ExecutionErrorKind::MissingRequiredStage,
+                    Some(required_stage.clone()),
+                    format!(
+                        "required stage `{required_stage}` \
                              is not registered"
-                        ),
-                        report.clone(),
                     ),
-                );
+                    report.clone(),
+                ));
             }
         }
 
@@ -1204,24 +992,16 @@ impl PipelineExecutor {
         report: &ExecutionReport,
     ) -> Result<(), ExecutionError> {
         if let Err(error) = compilation.check_cancelled() {
-            return Err(
-                ExecutionError::new(
-                    ExecutionErrorKind::Cancelled,
-                    stage,
-                    error.to_string(),
-                    report.clone(),
-                ),
-            );
+            return Err(ExecutionError::new(
+                ExecutionErrorKind::Cancelled,
+                stage,
+                error.to_string(),
+                report.clone(),
+            ));
         }
 
         if let Err(error) = state.check_active() {
-            return Err(
-                ExecutionError::from_state(
-                    stage,
-                    error,
-                    report.clone(),
-                ),
-            );
+            return Err(ExecutionError::from_state(stage, error, report.clone()));
         }
 
         Ok(())
@@ -1236,9 +1016,7 @@ impl PipelineExecutor {
 ///
 /// Panic payloads are untrusted extension data and are never assumed
 /// to contain a String.
-fn panic_message(
-    payload: &(dyn Any + Send),
-) -> Arc<str> {
+fn panic_message(payload: &(dyn Any + Send)) -> Arc<str> {
     if let Some(message) = payload.downcast_ref::<String>() {
         return Arc::from(message.as_str());
     }
@@ -1247,9 +1025,7 @@ fn panic_message(
         return Arc::from(*message);
     }
 
-    Arc::from(
-        "stage panicked with a non-string payload"
-    )
+    Arc::from("stage panicked with a non-string payload")
 }
 
 // ============================================================================
@@ -1263,11 +1039,7 @@ mod tests {
     use crate::compiler::context::compilation_state::CompilationPhase;
 
     use crate::compiler::pipeline::stage::{
-        StageConcurrency,
-        StageDecision,
-        StageDescriptor,
-        StageDeterminism,
-        StageExecution,
+        StageConcurrency, StageDecision, StageDescriptor, StageDeterminism, StageExecution,
         StageExecutionContext,
     };
 
@@ -1281,11 +1053,7 @@ mod tests {
     }
 
     impl TestStage {
-        fn new(
-            id: &str,
-            dependencies: &[&str],
-            skip: bool,
-        ) -> Self {
+        fn new(id: &str, dependencies: &[&str], skip: bool) -> Self {
             let mut descriptor = StageDescriptor::new(
                 StageId::new(id).expect("valid stage ID"),
                 format!("Test stage {id}"),
@@ -1299,10 +1067,7 @@ mod tests {
 
             for dependency in dependencies {
                 descriptor = descriptor
-                    .with_dependency(
-                        StageId::new(*dependency)
-                            .expect("valid dependency"),
-                    )
+                    .with_dependency(StageId::new(*dependency).expect("valid dependency"))
                     .expect("valid dependency declaration");
             }
 
@@ -1314,14 +1079,8 @@ mod tests {
             }
         }
 
-        fn expecting(
-            mut self,
-            dependency: &str,
-        ) -> Self {
-            self.expected_dependency = Some(
-                StageId::new(dependency)
-                    .expect("valid dependency"),
-            );
+        fn expecting(mut self, dependency: &str) -> Self {
+            self.expected_dependency = Some(StageId::new(dependency).expect("valid dependency"));
 
             self
         }
@@ -1343,18 +1102,13 @@ mod tests {
             _input: &StageInput,
         ) -> Result<StageDecision, StageError> {
             if self.skip {
-                StageDecision::skip(
-                    "not applicable to this test program",
-                )
+                StageDecision::skip("not applicable to this test program")
             } else {
                 Ok(StageDecision::Run)
             }
         }
 
-        fn execute(
-            &self,
-            execution: &StageExecution<'_>,
-        ) -> Result<StageOutput, StageError> {
+        fn execute(&self, execution: &StageExecution<'_>) -> Result<StageOutput, StageError> {
             execution.context().check_cancelled()?;
 
             if self.panic {
@@ -1365,29 +1119,19 @@ mod tests {
                 .input()
                 .downcast_ref::<StageInputs>()
                 .ok_or_else(|| {
-                    StageError::new(
-                        StageErrorKind::InvalidInput,
-                        "expected StageInputs",
-                    )
+                    StageError::new(StageErrorKind::InvalidInput, "expected StageInputs")
                 })?;
 
             if let Some(dependency) = &self.expected_dependency {
-                let output = inputs
-                    .dependency_output(dependency)
-                    .ok_or_else(|| {
-                        StageError::new(
-                            StageErrorKind::InvalidInput,
-                            "missing prerequisite output",
-                        )
-                    })?;
+                let output = inputs.dependency_output(dependency).ok_or_else(|| {
+                    StageError::new(StageErrorKind::InvalidInput, "missing prerequisite output")
+                })?;
 
                 if output.downcast_ref::<String>().is_none() {
-                    return Err(
-                        StageError::new(
-                            StageErrorKind::InvalidInput,
-                            "unexpected prerequisite output type",
-                        ),
-                    );
+                    return Err(StageError::new(
+                        StageErrorKind::InvalidInput,
+                        "unexpected prerequisite output type",
+                    ));
                 }
             }
 
@@ -1399,18 +1143,11 @@ mod tests {
     }
 
     fn compilation() -> CompilationContext {
-        CompilationContext::new(
-            CompilerConfig::default(),
-        )
-        .expect("valid configuration")
+        CompilationContext::new(CompilerConfig::default()).expect("valid configuration")
     }
 
-    fn state(
-        compilation: &CompilationContext,
-    ) -> CompilationStateTracker {
-        let state = CompilationStateTracker::with_cancellation(
-            compilation.cancellation_token(),
-        );
+    fn state(compilation: &CompilationContext) -> CompilationStateTracker {
+        let state = CompilationStateTracker::with_cancellation(compilation.cancellation_token());
 
         state.start().expect("start compilation");
 
@@ -1425,16 +1162,13 @@ mod tests {
         values.iter().map(|value| id(value)).collect()
     }
 
-    fn ordering(
-        stages: &[Arc<dyn Stage>],
-    ) -> StageOrdering {
+    fn ordering(stages: &[Arc<dyn Stage>]) -> StageOrdering {
         let descriptors = stages
             .iter()
             .map(|stage| stage.descriptor().clone())
             .collect::<Vec<_>>();
 
-        StageOrdering::from_slice(&descriptors)
-            .expect("valid ordering")
+        StageOrdering::from_slice(&descriptors).expect("valid ordering")
     }
 
     // ------------------------------------------------------------------------
@@ -1443,13 +1177,11 @@ mod tests {
 
     #[test]
     fn preserves_original_input() {
-        let inputs = StageInputs::new(
-            StageInput::new(String::from("source")),
-            BTreeMap::new(),
-        );
+        let inputs = StageInputs::new(StageInput::new(String::from("source")), BTreeMap::new());
 
         assert_eq!(
-            inputs.initial_input()
+            inputs
+                .initial_input()
                 .downcast_ref::<String>()
                 .map(String::as_str),
             Some("source"),
@@ -1462,21 +1194,14 @@ mod tests {
 
         let mut outputs = BTreeMap::new();
 
-        outputs.insert(
-            dependency.clone(),
-            StageOutput::new(String::from("parsed")),
-        );
+        outputs.insert(dependency.clone(), StageOutput::new(String::from("parsed")));
 
-        let inputs = StageInputs::new(
-            StageInput::empty(),
-            outputs,
-        );
+        let inputs = StageInputs::new(StageInput::empty(), outputs);
 
         assert_eq!(
-            inputs.dependency_output(&dependency)
-                .and_then(|output| {
-                    output.downcast_ref::<String>()
-                })
+            inputs
+                .dependency_output(&dependency)
+                .and_then(|output| { output.downcast_ref::<String>() })
                 .map(String::as_str),
             Some("parsed"),
         );
@@ -1492,18 +1217,10 @@ mod tests {
         let state = state(&compilation);
 
         let stages: Vec<Arc<dyn Stage>> = vec![
-            Arc::new(TestStage::new(
-                "frontend.parse",
-                &[],
-                false,
-            )),
+            Arc::new(TestStage::new("frontend.parse", &[], false)),
             Arc::new(
-                TestStage::new(
-                    "semantic.analysis",
-                    &["frontend.parse"],
-                    false,
-                )
-                .expecting("frontend.parse"),
+                TestStage::new("semantic.analysis", &["frontend.parse"], false)
+                    .expecting("frontend.parse"),
             ),
         ];
 
@@ -1516,10 +1233,7 @@ mod tests {
                 &ordering,
                 &stages,
                 StageInput::new(String::from("source")),
-                &required(&[
-                    "frontend.parse",
-                    "semantic.analysis",
-                ]),
+                &required(&["frontend.parse", "semantic.analysis"]),
             )
             .expect("execution succeeds");
 
@@ -1537,16 +1251,8 @@ mod tests {
         let state = state(&compilation);
 
         let stages: Vec<Arc<dyn Stage>> = vec![
-            Arc::new(TestStage::new(
-                "classical.analysis",
-                &[],
-                false,
-            )),
-            Arc::new(TestStage::new(
-                "quantum.analysis",
-                &[],
-                true,
-            )),
+            Arc::new(TestStage::new("classical.analysis", &[], false)),
+            Arc::new(TestStage::new("quantum.analysis", &[], true)),
         ];
 
         let ordering = ordering(&stages);
@@ -1572,13 +1278,8 @@ mod tests {
         let compilation = compilation();
         let state = state(&compilation);
 
-        let stages: Vec<Arc<dyn Stage>> = vec![
-            Arc::new(TestStage::new(
-                "required.analysis",
-                &[],
-                true,
-            )),
-        ];
+        let stages: Vec<Arc<dyn Stage>> =
+            vec![Arc::new(TestStage::new("required.analysis", &[], true))];
 
         let ordering = ordering(&stages);
 
@@ -1593,10 +1294,7 @@ mod tests {
             )
             .expect_err("required stage must not skip");
 
-        assert_eq!(
-            error.kind(),
-            ExecutionErrorKind::RequiredStageSkipped,
-        );
+        assert_eq!(error.kind(), ExecutionErrorKind::RequiredStageSkipped,);
     }
 
     // ------------------------------------------------------------------------
@@ -1609,11 +1307,7 @@ mod tests {
         let state = state(&compilation);
 
         let stages: Vec<Arc<dyn Stage>> = vec![
-            Arc::new(TestStage::new(
-                "optional.frontend",
-                &[],
-                true,
-            )),
+            Arc::new(TestStage::new("optional.frontend", &[], true)),
             Arc::new(TestStage::new(
                 "required.semantic",
                 &["optional.frontend"],
@@ -1634,19 +1328,14 @@ mod tests {
             )
             .expect_err("dependent stage must fail");
 
-        assert_eq!(
-            error.kind(),
-            ExecutionErrorKind::DependencyNotCompleted,
-        );
+        assert_eq!(error.kind(), ExecutionErrorKind::DependencyNotCompleted,);
 
-        let record = error.partial_report()
+        let record = error
+            .partial_report()
             .record(&id("required.semantic"))
             .expect("blocked record");
 
-        assert_eq!(
-            record.blocked_by(),
-            Some(&id("optional.frontend")),
-        );
+        assert_eq!(record.blocked_by(), Some(&id("optional.frontend")),);
     }
 
     // ------------------------------------------------------------------------
@@ -1658,21 +1347,12 @@ mod tests {
         let compilation = compilation();
         let state = state(&compilation);
 
-        let stage = Arc::new(TestStage::new(
-            "duplicate",
-            &[],
-            false,
-        ));
+        let stage = Arc::new(TestStage::new("duplicate", &[], false));
 
-        let stages: Vec<Arc<dyn Stage>> = vec![
-            stage.clone(),
-            stage,
-        ];
+        let stages: Vec<Arc<dyn Stage>> = vec![stage.clone(), stage];
 
-        let ordering = StageOrdering::from_slice(
-            &[stages[0].descriptor().clone()],
-        )
-        .expect("single stage ordering");
+        let ordering = StageOrdering::from_slice(&[stages[0].descriptor().clone()])
+            .expect("single stage ordering");
 
         let error = PipelineExecutor::new()
             .execute(
@@ -1696,13 +1376,7 @@ mod tests {
         let compilation = compilation();
         let state = state(&compilation);
 
-        let stages: Vec<Arc<dyn Stage>> = vec![
-            Arc::new(TestStage::new(
-                "registered",
-                &[],
-                false,
-            )),
-        ];
+        let stages: Vec<Arc<dyn Stage>> = vec![Arc::new(TestStage::new("registered", &[], false))];
 
         let ordering = ordering(&stages);
 
@@ -1717,15 +1391,9 @@ mod tests {
             )
             .expect_err("missing required stage");
 
-        assert_eq!(
-            error.kind(),
-            ExecutionErrorKind::MissingRequiredStage,
-        );
+        assert_eq!(error.kind(), ExecutionErrorKind::MissingRequiredStage,);
 
-        assert_eq!(
-            error.partial_report().stage_count(),
-            0,
-        );
+        assert_eq!(error.partial_report().stage_count(), 0,);
     }
 
     // ------------------------------------------------------------------------
@@ -1737,16 +1405,9 @@ mod tests {
         let compilation = compilation();
         let state = state(&compilation);
 
-        let stages: Vec<Arc<dyn Stage>> = vec![
-            Arc::new(
-                TestStage::new(
-                    "panicking.stage",
-                    &[],
-                    false,
-                )
-                .panicking(),
-            ),
-        ];
+        let stages: Vec<Arc<dyn Stage>> = vec![Arc::new(
+            TestStage::new("panicking.stage", &[], false).panicking(),
+        )];
 
         let ordering = ordering(&stages);
 
@@ -1761,10 +1422,7 @@ mod tests {
             )
             .expect_err("panic must not become success");
 
-        assert_eq!(
-            error.kind(),
-            ExecutionErrorKind::StageFailed,
-        );
+        assert_eq!(error.kind(), ExecutionErrorKind::StageFailed,);
     }
 
     // ------------------------------------------------------------------------
@@ -1776,13 +1434,8 @@ mod tests {
         let compilation = compilation();
         let state = state(&compilation);
 
-        let stages: Vec<Arc<dyn Stage>> = vec![
-            Arc::new(TestStage::new(
-                "cancelled.stage",
-                &[],
-                false,
-            )),
-        ];
+        let stages: Vec<Arc<dyn Stage>> =
+            vec![Arc::new(TestStage::new("cancelled.stage", &[], false))];
 
         let ordering = ordering(&stages);
 
@@ -1799,15 +1452,9 @@ mod tests {
             )
             .expect_err("cancelled execution");
 
-        assert_eq!(
-            error.kind(),
-            ExecutionErrorKind::Cancelled,
-        );
+        assert_eq!(error.kind(), ExecutionErrorKind::Cancelled,);
 
-        assert_eq!(
-            error.partial_report().stage_count(),
-            0,
-        );
+        assert_eq!(error.partial_report().stage_count(), 0,);
     }
 
     // ------------------------------------------------------------------------
@@ -1819,13 +1466,7 @@ mod tests {
         let compilation = compilation();
         let state = state(&compilation);
 
-        let stages: Vec<Arc<dyn Stage>> = vec![
-            Arc::new(TestStage::new(
-                "final.stage",
-                &[],
-                false,
-            )),
-        ];
+        let stages: Vec<Arc<dyn Stage>> = vec![Arc::new(TestStage::new("final.stage", &[], false))];
 
         let ordering = ordering(&stages);
 
@@ -1842,8 +1483,7 @@ mod tests {
 
         assert!(
             state.lifecycle().expect("lifecycle")
-                != crate::compiler::context::compilation_state::
-                    CompilationLifecycle::Completed
+                != crate::compiler::context::compilation_state::CompilationLifecycle::Completed
         );
     }
 
@@ -1857,21 +1497,9 @@ mod tests {
         let state = state(&compilation);
 
         let stages: Vec<Arc<dyn Stage>> = vec![
-            Arc::new(TestStage::new(
-                "completed",
-                &[],
-                false,
-            )),
-            Arc::new(TestStage::new(
-                "skipped",
-                &[],
-                true,
-            )),
-            Arc::new(TestStage::new(
-                "blocked",
-                &["skipped"],
-                false,
-            )),
+            Arc::new(TestStage::new("completed", &[], false)),
+            Arc::new(TestStage::new("skipped", &[], true)),
+            Arc::new(TestStage::new("blocked", &["skipped"], false)),
         ];
 
         let ordering = ordering(&stages);

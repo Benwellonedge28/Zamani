@@ -197,8 +197,7 @@ use std::sync::Arc;
 // =============================================================================
 
 /// Stable schema identifier for mitigation strategy contracts.
-pub const MITIGATION_STRATEGY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.mitigation.strategy";
+pub const MITIGATION_STRATEGY_SCHEMA_ID: &str = "zamani.quantum.resilience.mitigation.strategy";
 
 /// Semantic version of the mitigation strategy contract.
 ///
@@ -302,13 +301,7 @@ impl Default for StrategyVersion {
 
 impl fmt::Display for StrategyVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -630,9 +623,7 @@ impl Applicability {
     pub const fn is_candidate(self) -> bool {
         matches!(
             self,
-            Self::Applicable
-                | Self::RequiresCapabilityValidation
-                | Self::RequiresPolicyValidation
+            Self::Applicable | Self::RequiresCapabilityValidation | Self::RequiresPolicyValidation
         )
     }
 
@@ -693,17 +684,13 @@ impl MitigationScope {
     }
 
     /// Creates an opaque resource-region scope.
-    pub fn resource_region(
-        id: impl Into<String>,
-    ) -> Result<Self, StrategyContractError> {
+    pub fn resource_region(id: impl Into<String>) -> Result<Self, StrategyContractError> {
         Ok(Self::ResourceRegion(StrategyResourceId::new(id)?))
     }
 
     /// Returns the explicitly scoped logical qubits.
     #[must_use]
-    pub fn logical_qubits_ref(
-        &self,
-    ) -> Option<&[crate::quantum::ir::qubit::QubitId]> {
+    pub fn logical_qubits_ref(&self) -> Option<&[crate::quantum::ir::qubit::QubitId]> {
         match self {
             Self::LogicalQubits(qubits) => Some(qubits.as_ref()),
             _ => None,
@@ -867,10 +854,7 @@ impl StrategyDescriptor {
 
     /// Returns whether a particular overhead dimension is declared.
     #[must_use]
-    pub fn overhead_for(
-        &self,
-        dimension: OverheadDimension,
-    ) -> Option<OverheadLevel> {
+    pub fn overhead_for(&self, dimension: OverheadDimension) -> Option<OverheadLevel> {
         self.expected_overhead
             .iter()
             .find(|item| item.dimension == dimension)
@@ -953,9 +937,7 @@ pub trait MitigationStrategy: Send + Sync {
     fn evaluate(&self, context: &StrategyContext) -> StrategyEvaluation {
         let descriptor = self.descriptor();
 
-        if descriptor.requires_explicit_authorization
-            && !context.policy_authorized
-        {
+        if descriptor.requires_explicit_authorization && !context.policy_authorized {
             return StrategyEvaluation::new(
                 descriptor,
                 Applicability::RequiresPolicyValidation,
@@ -989,74 +971,41 @@ pub trait MitigationStrategy: Send + Sync {
 
 /// Evaluates a declared requirement against an abstract strategy context.
 #[must_use]
-pub fn requirement_satisfied(
-    requirement: StrategyRequirement,
-    context: &StrategyContext,
-) -> bool {
+pub fn requirement_satisfied(requirement: StrategyRequirement, context: &StrategyContext) -> bool {
     match requirement {
-        StrategyRequirement::ClassicalPostProcessing => {
-            context.statistical_analysis_available
-        }
+        StrategyRequirement::ClassicalPostProcessing => context.statistical_analysis_available,
 
-        StrategyRequirement::MeasurementResults => {
-            context.measurement_results_available
-        }
+        StrategyRequirement::MeasurementResults => context.measurement_results_available,
 
-        StrategyRequirement::RepeatedExecution => {
-            context.repeated_execution_allowed
-        }
+        StrategyRequirement::RepeatedExecution => context.repeated_execution_allowed,
 
-        StrategyRequirement::NoiseScaling => {
-            context.noise_scaling_available
-        }
+        StrategyRequirement::NoiseScaling => context.noise_scaling_available,
 
-        StrategyRequirement::ParameterVariation => {
-            context.parameter_variation_available
-        }
+        StrategyRequirement::ParameterVariation => context.parameter_variation_available,
 
-        StrategyRequirement::RandomizedCompilation => {
-            context.randomized_compilation_available
-        }
+        StrategyRequirement::RandomizedCompilation => context.randomized_compilation_available,
 
-        StrategyRequirement::RandomnessProvenance => {
-            context.randomness_provenance_available
-        }
+        StrategyRequirement::RandomnessProvenance => context.randomness_provenance_available,
 
-        StrategyRequirement::ScheduleControl => {
-            context.schedule_control_available
-        }
+        StrategyRequirement::ScheduleControl => context.schedule_control_available,
 
-        StrategyRequirement::TimingInformation => {
-            context.timing_information_available
-        }
+        StrategyRequirement::TimingInformation => context.timing_information_available,
 
-        StrategyRequirement::PulseControl => {
-            context.pulse_control_available
-        }
+        StrategyRequirement::PulseControl => context.pulse_control_available,
 
-        StrategyRequirement::StatisticalAnalysis => {
-            context.statistical_analysis_available
-        }
+        StrategyRequirement::StatisticalAnalysis => context.statistical_analysis_available,
 
-        StrategyRequirement::Provenance => {
-            context.provenance_available
-        }
+        StrategyRequirement::Provenance => context.provenance_available,
 
         StrategyRequirement::CrossExecutionCorrelation => {
             context.cross_execution_correlation_available
         }
 
-        StrategyRequirement::VariantExecution => {
-            context.repeated_execution_allowed
-        }
+        StrategyRequirement::VariantExecution => context.repeated_execution_allowed,
 
-        StrategyRequirement::ScopedExecution => {
-            true
-        }
+        StrategyRequirement::ScopedExecution => true,
 
-        StrategyRequirement::ExplicitPolicyAuthorization => {
-            context.policy_authorized
-        }
+        StrategyRequirement::ExplicitPolicyAuthorization => context.policy_authorized,
     }
 }
 
@@ -1137,10 +1086,7 @@ impl StrategySet {
     }
 
     /// Evaluates all strategies without executing any of them.
-    pub fn evaluate_all(
-        &self,
-        context: &StrategyContext,
-    ) -> Vec<StrategyEvaluation> {
+    pub fn evaluate_all(&self, context: &StrategyContext) -> Vec<StrategyEvaluation> {
         self.strategies
             .iter()
             .map(|strategy| strategy.evaluate(context))
@@ -1178,21 +1124,13 @@ pub enum StrategyContractError {
 impl fmt::Display for StrategyContractError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyStrategyId => {
-                formatter.write_str("mitigation strategy identifier is empty")
-            }
+            Self::EmptyStrategyId => formatter.write_str("mitigation strategy identifier is empty"),
             Self::InvalidStrategyId => {
-                formatter.write_str(
-                    "mitigation strategy identifier contains whitespace",
-                )
+                formatter.write_str("mitigation strategy identifier contains whitespace")
             }
-            Self::EmptyResourceId => {
-                formatter.write_str("mitigation resource identifier is empty")
-            }
+            Self::EmptyResourceId => formatter.write_str("mitigation resource identifier is empty"),
             Self::DuplicateStrategyId => {
-                formatter.write_str(
-                    "mitigation strategy identifier is already registered",
-                )
+                formatter.write_str("mitigation strategy identifier is already registered")
             }
         }
     }
@@ -1216,8 +1154,7 @@ mod tests {
         fn new() -> Self {
             Self {
                 descriptor: StrategyDescriptor {
-                    id: StrategyId::new("test.strategy")
-                        .expect("static identifier must be valid"),
+                    id: StrategyId::new("test.strategy").expect("static identifier must be valid"),
                     version: StrategyVersion::new(1, 0, 0),
                     family: StrategyFamily::Custom,
                     phase: StrategyPhase::PostExecution,
@@ -1232,10 +1169,7 @@ mod tests {
                             OverheadDimension::ClassicalComputation,
                             OverheadLevel::Low,
                         ),
-                        ExpectedOverhead::new(
-                            OverheadDimension::Executions,
-                            OverheadLevel::None,
-                        ),
+                        ExpectedOverhead::new(OverheadDimension::Executions, OverheadLevel::None),
                     ]),
                     deterministic: true,
                     requires_explicit_authorization: false,
@@ -1286,11 +1220,9 @@ mod tests {
     fn descriptor_reports_requirements() {
         let strategy = TestStrategy::new();
 
-        assert!(
-            strategy
-                .descriptor()
-                .requires(StrategyRequirement::MeasurementResults)
-        );
+        assert!(strategy
+            .descriptor()
+            .requires(StrategyRequirement::MeasurementResults));
 
         assert_eq!(
             strategy
@@ -1312,11 +1244,9 @@ mod tests {
             Applicability::RequiresCapabilityValidation
         );
 
-        assert!(
-            evaluation
-                .missing_requirements
-                .contains(&StrategyRequirement::MeasurementResults)
-        );
+        assert!(evaluation
+            .missing_requirements
+            .contains(&StrategyRequirement::MeasurementResults));
     }
 
     #[test]

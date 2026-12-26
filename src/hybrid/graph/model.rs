@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -100,15 +99,9 @@ use serde::{Deserialize, Serialize};
 use super::super::config::{BudgetKind, HybridConfig};
 use super::super::domain::composition::DomainComposition;
 use super::super::errors::{HybridError, HybridErrorCode};
-use super::super::ids::{
-    DomainInstanceId,
-    HybridGraphId,
-    HybridNodeId,
-};
+use super::super::ids::{DomainInstanceId, HybridGraphId, HybridNodeId};
 use super::super::version::{
-    HybridFormatVersion,
-    HybridSchemaVersion,
-    CURRENT_HYBRID_FORMAT_VERSION,
+    HybridFormatVersion, HybridSchemaVersion, CURRENT_HYBRID_FORMAT_VERSION,
     CURRENT_HYBRID_SCHEMA_VERSION,
 };
 
@@ -190,10 +183,7 @@ impl CanonicalIrRef {
     }
 
     fn estimated_metadata_bytes(&self) -> Result<u128, HybridError> {
-        checked_byte_sum([
-            self.representation.len(),
-            self.entity.len(),
-        ])
+        checked_byte_sum([self.representation.len(), self.entity.len()])
     }
 }
 
@@ -338,10 +328,7 @@ impl HybridNode {
             total = checked_add(total, label.len() as u128)?;
         }
 
-        total = checked_add(
-            total,
-            estimated_map_bytes(&self.metadata)?,
-        )?;
+        total = checked_add(total, estimated_map_bytes(&self.metadata)?)?;
 
         Ok(total)
     }
@@ -577,11 +564,7 @@ impl HybridGraph {
             if node.id().graph() != self.id {
                 return Err(HybridError::new(
                     HybridErrorCode::InvalidReference,
-                    format!(
-                        "node {} does not belong to graph {}",
-                        node.id(),
-                        self.id
-                    ),
+                    format!("node {} does not belong to graph {}", node.id(), self.id),
                 ));
             }
 
@@ -614,10 +597,7 @@ impl HybridGraph {
     /// descriptive metadata bytes. These estimates are not exact heap sizes.
     ///
     /// This method does not change program meaning to fit a budget.
-    pub fn validate_with_config(
-        &self,
-        config: &HybridConfig,
-    ) -> Result<(), HybridError> {
+    pub fn validate_with_config(&self, config: &HybridConfig) -> Result<(), HybridError> {
         self.validate()?;
 
         config
@@ -625,19 +605,13 @@ impl HybridGraph {
             .map_err(|error| error.in_component("hybrid graph"))?;
 
         config
-            .check_budget(
-                BudgetKind::DomainInstances,
-                self.composition.len() as u128,
-            )
+            .check_budget(BudgetKind::DomainInstances, self.composition.len() as u128)
             .map_err(|error| error.in_component("hybrid graph"))?;
 
         let mut metadata_bytes = estimated_map_bytes(&self.metadata)?;
 
         for node in &self.nodes {
-            metadata_bytes = checked_add(
-                metadata_bytes,
-                node.estimated_metadata_bytes()?,
-            )?;
+            metadata_bytes = checked_add(metadata_bytes, node.estimated_metadata_bytes()?)?;
         }
 
         config
@@ -657,10 +631,7 @@ impl HybridGraph {
 /// No fixed identifier-length ceiling is imposed here. A deployment that
 /// needs input-size protection must configure and enforce an explicit
 /// operational budget at the appropriate input boundary.
-fn validate_identifier(
-    field: &str,
-    value: &str,
-) -> Result<(), HybridError> {
+fn validate_identifier(field: &str, value: &str) -> Result<(), HybridError> {
     if value.trim().is_empty() {
         return Err(HybridError::new(
             HybridErrorCode::InvalidRepresentation,
@@ -679,10 +650,7 @@ fn validate_identifier(
 }
 
 /// Validate descriptive text without assigning it computational semantics.
-fn validate_text(
-    field: &str,
-    value: &str,
-) -> Result<(), HybridError> {
+fn validate_text(field: &str, value: &str) -> Result<(), HybridError> {
     if value.chars().any(char::is_control) {
         return Err(HybridError::new(
             HybridErrorCode::InvalidRepresentation,
@@ -694,16 +662,11 @@ fn validate_text(
 }
 
 /// Validate graph- or node-level metadata.
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-    field: &str,
-) -> Result<(), HybridError> {
+fn validate_metadata(metadata: &BTreeMap<String, String>, field: &str) -> Result<(), HybridError> {
     for (key, value) in metadata {
-        validate_identifier("metadata key", key)
-            .map_err(|error| error.in_component(field))?;
+        validate_identifier("metadata key", key).map_err(|error| error.in_component(field))?;
 
-        validate_text("metadata value", value)
-            .map_err(|error| error.in_component(field))?;
+        validate_text("metadata value", value).map_err(|error| error.in_component(field))?;
     }
 
     Ok(())
@@ -713,9 +676,7 @@ fn validate_metadata(
 ///
 /// This deliberately excludes allocator overhead, map nodes, capacities,
 /// struct fields, and serialization framing.
-fn estimated_map_bytes(
-    metadata: &BTreeMap<String, String>,
-) -> Result<u128, HybridError> {
+fn estimated_map_bytes(metadata: &BTreeMap<String, String>) -> Result<u128, HybridError> {
     let mut total = 0_u128;
 
     for (key, value) in metadata {
@@ -726,9 +687,7 @@ fn estimated_map_bytes(
     Ok(total)
 }
 
-fn checked_byte_sum<const N: usize>(
-    parts: [usize; N],
-) -> Result<u128, HybridError> {
+fn checked_byte_sum<const N: usize>(parts: [usize; N]) -> Result<u128, HybridError> {
     let mut total = 0_u128;
 
     for part in parts {
@@ -738,10 +697,7 @@ fn checked_byte_sum<const N: usize>(
     Ok(total)
 }
 
-fn checked_add(
-    left: u128,
-    right: u128,
-) -> Result<u128, HybridError> {
+fn checked_add(left: u128, right: u128) -> Result<u128, HybridError> {
     left.checked_add(right).ok_or_else(|| {
         HybridError::new(
             HybridErrorCode::InvalidRepresentation,
@@ -756,7 +712,7 @@ mod tests {
 
     use crate::hybrid::contract::DomainInterfaceRef;
     use crate::hybrid::domain::composition::{DomainComposition, DomainInstance};
-    use crate::hybrid::ids::{GraphScopedId, IdComponent, IdAllocator};
+    use crate::hybrid::ids::{GraphScopedId, IdAllocator, IdComponent};
     use crate::hybrid::version::INITIAL_DOMAIN_CONTRACT_VERSION;
 
     use std::collections::BTreeMap;
@@ -772,10 +728,7 @@ mod tests {
         ))
     }
 
-    fn scoped_domain_id(
-        graph: HybridGraphId,
-        local: u128,
-    ) -> DomainInstanceId {
+    fn scoped_domain_id(graph: HybridGraphId, local: u128) -> DomainInstanceId {
         DomainInstanceId::new(GraphScopedId::new(
             graph,
             IdComponent::new(local).expect("non-zero domain ID"),
@@ -786,12 +739,9 @@ mod tests {
         let graph = graph_id();
         let domain_id = scoped_domain_id(graph, 2);
 
-        let interface = DomainInterfaceRef::new(
-            "classical",
-            "function",
-            INITIAL_DOMAIN_CONTRACT_VERSION,
-        )
-        .expect("valid interface reference");
+        let interface =
+            DomainInterfaceRef::new("classical", "function", INITIAL_DOMAIN_CONTRACT_VERSION)
+                .expect("valid interface reference");
 
         let instance = DomainInstance::new(
             domain_id,
@@ -801,8 +751,7 @@ mod tests {
         )
         .expect("valid domain instance");
 
-        DomainComposition::new(graph, vec![instance])
-            .expect("valid composition")
+        DomainComposition::new(graph, vec![instance]).expect("valid composition")
     }
 
     fn sample_node() -> HybridNode {
@@ -832,8 +781,7 @@ mod tests {
     #[test]
     fn canonical_ir_reference_is_extensible() {
         let reference =
-            CanonicalIrRef::new("future.domain.ir", "entity-1")
-                .expect("extensible namespace");
+            CanonicalIrRef::new("future.domain.ir", "entity-1").expect("extensible namespace");
 
         assert_eq!(reference.representation(), "future.domain.ir");
         assert_eq!(reference.entity(), "entity-1");
@@ -866,7 +814,10 @@ mod tests {
 
         assert!(graph.validate().is_ok());
         assert_eq!(graph.node_count(), 1);
-        assert_eq!(graph.node(scoped_node_id(graph_id(), 3)).unwrap().label(), Some("main"));
+        assert_eq!(
+            graph.node(scoped_node_id(graph_id(), 3)).unwrap().label(),
+            Some("main")
+        );
     }
 
     #[test]
@@ -910,12 +861,7 @@ mod tests {
         )
         .unwrap();
 
-        let result = HybridGraph::new(
-            graph,
-            sample_composition(),
-            vec![node],
-            BTreeMap::new(),
-        );
+        let result = HybridGraph::new(graph, sample_composition(), vec![node], BTreeMap::new());
 
         assert!(result.is_err());
     }
@@ -943,13 +889,8 @@ mod tests {
         )
         .unwrap();
 
-        let model = HybridGraph::new(
-            graph,
-            composition,
-            vec![first, second],
-            BTreeMap::new(),
-        )
-        .unwrap();
+        let model =
+            HybridGraph::new(graph, composition, vec![first, second], BTreeMap::new()).unwrap();
 
         let ordered = model.nodes_canonical_order();
 
@@ -971,8 +912,7 @@ mod tests {
         )
         .unwrap();
 
-        let keys: Vec<&str> =
-            model.metadata().keys().map(String::as_str).collect();
+        let keys: Vec<&str> = model.metadata().keys().map(String::as_str).collect();
 
         assert_eq!(keys, vec!["alpha", "zeta"]);
     }
@@ -981,11 +921,10 @@ mod tests {
     fn graph_round_trips_through_serde_json() {
         let original = sample_graph();
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialize graph");
+        let encoded = serde_json::to_string(&original).expect("serialize graph");
 
-        let decoded: HybridGraph = serde_json::from_str(&encoded)
-            .expect("deserialize and validate graph");
+        let decoded: HybridGraph =
+            serde_json::from_str(&encoded).expect("deserialize and validate graph");
 
         assert_eq!(decoded, original);
     }
@@ -996,11 +935,9 @@ mod tests {
         let encoded = serde_json::to_value(&graph).unwrap();
 
         let mut invalid = encoded;
-        invalid["nodes"][0]["domain_instance"]["graph"] =
-            serde_json::json!(99);
+        invalid["nodes"][0]["domain_instance"]["graph"] = serde_json::json!(99);
 
-        let decoded: Result<HybridGraph, _> =
-            serde_json::from_value(invalid);
+        let decoded: Result<HybridGraph, _> = serde_json::from_value(invalid);
 
         assert!(decoded.is_err());
     }
@@ -1020,16 +957,10 @@ mod tests {
     fn empty_graph_is_a_valid_intermediate_model() {
         let graph = graph_id();
 
-        let empty_composition =
-            DomainComposition::new(graph, Vec::new()).unwrap();
+        let empty_composition = DomainComposition::new(graph, Vec::new()).unwrap();
 
-        let model = HybridGraph::new(
-            graph,
-            empty_composition,
-            Vec::new(),
-            BTreeMap::new(),
-        )
-        .unwrap();
+        let model =
+            HybridGraph::new(graph, empty_composition, Vec::new(), BTreeMap::new()).unwrap();
 
         assert!(model.is_empty());
         assert_eq!(model.node_count(), 0);

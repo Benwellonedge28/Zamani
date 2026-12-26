@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -173,11 +172,7 @@ use crate::compiler::configuration::budget::BudgetDimension;
 use crate::compiler::context::compilation_state::CompilationPhase;
 
 use crate::compiler::pipeline::stage::{
-    StageConcurrency,
-    StageDescriptor,
-    StageDescriptorError,
-    StageDeterminism,
-    StageId,
+    StageConcurrency, StageDescriptor, StageDescriptorError, StageDeterminism, StageId,
 };
 
 // ============================================================================
@@ -203,152 +198,126 @@ pub const PIPELINE_STAGES_API_VERSION: u16 = 2;
 pub mod ids {
 
     /// Compilation initialization.
-    pub const INITIALIZATION: &str =
-        "zamani.compiler.initialization";
+    pub const INITIALIZATION: &str = "zamani.compiler.initialization";
 
     // ------------------------------------------------------------------------
     // Frontend
     // ------------------------------------------------------------------------
 
     /// Frontend lexing and parsing integration.
-    pub const FRONTEND_PARSE: &str =
-        "zamani.compiler.frontend.parse";
+    pub const FRONTEND_PARSE: &str = "zamani.compiler.frontend.parse";
 
     /// Structural validation.
-    pub const STRUCTURAL_VALIDATION: &str =
-        "zamani.compiler.frontend.structural_validation";
+    pub const STRUCTURAL_VALIDATION: &str = "zamani.compiler.frontend.structural_validation";
 
     /// Macro expansion and AST transformation.
-    pub const MACRO_EXPANSION: &str =
-        "zamani.compiler.frontend.macro_expansion";
+    pub const MACRO_EXPANSION: &str = "zamani.compiler.frontend.macro_expansion";
 
     /// Name and symbol resolution.
-    pub const NAME_RESOLUTION: &str =
-        "zamani.compiler.semantic.name_resolution";
+    pub const NAME_RESOLUTION: &str = "zamani.compiler.semantic.name_resolution";
 
     // ------------------------------------------------------------------------
     // Semantic analysis
     // ------------------------------------------------------------------------
 
     /// Canonical semantic analysis.
-    pub const SEMANTIC_ANALYSIS: &str =
-        "zamani.compiler.semantic.analysis";
+    pub const SEMANTIC_ANALYSIS: &str = "zamani.compiler.semantic.analysis";
 
     /// Ownership and borrow analysis.
-    pub const OWNERSHIP_ANALYSIS: &str =
-        "zamani.compiler.semantic.ownership";
+    pub const OWNERSHIP_ANALYSIS: &str = "zamani.compiler.semantic.ownership";
 
     /// Effect and dependency analysis.
-    pub const EFFECT_DEPENDENCY_ANALYSIS: &str =
-        "zamani.compiler.semantic.effects_dependencies";
+    pub const EFFECT_DEPENDENCY_ANALYSIS: &str = "zamani.compiler.semantic.effects_dependencies";
 
     /// Compile-time evaluation.
-    pub const COMPILE_TIME_EVALUATION: &str =
-        "zamani.compiler.compile_time.evaluation";
+    pub const COMPILE_TIME_EVALUATION: &str = "zamani.compiler.compile_time.evaluation";
 
     // ------------------------------------------------------------------------
     // Intermediate representations
     // ------------------------------------------------------------------------
 
     /// Canonical IR construction and domain IR integration.
-    pub const IR_CONSTRUCTION: &str =
-        "zamani.compiler.ir.construction";
+    pub const IR_CONSTRUCTION: &str = "zamani.compiler.ir.construction";
 
     /// Canonical IR verification.
-    pub const IR_VERIFICATION: &str =
-        "zamani.compiler.ir.verification";
+    pub const IR_VERIFICATION: &str = "zamani.compiler.ir.verification";
 
     /// Generic and other permitted specialization.
-    pub const SPECIALIZATION: &str =
-        "zamani.compiler.specialization";
+    pub const SPECIALIZATION: &str = "zamani.compiler.specialization";
 
     // ------------------------------------------------------------------------
     // Optimization
     // ------------------------------------------------------------------------
 
     /// Registered optimization pipeline.
-    pub const OPTIMIZATION: &str =
-        "zamani.compiler.optimization";
+    pub const OPTIMIZATION: &str = "zamani.compiler.optimization";
 
     // ------------------------------------------------------------------------
     // Capability and feasibility
     // ------------------------------------------------------------------------
 
     /// Capability compatibility analysis.
-    pub const CAPABILITY_ANALYSIS: &str =
-        "zamani.compiler.analysis.capabilities";
+    pub const CAPABILITY_ANALYSIS: &str = "zamani.compiler.analysis.capabilities";
 
     /// Compilation and realization feasibility.
-    pub const FEASIBILITY_ANALYSIS: &str =
-        "zamani.compiler.analysis.feasibility";
+    pub const FEASIBILITY_ANALYSIS: &str = "zamani.compiler.analysis.feasibility";
 
     // ------------------------------------------------------------------------
     // Planning
     // ------------------------------------------------------------------------
 
     /// Heterogeneous realization planning.
-    pub const HETEROGENEOUS_PLANNING: &str =
-        "zamani.compiler.planning.heterogeneous";
+    pub const HETEROGENEOUS_PLANNING: &str = "zamani.compiler.planning.heterogeneous";
 
     /// Computation partitioning.
-    pub const PARTITIONING: &str =
-        "zamani.compiler.planning.partitioning";
+    pub const PARTITIONING: &str = "zamani.compiler.planning.partitioning";
 
     /// Data movement planning.
-    pub const DATA_MOVEMENT_PLANNING: &str =
-        "zamani.compiler.planning.data_movement";
+    pub const DATA_MOVEMENT_PLANNING: &str = "zamani.compiler.planning.data_movement";
 
     /// Abstract routing planning.
-    pub const ROUTING_PLANNING: &str =
-        "zamani.compiler.planning.routing";
+    pub const ROUTING_PLANNING: &str = "zamani.compiler.planning.routing";
 
     /// Abstract scheduling planning.
-    pub const SCHEDULING_PLANNING: &str =
-        "zamani.compiler.planning.scheduling";
+    pub const SCHEDULING_PLANNING: &str = "zamani.compiler.planning.scheduling";
 
     // ------------------------------------------------------------------------
     // Lowering
     // ------------------------------------------------------------------------
 
     /// Domain and target lowering.
-    pub const LOWERING: &str =
-        "zamani.compiler.lowering";
+    pub const LOWERING: &str = "zamani.compiler.lowering";
 
     // ------------------------------------------------------------------------
     // Linking
     // ------------------------------------------------------------------------
 
     /// Module and artifact linking.
-    pub const LINKING: &str =
-        "zamani.compiler.linking";
+    pub const LINKING: &str = "zamani.compiler.linking";
 
     // ------------------------------------------------------------------------
     // Backend
     // ------------------------------------------------------------------------
 
     /// Target or portable artifact generation.
-    pub const CODE_GENERATION: &str =
-        "zamani.compiler.backend.code_generation";
+    pub const CODE_GENERATION: &str = "zamani.compiler.backend.code_generation";
 
     // ------------------------------------------------------------------------
     // Artifacts
     // ------------------------------------------------------------------------
 
     /// Artifact integrity and compatibility validation.
-    pub const ARTIFACT_VALIDATION: &str =
-        "zamani.compiler.artifacts.validation";
+    pub const ARTIFACT_VALIDATION: &str = "zamani.compiler.artifacts.validation";
 
     /// Artifact portability validation.
-    pub const PORTABILITY_VALIDATION: &str =
-        "zamani.compiler.artifacts.portability_validation";
+    pub const PORTABILITY_VALIDATION: &str = "zamani.compiler.artifacts.portability_validation";
 
     // ------------------------------------------------------------------------
     // Finalization
     // ------------------------------------------------------------------------
 
     /// Compilation result finalization.
-    pub const FINALIZATION: &str =
-        "zamani.compiler.finalization";
+    pub const FINALIZATION: &str = "zamani.compiler.finalization";
 }
 
 // ============================================================================
@@ -365,41 +334,29 @@ pub mod ids {
 /// this module.
 pub mod domains {
 
-    pub const CLASSICAL: &str =
-        "zamani.domain.classical";
+    pub const CLASSICAL: &str = "zamani.domain.classical";
 
-    pub const QUANTUM: &str =
-        "zamani.domain.quantum";
+    pub const QUANTUM: &str = "zamani.domain.quantum";
 
-    pub const AI: &str =
-        "zamani.domain.ai";
+    pub const AI: &str = "zamani.domain.ai";
 
-    pub const TENSOR: &str =
-        "zamani.domain.tensor";
+    pub const TENSOR: &str = "zamani.domain.tensor";
 
-    pub const HDL: &str =
-        "zamani.domain.hdl";
+    pub const HDL: &str = "zamani.domain.hdl";
 
-    pub const HARDWARE: &str =
-        "zamani.domain.hardware";
+    pub const HARDWARE: &str = "zamani.domain.hardware";
 
-    pub const HYBRID: &str =
-        "zamani.domain.hybrid";
+    pub const HYBRID: &str = "zamani.domain.hybrid";
 
-    pub const DISTRIBUTED: &str =
-        "zamani.domain.distributed";
+    pub const DISTRIBUTED: &str = "zamani.domain.distributed";
 
-    pub const NETWORKING: &str =
-        "zamani.domain.networking";
+    pub const NETWORKING: &str = "zamani.domain.networking";
 
-    pub const CRYPTOGRAPHY: &str =
-        "zamani.domain.cryptography";
+    pub const CRYPTOGRAPHY: &str = "zamani.domain.cryptography";
 
-    pub const NEUROMORPHIC: &str =
-        "zamani.domain.neuromorphic";
+    pub const NEUROMORPHIC: &str = "zamani.domain.neuromorphic";
 
-    pub const PHOTONIC: &str =
-        "zamani.domain.photonic";
+    pub const PHOTONIC: &str = "zamani.domain.photonic";
 }
 
 // ============================================================================
@@ -413,32 +370,23 @@ pub mod domains {
 /// Domain implementations remain owned by their respective subsystems.
 pub mod domain_stages {
 
-    pub const CLASSICAL_IR: &str =
-        "zamani.compiler.domain.classical.ir";
+    pub const CLASSICAL_IR: &str = "zamani.compiler.domain.classical.ir";
 
-    pub const QUANTUM_IR: &str =
-        "zamani.compiler.domain.quantum.ir";
+    pub const QUANTUM_IR: &str = "zamani.compiler.domain.quantum.ir";
 
-    pub const AI_IR: &str =
-        "zamani.compiler.domain.ai.ir";
+    pub const AI_IR: &str = "zamani.compiler.domain.ai.ir";
 
-    pub const TENSOR_IR: &str =
-        "zamani.compiler.domain.tensor.ir";
+    pub const TENSOR_IR: &str = "zamani.compiler.domain.tensor.ir";
 
-    pub const HDL_IR: &str =
-        "zamani.compiler.domain.hdl.ir";
+    pub const HDL_IR: &str = "zamani.compiler.domain.hdl.ir";
 
-    pub const HYBRID_ANALYSIS: &str =
-        "zamani.compiler.domain.hybrid.analysis";
+    pub const HYBRID_ANALYSIS: &str = "zamani.compiler.domain.hybrid.analysis";
 
-    pub const DISTRIBUTED_ANALYSIS: &str =
-        "zamani.compiler.domain.distributed.analysis";
+    pub const DISTRIBUTED_ANALYSIS: &str = "zamani.compiler.domain.distributed.analysis";
 
-    pub const NETWORKING_ANALYSIS: &str =
-        "zamani.compiler.domain.networking.analysis";
+    pub const NETWORKING_ANALYSIS: &str = "zamani.compiler.domain.networking.analysis";
 
-    pub const CRYPTOGRAPHY_ANALYSIS: &str =
-        "zamani.compiler.domain.cryptography.analysis";
+    pub const CRYPTOGRAPHY_ANALYSIS: &str = "zamani.compiler.domain.cryptography.analysis";
 }
 
 // ============================================================================
@@ -451,7 +399,6 @@ pub mod domain_stages {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum StandardStageRole {
-
     Initialization,
 
     Frontend,
@@ -504,7 +451,6 @@ pub enum StandardStageRole {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum StageActivation {
-
     /// Required for every standard compilation.
     Required,
 
@@ -516,7 +462,6 @@ pub enum StageActivation {
 }
 
 impl StageActivation {
-
     /// Whether the stage is unconditionally required.
     #[must_use]
     pub const fn is_required(self) -> bool {
@@ -543,7 +488,6 @@ impl StageActivation {
 /// Immutable definition of a standard compiler stage.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StandardStageDefinition {
-
     descriptor: StageDescriptor,
 
     role: StandardStageRole,
@@ -552,7 +496,6 @@ pub struct StandardStageDefinition {
 }
 
 impl StandardStageDefinition {
-
     /// Constructs a standard stage definition.
     #[must_use]
     pub fn new(
@@ -560,7 +503,6 @@ impl StandardStageDefinition {
         role: StandardStageRole,
         activation: StageActivation,
     ) -> Self {
-
         Self {
             descriptor,
             role,
@@ -619,7 +561,6 @@ impl StandardStageDefinition {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum StandardStageError {
-
     InvalidIdentifier {
         identifier: String,
         message: String,
@@ -653,14 +594,8 @@ pub enum StandardStageError {
 }
 
 impl fmt::Display for StandardStageError {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-
             Self::InvalidIdentifier {
                 identifier,
                 message,
@@ -669,55 +604,36 @@ impl fmt::Display for StandardStageError {
                 "invalid stage identifier `{identifier}`: {message}"
             ),
 
-            Self::InvalidDescriptor {
-                identifier,
-                source,
-            } => write!(
+            Self::InvalidDescriptor { identifier, source } => write!(
                 formatter,
                 "invalid descriptor for stage `{identifier}`: {source}"
             ),
 
-            Self::DuplicateIdentifier {
-                identifier,
-            } => write!(
-                formatter,
-                "duplicate standard stage `{identifier}`"
-            ),
+            Self::DuplicateIdentifier { identifier } => {
+                write!(formatter, "duplicate standard stage `{identifier}`")
+            }
 
-            Self::MissingStandardDependency {
-                stage,
-                dependency,
-            } => write!(
+            Self::MissingStandardDependency { stage, dependency } => write!(
                 formatter,
                 "stage `{stage}` references missing dependency `{dependency}`"
             ),
 
-            Self::RequiredStageDependsOnOptionalDependency {
-                stage,
-                dependency,
-            } => write!(
+            Self::RequiredStageDependsOnOptionalDependency { stage, dependency } => write!(
                 formatter,
                 "required stage `{stage}` depends on non-required stage `{dependency}`"
             ),
 
             Self::EmptyDefinitions => {
-                formatter.write_str(
-                    "standard stage definitions cannot be empty"
-                )
+                formatter.write_str("standard stage definitions cannot be empty")
             }
         }
     }
 }
 
 impl Error for StandardStageError {
-
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-
         match self {
-
-            Self::InvalidDescriptor { source, .. } => {
-                Some(source)
-            }
+            Self::InvalidDescriptor { source, .. } => Some(source),
 
             _ => None,
         }
@@ -740,22 +656,12 @@ fn create_stage(
     concurrency: StageConcurrency,
     budget_dimension: Option<BudgetDimension>,
 ) -> Result<StandardStageDefinition, StandardStageError> {
+    let id = StageId::new(identifier).map_err(|error| StandardStageError::InvalidIdentifier {
+        identifier: identifier.to_owned(),
+        message: error.to_string(),
+    })?;
 
-    let id = StageId::new(identifier)
-        .map_err(|error| {
-            StandardStageError::InvalidIdentifier {
-                identifier: identifier.to_owned(),
-                message: error.to_string(),
-            }
-        })?;
-
-    let mut descriptor = StageDescriptor::new(
-        id,
-        name,
-        "1",
-        description,
-    )
-    .map_err(|source| {
+    let mut descriptor = StageDescriptor::new(id, name, "1", description).map_err(|source| {
         StandardStageError::InvalidDescriptor {
             identifier: identifier.to_owned(),
             source,
@@ -768,36 +674,25 @@ fn create_stage(
         .with_concurrency(concurrency);
 
     for dependency in dependencies {
-
-        let dependency_id = StageId::new(*dependency)
-            .map_err(|error| {
-                StandardStageError::InvalidIdentifier {
-                    identifier: (*dependency).to_owned(),
-                    message: error.to_string(),
-                }
+        let dependency_id =
+            StageId::new(*dependency).map_err(|error| StandardStageError::InvalidIdentifier {
+                identifier: (*dependency).to_owned(),
+                message: error.to_string(),
             })?;
 
         descriptor = descriptor
             .with_dependency(dependency_id)
-            .map_err(|source| {
-                StandardStageError::InvalidDescriptor {
-                    identifier: identifier.to_owned(),
-                    source,
-                }
+            .map_err(|source| StandardStageError::InvalidDescriptor {
+                identifier: identifier.to_owned(),
+                source,
             })?;
     }
 
     if let Some(dimension) = budget_dimension {
-
-        descriptor = descriptor
-            .with_budget_dimension(dimension);
+        descriptor = descriptor.with_budget_dimension(dimension);
     }
 
-    Ok(StandardStageDefinition::new(
-        descriptor,
-        role,
-        activation,
-    ))
+    Ok(StandardStageDefinition::new(descriptor, role, activation))
 }
 
 // ============================================================================
@@ -818,9 +713,7 @@ fn create_stage(
 /// fabricate an output or claim that an unperformed operation succeeded.
 ///
 /// The returned graph is deterministic.
-pub fn standard_stage_definitions(
-) -> Result<Vec<StandardStageDefinition>, StandardStageError> {
-
+pub fn standard_stage_definitions() -> Result<Vec<StandardStageDefinition>, StandardStageError> {
     use ids::*;
 
     let mut definitions = Vec::new();
@@ -1147,10 +1040,7 @@ pub fn standard_stage_definitions(
         "Domain and target lowering",
         "Perform verified representation conversion, legalization and domain-specific lowering.",
         CompilationPhase::Lowering,
-        &[
-            FEASIBILITY_ANALYSIS,
-            OPTIMIZATION,
-        ],
+        &[FEASIBILITY_ANALYSIS, OPTIMIZATION],
         StandardStageRole::Lowering,
         StageActivation::Required,
         StageDeterminism::InputDependent,
@@ -1263,7 +1153,6 @@ pub fn standard_stage_definitions(
 pub fn validate_standard_definitions(
     definitions: &[StandardStageDefinition],
 ) -> Result<(), StandardStageError> {
-
     if definitions.is_empty() {
         return Err(StandardStageError::EmptyDefinitions);
     }
@@ -1271,68 +1160,43 @@ pub fn validate_standard_definitions(
     let mut identifiers = BTreeSet::<String>::new();
 
     for definition in definitions {
-
-        let identifier = definition
-            .descriptor()
-            .id()
-            .as_str();
+        let identifier = definition.descriptor().id().as_str();
 
         if !identifiers.insert(identifier.to_owned()) {
-
-            return Err(
-                StandardStageError::DuplicateIdentifier {
-                    identifier: identifier.to_owned(),
-                }
-            );
+            return Err(StandardStageError::DuplicateIdentifier {
+                identifier: identifier.to_owned(),
+            });
         }
     }
 
     for definition in definitions {
+        let stage = definition.descriptor().id().as_str();
 
-        let stage = definition
-            .descriptor()
-            .id()
-            .as_str();
-
-        for dependency in definition
-            .descriptor()
-            .dependencies()
-        {
-
+        for dependency in definition.descriptor().dependencies() {
             let dependency_name = dependency.as_str();
 
             if !identifiers.contains(dependency_name) {
-
-                return Err(
-                    StandardStageError::MissingStandardDependency {
-                        stage: stage.to_owned(),
-                        dependency: dependency_name.to_owned(),
-                    }
-                );
+                return Err(StandardStageError::MissingStandardDependency {
+                    stage: stage.to_owned(),
+                    dependency: dependency_name.to_owned(),
+                });
             }
 
             if definition.is_required() {
-
                 let dependency_definition = definitions
                     .iter()
-                    .find(|candidate| {
-                        candidate.descriptor().id()
-                            == dependency
-                    })
-                    .ok_or_else(|| {
-                        StandardStageError::MissingStandardDependency {
-                            stage: stage.to_owned(),
-                            dependency: dependency_name.to_owned(),
-                        }
+                    .find(|candidate| candidate.descriptor().id() == dependency)
+                    .ok_or_else(|| StandardStageError::MissingStandardDependency {
+                        stage: stage.to_owned(),
+                        dependency: dependency_name.to_owned(),
                     })?;
 
                 if !dependency_definition.is_required() {
-
                     return Err(
                         StandardStageError::RequiredStageDependsOnOptionalDependency {
                             stage: stage.to_owned(),
                             dependency: dependency_name.to_owned(),
-                        }
+                        },
                     );
                 }
             }
@@ -1352,30 +1216,20 @@ pub fn validate_standard_definitions(
 ///
 /// This function does not decide whether a conditional stage is
 /// applicable to a particular program.
-pub fn required_standard_stage_ids(
-    definitions: &[StandardStageDefinition],
-) -> Vec<StageId> {
-
+pub fn required_standard_stage_ids(definitions: &[StandardStageDefinition]) -> Vec<StageId> {
     definitions
         .iter()
         .filter(|definition| definition.is_required())
-        .map(|definition| {
-            definition.descriptor().id().clone()
-        })
+        .map(|definition| definition.descriptor().id().clone())
         .collect()
 }
 
 /// Returns identifiers of conditionally activated stages.
-pub fn conditional_standard_stage_ids(
-    definitions: &[StandardStageDefinition],
-) -> Vec<StageId> {
-
+pub fn conditional_standard_stage_ids(definitions: &[StandardStageDefinition]) -> Vec<StageId> {
     definitions
         .iter()
         .filter(|definition| definition.is_conditional())
-        .map(|definition| {
-            definition.descriptor().id().clone()
-        })
+        .map(|definition| definition.descriptor().id().clone())
         .collect()
 }
 
@@ -1383,15 +1237,10 @@ pub fn conditional_standard_stage_ids(
 pub fn policy_controlled_standard_stage_ids(
     definitions: &[StandardStageDefinition],
 ) -> Vec<StageId> {
-
     definitions
         .iter()
-        .filter(|definition| {
-            definition.is_policy_controlled()
-        })
-        .map(|definition| {
-            definition.descriptor().id().clone()
-        })
+        .filter(|definition| definition.is_policy_controlled())
+        .map(|definition| definition.descriptor().id().clone())
         .collect()
 }
 
@@ -1424,27 +1273,18 @@ pub fn domain_stage_descriptor(
     concurrency: StageConcurrency,
     budget_dimension: Option<BudgetDimension>,
 ) -> Result<StageDescriptor, StandardStageError> {
+    let id = StageId::new(identifier).map_err(|error| StandardStageError::InvalidIdentifier {
+        identifier: identifier.to_owned(),
+        message: error.to_string(),
+    })?;
 
-    let id = StageId::new(identifier)
-        .map_err(|error| {
-            StandardStageError::InvalidIdentifier {
+    let mut descriptor =
+        StageDescriptor::new(id, name, version, description).map_err(|source| {
+            StandardStageError::InvalidDescriptor {
                 identifier: identifier.to_owned(),
-                message: error.to_string(),
+                source,
             }
         })?;
-
-    let mut descriptor = StageDescriptor::new(
-        id,
-        name,
-        version,
-        description,
-    )
-    .map_err(|source| {
-        StandardStageError::InvalidDescriptor {
-            identifier: identifier.to_owned(),
-            source,
-        }
-    })?;
 
     descriptor = descriptor
         .with_phase(phase)
@@ -1452,15 +1292,12 @@ pub fn domain_stage_descriptor(
         .with_concurrency(concurrency);
 
     for dependency in dependencies {
-
-        descriptor = descriptor
-            .with_dependency(dependency)
-            .map_err(|source| {
-                StandardStageError::InvalidDescriptor {
-                    identifier: identifier.to_owned(),
-                    source,
-                }
-            })?;
+        descriptor = descriptor.with_dependency(dependency).map_err(|source| {
+            StandardStageError::InvalidDescriptor {
+                identifier: identifier.to_owned(),
+                source,
+            }
+        })?;
     }
 
     if let Some(dimension) = budget_dimension {
@@ -1477,17 +1314,11 @@ pub fn domain_stage_descriptor(
 /// Constructs a validated StageId from a standard or extension identifier.
 ///
 /// This function does not check whether the identifier is registered.
-pub fn standard_stage_id(
-    identifier: &str,
-) -> Result<StageId, StandardStageError> {
-
-    StageId::new(identifier)
-        .map_err(|error| {
-            StandardStageError::InvalidIdentifier {
-                identifier: identifier.to_owned(),
-                message: error.to_string(),
-            }
-        })
+pub fn standard_stage_id(identifier: &str) -> Result<StageId, StandardStageError> {
+    StageId::new(identifier).map_err(|error| StandardStageError::InvalidIdentifier {
+        identifier: identifier.to_owned(),
+        message: error.to_string(),
+    })
 }
 
 // ============================================================================
@@ -1505,55 +1336,38 @@ mod tests {
 
     #[test]
     fn standard_definitions_are_constructible() {
-
-        let definitions = standard_stage_definitions()
-            .expect("standard definitions must be valid");
+        let definitions = standard_stage_definitions().expect("standard definitions must be valid");
 
         assert!(!definitions.is_empty());
     }
 
     #[test]
     fn standard_definitions_are_deterministic() {
+        let first = standard_stage_definitions().expect("first construction");
 
-        let first = standard_stage_definitions()
-            .expect("first construction");
-
-        let second = standard_stage_definitions()
-            .expect("second construction");
+        let second = standard_stage_definitions().expect("second construction");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn standard_identifiers_are_unique() {
+        let definitions = standard_stage_definitions().expect("definitions");
 
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
-
-        validate_standard_definitions(&definitions)
-            .expect("unique identifiers");
+        validate_standard_definitions(&definitions).expect("unique identifiers");
     }
 
     #[test]
     fn every_standard_dependency_exists() {
-
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
+        let definitions = standard_stage_definitions().expect("definitions");
 
         let identifiers: BTreeSet<String> = definitions
             .iter()
-            .map(|definition| {
-                definition.descriptor()
-                    .id()
-                    .as_str()
-                    .to_owned()
-            })
+            .map(|definition| definition.descriptor().id().as_str().to_owned())
             .collect();
 
         for definition in &definitions {
-
             for dependency in definition.descriptor().dependencies() {
-
                 assert!(
                     identifiers.contains(dependency.as_str()),
                     "missing dependency {} for {}",
@@ -1570,23 +1384,17 @@ mod tests {
 
     #[test]
     fn mandatory_path_does_not_depend_on_optional_stages() {
-
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
+        let definitions = standard_stage_definitions().expect("definitions");
 
         for definition in &definitions {
-
             if !definition.is_required() {
                 continue;
             }
 
             for dependency in definition.descriptor().dependencies() {
-
                 let prerequisite = definitions
                     .iter()
-                    .find(|candidate| {
-                        candidate.descriptor().id() == dependency
-                    })
+                    .find(|candidate| candidate.descriptor().id() == dependency)
                     .expect("dependency exists");
 
                 assert!(
@@ -1601,62 +1409,43 @@ mod tests {
 
     #[test]
     fn required_stage_query_returns_mandatory_stages() {
-
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
+        let definitions = standard_stage_definitions().expect("definitions");
 
         let required = required_standard_stage_ids(&definitions);
 
-        assert!(
-            required.iter().any(|id| {
-                id.as_str() == ids::INITIALIZATION
-            })
-        );
+        assert!(required
+            .iter()
+            .any(|id| { id.as_str() == ids::INITIALIZATION }));
 
-        assert!(
-            required.iter().any(|id| {
-                id.as_str() == ids::FINALIZATION
-            })
-        );
+        assert!(required
+            .iter()
+            .any(|id| { id.as_str() == ids::FINALIZATION }));
 
-        assert!(
-            !required.iter().any(|id| {
-                id.as_str() == ids::HETEROGENEOUS_PLANNING
-            })
-        );
+        assert!(!required
+            .iter()
+            .any(|id| { id.as_str() == ids::HETEROGENEOUS_PLANNING }));
     }
 
     #[test]
     fn planning_stages_are_conditional() {
+        let definitions = standard_stage_definitions().expect("definitions");
 
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
+        let conditional = conditional_standard_stage_ids(&definitions);
 
-        let conditional =
-            conditional_standard_stage_ids(&definitions);
+        assert!(conditional
+            .iter()
+            .any(|id| { id.as_str() == ids::HETEROGENEOUS_PLANNING }));
 
-        assert!(
-            conditional.iter().any(|id| {
-                id.as_str() == ids::HETEROGENEOUS_PLANNING
-            })
-        );
-
-        assert!(
-            conditional.iter().any(|id| {
-                id.as_str() == ids::PARTITIONING
-            })
-        );
+        assert!(conditional
+            .iter()
+            .any(|id| { id.as_str() == ids::PARTITIONING }));
     }
 
     #[test]
     fn no_standard_stage_requires_policy_authorization_by_default() {
+        let definitions = standard_stage_definitions().expect("definitions");
 
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
-
-        assert!(
-            policy_controlled_standard_stage_ids(&definitions).is_empty()
-        );
+        assert!(policy_controlled_standard_stage_ids(&definitions).is_empty());
     }
 
     // ------------------------------------------------------------------------
@@ -1665,15 +1454,11 @@ mod tests {
 
     #[test]
     fn activation_classification_is_queryable() {
-
         assert!(StageActivation::Required.is_required());
 
         assert!(StageActivation::Conditional.is_conditional());
 
-        assert!(
-            StageActivation::PolicyControlled
-                .is_policy_controlled()
-        );
+        assert!(StageActivation::PolicyControlled.is_policy_controlled());
     }
 
     // ------------------------------------------------------------------------
@@ -1682,55 +1467,30 @@ mod tests {
 
     #[test]
     fn existing_standard_identifiers_remain_stable() {
+        assert_eq!(ids::INITIALIZATION, "zamani.compiler.initialization");
 
-        assert_eq!(
-            ids::INITIALIZATION,
-            "zamani.compiler.initialization"
-        );
+        assert_eq!(ids::FRONTEND_PARSE, "zamani.compiler.frontend.parse");
 
-        assert_eq!(
-            ids::FRONTEND_PARSE,
-            "zamani.compiler.frontend.parse"
-        );
+        assert_eq!(ids::SEMANTIC_ANALYSIS, "zamani.compiler.semantic.analysis");
 
-        assert_eq!(
-            ids::SEMANTIC_ANALYSIS,
-            "zamani.compiler.semantic.analysis"
-        );
+        assert_eq!(ids::IR_CONSTRUCTION, "zamani.compiler.ir.construction");
 
-        assert_eq!(
-            ids::IR_CONSTRUCTION,
-            "zamani.compiler.ir.construction"
-        );
+        assert_eq!(ids::IR_VERIFICATION, "zamani.compiler.ir.verification");
 
-        assert_eq!(
-            ids::IR_VERIFICATION,
-            "zamani.compiler.ir.verification"
-        );
-
-        assert_eq!(
-            ids::OPTIMIZATION,
-            "zamani.compiler.optimization"
-        );
+        assert_eq!(ids::OPTIMIZATION, "zamani.compiler.optimization");
 
         assert_eq!(
             ids::CODE_GENERATION,
             "zamani.compiler.backend.code_generation"
         );
 
-        assert_eq!(
-            ids::FINALIZATION,
-            "zamani.compiler.finalization"
-        );
+        assert_eq!(ids::FINALIZATION, "zamani.compiler.finalization");
     }
 
     #[test]
     fn extension_identifiers_are_supported() {
-
-        let id = standard_stage_id(
-            "zamani.extension.future_computing.specialization"
-        )
-        .expect("valid extension identifier");
+        let id = standard_stage_id("zamani.extension.future_computing.specialization")
+            .expect("valid extension identifier");
 
         assert_eq!(
             id.as_str(),
@@ -1740,26 +1500,18 @@ mod tests {
 
     #[test]
     fn dynamically_sized_identifiers_are_supported() {
+        let identifier = format!("zamani.extension.{}", "future".repeat(10_000));
 
-        let identifier = format!(
-            "zamani.extension.{}",
-            "future".repeat(10_000)
-        );
-
-        let id = standard_stage_id(&identifier)
-            .expect("valid dynamic identifier");
+        let id = standard_stage_id(&identifier).expect("valid dynamic identifier");
 
         assert_eq!(id.as_str(), identifier);
     }
 
     #[test]
     fn invalid_identifiers_are_rejected() {
-
         assert!(standard_stage_id("").is_err());
 
-        assert!(
-            standard_stage_id("invalid\nstage").is_err()
-        );
+        assert!(standard_stage_id("invalid\nstage").is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -1768,9 +1520,7 @@ mod tests {
 
     #[test]
     fn quantum_domain_descriptor_is_supported() {
-
-        let dependency = standard_stage_id(ids::IR_VERIFICATION)
-            .expect("dependency");
+        let dependency = standard_stage_id(ids::IR_VERIFICATION).expect("dependency");
 
         let descriptor = domain_stage_descriptor(
             domain_stages::QUANTUM_IR,
@@ -1785,17 +1535,12 @@ mod tests {
         )
         .expect("quantum descriptor");
 
-        assert_eq!(
-            descriptor.id().as_str(),
-            domain_stages::QUANTUM_IR
-        );
+        assert_eq!(descriptor.id().as_str(), domain_stages::QUANTUM_IR);
     }
 
     #[test]
     fn future_domain_descriptor_is_supported() {
-
-        let dependency = standard_stage_id(ids::IR_VERIFICATION)
-            .expect("dependency");
+        let dependency = standard_stage_id(ids::IR_VERIFICATION).expect("dependency");
 
         let descriptor = domain_stage_descriptor(
             "zamani.compiler.domain.photonic.lowering",
@@ -1822,30 +1567,20 @@ mod tests {
 
     #[test]
     fn quantum_is_not_a_mandatory_global_domain_stage() {
+        let definitions = standard_stage_definitions().expect("definitions");
 
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
-
-        assert!(
-            !definitions.iter().any(|definition| {
-                definition.descriptor().id().as_str()
-                    == domain_stages::QUANTUM_IR
-            })
-        );
+        assert!(!definitions.iter().any(|definition| {
+            definition.descriptor().id().as_str() == domain_stages::QUANTUM_IR
+        }));
     }
 
     #[test]
     fn ai_is_not_a_mandatory_global_domain_stage() {
+        let definitions = standard_stage_definitions().expect("definitions");
 
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
-
-        assert!(
-            !definitions.iter().any(|definition| {
-                definition.descriptor().id().as_str()
-                    == domain_stages::AI_IR
-            })
-        );
+        assert!(!definitions
+            .iter()
+            .any(|definition| { definition.descriptor().id().as_str() == domain_stages::AI_IR }));
     }
 
     // ------------------------------------------------------------------------
@@ -1854,9 +1589,7 @@ mod tests {
 
     #[test]
     fn duplicate_definitions_are_rejected() {
-
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
+        let definitions = standard_stage_definitions().expect("definitions");
 
         let mut duplicated = definitions.clone();
 
@@ -1870,7 +1603,6 @@ mod tests {
 
     #[test]
     fn empty_definitions_are_rejected() {
-
         assert!(matches!(
             validate_standard_definitions(&[]),
             Err(StandardStageError::EmptyDefinitions)
@@ -1879,31 +1611,25 @@ mod tests {
 
     #[test]
     fn domain_descriptors_reject_invalid_identifiers() {
-
-        assert!(
-            domain_stage_descriptor(
-                "",
-                "Invalid stage",
-                "1",
-                "Invalid identifier",
-                CompilationPhase::Lowering,
-                [],
-                StageDeterminism::Deterministic,
-                StageConcurrency::InstanceExclusive,
-                None,
-            )
-            .is_err()
-        );
+        assert!(domain_stage_descriptor(
+            "",
+            "Invalid stage",
+            "1",
+            "Invalid identifier",
+            CompilationPhase::Lowering,
+            [],
+            StageDeterminism::Deterministic,
+            StageConcurrency::InstanceExclusive,
+            None,
+        )
+        .is_err());
     }
 
     #[test]
     fn every_standard_stage_has_a_phase() {
-
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
+        let definitions = standard_stage_definitions().expect("definitions");
 
         for definition in &definitions {
-
             assert!(
                 definition.descriptor().phase().is_some(),
                 "missing phase for {}",
@@ -1918,23 +1644,16 @@ mod tests {
 
     #[test]
     fn dependencies_are_deterministically_ordered() {
-
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
+        let definitions = standard_stage_definitions().expect("definitions");
 
         for definition in &definitions {
-
-            let dependencies =
-                definition.descriptor().dependencies();
+            let dependencies = definition.descriptor().dependencies();
 
             let mut sorted = dependencies.to_vec();
 
             sorted.sort();
 
-            assert_eq!(
-                dependencies,
-                sorted.as_slice()
-            );
+            assert_eq!(dependencies, sorted.as_slice());
         }
     }
 
@@ -1944,27 +1663,16 @@ mod tests {
 
     #[test]
     fn standard_identifiers_are_not_hardware_specific() {
-
-        let definitions = standard_stage_definitions()
-            .expect("definitions");
+        let definitions = standard_stage_definitions().expect("definitions");
 
         for definition in &definitions {
+            let identifier = definition.descriptor().id().as_str();
 
-            let identifier = definition.descriptor()
-                .id()
-                .as_str();
+            assert!(!identifier.contains("MAX_CPUS"));
 
-            assert!(
-                !identifier.contains("MAX_CPUS")
-            );
+            assert!(!identifier.contains("MAX_GPUS"));
 
-            assert!(
-                !identifier.contains("MAX_GPUS")
-            );
-
-            assert!(
-                !identifier.contains("MAX_QUBITS")
-            );
+            assert!(!identifier.contains("MAX_QUBITS"));
         }
     }
 }

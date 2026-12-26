@@ -62,29 +62,15 @@ use core::cmp::Ordering;
 
 use crate::frontend::ast::node::resources::resource_kind::ResourceKind;
 use crate::frontend::semantic::resources::constraints::{
-    AssessmentKind,
-    ConstraintOutcome,
-    ResourceConstraintEvaluator,
-    ResourceConstraintResolver,
-    ResourceValueResolution,
-    ExpressionValueResolution,
-    ResolvedResourceValue,
+    AssessmentKind, ConstraintOutcome, ExpressionValueResolution, ResolvedResourceValue,
+    ResourceConstraintEvaluator, ResourceConstraintResolver, ResourceValueResolution,
 };
 use crate::frontend::semantic::resources::model::{
-    ConstraintOperand,
-    ConstraintOperator,
-    ExactQuantity,
-    ResourceConstraint,
-    ResourceIntent,
-    ResourceQuantity,
-    ResourceRequirement,
-    ResourceUnit,
+    ConstraintOperand, ConstraintOperator, ExactQuantity, ResourceConstraint, ResourceIntent,
+    ResourceQuantity, ResourceRequirement, ResourceUnit,
 };
 use crate::frontend::semantic::resources::symbolic::{
-    normalize,
-    NormalizationBudget,
-    SymbolicOperator,
-    SymbolicResourceExpr,
+    normalize, NormalizationBudget, SymbolicOperator, SymbolicResourceExpr,
 };
 
 // ---------------------------------------------------------------------------
@@ -92,18 +78,15 @@ use crate::frontend::semantic::resources::symbolic::{
 // ---------------------------------------------------------------------------
 
 fn resource_kind(namespace: &str, name: &str) -> ResourceKind {
-    ResourceKind::new(namespace, name)
-        .expect("test resource kind must be structurally valid")
+    ResourceKind::new(namespace, name).expect("test resource kind must be structurally valid")
 }
 
 fn quantity(value: &str) -> ExactQuantity {
-    ExactQuantity::new(value)
-        .expect("test quantity must be a valid exact non-negative decimal")
+    ExactQuantity::new(value).expect("test quantity must be a valid exact non-negative decimal")
 }
 
 fn resource_unit(namespace: &str, name: &str) -> ResourceUnit {
-    ResourceUnit::new(namespace, name)
-        .expect("test unit identity must be valid")
+    ResourceUnit::new(namespace, name).expect("test unit identity must be valid")
 }
 
 fn requirement(
@@ -114,8 +97,7 @@ fn requirement(
 ) -> ResourceRequirement {
     ResourceRequirement::new(
         resource_kind(namespace, name),
-        ResourceQuantity::known(requested)
-            .expect("requested quantity must be valid"),
+        ResourceQuantity::known(requested).expect("requested quantity must be valid"),
         None,
         intent,
     )
@@ -154,18 +136,20 @@ struct TestResolver {
 impl TestResolver {
     fn known(value: &str) -> Self {
         Self {
-            value: ResourceValueResolution::Known(
-                ResolvedResourceValue::new(quantity(value), None),
-            ),
+            value: ResourceValueResolution::Known(ResolvedResourceValue::new(
+                quantity(value),
+                None,
+            )),
             expression: ExpressionValueResolution::Symbolic,
         }
     }
 
     fn known_with_unit(value: &str, unit: ResourceUnit) -> Self {
         Self {
-            value: ResourceValueResolution::Known(
-                ResolvedResourceValue::new(quantity(value), Some(unit)),
-            ),
+            value: ResourceValueResolution::Known(ResolvedResourceValue::new(
+                quantity(value),
+                Some(unit),
+            )),
             expression: ExpressionValueResolution::Symbolic,
         }
     }
@@ -187,18 +171,13 @@ impl TestResolver {
     fn failing() -> Self {
         Self {
             value: ResourceValueResolution::Unavailable,
-            expression: ExpressionValueResolution::Invalid(
-                "deliberate test failure".to_owned(),
-            ),
+            expression: ExpressionValueResolution::Invalid("deliberate test failure".to_owned()),
         }
     }
 }
 
 impl ResourceConstraintResolver for TestResolver {
-    fn resource_value(
-        &self,
-        _kind: &ResourceKind,
-    ) -> Result<ResourceValueResolution, String> {
+    fn resource_value(&self, _kind: &ResourceKind) -> Result<ResourceValueResolution, String> {
         Ok(self.value.clone())
     }
 
@@ -235,8 +214,10 @@ fn exact_quantities_canonicalize_leading_and_trailing_zeroes() {
         ("000.125000", "0.125"),
         ("000.000", "0"),
         ("0", "0"),
-        ("100000000000000000000000000000000000000000000000000", 
-         "100000000000000000000000000000000000000000000000000"),
+        (
+            "100000000000000000000000000000000000000000000000000",
+            "100000000000000000000000000000000000000000000000000",
+        ),
     ];
 
     for (input, expected) in cases {
@@ -251,10 +232,16 @@ fn exact_quantity_comparison_is_numeric_not_lexicographic() {
         ("10", "2", Ordering::Greater),
         ("1.2", "1.20", Ordering::Equal),
         ("0.09", "0.1", Ordering::Less),
-        ("999999999999999999999999999999", 
-         "1000000000000000000000000000000", Ordering::Less),
-        ("12345678901234567890.1234",
-         "12345678901234567890.1235", Ordering::Less),
+        (
+            "999999999999999999999999999999",
+            "1000000000000000000000000000000",
+            Ordering::Less,
+        ),
+        (
+            "12345678901234567890.1234",
+            "12345678901234567890.1235",
+            Ordering::Less,
+        ),
     ];
 
     for (left, right, expected) in cases {
@@ -269,18 +256,7 @@ fn exact_quantity_comparison_is_numeric_not_lexicographic() {
 #[test]
 fn exact_quantity_rejects_invalid_or_ambiguous_input() {
     for invalid in [
-        "",
-        "-1",
-        "+1",
-        ".5",
-        "1.",
-        "1.2.3",
-        "1e9",
-        " 1",
-        "1 ",
-        "NaN",
-        "Infinity",
-        "１２",
+        "", "-1", "+1", ".5", "1.", "1.2.3", "1e9", " 1", "1 ", "NaN", "Infinity", "１２",
     ] {
         assert!(
             ExactQuantity::new(invalid).is_err(),
@@ -314,8 +290,8 @@ fn resource_kinds_support_future_namespaces_without_core_changes() {
 
     for kind in kinds {
         let encoded = kind.to_string();
-        let decoded = ResourceKind::parse(&encoded)
-            .expect("canonical resource kind must round-trip");
+        let decoded =
+            ResourceKind::parse(&encoded).expect("canonical resource kind must round-trip");
 
         assert_eq!(kind, decoded);
     }
@@ -361,10 +337,8 @@ fn known_resource_requirement_preserves_all_semantic_fields() {
 
     let result = ResourceRequirement::new(
         expected_kind.clone(),
-        ResourceQuantity::known(
-            "1234567890123456789012345678901234567890"
-        )
-        .expect("valid exact quantity"),
+        ResourceQuantity::known("1234567890123456789012345678901234567890")
+            .expect("valid exact quantity"),
         Some(expected_unit.clone()),
         ResourceIntent::Required,
     )
@@ -379,10 +353,7 @@ fn known_resource_requirement_preserves_all_semantic_fields() {
         .known_value()
         .expect("quantity must remain known");
 
-    assert_eq!(
-        known.as_str(),
-        "1234567890123456789012345678901234567890"
-    );
+    assert_eq!(known.as_str(), "1234567890123456789012345678901234567890");
 }
 
 #[test]
@@ -398,10 +369,7 @@ fn resource_intents_remain_semantically_distinct() {
 
     for (index, left) in intents.iter().enumerate() {
         for right in intents.iter().skip(index + 1) {
-            assert_ne!(
-                left, right,
-                "distinct resource intents must not collapse"
-            );
+            assert_ne!(left, right, "distinct resource intents must not collapse");
         }
     }
 }
@@ -427,10 +395,7 @@ fn resource_requirement_sort_keys_are_repeatable() {
 
 #[test]
 fn unknown_resource_kinds_are_not_rejected_merely_for_being_new() {
-    let new_kind = resource_kind(
-        "future.domain.with.versioning",
-        "resource-class",
-    );
+    let new_kind = resource_kind("future.domain.with.versioning", "resource-class");
 
     let result = ResourceRequirement::new(
         new_kind.clone(),
@@ -440,10 +405,7 @@ fn unknown_resource_kinds_are_not_rejected_merely_for_being_new() {
     );
 
     assert!(result.is_ok());
-    assert_eq!(
-        result.expect("valid requirement").kind(),
-        &new_kind
-    );
+    assert_eq!(result.expect("valid requirement").kind(), &new_kind);
 }
 
 // ---------------------------------------------------------------------------
@@ -452,10 +414,8 @@ fn unknown_resource_kinds_are_not_rejected_merely_for_being_new() {
 
 #[test]
 fn symbolic_constants_use_the_canonical_exact_quantity_model() {
-    let expression = SymbolicResourceExpr::constant(
-        "000123456789012345678901234567890.5000",
-    )
-    .expect("valid symbolic constant");
+    let expression = SymbolicResourceExpr::constant("000123456789012345678901234567890.5000")
+        .expect("valid symbolic constant");
 
     assert!(expression.is_constant());
     assert_eq!(
@@ -469,8 +429,8 @@ fn symbolic_constants_use_the_canonical_exact_quantity_model() {
 
 #[test]
 fn symbolic_ast_expressions_keep_their_canonical_identity() {
-    let node = crate::frontend::ast::node::node_id::NodeId::new(41)
-        .expect("positive AST node identity");
+    let node =
+        crate::frontend::ast::node::node_id::NodeId::new(41).expect("positive AST node identity");
 
     let expression = SymbolicResourceExpr::ast_expression(node);
 
@@ -488,10 +448,8 @@ fn symbolic_ast_expressions_keep_their_canonical_identity() {
 #[test]
 fn symbolic_compound_expressions_do_not_invent_ast_identities() {
     let expression = SymbolicResourceExpr::add(
-        SymbolicResourceExpr::constant("100")
-            .expect("valid left constant"),
-        SymbolicResourceExpr::constant("200")
-            .expect("valid right constant"),
+        SymbolicResourceExpr::constant("100").expect("valid left constant"),
+        SymbolicResourceExpr::constant("200").expect("valid right constant"),
     );
 
     assert_eq!(expression.ast_node_id(), None);
@@ -501,10 +459,8 @@ fn symbolic_compound_expressions_do_not_invent_ast_identities() {
 #[test]
 fn symbolic_normalization_folds_exact_integer_constants() {
     let expression = SymbolicResourceExpr::add(
-        SymbolicResourceExpr::constant("100")
-            .expect("valid left constant"),
-        SymbolicResourceExpr::constant("200")
-            .expect("valid right constant"),
+        SymbolicResourceExpr::constant("100").expect("valid left constant"),
+        SymbolicResourceExpr::constant("200").expect("valid right constant"),
     );
 
     let result = normalize(expression, NormalizationBudget::unlimited())
@@ -523,13 +479,12 @@ fn symbolic_normalization_folds_exact_integer_constants() {
 
 #[test]
 fn symbolic_normalization_preserves_unresolved_expressions() {
-    let node = crate::frontend::ast::node::node_id::NodeId::new(99)
-        .expect("positive AST node identity");
+    let node =
+        crate::frontend::ast::node::node_id::NodeId::new(99).expect("positive AST node identity");
 
     let expression = SymbolicResourceExpr::add(
         SymbolicResourceExpr::ast_expression(node),
-        SymbolicResourceExpr::constant("0")
-            .expect("valid constant"),
+        SymbolicResourceExpr::constant("0").expect("valid constant"),
     );
 
     let result = normalize(expression, NormalizationBudget::unlimited())
@@ -556,10 +511,8 @@ fn symbolic_normalization_rejects_exhausted_work_budgets() {
 #[test]
 fn symbolic_normalization_accepts_a_sufficient_explicit_budget() {
     let expression = SymbolicResourceExpr::multiply(
-        SymbolicResourceExpr::constant("12345678901234567890")
-            .expect("valid constant"),
-        SymbolicResourceExpr::constant("10")
-            .expect("valid constant"),
+        SymbolicResourceExpr::constant("12345678901234567890").expect("valid constant"),
+        SymbolicResourceExpr::constant("10").expect("valid constant"),
     );
 
     let result = normalize(expression, NormalizationBudget::new(Some(3)))
@@ -642,10 +595,7 @@ fn satisfied_required_constraint_is_proven_only_with_evidence() {
         None,
     );
 
-    let result = evaluator.evaluate_constraint(
-        &condition,
-        &TestResolver::known("100"),
-    );
+    let result = evaluator.evaluate_constraint(&condition, &TestResolver::known("100"));
 
     assert_eq!(result.kind(), AssessmentKind::Constraint);
     assert_eq!(result.outcome(), ConstraintOutcome::Satisfied);
@@ -666,10 +616,7 @@ fn violated_required_constraint_blocks_acceptance() {
         None,
     );
 
-    let result = evaluator.evaluate_constraint(
-        &condition,
-        &TestResolver::known("99"),
-    );
+    let result = evaluator.evaluate_constraint(&condition, &TestResolver::known("99"));
 
     assert_eq!(result.outcome(), ConstraintOutcome::Violated);
     assert!(result.blocks_acceptance());
@@ -688,10 +635,7 @@ fn violated_preference_remains_advisory() {
         None,
     );
 
-    let result = evaluator.evaluate_constraint(
-        &condition,
-        &TestResolver::known("10"),
-    );
+    let result = evaluator.evaluate_constraint(&condition, &TestResolver::known("10"));
 
     assert_eq!(result.outcome(), ConstraintOutcome::Violated);
     assert!(!result.blocks_acceptance());
@@ -710,10 +654,7 @@ fn missing_resource_evidence_is_deferred_not_satisfied() {
         None,
     );
 
-    let result = evaluator.evaluate_constraint(
-        &condition,
-        &TestResolver::unavailable(),
-    );
+    let result = evaluator.evaluate_constraint(&condition, &TestResolver::unavailable());
 
     assert_eq!(result.outcome(), ConstraintOutcome::Deferred);
     assert!(result.needs_more_evidence());
@@ -733,10 +674,7 @@ fn symbolic_resource_evidence_is_not_assumed_to_be_zero() {
         None,
     );
 
-    let result = evaluator.evaluate_constraint(
-        &condition,
-        &TestResolver::symbolic(),
-    );
+    let result = evaluator.evaluate_constraint(&condition, &TestResolver::symbolic());
 
     assert_eq!(result.outcome(), ConstraintOutcome::Deferred);
     assert!(result.needs_more_evidence());
@@ -758,10 +696,8 @@ fn incompatible_units_are_deferred_without_conversion_evidence() {
         Some(requested_unit),
     );
 
-    let result = evaluator.evaluate_constraint(
-        &condition,
-        &TestResolver::known_with_unit("2", actual_unit),
-    );
+    let result =
+        evaluator.evaluate_constraint(&condition, &TestResolver::known_with_unit("2", actual_unit));
 
     assert_eq!(result.outcome(), ConstraintOutcome::Deferred);
     assert!(result.needs_more_evidence());
@@ -781,10 +717,8 @@ fn identical_units_allow_exact_comparison() {
         Some(unit.clone()),
     );
 
-    let result = evaluator.evaluate_constraint(
-        &condition,
-        &TestResolver::known_with_unit("10", unit),
-    );
+    let result =
+        evaluator.evaluate_constraint(&condition, &TestResolver::known_with_unit("10", unit));
 
     assert_eq!(result.outcome(), ConstraintOutcome::Satisfied);
 }
@@ -802,10 +736,7 @@ fn resolver_failures_do_not_produce_successful_assessments() {
         None,
     );
 
-    let result = evaluator.evaluate_constraint(
-        &condition,
-        &FailingResourceResolver,
-    );
+    let result = evaluator.evaluate_constraint(&condition, &FailingResourceResolver);
 
     assert_eq!(result.outcome(), ConstraintOutcome::Invalid);
     assert!(result.blocks_acceptance());
@@ -815,10 +746,7 @@ fn resolver_failures_do_not_produce_successful_assessments() {
 struct FailingResourceResolver;
 
 impl ResourceConstraintResolver for FailingResourceResolver {
-    fn resource_value(
-        &self,
-        _kind: &ResourceKind,
-    ) -> Result<ResourceValueResolution, String> {
+    fn resource_value(&self, _kind: &ResourceKind) -> Result<ResourceValueResolution, String> {
         Err("deliberate resolver failure".to_owned())
     }
 
@@ -834,25 +762,14 @@ impl ResourceConstraintResolver for FailingResourceResolver {
 fn resource_requirement_evaluation_preserves_required_semantics() {
     let evaluator = ResourceConstraintEvaluator::new();
 
-    let required = requirement(
-        "core",
-        "memory",
-        "100",
-        ResourceIntent::Required,
-    );
+    let required = requirement("core", "memory", "100", ResourceIntent::Required);
 
-    let enough = evaluator.evaluate_requirement(
-        &required,
-        &TestResolver::known("100"),
-    );
+    let enough = evaluator.evaluate_requirement(&required, &TestResolver::known("100"));
 
     assert_eq!(enough.kind(), AssessmentKind::Requirement);
     assert_eq!(enough.outcome(), ConstraintOutcome::Satisfied);
 
-    let insufficient = evaluator.evaluate_requirement(
-        &required,
-        &TestResolver::known("99"),
-    );
+    let insufficient = evaluator.evaluate_requirement(&required, &TestResolver::known("99"));
 
     assert_eq!(insufficient.outcome(), ConstraintOutcome::Violated);
     assert!(insufficient.blocks_acceptance());
@@ -862,8 +779,8 @@ fn resource_requirement_evaluation_preserves_required_semantics() {
 fn unresolved_requirement_quantity_remains_deferred() {
     let evaluator = ResourceConstraintEvaluator::new();
 
-    let requested = crate::frontend::ast::node::node_id::NodeId::new(700)
-        .expect("positive AST node identity");
+    let requested =
+        crate::frontend::ast::node::node_id::NodeId::new(700).expect("positive AST node identity");
 
     let required = ResourceRequirement::new(
         resource_kind("quantum", "logical-resource"),
@@ -873,10 +790,7 @@ fn unresolved_requirement_quantity_remains_deferred() {
     )
     .expect("valid symbolic requirement");
 
-    let result = evaluator.evaluate_requirement(
-        &required,
-        &TestResolver::known("100"),
-    );
+    let result = evaluator.evaluate_requirement(&required, &TestResolver::known("100"));
 
     assert_eq!(result.outcome(), ConstraintOutcome::Deferred);
     assert!(result.needs_more_evidence());
@@ -890,10 +804,7 @@ fn allowed_and_hint_intents_do_not_become_mandatory_requirements() {
     for intent in [ResourceIntent::Allowed, ResourceIntent::Hint] {
         let item = requirement("future.compute", "capacity", "999", intent);
 
-        let result = evaluator.evaluate_requirement(
-            &item,
-            &TestResolver::unavailable(),
-        );
+        let result = evaluator.evaluate_requirement(&item, &TestResolver::unavailable());
 
         assert_eq!(
             result.outcome(),
@@ -915,17 +826,11 @@ fn forbidden_resource_is_satisfied_only_when_known_zero() {
         ResourceIntent::Forbidden,
     );
 
-    let unused = evaluator.evaluate_requirement(
-        &forbidden,
-        &TestResolver::known("0"),
-    );
+    let unused = evaluator.evaluate_requirement(&forbidden, &TestResolver::known("0"));
 
     assert_eq!(unused.outcome(), ConstraintOutcome::Satisfied);
 
-    let in_use = evaluator.evaluate_requirement(
-        &forbidden,
-        &TestResolver::known("1"),
-    );
+    let in_use = evaluator.evaluate_requirement(&forbidden, &TestResolver::known("1"));
 
     assert_eq!(in_use.outcome(), ConstraintOutcome::Violated);
     assert!(in_use.blocks_acceptance());
@@ -942,10 +847,7 @@ fn advisory_resource_requirements_do_not_block_on_violation() {
         ResourceIntent::Preferred,
     );
 
-    let result = evaluator.evaluate_requirement(
-        &preferred,
-        &TestResolver::known("1"),
-    );
+    let result = evaluator.evaluate_requirement(&preferred, &TestResolver::known("1"));
 
     assert_eq!(result.outcome(), ConstraintOutcome::Violated);
     assert!(!result.blocks_acceptance());
@@ -968,9 +870,7 @@ fn repeated_resource_evaluation_is_deterministic() {
         None,
     );
 
-    let resolver = TestResolver::known(
-        "123456789012345678901234567890",
-    );
+    let resolver = TestResolver::known("123456789012345678901234567890");
 
     let first = evaluator.evaluate_constraint(&condition, &resolver);
     let second = evaluator.evaluate_constraint(&condition, &resolver);
@@ -1074,10 +974,7 @@ fn large_symbolic_quantities_are_not_converted_to_usize() {
         .expect("constant can be represented as a known resource quantity");
 
     assert_eq!(
-        result
-            .known_value()
-            .expect("known quantity")
-            .as_str(),
+        result.known_value().expect("known quantity").as_str(),
         "999999999999999999999999999999999999999999999999999999999999999999"
     );
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -49,29 +48,12 @@ use std::collections::BTreeSet;
 use crate::frontend::ast::node::effects::effect_kind::EffectKind;
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::semantic::effects::{
-    check_effect_compatibility,
-    check_effect_compatibility_with,
-    infer_effects,
-    AuthorizationDecision,
-    AuthorizationDecisionSource,
-    AuthorizationRule,
-    ConstantKey,
-    DeclarationKey,
-    EffectArgument,
-    EffectAuthorizationPolicy,
-    EffectCheckIssue,
-    EffectCheckingPolicy,
-    EffectDependency,
-    EffectInferenceError,
-    EffectInferenceGraph,
-    EffectInstance,
-    EffectKind as _,
-    EffectPropagation,
-    EffectRow,
-    EffectSet,
-    EffectVariable,
-    ExactEffectRelation,
-    TypeKey,
+    check_effect_compatibility, check_effect_compatibility_with, infer_effects,
+    AuthorizationDecision, AuthorizationDecisionSource, AuthorizationRule, ConstantKey,
+    DeclarationKey, EffectArgument, EffectAuthorizationPolicy, EffectCheckIssue,
+    EffectCheckingPolicy, EffectDependency, EffectInferenceError, EffectInferenceGraph,
+    EffectInstance, EffectKind as _, EffectPropagation, EffectRow, EffectSet, EffectVariable,
+    ExactEffectRelation, TypeKey,
 };
 
 // -----------------------------------------------------------------------------
@@ -79,8 +61,7 @@ use crate::frontend::semantic::effects::{
 // -----------------------------------------------------------------------------
 
 fn kind(namespace: &str, name: &str) -> EffectKind {
-    EffectKind::new(namespace, name)
-        .expect("test effect identity must be structurally valid")
+    EffectKind::new(namespace, name).expect("test effect identity must be structurally valid")
 }
 
 fn effect(namespace: &str, name: &str) -> EffectInstance {
@@ -88,45 +69,36 @@ fn effect(namespace: &str, name: &str) -> EffectInstance {
 }
 
 fn row(effects: impl IntoIterator<Item = EffectInstance>) -> EffectRow {
-    EffectRow::closed(effects)
-        .expect("test effect row must be structurally valid")
+    EffectRow::closed(effects).expect("test effect row must be structurally valid")
 }
 
 fn open_row(
     effects: impl IntoIterator<Item = EffectInstance>,
     variables: impl IntoIterator<Item = EffectVariable>,
 ) -> EffectRow {
-    EffectRow::new(effects, variables)
-        .expect("test open effect row must be structurally valid")
+    EffectRow::new(effects, variables).expect("test open effect row must be structurally valid")
 }
 
 fn variable(name: &str) -> EffectVariable {
-    EffectVariable::new(name)
-        .expect("test effect variable must be structurally valid")
+    EffectVariable::new(name).expect("test effect variable must be structurally valid")
 }
 
 fn node_id(value: u64) -> NodeId {
     NodeId::new(value).expect("test AST node identity must be nonzero")
 }
 
-fn graph_node(
-    graph: &mut EffectInferenceGraph,
-    id: u64,
-    local_effects: EffectRow,
-) {
+fn graph_node(graph: &mut EffectInferenceGraph, id: u64, local_effects: EffectRow) {
     graph
         .add_node(node_id(id), local_effects)
         .expect("test graph node must be valid and unique");
 }
 
 fn allow_rule(policy_id: &str) -> AuthorizationRule {
-    AuthorizationRule::allow(policy_id)
-        .expect("test allow rule must be valid")
+    AuthorizationRule::allow(policy_id).expect("test allow rule must be valid")
 }
 
 fn deny_rule(policy_id: &str) -> AuthorizationRule {
-    AuthorizationRule::deny(policy_id)
-        .expect("test deny rule must be valid")
+    AuthorizationRule::deny(policy_id).expect("test deny rule must be valid")
 }
 
 // -----------------------------------------------------------------------------
@@ -223,12 +195,7 @@ fn effect_sets_deduplicate_exact_instances_only() {
     )
     .unwrap();
 
-    let set = EffectSet::from_effects([
-        first.clone(),
-        first.clone(),
-        second.clone(),
-    ])
-    .unwrap();
+    let set = EffectSet::from_effects([first.clone(), first.clone(), second.clone()]).unwrap();
 
     assert_eq!(set.len(), 2);
     assert!(set.contains(&first));
@@ -272,16 +239,15 @@ fn empty_effect_row_is_empty_without_claiming_source_purity() {
 
 #[test]
 fn open_effect_rows_preserve_unresolved_variables() {
-    let row = open_row(
-        [effect("example", "io")],
-        [variable("e"), variable("f")],
-    );
+    let row = open_row([effect("example", "io")], [variable("e"), variable("f")]);
 
     assert!(!row.is_closed());
     assert_eq!(row.effect_count(), 1);
     assert_eq!(row.variable_count(), 2);
     assert_eq!(
-        row.variables().map(EffectVariable::name).collect::<Vec<_>>(),
+        row.variables()
+            .map(EffectVariable::name)
+            .collect::<Vec<_>>(),
         vec!["e", "f"]
     );
 }
@@ -438,11 +404,7 @@ fn inference_rejects_a_missing_dependency_target() {
 fn inference_rejects_a_missing_dependency_source() {
     let mut graph = EffectInferenceGraph::new();
 
-    let result = graph.add_dependency(
-        node_id(1),
-        node_id(2),
-        EffectPropagation::Propagates,
-    );
+    let result = graph.add_dependency(node_id(1), node_id(2), EffectPropagation::Propagates);
 
     assert!(matches!(
         result,
@@ -488,11 +450,7 @@ fn inference_scales_with_a_generated_dependency_graph() {
     for id in 2..=node_count {
         graph_node(&mut graph, id, EffectRow::empty());
         graph
-            .add_dependency(
-                node_id(id),
-                node_id(id - 1),
-                EffectPropagation::Propagates,
-            )
+            .add_dependency(node_id(id), node_id(id - 1), EffectPropagation::Propagates)
             .unwrap();
     }
 
@@ -514,10 +472,7 @@ fn inference_scales_with_a_generated_dependency_graph() {
 #[test]
 fn closed_declaration_accepts_a_subset_of_declared_effects() {
     let actual = row([effect("example", "read")]);
-    let declared = row([
-        effect("example", "read"),
-        effect("example", "write"),
-    ]);
+    let declared = row([effect("example", "read"), effect("example", "write")]);
 
     let report = check_effect_compatibility(&actual, &declared).unwrap();
 
@@ -544,8 +499,7 @@ fn closed_declaration_rejects_an_undeclared_effect() {
 fn empty_declaration_does_not_allow_arbitrary_effects() {
     let actual = row([effect("future_domain", "operation")]);
 
-    let report =
-        check_effect_compatibility(&actual, &EffectRow::empty()).unwrap();
+    let report = check_effect_compatibility(&actual, &EffectRow::empty()).unwrap();
 
     assert!(!report.is_compatible());
 }
@@ -566,10 +520,7 @@ fn effect_variables_must_match_by_identity() {
 
 #[test]
 fn matching_open_row_variables_are_compatible() {
-    let actual = open_row(
-        [effect("example", "io")],
-        [variable("e")],
-    );
+    let actual = open_row([effect("example", "io")], [variable("e")]);
     let declared = open_row(
         [effect("example", "io"), effect("example", "network")],
         [variable("e")],
@@ -616,10 +567,10 @@ fn open_row_widening_does_not_hide_unmatched_effect_variables() {
     .unwrap();
 
     assert!(!report.is_compatible());
-    assert!(report.issues().iter().any(|issue| matches!(
-        issue,
-        EffectCheckIssue::UndeclaredEffectVariable { .. }
-    )));
+    assert!(report
+        .issues()
+        .iter()
+        .any(|issue| matches!(issue, EffectCheckIssue::UndeclaredEffectVariable { .. })));
 }
 
 // -----------------------------------------------------------------------------
@@ -629,9 +580,7 @@ fn open_row_widening_does_not_hide_unmatched_effect_variables() {
 #[test]
 fn authorization_defaults_to_deny() {
     let policy = EffectAuthorizationPolicy::new();
-    let report = policy
-        .authorize(&row([effect("example", "io")]))
-        .unwrap();
+    let report = policy.authorize(&row([effect("example", "io")])).unwrap();
 
     assert!(!report.is_authorized());
     assert!(report.has_denials());
@@ -656,10 +605,7 @@ fn an_explicit_kind_allow_rule_authorizes_matching_effects() {
         .unwrap();
 
     let report = policy
-        .authorize(&row([
-            effect("classical", "io"),
-            effect("classical", "io"),
-        ]))
+        .authorize(&row([effect("classical", "io"), effect("classical", "io")]))
         .unwrap();
 
     // The row is a set: repeated identical effects normalize to one instance.
@@ -678,10 +624,7 @@ fn deny_rule_overrides_a_kind_level_allow() {
     let mut policy = EffectAuthorizationPolicy::new();
 
     policy
-        .add_kind_rule(
-            kind("quantum", "measurement"),
-            allow_rule("quantum-allow"),
-        )
+        .add_kind_rule(kind("quantum", "measurement"), allow_rule("quantum-allow"))
         .unwrap();
     policy
         .add_instance_rule(allowed.clone(), deny_rule("measurement-deny"))
@@ -699,10 +642,7 @@ fn deny_rule_overrides_a_kind_level_allow() {
         report.decisions()[0].source(),
         AuthorizationDecisionSource::ExactInstanceRule
     );
-    assert_eq!(
-        report.decisions()[0].policy_id(),
-        Some("measurement-deny")
-    );
+    assert_eq!(report.decisions()[0].policy_id(), Some("measurement-deny"));
 }
 
 #[test]
@@ -716,16 +656,10 @@ fn kind_level_deny_overrides_an_exact_instance_allow() {
     let mut policy = EffectAuthorizationPolicy::new();
 
     policy
-        .add_kind_rule(
-            kind("example", "operation"),
-            deny_rule("broad-deny"),
-        )
+        .add_kind_rule(kind("example", "operation"), deny_rule("broad-deny"))
         .unwrap();
     policy
-        .add_instance_rule(
-            allowed_instance.clone(),
-            allow_rule("specific-allow"),
-        )
+        .add_instance_rule(allowed_instance.clone(), allow_rule("specific-allow"))
         .unwrap();
 
     let report = policy.authorize(&row([allowed_instance])).unwrap();
@@ -735,10 +669,7 @@ fn kind_level_deny_overrides_an_exact_instance_allow() {
         report.decisions()[0].source(),
         AuthorizationDecisionSource::EffectKindRule
     );
-    assert_eq!(
-        report.decisions()[0].policy_id(),
-        Some("broad-deny")
-    );
+    assert_eq!(report.decisions()[0].policy_id(), Some("broad-deny"));
 }
 
 #[test]
@@ -752,16 +683,10 @@ fn exact_instance_allow_is_more_specific_when_no_deny_applies() {
     let mut policy = EffectAuthorizationPolicy::new();
 
     policy
-        .add_kind_rule(
-            kind("example", "operation"),
-            allow_rule("kind-allow"),
-        )
+        .add_kind_rule(kind("example", "operation"), allow_rule("kind-allow"))
         .unwrap();
     policy
-        .add_instance_rule(
-            allowed_instance.clone(),
-            allow_rule("instance-allow"),
-        )
+        .add_instance_rule(allowed_instance.clone(), allow_rule("instance-allow"))
         .unwrap();
 
     let report = policy.authorize(&row([allowed_instance])).unwrap();
@@ -771,10 +696,7 @@ fn exact_instance_allow_is_more_specific_when_no_deny_applies() {
         report.decisions()[0].source(),
         AuthorizationDecisionSource::ExactInstanceRule
     );
-    assert_eq!(
-        report.decisions()[0].policy_id(),
-        Some("instance-allow")
-    );
+    assert_eq!(report.decisions()[0].policy_id(), Some("instance-allow"));
 }
 
 #[test]
@@ -824,14 +746,8 @@ fn authorization_reports_are_deterministic() {
         .add_kind_rule(kind("example", "b"), deny_rule("deny-b"))
         .unwrap();
 
-    let first = row([
-        effect("example", "b"),
-        effect("example", "a"),
-    ]);
-    let second = row([
-        effect("example", "a"),
-        effect("example", "b"),
-    ]);
+    let first = row([effect("example", "b"), effect("example", "a")]);
+    let second = row([effect("example", "a"), effect("example", "b")]);
 
     assert_eq!(
         policy.authorize(&first).unwrap(),

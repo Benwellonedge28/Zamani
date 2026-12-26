@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -322,15 +321,7 @@ mod tests {
     // compilation verify that every established module path remains
     // present and publicly accessible.
     #[allow(unused_imports)]
-    use super::{
-        cost_model,
-        graph,
-        legality,
-        precision,
-        quantization,
-        sparsity,
-        transformations,
-    };
+    use super::{cost_model, graph, legality, precision, quantization, sparsity, transformations};
 
     /// The optimization module must preserve every established child
     /// module path.
@@ -339,14 +330,9 @@ mod tests {
     /// renaming, or making one of these modules private breaks the test.
     #[test]
     fn established_optimization_module_paths_remain_available() {
-        let _ = core::any::type_name::<
-            super::graph::OptimizationGraphAnalysis<u64>,
-        >();
+        let _ = core::any::type_name::<super::graph::OptimizationGraphAnalysis<u64>>();
 
-        assert_eq!(
-            module_path!(),
-            "zamani::ai::optimization::tests"
-        );
+        assert_eq!(module_path!(), "zamani::ai::optimization::tests");
     }
 
     /// The composition root must not create a second graph authority.
@@ -355,11 +341,7 @@ mod tests {
     /// optimization graph analysis.
     #[test]
     fn graph_analysis_remains_in_its_owning_module() {
-        let _ = super::graph::analyze_graph::<
-            u64,
-            [u64; 0],
-            [(u64, u64); 0],
-        >;
+        let _ = super::graph::analyze_graph::<u64, [u64; 0], [(u64, u64); 0]>;
     }
 
     /// All optimization facilities remain separate public modules.
@@ -368,9 +350,7 @@ mod tests {
     /// this composition root.
     #[test]
     fn optimization_facilities_have_separate_module_owners() {
-        let graph_path = core::any::type_name::<
-            super::graph::OptimizationGraphAnalysis<u64>,
-        >();
+        let graph_path = core::any::type_name::<super::graph::OptimizationGraphAnalysis<u64>>();
 
         assert!(graph_path.contains("optimization::graph"));
     }

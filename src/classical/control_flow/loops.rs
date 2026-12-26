@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -128,12 +127,7 @@ impl WhileLoopPlan {
     /// This constructor performs structural construction only. It does not
     /// prove that the referenced blocks or value exist in an IR.
     #[must_use]
-    pub fn new(
-        condition: ValueId,
-        header: BlockId,
-        body: BlockId,
-        exit: BlockId,
-    ) -> Self {
+    pub fn new(condition: ValueId, header: BlockId, body: BlockId, exit: BlockId) -> Self {
         Self {
             condition,
             header,
@@ -264,9 +258,7 @@ impl ForLoopPlan {
 
     /// Consumes the plan and returns its canonical identities.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (ValueId, SymbolId, BlockId, BlockId, BlockId) {
+    pub fn into_parts(self) -> (ValueId, SymbolId, BlockId, BlockId, BlockId) {
         (
             self.iterable,
             self.binding,
@@ -290,12 +282,7 @@ pub enum LoopPlan {
 impl LoopPlan {
     /// Constructs a while-loop plan.
     #[must_use]
-    pub fn while_loop(
-        condition: ValueId,
-        header: BlockId,
-        body: BlockId,
-        exit: BlockId,
-    ) -> Self {
+    pub fn while_loop(condition: ValueId, header: BlockId, body: BlockId, exit: BlockId) -> Self {
         Self::While(WhileLoopPlan::new(condition, header, body, exit))
     }
 
@@ -308,9 +295,7 @@ impl LoopPlan {
         body: BlockId,
         exit: BlockId,
     ) -> Self {
-        Self::For(ForLoopPlan::new(
-            iterable, binding, header, body, exit,
-        ))
+        Self::For(ForLoopPlan::new(iterable, binding, header, body, exit))
     }
 
     /// Returns the loop header block.
@@ -476,8 +461,7 @@ mod tests {
 
     #[test]
     fn enum_constructors_preserve_loop_kind() {
-        let while_plan =
-            LoopPlan::while_loop(value_id(1), block_id(2), block_id(3), block_id(4));
+        let while_plan = LoopPlan::while_loop(value_id(1), block_id(2), block_id(3), block_id(4));
 
         assert!(while_plan.is_while());
         assert!(!while_plan.is_for());
@@ -501,12 +485,7 @@ mod tests {
     #[test]
     fn common_accessors_work_for_both_loop_kinds() {
         let plans = [
-            LoopPlan::while_loop(
-                value_id(1),
-                block_id(2),
-                block_id(3),
-                block_id(4),
-            ),
+            LoopPlan::while_loop(value_id(1), block_id(2), block_id(3), block_id(4)),
             LoopPlan::for_loop(
                 value_id(5),
                 symbol_id(6),
@@ -526,12 +505,7 @@ mod tests {
 
     #[test]
     fn loop_plans_are_deterministically_comparable() {
-        let first = LoopPlan::while_loop(
-            value_id(1),
-            block_id(2),
-            block_id(3),
-            block_id(4),
-        );
+        let first = LoopPlan::while_loop(value_id(1), block_id(2), block_id(3), block_id(4));
 
         let second = first.clone();
 

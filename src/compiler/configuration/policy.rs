@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -138,9 +137,7 @@ pub struct PolicyId(String);
 
 impl PolicyId {
     /// Constructs a policy identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, PolicyValidationError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, PolicyValidationError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -148,11 +145,9 @@ impl PolicyId {
         }
 
         if value.chars().any(char::is_control) {
-            return Err(
-                PolicyValidationError::ControlCharacter {
-                    field: "policy identifier",
-                },
-            );
+            return Err(PolicyValidationError::ControlCharacter {
+                field: "policy identifier",
+            });
         }
 
         Ok(Self(value))
@@ -170,10 +165,7 @@ impl PolicyId {
 }
 
 impl fmt::Display for PolicyId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -195,9 +187,7 @@ impl PolicyExpression {
     ///
     /// Newlines and ordinary whitespace are preserved.
     /// NUL characters are rejected.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, PolicyValidationError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, PolicyValidationError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -205,11 +195,9 @@ impl PolicyExpression {
         }
 
         if value.contains('\0') {
-            return Err(
-                PolicyValidationError::ControlCharacter {
-                    field: "policy expression",
-                },
-            );
+            return Err(PolicyValidationError::ControlCharacter {
+                field: "policy expression",
+            });
         }
 
         Ok(Self(value))
@@ -227,10 +215,7 @@ impl PolicyExpression {
 }
 
 impl fmt::Display for PolicyExpression {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -247,9 +232,7 @@ pub struct PolicyPropertyKey(String);
 
 impl PolicyPropertyKey {
     /// Constructs a property key.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, PolicyValidationError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, PolicyValidationError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -257,11 +240,9 @@ impl PolicyPropertyKey {
         }
 
         if value.chars().any(char::is_control) {
-            return Err(
-                PolicyValidationError::ControlCharacter {
-                    field: "policy property key",
-                },
-            );
+            return Err(PolicyValidationError::ControlCharacter {
+                field: "policy property key",
+            });
         }
 
         Ok(Self(value))
@@ -274,10 +255,7 @@ impl PolicyPropertyKey {
 }
 
 impl fmt::Display for PolicyPropertyKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -406,16 +384,15 @@ impl PolicyDirectiveKind {
     /// Returns the policy classification.
     pub const fn class(self) -> PolicyClass {
         match self {
-            Self::Requirement
-            | Self::Constraint
-            | Self::Capability
-            | Self::Resource => PolicyClass::MandatoryIntent,
+            Self::Requirement | Self::Constraint | Self::Capability | Self::Resource => {
+                PolicyClass::MandatoryIntent
+            }
 
             Self::Preference => PolicyClass::AdvisoryIntent,
 
-            Self::Permission
-            | Self::Prohibition
-            | Self::Sandbox => PolicyClass::AuthorizationIntent,
+            Self::Permission | Self::Prohibition | Self::Sandbox => {
+                PolicyClass::AuthorizationIntent
+            }
 
             Self::Fallback
             | Self::Selection
@@ -431,19 +408,16 @@ impl PolicyDirectiveKind {
             | Self::Reproducibility
             | Self::Effect
             | Self::Provenance
-            | Self::ContractReference => {
-                PolicyClass::SemanticContractIntent
-            }
+            | Self::ContractReference => PolicyClass::SemanticContractIntent,
         }
     }
 
     /// Returns the policy strength.
     pub const fn strength(self) -> PolicyStrength {
         match self {
-            Self::Requirement
-            | Self::Constraint
-            | Self::Capability
-            | Self::Resource => PolicyStrength::Mandatory,
+            Self::Requirement | Self::Constraint | Self::Capability | Self::Resource => {
+                PolicyStrength::Mandatory
+            }
 
             Self::Preference => PolicyStrength::Advisory,
 
@@ -472,10 +446,7 @@ impl PolicyDirectiveKind {
     /// The canonical grammar permits optional expressions only for
     /// determinism and reproducibility declarations.
     pub const fn permits_expression_omission(self) -> bool {
-        matches!(
-            self,
-            Self::Determinism | Self::Reproducibility
-        )
+        matches!(self, Self::Determinism | Self::Reproducibility)
     }
 
     /// Returns whether this directive is legal as a conditional rule action.
@@ -484,10 +455,7 @@ impl PolicyDirectiveKind {
     pub const fn is_valid_rule_action(self) -> bool {
         !matches!(
             self,
-            Self::Requirement
-                | Self::Constraint
-                | Self::Capability
-                | Self::Resource
+            Self::Requirement | Self::Constraint | Self::Capability | Self::Resource
         )
     }
 
@@ -523,22 +491,15 @@ impl PolicyDirective {
         kind: PolicyDirectiveKind,
         expression: Option<PolicyExpression>,
     ) -> Result<Self, PolicyValidationError> {
-        if expression.is_none()
-            && !kind.permits_expression_omission()
-        {
-            return Err(
-                PolicyValidationError::ExpressionRequired { kind },
-            );
+        if expression.is_none() && !kind.permits_expression_omission() {
+            return Err(PolicyValidationError::ExpressionRequired { kind });
         }
 
         Ok(Self { kind, expression })
     }
 
     /// Constructs a directive with an expression.
-    pub fn with_expression(
-        kind: PolicyDirectiveKind,
-        expression: PolicyExpression,
-    ) -> Self {
+    pub fn with_expression(kind: PolicyDirectiveKind, expression: PolicyExpression) -> Self {
         Self {
             kind,
             expression: Some(expression),
@@ -639,10 +600,7 @@ pub struct PolicyRule {
 
 impl PolicyRule {
     /// Constructs a conditional rule.
-    pub fn new(
-        condition: PolicyExpression,
-        action: PolicyAction,
-    ) -> Self {
+    pub fn new(condition: PolicyExpression, action: PolicyAction) -> Self {
         Self {
             condition,
             action,
@@ -651,26 +609,15 @@ impl PolicyRule {
     }
 
     /// Adds an additional conjunctive condition.
-    pub fn with_condition(
-        mut self,
-        condition: PolicyExpression,
-    ) -> Self {
-        self.clauses.push(
-            PolicyRuleClause::Condition(condition),
-        );
+    pub fn with_condition(mut self, condition: PolicyExpression) -> Self {
+        self.clauses.push(PolicyRuleClause::Condition(condition));
 
         self
     }
 
     /// Adds a property assignment.
-    pub fn with_property(
-        mut self,
-        key: PolicyPropertyKey,
-        value: PolicyExpression,
-    ) -> Self {
-        self.clauses.push(
-            PolicyRuleClause::Property { key, value },
-        );
+    pub fn with_property(mut self, key: PolicyPropertyKey, value: PolicyExpression) -> Self {
+        self.clauses.push(PolicyRuleClause::Property { key, value });
 
         self
     }
@@ -743,9 +690,7 @@ impl PolicyDocument {
     }
 
     /// Creates a named policy document.
-    pub fn named(
-        id: impl Into<String>,
-    ) -> Result<Self, PolicyValidationError> {
+    pub fn named(id: impl Into<String>) -> Result<Self, PolicyValidationError> {
         Ok(Self::new(PolicyId::new(id)?))
     }
 
@@ -777,10 +722,7 @@ impl PolicyDocument {
     }
 
     /// Adds a direct directive.
-    pub fn add_directive(
-        &mut self,
-        directive: PolicyDirective,
-    ) {
+    pub fn add_directive(&mut self, directive: PolicyDirective) {
         self.add_member(PolicyMember::Directive(directive));
     }
 
@@ -800,14 +742,8 @@ impl PolicyDocument {
     }
 
     /// Adds an open-world property.
-    pub fn add_property(
-        &mut self,
-        key: PolicyPropertyKey,
-        value: PolicyExpression,
-    ) {
-        self.add_member(
-            PolicyMember::Property { key, value },
-        );
+    pub fn add_property(&mut self, key: PolicyPropertyKey, value: PolicyExpression) {
+        self.add_member(PolicyMember::Property { key, value });
     }
 
     /// Validates structural invariants.
@@ -827,24 +763,18 @@ impl PolicyDocument {
                     validate_rule(rule)?;
                 }
 
-                PolicyMember::Extends(parent)
-                | PolicyMember::Override(parent) => {
+                PolicyMember::Extends(parent) | PolicyMember::Override(parent) => {
                     if parent == &self.id {
-                        return Err(
-                            PolicyValidationError::SelfComposition {
-                                policy: self.id.clone(),
-                            },
-                        );
+                        return Err(PolicyValidationError::SelfComposition {
+                            policy: self.id.clone(),
+                        });
                     }
 
                     if !composition_references.insert(parent.clone()) {
-                        return Err(
-                            PolicyValidationError::
-                                DuplicateCompositionReference {
-                                    policy: self.id.clone(),
-                                    referenced: parent.clone(),
-                                },
-                        );
+                        return Err(PolicyValidationError::DuplicateCompositionReference {
+                            policy: self.id.clone(),
+                            referenced: parent.clone(),
+                        });
                     }
                 }
 
@@ -885,26 +815,19 @@ impl PolicyDocument {
         let mut active = Vec::new();
         let mut inactive_rules = 0usize;
 
-        for (member_index, member) in
-            self.members.iter().enumerate()
-        {
+        for (member_index, member) in self.members.iter().enumerate() {
             match member {
                 PolicyMember::Directive(directive) => {
                     active.push(EvaluatedPolicyAction {
                         member_index,
-                        action: PolicyAction::Directive(
-                            directive.clone(),
-                        ),
+                        action: PolicyAction::Directive(directive.clone()),
                         clauses: Vec::new(),
                         origin: PolicyActionOrigin::Direct,
                     });
                 }
 
                 PolicyMember::Rule(rule) => {
-                    let primary = evaluator.evaluate(
-                        rule.condition(),
-                        context,
-                    )?;
+                    let primary = evaluator.evaluate(rule.condition(), context)?;
 
                     match primary {
                         TruthValue::True => {}
@@ -915,28 +838,18 @@ impl PolicyDocument {
                         }
 
                         TruthValue::Unknown => {
-                            return Err(
-                                PolicyEvaluationError::
-                                    IndeterminateCondition {
-                                        policy: self.id.clone(),
-                                        expression:
-                                            rule.condition().clone(),
-                                    },
-                            );
+                            return Err(PolicyEvaluationError::IndeterminateCondition {
+                                policy: self.id.clone(),
+                                expression: rule.condition().clone(),
+                            });
                         }
                     }
 
                     let mut matches = true;
 
                     for clause in rule.clauses() {
-                        if let PolicyRuleClause::Condition(
-                            condition,
-                        ) = clause
-                        {
-                            match evaluator.evaluate(
-                                condition,
-                                context,
-                            )? {
+                        if let PolicyRuleClause::Condition(condition) = clause {
+                            match evaluator.evaluate(condition, context)? {
                                 TruthValue::True => {}
 
                                 TruthValue::False => {
@@ -945,14 +858,10 @@ impl PolicyDocument {
                                 }
 
                                 TruthValue::Unknown => {
-                                    return Err(
-                                        PolicyEvaluationError::
-                                            IndeterminateCondition {
-                                                policy: self.id.clone(),
-                                                expression:
-                                                    condition.clone(),
-                                            },
-                                    );
+                                    return Err(PolicyEvaluationError::IndeterminateCondition {
+                                        policy: self.id.clone(),
+                                        expression: condition.clone(),
+                                    });
                                 }
                             }
                         }
@@ -963,8 +872,7 @@ impl PolicyDocument {
                             member_index,
                             action: rule.action().clone(),
                             clauses: rule.clauses().to_vec(),
-                            origin:
-                                PolicyActionOrigin::ConditionalRule,
+                            origin: PolicyActionOrigin::ConditionalRule,
                         });
                     } else {
                         inactive_rules += 1;
@@ -992,36 +900,24 @@ impl PolicyDocument {
 // STRUCTURAL VALIDATION
 // ============================================================================
 
-fn validate_directive(
-    directive: &PolicyDirective,
-) -> Result<(), PolicyValidationError> {
-    if directive.expression().is_none()
-        && !directive
-            .kind()
-            .permits_expression_omission()
-    {
-        return Err(
-            PolicyValidationError::ExpressionRequired {
-                kind: directive.kind(),
-            },
-        );
+fn validate_directive(directive: &PolicyDirective) -> Result<(), PolicyValidationError> {
+    if directive.expression().is_none() && !directive.kind().permits_expression_omission() {
+        return Err(PolicyValidationError::ExpressionRequired {
+            kind: directive.kind(),
+        });
     }
 
     Ok(())
 }
 
-fn validate_rule(
-    rule: &PolicyRule,
-) -> Result<(), PolicyValidationError> {
+fn validate_rule(rule: &PolicyRule) -> Result<(), PolicyValidationError> {
     if let PolicyAction::Directive(directive) = rule.action() {
         validate_directive(directive)?;
 
         if !directive.kind().is_valid_rule_action() {
-            return Err(
-                PolicyValidationError::InvalidRuleAction {
-                    kind: directive.kind(),
-                },
-            );
+            return Err(PolicyValidationError::InvalidRuleAction {
+                kind: directive.kind(),
+            });
         }
     }
 
@@ -1057,19 +953,15 @@ fn validate_property(
     validate_expression(value)
 }
 
-fn validate_expression(
-    expression: &PolicyExpression,
-) -> Result<(), PolicyValidationError> {
+fn validate_expression(expression: &PolicyExpression) -> Result<(), PolicyValidationError> {
     if expression.as_str().trim().is_empty() {
         return Err(PolicyValidationError::EmptyExpression);
     }
 
     if expression.as_str().contains('\0') {
-        return Err(
-            PolicyValidationError::ControlCharacter {
-                field: "policy expression",
-            },
-        );
+        return Err(PolicyValidationError::ControlCharacter {
+            field: "policy expression",
+        });
     }
 
     Ok(())
@@ -1159,23 +1051,17 @@ impl EvaluatedPolicyAction {
 
     /// Returns the directive kind.
     pub fn directive_kind(&self) -> Option<PolicyDirectiveKind> {
-        self.action
-            .as_directive()
-            .map(PolicyDirective::kind)
+        self.action.as_directive().map(PolicyDirective::kind)
     }
 
     /// Returns the policy classification.
     pub fn class(&self) -> Option<PolicyClass> {
-        self.action
-            .as_directive()
-            .map(PolicyDirective::class)
+        self.action.as_directive().map(PolicyDirective::class)
     }
 
     /// Returns the policy strength.
     pub fn strength(&self) -> Option<PolicyStrength> {
-        self.action
-            .as_directive()
-            .map(PolicyDirective::strength)
+        self.action.as_directive().map(PolicyDirective::strength)
     }
 }
 
@@ -1215,30 +1101,24 @@ impl PolicyEvaluation {
     }
 
     /// Returns mandatory actions.
-    pub fn mandatory_actions(
-        &self,
-    ) -> impl Iterator<Item = &EvaluatedPolicyAction> {
-        self.active.iter().filter(|action| {
-            action.strength() == Some(PolicyStrength::Mandatory)
-        })
+    pub fn mandatory_actions(&self) -> impl Iterator<Item = &EvaluatedPolicyAction> {
+        self.active
+            .iter()
+            .filter(|action| action.strength() == Some(PolicyStrength::Mandatory))
     }
 
     /// Returns advisory actions.
-    pub fn advisory_actions(
-        &self,
-    ) -> impl Iterator<Item = &EvaluatedPolicyAction> {
-        self.active.iter().filter(|action| {
-            action.strength() == Some(PolicyStrength::Advisory)
-        })
+    pub fn advisory_actions(&self) -> impl Iterator<Item = &EvaluatedPolicyAction> {
+        self.active
+            .iter()
+            .filter(|action| action.strength() == Some(PolicyStrength::Advisory))
     }
 
     /// Returns governing actions.
-    pub fn governing_actions(
-        &self,
-    ) -> impl Iterator<Item = &EvaluatedPolicyAction> {
-        self.active.iter().filter(|action| {
-            action.strength() == Some(PolicyStrength::Governing)
-        })
+    pub fn governing_actions(&self) -> impl Iterator<Item = &EvaluatedPolicyAction> {
+        self.active
+            .iter()
+            .filter(|action| action.strength() == Some(PolicyStrength::Governing))
     }
 }
 
@@ -1293,34 +1173,16 @@ pub enum PolicyValidationError {
 }
 
 impl fmt::Display for PolicyValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyIdentifier => {
-                formatter.write_str(
-                    "policy identifier cannot be empty",
-                )
-            }
+            Self::EmptyIdentifier => formatter.write_str("policy identifier cannot be empty"),
 
-            Self::EmptyExpression => {
-                formatter.write_str(
-                    "policy expression cannot be empty",
-                )
-            }
+            Self::EmptyExpression => formatter.write_str("policy expression cannot be empty"),
 
-            Self::EmptyPropertyKey => {
-                formatter.write_str(
-                    "policy property key cannot be empty",
-                )
-            }
+            Self::EmptyPropertyKey => formatter.write_str("policy property key cannot be empty"),
 
             Self::ControlCharacter { field } => {
-                write!(
-                    formatter,
-                    "{field} contains an invalid control character"
-                )
+                write!(formatter, "{field} contains an invalid control character")
             }
 
             Self::ExpressionRequired { kind } => {
@@ -1345,10 +1207,7 @@ impl fmt::Display for PolicyValidationError {
                 )
             }
 
-            Self::DuplicateCompositionReference {
-                policy,
-                referenced,
-            } => {
+            Self::DuplicateCompositionReference { policy, referenced } => {
                 write!(
                     formatter,
                     "policy `{policy}` contains duplicate composition \
@@ -1397,22 +1256,13 @@ pub enum PolicyEvaluationError {
 }
 
 impl fmt::Display for PolicyEvaluationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDocument(error) => {
-                write!(
-                    formatter,
-                    "invalid policy document: {error}"
-                )
+                write!(formatter, "invalid policy document: {error}")
             }
 
-            Self::IndeterminateCondition {
-                policy,
-                expression,
-            } => {
+            Self::IndeterminateCondition { policy, expression } => {
                 write!(
                     formatter,
                     "policy `{policy}` has an indeterminate \
@@ -1432,10 +1282,7 @@ impl fmt::Display for PolicyEvaluationError {
             }
 
             Self::EvaluationUnavailable { message } => {
-                write!(
-                    formatter,
-                    "policy evaluation is unavailable: {message}"
-                )
+                write!(formatter, "policy evaluation is unavailable: {message}")
             }
         }
     }
@@ -1465,35 +1312,25 @@ mod tests {
                 "false" => Ok(TruthValue::False),
                 "unknown" => Ok(TruthValue::Unknown),
 
-                other => Err(
-                    PolicyEvaluationError::ExpressionFailure {
-                        expression: PolicyExpression::new(other)
-                            .expect("test expression must be non-empty"),
-                        message: "unknown test expression".to_owned(),
-                    },
-                ),
+                other => Err(PolicyEvaluationError::ExpressionFailure {
+                    expression: PolicyExpression::new(other)
+                        .expect("test expression must be non-empty"),
+                    message: "unknown test expression".to_owned(),
+                }),
             }
         }
     }
 
     fn expression(value: &str) -> PolicyExpression {
-        PolicyExpression::new(value)
-            .expect("valid test expression")
+        PolicyExpression::new(value).expect("valid test expression")
     }
 
     fn identifier(value: &str) -> PolicyId {
-        PolicyId::new(value)
-            .expect("valid test identifier")
+        PolicyId::new(value).expect("valid test identifier")
     }
 
-    fn directive(
-        kind: PolicyDirectiveKind,
-        value: &str,
-    ) -> PolicyDirective {
-        PolicyDirective::with_expression(
-            kind,
-            expression(value),
-        )
+    fn directive(kind: PolicyDirectiveKind, value: &str) -> PolicyDirective {
+        PolicyDirective::with_expression(kind, expression(value))
     }
 
     #[test]
@@ -1503,11 +1340,7 @@ mod tests {
 
     #[test]
     fn identifiers_support_future_domains() {
-        assert!(
-            PolicyId::new(
-                "future::computing::new_domain"
-            ).is_ok()
-        );
+        assert!(PolicyId::new("future::computing::new_domain").is_ok());
     }
 
     #[test]
@@ -1524,10 +1357,7 @@ mod tests {
     fn expressions_preserve_source_text() {
         let source = " execution::deterministic ";
 
-        assert_eq!(
-            expression(source).as_str(),
-            source
-        );
+        assert_eq!(expression(source).as_str(), source);
     }
 
     #[test]
@@ -1537,11 +1367,7 @@ mod tests {
 
     #[test]
     fn property_keys_are_open_world() {
-        assert!(
-            PolicyPropertyKey::new(
-                "future::optimization::strategy"
-            ).is_ok()
-        );
+        assert!(PolicyPropertyKey::new("future::optimization::strategy").is_ok());
     }
 
     #[test]
@@ -1575,10 +1401,7 @@ mod tests {
 
     #[test]
     fn preferences_still_require_downstream_resolution() {
-        assert!(
-            PolicyDirectiveKind::Preference
-                .requires_downstream_resolution()
-        );
+        assert!(PolicyDirectiveKind::Preference.requires_downstream_resolution());
     }
 
     #[test]
@@ -1599,61 +1422,29 @@ mod tests {
 
     #[test]
     fn expression_omission_matches_grammar() {
-        assert!(
-            PolicyDirective::new(
-                PolicyDirectiveKind::Determinism,
-                None,
-            ).is_ok()
-        );
+        assert!(PolicyDirective::new(PolicyDirectiveKind::Determinism, None,).is_ok());
 
-        assert!(
-            PolicyDirective::new(
-                PolicyDirectiveKind::Reproducibility,
-                None,
-            ).is_ok()
-        );
+        assert!(PolicyDirective::new(PolicyDirectiveKind::Reproducibility, None,).is_ok());
 
-        assert!(
-            PolicyDirective::new(
-                PolicyDirectiveKind::Requirement,
-                None,
-            ).is_err()
-        );
+        assert!(PolicyDirective::new(PolicyDirectiveKind::Requirement, None,).is_err());
     }
 
     #[test]
     fn conditional_action_matches_grammar() {
-        assert!(
-            PolicyDirectiveKind::Preference
-                .is_valid_rule_action()
-        );
+        assert!(PolicyDirectiveKind::Preference.is_valid_rule_action());
 
-        assert!(
-            !PolicyDirectiveKind::Requirement
-                .is_valid_rule_action()
-        );
+        assert!(!PolicyDirectiveKind::Requirement.is_valid_rule_action());
 
-        assert!(
-            !PolicyDirectiveKind::Constraint
-                .is_valid_rule_action()
-        );
+        assert!(!PolicyDirectiveKind::Constraint.is_valid_rule_action());
 
-        assert!(
-            !PolicyDirectiveKind::Capability
-                .is_valid_rule_action()
-        );
+        assert!(!PolicyDirectiveKind::Capability.is_valid_rule_action());
 
-        assert!(
-            !PolicyDirectiveKind::Resource
-                .is_valid_rule_action()
-        );
+        assert!(!PolicyDirectiveKind::Resource.is_valid_rule_action());
     }
 
     #[test]
     fn self_composition_is_rejected() {
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
         policy.extends(identifier("execution::portable"));
 
@@ -1665,27 +1456,20 @@ mod tests {
 
     #[test]
     fn duplicate_composition_is_rejected() {
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
         policy.extends(identifier("execution::base"));
         policy.overrides(identifier("execution::base"));
 
         assert!(matches!(
             policy.validate(),
-            Err(
-                PolicyValidationError::
-                    DuplicateCompositionReference { .. }
-            )
+            Err(PolicyValidationError::DuplicateCompositionReference { .. })
         ));
     }
 
     #[test]
     fn declaration_order_is_preserved() {
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
         policy.add_directive(directive(
             PolicyDirectiveKind::Requirement,
@@ -1712,22 +1496,14 @@ mod tests {
     fn false_condition_disables_rule() {
         let rule = PolicyRule::new(
             expression("false"),
-            PolicyAction::Directive(directive(
-                PolicyDirectiveKind::Preference,
-                "portable",
-            )),
+            PolicyAction::Directive(directive(PolicyDirectiveKind::Preference, "portable")),
         );
 
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
         policy.add_rule(rule);
 
-        let result = policy.evaluate(
-            &(),
-            &TestEvaluator,
-        ).unwrap();
+        let result = policy.evaluate(&(), &TestEvaluator).unwrap();
 
         assert!(result.is_empty());
         assert_eq!(result.inactive_rule_count(), 1);
@@ -1737,22 +1513,14 @@ mod tests {
     fn true_condition_activates_rule() {
         let rule = PolicyRule::new(
             expression("true"),
-            PolicyAction::Directive(directive(
-                PolicyDirectiveKind::Preference,
-                "portable",
-            )),
+            PolicyAction::Directive(directive(PolicyDirectiveKind::Preference, "portable")),
         );
 
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
         policy.add_rule(rule);
 
-        let result = policy.evaluate(
-            &(),
-            &TestEvaluator,
-        ).unwrap();
+        let result = policy.evaluate(&(), &TestEvaluator).unwrap();
 
         assert_eq!(result.active_actions().len(), 1);
     }
@@ -1761,24 +1529,16 @@ mod tests {
     fn unknown_condition_fails_closed() {
         let rule = PolicyRule::new(
             expression("unknown"),
-            PolicyAction::Directive(directive(
-                PolicyDirectiveKind::Requirement,
-                "required",
-            )),
+            PolicyAction::Directive(directive(PolicyDirectiveKind::Requirement, "required")),
         );
 
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
         policy.add_rule(rule);
 
         assert!(matches!(
             policy.evaluate(&(), &TestEvaluator),
-            Err(
-                PolicyEvaluationError::
-                    IndeterminateCondition { .. }
-            )
+            Err(PolicyEvaluationError::IndeterminateCondition { .. })
         ));
     }
 
@@ -1786,23 +1546,15 @@ mod tests {
     fn additional_conditions_are_conjunctive() {
         let rule = PolicyRule::new(
             expression("true"),
-            PolicyAction::Directive(directive(
-                PolicyDirectiveKind::Preference,
-                "portable",
-            )),
+            PolicyAction::Directive(directive(PolicyDirectiveKind::Preference, "portable")),
         )
         .with_condition(expression("false"));
 
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
         policy.add_rule(rule);
 
-        let result = policy.evaluate(
-            &(),
-            &TestEvaluator,
-        ).unwrap();
+        let result = policy.evaluate(&(), &TestEvaluator).unwrap();
 
         assert!(result.is_empty());
     }
@@ -1811,47 +1563,29 @@ mod tests {
     fn property_clauses_are_preserved() {
         let rule = PolicyRule::new(
             expression("true"),
-            PolicyAction::Directive(directive(
-                PolicyDirectiveKind::Preference,
-                "portable",
-            )),
+            PolicyAction::Directive(directive(PolicyDirectiveKind::Preference, "portable")),
         )
         .with_property(
             PolicyPropertyKey::new("priority").unwrap(),
             expression("10"),
         );
 
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
         policy.add_rule(rule);
 
-        let result = policy.evaluate(
-            &(),
-            &TestEvaluator,
-        ).unwrap();
+        let result = policy.evaluate(&(), &TestEvaluator).unwrap();
 
-        assert_eq!(
-            result.active_actions()[0].clauses().len(),
-            1
-        );
+        assert_eq!(result.active_actions()[0].clauses().len(), 1);
     }
 
     #[test]
     fn direct_directives_are_retained() {
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
-        policy.add_directive(
-            PolicyDirective::deterministic()
-        );
+        policy.add_directive(PolicyDirective::deterministic());
 
-        let result = policy.evaluate(
-            &(),
-            &TestEvaluator,
-        ).unwrap();
+        let result = policy.evaluate(&(), &TestEvaluator).unwrap();
 
         assert_eq!(result.active_actions().len(), 1);
     }
@@ -1866,100 +1600,58 @@ mod tests {
             )),
         );
 
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
         policy.add_rule(rule);
 
         assert!(matches!(
             policy.validate(),
-            Err(
-                PolicyValidationError::InvalidRuleAction { .. }
-            )
+            Err(PolicyValidationError::InvalidRuleAction { .. })
         ));
     }
 
     #[test]
     fn active_actions_preserve_source_order() {
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
-        policy.add_directive(directive(
-            PolicyDirectiveKind::Requirement,
-            "first",
-        ));
+        policy.add_directive(directive(PolicyDirectiveKind::Requirement, "first"));
 
-        policy.add_directive(directive(
-            PolicyDirectiveKind::Preference,
-            "second",
-        ));
+        policy.add_directive(directive(PolicyDirectiveKind::Preference, "second"));
 
-        let result = policy.evaluate(
-            &(),
-            &TestEvaluator,
-        ).unwrap();
+        let result = policy.evaluate(&(), &TestEvaluator).unwrap();
 
         assert_eq!(result.active_actions().len(), 2);
 
-        assert_eq!(
-            result.active_actions()[0].member_index(),
-            0
-        );
+        assert_eq!(result.active_actions()[0].member_index(), 0);
 
-        assert_eq!(
-            result.active_actions()[1].member_index(),
-            1
-        );
+        assert_eq!(result.active_actions()[1].member_index(), 1);
     }
 
     #[test]
     fn mandatory_and_advisory_actions_remain_distinct() {
-        let mut policy = PolicyDocument::named(
-            "execution::portable",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("execution::portable").unwrap();
 
-        policy.add_directive(directive(
-            PolicyDirectiveKind::Requirement,
-            "required",
-        ));
+        policy.add_directive(directive(PolicyDirectiveKind::Requirement, "required"));
 
-        policy.add_directive(directive(
-            PolicyDirectiveKind::Preference,
-            "preferred",
-        ));
+        policy.add_directive(directive(PolicyDirectiveKind::Preference, "preferred"));
 
-        let result = policy.evaluate(
-            &(),
-            &TestEvaluator,
-        ).unwrap();
+        let result = policy.evaluate(&(), &TestEvaluator).unwrap();
 
-        assert_eq!(
-            result.mandatory_actions().count(),
-            1
-        );
+        assert_eq!(result.mandatory_actions().count(), 1);
 
-        assert_eq!(
-            result.advisory_actions().count(),
-            1
-        );
+        assert_eq!(result.advisory_actions().count(), 1);
     }
 
     #[test]
     fn empty_policy_is_valid() {
-        let policy = PolicyDocument::named(
-            "execution::empty",
-        ).unwrap();
+        let policy = PolicyDocument::named("execution::empty").unwrap();
 
         assert!(policy.validate().is_ok());
     }
 
     #[test]
     fn future_computing_domains_are_supported() {
-        let mut policy = PolicyDocument::named(
-            "future::universal",
-        ).unwrap();
+        let mut policy = PolicyDocument::named("future::universal").unwrap();
 
         policy.add_directive(directive(
             PolicyDirectiveKind::Capability,

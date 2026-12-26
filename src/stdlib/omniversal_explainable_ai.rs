@@ -17,7 +17,9 @@ pub struct ExplainableAiEngine {
 
 impl ExplainableAiEngine {
     pub fn new() -> Self {
-        ExplainableAiEngine { justifications: HashMap::new() }
+        ExplainableAiEngine {
+            justifications: HashMap::new(),
+        }
     }
 
     /// Provide a formal justification for an AI decision
@@ -27,7 +29,11 @@ impl ExplainableAiEngine {
             decision_id: decision.into(),
             evidence_nodes: evidence.iter().map(|s| s.to_string()).collect(),
             confidence_delta: 0.15,
-            causal_chain: vec!["input_perception".into(), "knowledge_retrieval".into(), "alignment_vetting".into()],
+            causal_chain: vec![
+                "input_perception".into(),
+                "knowledge_retrieval".into(),
+                "alignment_vetting".into(),
+            ],
         };
         self.justifications.insert(decision.into(), j.clone());
         j
